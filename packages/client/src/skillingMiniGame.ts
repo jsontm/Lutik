@@ -9,6 +9,7 @@ import {
 } from '@lutik/shared';
 import { audio } from './audio';
 import { resolveCookingSpectacle } from './cookingSpectacle';
+import { resolveSmithingSpectacle } from './smithingSpectacle';
 import {
   computeAutoReelDurationMs,
   computeDynamicReelFeel,
@@ -421,28 +422,49 @@ export class SkillingMiniGameController {
           player.skillNodeId
         )
       : null;
+    const smithSpec = isSmithing
+      ? resolveSmithingSpectacle(
+          serverNow,
+          player.skillAnimStartedAt,
+          player.skillAnimUntil,
+          player.skillActivityLabel,
+          player.skillActivityIcon,
+          player.skillNodeId
+        )
+      : null;
 
     if (this.wcToolBadge) {
       this.wcToolBadge.textContent = isCooking
         ? cookSpec?.badgeLabel ?? 'Kitchen'
         : isSmithing
-          ? 'Smithing'
+          ? smithSpec?.badgeLabel ?? 'Foundry'
           : isHerblore
             ? 'Brewing'
             : 'Altar';
     }
     if (this.wcTitle) {
-      this.wcTitle.textContent = cookSpec ? cookSpec.pillText : player.skillActivityLabel;
+      this.wcTitle.textContent = cookSpec
+        ? cookSpec.pillText
+        : smithSpec
+          ? smithSpec.pillText
+          : player.skillActivityLabel;
       this.wcTitle.classList.remove('is-glance');
       this.wcTitle.classList.toggle(
         'is-heavy',
         Boolean(
-          cookSpec &&
+          (cookSpec &&
             (cookSpec.stage === 'load_logs' ||
               cookSpec.stage === 'oven_fire' ||
               cookSpec.stage === 'flambe_sear' ||
               cookSpec.stage === 'hearth_smoke' ||
-              cookSpec.stage === 'serve_reveal')
+              cookSpec.stage === 'serve_reveal')) ||
+            (smithSpec &&
+              (smithSpec.stage === 'smelt_pour' ||
+                smithSpec.stage === 'forge_hammer' ||
+                smithSpec.stage === 'armor_rivet' ||
+                smithSpec.stage === 'forge_quench' ||
+                smithSpec.stage === 'forge_grind' ||
+                smithSpec.stage === 'smith_reveal'))
         )
       );
     }

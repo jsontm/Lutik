@@ -3638,6 +3638,66 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('anvil_0', makeAnvilForge(0));
   obj.set('anvil_1', makeAnvilForge(1));
 
+  // === SCULPTED 16-BIT QUARRY BLAST SMELTER FURNACE + ORE HOPPER + CAST-IRON INGOT MOLD TABLE (64x48, 2 frames!) ===
+  const makeBlastSmelter = (frame: 0 | 1) =>
+    applyPixelOutline(
+      makeCanvas(64, 48, (ctx) => {
+        // Shared heavy soot-darkened granite hearth foundation flush down to row 45 (outline 46!)
+        px(ctx, 3, 42, '#23201e', 58, 4);
+        px(ctx, 4, 41, '#36312d', 56, 3);
+        // Far-Left: Iron-bound Ore & Coal Feed Hopper (x=4..16)
+        px(ctx, 5, 28, '#44403c', 12, 16);
+        px(ctx, 6, 28, '#57534e', 10, 3);
+        px(ctx, 5, 42, '#292524', 12, 2);
+        px(ctx, 6, 23, '#1c1917', 10, 6); // coal pile
+        px(ctx, 7, 22, '#e08245', 3, 3); // raw copper ore chunk
+        px(ctx, 11, 23, '#38bdf8', 3, 2); // raw mithril ore chunk
+        px(ctx, 8, 25, '#f97316', 2, 2); // hot starter coal
+        // Center: Towering Industrial Stone-Brick Blast Smelter Kiln + Tall Twin-Banded Chimney (x=18..40)
+        px(ctx, 18, 14, '#3d3834', 22, 30);
+        px(ctx, 19, 14, '#5c554f', 20, 4);
+        px(ctx, 18, 42, '#262220', 22, 2);
+        // Tall tapered blast chimney rising to row 3
+        px(ctx, 23, 3, '#47423e', 12, 12);
+        px(ctx, 24, 3, '#6b645c', 5, 11);
+        px(ctx, 21, 2, '#332f2c', 16, 2);
+        px(ctx, 22, 8, '#1e293b', 14, 2); // heavy riveted iron blast band
+        px(ctx, 18, 19, '#1e293b', 22, 2); // mid furnace iron strap
+        // Mortar lines
+        px(ctx, 19, 25, '#2b2724', 20, 1);
+        px(ctx, 29, 15, '#2b2724', 1, 4);
+        // Wide roaring molten blast firebox + bubbling slag spout!
+        px(ctx, 21, 26, '#140e0b', 16, 16);
+        px(ctx, 22, 28, '#b91c1c', 14, 13);
+        px(ctx, 23, 29 - frame, '#f97316', 12, 12 + frame);
+        px(ctx, 25, 32 - frame, '#facc15', 8, 9 + frame);
+        px(ctx, 27, 35, '#fef9c3', 4, 6);
+        // Cast-iron crucible pouring spout jutting right from furnace belly
+        px(ctx, 37, 32, '#334155', 5, 4);
+        px(ctx, 38, 33, frame === 0 ? '#f97316' : '#fde047', 4, 2);
+        // Right: Cast-Iron Ingot Mold Casting Table (x=42..60) with glowing freshly poured bars!
+        px(ctx, 43, 30, '#4a2b16', 16, 14);
+        px(ctx, 44, 30, '#6e4223', 14, 12);
+        px(ctx, 42, 28, '#334155', 18, 5); // thick cast-iron casting slab top
+        px(ctx, 43, 28, '#64748b', 16, 2);
+        // 2 recessed bar mold channels with glowing molten orange-gold bars cooling inside!
+        px(ctx, 45, 29, '#1e293b', 5, 3);
+        px(ctx, 46, 29, '#ea580c', 3, 2);
+        px(ctx, 46, 29, frame === 0 ? '#fde047' : '#fb923c', 2, 1);
+        px(ctx, 52, 29, '#1e293b', 5, 3);
+        px(ctx, 53, 29, '#f59e0b', 3, 2);
+        px(ctx, 53, 29, '#fef08a', 2, 1);
+        // Iron legs & lower shelf holding cooled bronze/iron ingots
+        px(ctx, 44, 38, '#543218', 14, 2);
+        px(ctx, 46, 36, '#e08245', 4, 2);
+        px(ctx, 52, 36, '#cbd5e1', 4, 2);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('smelter_0', makeBlastSmelter(0));
+  obj.set('smelter_1', makeBlastSmelter(1));
+
   // === SCULPTED 16-BIT ALCHEMIST CAULDRON OVER HEARTH EMBERS (36x36, 2 frames — flush stone fire-ring!) ===
   const makeCauldron = (frame: 0 | 1) =>
     applyPixelOutline(

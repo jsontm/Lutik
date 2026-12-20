@@ -492,6 +492,174 @@ export interface MiningOreTierDef {
   veinColor: string;
 }
 
+export type SmithingStationRole = 'smelter' | 'anvil' | 'foundry';
+export type SmithingStationTier = 1 | 2 | 3;
+export type SmithingCraftDiscipline = 'smelt' | 'blade' | 'armor' | 'bow_staff' | 'utility';
+
+export interface SmithingStationMeta {
+  role: SmithingStationRole;
+  tier: SmithingStationTier;
+  name: string;
+  shortName: string;
+  color: string;
+  isIndoor: boolean;
+  canSmelt: boolean;
+  canForge: boolean;
+  maxForgeLevel: number;
+  description: string;
+  locationHint: string;
+}
+
+export const SMITHING_STATION_META: Record<'smelter' | 'quarry_anvil' | 'master_foundry', SmithingStationMeta> = {
+  smelter: {
+    role: 'smelter',
+    tier: 1,
+    name: 'Blast Smelter Furnace',
+    shortName: 'Blast Smelter (Ore → Bars)',
+    color: '#fb923c',
+    isIndoor: false,
+    canSmelt: true,
+    canForge: false,
+    maxForgeLevel: 0,
+    description: 'High-heat stone blast furnace & ingot mold yard for smelting raw ores into gleaming metal bars.',
+    locationHint: 'Ironpeak Quarry East Smelting Yard or any Forge Foundry'
+  },
+  quarry_anvil: {
+    role: 'anvil',
+    tier: 2,
+    name: 'Quarry Forge & Anvil',
+    shortName: 'Tier 2 Quarry Forge',
+    color: '#f59e0b',
+    isIndoor: false,
+    canSmelt: true,
+    canForge: true,
+    maxForgeLevel: 8,
+    description: 'Outdoor furnace, horned anvil & quench trough for smelting bars and forging Tier 1–2 weapons, armor & tools (up to Smithing Lv.8).',
+    locationHint: "Ironpeak Quarry Forge & Anvil or Orin's Grand Smithy (Valenhold)"
+  },
+  master_foundry: {
+    role: 'foundry',
+    tier: 3,
+    name: 'Indoor Grand Master Foundry',
+    shortName: 'Tier 3 Master Foundry',
+    color: '#38bdf8',
+    isIndoor: true,
+    canSmelt: true,
+    canForge: true,
+    maxForgeLevel: 99,
+    description: 'Walk-around indoor blacksmith hall with Blast Furnace, Mold Bench, Horned Anvil, Armor Mandrel & Grindstone — crafts every bar, weapon, armor & masterwork!',
+    locationHint: "Orin's Grand Smithy (Valenhold Indoor Foundry) or Guild Master Foundry"
+  }
+};
+
+export function getSmithingStationMeta(nodeId?: string | null, tierId?: string | null): SmithingStationMeta {
+  if (tierId === 'smelter_t1' || tierId === 'smelter_t2' || (nodeId && nodeId.startsWith('smelter_'))) {
+    return SMITHING_STATION_META.smelter;
+  }
+  if (
+    tierId === 'foundry_t3' ||
+    nodeId === 'anvil_valenhold_forge' ||
+    Boolean(nodeId && nodeId.endsWith('_anvil') && nodeId !== 'anvil_ironpeak')
+  ) {
+    return SMITHING_STATION_META.master_foundry;
+  }
+  return SMITHING_STATION_META.quarry_anvil;
+}
+
+export function isIndoorSmithingStation(nodeId?: string | null, tierId?: string | null): boolean {
+  return getSmithingStationMeta(nodeId, tierId).isIndoor;
+}
+
+export function getSmithingCraftDiscipline(
+  outputTemplateId: string,
+  category?: 'smelt' | 'forge'
+): SmithingCraftDiscipline {
+  if (category === 'smelt' || /_bar$/.test(outputTemplateId)) return 'smelt';
+  const id = outputTemplateId.toLowerCase();
+  if (/(plate|helm|gauntlet|aegis|shield|bulwark|greaves|crown|mail|cuirass|armor)/.test(id)) {
+    return 'armor';
+  }
+  if (/(blade|sword|axe|pickaxe|dagger|hammer|greataxe|claymore|longsword|warblade)/.test(id)) {
+    return 'blade';
+  }
+  if (/(bow|recurve|staff|scepter|quiver|tome|grimoire|rod)/.test(id)) {
+    return 'bow_staff';
+  }
+  return 'utility';
+}
+
+export function getSmithingRecipeDurationMs(recipe: SmithingRecipeDef): number {
+  const discipline = getSmithingCraftDiscipline(recipe.outputTemplateId, recipe.category);
+  switch (discipline) {
+    case 'smelt':
+      return 7800 + Math.min(2000, Math.max(0, recipe.reqLevel - 1) * 200);
+    case 'utility':
+      return 8400 + Math.min(1200, Math.max(0, recipe.reqLevel - 1) * 180);
+    case 'bow_staff':
+      return 9200 + Math.min(1600, Math.max(0, recipe.reqLevel - 2) * 180);
+    case 'blade':
+      return 10200 + Math.min(1400, Math.max(0, recipe.reqLevel - 5) * 200);
+    case 'armor':
+      return 10600 + Math.min(1400, Math.max(0, recipe.reqLevel - 6) * 220);
+  }
+}
+
+export function getSmithingRecipeStationReq(recipe: SmithingRecipeDef): {
+  requiredRole: 'smelt' | 'forge';
+  minTier: SmithingStationTier;
+  badge: string;
+  hint: string;
+} {
+  if (recipe.category === 'smelt') {
+    return {
+      requiredRole: 'smelt',
+      minTier: 1,
+      badge: 'Smelter / Foundry',
+      hint: 'Ironpeak Blast Smelter or any Forge Foundry'
+    };
+  }
+  if (recipe.reqLevel >= 9) {
+    return {
+      requiredRole: 'forge',
+      minTier: 3,
+      badge: 'Tier 3 Master Foundry',
+      hint: "Orin's Grand Smithy (Valenhold Indoor Foundry) or Guild Master Foundry"
+    };
+  }
+  return {
+    requiredRole: 'forge',
+    minTier: 2,
+    badge: 'Tier 2 Forge / Anvil',
+    hint: "Ironpeak Quarry Forge & Anvil or Orin's Grand Smithy"
+  };
+}
+
+export function canStationCraftSmithingRecipe(
+  station: SmithingStationMeta,
+  recipe: SmithingRecipeDef
+): { ok: boolean; reason?: string } {
+  const req = getSmithingRecipeStationReq(recipe);
+  if (recipe.category === 'smelt') {
+    if (!station.canSmelt) {
+      return { ok: false, reason: `Requires a Blast Smelter or Foundry to smelt ores into bars (${req.hint}).` };
+    }
+    return { ok: true };
+  }
+  if (!station.canForge) {
+    return {
+      ok: false,
+      reason: `This Blast Smelter only melts ores into bars — head to ${req.hint} to forge weapons & armor!`
+    };
+  }
+  if (station.tier < req.minTier || recipe.reqLevel > station.maxForgeLevel) {
+    return {
+      ok: false,
+      reason: `Requires a ${req.badge} — visit ${req.hint}!`
+    };
+  }
+  return { ok: true };
+}
+
 export interface SmithingRecipeDef {
   id: string;
   category: 'smelt' | 'forge';

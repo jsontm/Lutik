@@ -30,6 +30,12 @@ import {
   resolveCookingSpectacle
 } from '../cookingSpectacle';
 import {
+  getFoundryWorkstationOffset,
+  resolveMetalPalette,
+  resolveSmithingSpectacle,
+  SMITHING_DISCIPLINE_PROFILES
+} from '../smithingSpectacle';
+import {
   computeAutoReelDurationMs,
   computeDynamicReelFeel,
   FISHING_CATCH_OUTRO_MS,
@@ -360,7 +366,7 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     }
 
     const session = getLocalPlaytestSession();
-    expect(session.characters.length).toBe(12);
+    expect(session.characters.length).toBe(13);
     expect(session.account.maxCharacterSlots).toBe(15);
     expect(session.account.email).toContain('10× XP');
     const angler = session.characters.find((c) => c.name === 'LakeAngler');
@@ -444,8 +450,21 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       'skill_cook_a',
       'skill_cook_b',
       'skill_cook_serve',
+      'skill_smith_load_a',
+      'skill_smith_load_b',
+      'skill_smith_bellows_a',
+      'skill_smith_bellows_b',
+      'skill_smith_pour_a',
+      'skill_smith_pour_b',
       'skill_smith_raise',
       'skill_smith_strike',
+      'skill_smith_rivet_a',
+      'skill_smith_rivet_b',
+      'skill_smith_quench_a',
+      'skill_smith_quench_b',
+      'skill_smith_grind_a',
+      'skill_smith_grind_b',
+      'skill_smith_reveal',
       'skill_forage_kneel',
       'skill_forage_snip',
       'skill_brew_stir_a',
@@ -678,5 +697,70 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       )
     );
     expect(axeBlades.size).toBe(5);
+  });
+
+  it('gives smithing distinct multi-station choreographies for smelting, blades, armor, bows/staves, and charms plus ForgeSmith preset', () => {
+    const start = 10000;
+    const until = 20000; // 10.0s normalized timeline
+
+    // 1. All 5 smithing disciplines have distinct styleIds, 5 real-life acts, and end with smith_reveal
+    const styleIds = new Set<string>();
+    for (const prof of Object.values(SMITHING_DISCIPLINE_PROFILES)) {
+      styleIds.add(prof.styleId);
+      expect(prof.acts.length).toBe(5);
+      expect(prof.acts[prof.acts.length - 1].stage).toBe('smith_reveal');
+    }
+    expect(styleIds.size).toBe(5);
+
+    // 2. Smelting Ore -> Bars at Ironpeak Blast Smelter: Load Ore -> Bellows -> Molten Pour -> Quench Steam -> Ingot Cast!
+    const smeltLoad = resolveSmithingSpectacle(start + 1000, start, until, 'Smelting Mithril Bar', 'mithril_bar', 'smelter_ironpeak');
+    const smeltPour = resolveSmithingSpectacle(start + 5500, start, until, 'Smelting Mithril Bar', 'mithril_bar', 'smelter_ironpeak');
+    const smeltQuench = resolveSmithingSpectacle(start + 7800, start, until, 'Smelting Mithril Bar', 'mithril_bar', 'smelter_ironpeak');
+    const smeltReveal = resolveSmithingSpectacle(start + 9400, start, until, 'Smelting Mithril Bar', 'mithril_bar', 'smelter_ironpeak');
+    expect(smeltLoad.stage).toBe('smelt_load');
+    expect(smeltLoad.stationRole).toBe('smelter');
+    expect(smeltPour.stage).toBe('smelt_pour');
+    expect(smeltPour.beatCallout).toBe('MOLTEN POUR!');
+    expect(smeltPour.sheenColor).toBe('#38bdf8'); // azure mithril molten palette!
+    expect(smeltQuench.stage).toBe('forge_quench');
+    expect(smeltReveal.stage).toBe('smith_reveal');
+    expect(smeltReveal.itemId).toBe('mithril_bar');
+
+    // 3. Forging Blades (Sunsteel Longsword) at Orin's Indoor Grand Master Foundry: Heat -> Anvil Hammer -> Quench -> Grindstone -> Reveal!
+    const bladeHammer = resolveSmithingSpectacle(start + 3500, start, until, 'Forging Sunsteel Longsword', 'sunsteel_longsword', 'anvil_valenhold_forge');
+    const bladeGrind = resolveSmithingSpectacle(start + 7600, start, until, 'Forging Sunsteel Longsword', 'sunsteel_longsword', 'anvil_valenhold_forge');
+    expect(bladeHammer.stage).toBe('forge_hammer');
+    expect(bladeHammer.isIndoorFoundry).toBe(true);
+    expect(bladeHammer.beatCallout).toBe('CLANG!');
+    expect(bladeGrind.stage).toBe('forge_grind');
+    expect(bladeGrind.station).toBe('grindstone');
+    expect(bladeGrind.beatCallout).toBe('KEEN EDGE!');
+
+    // 4. Forging Plate Armor (Mithril Bastion Plate): Heat -> Anvil Horn Shape -> Armor Bench Rivet -> Oil Quench -> Aegis Forged!
+    const armorShape = resolveSmithingSpectacle(start + 3000, start, until, 'Forging Mithril Bastion Plate', 'mithril_bastion_plate', 'anvil_valenhold_forge');
+    const armorRivet = resolveSmithingSpectacle(start + 5800, start, until, 'Forging Mithril Bastion Plate', 'mithril_bastion_plate', 'anvil_valenhold_forge');
+    const armorReveal = resolveSmithingSpectacle(start + 9400, start, until, 'Forging Mithril Bastion Plate', 'mithril_bastion_plate', 'anvil_valenhold_forge');
+    expect(armorShape.stage).toBe('armor_shape');
+    expect(armorRivet.stage).toBe('armor_rivet');
+    expect(armorRivet.station).toBe('armor_bench');
+    expect(armorRivet.beatCallout).toBe('RIVET!');
+    expect(armorReveal.beatCallout).toBe('AEGIS FORGED!');
+
+    // 5. Distinct metal palettes + spacious Indoor Grand Foundry walk-around workstation layout
+    expect(resolveMetalPalette('bronze_bar').metalId).toBe('bronze');
+    expect(resolveMetalPalette('obsidian_bar').metalId).toBe('obsidian');
+    expect(resolveMetalPalette('starlight_runestaff').metalId).toBe('starlight');
+    const indoorFurnace = getFoundryWorkstationOffset('furnace', 'anvil_valenhold_forge');
+    const indoorArmor = getFoundryWorkstationOffset('armor_bench', 'anvil_valenhold_forge');
+    const indoorGrind = getFoundryWorkstationOffset('grindstone', 'anvil_valenhold_forge');
+    expect(indoorFurnace.x).toBeLessThanOrEqual(-2.0);
+    expect(indoorArmor.x).toBeGreaterThanOrEqual(1.2);
+    expect(indoorGrind.x).toBeGreaterThanOrEqual(2.0);
+
+    // 6. ForgeSmith showcase hero hydrates cleanly in Ironpeak Quarry with ores, bars & pickaxes
+    const session = getLocalPlaytestSession();
+    const forgeSmith = session.characters.find((c) => c.name === 'ForgeSmith');
+    expect(forgeSmith).toBeDefined();
+    expect(forgeSmith?.zoneName).toBe('Ironpeak Quarry');
   });
 });

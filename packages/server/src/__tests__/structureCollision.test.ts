@@ -383,4 +383,96 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(chef.skillNodeId).toBe('campfire_starlight_cove');
     expect((chef.skillAnimUntil ?? 0) - 30500).toBeGreaterThanOrEqual(9200);
   });
+
+  it('expands Ironpeak Quarry & Valenhold Grand Smithy with Blast Smelter vs Foundry station roles and 7.8s-12s real-life smithing durations', async () => {
+    // 1. Expanded Ironpeak Quarry (38x18) has BOTH Quarry Forge & Anvil + dedicated East Blast Smelter + 16+ ore seams!
+    const quarry = getZoneBlueprintById('ironpeak')!.map;
+    expect(quarry.width).toBe(38);
+    expect(quarry.height).toBe(18);
+    const smelter = (quarry.resourceNodes ?? []).find((n) => n.id === 'smelter_ironpeak')!;
+    const quarryAnvil = (quarry.resourceNodes ?? []).find((n) => n.id === 'anvil_ironpeak')!;
+    const oreVeins = (quarry.resourceNodes ?? []).filter((n) => n.kind === 'ore_vein');
+    expect(smelter).toBeDefined();
+    expect(smelter.tierId).toBe('smelter_t2');
+    expect(quarryAnvil).toBeDefined();
+    expect(quarryAnvil.tierId).toBe('anvil_t2');
+    expect(oreVeins.length).toBeGreaterThanOrEqual(16);
+    expect(isBoxWalkable(quarry, smelter.x, smelter.y + 1.18)).toBe(true);
+    expect(isBoxWalkable(quarry, quarryAnvil.x, quarryAnvil.y + 1.18)).toBe(true);
+
+    // 2. Expanded Indoor Orin's Grand Smithy & Foundry (20x14) with 6-tile walkable front foundry floor!
+    const forgeHall = getZoneBlueprintById('valenhold_forge')!.map;
+    expect(forgeHall.width).toBe(20);
+    expect(forgeHall.height).toBe(14);
+    const masterFoundry = (forgeHall.resourceNodes ?? []).find((n) => n.id === 'anvil_valenhold_forge')!;
+    expect(masterFoundry).toBeDefined();
+    expect(masterFoundry.tierId).toBe('foundry_t3');
+    expect(isBoxWalkable(forgeHall, masterFoundry.x - 2.0, masterFoundry.y + 1.24)).toBe(true);
+    expect(isBoxWalkable(forgeHall, masterFoundry.x + 2.0, masterFoundry.y + 1.24)).toBe(true);
+
+    // 3. End-to-end station capability checks & realistic craft durations across Smelter -> Quarry Forge -> Indoor Master Foundry
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const messages: ServerMessage[] = [];
+    const smith = await world.addPlayer('MasterSmith', 'knight', (m) => messages.push(m));
+    smith.discoveredZones = ['valenhold', 'ironpeak'];
+    smith.skills.smithing = { level: 12, xp: 0, xpToNext: 200 };
+    for (const [tpl, qty] of [
+      ['copper_ore', 4],
+      ['iron_ore', 4],
+      ['mithril_bar', 8],
+      ['magma_bar', 10]
+    ] as const) {
+      smith.inventory.push(createItemInstance(tpl, { id: `smith_mat_${tpl}`, quantity: qty }));
+    }
+
+    // At Ironpeak Blast Smelter: smelting works (7.8s+), forging weapons is politely blocked!
+    world.handleMessage(smith.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, 1000);
+    smith.x = smelter.x;
+    smith.y = smelter.y + 1.2;
+    messages.length = 0;
+    world.handleMessage(smith.id, { type: 'interact_node', nodeId: smelter.id }, 1100);
+    const smelterOpen = messages.find((m) => m.type === 'smithing_open');
+    expect(smelterOpen && smelterOpen.type === 'smithing_open' && smelterOpen.stationRole).toBe('smelter');
+
+    world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, 1200);
+    expect(smith.activeSkill).toBe('smithing');
+    expect(smith.skillNodeId).toBe('smelter_ironpeak');
+    expect(smith.skillAnimStartedAt).toBe(1200);
+    expect((smith.skillAnimUntil ?? 0) - 1200).toBeGreaterThanOrEqual(7800);
+
+    messages.length = 0;
+    world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_mithril_warblade', count: 1 }, 10000);
+    const smelterBlocked = messages.find((m) => m.type === 'toast' && m.tone === 'warning');
+    expect(smelterBlocked && smelterBlocked.type === 'toast' && smelterBlocked.text).toContain('Blast Smelter');
+
+    // At Ironpeak Quarry Forge & Anvil (Tier 2): Tier 2 armor forges cleanly (10.6s+), Tier 3 Sunsteel blocked with Master Foundry hint!
+    smith.x = quarryAnvil.x;
+    smith.y = quarryAnvil.y + 1.2;
+    world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_mithril_bastion_plate', count: 1 }, 11000);
+    expect(smith.skillNodeId).toBe('anvil_ironpeak');
+    expect((smith.skillAnimUntil ?? 0) - 11000).toBeGreaterThanOrEqual(10600);
+
+    messages.length = 0;
+    world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_sunsteel_longsword', count: 1 }, 23000);
+    const quarryBlocked = messages.find((m) => m.type === 'toast' && m.tone === 'warning');
+    expect(quarryBlocked && quarryBlocked.type === 'toast' && quarryBlocked.text).toContain('Master Foundry');
+
+    // Inside Valenhold Orin's Grand Smithy & Foundry (Tier 3): Sunsteel Longsword (11.0s+) & Sunsteel Plate (11.4s+) both succeed!
+    smith.zoneId = 'valenhold_forge';
+    smith.x = masterFoundry.x;
+    smith.y = masterFoundry.y + 1.2;
+    messages.length = 0;
+    world.handleMessage(smith.id, { type: 'interact_node', nodeId: masterFoundry.id }, 24000);
+    const foundryOpen = messages.find((m) => m.type === 'smithing_open');
+    expect(foundryOpen && foundryOpen.type === 'smithing_open' && foundryOpen.stationRole).toBe('foundry');
+    expect(foundryOpen && foundryOpen.type === 'smithing_open' && foundryOpen.stationTier).toBe(3);
+
+    world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_sunsteel_longsword', count: 1 }, 24500);
+    expect(smith.skillNodeId).toBe('anvil_valenhold_forge');
+    expect((smith.skillAnimUntil ?? 0) - 24500).toBeGreaterThanOrEqual(11000);
+
+    world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_sunsteel_plate', count: 1 }, 37000);
+    expect((smith.skillAnimUntil ?? 0) - 37000).toBeGreaterThanOrEqual(11400);
+  });
 });

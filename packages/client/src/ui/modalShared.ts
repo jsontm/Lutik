@@ -462,6 +462,9 @@ export interface ModalContext {
   cookingCampfireName: string;
   cookingStationTier: 1 | 2 | 3 | 4;
   smithingAnvilName: string;
+  smithingStationRole: 'smelter' | 'anvil' | 'foundry';
+  smithingStationTier: 1 | 2 | 3;
+  smithingStationNodeId: string;
   herbloreCauldronName: string;
   runecraftingAltarName: string;
   showMinimap: boolean;

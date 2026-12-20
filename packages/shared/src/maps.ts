@@ -400,10 +400,10 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_forge',
           x: 14,
           y: 6,
-          label: "Orin's Smithy (Forge)",
+          label: "Orin's Grand Smithy & Foundry",
           targetZoneId: 'valenhold_forge',
-          targetX: 6.5,
-          targetY: 8,
+          targetX: 9.5,
+          targetY: 11,
           rect: { minX: 14.0, maxX: 15.0, minY: 5.95, maxY: 6.55 },
           edge: 'north',
           style: 'door'
@@ -1421,17 +1421,22 @@ function buildStarlightCove(): ZoneBlueprint {
 }
 
 function buildIronpeak(): ZoneBlueprint {
-  const w = 26;
+  const w = 38;
   const h = 18;
   const tiles = makeGrid(w, h, 'stone', 'wall');
 
-  // Quarry canyon terraces & rocky mining ledges
-  paintRect(tiles, 2, 2, 23, 15, 'stone');
-  paintRect(tiles, 3, 3, 22, 6, 'floor_crypt');
-  paintRect(tiles, 10, 8, 15, 16, 'path');
-  paintRect(tiles, 4, 11, 21, 13, 'path');
+  // Spacious expanded Quarry Canyon terraces, northern deep-vein slate ledge, & east mining amphitheater
+  paintRect(tiles, 2, 2, 35, 15, 'stone');
+  paintRect(tiles, 3, 2, 34, 6, 'floor_crypt');
+  // Main Valenhold-to-Frostpeak quarry haulage road
+  paintRect(tiles, 10, 7, 15, 16, 'path');
+  // Broad east-west minecart corridor linking West Pit -> Central Forge -> East Smelting Yard -> Far-East Veins
+  paintRect(tiles, 4, 11, 33, 13, 'path');
+  // Dedicated East Smelting Foundry Yard slate pad
+  paintRect(tiles, 19, 8, 27, 13, 'floor_crypt');
+  paintRect(tiles, 20, 9, 26, 12, 'stone');
 
-  // South exit gap returning to Valenhold Haven
+  // South exit gap returning to Valenhold Haven (preserves classic x=12..13 approach!)
   tiles[17][12] = 'path';
   tiles[17][13] = 'path';
 
@@ -1443,16 +1448,19 @@ function buildIronpeak(): ZoneBlueprint {
   tiles[2][12] = 'snow';
   tiles[2][13] = 'snow';
 
-  // Decorative quarry pillars & slag lava accents near the furnace
-  tiles[7][8] = 'wall';
-  tiles[7][17] = 'wall';
-  tiles[10][8] = 'lava_crack';
+  // Decorative quarry pillars & glowing lava slag channels flanking the forge & smelting yard
+  tiles[7][7] = 'wall';
+  tiles[7][18] = 'wall';
+  tiles[7][29] = 'wall';
+  tiles[10][7] = 'lava_crack';
+  tiles[9][19] = 'lava_crack';
+  tiles[9][27] = 'lava_crack';
 
   return {
     map: {
       id: 'ironpeak',
       name: 'Ironpeak Quarry',
-      subtitle: 'Peaceful Zone • Ore Veins, Rune Essence & Smithing Anvil',
+      subtitle: 'Peaceful Zone • Deep Ore Seams, East Blast Smelting Yard & Quarry Forge',
       width: w,
       height: h,
       isSafeZone: true,
@@ -1464,19 +1472,33 @@ function buildIronpeak(): ZoneBlueprint {
           id: 'npc_miner',
           name: 'Master Miner Torin',
           role: 'miner',
-          x: 13,
+          x: 14,
           y: 10,
           sprite: 'npc_miner',
-          dialogue: 'Strike true against the quarry seams! Bring smelted ingots to my anvil to forge warblades & charms.'
+          dialogue:
+            "Strike true against the quarry seams! Smelt your ore into gleaming bars at the East Blast Smelter, hammer Tier 1–2 gear at my Quarry Forge, or visit Orin's Grand Smithy in Valenhold for masterwork armor & blades!"
         }
       ],
       resourceNodes: [
         {
           id: 'anvil_ironpeak',
           kind: 'anvil',
-          tierId: 'anvil',
-          name: 'Ironpeak Furnace & Anvil',
+          tierId: 'anvil_t2',
+          name: 'Ironpeak Quarry Forge & Anvil (Tier 2)',
           x: 10,
+          y: 10,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'smelter_ironpeak',
+          kind: 'anvil',
+          tierId: 'smelter_t2',
+          name: 'Ironpeak Blast Smelter (Ore → Bars)',
+          x: 23,
           y: 10,
           reqLevel: 1,
           hp: 1,
@@ -1489,8 +1511,8 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'copper_vein',
           name: 'Copper Seam (Lv.1)',
-          x: 5,
-          y: 13,
+          x: 4,
+          y: 14,
           reqLevel: 1,
           hp: 3,
           maxHp: 3,
@@ -1524,6 +1546,19 @@ function buildIronpeak(): ZoneBlueprint {
           respawnMs: 16_000
         },
         {
+          id: 'ore_copper_4',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Seam (Lv.1)',
+          x: 28,
+          y: 14,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
           id: 'ore_iron_1',
           kind: 'ore_vein',
           tierId: 'iron_vein',
@@ -1541,8 +1576,8 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'iron_vein',
           name: 'Iron Vein (Lv.3)',
-          x: 20,
-          y: 9,
+          x: 31,
+          y: 14,
           reqLevel: 3,
           hp: 4,
           maxHp: 4,
@@ -1554,8 +1589,34 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'iron_vein',
           name: 'Iron Vein (Lv.3)',
-          x: 21,
+          x: 34,
           y: 12,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_iron_4',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Iron Vein (Lv.3)',
+          x: 31,
+          y: 9,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_iron_5',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Iron Vein (Lv.3)',
+          x: 34,
+          y: 9,
           reqLevel: 3,
           hp: 4,
           maxHp: 4,
@@ -1581,6 +1642,32 @@ function buildIronpeak(): ZoneBlueprint {
           tierId: 'mithril_vein',
           name: 'Mithril Lode (Lv.5)',
           x: 19,
+          y: 4,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_mithril_3',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Mithril Lode (Lv.5)',
+          x: 27,
+          y: 4,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_mithril_4',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Mithril Lode (Lv.5)',
+          x: 33,
           y: 5,
           reqLevel: 5,
           hp: 4,
@@ -1593,7 +1680,7 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'starlight_vein',
           name: 'Starlight Crystal Vein (Lv.7)',
-          x: 11,
+          x: 10,
           y: 3,
           reqLevel: 7,
           hp: 5,
@@ -1606,7 +1693,20 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'starlight_vein',
           name: 'Starlight Crystal Vein (Lv.7)',
-          x: 15,
+          x: 16,
+          y: 3,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'ore_starlight_3',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Starlight Crystal Vein (Lv.7)',
+          x: 30,
           y: 3,
           reqLevel: 7,
           hp: 5,
@@ -1641,12 +1741,38 @@ function buildIronpeak(): ZoneBlueprint {
           respawnMs: 14_000
         },
         {
+          id: 'essence_ironpeak_3',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Rune Essence Monolith (Lv.1)',
+          x: 25,
+          y: 6,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
           id: 'herb_emberroot_ironpeak_1',
           kind: 'herb_patch',
           tierId: 'emberroot_patch',
           name: 'Emberroot Cluster (Lv.5)',
           x: 22,
-          y: 7,
+          y: 6,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'herb_emberroot_ironpeak_2',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Emberroot Cluster (Lv.5)',
+          x: 34,
+          y: 15,
           reqLevel: 5,
           hp: 1,
           maxHp: 1,
@@ -3121,36 +3247,43 @@ function buildValenholdBankInterior(): ZoneBlueprint {
 function buildValenholdForgeInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_forge',
-    "Orin's Smithy (Forge)",
-    'Master Forge Interior • Speak with Orin to Enhance Gear (+10) & Apply Scrolls',
+    "Orin's Grand Smithy & Foundry",
+    'Indoor Master Foundry (Tier 3) • Walk-Around Smelter, Horned Anvil, Armor Bench & Gear Enhancing',
+    20,
     14,
-    11,
     'stone',
     14,
     7,
     (tiles) => {
-      paintRect(tiles, 5, 3, 8, 6, 'path');
-      paintRect(tiles, 6, 7, 7, 9, 'bridge');
+      // Spacious north-center slate foundry wing for the 5-workstation indoor Master Foundry!
+      paintRect(tiles, 7, 2, 16, 8, 'floor_crypt');
+      // West consultation & enhancement deck beside Orin the Forgemaster
+      paintRect(tiles, 3, 3, 6, 7, 'path');
+      // Timber carpet runner from entrance doorway up into the Foundry Hall
+      paintRect(tiles, 9, 8, 10, 12, 'bridge');
+      // Recessed corner slag heat vents
+      tiles[2][3] = 'lava_crack';
+      tiles[2][17] = 'lava_crack';
     },
     [
       {
         id: 'npc_blacksmith',
         name: 'Orin the Forgemaster',
         role: 'blacksmith',
-        x: 6,
-        y: 4,
+        x: 5,
+        y: 5,
         sprite: 'npc_blacksmith',
         dialogue:
-          'Welcome to my Smithy! Bring Starlight Stones, Scrolls, and gold—I will temper your gear up to +10 right beside my anvil.'
+          'Welcome to my Grand Smithy & Master Foundry! Smelt ores, forge blades & plate armor across my full workshop floor, or speak with me to enhance gear up to +10.'
       }
     ],
     [
       {
         id: 'anvil_valenhold_forge',
         kind: 'anvil',
-        tierId: 'anvil',
-        name: "Forgemaster's Indoor Anvil",
-        x: 8,
+        tierId: 'foundry_t3',
+        name: "Orin's Grand Master Foundry (Tier 3)",
+        x: 12,
         y: 4,
         reqLevel: 1,
         hp: 1,
@@ -3490,8 +3623,8 @@ export function buildGuildHallMap(
     {
       id: `${instanceId}_anvil`,
       kind: 'anvil',
-      tierId: 'anvil',
-      name: 'Guild Hall Anvil',
+      tierId: 'foundry_t3',
+      name: 'Guild Master Foundry (Tier 3)',
       x: 13,
       y: 6,
       reqLevel: 1,

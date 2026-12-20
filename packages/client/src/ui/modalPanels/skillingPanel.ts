@@ -1,6 +1,7 @@
 import {
   BASIC_ATTACKS,
   canAllocateSkillNode,
+  canStationCraftSmithingRecipe,
   checkItemEquipRequirements,
   checkQuestRequirements,
   CLASS_DEFS,
@@ -21,6 +22,10 @@ import {
   evaluateDiaryProgress,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
+  getSmithingCraftDiscipline,
+  getSmithingRecipeDurationMs,
+  getSmithingRecipeStationReq,
+  getSmithingStationMeta,
   getBagSellAllSummary,
   getBasicAttacksForClass,
   getBeginnerSpells,
@@ -1257,12 +1262,33 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
   const smithSk = player.skills.smithing;
   const smithPct = Math.min(100, Math.round((smithSk.xp / Math.max(1, smithSk.xpToNext)) * 100));
   const hasIronpeakDiary = hasDiaryPerk(player, 'ironpeak_double_bars');
+  const stationMeta = getSmithingStationMeta(
+    ctx.smithingStationNodeId || null,
+    ctx.smithingStationRole === 'smelter'
+      ? 'smelter_t2'
+      : ctx.smithingStationTier === 3
+        ? 'foundry_t3'
+        : 'anvil_t2'
+  );
+  const disciplineLabelMap: Record<string, string> = {
+    smelt: 'Smelter',
+    blade: 'Blade Forge',
+    armor: 'Armor Craft',
+    bow_staff: 'Craft Bench',
+    utility: 'Temper & Stamp'
+  };
 
   const renderRecipeCard = (rec: (typeof SMITHING_RECIPES)[number]) => {
     const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
-    const unlocked = smithSk.level >= rec.reqLevel;
+    const lvlUnlocked = smithSk.level >= rec.reqLevel;
+    const stationCheck = canStationCraftSmithingRecipe(stationMeta, rec);
+    const stationReq = getSmithingRecipeStationReq(rec);
+    const unlocked = lvlUnlocked && stationCheck.ok;
+    const durSec = (getSmithingRecipeDurationMs(rec) / 1000).toFixed(1);
+    const discipline = getSmithingCraftDiscipline(rec.outputTemplateId, rec.category);
+    const discLabel = disciplineLabelMap[discipline] ?? 'Forge';
 
     let maxCraft = 999;
     const ingChips = rec.ingredients
@@ -1296,12 +1322,20 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
             <span class="item-card-pills">
               ${outTpl ? renderItemClassBadge(outTpl, player) : ''}
-              <span class="item-rarity-pill" style="color:${unlocked ? '#f472b6' : 'var(--ink-muted)'}">
-                ${unlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
+              <span class="item-rarity-pill" style="color:${stationCheck.ok ? '#86efac' : '#f59e0b'}">
+                ${stationCheck.ok ? `${esc(discLabel)} • ${durSec}s ✓` : `Needs ${esc(stationReq.badge)}`}
+              </span>
+              <span class="item-rarity-pill" style="color:${lvlUnlocked ? '#f472b6' : 'var(--ink-muted)'}">
+                ${lvlUnlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
               </span>
             </span>
           </div>
           <div class="item-stats-line">${esc(rec.summary)}</div>
+          ${
+            !stationCheck.ok
+              ? `<div class="item-stats-line" style="color:#fbbf24;">✦ ${esc(stationCheck.reason ?? `Visit ${stationReq.hint}`)}</div>`
+              : ''
+          }
           <div class="cook-ing-row">${ingChips}</div>
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-smith="${rec.id}:1" ${canSmith ? '' : 'disabled'}>${verb} 1</button>
@@ -1324,15 +1358,20 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
   const forgeHtml = SMITHING_RECIPES.filter((r) => r.category === 'forge').map(renderRecipeCard).filter(Boolean).join('');
 
   container.innerHTML = `
-    <div class="cook-header-card" style="border-color:#fb923c66;">
+    <div class="cook-header-card" style="border-color:${stationMeta.color}66;">
       <div>
-        <strong style="color:#fb923c;">${pixelIconHtml('node_anvil', 'px-icon-sm')} ${esc(ctx.smithingAnvilName || 'Ironpeak Furnace & Anvil')}</strong>
-        <div class="item-stats-line">Smelt mined ores into bars, then hammer them into Whetstones, Tools, Mithril &amp; Obsidian Gear, Charms &amp; Scrolls!</div>
-        ${
-          hasIronpeakDiary
-            ? `<div style="margin-top:4px;"><span class="cook-burn-badge safe">✦ Ironpeak Diary Active: +20% Double Ingot Smelting Yield!</span></div>`
-            : ''
-        }
+        <strong style="color:${stationMeta.color};">${pixelIconHtml('node_anvil', 'px-icon-sm')} ${esc(ctx.smithingAnvilName || stationMeta.name)}</strong>
+        <div class="item-stats-line">${esc(stationMeta.description)}</div>
+        <div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:6px;">
+          <span class="cook-burn-badge safe" style="color:${stationMeta.color}; border-color:${stationMeta.color}66;">
+            ✦ ${esc(stationMeta.shortName)}
+          </span>
+          ${
+            hasIronpeakDiary
+              ? `<span class="cook-burn-badge safe">✦ Ironpeak Diary Active: +20% Double Ingot Smelting Yield!</span>`
+              : ''
+          }
+        </div>
       </div>
       <div class="cook-lvl-box">
         <strong>Smithing Lv.${smithSk.level}</strong>
@@ -1347,10 +1386,10 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
     </div>
     ${
       !smeltHtml && !forgeHtml
-        ? `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable with your Backpack ores/bars. Toggle off "Craftable Only" to browse all recipes.</p>`
+        ? `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable at this station with your Backpack ores/bars. Toggle off "Craftable Only" to browse all recipes.</p>`
         : `
-          ${smeltHtml ? `<div><h3 class="section-heading">Smelting Furnace (Ore → Bars)</h3><div style="display:flex; flex-direction:column; gap:8px;">${smeltHtml}</div></div>` : ''}
-          ${forgeHtml ? `<div><h3 class="section-heading">Anvil Forging (Bars → Gear, Tools &amp; Scrolls)</h3><div style="display:flex; flex-direction:column; gap:8px;">${forgeHtml}</div></div>` : ''}
+          ${smeltHtml ? `<div><h3 class="section-heading">Blast Smelting Furnace (Ore → Bars)</h3><div style="display:flex; flex-direction:column; gap:8px;">${smeltHtml}</div></div>` : ''}
+          ${forgeHtml ? `<div><h3 class="section-heading">Anvil &amp; Armor Bench Forging (Bars → Weapons, Armor &amp; Tools)</h3><div style="display:flex; flex-direction:column; gap:8px;">${forgeHtml}</div></div>` : ''}
         `
     }
   `;

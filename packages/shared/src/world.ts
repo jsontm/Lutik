@@ -146,6 +146,7 @@ import {
   type QuestWorldEvent
 } from './quests.js';
 import {
+  canStationCraftSmithingRecipe,
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
   FISHING_SPOT_TIERS,
@@ -158,6 +159,8 @@ import {
   getFishingToolStyle,
   getQuickConsumableSlots,
   getRequiredToolHintForStyle,
+  getSmithingRecipeDurationMs,
+  getSmithingStationMeta,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
   MINING_ORE_TIERS,
@@ -9621,7 +9624,14 @@ export class GameWorld {
     }
 
     if (node.kind === 'anvil') {
-      sp.send({ type: 'smithing_open', anvilName: node.name });
+      const station = getSmithingStationMeta(node.id, node.tierId);
+      sp.send({
+        type: 'smithing_open',
+        anvilName: node.name,
+        stationRole: station.role,
+        stationTier: station.tier,
+        stationNodeId: node.id
+      });
       return;
     }
 
@@ -10694,16 +10704,35 @@ export class GameWorld {
 
   private handleSmithRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
-    const nearAnvil = zone.resourceNodes.find(
-      (n) => n.kind === 'anvil' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 3.6
-    );
+    const nearbyAnvils = zone.resourceNodes
+      .filter((n) => n.kind === 'anvil' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.2)
+      .sort(
+        (a, b) =>
+          Math.hypot(sp.state.x - a.x, sp.state.y - a.y) - Math.hypot(sp.state.x - b.x, sp.state.y - b.y)
+      );
+    const nearAnvil = nearbyAnvils[0];
     if (!nearAnvil) {
-      sp.send({ type: 'toast', text: 'Stand next to the Ironpeak Furnace & Anvil to smelt or smith!', tone: 'warning' });
+      sp.send({
+        type: 'toast',
+        text: "Stand next to a Blast Smelter, Quarry Forge, or Orin's Grand Smithy to smelt or smith!",
+        tone: 'warning'
+      });
       return;
     }
 
     const recipe = SMITHING_RECIPES.find((r) => r.id === recipeId);
     if (!recipe) return;
+
+    const stationMeta = getSmithingStationMeta(nearAnvil.id, nearAnvil.tierId);
+    const stationCheck = canStationCraftSmithingRecipe(stationMeta, recipe);
+    if (!stationCheck.ok) {
+      sp.send({
+        type: 'toast',
+        text: stationCheck.reason ?? 'This station cannot craft that recipe.',
+        tone: 'warning'
+      });
+      return;
+    }
 
     const smithLvl = sp.state.skills.smithing.level;
     if (smithLvl < recipe.reqLevel) {
@@ -10805,13 +10834,24 @@ export class GameWorld {
     this.grantLifeSkillXp(sp, zone, 'smithing', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'barsSmithed', totalProduced);
     this.tryRollPetDrop(sp, zone, 'forge_sprite', Math.min(0.35, PET_DROP_CHANCES.smithing * maxCraftable), nowMs);
+
+    // Gently line hero up onto the front foundry brick apron so the walk-around spectacle starts cleanly!
+    const alignX = Math.max(nearAnvil.x - 1.0, Math.min(nearAnvil.x + 1.0, sp.state.x));
+    const alignY = nearAnvil.y + 1.18;
+    if (isBoxWalkable(zone.map, alignX, alignY)) {
+      sp.state.x = alignX;
+      sp.state.y = alignY;
+    }
+
     this.setPlayerAim(sp, nearAnvil.x - sp.state.x, nearAnvil.y - sp.state.y);
+    const baseDurationMs = getSmithingRecipeDurationMs(recipe);
     sp.state.activeSkill = 'smithing';
     sp.state.skillNodeId = nearAnvil.id;
     sp.state.skillTargetX = nearAnvil.x;
     sp.state.skillTargetY = nearAnvil.y;
     sp.state.skillAnimVariant = 'smith';
-    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2450 + Math.max(0, maxCraftable - 1) * 550);
+    sp.state.skillAnimStartedAt = nowMs;
+    sp.state.skillAnimUntil = nowMs + baseDurationMs + Math.min(1800, Math.max(0, maxCraftable - 1) * 450);
     sp.state.skillActivityLabel = `${recipe.category === 'smelt' ? 'Smelting' : 'Forging'} ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;

@@ -2006,6 +2006,9 @@ export type ServerMessage =
   | {
       type: 'smithing_open';
       anvilName: string;
+      stationRole?: 'smelter' | 'anvil' | 'foundry';
+      stationTier?: 1 | 2 | 3;
+      stationNodeId?: string;
     }
   | {
       type: 'herblore_open';

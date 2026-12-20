@@ -944,6 +944,44 @@ class RetroAudio {
     this.beepAt(this.jitter(620), 0.08, 'square', 0.04, 420, 0.01, spatial);
   }
 
+  /** Metallic raw-ore shovel clatter + dark coal rumble into blast furnace! */
+  playSmithLoadOre(spatial?: SpatialCoords): void {
+    if (!this.canPlay('smith_load', 120)) return;
+    this.noiseBurstAt(0.11, 'bandpass', 620, 1.4, 0.06, 0, spatial, 320);
+    this.beepAt(this.jitter(310), 0.06, 'triangle', 0.05, 190, 0.02, spatial);
+    this.beepAt(this.jitter(440), 0.05, 'triangle', 0.042, 260, 0.065, spatial);
+  }
+
+  /** Heavy molten liquid metal crucible pour into cast-iron ingot mold! */
+  playSmithPour(spatial?: SpatialCoords): void {
+    if (!this.canPlay('smith_pour', 140)) return;
+    this.noiseBurstAt(0.24, 'bandpass', 920, 1.1, 0.058, 0, spatial, 540);
+    this.beepAt(this.jitter(220), 0.16, 'sine', 0.045, 340, 0.02, spatial);
+    this.beepAt(this.jitter(380), 0.14, 'triangle', 0.036, 260, 0.1, spatial);
+  }
+
+  /** Dramatic steam hiss (TSSSSS!) as white-hot steel plunges into quench water! */
+  playSmithQuench(spatial?: SpatialCoords): void {
+    if (!this.canPlay('smith_quench', 220)) return;
+    this.noiseBurstAt(0.36, 'highpass', 2400, 0.9, 0.095, 0, spatial, 950);
+    this.noiseBurstAt(0.28, 'bandpass', 1500, 1.6, 0.065, 0.04, spatial, 680);
+    this.beepAt(this.jitter(190), 0.12, 'sine', 0.05, 95, 0, spatial);
+  }
+
+  /** Crisp high-pitched armorer's ball-peen rivet & planishing tap! */
+  playSmithRivet(spatial?: SpatialCoords): void {
+    if (!this.canPlay('smith_rivet', 75)) return;
+    this.beepAt(this.jitter(1720), 0.055, 'triangle', 0.055, 1360, 0, spatial);
+    this.beepAt(this.jitter(3120), 0.075, 'sine', 0.038, 2400, 0.01, spatial);
+  }
+
+  /** Gritty sandstone grindstone blade-honing spark whir! */
+  playSmithGrind(spatial?: SpatialCoords): void {
+    if (!this.canPlay('smith_grind', 110)) return;
+    this.noiseBurstAt(0.18, 'bandpass', 2650, 2.4, 0.062, 0, spatial, 3200);
+    this.beepAt(this.jitter(820), 0.14, 'sawtooth', 0.025, 960, 0, spatial);
+  }
+
   playAlchemyBrew(spatial?: SpatialCoords): void {
     if (!this.canPlay('alchemy', 80)) return;
     this.beepAt(this.jitter(360), 0.07, 'sine', 0.055, 580, 0, spatial);

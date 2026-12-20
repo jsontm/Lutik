@@ -33,7 +33,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v10';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v11';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 15;
 export const PLAYTEST_CHAR_XP_MULT = 10;
 export const PLAYTEST_SKILL_XP_MULT = 4;
@@ -256,14 +256,18 @@ function buildShowcaseHero(config: {
       }
     }
     const discovered = (player.discoveredZones ??= []);
-    if (!discovered.includes('mirrorlake')) {
-      discovered.push('mirrorlake');
-    }
-    if (!discovered.includes('starlight_cove')) {
-      discovered.push('starlight_cove');
+    for (const zid of ['valenhold', 'mirrorlake', 'whisperwood', 'ironpeak', 'starlight_cove']) {
+      if (!discovered.includes(zid)) {
+        discovered.push(zid);
+      }
     }
     const quests = (player.quests ??= {});
     quests.quest_starlight_cove = {
+      status: 'completed',
+      stage: 3,
+      completedAt: Date.now()
+    };
+    quests.quest_pick_and_spark = {
       status: 'completed',
       stage: 3,
       completedAt: Date.now()
@@ -637,6 +641,60 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         smithing: 4,
         herblore: 4,
         runecrafting: 4
+      },
+      actionBars: [
+        ['beginner_wild_swing', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['', '', '']
+      ]
+    }),
+
+    // === MASTER SMITHING & QUARRY TESTER (Lv.10 • Expanded Ironpeak Quarry — Blast Smelter + Quarry Forge + Valenhold Grand Foundry!) ===
+    buildShowcaseHero({
+      id: 'pt_forge_smith',
+      slotIndex: 12,
+      name: 'ForgeSmith',
+      classId: 'knight',
+      level: 10,
+      jobTier: 0,
+      basicAttackId: 'basic_knight_blade',
+      zoneId: 'ironpeak',
+      x: 19,
+      y: 11,
+      dir: 'right',
+      equipment: {
+        weapon: 'mithril_pickaxe',
+        armor: 'squire_hauberk',
+        boots: 'strider_boots',
+        cape: 'ironpeak_diary_cape'
+      },
+      extraInventory: [
+        { templateId: 'bronze_pickaxe' },
+        { templateId: 'iron_runeblade' },
+        { templateId: 'copper_ore', quantity: 8 },
+        { templateId: 'iron_ore', quantity: 8 },
+        { templateId: 'mithril_ore', quantity: 6 },
+        { templateId: 'starlight_ore', quantity: 6 },
+        { templateId: 'magma_ore', quantity: 6 },
+        { templateId: 'obsidian_ore', quantity: 6 },
+        { templateId: 'bronze_bar', quantity: 6 },
+        { templateId: 'iron_bar', quantity: 6 },
+        { templateId: 'mithril_bar', quantity: 10 },
+        { templateId: 'starlight_bar', quantity: 8 },
+        { templateId: 'magma_bar', quantity: 10 },
+        { templateId: 'obsidian_bar', quantity: 10 },
+        { templateId: 'oak_log', quantity: 6 },
+        { templateId: 'birch_log', quantity: 6 },
+        { templateId: 'ashen_log', quantity: 6 },
+        { templateId: 'rune_essence', quantity: 6 }
+      ],
+      lifeSkillLevels: {
+        mining: 9,
+        smithing: 12,
+        woodcutting: 6,
+        fishing: 6,
+        cooking: 6,
+        herblore: 4,
+        runecrafting: 5
       },
       actionBars: [
         ['beginner_wild_swing', 'beginner_quick_patch', 'beginner_pebble_toss'],

@@ -54,7 +54,15 @@ export type PropKind =
   | 'war_table'
   | 'shield_banner'
   | 'archery_target'
-  | 'bow_rack';
+  | 'bow_rack'
+  // Mining Quarry & Blacksmith Foundry Life Props
+  | 'ore_minecart'
+  | 'mine_rail_h'
+  | 'coal_bin'
+  | 'quench_trough'
+  | 'grindstone'
+  | 'ingot_stack'
+  | 'mine_timber_arch';
 
 export interface WorldPropPlacement {
   kind: PropKind;
@@ -215,12 +223,64 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 9.8, y: 9.0 }
   ],
   valenhold_forge: [
-    { kind: 'brazier', x: 3.0, y: 2.0 },
-    { kind: 'brazier', x: 10.0, y: 2.0 },
-    { kind: 'weapon_rack', x: 2.0, y: 4.5 },
-    { kind: 'weapon_rack', x: 11.0, y: 4.5 },
-    { kind: 'supply_crates', x: 2.0, y: 7.5 },
-    { kind: 'supply_crates', x: 11.0, y: 7.5 }
+    // Spacious Indoor Orin's Grand Smithy & Master Foundry (20x14) — all props sit cleanly outside the 6-tile checkered foundry deck!
+    { kind: 'brazier', x: 4.0, y: 2.4 },
+    { kind: 'brazier', x: 16.0, y: 2.4 },
+    { kind: 'coal_bin', x: 7.4, y: 3.1 },
+    { kind: 'coal_bin', x: 16.8, y: 3.1 },
+    { kind: 'knight_armor_stand', x: 2.2, y: 3.6 },
+    { kind: 'knight_armor_stand', x: 17.8, y: 3.6 },
+    { kind: 'ingot_stack', x: 7.4, y: 5.8 },
+    { kind: 'ingot_stack', x: 16.8, y: 5.8 },
+    { kind: 'weapon_rack', x: 2.2, y: 6.8 },
+    { kind: 'weapon_rack', x: 17.8, y: 6.8 },
+    { kind: 'ore_minecart', x: 3.2, y: 9.8 },
+    { kind: 'supply_crates', x: 16.8, y: 9.8 },
+    { kind: 'brazier', x: 7.2, y: 10.6 },
+    { kind: 'brazier', x: 12.8, y: 10.6 }
+  ],
+  ironpeak: [
+    // Ground-layer steel minecart haulage rails connecting West Mining Pit -> Central Forge -> East Blast Smelting Yard -> Far-East Veins!
+    { kind: 'mine_rail_h', x: 5.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 6.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 7.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 8.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 16.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 17.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 18.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 19.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 27.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 28.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 29.0, y: 12.5, groundLayer: true },
+    { kind: 'mine_rail_h', x: 30.0, y: 12.5, groundLayer: true },
+    // Loaded ironbound ore minecarts along the quarry haulage line
+    { kind: 'ore_minecart', x: 5.4, y: 12.4 },
+    { kind: 'ore_minecart', x: 17.2, y: 12.4 },
+    { kind: 'ore_minecart', x: 29.2, y: 12.4 },
+    // Central Quarry Forge Courtyard (anvil_ironpeak at 10, 10)
+    { kind: 'coal_bin', x: 7.8, y: 10.2 },
+    { kind: 'ingot_stack', x: 12.8, y: 10.2 },
+    { kind: 'weapon_rack', x: 15.6, y: 9.2 },
+    { kind: 'brazier', x: 8.4, y: 8.6 },
+    { kind: 'brazier', x: 16.0, y: 8.6 },
+    // Dedicated East Blast Smelting Yard (smelter_ironpeak at 23, 10)
+    { kind: 'coal_bin', x: 20.0, y: 10.2 },
+    { kind: 'coal_bin', x: 26.2, y: 10.2 },
+    { kind: 'ingot_stack', x: 20.4, y: 12.4 },
+    { kind: 'ingot_stack', x: 26.0, y: 12.4 },
+    { kind: 'brazier', x: 19.6, y: 8.4 },
+    { kind: 'brazier', x: 26.6, y: 8.4 },
+    { kind: 'brazier', x: 19.6, y: 13.1 },
+    { kind: 'brazier', x: 26.6, y: 13.1 },
+    // Timber mine-shaft braces, supply crates & quarry lanterns framing the outer mining alcoves
+    { kind: 'mine_timber_arch', x: 3.2, y: 5.4 },
+    { kind: 'mine_timber_arch', x: 22.8, y: 3.4 },
+    { kind: 'mine_timber_arch', x: 34.4, y: 4.0 },
+    { kind: 'supply_crates', x: 3.0, y: 11.4 },
+    { kind: 'supply_crates', x: 30.8, y: 6.8 },
+    { kind: 'brazier', x: 4.6, y: 5.8 },
+    { kind: 'brazier', x: 21.0, y: 4.8 },
+    { kind: 'brazier', x: 32.0, y: 7.0 }
   ],
   valenhold_hall: [
     // North Indoor Grand Tavern Kitchen flanking spice shelves & pantry crates (cleanly outside the checkered culinary terrace!)
@@ -1938,6 +1998,186 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
         px(ctx, 20, 13, '#78350f', 4, 10);
         px(ctx, 20, 8, '#22c55e', 2, 5);
         px(ctx, 22, 9, '#fde047', 2, 4);
+      }),
+      '#1a120a'
+    )
+  );
+
+  // Ground-layer Iron & Oak Minecart Haulage Track (tiles seamlessly edge-to-edge!)
+  props.set(
+    'mine_rail_h',
+    makeCanvas(32, 32, (ctx) => {
+      // Weathered timber railroad cross-ties seated into gravel
+      for (const tx of [2, 8, 14, 20, 26]) {
+        px(ctx, tx, 11, '#291a0e', 4, 13);
+        px(ctx, tx + 1, 12, '#6b4226', 2, 11);
+        px(ctx, tx + 1, 12, '#8c5a33', 1, 9);
+      }
+      // Twin gleaming iron rails + rivets
+      px(ctx, 0, 13, '#334155', 32, 2);
+      px(ctx, 0, 13, '#94a3b8', 32, 1);
+      px(ctx, 0, 20, '#334155', 32, 2);
+      px(ctx, 0, 20, '#94a3b8', 32, 1);
+    })
+  );
+
+  // Iron-Bound Oak Ore Minecart heaped with shimmering Copper, Iron & Mithril chunks
+  props.set(
+    'ore_minecart',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Heaped mineral ore mound rising above cart rim
+        px(ctx, 7, 10, '#475569', 18, 6);
+        px(ctx, 9, 8, '#64748b', 14, 5);
+        px(ctx, 10, 9, '#e08245', 4, 3); // copper chunk
+        px(ctx, 11, 9, '#fdba74', 2, 1);
+        px(ctx, 15, 8, '#38bdf8', 4, 3); // mithril crystal
+        px(ctx, 16, 8, '#e0f2fe', 2, 1);
+        px(ctx, 19, 10, '#cbd5e1', 4, 3); // iron ore
+        // Trapezoidal riveted iron-and-oak cart hopper
+        px(ctx, 4, 14, '#5c3419', 24, 10);
+        px(ctx, 5, 15, '#7c4824', 22, 8);
+        px(ctx, 4, 14, '#334155', 24, 2); // top iron rim
+        px(ctx, 5, 14, '#64748b', 22, 1);
+        px(ctx, 4, 22, '#334155', 24, 2); // bottom iron frame
+        px(ctx, 11, 15, '#334155', 2, 8); // iron vertical straps
+        px(ctx, 19, 15, '#334155', 2, 8);
+        // Twin spoked cast-iron wheels seated cleanly on rail at row 29
+        for (const wx of [9, 22]) {
+          fillPixelEllipse(ctx, wx, 26, 3, 3, '#1e293b');
+          fillPixelEllipse(ctx, wx, 26, 2, 2, '#64748b');
+          px(ctx, wx, 26, '#e2e8f0', 1, 1);
+        }
+      }),
+      '#1a1410'
+    )
+  );
+
+  // Heavy Stone-Walled Coal & Coke Hopper with glowing ember dust & coal shovel
+  props.set(
+    'coal_bin',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Dark heaped anthracite coal mound
+        px(ctx, 6, 10, '#1c1917', 19, 8);
+        px(ctx, 8, 8, '#292524', 15, 6);
+        px(ctx, 10, 9, '#44403c', 4, 2);
+        px(ctx, 17, 10, '#44403c', 4, 2);
+        px(ctx, 14, 12, '#ea580c', 3, 2); // hot ember coal glint
+        px(ctx, 15, 12, '#fde047', 1, 1);
+        // Stone & timber coal bin trough seated flush at row 29
+        px(ctx, 4, 16, '#44403c', 23, 13);
+        px(ctx, 5, 16, '#57534e', 21, 3);
+        px(ctx, 4, 27, '#292524', 23, 2);
+        px(ctx, 5, 21, '#292524', 21, 1);
+        px(ctx, 15, 17, '#292524', 1, 11);
+        // Leaning iron coal shovel on right side
+        px(ctx, 25, 9, '#8c5527', 2, 13);
+        px(ctx, 23, 21, '#475569', 6, 6);
+        px(ctx, 24, 22, '#94a3b8', 4, 2);
+      }),
+      '#1a1410'
+    )
+  );
+
+  // Oak Water & Oil Quenching Barrel with cool shimmering water & perched blacksmith tongs
+  props.set(
+    'quench_trough',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Iron-hooped oak stave barrel
+        px(ctx, 7, 12, '#5c3419', 18, 17);
+        px(ctx, 8, 12, '#854d27', 14, 16);
+        px(ctx, 7, 16, '#334155', 18, 2); // upper iron hoop
+        px(ctx, 7, 24, '#334155', 18, 2); // lower iron hoop
+        px(ctx, 7, 27, '#3b200e', 18, 2);
+        // Cool quenching water surface inside open rim
+        fillPixelEllipse(ctx, 16, 12, 8, 3, '#0284c7');
+        fillPixelEllipse(ctx, 16, 12, 6, 2, '#38bdf8');
+        px(ctx, 13, 11, '#e0f2fe', 4, 1);
+        // Blacksmith tongs resting across top right edge
+        px(ctx, 19, 9, '#475569', 7, 2);
+        px(ctx, 20, 9, '#94a3b8', 5, 1);
+      }),
+      '#1a1410'
+    )
+  );
+
+  // Pedaled Sandstone Blade-Honing Grindstone Wheel in Heavy Oak Frame
+  props.set(
+    'grindstone',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Oak A-frame stand legs & crossbar
+        px(ctx, 7, 16, '#5c3419', 3, 13);
+        px(ctx, 22, 16, '#5c3419', 3, 13);
+        px(ctx, 7, 24, '#854d27', 18, 3);
+        // Heavy circular sandstone sharpening wheel
+        fillPixelEllipse(ctx, 16, 15, 8, 8, '#a8a29e');
+        fillPixelEllipse(ctx, 16, 15, 7, 7, '#d6d3d1');
+        fillPixelEllipse(ctx, 16, 15, 4, 4, '#e7e5e4');
+        px(ctx, 15, 14, '#334155', 3, 3); // steel axle hub
+        px(ctx, 16, 15, '#94a3b8', 1, 1);
+        // Wooden foot treadle lever & water drip tray beneath wheel
+        px(ctx, 11, 21, '#0284c7', 10, 2);
+        px(ctx, 23, 15, '#94a3b8', 3, 2); // crank handle
+      }),
+      '#1a1410'
+    )
+  );
+
+  // Shimmering Pyramid of Freshly Smelted Bronze, Steel & Mithril Ingots on Oak Pallet
+  props.set(
+    'ingot_stack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Heavy oak timber pallet base flush at row 29
+        px(ctx, 4, 24, '#5c3419', 24, 5);
+        px(ctx, 5, 24, '#8c5527', 22, 2);
+        px(ctx, 4, 27, '#3b200e', 24, 2);
+        // Bottom row: 3 gleaming bronze/iron bars
+        for (const bx of [6, 13, 20]) {
+          px(ctx, bx, 20, '#b45309', 6, 4);
+          px(ctx, bx + 1, 20, '#f59e0b', 4, 2);
+          px(ctx, bx + 1, 20, '#fef08a', 2, 1);
+        }
+        // Middle row: 2 gleaming forged steel bars
+        for (const bx of [9, 17]) {
+          px(ctx, bx, 16, '#64748b', 6, 4);
+          px(ctx, bx + 1, 16, '#cbd5e1', 4, 2);
+          px(ctx, bx + 1, 16, '#ffffff', 2, 1);
+        }
+        // Top crown ingot: luminous azure mithril bar!
+        px(ctx, 13, 12, '#0284c7', 6, 4);
+        px(ctx, 14, 12, '#38bdf8', 4, 2);
+        px(ctx, 14, 12, '#e0f2fe', 2, 1);
+      }),
+      '#1a1410'
+    )
+  );
+
+  // Braced Highland Mine-Shaft Timber Arch & Hanging Brass Miner's Lantern
+  props.set(
+    'mine_timber_arch',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Twin massive oak vertical mine-support posts
+        px(ctx, 4, 5, '#4a2811', 5, 24);
+        px(ctx, 5, 5, '#7c4824', 3, 23);
+        px(ctx, 23, 5, '#4a2811', 5, 24);
+        px(ctx, 24, 5, '#7c4824', 3, 23);
+        // Heavy cross-beam lintel + diagonal corner braces + iron bolts
+        px(ctx, 2, 4, '#5c3419', 28, 5);
+        px(ctx, 3, 5, '#8c5527', 26, 2);
+        px(ctx, 8, 9, '#6b3e1f', 3, 4);
+        px(ctx, 21, 9, '#6b3e1f', 3, 4);
+        px(ctx, 5, 6, '#94a3b8', 2, 2);
+        px(ctx, 25, 6, '#94a3b8', 2, 2);
+        // Warm glowing brass miner's lantern suspended from the arch center!
+        px(ctx, 15, 9, '#334155', 2, 3);
+        px(ctx, 13, 12, '#d97706', 6, 6);
+        px(ctx, 14, 13, '#fde047', 4, 4);
+        px(ctx, 15, 14, '#ffffff', 2, 2);
       }),
       '#1a120a'
     )

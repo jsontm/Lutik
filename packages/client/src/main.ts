@@ -3184,7 +3184,10 @@ let lastUpgradeResult: UpgradeResult | null = null;
 let lastScrollResult: ScrollResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
 let cookingStationTier: 1 | 2 | 3 | 4 = 2;
-let smithingAnvilName = 'Ironpeak Furnace & Anvil';
+let smithingAnvilName = 'Ironpeak Quarry Forge & Anvil';
+let smithingStationRole: 'smelter' | 'anvil' | 'foundry' = 'anvil';
+let smithingStationTier: 1 | 2 | 3 = 2;
+let smithingStationNodeId = '';
 let herbloreCauldronName = 'Alchemy Cauldron';
 let runecraftingAltarName = 'Runic Altar';
 let nearestSkillNode: ResourceNodeState | null = null;
@@ -4412,6 +4415,9 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'smithing_open':
       smithingAnvilName = msg.anvilName;
+      smithingStationRole = msg.stationRole ?? 'anvil';
+      smithingStationTier = msg.stationTier ?? 2;
+      smithingStationNodeId = msg.stationNodeId ?? '';
       openGameModal('smithing');
       break;
 
@@ -7438,6 +7444,9 @@ function buildModalContext(winId: ModalId): ModalContext {
     cookingCampfireName,
     cookingStationTier,
     smithingAnvilName,
+    smithingStationRole,
+    smithingStationTier,
+    smithingStationNodeId,
     herbloreCauldronName,
     runecraftingAltarName,
     showMinimap: renderer.showMinimap,
@@ -8897,7 +8906,9 @@ function updateHud(): void {
         : bestNode.kind === 'campfire'
           ? 'Cook'
           : bestNode.kind === 'anvil'
-            ? 'Smith'
+            ? bestNode.id.startsWith('smelter_') || bestNode.tierId?.startsWith('smelter_')
+              ? 'Smelt'
+              : 'Smith'
             : bestNode.kind === 'cauldron'
               ? 'Brew Elixirs'
               : bestNode.kind === 'rune_altar'
