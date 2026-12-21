@@ -4763,12 +4763,7 @@ button {
     padding: 8px 12px;
   }
 
-  /* Lift entire combat cluster cleanly above iOS Home Indicator swipe zone while preserving exact button spacing */
-  .hud-bottom {
-    bottom: max(26px, calc(var(--safe-bottom) + 18px));
-  }
-
-  /* Ergonomic landscape mobile thumb arc with dedicated right-side Movement Slots */
+  /* Ergonomic landscape mobile thumb arc with dedicated right-side Movement Slots (parent .hud-bottom ALREADY applies --safe-right & --safe-bottom!) */
   .auto-attack-btn {
     right: 68px;
     bottom: 15px;
@@ -4914,11 +4909,11 @@ button {
   }
 
   .side-flask-btn.flask-hp {
-    bottom: 134px;
+    bottom: 148px;
   }
 
   .side-flask-btn.flask-mp {
-    bottom: 180px;
+    bottom: 198px;
   }
 
   .context-pills-stack {
@@ -4935,7 +4930,7 @@ button {
 
   .joystick-hint {
     left: calc(54px + var(--safe-left));
-    bottom: max(52px, calc(var(--safe-bottom) + 46px));
+    bottom: calc(40px + var(--safe-bottom));
     width: 58px;
     height: 58px;
   }
@@ -12318,11 +12313,11 @@ button {
   image-rendering: pixelated;
 }
 
-/* Responsive Persistent Chat Box Positioning (clear of left joystick, iOS Home Bar & right combat fan) */
+/* Responsive Persistent Chat Box Positioning (clear of left joystick & right combat fan) */
 @media (max-height: 500px) {
   .hud-chat-box {
     left: calc(134px + var(--safe-left));
-    bottom: max(22px, calc(var(--safe-bottom) + 14px));
+    bottom: calc(8px + var(--safe-bottom));
     width: min(272px, calc(100vw - 420px));
   }
 
@@ -19769,7 +19764,7 @@ button.clog-tile.is-selected {
 
 @media (max-width: 900px), (max-height: 500px) {
   .rpg-dialogue-overlay {
-    padding: 0 calc(8px + var(--safe-right)) max(18px, calc(var(--safe-bottom) + 12px)) calc(8px + var(--safe-left));
+    padding: 0 calc(8px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(8px + var(--safe-left));
   }
 
   .rpg-dlg-card {
