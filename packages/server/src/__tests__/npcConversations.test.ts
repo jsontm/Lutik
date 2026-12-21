@@ -154,9 +154,11 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(turnInLure?.conversation?.some((b) => b.speaker === 'player')).toBe(true);
     expect(turnInLure?.conversation?.some((b) => b.speaker === 'npc' && (b.replies?.length ?? 0) >= 2)).toBe(true);
 
-    // 4. Exhaustive guarantee across ALL 30 quests in QUEST_LIST: ZERO silent quest accepts or silent turn-ins!
+    // 4. Exhaustive guarantee across ALL 30 quests in QUEST_LIST: 100% HANDCRAFTED (zero generic fallback needed!)
+    expect(Object.keys(NPC_CHARACTER_SCRIPTS).length).toBeGreaterThanOrEqual(18);
     expect(QUEST_LIST.length).toBeGreaterThanOrEqual(30);
     for (const quest of QUEST_LIST) {
+      expect(QUEST_CONVERSATION_SCRIPTS[`accept:${quest.id}`], `Missing handcrafted accept script for ${quest.id}`).toBeDefined();
       const acceptBeats = buildQuestAcceptConversation(hero, quest);
       expect(acceptBeats.length, `Missing accept dialogue for ${quest.id}`).toBeGreaterThanOrEqual(1);
       expect(acceptBeats[0].replies?.length ?? 0, `Missing player reply on accept for ${quest.id}`).toBeGreaterThanOrEqual(1);
@@ -164,6 +166,10 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
       for (let i = 0; i < quest.stages.length; i++) {
         const stage = quest.stages[i];
         if (stage.objective.kind === 'talk_npc' || stage.objective.kind === 'deliver_item') {
+          expect(
+            QUEST_CONVERSATION_SCRIPTS[`stage:${quest.id}:${stage.id}`],
+            `Missing handcrafted stage script for ${quest.id}:${stage.id}`
+          ).toBeDefined();
           const isFinal = i >= quest.stages.length - 1;
           const stageBeats = buildQuestStageConversation(hero, quest, stage, isFinal);
           expect(stageBeats.length, `Missing stage dialogue for ${quest.id}:${stage.id}`).toBeGreaterThanOrEqual(1);
