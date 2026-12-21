@@ -1112,6 +1112,7 @@ export const modalUiState = {
   confirmDeleteBarIdx: null as number | null,
   inspectedForgeScrollId: null as string | null,
   inspectedTreeNodeId: null as string | null,
+  gearLadderExpanded: false as boolean,
   selectedBestiaryId: null as string | null,
   selectedWorldMapZoneId: null as string | null,
   pendingFocusWorldMapTooltip: false,

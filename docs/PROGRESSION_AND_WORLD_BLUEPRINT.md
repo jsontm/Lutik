@@ -38,6 +38,21 @@ Each Era spans **20 levels** across Combat and Life Skills, with **micro-milesto
 
 ---
 
+## 2B. Unified Lv.200 Combat, 2,400 Total Level & Every-10-Levels Gear Tiers
+
+- **Unified Level Cap (`Lv.1 → Lv.200`):** Character Combat Level (`MAX_CHARACTER_LEVEL = 200`) and all **12 Skills** (`melee`, `magic`, `distance`, `defense`, `slayer` + 7 life skills, `MAX_SKILL_LEVEL = 200`) scale together to **Lv.200** (**Total Level cap = 2,400**).
+- **Best Gear Every 10 Levels (`20 Milestone Tiers: Lv.10, 20, 30, …, 200` + `Lv.1 Starter`):**
+  - Each 20-level **Era** cleanly contains **2 Gear Tiers**:
+    1. **Mid-Era Tier (`Lv.10, 30, 50, 70, 90, 110, 130, 150, 170, 190`):** Dependable upgrade sets from open-world monsters, regional Party Quests, and regional Crafting.
+    2. **Era-Cap Pinnacle Tier (`Lv.20, 40, 60, 80, 100, 120, 140, 160, 180, 200`):** Each Era’s Best-in-Slot sets earned from **Regional Bosses / Raids**, **Hard Dungeons / PQs**, **Superior Elites**, and **Masterwork Boss-Core Crafting**.
+  - **All 4 Pillars Feed Best-in-Slot Gear at Every 10-Level Band:**
+    - **Monster Drops & Elites:** Open-world grinding rares & unique build passives.
+    - **Party Quests & Dungeons:** Group/solo instanced drops & Token Shop pieces.
+    - **Regional Bosses & Raids:** Iconic drops + rare **Boss Cores / Trophies**.
+    - **Skilling & Crafting:** Smithing, Fletching, Runecrafting, Cooking & Herblore tier sets + **Boss-Core Masterwork Infusions**.
+
+---
+
 ## 3. Multi-Zone Regional Anatomy
 
 Every Region follows a proven **5-part spatial blueprint** so biomes feel expansive and purposeful:

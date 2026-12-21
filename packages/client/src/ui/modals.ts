@@ -20,6 +20,8 @@ import {
   evaluateDiaryProgress,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
+  GEAR_SOURCE_PILLAR_META,
+  GEAR_TIER_BANDS,
   getBagSellAllSummary,
   getBasicAttacksForClass,
   getBeginnerSpells,
@@ -29,17 +31,20 @@ import {
   getBestToolInInventory,
   getBranchMaxPoints,
   getBranchPointsSpent,
+  getCharacterProgressionSummary,
   getClaimableDailyBountyCount,
   getCollectionLogSummary,
   getConsumableQuantity,
   getCookingBurnChance,
   getDefaultMovementSlots,
   getDefaultScrollSlots,
+  getGearTierBandForLevel,
   getResourcePouchCapacity,
   getResourcePouchTotalUsed,
   getResourcePouchUsed,
   getToolBeltItems,
   getToolBeltSlotForTemplate,
+  MAX_CHARACTER_LEVEL,
   RESOURCE_POUCH_KINDS,
   RESOURCE_POUCH_META,
   TOOL_BELT_SLOT_META,
@@ -670,6 +675,14 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
             <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
             ${renderItemClassBadge(item, player)}
             <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
+            ${
+              item.kind === 'equipment'
+                ? (() => {
+                    const tierBand = getGearTierBandForLevel(item.minLevel ?? 1);
+                    return `<span class="gear-tier-pill" style="border-color:${tierBand.accentColor}77; color:${tierBand.accentColor}">Era ${tierBand.era} · Lv.${tierBand.reqLevel} Tier</span>`;
+                  })()
+                : ''
+            }
           </div>
         </div>
       </div>
@@ -1029,6 +1042,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
       </div>`;
   }).join('');
 
+  const prog = getCharacterProgressionSummary(player);
   container.innerHTML = `
     ${charTabsHtml}
     <div class="char-landscape-wrap">
@@ -1038,13 +1052,17 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
           <div class="paperdoll-stage">
             <div class="paperdoll-stage-head">
               <strong class="paperdoll-hero-name">${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}</strong>
-              <span class="paperdoll-hero-sub">Lv.${player.level} ${
+              <span class="paperdoll-hero-sub">Lv.${player.level}<span style="opacity:0.65;">/${MAX_CHARACTER_LEVEL}</span> ${
                 subDef
                   ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
                   : getPlayerJobTier(player) === 0
                     ? `<span style="color:#d6cbb5; font-weight:700;">Beginner</span> <span style="color:var(--ink-muted)">(${esc(cls.name)} path)</span>`
                     : esc(cls.name)
               } • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+              <div class="char-era-strip">
+                <span class="char-era-pill" style="border-color:${prog.era.color}66; color:${prog.era.color};">Era ${prog.era.era} · ${esc(prog.era.name)}</span>
+                <span class="char-era-pill">Total Lv.${prog.totalLevel}/${prog.maxTotalLevel}</span>
+              </div>
             </div>
             <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
             <div class="paperdoll-controls">
@@ -5448,12 +5466,45 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     `;
   }).join('');
 
+  const prog = getCharacterProgressionSummary(player);
+  const focusTier = prog.nextGearTier ?? prog.currentGearTier;
+  const sourcePillarsHtml = (['monsters', 'pq_dungeon', 'boss_raid', 'crafting'] as const)
+    .map((pKey) => {
+      const meta = GEAR_SOURCE_PILLAR_META[pKey];
+      return `
+        <div class="gear-source-chip" style="border-color:${meta.color}44;">
+          <strong style="color:${meta.color};">${esc(meta.shortLabel)}</strong>
+          <span>${esc(focusTier.sources[pKey])}</span>
+        </div>`;
+    })
+    .join('');
+
+  const allTiersHtml = modalUiState.gearLadderExpanded
+    ? `<div class="gear-ladder-all">
+        ${GEAR_TIER_BANDS.map((band) => {
+          const isCur = band.tier === prog.currentGearTier.tier;
+          const isNext = prog.nextGearTier?.tier === band.tier;
+          return `
+            <div class="gear-ladder-row${isCur ? ' is-current' : isNext ? ' is-next' : ''}">
+              <div class="gear-ladder-row-left">
+                <span class="gear-ladder-lv" style="color:${band.accentColor}; border-color:${band.accentColor}66;">Lv.${band.reqLevel}</span>
+                <div style="min-width:0;">
+                  <div class="gear-ladder-row-title">${esc(band.name)}${isCur ? ' (Current)' : isNext ? ' (Next)' : ''}</div>
+                  <div class="gear-ladder-row-sub">Era ${band.era} · ${esc(band.regionName)} · ${esc(band.materialTheme)}</div>
+                </div>
+              </div>
+              <span class="gear-ladder-status ${band.status === 'playable' ? 'is-live' : 'is-planned'}">${band.status === 'playable' ? 'Live' : 'Era ' + band.era}</span>
+            </div>`;
+        }).join('')}
+      </div>`
+    : '';
+
   container.innerHTML = `
     <div class="talents-body">
       <div class="talents-banner">
         <div>
           <div class="talents-banner-title">Available Stat Points: <strong style="color:var(--gold-bright)">${unspentAp}</strong></div>
-          <div class="talents-banner-sub">+5 Stat Points every level-up • High-tier gear (Lv.5+) checks core stats</div>
+          <div class="talents-banner-sub">Combat Lv.${prog.combatLevel}/${prog.maxCombatLevel} • <span style="color:${prog.era.color}; font-weight:700;">Era ${prog.era.era} (${esc(prog.era.name)})</span> • Total Skill Lv.${prog.totalLevel}/${prog.maxTotalLevel} • +5 Stat Pts / Lv</div>
         </div>
         <div class="talents-banner-actions">
           <button type="button" class="btn-primary btn-xs" id="btn-auto-ap" ${unspentAp <= 0 ? 'disabled' : ''}>Auto-Assign (${unspentAp})</button>
@@ -5484,6 +5535,42 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
           ${Math.max(0, Math.round(player.shieldHp ?? 0)) > 0 ? `<span class="hp-bd-chip is-shield">Active Shield <strong>+${Math.round(player.shieldHp)}</strong></span>` : ''}
         </div>
       </div>
+
+      <div class="gear-ladder-card">
+        <div class="gear-ladder-head">
+          <div>
+            <div class="gear-ladder-title">Gear Tiers (Every 10 Levels • Lv.1 → 200)</div>
+            <div class="gear-ladder-sub">Best gear at every 10 levels comes from Monsters, PQs, Bosses/Raids &amp; Crafting</div>
+          </div>
+          <button type="button" class="btn-secondary btn-xs" id="btn-toggle-gear-ladder">
+            ${modalUiState.gearLadderExpanded ? 'Hide All 20 Tiers ▲' : 'Browse All 20 Tiers ▼'}
+          </button>
+        </div>
+
+        <div class="gear-ladder-summary">
+          <div class="gear-ladder-box">
+            <span class="gear-ladder-box-kicker">Current Band · Lv.${prog.currentGearTier.reqLevel}</span>
+            <span class="gear-ladder-box-name" style="color:${prog.currentGearTier.accentColor};">${esc(prog.currentGearTier.name)}</span>
+            <span class="gear-ladder-box-meta">Era ${prog.currentGearTier.era} · ${esc(prog.currentGearTier.materialTheme)}</span>
+          </div>
+          ${
+            prog.nextGearTier
+              ? `<div class="gear-ladder-box is-next">
+                   <span class="gear-ladder-box-kicker">Next Gear Milestone · Lv.${prog.nextGearTier.reqLevel}</span>
+                   <span class="gear-ladder-box-name" style="color:${prog.nextGearTier.accentColor};">${esc(prog.nextGearTier.name)}</span>
+                   <span class="gear-ladder-box-meta">Era ${prog.nextGearTier.era} · ${esc(prog.nextGearTier.regionName)}</span>
+                 </div>`
+              : `<div class="gear-ladder-box is-next">
+                   <span class="gear-ladder-box-kicker">Mythic Cap Reached!</span>
+                   <span class="gear-ladder-box-name" style="color:#f472b6;">Lv.200 Eternium Pinnacle</span>
+                   <span class="gear-ladder-box-meta">Max Combat Tier across all 10 Eras</span>
+                 </div>`
+          }
+        </div>
+
+        <div class="gear-source-grid">${sourcePillarsHtml}</div>
+        ${allTiersHtml}
+      </div>
     </div>
   `;
 
@@ -5501,6 +5588,11 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#btn-use-ap-reset')?.addEventListener('click', () => {
     if (apScroll) ctx.send({ type: 'use_item', itemId: apScroll.id });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-toggle-gear-ladder')?.addEventListener('click', () => {
+    modalUiState.gearLadderExpanded = !modalUiState.gearLadderExpanded;
+    renderTalents(container, ctx);
   });
 }
 

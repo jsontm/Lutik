@@ -6574,6 +6574,218 @@ button {
   }
 }
 
+/* ==================== LV.200 ERA & EVERY-10-LEVELS GEAR LADDER ==================== */
+
+.char-era-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.char-era-pill {
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 13, 10, 0.88);
+  border: 1px solid rgba(201, 157, 75, 0.45);
+  color: var(--ink-ivory);
+}
+
+.gear-tier-pill {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(24, 19, 13, 0.92);
+  border: 1px solid rgba(229, 190, 106, 0.5);
+  color: #fde68a;
+}
+
+.gear-ladder-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(28, 22, 16, 0.96), rgba(16, 13, 10, 0.96));
+  border: 1px solid rgba(201, 157, 75, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gear-ladder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gear-ladder-title {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  color: var(--gold-bright);
+  letter-spacing: 0.02em;
+}
+
+.gear-ladder-sub {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.gear-ladder-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.gear-ladder-box {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(12, 10, 8, 0.82);
+  border: 1px solid var(--border-stone);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gear-ladder-box.is-next {
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+.gear-ladder-box-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.gear-ladder-box-name {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-ivory);
+}
+
+.gear-ladder-box-meta {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+}
+
+.gear-source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 5px;
+}
+
+.gear-source-chip {
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(15, 12, 9, 0.86);
+  border: 1px solid rgba(120, 105, 84, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.66rem;
+  line-height: 1.28;
+  color: var(--ink-ivory);
+}
+
+.gear-source-chip strong {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.gear-ladder-all {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.gear-ladder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(14, 11, 9, 0.85);
+  border: 1px solid rgba(110, 96, 78, 0.3);
+  font-size: 0.68rem;
+}
+
+.gear-ladder-row.is-current {
+  border-color: rgba(74, 222, 128, 0.72);
+  background: rgba(18, 42, 26, 0.45);
+}
+
+.gear-ladder-row.is-next {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: rgba(54, 39, 12, 0.42);
+}
+
+.gear-ladder-row-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.gear-ladder-lv {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  min-width: 44px;
+  text-align: center;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.gear-ladder-row-title {
+  font-weight: 700;
+  color: var(--ink-ivory);
+}
+
+.gear-ladder-row-sub {
+  font-size: 0.62rem;
+  color: var(--ink-muted);
+}
+
+.gear-ladder-status {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 5px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.gear-ladder-status.is-live {
+  background: rgba(74, 222, 128, 0.18);
+  color: #86efac;
+  border: 1px solid rgba(74, 222, 128, 0.5);
+}
+
+.gear-ladder-status.is-planned {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
 /* ==================== OSRS QUEST SYSTEM (LIST, JOURNAL, DIALOGUE & COMPLETE SCROLL) ==================== */
 
 .quest-overview-card {
