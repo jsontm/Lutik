@@ -1,6 +1,7 @@
 import {
   BASIC_ATTACKS,
   canAllocateSkillNode,
+  canStationCraftSmithingRecipe,
   checkItemEquipRequirements,
   checkQuestRequirements,
   CLASS_DEFS,
@@ -11,6 +12,7 @@ import {
   computeGuildBonuses,
   computePlayerStats,
   COOKING_RECIPES,
+  COOKING_STATION_TIERS,
   CORE_STAT_KEYS,
   CORE_STAT_META,
   DAILY_BOUNTY_BONUS_REWARD,
@@ -20,9 +22,14 @@ import {
   evaluateDiaryProgress,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
+  getSmithingCraftDiscipline,
+  getSmithingRecipeDurationMs,
+  getSmithingRecipeStationReq,
+  getSmithingStationMeta,
   getBagSellAllSummary,
   getBasicAttacksForClass,
   getBeginnerSpells,
+  getBestAvailableTool,
   getBestiaryEntries,
   getBestiarySummary,
   getBestToolInInventory,
@@ -34,6 +41,8 @@ import {
   getConsumableQuantity,
   getCookingBurnChance,
   getDefaultScrollSlots,
+  getSkillEra,
+  MAX_SKILL_LEVEL,
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
   getEffectiveItemStats,
@@ -241,8 +250,6 @@ import {
   type QuestFilterMode,
   type SkillsTabMode
 } from '../modalShared';
-
-let inspectedSkillGuideCategory = 'all';
 
 export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
   const { player, skillsTab } = ctx;
@@ -696,12 +703,18 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       ${bodyHtml}
     `;
   } else {
-    const eqPole = getEquippedTool(player, 'fishing_pole', player.skills.fishing.level);
-    const eqAxe = getEquippedTool(player, 'axe', player.skills.woodcutting.level);
-    const eqPick = getEquippedTool(player, 'pickaxe', player.skills.mining.level);
-    const bagPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
-    const bagAxe = getBestToolInInventory(player.inventory, 'axe', player.skills.woodcutting.level);
-    const bagPick = getBestToolInInventory(player.inventory, 'pickaxe', player.skills.mining.level);
+    const bestPole = getBestAvailableTool(player, 'fishing_pole', player.skills.fishing.level);
+    const bestAxe = getBestAvailableTool(player, 'axe', player.skills.woodcutting.level);
+    const bestPick = getBestAvailableTool(player, 'pickaxe', player.skills.mining.level);
+    const formatToolStatus = (
+      res: ReturnType<typeof getBestAvailableTool>,
+      missingHint: string
+    ): string => {
+      if (!res) return missingHint;
+      if (res.fromBelt) return `Tool Belt: ${res.item.name} (T${res.tier}) ✓ Auto-drawn`;
+      if (res.fromBag) return `In Bag: ${res.item.name} (T${res.tier}) ✓ Auto-drawn`;
+      return `Equipped: ${res.item.name} (T${res.tier}) ✓`;
+    };
 
     const lifeCards: Array<{
       key: SkillGuideKey;
@@ -715,14 +728,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       {
         key: 'fishing',
         name: 'Fishing',
-        icon: eqPole?.item.templateId ?? bagPole?.item.templateId ?? 'wooden_fishing_pole',
+        icon: bestPole?.item.templateId ?? 'wooden_fishing_pole',
         color: '#63d2ff',
         skill: player.skills.fishing,
-        subtitle: eqPole
-          ? `Equipped: ${eqPole.item.name} (T${eqPole.tier}) ✓`
-          : bagPole
-            ? `In Bag: ${bagPole.item.name} — Equip in Weapon slot to fish!`
-            : 'No Fishing Pole — Equip one to fish',
+        subtitle: formatToolStatus(bestPole, 'No Fishing Tool — Belt or carry one in your bag to fish'),
         unlockNote: Object.values(FISHING_SPOT_TIERS)
           .map((s) => `${s.name} (Lv.${s.reqLevel})`)
           .join(' • ')
@@ -730,14 +739,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       {
         key: 'woodcutting',
         name: 'Woodcutting',
-        icon: eqAxe?.item.templateId ?? bagAxe?.item.templateId ?? 'iron_hatchet',
+        icon: bestAxe?.item.templateId ?? 'iron_hatchet',
         color: '#9ae66e',
         skill: player.skills.woodcutting,
-        subtitle: eqAxe
-          ? `Equipped: ${eqAxe.item.name} (T${eqAxe.tier}) ✓`
-          : bagAxe
-            ? `In Bag: ${bagAxe.item.name} — Equip in Weapon slot to chop!`
-            : 'No Axe — Equip one to chop timber',
+        subtitle: formatToolStatus(bestAxe, 'No Axe — Belt or carry one in your bag to chop timber'),
         unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
           .map((t) => `${t.name} (Lv.${t.reqLevel})`)
           .join(' • ')
@@ -748,20 +753,16 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         icon: 'starlight_salmon_stew',
         color: '#ffb84d',
         skill: player.skills.cooking,
-        subtitle: 'Cook raw fish + timber logs at any Campfire Hearth (0% burn at Starlight Cove!)',
+        subtitle: 'Cook raw fish + timber logs at any Campfire Hearth (draws directly from Pouches + Bag!)',
         unlockNote: `${COOKING_RECIPES.filter((r) => player.skills.cooking.level >= r.reqLevel).length} / ${COOKING_RECIPES.length} recipes unlocked`
       },
       {
         key: 'mining',
         name: 'Mining',
-        icon: eqPick?.item.templateId ?? bagPick?.item.templateId ?? 'bronze_pickaxe',
+        icon: bestPick?.item.templateId ?? 'bronze_pickaxe',
         color: '#fb923c',
         skill: player.skills.mining,
-        subtitle: eqPick
-          ? `Equipped: ${eqPick.item.name} (T${eqPick.tier}) ✓`
-          : bagPick
-            ? `In Bag: ${bagPick.item.name} — Equip in Weapon slot to mine!`
-            : 'No Pickaxe — Equip one to mine in Ironpeak Quarry',
+        subtitle: formatToolStatus(bestPick, 'No Pickaxe — Belt or carry one in your bag to mine in Ironpeak Quarry'),
         unlockNote: Object.values(MINING_ORE_TIERS)
           .map((o) => `${o.name} (Lv.${o.reqLevel})`)
           .join(' • ')
@@ -849,7 +850,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       const curLv = skillMeta.skill.level;
       const pct = Math.min(100, Math.round((skillMeta.skill.xp / Math.max(1, skillMeta.skill.xpToNext)) * 100));
       const validCat = guide.categories.some((c) => c.id === modalUiState.inspectedSkillGuideCategory)
-        ? inspectedSkillGuideCategory
+        ? modalUiState.inspectedSkillGuideCategory
         : 'all';
       modalUiState.inspectedSkillGuideCategory = validCat;
 
@@ -865,11 +866,13 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           return `
             <button
               type="button"
+              role="tab"
+              aria-selected="${isActive ? 'true' : 'false'}"
               class="skill-guide-cat-btn${isActive ? ' active' : ''}"
               data-skill-guide-cat="${esc(c.id)}"
-              style="${isActive ? `border-color:${guide.color}; color:${guide.color};` : ''}"
+              style="${isActive ? `border-color:${guide.color}; background:${guide.color}2b; color:#ffffff; box-shadow:0 0 0 1px ${guide.color}66, 0 2px 8px ${guide.color}30;` : ''}"
             >
-              ${esc(c.label)} <span class="skill-guide-cat-count">${count}</span>
+              ${esc(c.label)} <span class="skill-guide-cat-count" style="${isActive ? `color:${guide.color};` : ''}">${count}</span>
             </button>`;
         })
         .join('');
@@ -913,12 +916,13 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
                 <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close Skill Guide">✕</button>
               </div>
               <div class="equip-tooltip-badges">
-                <span class="skill-lvl-pill">Lv.${curLv} • ${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)</span>
+                <span class="skill-lvl-pill">Lv.${curLv} / ${MAX_SKILL_LEVEL} • ${curLv >= MAX_SKILL_LEVEL ? 'MAX' : `${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)`}</span>
+                <span class="skill-lvl-pill" style="border-color:${getSkillEra(curLv).color}66; color:${getSkillEra(curLv).color};">Era ${getSkillEra(curLv).era} · ${getSkillEra(curLv).name}</span>
               </div>
             </div>
           </div>
           <div class="skill-xp-track" style="margin:2px 0 4px;">
-            <div class="skill-xp-fill" style="width:${pct}%; background:${guide.color};"></div>
+            <div class="skill-xp-fill" style="width:${curLv >= MAX_SKILL_LEVEL ? 100 : pct}%; background:${guide.color};"></div>
           </div>
           <div class="skill-guide-summary">${esc(guide.summary)}</div>
           ${skillMeta.subtitle ? `<div class="skill-guide-status-line">${esc(skillMeta.subtitle)}</div>` : ''}
@@ -930,7 +934,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           </div>
           <div class="skill-guide-footer">
             <span>Unlocked <strong>${unlockedCount} / ${filtered.length}</strong> in ${esc(catLabelById.get(validCat) ?? 'All')}</span>
-            <span>Level Unlock Table</span>
+            <span>Cap Lv.${MAX_SKILL_LEVEL} • ${esc(getSkillEra(curLv).regionName)}</span>
           </div>
         </div>`;
 
@@ -962,9 +966,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     if (ctx.compactPhone) {
       const tilesHtml = allSkills
         .map((s) => {
-          const pct = Math.min(100, Math.round((s.skill.xp / Math.max(1, s.skill.xpToNext)) * 100));
+          const pct = s.skill.level >= MAX_SKILL_LEVEL ? 100 : Math.min(100, Math.round((s.skill.xp / Math.max(1, s.skill.xpToNext)) * 100));
           const isSel = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey === s.key;
           const baseBorder = `${s.color}66`;
+          const era = getSkillEra(s.skill.level);
           return `
             <button
               type="button"
@@ -974,11 +979,11 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
               data-tt-owner="skills"
               data-base-border-color="${baseBorder}"
               style="border-color:${isSel ? '#ffe07d' : baseBorder};"
-              title="${esc(s.name)} Lv.${s.skill.level} — Tap for level unlocks"
+              title="${esc(s.name)} Lv.${s.skill.level}/${MAX_SKILL_LEVEL} (Era ${era.era} ${era.name}) — Tap for unlocks"
             >
               <div class="compact-skill-top">
                 <img src="${getItemSpriteDataUrl(s.icon)}" alt="" class="compact-skill-img" draggable="false" />
-                <strong class="compact-skill-lvl" style="color:${s.color}">${s.skill.level}</strong>
+                <strong class="compact-skill-lvl" style="color:${s.color}">${s.skill.level}<span style="font-size:0.56rem; opacity:0.65;">/${MAX_SKILL_LEVEL}</span></strong>
               </div>
               <span class="compact-skill-name">${esc(s.shortName)}</span>
               <div class="compact-skill-bar">
@@ -990,7 +995,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
 
       container.innerHTML = `
         ${tabBarHtml}
-        <div class="compact-inspector-hint">Tap any skill tile below (like <strong>Fishing</strong>) to open its level unlock guide!</div>
+        <div class="compact-inspector-hint">Tap any skill tile (cap <strong>Lv.${MAX_SKILL_LEVEL}</strong> across 10 Regions) to open its unlock guide!</div>
         <div class="compact-skill-grid">${tilesHtml}</div>
       `;
     } else {
@@ -1003,8 +1008,9 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         sub?: string,
         unlock?: string
       ) => {
-        const pct = Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
+        const pct = sk.level >= MAX_SKILL_LEVEL ? 100 : Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
         const isSelected = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey === key;
+        const era = getSkillEra(sk.level);
         return `
           <button
             type="button"
@@ -1019,9 +1025,9 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
             </div>
             <div class="skill-card-body">
               <div class="skill-card-head">
-                <strong style="color:${color}">${esc(name)}</strong>
+                <strong style="color:${color}">${esc(name)} <span style="font-size:0.68rem; color:${era.color}; font-weight:600;">· Era ${era.era}</span></strong>
                 <div class="skill-card-head-right">
-                  <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
+                  <span class="skill-lvl-pill">Lv.${sk.level}/${MAX_SKILL_LEVEL} • ${sk.level >= MAX_SKILL_LEVEL ? 'MAX' : `${sk.xp}/${sk.xpToNext} XP (${pct}%)`}</span>
                   <span class="skill-guide-open-pill">Unlocks ▸</span>
                 </div>
               </div>
@@ -1112,12 +1118,17 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
   const [slotQ, slotE] = getQuickConsumableSlots(player);
   const hasMirrorlakeDiary = hasDiaryPerk(player, 'mirrorlake_fish_and_hearth');
   const isStarlightHearth = player.zoneId === 'starlight_cove';
+  const stationTier = ctx.cookingStationTier ?? 2;
+  const stationMeta = COOKING_STATION_TIERS[stationTier];
 
   const recipeCards = COOKING_RECIPES.map((rec) => {
     const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
-    const unlocked = cookSk.level >= rec.reqLevel;
+    const levelUnlocked = cookSk.level >= rec.reqLevel;
+    const stationMet = stationTier >= rec.reqStationTier;
+    const unlocked = levelUnlocked && stationMet;
+    const reqStationMeta = COOKING_STATION_TIERS[rec.reqStationTier];
     const burnChance = getCookingBurnChance(cookSk.level, rec.reqLevel, player.zoneId, hasMirrorlakeDiary);
     const burnPct = Math.round(burnChance * 100);
 
@@ -1141,10 +1152,15 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     if (modalUiState.craftingOnlyCraftable && !canCook) return '';
     const isBoundQ = slotQ === rec.outputTemplateId;
     const isBoundE = slotE === rec.outputTemplateId;
-    const burnBadge = unlocked
+    const cookSec = (rec.cookDurationMs / 1000).toFixed(1).replace(/\.0$/, '');
+    const stationPill = `<span class="cook-burn-badge${stationMet ? ' safe' : ' risk'}" style="${stationMet ? '' : `border-color:${reqStationMeta.color}88; color:${reqStationMeta.color};`}">${stationMet ? `${reqStationMeta.shortName}+ ✓` : `Needs ${reqStationMeta.shortName}`}</span>`;
+    const burnBadge = levelUnlocked
       ? burnPct === 0
         ? `<span class="cook-burn-badge safe">0% Burn ✓</span>`
         : `<span class="cook-burn-badge risk">${pixelIconHtml('node_fire', 'px-icon-xs')} ${burnPct}% Burn Risk</span>`
+      : '';
+    const stationHintHtml = !stationMet
+      ? `<div class="item-stats-line" style="color:${reqStationMeta.color}; margin-top:2px;">Requires ${esc(reqStationMeta.locationHint)}</div>`
       : '';
 
     return `
@@ -1153,11 +1169,12 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
         <div class="item-card-content">
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}</span>
-            <span class="item-rarity-pill" style="color:${unlocked ? '#ffb84d' : 'var(--ink-muted)'}">
-              ${unlocked ? `Cook Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
+            <span class="item-rarity-pill" style="color:${levelUnlocked ? '#ffb84d' : 'var(--ink-muted)'}">
+              ${levelUnlocked ? `Cook Lv.${rec.reqLevel} • ${cookSec}s • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
             </span>
           </div>
-          <div class="item-stats-line">${esc(rec.summary)} ${burnBadge}</div>
+          <div class="item-stats-line">${esc(rec.summary)} ${stationPill} ${burnBadge}</div>
+          ${stationHintHtml}
           <div class="cook-ing-row">${ingChips}</div>
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-cook="${rec.id}:1" ${canCook ? '' : 'disabled'}>Cook 1</button>
@@ -1185,19 +1202,19 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
   const recipeHtml =
     recipeCards.length > 0
       ? recipeCards.join('')
-      : `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable with your Backpack ingredients. Toggle off "Craftable Only" to view all recipes.</p>`;
+      : `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable at this ${esc(stationMeta.shortName)}. Visit a higher-tier kitchen or toggle off "Craftable Only".</p>`;
 
   const hearthBonusNote = isStarlightHearth
-    ? '<span class="cook-burn-badge safe">✦ Starlight Cove Hearth: 0% Burn Bonus Active!</span>'
+    ? '<span class="cook-burn-badge safe">✦ Starlight Master Kitchen (Tier 4): All Dishes &amp; 0% Burn Active!</span>'
     : hasMirrorlakeDiary
-      ? '<span class="cook-burn-badge safe">✦ Mirrorlake Diary: -50% Burn Risk Active!</span>'
-      : '<span style="font-size:0.72rem; color:var(--ink-muted);">Master recipes (+4 Cooking levels above req) or cook at Starlight Cove for 0% burn.</span>';
+      ? `<span class="cook-burn-badge safe">✦ ${esc(stationMeta.shortName)} (Cooks Tier 1–${stationTier}) • -50% Burn</span>`
+      : `<span class="cook-burn-badge safe" style="border-color:${stationMeta.color}88; color:${stationMeta.color};">✦ ${esc(stationMeta.shortName)} • Cooks Tier 1${stationTier > 1 ? `–${stationTier}` : ''} dishes</span>`;
 
   container.innerHTML = `
     <div class="cook-header-card">
       <div>
-        <strong style="color:#ffbe6b;">${pixelIconHtml('node_fire', 'px-icon-sm')} ${esc(ctx.cookingCampfireName || 'Campfire Hearth')}</strong>
-        <div class="item-stats-line">Combine caught fish &amp; chopped timber into meals that heal more than potions or grant combat buffs!</div>
+        <strong style="color:#ffbe6b;">${pixelIconHtml('node_fire', 'px-icon-sm')} ${esc(ctx.cookingCampfireName || stationMeta.name)}</strong>
+        <div class="item-stats-line">${esc(stationMeta.description)} Higher-tier kitchens cook all lower-tier recipes!</div>
         <div style="margin-top:4px;">${hearthBonusNote}</div>
       </div>
       <div class="cook-lvl-box">
@@ -1223,6 +1240,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.cook!.split(':');
       ctx.send({ type: 'cook_recipe', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 
@@ -1244,12 +1262,33 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
   const smithSk = player.skills.smithing;
   const smithPct = Math.min(100, Math.round((smithSk.xp / Math.max(1, smithSk.xpToNext)) * 100));
   const hasIronpeakDiary = hasDiaryPerk(player, 'ironpeak_double_bars');
+  const stationMeta = getSmithingStationMeta(
+    ctx.smithingStationNodeId || null,
+    ctx.smithingStationRole === 'smelter'
+      ? 'smelter_t2'
+      : ctx.smithingStationTier === 3
+        ? 'foundry_t3'
+        : 'anvil_t2'
+  );
+  const disciplineLabelMap: Record<string, string> = {
+    smelt: 'Smelter',
+    blade: 'Blade Forge',
+    armor: 'Armor Craft',
+    bow_staff: 'Craft Bench',
+    utility: 'Temper & Stamp'
+  };
 
   const renderRecipeCard = (rec: (typeof SMITHING_RECIPES)[number]) => {
     const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
-    const unlocked = smithSk.level >= rec.reqLevel;
+    const lvlUnlocked = smithSk.level >= rec.reqLevel;
+    const stationCheck = canStationCraftSmithingRecipe(stationMeta, rec);
+    const stationReq = getSmithingRecipeStationReq(rec);
+    const unlocked = lvlUnlocked && stationCheck.ok;
+    const durSec = (getSmithingRecipeDurationMs(rec) / 1000).toFixed(1);
+    const discipline = getSmithingCraftDiscipline(rec.outputTemplateId, rec.category);
+    const discLabel = disciplineLabelMap[discipline] ?? 'Forge';
 
     let maxCraft = 999;
     const ingChips = rec.ingredients
@@ -1283,12 +1322,20 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
             <span class="item-card-pills">
               ${outTpl ? renderItemClassBadge(outTpl, player) : ''}
-              <span class="item-rarity-pill" style="color:${unlocked ? '#f472b6' : 'var(--ink-muted)'}">
-                ${unlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
+              <span class="item-rarity-pill" style="color:${stationCheck.ok ? '#86efac' : '#f59e0b'}">
+                ${stationCheck.ok ? `${esc(discLabel)} • ${durSec}s ✓` : `Needs ${esc(stationReq.badge)}`}
+              </span>
+              <span class="item-rarity-pill" style="color:${lvlUnlocked ? '#f472b6' : 'var(--ink-muted)'}">
+                ${lvlUnlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
               </span>
             </span>
           </div>
           <div class="item-stats-line">${esc(rec.summary)}</div>
+          ${
+            !stationCheck.ok
+              ? `<div class="item-stats-line" style="color:#fbbf24;">✦ ${esc(stationCheck.reason ?? `Visit ${stationReq.hint}`)}</div>`
+              : ''
+          }
           <div class="cook-ing-row">${ingChips}</div>
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-smith="${rec.id}:1" ${canSmith ? '' : 'disabled'}>${verb} 1</button>
@@ -1311,15 +1358,20 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
   const forgeHtml = SMITHING_RECIPES.filter((r) => r.category === 'forge').map(renderRecipeCard).filter(Boolean).join('');
 
   container.innerHTML = `
-    <div class="cook-header-card" style="border-color:#fb923c66;">
+    <div class="cook-header-card" style="border-color:${stationMeta.color}66;">
       <div>
-        <strong style="color:#fb923c;">${pixelIconHtml('node_anvil', 'px-icon-sm')} ${esc(ctx.smithingAnvilName || 'Ironpeak Furnace & Anvil')}</strong>
-        <div class="item-stats-line">Smelt mined ores into bars, then hammer them into Whetstones, Tools, Mithril &amp; Obsidian Gear, Charms &amp; Scrolls!</div>
-        ${
-          hasIronpeakDiary
-            ? `<div style="margin-top:4px;"><span class="cook-burn-badge safe">✦ Ironpeak Diary Active: +20% Double Ingot Smelting Yield!</span></div>`
-            : ''
-        }
+        <strong style="color:${stationMeta.color};">${pixelIconHtml('node_anvil', 'px-icon-sm')} ${esc(ctx.smithingAnvilName || stationMeta.name)}</strong>
+        <div class="item-stats-line">${esc(stationMeta.description)}</div>
+        <div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:6px;">
+          <span class="cook-burn-badge safe" style="color:${stationMeta.color}; border-color:${stationMeta.color}66;">
+            ✦ ${esc(stationMeta.shortName)}
+          </span>
+          ${
+            hasIronpeakDiary
+              ? `<span class="cook-burn-badge safe">✦ Ironpeak Diary Active: +20% Double Ingot Smelting Yield!</span>`
+              : ''
+          }
+        </div>
       </div>
       <div class="cook-lvl-box">
         <strong>Smithing Lv.${smithSk.level}</strong>
@@ -1334,10 +1386,10 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
     </div>
     ${
       !smeltHtml && !forgeHtml
-        ? `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable with your Backpack ores/bars. Toggle off "Craftable Only" to browse all recipes.</p>`
+        ? `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable at this station with your Backpack ores/bars. Toggle off "Craftable Only" to browse all recipes.</p>`
         : `
-          ${smeltHtml ? `<div><h3 class="section-heading">Smelting Furnace (Ore → Bars)</h3><div style="display:flex; flex-direction:column; gap:8px;">${smeltHtml}</div></div>` : ''}
-          ${forgeHtml ? `<div><h3 class="section-heading">Anvil Forging (Bars → Gear, Tools &amp; Scrolls)</h3><div style="display:flex; flex-direction:column; gap:8px;">${forgeHtml}</div></div>` : ''}
+          ${smeltHtml ? `<div><h3 class="section-heading">Blast Smelting Furnace (Ore → Bars)</h3><div style="display:flex; flex-direction:column; gap:8px;">${smeltHtml}</div></div>` : ''}
+          ${forgeHtml ? `<div><h3 class="section-heading">Anvil &amp; Armor Bench Forging (Bars → Weapons, Armor &amp; Tools)</h3><div style="display:flex; flex-direction:column; gap:8px;">${forgeHtml}</div></div>` : ''}
         `
     }
   `;
@@ -1351,6 +1403,7 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.smith!.split(':');
       ctx.send({ type: 'smith_recipe', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 }
@@ -1457,6 +1510,7 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.brew!.split(':');
       ctx.send({ type: 'brew_elixir', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 
@@ -1576,6 +1630,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.craftRune!.split(':');
       ctx.send({ type: 'craft_rune', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 

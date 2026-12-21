@@ -5,6 +5,7 @@ import {
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   ZONE_METADATA,
+  getJobInstructorNpcId,
   getQuestProgress,
   isValenholdTutorialStep,
   type PlayerState,
@@ -166,44 +167,47 @@ export function resolveActiveNavigationBeacon(
   if (player.pinnedQuestId) {
     const quest = QUEST_DEFINITIONS[player.pinnedQuestId];
     if (quest) {
+      const resolveNpcId = (rawNpcId: string): string =>
+        rawNpcId === 'npc_job_instructor' ? getJobInstructorNpcId(player.classId) : rawNpcId;
+      const routeToNpc = (rawNpcId: string, fallbackZoneId: string, fallbackLabel: string, color: string): NavigationBeacon | null => {
+        const targetNpcId = resolveNpcId(rawNpcId);
+        const localNpc = snapshot.npcs.find((n) => n.id === targetNpcId) ?? map.npcs.find((n) => n.id === targetNpcId);
+        if (localNpc) {
+          return { x: localNpc.x, y: localNpc.y, label: localNpc.name, color, source: 'quest' };
+        }
+        const npcZone = findNpcZoneId(targetNpcId) ?? fallbackZoneId;
+        if (npcZone && npcZone !== map.id) {
+          return routeToZonePortal(map, snapshot, npcZone, fallbackLabel, color, 'quest');
+        }
+        return null;
+      };
+
       const rec = getQuestProgress(player, quest.id);
       if (rec.status === 'not_started') {
-        if (map.id === quest.startZoneId) {
-          const npc = snapshot.npcs.find((n) => n.id === quest.startNpcId) ?? map.npcs.find((n) => n.id === quest.startNpcId);
-          if (npc) return { x: npc.x, y: npc.y, label: quest.startNpcName, color: '#facc15', source: 'quest' };
-        } else {
-          const routed = routeToZonePortal(
-            map,
-            snapshot,
-            quest.startZoneId,
-            `${quest.name}`,
-            '#facc15',
-            'quest'
-          );
-          if (routed) return routed;
-        }
+        const routed = routeToNpc(quest.startNpcId, quest.startZoneId, quest.name, '#facc15');
+        if (routed) return routed;
       } else if (rec.status === 'in_progress') {
         const stage = quest.stages[rec.stage];
         const obj = stage?.objective;
         if (obj) {
           if (obj.kind === 'talk_npc' || obj.kind === 'deliver_item') {
-            const localNpc = snapshot.npcs.find((n) => n.id === obj.npcId) ?? map.npcs.find((n) => n.id === obj.npcId);
-            if (localNpc) {
-              return { x: localNpc.x, y: localNpc.y, label: localNpc.name, color: '#4ade80', source: 'quest' };
-            }
-            const npcZone = findNpcZoneId(obj.npcId) ?? quest.startZoneId;
-            if (npcZone && npcZone !== map.id) {
-              const routed = routeToZonePortal(map, snapshot, npcZone, quest.name, '#4ade80', 'quest');
-              if (routed) return routed;
-            }
+            const routed = routeToNpc(obj.npcId, quest.startZoneId, quest.name, '#4ade80');
+            if (routed) return routed;
+          } else if (obj.kind === 'upgrade_item') {
+            const routed = routeToNpc('npc_blacksmith', 'valenhold_forge', "Orin's Forge (+1)", '#facc15');
+            if (routed) return routed;
+          } else if (obj.kind === 'complete_pq') {
+            const routed = routeToNpc('npc_pq', 'valenhold', 'Lyra (Party Quest)', '#facc15');
+            if (routed) return routed;
           } else if ('zoneId' in obj && obj.zoneId) {
             const targetZone = obj.zoneId;
             if (map.id === targetZone) {
-              if (obj.kind === 'kill_monster' && obj.monsterTemplateId) {
+              if (obj.kind === 'kill_monster') {
                 let bestMon: { x: number; y: number } | null = null;
                 let bestDist = Infinity;
                 for (const m of snapshot.monsters) {
-                  if (m.hp <= 0 || m.templateId !== obj.monsterTemplateId) continue;
+                  if (m.hp <= 0) continue;
+                  if (obj.monsterTemplateId && m.templateId !== obj.monsterTemplateId) continue;
                   const d = Math.hypot(m.x - player.x, m.y - player.y);
                   if (d < bestDist) {
                     bestDist = d;

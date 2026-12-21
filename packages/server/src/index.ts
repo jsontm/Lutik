@@ -61,6 +61,8 @@ export interface CreateServerOptions {
   serverName?: string;
   accountStore?: AccountStore;
   verifyGoogleToken?: GoogleTokenVerifier;
+  xpMultiplier?: number;
+  skillXpMultiplier?: number;
 }
 
 function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
@@ -116,8 +118,10 @@ export function createLutikServer(options?: CreateServerOptions) {
   const googleClientId = (options?.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? '').trim();
   const serverName = (options?.serverName ?? process.env.LUTIK_SERVER_NAME ?? 'Lutik Realm 1').trim();
   const verifyGoogle: GoogleTokenVerifier = options?.verifyGoogleToken ?? verifyGoogleIdToken;
+  const xpMultiplier = options?.xpMultiplier ?? (Number(process.env.LUTIK_XP_MULT) || 1);
+  const skillXpMultiplier = options?.skillXpMultiplier ?? (Number(process.env.LUTIK_SKILL_XP_MULT) || 1);
 
-  const world = new GameWorld(store);
+  const world = new GameWorld(store, Math.random, { xpMultiplier, skillXpMultiplier });
   const ready = store.init().then(() => world.init());
   world.start(50);
 

@@ -363,7 +363,213 @@ function drawRanger32(pose: WalkPose): HTMLCanvasElement {
   return applyPixelOutline(c, '#181f16');
 }
 
-function drawNpc32(
+function npcBox(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string,
+  hi: string | null,
+  dark: string | null,
+  outline = '#1c140f'
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  if (rw <= 0 || rh <= 0) return;
+  px(ctx, rx, ry, outline, rw, rh);
+  if (rw > 2 && rh > 2) {
+    px(ctx, rx + 1, ry + 1, fill, rw - 2, rh - 2);
+    if (hi && rw > 3) px(ctx, rx + 1, ry + 1, hi, Math.max(1, Math.floor((rw - 2) * 0.5)), 1);
+    if (hi && rh > 3) px(ctx, rx + 1, ry + 1, hi, 1, Math.max(1, rh - 3));
+    if (dark && rh > 3) px(ctx, rx + 1, ry + rh - 2, dark, rw - 2, 1);
+    if (dark && rw > 3) px(ctx, rx + rw - 2, ry + 1, dark, 1, rh - 2);
+  }
+}
+
+function drawNpcLegs(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  hipY: number,
+  opts: {
+    kind: 'trousers' | 'gown' | 'robe';
+    main: string;
+    hi: string;
+    dark: string;
+    trim?: string;
+    bootM?: string;
+    bootH?: string;
+    bootD?: string;
+  }
+): void {
+  const O = '#1c140f';
+  const bM = opts.bootM ?? '#4f3522';
+  const bH = opts.bootH ?? '#785337';
+  const bD = opts.bootD ?? '#2c1c11';
+
+  if (opts.kind === 'trousers') {
+    // Articulated hero-matched left & right legs (5px wide) + grounded boots locked flush on row 43
+    npcBox(ctx, cx - 6, hipY, 5, 8, opts.dark, opts.main, O, O);
+    npcBox(ctx, cx + 1, hipY, 5, 8, opts.main, opts.hi, opts.dark, O);
+    npcBox(ctx, cx - 7, 40, 6, 4, bM, bH, bD, O);
+    px(ctx, cx - 2, 41, bM, 1, 2);
+    px(ctx, cx - 6, 43, bD, 5, 1);
+    npcBox(ctx, cx + 1, 40, 6, 4, bM, bH, bD, O);
+    px(ctx, cx + 6, 41, bM, 2, 3);
+    px(ctx, cx + 6, 41, bH, 1, 1);
+    px(ctx, cx + 2, 43, bD, 6, 1);
+  } else {
+    // Sculpted layered gown / robe skirt with vertical drapery folds & neat grounded slippers on row 43
+    px(ctx, cx - 7, hipY - 1, O, 14, 10);
+    px(ctx, cx - 8, hipY + 3, O, 16, 7);
+    px(ctx, cx - 6, hipY, opts.main, 12, 8);
+    px(ctx, cx - 7, hipY + 3, opts.main, 14, 6);
+    // Sunlit left drapery fold & shadowed right fold
+    px(ctx, cx - 5, hipY, opts.hi, 3, 8);
+    px(ctx, cx - 6, hipY + 4, opts.hi, 2, 4);
+    px(ctx, cx + 3, hipY, opts.dark, 3, 8);
+    px(ctx, cx + 4, hipY + 3, opts.dark, 3, 6);
+    px(ctx, cx - 1, hipY + 1, opts.dark, 1, 7);
+    if (opts.trim) {
+      px(ctx, cx - 7, hipY + 8, opts.trim, 14, 1);
+    }
+    // Neat grounded slippers/boots locked flush onto row 43
+    npcBox(ctx, cx - 6, 40, 5, 4, bM, bH, bD, O);
+    npcBox(ctx, cx + 1, 40, 5, 4, bM, bH, bD, O);
+  }
+}
+
+function drawNpcArms(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  opts: {
+    sleeveM: string;
+    sleeveH: string;
+    sleeveD: string;
+    cuff?: string;
+    skinM?: string;
+    skinH?: string;
+    skinD?: string;
+    rightPose?: 'down' | 'hold' | 'raised';
+    leftPose?: 'down' | 'hip';
+    pauldronM?: string;
+    pauldronH?: string;
+  }
+): void {
+  const O = '#1c140f';
+  const handM = opts.skinM ?? '#f0c49e';
+  const handH = opts.skinH ?? '#fce2c4';
+  const handD = opts.skinD ?? '#c79670';
+  const shY = cy + 1;
+
+  // Left arm (far/back side, subtly shaded)
+  if (opts.leftPose === 'hip') {
+    npcBox(ctx, cx - 9, shY, 4, 6, opts.sleeveD, opts.sleeveM, O, O);
+    npcBox(ctx, cx - 8, shY + 5, 4, 4, handM, handH, handD, O);
+  } else {
+    npcBox(ctx, cx - 9, shY, 4, 7, opts.sleeveD, opts.sleeveM, O, O);
+    if (opts.cuff) px(ctx, cx - 8, shY + 5, opts.cuff, 2, 1);
+    npcBox(ctx, cx - 9, shY + 6, 4, 4, handM, handH, handD, O);
+  }
+  if (opts.pauldronM) {
+    npcBox(ctx, cx - 10, shY - 1, 5, 4, opts.pauldronM, opts.pauldronH ?? null, opts.sleeveD, O);
+  }
+
+  // Right arm (near/prop-holding side, sunlit!)
+  if (opts.rightPose === 'raised') {
+    npcBox(ctx, cx + 5, shY - 1, 5, 4, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
+    npcBox(ctx, cx + 8, shY - 3, 4, 5, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
+    if (opts.cuff) px(ctx, cx + 9, shY - 2, opts.cuff, 2, 1);
+    npcBox(ctx, cx + 8, shY - 4, 4, 4, handM, handH, handD, O);
+  } else if (opts.rightPose === 'hold') {
+    npcBox(ctx, cx + 5, shY, 4, 6, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
+    npcBox(ctx, cx + 7, shY + 3, 5, 4, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
+    if (opts.cuff) px(ctx, cx + 9, shY + 4, opts.cuff, 1, 2);
+    npcBox(ctx, cx + 10, shY + 3, 4, 4, handM, handH, handD, O);
+  } else {
+    npcBox(ctx, cx + 5, shY, 4, 7, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
+    if (opts.cuff) px(ctx, cx + 6, shY + 5, opts.cuff, 2, 1);
+    npcBox(ctx, cx + 5, shY + 6, 4, 4, handM, handH, handD, O);
+  }
+  if (opts.pauldronM) {
+    npcBox(ctx, cx + 5, shY - 1, 5, 4, opts.pauldronM, opts.pauldronH ?? null, opts.sleeveD, O);
+  }
+}
+
+function drawNpcFace(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  opts: {
+    skinM?: string;
+    skinH?: string;
+    skinD?: string;
+    eyeColor?: string;
+    blush?: boolean;
+    beardColor?: string;
+    beardHi?: string;
+    glasses?: 'spectacles' | 'monocle';
+    shadowFace?: boolean;
+  } = {}
+): void {
+  const O = '#1c140f';
+  const hx = cx - 5;
+  const hy = cy - 11;
+  const sM = opts.shadowFace ? '#2a1f26' : (opts.skinM ?? '#f0c49e');
+  const sH = opts.shadowFace ? '#3d2c36' : (opts.skinH ?? '#fce2c4');
+  const sD = opts.shadowFace ? '#171115' : (opts.skinD ?? '#c79670');
+
+  // Hero-matched 11x11 sculpted head silhouette
+  px(ctx, hx, hy + 1, O, 11, 10);
+  px(ctx, hx + 1, hy, O, 9, 11);
+  px(ctx, hx + 1, hy + 1, sM, 9, 9);
+  px(ctx, hx + 2, hy + 1, sH, 5, 3);
+  px(ctx, hx + 1, hy + 9, sD, 9, 1);
+  px(ctx, hx + 9, hy + 2, sD, 1, 7);
+
+  // Crisp 1x2 hero-matched expressive eyes (facing slightly front-right)
+  const eyeCol = opts.eyeColor ?? '#1c140f';
+  px(ctx, hx + 3, hy + 5, eyeCol, 1, 2);
+  px(ctx, hx + 7, hy + 5, eyeCol, 1, 2);
+  if (!opts.shadowFace) {
+    px(ctx, hx + 3, hy + 5, '#ffffff', 1, 1);
+    px(ctx, hx + 7, hy + 5, '#ffffff', 1, 1);
+    px(ctx, hx + 3, hy + 6, eyeCol, 1, 1);
+    px(ctx, hx + 7, hy + 6, eyeCol, 1, 1);
+    if (opts.blush) {
+      px(ctx, hx + 2, hy + 7, '#e8998d', 1, 1);
+      px(ctx, hx + 8, hy + 7, '#e8998d', 1, 1);
+    }
+  } else {
+    px(ctx, hx + 3, hy + 5, eyeCol, 2, 1);
+    px(ctx, hx + 7, hy + 5, eyeCol, 2, 1);
+  }
+
+  if (opts.glasses === 'spectacles') {
+    px(ctx, hx + 2, hy + 4, '#eab308', 3, 3);
+    px(ctx, hx + 6, hy + 4, '#eab308', 3, 3);
+    px(ctx, hx + 5, hy + 5, '#eab308', 1, 1);
+    px(ctx, hx + 3, hy + 5, '#1c140f', 1, 1);
+    px(ctx, hx + 7, hy + 5, '#1c140f', 1, 1);
+  } else if (opts.glasses === 'monocle') {
+    px(ctx, hx + 6, hy + 4, '#facc15', 3, 3);
+    px(ctx, hx + 7, hy + 5, '#fef9c3', 1, 1);
+  }
+
+  if (opts.beardColor) {
+    px(ctx, hx + 1, hy + 8, O, 9, 4);
+    px(ctx, hx + 2, hy + 8, opts.beardColor, 7, 3);
+    px(ctx, hx + 3, hy + 11, opts.beardColor, 5, 1);
+    if (opts.beardHi) {
+      px(ctx, hx + 3, hy + 8, opts.beardHi, 4, 2);
+    }
+  }
+}
+
+function drawNpc48(
   role:
     | 'blacksmith'
     | 'pq'
@@ -383,367 +589,711 @@ function drawNpc32(
     | 'pet_keeper'
     | 'librarian'
 ): HTMLCanvasElement {
-  const c = makeCanvas(32, 32, (ctx) => {
-    // Grounded boots on bottom row 27..30 (outline on row 31)
-    const bootCol = role === 'healer' ? '#574a3e' : '#3d2a1c';
-    px(ctx, 11, 23, '#4a433d', 4, 4);
-    px(ctx, 17, 23, '#4a433d', 4, 4);
-    px(ctx, 10, 27, bootCol, 5, 4);
-    px(ctx, 17, 27, bootCol, 5, 4);
-    px(ctx, 10, 27, '#695240', 3, 1);
-    px(ctx, 17, 27, '#695240', 3, 1);
+  const O = '#1c140f';
+  const cx = 23;
+  const cy = 21;
 
-    if (role === 'blacksmith') {
-      // Crimson wool tunic & heavy soot-dark leather forge apron
-      px(ctx, 8, 14, '#a8382c', 16, 9);
-      px(ctx, 9, 14, '#cc4b3d', 5, 5);
-      px(ctx, 11, 15, '#473a32', 10, 10);
-      px(ctx, 12, 15, '#5e4e43', 6, 7);
-      px(ctx, 12, 17, '#e5b94c', 1, 1); // brass apron rivets
-      px(ctx, 19, 17, '#e5b94c', 1, 1);
-      // Muscular arms & big iron forging hammer
-      px(ctx, 6, 16, '#e0b38d', 3, 6);
-      px(ctx, 23, 16, '#e0b38d', 3, 6);
-      px(ctx, 25, 11, '#78502e', 2, 11);
-      px(ctx, 23, 9, '#7a848f', 7, 4);
-      px(ctx, 24, 9, '#b5c0cc', 5, 1);
-      // Head, thick hair & braided auburn beard
-      px(ctx, 10, 4, '#5e3920', 12, 4);
-      px(ctx, 11, 4, '#825230', 7, 2);
-      px(ctx, 11, 7, '#f0c49e', 10, 6);
-      px(ctx, 13, 9, '#1c1714', 2, 2);
-      px(ctx, 18, 9, '#1c1714', 2, 2);
-      px(ctx, 10, 11, '#6b4023', 12, 5);
-      px(ctx, 12, 12, '#8c5732', 8, 3);
-    } else if (role === 'pq') {
-      // Lyra the Gatekeeper: Cerulean mantle, gold armor trim, tall spear
-      px(ctx, 8, 14, '#296385', 16, 10);
-      px(ctx, 9, 14, '#3d83ab', 10, 6);
-      px(ctx, 9, 14, '#e8bc4f', 14, 2);
-      px(ctx, 14, 16, '#f5d269', 4, 6);
-      // Gleaming halberd / spear
-      px(ctx, 26, 4, '#6e4929', 2, 24);
-      px(ctx, 25, 2, '#dce6f2', 4, 5);
-      px(ctx, 26, 2, '#ffffff', 2, 3);
-      // Flowing rounded auburn hair, golden circlet & face
-      px(ctx, 11, 4, '#8f4024', 10, 2);
-      px(ctx, 9, 6, '#8f4024', 14, 9);
-      px(ctx, 9, 12, '#73311a', 3, 4);
-      px(ctx, 20, 12, '#73311a', 3, 4);
-      px(ctx, 11, 7, '#f5cfb0', 10, 6);
-      px(ctx, 12, 12, '#f5cfb0', 8, 2);
-      px(ctx, 10, 5, '#f5d269', 12, 2);
-      px(ctx, 15, 4, '#6fe6ff', 2, 2);
-      px(ctx, 13, 9, '#1e1b18', 2, 2);
-      px(ctx, 18, 9, '#1e1b18', 2, 2);
-    } else if (role === 'healer') {
-      // Sister Elara: Ivory & emerald vestments, healing tome
-      px(ctx, 8, 14, '#e6dfd3', 16, 12);
-      px(ctx, 10, 14, '#f7f3eb', 10, 10);
-      px(ctx, 14, 15, '#3b9c5c', 4, 10);
-      px(ctx, 12, 17, '#3b9c5c', 8, 2);
-      px(ctx, 15, 17, '#f5d269', 2, 2);
-      // Glowing emerald healing chalice / tome in right hand
-      px(ctx, 23, 17, '#3b9c5c', 5, 5);
-      px(ctx, 24, 18, '#8ff5b0', 3, 2);
-      // Rounded hooded ivory sanctuary veil & gentle face
-      px(ctx, 11, 4, '#ebe4d8', 10, 2);
-      px(ctx, 12, 4, '#ffffff', 6, 2);
-      px(ctx, 9, 6, '#ebe4d8', 14, 8);
-      px(ctx, 11, 7, '#f5d0b5', 10, 6);
-      px(ctx, 13, 9, '#241e1a', 2, 2);
-      px(ctx, 18, 9, '#241e1a', 2, 2);
-      px(ctx, 11, 13, '#58b873', 10, 1);
-    } else if (role === 'angler') {
-      // Old Barnaby / Forester Rowan: Forest-teal vest, woven straw sunhat, bamboo rod!
-      px(ctx, 8, 14, '#2f6e5b', 16, 10);
-      px(ctx, 10, 14, '#438f78', 10, 7);
-      px(ctx, 11, 18, '#5e3c20', 10, 2);
-      px(ctx, 15, 18, '#e8bc4f', 2, 2);
-      // Wicker fishing creel on left hip & fishing pole over right shoulder
-      px(ctx, 5, 18, '#a67b46', 4, 5);
-      px(ctx, 6, 19, '#cfa263', 2, 3);
-      px(ctx, 25, 4, '#8f5d32', 2, 21);
-      px(ctx, 27, 5, '#c9ecff', 1, 10);
-      px(ctx, 26, 15, '#e04238', 3, 2);
-      // Wide-brimmed woven straw sunhat with crimson band & friendly white beard
-      px(ctx, 10, 3, '#e3be68', 12, 4);
-      px(ctx, 11, 3, '#f7da88', 7, 2);
-      px(ctx, 10, 6, '#c94338', 12, 1);
-      px(ctx, 6, 7, '#c79e48', 20, 2);
-      px(ctx, 7, 7, '#edd07c', 16, 1);
-      px(ctx, 11, 9, '#f0c49e', 10, 5);
-      px(ctx, 13, 10, '#1f1b18', 2, 2);
-      px(ctx, 18, 10, '#1f1b18', 2, 2);
-      px(ctx, 11, 12, '#e8e4dc', 10, 4);
-      px(ctx, 13, 13, '#ffffff', 6, 2);
-    } else if (role === 'merchant') {
-      // Bram the Quartermaster: Wide-brimmed traveler's hat, russet vest, golden coin pouch
-      px(ctx, 8, 14, '#6b4b30', 16, 10);
-      px(ctx, 10, 14, '#8a6443', 10, 7);
-      px(ctx, 11, 18, '#3d2817', 10, 2);
-      px(ctx, 14, 18, '#f5cf5e', 4, 2);
-      // Golden coin pouch on hip
-      px(ctx, 22, 18, '#e8bc4f', 5, 5);
-      px(ctx, 23, 19, '#fff099', 2, 2);
-      // Wide-brimmed feathered merchant hat & smiling face
-      px(ctx, 10, 3, '#75512d', 12, 4);
-      px(ctx, 6, 7, '#5c3e20', 20, 2);
-      px(ctx, 7, 7, '#8f653b', 16, 1);
-      px(ctx, 21, 3, '#d9483b', 3, 4); // red hat feather!
-      px(ctx, 11, 9, '#ecc19c', 10, 5);
-      px(ctx, 13, 10, '#1f1b18', 2, 2);
-      px(ctx, 18, 10, '#1f1b18', 2, 2);
-    } else if (role === 'banker') {
-      // Royal navy vaultkeeper frock coat with gold trim & ledger
-      px(ctx, 10, 14, '#1b355c', 12, 12);
-      px(ctx, 11, 15, '#2b4f82', 8, 9);
-      px(ctx, 15, 15, '#f2c15a', 2, 9); // gold waistcoat buttons
-      px(ctx, 10, 26, '#261d17', 5, 4);
-      px(ctx, 17, 26, '#261d17', 5, 4);
-      // Ornate golden vault key at hip & brass ledger
-      px(ctx, 22, 16, '#ffd54f', 4, 2);
-      px(ctx, 23, 18, '#e5b23a', 2, 5);
-      px(ctx, 25, 20, '#ffd54f', 2, 2);
-      // Tall dignified velvet top hat & monocle
-      px(ctx, 10, 2, '#1f2937', 12, 5);
-      px(ctx, 10, 5, '#eab308', 12, 2);
-      px(ctx, 7, 7, '#111827', 18, 2);
-      px(ctx, 11, 9, '#ecc19c', 10, 5);
-      px(ctx, 13, 10, '#1f1b18', 2, 2);
-      px(ctx, 18, 10, '#fde047', 2, 2); // gold monocle
-    } else if (role === 'miner') {
-      // Rugged quarry miner vest, bronze belt & steel shoulder pickaxe
-      px(ctx, 10, 14, '#593b28', 12, 12);
-      px(ctx, 11, 15, '#7c5238', 9, 9);
-      px(ctx, 10, 21, '#d97706', 12, 2); // brass belt
-      px(ctx, 15, 21, '#fde047', 2, 2);
-      px(ctx, 10, 26, '#2b2019', 5, 4);
-      px(ctx, 17, 26, '#2b2019', 5, 4);
-      // Pickaxe resting over shoulder
-      px(ctx, 22, 9, '#7c5230', 2, 13);
-      px(ctx, 19, 7, '#94a3b8', 8, 2);
-      px(ctx, 20, 6, '#e2e8f0', 5, 1);
-      // Iron miner helmet with glowing warm lantern crystal
-      px(ctx, 9, 4, '#64748b', 14, 4);
-      px(ctx, 8, 7, '#475569', 16, 2);
-      px(ctx, 14, 4, '#fef08a', 4, 3); // glowing headlamp
-      px(ctx, 15, 5, '#ffffff', 2, 1);
-      px(ctx, 11, 9, '#ecc19c', 10, 5);
-      px(ctx, 13, 10, '#1f1b18', 2, 2);
-      px(ctx, 18, 10, '#1f1b18', 2, 2);
-      px(ctx, 12, 13, '#6b4226', 8, 2); // stout beard
-    } else if (role === 'slayer') {
-      // Vex the Slayer Master: Obsidian-crimson slayer cloak, skull pauldron, glowing crimson hood & twin jagged blades
-      px(ctx, 8, 13, '#1f171c', 16, 13);
-      px(ctx, 10, 14, '#7f1d1d', 12, 10);
-      px(ctx, 11, 15, '#b91c1c', 8, 6);
-      px(ctx, 11, 19, '#1c1917', 10, 2);
-      px(ctx, 14, 19, '#facc15', 4, 2); // gold skull belt buckle
-      // Bone skull pauldron on left shoulder
-      px(ctx, 7, 13, '#e7e5e4', 5, 4);
-      px(ctx, 8, 14, '#1c1917', 1, 1);
-      px(ctx, 10, 14, '#1c1917', 1, 1);
-      // Curved crimson-runed slayer blade held upright
-      px(ctx, 24, 5, '#cbd5e1', 2, 15);
-      px(ctx, 25, 5, '#ffffff', 1, 11);
-      px(ctx, 24, 9, '#f43f5e', 2, 3); // glowing slayer rune on blade
-      px(ctx, 22, 19, '#eab308', 6, 2);
-      // Shadowed hooded head with glowing crimson hunter eyes & horned crest
-      px(ctx, 9, 3, '#18141a', 14, 7);
-      px(ctx, 10, 2, '#991b1b', 12, 2);
-      px(ctx, 8, 2, '#e7e5e4', 2, 3); // horn left
-      px(ctx, 22, 2, '#e7e5e4', 2, 3); // horn right
-      px(ctx, 11, 7, '#271e24', 10, 6);
-      px(ctx, 13, 9, '#fb7185', 2, 2); // glowing crimson eyes
-      px(ctx, 18, 9, '#fb7185', 2, 2);
-    } else if (role === 'zahra') {
-      // Nomad Sage Zahra: Sun-gold & turquoise desert veil, saffron apothecary sash, glowing compass staff
-      px(ctx, 8, 14, '#0f766e', 16, 12);
-      px(ctx, 10, 14, '#14b8a6', 11, 10);
-      px(ctx, 9, 14, '#f59e0b', 14, 2); // gold collar trim
-      px(ctx, 12, 18, '#facc15', 8, 3); // desert saffron sash
-      // Golden solar staff in right hand
-      px(ctx, 25, 6, '#b45309', 2, 21);
-      px(ctx, 23, 4, '#f59e0b', 6, 4);
-      px(ctx, 25, 5, '#fef08a', 2, 2);
-      // Warm desert silk headwrap & jeweled circlet
-      px(ctx, 9, 4, '#f59e0b', 14, 4);
-      px(ctx, 8, 7, '#d97706', 16, 6);
-      px(ctx, 11, 8, '#d9a477', 10, 5);
-      px(ctx, 14, 5, '#38bdf8', 4, 2); // turquoise brow gem
-      px(ctx, 13, 10, '#1e1b18', 2, 2);
-      px(ctx, 18, 10, '#1e1b18', 2, 2);
-    } else if (role === 'eirik') {
-      // Frostwarden Eirik: White fur-trimmed glacier cloak, slate plate, frost halberd & Nordic beard
-      px(ctx, 7, 13, '#1e3a5f', 18, 13);
-      px(ctx, 9, 14, '#38bdf8', 14, 9);
-      px(ctx, 8, 13, '#f1f5f9', 16, 3); // thick snow-white fur mantle
-      px(ctx, 11, 19, '#0f172a', 10, 2);
-      px(ctx, 14, 19, '#bae6fd', 4, 2); // frost crystal buckle
-      // Frost-forged warden spear
-      px(ctx, 25, 4, '#64748b', 2, 24);
-      px(ctx, 24, 2, '#7dd3fc', 4, 5);
-      px(ctx, 25, 2, '#ffffff', 2, 3);
-      // Frost-horned northern helm & braided silver-blonde beard
-      px(ctx, 9, 4, '#64748b', 14, 5);
-      px(ctx, 11, 4, '#cbd5e1', 8, 2);
-      px(ctx, 7, 3, '#e2e8f0', 2, 3);
-      px(ctx, 23, 3, '#e2e8f0', 2, 3);
-      px(ctx, 11, 8, '#f0c8a4', 10, 5);
-      px(ctx, 13, 9, '#1c1917', 2, 2);
-      px(ctx, 18, 9, '#1c1917', 2, 2);
-      px(ctx, 10, 12, '#e2e8f0', 12, 4);
-      px(ctx, 12, 13, '#f8fafc', 8, 2);
+  return makeCanvas(48, 48, (ctx) => {
+    if (role === 'stylist') {
+      // Mira the Royal Stylist: Sculpted royal mulberry-plum gown, gilded corset sash, rose coiffure & gleaming silver shears!
+      // Flowing rose hair back layer
+      px(ctx, cx - 8, cy - 8, O, 16, 11);
+      px(ctx, cx - 7, cy - 7, '#a8326a', 14, 9);
+      px(ctx, cx - 6, cy - 6, '#cc4b88', 4, 7);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'gown',
+        main: '#6d2c8a',
+        hi: '#9346b5',
+        dark: '#451a59',
+        trim: '#e8bc4f',
+        bootM: '#3b1947',
+        bootH: '#6d2c8a',
+        bootD: '#210d29'
+      });
+      // Sculpted plum velvet bodice + gilded waist corset
+      npcBox(ctx, cx - 6, cy, 12, 13, '#6d2c8a', '#9346b5', '#451a59', O);
+      px(ctx, cx - 2, cy + 1, '#f3d1e6', 4, 3); // lace neckline
+      px(ctx, cx - 5, cy + 8, '#d49b28', 10, 3);
+      px(ctx, cx - 2, cy + 8, '#fef08a', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#7e359e',
+        sleeveH: '#a65bc7',
+        sleeveD: '#4c1d63',
+        cuff: '#f5d269',
+        rightPose: 'hold',
+        leftPose: 'hip'
+      });
+      // Gleaming silver stylist shears held cleanly in right hand
+      px(ctx, cx + 12, cy - 3, O, 5, 11);
+      px(ctx, cx + 13, cy - 2, '#dce6f2', 1, 7);
+      px(ctx, cx + 15, cy - 1, '#b8c4d6', 1, 6);
+      px(ctx, cx + 13, cy - 2, '#ffffff', 1, 4);
+      px(ctx, cx + 13, cy + 5, '#e8bc4f', 3, 2);
+
+      drawNpcFace(ctx, cx, cy, { blush: true });
+      // Sculpted rose-berry styled coiffure bangs & golden pearl comb
+      px(ctx, cx - 6, cy - 12, O, 13, 5);
+      px(ctx, cx - 5, cy - 11, '#c93e7c', 11, 3);
+      px(ctx, cx - 4, cy - 11, '#eb71a7', 5, 2);
+      px(ctx, cx - 6, cy - 8, '#a8326a', 2, 5);
+      px(ctx, cx + 5, cy - 8, '#a8326a', 2, 5);
+      px(ctx, cx + 3, cy - 10, '#fde047', 2, 2);
+      px(ctx, cx + 4, cy - 10, '#ffffff', 1, 1);
     } else if (role === 'exchange') {
-      // Clerk Aurelia: Royal burgundy & gold Grand Exchange vestment, crimson feather cap & golden balance scales
-      px(ctx, 8, 14, '#7f1d1d', 16, 11);
-      px(ctx, 10, 14, '#b91c1c', 12, 9);
-      px(ctx, 14, 15, '#facc15', 4, 9); // gold sash
-      px(ctx, 11, 18, '#450a0a', 10, 2);
-      px(ctx, 14, 18, '#fef08a', 4, 2); // guild seal buckle
-      // Golden balance scales held in right hand
-      px(ctx, 24, 12, '#eab308', 2, 11);
-      px(ctx, 21, 13, '#fde047', 8, 2);
-      px(ctx, 21, 15, '#facc15', 2, 3);
-      px(ctx, 27, 15, '#facc15', 2, 3);
-      // Velvet burgundy merchant beret with gold clasp & flowing dark hair
-      px(ctx, 9, 4, '#991b1b', 14, 4);
-      px(ctx, 11, 3, '#dc2626', 9, 2);
-      px(ctx, 19, 4, '#fde047', 3, 2);
-      px(ctx, 9, 7, '#3b2016', 14, 7);
-      px(ctx, 11, 8, '#f5d0b5', 10, 6);
-      px(ctx, 13, 10, '#1e1b18', 2, 2);
-      px(ctx, 18, 10, '#1e1b18', 2, 2);
+      // Clerk Aurelia: Tailored burgundy Grand Exchange coat, antique gold guild sash, merchant beret & golden balance scales!
+      px(ctx, cx - 7, cy - 7, O, 14, 9);
+      px(ctx, cx - 6, cy - 6, '#3d2217', 12, 7);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'gown',
+        main: '#6e1c1c',
+        hi: '#962929',
+        dark: '#451010',
+        trim: '#e5b846',
+        bootM: '#382115',
+        bootH: '#5c3824',
+        bootD: '#1f120b'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#8f2424', '#b83737', '#591515', O);
+      px(ctx, cx - 1, cy + 1, '#e8bc4f', 3, 10);
+      px(ctx, cx, cy + 2, '#fef08a', 1, 8);
+      px(ctx, cx - 5, cy + 9, '#3d1515', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#fde047', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#8f2424',
+        sleeveH: '#b83737',
+        sleeveD: '#591515',
+        cuff: '#f5d269',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Ornate golden Grand Exchange balance scales held in right hand
+      px(ctx, cx + 13, cy - 4, O, 3, 14);
+      px(ctx, cx + 14, cy - 3, '#eab308', 1, 12);
+      px(ctx, cx + 9, cy - 3, O, 11, 3);
+      px(ctx, cx + 10, cy - 2, '#fde047', 9, 1);
+      // Left & right hanging brass scale pans
+      px(ctx, cx + 10, cy, '#d97706', 1, 3);
+      px(ctx, cx + 18, cy, '#d97706', 1, 3);
+      npcBox(ctx, cx + 8, cy + 2, 5, 3, '#eab308', '#fef08a', '#92400e', O);
+      npcBox(ctx, cx + 16, cy + 2, 5, 3, '#eab308', '#fef08a', '#92400e', O);
+
+      drawNpcFace(ctx, cx, cy, { blush: true });
+      // Velvet burgundy merchant beret with golden brooch clasp
+      px(ctx, cx - 7, cy - 13, O, 14, 6);
+      px(ctx, cx - 6, cy - 12, '#8f2424', 12, 4);
+      px(ctx, cx - 4, cy - 12, '#c23a3a', 6, 2);
+      px(ctx, cx + 3, cy - 11, '#fde047', 3, 2);
+      px(ctx, cx - 6, cy - 8, '#3d2217', 2, 5);
+      px(ctx, cx + 5, cy - 8, '#3d2217', 2, 5);
+    } else if (role === 'merchant') {
+      // Bram the Quartermaster: Russet leather merchant vest, linen shirt, traveler pack strap, feathered hat & plump coin pouch!
+      // Traveling leather backpack peeking behind shoulders
+      npcBox(ctx, cx - 10, cy + 1, 5, 11, '#754b28', '#9e6b3f', '#4a2e16', O);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#5c4b3b',
+        hi: '#7a6550',
+        dark: '#3b3025',
+        bootM: '#4f331e',
+        bootH: '#785132',
+        bootD: '#291a0f'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#7a5232', '#a17047', '#4d321d', O);
+      // Cream linen shirt V-collar & diagonal satchel strap
+      px(ctx, cx - 2, cy + 1, '#e8dec8', 4, 4);
+      px(ctx, cx - 4, cy + 1, '#4a2e16', 2, 3);
+      px(ctx, cx - 2, cy + 4, '#4a2e16', 2, 3);
+      px(ctx, cx, cy + 7, '#4a2e16', 2, 3);
+      px(ctx, cx - 5, cy + 9, '#3b2413', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#f5c94c', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#dfd2ba',
+        sleeveH: '#f5efe1',
+        sleeveD: '#a8997e',
+        cuff: '#6e4729',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Plump golden merchant coin pouch held in right hand
+      npcBox(ctx, cx + 10, cy + 6, 7, 7, '#d99e2b', '#fde047', '#8c5d11', O);
+      px(ctx, cx + 12, cy + 5, '#5c381a', 3, 2);
+      px(ctx, cx + 12, cy + 8, '#fef9c3', 2, 2);
+
+      drawNpcFace(ctx, cx, cy, { beardColor: '#6b4528', beardHi: '#8f603b' });
+      // Wide-brimmed feathered traveler's hat with crimson plume!
+      px(ctx, cx - 10, cy - 9, O, 21, 4);
+      px(ctx, cx - 9, cy - 8, '#6e4928', 19, 2);
+      px(ctx, cx - 8, cy - 8, '#96683e', 12, 1);
+      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#7a5230', '#a67449', '#4a301a', O);
+      px(ctx, cx - 5, cy - 10, '#3b2312', 11, 1);
+      // Crimson hat feather
+      px(ctx, cx + 5, cy - 16, O, 4, 6);
+      px(ctx, cx + 6, cy - 15, '#d9382e', 2, 4);
+      px(ctx, cx + 6, cy - 15, '#ff7369', 1, 2);
+    } else if (role === 'blacksmith') {
+      // Blacksmith Orin: Crimson wool tunic, heavy riveted forge apron, muscular arms, braided auburn beard & iron forge hammer!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#47423e',
+        hi: '#66605b',
+        dark: '#2b2825',
+        bootM: '#36261d',
+        bootH: '#574032',
+        bootD: '#1c140f'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#a63429', '#cc493d', '#6e1f18', O);
+      // Heavy soot-dark leather forge apron with brass rivets
+      npcBox(ctx, cx - 4, cy + 2, 8, 12, '#453830', '#635247', '#29211c', O);
+      px(ctx, cx - 3, cy + 4, '#e8bc4f', 1, 1);
+      px(ctx, cx + 2, cy + 4, '#e8bc4f', 1, 1);
+      px(ctx, cx - 3, cy + 10, '#e8bc4f', 6, 1);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#e3b48c',
+        sleeveH: '#f5cfa8',
+        sleeveD: '#b5835c',
+        cuff: '#3d2c22',
+        rightPose: 'hold',
+        leftPose: 'down',
+        pauldronM: '#a63429',
+        pauldronH: '#cc493d'
+      });
+      // Heavy forged steel blacksmith hammer held upright in right hand
+      px(ctx, cx + 11, cy - 6, O, 4, 17);
+      px(ctx, cx + 12, cy - 5, '#784e2a', 2, 15);
+      npcBox(ctx, cx + 8, cy - 10, 10, 6, '#7a848f', '#cbd5e1', '#475059', O);
+
+      drawNpcFace(ctx, cx, cy, { beardColor: '#753f20', beardHi: '#9e5932' });
+      // Thick windswept auburn hair
+      px(ctx, cx - 6, cy - 13, O, 13, 5);
+      px(ctx, cx - 5, cy - 12, '#6e3a1d', 11, 3);
+      px(ctx, cx - 4, cy - 12, '#99542e', 5, 2);
+    } else if (role === 'pq') {
+      // Lyra the Gatekeeper: Cerulean commander breastplate, gilded pauldrons, flowing azure tabard, circlet & tall Valenhold halberd!
+      px(ctx, cx - 8, cy - 7, O, 16, 10);
+      px(ctx, cx - 7, cy - 6, '#8c3d22', 14, 8);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'robe',
+        main: '#24597a',
+        hi: '#3b7ea6',
+        dark: '#173b52',
+        trim: '#e8bc4f',
+        bootM: '#5c6673',
+        bootH: '#94a3b8',
+        bootD: '#333a42'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#296385', '#448bb5', '#194057', O);
+      px(ctx, cx - 5, cy + 1, '#e8bc4f', 10, 2);
+      px(ctx, cx - 1, cy + 3, '#f5d269', 3, 7);
+      px(ctx, cx - 5, cy + 9, '#3d2817', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#fef08a', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#296385',
+        sleeveH: '#448bb5',
+        sleeveD: '#194057',
+        cuff: '#e8bc4f',
+        rightPose: 'hold',
+        leftPose: 'down',
+        pauldronM: '#d9a441',
+        pauldronH: '#fde047'
+      });
+      // Tall gleaming Valenhold guard halberd planted beside right boot
+      px(ctx, cx + 12, cy - 14, O, 4, 36);
+      px(ctx, cx + 13, cy - 13, '#784e2a', 2, 34);
+      npcBox(ctx, cx + 10, cy - 18, 8, 8, '#cbd5e1', '#ffffff', '#64748b', O);
+      px(ctx, cx + 11, cy - 10, '#e8bc4f', 6, 2);
+
+      drawNpcFace(ctx, cx, cy, { blush: true });
+      px(ctx, cx - 6, cy - 13, O, 13, 5);
+      px(ctx, cx - 5, cy - 12, '#8f4024', 11, 3);
+      px(ctx, cx - 4, cy - 12, '#b85a37', 5, 2);
+      // Golden sapphire commander circlet
+      px(ctx, cx - 5, cy - 10, '#e8bc4f', 11, 2);
+      px(ctx, cx - 1, cy - 11, '#38bdf8', 3, 2);
+      px(ctx, cx, cy - 11, '#ffffff', 1, 1);
+    } else if (role === 'healer') {
+      // Sister Elara: Ivory & emerald sanctuary vestments, gentle hooded veil & glowing emerald healing chalice!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'gown',
+        main: '#dcd5c7',
+        hi: '#f5f0e6',
+        dark: '#aba393',
+        trim: '#369457',
+        bootM: '#5c4d3e',
+        bootH: '#806d5a',
+        bootD: '#382e24'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#e6dfd3', '#faf7f0', '#b5ad9e', O);
+      px(ctx, cx - 1, cy + 1, '#2f8a4e', 3, 11);
+      px(ctx, cx - 3, cy + 4, '#2f8a4e', 7, 2);
+      px(ctx, cx - 1, cy + 4, '#f5d269', 3, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#e6dfd3',
+        sleeveH: '#faf7f0',
+        sleeveD: '#b5ad9e',
+        cuff: '#3b9c5c',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Glowing emerald sanctuary chalice held in right hand
+      npcBox(ctx, cx + 10, cy + 2, 7, 7, '#2f8a4e', '#86efac', '#16592d', O);
+      px(ctx, cx + 12, cy, '#4ade80', 3, 2);
+      px(ctx, cx + 13, cy + 1, '#ffffff', 1, 1);
+
+      // Rounded ivory sanctuary veil & serene face
+      px(ctx, cx - 7, cy - 12, O, 15, 13);
+      px(ctx, cx - 6, cy - 11, '#e6dfd3', 13, 11);
+      px(ctx, cx - 5, cy - 11, '#ffffff', 5, 4);
+      drawNpcFace(ctx, cx, cy, { blush: true });
+      px(ctx, cx - 6, cy - 11, '#e6dfd3', 13, 3);
+      px(ctx, cx - 5, cy - 11, '#ffffff', 6, 1);
+      px(ctx, cx - 5, cy - 1, '#3b9c5c', 11, 1);
+    } else if (role === 'angler') {
+      // Old Barnaby / Forester Rowan: Forest-teal vest, wicker creel, straw sunhat with crimson band, white beard & bamboo rod!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#594836',
+        hi: '#7a634b',
+        dark: '#3b2f23',
+        bootM: '#4d3724',
+        bootH: '#735438',
+        bootD: '#2b1e13'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#2d6b58', '#44917a', '#1c473a', O);
+      px(ctx, cx - 5, cy + 9, '#5e3c20', 10, 2);
+      px(ctx, cx - 1, cy + 9, '#e8bc4f', 3, 2);
+      // Wicker fishing creel at left hip
+      npcBox(ctx, cx - 11, cy + 7, 6, 7, '#a87d47', '#d4a76a', '#6e4e28', O);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#3b7d68',
+        sleeveH: '#54a38a',
+        sleeveD: '#224f41',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Bamboo fishing pole with line & red bobber
+      px(ctx, cx + 12, cy - 14, O, 3, 28);
+      px(ctx, cx + 13, cy - 13, '#b58443', 1, 26);
+      px(ctx, cx + 15, cy - 12, '#bae6fd', 1, 13);
+      npcBox(ctx, cx + 14, cy + 1, 4, 4, '#dc2626', '#fca5a5', '#7f1d1d', O);
+
+      drawNpcFace(ctx, cx, cy, { beardColor: '#e2ded5', beardHi: '#ffffff' });
+      // Wide-brimmed woven straw sunhat with crimson band
+      px(ctx, cx - 10, cy - 9, O, 21, 4);
+      px(ctx, cx - 9, cy - 8, '#d4aa50', 19, 2);
+      px(ctx, cx - 8, cy - 8, '#f5d57a', 12, 1);
+      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#e0b85e', '#fae18e', '#a88132', O);
+      px(ctx, cx - 5, cy - 10, '#c43b31', 11, 1);
+    } else if (role === 'banker') {
+      // Royal Vaultkeeper: Navy tailcoat, gold waistcoat buttons, crisp cravat, velvet top hat, gold monocle & ornate vault key!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#1d2b45',
+        hi: '#2e436b',
+        dark: '#101829',
+        bootM: '#261e1a',
+        bootH: '#473a32',
+        bootD: '#14100d'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#1d3761', '#2f538c', '#122340', O);
+      px(ctx, cx - 2, cy + 1, '#f8fafc', 4, 3); // white cravat
+      px(ctx, cx - 1, cy + 4, '#f2c15a', 2, 8); // gold waistcoat buttons
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#1d3761',
+        sleeveH: '#2f538c',
+        sleeveD: '#122340',
+        cuff: '#f2c15a',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Ornate golden vault key held in right hand
+      npcBox(ctx, cx + 11, cy - 1, 5, 5, '#eab308', '#fef08a', '#92400e', O);
+      px(ctx, cx + 12, cy + 4, O, 3, 9);
+      px(ctx, cx + 13, cy + 4, '#f5c542', 1, 8);
+      px(ctx, cx + 14, cy + 9, '#fde047', 3, 2);
+
+      drawNpcFace(ctx, cx, cy, { glasses: 'monocle' });
+      // Tall dignified velvet top hat with golden band
+      px(ctx, cx - 9, cy - 9, O, 19, 3);
+      px(ctx, cx - 8, cy - 8, '#1f2937', 17, 1);
+      npcBox(ctx, cx - 6, cy - 17, 13, 9, '#1f2937', '#475569', '#0f172a', O);
+      px(ctx, cx - 5, cy - 11, '#eab308', 11, 2);
+      px(ctx, cx - 4, cy - 11, '#fef08a', 5, 1);
+    } else if (role === 'miner') {
+      // Quarry Miner: Earth-brown work vest, brass belt, iron headlamp helmet, stout beard & steel shoulder pickaxe!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#4d4137',
+        hi: '#6b5b4d',
+        dark: '#2e2620',
+        bootM: '#36271d',
+        bootH: '#574132',
+        bootD: '#1c140f'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#63412b', '#875b3d', '#3d2719', O);
+      px(ctx, cx - 5, cy + 9, '#c77a1c', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#fde047', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#785035',
+        sleeveH: '#9c6b49',
+        sleeveD: '#4a301f',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Steel pickaxe held at right side
+      px(ctx, cx + 12, cy - 7, O, 3, 19);
+      px(ctx, cx + 13, cy - 6, '#7a4f2b', 1, 17);
+      npcBox(ctx, cx + 8, cy - 10, 11, 4, '#94a3b8', '#e2e8f0', '#475569', O);
+
+      drawNpcFace(ctx, cx, cy, { beardColor: '#6b4226', beardHi: '#8f5b37' });
+      // Iron quarry helmet with glowing warm lantern crystal
+      npcBox(ctx, cx - 7, cy - 14, 15, 6, '#64748b', '#94a3b8', '#334155', O);
+      px(ctx, cx - 8, cy - 9, O, 17, 2);
+      px(ctx, cx - 7, cy - 9, '#475569', 15, 1);
+      npcBox(ctx, cx - 2, cy - 14, 5, 4, '#facc15', '#ffffff', '#b45309', O);
+    } else if (role === 'slayer') {
+      // Vex the Slayer Master: Obsidian-crimson layered cloak, sculpted bone skull pauldron, horned hood, glowing crimson eyes & runed blade!
+      px(ctx, cx - 9, cy + 1, O, 18, 19);
+      px(ctx, cx - 8, cy + 2, '#1f171d', 16, 17);
+      px(ctx, cx - 7, cy + 17, '#7f1d1d', 14, 2);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#241c21',
+        hi: '#3d3038',
+        dark: '#140f12',
+        bootM: '#261b1e',
+        bootH: '#4a343a',
+        bootD: '#120c0e'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#7f1d1d', '#b91c1c', '#450a0a', O);
+      px(ctx, cx - 5, cy + 9, '#1c1917', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#facc15', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#261c22',
+        sleeveH: '#403039',
+        sleeveD: '#140e12',
+        skinM: '#3b2d34',
+        skinH: '#57434d',
+        skinD: '#1c1418',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Bone skull pauldron on left shoulder
+      npcBox(ctx, cx - 11, cy - 1, 6, 6, '#e7e5e4', '#ffffff', '#a8a29e', O);
+      px(ctx, cx - 10, cy + 1, O, 1, 2);
+      px(ctx, cx - 7, cy + 1, O, 1, 2);
+
+      // Curved crimson-runed slayer blade held upright in right hand
+      px(ctx, cx + 11, cy - 12, O, 5, 20);
+      px(ctx, cx + 12, cy - 11, '#cbd5e1', 3, 17);
+      px(ctx, cx + 13, cy - 11, '#ffffff', 1, 13);
+      px(ctx, cx + 12, cy - 6, '#f43f5e', 2, 4);
+      npcBox(ctx, cx + 9, cy + 5, 8, 3, '#d97706', '#fde047', '#78350f', O);
+
+      drawNpcFace(ctx, cx, cy, { shadowFace: true, eyeColor: '#fb7185' });
+      // Horned shadowed slayer hood
+      npcBox(ctx, cx - 7, cy - 14, 15, 6, '#1c161c', '#473645', '#0f0b0f', O);
+      px(ctx, cx - 5, cy - 13, '#991b1b', 11, 2);
+      // Curved bone horns
+      px(ctx, cx - 9, cy - 16, O, 3, 5);
+      px(ctx, cx - 8, cy - 15, '#e7e5e4', 1, 3);
+      px(ctx, cx + 7, cy - 16, O, 3, 5);
+      px(ctx, cx + 8, cy - 15, '#e7e5e4', 1, 3);
+    } else if (role === 'zahra') {
+      // Nomad Sage Zahra: Deep teal & saffron desert silk robes, jeweled sun-gold veil & solar compass staff!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'gown',
+        main: '#0f766e',
+        hi: '#14b8a6',
+        dark: '#0a4f4a',
+        trim: '#f59e0b',
+        bootM: '#5c3c20',
+        bootH: '#855832',
+        bootD: '#332010'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#0f766e', '#2dd4bf', '#0a4f4a', O);
+      px(ctx, cx - 5, cy + 1, '#f59e0b', 10, 2);
+      px(ctx, cx - 5, cy + 8, '#eab308', 10, 3);
+      px(ctx, cx - 2, cy + 8, '#fef08a', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#0f766e',
+        sleeveH: '#14b8a6',
+        sleeveD: '#0a4f4a',
+        cuff: '#f59e0b',
+        skinM: '#d9a477',
+        skinH: '#edc098',
+        skinD: '#a8764d',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Solar compass staff
+      px(ctx, cx + 12, cy - 10, O, 4, 32);
+      px(ctx, cx + 13, cy - 9, '#b45309', 2, 30);
+      npcBox(ctx, cx + 10, cy - 16, 8, 7, '#f59e0b', '#fef08a', '#92400e', O);
+      px(ctx, cx + 13, cy - 14, '#38bdf8', 2, 3);
+
+      px(ctx, cx - 7, cy - 11, O, 15, 12);
+      px(ctx, cx - 6, cy - 10, '#d97706', 13, 10);
+      drawNpcFace(ctx, cx, cy, { skinM: '#d9a477', skinH: '#edc098', skinD: '#a8764d' });
+      npcBox(ctx, cx - 6, cy - 13, 13, 5, '#f59e0b', '#fde047', '#b45309', O);
+      px(ctx, cx - 1, cy - 11, '#38bdf8', 3, 2);
+    } else if (role === 'eirik') {
+      // Frostwarden Eirik: Snow-white fur mantle, glacier-steel plate, braided blonde beard, horned helm & frost halberd!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#2a4566',
+        hi: '#456b99',
+        dark: '#18293d',
+        bootM: '#3b3733',
+        bootH: '#635c55',
+        bootD: '#211f1c'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#25527d', '#38bdf8', '#16314d', O);
+      // Thick snow-white wolf-fur shoulder mantle
+      npcBox(ctx, cx - 8, cy - 1, 16, 5, '#e2e8f0', '#ffffff', '#94a3b8', O);
+      px(ctx, cx - 5, cy + 9, '#1e293b', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#bae6fd', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#3b648c',
+        sleeveH: '#60a5fa',
+        sleeveD: '#1e3a5f',
+        cuff: '#f1f5f9',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Frost-forged halberd
+      px(ctx, cx + 12, cy - 14, O, 4, 36);
+      px(ctx, cx + 13, cy - 13, '#64748b', 2, 34);
+      npcBox(ctx, cx + 10, cy - 18, 8, 8, '#38bdf8', '#ffffff', '#0369a1', O);
+
+      drawNpcFace(ctx, cx, cy, { beardColor: '#cbd5e1', beardHi: '#f8fafc' });
+      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#64748b', '#cbd5e1', '#334155', O);
+      px(ctx, cx - 9, cy - 16, O, 3, 5);
+      px(ctx, cx - 8, cy - 15, '#f1f5f9', 1, 3);
+      px(ctx, cx + 7, cy - 16, O, 3, 5);
+      px(ctx, cx + 8, cy - 15, '#f1f5f9', 1, 3);
     } else if (role === 'instructor_knight') {
-      // Sir Gareth: Polished silver-gold Vanguard plate, crimson-trimmed commander cape & greatsword!
-      px(ctx, 7, 13, '#991b1b', 18, 12); // crimson commander mantle
-      px(ctx, 9, 14, '#cbd5e1', 14, 10); // steel cuirass
-      px(ctx, 11, 15, '#f1f5f9', 8, 6); // specular sheen
-      px(ctx, 14, 15, '#f59e0b', 4, 8); // golden knight crest
-      px(ctx, 10, 20, '#334155', 12, 2);
-      px(ctx, 14, 20, '#fde047', 4, 2);
-      // Tall ceremonial greatsword planted at right side
-      px(ctx, 25, 6, '#e2e8f0', 2, 16);
-      px(ctx, 25, 6, '#ffffff', 1, 14);
-      px(ctx, 23, 21, '#f59e0b', 6, 2);
-      px(ctx, 25, 23, '#78350f', 2, 4);
-      // Open-faced plumed knight helm & resolute face
-      px(ctx, 14, 1, '#dc2626', 4, 3); // crimson crest plume
-      px(ctx, 9, 4, '#94a3b8', 14, 5);
-      px(ctx, 11, 4, '#e2e8f0', 8, 2);
-      px(ctx, 11, 8, '#f0c49e', 10, 5);
-      px(ctx, 13, 9, '#1c1714', 2, 2);
-      px(ctx, 18, 9, '#1c1714', 2, 2);
+      // Sir Gareth: Polished silver-gold Vanguard plate, crimson commander cloak, plumed helm & ceremonial greatsword!
+      px(ctx, cx - 9, cy + 1, O, 18, 19);
+      px(ctx, cx - 8, cy + 2, '#991b1b', 16, 17);
+      px(ctx, cx - 7, cy + 2, '#c9382e', 5, 15);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#94a3b8',
+        hi: '#e2e8f0',
+        dark: '#475569',
+        bootM: '#475569',
+        bootH: '#94a3b8',
+        bootD: '#1e293b'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#cbd5e1', '#f8fafc', '#64748b', O);
+      px(ctx, cx - 1, cy + 2, '#f59e0b', 3, 8);
+      px(ctx, cx - 5, cy + 9, '#334155', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#fde047', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#cbd5e1',
+        sleeveH: '#f8fafc',
+        sleeveD: '#64748b',
+        cuff: '#f59e0b',
+        rightPose: 'hold',
+        leftPose: 'down',
+        pauldronM: '#e8bc4f',
+        pauldronH: '#fef08a'
+      });
+      // Ceremonial greatsword planted beside right boot
+      px(ctx, cx + 12, cy - 13, O, 5, 25);
+      px(ctx, cx + 13, cy - 12, '#dce6f2', 3, 22);
+      px(ctx, cx + 14, cy - 12, '#ffffff', 1, 20);
+      npcBox(ctx, cx + 9, cy + 8, 11, 3, '#f59e0b', '#fef08a', '#92400e', O);
+      px(ctx, cx + 13, cy + 11, '#78350f', 3, 5);
+
+      drawNpcFace(ctx, cx, cy);
+      // Plumed open-faced steel commander helm
+      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#94a3b8', '#f1f5f9', '#475569', O);
+      npcBox(ctx, cx - 2, cy - 18, 5, 5, '#dc2626', '#ff7369', '#7f1d1d', O);
     } else if (role === 'instructor_wizard') {
-      // Archmage Selene: Deep astral-sapphire robes, silver starlight sash, pointed witch-sage hat & crystal orb staff
-      px(ctx, 8, 14, '#1e3a8a', 16, 13);
-      px(ctx, 10, 14, '#2563eb', 12, 10);
-      px(ctx, 14, 15, '#93c5fd', 4, 11); // starlight stole
-      px(ctx, 15, 17, '#fef08a', 2, 2); // star sigil
-      // Astral spire staff with glowing sapphire orb
-      px(ctx, 25, 8, '#475569', 2, 20);
-      px(ctx, 23, 4, '#38bdf8', 6, 5);
-      px(ctx, 24, 5, '#e0f2fe', 3, 2);
-      // Pointed archmage brimmed hat & silver hair
-      px(ctx, 13, 1, '#1d4ed8', 6, 3);
-      px(ctx, 11, 3, '#1e40af', 10, 3);
-      px(ctx, 7, 6, '#1e3a8a', 18, 2);
-      px(ctx, 11, 5, '#fde047', 10, 1);
-      px(ctx, 9, 8, '#e2e8f0', 14, 6); // silver hair
-      px(ctx, 11, 8, '#f5d0b5', 10, 5);
-      px(ctx, 13, 10, '#1e1b18', 2, 2);
-      px(ctx, 18, 10, '#1e1b18', 2, 2);
+      // Archmage Selene: Deep astral-sapphire robes, silver starlight stole, pointed archmage hat & crystal orb staff!
+      px(ctx, cx - 8, cy - 7, O, 16, 11);
+      px(ctx, cx - 7, cy - 6, '#cbd5e1', 14, 9);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'robe',
+        main: '#1e3a8a',
+        hi: '#3b82f6',
+        dark: '#132459',
+        trim: '#f5d269',
+        bootM: '#1e293b',
+        bootH: '#475569',
+        bootD: '#0f172a'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#1d4ed8', '#60a5fa', '#1e3a8a', O);
+      px(ctx, cx - 1, cy + 1, '#93c5fd', 3, 11);
+      px(ctx, cx - 1, cy + 4, '#fef08a', 3, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#1d4ed8',
+        sleeveH: '#60a5fa',
+        sleeveD: '#1e3a8a',
+        cuff: '#f5d269',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Astral spire staff with glowing sapphire crystal orb
+      px(ctx, cx + 12, cy - 10, O, 4, 32);
+      px(ctx, cx + 13, cy - 9, '#475569', 2, 30);
+      npcBox(ctx, cx + 10, cy - 17, 8, 8, '#2563eb', '#e0f2fe', '#1e3a8a', O);
+      px(ctx, cx + 12, cy - 15, '#7dd3fc', 4, 4);
+      px(ctx, cx + 13, cy - 15, '#ffffff', 2, 2);
+
+      drawNpcFace(ctx, cx, cy, { blush: true });
+      // Tall pointed archmage brimmed hat with gold star band
+      px(ctx, cx - 10, cy - 9, O, 21, 3);
+      px(ctx, cx - 9, cy - 8, '#1e3a8a', 19, 1);
+      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#1d4ed8', '#60a5fa', '#1e3a8a', O);
+      npcBox(ctx, cx - 3, cy - 18, 7, 5, '#1d4ed8', '#60a5fa', '#1e3a8a', O);
+      px(ctx, cx - 5, cy - 10, '#fde047', 11, 1);
     } else if (role === 'instructor_ranger') {
-      // Huntmaster Cael: Deep emerald forest cloak, leather brigandine, feathered hood & recurve longbow
-      px(ctx, 7, 13, '#14532d', 18, 12);
-      px(ctx, 10, 14, '#78350f', 12, 9); // stitched leather jerkin
-      px(ctx, 12, 15, '#92400e', 6, 6);
-      px(ctx, 10, 19, '#451a03', 12, 2);
-      px(ctx, 14, 19, '#facc15', 4, 2);
-      // Tall carved longbow slung beside right arm
-      px(ctx, 24, 6, '#b45309', 2, 3);
-      px(ctx, 26, 9, '#92400e', 2, 11);
-      px(ctx, 24, 20, '#b45309', 2, 3);
-      px(ctx, 24, 8, '#e5e7eb', 1, 13); // bowstring
-      // Forest-green ranger hood with golden hawk feather
-      px(ctx, 10, 4, '#166534', 12, 4);
-      px(ctx, 8, 6, '#15803d', 16, 7);
-      px(ctx, 21, 2, '#facc15', 3, 4); // hawk feather
-      px(ctx, 11, 8, '#ecc19c', 10, 5);
-      px(ctx, 13, 10, '#1c1917', 2, 2);
-      px(ctx, 18, 10, '#1c1917', 2, 2);
-    } else if (role === 'stylist') {
-      // Mira the Royal Stylist: Plum velvet dress, gold ribbon sash, silver shears & rose-tinted hair
-      px(ctx, 8, 14, '#7e22ce', 16, 12);
-      px(ctx, 10, 14, '#a855f7', 12, 9);
-      px(ctx, 10, 19, '#facc15', 12, 2); // golden ribbon sash
-      px(ctx, 14, 19, '#fef08a', 4, 2);
-      px(ctx, 9, 24, '#581c87', 14, 3);
-      // Silver stylist shears held at right hand
-      px(ctx, 23, 13, '#e2e8f0', 2, 6);
-      px(ctx, 25, 14, '#cbd5e1', 2, 5);
-      px(ctx, 24, 19, '#facc15', 3, 2);
-      // Flowing rose-magenta styled hair & pearl hairpin
-      px(ctx, 9, 4, '#ec4899', 14, 5);
-      px(ctx, 8, 7, '#db2777', 16, 7);
-      px(ctx, 11, 4, '#fbcfe8', 6, 2);
-      px(ctx, 20, 6, '#fef08a', 2, 2); // pearl hairpin
-      px(ctx, 11, 8, '#f7d5b5', 10, 5);
-      px(ctx, 13, 10, '#1f1b18', 2, 2);
-      px(ctx, 18, 10, '#1f1b18', 2, 2);
+      // Huntmaster Cael: Deep emerald forest cloak, leather brigandine, feathered ranger hood & carved recurve bow!
+      px(ctx, cx - 9, cy + 1, O, 18, 19);
+      px(ctx, cx - 8, cy + 2, '#14532d', 16, 17);
+      px(ctx, cx - 7, cy + 2, '#166534', 5, 15);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#4d3b2d',
+        hi: '#6e5440',
+        dark: '#2e2219',
+        bootM: '#3b291c',
+        bootH: '#5e422e',
+        bootD: '#1f150e'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#784624', '#a16236', '#4a2914', O);
+      px(ctx, cx - 5, cy + 9, '#3d2110', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#facc15', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#166534',
+        sleeveH: '#22c55e',
+        sleeveD: '#114223',
+        cuff: '#784624',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Tall carved yew recurve bow held cleanly in right hand
+      px(ctx, cx + 11, cy - 11, O, 6, 23);
+      px(ctx, cx + 12, cy - 10, '#a66832', 2, 4);
+      px(ctx, cx + 14, cy - 6, '#875224', 2, 13);
+      px(ctx, cx + 12, cy + 7, '#a66832', 2, 4);
+      px(ctx, cx + 11, cy - 9, '#e5e7eb', 1, 19);
+
+      px(ctx, cx - 7, cy - 12, O, 15, 13);
+      px(ctx, cx - 6, cy - 11, '#166534', 13, 11);
+      drawNpcFace(ctx, cx, cy);
+      px(ctx, cx - 6, cy - 12, '#15803d', 13, 4);
+      px(ctx, cx - 5, cy - 12, '#22c55e', 5, 2);
+      // Golden hawk feather in hood
+      px(ctx, cx + 5, cy - 16, O, 4, 6);
+      px(ctx, cx + 6, cy - 15, '#facc15', 2, 4);
     } else if (role === 'pet_keeper') {
-      // Keeper Willow: Warm emerald-sage Sanctuary cloak, fawn leather tunic, golden paw brooch, lantern-crook & chestnut braid
-      px(ctx, 7, 13, '#166534', 18, 13);
-      px(ctx, 10, 14, '#a16207', 12, 9);
-      px(ctx, 11, 15, '#ca8a04', 8, 5);
-      px(ctx, 14, 15, '#fef08a', 4, 2); // golden paw clasp
-      px(ctx, 10, 20, '#451a03', 12, 2);
-      px(ctx, 14, 20, '#facc15', 4, 2);
-      // Warm carved shepherd's lantern crook at right hand
-      px(ctx, 24, 7, '#78350f', 2, 20);
-      px(ctx, 23, 6, '#92400e', 5, 2);
-      px(ctx, 26, 8, '#f59e0b', 3, 4);
-      px(ctx, 27, 9, '#fef08a', 1, 2);
-      // Chestnut braided hair with emerald leaf ribbon & warm smile
-      px(ctx, 9, 4, '#7c2d12', 14, 5);
-      px(ctx, 8, 7, '#9a3412', 16, 7);
-      px(ctx, 11, 4, '#22c55e', 10, 2); // leaf headband
-      px(ctx, 19, 3, '#4ade80', 3, 2);
-      px(ctx, 11, 8, '#f5d0b5', 10, 5);
-      px(ctx, 13, 10, '#1f1b18', 2, 2);
-      px(ctx, 18, 10, '#1f1b18', 2, 2);
-    } else if (role === 'librarian') {
-      // Archivist Aldous: Royal sapphire-indigo scholar robes, gold trim, silver hair & beard, spectacles & open Bestiary tome
-      px(ctx, 7, 14, '#1e3a8a', 18, 13);
-      px(ctx, 9, 14, '#1d4ed8', 14, 11);
-      px(ctx, 14, 14, '#eab308', 4, 12); // gilded scholar stole
-      px(ctx, 15, 16, '#fef08a', 2, 8);
+      // Keeper Willow: Woodland-emerald sanctuary cloak, fawn tunic, golden paw clasp, chestnut braid & glowing shepherd's lantern-crook!
+      px(ctx, cx - 9, cy + 1, O, 18, 19);
+      px(ctx, cx - 8, cy + 2, '#166534', 16, 17);
+
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#5c4b39',
+        hi: '#7a644d',
+        dark: '#3b3024',
+        bootM: '#4f3521',
+        bootH: '#755033',
+        bootD: '#291a0f'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#9c661c', '#c7882c', '#634010', O);
+      px(ctx, cx - 2, cy + 2, '#fef08a', 4, 2); // golden paw clasp
+      px(ctx, cx - 5, cy + 9, '#451a03', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#facc15', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#166534',
+        sleeveH: '#22c55e',
+        sleeveD: '#0f4222',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Shepherd's lantern crook with glowing warm amber lamp
+      px(ctx, cx + 11, cy - 11, O, 4, 32);
+      px(ctx, cx + 12, cy - 10, '#78350f', 2, 30);
+      px(ctx, cx + 12, cy - 12, '#92400e', 6, 3);
+      npcBox(ctx, cx + 14, cy - 9, 6, 7, '#f59e0b', '#fef08a', '#92400e', O);
+      px(ctx, cx + 16, cy - 7, '#ffffff', 2, 3);
+
+      px(ctx, cx - 8, cy - 8, O, 16, 11);
+      px(ctx, cx - 7, cy - 7, '#7c2d12', 14, 9);
+      drawNpcFace(ctx, cx, cy, { blush: true });
+      px(ctx, cx - 6, cy - 13, O, 13, 5);
+      px(ctx, cx - 5, cy - 12, '#8c3718', 11, 3);
+      px(ctx, cx - 5, cy - 11, '#22c55e', 11, 2); // emerald leaf ribbon
+      px(ctx, cx + 4, cy - 13, '#4ade80', 3, 2);
+    } else {
+      // Archivist Aldous ('librarian'): Royal indigo scholar robes, gilded stole, silver hair & beard, brass spectacles & open illuminated Bestiary tome!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'robe',
+        main: '#1e3a8a',
+        hi: '#3154b8',
+        dark: '#132459',
+        trim: '#eab308',
+        bootM: '#3b2618',
+        bootH: '#5e3e29',
+        bootD: '#1f130b'
+      });
+      npcBox(ctx, cx - 6, cy, 12, 13, '#1e3a8a', '#3154b8', '#132459', O);
+      px(ctx, cx - 1, cy + 1, '#eab308', 3, 11);
+      px(ctx, cx, cy + 2, '#fef08a', 1, 8);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#1e3a8a',
+        sleeveH: '#3154b8',
+        sleeveD: '#132459',
+        cuff: '#eab308',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
       // Open illuminated Bestiary tome held in right hand
-      px(ctx, 21, 14, '#78350f', 9, 8);
-      px(ctx, 22, 15, '#fef9c3', 3, 6);
-      px(ctx, 26, 15, '#fef9c3', 3, 6);
-      px(ctx, 25, 15, '#b45309', 1, 6);
-      px(ctx, 23, 17, '#dc2626', 2, 1);
-      px(ctx, 27, 17, '#2563eb', 2, 1);
-      // Velvet scholar cap, silver hair, spectacles & scholarly beard
-      px(ctx, 9, 3, '#312e81', 14, 4);
-      px(ctx, 10, 5, '#facc15', 12, 1);
-      px(ctx, 9, 7, '#cbd5e1', 14, 6);
-      px(ctx, 11, 7, '#f2c9a8', 10, 5);
-      // Brass reading spectacles
-      px(ctx, 12, 8, '#facc15', 3, 3);
-      px(ctx, 17, 8, '#facc15', 3, 3);
-      px(ctx, 15, 9, '#facc15', 2, 1);
-      px(ctx, 13, 9, '#0f172a', 1, 1);
-      px(ctx, 18, 9, '#0f172a', 1, 1);
-      // Neat silver beard
-      px(ctx, 12, 12, '#e2e8f0', 8, 4);
-      px(ctx, 13, 15, '#cbd5e1', 6, 2);
+      npcBox(ctx, cx + 9, cy + 1, 11, 9, '#78350f', '#a16207', '#451a03', O);
+      px(ctx, cx + 10, cy + 2, '#fef9c3', 4, 7);
+      px(ctx, cx + 15, cy + 2, '#fef9c3', 4, 7);
+      px(ctx, cx + 14, cy + 2, '#b45309', 1, 7);
+      px(ctx, cx + 11, cy + 4, '#dc2626', 2, 1);
+      px(ctx, cx + 16, cy + 4, '#2563eb', 2, 1);
+      px(ctx, cx + 11, cy + 6, '#92400e', 2, 1);
+      px(ctx, cx + 16, cy + 6, '#92400e', 2, 1);
+
+      px(ctx, cx - 7, cy - 8, O, 15, 9);
+      px(ctx, cx - 6, cy - 7, '#cbd5e1', 13, 7);
+      drawNpcFace(ctx, cx, cy, { glasses: 'spectacles', beardColor: '#cbd5e1', beardHi: '#f8fafc' });
+      // Velvet scholar cap with gold trim
+      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#312e81', '#4f46e5', '#1e1b4b', O);
+      px(ctx, cx - 5, cy - 10, '#facc15', 11, 1);
     }
   });
-
-  return applyPixelOutline(c, '#1c1511');
 }
 
 function buildMonsters32(): Map<string, HTMLCanvasElement> {
@@ -781,29 +1331,237 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
-  // Emerald Slime: Glossy translucent jelly dome with specular gleam & inner bubbles
+  // Helper: softens the harsh black outline on the bottom contact row (y=30..31) into a grounded wet-emerald contact edge
+  // so slimes physically melt onto grass & dirt instead of looking like dark-rimmed stickers floating above a shadow!
+  const makeGroundedSlimeFrame = (drawFn: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement => {
+    const outlined = applyPixelOutline(makeCanvas(32, 32, drawFn), '#112917');
+    const octx = outlined.getContext('2d');
+    if (octx) {
+      const img = octx.getImageData(0, 0, 32, 32);
+      const d = img.data;
+      // Soften dark outline pixels on the very bottom belly contact rows (y=30..31)
+      for (let y = 30; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          const idx = (y * 32 + x) * 4;
+          if (d[idx + 3] > 0 && d[idx] === 17 && d[idx + 1] === 41 && d[idx + 2] === 23) {
+            d[idx] = 16;
+            d[idx + 1] = 56;
+            d[idx + 2] = 28;
+            d[idx + 3] = y === 31 ? 135 : 195;
+          }
+        }
+      }
+      octx.putImageData(img, 0, 0);
+    }
+    return outlined;
+  };
+
+  // Emerald Slime (7 expressive 32x32 frames with flat squished wet-goo belly skirts flush on rows 28-30!)
   m.set(
     'slime',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        fillPixelEllipse(ctx, 16, 22, 12, 8, '#1f6635');
-        fillPixelEllipse(ctx, 16, 20, 12, 9, '#318c48');
-        fillPixelEllipse(ctx, 15, 18, 10, 7, '#4fc463');
-        fillPixelEllipse(ctx, 13, 15, 6, 4, '#7be888');
-        // Glossy wet specular shine
-        px(ctx, 10, 13, '#d9ffe0', 4, 2);
-        px(ctx, 9, 15, '#ffffff', 2, 2);
-        // Cute expressive eyes
-        px(ctx, 12, 19, '#122416', 2, 3);
-        px(ctx, 19, 19, '#122416', 2, 3);
-        px(ctx, 12, 19, '#ffffff', 1, 1);
-        px(ctx, 19, 19, '#ffffff', 1, 1);
-        // Subtle inner bubbles
-        px(ctx, 21, 23, '#8ff29d', 2, 2);
-        px(ctx, 9, 24, '#73d982', 2, 1);
-      }),
-      '#112917'
-    )
+    makeGroundedSlimeFrame((ctx) => {
+      // Wide flat sticky wet belly skirt pressed squarely onto the earth (rows 27..30)
+      px(ctx, 4, 28, '#154d26', 24, 3);
+      px(ctx, 2, 29, '#1c6332', 28, 2); // clinging side suction meniscus lips!
+      px(ctx, 6, 29, '#24783d', 20, 1);
+      // Heavy grounded jelly body
+      fillPixelEllipse(ctx, 16, 25, 12, 5, '#1f6635');
+      fillPixelEllipse(ctx, 16, 22, 11, 7, '#318c48');
+      fillPixelEllipse(ctx, 15, 20, 9, 6, '#4fc463');
+      fillPixelEllipse(ctx, 14, 18, 5, 3, '#7be888');
+      // Subtle translucent underside wet-ground reflection along belly rim
+      px(ctx, 7, 30, '#2e8a47', 5, 1);
+      px(ctx, 19, 30, '#2e8a47', 6, 1);
+      // Glossy wet specular gleam
+      px(ctx, 11, 16, '#d9ffe0', 4, 2);
+      px(ctx, 10, 18, '#ffffff', 2, 1);
+      // Calm watchful eyes facing slightly right
+      px(ctx, 13, 22, '#122416', 2, 3);
+      px(ctx, 20, 22, '#122416', 2, 3);
+      px(ctx, 13, 22, '#ffffff', 1, 1);
+      px(ctx, 20, 22, '#ffffff', 1, 1);
+      // Suspended inner jelly bubbles
+      px(ctx, 22, 26, '#8ff29d', 2, 2);
+      px(ctx, 9, 26, '#73d982', 2, 1);
+    })
+  );
+
+  // Gooey Roll Frame 0: Rear Swell Rising — rear jelly mass lifts up-left with bubbles & glossy crest rising up the back curve!
+  m.set(
+    'slime_crawl_0',
+    makeGroundedSlimeFrame((ctx) => {
+      // Continuously flat wet belly pressed flush onto the earth (x=2..29)
+      px(ctx, 4, 28, '#154d26', 24, 3);
+      px(ctx, 2, 29, '#1c6332', 28, 2);
+      px(ctx, 6, 29, '#267f40', 20, 1);
+      // Heavy rear wave swelling upward behind center
+      fillPixelEllipse(ctx, 14, 25, 11, 5, '#1f6635');
+      fillPixelEllipse(ctx, 13, 21, 10, 7, '#318c48');
+      fillPixelEllipse(ctx, 13, 19, 8, 5, '#4fc463');
+      fillPixelEllipse(ctx, 12, 17, 4, 3, '#7be888');
+      // Glossy highlight crest climbing the back slope!
+      px(ctx, 9, 15, '#d9ffe0', 4, 2);
+      px(ctx, 8, 17, '#ffffff', 2, 1);
+      // Watchful eyes gliding forward smoothly
+      px(ctx, 14, 22, '#122416', 2, 3);
+      px(ctx, 20, 22, '#122416', 2, 3);
+      px(ctx, 15, 22, '#ffffff', 1, 1);
+      px(ctx, 21, 22, '#ffffff', 1, 1);
+      // Internal jelly bubbles rolling up the rear wall!
+      px(ctx, 8, 24, '#8ff29d', 2, 2);
+      px(ctx, 10, 20, '#73d982', 2, 1);
+      px(ctx, 22, 27, '#7be888', 2, 1);
+    })
+  );
+
+  // Gooey Roll Frame 1: Top Crest Rolling Over — jelly dome crests tall across the top while shine & bubbles ride over the crown!
+  m.set(
+    'slime_crawl_1',
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 4, 28, '#154d26', 24, 3);
+      px(ctx, 2, 29, '#1c6332', 28, 2);
+      px(ctx, 7, 29, '#267f40', 19, 1);
+      fillPixelEllipse(ctx, 16, 25, 11, 5, '#1f6635');
+      fillPixelEllipse(ctx, 17, 20, 10, 8, '#318c48');
+      fillPixelEllipse(ctx, 17, 17, 8, 6, '#4fc463');
+      fillPixelEllipse(ctx, 17, 15, 5, 3, '#7be888');
+      // Specular highlight gliding cleanly over the top crown!
+      px(ctx, 15, 13, '#d9ffe0', 5, 2);
+      px(ctx, 18, 14, '#ffffff', 2, 1);
+      // Eyes perched smoothly on the rolling crest
+      px(ctx, 15, 21, '#122416', 2, 3);
+      px(ctx, 21, 21, '#122416', 2, 3);
+      px(ctx, 16, 21, '#ffffff', 1, 1);
+      px(ctx, 22, 21, '#ffffff', 1, 1);
+      // Bubbles tumbling across the upper dome!
+      px(ctx, 12, 19, '#8ff29d', 2, 2);
+      px(ctx, 19, 25, '#73d982', 2, 2);
+      px(ctx, 9, 27, '#7be888', 2, 1);
+    })
+  );
+
+  // Gooey Roll Frame 2: Leading Nose Spilling Forward — top wave tumbles down the front face like heavy liquid honey!
+  m.set(
+    'slime_crawl_2',
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 5, 28, '#154d26', 24, 3);
+      px(ctx, 3, 29, '#1c6332', 28, 2);
+      px(ctx, 8, 29, '#288242', 20, 1);
+      fillPixelEllipse(ctx, 18, 25, 11, 5, '#1f6635');
+      fillPixelEllipse(ctx, 19, 22, 10, 6, '#318c48');
+      fillPixelEllipse(ctx, 20, 20, 8, 5, '#4fc463');
+      fillPixelEllipse(ctx, 21, 18, 4, 3, '#7be888');
+      // Rounded thick jelly nose spilling smoothly onto the earth ahead
+      px(ctx, 26, 25, '#318c48', 4, 4);
+      px(ctx, 27, 26, '#4fc463', 2, 2);
+      // Specular gleam tumbling down the leading front brow!
+      px(ctx, 20, 16, '#d9ffe0', 4, 2);
+      px(ctx, 23, 18, '#ffffff', 2, 2);
+      // Eyes leaning gently into the forward roll
+      px(ctx, 17, 21, '#122416', 2, 3);
+      px(ctx, 23, 21, '#122416', 2, 3);
+      px(ctx, 18, 21, '#ffffff', 1, 1);
+      px(ctx, 24, 21, '#ffffff', 1, 1);
+      // Bubbles rolling down the leading front!
+      px(ctx, 21, 25, '#8ff29d', 2, 2);
+      px(ctx, 13, 24, '#73d982', 2, 1);
+    })
+  );
+
+  // Gooey Roll Frame 3: Ground Absorption & Wet Spread — front nose melts into the flat wet rim as rear gathers for the next roll!
+  m.set(
+    'slime_crawl_3',
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 3, 28, '#154d26', 26, 3);
+      px(ctx, 1, 29, '#1c6332', 30, 2);
+      px(ctx, 6, 29, '#288242', 22, 1);
+      fillPixelEllipse(ctx, 16, 26, 12, 4, '#1f6635');
+      fillPixelEllipse(ctx, 16, 23, 11, 5, '#318c48');
+      fillPixelEllipse(ctx, 16, 21, 9, 4, '#4fc463');
+      fillPixelEllipse(ctx, 15, 20, 5, 2, '#7be888');
+      // Subtle low rolling shine reforming across the low belly dome
+      px(ctx, 11, 19, '#d9ffe0', 4, 1);
+      px(ctx, 23, 22, '#d9ffe0', 3, 1);
+      px(ctx, 10, 20, '#ffffff', 2, 1);
+      // Low rolling eyes hugging forward
+      px(ctx, 15, 23, '#122416', 2, 2);
+      px(ctx, 21, 23, '#122416', 2, 2);
+      px(ctx, 16, 23, '#ffffff', 1, 1);
+      px(ctx, 22, 23, '#ffffff', 1, 1);
+      // Bubbles passing along the bottom & starting to climb the rear again!
+      px(ctx, 11, 26, '#8ff29d', 2, 2);
+      px(ctx, 25, 26, '#73d982', 2, 1);
+    })
+  );
+
+  // Battle Stance: Planted ultra-wide & flat-bellied onto the dirt, focused narrowed brows ready to trade blows!
+  m.set(
+    'slime_stance',
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 3, 28, '#154d26', 26, 3);
+      px(ctx, 1, 29, '#1c6332', 30, 2);
+      px(ctx, 6, 29, '#288242', 20, 1);
+      fillPixelEllipse(ctx, 16, 25, 12, 5, '#1f6635');
+      fillPixelEllipse(ctx, 17, 23, 11, 6, '#318c48');
+      fillPixelEllipse(ctx, 17, 21, 9, 5, '#4fc463');
+      fillPixelEllipse(ctx, 16, 19, 5, 3, '#7be888');
+      px(ctx, 13, 17, '#d9ffe0', 4, 2);
+      px(ctx, 12, 19, '#ffffff', 2, 1);
+      // Focused angled battle eyes facing right
+      px(ctx, 15, 22, '#122416', 2, 2);
+      px(ctx, 21, 22, '#122416', 2, 2);
+      px(ctx, 14, 21, '#194d29', 3, 1);
+      px(ctx, 20, 21, '#194d29', 3, 1);
+      px(ctx, 16, 22, '#ffffff', 1, 1);
+      px(ctx, 22, 22, '#ffffff', 1, 1);
+      // Active bubbling core
+      px(ctx, 11, 26, '#a7f3d0', 2, 2);
+      px(ctx, 23, 26, '#8ff29d', 2, 1);
+    })
+  );
+
+  // Coil-Back Windup: Mass drawn back left, squished flat against the floor with bright lime-gold tension gleam!
+  m.set(
+    'slime_windup',
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 2, 28, '#154d26', 24, 3);
+      px(ctx, 1, 29, '#1c6332', 27, 2);
+      fillPixelEllipse(ctx, 13, 25, 11, 5, '#1f6635');
+      fillPixelEllipse(ctx, 12, 23, 10, 5, '#318c48');
+      fillPixelEllipse(ctx, 12, 22, 8, 4, '#65d96e');
+      fillPixelEllipse(ctx, 12, 21, 5, 2, '#bef264');
+      // Tense lime-gold telegraph core gleam
+      px(ctx, 10, 20, '#fef08a', 4, 2);
+      px(ctx, 9, 21, '#ffffff', 2, 1);
+      // Narrowed eyes locked tightly onto the player!
+      px(ctx, 14, 23, '#122416', 2, 2);
+      px(ctx, 19, 23, '#122416', 2, 2);
+      px(ctx, 15, 23, '#fef08a', 1, 1);
+      px(ctx, 20, 23, '#fef08a', 1, 1);
+    })
+  );
+
+  // Grounded Goo Lunge Strike: Heavy forward-ramming gelatinous stretch scraping low along the ground!
+  m.set(
+    'slime_attack',
+    makeGroundedSlimeFrame((ctx) => {
+      // Trailing wet goo suction tail gripping ground behind left
+      px(ctx, 2, 28, '#154d26', 27, 3);
+      px(ctx, 1, 29, '#1c6332', 30, 2);
+      px(ctx, 4, 27, '#1f6635', 7, 3);
+      px(ctx, 6, 26, '#318c48', 5, 2);
+      // Heavy forward ramming mass on right
+      fillPixelEllipse(ctx, 19, 26, 11, 4, '#1f6635');
+      fillPixelEllipse(ctx, 20, 23, 10, 6, '#318c48');
+      fillPixelEllipse(ctx, 21, 21, 8, 5, '#4fc463');
+      fillPixelEllipse(ctx, 22, 19, 5, 3, '#a7f3d0');
+      px(ctx, 21, 18, '#ffffff', 3, 1);
+      // Fierce lunging eyes
+      px(ctx, 21, 22, '#122416', 2, 3);
+      px(ctx, 26, 22, '#122416', 2, 3);
+      px(ctx, 22, 22, '#ffffff', 1, 1);
+      px(ctx, 27, 22, '#ffffff', 1, 1);
+    })
   );
 
   // Briar Spider: 8 articulated dark legs, mossy-charcoal body, glowing ruby eyes
@@ -2185,129 +2943,434 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('campfire_1', makeCampfire(1));
   obj.set('campfire_2', makeCampfire(2));
 
-  // Harvestable Tree Species (32x40 tall lush trees so each woodcutting tier looks distinct!)
+  // === SCULPTED 16-BIT GRAND CHEF'S HEARTH KITCHEN (72x48, 3 frames — Oak Butcher-Block Counter + Spice Rack + Domed Brick Oven & Chimney!) ===
+  const makeCookingKitchen = (frame: number) =>
+    applyPixelOutline(
+      makeCanvas(72, 48, (ctx) => {
+        const sway = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+        const tall = frame === 1 ? 2 : frame === 2 ? 1 : 0;
+
+        // 1. Shared grounded plinth base flush down to row 45 (outline row 46 — zero floating!)
+        px(ctx, 3, 43, '#3b2412', 33, 3);
+        px(ctx, 36, 43, '#2d2825', 26, 3);
+        px(ctx, 61, 43, '#3b2412', 8, 3);
+
+        // 2. LEFT WING (x=2..35): Overhead Pot & Spice Rack + Oak Butcher-Block Prep Table!
+        // Rear timber support posts & hanging rail
+        px(ctx, 4, 13, '#543218', 3, 15);
+        px(ctx, 5, 13, '#7a4b26', 1, 14);
+        px(ctx, 32, 13, '#543218', 3, 15);
+        px(ctx, 33, 13, '#7a4b26', 1, 14);
+        px(ctx, 3, 11, '#6b401b', 33, 3);
+        px(ctx, 4, 11, '#a46a35', 31, 1);
+        // Spice bottles perched neatly along top wooden rack!
+        px(ctx, 6, 8, '#ef4444', 3, 3); // crimson paprika jar
+        px(ctx, 7, 7, '#d6b485', 1, 1);
+        px(ctx, 11, 8, '#22c55e', 3, 3); // dried herb jar
+        px(ctx, 12, 7, '#d6b485', 1, 1);
+        px(ctx, 16, 8, '#facc15', 3, 3); // golden saffron jar
+        px(ctx, 17, 7, '#d6b485', 1, 1);
+        px(ctx, 21, 9, '#f5f5f4', 3, 2); // sea salt crock
+        // Hanging burnished copper skillet & iron ladle under the rail
+        px(ctx, 10, 14, '#333740', 1, 3);
+        px(ctx, 8, 17, '#b45309', 5, 5);
+        px(ctx, 9, 18, '#f59e0b', 3, 3);
+        px(ctx, 10, 18, '#fde68a', 1, 1);
+        px(ctx, 17, 14, '#475569', 1, 6);
+        px(ctx, 16, 20, '#94a3b8', 3, 2);
+        px(ctx, 24, 14, '#7a4b26', 1, 4); // hanging dried herb bundle!
+        px(ctx, 23, 18, '#16a34a', 3, 4);
+        px(ctx, 24, 19, '#86efac', 1, 2);
+
+        // Butcher-block prep counter body, open under-shelf & legs
+        px(ctx, 3, 31, '#5c361a', 32, 14);
+        px(ctx, 5, 33, '#2b180b', 28, 10); // recessed dark under-shelf interior
+        px(ctx, 5, 42, '#6b401b', 28, 2); // lower shelf plank
+        // Under-shelf props: flour sack (left), copper pot (mid), stacked oak firewood (right)
+        px(ctx, 6, 35, '#d6cbb5', 7, 7);
+        px(ctx, 7, 36, '#f5f0e1', 4, 4);
+        px(ctx, 7, 34, '#a16207', 5, 1); // sack twine tie
+        px(ctx, 15, 36, '#b45309', 7, 6);
+        px(ctx, 16, 37, '#f59e0b', 5, 3);
+        px(ctx, 16, 35, '#94a3b8', 5, 1); // pot lid
+        // Firewood stack for the oven
+        px(ctx, 24, 37, '#6b401b', 8, 5);
+        px(ctx, 25, 38, '#a46a35', 2, 2);
+        px(ctx, 28, 38, '#b8824a', 2, 2);
+        px(ctx, 26, 40, '#8f5a27', 2, 2);
+        px(ctx, 29, 40, '#a46a35', 2, 2);
+
+        // Thick warm oak butcher-block tabletop (y=26..32)
+        px(ctx, 2, 26, '#8a5628', 34, 6);
+        px(ctx, 3, 26, '#c99254', 32, 4);
+        px(ctx, 4, 26, '#e2b67d', 30, 1);
+        px(ctx, 3, 30, '#6b401b', 32, 2); // counter lip bevel
+
+        // Ingredient basket on left end of counter
+        px(ctx, 3, 22, '#7a4b26', 8, 6);
+        px(ctx, 4, 23, '#a46a35', 6, 4);
+        px(ctx, 4, 20, '#16a34a', 4, 3); // fresh greens
+        px(ctx, 7, 21, '#f97316', 3, 2); // carrot/pepper
+        px(ctx, 5, 20, '#86efac', 2, 1);
+
+        // Maple cutting board with silvery fish fillet, diced herbs, red pepper & steel cleaver!
+        px(ctx, 12, 26, '#e6c38d', 14, 4);
+        px(ctx, 13, 26, '#f6dfb8', 12, 2);
+        px(ctx, 14, 27, '#94a3b8', 6, 2); // fish fillet on board
+        px(ctx, 15, 27, '#e0f2fe', 4, 1);
+        px(ctx, 21, 27, '#22c55e', 2, 2); // chopped green herbs
+        px(ctx, 23, 27, '#ef4444', 2, 1); // diced red pepper
+        px(ctx, 18, 25, '#cbd5e1', 5, 2); // chef's steel cleaver blade!
+        px(ctx, 19, 25, '#ffffff', 3, 1);
+        px(ctx, 23, 25, '#4a301e', 2, 2); // knife handle
+
+        // Mortar & brass spice dish on right of prep counter
+        px(ctx, 28, 24, '#78716c', 6, 4);
+        px(ctx, 29, 24, '#a8a29e', 4, 2);
+        px(ctx, 30, 23, '#4ade80', 2, 1);
+
+        // 3. RIGHT WING (x=36..61): Domed Stone-Brick Hearth Oven + Tapered Chimney!
+        // Tapered stone chimney rising above the dome
+        px(ctx, 44, 4, '#4f4a45', 10, 12);
+        px(ctx, 45, 4, '#756f68', 4, 11);
+        px(ctx, 43, 3, '#3b3632', 12, 2); // chimney crown cap
+        px(ctx, 43, 10, '#2b2e36', 12, 2); // iron band
+
+        // Domed stone & terracotta-brick oven upper body
+        px(ctx, 39, 14, '#59534d', 20, 6);
+        px(ctx, 37, 18, '#4f4944', 24, 27);
+        px(ctx, 38, 18, '#6e6760', 22, 4);
+        // Brick masonry courses & warm terracotta arch stones around the firebox!
+        px(ctx, 38, 23, '#332e2b', 22, 1);
+        px(ctx, 46, 19, '#332e2b', 1, 4);
+        px(ctx, 53, 19, '#332e2b', 1, 4);
+        // Terracotta arch voussoir bricks framing the oven mouth
+        px(ctx, 40, 24, '#8c4a2f', 18, 16);
+        px(ctx, 41, 23, '#b5603e', 16, 2);
+        px(ctx, 41, 25, '#a85c3b', 2, 14);
+        px(ctx, 55, 25, '#7c3f26', 2, 14);
+
+        // Arched roaring wood-fired oven mouth!
+        px(ctx, 43, 25, '#1c140f', 12, 14);
+        px(ctx, 44, 24, '#1c140f', 10, 2);
+        // Glowing charred wood logs & vibrant 3-frame dancing hearth flames inside oven
+        px(ctx, 44, 36, '#5c361a', 10, 3);
+        px(ctx, 44, 30 - tall, '#dc2626', 10, 7 + tall);
+        px(ctx, 45 + sway, 27 - tall, '#f97316', 8, 10 + tall);
+        px(ctx, 46 + sway, 30 - tall, '#facc15', 6, 7 + tall);
+        px(ctx, 47 + sway, 33, '#fef9c3', 4, 4);
+        // Heavy stone hearth sill shelf jutting out under the oven mouth!
+        px(ctx, 36, 39, '#5e5852', 26, 4);
+        px(ctx, 37, 39, '#8c857d', 24, 2);
+        px(ctx, 37, 43, '#3a3531', 24, 2);
+
+        // 4. FAR-RIGHT WING (x=61..69): Chef's Plating Ledge & Brass Service Bell!
+        px(ctx, 61, 31, '#5c361a', 8, 14);
+        px(ctx, 62, 33, '#7a4b26', 6, 9);
+        px(ctx, 60, 26, '#8a5628', 10, 6);
+        px(ctx, 61, 26, '#c99254', 8, 4);
+        px(ctx, 61, 26, '#e2b67d', 8, 1);
+        // Clean ceramic serving platter + golden service bell on plating counter!
+        px(ctx, 62, 24, '#e2e8f0', 5, 2);
+        px(ctx, 63, 24, '#ffffff', 3, 1);
+        px(ctx, 67, 23, '#eab308', 2, 3);
+        px(ctx, 67, 23, '#fef08a', 1, 1);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('cooking_kitchen_0', makeCookingKitchen(0));
+  obj.set('cooking_kitchen_1', makeCookingKitchen(1));
+  obj.set('cooking_kitchen_2', makeCookingKitchen(2));
+
+  // === COMPACT 16-BIT FIELD KITCHEN (54x44, 3 frames — Prep Counter + Stone Field Oven for tighter camp/alpine spots!) ===
+  const makeFieldKitchen = (frame: number) =>
+    applyPixelOutline(
+      makeCanvas(54, 44, (ctx) => {
+        const sway = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+        const tall = frame === 1 ? 2 : frame === 2 ? 1 : 0;
+
+        // Grounded flush base down to row 41 (outline row 42!)
+        px(ctx, 3, 39, '#3b2412', 23, 3);
+        px(ctx, 26, 39, '#2d2825', 25, 3);
+
+        // Left: Compact Oak Prep Counter + Cutting Board + Spice Shelf
+        px(ctx, 4, 15, '#543218', 2, 12);
+        px(ctx, 23, 15, '#543218', 2, 12);
+        px(ctx, 3, 13, '#6b401b', 23, 3);
+        px(ctx, 4, 13, '#a46a35', 21, 1);
+        px(ctx, 6, 10, '#ef4444', 3, 3);
+        px(ctx, 11, 10, '#22c55e', 3, 3);
+        px(ctx, 16, 10, '#facc15', 3, 3);
+        px(ctx, 9, 16, '#b45309', 4, 4); // hanging copper pan
+        px(ctx, 10, 17, '#f59e0b', 2, 2);
+
+        px(ctx, 3, 29, '#5c361a', 23, 12);
+        px(ctx, 5, 31, '#2b180b', 19, 8);
+        px(ctx, 6, 33, '#d6cbb5', 6, 6);
+        px(ctx, 14, 34, '#8f5a27', 9, 5); // firewood
+        px(ctx, 2, 24, '#8a5628', 24, 6);
+        px(ctx, 3, 24, '#c99254', 22, 4);
+        px(ctx, 4, 24, '#e2b67d', 20, 1);
+        // Cutting board + fish + herbs + cleaver
+        px(ctx, 6, 24, '#e6c38d', 13, 4);
+        px(ctx, 8, 25, '#cbd5e1', 5, 2);
+        px(ctx, 14, 25, '#22c55e', 2, 2);
+        px(ctx, 16, 25, '#ef4444', 2, 1);
+        px(ctx, 12, 23, '#f8fafc', 4, 1);
+
+        // Right: Domed Stone Field Oven + Chimney + Roaring Firebox
+        px(ctx, 34, 4, '#4f4a45', 9, 11);
+        px(ctx, 35, 4, '#756f68', 3, 10);
+        px(ctx, 33, 3, '#3b3632', 11, 2);
+        px(ctx, 33, 9, '#2b2e36', 11, 2);
+
+        px(ctx, 29, 14, '#59534d', 19, 5);
+        px(ctx, 27, 17, '#4f4944', 23, 24);
+        px(ctx, 28, 17, '#6e6760', 21, 3);
+        px(ctx, 30, 22, '#8c4a2f', 17, 15);
+        px(ctx, 31, 21, '#b5603e', 15, 2);
+        px(ctx, 32, 23, '#1c140f', 13, 13);
+        px(ctx, 33, 33, '#5c361a', 11, 3);
+        px(ctx, 33, 28 - tall, '#dc2626', 11, 6 + tall);
+        px(ctx, 34 + sway, 25 - tall, '#f97316', 9, 9 + tall);
+        px(ctx, 35 + sway, 28 - tall, '#facc15', 7, 6 + tall);
+        px(ctx, 36 + sway, 30, '#fef9c3', 5, 4);
+        px(ctx, 26, 36, '#5e5852', 25, 4);
+        px(ctx, 27, 36, '#8c857d', 23, 2);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('field_kitchen_0', makeFieldKitchen(0));
+  obj.set('field_kitchen_1', makeFieldKitchen(1));
+  obj.set('field_kitchen_2', makeFieldKitchen(2));
+
+  // Harvestable Tree Species (44x56 towering sculpted trees matching buildTreeCanopies 1:1 pixel ratio!)
   const makeHarvestTree = (species: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen') =>
     applyPixelOutline(
-      makeCanvas(32, 40, (ctx) => {
+      makeCanvas(44, 56, (ctx) => {
+        const O = '#1c140f';
         const trunkDark =
           species === 'birch'
-            ? '#b0aaa0'
+            ? '#aba396'
             : species === 'willow'
-              ? '#4a523c'
+              ? '#434c36'
               : species === 'elderwood'
-                ? '#2c1e38'
+                ? '#2c1c3d'
                 : species === 'ashen'
-                  ? '#1c1917'
-                  : '#4a2c16';
+                  ? '#1f1b1a'
+                  : '#4d2c15';
         const trunkMid =
           species === 'birch'
             ? '#dedad0'
             : species === 'willow'
-              ? '#697554'
+              ? '#64734f'
               : species === 'elderwood'
-                ? '#49315e'
+                ? '#4a3166'
                 : species === 'ashen'
-                  ? '#292524'
+                  ? '#332c2a'
                   : '#734522';
         const trunkHi =
           species === 'birch'
             ? '#f5f2eb'
             : species === 'willow'
-              ? '#85946c'
+              ? '#839668'
               : species === 'elderwood'
-                ? '#6b4987'
+                ? '#6f4c94'
                 : species === 'ashen'
-                  ? '#57534e'
-                  : '#965d32';
+                  ? '#594e4a'
+                  : '#996034';
 
-        // Gnarled roots & sturdy trunk
-        px(ctx, 11, 25, trunkDark, 10, 13);
-        px(ctx, 12, 24, trunkMid, 8, 13);
-        px(ctx, 13, 25, trunkHi, 3, 11);
-        px(ctx, 9, 35, trunkDark, 4, 3);
-        px(ctx, 19, 35, trunkDark, 4, 3);
+        // Gnarled fissured trunk & splayed roots hugging the ground (y=33..52)
+        const tw = species === 'birch' ? 8 : 10;
+        const tx = Math.floor(22 - tw / 2);
+        px(ctx, tx, 33, trunkDark, tw, 19);
+        px(ctx, tx + 1, 33, trunkMid, tw - 3, 19);
+        px(ctx, tx + 2, 34, trunkHi, Math.max(2, tw - 7), 17);
+
+        // Splayed organic left, center & right root claws
+        px(ctx, 12, 49, trunkDark, 6, 4);
+        px(ctx, 13, 49, trunkMid, 4, 2);
+        px(ctx, 10, 51, trunkDark, 4, 2);
+        px(ctx, 26, 49, trunkDark, 6, 4);
+        px(ctx, 26, 49, trunkMid, 3, 2);
+        px(ctx, 30, 51, trunkDark, 4, 2);
+        px(ctx, 19, 50, trunkMid, 6, 3);
+        px(ctx, 20, 50, trunkHi, 3, 2);
+
+        // Deep canopy cast-shadow across upper trunk
+        px(ctx, tx, 33, species === 'birch' ? '#7a746a' : '#26170d', tw, 4);
+
+        // Species-specific trunk texture
         if (species === 'birch') {
-          px(ctx, 12, 28, '#36332f', 4, 1);
-          px(ctx, 16, 32, '#36332f', 3, 1);
-          px(ctx, 13, 35, '#36332f', 3, 1);
+          px(ctx, tx + 1, 38, '#38332e', 4, 1);
+          px(ctx, tx + 3, 42, '#38332e', 3, 1);
+          px(ctx, tx + 1, 46, '#38332e', 4, 1);
+          px(ctx, tx + 4, 49, '#38332e', 3, 1);
         } else if (species === 'elderwood') {
-          px(ctx, 14, 29, '#ffae3b', 2, 4);
-          px(ctx, 15, 30, '#fff099', 1, 2);
+          // Luminous amber spirit-sap vein
+          px(ctx, 21, 38, '#f59e0b', 2, 7);
+          px(ctx, 21, 39, '#fef08a', 1, 4);
+          px(ctx, 19, 44, '#d97706', 2, 2);
         } else if (species === 'ashen') {
-          // Glowing magma fissures splitting the charred basalt trunk
-          px(ctx, 14, 27, '#ea580c', 2, 7);
-          px(ctx, 15, 29, '#fde047', 1, 4);
-          px(ctx, 17, 32, '#f97316', 1, 3);
+          // Glowing molten magma cracks splitting charred basalt bark
+          px(ctx, 20, 37, '#ea580c', 2, 9);
+          px(ctx, 21, 39, '#fde047', 1, 5);
+          px(ctx, 23, 43, '#f97316', 1, 5);
+          px(ctx, 18, 45, '#dc2626', 2, 3);
+        } else {
+          // Classic dark oak / willow bark fissures
+          px(ctx, 21, 37, O, 1, 9);
+          px(ctx, 24, 39, '#331c0d', 1, 8);
+          px(ctx, 18, 43, '#331c0d', 1, 5);
         }
 
-        // Layered species canopy
+        // Grounding meadow grass tufts at root tips (except volcanic ashen trees)
+        if (species !== 'ashen') {
+          px(ctx, 11, 51, '#3b6621', 2, 2);
+          px(ctx, 12, 50, '#6aa13a', 1, 2);
+          px(ctx, 29, 51, '#3b6621', 2, 2);
+          px(ctx, 30, 50, '#5c9134', 1, 2);
+        }
+
+        // Species canopy palettes (5-tone sculpted lighting ramp)
+        const cDeep =
+          species === 'birch'
+            ? '#3c611b'
+            : species === 'willow'
+              ? '#183d2e'
+              : species === 'elderwood'
+                ? '#25153d'
+                : species === 'ashen'
+                  ? '#1f1817'
+                  : '#1b3e1f';
         const cDark =
           species === 'birch'
-            ? '#528024'
+            ? '#548524'
             : species === 'willow'
-              ? '#245940'
+              ? '#235941'
               : species === 'elderwood'
-                ? '#361f54'
+                ? '#3b2161'
                 : species === 'ashen'
-                  ? '#27201e'
-                  : '#1f5425';
+                  ? '#362a26'
+                  : '#275c28';
         const cMid =
           species === 'birch'
-            ? '#88bf36'
+            ? '#84b833'
             : species === 'willow'
-              ? '#3d8f66'
+              ? '#398560'
               : species === 'elderwood'
-                ? '#5c368f'
+                ? '#603999'
                 : species === 'ashen'
-                  ? '#443530'
-                  : '#35853b';
+                  ? '#573d34'
+                  : '#3c8030';
         const cHi =
           species === 'birch'
-            ? '#d9eb52'
+            ? '#c9e048'
             : species === 'willow'
-              ? '#78cc99'
+              ? '#6ac28e'
               : species === 'elderwood'
-                ? '#a36bf0'
+                ? '#9866e0'
                 : species === 'ashen'
                   ? '#c2410c'
-                  : '#6cc452';
+                  : '#5ea83c';
+        const cBright =
+          species === 'birch'
+            ? '#e9f781'
+            : species === 'willow'
+              ? '#a2e6bc'
+              : species === 'elderwood'
+                ? '#c49eff'
+                : species === 'ashen'
+                  ? '#f97316'
+                  : '#8bd152';
 
-        px(ctx, 4, 12, cDark, 24, 15);
-        px(ctx, 7, 6, cDark, 18, 8);
-        px(ctx, 5, 11, cMid, 22, 12);
-        px(ctx, 8, 5, cMid, 16, 8);
-        px(ctx, 11, 3, cMid, 10, 4);
-        // Sunlit leaf clusters
-        px(ctx, 8, 7, cHi, 7, 4);
-        px(ctx, 16, 6, cHi, 6, 4);
-        px(ctx, 7, 13, cHi, 6, 3);
-        px(ctx, 18, 12, cHi, 7, 3);
-        px(ctx, 12, 16, cHi, 5, 3);
+        const drawBough = (cx: number, cy: number, rx: number, ry: number, topBright = false) => {
+          fillPixelEllipse(ctx, cx, cy + 1, rx, ry, cDeep);
+          fillPixelEllipse(ctx, cx, cy, rx, Math.max(2, ry - 1), cDark);
+          fillPixelEllipse(ctx, cx - 1, cy - 1, Math.max(2, rx - 1), Math.max(2, ry - 2), cMid);
+          fillPixelEllipse(ctx, cx - 1, cy - 2, Math.max(2, rx - 3), Math.max(1, ry - 3), cHi);
+          if (topBright && rx >= 5) {
+            px(ctx, cx - Math.floor(rx * 0.4), cy - Math.floor(ry * 0.55), cBright, Math.max(2, rx - 4), 1);
+          }
+        };
+
+        // Deep lower canopy skirt + full organic crown volume
+        fillPixelEllipse(ctx, 22, 31, 16, 9, cDeep);
+        fillPixelEllipse(ctx, 11, 31, 8, 6, cDeep);
+        fillPixelEllipse(ctx, 33, 31, 8, 6, cDeep);
+        fillPixelEllipse(ctx, 22, 23, 17, 13, cDark);
+        fillPixelEllipse(ctx, 10, 25, 8, 7, cDark);
+        fillPixelEllipse(ctx, 34, 25, 8, 7, cDark);
+        fillPixelEllipse(ctx, 22, 13, 13, 9, cDark);
+
+        // Multi-tiered sculpted leafy boughs
+        drawBough(11, 27, 7, 5);
+        drawBough(33, 27, 7, 5);
+        drawBough(22, 29, 8, 5);
+        drawBough(14, 19, 8, 6, true);
+        drawBough(30, 20, 8, 6, true);
+        drawBough(22, 21, 9, 6, true);
+        drawBough(17, 11, 7, 5, true);
+        drawBough(27, 12, 7, 5, true);
+        drawBough(22, 8, 8, 5, true);
+
+        // Crisp dark interior bough-crevice arcs + outer leafy puffs
+        px(ctx, 11, 24, cDeep, 4, 1);
+        px(ctx, 27, 25, cDeep, 5, 1);
+        px(ctx, 18, 16, cDeep, 4, 1);
+        px(ctx, 25, 17, cDeep, 4, 1);
+        px(ctx, 5, 24, cDark, 2, 3);
+        px(ctx, 37, 24, cDark, 2, 3);
+        px(ctx, 20, 3, cBright, 4, 2);
 
         if (species === 'willow') {
-          // Graceful drooping willow vine fronds
-          px(ctx, 5, 22, cMid, 3, 9);
-          px(ctx, 9, 23, cHi, 2, 8);
-          px(ctx, 21, 23, cHi, 2, 8);
-          px(ctx, 24, 22, cMid, 3, 9);
+          // Graceful sweeping weeping willow vine curtains draping past the lower crown
+          const vines: Array<[number, number, number]> = [
+            [7, 30, 14],
+            [11, 32, 13],
+            [15, 33, 10],
+            [28, 33, 10],
+            [32, 32, 13],
+            [36, 30, 14]
+          ];
+          for (const [vx, vy, vh] of vines) {
+            px(ctx, vx, vy, cDeep, 2, vh);
+            px(ctx, vx, vy, cMid, 2, Math.max(4, vh - 3));
+            px(ctx, vx, vy + 1, cHi, 1, Math.max(3, vh - 5));
+          }
         } else if (species === 'elderwood') {
-          // Twinkling golden-amber spirit blossoms in canopy!
-          px(ctx, 10, 9, '#ffd54f', 2, 2);
-          px(ctx, 19, 8, '#ffe885', 2, 2);
-          px(ctx, 14, 14, '#ffae3b', 2, 2);
-          px(ctx, 21, 16, '#ffd54f', 2, 2);
-          px(ctx, 8, 17, '#ffe885', 2, 2);
+          // Twinkling golden-amber spirit blossoms nestled among twilight boughs
+          const blossoms: Array<[number, number]> = [
+            [13, 14],
+            [27, 11],
+            [20, 20],
+            [31, 22],
+            [11, 26],
+            [24, 27]
+          ];
+          for (const [bx, by] of blossoms) {
+            px(ctx, bx, by, '#f59e0b', 2, 2);
+            px(ctx, bx, by, '#fef08a', 1, 1);
+          }
         } else if (species === 'ashen') {
-          // Glowing smoldering ember sparks & volcanic ash fronds
-          px(ctx, 9, 8, '#fb923c', 2, 2);
-          px(ctx, 18, 7, '#fde047', 2, 2);
-          px(ctx, 13, 13, '#ef4444', 2, 2);
-          px(ctx, 21, 14, '#fb923c', 2, 2);
-          px(ctx, 7, 16, '#fde047', 2, 2);
-          px(ctx, 16, 17, '#f97316', 2, 2);
+          // Smoldering ember sparks & glowing fiery ash needles
+          const embers: Array<[number, number, string]> = [
+            [13, 13, '#fb923c'],
+            [26, 11, '#fde047'],
+            [19, 19, '#ef4444'],
+            [30, 21, '#fb923c'],
+            [10, 25, '#fde047'],
+            [24, 26, '#f97316']
+          ];
+          for (const [ex, ey, col] of embers) {
+            px(ctx, ex, ey, col, 2, 2);
+            px(ctx, ex, ey, '#fef9c3', 1, 1);
+          }
         }
       }),
-      '#141a12'
+      '#1c140f'
     );
 
   obj.set('tree_oak', makeHarvestTree('oak'));
@@ -2321,17 +3384,417 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     'tree_stump',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 9, 20, '#4f2f18', 14, 9);
-        px(ctx, 7, 25, '#4f2f18', 4, 4);
-        px(ctx, 21, 25, '#4f2f18', 4, 4);
-        px(ctx, 10, 21, '#784a26', 12, 7);
-        px(ctx, 11, 21, '#996236', 4, 6);
-        // Fresh pale cut wood rings on top
-        px(ctx, 10, 18, '#cfa46b', 12, 4);
-        px(ctx, 11, 19, '#ebd09b', 10, 2);
-        px(ctx, 14, 19, '#9e6f3d', 4, 1);
+        px(ctx, 9, 20, '#4d2c15', 14, 9);
+        px(ctx, 5, 25, '#4a2912', 6, 5);
+        px(ctx, 21, 25, '#422410', 6, 5);
+        px(ctx, 8, 28, '#3b200e', 16, 2);
+        px(ctx, 10, 21, '#734522', 12, 8);
+        px(ctx, 11, 21, '#996034', 4, 7);
+        px(ctx, 15, 22, '#3d220e', 1, 6);
+        // Fresh pale cut heartwood rings with dark bark collar
+        fillPixelEllipse(ctx, 16, 19, 7, 3, '#4a2912');
+        fillPixelEllipse(ctx, 16, 19, 6, 2, '#d4a36a');
+        px(ctx, 12, 19, '#ebd09b', 8, 1);
+        px(ctx, 14, 19, '#9e6b3b', 4, 1);
+        // Grounded moss & grass root wisps hugging the flat bottom seam
+        px(ctx, 5, 29, '#3b6621', 3, 1);
+        px(ctx, 24, 29, '#4a7a28', 3, 1);
       }),
-      '#18120e'
+      '#1c140f'
+    )
+  );
+
+  // === SCULPTED 16-BIT ORE VEIN BOULDERS (36x36 — heavy flat-seated bedrock rising OUT of the quarry floor!) ===
+  const makeOreVein = (
+    tier: 'copper' | 'iron' | 'mithril' | 'starlight' | 'obsidian',
+    veinDark: string,
+    veinMid: string,
+    veinHi: string
+  ) =>
+    applyPixelOutline(
+      makeCanvas(36, 36, (ctx) => {
+        const isObs = tier === 'obsidian';
+        const isStar = tier === 'starlight';
+        const rBase = isObs ? '#14111a' : isStar ? '#221d30' : '#26221f';
+        const rDeep = isObs ? '#1d1926' : isStar ? '#302942' : '#38332e';
+        const rDark = isObs ? '#2b2536' : isStar ? '#433a59' : '#4f4842';
+        const rMid = isObs ? '#3f384f' : isStar ? '#5e5378' : '#6e665d';
+        const rHi = isObs ? '#59506b' : isStar ? '#82769e' : '#948b80';
+
+        // Broad, flat-seated bedrock foundation planted directly into the ground (row 33 -> outline row 34, zero hover gap!)
+        px(ctx, 4, 29, rBase, 28, 5);
+        px(ctx, 6, 25, rDeep, 24, 9);
+        px(ctx, 3, 31, rBase, 30, 3); // grounded flared rubble skirt flush on floor!
+
+        // Main angular faceted granite/basalt boulder rising solidly out of the base
+        fillPixelEllipse(ctx, 17, 22, 12, 10, rDark);
+        fillPixelEllipse(ctx, 15, 18, 9, 8, rMid);
+        fillPixelEllipse(ctx, 13, 14, 5, 4, rHi);
+        // Heavy connected right rocky buttress anchored straight down to the floor
+        px(ctx, 22, 20, rDark, 9, 13);
+        px(ctx, 23, 19, rMid, 6, 7);
+        px(ctx, 29, 25, rDeep, 3, 9);
+        // Connected left shoulder buttress anchored straight down to the floor
+        px(ctx, 5, 23, rDeep, 6, 11);
+        px(ctx, 6, 22, rDark, 5, 7);
+        // Ground-contact dark ambient bevel right along the flat underside
+        px(ctx, 4, 32, rBase, 28, 2);
+        // Chiseled 1px dark rock fissures
+        px(ctx, 15, 19, '#1c140f', 1, 9);
+        px(ctx, 16, 24, '#1c140f', 5, 1);
+        px(ctx, 23, 18, '#1c140f', 1, 8);
+        px(ctx, 9, 26, '#1c140f', 4, 1);
+        // Protruding gleaming mineral seams & crystal nuggets!
+        const seams: Array<[number, number, number, number]> = [
+          [9, 18, 5, 4],
+          [18, 13, 6, 5],
+          [24, 22, 5, 4],
+          [13, 27, 6, 3]
+        ];
+        for (const [sx, sy, sw, sh] of seams) {
+          px(ctx, sx, sy, veinDark, sw, sh);
+          px(ctx, sx + 1, sy, veinMid, Math.max(2, sw - 2), Math.max(2, sh - 1));
+          px(ctx, sx + 1, sy, veinHi, Math.max(1, sw - 3), 1);
+          if (tier === 'mithril' || tier === 'starlight' || tier === 'obsidian') {
+            px(ctx, sx + 1, sy - 1, veinMid, 2, 2);
+            px(ctx, sx + 1, sy - 1, veinHi, 1, 1);
+          }
+        }
+        // Bright specular mineral glints
+        px(ctx, 19, 13, '#ffffff', 1, 1);
+        px(ctx, 10, 18, '#ffffff', 1, 1);
+        // Connected grounded side pebbles nestled into the base seam
+        px(ctx, 2, 32, rDark, 3, 2);
+        px(ctx, 31, 32, rDark, 3, 2);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('ore_copper', makeOreVein('copper', '#92400e', '#d97706', '#fde68a'));
+  obj.set('ore_iron', makeOreVein('iron', '#475569', '#94a3b8', '#f1f5f9'));
+  obj.set('ore_mithril', makeOreVein('mithril', '#0369a1', '#38bdf8', '#e0f2fe'));
+  obj.set('ore_starlight', makeOreVein('starlight', '#6d28d9', '#c084fc', '#fae8ff'));
+  obj.set('ore_obsidian', makeOreVein('obsidian', '#9a3412', '#f97316', '#fef08a'));
+  obj.set(
+    'ore_depleted',
+    applyPixelOutline(
+      makeCanvas(36, 36, (ctx) => {
+        px(ctx, 5, 30, '#26221f', 26, 4);
+        px(ctx, 7, 27, '#38332e', 22, 7);
+        px(ctx, 9, 25, '#4f4842', 16, 6);
+        px(ctx, 12, 24, '#6e665d', 9, 4);
+        px(ctx, 20, 26, '#5c554e', 7, 5);
+        px(ctx, 15, 28, '#1c140f', 5, 1);
+        px(ctx, 5, 32, '#26221f', 26, 2);
+        px(ctx, 3, 32, '#4a443e', 3, 2);
+        px(ctx, 30, 32, '#4a443e', 3, 2);
+      }),
+      '#1c140f'
+    )
+  );
+
+  // === SCULPTED 16-BIT RUNE ESSENCE MONOLITH SPIRES (36x44 — planted bedrock plinth!) ===
+  const makeRuneSpire = (pure: boolean) =>
+    applyPixelOutline(
+      makeCanvas(36, 44, (ctx) => {
+        const glowDark = pure ? '#0284c7' : '#7e22ce';
+        const glowMid = pure ? '#38bdf8' : '#c084fc';
+        const glowHi = pure ? '#e0f2fe' : '#fae8ff';
+        // Heavy flat-seated stone foundation plinth planted flush into the earth (bottom row 41 -> outline 42!)
+        px(ctx, 5, 38, '#28252e', 26, 4);
+        px(ctx, 7, 35, '#3b3745', 22, 7);
+        px(ctx, 9, 34, '#544f61', 18, 4);
+        px(ctx, 10, 34, '#6d677d', 16, 2);
+        px(ctx, 5, 40, '#232029', 26, 2);
+        // Tall faceted standing megalith spire rising out of plinth
+        px(ctx, 12, 14, '#4a4654', 12, 23);
+        px(ctx, 13, 10, '#5d5869', 10, 26);
+        px(ctx, 15, 6, '#757085', 6, 29);
+        px(ctx, 17, 3, '#9791ab', 2, 7);
+        // Sunlit left bevel + shaded right bevel
+        px(ctx, 13, 12, '#8b859e', 2, 23);
+        px(ctx, 21, 14, '#36323d', 3, 22);
+        // Flanking smaller angled crystal outcrops rooted into the plinth
+        px(ctx, 6, 26, '#433f4d', 6, 13);
+        px(ctx, 7, 23, glowMid, 3, 6);
+        px(ctx, 7, 23, glowHi, 1, 4);
+        px(ctx, 24, 25, '#3a3645', 6, 14);
+        px(ctx, 26, 22, glowDark, 3, 7);
+        px(ctx, 26, 22, glowMid, 2, 4);
+        // Carved glowing arcane rune sigil etched vertically down the monolith center
+        px(ctx, 17, 11, glowDark, 2, 20);
+        px(ctx, 17, 12, glowMid, 2, 17);
+        px(ctx, 14, 16, glowMid, 8, 2);
+        px(ctx, 15, 23, glowMid, 6, 2);
+        px(ctx, 17, 13, glowHi, 1, 14);
+        px(ctx, 17, 16, '#ffffff', 2, 2);
+        // Tiny levitating runic crystal fleck near apex (intentionally floating magic!)
+        px(ctx, 11, 8, glowMid, 2, 2);
+        px(ctx, 24, 10, glowHi, 2, 2);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('rune_essence', makeRuneSpire(false));
+  obj.set('pure_essence', makeRuneSpire(true));
+  obj.set(
+    'rune_essence_depleted',
+    applyPixelOutline(
+      makeCanvas(36, 44, (ctx) => {
+        px(ctx, 5, 38, '#232029', 26, 4);
+        px(ctx, 8, 35, '#36333f', 20, 6);
+        px(ctx, 12, 27, '#4a4654', 12, 11);
+        px(ctx, 14, 25, '#5d5869', 8, 5);
+        px(ctx, 17, 28, '#64748b', 2, 7);
+        px(ctx, 5, 40, '#1e1b24', 26, 2);
+      }),
+      '#1c140f'
+    )
+  );
+
+  // === SCULPTED 16-BIT ANCIENT RUNIC ALTAR (44x44, 2 animated frames — heavy grounded temple dais!) ===
+  const makeRuneAltar = (frame: 0 | 1) =>
+    applyPixelOutline(
+      makeCanvas(44, 44, (ctx) => {
+        const bob = frame === 1 ? -1 : 0;
+        // Grand 2-tier carved temple dais seated flush down to row 41 (outline 42!)
+        px(ctx, 3, 35, '#292633', 38, 7);
+        px(ctx, 4, 34, '#3a3647', 36, 7);
+        px(ctx, 5, 34, '#565169', 34, 3);
+        px(ctx, 3, 40, '#221f2b', 38, 2);
+        px(ctx, 8, 26, '#3e3a4a', 28, 10);
+        px(ctx, 9, 26, '#645f75', 26, 3);
+        // Engraved glowing arcane band around altar table
+        px(ctx, 11, 30, '#7e22ce', 22, 2);
+        px(ctx, 14, 30, '#c084fc', 16, 1);
+        px(ctx, 19, 30, '#e0f2fe', 6, 1);
+        // 4 corner carved runestone pillars with glowing tips
+        for (const [px0, py0] of [[6, 23], [33, 23], [8, 31], [31, 31]]) {
+          px(ctx, px0, py0, '#474354', 5, 10);
+          px(ctx, px0 + 1, py0, '#6e6880', 2, 8);
+          px(ctx, px0 + 1, py0 - 2, frame === 0 ? '#a855f7' : '#38bdf8', 3, 2);
+          px(ctx, px0 + 2, py0 - 2, '#ffffff', 1, 1);
+        }
+        // Levitating diamond-cut glowing arcane obelisk crystal above the altar!
+        px(ctx, 18, 9 + bob, '#6d28d9', 8, 12);
+        px(ctx, 19, 6 + bob, '#a855f7', 6, 16);
+        px(ctx, 21, 4 + bob, '#38bdf8', 2, 20);
+        px(ctx, 20, 9 + bob, '#e9d5ff', 4, 9);
+        px(ctx, 21, 11 + bob, '#ffffff', 2, 5);
+        // Floating orbiting arcane sparks
+        px(ctx, frame === 0 ? 13 : 14, 13 - bob, '#7dd3fc', 2, 2);
+        px(ctx, frame === 0 ? 29 : 28, 15 + bob, '#e879f9', 2, 2);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('rune_altar_0', makeRuneAltar(0));
+  obj.set('rune_altar_1', makeRuneAltar(1));
+
+  // === SCULPTED 16-BIT BLACKSMITH SMELTER KILN & HORNED ANVIL (46x42, 2 frames — heavy grounded hearth slab!) ===
+  const makeAnvilForge = (frame: 0 | 1) =>
+    applyPixelOutline(
+      makeCanvas(46, 42, (ctx) => {
+        // Shared grounded stone hearth plinth flush down to row 39 (outline 40 — zero hover gap!)
+        px(ctx, 3, 37, '#292522', 21, 3);
+        px(ctx, 25, 37, '#332012', 17, 3);
+        // Left: Stone-brick smelter furnace + chimney stack
+        px(ctx, 4, 15, '#47423e', 18, 25);
+        px(ctx, 5, 15, '#66605a', 16, 4);
+        px(ctx, 4, 38, '#2b2724', 18, 2);
+        // Tapered stone chimney on top
+        px(ctx, 8, 5, '#4f4a45', 10, 11);
+        px(ctx, 9, 5, '#706a63', 4, 10);
+        px(ctx, 7, 4, '#3b3632', 12, 2);
+        px(ctx, 7, 11, '#2e2b29', 12, 2); // iron chimney band
+        // Masonry mortar detail
+        px(ctx, 5, 20, '#332e2b', 16, 1);
+        px(ctx, 12, 16, '#332e2b', 1, 4);
+        // Arched roaring molten firebox!
+        px(ctx, 7, 24, '#1c140f', 12, 14);
+        px(ctx, 8, 26, '#dc2626', 10, 11);
+        px(ctx, 9, 27 - frame, '#f97316', 8, 10 + frame);
+        px(ctx, 10, 30 - frame, '#facc15', 6, 7 + frame);
+        px(ctx, 11, 33, '#fef9c3', 4, 4);
+        // Right: Oak timber anvil block + heavy horned dark-iron blacksmith anvil seated flush at row 39!
+        px(ctx, 26, 29, '#543218', 15, 11);
+        px(ctx, 27, 29, '#7a4b26', 11, 10);
+        px(ctx, 26, 38, '#331d0d', 15, 2);
+        px(ctx, 26, 34, '#333740', 15, 2); // iron barrel hoop around stump
+        // Anvil base, waist & horned steel striking top
+        px(ctx, 25, 26, '#2b303a', 17, 4);
+        px(ctx, 28, 22, '#3b4250', 11, 5);
+        px(ctx, 23, 17, '#4b5563', 20, 6);
+        px(ctx, 21, 18, '#64748b', 4, 3); // tapered anvil horn left
+        px(ctx, 24, 17, '#94a3b8', 18, 2); // gleaming steel face
+        px(ctx, 25, 17, '#e2e8f0', 14, 1);
+        // Glowing heated orange iron ingot resting on the anvil!
+        px(ctx, 29, 15, '#ea580c', 8, 2);
+        px(ctx, 30, 15, frame === 0 ? '#fde047' : '#fb923c', 5, 1);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('anvil_0', makeAnvilForge(0));
+  obj.set('anvil_1', makeAnvilForge(1));
+
+  // === SCULPTED 16-BIT QUARRY BLAST SMELTER FURNACE + ORE HOPPER + CAST-IRON INGOT MOLD TABLE (64x48, 2 frames!) ===
+  const makeBlastSmelter = (frame: 0 | 1) =>
+    applyPixelOutline(
+      makeCanvas(64, 48, (ctx) => {
+        // Shared heavy soot-darkened granite hearth foundation flush down to row 45 (outline 46!)
+        px(ctx, 3, 42, '#23201e', 58, 4);
+        px(ctx, 4, 41, '#36312d', 56, 3);
+        // Far-Left: Iron-bound Ore & Coal Feed Hopper (x=4..16)
+        px(ctx, 5, 28, '#44403c', 12, 16);
+        px(ctx, 6, 28, '#57534e', 10, 3);
+        px(ctx, 5, 42, '#292524', 12, 2);
+        px(ctx, 6, 23, '#1c1917', 10, 6); // coal pile
+        px(ctx, 7, 22, '#e08245', 3, 3); // raw copper ore chunk
+        px(ctx, 11, 23, '#38bdf8', 3, 2); // raw mithril ore chunk
+        px(ctx, 8, 25, '#f97316', 2, 2); // hot starter coal
+        // Center: Towering Industrial Stone-Brick Blast Smelter Kiln + Tall Twin-Banded Chimney (x=18..40)
+        px(ctx, 18, 14, '#3d3834', 22, 30);
+        px(ctx, 19, 14, '#5c554f', 20, 4);
+        px(ctx, 18, 42, '#262220', 22, 2);
+        // Tall tapered blast chimney rising to row 3
+        px(ctx, 23, 3, '#47423e', 12, 12);
+        px(ctx, 24, 3, '#6b645c', 5, 11);
+        px(ctx, 21, 2, '#332f2c', 16, 2);
+        px(ctx, 22, 8, '#1e293b', 14, 2); // heavy riveted iron blast band
+        px(ctx, 18, 19, '#1e293b', 22, 2); // mid furnace iron strap
+        // Mortar lines
+        px(ctx, 19, 25, '#2b2724', 20, 1);
+        px(ctx, 29, 15, '#2b2724', 1, 4);
+        // Wide roaring molten blast firebox + bubbling slag spout!
+        px(ctx, 21, 26, '#140e0b', 16, 16);
+        px(ctx, 22, 28, '#b91c1c', 14, 13);
+        px(ctx, 23, 29 - frame, '#f97316', 12, 12 + frame);
+        px(ctx, 25, 32 - frame, '#facc15', 8, 9 + frame);
+        px(ctx, 27, 35, '#fef9c3', 4, 6);
+        // Cast-iron crucible pouring spout jutting right from furnace belly
+        px(ctx, 37, 32, '#334155', 5, 4);
+        px(ctx, 38, 33, frame === 0 ? '#f97316' : '#fde047', 4, 2);
+        // Right: Cast-Iron Ingot Mold Casting Table (x=42..60) with glowing freshly poured bars!
+        px(ctx, 43, 30, '#4a2b16', 16, 14);
+        px(ctx, 44, 30, '#6e4223', 14, 12);
+        px(ctx, 42, 28, '#334155', 18, 5); // thick cast-iron casting slab top
+        px(ctx, 43, 28, '#64748b', 16, 2);
+        // 2 recessed bar mold channels with glowing molten orange-gold bars cooling inside!
+        px(ctx, 45, 29, '#1e293b', 5, 3);
+        px(ctx, 46, 29, '#ea580c', 3, 2);
+        px(ctx, 46, 29, frame === 0 ? '#fde047' : '#fb923c', 2, 1);
+        px(ctx, 52, 29, '#1e293b', 5, 3);
+        px(ctx, 53, 29, '#f59e0b', 3, 2);
+        px(ctx, 53, 29, '#fef08a', 2, 1);
+        // Iron legs & lower shelf holding cooled bronze/iron ingots
+        px(ctx, 44, 38, '#543218', 14, 2);
+        px(ctx, 46, 36, '#e08245', 4, 2);
+        px(ctx, 52, 36, '#cbd5e1', 4, 2);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('smelter_0', makeBlastSmelter(0));
+  obj.set('smelter_1', makeBlastSmelter(1));
+
+  // === SCULPTED 16-BIT ALCHEMIST CAULDRON OVER HEARTH EMBERS (36x36, 2 frames — flush stone fire-ring!) ===
+  const makeCauldron = (frame: 0 | 1) =>
+    applyPixelOutline(
+      makeCanvas(36, 36, (ctx) => {
+        // Flat grounded stone hearth ring & crackling embers down to row 33 (outline 34!)
+        px(ctx, 7, 30, '#36312d', 22, 4);
+        px(ctx, 9, 29, '#524b44', 18, 4);
+        px(ctx, 7, 32, '#24201d', 22, 2);
+        px(ctx, 11, 29, '#dc2626', 14, 3);
+        px(ctx, 13, 29, frame === 0 ? '#f97316' : '#facc15', 10, 2);
+        px(ctx, 15, 30, '#fef08a', 6, 1);
+        // Wrought-iron cauldron legs planted directly into hearth stones
+        px(ctx, 10, 27, '#1e222b', 3, 6);
+        px(ctx, 23, 27, '#1e222b', 3, 6);
+        // Rounded cast-iron cauldron belly + iron handles
+        fillPixelEllipse(ctx, 18, 21, 10, 8, '#1e2430');
+        fillPixelEllipse(ctx, 17, 20, 8, 6, '#334155');
+        px(ctx, 11, 17, '#64748b', 2, 6); // curved metallic sheen
+        px(ctx, 7, 17, '#334155', 3, 4); // left iron handle ring
+        px(ctx, 26, 17, '#334155', 3, 4); // right iron handle ring
+        // Thick rolled iron cauldron rim
+        fillPixelEllipse(ctx, 18, 13, 10, 4, '#293242');
+        fillPixelEllipse(ctx, 18, 12, 9, 3, '#475569');
+        // Glowing bubbling emerald alchemy brew inside!
+        fillPixelEllipse(ctx, 18, 12, 7, 2, '#16a34a');
+        px(ctx, 13, 11, '#4ade80', 10, 2);
+        px(ctx, frame === 0 ? 14 : 18, 10, '#bbf7d0', 3, 2);
+        px(ctx, frame === 0 ? 20 : 15, 11, '#86efac', 2, 2);
+        // Wooden stirring ladle angled out of the cauldron!
+        px(ctx, 21, 6, '#7a4b26', 2, 7);
+        px(ctx, 22, 4, '#a66b38', 2, 4);
+        // Tiny corked ruby & sapphire potion vials resting flush on ground beside hearth
+        px(ctx, 4, 28, '#ef4444', 3, 6);
+        px(ctx, 5, 27, '#b8864d', 1, 1);
+        px(ctx, 5, 29, '#fca5a5', 1, 2);
+        px(ctx, 29, 29, '#38bdf8', 3, 5);
+        px(ctx, 30, 28, '#b8864d', 1, 1);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('cauldron_0', makeCauldron(0));
+  obj.set('cauldron_1', makeCauldron(1));
+
+  // === SCULPTED 16-BIT BOTANICAL HERB BUSHES (32x32 — rooted soil bed flush at row 29!) ===
+  const makeHerbBush = (
+    blossomDark: string,
+    blossomMid: string,
+    blossomHi: string,
+    leafDark = '#166534',
+    leafMid = '#22c55e',
+    leafHi = '#86efac'
+  ) =>
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Warm grounded soil & woody stem base flush to row 29 (outline 30!)
+        px(ctx, 6, 27, '#4a301c', 20, 3);
+        px(ctx, 8, 25, '#5c3c24', 16, 4);
+        px(ctx, 14, 22, '#6b4423', 4, 5);
+        // Layered sculpted leafy herb bush clusters
+        fillPixelEllipse(ctx, 11, 22, 6, 5, leafDark);
+        fillPixelEllipse(ctx, 21, 22, 6, 5, leafDark);
+        fillPixelEllipse(ctx, 16, 19, 8, 6, leafDark);
+        fillPixelEllipse(ctx, 11, 20, 5, 4, leafMid);
+        fillPixelEllipse(ctx, 20, 20, 5, 4, leafMid);
+        fillPixelEllipse(ctx, 16, 17, 6, 5, leafMid);
+        px(ctx, 12, 14, leafHi, 4, 2);
+        px(ctx, 19, 17, leafHi, 3, 2);
+        // Crisp distinct colored herb blossoms + dew sparkle
+        for (const [bx, by] of [[9, 16], [15, 11], [21, 15], [14, 20]]) {
+          px(ctx, bx, by, blossomDark, 4, 3);
+          px(ctx, bx + 1, by, blossomMid, 3, 2);
+          px(ctx, bx + 1, by, blossomHi, 1, 1);
+        }
+        px(ctx, 16, 11, '#ffffff', 1, 1);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('herb_sunleaf', makeHerbBush('#15803d', '#86efac', '#fef9c3'));
+  obj.set('herb_moonpetal', makeHerbBush('#0284c7', '#7dd3fc', '#f0f9ff', '#1e4e5f', '#2d8a8a', '#99f6e4'));
+  obj.set('herb_emberroot', makeHerbBush('#c2410c', '#fb923c', '#fef08a', '#3f4a1c', '#65a30d', '#bef264'));
+  obj.set('herb_saffron', makeHerbBush('#ca8a04', '#facc15', '#fefce8', '#3f6212', '#65a30d', '#d9f99d'));
+  obj.set('herb_frostbloom', makeHerbBush('#0891b2', '#67e8f9', '#ffffff', '#164e63', '#0e7490', '#a5f3fc'));
+  obj.set('herb_emberbloom', makeHerbBush('#dc2626', '#f97316', '#fef08a', '#451a03', '#92400e', '#fbbf24'));
+  obj.set(
+    'herb_depleted',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 7, 27, '#4a301c', 18, 3);
+        px(ctx, 9, 26, '#734a2b', 14, 2);
+        // Fresh tiny 2-leaf regrowing green shoot
+        px(ctx, 15, 22, '#166534', 2, 5);
+        px(ctx, 12, 20, '#22c55e', 3, 2);
+        px(ctx, 17, 20, '#4ade80', 3, 2);
+      }),
+      '#1c140f'
     )
   );
 
@@ -2680,23 +4143,23 @@ export class SpriteAtlas {
     this._classAttackFrames.set('ranger', drawRangerAttack32());
 
     // Build 32x32 NPCs, Monsters, Bosses & Obelisks
-    this._npcs.set('npc_blacksmith', drawNpc32('blacksmith'));
-    this._npcs.set('npc_pq', drawNpc32('pq'));
-    this._npcs.set('npc_healer', drawNpc32('healer'));
-    this._npcs.set('npc_merchant', drawNpc32('merchant'));
-    this._npcs.set('npc_angler', drawNpc32('angler'));
-    this._npcs.set('npc_banker', drawNpc32('banker'));
-    this._npcs.set('npc_miner', drawNpc32('miner'));
-    this._npcs.set('npc_slayer', drawNpc32('slayer'));
-    this._npcs.set('npc_zahra', drawNpc32('zahra'));
-    this._npcs.set('npc_eirik', drawNpc32('eirik'));
-    this._npcs.set('npc_exchange', drawNpc32('exchange'));
-    this._npcs.set('npc_instructor_knight', drawNpc32('instructor_knight'));
-    this._npcs.set('npc_instructor_wizard', drawNpc32('instructor_wizard'));
-    this._npcs.set('npc_instructor_ranger', drawNpc32('instructor_ranger'));
-    this._npcs.set('npc_stylist', drawNpc32('stylist'));
-    this._npcs.set('npc_pet_keeper', drawNpc32('pet_keeper'));
-    this._npcs.set('npc_librarian', drawNpc32('librarian'));
+    this._npcs.set('npc_blacksmith', drawNpc48('blacksmith'));
+    this._npcs.set('npc_pq', drawNpc48('pq'));
+    this._npcs.set('npc_healer', drawNpc48('healer'));
+    this._npcs.set('npc_merchant', drawNpc48('merchant'));
+    this._npcs.set('npc_angler', drawNpc48('angler'));
+    this._npcs.set('npc_banker', drawNpc48('banker'));
+    this._npcs.set('npc_miner', drawNpc48('miner'));
+    this._npcs.set('npc_slayer', drawNpc48('slayer'));
+    this._npcs.set('npc_zahra', drawNpc48('zahra'));
+    this._npcs.set('npc_eirik', drawNpc48('eirik'));
+    this._npcs.set('npc_exchange', drawNpc48('exchange'));
+    this._npcs.set('npc_instructor_knight', drawNpc48('instructor_knight'));
+    this._npcs.set('npc_instructor_wizard', drawNpc48('instructor_wizard'));
+    this._npcs.set('npc_instructor_ranger', drawNpc48('instructor_ranger'));
+    this._npcs.set('npc_stylist', drawNpc48('stylist'));
+    this._npcs.set('npc_pet_keeper', drawNpc48('pet_keeper'));
+    this._npcs.set('npc_librarian', drawNpc48('librarian'));
 
     this._monsters = buildMonsters32();
     for (const [key, spriteCanvas] of this._monsters.entries()) {

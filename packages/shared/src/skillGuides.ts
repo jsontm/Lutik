@@ -136,7 +136,7 @@ function buildFishingGuide(): SkillGuideDef {
     name: 'Fishing',
     color: '#63d2ff',
     iconTemplateId: 'wooden_fishing_pole',
-    summary: 'Equip a Fishing Pole in your Weapon slot to cast into ponds, lakes, and oasis waters.',
+    summary: "Carry Fishing tools on your Tool Belt or in your Bag to cast into ponds, lakes, and oasis waters — raw catches auto-fill your Angler's Creel first.",
     categories: [
       { id: 'all', label: 'All' },
       { id: 'rods', label: 'Fishing Rods' },
@@ -181,7 +181,7 @@ function buildWoodcuttingGuide(): SkillGuideDef {
     name: 'Woodcutting',
     color: '#9ae66e',
     iconTemplateId: 'iron_hatchet',
-    summary: 'Equip an Axe in your Weapon slot to fell timber in Whisperwood Grove and Starlight Cove.',
+    summary: 'Carry a Hatchet on your Tool Belt or in your Bag to fell timber — raw logs auto-fill your Timber Harness first.',
     categories: [
       { id: 'all', label: 'All' },
       { id: 'axes', label: 'Axes' },
@@ -225,7 +225,7 @@ function buildMiningGuide(): SkillGuideDef {
     name: 'Mining',
     color: '#fb923c',
     iconTemplateId: 'bronze_pickaxe',
-    summary: 'Equip a Pickaxe in your Weapon slot to mine seams in Ironpeak Quarry and Frostpeak Summit.',
+    summary: "Carry a Pickaxe on your Tool Belt or in your Bag to mine ore seams — raw ore auto-fills your Miner's Ore Sack first.",
     categories: [
       { id: 'all', label: 'All' },
       { id: 'pickaxes', label: 'Pickaxes' },

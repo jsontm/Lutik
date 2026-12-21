@@ -3,6 +3,7 @@ import {
   canAllocateSkillNode,
   checkItemEquipRequirements,
   checkQuestRequirements,
+  checkSpellWeaponRequirement,
   CLASS_DEFS,
   CLOAK_DYE_OPTIONS,
   COLLECTION_LOG_CATEGORIES,
@@ -19,24 +20,46 @@ import {
   evaluateDiaryProgress,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
+  GEAR_DIFFICULTY_META,
+  GEAR_SOURCE_PILLAR_META,
+  GEAR_TIER_BANDS,
+  getAllGearSetsSorted,
   getBagSellAllSummary,
   getBasicAttacksForClass,
   getBeginnerSpells,
+  getBestAvailableTool,
   getBestiaryEntries,
   getBestiarySummary,
   getBestToolInInventory,
   getBranchMaxPoints,
   getBranchPointsSpent,
+  getCharacterProgressionSummary,
   getClaimableDailyBountyCount,
   getCollectionLogSummary,
   getConsumableQuantity,
   getCookingBurnChance,
+  getDefaultMovementSlots,
   getDefaultScrollSlots,
+  getGearSetsForBand,
+  getGearTierBandForLevel,
+  getResourcePouchCapacity,
+  getResourcePouchTotalUsed,
+  getResourcePouchUsed,
+  getToolBeltItems,
+  getToolBeltSlotForTemplate,
+  MAX_CHARACTER_LEVEL,
+  RESOURCE_POUCH_KINDS,
+  RESOURCE_POUCH_META,
+  TOOL_BELT_SLOT_META,
+  TOOL_BELT_SLOTS,
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
+  getEffectiveBasicAttack,
   getEffectiveItemStats,
+  getEffectiveMainSpell,
   getEquipmentSalvageYield,
   getEquippedBasicAttack,
+  getEquippedMainSpell,
   getEquippedTitleDef,
   getEquippedTool,
   getFirstJobSpellsForClass,
@@ -46,6 +69,7 @@ import {
   SHARED_VAULT_TRANSFER_FEE_BY_RARITY,
   getItemRequiredJobTier,
   getJunkSellSummary,
+  getNextMainStoryQuest,
   getNpcQuestMarker,
   getPartyXpBonusPct,
   getPartyXpPoolMultiplier,
@@ -88,6 +112,8 @@ import {
   HISCORE_CATEGORIES,
   isBasicAttackUnlockedForPlayer,
   isDamageSkinUnlocked,
+  isMovementSlotSpell,
+  isSpellBindableToMainAttack,
   isSpellUnlockedForPlayer,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
@@ -177,12 +203,14 @@ import {
   type QuestCompleteEvent,
   type QuestStatus,
   type Rarity,
+  type ResourcePouchKind,
   type ScrollResult,
   type SkillGuideKey,
   type SlayerUnlockId,
   type SpellDef,
   type StatBlock,
   type SubClassId,
+  type ToolBeltSlot,
   type TradeSessionState,
   type UpgradeResult,
   type WorldBossStatus
@@ -219,6 +247,8 @@ import {
   getItemClassBadgeMeta,
   getItemScrollBadge,
   getMiniEventPixelIcon,
+  getPaperDollPoseCycle,
+  getPaperDollPoseLabel,
   isEquipTooltipOpen,
   KEYBIND_LABELS,
   LEFT_EQUIP_SLOTS,
@@ -421,7 +451,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'character':
       return 'Character & Worn Equipment';
     case 'inventory':
-      return 'Backpack & Quick Slots';
+      return 'Backpack';
     case 'bank':
       return 'Valenhold Royal Bank';
     case 'market':
@@ -627,8 +657,14 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
   const r = RARITY_TABLE[item.rarity];
   const eff = getEffectiveItemStats(item);
   const sid = item.setId ?? ITEM_TEMPLATES[item.templateId]?.setId;
-  const setTag = sid
-    ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)}</span>`
+  const setDef = sid ? SET_BONUS_DEFS[sid] : null;
+  const setDiffMeta = setDef ? GEAR_DIFFICULTY_META[setDef.difficulty] : null;
+  const setTag = setDef
+    ? `<span class="set-tag-pill" style="color:${setDef.color}">${esc(setDef.name)}</span>${
+        setDiffMeta && setDef.difficulty !== 'accessible'
+          ? `<span class="gear-tier-pill" style="border-color:${setDiffMeta.color}77; color:${setDiffMeta.color}">${esc(setDiffMeta.shortLabel)}</span>`
+          : ''
+      }`
     : '';
   return {
     borderColor: r.color,
@@ -648,6 +684,15 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
             <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
             ${renderItemClassBadge(item, player)}
             <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
+            ${
+              item.kind === 'equipment'
+                ? (() => {
+                    const eqLv = Math.max(1, item.minLevel ?? 1);
+                    const tierBand = getGearTierBandForLevel(eqLv);
+                    return `<span class="gear-tier-pill" style="border-color:${tierBand.accentColor}77; color:${tierBand.accentColor}">Era ${tierBand.era} · Lv.${eqLv}</span>`;
+                  })()
+                : ''
+            }
           </div>
         </div>
       </div>
@@ -692,13 +737,70 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   const baseStats = getPlayerCoreStats(player);
   const unlockedTitleCount = getUnlockedTitleIds(player).length;
   const activeTitle = getEquippedTitleDef(player);
+  const beltedToolsCount = getToolBeltItems(player.toolBelt).length;
 
   const charTabsHtml = `
-    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
-      <button type="button" class="talents-tab-btn${characterSubTab === 'gear' ? ' active' : ''}" data-char-subtab="gear">${pixelIconHtml('sword_cross', 'px-icon-xs')} Gear &amp; Stats</button>
-      <button type="button" class="talents-tab-btn${characterSubTab === 'style' ? ' active' : ''}" data-char-subtab="style">${pixelIconHtml('sparkle', 'px-icon-xs')} Style &amp; Titles (${unlockedTitleCount}/${PLAYER_TITLES.length})</button>
+    <div class="talents-tabs char-tabs-3" role="tablist">
+      <button type="button" role="tab" aria-selected="${characterSubTab === 'gear' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'gear' ? ' active' : ''}" data-char-subtab="gear">${pixelIconHtml('sword_cross', 'px-icon-xs')} Gear</button>
+      <button type="button" role="tab" aria-selected="${characterSubTab === 'belt' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'belt' ? ' active' : ''}" data-char-subtab="belt">${pixelIconHtml('node_anvil', 'px-icon-xs')} Belt (${beltedToolsCount}/7)</button>
+      <button type="button" role="tab" aria-selected="${characterSubTab === 'style' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'style' ? ' active' : ''}" data-char-subtab="style">${pixelIconHtml('sparkle', 'px-icon-xs')} Style (${unlockedTitleCount}/${PLAYER_TITLES.length})</button>
     </div>
   `;
+
+  if (characterSubTab === 'belt') {
+    if (modalUiState.activeEquipTooltipOwner === 'character') dismissEquipTooltip('character');
+    const beltSlotsHtml = TOOL_BELT_SLOTS.map((slot) => {
+      const meta = TOOL_BELT_SLOT_META[slot];
+      const tool = player.toolBelt?.[slot];
+      const r = tool ? RARITY_TABLE[tool.rarity] : null;
+      const tier = tool ? (ITEM_TEMPLATES[tool.templateId]?.toolTier ?? 1) : 0;
+      return `
+        <div class="belt-slot-card" style="border-color:${tool ? `${r!.color}66` : 'rgba(255,255,255,0.1)'}; background:${tool ? 'rgba(28,22,16,0.9)' : 'rgba(18,14,12,0.52)'};">
+          <div class="belt-slot-top">
+            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${tool ? r!.color : '#475569'}; opacity:${tool ? 1 : 0.42}; flex-shrink:0;">
+              <img src="${getItemSpriteDataUrl(tool ? tool.templateId : meta.placeholderIcon)}" alt="" class="item-sprite-img" draggable="false" />
+            </div>
+            <div class="belt-slot-meta">
+              <div class="belt-slot-name" style="color:${tool ? r!.color : 'var(--ink-muted)'};" title="${tool ? esc(tool.name) : esc(meta.shortLabel)}">
+                ${tool ? esc(tool.name) : esc(meta.shortLabel)}
+              </div>
+              <div class="belt-slot-sub">
+                ${tool ? `${meta.skillName} · Tier ${tier}` : `Empty ${meta.shortLabel} slot`}
+              </div>
+            </div>
+          </div>
+          ${
+            tool
+              ? `<div class="belt-slot-foot">
+                   <span style="font-size:0.6rem; color:#86efac; font-weight:700;">Auto-drawn ✓</span>
+                   <button type="button" class="btn-secondary btn-xs" data-belt-remove="${slot}" title="Move back to Backpack">To Bag</button>
+                 </div>`
+              : ''
+          }
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${charTabsHtml}
+      <div style="font-size:0.68rem; color:var(--ink-muted); margin-bottom:6px; line-height:1.3;">
+        Equipped gathering tools auto-draw while skilling — your combat weapon stays equipped. Tap any tool in <strong>Bag</strong> → <strong>To Tool Belt</strong>.
+      </div>
+      <div class="belt-slot-grid">${beltSlotsHtml}</div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'belt' | 'style');
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-belt-remove]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slot = btn.dataset.beltRemove as ToolBeltSlot | undefined;
+        if (slot) ctx.send({ type: 'tool_belt_remove', slot });
+      });
+    });
+    return;
+  }
 
   if (characterSubTab === 'style') {
     if (modalUiState.activeEquipTooltipOwner === 'character') dismissEquipTooltip('character');
@@ -775,7 +877,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 
     container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'style');
+        ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'belt' | 'style');
       });
     });
     container.querySelectorAll<HTMLButtonElement>('[data-cosmetic-hair-style]').forEach((btn) => {
@@ -950,52 +1052,63 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
       </div>`;
   }).join('');
 
+  const prog = getCharacterProgressionSummary(player);
   container.innerHTML = `
     ${charTabsHtml}
-    <div class="${compactPhone ? 'paperdoll-layout-compact' : 'paperdoll-layout'}">
-      <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${leftSlots}</div>
-      <div class="paperdoll-stage">
-        <div class="paperdoll-stage-head">
-          <strong class="paperdoll-hero-name">${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}</strong>
-          <span class="paperdoll-hero-sub">Lv.${player.level} ${
-            subDef
-              ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
-              : getPlayerJobTier(player) === 0
-                ? `<span style="color:#d6cbb5; font-weight:700;">Beginner</span> <span style="color:var(--ink-muted)">(${esc(cls.name)} path)</span>`
-                : esc(cls.name)
-          } • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+    <div class="char-landscape-wrap">
+      <div class="char-landscape-left">
+        <div class="${compactPhone ? 'paperdoll-layout-compact' : 'paperdoll-layout'}">
+          <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${leftSlots}</div>
+          <div class="paperdoll-stage">
+            <div class="paperdoll-stage-head">
+              <strong class="paperdoll-hero-name">${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}</strong>
+              <span class="paperdoll-hero-sub">Lv.${player.level}<span style="opacity:0.65;">/${MAX_CHARACTER_LEVEL}</span> ${
+                subDef
+                  ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
+                  : getPlayerJobTier(player) === 0
+                    ? `<span style="color:#d6cbb5; font-weight:700;">Beginner</span> <span style="color:var(--ink-muted)">(${esc(cls.name)} path)</span>`
+                    : esc(cls.name)
+              } • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+              <div class="char-era-strip">
+                <span class="char-era-pill" style="border-color:${prog.era.color}66; color:${prog.era.color};">Era ${prog.era.era} · ${esc(prog.era.name)}</span>
+                <span class="char-era-pill">Total Lv.${prog.totalLevel}/${prog.maxTotalLevel}</span>
+              </div>
+            </div>
+            <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
+            <div class="paperdoll-controls">
+              <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${getPaperDollPoseLabel(paperDollState.pose)}</button>
+              <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-flip">Flip</button>
+            </div>
+          </div>
+          <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${rightSlots}</div>
         </div>
-        <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
-        <div class="paperdoll-controls">
-          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${paperDollState.pose === 'idle' ? 'Idle' : 'Attack'}</button>
-          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-flip">Flip</button>
+      </div>
+      <div class="char-landscape-right">
+        ${activeSetsHtml}
+        <div>
+          <div class="stats-summary">
+            <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
+            <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
+            <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
+            <div class="stat-box"><span>${player.classId === 'knight' ? 'MELEE LV' : player.classId === 'wizard' ? 'MAGIC LV' : 'DIST LV'}</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
+          </div>
+        </div>
+        <div class="char-core-strip">
+          <div class="stats-summary">${coreStatsRow}</div>
+          ${
+            (player.unspentAp ?? 0) > 0
+              ? `<button type="button" class="btn-secondary btn-xs char-ap-cta" data-goto-talents="1">Spend ${player.unspentAp} Stat Pts →</button>`
+              : ''
+          }
+        </div>
+        <div class="loadout-presets-card">
+          <div class="loadout-presets-head">
+            <strong>Gear Loadout Presets</strong>
+            <span>Tap preset to preview, rename, or delete</span>
+          </div>
+          <div class="loadout-presets-grid">${loadoutsHtml}</div>
         </div>
       </div>
-      <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${rightSlots}</div>
-    </div>
-    ${activeSetsHtml}
-    <div>
-      <div class="stats-summary">
-        <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
-        <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
-        <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
-        <div class="stat-box"><span>${player.classId === 'knight' ? 'MELEE LV' : player.classId === 'wizard' ? 'MAGIC LV' : 'DIST LV'}</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
-      </div>
-    </div>
-    <div class="char-core-strip">
-      <div class="stats-summary">${coreStatsRow}</div>
-      ${
-        (player.unspentAp ?? 0) > 0
-          ? `<button type="button" class="btn-secondary btn-xs char-ap-cta" data-goto-talents="1">Spend ${player.unspentAp} Stat Pts →</button>`
-          : ''
-      }
-    </div>
-    <div class="loadout-presets-card">
-      <div class="loadout-presets-head">
-        <strong>Gear Loadout Presets</strong>
-        <span>Tap preset to preview, rename, or delete</span>
-      </div>
-      <div class="loadout-presets-grid">${loadoutsHtml}</div>
     </div>
   `;
 
@@ -1006,13 +1119,15 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'style');
+      ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'belt' | 'style');
     });
   });
 
   container.querySelector<HTMLButtonElement>('#btn-paperdoll-pose')?.addEventListener('click', (ev) => {
-    paperDollState.pose = paperDollState.pose === 'idle' ? 'attack' : 'idle';
-    (ev.currentTarget as HTMLButtonElement).textContent = `Pose: ${paperDollState.pose === 'idle' ? 'Idle' : 'Attack'}`;
+    const cycle = getPaperDollPoseCycle(player.classId);
+    const curIdx = cycle.indexOf(paperDollState.pose);
+    paperDollState.pose = cycle[(curIdx + 1) % cycle.length];
+    (ev.currentTarget as HTMLButtonElement).textContent = `Pose: ${getPaperDollPoseLabel(paperDollState.pose)}`;
     if (dollCanvas) drawPaperDoll(dollCanvas, player);
   });
 
@@ -1114,13 +1229,11 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const { player, compactPhone, isBankOpen } = ctx;
   const [slotQ, slotE] = getQuickConsumableSlots(player);
-  const tplQ = ITEM_TEMPLATES[slotQ];
-  const tplE = ITEM_TEMPLATES[slotE];
-  const qtyQ = getConsumableQuantity(player, slotQ);
-  const qtyE = getConsumableQuantity(player, slotE);
   const questPouch = player.questItems ?? [];
   const bagQuery = modalUiState.bagSearchQuery.trim().toLowerCase();
   const activeBagSubTab = modalUiState.bagSubTab;
+  const pouchItemsCount = getResourcePouchTotalUsed(player.resourcePouches);
+  const isBagFull = player.inventory.length >= MAX_INVENTORY_SIZE;
 
   const bagInventoryTabsHtml = `
     <div class="bag-inventory-tabs" role="tablist" aria-label="Inventory Sections">
@@ -1131,8 +1244,18 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         class="bag-inv-tab-btn${activeBagSubTab === 'backpack' ? ' active' : ''}"
         data-bag-subtab="backpack"
       >
-        <span>Backpack</span>
-        <span class="bag-inv-tab-pill">${player.inventory.length}/${MAX_INVENTORY_SIZE}</span>
+        <span>Bag</span>
+        <span class="bag-inv-tab-pill" style="${isBagFull ? 'color:#fca5a5; border-color:rgba(248,113,113,0.6);' : ''}">${player.inventory.length}/${MAX_INVENTORY_SIZE}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected="${activeBagSubTab === 'pouches' ? 'true' : 'false'}"
+        class="bag-inv-tab-btn${activeBagSubTab === 'pouches' ? ' active' : ''}"
+        data-bag-subtab="pouches"
+      >
+        <span>Pouches</span>
+        <span class="bag-inv-tab-pill">${pouchItemsCount}</span>
       </button>
       <button
         type="button"
@@ -1141,7 +1264,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         class="bag-inv-tab-btn${activeBagSubTab === 'quest' ? ' active' : ''}"
         data-bag-subtab="quest"
       >
-        <span>${pixelIconHtml('scroll', 'px-icon-xs')} Quest Items</span>
+        <span>${pixelIconHtml('scroll', 'px-icon-xs')} Quest</span>
         ${questPouch.length > 0 ? `<span class="bag-inv-tab-pill">${questPouch.length}</span>` : ''}
       </button>
     </div>
@@ -1150,7 +1273,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const bindBagSubTabButtons = (): void => {
     container.querySelectorAll<HTMLButtonElement>('[data-bag-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const next = btn.dataset.bagSubtab as 'backpack' | 'quest' | undefined;
+        const next = btn.dataset.bagSubtab as 'backpack' | 'pouches' | 'quest' | undefined;
         if (!next || next === modalUiState.bagSubTab) return;
         modalUiState.bagSubTab = next;
         dismissEquipTooltip('inventory');
@@ -1159,15 +1282,85 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     });
   };
 
-  if (activeBagSubTab === 'quest') {
-    const visibleQuestItems = questPouch.filter((qi) => {
-      if (!bagQuery) return true;
-      return (
-        qi.name.toLowerCase().includes(bagQuery) ||
-        qi.description.toLowerCase().includes(bagQuery)
-      );
-    });
+  if (activeBagSubTab === 'pouches') {
+    const pouchCardsHtml = RESOURCE_POUCH_KINDS.map((kind) => {
+      const meta = RESOURCE_POUCH_META[kind];
+      const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
+      const { capacity, nextTierLevel, nextCapacity } = getResourcePouchCapacity(skillLvl);
+      const used = getResourcePouchUsed(player.resourcePouches, kind);
+      const pct = Math.min(100, Math.round((used / Math.max(1, capacity)) * 100));
+      const entries = Object.entries(player.resourcePouches?.[kind] ?? {}).filter(([, qty]) => qty > 0);
+      const chipsHtml =
+        entries.length > 0
+          ? entries
+              .map(([tplId, qty]) => {
+                const tpl = ITEM_TEMPLATES[tplId];
+                const col = tpl ? RARITY_TABLE[tpl.defaultRarity ?? 'common'].color : '#e2e8f0';
+                return `
+                  <span class="cook-ing-chip ok" style="border-color:${col}66; color:${col};">
+                    <img src="${getItemSpriteDataUrl(tplId)}" alt="" class="cook-ing-icon" draggable="false" />
+                    ${esc(tpl?.name ?? tplId)} ×${qty}
+                  </span>`;
+              })
+              .join('')
+          : `<span style="font-size:0.66rem; color:var(--ink-muted);">Empty — auto-fills when ${meta.skillLabel.toLowerCase()}!</span>`;
 
+      return `
+        <div class="panel-card" style="padding:7px 9px; border-color:${meta.color}55; display:flex; flex-direction:column; gap:5px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+            <strong style="color:${meta.color}; font-size:0.78rem;">${esc(meta.name)} <span style="color:#f8fafc;">(${used}/${capacity})</span></strong>
+            <span style="font-size:0.64rem; color:var(--ink-muted);">${meta.skillLabel} Lv.${skillLvl}${nextTierLevel ? ` · Lv.${nextTierLevel} → ${nextCapacity} cap` : ' · MAX cap'}</span>
+          </div>
+          <div class="skill-xp-track" style="height:5px;">
+            <div class="skill-xp-fill" style="width:${pct}%; background:${meta.color};"></div>
+          </div>
+          <div class="cook-ing-row" style="margin:0;">${chipsHtml}</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;">
+            ${
+              isBankOpen
+                ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pouch-bank="${kind}" ${used === 0 ? 'disabled' : ''}>Deposit to Bank (${used})</button>`
+                : ''
+            }
+            <button type="button" class="btn-secondary btn-xs" data-pouch-empty="${kind}" ${used === 0 ? 'disabled' : ''}>Empty to Bag</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${bagInventoryTabsHtml}
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:0.66rem; color:var(--ink-muted);">Auto-fills on gather • Feeds Cooking &amp; Smithing • Tools live in <strong>Character → Belt</strong></span>
+          ${
+            isBankOpen
+              ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" id="btn-skilling-deposit-raw">Deposit All Raw</button>`
+              : ''
+          }
+        </div>
+        ${pouchCardsHtml}
+      </div>
+    `;
+
+    bindBagSubTabButtons();
+    container.querySelectorAll<HTMLButtonElement>('[data-pouch-empty]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pouch = btn.dataset.pouchEmpty as ResourcePouchKind | undefined;
+        if (pouch) ctx.send({ type: 'pouch_empty_to_bag', pouch });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-pouch-bank]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pouch = btn.dataset.pouchBank as ResourcePouchKind | undefined;
+        if (pouch) ctx.send({ type: 'pouch_deposit_bank', pouch });
+      });
+    });
+    container.querySelector<HTMLButtonElement>('#btn-skilling-deposit-raw')?.addEventListener('click', () => {
+      ctx.send({ type: 'bank_deposit_resources' });
+    });
+    return;
+  }
+
+  if (activeBagSubTab === 'quest') {
     const openQuestItemTooltip = (qi: (typeof questPouch)[number], anchorEl: HTMLElement): void => {
       const qtySuffix = qi.quantity > 1 ? ` ×${qi.quantity}` : '';
       const html = `
@@ -1212,48 +1405,46 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
              No quest items yet.<br />
              Items collected during quests and completed quest seals are kept safely here without taking up Backpack space.
            </div>`
-        : visibleQuestItems.length === 0
-          ? `<div class="quest-inv-empty">No quest items match "${esc(modalUiState.bagSearchQuery)}".</div>`
-          : compactPhone || isBankOpen
-            ? `<div class="compact-icon-grid">${visibleQuestItems
-                .map((qi) => {
-                  const isSel =
-                    modalUiState.inspectedQuestPouchId === qi.id &&
-                    modalUiState.activeEquipTooltipOwner === 'inventory';
-                  return `
-                    <button
-                      type="button"
-                      class="compact-icon-tile${isSel ? ' is-selected' : ''}"
-                      data-inspect-qp="${qi.id}"
-                      data-tt-anchor="1"
-                      data-tt-owner="inventory"
-                      data-base-border-color="#d6a84c"
-                      style="border-color:${isSel ? '#ffe07d' : '#d6a84c'};"
-                      title="${esc(qi.name)} • Quest Item (Cannot be banked)"
-                      aria-label="${esc(qi.name)} (Quest Item)"
-                    >
+        : compactPhone || isBankOpen
+          ? `<div class="compact-icon-grid">${questPouch
+              .map((qi) => {
+                const isSel =
+                  modalUiState.inspectedQuestPouchId === qi.id &&
+                  modalUiState.activeEquipTooltipOwner === 'inventory';
+                return `
+                  <button
+                    type="button"
+                    class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+                    data-inspect-qp="${qi.id}"
+                    data-tt-anchor="1"
+                    data-tt-owner="inventory"
+                    data-base-border-color="#d6a84c"
+                    style="border-color:${isSel ? '#ffe07d' : '#d6a84c'};"
+                    title="${esc(qi.name)} • Quest Item (Cannot be banked)"
+                    aria-label="${esc(qi.name)} (Quest Item)"
+                  >
+                    <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
+                    ${qi.quantity > 1 ? `<span class="compact-tile-qty">×${qi.quantity}</span>` : ''}
+                  </button>`;
+              })
+              .join('')}</div>`
+          : `<div class="quest-inv-list">${questPouch
+              .map(
+                (qi) => `
+                  <div class="quest-inv-card" title="${esc(qi.description)}">
+                    <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
                       <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
-                      ${qi.quantity > 1 ? `<span class="compact-tile-qty">×${qi.quantity}</span>` : ''}
-                    </button>`;
-                })
-                .join('')}</div>`
-            : `<div class="quest-inv-list">${visibleQuestItems
-                .map(
-                  (qi) => `
-                    <div class="quest-inv-card" title="${esc(qi.description)}">
-                      <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
-                        <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
+                    </div>
+                    <div class="quest-inv-card-body">
+                      <div class="quest-inv-card-head">
+                        <strong>${esc(qi.name)}${qi.quantity > 1 ? ` ×${qi.quantity}` : ''}</strong>
+                        <span class="item-rarity-pill" style="color:#fde68a;">Quest Item</span>
                       </div>
-                      <div class="quest-inv-card-body">
-                        <div class="quest-inv-card-head">
-                          <strong>${esc(qi.name)}${qi.quantity > 1 ? ` ×${qi.quantity}` : ''}</strong>
-                          <span class="item-rarity-pill" style="color:#fde68a;">Quest Item</span>
-                        </div>
-                        <div class="quest-inv-card-desc">${esc(qi.description)}</div>
-                      </div>
-                    </div>`
-                )
-                .join('')}</div>`;
+                      <div class="quest-inv-card-desc">${esc(qi.description)}</div>
+                    </div>
+                  </div>`
+              )
+              .join('')}</div>`;
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
@@ -1261,47 +1452,18 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         isBankOpen
           ? `<div class="quest-inv-nonbank-banner" role="status">
                ${pixelIconHtml('lock', 'px-icon-xs')}
-               <span>Quest items stay in your dedicated Quest Inventory and cannot be banked.</span>
+               <span>Quest items stay in your Quest tab and cannot be banked.</span>
              </div>`
           : `<div class="quest-inv-header">
                <h3 class="section-heading" style="margin:0;">Quest Items</h3>
-               <span class="quest-inv-note">Separate from Backpack • Cannot be banked, sold, or traded</span>
+               <span class="quest-inv-note">Separate from Bag • Cannot be banked, sold, or traded</span>
              </div>`
       }
-      <div class="bag-search-bar" style="margin-bottom:8px;">
-        <input
-          id="bag-search-input"
-          class="bag-search-input"
-          type="text"
-          placeholder="Search quest items..."
-          value="${esc(modalUiState.bagSearchQuery)}"
-          aria-label="Search Quest Items"
-        />
-        ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
-      </div>
       ${questItemsBodyHtml}
     `;
 
     bindBagSubTabButtons();
     bindEquipTooltipScrollDismiss(container, 'inventory');
-
-    const questSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
-    questSearchEl?.addEventListener('input', () => {
-      const start = questSearchEl.selectionStart ?? questSearchEl.value.length;
-      modalUiState.bagSearchQuery = questSearchEl.value;
-      dismissEquipTooltip('inventory');
-      renderBag(container, ctx);
-      const nextInput = container.querySelector<HTMLInputElement>('#bag-search-input');
-      if (nextInput) {
-        nextInput.focus();
-        nextInput.setSelectionRange(start, start);
-      }
-    });
-    container.querySelector<HTMLButtonElement>('#btn-bag-search-clear')?.addEventListener('click', () => {
-      modalUiState.bagSearchQuery = '';
-      dismissEquipTooltip('inventory');
-      renderBag(container, ctx);
-    });
 
     container.querySelectorAll<HTMLButtonElement>('[data-inspect-qp]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1510,24 +1672,35 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
 
     const selCount = selectedBagDepositIds.size;
     const unlockedCount = unlockedBagIdSet.size;
+    const bankSearchHasQuery = Boolean(bagQuery);
+    const bankShowSearch = modalUiState.bagSearchOpen || bankSearchHasQuery;
+    const searchIconSvg =
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
       <div class="bank-mode-strip">
-        <span class="bank-mode-pill">${isSharedMode ? 'Shared Vault Transfer' : 'Banking Mode'}</span>
-        <span class="bank-mode-meta">${player.inventory.length}/${MAX_INVENTORY_SIZE} • ${isSharedMode ? `${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold}g (Fee per item)` : `${pixelIconHtml('lock', 'px-icon-xs')} Locked kept safe`}</span>
+        <span class="bank-mode-pill">${isSharedMode ? 'Shared Vault' : 'Banking'}</span>
+        <span class="bank-mode-meta">${isSharedMode ? `${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold}g` : `${pixelIconHtml('lock', 'px-icon-xs')} Locked safe`}</span>
+        <button type="button" id="btn-bag-search-toggle" class="bag-search-toggle-btn${bankShowSearch ? ' is-active' : ''}" title="${bankShowSearch ? 'Hide search' : 'Search bag'}" aria-label="Search Backpack" aria-expanded="${bankShowSearch ? 'true' : 'false'}">
+          ${searchIconSvg}${bankSearchHasQuery ? '<span class="bag-search-toggle-dot" aria-hidden="true"></span>' : ''}
+        </button>
       </div>
-      <div class="bag-search-bar">
-        <input
-          id="bag-search-input"
-          class="bag-search-input"
-          type="text"
-          placeholder="Search backpack..."
-          value="${esc(modalUiState.bagSearchQuery)}"
-          aria-label="Search Backpack"
-        />
-        ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
-      </div>
+      ${
+        bankShowSearch
+          ? `<div class="bag-search-bar">
+               <input
+                 id="bag-search-input"
+                 class="bag-search-input"
+                 type="text"
+                 placeholder="Search bag..."
+                 value="${esc(modalUiState.bagSearchQuery)}"
+                 aria-label="Search Backpack"
+               />
+               ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
+             </div>`
+          : ''
+      }
       ${bagTilesHtml}
       ${
         isSharedMode
@@ -1552,6 +1725,19 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     bindBagSubTabButtons();
     bindEquipTooltipScrollDismiss(container, 'inventory');
 
+    container.querySelector<HTMLButtonElement>('#btn-bag-search-toggle')?.addEventListener('click', () => {
+      if (bankShowSearch) {
+        modalUiState.bagSearchOpen = false;
+        modalUiState.bagSearchQuery = '';
+      } else {
+        modalUiState.bagSearchOpen = true;
+      }
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+      if (modalUiState.bagSearchOpen) {
+        container.querySelector<HTMLInputElement>('#bag-search-input')?.focus();
+      }
+    });
     const bagSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
     bagSearchEl?.addEventListener('input', () => {
       const start = bagSearchEl.selectionStart ?? bagSearchEl.value.length;
@@ -1698,6 +1884,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         ${reqLine}
         ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
         <div class="equip-tooltip-actions">
+          ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
           ${isEquippable ? `<button type="button" class="btn-primary btn-xs${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
           ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
           ${
@@ -1728,6 +1915,10 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         bindEvents: (tooltipEl) => {
           tooltipEl.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
             dismissEquipTooltip('inventory');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-stow-tool]')?.addEventListener('click', () => {
+            dismissEquipTooltip('inventory');
+            ctx.send({ type: 'tool_belt_stow', itemId: item.id });
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-equip]')?.addEventListener('click', () => {
             const check = checkItemEquipRequirements(player, item);
@@ -1763,14 +1954,20 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       });
     };
 
-    const bagFilterBarHtml = `
+    const hasBagFilter = Boolean(bagQuery || modalUiState.bagRarityFilter !== 'all');
+    const showSearchDrawer = modalUiState.bagSearchOpen || hasBagFilter;
+    const searchIconSvg =
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
+
+    const bagFilterBarHtml = showSearchDrawer
+      ? `
       <div class="bag-filter-controls">
         <div class="bag-search-bar">
           <input
             id="bag-search-input"
             class="bag-search-input"
             type="text"
-            placeholder="Search backpack..."
+            placeholder="Search bag..."
             value="${esc(modalUiState.bagSearchQuery)}"
             aria-label="Search Backpack"
           />
@@ -1785,7 +1982,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             .join('')}
         </div>
       </div>
-    `;
+    `
+      : '';
 
     const visibleBagItems = player.inventory.filter((it) => matchesBagItem(it, true));
 
@@ -1793,7 +1991,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       player.inventory.length === 0
         ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">Your bag is empty.</p>'
         : visibleBagItems.length === 0
-          ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">No backpack items match the current search or rarity filter.</p>'
+          ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">No items match the current search or rarity filter.</p>'
           : `<div class="compact-icon-grid">${visibleBagItems
               .map((item) => {
                 const r = RARITY_TABLE[item.rarity];
@@ -1833,30 +2031,25 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
-      <div class="compact-quick-bar">
-        <div class="compact-quick-pill" title="${esc(tplQ?.name ?? slotQ)}">
-          <span class="quick-slot-key">Q</span>
-          <img src="${getItemSpriteDataUrl(slotQ)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-          <strong>×${qtyQ}</strong>
+      <div class="bag-toolbar-row">
+        ${renderSellJunkBtnHtml(player, true)}
+        <div class="bag-toolbar-right">
+          <span class="gold-pill">${player.gold}g</span>
+          <button
+            type="button"
+            id="btn-bag-search-toggle"
+            class="bag-search-toggle-btn${showSearchDrawer ? ' is-active' : ''}"
+            title="${showSearchDrawer ? 'Hide search & filter' : 'Search or filter bag'}"
+            aria-label="Search Backpack"
+            aria-expanded="${showSearchDrawer ? 'true' : 'false'}"
+          >
+            ${searchIconSvg}${hasBagFilter ? '<span class="bag-search-toggle-dot" aria-hidden="true"></span>' : ''}
+          </button>
         </div>
-        <div class="compact-quick-pill" title="${esc(tplE?.name ?? slotE)}">
-          <span class="quick-slot-key">E</span>
-          <img src="${getItemSpriteDataUrl(slotE)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-          <strong>×${qtyE}</strong>
-        </div>
-        <span class="gold-pill" style="margin-left:auto;">${player.gold}g</span>
       </div>
-      <div>
-        <div class="bag-section-bar">
-          <h3 class="section-heading" style="margin:0;">
-            Backpack (${player.inventory.length}/${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
-          </h3>
-          ${renderSellJunkBtnHtml(player, true)}
-        </div>
-        ${bagFilterBarHtml}
-        ${renderSellAllSafetyBannerHtml(player)}
-        ${bagTilesHtml}
-      </div>
+      ${bagFilterBarHtml}
+      ${renderSellAllSafetyBannerHtml(player)}
+      ${bagTilesHtml}
     `;
 
     bindEquipTooltipScrollDismiss(container, 'inventory');
@@ -1881,14 +2074,20 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       else dismissEquipTooltip('inventory');
     }
   } else {
-    const bagFilterBarHtml = `
+    const hasBagFilter = Boolean(bagQuery || modalUiState.bagRarityFilter !== 'all');
+    const showSearchDrawer = modalUiState.bagSearchOpen || hasBagFilter;
+    const searchIconSvg =
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
+
+    const bagFilterBarHtml = showSearchDrawer
+      ? `
       <div class="bag-filter-controls">
         <div class="bag-search-bar">
           <input
             id="bag-search-input"
             class="bag-search-input"
             type="text"
-            placeholder="Search backpack..."
+            placeholder="Search bag..."
             value="${esc(modalUiState.bagSearchQuery)}"
             aria-label="Search Backpack"
           />
@@ -1903,7 +2102,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             .join('')}
         </div>
       </div>
-    `;
+    `
+      : '';
 
     const visibleBagItems = player.inventory.filter((it) => matchesBagItem(it, true));
     const bagCards =
@@ -1918,7 +2118,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                 const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
                 const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
                 const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-                const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : r.label;
+                const tagLabel = item.kind === 'tool' ? 'Tool • Belt' : r.label;
                 const tpl = ITEM_TEMPLATES[item.templateId];
                 const isQuickBindable =
                   item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
@@ -1958,6 +2158,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                       ${reqLine}
                       ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                       <div class="item-actions">
+                        ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
                         ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
                         ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
                         ${
@@ -1980,46 +2181,45 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
-      <div class="quick-slots-card">
-        <div class="quick-slots-head">
-          <span class="section-heading" style="margin:0;">Quick Consumable Slots (HUD Q / E)</span>
-          <span class="quick-slots-hint">Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
-        </div>
-        <div class="quick-slots-grid">
-          <div class="quick-slot-chip">
-            <span class="quick-slot-key">Q</span>
-            <img src="${getItemSpriteDataUrl(slotQ)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-            <div class="quick-slot-meta">
-              <strong>${esc(tplQ?.name ?? slotQ)}</strong>
-              <span>Owned: ×${qtyQ}</span>
-            </div>
-          </div>
-          <div class="quick-slot-chip">
-            <span class="quick-slot-key">E</span>
-            <img src="${getItemSpriteDataUrl(slotE)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-            <div class="quick-slot-meta">
-              <strong>${esc(tplE?.name ?? slotE)}</strong>
-              <span>Owned: ×${qtyE}</span>
-            </div>
-          </div>
+      <div class="bag-toolbar-row">
+        ${renderSellJunkBtnHtml(player, false)}
+        <div class="bag-toolbar-right">
+          <span class="gold-pill">${player.gold}g</span>
+          <button
+            type="button"
+            id="btn-bag-search-toggle"
+            class="bag-search-toggle-btn${showSearchDrawer ? ' is-active' : ''}"
+            title="${showSearchDrawer ? 'Hide search & filter' : 'Search or filter bag'}"
+            aria-label="Search Backpack"
+            aria-expanded="${showSearchDrawer ? 'true' : 'false'}"
+          >
+            ${searchIconSvg}${hasBagFilter ? '<span class="bag-search-toggle-dot" aria-hidden="true"></span>' : ''}
+          </button>
         </div>
       </div>
-      <div>
-        <div class="bag-section-bar">
-          <h3 class="section-heading" style="margin:0;">
-            Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
-          </h3>
-          ${renderSellJunkBtnHtml(player, false)}
-        </div>
-        ${bagFilterBarHtml}
-        ${renderSellAllSafetyBannerHtml(player)}
-        <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
-      </div>
+      ${bagFilterBarHtml}
+      ${renderSellAllSafetyBannerHtml(player)}
+      <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
     `;
   }
 
   bindBagSubTabButtons();
 
+  container.querySelector<HTMLButtonElement>('#btn-bag-search-toggle')?.addEventListener('click', () => {
+    const currentlyOpen = modalUiState.bagSearchOpen || Boolean(modalUiState.bagSearchQuery.trim() || modalUiState.bagRarityFilter !== 'all');
+    if (currentlyOpen) {
+      modalUiState.bagSearchOpen = false;
+      modalUiState.bagSearchQuery = '';
+      modalUiState.bagRarityFilter = 'all';
+    } else {
+      modalUiState.bagSearchOpen = true;
+    }
+    dismissEquipTooltip('inventory');
+    renderBag(container, ctx);
+    if (modalUiState.bagSearchOpen) {
+      container.querySelector<HTMLInputElement>('#bag-search-input')?.focus();
+    }
+  });
   const bagSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
   bagSearchEl?.addEventListener('input', () => {
     const start = bagSearchEl.selectionStart ?? bagSearchEl.value.length;
@@ -2048,6 +2248,9 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   });
 
   bindBagSellButtons(container, ctx, () => renderBag(container, ctx));
+  container.querySelectorAll<HTMLButtonElement>('[data-stow-tool]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.send({ type: 'tool_belt_stow', itemId: btn.dataset.stowTool! }));
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-toggle-lock]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'toggle_lock_item', itemId: btn.dataset.toggleLock! }));
   });
@@ -2534,10 +2737,10 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const tabsHtml = `
     <div class="talents-tabs" role="tablist" aria-label="Abilities Tabs">
       <button type="button" role="tab" class="talents-tab-btn${abilitiesTab === 'bars' ? ' active' : ''}" data-abilities-tab="bars" id="tab-abilities-bars">
-        Abilities &amp; Bars
+        Action Bars
       </button>
       <button type="button" role="tab" class="talents-tab-btn${abilitiesTab === 'tree' ? ' active' : ''}" data-abilities-tab="tree" id="tab-abilities-tree">
-        Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''}
+        Skill Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''}
       </button>
     </div>
   `;
@@ -2556,14 +2759,28 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const secondJobSpells = getSecondJobSpellsForClass(player.classId, player.subClass);
   const allVisibleSpells: SpellDef[] = [...beginnerSpells, ...firstJobSpells, ...secondJobSpells];
   const equippedBasic = getEquippedBasicAttack(player);
-  const equippedBasicVis = getBasicAttackVisual(equippedBasic.id);
+  const equippedMainSpell = getEquippedMainSpell(player);
+  const effectiveBasic = getEffectiveBasicAttack(player);
+  const effectiveMainSpell = getEffectiveMainSpell(player);
+  const activeMainId = equippedMainSpell ? equippedMainSpell.id : equippedBasic.id;
+  const activeMainVis = effectiveMainSpell
+    ? getAbilityVisual(effectiveMainSpell.id) ?? getBasicAttackVisual(effectiveBasic.id)
+    : getBasicAttackVisual(effectiveBasic.id);
+  const activeMainName = effectiveMainSpell ? effectiveMainSpell.name : effectiveBasic.name;
   const classBasicAttacks = getBasicAttacksForClass(player.classId, player.subClass);
 
   const bars = getPlayerActionBars(player);
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, player.activeActionBar ?? 0));
   const selBar = Math.max(0, Math.min(bars.length - 1, ctx.selectedActionBarIdx));
   const selSlot = Math.max(0, Math.min(2, ctx.selectedActionSlotIdx));
-  const currentEntry = bars[selBar]?.[selSlot] ?? '';
+  const movementSlots: [string, string] = Array.isArray(player.movementSlots)
+    ? [player.movementSlots[0] ?? '', player.movementSlots[1] ?? '']
+    : getDefaultMovementSlots(player.classId, player.level, player.subClass, jobTier);
+  const selMoveSlot: 0 | 1 | null =
+    ctx.selectedMovementSlotIdx === 0 || ctx.selectedMovementSlotIdx === 1 ? ctx.selectedMovementSlotIdx : null;
+  const selectingMove = selMoveSlot !== null;
+  const selectingMain = !selectingMove && Boolean(modalUiState.selectingMainAttackSlot);
+  const currentEntry = selectingMove ? movementSlots[selMoveSlot] : bars[selBar]?.[selSlot] ?? '';
 
   const getSpellLockReason = (sp: SpellDef): string => {
     const tier = sp.jobTier ?? (sp.classId === 'beginner' ? 0 : sp.requiredSubClass ? 2 : 1);
@@ -2596,34 +2813,22 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     tier === 0 ? 'Starter' : tier === 1 ? '1st Job' : '2nd Job';
 
   const getSpellKindTag = (sp: SpellDef): string =>
-    sp.kind === 'party_buff'
-      ? '<span class="spell-role-tag tag-party">Party Buff</span>'
-      : sp.kind === 'aura_circle'
-        ? '<span class="spell-role-tag tag-circle">Ground Circle</span>'
-        : sp.kind === 'self_buff'
-          ? '<span class="spell-role-tag tag-self">Self Buff</span>'
-          : '';
+    isMovementSlotSpell(sp)
+      ? '<span class="spell-role-tag tag-move">Dodge / Move</span>'
+      : sp.isSpammable
+        ? '<span class="spell-role-tag tag-spam">Main OK</span>'
+        : sp.kind === 'party_buff'
+          ? '<span class="spell-role-tag tag-party">Party Buff</span>'
+          : sp.kind === 'aura_circle'
+            ? '<span class="spell-role-tag tag-circle">Ground Aura</span>'
+            : sp.kind === 'self_buff'
+              ? '<span class="spell-role-tag tag-self">Self Buff</span>'
+              : '';
 
   const getSpellSubTag = (sp: Pick<SpellDef, 'requiredSubClass'>): string =>
     sp.requiredSubClass
       ? `<span class="spell-role-tag tag-job" style="border-color:${SUBCLASS_DEFS[sp.requiredSubClass].color}88; color:${SUBCLASS_DEFS[sp.requiredSubClass].color}">${esc(SUBCLASS_DEFS[sp.requiredSubClass].name)}</span>`
       : '';
-
-  const mainAttackBarHtml = `
-    <div class="ab-main-attack-bar" style="border-color:${equippedBasicVis.rim}66;">
-      <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${equippedBasicVis.bg2}, ${equippedBasicVis.bg} 82%); border-color:${equippedBasicVis.rim}; color:${equippedBasicVis.fg};">${equippedBasicVis.iconSvg}</span>
-      <div class="ab-main-attack-meta">
-        <div class="ab-main-attack-title-row">
-          <span class="spell-role-tag tag-main-atk">MAIN ATTACK</span>
-          <strong style="color:${equippedBasicVis.rim}">${esc(equippedBasic.name)}</strong>
-          <span class="item-rarity-pill">${getBasicTierLabel(equippedBasic.jobTier)}</span>
-        </div>
-        <div class="ab-main-attack-sub">
-          ${equippedBasic.mode === 'melee' ? 'Melee' : 'Ranged'} • Range ${equippedBasic.range}t • ${Math.round(equippedBasic.powerMultiplier * 100)}% Power${equippedBasic.extraCrit ? ` • +${equippedBasic.extraCrit}% Crit` : ''} — Tap any Main Attack below to swap
-        </div>
-      </div>
-    </div>
-  `;
 
   const jobSections: Array<{
     key: string;
@@ -2673,76 +2878,155 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     }
   ];
 
-  const barsHtml = bars
-    .map((bar, bIdx) => {
-      const isActive = bIdx === activeBarIdx;
-      const slotsHtml = [0, 1, 2]
-        .map((sIdx) => {
-          const entryId = bar[sIdx] ?? '';
-          const vis = getAbilityVisual(entryId);
-          const isSelected = bIdx === selBar && sIdx === selSlot;
-          const sp = entryId && SPELLS[entryId] ? SPELLS[entryId] : null;
-          const subLabel = vis
-            ? vis.isPotion && vis.itemId
-              ? `×${getPotionQuantity(player, vis.itemId)}`
-              : sp
-                ? `${sp.mpCost}mp`
-                : ''
-            : 'Tap to bind';
-
-          const orbHtml = vis
-            ? `<span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
-            : `<span class="ab-editor-orb ab-editor-orb-empty">${SVG_ICONS.plus}</span>`;
-
-          return `
-            <button
-              type="button"
-              class="ab-editor-slot${isSelected ? ' selected' : ''}"
-              data-select-slot="${bIdx}:${sIdx}"
-            >
-              ${orbHtml}
-              <span class="ab-editor-slot-meta">
-                <span class="ab-editor-slot-num">Slot ${sIdx + 1}</span>
-                <strong class="ab-editor-slot-name">${vis ? esc(vis.short) : 'Empty'}</strong>
-                <span class="ab-editor-slot-sub">${esc(subLabel)}</span>
-              </span>
-            </button>
-          `;
-        })
-        .join('');
-
-      const customName = (ctx.actionBarNames?.[bIdx] ?? '').trim();
+  // Clean, non-blocking HUD Button Loadout Dock (scrolls away cleanly so abilities have full room!)
+  const barTabsHtml = bars
+    .map((_, bIdx) => {
+      const isSelectedBar = !selectingMove && bIdx === selBar;
+      const isActiveBar = bIdx === activeBarIdx;
+      const customLabel = (ctx.actionBarNames?.[bIdx] ?? '').trim();
+      const tabLabel = customLabel ? `${bIdx + 1}·${customLabel}` : `Bar ${bIdx + 1}`;
       return `
-        <div class="ab-bar-card${isActive ? ' active-bar' : ''}">
-          <div class="ab-bar-header">
-            <div class="ab-bar-title-group">
-              <strong>Bar ${bIdx + 1}</strong>
-              <input
-                type="text"
-                class="ab-bar-name-input"
-                data-bar-name="${bIdx}"
-                maxlength="12"
-                placeholder="${bIdx === 0 ? 'Solo' : bIdx === 1 ? 'Boss' : 'Label...'}"
-                value="${esc(customName)}"
-                aria-label="Label for Action Bar ${bIdx + 1}"
-              />
-              ${
-                isActive
-                  ? '<span class="ab-active-pill">Active</span>'
-                  : `<button type="button" class="ab-mini-btn" data-activate-bar="${bIdx}">Use</button>`
-              }
-            </div>
-            ${
-              bars.length > 1
-                ? `<button type="button" class="ab-remove-btn" data-remove-bar="${bIdx}">Remove</button>`
-                : ''
-            }
-          </div>
-          <div class="ab-bar-slots">${slotsHtml}</div>
-        </div>
-      `;
+        <button
+          type="button"
+          class="ab-dock-tab${isSelectedBar ? ' is-selected' : ''}"
+          data-select-bar-tab="${bIdx}"
+          title="${isActiveBar ? 'Currently active in combat' : `Edit Bar ${bIdx + 1}`}"
+        >
+          ${isActiveBar ? '<span class="ab-dock-tab-dot" aria-hidden="true"></span>' : ''}
+          <span>${esc(tabLabel)}</span>
+        </button>`;
     })
     .join('');
+
+  const selBarEntries = bars[selBar] ?? ['', '', ''];
+  const dockMainSlotHtml = `
+    <button
+      type="button"
+      class="ab-dock-slot is-main-slot${selectingMain ? ' selected' : ''}"
+      data-select-main-slot="1"
+      title="Big Red Main Attack Button — tap to change your main spammable attack"
+    >
+      <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${activeMainVis.bg2}, ${activeMainVis.bg} 82%); border-color:${activeMainVis.rim}; color:${activeMainVis.fg};">${activeMainVis.iconSvg}</span>
+      <span class="ab-dock-slot-meta">
+        <span class="ab-dock-slot-tag">MAIN</span>
+        <strong class="ab-dock-slot-name">${esc(activeMainVis.short)}</strong>
+      </span>
+    </button>
+  `;
+
+  const slotDirArrows = ['←', '↖', '↑'] as const;
+  const dockBarSlotsHtml = [0, 1, 2]
+    .map((sIdx) => {
+      const entryId = selBarEntries[sIdx] ?? '';
+      const vis = getAbilityVisual(entryId);
+      const isSelected = !selectingMain && !selectingMove && sIdx === selSlot;
+      const orbHtml = vis
+        ? `<span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+        : `<span class="ab-editor-orb ab-editor-orb-empty">${SVG_ICONS.plus}</span>`;
+      return `
+        <button
+          type="button"
+          class="ab-dock-slot${isSelected ? ' selected' : ''}"
+          data-select-slot="${selBar}:${sIdx}"
+        >
+          ${orbHtml}
+          <span class="ab-dock-slot-meta">
+            <span class="ab-dock-slot-tag">Slot ${sIdx + 1} ${slotDirArrows[sIdx]}</span>
+            <strong class="ab-dock-slot-name">${vis ? esc(vis.short) : 'Empty'}</strong>
+          </span>
+        </button>`;
+    })
+    .join('');
+
+  const moveDirArrows = ['↓', '↑'] as const;
+  const dockMoveSlotsHtml = [0, 1]
+    .map((mIdx) => {
+      const entryId = movementSlots[mIdx] ?? '';
+      const vis = getAbilityVisual(entryId);
+      const isSelected = selMoveSlot === mIdx;
+      const orbHtml = vis
+        ? `<span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+        : `<span class="ab-editor-orb ab-editor-orb-empty">${SVG_ICONS.plus}</span>`;
+      return `
+        <button
+          type="button"
+          class="ab-dock-slot is-move-slot${isSelected ? ' selected' : ''}"
+          data-select-move-slot="${mIdx}"
+          title="Always ready next to Main Attack across all bars"
+        >
+          ${orbHtml}
+          <span class="ab-dock-slot-meta">
+            <span class="ab-dock-slot-tag">Move ${mIdx + 1} ${moveDirArrows[mIdx]}</span>
+            <strong class="ab-dock-slot-name">${vis ? esc(vis.short) : 'Empty'}</strong>
+          </span>
+        </button>`;
+    })
+    .join('');
+
+  const customSelName = (ctx.actionBarNames?.[selBar] ?? '').trim();
+  const isConfirmingDelBar = modalUiState.confirmDeleteBarIdx === selBar;
+  const compactBarDockHtml = `
+    <div class="ab-bars-dock">
+      <div class="ab-dock-bar-tabs">
+        ${barTabsHtml}
+        ${
+          bars.length < MAX_ACTION_BARS
+            ? `<button type="button" id="btn-add-action-bar" class="ab-dock-tab ab-dock-tab-add" title="Create another action bar">+ Add Bar</button>`
+            : ''
+        }
+        <span class="ab-dock-tab-actions">
+          ${
+            !selectingMove && selBar !== activeBarIdx
+              ? `<button type="button" class="ab-dock-action-activate" data-activate-bar="${selBar}">Set Active</button>`
+              : ''
+          }
+          ${
+            !selectingMove && bars.length > 1
+              ? `<button type="button" class="ab-dock-action-del${isConfirmingDelBar ? ' is-confirm' : ''}" data-remove-bar="${selBar}" title="Delete Bar ${selBar + 1}">${isConfirmingDelBar ? 'Confirm Del?' : 'Del Bar'}</button>`
+              : ''
+          }
+        </span>
+      </div>
+      <div class="ab-dock-slots-row" aria-label="Main Attack and Combat Bar Slots">
+        ${dockMainSlotHtml}
+        ${dockBarSlotsHtml}
+      </div>
+      <div class="ab-dock-move-row" aria-label="Dedicated Dodge and Movement Slots">
+        <span class="ab-dock-move-label" title="Always stays active next to Main Attack when you switch bars">DODGE</span>
+        ${dockMoveSlotsHtml}
+      </div>
+    </div>
+  `;
+
+  // Slim 1-line sticky target banner — ONLY ~28px tall so 85%+ of the panel stays open when scrolling!
+  const selectedSlotPillClass = selectingMove ? 'is-move' : selectingMain ? 'is-main' : 'is-slot';
+  const selectedSlotPillLabel = selectingMove
+    ? `Move ${selMoveSlot + 1}`
+    : selectingMain
+      ? 'MAIN'
+      : `Bar ${selBar + 1} · Slot ${selSlot + 1}`;
+  const selectedSlotPrompt = selectingMove
+    ? 'Tap a Dodge skill'
+    : selectingMain
+      ? 'Tap a Main Attack'
+      : 'Tap ability below';
+  const stickyClearBtnHtml =
+    selectingMove && currentEntry
+      ? `<button type="button" class="ab-sticky-clear-btn" data-clear-move-slot="${selMoveSlot}">Clear Move ${selMoveSlot + 1}</button>`
+      : !selectingMain && !selectingMove && currentEntry
+        ? `<button type="button" class="ab-sticky-clear-btn" data-bind-entry="">Clear Slot ${selSlot + 1}</button>`
+        : '';
+
+  const stickyTargetBarHtml = `
+    <div class="ab-target-sticky">
+      <span class="ab-target-pill ${selectedSlotPillClass}">${esc(selectedSlotPillLabel)}</span>
+      <span class="ab-target-text">${esc(selectedSlotPrompt)}</span>
+      <span class="ab-target-actions">
+        ${stickyClearBtnHtml}
+        <button type="button" class="ab-sticky-top-btn" id="btn-scroll-bars-top" title="Scroll back up to Action Bars">↑ Bars</button>
+      </span>
+    </div>
+  `;
 
   const bindableConsumables = getAllBindableConsumables();
 
@@ -2761,7 +3045,8 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       if (basicAtk) {
         const unlocked = isBasicAttackUnlockedForPlayer(player, basicAtk);
         const vis = getBasicAttackVisual(basicAtk.id);
-        const isEquipped = equippedBasic.id === basicAtk.id;
+        const isEquipped = activeMainId === basicAtk.id;
+        const reachLabel = basicAtk.range <= 2.2 ? 'Melee' : `Ranged (${basicAtk.range})`;
         borderColor = isEquipped ? '#4ade80' : vis.rim;
         ariaLabel = basicAtk.name;
         html = `
@@ -2774,7 +3059,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               </div>
               <div class="equip-tooltip-badges">
                 <span class="spell-role-tag tag-main-atk">Main Attack</span>
-                <span class="item-rarity-pill">Range ${basicAtk.range}t • ${Math.round(basicAtk.powerMultiplier * 100)}%</span>
+                <span class="item-rarity-pill">${reachLabel} • ${Math.round(basicAtk.powerMultiplier * 100)}% dmg</span>
                 ${getSpellSubTag(basicAtk)}
               </div>
             </div>
@@ -2783,18 +3068,31 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           <div class="equip-tooltip-actions">
             ${
               isEquipped
-                ? '<span class="skill-node-state state-active">ACTIVE MAIN ATTACK ✓</span>'
+                ? '<span class="skill-node-state state-active">ACTIVE ON MAIN BUTTON ✓</span>'
                 : unlocked
-                  ? `<button type="button" class="btn-primary btn-xs" data-tt-set-basic="${basicAtk.id}">Equip as Main Attack</button>`
+                  ? `<button type="button" class="btn-primary btn-xs" data-tt-set-basic="${basicAtk.id}">Set as Main Attack</button>`
                   : `<span class="item-rarity-pill" style="color:#fca5a5;">${esc(getBasicLockReason(basicAtk))}</span>`
             }
           </div>`;
       } else if (sp) {
         const unlocked = isSpellUnlockedForPlayer(player, sp);
         const vis = getAbilityVisual(sp.id)!;
-        const isBoundHere = currentEntry === sp.id;
-        borderColor = vis.rim;
+        const wpnCheck = checkSpellWeaponRequirement(player, sp);
+        const wpnTagHtml =
+          wpnCheck.requirement === 'none'
+            ? `<span class="spell-role-tag tag-unarmed-ok">${esc(wpnCheck.shortBadge)}</span>`
+            : `<span class="spell-role-tag ${wpnCheck.ok ? 'tag-weapon' : 'tag-weapon-missing'}">${wpnCheck.ok ? esc(wpnCheck.shortBadge) : `Needs ${esc(wpnCheck.shortBadge)}`}</span>`;
+        const isBoundHere = !selectingMain && !selectingMove && currentEntry === sp.id;
+        const canSetMain = isSpellBindableToMainAttack(sp);
+        const canSetMove = isMovementSlotSpell(sp);
+        const isOnMain = activeMainId === sp.id;
+        const smartMoveTarget: 0 | 1 =
+          selMoveSlot !== null ? selMoveSlot : movementSlots[0] && !movementSlots[1] ? 1 : 0;
+        const isOnTargetMove = movementSlots[smartMoveTarget] === sp.id;
+        borderColor = isOnMain ? '#4ade80' : isOnTargetMove ? '#5eead4' : vis.rim;
         ariaLabel = sp.name;
+        const cdText = sp.cooldownMs < 1000 ? `${(sp.cooldownMs / 1000).toFixed(2)}s` : `${(sp.cooldownMs / 1000).toFixed(1)}s`;
+        const costText = sp.mpCost > 0 ? `${sp.mpCost} MP` : 'No MP';
         html = `
           <div class="equip-tooltip-head">
             <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
@@ -2804,25 +3102,43 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
                 <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
               </div>
               <div class="equip-tooltip-badges">
-                <span class="item-rarity-pill">${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s</span>
-                ${getSpellSubTag(sp)}${getSpellKindTag(sp)}
+                <span class="item-rarity-pill">${costText} • ${cdText} CD</span>
+                ${wpnTagHtml}${getSpellSubTag(sp)}${getSpellKindTag(sp)}
               </div>
             </div>
           </div>
-          <div class="equip-tooltip-stats">${esc(sp.description)}</div>
-          <div class="equip-tooltip-actions">
+          <div class="equip-tooltip-stats">${esc(sp.description)}${!wpnCheck.ok && wpnCheck.missingHint ? `<div style="margin-top:4px; color:#fca5a5; font-weight:700;">${esc(wpnCheck.missingHint)}</div>` : ''}</div>
+          <div class="equip-tooltip-actions" style="display:flex; gap:6px; flex-wrap:wrap;">
             ${
               unlocked
-                ? `<button type="button" class="btn-primary btn-xs" data-tt-bind-entry="${sp.id}">
-                     ${isBoundHere ? `Bound on Bar ${selBar + 1} · Slot ${selSlot + 1} ✓` : `Bind to Bar ${selBar + 1} · Slot ${selSlot + 1}`}
-                   </button>`
+                ? `${
+                    canSetMove
+                      ? `<button type="button" class="${selectingMove ? 'btn-primary' : 'btn-secondary'} btn-xs" data-tt-bind-move="${smartMoveTarget}:${sp.id}">
+                           ${isOnTargetMove ? `In Move ${smartMoveTarget + 1} ✓` : `Put in Move ${smartMoveTarget + 1}`}
+                         </button>`
+                      : selectingMove
+                        ? '<span class="item-rarity-pill" style="color:#99f6e4;">Dodge / Move skills only for Move 1 &amp; 2</span>'
+                        : ''
+                  }${
+                    canSetMain
+                      ? isOnMain
+                        ? '<span class="skill-node-state state-active">ON MAIN ✓</span>'
+                        : `<button type="button" class="${selectingMain ? 'btn-primary' : 'btn-secondary'} btn-xs" data-tt-set-basic="${sp.id}">${selectingMain ? 'Set as Main Attack' : 'Set as Main'}</button>`
+                      : ''
+                  }${
+                    !selectingMove
+                      ? `<button type="button" class="${canSetMain && selectingMain ? 'btn-secondary' : 'btn-primary'} btn-xs" data-tt-bind-entry="${sp.id}">
+                           ${isBoundHere ? `In Slot ${selSlot + 1} ✓` : `Put in Slot ${selSlot + 1}`}
+                         </button>`
+                      : ''
+                  }`
                 : `<span class="item-rarity-pill" style="color:#fca5a5;">${esc(getSpellLockReason(sp))}</span>`
             }
           </div>`;
       } else if (pot) {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
         const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
-        const isBoundHere = currentEntry === pot.id;
+        const isBoundHere = !selectingMove && currentEntry === pot.id;
         borderColor = pot.rim;
         ariaLabel = pot.name;
         html = `
@@ -2841,7 +3157,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           <div class="equip-tooltip-stats">${esc(tpl?.description ?? 'Consumable item')}</div>
           <div class="equip-tooltip-actions">
             <button type="button" class="btn-primary btn-xs" data-tt-bind-entry="${pot.id}">
-              ${isBoundHere ? `Bound Here ✓` : `Bind to Bar ${selBar + 1} · Slot ${selSlot + 1}`}
+              ${isBoundHere ? `In Slot ${selSlot + 1} ✓` : `Put in Slot ${selSlot + 1}`}
             </button>
           </div>`;
       }
@@ -2860,9 +3176,28 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-tt-set-basic]')?.addEventListener('click', () => {
             const attackId = tooltipEl.querySelector<HTMLButtonElement>('[data-tt-set-basic]')?.dataset.ttSetBasic;
-            if (attackId) ctx.send({ type: 'set_basic_attack', attackId });
+            if (attackId) {
+              modalUiState.confirmDeleteBarIdx = null;
+              ctx.send({ type: 'set_basic_attack', attackId });
+              dismissEquipTooltip('spells');
+            }
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-move]')?.addEventListener('click', () => {
+            const raw = tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-move]')?.dataset.ttBindMove ?? '';
+            const [idxStr, moveSpellId] = raw.split(':');
+            const mIdx = Number(idxStr) === 1 ? 1 : 0;
+            if (moveSpellId) {
+              modalUiState.confirmDeleteBarIdx = null;
+              const nextMove: [string, string] = [movementSlots[0], movementSlots[1]];
+              nextMove[mIdx] = moveSpellId;
+              ctx.send({ type: 'set_movement_slots', movementSlots: nextMove });
+              dismissEquipTooltip('spells');
+            }
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-entry]')?.addEventListener('click', () => {
+            modalUiState.selectingMainAttackSlot = false;
+            modalUiState.confirmDeleteBarIdx = null;
+            ctx.onSelectMovementSlot?.(null);
             const nextBars = bars.map((b) => [...b]);
             nextBars[selBar][selSlot] = entryId;
             ctx.send({
@@ -2870,6 +3205,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               actionBars: nextBars,
               activeActionBar: activeBarIdx
             });
+            dismissEquipTooltip('spells');
             if (entryId) {
               const nextEmpty = nextBars[selBar].findIndex((e, i) => !e && i !== selSlot);
               if (nextEmpty !== -1) {
@@ -2887,22 +3223,23 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           .map((atk) => {
             const unlocked = isBasicAttackUnlockedForPlayer(player, atk);
             const vis = getBasicAttackVisual(atk.id);
-            const isEquipped = equippedBasic.id === atk.id;
+            const isEquipped = activeMainId === atk.id;
             const entryKey = `basic:${atk.id}`;
             const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedSpellEntryId === entryKey;
+            const reachShort = atk.range <= 2.2 ? 'Melee' : 'Ranged';
             return `
               <button
                 type="button"
-                class="compact-orb-tile is-basic-attack${isSel ? ' is-selected' : ''}${isEquipped ? ' is-bound' : ''}${unlocked ? '' : ' is-dimmed'}"
+                class="compact-orb-tile is-basic-attack${isSel ? ' is-selected' : ''}${isEquipped ? ' is-bound' : ''}${!unlocked || selectingMove ? ' is-dimmed' : ''}"
                 data-inspect-spell="${entryKey}"
                 data-tt-anchor="1"
                 data-tt-owner="spells"
                 title="${esc(atk.name)} (Main Attack)"
               >
-                <span class="compact-orb-main-tag">MAIN</span>
+                <span class="compact-orb-main-tag">${isEquipped ? 'MAIN ✓' : 'MAIN'}</span>
                 <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
                 <span class="compact-orb-label">${esc(vis.short)}</span>
-                <span class="compact-orb-sub">${isEquipped ? 'Active' : unlocked ? `${atk.range}t` : `Lv${atk.unlockLevel}`}</span>
+                <span class="compact-orb-sub">${isEquipped ? 'Active' : unlocked ? reachShort : `Lv.${atk.unlockLevel}`}</span>
               </button>`;
           })
           .join('');
@@ -2910,20 +3247,45 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           .map((sp) => {
             const unlocked = isSpellUnlockedForPlayer(player, sp);
             const vis = getAbilityVisual(sp.id)!;
-            const isBoundHere = currentEntry === sp.id;
+            const isOnMain = activeMainId === sp.id;
+            const moveIdxBound = movementSlots.indexOf(sp.id);
+            const slotIdxOnSelBar = selBarEntries.indexOf(sp.id);
+            const isBoundAny = isOnMain || moveIdxBound !== -1 || slotIdxOnSelBar !== -1;
             const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedSpellEntryId === sp.id;
+            const dimmed = !unlocked || (selectingMove && !isMovementSlotSpell(sp));
+            const topTagHtml = isOnMain
+              ? '<span class="compact-orb-main-tag">MAIN</span>'
+              : moveIdxBound !== -1
+                ? `<span class="compact-orb-main-tag" style="background:#0f766e;color:#ccfbf1;">MOVE ${moveIdxBound + 1}</span>`
+                : slotIdxOnSelBar !== -1
+                  ? `<span class="compact-orb-main-tag" style="background:#166534;color:#dcfce7;">SLOT ${slotIdxOnSelBar + 1}</span>`
+                  : isMovementSlotSpell(sp)
+                    ? '<span class="compact-orb-main-tag" style="background:#115e59;color:#99f6e4;">DODGE</span>'
+                    : sp.isSpammable
+                      ? '<span class="compact-orb-main-tag" style="background:#0369a1;color:#e0f2fe;">MAIN OK</span>'
+                      : '';
+            const subLabel = !unlocked
+              ? `Lv.${sp.unlockLevel}`
+              : isOnMain
+                ? 'Main'
+                : moveIdxBound !== -1
+                  ? `Move ${moveIdxBound + 1}`
+                  : sp.mpCost > 0
+                    ? `${sp.mpCost} MP`
+                    : 'Free';
             return `
               <button
                 type="button"
-                class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere ? ' is-bound' : ''}${unlocked ? '' : ' is-dimmed'}"
+                class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundAny ? ' is-bound' : ''}${dimmed ? ' is-dimmed' : ''}"
                 data-inspect-spell="${sp.id}"
                 data-tt-anchor="1"
                 data-tt-owner="spells"
                 title="${esc(sp.name)}"
               >
+                ${topTagHtml}
                 <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
                 <span class="compact-orb-label">${esc(vis.short)}</span>
-                <span class="compact-orb-sub">${unlocked ? `${sp.mpCost}m` : `Lv${sp.unlockLevel}`}</span>
+                <span class="compact-orb-sub">${subLabel}</span>
               </button>`;
           })
           .join('');
@@ -2944,17 +3306,18 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     const compactPotTiles = bindableConsumables
       .map((pot) => {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
-        const isBoundHere = currentEntry === pot.id;
+        const slotIdxOnSelBar = selBarEntries.indexOf(pot.id);
         const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedSpellEntryId === pot.id;
         return `
           <button
             type="button"
-            class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere ? ' is-bound' : ''}${qty === 0 ? ' is-dimmed' : ''}"
+            class="compact-orb-tile${isSel ? ' is-selected' : ''}${slotIdxOnSelBar !== -1 ? ' is-bound' : ''}${qty === 0 || selectingMove ? ' is-dimmed' : ''}"
             data-inspect-spell="${pot.id}"
             data-tt-anchor="1"
             data-tt-owner="spells"
             title="${esc(pot.name)}"
           >
+            ${slotIdxOnSelBar !== -1 ? `<span class="compact-orb-main-tag" style="background:#166534;color:#dcfce7;">SLOT ${slotIdxOnSelBar + 1}</span>` : ''}
             <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${pot.bg2}, ${pot.bg} 82%); border-color:${pot.rim}; color:${pot.fg};">${pot.iconSvg}</span>
             <span class="compact-orb-label">${esc(pot.short)}</span>
             <span class="compact-orb-sub">×${qty}</span>
@@ -2962,38 +3325,16 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
-    const nextSwapSlot = (selSlot + 1) % 3;
     container.innerHTML = `
       ${tabsHtml}
-      ${mainAttackBarHtml}
-      <div class="ab-bars-sticky">
-        <div class="ab-bars-list">${barsHtml}</div>
-        <div class="ab-sticky-tools">
-          <button
-            type="button"
-            id="btn-add-action-bar"
-            class="btn-secondary btn-xs"
-            ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
-          >
-            + Bar (${bars.length}/${MAX_ACTION_BARS})
-          </button>
-          <div style="display:flex; gap:5px; align-items:center;">
-            <button type="button" class="btn-secondary btn-xs" id="btn-swap-action-slot" title="Swap Slot ${selSlot + 1} with Slot ${nextSwapSlot + 1}">⇄ S${selSlot + 1}↔S${nextSwapSlot + 1}</button>
-            ${
-              currentEntry
-                ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
-                : ''
-            }
-          </div>
-        </div>
-      </div>
-      <div class="compact-inspector-hint">Tap any orb to inspect, swap your Main Attack, or bind to Bar ${selBar + 1} · Slot ${selSlot + 1}.</div>
+      ${compactBarDockHtml}
+      ${stickyTargetBarHtml}
       ${compactJobSectionsHtml}
       <div class="ab-job-section" data-job-section="consumables">
         <div class="ab-job-section-head" style="border-left-color:#f5b041;">
           <div>
             <strong style="color:#f5b041">Consumables</strong>
-            <span class="ab-job-section-sub">Optional Action Bar Bind</span>
+            <span class="ab-job-section-sub">Optional Bar Bind</span>
           </div>
         </div>
         <div class="compact-orb-grid">${compactPotTiles}</div>
@@ -3028,18 +3369,18 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           .map((atk) => {
             const unlocked = isBasicAttackUnlockedForPlayer(player, atk);
             const vis = getBasicAttackVisual(atk.id);
-            const isEquipped = equippedBasic.id === atk.id;
+            const isEquipped = activeMainId === atk.id;
             const badgeText = !unlocked
               ? getBasicLockReason(atk)
               : isEquipped
-                ? 'Active Main Attack ✓'
+                ? 'Active Main Button ✓'
                 : `Set Main • Range ${atk.range}t`;
             return `
               <button
                 type="button"
-                class="ab-palette-card ab-basic-attack-card${isEquipped ? ' bound-here' : ''}${unlocked ? '' : ' locked'}"
+                class="ab-palette-card ab-basic-attack-card${isEquipped ? ' bound-here' : ''}${!unlocked || selectingMove ? ' locked' : ''}"
                 data-set-basic-attack="${atk.id}"
-                ${unlocked && !isEquipped ? '' : 'disabled'}
+                ${unlocked && !isEquipped && !selectingMove ? '' : 'disabled'}
               >
                 <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
                 <span class="ab-palette-body">
@@ -3057,31 +3398,58 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           .map((sp) => {
             const unlocked = isSpellUnlockedForPlayer(player, sp);
             const vis = getAbilityVisual(sp.id)!;
-            const isBoundHere = currentEntry === sp.id;
+            const isBoundHere = !selectingMain && !selectingMove && currentEntry === sp.id;
+            const isOnMain = activeMainId === sp.id;
+            const canSetMain = isSpellBindableToMainAttack(sp);
+            const canSetMove = isMovementSlotSpell(sp);
+            const moveIdxBound = movementSlots.indexOf(sp.id);
+            const targetMoveIdx: 0 | 1 = selMoveSlot ?? 0;
+            const isOnSelectedMove = selectingMove && movementSlots[selMoveSlot] === sp.id;
             const boundElsewhere = !isBoundHere && bars.some((b) => b.includes(sp.id));
+            const cdText = sp.cooldownMs < 1000 ? `${(sp.cooldownMs / 1000).toFixed(2)}s` : `${(sp.cooldownMs / 1000).toFixed(1)}s`;
             const badgeText = !unlocked
               ? getSpellLockReason(sp)
-              : isBoundHere
-                ? 'Bound Here'
-                : boundElsewhere
-                  ? 'Bound'
-                  : `${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s`;
+              : isOnMain
+                ? 'On Main Button ✓'
+                : moveIdxBound !== -1
+                  ? `On Move ${moveIdxBound + 1} ✓`
+                  : isBoundHere
+                    ? 'Bound Here'
+                    : boundElsewhere
+                      ? 'Bound'
+                      : `${sp.mpCost} MP • ${cdText}`;
+            const mainClickAttr =
+              selectingMove && canSetMove
+                ? `data-bind-move-entry="${selMoveSlot}:${sp.id}"`
+                : selectingMain && canSetMain
+                  ? `data-set-basic-attack="${sp.id}"`
+                  : `data-bind-entry="${sp.id}"`;
+            const cardDisabled = !unlocked || (selectingMove && !canSetMove);
             return `
-              <button
-                type="button"
-                class="ab-palette-card${isBoundHere ? ' bound-here' : ''}${unlocked ? '' : ' locked'}"
-                data-bind-entry="${sp.id}"
-                ${unlocked ? '' : 'disabled'}
-              >
-                <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
-                <span class="ab-palette-body">
-                  <span class="ab-palette-top">
-                    <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)} ${getSpellSubTag(sp)}${getSpellKindTag(sp)}</strong>
-                    <span class="item-rarity-pill">${esc(badgeText)}</span>
+              <div class="ab-palette-card-wrap">
+                <button
+                  type="button"
+                  class="ab-palette-card${isBoundHere || isOnSelectedMove || (selectingMain && isOnMain) ? ' bound-here' : ''}${cardDisabled ? ' locked' : ''}"
+                  ${mainClickAttr}
+                  ${cardDisabled ? 'disabled' : ''}
+                >
+                  <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
+                  <span class="ab-palette-body">
+                    <span class="ab-palette-top">
+                      <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)} ${getSpellSubTag(sp)}${getSpellKindTag(sp)}</strong>
+                      <span class="item-rarity-pill">${esc(badgeText)}</span>
+                    </span>
+                    <span class="ab-palette-desc">${esc(sp.description)}</span>
                   </span>
-                  <span class="ab-palette-desc">${esc(sp.description)}</span>
-                </span>
-              </button>
+                </button>
+                ${
+                  unlocked && canSetMove
+                    ? `<button type="button" class="ab-set-main-mini${movementSlots[targetMoveIdx] === sp.id ? ' is-active' : ''}" data-bind-move-entry="${targetMoveIdx}:${sp.id}" ${movementSlots[targetMoveIdx] === sp.id ? 'disabled' : ''}>${movementSlots[targetMoveIdx] === sp.id ? `M${targetMoveIdx + 1} ✓` : `Set M${targetMoveIdx + 1}`}</button>`
+                    : unlocked && canSetMain
+                      ? `<button type="button" class="ab-set-main-mini${isOnMain ? ' is-active' : ''}" data-set-basic-attack="${sp.id}" ${isOnMain ? 'disabled' : ''}>${isOnMain ? 'Main ✓' : 'Set Main'}</button>`
+                      : ''
+                }
+              </div>
             `;
           })
           .join('');
@@ -3103,12 +3471,13 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       .map((pot) => {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
         const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
-        const isBoundHere = currentEntry === pot.id;
+        const isBoundHere = !selectingMain && !selectingMove && currentEntry === pot.id;
         return `
           <button
             type="button"
-            class="ab-palette-card ab-palette-compact${isBoundHere ? ' bound-here' : ''}"
+            class="ab-palette-card ab-palette-compact${isBoundHere ? ' bound-here' : ''}${selectingMove ? ' locked' : ''}"
             data-bind-entry="${pot.id}"
+            ${selectingMove ? 'disabled' : ''}
           >
             <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${pot.bg2}, ${pot.bg} 82%); border-color:${pot.rim}; color:${pot.fg};">${pot.iconSvg}</span>
             <span class="ab-palette-body">
@@ -3123,39 +3492,31 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
-    const nextSwapSlot = (selSlot + 1) % 3;
     container.innerHTML = `
       ${tabsHtml}
-      <div class="ab-editor-intro">
-        <p>
-          Swap your <strong>Main Attack</strong> across <strong>Starter</strong>, <strong>1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})</strong>, and <strong>2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})</strong>, or bind abilities to any 3-slot Action Bar.
-        </p>
-        <button
-          type="button"
-          id="btn-add-action-bar"
-          class="btn-secondary ab-add-bar-btn"
-          ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
-        >
-          + Add Action Bar (${bars.length}/${MAX_ACTION_BARS})
-        </button>
-      </div>
-
-      ${mainAttackBarHtml}
-
-      <div class="ab-bars-sticky">
-        <div class="ab-bars-list">${barsHtml}</div>
-      </div>
-
+      ${compactBarDockHtml}
+      ${stickyTargetBarHtml}
       <div class="ab-palette-section">
         <div class="ab-palette-header">
-          <h3 class="section-heading">Bind to Action Bar ${selBar + 1} · Slot ${selSlot + 1}</h3>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" class="btn-secondary btn-xs" id="btn-swap-action-slot" title="Swap Slot ${selSlot + 1} with Slot ${nextSwapSlot + 1}">⇄ Swap S${selSlot + 1}↔S${nextSwapSlot + 1}</button>
+          <h3 class="section-heading">
             ${
-              currentEntry
-                ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
-                : ''
+              selectingMove
+                ? `Put in Move ${selMoveSlot + 1} (Dodge / Move Skills Only)`
+                : selectingMain
+                  ? `Set Main Attack Button (Active: ${esc(activeMainName)} • ${getBasicTierLabel(equippedBasic.jobTier)})`
+                  : `Put in Bar ${selBar + 1} · Slot ${selSlot + 1}`
             }
+          </h3>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input
+              type="text"
+              class="ab-bar-name-input"
+              data-bar-name="${selBar}"
+              maxlength="12"
+              placeholder="Name Bar ${selBar + 1}..."
+              value="${esc(customSelName)}"
+              aria-label="Label for Action Bar ${selBar + 1}"
+            />
           </div>
         </div>
         ${desktopJobSectionsHtml}
@@ -3163,7 +3524,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           <div class="ab-job-section-head" style="border-left-color:#f5b041;">
             <div>
               <strong style="color:#f5b041">Consumables</strong>
-              <span class="ab-job-section-sub">Optional Action Bar Bind</span>
+              <span class="ab-job-section-sub">Optional Bar Bind</span>
             </div>
           </div>
           <div class="ab-palette-grid">${potionCardsHtml}</div>
@@ -3174,22 +3535,78 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelectorAll<HTMLButtonElement>('[data-abilities-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      modalUiState.confirmDeleteBarIdx = null;
       dismissEquipTooltip('spells');
       const next = btn.dataset.abilitiesTab as AbilitiesTabMode;
       if (next) ctx.onSetAbilitiesTab(next);
     });
   });
 
+  container.querySelectorAll<HTMLButtonElement>('[data-select-bar-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.selectBarTab!);
+      modalUiState.selectingMainAttackSlot = false;
+      modalUiState.confirmDeleteBarIdx = null;
+      ctx.onSelectActionSlot(idx, selSlot);
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('[data-select-main-slot]')?.addEventListener('click', () => {
+    modalUiState.selectingMainAttackSlot = true;
+    modalUiState.confirmDeleteBarIdx = null;
+    ctx.onSelectMovementSlot?.(null);
+    dismissEquipTooltip('spells');
+    renderSpells(container, ctx);
+  });
+
   container.querySelectorAll<HTMLButtonElement>('[data-select-slot]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      modalUiState.selectingMainAttackSlot = false;
+      modalUiState.confirmDeleteBarIdx = null;
       const [b, s] = btn.dataset.selectSlot!.split(':').map(Number);
       ctx.onSelectActionSlot(b, s);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-select-move-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.selectingMainAttackSlot = false;
+      modalUiState.confirmDeleteBarIdx = null;
+      dismissEquipTooltip('spells');
+      const mIdx = Number(btn.dataset.selectMoveSlot) === 1 ? 1 : 0;
+      ctx.onSelectMovementSlot?.(mIdx);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-clear-move-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.confirmDeleteBarIdx = null;
+      const mIdx = Number(btn.dataset.clearMoveSlot) === 1 ? 1 : 0;
+      const nextMove: [string, string] = [movementSlots[0], movementSlots[1]];
+      nextMove[mIdx] = '';
+      ctx.send({ type: 'set_movement_slots', movementSlots: nextMove });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bind-move-entry]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.confirmDeleteBarIdx = null;
+      const raw = btn.dataset.bindMoveEntry ?? '';
+      const [idxStr, spellId] = raw.split(':');
+      const mIdx = Number(idxStr) === 1 ? 1 : 0;
+      if (spellId) {
+        const nextMove: [string, string] = [movementSlots[0], movementSlots[1]];
+        nextMove[mIdx] = spellId;
+        ctx.send({ type: 'set_movement_slots', movementSlots: nextMove });
+      }
     });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-activate-bar]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.activateBar!);
+      modalUiState.selectingMainAttackSlot = false;
+      modalUiState.confirmDeleteBarIdx = null;
       ctx.onSelectActionSlot(idx, 0);
       ctx.send({ type: 'set_active_action_bar', index: idx });
     });
@@ -3197,26 +3614,29 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#btn-add-action-bar')?.addEventListener('click', () => {
     if (bars.length >= MAX_ACTION_BARS) return;
+    modalUiState.selectingMainAttackSlot = false;
+    modalUiState.confirmDeleteBarIdx = null;
     const nextBars = [...bars.map((b) => [...b]), ['', '', '']];
     const newBarIdx = nextBars.length - 1;
     ctx.onSelectActionSlot(newBarIdx, 0);
     ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: activeBarIdx });
   });
 
-  container.querySelector<HTMLButtonElement>('#btn-swap-action-slot')?.addEventListener('click', () => {
-    const nextSlot = (selSlot + 1) % 3;
-    const nextBars = bars.map((b) => [...b]);
-    const tmp = nextBars[selBar][selSlot];
-    nextBars[selBar][selSlot] = nextBars[selBar][nextSlot];
-    nextBars[selBar][nextSlot] = tmp;
-    ctx.onSelectActionSlot(selBar, nextSlot);
-    ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: activeBarIdx });
+  container.querySelector<HTMLButtonElement>('#btn-scroll-bars-top')?.addEventListener('click', () => {
+    const scroller = container.closest<HTMLElement>('.rpg-window-scroll') ?? container;
+    scroller.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-remove-bar]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (bars.length <= 1) return;
       const rmIdx = Number(btn.dataset.removeBar!);
+      if (modalUiState.confirmDeleteBarIdx !== rmIdx) {
+        modalUiState.confirmDeleteBarIdx = rmIdx;
+        renderSpells(container, ctx);
+        return;
+      }
+      modalUiState.confirmDeleteBarIdx = null;
       const nextBars = bars.map((b) => [...b]).filter((_, idx) => idx !== rmIdx);
       const nextActive = Math.min(activeBarIdx, nextBars.length - 1);
       ctx.onSelectActionSlot(Math.min(selBar, nextBars.length - 1), selSlot);
@@ -3226,6 +3646,9 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelectorAll<HTMLButtonElement>('[data-bind-entry]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      modalUiState.selectingMainAttackSlot = false;
+      modalUiState.confirmDeleteBarIdx = null;
+      ctx.onSelectMovementSlot?.(null);
       const entryId = btn.dataset.bindEntry ?? '';
       const nextBars = bars.map((b) => [...b]);
       nextBars[selBar][selSlot] = entryId;
@@ -4636,10 +5059,17 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       .join('');
 
     const isPinned = player.pinnedQuestId === q.id;
-    const pinBtnHtml =
-      status === 'in_progress'
-        ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}">${isPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Pinned ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Pin to HUD`}</button>`
-        : '';
+    const canPin = status === 'in_progress' || (status === 'not_started' && q.storyLine === 'main');
+    const pinBtnHtml = canPin
+      ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}">${isPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Pinned ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Track on HUD`}</button>`
+      : '';
+
+    const detailKindTag =
+      q.storyLine === 'main'
+        ? `<span class="quest-story-tag">MAIN · ${esc(q.chapterLabel ?? 'STORY')}</span>`
+        : q.isGrindHunt
+          ? `<span class="quest-hunt-tag">HUNT BOUNTY</span>`
+          : '';
 
     container.innerHTML = `
       <div class="quest-detail-nav">
@@ -4652,7 +5082,10 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
       <div class="quest-detail-header status-${status}">
         <div class="quest-detail-title-row">
-          <h3 class="quest-title-${status}">${esc(q.name)}</h3>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            ${detailKindTag}
+            <h3 class="quest-title-${status}">${esc(q.name)}</h3>
+          </div>
           <span class="quest-status-badge status-${status}">${statusLabel}</span>
         </div>
         <div class="quest-meta-line">
@@ -4693,11 +5126,21 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     return;
   }
 
-  // Quest List View (OSRS Red = Unstarted, Yellow = In Progress, Green = Completed)
+  // Quest List View (Main Story Pathway Banner + OSRS Red/Yellow/Green Status Colors)
   const searchLower = ctx.questSearch.trim().toLowerCase();
+  const mainStoryQuests = QUEST_LIST.filter((q) => q.storyLine === 'main');
+  const mainCompleted = mainStoryQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
+  const sideQuestCount = QUEST_LIST.length - mainStoryQuests.length;
+
   const filtered = QUEST_LIST.filter((q) => {
     const st = getQuestStatus(player, q.id);
-    if (ctx.questFilter !== 'all' && st !== ctx.questFilter) return false;
+    if (ctx.questFilter === 'main') {
+      if (q.storyLine !== 'main') return false;
+    } else if (ctx.questFilter === 'side') {
+      if (q.storyLine === 'main') return false;
+    } else if (ctx.questFilter !== 'all' && st !== ctx.questFilter) {
+      return false;
+    }
     if (!searchLower) return true;
     return (
       q.name.toLowerCase().includes(searchLower) ||
@@ -4711,10 +5154,52 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
   const unstartedCount = QUEST_LIST.length - qp.completedCount - qp.inProgressCount;
   const filters: Array<{ id: QuestFilterMode; label: string; dotClass?: string }> = [
     { id: 'all', label: `All (${QUEST_LIST.length})` },
-    { id: 'not_started', label: `Unstarted (${unstartedCount})`, dotClass: 'dot-red' },
-    { id: 'in_progress', label: `In Progress (${qp.inProgressCount})`, dotClass: 'dot-yellow' },
-    { id: 'completed', label: `Completed (${qp.completedCount})`, dotClass: 'dot-green' }
+    { id: 'main', label: `Main Story (${mainCompleted}/${mainStoryQuests.length})`, dotClass: 'dot-gold' },
+    { id: 'side', label: `Side & Hunts (${sideQuestCount})`, dotClass: 'dot-hunt' },
+    { id: 'in_progress', label: `Active (${qp.inProgressCount})`, dotClass: 'dot-yellow' },
+    { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
+    { id: 'completed', label: `Done (${qp.completedCount})`, dotClass: 'dot-green' }
   ];
+
+  // Next Main Story Pathway Banner Card
+  const nextStory = getNextMainStoryQuest(player);
+  let mainStoryBannerHtml = '';
+  if (nextStory) {
+    const mRec = getQuestProgress(player, nextStory.id);
+    const mStage = mRec.status === 'in_progress' ? nextStory.stages[mRec.stage] : null;
+    const mCounts = mStage ? getStageProgressCounts(player, nextStory, mRec.stage) : null;
+    const mReq = checkQuestRequirements(player, nextStory);
+    const mPinned = player.pinnedQuestId === nextStory.id;
+
+    let mStepLine = '';
+    if (mRec.status === 'in_progress' && mStage) {
+      mStepLine = `➤ ${mStage.objectiveLabel}${mCounts ? ` (${mCounts.current}/${mCounts.target})` : ''}`;
+    } else if (mReq.met) {
+      mStepLine = `Speak to ${nextStory.startNpcName} • ${nextStory.startLocationHint}`;
+    } else {
+      const unmet = mReq.checks
+        .filter((c) => !c.met)
+        .map((c) => c.label)
+        .join(', ');
+      mStepLine = `Unlock at ${unmet} • Starts at ${nextStory.startNpcName}`;
+    }
+
+    mainStoryBannerHtml = `
+      <div class="quest-msq-banner${mRec.status === 'in_progress' ? ' is-active' : ''}">
+        <div class="quest-msq-head">
+          <span class="quest-story-tag">MAIN STORY · ${esc(nextStory.chapterLabel ?? 'CAMPAIGN')}</span>
+          <span class="quest-msq-prog">${mainCompleted}/${mainStoryQuests.length} Chapters</span>
+        </div>
+        <div class="quest-msq-title">${esc(nextStory.name)}</div>
+        <div class="quest-msq-step">${esc(mStepLine)}</div>
+        <div class="quest-msq-actions">
+          <button type="button" class="btn-primary btn-xs" data-quest-id="${nextStory.id}">Open Journal</button>
+          <button type="button" class="btn-secondary btn-xs btn-quest-pin${mPinned ? ' is-pinned' : ''}" data-pin-quest="${nextStory.id}">
+            ${mPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Tracked ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Track`}
+          </button>
+        </div>
+      </div>`;
+  }
 
   const rowsHtml =
     filtered.length > 0
@@ -4725,7 +5210,8 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
             const reqCheck = checkQuestRequirements(player, q);
             const activeStage = st === 'in_progress' ? q.stages[rec.stage] : null;
             const counts = activeStage ? getStageProgressCounts(player, q, rec.stage) : null;
-            const isPinned = st === 'in_progress' && player.pinnedQuestId === q.id;
+            const canRowPin = st === 'in_progress' || (st === 'not_started' && q.storyLine === 'main');
+            const isPinned = canRowPin && player.pinnedQuestId === q.id;
 
             let subLineHtml = '';
             if (st === 'in_progress' && activeStage) {
@@ -4744,19 +5230,26 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
               subLineHtml = `Speak to ${esc(q.startNpcName)} • ${esc(q.startLocationHint)}`;
             }
 
-            const rowPinBtn =
-              st === 'in_progress'
-                ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin from HUD' : 'Pin to HUD'}">${pixelIconHtml('pin', 'px-icon-xs')}</button>`
-                : '';
+            const rowPinBtn = canRowPin
+              ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin from HUD' : 'Track on HUD'}">${pixelIconHtml('pin', 'px-icon-xs')}</button>`
+              : '';
+
+            const kindBadge =
+              q.storyLine === 'main'
+                ? `<span class="quest-story-tag">MAIN · ${esc(q.chapterLabel ?? 'MSQ')}</span>`
+                : q.isGrindHunt
+                  ? `<span class="quest-hunt-tag">HUNT</span>`
+                  : '';
 
             return `
               <div class="quest-row-wrap">
-                <button type="button" class="quest-row status-${st}" data-quest-id="${q.id}">
+                <button type="button" class="quest-row status-${st}${q.storyLine === 'main' ? ' is-main-story' : ''}" data-quest-id="${q.id}">
                   <span class="quest-status-dot status-${st}" aria-hidden="true"></span>
                   <div class="quest-row-body">
                     <div class="quest-row-top">
                       <span class="quest-row-name quest-title-${st}">${esc(q.name)}</span>
                       <span class="quest-row-badges">
+                        ${kindBadge}
                         <span class="quest-diff-tag">${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
                         <span class="quest-qp-tag">${q.questPoints} QP</span>
                       </span>
@@ -4773,11 +5266,12 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
   container.innerHTML = `
     ${questsTabBarHtml}
+    ${mainStoryBannerHtml}
     <div class="quest-overview-card">
       <div class="quest-overview-top">
         <div>
           <strong class="quest-overview-title">Quest Points: <span>${qp.earned} / ${qp.total}</span></strong>
-          <div class="quest-overview-sub">Completed ${qp.completedCount} of ${qp.totalCount} Quests (${pct}%) • Red = Unstarted • Yellow = In Progress • Green = Complete</div>
+          <div class="quest-overview-sub">Completed ${qp.completedCount} of ${qp.totalCount} Quests (${pct}%) • Red = Open • Yellow = Active • Green = Done</div>
         </div>
       </div>
       <div class="skill-xp-track">
@@ -4888,9 +5382,11 @@ function renderDialogue(container: HTMLElement, ctx: ModalContext): void {
         | 'accept_quest'
         | 'advance_quest'
         | 'open_service'
+        | 'chat'
         | 'tutorial_complete'
         | 'tutorial_skip'
         | 'close';
+      if (action === 'chat') return;
       const questId = btn.dataset.dlgQuest || undefined;
       ctx.onQuestDialogueAction(dlg.npc.id, action, questId);
     });
@@ -4982,12 +5478,155 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     `;
   }).join('');
 
+  const prog = getCharacterProgressionSummary(player);
+  const focusTier = prog.nextGearTier ?? prog.currentGearTier;
+  const allSets = getAllGearSetsSorted();
+  const equippedCountBySet = new Map<string, number>();
+  for (const s of stats.activeSets) {
+    equippedCountBySet.set(s.id, s.equippedCount);
+  }
+
+  const activeTab = modalUiState.gearBrowserTab;
+  const activeFilter = modalUiState.gearSetsFilter;
+
+  const filteredSets = allSets.filter((s) => {
+    if (activeFilter === 'all') return true;
+    if (activeFilter === 'combat') return s.category === 'combat';
+    if (activeFilter === 'skilling') return s.category === 'skilling';
+    if (activeFilter === 'monsters') return s.sourcePillar === 'monsters';
+    if (activeFilter === 'boss_pq') return s.sourcePillar === 'pq_dungeon' || s.sourcePillar === 'boss_raid';
+    if (activeFilter === 'crafting') return s.sourcePillar === 'crafting';
+    return true;
+  });
+
+  const diffLegendHtml = (['accessible', 'contested', 'challenge', 'masterwork'] as const)
+    .map((dKey) => {
+      const m = GEAR_DIFFICULTY_META[dKey];
+      return `<span class="gear-diff-pill" style="border-color:${m.color}66; color:${m.color};">${esc(m.shortLabel)} ${m.powerMultiplier.toFixed(2).replace(/\.00$/, '')}×</span>`;
+    })
+    .join('');
+
+  const filterDefs: Array<{ id: typeof activeFilter; label: string }> = [
+    { id: 'all', label: `All (${allSets.length})` },
+    { id: 'combat', label: 'Combat' },
+    { id: 'skilling', label: 'Skilling' },
+    { id: 'monsters', label: 'Monsters' },
+    { id: 'boss_pq', label: 'Boss / PQ' },
+    { id: 'crafting', label: 'Crafting' }
+  ];
+
+  const setsBrowserHtml = `
+    <div class="gear-diff-legend">${diffLegendHtml}</div>
+    <div class="gear-filter-row">
+      ${filterDefs
+        .map(
+          (f) =>
+            `<button type="button" class="gear-filter-pill${activeFilter === f.id ? ' is-active' : ''}" data-gear-set-filter="${f.id}">${esc(f.label)}</button>`
+        )
+        .join('')}
+    </div>
+    <div class="gear-sets-list">
+      ${filteredSets
+        .map((s) => {
+          const diffMeta = GEAR_DIFFICULTY_META[s.difficulty];
+          const srcMeta = GEAR_SOURCE_PILLAR_META[s.sourcePillar];
+          const eqCount = equippedCountBySet.get(s.id) ?? 0;
+          const bonusLines = s.tiers
+            .map((t) => `<div class="gear-set-bonus-line"><strong>${t.pieces}pc</strong>${esc(t.label)}</div>`)
+            .join('');
+          return `
+            <div class="gear-set-card${eqCount > 0 ? ' is-equipped' : ''}">
+              <div class="gear-set-card-head">
+                <div class="gear-set-card-left">
+                  <span class="gear-set-lv" style="color:${s.color}; border-color:${s.color}66;">Lv.${s.reqLevel}</span>
+                  <span class="gear-set-name" style="color:${s.color};">${esc(s.name)}</span>
+                </div>
+                <div class="gear-set-badges">
+                  ${eqCount > 0 ? `<span class="gear-set-badge" style="color:#4ade80; border-color:#4ade8077;">Equipped ${eqCount}/${s.pieceIds.length}</span>` : `<span class="gear-set-badge">${s.pieceIds.length}pc</span>`}
+                  <span class="gear-set-badge" style="color:${diffMeta.color}; border-color:${diffMeta.color}66;">${esc(diffMeta.shortLabel)}</span>
+                  <span class="gear-set-badge" style="color:${srcMeta.color}; border-color:${srcMeta.color}55;">${esc(srcMeta.shortLabel)}</span>
+                </div>
+              </div>
+              <div class="gear-set-role">${esc(s.roleTag)}</div>
+              <div class="gear-set-bonuses">${bonusLines}</div>
+              <div class="gear-set-source">Where: ${esc(s.howToObtain)}</div>
+            </div>`;
+        })
+        .join('')}
+    </div>
+  `;
+
+  const sourcePillarsHtml = (['monsters', 'pq_dungeon', 'boss_raid', 'crafting'] as const)
+    .map((pKey) => {
+      const meta = GEAR_SOURCE_PILLAR_META[pKey];
+      return `
+        <div class="gear-source-chip" style="border-color:${meta.color}44;">
+          <strong style="color:${meta.color};">${esc(meta.shortLabel)}</strong>
+          <span>${esc(focusTier.sources[pKey])}</span>
+        </div>`;
+    })
+    .join('');
+
+  const bandsBrowserHtml = `
+    <div class="gear-ladder-summary">
+      <div class="gear-ladder-box">
+        <span class="gear-ladder-box-kicker">Current Power Band · ${esc(prog.currentGearTier.levelRangeLabel)}</span>
+        <span class="gear-ladder-box-name" style="color:${prog.currentGearTier.accentColor};">${esc(prog.currentGearTier.name)}</span>
+        <span class="gear-ladder-box-meta">Era ${prog.currentGearTier.era} · ${getGearSetsForBand(prog.currentGearTier.tier).length} Live Sets</span>
+      </div>
+      ${
+        prog.nextGearTier
+          ? `<div class="gear-ladder-box is-next">
+               <span class="gear-ladder-box-kicker">Next Reference Band · ${esc(prog.nextGearTier.levelRangeLabel)}</span>
+               <span class="gear-ladder-box-name" style="color:${prog.nextGearTier.accentColor};">${esc(prog.nextGearTier.name)}</span>
+               <span class="gear-ladder-box-meta">Era ${prog.nextGearTier.era} · ${esc(prog.nextGearTier.regionName)}</span>
+             </div>`
+          : `<div class="gear-ladder-box is-next">
+               <span class="gear-ladder-box-kicker">Mythic Cap Reached!</span>
+               <span class="gear-ladder-box-name" style="color:#f472b6;">Lv.200 Eternium Pinnacle</span>
+               <span class="gear-ladder-box-meta">Max Combat Tier across all 10 Eras</span>
+             </div>`
+      }
+    </div>
+    <div class="gear-source-caption">Reference Sources for ${esc(focusTier.levelRangeLabel)} (${esc(focusTier.regionName)})</div>
+    <div class="gear-source-grid">${sourcePillarsHtml}</div>
+    <div class="gear-ladder-all">
+      ${GEAR_TIER_BANDS.map((band) => {
+        const isCur = band.tier === prog.currentGearTier.tier;
+        const isNext = prog.nextGearTier?.tier === band.tier;
+        const liveCount = getGearSetsForBand(band.tier).length;
+        return `
+          <div class="gear-ladder-row${isCur ? ' is-current' : isNext ? ' is-next' : ''}">
+            <div class="gear-ladder-row-left">
+              <span class="gear-ladder-lv" style="color:${band.accentColor}; border-color:${band.accentColor}66;">${esc(band.levelRangeLabel)}</span>
+              <div style="min-width:0;">
+                <div class="gear-ladder-row-title">${esc(band.name)}${isCur ? ' (Current)' : isNext ? ' (Next)' : ''}</div>
+                <div class="gear-ladder-row-sub">Era ${band.era} · ${esc(band.regionName)} · ${esc(band.materialTheme)}</div>
+              </div>
+            </div>
+            <span class="gear-ladder-status ${liveCount > 0 || band.status === 'playable' ? 'is-live' : 'is-planned'}">${liveCount > 0 ? `${liveCount} Set${liveCount === 1 ? '' : 's'}` : band.status === 'playable' ? 'Live' : 'Era ' + band.era}</span>
+          </div>`;
+      }).join('')}
+    </div>
+  `;
+
+  const extraPerkChips = [
+    stats.damageReductionPct > 0 ? `<span class="hp-bd-chip">Dmg Red <strong>-${Math.round(stats.damageReductionPct * 100)}%</strong></span>` : '',
+    stats.passiveHpRegen > 0 ? `<span class="hp-bd-chip">HP Regen <strong>+${stats.passiveHpRegen}/t</strong></span>` : '',
+    stats.lifeLeechOnCrit > 0 ? `<span class="hp-bd-chip">Crit Leech <strong>${Math.round(stats.lifeLeechOnCrit * 100)}%</strong></span>` : '',
+    stats.aoeRadiusBonus > 0 ? `<span class="hp-bd-chip">AoE Radius <strong>+${stats.aoeRadiusBonus}t</strong></span>` : '',
+    stats.healPowerPct > 0 ? `<span class="hp-bd-chip">Heal Power <strong>+${Math.round(stats.healPowerPct * 100)}%</strong></span>` : '',
+    stats.shieldPowerPct > 0 ? `<span class="hp-bd-chip">Shield Power <strong>+${Math.round(stats.shieldPowerPct * 100)}%</strong></span>` : ''
+  ]
+    .filter(Boolean)
+    .join('');
+
   container.innerHTML = `
     <div class="talents-body">
       <div class="talents-banner">
         <div>
           <div class="talents-banner-title">Available Stat Points: <strong style="color:var(--gold-bright)">${unspentAp}</strong></div>
-          <div class="talents-banner-sub">+5 Stat Points every level-up • High-tier gear (Lv.5+) checks core stats</div>
+          <div class="talents-prog-line">Combat Lv.${prog.combatLevel}/${prog.maxCombatLevel} • <span style="color:${prog.era.color}; font-weight:700;">Era ${prog.era.era} (${esc(prog.era.name)})</span> • Total Skill Lv.${prog.totalLevel}/${prog.maxTotalLevel}</div>
         </div>
         <div class="talents-banner-actions">
           <button type="button" class="btn-primary btn-xs" id="btn-auto-ap" ${unspentAp <= 0 ? 'disabled' : ''}>Auto-Assign (${unspentAp})</button>
@@ -5007,8 +5646,31 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
           <div class="stat-box"><span>CRIT DMG</span><strong>${Math.round(stats.critDamageMultiplier * 100)}%</strong></div>
           <div class="stat-box"><span>RANGE</span><strong>${stats.attackRange}t</strong></div>
           <div class="stat-box"><span>CDR</span><strong>${Math.round((1 - stats.cooldownMultiplier) * 100)}%</strong></div>
-          <div class="stat-box"><span>MAX HP / MP</span><strong>${stats.maxHp} / ${stats.maxMp}</strong></div>
+          <div class="stat-box"><span>MAX HP / MP</span><strong>${stats.maxHp + Math.max(0, Math.round(player.shieldHp ?? 0))} / ${stats.maxMp}</strong></div>
         </div>
+        <div class="hp-breakdown-strip">
+          <span class="hp-bd-label">HP Breakdown</span>
+          <span class="hp-bd-chip">Base &amp; Lv <strong>${stats.hpBreakdown.base}</strong></span>
+          ${stats.hpBreakdown.gear > 0 ? `<span class="hp-bd-chip">Gear <strong>+${stats.hpBreakdown.gear}</strong></span>` : ''}
+          ${stats.hpBreakdown.stats > 0 ? `<span class="hp-bd-chip">Stats <strong>+${stats.hpBreakdown.stats}</strong></span>` : ''}
+          ${stats.hpBreakdown.skills > 0 ? `<span class="hp-bd-chip">Abilities <strong>+${stats.hpBreakdown.skills}</strong></span>` : ''}
+          ${Math.max(0, Math.round(player.shieldHp ?? 0)) > 0 ? `<span class="hp-bd-chip is-shield">Active Shield <strong>+${Math.round(player.shieldHp)}</strong></span>` : ''}
+          ${extraPerkChips}
+        </div>
+      </div>
+
+      <div class="gear-ladder-card">
+        <div class="gear-ladder-head">
+          <div>
+            <div class="gear-ladder-title">Gear Sets &amp; Power Scaling (Lv.1 → 200)</div>
+            <div class="gear-ladder-sub">Sets span varying levels &amp; playstyles — harder crafts &amp; bosses punch above their level</div>
+          </div>
+          <div class="gear-browser-tabs">
+            <button type="button" class="gear-browser-tab${activeTab === 'sets' ? ' is-active' : ''}" data-gear-browser-tab="sets">Live Sets (${allSets.length})</button>
+            <button type="button" class="gear-browser-tab${activeTab === 'bands' ? ' is-active' : ''}" data-gear-browser-tab="bands">Lv.1–200 Bands</button>
+          </div>
+        </div>
+        ${activeTab === 'sets' ? setsBrowserHtml : bandsBrowserHtml}
       </div>
     </div>
   `;
@@ -5027,6 +5689,24 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#btn-use-ap-reset')?.addEventListener('click', () => {
     if (apScroll) ctx.send({ type: 'use_item', itemId: apScroll.id });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-gear-browser-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.gearBrowserTab as 'sets' | 'bands' | undefined;
+      if (!next || modalUiState.gearBrowserTab === next) return;
+      modalUiState.gearBrowserTab = next;
+      renderTalents(container, ctx);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-gear-set-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.gearSetFilter as typeof modalUiState.gearSetsFilter | undefined;
+      if (!next || modalUiState.gearSetsFilter === next) return;
+      modalUiState.gearSetsFilter = next;
+      renderTalents(container, ctx);
+    });
   });
 }
 
@@ -5523,6 +6203,9 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
 
   const selCount = selectedVaultWithdrawIds.size;
   const fees = SHARED_VAULT_TRANSFER_FEE_BY_RARITY;
+  const rawBagMats = player.inventory.reduce((sum, i) => (i.kind === 'material' && !i.locked ? sum + i.quantity : sum), 0);
+  const rawPouchMats = getResourcePouchTotalUsed(player.resourcePouches);
+  const totalDepositRawCount = rawBagMats + rawPouchMats;
 
   container.innerHTML = `
     ${vaultModeTabsHtml}
@@ -5537,7 +6220,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
              <div style="margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;">
                <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks &amp; sort Vault by category and class">⇅ Sort</button>
                <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
-               <button type="button" class="btn-secondary btn-xs" id="btn-bank-deposit-resources" title="Deposit all unlocked gathering materials">Deposit Mats</button>
+               <button type="button" class="${totalDepositRawCount > 0 ? 'btn-primary bank-btn-emerald' : 'btn-secondary'} btn-xs" id="btn-bank-deposit-resources" ${totalDepositRawCount === 0 ? 'disabled' : ''} title="Deposit all raw resources from Skill Pouches &amp; Backpack into Bank Vault">Deposit Raw${totalDepositRawCount > 0 ? ` (${totalDepositRawCount})` : ''}</button>
              </div>
            </div>`
     }

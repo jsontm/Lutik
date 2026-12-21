@@ -1,5 +1,16 @@
-import { getPlayerJobTier } from './skillTree.js';
-import type { BasicAttackDef, ClassId, JobTier, PlayerState, SpellDef, SubClassId } from './types.js';
+import { ITEM_TEMPLATES } from './items.js';
+import { getPlayerJobTier, hasMutator } from './skillTree.js';
+import type {
+  BasicAttackDef,
+  ClassId,
+  JobTier,
+  PlayerState,
+  SpellDef,
+  SpellHitShape,
+  SpellWeaponRequirement,
+  SubClassId,
+  WeaponArchetype
+} from './types.js';
 
 export const SPELLS: Record<string, SpellDef> = {
   // ==================== STARTER (BEGINNER • Lv.1+) ====================
@@ -66,11 +77,13 @@ export const SPELLS: Record<string, SpellDef> = {
     unlockLevel: 4,
     mpCost: 12,
     cooldownMs: 5600,
-    range: 2.0,
-    aoeRadius: 1.9,
+    range: 2.4,
+    aoeRadius: 2.4,
+    hitShape: 'cone',
+    coneAngleDeg: 105,
     powerMultiplier: 1.35,
     kind: 'aimed_aoe',
-    description: 'Beginner skill: Swings wildly in a small forward arc (135% power) to knock back nearby monsters.',
+    description: 'Beginner skill: Swings wildly in a 105° frontal cone (135% power) to knock back enemies in front of you.',
     color: '#f5d08a',
     icon: 'cleave'
   },
@@ -102,17 +115,17 @@ export const SPELLS: Record<string, SpellDef> = {
     unlockLevel: 10,
     mpCost: 10,
     cooldownMs: 3000,
-    range: 4.2,
+    range: 5.8,
     aoeRadius: 0,
+    hitShape: 'line',
+    lineWidth: 1.15,
     powerMultiplier: 1.85,
-    kind: 'skillshot',
-    description: 'Slashes an aimed golden sword wave in the direction you face (185% power) and grants a brief ward.',
+    kind: 'aimed_aoe',
+    description: 'Fires an instant piercing golden spear-beam in a narrow straight corridor (185% power) and grants a brief ward.',
     color: '#f2b84b',
     icon: 'sword',
     shieldAmount: 22,
-    projectileStyle: 'wave',
-    projectileSpeed: 12.5,
-    projectileRadius: 0.62
+    pierce: true
   },
   knight_sanctuary_mend: {
     id: 'knight_sanctuary_mend',
@@ -167,11 +180,13 @@ export const SPELLS: Record<string, SpellDef> = {
     unlockLevel: 14,
     mpCost: 18,
     cooldownMs: 5200,
-    range: 2.5,
-    aoeRadius: 2.4,
+    range: 2.9,
+    aoeRadius: 2.9,
+    hitShape: 'cone',
+    coneAngleDeg: 135,
     powerMultiplier: 1.6,
     kind: 'aimed_aoe',
-    description: 'Sweeps a wide golden forward arc in the direction you face, hitting all foes caught inside.',
+    description: 'Sweeps a wide 135° frontal golden cone strictly in front of you, cleaving all foes caught inside.',
     color: '#ffcf66',
     icon: 'cleave'
   },
@@ -231,6 +246,49 @@ export const SPELLS: Record<string, SpellDef> = {
       critBonus: 8
     }
   },
+  knight_lance_flurry: {
+    id: 'knight_lance_flurry',
+    classId: 'knight',
+    jobTier: 1,
+    name: 'Flurry',
+    unlockLevel: 12,
+    mpCost: 0,
+    cooldownMs: 360,
+    range: 2.9,
+    aoeRadius: 0,
+    hitShape: 'line',
+    lineWidth: 0.95,
+    powerMultiplier: 0.92,
+    critBonus: 8,
+    kind: 'aimed_aoe',
+    isSpammable: true,
+    description:
+      'Spammable (0 MP): Rapid piercing spear-jabs in a narrow straight line (92% ATK, +8% Crit) that keep foes pushed back. Can replace your Main Attack!',
+    color: '#93c5fd',
+    icon: 'sword',
+    pierce: true
+  },
+  knight_crushing_breaker: {
+    id: 'knight_crushing_breaker',
+    classId: 'knight',
+    jobTier: 1,
+    name: 'Breaker',
+    unlockLevel: 15,
+    mpCost: 4,
+    cooldownMs: 640,
+    range: 2.7,
+    aoeRadius: 2.7,
+    hitShape: 'cone',
+    coneAngleDeg: 105,
+    powerMultiplier: 1.55,
+    critBonus: 14,
+    kind: 'aimed_aoe',
+    isSpammable: true,
+    description:
+      'Spammable (4 MP): Heavy overhead ground-shattering slam in a 105° frontal cone (155% ATK, +14% Crit) that staggers foes. Can replace your Main Attack!',
+    color: '#fb923c',
+    icon: 'cleave'
+  },
   // Knight 2nd Job Exclusives (Paladin & Berserker • Lv.30+)
   paladin_holy_smite: {
     id: 'paladin_holy_smite',
@@ -242,10 +300,12 @@ export const SPELLS: Record<string, SpellDef> = {
     mpCost: 24,
     cooldownMs: 6500,
     range: 3.4,
-    aoeRadius: 2.6,
+    aoeRadius: 3.1,
+    hitShape: 'cross',
+    crossArmWidth: 1.35,
     powerMultiplier: 2.2,
     kind: 'aimed_aoe',
-    description: '[Paladin] Calls a pillar of sacred light for 220% ATK AoE damage and heals nearby party allies.',
+    description: '[Paladin] Calls heaven’s burning Cathedral Cross (+) for 220% ATK along all four arms and heals nearby allies.',
     color: '#fef08a',
     icon: 'cross',
     healAmount: 45
@@ -264,7 +324,7 @@ export const SPELLS: Record<string, SpellDef> = {
     powerMultiplier: 0,
     kind: 'aura_circle',
     description:
-      '[Paladin] Creates a radiant 14s Sanctuary Circle (3.4t). Party allies inside gain +30 DEF, 30% Damage Reduction & +14 HP/2s.',
+      '[Paladin] Raises an 8-sided Cathedral Octagon Sanctuary (14s, 3.4t). Party allies inside gain +30 DEF, 30% DR & +14 HP/2s.',
     color: '#fde047',
     icon: 'shield_circle',
     shieldAmount: 65,
@@ -338,11 +398,12 @@ export const SPELLS: Record<string, SpellDef> = {
     unlockLevel: 30,
     mpCost: 24,
     cooldownMs: 5800,
-    range: 2.2,
-    aoeRadius: 2.8,
+    range: 0,
+    aoeRadius: 2.9,
+    hitShape: 'circle',
     powerMultiplier: 2.35,
-    kind: 'aimed_aoe',
-    description: '[Berserker] Tears through all foes around your slash path in a 235% ATK crimson cyclone.',
+    kind: 'aoe',
+    description: '[Berserker] Spins a full 360° crimson sawblade cyclone centered around yourself for 235% ATK.',
     color: '#f87171',
     icon: 'cleave',
     critBonus: 15
@@ -356,19 +417,17 @@ export const SPELLS: Record<string, SpellDef> = {
     unlockLevel: 34,
     mpCost: 20,
     cooldownMs: 4800,
-    range: 4.8,
-    aoeRadius: 0,
+    range: 4.5,
+    aoeRadius: 4.5,
+    hitShape: 'wedge',
+    coneAngleDeg: 76,
     powerMultiplier: 2.3,
-    kind: 'skillshot',
+    kind: 'aimed_aoe',
     description:
-      '[Berserker] Cleaves a piercing crimson wave (230% ATK) that inflicts deep Bleed for 6s — combos with Fire & Arrow bursts!',
+      '[Berserker] Splits the earth in a jagged 76° crimson V-fissure wedge (230% ATK) that inflicts deep Bleed for 6s!',
     color: '#dc2626',
     icon: 'sword',
-    critBonus: 18,
-    projectileStyle: 'wave',
-    projectileSpeed: 13.8,
-    projectileRadius: 0.64,
-    pierce: true
+    critBonus: 18
   },
 
   // ==================== WIZARD (1ST JOB • Lv.10+) ====================
@@ -993,12 +1052,33 @@ export function isAimableAttackSpell(spell: SpellDef | undefined | null): boolea
 }
 
 /**
- * Returns true for directional movement/dodge abilities (Arcane Blink, Dodge Roll)
- * that can be drag-aimed in any 360-degree direction independent of movement stick.
+ * Returns true for directional movement/dodge abilities (Step, Roll, Arcane Blink)
+ * that can be drag-aimed in any 360-degree direction with variable pull distance.
  */
 export function isAimableMovementSpell(spell: SpellDef | undefined | null): boolean {
   if (!spell) return false;
   return spell.kind === 'blink' || spell.kind === 'dodge_roll';
+}
+
+/**
+ * Returns true strictly for movement abilities (Step, Roll, Arcane Blink)
+ * eligible for the dedicated right-side Movement Slots (never swapped on bar cycle).
+ */
+export function isMovementSlotSpell(spell: SpellDef | undefined | null): boolean {
+  if (!spell) return false;
+  return spell.kind === 'dodge_roll' || spell.kind === 'blink';
+}
+
+/** Minimum pull-to-aim distance ratio for movement abilities (32% = crisp micro-hop). */
+export const MOVEMENT_PULL_MIN_RATIO = 0.32;
+
+/**
+ * Clamps an optional movement pull-distance ratio into [MOVEMENT_PULL_MIN_RATIO, 1.0].
+ * Quick-taps omit the ratio and default to 1.0 (full dodge distance).
+ */
+export function clampMovementDistanceRatio(rawRatio: unknown): number {
+  if (typeof rawRatio !== 'number' || !Number.isFinite(rawRatio)) return 1;
+  return Math.max(MOVEMENT_PULL_MIN_RATIO, Math.min(1, rawRatio));
 }
 
 /**
@@ -1009,8 +1089,237 @@ export function isAimableSpell(spell: SpellDef | undefined | null): boolean {
   return isAimableAttackSpell(spell) || isAimableMovementSpell(spell);
 }
 
+export interface EffectiveSpellGeometry {
+  shape: SpellHitShape;
+  /** Distance from caster along aim direction where the shape center sits (0 for self-centered circle, cone, wedge, line) */
+  castDist: number;
+  /** Radius for circle/cone/wedge, arm reach for cross, or corridor length for line */
+  reach: number;
+  /** Full sweep angle in degrees (used when shape === 'cone' or 'wedge') */
+  coneAngleDeg: number;
+  /** Full corridor width in tiles (used when shape === 'line') */
+  lineWidth: number;
+  /** Full arm width in tiles for N/S and E/W arms (used when shape === 'cross') */
+  crossArmWidth: number;
+  /** Optional far-tip detonation radius (e.g. Aegis Solar mutator) */
+  tipExplosionRadius?: number;
+  /** Effective mutator-aware visual color */
+  color: string;
+}
+
+/**
+ * Single source of truth for offensive AoE/shaped spell geometry — shared by the server hitbox
+ * resolver, PvP duel hit detection, and the client's drag-to-aim preview reticle!
+ */
+export function resolveEffectiveSpellGeometry(
+  spell: SpellDef,
+  player?: Pick<PlayerState, 'skillRanks'> | null,
+  aoeRadiusBonus = 0
+): EffectiveSpellGeometry {
+  const has = (mutId: string) => Boolean(player && hasMutator(player as PlayerState, mutId));
+  let shape: SpellHitShape = spell.hitShape ?? 'circle';
+  let castDist = spell.range <= 0 ? 0 : spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range);
+  let reach = (spell.aoeRadius > 0 ? spell.aoeRadius : spell.range) + aoeRadiusBonus;
+  let coneAngleDeg = spell.coneAngleDeg ?? 120;
+  let lineWidth = spell.lineWidth ?? 1.15;
+  let crossArmWidth = spell.crossArmWidth ?? 1.35;
+  let tipExplosionRadius: number | undefined;
+  let color = spell.color;
+
+  if (spell.id === 'knight_lance_flurry') {
+    shape = 'line';
+    castDist = 0;
+    reach = spell.range;
+    lineWidth = spell.lineWidth ?? 0.95;
+  } else if (spell.id === 'knight_crushing_breaker') {
+    shape = 'cone';
+    castDist = 0;
+    reach = spell.range + aoeRadiusBonus;
+    coneAngleDeg = spell.coneAngleDeg ?? 105;
+  } else if (spell.id === 'knight_aegis_strike') {
+    shape = 'line';
+    castDist = 0;
+    reach = spell.range;
+    lineWidth = spell.lineWidth ?? 1.15;
+    if (has('kn_mut_wave_pierce')) {
+      reach += 1.6;
+      lineWidth += 0.5;
+      color = '#fde68a';
+    } else if (has('kn_mut_wave_nova')) {
+      lineWidth += 0.1;
+      tipExplosionRadius = 2.1 + aoeRadiusBonus;
+      color = '#fb923c';
+    }
+  } else if (spell.id === 'berserker_crimson_rend') {
+    shape = 'wedge';
+    castDist = 0;
+    reach = spell.range + aoeRadiusBonus;
+    coneAngleDeg = spell.coneAngleDeg ?? 76;
+    if (has('bsk_mut_rend_artery')) {
+      reach += 0.6;
+      coneAngleDeg = 96;
+      color = '#ff2442';
+    } else if (has('bsk_mut_rend_siphon')) {
+      reach += 0.25;
+      coneAngleDeg = 86;
+      color = '#e11d74';
+    }
+  } else if (spell.id === 'knight_radiant_cleave') {
+    castDist = 0;
+    if (has('kn_mut_cleave_whirl')) {
+      shape = 'circle';
+      reach = spell.aoeRadius + 0.4 + aoeRadiusBonus;
+      coneAngleDeg = 360;
+      color = '#fde047';
+    } else {
+      shape = 'cone';
+      reach = spell.aoeRadius + (has('kn_mut_cleave_leech') ? 0.15 : 0) + aoeRadiusBonus;
+      coneAngleDeg = has('kn_mut_cleave_leech') ? 145 : (spell.coneAngleDeg ?? 135);
+      if (has('kn_mut_cleave_leech')) color = '#fb7185';
+    }
+  } else if (spell.id === 'berserker_whirlwind') {
+    shape = 'circle';
+    castDist = 0;
+    reach = spell.aoeRadius + aoeRadiusBonus;
+    coneAngleDeg = 360;
+    if (has('bsk_mut_whirl_vortex')) {
+      reach += 0.9;
+      color = '#fb923c';
+    } else if (has('bsk_mut_whirl_reave')) {
+      reach += 0.15;
+      color = '#e11d48';
+    }
+  } else if (spell.id === 'paladin_holy_smite') {
+    shape = 'cross';
+    castDist = 2.2;
+    reach = spell.aoeRadius + aoeRadiusBonus;
+    crossArmWidth = spell.crossArmWidth ?? 1.35;
+    if (has('pld_mut_smite_pillar')) {
+      reach += 0.8;
+      crossArmWidth = 1.85;
+      color = '#fde047';
+    } else if (has('pld_mut_smite_grace')) {
+      reach += 0.15;
+      crossArmWidth = 1.45;
+      color = '#bef264';
+    }
+  } else if (spell.id === 'beginner_wild_swing') {
+    if (has('bg_mut_bash_wide')) {
+      shape = 'circle';
+      castDist = 0;
+      reach = spell.aoeRadius + 0.5 + aoeRadiusBonus;
+      coneAngleDeg = 360;
+      color = '#fde047';
+    } else if (has('bg_mut_bash_crushing')) {
+      shape = 'circle';
+      castDist = 1.25;
+      reach = 1.9 + aoeRadiusBonus;
+      coneAngleDeg = 360;
+      color = '#fbbf24';
+    } else {
+      shape = 'cone';
+      castDist = 0;
+      reach = spell.aoeRadius + aoeRadiusBonus;
+      coneAngleDeg = spell.coneAngleDeg ?? 105;
+    }
+  } else if (spell.id === 'wizard_starfall' && has('wz_mut_starfall_shower')) {
+    reach += 0.7;
+  } else if (spell.id === 'pyro_inferno_meteor' && has('pyro_mut_meteor_cataclysm')) {
+    reach += 0.9;
+  } else if (spell.id === 'pyro_cinder_nova' && has('pyro_mut_nova_sunburst')) {
+    reach += 1.0;
+  } else if (spell.id === 'cryo_glacial_blizzard' && has('cryo_mut_blizzard_whiteout')) {
+    reach += 0.9;
+  } else if (spell.id === 'warden_eclipse_snare' && has('wrd_mut_snare_bloom')) {
+    reach += 1.0;
+  }
+
+  return {
+    shape,
+    castDist,
+    reach,
+    coneAngleDeg,
+    lineWidth,
+    crossArmWidth,
+    tipExplosionRadius,
+    color
+  };
+}
+
+/**
+ * Exact geometric hit check matching `EffectiveSpellGeometry` across circle, cone, wedge, line, and cross shapes.
+ */
+export function isPointInSpellHitbox(
+  px: number,
+  py: number,
+  originX: number,
+  originY: number,
+  aimX: number,
+  aimY: number,
+  geom: EffectiveSpellGeometry,
+  targetPad = 0.25
+): boolean {
+  const len = Math.hypot(aimX, aimY) || 1;
+  const ux = aimX / len;
+  const uy = aimY / len;
+  const centerX = originX + ux * geom.castDist;
+  const centerY = originY + uy * geom.castDist;
+
+  if (geom.shape === 'circle') {
+    return Math.hypot(px - centerX, py - centerY) <= geom.reach + targetPad;
+  }
+
+  if (geom.shape === 'line') {
+    const dx = px - originX;
+    const dy = py - originY;
+    const along = dx * ux + dy * uy;
+    const perp = Math.abs(-dx * uy + dy * ux);
+    return along >= -0.35 && along <= geom.reach + targetPad && perp <= geom.lineWidth * 0.5 + targetPad;
+  }
+
+  if (geom.shape === 'cone' || geom.shape === 'wedge') {
+    const dx = px - originX;
+    const dy = py - originY;
+    const dist = Math.hypot(dx, dy);
+    if (dist > geom.reach + targetPad) return false;
+    if (dist <= 0.55) return true;
+    const dot = Math.max(-1, Math.min(1, (dx * ux + dy * uy) / dist));
+    const halfAngleRad = ((geom.coneAngleDeg * 0.5) * Math.PI) / 180;
+    const padAngleRad = Math.min(0.24, targetPad / Math.max(0.65, dist));
+    return Math.acos(dot) <= halfAngleRad + padAngleRad;
+  }
+
+  if (geom.shape === 'cross') {
+    const dx = Math.abs(px - centerX);
+    const dy = Math.abs(py - centerY);
+    const halfArm = geom.crossArmWidth * 0.5 + targetPad;
+    const maxArmLen = geom.reach + targetPad;
+    return (dx <= halfArm && dy <= maxArmLen) || (dy <= halfArm && dx <= maxArmLen);
+  }
+
+  return Math.hypot(px - centerX, py - centerY) <= geom.reach + targetPad;
+}
+
 // ==================== REPLACEABLE MAIN ATTACKS (BEGINNER -> 1ST JOB -> 2ND JOB) ====================
 export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
+  // --- Universal Unarmed Fighting (Bare Hands — foundation for future Brawler / Pugilist class!) ---
+  basic_unarmed_punch: {
+    id: 'basic_unarmed_punch',
+    classId: 'any',
+    jobTier: 0,
+    unlockLevel: 1,
+    name: 'Punch',
+    shortName: 'Punch',
+    description:
+      'Unarmed Fighting: Fast 3-hit bare-knuckle combo (Left Jab → Right Cross → Rising Uppercut) for 78% ATK in close quarters when fighting without a weapon.',
+    mode: 'melee',
+    range: 1.45,
+    powerMultiplier: 0.78,
+    extraCrit: 3,
+    color: '#f5d0a9',
+    icon: 'fist'
+  },
+
   // --- Beginner (Lv.1–9) ---
   basic_knight_stick: {
     id: 'basic_knight_stick',
@@ -1122,7 +1431,7 @@ export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
     unlockLevel: 30,
     name: 'Radiant',
     shortName: 'Radiant',
-    description: '[Paladin] 2nd Job Main Attack: Holy blade strike for 122% ATK (2.15t range) that mends 6 HP on hit.',
+    description: '[Paladin] 2nd Job Main Attack: Holy 3-hit combo (Golden Cut → Shield Bash → Overhead Sun-Chop) for 122% ATK that mends 6 HP on hit.',
     mode: 'melee',
     range: 2.15,
     powerMultiplier: 1.22,
@@ -1139,12 +1448,12 @@ export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
     unlockLevel: 30,
     name: 'Cleave',
     shortName: 'Cleave',
-    description: '[Berserker] 2nd Job Main Attack: Savage wide-arc slash for 126% ATK (+10% Crit, 2.15t range) hitting up to 2 foes.',
+    description: '[Berserker] 2nd Job Main Attack: Heavy 2-hit Greataxe combo (Wide Crimson Rip → Brutal Overhead Chop) for 126% ATK (+10% Crit) cleaving up to 3 foes.',
     mode: 'melee',
-    range: 2.15,
+    range: 2.25,
     powerMultiplier: 1.26,
     extraCrit: 10,
-    cleaveTargets: 2,
+    cleaveTargets: 3,
     color: '#f87171',
     icon: 'cleave'
   },
@@ -1230,6 +1539,214 @@ export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
   }
 };
 
+// ==================== WEAPON ARCHETYPES & ABILITY WEAPON RULES ====================
+// Every weapon item maps cleanly to an archetype so combat skills require matching weapons
+// (never firing invisible swords/axes/bows/staves bare-handed or with skilling tools!),
+// while unarmed heroes automatically throw crisp 3-hit bare-knuckle punches.
+
+export function getEquippedWeaponArchetype(
+  player: Pick<PlayerState, 'equipment'>
+): WeaponArchetype {
+  const weapon = player.equipment?.weapon;
+  if (!weapon) return 'unarmed';
+  const tpl = ITEM_TEMPLATES[weapon.templateId];
+  if (!tpl) return 'unarmed';
+  if (tpl.kind === 'tool' || Boolean(tpl.toolKind)) return 'skilling_tool';
+
+  const id = tpl.id.toLowerCase();
+  if (tpl.classRestriction === 'knight') {
+    if (id.includes('hammer')) return 'melee_hammer';
+    if (id.includes('axe')) return 'melee_axe';
+    if (id.includes('stick') || id.includes('branch')) return 'melee_stick';
+    return 'melee_blade';
+  }
+  if (tpl.classRestriction === 'ranger') {
+    if (id.includes('slingshot')) return 'slingshot';
+    return 'bow';
+  }
+  if (tpl.classRestriction === 'wizard') {
+    if (id.includes('wand')) return 'wand';
+    return 'staff';
+  }
+  // Future class / neutral fallback by template id
+  if (id.includes('hammer')) return 'melee_hammer';
+  if (id.includes('axe')) return 'melee_axe';
+  if (id.includes('bow') || id.includes('recurve')) return 'bow';
+  if (id.includes('slingshot')) return 'slingshot';
+  if (id.includes('wand')) return 'wand';
+  if (id.includes('staff') || id.includes('scepter') || id.includes('spire') || id.includes('rod')) return 'staff';
+  if (id.includes('stick') || id.includes('branch')) return 'melee_stick';
+  return 'melee_blade';
+}
+
+export function isPlayerUnarmed(player: Pick<PlayerState, 'equipment'>): boolean {
+  return getEquippedWeaponArchetype(player) === 'unarmed';
+}
+
+export function isMeleeCombatArchetype(arch: WeaponArchetype): boolean {
+  return arch === 'melee_blade' || arch === 'melee_hammer' || arch === 'melee_axe' || arch === 'melee_stick';
+}
+
+export function isRangedCombatArchetype(arch: WeaponArchetype): boolean {
+  return arch === 'bow' || arch === 'slingshot';
+}
+
+export function isMagicCombatArchetype(arch: WeaponArchetype): boolean {
+  return arch === 'staff' || arch === 'wand';
+}
+
+export function isAnyCombatWeaponArchetype(arch: WeaponArchetype): boolean {
+  return isMeleeCombatArchetype(arch) || isRangedCombatArchetype(arch) || isMagicCombatArchetype(arch);
+}
+
+const SPELL_WEAPON_REQUIREMENTS: Record<string, SpellWeaponRequirement> = {
+  // Starter (Beginner)
+  beginner_pebble_toss: 'none', // Tosses a pebble by hand
+  beginner_nimble_step: 'none', // Footwork dodge hop
+  beginner_quick_patch: 'none', // Bandage wrap
+  beginner_wild_swing: 'any_combat_weapon', // Wide weapon swing
+
+  // Knight / Paladin / Berserker
+  knight_shield_block: 'shield_or_melee', // Kite shield or melee weapon parry
+  knight_aegis_strike: 'melee_weapon',
+  knight_sanctuary_mend: 'none',
+  knight_mystic_taunt: 'none',
+  knight_radiant_cleave: 'melee_weapon',
+  knight_circle_of_protection: 'none',
+  knight_war_cry: 'none',
+  knight_lance_flurry: 'melee_weapon',
+  knight_crushing_breaker: 'melee_weapon',
+  paladin_holy_smite: 'melee_weapon',
+  paladin_divine_aegis: 'none',
+  paladin_aegis_consecration: 'none',
+  berserker_bloodlust: 'none',
+  berserker_whirlwind: 'melee_weapon',
+  berserker_crimson_rend: 'melee_weapon',
+
+  // Wizard / Pyromancer / Cryomancer
+  wizard_arcane_bolt: 'magic_weapon',
+  wizard_blink: 'none',
+  wizard_frost_nova: 'magic_weapon',
+  wizard_mana_barrier: 'none',
+  wizard_arcane_brilliance: 'none',
+  wizard_starfall: 'magic_weapon',
+  wizard_mana_well: 'none',
+  pyro_inferno_meteor: 'magic_weapon',
+  pyro_flame_aura: 'none',
+  pyro_cinder_nova: 'magic_weapon',
+  cryo_glacial_blizzard: 'magic_weapon',
+  cryo_frost_armor: 'none',
+  cryo_shatter_lance: 'magic_weapon',
+
+  // Bowman / Marksman / Shadow Warden
+  ranger_piercing_shot: 'ranged_weapon',
+  ranger_dodge_roll: 'none',
+  ranger_volley: 'ranged_weapon',
+  ranger_natures_mend: 'none',
+  ranger_wind_haste: 'none',
+  ranger_shadowstep: 'none',
+  sniper_deadeye_shot: 'ranged_weapon',
+  sniper_eagle_eye: 'none',
+  sniper_marked_barrage: 'ranged_weapon',
+  warden_venom_barrage: 'ranged_weapon',
+  warden_shadow_veil: 'none',
+  warden_eclipse_snare: 'ranged_weapon'
+};
+
+export function getSpellWeaponRequirement(spell: Pick<SpellDef, 'id' | 'requiredWeapon'>): SpellWeaponRequirement {
+  return spell.requiredWeapon ?? SPELL_WEAPON_REQUIREMENTS[spell.id] ?? 'none';
+}
+
+export interface SpellWeaponCheckResult {
+  ok: boolean;
+  requirement: SpellWeaponRequirement;
+  shortBadge: string;
+  missingHint?: string;
+}
+
+export function checkSpellWeaponRequirement(
+  player: Pick<PlayerState, 'equipment'>,
+  spell: Pick<SpellDef, 'id' | 'name' | 'requiredWeapon'>
+): SpellWeaponCheckResult {
+  const requirement = getSpellWeaponRequirement(spell);
+  const arch = getEquippedWeaponArchetype(player);
+  const holdingTool = arch === 'skilling_tool';
+
+  if (requirement === 'none') {
+    return { ok: true, requirement, shortBadge: 'Unarmed OK' };
+  }
+
+  if (requirement === 'melee_weapon') {
+    const ok = isMeleeCombatArchetype(arch);
+    return {
+      ok,
+      requirement,
+      shortBadge: 'Melee Weapon',
+      missingHint: ok
+        ? undefined
+        : holdingTool
+          ? `${spell.name} requires a Sword, Axe, Hammer, or Stick — swap off your skilling tool!`
+          : `${spell.name} requires a Sword, Axe, Hammer, or Stick equipped!`
+    };
+  }
+
+  if (requirement === 'shield_or_melee') {
+    const hasOffhandShield = Boolean(player.equipment?.offhand);
+    const ok = hasOffhandShield || isMeleeCombatArchetype(arch);
+    return {
+      ok,
+      requirement,
+      shortBadge: 'Shield / Melee',
+      missingHint: ok
+        ? undefined
+        : holdingTool
+          ? `${spell.name} requires a Shield or Melee Weapon — swap off your skilling tool!`
+          : `${spell.name} requires a Shield or Melee Weapon equipped!`
+    };
+  }
+
+  if (requirement === 'ranged_weapon') {
+    const ok = isRangedCombatArchetype(arch);
+    return {
+      ok,
+      requirement,
+      shortBadge: 'Bow / Slingshot',
+      missingHint: ok
+        ? undefined
+        : holdingTool
+          ? `${spell.name} requires a Bow or Slingshot — swap off your skilling tool!`
+          : `${spell.name} requires a Bow or Slingshot equipped!`
+    };
+  }
+
+  if (requirement === 'magic_weapon') {
+    const ok = isMagicCombatArchetype(arch);
+    return {
+      ok,
+      requirement,
+      shortBadge: 'Staff / Wand',
+      missingHint: ok
+        ? undefined
+        : holdingTool
+          ? `${spell.name} requires a Staff or Wand — swap off your skilling tool!`
+          : `${spell.name} requires a Staff or Wand equipped!`
+    };
+  }
+
+  // 'any_combat_weapon'
+  const ok = isAnyCombatWeaponArchetype(arch);
+  return {
+    ok,
+    requirement,
+    shortBadge: 'Combat Weapon',
+    missingHint: ok
+      ? undefined
+      : holdingTool
+        ? `${spell.name} requires a Combat Weapon — swap off your skilling tool!`
+        : `${spell.name} requires a Combat Weapon equipped!`
+  };
+}
+
 export function getDefaultBasicAttackId(
   classId: ClassId,
   jobTier: JobTier = 0,
@@ -1259,7 +1776,7 @@ export function isBasicAttackUnlockedForPlayer(
   player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass'>,
   atk: BasicAttackDef
 ): boolean {
-  if (atk.classId !== player.classId) return false;
+  if (atk.classId !== 'any' && atk.classId !== player.classId) return false;
   const playerTier = getPlayerJobTier(player);
   if (playerTier < atk.jobTier) return false;
   if (atk.requiredSubClass && player.subClass !== atk.requiredSubClass) return false;
@@ -1278,5 +1795,60 @@ export function getEquippedBasicAttack(
   const tier = getPlayerJobTier(player);
   const fallbackId = getDefaultBasicAttackId(player.classId, tier, player.subClass);
   return BASIC_ATTACKS[fallbackId] ?? BASIC_ATTACKS.basic_knight_stick;
+}
+
+/**
+ * Returns the live basic attack used in combat:
+ * - Bare-handed (`!equipment.weapon`) -> Unarmed `basic_unarmed_punch` (3-hit Jab/Cross/Uppercut!)
+ * - Armed with class weapon (or skilling tool) -> class basic attack
+ */
+export function getEffectiveBasicAttack(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId' | 'equipment'>
+): BasicAttackDef {
+  if (isPlayerUnarmed(player)) {
+    return BASIC_ATTACKS.basic_unarmed_punch;
+  }
+  return getEquippedBasicAttack(player);
+}
+
+/**
+ * Returns true for offensive attack spells (spammable primary skills, skillshots, aimed AoEs, volleys)
+ * that can be slotted onto the Big Red Main Attack button (with smart auto-fallback to weapon swings on CD/OOM!).
+ */
+export function isSpellBindableToMainAttack(spell: SpellDef | undefined | null): boolean {
+  if (!spell) return false;
+  return (
+    spell.kind === 'aimed_aoe' ||
+    spell.kind === 'aoe' ||
+    spell.kind === 'skillshot' ||
+    spell.kind === 'fan_shot' ||
+    spell.kind === 'damage'
+  );
+}
+
+/**
+ * If the player slotted an offensive/spammable spell onto their Big Red Main Attack button,
+ * returns that SpellDef; otherwise returns null (meaning a standard BasicAttackDef is equipped).
+ */
+export function getEquippedMainSpell(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId'>
+): SpellDef | null {
+  if (!player.basicAttackId) return null;
+  const sp = SPELLS[player.basicAttackId];
+  if (!sp || !isSpellBindableToMainAttack(sp)) return null;
+  if (!isSpellUnlockedForPlayer(player, sp)) return null;
+  return sp;
+}
+
+/**
+ * Returns the slotted Main Attack spell ONLY if the player's currently equipped weapon satisfies
+ * its weapon requirement (e.g., an unarmed Knight with Flurry slotted falls back to Punch!).
+ */
+export function getEffectiveMainSpell(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId' | 'equipment'>
+): SpellDef | null {
+  const sp = getEquippedMainSpell(player);
+  if (!sp) return null;
+  return checkSpellWeaponRequirement(player, sp).ok ? sp : null;
 }
 

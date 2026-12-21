@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addToResourcePouch,
   AP_PER_LEVEL,
   BASIC_ATTACKS,
   BESTIARY_MILESTONES,
@@ -34,6 +35,7 @@ import {
   getBestiarySummary,
   getCollectionLogBonus,
   getCollectionLogSummary,
+  getConsumableQuantity,
   getCookingBurnChance,
   getEffectiveItemStats,
   getEquipmentSalvageYield,
@@ -58,6 +60,8 @@ import {
   getPortalSignpostPos,
   getPriorTierPointGate,
   getQuestStatus,
+  getResourcePouchCapacity,
+  getResourcePouchUsed,
   getQuickConsumableSlots,
   getSecondJobSpellsForClass,
   getSharedVaultTransferFee,
@@ -435,7 +439,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0.7, vy: -0.7 }, 1300);
     world.tick(1550);
     expect(ranger.x).toBeGreaterThan(7.3);
-    expect(ranger.y).toBeGreaterThanOrEqual(0.75); // Never clips into solid y=0 tree row
+    expect(ranger.y).toBeGreaterThanOrEqual(0.28); // Boots stay cleanly in front of solid y=0 tree trunks!
+    expect(isBoxWalkable(getZoneBlueprintById('valenhold')!.map, ranger.x, ranger.y)).toBe(true);
 
     // Walking smoothly right up to the East edge portal transitions to Whispering Meadows!
     ranger.x = 42.2;
@@ -482,8 +487,9 @@ describe('Lutik MMORPG Core Systems', () => {
     // Step east past Knight's 1.9 melee range -> stops attacking cleanly (no further swings out of range)
     const lastSwingAt = knight.lastAttackAt;
     world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1100);
-    world.tick(1300); // moves > 0.9 tiles east -> dist > 2.4 > 1.9
-    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1300);
+    world.tick(1300);
+    world.tick(1500); // moves > 0.7 tiles east -> dist > 2.2 > 1.9
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
     world.tick(2400);
     expect(knight.isAttacking).toBe(false);
     expect(knight.lastAttackAt).toBe(lastSwingAt);
@@ -632,7 +638,8 @@ describe('Lutik MMORPG Core Systems', () => {
     wizard.spellCooldowns['wizard_blink'] = 0;
     wizard.mp = wizard.maxMp;
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 0, aimY: -1 }, 1200);
-    expect(wizard.y).toBeGreaterThanOrEqual(0.75);
+    expect(wizard.y).toBeGreaterThanOrEqual(0.28);
+    expect(isBoxWalkable(getZoneBlueprintById('meadows')!.map, wizard.x, wizard.y)).toBe(true);
 
     // 2. Ranger Dodge Roll: dashes smoothly ~3 tiles continuously with i-frames and phases through enemy projectile!
     ranger.x = 5;
@@ -762,20 +769,11 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, firedAt + 1400);
     expect(ranger.hp).toBe(hpStart); // Completely dodged!
 
-    // Now return to Whispering Meadows, stand still in front of an Emerald Slime (inside its tightened 2.6 aggroRange), and verify un-dodged enemy projectiles DO deal damage!
-    ranger.x = 1;
-    ranger.y = 9;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, 3950);
-    world.tick(4000);
-    const slime = getSnap()!.monsters.find((m) => m.templateId === 'emerald_slime')!;
-    expect(slime).toBeTruthy();
-    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string }> }> }).zones.get('meadows')!;
-    for (const m of Array.from(meadowsZone.monsters.values())) {
-      if (m.id !== slime.id) meadowsZone.monsters.delete(m.id);
-    }
-    ranger.x = slime.x - 2.3;
-    ranger.y = slime.y;
-    for (let t = 4050; t <= 8200; t += 50) {
+    // Now stand still in front of the Briar Spider without sidestepping and verify un-dodged enemy projectiles DO deal damage!
+    const liveSpider = getSnap()!.monsters.find((m) => m.id === spider.id)!;
+    ranger.x = liveSpider.x - 2.0;
+    ranger.y = liveSpider.y;
+    for (let t = firedAt + 1450; t <= firedAt + 6200; t += 50) {
       world.tick(t);
       if (ranger.hp < hpStart) break;
     }
@@ -889,7 +887,7 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('uses paced player/enemy movement speeds, boosted monster HP, and slower overworld enemy respawn durations', async () => {
-    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.24, 5);
+    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(1.78, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
     expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(210);
     expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(280);
@@ -936,7 +934,7 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
-    expect(knight.x - 18).toBeCloseTo(1.12, 1);
+    expect(knight.x - 18).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.5, 1);
 
     // 2. Enemy respawn takes 2x as long (Training Golem = 6000ms instead of 3000ms)
     const dummy = getSnap()!.monsters[0];
@@ -1242,7 +1240,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(MONSTER_TEMPLATES.iron_golem.projectile).toBeUndefined();
     expect(MONSTER_TEMPLATES.iron_golem.slam?.label).toBe('Seismic Slam');
     expect(MONSTER_TEMPLATES.briar_spider.projectile?.style).toBe('web');
-    expect(MONSTER_TEMPLATES.emerald_slime.projectile?.style).toBe('slime');
+    expect(MONSTER_TEMPLATES.emerald_slime.projectile).toBeUndefined();
+    expect(MONSTER_TEMPLATES.emerald_slime.charge).toBeUndefined();
+    expect(MONSTER_TEMPLATES.emerald_slime.meleeWindupMs).toBeGreaterThan(0);
+    expect(MONSTER_TEMPLATES.emerald_slime.stancePauseMs).toBeGreaterThan(0);
+    expect(MONSTER_TEMPLATES.emerald_slime.attackRecoverMs).toBeGreaterThan(0);
+    expect(MONSTER_TEMPLATES.tutorial_slime.projectile?.style).toBe('slime');
     expect(MONSTER_TEMPLATES.bone_archer.projectile?.style).toBe('bone');
 
     const store = new MemoryCharacterStore();
@@ -1629,7 +1632,7 @@ describe('Lutik MMORPG Core Systems', () => {
       3200
     );
     expect(hero.activeSkill).toBeNull();
-    expect(hero.inventory.some((i) => i.templateId === 'raw_perch')).toBe(true);
+    expect(getConsumableQuantity(hero, 'raw_perch')).toBeGreaterThanOrEqual(1);
     expect(hero.skills.fishing.xp).toBeGreaterThan(fishXpBefore);
     const fishEnd = msgs.find((m) => m.type === 'fishing_end');
     expect(fishEnd && fishEnd.type === 'fishing_end' && fishEnd.reason === 'caught').toBe(true);
@@ -1684,7 +1687,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(felledOak.hp).toBe(0);
     expect(felledOak.depletedUntil).toBeGreaterThan(5300);
     expect(hero.activeSkill).toBeNull();
-    expect(hero.inventory.some((i) => i.templateId === 'oak_log')).toBe(true);
+    expect(getConsumableQuantity(hero, 'oak_log')).toBeGreaterThanOrEqual(1);
     expect(hero.skills.woodcutting.xp).toBeGreaterThan(wcXpBefore);
 
     // Advance past Oak Tree's 16s respawn timer -> regrows cleanly to full durability!
@@ -1703,7 +1706,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const cookXpBefore = hero.skills.cooking.xp;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 22_200);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
-    expect(hero.inventory.some((i) => i.templateId === 'raw_perch')).toBe(false);
+    expect(getConsumableQuantity(hero, 'raw_perch')).toBe(0);
     expect(hero.skills.cooking.xp).toBeGreaterThan(cookXpBefore);
   });
 
@@ -1790,7 +1793,7 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 2500);
-    expect(knight.x - 18).toBeCloseTo(1.12 * 1.18, 1);
+    expect(knight.x - 18).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.5 * 1.18, 1);
 
     // 4. Golden Carp Feast applies Hearty Vigor (+10 HP/2s Regen) that actively heals EVEN during combat outside safe zones!
     const tBase = Date.now() + 5000;
@@ -1811,8 +1814,8 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(14);
-    expect(TOTAL_QUEST_POINTS).toBe(40);
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(30);
+    expect(TOTAL_QUEST_POINTS).toBe(57);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -1824,8 +1827,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.melee.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/40 QP, and Fishing Poles / Axes are locked from purchase!
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 40, completedCount: 0, inProgressCount: 0 });
+    // 1. All quests start red ('not_started'), 0/57 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: TOTAL_QUEST_POINTS, completedCount: 0, inProgressCount: 0 });
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
@@ -2108,7 +2111,12 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 40, completedCount: 3, totalCount: 20 });
+    expect(getPlayerQuestPoints(hero)).toMatchObject({
+      earned: 4,
+      total: TOTAL_QUEST_POINTS,
+      completedCount: 3,
+      totalCount: QUEST_LIST.length
+    });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;
@@ -2732,7 +2740,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // Sweet-spot deals 2 dmg, then another sweet-spot deals 2 dmg to finish the 3-HP Copper Seam
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode.id }, 6100);
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode.id }, 6800);
-    expect(hero.inventory.some((i) => i.templateId === 'copper_ore')).toBe(true);
+    expect(getConsumableQuantity(hero, 'copper_ore')).toBeGreaterThanOrEqual(1);
     expect(hero.skills.mining.xp > 0 || hero.skills.mining.level > 1).toBe(true);
     expect(hero.diaryStats?.oresMined ?? 0).toBeGreaterThanOrEqual(1);
     expect(hero.collectionLog?.copper_ore ?? 0).toBeGreaterThanOrEqual(1);
@@ -3926,14 +3934,22 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('in_progress');
 
-    // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven -> advances quest to Brew Elixir stage
+    // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven (multi-step live foraging) -> advances quest to Brew Elixir stage
     const herb1 = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'herb_sunleaf_valenhold_1')!;
     hero.x = herb1.x;
     hero.y = herb1.y + 1;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_1' }, 1200);
+    expect(hero.activeSkill).toBe('herblore');
+    for (let t = 1700; t <= 5500 && hero.activeSkill === 'herblore'; t += 500) {
+      world.tick(t);
+    }
     hero.x = 32;
     hero.y = 27;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 1400);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 6000);
+    expect(hero.activeSkill).toBe('herblore');
+    for (let t = 6500; t <= 11_000 && hero.activeSkill === 'herblore'; t += 500) {
+      world.tick(t);
+    }
 
     const sunleafStack = hero.inventory.find((i) => i.templateId === 'sunleaf_herb');
     expect(sunleafStack?.quantity).toBe(2);
@@ -3943,10 +3959,10 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 32;
     hero.y = 9;
     msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 1600);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 11_600);
     expect(msgs.some((m) => m.type === 'herblore_open')).toBe(true);
 
-    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, 1800);
+    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, 11_800);
     expect(hero.inventory.some((i) => i.templateId === 'elixir_might')).toBe(true);
     expect(hero.skills.herblore.level).toBeGreaterThanOrEqual(2);
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(2);
@@ -3957,16 +3973,16 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_herbalist_mortar' },
-      2000
+      12_000
     );
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('completed');
     const scholarElixir = hero.inventory.find((i) => i.templateId === 'elixir_scholar');
     expect(scholarElixir?.quantity).toBe(2);
 
     // 5. Drink Elixir of the Scholar -> grants +25% XP multiplier buff
-    expect(getPlayerXpMultiplier(hero, 2200)).toBe(1);
-    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, 2200);
-    expect(getPlayerXpMultiplier(hero, 2300)).toBe(1.25);
+    expect(getPlayerXpMultiplier(hero, 12_200)).toBe(1);
+    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, 12_200);
+    expect(getPlayerXpMultiplier(hero, 12_300)).toBe(1.25);
   });
 
   it('supports Runecrafting Rune Essence harvesting, Runic Altar attunement, Waystone cooldown reset & Aegis Ward shield', async () => {
@@ -3975,7 +3991,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('Runemaster', 'wizard', (m) => msgs.push(m));
 
-    // Travel to Ironpeak Quarry & harvest Rune Essence Monolith
+    // Travel to Ironpeak Quarry & siphon Rune Essence Monolith (multi-step arcane channeling)
     hero.x = 4;
     hero.y = 1;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1000);
@@ -3984,6 +4000,10 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 15;
     hero.y = 14;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'essence_ironpeak_1' }, 1200);
+    expect(hero.activeSkill).toBe('runecrafting');
+    for (let t = 1700; t <= 8000 && hero.activeSkill === 'runecrafting'; t += 500) {
+      world.tick(t);
+    }
     const essence = hero.inventory.find((i) => i.templateId === 'rune_essence');
     expect(essence && essence.quantity >= 2).toBe(true);
     expect(hero.skills.runecrafting.xp + (hero.skills.runecrafting.level - 1) * 50).toBeGreaterThan(0);
@@ -3991,7 +4011,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // Return to Valenhold Runic Altar -> receives runecrafting_open, crafts 2x Waystone Rune
     hero.x = 12;
     hero.y = 16;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 1400);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 8400);
     expect(hero.zoneId).toBe('valenhold');
 
     hero.x = 7;
@@ -4929,7 +4949,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(3050);
 
     const sawStaggerFx = msgs.some(
-      (m) => m.type === 'effects' && m.events.some((ef) => ef.text === 'STAGGER!')
+      (m) => m.type === 'effects' && m.events.some((ef) => ef.text === 'STAGGER!' || ef.text === 'STUNNED!')
     );
     expect(sawStaggerFx).toBe(true);
     const latestSnap2 = [...msgs].reverse().find((m) => m.type === 'state');
@@ -5373,7 +5393,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('No unlocked items'))).toBe(true);
   });
 
-  it('requires skilling tools to be equipped in the weapon slot, enforces skill level, cancels gathering on swap, and supports loadouts & legacy saves', async () => {
+  it('auto-uses skilling tools from Bag or Tool Belt while keeping weapons equipped, blocks missing/under-leveled tools, cancels gathering on swap, and supports loadouts & legacy saves', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.4);
     const msgs: ServerMessage[] = [];
@@ -5385,7 +5405,35 @@ describe('Lutik MMORPG Core Systems', () => {
     };
     const starterSwordId = hero.equipment.weapon!.id;
 
-    // 1. Legacy save migration: tool saved without slot gets slot: 'weapon' hydrated
+    // 1. Having NO skilling tool in weapon, Tool Belt, or Bag blocks fishing, woodcutting, and mining!
+    hero.zoneId = 'mirrorlake';
+    hero.x = 17;
+    hero.y = 8;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 800);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('rod'))).toBe(true);
+
+    hero.zoneId = 'whisperwood';
+    hero.x = 7;
+    hero.y = 7;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 850);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('axe'))).toBe(true);
+
+    const copperNode = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find(
+      (n) => n.kind === 'ore_vein' && n.tierId === 'copper_vein'
+    )!;
+    hero.zoneId = 'ironpeak';
+    hero.x = copperNode.x;
+    hero.y = copperNode.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 900);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('pickaxe'))).toBe(true);
+
+    // 2. Legacy save migration: tool saved without slot gets slot: 'weapon' hydrated
     const legacyTool = createItemInstance('wooden_fishing_pole', { id: 'legacy_pole' });
     delete (legacyTool as any).slot;
     hero.inventory.push(legacyTool);
@@ -5398,33 +5446,33 @@ describe('Lutik MMORPG Core Systems', () => {
       createItemInstance('bronze_pickaxe', { id: 'bag_pick' })
     );
 
-    // 2. Having tools ONLY in Bag (sword still equipped) blocks fishing, woodcutting, and mining with clear equip prompt!
+    // 2b. Carrying tools in Bag (sword still equipped) auto-uses the right tool without swapping out the sword!
     hero.zoneId = 'mirrorlake';
     hero.x = 17;
     hero.y = 8;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1000);
-    expect(hero.activeSkill).toBeNull();
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Ash Fishing Pole in your Weapon slot'))).toBe(true);
+    expect(hero.activeSkill).toBe('fishing');
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    world.handleMessage(hero.id, { type: 'fishing_cancel' }, 1050);
 
     hero.zoneId = 'whisperwood';
     hero.x = 7;
     hero.y = 7;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 1100);
-    expect(hero.activeSkill).toBeNull();
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Iron Hatchet in your Weapon slot'))).toBe(true);
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    hero.activeSkill = null;
 
-    const copperNode = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find(
-      (n) => n.kind === 'ore_vein' && n.tierId === 'copper_vein'
-    )!;
     hero.zoneId = 'ironpeak';
     hero.x = copperNode.x;
     hero.y = copperNode.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 1200);
-    expect(hero.activeSkill).toBeNull();
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Bronze Pickaxe in your Weapon slot'))).toBe(true);
+    expect(hero.activeSkill).toBe('mining');
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    hero.activeSkill = null;
 
     // 3. Equipping Tier 2 Riverwood Rod (Req Fishing Lv.3) at Fishing Lv.1 is blocked
     msgs.length = 0;
@@ -5646,8 +5694,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(totalMovedIn1s).toBeLessThanOrEqual(PLAYER_SPEED_TILES_PER_SEC * 1.15);
   });
 
-  it('keeps charge attacks exclusively on hogs (Wild Boar), walks calmly until seeing a player, and charges less frequently', async () => {
-    // 1. Only Wild Boar (hog) retains a charge attack — non-hog melee monsters just walk normally!
+  it('keeps directional charge attacks on hogs (Wild Boar), walks calmly until seeing a player, and paces boar charges', async () => {
+    // 1. Wild Boar introduces directional charges as a Lv.2+ tactical step up from simple Lv.1 Emerald Slimes!
     const chargingTemplates = Object.values(MONSTER_TEMPLATES)
       .filter((t) => Boolean(t.charge))
       .map((t) => t.id);
@@ -5777,8 +5825,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.x).toBeLessThan(skelXBefore - 0.5);
   });
 
-  it('lets ranged enemies decide not to approach (slimes always hold ground, other ranged foes can hold or stop at range)', async () => {
-    expect(MONSTER_TEMPLATES.emerald_slime.rangedHoldChance).toBe(1.0);
+  it('lets ranged enemies decide not to approach (rangedHoldChance 1.0 slimes always hold ground, other ranged foes can hold or stop at range)', async () => {
+    expect(MONSTER_TEMPLATES.tutorial_slime.rangedHoldChance).toBe(1.0);
     expect(MONSTER_TEMPLATES.briar_spider.rangedHoldChance).toBeGreaterThan(0);
 
     type MobDebug = {
@@ -5791,32 +5839,33 @@ describe('Lutik MMORPG Core Systems', () => {
       rangedHoldGround: boolean | null;
     };
 
-    // 1. Emerald Slime ALWAYS holds its ground when aggroed — spits acid from range without walking up to you!
+    // 1. Practice Moss Slime (rangedHoldChance: 1.0) ALWAYS holds its ground when aggroed — spits from range without walking up!
     const slimeWorld = new GameWorld(new MemoryCharacterStore(), () => 0.99);
     const slimeMsgs: ServerMessage[] = [];
-    const wizard = await slimeWorld.addPlayer('SlimeTester', 'wizard', (m) => slimeMsgs.push(m));
+    const wizard = await slimeWorld.addPlayer('SlimeTester', 'wizard', (m) => slimeMsgs.push(m), {
+      startOnTutorial: true
+    });
     wizard.hp = 500;
     wizard.maxHp = 500;
-    wizard.x = 42;
-    wizard.y = 15;
-    slimeWorld.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     slimeWorld.tick(1050);
 
-    const sZone = (slimeWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
-    const slime = Array.from(sZone.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+    const sZone = (slimeWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get(
+      TUTORIAL_ISLAND_ZONE_ID
+    )!;
+    const slime = Array.from(sZone.monsters.values()).find((m) => m.templateId === 'tutorial_slime')!;
     for (const m of Array.from(sZone.monsters.values())) {
       if (m.id !== slime.id) sZone.monsters.delete(m.id);
     }
-    slime.x = 14;
-    slime.y = 9;
+    slime.x = 15;
+    slime.y = 7;
     slime.targetPlayerId = wizard.id;
     slime.threatTable.set(wizard.id, 25);
     slime.rangedHoldGround = null;
-    wizard.x = 9.6; // 4.4 tiles west (inside slime's 5.2 shooting range!)
-    wizard.y = 9;
+    wizard.x = 11.4; // 3.6 tiles west (inside tutorial_slime's 4.5 shooting range!)
+    wizard.y = 7;
 
     let sawSlimeShot = false;
-    for (let t = 1100; t <= 3400; t += 100) {
+    for (let t = 1100; t <= 3800; t += 100) {
       slimeWorld.tick(t);
       const st = [...slimeMsgs].reverse().find((m) => m.type === 'state');
       if (st && st.type === 'state' && st.snapshot.projectiles.some((p) => p.ownerId === slime.id)) {
@@ -5825,8 +5874,8 @@ describe('Lutik MMORPG Core Systems', () => {
     }
     expect(slime.rangedHoldGround).toBe(true);
     expect(sawSlimeShot).toBe(true);
-    // Slime held its exact spot and did NOT walk closer!
-    expect(Math.hypot(slime.x - 14, slime.y - 9)).toBeLessThan(0.01);
+    // Practice Slime held its exact spot and did NOT walk closer!
+    expect(Math.hypot(slime.x - 15, slime.y - 7)).toBeLessThan(0.01);
 
     // 2. Briar Spider with rng < rangedHoldChance decides NOT to approach; with rng >= rangedHoldChance stops at preferredRange (4.6)
     const holdSpiderWorld = new GameWorld(new MemoryCharacterStore(), () => 0.1);
@@ -5978,13 +6027,17 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const rods = fishing.entries.filter((e) => e.category === 'rods');
     expect(rods.map((r) => r.iconTemplateId)).toEqual([
+      'small_cast_net',
       'wooden_fishing_pole',
       'riverwood_rod',
+      'willow_fly_rod',
+      'barbed_fishing_spear',
+      'iron_harpoon',
       'starlight_rod',
       'starlight_fishing_rod',
       'obsidian_rod'
     ]);
-    expect(rods.map((r) => r.level)).toEqual([1, 3, 6, 8, 10]);
+    expect(rods.map((r) => r.level)).toEqual([1, 1, 3, 3, 4, 5, 6, 8, 10]);
 
     const areas = fishing.entries.filter((e) => e.category === 'areas');
     expect(areas.length).toBeGreaterThanOrEqual(5);
@@ -6278,7 +6331,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.threatTable.size).toBe(0);
   });
 
-  it('sends tool_swap_prompt when tapping a skilling node with a tool in Bag and equips+starts via equip_tool_and_interact', async () => {
+  it('auto-uses skilling tools directly from Bag on interact_node without unequipping your combat weapon', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.35);
     const msgs: ServerMessage[] = [];
@@ -6294,22 +6347,15 @@ describe('Lutik MMORPG Core Systems', () => {
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, 1000);
 
-    const prompt = msgs.find((m): m is Extract<ServerMessage, { type: 'tool_swap_prompt' }> => m.type === 'tool_swap_prompt');
-    expect(prompt).toBeTruthy();
-    expect(prompt!.toolItemId).toBe('bag_pole_1');
-    expect(prompt!.nodeId).toBe('fish_valenhold_pond');
-    expect(prompt!.skillLabel).toBe('Fishing');
-
-    // 1-tap equip_tool_and_interact equips the pole, moves combat weapon into Bag, and starts fishing immediately!
-    msgs.length = 0;
-    world.handleMessage(
-      hero.id,
-      { type: 'equip_tool_and_interact', toolItemId: 'bag_pole_1', nodeId: 'fish_valenhold_pond' },
-      1200
-    );
-    expect(hero.equipment.weapon?.id).toBe('bag_pole_1');
-    expect(hero.inventory.some((i) => i.id === origWeaponId)).toBe(true);
-    expect(msgs.some((m) => m.type === 'fishing_start')).toBe(true);
+    // Starts fishing immediately using the bag pole with a brief satchel draw beat, while keeping combat weapon equipped!
+    const fishMsg = msgs.find((m): m is Extract<ServerMessage, { type: 'fishing_start' }> => m.type === 'fishing_start');
+    expect(fishMsg).toBeTruthy();
+    expect(fishMsg!.session.toolTemplateId).toBe('wooden_fishing_pole');
+    expect(fishMsg!.session.fromBag).toBe(true);
+    expect(hero.equipment.weapon?.id).toBe(origWeaponId);
+    expect(hero.skillToolTemplateId).toBe('wooden_fishing_pole');
+    expect(hero.skillToolDrawUntil).toBeGreaterThan(1000);
+    expect(msgs.some((m) => m.type === 'tool_swap_prompt')).toBe(false);
   });
 
   it('houses Class Masters inside Arcane Tower, Knight Fortress & Archery Tower with class-matched Lv.10 & Lv.30 Job Trial Quests', async () => {
@@ -6437,10 +6483,10 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const hero = await world.addPlayer('TidyPacker', 'knight', () => {});
     hero.inventory = [
-      createItemInstance('oak_log', { id: 'log_1', quantity: 2 }),
+      createItemInstance('bronze_bar', { id: 'bar_1', quantity: 2 }),
       createItemInstance('health_potion', { id: 'pot_1', quantity: 3 }),
       createItemInstance('valen_greatsword', { id: 'rare_sw', rarity: 'rare' }),
-      createItemInstance('oak_log', { id: 'log_2', quantity: 4 }),
+      createItemInstance('bronze_bar', { id: 'bar_2', quantity: 4 }),
       createItemInstance('iron_hatchet', { id: 'axe_1', rarity: 'common' }),
       createItemInstance('squire_hauberk', { id: 'common_arm', rarity: 'common' })
     ];
@@ -6451,14 +6497,14 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(beforeLock.rareOrHigherCount).toBe(1);
     expect(beforeLock.notableNames.length).toBeGreaterThanOrEqual(2);
 
-    // 2. 1-tap Sort Bag compacts the split oak_log stacks (2 + 4 = 6) and orders Tools -> Equipment -> Consumables -> Materials
+    // 2. 1-tap Sort Bag compacts the split bronze_bar stacks (2 + 4 = 6) and orders Tools -> Equipment -> Consumables -> Materials
     world.handleMessage(hero.id, { type: 'sort_inventory' }, 1000);
     expect(hero.inventory.length).toBe(5);
     expect(hero.inventory[0].kind).toBe('tool');
     expect(hero.inventory[1].id).toBe('rare_sw');
     expect(hero.inventory[2].id).toBe('common_arm');
     expect(hero.inventory[3].kind).toBe('consumable');
-    expect(hero.inventory[4].templateId).toBe('oak_log');
+    expect(hero.inventory[4].templateId).toBe('bronze_bar');
     expect(hero.inventory[4].quantity).toBe(6);
 
     // 3. lock_valuables locks tools & Rare+ gear while leaving common gear/materials unlocked for Sell All
@@ -7392,12 +7438,17 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_stats' }, t + 100);
     expect(ranger.tutorial?.step).toBe('gather');
 
-    // Step 6/13 (gather): Forage Sunleaf Herbs in South Skilling Glade -> advances to 'menu_skills'
+    // Step 6/13 (gather): Forage Sunleaf Herbs in South Skilling Glade (multi-step snip session) -> advances to 'menu_skills'
     const herbNode = TUTORIAL_ISLAND_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tutorial_herb_1')!;
     ranger.x = herbNode.x;
     ranger.y = herbNode.y - 1;
     t += 200;
     world.handleMessage(ranger.id, { type: 'interact_node', nodeId: herbNode.id }, t);
+    expect(ranger.activeSkill).toBe('herblore');
+    for (let step = 0; step < 12 && ranger.activeSkill === 'herblore'; step++) {
+      t += 500;
+      world.tick(t);
+    }
     expect(ranger.tutorial?.step).toBe('menu_skills');
 
     // Step 7/13 (menu_skills): Must open Skills AND inspect a Skill Unlock Guide before advancing to 'menu_gear_bag'
@@ -9841,6 +9892,198 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(fullBonus.dropLuckBonus).toBe(0.25);
     expect(fullBonus.goldBonus).toBe(0.15);
     expect(fullBonus.highestMilestone?.pct).toBe(100);
+  });
+
+  it('enforces spot-specific fishing tools with seamless bag auto-use, fills Angler Creel then OSRS unstacked backpack slots, cooks across slots, and stacks raw fish in Bank Vault', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('OsrsAngler', 'knight', (m) => msgs.push(m));
+    hero.skills.fishing.level = 6;
+    hero.skills.cooking.level = 5;
+    hero.x = 1;
+    hero.y = 15;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 900);
+    expect(hero.zoneId).toBe('mirrorlake');
+
+    // Stand beside fish_mirror_shallow_2 (Net Shoal, requiredToolStyle: 'net') at (15, 11)
+    hero.x = 16;
+    hero.y = 11;
+    hero.equipment.weapon = createItemInstance('riverwood_rod', { id: 'rod_equipped', quantity: 1 });
+    hero.inventory = [];
+
+    // 1. Trying to fish Net Shoal with a Fishing Rod and NO Cast Net in bag -> blocked with required tool message!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 1000);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'fishing_start')).toBe(false);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Cast Net'))).toBe(true);
+
+    // 2. Put Small Cast Net in bag while holding a Fishing Rod -> seamlessly auto-uses Cast Net from Bag without unequipping weapon!
+    hero.inventory.push(createItemInstance('small_cast_net', { id: 'net_in_bag', quantity: 1 }));
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 1200);
+    expect(hero.activeSkill).toBe('fishing');
+    expect(hero.equipment.weapon?.templateId).toBe('riverwood_rod');
+    const start1 = msgs.find((m) => m.type === 'fishing_start');
+    expect(start1 && start1.type === 'fishing_start' && start1.session.toolStyle === 'net').toBe(true);
+    expect(start1 && start1.type === 'fishing_start' && start1.session.toolTemplateId === 'small_cast_net').toBe(true);
+
+    // 3. Catching raw fish fills Angler's Creel first, then overflows into individual OSRS unstacked backpack slots (quantity 1 each)!
+    const invCountBefore = hero.inventory.length;
+    world.handleMessage(
+      hero.id,
+      { type: 'fishing_resolve', sessionId: (start1 as Extract<ServerMessage, { type: 'fishing_start' }>).session.sessionId, success: true, perfect: false },
+      3500
+    );
+    expect(getResourcePouchUsed(hero.resourcePouches, 'fish')).toBe(1);
+    expect(hero.inventory.length).toBe(invCountBefore);
+    expect(getConsumableQuantity(hero, 'raw_perch') + getConsumableQuantity(hero, 'raw_trout')).toBe(1);
+
+    // Fill remaining Angler's Creel capacity so the next catch overflows 1-per-slot into Backpack!
+    const { capacity: creelCap } = getResourcePouchCapacity(hero.skills.fishing.level);
+    addToResourcePouch(hero, 'raw_perch', creelCap - 1);
+    expect(getResourcePouchUsed(hero.resourcePouches, 'fish')).toBe(creelCap);
+
+    // 4. Fill backpack to MAX_INVENTORY_SIZE - 1, catch one more fish -> overflows into last Backpack slot, reports bagFull: true & blocks next cast!
+    while (hero.inventory.length < MAX_INVENTORY_SIZE - 1) {
+      hero.inventory.push(createItemInstance('raw_perch', { id: `filler_perch_${hero.inventory.length}`, quantity: 1 }));
+    }
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 4000);
+    const start2 = msgs.find((m) => m.type === 'fishing_start') as Extract<ServerMessage, { type: 'fishing_start' }>;
+    expect(start2).toBeDefined();
+    msgs.length = 0;
+    world.handleMessage(
+      hero.id,
+      { type: 'fishing_resolve', sessionId: start2.session.sessionId, success: true, perfect: false },
+      6200
+    );
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+    const overflowFish = hero.inventory[hero.inventory.length - 1];
+    expect(overflowFish.quantity).toBe(1);
+    expect(overflowFish.templateId === 'raw_perch' || overflowFish.templateId === 'raw_trout').toBe(true);
+    const fullEnd = msgs.find((m) => m.type === 'fishing_end') as Extract<ServerMessage, { type: 'fishing_end' }>;
+    expect(fullEnd?.reason).toBe('caught');
+    expect(fullEnd?.bagFull).toBe(true);
+    expect(fullEnd?.bagUsed).toBe(MAX_INVENTORY_SIZE);
+
+    // Trying to recast with both Angler's Creel and Backpack full is blocked cleanly!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 6600);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('full'))).toBe(true);
+
+    // 5. Multi-slot cooking consumes unstacked raw_perch across slots cleanly!
+    hero.resourcePouches = {};
+    hero.inventory = [
+      createItemInstance('raw_perch', { id: 'cook_p1', quantity: 1 }),
+      createItemInstance('raw_perch', { id: 'cook_p2', quantity: 1 }),
+      createItemInstance('raw_perch', { id: 'cook_p3', quantity: 1 }),
+      createItemInstance('oak_log', { id: 'cook_oak1', quantity: 1 }),
+      createItemInstance('oak_log', { id: 'cook_oak2', quantity: 1 }),
+      createItemInstance('oak_log', { id: 'cook_oak3', quantity: 1 })
+    ];
+    hero.x = 20;
+    hero.y = 10; // Next to Mirrorlake campfire (20, 11)
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 2 }, 7000);
+    expect(hero.inventory.filter((i) => i.templateId === 'raw_perch').length).toBe(1);
+    expect(hero.inventory.some((i) => i.templateId === 'grilled_perch' && i.quantity === 2)).toBe(true);
+
+    // 6. Bank Vault stacks OSRS non-stackable raw fish into 1 bank slot & unpacks back to individual bag slots on withdraw!
+    hero.x = 24;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 7200);
+    expect(hero.zoneId).toBe('valenhold');
+    hero.x = 9;
+    hero.y = 12;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_bank' }, 7300);
+    expect(hero.zoneId).toBe('valenhold_bank');
+    hero.x = 8;
+    hero.y = 6;
+    hero.inventory = [
+      createItemInstance('raw_perch', { id: 'bank_p1', quantity: 1 }),
+      createItemInstance('raw_perch', { id: 'bank_p2', quantity: 1 })
+    ];
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: 'bank_p1' }, 7400);
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: 'bank_p2' }, 7500);
+    expect(hero.inventory.length).toBe(0);
+    expect(hero.bank?.length).toBe(1);
+    expect(hero.bank?.[0].templateId).toBe('raw_perch');
+    expect(hero.bank?.[0].quantity).toBe(2);
+
+    world.handleMessage(hero.id, { type: 'bank_withdraw', itemId: hero.bank![0].id, quantity: 2 }, 7600);
+    expect(hero.bank?.length).toBe(0);
+    expect(hero.inventory.length).toBe(2);
+    expect(hero.inventory.every((i) => i.templateId === 'raw_perch' && i.quantity === 1)).toBe(true);
+  });
+
+  it('supports configurable test-server XP multipliers (10x Character XP & 4x Skill XP) while defaulting production GameWorld to 1x', async () => {
+    const defaultWorld = new GameWorld(new MemoryCharacterStore(), () => 0.5);
+    expect(defaultWorld.xpMultiplier).toBe(1);
+    expect(defaultWorld.skillXpMultiplier).toBe(1);
+
+    const testWorld = new GameWorld(new MemoryCharacterStore(), () => 0.5, {
+      xpMultiplier: 10,
+      skillXpMultiplier: 4
+    });
+    expect(testWorld.xpMultiplier).toBe(10);
+    expect(testWorld.skillXpMultiplier).toBe(4);
+
+    const msgs: ServerMessage[] = [];
+    const rookie = await testWorld.addPlayer('FastRookie', 'knight', (m) => msgs.push(m));
+    expect(rookie.level).toBe(1);
+    expect(rookie.xp).toBe(0);
+
+    // Move to Whispering Meadows and slay 2 Lv.1 Emerald Slimes (base 28 XP each -> 280 XP each at 10x -> Lv.2 in 2 kills!)
+    rookie.x = 42;
+    rookie.y = 15;
+    testWorld.handleMessage(rookie.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    expect(rookie.zoneId).toBe('meadows');
+    const meadowsZone = (testWorld as unknown as { zones: Map<string, any> }).zones.get('meadows');
+    const slimes = Array.from(meadowsZone.monsters.values()).filter((m: any) => m.templateId === 'emerald_slime');
+    expect(slimes.length).toBeGreaterThanOrEqual(2);
+
+    // Slay 1st slime -> +280 XP (almost Lv.2, since Lv.1->2 is 300 XP!)
+    const s1 = slimes[0] as any;
+    s1.hp = 1;
+    rookie.x = s1.x - 1;
+    rookie.y = s1.y;
+    rookie.aimX = 1;
+    rookie.aimY = 0;
+    testWorld.handleMessage(rookie.id, { type: 'target', monsterId: s1.id }, 1200);
+    testWorld.tick(1300);
+    expect(rookie.level).toBe(1);
+    expect(rookie.xp).toBe(280);
+
+    // Slay 2nd slime -> +280 XP -> reaches Lv.2 with 260 XP overflow!
+    const s2 = slimes[1] as any;
+    s2.hp = 1;
+    rookie.x = s2.x - 1;
+    rookie.y = s2.y;
+    testWorld.handleMessage(rookie.id, { type: 'target', monsterId: s2.id }, 2500);
+    testWorld.tick(2600);
+    expect(rookie.level).toBe(2);
+    expect(rookie.xp).toBe(260);
+
+    // Verify 4x Fishing Skill XP scales cleanly on test server (1 Raw Silver Perch = 25 * 4 = 100 Fishing XP -> Lv.2 in 1 catch!)
+    rookie.zoneId = 'mirrorlake';
+    rookie.x = 17;
+    rookie.y = 8;
+    rookie.equipment.weapon = createItemInstance('wooden_fishing_pole', { id: 'fast_pole', quantity: 1 });
+    msgs.length = 0;
+    testWorld.handleMessage(rookie.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 3000);
+    const fStart = msgs.find((m) => m.type === 'fishing_start') as Extract<ServerMessage, { type: 'fishing_start' }>;
+    expect(fStart).toBeDefined();
+    msgs.length = 0;
+    testWorld.handleMessage(
+      rookie.id,
+      { type: 'fishing_resolve', sessionId: fStart.session.sessionId, success: true, perfect: false },
+      5200
+    );
+    const fEnd = msgs.find((m) => m.type === 'fishing_end') as Extract<ServerMessage, { type: 'fishing_end' }>;
+    expect(fEnd?.xp).toBeGreaterThanOrEqual(80); // 4x base fish XP!
+    expect(rookie.skills.fishing.level).toBeGreaterThanOrEqual(2);
   });
 });
 

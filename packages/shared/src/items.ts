@@ -1,4 +1,14 @@
-import type { EquipmentMap, ItemInstance, ItemTemplate, LegendaryAspectId, Rarity, SetBonusId, StatBlock } from './types.js';
+import type {
+  EquipmentMap,
+  GearDifficultyTier,
+  GearSourcePillar,
+  ItemInstance,
+  ItemTemplate,
+  LegendaryAspectId,
+  Rarity,
+  SetBonusId,
+  StatBlock
+} from './types.js';
 
 export const MAX_BANK_SIZE = 60;
 
@@ -107,21 +117,87 @@ export interface SetBonusTier {
   moveSpeedBonus?: number;
   gatherXpBonus?: number; // e.g. 0.20 = +20% skilling XP
   doubleGatherChance?: number; // e.g. 0.25 = +25% bonus catch/log chance
+  damageReductionPct?: number; // e.g. 0.06 = 6% flat damage mitigation
+  healPowerPct?: number; // e.g. 0.15 = +15% heal strength
+  aoeRadiusBonus?: number; // e.g. 0.45 = +0.45 tiles AoE radius
+  lifeLeechOnCrit?: number; // e.g. 0.08 = leech 8% of crit damage as HP
+  passiveHpRegen?: number; // e.g. 5 = +5 passive HP regen per tick
 }
 
 export interface SetBonusDef {
   id: SetBonusId;
   name: string;
   color: string;
+  /** Organic equip level — does not have to sit on exact multiples of 10 */
+  reqLevel: number;
+  category: 'combat' | 'skilling';
+  sourcePillar: GearSourcePillar;
+  /** Effort/difficulty tier: harder-to-earn or craft sets punch above their level */
+  difficulty: GearDifficultyTier;
+  roleTag: string;
+  howToObtain: string;
   pieceIds: string[];
   tiers: SetBonusTier[];
 }
 
 export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
+  slime_touched: {
+    id: 'slime_touched',
+    name: 'Slime-Touched Vitality',
+    color: '#34d399',
+    reqLevel: 3,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'accessible',
+    roleTag: 'HP Regen & Heal Sustain (2pc Micro)',
+    howToObtain: 'Drops from Emerald Slimes in Whispering Meadows',
+    pieceIds: ['slime_gel_ring', 'slime_spongy_boots'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+35 Max HP, +4 HP Regen/tick, +12% Heal Power',
+        stats: { maxHp: 35 },
+        passiveHpRegen: 4,
+        healPowerPct: 0.12
+      }
+    ]
+  },
+  boarhide_bruiser: {
+    id: 'boarhide_bruiser',
+    name: 'Boarhide Bruiser',
+    color: '#d97706',
+    reqLevel: 4,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'accessible',
+    roleTag: 'Melee Power & Scrapper Toughness',
+    howToObtain: 'Drops from Wild Boars & Briar Brutes in Meadows / Briarwood',
+    pieceIds: ['boarhide_vest', 'boarhide_bracers', 'boar_tusk_amulet'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+8 ATK, +45 Max HP, +4% Dmg Reduction',
+        stats: { attack: 8, maxHp: 45 },
+        damageReductionPct: 0.04
+      },
+      {
+        pieces: 3,
+        label: '+10 ATK, +5% Crit, +6% Crit Life Leech',
+        stats: { attack: 10, critChance: 5 },
+        lifeLeechOnCrit: 0.06
+      }
+    ]
+  },
   crypt_warden: {
     id: 'crypt_warden',
     name: 'Crypt Warden',
     color: '#f59e0b',
+    reqLevel: 4,
+    category: 'combat',
+    sourcePillar: 'pq_dungeon',
+    difficulty: 'challenge',
+    roleTag: 'Dungeon Tank & Shield Bruiser',
+    howToObtain: "Moonlit Crypt PQ & Lutik's Crypt Warden Boss",
     pieceIds: ['warden_plate', 'crown_of_embers', 'crypt_warden_cloak', 'crypt_gauntlets'],
     tiers: [
       { pieces: 2, label: '+12 DEF, +65 Max HP', stats: { defense: 12, maxHp: 65 } },
@@ -133,10 +209,43 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       }
     ]
   },
+  oak_acolyte: {
+    id: 'oak_acolyte',
+    name: 'Runewoven Acolyte',
+    color: '#60a5fa',
+    reqLevel: 5,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Spell AoE Radius, MP & Cooldowns',
+    howToObtain: 'Crafted at Valenhold Forge (Oak Logs & Rune Essence)',
+    pieceIds: ['oak_runecowl', 'oak_rune_wraps', 'oak_focus_charm'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+10 MAG, +55 Max MP, -7% Cooldowns',
+        stats: { magic: 10, maxMp: 55 },
+        cooldownReduction: 0.07
+      },
+      {
+        pieces: 3,
+        label: '+12 MAG, +0.45t AoE Radius, +15% Heal Power',
+        stats: { magic: 12 },
+        aoeRadiusBonus: 0.45,
+        healPowerPct: 0.15
+      }
+    ]
+  },
   starlight_arcana: {
     id: 'starlight_arcana',
     name: 'Starlight Arcana',
     color: '#67e8f9',
+    reqLevel: 5,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'challenge',
+    roleTag: 'High-Crit Arcane Caster',
+    howToObtain: 'Abyssal Archlich Boss & Sunken Catacombs',
     pieceIds: ['archlich_scepter', 'starlight_mantle', 'astral_gloves', 'starlight_pendant'],
     tiers: [
       { pieces: 2, label: '+16 MAG, +80 Max MP', stats: { magic: 16, maxMp: 80 } },
@@ -153,6 +262,12 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     id: 'briarstalker',
     name: 'Briarstalker Hunt',
     color: '#4ade80',
+    reqLevel: 6,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Ranger Kiting, Crit & Cooldowns',
+    howToObtain: 'Briarwood Forest monsters, Regional Boss & Frontier quests',
     pieceIds: ['briarstalker_hood', 'briarstalker_jerkin', 'briarstalker_boots', 'briarstalker_quiver'],
     tiers: [
       { pieces: 2, label: '+10 ATK, +7% Crit, +5% Move Speed', stats: { attack: 10, critChance: 7 }, moveSpeedBonus: 0.05 },
@@ -165,10 +280,181 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       }
     ]
   },
+  wolf_stalker: {
+    id: 'wolf_stalker',
+    name: 'Timberwolf Fang',
+    color: '#94a3b8',
+    reqLevel: 7,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Attack Speed, Mobility & Crit Leech',
+    howToObtain: 'Drops from Timber Wolves & Briar Spiders in Briarwood',
+    pieceIds: ['wolf_pelt_cloak', 'wolf_fang_gloves', 'wolf_stride_boots'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+8 Speed, +6% Crit, +6% Move Speed',
+        stats: { speed: 8, critChance: 6 },
+        moveSpeedBonus: 0.06
+      },
+      {
+        pieces: 3,
+        label: '+12 ATK, +10% Crit Life Leech, +10% Crit Dmg',
+        stats: { attack: 12 },
+        lifeLeechOnCrit: 0.1,
+        critDamageBonus: 0.1
+      }
+    ]
+  },
+  bronze_bulwark: {
+    id: 'bronze_bulwark',
+    name: 'Forged Bronze Bulwark',
+    color: '#fbbf24',
+    reqLevel: 8,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'contested',
+    roleTag: 'Heavy Fortress Tank & Mitigation',
+    howToObtain: 'Smithed at Valenhold Forge (Bronze & Iron Bars)',
+    pieceIds: ['bronze_bulwark_helm', 'bronze_bulwark_plate', 'bronze_bulwark_greaves', 'bronze_bulwark_shield'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+15 DEF, +80 Max HP, +6% Dmg Reduction',
+        stats: { defense: 15, maxHp: 80 },
+        damageReductionPct: 0.06
+      },
+      {
+        pieces: 3,
+        label: '+12 DEF, +22% Shield Power, +5 HP Regen/tick',
+        stats: { defense: 12 },
+        shieldPowerPct: 0.22,
+        passiveHpRegen: 5
+      }
+    ]
+  },
+  goblin_cutthroat: {
+    id: 'goblin_cutthroat',
+    name: 'Goblin Cutthroat',
+    color: '#f87171',
+    reqLevel: 9,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Glass-Cannon Crit Burst & Haste',
+    howToObtain: 'Drops from Goblin Footmen & Goblin Raiders in Briarwood / Ruins',
+    pieceIds: ['cutthroat_bandana', 'cutthroat_gloves', 'cutthroat_signet'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+11% Crit, +12% Crit Dmg, +7% Move Speed',
+        stats: { critChance: 11 },
+        critDamageBonus: 0.12,
+        moveSpeedBonus: 0.07
+      },
+      {
+        pieces: 3,
+        label: '+14 ATK, +8 Speed, +18% Crit Dmg',
+        stats: { attack: 14, speed: 8 },
+        critDamageBonus: 0.18
+      }
+    ]
+  },
+  hearthstone_chef: {
+    id: 'hearthstone_chef',
+    name: 'Hearthstone Chef',
+    color: '#fb923c',
+    reqLevel: 9,
+    category: 'skilling',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Cooking / Gathering + Healer Micro (2pc)',
+    howToObtain: 'Crafted at Valenhold Forge (Oak Logs & Bronze Bars)',
+    pieceIds: ['chef_hearth_apron', 'chef_spice_amulet'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+22% Skilling XP, +20% Double Gather, +25% Heal Power, +5 HP Regen',
+        stats: {},
+        gatherXpBonus: 0.22,
+        doubleGatherChance: 0.2,
+        healPowerPct: 0.25,
+        passiveHpRegen: 5
+      }
+    ]
+  },
+  ashen_raider: {
+    id: 'ashen_raider',
+    name: 'Ashen Warband',
+    color: '#ef4444',
+    reqLevel: 12,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'challenge',
+    roleTag: 'Heavy AoE Cleave, Mitigation & Leech',
+    howToObtain: 'Drops from Ashen Orcs, Crypt Dreadblades & Ashen Golems',
+    pieceIds: ['ashen_warhelm', 'ashen_warplate', 'ashen_warboots', 'ashen_war_ring'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+14 ATK, +100 Max HP, +0.40t AoE Radius',
+        stats: { attack: 14, maxHp: 100 },
+        aoeRadiusBonus: 0.4
+      },
+      {
+        pieces: 3,
+        label: '+16 DEF, +8% Dmg Reduction, +9% Crit Life Leech',
+        stats: { defense: 16 },
+        damageReductionPct: 0.08,
+        lifeLeechOnCrit: 0.09
+      },
+      {
+        pieces: 4,
+        label: '+20 ATK, +15% Crit Dmg, +0.60t Extra AoE Radius',
+        stats: { attack: 20 },
+        critDamageBonus: 0.15,
+        aoeRadiusBonus: 0.6
+      }
+    ]
+  },
+  emberglass_pyre: {
+    id: 'emberglass_pyre',
+    name: 'Emberglass Pyromancy',
+    color: '#f97316',
+    reqLevel: 14,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'challenge',
+    roleTag: 'Explosive Spell AoE & Burst Casting',
+    howToObtain: 'Ember Imps & Starlight Runeforge Crafting (punches like Lv.17–18)',
+    pieceIds: ['emberglass_diadem', 'emberglass_robe', 'emberglass_signet'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+22 MAG, +95 Max MP, +0.55t AoE Radius',
+        stats: { magic: 22, maxMp: 95 },
+        aoeRadiusBonus: 0.55
+      },
+      {
+        pieces: 3,
+        label: '+12% Crit, +20% Crit Dmg, -11% Cooldowns',
+        stats: { critChance: 12 },
+        critDamageBonus: 0.2,
+        cooldownReduction: 0.11
+      }
+    ]
+  },
   sunscorched_nomad: {
     id: 'sunscorched_nomad',
     name: 'Sunscorched Nomad',
     color: '#f59e0b',
+    reqLevel: 16,
+    category: 'combat',
+    sourcePillar: 'monsters',
+    difficulty: 'contested',
+    roleTag: 'Hybrid Desert Skirmisher & Crit Speed',
+    howToObtain: 'Sunscorched Dunes monsters, Sun Pharaoh Boss & Sunsteel Smithing',
     pieceIds: ['dune_sunhelm', 'sunsteel_plate', 'dune_strider_boots', 'dune_gauntlets', 'scarab_amulet'],
     tiers: [
       { pieces: 2, label: '+16 ATK/MAG, +16 DEF, +95 Max HP', stats: { attack: 16, magic: 16, defense: 16, maxHp: 95 } },
@@ -181,10 +467,51 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       }
     ]
   },
+  mithril_sanctuary: {
+    id: 'mithril_sanctuary',
+    name: 'Masterwork Mithril Sanctuary',
+    color: '#38bdf8',
+    reqLevel: 18,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'masterwork',
+    roleTag: 'Masterwork Tank, Shield & Healer (Punches ~Lv.23)',
+    howToObtain: 'High-Effort Smithing Masterwork (Mithril, Starlight & Magma Bars)',
+    pieceIds: ['sanctuary_helm', 'sanctuary_aegis_plate', 'sanctuary_gauntlets', 'sanctuary_mantle'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+24 DEF, +150 Max HP, +10% Dmg Reduction',
+        stats: { defense: 24, maxHp: 150 },
+        damageReductionPct: 0.1
+      },
+      {
+        pieces: 3,
+        label: '+28% Shield Power, +30% Heal Power, +9 HP Regen/tick',
+        stats: {},
+        shieldPowerPct: 0.28,
+        healPowerPct: 0.3,
+        passiveHpRegen: 9
+      },
+      {
+        pieces: 4,
+        label: '+20 ATK/MAG, -12% Cooldowns, +6% Extra Dmg Reduction',
+        stats: { attack: 20, magic: 20 },
+        cooldownReduction: 0.12,
+        damageReductionPct: 0.06
+      }
+    ]
+  },
   master_gatherer: {
     id: 'master_gatherer',
     name: 'Master Angler & Woodsman',
     color: '#6ee787',
+    reqLevel: 1,
+    category: 'skilling',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Fishing, Woodcutting & Cooking XP / Double Yield',
+    howToObtain: 'Skilling milestones, rare catches & Valenhold Artisan trade',
     pieceIds: ['angler_cape', 'woodsman_grips', 'harvesters_charm'],
     tiers: [
       {
@@ -203,10 +530,70 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       }
     ]
   },
+  ironpeak_artisan: {
+    id: 'ironpeak_artisan',
+    name: 'Ironpeak Artisan',
+    color: '#f59e0b',
+    reqLevel: 1,
+    category: 'skilling',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Mining & Smithing XP + Double Ore',
+    howToObtain: 'Mining / Smithing milestones & Quarry drops',
+    pieceIds: ['prospector_helm', 'forgehand_apron', 'smelter_gauntlets'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20% Mining/Smithing XP, +12 DEF',
+        stats: { defense: 12 },
+        gatherXpBonus: 0.2
+      },
+      {
+        pieces: 3,
+        label: '+25% Double Ore/Craft Chance, +18% Extra Skilling XP',
+        stats: { maxHp: 65 },
+        gatherXpBonus: 0.18,
+        doubleGatherChance: 0.25
+      }
+    ]
+  },
+  mystic_artisan: {
+    id: 'mystic_artisan',
+    name: 'Mystic Artisan',
+    color: '#c084fc',
+    reqLevel: 1,
+    category: 'skilling',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Herblore & Runecrafting XP + Double Herbs',
+    howToObtain: 'Herblore / Runecrafting milestones & Altar crafts',
+    pieceIds: ['herbalist_hood', 'runescribe_gloves', 'alchemist_satchel'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20% Herblore/Runecrafting XP, +60 Max MP',
+        stats: { maxMp: 60 },
+        gatherXpBonus: 0.2
+      },
+      {
+        pieces: 3,
+        label: '+25% Double Herb/Essence Chance, +18% Extra Skilling XP',
+        stats: { magic: 12 },
+        gatherXpBonus: 0.18,
+        doubleGatherChance: 0.25
+      }
+    ]
+  },
   frostguard_regalia: {
     id: 'frostguard_regalia',
     name: 'Frostguard Regalia',
     color: '#7dd3fc',
+    reqLevel: 22,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'challenge',
+    roleTag: 'Glacial Tank / Spellblade + Shield & CDR',
+    howToObtain: 'Frostpeak Pass, Glacier Sovereign Boss, PQ Shop & Magma/Starlight Smithing',
     pieceIds: ['frostguard_helm', 'frostguard_cuirass', 'frostguard_boots', 'frostguard_gauntlets', 'frostcrown_mantle'],
     tiers: [
       {
@@ -227,6 +614,12 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     id: 'caldera_sovereign',
     name: 'Caldera Sovereign',
     color: '#fb923c',
+    reqLevel: 30,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'masterwork',
+    roleTag: '2nd-Job Pinnacle Boss & Obsidian Masterwork',
+    howToObtain: 'Obsidian Overlord Boss, Caldera PQ Shop & Obsidian Smithing',
     pieceIds: [
       'caldera_obsidian_plate',
       'caldera_obsidian_helm',
@@ -254,48 +647,6 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
         moveSpeedBonus: 0.08
       }
     ]
-  },
-  ironpeak_artisan: {
-    id: 'ironpeak_artisan',
-    name: 'Ironpeak Artisan',
-    color: '#f59e0b',
-    pieceIds: ['prospector_helm', 'forgehand_apron', 'smelter_gauntlets'],
-    tiers: [
-      {
-        pieces: 2,
-        label: '+20% Mining/Smithing XP, +12 DEF',
-        stats: { defense: 12 },
-        gatherXpBonus: 0.2
-      },
-      {
-        pieces: 3,
-        label: '+25% Double Ore/Craft Chance, +18% Extra Skilling XP',
-        stats: { maxHp: 65 },
-        gatherXpBonus: 0.18,
-        doubleGatherChance: 0.25
-      }
-    ]
-  },
-  mystic_artisan: {
-    id: 'mystic_artisan',
-    name: 'Mystic Artisan',
-    color: '#c084fc',
-    pieceIds: ['herbalist_hood', 'runescribe_gloves', 'alchemist_satchel'],
-    tiers: [
-      {
-        pieces: 2,
-        label: '+20% Herblore/Runecrafting XP, +60 Max MP',
-        stats: { maxMp: 60 },
-        gatherXpBonus: 0.2
-      },
-      {
-        pieces: 3,
-        label: '+25% Double Herb/Essence Chance, +18% Extra Skilling XP',
-        stats: { magic: 12 },
-        gatherXpBonus: 0.18,
-        doubleGatherChance: 0.25
-      }
-    ]
   }
 };
 
@@ -316,6 +667,11 @@ export function computeActiveSetBonuses(equipment: EquipmentMap): {
   moveSpeedBonus: number;
   gatherXpBonus: number;
   doubleGatherChance: number;
+  damageReductionPct: number;
+  healPowerPct: number;
+  aoeRadiusBonus: number;
+  lifeLeechOnCrit: number;
+  passiveHpRegen: number;
   sets: ActiveSetSummary[];
 } {
   const counts = new Map<SetBonusId, number>();
@@ -332,6 +688,11 @@ export function computeActiveSetBonuses(equipment: EquipmentMap): {
   let moveSpeedBonus = 0;
   let gatherXpBonus = 0;
   let doubleGatherChance = 0;
+  let damageReductionPct = 0;
+  let healPowerPct = 0;
+  let aoeRadiusBonus = 0;
+  let lifeLeechOnCrit = 0;
+  let passiveHpRegen = 0;
   const sets: ActiveSetSummary[] = [];
 
   for (const [sid, count] of counts.entries()) {
@@ -359,6 +720,11 @@ export function computeActiveSetBonuses(equipment: EquipmentMap): {
       moveSpeedBonus += tier.moveSpeedBonus ?? 0;
       gatherXpBonus += tier.gatherXpBonus ?? 0;
       doubleGatherChance += tier.doubleGatherChance ?? 0;
+      damageReductionPct += tier.damageReductionPct ?? 0;
+      healPowerPct += tier.healPowerPct ?? 0;
+      aoeRadiusBonus += tier.aoeRadiusBonus ?? 0;
+      lifeLeechOnCrit += tier.lifeLeechOnCrit ?? 0;
+      passiveHpRegen += tier.passiveHpRegen ?? 0;
     }
   }
 
@@ -370,6 +736,11 @@ export function computeActiveSetBonuses(equipment: EquipmentMap): {
     moveSpeedBonus,
     gatherXpBonus,
     doubleGatherChance,
+    damageReductionPct,
+    healPowerPct,
+    aoeRadiusBonus,
+    lifeLeechOnCrit,
+    passiveHpRegen,
     sets
   };
 }
@@ -1132,7 +1503,23 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 90
   },
 
-  // Gathering Tools (Fishing Poles & Woodcutting Axes — must be equipped in Weapon slot to use)
+  // Gathering Tools (Fishing Tools & Woodcutting Axes — must be equipped in Weapon slot to use)
+  small_cast_net: {
+    id: 'small_cast_net',
+    name: 'Woven Cast Net',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fishing_pole',
+    description: 'Weighted rope mesh net (Req Fishing Lv.1). Ideal for sweeping shallow schooling fish like Silver Perch & Brook Trout.',
+    sellValue: 18,
+    toolKind: 'fishing_pole',
+    fishingToolStyle: 'net',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
   wooden_fishing_pole: {
     id: 'wooden_fishing_pole',
     name: 'Ash Fishing Pole',
@@ -1141,9 +1528,10 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'fishing_pole',
-    description: 'Supple ash rod. Equip in your Weapon slot to fish in lakes and ponds (very weak in combat).',
+    description: 'Supple ash rod (Req Fishing Lv.1). Classic baited bobber fishing for ponds and lakes.',
     sellValue: 15,
     toolKind: 'fishing_pole',
+    fishingToolStyle: 'rod',
     toolTier: 1,
     reqSkillLevel: 1,
     defaultRarity: 'common'
@@ -1156,11 +1544,44 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'fishing_pole',
-    description: 'Tier 2 Fishing Pole (Req Fishing Lv.3). Equip in your Weapon slot for a wider catch bar & rare fish luck.',
+    description: 'Tier 2 Fishing Rod (Req Fishing Lv.3). Balanced bait rod for River Bass, Golden Carp & deeper waters.',
     sellValue: 90,
     toolKind: 'fishing_pole',
+    fishingToolStyle: 'rod',
     toolTier: 2,
     reqSkillLevel: 3,
+    defaultRarity: 'uncommon'
+  },
+  willow_fly_rod: {
+    id: 'willow_fly_rod',
+    name: 'Willow Fly Rod',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fishing_pole',
+    description: 'Whippy Tier 2 Fly Rod (Req Fishing Lv.3). Graceful false-cast dry-fly loops prized by Brook Trout, Oasis Koi & Salmon.',
+    sellValue: 95,
+    toolKind: 'fishing_pole',
+    fishingToolStyle: 'fly_rod',
+    toolTier: 2,
+    reqSkillLevel: 3,
+    defaultRarity: 'uncommon'
+  },
+  barbed_fishing_spear: {
+    id: 'barbed_fishing_spear',
+    name: 'Barbed Fishing Spear',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: { attack: 2 },
+    icon: 'fishing_pole',
+    description: 'Pronged Tier 2 Fishing Spear (Req Fishing Lv.4). Required for Spear Dropoff spots (River Bass & rare Moonfin Pike).',
+    sellValue: 135,
+    toolKind: 'fishing_pole',
+    fishingToolStyle: 'spear',
+    toolTier: 2,
+    reqSkillLevel: 4,
     defaultRarity: 'uncommon'
   },
   starlight_rod: {
@@ -1171,11 +1592,28 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'fishing_pole',
-    description: 'Tier 3 Master Pole (Req Fishing Lv.6). Equip in your Weapon slot for huge catch bar & rare fish luck.',
+    description: 'Tier 3 Master Rod (Req Fishing Lv.6). Faster bites & rare fish luck at Bait Rod spots.',
     sellValue: 225,
     toolKind: 'fishing_pole',
+    fishingToolStyle: 'rod',
     toolTier: 3,
     reqSkillLevel: 6,
+    defaultRarity: 'rare'
+  },
+  iron_harpoon: {
+    id: 'iron_harpoon',
+    name: 'Iron Whaler Harpoon',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: { attack: 3 },
+    icon: 'fishing_pole',
+    description: 'Heavy corded Tier 3 Harpoon (Req Fishing Lv.5). Required for Deep Harpoon spots (Moonfin Pike & rare Starlight Salmon).',
+    sellValue: 245,
+    toolKind: 'fishing_pole',
+    fishingToolStyle: 'harpoon',
+    toolTier: 3,
+    reqSkillLevel: 5,
     defaultRarity: 'rare'
   },
   iron_hatchet: {
@@ -1224,7 +1662,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'rare'
   },
 
-  // Raw Fish
+  // Raw Fish (OSRS-style: 1 slot per raw fish in your backpack; stacks neatly in your Bank Vault!)
   raw_perch: {
     id: 'raw_perch',
     name: 'Raw Silver Perch',
@@ -1234,7 +1672,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Fresh lake perch. Cook at a campfire with an Oak Log to make Grilled Silver Perch.',
     sellValue: 10,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   raw_trout: {
@@ -1246,7 +1684,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Speckled stream trout. Cook over a campfire for restorative Seared Brook Trout.',
     sellValue: 16,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   raw_bass: {
@@ -1258,7 +1696,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Hearty emerald bass. Smoke with Birch Logs for Hearth-Smoked Bass (+DEF buff).',
     sellValue: 24,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'uncommon'
   },
   raw_golden_carp: {
@@ -1270,7 +1708,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Shimmering golden carp prized by chefs for regenerating Golden Carp Feasts.',
     sellValue: 38,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'uncommon'
   },
   raw_moonfin: {
@@ -1282,7 +1720,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Rare lunar-scaled pike. Cook with Willow Logs for a crit-boosting Hunter Fillet.',
     sellValue: 55,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'rare'
   },
   raw_starlight_salmon: {
@@ -1294,11 +1732,11 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Legendary glowing salmon from Mirrorlake depths. Simmer with Elderwood for Starlight Stew.',
     sellValue: 85,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
 
-  // Timber Logs
+  // Timber Logs (1-per-slot in Backpack, auto-stored in Timber Harness & stacked infinitely in Bank!)
   oak_log: {
     id: 'oak_log',
     name: 'Oak Log',
@@ -1308,7 +1746,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Warm-burning oak firewood used for campfire cooking.',
     sellValue: 8,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   birch_log: {
@@ -1320,7 +1758,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Aromatic pale birch timber ideal for smoking hearty river fish.',
     sellValue: 16,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   willow_log: {
@@ -1332,7 +1770,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Fragrant riverside willow wood that infuses gourmet fillets with keen focus.',
     sellValue: 28,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'uncommon'
   },
   elderwood_log: {
@@ -1344,7 +1782,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Ancient ember-hearted timber used to brew legendary Starlight Salmon Stew.',
     sellValue: 52,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'rare'
   },
 
@@ -1528,7 +1966,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'epic'
   },
 
-  // === Raw Ores & Smelted Bars ===
+  // === Raw Ores (1-per-slot in Backpack, auto-stored in Ore Sack & stacked infinitely in Bank!) & Smelted Bars ===
   copper_ore: {
     id: 'copper_ore',
     name: 'Copper Ore',
@@ -1538,7 +1976,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Warm reddish copper ore mined in Ironpeak Quarry. Smelt into Bronze Bars.',
     sellValue: 11,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   iron_ore: {
@@ -1550,7 +1988,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Dense grey iron ore. Smelt into Iron Bars or forge Starlight Stones.',
     sellValue: 22,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'uncommon'
   },
   mithril_ore: {
@@ -1562,7 +2000,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Azure-veined mithril ore prized by master smiths for endgame arms & plate.',
     sellValue: 46,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'rare'
   },
   starlight_ore: {
@@ -1574,7 +2012,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Celestial crystalline ore from deep Ironpeak. Smelts into radiant Starlight Bars.',
     sellValue: 88,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
   bronze_bar: {
@@ -2139,7 +2577,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Iridescent gold-and-turquoise koi fished from the oasis of Sunscorched Dunes.',
     sellValue: 62,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'rare'
   },
   spiced_oasis_koi: {
@@ -2792,6 +3230,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 480,
     stackable: false,
     toolKind: 'fishing_pole',
+    fishingToolStyle: 'fly_rod',
     toolTier: 4,
     reqSkillLevel: 8,
     defaultRarity: 'epic'
@@ -2987,7 +3426,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Glowing volcanic ore mined in Obsidian Caldera (Mining Lv.9). Smelts into Magma Bars.',
     sellValue: 135,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
   obsidian_ore: {
@@ -2999,7 +3438,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Apex volcanic crystal mined in Caldera Core (Mining Lv.11). Smelts into Obsidian Bars.',
     sellValue: 210,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'mythic'
   },
   magma_bar: {
@@ -3035,7 +3474,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Heat-scaled lava fish caught from thermal vents in Obsidian Caldera (Fishing Lv.9).',
     sellValue: 140,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
   ashen_log: {
@@ -3047,7 +3486,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Charred iron-hard volcanic timber felled in Obsidian Caldera (Woodcutting Lv.9).',
     sellValue: 115,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
   emberbloom_herb: {
@@ -3244,6 +3683,50 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: {},
     icon: 'ancient_seal',
     description: 'Pulsing core pried from Caldera Core infernal guardians. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
+  quest_meadow_slime_gel: {
+    id: 'quest_meadow_slime_gel',
+    name: 'Meadow Slime Core',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'slime_gel',
+    description: 'Concentrated emerald gel recovered from Whispering Meadows slimes for Sister Elara. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
+  quest_quarry_sample: {
+    id: 'quest_quarry_sample',
+    name: 'Ironpeak Ore Sample',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: "Master Miner Torin's high-grade ore sample bound for Orin's Grand Smithy. Stored in your Quest Items inventory (cannot be banked).",
+    sellValue: 0,
+    stackable: true
+  },
+  quest_stolen_supply_crate: {
+    id: 'quest_stolen_supply_crate',
+    name: 'Valenhold Supply Crate',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'log',
+    description: "Stolen Valenhold caravan crate reclaimed from Goblin Outpost raiders for Bram. Stored in your Quest Items inventory (cannot be banked).",
+    sellValue: 0,
+    stackable: true
+  },
+  quest_boar_tusk: {
+    id: 'quest_boar_tusk',
+    name: 'Cracked Boar Tusk',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'whetstone',
+    description: 'Heavy ivory tusk collected from Wild Boars in Whispering Meadows for Bram’s hunting bounty. Stored in your Quest Items inventory (cannot be banked).',
     sellValue: 0,
     stackable: true
   },
@@ -3687,11 +4170,12 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     slot: 'weapon',
     minLevel: 1,
     toolKind: 'fishing_pole',
+    fishingToolStyle: 'harpoon',
     toolTier: 5,
     reqSkillLevel: 10,
     baseStats: { attack: 4 },
     icon: 'fishing_pole',
-    description: 'Tier-5 masterwork volcanic angler rod. Equip to fish Lv.1–12 waters with fastest bites & +20% bonus catch speed.',
+    description: 'Tier-5 masterwork volcanic harpoon-rod. Equip to fish Lv.1–12 waters with fastest bites & +20% bonus catch speed.',
     sellValue: 520,
     stackable: false,
     defaultRarity: 'mythic'
@@ -3764,6 +4248,422 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 260,
     stackable: false,
     defaultRarity: 'epic'
+  },
+  // === Round 59: 10 Diverse Varying-Level & Difficulty-Scaled Gear Sets (31 pieces) ===
+  // 1. Slime-Touched Vitality (Lv.3 · 2pc Micro-Set · Regen & Heal Sustain)
+  slime_gel_ring: {
+    id: 'slime_gel_ring',
+    name: 'Emerald Gel Band',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 3,
+    setId: 'slime_touched',
+    baseStats: { maxHp: 22, defense: 3 },
+    icon: 'ring',
+    description: 'Cool emerald slime resin set into copper. Gently knits minor wounds over time.',
+    sellValue: 48,
+    defaultRarity: 'uncommon'
+  },
+  slime_spongy_boots: {
+    id: 'slime_spongy_boots',
+    name: 'Slime-Cushioned Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 3,
+    setId: 'slime_touched',
+    baseStats: { defense: 5, maxHp: 26, speed: 3 },
+    icon: 'boots',
+    description: 'Springy moss-gel soles prized by Meadow adventurers for steady stamina.',
+    sellValue: 55,
+    defaultRarity: 'uncommon'
+  },
+  // 2. Boarhide Bruiser (Lv.4 · 3pc · Melee Scrapper & Toughness)
+  boarhide_vest: {
+    id: 'boarhide_vest',
+    name: 'Boarhide Brigandine',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 4,
+    setId: 'boarhide_bruiser',
+    baseStats: { defense: 11, maxHp: 42, attack: 5 },
+    icon: 'armor',
+    description: 'Thick bristle-lined hide cured from Whispering Meadows wild boars.',
+    sellValue: 78,
+    defaultRarity: 'uncommon'
+  },
+  boarhide_bracers: {
+    id: 'boarhide_bracers',
+    name: 'Boarhide Wristguards',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 4,
+    setId: 'boarhide_bruiser',
+    baseStats: { attack: 6, defense: 4, maxHp: 18 },
+    icon: 'gloves',
+    description: 'Heavy strapped leather cuffs built for brawling through brush and bone.',
+    sellValue: 64,
+    defaultRarity: 'uncommon'
+  },
+  boar_tusk_amulet: {
+    id: 'boar_tusk_amulet',
+    name: 'Carved Boar-Tusk Charm',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 4,
+    setId: 'boarhide_bruiser',
+    baseStats: { attack: 5, maxHp: 24, critChance: 3 },
+    icon: 'amulet',
+    description: 'Twin ivory tusks bound on braided cord to steel a scrapper’s nerve.',
+    sellValue: 70,
+    defaultRarity: 'uncommon'
+  },
+  // 3. Runewoven Acolyte (Lv.5 · 3pc Crafted · Spell AoE, MP & CDR)
+  oak_runecowl: {
+    id: 'oak_runecowl',
+    name: 'Runewoven Oak Cowl',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 5,
+    setId: 'oak_acolyte',
+    baseStats: { magic: 9, maxMp: 38, defense: 5 },
+    icon: 'helm',
+    description: 'Carved oak-bead hood stitched with shimmering starter rune essence.',
+    sellValue: 88,
+    defaultRarity: 'uncommon'
+  },
+  oak_rune_wraps: {
+    id: 'oak_rune_wraps',
+    name: 'Runewoven Casting Wraps',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 5,
+    setId: 'oak_acolyte',
+    baseStats: { magic: 8, maxMp: 32, critChance: 3 },
+    icon: 'gloves',
+    description: 'Essence-threaded linen wraps that widen and steady early spell arcs.',
+    sellValue: 82,
+    defaultRarity: 'uncommon'
+  },
+  oak_focus_charm: {
+    id: 'oak_focus_charm',
+    name: 'Heartwood Focus Pendant',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 5,
+    setId: 'oak_acolyte',
+    baseStats: { magic: 7, maxMp: 44, speed: 3 },
+    icon: 'amulet',
+    description: 'Polished oak core housing a resonant blue rune shard.',
+    sellValue: 92,
+    defaultRarity: 'rare'
+  },
+  // 4. Timberwolf Fang (Lv.7 · 3pc Contested · Attack Speed, Mobility & Crit Leech)
+  wolf_pelt_cloak: {
+    id: 'wolf_pelt_cloak',
+    name: 'Timberwolf Pelt Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 7,
+    setId: 'wolf_stalker',
+    baseStats: { attack: 8, speed: 6, critChance: 4, defense: 6 },
+    icon: 'cape',
+    description: 'Silver-gray wolf pelt worn by swift Briarwood pack hunters.',
+    sellValue: 130,
+    defaultRarity: 'rare'
+  },
+  wolf_fang_gloves: {
+    id: 'wolf_fang_gloves',
+    name: 'Timberwolf Fang Grips',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 7,
+    setId: 'wolf_stalker',
+    baseStats: { attack: 9, critChance: 5, speed: 5 },
+    icon: 'gloves',
+    description: 'Spiked wolf-tooth gauntlets that draw vitality on critical strikes.',
+    sellValue: 126,
+    defaultRarity: 'rare'
+  },
+  wolf_stride_boots: {
+    id: 'wolf_stride_boots',
+    name: 'Timberwolf Stride Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 7,
+    setId: 'wolf_stalker',
+    baseStats: { defense: 7, speed: 7, maxHp: 32, critChance: 3 },
+    icon: 'boots',
+    description: 'Fur-trimmed stalking boots built for relentless hit-and-run pace.',
+    sellValue: 128,
+    defaultRarity: 'rare'
+  },
+  // 5. Forged Bronze Bulwark (Lv.8 · 4pc Crafted Contested · Heavy Fortress Tank)
+  bronze_bulwark_helm: {
+    id: 'bronze_bulwark_helm',
+    name: 'Bronze Bulwark Barbute',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 8,
+    setId: 'bronze_bulwark',
+    baseStats: { defense: 14, maxHp: 56, attack: 4 },
+    icon: 'helm',
+    description: 'Double-layered bronze helm hammered thick at Valenhold Forge.',
+    sellValue: 155,
+    defaultRarity: 'rare'
+  },
+  bronze_bulwark_plate: {
+    id: 'bronze_bulwark_plate',
+    name: 'Bronze Bulwark Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 8,
+    setId: 'bronze_bulwark',
+    baseStats: { defense: 21, maxHp: 90, attack: 5 },
+    icon: 'armor',
+    description: 'Heavy iron-riveted bronze breastplate forged to outlast dungeon sieges.',
+    sellValue: 195,
+    defaultRarity: 'rare'
+  },
+  bronze_bulwark_greaves: {
+    id: 'bronze_bulwark_greaves',
+    name: 'Bronze Bulwark Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 8,
+    setId: 'bronze_bulwark',
+    baseStats: { defense: 13, maxHp: 52 },
+    icon: 'boots',
+    description: 'Weighted bronze shin-plates that anchor a defender’s stance.',
+    sellValue: 150,
+    defaultRarity: 'rare'
+  },
+  bronze_bulwark_shield: {
+    id: 'bronze_bulwark_shield',
+    name: 'Bronze Bulwark Tower Shield',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 0,
+    minLevel: 8,
+    setId: 'bronze_bulwark',
+    baseStats: { defense: 19, maxHp: 72, attack: 4 },
+    icon: 'shield',
+    description: 'Broad iron-rimmed bronze tower shield forged for stalwart Knights.',
+    sellValue: 185,
+    defaultRarity: 'rare'
+  },
+  // 6. Goblin Cutthroat (Lv.9 · 3pc Contested · Glass-Cannon Crit & Haste)
+  cutthroat_bandana: {
+    id: 'cutthroat_bandana',
+    name: 'Cutthroat Crimson Cowl',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 9,
+    setId: 'goblin_cutthroat',
+    baseStats: { attack: 11, critChance: 7, speed: 6, defense: 4 },
+    icon: 'helm',
+    description: 'Tattered goblin raider mask trading armor plating for lethal speed.',
+    sellValue: 165,
+    defaultRarity: 'rare'
+  },
+  cutthroat_gloves: {
+    id: 'cutthroat_gloves',
+    name: 'Cutthroat Razor Mitts',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 9,
+    setId: 'goblin_cutthroat',
+    baseStats: { attack: 12, critChance: 8, speed: 5, defense: 3 },
+    icon: 'gloves',
+    description: 'Weighted fingerless gloves engineered for rapid-fire critical strikes.',
+    sellValue: 168,
+    defaultRarity: 'rare'
+  },
+  cutthroat_signet: {
+    id: 'cutthroat_signet',
+    name: 'Cutthroat Lucky Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 9,
+    setId: 'goblin_cutthroat',
+    baseStats: { attack: 9, critChance: 7, speed: 6 },
+    icon: 'ring',
+    description: 'Stolen silver ring etched with goblin ambush marks.',
+    sellValue: 162,
+    defaultRarity: 'rare'
+  },
+  // 7. Hearthstone Chef (Lv.9 · 2pc Micro-Set · Skilling + Healer Support)
+  chef_hearth_apron: {
+    id: 'chef_hearth_apron',
+    name: 'Hearthstone Chef Apron',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 9,
+    setId: 'hearthstone_chef',
+    baseStats: { defense: 11, maxHp: 64, maxMp: 35 },
+    icon: 'armor',
+    description: 'Reinforced kitchen apron stitched with warming hearth charms.',
+    sellValue: 155,
+    defaultRarity: 'rare'
+  },
+  chef_spice_amulet: {
+    id: 'chef_spice_amulet',
+    name: 'Hearthstone Spice Locket',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 9,
+    setId: 'hearthstone_chef',
+    baseStats: { maxHp: 42, maxMp: 45, speed: 5 },
+    icon: 'amulet',
+    description: 'Aromatic brass locket that boosts kitchen yields and restorative potency.',
+    sellValue: 148,
+    defaultRarity: 'rare'
+  },
+  // 8. Ashen Warband (Lv.12 · 4pc Challenge · Heavy AoE Cleave & Mitigation)
+  ashen_warhelm: {
+    id: 'ashen_warhelm',
+    name: 'Ashen Warband Hornhelm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 12,
+    setId: 'ashen_raider',
+    baseStats: { attack: 14, defense: 16, maxHp: 78, critChance: 4 },
+    icon: 'helm',
+    description: 'Soot-blackened horned helm prized by Ashen Citadel shock troopers.',
+    sellValue: 260,
+    defaultRarity: 'rare'
+  },
+  ashen_warplate: {
+    id: 'ashen_warplate',
+    name: 'Ashen Warband Breastplate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 12,
+    setId: 'ashen_raider',
+    baseStats: { defense: 25, maxHp: 124, attack: 12 },
+    icon: 'armor',
+    description: 'Cinder-scarred warplate hammered to shrug off heavy frontline blows.',
+    sellValue: 310,
+    defaultRarity: 'epic'
+  },
+  ashen_warboots: {
+    id: 'ashen_warboots',
+    name: 'Ashen Warband Stompers',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 12,
+    setId: 'ashen_raider',
+    baseStats: { defense: 15, maxHp: 68, attack: 10, speed: 4 },
+    icon: 'boots',
+    description: 'Cleated iron warboots that widen heavy sweep momentum.',
+    sellValue: 255,
+    defaultRarity: 'rare'
+  },
+  ashen_war_ring: {
+    id: 'ashen_war_ring',
+    name: 'Ashen Warband Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 12,
+    setId: 'ashen_raider',
+    baseStats: { attack: 13, maxHp: 56, critChance: 6 },
+    icon: 'ring',
+    description: 'Charred iron band radiating brutal frontline momentum.',
+    sellValue: 245,
+    defaultRarity: 'rare'
+  },
+  // 9. Emberglass Pyromancy (Lv.14 · 3pc Challenge · Explosive Spell AoE & Burst)
+  emberglass_diadem: {
+    id: 'emberglass_diadem',
+    name: 'Emberglass Crown',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 14,
+    setId: 'emberglass_pyre',
+    baseStats: { magic: 22, maxMp: 75, critChance: 7, defense: 9 },
+    icon: 'helm',
+    description: 'Volcanic glass circlet amplifying arcane blasts well beyond its level.',
+    sellValue: 325,
+    defaultRarity: 'epic'
+  },
+  emberglass_robe: {
+    id: 'emberglass_robe',
+    name: 'Emberglass Spellweave Robe',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 14,
+    setId: 'emberglass_pyre',
+    baseStats: { magic: 26, maxMp: 105, defense: 14, critChance: 6 },
+    icon: 'armor',
+    description: 'Fused cinder-silk mantle forged for devastating wide-area spellcraft.',
+    sellValue: 375,
+    defaultRarity: 'epic'
+  },
+  emberglass_signet: {
+    id: 'emberglass_signet',
+    name: 'Emberglass Focus Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 14,
+    setId: 'emberglass_pyre',
+    baseStats: { magic: 19, maxMp: 64, critChance: 8, speed: 5 },
+    icon: 'ring',
+    description: 'Glowing prism ring that channels high-crit ember cascades.',
+    sellValue: 315,
+    defaultRarity: 'epic'
+  },
+  // 10. Masterwork Mithril Sanctuary (Lv.18 · 4pc Masterwork · Punches ~Lv.23 Tank/Healer)
+  sanctuary_helm: {
+    id: 'sanctuary_helm',
+    name: 'Masterwork Sanctuary Crown',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 18,
+    setId: 'mithril_sanctuary',
+    baseStats: { defense: 27, maxHp: 140, maxMp: 65, magic: 12, attack: 12 },
+    icon: 'helm',
+    description: 'Masterwork Mithril-Starlight helm whose artisan craft punches far above Lv.18.',
+    sellValue: 540,
+    defaultRarity: 'epic'
+  },
+  sanctuary_aegis_plate: {
+    id: 'sanctuary_aegis_plate',
+    name: 'Masterwork Sanctuary Aegis Plate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 18,
+    setId: 'mithril_sanctuary',
+    baseStats: { defense: 39, maxHp: 210, maxMp: 80, attack: 14, magic: 14 },
+    icon: 'armor',
+    description: 'Quenched Mithril & Magma-veined masterpiece forged for unbreakable guardians.',
+    sellValue: 640,
+    defaultRarity: 'epic'
+  },
+  sanctuary_gauntlets: {
+    id: 'sanctuary_gauntlets',
+    name: 'Masterwork Sanctuary Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 18,
+    setId: 'mithril_sanctuary',
+    baseStats: { defense: 22, maxHp: 115, attack: 13, magic: 13, critChance: 5 },
+    icon: 'gloves',
+    description: 'Artisan-engraved mithril gauntlets channeling protective wards and healing light.',
+    sellValue: 520,
+    defaultRarity: 'epic'
+  },
+  sanctuary_mantle: {
+    id: 'sanctuary_mantle',
+    name: 'Masterwork Sanctuary Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 18,
+    setId: 'mithril_sanctuary',
+    baseStats: { defense: 24, maxHp: 125, maxMp: 70, speed: 6 },
+    icon: 'cape',
+    description: 'Radiant starlight-woven mantle crafted by master smiths and runecrafters.',
+    sellValue: 535,
+    defaultRarity: 'epic'
   }
 };
 
@@ -3796,6 +4696,7 @@ export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'supreme_mana_potion', price: 220 },
   { templateId: 'cleanse_draught', price: 105 },
   { templateId: 'town_return_scroll', price: 35 },
+  { templateId: 'small_cast_net', price: 35 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'bronze_pickaxe', price: 30 },

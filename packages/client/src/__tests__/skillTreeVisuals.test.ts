@@ -28,7 +28,7 @@ describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact L
 
   it('gives every spell and branch the exact unified short name across HUD, tooltips, and trees', () => {
     const allSpells = Object.values(SPELLS);
-    expect(allSpells.length).toBe(42);
+    expect(allSpells.length).toBe(44);
     for (const sp of allSpells) {
       const vis = getAbilityVisual(sp.id);
       expect(vis).not.toBeNull();
@@ -67,9 +67,9 @@ describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact L
     }
   });
 
-  it('provides a dedicated visual emblem and exact unified short name for all 12 replaceable Main Attacks', () => {
+  it('provides a dedicated visual emblem and exact unified short name for all 13 basic attacks (12 class + Unarmed Punch)', () => {
     const allBasics = Object.values(BASIC_ATTACKS);
-    expect(allBasics.length).toBe(12);
+    expect(allBasics.length).toBe(13);
     for (const atk of allBasics) {
       const vis = getBasicAttackVisual(atk.id);
       expect(vis.id).toBe(atk.id);

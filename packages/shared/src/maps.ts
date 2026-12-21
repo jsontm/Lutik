@@ -3,8 +3,11 @@ import { TUTORIAL_ISLAND_ZONE_ID, VALENHOLD_HARBOR_SPAWN } from './zoneMetadata.
 
 export {
   distanceToPortal,
+  getPlayerFootBox,
   getPortalRect,
   getPortalSignpostPos,
+  getResourceNodeCollider,
+  getSolidTileCollider,
   getZoneSignpostTheme,
   isBoxWalkable,
   isPointInPortal,
@@ -14,7 +17,8 @@ export {
   TUTORIAL_ISLAND_ZONE_ID,
   VALENHOLD_HARBOR_SPAWN,
   type PortalSignpostPos,
-  type SignpostTheme
+  type SignpostTheme,
+  type SolidTileRect
 } from './zoneMetadata.js';
 
 export interface MonsterSpawnPoint {
@@ -114,8 +118,8 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 5, 28, 10, 29, 'bridge');
   paintRect(tiles, 10, 25, 11, 29, 'path');
 
-  // 7. South-Central Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
-  paintRect(tiles, 18, 19, 20, 21, 'stone');
+  // 7. South-Central Brick Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
+  paintRect(tiles, 17, 19, 20, 22, 'stone');
   paintRect(tiles, 22, 24, 26, 28, 'stone');
 
   // 8. Bram's Provisioner Shop Quarter (SE Market — 3x2) & Valenhold Grand Library (3x2)
@@ -241,8 +245,8 @@ function buildValenhold(): ZoneBlueprint {
         {
           id: 'campfire_valenhold',
           kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Valenhold Cooking Hearth',
+          tierId: 'campfire_t2',
+          name: 'Valenhold Plaza Kitchen (Tier 2)',
           x: 19,
           y: 20,
           reqLevel: 1,
@@ -255,7 +259,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'fish_valenhold_pond',
           kind: 'fishing_spot',
           tierId: 'shallow_fish',
-          name: 'Village Pond (Lv.1)',
+          name: 'Village Pond (Lv.1 • Rod)',
           x: 9,
           y: 25,
           reqLevel: 1,
@@ -396,10 +400,10 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_forge',
           x: 14,
           y: 6,
-          label: "Orin's Smithy (Forge)",
+          label: "Orin's Grand Smithy & Foundry",
           targetZoneId: 'valenhold_forge',
-          targetX: 6.5,
-          targetY: 8,
+          targetX: 9.5,
+          targetY: 11,
           rect: { minX: 14.0, maxX: 15.0, minY: 5.95, maxY: 6.55 },
           edge: 'north',
           style: 'door'
@@ -408,7 +412,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_hall',
           x: 21,
           y: 5,
-          label: "Adventurers' Hall",
+          label: "Adventurers' Hall & Tavern Kitchen",
           targetZoneId: 'valenhold_hall',
           targetX: 7.5,
           targetY: 9,
@@ -617,12 +621,12 @@ function buildMeadows(): ZoneBlueprint {
       ]
     },
     spawns: [
-      // Relaxed starter meadow density: 2 species (Wild Boars & Emerald Slimes — zero skeletons!)
+      // Relaxed starter meadow density: 6 total spawns (3 Wild Boars & 3 Bouncing Melee Emerald Slimes!)
       { templateId: 'wild_boar', x: 12, y: 6 },
-      { templateId: 'wild_boar', x: 11, y: 13 },
       { templateId: 'wild_boar', x: 21, y: 6 },
       { templateId: 'wild_boar', x: 22, y: 13 },
-      { templateId: 'emerald_slime', x: 6, y: 13 },
+      { templateId: 'emerald_slime', x: 6, y: 12 },
+      { templateId: 'emerald_slime', x: 9, y: 10 },
       { templateId: 'emerald_slime', x: 23, y: 9 }
     ]
   };
@@ -822,8 +826,8 @@ function buildMirrorlake(): ZoneBlueprint {
   paintRect(tiles, 11, 2, 19, 3, 'path');
   paintRect(tiles, 9, 15, 20, 15, 'path');
 
-  // Cozy stone campfire apron on the eastern shore
-  paintRect(tiles, 20, 11, 21, 12, 'stone');
+  // Spacious terracotta-brick culinary terrace set cleanly east of the lakeside walkway
+  paintRect(tiles, 21, 10, 24, 13, 'stone');
 
   // Three timber fishing piers extending cleanly into the lake
   paintRect(tiles, 16, 8, 19, 9, 'bridge'); // East Main Pier
@@ -845,7 +849,7 @@ function buildMirrorlake(): ZoneBlueprint {
     map: {
       id: 'mirrorlake',
       name: 'Mirrorlake Shores',
-      subtitle: 'Peaceful Zone • Fishing Piers & Lakeside Hearth',
+      subtitle: 'Peaceful Zone • Fishing Piers & Lakeside Brick Kitchen',
       width: w,
       height: h,
       isSafeZone: true,
@@ -860,7 +864,7 @@ function buildMirrorlake(): ZoneBlueprint {
           x: 21,
           y: 7,
           sprite: 'npc_angler',
-          dialogue: 'Tight lines, traveler! Grab a stronger Fishing Pole or Axe, cast off the piers, and cook your catch by the fire.'
+          dialogue: 'Tight lines, traveler! Grab a stronger Fishing Pole or Axe, cast off the piers, and cook your catch at the lakeside brick kitchen.'
         }
       ],
       resourceNodes: [
@@ -868,7 +872,7 @@ function buildMirrorlake(): ZoneBlueprint {
           id: 'fish_mirror_shallow_1',
           kind: 'fishing_spot',
           tierId: 'shallow_fish',
-          name: 'Shallow Pool (Lv.1)',
+          name: 'Rod Pool (Lv.1 • Rod)',
           x: 17,
           y: 7,
           reqLevel: 1,
@@ -880,8 +884,8 @@ function buildMirrorlake(): ZoneBlueprint {
         {
           id: 'fish_mirror_shallow_2',
           kind: 'fishing_spot',
-          tierId: 'shallow_fish',
-          name: 'Shallow Pool (Lv.1)',
+          tierId: 'net_fish',
+          name: 'Net Shoal (Lv.1 • Net)',
           x: 17,
           y: 10,
           reqLevel: 1,
@@ -893,8 +897,8 @@ function buildMirrorlake(): ZoneBlueprint {
         {
           id: 'fish_mirror_cove_1',
           kind: 'fishing_spot',
-          tierId: 'cove_fish',
-          name: 'Lilypad Cove (Lv.3)',
+          tierId: 'fly_fish',
+          name: 'Fly Eddy (Lv.3 • Fly)',
           x: 13,
           y: 5,
           reqLevel: 3,
@@ -907,7 +911,7 @@ function buildMirrorlake(): ZoneBlueprint {
           id: 'fish_mirror_cove_2',
           kind: 'fishing_spot',
           tierId: 'cove_fish',
-          name: 'Lilypad Cove (Lv.3)',
+          name: 'Lilypad Cove (Lv.3 • Rod)',
           x: 8,
           y: 13,
           reqLevel: 3,
@@ -919,11 +923,11 @@ function buildMirrorlake(): ZoneBlueprint {
         {
           id: 'fish_mirror_deep_1',
           kind: 'fishing_spot',
-          tierId: 'deep_fish',
-          name: 'Deep Dropoff (Lv.5)',
+          tierId: 'spear_fish',
+          name: 'Spear Dropoff (Lv.4 • Spear)',
           x: 15,
           y: 8,
-          reqLevel: 5,
+          reqLevel: 4,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
@@ -933,7 +937,7 @@ function buildMirrorlake(): ZoneBlueprint {
           id: 'fish_mirror_deep_2',
           kind: 'fishing_spot',
           tierId: 'deep_fish',
-          name: 'Deep Dropoff (Lv.5)',
+          name: 'Harpoon Deep (Lv.5 • Harpoon)',
           x: 11,
           y: 7,
           reqLevel: 5,
@@ -945,9 +949,9 @@ function buildMirrorlake(): ZoneBlueprint {
         {
           id: 'campfire_mirrorlake',
           kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Lakeside Campfire',
-          x: 20,
+          tierId: 'campfire_t2',
+          name: 'Lakeside Field Kitchen (Tier 2)',
+          x: 22,
           y: 11,
           reqLevel: 1,
           hp: 1,
@@ -960,8 +964,8 @@ function buildMirrorlake(): ZoneBlueprint {
           kind: 'herb_patch',
           tierId: 'moonpetal_patch',
           name: 'Moonpetal Bloom (Lv.3)',
-          x: 22,
-          y: 13,
+          x: 23,
+          y: 14,
           reqLevel: 3,
           hp: 1,
           maxHp: 1,
@@ -1184,12 +1188,12 @@ function buildWhisperwood(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 28_000
         },
-        // Woodcutter Campfire Hearth
+        // Woodcutter Brick Hearth Kitchen (Tier 2)
         {
           id: 'campfire_whisperwood',
           kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Woodcutter Campfire',
+          tierId: 'campfire_t2',
+          name: 'Woodcutter Hearth Kitchen (Tier 2)',
           x: 11,
           y: 8,
           reqLevel: 1,
@@ -1294,7 +1298,7 @@ function buildStarlightCove(): ZoneBlueprint {
           id: 'fish_cove_west',
           kind: 'fishing_spot',
           tierId: 'deep_fish',
-          name: 'Starlight Deep (Lv.5)',
+          name: 'Starlight Deep (Lv.5 • Harpoon)',
           x: 2,
           y: 6,
           reqLevel: 5,
@@ -1307,7 +1311,7 @@ function buildStarlightCove(): ZoneBlueprint {
           id: 'fish_cove_north',
           kind: 'fishing_spot',
           tierId: 'deep_fish',
-          name: 'Starlight Deep (Lv.5)',
+          name: 'Starlight Deep (Lv.5 • Harpoon)',
           x: 11,
           y: 1,
           reqLevel: 5,
@@ -1319,8 +1323,8 @@ function buildStarlightCove(): ZoneBlueprint {
         {
           id: 'fish_cove_east',
           kind: 'fishing_spot',
-          tierId: 'cove_fish',
-          name: 'Moonlit Reef (Lv.3)',
+          tierId: 'fly_fish',
+          name: 'Moonlit Reef (Lv.3 • Fly)',
           x: 21,
           y: 6,
           reqLevel: 3,
@@ -1382,12 +1386,12 @@ function buildStarlightCove(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 26_000
         },
-        // Sanctuary Starlight Hearth
+        // Sanctuary Starlight Master Kitchen (Tier 4 • 0% Burn!)
         {
           id: 'campfire_starlight_cove',
           kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Starlight Sanctuary Hearth',
+          tierId: 'kitchen_t4',
+          name: 'Starlight Master Kitchen (Tier 4)',
           x: 11,
           y: 6,
           reqLevel: 1,
@@ -1417,17 +1421,22 @@ function buildStarlightCove(): ZoneBlueprint {
 }
 
 function buildIronpeak(): ZoneBlueprint {
-  const w = 26;
+  const w = 38;
   const h = 18;
   const tiles = makeGrid(w, h, 'stone', 'wall');
 
-  // Quarry canyon terraces & rocky mining ledges
-  paintRect(tiles, 2, 2, 23, 15, 'stone');
-  paintRect(tiles, 3, 3, 22, 6, 'floor_crypt');
-  paintRect(tiles, 10, 8, 15, 16, 'path');
-  paintRect(tiles, 4, 11, 21, 13, 'path');
+  // Spacious expanded Quarry Canyon terraces, northern deep-vein slate ledge, & east mining amphitheater
+  paintRect(tiles, 2, 2, 35, 15, 'stone');
+  paintRect(tiles, 3, 2, 34, 6, 'floor_crypt');
+  // Main Valenhold-to-Frostpeak quarry haulage road
+  paintRect(tiles, 10, 7, 15, 16, 'path');
+  // Broad east-west minecart corridor linking West Pit -> Central Forge -> East Smelting Yard -> Far-East Veins
+  paintRect(tiles, 4, 11, 33, 13, 'path');
+  // Dedicated East Smelting Foundry Yard slate pad
+  paintRect(tiles, 19, 8, 27, 13, 'floor_crypt');
+  paintRect(tiles, 20, 9, 26, 12, 'stone');
 
-  // South exit gap returning to Valenhold Haven
+  // South exit gap returning to Valenhold Haven (preserves classic x=12..13 approach!)
   tiles[17][12] = 'path';
   tiles[17][13] = 'path';
 
@@ -1439,16 +1448,19 @@ function buildIronpeak(): ZoneBlueprint {
   tiles[2][12] = 'snow';
   tiles[2][13] = 'snow';
 
-  // Decorative quarry pillars & slag lava accents near the furnace
-  tiles[7][8] = 'wall';
-  tiles[7][17] = 'wall';
-  tiles[10][8] = 'lava_crack';
+  // Decorative quarry pillars & glowing lava slag channels flanking the forge & smelting yard
+  tiles[7][7] = 'wall';
+  tiles[7][18] = 'wall';
+  tiles[7][29] = 'wall';
+  tiles[10][7] = 'lava_crack';
+  tiles[9][19] = 'lava_crack';
+  tiles[9][27] = 'lava_crack';
 
   return {
     map: {
       id: 'ironpeak',
       name: 'Ironpeak Quarry',
-      subtitle: 'Peaceful Zone • Ore Veins, Rune Essence & Smithing Anvil',
+      subtitle: 'Peaceful Zone • Deep Ore Seams, East Blast Smelting Yard & Quarry Forge',
       width: w,
       height: h,
       isSafeZone: true,
@@ -1460,19 +1472,33 @@ function buildIronpeak(): ZoneBlueprint {
           id: 'npc_miner',
           name: 'Master Miner Torin',
           role: 'miner',
-          x: 13,
+          x: 14,
           y: 10,
           sprite: 'npc_miner',
-          dialogue: 'Strike true against the quarry seams! Bring smelted ingots to my anvil to forge warblades & charms.'
+          dialogue:
+            "Strike true against the quarry seams! Smelt your ore into gleaming bars at the East Blast Smelter, hammer Tier 1–2 gear at my Quarry Forge, or visit Orin's Grand Smithy in Valenhold for masterwork armor & blades!"
         }
       ],
       resourceNodes: [
         {
           id: 'anvil_ironpeak',
           kind: 'anvil',
-          tierId: 'anvil',
-          name: 'Ironpeak Furnace & Anvil',
+          tierId: 'anvil_t2',
+          name: 'Ironpeak Quarry Forge & Anvil (Tier 2)',
           x: 10,
+          y: 10,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'smelter_ironpeak',
+          kind: 'anvil',
+          tierId: 'smelter_t2',
+          name: 'Ironpeak Blast Smelter (Ore → Bars)',
+          x: 23,
           y: 10,
           reqLevel: 1,
           hp: 1,
@@ -1485,8 +1511,8 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'copper_vein',
           name: 'Copper Seam (Lv.1)',
-          x: 5,
-          y: 13,
+          x: 4,
+          y: 14,
           reqLevel: 1,
           hp: 3,
           maxHp: 3,
@@ -1520,6 +1546,19 @@ function buildIronpeak(): ZoneBlueprint {
           respawnMs: 16_000
         },
         {
+          id: 'ore_copper_4',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Seam (Lv.1)',
+          x: 28,
+          y: 14,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
           id: 'ore_iron_1',
           kind: 'ore_vein',
           tierId: 'iron_vein',
@@ -1537,8 +1576,8 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'iron_vein',
           name: 'Iron Vein (Lv.3)',
-          x: 20,
-          y: 9,
+          x: 31,
+          y: 14,
           reqLevel: 3,
           hp: 4,
           maxHp: 4,
@@ -1550,8 +1589,34 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'iron_vein',
           name: 'Iron Vein (Lv.3)',
-          x: 21,
+          x: 34,
           y: 12,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_iron_4',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Iron Vein (Lv.3)',
+          x: 31,
+          y: 9,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_iron_5',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Iron Vein (Lv.3)',
+          x: 34,
+          y: 9,
           reqLevel: 3,
           hp: 4,
           maxHp: 4,
@@ -1577,6 +1642,32 @@ function buildIronpeak(): ZoneBlueprint {
           tierId: 'mithril_vein',
           name: 'Mithril Lode (Lv.5)',
           x: 19,
+          y: 4,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_mithril_3',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Mithril Lode (Lv.5)',
+          x: 27,
+          y: 4,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_mithril_4',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Mithril Lode (Lv.5)',
+          x: 33,
           y: 5,
           reqLevel: 5,
           hp: 4,
@@ -1589,7 +1680,7 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'starlight_vein',
           name: 'Starlight Crystal Vein (Lv.7)',
-          x: 11,
+          x: 10,
           y: 3,
           reqLevel: 7,
           hp: 5,
@@ -1602,7 +1693,20 @@ function buildIronpeak(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'starlight_vein',
           name: 'Starlight Crystal Vein (Lv.7)',
-          x: 15,
+          x: 16,
+          y: 3,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'ore_starlight_3',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Starlight Crystal Vein (Lv.7)',
+          x: 30,
           y: 3,
           reqLevel: 7,
           hp: 5,
@@ -1637,12 +1741,38 @@ function buildIronpeak(): ZoneBlueprint {
           respawnMs: 14_000
         },
         {
+          id: 'essence_ironpeak_3',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Rune Essence Monolith (Lv.1)',
+          x: 25,
+          y: 6,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
           id: 'herb_emberroot_ironpeak_1',
           kind: 'herb_patch',
           tierId: 'emberroot_patch',
           name: 'Emberroot Cluster (Lv.5)',
           x: 22,
-          y: 7,
+          y: 6,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'herb_emberroot_ironpeak_2',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Emberroot Cluster (Lv.5)',
+          x: 34,
+          y: 15,
           reqLevel: 5,
           hp: 1,
           maxHp: 1,
@@ -1768,7 +1898,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           id: 'fish_dunes_oasis',
           kind: 'fishing_spot',
           tierId: 'oasis_fish',
-          name: 'Mirage Oasis Pool (Lv.5)',
+          name: 'Mirage Oasis (Lv.5 • Fly)',
           x: 12,
           y: 12,
           reqLevel: 5,
@@ -2184,7 +2314,7 @@ function buildObsidianCaldera(): ZoneBlueprint {
           id: 'fish_cinder_caldera',
           kind: 'fishing_spot',
           tierId: 'caldera_fish',
-          name: 'Thermal Cinder Pool (Lv.9)',
+          name: 'Thermal Vent (Lv.9 • Harpoon)',
           x: 3,
           y: 16,
           reqLevel: 9,
@@ -3117,36 +3247,43 @@ function buildValenholdBankInterior(): ZoneBlueprint {
 function buildValenholdForgeInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_forge',
-    "Orin's Smithy (Forge)",
-    'Master Forge Interior • Speak with Orin to Enhance Gear (+10) & Apply Scrolls',
+    "Orin's Grand Smithy & Foundry",
+    'Indoor Master Foundry (Tier 3) • Walk-Around Smelter, Horned Anvil, Armor Bench & Gear Enhancing',
+    20,
     14,
-    11,
     'stone',
     14,
     7,
     (tiles) => {
-      paintRect(tiles, 5, 3, 8, 6, 'path');
-      paintRect(tiles, 6, 7, 7, 9, 'bridge');
+      // Spacious north-center slate foundry wing for the 5-workstation indoor Master Foundry!
+      paintRect(tiles, 7, 2, 16, 8, 'floor_crypt');
+      // West consultation & enhancement deck beside Orin the Forgemaster
+      paintRect(tiles, 3, 3, 6, 7, 'path');
+      // Timber carpet runner from entrance doorway up into the Foundry Hall
+      paintRect(tiles, 9, 8, 10, 12, 'bridge');
+      // Recessed corner slag heat vents
+      tiles[2][3] = 'lava_crack';
+      tiles[2][17] = 'lava_crack';
     },
     [
       {
         id: 'npc_blacksmith',
         name: 'Orin the Forgemaster',
         role: 'blacksmith',
-        x: 6,
-        y: 4,
+        x: 5,
+        y: 5,
         sprite: 'npc_blacksmith',
         dialogue:
-          'Welcome to my Smithy! Bring Starlight Stones, Scrolls, and gold—I will temper your gear up to +10 right beside my anvil.'
+          'Welcome to my Grand Smithy & Master Foundry! Smelt ores, forge blades & plate armor across my full workshop floor, or speak with me to enhance gear up to +10.'
       }
     ],
     [
       {
         id: 'anvil_valenhold_forge',
         kind: 'anvil',
-        tierId: 'anvil',
-        name: "Forgemaster's Indoor Anvil",
-        x: 8,
+        tierId: 'foundry_t3',
+        name: "Orin's Grand Master Foundry (Tier 3)",
+        x: 12,
         y: 4,
         reqLevel: 1,
         hp: 1,
@@ -3222,16 +3359,34 @@ function buildValenholdLibraryInterior(): ZoneBlueprint {
 function buildValenholdHallInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_hall',
-    "Valenhold Adventurers' Hall",
-    'Guild Hall & Heroes Tavern • Strategy, Stories & Hearth',
+    "Valenhold Adventurers' Hall & Tavern Kitchen",
+    'Indoor Grand Tavern Kitchen (Tier 3) • Multi-Station Culinary Wing & Banquet Hall',
     16,
     12,
     'path',
     21,
     6,
     (tiles) => {
-      paintRect(tiles, 6, 3, 9, 9, 'bridge');
-    }
+      // Expansive indoor tiled kitchen wing across north half (x=3..12, y=2..5) + plush tavern runner below
+      paintRect(tiles, 3, 2, 12, 5, 'stone');
+      paintRect(tiles, 6, 6, 9, 9, 'bridge');
+    },
+    [],
+    [
+      {
+        id: 'kitchen_valenhold_tavern',
+        kind: 'campfire',
+        tierId: 'kitchen_t3',
+        name: 'Grand Tavern Kitchen (Tier 3)',
+        x: 7,
+        y: 3,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ]
   );
 }
 
@@ -3455,8 +3610,8 @@ export function buildGuildHallMap(
     {
       id: `${instanceId}_hearth`,
       kind: 'campfire',
-      tierId: 'campfire',
-      name: 'Guild Hearth Campfire',
+      tierId: 'kitchen_t4',
+      name: 'Guild Master Kitchen (Tier 4)',
       x: 6,
       y: 6,
       reqLevel: 1,
@@ -3468,8 +3623,8 @@ export function buildGuildHallMap(
     {
       id: `${instanceId}_anvil`,
       kind: 'anvil',
-      tierId: 'anvil',
-      name: 'Guild Hall Anvil',
+      tierId: 'foundry_t3',
+      name: 'Guild Master Foundry (Tier 3)',
       x: 13,
       y: 6,
       reqLevel: 1,

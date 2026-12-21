@@ -1,0 +1,539 @@
+import { getCookingStationTier, isIndoorCookingStation, type CookingStationTier } from '@lutik/shared';
+import type { CharacterPose } from './characterSprites';
+
+export type CookingSpectacleStage =
+  | 'prep_setup'
+  | 'load_logs'
+  | 'prep_chop'
+  | 'prep_slice'
+  | 'hearth_smoke'
+  | 'oven_fire'
+  | 'skillet_baste'
+  | 'spice_dust'
+  | 'cauldron_stir'
+  | 'flambe_sear'
+  | 'serve_reveal';
+
+export type KitchenWorkstationSlot = 'prep' | 'hearth' | 'range' | 'plate';
+
+export interface DishSpectacleAct {
+  stage: CookingSpectacleStage;
+  /** Which physical workstation the hero walks to for this act */
+  station: KitchenWorkstationSlot;
+  /** Normalized cumulative end point (0..1) of this act; last act ends at 1.0 */
+  endFrac: number;
+  /** Rhythmic cadence in ms between pose frames / audio beats */
+  beatMs: number;
+  /** Status template for slim HUD pill ({dish} is replaced by dish name) */
+  pillTemplate: string;
+  /** Bold pixel callout floating over the hero/kitchen at climax beats */
+  callout: string;
+  /** Compact badge prefix shown on the slim HUD pill */
+  badgeLabel: string;
+}
+
+export interface DishSpectacleProfile {
+  styleId: string;
+  /** 4 dish-accurate pixel colors for diced ingredients, basting droplets, or stew bubbles */
+  ingredientColors: [string, string, string, string];
+  /** 4-tone flame/heat palette [outer, mid, inner, core] */
+  flameColors: [string, string, string, string];
+  /** Primary rising aroma/smoke color */
+  steamColor: string;
+  /** Callout & sparkle highlight accent */
+  accentColor: string;
+  /** Ordered sequence of acts unique to this dish or culinary category */
+  acts: DishSpectacleAct[];
+}
+
+export interface CookingSpectacleFrame {
+  dishId: string | null;
+  styleId: string;
+  stage: CookingSpectacleStage;
+  station: KitchenWorkstationSlot;
+  stationTier: CookingStationTier;
+  isIndoorKitchen: boolean;
+  totalProgress: number; // 0..1 across entire cooking spectacle
+  stageProgress: number; // 0..1 within current act
+  pose: CharacterPose;
+  /** Target workstation position relative to station tile (node.x, node.y) in tiles! */
+  stationOffsetX: number;
+  stationOffsetY: number;
+  /** Dynamic act-specific status text for the slim bottom pill */
+  pillText: string;
+  /** Compact act badge for the slim bottom pill */
+  badgeLabel: string;
+  /** Crisp beat callout label for the current culinary act */
+  beatCallout: string;
+  /** Beat index within rhythmic acts so audio triggers once per crisp beat */
+  chopBeatIndex: number;
+  /** Dish-accurate color palettes for particles, flames & steam */
+  ingredientColors: [string, string, string, string];
+  flameColors: [string, string, string, string];
+  steamColor: string;
+  accentColor: string;
+}
+
+const DEFAULT_COOK_SPECTACLE_MS = 5200;
+
+/**
+ * Resolves whether a cooking station renders as a full Grand Chef's Hearth Kitchen (72x48)
+ * vs a compact Field Kitchen (54x44) vs a Tier 1 open Campfire Pit (32x32).
+ */
+export function isGrandKitchenNode(nodeId: string): boolean {
+  return (
+    nodeId === 'campfire_valenhold' ||
+    nodeId === 'campfire_whisperwood' ||
+    nodeId === 'campfire_mirrorlake' ||
+    nodeId === 'campfire_starlight_cove' ||
+    nodeId === 'kitchen_valenhold_tavern' ||
+    nodeId.endsWith('_hearth')
+  );
+}
+
+/**
+ * Maps a semantic culinary workstation ('prep' | 'hearth' | 'range' | 'plate') to crisp
+ * tile-space offsets relative to the cooking station (node.x, node.y), standing cleanly
+ * ON the front brick apron or walk-around indoor tavern kitchen aisle (zero overlapping!).
+ */
+export function getKitchenWorkstationOffset(
+  station: KitchenWorkstationSlot,
+  nodeId?: string | null,
+  tierId?: string | null
+): { x: number; y: number } {
+  const tier = getCookingStationTier(nodeId, tierId);
+  const indoor = isIndoorCookingStation(nodeId, tierId);
+
+  if (indoor) {
+    // Indoor Grand Tavern / Guild Master Kitchen:
+    // Hero stands TOE-TO-TOE against each counter skirt (y=+0.08..+0.14 -> sortY > 0.94, boots ~3-5px south of base,
+    // outstretched right-facing hands (+0.44t) land dead-center on every physical station without hiding the counter!):
+    // West Butcher Island board (-1.72t) -> Central Brick Firebox (+0.41t) -> East Copper Cauldron (+1.54t) -> Plating Ledge (+0.91t)!
+    switch (station) {
+      case 'prep':
+        return { x: -2.14, y: 0.08 };
+      case 'hearth':
+        return { x: -0.06, y: 0.1 };
+      case 'range':
+        return { x: 1.08, y: 0.08 };
+      case 'plate':
+        return { x: 0.46, y: 0.14 };
+    }
+  }
+
+  if (tier === 1) {
+    // Tier 1 Wilderness Campfire Pit: standing flush beside the glowing stone hearth ring (center at 0.0)
+    switch (station) {
+      case 'prep':
+        return { x: -0.58, y: 0.08 };
+      case 'hearth':
+        return { x: -0.46, y: 0.08 };
+      case 'range':
+        return { x: -0.44, y: 0.1 };
+      case 'plate':
+        return { x: -0.34, y: 0.14 };
+    }
+  }
+
+  if (tier === 4) {
+    // Tier 4 Starlight Master Kitchen (72x48): flush against Left Maple Cutting Board (-0.53t), Brick Firebox (+0.41t), and Plating Ledge (+0.91t)
+    switch (station) {
+      case 'prep':
+        return { x: -0.96, y: 0.08 };
+      case 'hearth':
+        return { x: -0.06, y: 0.1 };
+      case 'range':
+        return { x: -0.02, y: 0.14 };
+      case 'plate':
+        return { x: 0.46, y: 0.14 };
+    }
+  }
+
+  // Tier 2 Outdoor Brick Hearth Kitchen (72x48 Grand or 54x44 Compact Field):
+  // Left Maple Cutting Board -> Brick Oven Firebox -> Hearth Sill Range -> Plating Ledge, standing flush at y=+0.08..0.16!
+  const compact = Boolean(nodeId && !isGrandKitchenNode(nodeId));
+  switch (station) {
+    case 'prep':
+      return { x: compact ? -0.88 : -0.96, y: 0.08 };
+    case 'hearth':
+      return { x: compact ? -0.1 : -0.06, y: 0.1 };
+    case 'range':
+      return { x: compact ? -0.06 : -0.02, y: 0.14 };
+    case 'plate':
+      return { x: compact ? 0.2 : 0.46, y: compact ? 0.16 : 0.14 };
+  }
+}
+
+/**
+ * Maps a cooked dish template ID back to its raw catch/ingredient sprite so the cutting board displays
+ * the real raw fish during prep/chopping before transforming into the cooked platter at plating!
+ */
+export function getRawPrepSpriteId(dishId?: string | null): string | null {
+  if (!dishId) return null;
+  switch (dishId) {
+    case 'grilled_perch':
+      return 'raw_perch';
+    case 'seared_trout':
+      return 'raw_trout';
+    case 'smoked_bass':
+      return 'raw_bass';
+    case 'golden_carp_feast':
+      return 'raw_golden_carp';
+    case 'moonfin_fillet':
+      return 'raw_moonfin';
+    case 'spiced_oasis_koi':
+      return 'raw_oasis_koi';
+    case 'glacial_stew':
+      return 'raw_glacial_eel';
+    case 'cinderfish_feast':
+      return 'raw_cinderfish';
+    default:
+      return dishId;
+  }
+}
+
+/**
+ * Bespoke Per-Dish Culinary Choreographies!
+ * Every dish follows a natural, readable chef workflow:
+ *   Walk to Prep Counter -> Walk to Hearth & Load Logs to Fire Up -> Prep/Slice/Season -> Cook/Smoke/Baste/Stir/Flambé -> Plate & Reveal!
+ * Big high-stat Tier 3 & Tier 4 dishes scale up with richer multi-station techniques & grander finales!
+ */
+export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
+  // 1. Lv.1 Grilled Silver Perch (Tier 1 • 4.8s): Set Catch -> Load Oak Logs -> Cleaver Fillet -> Skillet Grill Flip -> Plate!
+  grilled_perch: {
+    styleId: 'grill_perch',
+    ingredientColors: ['#e0f2fe', '#94a3b8', '#22c55e', '#fde047'],
+    flameColors: ['#dc2626', '#f97316', '#facc15', '#fef9c3'],
+    steamColor: '#f5f5f4',
+    accentColor: '#fde047',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.13, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.35, beatMs: 260, pillTemplate: 'Loading oak logs into hearth!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.59, beatMs: 170, pillTemplate: 'Filleting {dish}...', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'flambe_sear', station: 'range', endFrac: 0.85, beatMs: 245, pillTemplate: 'Grilling {dish}!', callout: 'SIZZLE!', badgeLabel: 'Grill' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SERVED!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  // 2. Lv.2 Seared Brook Trout (Tier 1 • 5.2s): Set Catch -> Load Oak Logs -> Herb Mince -> Copper Skillet Butter-Basting -> Plate!
+  seared_trout: {
+    styleId: 'pan_sear_trout',
+    ingredientColors: ['#fb7185', '#4ade80', '#fde047', '#fef3c7'],
+    flameColors: ['#ea580c', '#f59e0b', '#fde047', '#ffffff'],
+    steamColor: '#fef9c3',
+    accentColor: '#fb7185',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.32, beatMs: 255, pillTemplate: 'Kindling oak hearth!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.54, beatMs: 160, pillTemplate: 'Mincing herbs for {dish}...', callout: 'MINCE!', badgeLabel: 'Prep' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.85, beatMs: 230, pillTemplate: 'Butter-basting {dish}!', callout: 'BASTE!', badgeLabel: 'Baste' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'DELICIOUS!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  // 3. Lv.3 Hearth-Smoked Bass (Tier 2 • 6.4s): Set Catch -> Load Birch Logs -> Score Fillets -> Bellows Birch Smoke -> Honey Glaze -> Plate!
+  smoked_bass: {
+    styleId: 'hearth_smoke_bass',
+    ingredientColors: ['#34d399', '#cbd5e1', '#d97706', '#fef08a'],
+    flameColors: ['#b45309', '#f59e0b', '#fcd34d', '#e2e8f0'],
+    steamColor: '#cbd5e1',
+    accentColor: '#34d399',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.27, beatMs: 260, pillTemplate: 'Stacking birch logs!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 195, pillTemplate: 'Scoring {dish} fillets...', callout: 'SCORE!', badgeLabel: 'Carve' },
+      { stage: 'hearth_smoke', station: 'hearth', endFrac: 0.69, beatMs: 260, pillTemplate: 'Birch-smoking {dish}!', callout: 'WHOOSH!', badgeLabel: 'Smoker' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 230, pillTemplate: 'Glazing {dish}!', callout: 'SMOKED!', badgeLabel: 'Glaze' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  // 4. Lv.4 Golden Carp Feast (Tier 2 • 7.0s): Set Catch -> Load Birch Logs -> Stuff Carp -> Brick-Oven Roast -> Gold Glaze -> Banquet Reveal!
+  golden_carp_feast: {
+    styleId: 'oven_roast_carp',
+    ingredientColors: ['#facc15', '#fde047', '#22c55e', '#fb923c'],
+    flameColors: ['#ea580c', '#f59e0b', '#facc15', '#fef9c3'],
+    steamColor: '#fef08a',
+    accentColor: '#facc15',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.27, beatMs: 260, pillTemplate: 'Firing oven with birch!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.46, beatMs: 170, pillTemplate: 'Stuffing {dish}...', callout: 'STUFF!', badgeLabel: 'Prep' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.68, beatMs: 9999, pillTemplate: 'Brick-oven roasting {dish}!', callout: 'ROAST!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 225, pillTemplate: 'Golden-glazing {dish}!', callout: 'GLAZED!', badgeLabel: 'Glaze' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Presenting {dish}!', callout: 'ROYAL FEAST!', badgeLabel: 'Banquet' }
+    ]
+  },
+
+  // 5. Lv.5 Moonfin Hunter Fillet (Tier 3 Indoor Kitchen • 7.4s): Set Catch -> Load Willow Embers -> Sashimi Slicing -> Lunar Citrus Zest -> Cyan-Violet Torch -> Banquet Pass!
+  moonfin_fillet: {
+    styleId: 'sashimi_moonfin',
+    ingredientColors: ['#38bdf8', '#818cf8', '#e0f2fe', '#c084fc'],
+    flameColors: ['#6366f1', '#38bdf8', '#a5f3fc', '#ffffff'],
+    steamColor: '#bae6fd',
+    accentColor: '#38bdf8',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Laying out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Kindling willow embers!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.5, beatMs: 155, pillTemplate: 'Sashimi-slicing {dish}!', callout: 'SLICE!', badgeLabel: 'Sashimi' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.7, beatMs: 190, pillTemplate: 'Lunar-zesting {dish}...', callout: 'ZEST!', badgeLabel: 'Season' },
+      { stage: 'flambe_sear', station: 'hearth', endFrac: 0.87, beatMs: 250, pillTemplate: 'Torch-searing {dish}!', callout: 'TORCH!', badgeLabel: 'Torch' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'PRISTINE!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  // 6. Lv.6 Spiced Oasis Koi (Tier 3 Indoor Kitchen • 7.8s): Set Catch -> Load Willow Logs -> Dice Chilies -> Saffron Spice Rain -> Triple Wok Flambé -> Banquet Pass!
+  spiced_oasis_koi: {
+    styleId: 'wok_spice_koi',
+    ingredientColors: ['#f97316', '#ef4444', '#facc15', '#22c55e'],
+    flameColors: ['#dc2626', '#f97316', '#facc15', '#ffffff'],
+    steamColor: '#fed7aa',
+    accentColor: '#f97316',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Firing wok hearth!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.45, beatMs: 155, pillTemplate: 'Dicing chilies for {dish}...', callout: 'DICE!', badgeLabel: 'Prep' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.65, beatMs: 185, pillTemplate: 'Dusting saffron on {dish}!', callout: 'SPICE!', badgeLabel: 'Spice' },
+      { stage: 'flambe_sear', station: 'hearth', endFrac: 0.87, beatMs: 215, pillTemplate: 'Wok-flambéing {dish}!', callout: 'FLAMBÉ!', badgeLabel: 'Wok' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SPICY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  // 7. Lv.7 Starlight Salmon Stew (Tier 4 Master Kitchen • 8.6s): Set Catch -> Load Elderwood -> Cube Salmon & Roots -> Hearth Boil -> Copper Cauldron Stir -> Spice Garnish -> Reveal!
+  starlight_salmon_stew: {
+    styleId: 'cauldron_stew_salmon',
+    ingredientColors: ['#fb7185', '#c084fc', '#fb923c', '#fde047'],
+    flameColors: ['#9333ea', '#c084fc', '#f472b6', '#fef9c3'],
+    steamColor: '#e9d5ff',
+    accentColor: '#c084fc',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.09, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.24, beatMs: 260, pillTemplate: 'Loading elderwood logs!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.41, beatMs: 170, pillTemplate: 'Cubing roots for {dish}...', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.57, beatMs: 9999, pillTemplate: 'Bringing hearth to boil!', callout: 'SIMMER!', badgeLabel: 'Hearth' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.79, beatMs: 265, pillTemplate: 'Simmering {dish}...', callout: 'BUBBLE!', badgeLabel: 'Cauldron' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.89, beatMs: 190, pillTemplate: 'Starlight-herb garnish!', callout: 'GARNISH!', badgeLabel: 'Season' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'HEARTY!', badgeLabel: 'Banquet' }
+    ]
+  },
+
+  // 8. Lv.9 Caldera Cinderfish Feast (Tier 4 Master Kitchen • 9.2s): Set Catch -> Load Ashen Logs -> Bellows Stoke -> Precision Carve -> Caldera INFERNO -> Magma Flambé -> LEGENDARY Banquet!
+  cinderfish_feast: {
+    styleId: 'volcanic_cinderfish',
+    ingredientColors: ['#f97316', '#dc2626', '#fde047', '#ffffff'],
+    flameColors: ['#b91c1c', '#ef4444', '#f97316', '#ffffff'],
+    steamColor: '#fca5a5',
+    accentColor: '#fb923c',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.08, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.22, beatMs: 250, pillTemplate: 'Loading ashen ironwood!', callout: 'IGNITE!', badgeLabel: 'Hearth' },
+      { stage: 'hearth_smoke', station: 'hearth', endFrac: 0.37, beatMs: 230, pillTemplate: 'Stoking caldera coals!', callout: 'STOKED!', badgeLabel: 'Bellows' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.52, beatMs: 165, pillTemplate: 'Carving {dish}...', callout: 'CARVE!', badgeLabel: 'Carve' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.7, beatMs: 9999, pillTemplate: 'Blasting volcanic oven!', callout: 'INFERNO!', badgeLabel: 'Inferno' },
+      { stage: 'flambe_sear', station: 'range', endFrac: 0.88, beatMs: 205, pillTemplate: 'Magma-flambéing {dish}!', callout: 'BLAZE!', badgeLabel: 'Flambé' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Crowning {dish}!', callout: 'LEGENDARY!', badgeLabel: 'Banquet' }
+    ]
+  }
+};
+
+/**
+ * Future-proof culinary category choreography presets for upcoming farm animals
+ * (poultry, beef, pork, mutton), bakery (bread, pies, pastries), stews, and smoked meats!
+ */
+export const FUTURE_DISH_CATEGORY_PROFILES: Record<string, DishSpectacleProfile> = {
+  farm_stew: {
+    styleId: 'farm_stew',
+    ingredientColors: ['#d97706', '#22c55e', '#fb923c', '#fef08a'],
+    flameColors: ['#dc2626', '#f97316', '#facc15', '#fef9c3'],
+    steamColor: '#fef3c7',
+    accentColor: '#fb923c',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.25, beatMs: 260, pillTemplate: 'Loading hearth logs!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.45, beatMs: 170, pillTemplate: 'Dicing {dish}...', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.86, beatMs: 265, pillTemplate: 'Simmering {dish}...', callout: 'BUBBLE!', badgeLabel: 'Cauldron' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'HEARTY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  butcher_roast: {
+    styleId: 'butcher_roast',
+    ingredientColors: ['#b91c1c', '#f87171', '#22c55e', '#fde047'],
+    flameColors: ['#dc2626', '#f97316', '#facc15', '#fef9c3'],
+    steamColor: '#fef3c7',
+    accentColor: '#f59e0b',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Butcher' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Firing brick roaster!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 190, pillTemplate: 'Carving {dish}...', callout: 'CARVE!', badgeLabel: 'Butcher' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.67, beatMs: 9999, pillTemplate: 'Oven-roasting {dish}!', callout: 'ROAST!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 230, pillTemplate: 'Herb-basting {dish}!', callout: 'BASTE!', badgeLabel: 'Baste' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  smoked_meat: {
+    styleId: 'smoked_meat',
+    ingredientColors: ['#b91c1c', '#d97706', '#fca5a5', '#fef08a'],
+    flameColors: ['#b45309', '#f59e0b', '#fcd34d', '#e2e8f0'],
+    steamColor: '#d6d3d1',
+    accentColor: '#f59e0b',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Butcher' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Stacking smoker logs!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.44, beatMs: 195, pillTemplate: 'Trimming {dish}...', callout: 'TRIM!', badgeLabel: 'Butcher' },
+      { stage: 'hearth_smoke', station: 'hearth', endFrac: 0.7, beatMs: 265, pillTemplate: 'Hearth-smoking {dish}!', callout: 'SMOKED!', badgeLabel: 'Smoker' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 235, pillTemplate: 'Glazing {dish}!', callout: 'GLAZE!', badgeLabel: 'Glaze' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  hearth_bake: {
+    styleId: 'hearth_bake',
+    ingredientColors: ['#fef3c7', '#f59e0b', '#fb7185', '#ffffff'],
+    flameColors: ['#ea580c', '#f59e0b', '#fde047', '#fef9c3'],
+    steamColor: '#fef9c3',
+    accentColor: '#fde047',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Preparing dough for {dish}...', callout: 'PREP!', badgeLabel: 'Bake' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Heating brick oven!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.46, beatMs: 190, pillTemplate: 'Flour-dusting {dish}...', callout: 'DUST!', badgeLabel: 'Bake' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.72, beatMs: 9999, pillTemplate: 'Brick-oven baking {dish}!', callout: 'BAKE!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.88, beatMs: 235, pillTemplate: 'Butter-brushing {dish}!', callout: 'GLAZE!', badgeLabel: 'Glaze' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving fresh {dish}!', callout: 'FRESH!', badgeLabel: 'Bakery' }
+    ]
+  }
+};
+
+export function getDishSpectacleProfile(
+  dishId?: string | null,
+  dishLabel?: string | null
+): DishSpectacleProfile {
+  if (dishId && DISH_SPECTACLE_PROFILES[dishId]) {
+    return DISH_SPECTACLE_PROFILES[dishId];
+  }
+  const probe = `${dishId ?? ''} ${dishLabel ?? ''}`.toLowerCase();
+  if (/\b(stew|soup|chowder|broth|chili|gumbo)\b/.test(probe)) {
+    return FUTURE_DISH_CATEGORY_PROFILES.farm_stew;
+  }
+  if (/\b(smoked|smoke|bacon|ham|jerky|brisket)\b/.test(probe)) {
+    return FUTURE_DISH_CATEGORY_PROFILES.smoked_meat;
+  }
+  if (/\b(pie|bread|loaf|cake|tart|pastry|bun|biscuit|scone|bake)\b/.test(probe)) {
+    return FUTURE_DISH_CATEGORY_PROFILES.hearth_bake;
+  }
+  if (/\b(steak|beef|pork|chicken|poultry|turkey|lamb|mutton|venison|boar|rib|ribs|chop|roast)\b/.test(probe)) {
+    return FUTURE_DISH_CATEGORY_PROFILES.butcher_roast;
+  }
+  if (/\b(sashimi|sushi|tartare|fillet)\b/.test(probe)) {
+    return DISH_SPECTACLE_PROFILES.moonfin_fillet;
+  }
+  if (/\b(spiced|spice|curry|wok|fry|omelette|egg)\b/.test(probe)) {
+    return DISH_SPECTACLE_PROFILES.spiced_oasis_koi;
+  }
+  return DISH_SPECTACLE_PROFILES.grilled_perch;
+}
+
+function resolveStagePose(stage: CookingSpectacleStage, beatIdx: number): CharacterPose {
+  const even = beatIdx % 2 === 0;
+  switch (stage) {
+    case 'prep_setup':
+      return 'skill_cook_prep_set';
+    case 'load_logs':
+      return even ? 'skill_cook_logs_a' : 'skill_cook_logs_b';
+    case 'prep_chop':
+      return even ? 'skill_cook_chop_up' : 'skill_cook_chop_down';
+    case 'prep_slice':
+      return even ? 'skill_cook_slice_a' : 'skill_cook_slice_b';
+    case 'hearth_smoke':
+      return even ? 'skill_cook_bellows_a' : 'skill_cook_bellows_b';
+    case 'oven_fire':
+      return 'skill_cook_oven_stoke';
+    case 'skillet_baste':
+      return even ? 'skill_cook_baste_a' : 'skill_cook_baste_b';
+    case 'spice_dust':
+      return even ? 'skill_cook_spice_a' : 'skill_cook_spice_b';
+    case 'cauldron_stir':
+      return even ? 'skill_cook_stew_a' : 'skill_cook_stew_b';
+    case 'flambe_sear':
+      return even ? 'skill_cook_a' : 'skill_cook_b';
+    case 'serve_reveal':
+      return 'skill_cook_serve';
+  }
+}
+
+/**
+ * Pure Per-Dish & Station-Aware Cooking Spectacle Resolver!
+ * Computes exact workstation coordinates, pose, dish-colored VFX palettes, and dynamic HUD text.
+ */
+export function resolveCookingSpectacle(
+  nowMs: number,
+  startedAt: number | undefined,
+  untilMs: number | undefined,
+  dishLabel?: string | null,
+  dishId?: string | null,
+  nodeId?: string | null,
+  tierId?: string | null
+): CookingSpectacleFrame {
+  const cleanDish = (dishLabel ?? '')
+    .replace(/^Cooking\s+/i, '')
+    .replace(/^\d+×\s*/i, '')
+    .trim();
+  const dishShort = cleanDish || 'Feast';
+  const profile = getDishSpectacleProfile(dishId, dishLabel);
+  const stationTier = getCookingStationTier(nodeId, tierId);
+  const indoor = isIndoorCookingStation(nodeId, tierId);
+
+  const duration =
+    typeof startedAt === 'number' && typeof untilMs === 'number' && untilMs > startedAt
+      ? untilMs - startedAt
+      : DEFAULT_COOK_SPECTACLE_MS;
+  const elapsed =
+    typeof startedAt === 'number'
+      ? Math.max(0, nowMs - startedAt)
+      : typeof untilMs === 'number'
+        ? Math.max(0, duration - Math.max(0, untilMs - nowMs))
+        : 0;
+  const totalProgress = Math.max(0, Math.min(1, elapsed / Math.max(1, duration)));
+
+  let actIdx = profile.acts.length - 1;
+  let prevEnd = 0;
+  for (let i = 0; i < profile.acts.length; i++) {
+    if (totalProgress < profile.acts[i].endFrac || i === profile.acts.length - 1) {
+      actIdx = i;
+      break;
+    }
+    prevEnd = profile.acts[i].endFrac;
+  }
+
+  const act = profile.acts[actIdx];
+  const span = Math.max(0.001, act.endFrac - prevEnd);
+  const stageProgress = Math.max(0, Math.min(1, (totalProgress - prevEnd) / span));
+  const workPos = getKitchenWorkstationOffset(act.station, nodeId, tierId);
+
+  const actElapsedMs = Math.max(0, elapsed - duration * prevEnd);
+  const chopBeatIndex = act.beatMs < 5000 ? Math.floor(actElapsedMs / act.beatMs) : -1;
+  const pose = resolveStagePose(act.stage, Math.max(0, chopBeatIndex));
+
+  return {
+    dishId: dishId ?? null,
+    styleId: profile.styleId,
+    stage: act.stage,
+    station: act.station,
+    stationTier,
+    isIndoorKitchen: indoor,
+    totalProgress,
+    stageProgress,
+    pose,
+    stationOffsetX: workPos.x,
+    stationOffsetY: workPos.y,
+    pillText: act.pillTemplate.replace('{dish}', dishShort),
+    badgeLabel: act.badgeLabel,
+    beatCallout: act.callout,
+    chopBeatIndex,
+    ingredientColors: profile.ingredientColors,
+    flameColors: profile.flameColors,
+    steamColor: profile.steamColor,
+    accentColor: profile.accentColor
+  };
+}

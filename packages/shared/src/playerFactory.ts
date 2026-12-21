@@ -25,7 +25,9 @@ import {
 import {
   getDefaultBasicAttackId,
   getEquippedBasicAttack,
+  getEquippedMainSpell,
   getSpellsForClass,
+  isMovementSlotSpell,
   isSpellUnlockedForPlayer,
   SPELLS
 } from './spells.js';
@@ -51,6 +53,7 @@ export const MAX_CHARACTER_SLOTS = 5;
 export const MAX_ACTION_BARS = 8;
 export const ACTION_BAR_SLOTS = 3;
 export const DEFAULT_ACTION_BAR_COUNT = 2;
+export const MOVEMENT_SLOT_COUNT = 2;
 
 export const BINDABLE_ACTION_ITEMS = new Set(['item:health_potion', 'item:mana_potion']);
 
@@ -76,6 +79,63 @@ export function isValidActionBarSlot(
     { classId, level, subClass: subClass ?? null, jobTier: subClass ? 2 : (jobTier ?? 0) },
     spell
   );
+}
+
+export function isValidMovementSlot(
+  entry: unknown,
+  classId: ClassId,
+  level: number,
+  subClass?: SubClassId | null,
+  jobTier?: JobTier
+): entry is string {
+  if (typeof entry !== 'string') return false;
+  if (entry === '') return true;
+  const spell = SPELLS[entry];
+  if (!spell || !isMovementSlotSpell(spell)) return false;
+  return isSpellUnlockedForPlayer(
+    { classId, level, subClass: subClass ?? null, jobTier: subClass ? 2 : (jobTier ?? 0) },
+    spell
+  );
+}
+
+export function getDefaultMovementSlots(
+  classId: ClassId,
+  level: number,
+  subClass?: SubClassId | null,
+  jobTier: JobTier = subClass ? 2 : 0
+): [string, string] {
+  const tier: JobTier = subClass ? 2 : jobTier;
+  let raw: [string, string];
+  if (tier < 1) {
+    raw = ['beginner_nimble_step', ''];
+  } else if (classId === 'ranger') {
+    raw = ['ranger_dodge_roll', 'beginner_nimble_step'];
+  } else if (classId === 'wizard') {
+    raw = ['wizard_blink', 'beginner_nimble_step'];
+  } else {
+    raw = ['beginner_nimble_step', ''];
+  }
+  return [
+    isValidMovementSlot(raw[0], classId, level, subClass, tier) ? raw[0] : '',
+    isValidMovementSlot(raw[1], classId, level, subClass, tier) ? raw[1] : ''
+  ];
+}
+
+export function normalizeMovementSlots(player: PlayerState): [string, string] {
+  const cls = CLASS_DEFS[player.classId] ?? CLASS_DEFS.knight;
+  const tier = getPlayerJobTier(player);
+  if (!Array.isArray(player.movementSlots)) {
+    player.movementSlots = getDefaultMovementSlots(cls.id, player.level, player.subClass, tier);
+  } else {
+    const s0 = isValidMovementSlot(player.movementSlots[0], cls.id, player.level, player.subClass, tier)
+      ? player.movementSlots[0]
+      : '';
+    const s1 = isValidMovementSlot(player.movementSlots[1], cls.id, player.level, player.subClass, tier)
+      ? player.movementSlots[1]
+      : '';
+    player.movementSlots = [s0, s1];
+  }
+  return player.movementSlots;
 }
 
 export function getDefaultActionBars(
@@ -142,11 +202,14 @@ export function normalizeActionBars(player: PlayerState): string[][] {
       Math.min(player.actionBars.length - 1, Math.floor(Number(player.activeActionBar ?? 0) || 0))
     );
   }
+  normalizeMovementSlots(player);
   syncEquippedFromActiveBar(player);
   return player.actionBars;
 }
 
 export function isSpellBoundOnAnyBar(player: PlayerState, spellId: string): boolean {
+  if (player.basicAttackId === spellId) return true;
+  if (Array.isArray(player.movementSlots) && player.movementSlots.includes(spellId)) return true;
   if (Array.isArray(player.actionBars) && player.actionBars.length > 0) {
     if (player.actionBars.some((bar) => bar.includes(spellId))) return true;
   }
@@ -322,6 +385,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       parsed.discoveredZones.push(parsed.zoneId);
     }
   }
+  if (!Array.isArray(parsed.metNpcIds)) parsed.metNpcIds = [];
   if (!Array.isArray(parsed.ownedPets)) parsed.ownedPets = [];
   if (parsed.activePetId === undefined) parsed.activePetId = null;
   if (parsed.activePetId && !parsed.ownedPets.includes(parsed.activePetId)) {
@@ -353,6 +417,12 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   }
   if (!Array.isArray(parsed.bank)) {
     parsed.bank = [];
+  }
+  if (!parsed.toolBelt || typeof parsed.toolBelt !== 'object') {
+    parsed.toolBelt = {};
+  }
+  if (!parsed.resourcePouches || typeof parsed.resourcePouches !== 'object') {
+    parsed.resourcePouches = {};
   }
   if (!Array.isArray(parsed.questItems)) {
     parsed.questItems = [];
@@ -481,7 +551,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       : expectedSp;
   // Auto-top-up saved characters when SP progression expands so existing Lv.10-30 heroes never miss points
   parsed.unspentSp = Math.max(savedSp, expectedSp);
-  parsed.basicAttackId = getEquippedBasicAttack(parsed).id;
+  parsed.basicAttackId = getEquippedMainSpell(parsed)?.id ?? getEquippedBasicAttack(parsed).id;
 
   // Migrate legacy Lv.1–9 Beginners who still had 1st-Job weapons/shields equipped from before PR #76:
   // safely stow their Lv.10 1st-Job gear in Bag/Bank and equip their Wooden Stick / Toy Wand / Slingshot!
@@ -611,6 +681,7 @@ export function createNewPlayer(
     slayerBlockedMonsters: [],
     slayerUnlocks: [],
     discoveredZones: startOnTutorial ? [] : ['valenhold'],
+    metNpcIds: [],
     tutorial: startOnTutorial
       ? {
           completed: false,
@@ -651,8 +722,20 @@ export function createNewPlayer(
     basicAttackId: getDefaultBasicAttackId(cls.id, 0, null),
     actionBars: defaultBars,
     activeActionBar: 0,
+    movementSlots: getDefaultMovementSlots(cls.id, 1, null, 0),
     quickConsumables: ['health_potion', 'mana_potion'],
-    quests: {},
+    quests:
+      options?.startOnTutorial && options?.skipTutorial
+        ? {
+            quest_msq_01_valenhold_call: {
+              status: 'in_progress',
+              stage: 0,
+              counters: {},
+              startedAt: Date.now()
+            }
+          }
+        : {},
+    pinnedQuestId: options?.startOnTutorial && options?.skipTutorial ? 'quest_msq_01_valenhold_call' : null,
     spellCooldowns: {},
     targetId: null,
     partyId: null,

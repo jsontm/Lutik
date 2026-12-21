@@ -1,7 +1,7 @@
 import { PLAYER_SPEED_TILES_PER_SEC } from './maps.js';
 import type { ProjectileStyle, Rarity } from './types.js';
 
-export const MONSTER_IDLE_WALK_SPEED = 0.82; // calm slow stroll when unaggroed
+export const MONSTER_IDLE_WALK_SPEED = 0.62; // calm slow stroll when unaggroed
 
 export interface LootDropEntry {
   templateId: string;
@@ -67,6 +67,13 @@ export interface MonsterTemplate {
   sprite: string;
   combatRole?: string;
   meleeColor?: string;
+  meleeWindupMs?: number; // telegraphed close-range melee windup before strike lands (player can dodge/block!)
+  meleeStrikeRadius?: number; // optional hit check radius when telegraphed melee strike snaps
+  stancePauseMs?: number; // brief "take stance / size up opponent" pause upon entering combat range before first swing
+  attackRecoverMs?: number; // committed post-attack recovery stance beat (creates a true back-and-forth trading sequence!)
+  chargeRecoverMs?: number; // committed recovery beat after a charge/pounce lands (punish window!)
+  crawlPulse?: boolean; // modulates world movement gently along a gooey inchworm crawl wave (e.g. slimes!)
+  contactDamageMult?: number; // body-touch contact damage multiplier (defaults to 0.62 when monster physically touches player)
   projectile?: EnemyProjectileSpec;
   charge?: EnemyChargeSpec;
   slam?: EnemySlamSpec;
@@ -75,15 +82,19 @@ export interface MonsterTemplate {
 }
 
 /**
+ * LUTIK MONSTER PROGRESSION DESIGN RULE:
+ * Early starter creatures (Lv.1-2, e.g. Emerald Slime) stay deliberately simple, calm, and grounded —
+ * teaching movement reading, battle stance, trading blows, spacing, and dodging with one clear attack.
+ * As players advance to higher zones (Wild Boars -> Spiders/Skeletons -> Orcs/Knights -> Bosses),
+ * monsters progressively gain speed, martial intellect, stances, charges, combos, and tactical abilities!
+ *
  * Returns the monster's continuous aggro walk speed in tiles/sec.
- * Melee monsters walk smoothly at the same speed as players (PLAYER_SPEED_TILES_PER_SEC),
- * ranged monsters stroll slightly slower to maintain spacing, and Haste elites move 22% faster.
  */
 export function getMonsterWalkSpeed(tpl: MonsterTemplate, isHaste = false): number {
   if (tpl.isTrainingDummy) return 0;
   const base =
     tpl.walkSpeed ??
-    (tpl.projectile ? 1.85 : tpl.isBoss ? 2.02 : PLAYER_SPEED_TILES_PER_SEC);
+    (tpl.projectile ? 1.45 : tpl.isBoss ? 1.58 : PLAYER_SPEED_TILES_PER_SEC);
   return Number((base * (isHaste ? 1.22 : 1)).toFixed(3));
 }
 
@@ -171,30 +182,27 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     name: 'Emerald Slime',
     level: 1,
     maxHp: 210,
-    attack: 18,
+    attack: 19,
     defense: 4,
-    attackRange: 5.2,
-    preferredRange: 4.8,
-    rangedHoldChance: 1.0,
-    attackCooldownMs: 1750,
+    attackRange: 1.65,
+    attackCooldownMs: 2350,
     moveIntervalMs: 1840,
-    aggroRange: 2.6,
+    walkSpeed: 0.94,
+    aggroRange: 3.5,
     xpReward: 28,
     goldMin: 4,
     goldMax: 10,
     respawnMs: 17000,
     isBoss: false,
     sprite: 'slime',
-    combatRole: 'Acid Slime Spitter',
-    projectile: {
-      style: 'slime',
-      color: '#6dff78',
-      speed: 2.8,
-      range: 6.0,
-      radius: 0.34,
-      count: 1,
-      spreadDeg: 0
-    },
+    combatRole: 'Crawling Meadow Slime',
+    meleeColor: '#7be888',
+    meleeWindupMs: 640,
+    meleeStrikeRadius: 1.8,
+    stancePauseMs: 260,
+    attackRecoverMs: 700,
+    crawlPulse: true,
+    contactDamageMult: 0.62,
     drops: [
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.12 },
@@ -202,7 +210,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'toy_wand', chance: 0.045, luckBoost: 0.08 },
       { templateId: 'slingshot', chance: 0.045, luckBoost: 0.08 },
       { templateId: 'iron_coif', chance: 0.035 },
-      { templateId: 'strider_boots', chance: 0.035 }
+      { templateId: 'strider_boots', chance: 0.035 },
+      { templateId: 'slime_gel_ring', chance: 0.045, luckBoost: 0.1 },
+      { templateId: 'slime_spongy_boots', chance: 0.045, luckBoost: 0.1 }
     ],
     zoneTags: ['meadows']
   },
@@ -272,7 +282,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'slingshot', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'pot_lid_buckler', chance: 0.04, luckBoost: 0.1 },
       { templateId: 'iron_coif', chance: 0.035 },
-      { templateId: 'strider_boots', chance: 0.035 }
+      { templateId: 'strider_boots', chance: 0.035 },
+      { templateId: 'boarhide_vest', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'boar_tusk_amulet', chance: 0.045, luckBoost: 0.12 }
     ],
     zoneTags: ['meadows']
   },
@@ -311,7 +323,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'sparkler_toy_wand', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'oak_slingshot', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'gnarled_oak_branch', chance: 0.04, luckBoost: 0.12 },
-      { templateId: 'briarstalker_grips', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'briarstalker_quiver', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'wolf_fang_gloves', chance: 0.045, luckBoost: 0.14 },
       { templateId: 'apprentice_tome', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.02 }
     ],
@@ -341,6 +354,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.16 },
       { templateId: 'strider_boots', chance: 0.045 },
       { templateId: 'briarstalker_boots', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'wolf_pelt_cloak', chance: 0.048, luckBoost: 0.14 },
+      { templateId: 'wolf_stride_boots', chance: 0.048, luckBoost: 0.14 },
       { templateId: 'hunting_quiver', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'oak_slingshot', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'gnarled_oak_branch', chance: 0.045, luckBoost: 0.12 },
@@ -374,6 +389,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'ironbark_stick', chance: 0.038, luckBoost: 0.16 },
       { templateId: 'pot_lid_buckler', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'briarstalker_hood', chance: 0.04, luckBoost: 0.14 },
+      { templateId: 'cutthroat_bandana', chance: 0.045, luckBoost: 0.16 },
+      { templateId: 'cutthroat_gloves', chance: 0.045, luckBoost: 0.16 },
       { templateId: 'emerald_band', chance: 0.03, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
@@ -404,7 +421,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'gnarled_oak_branch', chance: 0.05, luckBoost: 0.15 },
       { templateId: 'sparkler_toy_wand', chance: 0.04, luckBoost: 0.15 },
       { templateId: 'pot_lid_buckler', chance: 0.045, luckBoost: 0.12 },
-      { templateId: 'briarstalker_tunic', chance: 0.045, luckBoost: 0.15 },
+      { templateId: 'boarhide_bracers', chance: 0.05, luckBoost: 0.14 },
+      { templateId: 'boarhide_vest', chance: 0.045, luckBoost: 0.14 },
+      { templateId: 'briarstalker_jerkin', chance: 0.045, luckBoost: 0.15 },
       { templateId: 'briarstalker_hood', chance: 0.04, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.03 }
     ],
@@ -445,6 +464,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'moonbeam_toy_wand', chance: 0.038, luckBoost: 0.16 },
       { templateId: 'oak_slingshot', chance: 0.04, luckBoost: 0.14 },
       { templateId: 'catacomb_slingshot', chance: 0.038, luckBoost: 0.16 },
+      { templateId: 'cutthroat_signet', chance: 0.046, luckBoost: 0.16 },
+      { templateId: 'cutthroat_gloves', chance: 0.04, luckBoost: 0.16 },
       { templateId: 'hunting_quiver', chance: 0.042, luckBoost: 0.14 },
       { templateId: 'apprentice_tome', chance: 0.042, luckBoost: 0.14 },
       { templateId: 'emerald_band', chance: 0.03, luckBoost: 0.14 },
@@ -512,6 +533,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'iron_runeblade', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'valen_greatsword', chance: 0.045, luckBoost: 0.18 },
       { templateId: 'citadel_broadsword', chance: 0.036, luckBoost: 0.2 },
+      { templateId: 'ashen_warhelm', chance: 0.042, luckBoost: 0.2 },
+      { templateId: 'ashen_warboots', chance: 0.042, luckBoost: 0.2 },
       { templateId: 'vanguard_greaves', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'aegis_kite', chance: 0.035, luckBoost: 0.16 },
       { templateId: 'warden_plate', chance: 0.04, luckBoost: 0.18 },
@@ -544,6 +567,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'scroll_60_armor', chance: 0.08 },
       { templateId: 'citadel_broadsword', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'citadel_breastplate', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'ashen_warplate', chance: 0.044, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'ashen_war_ring', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'citadel_signet', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'vanguard_greaves', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'moonlit_claymore', chance: 0.035, minRarity: 'uncommon', luckBoost: 0.22 },
@@ -631,6 +656,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'valen_greatsword', chance: 0.042, luckBoost: 0.18 },
       { templateId: 'citadel_spellstaff', chance: 0.042, luckBoost: 0.2 },
       { templateId: 'citadel_recurve', chance: 0.042, luckBoost: 0.2 },
+      { templateId: 'emberglass_diadem', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'emberglass_robe', chance: 0.034, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'emberglass_signet', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'citadel_signet', chance: 0.032, luckBoost: 0.2 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
@@ -668,6 +696,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.32 },
       { templateId: 'safe_charm', chance: 0.07 },
       { templateId: 'citadel_breastplate', chance: 0.05, minRarity: 'uncommon', luckBoost: 0.24 },
+      { templateId: 'ashen_warplate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.24 },
+      { templateId: 'ashen_warhelm', chance: 0.044, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'citadel_broadsword', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'citadel_spellstaff', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'citadel_recurve', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
@@ -962,7 +992,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     attackRange: 1.0,
     attackCooldownMs: 2500,
     moveIntervalMs: 680,
-    walkSpeed: 2.55,
+    walkSpeed: 2.05,
     aggroRange: 4.8,
     xpReward: 240,
     goldMin: 180,
@@ -1319,7 +1349,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.85 },
       { templateId: 'safe_charm', chance: 0.45 },
       { templateId: 'scroll_60_atk', chance: 0.32 },
-      { templateId: 'briarstalker_tunic', chance: 0.22, minRarity: 'rare', luckBoost: 0.5 },
+      { templateId: 'briarstalker_jerkin', chance: 0.22, minRarity: 'rare', luckBoost: 0.5 },
       { templateId: 'valen_greatsword', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
       { templateId: 'frostweave_spire', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
       { templateId: 'windrunner_longbow', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },

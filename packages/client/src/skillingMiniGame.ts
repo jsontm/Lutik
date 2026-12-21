@@ -1,141 +1,144 @@
-import type { ClientMessage, FishingSessionInfo, WoodcuttingSessionInfo } from '@lutik/shared';
+import {
+  getFishingToolStyle,
+  MAX_INVENTORY_SIZE,
+  type ClientMessage,
+  type FishingSessionInfo,
+  type FishingToolStyle,
+  type PlayerState,
+  type WoodcuttingSessionInfo
+} from '@lutik/shared';
 import { audio } from './audio';
+import { resolveCookingSpectacle } from './cookingSpectacle';
+import { resolveSmithingSpectacle } from './smithingSpectacle';
+import {
+  computeAutoReelDurationMs,
+  computeDynamicReelFeel,
+  FISHING_TIMING,
+  getFishingIntroStatusText,
+  getFishingToolStyleLabel,
+  getFishSpeciesProfile,
+  normalizeFishingBiteDelayMs,
+  resolveFishingIntroPhase,
+  resolveFishingOutroPhase,
+  type FishingAnimPhase,
+  type FishingVisualSnapshot,
+  type FishSpeciesVisualProfile
+} from './fishingAnimation';
 import { getItemSpriteDataUrl } from './itemSprites';
 
 interface FishingRuntime {
   session: FishingSessionInfo;
-  phase: 'waiting' | 'reeling' | 'result';
+  toolStyle: FishingToolStyle;
+  fishProfile: FishSpeciesVisualProfile;
+  effectiveBiteDelayMs: number;
+  repeatCast: boolean;
+  phase: 'waiting' | 'reeling' | 'resolving' | 'outro' | 'recast_pause';
+  outroOutcome?: 'caught' | 'escaped';
+  outroStartedAt: number;
+  recastAt: number;
+  outroFishName?: string;
+  outroXp?: number;
+  bagFull: boolean;
+  bagUsed: number;
+  bagMax: number;
+  lastIntroStage: 'draw_rod' | 'bait' | 'cast_back' | 'cast_fwd' | 'wait';
+  bagStowSfxPlayed: boolean;
   startedAt: number;
   reelStartedAt: number;
-  holding: boolean;
-  // Horizontal track normalized 0..1
-  barPos: number; // left edge of catch zone
-  barVel: number;
-  barWidth: number;
-  fishPos: number;
-  fishTarget: number;
-  fishNextRetargetAt: number;
+  reelDurationMs: number;
+  fishLateral: number;
+  fishSpeedNorm: number;
   progress: number; // 0..1
-  inZoneMs: number;
-  totalReelMs: number;
   lastTickSfxAt: number;
-  resultText?: string;
-  resultOk?: boolean;
+  reelCrankRad: number;
+  reelSpeed: number;
+  tension: number;
+  fishSurging: boolean;
+  paceLabel: string;
+  breachStartedAt: number;
+  breachDurationMs: number;
+  breachFlip: number;
+  surgeSeed: number;
+  targetX?: number;
+  targetY?: number;
 }
 
 export class SkillingMiniGameController {
   private fishing: FishingRuntime | null = null;
   private woodcut: WoodcuttingSessionInfo | null = null;
-  private wcMarker = 0.15;
-  private wcDir = 1;
-  private wcFeedbackUntil = 0;
-  private wcFeedbackText = '';
-  private wcFeedbackOk = true;
-  private lastNodeIdForRecast: string | null = null;
+  private stationCraftActive = false;
+  private lastFishingNodeId: string | null = null;
+  private woodcutDrawTimer: ReturnType<typeof setTimeout> | null = null;
   private rafId: number | null = null;
   private lastFrameMs = 0;
+  private onFishingVisualChange: ((snapshot: FishingVisualSnapshot | null) => void) | null = null;
 
-  // DOM refs (bound lazily from index.html)
-  private readonly fishRoot: HTMLElement;
-  private readonly fishIcon: HTMLImageElement;
-  private readonly fishTitle: HTMLElement;
-  private readonly fishSub: HTMLElement;
-  private readonly fishStatus: HTMLElement;
-  private readonly fishTrack: HTMLElement;
-  private readonly fishZone: HTMLElement;
-  private readonly fishMarker: HTMLElement;
-  private readonly fishProgressFill: HTMLElement;
-  private readonly fishReelBtn: HTMLButtonElement;
-  private readonly fishRecastBtn: HTMLButtonElement;
-  private readonly fishCancelBtn: HTMLButtonElement;
+  // Ultra-slim continuous auto-fishing pill DOM refs (NO big mini-game popup!)
+  private readonly fishPill: HTMLElement | null;
+  private readonly fishPillIcon: HTMLImageElement | null;
+  private readonly fishPillTool: HTMLElement | null;
+  private readonly fishPillText: HTMLElement | null;
+  private readonly fishPillBag: HTMLElement | null;
+  private readonly fishStopBtn: HTMLButtonElement | null;
 
-  private readonly wcRoot: HTMLElement;
-  private readonly wcIcon: HTMLImageElement;
-  private readonly wcTitle: HTMLElement;
-  private readonly wcHpText: HTMLElement;
-  private readonly wcPointer: HTMLElement;
-  private readonly wcStrikeBtn: HTMLButtonElement;
-  private readonly wcCancelBtn: HTMLButtonElement;
+  // Ultra-slim gathering & station crafting pill DOM refs (watch your hero work!)
+  private readonly wcRoot: HTMLElement | null;
+  private readonly wcIcon: HTMLImageElement | null;
+  private readonly wcToolBadge: HTMLElement | null;
+  private readonly wcTitle: HTMLElement | null;
+  private readonly wcHpText: HTMLElement | null;
+  private readonly wcCancelBtn: HTMLButtonElement | null;
 
   constructor(private readonly send: (msg: ClientMessage) => void) {
-    this.fishRoot = document.getElementById('fishing-minigame')!;
-    this.fishIcon = document.getElementById('fish-mg-icon') as HTMLImageElement;
-    this.fishTitle = document.getElementById('fish-mg-title')!;
-    this.fishSub = document.getElementById('fish-mg-sub')!;
-    this.fishStatus = document.getElementById('fish-mg-status')!;
-    this.fishTrack = document.getElementById('fish-mg-track')!;
-    this.fishZone = document.getElementById('fish-mg-zone')!;
-    this.fishMarker = document.getElementById('fish-mg-fish')!;
-    this.fishProgressFill = document.getElementById('fish-mg-progress-fill')!;
-    this.fishReelBtn = document.getElementById('btn-fish-reel') as HTMLButtonElement;
-    this.fishRecastBtn = document.getElementById('btn-fish-recast') as HTMLButtonElement;
-    this.fishCancelBtn = document.getElementById('btn-fish-cancel') as HTMLButtonElement;
+    this.fishPill = document.getElementById('fishing-status-pill');
+    this.fishPillIcon = document.getElementById('fish-pill-icon') as HTMLImageElement | null;
+    this.fishPillTool = document.getElementById('fish-pill-tool');
+    this.fishPillText = document.getElementById('fish-pill-text');
+    this.fishPillBag = document.getElementById('fish-pill-bag');
+    this.fishStopBtn = document.getElementById('btn-fish-stop') as HTMLButtonElement | null;
 
-    this.wcRoot = document.getElementById('woodcut-overlay')!;
-    this.wcIcon = document.getElementById('wc-icon') as HTMLImageElement;
-    this.wcTitle = document.getElementById('wc-title')!;
-    this.wcHpText = document.getElementById('wc-hp-text')!;
-    this.wcPointer = document.getElementById('wc-pointer')!;
-    this.wcStrikeBtn = document.getElementById('btn-wc-strike') as HTMLButtonElement;
-    this.wcCancelBtn = document.getElementById('btn-wc-cancel') as HTMLButtonElement;
+    this.wcRoot = document.getElementById('woodcut-overlay');
+    this.wcIcon = document.getElementById('wc-icon') as HTMLImageElement | null;
+    this.wcToolBadge = document.getElementById('wc-tool-badge');
+    this.wcTitle = document.getElementById('wc-title');
+    this.wcHpText = document.getElementById('wc-hp-text');
+    this.wcCancelBtn = document.getElementById('btn-wc-cancel') as HTMLButtonElement | null;
 
     this.wireEvents();
   }
 
+  setFishingVisualListener(cb: ((snapshot: FishingVisualSnapshot | null) => void) | null): void {
+    this.onFishingVisualChange = cb;
+  }
+
+  private emitFishingVisual(snapshot: FishingVisualSnapshot | null): void {
+    this.onFishingVisualChange?.(snapshot);
+  }
+
   private wireEvents(): void {
-    const startHold = (ev: Event) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (!this.fishing || this.fishing.phase === 'result') return;
-      this.fishing.holding = true;
-      this.fishReelBtn.classList.add('is-holding');
-    };
-    const endHold = () => {
-      if (this.fishing) {
-        this.fishing.holding = false;
-      }
-      this.fishReelBtn.classList.remove('is-holding');
-    };
-
-    this.fishReelBtn.addEventListener('pointerdown', startHold);
-    this.fishTrack.addEventListener('pointerdown', startHold);
-    window.addEventListener('pointerup', endHold);
-    window.addEventListener('pointercancel', endHold);
-
-    this.fishCancelBtn.addEventListener('pointerdown', (ev) => {
+    this.fishStopBtn?.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       this.cancelFishing();
     });
 
-    this.fishRecastBtn.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const nodeId = this.lastNodeIdForRecast;
-      this.hideFishing();
-      if (nodeId) {
-        this.send({ type: 'interact_node', nodeId });
-      }
-    });
-
-    this.wcStrikeBtn.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.triggerWoodcutStrike();
-    });
-
-    this.wcCancelBtn.addEventListener('pointerdown', (ev) => {
+    this.wcCancelBtn?.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       this.woodcut = null;
-      this.wcRoot.hidden = true;
+      this.stationCraftActive = false;
+      if (this.wcRoot) this.wcRoot.hidden = true;
       this.send({ type: 'woodcut_cancel' });
       this.stopLoopIfIdle();
     });
   }
 
   isFishingActive(): boolean {
-    return this.fishing !== null && this.fishing.phase !== 'result';
+    return this.fishing !== null;
+  }
+
+  private isFishingLoopNeeded(): boolean {
+    return this.fishing !== null;
   }
 
   isWoodcuttingActive(): boolean {
@@ -143,30 +146,10 @@ export class SkillingMiniGameController {
   }
 
   handleSpaceDown(): boolean {
-    if (this.fishing) {
-      if (this.fishing.phase === 'result') {
-        const nodeId = this.lastNodeIdForRecast;
-        this.hideFishing();
-        if (nodeId) this.send({ type: 'interact_node', nodeId });
-        return true;
-      }
-      this.fishing.holding = true;
-      this.fishReelBtn.classList.add('is-holding');
-      return true;
-    }
-    if (this.woodcut) {
-      this.triggerWoodcutStrike();
-      return true;
-    }
     return false;
   }
 
   handleSpaceUp(): boolean {
-    if (this.fishing) {
-      this.fishing.holding = false;
-      this.fishReelBtn.classList.remove('is-holding');
-      return true;
-    }
     return false;
   }
 
@@ -175,9 +158,10 @@ export class SkillingMiniGameController {
       this.cancelFishing();
       return true;
     }
-    if (this.woodcut) {
+    if (this.woodcut || this.stationCraftActive) {
       this.woodcut = null;
-      this.wcRoot.hidden = true;
+      this.stationCraftActive = false;
+      if (this.wcRoot) this.wcRoot.hidden = true;
       this.send({ type: 'woodcut_cancel' });
       this.stopLoopIfIdle();
       return true;
@@ -185,127 +169,382 @@ export class SkillingMiniGameController {
     return false;
   }
 
-  startFishing(session: FishingSessionInfo): void {
+  startFishing(
+    session: FishingSessionInfo,
+    targetPos?: { x: number; y: number },
+    bagInfo?: { used: number; max: number }
+  ): void {
     this.woodcut = null;
-    this.wcRoot.hidden = true;
-    this.lastNodeIdForRecast = session.nodeId;
+    this.stationCraftActive = false;
+    if (this.wcRoot) this.wcRoot.hidden = true;
 
-    // Wider catch zone with higher Pole Tier & Fishing Level
-    const barWidth = Math.min(
-      0.44,
-      0.24 + (session.poleTier - 1) * 0.065 + Math.min(0.08, (session.fishingLevel - 1) * 0.01)
-    );
+    const repeatCast = this.fishing !== null && this.lastFishingNodeId === session.nodeId;
+    this.lastFishingNodeId = session.nodeId;
+
+    const toolStyle: FishingToolStyle = session.toolStyle ?? getFishingToolStyle(session.toolTemplateId);
+    const fishProfile = getFishSpeciesProfile(session.fishTemplateId);
     const now = performance.now();
+    const effectiveBiteDelayMs = normalizeFishingBiteDelayMs(session);
+    const reelDurationMs = computeAutoReelDurationMs(session.difficulty, session.poleTier, session.fishingLevel);
+
     this.fishing = {
       session,
+      toolStyle,
+      fishProfile,
+      effectiveBiteDelayMs,
+      repeatCast,
       phase: 'waiting',
+      outroStartedAt: 0,
+      recastAt: 0,
+      bagFull: false,
+      bagUsed: bagInfo?.used ?? 0,
+      bagMax: bagInfo?.max ?? MAX_INVENTORY_SIZE,
+      lastIntroStage: 'draw_rod',
+      bagStowSfxPlayed: false,
       startedAt: now,
       reelStartedAt: 0,
-      holding: false,
-      barPos: Math.max(0.05, 0.5 - barWidth / 2),
-      barVel: 0,
-      barWidth,
-      fishPos: 0.45 + (Math.random() - 0.5) * 0.2,
-      fishTarget: 0.55,
-      fishNextRetargetAt: now + 900,
-      progress: 0.34,
-      inZoneMs: 0,
-      totalReelMs: 0,
-      lastTickSfxAt: 0
+      reelDurationMs,
+      fishLateral: 0,
+      fishSpeedNorm: 0.35,
+      progress: 0,
+      lastTickSfxAt: 0,
+      reelCrankRad: 0,
+      reelSpeed: 0,
+      tension: 0.15,
+      fishSurging: false,
+      paceLabel: '',
+      breachStartedAt: 0,
+      breachDurationMs: 540,
+      breachFlip: 1,
+      surgeSeed: Math.random() * Math.PI * 2,
+      targetX: targetPos?.x,
+      targetY: targetPos?.y
     };
 
-    this.fishIcon.src = getItemSpriteDataUrl(session.fishTemplateId);
-    this.fishIcon.classList.add('fish-mystery');
-    this.fishTitle.textContent = session.spotName;
-    this.fishSub.textContent = `Fishing Lv.${session.fishingLevel} • Pole T${session.poleTier}`;
-    this.fishStatus.textContent = 'Waiting for a bite...';
-    this.fishStatus.className = 'fish-mg-status waiting';
-    this.fishReelBtn.hidden = false;
-    this.fishReelBtn.textContent = 'HOLD TO REEL';
-    this.fishReelBtn.disabled = true;
-    this.fishRecastBtn.hidden = true;
-    this.fishRoot.hidden = false;
-    this.fishZone.style.width = `${Math.round(barWidth * 100)}%`;
-    this.fishProgressFill.style.width = '34%';
-    this.syncFishingDom();
+    if (!repeatCast) {
+      audio.playRodDraw();
+    }
+
+    if (this.fishPillIcon) {
+      this.fishPillIcon.src = getItemSpriteDataUrl(session.toolTemplateId ?? 'riverwood_rod');
+    }
+    if (this.fishPillTool) {
+      this.fishPillTool.textContent = getFishingToolStyleLabel(toolStyle);
+    }
+    this.setPillText(
+      getFishingIntroStatusText(repeatCast ? 'bait' : 'draw_rod', toolStyle, Boolean(session.fromBag)),
+      'waiting'
+    );
+    this.updatePillBag(this.fishing.bagUsed, this.fishing.bagMax);
+    if (this.fishPill) {
+      this.fishPill.hidden = false;
+    }
+
+    this.emitFishingVisual(this.buildVisualSnapshot(this.fishing, 'draw_rod', 0, 0, now));
     this.ensureLoop();
   }
 
-  endFishing(reason: 'caught' | 'escaped' | 'canceled', fishName?: string, xp?: number): void {
+  endFishing(
+    reason: 'caught' | 'escaped' | 'canceled',
+    fishName?: string,
+    xp?: number,
+    bagInfo?: { bagFull?: boolean; bagUsed?: number; bagMax?: number }
+  ): void {
     if (reason === 'canceled') {
       this.hideFishing();
       return;
     }
     if (!this.fishing) return;
-    this.fishing.phase = 'result';
-    this.fishing.holding = false;
-    this.fishReelBtn.classList.remove('is-holding');
-    this.fishIcon.classList.remove('fish-mystery');
+    const f = this.fishing;
+    f.phase = 'outro';
+    f.outroOutcome = reason;
+    f.outroStartedAt = performance.now();
+    f.outroFishName = fishName ?? f.session.fishName;
+    f.outroXp = xp ?? 0;
+    f.bagStowSfxPlayed = false;
+    f.breachStartedAt = 0;
+    if (typeof bagInfo?.bagFull === 'boolean') f.bagFull = bagInfo.bagFull;
+    if (typeof bagInfo?.bagUsed === 'number') f.bagUsed = bagInfo.bagUsed;
+    if (typeof bagInfo?.bagMax === 'number') f.bagMax = bagInfo.bagMax;
+    this.updatePillBag(f.bagUsed, f.bagMax);
+
     if (reason === 'caught') {
-      this.fishStatus.textContent = `Caught ${fishName ?? this.fishing.session.fishName}! (+${xp ?? 0} XP)`;
-      this.fishStatus.className = 'fish-mg-status caught';
-      this.fishProgressFill.style.width = '100%';
+      if (this.fishPillIcon) {
+        this.fishPillIcon.src = getItemSpriteDataUrl(f.session.fishTemplateId);
+      }
+      this.setPillText(`Caught ${f.outroFishName}! Putting in bag...`, 'caught');
+      audio.playSplash();
+      this.emitFishingVisual(this.buildVisualSnapshot(f, 'catch_leap', 0, 0, f.outroStartedAt));
     } else {
-      this.fishStatus.textContent = 'The fish slipped away!';
-      this.fishStatus.className = 'fish-mg-status escaped';
-      this.fishProgressFill.style.width = '0%';
+      this.setPillText('Slipped away! Casting again...', 'escaped');
+      this.emitFishingVisual(this.buildVisualSnapshot(f, 'escaped', 0, 0, f.outroStartedAt));
     }
-    this.fishReelBtn.hidden = true;
-    this.fishRecastBtn.hidden = false;
-    this.stopLoopIfIdle();
+    this.ensureLoop();
+  }
+
+  updateBagCounter(used: number, max: number): void {
+    if (!this.fishing) return;
+    this.fishing.bagUsed = used;
+    this.fishing.bagMax = max;
+    this.updatePillBag(used, max);
+  }
+
+  private updatePillBag(used: number, max: number): void {
+    if (!this.fishPillBag) return;
+    this.fishPillBag.textContent = `${used}/${max}`;
+    this.fishPillBag.classList.toggle('is-full', used >= max);
+  }
+
+  private setPillText(text: string, tone: 'waiting' | 'reeling' | 'fast-reel' | 'surging' | 'caught' | 'escaped'): void {
+    if (!this.fishPillText) return;
+    this.fishPillText.textContent = text;
+    this.fishPillText.className = `fish-pill-text ${tone}`;
   }
 
   hideFishing(): void {
     this.fishing = null;
-    this.fishRoot.hidden = true;
-    this.fishReelBtn.classList.remove('is-holding');
+    this.lastFishingNodeId = null;
+    if (this.fishPill) {
+      this.fishPill.hidden = true;
+    }
+    this.emitFishingVisual(null);
     this.stopLoopIfIdle();
   }
 
   cancelFishing(): void {
-    const active = this.isFishingActive();
+    const active = this.fishing !== null;
+    const serverNeedsCancel =
+      this.fishing !== null &&
+      (this.fishing.phase === 'waiting' || this.fishing.phase === 'reeling' || this.fishing.phase === 'resolving');
     this.hideFishing();
-    if (active) {
+    if (active && serverNeedsCancel) {
       this.send({ type: 'fishing_cancel' });
     }
   }
 
   setWoodcutState(session: WoodcuttingSessionInfo | null): void {
+    if (this.woodcutDrawTimer) {
+      clearTimeout(this.woodcutDrawTimer);
+      this.woodcutDrawTimer = null;
+    }
     if (!session) {
       this.woodcut = null;
-      this.wcRoot.hidden = true;
+      if (!this.stationCraftActive && this.wcRoot) this.wcRoot.hidden = true;
       this.stopLoopIfIdle();
       return;
     }
+    const isFreshNode = !this.woodcut || this.woodcut.nodeId !== session.nodeId;
+    this.stationCraftActive = false;
     this.hideFishing();
     this.woodcut = session;
     const isMining = session.mode === 'mining';
-    this.wcIcon.src = getItemSpriteDataUrl(session.logTemplateId);
-    this.wcTitle.textContent = isMining ? `Mining ${session.treeName}` : `Chopping ${session.treeName}`;
-    this.wcHpText.textContent = isMining
-      ? `Ore ${session.hp} / ${session.maxHp} • Pick T${session.axeTier}`
-      : `Timber ${session.hp} / ${session.maxHp} • Axe T${session.axeTier}`;
-    this.wcStrikeBtn.textContent = isMining ? 'STRIKE ORE! (Space)' : 'STRIKE! (Space)';
-    this.wcRoot.hidden = false;
-    this.ensureLoop();
+    const isHerblore = session.mode === 'herblore';
+    const isRunecrafting = session.mode === 'runecrafting';
+    if (this.wcIcon) {
+      this.wcIcon.src = getItemSpriteDataUrl(
+        isHerblore || isRunecrafting
+          ? session.logTemplateId
+          : session.toolTemplateId ?? (isMining ? 'bronze_pickaxe' : 'iron_hatchet')
+      );
+    }
+    if (this.wcToolBadge) {
+      this.wcToolBadge.textContent = isMining
+        ? 'Pickaxe'
+        : isHerblore
+          ? 'Herblore'
+          : isRunecrafting
+            ? 'Runecraft'
+            : 'Axe';
+    }
+    const baseTitle = isMining
+      ? `Mining ${session.treeName}`
+      : isHerblore
+        ? `Foraging ${session.treeName}`
+        : isRunecrafting
+          ? `Siphoning ${session.treeName}`
+          : `Chopping ${session.treeName}`;
+    const drawBeatMs = isFreshNode && session.fromBag && (session.toolDrawMs ?? 0) > 0 ? session.toolDrawMs! : 0;
+    if (this.wcTitle) {
+      const showActionHint =
+        (session.lastHitOutcome === 'glance' || session.lastHitOutcome === 'heavy') &&
+        Boolean(session.lastActionText);
+      if (drawBeatMs > 0) {
+        const shortTool = session.toolName ?? (isMining ? 'Pickaxe' : 'Axe');
+        this.wcTitle.textContent = `Taking ${shortTool} from bag...`;
+        this.wcTitle.classList.remove('is-glance', 'is-heavy');
+        audio.playRodDraw();
+        const capturedNodeId = session.nodeId;
+        this.woodcutDrawTimer = setTimeout(() => {
+          this.woodcutDrawTimer = null;
+          if (this.woodcut && this.woodcut.nodeId === capturedNodeId && this.wcTitle) {
+            this.wcTitle.textContent = baseTitle;
+          }
+        }, drawBeatMs);
+      } else {
+        this.wcTitle.textContent = showActionHint ? session.lastActionText! : baseTitle;
+        this.wcTitle.classList.toggle('is-glance', session.lastHitOutcome === 'glance');
+        this.wcTitle.classList.toggle('is-heavy', session.lastHitOutcome === 'heavy');
+      }
+    }
+    if (this.wcHpText) {
+      this.wcHpText.textContent = `${session.hp}/${session.maxHp}`;
+    }
+    if (this.wcRoot) {
+      this.wcRoot.classList.toggle('is-mining', isMining);
+      this.wcRoot.classList.toggle('is-herblore', isHerblore);
+      this.wcRoot.classList.toggle('is-runecrafting', isRunecrafting);
+      this.wcRoot.classList.remove('is-cooking');
+      this.wcRoot.hidden = false;
+    }
   }
 
-  private triggerWoodcutStrike(): void {
-    if (!this.woodcut) return;
-    const isMining = this.woodcut.mode === 'mining';
-    const inSweetSpot = this.wcMarker >= 0.36 && this.wcMarker <= 0.64;
-    if (inSweetSpot) {
-      this.wcFeedbackOk = true;
-      this.wcFeedbackText = isMining ? 'ORE CRIT! 2×' : 'TIMBER CRIT! 2×';
-      this.wcFeedbackUntil = performance.now() + 550;
-      audio.playChop(true);
-      this.send({ type: 'woodcut_sweetspot', nodeId: this.woodcut.nodeId });
-    } else {
-      this.wcFeedbackOk = false;
-      this.wcFeedbackText = 'Wait for gold zone!';
-      this.wcFeedbackUntil = performance.now() + 450;
-      audio.playWarning();
+  syncStationCraftPill(player: PlayerState, serverNow: number): void {
+    if (this.fishing || this.woodcut) {
+      this.stationCraftActive = false;
+      return;
     }
+    const remainingMs =
+      player.activeSkill && typeof player.skillAnimUntil === 'number'
+        ? player.skillAnimUntil - serverNow
+        : 0;
+    if (!player.activeSkill || remainingMs <= 0 || !player.skillActivityLabel) {
+      if (this.stationCraftActive) {
+        this.stationCraftActive = false;
+        if (this.wcRoot) this.wcRoot.hidden = true;
+      }
+      return;
+    }
+
+    this.stationCraftActive = true;
+    const isCooking = player.activeSkill === 'cooking';
+    const isSmithing = player.activeSkill === 'smithing';
+    const isHerblore = player.activeSkill === 'herblore';
+    const isRunecrafting = player.activeSkill === 'runecrafting';
+
+    if (this.wcIcon) {
+      this.wcIcon.src = getItemSpriteDataUrl(
+        player.skillActivityIcon ??
+          (isCooking
+            ? 'grilled_perch'
+            : isSmithing
+              ? 'bronze_bar'
+              : isHerblore
+                ? 'elixir_might'
+                : 'waystone_rune')
+      );
+    }
+    const cookSpec = isCooking
+      ? resolveCookingSpectacle(
+          serverNow,
+          player.skillAnimStartedAt,
+          player.skillAnimUntil,
+          player.skillActivityLabel,
+          player.skillActivityIcon,
+          player.skillNodeId
+        )
+      : null;
+    const smithSpec = isSmithing
+      ? resolveSmithingSpectacle(
+          serverNow,
+          player.skillAnimStartedAt,
+          player.skillAnimUntil,
+          player.skillActivityLabel,
+          player.skillActivityIcon,
+          player.skillNodeId
+        )
+      : null;
+
+    if (this.wcToolBadge) {
+      this.wcToolBadge.textContent = isCooking
+        ? cookSpec?.badgeLabel ?? 'Kitchen'
+        : isSmithing
+          ? smithSpec?.badgeLabel ?? 'Foundry'
+          : isHerblore
+            ? 'Brewing'
+            : 'Altar';
+    }
+    if (this.wcTitle) {
+      this.wcTitle.textContent = cookSpec
+        ? cookSpec.pillText
+        : smithSpec
+          ? smithSpec.pillText
+          : player.skillActivityLabel;
+      this.wcTitle.classList.remove('is-glance');
+      this.wcTitle.classList.toggle(
+        'is-heavy',
+        Boolean(
+          (cookSpec &&
+            (cookSpec.stage === 'load_logs' ||
+              cookSpec.stage === 'oven_fire' ||
+              cookSpec.stage === 'flambe_sear' ||
+              cookSpec.stage === 'hearth_smoke' ||
+              cookSpec.stage === 'serve_reveal')) ||
+            (smithSpec &&
+              (smithSpec.stage === 'smelt_pour' ||
+                smithSpec.stage === 'forge_hammer' ||
+                smithSpec.stage === 'armor_rivet' ||
+                smithSpec.stage === 'forge_quench' ||
+                smithSpec.stage === 'forge_grind' ||
+                smithSpec.stage === 'smith_reveal'))
+        )
+      );
+    }
+    if (this.wcHpText) {
+      this.wcHpText.textContent = `${Math.max(1, Math.ceil(remainingMs / 1000))}s`;
+    }
+    if (this.wcRoot) {
+      this.wcRoot.classList.toggle('is-mining', isSmithing);
+      this.wcRoot.classList.toggle('is-herblore', isHerblore);
+      this.wcRoot.classList.toggle('is-runecrafting', isRunecrafting);
+      this.wcRoot.classList.toggle('is-cooking', isCooking);
+      this.wcRoot.hidden = false;
+    }
+  }
+
+  private buildVisualSnapshot(
+    f: FishingRuntime,
+    phase: FishingAnimPhase,
+    phaseProgress: number,
+    teaseNibble: number,
+    nowMs: number
+  ): FishingVisualSnapshot {
+    let breachArc = 0;
+    if (phase === 'reeling' && f.breachStartedAt > 0) {
+      const bt = (nowMs - f.breachStartedAt) / Math.max(1, f.breachDurationMs);
+      if (bt >= 0 && bt < 1) {
+        breachArc = Math.sin(bt * Math.PI);
+      } else {
+        f.breachStartedAt = 0;
+      }
+    }
+    return {
+      sessionId: f.session.sessionId,
+      nodeId: f.session.nodeId,
+      phase,
+      phaseProgress: Math.max(0, Math.min(1, phaseProgress)),
+      catchProgress: f.progress,
+      reelSpeed: f.reelSpeed,
+      reelCrankRad: f.reelCrankRad,
+      tension: f.tension,
+      holding: !f.fishSurging,
+      inZone: !f.fishSurging,
+      fishSurging: f.fishSurging,
+      fishLateral: f.fishLateral,
+      breachArc,
+      breachFlip: f.breachFlip,
+      fishTemplateId: f.session.fishTemplateId,
+      fishName: f.outroFishName ?? f.session.fishName,
+      fishProfile: f.fishProfile,
+      toolStyle: f.toolStyle,
+      toolTemplateId: f.session.toolTemplateId,
+      toolName: f.session.toolName,
+      toolMatched: true,
+      poleTier: f.session.poleTier,
+      targetX: f.targetX,
+      targetY: f.targetY,
+      teaseNibble,
+      reelPaceLabel: f.paceLabel
+    };
   }
 
   private ensureLoop(): void {
@@ -315,7 +554,7 @@ export class SkillingMiniGameController {
       const dtSec = Math.min(0.05, Math.max(0.004, (now - this.lastFrameMs) / 1000));
       this.lastFrameMs = now;
       this.tick(now, dtSec);
-      if (this.isFishingActive() || this.woodcut !== null) {
+      if (this.isFishingLoopNeeded()) {
         this.rafId = requestAnimationFrame(step);
       } else {
         this.rafId = null;
@@ -325,131 +564,174 @@ export class SkillingMiniGameController {
   }
 
   private stopLoopIfIdle(): void {
-    if (!this.isFishingActive() && this.woodcut === null && this.rafId !== null) {
+    if (!this.isFishingLoopNeeded() && this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
   }
 
   private tick(now: number, dtSec: number): void {
-    if (this.fishing && this.fishing.phase !== 'result') {
+    if (this.fishing) {
       const f = this.fishing;
       if (f.phase === 'waiting') {
-        if (now - f.startedAt >= f.session.biteDelayMs) {
+        const elapsed = now - f.startedAt;
+        if (elapsed >= f.effectiveBiteDelayMs) {
           f.phase = 'reeling';
           f.reelStartedAt = now;
-          this.fishReelBtn.disabled = false;
-          this.fishStatus.textContent = '! BITE ! Hold REEL (or Space) to keep fish in the green zone!';
-          this.fishStatus.className = 'fish-mg-status reeling';
-          audio.playSplash();
+          f.progress = 0.08;
+          f.tension = 0.85;
+          f.reelSpeed = 0.65;
+          const strikeText =
+            f.toolStyle === 'net'
+              ? '! Fish in net!'
+              : f.toolStyle === 'spear'
+                ? '! Speared one!'
+                : f.toolStyle === 'harpoon'
+                  ? '! Harpoon hit!'
+                  : f.toolStyle === 'fly_rod'
+                    ? '! Surface strike!'
+                    : '! Bite on the line!';
+          this.setPillText(strikeText, 'reeling');
+          audio.playFishBite();
+          this.emitFishingVisual(this.buildVisualSnapshot(f, 'bite', 0, 0, now));
+        } else {
+          const intro = resolveFishingIntroPhase(
+            elapsed,
+            f.effectiveBiteDelayMs,
+            f.session.fishTemplateId,
+            f.repeatCast
+          );
+          if (intro.phase !== f.lastIntroStage) {
+            f.lastIntroStage = intro.phase;
+            this.setPillText(getFishingIntroStatusText(intro.phase, f.toolStyle, Boolean(f.session.fromBag)), 'waiting');
+            if (intro.phase === 'bait') {
+              audio.playBaitHook();
+            } else if (intro.phase === 'cast_back' && f.toolStyle === 'fly_rod') {
+              audio.playFlyWhip();
+            } else if (intro.phase === 'cast_fwd') {
+              if (f.toolStyle === 'net') audio.playNetThrow();
+              else if (f.toolStyle === 'fly_rod') audio.playFlyWhip();
+              else if (f.toolStyle === 'spear') audio.playSpearPlunge();
+              else if (f.toolStyle === 'harpoon') audio.playHarpoonLaunch();
+              else audio.playRodCast();
+            } else if (intro.phase === 'wait') {
+              audio.playSplash();
+            }
+          }
+          this.emitFishingVisual(
+            this.buildVisualSnapshot(f, intro.phase, intro.phaseProgress, intro.teaseNibble, now)
+          );
         }
       } else if (f.phase === 'reeling') {
-        const diff = f.session.difficulty; // 0.28..0.88
-        // 1. Player catch-zone bar physics (smooth Stardew-like inertia!)
-        const accel = f.holding ? 2.15 : -1.85;
-        f.barVel += accel * dtSec;
-        f.barVel *= Math.exp(-3.4 * dtSec);
-        f.barPos += f.barVel * dtSec;
-        const maxBarPos = 1 - f.barWidth;
-        if (f.barPos < 0) {
-          f.barPos = 0;
-          f.barVel = Math.max(0, -f.barVel * 0.25);
-        } else if (f.barPos > maxBarPos) {
-          f.barPos = maxBarPos;
-          f.barVel = Math.min(0, -f.barVel * 0.25);
+        const diff = f.session.difficulty;
+        const reelElapsed = now - f.reelStartedAt;
+        const prof = f.fishProfile;
+        const tNorm = Math.min(1, reelElapsed / Math.max(1, f.reelDurationMs));
+
+        // Organic varying-speed fight waves: hero alternates smoothly between fast hauls & heavy fish surges!
+        const fightWave = Math.sin(reelElapsed / (340 / Math.max(0.75, prof.thrashFreq * 0.75)) + f.surgeSeed);
+        const surgeWindow = fightWave > (0.58 - diff * 0.24) && tNorm > 0.14 && tNorm < 0.88;
+        const fastHaulWindow = !surgeWindow && fightWave < 0.18;
+        f.fishLateral = Math.sin(reelElapsed / (210 / Math.max(0.75, prof.thrashFreq)) + f.surgeSeed) * (surgeWindow ? 0.95 : 0.55);
+        f.fishSpeedNorm = surgeWindow ? 0.84 : fastHaulWindow ? 0.34 : 0.56;
+
+        // Live mid-reel acrobatic breach jumps for Brook Trout, Starlight Salmon, Oasis Koi & Cinderfish!
+        if (
+          reelElapsed > 420 &&
+          tNorm < 0.82 &&
+          f.breachStartedAt === 0 &&
+          prof.breachChancePerSec > 0 &&
+          Math.random() < prof.breachChancePerSec * dtSec * 1.35
+        ) {
+          f.breachStartedAt = now;
+          f.breachDurationMs = 500 + Math.round(prof.breachHeight * 130);
+          f.breachFlip = Math.random() < 0.5 ? 1 : -1;
+          audio.playFishBreach();
         }
 
-        // 2. Fish AI swimming pattern (scales smoothly with difficulty)
-        if (now >= f.fishNextRetargetAt) {
-          const span = 0.25 + diff * 0.55;
-          const nextTarget = Math.max(0.06, Math.min(0.94, f.fishPos + (Math.random() * 2 - 1) * span));
-          f.fishTarget = nextTarget;
-          f.fishNextRetargetAt = now + Math.max(420, 1450 - diff * 850 + Math.random() * 480);
-        }
-        const fishSpeed = 0.22 + diff * 0.42;
-        const fishDelta = f.fishTarget - f.fishPos;
-        const stepDist = fishSpeed * dtSec;
-        if (Math.abs(fishDelta) <= stepDist) {
-          f.fishPos = f.fishTarget;
-        } else {
-          f.fishPos += Math.sign(fishDelta) * stepDist;
+        const reelFeel = computeDynamicReelFeel({
+          holding: fastHaulWindow || surgeWindow,
+          inZone: !surgeWindow,
+          fishSpeedNorm: f.fishSpeedNorm,
+          progress: f.progress,
+          difficulty: diff,
+          wavePhase: reelElapsed / 380 + f.surgeSeed,
+          toolStyle: f.toolStyle,
+          fishTemplateId: f.session.fishTemplateId
+        });
+        f.reelSpeed = reelFeel.reelSpeed;
+        f.tension = reelFeel.tension;
+        f.fishSurging = reelFeel.fishSurging;
+        f.paceLabel = reelFeel.paceLabel;
+        f.reelCrankRad += f.reelSpeed * dtSec * 14.5;
+
+        // Advance catch progress organically faster during fast hauls and slower when fish fights back!
+        const baseRate = 1 / Math.max(1.2, f.reelDurationMs / 1000);
+        const speedMod = surgeWindow ? 0.42 : fastHaulWindow ? 1.48 : 0.96;
+        f.progress = Math.min(1, f.progress + baseRate * speedMod * dtSec);
+
+        const tickIntervalMs = Math.max(95, Math.round(290 - f.reelSpeed * 135));
+        if (now - f.lastTickSfxAt >= tickIntervalMs) {
+          f.lastTickSfxAt = now;
+          audio.playReelTick(f.progress, f.reelSpeed);
         }
 
-        // 3. Check catch-zone overlap & fill progress!
-        const inZone = f.fishPos >= f.barPos - 0.025 && f.fishPos <= f.barPos + f.barWidth + 0.025;
-        f.totalReelMs += dtSec * 1000;
-        const graceActive = now - f.reelStartedAt < 650;
-        if (inZone) {
-          f.inZoneMs += dtSec * 1000;
-          f.progress = Math.min(1, f.progress + 0.34 * dtSec);
-          if (now - f.lastTickSfxAt >= 190) {
-            f.lastTickSfxAt = now;
-            audio.playReelTick(f.progress);
-          }
-        } else if (!graceActive) {
-          const drainRate = 0.11 + diff * 0.09;
-          f.progress = Math.max(0, f.progress - drainRate * dtSec);
+        const isBiteJolt = reelElapsed < FISHING_TIMING.biteJoltMs;
+        if (!isBiteJolt) {
+          const tone = f.fishSurging ? 'surging' : f.reelSpeed >= 1.0 ? 'fast-reel' : 'reeling';
+          this.setPillText(f.paceLabel, tone);
         }
 
-        this.fishZone.classList.toggle('in-zone', inZone);
-        this.syncFishingDom();
+        this.emitFishingVisual(
+          this.buildVisualSnapshot(
+            f,
+            isBiteJolt ? 'bite' : 'reeling',
+            isBiteJolt ? reelElapsed / FISHING_TIMING.biteJoltMs : f.progress,
+            0,
+            now
+          )
+        );
 
         if (f.progress >= 1) {
-          const perfect = f.inZoneMs / Math.max(1, f.totalReelMs) >= 0.78;
-          f.phase = 'result';
-          this.fishReelBtn.classList.remove('is-holding');
+          f.phase = 'resolving';
           audio.playCatch();
           this.send({
             type: 'fishing_resolve',
             sessionId: f.session.sessionId,
             success: true,
-            perfect
+            perfect: false
           });
-        } else if (f.progress <= 0) {
-          f.phase = 'result';
-          this.fishReelBtn.classList.remove('is-holding');
-          audio.playWarning();
-          this.send({
-            type: 'fishing_resolve',
-            sessionId: f.session.sessionId,
-            success: false
-          });
+        }
+      } else if (f.phase === 'outro' && f.outroOutcome) {
+        const outro = resolveFishingOutroPhase(now - f.outroStartedAt, f.outroOutcome);
+        if (outro.phase === 'bag_stow' && !f.bagStowSfxPlayed) {
+          f.bagStowSfxPlayed = true;
+          audio.playBagStow();
+        }
+        if (outro.done) {
+          if (f.bagFull || f.bagUsed >= f.bagMax) {
+            // Bag is full! Cleanly end continuous auto-fishing!
+            this.hideFishing();
+          } else {
+            // Keep chill auto-fishing continuously! Brief cozy breath before next cast!
+            f.phase = 'recast_pause';
+            f.recastAt = now + 320;
+            this.setPillText('Casting next line...', 'waiting');
+            this.emitFishingVisual(null);
+          }
+        } else {
+          this.emitFishingVisual(this.buildVisualSnapshot(f, outro.phase, outro.phaseProgress, 0, now));
+        }
+      } else if (f.phase === 'recast_pause') {
+        if (f.recastAt > 0 && now >= f.recastAt) {
+          const nodeId = f.session.nodeId;
+          // Negative recastAt stores -(timeout timestamp) so if the server rejects recast we hide cleanly
+          f.recastAt = -(now + 1600);
+          this.send({ type: 'interact_node', nodeId });
+        } else if (f.recastAt < 0 && now >= -f.recastAt) {
+          this.hideFishing();
         }
       }
     }
-
-    if (this.woodcut) {
-      // Smooth back-and-forth sweet-spot sweep (~1.25s per traverse)
-      this.wcMarker += this.wcDir * 0.78 * dtSec;
-      if (this.wcMarker >= 0.96) {
-        this.wcMarker = 0.96;
-        this.wcDir = -1;
-      } else if (this.wcMarker <= 0.04) {
-        this.wcMarker = 0.04;
-        this.wcDir = 1;
-      }
-      this.wcPointer.style.left = `${(this.wcMarker * 100).toFixed(1)}%`;
-      const inSweet = this.wcMarker >= 0.36 && this.wcMarker <= 0.64;
-      this.wcStrikeBtn.classList.toggle('in-sweet', inSweet);
-      if (now < this.wcFeedbackUntil) {
-        this.wcStrikeBtn.textContent = this.wcFeedbackText;
-        this.wcStrikeBtn.classList.toggle('sweet-miss', !this.wcFeedbackOk);
-      } else {
-        this.wcStrikeBtn.textContent = inSweet
-          ? 'STRIKE NOW!'
-          : this.woodcut.mode === 'mining'
-            ? 'CRIT STRIKE (SPC)'
-            : 'CRIT CHOP (SPC)';
-        this.wcStrikeBtn.classList.remove('sweet-miss');
-      }
-    }
-  }
-
-  private syncFishingDom(): void {
-    if (!this.fishing) return;
-    this.fishZone.style.left = `${(this.fishing.barPos * 100).toFixed(1)}%`;
-    this.fishZone.style.width = `${(this.fishing.barWidth * 100).toFixed(1)}%`;
-    this.fishMarker.style.left = `${(this.fishing.fishPos * 100).toFixed(1)}%`;
-    this.fishProgressFill.style.width = `${Math.round(this.fishing.progress * 100)}%`;
   }
 }

@@ -188,7 +188,7 @@
           </section>
 
           <footer class="auth-footer">
-            <span>5 Character Slots per Account • Action Combat &amp; Dodging • Forge to +10 • Party Quests</span>
+            <span>Action Combat &amp; Dodging • Forge to +10 • Party Quests • Mobile Landscape Ready</span>
           </footer>
         </div>
 
@@ -315,6 +315,7 @@
               <div class="hud-vitals">
                 <div class="bar-wrap bar-hp">
                   <div id="bar-hp-fill" class="bar-fill"></div>
+                  <div id="bar-hp-shield" class="bar-shield-fill"></div>
                   <span id="bar-hp-text" class="bar-label">HP 100/100</span>
                 </div>
                 <div class="bar-wrap bar-mp">
@@ -357,6 +358,18 @@
             </div>
 
             <button
+              id="btn-combat-feel"
+              class="hud-feel-btn is-weighty"
+              type="button"
+              title="Toggle Classic vs. New Combat Feel & Live Tuner"
+              aria-controls="combat-feel-popover"
+              aria-expanded="false"
+            >
+              <span class="hud-feel-icon" aria-hidden="true">⚔</span>
+              <span id="hud-feel-label">New Feel</span>
+            </button>
+
+            <button
               id="btn-hud-unmount"
               class="hud-unmount-btn"
               type="button"
@@ -369,28 +382,124 @@
             </button>
           </div>
 
+          <!-- Live Combat Feel Lab Popover (Classic vs. New Feel + Per-Class Movement Sliders) -->
+          <div
+            id="combat-feel-popover"
+            class="combat-feel-popover"
+            role="dialog"
+            aria-label="Combat Feel Tuner"
+            hidden
+          >
+            <div class="combat-feel-head">
+              <div>
+                <strong>Combat Feel Test Lab</strong>
+                <span class="combat-feel-sub">Save Slot #2 · Live Side-by-Side Comparison</span>
+              </div>
+              <button
+                id="btn-combat-feel-close"
+                class="combat-feel-close"
+                type="button"
+                aria-label="Close Combat Feel Tuner"
+              >✕</button>
+            </div>
+
+            <div class="combat-feel-mode-row" role="group" aria-label="Combat Feel Mode">
+              <button
+                id="btn-feel-mode-weighty"
+                class="combat-feel-seg active"
+                type="button"
+                data-feel-mode="weighty"
+              >
+                New Combat Feel
+              </button>
+              <button
+                id="btn-feel-mode-classic"
+                class="combat-feel-seg"
+                type="button"
+                data-feel-mode="classic"
+              >
+                Classic Lutik
+              </button>
+            </div>
+
+            <div id="combat-feel-sliders" class="combat-feel-sliders">
+              <div class="combat-feel-group">
+                <div class="combat-feel-label-row">
+                  <span>Knight / Melee Swings</span>
+                  <strong id="feel-knight-val">Stop + Step-In</strong>
+                </div>
+                <div class="combat-feel-presets" role="group" aria-label="Knight Swing Movement">
+                  <button type="button" class="combat-feel-chip" data-knight-preset="stop">Full Stop</button>
+                  <button type="button" class="combat-feel-chip active" data-knight-preset="step">Step-In</button>
+                  <button type="button" class="combat-feel-chip" data-knight-preset="slow">Slow Walk</button>
+                  <button type="button" class="combat-feel-chip" data-knight-preset="free">Free Move</button>
+                </div>
+              </div>
+
+              <label class="combat-feel-slider-row">
+                <div class="combat-feel-label-row">
+                  <span>Bowman Draw-Walk Speed</span>
+                  <strong id="feel-bowman-val">45%</strong>
+                </div>
+                <input
+                  id="feel-bowman-slider"
+                  type="range"
+                  min="20"
+                  max="100"
+                  step="5"
+                  value="45"
+                />
+              </label>
+
+              <label class="combat-feel-slider-row">
+                <div class="combat-feel-label-row">
+                  <span>Mage Floaty Cast Speed</span>
+                  <strong id="feel-mage-val">72%</strong>
+                </div>
+                <input
+                  id="feel-mage-slider"
+                  type="range"
+                  min="40"
+                  max="100"
+                  step="2"
+                  value="72"
+                />
+              </label>
+
+              <label class="combat-feel-check-row">
+                <input id="feel-dodge-cancel" type="checkbox" checked />
+                <span>Dodge Roll / Step / Blink cancels swing lock</span>
+              </label>
+
+              <div class="combat-feel-foot">
+                <span class="combat-feel-hint">3-hit combos + Bonk, Cleave, Circle &amp; Focus animations live!</span>
+                <button id="btn-feel-reset" class="combat-feel-reset" type="button">Reset</button>
+              </div>
+            </div>
+          </div>
+
           <div class="hud-skills-row" aria-hidden="true">
             <span id="hud-skill-offense" class="skill-chip">Melee Lv.1 (0%)</span>
             <span id="hud-skill-defense" class="skill-chip">Defense Lv.1 (0%)</span>
             <span id="hud-ping" class="skill-chip skill-chip-muted">Realm</span>
           </div>
 
+          <!-- Pinned Mini Quest Tracker (sleek 2-line Quest Name + Task & Count) -->
+          <div id="pinned-quest-hud" class="pinned-quest-hud" role="region" aria-label="Pinned Quest Tracker" hidden>
+            <button id="btn-pinned-quest-open" class="pinned-quest-open" type="button" title="Open Pinned Quest Journal">
+              <strong id="pinned-quest-title" class="pinned-quest-title">Quest</strong>
+              <span class="pinned-quest-obj-row">
+                <span id="pinned-quest-obj" class="pinned-quest-obj">Objective</span>
+                <span id="pinned-quest-count" class="pinned-quest-count" hidden>0/0</span>
+              </span>
+            </button>
+            <button id="btn-pinned-quest-unpin" class="pinned-quest-unpin" type="button" aria-label="Unpin Quest" title="Unpin Quest">✕</button>
+          </div>
+
           <!-- Compact Icon-Only Status Effects Tray (Buffs & Debuffs) + Tap-to-Inspect Popover -->
           <div class="hud-status-wrap">
             <div id="hud-buffs" class="hud-buffs-row" role="group" aria-label="Active Status Effects" hidden></div>
             <div id="buff-popover" class="buff-popover" role="dialog" aria-label="Status Effect Details" hidden></div>
-          </div>
-
-          <!-- Pinned Mini Quest Tracker Pill (1-line translucent objective HUD) -->
-          <div id="pinned-quest-hud" class="pinned-quest-hud" role="region" aria-label="Pinned Quest Tracker" hidden>
-            <button id="btn-pinned-quest-open" class="pinned-quest-open" type="button" title="Open Pinned Quest Journal">
-              <span class="pinned-quest-pin" aria-hidden="true"><img class="px-icon px-icon-sm" data-px-icon="pin" alt="" draggable="false" /></span>
-              <span class="pinned-quest-text">
-                <strong id="pinned-quest-title">Quest</strong>
-                <span id="pinned-quest-obj">Objective</span>
-              </span>
-            </button>
-            <button id="btn-pinned-quest-unpin" class="pinned-quest-unpin" type="button" aria-label="Unpin Quest" title="Unpin Quest">✕</button>
           </div>
 
           <!-- Incoming Party / Guild Invite Banner -->
@@ -605,48 +714,23 @@
         <!-- Toast Notifications -->
         <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-        <!-- Interactive Fishing Reel-In Mini-Game Overlay -->
-        <section id="fishing-minigame" class="skilling-overlay fishing-overlay" aria-label="Fishing Mini-Game" hidden>
-          <div class="skilling-overlay-head">
-            <img id="fish-mg-icon" class="skilling-overlay-icon" src="" alt="" draggable="false" />
-            <div class="skilling-overlay-title-col">
-              <strong id="fish-mg-title">Shallow Pool</strong>
-              <span id="fish-mg-sub">Fishing Lv.1 • Pole T1</span>
-            </div>
-            <button id="btn-fish-cancel" class="skilling-close-btn" type="button" aria-label="Stop Fishing">✕</button>
-          </div>
-          <div id="fish-mg-status" class="fish-mg-status waiting">Waiting for a bite...</div>
-          <div id="fish-mg-track" class="fish-mg-track" aria-label="Fishing Tension Gauge">
-            <div id="fish-mg-zone" class="fish-mg-zone"></div>
-            <div id="fish-mg-fish" class="fish-mg-fish" aria-hidden="true"><img class="px-icon px-icon-lg" data-px-icon="node_fish" alt="" draggable="false" /></div>
-          </div>
-          <div class="fish-mg-progress-wrap">
-            <div id="fish-mg-progress-fill" class="fish-mg-progress-fill"></div>
-          </div>
-          <div class="skilling-overlay-actions">
-            <button id="btn-fish-reel" class="btn-fish-reel" type="button">HOLD TO REEL</button>
-            <button id="btn-fish-recast" class="btn-primary btn-fish-recast" type="button" hidden>Cast Again</button>
-          </div>
-        </section>
+        <!-- Ultra-slim Floating Continuous Auto-Fishing Status Pill (no mini-game box!) -->
+        <div id="fishing-status-pill" class="fishing-status-pill" aria-label="Fishing Status" aria-live="polite" hidden>
+          <img id="fish-pill-icon" class="fish-pill-icon" src="" alt="" draggable="false" />
+          <span id="fish-pill-tool" class="fish-pill-tool">Rod</span>
+          <span id="fish-pill-text" class="fish-pill-text">Waiting for a bite...</span>
+          <span id="fish-pill-bag" class="fish-pill-bag">0/32</span>
+          <button id="btn-fish-stop" class="fish-pill-stop" type="button" aria-label="Stop Fishing">✕</button>
+        </div>
 
-        <!-- Interactive Woodcutting Sweet-Spot Overlay -->
-        <section id="woodcut-overlay" class="skilling-overlay woodcut-overlay" aria-label="Woodcutting" hidden>
-          <div class="skilling-overlay-head">
-            <img id="wc-icon" class="skilling-overlay-icon" src="" alt="" draggable="false" />
-            <div class="skilling-overlay-title-col">
-              <strong id="wc-title">Chopping Oak Tree</strong>
-              <span id="wc-hp-text">Timber 3 / 3 • Axe T1</span>
-            </div>
-            <button id="btn-wc-cancel" class="skilling-close-btn" type="button" aria-label="Stop Chopping">✕</button>
-          </div>
-          <div class="wc-track" aria-label="Timber Sweet-Spot Meter">
-            <div class="wc-sweet-zone"></div>
-            <div id="wc-pointer" class="wc-pointer"></div>
-          </div>
-          <div class="skilling-overlay-actions">
-            <button id="btn-wc-strike" class="btn-wc-strike" type="button">CRIT CHOP (SPC)</button>
-          </div>
-        </section>
+        <!-- Ultra-slim Floating Woodcutting / Mining Status Pill (watch your hero chop/mine cleanly!) -->
+        <div id="woodcut-overlay" class="fishing-status-pill woodcut-status-pill" aria-label="Gathering Status" aria-live="polite" hidden>
+          <img id="wc-icon" class="fish-pill-icon" src="" alt="" draggable="false" />
+          <span id="wc-tool-badge" class="fish-pill-tool wc-pill-tool">Axe</span>
+          <span id="wc-title" class="fish-pill-text wc-pill-text">Chopping Oak Tree</span>
+          <span id="wc-hp-text" class="fish-pill-bag wc-pill-hp">3/3</span>
+          <button id="btn-wc-cancel" class="fish-pill-stop" type="button" aria-label="Stop Gathering">✕</button>
+        </div>
 
         <!-- Bottom-Right Radial Combat Cluster + Separate Side Consumable Slots -->
         <footer id="hud-bottom" class="hud-bottom">
@@ -689,6 +773,9 @@
             <!-- Option #1 Radial Arc of 3 Customizable Ability Slots -->
             <div id="spell-slots" class="radial-spell-slots"></div>
 
+            <!-- Dedicated Right-Side Movement Slots (Movement Abilities Only, Fixed Across Bar Swaps) -->
+            <div id="movement-slots" class="radial-movement-slots"></div>
+
             <!-- Action Bar Swap Toggle (Option #1 position, cycles configured bars) -->
             <button
               id="btn-bar-swap"
@@ -720,6 +807,9 @@
             </button>
           </div>
         </footer>
+
+        <!-- Cinematic Bottom Two-Sided RPG Conversation Bar (NPC Left ↔ Live Hero Right) -->
+        <div id="rpg-dialogue-overlay" class="rpg-dialogue-overlay" hidden></div>
 
         <!-- Unified Pixel-Stone Multi-Window & Menu Stacking Layer (cleanly above #hud-top and #hud-bottom!) -->
         <section id="window-layer" class="window-layer" aria-label="Game Menus and Floating Windows">

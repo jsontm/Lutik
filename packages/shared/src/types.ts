@@ -22,6 +22,10 @@ export type EquipSlot =
   | 'gloves'
   | 'amulet';
 
+export type GearSourcePillar = 'monsters' | 'pq_dungeon' | 'boss_raid' | 'crafting';
+
+export type GearDifficultyTier = 'accessible' | 'contested' | 'challenge' | 'masterwork';
+
 export type SetBonusId =
   | 'crypt_warden'
   | 'starlight_arcana'
@@ -31,7 +35,17 @@ export type SetBonusId =
   | 'ironpeak_artisan'
   | 'mystic_artisan'
   | 'briarstalker'
-  | 'sunscorched_nomad';
+  | 'sunscorched_nomad'
+  | 'slime_touched'
+  | 'boarhide_bruiser'
+  | 'oak_acolyte'
+  | 'wolf_stalker'
+  | 'bronze_bulwark'
+  | 'goblin_cutthroat'
+  | 'hearthstone_chef'
+  | 'ashen_raider'
+  | 'emberglass_pyre'
+  | 'mithril_sanctuary';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -80,6 +94,8 @@ export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool' | 'quest
 export const MAX_QUEST_INVENTORY_SIZE = 100;
 
 export type ToolKind = 'fishing_pole' | 'axe' | 'pickaxe';
+
+export type FishingToolStyle = 'net' | 'rod' | 'fly_rod' | 'spear' | 'harpoon';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -149,7 +165,8 @@ export interface ItemTemplate {
   clearTeleportCooldowns?: boolean;
   defaultRarity?: Rarity;
   toolKind?: ToolKind;
-  toolTier?: number; // 1..3
+  fishingToolStyle?: FishingToolStyle;
+  toolTier?: number; // 1..5
   reqSkillLevel?: number;
   /** Minimum job tier required to equip (e.g. 1 = 1st Job Lv.10 for real weapons) */
   requiredJobTier?: JobTier;
@@ -308,6 +325,21 @@ export interface PlayerSkills {
   runecrafting: SkillProgress;
 }
 
+export type ToolBeltSlot =
+  | 'axe'
+  | 'pickaxe'
+  | 'fish_rod'
+  | 'fish_net'
+  | 'fish_fly_rod'
+  | 'fish_spear'
+  | 'fish_harpoon';
+
+export type ToolBeltMap = Partial<Record<ToolBeltSlot, ItemInstance>>;
+
+export type ResourcePouchKind = 'fish' | 'ore' | 'log';
+
+export type ResourcePouchState = Partial<Record<ResourcePouchKind, Record<string, number>>>;
+
 export type SlayerUnlockId =
   | 'slayer_helm'
   | 'superior_foes'
@@ -375,6 +407,7 @@ export type ProjectileStyle =
   | 'fireball'
   | 'bolt'
   | 'wave'
+  | 'rend_rift'
   | 'frost_orb'
   | 'slime'
   | 'web'
@@ -396,6 +429,8 @@ export interface ProjectileState {
   radius: number;
   style: ProjectileStyle;
   color: string;
+  spellId?: string;
+  mutatorId?: string;
 }
 
 export interface SpellBuffSpec {
@@ -413,17 +448,44 @@ export interface SpellBuffSpec {
   damageReductionPct?: number;
 }
 
+export type SpellHitShape = 'circle' | 'cone' | 'line' | 'wedge' | 'cross';
+
+export type WeaponArchetype =
+  | 'unarmed'
+  | 'melee_blade'
+  | 'melee_hammer'
+  | 'melee_axe'
+  | 'melee_stick'
+  | 'bow'
+  | 'slingshot'
+  | 'staff'
+  | 'wand'
+  | 'skilling_tool';
+
+export type SpellWeaponRequirement =
+  | 'none'
+  | 'melee_weapon'
+  | 'ranged_weapon'
+  | 'magic_weapon'
+  | 'any_combat_weapon'
+  | 'shield_or_melee';
+
 export interface SpellDef {
   id: string;
   classId: ClassId | 'beginner';
   jobTier?: JobTier; // 0 = Starter (Beginner), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+)
   requiredSubClass?: SubClassId; // MapleStory-style 2nd Job exclusive ability!
+  requiredWeapon?: SpellWeaponRequirement; // Explicit weapon category needed to cast (defaults via getSpellWeaponRequirement)
   name: string;
   unlockLevel: number;
   mpCost: number;
   cooldownMs: number;
   range: number;
   aoeRadius: number;
+  hitShape?: SpellHitShape;
+  coneAngleDeg?: number;
+  lineWidth?: number;
+  crossArmWidth?: number;
   powerMultiplier: number;
   kind:
     | 'damage'
@@ -461,11 +523,12 @@ export interface SpellDef {
   invulnDurationMs?: number;
   cleansesDebuffs?: boolean;
   blockDurationMs?: number;
+  isSpammable?: boolean;
 }
 
 export interface BasicAttackDef {
   id: string;
-  classId: ClassId;
+  classId: ClassId | 'any';
   jobTier: JobTier; // 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10–29), 2 = 2nd Job (Lv.30+)
   requiredSubClass?: SubClassId;
   unlockLevel: number;
@@ -522,6 +585,7 @@ export interface GroundAuraState {
   y: number;
   radius: number;
   color: string;
+  mutatorId?: string;
   createdAt: number;
   expiresAt: number;
 }
@@ -630,6 +694,8 @@ export interface PlayerState {
   skills: PlayerSkills;
   equipment: EquipmentMap;
   inventory: ItemInstance[];
+  toolBelt?: ToolBeltMap; // Dedicated 7-slot Skilling Tool Belt (keeps rods, nets, axes & picks out of Backpack!)
+  resourcePouches?: ResourcePouchState; // Skill-scaled raw resource pouches (Angler's Creel, Ore Sack, Timber Harness)
   bank?: ItemInstance[]; // 60-slot Valenhold Bank Vault
   sharedBank?: ItemInstance[]; // 30-slot Account-Wide Shared Vault (transfers incur Royal Transfer Fee)
   buybackItems?: ShopBuybackEntry[]; // Session buyback history (last 10 items sold at shop)
@@ -640,6 +706,7 @@ export interface PlayerState {
   basicAttackId?: string; // equipped Main Attack (auto-attack) ability ID (Starter -> 1st Job -> 2nd Job)
   actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:<templateId>', or '')
   activeActionBar?: number; // 0-based active index into actionBars
+  movementSlots?: [string, string]; // 2 dedicated right-side Movement/Dodge slots (stay fixed across action bar swaps!)
   quickConsumables?: [string, string]; // [Q slot templateId, E slot templateId], defaults to ['health_potion', 'mana_potion']
   quests?: Record<string, QuestProgressRecord>; // compact per-quest progress map (unstarted quests omitted -> 0 bytes)
   pinnedQuestId?: string | null; // active quest pinned to the HUD mini-tracker
@@ -651,6 +718,7 @@ export interface PlayerState {
   slayerBlockedMonsters?: string[];
   slayerUnlocks?: SlayerUnlockId[];
   discoveredZones?: string[]; // unlocked overworld Waystone zones
+  metNpcIds?: string[]; // NPCs the hero has already had a personal first-meeting introduction with
   homeTeleportReadyAt?: number; // OSRS Home Teleport cooldown timestamp
   fastTravelReadyAt?: number; // Waystone Fast Travel cooldown timestamp
   ownedPets?: PetId[]; // unlocked follower pets
@@ -689,8 +757,101 @@ export interface PlayerState {
   skillNodeId?: string | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  /** Timestamp when the current timed skilling spectacle began */
+  skillAnimStartedAt?: number;
+  /** Timestamp until which a timed skilling animation (cook/smith/forage/brew/siphon/imbue) plays */
+  skillAnimUntil?: number;
+  /** Specific visual choreography variant for the active skilling action */
+  skillAnimVariant?: SkillAnimVariant | null;
+  /** Human-readable status text for the slim bottom crafting pill (e.g. "Forging Bronze Bar") */
+  skillActivityLabel?: string | null;
+  /** Item template icon shown on the slim bottom crafting pill */
+  skillActivityIcon?: string | null;
+  /** Active skilling tool template visually drawn from bag (or equipped) while gathering — leaves combat weapon equipped! */
+  skillToolTemplateId?: string | null;
+  /** Timestamp until which the hero visibly pulls their gathering tool out of their bag before the first swing/cast */
+  skillToolDrawUntil?: number;
+  /** Per-player Combat Feel mode & tuning preferences (Classic vs. Weighty Slice 1) */
+  combatFeel?: CombatFeelTuning;
+  /** Currently active choreographed combat action (drives synced movement lock & multi-frame animations) */
+  combatAction?: ActiveCombatAction | null;
   /** One-way Starfall Isle Tutorial Island progress for newly created heroes */
   tutorial?: PlayerTutorialState;
+}
+
+export type SkillAnimVariant =
+  | 'chop'
+  | 'mine'
+  | 'cook'
+  | 'smith'
+  | 'forage'
+  | 'brew'
+  | 'siphon'
+  | 'imbue';
+
+export type CombatFeelMode = 'classic' | 'weighty';
+
+export interface CombatFeelTuning {
+  mode: CombatFeelMode;
+  knightMoveMult: number;
+  knightStepIn: boolean;
+  bowmanMoveMult: number;
+  mageMoveMult: number;
+  dodgeCancelsAction: boolean;
+}
+
+export type CombatActionKind =
+  | 'punch_jab'
+  | 'punch_cross'
+  | 'punch_uppercut'
+  | 'swipe_l'
+  | 'swipe_r'
+  | 'poke'
+  | 'paladin_cut'
+  | 'paladin_shield_bash'
+  | 'paladin_sun_chop'
+  | 'zerk_wide_rip'
+  | 'zerk_heavy_chop'
+  | 'lance_flurry'
+  | 'crushing_breaker'
+  | 'bash'
+  | 'bash_spin'
+  | 'bonk'
+  | 'cleave'
+  | 'circle'
+  | 'focus'
+  | 'aegis_strike'
+  | 'mend_kneel'
+  | 'taunt_bash'
+  | 'war_cry'
+  | 'holy_smite'
+  | 'divine_sanctuary'
+  | 'paladin_purify'
+  | 'berserker_frenzy'
+  | 'berserker_whirl'
+  | 'crimson_rend'
+  | 'bow_draw'
+  | 'bow_pierce'
+  | 'bow_volley'
+  | 'mage_cast_l'
+  | 'mage_cast_r'
+  | 'mage_burst'
+  | 'mage_channel'
+  | 'taunt'
+  | 'block';
+
+export interface ActiveCombatAction {
+  kind: CombatActionKind;
+  startedAt: number;
+  endsAt: number;
+  windupMs: number;
+  moveSpeedMult: number;
+  comboStep?: number;
+  spellId?: string;
+  mutatorId?: string;
+  dirX: number;
+  dirY: number;
+  dodgeCancelable?: boolean;
 }
 
 export type TutorialDirection = 'up' | 'down' | 'left' | 'right';
@@ -800,8 +961,17 @@ export interface PublicPlayer {
   blockUntil: number;
   invulnUntil: number;
   activeSkill?: ActiveSkillKind | null;
+  skillNodeId?: string | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  skillAnimStartedAt?: number;
+  skillAnimUntil?: number;
+  skillAnimVariant?: SkillAnimVariant | null;
+  skillActivityIcon?: string | null;
+  skillToolTemplateId?: string | null;
+  skillToolDrawUntil?: number;
+  combatFeelMode?: CombatFeelMode;
+  combatAction?: ActiveCombatAction | null;
 }
 
 export type TelegraphShape = 'circle' | 'ring' | 'cone' | 'cross';
@@ -855,11 +1025,19 @@ export interface MonsterState {
   chargeEndY?: number;
   chargeStartedAt?: number;
   chargeWindupUntil?: number;
+  meleeWindupStartedAt?: number;
+  meleeWindupUntil?: number;
+  meleeTargetX?: number;
+  meleeTargetY?: number;
+  recoverUntil?: number;
+  combatStance?: 'idle' | 'approach' | 'ready' | 'recover' | null;
   hitAnimUntil?: number;
   hitDirX?: number;
   hitDirY?: number;
   hitHeavy?: boolean;
+  hitStutterUntil?: number;
   staggeredUntil?: number;
+  stunnedUntil?: number;
   tauntedById?: string | null;
   tauntUntil?: number;
   bossPhase?: 1 | 2;
@@ -940,21 +1118,35 @@ export interface FishingSessionInfo {
   fishName: string;
   fishRarity: Rarity;
   difficulty: number; // 0.25..0.95
-  poleTier: number; // 1..3
+  poleTier: number; // 1..5
   fishingLevel: number;
   biteDelayMs: number;
+  toolStyle?: FishingToolStyle;
+  toolTemplateId?: string;
+  toolName?: string;
+  toolMatched?: boolean;
+  /** True when the fishing tool was auto-drawn straight from the hero's inventory bag (leaving combat weapon equipped!) */
+  fromBag?: boolean;
 }
 
 export interface WoodcuttingSessionInfo {
   nodeId: string;
-  mode?: 'woodcutting' | 'mining';
+  mode?: 'woodcutting' | 'mining' | 'herblore' | 'runecrafting';
   treeName: string;
   logTemplateId: string;
+  toolTemplateId?: string;
+  toolName?: string;
+  /** True when the axe/pickaxe was auto-drawn straight from the hero's inventory bag (leaving combat weapon equipped!) */
+  fromBag?: boolean;
+  /** Duration in ms of the initial "taking tool from bag" draw animation before the first strike */
+  toolDrawMs?: number;
   hp: number;
   maxHp: number;
   axeTier: number;
   woodcuttingLevel: number;
   chopIntervalMs: number;
+  lastActionText?: string;
+  lastHitOutcome?: 'glance' | 'hit' | 'heavy';
 }
 
 export interface ObeliskState {
@@ -1228,6 +1420,15 @@ export interface CombatEffectEvent {
   targetPlayerId?: string;
   sourcePlayerId?: string;
   sourceLabel?: string;
+  actionKind?: CombatActionKind;
+  comboStep?: number;
+  spellId?: string;
+  mutatorId?: string;
+  hitShape?: SpellHitShape;
+  coneAngleDeg?: number;
+  lineLength?: number;
+  lineWidth?: number;
+  crossArmWidth?: number;
   timestamp: number;
 }
 
@@ -1553,14 +1754,35 @@ export interface ServerPublicConfig {
   storageBackend: 'postgres' | 'file' | 'memory';
 }
 
+export interface DialogueReplyOption {
+  id: string;
+  label: string;
+  /** Line your hero actually speaks aloud when picking this reply */
+  playerLine: string;
+  /** NPC's immediate reaction to what you said */
+  npcReaction: string;
+  /** Optional follow-up beat from the NPC after reacting */
+  npcFollowUp?: string;
+}
+
+export interface DialogueBeat {
+  speaker: 'npc' | 'player';
+  mood?: 'greet' | 'warm' | 'warn' | 'curious' | 'proud';
+  text: string;
+  /** Optional interactive player reply choices offered after this NPC beat */
+  replies?: DialogueReplyOption[];
+}
+
 export interface NpcDialogueChoice {
   id: string;
   label: string;
-  action: 'accept_quest' | 'advance_quest' | 'open_service' | 'tutorial_complete' | 'tutorial_skip' | 'close';
+  action: 'accept_quest' | 'advance_quest' | 'open_service' | 'chat' | 'tutorial_complete' | 'tutorial_skip' | 'close';
   questId?: string;
   tone?: 'primary' | 'quest' | 'turnin' | 'secondary';
   disabled?: boolean;
   hint?: string;
+  /** Optional multi-beat back-and-forth story conversation played before committing the choice */
+  conversation?: DialogueBeat[];
 }
 
 export interface NpcDialoguePayload {
@@ -1568,6 +1790,14 @@ export interface NpcDialoguePayload {
   greeting: string;
   questBadge?: string;
   choices: NpcDialogueChoice[];
+  /** Automatic opening conversation beats (e.g. first-meeting NPC introduction in Valenhold) */
+  introBeats?: DialogueBeat[];
+  /** Casual lore/character chat beats triggered when the player chooses Chat */
+  chatBeats?: DialogueBeat[];
+  /** True when this is the hero's very first personal meeting with this NPC */
+  isFirstMeeting?: boolean;
+  /** True if finishing/skipping the intro should immediately open the NPC's utility service */
+  autoOpenService?: boolean;
 }
 
 export interface QuestCompleteEvent {
@@ -1594,7 +1824,7 @@ export type ClientMessage =
   | { type: 'target'; monsterId: string | null; hold?: boolean }
   | { type: 'attack_aim'; aimX: number; aimY: number; active: boolean }
   | { type: 'attack_release' }
-  | { type: 'cast_spell'; spellId: string; aimX?: number; aimY?: number }
+  | { type: 'cast_spell'; spellId: string; aimX?: number; aimY?: number; distanceRatio?: number }
   | { type: 'use_item'; itemId: string }
   | { type: 'equip_item'; itemId: string }
   | { type: 'unequip_slot'; slot: EquipSlot }
@@ -1609,6 +1839,10 @@ export type ClientMessage =
   | { type: 'bank_withdraw_batch'; itemIds: string[] }
   | { type: 'bank_deposit_all' }
   | { type: 'bank_deposit_resources' }
+  | { type: 'tool_belt_stow'; itemId: string }
+  | { type: 'tool_belt_remove'; slot: ToolBeltSlot }
+  | { type: 'pouch_empty_to_bag'; pouch: ResourcePouchKind }
+  | { type: 'pouch_deposit_bank'; pouch: ResourcePouchKind }
   | { type: 'market_query' }
   | { type: 'market_list_item'; itemId: string; priceGold: number; quantity?: number }
   | { type: 'market_buy'; listingId: string }
@@ -1621,6 +1855,7 @@ export type ClientMessage =
   | { type: 'set_basic_attack'; attackId: string }
   | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
   | { type: 'set_active_action_bar'; index: number }
+  | { type: 'set_movement_slots'; movementSlots: [string, string] }
   | { type: 'set_quick_consumables'; slots: [string, string] }
   | { type: 'allocate_ap'; stat: CoreStatKey; amount?: number }
   | { type: 'auto_allocate_ap' }
@@ -1629,6 +1864,7 @@ export type ClientMessage =
   | { type: 'choose_subclass'; subClass: SubClassId }
   | { type: 'respec_subclass'; subClass: SubClassId }
   | { type: 'interact_npc'; npcId: string }
+  | { type: 'mark_npc_met'; npcId: string }
   | {
       type: 'quest_dialogue_action';
       npcId: string;
@@ -1707,6 +1943,7 @@ export type ClientMessage =
   | { type: 'sell_all_bag' }
   | { type: 'pin_quest'; questId: string | null }
   | { type: 'set_damage_skin'; skinId: DamageSkinId }
+  | { type: 'set_combat_feel'; tuning: Partial<CombatFeelTuning> }
   | { type: 'slayer_assign_task' }
   | { type: 'slayer_skip_task' }
   | { type: 'slayer_block_task' }
@@ -1838,6 +2075,7 @@ export type ServerMessage =
   | {
       type: 'npc_open';
       npc: NpcState;
+      firstMeetingDialogue?: NpcDialoguePayload;
     }
   | {
       type: 'npc_dialogue';
@@ -1856,6 +2094,9 @@ export type ServerMessage =
       reason: 'caught' | 'escaped' | 'canceled';
       fishName?: string;
       xp?: number;
+      bagFull?: boolean;
+      bagUsed?: number;
+      bagMax?: number;
     }
   | {
       type: 'woodcut_state';
@@ -1864,10 +2105,14 @@ export type ServerMessage =
   | {
       type: 'cooking_open';
       campfireName: string;
+      stationTier?: 1 | 2 | 3 | 4;
     }
   | {
       type: 'smithing_open';
       anvilName: string;
+      stationRole?: 'smelter' | 'anvil' | 'foundry';
+      stationTier?: 1 | 2 | 3;
+      stationNodeId?: string;
     }
   | {
       type: 'herblore_open';

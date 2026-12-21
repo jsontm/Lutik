@@ -92,7 +92,9 @@ export const SVG_ICONS = {
   wand:
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5L14 10"/><path d="M15.5 4l1.1 2.7 2.9.3-2.2 1.9.7 2.8-2.5-1.5-2.5 1.5.7-2.8-2.2-1.9 2.9-.3L15.5 4z" fill="currentColor"/></svg>',
   slingshot:
-    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-7"/><path d="M12 13L6.5 5.5"/><path d="M12 13l5.5-7.5"/><path d="M7.5 6.5c2 2.4 7 2.4 9 0" stroke-width="1.8"/><circle cx="12" cy="8.2" r="2.2" fill="currentColor" stroke="none"/></svg>'
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-7"/><path d="M12 13L6.5 5.5"/><path d="M12 13l5.5-7.5"/><path d="M7.5 6.5c2 2.4 7 2.4 9 0" stroke-width="1.8"/><circle cx="12" cy="8.2" r="2.2" fill="currentColor" stroke="none"/></svg>',
+  fist:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="4" y="6" width="3.4" height="6.2" rx="1.5"/><rect x="7.8" y="4.8" width="3.6" height="7.4" rx="1.6"/><rect x="11.8" y="5.1" width="3.6" height="7.1" rx="1.6"/><rect x="15.8" y="6.2" width="3.4" height="6.0" rx="1.5"/><path d="M4.2 11.4h14.8v4.1c0 2.7-2.2 4.7-5 4.7H9.6c-2.6 0-4.6-1.7-5.1-4.1l-.3-4.7z"/><path d="M5.4 13.6h8.2a1.7 1.7 0 0 1 0 3.4H8.6" fill="none" stroke="#451a03" stroke-width="1.8" stroke-linecap="round"/><path d="M7.6 6.2v5.4M11.6 5.4v6.2M15.6 6.2v5.4" stroke="#451a03" stroke-width="1.25" stroke-linecap="round"/></svg>'
 };
 
 const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
@@ -184,6 +186,22 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     rim: '#fed7aa',
     fg: '#fff7ed',
     iconSvg: SVG_ICONS.war_banner
+  },
+  knight_lance_flurry: {
+    short: 'Flurry',
+    bg: '#1e3a8a',
+    bg2: '#38bdf8',
+    rim: '#bae6fd',
+    fg: '#f0f9ff',
+    iconSvg: SVG_ICONS.sword
+  },
+  knight_crushing_breaker: {
+    short: 'Breaker',
+    bg: '#7c2d12',
+    bg2: '#ea580c',
+    rim: '#fed7aa',
+    fg: '#fff7ed',
+    iconSvg: SVG_ICONS.bash
   },
   paladin_holy_smite: {
     short: 'Smite',
@@ -468,6 +486,50 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
   if (key === 'chill' || buff.id.includes('chill')) {
     return { svgHtml: SVG_ICONS.chill, color: '#38bdf8', bg: 'rgba(12, 42, 66, 0.9)', isDebuff: true };
   }
+  if (buff.id === 'knight_shield_block_active') {
+    if (key === 'shield_riposte') {
+      return { svgHtml: SVG_ICONS.shield, color: '#facc15', bg: 'rgba(84, 58, 12, 0.94)', isDebuff: false };
+    }
+    if (key === 'shield_ward') {
+      return { svgHtml: SVG_ICONS.shield, color: '#6ee7b7', bg: 'rgba(10, 56, 42, 0.94)', isDebuff: false };
+    }
+    return { svgHtml: SVG_ICONS.shield, color: '#6bb8ff', bg: 'rgba(14, 44, 78, 0.94)', isDebuff: false };
+  }
+
+  // Match exact spell visual palette whenever a buff originates from a player ability!
+  const spellPal = SPELL_PALETTES[buff.id];
+  if (spellPal) {
+    return {
+      svgHtml: spellPal.iconSvg,
+      color: spellPal.rim,
+      bg: spellPal.bg,
+      isDebuff
+    };
+  }
+
+  // Dedicated crisp emblems for rune mutator, aspect, and sanctuary passives/procs
+  if (buff.id === 'fleet_footwork') {
+    return { svgHtml: SVG_ICONS.roll, color: '#5eead4', bg: 'rgba(15, 62, 58, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'ambush_reload') {
+    return { svgHtml: SVG_ICONS.hawk_eye, color: '#bef264', bg: 'rgba(42, 60, 16, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'phase_surge') {
+    return { svgHtml: SVG_ICONS.blink, color: '#d8b4fe', bg: 'rgba(59, 18, 92, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'purity_ward' || buff.id === 'buff_purity_ward') {
+    return { svgHtml: SVG_ICONS.shield_circle, color: '#fef08a', bg: 'rgba(72, 54, 14, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'slayer_rush') {
+    return { svgHtml: SVG_ICONS.sword, color: '#fb7185', bg: 'rgba(84, 18, 32, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'sanctuary_grace' || buff.id.includes('sanctuary')) {
+    return { svgHtml: SVG_ICONS.shrine_aegis, color: '#fef08a', bg: 'rgba(72, 52, 16, 0.92)', isDebuff: false };
+  }
+
+  if (buff.id === 'tank_taunt_resolve') {
+    return { svgHtml: SVG_ICONS.shield, color: '#fb923c', bg: 'rgba(88, 34, 14, 0.92)', isDebuff: false };
+  }
   if (key === 'shield_circle') {
     return { svgHtml: SVG_ICONS.shield_circle, color: '#fde047', bg: 'rgba(72, 50, 12, 0.9)', isDebuff: false };
   }
@@ -477,7 +539,7 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
   if (key === 'arcane_brilliance') {
     return { svgHtml: SVG_ICONS.arcane_brilliance, color: '#a5b4fc', bg: 'rgba(38, 32, 86, 0.9)', isDebuff: false };
   }
-  if (key === 'wind_haste') {
+  if (key === 'wind_haste' || key === 'wind' || key === 'dash') {
     return { svgHtml: SVG_ICONS.wind_haste, color: '#34d399', bg: 'rgba(10, 56, 42, 0.9)', isDebuff: false };
   }
   if (key === 'hawk_eye') {
@@ -501,6 +563,15 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
   if (key === 'shrine_aegis') {
     return { svgHtml: SVG_ICONS.shrine_aegis, color: '#60a5fa', bg: 'rgba(18, 44, 82, 0.9)', isDebuff: false };
   }
+  if (key === 'heal' || key === 'bandage' || key === 'leaf') {
+    return { svgHtml: SVG_ICONS.leaf, color: '#4ade80', bg: 'rgba(16, 62, 34, 0.92)', isDebuff: false };
+  }
+  if (key === 'cross' || key === 'mend') {
+    return { svgHtml: SVG_ICONS.cross, color: '#86efac', bg: 'rgba(16, 62, 38, 0.92)', isDebuff: false };
+  }
+  if (key === 'shield' || key === 'shield_wall') {
+    return { svgHtml: SVG_ICONS.shield, color: '#60a5fa', bg: 'rgba(18, 44, 82, 0.92)', isDebuff: false };
+  }
   const byIcon = (SVG_ICONS as Record<string, string | undefined>)[key];
   if (byIcon) {
     return {
@@ -516,6 +587,35 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
     bg: isDebuff ? 'rgba(92, 22, 22, 0.9)' : 'rgba(42, 46, 72, 0.9)',
     isDebuff
   };
+}
+
+function getBuffSortTier(buff: ActiveBuff): number {
+  if (buff.kind === 'debuff') return 3;
+  if (buff.id === 'knight_shield_block_active') return 2;
+  if (
+    buff.icon ||
+    buff.id.startsWith('aura_') ||
+    buff.id.startsWith('party_') ||
+    buff.id.startsWith('self_') ||
+    buff.id.startsWith('shrine_') ||
+    buff.id.startsWith('guild_')
+  ) {
+    return 0;
+  }
+  return 1;
+}
+
+/**
+ * Keeps active buffs/passives in a calm, deterministic left-to-right order:
+ * persistent auras/party/food buffs -> short combat buffs & procs -> active Shield Block -> debuffs,
+ * alphabetically by ID within each tier. Never depends on ticking remaining time so icons never jump mid-countdown!
+ */
+export function sortActiveBuffsStably(buffs: ActiveBuff[], _nowMs?: number): ActiveBuff[] {
+  return [...buffs].sort((a, b) => {
+    const tierDiff = getBuffSortTier(a) - getBuffSortTier(b);
+    if (tierDiff !== 0) return tierDiff;
+    return a.id.localeCompare(b.id);
+  });
 }
 
 export interface ConsumableTheme {
@@ -953,6 +1053,7 @@ const SKILL_NODE_VISUALS: Record<string, SkillNodeVisual> = {
 export function getBasicAttackVisual(attackId: string): AbilityVisual {
   const atk = BASIC_ATTACKS[attackId];
   const iconMap: Record<string, string> = {
+    fist: SVG_ICONS.fist,
     stick: SVG_ICONS.stick,
     wand: SVG_ICONS.wand,
     slingshot: SVG_ICONS.slingshot,
@@ -966,6 +1067,7 @@ export function getBasicAttackVisual(attackId: string): AbilityVisual {
     volley: SVG_ICONS.volley
   };
   const paletteById: Record<string, { bg: string; bg2: string; rim: string; fg: string }> = {
+    basic_unarmed_punch: { bg: '#7c2d12', bg2: '#d97706', rim: '#fde68a', fg: '#fffbeb' },
     basic_knight_stick: { bg: '#543318', bg2: '#9a6738', rim: '#e7d5b8', fg: '#fffbeb' },
     basic_wizard_wand: { bg: '#713f12', bg2: '#eab308', rim: '#fef08a', fg: '#fefce8' },
     basic_ranger_slingshot: { bg: '#44403c', bg2: '#8c6b48', rim: '#e7e5e4', fg: '#fafaf9' },

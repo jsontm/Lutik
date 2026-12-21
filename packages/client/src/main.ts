@@ -1,15 +1,22 @@
 import './style.css';
 import {
   canFitItemInInventory,
+  checkQuestRequirements,
+  checkSpellWeaponRequirement,
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
+  DEFAULT_WEIGHTY_COMBAT_FEEL,
   EMOTE_LIST,
   findPath,
   FIRST_JOB_UNLOCK_LEVEL,
+  FISHING_SPOT_TIERS,
+  getActiveSpellMutatorId,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
-  getEquippedBasicAttack,
+  getDefaultMovementSlots,
+  getEffectiveBasicAttack,
+  getEffectiveMainSpell,
   getMonsterAggroBadge,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -24,6 +31,7 @@ import {
   hasQuestUnlock,
   isAimableMovementSpell,
   isAimableSpell,
+  isPlayerUnarmed,
   isTileWalkable,
   isTutorialStepReadyToAck,
   isValenholdTutorialStep,
@@ -33,6 +41,8 @@ import {
   MAX_INVENTORY_SIZE,
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
+  MOVEMENT_PULL_MIN_RATIO,
+  normalizeCombatFeelTuning,
   QUEST_DEFINITIONS,
   skillXpForNext,
   SPELLS,
@@ -53,10 +63,11 @@ import {
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
+  type CombatEffectEvent,
+  type CombatFeelTuning,
   type DuelRules,
   type EmoteId,
   type FriendStatusEntry,
-  type CombatEffectEvent,
   type GuildState,
   type GuildSummary,
   type HiscoreCategory,
@@ -129,6 +140,7 @@ import {
   getPlayerActionBars,
   getPotionQuantity,
   getStatusEffectVisual,
+  sortActiveBuffsStably,
   SVG_ICONS
 } from './ui/abilityVisuals';
 import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
@@ -156,6 +168,7 @@ import {
   type QuestFilterMode,
   type SkillsTabMode
 } from './ui/modals';
+import { RpgDialogueBar } from './ui/rpgDialogueBar';
 
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
@@ -225,6 +238,75 @@ const lobbyMinimapPresetBtns = Array.from(
 const gameScreen = document.getElementById('game-screen')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
+skillingUi.setFishingVisualListener((snap) => renderer.setFishingVisualState(snap));
+
+const rpgDialogueOverlay = document.getElementById('rpg-dialogue-overlay')!;
+let pendingFirstMeetingServiceNpc: NpcState | null = null;
+
+function openNpcServiceModal(npc: NpcState): void {
+  if (npc.role === 'blacksmith') openGameModal('forge', true);
+  else if (npc.role === 'pq_guide') openGameModal('party', true);
+  else if (npc.role === 'merchant') openGameModal('merchant', true);
+  else if (npc.role === 'skilling_vendor' || npc.role === 'miner') openGameModal('skilling_vendor', true);
+  else if (npc.role === 'banker') openGameModal('bank', true);
+  else if (npc.role === 'exchange_clerk') openGameModal('market', true);
+  else if (npc.role === 'pet_keeper') openGameModal('pets', true);
+  else if (npc.role === 'librarian') openGameModal('codex', true);
+  else if (npc.role === 'slayer_master') openGameModal('slayer', true);
+  else if (npc.role === 'job_instructor') {
+    activeJobInstructor = npc;
+    openGameModal('jobs', true);
+  } else if (npc.role === 'stylist') {
+    characterSubTab = 'style';
+    openGameModal('character', true);
+  }
+}
+
+const rpgDialogueBar = new RpgDialogueBar(rpgDialogueOverlay, gameScreen, {
+  getNpcSpriteUrl: (spriteKey) => getNpcSpriteUrl(spriteKey),
+  onMarkNpcMet: (npcId) => {
+    network.send({ type: 'mark_npc_met', npcId });
+  },
+  onPlayUiTick: () => {
+    hapticTap(false);
+  },
+  onAction: (npcId, action, questId) => {
+    renderer.setActiveDialogueSpeaker(null);
+    if (action === 'close') {
+      pendingFirstMeetingServiceNpc = null;
+      closeGameWindow('dialogue');
+      return;
+    }
+    if (action === 'tutorial_complete') {
+      pendingFirstMeetingServiceNpc = null;
+      hapticTap(true);
+      network.send({ type: 'tutorial_complete' });
+      closeGameWindow('dialogue');
+      return;
+    }
+    if (action === 'tutorial_skip') {
+      pendingFirstMeetingServiceNpc = null;
+      hapticTap(false);
+      network.send({ type: 'tutorial_skip' });
+      closeGameWindow('dialogue');
+      return;
+    }
+    if (action === 'open_service' && pendingFirstMeetingServiceNpc && pendingFirstMeetingServiceNpc.id === npcId) {
+      const targetNpc = pendingFirstMeetingServiceNpc;
+      pendingFirstMeetingServiceNpc = null;
+      openNpcServiceModal(targetNpc);
+      return;
+    }
+    pendingFirstMeetingServiceNpc = null;
+    if (action === 'accept_quest') {
+      audio.playQuestAccept();
+    } else {
+      hapticTap(false);
+    }
+    network.send({ type: 'quest_dialogue_action', npcId, action, questId });
+    closeGameWindow('dialogue');
+  }
+});
 
 const SHOW_MINIMAP_STORAGE_KEY = 'lutik.settings.showMinimap';
 const MINIMAP_SCALE_STORAGE_KEY = 'lutik.settings.minimapScale';
@@ -644,6 +726,7 @@ const joystickKnob = document.getElementById('joystick-knob')!;
 const joystickHint = document.getElementById('joystick-hint')!;
 
 const barHpFill = document.getElementById('bar-hp-fill')!;
+const barHpShield = document.getElementById('bar-hp-shield');
 const barHpText = document.getElementById('bar-hp-text')!;
 const barMpFill = document.getElementById('bar-mp-fill')!;
 const barMpText = document.getElementById('bar-mp-text')!;
@@ -725,7 +808,7 @@ function syncKeybindHudHints(): void {
     if (el) el.title = title;
   };
   setTitle('dock-character', `Character & Worn Equipment (${formatKeyHint(k.character)})`);
-  setTitle('dock-inventory', `Backpack & Quick Slots (${formatKeyHint(k.inventory)})`);
+  setTitle('dock-inventory', `Backpack (${formatKeyHint(k.inventory)})`);
   setTitle('dock-talents', `Character Stats (${formatKeyHint(k.talents)})`);
   setTitle('dock-spells', `Abilities (${formatKeyHint(k.abilities)})`);
   setTitle('dock-skills', `Skills, Collection Log & Diaries (${formatKeyHint(k.skills)})`);
@@ -2159,7 +2242,7 @@ function updateTutorialTracker(): void {
   refreshAllTutorialWindowGuides();
   syncTutorialMenuDockUi();
 }
-let characterSubTab: 'gear' | 'style' = 'gear';
+let characterSubTab: 'gear' | 'belt' | 'style' = 'gear';
 let currentPlayerMail: PlayerMailEntry[] = [];
 let pendingDuelInvite: {
   requesterId: string;
@@ -2398,6 +2481,7 @@ readyCheckBanner.addEventListener('click', (ev) => {
   network.send({ type: 'party_ready_check_respond', ready: btn.dataset.rcRespond === '1' });
 });
 const spellSlotsContainer = document.getElementById('spell-slots')!;
+const movementSlotsContainer = document.getElementById('movement-slots')!;
 const btnMenuToggle = document.getElementById('btn-menu-toggle') as HTMLButtonElement;
 const menuToggleIcon = document.getElementById('menu-toggle-icon')!;
 const menuDock = document.getElementById('menu-dock')!;
@@ -2450,6 +2534,7 @@ const pinnedQuestHud = document.getElementById('pinned-quest-hud')!;
 const btnPinnedQuestOpen = document.getElementById('btn-pinned-quest-open') as HTMLButtonElement;
 const pinnedQuestTitle = document.getElementById('pinned-quest-title')!;
 const pinnedQuestObj = document.getElementById('pinned-quest-obj')!;
+const pinnedQuestCount = document.getElementById('pinned-quest-count')!;
 const btnPinnedQuestUnpin = document.getElementById('btn-pinned-quest-unpin') as HTMLButtonElement;
 const hudChatBox = document.getElementById('hud-chat-box')!;
 const btnHudChatToggle = document.getElementById('btn-hud-chat-toggle') as HTMLButtonElement;
@@ -2736,6 +2821,10 @@ function isCompactPhoneLayout(): boolean {
   return resolveLayoutMode(readDeviceEnvSnapshot(), hudLayoutPref).compactPhone;
 }
 
+function isPhoneLandscapeLayout(): boolean {
+  return window.innerHeight <= 500 && window.innerWidth > window.innerHeight;
+}
+
 function setHudLayoutPref(pref: HudLayoutPref): void {
   hudLayoutPref = pref;
   try {
@@ -2854,6 +2943,7 @@ interface BufferedSpellEntry {
   entryId: string;
   aimX?: number;
   aimY?: number;
+  distanceRatio?: number;
   expiresAt: number;
 }
 let bufferedSpell: BufferedSpellEntry | null = null;
@@ -2894,6 +2984,9 @@ function startAutoApproach(
     cancelAutoApproach(true);
     onArrive?.();
     return true;
+  }
+  if (skillingUi.isFishingActive()) {
+    skillingUi.cancelFishing();
   }
   const startTileX = Math.round(selfPlayer.x);
   const startTileY = Math.round(selfPlayer.y);
@@ -2949,7 +3042,7 @@ function stepAutoApproachAndBuffer(): void {
         const queued = bufferedSpell;
         bufferedSpell = null;
         if (typeof queued.aimX === 'number' && typeof queued.aimY === 'number') {
-          triggerSpell(queued.entryId, queued.aimX, queued.aimY);
+          triggerSpell(queued.entryId, queued.aimX, queued.aimY, queued.distanceRatio);
         } else {
           triggerActionEntry(queued.entryId);
         }
@@ -3128,6 +3221,7 @@ let menuDockCustomPos: { x: number; y: number } | null = null;
 let selectedForgeItemId: string | null = null;
 let selectedActionBarIdx = 0;
 let selectedActionSlotIdx = 0;
+let selectedMovementSlotIdx: number | null = null;
 let selectedQuestId: string | null = null;
 let questsTab: 'quests' | 'bounties' = 'quests';
 let questFilter: QuestFilterMode = 'all';
@@ -3162,7 +3256,11 @@ let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
 let lastScrollResult: ScrollResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
-let smithingAnvilName = 'Ironpeak Furnace & Anvil';
+let cookingStationTier: 1 | 2 | 3 | 4 = 2;
+let smithingAnvilName = 'Ironpeak Quarry Forge & Anvil';
+let smithingStationRole: 'smelter' | 'anvil' | 'foundry' = 'anvil';
+let smithingStationTier: 1 | 2 | 3 = 2;
+let smithingStationNodeId = '';
 let herbloreCauldronName = 'Alchemy Cauldron';
 let runecraftingAltarName = 'Runic Altar';
 let nearestSkillNode: ResourceNodeState | null = null;
@@ -3171,13 +3269,18 @@ let partySidebarCollapsed = false;
 let lastPartySidebarSig = '';
 let lastCompactPhoneMode = isCompactPhoneLayout();
 let lastTabletTouchMode = isTabletTouchLayout();
+let lastPhoneLandscapeMode = isPhoneLandscapeLayout();
 gameScreen.classList.toggle('is-phone-compact', lastCompactPhoneMode);
 gameScreen.classList.toggle('is-tablet-touch', lastTabletTouchMode);
+gameScreen.classList.toggle('is-phone-landscape', lastPhoneLandscapeMode);
 let lastQuickSlotSig = '';
 let lastBuffSig = '';
+let lastBuffOrderKey = '';
+const buffMaxDurationMs = new Map<string, number>();
 let lastInviteBannerSig = '';
 let lastModalRenderSig = '';
 let lastSpellBarSig = '';
+let lastMovementSlotsSig = '';
 let lastRenderedBarIdx = -1;
 
 function getNpcSpriteUrl(spriteKey: string): string | null {
@@ -3189,13 +3292,26 @@ function getNpcSpriteUrl(spriteKey: string): string | null {
   npcSpriteUrlCache.set(spriteKey, url);
   return url;
 }
-const spellSlotRefs: Array<{
+type RadialSlotRef = {
   entryId: string;
   btn: HTMLButtonElement;
   cd: HTMLSpanElement;
   costBadge: HTMLSpanElement | null;
   wasOnCooldown: boolean;
-}> = [];
+};
+const spellSlotRefs: RadialSlotRef[] = [];
+const movementSlotRefs: RadialSlotRef[] = [];
+
+const IS_LOCAL_PLAYTEST_MODE = import.meta.env.VITE_PLAYTEST_MODE === '1';
+type LocalPlaytestModule = typeof import('./localPlaytest');
+let cachedPlaytestModule: LocalPlaytestModule | null = null;
+
+async function loadPlaytestModule(): Promise<LocalPlaytestModule> {
+  if (!cachedPlaytestModule) {
+    cachedPlaytestModule = await import('./localPlaytest');
+  }
+  return cachedPlaytestModule;
+}
 
 void initNativeChrome();
 buildClassPicker();
@@ -3209,7 +3325,9 @@ function showLobbyView(view: 'login' | 'characters' | 'create'): void {
   if (view === 'login') {
     authSubtitle.textContent = 'Retro 2D Action MMORPG • Sign In to Enter Valenhold';
   } else if (view === 'characters') {
-    authSubtitle.textContent = 'Select a Hero or Create a New Character (5 Slots per Account)';
+    authSubtitle.textContent = IS_LOCAL_PLAYTEST_MODE
+      ? 'Pick a Playtest Hero or Create Your Own'
+      : 'Select a Hero or Create a New Character (5 Slots per Account)';
   } else {
     authSubtitle.textContent = 'Forge a New Hero for Your Account Roster';
   }
@@ -3249,6 +3367,25 @@ function showRosterNotice(msg: string): void {
 }
 
 async function bootstrapLobby(): Promise<void> {
+  if (IS_LOCAL_PLAYTEST_MODE) {
+    const playtest = await loadPlaytestModule();
+    serverPublicConfig = {
+      serverName: 'Combat Feel Test Sandbox',
+      googleClientId: null,
+      maxCharacterSlots: MAX_CHARACTER_SLOTS,
+      onlinePlayers: 1,
+      storageBackend: 'memory'
+    };
+    activeSession = playtest.getLocalPlaytestSession();
+    btnSignOut.textContent = 'Reset Heroes';
+    renderCharacterSelect();
+    showLobbyView('characters');
+    showRosterNotice(
+      'Standalone Combat Feel Test — pick any hero to test right beside the Training Golems! Your main Lutik game is completely untouched.'
+    );
+    return;
+  }
+
   serverUrlInput.value = getSavedServerUrl();
   await refreshServerConfigAndGoogleUi();
 
@@ -3390,6 +3527,18 @@ function setupLobbyEvents(): void {
 
   btnSignOut.addEventListener('click', () => {
     clearLobbyMessages();
+    if (IS_LOCAL_PLAYTEST_MODE) {
+      if (!window.confirm('Reset all 4 showcase heroes back to Valenhold Sparring Yard?')) return;
+      void loadPlaytestModule().then((playtest) => {
+        const res = playtest.resetLocalPlaytestRoster();
+        if (activeSession) {
+          activeSession.characters = res.characters;
+        }
+        renderCharacterSelect();
+        showRosterNotice('Showcase heroes reset and ready beside the Valenhold Training Golems!');
+      });
+      return;
+    }
     saveOnlineToken(null);
     activeSession = null;
     showLobbyView('login');
@@ -3429,14 +3578,18 @@ function setupLobbyEvents(): void {
     btnConfirmResetAccount.textContent = 'Resetting Account...';
 
     try {
-      const res = await onlineResetAccount(activeSession);
+      const res = IS_LOCAL_PLAYTEST_MODE
+        ? (await loadPlaytestModule()).resetLocalPlaytestRoster()
+        : await onlineResetAccount(activeSession);
       activeSession.characters = res.characters;
       closeAccountSettingsModal();
       renderCharacterSelect();
       showRosterNotice(
-        res.deletedCount > 0
-          ? `Account reset complete — wiped ${res.deletedCount} character${res.deletedCount === 1 ? '' : 's'}. All ${activeSession.account.maxCharacterSlots} slots are ready!`
-          : `Account reset complete — all ${activeSession.account.maxCharacterSlots} character slots are fresh!`
+        IS_LOCAL_PLAYTEST_MODE
+          ? 'Playtest roster reset — all 4 showcase heroes are back beside the Valenhold Training Golems!'
+          : res.deletedCount > 0
+            ? `Account reset complete — wiped ${res.deletedCount} character${res.deletedCount === 1 ? '' : 's'}. All ${activeSession.account.maxCharacterSlots} slots are ready!`
+            : `Account reset complete — all ${activeSession.account.maxCharacterSlots} character slots are fresh!`
       );
     } catch (err) {
       settingsError.textContent = err instanceof Error ? err.message : 'Failed to reset account.';
@@ -3477,12 +3630,19 @@ function setupLobbyEvents(): void {
     createCharSubmit.textContent = 'Forging Character...';
 
     try {
-      const res = await onlineCreateCharacter(activeSession, {
-        name,
-        classId: selectedClass,
-        slotIndex: pendingCreateSlotIndex,
-        skipTutorial: createSkipTutorial.checked
-      });
+      const res = IS_LOCAL_PLAYTEST_MODE
+        ? (await loadPlaytestModule()).createLocalPlaytestCharacter({
+            name,
+            classId: selectedClass,
+            slotIndex: pendingCreateSlotIndex,
+            skipTutorial: createSkipTutorial.checked
+          })
+        : await onlineCreateCharacter(activeSession, {
+            name,
+            classId: selectedClass,
+            slotIndex: pendingCreateSlotIndex,
+            skipTutorial: createSkipTutorial.checked
+          });
       activeSession.characters = res.characters;
       heroNameInput.value = '';
       pendingStarfallIntroCharId = createSkipTutorial.checked ? null : res.character.id;
@@ -3527,7 +3687,11 @@ function renderCharacterSelect(): void {
 
   lobbyAccountEmail.textContent = activeSession.account.email;
   lobbyRealmBadge.textContent = serverPublicConfig?.serverName ?? 'Online MMO';
-  lobbyProviderBadge.textContent = activeSession.account.providers.includes('google') ? 'Google SSO' : 'Email';
+  lobbyProviderBadge.textContent = IS_LOCAL_PLAYTEST_MODE
+    ? 'Phone Test Build'
+    : activeSession.account.providers.includes('google')
+      ? 'Google SSO'
+      : 'Email';
   lobbySlotCount.textContent = `${activeSession.characters.length} / ${maxSlots} Slots`;
 
   const bySlot = new Map<number, CharacterSlotSummary>();
@@ -3644,7 +3808,9 @@ async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
 
   clearLobbyMessages();
   try {
-    const res = await onlineDeleteCharacter(activeSession, ch.id);
+    const res = IS_LOCAL_PLAYTEST_MODE
+      ? (await loadPlaytestModule()).deleteLocalPlaytestCharacter(ch.id)
+      : await onlineDeleteCharacter(activeSession, ch.id);
     activeSession.characters = res.characters;
     renderCharacterSelect();
     showRosterNotice(`Deleted ${ch.name}. Slot ${ch.slotIndex + 1} is now open.`);
@@ -3656,6 +3822,11 @@ async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
 async function enterWorldWithCharacter(ch: CharacterSlotSummary): Promise<void> {
   if (!activeSession) return;
   clearLobbyMessages();
+  if (IS_LOCAL_PLAYTEST_MODE) {
+    const playtest = await loadPlaytestModule();
+    await network.connectLocalTransport(playtest.createLocalPlaytestTransport(ch.id));
+    return;
+  }
   const wsUrl = resolveWsEndpoint(activeSession.serverBaseUrl);
   await network.connectOnlineCharacter({
     wsUrl,
@@ -3681,9 +3852,11 @@ async function returnToCharacterSelect(): Promise<void> {
   currentMap = null;
   currentSnapshot = null;
   lastSpellBarSig = '';
+  lastMovementSlotsSig = '';
   lastRenderedBarIdx = -1;
   selectedActionBarIdx = 0;
   selectedActionSlotIdx = 0;
+  selectedMovementSlotIdx = null;
 
   gameScreen.hidden = true;
   authScreen.hidden = false;
@@ -3717,6 +3890,14 @@ async function returnToCharacterSelect(): Promise<void> {
   syncTutorialMenuDockUi(true);
   music.setZone('lobby');
   syncMusicUi();
+
+  if (IS_LOCAL_PLAYTEST_MODE) {
+    const playtest = await loadPlaytestModule();
+    activeSession = playtest.getLocalPlaytestSession();
+    renderCharacterSelect();
+    showLobbyView('characters');
+    return;
+  }
 
   if (activeSession) {
     try {
@@ -3898,6 +4079,8 @@ network.subscribe((msg: ServerMessage) => {
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.connected = true;
+      msg.player.combatFeel = { ...combatFeelTuning };
+      syncCombatFeelToServer();
       renderer.resetCamera(msg.player.x, msg.player.y);
       authScreen.hidden = true;
       gameScreen.hidden = false;
@@ -3932,7 +4115,9 @@ network.subscribe((msg: ServerMessage) => {
         starfallIntro.show(msg.player);
       } else if (!isLiveResume && msg.map.id !== TUTORIAL_ISLAND_ZONE_ID) {
         showToast(
-          'Connected to Lutik Online — tap/hold ATK or enemies to fight, drag bottom-left to dodge!',
+          IS_LOCAL_PLAYTEST_MODE
+            ? 'Combat Feel Test Sandbox — Training Golems are right to your left! Tap ⚔ New Feel at the top to toggle New vs Classic.'
+            : 'Connected to Lutik Online — tap/hold ATK or enemies to fight, drag bottom-left to dodge!',
           'info'
         );
       }
@@ -3949,6 +4134,8 @@ network.subscribe((msg: ServerMessage) => {
       skillingUi.setWoodcutState(null);
       hidePlayerActionPopover();
       hideSignpostPopover();
+      rpgDialogueBar.close();
+      renderer.setActiveDialogueSpeaker(null);
       activeToolSwapPrompt = null;
       if (sailedFromTutorial) {
         starfallIntro.hideImmediate();
@@ -3988,6 +4175,9 @@ network.subscribe((msg: ServerMessage) => {
               ...msg.self
             }
           : msg.self;
+      if (!mergedSelf.combatFeel) {
+        mergedSelf.combatFeel = { ...combatFeelTuning };
+      }
       const mergedSnapshot: ZoneSnapshot =
         msg.snapshotDelta && currentSnapshot && currentSnapshot.zoneId === msg.snapshot.zoneId
           ? {
@@ -4090,14 +4280,30 @@ network.subscribe((msg: ServerMessage) => {
             audio.playHit(false, spatial);
           }
         } else if (e.kind === 'block') {
-          audio.playShieldBlock(spatial);
+          if (e.spellId && e.sourcePlayerId === selfPlayer?.id) {
+            // Already played immediately in triggerSpell with mutator sound!
+          } else if (e.spellId) {
+            audio.playSpellCast(e.spellId, e.mutatorId, spatial);
+          } else {
+            audio.playShieldBlock(spatial);
+          }
           hapticTap(false);
         } else if (e.kind === 'dodge') {
           audio.playDodgeRoll();
         } else if (e.kind === 'blink') {
           audio.playBlink();
         } else if (e.kind === 'heal') {
-          audio.playHeal(spatial);
+          if (!(e.spellId && e.sourcePlayerId === selfPlayer?.id)) {
+            audio.playHeal(spatial);
+          }
+        } else if (e.kind === 'slash' && e.spellId === 'basic_unarmed_punch') {
+          audio.playPunch(e.comboStep ?? 1, spatial);
+        } else if (
+          (e.kind === 'aoe' || e.kind === 'slash') &&
+          e.spellId &&
+          (e.sourcePlayerId !== selfPlayer?.id || selfPlayer?.basicAttackId === e.spellId)
+        ) {
+          audio.playSpellCast(e.spellId, e.mutatorId, spatial);
         } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
           audio.playLoot(spatial);
           if (e.kind === 'gold_pickup' && (!e.targetPlayerId || e.targetPlayerId === selfPlayer?.id)) {
@@ -4113,7 +4319,36 @@ network.subscribe((msg: ServerMessage) => {
             }
           }
         } else if (e.kind === 'chop') {
-          audio.playChop(e.text?.includes('CRIT') ?? false, spatial);
+          const txt = (e.text ?? '').toUpperCase();
+          const isHeavy = txt.includes('CRIT') || txt.includes('2×');
+          const isHerb =
+            txt.includes('SNIP') ||
+            txt.includes('CLIP') ||
+            txt.includes('PLUCK') ||
+            txt.includes('ROOT') ||
+            txt.includes('TUG') ||
+            txt.includes('STEM') ||
+            txt.includes('RUSTLE');
+          const isRune =
+            txt.includes('SIPHON') ||
+            txt.includes('DRAW') ||
+            txt.includes('PULSE') ||
+            txt.includes('SURGE') ||
+            txt.includes('HUM') ||
+            txt.includes('RESIST') ||
+            txt.includes('STATIC');
+          const isRockGlance =
+            txt.includes('TINK') || txt.includes('HARD ROCK') || (txt.includes('GLANCE') && e.color === '#94a3b8');
+          const isWoodGlance = txt.includes('THUD') || txt.includes('KNOT') || (txt.includes('GLANCE') && e.color !== '#94a3b8');
+          if (isHerb) {
+            audio.playHerbSnip(isHeavy, spatial);
+          } else if (isRune) {
+            audio.playRuneSiphon(isHeavy, spatial);
+          } else if (isRockGlance || isWoodGlance) {
+            audio.playGatherGlance(isRockGlance, spatial);
+          } else {
+            audio.playChop(isHeavy, spatial);
+          }
         } else if (e.kind === 'splash') {
           audio.playSplash(spatial);
         } else if (e.kind === 'cook') {
@@ -4178,28 +4413,27 @@ network.subscribe((msg: ServerMessage) => {
       break;
 
     case 'npc_open':
-      if (msg.npc.role === 'blacksmith') openGameModal('forge', true);
-      else if (msg.npc.role === 'pq_guide') openGameModal('party', true);
-      else if (msg.npc.role === 'merchant') openGameModal('merchant', true);
-      else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor', true);
-      else if (msg.npc.role === 'banker') openGameModal('bank', true);
-      else if (msg.npc.role === 'exchange_clerk') openGameModal('market', true);
-      else if (msg.npc.role === 'pet_keeper') openGameModal('pets', true);
-      else if (msg.npc.role === 'librarian') openGameModal('codex', true);
-      else if (msg.npc.role === 'slayer_master') openGameModal('slayer', true);
-      else if (msg.npc.role === 'job_instructor') {
-        activeJobInstructor = msg.npc;
-        openGameModal('jobs', true);
-      }
-      else if (msg.npc.role === 'stylist') {
-        characterSubTab = 'style';
-        openGameModal('character', true);
+      if (msg.firstMeetingDialogue && selfPlayer) {
+        activeDialogue = msg.firstMeetingDialogue;
+        pendingFirstMeetingServiceNpc = msg.npc;
+        if (openWindows.size > 0) closeGameModal();
+        rpgDialogueBar.open(msg.firstMeetingDialogue, selfPlayer);
+        renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
+      } else {
+        openNpcServiceModal(msg.npc);
       }
       break;
 
     case 'npc_dialogue':
       activeDialogue = msg.payload;
-      openGameModal('dialogue');
+      pendingFirstMeetingServiceNpc = null;
+      if (selfPlayer) {
+        if (openWindows.size > 0) closeGameModal();
+        rpgDialogueBar.open(msg.payload, selfPlayer);
+        renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
+      } else {
+        openGameModal('dialogue');
+      }
       break;
 
     case 'quest_complete':
@@ -4209,16 +4443,30 @@ network.subscribe((msg: ServerMessage) => {
       openGameModal('quest_complete');
       break;
 
-    case 'fishing_start':
+    case 'fishing_start': {
       if (openWindows.size > 0) closeGameModal();
       activeToolSwapPrompt = null;
       updateToolSwapPill();
-      skillingUi.startFishing(msg.session);
+      const fishNode = renderer.map?.resourceNodes?.find((n) => n.id === msg.session.nodeId);
+      const targetPos = fishNode
+        ? { x: fishNode.x, y: fishNode.y }
+        : typeof selfPlayer?.skillTargetX === 'number' && typeof selfPlayer?.skillTargetY === 'number'
+          ? { x: selfPlayer.skillTargetX, y: selfPlayer.skillTargetY }
+          : undefined;
+      skillingUi.startFishing(msg.session, targetPos, {
+        used: selfPlayer?.inventory.length ?? 0,
+        max: MAX_INVENTORY_SIZE
+      });
       showActiveSkillingBar('fishing');
       break;
+    }
 
     case 'fishing_end':
-      skillingUi.endFishing(msg.reason, msg.fishName, msg.xp);
+      skillingUi.endFishing(msg.reason, msg.fishName, msg.xp, {
+        bagFull: msg.bagFull,
+        bagUsed: msg.bagUsed,
+        bagMax: msg.bagMax
+      });
       scheduleSkillingBarAutoHide();
       break;
 
@@ -4237,11 +4485,15 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'cooking_open':
       cookingCampfireName = msg.campfireName;
+      cookingStationTier = msg.stationTier ?? 2;
       openGameModal('cooking');
       break;
 
     case 'smithing_open':
       smithingAnvilName = msg.anvilName;
+      smithingStationRole = msg.stationRole ?? 'anvil';
+      smithingStationTier = msg.stationTier ?? 2;
+      smithingStationNodeId = msg.stationNodeId ?? '';
       openGameModal('smithing');
       break;
 
@@ -4363,6 +4615,7 @@ interface ActiveAbilityAim {
   canceling: boolean;
   aimX: number;
   aimY: number;
+  distanceRatio: number;
 }
 let activeAbilityAim: ActiveAbilityAim | null = null;
 
@@ -4380,6 +4633,9 @@ function resetAttackStickVisual(): void {
   btnAutoAttack.classList.remove('is-aiming');
   attackStickKnob.style.transform = '';
   renderer.clearAttackAim();
+  if (!activeAbilityAim) {
+    renderer.clearSpellAimPreview();
+  }
 }
 
 function releaseAllAttackInputs(notifyServer = true): void {
@@ -4412,6 +4668,9 @@ const joystick = new DynamicJoystick({
     if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
       cancelAutoApproach(false);
     }
+    if (Math.hypot(vx, vy) > 0.12 && skillingUi.isFishingActive()) {
+      skillingUi.cancelFishing();
+    }
     renderer.setLocalStick(vx, vy);
   },
   onStickNetwork: ({ vx, vy }) => {
@@ -4419,6 +4678,7 @@ const joystick = new DynamicJoystick({
   },
   onMonsterPressStart: (monster) => {
     cancelAutoApproach(true);
+    if (skillingUi.isFishingActive()) skillingUi.cancelFishing();
     hapticTap(true);
     canvasMonsterHeld = true;
     renderer.facePoint(monster.x, monster.y);
@@ -4433,6 +4693,7 @@ const joystick = new DynamicJoystick({
   },
   onMonsterTapOnce: (monster) => {
     cancelAutoApproach(true);
+    if (skillingUi.isFishingActive()) skillingUi.cancelFishing();
     hapticTap(true);
     renderer.facePoint(monster.x, monster.y);
     network.send({ type: 'target', monsterId: monster.id, hold: false });
@@ -4442,6 +4703,13 @@ const joystick = new DynamicJoystick({
     if (hit.kind !== 'player') hidePlayerActionPopover();
     if (hit.kind !== 'signpost') hideSignpostPopover();
     switch (hit.kind) {
+      case 'minimap':
+        if (openWindows.has('world_map')) {
+          closeGameWindow('world_map');
+        } else {
+          openGameModal('world_map');
+        }
+        break;
       case 'monster':
         cancelAutoApproach(true);
         renderer.facePoint(hit.monster.x, hit.monster.y);
@@ -4623,6 +4891,7 @@ renderer.setOnFrameRendered(() => {
   if (activeSignpostPortal) {
     positionSignpostPopover(false);
   }
+  renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
 });
 
 window.addEventListener('resize', () => {
@@ -4966,6 +5235,9 @@ function syncKeyboardMoveVector(): void {
   if (mag > 0) {
     vx /= mag;
     vy /= mag;
+    if (skillingUi.isFishingActive()) {
+      skillingUi.cancelFishing();
+    }
   }
   renderer.setLocalStick(vx, vy);
   network.send({ type: 'move_stick', vx, vy });
@@ -5021,6 +5293,13 @@ const RESERVED_KEYBIND_KEYS = new Set([
 
 window.addEventListener('keydown', (ev) => {
   if (!selfPlayer || starfallIntro.isActive() || starfallSailCutscene.isActive()) return;
+
+  if (rpgDialogueBar.isOpen()) {
+    if (rpgDialogueBar.handleKeyDown(ev.key)) {
+      ev.preventDefault();
+    }
+    return;
+  }
 
   const activeEl = document.activeElement as HTMLElement | null;
   if (
@@ -5111,6 +5390,17 @@ window.addEventListener('keydown', (ev) => {
     }
     return;
   }
+  if (key === '4' || key === 'shift' || key === '5') {
+    if (ev.repeat || hasBlockingModal()) return;
+    const moveIdx = key === '5' ? 1 : 0;
+    const moveSlots = getPlayerMovementSlots(selfPlayer);
+    const entryId = moveSlots[moveIdx] ?? '';
+    if (entryId) {
+      flashButtonUse(movementSlotRefs[moveIdx]?.btn);
+      triggerActionEntry(entryId);
+    }
+    return;
+  }
   if (key === 'tab') {
     ev.preventDefault();
     if (!ev.repeat && !hasBlockingModal()) {
@@ -5151,6 +5441,10 @@ window.addEventListener('keydown', (ev) => {
     }
     if (key === customKeybinds.loot) {
       flashButtonUse(btnLootNearby);
+      if (!btnLootNearby.hidden && btnLootNearby.classList.contains('loot-pill-full')) {
+        openGameModal('inventory');
+        return;
+      }
       network.send({ type: 'pickup_loot' });
       return;
     }
@@ -5283,11 +5577,23 @@ window.addEventListener('pageshow', () => {
 function syncCompactPhoneMode(): void {
   const nextCompact = isCompactPhoneLayout();
   const nextTablet = isTabletTouchLayout();
-  if (nextCompact !== lastCompactPhoneMode || nextTablet !== lastTabletTouchMode) {
+  const nextPhoneLandscape = isPhoneLandscapeLayout();
+  if (
+    nextCompact !== lastCompactPhoneMode ||
+    nextTablet !== lastTabletTouchMode ||
+    nextPhoneLandscape !== lastPhoneLandscapeMode
+  ) {
     lastCompactPhoneMode = nextCompact;
     lastTabletTouchMode = nextTablet;
+    lastPhoneLandscapeMode = nextPhoneLandscape;
     gameScreen.classList.toggle('is-phone-compact', nextCompact);
     gameScreen.classList.toggle('is-tablet-touch', nextTablet);
+    gameScreen.classList.toggle('is-phone-landscape', nextPhoneLandscape);
+    if (nextPhoneLandscape) {
+      menuDockCustomPos = null;
+      menuDock.style.left = '';
+      menuDock.style.top = '';
+    }
     lastPartySidebarSig = '';
     if (openWindows.size > 0 && selfPlayer) {
       renderOpenModal(true);
@@ -5592,6 +5898,10 @@ partySidebar.addEventListener('click', (ev) => {
 onInstantTap(btnLootNearby, () => {
   hapticTap(false);
   flashButtonUse(btnLootNearby);
+  if (btnLootNearby.classList.contains('loot-pill-full')) {
+    openGameModal('inventory');
+    return;
+  }
   network.send({ type: 'pickup_loot' });
 });
 
@@ -5653,6 +5963,19 @@ const handleAttackBtnMove = (ev: PointerEvent) => {
     const nx = dx / dist;
     const ny = dy / dist;
     renderer.setAttackAim(nx, ny);
+    const mainSpell = getEffectiveMainSpell(selfPlayer);
+    if (mainSpell && isAimableSpell(mainSpell)) {
+      const snapNow = currentSnapshot?.serverTime ?? Date.now();
+      const cdLeft = Math.max(0, (selfPlayer.spellCooldowns[mainSpell.id] ?? 0) - snapNow);
+      const hasMp = selfPlayer.mp >= mainSpell.mpCost;
+      if (hasMp && (cdLeft <= 0 || mainSpell.isSpammable)) {
+        renderer.setSpellAimPreview(mainSpell.id, nx, ny, false);
+      } else if (!activeAbilityAim) {
+        renderer.clearSpellAimPreview();
+      }
+    } else if (!activeAbilityAim) {
+      renderer.clearSpellAimPreview();
+    }
 
     const now = performance.now();
     const angleDelta = Math.hypot(nx - lastSentAttackAimX, ny - lastSentAttackAimY);
@@ -5708,11 +6031,14 @@ function syncHeldButtonTarget(candidate = renderer.getFacingCandidate()): void {
     lastAutoHoldTargetId = null;
     return;
   }
-  const clsRange =
-    getPlayerJobTier(selfPlayer) === 0
+  const clsRange = isPlayerUnarmed(selfPlayer)
+    ? 1.45
+    : getPlayerJobTier(selfPlayer) === 0
       ? CLASS_DEFS[selfPlayer.classId].beginnerAttackRange
       : CLASS_DEFS[selfPlayer.classId].attackRange;
-  const candidateInRange = Math.hypot(candidate.x - selfPlayer.x, candidate.y - selfPlayer.y) <= clsRange;
+  const mainSpell = getEffectiveMainSpell(selfPlayer);
+  const effRange = mainSpell && mainSpell.range > 0 ? Math.max(clsRange, mainSpell.range) : clsRange;
+  const candidateInRange = Math.hypot(candidate.x - selfPlayer.x, candidate.y - selfPlayer.y) <= effRange;
   const needsNewLock =
     !selfPlayer.targetId ||
     (!selfPlayer.isAttacking && candidate.id !== selfPlayer.targetId && candidateInRange);
@@ -5762,8 +6088,25 @@ if (dockMountBtn) {
 
 const ABILITY_STICK_DEADZONE_PX = 11;
 
-function getAbilityStickMaxRadius(): number {
-  return window.innerWidth >= 768 ? 32 : 28;
+function getPlayerMovementSlots(player: PlayerState): [string, string] {
+  if (Array.isArray(player.movementSlots)) {
+    return [player.movementSlots[0] ?? '', player.movementSlots[1] ?? ''];
+  }
+  return getDefaultMovementSlots(player.classId, player.level, player.subClass, getPlayerJobTier(player));
+}
+
+function getAbilityStickMaxRadius(isMovement = false): number {
+  const isCompactPhone = window.innerWidth < 768 || window.innerHeight <= 500;
+  if (isMovement) {
+    return isCompactPhone ? 26 : 34;
+  }
+  return isCompactPhone ? 28 : 32;
+}
+
+function computeMovementPullRatio(distPx: number, maxR: number): number {
+  const span = Math.max(12, maxR - ABILITY_STICK_DEADZONE_PX);
+  const t = Math.max(0, Math.min(1, (distPx - ABILITY_STICK_DEADZONE_PX) / span));
+  return MOVEMENT_PULL_MIN_RATIO + (1 - MOVEMENT_PULL_MIN_RATIO) * t;
 }
 
 function getAbilityTapAimVector(spellId: string): { aimX: number; aimY: number } {
@@ -5815,6 +6158,13 @@ function startAbilityAim(ev: PointerEvent, spellId: string, btn: HTMLButtonEleme
     showToast('Not enough Mana! Use a Sapphire Potion.', 'warning');
     return;
   }
+  const wpnCheck = checkSpellWeaponRequirement(selfPlayer, sp);
+  if (!wpnCheck.ok) {
+    hapticTap(false);
+    audio.playWarning();
+    showToast(wpnCheck.missingHint ?? `${sp.name} requires a matching weapon equipped!`, 'warning');
+    return;
+  }
 
   const initAim = getAbilityTapAimVector(spellId);
   activeAbilityAim = {
@@ -5827,11 +6177,12 @@ function startAbilityAim(ev: PointerEvent, spellId: string, btn: HTMLButtonEleme
     hasDraggedOut: false,
     canceling: false,
     aimX: initAim.aimX,
-    aimY: initAim.aimY
+    aimY: initAim.aimY,
+    distanceRatio: 1
   };
 
   btn.classList.add('is-holding');
-  renderer.setSpellAimPreview(spellId, initAim.aimX, initAim.aimY, false);
+  renderer.setSpellAimPreview(spellId, initAim.aimX, initAim.aimY, false, 1);
   hapticTap(false);
   try {
     btn.setPointerCapture(ev.pointerId);
@@ -5864,7 +6215,13 @@ window.addEventListener('pointermove', (ev) => {
       activeAbilityAim.btn.classList.add('is-canceling');
     }
     activeAbilityAim.knob.style.transform = `translate(${(dx * 0.35).toFixed(1)}px, ${(dy * 0.35).toFixed(1)}px)`;
-    renderer.setSpellAimPreview(activeAbilityAim.spellId, activeAbilityAim.aimX, activeAbilityAim.aimY, true);
+    renderer.setSpellAimPreview(
+      activeAbilityAim.spellId,
+      activeAbilityAim.aimX,
+      activeAbilityAim.aimY,
+      true,
+      activeAbilityAim.distanceRatio
+    );
     return;
   }
 
@@ -5873,19 +6230,22 @@ window.addEventListener('pointermove', (ev) => {
     activeAbilityAim.btn.classList.remove('is-canceling');
   }
 
-  const maxR = getAbilityStickMaxRadius();
+  const isMovement = isAimableMovementSpell(SPELLS[activeAbilityAim.spellId]);
+  const maxR = getAbilityStickMaxRadius(isMovement);
   const clamped = Math.min(dist, maxR);
   const nx = dx / dist;
   const ny = dy / dist;
+  const pullRatio = isMovement ? computeMovementPullRatio(dist, maxR) : 1;
   activeAbilityAim.aimX = nx;
   activeAbilityAim.aimY = ny;
+  activeAbilityAim.distanceRatio = pullRatio;
   activeAbilityAim.knob.style.transform = `translate(${(nx * clamped).toFixed(1)}px, ${(ny * clamped).toFixed(1)}px)`;
-  renderer.setSpellAimPreview(activeAbilityAim.spellId, nx, ny, false);
+  renderer.setSpellAimPreview(activeAbilityAim.spellId, nx, ny, false, pullRatio);
 });
 
 window.addEventListener('pointerup', (ev) => {
   if (!activeAbilityAim || ev.pointerId !== activeAbilityAim.pointerId) return;
-  const { btn, spellId, hasDraggedOut, canceling, aimX, aimY } = activeAbilityAim;
+  const { btn, spellId, hasDraggedOut, canceling, aimX, aimY, distanceRatio } = activeAbilityAim;
   cancelActiveAbilityAim();
 
   if (canceling || !selfPlayer || hasBlockingModal()) {
@@ -5895,7 +6255,8 @@ window.addEventListener('pointerup', (ev) => {
 
   flashButtonUse(btn);
   const finalAim = hasDraggedOut ? { aimX, aimY } : getAbilityTapAimVector(spellId);
-  triggerSpell(spellId, finalAim.aimX, finalAim.aimY);
+  const finalRatio = hasDraggedOut && isAimableMovementSpell(SPELLS[spellId]) ? distanceRatio : undefined;
+  triggerSpell(spellId, finalAim.aimX, finalAim.aimY, finalRatio);
 });
 
 window.addEventListener('pointercancel', (ev) => {
@@ -5930,6 +6291,13 @@ function triggerActionEntry(entryId: string): void {
   if (SPELLS[entryId]) {
     const sp = SPELLS[entryId];
     if (selfPlayer) {
+      const wpnCheck = checkSpellWeaponRequirement(selfPlayer, sp);
+      if (!wpnCheck.ok) {
+        hapticTap(false);
+        audio.playWarning();
+        showToast(wpnCheck.missingHint ?? `${sp.name} requires a matching weapon equipped!`, 'warning');
+        return;
+      }
       const serverNow = currentSnapshot?.serverTime ?? Date.now();
       const readyAt = selfPlayer.spellCooldowns[entryId] ?? 0;
       if (serverNow < readyAt) {
@@ -5956,22 +6324,32 @@ function triggerActionEntry(entryId: string): void {
   }
 }
 
-function triggerSpell(spellId: string, aimXOverride?: number, aimYOverride?: number): void {
+function triggerSpell(
+  spellId: string,
+  aimXOverride?: number,
+  aimYOverride?: number,
+  distanceRatio?: number
+): void {
   const spell = SPELLS[spellId];
-  if (spell?.kind === 'block') {
-    audio.playShieldBlock();
-  } else if (spell?.kind === 'blink') {
+  if (spell?.kind === 'blink') {
     audio.playBlink();
   } else if (spell?.kind === 'dodge_roll') {
     audio.playDodgeRoll();
   } else {
-    audio.playSpell();
+    const activeMutatorId = selfPlayer ? getActiveSpellMutatorId(selfPlayer, spellId) : undefined;
+    audio.playSpellCast(spellId, activeMutatorId);
   }
   hapticTap(true);
   const fallbackAim = renderer.getAimVector();
   const aimX = typeof aimXOverride === 'number' ? aimXOverride : fallbackAim.aimX;
   const aimY = typeof aimYOverride === 'number' ? aimYOverride : fallbackAim.aimY;
-  network.send({ type: 'cast_spell', spellId, aimX, aimY });
+  network.send({
+    type: 'cast_spell',
+    spellId,
+    aimX,
+    aimY,
+    ...(typeof distanceRatio === 'number' ? { distanceRatio } : {})
+  });
 }
 
 function getModalIconKey(id: ModalId): MenuIconKey {
@@ -6070,13 +6448,9 @@ function syncDockActiveStates(): void {
 }
 
 function getPreferredWindowWidth(id: ModalId, vw: number): number {
-  if (vw <= 680) {
-    return Math.min(vw - 12, 460);
-  }
-  if (window.innerHeight <= 460) {
-    // Anchor horizontal phone window widths to the phone's true portrait pixel width
-    // (e.g. 390px on iPhone 14/15/16) so every menu keeps the same spacious proportions
-    // as vertical iPhone instead of cramming desktop multi-column grids into a narrow pane.
+  if (isPhoneLandscapeLayout()) {
+    // Keep opened menu windows compact and thumb-friendly (anchored to the phone's portrait width,
+    // e.g. ~367-429px on an iPhone) so they sit cleanly beside #menu-dock without stretching edge-to-edge.
     const portraitBase = Math.min(vw, window.innerHeight);
     switch (id) {
       case 'character':
@@ -6089,6 +6463,9 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       default:
         return Math.min(Math.round(portraitBase * 1.1), vw - 24);
     }
+  }
+  if (vw <= 680) {
+    return Math.min(vw - 12, 460);
   }
   if (isTabletTouchLayout()) {
     // Match horizontal iPhone's spacious single-column proportions scaled comfortably for iPad,
@@ -6134,11 +6511,12 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
 function applyClampedWindowPos(win: FloatingWindowEntry, x: number, y: number, markMoved = false): void {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const minY = 46;
   const maxX = markMoved
     ? Math.max(6, vw - Math.min(win.width, 130))
     : Math.max(6, vw - win.width - 6);
   const clampedX = Math.max(6, Math.min(maxX, Math.round(x)));
-  const clampedY = Math.max(46, Math.min(Math.max(46, vh - 84), Math.round(y)));
+  const clampedY = Math.max(minY, Math.min(Math.max(minY, vh - 84), Math.round(y)));
   win.x = clampedX;
   win.y = clampedY;
   win.el.style.left = `${clampedX}px`;
@@ -6191,19 +6569,26 @@ function arrangeBankAndBagSideBySide(force = false): void {
   bankWin.el.classList.remove('is-bank-stacked');
   bagWin.el.classList.remove('is-bank-stacked');
 
+  const phoneLand = isPhoneLandscapeLayout();
   const isNarrow = vw <= 680;
-  const gap = isNarrow ? 6 : vw < 920 ? 8 : 10;
-  const padX = isNarrow ? 6 : vw < 920 ? 8 : 14;
-  const minLeft = !isNarrow && isMenuDockOpen && vw >= 1080 ? 114 : padX;
+  const gap = phoneLand ? 8 : isNarrow ? 6 : vw < 920 ? 8 : 10;
+  const padX = phoneLand ? 8 : isNarrow ? 6 : vw < 920 ? 8 : 14;
+  const minLeft = !phoneLand && !isNarrow && isMenuDockOpen && vw >= 1080 ? 114 : padX;
   const avail = Math.max(300, vw - minLeft - padX);
-  const eachW = isNarrow
-    ? Math.max(150, Math.floor((avail - gap) / 2))
-    : Math.min(460, Math.max(260, Math.floor((avail - gap) / 2)));
+  const eachW = phoneLand
+    ? Math.min(390, Math.max(240, Math.floor((avail - gap) / 2)))
+    : isNarrow
+      ? Math.max(150, Math.floor((avail - gap) / 2))
+      : Math.min(460, Math.max(260, Math.floor((avail - gap) / 2)));
   const totalW = eachW * 2 + gap;
-  const startX = isNarrow
+  const startX = phoneLand || isNarrow
     ? Math.max(padX, Math.round((vw - totalW) / 2))
     : Math.max(minLeft, Math.min(vw - totalW - padX, Math.round((vw - totalW) / 2)));
-  const topY = isNarrow ? 48 : 52;
+  const topY = phoneLand ? 50 : isNarrow ? 48 : 52;
+
+  if (phoneLand && isMenuDockOpen) {
+    setMenuDockOpen(false);
+  }
 
   bankWin.width = eachW;
   bankWin.el.style.width = `${eachW}px`;
@@ -6220,24 +6605,67 @@ function arrangeBankAndBagSideBySide(force = false): void {
   applyClampedWindowPos(bagWin, startX + eachW + gap, topY, false);
 }
 
+function arrangeCharAndBagPhoneLandscape(): void {
+  const charWin = openWindows.get('character');
+  const bagWin = openWindows.get('inventory');
+  if (!charWin || !bagWin) return;
+  const vw = window.innerWidth;
+  const padX = 8;
+  const gap = 8;
+  const avail = Math.max(320, vw - padX * 2 - gap);
+  let charW = getPreferredWindowWidth('character', vw);
+  let bagW = getPreferredWindowWidth('inventory', vw);
+  if (charW + bagW > avail) {
+    const scale = avail / (charW + bagW);
+    charW = Math.max(240, Math.floor(charW * scale));
+    bagW = Math.max(240, Math.floor(bagW * scale));
+  }
+  const totalW = charW + bagW + gap;
+  const startX = Math.max(padX, Math.round((vw - totalW) / 2));
+  if (isMenuDockOpen) {
+    setMenuDockOpen(false);
+  }
+  charWin.width = charW;
+  bagWin.width = bagW;
+  charWin.el.style.width = `${charW}px`;
+  bagWin.el.style.width = `${bagW}px`;
+  charWin.el.classList.add('is-char-paired');
+  bagWin.el.classList.add('is-char-paired');
+  charWin.customMoved = false;
+  bagWin.customMoved = false;
+  applyClampedWindowPos(charWin, startX, 50, false);
+  applyClampedWindowPos(bagWin, startX + charW + gap, 50, false);
+}
+
 function clampAllFloatingSurfacesToViewport(): void {
   if (isMenuDockOpen && menuDockCustomPos) {
     applyClampedMenuDockPos(menuDockCustomPos.x, menuDockCustomPos.y);
   }
   const vw = window.innerWidth;
+  const phoneLand = isPhoneLandscapeLayout();
   const bankPaired = openWindows.has('bank') && openWindows.has('inventory');
+  const charPaired = phoneLand && openWindows.has('character') && openWindows.has('inventory');
   for (const win of openWindows.values()) {
     if (bankPaired && (win.id === 'bank' || win.id === 'inventory')) continue;
+    if (charPaired && (win.id === 'character' || win.id === 'inventory')) continue;
+    win.el.classList.remove('is-char-paired');
     const preferredW = getPreferredWindowWidth(win.id, vw);
     const fittedW = Math.min(preferredW, Math.max(260, vw - 12));
     if (fittedW !== win.width) {
       win.width = fittedW;
       win.el.style.width = `${fittedW}px`;
     }
-    applyClampedWindowPos(win, win.x, win.y, false);
+    if (phoneLand && !win.customMoved) {
+      const rightX = Math.max(10, vw - fittedW - 10);
+      applyClampedWindowPos(win, rightX, 50, false);
+    } else {
+      applyClampedWindowPos(win, win.x, win.y, false);
+    }
   }
   if (bankPaired) {
     arrangeBankAndBagSideBySide(false);
+  } else if (charPaired) {
+    arrangeCharAndBagPhoneLandscape();
   }
   scheduleTutorialArrowSync();
 }
@@ -6251,7 +6679,61 @@ function computeInitialWindowRect(id: ModalId): { x: number; y: number; width: n
     return {
       width,
       x: Math.max(6, Math.round((vw - width) / 2)),
-      y: Math.max(52, Math.round(vh * 0.12))
+      y: Math.max(50, Math.round(vh * 0.12))
+    };
+  }
+
+  // Compact Mobile Landscape Floating Window: docks cleanly on the right beside #menu-dock
+  // below the top HUD bar, or snaps Character + Bag side-by-side at compact widths.
+  if (isPhoneLandscapeLayout()) {
+    if (id === 'inventory' && openWindows.has('character')) {
+      const charWin = openWindows.get('character')!;
+      const padX = 8;
+      const gap = 8;
+      const avail = Math.max(320, vw - padX * 2 - gap);
+      let charW = getPreferredWindowWidth('character', vw);
+      let bagW = width;
+      if (charW + bagW > avail) {
+        const scale = avail / (charW + bagW);
+        charW = Math.max(240, Math.floor(charW * scale));
+        bagW = Math.max(240, Math.floor(bagW * scale));
+      }
+      const startX = Math.max(padX, Math.round((vw - (charW + bagW + gap)) / 2));
+      if (isMenuDockOpen) {
+        setMenuDockOpen(false);
+      }
+      charWin.width = charW;
+      charWin.el.style.width = `${charW}px`;
+      charWin.el.classList.add('is-char-paired');
+      applyClampedWindowPos(charWin, startX, 50, false);
+      return { width: bagW, x: startX + charW + gap, y: 50 };
+    }
+    if (id === 'character' && openWindows.has('inventory')) {
+      const bagWin = openWindows.get('inventory')!;
+      const padX = 8;
+      const gap = 8;
+      const avail = Math.max(320, vw - padX * 2 - gap);
+      let charW = width;
+      let bagW = getPreferredWindowWidth('inventory', vw);
+      if (charW + bagW > avail) {
+        const scale = avail / (charW + bagW);
+        charW = Math.max(240, Math.floor(charW * scale));
+        bagW = Math.max(240, Math.floor(bagW * scale));
+      }
+      const startX = Math.max(padX, Math.round((vw - (charW + bagW + gap)) / 2));
+      if (isMenuDockOpen) {
+        setMenuDockOpen(false);
+      }
+      bagWin.width = bagW;
+      bagWin.el.style.width = `${bagW}px`;
+      bagWin.el.classList.add('is-char-paired');
+      applyClampedWindowPos(bagWin, startX + charW + gap, 50, false);
+      return { width: charW, x: startX, y: 50 };
+    }
+    return {
+      width,
+      x: Math.max(10, vw - width - 10),
+      y: 50
     };
   }
 
@@ -6440,6 +6922,18 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     scheduleTutorialArrowSync();
   }
 
+  if (isPhoneLandscapeLayout()) {
+    const keepPaired = (other: ModalId): boolean =>
+      other === id ||
+      (id === 'inventory' && (other === 'character' || other === 'bank')) ||
+      ((id === 'character' || id === 'bank') && other === 'inventory');
+    for (const openId of [...openWindows.keys()]) {
+      if (!keepPaired(openId)) {
+        closeGameWindow(openId, true);
+      }
+    }
+  }
+
   const existing = openWindows.get(id);
   if (existing) {
     existing.titleEl.textContent = getModalTitle(id);
@@ -6454,6 +6948,8 @@ function openGameModal(id: ModalId, fromNpc = false): void {
       }
     } else if (id === 'inventory' && openWindows.has('bank')) {
       arrangeBankAndBagSideBySide(true);
+    } else if (isPhoneLandscapeLayout() && ((id === 'inventory' && openWindows.has('character')) || (id === 'character' && openWindows.has('inventory')))) {
+      arrangeCharAndBagPhoneLandscape();
     }
     return;
   }
@@ -6471,6 +6967,13 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   const titleGroup = document.createElement('div');
   titleGroup.className = 'rpg-window-title-group';
 
+  const menuBackBtn = document.createElement('button');
+  menuBackBtn.type = 'button';
+  menuBackBtn.className = 'rpg-window-menu-back';
+  menuBackBtn.textContent = '◀ Menu';
+  menuBackBtn.title = 'Back to Game Menu';
+  menuBackBtn.setAttribute('aria-label', 'Back to Game Menu');
+
   const iconImg = document.createElement('img');
   iconImg.className = 'rpg-window-icon';
   iconImg.src = getMenuIconDataUrl(getModalIconKey(id));
@@ -6481,7 +6984,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   titleEl.className = 'rpg-window-title';
   titleEl.textContent = getModalTitle(id);
 
-  titleGroup.append(iconImg, titleEl);
+  titleGroup.append(menuBackBtn, iconImg, titleEl);
 
   const actionsEl = document.createElement('div');
   actionsEl.className = 'rpg-window-actions';
@@ -6534,6 +7037,12 @@ function openGameModal(id: ModalId, fromNpc = false): void {
 
   const rect = computeInitialWindowRect(id);
   el.style.width = `${rect.width}px`;
+  if (
+    isPhoneLandscapeLayout() &&
+    ((id === 'inventory' && openWindows.has('character')) || (id === 'character' && openWindows.has('inventory')))
+  ) {
+    el.classList.add('is-char-paired');
+  }
 
   const entry: FloatingWindowEntry = {
     id,
@@ -6595,7 +7104,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   el.addEventListener(
     'pointerdown',
     (ev) => {
-      if ((ev.target as HTMLElement | null)?.closest('.window-x-btn')) return;
+      if ((ev.target as HTMLElement | null)?.closest('.window-x-btn, .rpg-window-menu-back')) return;
       if (activeSurface !== id) {
         focusWindow(id);
       }
@@ -6609,6 +7118,14 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     () => focusWindow(id),
     (nx, ny) => applyClampedWindowPos(entry, nx, ny, true)
   );
+
+  onInstantTap(menuBackBtn, () => {
+    hapticTap(false);
+    for (const openId of [...openWindows.keys()]) {
+      closeGameWindow(openId, true);
+    }
+    setMenuDockOpen(true);
+  });
 
   onInstantTap(closeBtn, () => {
     hapticTap(false);
@@ -6703,7 +7220,7 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
       const fittedW = Math.min(getPreferredWindowWidth('inventory', vw), Math.max(260, vw - 12));
       bagWin.width = fittedW;
       bagWin.el.style.width = `${fittedW}px`;
-      applyClampedWindowPos(bagWin, bagWin.x, bagWin.y, false);
+      applyClampedWindowPos(bagWin, isPhoneLandscapeLayout() ? Math.max(10, vw - fittedW - 10) : bagWin.x, isPhoneLandscapeLayout() ? 50 : bagWin.y, false);
       renderGameWindow('inventory');
     }
   } else if (id === 'inventory') {
@@ -6712,6 +7229,29 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
       bankWin.el.classList.remove('is-bank-paired', 'is-bank-stacked');
       bankWin.el.style.maxHeight = '';
       bankWin.companionBtn.hidden = false;
+    }
+    const charWin = openWindows.get('character');
+    if (charWin && charWin.el.classList.contains('is-char-paired')) {
+      charWin.el.classList.remove('is-char-paired');
+      charWin.companionBtn.hidden = false;
+      const vw = window.innerWidth;
+      const fittedW = Math.min(getPreferredWindowWidth('character', vw), Math.max(260, vw - 12));
+      charWin.width = fittedW;
+      charWin.el.style.width = `${fittedW}px`;
+      applyClampedWindowPos(charWin, isPhoneLandscapeLayout() ? Math.max(10, vw - fittedW - 10) : charWin.x, isPhoneLandscapeLayout() ? 50 : charWin.y, false);
+      renderGameWindow('character');
+    }
+  } else if (id === 'character') {
+    const bagWin = openWindows.get('inventory');
+    if (bagWin && bagWin.el.classList.contains('is-char-paired')) {
+      bagWin.el.classList.remove('is-char-paired');
+      bagWin.companionBtn.hidden = false;
+      const vw = window.innerWidth;
+      const fittedW = Math.min(getPreferredWindowWidth('inventory', vw), Math.max(260, vw - 12));
+      bagWin.width = fittedW;
+      bagWin.el.style.width = `${fittedW}px`;
+      applyClampedWindowPos(bagWin, isPhoneLandscapeLayout() ? Math.max(10, vw - fittedW - 10) : bagWin.x, isPhoneLandscapeLayout() ? 50 : bagWin.y, false);
+      renderGameWindow('inventory');
     }
   }
 
@@ -6897,10 +7437,11 @@ function refreshOpenModalIfChanged(): void {
   if (has('talents') || has('spells') || has('jobs')) {
     const bs = selfPlayer.baseStats;
     parts.push(
-      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}`
+      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${Math.round(selfPlayer.shieldHp ?? 0)}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}:${selectedMovementSlotIdx ?? -1}`
     );
     parts.push('sr:' + Object.entries(selfPlayer.skillRanks ?? {}).map(([k, v]) => `${k}=${v}`).join(','));
     parts.push('bars:' + (selfPlayer.actionBars ?? []).map((b) => b.join(',')).join('/'));
+    parts.push('mv:' + getPlayerMovementSlots(selfPlayer).join(','));
     parts.push('bn:' + actionBarNames.join(','));
   }
   if (has('skills') || has('cooking') || has('smithing') || has('herblore') || has('runecrafting') || has('codex')) {
@@ -6989,6 +7530,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     selectedForgeItemId,
     selectedActionBarIdx,
     selectedActionSlotIdx,
+    selectedMovementSlotIdx,
     selectedQuestId,
     questsTab,
     questFilter,
@@ -7006,7 +7548,11 @@ function buildModalContext(winId: ModalId): ModalContext {
     lastUpgradeResult,
     lastScrollResult,
     cookingCampfireName,
+    cookingStationTier,
     smithingAnvilName,
+    smithingStationRole,
+    smithingStationTier,
+    smithingStationNodeId,
     herbloreCauldronName,
     runecraftingAltarName,
     showMinimap: renderer.showMinimap,
@@ -7043,8 +7589,13 @@ function buildModalContext(winId: ModalId): ModalContext {
       }
     },
     onSelectActionSlot: (barIdx: number, slotIdx: number) => {
+      selectedMovementSlotIdx = null;
       selectedActionBarIdx = barIdx;
       selectedActionSlotIdx = slotIdx;
+      renderGameWindow('spells');
+    },
+    onSelectMovementSlot: (slotIdx: number | null) => {
+      selectedMovementSlotIdx = slotIdx;
       renderGameWindow('spells');
     },
     onRenameActionBar: (barIdx: number, name: string) => {
@@ -7090,7 +7641,7 @@ function buildModalContext(winId: ModalId): ModalContext {
       }
       renderGameWindow('skills');
     },
-    onSetCharacterSubTab: (tab: 'gear' | 'style') => {
+    onSetCharacterSubTab: (tab: 'gear' | 'belt' | 'style') => {
       characterSubTab = tab;
       renderGameWindow('character');
     },
@@ -8048,6 +8599,8 @@ document.addEventListener('pointerdown', (ev) => {
 
 function updateHud(): void {
   if (!selfPlayer) return;
+  skillingUi.updateBagCounter(selfPlayer.inventory.length, MAX_INVENTORY_SIZE);
+  skillingUi.syncStationCraftPill(selfPlayer, currentSnapshot?.serverTime ?? Date.now());
   const cls = CLASS_DEFS[selfPlayer.classId];
   const subDef = selfPlayer.subClass ? SUBCLASS_DEFS[selfPlayer.subClass] : null;
 
@@ -8212,15 +8765,21 @@ function updateHud(): void {
   }
   renderHudChatBox();
 
-  const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
+  const shieldHp = Math.max(0, Math.round(selfPlayer.shieldHp ?? 0));
+  const totalHp = selfPlayer.hp + shieldHp;
+  const totalMaxHp = selfPlayer.maxHp + shieldHp;
+  const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, totalMaxHp)) * 100));
+  const shieldPct = Math.max(0, Math.min(100 - hpPct, (shieldHp / Math.max(1, totalMaxHp)) * 100));
   const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));
   const xpPct = Math.max(0, Math.min(100, (selfPlayer.xp / Math.max(1, selfPlayer.xpToNext)) * 100));
 
   setStyleWidthIfChanged(barHpFill, `${hpPct.toFixed(1)}%`);
-  setTextIfChanged(
-    barHpText,
-    `HP ${selfPlayer.hp}/${selfPlayer.maxHp}${selfPlayer.shieldHp > 0 ? ` (+${selfPlayer.shieldHp})` : ''}`
-  );
+  if (barHpShield) {
+    const shieldLeft = `${hpPct.toFixed(1)}%`;
+    if (barHpShield.style.left !== shieldLeft) barHpShield.style.left = shieldLeft;
+    setStyleWidthIfChanged(barHpShield, `${shieldPct.toFixed(1)}%`);
+  }
+  setTextIfChanged(barHpText, `HP ${totalHp}/${totalMaxHp}`);
   setStyleWidthIfChanged(barMpFill, `${mpPct.toFixed(1)}%`);
   setTextIfChanged(barMpText, `MP ${selfPlayer.mp}/${selfPlayer.maxMp}`);
   setStyleWidthIfChanged(barXpFill, `${xpPct.toFixed(1)}%`);
@@ -8263,14 +8822,37 @@ function updateHud(): void {
   setTextIfChanged(dockSkillDefense, chip2Text);
   setTextIfChanged(dockPing, pingText);
 
-  // Compact Icon-Only Status Tray (Positive Buffs & Negative Debuffs — NO words until tapped!)
+  // Compact Icon-Only Status Tray (Positive Buffs & Negative Debuffs — calm deterministic order, zero jitter!)
   const serverNow = currentSnapshot?.serverTime ?? Date.now();
-  const activeBuffs = selfPlayer.buffs.filter((b) => b.expiresAt > serverNow);
+  const rawActiveBuffs: ActiveBuff[] = selfPlayer.buffs.filter((b) => b.expiresAt > serverNow);
+  if (selfPlayer.blockUntil > serverNow) {
+    const blockMut = getActiveSpellMutatorId(selfPlayer, 'knight_shield_block');
+    const isRiposte = blockMut === 'kn_mut_block_riposte';
+    const isWard = blockMut === 'kn_mut_block_ward';
+    rawActiveBuffs.push({
+      id: 'knight_shield_block_active',
+      name: isRiposte ? 'Riposte Guard' : isWard ? 'Bastion Ward' : 'Shield Block',
+      iconKey: isRiposte ? 'shield_riposte' : isWard ? 'shield_ward' : 'shield',
+      description: isRiposte
+        ? 'Shield raised: blocks enemy projectiles, cuts melee damage by 75%, and primes a golden Riposte counter.'
+        : isWard
+          ? 'Shield raised: blocks enemy projectiles, cuts melee damage by 75%, and fortifies your Bastion Ward.'
+          : 'Shield raised: blocks incoming enemy projectiles and cuts melee damage by 75%.',
+      damageReductionPct: 0.75,
+      expiresAt: selfPlayer.blockUntil
+    });
+  }
+  const activeBuffs = sortActiveBuffsStably(rawActiveBuffs, serverNow);
+  const liveIds = new Set(activeBuffs.map((b) => b.id));
+  for (const knownId of buffMaxDurationMs.keys()) {
+    if (!liveIds.has(knownId)) buffMaxDurationMs.delete(knownId);
+  }
   if (activeBuffs.length === 0) {
     if (!hudBuffs.hidden) {
       hudBuffs.hidden = true;
       hudBuffs.innerHTML = '';
       lastBuffSig = '';
+      lastBuffOrderKey = '';
     }
     if (inspectedBuffId) {
       inspectedBuffId = null;
@@ -8278,33 +8860,75 @@ function updateHud(): void {
       buffPopover.innerHTML = '';
     }
   } else {
+    for (const b of activeBuffs) {
+      const remMs = Math.max(100, b.expiresAt - serverNow);
+      const prevMax = buffMaxDurationMs.get(b.id) ?? 0;
+      if (remMs > prevMax) {
+        buffMaxDurationMs.set(b.id, remMs);
+      }
+    }
+    const orderKey = `${inspectedBuffId ?? ''}|${activeBuffs.map((b) => `${b.id}:${b.kind ?? 'buff'}`).join(',')}`;
     const buffSig =
-      `${inspectedBuffId ?? ''}|` +
+      `${orderKey}|` +
       activeBuffs
-        .map((b) => `${b.id}:${b.kind ?? 'buff'}:${Math.ceil((b.expiresAt - serverNow) / 1000)}`)
+        .map((b) => {
+          const remMs = Math.max(0, b.expiresAt - serverNow);
+          const tickKey =
+            b.id === 'knight_shield_block_active' ? Math.ceil(remMs / 100) : Math.ceil(remMs / 250);
+          return `${b.id}:${tickKey}`;
+        })
         .join('|');
     if (buffSig !== lastBuffSig) {
       lastBuffSig = buffSig;
       hudBuffs.hidden = false;
-      hudBuffs.innerHTML = activeBuffs
-        .map((b) => {
-          const secs = Math.max(1, Math.ceil((b.expiresAt - serverNow) / 1000));
-          const vis = getStatusEffectVisual(b);
-          const isSelected = inspectedBuffId === b.id;
-          return `
-            <button
-              type="button"
-              class="status-icon-btn ${vis.isDebuff ? 'is-debuff' : 'is-buff'}${isSelected ? ' is-selected' : ''}"
-              data-buff-id="${escapeHudHtml(b.id)}"
-              style="--status-color:${vis.color}; --status-bg:${vis.bg};"
-              aria-label="${escapeHudHtml(b.name)} (${secs}s) — tap for details"
-              aria-expanded="${isSelected ? 'true' : 'false'}"
-            >
-              <span class="status-icon-glyph" aria-hidden="true">${vis.svgHtml}</span>
-              <span class="status-icon-timer">${formatBuffTimeShort(secs)}</span>
-            </button>`;
-        })
-        .join('');
+      if (orderKey !== lastBuffOrderKey) {
+        lastBuffOrderKey = orderKey;
+        hudBuffs.innerHTML = activeBuffs
+          .map((b) => {
+            const remMs = Math.max(0, b.expiresAt - serverNow);
+            const maxMs = Math.max(remMs, buffMaxDurationMs.get(b.id) ?? remMs, 1);
+            const pct = Math.max(0, Math.min(100, Math.round((remMs / maxMs) * 100)));
+            const isBlockTimer = b.id === 'knight_shield_block_active';
+            const secs = Math.max(1, Math.ceil(remMs / 1000));
+            const timerLabel = isBlockTimer ? `${Math.max(0.1, remMs / 1000).toFixed(1)}s` : formatBuffTimeShort(secs);
+            const vis = getStatusEffectVisual(b);
+            const isSelected = inspectedBuffId === b.id;
+            return `
+              <button
+                type="button"
+                class="status-icon-btn ${vis.isDebuff ? 'is-debuff' : 'is-buff'}${isSelected ? ' is-selected' : ''}"
+                data-buff-id="${escapeHudHtml(b.id)}"
+                style="--status-color:${vis.color}; --status-bg:${vis.bg};"
+                aria-label="${escapeHudHtml(b.name)} (${timerLabel}) — tap for details"
+                aria-expanded="${isSelected ? 'true' : 'false'}"
+              >
+                <span class="status-icon-glyph" aria-hidden="true">${vis.svgHtml}</span>
+                <span class="status-icon-bar" aria-hidden="true"><span class="status-icon-bar-fill" style="width:${pct}%"></span></span>
+                <span class="status-icon-timer">${timerLabel}</span>
+              </button>`;
+          })
+          .join('');
+      } else {
+        // Patch timer text & micro duration bar in place with zero DOM churn or flicker!
+        for (const b of activeBuffs) {
+          const btn = hudBuffs.querySelector<HTMLButtonElement>(`.status-icon-btn[data-buff-id="${CSS.escape(b.id)}"]`);
+          if (!btn) continue;
+          const remMs = Math.max(0, b.expiresAt - serverNow);
+          const maxMs = Math.max(remMs, buffMaxDurationMs.get(b.id) ?? remMs, 1);
+          const pct = Math.max(0, Math.min(100, Math.round((remMs / maxMs) * 100)));
+          const isBlockTimer = b.id === 'knight_shield_block_active';
+          const secs = Math.max(1, Math.ceil(remMs / 1000));
+          const timerLabel = isBlockTimer ? `${Math.max(0.1, remMs / 1000).toFixed(1)}s` : formatBuffTimeShort(secs);
+          const timerEl = btn.querySelector<HTMLElement>('.status-icon-timer');
+          if (timerEl && timerEl.textContent !== timerLabel) {
+            timerEl.textContent = timerLabel;
+          }
+          const barFill = btn.querySelector<HTMLElement>('.status-icon-bar-fill');
+          if (barFill) {
+            barFill.style.width = `${pct}%`;
+          }
+        }
+      }
       renderStatusPopover(activeBuffs, serverNow);
     }
   }
@@ -8312,25 +8936,114 @@ function updateHud(): void {
   renderInviteBanner();
   updateTutorialTracker();
 
-  // Pinned Mini Quest Tracker Pill (1-line translucent objective HUD)
+  // Pinned Quest Tracker (sleek 2-line Quest Name + concise Task & inline Count)
   const pinnedId = selfPlayer.pinnedQuestId ?? null;
   const pinnedDef = pinnedId ? QUEST_DEFINITIONS[pinnedId] : undefined;
   const pinnedRec = pinnedDef ? getQuestProgress(selfPlayer, pinnedDef.id) : null;
-  if (pinnedDef && pinnedRec && pinnedRec.status === 'in_progress') {
-    const activeStage = pinnedDef.stages[pinnedRec.stage];
-    const counts = activeStage ? getStageProgressCounts(selfPlayer, pinnedDef, pinnedRec.stage) : null;
-    const objText = activeStage
-      ? `${activeStage.objectiveLabel}${counts ? ` (${counts.current}/${counts.target})` : ''}`
-      : pinnedDef.shortSummary;
-    const pinSig = `${pinnedDef.id}|${pinnedRec.stage}|${objText}`;
+  const showPinnedInProgress = Boolean(pinnedDef && pinnedRec && pinnedRec.status === 'in_progress');
+  const showPinnedNextStory = Boolean(
+    pinnedDef && pinnedRec && pinnedRec.status === 'not_started' && pinnedDef.storyLine === 'main'
+  );
+  if (pinnedDef && pinnedRec && (showPinnedInProgress || showPinnedNextStory)) {
+    const isMainStory = pinnedDef.storyLine === 'main';
+    const titleText = pinnedDef.name.replace(/^Ch\.\s*\d+:\s*/i, '');
+    let objText = pinnedDef.shortSummary;
+    let countText = '';
+    let isCountDone = false;
+
+    if (showPinnedInProgress) {
+      const activeStage = pinnedDef.stages[pinnedRec.stage];
+      const counts = activeStage ? getStageProgressCounts(selfPlayer, pinnedDef, pinnedRec.stage) : null;
+      if (activeStage) {
+        const obj = activeStage.objective;
+        switch (obj.kind) {
+          case 'kill_monster':
+            objText = `Defeat ${obj.targetName}`;
+            break;
+          case 'gather_fish':
+            objText = `Catch ${obj.targetName}`;
+            break;
+          case 'chop_tree':
+            objText = `Chop ${obj.targetName}`;
+            break;
+          case 'cook_recipe':
+            objText = `Cook ${obj.targetName}`;
+            break;
+          case 'mine_ore':
+            objText = `Mine ${obj.targetName}`;
+            break;
+          case 'smith_recipe':
+            objText = `Smith ${obj.targetName}`;
+            break;
+          case 'gather_herb':
+            objText = `Gather ${obj.targetName}`;
+            break;
+          case 'brew_elixir':
+            objText = `Brew ${obj.targetName}`;
+            break;
+          case 'craft_rune':
+            objText = `Craft ${obj.targetName}`;
+            break;
+          case 'upgrade_item':
+            objText = 'Upgrade gear';
+            break;
+          case 'complete_pq':
+            objText = `Clear ${obj.targetName}`;
+            break;
+          case 'visit_zone':
+            objText = `Go to ${obj.zoneName}`;
+            break;
+          case 'deliver_item': {
+            const itemName = ITEM_TEMPLATES[obj.itemTemplateId]?.name ?? 'Quest Items';
+            if (counts && counts.current >= counts.target) {
+              objText = activeStage.objectiveLabel.replace(/\s+(in|at|beside)\s+.+$/i, '').replace(/^Deliver\s+\d+\s+.+?\s+to\s+/i, 'Deliver to ');
+            } else {
+              objText = `Collect ${itemName}`;
+            }
+            break;
+          }
+          case 'talk_npc':
+          default:
+            objText = activeStage.objectiveLabel.replace(/\s+(in|at|beside)\s+.+$/i, '');
+            break;
+        }
+      }
+      if (counts) {
+        isCountDone = counts.current >= counts.target;
+        countText = `${counts.current}/${counts.target}`;
+      }
+    } else {
+      const reqCheck = checkQuestRequirements(selfPlayer, pinnedDef);
+      if (reqCheck.met) {
+        objText = `Talk to ${pinnedDef.startNpcName}`;
+      } else {
+        const unmet = reqCheck.checks
+          .filter((c) => !c.met)
+          .map((c) => c.label)
+          .join(', ');
+        objText = `Requires ${unmet}`;
+      }
+    }
+
+    const pinSig = `${pinnedDef.id}|${pinnedRec.status}|${pinnedRec.stage}|${titleText}|${objText}|${countText}|${isCountDone ? 1 : 0}`;
     if (pinSig !== lastPinnedQuestSig || pinnedQuestHud.hidden) {
       lastPinnedQuestSig = pinSig;
-      pinnedQuestTitle.textContent = pinnedDef.name;
+      pinnedQuestTitle.textContent = titleText;
       pinnedQuestObj.textContent = objText;
+      if (countText) {
+        pinnedQuestCount.textContent = countText;
+        pinnedQuestCount.classList.toggle('is-done', isCountDone);
+        pinnedQuestCount.hidden = false;
+      } else {
+        pinnedQuestCount.hidden = true;
+      }
+      pinnedQuestHud.classList.toggle('is-main-story', isMainStory);
       pinnedQuestHud.hidden = false;
     }
   } else if (!pinnedQuestHud.hidden) {
     lastPinnedQuestSig = '';
+    pinnedQuestHud.classList.remove('is-main-story');
+    pinnedQuestCount.hidden = true;
     pinnedQuestHud.hidden = true;
   }
 
@@ -8369,14 +9082,28 @@ function updateHud(): void {
   const hideSkillPill = !bestNode || skillingUi.isFishingActive() || skillingUi.isWoodcuttingActive();
   btnSkillNearby.hidden = hideSkillPill;
   if (bestNode && !hideSkillPill) {
+    const fishToolStyle =
+      bestNode.kind === 'fishing_spot' ? FISHING_SPOT_TIERS[bestNode.tierId]?.requiredToolStyle : undefined;
+    const fishButtonLabel =
+      fishToolStyle === 'net'
+        ? 'Fish • Net'
+        : fishToolStyle === 'fly_rod'
+          ? 'Fish • Fly'
+          : fishToolStyle === 'spear'
+            ? 'Fish • Spear'
+            : fishToolStyle === 'harpoon'
+              ? 'Fish • Harpoon'
+              : 'Fish • Rod';
     setTextIfChanged(
       skillNearbyLabel,
       bestNode.kind === 'fishing_spot'
-        ? 'Fish'
+        ? fishButtonLabel
         : bestNode.kind === 'campfire'
           ? 'Cook'
           : bestNode.kind === 'anvil'
-            ? 'Smith'
+            ? bestNode.id.startsWith('smelter_') || bestNode.tierId?.startsWith('smelter_')
+              ? 'Smelt'
+              : 'Smith'
             : bestNode.kind === 'cauldron'
               ? 'Brew Elixirs'
               : bestNode.kind === 'rune_altar'
@@ -8464,6 +9191,12 @@ function updateHud(): void {
   if (hasNearbyLoot) {
     const canPickAny = nearbyLoot.some((l) => Boolean(l.gold) || (l.item && canFitItemInInventory(selfPlayer!, l.item)));
     btnLootNearby.classList.toggle('loot-pill-full', !canPickAny);
+    setTitleIfChanged(
+      btnLootNearby,
+      canPickAny
+        ? `Grab nearby loot (${formatKeyHint(customKeybinds.loot)})`
+        : `Open Bag — Inventory full (${selfPlayer.inventory.length}/${MAX_INVENTORY_SIZE})`
+    );
     const labelSpan = btnLootNearby.querySelector<HTMLSpanElement>('span:last-child');
     if (labelSpan) {
       setTextIfChanged(
@@ -8475,16 +9208,51 @@ function updateHud(): void {
     }
   }
 
-  const equippedBasic = getEquippedBasicAttack(selfPlayer);
-  if (autoAttackIcon.dataset.attackId !== equippedBasic.id) {
-    autoAttackIcon.dataset.attackId = equippedBasic.id;
-    const bVis = getBasicAttackVisual(equippedBasic.id);
-    autoAttackIcon.innerHTML = bVis.iconSvg || getClassBasicAttackIcon(selfPlayer.classId);
+  const equippedBasic = getEffectiveBasicAttack(selfPlayer);
+  const equippedMainSpell = getEffectiveMainSpell(selfPlayer);
+  const mainSlotKey = equippedMainSpell ? `spell:${equippedMainSpell.id}` : `basic:${equippedBasic.id}`;
+  if (autoAttackIcon.dataset.attackId !== mainSlotKey) {
+    autoAttackIcon.dataset.attackId = mainSlotKey;
     const atkLabelEl = btnAutoAttack.querySelector<HTMLElement>('.auto-attack-label');
-    if (atkLabelEl) {
-      atkLabelEl.textContent = bVis.short.toUpperCase();
+    if (equippedMainSpell) {
+      const spVis = getAbilityVisual(equippedMainSpell.id);
+      autoAttackIcon.innerHTML = spVis?.iconSvg ?? getClassBasicAttackIcon(selfPlayer.classId);
+      if (atkLabelEl) {
+        atkLabelEl.textContent = (spVis?.short ?? equippedMainSpell.name).toUpperCase();
+      }
+      const mpHint = equippedMainSpell.mpCost > 0 ? ` (${equippedMainSpell.mpCost} MP)` : ' (0 MP)';
+      btnAutoAttack.title = `Main Attack: ${equippedMainSpell.name}${mpHint} — Tap or Drag to aim (auto-weaves ${equippedBasic.name} while recharging)`;
+    } else {
+      const bVis = getBasicAttackVisual(equippedBasic.id);
+      autoAttackIcon.innerHTML = bVis.iconSvg || getClassBasicAttackIcon(selfPlayer.classId);
+      if (atkLabelEl) {
+        atkLabelEl.textContent = bVis.short.toUpperCase();
+      }
+      btnAutoAttack.title = `Main Attack: ${equippedBasic.name} — Tap or Drag to aim`;
     }
-    btnAutoAttack.title = `Main Attack: ${equippedBasic.name} — Tap or Drag to aim`;
+  }
+  btnAutoAttack.classList.toggle('has-custom-main', Boolean(equippedMainSpell));
+  const atkKeyEl = btnAutoAttack.querySelector<HTMLElement>('.auto-attack-key');
+  if (equippedMainSpell) {
+    const snapNow = currentSnapshot?.serverTime ?? Date.now();
+    const cdMs = Math.max(0, (selfPlayer.spellCooldowns[equippedMainSpell.id] ?? 0) - snapNow);
+    const lowMp = selfPlayer.mp < equippedMainSpell.mpCost;
+    const showFallbackBadge = lowMp || (!equippedMainSpell.isSpammable && cdMs > 180);
+    btnAutoAttack.classList.toggle('is-main-fallback', showFallbackBadge);
+    if (atkKeyEl) {
+      if (lowMp) {
+        setTextIfChanged(atkKeyEl, 'MP');
+      } else if (!equippedMainSpell.isSpammable && cdMs > 180) {
+        setTextIfChanged(atkKeyEl, cdMs >= 1000 ? `${(cdMs / 1000).toFixed(1)}s` : `${Math.ceil(cdMs / 100) / 10}s`);
+      } else {
+        setTextIfChanged(atkKeyEl, equippedMainSpell.mpCost > 0 ? `${equippedMainSpell.mpCost}MP` : 'SPC');
+      }
+    }
+  } else {
+    btnAutoAttack.classList.remove('is-main-fallback');
+    if (atkKeyEl) {
+      setTextIfChanged(atkKeyEl, 'SPC');
+    }
   }
   btnAutoAttack.classList.toggle('is-attacking', Boolean(selfPlayer.targetId && selfPlayer.isAttacking));
   btnAutoAttack.classList.toggle('has-target', Boolean(renderer.getFacingCandidate()));
@@ -9035,9 +9803,131 @@ function updateHud(): void {
   );
 
   const now = currentSnapshot?.serverTime ?? Date.now();
+  const activeSelf = selfPlayer;
+
+  const createRadialSlotButton = (opts: {
+    entryId: string;
+    className: string;
+    keyHint: string;
+    slotDataAttr: [string, string];
+    emptyTitle: string;
+    emptyLabel: string;
+    onEmptyTap: () => void;
+    flashPop?: boolean;
+  }): RadialSlotRef => {
+    const { entryId, className, keyHint, slotDataAttr, emptyTitle, emptyLabel, onEmptyTap, flashPop } = opts;
+    const vis = getAbilityVisual(entryId);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = className;
+    btn.setAttribute(slotDataAttr[0], slotDataAttr[1]);
+    if (flashPop) {
+      flashButtonUse(btn, 280);
+    }
+
+    let costBadge: HTMLSpanElement | null = null;
+    const cd = document.createElement('span');
+    cd.className = 'slot-cd-overlay';
+    cd.hidden = true;
+
+    if (vis) {
+      btn.style.background = `radial-gradient(circle at 30% 25%, ${vis.bg2} 0%, ${vis.bg} 82%)`;
+      btn.style.borderColor = vis.rim;
+      btn.style.color = vis.fg;
+      btn.style.boxShadow = `0 6px 16px rgba(0, 0, 0, 0.58), 0 0 12px ${vis.rim}44, inset 0 2px 3px rgba(255, 255, 255, 0.28)`;
+
+      const sp = SPELLS[entryId];
+      if (vis.isPotion && vis.itemId) {
+        const qty = getConsumableQuantity(activeSelf, vis.itemId);
+        btn.title = `${vis.name} (×${qty})`;
+        btn.innerHTML = `
+          <span class="radial-key-hint">${keyHint}</span>
+          <span class="radial-ability-icon">${vis.iconSvg}</span>
+          <span class="radial-ability-name">${vis.short}</span>
+        `;
+        costBadge = document.createElement('span');
+        costBadge.className = 'radial-cost-badge potion-qty';
+        costBadge.textContent = `×${qty}`;
+        btn.appendChild(costBadge);
+        btn.appendChild(cd);
+        onInstantTap(btn, () => {
+          flashButtonUse(btn);
+          triggerActionEntry(entryId);
+        });
+      } else if (sp && isAimableSpell(sp)) {
+        btn.classList.add('aimable-ability');
+        if (isAimableMovementSpell(sp)) {
+          btn.classList.add('aimable-movement');
+        }
+        btn.dataset.spellId = sp.id;
+        btn.style.setProperty('--spell-bg', vis.bg);
+        btn.style.setProperty('--spell-bg2', vis.bg2);
+        btn.style.setProperty('--spell-rim', vis.rim);
+        btn.title = isAimableMovementSpell(sp)
+          ? `${sp.name} (${sp.mpCost} MP) — Tap for quick dodge, or hold & drag to control direction & distance`
+          : `${sp.name} (${sp.mpCost} MP) — Tap or hold & drag to aim, release to fire`;
+        btn.innerHTML = `
+          <span class="ability-stick-ring" aria-hidden="true"></span>
+          <span class="ability-cancel-tag" aria-hidden="true">CANCEL</span>
+          <span class="radial-key-hint">${keyHint}</span>
+          <span class="ability-stick-knob" aria-hidden="true">
+            <span class="radial-ability-icon">${vis.iconSvg}</span>
+            <span class="radial-ability-name">${vis.short}</span>
+          </span>
+        `;
+        const knob = btn.querySelector<HTMLSpanElement>('.ability-stick-knob')!;
+        costBadge = document.createElement('span');
+        costBadge.className = 'radial-cost-badge';
+        costBadge.textContent = `${sp.mpCost}mp`;
+        btn.appendChild(costBadge);
+        btn.appendChild(cd);
+
+        btn.addEventListener('pointerdown', (ev) => startAbilityAim(ev, sp.id, btn, knob));
+        btn.addEventListener('lostpointercapture', (ev) => {
+          if (activeAbilityAim && ev.pointerId === activeAbilityAim.pointerId) {
+            cancelActiveAbilityAim();
+          }
+        });
+      } else if (sp) {
+        btn.dataset.spellId = sp.id;
+        btn.title = `${sp.name} (${sp.mpCost} MP)`;
+        btn.innerHTML = `
+          <span class="radial-key-hint">${keyHint}</span>
+          <span class="radial-ability-icon">${vis.iconSvg}</span>
+          <span class="radial-ability-name">${vis.short}</span>
+        `;
+        costBadge = document.createElement('span');
+        costBadge.className = 'radial-cost-badge';
+        costBadge.textContent = `${sp.mpCost}mp`;
+        btn.appendChild(costBadge);
+        btn.appendChild(cd);
+        onInstantTap(btn, () => {
+          flashButtonUse(btn);
+          triggerActionEntry(entryId);
+        });
+      }
+    } else {
+      btn.classList.add('radial-empty');
+      btn.title = emptyTitle;
+      btn.innerHTML = `
+        <span class="radial-key-hint">${keyHint}</span>
+        <span class="radial-ability-icon">${SVG_ICONS.plus}</span>
+        <span class="radial-ability-name">${emptyLabel}</span>
+      `;
+      btn.appendChild(cd);
+      onInstantTap(btn, onEmptyTap);
+    }
+
+    const initRemMs =
+      entryId && !entryId.startsWith('item:') ? Math.max(0, (activeSelf.spellCooldowns[entryId] ?? 0) - now) : 0;
+    return { entryId, btn, cd, costBadge, wasOnCooldown: initRemMs > 0 };
+  };
+
   const spellSig = `${activeBarIdx}|${activeBar.join(',')}`;
   if (spellSig !== lastSpellBarSig) {
-    cancelActiveAbilityAim();
+    if (activeAbilityAim && spellSlotsContainer.contains(activeAbilityAim.btn)) {
+      cancelActiveAbilityAim();
+    }
     const didBarChange = lastRenderedBarIdx !== -1 && lastRenderedBarIdx !== activeBarIdx;
     lastSpellBarSig = spellSig;
     lastRenderedBarIdx = activeBarIdx;
@@ -9046,154 +9936,106 @@ function updateHud(): void {
 
     for (let idx = 0; idx < 3; idx++) {
       const entryId = activeBar[idx] ?? '';
-      const vis = getAbilityVisual(entryId);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `radial-ability-btn radial-slot-${idx}${didBarChange ? ' bar-swap-pop' : ''}`;
-      btn.dataset.slotIndex = String(idx);
-      if (didBarChange) {
-        flashButtonUse(btn, 280);
-      }
-
-      let costBadge: HTMLSpanElement | null = null;
-      const cd = document.createElement('span');
-      cd.className = 'slot-cd-overlay';
-      cd.hidden = true;
-
-      if (vis) {
-        btn.style.background = `radial-gradient(circle at 30% 25%, ${vis.bg2} 0%, ${vis.bg} 82%)`;
-        btn.style.borderColor = vis.rim;
-        btn.style.color = vis.fg;
-        btn.style.boxShadow = `0 6px 16px rgba(0, 0, 0, 0.58), 0 0 12px ${vis.rim}44, inset 0 2px 3px rgba(255, 255, 255, 0.28)`;
-
-        const sp = SPELLS[entryId];
-        if (vis.isPotion && vis.itemId) {
-          const qty = getConsumableQuantity(selfPlayer, vis.itemId);
-          btn.title = `${vis.name} (×${qty})`;
-          btn.innerHTML = `
-            <span class="radial-key-hint">${idx + 1}</span>
-            <span class="radial-ability-icon">${vis.iconSvg}</span>
-            <span class="radial-ability-name">${vis.short}</span>
-          `;
-          costBadge = document.createElement('span');
-          costBadge.className = 'radial-cost-badge potion-qty';
-          costBadge.textContent = `×${qty}`;
-          btn.appendChild(costBadge);
-          btn.appendChild(cd);
-          onInstantTap(btn, () => {
-            flashButtonUse(btn);
-            triggerActionEntry(entryId);
-          });
-        } else if (sp && isAimableSpell(sp)) {
-          btn.classList.add('aimable-ability');
-          btn.dataset.spellId = sp.id;
-          btn.style.setProperty('--spell-bg', vis.bg);
-          btn.style.setProperty('--spell-bg2', vis.bg2);
-          btn.style.setProperty('--spell-rim', vis.rim);
-          btn.title = `${sp.name} (${sp.mpCost} MP) — Tap or hold & drag to aim, release to fire`;
-          btn.innerHTML = `
-            <span class="ability-stick-ring" aria-hidden="true"></span>
-            <span class="ability-cancel-tag" aria-hidden="true">CANCEL</span>
-            <span class="radial-key-hint">${idx + 1}</span>
-            <span class="ability-stick-knob" aria-hidden="true">
-              <span class="radial-ability-icon">${vis.iconSvg}</span>
-              <span class="radial-ability-name">${vis.short}</span>
-            </span>
-          `;
-          const knob = btn.querySelector<HTMLSpanElement>('.ability-stick-knob')!;
-          costBadge = document.createElement('span');
-          costBadge.className = 'radial-cost-badge';
-          costBadge.textContent = `${sp.mpCost}mp`;
-          btn.appendChild(costBadge);
-          btn.appendChild(cd);
-
-          btn.addEventListener('pointerdown', (ev) => startAbilityAim(ev, sp.id, btn, knob));
-          btn.addEventListener('lostpointercapture', (ev) => {
-            if (activeAbilityAim && ev.pointerId === activeAbilityAim.pointerId) {
-              cancelActiveAbilityAim();
-            }
-          });
-        } else if (sp) {
-          btn.dataset.spellId = sp.id;
-          btn.title = `${sp.name} (${sp.mpCost} MP)`;
-          btn.innerHTML = `
-            <span class="radial-key-hint">${idx + 1}</span>
-            <span class="radial-ability-icon">${vis.iconSvg}</span>
-            <span class="radial-ability-name">${vis.short}</span>
-          `;
-          costBadge = document.createElement('span');
-          costBadge.className = 'radial-cost-badge';
-          costBadge.textContent = `${sp.mpCost}mp`;
-          btn.appendChild(costBadge);
-          btn.appendChild(cd);
-          onInstantTap(btn, () => {
-            flashButtonUse(btn);
-            triggerActionEntry(entryId);
-          });
-        }
-      } else {
-        btn.classList.add('radial-empty');
-        btn.title = `Action Bar ${activeBarIdx + 1} · Slot ${idx + 1} (Tap to Bind)`;
-        btn.innerHTML = `
-          <span class="radial-key-hint">${idx + 1}</span>
-          <span class="radial-ability-icon">${SVG_ICONS.plus}</span>
-          <span class="radial-ability-name">Bind</span>
-        `;
-        btn.appendChild(cd);
-        const capturedBar = activeBarIdx;
-        const capturedSlot = idx;
-        onInstantTap(btn, () => {
+      const capturedBar = activeBarIdx;
+      const capturedSlot = idx;
+      const ref = createRadialSlotButton({
+        entryId,
+        className: `radial-ability-btn radial-slot-${idx}${didBarChange ? ' bar-swap-pop' : ''}`,
+        keyHint: String(idx + 1),
+        slotDataAttr: ['data-slot-index', String(idx)],
+        emptyTitle: `Action Bar ${activeBarIdx + 1} · Slot ${idx + 1} (Tap to Bind)`,
+        emptyLabel: 'Bind',
+        flashPop: didBarChange,
+        onEmptyTap: () => {
           hapticTap(false);
+          selectedMovementSlotIdx = null;
           selectedActionBarIdx = capturedBar;
           selectedActionSlotIdx = capturedSlot;
           openGameModal('spells');
-        });
-      }
+        }
+      });
+      spellSlotsContainer.appendChild(ref.btn);
+      spellSlotRefs.push(ref);
+    }
+  }
 
-      spellSlotsContainer.appendChild(btn);
-      const initRemMs = entryId && !entryId.startsWith('item:') ? Math.max(0, (selfPlayer.spellCooldowns[entryId] ?? 0) - now) : 0;
-      spellSlotRefs.push({ entryId, btn, cd, costBadge, wasOnCooldown: initRemMs > 0 });
+  // Dedicated Right-Side Movement Slots (movement abilities only, rock-steady across Action Bar swaps!)
+  const movementSlots = getPlayerMovementSlots(activeSelf);
+  const movementSig = movementSlots.join(',');
+  if (movementSig !== lastMovementSlotsSig) {
+    if (activeAbilityAim && movementSlotsContainer.contains(activeAbilityAim.btn)) {
+      cancelActiveAbilityAim();
+    }
+    lastMovementSlotsSig = movementSig;
+    movementSlotRefs.length = 0;
+    movementSlotsContainer.innerHTML = '';
+
+    for (let mIdx = 0; mIdx < 2; mIdx++) {
+      const entryId = movementSlots[mIdx] ?? '';
+      const capturedMoveIdx = mIdx;
+      const ref = createRadialSlotButton({
+        entryId,
+        className: `radial-ability-btn movement-slot-btn movement-slot-${mIdx}`,
+        keyHint: mIdx === 0 ? 'SHF' : '5',
+        slotDataAttr: ['data-movement-slot', String(mIdx)],
+        emptyTitle: `Movement Slot ${mIdx + 1} — Movement abilities only (Tap to Bind)`,
+        emptyLabel: 'Move',
+        onEmptyTap: () => {
+          hapticTap(false);
+          selectedMovementSlotIdx = capturedMoveIdx;
+          openGameModal('spells');
+        }
+      });
+      movementSlotsContainer.appendChild(ref.btn);
+      movementSlotRefs.push(ref);
     }
   }
 
   const targetedInterruptible = Boolean(
     targeted?.telegraph?.interruptible && targeted.telegraph.triggersAt > now
   );
-  for (const ref of spellSlotRefs) {
-    if (!ref.entryId) continue;
-    if (ref.entryId.startsWith('item:')) {
-      const itemId = ref.entryId.slice(5);
-      const qty = getConsumableQuantity(selfPlayer, itemId);
-      if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
-      ref.btn.classList.toggle('on-cooldown', qty <= 0);
-      ref.btn.classList.remove('is-oom', 'is-interrupt-ready');
-      ref.cd.hidden = true;
-      continue;
-    }
-    const sp = SPELLS[ref.entryId];
-    const readyAt = selfPlayer.spellCooldowns[ref.entryId] ?? 0;
-    const remMs = Math.max(0, readyAt - now);
-    const onCd = remMs > 0;
-    const isOom = !onCd && Boolean(sp && selfPlayer.mp < sp.mpCost);
-    ref.btn.classList.toggle('on-cooldown', onCd);
-    ref.btn.classList.toggle('is-oom', isOom);
-    ref.btn.classList.toggle(
-      'is-interrupt-ready',
-      targetedInterruptible && !onCd && !isOom && INTERRUPT_SPELL_IDS.has(ref.entryId)
-    );
-    if (onCd) {
-      ref.cd.hidden = false;
-      ref.cd.textContent = (remMs / 1000).toFixed(1);
-    } else {
-      ref.cd.hidden = true;
-      if (ref.wasOnCooldown) {
-        ref.btn.classList.remove('cd-ready-flash');
-        void ref.btn.offsetWidth;
-        ref.btn.classList.add('cd-ready-flash');
+  const updateSlotRefs = (refs: RadialSlotRef[]) => {
+    for (const ref of refs) {
+      if (!ref.entryId) continue;
+      if (ref.entryId.startsWith('item:')) {
+        const itemId = ref.entryId.slice(5);
+        const qty = getConsumableQuantity(activeSelf, itemId);
+        if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
+        ref.btn.classList.toggle('on-cooldown', qty <= 0);
+        ref.btn.classList.remove('is-oom', 'is-interrupt-ready', 'needs-weapon');
+        ref.cd.hidden = true;
+        continue;
       }
+      const sp = SPELLS[ref.entryId];
+      const readyAt = activeSelf.spellCooldowns[ref.entryId] ?? 0;
+      const remMs = Math.max(0, readyAt - now);
+      const onCd = remMs > 0;
+      const wpnOk = sp ? checkSpellWeaponRequirement(activeSelf, sp).ok : true;
+      const needsWeapon = !wpnOk;
+      const isOom = !onCd && !needsWeapon && Boolean(sp && activeSelf.mp < sp.mpCost);
+      ref.btn.classList.toggle('on-cooldown', onCd);
+      ref.btn.classList.toggle('needs-weapon', needsWeapon);
+      ref.btn.classList.toggle('is-oom', isOom);
+      ref.btn.classList.toggle(
+        'is-interrupt-ready',
+        targetedInterruptible && !onCd && !needsWeapon && !isOom && INTERRUPT_SPELL_IDS.has(ref.entryId)
+      );
+      if (onCd) {
+        ref.cd.hidden = false;
+        ref.cd.textContent = (remMs / 1000).toFixed(1);
+      } else {
+        ref.cd.hidden = true;
+        if (ref.wasOnCooldown) {
+          ref.btn.classList.remove('cd-ready-flash');
+          void ref.btn.offsetWidth;
+          ref.btn.classList.add('cd-ready-flash');
+        }
+      }
+      ref.wasOnCooldown = onCd;
     }
-    ref.wasOnCooldown = onCd;
-  }
+  };
+  updateSlotRefs(spellSlotRefs);
+  updateSlotRefs(movementSlotRefs);
 }
 
 const MAX_VISIBLE_TOASTS = 2;
@@ -9245,8 +10087,195 @@ function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'
   );
 }
 
-// Register lightweight offline app-shell Service Worker in production PWA builds
-if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+// === Slice 1: In-Game Classic vs. New Combat Feel Toggle & Live Tuner ===
+const COMBAT_FEEL_STORAGE_KEY = 'lutik_combat_feel_v1';
+
+function loadSavedCombatFeel(): CombatFeelTuning {
+  try {
+    const raw = localStorage.getItem(COMBAT_FEEL_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<CombatFeelTuning>;
+      return normalizeCombatFeelTuning(parsed, DEFAULT_WEIGHTY_COMBAT_FEEL);
+    }
+  } catch {
+    // ignore storage errors in restricted webviews
+  }
+  return { ...DEFAULT_WEIGHTY_COMBAT_FEEL };
+}
+
+let combatFeelTuning: CombatFeelTuning = loadSavedCombatFeel();
+
+const btnCombatFeel = document.getElementById('btn-combat-feel') as HTMLButtonElement | null;
+const hudFeelLabel = document.getElementById('hud-feel-label');
+const combatFeelPopover = document.getElementById('combat-feel-popover');
+const btnCombatFeelClose = document.getElementById('btn-combat-feel-close') as HTMLButtonElement | null;
+const btnFeelModeWeighty = document.getElementById('btn-feel-mode-weighty') as HTMLButtonElement | null;
+const btnFeelModeClassic = document.getElementById('btn-feel-mode-classic') as HTMLButtonElement | null;
+const combatFeelSliders = document.getElementById('combat-feel-sliders');
+const feelKnightVal = document.getElementById('feel-knight-val');
+const feelBowmanVal = document.getElementById('feel-bowman-val');
+const feelBowmanSlider = document.getElementById('feel-bowman-slider') as HTMLInputElement | null;
+const feelMageVal = document.getElementById('feel-mage-val');
+const feelMageSlider = document.getElementById('feel-mage-slider') as HTMLInputElement | null;
+const feelDodgeCancel = document.getElementById('feel-dodge-cancel') as HTMLInputElement | null;
+const btnFeelReset = document.getElementById('btn-feel-reset') as HTMLButtonElement | null;
+const knightPresetButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('[data-knight-preset]')
+);
+
+function getActiveKnightPreset(t: CombatFeelTuning): 'stop' | 'step' | 'slow' | 'free' {
+  if (t.knightMoveMult >= 0.9) return 'free';
+  if (t.knightMoveMult >= 0.18) return 'slow';
+  return t.knightStepIn ? 'step' : 'stop';
+}
+
+function renderCombatFeelUi(): void {
+  const isWeighty = combatFeelTuning.mode === 'weighty';
+  if (btnCombatFeel) {
+    btnCombatFeel.classList.toggle('is-weighty', isWeighty);
+  }
+  if (hudFeelLabel) {
+    hudFeelLabel.textContent = isWeighty ? 'New Feel' : 'Classic';
+  }
+  if (btnFeelModeWeighty) btnFeelModeWeighty.classList.toggle('active', isWeighty);
+  if (btnFeelModeClassic) btnFeelModeClassic.classList.toggle('active', !isWeighty);
+  if (combatFeelSliders) combatFeelSliders.classList.toggle('is-disabled', !isWeighty);
+
+  const preset = getActiveKnightPreset(combatFeelTuning);
+  for (const btn of knightPresetButtons) {
+    btn.classList.toggle('active', btn.dataset.knightPreset === preset);
+  }
+  if (feelKnightVal) {
+    feelKnightVal.textContent =
+      preset === 'stop'
+        ? 'Full Stop (0%)'
+        : preset === 'step'
+          ? 'Stop + Step-In'
+          : preset === 'slow'
+            ? 'Slow Walk (25%)'
+            : 'Free Move (100%)';
+  }
+  const bowPct = Math.round(combatFeelTuning.bowmanMoveMult * 100);
+  if (feelBowmanVal) feelBowmanVal.textContent = `${bowPct}%`;
+  if (feelBowmanSlider) feelBowmanSlider.value = String(bowPct);
+
+  const magePct = Math.round(combatFeelTuning.mageMoveMult * 100);
+  if (feelMageVal) feelMageVal.textContent = `${magePct}%`;
+  if (feelMageSlider) feelMageSlider.value = String(magePct);
+
+  if (feelDodgeCancel) feelDodgeCancel.checked = combatFeelTuning.dodgeCancelsAction;
+}
+
+function saveCombatFeel(): void {
+  try {
+    localStorage.setItem(COMBAT_FEEL_STORAGE_KEY, JSON.stringify(combatFeelTuning));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function syncCombatFeelToServer(): void {
+  if (selfPlayer) {
+    selfPlayer.combatFeel = { ...combatFeelTuning };
+  }
+  if (renderer.self) {
+    renderer.self.combatFeel = { ...combatFeelTuning };
+  }
+  network.send({ type: 'set_combat_feel', tuning: { ...combatFeelTuning } });
+}
+
+function applyCombatFeelUpdate(patch: Partial<CombatFeelTuning>, announce?: string): void {
+  combatFeelTuning = normalizeCombatFeelTuning(patch, combatFeelTuning);
+  saveCombatFeel();
+  renderCombatFeelUi();
+  syncCombatFeelToServer();
+  if (announce) {
+    showToast(announce, 'info');
+  }
+}
+
+function setCombatFeelPopoverOpen(open: boolean): void {
+  if (!combatFeelPopover || !btnCombatFeel) return;
+  combatFeelPopover.hidden = !open;
+  btnCombatFeel.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+if (btnCombatFeel && combatFeelPopover) {
+  renderCombatFeelUi();
+
+  btnCombatFeel.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setCombatFeelPopoverOpen(combatFeelPopover.hidden);
+  });
+
+  btnCombatFeelClose?.addEventListener('click', () => {
+    setCombatFeelPopoverOpen(false);
+  });
+
+  btnFeelModeWeighty?.addEventListener('click', () => {
+    applyCombatFeelUpdate(
+      { mode: 'weighty' },
+      'New Combat Feel active — weighty swings, 3-hit combos & ability animations!'
+    );
+  });
+
+  btnFeelModeClassic?.addEventListener('click', () => {
+    applyCombatFeelUpdate(
+      { mode: 'classic' },
+      'Classic Lutik Combat active — original free-glide movement restored.'
+    );
+  });
+
+  for (const btn of knightPresetButtons) {
+    btn.addEventListener('click', () => {
+      const preset = btn.dataset.knightPreset;
+      if (preset === 'stop') {
+        applyCombatFeelUpdate({ mode: 'weighty', knightMoveMult: 0, knightStepIn: false });
+      } else if (preset === 'step') {
+        applyCombatFeelUpdate({ mode: 'weighty', knightMoveMult: 0, knightStepIn: true });
+      } else if (preset === 'slow') {
+        applyCombatFeelUpdate({ mode: 'weighty', knightMoveMult: 0.25, knightStepIn: false });
+      } else if (preset === 'free') {
+        applyCombatFeelUpdate({ mode: 'weighty', knightMoveMult: 1, knightStepIn: false });
+      }
+    });
+  }
+
+  feelBowmanSlider?.addEventListener('input', () => {
+    const pct = Number(feelBowmanSlider.value) / 100;
+    applyCombatFeelUpdate({ mode: 'weighty', bowmanMoveMult: pct });
+  });
+
+  feelMageSlider?.addEventListener('input', () => {
+    const pct = Number(feelMageSlider.value) / 100;
+    applyCombatFeelUpdate({ mode: 'weighty', mageMoveMult: pct });
+  });
+
+  feelDodgeCancel?.addEventListener('change', () => {
+    applyCombatFeelUpdate({ dodgeCancelsAction: Boolean(feelDodgeCancel.checked) });
+  });
+
+  btnFeelReset?.addEventListener('click', () => {
+    applyCombatFeelUpdate({ ...DEFAULT_WEIGHTY_COMBAT_FEEL }, 'Combat Feel reset to Slice 1 defaults.');
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (combatFeelPopover.hidden) return;
+    const target = e.target as Node | null;
+    if (target && !combatFeelPopover.contains(target) && !btnCombatFeel.contains(target)) {
+      setCombatFeelPopoverOpen(false);
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !combatFeelPopover.hidden) {
+      setCombatFeelPopoverOpen(false);
+    }
+  });
+}
+
+// Register lightweight offline app-shell Service Worker in production PWA builds (skip in playtest sandbox so phone updates appear immediately)
+if (import.meta.env.PROD && !IS_LOCAL_PLAYTEST_MODE && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {
       // ignore service worker registration errors in embedded webviews

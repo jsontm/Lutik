@@ -23,7 +23,7 @@ import {
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL
 } from './skillTree.js';
-import { getEquippedBasicAttack } from './spells.js';
+import { getEffectiveBasicAttack, getEquippedWeaponArchetype } from './spells.js';
 import type {
   ClassId,
   CoreStatAllocation,
@@ -32,11 +32,18 @@ import type {
   ItemTemplate,
   PlayerState,
   SkillProgress,
-  SubClassId
+  SubClassId,
+  WeaponArchetype
 } from './types.js';
 
 export interface DerivedCombatStats {
   maxHp: number;
+  hpBreakdown: {
+    base: number;
+    gear: number;
+    stats: number;
+    skills: number;
+  };
   maxMp: number;
   attackPower: number;
   magicPower: number;
@@ -47,6 +54,8 @@ export interface DerivedCombatStats {
   attackCooldownMs: number;
   attackRange: number;
   isHoldingSkillingTool: boolean;
+  isUnarmed: boolean;
+  weaponArchetype: WeaponArchetype;
   cooldownMultiplier: number; // e.g. 0.85 = 15% CDR
   shieldPowerPct: number;
   healPowerPct: number;
@@ -62,7 +71,11 @@ export interface DerivedCombatStats {
   defenseSkillLevel: number;
 }
 
+export const MAX_CHARACTER_LEVEL = 200;
+export const MAX_SKILL_LEVEL = 200;
+
 export function xpForNextLevel(level: number): number {
+  if (level >= MAX_CHARACTER_LEVEL) return 0;
   if (level <= 10) {
     return Math.round(220 * Math.pow(level, 1.62) + 80 * level);
   }
@@ -72,7 +85,13 @@ export function xpForNextLevel(level: number): number {
 }
 
 export function skillXpForNext(skillLevel: number): number {
-  return Math.round(35 * Math.pow(skillLevel, 1.38) + 20);
+  if (skillLevel >= MAX_SKILL_LEVEL) return 0;
+  if (skillLevel <= 20) {
+    return Math.round(35 * Math.pow(skillLevel, 1.38) + 20);
+  }
+  const lv20Base = Math.round(35 * Math.pow(20, 1.38) + 20);
+  const over = skillLevel - 20;
+  return Math.round(lv20Base + over * 260 + Math.pow(over, 1.52) * 32);
 }
 
 export function createInitialSkill(): SkillProgress {
@@ -99,7 +118,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   let bonusMp = setBonus.stats.maxMp ?? 0;
   let bonusCrit = (setBonus.stats.critChance ?? 0) + guildBonus.critFlat;
   let bonusSpeed = setBonus.stats.speed ?? 0;
-  let damageReductionPct = 0;
+  let damageReductionPct = setBonus.damageReductionPct;
 
   for (const item of Object.values(player.equipment)) {
     if (!item) continue;
@@ -174,22 +193,40 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const critChance = Math.min(65, Math.max(2, Math.round(effectiveCrit)));
   const totalSpeedBonus = bonusSpeed + apSpeed + talents.speedFlat;
   const speedFactor = Math.max(0.55, 1 - totalSpeedBonus * 0.008) * (isBeginner ? 1.08 : 1);
-  const attackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
   const heldTool = getEquippedSkillingTool(player);
   const isHoldingSkillingTool = Boolean(heldTool);
-  const equippedBasic = getEquippedBasicAttack(player);
-  const baseRange = equippedBasic.range;
+  const weaponArchetype = getEquippedWeaponArchetype(player);
+  const isUnarmed = weaponArchetype === 'unarmed';
+  const baseAttackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
+  const attackCooldownMs = isUnarmed
+    ? Math.max(360, Math.round(baseAttackCooldownMs * 0.84))
+    : baseAttackCooldownMs;
+  const effectiveBasic = getEffectiveBasicAttack(player);
+  const baseRange = effectiveBasic.range;
   const attackRange = isHoldingSkillingTool
     ? 1.55
-    : Number((baseRange + talents.attackRangeBonus).toFixed(2));
+    : isUnarmed
+      ? 1.45
+      : Number((baseRange + talents.attackRangeBonus).toFixed(2));
   const rawCritDmg = 1.5 + (talents.critDamageBonus + setBonus.critDamageBonus) * 0.7 + (hasFrostpeakDiary ? 0.08 : 0);
   const critDamageMultiplier = Number(Math.min(2.15, rawCritDmg).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
 
-    const petPerk = getActivePetPerk(player);
+  const hpGear = Math.round(bonusHp);
+  const hpStats = Math.round(apHp);
+  const hpSkills = Math.round(talents.maxHpFlat);
+  const hpBase = Math.max(1, maxHp - hpGear - hpStats - hpSkills);
+
+  const petPerk = getActivePetPerk(player);
   return {
     maxHp,
+    hpBreakdown: {
+      base: hpBase,
+      gear: hpGear,
+      stats: hpStats,
+      skills: hpSkills
+    },
     maxMp,
     attackPower,
     magicPower,
@@ -200,12 +237,14 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     attackCooldownMs,
     attackRange,
     isHoldingSkillingTool,
+    isUnarmed,
+    weaponArchetype,
     cooldownMultiplier,
     shieldPowerPct: talents.shieldPowerPct + setBonus.shieldPowerPct,
-    healPowerPct: talents.healPowerPct,
-    aoeRadiusBonus: talents.aoeRadiusBonus,
-    lifeLeechOnCrit: talents.lifeLeechOnCrit,
-    passiveHpRegen: apRegen + talents.passiveHpRegen,
+    healPowerPct: Number((talents.healPowerPct + setBonus.healPowerPct).toFixed(2)),
+    aoeRadiusBonus: Number((talents.aoeRadiusBonus + setBonus.aoeRadiusBonus).toFixed(2)),
+    lifeLeechOnCrit: Math.min(0.35, Number((talents.lifeLeechOnCrit + setBonus.lifeLeechOnCrit).toFixed(3))),
+    passiveHpRegen: apRegen + talents.passiveHpRegen + setBonus.passiveHpRegen,
     moveSpeedBonus: talents.moveSpeedBonus + setBonus.moveSpeedBonus + (petPerk?.moveSpeedBonus ?? 0),
     gatherXpMultiplier: Number((1 + setBonus.gatherXpBonus + guildBonus.gatherXpBonus).toFixed(2)),
     doubleGatherChance: setBonus.doubleGatherChance,
@@ -218,7 +257,12 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
 
 export function getPlayerMoveSpeedMultiplier(
   player: Pick<PlayerState, 'buffs'> &
-    Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass' | 'equipment' | 'activeMountId' | 'activePetId'>>,
+    Partial<
+      Pick<
+        PlayerState,
+        'classId' | 'skillRanks' | 'subClass' | 'equipment' | 'activeMountId' | 'activePetId' | 'combatFeel' | 'combatAction'
+      >
+    >,
   nowMs = Date.now()
 ): number {
   let bonus = 0;
@@ -248,7 +292,12 @@ export function getPlayerMoveSpeedMultiplier(
       bonus += mount.speedBonus;
     }
   }
-  return 1 + Math.min(0.75, Math.max(-0.45, bonus));
+  const baseMult = 1 + Math.min(0.9, Math.max(-0.45, bonus));
+  if (player.combatFeel?.mode === 'weighty' && player.combatAction && nowMs < player.combatAction.endsAt) {
+    const actionMult = Math.max(0, Math.min(1, player.combatAction.moveSpeedMult));
+    return baseMult * actionMult;
+  }
+  return baseMult;
 }
 
 export function getPlayerXpMultiplier(
@@ -369,27 +418,49 @@ export function rollMonsterDamage(
 }
 
 export function grantSkillXp(skill: SkillProgress, amount: number): boolean {
+  if (skill.level >= MAX_SKILL_LEVEL) {
+    skill.level = MAX_SKILL_LEVEL;
+    skill.xp = 0;
+    skill.xpToNext = 0;
+    return false;
+  }
   let leveledUp = false;
   skill.xp += amount;
-  while (skill.xp >= skill.xpToNext) {
+  while (skill.level < MAX_SKILL_LEVEL && skill.xp >= skill.xpToNext && skill.xpToNext > 0) {
     skill.xp -= skill.xpToNext;
     skill.level += 1;
     skill.xpToNext = skillXpForNext(skill.level);
     leveledUp = true;
   }
+  if (skill.level >= MAX_SKILL_LEVEL) {
+    skill.level = MAX_SKILL_LEVEL;
+    skill.xp = 0;
+    skill.xpToNext = 0;
+  }
   return leveledUp;
 }
 
 export function grantCharacterXp(player: PlayerState, amount: number): { leveledUp: boolean; levelsGained: number } {
+  if (player.level >= MAX_CHARACTER_LEVEL) {
+    player.level = MAX_CHARACTER_LEVEL;
+    player.xp = 0;
+    player.xpToNext = 0;
+    return { leveledUp: false, levelsGained: 0 };
+  }
   let levelsGained = 0;
   player.xp += amount;
-  while (player.xp >= player.xpToNext) {
+  while (player.level < MAX_CHARACTER_LEVEL && player.xp >= player.xpToNext && player.xpToNext > 0) {
     player.xp -= player.xpToNext;
     player.level += 1;
     player.xpToNext = xpForNextLevel(player.level);
     player.unspentAp = (player.unspentAp ?? 0) + AP_PER_LEVEL;
     player.unspentSp = (player.unspentSp ?? 0) + SP_PER_LEVEL;
     levelsGained += 1;
+  }
+  if (player.level >= MAX_CHARACTER_LEVEL) {
+    player.level = MAX_CHARACTER_LEVEL;
+    player.xp = 0;
+    player.xpToNext = 0;
   }
   if (levelsGained > 0) {
     const derived = computePlayerStats(player);

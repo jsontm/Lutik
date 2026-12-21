@@ -187,7 +187,13 @@ import {
   type UpgradeResult,
   type WorldBossStatus
 } from '@lutik/shared';
-import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
+import {
+  CHARACTER_SPRITE_BODY_SIZE,
+  CHARACTER_SPRITE_PAD,
+  equipmentMapToAppearance,
+  getFullCharacterSprite,
+  type CharacterPose
+} from '../characterSprites';
 import { getItemSpriteDataUrl } from '../itemSprites';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from '../mountSprites';
 import { getPetSpriteDataUrl } from '../petSprites';
@@ -315,7 +321,7 @@ export type ModalId =
   | 'merchant'
   | 'settings';
 
-export type QuestFilterMode = 'all' | QuestStatus;
+export type QuestFilterMode = 'all' | 'main' | 'side' | QuestStatus;
 export type AbilitiesTabMode = 'bars' | 'tree';
 export type SkillsTabMode = 'skills' | 'collection' | 'diaries' | 'hiscores';
 export type PetsTabMode = 'pets' | 'mounts';
@@ -436,6 +442,7 @@ export interface ModalContext {
   selectedForgeItemId: string | null;
   selectedActionBarIdx: number;
   selectedActionSlotIdx: number;
+  selectedMovementSlotIdx?: number | null;
   selectedQuestId: string | null;
   questsTab: 'quests' | 'bounties';
   questFilter: QuestFilterMode;
@@ -453,7 +460,11 @@ export interface ModalContext {
   lastUpgradeResult: UpgradeResult | null;
   lastScrollResult: ScrollResult | null;
   cookingCampfireName: string;
+  cookingStationTier: 1 | 2 | 3 | 4;
   smithingAnvilName: string;
+  smithingStationRole: 'smelter' | 'anvil' | 'foundry';
+  smithingStationTier: 1 | 2 | 3;
+  smithingStationNodeId: string;
   herbloreCauldronName: string;
   runecraftingAltarName: string;
   showMinimap: boolean;
@@ -476,13 +487,14 @@ export interface ModalContext {
   showCombatMeter: boolean;
   tapGroundToWalk: boolean;
   actionBarNames: string[];
-  characterSubTab: 'gear' | 'style';
+  characterSubTab: 'gear' | 'belt' | 'style';
   canAssignSlayerTask: boolean;
   getNpcSpriteUrl: (spriteKey: string) => string | null;
   getMonsterIconUrl: (spriteKey: string) => string;
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
+  onSelectMovementSlot?: (slotIdx: number | null) => void;
   onRenameActionBar: (barIdx: number, name: string) => void;
   onSelectQuest: (questId: string | null) => void;
   onSetQuestsTab: (tab: 'quests' | 'bounties') => void;
@@ -490,7 +502,7 @@ export interface ModalContext {
   onSetQuestSearch: (query: string) => void;
   onSetAbilitiesTab: (tab: AbilitiesTabMode) => void;
   onSetSkillsTab: (tab: SkillsTabMode) => void;
-  onSetCharacterSubTab: (tab: 'gear' | 'style') => void;
+  onSetCharacterSubTab: (tab: 'gear' | 'belt' | 'style') => void;
   onSelectHiscoresCategory: (category: HiscoreCategory) => void;
   onSetPetsTab: (tab: PetsTabMode) => void;
   onSetBankFilter: (filter: BankFilterMode) => void;
@@ -639,25 +651,26 @@ export function renderSellJunkBtnHtml(player: PlayerState, compact = false): str
   const allSummary = getBagSellAllSummary(player);
   const isConfirmingAll = allSummary.count > 0 && Date.now() < sellAllBagConfirmUntil;
   const junkLabel = compact
-    ? summary.count > 0
-      ? `Sell Junk (${summary.totalGold}g)`
-      : 'No Junk'
+    ? `Junk (${summary.totalGold}g)`
     : summary.count > 0
       ? `Sell Junk (${summary.count} • ${summary.totalGold}g)`
       : 'No Junk';
   const allLabel = isConfirmingAll
-    ? `Confirm Sell All? (${allSummary.totalGold}g)`
+    ? `Confirm? (${allSummary.totalGold}g)`
     : compact
-      ? allSummary.count > 0
-        ? `Sell All (${allSummary.totalGold}g)`
-        : 'Sell All'
+      ? 'Sell All'
       : allSummary.count > 0
         ? `Sell All (${allSummary.count} • ${allSummary.totalGold}g)`
         : 'Sell All';
+  const showJunkBtn = !compact || summary.count > 0;
   return `
     <div class="bag-sell-btns">
-      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag by category & class (your class gear first, then off-class gear grouped by class) and compact stacks">⇅ Sort</button>
-      <button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>
+      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag by category & class and compact stacks">⇅ Sort</button>
+      ${
+        showJunkBtn
+          ? `<button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>`
+          : ''
+      }
       <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked items are always kept safe.">${allLabel}</button>
     </div>`;
 }
@@ -1017,8 +1030,10 @@ export function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): v
   ctx.stroke();
 
   const equipped = equipmentMapToAppearance(player.equipment);
-  const sprite = getCharacterSprite(player.classId, paperDollState.pose, equipped, player.cosmetics);
+  const sprite = getFullCharacterSprite(player.classId, paperDollState.pose, equipped, player.cosmetics);
   const drawSize = Math.round(w * 0.78);
+  const padPx = Math.round(drawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+  const fullDrawSize = drawSize + padPx * 2;
   const dx = Math.round((w - drawSize) / 2);
   const dy = Math.round(h * 0.86 - drawSize + 4);
 
@@ -1028,14 +1043,59 @@ export function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): v
     ctx.translate(w, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(sprite, dx, dy, drawSize, drawSize);
+  ctx.drawImage(sprite, dx - padPx, dy - padPx, fullDrawSize, fullDrawSize);
   ctx.restore();
 }
 
-export const paperDollState: { pose: 'idle' | 'attack'; flip: boolean } = {
+export const paperDollState: { pose: CharacterPose; flip: boolean } = {
   pose: 'idle',
   flip: false
 };
+
+export function getPaperDollPoseCycle(classId: ClassId): CharacterPose[] {
+  if (classId === 'ranger') {
+    return ['idle', 'bow_draw', 'bow_release', 'focus_stance'];
+  }
+  if (classId === 'wizard') {
+    return ['idle', 'mage_cast_l', 'mage_cast_r', 'mage_burst_cast', 'mage_channel'];
+  }
+  return ['idle', 'slash_fore', 'slash_back', 'poke_thrust', 'bonk_slam', 'circle_plunge'];
+}
+
+export function getPaperDollPoseLabel(pose: CharacterPose): string {
+  switch (pose) {
+    case 'slash_fore':
+      return 'Forehand';
+    case 'slash_back':
+      return 'Backhand';
+    case 'poke_thrust':
+      return 'Poke';
+    case 'bonk_slam':
+      return 'Bonk';
+    case 'circle_plunge':
+      return 'Circle';
+    case 'bow_draw':
+      return 'Draw';
+    case 'bow_release':
+      return 'Release';
+    case 'focus_stance':
+      return 'Focus';
+    case 'mage_gather':
+      return 'Gather';
+    case 'mage_cast_l':
+      return 'Cast';
+    case 'mage_cast_r':
+      return 'Weave';
+    case 'mage_burst_cast':
+      return 'Burst';
+    case 'mage_channel':
+      return 'Channel';
+    case 'attack':
+      return 'Attack';
+    default:
+      return 'Idle';
+  }
+}
 
 export const modalUiState = {
   activeEquipTooltipOwner: null as ModalId | null,
@@ -1048,8 +1108,13 @@ export const modalUiState = {
   inspectedSkillKey: null as SkillGuideKey | null,
   inspectedSkillGuideCategory: 'all' as string,
   inspectedSpellEntryId: null as string | null,
+  selectingMainAttackSlot: false as boolean,
+  confirmDeleteBarIdx: null as number | null,
   inspectedForgeScrollId: null as string | null,
   inspectedTreeNodeId: null as string | null,
+  gearLadderExpanded: false as boolean,
+  gearBrowserTab: 'sets' as 'sets' | 'bands',
+  gearSetsFilter: 'all' as 'all' | 'combat' | 'skilling' | 'monsters' | 'boss_pq' | 'crafting',
   selectedBestiaryId: null as string | null,
   selectedWorldMapZoneId: null as string | null,
   pendingFocusWorldMapTooltip: false,
@@ -1070,7 +1135,8 @@ export const modalUiState = {
   duelRuleEqualized: false,
   duelRuleWager: '',
   bankSearchQuery: '',
-  bagSubTab: 'backpack' as 'backpack' | 'quest',
+  bagSubTab: 'backpack' as 'backpack' | 'pouches' | 'quest',
+  bagSearchOpen: false as boolean,
   bagSearchQuery: '',
   bagRarityFilter: 'all' as 'all' | 'uncommon' | 'rare' | 'epic',
   chatModalTab: 'chat' as 'chat' | 'combat',

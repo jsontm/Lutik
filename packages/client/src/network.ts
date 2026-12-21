@@ -19,6 +19,12 @@ interface OnlineSessionCredentials {
   characterId: string;
 }
 
+export interface LocalNetworkTransport {
+  start(emit: (msg: ServerMessage) => void): Promise<void>;
+  send(msg: ClientMessage): void;
+  stop(): void;
+}
+
 const PING_INTERVAL_MS = 5000;
 const WATCHDOG_INTERVAL_MS = 1500;
 const STALE_PROBE_MS = 3200;
@@ -31,6 +37,7 @@ const FATAL_CLOSE_CODES = new Set([4401, 4403, 4409]);
 
 export class GameNetwork {
   private ws: WebSocket | null = null;
+  private localTransport: LocalNetworkTransport | null = null;
   private listeners = new Set<ServerMessageListener>();
   private statusListeners = new Set<NetworkStatusListener>();
   private pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -114,6 +121,39 @@ export class GameNetwork {
       this.session = null;
       this.setStatus('disconnected', {
         reason: err instanceof Error ? err.message : 'Failed to connect.'
+      });
+      throw err;
+    }
+  }
+
+  async connectLocalTransport(transport: LocalNetworkTransport): Promise<void> {
+    this.disconnect();
+    this.localTransport = transport;
+    this.manualDisconnect = false;
+    this.hasConnectedOnce = false;
+    this.reconnectAttempt = 0;
+    this.setStatus('connecting', { attempt: 0 });
+
+    try {
+      await transport.start((msg) => {
+        if (this.localTransport !== transport) return;
+        this.lastMessageAt = Date.now();
+        if (msg.type === 'pong') {
+          this.latencyMs = 1;
+        }
+        if (msg.type === 'welcome' && !this.hasConnectedOnce) {
+          this.hasConnectedOnce = true;
+          this.latencyMs = 1;
+          this.setStatus('connected', { attempt: 0, reason: 'connected' });
+        }
+        this.emit(msg);
+      });
+    } catch (err) {
+      if (this.localTransport === transport) {
+        this.localTransport = null;
+      }
+      this.setStatus('disconnected', {
+        reason: err instanceof Error ? err.message : 'Failed to start local playtest.'
       });
       throw err;
     }
@@ -433,6 +473,10 @@ export class GameNetwork {
   }
 
   send(msg: ClientMessage): void {
+    if (this.localTransport) {
+      this.localTransport.send(msg);
+      return;
+    }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       try {
         this.ws.send(JSON.stringify(msg));
@@ -452,6 +496,11 @@ export class GameNetwork {
     this.latencyMs = 0;
     this.clearReconnectTimer();
     this.clearActiveTimers();
+    if (this.localTransport) {
+      const transport = this.localTransport;
+      this.localTransport = null;
+      transport.stop();
+    }
     this.closeCurrentSocketQuietly();
     this.setStatus('disconnected');
   }

@@ -13,6 +13,16 @@ import {
   rollPlayerDamage
 } from './combat.js';
 import {
+  buildActiveCombatAction,
+  COMBAT_COMBO_RESET_MS,
+  getBasicAttackFeelProfile,
+  getEffectiveAttackCooldownMs,
+  getEffectiveCombatFeel,
+  getSpellFeelProfile,
+  normalizeCombatFeelTuning,
+  type CombatActionProfile
+} from './combatFeel.js';
+import {
   evaluateDiaryProgress,
   getCollectionLogBonus,
   hasDiaryPerk,
@@ -78,6 +88,7 @@ import {
   buildGuildHallMap,
   createPqMapTemplate,
   distanceToPortal,
+  getResourceNodeCollider,
   INTERIOR_BLUEPRINTS,
   isBoxWalkable,
   isPointInPortal,
@@ -95,8 +106,10 @@ import { findPath, type GridPoint } from './pathfinding.js';
 import {
   createNewPlayer,
   generateId,
+  getDefaultMovementSlots,
   isSpellBoundOnAnyBar,
   isValidActionBarSlot,
+  isValidMovementSlot,
   MAX_ACTION_BARS,
   normalizeActionBars,
   sanitizeName,
@@ -111,6 +124,7 @@ import {
   PET_DROP_CHANCES,
   PET_FEED_THRESHOLDS
 } from './pets.js';
+import { buildServiceFirstMeetingDialogue } from './npcDialogues.js';
 import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
 import {
   applyQuestEvent,
@@ -129,26 +143,48 @@ import {
   QUEST_DEFINITIONS,
   QUEST_ITEM_DROP_RULES,
   QUEST_UNLOCK_METADATA,
+  STARTER_MAIN_STORY_QUEST_ID,
   type QuestDefinition,
   type QuestWorldEvent
 } from './quests.js';
 import {
+  addToResourcePouch,
+  canStationCraftSmithingRecipe,
   COOKING_RECIPES,
+  COOKING_STATION_TIERS,
   FISHING_SPOT_TIERS,
-  getBestToolInInventory,
+  getBestAvailableFishingToolForStyle,
+  getBestAvailableTool,
+  getConsumableQuantity,
   getCookingBurnChance,
-  getEquippedTool,
+  getCookingStationTier,
+  getFishingToolStyle,
   getQuickConsumableSlots,
+  getRequiredToolHintForStyle,
+  getResourcePouchCapacity,
+  getResourcePouchKindForTemplate,
+  getResourcePouchUsed,
+  getSmithingRecipeDurationMs,
+  getSmithingStationMeta,
+  getToolBeltSlotForTemplate,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
   MINING_ORE_TIERS,
+  removeFromResourcePouch,
+  RESOURCE_POUCH_KINDS,
+  RESOURCE_POUCH_META,
   rollFishForSpot,
+  rollGatherIntervalJitter,
+  rollGatherStrikeOutcome,
+  rollNodeToughness,
   RUNE_ESSENCE_TIERS,
   RUNECRAFTING_RECIPES,
   SKILLING_VENDOR_STOCK,
   SMITHING_RECIPES,
+  TOOL_BELT_SLOT_META,
   TOOL_SKILL_MAP,
-  WOODCUTTING_TREE_TIERS
+  WOODCUTTING_TREE_TIERS,
+  type GatherStrikeOutcome
 } from './skilling.js';
 import {
   AUTO_AP_WEIGHTS,
@@ -159,6 +195,7 @@ import {
   DEFAULT_CORE_STATS,
   FIRST_JOB_BONUS_SP,
   FIRST_JOB_UNLOCK_LEVEL,
+  getActiveSpellMutatorId,
   getPlayerCoreStats,
   getPlayerJobDisplayName,
   getPlayerJobTier,
@@ -200,14 +237,22 @@ import {
 } from './slayer.js';
 import {
   BASIC_ATTACKS,
+  checkSpellWeaponRequirement,
+  clampMovementDistanceRatio,
   getDefaultBasicAttackId,
-  getEquippedBasicAttack,
+  getEffectiveBasicAttack,
+  getEffectiveMainSpell,
   getFirstJobSpellsForClass,
   getSpellJobTier,
   getSubClassSpells,
   isBasicAttackUnlockedForPlayer,
+  isPlayerUnarmed,
+  isPointInSpellHitbox,
+  isSpellBindableToMainAttack,
   isSpellUnlockedForPlayer,
-  SPELLS
+  resolveEffectiveSpellGeometry,
+  SPELLS,
+  type EffectiveSpellGeometry
 } from './spells.js';
 import {
   HOME_TELEPORT_COOLDOWN_MS,
@@ -272,11 +317,13 @@ import {
 import {
   MAX_GEAR_LOADOUTS,
   type ActiveBuff,
+  type ActiveCombatAction,
   type ActiveSkillKind,
   type ChatMessage,
   type ClassId,
   type ClientMessage,
   type CombatEffectEvent,
+  type CombatFeelTuning,
   type CoreStatKey,
   type DailyBountyMetric,
   type DamageSkinId,
@@ -331,6 +378,7 @@ import {
   type QuestPouchItem,
   type Rarity,
   type ResourceNodeState,
+  type ResourcePouchKind,
   type RiftInstanceInfo,
   type ScrollResult,
   type ServerMessage,
@@ -339,6 +387,7 @@ import {
   type SpellBuffSpec,
   type StatBlock,
   type SubClassId,
+  type ToolBeltSlot,
   type TradeSessionState,
   type TradeSideState,
   type TrialArenaInfo,
@@ -382,6 +431,8 @@ interface ServerMonster extends MonsterState {
   lastMortarAt: number;
   bossPatternIdx: number;
   lastStaggerAt: number;
+  lastStunAt: number;
+  stanceEnteredAt?: number;
   threatTable: Map<string, number>;
   atkScale: number;
   chargeVx: number;
@@ -435,6 +486,7 @@ const INTERRUPT_SPELLS = new Set<string>([
   'beginner_wild_swing',
   'knight_mystic_taunt',
   'knight_aegis_strike',
+  'knight_crushing_breaker',
   'wizard_frost_nova',
   'ranger_piercing_shot',
   'paladin_holy_smite'
@@ -592,12 +644,35 @@ interface ServerFishingSession {
 
 interface ServerWoodcutSession {
   nodeId: string;
-  mode: 'woodcutting' | 'mining';
+  mode: 'woodcutting' | 'mining' | 'herblore' | 'runecrafting';
+  toolTemplateId: string;
   nextChopAt: number;
   chopIntervalMs: number;
   axeTier: number;
+  reqLevel: number;
+  consecutiveGlances: number;
   lastSweetSpotAt: number;
   sweetSpotHits: number;
+}
+
+interface PendingBowShot {
+  zoneId: string;
+  fireAt: number;
+  tx: number;
+  ty: number;
+  speed: number;
+  style: ProjectileState['style'];
+  radius: number;
+  maxRange: number;
+  shotCount: number;
+  color: string;
+  powerMultiplier: number;
+  extraCrit: number;
+  pierce: boolean;
+  explodeAoeRadius?: number;
+  explodeColor?: string;
+  onHitShield?: number;
+  targetId: string | null;
 }
 
 interface ServerPlayer {
@@ -626,9 +701,12 @@ interface ServerPlayer {
   pendingAttack: boolean;
   pendingAttackExpiresAt: number;
   attackPressedAt: number;
+  pendingBowShot: PendingBowShot | null;
   manualAimActive: boolean;
   manualAimX: number;
   manualAimY: number;
+  comboStep: number;
+  comboExpiresAt: number;
   lastInventoryFullNoticeAt: number;
   lastLockedPortalNoticeAt: number;
   lastMountWarnAt: number;
@@ -650,6 +728,7 @@ interface ServerPlayer {
   lastTickSkillsSig?: string;
   lastTickProgressSig?: string;
   recentDamageHits: DeathRecapHit[];
+  lastContactDamageAt: number;
 }
 
 export const MAX_INVENTORY_SIZE = 32;
@@ -756,6 +835,13 @@ interface ServerDuelSession {
   escrowedWagerGold?: number;
 }
 
+export interface GameWorldOptions {
+  /** Global character XP multiplier (defaults to 1; playtest/test servers can raise e.g. 10 for fast Lv.1->35 testing). */
+  xpMultiplier?: number;
+  /** Global combat & life skill XP multiplier (defaults to 1; playtest/test servers can raise e.g. 4). */
+  skillXpMultiplier?: number;
+}
+
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
   private readonly players = new Map<string, ServerPlayer>();
@@ -804,12 +890,29 @@ export class GameWorld {
   private hiscoresFetchPromise: Promise<PlayerState[]> | null = null;
   private lastTickMs = 0;
   private readonly startedAt = Date.now();
+  readonly xpMultiplier: number;
+  readonly skillXpMultiplier: number;
 
   constructor(
     private readonly store: CharacterStore,
-    private readonly rng: () => number = Math.random
+    private readonly rng: () => number = Math.random,
+    options?: GameWorldOptions
   ) {
+    const rawXp = Number(options?.xpMultiplier ?? 1);
+    const rawSkill = Number(options?.skillXpMultiplier ?? 1);
+    this.xpMultiplier = Number.isFinite(rawXp) && rawXp > 0 ? Math.min(100, rawXp) : 1;
+    this.skillXpMultiplier = Number.isFinite(rawSkill) && rawSkill > 0 ? Math.min(100, rawSkill) : 1;
     this.initOverworldZones();
+  }
+
+  private scaleCharXp(baseAmount: number): number {
+    if (baseAmount <= 0) return 0;
+    return Math.max(1, Math.round(baseAmount * this.xpMultiplier));
+  }
+
+  private scaleSkillXp(baseAmount: number): number {
+    if (baseAmount <= 0) return 0;
+    return Math.max(1, Math.round(baseAmount * this.skillXpMultiplier));
   }
 
   async init(): Promise<void> {
@@ -853,10 +956,35 @@ export class GameWorld {
         rift: null,
         trial: null
       };
+      for (const node of runtime.resourceNodes) {
+        this.rollInitialNodeHp(node);
+      }
       for (const sp of bp.spawns) {
         this.spawnMonsterInZone(runtime, sp.templateId, sp.x, sp.y);
       }
       this.zones.set(zoneId, runtime);
+    }
+  }
+
+  private rollInitialNodeHp(node: ResourceNodeState): void {
+    if (node.kind === 'tree') {
+      const def = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
+      const hp = rollNodeToughness(def.maxHp, 'woodcutting', this.rng);
+      node.maxHp = hp;
+      node.hp = hp;
+    } else if (node.kind === 'ore_vein') {
+      const def = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
+      const hp = rollNodeToughness(def.maxHp, 'mining', this.rng);
+      node.maxHp = hp;
+      node.hp = hp;
+    } else if (node.kind === 'herb_patch') {
+      const hp = rollNodeToughness(2, 'herblore', this.rng);
+      node.maxHp = hp;
+      node.hp = hp;
+    } else if (node.kind === 'rune_essence_rock') {
+      const hp = rollNodeToughness(3, 'runecrafting', this.rng);
+      node.maxHp = hp;
+      node.hp = hp;
     }
   }
 
@@ -939,7 +1067,9 @@ export class GameWorld {
       hitDirX: 0,
       hitDirY: 0,
       hitHeavy: false,
+      hitStutterUntil: 0,
       staggeredUntil: 0,
+      stunnedUntil: 0,
       tauntedById: null,
       tauntUntil: 0,
       lastMoveAt: 0,
@@ -949,6 +1079,7 @@ export class GameWorld {
       lastMortarAt: 0,
       bossPatternIdx: 0,
       lastStaggerAt: 0,
+      lastStunAt: 0,
       threatTable: new Map<string, number>(),
       atkScale,
       chargeVx: 0,
@@ -1223,15 +1354,19 @@ export class GameWorld {
       pendingAttack: false,
       pendingAttackExpiresAt: 0,
       attackPressedAt: 0,
+      pendingBowShot: null,
       manualAimActive: false,
       manualAimX: 0,
       manualAimY: 0,
+      comboStep: 0,
+      comboExpiresAt: 0,
       lastInventoryFullNoticeAt: 0,
       lastLockedPortalNoticeAt: 0,
       lastMountWarnAt: 0,
       lastEmoteAt: 0,
       dirtySave: false,
-      recentDamageHits: []
+      recentDamageHits: [],
+      lastContactDamageAt: 0
     };
     this.players.set(state.id, sp);
 
@@ -1429,7 +1564,7 @@ export class GameWorld {
         this.handleAttackRelease(sp, nowMs);
         return;
       case 'cast_spell':
-        this.handleCastSpell(sp, msg.spellId, nowMs, msg.aimX, msg.aimY);
+        this.handleCastSpell(sp, msg.spellId, nowMs, msg.aimX, msg.aimY, msg.distanceRatio);
         return;
       case 'use_item':
         this.handleUseItem(sp, msg.itemId, nowMs);
@@ -1466,6 +1601,9 @@ export class GameWorld {
         return;
       case 'set_damage_skin':
         this.handleSetDamageSkin(sp, msg.skinId);
+        return;
+      case 'set_combat_feel':
+        this.handleSetCombatFeel(sp, msg.tuning, nowMs);
         return;
       case 'slayer_assign_task':
         this.handleSlayerAssignTask(sp, nowMs);
@@ -1551,6 +1689,18 @@ export class GameWorld {
       case 'bank_deposit_resources':
         this.handleBankDepositResources(sp, nowMs);
         return;
+      case 'tool_belt_stow':
+        this.handleToolBeltStow(sp, msg.itemId, nowMs);
+        return;
+      case 'tool_belt_remove':
+        this.handleToolBeltRemove(sp, msg.slot, nowMs);
+        return;
+      case 'pouch_empty_to_bag':
+        this.handlePouchEmptyToBag(sp, msg.pouch, nowMs);
+        return;
+      case 'pouch_deposit_bank':
+        this.handlePouchDepositBank(sp, msg.pouch, nowMs);
+        return;
       case 'shared_bank_deposit':
         this.handleSharedBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
         return;
@@ -1593,6 +1743,9 @@ export class GameWorld {
       case 'set_active_action_bar':
         this.handleSetActiveActionBar(sp, msg.index);
         return;
+      case 'set_movement_slots':
+        this.handleSetMovementSlots(sp, msg.movementSlots);
+        return;
       case 'set_quick_consumables':
         this.handleSetQuickConsumables(sp, msg.slots, nowMs);
         return;
@@ -1616,6 +1769,9 @@ export class GameWorld {
         return;
       case 'interact_npc':
         this.handleInteractNpc(sp, msg.npcId, nowMs);
+        return;
+      case 'mark_npc_met':
+        this.handleMarkNpcMet(sp, msg.npcId, nowMs);
         return;
       case 'quest_dialogue_action':
         this.handleQuestDialogueAction(sp, msg.npcId, msg.action, msg.questId, nowMs);
@@ -1973,6 +2129,13 @@ export class GameWorld {
     sp.state.skillNodeId = null;
     sp.state.skillTargetX = undefined;
     sp.state.skillTargetY = undefined;
+    sp.state.skillAnimStartedAt = undefined;
+    sp.state.skillAnimUntil = undefined;
+    sp.state.skillAnimVariant = null;
+    sp.state.skillActivityLabel = null;
+    sp.state.skillActivityIcon = null;
+    sp.state.skillToolTemplateId = null;
+    sp.state.skillToolDrawUntil = undefined;
     if (notifyClient) {
       if (hadFishing) {
         sp.send({ type: 'fishing_end', reason: 'canceled' });
@@ -2230,7 +2393,7 @@ export class GameWorld {
 
   private grantPrimarySkillXp(sp: ServerPlayer, zone: ZoneRuntime, amount: number, nowMs: number): void {
     const primarySkillKey = CLASS_DEFS[sp.state.classId].primarySkill;
-    const leveledSkill = grantSkillXp(sp.state.skills[primarySkillKey], amount);
+    const leveledSkill = grantSkillXp(sp.state.skills[primarySkillKey], this.scaleSkillXp(amount));
     sp.dirtySave = true;
     if (leveledSkill) {
       const label = `${primarySkillKey.toUpperCase()} Lv.${sp.state.skills[primarySkillKey].level}!`;
@@ -2253,7 +2416,8 @@ export class GameWorld {
     spellId: string,
     nowMs: number,
     explicitAimX?: number,
-    explicitAimY?: number
+    explicitAimY?: number,
+    rawDistanceRatio?: number
   ): void {
     if (this.blockAttackIfMounted(sp, nowMs)) {
       return;
@@ -2295,6 +2459,15 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Bind this ability to an Action Bar first.', tone: 'warning' });
       return;
     }
+    const weaponCheck = checkSpellWeaponRequirement(sp.state, spell);
+    if (!weaponCheck.ok) {
+      sp.send({
+        type: 'toast',
+        text: weaponCheck.missingHint ?? `${spell.name} requires a matching weapon equipped.`,
+        tone: 'warning'
+      });
+      return;
+    }
 
     const readyAt = sp.state.spellCooldowns[spellId] ?? 0;
     if (nowMs < readyAt) return;
@@ -2307,7 +2480,8 @@ export class GameWorld {
     const stats = computePlayerStats(sp.state, nowMs);
     const computeSpellCd = (baseMs: number, masteryRank: number, perRankCdr = 0.04): number => {
       const factor = Math.max(0.45, stats.cooldownMultiplier * (1 - masteryRank * perRankCdr));
-      return Math.max(600, Math.round(baseMs * factor));
+      const minCd = spell.isSpammable ? 280 : 600;
+      return Math.max(minCd, Math.round(baseMs * factor));
     };
 
     // Optional fresh 360-degree aim direction from client (e.g. ability drag-and-release aim stick)
@@ -2333,11 +2507,22 @@ export class GameWorld {
       aimY = aimMag >= 0.05 ? sp.state.aimY / aimMag : 0;
     }
 
+    const activeMutatorId = getActiveSpellMutatorId(sp.state, spell.id);
+
     // 1. Knight Shield Block
     if (spell.kind === 'block') {
       const blockRank = getSkillRank(sp.state, 'kn_block_mastery');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, blockRank, 0.05);
+      this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
       const duration = (spell.blockDurationMs ?? 1800) + blockRank * 180;
       sp.state.blockUntil = Math.max(sp.state.blockUntil, nowMs + duration);
       const wardBonus = hasMutator(sp.state, 'kn_mut_block_ward') ? 40 : 0;
@@ -2367,8 +2552,13 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
+        angle: Math.atan2(aimY, aimX),
         text: hasMutator(sp.state, 'kn_mut_block_riposte') ? 'RIPOSTE GUARD!' : 'GUARD!',
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: 'block',
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       return;
@@ -2379,7 +2569,9 @@ export class GameWorld {
       const blinkRank = getSkillRank(sp.state, 'wz_blink_mastery');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, blinkRank, 0.06);
-      const maxDist = (spell.dashDistance ?? 3.8) + blinkRank * 0.3;
+      this.cancelCombatActionForMobility(sp);
+      const moveDistanceRatio = clampMovementDistanceRatio(rawDistanceRatio);
+      const maxDist = ((spell.dashDistance ?? 3.8) + blinkRank * 0.3) * moveDistanceRatio;
       const startX = sp.state.x;
       const startY = sp.state.y;
       let bestX = startX;
@@ -2470,10 +2662,14 @@ export class GameWorld {
           : 0;
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, rollRank, isRangerRoll ? 0.07 : 0.08);
+      this.cancelCombatActionForMobility(sp);
       const startX = sp.state.x;
       const startY = sp.state.y;
-      const dist = (spell.dashDistance ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
-      const dashDurationMs = isRangerRoll ? 240 : 210;
+      const moveDistanceRatio = clampMovementDistanceRatio(rawDistanceRatio);
+      const fullDist = (spell.dashDistance ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
+      const dist = fullDist * moveDistanceRatio;
+      const baseDashDurationMs = isRangerRoll ? 240 : 210;
+      const dashDurationMs = Math.round(baseDashDurationMs * (0.55 + 0.45 * moveDistanceRatio));
       sp.dashVx = aimX;
       sp.dashVy = aimY;
       sp.dashSpeed = dist / (dashDurationMs / 1000);
@@ -2489,8 +2685,8 @@ export class GameWorld {
         kind: 'dodge',
         fromX: startX,
         fromY: startY,
-        toX: startX + aimX * 1.4,
-        toY: startY + aimY * 1.4,
+        toX: startX + aimX * Math.min(1.4, dist),
+        toY: startY + aimY * Math.min(1.4, dist),
         text: isRangerRoll ? 'ROLL!' : 'STEP!',
         color: spell.color,
         timestamp: nowMs
@@ -2574,6 +2770,32 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, uRank, um?.cdPerRank ?? 0.05);
+      const utilAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
+      if (spell.id === 'ranger_shadowstep') {
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: 1.4,
+          text: 'FOCUS!',
+          color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind ?? 'focus',
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          timestamp: nowMs
+        });
+      }
 
       if (spell.cleansesDebuffs) {
         const beforeCount = sp.state.buffs.length;
@@ -2606,6 +2828,10 @@ export class GameWorld {
           value: heal,
           text: `+${heal} HP`,
           color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         // Knight Sanctuary Mend (Beacon) & Paladin Purify heal nearby party allies
@@ -2654,15 +2880,27 @@ export class GameWorld {
           (baseWard + stats.defense * 1.1 + stats.magicPower * 0.5) * (1 + stats.shieldPowerPct)
         );
         sp.state.shieldHp = Math.max(sp.state.shieldHp, shield);
+        const wardEffectRadius =
+          spell.id === 'paladin_aegis_consecration'
+            ? hasMutator(sp.state, 'pld_mut_purify_radiance')
+              ? 2.65
+              : 2.15
+            : spell.id === 'knight_sanctuary_mend'
+              ? 1.75
+              : 1.15;
         this.emitEffect(zone.id, {
           kind: 'aoe',
           fromX: sp.state.x,
           fromY: sp.state.y,
           toX: sp.state.x,
           toY: sp.state.y,
-          radius: 1,
+          radius: wardEffectRadius,
           text: `Ward +${shield}`,
           color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         if (spell.id === 'paladin_aegis_consecration' && hasMutator(sp.state, 'pld_mut_purify_radiance')) {
@@ -2686,6 +2924,21 @@ export class GameWorld {
             }
           }
         }
+      } else if (spell.id === 'knight_sanctuary_mend') {
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: hasMutator(sp.state, 'kn_mut_mend_beacon') ? 3.25 : 1.55,
+          color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          timestamp: nowMs
+        });
       }
 
       // Legendary Aspect: Sanctuary Aegis (Healing or shielding abilities restore 10% extra Max HP to nearby party allies)
@@ -2725,6 +2978,10 @@ export class GameWorld {
           radius: rebukeRadius,
           text: 'HOLY REBUKE!',
           color: '#fef08a',
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         for (const mon of zone.monsters.values()) {
@@ -2765,6 +3022,10 @@ export class GameWorld {
           radius: burstRadius,
           text: 'RUNIC PULSE!',
           color: '#73b3ff',
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         for (const mon of zone.monsters.values()) {
@@ -2818,6 +3079,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, sRank, 0.06);
+      const selfAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
 
       let extraShield = 0;
       let extraHeal = 0;
@@ -2884,9 +3154,13 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        radius: 1.4,
+        radius: spell.id === 'berserker_bloodlust' ? 2.15 : 1.5,
         text: `${spell.name.toUpperCase()}!`,
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: selfAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
 
@@ -2922,6 +3196,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, pRank, pm?.cdPerRank ?? 0.06);
+      const partyAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
 
       const spec = { ...spell.buffSpec };
       if (spell.id === 'knight_war_cry' && hasMutator(sp.state, 'kn_mut_warcry_valor')) {
@@ -2979,9 +3262,13 @@ export class GameWorld {
           fromY: ally.state.y,
           toX: ally.state.x,
           toY: ally.state.y,
-          radius: 1.35,
+          radius: ally.state.id === sp.state.id && spell.id === 'knight_war_cry' ? 2.35 : 1.4,
           text: `${spell.name.toUpperCase()}!`,
           color: spell.color,
+          sourcePlayerId: ally.state.id === sp.state.id ? sp.state.id : undefined,
+          actionKind: ally.state.id === sp.state.id ? partyAction?.kind : undefined,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         if (ally.state.id !== sp.state.id) {
@@ -3016,6 +3303,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, aRank, am?.cdPerRank ?? 0.06);
+      const auraAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
 
       let extraRadius = 0;
       let extraShield = 0;
@@ -3063,6 +3359,7 @@ export class GameWorld {
         y: sp.state.y,
         radius: auraRadius,
         color: spell.color,
+        mutatorId: activeMutatorId,
         createdAt: nowMs,
         expiresAt: nowMs + auraDurationMs,
         buffSpec: spell.buffSpec
@@ -3076,6 +3373,10 @@ export class GameWorld {
         radius: auraRadius,
         text: `${spell.name.toUpperCase()}!`,
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: auraAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       if (pulseDmgMult > 0) {
@@ -3101,6 +3402,15 @@ export class GameWorld {
       const hasVengeful = hasMutator(sp.state, 'kn_mut_taunt_shock');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, tauntRank, 0.08);
+      const tauntAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
       if (spell.shieldAmount) {
         const tauntShield = Math.round(
           (spell.shieldAmount * (1 + tauntRank * 0.18) + (hasBulwark ? 40 : 0) + sp.state.level * 6) *
@@ -3119,9 +3429,14 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
+        angle: Math.atan2(aimY, aimX),
         radius: tauntRadius,
         text: 'PROVOKE!',
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: tauntAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       let pulledCount = 0;
@@ -3139,6 +3454,9 @@ export class GameWorld {
             toY: mon.y - 0.35,
             text: 'TAUNTED!',
             color: '#fbbf24',
+            sourcePlayerId: sp.state.id,
+            spellId: spell.id,
+            mutatorId: activeMutatorId,
             timestamp: nowMs
           });
           this.applyDamageToMonster(sp, zone, mon, tauntDmgMult, spell.critBonus ?? 0, spell.color, nowMs, false, true, false, spell.id);
@@ -3205,6 +3523,15 @@ export class GameWorld {
     sp.state.attackAnimUntil = nowMs + 280;
     sp.state.attackDirX = aimX;
     sp.state.attackDirY = aimY;
+    const spellAction = this.startCombatAction(
+      sp,
+      zone,
+      getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+      aimX,
+      aimY,
+      nowMs,
+      { spellId: spell.id, mutatorId: activeMutatorId }
+    );
     if (spell.shieldAmount) {
       const baseShield = spell.shieldAmount * (1 + masteryRank * 0.14);
       sp.state.shieldHp = Math.max(sp.state.shieldHp, Math.round(baseShield * (1 + stats.shieldPowerPct)));
@@ -3212,7 +3539,8 @@ export class GameWorld {
     this.grantPrimarySkillXp(sp, zone, 2, nowMs);
 
     if (spell.kind === 'skillshot' || spell.kind === 'damage') {
-      let speed = spell.projectileSpeed ?? 13.5;
+      const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
+      let speed = (spell.projectileSpeed ?? 13.5) * weightyProjMult;
       let maxRange = Math.max(2.5, spell.range);
       let pierce = Boolean(spell.pierce);
       let explodeAoeRadius =
@@ -3224,6 +3552,7 @@ export class GameWorld {
       let burstOnHitColor: string | undefined;
       let burstOnHitMultiplier: number | undefined;
       let color = spell.color;
+      let projRadius = spell.projectileRadius ?? 0.5;
 
       if (spell.id === 'beginner_pebble_toss') {
         if (hasMutator(sp.state, 'bg_mut_pebble_skip')) {
@@ -3239,10 +3568,22 @@ export class GameWorld {
         if (hasMutator(sp.state, 'kn_mut_wave_pierce')) {
           pierce = true;
           maxRange += 1.6;
+          projRadius = Math.max(projRadius, 0.72);
+          color = '#fde68a';
         }
         if (hasMutator(sp.state, 'kn_mut_wave_nova')) {
           explodeAoeRadius = 2.0 + stats.aoeRadiusBonus;
           explodeColor = '#ffcf66';
+          color = '#fb923c';
+        }
+      } else if (spell.id === 'berserker_crimson_rend') {
+        if (hasMutator(sp.state, 'bsk_mut_rend_artery')) {
+          projRadius = Math.max(projRadius, 0.78);
+          color = '#ff2442';
+        }
+        if (hasMutator(sp.state, 'bsk_mut_rend_siphon')) {
+          projRadius = Math.max(projRadius, 0.74);
+          color = '#e11d74';
         }
       } else if (spell.id === 'wizard_arcane_bolt') {
         if (hasMutator(sp.state, 'wz_mut_bolt_inferno')) {
@@ -3261,9 +3602,11 @@ export class GameWorld {
               y: sp.state.y + aimY * 0.35 + perpY * offset,
               vx: aimX * speed,
               vy: aimY * speed,
-              radius: spell.projectileRadius ?? 0.5,
+              radius: projRadius,
               style: spell.projectileStyle ?? 'bolt',
               color,
+              spellId: spell.id,
+              mutatorId: activeMutatorId,
               maxRange,
               powerMultiplier: effectivePower * 0.72,
               extraCrit: effectiveExtraCrit,
@@ -3323,9 +3666,11 @@ export class GameWorld {
         y: sp.state.y + aimY * 0.35,
         vx: aimX * speed,
         vy: aimY * speed,
-        radius: spell.projectileRadius ?? 0.5,
+        radius: projRadius,
         style: spell.projectileStyle ?? 'bolt',
         color,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         maxRange,
         powerMultiplier: effectivePower,
         extraCrit: effectiveExtraCrit,
@@ -3338,16 +3683,20 @@ export class GameWorld {
         burstOnHitColor,
         burstOnHitMultiplier
       });
-      if (spell.projectileStyle === 'wave') {
+      if (spell.projectileStyle === 'wave' || spell.projectileStyle === 'rend_rift') {
         this.emitEffect(zone.id, {
           kind: 'slash',
           fromX: sp.state.x,
           fromY: sp.state.y,
-          toX: sp.state.x + aimX * 1.4,
-          toY: sp.state.y + aimY * 1.4,
+          toX: sp.state.x + aimX * (spell.projectileStyle === 'rend_rift' ? 1.85 : 1.45),
+          toY: sp.state.y + aimY * (spell.projectileStyle === 'rend_rift' ? 1.85 : 1.45),
           angle: Math.atan2(aimY, aimX),
-          radius: 1.5,
+          radius: spell.projectileStyle === 'rend_rift' ? 2.05 : 1.55,
           color,
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
       }
@@ -3381,7 +3730,8 @@ export class GameWorld {
       }
       const spreadRad = (spreadDeg * Math.PI) / 180;
       const baseAngle = Math.atan2(aimY, aimX);
-      const speed = spell.projectileSpeed ?? 14;
+      const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
+      const speed = (spell.projectileSpeed ?? 14) * weightyProjMult;
       for (let i = 0; i < count; i++) {
         const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
         const ang = baseAngle + frac * spreadRad;
@@ -3397,6 +3747,8 @@ export class GameWorld {
           radius: spell.projectileRadius ?? 0.42,
           style: spell.projectileStyle ?? 'arrow',
           color: spell.color,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           maxRange: Math.max(3, spell.range),
           powerMultiplier: effectivePower,
           extraCrit: effectiveExtraCrit,
@@ -3409,19 +3761,20 @@ export class GameWorld {
     }
 
     if (spell.kind === 'aimed_aoe' || spell.kind === 'aoe') {
-      const isWhirl =
-        (spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_whirl')) ||
-        (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_wide'));
       const isBloodletter = spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_leech');
       const isBloodReaver = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_reave');
-      let extraRadius = isWhirl ? 0.7 : 0;
+      const isVortex = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_vortex');
+      const geom = resolveEffectiveSpellGeometry(spell, sp.state, stats.aoeRadiusBonus);
 
       if (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_crushing')) {
         effectiveExtraCrit += 25;
         effectivePower *= 1.22;
+      } else if (spell.id === 'knight_aegis_strike') {
+        if (hasMutator(sp.state, 'kn_mut_wave_pierce')) {
+          effectiveExtraCrit += 12;
+        }
       } else if (spell.id === 'wizard_starfall') {
         if (hasMutator(sp.state, 'wz_mut_starfall_shower')) {
-          extraRadius += 0.7;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'wz_mut_starfall_nova')) {
@@ -3430,19 +3783,16 @@ export class GameWorld {
         }
       } else if (spell.id === 'paladin_holy_smite') {
         if (hasMutator(sp.state, 'pld_mut_smite_pillar')) {
-          extraRadius += 0.8;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'pld_mut_smite_grace')) {
           const graceWard = Math.round(60 * (1 + stats.shieldPowerPct));
           sp.state.shieldHp = Math.max(sp.state.shieldHp, graceWard);
         }
-      } else if (spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_vortex')) {
-        extraRadius += 0.9;
+      } else if (isVortex) {
         effectiveExtraCrit += 20;
       } else if (spell.id === 'pyro_inferno_meteor') {
         if (hasMutator(sp.state, 'pyro_mut_meteor_cataclysm')) {
-          extraRadius += 0.9;
           effectiveExtraCrit += 15;
         }
         if (hasMutator(sp.state, 'pyro_mut_meteor_refund')) {
@@ -3451,7 +3801,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'pyro_cinder_nova') {
         if (hasMutator(sp.state, 'pyro_mut_nova_sunburst')) {
-          extraRadius += 1.0;
           effectiveExtraCrit += 20;
         }
         if (hasMutator(sp.state, 'pyro_mut_nova_wildfire')) {
@@ -3465,7 +3814,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'cryo_glacial_blizzard') {
         if (hasMutator(sp.state, 'cryo_mut_blizzard_whiteout')) {
-          extraRadius += 0.9;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'cryo_mut_blizzard_chill')) {
@@ -3475,7 +3823,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'warden_eclipse_snare') {
         if (hasMutator(sp.state, 'wrd_mut_snare_bloom')) {
-          extraRadius += 1.0;
           const bloomHeal = Math.round(40 * (1 + stats.healPowerPct));
           sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + bloomHeal);
         }
@@ -3487,23 +3834,42 @@ export class GameWorld {
         }
       }
 
-      const castDist = isWhirl ? 0 : spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range);
-      const centerX = sp.state.x + aimX * castDist;
-      const centerY = sp.state.y + aimY * castDist;
-      const aoeRadius = spell.aoeRadius + extraRadius + stats.aoeRadiusBonus;
+      const aimAngle = Math.atan2(aimY, aimX);
+      const centerX = sp.state.x + aimX * geom.castDist;
+      const centerY = sp.state.y + aimY * geom.castDist;
+      const endX = geom.shape === 'line' ? sp.state.x + aimX * geom.reach : centerX;
+      const endY = geom.shape === 'line' ? sp.state.y + aimY * geom.reach : centerY;
+      const aoeRadius = geom.reach;
       if (isBloodletter) {
         effectiveExtraCrit += 20;
       }
-      if (spell.range <= 2.6) {
+
+      const emitsSlash =
+        geom.shape === 'cone' ||
+        geom.shape === 'wedge' ||
+        geom.shape === 'line' ||
+        spell.id === 'berserker_whirlwind' ||
+        spell.id === 'knight_radiant_cleave' ||
+        spell.id === 'beginner_wild_swing';
+      if (emitsSlash) {
         this.emitEffect(zone.id, {
           kind: 'slash',
           fromX: sp.state.x,
           fromY: sp.state.y,
-          toX: centerX,
-          toY: centerY,
-          angle: Math.atan2(aimY, aimX),
+          toX: endX,
+          toY: endY,
+          angle: aimAngle,
           radius: aoeRadius,
-          color: spell.color,
+          color: geom.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          hitShape: geom.shape,
+          coneAngleDeg: geom.shape === 'cone' || geom.shape === 'wedge' ? geom.coneAngleDeg : undefined,
+          lineLength: geom.shape === 'line' ? geom.reach : undefined,
+          lineWidth: geom.shape === 'line' ? geom.lineWidth : undefined,
+          crossArmWidth: geom.shape === 'cross' ? geom.crossArmWidth : undefined,
           timestamp: nowMs
         });
       }
@@ -3511,37 +3877,123 @@ export class GameWorld {
         kind: 'aoe',
         fromX: sp.state.x,
         fromY: sp.state.y,
-        toX: centerX,
-        toY: centerY,
+        toX: endX,
+        toY: endY,
+        angle: aimAngle,
         radius: aoeRadius,
-        color: spell.color,
+        color: geom.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: spellAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
+        hitShape: geom.shape,
+        coneAngleDeg: geom.shape === 'cone' || geom.shape === 'wedge' ? geom.coneAngleDeg : undefined,
+        lineLength: geom.shape === 'line' ? geom.reach : undefined,
+        lineWidth: geom.shape === 'line' ? geom.lineWidth : undefined,
+        crossArmWidth: geom.shape === 'cross' ? geom.crossArmWidth : undefined,
+        text: spellAction?.kind === 'bonk' && spell.id === 'beginner_wild_swing' ? 'BONK!' : undefined,
         timestamp: nowMs
       });
+
       let totalLeechDmg = 0;
+      let furthestBeamAlong = -1;
+      let solarTipX = endX;
+      let solarTipY = endY;
+
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0) continue;
-        if (Math.hypot(mon.x - centerX, mon.y - centerY) <= aoeRadius + (mon.isBoss ? 0.5 : 0.25)) {
+        const targetPad = mon.isBoss ? 0.5 : 0.25;
+        if (isPointInSpellHitbox(mon.x, mon.y, sp.state.x, sp.state.y, aimX, aimY, geom, targetPad)) {
+          if (geom.shape === 'line') {
+            const along = (mon.x - sp.state.x) * aimX + (mon.y - sp.state.y) * aimY;
+            if (along > furthestBeamAlong) {
+              furthestBeamAlong = along;
+              solarTipX = mon.x;
+              solarTipY = mon.y;
+            }
+          }
           totalLeechDmg += this.applyDamageToMonster(
             sp,
             zone,
             mon,
             effectivePower,
             effectiveExtraCrit,
-            spell.color,
+            geom.color,
             nowMs,
             false,
             true,
             false,
             spell.id
           );
+          // Berserker Whirlwind Vortex mutator: physically pulls nearby non-boss foes inward!
+          if (
+            isVortex &&
+            mon.hp > 0 &&
+            !mon.isBoss &&
+            !mon.isWorldBoss &&
+            !mon.isTrainingDummy
+          ) {
+            const dxIn = sp.state.x - mon.x;
+            const dyIn = sp.state.y - mon.y;
+            const dIn = Math.hypot(dxIn, dyIn);
+            if (dIn > 1.05) {
+              const pullStep = Math.min(0.85, dIn - 0.85);
+              const pulled = moveContinuous(zone.map, mon.x, mon.y, dxIn / dIn, dyIn / dIn, 1, pullStep);
+              mon.x = pulled.x;
+              mon.y = pulled.y;
+              mon.movePath.length = 0;
+            }
+          }
         }
       }
+
+      // Aegis Strike Solar mutator: detonates a golden diamond starburst at the furthest hit (or beam tip)!
+      if (spell.id === 'knight_aegis_strike' && geom.tipExplosionRadius) {
+        const tipR = geom.tipExplosionRadius;
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: solarTipX,
+          toY: solarTipY,
+          angle: aimAngle,
+          radius: tipR,
+          color: '#ffcf66',
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          hitShape: 'circle',
+          timestamp: nowMs
+        });
+        for (const mon of zone.monsters.values()) {
+          if (mon.hp <= 0) continue;
+          if (Math.hypot(mon.x - solarTipX, mon.y - solarTipY) <= tipR + (mon.isBoss ? 0.5 : 0.25)) {
+            this.applyDamageToMonster(
+              sp,
+              zone,
+              mon,
+              effectivePower * 0.55,
+              effectiveExtraCrit,
+              '#ffcf66',
+              nowMs,
+              false,
+              true,
+              false,
+              spell.id
+            );
+          }
+        }
+      }
+
       totalLeechDmg += this.tryApplyDuelAoeHit(
         sp,
         zone,
-        centerX,
-        centerY,
-        aoeRadius,
+        sp.state.x,
+        sp.state.y,
+        aimX,
+        aimY,
+        geom,
         effectivePower,
         effectiveExtraCrit,
         nowMs
@@ -3659,7 +4111,7 @@ export class GameWorld {
     const slayerHelm = getSlayerHelmBonus(sp.state, mon.templateId);
     const vulnMult = mon.vulnerableUntil && mon.vulnerableUntil > nowMs ? 1.25 : 1;
     const exposedMult = mon.exposedUntil && mon.exposedUntil > nowMs ? 1.18 : 1;
-    const actionKeyForBonus = sourceSpellId ?? getEquippedBasicAttack(sp.state).id;
+    const actionKeyForBonus = sourceSpellId ?? getEffectiveBasicAttack(sp.state).id;
     let aspectDmgMult = 1;
     let bonusCritFromSynergy = 0;
 
@@ -3907,7 +4359,7 @@ export class GameWorld {
 
     // Elemental & Class Party Combos (Thermal Shatter, Venom Rupture, Radiant Retribution, Hemorrhage Burst, Ice Shatter)
     if (!suppressAspects && roll.damage > 0 && mon.hp > 0) {
-      const actionKey = sourceSpellId ?? getEquippedBasicAttack(sp.state).id;
+      const actionKey = sourceSpellId ?? getEffectiveBasicAttack(sp.state).id;
       const isFire = FIRE_COMBO_SPELLS.has(actionKey);
       const isFrost = FROST_COMBO_SPELLS.has(actionKey);
       const isPoison = POISON_COMBO_SPELLS.has(actionKey);
@@ -4152,24 +4604,158 @@ export class GameWorld {
       }
     }
 
-    // Big-Crit Stagger: heavy critical hits visibly stagger the enemy and delay its next attack!
+    // Melee Hit-Check: Knight weapon strikes & bare-knuckle punches briefly stop and push regular enemies back slightly
+    // so skilled melee fighters (and future Brawlers!) can keep foes at bay with crisp timing & spacing!
+    const spellKind = sourceSpellId ? SPELLS[sourceSpellId]?.kind : undefined;
+    const isUnarmedPunchHit = !sourceSpellId && !isFallbackRanged && isPlayerUnarmed(sp.state);
+    const isKnightMeleeHit =
+      isUnarmedPunchHit ||
+      (sp.state.classId === 'knight' &&
+        !isFallbackRanged &&
+        (sourceSpellId
+          ? sourceSpellId === 'knight_lance_flurry' ||
+            sourceSpellId === 'knight_crushing_breaker' ||
+            (spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe' && spellKind !== 'aoe')
+          : getEffectiveBasicAttack(sp.state).mode === 'melee'));
+    let appliedPushDist = 0;
+    if (
+      isKnightMeleeHit &&
+      roll.damage > 0 &&
+      mon.hp > 0 &&
+      !mon.isTrainingDummy &&
+      !mon.isBoss &&
+      !mon.isWorldBoss &&
+      mon.chargeState !== 'charging'
+    ) {
+      const actionKind = sp.state.combatAction?.kind;
+      const isBonk = actionKind === 'bonk' || actionKind === 'crushing_breaker';
+      const isHeavyMelee =
+        isBonk ||
+        actionKind === 'poke' ||
+        actionKind === 'punch_uppercut' ||
+        actionKind === 'paladin_shield_bash' ||
+        actionKind === 'paladin_sun_chop' ||
+        actionKind === 'zerk_heavy_chop' ||
+        actionKind === 'cleave' ||
+        actionKind === 'bash' ||
+        sourceSpellId === 'knight_crushing_breaker' ||
+        sourceSpellId === 'knight_radiant_cleave' ||
+        sourceSpellId === 'knight_aegis_strike' ||
+        sourceSpellId === 'beginner_wild_swing';
+      const resist = mon.isSuperior ? 0.58 : mon.isElite ? 0.68 : 1;
+      const pushDist = (isBonk ? 0.56 : isHeavyMelee ? 0.46 : 0.30) * resist;
+      const stutterMs = Math.round((isBonk ? 420 : isHeavyMelee ? 360 : 280) * resist);
+      const pushed = moveContinuous(
+        zone.map,
+        mon.x,
+        mon.y,
+        mon.hitDirX ?? 0,
+        mon.hitDirY ?? 0,
+        1,
+        pushDist
+      );
+      mon.x = pushed.x;
+      mon.y = pushed.y;
+      mon.movePath.length = 0;
+      mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + stutterMs);
+      appliedPushDist = pushDist;
+    }
+
+    // High-Damage Crit STUN! & Big-Crit Stagger:
+    // - High-damage crits attach a full STUN! (halts movement & attacks, shoves back, interrupts windups & non-boss charges!)
+    // - Standard big crits trigger STAGGER! (halts movement briefly & delays next attack)
     if (roll.isCrit && mon.hp > 0 && !mon.isTrainingDummy) {
-      const tpl = MONSTER_TEMPLATES[mon.templateId];
       const staggerIcd = mon.isBoss ? 3500 : 1400;
+      const stunIcd = mon.isBoss ? 5500 : 2400;
       const bigCritThreshold = mon.isBoss
         ? Math.max(24, Math.round(mon.maxHp * 0.05))
         : Math.max(12, Math.min(26, Math.round(mon.maxHp * 0.08)));
-      if (roll.damage >= bigCritThreshold && nowMs - mon.lastStaggerAt >= staggerIcd) {
+      const heavyCritStunThreshold = mon.isBoss
+        ? Math.max(100, Math.round(mon.maxHp * 0.09))
+        : Math.max(30, Math.round(mon.maxHp * 0.15));
+      const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
+      const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
+
+      if (!mon.isWorldBoss && roll.damage >= heavyCritStunThreshold && nowMs - mon.lastStunAt >= stunIcd) {
+        const stunMs = mon.isBoss ? 650 : mon.isSuperior || mon.isElite ? 950 : 1250;
+        mon.lastStunAt = nowMs;
+        mon.lastStaggerAt = nowMs;
+        mon.stunnedUntil = Math.max(mon.stunnedUntil ?? 0, nowMs + stunMs);
+        mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + stunMs);
+        mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + stunMs);
+        mon.hitHeavy = true;
+        mon.hitAnimUntil = nowMs + 420;
+        mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - stunMs));
+        mon.movePath.length = 0;
+
+        // Top up knockback shove on non-boss enemies so heavy crit stuns send them reeling back!
+        if (!mon.isBoss) {
+          const resist = mon.isSuperior ? 0.58 : mon.isElite ? 0.68 : 1;
+          const targetPush = 0.55 * resist;
+          const extraPush = Math.max(0, targetPush - appliedPushDist);
+          if (extraPush > 0.02) {
+            const pushed = moveContinuous(
+              zone.map,
+              mon.x,
+              mon.y,
+              mon.hitDirX ?? 0,
+              mon.hitDirY ?? 0,
+              1,
+              extraPush
+            );
+            mon.x = pushed.x;
+            mon.y = pushed.y;
+          }
+        }
+
+        // Interrupt melee windups & charges cleanly when stunned!
+        if (mon.meleeWindupUntil) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+        }
+        if (mon.chargeState === 'windup' || (!mon.isBoss && mon.chargeState === 'charging')) {
+          mon.chargeState = null;
+          mon.chargeStartX = undefined;
+          mon.chargeStartY = undefined;
+          mon.chargeEndX = undefined;
+          mon.chargeEndY = undefined;
+          mon.chargeStartedAt = undefined;
+          mon.chargeWindupUntil = undefined;
+          mon.chargeVx = 0;
+          mon.chargeVy = 0;
+          mon.chargeHitIds.clear();
+        }
+        if (mon.telegraph) {
+          mon.telegraph.triggersAt += 450;
+        }
+        this.emitEffect(zone.id, {
+          kind: 'warning',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: mon.x,
+          toY: mon.y - 0.5,
+          text: 'STUNNED!',
+          color: '#fde047',
+          timestamp: nowMs
+        });
+      } else if (roll.damage >= bigCritThreshold && nowMs - mon.lastStaggerAt >= staggerIcd) {
         const delayMs = mon.isBoss ? 500 : 850;
         mon.lastStaggerAt = nowMs;
-        mon.staggeredUntil = nowMs + delayMs;
+        mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + delayMs);
+        mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + Math.round(delayMs * 0.65));
         mon.hitHeavy = true;
         mon.hitAnimUntil = nowMs + 380;
-        const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
-        const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
         mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - delayMs));
         if (mon.chargeState === 'windup' && mon.chargeWindupUntil && !mon.isWorldBoss) {
           mon.chargeWindupUntil += 380;
+        }
+        if (mon.meleeWindupUntil && !mon.isWorldBoss) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
         }
         if (mon.telegraph && !mon.isWorldBoss) {
           mon.telegraph.triggersAt += 350;
@@ -4207,7 +4793,7 @@ export class GameWorld {
             : color;
     const hitSourceLabel = sourceSpellId
       ? (SPELLS[sourceSpellId]?.name ?? sourceSpellId)
-      : getEquippedBasicAttack(sp.state).name;
+      : getEffectiveBasicAttack(sp.state).name;
 
     this.emitEffect(zone.id, {
       kind: roll.isCrit ? 'crit' : 'damage',
@@ -4340,13 +4926,22 @@ export class GameWorld {
     mon.chargeEndY = undefined;
     mon.chargeStartedAt = undefined;
     mon.chargeWindupUntil = undefined;
+    mon.meleeWindupStartedAt = undefined;
+    mon.meleeWindupUntil = undefined;
+    mon.meleeTargetX = undefined;
+    mon.meleeTargetY = undefined;
+    mon.recoverUntil = undefined;
+    mon.combatStance = 'idle';
+    mon.stanceEnteredAt = undefined;
     mon.chargeVx = 0;
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
     mon.chargeHitIds.clear();
     mon.hitAnimUntil = 0;
     mon.hitHeavy = false;
+    mon.hitStutterUntil = 0;
     mon.staggeredUntil = 0;
+    mon.stunnedUntil = 0;
     mon.tauntedById = null;
     mon.tauntUntil = 0;
     mon.threatTable.clear();
@@ -4480,6 +5075,15 @@ export class GameWorld {
     mon.chargeEndY = undefined;
     mon.chargeStartedAt = undefined;
     mon.chargeWindupUntil = undefined;
+    mon.meleeWindupStartedAt = undefined;
+    mon.meleeWindupUntil = undefined;
+    mon.meleeTargetX = undefined;
+    mon.meleeTargetY = undefined;
+    mon.recoverUntil = undefined;
+    mon.combatStance = 'idle';
+    mon.stanceEnteredAt = undefined;
+    mon.hitStutterUntil = 0;
+    mon.stunnedUntil = 0;
     mon.chargeVx = 0;
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
@@ -4730,7 +5334,8 @@ export class GameWorld {
             xpBuffMult *
             petXpMult *
             frontierDiaryXpMult *
-            combatEventXpMult
+            combatEventXpMult *
+            this.xpMultiplier
         )
       );
       const { leveledUp } = grantCharacterXp(member.state, xpEach);
@@ -5040,7 +5645,7 @@ export class GameWorld {
 
     const baseSlayerXp = poolEntry?.xpPerKill ?? Math.max(20, Math.round((MONSTER_TEMPLATES[mon.templateId]?.xpReward ?? 25) * 0.9));
     const frostSlayerMult = hasDiaryPerk(killer.state, 'frostpeak_crit_mastery') ? 1.15 : 1;
-    const slayerXp = Math.max(1, Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult));
+    const slayerXp = this.scaleSkillXp(Math.max(1, Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult)));
     const slayerLeveled = grantSkillXp(killer.state.skills.slayer, slayerXp);
     killer.dirtySave = true;
 
@@ -5445,12 +6050,96 @@ export class GameWorld {
     return true;
   }
 
+  /**
+   * Stores freshly gathered raw resources (fish, ore, logs) into the matching Skill Resource Pouch first,
+   * then overflows cleanly 1-per-slot into the 32-slot Backpack (or stacked if the template is stackable).
+   */
+  private addRawGatheredItem(
+    player: PlayerState,
+    templateId: string,
+    desiredQty: number
+  ): {
+    storedInPouch: number;
+    storedInBag: number;
+    totalStored: number;
+    overflowQty: number;
+    firstItem: ItemInstance | null;
+    pouchName: string | null;
+  } {
+    const qty = Math.max(1, Math.floor(desiredQty));
+    const tpl = ITEM_TEMPLATES[templateId];
+    if (!tpl) {
+      return { storedInPouch: 0, storedInBag: 0, totalStored: 0, overflowQty: qty, firstItem: null, pouchName: null };
+    }
+
+    const pouchKind = getResourcePouchKindForTemplate(templateId);
+    const pouchName = pouchKind ? RESOURCE_POUCH_META[pouchKind].name : null;
+    let storedInPouch = 0;
+    let remaining = qty;
+    if (pouchKind) {
+      storedInPouch = addToResourcePouch(player, templateId, remaining);
+      if (storedInPouch > 0) {
+        recordCollectionLogItem(player, templateId, storedInPouch);
+        remaining -= storedInPouch;
+      }
+    }
+
+    let storedInBag = 0;
+    let firstItem: ItemInstance | null = null;
+    if (remaining > 0) {
+      if (tpl.stackable) {
+        const stack = createItemInstance(templateId, { id: generateId(), quantity: remaining, rng: this.rng });
+        firstItem = stack;
+        if (this.addItemToInventory(player, stack)) {
+          storedInBag = remaining;
+          remaining = 0;
+        }
+      } else {
+        for (let i = 0; i < remaining; i++) {
+          const single = createItemInstance(templateId, { id: generateId(), quantity: 1, rng: this.rng });
+          if (!firstItem) firstItem = single;
+          if (this.addItemToInventory(player, single)) {
+            storedInBag += 1;
+          } else {
+            break;
+          }
+        }
+        remaining -= storedInBag;
+      }
+    } else {
+      firstItem = createItemInstance(templateId, { id: generateId(), quantity: 1, rng: this.rng });
+    }
+
+    return {
+      storedInPouch,
+      storedInBag,
+      totalStored: storedInPouch + storedInBag,
+      overflowQty: Math.max(0, remaining),
+      firstItem,
+      pouchName
+    };
+  }
+
   private consumeMaterial(player: PlayerState, templateId: string, amount: number): boolean {
-    const item = player.inventory.find((i) => i.templateId === templateId && i.quantity >= amount);
-    if (item) {
-      item.quantity -= amount;
-      if (item.quantity <= 0) {
-        player.inventory = player.inventory.filter((i) => i.id !== item.id);
+    const totalOwned = getConsumableQuantity(player, templateId);
+    if (totalOwned >= amount) {
+      let remaining = amount;
+      // Consume from Backpack first so on-site Cooking/Smithing frees physical bag slots immediately!
+      const nextInv: ItemInstance[] = [];
+      for (const item of player.inventory) {
+        if (remaining > 0 && item.templateId === templateId) {
+          if (item.quantity <= remaining) {
+            remaining -= item.quantity;
+            continue;
+          }
+          item.quantity -= remaining;
+          remaining = 0;
+        }
+        nextInv.push(item);
+      }
+      player.inventory = nextInv;
+      if (remaining > 0) {
+        removeFromResourcePouch(player, templateId, remaining);
       }
       return true;
     }
@@ -5624,6 +6313,10 @@ export class GameWorld {
     bars[1] = [bar2Candidates[0] ?? '', bar2Candidates[1] ?? '', bar2Candidates[2] ?? ''];
     sp.state.actionBars = bars;
     sp.state.activeActionBar = 0;
+    const prevMove = sp.state.movementSlots;
+    if (!prevMove || (!prevMove[1] && (!prevMove[0] || prevMove[0] === 'beginner_nimble_step'))) {
+      sp.state.movementSlots = getDefaultMovementSlots(cls.id, sp.state.level, sp.state.subClass, 1);
+    }
     syncEquippedFromActiveBar(sp.state);
 
     this.recomputeVitals(sp.state, nowMs);
@@ -6382,7 +7075,8 @@ export class GameWorld {
     const quest = QUEST_DEFINITIONS[questId];
     if (!quest) return;
     const status = getQuestStatus(sp.state, quest.id);
-    if (status !== 'in_progress') {
+    const canPinNextStory = status === 'not_started' && quest.storyLine === 'main';
+    if (status !== 'in_progress' && !canPinNextStory) {
       sp.send({
         type: 'toast',
         text: status === 'completed' ? 'Completed quests cannot be pinned.' : 'Start this quest first to pin it to your HUD.',
@@ -6417,6 +7111,67 @@ export class GameWorld {
       text: `Damage Skin set to ${skin.name}!`,
       tone: 'success'
     });
+  }
+
+  private handleSetCombatFeel(
+    sp: ServerPlayer,
+    tuning: Partial<CombatFeelTuning>,
+    nowMs: number
+  ): void {
+    const current = getEffectiveCombatFeel(sp.state);
+    const next = normalizeCombatFeelTuning(tuning, current);
+    sp.state.combatFeel = next;
+    if (next.mode === 'classic') {
+      sp.state.combatAction = null;
+      sp.pendingBowShot = null;
+    }
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private startCombatAction(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    profile: CombatActionProfile | null,
+    dirX: number,
+    dirY: number,
+    nowMs: number,
+    extra?: { comboStep?: number; spellId?: string; mutatorId?: string }
+  ): ActiveCombatAction | null {
+    if (!profile) return null;
+    const resolvedExtra =
+      extra?.spellId && extra.mutatorId === undefined
+        ? { ...extra, mutatorId: getActiveSpellMutatorId(sp.state, extra.spellId) }
+        : extra;
+    const action = buildActiveCombatAction(profile, dirX, dirY, nowMs, resolvedExtra);
+    sp.state.combatAction = action;
+    sp.state.attackAnimUntil = Math.max(sp.state.attackAnimUntil, action.endsAt);
+    sp.state.attackDirX = action.dirX;
+    sp.state.attackDirY = action.dirY;
+
+    const tuning = getEffectiveCombatFeel(sp.state);
+    if (tuning.mode === 'weighty' && profile.stepImpulse > 0 && !sp.state.activeMountId) {
+      const stepped = moveContinuous(
+        zone.map,
+        sp.state.x,
+        sp.state.y,
+        action.dirX,
+        action.dirY,
+        1,
+        profile.stepImpulse
+      );
+      sp.state.x = stepped.x;
+      sp.state.y = stepped.y;
+    }
+    return action;
+  }
+
+  private cancelCombatActionForMobility(sp: ServerPlayer): void {
+    const tuning = getEffectiveCombatFeel(sp.state);
+    if (!tuning.dodgeCancelsAction) return;
+    if (sp.state.combatAction && sp.state.combatAction.dodgeCancelable !== false) {
+      sp.state.combatAction = null;
+      sp.pendingBowShot = null;
+    }
   }
 
   private handleSlayerAssignTask(sp: ServerPlayer, nowMs: number): void {
@@ -7204,6 +7959,15 @@ export class GameWorld {
 
     if (success) {
       item.upgradeLevel += 1;
+      const upgradeZone = this.zones.get(sp.state.zoneId);
+      if (upgradeZone) {
+        this.dispatchQuestEvent(
+          sp,
+          upgradeZone,
+          { kind: 'item_upgraded', itemTemplateId: item.templateId, newLevel: item.upgradeLevel },
+          nowMs
+        );
+      }
     } else if (tier.downgradeOnFail && !charmUsed && item.upgradeLevel > 0) {
       item.upgradeLevel -= 1;
       downgraded = true;
@@ -7301,8 +8065,9 @@ export class GameWorld {
       stats: { ...def.stats },
       color: def.color
     };
+    const imbueXp = this.scaleSkillXp(40);
     if (sp.state.skills?.runecrafting) {
-      grantSkillXp(sp.state.skills.runecrafting, 40);
+      grantSkillXp(sp.state.skills.runecrafting, imbueXp);
     }
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
@@ -7319,7 +8084,7 @@ export class GameWorld {
     });
     sp.send({
       type: 'toast',
-      text: `Imbued ${item.name} with ${def.name} (${def.summary})! +40 Runecrafting XP`,
+      text: `Imbued ${item.name} with ${def.name} (${def.summary})! +${imbueXp} Runecrafting XP`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -7352,8 +8117,9 @@ export class GameWorld {
       sp.state.inventory = sp.state.inventory.filter((i) => i.id !== stoneStack.id);
     }
     item.bonusStats = rollReforgedBonusStats(item, this.rng);
+    const reforgeXp = this.scaleSkillXp(35);
     if (sp.state.skills?.smithing) {
-      grantSkillXp(sp.state.skills.smithing, 35);
+      grantSkillXp(sp.state.skills.smithing, reforgeXp);
     }
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
@@ -7370,7 +8136,7 @@ export class GameWorld {
     });
     sp.send({
       type: 'toast',
-      text: `Reforged ${item.name}'s bonus affixes! +35 Smithing XP`,
+      text: `Reforged ${item.name}'s bonus affixes! +${reforgeXp} Smithing XP`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -7422,7 +8188,7 @@ export class GameWorld {
 
     sp.state.gold += yieldInfo.gold;
     if (sp.state.skills?.smithing) {
-      grantSkillXp(sp.state.skills.smithing, yieldInfo.smithingXp);
+      grantSkillXp(sp.state.skills.smithing, this.scaleSkillXp(yieldInfo.smithingXp));
     }
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
@@ -7570,7 +8336,7 @@ export class GameWorld {
     if (incoming.kind === 'quest') return false;
     if (!player.bank) player.bank = [];
     const tpl = ITEM_TEMPLATES[incoming.templateId];
-    if (tpl?.stackable) {
+    if (tpl?.stackable || tpl?.kind === 'material') {
       const existing = player.bank.find((i) => i.templateId === incoming.templateId);
       if (existing) {
         existing.quantity += incoming.quantity;
@@ -7643,10 +8409,37 @@ export class GameWorld {
     if (idx === -1) return;
     const item = sp.state.bank[idx];
     const tpl = ITEM_TEMPLATES[item.templateId];
-    const qty = tpl?.stackable
-      ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
+    const bankStacked = Boolean(tpl?.stackable || tpl?.kind === 'material');
+    const requestedQty = bankStacked
+      ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? (tpl?.stackable ? item.quantity : 1)) || 1)))
       : 1;
 
+    if (!tpl?.stackable && bankStacked) {
+      // OSRS-style non-stackable material (e.g. raw fish): unpack into individual backpack slots!
+      const freeSlots = Math.max(0, MAX_INVENTORY_SIZE - sp.state.inventory.length);
+      const countToMove = Math.min(requestedQty, freeSlots);
+      if (countToMove <= 0) {
+        this.notifyInventoryFull(sp, item.name, nowMs, true);
+        return;
+      }
+      for (let k = 0; k < countToMove; k++) {
+        this.addItemToInventory(sp.state, { ...structuredClone(item), id: generateId(), quantity: 1 });
+      }
+      item.quantity -= countToMove;
+      if (item.quantity <= 0) {
+        sp.state.bank.splice(idx, 1);
+      }
+      sp.dirtySave = true;
+      this.recomputeVitals(sp.state, nowMs);
+      sp.send({
+        type: 'toast',
+        text: `Withdrew ${item.name}${countToMove > 1 ? ` ×${countToMove}` : ''} to Backpack.`,
+        tone: 'info'
+      });
+      return;
+    }
+
+    const qty = requestedQty;
     if (qty < item.quantity && tpl?.stackable) {
       const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
       if (!this.addItemToInventory(sp.state, slice)) {
@@ -7994,27 +8787,164 @@ export class GameWorld {
 
   private handleBankDepositResources(sp: ServerPlayer, nowMs: number): void {
     if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
-    let movedStacks = 0;
+    let movedItems = 0;
+    let movedFromPouches = 0;
+
+    // 1. Empty all 3 Skill Resource Pouches (Angler's Creel, Miner's Ore Sack, Timber Harness) straight into infinite-stack Bank Vault!
+    if (sp.state.resourcePouches) {
+      for (const pouchKind of RESOURCE_POUCH_KINDS) {
+        const bucket = sp.state.resourcePouches[pouchKind];
+        if (!bucket) continue;
+        for (const [tplId, qty] of Object.entries(bucket)) {
+          if (!qty || qty <= 0) continue;
+          const bankItem = createItemInstance(tplId, { id: generateId(), quantity: qty, rng: this.rng });
+          if (this.addItemToBank(sp.state, bankItem)) {
+            delete bucket[tplId];
+            movedItems += qty;
+            movedFromPouches += qty;
+          }
+        }
+      }
+    }
+
+    // 2. Deposit all unlocked materials from Backpack into infinite-stack Bank Vault!
     const remaining: ItemInstance[] = [];
     for (const item of sp.state.inventory) {
       if (item.kind === 'material' && !item.locked) {
         if (this.addItemToBank(sp.state, item)) {
-          movedStacks += 1;
+          movedItems += item.quantity;
           continue;
         }
       }
       remaining.push(item);
     }
     sp.state.inventory = remaining;
-    if (movedStacks === 0) {
-      sp.send({ type: 'toast', text: 'No unlocked materials to deposit (or Vault is full).', tone: 'info' });
+
+    if (movedItems === 0) {
+      sp.send({ type: 'toast', text: 'No unlocked materials or pouch resources to deposit (or Vault is full).', tone: 'info' });
+      return;
+    }
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    const pouchNote = movedFromPouches > 0 ? ` (${movedFromPouches} from Pouches)` : '';
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${movedItems} raw resource${movedItems === 1 ? '' : 's'}${pouchNote} into Bank Vault!`,
+      tone: 'success'
+    });
+  }
+
+  private handleToolBeltStow(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
+    if (idx < 0) return;
+    const item = sp.state.inventory[idx];
+    const slot = getToolBeltSlotForTemplate(item.templateId);
+    if (!slot) {
+      sp.send({ type: 'toast', text: 'Only gathering tools (Axes, Pickaxes, Fishing Tools) fit on your Tool Belt.', tone: 'warning' });
+      return;
+    }
+    if (!sp.state.toolBelt) sp.state.toolBelt = {};
+    const previous = sp.state.toolBelt[slot];
+    sp.state.inventory.splice(idx, 1);
+    if (previous) {
+      sp.state.inventory.push(previous);
+    }
+    sp.state.toolBelt[slot] = item;
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    const meta = TOOL_BELT_SLOT_META[slot];
+    sp.send({
+      type: 'toast',
+      text: previous
+        ? `Belted ${item.name} (${meta.shortLabel}) — ${previous.name} returned to Backpack.`
+        : `Belted ${item.name} to your Tool Belt (${meta.shortLabel}) — auto-drawn when skilling!`,
+      tone: 'success'
+    });
+  }
+
+  private handleToolBeltRemove(sp: ServerPlayer, slot: ToolBeltSlot, nowMs: number): void {
+    const tool = sp.state.toolBelt?.[slot];
+    if (!tool) return;
+    if (sp.state.inventory.length >= MAX_INVENTORY_SIZE) {
+      sp.send({ type: 'toast', text: `Backpack is full (${MAX_INVENTORY_SIZE}/${MAX_INVENTORY_SIZE}) — free 1 slot first.`, tone: 'warning' });
+      return;
+    }
+    delete sp.state.toolBelt![slot];
+    sp.state.inventory.push(tool);
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Moved ${tool.name} from Tool Belt to Backpack.`,
+      tone: 'info'
+    });
+  }
+
+  private handlePouchEmptyToBag(sp: ServerPlayer, pouch: ResourcePouchKind, nowMs: number): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    if (!bucket || Object.keys(bucket).length === 0) {
+      sp.send({ type: 'toast', text: `${meta.name} is already empty.`, tone: 'info' });
+      return;
+    }
+    let moved = 0;
+    for (const [tplId, qty] of Object.entries(bucket)) {
+      if (!qty || qty <= 0) continue;
+      let rem = qty;
+      while (rem > 0 && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+        const single = createItemInstance(tplId, { id: generateId(), quantity: 1, rng: this.rng });
+        sp.state.inventory.push(single);
+        rem -= 1;
+        moved += 1;
+      }
+      if (rem <= 0) {
+        delete bucket[tplId];
+      } else {
+        bucket[tplId] = rem;
+        break;
+      }
+    }
+    if (moved === 0) {
+      sp.send({ type: 'toast', text: `Backpack is full (${MAX_INVENTORY_SIZE}/${MAX_INVENTORY_SIZE})!`, tone: 'warning' });
       return;
     }
     sp.dirtySave = true;
     this.recomputeVitals(sp.state, nowMs);
     sp.send({
       type: 'toast',
-      text: `Deposited ${movedStacks} resource stack${movedStacks === 1 ? '' : 's'} into Bank Vault!`,
+      text: `Moved ${moved} raw item${moved === 1 ? '' : 's'} from ${meta.name} to Backpack.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePouchDepositBank(sp: ServerPlayer, pouch: ResourcePouchKind, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    if (!bucket || Object.keys(bucket).length === 0) {
+      sp.send({ type: 'toast', text: `${meta.name} is already empty.`, tone: 'info' });
+      return;
+    }
+    let moved = 0;
+    for (const [tplId, qty] of Object.entries(bucket)) {
+      if (!qty || qty <= 0) continue;
+      const bankItem = createItemInstance(tplId, { id: generateId(), quantity: qty, rng: this.rng });
+      if (this.addItemToBank(sp.state, bankItem)) {
+        delete bucket[tplId];
+        moved += qty;
+      }
+    }
+    if (moved === 0) {
+      sp.send({ type: 'toast', text: 'Bank Vault is full!', tone: 'warning' });
+      return;
+    }
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${moved} raw item${moved === 1 ? '' : 's'} from ${meta.name} into Bank Vault!`,
       tone: 'success'
     });
   }
@@ -8092,25 +9022,52 @@ export class GameWorld {
 
   private handleSetBasicAttack(sp: ServerPlayer, attackId: string, nowMs: number): void {
     const atk = BASIC_ATTACKS[attackId];
-    if (!atk) {
+    if (atk) {
+      if (!isBasicAttackUnlockedForPlayer(sp.state, atk)) {
+        const reqLabel =
+          atk.jobTier === 2
+            ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+            : atk.jobTier === 1
+              ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+              : `Level ${atk.unlockLevel}`;
+        sp.send({ type: 'toast', text: `${atk.name} requires ${reqLabel}.`, tone: 'warning' });
+        return;
+      }
+      if (sp.state.basicAttackId === atk.id) return;
+      sp.state.basicAttackId = atk.id;
+      this.recomputeVitals(sp.state, nowMs);
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: `Main Attack set to ${atk.name}!`, tone: 'success' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    const spDef = SPELLS[attackId];
+    if (!spDef) {
       sp.send({ type: 'toast', text: 'Unknown main attack ability.', tone: 'warning' });
       return;
     }
-    if (!isBasicAttackUnlockedForPlayer(sp.state, atk)) {
-      const reqLabel =
-        atk.jobTier === 2
-          ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
-          : atk.jobTier === 1
-            ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
-            : `Level ${atk.unlockLevel}`;
-      sp.send({ type: 'toast', text: `${atk.name} requires ${reqLabel}.`, tone: 'warning' });
+    if (!isSpellBindableToMainAttack(spDef)) {
+      sp.send({ type: 'toast', text: `${spDef.name} is a utility/buff skill and stays on your Action Bar.`, tone: 'warning' });
       return;
     }
-    if (sp.state.basicAttackId === atk.id) return;
-    sp.state.basicAttackId = atk.id;
+    if (!isSpellUnlockedForPlayer(sp.state, spDef)) {
+      const reqTier = getSpellJobTier(spDef);
+      const reqLabel =
+        reqTier === 2
+          ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+          : reqTier === 1
+            ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+            : `Level ${spDef.unlockLevel}`;
+      sp.send({ type: 'toast', text: `${spDef.name} requires ${reqLabel}.`, tone: 'warning' });
+      return;
+    }
+    if (sp.state.basicAttackId === spDef.id) return;
+    sp.state.basicAttackId = spDef.id;
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
-    sp.send({ type: 'toast', text: `Main Attack set to ${atk.name}!`, tone: 'success' });
+    const autoNote = spDef.cooldownMs > 900 || spDef.mpCost > 0 ? ' (auto-weaves weapon swing on CD/OOM!)' : '!';
+    sp.send({ type: 'toast', text: `Main Attack set to ${spDef.name}${autoNote}`, tone: 'success' });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
@@ -8147,6 +9104,20 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, Date.now());
   }
 
+  private handleSetMovementSlots(sp: ServerPlayer, rawSlots: [string, string]): void {
+    if (!Array.isArray(rawSlots)) return;
+    const jobTier = getPlayerJobTier(sp.state);
+    const s0 = isValidMovementSlot(rawSlots[0], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
+      ? rawSlots[0]
+      : '';
+    const s1 = isValidMovementSlot(rawSlots[1], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
+      ? rawSlots[1]
+      : '';
+    sp.state.movementSlots = [s0, s1];
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, Date.now());
+  }
+
   private handleInteractNpc(sp: ServerPlayer, npcId: string, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
     const npc = zone.map.npcs.find((n) => n.id === npcId);
@@ -8161,7 +9132,29 @@ export class GameWorld {
     }
   }
 
+  private markNpcMetInternal(sp: ServerPlayer, npcId: string): boolean {
+    if (!npcId) return false;
+    if (!Array.isArray(sp.state.metNpcIds)) sp.state.metNpcIds = [];
+    if (sp.state.metNpcIds.includes(npcId)) return false;
+    sp.state.metNpcIds.push(npcId);
+    sp.dirtySave = true;
+    return true;
+  }
+
+  private handleMarkNpcMet(sp: ServerPlayer, npcId: string, nowMs: number): void {
+    if (this.markNpcMetInternal(sp, npcId)) {
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+    }
+  }
+
   private executeNpcInteraction(sp: ServerPlayer, npc: NpcState, nowMs: number): void {
+    // Turn hero naturally to face the NPC they are conversing with!
+    const dx = npc.x - sp.state.x;
+    const dy = npc.y - sp.state.y;
+    if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+      this.setPlayerAim(sp, dx, dy);
+    }
+
     if (npc.id === 'npc_tutorial_guide') {
       sp.send({ type: 'npc_dialogue', payload: this.buildTutorialGuideDialogue(sp, npc) });
       return;
@@ -8170,7 +9163,8 @@ export class GameWorld {
     if (dialogue) {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
     } else {
-      this.executeNpcService(sp, npc, nowMs);
+      const firstMeetingDialogue = buildServiceFirstMeetingDialogue(sp.state, npc) ?? undefined;
+      this.executeNpcService(sp, npc, nowMs, firstMeetingDialogue);
     }
     if (isTutorialTownNpcId(npc.id)) {
       const zone = this.getZoneForPlayer(sp);
@@ -8178,7 +9172,12 @@ export class GameWorld {
     }
   }
 
-  private executeNpcService(sp: ServerPlayer, npc: NpcState, nowMs: number): void {
+  private executeNpcService(
+    sp: ServerPlayer,
+    npc: NpcState,
+    nowMs: number,
+    firstMeetingDialogue?: NpcDialoguePayload
+  ): void {
     if (npc.role === 'healer') {
       sp.state.hp = sp.state.maxHp;
       sp.state.mp = sp.state.maxMp;
@@ -8193,6 +9192,9 @@ export class GameWorld {
         timestamp: nowMs
       });
       sp.send({ type: 'toast', text: `${npc.name}: Your HP & MP are fully restored!`, tone: 'success' });
+      if (firstMeetingDialogue) {
+        sp.send({ type: 'npc_dialogue', payload: firstMeetingDialogue });
+      }
       return;
     }
     if (npc.role === 'apothecary') {
@@ -8206,7 +9208,7 @@ export class GameWorld {
     if (npc.role === 'exchange_clerk') {
       this.sendMarketState(sp);
     }
-    sp.send({ type: 'npc_open', npc });
+    sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
   }
 
   private handleQuestDialogueAction(
@@ -8223,6 +9225,8 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `Move closer to ${npc.name} to continue talking.`, tone: 'warning' });
       return;
     }
+
+    this.markNpcMetInternal(sp, npc.id);
 
     if (action === 'open_service') {
       this.executeNpcService(sp, npc, nowMs);
@@ -8247,13 +9251,20 @@ export class GameWorld {
         return;
       }
 
+      const firstStageObj = quest.stages[0]?.objective;
+      const startStage =
+        quest.stages.length > 1 &&
+        firstStageObj?.kind === 'talk_npc' &&
+        doesQuestNpcMatch(sp.state, firstStageObj.npcId, npc.id)
+          ? 1
+          : 0;
       sp.state.quests[quest.id] = {
         status: 'in_progress',
-        stage: 0,
+        stage: startStage,
         counters: {},
         startedAt: nowMs
       };
-      if (!sp.state.pinnedQuestId) {
+      if (!sp.state.pinnedQuestId || quest.storyLine === 'main') {
         sp.state.pinnedQuestId = quest.id;
       }
       sp.dirtySave = true;
@@ -8264,13 +9275,13 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: 'QUEST STARTED!',
+        text: quest.storyLine === 'main' ? 'MAIN STORY STARTED!' : 'QUEST STARTED!',
         color: '#f6d365',
         timestamp: nowMs
       });
       sp.send({
         type: 'toast',
-        text: `Quest Started: ${quest.name} — ${quest.stages[0]?.objectiveLabel ?? quest.acceptDialogue.acceptedReply}`,
+        text: `Quest Started: ${quest.name} — ${quest.stages[startStage]?.objectiveLabel ?? quest.acceptDialogue.acceptedReply}`,
         tone: 'info'
       });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -8294,7 +9305,9 @@ export class GameWorld {
               ? 'quest_hatchet_head'
               : quest.id === 'quest_pick_and_spark' && stage.id === 'orin_pickhead'
                 ? 'quest_pick_head'
-                : null;
+                : quest.id === 'quest_msq_02_tools_of_trade' && stage.id === 'meet_torin'
+                  ? 'quest_quarry_sample'
+                  : null;
         if (stageQuestItemId && ITEM_TEMPLATES[stageQuestItemId]) {
           const qt = ITEM_TEMPLATES[stageQuestItemId];
           this.addQuestItem(sp.state, {
@@ -8367,13 +9380,19 @@ export class GameWorld {
     if (sp.state.pinnedQuestId === quest.id) {
       sp.state.pinnedQuestId = null;
     }
+    if (quest.nextQuestId && QUEST_DEFINITIONS[quest.nextQuestId] && getQuestStatus(sp.state, quest.nextQuestId) === 'not_started') {
+      if (!sp.state.pinnedQuestId || quest.storyLine === 'main') {
+        sp.state.pinnedQuestId = quest.nextQuestId;
+      }
+    }
 
     const rw = quest.rewards;
     if (rw.gold && rw.gold > 0) {
       sp.state.gold += rw.gold;
     }
-    if (rw.xp && rw.xp > 0) {
-      const { leveledUp } = grantCharacterXp(sp.state, rw.xp);
+    const questXpAwarded = rw.xp && rw.xp > 0 ? this.scaleCharXp(rw.xp) : 0;
+    if (questXpAwarded > 0) {
+      const { leveledUp } = grantCharacterXp(sp.state, questXpAwarded);
       if (leveledUp) {
         this.emitEffect(zone.id, {
           kind: 'levelup',
@@ -8392,6 +9411,7 @@ export class GameWorld {
     if (rw.skillXp) {
       for (const [skillKey, xpVal] of Object.entries(rw.skillXp) as Array<[keyof PlayerState['skills'], number]>) {
         if (!xpVal || xpVal <= 0) continue;
+        let actualSkillXp: number;
         if (
           skillKey === 'fishing' ||
           skillKey === 'woodcutting' ||
@@ -8401,11 +9421,12 @@ export class GameWorld {
           skillKey === 'herblore' ||
           skillKey === 'runecrafting'
         ) {
-          this.grantLifeSkillXp(sp, zone, skillKey, xpVal, nowMs);
+          actualSkillXp = this.grantLifeSkillXp(sp, zone, skillKey, xpVal, nowMs);
         } else {
-          grantSkillXp(sp.state.skills[skillKey], xpVal);
+          actualSkillXp = this.scaleSkillXp(xpVal);
+          grantSkillXp(sp.state.skills[skillKey], actualSkillXp);
         }
-        grantedSkillXp.push({ skill: skillKey, xp: xpVal });
+        grantedSkillXp.push({ skill: skillKey, xp: actualSkillXp });
       }
     }
 
@@ -8506,7 +9527,7 @@ export class GameWorld {
       questPoints: quest.questPoints,
       totalQuestPoints: qpTotals.earned,
       gold: rw.gold,
-      xp: rw.xp,
+      xp: questXpAwarded || rw.xp,
       items: grantedItems,
       skillXp: grantedSkillXp,
       unlockLabels,
@@ -8769,14 +9790,17 @@ export class GameWorld {
     skillKey: 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing' | 'herblore' | 'runecrafting',
     amount: number,
     nowMs: number
-  ): void {
+  ): number {
     const guildGatherBonus = this.getGuildBonusesForPlayer(sp.state).gatherXpBonus;
     const xpBuffMult = getPlayerXpMultiplier(sp.state, nowMs);
     const petPerk = getActivePetPerk(sp.state);
     const petSkillMult = petPerk?.skillBonusKind === skillKey ? 1 + (petPerk.skillXpBonusPct ?? 0) : 1;
     const activeEvent = this.getActiveMiniEventFor(zone.id, skillKey);
     const eventMult = activeEvent ? 1 + activeEvent.bonusXpPct / 100 : 1;
-    const scaledAmount = Math.max(1, Math.round(amount * (1 + guildGatherBonus) * xpBuffMult * petSkillMult * eventMult));
+    const scaledAmount = Math.max(
+      1,
+      Math.round(amount * (1 + guildGatherBonus) * xpBuffMult * petSkillMult * eventMult * this.skillXpMultiplier)
+    );
     const leveled = grantSkillXp(sp.state.skills[skillKey], scaledAmount);
     sp.dirtySave = true;
     this.awardGuildContribution(sp, 6, nowMs);
@@ -8827,6 +9851,7 @@ export class GameWorld {
       });
       sp.send({ type: 'toast', text: `Skill Up: ${label}`, tone: 'success' });
     }
+    return scaledAmount;
   }
 
   private findClosestWalkableAdjacent(zone: ZoneRuntime, tx: number, ty: number, fromX: number, fromY: number): GridPoint | null {
@@ -8836,7 +9861,7 @@ export class GameWorld {
         if (dx === 0 && dy === 0) continue;
         const cx = tx + dx;
         const cy = ty + dy;
-        if (isTileWalkable(zone.map, cx, cy)) {
+        if (isBoxWalkable(zone.map, cx, cy)) {
           candidates.push({ x: cx, y: cy });
         }
       }
@@ -8858,9 +9883,10 @@ export class GameWorld {
     if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= maxRange) {
       this.executeNodeInteraction(sp, zone, node, nowMs);
     } else {
-      const dest = isTileWalkable(zone.map, node.x, node.y)
-        ? { x: node.x, y: node.y }
-        : this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y);
+      const dest =
+        isTileWalkable(zone.map, node.x, node.y) && !getResourceNodeCollider(node)
+          ? { x: node.x, y: node.y }
+          : this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y);
       if (!dest) {
         sp.send({ type: 'toast', text: 'Cannot reach that spot from here.', tone: 'warning' });
         return;
@@ -8897,12 +9923,23 @@ export class GameWorld {
     }
 
     if (node.kind === 'campfire') {
-      sp.send({ type: 'cooking_open', campfireName: node.name });
+      sp.send({
+        type: 'cooking_open',
+        campfireName: node.name,
+        stationTier: getCookingStationTier(node.id, node.tierId)
+      });
       return;
     }
 
     if (node.kind === 'anvil') {
-      sp.send({ type: 'smithing_open', anvilName: node.name });
+      const station = getSmithingStationMeta(node.id, node.tierId);
+      sp.send({
+        type: 'smithing_open',
+        anvilName: node.name,
+        stationRole: station.role,
+        stationTier: station.tier,
+        stationNodeId: node.id
+      });
       return;
     }
 
@@ -8932,49 +9969,48 @@ export class GameWorld {
         return;
       }
       const herbDef = HERB_PATCH_TIERS[node.tierId] ?? HERB_PATCH_TIERS.sunleaf_patch;
-      node.hp = 0;
-      node.depletedUntil = nowMs + (node.respawnMs || herbDef.respawnMs);
-
-      const gatherStats = computePlayerStats(sp.state, nowMs);
-      const bonusChance = Math.min(0.4, (herbLvl - 1) * 0.03) + gatherStats.doubleGatherChance;
-      const qty = this.rng() < bonusChance ? 2 : 1;
-      const xpGain = Math.round(herbDef.xp * gatherStats.gatherXpMultiplier);
-
-      const herbItem = createItemInstance(herbDef.herbTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-      const added = this.addItemToInventory(sp.state, herbItem);
-      if (!added) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: herbItem, rarity: herbItem.rarity, label: herbItem.name }, nowMs);
-        this.notifyInventoryFull(sp, herbItem.name, nowMs, true);
+      if (node.maxHp <= 1) {
+        this.rollInitialNodeHp(node);
       }
+      const chopIntervalMs = Math.max(540, Math.round(860 - Math.min(240, (herbLvl - 1) * 20)));
 
-      this.grantLifeSkillXp(sp, zone, 'herblore', xpGain, nowMs);
-      this.incrementDiaryStat(sp.state, 'herbsGathered', qty);
-      sp.dirtySave = true;
+      sp.woodcutSession = {
+        nodeId: node.id,
+        mode: 'herblore',
+        toolTemplateId: herbDef.herbTemplateId,
+        nextChopAt: nowMs + 420,
+        chopIntervalMs,
+        axeTier: 1,
+        reqLevel: node.reqLevel,
+        consecutiveGlances: 0,
+        lastSweetSpotAt: 0,
+        sweetSpotHits: 0
+      };
+      sp.state.activeSkill = 'herblore';
+      sp.state.skillNodeId = node.id;
+      sp.state.skillTargetX = node.x;
+      sp.state.skillTargetY = node.y;
+      sp.state.skillAnimVariant = 'forage';
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
 
-      this.emitEffect(zone.id, {
-        kind: 'loot',
-        fromX: node.x,
-        fromY: node.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: `+${qty} ${herbItem.name}`,
-        color: herbDef.accentColor,
-        timestamp: nowMs
-      });
       sp.send({
-        type: 'toast',
-        text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP)`,
-        tone: 'success'
+        type: 'woodcut_state',
+        session: {
+          nodeId: node.id,
+          mode: 'herblore',
+          treeName: herbDef.name,
+          logTemplateId: herbDef.herbTemplateId,
+          toolTemplateId: herbDef.herbTemplateId,
+          hp: node.hp,
+          maxHp: node.maxHp,
+          axeTier: 1,
+          woodcuttingLevel: herbLvl,
+          chopIntervalMs,
+          lastActionText: 'Kneeling to trim fresh stems...'
+        }
       });
-      for (let i = 0; i < qty; i++) {
-        this.dispatchQuestEvent(
-          sp,
-          zone,
-          { kind: 'herb_gathered', herbTemplateId: herbDef.herbTemplateId, zoneId: zone.id },
-          nowMs
-        );
-      }
-      this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
       this.sendZoneSnapshotToPlayer(sp, nowMs);
       return;
     }
@@ -8995,43 +10031,48 @@ export class GameWorld {
         return;
       }
       const essDef = RUNE_ESSENCE_TIERS[node.tierId] ?? RUNE_ESSENCE_TIERS.rune_essence_rock;
-      node.hp = 0;
-      node.depletedUntil = nowMs + (node.respawnMs || essDef.respawnMs);
-
-      const gatherStats = computePlayerStats(sp.state, nowMs);
-      const span = Math.max(1, essDef.yieldMax - essDef.yieldMin + 1);
-      let qty = essDef.yieldMin + Math.floor(this.rng() * span);
-      if (this.rng() < Math.min(0.35, (rcLvl - 1) * 0.03) + gatherStats.doubleGatherChance) {
-        qty += 1;
+      if (node.maxHp <= 1) {
+        this.rollInitialNodeHp(node);
       }
-      const xpGain = Math.round(essDef.xp * gatherStats.gatherXpMultiplier);
+      const chopIntervalMs = Math.max(560, Math.round(900 - Math.min(240, (rcLvl - 1) * 22)));
 
-      const essItem = createItemInstance(essDef.essenceTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-      const added = this.addItemToInventory(sp.state, essItem);
-      if (!added) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: essItem, rarity: essItem.rarity, label: essItem.name }, nowMs);
-        this.notifyInventoryFull(sp, essItem.name, nowMs, true);
-      }
+      sp.woodcutSession = {
+        nodeId: node.id,
+        mode: 'runecrafting',
+        toolTemplateId: essDef.essenceTemplateId,
+        nextChopAt: nowMs + 420,
+        chopIntervalMs,
+        axeTier: 1,
+        reqLevel: node.reqLevel,
+        consecutiveGlances: 0,
+        lastSweetSpotAt: 0,
+        sweetSpotHits: 0
+      };
+      sp.state.activeSkill = 'runecrafting';
+      sp.state.skillNodeId = node.id;
+      sp.state.skillTargetX = node.x;
+      sp.state.skillTargetY = node.y;
+      sp.state.skillAnimVariant = 'siphon';
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
 
-      this.grantLifeSkillXp(sp, zone, 'runecrafting', xpGain, nowMs);
-      sp.dirtySave = true;
-
-      this.emitEffect(zone.id, {
-        kind: 'loot',
-        fromX: node.x,
-        fromY: node.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: `+${qty} ${essItem.name}`,
-        color: essDef.accentColor,
-        timestamp: nowMs
-      });
       sp.send({
-        type: 'toast',
-        text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP)`,
-        tone: 'success'
+        type: 'woodcut_state',
+        session: {
+          nodeId: node.id,
+          mode: 'runecrafting',
+          treeName: essDef.name,
+          logTemplateId: essDef.essenceTemplateId,
+          toolTemplateId: essDef.essenceTemplateId,
+          hp: node.hp,
+          maxHp: node.maxHp,
+          axeTier: 1,
+          woodcuttingLevel: rcLvl,
+          chopIntervalMs,
+          lastActionText: 'Channeling arcane ley stream...'
+        }
       });
-      this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
       this.sendZoneSnapshotToPlayer(sp, nowMs);
       return;
     }
@@ -9046,41 +10087,56 @@ export class GameWorld {
         });
         return;
       }
-      const pole = getEquippedTool(sp.state, 'fishing_pole', fishingLvl);
+      const fishPouchCap = getResourcePouchCapacity(fishingLvl).capacity;
+      const fishPouchUsed = getResourcePouchUsed(sp.state.resourcePouches, 'fish');
+      if (fishPouchUsed >= fishPouchCap && sp.state.inventory.length >= MAX_INVENTORY_SIZE) {
+        sp.send({
+          type: 'toast',
+          text: `Your Angler's Creel (${fishPouchUsed}/${fishPouchCap}) and Bag (${sp.state.inventory.length}/${MAX_INVENTORY_SIZE}) are full! Cook your catch or visit the Bank.`,
+          tone: 'warning'
+        });
+        return;
+      }
+
+      const spotDef = FISHING_SPOT_TIERS[node.tierId] ?? FISHING_SPOT_TIERS.shallow_fish;
+      const requiredStyle = spotDef.requiredToolStyle;
+      const toolHint = getRequiredToolHintForStyle(requiredStyle);
+
+      // OSRS-style Bag Auto-Use: draw the best matching fishing tool straight from your bag (or equipped slot)
+      // WITHOUT unequipping your Sword / Bow / Staff!
+      const pole = getBestAvailableFishingToolForStyle(sp.state, requiredStyle, fishingLvl);
       if (!pole) {
-        const bagPole = getBestToolInInventory(sp.state.inventory, 'fishing_pole', fishingLvl);
         const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
         sp.send({
           type: 'toast',
-          text: bagPole
-            ? `Equip your ${bagPole.item.name} in your Weapon slot to fish!`
-            : unlocked
-              ? 'You must equip a Fishing Pole to fish! Buy one from Old Barnaby or Bram (30g).'
-              : 'You need an equipped Fishing Pole! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".',
+          text: unlocked
+            ? `${spotDef.name} requires a ${toolHint.label} (Fishing Lv.${toolHint.minLevel}+) in your bag! Buy a ${toolHint.exampleTool} from Old Barnaby.`
+            : `Carry a ${toolHint.label} in your bag to fish here! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".`,
           tone: 'warning'
         });
-        if (bagPole) {
-          sp.send({
-            type: 'tool_swap_prompt',
-            nodeId: node.id,
-            nodeName: node.name,
-            skillLabel: 'Fishing',
-            actionLabel: 'Fish',
-            toolItemId: bagPole.item.id,
-            toolTemplateId: bagPole.item.templateId,
-            toolName: bagPole.item.name
-          });
-        }
         return;
       }
-      const spotDef = FISHING_SPOT_TIERS[node.tierId] ?? FISHING_SPOT_TIERS.shallow_fish;
+
+      const toolStyle = pole.style;
       const diaryFishLuck = hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth') ? 0.15 : 0;
-      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng, diaryFishLuck);
+      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng, diaryFishLuck, toolStyle);
       const fishTpl = ITEM_TEMPLATES[rolled.templateId];
       if (!fishTpl) return;
+      const toolMatched = true;
 
       const sessionId = `fish_${generateId().slice(0, 8)}`;
-      const biteDelayMs = Math.round(850 + this.rng() * 750);
+      // Tool-paced intro + genuine variable wait (shortest for shallow cast nets, longest for deep harpoons)
+      const [minWaitMs, spreadWaitMs] =
+        toolStyle === 'net'
+          ? [2350, 2200]
+          : toolStyle === 'spear'
+            ? [2450, 2400]
+            : toolStyle === 'fly_rod'
+              ? [2600, 2700]
+              : toolStyle === 'harpoon'
+                ? [2850, 3100]
+                : [2650, 3100];
+      const biteDelayMs = Math.round(minWaitMs + this.rng() * spreadWaitMs);
       sp.fishingSession = {
         sessionId,
         nodeId: node.id,
@@ -9093,17 +10149,8 @@ export class GameWorld {
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
-
-      this.emitEffect(zone.id, {
-        kind: 'splash',
-        fromX: sp.state.x,
-        fromY: sp.state.y,
-        toX: node.x,
-        toY: node.y,
-        text: 'CAST!',
-        color: '#73d8ff',
-        timestamp: nowMs
-      });
+      sp.state.skillToolTemplateId = pole.item.templateId;
+      sp.state.skillToolDrawUntil = pole.fromBag ? nowMs + 520 : undefined;
 
       sp.send({
         type: 'fishing_start',
@@ -9117,7 +10164,12 @@ export class GameWorld {
           difficulty: rolled.difficulty,
           poleTier: pole.tier,
           fishingLevel: fishingLvl,
-          biteDelayMs
+          biteDelayMs,
+          toolStyle,
+          toolTemplateId: pole.item.templateId,
+          toolName: pole.item.name,
+          toolMatched,
+          fromBag: pole.fromBag
         }
       });
       return;
@@ -9138,43 +10190,34 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is regrowing (${secs}s)...`, tone: 'info' });
         return;
       }
-      const axe = getEquippedTool(sp.state, 'axe', wcLvl);
+      // OSRS-style Bag Auto-Use: draw best qualifying Axe straight from your bag (or equipped slot)
+      // while leaving your combat weapon equipped!
+      const axe = getBestAvailableTool(sp.state, 'axe', wcLvl);
       if (!axe) {
-        const bagAxe = getBestToolInInventory(sp.state.inventory, 'axe', wcLvl);
         const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
         sp.send({
           type: 'toast',
-          text: bagAxe
-            ? `Equip your ${bagAxe.item.name} in your Weapon slot to chop trees!`
-            : unlocked
-              ? 'You must equip a Woodcutting Axe to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
-              : 'You need an equipped Woodcutting Axe! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
+          text: unlocked
+            ? 'Carry a Woodcutting Axe in your bag to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
+            : 'Carry a Woodcutting Axe in your bag! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
           tone: 'warning'
         });
-        if (bagAxe) {
-          sp.send({
-            type: 'tool_swap_prompt',
-            nodeId: node.id,
-            nodeName: node.name,
-            skillLabel: 'Woodcutting',
-            actionLabel: 'Chop',
-            toolItemId: bagAxe.item.id,
-            toolTemplateId: bagAxe.item.templateId,
-            toolName: bagAxe.item.name
-          });
-        }
         return;
       }
       const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
       const speedMult = Math.max(0.45, 1 - (axe.tier - 1) * 0.22 - Math.min(0.25, (wcLvl - 1) * 0.025));
-      const chopIntervalMs = Math.max(460, Math.round(treeDef.baseChopMs * speedMult));
+      const chopIntervalMs = Math.max(520, Math.round(treeDef.baseChopMs * speedMult));
+      const toolDrawMs = axe.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'woodcutting',
-        nextChopAt: nowMs + 280,
+        toolTemplateId: axe.item.templateId,
+        nextChopAt: nowMs + (toolDrawMs > 0 ? toolDrawMs + 220 : 420),
         chopIntervalMs,
         axeTier: axe.tier,
+        reqLevel: node.reqLevel,
+        consecutiveGlances: 0,
         lastSweetSpotAt: 0,
         sweetSpotHits: 0
       };
@@ -9182,6 +10225,12 @@ export class GameWorld {
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
+      sp.state.skillAnimVariant = 'chop';
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
+      sp.state.skillToolTemplateId = axe.item.templateId;
+      sp.state.skillToolDrawUntil = toolDrawMs > 0 ? nowMs + toolDrawMs : undefined;
 
       sp.send({
         type: 'woodcut_state',
@@ -9190,6 +10239,10 @@ export class GameWorld {
           mode: 'woodcutting',
           treeName: treeDef.name,
           logTemplateId: treeDef.logTemplateId,
+          toolTemplateId: axe.item.templateId,
+          toolName: axe.item.name,
+          fromBag: axe.fromBag,
+          toolDrawMs,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: axe.tier,
@@ -9215,43 +10268,34 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is replenishing (${secs}s)...`, tone: 'info' });
         return;
       }
-      const pick = getEquippedTool(sp.state, 'pickaxe', miningLvl);
+      // OSRS-style Bag Auto-Use: draw best qualifying Pickaxe straight from your bag (or equipped slot)
+      // while leaving your combat weapon equipped!
+      const pick = getBestAvailableTool(sp.state, 'pickaxe', miningLvl);
       if (!pick) {
-        const bagPick = getBestToolInInventory(sp.state.inventory, 'pickaxe', miningLvl);
         const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
         sp.send({
           type: 'toast',
-          text: bagPick
-            ? `Equip your ${bagPick.item.name} in your Weapon slot to mine ore!`
-            : unlocked
-              ? 'You must equip a Pickaxe to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
-              : 'You need an equipped Pickaxe! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
+          text: unlocked
+            ? 'Carry a Pickaxe in your bag to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
+            : 'Carry a Pickaxe in your bag! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
           tone: 'warning'
         });
-        if (bagPick) {
-          sp.send({
-            type: 'tool_swap_prompt',
-            nodeId: node.id,
-            nodeName: node.name,
-            skillLabel: 'Mining',
-            actionLabel: 'Mine',
-            toolItemId: bagPick.item.id,
-            toolTemplateId: bagPick.item.templateId,
-            toolName: bagPick.item.name
-          });
-        }
         return;
       }
       const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
       const speedMult = Math.max(0.45, 1 - (pick.tier - 1) * 0.2 - Math.min(0.25, (miningLvl - 1) * 0.025));
-      const mineIntervalMs = Math.max(460, Math.round(oreDef.baseMineMs * speedMult));
+      const mineIntervalMs = Math.max(520, Math.round(oreDef.baseMineMs * speedMult));
+      const toolDrawMs = pick.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'mining',
-        nextChopAt: nowMs + 280,
+        toolTemplateId: pick.item.templateId,
+        nextChopAt: nowMs + (toolDrawMs > 0 ? toolDrawMs + 220 : 420),
         chopIntervalMs: mineIntervalMs,
         axeTier: pick.tier,
+        reqLevel: node.reqLevel,
+        consecutiveGlances: 0,
         lastSweetSpotAt: 0,
         sweetSpotHits: 0
       };
@@ -9259,6 +10303,12 @@ export class GameWorld {
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
+      sp.state.skillAnimVariant = 'mine';
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
+      sp.state.skillToolTemplateId = pick.item.templateId;
+      sp.state.skillToolDrawUntil = toolDrawMs > 0 ? nowMs + toolDrawMs : undefined;
 
       sp.send({
         type: 'woodcut_state',
@@ -9267,6 +10317,10 @@ export class GameWorld {
           mode: 'mining',
           treeName: oreDef.name,
           logTemplateId: oreDef.oreTemplateId,
+          toolTemplateId: pick.item.templateId,
+          toolName: pick.item.name,
+          fromBag: pick.fromBag,
+          toolDrawMs,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: pick.tier,
@@ -9317,22 +10371,30 @@ export class GameWorld {
     }
 
     const gatherStats = computePlayerStats(sp.state, nowMs);
-    const fishQty =
+    const desiredQty =
       gatherStats.doubleGatherChance > 0 && this.rng() < gatherStats.doubleGatherChance ? 2 : 1;
-    const item = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: fishQty, rng: this.rng });
-    const added = this.addItemToInventory(sp.state, item);
-    if (!added) {
-      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item, rarity: item.rarity, label: item.name }, nowMs);
-      this.notifyInventoryFull(sp, item.name, nowMs, true);
+    const stored = this.addRawGatheredItem(sp.state, session.fishTemplateId, desiredQty);
+    const firstItem = stored.firstItem;
+    const caughtQty = stored.totalStored;
+    if (caughtQty === 0 && firstItem) {
+      this.notifyInventoryFull(sp, firstItem.name, nowMs, true);
     }
 
+    const fishQty = Math.max(1, caughtQty);
+    const rarityColor = RARITY_TABLE[firstItem?.rarity ?? fishTpl.defaultRarity ?? 'common'].color;
     const baseXpGain = perfect ? Math.round(session.xp * 1.25) : session.xp;
-    const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
-    this.grantLifeSkillXp(sp, zone, 'fishing', xpGain, nowMs);
+    const preWorldXpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
+    const xpGain = this.grantLifeSkillXp(sp, zone, 'fishing', preWorldXpGain, nowMs);
     this.incrementDiaryStat(sp.state, 'fishCaught', fishQty);
     this.tryRollPetDrop(sp, zone, 'silver_heron', PET_DROP_CHANCES.fishing, nowMs);
     this.tryRollMountDrop(sp, zone, 'reef_turtle', MOUNT_DROP_CHANCES.fishing, 'Fishing', nowMs);
     sp.dirtySave = true;
+
+    const creelCap = getResourcePouchCapacity(sp.state.skills.fishing.level).capacity;
+    const creelUsed = getResourcePouchUsed(sp.state.resourcePouches, 'fish');
+    const bagUsed = sp.state.inventory.length;
+    const bagMax = MAX_INVENTORY_SIZE;
+    const bagFull = creelUsed >= creelCap && bagUsed >= bagMax;
 
     this.emitEffect(zone.id, {
       kind: 'splash',
@@ -9341,7 +10403,7 @@ export class GameWorld {
       toX: sp.state.x,
       toY: sp.state.y,
       text: `${perfect ? 'PERFECT! ' : ''}+${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}`,
-      color: RARITY_TABLE[item.rarity].color,
+      color: rarityColor,
       timestamp: nowMs
     });
 
@@ -9349,12 +10411,21 @@ export class GameWorld {
       type: 'fishing_end',
       reason: 'caught',
       fishName: fishTpl.name,
-      xp: xpGain
+      xp: xpGain,
+      bagFull,
+      bagUsed,
+      bagMax
     });
+    const destHint =
+      stored.storedInPouch > 0 && stored.storedInBag === 0
+        ? ` → Creel ${creelUsed}/${creelCap}`
+        : '';
     sp.send({
       type: 'toast',
-      text: `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
-      tone: 'success'
+      text: bagFull
+        ? `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name} (+${xpGain} XP) — Creel & Bag full!`
+        : `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}${destHint}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
+      tone: bagFull ? 'warning' : 'success'
     });
     this.dispatchQuestEvent(
       sp,
@@ -9387,150 +10458,340 @@ export class GameWorld {
     node: ResourceNodeState,
     damage: number,
     isCritChop: boolean,
-    nowMs: number
+    nowMs: number,
+    strike?: GatherStrikeOutcome
   ): void {
     const sess = sp.woodcutSession;
     if (!sess) return;
-    const isMining = sess.mode === 'mining' || node.kind === 'ore_vein';
+    const mode = sess.mode;
+    const isMining = mode === 'mining' || node.kind === 'ore_vein';
+    const isHerblore = mode === 'herblore' || node.kind === 'herb_patch';
+    const isRunecrafting = mode === 'runecrafting' || node.kind === 'rune_essence_rock';
     const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
     const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
+    const herbDef = HERB_PATCH_TIERS[node.tierId] ?? HERB_PATCH_TIERS.sunleaf_patch;
+    const essDef = RUNE_ESSENCE_TIERS[node.tierId] ?? RUNE_ESSENCE_TIERS.rune_essence_rock;
 
     this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
     sp.state.attackAnimUntil = nowMs + 280;
     sp.state.attackDirX = sp.state.aimX;
     sp.state.attackDirY = sp.state.aimY;
 
-    node.hp = Math.max(0, node.hp - damage);
+    if (damage > 0) {
+      node.hp = Math.max(0, node.hp - damage);
+    }
+
+    const fallbackText = isMining
+      ? isCritChop
+        ? 'ORE CRIT!'
+        : 'CLINK!'
+      : isHerblore
+        ? isCritChop
+          ? 'CLEAN ROOT! 2×'
+          : 'SNIP!'
+        : isRunecrafting
+          ? isCritChop
+            ? 'SURGE! 2×'
+            : 'SIPHON!'
+          : isCritChop
+            ? 'TIMBER CRIT!'
+            : 'CHOP!';
+    const fallbackColor = isMining
+      ? isCritChop
+        ? '#fb923c'
+        : '#cbd5e1'
+      : isHerblore
+        ? isCritChop
+          ? '#4ade80'
+          : '#86efac'
+        : isRunecrafting
+          ? isCritChop
+            ? '#e879f9'
+            : '#c084fc'
+          : isCritChop
+            ? '#ffd54f'
+            : '#c8a97e';
+
     this.emitEffect(zone.id, {
       kind: 'chop',
       fromX: sp.state.x,
       fromY: sp.state.y,
       toX: node.x,
       toY: node.y,
-      text: isMining ? (isCritChop ? 'ORE CRIT!' : 'CLINK!') : isCritChop ? 'TIMBER CRIT!' : 'CHOP!',
-      color: isMining ? (isCritChop ? '#fb923c' : '#cbd5e1') : isCritChop ? '#ffd54f' : '#c8a97e',
+      text: strike?.callout ?? fallbackText,
+      color: strike?.color ?? fallbackColor,
       timestamp: nowMs
     });
 
     if (node.hp > 0) {
+      const nodeName = isMining
+        ? oreDef.name
+        : isHerblore
+          ? herbDef.name
+          : isRunecrafting
+            ? essDef.name
+            : treeDef.name;
+      const itemTemplateId = isMining
+        ? oreDef.oreTemplateId
+        : isHerblore
+          ? herbDef.herbTemplateId
+          : isRunecrafting
+            ? essDef.essenceTemplateId
+            : treeDef.logTemplateId;
+      const skillLvl = isMining
+        ? sp.state.skills.mining.level
+        : isHerblore
+          ? sp.state.skills.herblore.level
+          : isRunecrafting
+            ? sp.state.skills.runecrafting.level
+            : sp.state.skills.woodcutting.level;
+
       sp.send({
         type: 'woodcut_state',
         session: {
           nodeId: node.id,
-          mode: isMining ? 'mining' : 'woodcutting',
-          treeName: isMining ? oreDef.name : treeDef.name,
-          logTemplateId: isMining ? oreDef.oreTemplateId : treeDef.logTemplateId,
+          mode,
+          treeName: nodeName,
+          logTemplateId: itemTemplateId,
+          toolTemplateId: sess.toolTemplateId,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: sess.axeTier,
-          woodcuttingLevel: isMining ? sp.state.skills.mining.level : sp.state.skills.woodcutting.level,
-          chopIntervalMs: sess.chopIntervalMs
+          woodcuttingLevel: skillLvl,
+          chopIntervalMs: sess.chopIntervalMs,
+          lastActionText: strike?.statusHint,
+          lastHitOutcome: strike?.outcome ?? (isCritChop ? 'heavy' : 'hit')
         }
       });
       return;
     }
 
-    // Node depleted!
-    node.depletedUntil = nowMs + node.respawnMs;
-    const gatherStats = computePlayerStats(sp.state, nowMs);
-
-    // End active session for anyone working this node
+    // Node depleted — Co-Op Friendly! Every player actively working this rock/tree/herb/essence node receives
+    // their own full harvest + XP (plus a +15% Co-Op Social XP bonus & faster respawn when 2+ heroes gather together!)
+    const participants: Array<{ sp: ServerPlayer; axeTier: number; sweetSpotHits: number }> = [];
     for (const other of this.players.values()) {
       if (other.woodcutSession?.nodeId === node.id) {
-        this.cancelActiveSkilling(other, true);
+        participants.push({
+          sp: other,
+          axeTier: other.woodcutSession.axeTier,
+          sweetSpotHits: other.woodcutSession.sweetSpotHits
+        });
       }
     }
+    if (!participants.some((entry) => entry.sp.state.id === sp.state.id)) {
+      participants.push({ sp, axeTier: sess.axeTier, sweetSpotHits: sess.sweetSpotHits });
+    }
+    const isCoOp = participants.length >= 2;
+    const coopXpMult = isCoOp ? 1.15 : 1;
+    const coopSuffix = isCoOp ? ' • Co-op +15% XP!' : '';
 
-    if (isMining) {
-      const miningLvl = sp.state.skills.mining.level;
-      const bonusOreChance =
-        (sess.axeTier - 1) * 0.2 + Math.min(0.35, (miningLvl - 1) * 0.035) + gatherStats.doubleGatherChance;
-      const qty = this.rng() < bonusOreChance ? 2 : 1;
-      const baseXpGain = sess.sweetSpotHits > 0 ? Math.round(oreDef.xp * 1.2) : oreDef.xp;
-      const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
+    const fallbackRespawn = isHerblore ? herbDef.respawnMs : isRunecrafting ? essDef.respawnMs : 16_000;
+    const rawRespawn = node.respawnMs || fallbackRespawn;
+    node.depletedUntil = nowMs + Math.round(rawRespawn * (isCoOp ? 0.85 : 1));
 
-      const oreItem = createItemInstance(oreDef.oreTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-      const added = this.addItemToInventory(sp.state, oreItem);
-      if (!added) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: oreItem, rarity: oreItem.rarity, label: oreItem.name }, nowMs);
-        this.notifyInventoryFull(sp, oreItem.name, nowMs, true);
+    for (const entry of participants) {
+      this.cancelActiveSkilling(entry.sp, true);
+    }
+
+    for (const entry of participants) {
+      const gSp = entry.sp;
+      const gStats = computePlayerStats(gSp.state, nowMs);
+
+      if (isHerblore) {
+        const herbLvl = gSp.state.skills.herblore.level;
+        const bonusChance = Math.min(0.4, (herbLvl - 1) * 0.03) + gStats.doubleGatherChance;
+        const qty = this.rng() < bonusChance ? 2 : 1;
+        const xpGain = Math.round(herbDef.xp * gStats.gatherXpMultiplier * coopXpMult);
+
+        const herbItem = createItemInstance(herbDef.herbTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+        const added = this.addItemToInventory(gSp.state, herbItem);
+        if (!added) {
+          this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: herbItem, rarity: herbItem.rarity, label: herbItem.name }, nowMs);
+          this.notifyInventoryFull(gSp, herbItem.name, nowMs, true);
+        }
+
+        this.grantLifeSkillXp(gSp, zone, 'herblore', xpGain, nowMs);
+        this.incrementDiaryStat(gSp.state, 'herbsGathered', qty);
+        gSp.dirtySave = true;
+
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: node.x,
+          fromY: node.y,
+          toX: gSp.state.x,
+          toY: gSp.state.y,
+          text: `+${qty} ${herbItem.name}`,
+          color: herbDef.accentColor,
+          timestamp: nowMs
+        });
+        gSp.send({
+          type: 'toast',
+          text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP${coopSuffix})`,
+          tone: 'success'
+        });
+        for (let i = 0; i < qty; i++) {
+          this.dispatchQuestEvent(
+            gSp,
+            zone,
+            { kind: 'herb_gathered', herbTemplateId: herbDef.herbTemplateId, zoneId: zone.id },
+            nowMs
+          );
+        }
+        this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
+        this.sendZoneSnapshotToPlayer(gSp, nowMs);
+        continue;
       }
 
-      this.grantLifeSkillXp(sp, zone, 'mining', xpGain, nowMs);
-      this.incrementDiaryStat(sp.state, 'oresMined', qty);
-      this.tryRollPetDrop(sp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
-      this.tryRollMountDrop(sp, zone, 'iron_ram', MOUNT_DROP_CHANCES.mining, 'Mining', nowMs);
-      sp.dirtySave = true;
+      if (isRunecrafting) {
+        const rcLvl = gSp.state.skills.runecrafting.level;
+        const span = Math.max(1, essDef.yieldMax - essDef.yieldMin + 1);
+        let qty = essDef.yieldMin + Math.floor(this.rng() * span);
+        if (this.rng() < Math.min(0.35, (rcLvl - 1) * 0.03) + gStats.doubleGatherChance) {
+          qty += 1;
+        }
+        const xpGain = Math.round(essDef.xp * gStats.gatherXpMultiplier * coopXpMult);
+
+        const essItem = createItemInstance(essDef.essenceTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+        const added = this.addItemToInventory(gSp.state, essItem);
+        if (!added) {
+          this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: essItem, rarity: essItem.rarity, label: essItem.name }, nowMs);
+          this.notifyInventoryFull(gSp, essItem.name, nowMs, true);
+        }
+
+        this.grantLifeSkillXp(gSp, zone, 'runecrafting', xpGain, nowMs);
+        gSp.dirtySave = true;
+
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: node.x,
+          fromY: node.y,
+          toX: gSp.state.x,
+          toY: gSp.state.y,
+          text: `+${qty} ${essItem.name}`,
+          color: essDef.accentColor,
+          timestamp: nowMs
+        });
+        gSp.send({
+          type: 'toast',
+          text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP${coopSuffix})`,
+          tone: 'success'
+        });
+        this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
+        this.sendZoneSnapshotToPlayer(gSp, nowMs);
+        continue;
+      }
+
+      if (isMining) {
+        const miningLvl = gSp.state.skills.mining.level;
+        const bonusOreChance =
+          (entry.axeTier - 1) * 0.2 + Math.min(0.35, (miningLvl - 1) * 0.035) + gStats.doubleGatherChance;
+        const qty = this.rng() < bonusOreChance ? 2 : 1;
+        const baseXpGain = entry.sweetSpotHits > 0 ? Math.round(oreDef.xp * 1.2) : oreDef.xp;
+        const xpGain = Math.round(baseXpGain * gStats.gatherXpMultiplier * coopXpMult);
+
+        const stored = this.addRawGatheredItem(gSp.state, oreDef.oreTemplateId, qty);
+        const oreName = stored.firstItem?.name ?? ITEM_TEMPLATES[oreDef.oreTemplateId]?.name ?? oreDef.oreTemplateId;
+        if (stored.overflowQty > 0) {
+          for (let o = 0; o < stored.overflowQty; o++) {
+            const drop = createItemInstance(oreDef.oreTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+            this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: drop, rarity: drop.rarity, label: drop.name }, nowMs);
+          }
+          this.notifyInventoryFull(gSp, oreName, nowMs, true);
+        }
+
+        this.grantLifeSkillXp(gSp, zone, 'mining', xpGain, nowMs);
+        this.incrementDiaryStat(gSp.state, 'oresMined', qty);
+        this.tryRollPetDrop(gSp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
+        this.tryRollMountDrop(gSp, zone, 'iron_ram', MOUNT_DROP_CHANCES.mining, 'Mining', nowMs);
+        gSp.dirtySave = true;
+
+        const sackCap = getResourcePouchCapacity(gSp.state.skills.mining.level).capacity;
+        const sackUsed = getResourcePouchUsed(gSp.state.resourcePouches, 'ore');
+        const destHint =
+          stored.storedInPouch > 0 && stored.storedInBag === 0
+            ? ` → Ore Sack ${sackUsed}/${sackCap}`
+            : '';
+
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: node.x,
+          fromY: node.y,
+          toX: gSp.state.x,
+          toY: gSp.state.y,
+          text: `+${qty} ${oreName}`,
+          color: oreDef.veinColor,
+          timestamp: nowMs
+        });
+        gSp.send({
+          type: 'toast',
+          text: `Mined ${oreDef.name}: +${qty} ${oreName}${destHint} (+${xpGain} Mining XP${coopSuffix})!`,
+          tone: 'success'
+        });
+        this.dispatchQuestEvent(
+          gSp,
+          zone,
+          { kind: 'ore_mined', oreTemplateId: oreDef.oreTemplateId, zoneId: zone.id },
+          nowMs
+        );
+        continue;
+      }
+
+      // Tree felled!
+      const wcLvl = gSp.state.skills.woodcutting.level;
+      const diaryDoubleLogs = hasDiaryPerk(gSp.state, 'whisperwood_double_logs') ? 0.15 : 0;
+      const bonusLogChance =
+        (entry.axeTier - 1) * 0.22 +
+        Math.min(0.35, (wcLvl - 1) * 0.035) +
+        gStats.doubleGatherChance +
+        diaryDoubleLogs;
+      const qty = this.rng() < bonusLogChance ? 2 : 1;
+      const baseXpGain = entry.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
+      const xpGain = Math.round(baseXpGain * gStats.gatherXpMultiplier * coopXpMult);
+
+      const stored = this.addRawGatheredItem(gSp.state, treeDef.logTemplateId, qty);
+      const logName = stored.firstItem?.name ?? ITEM_TEMPLATES[treeDef.logTemplateId]?.name ?? treeDef.logTemplateId;
+      if (stored.overflowQty > 0) {
+        for (let o = 0; o < stored.overflowQty; o++) {
+          const drop = createItemInstance(treeDef.logTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+          this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: drop, rarity: drop.rarity, label: drop.name }, nowMs);
+        }
+        this.notifyInventoryFull(gSp, logName, nowMs, true);
+      }
+
+      this.grantLifeSkillXp(gSp, zone, 'woodcutting', xpGain, nowMs);
+      this.incrementDiaryStat(gSp.state, 'logsChopped', qty);
+      this.tryRollPetDrop(gSp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
+      gSp.dirtySave = true;
+
+      const harnessCap = getResourcePouchCapacity(gSp.state.skills.woodcutting.level).capacity;
+      const harnessUsed = getResourcePouchUsed(gSp.state.resourcePouches, 'log');
+      const destHint =
+        stored.storedInPouch > 0 && stored.storedInBag === 0
+          ? ` → Timber Harness ${harnessUsed}/${harnessCap}`
+          : '';
 
       this.emitEffect(zone.id, {
         kind: 'loot',
         fromX: node.x,
         fromY: node.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: `+${qty} ${oreItem.name}`,
-        color: oreDef.veinColor,
+        toX: gSp.state.x,
+        toY: gSp.state.y,
+        text: `+${qty} ${logName}`,
+        color: '#a3e670',
         timestamp: nowMs
       });
-      sp.send({
+      gSp.send({
         type: 'toast',
-        text: `Mined ${oreDef.name}: +${qty} ${oreItem.name} (+${xpGain} Mining XP)!`,
+        text: `Chopped ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})!`,
         tone: 'success'
       });
       this.dispatchQuestEvent(
-        sp,
+        gSp,
         zone,
-        { kind: 'ore_mined', oreTemplateId: oreDef.oreTemplateId, zoneId: zone.id },
+        { kind: 'tree_chopped', logTemplateId: treeDef.logTemplateId, zoneId: zone.id },
         nowMs
       );
-      return;
     }
-
-    // Tree felled!
-    const wcLvl = sp.state.skills.woodcutting.level;
-    const diaryDoubleLogs = hasDiaryPerk(sp.state, 'whisperwood_double_logs') ? 0.15 : 0;
-    const bonusLogChance =
-      (sess.axeTier - 1) * 0.22 +
-      Math.min(0.35, (wcLvl - 1) * 0.035) +
-      gatherStats.doubleGatherChance +
-      diaryDoubleLogs;
-    const qty = this.rng() < bonusLogChance ? 2 : 1;
-    const baseXpGain = sess.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
-    const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
-
-    const logItem = createItemInstance(treeDef.logTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-    const added = this.addItemToInventory(sp.state, logItem);
-    if (!added) {
-      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: logItem, rarity: logItem.rarity, label: logItem.name }, nowMs);
-      this.notifyInventoryFull(sp, logItem.name, nowMs, true);
-    }
-
-    this.grantLifeSkillXp(sp, zone, 'woodcutting', xpGain, nowMs);
-    this.incrementDiaryStat(sp.state, 'logsChopped', qty);
-    this.tryRollPetDrop(sp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
-    sp.dirtySave = true;
-
-    this.emitEffect(zone.id, {
-      kind: 'loot',
-      fromX: node.x,
-      fromY: node.y,
-      toX: sp.state.x,
-      toY: sp.state.y,
-      text: `+${qty} ${logItem.name}`,
-      color: '#a3e670',
-      timestamp: nowMs
-    });
-    sp.send({
-      type: 'toast',
-      text: `Chopped ${treeDef.name}: +${qty} ${logItem.name} (+${xpGain} Woodcutting XP)!`,
-      tone: 'success'
-    });
-    this.dispatchQuestEvent(
-      sp,
-      zone,
-      { kind: 'tree_chopped', logTemplateId: treeDef.logTemplateId, zoneId: zone.id },
-      nowMs
-    );
   }
 
   private handleCookRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
@@ -9546,6 +10807,18 @@ export class GameWorld {
     const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
     if (!recipe) return;
 
+    const stationTier = getCookingStationTier(nearFire.id, nearFire.tierId);
+    if (stationTier < recipe.reqStationTier) {
+      const reqMeta = COOKING_STATION_TIERS[recipe.reqStationTier];
+      const outName = ITEM_TEMPLATES[recipe.outputTemplateId]?.name ?? recipe.outputTemplateId;
+      sp.send({
+        type: 'toast',
+        text: `${outName} requires a ${reqMeta.shortName} — visit ${reqMeta.locationHint}!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
     const cookLvl = sp.state.skills.cooking.level;
     if (cookLvl < recipe.reqLevel) {
       sp.send({
@@ -9559,10 +10832,7 @@ export class GameWorld {
     const desired = Math.max(1, Math.min(20, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
-      const owned = sp.state.inventory.reduce(
-        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
-        0
-      );
+      const owned = getConsumableQuantity(sp.state, ing.templateId);
       maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
     }
 
@@ -9578,10 +10848,11 @@ export class GameWorld {
     if (!outTpl) return;
 
     if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-      // Check if consuming ingredients will free a slot
+      // Check if consuming ingredients from Backpack will free at least one slot (including 1-per-slot raw fish & logs!)
       const willFreeSlot = recipe.ingredients.some((ing) => {
+        const need = ing.quantity * maxCraftable;
         const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
+        return Boolean(match && match.quantity <= need);
       });
       if (!willFreeSlot) {
         this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
@@ -9630,6 +10901,25 @@ export class GameWorld {
     if (succeeded > 0) {
       this.tryRollPetDrop(sp, zone, 'hearth_fox', PET_DROP_CHANCES.cooking, nowMs);
     }
+
+    // Line the hero up cleanly on the front brick/kitchen work lane south of the station if walkable!
+    const alignedY = nearFire.y + 1.12;
+    const alignedX = Math.max(nearFire.x - 0.75, Math.min(nearFire.x + 0.75, sp.state.x));
+    if (isBoxWalkable(zone.map, alignedX, alignedY)) {
+      sp.state.x = alignedX;
+      sp.state.y = alignedY;
+    }
+    this.setPlayerAim(sp, nearFire.x - sp.state.x, nearFire.y - sp.state.y);
+    sp.state.activeSkill = 'cooking';
+    sp.state.skillNodeId = nearFire.id;
+    sp.state.skillTargetX = nearFire.x;
+    sp.state.skillTargetY = nearFire.y;
+    sp.state.skillAnimVariant = 'cook';
+    sp.state.skillAnimStartedAt = nowMs;
+    const baseCookMs = recipe.cookDurationMs ?? 4800;
+    sp.state.skillAnimUntil = nowMs + baseCookMs + Math.min(1400, Math.max(0, maxCraftable - 1) * 350);
+    sp.state.skillActivityLabel = `Cooking ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -9674,16 +10964,35 @@ export class GameWorld {
 
   private handleSmithRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
-    const nearAnvil = zone.resourceNodes.find(
-      (n) => n.kind === 'anvil' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 3.6
-    );
+    const nearbyAnvils = zone.resourceNodes
+      .filter((n) => n.kind === 'anvil' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.2)
+      .sort(
+        (a, b) =>
+          Math.hypot(sp.state.x - a.x, sp.state.y - a.y) - Math.hypot(sp.state.x - b.x, sp.state.y - b.y)
+      );
+    const nearAnvil = nearbyAnvils[0];
     if (!nearAnvil) {
-      sp.send({ type: 'toast', text: 'Stand next to the Ironpeak Furnace & Anvil to smelt or smith!', tone: 'warning' });
+      sp.send({
+        type: 'toast',
+        text: "Stand next to a Blast Smelter, Quarry Forge, or Orin's Grand Smithy to smelt or smith!",
+        tone: 'warning'
+      });
       return;
     }
 
     const recipe = SMITHING_RECIPES.find((r) => r.id === recipeId);
     if (!recipe) return;
+
+    const stationMeta = getSmithingStationMeta(nearAnvil.id, nearAnvil.tierId);
+    const stationCheck = canStationCraftSmithingRecipe(stationMeta, recipe);
+    if (!stationCheck.ok) {
+      sp.send({
+        type: 'toast',
+        text: stationCheck.reason ?? 'This station cannot craft that recipe.',
+        tone: 'warning'
+      });
+      return;
+    }
 
     const smithLvl = sp.state.skills.smithing.level;
     if (smithLvl < recipe.reqLevel) {
@@ -9701,10 +11010,7 @@ export class GameWorld {
     const desired = Math.max(1, Math.min(outTpl.stackable ? 20 : 5, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
-      const owned = sp.state.inventory.reduce(
-        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
-        0
-      );
+      const owned = getConsumableQuantity(sp.state, ing.templateId);
       maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
     }
 
@@ -9716,23 +11022,33 @@ export class GameWorld {
       return;
     }
 
+    const computeFreedBagSlots = (): number => {
+      let freed = 0;
+      for (const ing of recipe.ingredients) {
+        let need = ing.quantity * maxCraftable;
+        for (const item of sp.state.inventory) {
+          if (need <= 0) break;
+          if (item.templateId !== ing.templateId) continue;
+          if (item.quantity <= need) {
+            need -= item.quantity;
+            freed += 1;
+          } else {
+            need = 0;
+          }
+        }
+      }
+      return freed;
+    };
+
     if (outTpl.stackable) {
       if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-        const willFreeSlot = recipe.ingredients.some((ing) => {
-          const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-          return Boolean(match && match.quantity === ing.quantity * maxCraftable);
-        });
-        if (!willFreeSlot) {
+        if (computeFreedBagSlots() <= 0) {
           this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
           return;
         }
       }
     } else {
-      const freedSlots = recipe.ingredients.filter((ing) => {
-        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
-      }).length;
-      const availableSlots = MAX_INVENTORY_SIZE - sp.state.inventory.length + freedSlots;
+      const availableSlots = MAX_INVENTORY_SIZE - sp.state.inventory.length + computeFreedBagSlots();
       if (availableSlots < maxCraftable) {
         this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
         return;
@@ -9785,6 +11101,26 @@ export class GameWorld {
     this.grantLifeSkillXp(sp, zone, 'smithing', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'barsSmithed', totalProduced);
     this.tryRollPetDrop(sp, zone, 'forge_sprite', Math.min(0.35, PET_DROP_CHANCES.smithing * maxCraftable), nowMs);
+
+    // Gently line hero up onto the front foundry brick apron so the walk-around spectacle starts cleanly!
+    const alignX = Math.max(nearAnvil.x - 1.0, Math.min(nearAnvil.x + 1.0, sp.state.x));
+    const alignY = nearAnvil.y + 1.18;
+    if (isBoxWalkable(zone.map, alignX, alignY)) {
+      sp.state.x = alignX;
+      sp.state.y = alignY;
+    }
+
+    this.setPlayerAim(sp, nearAnvil.x - sp.state.x, nearAnvil.y - sp.state.y);
+    const baseDurationMs = getSmithingRecipeDurationMs(recipe);
+    sp.state.activeSkill = 'smithing';
+    sp.state.skillNodeId = nearAnvil.id;
+    sp.state.skillTargetX = nearAnvil.x;
+    sp.state.skillTargetY = nearAnvil.y;
+    sp.state.skillAnimVariant = 'smith';
+    sp.state.skillAnimStartedAt = nowMs;
+    sp.state.skillAnimUntil = nowMs + baseDurationMs + Math.min(1800, Math.max(0, maxCraftable - 1) * 450);
+    sp.state.skillActivityLabel = `${recipe.category === 'smelt' ? 'Smelting' : 'Forging'} ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -9901,6 +11237,15 @@ export class GameWorld {
     this.grantLifeSkillXp(sp, zone, 'herblore', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'elixirsBrewed', totalProduced);
     this.tryRollPetDrop(sp, zone, 'dewdrop_frog', Math.min(0.35, PET_DROP_CHANCES.herblore * maxCraftable), nowMs);
+    this.setPlayerAim(sp, nearStation.x - sp.state.x, nearStation.y - sp.state.y);
+    sp.state.activeSkill = 'herblore';
+    sp.state.skillNodeId = nearStation.id;
+    sp.state.skillTargetX = nearStation.x;
+    sp.state.skillTargetY = nearStation.y;
+    sp.state.skillAnimVariant = 'brew';
+    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2350 + Math.max(0, maxCraftable - 1) * 550);
+    sp.state.skillActivityLabel = `Brewing ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10016,6 +11361,15 @@ export class GameWorld {
     this.grantLifeSkillXp(sp, zone, 'runecrafting', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'runesCrafted', totalProduced);
     this.tryRollPetDrop(sp, zone, 'rune_owl', Math.min(0.35, PET_DROP_CHANCES.runecrafting * maxCraftable), nowMs);
+    this.setPlayerAim(sp, nearAltar.x - sp.state.x, nearAltar.y - sp.state.y);
+    sp.state.activeSkill = 'runecrafting';
+    sp.state.skillNodeId = nearAltar.id;
+    sp.state.skillTargetX = nearAltar.x;
+    sp.state.skillTargetY = nearAltar.y;
+    sp.state.skillAnimVariant = 'imbue';
+    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2400 + Math.max(0, maxCraftable - 1) * 550);
+    sp.state.skillActivityLabel = `Attuning ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10064,7 +11418,7 @@ export class GameWorld {
     if (!sp.state.claimedDiaries) sp.state.claimedDiaries = [];
     sp.state.claimedDiaries.push(diary.id);
     sp.state.gold += diary.rewardGold;
-    const { leveledUp } = grantCharacterXp(sp.state, diary.rewardXp);
+    const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(diary.rewardXp));
 
     const capeTpl = ITEM_TEMPLATES[diary.rewardCapeTemplateId];
     const zone = this.getZoneForPlayer(sp);
@@ -10205,9 +11559,10 @@ export class GameWorld {
         tut.completed = true;
         tut.step = 'town_library';
         sp.state.gold += 100;
-        const leveledUp = grantCharacterXp(sp.state, 100);
+        const leveledUp = grantCharacterXp(sp.state, this.scaleCharXp(100));
         sp.state.hp = sp.state.maxHp;
         sp.state.mp = sp.state.maxMp;
+        const storyStarted = this.ensureStarterMainStoryStarted(sp, zone, nowMs);
         sp.dirtySave = true;
         this.emitEffect(zone.id, {
           kind: 'levelup',
@@ -10221,7 +11576,9 @@ export class GameWorld {
         });
         sp.send({
           type: 'toast',
-          text: '★ Valenhold Town Tour complete! Earned +100g & +100 XP — you know every corner of Valenhold Haven. Good luck on your adventure!',
+          text: storyStarted
+            ? '★ Valenhold Town Tour complete (+100g & +100 XP)! Main Story Ch. 1 started — follow the golden beacon to Bram the Quartermaster in Market Square!'
+            : '★ Valenhold Town Tour complete! Earned +100g & +100 XP — you know every corner of Valenhold Haven. Good luck on your adventure!',
           tone: 'success'
         });
         if (leveledUp) {
@@ -10447,6 +11804,36 @@ export class GameWorld {
     }
   }
 
+  private ensureStarterMainStoryStarted(sp: ServerPlayer, zone: ZoneRuntime | undefined, nowMs: number): boolean {
+    const starter = QUEST_DEFINITIONS[STARTER_MAIN_STORY_QUEST_ID];
+    if (!starter) return false;
+    if (!sp.state.quests) sp.state.quests = {};
+    if (getQuestStatus(sp.state, starter.id) !== 'not_started') {
+      return false;
+    }
+    sp.state.quests[starter.id] = {
+      status: 'in_progress',
+      stage: 0,
+      counters: {},
+      startedAt: nowMs
+    };
+    sp.state.pinnedQuestId = starter.id;
+    sp.dirtySave = true;
+    if (zone) {
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: 'MAIN STORY: CH. 1!',
+        color: '#fde047',
+        timestamp: nowMs
+      });
+    }
+    return true;
+  }
+
   private graduateFromTutorial(sp: ServerPlayer, skipped: boolean, nowMs: number): void {
     if (sp.state.tutorial?.completed) return;
     if (skipped && sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID && isValenholdTutorialStep(sp.state.tutorial?.step)) {
@@ -10455,8 +11842,16 @@ export class GameWorld {
         completed: true,
         skipped: true
       };
+      const curZone = this.zones.get(sp.state.zoneId);
+      const storyStarted = this.ensureStarterMainStoryStarted(sp, curZone, nowMs);
       sp.dirtySave = true;
-      sp.send({ type: 'toast', text: 'Valenhold Town Tour skipped — explore freely!', tone: 'info' });
+      sp.send({
+        type: 'toast',
+        text: storyStarted
+          ? 'Valenhold Town Tour skipped! Main Story Ch. 1 started — follow the golden beacon to Bram the Quartermaster!'
+          : 'Valenhold Town Tour skipped — explore freely!',
+        tone: 'info'
+      });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
       void this.store.save(sp.state);
       return;
@@ -10489,13 +11884,16 @@ export class GameWorld {
 
     if (!skipped) {
       sp.state.gold += 60;
-      grantCharacterXp(sp.state, 100);
+      grantCharacterXp(sp.state, this.scaleCharXp(100));
     }
     sp.state.hp = sp.state.maxHp;
     sp.state.mp = sp.state.maxMp;
 
     const dockX = VALENHOLD_HARBOR_SPAWN.x;
     const dockY = VALENHOLD_HARBOR_SPAWN.y;
+    if (skipped) {
+      this.ensureStarterMainStoryStarted(sp, this.zones.get('valenhold'), nowMs);
+    }
     this.teleportPlayer(sp, 'valenhold', dockX, dockY, nowMs);
     this.emitEffect('valenhold', {
       kind: 'levelup',
@@ -10510,7 +11908,7 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: skipped
-        ? 'Skipped Tutorial Island — welcome to Valenhold Haven! (Starfall Isle is now permanently closed.)'
+        ? 'Skipped Tutorial Island — welcome to Valenhold Haven! Main Story Ch. 1 is pinned: follow the golden beacon to Bram the Quartermaster!'
         : 'Welcome to Valenhold Haven! (+60g & +100 XP) Follow the golden beacon north to tour the Pet Sanctuary, Royal Bank, Forge & Grand Library!',
       tone: 'success'
     });
@@ -11326,7 +12724,7 @@ export class GameWorld {
     for (const sp of this.players.values()) {
       if (sp.state.zoneId !== zone.id) continue;
 
-      const { leveledUp } = grantCharacterXp(sp.state, zone.pq.def.rewardXp);
+      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(zone.pq.def.rewardXp));
       sp.state.gold += zone.pq.def.rewardGold;
       this.progressDailyBounty(sp, 'dungeon_clears', 1, nowMs);
       const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
@@ -11355,6 +12753,7 @@ export class GameWorld {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
       }
       this.incrementDiaryStat(sp.state, 'pqClears', 1);
+      this.dispatchQuestEvent(sp, zone, { kind: 'pq_completed', pqId: zone.pq.def.id }, nowMs);
       this.awardGuildContribution(sp, 60, nowMs);
       sp.dirtySave = true;
 
@@ -11607,7 +13006,7 @@ export class GameWorld {
       sp.state.highestRiftTier = Math.max(prevBest, cfg.tier);
       const unlockedNext = cfg.tier > prevBest && cfg.tier < MAX_RIFT_TIER;
 
-      const { leveledUp } = grantCharacterXp(sp.state, cfg.rewardXp);
+      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(cfg.rewardXp));
       sp.state.gold += cfg.rewardGold;
       this.progressDailyBounty(sp, 'dungeon_clears', 1, nowMs);
 
@@ -13022,16 +14421,18 @@ export class GameWorld {
   private tryApplyDuelAoeHit(
     attacker: ServerPlayer,
     zone: ZoneRuntime,
-    centerX: number,
-    centerY: number,
-    aoeRadius: number,
+    originX: number,
+    originY: number,
+    aimX: number,
+    aimY: number,
+    geom: EffectiveSpellGeometry,
     powerMultiplier: number,
     extraCrit: number,
     nowMs: number
   ): number {
     const defender = this.getActiveFightingDuelOpponent(attacker, nowMs);
     if (!defender) return 0;
-    if (Math.hypot(defender.state.x - centerX, defender.state.y - centerY) > aoeRadius + 0.45) {
+    if (!isPointInSpellHitbox(defender.state.x, defender.state.y, originX, originY, aimX, aimY, geom, 0.45)) {
       return 0;
     }
     return this.applyDuelDamage(attacker, defender, zone, powerMultiplier, extraCrit, nowMs);
@@ -14344,6 +15745,10 @@ export class GameWorld {
     if (sp.state.buffs.length > 0) {
       sp.state.buffs = sp.state.buffs.filter((b) => b.expiresAt > nowMs);
     }
+    if (sp.state.combatAction && nowMs >= sp.state.combatAction.endsAt) {
+      sp.state.combatAction = null;
+    }
+    this.tickPendingBowShot(sp, zone, nowMs);
     this.tickAutoGoldPickup(sp, zone, nowMs);
     this.tickCompanionPet(sp, zone, nowMs);
 
@@ -14374,7 +15779,7 @@ export class GameWorld {
         sp.pendingFrostWake = false;
         this.triggerFrostWake(sp, zone, sp.state.x, sp.state.y, nowMs);
       }
-      if (stickActive) {
+      if (stickActive && effectiveMoveSpeed > 0.001) {
         const moved = moveContinuous(
           zone.map,
           sp.state.x,
@@ -14499,15 +15904,49 @@ export class GameWorld {
       }
     }
 
-    // Active Woodcutting auto-chop cadence (while standing beside a tree)
+    // Active gathering cadence across Woodcutting, Mining, Herblore, and Runecrafting
     if (sp.woodcutSession && nowMs >= sp.woodcutSession.nextChopAt) {
-      const node = zone.resourceNodes.find((n) => n.id === sp.woodcutSession!.nodeId);
+      const sess = sp.woodcutSession;
+      const node = zone.resourceNodes.find((n) => n.id === sess.nodeId);
       if (!node || node.depletedUntil > nowMs || node.hp <= 0 || Math.hypot(sp.state.x - node.x, sp.state.y - node.y) > 2.6) {
         this.cancelActiveSkilling(sp, true);
       } else {
-        sp.woodcutSession.nextChopAt = nowMs + sp.woodcutSession.chopIntervalMs;
-        this.applyTreeChop(sp, zone, node, 1, false, nowMs);
+        const skillLvl =
+          sess.mode === 'mining'
+            ? sp.state.skills.mining.level
+            : sess.mode === 'herblore'
+              ? sp.state.skills.herblore.level
+              : sess.mode === 'runecrafting'
+                ? sp.state.skills.runecrafting.level
+                : sp.state.skills.woodcutting.level;
+        let strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, this.rng);
+        if (strike.outcome === 'glance' && sess.consecutiveGlances >= 2) {
+          strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => 0.5);
+        }
+        sess.consecutiveGlances = strike.outcome === 'glance' ? sess.consecutiveGlances + 1 : 0;
+        sess.nextChopAt = nowMs + rollGatherIntervalJitter(sess.chopIntervalMs, strike.outcome, this.rng);
+        this.applyTreeChop(sp, zone, node, strike.damage, strike.outcome === 'heavy', nowMs, strike);
       }
+    }
+
+    // Expire timed skilling animations (Cooking, Smithing, Herblore Brew, Runecrafting Imbue)
+    if (
+      !sp.fishingSession &&
+      !sp.woodcutSession &&
+      typeof sp.state.skillAnimUntil === 'number' &&
+      nowMs >= sp.state.skillAnimUntil
+    ) {
+      sp.state.activeSkill = null;
+      sp.state.skillNodeId = null;
+      sp.state.skillTargetX = undefined;
+      sp.state.skillTargetY = undefined;
+      sp.state.skillAnimStartedAt = undefined;
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillAnimVariant = null;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
+      sp.state.skillToolTemplateId = null;
+      sp.state.skillToolDrawUntil = undefined;
     }
 
     // Basic Attack System:
@@ -14534,7 +15973,16 @@ export class GameWorld {
       sp.state.isAttacking = true;
       this.setPlayerAim(sp, sp.manualAimX, sp.manualAimY);
 
-      if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
+      const mainSpellManual = !stats.isHoldingSkillingTool ? getEffectiveMainSpell(sp.state) : null;
+      const mainSpellManualReady = Boolean(
+        mainSpellManual &&
+          nowMs >= (sp.state.spellCooldowns[mainSpellManual.id] ?? 0) &&
+          sp.state.mp >= mainSpellManual.mpCost
+      );
+      const effAtkCdMs = mainSpellManualReady
+        ? Math.min(getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep), 220)
+        : getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
+      if (!isDashing && nowMs - sp.state.lastAttackAt >= effAtkCdMs) {
         this.executeBasicAttack(sp, zone, sp.manualAimX, sp.manualAimY, null, stickActive, nowMs);
       }
     } else if (sp.state.targetId) {
@@ -14543,11 +15991,23 @@ export class GameWorld {
         this.clearTarget(sp);
       } else {
         const stats = computePlayerStats(sp.state, nowMs);
+        const mainSpellTarget = !stats.isHoldingSkillingTool ? getEffectiveMainSpell(sp.state) : null;
+        const mainSpellTargetReady = Boolean(
+          mainSpellTarget &&
+            nowMs >= (sp.state.spellCooldowns[mainSpellTarget.id] ?? 0) &&
+            sp.state.mp >= mainSpellTarget.mpCost
+        );
+        const effectiveRange = mainSpellTargetReady && mainSpellTarget
+          ? Math.max(
+              stats.attackRange,
+              mainSpellTarget.range > 0 ? mainSpellTarget.range : mainSpellTarget.aoeRadius
+            )
+          : stats.attackRange;
         const dx = mon.x - sp.state.x;
         const dy = mon.y - sp.state.y;
         const dist = Math.hypot(dx, dy);
-        const inRange = dist <= stats.attackRange;
-        const maxKeepTargetDist = Math.max(stats.attackRange + 6, 12);
+        const inRange = dist <= effectiveRange;
+        const maxKeepTargetDist = Math.max(effectiveRange + 6, 12);
 
         // Expire stale single-tap input buffer if player isn't walking an approach path
         if (sp.pendingAttack && !sp.attackHeld && sp.path.length === 0 && nowMs > sp.pendingAttackExpiresAt) {
@@ -14573,7 +16033,10 @@ export class GameWorld {
           } else {
             sp.state.isAttacking = sp.attackHeld;
 
-            if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
+            const effAtkCdMs = mainSpellTargetReady
+              ? Math.min(getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep), 220)
+              : getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
+            if (!isDashing && nowMs - sp.state.lastAttackAt >= effAtkCdMs) {
               const dirLen = Math.max(0.001, dist);
               this.executeBasicAttack(sp, zone, dx / dirLen, dy / dirLen, mon, stickActive, nowMs);
             }
@@ -14666,16 +16129,57 @@ export class GameWorld {
     nowMs: number
   ): void {
     const stats = computePlayerStats(sp.state, nowMs);
-    const basicAtk = getEquippedBasicAttack(sp.state);
+    // Flexible Main Attack Button + Smart Auto-Fallback:
+    // If an offensive/spammable spell is slotted on the Big Red Main Button and is off cooldown with enough MP,
+    // fire it directly along your aim vector; otherwise seamlessly weave your free 0-MP weapon swing!
+    const mainSpell = !stats.isHoldingSkillingTool ? getEffectiveMainSpell(sp.state) : null;
+    if (mainSpell) {
+      const readyAt = sp.state.spellCooldowns[mainSpell.id] ?? 0;
+      if (nowMs >= readyAt && sp.state.mp >= mainSpell.mpCost) {
+        sp.state.lastAttackAt = nowMs;
+        sp.pendingAttack = false;
+        sp.pendingAttackExpiresAt = 0;
+        this.handleCastSpell(sp, mainSpell.id, nowMs, tx, ty);
+        return;
+      }
+    }
+
+    const basicAtk = getEffectiveBasicAttack(sp.state);
     sp.state.lastAttackAt = nowMs;
     sp.pendingAttack = false;
     sp.pendingAttackExpiresAt = 0;
-    sp.state.attackAnimUntil = nowMs + 280;
+    sp.state.attackAnimUntil = nowMs + (stats.isUnarmed ? 250 : 280);
     sp.state.attackDirX = tx;
     sp.state.attackDirY = ty;
     if (sp.manualAimActive || !stickActive) {
       this.setPlayerAim(sp, tx, ty);
     }
+
+    const comboCycleLen = basicAtk.id === 'basic_berserker_cleave' ? 2 : 3;
+    const nextComboIdx = nowMs <= sp.comboExpiresAt ? (sp.comboStep + 1) % comboCycleLen : 0;
+    sp.comboStep = nextComboIdx;
+    sp.comboExpiresAt = nowMs + COMBAT_COMBO_RESET_MS;
+    const basicProfile = getBasicAttackFeelProfile(
+      sp.state,
+      basicAtk.mode === 'melee' ? 'melee' : 'projectile',
+      stats.isHoldingSkillingTool,
+      nextComboIdx,
+      getEffectiveCombatFeel(sp.state),
+      basicAtk.id
+    );
+    const adjustedProfile =
+      basicProfile && basicProfile.kind === 'bow_draw'
+        ? (() => {
+            const maxWindup = Math.max(140, stats.attackCooldownMs - 110);
+            const windupMs = Math.min(basicProfile.windupMs, maxWindup);
+            const durationMs = Math.max(windupMs + 140, Math.min(basicProfile.durationMs, stats.attackCooldownMs - 20));
+            return { ...basicProfile, windupMs, durationMs };
+          })()
+        : basicProfile;
+    const combatAction = this.startCombatAction(sp, zone, adjustedProfile, tx, ty, nowMs, {
+      comboStep: nextComboIdx + 1,
+      spellId: basicAtk.id
+    });
 
     if (basicAtk.mode === 'melee' || stats.isHoldingSkillingTool) {
       // Short-range melee swing arc (Knight Main Attack or any class swinging an equipped skilling tool!)
@@ -14697,7 +16201,7 @@ export class GameWorld {
           const reach = stats.attackRange + (mon.isBoss ? 0.45 : 0.35);
           if (dist > reach) continue;
           const dot = dist <= 0.001 ? 1 : (mdx / dist) * tx + (mdy / dist) * ty;
-          if (dist > 0.85 && dot < 0.35) continue;
+          if (dist > 0.85 && dot < (basicAtk.id === 'basic_berserker_cleave' ? 0.12 : 0.35)) continue;
           candidates.push({ mon, dist });
         }
         candidates.sort((a, b) => a.dist - b.dist);
@@ -14718,6 +16222,10 @@ export class GameWorld {
         angle: Math.atan2(ty, tx),
         radius: stats.attackRange,
         color: slashColor,
+        sourcePlayerId: sp.state.id,
+        actionKind: combatAction?.kind,
+        spellId: basicAtk.id,
+        comboStep: nextComboIdx + 1,
         timestamp: nowMs
       });
 
@@ -14765,33 +16273,136 @@ export class GameWorld {
 
     // Projectile Main Attack (Wizard Toy Wand Spark / Arcane Firebolt / Solar Flare / Glacier Shard,
     // or Bowman Slingshot Shot / Swift Arrow / Deadeye Arrow / Sylvan Twin-Shot!)
-    const speed = basicAtk.projectileSpeed ?? 12.2;
+    const isWeightyFeel = getEffectiveCombatFeel(sp.state).mode === 'weighty';
+    const weightyProjMult = isWeightyFeel ? 0.82 : 1;
+    const speed = (basicAtk.projectileSpeed ?? 12.2) * weightyProjMult;
     const style = basicAtk.projectileStyle ?? 'bolt';
     const radius = basicAtk.projectileRadius ?? 0.4;
     const maxRange = stats.attackRange + (sp.state.classId === 'wizard' ? 1.2 : 1.4);
     const shotCount = Math.max(1, basicAtk.multiShotCount ?? 1);
-    const perpX = -ty;
-    const perpY = tx;
-    for (let i = 0; i < shotCount; i++) {
-      const lateral = shotCount === 1 ? 0 : (i / (shotCount - 1) - 0.5) * 0.46;
-      const proj = this.spawnProjectile(zone, {
-        ownerKind: 'player',
-        ownerId: sp.state.id,
-        x: sp.state.x + tx * 0.35 + perpX * lateral,
-        y: sp.state.y + ty * 0.35 + perpY * lateral,
-        vx: tx * speed,
-        vy: ty * speed,
-        radius,
+
+    // In New Combat Feel mode, Bowman visibly draws the bowstring (filling the draw bar) and releases
+    // straight from the bow tip on full draw (100%), while live-tracking aim and remaining dodge-cancelable!
+    if (isWeightyFeel && combatAction?.kind === 'bow_draw' && combatAction.windupMs > 0) {
+      sp.pendingBowShot = {
+        zoneId: zone.id,
+        fireAt: nowMs + combatAction.windupMs,
+        tx,
+        ty,
+        speed,
         style,
-        color: basicAtk.color,
+        radius,
         maxRange,
+        shotCount,
+        color: basicAtk.color,
         powerMultiplier: basicAtk.powerMultiplier,
         extraCrit: basicAtk.extraCrit ?? 0,
-        attackPower: 0,
         pierce: Boolean(basicAtk.pierce),
         explodeAoeRadius: basicAtk.splashRadius ? basicAtk.splashRadius + stats.aoeRadiusBonus * 0.4 : undefined,
         explodeColor: basicAtk.splashRadius ? basicAtk.color : undefined,
-        onHitShield: basicAtk.onHitShield
+        onHitShield: basicAtk.onHitShield,
+        targetId: explicitMon?.id ?? sp.state.targetId ?? null
+      };
+      return;
+    }
+
+    this.firePlayerBasicProjectiles(
+      sp,
+      zone,
+      {
+        zoneId: zone.id,
+        fireAt: nowMs,
+        tx,
+        ty,
+        speed,
+        style,
+        radius,
+        maxRange,
+        shotCount,
+        color: basicAtk.color,
+        powerMultiplier: basicAtk.powerMultiplier,
+        extraCrit: basicAtk.extraCrit ?? 0,
+        pierce: Boolean(basicAtk.pierce),
+        explodeAoeRadius: basicAtk.splashRadius ? basicAtk.splashRadius + stats.aoeRadiusBonus * 0.4 : undefined,
+        explodeColor: basicAtk.splashRadius ? basicAtk.color : undefined,
+        onHitShield: basicAtk.onHitShield,
+        targetId: null
+      },
+      nowMs
+    );
+  }
+
+  private tickPendingBowShot(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    const pending = sp.pendingBowShot;
+    if (!pending) return;
+    if (sp.state.hp <= 0 || sp.state.zoneId !== pending.zoneId) {
+      sp.pendingBowShot = null;
+      return;
+    }
+
+    // Smoothly track live manual aim (or moving locked target) while the Bowman draws back!
+    if (sp.manualAimActive) {
+      const mLen = Math.hypot(sp.manualAimX, sp.manualAimY);
+      if (mLen > 0.1) {
+        pending.tx = sp.manualAimX / mLen;
+        pending.ty = sp.manualAimY / mLen;
+      }
+    } else if (pending.targetId) {
+      const targetMon = zone.monsters.get(pending.targetId);
+      if (targetMon && targetMon.hp > 0) {
+        const dx = targetMon.x - sp.state.x;
+        const dy = targetMon.y - sp.state.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.05 && dist <= pending.maxRange + 1.5) {
+          pending.tx = dx / dist;
+          pending.ty = dy / dist;
+        }
+      }
+    }
+
+    sp.state.attackDirX = pending.tx;
+    sp.state.attackDirY = pending.ty;
+    if (sp.state.combatAction && sp.state.combatAction.kind === 'bow_draw') {
+      sp.state.combatAction.dirX = pending.tx;
+      sp.state.combatAction.dirY = pending.ty;
+    }
+    this.setPlayerAim(sp, pending.tx, pending.ty);
+
+    if (nowMs >= pending.fireAt) {
+      sp.pendingBowShot = null;
+      this.firePlayerBasicProjectiles(sp, zone, pending, nowMs);
+    }
+  }
+
+  private firePlayerBasicProjectiles(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    shot: PendingBowShot,
+    nowMs: number
+  ): void {
+    const perpX = -shot.ty;
+    const perpY = shot.tx;
+    const muzzleDist = shot.style === 'arrow' ? 0.44 : 0.4;
+    for (let i = 0; i < shot.shotCount; i++) {
+      const lateral = shot.shotCount === 1 ? 0 : (i / (shot.shotCount - 1) - 0.5) * 0.46;
+      const proj = this.spawnProjectile(zone, {
+        ownerKind: 'player',
+        ownerId: sp.state.id,
+        x: sp.state.x + shot.tx * muzzleDist + perpX * lateral,
+        y: sp.state.y + shot.ty * muzzleDist + perpY * lateral,
+        vx: shot.tx * shot.speed,
+        vy: shot.ty * shot.speed,
+        radius: shot.radius,
+        style: shot.style,
+        color: shot.color,
+        maxRange: shot.maxRange,
+        powerMultiplier: shot.powerMultiplier,
+        extraCrit: shot.extraCrit,
+        attackPower: 0,
+        pierce: shot.pierce,
+        explodeAoeRadius: shot.explodeAoeRadius,
+        explodeColor: shot.explodeColor,
+        onHitShield: shot.onHitShield
       });
       this.stepSingleProjectile(zone, proj, 0.02, nowMs);
     }
@@ -14845,6 +16456,9 @@ export class GameWorld {
               toY: mon.y,
               radius: bRadius,
               color: bColor,
+              sourcePlayerId: proj.ownerId,
+              spellId: proj.spellId ?? proj.sourceSpellId,
+              mutatorId: proj.mutatorId,
               timestamp: nowMs
             });
             for (const other of zone.monsters.values()) {
@@ -14956,6 +16570,8 @@ export class GameWorld {
               radius: 0.6,
               style: 'wave',
               color: '#ffcf66',
+              spellId: 'knight_shield_block',
+              mutatorId: 'kn_mut_block_riposte',
               maxRange: 6.5,
               powerMultiplier: 1.6,
               extraCrit: 15,
@@ -14965,7 +16581,7 @@ export class GameWorld {
             this.stepSingleProjectile(zone, riposteProj, 0.025, nowMs);
           }
           this.tryTriggerCounterWave(sp, zone, nowMs);
-          grantSkillXp(sp.state.skills.defense, 6);
+          grantSkillXp(sp.state.skills.defense, this.scaleSkillXp(6));
           sp.dirtySave = true;
           zone.projectiles.delete(proj.id);
           return false;
@@ -14996,6 +16612,7 @@ export class GameWorld {
             lastMortarAt: 0,
             bossPatternIdx: 0,
             lastStaggerAt: 0,
+            lastStunAt: 0,
             threatTable: new Map<string, number>(),
             atkScale: 1,
             chargeVx: 0,
@@ -15041,6 +16658,9 @@ export class GameWorld {
       toY: proj.y,
       radius,
       color,
+      sourcePlayerId: proj.ownerId,
+      spellId: proj.spellId ?? proj.sourceSpellId,
+      mutatorId: proj.mutatorId,
       timestamp: nowMs
     });
     for (const mon of zone.monsters.values()) {
@@ -15424,11 +17044,12 @@ export class GameWorld {
       }
     }
 
-    // Regrow depleted woodcutting trees once their respawn timer expires
+    // Regrow depleted gathering nodes once their respawn timer expires (with varied toughness!)
     for (const node of zone.resourceNodes) {
       if (node.depletedUntil > 0 && nowMs >= node.depletedUntil) {
         node.depletedUntil = 0;
         node.hp = node.maxHp;
+        this.rollInitialNodeHp(node);
       }
     }
 
@@ -15799,14 +17420,19 @@ export class GameWorld {
                   false,
                   'slam'
                 );
+                if (mon.chargeState !== 'charging') {
+                  hitWall = true;
+                  break;
+                }
               }
             }
+            if (mon.chargeState !== 'charging') break;
           }
 
           const remDot =
             ((mon.chargeEndX ?? mon.x) - mon.x) * mon.chargeVx +
             ((mon.chargeEndY ?? mon.y) - mon.y) * mon.chargeVy;
-          if (hitWall || remDot <= 0.05 || nowMs >= mon.chargeEndAt) {
+          if (mon.chargeState !== 'charging' || hitWall || remDot <= 0.05 || nowMs >= mon.chargeEndAt) {
             mon.chargeState = null;
             mon.chargeStartX = undefined;
             mon.chargeStartY = undefined;
@@ -15817,8 +17443,152 @@ export class GameWorld {
             mon.chargeHitIds.clear();
             mon.lastMoveAt = nowMs;
             mon.lastAttackAt = nowMs - Math.floor(effAtkCooldown * 0.4);
+            if (tpl.chargeRecoverMs && tpl.chargeRecoverMs > 0) {
+              mon.recoverUntil = nowMs + tpl.chargeRecoverMs;
+            }
           }
           continue;
+        }
+      }
+
+      // Full hard stun (e.g. high-damage Crit STUN!): halts all movement and attacks until expiry!
+      if (mon.stunnedUntil && nowMs < mon.stunnedUntil) {
+        mon.movePath.length = 0;
+        if (mon.meleeWindupUntil) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+        }
+        continue;
+      }
+      if (mon.stunnedUntil && nowMs >= mon.stunnedUntil) {
+        mon.stunnedUntil = 0;
+      }
+
+      // Committed recovery beat after a lunge/pounce lands (gives melee heroes a clean trading turn!)
+      if (mon.recoverUntil && nowMs < mon.recoverUntil) {
+        mon.combatStance = 'recover';
+        continue;
+      }
+      if (mon.recoverUntil && nowMs >= mon.recoverUntil) {
+        mon.recoverUntil = undefined;
+        mon.combatStance = 'ready';
+      }
+
+      // Reusable telegraphed close-range melee windup (e.g. Emerald Slime Goo Lunge):
+      // Monster plants & coils visibly; player can sidestep out of the strike zone to make it whiff or Shield Block to parry!
+      if (mon.meleeWindupUntil) {
+        if (nowMs < (mon.staggeredUntil ?? 0)) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+          continue;
+        }
+        if (nowMs < mon.meleeWindupUntil) {
+          continue;
+        }
+
+        const lockX = mon.meleeTargetX ?? mon.x + (mon.attackDirX ?? 1);
+        const lockY = mon.meleeTargetY ?? mon.y + (mon.attackDirY ?? 0);
+        const dx = lockX - mon.x;
+        const dy = lockY - mon.y;
+        const len = Math.max(0.001, Math.hypot(dx, dy));
+        mon.meleeWindupStartedAt = undefined;
+        mon.meleeWindupUntil = undefined;
+        mon.meleeTargetX = undefined;
+        mon.meleeTargetY = undefined;
+        mon.lastAttackAt = nowMs;
+        mon.attackDirX = dx / len;
+        mon.attackDirY = dy / len;
+        mon.attackStyle = 'melee';
+        mon.attackAnimUntil = nowMs + 300;
+
+        this.emitEffect(zone.id, {
+          kind: 'slash',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: lockX,
+          toY: lockY,
+          angle: Math.atan2(dy, dx),
+          radius: Math.max(1.2, tpl.attackRange * 0.88),
+          color: tpl.meleeColor ?? '#f2e8d5',
+          timestamp: nowMs
+        });
+
+        const strikeRadius = tpl.meleeStrikeRadius ?? tpl.attackRange + 0.35;
+        let struckPlayer = false;
+        for (const sp of aliveZonePlayers) {
+          const distFromMon = Math.hypot(sp.state.x - mon.x, sp.state.y - mon.y);
+          const distFromLock = Math.hypot(sp.state.x - lockX, sp.state.y - lockY);
+          if (distFromMon <= strikeRadius && distFromLock <= 1.15) {
+            struckPlayer = true;
+            this.applyMonsterHitToPlayer(mon, scaledBaseAtk, sp, zone, nowMs, false, 'melee');
+          }
+        }
+        if (!struckPlayer && mon.targetPlayerId) {
+          const targetSp = validPlayerById.get(mon.targetPlayerId);
+          if (targetSp && Math.hypot(targetSp.state.x - mon.x, targetSp.state.y - mon.y) <= 4.5) {
+            this.emitEffect(zone.id, {
+              kind: 'dodge',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: targetSp.state.x,
+              toY: targetSp.state.y,
+              text: 'DODGED!',
+              color: '#6ee7b7',
+              timestamp: nowMs
+            });
+          }
+        }
+        // Committed post-attack recovery beat hands the trading turn cleanly to the hero!
+        if (tpl.attackRecoverMs && tpl.attackRecoverMs > 0) {
+          mon.recoverUntil = nowMs + tpl.attackRecoverMs;
+          mon.combatStance = 'recover';
+        }
+        continue;
+      }
+
+      // Monster Body-Touch Contact Damage: physically bumping into or letting a live combat monster touch you deals contact damage
+      // (rewards spacing & Knight knockback; respects invulnerability, Shield Block/Parry, and skips stunned/staggered/stuttered/recovering/winding-up mobs!)
+      if (
+        !zone.map.isSafeZone &&
+        zone.id !== TUTORIAL_ISLAND_ZONE_ID &&
+        !mon.isTrainingDummy &&
+        !mon.isTreasureGoblin &&
+        mon.hp > 0 &&
+        !mon.meleeWindupUntil &&
+        nowMs >= (mon.staggeredUntil ?? 0) &&
+        nowMs >= (mon.hitStutterUntil ?? 0) &&
+        nowMs >= (mon.recoverUntil ?? 0) &&
+        nowMs - mon.lastAttackAt >= 650
+      ) {
+        const contactAtk = Math.max(1, Math.round(scaledBaseAtk * (tpl.contactDamageMult ?? 0.62)));
+        for (const sp of aliveZonePlayers) {
+          if (nowMs - sp.lastContactDamageAt < 1150) continue;
+          const cdx = sp.state.x - mon.x;
+          const cdy = sp.state.y - mon.y;
+          const cDist = Math.hypot(cdx, cdy);
+          if (cDist <= 0.58) {
+            sp.lastContactDamageAt = nowMs;
+            if (!mon.targetPlayerId) {
+              this.addMonsterThreat(mon, sp, 1, nowMs, zone);
+            }
+            this.applyMonsterHitToPlayer(mon, contactAtk, sp, zone, nowMs, false, 'melee');
+            // Solid physical contact: non-boss monsters gently rebound off the hero's boots so sprites don't stack
+            // and Knights stay planted & solid instead of getting bulldozed across the room!
+            if (!mon.isBoss && !mon.isWorldBoss && mon.hp > 0) {
+              const bumpLen = Math.max(0.001, cDist);
+              const mx = cDist > 0.001 ? -cdx / bumpLen : sp.state.dir === 'left' ? -1 : 1;
+              const my = cDist > 0.001 ? -cdy / bumpLen : 0;
+              const bounced = moveContinuous(zone.map, mon.x, mon.y, mx, my, 1, 0.22);
+              mon.x = bounced.x;
+              mon.y = bounced.y;
+              mon.movePath.length = 0;
+              mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + 260);
+            }
+          }
         }
       }
 
@@ -15981,6 +17751,7 @@ export class GameWorld {
 
       const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
       const isStaggered = nowMs < (mon.staggeredUntil ?? 0);
+      const isHitStuttered = nowMs < (mon.hitStutterUntil ?? 0);
 
       // Elite Affix: Mortar — lobs fiery telegraphed bombardment at ranged players
       if (
@@ -16137,12 +17908,37 @@ export class GameWorld {
       const holdsPosition = Boolean(tpl.projectile && !mon.isBoss && mon.rangedHoldGround);
       const approachLimit =
         tpl.preferredRange ??
-        (!tpl.projectile ? Math.min(tpl.attackRange * 0.78, 1.25) : Math.max(2.6, tpl.attackRange - 0.5));
+        (!tpl.projectile ? 0.45 : Math.max(2.6, tpl.attackRange - 0.5));
+
+      // Track first-entry Battle Stance cleanly without resetting on micro-steps or Knight knockback!
+      if (tpl.stancePauseMs) {
+        if (dist > tpl.attackRange + 0.75) {
+          mon.stanceEnteredAt = undefined;
+        } else if (dist <= tpl.attackRange && mon.stanceEnteredAt === undefined) {
+          mon.stanceEnteredAt = nowMs;
+        }
+      }
+      const inOpeningStancePause = Boolean(
+        tpl.stancePauseMs &&
+          mon.stanceEnteredAt !== undefined &&
+          nowMs - mon.stanceEnteredAt < tpl.stancePauseMs
+      );
+
       if (holdsPosition) {
         // Ranged monster decided not to approach — holds its spot and faces the target to fire!
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
         mon.movePath.length = 0;
+        mon.combatStance = 'ready';
+      } else if (isStaggered || isHitStuttered) {
+        // Checked / staggered by a solid Knight blow or crit — stops forward advance briefly!
+        mon.movePath.length = 0;
+      } else if (inOpeningStancePause) {
+        // Brief first-contact Battle Stance beat facing the hero before lunging!
+        mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.movePath.length = 0;
+        mon.combatStance = 'ready';
       } else if (dist > approachLimit) {
+        mon.combatStance = dist <= tpl.attackRange ? 'ready' : 'approach';
         // Gentle pack separation so groups of melee monsters fan out around you instead of stacking on 1 pixel
         let repulseX = 0;
         let repulseY = 0;
@@ -16157,15 +17953,51 @@ export class GameWorld {
             repulseY += (ody / odist) * weight;
           }
         }
-        this.moveMonsterSmoothToward(zone, mon, targetSp.state.x, targetSp.state.y, walkSpeed, dtSec, nowMs, {
-          stopDist: approachLimit,
-          repulseX,
-          repulseY
-        });
+        // Gooey crawling monsters pulse smoothly along their stretch-and-gather wave instead of gliding linearly!
+        const crawlWave = tpl.crawlPulse
+          ? 0.56 +
+            0.88 *
+              (0.5 -
+                0.5 *
+                  Math.cos(
+                    (((nowMs + mon.id.charCodeAt(mon.id.length - 1) * 170) % 1050) / 1050) * Math.PI * 2
+                  ))
+          : 1;
+        this.moveMonsterSmoothToward(
+          zone,
+          mon,
+          targetSp.state.x,
+          targetSp.state.y,
+          walkSpeed * crawlWave,
+          dtSec,
+          nowMs,
+          {
+            stopDist: approachLimit,
+            repulseX,
+            repulseY
+          }
+        );
+      } else {
+        // Right against hero — squared up in Battle Stance!
+        mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.movePath.length = 0;
+        mon.combatStance = 'ready';
       }
 
       const postMoveDist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
-      if (!isStaggered && postMoveDist <= tpl.attackRange && nowMs - mon.lastAttackAt >= effAtkCooldown) {
+      if (tpl.stancePauseMs && postMoveDist <= tpl.attackRange && mon.stanceEnteredAt === undefined) {
+        mon.stanceEnteredAt = nowMs;
+        mon.combatStance = 'ready';
+      }
+      const stanceReady =
+        !tpl.stancePauseMs ||
+        (mon.stanceEnteredAt !== undefined && nowMs - mon.stanceEnteredAt >= tpl.stancePauseMs);
+      if (
+        !isStaggered &&
+        stanceReady &&
+        postMoveDist <= tpl.attackRange &&
+        nowMs - mon.lastAttackAt >= effAtkCooldown
+      ) {
         mon.lastAttackAt = nowMs;
         const dx = targetSp.state.x - mon.x;
         const dy = targetSp.state.y - mon.y;
@@ -16178,6 +18010,14 @@ export class GameWorld {
           mon.attackStyle = 'ranged';
           mon.attackAnimUntil = nowMs + 280;
           this.fireMonsterProjectileVolley(zone, mon, targetSp, nowMs);
+        } else if (tpl.meleeWindupMs && tpl.meleeWindupMs > 0) {
+          // Reusable telegraphed melee coil: monster plants & locks the strike zone so player can dodge or Parry!
+          mon.attackStyle = 'melee';
+          mon.meleeWindupStartedAt = nowMs;
+          mon.meleeWindupUntil = nowMs + tpl.meleeWindupMs;
+          mon.meleeTargetX = targetSp.state.x;
+          mon.meleeTargetY = targetSp.state.y;
+          mon.movePath.length = 0;
         } else {
           // Pure melee strike with lunge animation & directional slash arc!
           mon.attackStyle = 'melee';
@@ -16502,9 +18342,33 @@ export class GameWorld {
     }
 
     const isBlocking = nowMs < sp.state.blockUntil;
+    const isParryCounter =
+      isBlocking &&
+      !fromProjectile &&
+      sp.state.classId === 'knight' &&
+      !mon.isBoss &&
+      !mon.isWorldBoss &&
+      !mon.isTrainingDummy &&
+      mon.hp > 0;
     const hadShield = sp.state.shieldHp > 0;
-    if (isBlocking && !fromProjectile) {
-      // Knight Shield Block mitigates 75% of melee & AoE slam hits
+    if (isParryCounter) {
+      // Knight Shield Parry: blocks 85% of melee/pounce damage & staggers the attacker open for a full combo punish!
+      dmg = Math.max(0, Math.round(dmg * 0.15));
+      mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + 950);
+      mon.chargeState = null;
+      mon.meleeWindupStartedAt = undefined;
+      mon.meleeWindupUntil = undefined;
+      mon.meleeTargetX = undefined;
+      mon.meleeTargetY = undefined;
+      const pushDx = mon.x - sp.state.x;
+      const pushDy = mon.y - sp.state.y;
+      const pushLen = Math.max(0.001, Math.hypot(pushDx, pushDy));
+      mon.hitDirX = pushDx / pushLen;
+      mon.hitDirY = pushDy / pushLen;
+      mon.hitHeavy = true;
+      mon.hitAnimUntil = nowMs + 380;
+    } else if (isBlocking && !fromProjectile) {
+      // Knight Shield Block mitigates 75% of boss/dummy melee & AoE slam hits
       dmg = Math.max(0, Math.round(dmg * 0.25));
     }
 
@@ -16552,16 +18416,36 @@ export class GameWorld {
       toX: sp.state.x,
       toY: sp.state.y,
       value: dmg,
-      text: isBlocking ? (dmg > 0 ? `BLOCK -${dmg}` : 'BLOCKED!') : dmg > 0 ? `-${dmg}` : 'WARDED',
-      color: isBlocking ? '#6bb8ff' : dmg > 0 ? '#ff7066' : '#73b3ff',
+      text: isParryCounter
+        ? 'PARRY!'
+        : isBlocking
+          ? dmg > 0
+            ? `BLOCK -${dmg}`
+            : 'BLOCKED!'
+          : dmg > 0
+            ? `-${dmg}`
+            : 'WARDED',
+      color: isParryCounter ? '#fde047' : isBlocking ? '#6bb8ff' : dmg > 0 ? '#ff7066' : '#73b3ff',
       timestamp: nowMs
     });
+    if (isParryCounter) {
+      this.emitEffect(zone.id, {
+        kind: 'warning',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: mon.x,
+        toY: mon.y - 0.45,
+        text: 'STAGGER!',
+        color: '#fde047',
+        timestamp: nowMs
+      });
+    }
 
     if (isBlocking || hadShield) {
       this.tryTriggerCounterWave(sp, zone, nowMs);
     }
 
-    const defXp = mon.isTrainingDummy ? 5 : Math.max(4, Math.round(3 + mon.level * 1.4));
+    const defXp = this.scaleSkillXp(mon.isTrainingDummy ? 5 : Math.max(4, Math.round(3 + mon.level * 1.4)));
     const defLeveled = grantSkillXp(sp.state.skills.defense, defXp);
     sp.dirtySave = true;
     if (defLeveled) {
@@ -16637,8 +18521,18 @@ export class GameWorld {
         blockUntil: sp.state.blockUntil,
         invulnUntil: sp.state.invulnUntil,
         activeSkill: sp.state.activeSkill ?? null,
+        skillNodeId: sp.state.skillNodeId ?? null,
         skillTargetX: sp.state.skillTargetX,
-        skillTargetY: sp.state.skillTargetY
+        skillTargetY: sp.state.skillTargetY,
+        skillAnimStartedAt: sp.state.skillAnimStartedAt,
+        skillAnimUntil: sp.state.skillAnimUntil,
+        skillAnimVariant: sp.state.skillAnimVariant ?? null,
+        skillActivityIcon: sp.state.skillActivityIcon ?? null,
+        skillToolTemplateId: sp.state.skillToolTemplateId ?? null,
+        skillToolDrawUntil: sp.state.skillToolDrawUntil,
+        combatFeelMode: sp.state.combatFeel?.mode,
+        combatAction:
+          sp.state.combatAction && nowMs < sp.state.combatAction.endsAt ? sp.state.combatAction : null
       });
     }
 
@@ -16678,11 +18572,19 @@ export class GameWorld {
         chargeEndY: mon.chargeEndY,
         chargeStartedAt: mon.chargeStartedAt,
         chargeWindupUntil: mon.chargeWindupUntil,
+        meleeWindupStartedAt: mon.meleeWindupStartedAt,
+        meleeWindupUntil: mon.meleeWindupUntil,
+        meleeTargetX: mon.meleeTargetX,
+        meleeTargetY: mon.meleeTargetY,
+        recoverUntil: mon.recoverUntil,
+        combatStance: mon.combatStance,
         hitAnimUntil: mon.hitAnimUntil,
         hitDirX: mon.hitDirX,
         hitDirY: mon.hitDirY,
         hitHeavy: mon.hitHeavy,
+        hitStutterUntil: mon.hitStutterUntil,
         staggeredUntil: mon.staggeredUntil,
+        stunnedUntil: mon.stunnedUntil,
         tauntedById: mon.tauntedById,
         tauntUntil: mon.tauntUntil,
         bossPhase: mon.bossPhase,
@@ -16707,7 +18609,9 @@ export class GameWorld {
         vy: prj.vy,
         radius: prj.radius,
         style: prj.style,
-        color: prj.color
+        color: prj.color,
+        spellId: prj.spellId ?? prj.sourceSpellId,
+        mutatorId: prj.mutatorId
       });
     }
 
@@ -16801,6 +18705,7 @@ export class GameWorld {
         y: a.y,
         radius: a.radius,
         color: a.color,
+        mutatorId: a.mutatorId,
         createdAt: a.createdAt,
         expiresAt: a.expiresAt
       }));
@@ -16888,7 +18793,7 @@ export class GameWorld {
     const ranks = Object.entries(s.skillRanks ?? {})
       .map(([k, v]) => `${k}=${v}`)
       .join(',');
-    const bars = (s.actionBars ?? []).map((b) => b.join(',')).join(';');
+    const bars = `${(s.actionBars ?? []).map((b) => b.join(',')).join(';')}|${(s.movementSlots ?? []).join(',')}`;
     const slayer = `${s.slayerPoints ?? 0}:${s.slayerStreak ?? 0}:${s.slayerTask?.monsterTemplateId ?? ''}:${s.slayerTask?.killed ?? 0}/${s.slayerTask?.required ?? 0}:${(s.slayerBlockedMonsters ?? []).join(',')}:${(s.slayerUnlocks ?? []).join(',')}`;
     const unlocks = [
       (s.discoveredZones ?? []).join(','),
@@ -16954,7 +18859,7 @@ export class GameWorld {
     const activeTrade = this.buildTradeSessionViewForPlayer(sp.state.id);
 
     const resourceNodesSig = snapshot.resourceNodes
-      .map((n) => `${n.id}:${n.hp}:${n.depletedUntil > 0 ? 1 : 0}`)
+      .map((n) => `${n.id}:${n.hp}:${n.maxHp}:${n.depletedUntil > 0 ? 1 : 0}`)
       .join(',');
     const worldBossSig = snapshot.worldBoss
       ? `${snapshot.worldBoss.state}:${snapshot.worldBoss.bossTemplateId}:${snapshot.worldBoss.hp}:${snapshot.worldBoss.maxHp}:${snapshot.worldBoss.startsAt}:${snapshot.worldBoss.expiresAt}:${snapshot.worldBoss.zoneId}:${snapshot.worldBoss.contributorCount}:${snapshot.worldBoss.myDamage}`
@@ -17059,6 +18964,7 @@ export class GameWorld {
       if (sameProgress) {
         delete partial.skillRanks;
         delete partial.actionBars;
+        delete partial.movementSlots;
         delete partial.discoveredZones;
         delete partial.slayerTask;
         delete partial.slayerBlockedMonsters;
@@ -17368,7 +19274,7 @@ export class GameWorld {
       const contribZone = this.getZoneForPlayer(contribSp);
       const top3Bonus = rank <= 3 ? 1.25 : 1;
       const goldGain = Math.round(entry.rewardGold * top3Bonus);
-      const xpGain = Math.round(entry.rewardXp * top3Bonus);
+      const xpGain = this.scaleCharXp(Math.round(entry.rewardXp * top3Bonus));
 
       contribSp.state.gold += goldGain;
       const { leveledUp } = grantCharacterXp(contribSp.state, xpGain);
@@ -18682,7 +20588,7 @@ export class GameWorld {
       // Award wave gold, XP, Arena Tokens, and a 25% HP/MP breather recovery between waves
       sp.state.gold += cfg.rewardGold;
       sp.state.arenaTokens = (sp.state.arenaTokens ?? 0) + cfg.rewardTokens;
-      const { leveledUp } = grantCharacterXp(sp.state, cfg.rewardXp);
+      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(cfg.rewardXp));
       sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + Math.round(sp.state.maxHp * 0.25));
       sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + Math.round(sp.state.maxMp * 0.25));
       sp.dirtySave = true;
@@ -18948,9 +20854,10 @@ export class GameWorld {
     }
 
     const scaled = scaleDailyBountyReward(task.rewardGold, task.rewardXp, sp.state.level);
+    const awardedXp = this.scaleCharXp(scaled.xp);
     task.claimed = true;
     sp.state.gold += scaled.gold;
-    const { leveledUp } = grantCharacterXp(sp.state, scaled.xp);
+    const { leveledUp } = grantCharacterXp(sp.state, awardedXp);
     sp.dirtySave = true;
 
     const zone = this.getZoneForPlayer(sp);
@@ -18969,7 +20876,7 @@ export class GameWorld {
 
     sp.send({
       type: 'toast',
-      text: `🎯 Claimed Daily Bounty "${task.title}": +${scaled.gold}g & +${scaled.xp} XP!`,
+      text: `🎯 Claimed Daily Bounty "${task.title}": +${scaled.gold}g & +${awardedXp} XP!`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -18995,8 +20902,9 @@ export class GameWorld {
     }
 
     const scaledBonus = scaleDailyBountyReward(DAILY_BOUNTY_BONUS_REWARD.gold, DAILY_BOUNTY_BONUS_REWARD.xp, sp.state.level);
+    const bonusXp = this.scaleCharXp(scaledBonus.xp);
     sp.state.gold += scaledBonus.gold;
-    const { leveledUp } = grantCharacterXp(sp.state, scaledBonus.xp);
+    const { leveledUp } = grantCharacterXp(sp.state, bonusXp);
     const zone = this.getZoneForPlayer(sp);
 
     const stones = createItemInstance('starlight_stone', {

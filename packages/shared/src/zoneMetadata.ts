@@ -1,4 +1,4 @@
-import type { NpcState, PortalRect, PortalState, TileType, ZoneMapData } from './types.js';
+import type { NpcState, PortalRect, PortalState, ResourceNodeState, TileType, ZoneMapData } from './types.js';
 
 export interface ZoneNpcMetadata {
   id: string;
@@ -16,7 +16,7 @@ export interface ZoneMetadataEntry {
 }
 
 export const TUTORIAL_ISLAND_ZONE_ID = 'tutorial_island';
-export const PLAYER_SPEED_TILES_PER_SEC = 2.24;
+export const PLAYER_SPEED_TILES_PER_SEC = 1.78;
 export const VALENHOLD_HARBOR_SPAWN = { x: 7, y: 28 } as const;
 
 export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
@@ -173,8 +173,8 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   },
   valenhold_forge: {
     id: 'valenhold_forge',
-    name: "Orin's Smithy (Forge)",
-    subtitle: 'Master Forge Interior • Speak with Orin to Enhance Gear (+10) & Apply Scrolls',
+    name: "Orin's Grand Smithy & Foundry",
+    subtitle: 'Indoor Master Foundry (Tier 3) • Walk-Around Smelter, Horned Anvil, Armor Bench & Gear Enhancing',
     isSafeZone: true,
     isInterior: true,
     npcs: [{ id: 'npc_blacksmith', name: 'Orin the Forgemaster', role: 'blacksmith' }]
@@ -197,8 +197,8 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   },
   valenhold_hall: {
     id: 'valenhold_hall',
-    name: "Valenhold Adventurers' Hall",
-    subtitle: 'Guild Hall & Heroes Tavern • Strategy, Stories & Hearth',
+    name: "Valenhold Adventurers' Hall & Tavern Kitchen",
+    subtitle: 'Indoor Grand Tavern Kitchen (Tier 3) • Multi-Station Culinary Wing & Banquet Hall',
     isSafeZone: true,
     isInterior: true,
     npcs: []
@@ -266,7 +266,7 @@ export function getPortalRect(portal: PortalState): PortalRect {
 export function isPointInPortal(px: number, py: number, portal: PortalState): boolean {
   if (portal.rect) {
     const cx = px + 0.5;
-    const cy = py + 0.5;
+    const cy = portal.style === 'door' && portal.edge === 'north' ? py + 0.8 : py + 0.5;
     return cx >= portal.rect.minX && cx <= portal.rect.maxX && cy >= portal.rect.minY && cy <= portal.rect.maxY;
   }
   return Math.hypot(portal.x - px, portal.y - py) <= 0.62;
@@ -275,7 +275,7 @@ export function isPointInPortal(px: number, py: number, portal: PortalState): bo
 export function distanceToPortal(px: number, py: number, portal: PortalState): number {
   const r = getPortalRect(portal);
   const cx = px + 0.5;
-  const cy = py + 0.5;
+  const cy = portal.style === 'door' && portal.edge === 'north' ? py + 0.8 : py + 0.5;
   const clampedX = Math.max(r.minX, Math.min(r.maxX, cx));
   const clampedY = Math.max(r.minY, Math.min(r.maxY, cy));
   return Math.hypot(cx - clampedX, cy - clampedY);
@@ -341,8 +341,126 @@ export interface PortalSignpostPos {
   direction: 'north' | 'south' | 'east' | 'west';
 }
 
+export interface SolidTileRect {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
 const SOLID_TILES = new Set<TileType>(['water', 'wall', 'tree', 'fountain']);
-const PLAYER_HALF_BOX = 0.28;
+// Foot-anchored collision box matching visual boots & ground shadow (x+0.5, y+0.96)
+// so tall 2.5D structures (trees, fountains, cottages) never create invisible walls in front of them!
+const PLAYER_FOOT_HALF_W = 0.25;
+const PLAYER_FOOT_MIN_Y = 0.66;
+const PLAYER_FOOT_MAX_Y = 0.96;
+
+export function getPlayerFootBox(x: number, y: number): SolidTileRect {
+  return {
+    minX: x + 0.5 - PLAYER_FOOT_HALF_W,
+    maxX: x + 0.5 + PLAYER_FOOT_HALF_W,
+    minY: y + PLAYER_FOOT_MIN_Y,
+    maxY: y + PLAYER_FOOT_MAX_Y
+  };
+}
+
+/**
+ * Returns the exact visual base collision rectangle for a solid tile in world tile coords,
+ * or null if the tile is walkable. Adjacent solid tiles seal their shared edges so forest
+ * borders and walls remain 100% leak-proof while exposed edges hug the real trunk, basin, or wall!
+ */
+export function getSolidTileCollider(map: ZoneMapData, tx: number, ty: number): SolidTileRect | null {
+  if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
+    return { minX: tx, minY: ty, maxX: tx + 1, maxY: ty + 1 };
+  }
+  const tile = map.tiles[ty][tx];
+  if (!SOLID_TILES.has(tile)) return null;
+
+  const sealsEdge = (nx: number, ny: number): boolean =>
+    nx < 0 || ny < 0 || nx >= map.width || ny >= map.height || SOLID_TILES.has(map.tiles[ny][nx]);
+
+  let leftInset = 0;
+  let rightInset = 0;
+  let topInset = 0;
+  let bottomInset = 0;
+
+  if (tile === 'tree') {
+    // Matches 44x56 tree trunk + root base (x: +0.24..+0.76, y: +0.56..+0.94); canopy overhead stays clear!
+    leftInset = 0.24;
+    rightInset = 0.24;
+    topInset = 0.56;
+    bottomInset = 0.06;
+  } else if (tile === 'fountain') {
+    // Matches 32x32 elliptical carved stone fountain basin (x: +0.08..+0.92, y: +0.20..+0.86)
+    leftInset = 0.08;
+    rightInset = 0.08;
+    topInset = 0.2;
+    bottomInset = 0.14;
+  } else if (tile === 'wall') {
+    if (map.id === 'valenhold') {
+      // Valenhold outdoor cottage/tower timber facade & roof overhang margins
+      leftInset = 0.18;
+      rightInset = 0.18;
+      topInset = 0.25;
+      bottomInset = 0.1;
+    } else {
+      // Dungeon & interior masonry walls
+      leftInset = 0.04;
+      rightInset = 0.04;
+      topInset = 0.06;
+      bottomInset = 0.04;
+    }
+  } else if (tile === 'water') {
+    // Tight shoreline inset matching scalloped grassy bank lip so boots stay dry right up to the bank
+    leftInset = 0.06;
+    rightInset = 0.06;
+    topInset = 0.06;
+    bottomInset = 0.06;
+  }
+
+  return {
+    minX: sealsEdge(tx - 1, ty) ? tx : tx + leftInset,
+    maxX: sealsEdge(tx + 1, ty) ? tx + 1 : tx + 1 - rightInset,
+    minY: sealsEdge(tx, ty - 1) ? ty : ty + topInset,
+    maxY: sealsEdge(tx, ty + 1) ? ty + 1 : ty + 1 - bottomInset
+  };
+}
+
+export function getResourceNodeCollider(
+  node: Pick<ResourceNodeState, 'kind' | 'x' | 'y' | 'hp' | 'depletedUntil'>,
+  nowMs?: number
+): SolidTileRect | null {
+  const depleted = node.hp <= 0 || (typeof nowMs === 'number' && node.depletedUntil > nowMs);
+  const nx = node.x;
+  const ny = node.y;
+  switch (node.kind) {
+    case 'tree':
+      // Harvestable timber tree trunk base (or compact stump when felled)
+      return depleted
+        ? { minX: nx + 0.28, maxX: nx + 0.72, minY: ny + 0.64, maxY: ny + 0.92 }
+        : { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.94 };
+    case 'ore_vein':
+      return depleted
+        ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
+        : { minX: nx + 0.14, maxX: nx + 0.86, minY: ny + 0.42, maxY: ny + 0.92 };
+    case 'rune_essence_rock':
+      return depleted
+        ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
+        : { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 };
+    case 'rune_altar':
+      return { minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.36, maxY: ny + 0.92 };
+    case 'anvil':
+      return { minX: nx + 0.1, maxX: nx + 0.9, minY: ny + 0.38, maxY: ny + 0.92 };
+    case 'cauldron':
+      return { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 };
+    case 'campfire':
+      return { minX: nx + 0.06, maxX: nx + 0.94, minY: ny + 0.38, maxY: ny + 0.92 };
+    case 'fishing_spot':
+    case 'herb_patch':
+    default:
+      return null;
+  }
+}
 
 export function isTileWalkable(map: ZoneMapData, x: number, y: number): boolean {
   const ix = Math.floor(x);
@@ -352,18 +470,45 @@ export function isTileWalkable(map: ZoneMapData, x: number, y: number): boolean 
 }
 
 export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
-  const cx = x + 0.5;
-  const cy = y + 0.5;
-  const minX = cx - PLAYER_HALF_BOX;
-  const maxX = cx + PLAYER_HALF_BOX;
-  const minY = cy - PLAYER_HALF_BOX;
-  const maxY = cy + PLAYER_HALF_BOX;
-  return (
-    isTileWalkable(map, minX, minY) &&
-    isTileWalkable(map, maxX, minY) &&
-    isTileWalkable(map, minX, maxY) &&
-    isTileWalkable(map, maxX, maxY)
-  );
+  const foot = getPlayerFootBox(x, y);
+  if (foot.minX < 0 || foot.maxX > map.width || foot.minY < 0 || foot.maxY > map.height) {
+    return false;
+  }
+  // Keep hero's upper body on-map along open north roads
+  if (y < -0.18) {
+    return false;
+  }
+  const startTx = Math.floor(foot.minX);
+  const endTx = Math.floor(Math.max(foot.minX, foot.maxX - 1e-6));
+  const startTy = Math.floor(foot.minY);
+  const endTy = Math.floor(Math.max(foot.minY, foot.maxY - 1e-6));
+
+  for (let ty = startTy; ty <= endTy; ty++) {
+    for (let tx = startTx; tx <= endTx; tx++) {
+      const solid = getSolidTileCollider(map, tx, ty);
+      if (!solid) continue;
+      if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
+        return false;
+      }
+    }
+  }
+
+  // Physical skilling structures (harvestable trees, ore rocks, rune spires, altars, anvils, cauldrons, campfires)
+  const nodes = map.resourceNodes;
+  if (nodes && nodes.length > 0) {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      if (node.x + 1 < foot.minX || node.x > foot.maxX || node.y + 1 < foot.minY || node.y > foot.maxY) {
+        continue;
+      }
+      const solid = getResourceNodeCollider(node);
+      if (!solid) continue;
+      if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 export function getPortalSignpostPos(map: ZoneMapData, portal: PortalState): PortalSignpostPos {
@@ -487,7 +632,7 @@ export function moveContinuous(
       if (isBoxWalkable(map, candX, curY)) {
         curX = candX;
       } else if (Math.abs(subDy) < 0.001) {
-        const nudge = Math.min(0.12, Math.abs(subDx) * 0.9);
+        const nudge = Math.min(0.16, Math.abs(subDx) * 1.15);
         if (isBoxWalkable(map, candX, curY + nudge)) {
           curY += nudge;
           curX = candX;
@@ -503,7 +648,7 @@ export function moveContinuous(
       if (isBoxWalkable(map, curX, candY)) {
         curY = candY;
       } else if (Math.abs(subDx) < 0.001) {
-        const nudge = Math.min(0.12, Math.abs(subDy) * 0.9);
+        const nudge = Math.min(0.16, Math.abs(subDy) * 1.15);
         if (isBoxWalkable(map, curX + nudge, candY)) {
           curX += nudge;
           curY = candY;

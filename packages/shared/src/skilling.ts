@@ -1,4 +1,14 @@
-import type { ItemInstance, PlayerState, Rarity, ToolKind } from './types.js';
+import type {
+  FishingToolStyle,
+  ItemInstance,
+  PlayerState,
+  Rarity,
+  ResourcePouchKind,
+  ResourcePouchState,
+  ToolBeltMap,
+  ToolBeltSlot,
+  ToolKind
+} from './types.js';
 import { ITEM_TEMPLATES } from './items.js';
 
 export interface FishCatchDef {
@@ -8,12 +18,17 @@ export interface FishCatchDef {
   weight: number;
   difficulty: number; // 0.25 (easy) .. 0.90 (challenging)
   rarity: Rarity;
+  /** Fishing tool styles that excel at catching this fish (grants wider zone & catch affinity). */
+  preferredTools?: FishingToolStyle[];
 }
 
 export interface FishingSpotTierDef {
   tierId: string;
   name: string;
   reqLevel: number;
+  /** Specific fishing tool style required to fish this spot (Net, Rod, Fly Rod, Spear, or Harpoon). */
+  requiredToolStyle: FishingToolStyle;
+  /** Exactly 1 Main Fish (index 0) + 1 Rare Bonus Fish (index 1). */
   catches: FishCatchDef[];
 }
 
@@ -28,10 +43,77 @@ export interface WoodcuttingTreeTierDef {
   baseChopMs: number;
 }
 
+export type CookingStationTier = 1 | 2 | 3 | 4;
+
+export interface CookingStationTierMeta {
+  tier: CookingStationTier;
+  name: string;
+  shortName: string;
+  color: string;
+  locationHint: string;
+  description: string;
+}
+
+export const COOKING_STATION_TIERS: Record<CookingStationTier, CookingStationTierMeta> = {
+  1: {
+    tier: 1,
+    name: 'Campfire Pit',
+    shortName: 'Tier 1 Campfire',
+    color: '#fb923c',
+    locationHint: 'any Campfire or higher-tier Kitchen',
+    description: 'Simple open-fire camp cooking for Tier 1 dishes.'
+  },
+  2: {
+    tier: 2,
+    name: 'Brick Hearth Kitchen',
+    shortName: 'Tier 2 Hearth',
+    color: '#f59e0b',
+    locationHint: 'Mirrorlake, Whisperwood, or Valenhold Plaza Brick Kitchen (Tier 2+)',
+    description: 'Brick-terrace prep counter & hearth oven for Tier 1–2 dishes.'
+  },
+  3: {
+    tier: 3,
+    name: 'Indoor Grand Tavern Kitchen',
+    shortName: 'Tier 3 Tavern Kitchen',
+    color: '#38bdf8',
+    locationHint: "Valenhold Adventurers' Hall Indoor Kitchen (Tier 3+)",
+    description: 'Walk-around indoor tavern kitchen with prep island, hearth & spice range for Tier 1–3 dishes.'
+  },
+  4: {
+    tier: 4,
+    name: 'Master Culinary Kitchen',
+    shortName: 'Tier 4 Master Kitchen',
+    color: '#c084fc',
+    locationHint: 'Starlight Cove Master Kitchen or Guild Hall Master Kitchen (Tier 4)',
+    description: 'Grand master culinary hall unlocking all Tier 1–4 feasts & stews.'
+  }
+};
+
+export function getCookingStationTier(nodeId?: string | null, tierId?: string | null): CookingStationTier {
+  if (tierId === 'kitchen_t4' || nodeId === 'campfire_starlight_cove' || (nodeId && nodeId.endsWith('_hearth'))) {
+    return 4;
+  }
+  if (tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern') {
+    return 3;
+  }
+  if (tierId === 'campfire_t1' || nodeId === 'tutorial_campfire_1' || nodeId === 'campfire_goblin_outpost') {
+    return 1;
+  }
+  return 2;
+}
+
+export function isIndoorCookingStation(nodeId?: string | null, tierId?: string | null): boolean {
+  return tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern' || Boolean(nodeId && nodeId.endsWith('_hearth'));
+}
+
 export interface CookingRecipeDef {
   id: string;
   outputTemplateId: string;
   reqLevel: number;
+  /** Minimum Cooking Station Tier required (higher-tier stations can always cook lower-tier dishes!). */
+  reqStationTier: CookingStationTier;
+  /** Base spectacle duration in ms — scales creatively with dish complexity & stat buffs! */
+  cookDurationMs: number;
   xp: number;
   ingredients: Array<{ templateId: string; quantity: number }>;
   summary: string;
@@ -40,50 +122,210 @@ export interface CookingRecipeDef {
 export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   shallow_fish: {
     tierId: 'shallow_fish',
-    name: 'Shallow Pool',
+    name: 'Rod Pool',
     reqLevel: 1,
+    requiredToolStyle: 'rod',
     catches: [
-      { templateId: 'raw_perch', reqLevel: 1, xp: 22, weight: 68, difficulty: 0.28, rarity: 'common' },
-      { templateId: 'raw_trout', reqLevel: 2, xp: 34, weight: 32, difficulty: 0.40, rarity: 'common' }
+      {
+        templateId: 'raw_perch',
+        reqLevel: 1,
+        xp: 22,
+        weight: 74,
+        difficulty: 0.28,
+        rarity: 'common',
+        preferredTools: ['rod']
+      },
+      {
+        templateId: 'raw_trout',
+        reqLevel: 2,
+        xp: 34,
+        weight: 26,
+        difficulty: 0.4,
+        rarity: 'common',
+        preferredTools: ['rod']
+      }
+    ]
+  },
+  net_fish: {
+    tierId: 'net_fish',
+    name: 'Net Shoal',
+    reqLevel: 1,
+    requiredToolStyle: 'net',
+    catches: [
+      {
+        templateId: 'raw_perch',
+        reqLevel: 1,
+        xp: 24,
+        weight: 74,
+        difficulty: 0.28,
+        rarity: 'common',
+        preferredTools: ['net']
+      },
+      {
+        templateId: 'raw_trout',
+        reqLevel: 2,
+        xp: 36,
+        weight: 26,
+        difficulty: 0.38,
+        rarity: 'common',
+        preferredTools: ['net']
+      }
+    ]
+  },
+  fly_fish: {
+    tierId: 'fly_fish',
+    name: 'Fly Eddy',
+    reqLevel: 3,
+    requiredToolStyle: 'fly_rod',
+    catches: [
+      {
+        templateId: 'raw_trout',
+        reqLevel: 2,
+        xp: 38,
+        weight: 72,
+        difficulty: 0.44,
+        rarity: 'common',
+        preferredTools: ['fly_rod']
+      },
+      {
+        templateId: 'raw_golden_carp',
+        reqLevel: 4,
+        xp: 74,
+        weight: 28,
+        difficulty: 0.64,
+        rarity: 'uncommon',
+        preferredTools: ['fly_rod']
+      }
     ]
   },
   cove_fish: {
     tierId: 'cove_fish',
     name: 'Lilypad Cove',
     reqLevel: 3,
+    requiredToolStyle: 'rod',
     catches: [
-      { templateId: 'raw_trout', reqLevel: 2, xp: 34, weight: 34, difficulty: 0.40, rarity: 'common' },
-      { templateId: 'raw_bass', reqLevel: 3, xp: 52, weight: 42, difficulty: 0.52, rarity: 'uncommon' },
-      { templateId: 'raw_golden_carp', reqLevel: 4, xp: 74, weight: 24, difficulty: 0.64, rarity: 'uncommon' }
+      {
+        templateId: 'raw_bass',
+        reqLevel: 3,
+        xp: 52,
+        weight: 72,
+        difficulty: 0.52,
+        rarity: 'uncommon',
+        preferredTools: ['rod']
+      },
+      {
+        templateId: 'raw_golden_carp',
+        reqLevel: 4,
+        xp: 74,
+        weight: 28,
+        difficulty: 0.64,
+        rarity: 'uncommon',
+        preferredTools: ['rod']
+      }
+    ]
+  },
+  spear_fish: {
+    tierId: 'spear_fish',
+    name: 'Spear Dropoff',
+    reqLevel: 4,
+    requiredToolStyle: 'spear',
+    catches: [
+      {
+        templateId: 'raw_bass',
+        reqLevel: 3,
+        xp: 58,
+        weight: 66,
+        difficulty: 0.56,
+        rarity: 'uncommon',
+        preferredTools: ['spear']
+      },
+      {
+        templateId: 'raw_moonfin',
+        reqLevel: 5,
+        xp: 98,
+        weight: 34,
+        difficulty: 0.76,
+        rarity: 'rare',
+        preferredTools: ['spear']
+      }
     ]
   },
   deep_fish: {
     tierId: 'deep_fish',
-    name: 'Deep Pier Dropoff',
+    name: 'Harpoon Deep',
     reqLevel: 5,
+    requiredToolStyle: 'harpoon',
     catches: [
-      { templateId: 'raw_golden_carp', reqLevel: 4, xp: 74, weight: 30, difficulty: 0.64, rarity: 'uncommon' },
-      { templateId: 'raw_moonfin', reqLevel: 5, xp: 98, weight: 46, difficulty: 0.76, rarity: 'rare' },
-      { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 140, weight: 24, difficulty: 0.88, rarity: 'epic' }
+      {
+        templateId: 'raw_moonfin',
+        reqLevel: 5,
+        xp: 98,
+        weight: 70,
+        difficulty: 0.76,
+        rarity: 'rare',
+        preferredTools: ['harpoon']
+      },
+      {
+        templateId: 'raw_starlight_salmon',
+        reqLevel: 7,
+        xp: 145,
+        weight: 30,
+        difficulty: 0.88,
+        rarity: 'epic',
+        preferredTools: ['harpoon']
+      }
     ]
   },
   oasis_fish: {
     tierId: 'oasis_fish',
-    name: 'Mirage Oasis Pool',
+    name: 'Mirage Fly Oasis',
     reqLevel: 5,
+    requiredToolStyle: 'fly_rod',
     catches: [
-      { templateId: 'raw_golden_carp', reqLevel: 4, xp: 78, weight: 28, difficulty: 0.62, rarity: 'uncommon' },
-      { templateId: 'raw_oasis_koi', reqLevel: 5, xp: 118, weight: 50, difficulty: 0.78, rarity: 'rare' },
-      { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 150, weight: 22, difficulty: 0.88, rarity: 'epic' }
+      {
+        templateId: 'raw_oasis_koi',
+        reqLevel: 5,
+        xp: 118,
+        weight: 74,
+        difficulty: 0.78,
+        rarity: 'rare',
+        preferredTools: ['fly_rod']
+      },
+      {
+        templateId: 'raw_starlight_salmon',
+        reqLevel: 7,
+        xp: 150,
+        weight: 26,
+        difficulty: 0.88,
+        rarity: 'epic',
+        preferredTools: ['fly_rod']
+      }
     ]
   },
   caldera_fish: {
     tierId: 'caldera_fish',
-    name: 'Caldera Thermal Vent',
+    name: 'Caldera Harpoon Vent',
     reqLevel: 9,
+    requiredToolStyle: 'harpoon',
     catches: [
-      { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 160, weight: 32, difficulty: 0.86, rarity: 'epic' },
-      { templateId: 'raw_cinderfish', reqLevel: 9, xp: 245, weight: 68, difficulty: 0.92, rarity: 'epic' }
+      {
+        templateId: 'raw_cinderfish',
+        reqLevel: 9,
+        xp: 245,
+        weight: 74,
+        difficulty: 0.92,
+        rarity: 'epic',
+        preferredTools: ['harpoon']
+      },
+      {
+        templateId: 'raw_starlight_salmon',
+        reqLevel: 7,
+        xp: 160,
+        weight: 26,
+        difficulty: 0.86,
+        rarity: 'epic',
+        preferredTools: ['harpoon']
+      }
     ]
   }
 };
@@ -146,6 +388,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_grilled_perch',
     outputTemplateId: 'grilled_perch',
     reqLevel: 1,
+    reqStationTier: 1,
+    cookDurationMs: 4800,
     xp: 26,
     ingredients: [
       { templateId: 'raw_perch', quantity: 1 },
@@ -157,6 +401,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_seared_trout',
     outputTemplateId: 'seared_trout',
     reqLevel: 2,
+    reqStationTier: 1,
+    cookDurationMs: 5200,
     xp: 42,
     ingredients: [
       { templateId: 'raw_trout', quantity: 1 },
@@ -168,6 +414,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_smoked_bass',
     outputTemplateId: 'smoked_bass',
     reqLevel: 3,
+    reqStationTier: 2,
+    cookDurationMs: 6400,
     xp: 64,
     ingredients: [
       { templateId: 'raw_bass', quantity: 1 },
@@ -179,6 +427,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_golden_carp_feast',
     outputTemplateId: 'golden_carp_feast',
     reqLevel: 4,
+    reqStationTier: 2,
+    cookDurationMs: 7000,
     xp: 90,
     ingredients: [
       { templateId: 'raw_golden_carp', quantity: 1 },
@@ -190,6 +440,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_moonfin_fillet',
     outputTemplateId: 'moonfin_fillet',
     reqLevel: 5,
+    reqStationTier: 3,
+    cookDurationMs: 7400,
     xp: 120,
     ingredients: [
       { templateId: 'raw_moonfin', quantity: 1 },
@@ -201,6 +453,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_oasis_koi',
     outputTemplateId: 'spiced_oasis_koi',
     reqLevel: 6,
+    reqStationTier: 3,
+    cookDurationMs: 7800,
     xp: 145,
     ingredients: [
       { templateId: 'raw_oasis_koi', quantity: 1 },
@@ -212,6 +466,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_starlight_salmon_stew',
     outputTemplateId: 'starlight_salmon_stew',
     reqLevel: 7,
+    reqStationTier: 4,
+    cookDurationMs: 8600,
     xp: 170,
     ingredients: [
       { templateId: 'raw_starlight_salmon', quantity: 1 },
@@ -223,6 +479,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_cinderfish_feast',
     outputTemplateId: 'cinderfish_feast',
     reqLevel: 9,
+    reqStationTier: 4,
+    cookDurationMs: 9200,
     xp: 265,
     ingredients: [
       { templateId: 'raw_cinderfish', quantity: 1 },
@@ -242,6 +500,174 @@ export interface MiningOreTierDef {
   respawnMs: number;
   baseMineMs: number;
   veinColor: string;
+}
+
+export type SmithingStationRole = 'smelter' | 'anvil' | 'foundry';
+export type SmithingStationTier = 1 | 2 | 3;
+export type SmithingCraftDiscipline = 'smelt' | 'blade' | 'armor' | 'bow_staff' | 'utility';
+
+export interface SmithingStationMeta {
+  role: SmithingStationRole;
+  tier: SmithingStationTier;
+  name: string;
+  shortName: string;
+  color: string;
+  isIndoor: boolean;
+  canSmelt: boolean;
+  canForge: boolean;
+  maxForgeLevel: number;
+  description: string;
+  locationHint: string;
+}
+
+export const SMITHING_STATION_META: Record<'smelter' | 'quarry_anvil' | 'master_foundry', SmithingStationMeta> = {
+  smelter: {
+    role: 'smelter',
+    tier: 1,
+    name: 'Blast Smelter Furnace',
+    shortName: 'Blast Smelter (Ore → Bars)',
+    color: '#fb923c',
+    isIndoor: false,
+    canSmelt: true,
+    canForge: false,
+    maxForgeLevel: 0,
+    description: 'High-heat stone blast furnace & ingot mold yard for smelting raw ores into gleaming metal bars.',
+    locationHint: 'Ironpeak Quarry East Smelting Yard or any Forge Foundry'
+  },
+  quarry_anvil: {
+    role: 'anvil',
+    tier: 2,
+    name: 'Quarry Forge & Anvil',
+    shortName: 'Tier 2 Quarry Forge',
+    color: '#f59e0b',
+    isIndoor: false,
+    canSmelt: true,
+    canForge: true,
+    maxForgeLevel: 8,
+    description: 'Outdoor furnace, horned anvil & quench trough for smelting bars and forging Tier 1–2 weapons, armor & tools (up to Smithing Lv.8).',
+    locationHint: "Ironpeak Quarry Forge & Anvil or Orin's Grand Smithy (Valenhold)"
+  },
+  master_foundry: {
+    role: 'foundry',
+    tier: 3,
+    name: 'Indoor Grand Master Foundry',
+    shortName: 'Tier 3 Master Foundry',
+    color: '#38bdf8',
+    isIndoor: true,
+    canSmelt: true,
+    canForge: true,
+    maxForgeLevel: 99,
+    description: 'Walk-around indoor blacksmith hall with Blast Furnace, Mold Bench, Horned Anvil, Armor Mandrel & Grindstone — crafts every bar, weapon, armor & masterwork!',
+    locationHint: "Orin's Grand Smithy (Valenhold Indoor Foundry) or Guild Master Foundry"
+  }
+};
+
+export function getSmithingStationMeta(nodeId?: string | null, tierId?: string | null): SmithingStationMeta {
+  if (tierId === 'smelter_t1' || tierId === 'smelter_t2' || (nodeId && nodeId.startsWith('smelter_'))) {
+    return SMITHING_STATION_META.smelter;
+  }
+  if (
+    tierId === 'foundry_t3' ||
+    nodeId === 'anvil_valenhold_forge' ||
+    Boolean(nodeId && nodeId.endsWith('_anvil') && nodeId !== 'anvil_ironpeak')
+  ) {
+    return SMITHING_STATION_META.master_foundry;
+  }
+  return SMITHING_STATION_META.quarry_anvil;
+}
+
+export function isIndoorSmithingStation(nodeId?: string | null, tierId?: string | null): boolean {
+  return getSmithingStationMeta(nodeId, tierId).isIndoor;
+}
+
+export function getSmithingCraftDiscipline(
+  outputTemplateId: string,
+  category?: 'smelt' | 'forge'
+): SmithingCraftDiscipline {
+  if (category === 'smelt' || /_bar$/.test(outputTemplateId)) return 'smelt';
+  const id = outputTemplateId.toLowerCase();
+  if (/(plate|helm|gauntlet|aegis|shield|bulwark|greaves|crown|mail|cuirass|armor)/.test(id)) {
+    return 'armor';
+  }
+  if (/(blade|sword|axe|pickaxe|dagger|hammer|greataxe|claymore|longsword|warblade)/.test(id)) {
+    return 'blade';
+  }
+  if (/(bow|recurve|staff|scepter|quiver|tome|grimoire|rod)/.test(id)) {
+    return 'bow_staff';
+  }
+  return 'utility';
+}
+
+export function getSmithingRecipeDurationMs(recipe: SmithingRecipeDef): number {
+  const discipline = getSmithingCraftDiscipline(recipe.outputTemplateId, recipe.category);
+  switch (discipline) {
+    case 'smelt':
+      return 7800 + Math.min(2000, Math.max(0, recipe.reqLevel - 1) * 200);
+    case 'utility':
+      return 8400 + Math.min(1200, Math.max(0, recipe.reqLevel - 1) * 180);
+    case 'bow_staff':
+      return 9200 + Math.min(1600, Math.max(0, recipe.reqLevel - 2) * 180);
+    case 'blade':
+      return 10200 + Math.min(1400, Math.max(0, recipe.reqLevel - 5) * 200);
+    case 'armor':
+      return 10600 + Math.min(1400, Math.max(0, recipe.reqLevel - 6) * 220);
+  }
+}
+
+export function getSmithingRecipeStationReq(recipe: SmithingRecipeDef): {
+  requiredRole: 'smelt' | 'forge';
+  minTier: SmithingStationTier;
+  badge: string;
+  hint: string;
+} {
+  if (recipe.category === 'smelt') {
+    return {
+      requiredRole: 'smelt',
+      minTier: 1,
+      badge: 'Smelter / Foundry',
+      hint: 'Ironpeak Blast Smelter or any Forge Foundry'
+    };
+  }
+  if (recipe.reqLevel >= 9) {
+    return {
+      requiredRole: 'forge',
+      minTier: 3,
+      badge: 'Tier 3 Master Foundry',
+      hint: "Orin's Grand Smithy (Valenhold Indoor Foundry) or Guild Master Foundry"
+    };
+  }
+  return {
+    requiredRole: 'forge',
+    minTier: 2,
+    badge: 'Tier 2 Forge / Anvil',
+    hint: "Ironpeak Quarry Forge & Anvil or Orin's Grand Smithy"
+  };
+}
+
+export function canStationCraftSmithingRecipe(
+  station: SmithingStationMeta,
+  recipe: SmithingRecipeDef
+): { ok: boolean; reason?: string } {
+  const req = getSmithingRecipeStationReq(recipe);
+  if (recipe.category === 'smelt') {
+    if (!station.canSmelt) {
+      return { ok: false, reason: `Requires a Blast Smelter or Foundry to smelt ores into bars (${req.hint}).` };
+    }
+    return { ok: true };
+  }
+  if (!station.canForge) {
+    return {
+      ok: false,
+      reason: `This Blast Smelter only melts ores into bars — head to ${req.hint} to forge weapons & armor!`
+    };
+  }
+  if (station.tier < req.minTier || recipe.reqLevel > station.maxForgeLevel) {
+    return {
+      ok: false,
+      reason: `Requires a ${req.badge} — visit ${req.hint}!`
+    };
+  }
+  return { ok: true };
 }
 
 export interface SmithingRecipeDef {
@@ -714,6 +1140,204 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'magma_bar', quantity: 2 }
     ],
     summary: 'Forge the Epic Lv.30 Obsidian Sovereign Plate (Caldera Sovereign Set).'
+  },
+  // === Round 59: Craftable Varying-Level & Difficulty-Scaled Gear Sets (Runewoven, Bulwark, Chef, Emberglass, Sanctuary) ===
+  {
+    id: 'craft_oak_runecowl',
+    category: 'forge',
+    outputTemplateId: 'oak_runecowl',
+    reqLevel: 2,
+    xp: 52,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Weave a Lv.5 Runewoven Oak Cowl (Runewoven Acolyte Set — Spell AoE & CDR).'
+  },
+  {
+    id: 'craft_oak_rune_wraps',
+    category: 'forge',
+    outputTemplateId: 'oak_rune_wraps',
+    reqLevel: 2,
+    xp: 52,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: 'Weave Lv.5 Runewoven Casting Wraps (Runewoven Acolyte Set).'
+  },
+  {
+    id: 'craft_oak_focus_charm',
+    category: 'forge',
+    outputTemplateId: 'oak_focus_charm',
+    reqLevel: 2,
+    xp: 58,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: 'Bind a Lv.5 Heartwood Focus Pendant (Runewoven Acolyte Set).'
+  },
+  {
+    id: 'craft_chef_hearth_apron',
+    category: 'forge',
+    outputTemplateId: 'chef_hearth_apron',
+    reqLevel: 3,
+    xp: 74,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'bronze_bar', quantity: 2 }
+    ],
+    summary: 'Tailor a Lv.9 Hearthstone Chef Apron (2pc Micro-Set: Skilling XP + Heal Power).'
+  },
+  {
+    id: 'craft_chef_spice_amulet',
+    category: 'forge',
+    outputTemplateId: 'chef_spice_amulet',
+    reqLevel: 3,
+    xp: 74,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Craft a Lv.9 Hearthstone Spice Locket (2pc Micro-Set: Double Gather + HP Regen).'
+  },
+  {
+    id: 'smith_bronze_bulwark_helm',
+    category: 'forge',
+    outputTemplateId: 'bronze_bulwark_helm',
+    reqLevel: 4,
+    xp: 98,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.8 Bronze Bulwark Barbute (Hard-Earned Heavy Tank Set).'
+  },
+  {
+    id: 'smith_bronze_bulwark_plate',
+    category: 'forge',
+    outputTemplateId: 'bronze_bulwark_plate',
+    reqLevel: 4,
+    xp: 120,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 4 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Forge a Lv.8 Bronze Bulwark Cuirass (Hard-Earned Heavy Tank Set).'
+  },
+  {
+    id: 'smith_bronze_bulwark_greaves',
+    category: 'forge',
+    outputTemplateId: 'bronze_bulwark_greaves',
+    reqLevel: 4,
+    xp: 98,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Forge Lv.8 Bronze Bulwark Greaves (Hard-Earned Heavy Tank Set).'
+  },
+  {
+    id: 'smith_bronze_bulwark_shield',
+    category: 'forge',
+    outputTemplateId: 'bronze_bulwark_shield',
+    reqLevel: 4,
+    xp: 115,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 4 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Forge a Lv.8 Knight Bronze Bulwark Tower Shield (Heavy Tank Set).'
+  },
+  {
+    id: 'craft_emberglass_diadem',
+    category: 'forge',
+    outputTemplateId: 'emberglass_diadem',
+    reqLevel: 7,
+    xp: 195,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'pure_rune_essence', quantity: 3 }
+    ],
+    summary: 'Fuse a Lv.14 Emberglass Crown (Challenge AoE Pyromancy Set — punches like Lv.18).'
+  },
+  {
+    id: 'craft_emberglass_robe',
+    category: 'forge',
+    outputTemplateId: 'emberglass_robe',
+    reqLevel: 7,
+    xp: 225,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'pure_rune_essence', quantity: 4 }
+    ],
+    summary: 'Fuse a Lv.14 Emberglass Spellweave Robe (Challenge AoE Pyromancy Set).'
+  },
+  {
+    id: 'craft_emberglass_signet',
+    category: 'forge',
+    outputTemplateId: 'emberglass_signet',
+    reqLevel: 7,
+    xp: 185,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'pure_rune_essence', quantity: 2 }
+    ],
+    summary: 'Fuse a Lv.14 Emberglass Focus Ring (Challenge AoE Pyromancy Set).'
+  },
+  {
+    id: 'smith_sanctuary_helm',
+    category: 'forge',
+    outputTemplateId: 'sanctuary_helm',
+    reqLevel: 9,
+    xp: 290,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'magma_bar', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.18 Sanctuary Crown (Multi-Alloy Tank/Healer Set — punches ~Lv.23!).'
+  },
+  {
+    id: 'smith_sanctuary_aegis_plate',
+    category: 'forge',
+    outputTemplateId: 'sanctuary_aegis_plate',
+    reqLevel: 10,
+    xp: 350,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'magma_bar', quantity: 2 }
+    ],
+    summary: 'Masterwork Lv.18 Sanctuary Aegis Plate (Multi-Alloy Tank/Healer Set).'
+  },
+  {
+    id: 'smith_sanctuary_gauntlets',
+    category: 'forge',
+    outputTemplateId: 'sanctuary_gauntlets',
+    reqLevel: 9,
+    xp: 275,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'magma_bar', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.18 Sanctuary Gauntlets (Multi-Alloy Tank/Healer Set).'
+  },
+  {
+    id: 'smith_sanctuary_mantle',
+    category: 'forge',
+    outputTemplateId: 'sanctuary_mantle',
+    reqLevel: 9,
+    xp: 285,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'magma_bar', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.18 Sanctuary Mantle (Multi-Alloy Tank/Healer Set).'
   }
 ];
 
@@ -1071,9 +1695,13 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
 ];
 
 export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }> = [
+  { templateId: 'small_cast_net', price: 35 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'riverwood_rod', price: 180 },
+  { templateId: 'willow_fly_rod', price: 165 },
+  { templateId: 'barbed_fishing_spear', price: 240 },
   { templateId: 'starlight_rod', price: 450 },
+  { templateId: 'iron_harpoon', price: 420 },
   { templateId: 'starlight_fishing_rod', price: 950 },
   { templateId: 'obsidian_rod', price: 2400 },
   { templateId: 'iron_hatchet', price: 30 },
@@ -1121,6 +1749,17 @@ export const TOOL_SKILL_MAP: Record<ToolKind, 'fishing' | 'woodcutting' | 'minin
   pickaxe: 'mining'
 };
 
+export function getFishingToolStyle(templateId?: string | null): FishingToolStyle {
+  if (!templateId) return 'rod';
+  const tpl = ITEM_TEMPLATES[templateId];
+  if (tpl?.fishingToolStyle) return tpl.fishingToolStyle;
+  if (templateId.includes('net')) return 'net';
+  if (templateId.includes('fly')) return 'fly_rod';
+  if (templateId.includes('spear')) return 'spear';
+  if (templateId.includes('harpoon')) return 'harpoon';
+  return 'rod';
+}
+
 export function getEquippedSkillingTool(
   player: Pick<PlayerState, 'equipment'>
 ): { item: ItemInstance; toolKind: ToolKind; tier: number; reqSkillLevel: number } | null {
@@ -1166,23 +1805,431 @@ export function getBestToolInInventory(
   return best;
 }
 
+export function getEquippedFishingToolForStyle(
+  player: Pick<PlayerState, 'equipment'>,
+  requiredStyle: FishingToolStyle,
+  fishingLevel: number
+): { item: ItemInstance; tier: number; style: FishingToolStyle } | null {
+  const held = getEquippedTool(player, 'fishing_pole', fishingLevel);
+  if (!held) return null;
+  const style = getFishingToolStyle(held.item.templateId);
+  if (style !== requiredStyle) return null;
+  return { item: held.item, tier: held.tier, style };
+}
+
+export function getBestFishingToolForStyle(
+  inventory: readonly ItemInstance[],
+  requiredStyle: FishingToolStyle,
+  fishingLevel: number
+): { item: ItemInstance; tier: number; style: FishingToolStyle } | null {
+  let best: { item: ItemInstance; tier: number; style: FishingToolStyle } | null = null;
+  for (const item of inventory) {
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (!tpl || tpl.toolKind !== 'fishing_pole') continue;
+    const style = getFishingToolStyle(item.templateId);
+    if (style !== requiredStyle) continue;
+    const req = tpl.reqSkillLevel ?? 1;
+    if (fishingLevel < req) continue;
+    const tier = tpl.toolTier ?? 1;
+    if (!best || tier > best.tier) {
+      best = { item, tier, style };
+    }
+  }
+  return best;
+}
+
+export interface SkillProgressionEraDef {
+  era: number;
+  name: string;
+  minLevel: number;
+  maxLevel: number;
+  regionName: string;
+  color: string;
+}
+
+export const SKILL_PROGRESSION_ERAS: readonly SkillProgressionEraDef[] = [
+  { era: 1, name: 'Novice', minLevel: 1, maxLevel: 20, regionName: 'Heartland Valleys', color: '#86efac' },
+  { era: 2, name: 'Apprentice', minLevel: 21, maxLevel: 40, regionName: 'Whisperwood & Ironpeak', color: '#7dd3fc' },
+  { era: 3, name: 'Journeyman', minLevel: 41, maxLevel: 60, regionName: 'Sunscorched Desert', color: '#fcd34d' },
+  { era: 4, name: 'Veteran', minLevel: 61, maxLevel: 80, regionName: 'Frostpeak Reaches', color: '#93c5fd' },
+  { era: 5, name: 'Expert', minLevel: 81, maxLevel: 100, regionName: 'Ashen Warfront', color: '#fb923c' },
+  { era: 6, name: 'Artisan', minLevel: 101, maxLevel: 120, regionName: 'Starlight Archipelago', color: '#c084fc' },
+  { era: 7, name: 'Master', minLevel: 121, maxLevel: 140, regionName: 'Obsidian Caldera', color: '#f87171' },
+  { era: 8, name: 'Grandmaster', minLevel: 141, maxLevel: 160, regionName: 'Sunken Abyssal Rift', color: '#2dd4bf' },
+  { era: 9, name: 'Legend', minLevel: 161, maxLevel: 180, regionName: 'Celestial Highlands', color: '#fde047' },
+  { era: 10, name: 'Mythic', minLevel: 181, maxLevel: 200, regionName: 'Eternium Sanctum', color: '#f472b6' }
+];
+
+export function getSkillEra(level: number): SkillProgressionEraDef {
+  const clamped = Math.max(1, Math.min(200, Math.floor(level) || 1));
+  return (
+    SKILL_PROGRESSION_ERAS.find((e) => clamped >= e.minLevel && clamped <= e.maxLevel) ??
+    SKILL_PROGRESSION_ERAS[SKILL_PROGRESSION_ERAS.length - 1]
+  );
+}
+
+export const TOOL_BELT_SLOTS: readonly ToolBeltSlot[] = [
+  'pickaxe',
+  'axe',
+  'fish_rod',
+  'fish_net',
+  'fish_fly_rod',
+  'fish_spear',
+  'fish_harpoon'
+];
+
+export interface ToolBeltSlotMeta {
+  slot: ToolBeltSlot;
+  label: string;
+  shortLabel: string;
+  skillName: string;
+  placeholderIcon: string;
+  color: string;
+}
+
+export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
+  pickaxe: {
+    slot: 'pickaxe',
+    label: 'Mining Pickaxe',
+    shortLabel: 'Pickaxe',
+    skillName: 'Mining',
+    placeholderIcon: 'bronze_pickaxe',
+    color: '#fb923c'
+  },
+  axe: {
+    slot: 'axe',
+    label: 'Woodcutting Axe',
+    shortLabel: 'Axe',
+    skillName: 'Woodcutting',
+    placeholderIcon: 'iron_hatchet',
+    color: '#86efac'
+  },
+  fish_rod: {
+    slot: 'fish_rod',
+    label: 'Fishing Rod',
+    shortLabel: 'Rod',
+    skillName: 'Fishing',
+    placeholderIcon: 'riverwood_rod',
+    color: '#63d2ff'
+  },
+  fish_net: {
+    slot: 'fish_net',
+    label: 'Cast Net',
+    shortLabel: 'Net',
+    skillName: 'Fishing',
+    placeholderIcon: 'small_cast_net',
+    color: '#63d2ff'
+  },
+  fish_fly_rod: {
+    slot: 'fish_fly_rod',
+    label: 'Fly Fishing Rod',
+    shortLabel: 'Fly Rod',
+    skillName: 'Fishing',
+    placeholderIcon: 'willow_fly_rod',
+    color: '#63d2ff'
+  },
+  fish_spear: {
+    slot: 'fish_spear',
+    label: 'Fishing Spear',
+    shortLabel: 'Spear',
+    skillName: 'Fishing',
+    placeholderIcon: 'barbed_fishing_spear',
+    color: '#63d2ff'
+  },
+  fish_harpoon: {
+    slot: 'fish_harpoon',
+    label: 'Whaler Harpoon',
+    shortLabel: 'Harpoon',
+    skillName: 'Fishing',
+    placeholderIcon: 'iron_harpoon',
+    color: '#63d2ff'
+  }
+};
+
+export function getToolBeltSlotForTemplate(templateId: string): ToolBeltSlot | null {
+  const tpl = ITEM_TEMPLATES[templateId];
+  if (!tpl || tpl.kind !== 'tool' || !tpl.toolKind) return null;
+  if (tpl.toolKind === 'pickaxe') return 'pickaxe';
+  if (tpl.toolKind === 'axe') return 'axe';
+  if (tpl.toolKind === 'fishing_pole') {
+    const style = getFishingToolStyle(templateId);
+    switch (style) {
+      case 'net':
+        return 'fish_net';
+      case 'fly_rod':
+        return 'fish_fly_rod';
+      case 'spear':
+        return 'fish_spear';
+      case 'harpoon':
+        return 'fish_harpoon';
+      case 'rod':
+      default:
+        return 'fish_rod';
+    }
+  }
+  return null;
+}
+
+export function getToolBeltItems(toolBelt?: ToolBeltMap | null): ItemInstance[] {
+  if (!toolBelt) return [];
+  const items: ItemInstance[] = [];
+  for (const slot of TOOL_BELT_SLOTS) {
+    const item = toolBelt[slot];
+    if (item) items.push(item);
+  }
+  return items;
+}
+
+/**
+ * Resolves the highest-tier qualifying gathering tool from Equipped Weapon, Tool Belt, OR Backpack —
+ * letting heroes keep their combat weapon equipped and their Backpack completely free of tool clutter!
+ */
+export function getBestAvailableTool(
+  player: Pick<PlayerState, 'equipment' | 'inventory' | 'toolBelt'>,
+  toolKind: ToolKind,
+  skillLevel: number
+): { item: ItemInstance; tier: number; fromBag: boolean; fromBelt: boolean } | null {
+  const eq = getEquippedTool(player, toolKind, skillLevel);
+  const belt = getBestToolInInventory(getToolBeltItems(player.toolBelt), toolKind, skillLevel);
+  const bag = getBestToolInInventory(player.inventory, toolKind, skillLevel);
+
+  let best: { item: ItemInstance; tier: number; fromBag: boolean; fromBelt: boolean } | null = null;
+  if (eq) {
+    best = { item: eq.item, tier: eq.tier, fromBag: false, fromBelt: false };
+  }
+  if (belt && (!best || belt.tier > best.tier)) {
+    best = { item: belt.item, tier: belt.tier, fromBag: true, fromBelt: true };
+  }
+  if (bag && (!best || bag.tier > best.tier)) {
+    best = { item: bag.item, tier: bag.tier, fromBag: true, fromBelt: false };
+  }
+  return best;
+}
+
+/**
+ * Resolves the highest-tier matching-style fishing tool (Net, Rod, Fly Rod, Spear, or Harpoon)
+ * from Equipped Weapon, Tool Belt, OR Backpack!
+ */
+export function getBestAvailableFishingToolForStyle(
+  player: Pick<PlayerState, 'equipment' | 'inventory' | 'toolBelt'>,
+  requiredStyle: FishingToolStyle,
+  fishingLevel: number
+): { item: ItemInstance; tier: number; style: FishingToolStyle; fromBag: boolean; fromBelt: boolean } | null {
+  const eq = getEquippedFishingToolForStyle(player, requiredStyle, fishingLevel);
+  const belt = getBestFishingToolForStyle(getToolBeltItems(player.toolBelt), requiredStyle, fishingLevel);
+  const bag = getBestFishingToolForStyle(player.inventory, requiredStyle, fishingLevel);
+
+  let best: { item: ItemInstance; tier: number; style: FishingToolStyle; fromBag: boolean; fromBelt: boolean } | null =
+    null;
+  if (eq) {
+    best = { item: eq.item, tier: eq.tier, style: eq.style, fromBag: false, fromBelt: false };
+  }
+  if (belt && (!best || belt.tier > best.tier)) {
+    best = { item: belt.item, tier: belt.tier, style: belt.style, fromBag: true, fromBelt: true };
+  }
+  if (bag && (!best || bag.tier > best.tier)) {
+    best = { item: bag.item, tier: bag.tier, style: bag.style, fromBag: true, fromBelt: false };
+  }
+  return best;
+}
+
+export const RESOURCE_POUCH_KINDS: readonly ResourcePouchKind[] = ['fish', 'ore', 'log'];
+
+export interface ResourcePouchMeta {
+  kind: ResourcePouchKind;
+  name: string;
+  skillKey: 'fishing' | 'mining' | 'woodcutting';
+  skillLabel: string;
+  iconTemplateId: string;
+  color: string;
+  description: string;
+}
+
+export const RESOURCE_POUCH_META: Record<ResourcePouchKind, ResourcePouchMeta> = {
+  fish: {
+    kind: 'fish',
+    name: "Angler's Creel",
+    skillKey: 'fishing',
+    skillLabel: 'Fishing',
+    iconTemplateId: 'raw_perch',
+    color: '#63d2ff',
+    description: 'Auto-stores freshly caught raw fish and feeds Cooking stations directly.'
+  },
+  ore: {
+    kind: 'ore',
+    name: "Miner's Ore Sack",
+    skillKey: 'mining',
+    skillLabel: 'Mining',
+    iconTemplateId: 'copper_ore',
+    color: '#fb923c',
+    description: 'Auto-stores freshly mined raw ores and feeds Smelters & Forges directly.'
+  },
+  log: {
+    kind: 'log',
+    name: 'Timber Harness',
+    skillKey: 'woodcutting',
+    skillLabel: 'Woodcutting',
+    iconTemplateId: 'oak_log',
+    color: '#86efac',
+    description: 'Auto-stores freshly chopped raw logs and feeds Cooking hearths directly.'
+  }
+};
+
+const RESOURCE_POUCH_TIERS: readonly { minLevel: number; capacity: number }[] = [
+  { minLevel: 1, capacity: 8 },
+  { minLevel: 20, capacity: 12 },
+  { minLevel: 40, capacity: 18 },
+  { minLevel: 80, capacity: 24 },
+  { minLevel: 120, capacity: 32 },
+  { minLevel: 160, capacity: 44 }
+];
+
+export function getResourcePouchCapacity(skillLevel: number): {
+  capacity: number;
+  nextTierLevel: number | null;
+  nextCapacity: number | null;
+} {
+  const lvl = Math.max(1, Math.floor(skillLevel) || 1);
+  let idx = 0;
+  for (let i = 0; i < RESOURCE_POUCH_TIERS.length; i++) {
+    if (lvl >= RESOURCE_POUCH_TIERS[i].minLevel) idx = i;
+  }
+  const cur = RESOURCE_POUCH_TIERS[idx];
+  const next = RESOURCE_POUCH_TIERS[idx + 1] ?? null;
+  return {
+    capacity: cur.capacity,
+    nextTierLevel: next ? next.minLevel : null,
+    nextCapacity: next ? next.capacity : null
+  };
+}
+
+export function getResourcePouchKindForTemplate(templateId: string): ResourcePouchKind | null {
+  const tpl = ITEM_TEMPLATES[templateId];
+  if (!tpl || tpl.kind !== 'material' || tpl.stackable) return null;
+  if (tpl.icon === 'fish' || templateId.startsWith('raw_')) return 'fish';
+  if (tpl.icon === 'ore' || templateId.endsWith('_ore')) return 'ore';
+  if (tpl.icon === 'log' || templateId.endsWith('_log')) return 'log';
+  return null;
+}
+
+export function isRawGatherableTemplate(templateId: string): boolean {
+  return getResourcePouchKindForTemplate(templateId) !== null;
+}
+
+export function getResourcePouchUsed(
+  pouches: ResourcePouchState | undefined,
+  kind: ResourcePouchKind
+): number {
+  const bucket = pouches?.[kind];
+  if (!bucket) return 0;
+  let total = 0;
+  for (const qty of Object.values(bucket)) {
+    if (typeof qty === 'number' && qty > 0) total += qty;
+  }
+  return total;
+}
+
+export function getResourcePouchTotalUsed(pouches: ResourcePouchState | undefined): number {
+  return (
+    getResourcePouchUsed(pouches, 'fish') +
+    getResourcePouchUsed(pouches, 'ore') +
+    getResourcePouchUsed(pouches, 'log')
+  );
+}
+
+export function getResourcePouchItemQty(
+  pouches: ResourcePouchState | undefined,
+  templateId: string
+): number {
+  const kind = getResourcePouchKindForTemplate(templateId);
+  if (!kind) return 0;
+  const qty = pouches?.[kind]?.[templateId];
+  return typeof qty === 'number' && qty > 0 ? qty : 0;
+}
+
+export function addToResourcePouch(
+  player: Pick<PlayerState, 'skills' | 'resourcePouches'>,
+  templateId: string,
+  amount: number
+): number {
+  const kind = getResourcePouchKindForTemplate(templateId);
+  if (!kind || amount <= 0) return 0;
+  const meta = RESOURCE_POUCH_META[kind];
+  const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
+  const { capacity } = getResourcePouchCapacity(skillLvl);
+  const used = getResourcePouchUsed(player.resourcePouches, kind);
+  const free = Math.max(0, capacity - used);
+  const toStore = Math.min(free, amount);
+  if (toStore <= 0) return 0;
+  if (!player.resourcePouches) player.resourcePouches = {};
+  if (!player.resourcePouches[kind]) player.resourcePouches[kind] = {};
+  player.resourcePouches[kind]![templateId] = (player.resourcePouches[kind]![templateId] ?? 0) + toStore;
+  return toStore;
+}
+
+export function removeFromResourcePouch(
+  player: Pick<PlayerState, 'resourcePouches'>,
+  templateId: string,
+  amount: number
+): number {
+  const kind = getResourcePouchKindForTemplate(templateId);
+  if (!kind || amount <= 0) return 0;
+  const bucket = player.resourcePouches?.[kind];
+  if (!bucket) return 0;
+  const have = bucket[templateId] ?? 0;
+  if (have <= 0) return 0;
+  const take = Math.min(have, amount);
+  const left = have - take;
+  if (left <= 0) {
+    delete bucket[templateId];
+  } else {
+    bucket[templateId] = left;
+  }
+  return take;
+}
+
+export function getRequiredToolHintForStyle(style: FishingToolStyle): {
+  label: string;
+  exampleTool: string;
+  minLevel: number;
+} {
+  switch (style) {
+    case 'net':
+      return { label: 'Cast Net', exampleTool: 'Woven Cast Net', minLevel: 1 };
+    case 'fly_rod':
+      return { label: 'Fly Rod', exampleTool: 'Willow Fly Rod', minLevel: 3 };
+    case 'spear':
+      return { label: 'Fishing Spear', exampleTool: 'Barbed Fishing Spear', minLevel: 4 };
+    case 'harpoon':
+      return { label: 'Harpoon', exampleTool: 'Iron Whaler Harpoon', minLevel: 5 };
+    case 'rod':
+    default:
+      return { label: 'Fishing Rod', exampleTool: 'Ash Fishing Pole', minLevel: 1 };
+  }
+}
+
 export function rollFishForSpot(
   spotTierId: string,
   fishingLevel: number,
   poleTier: number,
   rng: () => number = Math.random,
-  extraLuckBonus = 0
+  extraLuckBonus = 0,
+  toolStyle?: FishingToolStyle
 ): FishCatchDef {
   const spot = FISHING_SPOT_TIERS[spotTierId] ?? FISHING_SPOT_TIERS.shallow_fish;
   const eligible = spot.catches.filter((c) => fishingLevel >= c.reqLevel);
   const pool = eligible.length > 0 ? eligible : [spot.catches[0]];
 
-  // Higher fishing pole tier, fishing level, and Mirrorlake Diary boost rarer fish weights
+  // Higher fishing tool tier, fishing level, Mirrorlake Diary, and preferred tool style boost matching fish weights
   const luckBonus = (poleTier - 1) * 0.25 + Math.max(0, fishingLevel - spot.reqLevel) * 0.05 + extraLuckBonus;
-  const weighted = pool.map((c, idx) => ({
-    catchDef: c,
-    weight: idx === 0 ? c.weight : c.weight * (1 + luckBonus * (idx + 0.5))
-  }));
+  const weighted = pool.map((c, idx) => {
+    const baseWeight = idx === 0 ? c.weight : c.weight * (1 + luckBonus * (idx + 0.5));
+    const styleMult = toolStyle && c.preferredTools?.includes(toolStyle) ? 1.75 : 1;
+    return {
+      catchDef: c,
+      weight: baseWeight * styleMult
+    };
+  });
   const total = weighted.reduce((sum, w) => sum + w.weight, 0);
   let roll = rng() * total;
   for (const entry of weighted) {
@@ -1199,12 +2246,200 @@ export function getQuickConsumableSlots(player: Pick<PlayerState, 'quickConsumab
   return [q, e];
 }
 
-export function getConsumableQuantity(player: Pick<PlayerState, 'inventory'>, templateId: string): number {
-  let total = 0;
+export function getConsumableQuantity(
+  player: Pick<PlayerState, 'inventory' | 'resourcePouches'>,
+  templateId: string
+): number {
+  let total = getResourcePouchItemQty(player.resourcePouches, templateId);
   for (const item of player.inventory) {
     if (item.templateId === templateId) {
       total += item.quantity;
     }
   }
   return total;
+}
+
+export type GatherMode = 'woodcutting' | 'mining' | 'herblore' | 'runecrafting';
+
+export interface GatherStrikeOutcome {
+  outcome: 'glance' | 'hit' | 'heavy';
+  damage: 0 | 1 | 2;
+  callout: string;
+  color: string;
+  statusHint: string;
+}
+
+/**
+ * Rolls an organic, non-repetitive gathering blow so not every pickaxe clink, axe chop,
+ * herb snip, or arcane draw counts the same way. Better tools and higher skill levels
+ * reduce glancing blows and increase clean breakthrough strikes!
+ */
+export function rollGatherStrikeOutcome(
+  mode: GatherMode,
+  skillLevel: number,
+  toolTier: number,
+  reqLevel: number,
+  rng: () => number = Math.random
+): GatherStrikeOutcome {
+  const overLvl = Math.max(0, skillLevel - reqLevel);
+  const baseGlance = mode === 'mining' ? 0.34 : mode === 'woodcutting' ? 0.24 : 0.22;
+  const glanceChance = Math.max(0.12, Math.min(0.4, baseGlance - (toolTier - 1) * 0.03 - overLvl * 0.015));
+  const heavyChance = Math.max(0.1, Math.min(0.28, 0.12 + (toolTier - 1) * 0.03 + overLvl * 0.012));
+
+  const r = rng();
+  const flavorIdx = Math.floor(rng() * 3) % 3;
+
+  if (r < glanceChance) {
+    if (mode === 'mining') {
+      const calls = ['TINK!', 'GLANCE!', 'HARD ROCK!'];
+      return {
+        outcome: 'glance',
+        damage: 0,
+        callout: calls[flavorIdx],
+        color: '#94a3b8',
+        statusHint: 'Tough seam — glancing strike'
+      };
+    }
+    if (mode === 'woodcutting') {
+      const calls = ['THUD!', 'KNOT!', 'GLANCE!'];
+      return {
+        outcome: 'glance',
+        damage: 0,
+        callout: calls[flavorIdx],
+        color: '#a8a29e',
+        statusHint: 'Knotty wood — glancing blow'
+      };
+    }
+    if (mode === 'herblore') {
+      const calls = ['TUG...', 'STIFF STEM', 'RUSTLE...'];
+      return {
+        outcome: 'glance',
+        damage: 0,
+        callout: calls[flavorIdx],
+        color: '#a7f3d0',
+        statusHint: 'Working loose a tough stem...'
+      };
+    }
+    const calls = ['HUM...', 'RESIST...', 'STATIC...'];
+    return {
+      outcome: 'glance',
+      damage: 0,
+      callout: calls[flavorIdx],
+      color: '#a5b4fc',
+      statusHint: 'Attuning to monolith resonance...'
+    };
+  }
+
+  if (r >= 1 - heavyChance) {
+    if (mode === 'mining') {
+      return {
+        outcome: 'heavy',
+        damage: 2,
+        callout: 'VEIN SPLIT! 2×',
+        color: '#fb923c',
+        statusHint: 'Clean vein split!'
+      };
+    }
+    if (mode === 'woodcutting') {
+      return {
+        outcome: 'heavy',
+        damage: 2,
+        callout: 'DEEP CUT! 2×',
+        color: '#ffd54f',
+        statusHint: 'Deep bite into heartwood!'
+      };
+    }
+    if (mode === 'herblore') {
+      return {
+        outcome: 'heavy',
+        damage: 2,
+        callout: 'CLEAN ROOT! 2×',
+        color: '#4ade80',
+        statusHint: 'Clean root pull!'
+      };
+    }
+    return {
+      outcome: 'heavy',
+      damage: 2,
+      callout: 'SURGE! 2×',
+      color: '#e879f9',
+      statusHint: 'Resonant arcane surge!'
+    };
+  }
+
+  if (mode === 'mining') {
+    const calls = ['CLINK!', 'CHIP!', 'CRACK!'];
+    return {
+      outcome: 'hit',
+      damage: 1,
+      callout: calls[flavorIdx],
+      color: '#cbd5e1',
+      statusHint: 'Chipping loose ore...'
+    };
+  }
+  if (mode === 'woodcutting') {
+    const calls = ['CHOP!', 'HACK!', 'SPLIT!'];
+    return {
+      outcome: 'hit',
+      damage: 1,
+      callout: calls[flavorIdx],
+      color: '#c8a97e',
+      statusHint: 'Biting into the trunk...'
+    };
+  }
+  if (mode === 'herblore') {
+    const calls = ['SNIP!', 'CLIP!', 'PLUCK!'];
+    return {
+      outcome: 'hit',
+      damage: 1,
+      callout: calls[flavorIdx],
+      color: '#86efac',
+      statusHint: 'Trimming fresh leaves...'
+    };
+  }
+  const calls = ['SIPHON!', 'DRAW!', 'PULSE!'];
+  return {
+    outcome: 'hit',
+    damage: 1,
+    callout: calls[flavorIdx],
+    color: '#c084fc',
+    statusHint: 'Drawing arcane essence...'
+  };
+}
+
+/**
+ * Adds organic swing-to-swing tempo variation (±22% around base interval) so gathering
+ * never feels like a fixed robotic metronome. Deterministic rng=0.5 returns exact 1.0x!
+ */
+export function rollGatherIntervalJitter(
+  baseIntervalMs: number,
+  outcome: 'glance' | 'hit' | 'heavy',
+  rng: () => number = Math.random
+): number {
+  const jitterMult = 0.78 + rng() * 0.44;
+  const outcomeMult = outcome === 'glance' ? 0.86 : outcome === 'heavy' ? 1.12 : 1.0;
+  return Math.max(400, Math.round(baseIntervalMs * jitterMult * outcomeMult));
+}
+
+/**
+ * Varies rock/tree/bush/monolith toughness on spawn or respawn so consecutive nodes never
+ * take the exact same predictable number of blows.
+ */
+export function rollNodeToughness(
+  baseHp: number,
+  mode: GatherMode,
+  rng: () => number = Math.random
+): number {
+  const r = rng();
+  if (mode === 'herblore') {
+    // 2..3 snips (occasionally 4 on thick patches)
+    return r < 0.35 ? 2 : r < 0.85 ? 3 : 4;
+  }
+  if (mode === 'runecrafting') {
+    // 2..4 arcane siphon draws
+    return r < 0.25 ? 2 : r < 0.75 ? 3 : 4;
+  }
+  // Trees & Ore Veins: baseHp - 1 to baseHp + 2 (min 2; at rng=0.5 stays at baseHp for deterministic tests!)
+  const delta = r < 0.22 ? -1 : r < 0.62 ? 0 : r < 0.86 ? 1 : 2;
+  return Math.max(2, baseHp + delta);
 }
