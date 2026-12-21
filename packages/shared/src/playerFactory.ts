@@ -4,11 +4,11 @@ import { ensureDailyBountiesState } from './eventsAndBounties.js';
 import { createItemInstance, getDefaultScrollSlots, getItemRequiredJobTier, ITEM_TEMPLATES } from './items.js';
 import {
   INTERIOR_BLUEPRINTS,
-  isTileWalkable,
   OVERWORLD_BLUEPRINTS,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID
 } from './maps.js';
+import { findNearestWalkablePos, isBoxWalkable, isTileWalkable } from './zoneMetadata.js';
 import { getQuickConsumableSlots } from './skilling.js';
 import {
   DEFAULT_CORE_STATS,
@@ -334,6 +334,10 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     } else if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y) || !isTileWalkable(zoneBp.map, parsed.x, parsed.y)) {
       parsed.x = zoneBp.map.spawnX;
       parsed.y = zoneBp.map.spawnY;
+    } else if (!isBoxWalkable(zoneBp.map, parsed.x, parsed.y)) {
+      const safePos = findNearestWalkablePos(zoneBp.map, parsed.x, parsed.y);
+      parsed.x = safePos.x;
+      parsed.y = safePos.y;
     }
   }
   const cls = CLASS_DEFS[parsed.classId] ?? CLASS_DEFS.knight;

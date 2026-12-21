@@ -2008,7 +2008,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
       { templateId: 'desert_raider', x: 18, y: 6 },
       { templateId: 'desert_raider', x: 19, y: 16 },
       { templateId: 'sand_djinn', x: 22, y: 6 },
-      { templateId: 'sand_djinn', x: 24, y: 14 }
+      { templateId: 'sand_djinn', x: 23, y: 16 }
     ]
   };
 }
@@ -2064,8 +2064,8 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           id: 'npc_eirik',
           name: 'Frostwarden Eirik',
           role: 'explorer',
-          x: 13,
-          y: 5,
+          x: 14,
+          y: 4,
           sprite: 'npc_eirik',
           dialogue:
             'The summit wind cuts deep, hero. Warm your hands by the watch fire, attune runes at our altar, and watch the frozen lake for Glacier Wyrms!'

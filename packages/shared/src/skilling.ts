@@ -106,6 +106,18 @@ export function isIndoorCookingStation(nodeId?: string | null, tierId?: string |
   return tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern' || Boolean(nodeId && nodeId.endsWith('_hearth'));
 }
 
+export function isGrandKitchenNode(nodeId?: string | null): boolean {
+  if (!nodeId) return false;
+  return (
+    nodeId === 'campfire_valenhold' ||
+    nodeId === 'campfire_whisperwood' ||
+    nodeId === 'campfire_mirrorlake' ||
+    nodeId === 'campfire_starlight_cove' ||
+    nodeId === 'kitchen_valenhold_tavern' ||
+    nodeId.endsWith('_hearth')
+  );
+}
+
 export interface CookingRecipeDef {
   id: string;
   outputTemplateId: string;

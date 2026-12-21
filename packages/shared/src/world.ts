@@ -2218,21 +2218,21 @@ export class GameWorld {
     if (dx !== 0 && dy !== 0) {
       // Diagonal step: allow if target is walkable and at least one orthogonal neighbor is open (no corner clipping)
       const diagOpen =
-        isTileWalkable(zone.map, tx, ty) &&
-        (isTileWalkable(zone.map, tx, sp.state.y) || isTileWalkable(zone.map, sp.state.x, ty));
+        isBoxWalkable(zone.map, tx, ty) &&
+        (isBoxWalkable(zone.map, tx, sp.state.y) || isBoxWalkable(zone.map, sp.state.x, ty));
       if (diagOpen) {
         destX = tx;
         destY = ty;
-      } else if (isTileWalkable(zone.map, tx, sp.state.y)) {
+      } else if (isBoxWalkable(zone.map, tx, sp.state.y)) {
         // Wall-slide horizontally
         destX = tx;
         destY = sp.state.y;
-      } else if (isTileWalkable(zone.map, sp.state.x, ty)) {
+      } else if (isBoxWalkable(zone.map, sp.state.x, ty)) {
         // Wall-slide vertically
         destX = sp.state.x;
         destY = ty;
       }
-    } else if (isTileWalkable(zone.map, tx, ty)) {
+    } else if (isBoxWalkable(zone.map, tx, ty)) {
       destX = tx;
       destY = ty;
     }
