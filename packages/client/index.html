@@ -484,19 +484,13 @@
             <span id="hud-ping" class="skill-chip skill-chip-muted">Realm</span>
           </div>
 
-          <!-- Pinned Mini Quest Tracker Card (rock-steady above buffs so buffs never bounce it!) -->
+          <!-- Pinned Mini Quest Tracker (sleek 2-line Quest Name + Task & Count) -->
           <div id="pinned-quest-hud" class="pinned-quest-hud" role="region" aria-label="Pinned Quest Tracker" hidden>
             <button id="btn-pinned-quest-open" class="pinned-quest-open" type="button" title="Open Pinned Quest Journal">
-              <span class="pinned-quest-head">
-                <span class="pinned-quest-pin" aria-hidden="true"><img class="px-icon px-icon-sm" data-px-icon="pin" alt="" draggable="false" /></span>
-                <strong id="pinned-quest-title">Quest</strong>
-              </span>
+              <strong id="pinned-quest-title" class="pinned-quest-title">Quest</strong>
               <span class="pinned-quest-obj-row">
                 <span id="pinned-quest-obj" class="pinned-quest-obj">Objective</span>
                 <span id="pinned-quest-count" class="pinned-quest-count" hidden>0/0</span>
-              </span>
-              <span id="pinned-quest-progress" class="pinned-quest-progress" hidden>
-                <span id="pinned-quest-progress-fill" class="pinned-quest-progress-fill" style="width: 0%"></span>
               </span>
             </button>
             <button id="btn-pinned-quest-unpin" class="pinned-quest-unpin" type="button" aria-label="Unpin Quest" title="Unpin Quest">✕</button>
