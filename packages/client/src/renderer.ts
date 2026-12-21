@@ -923,6 +923,7 @@ export class WorldRenderer {
   private hasRenderTransform = false;
   private onFrameRendered: (() => void) | null = null;
   private selfFishingVisual: FishingVisualSnapshot | null = null;
+  private activeDialogueSpeaker: { npcId: string; speaker: 'npc' | 'player' } | null = null;
   private waterFishEco: WaterFishEcosystem | null = null;
   private lastFishEcoStepMs = 0;
   private readonly nodePrevHp = new Map<string, { hp: number; depleted: boolean; speciesKey: string }>();
@@ -932,6 +933,10 @@ export class WorldRenderer {
 
   public setFishingVisualState(snapshot: FishingVisualSnapshot | null): void {
     this.selfFishingVisual = snapshot;
+  }
+
+  public setActiveDialogueSpeaker(speaker: { npcId: string; speaker: 'npc' | 'player' } | null): void {
+    this.activeDialogueSpeaker = speaker;
   }
 
   public map: ZoneMapData | null = null;
@@ -5351,10 +5356,14 @@ export class WorldRenderer {
         }
       });
       const questDetail = getNpcQuestMarkerDetail(this.self, npc.id);
+      const isSpeakingNpc =
+        this.activeDialogueSpeaker?.npcId === npc.id && this.activeDialogueSpeaker.speaker === 'npc';
       const labelY = Math.round(y - ts * 0.24);
       labelDraws.push(() => {
         this.drawWorldLabel(ctx, npc.name, x + ts / 2, labelY, '#f5de98', roleIcon);
-        if (questDetail) {
+        if (isSpeakingNpc) {
+          this.drawDialogueSpeechBubble(ctx, x + ts / 2, labelY - 22, false, now);
+        } else if (questDetail) {
           const bob = Math.sin(now / 280 + npc.x) * 3;
           const mx = x + ts / 2;
           const my = labelY - (questDetail.storyLine === 'main' ? 21 : 19) + bob;
@@ -10480,6 +10489,10 @@ export class WorldRenderer {
         const resolvedTitle = isSelf ? (p.titleLabel ?? null) : (p.titleLabel ?? null);
         if (resolvedTitle) {
           this.drawWorldLabel(ctx, `«${resolvedTitle}»`, heroBaseX + ts / 2, topLabelY, '#fde68a');
+          topLabelY -= 13;
+        }
+        if (isSelf && this.activeDialogueSpeaker?.speaker === 'player') {
+          this.drawDialogueSpeechBubble(ctx, heroBaseX + ts / 2, topLabelY - 8, true, now);
         }
       });
 
@@ -13917,6 +13930,54 @@ export class WorldRenderer {
       ctx.fillRect(bx - r(0.4), boardTop - r(0.3), r(1.0), r(1.0));
     }
 
+    ctx.restore();
+  }
+
+  private drawDialogueSpeechBubble(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    isHero: boolean,
+    now: number
+  ): void {
+    const bob = Math.sin(now / 260) * 2.5;
+    const x = Math.round(cx);
+    const y = Math.round(cy + bob);
+    const w = 28;
+    const h = 15;
+    const left = Math.round(x - w / 2);
+    const top = Math.round(y - h);
+    const accent = isHero ? '#38bdf8' : '#facc15';
+    const bg = isHero ? 'rgba(12, 32, 48, 0.94)' : 'rgba(26, 20, 12, 0.94)';
+
+    ctx.save();
+    // Crisp rounded pixel-art speech bubble
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(left, top, w, h, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pointer tail
+    ctx.beginPath();
+    ctx.moveTo(x - 3, top + h);
+    ctx.lineTo(x, top + h + 4);
+    ctx.lineTo(x + 3, top + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 3 gently animated speaking dots
+    for (let i = 0; i < 3; i++) {
+      const phase = (now / 240 - i * 0.7) % (Math.PI * 2);
+      const dotLift = Math.max(0, Math.sin(phase)) * 2.2;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(x - 6 + i * 6, top + h / 2 + 0.5 - dotLift, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

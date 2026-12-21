@@ -385,6 +385,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       parsed.discoveredZones.push(parsed.zoneId);
     }
   }
+  if (!Array.isArray(parsed.metNpcIds)) parsed.metNpcIds = [];
   if (!Array.isArray(parsed.ownedPets)) parsed.ownedPets = [];
   if (parsed.activePetId === undefined) parsed.activePetId = null;
   if (parsed.activePetId && !parsed.ownedPets.includes(parsed.activePetId)) {
@@ -680,6 +681,7 @@ export function createNewPlayer(
     slayerBlockedMonsters: [],
     slayerUnlocks: [],
     discoveredZones: startOnTutorial ? [] : ['valenhold'],
+    metNpcIds: [],
     tutorial: startOnTutorial
       ? {
           completed: false,

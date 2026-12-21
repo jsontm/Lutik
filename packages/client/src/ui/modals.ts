@@ -5382,9 +5382,11 @@ function renderDialogue(container: HTMLElement, ctx: ModalContext): void {
         | 'accept_quest'
         | 'advance_quest'
         | 'open_service'
+        | 'chat'
         | 'tutorial_complete'
         | 'tutorial_skip'
         | 'close';
+      if (action === 'chat') return;
       const questId = btn.dataset.dlgQuest || undefined;
       ctx.onQuestDialogueAction(dlg.npc.id, action, questId);
     });

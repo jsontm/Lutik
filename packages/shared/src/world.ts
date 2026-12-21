@@ -124,6 +124,7 @@ import {
   PET_DROP_CHANCES,
   PET_FEED_THRESHOLDS
 } from './pets.js';
+import { buildServiceFirstMeetingDialogue } from './npcDialogues.js';
 import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
 import {
   applyQuestEvent,
@@ -1768,6 +1769,9 @@ export class GameWorld {
         return;
       case 'interact_npc':
         this.handleInteractNpc(sp, msg.npcId, nowMs);
+        return;
+      case 'mark_npc_met':
+        this.handleMarkNpcMet(sp, msg.npcId, nowMs);
         return;
       case 'quest_dialogue_action':
         this.handleQuestDialogueAction(sp, msg.npcId, msg.action, msg.questId, nowMs);
@@ -9128,7 +9132,29 @@ export class GameWorld {
     }
   }
 
+  private markNpcMetInternal(sp: ServerPlayer, npcId: string): boolean {
+    if (!npcId) return false;
+    if (!Array.isArray(sp.state.metNpcIds)) sp.state.metNpcIds = [];
+    if (sp.state.metNpcIds.includes(npcId)) return false;
+    sp.state.metNpcIds.push(npcId);
+    sp.dirtySave = true;
+    return true;
+  }
+
+  private handleMarkNpcMet(sp: ServerPlayer, npcId: string, nowMs: number): void {
+    if (this.markNpcMetInternal(sp, npcId)) {
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+    }
+  }
+
   private executeNpcInteraction(sp: ServerPlayer, npc: NpcState, nowMs: number): void {
+    // Turn hero naturally to face the NPC they are conversing with!
+    const dx = npc.x - sp.state.x;
+    const dy = npc.y - sp.state.y;
+    if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+      this.setPlayerAim(sp, dx, dy);
+    }
+
     if (npc.id === 'npc_tutorial_guide') {
       sp.send({ type: 'npc_dialogue', payload: this.buildTutorialGuideDialogue(sp, npc) });
       return;
@@ -9137,7 +9163,8 @@ export class GameWorld {
     if (dialogue) {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
     } else {
-      this.executeNpcService(sp, npc, nowMs);
+      const firstMeetingDialogue = buildServiceFirstMeetingDialogue(sp.state, npc) ?? undefined;
+      this.executeNpcService(sp, npc, nowMs, firstMeetingDialogue);
     }
     if (isTutorialTownNpcId(npc.id)) {
       const zone = this.getZoneForPlayer(sp);
@@ -9145,7 +9172,12 @@ export class GameWorld {
     }
   }
 
-  private executeNpcService(sp: ServerPlayer, npc: NpcState, nowMs: number): void {
+  private executeNpcService(
+    sp: ServerPlayer,
+    npc: NpcState,
+    nowMs: number,
+    firstMeetingDialogue?: NpcDialoguePayload
+  ): void {
     if (npc.role === 'healer') {
       sp.state.hp = sp.state.maxHp;
       sp.state.mp = sp.state.maxMp;
@@ -9160,6 +9192,9 @@ export class GameWorld {
         timestamp: nowMs
       });
       sp.send({ type: 'toast', text: `${npc.name}: Your HP & MP are fully restored!`, tone: 'success' });
+      if (firstMeetingDialogue) {
+        sp.send({ type: 'npc_dialogue', payload: firstMeetingDialogue });
+      }
       return;
     }
     if (npc.role === 'apothecary') {
@@ -9173,7 +9208,7 @@ export class GameWorld {
     if (npc.role === 'exchange_clerk') {
       this.sendMarketState(sp);
     }
-    sp.send({ type: 'npc_open', npc });
+    sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
   }
 
   private handleQuestDialogueAction(
@@ -9190,6 +9225,8 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `Move closer to ${npc.name} to continue talking.`, tone: 'warning' });
       return;
     }
+
+    this.markNpcMetInternal(sp, npc.id);
 
     if (action === 'open_service') {
       this.executeNpcService(sp, npc, nowMs);

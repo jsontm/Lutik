@@ -1,4 +1,10 @@
 import { ITEM_TEMPLATES } from './items.js';
+import {
+  getNpcCasualChatBeats,
+  getNpcFirstMeetingBeats,
+  getQuestAcceptConversation,
+  getQuestStageConversation
+} from './npcDialogues.js';
 import type {
   ClassId,
   MountId,
@@ -2733,11 +2739,11 @@ export function getNpcQuestMarkerDetail(
       if (!stage) continue;
       const obj = stage.objective;
       if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
-        consider('turnin', quest, isMain ? 100 : isHunt ? 85 : 80);
+        consider('turnin', quest, isMain ? 100 : isHunt ? 90 : 88);
       } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
         const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
         if (owned >= obj.count) {
-          consider('turnin', quest, isMain ? 100 : isHunt ? 85 : 80);
+          consider('turnin', quest, isMain ? 100 : isHunt ? 90 : 88);
         } else {
           consider('progress', quest, isMain ? 35 : 20);
         }
@@ -2746,7 +2752,7 @@ export function getNpcQuestMarkerDetail(
       }
     } else if (rec.status === 'not_started' && doesQuestNpcMatch(player, quest.startNpcId, npcId)) {
       if (checkQuestRequirements(player, quest).met) {
-        consider('available', quest, isMain ? 95 : isHunt ? 65 : 60);
+        consider('available', quest, isMain ? 85 : isHunt ? 65 : 60);
       }
     }
   }
@@ -2803,12 +2809,18 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
  * (available quest, active stage turn-in/talk, or quest reminder) before jumping to the NPC's service.
  */
 export function buildNpcDialogue(
-  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory' | 'questItems'>,
+  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory' | 'questItems'> &
+    Partial<Pick<PlayerState, 'name' | 'metNpcIds'>>,
   npc: NpcState
 ): NpcDialoguePayload | null {
   const choices: NpcDialogueChoice[] = [];
   let greeting = npc.dialogue;
   let questBadge: string | undefined;
+  const heroIdentity = {
+    name: player.name ?? 'Adventurer',
+    classId: player.classId,
+    metNpcIds: player.metNpcIds
+  };
 
   // 1. Active quest stages targeting this NPC (highest priority!)
   for (const quest of QUEST_LIST) {
@@ -2829,7 +2841,8 @@ export function buildNpcDialogue(
         label: obj.buttonLabel,
         action: 'advance_quest',
         questId: quest.id,
-        tone: 'turnin'
+        tone: 'turnin',
+        conversation: getQuestStageConversation(heroIdentity, quest.id, stage.id)
       });
     } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
@@ -2846,7 +2859,8 @@ export function buildNpcDialogue(
         questId: quest.id,
         tone: 'turnin',
         disabled: !ready,
-        hint: ready ? undefined : obj.missingHint
+        hint: ready ? undefined : obj.missingHint,
+        conversation: ready ? getQuestStageConversation(heroIdentity, quest.id, stage.id) : undefined
       });
     }
   }
@@ -2871,7 +2885,8 @@ export function buildNpcDialogue(
       questId: quest.id,
       tone: 'quest',
       disabled: false,
-      hint: `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}`
+      hint: `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}`,
+      conversation: getQuestAcceptConversation(heroIdentity, quest.id)
     });
   }
 
@@ -2897,6 +2912,9 @@ export function buildNpcDialogue(
     return null;
   }
 
+  const introBeats = getNpcFirstMeetingBeats(heroIdentity, npc.id);
+  const chatBeats = getNpcCasualChatBeats(heroIdentity, npc.id);
+
   // Always offer immediate access to the NPC's normal shop/forge/healer/PQ/job service right from dialogue!
   choices.push({
     id: `svc_${npc.id}`,
@@ -2904,6 +2922,25 @@ export function buildNpcDialogue(
     action: 'open_service',
     tone: 'primary'
   });
+  if (chatBeats && chatBeats.length > 0) {
+    const shortNpcName =
+      npc.name
+        .split('(')[0]
+        .split(/\s+the\s+/i)[0]
+        .replace(
+          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Miner|Quartermaster|Blacksmith|Elder|Old)\s+/i,
+          ''
+        )
+        .trim()
+        .split(/\s+/)[0] || npc.name;
+    choices.push({
+      id: `chat_${npc.id}`,
+      label: `Chat with ${shortNpcName}`,
+      action: 'chat',
+      tone: 'secondary',
+      conversation: chatBeats
+    });
+  }
   choices.push({
     id: 'close',
     label: 'Maybe later',
@@ -2915,7 +2952,10 @@ export function buildNpcDialogue(
     npc,
     greeting,
     questBadge,
-    choices
+    choices,
+    introBeats,
+    chatBeats,
+    isFirstMeeting: Boolean(introBeats && introBeats.length > 0)
   };
 }
 

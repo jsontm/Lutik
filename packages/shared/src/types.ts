@@ -718,6 +718,7 @@ export interface PlayerState {
   slayerBlockedMonsters?: string[];
   slayerUnlocks?: SlayerUnlockId[];
   discoveredZones?: string[]; // unlocked overworld Waystone zones
+  metNpcIds?: string[]; // NPCs the hero has already had a personal first-meeting introduction with
   homeTeleportReadyAt?: number; // OSRS Home Teleport cooldown timestamp
   fastTravelReadyAt?: number; // Waystone Fast Travel cooldown timestamp
   ownedPets?: PetId[]; // unlocked follower pets
@@ -1753,14 +1754,35 @@ export interface ServerPublicConfig {
   storageBackend: 'postgres' | 'file' | 'memory';
 }
 
+export interface DialogueReplyOption {
+  id: string;
+  label: string;
+  /** Line your hero actually speaks aloud when picking this reply */
+  playerLine: string;
+  /** NPC's immediate reaction to what you said */
+  npcReaction: string;
+  /** Optional follow-up beat from the NPC after reacting */
+  npcFollowUp?: string;
+}
+
+export interface DialogueBeat {
+  speaker: 'npc' | 'player';
+  mood?: 'greet' | 'warm' | 'warn' | 'curious' | 'proud';
+  text: string;
+  /** Optional interactive player reply choices offered after this NPC beat */
+  replies?: DialogueReplyOption[];
+}
+
 export interface NpcDialogueChoice {
   id: string;
   label: string;
-  action: 'accept_quest' | 'advance_quest' | 'open_service' | 'tutorial_complete' | 'tutorial_skip' | 'close';
+  action: 'accept_quest' | 'advance_quest' | 'open_service' | 'chat' | 'tutorial_complete' | 'tutorial_skip' | 'close';
   questId?: string;
   tone?: 'primary' | 'quest' | 'turnin' | 'secondary';
   disabled?: boolean;
   hint?: string;
+  /** Optional multi-beat back-and-forth story conversation played before committing the choice */
+  conversation?: DialogueBeat[];
 }
 
 export interface NpcDialoguePayload {
@@ -1768,6 +1790,14 @@ export interface NpcDialoguePayload {
   greeting: string;
   questBadge?: string;
   choices: NpcDialogueChoice[];
+  /** Automatic opening conversation beats (e.g. first-meeting NPC introduction in Valenhold) */
+  introBeats?: DialogueBeat[];
+  /** Casual lore/character chat beats triggered when the player chooses Chat */
+  chatBeats?: DialogueBeat[];
+  /** True when this is the hero's very first personal meeting with this NPC */
+  isFirstMeeting?: boolean;
+  /** True if finishing/skipping the intro should immediately open the NPC's utility service */
+  autoOpenService?: boolean;
 }
 
 export interface QuestCompleteEvent {
@@ -1834,6 +1864,7 @@ export type ClientMessage =
   | { type: 'choose_subclass'; subClass: SubClassId }
   | { type: 'respec_subclass'; subClass: SubClassId }
   | { type: 'interact_npc'; npcId: string }
+  | { type: 'mark_npc_met'; npcId: string }
   | {
       type: 'quest_dialogue_action';
       npcId: string;
@@ -2044,6 +2075,7 @@ export type ServerMessage =
   | {
       type: 'npc_open';
       npc: NpcState;
+      firstMeetingDialogue?: NpcDialoguePayload;
     }
   | {
       type: 'npc_dialogue';

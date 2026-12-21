@@ -168,6 +168,7 @@ import {
   type QuestFilterMode,
   type SkillsTabMode
 } from './ui/modals';
+import { RpgDialogueBar } from './ui/rpgDialogueBar';
 
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
@@ -238,6 +239,74 @@ const gameScreen = document.getElementById('game-screen')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
 skillingUi.setFishingVisualListener((snap) => renderer.setFishingVisualState(snap));
+
+const rpgDialogueOverlay = document.getElementById('rpg-dialogue-overlay')!;
+let pendingFirstMeetingServiceNpc: NpcState | null = null;
+
+function openNpcServiceModal(npc: NpcState): void {
+  if (npc.role === 'blacksmith') openGameModal('forge', true);
+  else if (npc.role === 'pq_guide') openGameModal('party', true);
+  else if (npc.role === 'merchant') openGameModal('merchant', true);
+  else if (npc.role === 'skilling_vendor' || npc.role === 'miner') openGameModal('skilling_vendor', true);
+  else if (npc.role === 'banker') openGameModal('bank', true);
+  else if (npc.role === 'exchange_clerk') openGameModal('market', true);
+  else if (npc.role === 'pet_keeper') openGameModal('pets', true);
+  else if (npc.role === 'librarian') openGameModal('codex', true);
+  else if (npc.role === 'slayer_master') openGameModal('slayer', true);
+  else if (npc.role === 'job_instructor') {
+    activeJobInstructor = npc;
+    openGameModal('jobs', true);
+  } else if (npc.role === 'stylist') {
+    characterSubTab = 'style';
+    openGameModal('character', true);
+  }
+}
+
+const rpgDialogueBar = new RpgDialogueBar(rpgDialogueOverlay, gameScreen, {
+  getNpcSpriteUrl: (spriteKey) => getNpcSpriteUrl(spriteKey),
+  onMarkNpcMet: (npcId) => {
+    network.send({ type: 'mark_npc_met', npcId });
+  },
+  onPlayUiTick: () => {
+    hapticTap(false);
+  },
+  onAction: (npcId, action, questId) => {
+    renderer.setActiveDialogueSpeaker(null);
+    if (action === 'close') {
+      pendingFirstMeetingServiceNpc = null;
+      closeGameWindow('dialogue');
+      return;
+    }
+    if (action === 'tutorial_complete') {
+      pendingFirstMeetingServiceNpc = null;
+      hapticTap(true);
+      network.send({ type: 'tutorial_complete' });
+      closeGameWindow('dialogue');
+      return;
+    }
+    if (action === 'tutorial_skip') {
+      pendingFirstMeetingServiceNpc = null;
+      hapticTap(false);
+      network.send({ type: 'tutorial_skip' });
+      closeGameWindow('dialogue');
+      return;
+    }
+    if (action === 'open_service' && pendingFirstMeetingServiceNpc && pendingFirstMeetingServiceNpc.id === npcId) {
+      const targetNpc = pendingFirstMeetingServiceNpc;
+      pendingFirstMeetingServiceNpc = null;
+      openNpcServiceModal(targetNpc);
+      return;
+    }
+    pendingFirstMeetingServiceNpc = null;
+    if (action === 'accept_quest') {
+      audio.playQuestAccept();
+    } else {
+      hapticTap(false);
+    }
+    network.send({ type: 'quest_dialogue_action', npcId, action, questId });
+    closeGameWindow('dialogue');
+  }
+});
 
 const SHOW_MINIMAP_STORAGE_KEY = 'lutik.settings.showMinimap';
 const MINIMAP_SCALE_STORAGE_KEY = 'lutik.settings.minimapScale';
@@ -4065,6 +4134,8 @@ network.subscribe((msg: ServerMessage) => {
       skillingUi.setWoodcutState(null);
       hidePlayerActionPopover();
       hideSignpostPopover();
+      rpgDialogueBar.close();
+      renderer.setActiveDialogueSpeaker(null);
       activeToolSwapPrompt = null;
       if (sailedFromTutorial) {
         starfallIntro.hideImmediate();
@@ -4342,28 +4413,27 @@ network.subscribe((msg: ServerMessage) => {
       break;
 
     case 'npc_open':
-      if (msg.npc.role === 'blacksmith') openGameModal('forge', true);
-      else if (msg.npc.role === 'pq_guide') openGameModal('party', true);
-      else if (msg.npc.role === 'merchant') openGameModal('merchant', true);
-      else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor', true);
-      else if (msg.npc.role === 'banker') openGameModal('bank', true);
-      else if (msg.npc.role === 'exchange_clerk') openGameModal('market', true);
-      else if (msg.npc.role === 'pet_keeper') openGameModal('pets', true);
-      else if (msg.npc.role === 'librarian') openGameModal('codex', true);
-      else if (msg.npc.role === 'slayer_master') openGameModal('slayer', true);
-      else if (msg.npc.role === 'job_instructor') {
-        activeJobInstructor = msg.npc;
-        openGameModal('jobs', true);
-      }
-      else if (msg.npc.role === 'stylist') {
-        characterSubTab = 'style';
-        openGameModal('character', true);
+      if (msg.firstMeetingDialogue && selfPlayer) {
+        activeDialogue = msg.firstMeetingDialogue;
+        pendingFirstMeetingServiceNpc = msg.npc;
+        if (openWindows.size > 0) closeGameModal();
+        rpgDialogueBar.open(msg.firstMeetingDialogue, selfPlayer);
+        renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
+      } else {
+        openNpcServiceModal(msg.npc);
       }
       break;
 
     case 'npc_dialogue':
       activeDialogue = msg.payload;
-      openGameModal('dialogue');
+      pendingFirstMeetingServiceNpc = null;
+      if (selfPlayer) {
+        if (openWindows.size > 0) closeGameModal();
+        rpgDialogueBar.open(msg.payload, selfPlayer);
+        renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
+      } else {
+        openGameModal('dialogue');
+      }
       break;
 
     case 'quest_complete':
@@ -4821,6 +4891,7 @@ renderer.setOnFrameRendered(() => {
   if (activeSignpostPortal) {
     positionSignpostPopover(false);
   }
+  renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
 });
 
 window.addEventListener('resize', () => {
@@ -5222,6 +5293,13 @@ const RESERVED_KEYBIND_KEYS = new Set([
 
 window.addEventListener('keydown', (ev) => {
   if (!selfPlayer || starfallIntro.isActive() || starfallSailCutscene.isActive()) return;
+
+  if (rpgDialogueBar.isOpen()) {
+    if (rpgDialogueBar.handleKeyDown(ev.key)) {
+      ev.preventDefault();
+    }
+    return;
+  }
 
   const activeEl = document.activeElement as HTMLElement | null;
   if (
