@@ -22,6 +22,10 @@ export type EquipSlot =
   | 'gloves'
   | 'amulet';
 
+export type GearSourcePillar = 'monsters' | 'pq_dungeon' | 'boss_raid' | 'crafting';
+
+export type GearDifficultyTier = 'accessible' | 'contested' | 'challenge' | 'masterwork';
+
 export type SetBonusId =
   | 'crypt_warden'
   | 'starlight_arcana'
@@ -31,7 +35,17 @@ export type SetBonusId =
   | 'ironpeak_artisan'
   | 'mystic_artisan'
   | 'briarstalker'
-  | 'sunscorched_nomad';
+  | 'sunscorched_nomad'
+  | 'slime_touched'
+  | 'boarhide_bruiser'
+  | 'oak_acolyte'
+  | 'wolf_stalker'
+  | 'bronze_bulwark'
+  | 'goblin_cutthroat'
+  | 'hearthstone_chef'
+  | 'ashen_raider'
+  | 'emberglass_pyre'
+  | 'mithril_sanctuary';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'

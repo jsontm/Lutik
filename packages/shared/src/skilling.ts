@@ -1140,6 +1140,204 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'magma_bar', quantity: 2 }
     ],
     summary: 'Forge the Epic Lv.30 Obsidian Sovereign Plate (Caldera Sovereign Set).'
+  },
+  // === Round 59: Craftable Varying-Level & Difficulty-Scaled Gear Sets (Runewoven, Bulwark, Chef, Emberglass, Sanctuary) ===
+  {
+    id: 'craft_oak_runecowl',
+    category: 'forge',
+    outputTemplateId: 'oak_runecowl',
+    reqLevel: 2,
+    xp: 52,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Weave a Lv.5 Runewoven Oak Cowl (Runewoven Acolyte Set — Spell AoE & CDR).'
+  },
+  {
+    id: 'craft_oak_rune_wraps',
+    category: 'forge',
+    outputTemplateId: 'oak_rune_wraps',
+    reqLevel: 2,
+    xp: 52,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: 'Weave Lv.5 Runewoven Casting Wraps (Runewoven Acolyte Set).'
+  },
+  {
+    id: 'craft_oak_focus_charm',
+    category: 'forge',
+    outputTemplateId: 'oak_focus_charm',
+    reqLevel: 2,
+    xp: 58,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 3 }
+    ],
+    summary: 'Bind a Lv.5 Heartwood Focus Pendant (Runewoven Acolyte Set).'
+  },
+  {
+    id: 'craft_chef_hearth_apron',
+    category: 'forge',
+    outputTemplateId: 'chef_hearth_apron',
+    reqLevel: 3,
+    xp: 74,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'bronze_bar', quantity: 2 }
+    ],
+    summary: 'Tailor a Lv.9 Hearthstone Chef Apron (2pc Micro-Set: Skilling XP + Heal Power).'
+  },
+  {
+    id: 'craft_chef_spice_amulet',
+    category: 'forge',
+    outputTemplateId: 'chef_spice_amulet',
+    reqLevel: 3,
+    xp: 74,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Craft a Lv.9 Hearthstone Spice Locket (2pc Micro-Set: Double Gather + HP Regen).'
+  },
+  {
+    id: 'smith_bronze_bulwark_helm',
+    category: 'forge',
+    outputTemplateId: 'bronze_bulwark_helm',
+    reqLevel: 4,
+    xp: 98,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.8 Bronze Bulwark Barbute (Hard-Earned Heavy Tank Set).'
+  },
+  {
+    id: 'smith_bronze_bulwark_plate',
+    category: 'forge',
+    outputTemplateId: 'bronze_bulwark_plate',
+    reqLevel: 4,
+    xp: 120,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 4 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Forge a Lv.8 Bronze Bulwark Cuirass (Hard-Earned Heavy Tank Set).'
+  },
+  {
+    id: 'smith_bronze_bulwark_greaves',
+    category: 'forge',
+    outputTemplateId: 'bronze_bulwark_greaves',
+    reqLevel: 4,
+    xp: 98,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Forge Lv.8 Bronze Bulwark Greaves (Hard-Earned Heavy Tank Set).'
+  },
+  {
+    id: 'smith_bronze_bulwark_shield',
+    category: 'forge',
+    outputTemplateId: 'bronze_bulwark_shield',
+    reqLevel: 4,
+    xp: 115,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 4 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Forge a Lv.8 Knight Bronze Bulwark Tower Shield (Heavy Tank Set).'
+  },
+  {
+    id: 'craft_emberglass_diadem',
+    category: 'forge',
+    outputTemplateId: 'emberglass_diadem',
+    reqLevel: 7,
+    xp: 195,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'pure_rune_essence', quantity: 3 }
+    ],
+    summary: 'Fuse a Lv.14 Emberglass Crown (Challenge AoE Pyromancy Set — punches like Lv.18).'
+  },
+  {
+    id: 'craft_emberglass_robe',
+    category: 'forge',
+    outputTemplateId: 'emberglass_robe',
+    reqLevel: 7,
+    xp: 225,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'pure_rune_essence', quantity: 4 }
+    ],
+    summary: 'Fuse a Lv.14 Emberglass Spellweave Robe (Challenge AoE Pyromancy Set).'
+  },
+  {
+    id: 'craft_emberglass_signet',
+    category: 'forge',
+    outputTemplateId: 'emberglass_signet',
+    reqLevel: 7,
+    xp: 185,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'pure_rune_essence', quantity: 2 }
+    ],
+    summary: 'Fuse a Lv.14 Emberglass Focus Ring (Challenge AoE Pyromancy Set).'
+  },
+  {
+    id: 'smith_sanctuary_helm',
+    category: 'forge',
+    outputTemplateId: 'sanctuary_helm',
+    reqLevel: 9,
+    xp: 290,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'magma_bar', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.18 Sanctuary Crown (Multi-Alloy Tank/Healer Set — punches ~Lv.23!).'
+  },
+  {
+    id: 'smith_sanctuary_aegis_plate',
+    category: 'forge',
+    outputTemplateId: 'sanctuary_aegis_plate',
+    reqLevel: 10,
+    xp: 350,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'magma_bar', quantity: 2 }
+    ],
+    summary: 'Masterwork Lv.18 Sanctuary Aegis Plate (Multi-Alloy Tank/Healer Set).'
+  },
+  {
+    id: 'smith_sanctuary_gauntlets',
+    category: 'forge',
+    outputTemplateId: 'sanctuary_gauntlets',
+    reqLevel: 9,
+    xp: 275,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'magma_bar', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.18 Sanctuary Gauntlets (Multi-Alloy Tank/Healer Set).'
+  },
+  {
+    id: 'smith_sanctuary_mantle',
+    category: 'forge',
+    outputTemplateId: 'sanctuary_mantle',
+    reqLevel: 9,
+    xp: 285,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'magma_bar', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.18 Sanctuary Mantle (Multi-Alloy Tank/Healer Set).'
   }
 ];
 

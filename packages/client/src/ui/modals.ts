@@ -20,8 +20,10 @@ import {
   evaluateDiaryProgress,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
+  GEAR_DIFFICULTY_META,
   GEAR_SOURCE_PILLAR_META,
   GEAR_TIER_BANDS,
+  getAllGearSetsSorted,
   getBagSellAllSummary,
   getBasicAttacksForClass,
   getBeginnerSpells,
@@ -38,6 +40,7 @@ import {
   getCookingBurnChance,
   getDefaultMovementSlots,
   getDefaultScrollSlots,
+  getGearSetsForBand,
   getGearTierBandForLevel,
   getResourcePouchCapacity,
   getResourcePouchTotalUsed,
@@ -654,8 +657,14 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
   const r = RARITY_TABLE[item.rarity];
   const eff = getEffectiveItemStats(item);
   const sid = item.setId ?? ITEM_TEMPLATES[item.templateId]?.setId;
-  const setTag = sid
-    ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)}</span>`
+  const setDef = sid ? SET_BONUS_DEFS[sid] : null;
+  const setDiffMeta = setDef ? GEAR_DIFFICULTY_META[setDef.difficulty] : null;
+  const setTag = setDef
+    ? `<span class="set-tag-pill" style="color:${setDef.color}">${esc(setDef.name)}</span>${
+        setDiffMeta && setDef.difficulty !== 'accessible'
+          ? `<span class="gear-tier-pill" style="border-color:${setDiffMeta.color}77; color:${setDiffMeta.color}">${esc(setDiffMeta.shortLabel)}</span>`
+          : ''
+      }`
     : '';
   return {
     borderColor: r.color,
@@ -678,8 +687,9 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
             ${
               item.kind === 'equipment'
                 ? (() => {
-                    const tierBand = getGearTierBandForLevel(item.minLevel ?? 1);
-                    return `<span class="gear-tier-pill" style="border-color:${tierBand.accentColor}77; color:${tierBand.accentColor}">Era ${tierBand.era} · Lv.${tierBand.reqLevel} Tier</span>`;
+                    const eqLv = Math.max(1, item.minLevel ?? 1);
+                    const tierBand = getGearTierBandForLevel(eqLv);
+                    return `<span class="gear-tier-pill" style="border-color:${tierBand.accentColor}77; color:${tierBand.accentColor}">Era ${tierBand.era} · Lv.${eqLv}</span>`;
                   })()
                 : ''
             }
@@ -5468,6 +5478,82 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
 
   const prog = getCharacterProgressionSummary(player);
   const focusTier = prog.nextGearTier ?? prog.currentGearTier;
+  const allSets = getAllGearSetsSorted();
+  const equippedCountBySet = new Map<string, number>();
+  for (const s of stats.activeSets) {
+    equippedCountBySet.set(s.id, s.equippedCount);
+  }
+
+  const activeTab = modalUiState.gearBrowserTab;
+  const activeFilter = modalUiState.gearSetsFilter;
+
+  const filteredSets = allSets.filter((s) => {
+    if (activeFilter === 'all') return true;
+    if (activeFilter === 'combat') return s.category === 'combat';
+    if (activeFilter === 'skilling') return s.category === 'skilling';
+    if (activeFilter === 'monsters') return s.sourcePillar === 'monsters';
+    if (activeFilter === 'boss_pq') return s.sourcePillar === 'pq_dungeon' || s.sourcePillar === 'boss_raid';
+    if (activeFilter === 'crafting') return s.sourcePillar === 'crafting';
+    return true;
+  });
+
+  const diffLegendHtml = (['accessible', 'contested', 'challenge', 'masterwork'] as const)
+    .map((dKey) => {
+      const m = GEAR_DIFFICULTY_META[dKey];
+      return `<span class="gear-diff-pill" style="border-color:${m.color}66; color:${m.color};">${esc(m.shortLabel)} ${m.powerMultiplier.toFixed(2).replace(/\.00$/, '')}×</span>`;
+    })
+    .join('');
+
+  const filterDefs: Array<{ id: typeof activeFilter; label: string }> = [
+    { id: 'all', label: `All (${allSets.length})` },
+    { id: 'combat', label: 'Combat' },
+    { id: 'skilling', label: 'Skilling' },
+    { id: 'monsters', label: 'Monsters' },
+    { id: 'boss_pq', label: 'Boss / PQ' },
+    { id: 'crafting', label: 'Crafting' }
+  ];
+
+  const setsBrowserHtml = `
+    <div class="gear-diff-legend">${diffLegendHtml}</div>
+    <div class="gear-filter-row">
+      ${filterDefs
+        .map(
+          (f) =>
+            `<button type="button" class="gear-filter-pill${activeFilter === f.id ? ' is-active' : ''}" data-gear-set-filter="${f.id}">${esc(f.label)}</button>`
+        )
+        .join('')}
+    </div>
+    <div class="gear-sets-list">
+      ${filteredSets
+        .map((s) => {
+          const diffMeta = GEAR_DIFFICULTY_META[s.difficulty];
+          const srcMeta = GEAR_SOURCE_PILLAR_META[s.sourcePillar];
+          const eqCount = equippedCountBySet.get(s.id) ?? 0;
+          const bonusLines = s.tiers
+            .map((t) => `<div class="gear-set-bonus-line"><strong>${t.pieces}pc</strong>${esc(t.label)}</div>`)
+            .join('');
+          return `
+            <div class="gear-set-card${eqCount > 0 ? ' is-equipped' : ''}">
+              <div class="gear-set-card-head">
+                <div class="gear-set-card-left">
+                  <span class="gear-set-lv" style="color:${s.color}; border-color:${s.color}66;">Lv.${s.reqLevel}</span>
+                  <span class="gear-set-name" style="color:${s.color};">${esc(s.name)}</span>
+                </div>
+                <div class="gear-set-badges">
+                  ${eqCount > 0 ? `<span class="gear-set-badge" style="color:#4ade80; border-color:#4ade8077;">Equipped ${eqCount}/${s.pieceIds.length}</span>` : `<span class="gear-set-badge">${s.pieceIds.length}pc</span>`}
+                  <span class="gear-set-badge" style="color:${diffMeta.color}; border-color:${diffMeta.color}66;">${esc(diffMeta.shortLabel)}</span>
+                  <span class="gear-set-badge" style="color:${srcMeta.color}; border-color:${srcMeta.color}55;">${esc(srcMeta.shortLabel)}</span>
+                </div>
+              </div>
+              <div class="gear-set-role">${esc(s.roleTag)}</div>
+              <div class="gear-set-bonuses">${bonusLines}</div>
+              <div class="gear-set-source">Where: ${esc(s.howToObtain)}</div>
+            </div>`;
+        })
+        .join('')}
+    </div>
+  `;
+
   const sourcePillarsHtml = (['monsters', 'pq_dungeon', 'boss_raid', 'crafting'] as const)
     .map((pKey) => {
       const meta = GEAR_SOURCE_PILLAR_META[pKey];
@@ -5479,25 +5565,59 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     })
     .join('');
 
-  const allTiersHtml = modalUiState.gearLadderExpanded
-    ? `<div class="gear-ladder-all">
-        ${GEAR_TIER_BANDS.map((band) => {
-          const isCur = band.tier === prog.currentGearTier.tier;
-          const isNext = prog.nextGearTier?.tier === band.tier;
-          return `
-            <div class="gear-ladder-row${isCur ? ' is-current' : isNext ? ' is-next' : ''}">
-              <div class="gear-ladder-row-left">
-                <span class="gear-ladder-lv" style="color:${band.accentColor}; border-color:${band.accentColor}66;">Lv.${band.reqLevel}</span>
-                <div style="min-width:0;">
-                  <div class="gear-ladder-row-title">${esc(band.name)}${isCur ? ' (Current)' : isNext ? ' (Next)' : ''}</div>
-                  <div class="gear-ladder-row-sub">Era ${band.era} · ${esc(band.regionName)} · ${esc(band.materialTheme)}</div>
-                </div>
+  const bandsBrowserHtml = `
+    <div class="gear-ladder-summary">
+      <div class="gear-ladder-box">
+        <span class="gear-ladder-box-kicker">Current Power Band · ${esc(prog.currentGearTier.levelRangeLabel)}</span>
+        <span class="gear-ladder-box-name" style="color:${prog.currentGearTier.accentColor};">${esc(prog.currentGearTier.name)}</span>
+        <span class="gear-ladder-box-meta">Era ${prog.currentGearTier.era} · ${getGearSetsForBand(prog.currentGearTier.tier).length} Live Sets</span>
+      </div>
+      ${
+        prog.nextGearTier
+          ? `<div class="gear-ladder-box is-next">
+               <span class="gear-ladder-box-kicker">Next Reference Band · ${esc(prog.nextGearTier.levelRangeLabel)}</span>
+               <span class="gear-ladder-box-name" style="color:${prog.nextGearTier.accentColor};">${esc(prog.nextGearTier.name)}</span>
+               <span class="gear-ladder-box-meta">Era ${prog.nextGearTier.era} · ${esc(prog.nextGearTier.regionName)}</span>
+             </div>`
+          : `<div class="gear-ladder-box is-next">
+               <span class="gear-ladder-box-kicker">Mythic Cap Reached!</span>
+               <span class="gear-ladder-box-name" style="color:#f472b6;">Lv.200 Eternium Pinnacle</span>
+               <span class="gear-ladder-box-meta">Max Combat Tier across all 10 Eras</span>
+             </div>`
+      }
+    </div>
+    <div class="gear-source-caption">Reference Sources for ${esc(focusTier.levelRangeLabel)} (${esc(focusTier.regionName)})</div>
+    <div class="gear-source-grid">${sourcePillarsHtml}</div>
+    <div class="gear-ladder-all">
+      ${GEAR_TIER_BANDS.map((band) => {
+        const isCur = band.tier === prog.currentGearTier.tier;
+        const isNext = prog.nextGearTier?.tier === band.tier;
+        const liveCount = getGearSetsForBand(band.tier).length;
+        return `
+          <div class="gear-ladder-row${isCur ? ' is-current' : isNext ? ' is-next' : ''}">
+            <div class="gear-ladder-row-left">
+              <span class="gear-ladder-lv" style="color:${band.accentColor}; border-color:${band.accentColor}66;">${esc(band.levelRangeLabel)}</span>
+              <div style="min-width:0;">
+                <div class="gear-ladder-row-title">${esc(band.name)}${isCur ? ' (Current)' : isNext ? ' (Next)' : ''}</div>
+                <div class="gear-ladder-row-sub">Era ${band.era} · ${esc(band.regionName)} · ${esc(band.materialTheme)}</div>
               </div>
-              <span class="gear-ladder-status ${band.status === 'playable' ? 'is-live' : 'is-planned'}">${band.status === 'playable' ? 'Live' : 'Era ' + band.era}</span>
-            </div>`;
-        }).join('')}
-      </div>`
-    : '';
+            </div>
+            <span class="gear-ladder-status ${liveCount > 0 || band.status === 'playable' ? 'is-live' : 'is-planned'}">${liveCount > 0 ? `${liveCount} Set${liveCount === 1 ? '' : 's'}` : band.status === 'playable' ? 'Live' : 'Era ' + band.era}</span>
+          </div>`;
+      }).join('')}
+    </div>
+  `;
+
+  const extraPerkChips = [
+    stats.damageReductionPct > 0 ? `<span class="hp-bd-chip">Dmg Red <strong>-${Math.round(stats.damageReductionPct * 100)}%</strong></span>` : '',
+    stats.passiveHpRegen > 0 ? `<span class="hp-bd-chip">HP Regen <strong>+${stats.passiveHpRegen}/t</strong></span>` : '',
+    stats.lifeLeechOnCrit > 0 ? `<span class="hp-bd-chip">Crit Leech <strong>${Math.round(stats.lifeLeechOnCrit * 100)}%</strong></span>` : '',
+    stats.aoeRadiusBonus > 0 ? `<span class="hp-bd-chip">AoE Radius <strong>+${stats.aoeRadiusBonus}t</strong></span>` : '',
+    stats.healPowerPct > 0 ? `<span class="hp-bd-chip">Heal Power <strong>+${Math.round(stats.healPowerPct * 100)}%</strong></span>` : '',
+    stats.shieldPowerPct > 0 ? `<span class="hp-bd-chip">Shield Power <strong>+${Math.round(stats.shieldPowerPct * 100)}%</strong></span>` : ''
+  ]
+    .filter(Boolean)
+    .join('');
 
   container.innerHTML = `
     <div class="talents-body">
@@ -5533,44 +5653,22 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
           ${stats.hpBreakdown.stats > 0 ? `<span class="hp-bd-chip">Stats <strong>+${stats.hpBreakdown.stats}</strong></span>` : ''}
           ${stats.hpBreakdown.skills > 0 ? `<span class="hp-bd-chip">Abilities <strong>+${stats.hpBreakdown.skills}</strong></span>` : ''}
           ${Math.max(0, Math.round(player.shieldHp ?? 0)) > 0 ? `<span class="hp-bd-chip is-shield">Active Shield <strong>+${Math.round(player.shieldHp)}</strong></span>` : ''}
+          ${extraPerkChips}
         </div>
       </div>
 
       <div class="gear-ladder-card">
         <div class="gear-ladder-head">
           <div>
-            <div class="gear-ladder-title">Gear Tiers (Every 10 Levels • Lv.1 → 200)</div>
-            <div class="gear-ladder-sub">Best gear at every 10 levels comes from Monsters, PQs, Bosses/Raids &amp; Crafting</div>
+            <div class="gear-ladder-title">Gear Sets &amp; Power Scaling (Lv.1 → 200)</div>
+            <div class="gear-ladder-sub">Sets span varying levels &amp; playstyles — harder crafts &amp; bosses punch above their level</div>
           </div>
-          <button type="button" class="btn-secondary btn-xs" id="btn-toggle-gear-ladder">
-            ${modalUiState.gearLadderExpanded ? 'Hide All 20 Tiers ▲' : 'Browse All 20 Tiers ▼'}
-          </button>
-        </div>
-
-        <div class="gear-ladder-summary">
-          <div class="gear-ladder-box">
-            <span class="gear-ladder-box-kicker">Current Band · Lv.${prog.currentGearTier.reqLevel}</span>
-            <span class="gear-ladder-box-name" style="color:${prog.currentGearTier.accentColor};">${esc(prog.currentGearTier.name)}</span>
-            <span class="gear-ladder-box-meta">Era ${prog.currentGearTier.era} · ${esc(prog.currentGearTier.materialTheme)}</span>
+          <div class="gear-browser-tabs">
+            <button type="button" class="gear-browser-tab${activeTab === 'sets' ? ' is-active' : ''}" data-gear-browser-tab="sets">Live Sets (${allSets.length})</button>
+            <button type="button" class="gear-browser-tab${activeTab === 'bands' ? ' is-active' : ''}" data-gear-browser-tab="bands">Lv.1–200 Bands</button>
           </div>
-          ${
-            prog.nextGearTier
-              ? `<div class="gear-ladder-box is-next">
-                   <span class="gear-ladder-box-kicker">Next Gear Milestone · Lv.${prog.nextGearTier.reqLevel}</span>
-                   <span class="gear-ladder-box-name" style="color:${prog.nextGearTier.accentColor};">${esc(prog.nextGearTier.name)}</span>
-                   <span class="gear-ladder-box-meta">Era ${prog.nextGearTier.era} · ${esc(prog.nextGearTier.regionName)}</span>
-                 </div>`
-              : `<div class="gear-ladder-box is-next">
-                   <span class="gear-ladder-box-kicker">Mythic Cap Reached!</span>
-                   <span class="gear-ladder-box-name" style="color:#f472b6;">Lv.200 Eternium Pinnacle</span>
-                   <span class="gear-ladder-box-meta">Max Combat Tier across all 10 Eras</span>
-                 </div>`
-          }
         </div>
-
-        <div class="gear-source-caption">Best-in-Slot Sources for Lv.${focusTier.reqLevel} · ${esc(focusTier.name)}</div>
-        <div class="gear-source-grid">${sourcePillarsHtml}</div>
-        ${allTiersHtml}
+        ${activeTab === 'sets' ? setsBrowserHtml : bandsBrowserHtml}
       </div>
     </div>
   `;
@@ -5591,9 +5689,22 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     if (apScroll) ctx.send({ type: 'use_item', itemId: apScroll.id });
   });
 
-  container.querySelector<HTMLButtonElement>('#btn-toggle-gear-ladder')?.addEventListener('click', () => {
-    modalUiState.gearLadderExpanded = !modalUiState.gearLadderExpanded;
-    renderTalents(container, ctx);
+  container.querySelectorAll<HTMLButtonElement>('[data-gear-browser-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.gearBrowserTab as 'sets' | 'bands' | undefined;
+      if (!next || modalUiState.gearBrowserTab === next) return;
+      modalUiState.gearBrowserTab = next;
+      renderTalents(container, ctx);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-gear-set-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.gearSetFilter as typeof modalUiState.gearSetsFilter | undefined;
+      if (!next || modalUiState.gearSetsFilter === next) return;
+      modalUiState.gearSetsFilter = next;
+      renderTalents(container, ctx);
+    });
   });
 }
 

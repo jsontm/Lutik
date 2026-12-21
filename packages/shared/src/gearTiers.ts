@@ -1,12 +1,62 @@
 import { MAX_CHARACTER_LEVEL, MAX_SKILL_LEVEL } from './combat.js';
 import { ALL_SKILL_KEYS, computePlayerTotalLevel } from './hiscores.js';
+import { SET_BONUS_DEFS, type SetBonusDef } from './items.js';
 import { getSkillEra, SKILL_PROGRESSION_ERAS, type SkillProgressionEraDef } from './skilling.js';
-import type { PlayerState } from './types.js';
+import type { GearDifficultyTier, GearSourcePillar, PlayerState } from './types.js';
 
 export const GEAR_TIER_STEP = 10;
 export const MAX_TOTAL_LEVEL = ALL_SKILL_KEYS.length * MAX_SKILL_LEVEL; // 12 skills × 200 = 2,400
 
-export type GearSourcePillar = 'monsters' | 'pq_dungeon' | 'boss_raid' | 'crafting';
+export type { GearDifficultyTier, GearSourcePillar };
+
+export interface GearDifficultyMeta {
+  id: GearDifficultyTier;
+  label: string;
+  shortLabel: string;
+  color: string;
+  powerMultiplier: number;
+  effectiveLevelBonus: number;
+  summary: string;
+}
+
+export const GEAR_DIFFICULTY_META: Record<GearDifficultyTier, GearDifficultyMeta> = {
+  accessible: {
+    id: 'accessible',
+    label: 'Standard Drop / Craft',
+    shortLabel: 'Standard',
+    color: '#94a3b8',
+    powerMultiplier: 1.0,
+    effectiveLevelBonus: 0,
+    summary: 'Open-world monster drops & early station crafts at natural level power'
+  },
+  contested: {
+    id: 'contested',
+    label: 'Hard-Earned / Multi-Material',
+    shortLabel: 'Hard-Earned',
+    color: '#38bdf8',
+    powerMultiplier: 1.1,
+    effectiveLevelBonus: 2,
+    summary: 'Tougher hunting loops or multi-bar crafting — punches ~2 levels above req'
+  },
+  challenge: {
+    id: 'challenge',
+    label: 'PQ / Dungeon / Boss',
+    shortLabel: 'Boss / PQ',
+    color: '#c084fc',
+    powerMultiplier: 1.2,
+    effectiveLevelBonus: 4,
+    summary: 'Party Quests, Boss hunts & Runeforge challenges — punches ~4 levels above req'
+  },
+  masterwork: {
+    id: 'masterwork',
+    label: 'Masterwork / Raid Pinnacle',
+    shortLabel: 'Masterwork',
+    color: '#fbbf24',
+    powerMultiplier: 1.32,
+    effectiveLevelBonus: 6,
+    summary: 'Hardest artisan Masterworks & Endgame Raids — punches ~6 levels above req'
+  }
+};
 
 export interface GearSourcePillarMeta {
   id: GearSourcePillar;
@@ -22,7 +72,7 @@ export const GEAR_SOURCE_PILLAR_META: Record<GearSourcePillar, GearSourcePillarM
     label: 'Monster Drops & Elites',
     shortLabel: 'Monsters',
     color: '#f87171',
-    summary: 'Open-world grinding drops, Elite/Superior rares & unique build passives'
+    summary: 'Open-world monster-family sets, Elite rares & unique build passives'
   },
   pq_dungeon: {
     id: 'pq_dungeon',
@@ -43,14 +93,16 @@ export const GEAR_SOURCE_PILLAR_META: Record<GearSourcePillar, GearSourcePillarM
     label: 'Skilling & Masterwork Crafting',
     shortLabel: 'Crafting',
     color: '#fbbf24',
-    summary: 'Smithing, Fletching & Runecrafting tier gear + Boss-Core Masterwork infusions'
+    summary: 'Smithing, Fletching, Runecrafting & Boss-Core Masterwork sets + Skilling outfits'
   }
 };
 
 export interface GearTierBandDef {
-  /** 0 = Lv.1 Starter, 1..20 = Every-10-Levels Milestone Tiers (Lv.10 .. Lv.200) */
+  /** 0 = Lv.1–9 Reference Band, 1..20 = Every-10-Levels Power Reference Bands (Lv.10..Lv.200) */
   tier: number;
   reqLevel: number;
+  /** Human-readable varying-level range hosted by this band (e.g. "Lv.1–9", "Lv.10–19", "Lv.200") */
+  levelRangeLabel: string;
   era: number;
   eraSlot: 'starter' | 'mid' | 'pinnacle';
   name: string;
@@ -58,13 +110,13 @@ export interface GearTierBandDef {
   materialTheme: string;
   accentColor: string;
   status: 'playable' | 'planned';
-  /** Reference Rare-rarity budget for this 10-level gear band */
+  /** Reference Standard-difficulty budget for this power band (harder sets scale 1.10x–1.32x higher!) */
   statBudget: {
     weaponPower: number;
     armorDefense: number;
     armorHp: number;
   };
-  /** Where the best gear of this 10-level band comes from across all 4 pillars */
+  /** Example sources across all 4 pillars inside this power band (many sets live in each band!) */
   sources: Record<GearSourcePillar, string>;
 }
 
@@ -390,11 +442,46 @@ function computeTierStatBudget(reqLevel: number, eraSlot: 'starter' | 'mid' | 'p
   return { weaponPower, armorDefense, armorHp };
 }
 
+/**
+ * Computes a target stat budget for ANY organic equip level (1..200) scaled by how difficult
+ * the set or item is to craft or earn (Standard 1.00x -> Hard-Earned 1.10x -> Boss/PQ 1.20x -> Masterwork 1.32x).
+ */
+export function computeDifficultyScaledBudget(
+  reqLevel: number,
+  difficulty: GearDifficultyTier = 'accessible'
+): {
+  reqLevel: number;
+  effectiveLevel: number;
+  powerMultiplier: number;
+  weaponPower: number;
+  armorDefense: number;
+  armorHp: number;
+} {
+  const lv = Math.max(1, Math.min(MAX_CHARACTER_LEVEL, Math.floor(reqLevel) || 1));
+  const meta = GEAR_DIFFICULTY_META[difficulty] ?? GEAR_DIFFICULTY_META.accessible;
+  const base = computeTierStatBudget(lv, lv % 20 === 0 ? 'pinnacle' : lv < 10 ? 'starter' : 'mid');
+  return {
+    reqLevel: lv,
+    effectiveLevel: Math.min(MAX_CHARACTER_LEVEL, lv + meta.effectiveLevelBonus),
+    powerMultiplier: meta.powerMultiplier,
+    weaponPower: Math.round(base.weaponPower * meta.powerMultiplier),
+    armorDefense: Math.round(base.armorDefense * meta.powerMultiplier),
+    armorHp: Math.round(base.armorHp * meta.powerMultiplier)
+  };
+}
+
 export const GEAR_TIER_BANDS: readonly GearTierBandDef[] = RAW_GEAR_TIER_SPECS.map((spec, idx) => {
   const eraDef = SKILL_PROGRESSION_ERAS[spec.era - 1] ?? SKILL_PROGRESSION_ERAS[0];
+  const levelRangeLabel =
+    spec.reqLevel <= 1
+      ? 'Lv.1–9'
+      : spec.reqLevel >= MAX_CHARACTER_LEVEL
+        ? `Lv.${MAX_CHARACTER_LEVEL}`
+        : `Lv.${spec.reqLevel}–${spec.reqLevel + GEAR_TIER_STEP - 1}`;
   return {
     tier: idx,
     reqLevel: spec.reqLevel,
+    levelRangeLabel,
     era: spec.era,
     eraSlot: spec.eraSlot,
     name: spec.name,
@@ -407,9 +494,38 @@ export const GEAR_TIER_BANDS: readonly GearTierBandDef[] = RAW_GEAR_TIER_SPECS.m
   };
 });
 
+const DIFFICULTY_SORT_ORDER: Record<GearDifficultyTier, number> = {
+  accessible: 0,
+  contested: 1,
+  challenge: 2,
+  masterwork: 3
+};
+
 /**
- * Returns the 10-level Gear Tier Band corresponding to any character or item level (1..200).
- * Lv.1-9 -> Tier 0 (Lv.1 Starter), Lv.10-19 -> Tier 1 (Lv.10), ..., Lv.200 -> Tier 20 (Lv.200).
+ * Returns every live gear set in Lutik sorted by varying equip level, then difficulty prestige.
+ * As new sets are added to SET_BONUS_DEFS, they automatically appear in-game with zero extra UI wiring.
+ */
+export function getAllGearSetsSorted(): SetBonusDef[] {
+  return Object.values(SET_BONUS_DEFS).sort((a, b) => {
+    if (a.reqLevel !== b.reqLevel) return a.reqLevel - b.reqLevel;
+    if (a.category !== b.category) return a.category === 'combat' ? -1 : 1;
+    const da = DIFFICULTY_SORT_ORDER[a.difficulty] ?? 0;
+    const db = DIFFICULTY_SORT_ORDER[b.difficulty] ?? 0;
+    if (da !== db) return da - db;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+/**
+ * Returns all live gear sets whose varying equip level falls inside a given 10-level Reference Band.
+ */
+export function getGearSetsForBand(bandTier: number): SetBonusDef[] {
+  return getAllGearSetsSorted().filter((setDef) => getGearTierBandForLevel(setDef.reqLevel).tier === bandTier);
+}
+
+/**
+ * Returns the 10-level Gear Power Reference Band corresponding to any character or item level (1..200).
+ * Lv.1-9 -> Band 0, Lv.10-19 -> Band 1, ..., Lv.200 -> Band 20.
  */
 export function getGearTierBandForLevel(level: number): GearTierBandDef {
   const lv = Math.max(1, Math.min(MAX_CHARACTER_LEVEL, Math.floor(level) || 1));
@@ -419,7 +535,7 @@ export function getGearTierBandForLevel(level: number): GearTierBandDef {
 }
 
 /**
- * Returns the next upcoming 10-level Gear Tier milestone above the given level (or null at Lv.200).
+ * Returns the next upcoming 10-level Gear Power Reference Band above the given level (or null at Lv.200).
  */
 export function getNextGearTierBand(level: number): GearTierBandDef | null {
   const cur = getGearTierBandForLevel(level);

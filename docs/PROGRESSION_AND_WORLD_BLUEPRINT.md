@@ -38,18 +38,22 @@ Each Era spans **20 levels** across Combat and Life Skills, with **micro-milesto
 
 ---
 
-## 2B. Unified Lv.200 Combat, 2,400 Total Level & Every-10-Levels Gear Tiers
+## 2B. Unified Lv.200 Combat, 2,400 Total Level & Multi-Set Difficulty-Scaled Gear
 
 - **Unified Level Cap (`Lv.1 → Lv.200`):** Character Combat Level (`MAX_CHARACTER_LEVEL = 200`) and all **12 Skills** (`melee`, `magic`, `distance`, `defense`, `slayer` + 7 life skills, `MAX_SKILL_LEVEL = 200`) scale together to **Lv.200** (**Total Level cap = 2,400**).
-- **Best Gear Every 10 Levels (`20 Milestone Tiers: Lv.10, 20, 30, …, 200` + `Lv.1 Starter`):**
-  - Each 20-level **Era** cleanly contains **2 Gear Tiers**:
-    1. **Mid-Era Tier (`Lv.10, 30, 50, 70, 90, 110, 130, 150, 170, 190`):** Dependable upgrade sets from open-world monsters, regional Party Quests, and regional Crafting.
-    2. **Era-Cap Pinnacle Tier (`Lv.20, 40, 60, 80, 100, 120, 140, 160, 180, 200`):** Each Era’s Best-in-Slot sets earned from **Regional Bosses / Raids**, **Hard Dungeons / PQs**, **Superior Elites**, and **Masterwork Boss-Core Crafting**.
-  - **All 4 Pillars Feed Best-in-Slot Gear at Every 10-Level Band:**
-    - **Monster Drops & Elites:** Open-world grinding rares & unique build passives.
-    - **Party Quests & Dungeons:** Group/solo instanced drops & Token Shop pieces.
-    - **Regional Bosses & Raids:** Iconic drops + rare **Boss Cores / Trophies**.
-    - **Skilling & Crafting:** Smithing, Fletching, Runecrafting, Cooking & Herblore tier sets + **Boss-Core Masterwork Infusions**.
+- **10-Level Power Reference Bands — NOT Single Streamlined Sets:**
+  - The 10-level milestones (`Lv.1–9`, `Lv.10–19`, `Lv.20–29`, …, `Lv.200`) act as **Power Reference Bands** (2 bands inside every 20-level Era), while individual gear sets sit at **varying organic levels** (e.g. `Lv.3`, `Lv.4`, `Lv.5`, `Lv.7`, `Lv.8`, `Lv.9`, `Lv.12`, `Lv.14`, `Lv.16`, `Lv.18`, `Lv.22`, `Lv.30…`).
+  - **Lots of Distinct Sets & Mix-and-Match Freedom:** Every band can hold dozens of specialized sets (2pc micro-sets, 3pc, 4pc & 5pc sets) that benefit **different stats to different amounts** — Regen & Heal Power, Damage Reduction & Shield Tanking, Crit Glass-Cannon & Haste, Crit Life Leech, AoE Radius & Cooldown Casting, Skilling XP & Double Yields — across all **9 equipment slots**.
+- **Difficulty / Effort Scales Power Above Base Level:**
+  - **Standard (`1.00×`):** Open-world monster-family drops & basic crafts at natural level power.
+  - **Hard-Earned (`1.10×`, ~`+2` effective levels):** Tougher hunting loops & multi-material forging/fletching.
+  - **Boss / PQ / Dungeon (`1.20×`, ~`+4` effective levels):** Party Quest clears, Regional Bosses & Runeforge challenges.
+  - **Masterwork / Raid (`1.32×`, ~`+6` effective levels):** Multi-alloy Artisan Masterworks, Boss-Core Infusions & Endgame Raids — hardest to earn/craft, strongest rewards!
+- **All 4 Pillars Feed Best-in-Slot Gear:**
+  - **Monster Drops & Elites:** Monster-family sets (Slime, Boar, Wolf, Goblin, Ashen Warband, etc.) & rare passives.
+  - **Party Quests & Dungeons:** Group/solo instanced sets & Token Shop pieces.
+  - **Regional Bosses & Raids:** Iconic drops + rare **Boss Cores / Trophies**.
+  - **Skilling & Crafting:** Smithing, Fletching, Runecrafting, Cooking & Herblore combat sets + **Skilling Outfits** & **Masterworks**.
 
 ---
 

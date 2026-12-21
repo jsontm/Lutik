@@ -1113,6 +1113,8 @@ export const modalUiState = {
   inspectedForgeScrollId: null as string | null,
   inspectedTreeNodeId: null as string | null,
   gearLadderExpanded: false as boolean,
+  gearBrowserTab: 'sets' as 'sets' | 'bands',
+  gearSetsFilter: 'all' as 'all' | 'combat' | 'skilling' | 'monsters' | 'boss_pq' | 'crafting',
   selectedBestiaryId: null as string | null,
   selectedWorldMapZoneId: null as string | null,
   pendingFocusWorldMapTooltip: false,

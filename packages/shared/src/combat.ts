@@ -118,7 +118,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   let bonusMp = setBonus.stats.maxMp ?? 0;
   let bonusCrit = (setBonus.stats.critChance ?? 0) + guildBonus.critFlat;
   let bonusSpeed = setBonus.stats.speed ?? 0;
-  let damageReductionPct = 0;
+  let damageReductionPct = setBonus.damageReductionPct;
 
   for (const item of Object.values(player.equipment)) {
     if (!item) continue;
@@ -241,10 +241,10 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     weaponArchetype,
     cooldownMultiplier,
     shieldPowerPct: talents.shieldPowerPct + setBonus.shieldPowerPct,
-    healPowerPct: talents.healPowerPct,
-    aoeRadiusBonus: talents.aoeRadiusBonus,
-    lifeLeechOnCrit: talents.lifeLeechOnCrit,
-    passiveHpRegen: apRegen + talents.passiveHpRegen,
+    healPowerPct: Number((talents.healPowerPct + setBonus.healPowerPct).toFixed(2)),
+    aoeRadiusBonus: Number((talents.aoeRadiusBonus + setBonus.aoeRadiusBonus).toFixed(2)),
+    lifeLeechOnCrit: Math.min(0.35, Number((talents.lifeLeechOnCrit + setBonus.lifeLeechOnCrit).toFixed(3))),
+    passiveHpRegen: apRegen + talents.passiveHpRegen + setBonus.passiveHpRegen,
     moveSpeedBonus: talents.moveSpeedBonus + setBonus.moveSpeedBonus + (petPerk?.moveSpeedBonus ?? 0),
     gatherXpMultiplier: Number((1 + setBonus.gatherXpBonus + guildBonus.gatherXpBonus).toFixed(2)),
     doubleGatherChance: setBonus.doubleGatherChance,

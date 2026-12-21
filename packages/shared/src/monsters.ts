@@ -210,7 +210,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'toy_wand', chance: 0.045, luckBoost: 0.08 },
       { templateId: 'slingshot', chance: 0.045, luckBoost: 0.08 },
       { templateId: 'iron_coif', chance: 0.035 },
-      { templateId: 'strider_boots', chance: 0.035 }
+      { templateId: 'strider_boots', chance: 0.035 },
+      { templateId: 'slime_gel_ring', chance: 0.045, luckBoost: 0.1 },
+      { templateId: 'slime_spongy_boots', chance: 0.045, luckBoost: 0.1 }
     ],
     zoneTags: ['meadows']
   },
@@ -280,7 +282,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'slingshot', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'pot_lid_buckler', chance: 0.04, luckBoost: 0.1 },
       { templateId: 'iron_coif', chance: 0.035 },
-      { templateId: 'strider_boots', chance: 0.035 }
+      { templateId: 'strider_boots', chance: 0.035 },
+      { templateId: 'boarhide_vest', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'boar_tusk_amulet', chance: 0.045, luckBoost: 0.12 }
     ],
     zoneTags: ['meadows']
   },
@@ -319,7 +323,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'sparkler_toy_wand', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'oak_slingshot', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'gnarled_oak_branch', chance: 0.04, luckBoost: 0.12 },
-      { templateId: 'briarstalker_grips', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'briarstalker_quiver', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'wolf_fang_gloves', chance: 0.045, luckBoost: 0.14 },
       { templateId: 'apprentice_tome', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.02 }
     ],
@@ -349,6 +354,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.16 },
       { templateId: 'strider_boots', chance: 0.045 },
       { templateId: 'briarstalker_boots', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'wolf_pelt_cloak', chance: 0.048, luckBoost: 0.14 },
+      { templateId: 'wolf_stride_boots', chance: 0.048, luckBoost: 0.14 },
       { templateId: 'hunting_quiver', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'oak_slingshot', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'gnarled_oak_branch', chance: 0.045, luckBoost: 0.12 },
@@ -382,6 +389,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'ironbark_stick', chance: 0.038, luckBoost: 0.16 },
       { templateId: 'pot_lid_buckler', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'briarstalker_hood', chance: 0.04, luckBoost: 0.14 },
+      { templateId: 'cutthroat_bandana', chance: 0.045, luckBoost: 0.16 },
+      { templateId: 'cutthroat_gloves', chance: 0.045, luckBoost: 0.16 },
       { templateId: 'emerald_band', chance: 0.03, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
@@ -412,7 +421,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'gnarled_oak_branch', chance: 0.05, luckBoost: 0.15 },
       { templateId: 'sparkler_toy_wand', chance: 0.04, luckBoost: 0.15 },
       { templateId: 'pot_lid_buckler', chance: 0.045, luckBoost: 0.12 },
-      { templateId: 'briarstalker_tunic', chance: 0.045, luckBoost: 0.15 },
+      { templateId: 'boarhide_bracers', chance: 0.05, luckBoost: 0.14 },
+      { templateId: 'boarhide_vest', chance: 0.045, luckBoost: 0.14 },
+      { templateId: 'briarstalker_jerkin', chance: 0.045, luckBoost: 0.15 },
       { templateId: 'briarstalker_hood', chance: 0.04, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.03 }
     ],
@@ -453,6 +464,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'moonbeam_toy_wand', chance: 0.038, luckBoost: 0.16 },
       { templateId: 'oak_slingshot', chance: 0.04, luckBoost: 0.14 },
       { templateId: 'catacomb_slingshot', chance: 0.038, luckBoost: 0.16 },
+      { templateId: 'cutthroat_signet', chance: 0.046, luckBoost: 0.16 },
+      { templateId: 'cutthroat_gloves', chance: 0.04, luckBoost: 0.16 },
       { templateId: 'hunting_quiver', chance: 0.042, luckBoost: 0.14 },
       { templateId: 'apprentice_tome', chance: 0.042, luckBoost: 0.14 },
       { templateId: 'emerald_band', chance: 0.03, luckBoost: 0.14 },
@@ -520,6 +533,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'iron_runeblade', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'valen_greatsword', chance: 0.045, luckBoost: 0.18 },
       { templateId: 'citadel_broadsword', chance: 0.036, luckBoost: 0.2 },
+      { templateId: 'ashen_warhelm', chance: 0.042, luckBoost: 0.2 },
+      { templateId: 'ashen_warboots', chance: 0.042, luckBoost: 0.2 },
       { templateId: 'vanguard_greaves', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'aegis_kite', chance: 0.035, luckBoost: 0.16 },
       { templateId: 'warden_plate', chance: 0.04, luckBoost: 0.18 },
@@ -552,6 +567,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'scroll_60_armor', chance: 0.08 },
       { templateId: 'citadel_broadsword', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'citadel_breastplate', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'ashen_warplate', chance: 0.044, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'ashen_war_ring', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'citadel_signet', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'vanguard_greaves', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'moonlit_claymore', chance: 0.035, minRarity: 'uncommon', luckBoost: 0.22 },
@@ -639,6 +656,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'valen_greatsword', chance: 0.042, luckBoost: 0.18 },
       { templateId: 'citadel_spellstaff', chance: 0.042, luckBoost: 0.2 },
       { templateId: 'citadel_recurve', chance: 0.042, luckBoost: 0.2 },
+      { templateId: 'emberglass_diadem', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'emberglass_robe', chance: 0.034, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'emberglass_signet', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'citadel_signet', chance: 0.032, luckBoost: 0.2 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
@@ -676,6 +696,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.32 },
       { templateId: 'safe_charm', chance: 0.07 },
       { templateId: 'citadel_breastplate', chance: 0.05, minRarity: 'uncommon', luckBoost: 0.24 },
+      { templateId: 'ashen_warplate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.24 },
+      { templateId: 'ashen_warhelm', chance: 0.044, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'citadel_broadsword', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'citadel_spellstaff', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'citadel_recurve', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
@@ -1327,7 +1349,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.85 },
       { templateId: 'safe_charm', chance: 0.45 },
       { templateId: 'scroll_60_atk', chance: 0.32 },
-      { templateId: 'briarstalker_tunic', chance: 0.22, minRarity: 'rare', luckBoost: 0.5 },
+      { templateId: 'briarstalker_jerkin', chance: 0.22, minRarity: 'rare', luckBoost: 0.5 },
       { templateId: 'valen_greatsword', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
       { templateId: 'frostweave_spire', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
       { templateId: 'windrunner_longbow', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
