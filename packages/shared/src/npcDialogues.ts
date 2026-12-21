@@ -1162,7 +1162,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'lure_done_cast',
           label: "Can't wait to cast my first line!",
           playerLine: "Awesome—thanks, Barnaby! I'm going to try casting at the Rod Pool right now!",
-          npcReaction: "Just keep the rod in your bag or equipped and tap any Rod Pool—and my angling shop is wide open whenever you're ready for nets, fly rods, or spears!"
+          npcReaction: "Just clip the rod onto your Tool Belt (or keep it in your bag) and tap any Rod Pool—and my angling shop is wide open whenever you're ready for nets, fly rods, or spears!"
         },
         {
           id: 'lure_done_tips',

@@ -10107,11 +10107,14 @@ export class GameWorld {
       const pole = getBestAvailableFishingToolForStyle(sp.state, requiredStyle, fishingLvl);
       if (!pole) {
         const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
+        const inProgress = sp.state.quests?.['quest_line_and_lure']?.status === 'in_progress';
         sp.send({
           type: 'toast',
           text: unlocked
-            ? `${spotDef.name} requires a ${toolHint.label} (Fishing Lv.${toolHint.minLevel}+) in your bag! Buy a ${toolHint.exampleTool} from Old Barnaby.`
-            : `Carry a ${toolHint.label} in your bag to fish here! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".`,
+            ? `${spotDef.name} requires a ${toolHint.label} (Fishing Lv.${toolHint.minLevel}+) on your Tool Belt! Buy a ${toolHint.exampleTool} from Old Barnaby.`
+            : inProgress
+              ? `Add a ${toolHint.label} to your Tool Belt to fish here! Finish "Line & Lure" for Old Barnaby to unlock fishing tools.`
+              : `Add a ${toolHint.label} to your Tool Belt to fish here! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".`,
           tone: 'warning'
         });
         return;
@@ -10195,11 +10198,14 @@ export class GameWorld {
       const axe = getBestAvailableTool(sp.state, 'axe', wcLvl);
       if (!axe) {
         const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
+        const inProgress = sp.state.quests?.['quest_woodsmans_edge']?.status === 'in_progress';
         sp.send({
           type: 'toast',
           text: unlocked
-            ? 'Carry a Woodcutting Axe in your bag to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
-            : 'Carry a Woodcutting Axe in your bag! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
+            ? 'Add a Woodcutting Axe to your Tool Belt to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
+            : inProgress
+              ? 'Add a Woodcutting Axe to your Tool Belt to chop trees! Finish "The Woodsman\'s Edge" for Forester Rowan to unlock axes.'
+              : 'Add a Woodcutting Axe to your Tool Belt to chop trees! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
           tone: 'warning'
         });
         return;
@@ -10273,11 +10279,14 @@ export class GameWorld {
       const pick = getBestAvailableTool(sp.state, 'pickaxe', miningLvl);
       if (!pick) {
         const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
+        const inProgress = sp.state.quests?.['quest_pick_and_spark']?.status === 'in_progress';
         sp.send({
           type: 'toast',
           text: unlocked
-            ? 'Carry a Pickaxe in your bag to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
-            : 'Carry a Pickaxe in your bag! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
+            ? 'Add a Pickaxe to your Tool Belt to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
+            : inProgress
+              ? 'Add a Pickaxe to your Tool Belt to mine ore! Finish "Pick & Spark" for Master Miner Torin to unlock pickaxes.'
+              : 'Add a Pickaxe to your Tool Belt to mine ore! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
           tone: 'warning'
         });
         return;

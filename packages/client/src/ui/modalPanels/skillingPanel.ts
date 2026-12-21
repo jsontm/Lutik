@@ -731,7 +731,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         icon: bestPole?.item.templateId ?? 'wooden_fishing_pole',
         color: '#63d2ff',
         skill: player.skills.fishing,
-        subtitle: formatToolStatus(bestPole, 'No Fishing Tool — Belt or carry one in your bag to fish'),
+        subtitle: formatToolStatus(bestPole, 'No Fishing Tool — Add one to your Tool Belt to fish'),
         unlockNote: Object.values(FISHING_SPOT_TIERS)
           .map((s) => `${s.name} (Lv.${s.reqLevel})`)
           .join(' • ')
@@ -742,7 +742,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         icon: bestAxe?.item.templateId ?? 'iron_hatchet',
         color: '#9ae66e',
         skill: player.skills.woodcutting,
-        subtitle: formatToolStatus(bestAxe, 'No Axe — Belt or carry one in your bag to chop timber'),
+        subtitle: formatToolStatus(bestAxe, 'No Axe — Add one to your Tool Belt to chop timber'),
         unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
           .map((t) => `${t.name} (Lv.${t.reqLevel})`)
           .join(' • ')
@@ -762,7 +762,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         icon: bestPick?.item.templateId ?? 'bronze_pickaxe',
         color: '#fb923c',
         skill: player.skills.mining,
-        subtitle: formatToolStatus(bestPick, 'No Pickaxe — Belt or carry one in your bag to mine in Ironpeak Quarry'),
+        subtitle: formatToolStatus(bestPick, 'No Pickaxe — Add one to your Tool Belt to mine in Ironpeak Quarry'),
         unlockNote: Object.values(MINING_ORE_TIERS)
           .map((o) => `${o.name} (Lv.${o.reqLevel})`)
           .join(' • ')
