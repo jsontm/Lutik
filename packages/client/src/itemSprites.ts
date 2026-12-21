@@ -406,32 +406,97 @@ function drawRing24(): HTMLCanvasElement {
 function drawWoodenStick24(tier: 'basic' | 'oak' | 'ironbark' = 'basic'): HTMLCanvasElement {
   const pal =
     tier === 'ironbark'
-      ? { hi: '#8c6d53', mid: '#5a4332', dark: '#36271d', leaf: '#38bdf8', leafHi: '#bae6fd', wrap: '#f59e0b', wrapDark: '#b45309' }
+      ? {
+          hi: '#8f725a',
+          mid: '#5a4332',
+          dark: '#35251a',
+          tip: '#bfa386',
+          wrap: '#b45309',
+          wrapDark: '#78350f'
+        }
       : tier === 'oak'
-        ? { hi: '#c98a42', mid: '#8a5524', dark: '#543213', leaf: '#84cc16', leafHi: '#d9f99d', wrap: '#b45309', wrapDark: '#78350f' }
-        : { hi: '#b8824a', mid: '#7c4f28', dark: '#543318', leaf: '#22c55e', leafHi: '#86efac', wrap: '#d9b37c', wrapDark: '#a67c47' };
+        ? {
+            hi: '#cf9149',
+            mid: '#8a5524',
+            dark: '#522f11',
+            tip: '#e6c696',
+            wrap: '#92400e',
+            wrapDark: '#5c2808'
+          }
+        : {
+            hi: '#be8951',
+            mid: '#7f5129',
+            dark: '#4d2f16',
+            tip: '#e5ca9e',
+            wrap: '#c9a675',
+            wrapDark: '#8f6b3e'
+          };
   const c = makeCanvas(24, 24, (ctx) => {
-    for (let i = 0; i < 13; i++) {
-      const bx = 4 + i;
-      const by = 18 - i;
+    // Organic, slightly crooked fallen wooden stick shaft from bottom-left (4,19) to top-right (19,4)
+    const pts: Array<[number, number]> = [
+      [4, 18],
+      [5, 17],
+      [6, 16],
+      [7, 15],
+      [8, 14],
+      [9, 13],
+      [10, 12],
+      [11, 11],
+      [12, 10],
+      [13, 10],
+      [14, 9],
+      [15, 8],
+      [16, 7],
+      [17, 6],
+      [18, 5],
+      [19, 4]
+    ];
+    for (let i = 0; i < pts.length; i++) {
+      const [bx, by] = pts[i];
+      const thickTip = tier !== 'basic' && i >= 11;
       px(ctx, bx, by, pal.hi, 2, 1);
-      px(ctx, bx + 1, by + 1, pal.mid, 2, 2);
-      px(ctx, bx + 2, by + 2, pal.dark, 1, 1);
+      px(ctx, bx + 1, by + 1, pal.mid, thickTip ? 3 : 2, 2);
+      px(ctx, bx + 2, by + 2, pal.dark, thickTip ? 2 : 1, 1);
     }
-    px(ctx, 11, 11, pal.dark, 2, 2);
-    px(ctx, 13, 6, pal.mid, 2, 3);
-    px(ctx, 12, 5, pal.hi, 2, 2);
-    px(ctx, 17, 4, pal.leaf, 4, 3);
-    px(ctx, 18, 3, pal.leafHi, 2, 2);
-    px(ctx, 10, 3, pal.leaf, 3, 3);
-    px(ctx, 11, 3, pal.leafHi, 2, 1);
+
+    // Raw snapped-wood heartwood ends (both top striking tip and butt end)
+    px(ctx, 19, 4, pal.tip, 2, 1);
+    px(ctx, 20, 5, pal.hi, 1, 1);
+    px(ctx, 4, 19, pal.tip, 1, 1);
+
+    // Bark knots & natural wood grain notches along the shaft
+    px(ctx, 9, 14, pal.dark, 2, 1);
+    px(ctx, 14, 10, pal.dark, 2, 2);
+    px(ctx, 15, 9, pal.hi, 1, 1);
+
+    // Short bare broken wooden side-twig stub (no leaves!)
+    px(ctx, 11, 9, pal.mid, 2, 2);
+    px(ctx, 10, 7, pal.hi, 1, 2);
+    px(ctx, 11, 7, pal.mid, 1, 2);
+    px(ctx, 10, 6, pal.tip, 1, 1);
+
+    // Tier-specific rustic woodworking details
+    if (tier === 'oak') {
+      // Extra gnarled lower branch nub & thickened oak burl
+      px(ctx, 14, 11, pal.mid, 2, 2);
+      px(ctx, 16, 12, pal.dark, 1, 1);
+      px(ctx, 16, 11, pal.tip, 1, 1);
+      px(ctx, 17, 7, pal.dark, 2, 1);
+    } else if (tier === 'ironbark') {
+      // Heavy clubbed ironbark knot + rustic iron bands & rivets around the striking end
+      px(ctx, 16, 5, pal.dark, 2, 2);
+      px(ctx, 15, 7, '#64748b', 3, 2);
+      px(ctx, 15, 7, '#cbd5e1', 2, 1);
+      px(ctx, 17, 8, '#f8fafc', 1, 1);
+      px(ctx, 17, 5, '#64748b', 3, 2);
+      px(ctx, 18, 5, '#e2e8f0', 1, 1);
+    }
+
+    // Simple rustic cord / leather wrap near the handle
     px(ctx, 5, 17, pal.wrap, 3, 2);
-    px(ctx, 4, 18, pal.wrapDark, 2, 2);
-    if (tier === 'ironbark') {
-      // Iron nail bands around clubbed tip
-      px(ctx, 15, 7, '#cbd5e1', 3, 2);
-      px(ctx, 16, 7, '#ffffff', 1, 1);
-    }
+    px(ctx, 6, 18, pal.wrapDark, 2, 1);
+    px(ctx, 7, 15, pal.wrap, 2, 2);
+    px(ctx, 8, 16, pal.wrapDark, 1, 1);
   });
   return applyPixelOutline(c, '#1c150f');
 }
