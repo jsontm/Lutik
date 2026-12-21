@@ -5504,7 +5504,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
       <div class="talents-banner">
         <div>
           <div class="talents-banner-title">Available Stat Points: <strong style="color:var(--gold-bright)">${unspentAp}</strong></div>
-          <div class="talents-banner-sub">Combat Lv.${prog.combatLevel}/${prog.maxCombatLevel} • <span style="color:${prog.era.color}; font-weight:700;">Era ${prog.era.era} (${esc(prog.era.name)})</span> • Total Skill Lv.${prog.totalLevel}/${prog.maxTotalLevel} • +5 Stat Pts / Lv</div>
+          <div class="talents-prog-line">Combat Lv.${prog.combatLevel}/${prog.maxCombatLevel} • <span style="color:${prog.era.color}; font-weight:700;">Era ${prog.era.era} (${esc(prog.era.name)})</span> • Total Skill Lv.${prog.totalLevel}/${prog.maxTotalLevel}</div>
         </div>
         <div class="talents-banner-actions">
           <button type="button" class="btn-primary btn-xs" id="btn-auto-ap" ${unspentAp <= 0 ? 'disabled' : ''}>Auto-Assign (${unspentAp})</button>
@@ -5568,6 +5568,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
           }
         </div>
 
+        <div class="gear-source-caption">Best-in-Slot Sources for Lv.${focusTier.reqLevel} · ${esc(focusTier.name)}</div>
         <div class="gear-source-grid">${sourcePillarsHtml}</div>
         ${allTiersHtml}
       </div>
