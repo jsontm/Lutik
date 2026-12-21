@@ -4724,44 +4724,84 @@ function drawWeapon(
 
   if (!weapon) return;
 
-  // === BEGINNER STICKS ===
+  // === BEGINNER STICKS (Natural bare wooden sticks — no leaves/orbs so they never resemble wands) ===
   if (weapon === 'wooden_stick' || weapon === 'gnarled_oak_branch' || weapon === 'ironbark_stick') {
     const pal =
       weapon === 'ironbark_stick'
-        ? { mid: '#634a37', hi: '#9c7b5e', dark: '#3d2c20', leaf: '#38bdf8', leafHi: '#e0f2fe', wrap: '#f59e0b' }
+        ? { mid: '#5c4433', hi: '#94755b', dark: '#36261b', tip: '#bfa386', wrap: '#b45309' }
         : weapon === 'gnarled_oak_branch'
-          ? { mid: '#8f5a27', hi: '#d4944a', dark: '#543214', leaf: '#84cc16', leafHi: '#ecfccb', wrap: '#b45309' }
-          : { mid: '#80532c', hi: '#c28b52', dark: '#4d3017', leaf: '#22c55e', leafHi: '#bbf7d0', wrap: '#d9b37c' };
+          ? { mid: '#8c5725', hi: '#cf9048', dark: '#522f11', tip: '#e6c696', wrap: '#92400e' }
+          : { mid: '#80532c', hi: '#c28b52', dark: '#4d3017', tip: '#e5ca9e', wrap: '#c9a675' };
 
     const rad = (pm.weaponAngleDeg * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
     const perpX = -sin;
     const perpY = cos;
-    const len = 15;
+    const len = weapon === 'wooden_stick' ? 16 : 17;
+
+    // Subtle natural crook mid-shaft + bare broken side-twig stub (strictly wood tones)
+    const p0x = hx - cos * 3;
+    const p0y = hy - sin * 3;
+    const midDist = len * 0.56;
+    const bend = weapon === 'gnarled_oak_branch' ? 1.25 : 0.85;
+    const pmx = hx + cos * midDist + perpX * bend;
+    const pmy = hy + sin * midDist + perpY * bend;
+    const p1x = hx + cos * len - perpX * 0.45;
+    const p1y = hy + sin * len - perpY * 0.45;
+
+    // Short snapped wooden side-twig jutting outward near middle of stick
+    const stubDirX = cos * 0.62 + perpX * 0.78;
+    const stubDirY = sin * 0.62 + perpY * 0.78;
+    const stubLen = weapon === 'gnarled_oak_branch' ? 3.8 : 3.0;
+    const stx = pmx + stubDirX * stubLen;
+    const sty = pmy + stubDirY * stubLen;
+
+    // Crisp 1px outline around full crooked stick (2-3px chunky wood silhouette) + bare twig stub
     for (const [ox, oy] of [
       [-1, 0],
       [1, 0],
       [0, -1],
       [0, 1]
     ]) {
-      pxLine(ctx, hx - cos * 3 + ox, hy - sin * 3 + oy, hx + cos * len + ox, hy + sin * len + oy, outline);
+      pxLine(ctx, p0x + ox, p0y + oy, pmx + ox, pmy + oy, outline);
+      pxLine(ctx, pmx + ox, pmy + oy, p1x + ox, p1y + oy, outline);
+      pxLine(ctx, p0x + perpX * 0.9 + ox, p0y + perpY * 0.9 + oy, pmx + perpX * 0.9 + ox, pmy + perpY * 0.9 + oy, outline);
+      pxLine(ctx, pmx + perpX * 0.9 + ox, pmy + perpY * 0.9 + oy, p1x + perpX * 0.9 + ox, p1y + perpY * 0.9 + oy, outline);
+      pxLine(ctx, pmx + ox, pmy + oy, stx + ox, sty + oy, outline);
     }
-    pxLine(ctx, hx - cos * 3, hy - sin * 3, hx + cos * len, hy + sin * len, pal.mid);
-    pxLine(
-      ctx,
-      hx - cos * 2 - perpX * 0.8,
-      hy - sin * 2 - perpY * 0.8,
-      hx + cos * (len - 1) - perpX * 0.8,
-      hy + sin * (len - 1) - perpY * 0.8,
-      pal.hi
-    );
-    px(ctx, Math.round(hx - cos), Math.round(hy - sin), pal.wrap, 2, 2);
-    // Crisp leaf cluster near branch tip!
-    const lx = Math.round(hx + cos * (len - 2));
-    const ly = Math.round(hy + sin * (len - 2));
-    px(ctx, lx - 1, ly - 2, pal.leaf, 4, 3);
-    px(ctx, lx, ly - 2, pal.leafHi, 2, 1);
+
+    // Bark shadow underside, midtone core, and sunlit highlight ridge
+    pxLine(ctx, p0x + perpX * 0.9, p0y + perpY * 0.9, pmx + perpX * 0.9, pmy + perpY * 0.9, pal.dark);
+    pxLine(ctx, pmx + perpX * 0.9, pmy + perpY * 0.9, p1x + perpX * 0.9, p1y + perpY * 0.9, pal.dark);
+    pxLine(ctx, p0x, p0y, pmx, pmy, pal.mid);
+    pxLine(ctx, pmx, pmy, p1x, p1y, pal.mid);
+    pxLine(ctx, p0x - perpX * 0.75, p0y - perpY * 0.75, pmx - perpX * 0.75, pmy - perpY * 0.75, pal.hi);
+    pxLine(ctx, pmx - perpX * 0.75, pmy - perpY * 0.75, p1x - perpX * 0.75, p1y - perpY * 0.75, pal.hi);
+
+    // Bare wooden side-twig stub + pale snapped heartwood tip
+    pxLine(ctx, pmx, pmy, stx, sty, pal.mid);
+    px(ctx, Math.round(stx), Math.round(sty), pal.tip, 1, 1);
+
+    // Natural dark bark knot speck & pale snapped-wood end tip (no leaves!)
+    px(ctx, Math.round(hx + cos * (len * 0.34)), Math.round(hy + sin * (len * 0.34)), pal.dark, 1, 1);
+    px(ctx, Math.round(p1x), Math.round(p1y), pal.tip, 2, 1);
+
+    // Handle twine / leather grip wrap
+    px(ctx, Math.round(hx - cos * 0.6), Math.round(hy - sin * 0.6), pal.wrap, 2, 2);
+
+    // Tier details: oak burl on gnarled_oak_branch; hammered iron band on ironbark_stick
+    if (weapon === 'gnarled_oak_branch') {
+      const bx = Math.round(hx + cos * (len * 0.76) - perpX * 1.1);
+      const by = Math.round(hy + sin * (len * 0.76) - perpY * 1.1);
+      px(ctx, bx, by, pal.dark, 2, 2);
+      px(ctx, bx, by, pal.mid, 1, 1);
+    } else if (weapon === 'ironbark_stick') {
+      const ix = Math.round(hx + cos * (len * 0.78));
+      const iy = Math.round(hy + sin * (len * 0.78));
+      px(ctx, ix - 1, iy - 1, '#64748b', 3, 2);
+      px(ctx, ix, iy - 1, '#e2e8f0', 1, 1);
+    }
     return;
   }
 
@@ -5925,22 +5965,45 @@ function drawSheathedBackWeapon(
     return;
   }
 
-  // === BEGINNER STICKS ===
+  // === BEGINNER STICKS (Bare rustic wooden sticks strapped across back — no leaves or wand-like glint) ===
   if (weapon === 'wooden_stick' || weapon === 'gnarled_oak_branch' || weapon === 'ironbark_stick') {
     const pal =
       weapon === 'ironbark_stick'
-        ? { mid: '#634a37', hi: '#9c7b5e', leaf: '#38bdf8', leafHi: '#e0f2fe' }
+        ? { mid: '#5c4433', hi: '#94755b', dark: '#36261b', tip: '#bfa386' }
         : weapon === 'gnarled_oak_branch'
-          ? { mid: '#8f5a27', hi: '#d4944a', leaf: '#84cc16', leafHi: '#ecfccb' }
-          : { mid: '#80532c', hi: '#c28b52', leaf: '#22c55e', leafHi: '#bbf7d0' };
+          ? { mid: '#8c5725', hi: '#cf9048', dark: '#522f11', tip: '#e6c696' }
+          : { mid: '#80532c', hi: '#c28b52', dark: '#4d3017', tip: '#e5ca9e' };
+    const bend = weapon === 'gnarled_oak_branch' ? 1.2 : 0.85;
+    const midBx = (topX + botX) * 0.5 + perpX * bend;
+    const midBy = (topY + botY) * 0.5 + perpY * bend;
+    // Short bare wooden side-twig near upper third
+    const stubBaseX = topX + (midBx - topX) * 0.65;
+    const stubBaseY = topY + (midBy - topY) * 0.65;
+    const stubTipX = stubBaseX - ux * 1.6 + perpX * 2.6;
+    const stubTipY = stubBaseY - uy * 1.6 + perpY * 2.6;
+
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-      pxLine(ctx, topX + ox, topY + oy, botX + ox, botY + oy, outline);
+      pxLine(ctx, topX + ox, topY + oy, midBx + ox, midBy + oy, outline);
+      pxLine(ctx, midBx + ox, midBy + oy, botX + ox, botY + oy, outline);
+      pxLine(ctx, topX + perpX * 0.85 + ox, topY + perpY * 0.85 + oy, midBx + perpX * 0.85 + ox, midBy + perpY * 0.85 + oy, outline);
+      pxLine(ctx, midBx + perpX * 0.85 + ox, midBy + perpY * 0.85 + oy, botX + perpX * 0.85 + ox, botY + perpY * 0.85 + oy, outline);
+      pxLine(ctx, stubBaseX + ox, stubBaseY + oy, stubTipX + ox, stubTipY + oy, outline);
     }
-    pxLine(ctx, topX, topY, botX, botY, pal.mid);
-    pxLine(ctx, topX - perpX, topY - perpY, botX - perpX, botY - perpY, pal.hi);
-    px(ctx, Math.round(topX) - 2, Math.round(topY) - 2, pal.leaf, 4, 3);
-    px(ctx, Math.round(topX) - 1, Math.round(topY) - 2, pal.leafHi, 2, 1);
-    drawHiltGlint(topX, topY);
+    pxLine(ctx, topX + perpX * 0.85, topY + perpY * 0.85, midBx + perpX * 0.85, midBy + perpY * 0.85, pal.dark);
+    pxLine(ctx, midBx + perpX * 0.85, midBy + perpY * 0.85, botX + perpX * 0.85, botY + perpY * 0.85, pal.dark);
+    pxLine(ctx, topX, topY, midBx, midBy, pal.mid);
+    pxLine(ctx, midBx, midBy, botX, botY, pal.mid);
+    pxLine(ctx, topX - perpX * 0.75, topY - perpY * 0.75, midBx - perpX * 0.75, midBy - perpY * 0.75, pal.hi);
+    pxLine(ctx, midBx - perpX * 0.75, midBy - perpY * 0.75, botX - perpX * 0.75, botY - perpY * 0.75, pal.hi);
+    pxLine(ctx, stubBaseX, stubBaseY, stubTipX, stubTipY, pal.mid);
+    px(ctx, Math.round(stubTipX), Math.round(stubTipY), pal.tip, 1, 1);
+    px(ctx, Math.round(topX), Math.round(topY), pal.tip, 2, 1);
+    if (weapon === 'ironbark_stick') {
+      const bandX = Math.round(topX + ux * 2.5);
+      const bandY = Math.round(topY + uy * 2.5);
+      px(ctx, bandX - 1, bandY - 1, '#64748b', 3, 2);
+      px(ctx, bandX, bandY - 1, '#e2e8f0', 1, 1);
+    }
     return;
   }
 
