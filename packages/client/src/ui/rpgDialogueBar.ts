@@ -343,9 +343,19 @@ export class RpgDialogueBar {
               .join('')}
           </div>`;
       } else {
+        let endHint = 'Tap to finish ▸';
+        if (this.pendingAfterBeats.kind === 'execute_choice') {
+          if (this.pendingAfterBeats.choice?.action === 'accept_quest') {
+            endHint = 'Tap to accept quest ▸';
+          } else if (this.pendingAfterBeats.choice?.action === 'advance_quest') {
+            endHint = 'Tap to complete step ▸';
+          }
+        } else if (this.pendingAfterBeats.kind === 'auto_service') {
+          endHint = 'Tap to open ▸';
+        }
         footerHtml = `
           <div class="rpg-dlg-continue-row">
-            <span class="rpg-dlg-hint">${typingDone ? (this.beatIdx >= this.beats.length - 1 ? 'Tap to finish ▸' : 'Tap to continue ▸') : 'Tap to reveal…'}</span>
+            <span class="rpg-dlg-hint">${typingDone ? (this.beatIdx >= this.beats.length - 1 ? endHint : 'Tap to continue ▸') : 'Tap to reveal…'}</span>
           </div>`;
       }
     } else {

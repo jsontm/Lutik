@@ -1,9 +1,10 @@
 import { ITEM_TEMPLATES } from './items.js';
 import {
+  buildQuestAcceptConversation,
+  buildQuestProgressConversation,
+  buildQuestStageConversation,
   getNpcCasualChatBeats,
-  getNpcFirstMeetingBeats,
-  getQuestAcceptConversation,
-  getQuestStageConversation
+  getNpcFirstMeetingBeats
 } from './npcDialogues.js';
 import type {
   ClassId,
@@ -2842,7 +2843,7 @@ export function buildNpcDialogue(
         action: 'advance_quest',
         questId: quest.id,
         tone: 'turnin',
-        conversation: getQuestStageConversation(heroIdentity, quest.id, stage.id)
+        conversation: buildQuestStageConversation(heroIdentity, quest, stage, rec.stage >= quest.stages.length - 1)
       });
     } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
@@ -2860,7 +2861,9 @@ export function buildNpcDialogue(
         tone: 'turnin',
         disabled: !ready,
         hint: ready ? undefined : obj.missingHint,
-        conversation: ready ? getQuestStageConversation(heroIdentity, quest.id, stage.id) : undefined
+        conversation: ready
+          ? buildQuestStageConversation(heroIdentity, quest, stage, rec.stage >= quest.stages.length - 1)
+          : undefined
       });
     }
   }
@@ -2886,25 +2889,39 @@ export function buildNpcDialogue(
       tone: 'quest',
       disabled: false,
       hint: `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}`,
-      conversation: getQuestAcceptConversation(heroIdentity, quest.id)
+      conversation: buildQuestAcceptConversation(heroIdentity, quest)
     });
   }
 
-  // 3. Reminder if this NPC started an active quest that is currently on an earlier/field stage
-  if (choices.length === 0) {
-    for (const quest of QUEST_LIST) {
-      const rec = getQuestProgress(player, quest.id);
-      if (rec.status === 'in_progress' && doesQuestNpcMatch(player, quest.startNpcId, npc.id)) {
-        const stage = quest.stages[rec.stage];
-        if (stage) {
-          questBadge = `${quest.storyLine === 'main' ? 'Main Story' : 'In Progress'} • ${quest.name}`;
-          const counts = getStageProgressCounts(player, quest, rec.stage);
-          const progressSuffix = counts ? ` (${counts.current}/${counts.target})` : '';
-          greeting = `How goes "${quest.name}"? Current objective: ${stage.objectiveLabel}${progressSuffix}.`;
-          break;
-        }
-      }
+  // 3. In-progress quest check-in conversation for quests started by this NPC on field/gather/kill stages
+  for (const quest of QUEST_LIST) {
+    const rec = getQuestProgress(player, quest.id);
+    if (rec.status !== 'in_progress' || !doesQuestNpcMatch(player, quest.startNpcId, npc.id)) continue;
+    const stage = quest.stages[rec.stage];
+    if (!stage) continue;
+    const obj = stage.objective;
+    // Skip if already listed as a ready turn-in/talk button for this same NPC
+    if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npc.id)) continue;
+    if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
+      const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
+      if (owned >= obj.count) continue;
     }
+
+    const counts = getStageProgressCounts(player, quest, rec.stage);
+    const progressSuffix = counts ? ` (${counts.current}/${counts.target})` : '';
+    if (!questBadge) {
+      questBadge = `${quest.storyLine === 'main' ? 'Main Story' : 'In Progress'} • ${quest.name}`;
+      greeting = `How goes "${quest.name}"? Current objective: ${stage.objectiveLabel}${progressSuffix}.`;
+    }
+    choices.push({
+      id: `prog_${quest.id}`,
+      label: `Ask about ${quest.name}`,
+      action: 'chat',
+      questId: quest.id,
+      tone: 'secondary',
+      hint: `${stage.objectiveLabel}${progressSuffix}`,
+      conversation: buildQuestProgressConversation(heroIdentity, quest, stage, progressSuffix)
+    });
   }
 
   // Only intercept with dialogue modal when this NPC has a quest interaction (new quest, turn-in, or active reminder)

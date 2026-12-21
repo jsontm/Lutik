@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildNpcDialogue,
+  buildQuestAcceptConversation,
+  buildQuestStageConversation,
   buildServiceFirstMeetingDialogue,
   createNewPlayer,
   GameWorld,
@@ -9,6 +11,7 @@ import {
   OVERWORLD_BLUEPRINTS,
   INTERIOR_BLUEPRINTS,
   QUEST_CONVERSATION_SCRIPTS,
+  QUEST_LIST,
   type ServerMessage
 } from '@lutik/shared';
 
@@ -109,5 +112,67 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     const cedricIntro = buildServiceFirstMeetingDialogue(player, cedric);
     expect(cedricIntro?.isFirstMeeting).toBe(true);
     expect(cedricIntro?.introBeats?.[0].text).toContain('Vaultkeeper Cedric');
+  });
+
+  it('guarantees rich two-sided dialogue when starting, working through, advancing, and completing ALL 30 quests (including Line & Lure)', () => {
+    const hero = createNewPlayer('Pooh', 'knight', { startOnTutorial: true, skipTutorial: true });
+    hero.metNpcIds = ['npc_angler', 'npc_merchant'];
+
+    // 1. Line & Lure at Old Barnaby: Start Quest MUST carry interactive two-sided dialogue explaining what is needed!
+    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
+    const barnabyDlg = buildNpcDialogue(hero, barnaby);
+    expect(barnabyDlg).not.toBeNull();
+    const startLure = barnabyDlg!.choices.find((c) => c.action === 'accept_quest' && c.questId === 'quest_line_and_lure');
+    expect(startLure).toBeDefined();
+    expect(startLure!.conversation?.length).toBeGreaterThanOrEqual(1);
+    expect(startLure!.conversation![0].text).toContain('Pooh');
+    expect(startLure!.conversation![0].text).toContain('Emerald Slimes');
+    expect(startLure!.conversation![0].replies?.length).toBeGreaterThanOrEqual(2);
+
+    // 2. While working through Line & Lure (stage 0: 1/2 slimes), Barnaby offers an interactive mid-quest check-in conversation!
+    hero.quests = hero.quests ?? {};
+    hero.quests.quest_line_and_lure = { status: 'in_progress', stage: 0, counters: { slimes: 1 } };
+    const progressDlg = buildNpcDialogue(hero, barnaby);
+    const askLure = progressDlg!.choices.find((c) => c.action === 'chat' && c.id === 'prog_quest_line_and_lure');
+    expect(askLure).toBeDefined();
+    expect(askLure!.conversation?.some((b) => b.speaker === 'player')).toBe(true);
+    expect(askLure!.conversation?.some((b) => b.speaker === 'npc' && b.text.includes('1/2'))).toBe(true);
+
+    // 3. Stage 1 (Bram waxed twine) & Stage 2 (Barnaby final turn-in) both have full 2-sided exchanges!
+    hero.quests.quest_line_and_lure = { status: 'in_progress', stage: 1, counters: {} };
+    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
+    const bramLure = buildNpcDialogue(hero, bram)!.choices.find(
+      (c) => c.action === 'advance_quest' && c.questId === 'quest_line_and_lure'
+    );
+    expect(bramLure?.conversation?.some((b) => b.speaker === 'player')).toBe(true);
+    expect(bramLure?.conversation?.some((b) => b.speaker === 'npc')).toBe(true);
+
+    hero.quests.quest_line_and_lure = { status: 'in_progress', stage: 2, counters: {} };
+    const turnInLure = buildNpcDialogue(hero, barnaby)!.choices.find(
+      (c) => c.action === 'advance_quest' && c.questId === 'quest_line_and_lure'
+    );
+    expect(turnInLure?.conversation?.some((b) => b.speaker === 'player')).toBe(true);
+    expect(turnInLure?.conversation?.some((b) => b.speaker === 'npc' && (b.replies?.length ?? 0) >= 2)).toBe(true);
+
+    // 4. Exhaustive guarantee across ALL 30 quests in QUEST_LIST: ZERO silent quest accepts or silent turn-ins!
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(30);
+    for (const quest of QUEST_LIST) {
+      const acceptBeats = buildQuestAcceptConversation(hero, quest);
+      expect(acceptBeats.length, `Missing accept dialogue for ${quest.id}`).toBeGreaterThanOrEqual(1);
+      expect(acceptBeats[0].replies?.length ?? 0, `Missing player reply on accept for ${quest.id}`).toBeGreaterThanOrEqual(1);
+
+      for (let i = 0; i < quest.stages.length; i++) {
+        const stage = quest.stages[i];
+        if (stage.objective.kind === 'talk_npc' || stage.objective.kind === 'deliver_item') {
+          const isFinal = i >= quest.stages.length - 1;
+          const stageBeats = buildQuestStageConversation(hero, quest, stage, isFinal);
+          expect(stageBeats.length, `Missing stage dialogue for ${quest.id}:${stage.id}`).toBeGreaterThanOrEqual(1);
+          const hasHeroVoice = stageBeats.some((b) => b.speaker === 'player' || (b.replies?.length ?? 0) > 0);
+          const hasNpcVoice = stageBeats.some((b) => b.speaker === 'npc');
+          expect(hasHeroVoice, `Missing hero voice/replies for ${quest.id}:${stage.id}`).toBe(true);
+          expect(hasNpcVoice, `Missing NPC line for ${quest.id}:${stage.id}`).toBe(true);
+        }
+      }
+    }
   });
 });
