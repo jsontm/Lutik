@@ -79,7 +79,12 @@ import {
   resolveSmithingSpectacle,
   type SmithingSpectacleFrame
 } from './smithingSpectacle';
-import { getFishingToolPalette, getFishSpeciesProfile, type FishingVisualSnapshot } from './fishingAnimation';
+import {
+  getFishingToolPalette,
+  getFishSpeciesProfile,
+  shouldShowFishingSpotLabel,
+  type FishingVisualSnapshot
+} from './fishingAnimation';
 import {
   buildZoneWaterFishEcosystem,
   drawWaterFishEcosystem,
@@ -923,6 +928,7 @@ export class WorldRenderer {
   private hasRenderTransform = false;
   private onFrameRendered: (() => void) | null = null;
   private selfFishingVisual: FishingVisualSnapshot | null = null;
+  private selfFishingSessionActive = false;
   private activeDialogueSpeaker: { npcId: string; speaker: 'npc' | 'player' } | null = null;
   private waterFishEco: WaterFishEcosystem | null = null;
   private lastFishEcoStepMs = 0;
@@ -931,8 +937,12 @@ export class WorldRenderer {
   private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
   private nodeTrackingZoneId = '';
 
-  public setFishingVisualState(snapshot: FishingVisualSnapshot | null): void {
+  public setFishingVisualState(
+    snapshot: FishingVisualSnapshot | null,
+    sessionActive = snapshot !== null
+  ): void {
     this.selfFishingVisual = snapshot;
+    this.selfFishingSessionActive = sessionActive;
   }
 
   public setActiveDialogueSpeaker(speaker: { npcId: string; speaker: 'npc' | 'player' } | null): void {
@@ -3929,6 +3939,11 @@ export class WorldRenderer {
       this.snapshot.miniEvent?.state === 'active' && this.snapshot.miniEvent.zoneId === this.snapshot.zoneId
         ? this.snapshot.miniEvent
         : null;
+    const showFishingSpotLabels = shouldShowFishingSpotLabel({
+      selfActiveSkill: this.self?.activeSkill ?? null,
+      hasSelfFishingVisual: this.selfFishingVisual !== null,
+      selfFishingSessionActive: this.selfFishingSessionActive
+    });
     for (const node of this.snapshot.resourceNodes ?? []) {
       if (node.x < minTileX - 2 || node.x > maxTileX + 2 || node.y < minTileY - 2 || node.y > maxTileY + 2) {
         continue;
@@ -3995,9 +4010,11 @@ export class WorldRenderer {
             ctx.restore();
           }
         });
-        labelDraws.push(() => {
-          this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 2, tierColor, getPixelIconCanvas('node_fish'));
-        });
+        if (showFishingSpotLabels) {
+          labelDraws.push(() => {
+            this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 2, tierColor, getPixelIconCanvas('node_fish'));
+          });
+        }
       } else if (node.kind === 'campfire') {
         const stationTier = getCookingStationTier(node.id, node.tierId);
         const isIndoor = isIndoorCookingStation(node.id, node.tierId);

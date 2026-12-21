@@ -71,7 +71,9 @@ export class SkillingMiniGameController {
   private woodcutDrawTimer: ReturnType<typeof setTimeout> | null = null;
   private rafId: number | null = null;
   private lastFrameMs = 0;
-  private onFishingVisualChange: ((snapshot: FishingVisualSnapshot | null) => void) | null = null;
+  private onFishingVisualChange:
+    | ((snapshot: FishingVisualSnapshot | null, sessionActive: boolean) => void)
+    | null = null;
 
   // Ultra-slim continuous auto-fishing pill DOM refs (NO big mini-game popup!)
   private readonly fishPill: HTMLElement | null;
@@ -107,12 +109,14 @@ export class SkillingMiniGameController {
     this.wireEvents();
   }
 
-  setFishingVisualListener(cb: ((snapshot: FishingVisualSnapshot | null) => void) | null): void {
+  setFishingVisualListener(
+    cb: ((snapshot: FishingVisualSnapshot | null, sessionActive: boolean) => void) | null
+  ): void {
     this.onFishingVisualChange = cb;
   }
 
   private emitFishingVisual(snapshot: FishingVisualSnapshot | null): void {
-    this.onFishingVisualChange?.(snapshot);
+    this.onFishingVisualChange?.(snapshot, this.fishing !== null);
   }
 
   private wireEvents(): void {

@@ -837,3 +837,21 @@ export function getFishingIntroStatusText(
       return 'Waiting for a bite...';
   }
 }
+
+/**
+ * Hides world fishing-spot nameplates while the local hero is actively fishing
+ * (including the brief recast pause between auto-catches) so the cast, bobber,
+ * net/spear/harpoon splash, and catch animations read completely unobstructed.
+ */
+export function shouldShowFishingSpotLabel(opts: {
+  selfActiveSkill?: string | null;
+  hasSelfFishingVisual?: boolean;
+  selfFishingSessionActive?: boolean;
+}): boolean {
+  return !(
+    opts.selfActiveSkill === 'fishing' ||
+    Boolean(opts.hasSelfFishingVisual) ||
+    Boolean(opts.selfFishingSessionActive)
+  );
+}
+

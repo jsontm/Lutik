@@ -238,7 +238,9 @@ const lobbyMinimapPresetBtns = Array.from(
 const gameScreen = document.getElementById('game-screen')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
-skillingUi.setFishingVisualListener((snap) => renderer.setFishingVisualState(snap));
+skillingUi.setFishingVisualListener((snap, sessionActive) =>
+  renderer.setFishingVisualState(snap, sessionActive)
+);
 
 const rpgDialogueOverlay = document.getElementById('rpg-dialogue-overlay')!;
 let pendingFirstMeetingServiceNpc: NpcState | null = null;
