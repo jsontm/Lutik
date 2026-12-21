@@ -10274,6 +10274,48 @@ if (btnCombatFeel && combatFeelPopover) {
   });
 }
 
+// Prevent iOS Safari / PWA rubber-band scrolling or viewport sliding when dragging combat buttons or near the bottom edge
+if (typeof window !== 'undefined' && gameScreen) {
+  const isInsideScrollableGamePanel = (startNode: EventTarget | null): boolean => {
+    let el = startNode instanceof HTMLElement ? startNode : null;
+    while (el && el !== gameScreen) {
+      const tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) {
+        const style = window.getComputedStyle(el);
+        const oy = style.overflowY;
+        const ox = style.overflowX;
+        if (oy === 'auto' || oy === 'scroll' || ox === 'auto' || ox === 'scroll') {
+          return true;
+        }
+      }
+      el = el.parentElement;
+    }
+    return false;
+  };
+
+  gameScreen.addEventListener(
+    'touchmove',
+    (ev) => {
+      if (gameScreen.hidden) return;
+      if (isInsideScrollableGamePanel(ev.target)) return;
+      ev.preventDefault();
+    },
+    { passive: false }
+  );
+
+  const snapViewportBackIfDrifted = () => {
+    if (gameScreen.hidden) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+    if (window.scrollY !== 0 || window.scrollX !== 0) {
+      window.scrollTo(0, 0);
+    }
+  };
+  window.addEventListener('scroll', snapViewportBackIfDrifted, { passive: true });
+  window.visualViewport?.addEventListener('scroll', snapViewportBackIfDrifted, { passive: true });
+}
+
 // Register lightweight offline app-shell Service Worker in production PWA builds (skip in playtest sandbox so phone updates appear immediately)
 if (import.meta.env.PROD && !IS_LOCAL_PLAYTEST_MODE && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

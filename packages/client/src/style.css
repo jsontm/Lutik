@@ -48,11 +48,13 @@ body,
   height: 100%;
   height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg-obsidian);
   color: var(--ink-ivory);
   font-family: var(--font-ui);
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 button,
@@ -407,6 +409,8 @@ button {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
   background: #0d0b09;
 }
 
@@ -1430,9 +1434,10 @@ button {
 
 .combat-cluster button {
   pointer-events: auto;
-  touch-action: manipulation;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* Crimson Red Brawl Stars Basic Attack Orb & Analog Aim Stick (Tighter Fan lower-right anchor) */
@@ -2894,6 +2899,8 @@ button {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
   background:
@@ -4756,7 +4763,12 @@ button {
     padding: 8px 12px;
   }
 
-  /* Ergonomic landscape mobile thumb arc with dedicated right-side Movement Slots (parent .hud-bottom ALREADY applies --safe-right & --safe-bottom!) */
+  /* Lift entire combat cluster cleanly above iOS Home Indicator swipe zone while preserving exact button spacing */
+  .hud-bottom {
+    bottom: max(26px, calc(var(--safe-bottom) + 18px));
+  }
+
+  /* Ergonomic landscape mobile thumb arc with dedicated right-side Movement Slots */
   .auto-attack-btn {
     right: 68px;
     bottom: 15px;
@@ -4902,11 +4914,11 @@ button {
   }
 
   .side-flask-btn.flask-hp {
-    bottom: 148px;
+    bottom: 134px;
   }
 
   .side-flask-btn.flask-mp {
-    bottom: 198px;
+    bottom: 180px;
   }
 
   .context-pills-stack {
@@ -4923,7 +4935,7 @@ button {
 
   .joystick-hint {
     left: calc(54px + var(--safe-left));
-    bottom: calc(40px + var(--safe-bottom));
+    bottom: max(52px, calc(var(--safe-bottom) + 46px));
     width: 58px;
     height: 58px;
   }
@@ -12306,17 +12318,18 @@ button {
   image-rendering: pixelated;
 }
 
-/* Responsive Persistent Chat Box Positioning (clear of left joystick & right combat fan) */
+/* Responsive Persistent Chat Box Positioning (clear of left joystick, iOS Home Bar & right combat fan) */
 @media (max-height: 500px) {
   .hud-chat-box {
     left: calc(134px + var(--safe-left));
-    bottom: calc(8px + var(--safe-bottom));
+    bottom: max(22px, calc(var(--safe-bottom) + 14px));
     width: min(272px, calc(100vw - 420px));
   }
 
   .hud-chat-box.is-collapsed {
     width: auto;
     min-width: 98px;
+    touch-action: none;
   }
 
   .hud-chat-messages {
@@ -19704,6 +19717,8 @@ button.clog-tile.is-selected {
   gap: 5px;
   max-height: 82px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding-right: 2px;
 }
 
@@ -19754,7 +19769,7 @@ button.clog-tile.is-selected {
 
 @media (max-width: 900px), (max-height: 500px) {
   .rpg-dialogue-overlay {
-    padding: 0 calc(8px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(8px + var(--safe-left));
+    padding: 0 calc(8px + var(--safe-right)) max(18px, calc(var(--safe-bottom) + 12px)) calc(8px + var(--safe-left));
   }
 
   .rpg-dlg-card {
