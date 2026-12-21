@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeFixedMinimapBox,
   computeMinimapScale,
   computeOffscreenCompassPointer,
   computeXpGainDelta,
@@ -156,6 +157,28 @@ describe('Responsive iPad & Touch Tablet Layout Detection', () => {
     const desktopStarfall = computeMinimapScale(1280, 800, 28, 20, 1.0);
     expect(phonePortraitStarfall).toBeLessThan(3.0);
     expect(phonePortraitStarfall).toBeLessThan(desktopStarfall);
+  });
+
+  it('keeps the fixed-size player-centered radar minimap identical across every zone size and clear of mobile flasks', () => {
+    const phoneLandscape = computeFixedMinimapBox(844, 390, 1.0);
+    // Identical size regardless of zone dimensions (interior, Mirrorlake, Valenhold, or huge Lv.200 region)
+    expect(phoneLandscape.width).toBe(124);
+    expect(phoneLandscape.height).toBe(84);
+    expect(phoneLandscape.tilePx).toBeGreaterThanOrEqual(3.5);
+    // Stays comfortably above mobile landscape MP flask (header 13 + frame 6 + y0 8 = 27 + 84 = 111 < 148)
+    expect(phoneLandscape.height + 27).toBeLessThan(140);
+
+    // Scales cleanly with user preset S (0.75) vs L (1.35), while staying clamped safely
+    const small = computeFixedMinimapBox(844, 390, 0.75);
+    const large = computeFixedMinimapBox(844, 390, 1.35);
+    expect(small.width).toBeLessThan(phoneLandscape.width);
+    expect(large.width).toBeGreaterThan(phoneLandscape.width);
+    expect(large.height).toBeLessThanOrEqual(Math.round(390 * 0.28));
+
+    // Desktop/tablet gets a crisper larger fixed radar box than phone landscape
+    const desktop = computeFixedMinimapBox(1280, 800, 1.0);
+    expect(desktop.width).toBeGreaterThan(phoneLandscape.width);
+    expect(desktop.height).toBeGreaterThan(phoneLandscape.height);
   });
 
   it('hides the Valenhold tutorial compass when the target is on screen and points directly toward off-screen destinations', () => {
