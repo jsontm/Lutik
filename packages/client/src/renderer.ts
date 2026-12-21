@@ -43,6 +43,7 @@ import {
   type NpcQuestMarkerDetail,
   type NpcState,
   type ObeliskState,
+  type Rarity,
   type PetId,
   type PlayerState,
   type PortalState,
@@ -929,6 +930,18 @@ export class WorldRenderer {
   private onFrameRendered: (() => void) | null = null;
   private selfFishingVisual: FishingVisualSnapshot | null = null;
   private selfFishingSessionActive = false;
+  private readonly skillingItemPops: Array<{
+    templateId: string;
+    itemName: string;
+    rarity: Rarity;
+    quantity: number;
+    burntQuantity?: number;
+    destTag?: 'pouch' | 'bag';
+    worldX: number;
+    worldY: number;
+    createdAt: number;
+    durationMs: number;
+  }> = [];
   private activeDialogueSpeaker: { npcId: string; speaker: 'npc' | 'player' } | null = null;
   private waterFishEco: WaterFishEcosystem | null = null;
   private lastFishEcoStepMs = 0;
@@ -936,6 +949,32 @@ export class WorldRenderer {
   private readonly nodeHitShake = new Map<string, { at: number; dir: number; kind: 'tree' | 'ore' | 'herb' | 'essence' }>();
   private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
   private nodeTrackingZoneId = '';
+
+  public pushSkillingItemPop(pop: {
+    templateId: string;
+    itemName: string;
+    rarity: Rarity;
+    quantity: number;
+    burntQuantity?: number;
+    destTag?: 'pouch' | 'bag';
+  }): void {
+    const selfPos = this.self ? this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y } : null;
+    if (!selfPos) return;
+    const now = performance.now();
+    // Stagger slightly if another pop was pushed within 240ms so double/multi-drops don't overlap
+    const latest = this.skillingItemPops[this.skillingItemPops.length - 1];
+    const startAt = latest && now - latest.createdAt < 240 ? latest.createdAt + 220 : now;
+    this.skillingItemPops.push({
+      ...pop,
+      worldX: selfPos.x,
+      worldY: selfPos.y,
+      createdAt: startAt,
+      durationMs: 1750
+    });
+    if (this.skillingItemPops.length > 10) {
+      this.skillingItemPops.splice(0, this.skillingItemPops.length - 10);
+    }
+  }
 
   public setFishingVisualState(
     snapshot: FishingVisualSnapshot | null,
@@ -12072,7 +12111,16 @@ export class WorldRenderer {
           ctx.fillRect(Math.round(px0 - sz * 0.5), Math.round(py0 - sz * 0.5), sz, sz);
         }
         ctx.restore();
-        if (fx.text) {
+        const suppressedByPop =
+          this.skillingItemPops.length > 0 &&
+          (fx.kind === 'splash' || fx.kind === 'cook') &&
+          Boolean(
+            this.self &&
+              Math.hypot(fx.toX - this.self.x, fx.toY - this.self.y) <= 1.6 &&
+              fx.text &&
+              (fx.text.startsWith('+') || fx.text.startsWith('PERFECT!') || fx.text === 'BURNT!')
+          );
+        if (fx.text && !suppressedByPop) {
           this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t * 0.85, isGlance ? 12 : 14);
         }
       } else if (fx.kind === 'gold_pickup') {
@@ -12204,10 +12252,22 @@ export class WorldRenderer {
           const fontSize = Math.round(
             (isGlance ? 12 : fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14) * sizeMult
           );
-          this.drawFloatingText(ctx, rawText, x, y, fx.color, 1 - t * 0.85, fontSize);
+          const suppressedByPop =
+            this.skillingItemPops.length > 0 &&
+            (fx.kind === 'loot' || fx.kind === 'skillup') &&
+            Boolean(
+              this.self &&
+                Math.hypot(fx.toX - this.self.x, fx.toY - this.self.y) <= 1.6 &&
+                rawText.startsWith('+')
+            );
+          if (!suppressedByPop) {
+            this.drawFloatingText(ctx, rawText, x, y, fx.color, 1 - t * 0.85, fontSize);
+          }
         }
       }
     }
+
+    this.drawSkillingItemPops(ctx, ts, now);
 
     ctx.restore();
 
@@ -12220,6 +12280,141 @@ export class WorldRenderer {
       this.renderMinimap(ctx, viewW, viewH);
     } else {
       this.lastMinimapBounds = null;
+    }
+  }
+
+  private drawSkillingItemPops(ctx: CanvasRenderingContext2D, ts: number, now: number): void {
+    if (this.skillingItemPops.length === 0) return;
+    const rarityColors: Record<string, string> = {
+      common: '#e2e8f0',
+      uncommon: '#4ade80',
+      rare: '#60a5fa',
+      epic: '#c084fc',
+      mythic: '#facc15'
+    };
+    const selfPos = this.self ? this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y } : null;
+
+    for (let i = this.skillingItemPops.length - 1; i >= 0; i--) {
+      const pop = this.skillingItemPops[i];
+      const elapsed = now - pop.createdAt;
+      if (elapsed < 0) continue;
+      if (elapsed >= pop.durationMs) {
+        this.skillingItemPops.splice(i, 1);
+        continue;
+      }
+
+      const t = elapsed / pop.durationMs;
+      const isBurntOnly = pop.quantity <= 0 && (pop.burntQuantity ?? 0) > 0;
+      const accent = isBurntOnly ? '#f87171' : rarityColors[pop.rarity] ?? '#e2e8f0';
+      const isHighRarity = !isBurntOnly && (pop.rarity === 'rare' || pop.rarity === 'epic' || pop.rarity === 'mythic');
+
+      // Gentle pop-in spring scale (0.55 -> 1.18 -> 1.0) and smooth upward float above hero head
+      const popIn = Math.min(1, t / 0.16);
+      const scale =
+        popIn < 0.65
+          ? 0.55 + (popIn / 0.65) * 0.63
+          : 1.18 - ((popIn - 0.65) / 0.35) * 0.18;
+      const fadeIn = Math.min(1, t * 7);
+      const fadeOut = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+      const alpha = fadeIn * fadeOut;
+
+      const anchorX = selfPos ? selfPos.x : pop.worldX;
+      const anchorY = selfPos ? selfPos.y : pop.worldY;
+      const cx = (anchorX + 0.5) * ts;
+      const floatUp = Math.pow(t, 0.72) * 32;
+      const cy = anchorY * ts - 18 - floatUp;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Soft rarity halo behind the pixel sprite
+      const haloR = (isHighRarity ? 19 : 15) * scale;
+      const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, haloR);
+      grad.addColorStop(0, isBurntOnly ? 'rgba(248, 113, 113, 0.42)' : isHighRarity ? `${accent}66` : 'rgba(255, 255, 255, 0.26)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sparkle burst for all catches/crafts (richer 6-point twinkle for Rare/Epic/Legendary!)
+      if (t < 0.62) {
+        const st = t / 0.62;
+        const sparks = isHighRarity ? 6 : 4;
+        ctx.save();
+        ctx.globalAlpha = alpha * (1 - st) * 0.95;
+        for (let s = 0; s < sparks; s++) {
+          const ang = (s / sparks) * Math.PI * 2 + st * 0.9;
+          const dist = 10 + st * (isHighRarity ? 16 : 11);
+          const sx = Math.round(cx + Math.cos(ang) * dist);
+          const sy = Math.round(cy + Math.sin(ang) * dist * 0.78);
+          ctx.fillStyle = s % 2 === 0 ? '#ffffff' : accent;
+          const sz = isHighRarity && s % 2 === 0 ? 3 : 2;
+          ctx.fillRect(sx - 1, sy - 1, sz, sz);
+        }
+        ctx.restore();
+      }
+
+      // Dark circular framing medallion + crisp pixel-art item sprite
+      const drawSize = Math.round(22 * scale);
+      ctx.fillStyle = 'rgba(12, 10, 8, 0.74)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = isHighRarity ? 1.8 : 1.3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, drawSize * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const sprite = getItemSpriteCanvas(pop.templateId);
+      if (sprite) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          sprite,
+          Math.round(cx - drawSize * 0.5),
+          Math.round(cy - drawSize * 0.5),
+          drawSize,
+          drawSize
+        );
+      }
+
+      // Crisp micro-pill beneath sprite: "+1 Silver Perch" or "+1 Silver Perch • BAG"
+      const mainLabel = isBurntOnly
+        ? `BURNT ×${pop.burntQuantity}`
+        : `+${pop.quantity} ${pop.itemName}`;
+      const bagSuffix = !isBurntOnly && pop.destTag === 'bag' ? ' • BAG' : '';
+      const fullLabel = `${mainLabel}${bagSuffix}`;
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const textW = ctx.measureText(fullLabel).width;
+      const pillW = Math.ceil(textW + 10);
+      const pillH = 14;
+      const pillX = Math.round(cx - pillW * 0.5);
+      const pillY = Math.round(cy + drawSize * 0.62 + 3);
+
+      ctx.fillStyle = 'rgba(12, 10, 8, 0.86)';
+      ctx.strokeStyle = pop.destTag === 'bag' ? 'rgba(251, 191, 36, 0.75)' : `${accent}88`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      if (bagSuffix) {
+        const mainW = ctx.measureText(mainLabel).width;
+        const bagW = ctx.measureText(bagSuffix).width;
+        const startX = cx - (mainW + bagW) * 0.5;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = accent;
+        ctx.fillText(mainLabel, startX, pillY + pillH * 0.5 + 0.5);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(bagSuffix, startX + mainW, pillY + pillH * 0.5 + 0.5);
+      } else {
+        ctx.fillStyle = accent;
+        ctx.fillText(fullLabel, cx, pillY + pillH * 0.5 + 0.5);
+      }
+
+      ctx.restore();
     }
   }
 

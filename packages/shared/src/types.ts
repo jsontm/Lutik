@@ -1149,6 +1149,24 @@ export interface WoodcuttingSessionInfo {
   lastHitOutcome?: 'glance' | 'hit' | 'heavy';
 }
 
+export interface SkillHaulEvent {
+  skill: 'fishing' | 'woodcutting' | 'mining' | 'cooking' | 'smithing' | 'herblore' | 'runecrafting';
+  mode: 'gather' | 'craft';
+  templateId: string;
+  itemName: string;
+  rarity: Rarity;
+  quantity: number;
+  burntQuantity?: number;
+  xp: number;
+  pouchKind?: ResourcePouchKind;
+  pouchUsed?: number;
+  pouchCap?: number;
+  storedInPouch?: number;
+  storedInBag?: number;
+  bagUsed: number;
+  bagMax: number;
+}
+
 export interface ObeliskState {
   id: string;
   x: number;
@@ -2101,6 +2119,10 @@ export type ServerMessage =
   | {
       type: 'woodcut_state';
       session: WoodcuttingSessionInfo | null;
+    }
+  | {
+      type: 'skill_haul';
+      haul: SkillHaulEvent;
     }
   | {
       type: 'cooking_open';

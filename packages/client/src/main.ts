@@ -4459,6 +4459,7 @@ network.subscribe((msg: ServerMessage) => {
         used: selfPlayer?.inventory.length ?? 0,
         max: MAX_INVENTORY_SIZE
       });
+      skillingUi.beginHaulSession('fishing', 'gather', selfPlayer);
       showActiveSkillingBar('fishing');
       break;
     }
@@ -4469,6 +4470,9 @@ network.subscribe((msg: ServerMessage) => {
         bagUsed: msg.bagUsed,
         bagMax: msg.bagMax
       });
+      if (msg.reason === 'canceled') {
+        skillingUi.scheduleHaulAutoHide(2600);
+      }
       scheduleSkillingBarAutoHide();
       break;
 
@@ -4479,11 +4483,34 @@ network.subscribe((msg: ServerMessage) => {
       }
       skillingUi.setWoodcutState(msg.session);
       if (msg.session) {
-        showActiveSkillingBar('woodcutting');
+        const gatherSkill = msg.session.mode ?? 'woodcutting';
+        skillingUi.beginHaulSession(gatherSkill, 'gather', selfPlayer);
+        showActiveSkillingBar(gatherSkill);
       } else {
+        skillingUi.scheduleHaulAutoHide();
         scheduleSkillingBarAutoHide();
       }
       break;
+
+    case 'skill_haul': {
+      skillingUi.recordHaul(msg.haul, selfPlayer);
+      const destTag =
+        (msg.haul.storedInBag ?? 0) > 0 && msg.haul.pouchKind
+          ? 'bag'
+          : (msg.haul.storedInPouch ?? 0) > 0
+            ? 'pouch'
+            : undefined;
+      renderer.pushSkillingItemPop({
+        templateId: msg.haul.templateId,
+        itemName: msg.haul.itemName,
+        rarity: msg.haul.rarity,
+        quantity: msg.haul.quantity,
+        burntQuantity: msg.haul.burntQuantity,
+        destTag
+      });
+      showActiveSkillingBar(msg.haul.skill);
+      break;
+    }
 
     case 'cooking_open':
       cookingCampfireName = msg.campfireName;
@@ -8603,6 +8630,7 @@ function updateHud(): void {
   if (!selfPlayer) return;
   skillingUi.updateBagCounter(selfPlayer.inventory.length, MAX_INVENTORY_SIZE);
   skillingUi.syncStationCraftPill(selfPlayer, currentSnapshot?.serverTime ?? Date.now());
+  skillingUi.syncHaulFromPlayer(selfPlayer);
   const cls = CLASS_DEFS[selfPlayer.classId];
   const subDef = selfPlayer.subClass ? SUBCLASS_DEFS[selfPlayer.subClass] : null;
 

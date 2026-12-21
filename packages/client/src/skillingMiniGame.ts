@@ -5,6 +5,7 @@ import {
   type FishingSessionInfo,
   type FishingToolStyle,
   type PlayerState,
+  type SkillHaulEvent,
   type WoodcuttingSessionInfo
 } from '@lutik/shared';
 import { audio } from './audio';
@@ -25,6 +26,7 @@ import {
   type FishSpeciesVisualProfile
 } from './fishingAnimation';
 import { getItemSpriteDataUrl } from './itemSprites';
+import { SkillingHaulTracker, type SkillingHaulSkill, type SkillingHaulView } from './skillingHaul';
 
 interface FishingRuntime {
   session: FishingSessionInfo;
@@ -91,6 +93,16 @@ export class SkillingMiniGameController {
   private readonly wcHpText: HTMLElement | null;
   private readonly wcCancelBtn: HTMLButtonElement | null;
 
+  // Live Skilling Haul Tray (Filling Pouch/Bag Slots for Gathering & Crafted Showcase for Crafting)
+  private readonly haulRoot: HTMLElement | null;
+  private readonly haulBadges: HTMLElement | null;
+  private readonly haulMeta: HTMLElement | null;
+  private readonly haulTrack: HTMLElement | null;
+  private readonly haulCloseBtn: HTMLButtonElement | null;
+  private readonly haulTracker = new SkillingHaulTracker();
+  private haulHideTimer: ReturnType<typeof setTimeout> | null = null;
+  private haulFadeTimer: ReturnType<typeof setTimeout> | null = null;
+
   constructor(private readonly send: (msg: ClientMessage) => void) {
     this.fishPill = document.getElementById('fishing-status-pill');
     this.fishPillIcon = document.getElementById('fish-pill-icon') as HTMLImageElement | null;
@@ -105,6 +117,12 @@ export class SkillingMiniGameController {
     this.wcTitle = document.getElementById('wc-title');
     this.wcHpText = document.getElementById('wc-hp-text');
     this.wcCancelBtn = document.getElementById('btn-wc-cancel') as HTMLButtonElement | null;
+
+    this.haulRoot = document.getElementById('skilling-haul-tray');
+    this.haulBadges = document.getElementById('haul-tray-badges');
+    this.haulMeta = document.getElementById('haul-tray-meta');
+    this.haulTrack = document.getElementById('haul-tray-track');
+    this.haulCloseBtn = document.getElementById('btn-haul-close') as HTMLButtonElement | null;
 
     this.wireEvents();
   }
@@ -132,9 +150,188 @@ export class SkillingMiniGameController {
       this.woodcut = null;
       this.stationCraftActive = false;
       if (this.wcRoot) this.wcRoot.hidden = true;
+      this.syncHaulDockPosition();
+      this.scheduleHaulAutoHide();
       this.send({ type: 'woodcut_cancel' });
       this.stopLoopIfIdle();
     });
+
+    this.haulCloseBtn?.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.dismissHaulTray();
+    });
+  }
+
+  private clearHaulTimers(): void {
+    if (this.haulHideTimer) {
+      clearTimeout(this.haulHideTimer);
+      this.haulHideTimer = null;
+    }
+    if (this.haulFadeTimer) {
+      clearTimeout(this.haulFadeTimer);
+      this.haulFadeTimer = null;
+    }
+  }
+
+  private hasActiveBottomPill(): boolean {
+    return Boolean(
+      (this.fishPill && !this.fishPill.hidden) || (this.wcRoot && !this.wcRoot.hidden)
+    );
+  }
+
+  private syncHaulDockPosition(): void {
+    if (!this.haulRoot) return;
+    this.haulRoot.classList.toggle('has-active-pill', this.hasActiveBottomPill());
+  }
+
+  public beginHaulSession(skill: SkillingHaulSkill, mode: 'gather' | 'craft', player?: PlayerState | null): void {
+    this.clearHaulTimers();
+    this.haulTracker.beginSession(skill, mode, player);
+    const view = this.haulTracker.buildView();
+    if (view && (view.kind === 'pouch_slots' || view.entries.length > 0)) {
+      this.renderHaulTray(view);
+    }
+  }
+
+  public recordHaul(haul: SkillHaulEvent, player?: PlayerState | null): SkillingHaulView {
+    this.clearHaulTimers();
+    const view = this.haulTracker.recordHaul(haul, player);
+    this.renderHaulTray(view);
+    this.scheduleHaulAutoHide();
+    return view;
+  }
+
+  public syncHaulFromPlayer(player: PlayerState): void {
+    if (!this.haulTracker.activeSkill) return;
+    this.haulTracker.syncFromPlayer(player);
+    if (this.haulRoot && !this.haulRoot.hidden) {
+      const view = this.haulTracker.buildView();
+      if (view && (view.kind === 'pouch_slots' || view.entries.length > 0)) {
+        this.renderHaulTray(view);
+      }
+    }
+  }
+
+  public dismissHaulTray(): void {
+    this.clearHaulTimers();
+    this.haulTracker.clear();
+    if (this.haulRoot) {
+      this.haulRoot.hidden = true;
+      this.haulRoot.classList.remove('is-fading');
+    }
+  }
+
+  public scheduleHaulAutoHide(delayMs = 5200): void {
+    this.clearHaulTimers();
+    if (!this.haulRoot || this.haulRoot.hidden) return;
+    this.haulHideTimer = setTimeout(() => {
+      this.haulHideTimer = null;
+      if (this.fishing !== null || this.woodcut !== null || this.stationCraftActive) {
+        this.scheduleHaulAutoHide(delayMs);
+        return;
+      }
+      if (!this.haulRoot) return;
+      this.haulRoot.classList.add('is-fading');
+      this.haulFadeTimer = setTimeout(() => {
+        this.haulFadeTimer = null;
+        if (this.haulRoot) {
+          this.haulRoot.hidden = true;
+          this.haulRoot.classList.remove('is-fading');
+        }
+        this.haulTracker.clear();
+      }, 240);
+    }, delayMs);
+  }
+
+  private renderHaulTray(view: SkillingHaulView): void {
+    if (!this.haulRoot || !this.haulBadges || !this.haulMeta || !this.haulTrack) return;
+
+    this.haulRoot.hidden = false;
+    this.haulRoot.classList.remove('is-fading');
+    this.haulRoot.className = `skilling-haul-tray is-${view.skill}${this.hasActiveBottomPill() ? ' has-active-pill' : ''}`;
+
+    const bagPct = view.bagMax > 0 ? Math.min(100, Math.round((view.bagUsed / view.bagMax) * 100)) : 0;
+    const bagToneClass = view.bagFull ? 'is-full' : bagPct >= 80 ? 'is-warn' : '';
+
+    if (view.kind === 'pouch_slots') {
+      const isOverflow = view.stage === 'bag_overflow';
+      this.haulRoot.classList.toggle('is-bag-overflow', isOverflow);
+      this.haulRoot.classList.toggle('is-bag-full', view.bagFull);
+
+      // Header left badges: either "Creel 5/8" OR "Creel 8/8 ✓ ▸ Filling Bag 13/32"
+      const skillBadgeClass = view.skill === 'fishing' ? '' : ` is-skill-${view.skill}`;
+      if (isOverflow) {
+        const bagLabel = view.bagFull ? `Bag FULL ${view.bagUsed}/${view.bagMax}` : `Filling Bag ${view.bagUsed}/${view.bagMax}`;
+        this.haulBadges.innerHTML =
+          `<span class="haul-pill-badge is-pouch-full">${view.pouchShortName} ${view.pouchUsed}/${view.pouchCap} ✓</span>` +
+          `<span class="haul-handoff-arrow">▸</span>` +
+          `<span class="haul-pill-badge ${view.bagFull ? 'is-bag-full' : 'is-bag-active'}">${bagLabel}</span>`;
+      } else {
+        const pouchLabel = view.pouchFull
+          ? `${view.pouchShortName} FULL ${view.pouchUsed}/${view.pouchCap} ✓`
+          : `${view.pouchShortName} ${view.pouchUsed}/${view.pouchCap}`;
+        const pageTag = view.pageLabel ? `<span class="haul-page-tag">${view.pageLabel}</span>` : '';
+        this.haulBadges.innerHTML =
+          `<span class="haul-pill-badge${view.pouchFull ? ' is-pouch-full' : skillBadgeClass}">${pouchLabel}</span>${pageTag}`;
+      }
+
+      // Header right meta: compact Bag fill bar (when still in pouch stage) + last caught note
+      if (isOverflow) {
+        const xpBit = view.sessionXp > 0 ? `<span class="haul-xp-chip">+${view.sessionXp} XP</span>` : '';
+        this.haulMeta.innerHTML =
+          `<span class="haul-bag-mini ${bagToneClass}"><span class="haul-bag-bar"><span class="haul-bag-bar-fill" style="width:${bagPct}%"></span></span></span>${xpBit}`;
+      } else {
+        this.haulMeta.innerHTML =
+          `<span class="haul-bag-mini ${bagToneClass}">Bag ${view.bagUsed}/${view.bagMax}<span class="haul-bag-bar"><span class="haul-bag-bar-fill" style="width:${bagPct}%"></span></span></span>`;
+      }
+
+      // Slot-by-slot filling track!
+      const parts: string[] = [];
+      if (isOverflow && view.earlierBagCount > 0) {
+        parts.push(`<span class="haul-earlier-chip">+${view.earlierBagCount}</span>`);
+      }
+      for (const cell of view.slots) {
+        const bagCls = isOverflow ? ' is-bag-slot' : '';
+        if (cell.item) {
+          const src = getItemSpriteDataUrl(cell.item.templateId);
+          const rarCls = cell.item.rarity !== 'common' ? ` rarity-${cell.item.rarity}` : '';
+          const newCls = cell.isNew ? ' is-new' : '';
+          parts.push(
+            `<span class="haul-slot is-filled${bagCls}${rarCls}${newCls}" title="${cell.item.name}"><img src="${src}" alt="${cell.item.name}" draggable="false" /></span>`
+          );
+        } else {
+          parts.push(`<span class="haul-slot${bagCls}"></span>`);
+        }
+      }
+      this.haulTrack.innerHTML = parts.join('');
+    } else {
+      // Crafted / Non-Pouch Showcase Mode (Cooking, Smithing, Herblore, Runecrafting)
+      this.haulRoot.classList.toggle('is-bag-full', view.bagFull);
+      this.haulBadges.innerHTML = `<span class="haul-pill-badge is-skill-${view.skill}">${view.title}</span>`;
+      const xpBit = view.sessionXp > 0 ? `<span class="haul-xp-chip">+${view.sessionXp} XP</span>` : '';
+      this.haulMeta.innerHTML =
+        `${xpBit}<span class="haul-bag-mini ${bagToneClass}">Bag ${view.bagUsed}/${view.bagMax}</span>`;
+
+      const chips: string[] = [];
+      for (const entry of view.entries) {
+        const src = getItemSpriteDataUrl(entry.templateId);
+        const rarCls = entry.rarity !== 'common' ? ` rarity-${entry.rarity}` : '';
+        const newCls = entry.lastSeq === view.latestSeq ? ' is-new' : '';
+        if (entry.quantity > 0) {
+          const showName = view.entries.length <= 2 ? `<span class="haul-showcase-name">${entry.name}</span>` : '';
+          chips.push(
+            `<span class="haul-showcase-chip${rarCls}${newCls}" title="${entry.name}"><img src="${src}" alt="${entry.name}" draggable="false" />${showName}<span class="haul-showcase-qty">×${entry.quantity}</span></span>`
+          );
+        }
+        if (entry.burntQuantity > 0) {
+          chips.push(
+            `<span class="haul-showcase-chip is-burnt${entry.quantity === 0 ? newCls : ''}" title="Burnt ${entry.name}"><span class="haul-showcase-name">Burnt</span><span class="haul-showcase-qty">×${entry.burntQuantity}</span></span>`
+          );
+        }
+      }
+      this.haulTrack.innerHTML = chips.join('');
+    }
   }
 
   isFishingActive(): boolean {
@@ -311,6 +508,8 @@ export class SkillingMiniGameController {
     if (this.fishPill) {
       this.fishPill.hidden = true;
     }
+    this.syncHaulDockPosition();
+    this.scheduleHaulAutoHide();
     this.emitFishingVisual(null);
     this.stopLoopIfIdle();
   }
@@ -334,6 +533,8 @@ export class SkillingMiniGameController {
     if (!session) {
       this.woodcut = null;
       if (!this.stationCraftActive && this.wcRoot) this.wcRoot.hidden = true;
+      this.syncHaulDockPosition();
+      this.scheduleHaulAutoHide();
       this.stopLoopIfIdle();
       return;
     }
@@ -400,6 +601,7 @@ export class SkillingMiniGameController {
       this.wcRoot.classList.remove('is-cooking');
       this.wcRoot.hidden = false;
     }
+    this.syncHaulDockPosition();
   }
 
   syncStationCraftPill(player: PlayerState, serverNow: number): void {
@@ -415,6 +617,8 @@ export class SkillingMiniGameController {
       if (this.stationCraftActive) {
         this.stationCraftActive = false;
         if (this.wcRoot) this.wcRoot.hidden = true;
+        this.syncHaulDockPosition();
+        this.scheduleHaulAutoHide();
       }
       return;
     }
@@ -503,6 +707,7 @@ export class SkillingMiniGameController {
       this.wcRoot.classList.toggle('is-cooking', isCooking);
       this.wcRoot.hidden = false;
     }
+    this.syncHaulDockPosition();
   }
 
   private buildVisualSnapshot(

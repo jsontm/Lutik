@@ -10425,6 +10425,25 @@ export class GameWorld {
       bagUsed,
       bagMax
     });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'fishing',
+        mode: 'gather',
+        templateId: session.fishTemplateId,
+        itemName: fishTpl.name,
+        rarity: firstItem?.rarity ?? fishTpl.defaultRarity ?? 'common',
+        quantity: fishQty,
+        xp: xpGain,
+        pouchKind: 'fish',
+        pouchUsed: creelUsed,
+        pouchCap: creelCap,
+        storedInPouch: stored.storedInPouch,
+        storedInBag: stored.storedInBag,
+        bagUsed,
+        bagMax
+      }
+    });
     const destHint =
       stored.storedInPouch > 0 && stored.storedInBag === 0
         ? ` → Creel ${creelUsed}/${creelCap}`
@@ -10638,6 +10657,20 @@ export class GameWorld {
           text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP${coopSuffix})`,
           tone: 'success'
         });
+        gSp.send({
+          type: 'skill_haul',
+          haul: {
+            skill: 'herblore',
+            mode: 'gather',
+            templateId: herbDef.herbTemplateId,
+            itemName: herbItem.name,
+            rarity: herbItem.rarity,
+            quantity: qty,
+            xp: xpGain,
+            bagUsed: gSp.state.inventory.length,
+            bagMax: MAX_INVENTORY_SIZE
+          }
+        });
         for (let i = 0; i < qty; i++) {
           this.dispatchQuestEvent(
             gSp,
@@ -10684,6 +10717,20 @@ export class GameWorld {
           type: 'toast',
           text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP${coopSuffix})`,
           tone: 'success'
+        });
+        gSp.send({
+          type: 'skill_haul',
+          haul: {
+            skill: 'runecrafting',
+            mode: 'gather',
+            templateId: essDef.essenceTemplateId,
+            itemName: essItem.name,
+            rarity: essItem.rarity,
+            quantity: qty,
+            xp: xpGain,
+            bagUsed: gSp.state.inventory.length,
+            bagMax: MAX_INVENTORY_SIZE
+          }
         });
         this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
         this.sendZoneSnapshotToPlayer(gSp, nowMs);
@@ -10735,6 +10782,25 @@ export class GameWorld {
           type: 'toast',
           text: `Mined ${oreDef.name}: +${qty} ${oreName}${destHint} (+${xpGain} Mining XP${coopSuffix})!`,
           tone: 'success'
+        });
+        gSp.send({
+          type: 'skill_haul',
+          haul: {
+            skill: 'mining',
+            mode: 'gather',
+            templateId: oreDef.oreTemplateId,
+            itemName: oreName,
+            rarity: stored.firstItem?.rarity ?? ITEM_TEMPLATES[oreDef.oreTemplateId]?.defaultRarity ?? 'common',
+            quantity: qty,
+            xp: xpGain,
+            pouchKind: 'ore',
+            pouchUsed: sackUsed,
+            pouchCap: sackCap,
+            storedInPouch: stored.storedInPouch,
+            storedInBag: stored.storedInBag,
+            bagUsed: gSp.state.inventory.length,
+            bagMax: MAX_INVENTORY_SIZE
+          }
         });
         this.dispatchQuestEvent(
           gSp,
@@ -10793,6 +10859,25 @@ export class GameWorld {
         type: 'toast',
         text: `Chopped ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})!`,
         tone: 'success'
+      });
+      gSp.send({
+        type: 'skill_haul',
+        haul: {
+          skill: 'woodcutting',
+          mode: 'gather',
+          templateId: treeDef.logTemplateId,
+          itemName: logName,
+          rarity: stored.firstItem?.rarity ?? ITEM_TEMPLATES[treeDef.logTemplateId]?.defaultRarity ?? 'common',
+          quantity: qty,
+          xp: xpGain,
+          pouchKind: 'log',
+          pouchUsed: harnessUsed,
+          pouchCap: harnessCap,
+          storedInPouch: stored.storedInPouch,
+          storedInBag: stored.storedInBag,
+          bagUsed: gSp.state.inventory.length,
+          bagMax: MAX_INVENTORY_SIZE
+        }
       });
       this.dispatchQuestEvent(
         gSp,
@@ -10960,6 +11045,21 @@ export class GameWorld {
         tone: 'success'
       });
     }
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'cooking',
+        mode: 'craft',
+        templateId: recipe.outputTemplateId,
+        itemName: outTpl.name,
+        rarity: outTpl.defaultRarity ?? 'common',
+        quantity: succeeded,
+        burntQuantity: burnt,
+        xp: totalXp,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
+    });
     for (let i = 0; i < succeeded; i++) {
       this.dispatchQuestEvent(
         sp,
@@ -11148,6 +11248,20 @@ export class GameWorld {
       text: `${recipe.category === 'smelt' ? 'Smelted' : 'Forged'} ${totalProduced}× ${outTpl.name}${forgedAspectText}${bonusSuffix}! (+${totalXp} Smithing XP)`,
       tone: 'success'
     });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'smithing',
+        mode: 'craft',
+        templateId: recipe.outputTemplateId,
+        itemName: outTpl.name,
+        rarity: outTpl.stackable ? outTpl.defaultRarity ?? 'common' : outTpl.defaultRarity ?? 'rare',
+        quantity: totalProduced,
+        xp: totalXp,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
+    });
     for (let i = 0; i < maxCraftable; i++) {
       this.dispatchQuestEvent(
         sp,
@@ -11272,6 +11386,20 @@ export class GameWorld {
       text: `Brewed ${totalProduced}× ${outTpl.name}! (+${totalXp} Herblore XP) — Bind to Q/E or Action Bar!`,
       tone: 'success'
     });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'herblore',
+        mode: 'craft',
+        templateId: recipe.outputTemplateId,
+        itemName: outTpl.name,
+        rarity: outTpl.defaultRarity ?? 'common',
+        quantity: totalProduced,
+        xp: totalXp,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
+    });
     for (let i = 0; i < maxCraftable; i++) {
       this.dispatchQuestEvent(
         sp,
@@ -11395,6 +11523,20 @@ export class GameWorld {
       type: 'toast',
       text: `Attuned ${totalProduced}× ${outTpl.name}! (+${totalXp} Runecrafting XP)`,
       tone: 'success'
+    });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'runecrafting',
+        mode: 'craft',
+        templateId: recipe.outputTemplateId,
+        itemName: outTpl.name,
+        rarity: outTpl.defaultRarity ?? 'common',
+        quantity: totalProduced,
+        xp: totalXp,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
     });
     for (let i = 0; i < maxCraftable; i++) {
       this.dispatchQuestEvent(
