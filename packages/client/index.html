@@ -491,7 +491,13 @@
                 <span class="pinned-quest-pin" aria-hidden="true"><img class="px-icon px-icon-sm" data-px-icon="pin" alt="" draggable="false" /></span>
                 <strong id="pinned-quest-title">Quest</strong>
               </span>
-              <span id="pinned-quest-obj" class="pinned-quest-obj">Objective</span>
+              <span class="pinned-quest-obj-row">
+                <span id="pinned-quest-obj" class="pinned-quest-obj">Objective</span>
+                <span id="pinned-quest-count" class="pinned-quest-count" hidden>0/0</span>
+              </span>
+              <span id="pinned-quest-progress" class="pinned-quest-progress" hidden>
+                <span id="pinned-quest-progress-fill" class="pinned-quest-progress-fill" style="width: 0%"></span>
+              </span>
             </button>
             <button id="btn-pinned-quest-unpin" class="pinned-quest-unpin" type="button" aria-label="Unpin Quest" title="Unpin Quest">✕</button>
           </div>

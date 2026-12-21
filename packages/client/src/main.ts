@@ -2465,6 +2465,9 @@ const pinnedQuestHud = document.getElementById('pinned-quest-hud')!;
 const btnPinnedQuestOpen = document.getElementById('btn-pinned-quest-open') as HTMLButtonElement;
 const pinnedQuestTitle = document.getElementById('pinned-quest-title')!;
 const pinnedQuestObj = document.getElementById('pinned-quest-obj')!;
+const pinnedQuestCount = document.getElementById('pinned-quest-count')!;
+const pinnedQuestProgress = document.getElementById('pinned-quest-progress')!;
+const pinnedQuestProgressFill = document.getElementById('pinned-quest-progress-fill')!;
 const btnPinnedQuestUnpin = document.getElementById('btn-pinned-quest-unpin') as HTMLButtonElement;
 const hudChatBox = document.getElementById('hud-chat-box')!;
 const btnHudChatToggle = document.getElementById('btn-hud-chat-toggle') as HTMLButtonElement;
@@ -8857,7 +8860,7 @@ function updateHud(): void {
   renderInviteBanner();
   updateTutorialTracker();
 
-  // Pinned Mini Quest Tracker Pill (1-line translucent objective HUD)
+  // Pinned Quest Tracker Card (clear multi-line objective + never-clipped count pill + progress bar)
   const pinnedId = selfPlayer.pinnedQuestId ?? null;
   const pinnedDef = pinnedId ? QUEST_DEFINITIONS[pinnedId] : undefined;
   const pinnedRec = pinnedDef ? getQuestProgress(selfPlayer, pinnedDef.id) : null;
@@ -8869,41 +8872,79 @@ function updateHud(): void {
     const isMainStory = pinnedDef.storyLine === 'main';
     let titleText = pinnedDef.name;
     let objText = pinnedDef.shortSummary;
+    let countText = '';
+    let countTone: 'progress' | 'done' | 'talk' | 'locked' | '' = '';
+    let progressPct: number | null = null;
+
     if (showPinnedInProgress) {
       const activeStage = pinnedDef.stages[pinnedRec.stage];
       const counts = activeStage ? getStageProgressCounts(selfPlayer, pinnedDef, pinnedRec.stage) : null;
       if (isMainStory && pinnedDef.chapterLabel) {
         const cleanName = pinnedDef.name.replace(/^Ch\.\s*\d+:\s*/i, '');
-        titleText = `MAIN ${pinnedDef.chapterLabel} · ${cleanName}`;
+        titleText = `${pinnedDef.chapterLabel} · ${cleanName}`;
       }
-      objText = activeStage
-        ? `${activeStage.objectiveLabel}${counts ? ` (${counts.current}/${counts.target})` : ''}`
-        : pinnedDef.shortSummary;
+      objText = activeStage ? activeStage.objectiveLabel : pinnedDef.shortSummary;
+      if (counts) {
+        const isDone = counts.current >= counts.target;
+        countText = isDone ? `${counts.current}/${counts.target} ✓` : `${counts.current}/${counts.target}`;
+        countTone = isDone ? 'done' : 'progress';
+        progressPct = Math.max(0, Math.min(100, Math.round((counts.current / Math.max(1, counts.target)) * 100)));
+      } else if (activeStage) {
+        if (activeStage.objective.kind === 'talk_npc') {
+          const isFinalStage = pinnedRec.stage >= pinnedDef.stages.length - 1;
+          countText = isFinalStage ? 'TURN IN' : 'TALK';
+          countTone = isFinalStage ? 'done' : 'talk';
+        } else if (activeStage.objective.kind === 'visit_zone') {
+          countText = 'TRAVEL';
+          countTone = 'talk';
+        }
+      }
     } else {
       const reqCheck = checkQuestRequirements(selfPlayer, pinnedDef);
       const cleanName = pinnedDef.name.replace(/^Ch\.\s*\d+:\s*/i, '');
-      titleText = `NEXT ${pinnedDef.chapterLabel ?? 'STORY'} · ${cleanName}`;
+      titleText = `Next ${pinnedDef.chapterLabel ?? 'Story'} · ${cleanName}`;
       if (reqCheck.met) {
         objText = `Speak to ${pinnedDef.startNpcName} (${pinnedDef.startLocationHint.split('—')[0].trim()})`;
+        countText = 'START';
+        countTone = 'talk';
       } else {
         const unmet = reqCheck.checks
           .filter((c) => !c.met)
           .map((c) => c.label)
           .join(', ');
         objText = `Requires ${unmet} → ${pinnedDef.startNpcName}`;
+        countText = 'LOCKED';
+        countTone = 'locked';
       }
     }
-    const pinSig = `${pinnedDef.id}|${pinnedRec.status}|${pinnedRec.stage}|${titleText}|${objText}`;
+
+    const pinSig = `${pinnedDef.id}|${pinnedRec.status}|${pinnedRec.stage}|${titleText}|${objText}|${countText}|${countTone}|${progressPct ?? ''}`;
     if (pinSig !== lastPinnedQuestSig || pinnedQuestHud.hidden) {
       lastPinnedQuestSig = pinSig;
       pinnedQuestTitle.textContent = titleText;
       pinnedQuestObj.textContent = objText;
+      if (countText) {
+        pinnedQuestCount.textContent = countText;
+        pinnedQuestCount.className = `pinned-quest-count${countTone === 'done' ? ' is-done' : countTone === 'talk' ? ' is-talk' : countTone === 'locked' ? ' is-locked' : ''}`;
+        pinnedQuestCount.hidden = false;
+      } else {
+        pinnedQuestCount.hidden = true;
+      }
+      if (progressPct !== null) {
+        pinnedQuestProgressFill.style.width = `${progressPct}%`;
+        pinnedQuestProgressFill.classList.toggle('is-done', countTone === 'done');
+        pinnedQuestProgress.hidden = false;
+      } else {
+        pinnedQuestProgress.hidden = true;
+      }
       pinnedQuestHud.classList.toggle('is-main-story', isMainStory);
       pinnedQuestHud.hidden = false;
     }
   } else if (!pinnedQuestHud.hidden) {
     lastPinnedQuestSig = '';
     pinnedQuestHud.classList.remove('is-main-story');
+    pinnedQuestCount.hidden = true;
+    pinnedQuestProgress.hidden = true;
     pinnedQuestHud.hidden = true;
   }
 
