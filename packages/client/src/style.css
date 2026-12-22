@@ -15145,6 +15145,9 @@ button {
 
 .bestiary-research-track {
   position: relative;
+  flex-shrink: 0;
+  height: 7px;
+  min-height: 7px;
 }
 
 .bestiary-track-tick {
@@ -16487,6 +16490,7 @@ button {
 }
 
 .equip-stat-tooltip.is-scrollable {
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
