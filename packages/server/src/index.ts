@@ -102,6 +102,10 @@ function extractBearerToken(req: IncomingMessage): string | null {
   return match ? match[1].trim() : null;
 }
 
+// Alpha testing XP multipliers — flip to 1 / 1 (or set LUTIK_XP_MULT / LUTIK_SKILL_XP_MULT env vars) for public launch.
+export const ALPHA_DEFAULT_XP_MULT = 5;
+export const ALPHA_DEFAULT_SKILL_XP_MULT = 3;
+
 export function createLutikServer(options?: CreateServerOptions) {
   const databaseUrl = options?.databaseUrl ?? process.env.DATABASE_URL;
   const store: AccountStore =
@@ -118,8 +122,14 @@ export function createLutikServer(options?: CreateServerOptions) {
   const googleClientId = (options?.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? '').trim();
   const serverName = (options?.serverName ?? process.env.LUTIK_SERVER_NAME ?? 'Lutik Realm 1').trim();
   const verifyGoogle: GoogleTokenVerifier = options?.verifyGoogleToken ?? verifyGoogleIdToken;
-  const xpMultiplier = options?.xpMultiplier ?? (Number(process.env.LUTIK_XP_MULT) || 1);
-  const skillXpMultiplier = options?.skillXpMultiplier ?? (Number(process.env.LUTIK_SKILL_XP_MULT) || 1);
+  const envXpMult = Number(process.env.LUTIK_XP_MULT);
+  const envSkillXpMult = Number(process.env.LUTIK_SKILL_XP_MULT);
+  const xpMultiplier =
+    options?.xpMultiplier ??
+    (Number.isFinite(envXpMult) && envXpMult > 0 ? envXpMult : ALPHA_DEFAULT_XP_MULT);
+  const skillXpMultiplier =
+    options?.skillXpMultiplier ??
+    (Number.isFinite(envSkillXpMult) && envSkillXpMult > 0 ? envSkillXpMult : ALPHA_DEFAULT_SKILL_XP_MULT);
 
   const world = new GameWorld(store, Math.random, { xpMultiplier, skillXpMultiplier });
   const ready = store.init().then(() => world.init());
@@ -230,6 +240,8 @@ export function createLutikServer(options?: CreateServerOptions) {
         sendJson(res, 200, {
           ok: true,
           storageBackend: store.backend,
+          xpMultiplier: world.xpMultiplier,
+          skillXpMultiplier: world.skillXpMultiplier,
           ...world.getStats()
         });
         return;
@@ -241,7 +253,9 @@ export function createLutikServer(options?: CreateServerOptions) {
           googleClientId: googleClientId || null,
           maxCharacterSlots: MAX_CHARACTER_SLOTS,
           onlinePlayers: world.getStats().onlinePlayers,
-          storageBackend: store.backend
+          storageBackend: store.backend,
+          xpMultiplier: world.xpMultiplier,
+          skillXpMultiplier: world.skillXpMultiplier
         };
         sendJson(res, 200, cfg);
         return;
@@ -627,6 +641,13 @@ export function createLutikServer(options?: CreateServerOptions) {
               return;
             }
             boundPlayerId = player.id;
+            if (world.xpMultiplier > 1 || world.skillXpMultiplier > 1) {
+              send({
+                type: 'toast',
+                text: `Alpha Testing Rates: ${world.xpMultiplier}× Character XP & ${world.skillXpMultiplier}× Skill XP active!`,
+                tone: 'info'
+              });
+            }
           } finally {
             releaseLock();
             if (accountAuthLocks.get(claims.accountId) === chain) {

@@ -1783,6 +1783,8 @@ export interface ServerPublicConfig {
   maxCharacterSlots: number;
   onlinePlayers: number;
   storageBackend: 'postgres' | 'file' | 'memory';
+  xpMultiplier?: number;
+  skillXpMultiplier?: number;
 }
 
 export interface DialogueReplyOption {
