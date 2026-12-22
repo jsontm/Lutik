@@ -267,10 +267,10 @@ export class SkillingMiniGameController {
       this.haulRoot.classList.toggle('is-bag-overflow', isOverflow);
       this.haulRoot.classList.toggle('is-bag-full', view.bagFull);
 
-      // Header left badges: either "Creel 5/8" + Mastery OR "Creel 8/8 ✓ ▸ Filling Bag 13/32"
+      // Header left badges: either "Creel 5/8" + Mastery OR "Creel 8/8 ✓ ▸ Bag 29/32"
       const skillBadgeClass = view.skill === 'fishing' ? '' : ` is-skill-${view.skill}`;
       if (isOverflow) {
-        const bagLabel = view.bagFull ? `Bag FULL ${view.bagUsed}/${view.bagMax}` : `Filling Bag ${view.bagUsed}/${view.bagMax}`;
+        const bagLabel = view.bagFull ? `Bag FULL ${view.bagUsed}/${view.bagMax}` : `Bag ${view.bagUsed}/${view.bagMax}`;
         this.haulBadges.innerHTML =
           `<span class="haul-pill-badge is-pouch-full">${view.pouchShortName} ${view.pouchUsed}/${view.pouchCap} ✓</span>` +
           `<span class="haul-handoff-arrow">▸</span>` +
@@ -284,11 +284,10 @@ export class SkillingMiniGameController {
           `<span class="haul-pill-badge${view.pouchFull ? ' is-pouch-full' : skillBadgeClass}">${pouchLabel}</span>${pageTag}${masteryChipHtml}`;
       }
 
-      // Header right meta: compact Bag fill bar (or mastery + XP during overflow!)
+      // Header right meta: compact Bag fill bar, or live mastery chip + XP during overflow
       if (isOverflow) {
-        const xpBit = view.sessionXp > 0 ? `<span class="haul-xp-chip">+${view.sessionXp} XP</span>` : masteryChipHtml;
-        this.haulMeta.innerHTML =
-          `<span class="haul-bag-mini ${bagToneClass}"><span class="haul-bag-bar"><span class="haul-bag-bar-fill" style="width:${bagPct}%"></span></span></span>${xpBit}`;
+        const xpBit = view.sessionXp > 0 ? `<span class="haul-xp-chip">+${view.sessionXp} XP</span>` : '';
+        this.haulMeta.innerHTML = `${masteryChipHtml}${xpBit}`;
       } else {
         this.haulMeta.innerHTML =
           `<span class="haul-bag-mini ${bagToneClass}">Bag ${view.bagUsed}/${view.bagMax}<span class="haul-bag-bar"><span class="haul-bag-bar-fill" style="width:${bagPct}%"></span></span></span>`;
