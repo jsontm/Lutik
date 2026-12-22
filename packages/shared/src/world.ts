@@ -682,6 +682,7 @@ interface ServerPlayer {
   path: GridPoint[];
   stickVx: number;
   stickVy: number;
+  lastMoveSeq: number;
   dashVx: number;
   dashVy: number;
   dashSpeed: number;
@@ -1336,6 +1337,7 @@ export class GameWorld {
       path: [],
       stickVx: 0,
       stickVy: 0,
+      lastMoveSeq: 0,
       dashVx: 0,
       dashVy: 0,
       dashSpeed: 0,
@@ -1552,7 +1554,7 @@ export class GameWorld {
         this.handleMoveVec(sp, msg.dx, msg.dy, nowMs);
         return;
       case 'move_stick':
-        this.handleMoveStick(sp, msg.vx, msg.vy, nowMs);
+        this.handleMoveStick(sp, msg.vx, msg.vy, nowMs, msg.seq);
         return;
       case 'target':
         this.handleTarget(sp, msg.monsterId, Boolean(msg.hold), nowMs);
@@ -2157,7 +2159,19 @@ export class GameWorld {
     sp.path = findPath(zone.map, sp.state.x, sp.state.y, tx, ty);
   }
 
-  private handleMoveStick(sp: ServerPlayer, rawVx: number, rawVy: number, nowMs: number): void {
+  private handleMoveStick(
+    sp: ServerPlayer,
+    rawVx: number,
+    rawVy: number,
+    nowMs: number,
+    seq?: number
+  ): void {
+    if (typeof seq === 'number' && Number.isFinite(seq)) {
+      const normalizedSeq = Math.floor(seq);
+      if (normalizedSeq > sp.lastMoveSeq) {
+        sp.lastMoveSeq = normalizedSeq;
+      }
+    }
     const vx = Number.isFinite(rawVx) ? Math.max(-1, Math.min(1, rawVx)) : 0;
     const vy = Number.isFinite(rawVy) ? Math.max(-1, Math.min(1, rawVy)) : 0;
     const mag = Math.hypot(vx, vy);
@@ -18886,6 +18900,7 @@ export class GameWorld {
       sp.send({
         type: 'state',
         self: sp.state,
+        ...(sp.lastMoveSeq > 0 ? { ackMoveSeq: sp.lastMoveSeq } : {}),
         snapshot,
         parties: partiesList,
         guild: guildSnap,
@@ -19007,6 +19022,7 @@ export class GameWorld {
       type: 'state',
       self: selfPayload,
       ...(useSelfDelta ? { selfDelta: true } : {}),
+      ...(sp.lastMoveSeq > 0 ? { ackMoveSeq: sp.lastMoveSeq } : {}),
       snapshot: snapshotPayload,
       ...(useSnapshotDelta ? { snapshotDelta: true } : {}),
       ...(sendParties ? { parties: partiesList } : {}),

@@ -54,6 +54,12 @@ export class GameNetwork {
 
   public status: NetworkStatus = 'disconnected';
   public latencyMs = 0;
+  public smoothedLatencyMs = 0;
+
+  getEstimatedRttMs(): number {
+    if (this.localTransport) return 0;
+    return this.smoothedLatencyMs > 0 ? this.smoothedLatencyMs : this.latencyMs;
+  }
 
   subscribe(fn: ServerMessageListener): () => void {
     this.listeners.add(fn);
@@ -140,10 +146,12 @@ export class GameNetwork {
         this.lastMessageAt = Date.now();
         if (msg.type === 'pong') {
           this.latencyMs = 1;
+          this.smoothedLatencyMs = 0;
         }
         if (msg.type === 'welcome' && !this.hasConnectedOnce) {
           this.hasConnectedOnce = true;
           this.latencyMs = 1;
+          this.smoothedLatencyMs = 0;
           this.setStatus('connected', { attempt: 0, reason: 'connected' });
         }
         this.emit(msg);
@@ -275,7 +283,13 @@ export class GameNetwork {
         try {
           const msg = JSON.parse(String(ev.data)) as ServerMessage;
           if (msg.type === 'pong') {
-            this.latencyMs = Math.max(1, Date.now() - msg.clientTime);
+            const sample = Math.max(1, Date.now() - msg.clientTime);
+            this.latencyMs = sample;
+            const clampedSample = Math.min(1200, sample);
+            this.smoothedLatencyMs =
+              this.smoothedLatencyMs <= 0
+                ? clampedSample
+                : Math.round(this.smoothedLatencyMs * 0.65 + clampedSample * 0.35);
           }
 
           if (!settled) {
@@ -494,6 +508,7 @@ export class GameNetwork {
     this.hasConnectedOnce = false;
     this.reconnectAttempt = 0;
     this.latencyMs = 0;
+    this.smoothedLatencyMs = 0;
     this.clearReconnectTimer();
     this.clearActiveTimers();
     if (this.localTransport) {
