@@ -222,7 +222,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     // 1. Unit checks across all 4 gathering modes
     for (const mode of ['mining', 'woodcutting', 'herblore', 'runecrafting'] as const) {
       const glance = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.04);
-      const solid = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.72);
+      const solid = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.7);
       const heavy = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.98);
       expect(glance.outcome).toBe('glance');
       expect(glance.damage).toBe(0);
