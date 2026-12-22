@@ -185,9 +185,14 @@ export class SkillingMiniGameController {
     this.haulRoot.classList.toggle('has-active-pill', this.hasActiveBottomPill());
   }
 
-  public beginHaulSession(skill: SkillingHaulSkill, mode: 'gather' | 'craft', player?: PlayerState | null): void {
+  public beginHaulSession(
+    skill: SkillingHaulSkill,
+    mode: 'gather' | 'craft',
+    player?: PlayerState | null,
+    mastery?: { band: 'novice' | 'learning' | 'skilled' | 'master'; label: string; successPct: number } | null
+  ): void {
     this.clearHaulTimers();
-    this.haulTracker.beginSession(skill, mode, player);
+    this.haulTracker.beginSession(skill, mode, player, mastery);
     const view = this.haulTracker.buildView();
     if (view && (view.kind === 'pouch_slots' || view.entries.length > 0)) {
       this.renderHaulTray(view);
@@ -253,13 +258,16 @@ export class SkillingMiniGameController {
 
     const bagPct = view.bagMax > 0 ? Math.min(100, Math.round((view.bagUsed / view.bagMax) * 100)) : 0;
     const bagToneClass = view.bagFull ? 'is-full' : bagPct >= 80 ? 'is-warn' : '';
+    const masteryChipHtml = view.mastery
+      ? `<span class="haul-mastery-chip band-${view.mastery.band}">${view.mastery.band === 'master' ? 'Master ★' : `${view.mastery.label} ${view.mastery.successPct}%`}</span>`
+      : '';
 
     if (view.kind === 'pouch_slots') {
       const isOverflow = view.stage === 'bag_overflow';
       this.haulRoot.classList.toggle('is-bag-overflow', isOverflow);
       this.haulRoot.classList.toggle('is-bag-full', view.bagFull);
 
-      // Header left badges: either "Creel 5/8" OR "Creel 8/8 ✓ ▸ Filling Bag 13/32"
+      // Header left badges: either "Creel 5/8" + Mastery OR "Creel 8/8 ✓ ▸ Filling Bag 13/32"
       const skillBadgeClass = view.skill === 'fishing' ? '' : ` is-skill-${view.skill}`;
       if (isOverflow) {
         const bagLabel = view.bagFull ? `Bag FULL ${view.bagUsed}/${view.bagMax}` : `Filling Bag ${view.bagUsed}/${view.bagMax}`;
@@ -273,12 +281,12 @@ export class SkillingMiniGameController {
           : `${view.pouchShortName} ${view.pouchUsed}/${view.pouchCap}`;
         const pageTag = view.pageLabel ? `<span class="haul-page-tag">${view.pageLabel}</span>` : '';
         this.haulBadges.innerHTML =
-          `<span class="haul-pill-badge${view.pouchFull ? ' is-pouch-full' : skillBadgeClass}">${pouchLabel}</span>${pageTag}`;
+          `<span class="haul-pill-badge${view.pouchFull ? ' is-pouch-full' : skillBadgeClass}">${pouchLabel}</span>${pageTag}${masteryChipHtml}`;
       }
 
-      // Header right meta: compact Bag fill bar (when still in pouch stage) + last caught note
+      // Header right meta: compact Bag fill bar (or mastery + XP during overflow!)
       if (isOverflow) {
-        const xpBit = view.sessionXp > 0 ? `<span class="haul-xp-chip">+${view.sessionXp} XP</span>` : '';
+        const xpBit = view.sessionXp > 0 ? `<span class="haul-xp-chip">+${view.sessionXp} XP</span>` : masteryChipHtml;
         this.haulMeta.innerHTML =
           `<span class="haul-bag-mini ${bagToneClass}"><span class="haul-bag-bar"><span class="haul-bag-bar-fill" style="width:${bagPct}%"></span></span></span>${xpBit}`;
       } else {
@@ -308,7 +316,7 @@ export class SkillingMiniGameController {
     } else {
       // Crafted / Non-Pouch Showcase Mode (Cooking, Smithing, Herblore, Runecrafting)
       this.haulRoot.classList.toggle('is-bag-full', view.bagFull);
-      this.haulBadges.innerHTML = `<span class="haul-pill-badge is-skill-${view.skill}">${view.title}</span>`;
+      this.haulBadges.innerHTML = `<span class="haul-pill-badge is-skill-${view.skill}">${view.title}</span>${masteryChipHtml}`;
       const xpBit = view.sessionXp > 0 ? `<span class="haul-xp-chip">+${view.sessionXp} XP</span>` : '';
       this.haulMeta.innerHTML =
         `${xpBit}<span class="haul-bag-mini ${bagToneClass}">Bag ${view.bagUsed}/${view.bagMax}</span>`;
@@ -386,7 +394,12 @@ export class SkillingMiniGameController {
     const fishProfile = getFishSpeciesProfile(session.fishTemplateId);
     const now = performance.now();
     const effectiveBiteDelayMs = normalizeFishingBiteDelayMs(session);
-    const reelDurationMs = computeAutoReelDurationMs(session.difficulty, session.poleTier, session.fishingLevel);
+    const reelDurationMs = computeAutoReelDurationMs(
+      session.difficulty,
+      session.poleTier,
+      session.fishingLevel,
+      session.spotReqLevel ?? 1
+    );
 
     this.fishing = {
       session,
@@ -477,7 +490,9 @@ export class SkillingMiniGameController {
       audio.playSplash();
       this.emitFishingVisual(this.buildVisualSnapshot(f, 'catch_leap', 0, 0, f.outroStartedAt));
     } else {
-      this.setPillText('Slipped away! Casting again...', 'escaped');
+      const xpNote = f.outroXp && f.outroXp > 0 ? ` (+${f.outroXp} XP)` : '';
+      this.setPillText(`Slipped away!${xpNote} Casting again...`, 'escaped');
+      audio.playSplash();
       this.emitFishingVisual(this.buildVisualSnapshot(f, 'escaped', 0, 0, f.outroStartedAt));
     }
     this.ensureLoop();
@@ -886,9 +901,14 @@ export class SkillingMiniGameController {
         }
 
         const isBiteJolt = reelElapsed < FISHING_TIMING.biteJoltMs;
+        const escapingNow = Boolean(f.session.willEscape) && f.progress >= 0.72;
+        if (escapingNow) {
+          f.fishSurging = true;
+          f.tension = Math.min(1, f.tension + 0.25);
+        }
         if (!isBiteJolt) {
           const tone = f.fishSurging ? 'surging' : f.reelSpeed >= 1.0 ? 'fast-reel' : 'reeling';
-          this.setPillText(f.paceLabel, tone);
+          this.setPillText(escapingNow ? 'Fish fighting free!' : f.paceLabel, tone);
         }
 
         this.emitFishingVisual(
@@ -901,14 +921,18 @@ export class SkillingMiniGameController {
           )
         );
 
-        if (f.progress >= 1) {
+        const escapeTrigger = Boolean(f.session.willEscape) && f.progress >= 0.86;
+        if (escapeTrigger || f.progress >= 1) {
           f.phase = 'resolving';
-          audio.playCatch();
+          if (!escapeTrigger) {
+            audio.playCatch();
+          }
           this.send({
             type: 'fishing_resolve',
             sessionId: f.session.sessionId,
-            success: true,
-            perfect: false
+            success: !escapeTrigger,
+            perfect: false,
+            autoRoll: true
           });
         }
       } else if (f.phase === 'outro' && f.outroOutcome) {

@@ -1129,7 +1129,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     const stationMet = stationTier >= rec.reqStationTier;
     const unlocked = levelUnlocked && stationMet;
     const reqStationMeta = COOKING_STATION_TIERS[rec.reqStationTier];
-    const burnChance = getCookingBurnChance(cookSk.level, rec.reqLevel, player.zoneId, hasMirrorlakeDiary);
+    const burnChance = getCookingBurnChance(cookSk.level, rec.reqLevel, player.zoneId, hasMirrorlakeDiary, stationTier);
     const burnPct = Math.round(burnChance * 100);
 
     let maxCraft = 999;

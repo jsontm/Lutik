@@ -7,10 +7,17 @@ import {
   type PlayerState,
   type Rarity,
   type ResourcePouchKind,
-  type SkillHaulEvent
+  type SkillHaulEvent,
+  type SkillingMasteryBand
 } from '@lutik/shared';
 
 export type SkillingHaulSkill = SkillHaulEvent['skill'];
+
+export interface HaulMasteryBadge {
+  band: SkillingMasteryBand;
+  label: string;
+  successPct: number;
+}
 
 export interface HaulSlotItem {
   templateId: string;
@@ -55,6 +62,7 @@ export interface SkillingHaulPouchView {
   sessionCount: number;
   sessionXp: number;
   lastSummary: string | null;
+  mastery: HaulMasteryBadge | null;
 }
 
 export interface SkillingHaulShowcaseView {
@@ -71,6 +79,7 @@ export interface SkillingHaulShowcaseView {
   bagMax: number;
   bagFull: boolean;
   lastSummary: string | null;
+  mastery: HaulMasteryBadge | null;
 }
 
 export type SkillingHaulView = SkillingHaulPouchView | SkillingHaulShowcaseView;
@@ -134,6 +143,7 @@ export class SkillingHaulTracker {
   private sessionXp = 0;
   private lastSummary: string | null = null;
   private justFilledPouch = false;
+  private masteryBadge: HaulMasteryBadge | null = null;
 
   public get activeSkill(): SkillingHaulSkill | null {
     return this.skill;
@@ -151,13 +161,23 @@ export class SkillingHaulTracker {
     this.lastSummary = null;
     this.justFilledPouch = false;
     this.latestSeq = 0;
+    this.masteryBadge = null;
+  }
+
+  public setMastery(badge: HaulMasteryBadge | null): void {
+    this.masteryBadge = badge;
   }
 
   /**
    * Begins (or continues) a skilling session so the player immediately sees their live
    * Pouch slots or Crafting tray before the first gather/craft even lands.
    */
-  public beginSession(skill: SkillingHaulSkill, mode: 'gather' | 'craft', player?: PlayerState | null): void {
+  public beginSession(
+    skill: SkillingHaulSkill,
+    mode: 'gather' | 'craft',
+    player?: PlayerState | null,
+    mastery?: HaulMasteryBadge | null
+  ): void {
     const switching = this.skill !== skill || this.mode !== mode;
     if (switching) {
       this.skill = skill;
@@ -171,6 +191,7 @@ export class SkillingHaulTracker {
       this.lastSummary = null;
       this.justFilledPouch = false;
       this.latestSeq = 0;
+      this.masteryBadge = null;
       if (player && this.pouchKind) {
         const skillLvl = player.skills[skill as 'fishing' | 'woodcutting' | 'mining']?.level ?? 1;
         this.pouchCap = getResourcePouchCapacity(skillLvl).capacity;
@@ -178,6 +199,9 @@ export class SkillingHaulTracker {
       } else {
         this.pouchSlots = [];
       }
+    }
+    if (mastery !== undefined) {
+      this.masteryBadge = mastery;
     }
     if (player) {
       this.syncFromPlayer(player);
@@ -371,7 +395,8 @@ export class SkillingHaulTracker {
         bagFull,
         sessionCount: this.sessionCount,
         sessionXp: this.sessionXp,
-        lastSummary: this.lastSummary
+        lastSummary: this.lastSummary,
+        mastery: this.masteryBadge
       };
     }
 
@@ -389,7 +414,8 @@ export class SkillingHaulTracker {
       bagUsed: this.bagUsed,
       bagMax: this.bagMax,
       bagFull: this.bagUsed >= this.bagMax,
-      lastSummary: this.lastSummary
+      lastSummary: this.lastSummary,
+      mastery: this.masteryBadge
     };
   }
 }

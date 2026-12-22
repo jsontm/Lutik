@@ -1680,9 +1680,11 @@ describe('Lutik MMORPG Core Systems', () => {
     const midOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
     expect(midOak.hp).toBe(1);
 
-    // Next auto-chop fells the tree (hp -> 0, depletedUntil > now), awards oak_log & Woodcutting XP!
+    // Subsequent auto-chops fell the tree (hp -> 0, depletedUntil > now), awarding oak_log & Woodcutting XP!
     const wcXpBefore = hero.skills.woodcutting.xp;
-    world.tick(5300);
+    for (let t = 5300; t <= 10_000 && hero.activeSkill === 'woodcutting'; t += 500) {
+      world.tick(t);
+    }
     const felledOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
     expect(felledOak.hp).toBe(0);
     expect(felledOak.depletedUntil).toBeGreaterThan(5300);
@@ -1691,7 +1693,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.skills.woodcutting.xp).toBeGreaterThan(wcXpBefore);
 
     // Advance past Oak Tree's 16s respawn timer -> regrows cleanly to full durability!
-    world.tick(22_000);
+    world.tick(25_000);
     const regrownOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
     expect(regrownOak.depletedUntil).toBe(0);
     expect(regrownOak.hp).toBe(regrownOak.maxHp);
@@ -1703,8 +1705,10 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'campfire_whisperwood' }, 22_100);
     expect(msgs.some((m) => m.type === 'cooking_open')).toBe(true);
 
+    // Master Lv.1 Grilled Silver Perch (Lv.19 = 0% burn) so this end-to-end smoke test cooks cleanly despite rng = 0.25
+    hero.skills.cooking.level = 19;
     const cookXpBefore = hero.skills.cooking.xp;
-    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 22_200);
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 25_200);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
     expect(getConsumableQuantity(hero, 'raw_perch')).toBe(0);
     expect(hero.skills.cooking.xp).toBeGreaterThan(cookXpBefore);
@@ -2086,13 +2090,16 @@ describe('Lutik MMORPG Core Systems', () => {
     now += 100;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, now);
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_oak_1' }, now + 100);
-    world.tick(now + 1400);
+    for (let dt = 1400; dt <= 8000 && hero.activeSkill === 'woodcutting'; dt += 600) {
+      world.tick(now + dt);
+    }
     expect(hero.quests?.quest_starlight_cove?.stage).toBe(2);
 
-    // Stage 2: Cook Grilled Silver Perch at Woodcutter Campfire
+    // Stage 2: Cook Grilled Silver Perch at Woodcutter Campfire (Skilled Cooking Lv.10 -> clean cook at rng=0.25)
     hero.x = 11;
     hero.y = 9;
-    now += 1600;
+    hero.skills.cooking.level = 10;
+    now += 8600;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, now);
     expect(hero.quests?.quest_starlight_cove?.stage).toBe(3);
     expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('turnin');
@@ -2762,11 +2769,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.skills.smithing.xp > 0 || hero.skills.smithing.level > 1).toBe(true);
     expect(hero.diaryStats?.barsSmithed ?? 0).toBeGreaterThanOrEqual(2);
 
-    // 6. Verify OSRS Cooking Burn Mastery curve (pure math + live execution with rng=0.05!)
-    expect(getCookingBurnChance(1, 1, 'valenhold', false)).toBe(0.18);
-    expect(getCookingBurnChance(1, 1, 'valenhold', true)).toBe(0.09);
-    expect(getCookingBurnChance(5, 1, 'valenhold', false)).toBe(0);
-    expect(getCookingBurnChance(1, 1, 'starlight_cove', false)).toBe(0);
+    // 6. Verify Lv.1–200 Relative Mastery Cooking Burn curve (pure math + live execution with rng=0.05!)
+    expect(getCookingBurnChance(1, 1, 'valenhold', false, 1)).toBe(0.42);
+    expect(getCookingBurnChance(1, 1, 'valenhold', true, 1)).toBe(0.21);
+    expect(getCookingBurnChance(1, 1, 'valenhold', false, 2)).toBeLessThan(0.42);
+    expect(getCookingBurnChance(19, 1, 'valenhold', false, 1)).toBe(0);
+    expect(getCookingBurnChance(1, 1, 'starlight_cove', false, 1)).toBe(0);
 
     // At Cooking Lv.1 in Valenhold with rng=0.05 (< 0.18), Raw Silver Perch burns!
     const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
@@ -2781,8 +2789,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(false);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Burned'))).toBe(true);
 
-    // At Cooking Lv.5 (+4 above req), burn chance drops to 0% -> cooks cleanly even with rng=0.05!
-    hero.skills.cooking.level = 5;
+    // At Cooking Lv.19 (Δ = 18 mastery), burn chance drops to 0% -> cooks cleanly even with rng=0.05!
+    hero.skills.cooking.level = 19;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7500);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
 
@@ -3632,7 +3640,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
     hero.x = vhFire.x;
     hero.y = vhFire.y + 1;
-    hero.skills.cooking.level = 5;
+    hero.skills.cooking.level = 19;
     hero.inventory.push(createItemInstance('raw_perch', { id: 'pet_raw_perch', quantity: 1 }));
     hero.inventory.push(createItemInstance('oak_log', { id: 'pet_oak_log', quantity: 1 }));
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 5000);
@@ -3940,14 +3948,14 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = herb1.y + 1;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_1' }, 1200);
     expect(hero.activeSkill).toBe('herblore');
-    for (let t = 1700; t <= 5500 && hero.activeSkill === 'herblore'; t += 500) {
+    for (let t = 1700; t <= 11_000 && hero.activeSkill === 'herblore'; t += 500) {
       world.tick(t);
     }
     hero.x = 32;
     hero.y = 27;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 6000);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 11_500);
     expect(hero.activeSkill).toBe('herblore');
-    for (let t = 6500; t <= 11_000 && hero.activeSkill === 'herblore'; t += 500) {
+    for (let t = 12_000; t <= 22_000 && hero.activeSkill === 'herblore'; t += 500) {
       world.tick(t);
     }
 
@@ -3959,10 +3967,10 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 32;
     hero.y = 9;
     msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 11_600);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 22_600);
     expect(msgs.some((m) => m.type === 'herblore_open')).toBe(true);
 
-    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, 11_800);
+    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, 22_800);
     expect(hero.inventory.some((i) => i.templateId === 'elixir_might')).toBe(true);
     expect(hero.skills.herblore.level).toBeGreaterThanOrEqual(2);
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(2);
@@ -3973,16 +3981,16 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_herbalist_mortar' },
-      12_000
+      23_000
     );
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('completed');
     const scholarElixir = hero.inventory.find((i) => i.templateId === 'elixir_scholar');
     expect(scholarElixir?.quantity).toBe(2);
 
     // 5. Drink Elixir of the Scholar -> grants +25% XP multiplier buff
-    expect(getPlayerXpMultiplier(hero, 12_200)).toBe(1);
-    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, 12_200);
-    expect(getPlayerXpMultiplier(hero, 12_300)).toBe(1.25);
+    expect(getPlayerXpMultiplier(hero, 23_200)).toBe(1);
+    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, 23_200);
+    expect(getPlayerXpMultiplier(hero, 23_300)).toBe(1.25);
   });
 
   it('supports Runecrafting Rune Essence harvesting, Runic Altar attunement, Waystone cooldown reset & Aegis Ward shield', async () => {

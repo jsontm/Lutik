@@ -1110,10 +1110,13 @@ export interface ResourceNodeState {
   respawnMs: number;
 }
 
+export type SkillingMasteryBand = 'novice' | 'learning' | 'skilled' | 'master';
+
 export interface FishingSessionInfo {
   sessionId: string;
   nodeId: string;
   spotName: string;
+  spotReqLevel?: number;
   fishTemplateId: string;
   fishName: string;
   fishRarity: Rarity;
@@ -1127,12 +1130,19 @@ export interface FishingSessionInfo {
   toolMatched?: boolean;
   /** True when the fishing tool was auto-drawn straight from the hero's inventory bag (leaving combat weapon equipped!) */
   fromBag?: boolean;
+  /** Authoritative escape roll & mastery profile from the Relative Mastery Curve */
+  escapeChance?: number;
+  willEscape?: boolean;
+  masteryBand?: SkillingMasteryBand;
+  masteryLabel?: string;
+  catchChancePct?: number;
 }
 
 export interface WoodcuttingSessionInfo {
   nodeId: string;
   mode?: 'woodcutting' | 'mining' | 'herblore' | 'runecrafting';
   treeName: string;
+  reqLevel?: number;
   logTemplateId: string;
   toolTemplateId?: string;
   toolName?: string;
@@ -1147,6 +1157,9 @@ export interface WoodcuttingSessionInfo {
   chopIntervalMs: number;
   lastActionText?: string;
   lastHitOutcome?: 'glance' | 'hit' | 'heavy';
+  masteryBand?: SkillingMasteryBand;
+  masteryLabel?: string;
+  cleanHitPct?: number;
 }
 
 export interface SkillHaulEvent {
@@ -1893,7 +1906,7 @@ export type ClientMessage =
   | { type: 'interact_shrine'; shrineId: string }
   | { type: 'interact_node'; nodeId: string }
   | { type: 'equip_tool_and_interact'; toolItemId: string; nodeId: string }
-  | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean }
+  | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean; autoRoll?: boolean }
   | { type: 'fishing_cancel' }
   | { type: 'woodcut_sweetspot'; nodeId: string }
   | { type: 'woodcut_cancel' }

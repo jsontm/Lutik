@@ -4459,7 +4459,15 @@ network.subscribe((msg: ServerMessage) => {
         used: selfPlayer?.inventory.length ?? 0,
         max: MAX_INVENTORY_SIZE
       });
-      skillingUi.beginHaulSession('fishing', 'gather', selfPlayer);
+      const fishMastery =
+        msg.session.masteryBand && msg.session.masteryLabel
+          ? {
+              band: msg.session.masteryBand,
+              label: msg.session.masteryLabel,
+              successPct: msg.session.catchChancePct ?? 100
+            }
+          : null;
+      skillingUi.beginHaulSession('fishing', 'gather', selfPlayer, fishMastery);
       showActiveSkillingBar('fishing');
       break;
     }
@@ -4484,7 +4492,15 @@ network.subscribe((msg: ServerMessage) => {
       skillingUi.setWoodcutState(msg.session);
       if (msg.session) {
         const gatherSkill = msg.session.mode ?? 'woodcutting';
-        skillingUi.beginHaulSession(gatherSkill, 'gather', selfPlayer);
+        const gatherMastery =
+          msg.session.masteryBand && msg.session.masteryLabel
+            ? {
+                band: msg.session.masteryBand,
+                label: msg.session.masteryLabel,
+                successPct: msg.session.cleanHitPct ?? 100
+              }
+            : null;
+        skillingUi.beginHaulSession(gatherSkill, 'gather', selfPlayer, gatherMastery);
         showActiveSkillingBar(gatherSkill);
       } else {
         skillingUi.scheduleHaulAutoHide();

@@ -150,6 +150,9 @@ import {
 import {
   addToResourcePouch,
   canStationCraftSmithingRecipe,
+  computeFishingMasteryProfile,
+  computeGatherMasteryProfile,
+  computeGatherSwingIntervalMs,
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
   FISHING_SPOT_TIERS,
@@ -640,6 +643,9 @@ interface ServerFishingSession {
   xp: number;
   startedAt: number;
   biteDelayMs: number;
+  spotReqLevel: number;
+  escapeChance: number;
+  willEscape: boolean;
 }
 
 interface ServerWoodcutSession {
@@ -696,6 +702,7 @@ interface ServerPlayer {
   lastPetAutoFeedAt?: number;
   pendingInteraction: PendingInteraction | null;
   fishingSession: ServerFishingSession | null;
+  consecutiveFishEscapes?: number;
   woodcutSession: ServerWoodcutSession | null;
   attackHeld: boolean;
   pendingAttack: boolean;
@@ -1789,7 +1796,7 @@ export class GameWorld {
         this.handleEquipToolAndInteract(sp, msg.toolItemId, msg.nodeId, nowMs);
         return;
       case 'fishing_resolve':
-        this.handleFishingResolve(sp, msg.sessionId, Boolean(msg.success), Boolean(msg.perfect), nowMs);
+        this.handleFishingResolve(sp, msg.sessionId, Boolean(msg.success), Boolean(msg.perfect), nowMs, Boolean(msg.autoRoll));
         return;
       case 'fishing_cancel':
         this.cancelActiveSkilling(sp, true);
@@ -9972,7 +9979,8 @@ export class GameWorld {
       if (node.maxHp <= 1) {
         this.rollInitialNodeHp(node);
       }
-      const chopIntervalMs = Math.max(540, Math.round(860 - Math.min(240, (herbLvl - 1) * 20)));
+      const chopIntervalMs = computeGatherSwingIntervalMs(860, herbLvl, node.reqLevel, 1);
+      const herbMastery = computeGatherMasteryProfile('herblore', herbLvl, 1, node.reqLevel);
 
       sp.woodcutSession = {
         nodeId: node.id,
@@ -10001,6 +10009,7 @@ export class GameWorld {
           nodeId: node.id,
           mode: 'herblore',
           treeName: herbDef.name,
+          reqLevel: node.reqLevel,
           logTemplateId: herbDef.herbTemplateId,
           toolTemplateId: herbDef.herbTemplateId,
           hp: node.hp,
@@ -10008,7 +10017,10 @@ export class GameWorld {
           axeTier: 1,
           woodcuttingLevel: herbLvl,
           chopIntervalMs,
-          lastActionText: 'Kneeling to trim fresh stems...'
+          lastActionText: 'Kneeling to trim fresh stems...',
+          masteryBand: herbMastery.mastery.band,
+          masteryLabel: herbMastery.mastery.label,
+          cleanHitPct: herbMastery.cleanHitPct
         }
       });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -10034,7 +10046,8 @@ export class GameWorld {
       if (node.maxHp <= 1) {
         this.rollInitialNodeHp(node);
       }
-      const chopIntervalMs = Math.max(560, Math.round(900 - Math.min(240, (rcLvl - 1) * 22)));
+      const chopIntervalMs = computeGatherSwingIntervalMs(900, rcLvl, node.reqLevel, 1);
+      const rcMastery = computeGatherMasteryProfile('runecrafting', rcLvl, 1, node.reqLevel);
 
       sp.woodcutSession = {
         nodeId: node.id,
@@ -10063,6 +10076,7 @@ export class GameWorld {
           nodeId: node.id,
           mode: 'runecrafting',
           treeName: essDef.name,
+          reqLevel: node.reqLevel,
           logTemplateId: essDef.essenceTemplateId,
           toolTemplateId: essDef.essenceTemplateId,
           hp: node.hp,
@@ -10070,7 +10084,10 @@ export class GameWorld {
           axeTier: 1,
           woodcuttingLevel: rcLvl,
           chopIntervalMs,
-          lastActionText: 'Channeling arcane ley stream...'
+          lastActionText: 'Channeling arcane ley stream...',
+          masteryBand: rcMastery.mastery.band,
+          masteryLabel: rcMastery.mastery.label,
+          cleanHitPct: rcMastery.cleanHitPct
         }
       });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -10128,25 +10145,31 @@ export class GameWorld {
       const toolMatched = true;
 
       const sessionId = `fish_${generateId().slice(0, 8)}`;
-      // Tool-paced intro + genuine variable wait (shortest for shallow cast nets, longest for deep harpoons)
-      const [minWaitMs, spreadWaitMs] =
-        toolStyle === 'net'
-          ? [2350, 2200]
-          : toolStyle === 'spear'
-            ? [2450, 2400]
-            : toolStyle === 'fly_rod'
-              ? [2600, 2700]
-              : toolStyle === 'harpoon'
-                ? [2850, 3100]
-                : [2650, 3100];
-      const biteDelayMs = Math.round(minWaitMs + this.rng() * spreadWaitMs);
+      // Relative Mastery Curve (Δ = fishingLevel − spotReqLevel + toolTier bonus):
+      // Novice anglers wait longer and risk fish slipping free; Master anglers catch briskly at 100%!
+      const spotReqLevel = Math.max(1, node.reqLevel || spotDef.reqLevel || 1);
+      const fishMastery = computeFishingMasteryProfile({
+        fishingLevel: fishingLvl,
+        spotReqLevel,
+        toolTier: pole.tier,
+        fishDifficulty: rolled.difficulty,
+        toolStyle
+      });
+      const biteDelayMs = Math.round(fishMastery.minWaitMs + this.rng() * fishMastery.spreadWaitMs);
+      // Anti-frustration cap: never slip more than 2 bites in a row!
+      const prevEscapes = sp.consecutiveFishEscapes ?? 0;
+      const willEscape = prevEscapes < 2 && fishMastery.escapeChance > 0 && this.rng() < fishMastery.escapeChance;
+
       sp.fishingSession = {
         sessionId,
         nodeId: node.id,
         fishTemplateId: rolled.templateId,
         xp: rolled.xp,
         startedAt: nowMs,
-        biteDelayMs
+        biteDelayMs,
+        spotReqLevel,
+        escapeChance: fishMastery.escapeChance,
+        willEscape
       };
       sp.state.activeSkill = 'fishing';
       sp.state.skillNodeId = node.id;
@@ -10161,6 +10184,7 @@ export class GameWorld {
           sessionId,
           nodeId: node.id,
           spotName: spotDef.name,
+          spotReqLevel,
           fishTemplateId: rolled.templateId,
           fishName: fishTpl.name,
           fishRarity: rolled.rarity,
@@ -10172,7 +10196,12 @@ export class GameWorld {
           toolTemplateId: pole.item.templateId,
           toolName: pole.item.name,
           toolMatched,
-          fromBag: pole.fromBag
+          fromBag: pole.fromBag,
+          escapeChance: fishMastery.escapeChance,
+          willEscape,
+          masteryBand: fishMastery.mastery.band,
+          masteryLabel: fishMastery.mastery.label,
+          catchChancePct: fishMastery.catchChancePct
         }
       });
       return;
@@ -10211,8 +10240,8 @@ export class GameWorld {
         return;
       }
       const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
-      const speedMult = Math.max(0.45, 1 - (axe.tier - 1) * 0.22 - Math.min(0.25, (wcLvl - 1) * 0.025));
-      const chopIntervalMs = Math.max(520, Math.round(treeDef.baseChopMs * speedMult));
+      const chopIntervalMs = computeGatherSwingIntervalMs(treeDef.baseChopMs, wcLvl, node.reqLevel, axe.tier);
+      const wcMastery = computeGatherMasteryProfile('woodcutting', wcLvl, axe.tier, node.reqLevel);
       const toolDrawMs = axe.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
@@ -10244,6 +10273,7 @@ export class GameWorld {
           nodeId: node.id,
           mode: 'woodcutting',
           treeName: treeDef.name,
+          reqLevel: node.reqLevel,
           logTemplateId: treeDef.logTemplateId,
           toolTemplateId: axe.item.templateId,
           toolName: axe.item.name,
@@ -10253,7 +10283,10 @@ export class GameWorld {
           maxHp: node.maxHp,
           axeTier: axe.tier,
           woodcuttingLevel: wcLvl,
-          chopIntervalMs
+          chopIntervalMs,
+          masteryBand: wcMastery.mastery.band,
+          masteryLabel: wcMastery.mastery.label,
+          cleanHitPct: wcMastery.cleanHitPct
         }
       });
       return;
@@ -10292,8 +10325,8 @@ export class GameWorld {
         return;
       }
       const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
-      const speedMult = Math.max(0.45, 1 - (pick.tier - 1) * 0.2 - Math.min(0.25, (miningLvl - 1) * 0.025));
-      const mineIntervalMs = Math.max(520, Math.round(oreDef.baseMineMs * speedMult));
+      const mineIntervalMs = computeGatherSwingIntervalMs(oreDef.baseMineMs, miningLvl, node.reqLevel, pick.tier);
+      const mineMastery = computeGatherMasteryProfile('mining', miningLvl, pick.tier, node.reqLevel);
       const toolDrawMs = pick.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
@@ -10325,6 +10358,7 @@ export class GameWorld {
           nodeId: node.id,
           mode: 'mining',
           treeName: oreDef.name,
+          reqLevel: node.reqLevel,
           logTemplateId: oreDef.oreTemplateId,
           toolTemplateId: pick.item.templateId,
           toolName: pick.item.name,
@@ -10334,7 +10368,10 @@ export class GameWorld {
           maxHp: node.maxHp,
           axeTier: pick.tier,
           woodcuttingLevel: miningLvl,
-          chopIntervalMs: mineIntervalMs
+          chopIntervalMs: mineIntervalMs,
+          masteryBand: mineMastery.mastery.band,
+          masteryLabel: mineMastery.mastery.label,
+          cleanHitPct: mineMastery.cleanHitPct
         }
       });
     }
@@ -10345,7 +10382,8 @@ export class GameWorld {
     sessionId: string,
     success: boolean,
     perfect: boolean,
-    nowMs: number
+    nowMs: number,
+    autoRoll = false
   ): void {
     const session = sp.fishingSession;
     if (!session || session.sessionId !== sessionId) return;
@@ -10357,21 +10395,35 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, false);
 
-    if (!success) {
+    // Live auto-fishing resolves via the server's authoritative Relative Mastery escape roll;
+    // explicit legacy client/test calls respect `success` directly for deterministic testing.
+    const landed = autoRoll ? !session.willEscape : success;
+
+    if (!landed) {
+      sp.consecutiveFishEscapes = (sp.consecutiveFishEscapes ?? 0) + 1;
+      const learningBaseXp = Math.max(2, Math.round(session.xp * 0.15));
+      const learningXp = this.grantLifeSkillXp(sp, zone, 'fishing', learningBaseXp, nowMs);
+      sp.dirtySave = true;
       this.emitEffect(zone.id, {
         kind: 'splash',
         fromX: fx,
         fromY: fy,
         toX: fx,
         toY: fy,
-        text: 'SLIPPED!',
+        text: `SLIPPED!`,
         color: '#ffb74d',
         timestamp: nowMs
       });
-      sp.send({ type: 'fishing_end', reason: 'escaped' });
-      sp.send({ type: 'toast', text: 'The fish slipped off your hook! Cast again.', tone: 'warning' });
+      sp.send({ type: 'fishing_end', reason: 'escaped', xp: learningXp });
+      sp.send({
+        type: 'toast',
+        text: `The fish slipped away! (+${learningXp} Learning XP) — higher Fishing or a better tool improves your catch rate.`,
+        tone: 'warning'
+      });
       return;
     }
+
+    sp.consecutiveFishEscapes = 0;
 
     const fishTpl = ITEM_TEMPLATES[session.fishTemplateId];
     if (!fishTpl) {
@@ -10958,12 +11010,13 @@ export class GameWorld {
       this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
     }
 
-    // OSRS Cooking Burn Mastery curve (0% burn at Starlight Cove Hearth or +4 levels above req!)
+    // Lv.1–200 Relative Mastery Cooking burn curve (0% burn at Starlight Cove Hearth or +18 effective mastery!)
     const burnChance = getCookingBurnChance(
       cookLvl,
       recipe.reqLevel,
       zone.id,
-      hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth')
+      hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth'),
+      stationTier
     );
     let succeeded = 0;
     let burnt = 0;
