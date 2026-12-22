@@ -8,6 +8,7 @@ export * from './gearTiers.js';
 export * from './skillGuides.js';
 export * from './quests.js';
 export * from './npcDialogues.js';
+export * from './worldProps.js';
 export * from './diaries.js';
 export * from './guilds.js';
 export * from './monsters.js';

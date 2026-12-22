@@ -48,6 +48,7 @@ import {
   getFishSpeciesProfile,
   normalizeFishingBiteDelayMs,
   resolveFishingIntroPhase,
+  shouldShowFishingSpotLabel,
   resolveFishingOutroPhase
 } from '../fishingAnimation';
 import { getLocalPlaytestSession } from '../localPlaytest';
@@ -775,5 +776,18 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     const forgeSmith = session.characters.find((c) => c.name === 'ForgeSmith');
     expect(forgeSmith).toBeDefined();
     expect(forgeSmith?.zoneName).toBe('Ironpeak Quarry');
+  });
+
+  it('hides fishing spot world nameplates throughout active fishing (including brief recast pauses) and restores them when idle', () => {
+    // Idle or doing another non-fishing skill: fishing spot labels stay visible
+    expect(shouldShowFishingSpotLabel({ selfActiveSkill: null, hasSelfFishingVisual: false, selfFishingSessionActive: false })).toBe(true);
+    expect(shouldShowFishingSpotLabel({ selfActiveSkill: 'cooking', hasSelfFishingVisual: false, selfFishingSessionActive: false })).toBe(true);
+
+    // Actively fishing (server activeSkill, client visual frame, OR auto-recast pause): labels hide cleanly!
+    expect(shouldShowFishingSpotLabel({ selfActiveSkill: 'fishing', hasSelfFishingVisual: true, selfFishingSessionActive: true })).toBe(false);
+    expect(shouldShowFishingSpotLabel({ selfActiveSkill: 'fishing', hasSelfFishingVisual: false, selfFishingSessionActive: false })).toBe(false);
+    expect(shouldShowFishingSpotLabel({ selfActiveSkill: null, hasSelfFishingVisual: true, selfFishingSessionActive: true })).toBe(false);
+    // Brief 320ms auto-recast pause between catches: snapshot is null, sessionActive stays true -> zero label flicker!
+    expect(shouldShowFishingSpotLabel({ selfActiveSkill: null, hasSelfFishingVisual: false, selfFishingSessionActive: true })).toBe(false);
   });
 });

@@ -714,6 +714,16 @@
         <!-- Toast Notifications -->
         <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
+        <!-- Live Skilling Haul Tray (Filling Pouch/Bag Slots for Gathering & Crafted Showcase for Crafting) -->
+        <div id="skilling-haul-tray" class="skilling-haul-tray" aria-label="Skilling Haul" aria-live="polite" hidden>
+          <div class="haul-tray-header">
+            <div id="haul-tray-badges" class="haul-tray-badges"></div>
+            <div id="haul-tray-meta" class="haul-tray-meta"></div>
+            <button id="btn-haul-close" class="haul-tray-close" type="button" aria-label="Dismiss Haul">✕</button>
+          </div>
+          <div id="haul-tray-track" class="haul-tray-track"></div>
+        </div>
+
         <!-- Ultra-slim Floating Continuous Auto-Fishing Status Pill (no mini-game box!) -->
         <div id="fishing-status-pill" class="fishing-status-pill" aria-label="Fishing Status" aria-live="polite" hidden>
           <img id="fish-pill-icon" class="fish-pill-icon" src="" alt="" draggable="false" />

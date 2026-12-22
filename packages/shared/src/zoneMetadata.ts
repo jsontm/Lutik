@@ -1,4 +1,11 @@
+import {
+  getCookingStationTier,
+  getSmithingStationMeta,
+  isGrandKitchenNode,
+  isIndoorCookingStation
+} from './skilling.js';
 import type { NpcState, PortalRect, PortalState, ResourceNodeState, TileType, ZoneMapData } from './types.js';
+import { getWorldPropCollider, getZoneWorldProps } from './worldProps.js';
 
 export interface ZoneNpcMetadata {
   id: string;
@@ -426,40 +433,103 @@ export function getSolidTileCollider(map: ZoneMapData, tx: number, ty: number): 
   };
 }
 
-export function getResourceNodeCollider(
-  node: Pick<ResourceNodeState, 'kind' | 'x' | 'y' | 'hp' | 'depletedUntil'>,
+export function getResourceNodeColliders(
+  node: Pick<ResourceNodeState, 'kind' | 'x' | 'y' | 'hp' | 'depletedUntil'> &
+    Partial<Pick<ResourceNodeState, 'id' | 'tierId'>>,
   nowMs?: number
-): SolidTileRect | null {
+): SolidTileRect[] {
   const depleted = node.hp <= 0 || (typeof nowMs === 'number' && node.depletedUntil > nowMs);
   const nx = node.x;
   const ny = node.y;
   switch (node.kind) {
     case 'tree':
       // Harvestable timber tree trunk base (or compact stump when felled)
-      return depleted
-        ? { minX: nx + 0.28, maxX: nx + 0.72, minY: ny + 0.64, maxY: ny + 0.92 }
-        : { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.94 };
+      return [
+        depleted
+          ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.92 }
+          : { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.94 }
+      ];
     case 'ore_vein':
-      return depleted
-        ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
-        : { minX: nx + 0.14, maxX: nx + 0.86, minY: ny + 0.42, maxY: ny + 0.92 };
+      return [
+        depleted
+          ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
+          : { minX: nx + 0.14, maxX: nx + 0.86, minY: ny + 0.42, maxY: ny + 0.92 }
+      ];
     case 'rune_essence_rock':
-      return depleted
-        ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
-        : { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 };
+      return [
+        depleted
+          ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
+          : { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 }
+      ];
     case 'rune_altar':
-      return { minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.36, maxY: ny + 0.92 };
-    case 'anvil':
-      return { minX: nx + 0.1, maxX: nx + 0.9, minY: ny + 0.38, maxY: ny + 0.92 };
+      return [{ minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.36, maxY: ny + 0.92 }];
     case 'cauldron':
-      return { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 };
-    case 'campfire':
-      return { minX: nx + 0.06, maxX: nx + 0.94, minY: ny + 0.38, maxY: ny + 0.92 };
+      return [{ minX: nx + 0.16, maxX: nx + 0.84, minY: ny + 0.42, maxY: ny + 0.92 }];
+    case 'campfire': {
+      const stationTier = getCookingStationTier(node.id, node.tierId);
+      if (stationTier <= 1) {
+        return [{ minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.36, maxY: ny + 0.9 }];
+      }
+      const isIndoor = isIndoorCookingStation(node.id, node.tierId);
+      const isGrand = isGrandKitchenNode(node.id);
+      if (isIndoor) {
+        // Indoor Grand Tavern / Guild Master Kitchen: West Butcher Prep Island + Central Hearth Kitchen + East Copper Cauldron Range
+        return [
+          { minX: nx - 1.6, maxX: nx - 0.55, minY: ny + 0.12, maxY: ny + 0.9 },
+          { minX: nx - 0.58, maxX: nx + 1.58, minY: ny + 0.12, maxY: ny + 0.9 },
+          { minX: nx + 1.65, maxX: nx + 2.7, minY: ny + 0.12, maxY: ny + 0.9 }
+        ];
+      }
+      if (isGrand) {
+        // Grand Outdoor Brick Kitchen (72x48 sprite: wooden prep counter + brick hearth oven, front brick apron stays walkable!)
+        return [{ minX: nx - 0.58, maxX: nx + 1.58, minY: ny + 0.12, maxY: ny + 0.9 }];
+      }
+      // Compact Field Kitchen (54x44 sprite: prep counter + stone field oven)
+      return [{ minX: nx - 0.32, maxX: nx + 1.32, minY: ny + 0.14, maxY: ny + 0.9 }];
+    }
+    case 'anvil': {
+      const smithMeta = getSmithingStationMeta(node.id, node.tierId);
+      if (smithMeta.isIndoor) {
+        // Indoor Grand Master Foundry: West Blast Smelter + Center Anvil/Forge + East Armorer's Bench + Far-East Grindstone + Front-East Quench Barrel
+        return [
+          { minX: nx - 2.12, maxX: nx - 0.24, minY: ny + 0.12, maxY: ny + 0.92 },
+          { minX: nx - 0.2, maxX: nx + 1.2, minY: ny + 0.16, maxY: ny + 0.92 },
+          { minX: nx + 1.25, maxX: nx + 2.25, minY: ny + 0.18, maxY: ny + 0.92 },
+          { minX: nx + 2.38, maxX: nx + 3.12, minY: ny + 0.44, maxY: ny + 0.94 },
+          { minX: nx + 2.46, maxX: nx + 3.16, minY: ny + 0.78, maxY: ny + 1.22 }
+        ];
+      }
+      if (smithMeta.role === 'smelter') {
+        // Outdoor Blast Smelter Kiln & Ingot Mold Table + East Oak Quench Barrel
+        return [
+          { minX: nx - 0.45, maxX: nx + 1.45, minY: ny + 0.12, maxY: ny + 0.92 },
+          { minX: nx + 1.58, maxX: nx + 2.3, minY: ny + 0.44, maxY: ny + 0.94 }
+        ];
+      }
+      // Outdoor Quarry Forge & Anvil + West Quench Barrel + East Sandstone Grindstone
+      return [
+        { minX: nx - 1.1, maxX: nx - 0.38, minY: ny + 0.44, maxY: ny + 0.94 },
+        { minX: nx - 0.2, maxX: nx + 1.2, minY: ny + 0.16, maxY: ny + 0.92 },
+        { minX: nx + 1.38, maxX: nx + 2.14, minY: ny + 0.44, maxY: ny + 0.94 }
+      ];
+    }
     case 'fishing_spot':
     case 'herb_patch':
     default:
-      return null;
+      return [];
   }
+}
+
+export function getResourceNodeCollider(
+  node: Pick<ResourceNodeState, 'kind' | 'x' | 'y' | 'hp' | 'depletedUntil'> &
+    Partial<Pick<ResourceNodeState, 'id' | 'tierId'>>,
+  nowMs?: number
+): SolidTileRect | null {
+  const list = getResourceNodeColliders(node, nowMs);
+  if (list.length === 0) return null;
+  if (list.length === 1) return list[0];
+  // Return the central workstation rect when callers expect a single bounding box
+  return list[1] ?? list[0];
 }
 
 export function isTileWalkable(map: ZoneMapData, x: number, y: number): boolean {
@@ -493,22 +563,87 @@ export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
     }
   }
 
-  // Physical skilling structures (harvestable trees, ore rocks, rune spires, altars, anvils, cauldrons, campfires)
+  // Physical skilling & crafting structures (trees, rocks, altars, cauldrons, multi-tile cooking kitchens & smithing foundries)
   const nodes = map.resourceNodes;
   if (nodes && nodes.length > 0) {
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
-      if (node.x + 1 < foot.minX || node.x > foot.maxX || node.y + 1 < foot.minY || node.y > foot.maxY) {
+      const padX = node.kind === 'campfire' || node.kind === 'anvil' ? 3.5 : 1.0;
+      const padY = node.kind === 'anvil' ? 1.5 : 1.0;
+      if (
+        node.x + padX < foot.minX ||
+        node.x - padX > foot.maxX ||
+        node.y + padY < foot.minY ||
+        node.y - 0.5 > foot.maxY
+      ) {
         continue;
       }
-      const solid = getResourceNodeCollider(node);
+      const solids = getResourceNodeColliders(node);
+      for (let s = 0; s < solids.length; s++) {
+        const solid = solids[s];
+        if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
+          return false;
+        }
+      }
+    }
+  }
+
+  // Physical world & interior props (fences, tree stumps, boulders, braziers, counters, tables, crates, shelves, racks, minecarts)
+  const props = getZoneWorldProps(map.id);
+  if (props && props.length > 0) {
+    for (let i = 0; i < props.length; i++) {
+      const prop = props[i];
+      if (prop.groundLayer) continue;
+      if (prop.x + 1.2 < foot.minX || prop.x - 0.2 > foot.maxX || prop.y + 1.2 < foot.minY || prop.y > foot.maxY) {
+        continue;
+      }
+      const solid = getWorldPropCollider(prop);
       if (!solid) continue;
       if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
         return false;
       }
     }
   }
+
   return true;
+}
+
+/**
+ * Finds the nearest walkable coordinate around (x, y) so returning players whose saved
+ * location overlaps a newly solid structure are gently nudged onto the closest open spot
+ * instead of getting stuck or teleported across the map.
+ */
+export function findNearestWalkablePos(map: ZoneMapData, x: number, y: number): { x: number; y: number } {
+  if (Number.isFinite(x) && Number.isFinite(y) && isBoxWalkable(map, x, y)) {
+    return { x, y };
+  }
+  if (Number.isFinite(x) && Number.isFinite(y)) {
+    // Prefer nudging south first (front apron of kitchens/counters/walls), then spiral radially
+    const radii = [0.4, 0.75, 1.1, 1.5, 2.0, 2.6, 3.2];
+    const dirs: Array<[number, number]> = [
+      [0, 1],
+      [-0.5, 1],
+      [0.5, 1],
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [-1, 1],
+      [1, 1],
+      [-1, -1],
+      [1, -1]
+    ];
+    for (const r of radii) {
+      for (const [dx, dy] of dirs) {
+        const mag = Math.hypot(dx, dy);
+        const cx = x + (dx / mag) * r;
+        const cy = y + (dy / mag) * r;
+        if (isBoxWalkable(map, cx, cy)) {
+          return { x: Number(cx.toFixed(2)), y: Number(cy.toFixed(2)) };
+        }
+      }
+    }
+  }
+  return { x: map.spawnX, y: map.spawnY };
 }
 
 export function getPortalSignpostPos(map: ZoneMapData, portal: PortalState): PortalSignpostPos {

@@ -691,6 +691,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawRawFish24('moonfin');
     case 'raw_starlight_salmon':
       return drawRawFish24('salmon');
+    case 'raw_cinderfish':
+      return drawRawFish24('cinder');
     // Timber Logs
     case 'oak_log':
       return drawLog24('oak');
@@ -700,6 +702,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawLog24('willow');
     case 'elderwood_log':
       return drawLog24('elderwood');
+    case 'ashen_log':
+      return drawLog24('ashen');
     // Cooked Foods
     case 'grilled_perch':
       return drawCookedFood24('perch');
@@ -771,6 +775,10 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawOre24('mithril');
     case 'starlight_ore':
       return drawOre24('starlight');
+    case 'magma_ore':
+      return drawOre24('magma');
+    case 'obsidian_ore':
+      return drawOre24('obsidian');
     // Smelted Bars
     case 'bronze_bar':
       return drawIngotBar24('bronze');
@@ -854,7 +862,7 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawRuneStone24('#7e22ce', '#d8b4fe', '#fde047');
     // Desert Oasis Catch & Biome Gear
     case 'raw_oasis_koi':
-      return drawRawFish24('carp');
+      return drawRawFish24('koi');
     case 'spiced_oasis_koi':
       return drawCookedFood24('carp');
     case 'scorpion_fang_blade':
@@ -1300,7 +1308,9 @@ function drawWoodAxe24(variant: 'iron' | 'steel' | 'runic'): HTMLCanvasElement {
   return applyPixelOutline(c, '#16110c');
 }
 
-function drawRawFish24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfin' | 'salmon'): HTMLCanvasElement {
+function drawRawFish24(
+  variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfin' | 'salmon' | 'koi' | 'cinder'
+): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
     const palettes: Record<
       typeof variant,
@@ -1311,7 +1321,9 @@ function drawRawFish24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfin' 
       bass: { back: '#285936', body: '#4c9459', belly: '#cce6be', fin: '#326e41', stripe: '#1e4228' },
       carp: { back: '#c97814', body: '#f5b82e', belly: '#fff0a6', fin: '#e85826', glint: '#fff9d6' },
       moonfin: { back: '#2b245e', body: '#5f52b8', belly: '#b9b4f2', fin: '#9c7dff', glint: '#e4deff' },
-      salmon: { back: '#9e2a5c', body: '#eb6585', belly: '#ffd1cc', fin: '#52d6f5', glint: '#fff4a3' }
+      salmon: { back: '#9e2a5c', body: '#eb6585', belly: '#ffd1cc', fin: '#52d6f5', glint: '#fff4a3' },
+      koi: { back: '#0d9488', body: '#38d9c0', belly: '#fef3c7', fin: '#f59e0b', stripe: '#f97316', glint: '#ffffff' },
+      cinder: { back: '#451a03', body: '#b91c1c', belly: '#fb923c', fin: '#f97316', stripe: '#fde047', glint: '#fef08a' }
     };
     const pal = palettes[variant];
 
@@ -1338,13 +1350,16 @@ function drawRawFish24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfin' 
         px(ctx, 10, 9, pal.glint!, 1, 1);
         px(ctx, 13, 10, pal.glint!, 1, 1);
         px(ctx, 15, 9, pal.glint!, 1, 1);
+      } else if (variant === 'koi') {
+        px(ctx, 9, 9, pal.stripe, 3, 3);
+        px(ctx, 14, 11, pal.stripe, 2, 3);
       } else {
         px(ctx, 10, 9, pal.stripe, 1, 4);
         px(ctx, 13, 9, pal.stripe, 1, 4);
         px(ctx, 16, 9, pal.stripe, 1, 3);
       }
     }
-    if (variant === 'carp' || variant === 'moonfin' || variant === 'salmon') {
+    if (variant === 'carp' || variant === 'moonfin' || variant === 'salmon' || variant === 'koi' || variant === 'cinder') {
       px(ctx, 12, 10, pal.glint ?? '#ffffff', 2, 1);
       px(ctx, 18, 6, pal.glint ?? '#ffffff', 1, 1);
     }
@@ -1357,16 +1372,40 @@ function drawRawFish24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfin' 
   return applyPixelOutline(c, '#16110c');
 }
 
-function drawLog24(variant: 'oak' | 'birch' | 'willow' | 'elderwood'): HTMLCanvasElement {
+function drawLog24(variant: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
     const barkDark =
-      variant === 'birch' ? '#b8b2a6' : variant === 'willow' ? '#424d36' : variant === 'elderwood' ? '#2e1e38' : '#4f2f18';
+      variant === 'birch'
+        ? '#b8b2a6'
+        : variant === 'willow'
+          ? '#424d36'
+          : variant === 'elderwood'
+            ? '#2e1e38'
+            : variant === 'ashen'
+              ? '#1c1917'
+              : '#4f2f18';
     const barkMid =
-      variant === 'birch' ? '#e3dfd5' : variant === 'willow' ? '#63734f' : variant === 'elderwood' ? '#4e3361' : '#7d4d27';
+      variant === 'birch'
+        ? '#e3dfd5'
+        : variant === 'willow'
+          ? '#63734f'
+          : variant === 'elderwood'
+            ? '#4e3361'
+            : variant === 'ashen'
+              ? '#3b3330'
+              : '#7d4d27';
     const barkHi =
-      variant === 'birch' ? '#f7f5f0' : variant === 'willow' ? '#85996c' : variant === 'elderwood' ? '#704d8a' : '#a36b3b';
-    const cutOuter = variant === 'elderwood' ? '#c97828' : '#d9b077';
-    const cutInner = variant === 'elderwood' ? '#ffd54f' : '#f2d9a8';
+      variant === 'birch'
+        ? '#f7f5f0'
+        : variant === 'willow'
+          ? '#85996c'
+          : variant === 'elderwood'
+            ? '#704d8a'
+            : variant === 'ashen'
+              ? '#574c47'
+              : '#a36b3b';
+    const cutOuter = variant === 'elderwood' ? '#c97828' : variant === 'ashen' ? '#9a3412' : '#d9b077';
+    const cutInner = variant === 'elderwood' ? '#ffd54f' : variant === 'ashen' ? '#fb923c' : '#f2d9a8';
 
     // Angled cylindrical timber log
     px(ctx, 4, 12, barkDark, 14, 6);
@@ -1383,6 +1422,10 @@ function drawLog24(variant: 'oak' | 'birch' | 'willow' | 'elderwood'): HTMLCanva
     } else if (variant === 'elderwood') {
       px(ctx, 8, 11, '#ffb84d', 3, 1);
       px(ctx, 11, 14, '#ff8f3b', 3, 1);
+    } else if (variant === 'ashen') {
+      px(ctx, 7, 12, '#f97316', 3, 1);
+      px(ctx, 11, 14, '#ef4444', 4, 1);
+      px(ctx, 12, 11, '#fde047', 2, 1);
     } else {
       px(ctx, 7, 12, barkDark, 5, 1);
       px(ctx, 10, 14, barkDark, 5, 1);
@@ -1524,18 +1567,42 @@ function drawPickaxe24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight'): HTMLC
   return applyPixelOutline(c, '#17120e');
 }
 
-function drawOre24(tier: 'copper' | 'iron' | 'mithril' | 'starlight'): HTMLCanvasElement {
+function drawOre24(tier: 'copper' | 'iron' | 'mithril' | 'starlight' | 'magma' | 'obsidian'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
     const vein =
-      tier === 'starlight' ? '#c084fc' : tier === 'mithril' ? '#38bdf8' : tier === 'iron' ? '#cbd5e1' : '#e08245';
+      tier === 'starlight'
+        ? '#c084fc'
+        : tier === 'mithril'
+          ? '#38bdf8'
+          : tier === 'iron'
+            ? '#cbd5e1'
+            : tier === 'magma'
+              ? '#f97316'
+              : tier === 'obsidian'
+                ? '#7c3aed'
+                : '#e08245';
     const shine =
-      tier === 'starlight' ? '#f5d0fe' : tier === 'mithril' ? '#e0f2fe' : tier === 'iron' ? '#f8fafc' : '#fed7aa';
+      tier === 'starlight'
+        ? '#f5d0fe'
+        : tier === 'mithril'
+          ? '#e0f2fe'
+          : tier === 'iron'
+            ? '#f8fafc'
+            : tier === 'magma'
+              ? '#fef08a'
+              : tier === 'obsidian'
+                ? '#ddd6fe'
+                : '#fed7aa';
+    const rockDark = tier === 'obsidian' ? '#181326' : tier === 'magma' ? '#291d1a' : '#44403c';
+    const rockMid = tier === 'obsidian' ? '#261f3d' : tier === 'magma' ? '#3d2c27' : '#57534e';
+    const rockLow = tier === 'obsidian' ? '#120e1c' : tier === 'magma' ? '#211715' : '#3a3633';
+    const rockHi = tier === 'obsidian' ? '#433863' : tier === 'magma' ? '#5c433b' : '#78716c';
 
     // Chunky quarry rock silhouette
-    px(ctx, 5, 9, '#44403c', 14, 10);
-    px(ctx, 7, 6, '#57534e', 10, 13);
-    px(ctx, 4, 12, '#3a3633', 16, 6);
-    px(ctx, 8, 7, '#78716c', 8, 3);
+    px(ctx, 5, 9, rockDark, 14, 10);
+    px(ctx, 7, 6, rockMid, 10, 13);
+    px(ctx, 4, 12, rockLow, 16, 6);
+    px(ctx, 8, 7, rockHi, 8, 3);
     // Glowing mineral crystal seams embedded in stone
     px(ctx, 7, 10, vein, 4, 3);
     px(ctx, 8, 10, shine, 2, 1);

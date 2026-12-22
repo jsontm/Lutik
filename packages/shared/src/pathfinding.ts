@@ -1,4 +1,4 @@
-import { isTileWalkable } from './maps.js';
+import { isBoxWalkable } from './maps.js';
 import type { ZoneMapData } from './types.js';
 
 export interface GridPoint {
@@ -60,7 +60,7 @@ export function findPath(
       const nk = key(nx, ny);
       if (visited.has(nk)) continue;
 
-      if (!isTileWalkable(map, nx, ny)) continue;
+      if (!isBoxWalkable(map, nx, ny)) continue;
 
       visited.add(nk);
       parent.set(nk, currKey);

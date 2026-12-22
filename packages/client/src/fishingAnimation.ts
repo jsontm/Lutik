@@ -413,14 +413,23 @@ export function resolveFishingIntroPhase(
 }
 
 /**
- * Computes the natural organic fight / auto-reel duration (ms) for a hooked fish:
- * nimble shallow fish reel in briskly (~1.5s–1.9s), while big rare catches put up a dramatic (~2.4s–3.1s) tug-of-war!
+ * Computes the natural organic fight / auto-reel duration (ms) for a hooked fish
+ * using the Lv.1–200 Relative Mastery Curve:
+ * - Novice (Δ = 0): slow, tense tug-of-war (~2.7s–3.9s) while learning the spot.
+ * - Master (Δ = 20+): brisk, confident reel (~1.3s–1.8s)!
  */
-export function computeAutoReelDurationMs(difficulty: number, poleTier: number, fishingLevel: number): number {
-  const baseMs = 1550 + Math.max(0.2, Math.min(1, difficulty)) * 1650;
-  const tierDiscount = Math.min(420, Math.max(0, poleTier - 1) * 110);
-  const levelDiscount = Math.min(260, Math.max(0, fishingLevel - 1) * 28);
-  return Math.round(Math.max(1350, baseMs - tierDiscount - levelDiscount));
+export function computeAutoReelDurationMs(
+  difficulty: number,
+  poleTier: number,
+  fishingLevel: number,
+  spotReqLevel = 1
+): number {
+  const clampedDiff = Math.max(0.2, Math.min(1, difficulty));
+  const rawDelta = Math.max(0, fishingLevel - Math.max(1, spotReqLevel));
+  const effectiveDelta = rawDelta + Math.max(0, poleTier - 1) * 3.5;
+  const baseReelMs = 2400 + clampedDiff * 1450;
+  const reelScale = Math.max(0.46, 1 - Math.min(20, effectiveDelta) * 0.027);
+  return Math.round(Math.max(1280, baseReelMs * reelScale));
 }
 
 /**
@@ -837,3 +846,21 @@ export function getFishingIntroStatusText(
       return 'Waiting for a bite...';
   }
 }
+
+/**
+ * Hides world fishing-spot nameplates while the local hero is actively fishing
+ * (including the brief recast pause between auto-catches) so the cast, bobber,
+ * net/spear/harpoon splash, and catch animations read completely unobstructed.
+ */
+export function shouldShowFishingSpotLabel(opts: {
+  selfActiveSkill?: string | null;
+  hasSelfFishingVisual?: boolean;
+  selfFishingSessionActive?: boolean;
+}): boolean {
+  return !(
+    opts.selfActiveSkill === 'fishing' ||
+    Boolean(opts.hasSelfFishingVisual) ||
+    Boolean(opts.selfFishingSessionActive)
+  );
+}
+

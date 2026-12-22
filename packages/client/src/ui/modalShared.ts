@@ -163,6 +163,7 @@ import {
   type MarketSnapshot,
   type MiniWorldEventStatus,
   type MountId,
+  type ResourcePouchKind,
   type NpcDialoguePayload,
   type NpcState,
   type PartyState,
@@ -1103,6 +1104,7 @@ export const modalUiState = {
   inspectedEquipSlot: null as EquipSlot | null,
   inspectedTargetEquipSlot: null as EquipSlot | null,
   inspectedBagItemId: null as string | null,
+  inspectedPouchItemKey: null as string | null,
   inspectedQuestPouchId: null as string | null,
   inspectedShopOfferId: null as string | null,
   inspectedSkillKey: null as SkillGuideKey | null,
@@ -1135,7 +1137,8 @@ export const modalUiState = {
   duelRuleEqualized: false,
   duelRuleWager: '',
   bankSearchQuery: '',
-  bagSubTab: 'backpack' as 'backpack' | 'pouches' | 'quest',
+  bagSubTab: 'backpack' as 'backpack' | 'quest',
+  activePouchDrawer: 'auto' as ResourcePouchKind | null | 'auto',
   bagSearchOpen: false as boolean,
   bagSearchQuery: '',
   bagRarityFilter: 'all' as 'all' | 'uncommon' | 'rare' | 'epic',
@@ -1249,6 +1252,7 @@ export function dismissEquipTooltip(owner?: ModalId): void {
   if (!owner || owner === 'inspect') modalUiState.inspectedTargetEquipSlot = null;
   if (!owner || owner === 'inventory') {
     modalUiState.inspectedBagItemId = null;
+    modalUiState.inspectedPouchItemKey = null;
     modalUiState.inspectedQuestPouchId = null;
   }
   if (!owner || owner === 'spells') modalUiState.inspectedSpellEntryId = null;

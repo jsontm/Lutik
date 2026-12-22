@@ -32,6 +32,12 @@ interface PendingAfterBeats {
   choice?: NpcDialogueChoice;
 }
 
+const OPEN_INPUT_GUARD_MS = 280;
+const BEAT_ADVANCE_GUARD_MS = 140;
+const FOOTER_BUTTON_GUARD_MS = 110;
+const TYPEWRITER_STEP_MS = 18;
+const TYPEWRITER_CHARS_PER_TICK = 1;
+
 function esc(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -56,10 +62,25 @@ function buildEquippedAppearance(player: PlayerState): HeroEquippedAppearance {
   };
 }
 
+function extractNpcShortTag(npcName: string): string {
+  return (
+    npcName
+      .split('(')[0]
+      .split(/\s+the\s+/i)[0]
+      .replace(
+        /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Miner|Quartermaster|Blacksmith|Elder|Old)\s+/i,
+        ''
+      )
+      .trim()
+      .split(/\s+/)[0] || npcName
+  );
+}
+
 /**
  * Two-sided bottom cinematic RPG conversation bar.
- * Shows the NPC portrait on the left and the player's ACTUAL live geared hero on the right,
- * with typewriter beats, interactive player reply choices, and zero-friction Skip / Menu handoff.
+ * Keeps the outer dialogue stage & portraits mounted in place so transitioning between
+ * First-Meeting Intros, chained Quest Conversations, and NPC Choices is completely flicker-free,
+ * protected against mobile pointerdown->click ghost taps, and naturally paced.
  */
 export class RpgDialogueBar {
   private readonly overlayEl: HTMLElement;
@@ -75,20 +96,36 @@ export class RpgDialogueBar {
   private beats: DialogueBeat[] = [];
   private beatIdx = 0;
   private pendingAfterBeats: PendingAfterBeats = { kind: 'to_menu' };
+  private activeBadge = '';
 
   private fullText = '';
   private revealedChars = 0;
   private typeTimer: number | null = null;
   private markedMetThisSession = false;
 
+  private openedAtMs = 0;
+  private beatStartedAtMs = 0;
+  private typingFinishedAtMs = 0;
+  private footerShownAtMs = 0;
+  private lastFooterSig = '';
+
   constructor(overlayEl: HTMLElement, gameScreenEl: HTMLElement, callbacks: RpgDialogueBarCallbacks) {
     this.overlayEl = overlayEl;
     this.gameScreenEl = gameScreenEl;
     this.callbacks = callbacks;
+
+    // Prevent any touch/click on the dialogue backdrop from leaking through to the world canvas
+    this.overlayEl.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation();
+    });
   }
 
   public isOpen(): boolean {
     return this.payload !== null && !this.overlayEl.hidden;
+  }
+
+  public isOpenForNpc(npcId: string): boolean {
+    return this.isOpen() && this.payload?.npc.id === npcId;
   }
 
   public getActiveWorldSpeaker(): ActiveWorldDialogueSpeaker | null {
@@ -96,7 +133,6 @@ export class RpgDialogueBar {
     if (this.phase === 'beats') {
       const beat = this.beats[this.beatIdx];
       if (!beat) return { npcId: this.payload.npc.id, speaker: 'npc' };
-      // While waiting for the player to pick a reply, highlight player if typing is finished
       const isDoneTyping = this.revealedChars >= this.fullText.length;
       if (beat.speaker === 'npc' && beat.replies && beat.replies.length > 0 && isDoneTyping) {
         return { npcId: this.payload.npc.id, speaker: 'player' };
@@ -111,18 +147,26 @@ export class RpgDialogueBar {
     this.payload = payload;
     this.playerSnapshot = player;
     this.markedMetThisSession = false;
+    this.openedAtMs = performance.now();
+    this.beatStartedAtMs = this.openedAtMs;
+    this.typingFinishedAtMs = 0;
+    this.footerShownAtMs = 0;
+    this.lastFooterSig = '';
     this.npcPortraitUrl = this.callbacks.getNpcSpriteUrl(payload.npc.sprite);
     this.heroPortraitUrl = this.renderHeroPortraitUrl(player);
 
     this.gameScreenEl.classList.add('has-rpg-dialogue');
     this.overlayEl.hidden = false;
+    this.mountShell();
 
     if (payload.introBeats && payload.introBeats.length > 0) {
+      this.activeBadge = 'First Meeting';
       this.startBeats(
         payload.introBeats,
         payload.autoOpenService ? { kind: 'auto_service' } : { kind: 'to_menu' }
       );
     } else {
+      this.activeBadge = payload.questBadge ?? '';
       this.enterMenuMode();
     }
   }
@@ -132,6 +176,8 @@ export class RpgDialogueBar {
     this.payload = null;
     this.beats = [];
     this.beatIdx = 0;
+    this.activeBadge = '';
+    this.lastFooterSig = '';
     this.overlayEl.hidden = true;
     this.overlayEl.innerHTML = '';
     this.gameScreenEl.classList.remove('has-rpg-dialogue');
@@ -145,6 +191,8 @@ export class RpgDialogueBar {
     }
     if (key === ' ' || key === 'Enter') {
       if (this.phase === 'beats') {
+        const now = performance.now();
+        if (now - this.openedAtMs < 120) return true;
         const beat = this.beats[this.beatIdx];
         const typingDone = this.revealedChars >= this.fullText.length;
         if (!typingDone) {
@@ -192,6 +240,96 @@ export class RpgDialogueBar {
     }
   }
 
+  private mountShell(): void {
+    const payload = this.payload;
+    const player = this.playerSnapshot;
+    if (!payload || !player) return;
+
+    const npcName = payload.npc.name;
+    const heroName = player.name || 'You';
+    const npcShortTag = extractNpcShortTag(npcName);
+
+    this.overlayEl.innerHTML = `
+      <div class="rpg-dlg-stage" role="dialog" aria-label="Conversation with ${esc(npcName)}">
+        <div class="rpg-dlg-card" id="rpg-dlg-card">
+          <div class="rpg-dlg-portrait is-npc is-speaking" id="rpg-dlg-portrait-npc">
+            ${
+              this.npcPortraitUrl
+                ? `<img src="${this.npcPortraitUrl}" alt="${esc(npcName)}" class="rpg-dlg-sprite" draggable="false" />`
+                : `<span class="rpg-dlg-fallback">NPC</span>`
+            }
+            <span class="rpg-dlg-portrait-tag">${esc(npcShortTag)}</span>
+          </div>
+
+          <div class="rpg-dlg-center" id="rpg-dlg-center">
+            <div class="rpg-dlg-topbar">
+              <div class="rpg-dlg-speaker-wrap">
+                <strong class="rpg-dlg-speaker" id="rpg-dlg-speaker">${esc(npcName)}</strong>
+                <span class="rpg-dlg-badge" id="rpg-dlg-badge" hidden></span>
+                <span class="rpg-dlg-step" id="rpg-dlg-step" hidden></span>
+              </div>
+              <div class="rpg-dlg-controls">
+                <button type="button" class="rpg-dlg-skip-btn" id="btn-rpg-dlg-skip" hidden>Skip »</button>
+                <button type="button" class="rpg-dlg-close-btn" id="btn-rpg-dlg-close" aria-label="Close conversation">✕</button>
+              </div>
+            </div>
+
+            <div class="rpg-dlg-text-wrap" id="rpg-dlg-text-wrap">
+              <p class="rpg-dlg-text" id="rpg-dlg-text"></p>
+            </div>
+
+            <div class="rpg-dlg-footer" id="rpg-dlg-footer"></div>
+          </div>
+
+          <div class="rpg-dlg-portrait is-player is-listening" id="rpg-dlg-portrait-player">
+            ${
+              this.heroPortraitUrl
+                ? `<img src="${this.heroPortraitUrl}" alt="${esc(heroName)}" class="rpg-dlg-sprite is-hero-sprite" draggable="false" />`
+                : `<span class="rpg-dlg-fallback">YOU</span>`
+            }
+            <span class="rpg-dlg-portrait-tag is-hero">${esc(heroName)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const closeBtn = this.overlayEl.querySelector<HTMLButtonElement>('#btn-rpg-dlg-close');
+    closeBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (performance.now() - this.openedAtMs < OPEN_INPUT_GUARD_MS) return;
+      this.dismissCleanly();
+    });
+
+    const skipBtn = this.overlayEl.querySelector<HTMLButtonElement>('#btn-rpg-dlg-skip');
+    skipBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (performance.now() - this.openedAtMs < OPEN_INPUT_GUARD_MS) return;
+      this.completeBeatSequence();
+    });
+
+    const cardEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-card');
+    cardEl?.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('button')) return;
+      if (this.phase !== 'beats') return;
+
+      const now = performance.now();
+      if (now - this.openedAtMs < OPEN_INPUT_GUARD_MS) return;
+
+      const beat = this.beats[this.beatIdx];
+      const typingDone = this.revealedChars >= this.fullText.length;
+      if (!typingDone) {
+        if (now - this.beatStartedAtMs < 90) return;
+        this.finishTypingImmediately();
+        return;
+      }
+      if (!beat?.replies || beat.replies.length === 0) {
+        if (now - this.typingFinishedAtMs < BEAT_ADVANCE_GUARD_MS) return;
+        this.advanceBeat();
+      }
+    });
+  }
+
   private startBeats(rawBeats: DialogueBeat[], after: PendingAfterBeats): void {
     this.clearTypeTimer();
     this.phase = 'beats';
@@ -210,32 +348,33 @@ export class RpgDialogueBar {
     }
     this.fullText = beat.text;
     this.revealedChars = 0;
-    this.render();
+    this.beatStartedAtMs = performance.now();
+    this.typingFinishedAtMs = 0;
+    this.syncView();
     this.startTypewriter();
   }
 
   private startTypewriter(): void {
     this.clearTypeTimer();
-    const stepMs = 18;
-    const charsPerTick = 2;
     this.typeTimer = window.setInterval(() => {
-      this.revealedChars = Math.min(this.fullText.length, this.revealedChars + charsPerTick);
+      this.revealedChars = Math.min(this.fullText.length, this.revealedChars + TYPEWRITER_CHARS_PER_TICK);
       const textEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-text');
       if (textEl) {
         textEl.textContent = this.fullText.slice(0, this.revealedChars);
       }
       if (this.revealedChars >= this.fullText.length) {
         this.clearTypeTimer();
-        // Re-render once typing finishes so reply buttons / continue prompt & speaker glow update cleanly
-        this.render();
+        this.typingFinishedAtMs = performance.now();
+        this.syncView();
       }
-    }, stepMs);
+    }, TYPEWRITER_STEP_MS);
   }
 
   private finishTypingImmediately(): void {
     this.clearTypeTimer();
     this.revealedChars = this.fullText.length;
-    this.render();
+    this.typingFinishedAtMs = performance.now();
+    this.syncView();
   }
 
   private clearTypeTimer(): void {
@@ -246,6 +385,29 @@ export class RpgDialogueBar {
   }
 
   private selectReply(reply: DialogueReplyOption): void {
+    // Seamless First-Meeting -> Active Quest chaining inside the exact same dialogue bar!
+    if (reply.followUpChoiceId && this.payload) {
+      const targetChoice = this.payload.choices.find((c) => c.id === reply.followUpChoiceId);
+      if (targetChoice && !targetChoice.disabled) {
+        this.markMetIfNeeded();
+        this.callbacks.onPlayUiTick?.();
+        if (targetChoice.conversation && targetChoice.conversation.length > 0) {
+          this.activeBadge = targetChoice.badge ?? this.payload.questBadge ?? '';
+          this.startBeats(targetChoice.conversation, { kind: 'execute_choice', choice: targetChoice });
+          return;
+        }
+        if (targetChoice.action === 'chat') {
+          this.activeBadge = this.payload.questBadge ?? '';
+          this.enterMenuMode();
+          return;
+        }
+        const npcId = this.payload.npc.id;
+        this.close();
+        this.callbacks.onAction(npcId, targetChoice.action, targetChoice.questId);
+        return;
+      }
+    }
+
     const inserted: DialogueBeat[] = [
       { speaker: 'player', mood: 'greet', text: reply.playerLine },
       { speaker: 'npc', mood: 'warm', text: reply.npcReaction }
@@ -253,7 +415,6 @@ export class RpgDialogueBar {
     if (reply.npcFollowUp) {
       inserted.push({ speaker: 'npc', mood: 'warm', text: reply.npcFollowUp });
     }
-    // Remove replies on current beat so revisiting isn't possible, splice hero+reaction beats right after
     this.beats.splice(this.beatIdx + 1, 0, ...inserted);
     this.beatIdx += 1;
     this.callbacks.onPlayUiTick?.();
@@ -288,6 +449,7 @@ export class RpgDialogueBar {
       const choice = after.choice;
       const npcId = payload.npc.id;
       if (choice.action === 'chat') {
+        this.activeBadge = payload.questBadge ?? '';
         this.enterMenuMode();
         return;
       }
@@ -295,6 +457,14 @@ export class RpgDialogueBar {
       this.callbacks.onAction(npcId, choice.action, choice.questId);
       return;
     }
+
+    // If this was a standalone intro with no non-close choices (e.g. Healer after blessing), close smoothly
+    if (payload.choices.length > 0 && payload.choices.every((c) => c.action === 'close')) {
+      this.dismissCleanly();
+      return;
+    }
+
+    this.activeBadge = payload.questBadge ?? '';
     this.enterMenuMode();
   }
 
@@ -303,10 +473,12 @@ export class RpgDialogueBar {
     this.phase = 'menu';
     this.fullText = this.payload?.greeting ?? '';
     this.revealedChars = this.fullText.length;
-    this.render();
+    this.beatStartedAtMs = performance.now();
+    this.typingFinishedAtMs = this.beatStartedAtMs;
+    this.syncView();
   }
 
-  private render(): void {
+  private syncView(): void {
     const payload = this.payload;
     const player = this.playerSnapshot;
     if (!payload || !player) return;
@@ -319,6 +491,7 @@ export class RpgDialogueBar {
     let bodyText = this.fullText.slice(0, this.revealedChars);
     let showSkip = false;
     let footerHtml = '';
+    let footerSig = '';
     let beatCounterText = '';
 
     if (this.phase === 'beats') {
@@ -330,28 +503,51 @@ export class RpgDialogueBar {
 
       if (beat?.replies && beat.replies.length > 0 && typingDone) {
         isChoosingReply = true;
+        footerSig = `replies:${this.beatIdx}:${beat.replies.map((r) => r.id).join(',')}`;
         footerHtml = `
-          <div class="rpg-dlg-replies">
+          <div class="rpg-dlg-replies is-smooth-in">
             ${beat.replies
-              .map(
-                (r, idx) => `
-                  <button type="button" class="rpg-dlg-reply-btn" data-rpg-reply-idx="${idx}">
-                    <span class="rpg-dlg-reply-glyph">▸</span>
+              .map((r, idx) => {
+                const toneCls = r.tone === 'turnin' ? ' tone-turnin' : r.tone === 'quest' ? ' tone-quest' : '';
+                const glyph = r.tone === 'turnin' || r.tone === 'quest' ? '★' : '▸';
+                const badgeHtml = r.badge ? `<span class="rpg-dlg-reply-tag">${esc(r.badge)}</span>` : '';
+                return `
+                  <button type="button" class="rpg-dlg-reply-btn${toneCls}" data-rpg-reply-idx="${idx}">
+                    <span class="rpg-dlg-reply-glyph">${glyph}</span>
+                    ${badgeHtml}
                     <span>${esc(r.label)}</span>
-                  </button>`
-              )
+                  </button>`;
+              })
               .join('')}
           </div>`;
       } else {
+        let endHint = 'Tap to continue ▸';
+        if (this.beatIdx >= this.beats.length - 1) {
+          endHint = 'Tap to finish ▸';
+          if (this.pendingAfterBeats.kind === 'execute_choice') {
+            if (this.pendingAfterBeats.choice?.action === 'accept_quest') {
+              endHint = 'Tap to accept quest ▸';
+            } else if (this.pendingAfterBeats.choice?.action === 'advance_quest') {
+              endHint = 'Tap to complete step ▸';
+            }
+          } else if (this.pendingAfterBeats.kind === 'auto_service') {
+            endHint = 'Tap to open ▸';
+          } else if (payload.choices.some((c) => c.action !== 'close')) {
+            endHint = 'Tap for options ▸';
+          }
+        }
+        const hintLabel = typingDone ? endHint : 'Tap to reveal…';
+        footerSig = `hint:${this.beatIdx}:${typingDone ? '1' : '0'}:${hintLabel}`;
         footerHtml = `
           <div class="rpg-dlg-continue-row">
-            <span class="rpg-dlg-hint">${typingDone ? (this.beatIdx >= this.beats.length - 1 ? 'Tap to finish ▸' : 'Tap to continue ▸') : 'Tap to reveal…'}</span>
+            <span class="rpg-dlg-hint">${hintLabel}</span>
           </div>`;
       }
     } else {
       bodyText = payload.greeting;
+      footerSig = `menu:${payload.npc.id}:${payload.choices.map((c) => `${c.id}:${c.disabled ? 1 : 0}`).join(',')}`;
       footerHtml = `
-        <div class="rpg-dlg-choices">
+        <div class="rpg-dlg-choices is-smooth-in">
           ${payload.choices
             .map((ch, idx) => {
               const toneCls =
@@ -386,95 +582,64 @@ export class RpgDialogueBar {
         ? heroName
         : npcName;
 
-    const npcShortTag = npcName
-      .split('(')[0]
-      .split(/\s+the\s+/i)[0]
-      .replace(
-        /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Miner|Quartermaster|Blacksmith|Elder|Old)\s+/i,
-        ''
-      )
-      .trim()
-      .split(/\s+/)[0] || npcName;
+    const cardEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-card');
+    const centerEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-center');
+    const npcPortraitEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-portrait-npc');
+    const playerPortraitEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-portrait-player');
+    const speakerEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-speaker');
+    const badgeEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-badge');
+    const stepEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-step');
+    const skipBtn = this.overlayEl.querySelector<HTMLButtonElement>('#btn-rpg-dlg-skip');
+    const textEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-text');
+    const footerEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-footer');
 
-    this.overlayEl.innerHTML = `
-      <div class="rpg-dlg-stage" role="dialog" aria-label="Conversation with ${esc(npcName)}">
-        <div class="rpg-dlg-card${this.phase === 'beats' && !isChoosingReply ? ' is-tap-advance' : ''}" id="rpg-dlg-card">
-          <div class="rpg-dlg-portrait is-npc${npcLit ? ' is-speaking' : ' is-listening'}">
-            ${
-              this.npcPortraitUrl
-                ? `<img src="${this.npcPortraitUrl}" alt="${esc(npcName)}" class="rpg-dlg-sprite" draggable="false" />`
-                : `<span class="rpg-dlg-fallback">NPC</span>`
-            }
-            <span class="rpg-dlg-portrait-tag">${esc(npcShortTag)}</span>
-          </div>
+    const tapAdvance = this.phase === 'beats' && !isChoosingReply;
+    cardEl?.classList.toggle('is-tap-advance', tapAdvance);
+    centerEl?.classList.toggle('is-tap-advance', tapAdvance);
 
-          <div class="rpg-dlg-center${this.phase === 'beats' && !isChoosingReply ? ' is-tap-advance' : ''}" id="rpg-dlg-center">
-            <div class="rpg-dlg-topbar">
-              <div class="rpg-dlg-speaker-wrap">
-                <strong class="rpg-dlg-speaker${heroLit ? ' is-hero' : ''}">${esc(speakerLabel)}</strong>
-                ${payload.questBadge ? `<span class="rpg-dlg-badge">${esc(payload.questBadge)}</span>` : ''}
-                ${beatCounterText ? `<span class="rpg-dlg-step">${esc(beatCounterText)}</span>` : ''}
-              </div>
-              <div class="rpg-dlg-controls">
-                ${showSkip ? `<button type="button" class="rpg-dlg-skip-btn" id="btn-rpg-dlg-skip">Skip »</button>` : ''}
-                <button type="button" class="rpg-dlg-close-btn" id="btn-rpg-dlg-close" aria-label="Close conversation">✕</button>
-              </div>
-            </div>
+    npcPortraitEl?.classList.toggle('is-speaking', npcLit);
+    npcPortraitEl?.classList.toggle('is-listening', !npcLit);
+    playerPortraitEl?.classList.toggle('is-speaking', heroLit);
+    playerPortraitEl?.classList.toggle('is-listening', !heroLit);
 
-            <div class="rpg-dlg-text-wrap" id="rpg-dlg-text-wrap">
-              <p class="rpg-dlg-text${activeSpeaker === 'player' ? ' is-hero-quote' : ''}" id="rpg-dlg-text">${esc(bodyText)}</p>
-            </div>
+    if (speakerEl) {
+      speakerEl.textContent = speakerLabel;
+      speakerEl.classList.toggle('is-hero', heroLit);
+    }
+    if (badgeEl) {
+      badgeEl.textContent = this.activeBadge;
+      badgeEl.hidden = !this.activeBadge;
+    }
+    if (stepEl) {
+      stepEl.textContent = beatCounterText;
+      stepEl.hidden = !beatCounterText;
+    }
+    if (skipBtn) {
+      skipBtn.hidden = !showSkip;
+    }
+    if (textEl) {
+      textEl.textContent = bodyText;
+      textEl.classList.toggle('is-hero-quote', activeSpeaker === 'player');
+    }
 
-            ${footerHtml}
-          </div>
-
-          <div class="rpg-dlg-portrait is-player${heroLit ? ' is-speaking' : ' is-listening'}">
-            ${
-              this.heroPortraitUrl
-                ? `<img src="${this.heroPortraitUrl}" alt="${esc(heroName)}" class="rpg-dlg-sprite is-hero-sprite" draggable="false" />`
-                : `<span class="rpg-dlg-fallback">YOU</span>`
-            }
-            <span class="rpg-dlg-portrait-tag is-hero">${esc(heroName)}</span>
-          </div>
-        </div>
-      </div>
-    `;
-
-    this.bindEvents();
+    if (footerEl && footerSig !== this.lastFooterSig) {
+      this.lastFooterSig = footerSig;
+      this.footerShownAtMs = performance.now();
+      footerEl.innerHTML = footerHtml;
+      this.bindFooterEvents(footerEl);
+    }
   }
 
-  private bindEvents(): void {
-    const closeBtn = this.overlayEl.querySelector<HTMLButtonElement>('#btn-rpg-dlg-close');
-    closeBtn?.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      this.dismissCleanly();
-    });
-
-    const skipBtn = this.overlayEl.querySelector<HTMLButtonElement>('#btn-rpg-dlg-skip');
-    skipBtn?.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      this.completeBeatSequence();
-    });
-
+  private bindFooterEvents(footerEl: HTMLElement): void {
     if (this.phase === 'beats') {
       const beat = this.beats[this.beatIdx];
-      const cardEl = this.overlayEl.querySelector<HTMLElement>('#rpg-dlg-card');
-      cardEl?.addEventListener('click', (ev) => {
-        const target = ev.target as HTMLElement | null;
-        if (target?.closest('button')) return;
-        const typingDone = this.revealedChars >= this.fullText.length;
-        if (!typingDone) {
-          this.finishTypingImmediately();
-          return;
-        }
-        if (!beat?.replies || beat.replies.length === 0) {
-          this.advanceBeat();
-        }
-      });
-
-      this.overlayEl.querySelectorAll<HTMLButtonElement>('[data-rpg-reply-idx]').forEach((btn) => {
+      footerEl.querySelectorAll<HTMLButtonElement>('[data-rpg-reply-idx]').forEach((btn) => {
         btn.addEventListener('click', (ev) => {
           ev.stopPropagation();
+          const now = performance.now();
+          if (now - this.openedAtMs < OPEN_INPUT_GUARD_MS || now - this.footerShownAtMs < FOOTER_BUTTON_GUARD_MS) {
+            return;
+          }
           const idx = Number(btn.dataset.rpgReplyIdx);
           const reply = beat?.replies?.[idx];
           if (reply) this.selectReply(reply);
@@ -482,9 +647,13 @@ export class RpgDialogueBar {
       });
     } else if (this.payload) {
       const payload = this.payload;
-      this.overlayEl.querySelectorAll<HTMLButtonElement>('[data-rpg-choice-idx]').forEach((btn) => {
+      footerEl.querySelectorAll<HTMLButtonElement>('[data-rpg-choice-idx]').forEach((btn) => {
         btn.addEventListener('click', (ev) => {
           ev.stopPropagation();
+          const now = performance.now();
+          if (now - this.openedAtMs < OPEN_INPUT_GUARD_MS || now - this.footerShownAtMs < FOOTER_BUTTON_GUARD_MS) {
+            return;
+          }
           const idx = Number(btn.dataset.rpgChoiceIdx);
           const choice = payload.choices[idx];
           if (!choice || choice.disabled) return;
@@ -496,12 +665,14 @@ export class RpgDialogueBar {
             const chatScript = choice.conversation ?? payload.chatBeats;
             if (chatScript && chatScript.length > 0) {
               this.callbacks.onPlayUiTick?.();
+              this.activeBadge = choice.badge ?? 'Conversation';
               this.startBeats(chatScript, { kind: 'to_menu' });
             }
             return;
           }
           if (choice.conversation && choice.conversation.length > 0) {
             this.callbacks.onPlayUiTick?.();
+            this.activeBadge = choice.badge ?? payload.questBadge ?? '';
             this.startBeats(choice.conversation, { kind: 'execute_choice', choice });
             return;
           }

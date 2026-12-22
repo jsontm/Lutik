@@ -1,13 +1,17 @@
 import {
   BASIC_ATTACKS,
+  BESTIARY_INTEL_THRESHOLDS,
+  BESTIARY_MAX_KILLS,
   canAllocateSkillNode,
   checkItemEquipRequirements,
   checkQuestRequirements,
   CLASS_DEFS,
   CLOAK_DYE_OPTIONS,
   COLLECTION_LOG_CATEGORIES,
+  COMBAT_AFFINITY_META,
   computeEquipmentComparison,
   computeGuildBonuses,
+  computePlayerPowerLevel,
   computePlayerStats,
   COOKING_RECIPES,
   CORE_STAT_KEYS,
@@ -24,6 +28,7 @@ import {
   getBeginnerSpells,
   getBestiaryEntries,
   getBestiarySummary,
+  getPowerThreatAssessment,
   getBestToolInInventory,
   getBranchMaxPoints,
   getBranchPointsSpent,
@@ -246,11 +251,10 @@ import {
 
 export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
   const summary = getBestiarySummary(ctx.player);
+  const entries = getBestiaryEntries(ctx.player);
+  const playerPower = computePlayerPowerLevel(ctx.player, ctx.serverNow);
   const tabBar = `
-    <div class="ge-gold-strip" style="margin-bottom:6px;">
-      <span>${pixelIconHtml('npc_librarian', 'px-icon-sm')} <strong>Archivist Aldous's Grand Library</strong> — Bestiary &amp; Drop Archives</span>
-    </div>
-    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
+    <div class="talents-tabs" role="tablist" style="margin-bottom:5px;">
       <button type="button" class="talents-tab-btn${modalUiState.codexTab === 'bestiary' ? ' active' : ''}" data-codex-tab="bestiary">
         ${pixelIconHtml('scroll', 'px-icon-xs')} Bestiary (${summary.discoveredCount}/${summary.totalCount})
       </button>
@@ -261,7 +265,6 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
   `;
 
   if (modalUiState.codexTab === 'bestiary') {
-    const entries = getBestiaryEntries(ctx.player);
     const zoneFilters = [
       { id: 'all', label: 'All' },
       { id: 'meadows', label: 'Meadows' },
@@ -285,11 +288,26 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
         return false;
       }
       if (!query) return true;
-      if (e.name.toLowerCase().includes(query) || e.zoneLabel.toLowerCase().includes(query)) return true;
-      return e.drops.some((d) => {
-        const itemName = ITEM_TEMPLATES[d.templateId]?.name ?? d.name;
-        return itemName.toLowerCase().includes(query);
-      });
+      // Strict zero-leak search: 0-kill entries reveal zero data and never match search queries.
+      if (!e.research.hasIdentity) return false;
+      if (
+        e.name.toLowerCase().includes(query) ||
+        e.zoneLabel.toLowerCase().includes(query) ||
+        e.combatRole.toLowerCase().includes(query)
+      ) {
+        return true;
+      }
+      if (e.research.hasWeaknesses) {
+        const matchesAffinity = [
+          ...e.weaknessProfile.weaknesses,
+          ...e.weaknessProfile.resistances
+        ].some((tag) => {
+          const meta = COMBAT_AFFINITY_META[tag];
+          return meta.label.toLowerCase().includes(query) || meta.shortLabel.toLowerCase().includes(query);
+        });
+        if (matchesAffinity) return true;
+      }
+      return e.drops.some((d) => d.itemRevealed && d.name.toLowerCase().includes(query));
     });
 
     const openBestiaryTooltip = (templateId: string, anchorEl: HTMLElement): void => {
@@ -297,61 +315,190 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
       if (!entry) return;
       modalUiState.selectedBestiaryId = templateId;
       const iconUrl = ctx.getMonsterIconUrl(entry.sprite);
-      const nextGoal = entry.bonus.nextKills;
-      const pct = nextGoal ? Math.min(100, Math.round((entry.kills / nextGoal) * 100)) : 100;
-      const dropsHtml = entry.drops
-        .map((d) => {
-          const rColor = RARITY_TABLE[d.rarity].color;
-          const itemIcon = getItemSpriteDataUrl(d.templateId);
-          const lockMask = !entry.discovered && d.rarity !== 'common';
-          const clsMeta = getItemClassBadgeMeta(d.templateId);
-          return `
-            <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(lockMask ? 'Defeat this monster once to reveal rare drop details' : `${d.name} (${clsMeta.label}) — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`)}">
-              <img src="${itemIcon}" alt="" class="codex-drop-icon${lockMask ? ' is-mystery' : ''}" draggable="false" />
-              <span>${lockMask ? '???' : esc(d.name)} <strong style="color:${rColor}">${d.chancePct}%</strong>${d.obtainedBefore ? ' ✓' : ''}</span>
-              ${lockMask ? '' : renderItemClassBadge(d.templateId, ctx.player, { mini: true })}
-            </span>`;
-        })
-        .join('');
+      const r = entry.research;
 
-      const html = `
-        <div class="equip-tooltip-head" style="align-items:flex-start;">
-          <div class="bestiary-detail-avatar" style="width:44px; height:44px; flex-shrink:0;">
-            <img src="${iconUrl}" alt="${esc(entry.name)}" class="bestiary-detail-sprite${entry.discovered ? '' : ' is-mystery'}" draggable="false" />
-          </div>
-          <div class="equip-tooltip-title-col">
-            <div class="equip-tooltip-title-row">
-              <strong style="color:var(--gold-bright);">${esc(entry.name)}</strong>
-              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+      let html = '';
+      if (!r.hasIdentity) {
+        html = `
+          <div class="equip-tooltip-head" style="align-items:flex-start;">
+            <div class="bestiary-detail-avatar" style="width:44px; height:44px; flex-shrink:0;">
+              <img src="${iconUrl}" alt="Unknown creature" class="bestiary-detail-sprite is-mystery" draggable="false" />
             </div>
-            <div class="equip-tooltip-badges">
-              <span class="lvl-tag">Lv.${entry.level}</span>
-              <span class="bestiary-style-pill">${esc(entry.combatStyle)}</span>
+            <div class="equip-tooltip-title-col">
+              <div class="equip-tooltip-title-row">
+                <strong style="color:var(--ink-muted);">???</strong>
+                <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+              </div>
+              <div class="equip-tooltip-badges">
+                <span class="lvl-tag bestiary-tag-locked">Lv.?</span>
+                <span class="bestiary-style-pill bestiary-tag-locked">Unrecorded</span>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="equip-tooltip-stats">
-          ${pixelIconHtml('pin', 'px-icon-xs')} ${esc(entry.zoneLabel)} • ${pixelIconHtml('heart', 'px-icon-xs')} ${entry.maxHp} HP • ${pixelIconHtml('sword_cross', 'px-icon-xs')} ${entry.attack} ATK • ${pixelIconHtml('shield', 'px-icon-xs')} ${entry.defense} DEF • ${pixelIconHtml('coin', 'px-icon-xs')} ${entry.goldMin}–${entry.goldMax}g • ${pixelIconHtml('sparkle', 'px-icon-xs')} ${entry.xpReward} XP
-        </div>
-        <div class="bestiary-mastery-row" style="font-size:0.66rem;">
-          <span>Mastery: <strong style="color:var(--gold-bright);">${esc(entry.bonus.tierLabel)}</strong> (${entry.kills}${nextGoal ? ` / ${nextGoal}` : ' MAX'})</span>
-          <span style="color:#86efac;">${entry.bonus.tier > 0 ? `+${Math.round((entry.bonus.goldMult - 1) * 100)}% Gold${entry.bonus.dropMult > 1 ? ` • +${Math.round((entry.bonus.dropMult - 1) * 100)}% Drops` : ''}` : '10 → +3% Gold • 25 → +5% Drops'}</span>
-        </div>
-        <div class="skill-xp-track" style="margin:2px 0 4px;"><div class="skill-xp-fill" style="width:${pct}%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div></div>
-        <div class="bestiary-drops-wrap" style="margin-top:2px;">
-          <div class="item-stats-line" style="font-weight:700; color:var(--gold-bright); margin-bottom:4px;">Drop Table (${entry.drops.length} entries)</div>
-          <div class="codex-drop-list">${dropsHtml || '<span style="color:var(--ink-muted)">Gold coins only</span>'}</div>
-        </div>`;
+          <div class="bestiary-mastery-row" style="font-size:0.66rem;">
+            <span>Research: <strong style="color:var(--ink-muted);">0 / ${BESTIARY_MAX_KILLS}</strong> (0%)</span>
+            <span style="color:var(--ink-muted);">No Data Recorded</span>
+          </div>
+          <div class="skill-xp-track bestiary-research-track" style="margin:2px 0 6px;">
+            <div class="skill-xp-fill" style="width:0%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
+          </div>
+          <div class="bestiary-locked-dossier">
+            <div class="bestiary-locked-title">Field Research Milestones (0 → ${BESTIARY_MAX_KILLS} Kills)</div>
+            <div class="bestiary-locked-row"><span>${BESTIARY_INTEL_THRESHOLDS.identity} kill</span><span>Appearance, Name, Level &amp; Zone</span></div>
+            <div class="bestiary-locked-row"><span>${BESTIARY_INTEL_THRESHOLDS.powerLevel}–${BESTIARY_INTEL_THRESHOLDS.vitals} kills</span><span>Power Level, HP / ATK / DEF &amp; +3% Gold</span></div>
+            <div class="bestiary-locked-row"><span>${BESTIARY_INTEL_THRESHOLDS.weaknesses} kills</span><span>Combat Weaknesses (+15%) &amp; Resistances</span></div>
+            <div class="bestiary-locked-row"><span>${BESTIARY_INTEL_THRESHOLDS.dropsStart}–${BESTIARY_INTEL_THRESHOLDS.dropsFull} kills</span><span>Progressive Drop Table Discovery</span></div>
+            <div class="bestiary-locked-row"><span>${BESTIARY_INTEL_THRESHOLDS.ratesStart}–${BESTIARY_MAX_KILLS} kills</span><span>Special Traits &amp; Exact Drop % Rates</span></div>
+          </div>
+          <div class="bestiary-locked-hint">Defeat this creature in the wild to begin recording Bestiary data.</div>`;
+      } else {
+        const stars = entry.bonus.tier > 0 ? '★'.repeat(entry.bonus.tier) + '☆'.repeat(4 - entry.bonus.tier) : '';
+        const threat = getPowerThreatAssessment(entry.powerLevel, playerPower);
+        const bonusSummary =
+          entry.bonus.tier > 0
+            ? `+${Math.round((entry.bonus.goldMult - 1) * 100)}% Gold${entry.bonus.dropMult > 1 ? ` • +${Math.round((entry.bonus.dropMult - 1) * 100)}% Drops` : ''}`
+            : '10 kills → +3% Gold';
+
+        const powerPillHtml = r.hasPowerLevel
+          ? `<span class="bestiary-power-pill" style="border-color:${threat.color}66; color:${threat.color};" title="Monster Power Level ${entry.powerLevel} vs your Hero Power Level ${playerPower} (${threat.label})">PL ${entry.powerLevel} • ${threat.label}</span>`
+          : `<span class="bestiary-power-pill bestiary-tag-locked" title="Defeat ${BESTIARY_INTEL_THRESHOLDS.powerLevel} to measure Power Level">PL ???</span>`;
+
+        const vitalsLineHtml = r.hasVitals
+          ? `<span>${pixelIconHtml('heart', 'px-icon-xs')} ${entry.maxHp} HP • ${pixelIconHtml('sword_cross', 'px-icon-xs')} ${entry.attack} ATK • ${pixelIconHtml('shield', 'px-icon-xs')} ${entry.defense} DEF</span>`
+          : `<span class="bestiary-lock-inline">Combat Vitals (HP / ATK / DEF) unlock at ${BESTIARY_INTEL_THRESHOLDS.vitals} kills</span>`;
+
+        const rewardsLineHtml = r.hasPowerLevel
+          ? `<span>${pixelIconHtml('coin', 'px-icon-xs')} ${entry.goldMin}–${entry.goldMax}g • ${pixelIconHtml('sparkle', 'px-icon-xs')} ${entry.xpReward} XP • Your PL: ${playerPower}</span>`
+          : `<span class="bestiary-lock-inline">Power Level &amp; XP/Gold rewards unlock at ${BESTIARY_INTEL_THRESHOLDS.powerLevel} kills</span>`;
+
+        let weaknessHtml = '';
+        if (r.hasWeaknesses) {
+          const weakPills = entry.weaknessProfile.weaknesses
+            .map((tag) => {
+              const m = COMBAT_AFFINITY_META[tag];
+              return `<span class="bestiary-affinity-pill" style="color:${m.color}; border-color:${m.color}55; background:${m.bg};">${esc(m.label)} +15%</span>`;
+            })
+            .join('');
+          const resistPills = entry.weaknessProfile.resistances
+            .map((tag) => {
+              const m = COMBAT_AFFINITY_META[tag];
+              return `<span class="bestiary-affinity-pill is-resist" style="border-color:${m.color}44;">${esc(m.shortLabel)} -10%</span>`;
+            })
+            .join('');
+          const behaviorBlock = r.hasBehavior
+            ? `<div class="bestiary-behavior-list">${entry.behaviorNotes.map((n) => `<div class="bestiary-behavior-line">• ${esc(n)}</div>`).join('')}</div>`
+            : `<div class="bestiary-lock-inline" style="margin-top:3px;">Special attacks &amp; combat cadence unlock at ${BESTIARY_INTEL_THRESHOLDS.behavior} kills</div>`;
+          weaknessHtml = `
+            <div class="bestiary-intel-box">
+              <div class="bestiary-affinity-row">
+                <span class="bestiary-affinity-lbl">Weak:</span>
+                <div class="bestiary-affinity-pills">${weakPills}</div>
+                ${resistPills ? `<span class="bestiary-affinity-lbl" style="margin-left:4px;">Resist:</span><div class="bestiary-affinity-pills">${resistPills}</div>` : ''}
+              </div>
+              <div class="bestiary-tactic-tip">${esc(entry.weaknessProfile.tacticTip)}</div>
+              ${behaviorBlock}
+            </div>`;
+        } else {
+          weaknessHtml = `
+            <div class="bestiary-intel-box is-locked">
+              <span class="bestiary-lock-inline">Weaknesses, Resistances &amp; Tactics unlock at ${BESTIARY_INTEL_THRESHOLDS.weaknesses} kills (${BESTIARY_INTEL_THRESHOLDS.weaknesses - entry.kills} to go)</span>
+            </div>`;
+        }
+
+        let dropsSectionHtml = '';
+        if (!r.hasDropsStarted) {
+          dropsSectionHtml = `
+            <div class="bestiary-drops-wrap">
+              <div class="item-stats-line" style="font-weight:700; color:var(--ink-muted); margin-bottom:3px;">Drop Table — Locked</div>
+              <div class="bestiary-lock-inline">Defeat ${BESTIARY_INTEL_THRESHOLDS.dropsStart} to begin cataloging drops (${BESTIARY_INTEL_THRESHOLDS.dropsStart - entry.kills} to go). Exact % rates calibrate from ${BESTIARY_INTEL_THRESHOLDS.ratesStart} → ${BESTIARY_MAX_KILLS} kills.</div>
+            </div>`;
+        } else {
+          const dropsTitle = r.isComplete
+            ? `Drop Table (${entry.drops.length} entries • 100% Calibrated)`
+            : `Drop Table (${r.revealedDropItems}/${entry.drops.length} items • ${r.revealedDropRates}/${entry.drops.length} exact %)`;
+          const dropsHtml = entry.drops
+            .map((d) => {
+              if (!d.itemRevealed) {
+                return `
+                  <span class="codex-drop-pill is-locked-drop" title="Defeat more of this creature (up to ${BESTIARY_INTEL_THRESHOLDS.dropsFull} kills) to uncover remaining drops">
+                    <span class="codex-drop-mystery-badge">?</span>
+                    <span style="color:var(--ink-muted);">??? <strong>?%</strong></span>
+                  </span>`;
+              }
+              const rColor = RARITY_TABLE[d.rarity].color;
+              const itemIcon = getItemSpriteDataUrl(d.templateId);
+              const clsMeta = getItemClassBadgeMeta(d.templateId);
+              const rateText = d.rateRevealed
+                ? `<strong style="color:${rColor}">${d.chancePct}%</strong>`
+                : `<strong style="color:var(--ink-muted);" title="Reach ${BESTIARY_INTEL_THRESHOLDS.ratesStart}–${BESTIARY_MAX_KILLS} kills to calibrate exact drop %">?%</strong>`;
+              const titleText = d.rateRevealed
+                ? `${d.name} (${clsMeta.label}) — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`
+                : `${d.name} (${clsMeta.label}) — Drop rate calibrating (reach ${BESTIARY_MAX_KILLS} kills for all exact %)`;
+              return `
+                <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(titleText)}">
+                  <img src="${itemIcon}" alt="" class="codex-drop-icon" draggable="false" />
+                  <span>${esc(d.name)} ${rateText}${d.obtainedBefore ? ' ✓' : ''}</span>
+                  ${renderItemClassBadge(d.templateId, ctx.player, { mini: true })}
+                </span>`;
+            })
+            .join('');
+          dropsSectionHtml = `
+            <div class="bestiary-drops-wrap" style="margin-top:2px;">
+              <div class="item-stats-line" style="font-weight:700; color:var(--gold-bright); margin-bottom:4px;">${dropsTitle}</div>
+              <div class="codex-drop-list">${dropsHtml || '<span style="color:var(--ink-muted)">Gold coins only</span>'}</div>
+            </div>`;
+        }
+
+        const nextNote = r.isComplete
+          ? `<div class="bestiary-next-intel is-complete">✓ Complete Archive — All stats, weaknesses &amp; exact drop rates unlocked!</div>`
+          : `<div class="bestiary-next-intel">Next Intel (${r.nextUnlockKills} kills): <strong>${esc(r.nextUnlockLabel ?? '')}</strong> <span>(${Math.max(1, (r.nextUnlockKills ?? 1) - entry.kills)} to go)</span></div>`;
+
+        html = `
+          <div class="equip-tooltip-head" style="align-items:flex-start;">
+            <div class="bestiary-detail-avatar" style="width:44px; height:44px; flex-shrink:0;">
+              <img src="${iconUrl}" alt="${esc(entry.name)}" class="bestiary-detail-sprite" draggable="false" />
+            </div>
+            <div class="equip-tooltip-title-col">
+              <div class="equip-tooltip-title-row">
+                <strong style="color:var(--gold-bright);">${esc(entry.name)}</strong>
+                <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+              </div>
+              <div class="equip-tooltip-badges">
+                <span class="lvl-tag">Lv.${entry.level}</span>
+                <span class="bestiary-style-pill">${esc(entry.combatStyle)}</span>
+                ${powerPillHtml}
+              </div>
+            </div>
+          </div>
+          <div class="bestiary-mastery-row" style="font-size:0.65rem;">
+            <span>Research: <strong style="color:var(--gold-bright);">${Math.min(entry.kills, BESTIARY_MAX_KILLS)}/${BESTIARY_MAX_KILLS}</strong> (${r.pct}%)${entry.kills > BESTIARY_MAX_KILLS ? ` • ${entry.kills} slain` : ''}${stars ? ` • <span style="color:#fde68a;">${stars}</span>` : ''}</span>
+            <span style="color:#86efac;">${bonusSummary}</span>
+          </div>
+          <div class="skill-xp-track bestiary-research-track" style="margin:2px 0 3px;">
+            <div class="skill-xp-fill" style="width:${r.pct}%; background:${r.isComplete ? 'linear-gradient(90deg,#fbbf24,#fef08a)' : 'linear-gradient(90deg,#f59e0b,#fde047)'};"></div>
+            <span class="bestiary-track-tick" style="left:10%;"></span>
+            <span class="bestiary-track-tick" style="left:25%;"></span>
+            <span class="bestiary-track-tick" style="left:50%;"></span>
+          </div>
+          ${nextNote}
+          <div class="equip-tooltip-stats bestiary-vitals-box">
+            <div>${pixelIconHtml('pin', 'px-icon-xs')} ${esc(entry.zoneLabel)} • <span style="color:var(--ink-muted);">${esc(entry.combatRole)}</span></div>
+            <div>${vitalsLineHtml}</div>
+            <div>${rewardsLineHtml}</div>
+          </div>
+          ${weaknessHtml}
+          ${dropsSectionHtml}`;
+      }
 
       mountAnchoredTooltip({
         owner: 'codex',
         key: `bestiary:${templateId}`,
         anchorEl,
         html,
-        borderColor: '#e5b864',
+        borderColor: r.isComplete ? '#fbbf24' : '#e5b864',
         preferredSide: 'right',
         wide: true,
-        ariaLabel: entry.name,
+        ariaLabel: r.hasIdentity ? entry.name : 'Unrecorded Creature',
         bindEvents: (tooltipEl) => {
           tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
             dismissEquipTooltip('codex');
@@ -369,25 +516,38 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
 
     const cardsHtml =
       filtered.length === 0
-        ? `<p style="color:var(--ink-muted); font-size:0.76rem; grid-column:1 / -1; margin:8px 0;">No monsters or drops match "${esc(modalUiState.bestiarySearch)}".</p>`
+        ? `<p style="color:var(--ink-muted); font-size:0.76rem; grid-column:1 / -1; margin:8px 0;">No researched creatures or revealed drops match "${esc(modalUiState.bestiarySearch)}".</p>`
         : filtered
             .map((e) => {
               const iconUrl = ctx.getMonsterIconUrl(e.sprite);
               const isSel = modalUiState.activeEquipTooltipOwner === 'codex' && modalUiState.selectedBestiaryId === e.templateId;
-              const stars = '★'.repeat(e.bonus.tier) + '☆'.repeat(Math.max(0, 3 - e.bonus.tier));
+              const r = e.research;
+              const isKnown = r.hasIdentity;
+              const stars = e.bonus.tier > 0 ? '★'.repeat(e.bonus.tier) + '☆'.repeat(4 - e.bonus.tier) : '';
+              const subText = !isKnown
+                ? '0% • Unknown'
+                : r.isComplete
+                  ? '★★★★ 100%'
+                  : stars
+                    ? `${stars} ${r.pct}%`
+                    : `${r.stageLabel} • ${r.pct}%`;
+              const cardTitle = !isKnown
+                ? 'Unrecorded creature — defeat in the wild to begin Bestiary research'
+                : `${e.name} (Lv.${e.level}) • Research ${r.pct}% (${e.kills}/${BESTIARY_MAX_KILLS} kills)`;
               return `
                 <button
                   type="button"
-                  class="bestiary-icon-card${isSel ? ' is-selected' : ''}${e.discovered ? '' : ' is-undiscovered'}"
+                  class="bestiary-icon-card${isSel ? ' is-selected' : ''}${isKnown ? '' : ' is-undiscovered'}${r.isComplete ? ' is-mastered' : ''}"
                   data-bestiary-id="${e.templateId}"
                   data-tt-anchor="1"
                   data-tt-owner="codex"
-                  title="${esc(e.discovered ? `${e.name} (Lv.${e.level}) • ${e.kills} slain • ${e.bonus.tierLabel}` : `${e.name} (Lv.${e.level}) • Defeat 1 to unlock full intel`)}"
+                  title="${esc(cardTitle)}"
                 >
-                  <img src="${iconUrl}" alt="${esc(e.name)}" class="bestiary-sprite-img" draggable="false" />
-                  <span class="bestiary-card-lv">Lv.${e.level}</span>
-                  <span class="bestiary-card-name">${esc(e.name)}</span>
-                  <span class="bestiary-card-stars">${e.discovered ? `${stars} ${e.kills}` : 'Undiscovered'}</span>
+                  <img src="${iconUrl}" alt="${isKnown ? esc(e.name) : 'Unknown creature'}" class="bestiary-sprite-img" draggable="false" />
+                  <span class="bestiary-card-lv${isKnown ? '' : ' is-unknown'}">${isKnown ? `Lv.${e.level}` : 'Lv.?'}</span>
+                  <span class="bestiary-card-name${isKnown ? '' : ' is-unknown'}">${isKnown ? esc(e.name) : '???'}</span>
+                  <span class="bestiary-card-stars${isKnown ? '' : ' is-unknown'}">${subText}</span>
+                  <span class="bestiary-card-meter"><span class="bestiary-card-meter-fill${r.isComplete ? ' is-complete' : ''}" style="width:${r.pct}%;"></span></span>
                 </button>`;
             })
             .join('');
@@ -396,14 +556,15 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
       ${tabBar}
       <div class="bestiary-summary-strip">
         <span>Discovered: <strong style="color:var(--gold-bright);">${summary.discoveredCount}/${summary.totalCount}</strong></span>
-        <span>Mastered (50+): <strong style="color:#86efac;">${summary.masteredCount}</strong></span>
-        <span>Total Slain: <strong>${summary.totalKills}</strong></span>
+        <span>Complete (100): <strong style="color:#86efac;">${summary.masteredCount}</strong></span>
+        <span>Archive: <strong style="color:#fde68a;">${summary.avgResearchPct}%</strong></span>
+        <span>Slain: <strong>${summary.totalKills}</strong></span>
       </div>
-      <div class="ge-toolbar" style="margin-bottom:6px;">
-        <input id="bestiary-search-input" class="ge-search-input" type="search" placeholder="Search monster, zone, or drop item..." value="${esc(modalUiState.bestiarySearch)}" />
+      <div class="ge-toolbar" style="margin-bottom:4px;">
+        <input id="bestiary-search-input" class="ge-search-input" type="search" placeholder="Search researched monsters, weaknesses, or drops..." value="${esc(modalUiState.bestiarySearch)}" />
       </div>
       <div class="bestiary-filter-row is-scroll-strip">${filterHtml}</div>
-      <div class="compact-inspector-hint">Tap any monster card to view its stats, mastery &amp; drop table.</div>
+      <div class="compact-inspector-hint" style="margin:3px 0 5px; padding:3px 7px;">0 kills = no data • Hunt to 100 kills for Power, Weaknesses &amp; exact %.</div>
       <div class="bestiary-icon-grid">${cardsHtml}</div>
     `;
 
@@ -469,26 +630,47 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
       </tr>`;
   }).join('');
 
-  const monsterRows = Object.values(MONSTER_TEMPLATES)
-    .filter((m) => !m.isTrainingDummy)
-    .map((m) => {
-      const drops = m.drops
+  const researchedDropEntries = entries.filter((e) => e.research.hasDropsStarted);
+  const monsterRows = researchedDropEntries
+    .map((e) => {
+      const revealedPills = e.drops
+        .filter((d) => d.itemRevealed)
         .map((d) => {
-          const tpl = ITEM_TEMPLATES[d.templateId];
-          const minR = d.minRarity ? ` (${RARITY_TABLE[d.minRarity].label}+)` : '';
-          const rColor = d.minRarity ? RARITY_TABLE[d.minRarity].color : '#e2d7c5';
+          const rColor = RARITY_TABLE[d.rarity].color;
           const iconUrl = getItemSpriteDataUrl(d.templateId);
-          return `<span class="codex-drop-pill" style="border-color:${rColor}44;"><img src="${iconUrl}" alt="" class="codex-drop-icon" draggable="false" /><span>${esc(tpl?.name ?? d.templateId)} <strong style="color:${rColor}">${Math.round(d.chance * 100)}%</strong>${minR}</span>${renderItemClassBadge(d.templateId, ctx.player, { mini: true })}</span>`;
-        })
-        .join('');
-      const roleBadge = m.combatRole ? ` • ${esc(m.combatRole)}` : '';
+          const rateLabel = d.rateRevealed
+            ? `<strong style="color:${rColor}">${d.chancePct}%</strong>`
+            : `<strong style="color:var(--ink-muted);">?%</strong>`;
+          return `<span class="codex-drop-pill" style="border-color:${rColor}44;"><img src="${iconUrl}" alt="" class="codex-drop-icon" draggable="false" /><span>${esc(d.name)} ${rateLabel}${d.obtainedBefore ? ' ✓' : ''}</span>${renderItemClassBadge(d.templateId, ctx.player, { mini: true })}</span>`;
+        });
+      const hiddenCount = e.drops.length - revealedPills.length;
+      if (hiddenCount > 0) {
+        revealedPills.push(
+          `<span class="codex-drop-pill is-locked-drop"><span class="codex-drop-mystery-badge">?</span><span style="color:var(--ink-muted);">+${hiddenCount} uncataloged</span></span>`
+        );
+      }
       return `
         <tr>
-          <td><strong>${esc(m.name)}</strong>${m.isBoss ? ` ${pixelIconHtml('crown', 'px-icon-xs')}` : ''}<br/><span style="color:var(--ink-muted)">Lv.${m.level} • ${m.maxHp} HP • ${m.xpReward} XP${roleBadge}</span></td>
-          <td><div class="codex-drop-list">${drops}</div></td>
+          <td>
+            <strong>${esc(e.name)}</strong>${e.isBoss ? ` ${pixelIconHtml('crown', 'px-icon-xs')}` : ''}
+            <br/>
+            <span style="color:var(--ink-muted)">Lv.${e.level} • PL ${e.powerLevel} • Research ${e.research.pct}% (${Math.min(e.kills, BESTIARY_MAX_KILLS)}/${BESTIARY_MAX_KILLS})</span>
+          </td>
+          <td><div class="codex-drop-list">${revealedPills.join('')}</div></td>
         </tr>`;
     })
     .join('');
+
+  const researchedArchiveHtml =
+    researchedDropEntries.length === 0
+      ? `<div class="bestiary-intel-box is-locked" style="margin-top:6px;">
+           <div style="font-weight:700; color:var(--gold-bright); margin-bottom:2px;">No Creature Drop Archives Yet</div>
+           <div class="bestiary-lock-inline">Defeat ${BESTIARY_INTEL_THRESHOLDS.dropsStart}+ of any creature to start recording its drops here. Exact % drop rates calibrate between ${BESTIARY_INTEL_THRESHOLDS.ratesStart} and ${BESTIARY_MAX_KILLS} kills!</div>
+         </div>`
+      : `<table class="codex-table">
+           <thead><tr><th>Researched Creature</th><th>Cataloged Drops</th></tr></thead>
+           <tbody>${monsterRows}</tbody>
+         </table>`;
 
   container.innerHTML = `
     ${tabBar}
@@ -500,11 +682,8 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
       </table>
     </div>
     <div>
-      <h3 class="section-heading">Monster &amp; Boss Drop Rates</h3>
-      <table class="codex-table">
-        <thead><tr><th>Creature</th><th>Drop Table</th></tr></thead>
-        <tbody>${monsterRows}</tbody>
-      </table>
+      <h3 class="section-heading">Researched Monster Drop Archive (${researchedDropEntries.length}/${entries.length})</h3>
+      ${researchedArchiveHtml}
     </div>
   `;
 

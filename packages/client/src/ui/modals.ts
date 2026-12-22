@@ -43,6 +43,7 @@ import {
   getGearSetsForBand,
   getGearTierBandForLevel,
   getResourcePouchCapacity,
+  getResourcePouchKindForTemplate,
   getResourcePouchTotalUsed,
   getResourcePouchUsed,
   getToolBeltItems,
@@ -1232,11 +1233,10 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const questPouch = player.questItems ?? [];
   const bagQuery = modalUiState.bagSearchQuery.trim().toLowerCase();
   const activeBagSubTab = modalUiState.bagSubTab;
-  const pouchItemsCount = getResourcePouchTotalUsed(player.resourcePouches);
   const isBagFull = player.inventory.length >= MAX_INVENTORY_SIZE;
 
   const bagInventoryTabsHtml = `
-    <div class="bag-inventory-tabs" role="tablist" aria-label="Inventory Sections">
+    <div class="bag-inventory-tabs is-2col" role="tablist" aria-label="Inventory Sections">
       <button
         type="button"
         role="tab"
@@ -1246,16 +1246,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       >
         <span>Bag</span>
         <span class="bag-inv-tab-pill" style="${isBagFull ? 'color:#fca5a5; border-color:rgba(248,113,113,0.6);' : ''}">${player.inventory.length}/${MAX_INVENTORY_SIZE}</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected="${activeBagSubTab === 'pouches' ? 'true' : 'false'}"
-        class="bag-inv-tab-btn${activeBagSubTab === 'pouches' ? ' active' : ''}"
-        data-bag-subtab="pouches"
-      >
-        <span>Pouches</span>
-        <span class="bag-inv-tab-pill">${pouchItemsCount}</span>
       </button>
       <button
         type="button"
@@ -1273,7 +1263,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const bindBagSubTabButtons = (): void => {
     container.querySelectorAll<HTMLButtonElement>('[data-bag-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const next = btn.dataset.bagSubtab as 'backpack' | 'pouches' | 'quest' | undefined;
+        const next = btn.dataset.bagSubtab as 'backpack' | 'quest' | undefined;
         if (!next || next === modalUiState.bagSubTab) return;
         modalUiState.bagSubTab = next;
         dismissEquipTooltip('inventory');
@@ -1282,83 +1272,329 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     });
   };
 
-  if (activeBagSubTab === 'pouches') {
-    const pouchCardsHtml = RESOURCE_POUCH_KINDS.map((kind) => {
-      const meta = RESOURCE_POUCH_META[kind];
-      const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
-      const { capacity, nextTierLevel, nextCapacity } = getResourcePouchCapacity(skillLvl);
-      const used = getResourcePouchUsed(player.resourcePouches, kind);
-      const pct = Math.min(100, Math.round((used / Math.max(1, capacity)) * 100));
-      const entries = Object.entries(player.resourcePouches?.[kind] ?? {}).filter(([, qty]) => qty > 0);
-      const chipsHtml =
-        entries.length > 0
-          ? entries
-              .map(([tplId, qty]) => {
-                const tpl = ITEM_TEMPLATES[tplId];
-                const col = tpl ? RARITY_TABLE[tpl.defaultRarity ?? 'common'].color : '#e2e8f0';
-                return `
-                  <span class="cook-ing-chip ok" style="border-color:${col}66; color:${col};">
-                    <img src="${getItemSpriteDataUrl(tplId)}" alt="" class="cook-ing-icon" draggable="false" />
-                    ${esc(tpl?.name ?? tplId)} ×${qty}
-                  </span>`;
-              })
-              .join('')
-          : `<span style="font-size:0.66rem; color:var(--ink-muted);">Empty — auto-fills when ${meta.skillLabel.toLowerCase()}!</span>`;
+  // --- Scalable Horizontal Skill Pouch Dock + Inline RPG Tile Drawer (scales cleanly from 3 to 15+ skills) ---
+  const pouchEntriesFor = (kind: ResourcePouchKind): Array<{ tplId: string; qty: number; rarityIdx: number }> => {
+    const raw = Object.entries(player.resourcePouches?.[kind] ?? {}).filter(([, qty]) => qty > 0);
+    return raw
+      .map(([tplId, qty]) => {
+        const tpl = ITEM_TEMPLATES[tplId];
+        const rarity = tpl?.defaultRarity ?? 'common';
+        return { tplId, qty, rarityIdx: RARITY_ORDER.indexOf(rarity) };
+      })
+      .sort((a, b) => b.rarityIdx - a.rarityIdx || b.qty - a.qty || a.tplId.localeCompare(b.tplId));
+  };
 
-      return `
-        <div class="panel-card" style="padding:7px 9px; border-color:${meta.color}55; display:flex; flex-direction:column; gap:5px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-            <strong style="color:${meta.color}; font-size:0.78rem;">${esc(meta.name)} <span style="color:#f8fafc;">(${used}/${capacity})</span></strong>
-            <span style="font-size:0.64rem; color:var(--ink-muted);">${meta.skillLabel} Lv.${skillLvl}${nextTierLevel ? ` · Lv.${nextTierLevel} → ${nextCapacity} cap` : ' · MAX cap'}</span>
-          </div>
-          <div class="skill-xp-track" style="height:5px;">
-            <div class="skill-xp-fill" style="width:${pct}%; background:${meta.color};"></div>
-          </div>
-          <div class="cook-ing-row" style="margin:0;">${chipsHtml}</div>
-          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;">
-            ${
-              isBankOpen
-                ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pouch-bank="${kind}" ${used === 0 ? 'disabled' : ''}>Deposit to Bank (${used})</button>`
-                : ''
-            }
-            <button type="button" class="btn-secondary btn-xs" data-pouch-empty="${kind}" ${used === 0 ? 'disabled' : ''}>Empty to Bag</button>
-          </div>
-        </div>`;
-    }).join('');
+  const resolveActivePouchDrawer = (): ResourcePouchKind | null => {
+    if (modalUiState.activePouchDrawer !== 'auto') {
+      return modalUiState.activePouchDrawer;
+    }
+    if (player.activeSkill === 'fishing' && getResourcePouchUsed(player.resourcePouches, 'fish') > 0) return 'fish';
+    if (player.activeSkill === 'mining' && getResourcePouchUsed(player.resourcePouches, 'ore') > 0) return 'ore';
+    if (player.activeSkill === 'woodcutting' && getResourcePouchUsed(player.resourcePouches, 'log') > 0) return 'log';
+    return null;
+  };
 
-    container.innerHTML = `
-      ${bagInventoryTabsHtml}
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-          <span style="font-size:0.66rem; color:var(--ink-muted);">Auto-fills on gather • Feeds Cooking &amp; Smithing • Tools live in <strong>Character → Belt</strong></span>
-          ${
-            isBankOpen
-              ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" id="btn-skilling-deposit-raw">Deposit All Raw</button>`
-              : ''
-          }
+  const activePouchKind = resolveActivePouchDrawer();
+
+  const openPouchItemTooltip = (kind: ResourcePouchKind, tplId: string, anchorEl: HTMLElement): void => {
+    const meta = RESOURCE_POUCH_META[kind];
+    const tpl = ITEM_TEMPLATES[tplId];
+    const qty = player.resourcePouches?.[kind]?.[tplId] ?? 0;
+    if (!meta || !tpl || qty <= 0) {
+      dismissEquipTooltip('inventory');
+      return;
+    }
+    const rarity = tpl.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const diaryMult = hasDiaryPerk(player, 'valenhold_sell_bonus') ? 1.15 : 1;
+    const unitSell = Math.max(1, Math.round(Math.max(1, tpl.sellValue) * diaryMult));
+    const totalSell = unitSell * qty;
+    const freeBagSlots = Math.max(0, MAX_INVENTORY_SIZE - player.inventory.length);
+    const bagFullNow = freeBagSlots <= 0;
+
+    const actionsHtml = isBankOpen
+      ? `
+          <button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pouch-tt-deposit="${kind}:${tplId}:${qty}">
+            ${qty > 1 ? `Deposit All (×${qty})` : 'Deposit to Bank'}
+          </button>
+          ${qty > 1 ? `<button type="button" class="btn-secondary btn-xs" data-pouch-tt-deposit="${kind}:${tplId}:1">Deposit ×1</button>` : ''}
+          <button type="button" class="btn-secondary btn-xs" data-pouch-tt-withdraw="${kind}:${tplId}:1" ${bagFullNow ? 'disabled title="Backpack is full"' : ''}>To Bag ×1</button>
+        `
+      : `
+          <button type="button" class="btn-primary btn-xs" data-pouch-tt-withdraw="${kind}:${tplId}:1" ${bagFullNow ? 'disabled title="Backpack is full"' : ''}>To Bag ×1</button>
+          ${qty > 1 ? `<button type="button" class="btn-secondary btn-xs" data-pouch-tt-withdraw="${kind}:${tplId}:${qty}" ${bagFullNow ? 'disabled title="Backpack is full"' : ''}>To Bag All</button>` : ''}
+          <button type="button" class="btn-danger btn-xs" data-pouch-tt-sell="${kind}:${tplId}:1">Sell ×1 (${unitSell}g)</button>
+          ${qty > 1 ? `<button type="button" class="btn-danger btn-xs" data-pouch-tt-sell="${kind}:${tplId}:${qty}">Sell All (${totalSell}g)</button>` : ''}
+        `;
+
+    const html = `
+      <div class="equip-tooltip-head">
+        ${renderItemIconTile(tplId, rarity, { quantity: qty, compact: true, viewerClassId: player.classId })}
+        <div class="equip-tooltip-title-col">
+          <div class="equip-tooltip-title-row">
+            <strong style="color:${r.color}">${esc(tpl.name)} ×${qty}</strong>
+            <button type="button" class="equip-tooltip-close" data-close-pouch-inspect="1" aria-label="Close">✕</button>
+          </div>
+          <div class="equip-tooltip-badges">
+            <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+            <span class="item-rarity-pill" style="color:${meta.color}; border-color:${meta.color}55;">In ${esc(meta.shortName)}</span>
+          </div>
         </div>
-        ${pouchCardsHtml}
       </div>
+      <div class="equip-tooltip-stats">${esc(tpl.description)}</div>
+      <div class="pouch-tt-meta">Value: <strong>${unitSell}g</strong> each${qty > 1 ? ` · Stack: <strong>${totalSell}g</strong>` : ''}</div>
+      <div class="equip-tooltip-actions">${actionsHtml}</div>
     `;
 
-    bindBagSubTabButtons();
+    modalUiState.inspectedBagItemId = null;
+    modalUiState.inspectedQuestPouchId = null;
+    modalUiState.inspectedPouchItemKey = `${kind}:${tplId}`;
+    mountAnchoredTooltip({
+      owner: 'inventory',
+      key: `pouch:${kind}:${tplId}`,
+      anchorEl,
+      html,
+      borderColor: r.color,
+      preferredSide: isBankOpen ? 'vertical' : 'left',
+      ariaLabel: tpl.name,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-pouch-inspect]')?.addEventListener('click', () => {
+          dismissEquipTooltip('inventory');
+        });
+        tooltipEl.querySelectorAll<HTMLButtonElement>('[data-pouch-tt-withdraw]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const [p, t, qStr] = b.dataset.pouchTtWithdraw!.split(':');
+            ctx.send({ type: 'pouch_withdraw_item', pouch: p as ResourcePouchKind, templateId: t, quantity: Number(qStr) || 1 });
+          });
+        });
+        tooltipEl.querySelectorAll<HTMLButtonElement>('[data-pouch-tt-sell]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const [p, t, qStr] = b.dataset.pouchTtSell!.split(':');
+            ctx.send({ type: 'pouch_sell_item', pouch: p as ResourcePouchKind, templateId: t, quantity: Number(qStr) || 1 });
+          });
+        });
+        tooltipEl.querySelectorAll<HTMLButtonElement>('[data-pouch-tt-deposit]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const [p, t, qStr] = b.dataset.pouchTtDeposit!.split(':');
+            ctx.send({ type: 'pouch_deposit_item', pouch: p as ResourcePouchKind, templateId: t, quantity: Number(qStr) || 1 });
+          });
+        });
+      }
+    });
+  };
+
+  const buildPouchDockAndDrawerHtml = (): string => {
+    const orderedKinds = [...RESOURCE_POUCH_KINDS].sort((a, b) => {
+      const aUsed = getResourcePouchUsed(player.resourcePouches, a);
+      const bUsed = getResourcePouchUsed(player.resourcePouches, b);
+      if ((aUsed > 0) !== (bUsed > 0)) return bUsed > 0 ? 1 : -1;
+      if (bUsed !== aUsed) return bUsed - aUsed;
+      return RESOURCE_POUCH_KINDS.indexOf(a) - RESOURCE_POUCH_KINDS.indexOf(b);
+    });
+
+    const pillsHtml = orderedKinds
+      .map((kind) => {
+        const meta = RESOURCE_POUCH_META[kind];
+        const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
+        const { capacity } = getResourcePouchCapacity(skillLvl);
+        const used = getResourcePouchUsed(player.resourcePouches, kind);
+        const pct = Math.min(100, Math.round((used / Math.max(1, capacity)) * 100));
+        const isOpen = activePouchKind === kind;
+        const isFull = used >= capacity && capacity > 0;
+        const entries = pouchEntriesFor(kind);
+        const previewSprites =
+          entries.length > 0
+            ? entries
+                .slice(0, 2)
+                .map((e) => `<img src="${getItemSpriteDataUrl(e.tplId)}" alt="" class="bag-pouch-mini-icon" draggable="false" />`)
+                .join('')
+            : `<img src="${getItemSpriteDataUrl(meta.iconTemplateId)}" alt="" class="bag-pouch-mini-icon is-empty" draggable="false" />`;
+        const searchHit =
+          bagQuery &&
+          entries.some((e) => {
+            const tpl = ITEM_TEMPLATES[e.tplId];
+            return tpl ? tpl.name.toLowerCase().includes(bagQuery) || tpl.description.toLowerCase().includes(bagQuery) : false;
+          });
+        return `
+          <button
+            type="button"
+            class="bag-pouch-pill${isOpen ? ' is-open' : ''}${used === 0 ? ' is-empty' : ''}${isFull ? ' is-full' : ''}${searchHit ? ' is-search-hit' : ''}"
+            style="--pouch-accent:${meta.color};"
+            data-pouch-toggle="${kind}"
+            aria-expanded="${isOpen ? 'true' : 'false'}"
+            title="${esc(meta.name)} (${used}/${capacity}) — Tap to view items"
+          >
+            <span class="bag-pouch-pill-icons">${previewSprites}</span>
+            <span class="bag-pouch-pill-name">${esc(meta.shortName)}</span>
+            <span class="bag-pouch-pill-count">${used}/${capacity}${isFull ? ' ✓' : ''}</span>
+            <span class="bag-pouch-pill-chev" aria-hidden="true">${isOpen ? '▴' : '▾'}</span>
+            <span class="bag-pouch-pill-bar"><span style="width:${pct}%;"></span></span>
+          </button>`;
+      })
+      .join('');
+
+    let drawerHtml = '';
+    if (activePouchKind) {
+      const meta = RESOURCE_POUCH_META[activePouchKind];
+      const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
+      const { capacity, nextTierLevel, nextCapacity } = getResourcePouchCapacity(skillLvl);
+      const used = getResourcePouchUsed(player.resourcePouches, activePouchKind);
+      const allEntries = pouchEntriesFor(activePouchKind);
+      const filteredEntries = bagQuery
+        ? allEntries.filter((e) => {
+            const tpl = ITEM_TEMPLATES[e.tplId];
+            if (!tpl) return false;
+            return (
+              tpl.name.toLowerCase().includes(bagQuery) ||
+              tpl.description.toLowerCase().includes(bagQuery) ||
+              (tpl.defaultRarity ?? 'common').toLowerCase().includes(bagQuery)
+            );
+          })
+        : allEntries;
+      const packableFromBag = player.inventory.reduce(
+        (sum, it) => (!it.locked && getResourcePouchKindForTemplate(it.templateId) === activePouchKind ? sum + it.quantity : sum),
+        0
+      );
+      const canPack = packableFromBag > 0 && used < capacity;
+      const packQtyPreview = Math.min(packableFromBag, Math.max(0, capacity - used));
+
+      const gridHtml =
+        allEntries.length === 0
+          ? `<div class="bag-pouch-empty-note">Empty — auto-fills while ${meta.skillLabel.toLowerCase()}${packableFromBag > 0 ? ', or tap Pack to store from Bag' : ''}.</div>`
+          : filteredEntries.length === 0
+            ? `<div class="bag-pouch-empty-note">No items in ${esc(meta.shortName)} match "${esc(modalUiState.bagSearchQuery)}".</div>`
+            : `<div class="compact-icon-grid pouch-tile-grid">${filteredEntries
+                .map(({ tplId, qty }) => {
+                  const tpl = ITEM_TEMPLATES[tplId];
+                  const rarity = tpl?.defaultRarity ?? 'common';
+                  const r = RARITY_TABLE[rarity];
+                  const key = `${activePouchKind}:${tplId}`;
+                  const isSel =
+                    modalUiState.inspectedPouchItemKey === key && modalUiState.activeEquipTooltipOwner === 'inventory';
+                  return `
+                    <button
+                      type="button"
+                      class="compact-icon-tile pouch-item-tile${isSel ? ' is-selected' : ''}"
+                      data-inspect-pouch="${key}"
+                      data-tt-anchor="1"
+                      data-tt-owner="inventory"
+                      data-base-border-color="${r.color}"
+                      style="border-color:${isSel ? '#ffe07d' : r.color};"
+                      title="${esc(tpl?.name ?? tplId)} ×${qty} (${esc(meta.name)})"
+                      aria-label="${esc(tpl?.name ?? tplId)} ×${qty}"
+                    >
+                      <img src="${getItemSpriteDataUrl(tplId)}" alt="" class="item-sprite-img" draggable="false" />
+                      <span class="compact-tile-qty">×${qty}</span>
+                    </button>`;
+                })
+                .join('')}</div>`;
+
+      drawerHtml = `
+        <div class="bag-pouch-drawer" style="--pouch-accent:${meta.color};">
+          <div class="bag-pouch-drawer-head">
+            <div class="bag-pouch-drawer-title">
+              <strong style="color:${meta.color};">${esc(meta.name)}</strong>
+              <span class="bag-pouch-drawer-cap">${used}/${capacity}</span>
+              ${nextTierLevel ? `<span class="bag-pouch-drawer-next">Lv.${nextTierLevel}→${nextCapacity}</span>` : '<span class="bag-pouch-drawer-next">MAX</span>'}
+            </div>
+            <div class="bag-pouch-drawer-actions">
+              ${canPack ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pouch-pack="${activePouchKind}" title="Pack matching items from Backpack into ${esc(meta.shortName)}">Pack +${packQtyPreview}</button>` : ''}
+              ${isBankOpen && used > 0 ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pouch-bank="${activePouchKind}">Bank (${used})</button>` : ''}
+              ${used > 0 ? `<button type="button" class="btn-secondary btn-xs" data-pouch-empty="${activePouchKind}" ${isBagFull ? 'disabled title="Backpack is full"' : ''}>Empty</button>` : ''}
+              <button type="button" class="bag-pouch-close-btn" data-pouch-close="1" aria-label="Collapse pouch">✕</button>
+            </div>
+          </div>
+          ${gridHtml}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="bag-pouch-section">
+        <div class="bag-pouch-dock" role="group" aria-label="Skill Pouches">${pillsHtml}</div>
+        ${drawerHtml}
+      </div>
+    `;
+  };
+
+  const bindPouchDockEvents = (): void => {
+    container.querySelectorAll<HTMLButtonElement>('[data-pouch-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.pouchToggle as ResourcePouchKind | undefined;
+        if (!kind) return;
+        modalUiState.activePouchDrawer = activePouchKind === kind ? null : kind;
+        dismissEquipTooltip('inventory');
+        renderBag(container, ctx);
+      });
+    });
+    container.querySelector<HTMLButtonElement>('[data-pouch-close]')?.addEventListener('click', () => {
+      modalUiState.activePouchDrawer = null;
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-pouch-pack]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.pouchPack as ResourcePouchKind | undefined;
+        if (kind) ctx.send({ type: 'pouch_pack_from_bag', pouch: kind });
+      });
+    });
     container.querySelectorAll<HTMLButtonElement>('[data-pouch-empty]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const pouch = btn.dataset.pouchEmpty as ResourcePouchKind | undefined;
-        if (pouch) ctx.send({ type: 'pouch_empty_to_bag', pouch });
+        const kind = btn.dataset.pouchEmpty as ResourcePouchKind | undefined;
+        if (kind) {
+          dismissEquipTooltip('inventory');
+          ctx.send({ type: 'pouch_empty_to_bag', pouch: kind });
+        }
       });
     });
     container.querySelectorAll<HTMLButtonElement>('[data-pouch-bank]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const pouch = btn.dataset.pouchBank as ResourcePouchKind | undefined;
-        if (pouch) ctx.send({ type: 'pouch_deposit_bank', pouch });
+        const kind = btn.dataset.pouchBank as ResourcePouchKind | undefined;
+        if (kind) {
+          dismissEquipTooltip('inventory');
+          ctx.send({ type: 'pouch_deposit_bank', pouch: kind });
+        }
       });
     });
-    container.querySelector<HTMLButtonElement>('#btn-skilling-deposit-raw')?.addEventListener('click', () => {
-      ctx.send({ type: 'bank_deposit_resources' });
+    container.querySelectorAll<HTMLButtonElement>('[data-inspect-pouch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.inspectPouch!;
+        if (modalUiState.activeEquipTooltipOwner === 'inventory' && modalUiState.activeEquipTooltipKey === `pouch:${key}`) {
+          dismissEquipTooltip('inventory');
+          return;
+        }
+        const [kindStr, tplId] = key.split(':');
+        openPouchItemTooltip(kindStr as ResourcePouchKind, tplId, btn);
+      });
     });
-    return;
-  }
+
+    // Re-sync live pouch item tooltip after sell/withdraw/deposit updates
+    if (modalUiState.activeEquipTooltipOwner === 'inventory' && modalUiState.inspectedPouchItemKey) {
+      const [kindStr, tplId] = modalUiState.inspectedPouchItemKey.split(':');
+      const kind = kindStr as ResourcePouchKind;
+      const liveQty = player.resourcePouches?.[kind]?.[tplId] ?? 0;
+      const anchor =
+        liveQty > 0
+          ? container.querySelector<HTMLButtonElement>(`[data-inspect-pouch="${modalUiState.inspectedPouchItemKey}"]`)
+          : null;
+      if (liveQty > 0 && anchor) {
+        openPouchItemTooltip(kind, tplId, anchor);
+      } else {
+        dismissEquipTooltip('inventory');
+      }
+    }
+  };
+
+  const getPackablePouchForBagItem = (item: ItemInstance): ResourcePouchKind | null => {
+    if (item.locked) return null;
+    const pKind = getResourcePouchKindForTemplate(item.templateId);
+    if (!pKind) return null;
+    const meta = RESOURCE_POUCH_META[pKind];
+    const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
+    const { capacity } = getResourcePouchCapacity(skillLvl);
+    const used = getResourcePouchUsed(player.resourcePouches, pKind);
+    return used < capacity ? pKind : null;
+  };
 
   if (activeBagSubTab === 'quest') {
     const openQuestItemTooltip = (qi: (typeof questPouch)[number], anchorEl: HTMLElement): void => {
@@ -1382,6 +1618,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         <div class="equip-tooltip-stats">${esc(qi.description)}</div>
       `;
       modalUiState.inspectedBagItemId = null;
+      modalUiState.inspectedPouchItemKey = null;
       modalUiState.inspectedQuestPouchId = qi.id;
       mountAnchoredTooltip({
         owner: 'inventory',
@@ -1568,6 +1805,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                  </div>`
         }
       `;
+      modalUiState.inspectedPouchItemKey = null;
       mountAnchoredTooltip({
         owner: 'inventory',
         key: `bank-bag:${item.id}`,
@@ -1701,6 +1939,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
              </div>`
           : ''
       }
+      ${buildPouchDockAndDrawerHtml()}
       ${bagTilesHtml}
       ${
         isSharedMode
@@ -1723,6 +1962,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     `;
 
     bindBagSubTabButtons();
+    bindPouchDockEvents();
     bindEquipTooltipScrollDismiss(container, 'inventory');
 
     container.querySelector<HTMLButtonElement>('#btn-bag-search-toggle')?.addEventListener('click', () => {
@@ -1884,6 +2124,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         ${reqLine}
         ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
         <div class="equip-tooltip-actions">
+          ${(() => {
+            const pKind = getPackablePouchForBagItem(item);
+            return pKind
+              ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pack-bag-item="${pKind}:${item.id}">To ${esc(RESOURCE_POUCH_META[pKind].shortName)}</button>`
+              : '';
+          })()}
           ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
           ${isEquippable ? `<button type="button" class="btn-primary btn-xs${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
           ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
@@ -1903,6 +2149,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       `;
 
       modalUiState.inspectedQuestPouchId = null;
+      modalUiState.inspectedPouchItemKey = null;
       modalUiState.inspectedBagItemId = item.id;
       mountAnchoredTooltip({
         owner: 'inventory',
@@ -1915,6 +2162,11 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         bindEvents: (tooltipEl) => {
           tooltipEl.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
             dismissEquipTooltip('inventory');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-pack-bag-item]')?.addEventListener('click', () => {
+            const [pKind, id] = tooltipEl.querySelector<HTMLButtonElement>('[data-pack-bag-item]')!.dataset.packBagItem!.split(':');
+            dismissEquipTooltip('inventory');
+            ctx.send({ type: 'pouch_pack_from_bag', pouch: pKind as ResourcePouchKind, itemId: id });
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-stow-tool]')?.addEventListener('click', () => {
             dismissEquipTooltip('inventory');
@@ -2048,6 +2300,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
       ${bagFilterBarHtml}
+      ${buildPouchDockAndDrawerHtml()}
       ${renderSellAllSafetyBannerHtml(player)}
       ${bagTilesHtml}
     `;
@@ -2158,6 +2411,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                       ${reqLine}
                       ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                       <div class="item-actions">
+                        ${(() => {
+                          const pKind = getPackablePouchForBagItem(item);
+                          return pKind
+                            ? `<button type="button" class="btn-primary bank-btn-emerald" data-pack-bag-item="${pKind}:${item.id}">To ${esc(RESOURCE_POUCH_META[pKind].shortName)}</button>`
+                            : '';
+                        })()}
                         ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
                         ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
                         ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
@@ -2198,12 +2457,15 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
       ${bagFilterBarHtml}
+      ${buildPouchDockAndDrawerHtml()}
       ${renderSellAllSafetyBannerHtml(player)}
       <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
     `;
+    bindEquipTooltipScrollDismiss(container, 'inventory');
   }
 
   bindBagSubTabButtons();
+  bindPouchDockEvents();
 
   container.querySelector<HTMLButtonElement>('#btn-bag-search-toggle')?.addEventListener('click', () => {
     const currentlyOpen = modalUiState.bagSearchOpen || Boolean(modalUiState.bagSearchQuery.trim() || modalUiState.bagRarityFilter !== 'all');
@@ -2248,6 +2510,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   });
 
   bindBagSellButtons(container, ctx, () => renderBag(container, ctx));
+  container.querySelectorAll<HTMLButtonElement>('[data-pack-bag-item]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [pKind, id] = btn.dataset.packBagItem!.split(':');
+      ctx.send({ type: 'pouch_pack_from_bag', pouch: pKind as ResourcePouchKind, itemId: id });
+    });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-stow-tool]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'tool_belt_stow', itemId: btn.dataset.stowTool! }));
   });

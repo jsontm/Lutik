@@ -42,6 +42,7 @@ import {
   type NpcQuestMarkerDetail,
   type NpcState,
   type ObeliskState,
+  type Rarity,
   type PetId,
   type PlayerState,
   type PortalState,
@@ -79,7 +80,12 @@ import {
   resolveSmithingSpectacle,
   type SmithingSpectacleFrame
 } from './smithingSpectacle';
-import { getFishingToolPalette, getFishSpeciesProfile, type FishingVisualSnapshot } from './fishingAnimation';
+import {
+  getFishingToolPalette,
+  getFishSpeciesProfile,
+  shouldShowFishingSpotLabel,
+  type FishingVisualSnapshot
+} from './fishingAnimation';
 import {
   buildZoneWaterFishEcosystem,
   drawWaterFishEcosystem,
@@ -88,7 +94,7 @@ import {
   type WaterFishEcosystem
 } from './waterFishEcosystem';
 import { getItemSpriteCanvas } from './itemSprites';
-import { computeMinimapScale, computeOffscreenCompassPointer } from './layoutMode';
+import { computeFixedMinimapBox, computeOffscreenCompassPointer } from './layoutMode';
 import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
 import { resolveActiveNavigationBeacon, type NavigationBeacon } from './navigation';
 import { getPetSpriteCanvas } from './petSprites';
@@ -927,6 +933,19 @@ export class WorldRenderer {
   private hasRenderTransform = false;
   private onFrameRendered: (() => void) | null = null;
   private selfFishingVisual: FishingVisualSnapshot | null = null;
+  private selfFishingSessionActive = false;
+  private readonly skillingItemPops: Array<{
+    templateId: string;
+    itemName: string;
+    rarity: Rarity;
+    quantity: number;
+    burntQuantity?: number;
+    destTag?: 'pouch' | 'bag';
+    worldX: number;
+    worldY: number;
+    createdAt: number;
+    durationMs: number;
+  }> = [];
   private activeDialogueSpeaker: { npcId: string; speaker: 'npc' | 'player' } | null = null;
   private waterFishEco: WaterFishEcosystem | null = null;
   private lastFishEcoStepMs = 0;
@@ -935,8 +954,38 @@ export class WorldRenderer {
   private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
   private nodeTrackingZoneId = '';
 
-  public setFishingVisualState(snapshot: FishingVisualSnapshot | null): void {
+  public pushSkillingItemPop(pop: {
+    templateId: string;
+    itemName: string;
+    rarity: Rarity;
+    quantity: number;
+    burntQuantity?: number;
+    destTag?: 'pouch' | 'bag';
+  }): void {
+    const selfPos = this.self ? this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y } : null;
+    if (!selfPos) return;
+    const now = performance.now();
+    // Stagger slightly if another pop was pushed within 240ms so double/multi-drops don't overlap
+    const latest = this.skillingItemPops[this.skillingItemPops.length - 1];
+    const startAt = latest && now - latest.createdAt < 240 ? latest.createdAt + 220 : now;
+    this.skillingItemPops.push({
+      ...pop,
+      worldX: selfPos.x,
+      worldY: selfPos.y,
+      createdAt: startAt,
+      durationMs: 1750
+    });
+    if (this.skillingItemPops.length > 10) {
+      this.skillingItemPops.splice(0, this.skillingItemPops.length - 10);
+    }
+  }
+
+  public setFishingVisualState(
+    snapshot: FishingVisualSnapshot | null,
+    sessionActive = snapshot !== null
+  ): void {
     this.selfFishingVisual = snapshot;
+    this.selfFishingSessionActive = sessionActive;
   }
 
   public setActiveDialogueSpeaker(speaker: { npcId: string; speaker: 'npc' | 'player' } | null): void {
@@ -4235,6 +4284,11 @@ export class WorldRenderer {
       this.snapshot.miniEvent?.state === 'active' && this.snapshot.miniEvent.zoneId === this.snapshot.zoneId
         ? this.snapshot.miniEvent
         : null;
+    const showFishingSpotLabels = shouldShowFishingSpotLabel({
+      selfActiveSkill: this.self?.activeSkill ?? null,
+      hasSelfFishingVisual: this.selfFishingVisual !== null,
+      selfFishingSessionActive: this.selfFishingSessionActive
+    });
     for (const node of this.snapshot.resourceNodes ?? []) {
       if (node.x < minTileX - 2 || node.x > maxTileX + 2 || node.y < minTileY - 2 || node.y > maxTileY + 2) {
         continue;
@@ -4301,9 +4355,11 @@ export class WorldRenderer {
             ctx.restore();
           }
         });
-        labelDraws.push(() => {
-          this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 2, tierColor, getPixelIconCanvas('node_fish'));
-        });
+        if (showFishingSpotLabels) {
+          labelDraws.push(() => {
+            this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 2, tierColor, getPixelIconCanvas('node_fish'));
+          });
+        }
       } else if (node.kind === 'campfire') {
         const stationTier = getCookingStationTier(node.id, node.tierId);
         const isIndoor = isIndoorCookingStation(node.id, node.tierId);
@@ -12373,7 +12429,16 @@ export class WorldRenderer {
           ctx.fillRect(Math.round(px0 - sz * 0.5), Math.round(py0 - sz * 0.5), sz, sz);
         }
         ctx.restore();
-        if (fx.text) {
+        const suppressedByPop =
+          this.skillingItemPops.length > 0 &&
+          (fx.kind === 'splash' || fx.kind === 'cook') &&
+          Boolean(
+            this.self &&
+              Math.hypot(fx.toX - this.self.x, fx.toY - this.self.y) <= 1.6 &&
+              fx.text &&
+              (fx.text.startsWith('+') || fx.text.startsWith('PERFECT!') || fx.text === 'BURNT!')
+          );
+        if (fx.text && !suppressedByPop) {
           this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t * 0.85, isGlance ? 12 : 14);
         }
       } else if (fx.kind === 'gold_pickup') {
@@ -12505,10 +12570,22 @@ export class WorldRenderer {
           const fontSize = Math.round(
             (isGlance ? 12 : fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14) * sizeMult
           );
-          this.drawFloatingText(ctx, rawText, x, y, fx.color, 1 - t * 0.85, fontSize);
+          const suppressedByPop =
+            this.skillingItemPops.length > 0 &&
+            (fx.kind === 'loot' || fx.kind === 'skillup') &&
+            Boolean(
+              this.self &&
+                Math.hypot(fx.toX - this.self.x, fx.toY - this.self.y) <= 1.6 &&
+                rawText.startsWith('+')
+            );
+          if (!suppressedByPop) {
+            this.drawFloatingText(ctx, rawText, x, y, fx.color, 1 - t * 0.85, fontSize);
+          }
         }
       }
     }
+
+    this.drawSkillingItemPops(ctx, ts, now);
 
     ctx.restore();
 
@@ -12521,6 +12598,141 @@ export class WorldRenderer {
       this.renderMinimap(ctx, viewW, viewH);
     } else {
       this.lastMinimapBounds = null;
+    }
+  }
+
+  private drawSkillingItemPops(ctx: CanvasRenderingContext2D, ts: number, now: number): void {
+    if (this.skillingItemPops.length === 0) return;
+    const rarityColors: Record<string, string> = {
+      common: '#e2e8f0',
+      uncommon: '#4ade80',
+      rare: '#60a5fa',
+      epic: '#c084fc',
+      mythic: '#facc15'
+    };
+    const selfPos = this.self ? this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y } : null;
+
+    for (let i = this.skillingItemPops.length - 1; i >= 0; i--) {
+      const pop = this.skillingItemPops[i];
+      const elapsed = now - pop.createdAt;
+      if (elapsed < 0) continue;
+      if (elapsed >= pop.durationMs) {
+        this.skillingItemPops.splice(i, 1);
+        continue;
+      }
+
+      const t = elapsed / pop.durationMs;
+      const isBurntOnly = pop.quantity <= 0 && (pop.burntQuantity ?? 0) > 0;
+      const accent = isBurntOnly ? '#f87171' : rarityColors[pop.rarity] ?? '#e2e8f0';
+      const isHighRarity = !isBurntOnly && (pop.rarity === 'rare' || pop.rarity === 'epic' || pop.rarity === 'mythic');
+
+      // Gentle pop-in spring scale (0.55 -> 1.18 -> 1.0) and smooth upward float above hero head
+      const popIn = Math.min(1, t / 0.16);
+      const scale =
+        popIn < 0.65
+          ? 0.55 + (popIn / 0.65) * 0.63
+          : 1.18 - ((popIn - 0.65) / 0.35) * 0.18;
+      const fadeIn = Math.min(1, t * 7);
+      const fadeOut = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+      const alpha = fadeIn * fadeOut;
+
+      const anchorX = selfPos ? selfPos.x : pop.worldX;
+      const anchorY = selfPos ? selfPos.y : pop.worldY;
+      const cx = (anchorX + 0.5) * ts;
+      const floatUp = Math.pow(t, 0.72) * 32;
+      const cy = anchorY * ts - 18 - floatUp;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Soft rarity halo behind the pixel sprite
+      const haloR = (isHighRarity ? 19 : 15) * scale;
+      const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, haloR);
+      grad.addColorStop(0, isBurntOnly ? 'rgba(248, 113, 113, 0.42)' : isHighRarity ? `${accent}66` : 'rgba(255, 255, 255, 0.26)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sparkle burst for all catches/crafts (richer 6-point twinkle for Rare/Epic/Legendary!)
+      if (t < 0.62) {
+        const st = t / 0.62;
+        const sparks = isHighRarity ? 6 : 4;
+        ctx.save();
+        ctx.globalAlpha = alpha * (1 - st) * 0.95;
+        for (let s = 0; s < sparks; s++) {
+          const ang = (s / sparks) * Math.PI * 2 + st * 0.9;
+          const dist = 10 + st * (isHighRarity ? 16 : 11);
+          const sx = Math.round(cx + Math.cos(ang) * dist);
+          const sy = Math.round(cy + Math.sin(ang) * dist * 0.78);
+          ctx.fillStyle = s % 2 === 0 ? '#ffffff' : accent;
+          const sz = isHighRarity && s % 2 === 0 ? 3 : 2;
+          ctx.fillRect(sx - 1, sy - 1, sz, sz);
+        }
+        ctx.restore();
+      }
+
+      // Dark circular framing medallion + crisp pixel-art item sprite
+      const drawSize = Math.round(22 * scale);
+      ctx.fillStyle = 'rgba(12, 10, 8, 0.74)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = isHighRarity ? 1.8 : 1.3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, drawSize * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const sprite = getItemSpriteCanvas(pop.templateId);
+      if (sprite) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          sprite,
+          Math.round(cx - drawSize * 0.5),
+          Math.round(cy - drawSize * 0.5),
+          drawSize,
+          drawSize
+        );
+      }
+
+      // Crisp micro-pill beneath sprite: "+1 Silver Perch" or "+1 Silver Perch • BAG"
+      const mainLabel = isBurntOnly
+        ? `BURNT ×${pop.burntQuantity}`
+        : `+${pop.quantity} ${pop.itemName}`;
+      const bagSuffix = !isBurntOnly && pop.destTag === 'bag' ? ' • BAG' : '';
+      const fullLabel = `${mainLabel}${bagSuffix}`;
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const textW = ctx.measureText(fullLabel).width;
+      const pillW = Math.ceil(textW + 10);
+      const pillH = 14;
+      const pillX = Math.round(cx - pillW * 0.5);
+      const pillY = Math.round(cy + drawSize * 0.62 + 3);
+
+      ctx.fillStyle = 'rgba(12, 10, 8, 0.86)';
+      ctx.strokeStyle = pop.destTag === 'bag' ? 'rgba(251, 191, 36, 0.75)' : `${accent}88`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      if (bagSuffix) {
+        const mainW = ctx.measureText(mainLabel).width;
+        const bagW = ctx.measureText(bagSuffix).width;
+        const startX = cx - (mainW + bagW) * 0.5;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = accent;
+        ctx.fillText(mainLabel, startX, pillY + pillH * 0.5 + 0.5);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(bagSuffix, startX + mainW, pillY + pillH * 0.5 + 0.5);
+      } else {
+        ctx.fillStyle = accent;
+        ctx.fillText(fullLabel, cx, pillY + pillH * 0.5 + 0.5);
+      }
+
+      ctx.restore();
     }
   }
 
@@ -14871,9 +15083,12 @@ export class WorldRenderer {
 
     const isCompactLandscape = viewH <= 500;
     const isTablet = viewW >= 768 && !isCompactLandscape;
-    const scale = computeMinimapScale(viewW, viewH, this.map.width, this.map.height, this.minimapScale);
-    const w = this.map.width * scale;
-    const h = this.map.height * scale;
+    const radarBox = computeFixedMinimapBox(viewW, viewH, this.minimapScale);
+    const w = radarBox.width;
+    const h = radarBox.height;
+    const scale = radarBox.tilePx;
+    const worldW = this.map.width * scale;
+    const worldH = this.map.height * scale;
     const headerH = isCompactLandscape ? 13 : 15;
     const pad = isTablet ? 14 : 8;
 
@@ -14902,9 +15117,22 @@ export class WorldRenderer {
     const frameH = headerH + h + 6;
     this.lastMinimapBounds = { x: frameX, y: frameY, w: frameW, h: frameH };
 
+    // Smooth player-centered radar camera (clamped to map borders on big zones, centered on small zones/interiors)
+    const selfVisual = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
+    const originX =
+      worldW <= w
+        ? x0 + (w - worldW) * 0.5
+        : x0 - Math.max(0, Math.min(worldW - w, (selfVisual.x + 0.5) * scale - w * 0.5));
+    const originY =
+      worldH <= h
+        ? mapY0 + (h - worldH) * 0.5
+        : mapY0 - Math.max(0, Math.min(worldH - h, (selfVisual.y + 0.5) * scale - h * 0.5));
+    const toX = (tx: number) => originX + tx * scale;
+    const toY = (ty: number) => originY + ty * scale;
+
     ctx.save();
-    // Outer beveled medieval panel frame
-    ctx.fillStyle = 'rgba(13, 10, 8, 0.9)';
+    // Outer beveled medieval panel frame (ALWAYS identical size across every zone & interior!)
+    ctx.fillStyle = 'rgba(13, 10, 8, 0.92)';
     ctx.fillRect(frameX, frameY, frameW, frameH);
     ctx.strokeStyle = isProceduralRift ? 'rgba(245, 158, 11, 0.8)' : 'rgba(212, 169, 82, 0.72)';
     ctx.lineWidth = 1.25;
@@ -14944,11 +15172,12 @@ export class WorldRenderer {
     ctx.fillText(this.map.name, x0 + 1, y0 + headerH * 0.45);
     ctx.restore();
 
-    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(3)}:${isProceduralRift ? this.exploredRiftCount : 'full'}:v2`;
+    // Cache full-zone terrain tiles at consistent radar tilePx resolution
+    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(2)}:${isProceduralRift ? this.exploredRiftCount : 'full'}:v3`;
     if (!this.minimapCacheCanvas || this.minimapCacheKey !== mmKey) {
       const mc = this.minimapCacheCanvas ?? document.createElement('canvas');
-      mc.width = Math.max(1, Math.ceil(w + 1));
-      mc.height = Math.max(1, Math.ceil(h + 1));
+      mc.width = Math.max(1, Math.ceil(worldW + 1));
+      mc.height = Math.max(1, Math.ceil(worldH + 1));
       const mctx = mc.getContext('2d');
       if (mctx) {
         mctx.clearRect(0, 0, mc.width, mc.height);
@@ -15001,8 +15230,24 @@ export class WorldRenderer {
       this.minimapCacheCanvas = mc;
       this.minimapCacheKey = mmKey;
     }
+
+    // Clip everything inside the fixed radar viewport well
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, mapY0, w, h);
+    ctx.clip();
+
+    // Deep obsidian radar well backdrop (keeps smaller interiors/zones crisply framed)
+    ctx.fillStyle = '#0b0907';
+    ctx.fillRect(x0, mapY0, w, h);
+
     if (this.minimapCacheCanvas) {
-      ctx.drawImage(this.minimapCacheCanvas, x0, mapY0);
+      ctx.drawImage(this.minimapCacheCanvas, originX, originY);
+    }
+    if (worldW < w - 1 || worldH < h - 1) {
+      ctx.strokeStyle = 'rgba(212, 169, 82, 0.28)';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(originX + 0.4, originY + 0.4, worldW - 0.8, worldH - 0.8);
     }
 
     const maskForDots = this.exploredRiftMask;
@@ -15018,17 +15263,29 @@ export class WorldRenderer {
 
     // Portals: Sky-Cyan for overworld zone exits, warm Amber for building doorways!
     const minimapQuestIcons: Array<{ x: number; y: number; detail: NpcQuestMarkerDetail }> = [];
+    const offscreenExits: Array<{ x: number; y: number }> = [];
     for (const p of this.snapshot.portals) {
       if (!isExplored(p.x, p.y)) continue;
       const r = getPortalRect(p);
-      const pw = Math.max(2.6, (r.maxX - r.minX) * scale);
-      const ph = Math.max(2.6, (r.maxY - r.minY) * scale);
+      const pw = Math.max(3, (r.maxX - r.minX) * scale);
+      const ph = Math.max(3, (r.maxY - r.minY) * scale);
+      const px = toX(r.minX);
+      const py = toY(r.minY);
       const isBuildingDoor = Boolean(p.targetZoneId.startsWith('valenhold_') && !this.map.isInterior);
       ctx.fillStyle = isBuildingDoor ? '#fbbf24' : '#38bdf8';
-      ctx.fillRect(x0 + r.minX * scale, mapY0 + r.minY * scale, pw, ph);
+      ctx.fillRect(px, py, pw, ph);
       ctx.strokeStyle = 'rgba(10, 12, 16, 0.85)';
       ctx.lineWidth = 0.7;
-      ctx.strokeRect(x0 + r.minX * scale, mapY0 + r.minY * scale, pw, ph);
+      ctx.strokeRect(px, py, pw, ph);
+
+      // Track off-screen overworld zone exits so edge ticks show where East/West/North/South gates lie!
+      if (!isBuildingDoor) {
+        const cx = px + pw * 0.5;
+        const cy = py + ph * 0.5;
+        if (cx < x0 + 2 || cx > x0 + w - 2 || cy < mapY0 + 2 || cy > mapY0 + h - 2) {
+          offscreenExits.push({ x: cx, y: cy });
+        }
+      }
 
       // Surface indoor NPC quest badges right on the building doorway on the minimap!
       if (isBuildingDoor) {
@@ -15048,8 +15305,8 @@ export class WorldRenderer {
           }
           if (bestDoorDetail) {
             minimapQuestIcons.push({
-              x: x0 + ((r.minX + r.maxX) * 0.5) * scale,
-              y: mapY0 + ((r.minY + r.maxY) * 0.5) * scale,
+              x: toX((r.minX + r.maxX) * 0.5),
+              y: toY((r.minY + r.maxY) * 0.5),
               detail: bestDoorDetail
             });
           }
@@ -15057,14 +15314,14 @@ export class WorldRenderer {
       }
     }
 
-    const shrineDot = Math.max(2.6, scale + 0.8);
+    const shrineDot = Math.max(2.8, scale * 0.95);
     for (const s of this.snapshot.shrines ?? []) {
       if (s.used || !isExplored(s.x, s.y)) continue;
       ctx.fillStyle = s.kind === 'shrine_frenzy' ? '#f97316' : s.kind === 'shrine_fortune' ? '#facc15' : '#38bdf8';
-      ctx.fillRect(x0 + s.x * scale, mapY0 + s.y * scale, shrineDot, shrineDot);
+      ctx.fillRect(toX(s.x), toY(s.y), shrineDot, shrineDot);
     }
 
-    const nodeDot = Math.max(2.2, scale);
+    const nodeDot = Math.max(2.4, scale * 0.85);
     for (const n of this.snapshot.resourceNodes ?? []) {
       ctx.fillStyle =
         n.kind === 'fishing_spot'
@@ -15082,16 +15339,16 @@ export class WorldRenderer {
                     : n.kind === 'rune_altar' || n.kind === 'rune_essence_rock'
                       ? '#c084fc'
                       : '#7ae362';
-      ctx.fillRect(x0 + n.x * scale, mapY0 + n.y * scale, nodeDot, nodeDot);
+      ctx.fillRect(toX(n.x), toY(n.y), nodeDot, nodeDot);
     }
 
     for (const ch of this.snapshot.pqBonusChests ?? []) {
       if (ch.opened) continue;
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(x0 + ch.x * scale, mapY0 + ch.y * scale, shrineDot, shrineDot);
+      ctx.fillRect(toX(ch.x), toY(ch.y), shrineDot, shrineDot);
     }
 
-    const mobDot = Math.max(2.2, scale);
+    const mobDot = Math.max(2.4, scale * 0.82);
     for (const m of this.snapshot.monsters) {
       if (!isExplored(m.x, m.y)) continue;
       ctx.fillStyle = m.isBoss
@@ -15103,16 +15360,16 @@ export class WorldRenderer {
             : m.isElite
               ? '#c084fc'
               : '#e05a4f';
-      const sz = m.isBoss || m.isSuperior || m.isElite ? mobDot + 0.8 : mobDot;
-      ctx.fillRect(x0 + m.x * scale, mapY0 + m.y * scale, sz, sz);
+      const sz = m.isBoss || m.isSuperior || m.isElite ? mobDot + 0.9 : mobDot;
+      ctx.fillRect(toX(m.x), toY(m.y), sz, sz);
     }
 
     // Live Zone NPCs: warm gold-cream dots + collect actionable ! / ? quest badges!
-    const npcR = Math.max(1.8, scale * 0.56);
+    const npcR = Math.max(2.0, Math.min(3.0, scale * 0.54));
     for (const npc of this.snapshot.npcs) {
       if (!isExplored(npc.x, npc.y)) continue;
-      const nx = x0 + (npc.x + 0.5) * scale;
-      const ny = mapY0 + (npc.y + 0.5) * scale;
+      const nx = toX(npc.x + 0.5);
+      const ny = toY(npc.y + 0.5);
       ctx.beginPath();
       ctx.arc(nx, ny, npcR, 0, Math.PI * 2);
       ctx.fillStyle = '#f5de98';
@@ -15127,16 +15384,15 @@ export class WorldRenderer {
       }
     }
 
-    // Other players (party cyan, guild gold, adventurers emerald) + directional self chevron!
-    const playerDot = Math.max(2.8, scale + 1);
+    // Other players (party cyan, guild gold, adventurers emerald)
+    const playerDot = Math.max(3.0, Math.min(4.6, scale * 0.95));
     for (const pl of this.snapshot.players) {
-      const isSelf = pl.id === this.self.id;
-      if (isSelf) continue;
+      if (pl.id === this.self.id) continue;
       const isPartyMate = Boolean(pl.partyId && this.self.partyId && pl.partyId === this.self.partyId);
       const isGuildMate = !isPartyMate && Boolean(pl.guildId && this.self.guildId && pl.guildId === this.self.guildId);
       const sz = isPartyMate ? playerDot + 0.6 : playerDot;
-      const pxPos = x0 + pl.x * scale - sz * 0.5 + scale * 0.5;
-      const pyPos = mapY0 + pl.y * scale - sz * 0.5 + scale * 0.5;
+      const pxPos = toX(pl.x + 0.5) - sz * 0.5;
+      const pyPos = toY(pl.y + 0.5) - sz * 0.5;
       if (isPartyMate || isGuildMate) {
         ctx.fillStyle = 'rgba(10, 10, 12, 0.85)';
         ctx.fillRect(pxPos - 0.8, pyPos - 0.8, sz + 1.6, sz + 1.6);
@@ -15145,45 +15401,84 @@ export class WorldRenderer {
       ctx.fillRect(pxPos, pyPos, sz, sz);
     }
 
-    // Draw actionable minimap quest ! / ? icons (Main Story sorted last so it always sits on top!)
+    // Crisp cyan rim ticks for off-screen overworld zone exit portals
+    for (const ex of offscreenExits) {
+      const exX = Math.max(x0 + 2, Math.min(x0 + w - 2, ex.x));
+      const exY = Math.max(mapY0 + 2, Math.min(mapY0 + h - 2, ex.y));
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(exX - 1.5, exY - 1.5, 3, 3);
+    }
+
+    // Draw actionable minimap quest ! / ? icons (clamped cleanly to radar border when off-screen!)
     minimapQuestIcons.sort((a, b) => {
       const rank = (d: NpcQuestMarkerDetail) =>
         (d.storyLine === 'main' ? 10 : d.storyLine === 'hunt' ? 2 : 0) + (d.kind === 'turnin' ? 4 : 1);
       return rank(a.detail) - rank(b.detail);
     });
     for (const qi of minimapQuestIcons) {
-      const clampedX = Math.max(x0 + 5, Math.min(x0 + w - 5, qi.x));
-      const clampedY = Math.max(mapY0 + 5, Math.min(mapY0 + h - 5, qi.y));
-      this.drawQuestMarkerBadge(ctx, clampedX, clampedY, qi.detail, now, true);
+      const isOffscreen = qi.x < x0 + 5 || qi.x > x0 + w - 5 || qi.y < mapY0 + 5 || qi.y > mapY0 + h - 5;
+      const clampedX = Math.max(x0 + 6, Math.min(x0 + w - 6, qi.x));
+      const clampedY = Math.max(mapY0 + 6, Math.min(mapY0 + h - 6, qi.y));
+      if (isOffscreen) {
+        ctx.save();
+        ctx.globalAlpha = 0.88;
+        this.drawQuestMarkerBadge(ctx, clampedX, clampedY, qi.detail, now, true);
+        ctx.restore();
+      } else {
+        this.drawQuestMarkerBadge(ctx, clampedX, clampedY, qi.detail, now, true);
+      }
     }
 
-    // Active universal navigation beacon marker on the minimap (Tutorial > Waypoint > Quest > Slayer)
+    // Active universal navigation beacon marker on the radar (clamps to rim with directional arrow if off-screen!)
     const tourBeacon = this.getActiveNavigationBeacon();
     if (tourBeacon) {
       const pulse = 0.5 + 0.5 * Math.sin(now / 240);
-      const bx = x0 + (tourBeacon.x + 0.5) * scale;
-      const by = mapY0 + (tourBeacon.y + 0.5) * scale;
-      ctx.strokeStyle = tourBeacon.color;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(bx, by, 3.6 + pulse * 2.4, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#fef9c3';
-      ctx.fillRect(bx - 1.5, by - 1.5, 3, 3);
+      const bx = toX(tourBeacon.x + 0.5);
+      const by = toY(tourBeacon.y + 0.5);
+      const beaconOffscreen = bx < x0 + 5 || bx > x0 + w - 5 || by < mapY0 + 5 || by > mapY0 + h - 5;
+      if (beaconOffscreen) {
+        const cx = x0 + w * 0.5;
+        const cy = mapY0 + h * 0.5;
+        const angle = Math.atan2(by - cy, bx - cx);
+        const rimX = Math.max(x0 + 6, Math.min(x0 + w - 6, bx));
+        const rimY = Math.max(mapY0 + 6, Math.min(mapY0 + h - 6, by));
+        ctx.save();
+        ctx.translate(rimX, rimY);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(4.4 + pulse * 1.1, 0);
+        ctx.lineTo(-2.8, -3.2);
+        ctx.lineTo(-1.4, 0);
+        ctx.lineTo(-2.8, 3.2);
+        ctx.closePath();
+        ctx.fillStyle = tourBeacon.color;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#0b0907';
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = tourBeacon.color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(bx, by, 3.6 + pulse * 2.4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(bx - 1.5, by - 1.5, 3, 3);
+      }
     }
 
     // Self Player Directional Facing Arrow (drawn last so you NEVER lose yourself!)
     {
-      const selfVisual = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
-      const sx = x0 + (selfVisual.x + 0.5) * scale;
-      const sy = mapY0 + (selfVisual.y + 0.5) * scale;
+      const sx = toX(selfVisual.x + 0.5);
+      const sy = toY(selfVisual.y + 0.5);
       const aim = this.getAimVector();
       const angle = Math.atan2(aim.aimY, aim.aimX);
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(angle);
       ctx.beginPath();
-      ctx.moveTo(4.6, 0);
+      ctx.moveTo(4.8, 0);
       ctx.lineTo(-3.2, -3.1);
       ctx.lineTo(-1.5, 0);
       ctx.lineTo(-3.2, 3.1);
@@ -15195,6 +15490,14 @@ export class WorldRenderer {
       ctx.stroke();
       ctx.restore();
     }
+
+    // End radar well clip
+    ctx.restore();
+
+    // Subtle crisp inner frame border + North compass pip at top-center of radar well
+    ctx.strokeStyle = 'rgba(212, 169, 82, 0.24)';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(x0 + 0.4, mapY0 + 0.4, w - 0.8, h - 0.8);
 
     ctx.restore();
   }

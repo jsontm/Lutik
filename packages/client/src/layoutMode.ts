@@ -98,6 +98,46 @@ export function computeMinimapScale(
   return Math.max(1.2, Math.min(baseScale * userMult, maxScaleW, maxScaleH));
 }
 
+export interface FixedMinimapBox {
+  /** Consistent pixel width of the radar viewport across every zone & interior */
+  width: number;
+  /** Consistent pixel height of the radar viewport across every zone & interior */
+  height: number;
+  /** Consistent pixels-per-tile radar zoom so markers & terrain stay readable in both small towns and huge regions */
+  tilePx: number;
+}
+
+/**
+ * Computes a consistent, fixed-size player-centered radar minimap box that NEVER
+ * changes size when moving between zones or interiors (Valenhold, Mirrorlake,
+ * tiny interiors, or large future Lv.200 regions), while still respecting the
+ * user's S/M/L/XL minimap size setting.
+ */
+export function computeFixedMinimapBox(
+  viewW: number,
+  viewH: number,
+  userScale = 1
+): FixedMinimapBox {
+  const isCompactLandscape = viewH <= 500;
+  const isPortrait = viewH > viewW;
+  const isTablet = viewW >= 768 && !isCompactLandscape;
+  const userMult = Math.max(0.6, Math.min(1.8, userScale));
+
+  const baseW = isCompactLandscape ? 124 : isPortrait ? (isTablet ? 148 : 114) : isTablet ? 184 : 148;
+  const baseH = isCompactLandscape ? 84 : isPortrait ? (isTablet ? 106 : 82) : isTablet ? 132 : 104;
+  const baseTilePx = isCompactLandscape ? 3.8 : isPortrait ? (isTablet ? 4.2 : 3.6) : isTablet ? 5.0 : 4.2;
+
+  const maxW = Math.round(viewW * (isCompactLandscape ? 0.24 : isPortrait ? 0.36 : 0.28));
+  const maxH = Math.round(viewH * (isCompactLandscape ? 0.28 : isPortrait ? 0.24 : 0.30));
+
+  const width = Math.max(88, Math.min(maxW, Math.round(baseW * userMult)));
+  const height = Math.max(62, Math.min(maxH, Math.round(baseH * userMult)));
+  const effectiveMult = Math.min(width / baseW, height / baseH);
+  const tilePx = Math.max(2.4, Number((baseTilePx * effectiveMult).toFixed(2)));
+
+  return { width, height, tilePx };
+}
+
 export interface OffscreenCompassLayout {
   screenX: number;
   screenY: number;

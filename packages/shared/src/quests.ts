@@ -1,9 +1,10 @@
 import { ITEM_TEMPLATES } from './items.js';
 import {
+  buildQuestAcceptConversation,
+  buildQuestProgressConversation,
+  buildQuestStageConversation,
   getNpcCasualChatBeats,
-  getNpcFirstMeetingBeats,
-  getQuestAcceptConversation,
-  getQuestStageConversation
+  getNpcFirstMeetingBeats
 } from './npcDialogues.js';
 import type {
   ClassId,
@@ -2831,9 +2832,10 @@ export function buildNpcDialogue(
     const obj = stage.objective;
 
     if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
+      const prefix = quest.storyLine === 'main' ? 'Main Story' : quest.isGrindHunt ? 'Hunt Bounty' : 'Quest Step';
+      const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
-        const prefix = quest.storyLine === 'main' ? 'Main Story' : quest.isGrindHunt ? 'Hunt Bounty' : 'Quest Step';
-        questBadge = `${prefix} • ${quest.name}`;
+        questBadge = badge;
         greeting = stage.journalEntry;
       }
       choices.push({
@@ -2842,14 +2844,16 @@ export function buildNpcDialogue(
         action: 'advance_quest',
         questId: quest.id,
         tone: 'turnin',
-        conversation: getQuestStageConversation(heroIdentity, quest.id, stage.id)
+        badge,
+        conversation: buildQuestStageConversation(heroIdentity, quest, stage, rec.stage >= quest.stages.length - 1)
       });
     } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
       const ready = owned >= obj.count;
+      const prefix = quest.storyLine === 'main' ? 'Main Story Turn-In' : 'Quest Turn-In';
+      const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
-        const prefix = quest.storyLine === 'main' ? 'Main Story Turn-In' : 'Quest Turn-In';
-        questBadge = `${prefix} • ${quest.name}`;
+        questBadge = badge;
         greeting = ready ? stage.journalEntry : obj.missingHint;
       }
       choices.push({
@@ -2858,9 +2862,12 @@ export function buildNpcDialogue(
         action: 'advance_quest',
         questId: quest.id,
         tone: 'turnin',
+        badge,
         disabled: !ready,
         hint: ready ? undefined : obj.missingHint,
-        conversation: ready ? getQuestStageConversation(heroIdentity, quest.id, stage.id) : undefined
+        conversation: ready
+          ? buildQuestStageConversation(heroIdentity, quest, stage, rec.stage >= quest.stages.length - 1)
+          : undefined
       });
     }
   }
@@ -2872,9 +2879,10 @@ export function buildNpcDialogue(
     const reqCheck = checkQuestRequirements(player, quest);
     if (!reqCheck.met) continue;
 
+    const prefix = quest.storyLine === 'main' ? 'Main Story' : quest.isGrindHunt ? 'Hunt Bounty' : 'New Quest';
+    const badge = `${prefix} • ${quest.name} (${quest.questPoints} QP)`;
     if (!questBadge) {
-      const prefix = quest.storyLine === 'main' ? 'Main Story' : quest.isGrindHunt ? 'Hunt Bounty' : 'New Quest';
-      questBadge = `${prefix} • ${quest.name} (${quest.questPoints} QP)`;
+      questBadge = badge;
       greeting = quest.acceptDialogue.greeting;
     }
 
@@ -2884,27 +2892,44 @@ export function buildNpcDialogue(
       action: 'accept_quest',
       questId: quest.id,
       tone: 'quest',
+      badge,
       disabled: false,
       hint: `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}`,
-      conversation: getQuestAcceptConversation(heroIdentity, quest.id)
+      conversation: buildQuestAcceptConversation(heroIdentity, quest)
     });
   }
 
-  // 3. Reminder if this NPC started an active quest that is currently on an earlier/field stage
-  if (choices.length === 0) {
-    for (const quest of QUEST_LIST) {
-      const rec = getQuestProgress(player, quest.id);
-      if (rec.status === 'in_progress' && doesQuestNpcMatch(player, quest.startNpcId, npc.id)) {
-        const stage = quest.stages[rec.stage];
-        if (stage) {
-          questBadge = `${quest.storyLine === 'main' ? 'Main Story' : 'In Progress'} • ${quest.name}`;
-          const counts = getStageProgressCounts(player, quest, rec.stage);
-          const progressSuffix = counts ? ` (${counts.current}/${counts.target})` : '';
-          greeting = `How goes "${quest.name}"? Current objective: ${stage.objectiveLabel}${progressSuffix}.`;
-          break;
-        }
-      }
+  // 3. In-progress quest check-in conversation for quests started by this NPC on field/gather/kill stages
+  for (const quest of QUEST_LIST) {
+    const rec = getQuestProgress(player, quest.id);
+    if (rec.status !== 'in_progress' || !doesQuestNpcMatch(player, quest.startNpcId, npc.id)) continue;
+    const stage = quest.stages[rec.stage];
+    if (!stage) continue;
+    const obj = stage.objective;
+    // Skip if already listed as a ready turn-in/talk button for this same NPC
+    if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npc.id)) continue;
+    if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
+      const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
+      if (owned >= obj.count) continue;
     }
+
+    const counts = getStageProgressCounts(player, quest, rec.stage);
+    const progressSuffix = counts ? ` (${counts.current}/${counts.target})` : '';
+    const badge = `${quest.storyLine === 'main' ? 'Main Story' : 'In Progress'} • ${quest.name}`;
+    if (!questBadge) {
+      questBadge = badge;
+      greeting = `How goes "${quest.name}"? Current objective: ${stage.objectiveLabel}${progressSuffix}.`;
+    }
+    choices.push({
+      id: `prog_${quest.id}`,
+      label: `Ask about ${quest.name}`,
+      action: 'chat',
+      questId: quest.id,
+      tone: 'secondary',
+      badge,
+      hint: `${stage.objectiveLabel}${progressSuffix}`,
+      conversation: buildQuestProgressConversation(heroIdentity, quest, stage, progressSuffix)
+    });
   }
 
   // Only intercept with dialogue modal when this NPC has a quest interaction (new quest, turn-in, or active reminder)
@@ -2912,8 +2937,32 @@ export function buildNpcDialogue(
     return null;
   }
 
-  const introBeats = getNpcFirstMeetingBeats(heroIdentity, npc.id);
+  let introBeats = getNpcFirstMeetingBeats(heroIdentity, npc.id);
   const chatBeats = getNpcCasualChatBeats(heroIdentity, npc.id);
+
+  // If this is a first meeting AND the hero already has a ready active quest step/turn-in for this NPC,
+  // weave the quest reply directly into the opening intro beat so it flows as ONE unbroken conversation
+  // (no jarring jump to a separate menu window or double greeting!).
+  if (introBeats && introBeats.length > 0) {
+    const readyQuestSteps = choices.filter((ch) => ch.action === 'advance_quest' && !ch.disabled);
+    if (readyQuestSteps.length > 0) {
+      const firstBeat = { ...introBeats[0] };
+      const existingReplies = firstBeat.replies ? [...firstBeat.replies] : [];
+      const questReplies = readyQuestSteps.slice(0, 2).map((ch) => ({
+        id: `intro_chain_${ch.id}`,
+        label: ch.label,
+        playerLine: '',
+        npcReaction: '',
+        followUpChoiceId: ch.id,
+        tone: 'turnin' as const,
+        badge: ch.badge?.startsWith('Main Story') ? 'Main Story' : 'Quest'
+      }));
+      // Keep up to 1–2 warm intro replies beneath so the reply stack fits cleanly on phone screens
+      const maxCasualReplies = Math.max(1, 3 - questReplies.length);
+      firstBeat.replies = [...questReplies, ...existingReplies.slice(0, maxCasualReplies)];
+      introBeats = [firstBeat, ...introBeats.slice(1)];
+    }
+  }
 
   // Always offer immediate access to the NPC's normal shop/forge/healer/PQ/job service right from dialogue!
   choices.push({

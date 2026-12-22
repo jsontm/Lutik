@@ -1,4 +1,9 @@
-import { BESTIARY_MILESTONES, getBestiarySpeciesBonus } from './bestiary.js';
+import {
+  evaluateMonsterDamageAffinity,
+  getAttackAffinityTags,
+  getBestiarySpeciesBonus,
+  getBestiaryUnlockToast
+} from './bestiary.js';
 import { CLASS_DEFS } from './classes.js';
 import { getEquippedTitleDef, sanitizeCosmeticsUpdate } from './cosmetics.js';
 import {
@@ -150,6 +155,9 @@ import {
 import {
   addToResourcePouch,
   canStationCraftSmithingRecipe,
+  computeFishingMasteryProfile,
+  computeGatherMasteryProfile,
+  computeGatherSwingIntervalMs,
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
   FISHING_SPOT_TIERS,
@@ -640,6 +648,9 @@ interface ServerFishingSession {
   xp: number;
   startedAt: number;
   biteDelayMs: number;
+  spotReqLevel: number;
+  escapeChance: number;
+  willEscape: boolean;
 }
 
 interface ServerWoodcutSession {
@@ -697,6 +708,7 @@ interface ServerPlayer {
   lastPetAutoFeedAt?: number;
   pendingInteraction: PendingInteraction | null;
   fishingSession: ServerFishingSession | null;
+  consecutiveFishEscapes?: number;
   woodcutSession: ServerWoodcutSession | null;
   attackHeld: boolean;
   pendingAttack: boolean;
@@ -1703,6 +1715,18 @@ export class GameWorld {
       case 'pouch_deposit_bank':
         this.handlePouchDepositBank(sp, msg.pouch, nowMs);
         return;
+      case 'pouch_withdraw_item':
+        this.handlePouchWithdrawItem(sp, msg.pouch, msg.templateId, msg.quantity, nowMs);
+        return;
+      case 'pouch_sell_item':
+        this.handlePouchSellItem(sp, msg.pouch, msg.templateId, msg.quantity, nowMs);
+        return;
+      case 'pouch_pack_from_bag':
+        this.handlePouchPackFromBag(sp, msg.pouch, msg.itemId, nowMs);
+        return;
+      case 'pouch_deposit_item':
+        this.handlePouchDepositItem(sp, msg.pouch, msg.templateId, msg.quantity, nowMs);
+        return;
       case 'shared_bank_deposit':
         this.handleSharedBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
         return;
@@ -1791,7 +1815,7 @@ export class GameWorld {
         this.handleEquipToolAndInteract(sp, msg.toolItemId, msg.nodeId, nowMs);
         return;
       case 'fishing_resolve':
-        this.handleFishingResolve(sp, msg.sessionId, Boolean(msg.success), Boolean(msg.perfect), nowMs);
+        this.handleFishingResolve(sp, msg.sessionId, Boolean(msg.success), Boolean(msg.perfect), nowMs, Boolean(msg.autoRoll));
         return;
       case 'fishing_cancel':
         this.cancelActiveSkilling(sp, true);
@@ -2232,21 +2256,21 @@ export class GameWorld {
     if (dx !== 0 && dy !== 0) {
       // Diagonal step: allow if target is walkable and at least one orthogonal neighbor is open (no corner clipping)
       const diagOpen =
-        isTileWalkable(zone.map, tx, ty) &&
-        (isTileWalkable(zone.map, tx, sp.state.y) || isTileWalkable(zone.map, sp.state.x, ty));
+        isBoxWalkable(zone.map, tx, ty) &&
+        (isBoxWalkable(zone.map, tx, sp.state.y) || isBoxWalkable(zone.map, sp.state.x, ty));
       if (diagOpen) {
         destX = tx;
         destY = ty;
-      } else if (isTileWalkable(zone.map, tx, sp.state.y)) {
+      } else if (isBoxWalkable(zone.map, tx, sp.state.y)) {
         // Wall-slide horizontally
         destX = tx;
         destY = sp.state.y;
-      } else if (isTileWalkable(zone.map, sp.state.x, ty)) {
+      } else if (isBoxWalkable(zone.map, sp.state.x, ty)) {
         // Wall-slide vertically
         destX = sp.state.x;
         destY = ty;
       }
-    } else if (isTileWalkable(zone.map, tx, ty)) {
+    } else if (isBoxWalkable(zone.map, tx, ty)) {
       destX = tx;
       destY = ty;
     }
@@ -4169,7 +4193,19 @@ export class GameWorld {
       aspectDmgMult *= 1.25;
     }
 
-    const effectivePower = powerMultiplier * (slayerHelm?.dmgMult ?? 1) * vulnMult * exposedMult * aspectDmgMult;
+    const attackAffinityTags = getAttackAffinityTags({
+      classId: sp.state.classId,
+      subClassId: sp.state.subClass,
+      actionKey: actionKeyForBonus,
+      isFallbackRanged,
+      isUnarmed: !sourceSpellId && !isFallbackRanged && isPlayerUnarmed(sp.state)
+    });
+    const affinityCheck = mon.isTrainingDummy
+      ? { mult: 1, outcome: 'neutral' as const, matchedTag: null }
+      : evaluateMonsterDamageAffinity(mon.templateId, attackAffinityTags);
+
+    const effectivePower =
+      powerMultiplier * (slayerHelm?.dmgMult ?? 1) * vulnMult * exposedMult * aspectDmgMult * affinityCheck.mult;
     const effectiveExtraCrit = extraCrit + (slayerHelm?.critBonus ?? 0) + bonusCritFromSynergy;
     const roll = rollPlayerDamage(sp.state, tpl.defense, {
       powerMultiplier: effectivePower,
@@ -5396,21 +5432,13 @@ export class GameWorld {
         const prevKills = member.state.bestiaryKills[mon.templateId] ?? 0;
         const nextKills = prevKills + 1;
         member.state.bestiaryKills[mon.templateId] = nextKills;
-        if (prevKills === 0) {
+        const researchToast = getBestiaryUnlockToast(tpl, nextKills);
+        if (researchToast) {
           member.send({
             type: 'toast',
-            text: `Bestiary Entry Unlocked: ${tpl.name}! Check Codex → Bestiary for drop intel.`,
-            tone: 'info'
+            text: researchToast.text,
+            tone: researchToast.tone
           });
-        } else {
-          const hitMilestone = BESTIARY_MILESTONES.find((m) => m.kills === nextKills);
-          if (hitMilestone) {
-            member.send({
-              type: 'toast',
-              text: `Bestiary Mastery: ${tpl.name} (${hitMilestone.label} — ${nextKills} kills)!`,
-              tone: 'success'
-            });
-          }
         }
         // Deposit active quest-bag trophy drops directly into Quest Inventory (never consumes bag space!)
         for (const rule of QUEST_ITEM_DROP_RULES) {
@@ -8963,6 +8991,191 @@ export class GameWorld {
     });
   }
 
+  private handlePouchWithdrawItem(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    templateId: string,
+    quantity: number | undefined,
+    nowMs: number
+  ): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    const have = bucket?.[templateId] ?? 0;
+    if (!bucket || have <= 0) {
+      sp.send({ type: 'toast', text: `None left in ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    const desired = quantity !== undefined ? Math.max(1, Math.min(have, Math.floor(quantity))) : 1;
+    let moved = 0;
+    while (moved < desired && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+      sp.state.inventory.push(createItemInstance(templateId, { id: generateId(), quantity: 1, rng: this.rng }));
+      moved += 1;
+    }
+    if (moved === 0) {
+      sp.send({ type: 'toast', text: `Backpack is full (${MAX_INVENTORY_SIZE}/${MAX_INVENTORY_SIZE})!`, tone: 'warning' });
+      return;
+    }
+    const left = have - moved;
+    if (left <= 0) delete bucket[templateId];
+    else bucket[templateId] = left;
+
+    const itemName = ITEM_TEMPLATES[templateId]?.name ?? templateId;
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Moved ${moved > 1 ? `${moved}× ` : ''}${itemName} to Backpack.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePouchSellItem(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    templateId: string,
+    quantity: number | undefined,
+    nowMs: number
+  ): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    const tpl = ITEM_TEMPLATES[templateId];
+    if (!meta || !tpl) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    const have = bucket?.[templateId] ?? 0;
+    if (!bucket || have <= 0) {
+      sp.send({ type: 'toast', text: `None left in ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    const sellQty = quantity !== undefined ? Math.max(1, Math.min(have, Math.floor(quantity))) : 1;
+    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
+    const unitValue = Math.max(1, Math.round(Math.max(1, tpl.sellValue) * diaryMult));
+    const totalGold = unitValue * sellQty;
+
+    const left = have - sellQty;
+    if (left <= 0) delete bucket[templateId];
+    else bucket[templateId] = left;
+
+    const soldCopy = createItemInstance(templateId, { id: generateId(), quantity: sellQty, rng: this.rng });
+    this.recordBuybackItem(sp, soldCopy, totalGold, nowMs);
+    sp.state.gold += totalGold;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Sold ${sellQty > 1 ? `${sellQty}× ` : ''}${tpl.name} from ${meta.shortName} for ${totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
+      tone: 'info'
+    });
+  }
+
+  private handlePouchPackFromBag(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    itemId: string | undefined,
+    nowMs: number
+  ): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const skillLvl = sp.state.skills?.[meta.skillKey]?.level ?? 1;
+    const { capacity } = getResourcePouchCapacity(skillLvl);
+    const used = getResourcePouchUsed(sp.state.resourcePouches, pouch);
+    if (used >= capacity) {
+      sp.send({ type: 'toast', text: `${meta.name} is already full (${used}/${capacity})!`, tone: 'warning' });
+      return;
+    }
+
+    let moved = 0;
+    let movedItemName = '';
+    if (itemId) {
+      const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
+      if (idx === -1) return;
+      const item = sp.state.inventory[idx];
+      if (item.locked) {
+        sp.send({ type: 'toast', text: `${item.name} is locked! Unlock it first.`, tone: 'warning' });
+        return;
+      }
+      if (getResourcePouchKindForTemplate(item.templateId) !== pouch) {
+        sp.send({ type: 'toast', text: `${item.name} does not fit in ${meta.name}.`, tone: 'warning' });
+        return;
+      }
+      const stored = addToResourcePouch(sp.state, item.templateId, item.quantity);
+      if (stored > 0) {
+        moved = stored;
+        movedItemName = item.name;
+        if (stored >= item.quantity) {
+          sp.state.inventory.splice(idx, 1);
+        } else {
+          item.quantity -= stored;
+        }
+      }
+    } else {
+      const remaining: ItemInstance[] = [];
+      for (const item of sp.state.inventory) {
+        if (!item.locked && getResourcePouchKindForTemplate(item.templateId) === pouch) {
+          const stored = addToResourcePouch(sp.state, item.templateId, item.quantity);
+          if (stored > 0) {
+            moved += stored;
+            if (!movedItemName) movedItemName = item.name;
+            if (stored >= item.quantity) {
+              continue;
+            }
+            item.quantity -= stored;
+          }
+        }
+        remaining.push(item);
+      }
+      sp.state.inventory = remaining;
+    }
+
+    if (moved === 0) {
+      sp.send({ type: 'toast', text: `No matching unlocked items in Backpack for ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: itemId
+        ? `Packed ${movedItemName} into ${meta.name}.`
+        : `Packed ${moved} item${moved === 1 ? '' : 's'} from Backpack into ${meta.name}!`,
+      tone: 'success'
+    });
+  }
+
+  private handlePouchDepositItem(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    templateId: string,
+    quantity: number | undefined,
+    nowMs: number
+  ): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    const have = bucket?.[templateId] ?? 0;
+    if (!bucket || have <= 0) {
+      sp.send({ type: 'toast', text: `None left in ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    const depositQty = quantity !== undefined ? Math.max(1, Math.min(have, Math.floor(quantity))) : have;
+    const bankItem = createItemInstance(templateId, { id: generateId(), quantity: depositQty, rng: this.rng });
+    if (!this.addItemToBank(sp.state, bankItem)) {
+      sp.send({ type: 'toast', text: 'Bank Vault is full!', tone: 'warning' });
+      return;
+    }
+    const left = have - depositQty;
+    if (left <= 0) delete bucket[templateId];
+    else bucket[templateId] = left;
+
+    const itemName = ITEM_TEMPLATES[templateId]?.name ?? templateId;
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${depositQty > 1 ? `${depositQty}× ` : ''}${itemName} from ${meta.shortName} into Bank Vault!`,
+      tone: 'success'
+    });
+  }
+
   private handleBankSort(sp: ServerPlayer, nowMs: number): void {
     if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
     if (!sp.state.bank || sp.state.bank.length <= 1) {
@@ -9207,16 +9420,32 @@ export class GameWorld {
       });
       sp.send({ type: 'toast', text: `${npc.name}: Your HP & MP are fully restored!`, tone: 'success' });
       if (firstMeetingDialogue) {
-        sp.send({ type: 'npc_dialogue', payload: firstMeetingDialogue });
+        // Already healed above — close cleanly after intro without re-triggering open_service (duplicate heal/toast)!
+        sp.send({
+          type: 'npc_dialogue',
+          payload: {
+            ...firstMeetingDialogue,
+            autoOpenService: false,
+            choices: [{ id: 'close', label: 'Thank you!', action: 'close', tone: 'primary' }]
+          }
+        });
       }
       return;
     }
     if (npc.role === 'apothecary') {
-      sp.send({ type: 'herblore_open', cauldronName: `${npc.name}'s Alchemy Cauldron` });
+      if (firstMeetingDialogue) {
+        sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
+      } else {
+        sp.send({ type: 'herblore_open', cauldronName: `${npc.name}'s Alchemy Cauldron` });
+      }
       return;
     }
     if (npc.role === 'explorer') {
-      sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Runic Altar` });
+      if (firstMeetingDialogue) {
+        sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
+      } else {
+        sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Runic Altar` });
+      }
       return;
     }
     if (npc.role === 'exchange_clerk') {
@@ -9986,7 +10215,8 @@ export class GameWorld {
       if (node.maxHp <= 1) {
         this.rollInitialNodeHp(node);
       }
-      const chopIntervalMs = Math.max(540, Math.round(860 - Math.min(240, (herbLvl - 1) * 20)));
+      const chopIntervalMs = computeGatherSwingIntervalMs(860, herbLvl, node.reqLevel, 1);
+      const herbMastery = computeGatherMasteryProfile('herblore', herbLvl, 1, node.reqLevel);
 
       sp.woodcutSession = {
         nodeId: node.id,
@@ -10015,6 +10245,7 @@ export class GameWorld {
           nodeId: node.id,
           mode: 'herblore',
           treeName: herbDef.name,
+          reqLevel: node.reqLevel,
           logTemplateId: herbDef.herbTemplateId,
           toolTemplateId: herbDef.herbTemplateId,
           hp: node.hp,
@@ -10022,7 +10253,10 @@ export class GameWorld {
           axeTier: 1,
           woodcuttingLevel: herbLvl,
           chopIntervalMs,
-          lastActionText: 'Kneeling to trim fresh stems...'
+          lastActionText: 'Kneeling to trim fresh stems...',
+          masteryBand: herbMastery.mastery.band,
+          masteryLabel: herbMastery.mastery.label,
+          cleanHitPct: herbMastery.cleanHitPct
         }
       });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -10048,7 +10282,8 @@ export class GameWorld {
       if (node.maxHp <= 1) {
         this.rollInitialNodeHp(node);
       }
-      const chopIntervalMs = Math.max(560, Math.round(900 - Math.min(240, (rcLvl - 1) * 22)));
+      const chopIntervalMs = computeGatherSwingIntervalMs(900, rcLvl, node.reqLevel, 1);
+      const rcMastery = computeGatherMasteryProfile('runecrafting', rcLvl, 1, node.reqLevel);
 
       sp.woodcutSession = {
         nodeId: node.id,
@@ -10077,6 +10312,7 @@ export class GameWorld {
           nodeId: node.id,
           mode: 'runecrafting',
           treeName: essDef.name,
+          reqLevel: node.reqLevel,
           logTemplateId: essDef.essenceTemplateId,
           toolTemplateId: essDef.essenceTemplateId,
           hp: node.hp,
@@ -10084,7 +10320,10 @@ export class GameWorld {
           axeTier: 1,
           woodcuttingLevel: rcLvl,
           chopIntervalMs,
-          lastActionText: 'Channeling arcane ley stream...'
+          lastActionText: 'Channeling arcane ley stream...',
+          masteryBand: rcMastery.mastery.band,
+          masteryLabel: rcMastery.mastery.label,
+          cleanHitPct: rcMastery.cleanHitPct
         }
       });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -10121,11 +10360,14 @@ export class GameWorld {
       const pole = getBestAvailableFishingToolForStyle(sp.state, requiredStyle, fishingLvl);
       if (!pole) {
         const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
+        const inProgress = sp.state.quests?.['quest_line_and_lure']?.status === 'in_progress';
         sp.send({
           type: 'toast',
           text: unlocked
-            ? `${spotDef.name} requires a ${toolHint.label} (Fishing Lv.${toolHint.minLevel}+) in your bag! Buy a ${toolHint.exampleTool} from Old Barnaby.`
-            : `Carry a ${toolHint.label} in your bag to fish here! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".`,
+            ? `${spotDef.name} requires a ${toolHint.label} (Fishing Lv.${toolHint.minLevel}+) on your Tool Belt! Buy a ${toolHint.exampleTool} from Old Barnaby.`
+            : inProgress
+              ? `Add a ${toolHint.label} to your Tool Belt to fish here! Finish "Line & Lure" for Old Barnaby to unlock fishing tools.`
+              : `Add a ${toolHint.label} to your Tool Belt to fish here! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".`,
           tone: 'warning'
         });
         return;
@@ -10139,25 +10381,31 @@ export class GameWorld {
       const toolMatched = true;
 
       const sessionId = `fish_${generateId().slice(0, 8)}`;
-      // Tool-paced intro + genuine variable wait (shortest for shallow cast nets, longest for deep harpoons)
-      const [minWaitMs, spreadWaitMs] =
-        toolStyle === 'net'
-          ? [2350, 2200]
-          : toolStyle === 'spear'
-            ? [2450, 2400]
-            : toolStyle === 'fly_rod'
-              ? [2600, 2700]
-              : toolStyle === 'harpoon'
-                ? [2850, 3100]
-                : [2650, 3100];
-      const biteDelayMs = Math.round(minWaitMs + this.rng() * spreadWaitMs);
+      // Relative Mastery Curve (Δ = fishingLevel − spotReqLevel + toolTier bonus):
+      // Novice anglers wait longer and risk fish slipping free; Master anglers catch briskly at 100%!
+      const spotReqLevel = Math.max(1, node.reqLevel || spotDef.reqLevel || 1);
+      const fishMastery = computeFishingMasteryProfile({
+        fishingLevel: fishingLvl,
+        spotReqLevel,
+        toolTier: pole.tier,
+        fishDifficulty: rolled.difficulty,
+        toolStyle
+      });
+      const biteDelayMs = Math.round(fishMastery.minWaitMs + this.rng() * fishMastery.spreadWaitMs);
+      // Anti-frustration cap: never slip more than 2 bites in a row!
+      const prevEscapes = sp.consecutiveFishEscapes ?? 0;
+      const willEscape = prevEscapes < 2 && fishMastery.escapeChance > 0 && this.rng() < fishMastery.escapeChance;
+
       sp.fishingSession = {
         sessionId,
         nodeId: node.id,
         fishTemplateId: rolled.templateId,
         xp: rolled.xp,
         startedAt: nowMs,
-        biteDelayMs
+        biteDelayMs,
+        spotReqLevel,
+        escapeChance: fishMastery.escapeChance,
+        willEscape
       };
       sp.state.activeSkill = 'fishing';
       sp.state.skillNodeId = node.id;
@@ -10172,6 +10420,7 @@ export class GameWorld {
           sessionId,
           nodeId: node.id,
           spotName: spotDef.name,
+          spotReqLevel,
           fishTemplateId: rolled.templateId,
           fishName: fishTpl.name,
           fishRarity: rolled.rarity,
@@ -10183,7 +10432,12 @@ export class GameWorld {
           toolTemplateId: pole.item.templateId,
           toolName: pole.item.name,
           toolMatched,
-          fromBag: pole.fromBag
+          fromBag: pole.fromBag,
+          escapeChance: fishMastery.escapeChance,
+          willEscape,
+          masteryBand: fishMastery.mastery.band,
+          masteryLabel: fishMastery.mastery.label,
+          catchChancePct: fishMastery.catchChancePct
         }
       });
       return;
@@ -10209,18 +10463,21 @@ export class GameWorld {
       const axe = getBestAvailableTool(sp.state, 'axe', wcLvl);
       if (!axe) {
         const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
+        const inProgress = sp.state.quests?.['quest_woodsmans_edge']?.status === 'in_progress';
         sp.send({
           type: 'toast',
           text: unlocked
-            ? 'Carry a Woodcutting Axe in your bag to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
-            : 'Carry a Woodcutting Axe in your bag! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
+            ? 'Add a Woodcutting Axe to your Tool Belt to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
+            : inProgress
+              ? 'Add a Woodcutting Axe to your Tool Belt to chop trees! Finish "The Woodsman\'s Edge" for Forester Rowan to unlock axes.'
+              : 'Add a Woodcutting Axe to your Tool Belt to chop trees! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
           tone: 'warning'
         });
         return;
       }
       const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
-      const speedMult = Math.max(0.45, 1 - (axe.tier - 1) * 0.22 - Math.min(0.25, (wcLvl - 1) * 0.025));
-      const chopIntervalMs = Math.max(520, Math.round(treeDef.baseChopMs * speedMult));
+      const chopIntervalMs = computeGatherSwingIntervalMs(treeDef.baseChopMs, wcLvl, node.reqLevel, axe.tier);
+      const wcMastery = computeGatherMasteryProfile('woodcutting', wcLvl, axe.tier, node.reqLevel);
       const toolDrawMs = axe.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
@@ -10252,6 +10509,7 @@ export class GameWorld {
           nodeId: node.id,
           mode: 'woodcutting',
           treeName: treeDef.name,
+          reqLevel: node.reqLevel,
           logTemplateId: treeDef.logTemplateId,
           toolTemplateId: axe.item.templateId,
           toolName: axe.item.name,
@@ -10261,7 +10519,10 @@ export class GameWorld {
           maxHp: node.maxHp,
           axeTier: axe.tier,
           woodcuttingLevel: wcLvl,
-          chopIntervalMs
+          chopIntervalMs,
+          masteryBand: wcMastery.mastery.band,
+          masteryLabel: wcMastery.mastery.label,
+          cleanHitPct: wcMastery.cleanHitPct
         }
       });
       return;
@@ -10287,18 +10548,21 @@ export class GameWorld {
       const pick = getBestAvailableTool(sp.state, 'pickaxe', miningLvl);
       if (!pick) {
         const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
+        const inProgress = sp.state.quests?.['quest_pick_and_spark']?.status === 'in_progress';
         sp.send({
           type: 'toast',
           text: unlocked
-            ? 'Carry a Pickaxe in your bag to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
-            : 'Carry a Pickaxe in your bag! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
+            ? 'Add a Pickaxe to your Tool Belt to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
+            : inProgress
+              ? 'Add a Pickaxe to your Tool Belt to mine ore! Finish "Pick & Spark" for Master Miner Torin to unlock pickaxes.'
+              : 'Add a Pickaxe to your Tool Belt to mine ore! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
           tone: 'warning'
         });
         return;
       }
       const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
-      const speedMult = Math.max(0.45, 1 - (pick.tier - 1) * 0.2 - Math.min(0.25, (miningLvl - 1) * 0.025));
-      const mineIntervalMs = Math.max(520, Math.round(oreDef.baseMineMs * speedMult));
+      const mineIntervalMs = computeGatherSwingIntervalMs(oreDef.baseMineMs, miningLvl, node.reqLevel, pick.tier);
+      const mineMastery = computeGatherMasteryProfile('mining', miningLvl, pick.tier, node.reqLevel);
       const toolDrawMs = pick.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
@@ -10330,6 +10594,7 @@ export class GameWorld {
           nodeId: node.id,
           mode: 'mining',
           treeName: oreDef.name,
+          reqLevel: node.reqLevel,
           logTemplateId: oreDef.oreTemplateId,
           toolTemplateId: pick.item.templateId,
           toolName: pick.item.name,
@@ -10339,7 +10604,10 @@ export class GameWorld {
           maxHp: node.maxHp,
           axeTier: pick.tier,
           woodcuttingLevel: miningLvl,
-          chopIntervalMs: mineIntervalMs
+          chopIntervalMs: mineIntervalMs,
+          masteryBand: mineMastery.mastery.band,
+          masteryLabel: mineMastery.mastery.label,
+          cleanHitPct: mineMastery.cleanHitPct
         }
       });
     }
@@ -10350,7 +10618,8 @@ export class GameWorld {
     sessionId: string,
     success: boolean,
     perfect: boolean,
-    nowMs: number
+    nowMs: number,
+    autoRoll = false
   ): void {
     const session = sp.fishingSession;
     if (!session || session.sessionId !== sessionId) return;
@@ -10362,21 +10631,35 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, false);
 
-    if (!success) {
+    // Live auto-fishing resolves via the server's authoritative Relative Mastery escape roll;
+    // explicit legacy client/test calls respect `success` directly for deterministic testing.
+    const landed = autoRoll ? !session.willEscape : success;
+
+    if (!landed) {
+      sp.consecutiveFishEscapes = (sp.consecutiveFishEscapes ?? 0) + 1;
+      const learningBaseXp = Math.max(2, Math.round(session.xp * 0.15));
+      const learningXp = this.grantLifeSkillXp(sp, zone, 'fishing', learningBaseXp, nowMs);
+      sp.dirtySave = true;
       this.emitEffect(zone.id, {
         kind: 'splash',
         fromX: fx,
         fromY: fy,
         toX: fx,
         toY: fy,
-        text: 'SLIPPED!',
+        text: `SLIPPED!`,
         color: '#ffb74d',
         timestamp: nowMs
       });
-      sp.send({ type: 'fishing_end', reason: 'escaped' });
-      sp.send({ type: 'toast', text: 'The fish slipped off your hook! Cast again.', tone: 'warning' });
+      sp.send({ type: 'fishing_end', reason: 'escaped', xp: learningXp });
+      sp.send({
+        type: 'toast',
+        text: `The fish slipped away! (+${learningXp} Learning XP) — higher Fishing or a better tool improves your catch rate.`,
+        tone: 'warning'
+      });
       return;
     }
+
+    sp.consecutiveFishEscapes = 0;
 
     const fishTpl = ITEM_TEMPLATES[session.fishTemplateId];
     if (!fishTpl) {
@@ -10429,6 +10712,25 @@ export class GameWorld {
       bagFull,
       bagUsed,
       bagMax
+    });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'fishing',
+        mode: 'gather',
+        templateId: session.fishTemplateId,
+        itemName: fishTpl.name,
+        rarity: firstItem?.rarity ?? fishTpl.defaultRarity ?? 'common',
+        quantity: fishQty,
+        xp: xpGain,
+        pouchKind: 'fish',
+        pouchUsed: creelUsed,
+        pouchCap: creelCap,
+        storedInPouch: stored.storedInPouch,
+        storedInBag: stored.storedInBag,
+        bagUsed,
+        bagMax
+      }
     });
     const destHint =
       stored.storedInPouch > 0 && stored.storedInBag === 0
@@ -10643,6 +10945,20 @@ export class GameWorld {
           text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP${coopSuffix})`,
           tone: 'success'
         });
+        gSp.send({
+          type: 'skill_haul',
+          haul: {
+            skill: 'herblore',
+            mode: 'gather',
+            templateId: herbDef.herbTemplateId,
+            itemName: herbItem.name,
+            rarity: herbItem.rarity,
+            quantity: qty,
+            xp: xpGain,
+            bagUsed: gSp.state.inventory.length,
+            bagMax: MAX_INVENTORY_SIZE
+          }
+        });
         for (let i = 0; i < qty; i++) {
           this.dispatchQuestEvent(
             gSp,
@@ -10689,6 +11005,20 @@ export class GameWorld {
           type: 'toast',
           text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP${coopSuffix})`,
           tone: 'success'
+        });
+        gSp.send({
+          type: 'skill_haul',
+          haul: {
+            skill: 'runecrafting',
+            mode: 'gather',
+            templateId: essDef.essenceTemplateId,
+            itemName: essItem.name,
+            rarity: essItem.rarity,
+            quantity: qty,
+            xp: xpGain,
+            bagUsed: gSp.state.inventory.length,
+            bagMax: MAX_INVENTORY_SIZE
+          }
         });
         this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
         this.sendZoneSnapshotToPlayer(gSp, nowMs);
@@ -10740,6 +11070,25 @@ export class GameWorld {
           type: 'toast',
           text: `Mined ${oreDef.name}: +${qty} ${oreName}${destHint} (+${xpGain} Mining XP${coopSuffix})!`,
           tone: 'success'
+        });
+        gSp.send({
+          type: 'skill_haul',
+          haul: {
+            skill: 'mining',
+            mode: 'gather',
+            templateId: oreDef.oreTemplateId,
+            itemName: oreName,
+            rarity: stored.firstItem?.rarity ?? ITEM_TEMPLATES[oreDef.oreTemplateId]?.defaultRarity ?? 'common',
+            quantity: qty,
+            xp: xpGain,
+            pouchKind: 'ore',
+            pouchUsed: sackUsed,
+            pouchCap: sackCap,
+            storedInPouch: stored.storedInPouch,
+            storedInBag: stored.storedInBag,
+            bagUsed: gSp.state.inventory.length,
+            bagMax: MAX_INVENTORY_SIZE
+          }
         });
         this.dispatchQuestEvent(
           gSp,
@@ -10798,6 +11147,25 @@ export class GameWorld {
         type: 'toast',
         text: `Chopped ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})!`,
         tone: 'success'
+      });
+      gSp.send({
+        type: 'skill_haul',
+        haul: {
+          skill: 'woodcutting',
+          mode: 'gather',
+          templateId: treeDef.logTemplateId,
+          itemName: logName,
+          rarity: stored.firstItem?.rarity ?? ITEM_TEMPLATES[treeDef.logTemplateId]?.defaultRarity ?? 'common',
+          quantity: qty,
+          xp: xpGain,
+          pouchKind: 'log',
+          pouchUsed: harnessUsed,
+          pouchCap: harnessCap,
+          storedInPouch: stored.storedInPouch,
+          storedInBag: stored.storedInBag,
+          bagUsed: gSp.state.inventory.length,
+          bagMax: MAX_INVENTORY_SIZE
+        }
       });
       this.dispatchQuestEvent(
         gSp,
@@ -10878,12 +11246,13 @@ export class GameWorld {
       this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
     }
 
-    // OSRS Cooking Burn Mastery curve (0% burn at Starlight Cove Hearth or +4 levels above req!)
+    // Lv.1–200 Relative Mastery Cooking burn curve (0% burn at Starlight Cove Hearth or +18 effective mastery!)
     const burnChance = getCookingBurnChance(
       cookLvl,
       recipe.reqLevel,
       zone.id,
-      hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth')
+      hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth'),
+      stationTier
     );
     let succeeded = 0;
     let burnt = 0;
@@ -10965,6 +11334,21 @@ export class GameWorld {
         tone: 'success'
       });
     }
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'cooking',
+        mode: 'craft',
+        templateId: recipe.outputTemplateId,
+        itemName: outTpl.name,
+        rarity: outTpl.defaultRarity ?? 'common',
+        quantity: succeeded,
+        burntQuantity: burnt,
+        xp: totalXp,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
+    });
     for (let i = 0; i < succeeded; i++) {
       this.dispatchQuestEvent(
         sp,
@@ -11153,6 +11537,20 @@ export class GameWorld {
       text: `${recipe.category === 'smelt' ? 'Smelted' : 'Forged'} ${totalProduced}× ${outTpl.name}${forgedAspectText}${bonusSuffix}! (+${totalXp} Smithing XP)`,
       tone: 'success'
     });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'smithing',
+        mode: 'craft',
+        templateId: recipe.outputTemplateId,
+        itemName: outTpl.name,
+        rarity: outTpl.stackable ? outTpl.defaultRarity ?? 'common' : outTpl.defaultRarity ?? 'rare',
+        quantity: totalProduced,
+        xp: totalXp,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
+    });
     for (let i = 0; i < maxCraftable; i++) {
       this.dispatchQuestEvent(
         sp,
@@ -11277,6 +11675,20 @@ export class GameWorld {
       text: `Brewed ${totalProduced}× ${outTpl.name}! (+${totalXp} Herblore XP) — Bind to Q/E or Action Bar!`,
       tone: 'success'
     });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'herblore',
+        mode: 'craft',
+        templateId: recipe.outputTemplateId,
+        itemName: outTpl.name,
+        rarity: outTpl.defaultRarity ?? 'common',
+        quantity: totalProduced,
+        xp: totalXp,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
+    });
     for (let i = 0; i < maxCraftable; i++) {
       this.dispatchQuestEvent(
         sp,
@@ -11400,6 +11812,20 @@ export class GameWorld {
       type: 'toast',
       text: `Attuned ${totalProduced}× ${outTpl.name}! (+${totalXp} Runecrafting XP)`,
       tone: 'success'
+    });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'runecrafting',
+        mode: 'craft',
+        templateId: recipe.outputTemplateId,
+        itemName: outTpl.name,
+        rarity: outTpl.defaultRarity ?? 'common',
+        quantity: totalProduced,
+        xp: totalXp,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
     });
     for (let i = 0; i < maxCraftable; i++) {
       this.dispatchQuestEvent(
@@ -18786,7 +19212,25 @@ export class GameWorld {
       )
       .join(',');
     const q = (s.questItems ?? []).map((qi) => `${qi.id}:${qi.quantity}`).join(',');
-    return `${inv}|${q}`;
+    const pouches = s.resourcePouches
+      ? RESOURCE_POUCH_KINDS.map((k) => {
+          const b = s.resourcePouches?.[k];
+          return b
+            ? `${k}:${Object.entries(b)
+                .filter(([, qty]) => qty > 0)
+                .sort(([a], [c]) => a.localeCompare(c))
+                .map(([id, qty]) => `${id}=${qty}`)
+                .join('.')}`
+            : '';
+        }).join(';')
+      : '';
+    const belt = s.toolBelt
+      ? Object.entries(s.toolBelt)
+          .map(([slot, it]) => (it ? `${slot}=${it.id}` : ''))
+          .sort()
+          .join(',')
+      : '';
+    return `${inv}|${q}|${pouches}|${belt}`;
   }
 
   private computeEquipSig(s: PlayerState): string {

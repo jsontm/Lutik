@@ -5,6 +5,7 @@ import type {
   Rarity,
   ResourcePouchKind,
   ResourcePouchState,
+  SkillingMasteryBand,
   ToolBeltMap,
   ToolBeltSlot,
   ToolKind
@@ -104,6 +105,18 @@ export function getCookingStationTier(nodeId?: string | null, tierId?: string | 
 
 export function isIndoorCookingStation(nodeId?: string | null, tierId?: string | null): boolean {
   return tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern' || Boolean(nodeId && nodeId.endsWith('_hearth'));
+}
+
+export function isGrandKitchenNode(nodeId?: string | null): boolean {
+  if (!nodeId) return false;
+  return (
+    nodeId === 'campfire_valenhold' ||
+    nodeId === 'campfire_whisperwood' ||
+    nodeId === 'campfire_mirrorlake' ||
+    nodeId === 'campfire_starlight_cove' ||
+    nodeId === 'kitchen_valenhold_tavern' ||
+    nodeId.endsWith('_hearth')
+  );
 }
 
 export interface CookingRecipeDef {
@@ -1725,21 +1738,149 @@ export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }>
   { templateId: 'alchemist_satchel', price: 300 }
 ];
 
+export interface RelativeMasteryResult {
+  rawDelta: number;
+  toolBonus: number;
+  effectiveDelta: number;
+  band: SkillingMasteryBand;
+  label: string;
+}
+
+const MASTERY_BAND_LABELS: Record<SkillingMasteryBand, string> = {
+  novice: 'Novice',
+  learning: 'Learning',
+  skilled: 'Skilled',
+  master: 'Master'
+};
+
 /**
- * OSRS-inspired Cooking burn mastery curve:
+ * Core Lv.1–200 Relative Mastery Curve (`Δ = Your Level − Content Req Level`).
+ * Every fish, tree, ore, herb, dish, smithing recipe, and monster compares your
+ * skill against its required level so breaking into any new tier feels genuinely
+ * slow & clumsy until you train past it or upgrade your tools/stations.
+ */
+export function computeEffectiveMasteryDelta(
+  skillLevel: number,
+  reqLevel: number,
+  toolTier = 1,
+  bonusVirtualLevels = 0
+): RelativeMasteryResult {
+  const rawDelta = Math.max(0, skillLevel - Math.max(1, reqLevel));
+  const toolBonus = Math.max(0, toolTier - 1) * 3.5 + Math.max(0, bonusVirtualLevels);
+  const effectiveDelta = Number((rawDelta + toolBonus).toFixed(2));
+  const band: SkillingMasteryBand =
+    effectiveDelta >= 18
+      ? 'master'
+      : effectiveDelta >= 10
+        ? 'skilled'
+        : effectiveDelta >= 4
+          ? 'learning'
+          : 'novice';
+  return {
+    rawDelta,
+    toolBonus,
+    effectiveDelta,
+    band,
+    label: MASTERY_BAND_LABELS[band]
+  };
+}
+
+export interface FishingMasteryProfile {
+  mastery: RelativeMasteryResult;
+  minWaitMs: number;
+  spreadWaitMs: number;
+  escapeChance: number;
+  catchChancePct: number;
+  reelDurationMs: number;
+}
+
+/**
+ * Computes Fishing wait speed, escape/slip chance, and tug-of-war duration from
+ * the Relative Mastery Curve (`Δ = fishingLevel − spotReqLevel` + tool tier bonus):
+ * - Δ = 0 (Novice): slow waits (~5.4–9.6s), heavy tug-of-war, ~35–44% slip/escape chance.
+ * - Δ = 10–17 (Skilled): crisp waits (~2.4–4.5s), ~5–14% escape chance.
+ * - Δ = 18–21+ (Master): snappy waits (~1.5–2.8s), 0% escape (100% catch!).
+ */
+export function computeFishingMasteryProfile(opts: {
+  fishingLevel: number;
+  spotReqLevel: number;
+  toolTier: number;
+  fishDifficulty: number;
+  toolStyle?: FishingToolStyle;
+}): FishingMasteryProfile {
+  const mastery = computeEffectiveMasteryDelta(opts.fishingLevel, opts.spotReqLevel, opts.toolTier);
+  const clampedDiff = Math.max(0.2, Math.min(1, opts.fishDifficulty));
+  const styleMult =
+    opts.toolStyle === 'net'
+      ? 0.92
+      : opts.toolStyle === 'spear'
+        ? 0.97
+        : opts.toolStyle === 'fly_rod'
+          ? 1.03
+          : opts.toolStyle === 'harpoon'
+            ? 1.1
+            : 1.0;
+
+  // Wait curve: 1.00x at Δ=0 down to 0.28x at Δ=20+
+  const waitScale = Math.max(0.28, 1 - Math.min(20, mastery.effectiveDelta) * 0.036);
+  const minWaitMs = Math.round(Math.max(1500, 5400 * waitScale * styleMult));
+  const spreadWaitMs = Math.round(Math.max(1050, 4200 * waitScale * styleMult));
+
+  // Escape curve: ~35% (easy) to ~44% (rare) at Δ=0 -> 0% once mastered (~Δ=18..21)
+  const baseEscape = 0.31 + clampedDiff * 0.14;
+  const escapeChance = Number(Math.max(0, Math.min(0.48, baseEscape - mastery.effectiveDelta * 0.021)).toFixed(3));
+  const catchChancePct = Math.round((1 - escapeChance) * 100);
+
+  // Reel tug-of-war duration: slow & tense at Δ=0 (~2.7–3.9s), brisk at Δ=20+ (~1.3–1.8s)
+  const baseReelMs = 2400 + clampedDiff * 1450;
+  const reelScale = Math.max(0.46, 1 - Math.min(20, mastery.effectiveDelta) * 0.027);
+  const reelDurationMs = Math.round(Math.max(1280, baseReelMs * reelScale));
+
+  return {
+    mastery,
+    minWaitMs,
+    spreadWaitMs,
+    escapeChance,
+    catchChancePct,
+    reelDurationMs
+  };
+}
+
+/**
+ * Computes relative-mastery swing interval (ms) for Woodcutting, Mining, Herblore & Runecrafting:
+ * - At Δ = 0 (brand-new tier, Tier 1 tool): 1.30x slower clumsy rookie swings.
+ * - Smoothly tightens down to 0.56x buttery fast veteran swings at Δ = 22+.
+ */
+export function computeGatherSwingIntervalMs(
+  baseMs: number,
+  skillLevel: number,
+  reqLevel: number,
+  toolTier = 1
+): number {
+  const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
+  const paceMult = Math.max(0.56, 1.3 - Math.min(22, mastery.effectiveDelta) * 0.034);
+  return Math.max(480, Math.round(baseMs * paceMult));
+}
+
+/**
+ * Lv.1–200 Relative Mastery Cooking burn curve:
  * - Consecrated Hearth in Starlight Cove ALWAYS has 0% burn risk.
- * - Elsewhere: 18% burn chance at minimum recipe level, scaling down by 4.5% per level above requirement
- *   (0% burn once 4 levels above the recipe!). Mirrorlake Diary halves any remaining burn risk.
+ * - Elsewhere: 42% burn chance right at minimum recipe level (Δ = 0, Tier 1 fire),
+ *   scaling down smoothly over 18 effective mastery levels to 0% burn.
+ * - Higher-tier Kitchen Stations grant +2.5 virtual mastery levels per tier above Tier 1.
+ * - Mirrorlake Diary halves any remaining burn risk.
  */
 export function getCookingBurnChance(
   cookingLevel: number,
   recipeReqLevel: number,
   zoneId: string,
-  hasMirrorlakeDiary = false
+  hasMirrorlakeDiary = false,
+  stationTier = 1
 ): number {
   if (zoneId === 'starlight_cove') return 0;
-  const levelsAbove = Math.max(0, cookingLevel - recipeReqLevel);
-  const raw = Math.max(0, 0.18 - levelsAbove * 0.045);
+  const stationBonus = Math.max(0, stationTier - 1) * 2.5;
+  const mastery = computeEffectiveMasteryDelta(cookingLevel, recipeReqLevel, 1, stationBonus);
+  const raw = Math.max(0, 0.42 - mastery.effectiveDelta * 0.024);
   return Number((hasMirrorlakeDiary ? raw * 0.5 : raw).toFixed(3));
 }
 
@@ -2038,6 +2179,7 @@ export const RESOURCE_POUCH_KINDS: readonly ResourcePouchKind[] = ['fish', 'ore'
 export interface ResourcePouchMeta {
   kind: ResourcePouchKind;
   name: string;
+  shortName: string;
   skillKey: 'fishing' | 'mining' | 'woodcutting';
   skillLabel: string;
   iconTemplateId: string;
@@ -2049,6 +2191,7 @@ export const RESOURCE_POUCH_META: Record<ResourcePouchKind, ResourcePouchMeta> =
   fish: {
     kind: 'fish',
     name: "Angler's Creel",
+    shortName: 'Creel',
     skillKey: 'fishing',
     skillLabel: 'Fishing',
     iconTemplateId: 'raw_perch',
@@ -2058,6 +2201,7 @@ export const RESOURCE_POUCH_META: Record<ResourcePouchKind, ResourcePouchMeta> =
   ore: {
     kind: 'ore',
     name: "Miner's Ore Sack",
+    shortName: 'Ore Sack',
     skillKey: 'mining',
     skillLabel: 'Mining',
     iconTemplateId: 'copper_ore',
@@ -2067,6 +2211,7 @@ export const RESOURCE_POUCH_META: Record<ResourcePouchKind, ResourcePouchMeta> =
   log: {
     kind: 'log',
     name: 'Timber Harness',
+    shortName: 'Timber',
     skillKey: 'woodcutting',
     skillLabel: 'Woodcutting',
     iconTemplateId: 'oak_log',
@@ -2269,10 +2414,37 @@ export interface GatherStrikeOutcome {
   statusHint: string;
 }
 
+export interface GatherMasteryProfile {
+  mastery: RelativeMasteryResult;
+  glanceChance: number;
+  heavyChance: number;
+  cleanHitPct: number;
+}
+
 /**
- * Rolls an organic, non-repetitive gathering blow so not every pickaxe clink, axe chop,
- * herb snip, or arcane draw counts the same way. Better tools and higher skill levels
- * reduce glancing blows and increase clean breakthrough strikes!
+ * Relative Mastery probabilities for Woodcutting, Mining, Herblore & Runecrafting:
+ * - Δ = 0 (Novice): clumsy ~46–54% glancing blows, rare ~5% heavy 2× hits.
+ * - Δ = 10–17 (Skilled): glances drop to ~14–22%, frequent ~20–26% heavy 2× hits.
+ * - Δ = 20+ (Master): minimal ~6% glances, strong ~32% heavy 2× breakthroughs!
+ */
+export function computeGatherMasteryProfile(
+  mode: GatherMode,
+  skillLevel: number,
+  toolTier: number,
+  reqLevel: number
+): GatherMasteryProfile {
+  const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
+  const baseGlance = mode === 'mining' ? 0.54 : mode === 'woodcutting' ? 0.5 : 0.46;
+  const glanceChance = Number(Math.max(0.06, Math.min(0.58, baseGlance - mastery.effectiveDelta * 0.023)).toFixed(3));
+  const heavyChance = Number(Math.max(0.05, Math.min(0.32, 0.05 + mastery.effectiveDelta * 0.013)).toFixed(3));
+  const cleanHitPct = Math.round((1 - glanceChance) * 100);
+  return { mastery, glanceChance, heavyChance, cleanHitPct };
+}
+
+/**
+ * Rolls an organic, non-repetitive gathering blow using the Relative Mastery Curve
+ * so freshly unlocked tiers feel genuinely slow & clumsy until you master them or
+ * upgrade your axe/pickaxe.
  */
 export function rollGatherStrikeOutcome(
   mode: GatherMode,
@@ -2281,10 +2453,7 @@ export function rollGatherStrikeOutcome(
   reqLevel: number,
   rng: () => number = Math.random
 ): GatherStrikeOutcome {
-  const overLvl = Math.max(0, skillLevel - reqLevel);
-  const baseGlance = mode === 'mining' ? 0.34 : mode === 'woodcutting' ? 0.24 : 0.22;
-  const glanceChance = Math.max(0.12, Math.min(0.4, baseGlance - (toolTier - 1) * 0.03 - overLvl * 0.015));
-  const heavyChance = Math.max(0.1, Math.min(0.28, 0.12 + (toolTier - 1) * 0.03 + overLvl * 0.012));
+  const { glanceChance, heavyChance } = computeGatherMasteryProfile(mode, skillLevel, toolTier, reqLevel);
 
   const r = rng();
   const flavorIdx = Math.floor(rng() * 3) % 3;

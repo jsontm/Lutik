@@ -1,4 +1,9 @@
-import { getCookingStationTier, isIndoorCookingStation, type CookingStationTier } from '@lutik/shared';
+import {
+  getCookingStationTier,
+  isGrandKitchenNode,
+  isIndoorCookingStation,
+  type CookingStationTier
+} from '@lutik/shared';
 import type { CharacterPose } from './characterSprites';
 
 export type CookingSpectacleStage =
@@ -76,20 +81,7 @@ export interface CookingSpectacleFrame {
 
 const DEFAULT_COOK_SPECTACLE_MS = 5200;
 
-/**
- * Resolves whether a cooking station renders as a full Grand Chef's Hearth Kitchen (72x48)
- * vs a compact Field Kitchen (54x44) vs a Tier 1 open Campfire Pit (32x32).
- */
-export function isGrandKitchenNode(nodeId: string): boolean {
-  return (
-    nodeId === 'campfire_valenhold' ||
-    nodeId === 'campfire_whisperwood' ||
-    nodeId === 'campfire_mirrorlake' ||
-    nodeId === 'campfire_starlight_cove' ||
-    nodeId === 'kitchen_valenhold_tavern' ||
-    nodeId.endsWith('_hearth')
-  );
-}
+export { isGrandKitchenNode };
 
 /**
  * Maps a semantic culinary workstation ('prep' | 'hearth' | 'range' | 'plate') to crisp

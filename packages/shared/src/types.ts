@@ -1110,10 +1110,13 @@ export interface ResourceNodeState {
   respawnMs: number;
 }
 
+export type SkillingMasteryBand = 'novice' | 'learning' | 'skilled' | 'master';
+
 export interface FishingSessionInfo {
   sessionId: string;
   nodeId: string;
   spotName: string;
+  spotReqLevel?: number;
   fishTemplateId: string;
   fishName: string;
   fishRarity: Rarity;
@@ -1127,12 +1130,19 @@ export interface FishingSessionInfo {
   toolMatched?: boolean;
   /** True when the fishing tool was auto-drawn straight from the hero's inventory bag (leaving combat weapon equipped!) */
   fromBag?: boolean;
+  /** Authoritative escape roll & mastery profile from the Relative Mastery Curve */
+  escapeChance?: number;
+  willEscape?: boolean;
+  masteryBand?: SkillingMasteryBand;
+  masteryLabel?: string;
+  catchChancePct?: number;
 }
 
 export interface WoodcuttingSessionInfo {
   nodeId: string;
   mode?: 'woodcutting' | 'mining' | 'herblore' | 'runecrafting';
   treeName: string;
+  reqLevel?: number;
   logTemplateId: string;
   toolTemplateId?: string;
   toolName?: string;
@@ -1147,6 +1157,27 @@ export interface WoodcuttingSessionInfo {
   chopIntervalMs: number;
   lastActionText?: string;
   lastHitOutcome?: 'glance' | 'hit' | 'heavy';
+  masteryBand?: SkillingMasteryBand;
+  masteryLabel?: string;
+  cleanHitPct?: number;
+}
+
+export interface SkillHaulEvent {
+  skill: 'fishing' | 'woodcutting' | 'mining' | 'cooking' | 'smithing' | 'herblore' | 'runecrafting';
+  mode: 'gather' | 'craft';
+  templateId: string;
+  itemName: string;
+  rarity: Rarity;
+  quantity: number;
+  burntQuantity?: number;
+  xp: number;
+  pouchKind?: ResourcePouchKind;
+  pouchUsed?: number;
+  pouchCap?: number;
+  storedInPouch?: number;
+  storedInBag?: number;
+  bagUsed: number;
+  bagMax: number;
 }
 
 export interface ObeliskState {
@@ -1763,6 +1794,12 @@ export interface DialogueReplyOption {
   npcReaction: string;
   /** Optional follow-up beat from the NPC after reacting */
   npcFollowUp?: string;
+  /** Optional NpcDialogueChoice.id to seamlessly chain into (skips menu jump when player already has a quest for a new NPC) */
+  followUpChoiceId?: string;
+  /** Optional visual highlight for quest-linked replies inside a first-meeting intro */
+  tone?: 'quest' | 'turnin';
+  /** Optional concise tag shown next to a quest-linked reply (e.g. "Main Story", "Quest") */
+  badge?: string;
 }
 
 export interface DialogueBeat {
@@ -1781,6 +1818,8 @@ export interface NpcDialogueChoice {
   tone?: 'primary' | 'quest' | 'turnin' | 'secondary';
   disabled?: boolean;
   hint?: string;
+  /** Optional badge shown in the top bar while this choice's conversation plays */
+  badge?: string;
   /** Optional multi-beat back-and-forth story conversation played before committing the choice */
   conversation?: DialogueBeat[];
 }
@@ -1843,6 +1882,10 @@ export type ClientMessage =
   | { type: 'tool_belt_remove'; slot: ToolBeltSlot }
   | { type: 'pouch_empty_to_bag'; pouch: ResourcePouchKind }
   | { type: 'pouch_deposit_bank'; pouch: ResourcePouchKind }
+  | { type: 'pouch_withdraw_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
+  | { type: 'pouch_sell_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
+  | { type: 'pouch_pack_from_bag'; pouch: ResourcePouchKind; itemId?: string }
+  | { type: 'pouch_deposit_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
   | { type: 'market_query' }
   | { type: 'market_list_item'; itemId: string; priceGold: number; quantity?: number }
   | { type: 'market_buy'; listingId: string }
@@ -1875,7 +1918,7 @@ export type ClientMessage =
   | { type: 'interact_shrine'; shrineId: string }
   | { type: 'interact_node'; nodeId: string }
   | { type: 'equip_tool_and_interact'; toolItemId: string; nodeId: string }
-  | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean }
+  | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean; autoRoll?: boolean }
   | { type: 'fishing_cancel' }
   | { type: 'woodcut_sweetspot'; nodeId: string }
   | { type: 'woodcut_cancel' }
@@ -2102,6 +2145,10 @@ export type ServerMessage =
   | {
       type: 'woodcut_state';
       session: WoodcuttingSessionInfo | null;
+    }
+  | {
+      type: 'skill_haul';
+      haul: SkillHaulEvent;
     }
   | {
       type: 'cooking_open';

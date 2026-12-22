@@ -238,7 +238,9 @@ const lobbyMinimapPresetBtns = Array.from(
 const gameScreen = document.getElementById('game-screen')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
-skillingUi.setFishingVisualListener((snap) => renderer.setFishingVisualState(snap));
+skillingUi.setFishingVisualListener((snap, sessionActive) =>
+  renderer.setFishingVisualState(snap, sessionActive)
+);
 
 const rpgDialogueOverlay = document.getElementById('rpg-dialogue-overlay')!;
 let pendingFirstMeetingServiceNpc: NpcState | null = null;
@@ -253,7 +255,13 @@ function openNpcServiceModal(npc: NpcState): void {
   else if (npc.role === 'pet_keeper') openGameModal('pets', true);
   else if (npc.role === 'librarian') openGameModal('codex', true);
   else if (npc.role === 'slayer_master') openGameModal('slayer', true);
-  else if (npc.role === 'job_instructor') {
+  else if (npc.role === 'apothecary') {
+    herbloreCauldronName = `${npc.name}'s Alchemy Cauldron`;
+    openGameModal('herblore', true);
+  } else if (npc.role === 'explorer') {
+    runecraftingAltarName = `${npc.name}'s Runic Altar`;
+    openGameModal('runecrafting', true);
+  } else if (npc.role === 'job_instructor') {
     activeJobInstructor = npc;
     openGameModal('jobs', true);
   } else if (npc.role === 'stylist') {
@@ -4468,8 +4476,13 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'npc_open':
       if (msg.firstMeetingDialogue && selfPlayer) {
+        if (rpgDialogueBar.isOpenForNpc(msg.npc.id)) break;
         activeDialogue = msg.firstMeetingDialogue;
         pendingFirstMeetingServiceNpc = msg.npc;
+        cancelAutoApproach(true);
+        joystick.releaseStick();
+        releaseAllAttackInputs(true);
+        audio.setFloatingActive(false);
         if (openWindows.size > 0) closeGameModal();
         rpgDialogueBar.open(msg.firstMeetingDialogue, selfPlayer);
         renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
@@ -4479,9 +4492,14 @@ network.subscribe((msg: ServerMessage) => {
       break;
 
     case 'npc_dialogue':
+      if (rpgDialogueBar.isOpenForNpc(msg.payload.npc.id)) break;
       activeDialogue = msg.payload;
       pendingFirstMeetingServiceNpc = null;
       if (selfPlayer) {
+        cancelAutoApproach(true);
+        joystick.releaseStick();
+        releaseAllAttackInputs(true);
+        audio.setFloatingActive(false);
         if (openWindows.size > 0) closeGameModal();
         rpgDialogueBar.open(msg.payload, selfPlayer);
         renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
@@ -4511,6 +4529,15 @@ network.subscribe((msg: ServerMessage) => {
         used: selfPlayer?.inventory.length ?? 0,
         max: MAX_INVENTORY_SIZE
       });
+      const fishMastery =
+        msg.session.masteryBand && msg.session.masteryLabel
+          ? {
+              band: msg.session.masteryBand,
+              label: msg.session.masteryLabel,
+              successPct: msg.session.catchChancePct ?? 100
+            }
+          : null;
+      skillingUi.beginHaulSession('fishing', 'gather', selfPlayer, fishMastery);
       showActiveSkillingBar('fishing');
       break;
     }
@@ -4521,6 +4548,9 @@ network.subscribe((msg: ServerMessage) => {
         bagUsed: msg.bagUsed,
         bagMax: msg.bagMax
       });
+      if (msg.reason === 'canceled') {
+        skillingUi.scheduleHaulAutoHide(2600);
+      }
       scheduleSkillingBarAutoHide();
       break;
 
@@ -4531,11 +4561,42 @@ network.subscribe((msg: ServerMessage) => {
       }
       skillingUi.setWoodcutState(msg.session);
       if (msg.session) {
-        showActiveSkillingBar('woodcutting');
+        const gatherSkill = msg.session.mode ?? 'woodcutting';
+        const gatherMastery =
+          msg.session.masteryBand && msg.session.masteryLabel
+            ? {
+                band: msg.session.masteryBand,
+                label: msg.session.masteryLabel,
+                successPct: msg.session.cleanHitPct ?? 100
+              }
+            : null;
+        skillingUi.beginHaulSession(gatherSkill, 'gather', selfPlayer, gatherMastery);
+        showActiveSkillingBar(gatherSkill);
       } else {
+        skillingUi.scheduleHaulAutoHide();
         scheduleSkillingBarAutoHide();
       }
       break;
+
+    case 'skill_haul': {
+      skillingUi.recordHaul(msg.haul, selfPlayer);
+      const destTag =
+        (msg.haul.storedInBag ?? 0) > 0 && msg.haul.pouchKind
+          ? 'bag'
+          : (msg.haul.storedInPouch ?? 0) > 0
+            ? 'pouch'
+            : undefined;
+      renderer.pushSkillingItemPop({
+        templateId: msg.haul.templateId,
+        itemName: msg.haul.itemName,
+        rarity: msg.haul.rarity,
+        quantity: msg.haul.quantity,
+        burntQuantity: msg.haul.burntQuantity,
+        destTag
+      });
+      showActiveSkillingBar(msg.haul.skill);
+      break;
+    }
 
     case 'cooking_open':
       cookingCampfireName = msg.campfireName;
@@ -5680,7 +5741,7 @@ window.addEventListener('resize', () => {
 window.screen?.orientation?.addEventListener?.('change', handleOrientationChange);
 
 function hasBlockingModal(): boolean {
-  return openWindows.has('dialogue') || openWindows.has('quest_complete');
+  return rpgDialogueBar.isOpen() || openWindows.has('dialogue') || openWindows.has('quest_complete');
 }
 
 function syncActiveSurfaceVisuals(): void {
@@ -7418,6 +7479,7 @@ function refreshOpenModalIfChanged(): void {
     has('trade')
   ) {
     parts.push('inv:' + sigItems(selfPlayer.inventory));
+    parts.push('rp:' + JSON.stringify(selfPlayer.resourcePouches ?? {}));
   }
   if (has('character') || has('inventory') || has('forge') || has('merchant') || has('skilling_vendor') || has('market')) {
     const eq = selfPlayer.equipment;
@@ -7427,6 +7489,7 @@ function refreshOpenModalIfChanged(): void {
           .map((it) => (it ? `${it.id}:${it.upgradeLevel}` : ''))
           .join(',')
     );
+    parts.push('tb:' + JSON.stringify(selfPlayer.toolBelt ?? {}));
     parts.push('qc:' + JSON.stringify(selfPlayer.quickConsumables ?? {}));
     parts.push(
       'ld:' +
@@ -8663,6 +8726,7 @@ function updateHud(): void {
   if (!selfPlayer) return;
   skillingUi.updateBagCounter(selfPlayer.inventory.length, MAX_INVENTORY_SIZE);
   skillingUi.syncStationCraftPill(selfPlayer, currentSnapshot?.serverTime ?? Date.now());
+  skillingUi.syncHaulFromPlayer(selfPlayer);
   const cls = CLASS_DEFS[selfPlayer.classId];
   const subDef = selfPlayer.subClass ? SUBCLASS_DEFS[selfPlayer.subClass] : null;
 
@@ -10334,6 +10398,48 @@ if (btnCombatFeel && combatFeelPopover) {
       setCombatFeelPopoverOpen(false);
     }
   });
+}
+
+// Prevent iOS Safari / PWA rubber-band scrolling or viewport sliding when dragging combat buttons or near the bottom edge
+if (typeof window !== 'undefined' && gameScreen) {
+  const isInsideScrollableGamePanel = (startNode: EventTarget | null): boolean => {
+    let el = startNode instanceof HTMLElement ? startNode : null;
+    while (el && el !== gameScreen) {
+      const tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) {
+        const style = window.getComputedStyle(el);
+        const oy = style.overflowY;
+        const ox = style.overflowX;
+        if (oy === 'auto' || oy === 'scroll' || ox === 'auto' || ox === 'scroll') {
+          return true;
+        }
+      }
+      el = el.parentElement;
+    }
+    return false;
+  };
+
+  gameScreen.addEventListener(
+    'touchmove',
+    (ev) => {
+      if (gameScreen.hidden) return;
+      if (isInsideScrollableGamePanel(ev.target)) return;
+      ev.preventDefault();
+    },
+    { passive: false }
+  );
+
+  const snapViewportBackIfDrifted = () => {
+    if (gameScreen.hidden) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+    if (window.scrollY !== 0 || window.scrollX !== 0) {
+      window.scrollTo(0, 0);
+    }
+  };
+  window.addEventListener('scroll', snapViewportBackIfDrifted, { passive: true });
+  window.visualViewport?.addEventListener('scroll', snapViewportBackIfDrifted, { passive: true });
 }
 
 // Register lightweight offline app-shell Service Worker in production PWA builds (skip in playtest sandbox so phone updates appear immediately)
