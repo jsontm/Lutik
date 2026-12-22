@@ -2960,14 +2960,40 @@ interface AutoApproachGoal {
 let autoApproach: AutoApproachGoal | null = null;
 let autoApproachMoving = false;
 
+function sendMoveStick(vx: number, vy: number): void {
+  const seq = renderer.recordNetworkMoveStick(vx, vy);
+  network.send({ type: 'move_stick', vx, vy, seq });
+}
+
+function tryPredictAttackAgainstMonster(mon: { x: number; y: number; hp: number }): void {
+  if (!selfPlayer || selfPlayer.deathRecap || mon.hp <= 0) return;
+  const pos = renderer.getSelfRenderPos() ?? { x: selfPlayer.x, y: selfPlayer.y };
+  const clsRange = isPlayerUnarmed(selfPlayer)
+    ? 1.45
+    : getPlayerJobTier(selfPlayer) === 0
+      ? CLASS_DEFS[selfPlayer.classId].beginnerAttackRange
+      : CLASS_DEFS[selfPlayer.classId].attackRange;
+  const mainSpell = getEffectiveMainSpell(selfPlayer);
+  const effRange =
+    mainSpell && (mainSpell.range > 0 || mainSpell.aoeRadius > 0)
+      ? Math.max(clsRange, mainSpell.range > 0 ? mainSpell.range : mainSpell.aoeRadius)
+      : clsRange;
+  const dx = mon.x - pos.x;
+  const dy = mon.y - pos.y;
+  if (Math.hypot(dx, dy) <= effRange + 0.15) {
+    renderer.predictBasicAttack(dx, dy);
+  }
+}
+
 function cancelAutoApproach(sendZero = true): void {
   if (!autoApproach && !autoApproachMoving) return;
   autoApproach = null;
   if (autoApproachMoving) {
     autoApproachMoving = false;
-    renderer.setLocalStick(0, 0);
     if (sendZero) {
-      network.send({ type: 'move_stick', vx: 0, vy: 0 });
+      sendMoveStick(0, 0);
+    } else {
+      renderer.setLocalStick(0, 0);
     }
   }
 }
@@ -3052,6 +3078,21 @@ function stepAutoApproachAndBuffer(): void {
     }
   }
 
+  // Keep held attacks & right-stick aim predicting seamlessly on cooldown across high ping
+  if (selfPlayer && !selfPlayer.deathRecap && !hasBlockingModal()) {
+    if (attackAimActive && Math.hypot(lastSentAttackAimX, lastSentAttackAimY) >= 0.05) {
+      renderer.predictBasicAttack(lastSentAttackAimX, lastSentAttackAimY);
+    } else if (isAnyAttackInputHeld() && currentSnapshot) {
+      const targetId = selfPlayer.targetId ?? lastAutoHoldTargetId;
+      if (targetId) {
+        const mon = currentSnapshot.monsters.find((m) => m.id === targetId && m.hp > 0);
+        if (mon) {
+          tryPredictAttackAgainstMonster(mon);
+        }
+      }
+    }
+  }
+
   if (!autoApproach) return;
   if (!selfPlayer || !currentMap || selfPlayer.deathRecap || now - autoApproach.startedAt > 12_000) {
     cancelAutoApproach(true);
@@ -3086,8 +3127,7 @@ function stepAutoApproachAndBuffer(): void {
   const vx = dx / len;
   const vy = dy / len;
   autoApproachMoving = true;
-  renderer.setLocalStick(vx, vy);
-  network.send({ type: 'move_stick', vx, vy });
+  sendMoveStick(vx, vy);
 }
 
 window.setInterval(stepAutoApproachAndBuffer, 50);
@@ -4079,6 +4119,7 @@ network.subscribe((msg: ServerMessage) => {
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.connected = true;
+      renderer.setEstimatedRttMs(network.getEstimatedRttMs());
       msg.player.combatFeel = { ...combatFeelTuning };
       syncCombatFeelToServer();
       renderer.resetCamera(msg.player.x, msg.player.y);
@@ -4148,6 +4189,7 @@ network.subscribe((msg: ServerMessage) => {
       currentMap = msg.map;
       renderer.self = msg.player;
       renderer.map = msg.map;
+      renderer.setEstimatedRttMs(network.getEstimatedRttMs());
       renderer.resetCamera(msg.player.x, msg.player.y);
       music.setZone(msg.map.id, Boolean(msg.map.isInterior));
       audio.playZoneTransition();
@@ -4208,6 +4250,8 @@ network.subscribe((msg: ServerMessage) => {
       if (actionPopoverPlayer && !mergedSnapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
         hidePlayerActionPopover();
       }
+      renderer.setEstimatedRttMs(network.getEstimatedRttMs());
+      renderer.setServerAckMoveSeq(msg.ackMoveSeq);
       renderer.setSnapshot(mergedSelf, mergedSnapshot);
       if (activeSignpostPortal && !mergedSnapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
         hideSignpostPopover();
@@ -4289,9 +4333,13 @@ network.subscribe((msg: ServerMessage) => {
           }
           hapticTap(false);
         } else if (e.kind === 'dodge') {
-          audio.playDodgeRoll();
+          if (!renderer.shouldSuppressServerMobilitySfx('dodge')) {
+            audio.playDodgeRoll();
+          }
         } else if (e.kind === 'blink') {
-          audio.playBlink();
+          if (!renderer.shouldSuppressServerMobilitySfx('blink')) {
+            audio.playBlink();
+          }
         } else if (e.kind === 'heal') {
           if (!(e.spellId && e.sourcePlayerId === selfPlayer?.id)) {
             audio.playHeal(spatial);
@@ -4303,7 +4351,13 @@ network.subscribe((msg: ServerMessage) => {
           e.spellId &&
           (e.sourcePlayerId !== selfPlayer?.id || selfPlayer?.basicAttackId === e.spellId)
         ) {
-          audio.playSpellCast(e.spellId, e.mutatorId, spatial);
+          const isAlreadyPlayedMainSpell =
+            e.sourcePlayerId === selfPlayer?.id &&
+            selfPlayer?.basicAttackId === e.spellId &&
+            renderer.shouldSuppressServerMainSpellSfx(e.spellId);
+          if (!isAlreadyPlayedMainSpell) {
+            audio.playSpellCast(e.spellId, e.mutatorId, spatial);
+          }
         } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
           audio.playLoot(spatial);
           if (e.kind === 'gold_pickup' && (!e.targetPlayerId || e.targetPlayerId === selfPlayer?.id)) {
@@ -4578,6 +4632,10 @@ network.subscribe((msg: ServerMessage) => {
       }
       break;
 
+    case 'pong':
+      renderer.setEstimatedRttMs(network.getEstimatedRttMs());
+      break;
+
     case 'error':
       showToast(msg.message, 'danger');
       break;
@@ -4674,7 +4732,7 @@ const joystick = new DynamicJoystick({
     renderer.setLocalStick(vx, vy);
   },
   onStickNetwork: ({ vx, vy }) => {
-    network.send({ type: 'move_stick', vx, vy });
+    sendMoveStick(vx, vy);
   },
   onMonsterPressStart: (monster) => {
     cancelAutoApproach(true);
@@ -4682,6 +4740,7 @@ const joystick = new DynamicJoystick({
     hapticTap(true);
     canvasMonsterHeld = true;
     renderer.facePoint(monster.x, monster.y);
+    tryPredictAttackAgainstMonster(monster);
     network.send({ type: 'target', monsterId: monster.id, hold: true });
   },
   onMonsterPressEnd: () => {
@@ -4696,6 +4755,7 @@ const joystick = new DynamicJoystick({
     if (skillingUi.isFishingActive()) skillingUi.cancelFishing();
     hapticTap(true);
     renderer.facePoint(monster.x, monster.y);
+    tryPredictAttackAgainstMonster(monster);
     network.send({ type: 'target', monsterId: monster.id, hold: false });
   },
   onEntityTap: (hit) => {
@@ -5239,8 +5299,7 @@ function syncKeyboardMoveVector(): void {
       skillingUi.cancelFishing();
     }
   }
-  renderer.setLocalStick(vx, vy);
-  network.send({ type: 'move_stick', vx, vy });
+  sendMoveStick(vx, vy);
 }
 
 const buttonUseTimers = new WeakMap<HTMLElement, number>();
@@ -5983,6 +6042,7 @@ const handleAttackBtnMove = (ev: PointerEvent) => {
       lastAttackAimNetAt = now;
       lastSentAttackAimX = nx;
       lastSentAttackAimY = ny;
+      renderer.predictBasicAttack(nx, ny);
       network.send({ type: 'attack_aim', aimX: nx, aimY: ny, active: true });
     }
   }
@@ -6021,6 +6081,7 @@ function startButtonAttack(): void {
   }
   lastAutoHoldTargetId = candidate.id;
   renderer.facePoint(candidate.x, candidate.y);
+  tryPredictAttackAgainstMonster(candidate);
   network.send({ type: 'target', monsterId: candidate.id, hold: true });
   hapticTap(true);
 }
@@ -6331,6 +6392,10 @@ function triggerSpell(
   distanceRatio?: number
 ): void {
   const spell = SPELLS[spellId];
+  const fallbackAim = renderer.getAimVector();
+  const aimX = typeof aimXOverride === 'number' ? aimXOverride : fallbackAim.aimX;
+  const aimY = typeof aimYOverride === 'number' ? aimYOverride : fallbackAim.aimY;
+  renderer.predictSpellCast(spellId, aimX, aimY, distanceRatio);
   if (spell?.kind === 'blink') {
     audio.playBlink();
   } else if (spell?.kind === 'dodge_roll') {
@@ -6340,9 +6405,6 @@ function triggerSpell(
     audio.playSpellCast(spellId, activeMutatorId);
   }
   hapticTap(true);
-  const fallbackAim = renderer.getAimVector();
-  const aimX = typeof aimXOverride === 'number' ? aimXOverride : fallbackAim.aimX;
-  const aimY = typeof aimYOverride === 'number' ? aimYOverride : fallbackAim.aimY;
   network.send({
     type: 'cast_spell',
     spellId,
