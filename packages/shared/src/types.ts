@@ -1874,6 +1874,10 @@ export type ClientMessage =
   | { type: 'tool_belt_remove'; slot: ToolBeltSlot }
   | { type: 'pouch_empty_to_bag'; pouch: ResourcePouchKind }
   | { type: 'pouch_deposit_bank'; pouch: ResourcePouchKind }
+  | { type: 'pouch_withdraw_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
+  | { type: 'pouch_sell_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
+  | { type: 'pouch_pack_from_bag'; pouch: ResourcePouchKind; itemId?: string }
+  | { type: 'pouch_deposit_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
   | { type: 'market_query' }
   | { type: 'market_list_item'; itemId: string; priceGold: number; quantity?: number }
   | { type: 'market_buy'; listingId: string }

@@ -6589,6 +6589,43 @@ button {
   border: 1px dashed rgba(148, 163, 184, 0.28);
 }
 
+.haul-pill-badge.is-tappable {
+  pointer-events: auto;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.haul-pill-badge.is-tappable:active {
+  transform: scale(0.95);
+}
+
+.haul-pill-badge.is-peek-active {
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.haul-slot.is-grouped {
+  width: 30px;
+  height: 26px;
+}
+
+.haul-slot-qty {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  font-family: var(--font-mono);
+  font-size: 0.48rem;
+  font-weight: 900;
+  line-height: 1;
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: rgba(10, 8, 6, 0.92);
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  pointer-events: none;
+}
+
 .haul-slot.is-bag-slot {
   background: rgba(245, 158, 11, 0.06);
   border-color: rgba(251, 191, 36, 0.34);
@@ -18290,6 +18327,233 @@ button {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
   margin-bottom: 6px;
+}
+
+.bag-inventory-tabs.is-2col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ==================== SCALABLE HORIZONTAL SKILL POUCH DOCK & DRAWER ==================== */
+.bag-pouch-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.bag-pouch-dock {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bag-pouch-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.bag-pouch-pill {
+  position: relative;
+  flex: 1 0 auto;
+  min-width: 96px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(191, 174, 146, 0.24);
+  background: linear-gradient(180deg, rgba(28, 23, 18, 0.92) 0%, rgba(16, 13, 10, 0.95) 100%);
+  color: #e2d8c3;
+  font-size: 0.65rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+}
+
+.bag-pouch-pill:active {
+  transform: scale(0.97);
+}
+
+.bag-pouch-pill.is-empty {
+  opacity: 0.72;
+}
+
+.bag-pouch-pill.is-full {
+  border-color: rgba(250, 204, 21, 0.56);
+}
+
+.bag-pouch-pill.is-open {
+  border-color: var(--pouch-accent, #facc15);
+  background: linear-gradient(180deg, rgba(58, 45, 22, 0.82) 0%, rgba(26, 20, 13, 0.96) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 8px rgba(0, 0, 0, 0.35);
+  opacity: 1;
+}
+
+.bag-pouch-pill.is-search-hit {
+  border-color: #4ade80;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.4);
+}
+
+.bag-pouch-pill-icons {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.bag-pouch-mini-icon {
+  width: 15px;
+  height: 15px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+.bag-pouch-mini-icon + .bag-pouch-mini-icon {
+  margin-left: -5px;
+}
+
+.bag-pouch-mini-icon.is-empty {
+  opacity: 0.55;
+  filter: grayscale(0.45);
+}
+
+.bag-pouch-pill-name {
+  color: var(--pouch-accent, #f8fafc);
+  letter-spacing: 0.01em;
+}
+
+.bag-pouch-pill-count {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-left: auto;
+  padding-left: 2px;
+}
+
+.bag-pouch-pill.is-full .bag-pouch-pill-count {
+  color: #fde047;
+}
+
+.bag-pouch-pill-chev {
+  font-size: 0.58rem;
+  color: rgba(214, 203, 181, 0.65);
+  line-height: 1;
+}
+
+.bag-pouch-pill-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.bag-pouch-pill-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--pouch-accent, #63d2ff);
+  transition: width 0.2s ease;
+}
+
+.bag-pouch-drawer {
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--pouch-accent, #63d2ff) 52%, rgba(255, 255, 255, 0.14));
+  background: linear-gradient(180deg, rgba(24, 20, 15, 0.94) 0%, rgba(14, 12, 9, 0.96) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bag-pouch-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bag-pouch-drawer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  min-width: 0;
+}
+
+.bag-pouch-drawer-cap {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #f8fafc;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.bag-pouch-drawer-next {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.bag-pouch-drawer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.bag-pouch-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(191, 174, 146, 0.25);
+  background: rgba(20, 17, 13, 0.8);
+  color: rgba(214, 203, 181, 0.75);
+  font-size: 0.65rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bag-pouch-empty-note {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  padding: 2px 1px;
+}
+
+.pouch-tile-grid {
+  margin: 0;
+}
+
+.pouch-item-tile {
+  background: radial-gradient(circle at 50% 35%, rgba(44, 36, 26, 0.92), rgba(16, 13, 10, 0.96));
+}
+
+.pouch-tt-meta {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: #fde68a;
+  margin-top: 3px;
 }
 
 .bag-inv-tab-btn {

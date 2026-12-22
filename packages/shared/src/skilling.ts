@@ -2179,6 +2179,7 @@ export const RESOURCE_POUCH_KINDS: readonly ResourcePouchKind[] = ['fish', 'ore'
 export interface ResourcePouchMeta {
   kind: ResourcePouchKind;
   name: string;
+  shortName: string;
   skillKey: 'fishing' | 'mining' | 'woodcutting';
   skillLabel: string;
   iconTemplateId: string;
@@ -2190,6 +2191,7 @@ export const RESOURCE_POUCH_META: Record<ResourcePouchKind, ResourcePouchMeta> =
   fish: {
     kind: 'fish',
     name: "Angler's Creel",
+    shortName: 'Creel',
     skillKey: 'fishing',
     skillLabel: 'Fishing',
     iconTemplateId: 'raw_perch',
@@ -2199,6 +2201,7 @@ export const RESOURCE_POUCH_META: Record<ResourcePouchKind, ResourcePouchMeta> =
   ore: {
     kind: 'ore',
     name: "Miner's Ore Sack",
+    shortName: 'Ore Sack',
     skillKey: 'mining',
     skillLabel: 'Mining',
     iconTemplateId: 'copper_ore',
@@ -2208,6 +2211,7 @@ export const RESOURCE_POUCH_META: Record<ResourcePouchKind, ResourcePouchMeta> =
   log: {
     kind: 'log',
     name: 'Timber Harness',
+    shortName: 'Timber',
     skillKey: 'woodcutting',
     skillLabel: 'Woodcutting',
     iconTemplateId: 'oak_log',

@@ -1708,6 +1708,18 @@ export class GameWorld {
       case 'pouch_deposit_bank':
         this.handlePouchDepositBank(sp, msg.pouch, nowMs);
         return;
+      case 'pouch_withdraw_item':
+        this.handlePouchWithdrawItem(sp, msg.pouch, msg.templateId, msg.quantity, nowMs);
+        return;
+      case 'pouch_sell_item':
+        this.handlePouchSellItem(sp, msg.pouch, msg.templateId, msg.quantity, nowMs);
+        return;
+      case 'pouch_pack_from_bag':
+        this.handlePouchPackFromBag(sp, msg.pouch, msg.itemId, nowMs);
+        return;
+      case 'pouch_deposit_item':
+        this.handlePouchDepositItem(sp, msg.pouch, msg.templateId, msg.quantity, nowMs);
+        return;
       case 'shared_bank_deposit':
         this.handleSharedBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
         return;
@@ -8952,6 +8964,191 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: `Deposited ${moved} raw item${moved === 1 ? '' : 's'} from ${meta.name} into Bank Vault!`,
+      tone: 'success'
+    });
+  }
+
+  private handlePouchWithdrawItem(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    templateId: string,
+    quantity: number | undefined,
+    nowMs: number
+  ): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    const have = bucket?.[templateId] ?? 0;
+    if (!bucket || have <= 0) {
+      sp.send({ type: 'toast', text: `None left in ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    const desired = quantity !== undefined ? Math.max(1, Math.min(have, Math.floor(quantity))) : 1;
+    let moved = 0;
+    while (moved < desired && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+      sp.state.inventory.push(createItemInstance(templateId, { id: generateId(), quantity: 1, rng: this.rng }));
+      moved += 1;
+    }
+    if (moved === 0) {
+      sp.send({ type: 'toast', text: `Backpack is full (${MAX_INVENTORY_SIZE}/${MAX_INVENTORY_SIZE})!`, tone: 'warning' });
+      return;
+    }
+    const left = have - moved;
+    if (left <= 0) delete bucket[templateId];
+    else bucket[templateId] = left;
+
+    const itemName = ITEM_TEMPLATES[templateId]?.name ?? templateId;
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Moved ${moved > 1 ? `${moved}× ` : ''}${itemName} to Backpack.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePouchSellItem(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    templateId: string,
+    quantity: number | undefined,
+    nowMs: number
+  ): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    const tpl = ITEM_TEMPLATES[templateId];
+    if (!meta || !tpl) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    const have = bucket?.[templateId] ?? 0;
+    if (!bucket || have <= 0) {
+      sp.send({ type: 'toast', text: `None left in ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    const sellQty = quantity !== undefined ? Math.max(1, Math.min(have, Math.floor(quantity))) : 1;
+    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
+    const unitValue = Math.max(1, Math.round(Math.max(1, tpl.sellValue) * diaryMult));
+    const totalGold = unitValue * sellQty;
+
+    const left = have - sellQty;
+    if (left <= 0) delete bucket[templateId];
+    else bucket[templateId] = left;
+
+    const soldCopy = createItemInstance(templateId, { id: generateId(), quantity: sellQty, rng: this.rng });
+    this.recordBuybackItem(sp, soldCopy, totalGold, nowMs);
+    sp.state.gold += totalGold;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Sold ${sellQty > 1 ? `${sellQty}× ` : ''}${tpl.name} from ${meta.shortName} for ${totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
+      tone: 'info'
+    });
+  }
+
+  private handlePouchPackFromBag(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    itemId: string | undefined,
+    nowMs: number
+  ): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const skillLvl = sp.state.skills?.[meta.skillKey]?.level ?? 1;
+    const { capacity } = getResourcePouchCapacity(skillLvl);
+    const used = getResourcePouchUsed(sp.state.resourcePouches, pouch);
+    if (used >= capacity) {
+      sp.send({ type: 'toast', text: `${meta.name} is already full (${used}/${capacity})!`, tone: 'warning' });
+      return;
+    }
+
+    let moved = 0;
+    let movedItemName = '';
+    if (itemId) {
+      const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
+      if (idx === -1) return;
+      const item = sp.state.inventory[idx];
+      if (item.locked) {
+        sp.send({ type: 'toast', text: `${item.name} is locked! Unlock it first.`, tone: 'warning' });
+        return;
+      }
+      if (getResourcePouchKindForTemplate(item.templateId) !== pouch) {
+        sp.send({ type: 'toast', text: `${item.name} does not fit in ${meta.name}.`, tone: 'warning' });
+        return;
+      }
+      const stored = addToResourcePouch(sp.state, item.templateId, item.quantity);
+      if (stored > 0) {
+        moved = stored;
+        movedItemName = item.name;
+        if (stored >= item.quantity) {
+          sp.state.inventory.splice(idx, 1);
+        } else {
+          item.quantity -= stored;
+        }
+      }
+    } else {
+      const remaining: ItemInstance[] = [];
+      for (const item of sp.state.inventory) {
+        if (!item.locked && getResourcePouchKindForTemplate(item.templateId) === pouch) {
+          const stored = addToResourcePouch(sp.state, item.templateId, item.quantity);
+          if (stored > 0) {
+            moved += stored;
+            if (!movedItemName) movedItemName = item.name;
+            if (stored >= item.quantity) {
+              continue;
+            }
+            item.quantity -= stored;
+          }
+        }
+        remaining.push(item);
+      }
+      sp.state.inventory = remaining;
+    }
+
+    if (moved === 0) {
+      sp.send({ type: 'toast', text: `No matching unlocked items in Backpack for ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: itemId
+        ? `Packed ${movedItemName} into ${meta.name}.`
+        : `Packed ${moved} item${moved === 1 ? '' : 's'} from Backpack into ${meta.name}!`,
+      tone: 'success'
+    });
+  }
+
+  private handlePouchDepositItem(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    templateId: string,
+    quantity: number | undefined,
+    nowMs: number
+  ): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    const have = bucket?.[templateId] ?? 0;
+    if (!bucket || have <= 0) {
+      sp.send({ type: 'toast', text: `None left in ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    const depositQty = quantity !== undefined ? Math.max(1, Math.min(have, Math.floor(quantity))) : have;
+    const bankItem = createItemInstance(templateId, { id: generateId(), quantity: depositQty, rng: this.rng });
+    if (!this.addItemToBank(sp.state, bankItem)) {
+      sp.send({ type: 'toast', text: 'Bank Vault is full!', tone: 'warning' });
+      return;
+    }
+    const left = have - depositQty;
+    if (left <= 0) delete bucket[templateId];
+    else bucket[templateId] = left;
+
+    const itemName = ITEM_TEMPLATES[templateId]?.name ?? templateId;
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${depositQty > 1 ? `${depositQty}× ` : ''}${itemName} from ${meta.shortName} into Bank Vault!`,
       tone: 'success'
     });
   }
@@ -18976,7 +19173,25 @@ export class GameWorld {
       )
       .join(',');
     const q = (s.questItems ?? []).map((qi) => `${qi.id}:${qi.quantity}`).join(',');
-    return `${inv}|${q}`;
+    const pouches = s.resourcePouches
+      ? RESOURCE_POUCH_KINDS.map((k) => {
+          const b = s.resourcePouches?.[k];
+          return b
+            ? `${k}:${Object.entries(b)
+                .filter(([, qty]) => qty > 0)
+                .sort(([a], [c]) => a.localeCompare(c))
+                .map(([id, qty]) => `${id}=${qty}`)
+                .join('.')}`
+            : '';
+        }).join(';')
+      : '';
+    const belt = s.toolBelt
+      ? Object.entries(s.toolBelt)
+          .map(([slot, it]) => (it ? `${slot}=${it.id}` : ''))
+          .sort()
+          .join(',')
+      : '';
+    return `${inv}|${q}|${pouches}|${belt}`;
   }
 
   private computeEquipSig(s: PlayerState): string {

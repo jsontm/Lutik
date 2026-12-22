@@ -191,4 +191,34 @@ describe('SkillingHaulTracker — Filling Slots, Pouch->Bag Handoff & Crafted Sh
     expect(view.pageLabel).toBe('P2/2');
     expect(view.slots.length).toBe(4); // Remaining 4 slots on Page 2!
   });
+
+  it('computes grouped pouchSummary and toggles interactive Creel Peek during Bag overflow', () => {
+    const player = createNewPlayer('Pooh', 'knight', { startOnTutorial: true, skipTutorial: true });
+    player.resourcePouches = {
+      fish: {
+        raw_perch: 4,
+        raw_trout: 3,
+        raw_golden_carp: 1
+      }
+    };
+
+    const tracker = new SkillingHaulTracker();
+    tracker.beginSession('fishing', 'gather', player);
+    const initial = tracker.buildView();
+    expect(initial?.kind).toBe('pouch_slots');
+    if (initial?.kind !== 'pouch_slots') return;
+    expect(initial.stage).toBe('bag_overflow');
+    expect(initial.peekingPouch).toBe(false);
+    expect(initial.pouchSummary.map((e) => `${e.templateId}:${e.quantity}`)).toEqual([
+      'raw_golden_carp:1',
+      'raw_perch:4',
+      'raw_trout:3'
+    ]);
+
+    const peekOn = tracker.togglePouchPeek();
+    expect(peekOn?.kind === 'pouch_slots' && peekOn.peekingPouch).toBe(true);
+
+    const peekOff = tracker.setPouchPeek(false);
+    expect(peekOff?.kind === 'pouch_slots' && peekOff.peekingPouch).toBe(false);
+  });
 });

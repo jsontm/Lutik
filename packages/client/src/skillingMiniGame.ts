@@ -161,6 +161,25 @@ export class SkillingMiniGameController {
       ev.stopPropagation();
       this.dismissHaulTray();
     });
+
+    this.haulBadges?.addEventListener('pointerdown', (ev) => {
+      const target = ev.target as HTMLElement | null;
+      const toggleBtn = target?.closest<HTMLElement>('[data-haul-toggle-pouch]');
+      if (toggleBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const nextView = this.haulTracker.togglePouchPeek();
+        if (nextView) this.renderHaulTray(nextView);
+        return;
+      }
+      const bagBtn = target?.closest<HTMLElement>('[data-haul-show-bag]');
+      if (bagBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const nextView = this.haulTracker.setPouchPeek(false);
+        if (nextView) this.renderHaulTray(nextView);
+      }
+    });
   }
 
   private clearHaulTimers(): void {
@@ -267,21 +286,22 @@ export class SkillingMiniGameController {
       this.haulRoot.classList.toggle('is-bag-overflow', isOverflow);
       this.haulRoot.classList.toggle('is-bag-full', view.bagFull);
 
-      // Header left badges: either "Creel 5/8" + Mastery OR "Creel 8/8 ✓ ▸ Bag 29/32"
+      // Header left badges: tappable Creel/Pouch pill (and Bag pill during overflow) so players can peek at pouch species live!
       const skillBadgeClass = view.skill === 'fishing' ? '' : ` is-skill-${view.skill}`;
       if (isOverflow) {
         const bagLabel = view.bagFull ? `Bag FULL ${view.bagUsed}/${view.bagMax}` : `Bag ${view.bagUsed}/${view.bagMax}`;
         this.haulBadges.innerHTML =
-          `<span class="haul-pill-badge is-pouch-full">${view.pouchShortName} ${view.pouchUsed}/${view.pouchCap} ✓</span>` +
+          `<button type="button" class="haul-pill-badge is-pouch-full is-tappable${view.peekingPouch ? ' is-peek-active' : ''}" data-haul-toggle-pouch="1" title="Tap to view items inside ${view.pouchShortName}">${view.pouchShortName} ${view.pouchUsed}/${view.pouchCap} ✓ ${view.peekingPouch ? '▴' : '▾'}</button>` +
           `<span class="haul-handoff-arrow">▸</span>` +
-          `<span class="haul-pill-badge ${view.bagFull ? 'is-bag-full' : 'is-bag-active'}">${bagLabel}</span>`;
+          `<button type="button" class="haul-pill-badge ${view.bagFull ? 'is-bag-full' : 'is-bag-active'} is-tappable${!view.peekingPouch ? ' is-peek-active' : ''}" data-haul-show-bag="1">${bagLabel}</button>`;
       } else {
         const pouchLabel = view.pouchFull
           ? `${view.pouchShortName} FULL ${view.pouchUsed}/${view.pouchCap} ✓`
           : `${view.pouchShortName} ${view.pouchUsed}/${view.pouchCap}`;
-        const pageTag = view.pageLabel ? `<span class="haul-page-tag">${view.pageLabel}</span>` : '';
+        const pageTag = !view.peekingPouch && view.pageLabel ? `<span class="haul-page-tag">${view.pageLabel}</span>` : '';
+        const peekChev = view.pouchUsed > 0 ? (view.peekingPouch ? ' ▴' : ' ▾') : '';
         this.haulBadges.innerHTML =
-          `<span class="haul-pill-badge${view.pouchFull ? ' is-pouch-full' : skillBadgeClass}">${pouchLabel}</span>${pageTag}${masteryChipHtml}`;
+          `<button type="button" class="haul-pill-badge${view.pouchFull ? ' is-pouch-full' : skillBadgeClass} is-tappable${view.peekingPouch ? ' is-peek-active' : ''}" data-haul-toggle-pouch="1" title="Tap to view grouped items in ${view.pouchShortName}">${pouchLabel}${peekChev}</button>${pageTag}${masteryChipHtml}`;
       }
 
       // Header right meta: compact Bag fill bar, or live mastery chip + XP during overflow
@@ -293,22 +313,38 @@ export class SkillingMiniGameController {
           `<span class="haul-bag-mini ${bagToneClass}">Bag ${view.bagUsed}/${view.bagMax}<span class="haul-bag-bar"><span class="haul-bag-bar-fill" style="width:${bagPct}%"></span></span></span>`;
       }
 
-      // Slot-by-slot filling track!
+      // Bottom track: either Grouped Species Pouch Peek OR Slot-by-slot live filling track!
       const parts: string[] = [];
-      if (isOverflow && view.earlierBagCount > 0) {
-        parts.push(`<span class="haul-earlier-chip">+${view.earlierBagCount}</span>`);
-      }
-      for (const cell of view.slots) {
-        const bagCls = isOverflow ? ' is-bag-slot' : '';
-        if (cell.item) {
-          const src = getItemSpriteDataUrl(cell.item.templateId);
-          const rarCls = cell.item.rarity !== 'common' ? ` rarity-${cell.item.rarity}` : '';
-          const newCls = cell.isNew ? ' is-new' : '';
+      if (view.peekingPouch && view.pouchSummary.length > 0) {
+        const visibleSpecies = view.pouchSummary.slice(0, 7);
+        const hiddenSpeciesCount = Math.max(0, view.pouchSummary.length - visibleSpecies.length);
+        for (const entry of visibleSpecies) {
+          const src = getItemSpriteDataUrl(entry.templateId);
+          const rarCls = entry.rarity !== 'common' ? ` rarity-${entry.rarity}` : '';
+          const newCls = entry.isNew ? ' is-new' : '';
           parts.push(
-            `<span class="haul-slot is-filled${bagCls}${rarCls}${newCls}" title="${cell.item.name}"><img src="${src}" alt="${cell.item.name}" draggable="false" /></span>`
+            `<span class="haul-slot is-filled is-grouped${rarCls}${newCls}" title="${entry.name} ×${entry.quantity}"><img src="${src}" alt="${entry.name}" draggable="false" /><span class="haul-slot-qty">×${entry.quantity}</span></span>`
           );
-        } else {
-          parts.push(`<span class="haul-slot${bagCls}"></span>`);
+        }
+        if (hiddenSpeciesCount > 0) {
+          parts.push(`<span class="haul-earlier-chip">+${hiddenSpeciesCount}</span>`);
+        }
+      } else {
+        if (isOverflow && view.earlierBagCount > 0) {
+          parts.push(`<span class="haul-earlier-chip">+${view.earlierBagCount}</span>`);
+        }
+        for (const cell of view.slots) {
+          const bagCls = isOverflow ? ' is-bag-slot' : '';
+          if (cell.item) {
+            const src = getItemSpriteDataUrl(cell.item.templateId);
+            const rarCls = cell.item.rarity !== 'common' ? ` rarity-${cell.item.rarity}` : '';
+            const newCls = cell.isNew ? ' is-new' : '';
+            parts.push(
+              `<span class="haul-slot is-filled${bagCls}${rarCls}${newCls}" title="${cell.item.name}"><img src="${src}" alt="${cell.item.name}" draggable="false" /></span>`
+            );
+          } else {
+            parts.push(`<span class="haul-slot${bagCls}"></span>`);
+          }
         }
       }
       this.haulTrack.innerHTML = parts.join('');

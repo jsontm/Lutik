@@ -41,6 +41,14 @@ export interface HaulSlotCell {
   isNew: boolean;
 }
 
+export interface HaulGroupedEntry {
+  templateId: string;
+  name: string;
+  rarity: Rarity;
+  quantity: number;
+  isNew: boolean;
+}
+
 export interface SkillingHaulPouchView {
   kind: 'pouch_slots';
   skill: 'fishing' | 'woodcutting' | 'mining';
@@ -51,6 +59,10 @@ export interface SkillingHaulPouchView {
   pouchFull: boolean;
   /** 'pouch' while filling pouch (or celebrating final pouch slot); 'bag_overflow' once overflowing into Backpack */
   stage: 'pouch' | 'bag_overflow';
+  /** True when player tapped the pouch badge to inspect grouped species inside the pouch */
+  peekingPouch: boolean;
+  /** Grouped species summary currently inside the pouch (sorted by rarity & quantity) */
+  pouchSummary: HaulGroupedEntry[];
   /** Celebratory state on the exact catch/chop/mine that finishes the pouch before bag overflow starts */
   justFilledPouch: boolean;
   pageLabel: string | null;
@@ -143,10 +155,21 @@ export class SkillingHaulTracker {
   private sessionXp = 0;
   private lastSummary: string | null = null;
   private justFilledPouch = false;
+  private peekingPouch = false;
   private masteryBadge: HaulMasteryBadge | null = null;
 
   public get activeSkill(): SkillingHaulSkill | null {
     return this.skill;
+  }
+
+  public togglePouchPeek(): SkillingHaulView | null {
+    this.peekingPouch = !this.peekingPouch;
+    return this.buildView();
+  }
+
+  public setPouchPeek(on: boolean): SkillingHaulView | null {
+    this.peekingPouch = on;
+    return this.buildView();
   }
 
   public clear(): void {
@@ -160,6 +183,7 @@ export class SkillingHaulTracker {
     this.sessionXp = 0;
     this.lastSummary = null;
     this.justFilledPouch = false;
+    this.peekingPouch = false;
     this.latestSeq = 0;
     this.masteryBadge = null;
   }
@@ -190,6 +214,7 @@ export class SkillingHaulTracker {
       this.sessionXp = 0;
       this.lastSummary = null;
       this.justFilledPouch = false;
+      this.peekingPouch = false;
       this.latestSeq = 0;
       this.masteryBadge = null;
       if (player && this.pouchKind) {
@@ -377,6 +402,28 @@ export class SkillingHaulTracker {
         }
       }
 
+      const rarityRank: Record<Rarity, number> = { common: 1, uncommon: 2, rare: 3, epic: 4, mythic: 5 };
+      const summaryMap = new Map<string, HaulGroupedEntry>();
+      for (const item of this.pouchSlots) {
+        const existing = summaryMap.get(item.templateId);
+        const isFresh = item.seq > 0 && item.seq === this.latestSeq;
+        if (existing) {
+          existing.quantity += 1;
+          if (isFresh) existing.isNew = true;
+        } else {
+          summaryMap.set(item.templateId, {
+            templateId: item.templateId,
+            name: item.name,
+            rarity: item.rarity,
+            quantity: 1,
+            isNew: isFresh
+          });
+        }
+      }
+      const pouchSummary = Array.from(summaryMap.values()).sort(
+        (a, b) => (rarityRank[b.rarity] ?? 0) - (rarityRank[a.rarity] ?? 0) || b.quantity - a.quantity || a.name.localeCompare(b.name)
+      );
+
       return {
         kind: 'pouch_slots',
         skill: this.skill as 'fishing' | 'woodcutting' | 'mining',
@@ -386,6 +433,8 @@ export class SkillingHaulTracker {
         pouchCap: this.pouchCap,
         pouchFull,
         stage,
+        peekingPouch: this.peekingPouch && pouchSummary.length > 0,
+        pouchSummary,
         justFilledPouch: this.justFilledPouch,
         pageLabel,
         earlierBagCount,

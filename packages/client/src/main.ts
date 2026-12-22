@@ -7401,6 +7401,7 @@ function refreshOpenModalIfChanged(): void {
     has('trade')
   ) {
     parts.push('inv:' + sigItems(selfPlayer.inventory));
+    parts.push('rp:' + JSON.stringify(selfPlayer.resourcePouches ?? {}));
   }
   if (has('character') || has('inventory') || has('forge') || has('merchant') || has('skilling_vendor') || has('market')) {
     const eq = selfPlayer.equipment;
@@ -7410,6 +7411,7 @@ function refreshOpenModalIfChanged(): void {
           .map((it) => (it ? `${it.id}:${it.upgradeLevel}` : ''))
           .join(',')
     );
+    parts.push('tb:' + JSON.stringify(selfPlayer.toolBelt ?? {}));
     parts.push('qc:' + JSON.stringify(selfPlayer.quickConsumables ?? {}));
     parts.push(
       'ld:' +
