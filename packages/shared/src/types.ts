@@ -1794,6 +1794,12 @@ export interface DialogueReplyOption {
   npcReaction: string;
   /** Optional follow-up beat from the NPC after reacting */
   npcFollowUp?: string;
+  /** Optional NpcDialogueChoice.id to seamlessly chain into (skips menu jump when player already has a quest for a new NPC) */
+  followUpChoiceId?: string;
+  /** Optional visual highlight for quest-linked replies inside a first-meeting intro */
+  tone?: 'quest' | 'turnin';
+  /** Optional concise tag shown next to a quest-linked reply (e.g. "Main Story", "Quest") */
+  badge?: string;
 }
 
 export interface DialogueBeat {
@@ -1812,6 +1818,8 @@ export interface NpcDialogueChoice {
   tone?: 'primary' | 'quest' | 'turnin' | 'secondary';
   disabled?: boolean;
   hint?: string;
+  /** Optional badge shown in the top bar while this choice's conversation plays */
+  badge?: string;
   /** Optional multi-beat back-and-forth story conversation played before committing the choice */
   conversation?: DialogueBeat[];
 }

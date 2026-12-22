@@ -255,7 +255,13 @@ function openNpcServiceModal(npc: NpcState): void {
   else if (npc.role === 'pet_keeper') openGameModal('pets', true);
   else if (npc.role === 'librarian') openGameModal('codex', true);
   else if (npc.role === 'slayer_master') openGameModal('slayer', true);
-  else if (npc.role === 'job_instructor') {
+  else if (npc.role === 'apothecary') {
+    herbloreCauldronName = `${npc.name}'s Alchemy Cauldron`;
+    openGameModal('herblore', true);
+  } else if (npc.role === 'explorer') {
+    runecraftingAltarName = `${npc.name}'s Runic Altar`;
+    openGameModal('runecrafting', true);
+  } else if (npc.role === 'job_instructor') {
     activeJobInstructor = npc;
     openGameModal('jobs', true);
   } else if (npc.role === 'stylist') {
@@ -4416,8 +4422,13 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'npc_open':
       if (msg.firstMeetingDialogue && selfPlayer) {
+        if (rpgDialogueBar.isOpenForNpc(msg.npc.id)) break;
         activeDialogue = msg.firstMeetingDialogue;
         pendingFirstMeetingServiceNpc = msg.npc;
+        cancelAutoApproach(true);
+        joystick.releaseStick();
+        releaseAllAttackInputs(true);
+        audio.setFloatingActive(false);
         if (openWindows.size > 0) closeGameModal();
         rpgDialogueBar.open(msg.firstMeetingDialogue, selfPlayer);
         renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
@@ -4427,9 +4438,14 @@ network.subscribe((msg: ServerMessage) => {
       break;
 
     case 'npc_dialogue':
+      if (rpgDialogueBar.isOpenForNpc(msg.payload.npc.id)) break;
       activeDialogue = msg.payload;
       pendingFirstMeetingServiceNpc = null;
       if (selfPlayer) {
+        cancelAutoApproach(true);
+        joystick.releaseStick();
+        releaseAllAttackInputs(true);
+        audio.setFloatingActive(false);
         if (openWindows.size > 0) closeGameModal();
         rpgDialogueBar.open(msg.payload, selfPlayer);
         renderer.setActiveDialogueSpeaker(rpgDialogueBar.getActiveWorldSpeaker());
@@ -5666,7 +5682,7 @@ window.addEventListener('resize', () => {
 window.screen?.orientation?.addEventListener?.('change', handleOrientationChange);
 
 function hasBlockingModal(): boolean {
-  return openWindows.has('dialogue') || openWindows.has('quest_complete');
+  return rpgDialogueBar.isOpen() || openWindows.has('dialogue') || openWindows.has('quest_complete');
 }
 
 function syncActiveSurfaceVisuals(): void {

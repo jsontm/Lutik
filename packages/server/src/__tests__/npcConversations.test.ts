@@ -181,4 +181,59 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
       }
     }
   });
+
+  it('weaves active ready quest steps directly into first-meeting intro replies and prevents duplicate healer popups', async () => {
+    const hero = createNewPlayer('Pooh', 'knight', { startOnTutorial: true, skipTutorial: true });
+    hero.metNpcIds = [];
+    hero.quests = {
+      quest_msq_02_tools_of_trade: { status: 'in_progress', stage: 0, counters: {} }
+    };
+
+    // First time meeting Old Barnaby while on Ch. 2 "Tools of the Trade" (stage 0: meet_barnaby)
+    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
+    const dlg = buildNpcDialogue(hero, barnaby);
+    expect(dlg).not.toBeNull();
+    expect(dlg!.isFirstMeeting).toBe(true);
+    const introReplies = dlg!.introBeats?.[0]?.replies ?? [];
+    expect(introReplies.length).toBeGreaterThanOrEqual(2);
+
+    // First reply is the chained Main Story quest reply pointing directly to the matching choice!
+    const chained = introReplies[0];
+    expect(chained.tone).toBe('turnin');
+    expect(chained.badge).toBe('Main Story');
+    expect(chained.followUpChoiceId).toBe('adv_quest_msq_02_tools_of_trade_meet_barnaby');
+    const targetChoice = dlg!.choices.find((c) => c.id === chained.followUpChoiceId);
+    expect(targetChoice?.action).toBe('advance_quest');
+    expect(targetChoice?.badge).toContain('Tools of the Realm');
+    expect(targetChoice?.conversation?.length).toBeGreaterThanOrEqual(2);
+
+    // Casual first-meeting intro reply still remains available below the quest reply
+    expect(introReplies.some((r) => !r.followUpChoiceId && r.playerLine.length > 0)).toBe(true);
+
+    // Healer first-meeting (Sister Elara) without quests does NOT autoOpenService again after healing
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store);
+    const msgs: ServerMessage[] = [];
+    const traveler = await world.addPlayer('HealerGuest', 'ranger', (m) => msgs.push(m), {
+      startOnTutorial: true,
+      skipTutorial: true
+    });
+    traveler.metNpcIds = [];
+    traveler.quests = {
+      quest_msq_01_valenhold_call: { status: 'in_progress', stage: 0, counters: {} }
+    };
+    const elara = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_healer')!;
+    traveler.x = elara.x;
+    traveler.y = elara.y + 1;
+    msgs.length = 0;
+
+    world.handleMessage(traveler.id, { type: 'interact_npc', npcId: elara.id }, 2000);
+    const healerDlg = msgs.find((m) => m.type === 'npc_dialogue');
+    expect(healerDlg && healerDlg.type === 'npc_dialogue').toBe(true);
+    if (healerDlg && healerDlg.type === 'npc_dialogue') {
+      expect(healerDlg.payload.isFirstMeeting).toBe(true);
+      expect(healerDlg.payload.autoOpenService).toBe(false);
+      expect(healerDlg.payload.choices.every((c) => c.action === 'close')).toBe(true);
+    }
+  });
 });

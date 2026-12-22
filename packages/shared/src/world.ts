@@ -9397,16 +9397,32 @@ export class GameWorld {
       });
       sp.send({ type: 'toast', text: `${npc.name}: Your HP & MP are fully restored!`, tone: 'success' });
       if (firstMeetingDialogue) {
-        sp.send({ type: 'npc_dialogue', payload: firstMeetingDialogue });
+        // Already healed above — close cleanly after intro without re-triggering open_service (duplicate heal/toast)!
+        sp.send({
+          type: 'npc_dialogue',
+          payload: {
+            ...firstMeetingDialogue,
+            autoOpenService: false,
+            choices: [{ id: 'close', label: 'Thank you!', action: 'close', tone: 'primary' }]
+          }
+        });
       }
       return;
     }
     if (npc.role === 'apothecary') {
-      sp.send({ type: 'herblore_open', cauldronName: `${npc.name}'s Alchemy Cauldron` });
+      if (firstMeetingDialogue) {
+        sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
+      } else {
+        sp.send({ type: 'herblore_open', cauldronName: `${npc.name}'s Alchemy Cauldron` });
+      }
       return;
     }
     if (npc.role === 'explorer') {
-      sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Runic Altar` });
+      if (firstMeetingDialogue) {
+        sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
+      } else {
+        sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Runic Altar` });
+      }
       return;
     }
     if (npc.role === 'exchange_clerk') {
