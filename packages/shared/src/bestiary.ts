@@ -1,7 +1,22 @@
+import { computePlayerStats } from './combat.js';
 import { ITEM_TEMPLATES } from './items.js';
 import { MONSTER_TEMPLATES, type MonsterTemplate } from './monsters.js';
-import type { PlayerState, Rarity } from './types.js';
+import type { ClassId, PlayerState, Rarity, SubClassId } from './types.js';
 import { WORLD_BOSS_BY_TEMPLATE } from './worldBoss.js';
+
+export const BESTIARY_MAX_KILLS = 100;
+
+export const BESTIARY_INTEL_THRESHOLDS = {
+  identity: 1,
+  powerLevel: 5,
+  vitals: 10,
+  weaknesses: 20,
+  dropsStart: 25,
+  behavior: 50,
+  ratesStart: 50,
+  dropsFull: 65,
+  complete: BESTIARY_MAX_KILLS
+} as const;
 
 export interface BestiaryMilestone {
   tier: number;
@@ -14,8 +29,455 @@ export interface BestiaryMilestone {
 export const BESTIARY_MILESTONES: BestiaryMilestone[] = [
   { tier: 1, kills: 10, label: 'Tracker', bonusGoldPct: 0.03, bonusDropPct: 0 },
   { tier: 2, kills: 25, label: 'Hunter', bonusGoldPct: 0.05, bonusDropPct: 0.05 },
-  { tier: 3, kills: 50, label: 'Master', bonusGoldPct: 0.08, bonusDropPct: 0.1 }
+  { tier: 3, kills: 50, label: 'Slayer', bonusGoldPct: 0.08, bonusDropPct: 0.1 },
+  { tier: 4, kills: 100, label: 'Master', bonusGoldPct: 0.1, bonusDropPct: 0.12 }
 ];
+
+export type CombatAffinityTag =
+  | 'fire'
+  | 'frost'
+  | 'radiant'
+  | 'poison'
+  | 'bleed'
+  | 'piercing'
+  | 'magic'
+  | 'heavy';
+
+export interface CombatAffinityMeta {
+  id: CombatAffinityTag;
+  label: string;
+  shortLabel: string;
+  color: string;
+  bg: string;
+}
+
+export const COMBAT_AFFINITY_META: Record<CombatAffinityTag, CombatAffinityMeta> = {
+  fire: {
+    id: 'fire',
+    label: 'Fire',
+    shortLabel: 'Fire',
+    color: '#fb923c',
+    bg: 'rgba(251, 146, 60, 0.16)'
+  },
+  frost: {
+    id: 'frost',
+    label: 'Frost',
+    shortLabel: 'Frost',
+    color: '#38bdf8',
+    bg: 'rgba(56, 189, 248, 0.16)'
+  },
+  radiant: {
+    id: 'radiant',
+    label: 'Radiant',
+    shortLabel: 'Radiant',
+    color: '#fde047',
+    bg: 'rgba(253, 224, 71, 0.16)'
+  },
+  poison: {
+    id: 'poison',
+    label: 'Venom',
+    shortLabel: 'Venom',
+    color: '#4ade80',
+    bg: 'rgba(74, 222, 128, 0.16)'
+  },
+  bleed: {
+    id: 'bleed',
+    label: 'Slash / Bleed',
+    shortLabel: 'Bleed',
+    color: '#f87171',
+    bg: 'rgba(248, 113, 113, 0.16)'
+  },
+  piercing: {
+    id: 'piercing',
+    label: 'Piercing',
+    shortLabel: 'Pierce',
+    color: '#e2e8f0',
+    bg: 'rgba(226, 232, 240, 0.14)'
+  },
+  magic: {
+    id: 'magic',
+    label: 'Arcane',
+    shortLabel: 'Arcane',
+    color: '#c084fc',
+    bg: 'rgba(192, 132, 252, 0.16)'
+  },
+  heavy: {
+    id: 'heavy',
+    label: 'Heavy Melee',
+    shortLabel: 'Heavy',
+    color: '#f59e0b',
+    bg: 'rgba(245, 158, 11, 0.16)'
+  }
+};
+
+export interface MonsterWeaknessProfile {
+  weaknesses: CombatAffinityTag[];
+  resistances: CombatAffinityTag[];
+  tacticTip: string;
+}
+
+export const MONSTER_WEAKNESS_PROFILES: Record<string, MonsterWeaknessProfile> = {
+  emerald_slime: {
+    weaknesses: ['fire', 'bleed'],
+    resistances: ['poison'],
+    tacticTip: 'Gelatinous core burns and splits cleanly; shrugs off toxins.'
+  },
+  wild_boar: {
+    weaknesses: ['piercing', 'bleed'],
+    resistances: ['heavy'],
+    tacticTip: 'Sidestep its telegraphed tusk lane, then punish its flank.'
+  },
+  briar_spider: {
+    weaknesses: ['fire', 'piercing'],
+    resistances: ['poison'],
+    tacticTip: 'Fire scorches silk armor quickly; strafe perpendicular to web shots.'
+  },
+  timber_wolf: {
+    weaknesses: ['fire', 'heavy'],
+    resistances: ['frost'],
+    tacticTip: 'Heavy melee hits break its lunge rhythm and push it back.'
+  },
+  moss_troll: {
+    weaknesses: ['fire', 'bleed'],
+    resistances: ['poison'],
+    tacticTip: 'Ignite its mossy hide to outpace its heavy club blows.'
+  },
+  goblin_cutthroat: {
+    weaknesses: ['heavy', 'frost'],
+    resistances: [],
+    tacticTip: 'Chill slows its cleaver rush; heavy strikes stagger it easily.'
+  },
+  goblin_scout: {
+    weaknesses: ['frost', 'heavy'],
+    resistances: ['piercing'],
+    tacticTip: 'Pin it down with frost or gap-closers before it kites away.'
+  },
+  treasure_goblin: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: [],
+    tacticTip: 'Chill or snare immediately so it cannot flee with its gold sack.'
+  },
+  meadow_skeleton: {
+    weaknesses: ['radiant', 'heavy'],
+    resistances: ['poison', 'bleed'],
+    tacticTip: 'Blunt force shatters bone; holy magic tears through undead.'
+  },
+  crypt_skeleton: {
+    weaknesses: ['radiant', 'heavy'],
+    resistances: ['poison', 'bleed'],
+    tacticTip: 'Undead bones resist bleed & venom — bring heavy blows or radiant light.'
+  },
+  bone_archer: {
+    weaknesses: ['radiant', 'heavy'],
+    resistances: ['poison', 'bleed'],
+    tacticTip: 'Close the gap between arrow volleys to shatter its brittle frame.'
+  },
+  orc_marauder: {
+    weaknesses: ['magic', 'poison'],
+    resistances: ['heavy'],
+    tacticTip: 'Arcane blasts bypass its thick war-plate; kite around its heavy cleave.'
+  },
+  ember_imp: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Frost extinguishes its cinder core; dodge straight past its fireballs.'
+  },
+  dread_knight: {
+    weaknesses: ['radiant', 'magic'],
+    resistances: ['bleed', 'poison'],
+    tacticTip: 'Cursed armor deflects blades — break it with arcane or radiant strikes.'
+  },
+  iron_golem: {
+    weaknesses: ['magic', 'frost'],
+    resistances: ['piercing', 'bleed'],
+    tacticTip: 'Arcane damage pierces iron plating; retreat from its seismic slam ring.'
+  },
+  dune_scorpion: {
+    weaknesses: ['frost', 'heavy'],
+    resistances: ['poison'],
+    tacticTip: 'Crack its desert carapace with heavy hits or chill its fast lunges.'
+  },
+  desert_raider: {
+    weaknesses: ['frost', 'bleed'],
+    resistances: ['fire'],
+    tacticTip: 'Chill disrupts its scimitar pressure and opens wide punish windows.'
+  },
+  sand_djinn: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire'],
+    tacticTip: 'Counter its solar mirage bolts with frost and disciplined sidesteps.'
+  },
+  mirage_stalker: {
+    weaknesses: ['radiant', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Track its desert ambush lane and punish immediately after a pounce.'
+  },
+  frost_yeti: {
+    weaknesses: ['fire', 'bleed'],
+    resistances: ['frost'],
+    tacticTip: 'Fire melts its glacial fur; dash clear when it winds up Avalanche Slam.'
+  },
+  frost_berserker: {
+    weaknesses: ['fire', 'piercing'],
+    resistances: ['frost'],
+    tacticTip: 'Keep range or punish with fire during its post-swing recovery.'
+  },
+  glacier_wyrm: {
+    weaknesses: ['fire', 'piercing'],
+    resistances: ['frost'],
+    tacticTip: 'Strafe wide of its frostbreath cone and melt its scales with fire.'
+  },
+  rime_knight: {
+    weaknesses: ['fire', 'magic'],
+    resistances: ['frost'],
+    tacticTip: 'Fire and arcane shred frostplate faster than physical brawling.'
+  },
+  caldera_magma_hound: {
+    weaknesses: ['frost', 'piercing'],
+    resistances: ['fire'],
+    tacticTip: 'Quench its molten hide with frost and dodge out of its magma slam.'
+  },
+  caldera_ash_sentinel: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'bleed'],
+    tacticTip: 'Arcane and frost crack volcanic obsidian armor cleanly.'
+  },
+  caldera_pyro_acolyte: {
+    weaknesses: ['frost', 'heavy'],
+    resistances: ['fire'],
+    tacticTip: 'Close distance between cinder volleys and stagger with heavy strikes.'
+  },
+  caldera_infernal_behemoth: {
+    weaknesses: ['frost', 'radiant'],
+    resistances: ['fire'],
+    tacticTip: 'Save interrupts for its channeled quake and stack Frost combos.'
+  },
+  crypt_warden_boss: {
+    weaknesses: ['radiant', 'fire'],
+    resistances: ['poison', 'bleed'],
+    tacticTip: 'Interrupt its Dread Orb channels for a +25% vulnerability window.'
+  },
+  abyssal_archlich_boss: {
+    weaknesses: ['radiant', 'fire'],
+    resistances: ['frost', 'poison'],
+    tacticTip: 'Fire & Radiant melt its phylactery ward; dodge its radial frost rings.'
+  },
+  pharaoh_archon_boss: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'poison'],
+    tacticTip: 'Break its Phase 2 Ward quickly and sidestep Solar Lance fans.'
+  },
+  glacier_sovereign_boss: {
+    weaknesses: ['fire', 'radiant'],
+    resistances: ['frost'],
+    tacticTip: 'Stack Fire bursts to trigger Thermal Shatter and clear Phase 2 adds.'
+  },
+  obsidian_overlord_boss: {
+    weaknesses: ['frost', 'radiant'],
+    resistances: ['fire'],
+    tacticTip: 'Interrupt volcanic channels and focus Frost damage through its ward.'
+  },
+  wb_blightwood_elder: {
+    weaknesses: ['fire', 'bleed'],
+    resistances: ['poison'],
+    tacticTip: 'Coordinate party interrupts on Blight Slam and ignite its bark.'
+  },
+  wb_ember_titan: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire'],
+    tacticTip: 'Frost chills its magma core; weave through its radial ring volleys.'
+  },
+  wb_dune_colossus: {
+    weaknesses: ['frost', 'magic'],
+    resistances: ['fire', 'piercing'],
+    tacticTip: 'Arcane & Frost crack sandstone armor; scatter during Sandstorm Slam.'
+  },
+  wb_glacier_leviathan: {
+    weaknesses: ['fire', 'radiant'],
+    resistances: ['frost'],
+    tacticTip: 'Bring Fire bursts to shatter Aurora Frost armor and interrupt Glacial Nova.'
+  },
+  wb_caldera_wyrm: {
+    weaknesses: ['frost', 'radiant'],
+    resistances: ['fire'],
+    tacticTip: 'Interrupt Molten Cataclysm, break its Phase 2 Ward, and hammer with Frost.'
+  }
+};
+
+export function getMonsterWeaknessProfile(templateId: string): MonsterWeaknessProfile {
+  const explicit = MONSTER_WEAKNESS_PROFILES[templateId];
+  if (explicit) return explicit;
+  const tpl = MONSTER_TEMPLATES[templateId];
+  if (!tpl) {
+    return {
+      weaknesses: ['heavy'],
+      resistances: [],
+      tacticTip: 'Watch its attack windup and counter during recovery frames.'
+    };
+  }
+  const tags = tpl.zoneTags.join(' ').toLowerCase();
+  if (tags.includes('frost') || tags.includes('glacier')) {
+    return {
+      weaknesses: ['fire'],
+      resistances: ['frost'],
+      tacticTip: 'Fire burns cleanly through frost-hardened hides.'
+    };
+  }
+  if (tags.includes('caldera') || tags.includes('ashen')) {
+    return {
+      weaknesses: ['frost'],
+      resistances: ['fire'],
+      tacticTip: 'Frost cools molten armor and exposes clean punish windows.'
+    };
+  }
+  if (tags.includes('catacombs') || tags.includes('ruins')) {
+    return {
+      weaknesses: ['radiant', 'heavy'],
+      resistances: ['poison'],
+      tacticTip: 'Radiant strikes and heavy melee overwhelm undead foes.'
+    };
+  }
+  return {
+    weaknesses: ['fire', 'piercing'],
+    resistances: [],
+    tacticTip: 'Read its telegraphed stance and counter right after it swings.'
+  };
+}
+
+export function getAttackAffinityTags(params: {
+  classId: ClassId;
+  subClassId?: SubClassId | null;
+  actionKey: string;
+  isFallbackRanged?: boolean;
+  isUnarmed?: boolean;
+}): CombatAffinityTag[] {
+  const { classId, subClassId, actionKey, isFallbackRanged, isUnarmed } = params;
+  const tags = new Set<CombatAffinityTag>();
+  const key = actionKey.toLowerCase();
+
+  if (key.includes('fire') || key.includes('pyro') || key.includes('cinder') || key.includes('inferno') || key.includes('starfall')) {
+    tags.add('fire');
+  }
+  if (key.includes('frost') || key.includes('cryo') || key.includes('glacial') || key.includes('shatter') || key.includes('snare')) {
+    tags.add('frost');
+  }
+  if (key.includes('holy') || key.includes('radiant') || key.includes('paladin') || key.includes('aegis') || key.includes('smite')) {
+    tags.add('radiant');
+  }
+  if (key.includes('venom') || key.includes('poison') || key.includes('warden') || key === 'ranger_volley') {
+    tags.add('poison');
+  }
+  if (key.includes('bleed') || key.includes('rend') || key.includes('whirlwind') || key.includes('cleave') || key.includes('berserker')) {
+    tags.add('bleed');
+  }
+  if (
+    key.includes('arrow') ||
+    key.includes('piercing') ||
+    key.includes('shot') ||
+    key.includes('barrage') ||
+    key.includes('volley') ||
+    key.includes('sniper') ||
+    key.includes('ranger') ||
+    key.includes('lance')
+  ) {
+    if (classId !== 'wizard') tags.add('piercing');
+  }
+
+  if (classId === 'wizard') {
+    tags.add('magic');
+    if (!tags.has('fire') && !tags.has('frost')) {
+      tags.add(subClassId === 'cryomancer' ? 'frost' : 'fire');
+    }
+  } else if (classId === 'ranger') {
+    tags.add('piercing');
+  } else if (classId === 'knight') {
+    if (isFallbackRanged) {
+      tags.add('piercing');
+    } else if (isUnarmed) {
+      tags.add('heavy');
+    } else {
+      tags.add('heavy');
+      if (subClassId === 'paladin' && !tags.has('radiant')) tags.add('radiant');
+      else if (!tags.has('radiant') && !tags.has('bleed')) tags.add('bleed');
+    }
+  } else {
+    tags.add(isFallbackRanged ? 'piercing' : 'heavy');
+  }
+
+  return Array.from(tags);
+}
+
+export interface AffinityDamageCheck {
+  mult: number;
+  outcome: 'weak' | 'resist' | 'neutral';
+  matchedTag: CombatAffinityTag | null;
+}
+
+export function evaluateMonsterDamageAffinity(
+  monsterTemplateId: string,
+  attackTags: readonly CombatAffinityTag[]
+): AffinityDamageCheck {
+  const profile = getMonsterWeaknessProfile(monsterTemplateId);
+  for (const tag of attackTags) {
+    if (profile.weaknesses.includes(tag)) {
+      return { mult: 1.15, outcome: 'weak', matchedTag: tag };
+    }
+  }
+  for (const tag of attackTags) {
+    if (profile.resistances.includes(tag)) {
+      return { mult: 0.9, outcome: 'resist', matchedTag: tag };
+    }
+  }
+  return { mult: 1, outcome: 'neutral', matchedTag: null };
+}
+
+export function computeMonsterPowerLevel(tpl: MonsterTemplate): number {
+  const statScore = tpl.maxHp * 0.045 + tpl.attack * 0.85 + tpl.defense * 1.15;
+  const abilityMult =
+    1 +
+    (tpl.charge ? 0.08 : 0) +
+    (tpl.projectile ? 0.08 : 0) +
+    (tpl.slam ? 0.12 : 0) +
+    (tpl.isBoss ? 0.15 : 0);
+  return Math.max(10, Math.round(statScore * abilityMult));
+}
+
+export function computePlayerPowerLevel(player: PlayerState, nowMs = Date.now()): number {
+  const stats = computePlayerStats(player, nowMs);
+  const offense = player.classId === 'wizard' ? stats.magicPower : stats.attackPower;
+  return Math.max(10, Math.round(stats.maxHp * 0.045 + offense * 1.2 + stats.defense * 1.4 + stats.critChance * 0.6));
+}
+
+export function getPowerThreatAssessment(
+  monsterPower: number,
+  playerPower: number
+): { label: string; color: string } {
+  const ratio = monsterPower / Math.max(1, playerPower);
+  if (ratio <= 0.65) return { label: 'Easy', color: '#86efac' };
+  if (ratio <= 1.15) return { label: 'Matched', color: '#fde047' };
+  if (ratio <= 1.65) return { label: 'Tough', color: '#fb923c' };
+  return { label: 'Deadly', color: '#f87171' };
+}
+
+export function getMonsterBehaviorNotes(tpl: MonsterTemplate): string[] {
+  const notes: string[] = [];
+  const atkSec = (tpl.attackCooldownMs / 1000).toFixed(1);
+  notes.push(`Attack Cadence: ~${atkSec}s • Aggro Range: ${tpl.aggroRange} tiles`);
+  if (tpl.charge) {
+    notes.push(`Telegraphed Charge (${tpl.charge.label ?? 'Rush'}) — ${Math.round(tpl.charge.damageMult * 100)}% dmg`);
+  }
+  if (tpl.projectile) {
+    const style = tpl.projectile.radial ? '360° Radial Ring' : `${tpl.projectile.count}-shot Volley`;
+    notes.push(`Ranged ${style} (${tpl.projectile.range} tile reach)`);
+  }
+  if (tpl.slam) {
+    notes.push(`AoE Telegraph: ${tpl.slam.label} (${tpl.slam.radius} tile blast, ${Math.round(tpl.slam.damageMult * 100)}% dmg)`);
+  }
+  if (tpl.isBoss) {
+    notes.push('Boss Phase 2 at 50% HP: gains protective Ward & summons allies');
+  }
+  return notes;
+}
 
 export interface BestiarySpeciesBonus {
   kills: number;
@@ -26,6 +488,25 @@ export interface BestiarySpeciesBonus {
   nextKills: number | null;
 }
 
+export interface BestiaryResearchProgress {
+  kills: number;
+  maxKills: number;
+  pct: number;
+  stageLabel: string;
+  hasIdentity: boolean;
+  hasPowerLevel: boolean;
+  hasVitals: boolean;
+  hasWeaknesses: boolean;
+  hasDropsStarted: boolean;
+  hasBehavior: boolean;
+  hasRatesStarted: boolean;
+  isComplete: boolean;
+  revealedDropItems: number;
+  revealedDropRates: number;
+  nextUnlockKills: number | null;
+  nextUnlockLabel: string | null;
+}
+
 export interface BestiaryDropView {
   templateId: string;
   name: string;
@@ -33,6 +514,8 @@ export interface BestiaryDropView {
   chancePct: number;
   rarity: Rarity;
   obtainedBefore: boolean;
+  itemRevealed: boolean;
+  rateRevealed: boolean;
 }
 
 export interface BestiaryEntry {
@@ -40,6 +523,7 @@ export interface BestiaryEntry {
   name: string;
   sprite: string;
   level: number;
+  powerLevel: number;
   maxHp: number;
   attack: number;
   defense: number;
@@ -48,12 +532,16 @@ export interface BestiaryEntry {
   goldMax: number;
   isBoss: boolean;
   isWorldBoss: boolean;
+  combatRole: string;
   combatStyle: 'World Boss' | 'Boss' | 'Charger' | 'Ranged' | 'Melee';
   primaryZoneTag: string;
   zoneLabel: string;
   kills: number;
   discovered: boolean;
   bonus: BestiarySpeciesBonus;
+  research: BestiaryResearchProgress;
+  weaknessProfile: MonsterWeaknessProfile;
+  behaviorNotes: string[];
   drops: BestiaryDropView[];
 }
 
@@ -91,6 +579,174 @@ const ZONE_SORT_ORDER: Record<string, number> = {
   world_boss: 14
 };
 
+const RARITY_SORT_RANK: Record<Rarity, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  epic: 3,
+  mythic: 4
+};
+
+export function getBestiaryResearchProgress(rawKills: number, totalDrops: number): BestiaryResearchProgress {
+  const kills = Math.max(0, Math.floor(rawKills));
+  const pct = Math.min(100, Math.floor((kills / BESTIARY_MAX_KILLS) * 100));
+  const hasIdentity = kills >= BESTIARY_INTEL_THRESHOLDS.identity;
+  const hasPowerLevel = kills >= BESTIARY_INTEL_THRESHOLDS.powerLevel;
+  const hasVitals = kills >= BESTIARY_INTEL_THRESHOLDS.vitals;
+  const hasWeaknesses = kills >= BESTIARY_INTEL_THRESHOLDS.weaknesses;
+  const hasDropsStarted = kills >= BESTIARY_INTEL_THRESHOLDS.dropsStart;
+  const hasBehavior = kills >= BESTIARY_INTEL_THRESHOLDS.behavior;
+  const hasRatesStarted = kills >= BESTIARY_INTEL_THRESHOLDS.ratesStart;
+  const isComplete = kills >= BESTIARY_INTEL_THRESHOLDS.complete;
+
+  const revealedDropItems =
+    totalDrops <= 0 || !hasDropsStarted
+      ? 0
+      : kills >= BESTIARY_INTEL_THRESHOLDS.dropsFull
+        ? totalDrops
+        : Math.min(
+            totalDrops,
+            Math.max(
+              1,
+              Math.ceil(
+                ((kills - (BESTIARY_INTEL_THRESHOLDS.dropsStart - 1)) /
+                  (BESTIARY_INTEL_THRESHOLDS.dropsFull - BESTIARY_INTEL_THRESHOLDS.dropsStart + 1)) *
+                  totalDrops
+              )
+            )
+          );
+
+  const revealedDropRates =
+    totalDrops <= 0 || !hasRatesStarted
+      ? 0
+      : isComplete
+        ? totalDrops
+        : totalDrops === 1
+          ? 0
+          : Math.min(
+              Math.min(revealedDropItems, totalDrops - 1),
+              Math.max(
+                1,
+                Math.floor(
+                  ((kills - (BESTIARY_INTEL_THRESHOLDS.ratesStart - 5)) /
+                    (BESTIARY_MAX_KILLS - BESTIARY_INTEL_THRESHOLDS.ratesStart + 5)) *
+                    totalDrops
+                )
+              )
+            );
+
+  let stageLabel = 'Unrecorded';
+  if (isComplete) stageLabel = 'Mastered';
+  else if (hasRatesStarted) stageLabel = 'Slayer';
+  else if (hasDropsStarted) stageLabel = 'Hunter';
+  else if (hasWeaknesses) stageLabel = 'Analyzed';
+  else if (hasVitals) stageLabel = 'Tracker';
+  else if (hasPowerLevel) stageLabel = 'Tracked';
+  else if (hasIdentity) stageLabel = 'Sighted';
+
+  let nextUnlockKills: number | null = null;
+  let nextUnlockLabel: string | null = null;
+  if (!hasIdentity) {
+    nextUnlockKills = BESTIARY_INTEL_THRESHOLDS.identity;
+    nextUnlockLabel = 'Appearance, Name & Zone';
+  } else if (!hasPowerLevel) {
+    nextUnlockKills = BESTIARY_INTEL_THRESHOLDS.powerLevel;
+    nextUnlockLabel = 'Power Level & Rewards';
+  } else if (!hasVitals) {
+    nextUnlockKills = BESTIARY_INTEL_THRESHOLDS.vitals;
+    nextUnlockLabel = 'HP/ATK/DEF & Tracker ★';
+  } else if (!hasWeaknesses) {
+    nextUnlockKills = BESTIARY_INTEL_THRESHOLDS.weaknesses;
+    nextUnlockLabel = 'Weaknesses & Resistances';
+  } else if (!hasDropsStarted) {
+    nextUnlockKills = BESTIARY_INTEL_THRESHOLDS.dropsStart;
+    nextUnlockLabel = 'Drop Table & Hunter ★★';
+  } else if (!hasBehavior) {
+    nextUnlockKills = BESTIARY_INTEL_THRESHOLDS.behavior;
+    nextUnlockLabel = 'Exact Drop % & Slayer ★★★';
+  } else if (revealedDropItems < totalDrops && kills < BESTIARY_INTEL_THRESHOLDS.dropsFull) {
+    nextUnlockKills = BESTIARY_INTEL_THRESHOLDS.dropsFull;
+    nextUnlockLabel = 'All Rare Drop Items';
+  } else if (!isComplete) {
+    nextUnlockKills = BESTIARY_MAX_KILLS;
+    nextUnlockLabel = 'All Exact Drop % & Master ★★★★';
+  }
+
+  return {
+    kills,
+    maxKills: BESTIARY_MAX_KILLS,
+    pct,
+    stageLabel,
+    hasIdentity,
+    hasPowerLevel,
+    hasVitals,
+    hasWeaknesses,
+    hasDropsStarted,
+    hasBehavior,
+    hasRatesStarted,
+    isComplete,
+    revealedDropItems,
+    revealedDropRates,
+    nextUnlockKills,
+    nextUnlockLabel
+  };
+}
+
+export function getBestiaryUnlockToast(
+  tpl: Pick<MonsterTemplate, 'name'>,
+  nextKills: number
+): { text: string; tone: 'info' | 'success' } | null {
+  if (nextKills === BESTIARY_INTEL_THRESHOLDS.identity) {
+    return {
+      text: `Bestiary Logged: ${tpl.name} (1/100) — Name, level & habitat recorded!`,
+      tone: 'info'
+    };
+  }
+  if (nextKills === BESTIARY_INTEL_THRESHOLDS.powerLevel) {
+    return {
+      text: `Bestiary Intel: ${tpl.name} (5/100) — Power Level & XP/Gold rewards unlocked!`,
+      tone: 'info'
+    };
+  }
+  if (nextKills === BESTIARY_INTEL_THRESHOLDS.vitals) {
+    return {
+      text: `Bestiary Mastery: ${tpl.name} — Tracker ★ (10/100 • +3% Gold • Combat stats unlocked!)`,
+      tone: 'success'
+    };
+  }
+  if (nextKills === BESTIARY_INTEL_THRESHOLDS.weaknesses) {
+    return {
+      text: `Bestiary Intel: ${tpl.name} (20/100) — Combat Weaknesses & resistances unlocked!`,
+      tone: 'info'
+    };
+  }
+  if (nextKills === BESTIARY_INTEL_THRESHOLDS.dropsStart) {
+    return {
+      text: `Bestiary Mastery: ${tpl.name} — Hunter ★★ (25/100 • +5% Gold/Drops • Drop cataloging started!)`,
+      tone: 'success'
+    };
+  }
+  if (nextKills === BESTIARY_INTEL_THRESHOLDS.behavior) {
+    return {
+      text: `Bestiary Mastery: ${tpl.name} — Slayer ★★★ (50/100 • +8% Gold, +10% Drops • Exact drop % calibrating!)`,
+      tone: 'success'
+    };
+  }
+  if (nextKills === BESTIARY_INTEL_THRESHOLDS.dropsFull) {
+    return {
+      text: `Bestiary Intel: ${tpl.name} (65/100) — All rare drop items identified! Reach 100 for exact % rates.`,
+      tone: 'info'
+    };
+  }
+  if (nextKills === BESTIARY_MAX_KILLS) {
+    return {
+      text: `Bestiary Complete: ${tpl.name} — Master ★★★★ (100/100 • +10% Gold, +12% Drops • Full dossier unlocked!)`,
+      tone: 'success'
+    };
+  }
+  return null;
+}
+
 export function getBestiarySpeciesBonus(
   player: Pick<PlayerState, 'bestiaryKills'>,
   monsterTemplateId: string
@@ -111,7 +767,7 @@ export function getBestiarySpeciesBonus(
   return {
     kills,
     tier: active?.tier ?? 0,
-    tierLabel: active?.label ?? (kills > 0 ? 'Discovered' : 'Undiscovered'),
+    tierLabel: active?.label ?? (kills > 0 ? 'Sighted' : 'Unrecorded'),
     goldMult: 1 + (active?.bonusGoldPct ?? 0),
     dropMult: 1 + (active?.bonusDropPct ?? 0),
     nextKills
@@ -137,7 +793,7 @@ export function getBestiaryEntries(player: Pick<PlayerState, 'bestiaryKills' | '
     const kills = Math.max(0, player.bestiaryKills?.[tpl.id] ?? 0);
     const bonus = getBestiarySpeciesBonus(player, tpl.id);
 
-    const drops: BestiaryDropView[] = tpl.drops
+    const rawDrops = tpl.drops
       .map((drop) => {
         const itemTpl = ITEM_TEMPLATES[drop.templateId];
         if (!itemTpl) return null;
@@ -150,13 +806,28 @@ export function getBestiaryEntries(player: Pick<PlayerState, 'bestiaryKills' | '
           obtainedBefore: (player.collectionLog?.[drop.templateId] ?? 0) > 0
         };
       })
-      .filter((d): d is BestiaryDropView => Boolean(d));
+      .filter((d): d is Omit<BestiaryDropView, 'itemRevealed' | 'rateRevealed'> => Boolean(d))
+      .sort((a, b) => {
+        if (b.chancePct !== a.chancePct) return b.chancePct - a.chancePct;
+        const ra = RARITY_SORT_RANK[a.rarity] ?? 0;
+        const rb = RARITY_SORT_RANK[b.rarity] ?? 0;
+        if (ra !== rb) return ra - rb;
+        return a.name.localeCompare(b.name);
+      });
+
+    const research = getBestiaryResearchProgress(kills, rawDrops.length);
+    const drops: BestiaryDropView[] = rawDrops.map((d, idx) => ({
+      ...d,
+      itemRevealed: idx < research.revealedDropItems,
+      rateRevealed: idx < research.revealedDropRates
+    }));
 
     entries.push({
       templateId: tpl.id,
       name: tpl.name,
       sprite: tpl.sprite,
       level: tpl.level,
+      powerLevel: computeMonsterPowerLevel(tpl),
       maxHp: tpl.maxHp,
       attack: tpl.attack,
       defense: tpl.defense,
@@ -165,12 +836,16 @@ export function getBestiaryEntries(player: Pick<PlayerState, 'bestiaryKills' | '
       goldMax: tpl.goldMax,
       isBoss: tpl.isBoss,
       isWorldBoss,
+      combatRole: tpl.combatRole ?? resolveCombatStyle(tpl, isWorldBoss),
       combatStyle: resolveCombatStyle(tpl, isWorldBoss),
       primaryZoneTag,
       zoneLabel: ZONE_TAG_LABELS[primaryZoneTag] ?? primaryZoneTag,
       kills,
-      discovered: kills > 0,
+      discovered: research.hasIdentity,
       bonus,
+      research,
+      weaknessProfile: getMonsterWeaknessProfile(tpl.id),
+      behaviorNotes: getMonsterBehaviorNotes(tpl),
       drops
     });
   }
@@ -190,15 +865,19 @@ export function getBestiarySummary(player: Pick<PlayerState, 'bestiaryKills' | '
   totalCount: number;
   masteredCount: number;
   totalKills: number;
+  avgResearchPct: number;
 } {
   const entries = getBestiaryEntries(player);
   let discoveredCount = 0;
   let masteredCount = 0;
   let totalKills = 0;
+  let totalPct = 0;
   for (const e of entries) {
     if (e.discovered) discoveredCount += 1;
-    if (e.bonus.tier >= 3) masteredCount += 1;
+    if (e.research.isComplete) masteredCount += 1;
     totalKills += e.kills;
+    totalPct += e.research.pct;
   }
-  return { discoveredCount, totalCount: entries.length, masteredCount, totalKills };
+  const avgResearchPct = entries.length > 0 ? Math.round(totalPct / entries.length) : 0;
+  return { discoveredCount, totalCount: entries.length, masteredCount, totalKills, avgResearchPct };
 }

@@ -15057,13 +15057,19 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 6px 5px 5px;
+  padding: 6px 5px 7px;
   border-radius: 8px;
   background: rgba(20, 16, 13, 0.82);
   border: 1px solid rgba(201, 157, 75, 0.25);
   color: var(--ink-main);
   cursor: pointer;
   text-align: center;
+  overflow: hidden;
+}
+
+.bestiary-icon-card.is-mastered {
+  border-color: rgba(251, 191, 36, 0.62);
+  background: linear-gradient(180deg, rgba(46, 34, 14, 0.86), rgba(22, 17, 12, 0.9));
 }
 
 .bestiary-icon-card.is-selected {
@@ -15074,7 +15080,7 @@ button {
 
 .bestiary-icon-card.is-undiscovered .bestiary-sprite-img,
 .is-mystery {
-  filter: brightness(0.18) contrast(1.4);
+  filter: brightness(0.14) contrast(1.45);
   opacity: 0.72;
 }
 
@@ -15106,9 +15112,222 @@ button {
 }
 
 .bestiary-card-stars {
-  font-size: 0.56rem;
+  font-size: 0.55rem;
   color: #fde68a;
-  opacity: 0.88;
+  opacity: 0.9;
+}
+
+.bestiary-card-lv.is-unknown,
+.bestiary-card-name.is-unknown,
+.bestiary-card-stars.is-unknown {
+  color: rgba(196, 184, 162, 0.56);
+}
+
+.bestiary-card-meter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.bestiary-card-meter-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #d97706, #facc15);
+}
+
+.bestiary-card-meter-fill.is-complete {
+  background: linear-gradient(90deg, #f59e0b, #fef08a);
+}
+
+.bestiary-research-track {
+  position: relative;
+}
+
+.bestiary-track-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(18, 14, 10, 0.72);
+  pointer-events: none;
+}
+
+.bestiary-tag-locked {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: rgba(206, 196, 178, 0.68) !important;
+}
+
+.bestiary-power-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  background: rgba(24, 19, 15, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+.bestiary-next-intel {
+  font-size: 0.62rem;
+  color: #e7dcc7;
+  margin-bottom: 5px;
+  line-height: 1.25;
+}
+
+.bestiary-next-intel span {
+  color: var(--ink-muted);
+}
+
+.bestiary-next-intel.is-complete {
+  color: #86efac;
+  font-weight: 700;
+}
+
+.bestiary-vitals-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bestiary-intel-box {
+  margin-top: 5px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgba(16, 13, 10, 0.74);
+  border: 1px solid rgba(201, 157, 75, 0.22);
+  font-size: 0.64rem;
+  line-height: 1.3;
+}
+
+.bestiary-intel-box.is-locked {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.bestiary-affinity-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 3px;
+}
+
+.bestiary-affinity-lbl {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.bestiary-affinity-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.bestiary-affinity-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.bestiary-affinity-pill.is-resist {
+  color: rgba(214, 206, 192, 0.78);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.bestiary-tactic-tip {
+  color: #e6dac3;
+  font-size: 0.63rem;
+}
+
+.bestiary-behavior-list {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bestiary-behavior-line {
+  color: #cbd5e1;
+  font-size: 0.61rem;
+}
+
+.bestiary-lock-inline {
+  color: rgba(200, 190, 172, 0.72);
+  font-style: italic;
+  font-size: 0.62rem;
+}
+
+.bestiary-locked-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(14, 11, 9, 0.78);
+  border: 1px dashed rgba(201, 157, 75, 0.26);
+  margin-bottom: 5px;
+}
+
+.bestiary-locked-title {
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  margin-bottom: 2px;
+}
+
+.bestiary-locked-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.61rem;
+  color: rgba(226, 215, 197, 0.8);
+}
+
+.bestiary-locked-row span:first-child {
+  font-family: var(--font-mono);
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.bestiary-locked-hint {
+  font-size: 0.62rem;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.codex-drop-pill.is-locked-drop {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(16, 13, 11, 0.66);
+}
+
+.codex-drop-mystery-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(206, 196, 178, 0.72);
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
 }
 
 /* === Character Wardrobe, Hair/Cloak Dyes & Earned Titles === */

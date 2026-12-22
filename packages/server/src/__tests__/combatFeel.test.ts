@@ -105,9 +105,9 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
       );
     }
 
-    // Knight step-in advances safely forward along aim direction
-    knight.x = 12;
-    knight.y = 12;
+    // Knight step-in advances safely forward along aim direction (open plaza tile)
+    knight.x = 20;
+    knight.y = 16;
     const beforeX = knight.x;
     world.handleMessage(knight.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1050);
     world.tick(1100);

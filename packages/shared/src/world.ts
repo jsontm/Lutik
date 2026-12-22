@@ -1,4 +1,9 @@
-import { BESTIARY_MILESTONES, getBestiarySpeciesBonus } from './bestiary.js';
+import {
+  evaluateMonsterDamageAffinity,
+  getAttackAffinityTags,
+  getBestiarySpeciesBonus,
+  getBestiaryUnlockToast
+} from './bestiary.js';
 import { CLASS_DEFS } from './classes.js';
 import { getEquippedTitleDef, sanitizeCosmeticsUpdate } from './cosmetics.js';
 import {
@@ -4188,7 +4193,19 @@ export class GameWorld {
       aspectDmgMult *= 1.25;
     }
 
-    const effectivePower = powerMultiplier * (slayerHelm?.dmgMult ?? 1) * vulnMult * exposedMult * aspectDmgMult;
+    const attackAffinityTags = getAttackAffinityTags({
+      classId: sp.state.classId,
+      subClassId: sp.state.subClass,
+      actionKey: actionKeyForBonus,
+      isFallbackRanged,
+      isUnarmed: !sourceSpellId && !isFallbackRanged && isPlayerUnarmed(sp.state)
+    });
+    const affinityCheck = mon.isTrainingDummy
+      ? { mult: 1, outcome: 'neutral' as const, matchedTag: null }
+      : evaluateMonsterDamageAffinity(mon.templateId, attackAffinityTags);
+
+    const effectivePower =
+      powerMultiplier * (slayerHelm?.dmgMult ?? 1) * vulnMult * exposedMult * aspectDmgMult * affinityCheck.mult;
     const effectiveExtraCrit = extraCrit + (slayerHelm?.critBonus ?? 0) + bonusCritFromSynergy;
     const roll = rollPlayerDamage(sp.state, tpl.defense, {
       powerMultiplier: effectivePower,
@@ -5415,21 +5432,13 @@ export class GameWorld {
         const prevKills = member.state.bestiaryKills[mon.templateId] ?? 0;
         const nextKills = prevKills + 1;
         member.state.bestiaryKills[mon.templateId] = nextKills;
-        if (prevKills === 0) {
+        const researchToast = getBestiaryUnlockToast(tpl, nextKills);
+        if (researchToast) {
           member.send({
             type: 'toast',
-            text: `Bestiary Entry Unlocked: ${tpl.name}! Check Codex → Bestiary for drop intel.`,
-            tone: 'info'
+            text: researchToast.text,
+            tone: researchToast.tone
           });
-        } else {
-          const hitMilestone = BESTIARY_MILESTONES.find((m) => m.kills === nextKills);
-          if (hitMilestone) {
-            member.send({
-              type: 'toast',
-              text: `Bestiary Mastery: ${tpl.name} (${hitMilestone.label} — ${nextKills} kills)!`,
-              tone: 'success'
-            });
-          }
         }
         // Deposit active quest-bag trophy drops directly into Quest Inventory (never consumes bag space!)
         for (const rule of QUEST_ITEM_DROP_RULES) {

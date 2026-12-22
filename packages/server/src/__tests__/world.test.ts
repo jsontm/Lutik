@@ -3,6 +3,7 @@ import {
   addToResourcePouch,
   AP_PER_LEVEL,
   BASIC_ATTACKS,
+  BESTIARY_MAX_KILLS,
   BESTIARY_MILESTONES,
   canAllocateSkillNode,
   canFitItemInInventory,
@@ -22,12 +23,14 @@ import {
   distanceToPortal,
   ensureDailyBountiesState,
   evaluateDiaryProgress,
+  evaluateMonsterDamageAffinity,
   scaleDailyBountyReward,
   findFacingTargetMonster,
   findPath,
   FIRST_JOB_UNLOCK_LEVEL,
   GameWorld,
   generateProceduralRift,
+  getAttackAffinityTags,
   getBagSellAllSummary,
   getBeginnerSpells,
   getBestiaryEntries,
@@ -6639,7 +6642,7 @@ describe('Lutik MMORPG Core Systems', () => {
     ).toBeNull();
   });
 
-  it('tracks Monster Bestiary kill counts, species discovery, mastery gold/drop bonuses, and drop codex visibility', async () => {
+  it('tracks Monster Bestiary kill counts, 0-100 progressive intel scaling (power level, weaknesses, drops & rates), mastery bonuses, and real combat affinity', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
@@ -6648,18 +6651,38 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.level = 25;
     hero.hp = hero.maxHp = 800;
 
-    expect(BESTIARY_MILESTONES.map((m) => m.kills)).toEqual([10, 25, 50]);
+    expect(BESTIARY_MAX_KILLS).toBe(100);
+    expect(BESTIARY_MILESTONES.map((m) => m.kills)).toEqual([10, 25, 50, 100]);
     expect(getBestiarySummary(hero).discoveredCount).toBe(0);
     expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
       kills: 0,
       tier: 0,
-      tierLabel: 'Undiscovered',
+      tierLabel: 'Unrecorded',
       goldMult: 1,
       dropMult: 1,
       nextKills: 10
     });
 
-    // Enter Meadows and defeat an Emerald Slime to unlock its Bestiary entry
+    // At 0 kills: strictly ZERO data unlocked (identity, power level, vitals, weaknesses, drops & rates all locked)
+    const zeroSlime = getBestiaryEntries(hero).find((e) => e.templateId === 'emerald_slime')!;
+    expect(zeroSlime.discovered).toBe(false);
+    expect(zeroSlime.research).toMatchObject({
+      kills: 0,
+      pct: 0,
+      hasIdentity: false,
+      hasPowerLevel: false,
+      hasVitals: false,
+      hasWeaknesses: false,
+      hasDropsStarted: false,
+      hasBehavior: false,
+      hasRatesStarted: false,
+      isComplete: false,
+      revealedDropItems: 0,
+      revealedDropRates: 0
+    });
+    expect(zeroSlime.drops.every((d) => !d.itemRevealed && !d.rateRevealed)).toBe(true);
+
+    // Enter Meadows and defeat an Emerald Slime to unlock Stage 1 (Identity & Habitat only)
     hero.x = 42;
     hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
@@ -6678,8 +6701,20 @@ describe('Lutik MMORPG Core Systems', () => {
     const afterOne = getBestiarySummary(hero);
     expect(afterOne.discoveredCount).toBe(1);
     expect(afterOne.totalKills).toBe(1);
+    const oneSlime = getBestiaryEntries(hero).find((e) => e.templateId === 'emerald_slime')!;
+    expect(oneSlime.research.hasIdentity).toBe(true);
+    expect(oneSlime.research.hasPowerLevel).toBe(false);
+    expect(oneSlime.research.hasVitals).toBe(false);
+    expect(oneSlime.research.hasWeaknesses).toBe(false);
+    expect(oneSlime.research.revealedDropItems).toBe(0);
 
-    // Check Mastery tier scaling (Tracker 10, Hunter 25, Master 50)
+    // 5 kills unlocks Power Level & XP/Gold; 10 kills unlocks Vitals + Tracker (+3% Gold)
+    hero.bestiaryKills = { emerald_slime: 5 };
+    const fiveSlime = getBestiaryEntries(hero).find((e) => e.templateId === 'emerald_slime')!;
+    expect(fiveSlime.research.hasPowerLevel).toBe(true);
+    expect(fiveSlime.powerLevel).toBeGreaterThan(10);
+    expect(fiveSlime.research.hasVitals).toBe(false);
+
     hero.bestiaryKills = { emerald_slime: 10 };
     expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
       tier: 1,
@@ -6688,6 +6723,21 @@ describe('Lutik MMORPG Core Systems', () => {
       dropMult: 1,
       nextKills: 25
     });
+    const tenSlime = getBestiaryEntries(hero).find((e) => e.templateId === 'emerald_slime')!;
+    expect(tenSlime.research.hasVitals).toBe(true);
+    expect(tenSlime.research.hasWeaknesses).toBe(false);
+
+    // 20 kills unlocks Weaknesses & Resistances (and real combat affinity checks match!)
+    hero.bestiaryKills = { emerald_slime: 20 };
+    const twentySlime = getBestiaryEntries(hero).find((e) => e.templateId === 'emerald_slime')!;
+    expect(twentySlime.research.hasWeaknesses).toBe(true);
+    expect(twentySlime.weaknessProfile.weaknesses).toContain('fire');
+    expect(twentySlime.research.hasDropsStarted).toBe(false);
+    const fireTags = getAttackAffinityTags({ classId: 'wizard', actionKey: 'basic_wizard_firebolt' });
+    expect(evaluateMonsterDamageAffinity('emerald_slime', fireTags)).toMatchObject({ mult: 1.15, outcome: 'weak' });
+    expect(evaluateMonsterDamageAffinity('ember_imp', fireTags)).toMatchObject({ mult: 0.9, outcome: 'resist' });
+
+    // 25 kills starts progressive Drop Item cataloging + Hunter (+5% Gold, +5% Drops); rates still uncalibrated
     hero.bestiaryKills = { emerald_slime: 25 };
     expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
       tier: 2,
@@ -6696,12 +6746,34 @@ describe('Lutik MMORPG Core Systems', () => {
       dropMult: 1.05,
       nextKills: 50
     });
+    const twentyFiveSlime = getBestiaryEntries(hero).find((e) => e.templateId === 'emerald_slime')!;
+    expect(twentyFiveSlime.research.revealedDropItems).toBeGreaterThan(0);
+    expect(twentyFiveSlime.research.revealedDropItems).toBeLessThan(twentyFiveSlime.drops.length);
+    expect(twentyFiveSlime.research.revealedDropRates).toBe(0);
+
+    // 50 kills unlocks Behavior, Slayer (+8% Gold, +10% Drops), and starts calibrating exact drop % rates
     hero.bestiaryKills = { emerald_slime: 50 };
     expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
       tier: 3,
-      tierLabel: 'Master',
+      tierLabel: 'Slayer',
       goldMult: 1.08,
       dropMult: 1.1,
+      nextKills: 100
+    });
+    const fiftySlime = getBestiaryEntries(hero).find((e) => e.templateId === 'emerald_slime')!;
+    expect(fiftySlime.research.hasBehavior).toBe(true);
+    expect(fiftySlime.research.revealedDropItems).toBeGreaterThan(twentyFiveSlime.research.revealedDropItems);
+    expect(fiftySlime.research.revealedDropRates).toBeGreaterThan(0);
+    expect(fiftySlime.research.revealedDropRates).toBeLessThan(fiftySlime.drops.length);
+    expect(getBestiarySummary(hero).masteredCount).toBe(0);
+
+    // 100 kills = 100% Complete Archive + Master (+10% Gold, +12% Drops) + every single item & exact % rate unlocked
+    hero.bestiaryKills = { emerald_slime: 100 };
+    expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
+      tier: 4,
+      tierLabel: 'Master',
+      goldMult: 1.1,
+      dropMult: 1.12,
       nextKills: null
     });
     expect(getBestiarySummary(hero).masteredCount).toBe(1);
@@ -6712,7 +6784,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(entries.some((e) => e.templateId === 'training_dummy')).toBe(false);
     const slimeEntry = entries.find((e) => e.templateId === 'emerald_slime')!;
     expect(slimeEntry.discovered).toBe(true);
+    expect(slimeEntry.research.isComplete).toBe(true);
+    expect(slimeEntry.research.pct).toBe(100);
     expect(slimeEntry.drops.length).toBeGreaterThan(0);
+    expect(slimeEntry.drops.every((d) => d.itemRevealed && d.rateRevealed)).toBe(true);
     expect(entries.some((e) => e.primaryZoneTag === 'obsidian_caldera')).toBe(true);
   });
 
