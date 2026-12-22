@@ -254,10 +254,7 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
   const entries = getBestiaryEntries(ctx.player);
   const playerPower = computePlayerPowerLevel(ctx.player, ctx.serverNow);
   const tabBar = `
-    <div class="ge-gold-strip" style="margin-bottom:6px;">
-      <span>${pixelIconHtml('npc_librarian', 'px-icon-sm')} <strong>Archivist Aldous's Grand Library</strong> — Bestiary &amp; Drop Archives</span>
-    </div>
-    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
+    <div class="talents-tabs" role="tablist" style="margin-bottom:5px;">
       <button type="button" class="talents-tab-btn${modalUiState.codexTab === 'bestiary' ? ' active' : ''}" data-codex-tab="bestiary">
         ${pixelIconHtml('scroll', 'px-icon-xs')} Bestiary (${summary.discoveredCount}/${summary.totalCount})
       </button>
@@ -563,11 +560,11 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
         <span>Archive: <strong style="color:#fde68a;">${summary.avgResearchPct}%</strong></span>
         <span>Slain: <strong>${summary.totalKills}</strong></span>
       </div>
-      <div class="ge-toolbar" style="margin-bottom:6px;">
-        <input id="bestiary-search-input" class="ge-search-input" type="search" placeholder="Search researched monsters, zones, weaknesses, or drops..." value="${esc(modalUiState.bestiarySearch)}" />
+      <div class="ge-toolbar" style="margin-bottom:4px;">
+        <input id="bestiary-search-input" class="ge-search-input" type="search" placeholder="Search researched monsters, weaknesses, or drops..." value="${esc(modalUiState.bestiarySearch)}" />
       </div>
       <div class="bestiary-filter-row is-scroll-strip">${filterHtml}</div>
-      <div class="compact-inspector-hint">0 kills = no data • Hunt creatures to 100 kills to unlock Power Level, Weaknesses, Drops &amp; exact %.</div>
+      <div class="compact-inspector-hint" style="margin:3px 0 5px; padding:3px 7px;">0 kills = no data • Hunt to 100 kills for Power, Weaknesses &amp; exact %.</div>
       <div class="bestiary-icon-grid">${cardsHtml}</div>
     `;
 

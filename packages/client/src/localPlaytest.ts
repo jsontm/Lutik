@@ -812,6 +812,21 @@ class LocalPlaytestStore implements CharacterStore {
             if (item && typeof item.slotIndex === 'number' && item.state?.id && item.state?.name) {
               const normalized = normalizeLoadedPlayer(item.state);
               normalized.accountId = PLAYTEST_ACCOUNT_ID;
+              if (
+                normalized.id === 'pt_sir_knight' &&
+                Object.keys(normalized.bestiaryKills ?? {}).length === 0
+              ) {
+                normalized.bestiaryKills = {
+                  emerald_slime: 13,
+                  briar_spider: 35,
+                  timber_wolf: 100
+                };
+                normalized.collectionLog = {
+                  ...(normalized.collectionLog ?? {}),
+                  health_potion: 4,
+                  starlight_stone: 2
+                };
+              }
               this.entries.set(normalized.id, {
                 slotIndex: item.slotIndex,
                 state: normalized,
@@ -844,6 +859,18 @@ class LocalPlaytestStore implements CharacterStore {
   seedDefaults(): void {
     this.entries.clear();
     for (const hero of createDefaultShowcaseRoster()) {
+      if (hero.state.id === 'pt_sir_knight') {
+        hero.state.bestiaryKills = {
+          emerald_slime: 13,
+          briar_spider: 35,
+          timber_wolf: 100
+        };
+        hero.state.collectionLog = {
+          ...(hero.state.collectionLog ?? {}),
+          health_potion: 4,
+          starlight_stone: 2
+        };
+      }
       this.entries.set(hero.state.id, hero);
     }
     this.persist();
