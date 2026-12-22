@@ -1034,6 +1034,41 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     const statesAfterStale = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
     expect(statesAfterStale[statesAfterStale.length - 1].ackMoveSeq).toBe(2);
   });
+
+  it('increments zoneEpoch on portal transitions and ignores stale move_stick packets from the previous zone', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('EpochHero', 'knight', (m) => msgs.push(m));
+
+    const welcome = msgs.find((m): m is Extract<ServerMessage, { type: 'welcome' }> => m.type === 'welcome');
+    expect(welcome?.zoneEpoch).toBe(1);
+
+    // Portal from Valenhold -> Whispering Meadows
+    hero.x = 42;
+    hero.y = 15;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    const zoneChange = msgs.find((m): m is Extract<ServerMessage, { type: 'zone_change' }> => m.type === 'zone_change');
+    expect(zoneChange?.map.id).toBe('meadows');
+    expect(zoneChange?.zoneEpoch).toBe(2);
+    const spawnX = hero.x;
+    const spawnY = hero.y;
+
+    // Stale in-flight move_stick carrying previous zoneEpoch = 1 MUST be ignored (hero stays at spawn)
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 1, vy: 0, seq: 10, zoneEpoch: 1 }, 1020);
+    world.tick(1070);
+    world.tick(1120);
+    expect(hero.x).toBeCloseTo(spawnX, 4);
+    expect(hero.y).toBeCloseTo(spawnY, 4);
+
+    // Fresh move_stick carrying new zoneEpoch = 2 moves cleanly and ACKs seq 11
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 1, vy: 0, seq: 11, zoneEpoch: 2 }, 1140);
+    world.tick(1190);
+    world.tick(1240);
+    expect(hero.x).toBeGreaterThan(spawnX + 0.1);
+    const states = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+    expect(states[states.length - 1].ackMoveSeq).toBe(11);
+  });
 });
 
 

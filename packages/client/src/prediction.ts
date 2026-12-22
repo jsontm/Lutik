@@ -283,11 +283,22 @@ export class MovementReconciler {
     };
   }
 
-  reset(): void {
+  reset(nowMs?: number): void {
     this.lastAckSeq = this.lastSentSeq;
     this.lastStopAtMs = 0;
     this.wasMoving = false;
     this.history.length = 0;
+    if (typeof nowMs === 'number' && Number.isFinite(nowMs)) {
+      // Seed an explicit stopped baseline at zone entry so replay never projects phantom
+      // movement from before the player's first move input in the new zone.
+      this.history.push({
+        seq: this.lastAckSeq,
+        vx: 0,
+        vy: 0,
+        atMs: nowMs,
+        baseSpeedMult: 1
+      });
+    }
     this.actionWindows.length = 0;
     this.stepImpulses.length = 0;
   }
@@ -321,8 +332,8 @@ export class MovementReconciler {
     effSnapReceivedAt: number,
     nowMs: number,
     estRtt: number,
-    liveStickVx: number,
-    liveStickVy: number,
+    _liveStickVx: number,
+    _liveStickVy: number,
     fallbackSpeedMult: number
   ): { x: number; y: number } {
     let ackedEntry: StickInputEntry | null = null;
@@ -405,7 +416,7 @@ export class MovementReconciler {
       if (dtSec <= 0) continue;
 
       const mid = (t0 + t1) * 0.5;
-      const stick = this.getStickAt(mid, liveStickVx, liveStickVy, fallbackSpeedMult);
+      const stick = this.getStickAt(mid, fallbackSpeedMult);
       if (Math.hypot(stick.vx, stick.vy) < 0.05) continue;
 
       let actionMult = 1;
@@ -439,8 +450,6 @@ export class MovementReconciler {
 
   private getStickAt(
     tMs: number,
-    liveStickVx: number,
-    liveStickVy: number,
     fallbackSpeedMult: number
   ): { vx: number; vy: number; baseSpeedMult: number } {
     let active: StickInputEntry | null = null;
@@ -454,9 +463,11 @@ export class MovementReconciler {
     if (active) {
       return { vx: active.vx, vy: active.vy, baseSpeedMult: active.baseSpeedMult };
     }
+    // Before any recorded stick input in the current zone, the server has velocity (0, 0).
+    // Never project liveStickVx backwards before the input was actually sent!
     return {
-      vx: liveStickVx,
-      vy: liveStickVy,
+      vx: 0,
+      vy: 0,
       baseSpeedMult: fallbackSpeedMult > 0 ? fallbackSpeedMult : 1
     };
   }

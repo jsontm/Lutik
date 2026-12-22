@@ -2959,10 +2959,17 @@ interface AutoApproachGoal {
 }
 let autoApproach: AutoApproachGoal | null = null;
 let autoApproachMoving = false;
+let currentZoneEpoch = 0;
 
 function sendMoveStick(vx: number, vy: number): void {
   const seq = renderer.recordNetworkMoveStick(vx, vy);
-  network.send({ type: 'move_stick', vx, vy, seq });
+  network.send({
+    type: 'move_stick',
+    vx,
+    vy,
+    seq,
+    ...(currentZoneEpoch > 0 ? { zoneEpoch: currentZoneEpoch } : {})
+  });
 }
 
 function tryPredictAttackAgainstMonster(mon: { x: number; y: number; hp: number }): void {
@@ -4108,6 +4115,7 @@ network.subscribe((msg: ServerMessage) => {
       const isLiveResume = !gameScreen.hidden;
       selfPlayer = msg.player;
       currentMap = msg.map;
+      currentZoneEpoch = typeof msg.zoneEpoch === 'number' ? msg.zoneEpoch : 0;
       currentParties = msg.parties;
       currentGuild = msg.guild ?? null;
       currentGuildDirectory = msg.guildDirectory ?? [];
@@ -4123,6 +4131,14 @@ network.subscribe((msg: ServerMessage) => {
       msg.player.combatFeel = { ...combatFeelTuning };
       syncCombatFeelToServer();
       renderer.resetCamera(msg.player.x, msg.player.y);
+      if (isLiveResume) {
+        joystick.resyncAfterZoneChange();
+        if (heldMoveKeys.size > 0) {
+          syncKeyboardMoveVector();
+        }
+      } else {
+        joystick.releaseStick();
+      }
       authScreen.hidden = true;
       gameScreen.hidden = false;
       atlas.ensureLoaded();
@@ -4187,10 +4203,20 @@ network.subscribe((msg: ServerMessage) => {
       }
       selfPlayer = msg.player;
       currentMap = msg.map;
+      currentZoneEpoch = typeof msg.zoneEpoch === 'number' ? msg.zoneEpoch : currentZoneEpoch + 1;
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.setEstimatedRttMs(network.getEstimatedRttMs());
       renderer.resetCamera(msg.player.x, msg.player.y);
+      if (sailedFromTutorial) {
+        joystick.releaseStick();
+        heldMoveKeys.clear();
+      } else {
+        joystick.resyncAfterZoneChange();
+        if (heldMoveKeys.size > 0) {
+          syncKeyboardMoveVector();
+        }
+      }
       music.setZone(msg.map.id, Boolean(msg.map.isInterior));
       audio.playZoneTransition();
       if (sailedFromTutorial) {
@@ -4209,6 +4235,9 @@ network.subscribe((msg: ServerMessage) => {
     }
 
     case 'state': {
+      if (currentMap && msg.snapshot.zoneId && msg.snapshot.zoneId !== currentMap.id) {
+        break;
+      }
       const prevTradeId = activeTrade?.id ?? null;
       const mergedSelf: PlayerState =
         msg.selfDelta && selfPlayer && selfPlayer.id === msg.self.id

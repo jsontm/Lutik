@@ -1547,10 +1547,16 @@ export class WorldRenderer {
   }
 
   resetCamera(x: number, y: number): void {
+    const now = performance.now();
     this.camX = x * this.tileSize + this.tileSize / 2;
     this.camY = y * this.tileSize + this.tileSize / 2;
     this.camInitialized = true;
     this.smoothPos.clear();
+    if (this.self) {
+      this.smoothPos.set(this.self.id, { x, y });
+    }
+    this.snapshotReceivedAt = now;
+    this.lastFrameTime = now;
     this.monsterMoveSpeed.clear();
     this.monsterTrackDist.clear();
     this.petTrailPos.clear();
@@ -1570,7 +1576,7 @@ export class WorldRenderer {
     this.localStickVy = 0;
     this.attackAimActive = false;
     this.spellAimPreview = null;
-    this.moveReconciler.reset();
+    this.moveReconciler.reset(now);
     this.combatPredictor.reset();
     audio.setFloatingActive(false);
   }

@@ -42,6 +42,8 @@ export class DynamicJoystick {
   private isStickVisible = false;
   private anchorX = 0;
   private anchorY = 0;
+  private currentVx = 0;
+  private currentVy = 0;
   private lastSentVx = 0;
   private lastSentVy = 0;
   private lastNetSentAt = 0;
@@ -275,6 +277,9 @@ export class DynamicJoystick {
       vy = Math.sin(angle) * speedRatio;
     }
 
+    this.currentVx = vx;
+    this.currentVy = vy;
+
     // Immediate zero-latency update for 60/120 FPS client-side prediction
     this.opts.onStickInput({ vx, vy });
 
@@ -290,11 +295,33 @@ export class DynamicJoystick {
     }
   }
 
+  /**
+   * Re-synchronizes held virtual joystick state after a server `zone_change` (which zeroes server
+   * velocity and bumps `zoneEpoch`). Prevents stale `lastSentVx/Vy` from suppressing network sends
+   * while `onStickInput` keeps predicting movement in the new zone.
+   */
+  public resyncAfterZoneChange(): void {
+    this.lastSentVx = 0;
+    this.lastSentVy = 0;
+    this.lastNetSentAt = 0;
+    if (this.activePointerId !== null && this.isStickVisible && Math.hypot(this.currentVx, this.currentVy) >= 0.05) {
+      const vx = this.currentVx;
+      const vy = this.currentVy;
+      this.lastSentVx = vx;
+      this.lastSentVy = vy;
+      this.lastNetSentAt = performance.now();
+      this.opts.onStickInput({ vx, vy });
+      this.opts.onStickNetwork({ vx, vy });
+    }
+  }
+
   public releaseStick(): void {
     const wasMoving = this.isStickVisible || this.lastSentVx !== 0 || this.lastSentVy !== 0;
     this.activePointerId = null;
     this.isStickVisible = false;
     this.pendingEntityTap = null;
+    this.currentVx = 0;
+    this.currentVy = 0;
     this.lastSentVx = 0;
     this.lastSentVy = 0;
 

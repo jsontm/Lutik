@@ -683,6 +683,7 @@ interface ServerPlayer {
   stickVx: number;
   stickVy: number;
   lastMoveSeq: number;
+  zoneEpoch: number;
   dashVx: number;
   dashVy: number;
   dashSpeed: number;
@@ -1252,6 +1253,8 @@ export class GameWorld {
       sameCharSession.path = [];
       sameCharSession.stickVx = 0;
       sameCharSession.stickVy = 0;
+      sameCharSession.lastMoveSeq = 0;
+      sameCharSession.zoneEpoch = (sameCharSession.zoneEpoch || 0) + 1;
       sameCharSession.pendingInteraction = null;
       this.cancelActiveSkilling(sameCharSession, false);
       sameCharSession.attackHeld = false;
@@ -1293,6 +1296,7 @@ export class GameWorld {
         type: 'welcome',
         player: structuredClone(sameCharSession.state),
         map: zone.map,
+        zoneEpoch: sameCharSession.zoneEpoch,
         parties: this.listParties(),
         guild: this.getPlayerGuildSnapshot(sameCharSession.state, resumeNow),
         guildDirectory: this.listGuildDirectory(),
@@ -1338,6 +1342,7 @@ export class GameWorld {
       stickVx: 0,
       stickVy: 0,
       lastMoveSeq: 0,
+      zoneEpoch: 1,
       dashVx: 0,
       dashVy: 0,
       dashSpeed: 0,
@@ -1379,6 +1384,7 @@ export class GameWorld {
       type: 'welcome',
       player: structuredClone(state),
       map: zone.map,
+      zoneEpoch: sp.zoneEpoch,
       parties: this.listParties(),
       guild: this.getPlayerGuildSnapshot(state),
       guildDirectory: this.listGuildDirectory(),
@@ -1554,7 +1560,7 @@ export class GameWorld {
         this.handleMoveVec(sp, msg.dx, msg.dy, nowMs);
         return;
       case 'move_stick':
-        this.handleMoveStick(sp, msg.vx, msg.vy, nowMs, msg.seq);
+        this.handleMoveStick(sp, msg.vx, msg.vy, nowMs, msg.seq, msg.zoneEpoch);
         return;
       case 'target':
         this.handleTarget(sp, msg.monsterId, Boolean(msg.hold), nowMs);
@@ -2164,8 +2170,14 @@ export class GameWorld {
     rawVx: number,
     rawVy: number,
     nowMs: number,
-    seq?: number
+    seq?: number,
+    zoneEpoch?: number
   ): void {
+    // Discard stale in-flight movement inputs from a prior zone/teleport epoch so they cannot
+    // push the hero around inside the newly entered zone while `zone_change` is in flight.
+    if (typeof zoneEpoch === 'number' && Number.isFinite(zoneEpoch) && Math.floor(zoneEpoch) !== sp.zoneEpoch) {
+      return;
+    }
     if (typeof seq === 'number' && Number.isFinite(seq)) {
       const normalizedSeq = Math.floor(seq);
       if (normalizedSeq > sp.lastMoveSeq) {
@@ -12028,6 +12040,7 @@ export class GameWorld {
     sp.path = [];
     sp.stickVx = 0;
     sp.stickVy = 0;
+    sp.zoneEpoch = (sp.zoneEpoch || 0) + 1;
     sp.dashUntil = 0;
     sp.lastTeleportAt = nowMs;
     sp.pendingInteraction = null;
@@ -12063,7 +12076,8 @@ export class GameWorld {
     sp.send({
       type: 'zone_change',
       map: targetZone.map,
-      player: structuredClone(sp.state)
+      player: structuredClone(sp.state),
+      zoneEpoch: sp.zoneEpoch
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -13976,7 +13990,8 @@ export class GameWorld {
           zp.send({
             type: 'zone_change',
             map: hallZone.map,
-            player: zp.state
+            player: zp.state,
+            zoneEpoch: zp.zoneEpoch
           });
           this.sendZoneSnapshotToPlayer(zp, nowMs);
         }

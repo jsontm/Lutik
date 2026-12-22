@@ -240,6 +240,83 @@ describe('MovementReconciler (High-Ping Latency-Aware Movement)', () => {
     });
     expect(reconPost.targetX).toBeCloseTo(resumedX, 2);
   });
+
+  it('seeds a stopped baseline on zone_change reset so first move in a new zone never projects phantom pre-move velocity', () => {
+    const map = makeOpenMap();
+    const reconciler = new MovementReconciler();
+    const rttMs = 240;
+    const speed = PLAYER_SPEED_TILES_PER_SEC;
+
+    // Previously moving in Zone A
+    reconciler.recordStickInput(1, 0, 0, 1);
+    reconciler.onServerAck(1);
+
+    // Zone transition at t = 1000ms resets reconciler with stopped baseline at t = 1000ms
+    reconciler.reset(1000);
+
+    // Player stands still for 1 second, then presses East at t = 2000ms (seq = 2)
+    const seq2 = reconciler.recordStickInput(1, 0, 2000, 1);
+    expect(seq2).toBe(2);
+
+    // 50ms later (t = 2050ms), client walked 50ms East while server is still at spawn x = 2.0
+    const expectedX = 2 + 0.05 * speed;
+    const recon = reconciler.computeReconciliationTarget({
+      map,
+      curX: expectedX,
+      curY: 9,
+      authX: 2,
+      authY: 9,
+      liveStickVx: 1,
+      liveStickVy: 0,
+      baseSpeedMult: 1,
+      nowMs: 2050,
+      snapshotReceivedAtMs: 2050,
+      rttMs,
+      isServerDashingOrBlink: false
+    });
+    // Must replay only [2000, 2050] (50ms), NEVER [1810, 2000] phantom velocity!
+    expect(recon.targetX).toBeCloseTo(expectedX, 2);
+  });
+
+  it('tracks held stick seamlessly right after zone_change without rubberbanding even when RTT is underestimated', () => {
+    const map = makeOpenMap();
+    const reconciler = new MovementReconciler();
+    const speed = PLAYER_SPEED_TILES_PER_SEC;
+
+    // Walking East in Zone A
+    reconciler.recordStickInput(1, 0, 0, 1);
+    reconciler.onServerAck(1);
+
+    // Zone B entered at t = 1000ms; held stick immediately resyncs with fresh seq 2 at t = 1000ms
+    reconciler.reset(1000);
+    const seq2 = reconciler.recordStickInput(1, 0, 1000, 1);
+    expect(seq2).toBe(2);
+
+    // Before seq 2 is ACKed, server snapshots report spawn x = 2.0 with stale ackMoveSeq = 1
+    for (const [nowMs, estRtt] of [
+      [1050, 240],
+      [1150, 240],
+      [1200, 120] // underestimated RTT spike!
+    ] as const) {
+      const elapsedSec = (nowMs - 1000) / 1000;
+      const curX = 2 + elapsedSec * speed;
+      const recon = reconciler.computeReconciliationTarget({
+        map,
+        curX,
+        curY: 9,
+        authX: 2,
+        authY: 9,
+        liveStickVx: 1,
+        liveStickVy: 0,
+        baseSpeedMult: 1,
+        nowMs,
+        snapshotReceivedAtMs: nowMs,
+        rttMs: estRtt,
+        isServerDashingOrBlink: false
+      });
+      expect(recon.targetX).toBeCloseTo(curX, 2);
+    }
+  });
 });
 
 describe('CombatActionPredictor (Client-Side Swings, Spells, Dodge Roll & Blink)', () => {
