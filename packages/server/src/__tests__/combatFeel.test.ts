@@ -1001,6 +1001,40 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     expect(fullStepDx).toBeGreaterThan(shortStepDx + 0.9);
     expect(fullStepDx).toBeGreaterThan(2.0);
   });
+
+  it('echoes monotonic move_stick sequence numbers as ackMoveSeq on both moving and stopping state snapshots', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('SeqHero', 'knight', (m) => msgs.push(m));
+    hero.x = 12;
+    hero.y = 12;
+
+    // Initial tick before any move_stick -> ackMoveSeq omitted
+    world.tick(1000);
+    const statesBefore = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+    expect(statesBefore.length).toBeGreaterThan(0);
+    expect(statesBefore[statesBefore.length - 1].ackMoveSeq).toBeUndefined();
+
+    // Send moving stick seq 1 -> echoed on next state snapshot
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 1, vy: 0, seq: 1 }, 1020);
+    world.tick(1050);
+    const statesAfterMove = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+    expect(statesAfterMove[statesAfterMove.length - 1].ackMoveSeq).toBe(1);
+
+    // Send stopping stick seq 2 (vx=0, vy=0) -> ALSO echoed monotonically!
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 0, vy: 0, seq: 2 }, 1070);
+    world.tick(1100);
+    const statesAfterStop = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+    expect(statesAfterStop[statesAfterStop.length - 1].ackMoveSeq).toBe(2);
+
+    // Out-of-order lower seq must never regress ackMoveSeq
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 0, vy: 0, seq: 1 }, 1120);
+    world.tick(1150);
+    const statesAfterStale = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+    expect(statesAfterStale[statesAfterStale.length - 1].ackMoveSeq).toBe(2);
+  });
 });
+
 
 

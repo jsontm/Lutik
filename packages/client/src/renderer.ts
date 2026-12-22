@@ -13,7 +13,6 @@ import {
   getFishingToolStyle,
   getNpcQuestMarkerDetail,
   getPlayerJobTier,
-  getPlayerMoveSpeedMultiplier,
   getPortalRect,
   getPortalSignpostPos,
   getSkillRank,
@@ -58,6 +57,7 @@ import {
   type ZoneSnapshot
 } from '@lutik/shared';
 import { audio } from './audio';
+import { CombatActionPredictor, MovementReconciler } from './prediction';
 import {
   CHARACTER_SPRITE_BODY_SIZE,
   CHARACTER_SPRITE_PAD,
@@ -880,6 +880,10 @@ export class WorldRenderer {
   private shakeDuration = 1;
   private hitstopUntil = 0;
   private hitstopFrozenServerNow = 0;
+  private hitstopFrozenLocalNow = 0;
+  private readonly moveReconciler = new MovementReconciler();
+  private readonly combatPredictor = new CombatActionPredictor();
+  private estimatedRttMs = 0;
   private dummyHits: Array<{ amount: number; at: number; isCrit?: boolean }> = [];
   private dummyPeak = 0;
   private dummyLastHitAt = 0;
@@ -1043,11 +1047,48 @@ export class WorldRenderer {
     }
   }
 
+  private getEstimatedServerNow(nowPerf = performance.now()): number {
+    return this.snapshot
+      ? this.snapshot.serverTime + Math.min(80, Math.max(0, nowPerf - this.snapshotReceivedAt))
+      : Date.now();
+  }
+
+  setEstimatedRttMs(rttMs: number): void {
+    this.estimatedRttMs = Number.isFinite(rttMs) && rttMs > 0 ? rttMs : 0;
+  }
+
+  setServerAckMoveSeq(ackMoveSeq: number | undefined): void {
+    this.moveReconciler.onServerAck(ackMoveSeq);
+  }
+
+  getSelfRenderPos(): { x: number; y: number } | null {
+    if (!this.self) return null;
+    const smooth = this.smoothPos.get(this.self.id);
+    return smooth ? { x: smooth.x, y: smooth.y } : { x: this.self.x, y: this.self.y };
+  }
+
+  shouldSuppressServerMobilitySfx(kind: 'blink' | 'dodge'): boolean {
+    return this.combatPredictor.shouldSuppressServerMobilitySfx(kind, performance.now(), this.estimatedRttMs);
+  }
+
+  shouldSuppressServerMainSpellSfx(spellId: string): boolean {
+    return this.combatPredictor.shouldSuppressServerMainSpellSfx(spellId, performance.now(), this.estimatedRttMs);
+  }
+
   setSnapshot(self: PlayerState, snapshot: ZoneSnapshot): void {
+    const snapNowPerf = performance.now();
+    this.combatPredictor.onServerState(self, snapNowPerf, this.estimatedRttMs);
+
     // Trigger synced auto-attack SFX whenever our character fires a new auto-attack
     if (this.lastSelfAttackAt >= 0 && self.lastAttackAt > this.lastSelfAttackAt) {
       const firedSpellId = self.combatAction?.spellId;
-      if (firedSpellId && SPELLS[firedSpellId]) {
+      const alreadyPlayedLocally = this.combatPredictor.shouldSuppressServerAttackSfx(
+        snapNowPerf,
+        this.estimatedRttMs
+      );
+      if (alreadyPlayedLocally) {
+        // Basic-attack SFX already played immediately on client prediction!
+      } else if (firedSpellId && SPELLS[firedSpellId]) {
         // Slotted Main Button spell plays its own full playSpellCast SFX via the effect event!
       } else if (self.classId === 'knight' || getEquippedSkillingTool(self)) {
         const ak = self.combatAction?.kind;
@@ -1108,7 +1149,6 @@ export class WorldRenderer {
     }
 
     // Track tree/ore hits and timber felling transitions for tactile multi-chop visual feedback
-    const snapNowPerf = performance.now();
     if (snapshot.zoneId !== this.nodeTrackingZoneId) {
       this.nodeTrackingZoneId = snapshot.zoneId;
       this.nodePrevHp.clear();
@@ -1188,6 +1228,174 @@ export class WorldRenderer {
         this.localFacing = vx < 0 ? 'left' : 'right';
       }
     }
+  }
+
+  recordNetworkMoveStick(vx: number, vy: number): number {
+    this.setLocalStick(vx, vy);
+    const now = performance.now();
+    const serverNow = this.getEstimatedServerNow(now);
+    const baseSpeedMult = this.self
+      ? this.combatPredictor.getBaseMoveSpeedMultiplier(this.self, serverNow)
+      : 1;
+    return this.moveReconciler.recordStickInput(vx, vy, now, baseSpeedMult);
+  }
+
+  predictBasicAttack(aimX: number, aimY: number): boolean {
+    if (!this.self || !this.map) return false;
+    const now = performance.now();
+    const serverNow = this.getEstimatedServerNow(now);
+    let curPos = this.smoothPos.get(this.self.id);
+    if (!curPos) {
+      curPos = { x: this.self.x, y: this.self.y };
+      this.smoothPos.set(this.self.id, curPos);
+    }
+
+    const pred = this.combatPredictor.predictBasicAttack(
+      this.self,
+      this.map,
+      curPos.x,
+      curPos.y,
+      aimX,
+      aimY,
+      now,
+      this.estimatedRttMs,
+      serverNow
+    );
+    if (!pred) return false;
+
+    if (!this.attackAimActive && Math.hypot(this.localStickVx, this.localStickVy) < 0.05) {
+      this.localAimX = pred.dirX;
+      this.localAimY = pred.dirY;
+      if (Math.abs(pred.dirX) >= 0.12) {
+        this.localFacing = pred.dirX < 0 ? 'left' : 'right';
+      }
+    }
+
+    if (pred.action && pred.moveSpeedMult < 0.999) {
+      this.moveReconciler.recordActionSpeedWindow(now, pred.action.endsAt, pred.moveSpeedMult);
+    }
+    if (pred.stepImpulse > 0) {
+      const stepped = moveContinuous(this.map, curPos.x, curPos.y, pred.dirX, pred.dirY, 1, pred.stepImpulse);
+      curPos.x = stepped.x;
+      curPos.y = stepped.y;
+      this.moveReconciler.recordStepImpulse(pred.dirX, pred.dirY, pred.stepImpulse, now);
+    }
+
+    if (pred.kind === 'main_spell' && pred.spellId) {
+      audio.playSpellCast(pred.spellId, getActiveSpellMutatorId(this.self, pred.spellId));
+    } else if (pred.basicAttackId === 'basic_unarmed_punch') {
+      audio.playPunch(pred.action?.comboStep ?? 1);
+    } else if (this.self.classId === 'knight' || pred.isHoldingSkillingTool) {
+      const ak = pred.action?.kind;
+      const swingVariant =
+        ak === 'paladin_cut' ||
+        ak === 'paladin_shield_bash' ||
+        ak === 'paladin_sun_chop' ||
+        ak === 'zerk_wide_rip' ||
+        ak === 'zerk_heavy_chop' ||
+        ak === 'swipe_r' ||
+        ak === 'poke'
+          ? ak
+          : 'swipe_l';
+      audio.playSwordSwing(undefined, swingVariant);
+    } else if (this.self.classId === 'wizard') {
+      audio.playFireballShot();
+    } else {
+      audio.playBowShot();
+    }
+
+    return true;
+  }
+
+  predictSpellCast(spellId: string, aimX?: number, aimY?: number, distanceRatio?: number): boolean {
+    if (!this.self || !this.map) return false;
+    const now = performance.now();
+    const serverNow = this.getEstimatedServerNow(now);
+    let curPos = this.smoothPos.get(this.self.id);
+    if (!curPos) {
+      curPos = { x: this.self.x, y: this.self.y };
+      this.smoothPos.set(this.self.id, curPos);
+    }
+
+    const pred = this.combatPredictor.predictSpellCast(
+      this.self,
+      this.map,
+      curPos.x,
+      curPos.y,
+      spellId,
+      aimX,
+      aimY,
+      distanceRatio,
+      now,
+      this.estimatedRttMs,
+      serverNow
+    );
+    if (!pred) return false;
+
+    if (!this.attackAimActive) {
+      this.localAimX = pred.dirX;
+      this.localAimY = pred.dirY;
+      if (Math.abs(pred.dirX) >= 0.12) {
+        this.localFacing = pred.dirX < 0 ? 'left' : 'right';
+      }
+    }
+
+    if (pred.kind === 'dodge_roll') {
+      if (pred.canceledAction) {
+        this.moveReconciler.cancelActiveSpeedWindowsAt(now);
+      }
+      this.effects.push({
+        id: `pred_dodge_${Math.round(now)}`,
+        kind: 'dodge',
+        fromX: curPos.x,
+        fromY: curPos.y,
+        toX: curPos.x + pred.dirX * (pred.dashSpeed * (pred.dashDurationMs / 1000)),
+        toY: curPos.y + pred.dirY * (pred.dashSpeed * (pred.dashDurationMs / 1000)),
+        text: 'DODGE!',
+        color: pred.color,
+        sourcePlayerId: this.self.id,
+        spellId: pred.spellId,
+        timestamp: Date.now(),
+        createdAt: now,
+        durationMs: 720
+      });
+      return true;
+    }
+
+    if (pred.kind === 'blink') {
+      if (pred.canceledAction) {
+        this.moveReconciler.cancelActiveSpeedWindowsAt(now);
+      }
+      curPos.x = pred.toX;
+      curPos.y = pred.toY;
+      this.effects.push({
+        id: `pred_blink_${Math.round(now)}`,
+        kind: 'blink',
+        fromX: pred.fromX,
+        fromY: pred.fromY,
+        toX: pred.toX,
+        toY: pred.toY,
+        text: 'BLINK!',
+        color: pred.color,
+        sourcePlayerId: this.self.id,
+        spellId: pred.spellId,
+        timestamp: Date.now(),
+        createdAt: now,
+        durationMs: 380
+      });
+      return true;
+    }
+
+    if (pred.action && pred.moveSpeedMult < 0.999) {
+      this.moveReconciler.recordActionSpeedWindow(now, pred.action.endsAt, pred.moveSpeedMult);
+    }
+    if (pred.stepImpulse > 0) {
+      const stepped = moveContinuous(this.map, curPos.x, curPos.y, pred.dirX, pred.dirY, 1, pred.stepImpulse);
+      curPos.x = stepped.x;
+      curPos.y = stepped.y;
+      this.moveReconciler.recordStepImpulse(pred.dirX, pred.dirY, pred.stepImpulse, now);
+    }
+    return true;
   }
 
   setAttackAim(aimX: number, aimY: number): void {
@@ -1411,6 +1619,8 @@ export class WorldRenderer {
     this.localStickVy = 0;
     this.attackAimActive = false;
     this.spellAimPreview = null;
+    this.moveReconciler.reset();
+    this.combatPredictor.reset();
     audio.setFloatingActive(false);
   }
 
@@ -1433,6 +1643,14 @@ export class WorldRenderer {
     const dummy = this.snapshot?.monsters.find((m) => m.isTrainingDummy);
     const weightySelf = this.self?.combatFeel?.mode === 'weighty';
     for (const ev of events) {
+      if (
+        (ev.kind === 'blink' || ev.kind === 'dodge') &&
+        this.self &&
+        Math.hypot(ev.fromX - this.self.x, ev.fromY - this.self.y) <= 5.5 &&
+        this.combatPredictor.shouldSuppressServerMobilityEffect(ev.kind, now, this.estimatedRttMs)
+      ) {
+        continue;
+      }
       const durationMs =
         ev.kind === 'slash'
           ? ev.actionKind === 'berserker_whirl'
@@ -1593,6 +1811,7 @@ export class WorldRenderer {
         if (weightySelf && isSelfSource && this.snapshot) {
           this.hitstopFrozenServerNow =
             this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopFrozenLocalNow = now;
           this.hitstopUntil = Math.max(this.hitstopUntil, now + 52);
         }
         for (let i = 0; i < 7; i++) {
@@ -1615,6 +1834,7 @@ export class WorldRenderer {
         if (weightySelf && this.snapshot) {
           this.hitstopFrozenServerNow =
             this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopFrozenLocalNow = now;
           this.hitstopUntil = Math.max(this.hitstopUntil, now + 64);
         }
         for (let i = 0; i < 10; i++) {
@@ -1637,6 +1857,7 @@ export class WorldRenderer {
         if (weightySelf && this.snapshot) {
           this.hitstopFrozenServerNow =
             this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopFrozenLocalNow = now;
           this.hitstopUntil = Math.max(this.hitstopUntil, now + 44);
         }
         for (let i = 0; i < 8; i++) {
@@ -1657,7 +1878,17 @@ export class WorldRenderer {
         // Every single melee connect (even on a Lv.1 Slime!) gets crisp micro-hitstop & directional cut sparks!
         const distFromSelf = Math.hypot(ev.toX - this.self.x, ev.toY - this.self.y);
         if (distFromSelf <= 2.9 && this.snapshot) {
-          const curKind = this.self.combatAction?.kind;
+          const estServerNow = this.getEstimatedServerNow(now);
+          const vis = this.combatPredictor.getVisualCombatAction(
+            this.self,
+            this.self.combatAction ?? null,
+            estServerNow,
+            now,
+            false,
+            now,
+            estServerNow
+          );
+          const curKind = vis.action?.kind ?? this.self.combatAction?.kind;
           const isHeavy =
             curKind === 'poke' ||
             curKind === 'bonk' ||
@@ -1667,8 +1898,8 @@ export class WorldRenderer {
             curKind === 'zerk_wide_rip' ||
             curKind === 'zerk_heavy_chop' ||
             curKind === 'crushing_breaker';
-          this.hitstopFrozenServerNow =
-            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopFrozenServerNow = estServerNow;
+          this.hitstopFrozenLocalNow = now;
           this.hitstopUntil = Math.max(this.hitstopUntil, now + (isHeavy ? 48 : 30));
           this.triggerCameraShake(isHeavy ? 2.4 : 1.35, isHeavy ? 105 : 70);
           const cutAng = Math.atan2(ev.toY - this.self.y, ev.toX - this.self.x);
@@ -1868,26 +2099,67 @@ export class WorldRenderer {
       return cur;
     }
 
-    const drift = Math.hypot(authX - cur.x, authY - cur.y);
-    if (drift > 1.8) {
-      // Snap cleanly on Wizard Arcane Blink / teleport / zone transition
-      cur.x = authX;
-      cur.y = authY;
+    const now = performance.now();
+    const serverNow = this.getEstimatedServerNow(now);
+    const rawDrift = Math.hypot(authX - cur.x, authY - cur.y);
+
+    // 1. Predicted Dodge Roll / Nimble Step: glide smoothly at 60/120fps on frame 0
+    if (this.connected && this.map && this.combatPredictor.isPredictedDashActive(now)) {
+      if (rawDrift > 7.0) {
+        cur.x = authX;
+        cur.y = authY;
+        return cur;
+      }
+      const stepped = this.combatPredictor.stepPredictedDash(this.map, cur.x, cur.y, dtSec, now);
+      cur.x = stepped.x;
+      cur.y = stepped.y;
       return cur;
     }
 
+    // 2. Post-blink / post-dodge confirmation grace: keep allowing forward stick movement
+    // without letting stale pre-mobility snapshots yank the hero backward while awaiting server confirmation.
     const stickMag = Math.hypot(this.localStickVx, this.localStickVy);
-    const isInDodgeOrBlink = Boolean(
-      this.self && this.snapshot && this.snapshot.serverTime < this.self.invulnUntil
+    if (this.connected && this.map && this.combatPredictor.isInMobilityGrace(now)) {
+      if (rawDrift > 7.5) {
+        cur.x = authX;
+        cur.y = authY;
+        return cur;
+      }
+      if (stickMag >= 0.05) {
+        const effMult = this.self
+          ? this.combatPredictor.getEffectiveMoveSpeedMultiplier(this.self, serverNow, now)
+          : 1;
+        const moveSpeed = PLAYER_SPEED_TILES_PER_SEC * effMult;
+        if (moveSpeed > 0.001) {
+          const next = moveContinuous(
+            this.map,
+            cur.x,
+            cur.y,
+            this.localStickVx,
+            this.localStickVy,
+            dtSec,
+            moveSpeed
+          );
+          cur.x = next.x;
+          cur.y = next.y;
+        }
+      }
+      return cur;
+    }
+
+    // 3. Local 60/120fps movement prediction using shared collision physics + predicted combatAction speed lock
+    const isServerDashingOrBlink = Boolean(
+      this.self &&
+        this.snapshot &&
+        this.snapshot.serverTime < this.self.invulnUntil &&
+        !this.combatPredictor.isPredictedInvuln(now) &&
+        stickMag < 0.05
     );
-    if (this.connected && stickMag >= 0.05 && this.map && !isInDodgeOrBlink) {
-      // 60/120 FPS client-side prediction using exact same shared collision physics
-      const predNow = this.snapshot
-        ? this.snapshot.serverTime + Math.min(80, Math.max(0, performance.now() - this.snapshotReceivedAt))
-        : Date.now();
-      const moveSpeed =
-        PLAYER_SPEED_TILES_PER_SEC *
-        (this.self ? getPlayerMoveSpeedMultiplier(this.self, predNow) : 1);
+    if (this.connected && stickMag >= 0.05 && this.map && !isServerDashingOrBlink) {
+      const effMult = this.self
+        ? this.combatPredictor.getEffectiveMoveSpeedMultiplier(this.self, serverNow, now)
+        : 1;
+      const moveSpeed = PLAYER_SPEED_TILES_PER_SEC * effMult;
       if (moveSpeed > 0.001) {
         const next = moveContinuous(
           this.map,
@@ -1901,16 +2173,50 @@ export class WorldRenderer {
         cur.x = next.x;
         cur.y = next.y;
       }
-      // Gentle reconciliation toward authoritative state so there is never visible rubber-banding
-      const pull = 1 - Math.exp(-(moveSpeed <= 0.001 ? 14 : 5.5) * dtSec);
-      cur.x += (authX - cur.x) * pull;
-      cur.y += (authY - cur.y) * pull;
-    } else {
-      // Smooth glide to resting/auto-pathed/dashing authoritative position
-      const blendRate = isInDodgeOrBlink ? 24 : 18;
-      const blend = 1 - Math.exp(-blendRate * dtSec);
-      cur.x += (authX - cur.x) * blend;
-      cur.y += (authY - cur.y) * blend;
+    }
+
+    if (!this.map) {
+      if (rawDrift > 2.2) {
+        cur.x = authX;
+        cur.y = authY;
+      } else {
+        const blend = 1 - Math.exp(-16 * dtSec);
+        cur.x += (authX - cur.x) * blend;
+        cur.y += (authY - cur.y) * blend;
+      }
+      return cur;
+    }
+
+    // 4. Latency-aware ACK-bounded reconciliation (eliminates backward pull on stops & corner turns)
+    const baseSpeedMult = this.self
+      ? this.combatPredictor.getBaseMoveSpeedMultiplier(this.self, serverNow)
+      : 1;
+    const recon = this.moveReconciler.computeReconciliationTarget({
+      map: this.map,
+      curX: cur.x,
+      curY: cur.y,
+      authX,
+      authY,
+      liveStickVx: this.localStickVx,
+      liveStickVy: this.localStickVy,
+      baseSpeedMult,
+      nowMs: now,
+      snapshotReceivedAtMs: this.snapshotReceivedAt || now,
+      rttMs: this.estimatedRttMs,
+      isServerDashingOrBlink
+    });
+
+    const dx = recon.targetX - cur.x;
+    const dy = recon.targetY - cur.y;
+    const err = Math.hypot(dx, dy);
+    if (err > recon.snapThreshold) {
+      // Snap cleanly on server teleport / portal / respawn / severe desync
+      cur.x = authX;
+      cur.y = authY;
+    } else if (recon.pullRate > 0 && err > recon.deadzone) {
+      const pull = 1 - Math.exp(-recon.pullRate * dtSec);
+      cur.x += dx * pull;
+      cur.y += dy * pull;
     }
 
     return cur;
@@ -6697,15 +7003,27 @@ export class WorldRenderer {
       }
 
       const serverNow = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
-      const isAttackAnim = serverNow < p.attackAnimUntil;
       const isBlocking = serverNow < p.blockUntil;
-      const isInvuln = serverNow < p.invulnUntil;
-      const activeCombatAction = isSelf ? (this.self.combatAction ?? p.combatAction ?? null) : (p.combatAction ?? null);
       const isWeightyMode = isSelf
         ? this.self.combatFeel?.mode === 'weighty'
         : p.combatFeelMode === 'weighty';
-      const actionNow =
-        isSelf && isWeightyMode && now < this.hitstopUntil ? this.hitstopFrozenServerNow : serverNow;
+      const selfVisualAction = isSelf
+        ? this.combatPredictor.getVisualCombatAction(
+            this.self,
+            this.self.combatAction ?? p.combatAction ?? null,
+            serverNow,
+            now,
+            isWeightyMode && now < this.hitstopUntil,
+            this.hitstopFrozenLocalNow,
+            this.hitstopFrozenServerNow
+          )
+        : null;
+      const isAttackAnim = selfVisualAction ? selfVisualAction.isAttackAnim : serverNow < p.attackAnimUntil;
+      const isInvuln = serverNow < p.invulnUntil || (isSelf && this.combatPredictor.isPredictedInvuln(now));
+      const activeCombatAction = selfVisualAction ? selfVisualAction.action : (p.combatAction ?? null);
+      const actionNow = selfVisualAction
+        ? selfVisualAction.actionNow
+        : serverNow;
 
       // Resolve live aim vector (tracks right-stick/spell aim at 60fps and server combatAction/attackDir for all heroes!)
       const activeSpellPreview = isSelf ? this.spellAimPreview : null;

@@ -1859,7 +1859,7 @@ export type ClientMessage =
   | { type: 'move_to'; x: number; y: number }
   | { type: 'step'; dir: Direction }
   | { type: 'move_vec'; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
-  | { type: 'move_stick'; vx: number; vy: number }
+  | { type: 'move_stick'; vx: number; vy: number; seq?: number }
   | { type: 'target'; monsterId: string | null; hold?: boolean }
   | { type: 'attack_aim'; aimX: number; aimY: number; active: boolean }
   | { type: 'attack_release' }
@@ -2066,6 +2066,7 @@ export type ServerMessage =
       self: PlayerState;
       selfDelta?: boolean;
       snapshotDelta?: boolean;
+      ackMoveSeq?: number;
       snapshot: ZoneSnapshot;
       parties?: PartyState[];
       guild?: GuildState | null;
