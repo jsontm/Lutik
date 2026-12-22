@@ -102,6 +102,7 @@ export class SkillingMiniGameController {
   private readonly haulTracker = new SkillingHaulTracker();
   private haulHideTimer: ReturnType<typeof setTimeout> | null = null;
   private haulFadeTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastHaulRenderSig = '';
 
   constructor(private readonly send: (msg: ClientMessage) => void) {
     this.fishPill = document.getElementById('fishing-status-pill');
@@ -214,14 +215,14 @@ export class SkillingMiniGameController {
     this.haulTracker.beginSession(skill, mode, player, mastery);
     const view = this.haulTracker.buildView();
     if (view && (view.kind === 'pouch_slots' || view.entries.length > 0)) {
-      this.renderHaulTray(view);
+      this.renderHaulTray(view, false);
     }
   }
 
   public recordHaul(haul: SkillHaulEvent, player?: PlayerState | null): SkillingHaulView {
     this.clearHaulTimers();
     const view = this.haulTracker.recordHaul(haul, player);
-    this.renderHaulTray(view);
+    this.renderHaulTray(view, true);
     this.scheduleHaulAutoHide();
     return view;
   }
@@ -232,7 +233,7 @@ export class SkillingMiniGameController {
     if (this.haulRoot && !this.haulRoot.hidden) {
       const view = this.haulTracker.buildView();
       if (view && (view.kind === 'pouch_slots' || view.entries.length > 0)) {
-        this.renderHaulTray(view);
+        this.renderHaulTray(view, false);
       }
     }
   }
@@ -240,6 +241,7 @@ export class SkillingMiniGameController {
   public dismissHaulTray(): void {
     this.clearHaulTimers();
     this.haulTracker.clear();
+    this.lastHaulRenderSig = '';
     if (this.haulRoot) {
       this.haulRoot.hidden = true;
       this.haulRoot.classList.remove('is-fading');
@@ -259,6 +261,7 @@ export class SkillingMiniGameController {
       this.haulRoot.classList.add('is-fading');
       this.haulFadeTimer = setTimeout(() => {
         this.haulFadeTimer = null;
+        this.lastHaulRenderSig = '';
         if (this.haulRoot) {
           this.haulRoot.hidden = true;
           this.haulRoot.classList.remove('is-fading');
@@ -268,8 +271,31 @@ export class SkillingMiniGameController {
     }, delayMs);
   }
 
-  private renderHaulTray(view: SkillingHaulView): void {
+  private computeHaulRenderSig(view: SkillingHaulView): string {
+    const masteryBit = view.mastery
+      ? `${view.mastery.band}:${view.mastery.label}:${view.mastery.successPct}`
+      : '';
+    if (view.kind === 'pouch_slots') {
+      const itemsBit = view.peekingPouch
+        ? view.pouchSummary.map((e) => `${e.templateId}:${e.quantity}:${e.rarity}`).join(',')
+        : view.slots.map((c) => (c.item ? `${c.item.templateId}:${c.item.rarity}` : '_')).join(',');
+      return `p|${view.skill}|${view.stage}|${view.peekingPouch ? 1 : 0}|${view.pouchUsed}/${view.pouchCap}|${view.bagUsed}/${view.bagMax}|${view.sessionXp}|${view.pageLabel ?? ''}|${view.earlierBagCount}|${masteryBit}|${itemsBit}`;
+    }
+    const entriesBit = view.entries
+      .map((e) => `${e.templateId}:${e.quantity}:${e.burntQuantity}:${e.rarity}`)
+      .join(',');
+    return `s|${view.skill}|${view.bagUsed}/${view.bagMax}|${view.sessionXp}|${masteryBit}|${entriesBit}`;
+  }
+
+  private renderHaulTray(view: SkillingHaulView, animateNew = false): void {
     if (!this.haulRoot || !this.haulBadges || !this.haulMeta || !this.haulTrack) return;
+
+    const sig = this.computeHaulRenderSig(view);
+    if (!animateNew && !this.haulRoot.hidden && sig === this.lastHaulRenderSig) {
+      this.syncHaulDockPosition();
+      return;
+    }
+    this.lastHaulRenderSig = sig;
 
     this.haulRoot.hidden = false;
     this.haulRoot.classList.remove('is-fading');
@@ -321,7 +347,7 @@ export class SkillingMiniGameController {
         for (const entry of visibleSpecies) {
           const src = getItemSpriteDataUrl(entry.templateId);
           const rarCls = entry.rarity !== 'common' ? ` rarity-${entry.rarity}` : '';
-          const newCls = entry.isNew ? ' is-new' : '';
+          const newCls = animateNew && entry.isNew ? ' is-new' : '';
           parts.push(
             `<span class="haul-slot is-filled is-grouped${rarCls}${newCls}" title="${entry.name} ×${entry.quantity}"><img src="${src}" alt="${entry.name}" draggable="false" /><span class="haul-slot-qty">×${entry.quantity}</span></span>`
           );
@@ -338,7 +364,7 @@ export class SkillingMiniGameController {
           if (cell.item) {
             const src = getItemSpriteDataUrl(cell.item.templateId);
             const rarCls = cell.item.rarity !== 'common' ? ` rarity-${cell.item.rarity}` : '';
-            const newCls = cell.isNew ? ' is-new' : '';
+            const newCls = animateNew && cell.isNew ? ' is-new' : '';
             parts.push(
               `<span class="haul-slot is-filled${bagCls}${rarCls}${newCls}" title="${cell.item.name}"><img src="${src}" alt="${cell.item.name}" draggable="false" /></span>`
             );
@@ -360,7 +386,7 @@ export class SkillingMiniGameController {
       for (const entry of view.entries) {
         const src = getItemSpriteDataUrl(entry.templateId);
         const rarCls = entry.rarity !== 'common' ? ` rarity-${entry.rarity}` : '';
-        const newCls = entry.lastSeq === view.latestSeq ? ' is-new' : '';
+        const newCls = animateNew && entry.lastSeq === view.latestSeq ? ' is-new' : '';
         if (entry.quantity > 0) {
           const showName = view.entries.length <= 2 ? `<span class="haul-showcase-name">${entry.name}</span>` : '';
           chips.push(
@@ -369,7 +395,7 @@ export class SkillingMiniGameController {
         }
         if (entry.burntQuantity > 0) {
           chips.push(
-            `<span class="haul-showcase-chip is-burnt${entry.quantity === 0 ? newCls : ''}" title="Burnt ${entry.name}"><span class="haul-showcase-name">Burnt</span><span class="haul-showcase-qty">×${entry.burntQuantity}</span></span>`
+            `<span class="haul-showcase-chip is-burnt${animateNew && entry.quantity === 0 ? newCls : ''}" title="Burnt ${entry.name}"><span class="haul-showcase-name">Burnt</span><span class="haul-showcase-qty">×${entry.burntQuantity}</span></span>`
           );
         }
       }
