@@ -224,6 +224,24 @@ import {
   renderRegionalMapBackdrop,
   zoneTileToCanvasPct
 } from '../worldMapArt';
+import {
+  BUTTON_EXIT_THRESHOLD,
+  BUTTON_ZOOM_STEP,
+  MAX_CONTINENT_PRE_SWAP_SCALE,
+  MAX_REGION_PRE_SWAP_SCALE,
+  MAX_ZONE_SCALE,
+  MIN_ELASTIC_SCALE,
+  MIN_REST_SCALE,
+  clampMapCamera,
+  computeCameraTransform,
+  computeFittedCanvasSize,
+  pickRegionForContinentPoint,
+  pickZoneForRegionPoint,
+  resolveSemanticZoomTransition,
+  stagePointToMapNorm,
+  zoomCameraAtAnchor,
+  type AtlasLayerId
+} from '../worldMapZoom';
 
 
 import {
@@ -1717,33 +1735,203 @@ export function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
 }
 
 
+const OVERWORLD_BLUEPRINT_ZONE_IDS = new Set(Object.keys(OVERWORLD_BLUEPRINTS));
+
+interface WorldMapController {
+  ctx: ModalContext;
+  syncView: (animateLayerSwap?: boolean, swapDir?: 'in' | 'out') => void;
+}
+
+const worldMapControllers = new WeakMap<HTMLElement, WorldMapController>();
+
 export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
-  const { player, parties, friends, nearbyPlayers, serverNow, worldBoss, miniEvent, compactPhone } = ctx;
-  const discovered = new Set(player.discoveredZones ?? ['valenhold']);
-  discovered.add('valenhold');
-  if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
-
-  const isValenholdInterior = player.zoneId.startsWith('valenhold_');
-  const effectiveMapZoneId = isValenholdInterior ? 'valenhold' : player.zoneId;
-  const inInstance = !WORLD_MAP_ZONE_MAP[effectiveMapZoneId];
-  const currentRegion = getRegionForZoneId(effectiveMapZoneId);
-
-  // Initialize default view on fresh open: straight to your current Region (Layer 2)
-  if (!modalUiState.worldMapLayer) {
-    modalUiState.worldMapLayer = 'region';
-    modalUiState.worldMapRegionId = currentRegion.id;
-    modalUiState.worldMapZoneViewId = WORLD_MAP_ZONE_MAP[effectiveMapZoneId] ? effectiveMapZoneId : 'valenhold';
+  const existing = worldMapControllers.get(container);
+  if (existing && container.querySelector('#wm-scroll-wrap')) {
+    existing.ctx = ctx;
+    existing.syncView(false);
+    return;
   }
-  const activeRegion =
-    (modalUiState.worldMapRegionId && WORLD_MAP_REGION_MAP[modalUiState.worldMapRegionId]) || currentRegion;
-  const activeZoneId =
-    (modalUiState.worldMapZoneViewId && OVERWORLD_BLUEPRINTS[modalUiState.worldMapZoneViewId]
-      ? modalUiState.worldMapZoneViewId
-      : activeRegion.zoneIds.find((id) => Boolean(OVERWORLD_BLUEPRINTS[id])) ?? 'valenhold');
-  const activeZoneDef = WORLD_MAP_ZONE_MAP[activeZoneId] ?? WORLD_MAP_ZONE_MAP.valenhold;
-  const activeLayer = modalUiState.worldMapLayer;
 
-  // Resolve overworld door coordinates for any Valenhold interior
+  // Mount persistent fullscreen shell ONCE per window lifecycle so 2-finger pinch,
+  // momentum pan, and wheel zoom stay silky smooth across dynamic layer swaps and 20Hz live ticks.
+  container.innerHTML = `
+    <div class="worldmap-viewport-stage" id="wm-scroll-wrap">
+      <div class="worldmap-canvas" id="wm-canvas" role="region" aria-label="World Map"></div>
+
+      <div class="wm-hud-top-left" id="wm-hud-top-left"></div>
+      <div class="wm-hud-top-center" id="wm-hud-top-center"></div>
+
+      <div class="wm-hud-top-right" role="toolbar" aria-label="Map Controls">
+        <button
+          type="button"
+          class="wm-overlay-btn wm-close-btn"
+          id="btn-wm-close"
+          aria-label="Close World Map"
+          title="Close Map (Esc / M)"
+        >✕</button>
+        <div class="wm-zoom-stack" role="group" aria-label="Map Zoom Controls">
+          <button
+            type="button"
+            class="wm-overlay-btn wm-zoom-step-btn"
+            id="btn-wm-zoom-in"
+            aria-label="Zoom In"
+            title="Zoom In"
+          >+</button>
+          <button
+            type="button"
+            class="wm-overlay-btn wm-zoom-step-btn"
+            id="btn-wm-zoom-out"
+            aria-label="Zoom Out"
+            title="Zoom Out"
+          >−</button>
+        </div>
+      </div>
+
+      <div class="wm-hud-bottom-left" id="wm-hud-bottom-left"></div>
+      <div class="wm-hud-bottom-plaque" id="wm-hud-bottom-plaque"></div>
+    </div>
+  `;
+
+  const stageEl = container.querySelector<HTMLElement>('#wm-scroll-wrap')!;
+  const mapCanvas = container.querySelector<HTMLElement>('#wm-canvas')!;
+  const hudTopLeft = container.querySelector<HTMLElement>('#wm-hud-top-left')!;
+  const hudTopCenter = container.querySelector<HTMLElement>('#wm-hud-top-center')!;
+  const hudBottomLeft = container.querySelector<HTMLElement>('#wm-hud-bottom-left')!;
+  const hudBottomPlaque = container.querySelector<HTMLElement>('#wm-hud-bottom-plaque')!;
+  const closeBtn = container.querySelector<HTMLButtonElement>('#btn-wm-close')!;
+  const zoomInBtn = container.querySelector<HTMLButtonElement>('#btn-wm-zoom-in')!;
+  const zoomOutBtn = container.querySelector<HTMLButtonElement>('#btn-wm-zoom-out')!;
+
+  let currentCtx = ctx;
+  let camScale = Math.max(MIN_REST_SCALE, Math.min(MAX_ZONE_SCALE, modalUiState.worldMapZoom || 1));
+  let camFx = Number.isFinite(modalUiState.worldMapFocusX) ? modalUiState.worldMapFocusX : 0.5;
+  let camFy = Number.isFinite(modalUiState.worldMapFocusY) ? modalUiState.worldMapFocusY : 0.5;
+  let baseW = 1312;
+  let baseH = 720;
+  let stageW = 1312;
+  let stageH = 720;
+  let momentumRaf = 0;
+  let wheelSnapTimer = 0;
+  let layerAnimTimer = 0;
+  let lastViewKey = '';
+  let lastRenderedZoneLayout: ReturnType<typeof computeParchmentZoneLayout> | null = null;
+  let dragPanMoved = false;
+
+  // Persistent multi-touch & drag gesture state (survives Continent <-> Territory <-> Zone swaps!)
+  const activePointers = new Map<number, { x: number; y: number }>();
+  let draggingPointerId: number | null = null;
+  let pointerCaptured = false;
+  let startX = 0;
+  let startY = 0;
+  let startFx = 0.5;
+  let startFy = 0.5;
+  let lastX = 0;
+  let lastY = 0;
+  let lastMoveTime = 0;
+  let velX = 0;
+  let velY = 0;
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  let pinchMapX = 0.5;
+  let pinchMapY = 0.5;
+  let lastTouchTapTime = 0;
+  let lastTouchTapX = 0;
+  let lastTouchTapY = 0;
+
+  const LAYER_SWAP_COOLDOWN_MS = 280;
+
+  const setInteracting = (active: boolean) => {
+    modalUiState.worldMapInteracting = active;
+  };
+
+  const stopMomentum = () => {
+    if (momentumRaf) {
+      cancelAnimationFrame(momentumRaf);
+      momentumRaf = 0;
+    }
+    if (activePointers.size === 0) {
+      setInteracting(false);
+    }
+  };
+
+  const measureStage = () => {
+    stageW = Math.max(1, stageEl.clientWidth || window.innerWidth || 1312);
+    stageH = Math.max(1, stageEl.clientHeight || window.innerHeight || 720);
+    const fitted = computeFittedCanvasSize(stageW, stageH);
+    baseW = fitted.baseW;
+    baseH = fitted.baseH;
+    mapCanvas.style.width = `${baseW.toFixed(2)}px`;
+    mapCanvas.style.height = `${baseH.toFixed(2)}px`;
+  };
+
+  const getActiveLayer = (): AtlasLayerId => modalUiState.worldMapLayer ?? 'region';
+
+  const getLayerMaxScale = (layer: AtlasLayerId): number => {
+    if (layer === 'continent') return MAX_CONTINENT_PRE_SWAP_SCALE;
+    if (layer === 'region') return MAX_REGION_PRE_SWAP_SCALE;
+    return MAX_ZONE_SCALE;
+  };
+
+  const syncZoomButtonStates = () => {
+    const layer = getActiveLayer();
+    zoomInBtn.disabled = layer === 'zone' && camScale >= MAX_ZONE_SCALE - 0.04;
+    zoomOutBtn.disabled = layer === 'continent' && camScale <= MIN_REST_SCALE + 0.02;
+  };
+
+  const applyCamera = (animate: boolean, allowElastic = false) => {
+    if (!stageEl.isConnected) return;
+    if (stageW <= 1 || stageH <= 1) measureStage();
+    const layer = getActiveLayer();
+    const minScale = allowElastic ? MIN_ELASTIC_SCALE : MIN_REST_SCALE;
+    const maxScale = getLayerMaxScale(layer);
+    const clamped = clampMapCamera(stageW, stageH, baseW, baseH, camScale, camFx, camFy, {
+      allowElastic,
+      minScale,
+      maxScale
+    });
+    camScale = clamped.scale;
+    camFx = clamped.fx;
+    camFy = clamped.fy;
+    modalUiState.worldMapZoom = camScale;
+    modalUiState.worldMapFocusX = camFx;
+    modalUiState.worldMapFocusY = camFy;
+
+    const tf = computeCameraTransform(stageW, stageH, baseW, baseH, camScale, camFx, camFy);
+    const zoomedNow = camScale > 1.03 || tf.canPanX || tf.canPanY;
+    stageEl.classList.toggle('is-zoomed', zoomedNow);
+    mapCanvas.classList.toggle('is-zoomed', zoomedNow);
+    mapCanvas.classList.toggle('is-camera-easing', animate);
+    mapCanvas.style.setProperty('--wm-pin-scale', tf.pinScale.toFixed(4));
+    mapCanvas.style.transform = `translate3d(${tf.tx.toFixed(2)}px, ${tf.ty.toFixed(2)}px, 0) scale(${camScale.toFixed(4)})`;
+    syncZoomButtonStates();
+  };
+
+  const resolveContextSnapshot = () => {
+    const { player } = currentCtx;
+    const isValenholdInterior = player.zoneId.startsWith('valenhold_');
+    const effectiveMapZoneId = isValenholdInterior ? 'valenhold' : player.zoneId;
+    const currentRegion = getRegionForZoneId(effectiveMapZoneId);
+    if (!modalUiState.worldMapLayer) {
+      modalUiState.worldMapLayer = 'region';
+      modalUiState.worldMapRegionId = currentRegion.id;
+      modalUiState.worldMapZoneViewId = WORLD_MAP_ZONE_MAP[effectiveMapZoneId] ? effectiveMapZoneId : 'valenhold';
+    }
+    const activeRegion =
+      (modalUiState.worldMapRegionId && WORLD_MAP_REGION_MAP[modalUiState.worldMapRegionId]) || currentRegion;
+    const activeZoneId =
+      modalUiState.worldMapZoneViewId && OVERWORLD_BLUEPRINTS[modalUiState.worldMapZoneViewId]
+        ? modalUiState.worldMapZoneViewId
+        : activeRegion.zoneIds.find((id) => Boolean(OVERWORLD_BLUEPRINTS[id])) ?? 'valenhold';
+    return {
+      isValenholdInterior,
+      effectiveMapZoneId,
+      currentRegion,
+      activeRegion,
+      activeZoneId,
+      activeLayer: modalUiState.worldMapLayer
+    };
+  };
+
   const resolveValenholdDoorCoords = (interiorZoneId: string): { x: number; y: number } => {
     const valMap = OVERWORLD_BLUEPRINTS.valenhold?.map;
     const portal = valMap?.portals.find((p) => p.targetZoneId === interiorZoneId);
@@ -1751,161 +1939,49 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     return { x: valMap?.spawnX ?? 22, y: valMap?.spawnY ?? 17 };
   };
 
-  // Party grouping by overworld zone
-  const myParty = player.partyId ? parties.find((p) => p.id === player.partyId) ?? null : null;
-  const partyByZone = new Map<string, string[]>();
-  const partyMemberIds = new Set<string>();
-  if (myParty) {
-    for (const m of myParty.members) {
-      if (m.id === player.id) continue;
-      partyMemberIds.add(m.id);
-      const normZone = m.zoneId.startsWith('valenhold_') ? 'valenhold' : m.zoneId;
-      const list = partyByZone.get(normZone) ?? [];
-      list.push(m.name);
-      partyByZone.set(normZone, list);
+  const getDefaultZoomInFocus = (): { fx: number; fy: number } => {
+    const { isValenholdInterior, effectiveMapZoneId, currentRegion, activeRegion, activeZoneId, activeLayer } =
+      resolveContextSnapshot();
+    if (activeLayer === 'continent') {
+      const selReg = modalUiState.selectedWorldMapRegionId
+        ? WORLD_MAP_REGION_MAP[modalUiState.selectedWorldMapRegionId]
+        : null;
+      const targetReg = selReg ?? currentRegion;
+      return { fx: targetReg.continentX / 100, fy: targetReg.continentY / 100 };
     }
-  }
-
-  // Online friends indexed by overworld zone + located friend resolution
-  const onlineFriends = friends.filter((f) => f.online);
-  const friendsByZone = new Map<string, FriendStatusEntry[]>();
-  for (const f of onlineFriends) {
-    const normZ = f.zoneId?.startsWith('valenhold_') ? 'valenhold' : f.zoneId ?? '';
-    if (!normZ) continue;
-    const arr = friendsByZone.get(normZ) ?? [];
-    arr.push(f);
-    friendsByZone.set(normZ, arr);
-  }
-
-  const locatedNameLower = modalUiState.locatedFriendName?.trim().toLowerCase() ?? null;
-  const locatedFriend: FriendStatusEntry | null = locatedNameLower
-    ? friends.find((f) => f.name.toLowerCase() === locatedNameLower) ?? null
-    : null;
-  const locatedNormZoneId =
-    locatedFriend && locatedFriend.online && locatedFriend.zoneId
-      ? locatedFriend.zoneId.startsWith('valenhold_')
-        ? 'valenhold'
-        : locatedFriend.zoneId
-      : null;
-  const locatedIsOverworld = Boolean(locatedNormZoneId && WORLD_MAP_ZONE_MAP[locatedNormZoneId]);
-  const locatedRegionId = locatedIsOverworld && locatedNormZoneId ? getRegionForZoneId(locatedNormZoneId).id : null;
-
-  const resolveFriendTileCoords = (f: FriendStatusEntry): { x: number; y: number } | null => {
-    if (!f.online || !f.zoneId) return null;
-    if (f.zoneId.startsWith('valenhold_')) {
-      return resolveValenholdDoorCoords(f.zoneId);
-    }
-    // Prefer exact live sub-tile coords if the friend is in the same zone
-    if (f.zoneId === player.zoneId && f.playerId) {
-      const liveNearby = nearbyPlayers.find((p) => p.id === f.playerId);
-      if (liveNearby) return { x: liveNearby.x, y: liveNearby.y };
-    }
-    if (typeof f.x === 'number' && typeof f.y === 'number') {
-      return { x: f.x, y: f.y };
-    }
-    const bp = OVERWORLD_BLUEPRINTS[f.zoneId];
-    return bp ? { x: bp.map.spawnX, y: bp.map.spawnY } : null;
-  };
-
-  const slayerTaskZoneId =
-    player.slayerTask && player.slayerTask.killed < player.slayerTask.required ? player.slayerTask.zoneId : null;
-  const wbZoneId = worldBoss && (worldBoss.state === 'active' || worldBoss.state === 'upcoming') ? worldBoss.zoneId : null;
-  const miniEventZoneId = miniEvent && miniEvent.state === 'active' ? miniEvent.zoneId : null;
-
-  // Determine the active/next Main Story destination zone so the Atlas spotlights it with a golden ★ badge!
-  const findOverworldZoneForNpc = (rawNpcId: string): string | null => {
-    const npcId = rawNpcId === 'npc_job_instructor' ? getJobInstructorNpcId(player.classId) : rawNpcId;
-    for (const [zId, meta] of Object.entries(ZONE_METADATA)) {
-      if (meta.npcs.some((n) => n.id === npcId)) {
-        return zId.startsWith('valenhold_') ? 'valenhold' : zId;
+    if (activeLayer === 'region') {
+      const selZone =
+        modalUiState.selectedWorldMapZoneId && activeRegion.zoneIds.includes(modalUiState.selectedWorldMapZoneId)
+          ? WORLD_MAP_ZONE_MAP[modalUiState.selectedWorldMapZoneId]
+          : null;
+      const curZone = activeRegion.zoneIds.includes(effectiveMapZoneId)
+        ? WORLD_MAP_ZONE_MAP[effectiveMapZoneId]
+        : WORLD_MAP_ZONE_MAP[activeZoneId];
+      const targetZone = selZone ?? curZone;
+      if (targetZone) {
+        return { fx: targetZone.regionX / 100, fy: targetZone.regionY / 100 };
       }
+    } else if (activeLayer === 'zone' && lastRenderedZoneLayout && effectiveMapZoneId === activeZoneId) {
+      const selfPos = isValenholdInterior
+        ? resolveValenholdDoorCoords(currentCtx.player.zoneId)
+        : { x: currentCtx.player.x, y: currentCtx.player.y };
+      const pct = zoneTileToCanvasPct(lastRenderedZoneLayout, selfPos.x, selfPos.y);
+      return { fx: pct.leftPct / 100, fy: pct.topPct / 100 };
     }
-    return null;
+    return { fx: 0.5, fy: 0.5 };
   };
-  const nextMainStory = getNextMainStoryQuest(player);
-  let mainStoryZoneId: string | null = null;
-  let mainStoryHint = '';
-  if (nextMainStory) {
-    const mRec = getQuestProgress(player, nextMainStory.id);
-    if (mRec.status === 'not_started') {
-      mainStoryZoneId =
-        findOverworldZoneForNpc(nextMainStory.startNpcId) ??
-        (nextMainStory.startZoneId.startsWith('valenhold_') ? 'valenhold' : nextMainStory.startZoneId);
-      mainStoryHint = `${nextMainStory.name} — Speak to ${nextMainStory.startNpcName}`;
-    } else if (mRec.status === 'in_progress') {
-      const st = nextMainStory.stages[mRec.stage];
-      const obj = st?.objective;
-      if (obj) {
-        mainStoryHint = `${nextMainStory.name} — ${st.objectiveLabel}`;
-        if (obj.kind === 'talk_npc' || obj.kind === 'deliver_item') {
-          mainStoryZoneId = findOverworldZoneForNpc(obj.npcId) ?? 'valenhold';
-        } else if (obj.kind === 'upgrade_item' || obj.kind === 'complete_pq') {
-          mainStoryZoneId = 'valenhold';
-        } else if ('zoneId' in obj && obj.zoneId) {
-          mainStoryZoneId = obj.zoneId.startsWith('valenhold_') ? 'valenhold' : obj.zoneId;
-        }
-      }
-    }
-  }
-
-  const getZoneQuestPriority = (zoneId: string): 'main_turnin' | 'main_avail' | 'turnin' | 'hunt' | 'avail' | 'main_obj' | null => {
-    const zoneMeta = ZONE_METADATA[zoneId];
-    const npcsToCheck = [...(zoneMeta?.npcs ?? [])];
-    if (zoneId === 'valenhold') {
-      for (const [mId, meta] of Object.entries(ZONE_METADATA)) {
-        if (mId.startsWith('valenhold_')) npcsToCheck.push(...meta.npcs);
-      }
-    }
-    let hasMainTurnin = false;
-    let hasMainAvail = false;
-    let hasTurnin = false;
-    let hasHunt = false;
-    let hasAvail = false;
-    for (const npc of npcsToCheck) {
-      const mk = getNpcQuestMarkerDetail(player, npc.id);
-      if (!mk) continue;
-      if (mk.storyLine === 'main' && mk.kind === 'turnin') hasMainTurnin = true;
-      else if (mk.storyLine === 'main' && mk.kind === 'available') hasMainAvail = true;
-      else if (mk.kind === 'turnin') hasTurnin = true;
-      else if (mk.kind === 'available' && mk.storyLine === 'hunt') hasHunt = true;
-      else if (mk.kind === 'available') hasAvail = true;
-    }
-    if (hasMainTurnin) return 'main_turnin';
-    if (hasMainAvail) return 'main_avail';
-    if (hasTurnin) return 'turnin';
-    if (hasHunt) return 'hunt';
-    if (hasAvail) return 'avail';
-    if (mainStoryZoneId === zoneId) return 'main_obj';
-    return null;
-  };
-
-  const renderQuestBadge = (prio: ReturnType<typeof getZoneQuestPriority>): string => {
-    switch (prio) {
-      case 'main_turnin':
-        return `<span class="wm-badge wm-badge-main" title="Main Story Turn-In Ready">★?</span>`;
-      case 'main_avail':
-        return `<span class="wm-badge wm-badge-main" title="Main Story Available">★!</span>`;
-      case 'turnin':
-        return `<span class="wm-badge wm-badge-turnin" title="Quest Turn-In Ready">?</span>`;
-      case 'hunt':
-        return `<span class="wm-badge wm-badge-hunt" title="Hunting Bounty Available">!</span>`;
-      case 'avail':
-        return `<span class="wm-badge wm-badge-quest" title="Quest Available">!</span>`;
-      case 'main_obj':
-        return `<span class="wm-badge wm-badge-main" title="${esc(mainStoryHint || 'Main Story Objective')}">★</span>`;
-      default:
-        return '';
-    }
-  };
-
-  const homeCdSec = Math.max(0, Math.ceil(((player.homeTeleportReadyAt ?? 0) - serverNow) / 1000));
-  const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
-  const returnScrolls = player.inventory.find((i) => i.templateId === 'town_return_scroll');
-  const returnScrollQty = getConsumableQuantity(player, 'town_return_scroll');
 
   const navigateAtlas = (
-    layer: 'continent' | 'region' | 'zone',
-    opts: { regionId?: string; zoneId?: string; subArea?: { zoneId: string; x: number; y: number; name: string } | null } = {}
+    layer: AtlasLayerId,
+    opts: {
+      regionId?: string;
+      zoneId?: string;
+      subArea?: { zoneId: string; x: number; y: number; name: string } | null;
+      scale?: number;
+      fx?: number;
+      fy?: number;
+      swapDir?: 'in' | 'out';
+    } = {}
   ): void => {
     dismissEquipTooltip('world_map');
     modalUiState.worldMapLayer = layer;
@@ -1922,17 +1998,78 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     } else if (layer !== 'zone') {
       modalUiState.worldMapSubAreaHighlight = null;
     }
-    modalUiState.worldMapZoom = 1;
-    modalUiState.worldMapFocusX = 0.5;
-    modalUiState.worldMapFocusY = 0.5;
-    modalUiState.worldMapScrollLeft = 0;
-    modalUiState.worldMapScrollTop = 0;
-    renderWorldMap(container, ctx);
+    camScale = opts.scale ?? MIN_REST_SCALE;
+    camFx = opts.fx ?? 0.5;
+    camFy = opts.fy ?? 0.5;
+    modalUiState.worldMapZoom = camScale;
+    modalUiState.worldMapFocusX = camFx;
+    modalUiState.worldMapFocusY = camFy;
+    modalUiState.worldMapLastTransitionAt = performance.now();
+    syncView(true, opts.swapDir);
+  };
+
+  const reanchorActivePinch = (midX: number, midY: number, dist: number) => {
+    pinchStartDist = Math.max(12, dist);
+    pinchStartScale = camScale;
+    const norm = stagePointToMapNorm(stageW, stageH, baseW, baseH, camScale, camFx, camFy, midX, midY);
+    pinchMapX = Math.max(0.02, Math.min(0.98, norm.mx));
+    pinchMapY = Math.max(0.02, Math.min(0.98, norm.my));
+  };
+
+  const trySemanticTransition = (
+    candidateScale: number,
+    focalMx: number,
+    focalMy: number,
+    trigger: 'continuous' | 'button_in' | 'button_out',
+    pinchAnchor?: { midX: number; midY: number; dist: number }
+  ): boolean => {
+    const now = performance.now();
+    if (trigger === 'continuous' && now - modalUiState.worldMapLastTransitionAt < LAYER_SWAP_COOLDOWN_MS) {
+      return false;
+    }
+    const snap = resolveContextSnapshot();
+    const tr = resolveSemanticZoomTransition({
+      layer: snap.activeLayer,
+      regionId: snap.activeRegion.id,
+      zoneId: snap.activeZoneId,
+      scale: candidateScale,
+      focusX: focalMx,
+      focusY: focalMy,
+      trigger,
+      selectedRegionId: modalUiState.selectedWorldMapRegionId,
+      selectedZoneId: modalUiState.selectedWorldMapZoneId,
+      currentZoneId: snap.effectiveMapZoneId,
+      validZoneIds: OVERWORLD_BLUEPRINT_ZONE_IDS
+    });
+    if (!tr) return false;
+
+    navigateAtlas(tr.nextLayer, {
+      regionId: tr.nextRegionId,
+      zoneId: tr.nextZoneId,
+      scale: tr.nextScale,
+      fx: tr.nextFocusX,
+      fy: tr.nextFocusY,
+      swapDir: tr.direction
+    });
+
+    if (pinchAnchor) {
+      reanchorActivePinch(pinchAnchor.midX, pinchAnchor.midY, pinchAnchor.dist);
+    }
+    return true;
   };
 
   const openWorldMapZoneTooltip = (zoneId: string, anchorEl: HTMLElement): void => {
+    const { player, parties, friends, serverNow, worldBoss, miniEvent } = currentCtx;
     const zone = WORLD_MAP_ZONE_MAP[zoneId];
     if (!zone) return;
+    const discovered = new Set(player.discoveredZones ?? ['valenhold']);
+    discovered.add('valenhold');
+    if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
+    const isValenholdInterior = player.zoneId.startsWith('valenhold_');
+    const effectiveMapZoneId = isValenholdInterior ? 'valenhold' : player.zoneId;
+    const inInstance = !WORLD_MAP_ZONE_MAP[effectiveMapZoneId];
+    const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
+
     modalUiState.selectedWorldMapZoneId = zoneId;
     const isDiscovered = discovered.has(zone.id);
     const isQuestLocked = Boolean(zone.requiresQuestUnlock && !hasQuestUnlock(player, zone.requiresQuestUnlock));
@@ -1953,8 +2090,21 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     else if (!isDiscovered) travelBtnHtml = 'Walk Here Once';
     else if (fastCdSec > 0) travelBtnHtml = `Waystone (${fastCdSec}s)`;
 
-    const selPartyNames = partyByZone.get(zone.id) ?? [];
-    const selFriends = friendsByZone.get(zone.id) ?? [];
+    const myParty = player.partyId ? parties.find((p) => p.id === player.partyId) ?? null : null;
+    const selPartyNames: string[] = [];
+    if (myParty) {
+      for (const m of myParty.members) {
+        if (m.id === player.id) continue;
+        const normZ = m.zoneId.startsWith('valenhold_') ? 'valenhold' : m.zoneId;
+        if (normZ === zone.id) selPartyNames.push(m.name);
+      }
+    }
+    const selFriends = friends.filter(
+      (f) => f.online && (f.zoneId?.startsWith('valenhold_') ? 'valenhold' : f.zoneId) === zone.id
+    );
+    const slayerTaskZoneId =
+      player.slayerTask && player.slayerTask.killed < player.slayerTask.required ? player.slayerTask.zoneId : null;
+
     let wbCalloutHtml = '';
     if (worldBoss && worldBoss.zoneId === zone.id) {
       if (worldBoss.state === 'active') {
@@ -1978,14 +2128,14 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       eventCalloutHtml = `<div class="wm-event-callout" style="border-color:${miniEvent.accentColor}88;">${pixelIconHtml(getMiniEventPixelIcon(miniEvent.skill), 'px-icon-sm')} <strong style="color:${miniEvent.accentColor};">${esc(miniEvent.name)} LIVE:</strong> +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP • ${Math.floor(remSec / 60)}m ${String(remSec % 60).padStart(2, '0')}s left</div>`;
     }
 
-    const isWaypointed = ctx.activeWaypointZoneId === zone.id;
+    const isWaypointed = currentCtx.activeWaypointZoneId === zone.id;
     const waypointBtnHtml =
-      ctx.onSetWaypoint && !isCurrent
+      currentCtx.onSetWaypoint && !isCurrent
         ? `<button type="button" class="btn-secondary btn-xs" id="btn-set-waypoint">${isWaypointed ? '✕ Waypoint' : '✦ Waypoint'}</button>`
         : '';
     const hasZoneBlueprint = Boolean(OVERWORLD_BLUEPRINTS[zone.id]);
     const viewZoneMapBtnHtml = hasZoneBlueprint
-      ? `<button type="button" class="btn-secondary btn-xs wm-drill-btn" id="btn-view-zone-map">View Zone Map →</button>`
+      ? `<button type="button" class="btn-secondary btn-xs wm-drill-btn" id="btn-view-zone-map">Zoom to Zone →</button>`
       : '';
 
     const html = `
@@ -2003,11 +2153,6 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       <div class="worldmap-activities" style="margin:2px 0;">
         ${zone.activities.map((a) => `<span class="worldmap-act-chip">${esc(a)}</span>`).join('')}
       </div>
-      ${
-        mainStoryZoneId === zone.id && mainStoryHint
-          ? `<div style="font-size:0.68rem; color:#fde047;">★ <strong>Main Story:</strong> ${esc(mainStoryHint)}</div>`
-          : ''
-      }
       ${wbCalloutHtml}
       ${eventCalloutHtml}
       ${
@@ -2047,1129 +2192,1340 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
           dismissEquipTooltip('world_map');
         });
         tooltipEl.querySelector<HTMLButtonElement>('#btn-view-zone-map')?.addEventListener('click', () => {
-          navigateAtlas('zone', { zoneId: zone.id, subArea: null });
+          navigateAtlas('zone', { zoneId: zone.id, subArea: null, swapDir: 'in' });
         });
         tooltipEl.querySelector<HTMLButtonElement>('#btn-set-waypoint')?.addEventListener('click', () => {
           dismissEquipTooltip('world_map');
-          ctx.onSetWaypoint?.(isWaypointed ? null : zone.id);
+          currentCtx.onSetWaypoint?.(isWaypointed ? null : zone.id);
         });
         tooltipEl.querySelector<HTMLButtonElement>('#btn-fast-travel')?.addEventListener('click', () => {
           dismissEquipTooltip('world_map');
-          ctx.send({ type: 'fast_travel', targetZoneId: zone.id });
+          currentCtx.send({ type: 'fast_travel', targetZoneId: zone.id });
         });
       }
     });
   };
 
-  // ── Located Friend Banner ──
-  let locatedBannerHtml = '';
-  if (modalUiState.locatedFriendName) {
-    if (locatedFriend && locatedFriend.online) {
-      const fCoords = resolveFriendTileCoords(locatedFriend);
-      const subArea =
-        locatedIsOverworld && locatedNormZoneId && fCoords
-          ? getZoneSubAreaName(locatedNormZoneId, fCoords.x, fCoords.y)
-          : null;
-      const isInterior = Boolean(locatedFriend.zoneId?.startsWith('valenhold_'));
-      const locDetail = isInterior
-        ? `Valenhold Haven • ${locatedFriend.zoneName ?? 'Interior'}`
-        : locatedIsOverworld
-          ? `${locatedFriend.zoneName ?? WORLD_MAP_ZONE_MAP[locatedNormZoneId!]?.name ?? ''}${subArea ? ` — ${subArea}` : ''}`
-          : `${locatedFriend.zoneName ?? 'Instance'} (Dungeon)`;
-      const canJumpZone = Boolean(
-        locatedIsOverworld && locatedNormZoneId && (activeLayer !== 'zone' || activeZoneId !== locatedNormZoneId)
-      );
-      const canFastTravelToFriend = Boolean(
-        locatedIsOverworld &&
-          locatedNormZoneId &&
-          !inInstance &&
-          effectiveMapZoneId !== locatedNormZoneId &&
-          discovered.has(locatedNormZoneId) &&
-          fastCdSec === 0
-      );
-      locatedBannerHtml = `
-        <div class="wm-located-banner">
-          <span class="wm-located-dot" aria-hidden="true"></span>
-          <span class="wm-located-text">
-            <strong>${esc(locatedFriend.name)}</strong>
-            <span class="wm-located-sub">• ${esc(locDetail)}</span>
-          </span>
-          <div class="wm-located-actions">
-            ${canJumpZone ? `<button type="button" class="btn-secondary btn-xs" id="btn-located-focus">Show Pin</button>` : ''}
-            ${canFastTravelToFriend ? `<button type="button" class="btn-primary btn-xs" id="btn-located-travel">Travel</button>` : ''}
-            <button type="button" class="btn-secondary btn-xs wm-located-clear" id="btn-located-clear" title="Clear friend pin">✕</button>
-          </div>
-        </div>`;
-    } else {
-      locatedBannerHtml = `
-        <div class="wm-located-banner is-offline">
-          <span class="wm-located-text">
-            <strong>${esc(modalUiState.locatedFriendName)}</strong>
-            <span class="wm-located-sub">• Offline</span>
-          </span>
-          <button type="button" class="btn-secondary btn-xs wm-located-clear" id="btn-located-clear" title="Dismiss">✕</button>
-        </div>`;
+  const syncView = (animateLayerSwap = false, swapDir?: 'in' | 'out'): void => {
+    const { player, parties, friends, nearbyPlayers, serverNow, worldBoss, miniEvent, compactPhone } = currentCtx;
+    const discovered = new Set(player.discoveredZones ?? ['valenhold']);
+    discovered.add('valenhold');
+    if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
+
+    const { isValenholdInterior, effectiveMapZoneId, currentRegion, activeRegion, activeZoneId, activeLayer } =
+      resolveContextSnapshot();
+    const inInstance = !WORLD_MAP_ZONE_MAP[effectiveMapZoneId];
+    const activeZoneDef = WORLD_MAP_ZONE_MAP[activeZoneId] ?? WORLD_MAP_ZONE_MAP.valenhold;
+
+    // Party grouping by overworld zone
+    const myParty = player.partyId ? parties.find((p) => p.id === player.partyId) ?? null : null;
+    const partyByZone = new Map<string, string[]>();
+    const partyMemberIds = new Set<string>();
+    if (myParty) {
+      for (const m of myParty.members) {
+        if (m.id === player.id) continue;
+        partyMemberIds.add(m.id);
+        const normZone = m.zoneId.startsWith('valenhold_') ? 'valenhold' : m.zoneId;
+        const list = partyByZone.get(normZone) ?? [];
+        list.push(m.name);
+        partyByZone.set(normZone, list);
+      }
     }
-  }
 
-  // ── Layer Canvas Content ──
-  const activeZoom = Math.max(1, Math.min(2.5, modalUiState.worldMapZoom || 1));
-  const isZoomed = activeZoom > 1.03;
-  let canvasInnerHtml = '';
-  let stageZonePlaqueHtml = '';
-  let layerAriaLabel = `Continent of ${WORLD_MAP_CONTINENT_NAME} World Map`;
-  let zoneCanvasLayout: ReturnType<typeof computeParchmentZoneLayout> | null = null;
-  let zoneBlueprintToDraw: (typeof OVERWORLD_BLUEPRINTS)[string] | null = null;
+    // Online friends indexed by overworld zone + located friend resolution
+    const onlineFriends = friends.filter((f) => f.online);
+    const friendsByZone = new Map<string, FriendStatusEntry[]>();
+    for (const f of onlineFriends) {
+      const normZ = f.zoneId?.startsWith('valenhold_') ? 'valenhold' : f.zoneId ?? '';
+      if (!normZ) continue;
+      const arr = friendsByZone.get(normZ) ?? [];
+      arr.push(f);
+      friendsByZone.set(normZ, arr);
+    }
 
-  const selectedContinentRegion =
-    activeLayer === 'continent' && modalUiState.selectedWorldMapRegionId
-      ? WORLD_MAP_REGION_MAP[modalUiState.selectedWorldMapRegionId] ?? null
+    const locatedNameLower = modalUiState.locatedFriendName?.trim().toLowerCase() ?? null;
+    const locatedFriend: FriendStatusEntry | null = locatedNameLower
+      ? friends.find((f) => f.name.toLowerCase() === locatedNameLower) ?? null
       : null;
+    const locatedNormZoneId =
+      locatedFriend && locatedFriend.online && locatedFriend.zoneId
+        ? locatedFriend.zoneId.startsWith('valenhold_')
+          ? 'valenhold'
+          : locatedFriend.zoneId
+        : null;
+    const locatedIsOverworld = Boolean(locatedNormZoneId && WORLD_MAP_ZONE_MAP[locatedNormZoneId]);
+    const locatedRegionId = locatedIsOverworld && locatedNormZoneId ? getRegionForZoneId(locatedNormZoneId).id : null;
 
-  if (activeLayer === 'continent') {
-    layerAriaLabel = `Continent of ${WORLD_MAP_CONTINENT_NAME} — 7 Regions`;
-    const focusRegId = selectedContinentRegion?.id ?? currentRegion.id;
-    const backdropHtml = renderContinentMapBackdrop(discovered, focusRegId, selectedContinentRegion?.id ?? null);
-    const regionNodesHtml = WORLD_MAP_REGIONS.map((reg) => {
-      const regZones = reg.zoneIds.map((id) => WORLD_MAP_ZONE_MAP[id]).filter(Boolean);
-      const isCurrentReg = currentRegion.id === reg.id;
-      const isSelectedReg = selectedContinentRegion?.id === reg.id;
-      const discCount = reg.zoneIds.filter((id) => discovered.has(id)).length;
-      const hasAnyDiscovered = discCount > 0;
-      const partyCount = reg.zoneIds.reduce((sum, id) => sum + (partyByZone.get(id)?.length ?? 0), 0);
-      const friendCount = reg.zoneIds.reduce((sum, id) => sum + (friendsByZone.get(id)?.length ?? 0), 0);
-      const hasLocatedFriend = locatedRegionId === reg.id && Boolean(locatedFriend?.online);
-      const hasWb = Boolean(wbZoneId && reg.zoneIds.includes(wbZoneId));
-      const hasEvent = Boolean(miniEventZoneId && reg.zoneIds.includes(miniEventZoneId));
-      const hasMainStory = Boolean(mainStoryZoneId && reg.zoneIds.includes(mainStoryZoneId));
-      const hasWaypoint = Boolean(ctx.activeWaypointZoneId && reg.zoneIds.includes(ctx.activeWaypointZoneId));
-      const hasSlayer = Boolean(slayerTaskZoneId && reg.zoneIds.includes(slayerTaskZoneId));
+    const resolveFriendTileCoords = (f: FriendStatusEntry): { x: number; y: number } | null => {
+      if (!f.online || !f.zoneId) return null;
+      if (f.zoneId.startsWith('valenhold_')) {
+        return resolveValenholdDoorCoords(f.zoneId);
+      }
+      if (f.zoneId === player.zoneId && f.playerId) {
+        const liveNearby = nearbyPlayers.find((p) => p.id === f.playerId);
+        if (liveNearby) return { x: liveNearby.x, y: liveNearby.y };
+      }
+      if (typeof f.x === 'number' && typeof f.y === 'number') {
+        return { x: f.x, y: f.y };
+      }
+      const bp = OVERWORLD_BLUEPRINTS[f.zoneId];
+      return bp ? { x: bp.map.spawnX, y: bp.map.spawnY } : null;
+    };
 
-      // Aggregate highest-priority quest marker across the region's zones
-      const prioOrder = ['main_turnin', 'main_avail', 'turnin', 'hunt', 'avail', 'main_obj'] as const;
-      let bestQuestPrio: ReturnType<typeof getZoneQuestPriority> = null;
-      for (const zId of reg.zoneIds) {
-        const p = getZoneQuestPriority(zId);
-        if (!p) continue;
-        if (!bestQuestPrio || prioOrder.indexOf(p) < prioOrder.indexOf(bestQuestPrio)) {
-          bestQuestPrio = p;
+    const slayerTaskZoneId =
+      player.slayerTask && player.slayerTask.killed < player.slayerTask.required ? player.slayerTask.zoneId : null;
+    const wbZoneId = worldBoss && (worldBoss.state === 'active' || worldBoss.state === 'upcoming') ? worldBoss.zoneId : null;
+    const miniEventZoneId = miniEvent && miniEvent.state === 'active' ? miniEvent.zoneId : null;
+
+    const findOverworldZoneForNpc = (rawNpcId: string): string | null => {
+      const npcId = rawNpcId === 'npc_job_instructor' ? getJobInstructorNpcId(player.classId) : rawNpcId;
+      for (const [zId, meta] of Object.entries(ZONE_METADATA)) {
+        if (meta.npcs.some((n) => n.id === npcId)) {
+          return zId.startsWith('valenhold_') ? 'valenhold' : zId;
         }
       }
-
-      const badges = [
-        hasLocatedFriend ? `<span class="wm-badge wm-badge-friend" title="Located Friend: ${esc(locatedFriend!.name)}">${esc(locatedFriend!.name)}</span>` : '',
-        isCurrentReg ? `<span class="wm-badge wm-badge-you" title="You are in ${esc(reg.name)}">YOU</span>` : '',
-        hasWaypoint ? `<span class="wm-badge wm-badge-waypoint" title="Active Waypoint">✦</span>` : '',
-        hasWb ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)}">${pixelIconHtml('crown', 'px-icon-xs')}</span>` : '',
-        hasEvent ? `<span class="wm-badge wm-badge-event" title="World Event">${pixelIconHtml(getMiniEventPixelIcon(miniEvent!.skill), 'px-icon-xs')}</span>` : '',
-        partyCount > 0 ? `<span class="wm-badge wm-badge-party" title="${partyCount} party allies">P×${partyCount}</span>` : '',
-        !hasLocatedFriend && friendCount > 0 ? `<span class="wm-badge wm-badge-friend" title="${friendCount} online friend(s)">F×${friendCount}</span>` : '',
-        hasSlayer ? `<span class="wm-badge wm-badge-slayer" title="Slayer Task">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')}</span>` : '',
-        renderQuestBadge(bestQuestPrio)
-      ]
-        .filter(Boolean)
-        .join('');
-
-      const pinGlyphSvg = getWorldMapPinGlyphSvg(reg.id === 'heartland_valleys' ? 'town' : 'region', reg.id);
-      const subMeta = `${reg.levelLabel} • ${regZones.length} ${regZones.length === 1 ? 'Map' : 'Maps'}`;
-
-      return `
-        <button
-          type="button"
-          class="worldmap-node wm-region-node${isCurrentReg ? ' is-current' : ''}${isSelectedReg ? ' is-selected' : ''}${hasMainStory ? ' is-main-story' : ''}${hasWb ? ' is-wb-zone' : ''}${hasLocatedFriend ? ' is-friend-located' : ''}${!hasAnyDiscovered ? ' is-undiscovered' : ''}"
-          data-map-region="${reg.id}"
-          style="left:${reg.continentX}%; top:${reg.continentY}%; --zone-accent:${reg.accentColor};"
-          title="${esc(reg.name)} — ${esc(reg.subtitle)} (${isSelectedReg ? 'Click again to enter region' : 'Click to highlight territory'})"
-        >
-          ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
-          <span class="worldmap-pin-medallion">${pinGlyphSvg}</span>
-          <span class="worldmap-ribbon wm-region-ribbon">
-            <span class="worldmap-node-name">${esc(reg.name)}</span>
-            <span class="worldmap-region-sub">${esc(subMeta)}</span>
-          </span>
-        </button>`;
-    }).join('');
-
-    if (selectedContinentRegion) {
-      const selMapCount = selectedContinentRegion.zoneIds.length;
-      const selMeta = compactPhone
-        ? `${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`
-        : `${selectedContinentRegion.eraLabel} • ${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`;
-      stageZonePlaqueHtml = `
-        <div class="wm-region-plaque" style="--region-accent:${selectedContinentRegion.accentColor};">
-          <div class="wm-region-plaque-info">
-            <span class="wm-region-plaque-swatch" aria-hidden="true"></span>
-            <div class="wm-region-plaque-text">
-              <span class="wm-region-plaque-title">${esc(selectedContinentRegion.name)}</span>
-              <span class="wm-region-plaque-meta">${esc(selMeta)}</span>
-            </div>
-          </div>
-          <div class="wm-region-plaque-actions">
-            <button type="button" class="wm-region-enter-btn" id="btn-wm-enter-region" data-enter-region="${selectedContinentRegion.id}">
-              Explore ▸
-            </button>
-            <button type="button" class="wm-region-close-btn" id="btn-wm-deselect-region" aria-label="Clear region highlight" title="Clear highlight">✕</button>
-          </div>
-        </div>`;
+      return null;
+    };
+    const nextMainStory = getNextMainStoryQuest(player);
+    let mainStoryZoneId: string | null = null;
+    let mainStoryHint = '';
+    if (nextMainStory) {
+      const mRec = getQuestProgress(player, nextMainStory.id);
+      if (mRec.status === 'not_started') {
+        mainStoryZoneId =
+          findOverworldZoneForNpc(nextMainStory.startNpcId) ??
+          (nextMainStory.startZoneId.startsWith('valenhold_') ? 'valenhold' : nextMainStory.startZoneId);
+        mainStoryHint = `${nextMainStory.name} — Speak to ${nextMainStory.startNpcName}`;
+      } else if (mRec.status === 'in_progress') {
+        const st = nextMainStory.stages[mRec.stage];
+        const obj = st?.objective;
+        if (obj) {
+          mainStoryHint = `${nextMainStory.name} — ${st.objectiveLabel}`;
+          if (obj.kind === 'talk_npc' || obj.kind === 'deliver_item') {
+            mainStoryZoneId = findOverworldZoneForNpc(obj.npcId) ?? 'valenhold';
+          } else if (obj.kind === 'upgrade_item' || obj.kind === 'complete_pq') {
+            mainStoryZoneId = 'valenhold';
+          } else if ('zoneId' in obj && obj.zoneId) {
+            mainStoryZoneId = obj.zoneId.startsWith('valenhold_') ? 'valenhold' : obj.zoneId;
+          }
+        }
+      }
     }
 
-    canvasInnerHtml = `${backdropHtml}${regionNodesHtml}`;
-  } else if (activeLayer === 'region') {
-    layerAriaLabel = `${activeRegion.name} Regional Map`;
-    const regionZones = activeRegion.zoneIds.map((id) => WORLD_MAP_ZONE_MAP[id]).filter(Boolean);
-    const initialFocusZoneId =
-      modalUiState.activeEquipTooltipOwner === 'world_map' &&
-      modalUiState.selectedWorldMapZoneId &&
-      activeRegion.zoneIds.includes(modalUiState.selectedWorldMapZoneId)
-        ? modalUiState.selectedWorldMapZoneId
-        : activeRegion.zoneIds.includes(effectiveMapZoneId)
-          ? effectiveMapZoneId
-          : null;
-    const backdropHtml = renderRegionalMapBackdrop(activeRegion, discovered, initialFocusZoneId);
+    const getZoneQuestPriority = (
+      zoneId: string
+    ): 'main_turnin' | 'main_avail' | 'turnin' | 'hunt' | 'avail' | 'main_obj' | null => {
+      const zoneMeta = ZONE_METADATA[zoneId];
+      const npcsToCheck = [...(zoneMeta?.npcs ?? [])];
+      if (zoneId === 'valenhold') {
+        for (const [mId, meta] of Object.entries(ZONE_METADATA)) {
+          if (mId.startsWith('valenhold_')) npcsToCheck.push(...meta.npcs);
+        }
+      }
+      let hasMainTurnin = false;
+      let hasMainAvail = false;
+      let hasTurnin = false;
+      let hasHunt = false;
+      let hasAvail = false;
+      for (const npc of npcsToCheck) {
+        const mk = getNpcQuestMarkerDetail(player, npc.id);
+        if (!mk) continue;
+        if (mk.storyLine === 'main' && mk.kind === 'turnin') hasMainTurnin = true;
+        else if (mk.storyLine === 'main' && mk.kind === 'available') hasMainAvail = true;
+        else if (mk.kind === 'turnin') hasTurnin = true;
+        else if (mk.kind === 'available' && mk.storyLine === 'hunt') hasHunt = true;
+        else if (mk.kind === 'available') hasAvail = true;
+      }
+      if (hasMainTurnin) return 'main_turnin';
+      if (hasMainAvail) return 'main_avail';
+      if (hasTurnin) return 'turnin';
+      if (hasHunt) return 'hunt';
+      if (hasAvail) return 'avail';
+      if (mainStoryZoneId === zoneId) return 'main_obj';
+      return null;
+    };
 
-    const zoneNodesHtml = regionZones
-      .map((z) => {
-        const isCurrent = effectiveMapZoneId === z.id;
-        const isSel =
-          modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId === z.id;
-        const isDiscovered = discovered.has(z.id);
-        const isQuestLocked = Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
-        const partyNames = partyByZone.get(z.id) ?? [];
-        const zoneFriends = friendsByZone.get(z.id) ?? [];
-        const hasLocatedFriendHere = Boolean(locatedFriend?.online && locatedNormZoneId === z.id);
-        const isSlayerZone = slayerTaskZoneId === z.id;
-        const isWorldBossZone = wbZoneId === z.id;
-        const isMiniEventZone = miniEventZoneId === z.id;
-        const isWaypoint = ctx.activeWaypointZoneId === z.id;
-        const isMainStoryZone = mainStoryZoneId === z.id;
-        const questBadge = renderQuestBadge(getZoneQuestPriority(z.id));
+    const renderQuestBadge = (prio: ReturnType<typeof getZoneQuestPriority>): string => {
+      switch (prio) {
+        case 'main_turnin':
+          return `<span class="wm-badge wm-badge-main" title="Main Story Turn-In Ready">★?</span>`;
+        case 'main_avail':
+          return `<span class="wm-badge wm-badge-main" title="Main Story Available">★!</span>`;
+        case 'turnin':
+          return `<span class="wm-badge wm-badge-turnin" title="Quest Turn-In Ready">?</span>`;
+        case 'hunt':
+          return `<span class="wm-badge wm-badge-hunt" title="Hunting Bounty Available">!</span>`;
+        case 'avail':
+          return `<span class="wm-badge wm-badge-quest" title="Quest Available">!</span>`;
+        case 'main_obj':
+          return `<span class="wm-badge wm-badge-main" title="${esc(mainStoryHint || 'Main Story Objective')}">★</span>`;
+        default:
+          return '';
+      }
+    };
+
+    const homeCdSec = Math.max(0, Math.ceil(((player.homeTeleportReadyAt ?? 0) - serverNow) / 1000));
+    const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
+    const returnScrolls = player.inventory.find((i) => i.templateId === 'town_return_scroll');
+    const returnScrollQty = getConsumableQuantity(player, 'town_return_scroll');
+
+    // Sync camera fields if external caller updated them (e.g. locateFriendOnWorldMap / focusWorldMapZone)
+    const nextViewKey = `${activeLayer}:${activeRegion.id}:${activeZoneId}`;
+    const layerChanged = nextViewKey !== lastViewKey;
+    if (layerChanged) {
+      camScale = Math.max(MIN_REST_SCALE, Math.min(getLayerMaxScale(activeLayer), modalUiState.worldMapZoom || 1));
+      camFx = Number.isFinite(modalUiState.worldMapFocusX) ? modalUiState.worldMapFocusX : 0.5;
+      camFy = Number.isFinite(modalUiState.worldMapFocusY) ? modalUiState.worldMapFocusY : 0.5;
+      lastViewKey = nextViewKey;
+    }
+
+    // ── Layer Canvas Content ──
+    let canvasInnerHtml = '';
+    let bottomPlaqueHtml = '';
+    let layerAriaLabel = `Continent of ${WORLD_MAP_CONTINENT_NAME} World Map`;
+    let zoneBlueprintToDraw: (typeof OVERWORLD_BLUEPRINTS)[string] | null = null;
+    lastRenderedZoneLayout = null;
+
+    const selectedContinentRegion =
+      activeLayer === 'continent' && modalUiState.selectedWorldMapRegionId
+        ? WORLD_MAP_REGION_MAP[modalUiState.selectedWorldMapRegionId] ?? null
+        : null;
+
+    if (activeLayer === 'continent') {
+      layerAriaLabel = `Continent of ${WORLD_MAP_CONTINENT_NAME} — 7 Regions`;
+      const focusRegId = selectedContinentRegion?.id ?? currentRegion.id;
+      const backdropHtml = renderContinentMapBackdrop(discovered, focusRegId, selectedContinentRegion?.id ?? null);
+      const regionNodesHtml = WORLD_MAP_REGIONS.map((reg) => {
+        const regZones = reg.zoneIds.map((id) => WORLD_MAP_ZONE_MAP[id]).filter(Boolean);
+        const isCurrentReg = currentRegion.id === reg.id;
+        const isSelectedReg = selectedContinentRegion?.id === reg.id;
+        const discCount = reg.zoneIds.filter((id) => discovered.has(id)).length;
+        const hasAnyDiscovered = discCount > 0;
+        const partyCount = reg.zoneIds.reduce((sum, id) => sum + (partyByZone.get(id)?.length ?? 0), 0);
+        const friendCount = reg.zoneIds.reduce((sum, id) => sum + (friendsByZone.get(id)?.length ?? 0), 0);
+        const hasLocatedFriend = locatedRegionId === reg.id && Boolean(locatedFriend?.online);
+        const hasWb = Boolean(wbZoneId && reg.zoneIds.includes(wbZoneId));
+        const hasEvent = Boolean(miniEventZoneId && reg.zoneIds.includes(miniEventZoneId));
+        const hasMainStory = Boolean(mainStoryZoneId && reg.zoneIds.includes(mainStoryZoneId));
+        const hasWaypoint = Boolean(currentCtx.activeWaypointZoneId && reg.zoneIds.includes(currentCtx.activeWaypointZoneId));
+        const hasSlayer = Boolean(slayerTaskZoneId && reg.zoneIds.includes(slayerTaskZoneId));
+
+        const prioOrder = ['main_turnin', 'main_avail', 'turnin', 'hunt', 'avail', 'main_obj'] as const;
+        let bestQuestPrio: ReturnType<typeof getZoneQuestPriority> = null;
+        for (const zId of reg.zoneIds) {
+          const p = getZoneQuestPriority(zId);
+          if (!p) continue;
+          if (!bestQuestPrio || prioOrder.indexOf(p) < prioOrder.indexOf(bestQuestPrio)) {
+            bestQuestPrio = p;
+          }
+        }
 
         const badges = [
-          hasLocatedFriendHere
+          hasLocatedFriend
             ? `<span class="wm-badge wm-badge-friend" title="Located Friend: ${esc(locatedFriend!.name)}">${esc(locatedFriend!.name)}</span>`
             : '',
-          isCurrent ? `<span class="wm-badge wm-badge-you" title="You are here">YOU</span>` : '',
-          isWaypoint ? `<span class="wm-badge wm-badge-waypoint" title="Active Compass Waypoint">✦</span>` : '',
-          isWorldBossZone
-            ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)}">${pixelIconHtml('crown', 'px-icon-xs')}</span>`
+          isCurrentReg ? `<span class="wm-badge wm-badge-you" title="You are in ${esc(reg.name)}">YOU</span>` : '',
+          hasWaypoint ? `<span class="wm-badge wm-badge-waypoint" title="Active Waypoint">✦</span>` : '',
+          hasWb ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)}">${pixelIconHtml('crown', 'px-icon-xs')}</span>` : '',
+          hasEvent
+            ? `<span class="wm-badge wm-badge-event" title="World Event">${pixelIconHtml(getMiniEventPixelIcon(miniEvent!.skill), 'px-icon-xs')}</span>`
             : '',
-          isMiniEventZone
-            ? `<span class="wm-badge wm-badge-event" title="World Event: ${esc(miniEvent!.name)}">${pixelIconHtml(getMiniEventPixelIcon(miniEvent!.skill), 'px-icon-xs')}</span>`
+          partyCount > 0 ? `<span class="wm-badge wm-badge-party" title="${partyCount} party allies">P×${partyCount}</span>` : '',
+          !hasLocatedFriend && friendCount > 0
+            ? `<span class="wm-badge wm-badge-friend" title="${friendCount} online friend(s)">F×${friendCount}</span>`
             : '',
-          partyNames.length > 0
-            ? `<span class="wm-badge wm-badge-party" title="Party: ${esc(partyNames.join(', '))}">P×${partyNames.length}</span>`
-            : '',
-          !hasLocatedFriendHere && zoneFriends.length > 0
-            ? `<span class="wm-badge wm-badge-friend" title="Friends: ${esc(zoneFriends.map((f) => f.name).join(', '))}">F×${zoneFriends.length}</span>`
-            : '',
-          isSlayerZone
-            ? `<span class="wm-badge wm-badge-slayer" title="Active Slayer Task Zone">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')}</span>`
-            : '',
-          questBadge
+          hasSlayer ? `<span class="wm-badge wm-badge-slayer" title="Slayer Task">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')}</span>` : '',
+          renderQuestBadge(bestQuestPrio)
         ]
           .filter(Boolean)
           .join('');
 
-        const pinGlyphSvg = getWorldMapPinGlyphSvg(z.kind, z.id);
+        const pinGlyphSvg = getWorldMapPinGlyphSvg(reg.id === 'heartland_valleys' ? 'town' : 'region', reg.id);
+        const subMeta = `${reg.levelLabel} • ${regZones.length} ${regZones.length === 1 ? 'Map' : 'Maps'}`;
 
         return `
           <button
             type="button"
-            class="worldmap-node wm-regional-zone-node wm-kind-${z.kind}${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isMainStoryZone ? ' is-main-story' : ''}${isWaypoint ? ' is-waypoint' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${hasLocatedFriendHere ? ' is-friend-located' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
-            data-map-zone="${z.id}"
-            data-tt-anchor="1"
-            data-tt-owner="world_map"
-            style="left:${z.regionX}%; top:${z.regionY}%; --zone-accent:${z.accentColor};"
-            title="${esc(z.name)} — ${esc(z.levelLabel)} (Click for actions, double-click for Zone Map)"
+            class="worldmap-node wm-region-node${isCurrentReg ? ' is-current' : ''}${isSelectedReg ? ' is-selected' : ''}${hasMainStory ? ' is-main-story' : ''}${hasWb ? ' is-wb-zone' : ''}${hasLocatedFriend ? ' is-friend-located' : ''}${!hasAnyDiscovered ? ' is-undiscovered' : ''}"
+            data-map-region="${reg.id}"
+            style="left:${reg.continentX}%; top:${reg.continentY}%; --zone-accent:${reg.accentColor};"
+            title="${esc(reg.name)} — ${esc(reg.subtitle)} (Pinch or double-tap to zoom in)"
           >
             ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
             <span class="worldmap-pin-medallion">${pinGlyphSvg}</span>
-            <span class="worldmap-ribbon">
-              <span class="worldmap-node-name">${isQuestLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
-              <span class="worldmap-node-lvl wm-show-in-region">${esc(z.levelLabel)}</span>
+            <span class="worldmap-ribbon wm-region-ribbon">
+              <span class="worldmap-node-name">${esc(reg.name)}</span>
+              <span class="worldmap-region-sub">${esc(subMeta)}</span>
             </span>
           </button>`;
-      })
-      .join('');
+      }).join('');
 
-    const borderExitsHtml = activeRegion.borderExits
-      .map(
-        (exit) => `
-          <button
-            type="button"
-            class="wm-border-exit${exit.isSea ? ' is-sea' : ''}"
-            data-exit-region="${exit.targetRegionId}"
-            style="left:${exit.x}%; top:${exit.y}%;"
-            title="View ${esc(exit.label)} Region"
-          >
-            <span class="wm-border-exit-arrow">${esc(exit.arrow)}</span>
-            <span>${esc(exit.label)}</span>
-          </button>`
-      )
-      .join('');
+      if (selectedContinentRegion) {
+        const selMapCount = selectedContinentRegion.zoneIds.length;
+        const selMeta = compactPhone
+          ? `${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`
+          : `${selectedContinentRegion.eraLabel} • ${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`;
+        bottomPlaqueHtml = `
+          <div class="wm-region-plaque" style="--region-accent:${selectedContinentRegion.accentColor};">
+            <div class="wm-region-plaque-info">
+              <span class="wm-region-plaque-swatch" aria-hidden="true"></span>
+              <div class="wm-region-plaque-text">
+                <span class="wm-region-plaque-title">${esc(selectedContinentRegion.name)}</span>
+                <span class="wm-region-plaque-meta">${esc(selMeta)}</span>
+              </div>
+            </div>
+            <div class="wm-region-plaque-actions">
+              <button type="button" class="wm-region-enter-btn" id="btn-wm-enter-region" data-enter-region="${selectedContinentRegion.id}">
+                Zoom In ▸
+              </button>
+              <button type="button" class="wm-region-close-btn" id="btn-wm-deselect-region" aria-label="Clear highlight" title="Clear highlight">✕</button>
+            </div>
+          </div>`;
+      }
 
-    canvasInnerHtml = `${backdropHtml}${borderExitsHtml}${zoneNodesHtml}`;
-  } else {
-    // ── Layer 3: Live Hand-Inked Parchment Zone Map ──
-    zoneBlueprintToDraw = OVERWORLD_BLUEPRINTS[activeZoneId] ?? OVERWORLD_BLUEPRINTS.valenhold;
-    const zMap = zoneBlueprintToDraw.map;
-    layerAriaLabel = `${zMap.name} Live Zone Map`;
-    zoneCanvasLayout = computeParchmentZoneLayout(zMap.width, zMap.height);
+      canvasInnerHtml = `${backdropHtml}${regionNodesHtml}`;
+    } else if (activeLayer === 'region') {
+      layerAriaLabel = `${activeRegion.name} Territory Map`;
+      const regionZones = activeRegion.zoneIds.map((id) => WORLD_MAP_ZONE_MAP[id]).filter(Boolean);
+      const backdropHtml = renderRegionalMapBackdrop(activeRegion, discovered, null);
 
-    // Overworld exit road signposts (skip interior doorway portals so towns stay super clean)
-    const portalPinsHtml = zMap.portals
-      .filter((p) => Boolean(OVERWORLD_BLUEPRINTS[p.targetZoneId]))
-      .map((p) => {
-        const pos = zoneTileToCanvasPct(zoneCanvasLayout!, p.x, p.y);
-        const targetZone = WORLD_MAP_ZONE_MAP[p.targetZoneId];
-        const shortTarget = targetZone?.shortName ?? p.label.split('(')[0].trim();
-        const arrow =
-          p.edge === 'west' ? '←' : p.edge === 'east' ? '→' : p.edge === 'north' ? '↑' : p.edge === 'south' ? '↓' : '↗';
-        return `
-          <button
-            type="button"
-            class="wm-zone-portal-pin"
-            data-zone-portal-target="${esc(p.targetZoneId)}"
-            style="left:${pos.leftPct.toFixed(2)}%; top:${pos.topPct.toFixed(2)}%;"
-            title="Inspect ${esc(targetZone?.name ?? shortTarget)} Zone Map"
-          >
-            <span class="wm-border-exit-arrow">${arrow}</span>
-            <span>${esc(shortTarget)}</span>
-          </button>`;
-      })
-      .join('');
+      const zoneNodesHtml = regionZones
+        .map((z) => {
+          const isCurrent = effectiveMapZoneId === z.id;
+          const isSel =
+            modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId === z.id;
+          const isDiscovered = discovered.has(z.id);
+          const isQuestLocked = Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
+          const partyNames = partyByZone.get(z.id) ?? [];
+          const zoneFriends = friendsByZone.get(z.id) ?? [];
+          const hasLocatedFriendHere = Boolean(locatedFriend?.online && locatedNormZoneId === z.id);
+          const isSlayerZone = slayerTaskZoneId === z.id;
+          const isWorldBossZone = wbZoneId === z.id;
+          const isMiniEventZone = miniEventZoneId === z.id;
+          const isWaypoint = currentCtx.activeWaypointZoneId === z.id;
+          const isMainStoryZone = mainStoryZoneId === z.id;
+          const questBadge = renderQuestBadge(getZoneQuestPriority(z.id));
 
-    // Live exact YOU pin (when viewing your current zone, or Valenhold when inside a Valenhold building)
-    let youPinHtml = '';
-    let liveSelfSubArea: string | null = null;
-    if (effectiveMapZoneId === zMap.id) {
-      const selfPos = isValenholdInterior
-        ? resolveValenholdDoorCoords(player.zoneId)
-        : { x: player.x, y: player.y };
-      liveSelfSubArea = isValenholdInterior
-        ? ZONE_METADATA[player.zoneId]?.name ?? 'Inside Building'
-        : getZoneSubAreaName(zMap.id, selfPos.x, selfPos.y);
-      const pct = zoneTileToCanvasPct(zoneCanvasLayout, selfPos.x, selfPos.y);
-      youPinHtml = `
-        <div class="wm-live-pin is-you" style="left:${pct.leftPct.toFixed(2)}%; top:${pct.topPct.toFixed(2)}%;" title="You (${Math.round(selfPos.x)}, ${Math.round(selfPos.y)})${liveSelfSubArea ? ` • ${esc(liveSelfSubArea)}` : ''}">
-          <span class="wm-live-pulse"></span>
-          <span class="wm-live-dot"></span>
-          <span class="wm-live-label">YOU</span>
-        </div>`;
-    }
+          const badges = [
+            hasLocatedFriendHere
+              ? `<span class="wm-badge wm-badge-friend" title="Located Friend: ${esc(locatedFriend!.name)}">${esc(locatedFriend!.name)}</span>`
+              : '',
+            isCurrent ? `<span class="wm-badge wm-badge-you" title="You are here">YOU</span>` : '',
+            isWaypoint ? `<span class="wm-badge wm-badge-waypoint" title="Active Compass Waypoint">✦</span>` : '',
+            isWorldBossZone
+              ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)}">${pixelIconHtml('crown', 'px-icon-xs')}</span>`
+              : '',
+            isMiniEventZone
+              ? `<span class="wm-badge wm-badge-event" title="World Event: ${esc(miniEvent!.name)}">${pixelIconHtml(getMiniEventPixelIcon(miniEvent!.skill), 'px-icon-xs')}</span>`
+              : '',
+            partyNames.length > 0
+              ? `<span class="wm-badge wm-badge-party" title="Party: ${esc(partyNames.join(', '))}">P×${partyNames.length}</span>`
+              : '',
+            !hasLocatedFriendHere && zoneFriends.length > 0
+              ? `<span class="wm-badge wm-badge-friend" title="Friends: ${esc(zoneFriends.map((f) => f.name).join(', '))}">F×${zoneFriends.length}</span>`
+              : '',
+            isSlayerZone
+              ? `<span class="wm-badge wm-badge-slayer" title="Active Slayer Task Zone">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')}</span>`
+              : '',
+            questBadge
+          ]
+            .filter(Boolean)
+            .join('');
 
-    // Live Party ally pins in this zone (from nearbyPlayers or online friends)
-    const renderedPinIds = new Set<string>([player.id]);
-    const partyPinsHtml: string[] = [];
-    if (effectiveMapZoneId === zMap.id) {
-      for (const np of nearbyPlayers) {
-        if (!partyMemberIds.has(np.id) || np.id === player.id) continue;
-        // If this party member is also the actively located friend, render the rich Located Friend beacon instead
-        if (locatedFriend?.playerId && locatedFriend.playerId === np.id) continue;
-        renderedPinIds.add(np.id);
-        const pct = zoneTileToCanvasPct(zoneCanvasLayout, np.x, np.y);
-        partyPinsHtml.push(`
-          <div class="wm-live-pin is-party" style="left:${pct.leftPct.toFixed(2)}%; top:${pct.topPct.toFixed(2)}%;" title="Party Ally: ${esc(np.name)} (${Math.round(np.x)}, ${Math.round(np.y)})">
+          const pinGlyphSvg = getWorldMapPinGlyphSvg(z.kind, z.id);
+
+          return `
+            <button
+              type="button"
+              class="worldmap-node wm-regional-zone-node wm-kind-${z.kind}${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isMainStoryZone ? ' is-main-story' : ''}${isWaypoint ? ' is-waypoint' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${hasLocatedFriendHere ? ' is-friend-located' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
+              data-map-zone="${z.id}"
+              data-tt-anchor="1"
+              data-tt-owner="world_map"
+              style="left:${z.regionX}%; top:${z.regionY}%; --zone-accent:${z.accentColor};"
+              title="${esc(z.name)} — ${esc(z.levelLabel)} (Tap for actions, double-tap or pinch in for Zone Map)"
+            >
+              ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
+              <span class="worldmap-pin-medallion">${pinGlyphSvg}</span>
+              <span class="worldmap-ribbon">
+                <span class="worldmap-node-name">${isQuestLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
+                <span class="worldmap-node-lvl wm-show-in-region">${esc(z.levelLabel)}</span>
+              </span>
+            </button>`;
+        })
+        .join('');
+
+      const borderExitsHtml = activeRegion.borderExits
+        .map(
+          (exit) => `
+            <button
+              type="button"
+              class="wm-border-exit${exit.isSea ? ' is-sea' : ''}"
+              data-exit-region="${exit.targetRegionId}"
+              style="left:${exit.x}%; top:${exit.y}%;"
+              title="Pan to ${esc(exit.label)}"
+            >
+              <span class="wm-border-exit-arrow">${esc(exit.arrow)}</span>
+              <span>${esc(exit.label)}</span>
+            </button>`
+        )
+        .join('');
+
+      canvasInnerHtml = `${backdropHtml}${borderExitsHtml}${zoneNodesHtml}`;
+    } else {
+      // ── Layer 3: Live Hand-Inked Parchment Zone Map ──
+      zoneBlueprintToDraw = OVERWORLD_BLUEPRINTS[activeZoneId] ?? OVERWORLD_BLUEPRINTS.valenhold;
+      const zMap = zoneBlueprintToDraw.map;
+      layerAriaLabel = `${zMap.name} Live Zone Map`;
+      const zoneCanvasLayout = computeParchmentZoneLayout(zMap.width, zMap.height);
+      lastRenderedZoneLayout = zoneCanvasLayout;
+
+      const portalPinsHtml = zMap.portals
+        .filter((p) => Boolean(OVERWORLD_BLUEPRINTS[p.targetZoneId]))
+        .map((p) => {
+          const pos = zoneTileToCanvasPct(zoneCanvasLayout, p.x, p.y);
+          const targetZone = WORLD_MAP_ZONE_MAP[p.targetZoneId];
+          const shortTarget = targetZone?.shortName ?? p.label.split('(')[0].trim();
+          const arrow =
+            p.edge === 'west' ? '←' : p.edge === 'east' ? '→' : p.edge === 'north' ? '↑' : p.edge === 'south' ? '↓' : '↗';
+          return `
+            <button
+              type="button"
+              class="wm-zone-portal-pin"
+              data-zone-portal-target="${esc(p.targetZoneId)}"
+              style="left:${pos.leftPct.toFixed(2)}%; top:${pos.topPct.toFixed(2)}%;"
+              title="Inspect ${esc(targetZone?.name ?? shortTarget)} Zone Map"
+            >
+              <span class="wm-border-exit-arrow">${arrow}</span>
+              <span>${esc(shortTarget)}</span>
+            </button>`;
+        })
+        .join('');
+
+      let youPinHtml = '';
+      let liveSelfSubArea: string | null = null;
+      if (effectiveMapZoneId === zMap.id) {
+        const selfPos = isValenholdInterior
+          ? resolveValenholdDoorCoords(player.zoneId)
+          : { x: player.x, y: player.y };
+        liveSelfSubArea = isValenholdInterior
+          ? ZONE_METADATA[player.zoneId]?.name ?? 'Inside Building'
+          : getZoneSubAreaName(zMap.id, selfPos.x, selfPos.y);
+        const pct = zoneTileToCanvasPct(zoneCanvasLayout, selfPos.x, selfPos.y);
+        youPinHtml = `
+          <div class="wm-live-pin is-you" style="left:${pct.leftPct.toFixed(2)}%; top:${pct.topPct.toFixed(2)}%;" title="You (${Math.round(selfPos.x)}, ${Math.round(selfPos.y)})${liveSelfSubArea ? ` • ${esc(liveSelfSubArea)}` : ''}">
+            <span class="wm-live-pulse"></span>
             <span class="wm-live-dot"></span>
-            <span class="wm-live-label">${esc(np.name)}</span>
+            <span class="wm-live-label">YOU</span>
+          </div>`;
+      }
+
+      const renderedPinIds = new Set<string>([player.id]);
+      const partyPinsHtml: string[] = [];
+      if (effectiveMapZoneId === zMap.id) {
+        for (const np of nearbyPlayers) {
+          if (!partyMemberIds.has(np.id) || np.id === player.id) continue;
+          if (locatedFriend?.playerId && locatedFriend.playerId === np.id) continue;
+          renderedPinIds.add(np.id);
+          const pct = zoneTileToCanvasPct(zoneCanvasLayout, np.x, np.y);
+          partyPinsHtml.push(`
+            <div class="wm-live-pin is-party" style="left:${pct.leftPct.toFixed(2)}%; top:${pct.topPct.toFixed(2)}%;" title="Party Ally: ${esc(np.name)} (${Math.round(np.x)}, ${Math.round(np.y)})">
+              <span class="wm-live-dot"></span>
+              <span class="wm-live-label">${esc(np.name)}</span>
+            </div>`);
+        }
+      }
+
+      const friendPinsHtml: string[] = [];
+      const zoneOnlineFriends = friendsByZone.get(zMap.id) ?? [];
+      for (const f of zoneOnlineFriends) {
+        if (f.playerId && renderedPinIds.has(f.playerId)) continue;
+        const coords = resolveFriendTileCoords(f);
+        if (!coords) continue;
+        const isTracked = Boolean(locatedNameLower && f.name.toLowerCase() === locatedNameLower);
+        const pct = zoneTileToCanvasPct(zoneCanvasLayout, coords.x, coords.y);
+        const sa = f.zoneId?.startsWith('valenhold_')
+          ? f.zoneName ?? 'Interior'
+          : getZoneSubAreaName(zMap.id, coords.x, coords.y);
+        friendPinsHtml.push(`
+          <div class="wm-live-pin ${isTracked ? 'is-friend-tracked' : 'is-friend'}" style="left:${pct.leftPct.toFixed(2)}%; top:${pct.topPct.toFixed(2)}%;" title="Friend: ${esc(f.name)}${sa ? ` • ${esc(sa)}` : ''} (${Math.round(coords.x)}, ${Math.round(coords.y)})">
+            ${isTracked ? '<span class="wm-live-pulse"></span>' : ''}
+            <span class="wm-live-dot"></span>
+            <span class="wm-live-label">${esc(f.name)}</span>
           </div>`);
       }
-    }
 
-    // Live Online Friends in this zone (with Located Friend promoted to glowing pulsing beacon!)
-    const friendPinsHtml: string[] = [];
-    const zoneOnlineFriends = friendsByZone.get(zMap.id) ?? [];
-    for (const f of zoneOnlineFriends) {
-      if (f.playerId && renderedPinIds.has(f.playerId)) continue;
-      const coords = resolveFriendTileCoords(f);
-      if (!coords) continue;
-      const isTracked = Boolean(locatedNameLower && f.name.toLowerCase() === locatedNameLower);
-      const pct = zoneTileToCanvasPct(zoneCanvasLayout, coords.x, coords.y);
-      const sa = f.zoneId?.startsWith('valenhold_')
-        ? f.zoneName ?? 'Interior'
-        : getZoneSubAreaName(zMap.id, coords.x, coords.y);
-      friendPinsHtml.push(`
-        <div class="wm-live-pin ${isTracked ? 'is-friend-tracked' : 'is-friend'}" style="left:${pct.leftPct.toFixed(2)}%; top:${pct.topPct.toFixed(2)}%;" title="Friend: ${esc(f.name)}${sa ? ` • ${esc(sa)}` : ''} (${Math.round(coords.x)}, ${Math.round(coords.y)})">
-          ${isTracked ? '<span class="wm-live-pulse"></span>' : ''}
-          <span class="wm-live-dot"></span>
-          <span class="wm-live-label">${esc(f.name)}</span>
-        </div>`);
-    }
+      const isCurrentView = effectiveMapZoneId === zMap.id;
+      const isDiscovered = discovered.has(zMap.id);
+      const isQuestLocked = Boolean(
+        activeZoneDef.requiresQuestUnlock && !hasQuestUnlock(player, activeZoneDef.requiresQuestUnlock)
+      );
+      const travelCost = effectiveMapZoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
+      const canTravelHere =
+        !inInstance &&
+        !isCurrentView &&
+        isDiscovered &&
+        !isQuestLocked &&
+        fastCdSec === 0 &&
+        (travelCost === 0 || player.gold >= travelCost);
+      const isWpHere = currentCtx.activeWaypointZoneId === zMap.id;
 
-    // Compact bottom-right parchment plaque inside Layer 3 (coordinates if here, or Waypoint/Fast Travel if elsewhere)
-    const isCurrentView = effectiveMapZoneId === zMap.id;
-    const isDiscovered = discovered.has(zMap.id);
-    const isQuestLocked = Boolean(
-      activeZoneDef.requiresQuestUnlock && !hasQuestUnlock(player, activeZoneDef.requiresQuestUnlock)
-    );
-    const travelCost = effectiveMapZoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
-    const canTravelHere =
-      !inInstance &&
-      !isCurrentView &&
-      isDiscovered &&
-      !isQuestLocked &&
-      fastCdSec === 0 &&
-      (travelCost === 0 || player.gold >= travelCost);
-    const isWpHere = ctx.activeWaypointZoneId === zMap.id;
-
-    const zonePlaqueHtml = isCurrentView
-      ? `<div class="wm-zone-plaque">
-           <span>${esc(liveSelfSubArea ?? activeZoneDef.shortName)}</span>
-           <span class="wm-zone-coords">(${Math.round(player.x)}, ${Math.round(player.y)})</span>
-         </div>`
-      : `<div class="wm-zone-plaque is-actions">
-           ${
-             ctx.onSetWaypoint
-               ? `<button type="button" class="btn-secondary btn-xs" id="btn-zmap-waypoint">${isWpHere ? '✕ Waypoint' : '✦ Waypoint'}</button>`
-               : ''
-           }
-           <button type="button" class="btn-primary btn-xs" id="btn-zmap-travel" ${canTravelHere ? '' : 'disabled'}>
+      bottomPlaqueHtml = isCurrentView
+        ? `<div class="wm-zone-plaque">
+             <span>${esc(liveSelfSubArea ?? activeZoneDef.shortName)}</span>
+             <span class="wm-zone-coords">(${Math.round(player.x)}, ${Math.round(player.y)})</span>
+           </div>`
+        : `<div class="wm-zone-plaque is-actions">
              ${
-               inInstance
-                 ? 'In Dungeon'
-                 : isQuestLocked
-                   ? 'Quest Sealed'
-                   : !isDiscovered
-                     ? 'Undiscovered'
-                     : fastCdSec > 0
-                       ? `Waystone (${fastCdSec}s)`
-                       : `Travel (${travelCost === 0 ? 'Free' : `${travelCost}g`})`
+               currentCtx.onSetWaypoint
+                 ? `<button type="button" class="btn-secondary btn-xs" id="btn-zmap-waypoint">${isWpHere ? '✕ Waypoint' : '✦ Waypoint'}</button>`
+                 : ''
              }
-           </button>
-         </div>`;
+             <button type="button" class="btn-primary btn-xs" id="btn-zmap-travel" ${canTravelHere ? '' : 'disabled'}>
+               ${
+                 inInstance
+                   ? 'In Dungeon'
+                   : isQuestLocked
+                     ? 'Quest Sealed'
+                     : !isDiscovered
+                       ? 'Undiscovered'
+                       : fastCdSec > 0
+                         ? `Waystone (${fastCdSec}s)`
+                         : `Travel (${travelCost === 0 ? 'Free' : `${travelCost}g`})`
+               }
+             </button>
+           </div>`;
 
-    stageZonePlaqueHtml = zonePlaqueHtml;
-    canvasInnerHtml = `
-      <canvas class="worldmap-zone-canvas" id="wm-zone-canvas" width="1312" height="720"></canvas>
-      ${portalPinsHtml}
-      ${partyPinsHtml.join('')}
-      ${friendPinsHtml.join('')}
-      ${youPinHtml}
-    `;
-  }
-
-  // ── Top Bar: Progressive Drill-Down Breadcrumb (Continent ▸ Region ▸ Map) + Clean Controls ──
-  const activeWpZone = ctx.activeWaypointZoneId ? WORLD_MAP_ZONE_MAP[ctx.activeWaypointZoneId] : null;
-  const regionCrumbLabel = compactPhone ? activeRegion.shortName : activeRegion.name;
-  const breadcrumbParts: string[] = [
-    `<button type="button" class="wm-crumb-btn${activeLayer === 'continent' ? ' is-active' : ' is-parent'}" data-wm-crumb="continent" title="${activeLayer === 'continent' ? `Continent of ${WORLD_MAP_CONTINENT_NAME}` : `Zoom out to ${WORLD_MAP_CONTINENT_NAME}`}">${esc(WORLD_MAP_CONTINENT_NAME)}</button>`
-  ];
-  if (activeLayer === 'region' || activeLayer === 'zone') {
-    breadcrumbParts.push(`<span class="wm-crumb-sep" aria-hidden="true">▸</span>`);
-    breadcrumbParts.push(
-      `<button type="button" class="wm-crumb-btn${activeLayer === 'region' ? ' is-active' : ' is-parent'}" data-wm-crumb="region" title="${activeLayer === 'region' ? `${esc(activeRegion.name)} Regional Map` : `Zoom out to ${esc(activeRegion.name)}`}">${esc(regionCrumbLabel)}</button>`
-    );
-  }
-  if (activeLayer === 'zone') {
-    breadcrumbParts.push(`<span class="wm-crumb-sep" aria-hidden="true">▸</span>`);
-    breadcrumbParts.push(
-      `<button type="button" class="wm-crumb-btn is-active" data-wm-crumb="zone" title="${esc(activeZoneDef.name)} Live Map">${esc(activeZoneDef.shortName)}</button>`
-    );
-  }
-  const breadcrumbHtml = `
-    <nav class="wm-breadcrumb" aria-label="Atlas Drill-Down">
-      ${breadcrumbParts.join('')}
-    </nav>
-  `;
-
-  // Show Town Recall only when outside Valenhold Haven (no confusing disabled "Town ✓" button while already in town)
-  const showTownRecallBtn = !inInstance && effectiveMapZoneId !== 'valenhold';
-  const townRecallBtnHtml = showTownRecallBtn
-    ? `<button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${homeCdSec > 0 ? 'disabled' : ''} title="Teleport back to Valenhold Haven">
-         ${homeCdSec > 0 ? `Recall (${homeCdSec}s)` : compactPhone ? 'Recall Town' : `${pixelIconHtml('sparkle', 'px-icon-xs')} Recall Town`}
-       </button>`
-    : '';
-
-  // ── On-Map Antique Parchment Cartographer's Key (pinned overlay that stays fixed while panning/zooming) ──
-  const keyCollapsed =
-    modalUiState.worldMapLegendCollapsed !== null ? modalUiState.worldMapLegendCollapsed : compactPhone;
-  const keyItemsHtml =
-    activeLayer === 'zone'
-      ? `
-        <span class="wm-key-item"><span class="wm-dot-swatch is-you"></span>You</span>
-        <span class="wm-key-item"><span class="wm-dot-swatch is-friend"></span>Friend</span>
-        <span class="wm-key-item"><span class="wm-dot-swatch is-party"></span>Party</span>
-        <span class="wm-key-item"><span class="wm-dot-swatch is-npc"></span>NPC</span>
-        <span class="wm-key-item"><span class="wm-dot-swatch is-fish"></span>Fish</span>
-        <span class="wm-key-item"><span class="wm-dot-swatch is-node"></span>Skill</span>
-      `
-      : `
-        <span class="wm-key-item"><span class="wm-badge wm-badge-main">★</span>Story</span>
-        <span class="wm-key-item"><span class="wm-badge wm-badge-turnin">?</span>Turn-In</span>
-        <span class="wm-key-item"><span class="wm-badge wm-badge-quest">!</span>Quest</span>
-        <span class="wm-key-item"><span class="wm-badge wm-badge-friend">F</span>Friend</span>
-        <span class="wm-key-item"><span class="wm-badge wm-badge-waypoint">✦</span>Waypoint</span>
-        <span class="wm-key-item"><span class="wm-badge wm-badge-you">YOU</span>Here</span>
+      canvasInnerHtml = `
+        <canvas class="worldmap-zone-canvas" id="wm-zone-canvas" width="1312" height="720"></canvas>
+        ${portalPinsHtml}
+        ${partyPinsHtml.join('')}
+        ${friendPinsHtml.join('')}
+        ${youPinHtml}
       `;
-  const onMapKeyHtml = `
-    <aside class="wm-parchment-key wm-key-${activeLayer}${keyCollapsed ? ' is-collapsed' : ''}" aria-label="Map Legend">
-      <button
-        type="button"
-        class="wm-key-toggle"
-        id="btn-wm-key-toggle"
-        aria-expanded="${keyCollapsed ? 'false' : 'true'}"
-        title="${keyCollapsed ? 'Show Map Key' : 'Hide Map Key'}"
-      >
-        <span class="wm-key-title">${keyCollapsed ? 'Key' : 'Map Key'}</span>
-        <span class="wm-key-caret" aria-hidden="true">${keyCollapsed ? '▾' : '✕'}</span>
-      </button>
+    }
+
+    // ── Minimal Floating Top-Left Context Pill (pure label — NO world/territory switcher buttons) ──
+    const titlePrimary =
+      activeLayer === 'continent'
+        ? WORLD_MAP_CONTINENT_NAME
+        : activeLayer === 'region'
+          ? activeRegion.name
+          : activeZoneDef.name;
+    const titleSub =
+      activeLayer === 'continent'
+        ? 'World Map'
+        : activeLayer === 'region'
+          ? activeRegion.levelLabel
+          : activeZoneDef.levelLabel;
+    const showTownRecallBtn = !inInstance && effectiveMapZoneId !== 'valenhold';
+    const activeWpZone = currentCtx.activeWaypointZoneId ? WORLD_MAP_ZONE_MAP[currentCtx.activeWaypointZoneId] : null;
+
+    hudTopLeft.innerHTML = `
+      <div class="wm-floating-title-pill" data-wm-layer="${activeLayer}">
+        <span class="wm-floating-title-name">${esc(titlePrimary)}</span>
+        <span class="wm-floating-title-meta">${esc(titleSub)}</span>
+      </div>
       ${
-        keyCollapsed
-          ? ''
-          : `<div class="wm-key-grid">${keyItemsHtml}</div>${
-              activeLayer !== 'zone'
-                ? `<div class="wm-key-footer">Waystones ${discovered.size}/${WORLD_MAP_ZONES.length}</div>`
-                : ''
-            }`
+        showTownRecallBtn
+          ? `<button type="button" class="wm-floating-action-btn is-primary" id="btn-home-teleport" ${homeCdSec > 0 ? 'disabled' : ''} title="Teleport back to Valenhold Haven">
+               ${homeCdSec > 0 ? `Recall (${homeCdSec}s)` : compactPhone ? 'Recall' : `${pixelIconHtml('sparkle', 'px-icon-xs')} Recall Town`}
+             </button>`
+          : ''
       }
-    </aside>
-  `;
-
-  container.innerHTML = `
-    <div class="worldmap-top-bar">
-      <div class="worldmap-top-left">
-        ${breadcrumbHtml}
-      </div>
-      <div class="worldmap-top-right">
-        ${townRecallBtnHtml}
-        ${
-          activeWpZone && !compactPhone
-            ? `<button type="button" class="btn-secondary btn-xs wm-wp-clear-btn" id="btn-clear-waypoint" title="Clear active compass waypoint">✦ ${esc(activeWpZone.shortName)} ✕</button>`
-            : ''
-        }
-        ${
-          showTownRecallBtn && returnScrolls && returnScrollQty > 0 && !compactPhone
-            ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" title="Use Town Return Scroll">${pixelIconHtml('scroll', 'px-icon-xs')} ×${returnScrollQty}</button>`
-            : ''
-        }
-        <div class="worldmap-zoom-bar" role="group" aria-label="World Map Zoom">
-          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${activeZoom < 1.15 ? ' is-active' : ''}" data-wm-zoom="1" title="Fit entire map">Fit</button>
-          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${activeZoom >= 1.15 && activeZoom < 1.75 ? ' is-active' : ''}" data-wm-zoom="1.5" title="Zoom 1.5x">1.5×</button>
-          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${activeZoom >= 1.75 ? ' is-active' : ''}" data-wm-zoom="2" title="Zoom 2x">2×</button>
-        </div>
-      </div>
-    </div>
-
-    ${locatedBannerHtml}
-
-    <div class="worldmap-viewport-stage${isZoomed ? ' is-zoomed' : ''}" id="wm-scroll-wrap">
-      <div class="worldmap-canvas wm-layer-${activeLayer}${isZoomed ? ' is-zoomed' : ''}" id="wm-canvas" role="region" aria-label="${esc(layerAriaLabel)}">
-        ${canvasInnerHtml}
-      </div>
-      ${onMapKeyHtml}
-      ${stageZonePlaqueHtml}
-    </div>
-  `;
-
-  // Draw Layer 3 Parchment Zone Canvas immediately after mount
-  if (activeLayer === 'zone' && zoneBlueprintToDraw) {
-    const zoneCanvasEl = container.querySelector<HTMLCanvasElement>('#wm-zone-canvas');
-    if (zoneCanvasEl) {
-      const npcQuestKinds: Record<string, 'main' | 'turnin' | 'available' | 'hunt' | null> = {};
-      for (const npc of zoneBlueprintToDraw.map.npcs ?? []) {
-        const mk = getNpcQuestMarkerDetail(player, npc.id);
-        if (!mk) continue;
-        npcQuestKinds[npc.id] =
-          mk.storyLine === 'main'
-            ? 'main'
-            : mk.kind === 'turnin'
-              ? 'turnin'
-              : mk.storyLine === 'hunt'
-                ? 'hunt'
-                : 'available';
+      ${
+        showTownRecallBtn && returnScrolls && returnScrollQty > 0 && !compactPhone
+          ? `<button type="button" class="wm-floating-action-btn" id="btn-use-return-scroll" title="Use Town Return Scroll">${pixelIconHtml('scroll', 'px-icon-xs')} ×${returnScrollQty}</button>`
+          : ''
       }
-      const highlightSub =
-        modalUiState.worldMapSubAreaHighlight && modalUiState.worldMapSubAreaHighlight.zoneId === zoneBlueprintToDraw.map.id
-          ? modalUiState.worldMapSubAreaHighlight
-          : null;
-      drawParchmentZoneMapCanvas(zoneCanvasEl, zoneBlueprintToDraw.map, {
-        subAreas: getSubAreasForZone(zoneBlueprintToDraw.map.id),
-        highlightSubArea: highlightSub,
-        npcQuestKinds
+      ${
+        activeWpZone
+          ? `<button type="button" class="wm-floating-action-btn wm-wp-clear-btn" id="btn-clear-waypoint" title="Clear active compass waypoint">✦ ${esc(activeWpZone.shortName)} ✕</button>`
+          : ''
+      }
+    `;
+
+    // ── Located Friend Floating Banner (top-center, only when locating a friend) ──
+    if (modalUiState.locatedFriendName) {
+      if (locatedFriend && locatedFriend.online) {
+        const fCoords = resolveFriendTileCoords(locatedFriend);
+        const subArea =
+          locatedIsOverworld && locatedNormZoneId && fCoords
+            ? getZoneSubAreaName(locatedNormZoneId, fCoords.x, fCoords.y)
+            : null;
+        const isInterior = Boolean(locatedFriend.zoneId?.startsWith('valenhold_'));
+        const locDetail = isInterior
+          ? `Valenhold Haven • ${locatedFriend.zoneName ?? 'Interior'}`
+          : locatedIsOverworld
+            ? `${locatedFriend.zoneName ?? WORLD_MAP_ZONE_MAP[locatedNormZoneId!]?.name ?? ''}${subArea ? ` — ${subArea}` : ''}`
+            : `${locatedFriend.zoneName ?? 'Instance'} (Dungeon)`;
+        const canJumpZone = Boolean(
+          locatedIsOverworld && locatedNormZoneId && (activeLayer !== 'zone' || activeZoneId !== locatedNormZoneId)
+        );
+        const canFastTravelToFriend = Boolean(
+          locatedIsOverworld &&
+            locatedNormZoneId &&
+            !inInstance &&
+            effectiveMapZoneId !== locatedNormZoneId &&
+            discovered.has(locatedNormZoneId) &&
+            fastCdSec === 0
+        );
+        hudTopCenter.innerHTML = `
+          <div class="wm-located-banner">
+            <span class="wm-located-dot" aria-hidden="true"></span>
+            <span class="wm-located-text">
+              <strong>${esc(locatedFriend.name)}</strong>
+              <span class="wm-located-sub">• ${esc(locDetail)}</span>
+            </span>
+            <div class="wm-located-actions">
+              ${canJumpZone ? `<button type="button" class="btn-secondary btn-xs" id="btn-located-focus">Show Pin</button>` : ''}
+              ${canFastTravelToFriend ? `<button type="button" class="btn-primary btn-xs" id="btn-located-travel">Travel</button>` : ''}
+              <button type="button" class="btn-secondary btn-xs wm-located-clear" id="btn-located-clear" title="Clear friend pin">✕</button>
+            </div>
+          </div>`;
+      } else {
+        hudTopCenter.innerHTML = `
+          <div class="wm-located-banner is-offline">
+            <span class="wm-located-text">
+              <strong>${esc(modalUiState.locatedFriendName)}</strong>
+              <span class="wm-located-sub">• Offline</span>
+            </span>
+            <button type="button" class="btn-secondary btn-xs wm-located-clear" id="btn-located-clear" title="Dismiss">✕</button>
+          </div>`;
+      }
+    } else {
+      hudTopCenter.innerHTML = '';
+    }
+
+    // ── Bottom-Left Collapsible Map Key (collapsed by default so map art owns the viewport) ──
+    const keyCollapsed =
+      modalUiState.worldMapLegendCollapsed !== null ? modalUiState.worldMapLegendCollapsed : true;
+    const keyItemsHtml =
+      activeLayer === 'zone'
+        ? `
+          <span class="wm-key-item"><span class="wm-dot-swatch is-you"></span>You</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-friend"></span>Friend</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-party"></span>Party</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-npc"></span>NPC</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-fish"></span>Fish</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-node"></span>Skill</span>
+        `
+        : `
+          <span class="wm-key-item"><span class="wm-badge wm-badge-main">★</span>Story</span>
+          <span class="wm-key-item"><span class="wm-badge wm-badge-turnin">?</span>Turn-In</span>
+          <span class="wm-key-item"><span class="wm-badge wm-badge-quest">!</span>Quest</span>
+          <span class="wm-key-item"><span class="wm-badge wm-badge-friend">F</span>Friend</span>
+          <span class="wm-key-item"><span class="wm-badge wm-badge-waypoint">✦</span>Waypoint</span>
+          <span class="wm-key-item"><span class="wm-badge wm-badge-you">YOU</span>Here</span>
+        `;
+
+    hudBottomLeft.innerHTML = `
+      <aside class="wm-parchment-key wm-key-${activeLayer}${keyCollapsed ? ' is-collapsed' : ''}" aria-label="Map Legend">
+        <button
+          type="button"
+          class="wm-key-toggle"
+          id="btn-wm-key-toggle"
+          aria-expanded="${keyCollapsed ? 'false' : 'true'}"
+          title="${keyCollapsed ? 'Show Map Key' : 'Hide Map Key'}"
+        >
+          <span class="wm-key-title">${keyCollapsed ? 'Key' : 'Map Key'}</span>
+          <span class="wm-key-caret" aria-hidden="true">${keyCollapsed ? '▴' : '✕'}</span>
+        </button>
+        ${
+          keyCollapsed
+            ? ''
+            : `<div class="wm-key-grid">${keyItemsHtml}</div>${
+                activeLayer !== 'zone'
+                  ? `<div class="wm-key-footer">Waystones ${discovered.size}/${WORLD_MAP_ZONES.length}</div>`
+                  : ''
+              }`
+        }
+      </aside>
+    `;
+
+    hudBottomPlaque.innerHTML = bottomPlaqueHtml;
+
+    // ── Mount Layer Canvas Content In-Place ──
+    mapCanvas.classList.remove('wm-layer-continent', 'wm-layer-region', 'wm-layer-zone');
+    mapCanvas.classList.add(`wm-layer-${activeLayer}`);
+    mapCanvas.setAttribute('aria-label', layerAriaLabel);
+    mapCanvas.innerHTML = canvasInnerHtml;
+
+    if (animateLayerSwap) {
+      mapCanvas.classList.remove('is-layer-entering-in', 'is-layer-entering-out');
+      void mapCanvas.offsetWidth;
+      mapCanvas.classList.add(swapDir === 'out' ? 'is-layer-entering-out' : 'is-layer-entering-in');
+      if (layerAnimTimer) window.clearTimeout(layerAnimTimer);
+      layerAnimTimer = window.setTimeout(() => {
+        mapCanvas.classList.remove('is-layer-entering-in', 'is-layer-entering-out');
+      }, 220);
+    }
+
+    // Draw Layer 3 Parchment Zone Canvas immediately after mount
+    if (activeLayer === 'zone' && zoneBlueprintToDraw) {
+      const zoneCanvasEl = mapCanvas.querySelector<HTMLCanvasElement>('#wm-zone-canvas');
+      if (zoneCanvasEl) {
+        const npcQuestKinds: Record<string, 'main' | 'turnin' | 'available' | 'hunt' | null> = {};
+        for (const npc of zoneBlueprintToDraw.map.npcs ?? []) {
+          const mk = getNpcQuestMarkerDetail(player, npc.id);
+          if (!mk) continue;
+          npcQuestKinds[npc.id] =
+            mk.storyLine === 'main'
+              ? 'main'
+              : mk.kind === 'turnin'
+                ? 'turnin'
+                : mk.storyLine === 'hunt'
+                  ? 'hunt'
+                  : 'available';
+        }
+        const highlightSub =
+          modalUiState.worldMapSubAreaHighlight && modalUiState.worldMapSubAreaHighlight.zoneId === zoneBlueprintToDraw.map.id
+            ? modalUiState.worldMapSubAreaHighlight
+            : null;
+        drawParchmentZoneMapCanvas(zoneCanvasEl, zoneBlueprintToDraw.map, {
+          subAreas: getSubAreasForZone(zoneBlueprintToDraw.map.id),
+          highlightSubArea: highlightSub,
+          npcQuestKinds
+        });
+      }
+    }
+
+    // Bind dynamic overlay & canvas item listeners cleanly
+    hudBottomLeft.querySelector<HTMLButtonElement>('#btn-wm-key-toggle')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      modalUiState.worldMapLegendCollapsed = !keyCollapsed;
+      syncView(false);
+    });
+
+    hudTopLeft.querySelector<HTMLButtonElement>('#btn-home-teleport')?.addEventListener('click', () => {
+      dismissEquipTooltip('world_map');
+      currentCtx.send({ type: 'home_teleport' });
+    });
+    hudTopLeft.querySelector<HTMLButtonElement>('#btn-clear-waypoint')?.addEventListener('click', () => {
+      currentCtx.onSetWaypoint?.(null);
+    });
+    hudTopLeft.querySelector<HTMLButtonElement>('#btn-use-return-scroll')?.addEventListener('click', () => {
+      if (returnScrolls) {
+        dismissEquipTooltip('world_map');
+        currentCtx.send({ type: 'use_item', itemId: returnScrolls.id });
+      }
+    });
+
+    hudTopCenter.querySelector<HTMLButtonElement>('#btn-located-clear')?.addEventListener('click', () => {
+      modalUiState.locatedFriendName = null;
+      syncView(false);
+    });
+    hudTopCenter.querySelector<HTMLButtonElement>('#btn-located-focus')?.addEventListener('click', () => {
+      if (locatedFriend?.online && locatedNormZoneId) {
+        navigateAtlas('zone', { zoneId: locatedNormZoneId, subArea: null, swapDir: 'in' });
+      }
+    });
+    hudTopCenter.querySelector<HTMLButtonElement>('#btn-located-travel')?.addEventListener('click', () => {
+      if (locatedNormZoneId) {
+        dismissEquipTooltip('world_map');
+        currentCtx.send({ type: 'fast_travel', targetZoneId: locatedNormZoneId });
+      }
+    });
+
+    // Layer 1 Continent territory border hover + 1st-click highlight + 2nd-click/double-click zoom in
+    if (activeLayer === 'continent') {
+      const enterRegionLayer = (regId: string) => {
+        const reg = WORLD_MAP_REGION_MAP[regId];
+        if (!reg) return;
+        const defaultZone = reg.zoneIds.includes(effectiveMapZoneId) ? effectiveMapZoneId : reg.zoneIds[0];
+        navigateAtlas('region', { regionId: regId, zoneId: defaultZone, swapDir: 'in' });
+      };
+
+      const setHoveredRegion = (regId: string | null) => {
+        const regionsSvg = mapCanvas.querySelector<SVGSVGElement>('.worldmap-regions-svg');
+        mapCanvas.querySelectorAll<SVGPolygonElement>('[data-region-poly]').forEach((poly) => {
+          const isHov = Boolean(regId && poly.dataset.regionPoly === regId);
+          poly.classList.toggle('is-hovered', isHov);
+          if (isHov && regionsSvg) {
+            regionsSvg.appendChild(poly);
+          }
+        });
+        if (selectedContinentRegion && regionsSvg) {
+          const selPoly = regionsSvg.querySelector<SVGPolygonElement>(
+            `[data-region-poly="${selectedContinentRegion.id}"]`
+          );
+          if (selPoly && regId !== selectedContinentRegion.id) {
+            regionsSvg.appendChild(selPoly);
+          }
+        }
+        mapCanvas.querySelectorAll<HTMLButtonElement>('[data-map-region]').forEach((node) => {
+          node.classList.toggle('is-poly-hovered', Boolean(regId && node.dataset.mapRegion === regId));
+        });
+      };
+
+      const handleContinentRegionClick = (regId: string) => {
+        if (dragPanMoved) {
+          dragPanMoved = false;
+          return;
+        }
+        if (!WORLD_MAP_REGION_MAP[regId]) return;
+        if (modalUiState.selectedWorldMapRegionId === regId) {
+          enterRegionLayer(regId);
+          return;
+        }
+        modalUiState.selectedWorldMapRegionId = regId;
+        syncView(false);
+      };
+
+      mapCanvas.querySelectorAll<SVGPolygonElement>('[data-region-poly]').forEach((poly) => {
+        const regId = poly.dataset.regionPoly ?? 'heartland_valleys';
+        poly.addEventListener('mouseenter', () => setHoveredRegion(regId));
+        poly.addEventListener('mouseleave', () => setHoveredRegion(null));
+        poly.addEventListener('click', () => handleContinentRegionClick(regId));
+        poly.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          enterRegionLayer(regId);
+        });
+      });
+
+      mapCanvas.querySelectorAll<HTMLButtonElement>('[data-map-region]').forEach((btn) => {
+        const regId = btn.dataset.mapRegion ?? 'heartland_valleys';
+        btn.addEventListener('mouseenter', () => setHoveredRegion(regId));
+        btn.addEventListener('mouseleave', () => setHoveredRegion(null));
+        btn.addEventListener('click', () => handleContinentRegionClick(regId));
+        btn.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          enterRegionLayer(regId);
+        });
+      });
+
+      hudBottomPlaque.querySelector<HTMLButtonElement>('#btn-wm-enter-region')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetRegId = (e.currentTarget as HTMLButtonElement).dataset.enterRegion;
+        if (targetRegId) enterRegionLayer(targetRegId);
+      });
+
+      hudBottomPlaque.querySelector<HTMLButtonElement>('#btn-wm-deselect-region')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        modalUiState.selectedWorldMapRegionId = null;
+        syncView(false);
       });
     }
-  }
 
-  bindEquipTooltipScrollDismiss(container, 'world_map');
-
-  // ── Silky-Smooth 60fps GPU 2D Map Camera (translate3d + scale, drag + momentum, wheel & touch pinch) ──
-  const stageEl = container.querySelector<HTMLElement>('#wm-scroll-wrap');
-  const mapCanvas = container.querySelector<HTMLElement>('#wm-canvas');
-  let camScale = activeZoom;
-  let camFx = Number.isFinite(modalUiState.worldMapFocusX) ? modalUiState.worldMapFocusX : 0.5;
-  let camFy = Number.isFinite(modalUiState.worldMapFocusY) ? modalUiState.worldMapFocusY : 0.5;
-  let momentumRaf = 0;
-
-  const stopMomentum = () => {
-    if (momentumRaf) {
-      cancelAnimationFrame(momentumRaf);
-      momentumRaf = 0;
-    }
-  };
-
-  const clampCamera = (scale: number, fx: number, fy: number): { scale: number; fx: number; fy: number } => {
-    const s = Math.max(1, Math.min(2.5, scale));
-    if (s <= 1.005) {
-      return { scale: 1, fx: 0.5, fy: 0.5 };
-    }
-    const halfSpan = 0.5 / s;
-    return {
-      scale: s,
-      fx: Math.max(halfSpan, Math.min(1 - halfSpan, fx)),
-      fy: Math.max(halfSpan, Math.min(1 - halfSpan, fy))
-    };
-  };
-
-  const syncZoomButtons = (scale: number) => {
-    container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((b) => {
-      const target = Number(b.dataset.wmZoom);
-      const isActive =
-        target === 1 ? scale < 1.15 : target === 1.5 ? scale >= 1.15 && scale < 1.75 : scale >= 1.75;
-      b.classList.toggle('is-active', isActive);
-    });
-  };
-
-  const applyCamera = (animate: boolean) => {
-    if (!mapCanvas || !stageEl) return;
-    const clamped = clampCamera(camScale, camFx, camFy);
-    camScale = clamped.scale;
-    camFx = clamped.fx;
-    camFy = clamped.fy;
-    modalUiState.worldMapZoom = camScale;
-    modalUiState.worldMapFocusX = camFx;
-    modalUiState.worldMapFocusY = camFy;
-
-    const w = stageEl.clientWidth || 1;
-    const h = stageEl.clientHeight || 1;
-    const tx = camScale <= 1.005 ? 0 : w * (0.5 - camFx * camScale);
-    const ty = camScale <= 1.005 ? 0 : h * (0.5 - camFy * camScale);
-    const zoomedNow = camScale > 1.03;
-    stageEl.classList.toggle('is-zoomed', zoomedNow);
-    mapCanvas.classList.toggle('is-zoomed', zoomedNow);
-    mapCanvas.classList.toggle('is-camera-easing', animate);
-    mapCanvas.style.transform =
-      camScale <= 1.005
-        ? 'translate3d(0px, 0px, 0) scale(1)'
-        : `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${camScale.toFixed(4)})`;
-    syncZoomButtons(camScale);
-  };
-
-  const getDefaultFocusPoint = (): { fx: number; fy: number } => {
-    if (activeLayer === 'continent') {
-      return { fx: currentRegion.continentX / 100, fy: currentRegion.continentY / 100 };
-    }
+    // Layer 2 Zone pin interactions + double-click to drill straight into Layer 3
     if (activeLayer === 'region') {
-      const curZone = activeRegion.zoneIds.includes(effectiveMapZoneId)
-        ? WORLD_MAP_ZONE_MAP[effectiveMapZoneId]
-        : WORLD_MAP_ZONE_MAP[activeZoneId];
-      if (curZone) {
-        return { fx: curZone.regionX / 100, fy: curZone.regionY / 100 };
+      mapCanvas.querySelectorAll<HTMLButtonElement>('[data-map-zone]').forEach((btn) => {
+        const zoneId = btn.dataset.mapZone ?? 'valenhold';
+        btn.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          if (OVERWORLD_BLUEPRINTS[zoneId]) {
+            navigateAtlas('zone', { zoneId, subArea: null, swapDir: 'in' });
+          }
+        });
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (dragPanMoved) {
+            dragPanMoved = false;
+            return;
+          }
+          modalUiState.worldMapZoneViewId = zoneId;
+          if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.activeEquipTooltipKey === `worldmap:${zoneId}`) {
+            dismissEquipTooltip('world_map');
+          } else {
+            openWorldMapZoneTooltip(zoneId, btn);
+          }
+        });
+      });
+
+      mapCanvas.querySelectorAll<HTMLButtonElement>('[data-exit-region]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (dragPanMoved) {
+            dragPanMoved = false;
+            return;
+          }
+          const nextRegId = btn.dataset.exitRegion;
+          const reg = nextRegId ? WORLD_MAP_REGION_MAP[nextRegId] : null;
+          if (!reg) return;
+          navigateAtlas('region', { regionId: reg.id, zoneId: reg.zoneIds[0], swapDir: 'in' });
+        });
+      });
+
+      // Auto-open focused tooltip when triggered from World Boss / Realm Event popovers
+      if (modalUiState.pendingFocusWorldMapTooltip && modalUiState.selectedWorldMapZoneId) {
+        const focusId = modalUiState.selectedWorldMapZoneId;
+        modalUiState.pendingFocusWorldMapTooltip = false;
+        requestAnimationFrame(() => {
+          const anchor = mapCanvas.querySelector<HTMLButtonElement>(`[data-map-zone="${focusId}"]`);
+          if (anchor && anchor.isConnected) {
+            openWorldMapZoneTooltip(focusId, anchor);
+          }
+        });
+      } else if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId) {
+        const anchor = mapCanvas.querySelector<HTMLButtonElement>(`[data-map-zone="${modalUiState.selectedWorldMapZoneId}"]`);
+        if (anchor) {
+          openWorldMapZoneTooltip(modalUiState.selectedWorldMapZoneId, anchor);
+        } else {
+          dismissEquipTooltip('world_map');
+        }
       }
-    } else if (activeLayer === 'zone' && zoneCanvasLayout && effectiveMapZoneId === activeZoneId) {
-      const selfPos = isValenholdInterior ? resolveValenholdDoorCoords(player.zoneId) : { x: player.x, y: player.y };
-      const pct = zoneTileToCanvasPct(zoneCanvasLayout, selfPos.x, selfPos.y);
-      return { fx: pct.leftPct / 100, fy: pct.topPct / 100 };
     }
-    return { fx: 0.5, fy: 0.5 };
+
+    // Layer 3 Portal road signposts & plaque buttons
+    if (activeLayer === 'zone') {
+      mapCanvas.querySelectorAll<HTMLButtonElement>('[data-zone-portal-target]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (dragPanMoved) {
+            dragPanMoved = false;
+            return;
+          }
+          const targetId = btn.dataset.zonePortalTarget;
+          if (targetId && OVERWORLD_BLUEPRINTS[targetId]) {
+            navigateAtlas('zone', { zoneId: targetId, subArea: null, swapDir: 'in' });
+          }
+        });
+      });
+      hudBottomPlaque.querySelector<HTMLButtonElement>('#btn-zmap-waypoint')?.addEventListener('click', () => {
+        const isWpHere = currentCtx.activeWaypointZoneId === activeZoneId;
+        currentCtx.onSetWaypoint?.(isWpHere ? null : activeZoneId);
+      });
+      hudBottomPlaque.querySelector<HTMLButtonElement>('#btn-zmap-travel')?.addEventListener('click', () => {
+        currentCtx.send({ type: 'fast_travel', targetZoneId: activeZoneId });
+      });
+    }
+
+    measureStage();
+    applyCamera(false);
   };
 
-  const zoomAtStagePoint = (nextScale: number, vx: number, vy: number, animate: boolean) => {
-    if (!stageEl) return;
-    stopMomentum();
-    dismissEquipTooltip('world_map');
-    const w = Math.max(1, stageEl.clientWidth);
-    const h = Math.max(1, stageEl.clientHeight);
-    const curTx = camScale <= 1.005 ? 0 : w * (0.5 - camFx * camScale);
-    const curTy = camScale <= 1.005 ? 0 : h * (0.5 - camFy * camScale);
-    const mx = (vx - curTx) / (w * camScale);
-    const my = (vy - curTy) / (h * camScale);
-    const clampedScale = Math.max(1, Math.min(2.5, nextScale));
-    if (clampedScale <= 1.01) {
-      camScale = 1;
-      camFx = 0.5;
-      camFy = 0.5;
-    } else {
-      const nextTx = vx - mx * w * clampedScale;
-      const nextTy = vy - my * h * clampedScale;
-      camScale = clampedScale;
-      camFx = (0.5 - nextTx / w) / clampedScale;
-      camFy = (0.5 - nextTy / h) / clampedScale;
-    }
-    applyCamera(animate);
-  };
+  // ── Persistent Overlay Controls: Close (✕), Zoom In (+), Zoom Out (−) ──
+  const stopOverlayPointer = (e: Event) => e.stopPropagation();
+  [closeBtn, zoomInBtn, zoomOutBtn].forEach((btn) => {
+    btn.addEventListener('pointerdown', stopOverlayPointer);
+  });
 
-  const applyZoomPreset = (scale: number) => {
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     stopMomentum();
     dismissEquipTooltip('world_map');
-    const targetScale = Math.max(1, Math.min(2.5, scale));
-    if (targetScale <= 1.02) {
-      camScale = 1;
+    currentCtx.onClose();
+  });
+
+  zoomInBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stopMomentum();
+    dismissEquipTooltip('world_map');
+    measureStage();
+    if (camScale <= 1.05) {
+      const defFocus = getDefaultZoomInFocus();
+      camFx = defFocus.fx;
+      camFy = defFocus.fy;
+    }
+    const nextScale = camScale * BUTTON_ZOOM_STEP;
+    if (trySemanticTransition(nextScale, camFx, camFy, 'button_in')) {
+      return;
+    }
+    camScale = Math.min(getLayerMaxScale(getActiveLayer()), nextScale);
+    applyCamera(true);
+  });
+
+  zoomOutBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stopMomentum();
+    dismissEquipTooltip('world_map');
+    measureStage();
+    if (trySemanticTransition(camScale, camFx, camFy, 'button_out')) {
+      return;
+    }
+    const nextScale = camScale / BUTTON_ZOOM_STEP;
+    camScale = nextScale < 1.1 ? MIN_REST_SCALE : nextScale;
+    if (camScale <= MIN_REST_SCALE + 0.01) {
       camFx = 0.5;
       camFy = 0.5;
-    } else {
-      if (camScale <= 1.03) {
-        const focus = getDefaultFocusPoint();
-        camFx = focus.fx;
-        camFy = focus.fy;
-      }
-      camScale = targetScale;
     }
     applyCamera(true);
-  };
+  });
 
-  // Apply initial camera transform on next frame so stageEl has measured layout width/height
-  requestAnimationFrame(() => applyCamera(false));
-
-  const updateTrailHighlights = (focusId: string | null): void => {
-    container.querySelectorAll<SVGGElement>('.wm-trail-edge').forEach((edge) => {
-      const a = edge.dataset.edgeA;
-      const b = edge.dataset.edgeB;
-      edge.classList.toggle('is-highlighted', Boolean(focusId && (a === focusId || b === focusId)));
-    });
-  };
-
-  // Unified pointer pan (mouse + single-finger touch) + 2-finger touch pinch-to-zoom + mouse wheel zoom
-  let dragPanMoved = false;
-  if (mapCanvas && stageEl) {
-    const activePointers = new Map<number, { x: number; y: number }>();
-    let draggingPointerId: number | null = null;
-    let pointerCaptured = false;
-    let startX = 0;
-    let startY = 0;
-    let startFx = camFx;
-    let startFy = camFy;
-    let lastX = 0;
-    let lastY = 0;
-    let lastTime = 0;
-    let velX = 0;
-    let velY = 0;
-
-    // Two-finger pinch state
-    let pinchStartDist = 0;
-    let pinchStartScale = 1;
-    let pinchMapX = 0.5;
-    let pinchMapY = 0.5;
-
-    const beginPinchIfTwoPointers = () => {
-      if (activePointers.size !== 2) return;
-      stopMomentum();
-      const pts = Array.from(activePointers.values());
-      const rect = stageEl.getBoundingClientRect();
-      const midX = (pts[0]!.x + pts[1]!.x) / 2 - rect.left;
-      const midY = (pts[0]!.y + pts[1]!.y) / 2 - rect.top;
-      pinchStartDist = Math.max(12, Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y));
-      pinchStartScale = camScale;
-      const w = Math.max(1, stageEl.clientWidth);
-      const h = Math.max(1, stageEl.clientHeight);
-      const curTx = camScale <= 1.005 ? 0 : w * (0.5 - camFx * camScale);
-      const curTy = camScale <= 1.005 ? 0 : h * (0.5 - camFy * camScale);
-      pinchMapX = (midX - curTx) / (w * camScale);
-      pinchMapY = (midY - curTy) / (h * camScale);
-      draggingPointerId = null;
-      dragPanMoved = true;
-      dismissEquipTooltip('world_map');
-    };
-
-    stageEl.addEventListener('pointerdown', (e) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('.wm-parchment-key, .wm-zone-plaque, .wm-region-plaque')) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-      stopMomentum();
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-      if (activePointers.size === 2) {
-        beginPinchIfTwoPointers();
-        return;
-      }
-
-      if (activePointers.size === 1) {
-        dragPanMoved = false;
-        pointerCaptured = false;
-        if (camScale > 1.03) {
-          draggingPointerId = e.pointerId;
-          startX = e.clientX;
-          startY = e.clientY;
-          lastX = e.clientX;
-          lastY = e.clientY;
-          lastTime = performance.now();
-          velX = 0;
-          velY = 0;
-          startFx = camFx;
-          startFy = camFy;
-        }
-      }
-    });
-
-    stageEl.addEventListener('pointermove', (e) => {
-      if (!activePointers.has(e.pointerId)) return;
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-      // Two-finger pinch zoom & simultaneous pan around midpoint
-      if (activePointers.size === 2 && pinchStartDist > 0) {
-        const pts = Array.from(activePointers.values());
-        const rect = stageEl.getBoundingClientRect();
-        const dist = Math.max(12, Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y));
-        const midX = (pts[0]!.x + pts[1]!.x) / 2 - rect.left;
-        const midY = (pts[0]!.y + pts[1]!.y) / 2 - rect.top;
-        const nextScale = Math.max(1, Math.min(2.5, pinchStartScale * (dist / pinchStartDist)));
-        const w = Math.max(1, stageEl.clientWidth);
-        const h = Math.max(1, stageEl.clientHeight);
-        if (nextScale <= 1.01) {
-          camScale = 1;
-          camFx = 0.5;
-          camFy = 0.5;
-        } else {
-          const nextTx = midX - pinchMapX * w * nextScale;
-          const nextTy = midY - pinchMapY * h * nextScale;
-          camScale = nextScale;
-          camFx = (0.5 - nextTx / w) / nextScale;
-          camFy = (0.5 - nextTy / h) / nextScale;
-        }
-        applyCamera(false);
-        return;
-      }
-
-      // Single-pointer pan when zoomed in
-      if (draggingPointerId !== e.pointerId || camScale <= 1.03) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      if (!dragPanMoved && Math.hypot(dx, dy) > 6) {
-        dragPanMoved = true;
-        dismissEquipTooltip('world_map');
-        mapCanvas.classList.add('is-dragging-pan');
-        if (!pointerCaptured) {
-          try {
-            stageEl.setPointerCapture(e.pointerId);
-            pointerCaptured = true;
-          } catch {
-            // Ignore capture errors on synthetic events
-          }
-        }
-      }
-      if (!dragPanMoved) return;
-
-      const now = performance.now();
-      const dt = Math.max(1, now - lastTime);
-      velX = (e.clientX - lastX) / dt;
-      velY = (e.clientY - lastY) / dt;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      lastTime = now;
-
-      const w = Math.max(1, stageEl.clientWidth);
-      const h = Math.max(1, stageEl.clientHeight);
-      camFx = startFx - dx / (w * camScale);
-      camFy = startFy - dy / (h * camScale);
-      applyCamera(false);
-    });
-
-    const handlePointerEnd = (e: PointerEvent) => {
-      activePointers.delete(e.pointerId);
-      if (activePointers.size < 2) {
-        pinchStartDist = 0;
-      }
-      if (draggingPointerId === e.pointerId) {
-        const shouldGlide = dragPanMoved && camScale > 1.03 && Math.hypot(velX, velY) > 0.14;
-        draggingPointerId = null;
-        mapCanvas.classList.remove('is-dragging-pan');
-        if (pointerCaptured) {
-          try {
-            stageEl.releasePointerCapture(e.pointerId);
-          } catch {
-            // Ignore
-          }
-          pointerCaptured = false;
-        }
-        if (shouldGlide) {
-          let vx = Math.max(-1.8, Math.min(1.8, velX));
-          let vy = Math.max(-1.8, Math.min(1.8, velY));
-          let prevT = performance.now();
-          const stepGlide = (t: number) => {
-            if (!stageEl.isConnected) return;
-            const dt = Math.min(32, Math.max(1, t - prevT));
-            prevT = t;
-            const decay = Math.pow(0.88, dt / 16);
-            vx *= decay;
-            vy *= decay;
-            if (Math.hypot(vx, vy) < 0.025) {
-              momentumRaf = 0;
-              return;
-            }
-            const w = Math.max(1, stageEl.clientWidth);
-            const h = Math.max(1, stageEl.clientHeight);
-            camFx -= (vx * dt) / (w * camScale);
-            camFy -= (vy * dt) / (h * camScale);
-            applyCamera(false);
-            momentumRaf = requestAnimationFrame(stepGlide);
-          };
-          momentumRaf = requestAnimationFrame(stepGlide);
-        }
-      }
-    };
-
-    stageEl.addEventListener('pointerup', handlePointerEnd);
-    stageEl.addEventListener('pointercancel', handlePointerEnd);
-
-    // Smooth mouse wheel & trackpad pinch-to-zoom anchored directly under the cursor
-    stageEl.addEventListener(
-      'wheel',
-      (e) => {
-        const target = e.target as HTMLElement | null;
-        if (target?.closest('.wm-parchment-key, .wm-zone-plaque, .wm-region-plaque')) return;
-        e.preventDefault();
-        const rect = stageEl.getBoundingClientRect();
-        const vx = e.clientX - rect.left;
-        const vy = e.clientY - rect.top;
-        const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.0085 : 0.0022));
-        zoomAtStagePoint(camScale * factor, vx, vy, false);
-      },
-      { passive: false }
+  // ── Persistent iPhone Photos–style Gestures (2-Finger Pinch, Single-Finger Pan + Momentum, Wheel, Double-Tap) ──
+  const isHudOverlayTarget = (target: HTMLElement | null): boolean =>
+    Boolean(
+      target?.closest(
+        '.wm-hud-top-left, .wm-hud-top-center, .wm-hud-top-right, .wm-hud-bottom-left, .wm-hud-bottom-plaque'
+      )
     );
 
-    // Double-click empty parchment to smoothly zoom in/out toward that point
-    stageEl.addEventListener('dblclick', (e) => {
-      const target = e.target as HTMLElement | null;
+  const startSinglePointerDrag = (pointerId: number, clientX: number, clientY: number) => {
+    draggingPointerId = pointerId;
+    startX = clientX;
+    startY = clientY;
+    lastX = clientX;
+    lastY = clientY;
+    lastMoveTime = performance.now();
+    velX = 0;
+    velY = 0;
+    startFx = camFx;
+    startFy = camFy;
+    pointerCaptured = false;
+  };
+
+  const beginPinchIfTwoPointers = () => {
+    if (activePointers.size !== 2) return;
+    stopMomentum();
+    measureStage();
+    const pts = Array.from(activePointers.values());
+    const rect = stageEl.getBoundingClientRect();
+    const midX = (pts[0]!.x + pts[1]!.x) / 2 - rect.left;
+    const midY = (pts[0]!.y + pts[1]!.y) / 2 - rect.top;
+    const dist = Math.max(12, Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y));
+    reanchorActivePinch(midX, midY, dist);
+    draggingPointerId = null;
+    dragPanMoved = true;
+    setInteracting(true);
+    dismissEquipTooltip('world_map');
+  };
+
+  const handleDoubleZoomAt = (vx: number, vy: number) => {
+    stopMomentum();
+    dismissEquipTooltip('world_map');
+    measureStage();
+    const norm = stagePointToMapNorm(stageW, stageH, baseW, baseH, camScale, camFx, camFy, vx, vy);
+    const layer = getActiveLayer();
+    if (layer === 'continent') {
+      const targetReg = pickRegionForContinentPoint(norm.mx, norm.my, modalUiState.worldMapRegionId);
+      const snap = resolveContextSnapshot();
+      const defaultZone = targetReg.zoneIds.includes(snap.effectiveMapZoneId)
+        ? snap.effectiveMapZoneId
+        : targetReg.zoneIds[0];
+      navigateAtlas('region', { regionId: targetReg.id, zoneId: defaultZone, swapDir: 'in' });
+      return;
+    }
+    if (layer === 'region') {
+      if (camScale >= 1.35) {
+        const snap = resolveContextSnapshot();
+        const targetZone = pickZoneForRegionPoint(snap.activeRegion, norm.mx, norm.my, {
+          validZoneIds: OVERWORLD_BLUEPRINT_ZONE_IDS
+        });
+        navigateAtlas('zone', { zoneId: targetZone.id, subArea: null, swapDir: 'in' });
+      } else {
+        const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, norm.mx, norm.my, 1.62, vx, vy);
+        camScale = zoomed.scale;
+        camFx = zoomed.fx;
+        camFy = zoomed.fy;
+        applyCamera(true);
+      }
+      return;
+    }
+    // Layer 3 (Zone): toggle cleanly between close-up inspection and fit
+    if (camScale > 1.25) {
+      camScale = MIN_REST_SCALE;
+      camFx = 0.5;
+      camFy = 0.5;
+      applyCamera(true);
+    } else {
+      const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, norm.mx, norm.my, 1.95, vx, vy);
+      camScale = zoomed.scale;
+      camFx = zoomed.fx;
+      camFy = zoomed.fy;
+      applyCamera(true);
+    }
+  };
+
+  stageEl.addEventListener('pointerdown', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (isHudOverlayTarget(target)) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    stopMomentum();
+    measureStage();
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 2) {
+      beginPinchIfTwoPointers();
+      return;
+    }
+
+    if (activePointers.size === 1) {
+      dragPanMoved = false;
+      startSinglePointerDrag(e.pointerId, e.clientX, e.clientY);
+    }
+  });
+
+  stageEl.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two-finger pinch-to-zoom + simultaneous midpoint pan + live semantic layer swaps
+    if (activePointers.size === 2 && pinchStartDist > 0) {
+      const pts = Array.from(activePointers.values());
+      const rect = stageEl.getBoundingClientRect();
+      const dist = Math.max(12, Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y));
+      const midX = (pts[0]!.x + pts[1]!.x) / 2 - rect.left;
+      const midY = (pts[0]!.y + pts[1]!.y) / 2 - rect.top;
+      const rawScale = pinchStartScale * (dist / pinchStartDist);
+
       if (
-        target?.closest(
-          '.worldmap-node, .wm-region-poly, .wm-border-exit, .wm-zone-portal-pin, .wm-parchment-key, .wm-zone-plaque, .wm-region-plaque'
-        )
+        trySemanticTransition(rawScale, pinchMapX, pinchMapY, 'continuous', {
+          midX,
+          midY,
+          dist
+        })
       ) {
         return;
       }
+
+      const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, pinchMapX, pinchMapY, rawScale, midX, midY);
+      camScale = zoomed.scale;
+      camFx = zoomed.fx;
+      camFy = zoomed.fy;
+      applyCamera(false, true);
+      return;
+    }
+
+    // Single-pointer pan (works smoothly at any zoom where map exceeds viewport, plus tactile elastic nudge)
+    if (draggingPointerId !== e.pointerId) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    const tf = computeCameraTransform(stageW, stageH, baseW, baseH, camScale, camFx, camFy);
+    const canPan = tf.canPanX || tf.canPanY || e.pointerType === 'touch';
+    if (!canPan) return;
+
+    if (!dragPanMoved && Math.hypot(dx, dy) > 6) {
+      dragPanMoved = true;
+      setInteracting(true);
+      dismissEquipTooltip('world_map');
+      mapCanvas.classList.add('is-dragging-pan');
+      if (!pointerCaptured) {
+        try {
+          stageEl.setPointerCapture(e.pointerId);
+          pointerCaptured = true;
+        } catch {
+          // Ignore synthetic events
+        }
+      }
+    }
+    if (!dragPanMoved) return;
+
+    const now = performance.now();
+    const dt = Math.max(1, now - lastMoveTime);
+    const instVx = (e.clientX - lastX) / dt;
+    const instVy = (e.clientY - lastY) / dt;
+    velX = velX * 0.38 + instVx * 0.62;
+    velY = velY * 0.38 + instVy * 0.62;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    lastMoveTime = now;
+
+    camFx = startFx - dx / Math.max(1, baseW * camScale);
+    camFy = startFy - dy / Math.max(1, baseH * camScale);
+    applyCamera(false, true);
+  });
+
+  const handlePointerEnd = (e: PointerEvent) => {
+    const wasTwoFinger = activePointers.size >= 2;
+    activePointers.delete(e.pointerId);
+
+    // Smoothly hand off from 2-finger pinch to 1-finger pan when lifting one finger
+    if (wasTwoFinger && activePointers.size === 1) {
+      pinchStartDist = 0;
+      const [[remId, remPt]] = Array.from(activePointers.entries());
+      startSinglePointerDrag(remId, remPt.x, remPt.y);
+      dragPanMoved = true;
+      return;
+    }
+
+    if (activePointers.size < 2) {
+      pinchStartDist = 0;
+    }
+
+    // Touch double-tap zoom on empty map canvas
+    if (
+      e.type === 'pointerup' &&
+      e.pointerType === 'touch' &&
+      !wasTwoFinger &&
+      !dragPanMoved &&
+      activePointers.size === 0
+    ) {
+      const target = e.target as HTMLElement | null;
+      const onInteractivePin = Boolean(
+        target?.closest('.worldmap-node, .wm-border-exit, .wm-zone-portal-pin') || isHudOverlayTarget(target)
+      );
+      if (!onInteractivePin) {
+        const now = performance.now();
+        if (now - lastTouchTapTime < 300 && Math.hypot(e.clientX - lastTouchTapX, e.clientY - lastTouchTapY) < 28) {
+          lastTouchTapTime = 0;
+          const rect = stageEl.getBoundingClientRect();
+          handleDoubleZoomAt(e.clientX - rect.left, e.clientY - rect.top);
+          return;
+        }
+        lastTouchTapTime = now;
+        lastTouchTapX = e.clientX;
+        lastTouchTapY = e.clientY;
+      }
+    }
+
+    if (draggingPointerId === e.pointerId || wasTwoFinger) {
+      const layer = getActiveLayer();
+      const restClamped = clampMapCamera(stageW, stageH, baseW, baseH, camScale, camFx, camFy, {
+        allowElastic: false,
+        minScale: MIN_REST_SCALE,
+        maxScale: getLayerMaxScale(layer)
+      });
+      const wasOverscrolled =
+        Math.abs(restClamped.scale - camScale) > 0.005 ||
+        Math.abs(restClamped.fx - camFx) > 0.002 ||
+        Math.abs(restClamped.fy - camFy) > 0.002;
+      const tf = computeCameraTransform(stageW, stageH, baseW, baseH, camScale, camFx, camFy);
+      const shouldGlide =
+        !wasTwoFinger &&
+        !wasOverscrolled &&
+        dragPanMoved &&
+        (tf.canPanX || tf.canPanY) &&
+        Math.hypot(velX, velY) > 0.12;
+
+      draggingPointerId = null;
+      mapCanvas.classList.remove('is-dragging-pan');
+      if (pointerCaptured) {
+        try {
+          stageEl.releasePointerCapture(e.pointerId);
+        } catch {
+          // Ignore
+        }
+        pointerCaptured = false;
+      }
+
+      if (wasOverscrolled) {
+        // Spring smoothly back inside bounds (iPhone Photos rubber-band release)
+        camScale = restClamped.scale;
+        camFx = restClamped.fx;
+        camFy = restClamped.fy;
+        applyCamera(true, false);
+        setInteracting(false);
+      } else if (shouldGlide) {
+        let vx = Math.max(-2.1, Math.min(2.1, velX));
+        let vy = Math.max(-2.1, Math.min(2.1, velY));
+        let prevT = performance.now();
+        setInteracting(true);
+        const stepGlide = (t: number) => {
+          if (!stageEl.isConnected) {
+            momentumRaf = 0;
+            setInteracting(false);
+            return;
+          }
+          const dt = Math.min(32, Math.max(1, t - prevT));
+          prevT = t;
+          const decay = Math.pow(0.9, dt / 16);
+          vx *= decay;
+          vy *= decay;
+          if (Math.hypot(vx, vy) < 0.02) {
+            momentumRaf = 0;
+            setInteracting(false);
+            return;
+          }
+          const prevFx = camFx;
+          const prevFy = camFy;
+          camFx -= (vx * dt) / Math.max(1, baseW * camScale);
+          camFy -= (vy * dt) / Math.max(1, baseH * camScale);
+          applyCamera(false, false);
+          if (Math.abs(camFx - prevFx) < 1e-5) vx *= 0.4;
+          if (Math.abs(camFy - prevFy) < 1e-5) vy *= 0.4;
+          momentumRaf = requestAnimationFrame(stepGlide);
+        };
+        momentumRaf = requestAnimationFrame(stepGlide);
+      } else {
+        setInteracting(false);
+      }
+    } else if (activePointers.size === 0) {
+      setInteracting(false);
+    }
+  };
+
+  stageEl.addEventListener('pointerup', handlePointerEnd);
+  stageEl.addEventListener('pointercancel', handlePointerEnd);
+
+  // Smooth mouse wheel & trackpad pinch-to-zoom anchored directly under cursor + dynamic semantic LOD swap
+  stageEl.addEventListener(
+    'wheel',
+    (e) => {
+      const target = e.target as HTMLElement | null;
+      if (isHudOverlayTarget(target)) return;
+      e.preventDefault();
+      stopMomentum();
+      dismissEquipTooltip('world_map');
+      measureStage();
+
       const rect = stageEl.getBoundingClientRect();
       const vx = e.clientX - rect.left;
       const vy = e.clientY - rect.top;
-      if (camScale > 1.15) {
-        applyZoomPreset(1);
-      } else {
-        zoomAtStagePoint(1.75, vx, vy, true);
-      }
-    });
-  }
+      const norm = stagePointToMapNorm(stageW, stageH, baseW, baseH, camScale, camFx, camFy, vx, vy);
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.009 : 0.0024));
+      const layer = getActiveLayer();
+      const minWheelScale = layer === 'continent' ? MIN_REST_SCALE : MIN_ELASTIC_SCALE;
+      const rawNext = Math.max(minWheelScale, Math.min(getLayerMaxScale(layer), camScale * factor));
 
-  // On-map antique parchment Cartographer's Key collapse/expand toggle
-  container.querySelector<HTMLButtonElement>('#btn-wm-key-toggle')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    modalUiState.worldMapLegendCollapsed = !keyCollapsed;
-    renderWorldMap(container, ctx);
-  });
-
-  // Progressive drill-down / drill-up breadcrumb navigation
-  container.querySelectorAll<HTMLButtonElement>('[data-wm-crumb]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      stopMomentum();
-      const targetLayer = btn.dataset.wmCrumb as 'continent' | 'region' | 'zone';
-      if (targetLayer === activeLayer) return;
-      if (targetLayer === 'continent') {
-        navigateAtlas('continent');
-      } else if (targetLayer === 'region') {
-        navigateAtlas('region', { regionId: activeRegion.id });
-      } else {
-        navigateAtlas('zone', { zoneId: activeZoneId });
-      }
-    });
-  });
-
-  // Zoom controls
-  container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((btn) => {
-    btn.addEventListener('click', () => applyZoomPreset(Number(btn.dataset.wmZoom) || 1));
-  });
-
-  // Located Friend banner actions (still accessible from Friends panel "Locate")
-  container.querySelector<HTMLButtonElement>('#btn-located-clear')?.addEventListener('click', () => {
-    modalUiState.locatedFriendName = null;
-    renderWorldMap(container, ctx);
-  });
-  container.querySelector<HTMLButtonElement>('#btn-located-focus')?.addEventListener('click', () => {
-    if (locatedFriend?.online && locatedNormZoneId) {
-      navigateAtlas('zone', { zoneId: locatedNormZoneId, subArea: null });
-    }
-  });
-  container.querySelector<HTMLButtonElement>('#btn-located-travel')?.addEventListener('click', () => {
-    if (locatedNormZoneId) {
-      dismissEquipTooltip('world_map');
-      ctx.send({ type: 'fast_travel', targetZoneId: locatedNormZoneId });
-    }
-  });
-
-  // Layer 1 Continent territory border hover + 1st-click highlight + 2nd-click/double-click drill-down
-  if (activeLayer === 'continent') {
-    const enterRegionLayer = (regId: string) => {
-      const reg = WORLD_MAP_REGION_MAP[regId];
-      if (!reg) return;
-      const defaultZone = reg.zoneIds.includes(effectiveMapZoneId) ? effectiveMapZoneId : reg.zoneIds[0];
-      navigateAtlas('region', { regionId: regId, zoneId: defaultZone });
-    };
-
-    const setHoveredRegion = (regId: string | null) => {
-      const regionsSvg = container.querySelector<SVGSVGElement>('.worldmap-regions-svg');
-      container.querySelectorAll<SVGPolygonElement>('[data-region-poly]').forEach((poly) => {
-        const isHov = Boolean(regId && poly.dataset.regionPoly === regId);
-        poly.classList.toggle('is-hovered', isHov);
-        if (isHov && regionsSvg) {
-          regionsSvg.appendChild(poly);
-        }
-      });
-      if (selectedContinentRegion && regionsSvg) {
-        const selPoly = regionsSvg.querySelector<SVGPolygonElement>(
-          `[data-region-poly="${selectedContinentRegion.id}"]`
-        );
-        if (selPoly && regId !== selectedContinentRegion.id) {
-          regionsSvg.appendChild(selPoly);
-        }
-      }
-      container.querySelectorAll<HTMLButtonElement>('[data-map-region]').forEach((node) => {
-        node.classList.toggle('is-poly-hovered', Boolean(regId && node.dataset.mapRegion === regId));
-      });
-      updateTrailHighlights(regId ?? selectedContinentRegion?.id ?? currentRegion.id);
-    };
-
-    const handleContinentRegionClick = (regId: string) => {
-      if (dragPanMoved) {
-        dragPanMoved = false;
+      if (trySemanticTransition(rawNext, norm.mx, norm.my, 'continuous')) {
         return;
       }
-      if (!WORLD_MAP_REGION_MAP[regId]) return;
-      if (modalUiState.selectedWorldMapRegionId === regId) {
-        enterRegionLayer(regId);
+
+      const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, norm.mx, norm.my, rawNext, vx, vy);
+      camScale = zoomed.scale;
+      camFx = zoomed.fx;
+      camFy = zoomed.fy;
+      applyCamera(false, rawNext < MIN_REST_SCALE);
+
+      // If the user stops wheeling while elastically under 1.0 (before exit threshold), spring back smoothly to 1.0
+      if (wheelSnapTimer) window.clearTimeout(wheelSnapTimer);
+      if (camScale < MIN_REST_SCALE) {
+        wheelSnapTimer = window.setTimeout(() => {
+          if (stageEl.isConnected && activePointers.size === 0 && camScale < MIN_REST_SCALE) {
+            camScale = MIN_REST_SCALE;
+            camFx = 0.5;
+            camFy = 0.5;
+            applyCamera(true, false);
+          }
+        }, 160);
+      }
+    },
+    { passive: false }
+  );
+
+  // Double-click empty parchment to smoothly zoom in/out toward cursor
+  stageEl.addEventListener('dblclick', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      isHudOverlayTarget(target) ||
+      target?.closest('.worldmap-node, .wm-region-poly, .wm-border-exit, .wm-zone-portal-pin')
+    ) {
+      return;
+    }
+    const rect = stageEl.getBoundingClientRect();
+    handleDoubleZoomAt(e.clientX - rect.left, e.clientY - rect.top);
+  });
+
+  // Refit map canvas smoothly whenever viewport resizes or phone rotates portrait <-> landscape
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      if (!stageEl.isConnected) {
+        ro.disconnect();
         return;
       }
-      modalUiState.selectedWorldMapRegionId = regId;
-      renderWorldMap(container, ctx);
-    };
-
-    container.querySelectorAll<SVGPolygonElement>('[data-region-poly]').forEach((poly) => {
-      const regId = poly.dataset.regionPoly ?? 'heartland_valleys';
-      poly.addEventListener('mouseenter', () => setHoveredRegion(regId));
-      poly.addEventListener('mouseleave', () => setHoveredRegion(null));
-      poly.addEventListener('click', () => handleContinentRegionClick(regId));
-      poly.addEventListener('dblclick', (e) => {
-        e.stopPropagation();
-        enterRegionLayer(regId);
-      });
+      measureStage();
+      applyCamera(false);
     });
-
-    container.querySelectorAll<HTMLButtonElement>('[data-map-region]').forEach((btn) => {
-      const regId = btn.dataset.mapRegion ?? 'heartland_valleys';
-      btn.addEventListener('mouseenter', () => setHoveredRegion(regId));
-      btn.addEventListener('mouseleave', () => setHoveredRegion(null));
-      btn.addEventListener('click', () => handleContinentRegionClick(regId));
-      btn.addEventListener('dblclick', (e) => {
-        e.stopPropagation();
-        enterRegionLayer(regId);
-      });
-    });
-
-    container.querySelector<HTMLButtonElement>('#btn-wm-enter-region')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const targetRegId = (e.currentTarget as HTMLButtonElement).dataset.enterRegion;
-      if (targetRegId) enterRegionLayer(targetRegId);
-    });
-
-    container.querySelector<HTMLButtonElement>('#btn-wm-deselect-region')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      modalUiState.selectedWorldMapRegionId = null;
-      renderWorldMap(container, ctx);
-    });
+    ro.observe(stageEl);
   }
 
-  // Layer 2 Zone pin interactions + double-click to drill straight into Layer 3
-  container.querySelectorAll<HTMLButtonElement>('[data-map-zone]').forEach((btn) => {
-    const zoneId = btn.dataset.mapZone ?? 'valenhold';
-    btn.addEventListener('mouseenter', () => updateTrailHighlights(zoneId));
-    btn.addEventListener('mouseleave', () => {
-      const activeFocus =
-        modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId
-          ? modalUiState.selectedWorldMapZoneId
-          : activeRegion.zoneIds.includes(effectiveMapZoneId)
-            ? effectiveMapZoneId
-            : null;
-      updateTrailHighlights(activeFocus);
-    });
-    btn.addEventListener('dblclick', () => {
-      if (OVERWORLD_BLUEPRINTS[zoneId]) {
-        navigateAtlas('zone', { zoneId, subArea: null });
-      }
-    });
-    btn.addEventListener('click', () => {
-      if (dragPanMoved) {
-        dragPanMoved = false;
-        return;
-      }
-      modalUiState.worldMapZoneViewId = zoneId;
-      if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.activeEquipTooltipKey === `worldmap:${zoneId}`) {
-        dismissEquipTooltip('world_map');
-        updateTrailHighlights(activeRegion.zoneIds.includes(effectiveMapZoneId) ? effectiveMapZoneId : null);
-      } else {
-        openWorldMapZoneTooltip(zoneId, btn);
-        updateTrailHighlights(zoneId);
-      }
-    });
-  });
+  const controller: WorldMapController = {
+    get ctx() {
+      return currentCtx;
+    },
+    set ctx(next: ModalContext) {
+      currentCtx = next;
+    },
+    syncView
+  };
+  worldMapControllers.set(container, controller);
 
-  // Layer 2 Border Exit signposts → jump seamlessly to neighboring Region
-  container.querySelectorAll<HTMLButtonElement>('[data-exit-region]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const nextRegId = btn.dataset.exitRegion;
-      const reg = nextRegId ? WORLD_MAP_REGION_MAP[nextRegId] : null;
-      if (!reg) return;
-      navigateAtlas('region', { regionId: reg.id, zoneId: reg.zoneIds[0] });
-    });
+  syncView(false);
+  requestAnimationFrame(() => {
+    if (!stageEl.isConnected) return;
+    measureStage();
+    applyCamera(false);
   });
-
-  // Layer 3 Portal road signposts → jump seamlessly into adjacent Zone Map
-  container.querySelectorAll<HTMLButtonElement>('[data-zone-portal-target]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const targetId = btn.dataset.zonePortalTarget;
-      if (targetId && OVERWORLD_BLUEPRINTS[targetId]) {
-        navigateAtlas('zone', { zoneId: targetId, subArea: null });
-      }
-    });
-  });
-  container.querySelector<HTMLButtonElement>('#btn-zmap-waypoint')?.addEventListener('click', () => {
-    const isWpHere = ctx.activeWaypointZoneId === activeZoneId;
-    ctx.onSetWaypoint?.(isWpHere ? null : activeZoneId);
-  });
-  container.querySelector<HTMLButtonElement>('#btn-zmap-travel')?.addEventListener('click', () => {
-    ctx.send({ type: 'fast_travel', targetZoneId: activeZoneId });
-  });
-
-  // Top-bar utility actions
-  container.querySelector<HTMLButtonElement>('#btn-home-teleport')?.addEventListener('click', () => {
-    dismissEquipTooltip('world_map');
-    ctx.send({ type: 'home_teleport' });
-  });
-  container.querySelector<HTMLButtonElement>('#btn-clear-waypoint')?.addEventListener('click', () => {
-    ctx.onSetWaypoint?.(null);
-  });
-  container.querySelector<HTMLButtonElement>('#btn-use-return-scroll')?.addEventListener('click', () => {
-    if (returnScrolls) {
-      dismissEquipTooltip('world_map');
-      ctx.send({ type: 'use_item', itemId: returnScrolls.id });
-    }
-  });
-
-  // Auto-open focused tooltip when triggered from World Boss / Realm Event popovers
-  if (activeLayer === 'region') {
-    if (modalUiState.pendingFocusWorldMapTooltip && modalUiState.selectedWorldMapZoneId) {
-      const focusId = modalUiState.selectedWorldMapZoneId;
-      modalUiState.pendingFocusWorldMapTooltip = false;
-      requestAnimationFrame(() => {
-        const anchor = container.querySelector<HTMLButtonElement>(`[data-map-zone="${focusId}"]`);
-        if (anchor && anchor.isConnected) {
-          openWorldMapZoneTooltip(focusId, anchor);
-        }
-      });
-    } else if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId) {
-      const anchor = container.querySelector<HTMLButtonElement>(`[data-map-zone="${modalUiState.selectedWorldMapZoneId}"]`);
-      if (anchor) {
-        openWorldMapZoneTooltip(modalUiState.selectedWorldMapZoneId, anchor);
-      } else {
-        dismissEquipTooltip('world_map');
-      }
-    }
-  }
 }
 
 export function renderPets(container: HTMLElement, ctx: ModalContext): void {

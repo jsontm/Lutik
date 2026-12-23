@@ -6678,9 +6678,17 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
 }
 
 function applyClampedWindowPos(win: FloatingWindowEntry, x: number, y: number, markMoved = false): void {
+  if (win.id === 'world_map') {
+    win.x = 0;
+    win.y = 0;
+    win.el.style.left = '';
+    win.el.style.top = '';
+    scheduleTutorialArrowSync();
+    return;
+  }
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const minY = win.id === 'world_map' ? (isPhoneLandscapeLayout() ? 6 : 14) : 46;
+  const minY = 46;
   const maxX = markMoved
     ? Math.max(6, vw - Math.min(win.width, 130))
     : Math.max(6, vw - win.width - 6);
@@ -6815,6 +6823,15 @@ function clampAllFloatingSurfacesToViewport(): void {
   const bankPaired = openWindows.has('bank') && openWindows.has('inventory');
   const charPaired = phoneLand && openWindows.has('character') && openWindows.has('inventory');
   for (const win of openWindows.values()) {
+    if (win.id === 'world_map') {
+      win.width = vw;
+      win.x = 0;
+      win.y = 0;
+      win.el.style.width = '';
+      win.el.style.left = '';
+      win.el.style.top = '';
+      continue;
+    }
     if (bankPaired && (win.id === 'bank' || win.id === 'inventory')) continue;
     if (charPaired && (win.id === 'character' || win.id === 'inventory')) continue;
     win.el.classList.remove('is-char-paired');
@@ -6845,17 +6862,13 @@ function computeInitialWindowRect(id: ModalId): { x: number; y: number; width: n
   let width = getPreferredWindowWidth(id, vw);
 
   if (id === 'world_map') {
-    if (isPhoneLandscapeLayout() && isMenuDockOpen) {
+    if (isMenuDockOpen) {
       setMenuDockOpen(false);
     }
-    const chromeH = isPhoneLandscapeLayout() ? 64 : 84;
-    const estH = Math.round((width - 20) * (720 / 1312)) + chromeH;
-    const minY = isPhoneLandscapeLayout() ? 6 : 16;
-    const centeredY = Math.max(minY, Math.round((vh - estH) / 2));
     return {
-      width,
-      x: Math.max(6, Math.round((vw - width) / 2)),
-      y: Math.min(centeredY, Math.max(minY, vh - 120))
+      width: vw,
+      x: 0,
+      y: 0
     };
   }
 
@@ -7220,7 +7233,9 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   el.append(headerEl, scrollEl);
 
   const rect = computeInitialWindowRect(id);
-  el.style.width = `${rect.width}px`;
+  if (id !== 'world_map') {
+    el.style.width = `${rect.width}px`;
+  }
   if (
     isPhoneLandscapeLayout() &&
     ((id === 'inventory' && openWindows.has('character')) || (id === 'character' && openWindows.has('inventory')))
@@ -7296,12 +7311,14 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     true
   );
 
-  attachDragBehavior(
-    el,
-    headerEl,
-    () => focusWindow(id),
-    (nx, ny) => applyClampedWindowPos(entry, nx, ny, true)
-  );
+  if (id !== 'world_map') {
+    attachDragBehavior(
+      el,
+      headerEl,
+      () => focusWindow(id),
+      (nx, ny) => applyClampedWindowPos(entry, nx, ny, true)
+    );
+  }
 
   onInstantTap(menuBackBtn, () => {
     hapticTap(false);
@@ -8082,6 +8099,9 @@ function renderOpenModal(force: boolean): void {
 
   for (const [id, win] of openWindows) {
     if (!force && STATIC_LIVE_SKIP_WINDOWS.has(id)) {
+      continue;
+    }
+    if (!force && id === 'world_map' && modalUiState.worldMapInteracting) {
       continue;
     }
     if (

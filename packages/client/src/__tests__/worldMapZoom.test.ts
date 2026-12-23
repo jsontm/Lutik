@@ -1,0 +1,283 @@
+import { describe, expect, it } from 'vitest';
+import { OVERWORLD_BLUEPRINTS, WORLD_MAP_REGIONS, WORLD_MAP_REGION_MAP, WORLD_MAP_ZONE_MAP } from '@lutik/shared';
+import {
+  ATLAS_NATIVE_ASPECT,
+  BUTTON_EXIT_THRESHOLD,
+  ENTER_REGION_SCALE,
+  ENTER_ZONE_SCALE,
+  EXIT_LAYER_SCALE,
+  MIN_REST_SCALE,
+  REGION_LANDING_SCALE_FROM_WORLD,
+  REGION_LANDING_SCALE_FROM_ZONE,
+  WORLD_LANDING_SCALE_FROM_REGION,
+  ZONE_LANDING_SCALE_FROM_REGION,
+  clampMapCamera,
+  computeCameraTransform,
+  computeFittedCanvasSize,
+  mapContinentFocusToRegionFocus,
+  pickRegionForContinentPoint,
+  pickZoneForRegionPoint,
+  resolveSemanticZoomTransition,
+  stagePointToMapNorm,
+  zoomCameraAtAnchor
+} from '../ui/worldMapZoom';
+import { renderContinentMapBackdrop, renderRegionalMapBackdrop } from '../ui/worldMapArt';
+
+const VALID_ZONES = new Set(Object.keys(OVERWORLD_BLUEPRINTS));
+
+describe('Fullscreen World Map Camera & Dynamic Semantic Zoom', () => {
+  it('computes exact aspect-locked fitted base canvas across desktop, landscape iPhone, and portrait iPhone', () => {
+    const desktop = computeFittedCanvasSize(1280, 720);
+    expect(desktop.baseW).toBeCloseTo(1280, 1);
+    expect(desktop.baseW / desktop.baseH).toBeCloseTo(ATLAS_NATIVE_ASPECT, 4);
+
+    const landscapePhone = computeFittedCanvasSize(844, 390);
+    expect(landscapePhone.baseH).toBeCloseTo(390, 1);
+    expect(landscapePhone.baseW / landscapePhone.baseH).toBeCloseTo(ATLAS_NATIVE_ASPECT, 4);
+
+    const portraitPhone = computeFittedCanvasSize(390, 844);
+    expect(portraitPhone.baseW).toBeCloseTo(390, 1);
+    expect(portraitPhone.baseW / portraitPhone.baseH).toBeCloseTo(ATLAS_NATIVE_ASPECT, 4);
+  });
+
+  it('keeps the exact map coordinate anchored under fingers or cursor during pinch / wheel zoom', () => {
+    const stageW = 1280;
+    const stageH = 720;
+    const { baseW, baseH } = computeFittedCanvasSize(stageW, stageH);
+
+    // Start at scale 1.2 centered near (0.4, 0.55)
+    const startScale = 1.2;
+    const startFx = 0.4;
+    const startFy = 0.55;
+    const cursorX = 880;
+    const cursorY = 230;
+
+    const before = stagePointToMapNorm(stageW, stageH, baseW, baseH, startScale, startFx, startFy, cursorX, cursorY);
+    const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, before.mx, before.my, 1.75, cursorX, cursorY);
+    const after = stagePointToMapNorm(
+      stageW,
+      stageH,
+      baseW,
+      baseH,
+      zoomed.scale,
+      zoomed.fx,
+      zoomed.fy,
+      cursorX,
+      cursorY
+    );
+
+    expect(after.mx).toBeCloseTo(before.mx, 4);
+    expect(after.my).toBeCloseTo(before.my, 4);
+  });
+
+  it('clamps pan cleanly at rest and applies bounded elastic rubber-banding during active touch drag', () => {
+    const stageW = 1280;
+    const stageH = 720;
+    const { baseW, baseH } = computeFittedCanvasSize(stageW, stageH);
+
+    const rest = clampMapCamera(stageW, stageH, baseW, baseH, 1.6, -0.5, 1.8, { allowElastic: false });
+    const halfX = (stageW * 0.5) / (baseW * 1.6);
+    const halfY = (stageH * 0.5) / (baseH * 1.6);
+    expect(rest.fx).toBeCloseTo(halfX, 5);
+    expect(rest.fy).toBeCloseTo(1 - halfY, 5);
+
+    const elastic = clampMapCamera(stageW, stageH, baseW, baseH, 1.6, -0.5, 1.8, { allowElastic: true });
+    expect(elastic.fx).toBeLessThan(rest.fx);
+    expect(elastic.fx).toBeGreaterThan(rest.fx - 0.17);
+    expect(elastic.fy).toBeGreaterThan(rest.fy);
+    expect(elastic.fy).toBeLessThan(rest.fy + 0.17);
+
+    const tf = computeCameraTransform(stageW, stageH, baseW, baseH, 2.0, 0.5, 0.5);
+    expect(tf.canPanX).toBe(true);
+    expect(tf.canPanY).toBe(true);
+    expect(tf.pinScale).toBeLessThan(1);
+    expect(tf.pinScale).toBeGreaterThanOrEqual(0.46);
+  });
+
+  it('resolves exact Continent territories via territory polygons when zooming in from World Map', () => {
+    // Heartlands center
+    expect(pickRegionForContinentPoint(0.5, 0.48).id).toBe('heartland_valleys');
+    // Northwest snow mountains
+    expect(pickRegionForContinentPoint(0.22, 0.18).id).toBe('frostpeak_reaches');
+    // Northeast volcanic caldera
+    expect(pickRegionForContinentPoint(0.76, 0.18).id).toBe('obsidian_caldera');
+    // Southeast desert
+    expect(pickRegionForContinentPoint(0.82, 0.82).id).toBe('sunscorched_desert');
+    // Southwest lunar sea
+    expect(pickRegionForContinentPoint(0.16, 0.72).id).toBe('starlight_sea');
+  });
+
+  it('dynamically transitions World -> Territory -> Zone when continuously zooming in', () => {
+    // Below threshold: stays on Continent
+    expect(
+      resolveSemanticZoomTransition({
+        layer: 'continent',
+        regionId: 'heartland_valleys',
+        zoneId: 'valenhold',
+        scale: ENTER_REGION_SCALE - 0.05,
+        focusX: 0.76,
+        focusY: 0.18,
+        trigger: 'continuous',
+        validZoneIds: VALID_ZONES
+      })
+    ).toBeNull();
+
+    // Past threshold over Obsidian Caldera: dynamically swaps into Obsidian Caldera territory
+    const toRegion = resolveSemanticZoomTransition({
+      layer: 'continent',
+      regionId: 'heartland_valleys',
+      zoneId: 'valenhold',
+      scale: ENTER_REGION_SCALE + 0.02,
+      focusX: 0.76,
+      focusY: 0.18,
+      trigger: 'continuous',
+      validZoneIds: VALID_ZONES
+    });
+    expect(toRegion).not.toBeNull();
+    expect(toRegion!.nextLayer).toBe('region');
+    expect(toRegion!.nextRegionId).toBe('obsidian_caldera');
+    expect(toRegion!.nextScale).toBe(REGION_LANDING_SCALE_FROM_WORLD);
+    expect(toRegion!.direction).toBe('in');
+    // Landing scale sits comfortably above EXIT_LAYER_SCALE so there is zero oscillation
+    expect(toRegion!.nextScale).toBeGreaterThan(EXIT_LAYER_SCALE + 0.15);
+
+    // Zooming closely into Mirrorlake inside Heartland Valleys transitions into live Mirrorlake zone map
+    const mirror = WORLD_MAP_ZONE_MAP.mirrorlake!;
+    const toZone = resolveSemanticZoomTransition({
+      layer: 'region',
+      regionId: 'heartland_valleys',
+      zoneId: 'valenhold',
+      scale: ENTER_ZONE_SCALE + 0.04,
+      focusX: mirror.regionX / 100,
+      focusY: mirror.regionY / 100,
+      trigger: 'continuous',
+      validZoneIds: VALID_ZONES
+    });
+    expect(toZone).not.toBeNull();
+    expect(toZone!.nextLayer).toBe('zone');
+    expect(toZone!.nextZoneId).toBe('mirrorlake');
+    expect(toZone!.nextScale).toBe(ZONE_LANDING_SCALE_FROM_REGION);
+    expect(toZone!.direction).toBe('in');
+  });
+
+  it('dynamically transitions Zone -> Territory -> World when continuously zooming out, with hysteresis', () => {
+    const toRegion = resolveSemanticZoomTransition({
+      layer: 'zone',
+      regionId: 'heartland_valleys',
+      zoneId: 'meadows',
+      scale: EXIT_LAYER_SCALE - 0.01,
+      focusX: 0.5,
+      focusY: 0.5,
+      trigger: 'continuous',
+      validZoneIds: VALID_ZONES
+    });
+    expect(toRegion).not.toBeNull();
+    expect(toRegion!.nextLayer).toBe('region');
+    expect(toRegion!.nextRegionId).toBe('heartland_valleys');
+    expect(toRegion!.nextScale).toBe(REGION_LANDING_SCALE_FROM_ZONE);
+    expect(toRegion!.nextScale).toBeLessThan(ENTER_ZONE_SCALE - 0.25);
+    expect(toRegion!.direction).toBe('out');
+
+    const toContinent = resolveSemanticZoomTransition({
+      layer: 'region',
+      regionId: 'frostpeak_reaches',
+      zoneId: 'frostpeak_summit',
+      scale: EXIT_LAYER_SCALE - 0.01,
+      focusX: 0.5,
+      focusY: 0.5,
+      trigger: 'continuous',
+      validZoneIds: VALID_ZONES
+    });
+    expect(toContinent).not.toBeNull();
+    expect(toContinent!.nextLayer).toBe('continent');
+    expect(toContinent!.nextScale).toBe(WORLD_LANDING_SCALE_FROM_REGION);
+    expect(toContinent!.nextScale).toBeLessThan(ENTER_REGION_SCALE - 0.25);
+    expect(toContinent!.direction).toBe('out');
+
+    // Continent has no parent layer
+    expect(
+      resolveSemanticZoomTransition({
+        layer: 'continent',
+        regionId: 'heartland_valleys',
+        zoneId: 'valenhold',
+        scale: 0.75,
+        focusX: 0.5,
+        focusY: 0.5,
+        trigger: 'continuous',
+        validZoneIds: VALID_ZONES
+      })
+    ).toBeNull();
+  });
+
+  it('steps cleanly across World <-> Territory <-> Zone using + and − buttons', () => {
+    const stepOutToWorld = resolveSemanticZoomTransition({
+      layer: 'region',
+      regionId: 'heartland_valleys',
+      zoneId: 'valenhold',
+      scale: BUTTON_EXIT_THRESHOLD - 0.05,
+      focusX: 0.5,
+      focusY: 0.5,
+      trigger: 'button_out',
+      validZoneIds: VALID_ZONES
+    });
+    expect(stepOutToWorld?.nextLayer).toBe('continent');
+    expect(stepOutToWorld?.nextScale).toBe(MIN_REST_SCALE);
+
+    const stepInToRegion = resolveSemanticZoomTransition({
+      layer: 'continent',
+      regionId: 'heartland_valleys',
+      zoneId: 'valenhold',
+      scale: ENTER_REGION_SCALE + 0.1,
+      focusX: 0.49,
+      focusY: 0.47,
+      trigger: 'button_in',
+      validZoneIds: VALID_ZONES
+    });
+    expect(stepInToRegion?.nextLayer).toBe('region');
+    expect(stepInToRegion?.nextRegionId).toBe('heartland_valleys');
+    expect(stepInToRegion?.nextScale).toBe(MIN_REST_SCALE);
+
+    const stepInToZone = resolveSemanticZoomTransition({
+      layer: 'region',
+      regionId: 'heartland_valleys',
+      zoneId: 'valenhold',
+      scale: ENTER_ZONE_SCALE + 0.1,
+      focusX: 0.44,
+      focusY: 0.565,
+      trigger: 'button_in',
+      currentZoneId: 'valenhold',
+      validZoneIds: VALID_ZONES
+    });
+    expect(stepInToZone?.nextLayer).toBe('zone');
+    expect(stepInToZone?.nextZoneId).toBe('valenhold');
+    expect(stepInToZone?.nextScale).toBe(MIN_REST_SCALE);
+  });
+
+  it('projects continent focal points accurately into cropBox and bespoke territories', () => {
+    const frostpeak = WORLD_MAP_REGION_MAP.frostpeak_reaches!;
+    const fpFocus = mapContinentFocusToRegionFocus(frostpeak, 0.21, 0.2);
+    expect(fpFocus.fx).toBeCloseTo((21 - frostpeak.cropBox!.x0) / frostpeak.cropBox!.span, 2);
+    expect(fpFocus.fy).toBeCloseTo((20 - frostpeak.cropBox!.y0) / frostpeak.cropBox!.span, 2);
+
+    const heartland = WORLD_MAP_REGION_MAP.heartland_valleys!;
+    const picked = pickZoneForRegionPoint(heartland, 0.705, 0.575, { validZoneIds: VALID_ZONES });
+    expect(picked.id).toBe('meadows');
+  });
+
+  it('emits ZERO SVG dotted line overlays on Continent and all 7 Regional map backdrops', () => {
+    const discovered = new Set(Object.keys(WORLD_MAP_ZONE_MAP));
+    const continentHtml = renderContinentMapBackdrop(discovered, 'heartland_valleys', null);
+    expect(continentHtml).not.toContain('worldmap-trails-svg');
+    expect(continentHtml).not.toContain('wm-trail-edge');
+    expect(continentHtml).not.toContain('wm-trail-dot');
+    expect(continentHtml).not.toContain('stroke-dasharray');
+
+    for (const region of WORLD_MAP_REGIONS) {
+      const regionHtml = renderRegionalMapBackdrop(region, discovered, region.zoneIds[0] ?? null);
+      expect(regionHtml).not.toContain('worldmap-trails-svg');
+      expect(regionHtml).not.toContain('wm-trail-edge');
+      expect(regionHtml).not.toContain('wm-trail-dot');
+      expect(regionHtml).not.toContain('stroke-dasharray');
+    }
+  });
+});

@@ -10962,86 +10962,67 @@ button {
   border-color: rgba(245, 176, 65, 0.46);
 }
 
-.worldmap-top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-  flex-wrap: wrap;
+/* ==================== FULLSCREEN INTERACTIVE REALM ATLAS ==================== */
+.window-layer:has(> .rpg-window-world_map) {
+  z-index: 120;
 }
 
-.worldmap-top-left {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  flex-wrap: nowrap;
+.rpg-window.rpg-window-world_map,
+.is-phone-compact .rpg-window.rpg-window-world_map {
+  position: fixed !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #18110a !important;
 }
 
-.worldmap-top-right {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  flex-wrap: nowrap;
+.rpg-window-world_map > .rpg-window-header {
+  display: none !important;
 }
 
-/* 3-Layer Atlas Breadcrumb — ONLY the currently active layer is illuminated gold */
-.wm-breadcrumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px;
-  border-radius: 5px;
-  background: rgba(20, 14, 9, 0.88);
-  border: 1px solid rgba(184, 140, 62, 0.34);
+.rpg-window-world_map .rpg-window-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
 }
 
-.wm-crumb-btn {
-  padding: 2px 7px;
-  min-height: 22px;
-  border-radius: 3px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: rgba(214, 198, 170, 0.78);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.015em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+.rpg-window-world_map .rpg-window-body,
+.is-phone-compact .rpg-window-world_map .rpg-window-body {
+  width: 100%;
+  height: 100%;
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 0 !important;
+  display: block;
 }
 
-.wm-crumb-btn.is-parent {
-  color: rgba(232, 214, 178, 0.9);
-  text-decoration: underline dotted rgba(214, 184, 120, 0.42);
-  text-underline-offset: 2px;
-}
-
-.wm-crumb-btn:hover:not(.is-active) {
-  color: #fef3c7;
-  background: rgba(120, 88, 42, 0.34);
-  text-decoration-color: rgba(250, 204, 21, 0.78);
-}
-
-.wm-crumb-btn.is-active {
-  color: #fef08a;
-  background: linear-gradient(180deg, rgba(133, 93, 28, 0.92), rgba(84, 56, 15, 0.95));
-  border-color: #facc15;
-  box-shadow: 0 0 8px rgba(250, 204, 21, 0.28);
-}
-
-.wm-crumb-sep {
-  font-size: 0.6rem;
-  color: rgba(184, 152, 98, 0.56);
-  user-select: none;
-}
-
-.wm-find-btn.is-active {
-  border-color: #facc15 !important;
-  color: #fef08a !important;
-  background: rgba(94, 68, 22, 0.88) !important;
+/* Keep optional Starfall Academy tutorial guide card floating cleanly if opened during tutorial */
+.rpg-window-world_map .tutorial-window-guide-slot:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 28px));
+  max-height: 42dvh;
+  overflow-y: auto;
+  z-index: 30;
+  border: 1.5px solid rgba(250, 204, 21, 0.56);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
 }
 
 .wm-drill-btn {
@@ -11049,15 +11030,291 @@ button {
   color: #fde68a !important;
 }
 
+/* Fullscreen Interactive Map Stage (iPhone Photos–style pan & pinch viewport) */
+.worldmap-viewport-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, #2a1e12 0%, #19120b 68%, #100b06 100%);
+}
+
+.worldmap-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  overflow: hidden;
+  background: #22180e;
+  box-shadow:
+    0 10px 44px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(196, 156, 86, 0.42);
+}
+
+.worldmap-canvas.is-camera-easing {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes wmLayerFadeIn {
+  0% {
+    opacity: 0.42;
+    filter: brightness(1.06);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+.worldmap-canvas.is-layer-entering-in,
+.worldmap-canvas.is-layer-entering-out {
+  animation: wmLayerFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Floating Fullscreen Map Overlays */
+.wm-hud-top-left {
+  position: absolute;
+  top: calc(12px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 82px - var(--safe-left) - var(--safe-right));
+  pointer-events: none;
+}
+
+.wm-hud-top-left > * {
+  pointer-events: auto;
+}
+
+.wm-floating-title-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(18, 13, 8, 0.74);
+  border: 1px solid rgba(212, 170, 92, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  user-select: none;
+}
+
+.wm-floating-title-name {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fef3c7;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.wm-floating-title-meta {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: rgba(232, 206, 152, 0.86);
+  white-space: nowrap;
+}
+
+.wm-floating-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 170, 92, 0.5);
+  background: rgba(22, 16, 10, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f8eed8;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.wm-floating-action-btn.is-primary {
+  background: linear-gradient(180deg, rgba(164, 112, 32, 0.9), rgba(110, 72, 18, 0.92));
+  border-color: rgba(250, 204, 21, 0.72);
+  color: #fef9c3;
+}
+
+.wm-floating-action-btn:hover:not(:disabled) {
+  border-color: #fde047;
+  background: rgba(54, 38, 18, 0.9);
+  color: #ffffff;
+}
+
+.wm-floating-action-btn.is-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(188, 130, 38, 0.95), rgba(130, 86, 22, 0.95));
+}
+
+.wm-floating-action-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.wm-floating-action-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.wm-hud-top-center {
+  position: absolute;
+  top: calc(54px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(440px, calc(100vw - 110px));
+  pointer-events: none;
+}
+
+.wm-hud-top-center:empty {
+  display: none;
+}
+
+.wm-hud-top-center > * {
+  pointer-events: auto;
+}
+
+/* Top-Right Floating Controls: Close (✕) + Zoom Stack (+ / −) */
+.wm-hud-top-right {
+  position: absolute;
+  top: calc(12px + var(--safe-top));
+  right: calc(12px + var(--safe-right));
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.wm-hud-top-right > * {
+  pointer-events: auto;
+}
+
+.wm-zoom-stack {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(18, 13, 8, 0.76);
+  border: 1px solid rgba(212, 170, 92, 0.52);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.52);
+}
+
+.wm-overlay-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fef3c7;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease, opacity 0.14s ease;
+}
+
+.wm-close-btn {
+  border-radius: 12px;
+  border: 1px solid rgba(212, 170, 92, 0.54);
+  background: rgba(18, 13, 8, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.52);
+  font-size: 1.02rem;
+}
+
+.wm-zoom-step-btn {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 1.32rem;
+  font-weight: 600;
+}
+
+.wm-zoom-step-btn + .wm-zoom-step-btn {
+  border-top: 1px solid rgba(212, 170, 92, 0.28);
+}
+
+.wm-overlay-btn:hover:not(:disabled) {
+  background: rgba(96, 68, 28, 0.78);
+  color: #ffffff;
+}
+
+.wm-close-btn:hover:not(:disabled) {
+  border-color: #fde047;
+  background: rgba(120, 44, 28, 0.84);
+}
+
+.wm-overlay-btn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.wm-overlay-btn:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.wm-hud-bottom-left {
+  position: absolute;
+  left: calc(12px + var(--safe-left));
+  bottom: calc(12px + var(--safe-bottom));
+  z-index: 20;
+  pointer-events: none;
+}
+
+.wm-hud-bottom-left > * {
+  pointer-events: auto;
+}
+
+.wm-hud-bottom-plaque {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+}
+
+.wm-hud-bottom-plaque > * {
+  pointer-events: auto;
+}
+
 /* Located Friend Tracking Banner */
 .wm-located-banner {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border-radius: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
   background: linear-gradient(90deg, rgba(13, 64, 58, 0.9), rgba(19, 41, 38, 0.92));
-  border: 1px solid rgba(45, 212, 191, 0.62);
+  border: 1px solid rgba(45, 212, 191, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
   font-size: 0.68rem;
   color: #e6fffb;
 }
@@ -11106,213 +11363,6 @@ button {
   min-height: 20px;
 }
 
-/* Compact Atlas Finder Popover */
-.wm-search-popover {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 5px;
-  background: rgba(20, 15, 10, 0.96);
-  border: 1px solid rgba(212, 168, 84, 0.56);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-}
-
-.wm-search-input-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.wm-search-input {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: rgba(10, 8, 5, 0.92);
-  border: 1px solid rgba(201, 160, 86, 0.45);
-  color: #f8eed8;
-  font-size: 0.72rem;
-}
-
-.wm-search-input:focus {
-  outline: none;
-  border-color: #facc15;
-}
-
-.wm-search-results {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-height: 132px;
-  overflow-y: auto;
-}
-
-.wm-search-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  text-align: left;
-  padding: 4px 7px;
-  border-radius: 4px;
-  border: 1px solid rgba(164, 132, 82, 0.25);
-  background: rgba(36, 26, 17, 0.85);
-  color: #f5ebd6;
-  font-size: 0.69rem;
-  cursor: pointer;
-}
-
-.wm-search-row:hover:not(:disabled) {
-  border-color: rgba(250, 204, 21, 0.72);
-  background: rgba(66, 48, 24, 0.92);
-}
-
-.wm-search-row:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.wm-search-badge {
-  font-family: var(--font-mono);
-  font-size: 0.52rem;
-  font-weight: 800;
-  padding: 1px 4px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.wm-search-badge.is-friend {
-  background: rgba(13, 148, 136, 0.32);
-  color: #5eead4;
-  border: 1px solid rgba(45, 212, 191, 0.55);
-}
-
-.wm-search-badge.is-landmark {
-  background: rgba(217, 119, 6, 0.26);
-  color: #fde68a;
-  border: 1px solid rgba(245, 158, 11, 0.5);
-}
-
-.wm-search-badge.is-zone {
-  background: rgba(34, 197, 94, 0.22);
-  color: #86efac;
-  border: 1px solid rgba(74, 222, 128, 0.45);
-}
-
-.wm-search-badge.is-region {
-  background: rgba(168, 85, 247, 0.24);
-  color: #d8b4fe;
-  border: 1px solid rgba(192, 132, 252, 0.45);
-}
-
-.wm-search-title {
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.wm-search-meta {
-  margin-left: auto;
-  color: var(--ink-muted);
-  font-size: 0.63rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wm-search-empty {
-  padding: 6px;
-  text-align: center;
-  font-size: 0.68rem;
-  color: var(--ink-muted);
-}
-
-.worldmap-waystone-count {
-  font-size: 0.64rem;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
-.worldmap-zoom-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-}
-
-.wm-zoom-btn {
-  padding: 2px 6px !important;
-  font-size: 0.62rem !important;
-  min-height: 22px;
-}
-
-.wm-zoom-btn.is-active {
-  border-color: #facc15 !important;
-  color: #fef08a !important;
-  background: rgba(94, 68, 22, 0.88) !important;
-}
-
-/* Grand Showcase Folio Window for the Realm Atlas */
-.rpg-window-world_map {
-  max-height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
-}
-
-.rpg-window-world_map .rpg-window-scroll {
-  overflow: hidden;
-  touch-action: none;
-}
-
-.rpg-window-world_map .rpg-window-body {
-  padding: 6px 8px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.is-phone-compact .rpg-window-world_map {
-  max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
-}
-
-.is-phone-compact .rpg-window-world_map .rpg-window-header {
-  padding: 4px 7px;
-}
-
-.is-phone-compact .rpg-window-world_map .rpg-window-body {
-  padding: 4px 6px 6px;
-  gap: 4px;
-}
-
-.worldmap-viewport-stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1312 / 720;
-  margin: 0 auto;
-  overflow: hidden;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  border-radius: 5px;
-  background: #22180e;
-  border: 1.5px solid rgba(206, 166, 92, 0.82);
-  box-shadow:
-    0 3px 16px rgba(0, 0, 0, 0.56),
-    0 0 0 1px rgba(42, 26, 12, 0.92);
-}
-
-.worldmap-canvas {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-origin: 0 0;
-  will-change: transform;
-  overflow: hidden;
-  background: #22180e;
-}
-
-.worldmap-canvas.is-camera-easing {
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .worldmap-parchment-img {
   position: absolute;
   inset: 0;
@@ -11322,7 +11372,7 @@ button {
   display: block;
   pointer-events: none;
   user-select: none;
-  filter: sepia(0.08) contrast(1.03) saturate(0.96);
+  filter: sepia(0.06) contrast(1.03) saturate(0.98);
 }
 
 .worldmap-parchment-img.is-region-crop {
@@ -11337,12 +11387,12 @@ button {
   inset: 0;
   pointer-events: none;
   box-shadow:
-    inset 0 0 26px rgba(28, 16, 6, 0.62),
-    inset 0 0 5px rgba(20, 11, 4, 0.55);
+    inset 0 0 26px rgba(28, 16, 6, 0.58),
+    inset 0 0 5px rgba(20, 11, 4, 0.48);
   z-index: 1;
 }
 
-/* Seamless touching Continent Region territory borders & hover/click highlight */
+/* Seamless touching Continent Region territory borders & hover/click highlight (clean solid strokes, zero dashes) */
 .worldmap-regions-svg {
   position: absolute;
   inset: 0;
@@ -11355,10 +11405,9 @@ button {
 
 .wm-region-poly {
   fill: transparent;
-  stroke: rgba(74, 44, 18, 0.44);
-  stroke-width: 1.75;
+  stroke: rgba(74, 44, 18, 0.24);
+  stroke-width: 1.35;
   stroke-linejoin: round;
-  stroke-dasharray: 8 5;
   pointer-events: all;
   cursor: pointer;
   transition: fill 0.16s ease, fill-opacity 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease, filter 0.16s ease;
@@ -11369,7 +11418,6 @@ button {
   fill-opacity: 0.17;
   stroke: var(--region-accent, #facc15);
   stroke-width: 3.2;
-  stroke-dasharray: none;
   filter: drop-shadow(0 0 6px rgba(254, 240, 138, 0.48));
 }
 
@@ -11378,99 +11426,7 @@ button {
   fill-opacity: 0.25;
   stroke: var(--region-accent, #facc15);
   stroke-width: 4;
-  stroke-dasharray: none;
   filter: drop-shadow(0 0 9px rgba(254, 240, 138, 0.65));
-}
-
-.worldmap-trails-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.wm-trail-edge .wm-trail-halo {
-  stroke: rgba(245, 234, 206, 0.52);
-  stroke-width: 5;
-  transition: stroke 0.16s ease, stroke-width 0.16s ease;
-}
-
-.wm-trail-edge.is-undiscovered .wm-trail-halo {
-  stroke: rgba(242, 230, 198, 0.36);
-  stroke-width: 3.8;
-}
-
-.wm-trail-edge.is-land.is-discovered .wm-trail-line {
-  stroke: rgba(58, 33, 12, 0.84);
-  stroke-width: 2.2;
-  stroke-dasharray: 6.5 5.5;
-  transition: stroke 0.16s ease, stroke-width 0.16s ease;
-}
-
-.wm-trail-edge.is-land.is-undiscovered .wm-trail-line {
-  stroke: rgba(68, 43, 21, 0.56);
-  stroke-width: 1.75;
-  stroke-dasharray: 2.6 6.2;
-  transition: stroke 0.16s ease, stroke-width 0.16s ease;
-}
-
-.wm-trail-edge.is-sea .wm-trail-halo {
-  stroke: rgba(214, 232, 238, 0.42);
-  stroke-width: 4.4;
-}
-
-.wm-trail-edge.is-sea .wm-trail-line {
-  stroke: rgba(31, 61, 86, 0.78);
-  stroke-width: 2.1;
-  stroke-dasharray: 4.5 6.5;
-  transition: stroke 0.16s ease, stroke-width 0.16s ease;
-}
-
-.wm-trail-edge .wm-trail-dot {
-  fill: rgba(66, 38, 15, 0.88);
-  stroke: rgba(245, 234, 206, 0.82);
-  stroke-width: 1.1;
-  transition: fill 0.16s ease, stroke 0.16s ease, transform 0.16s ease;
-}
-
-.wm-trail-edge.is-undiscovered .wm-trail-dot {
-  fill: rgba(74, 48, 25, 0.64);
-  stroke: rgba(242, 230, 198, 0.65);
-  stroke-width: 0.9;
-}
-
-.wm-trail-edge.is-sea .wm-trail-dot {
-  fill: rgba(31, 65, 92, 0.86);
-  stroke: rgba(226, 240, 246, 0.78);
-}
-
-.wm-trail-edge.is-highlighted .wm-trail-halo {
-  stroke: rgba(254, 240, 138, 0.78);
-  stroke-width: 6.8;
-}
-
-.wm-trail-edge.is-highlighted .wm-trail-line {
-  stroke: #9a3412;
-  stroke-width: 2.8;
-}
-
-.wm-trail-edge.is-sea.is-highlighted .wm-trail-line {
-  stroke: #0369a1;
-  stroke-width: 2.8;
-}
-
-.wm-trail-edge.is-highlighted .wm-trail-dot {
-  fill: #d97706;
-  stroke: #fef9c3;
-  stroke-width: 1.35;
-}
-
-.wm-trail-edge.is-sea.is-highlighted .wm-trail-dot {
-  fill: #0284c7;
-  stroke: #e0f2fe;
 }
 
 .worldmap-canvas.is-zoomed {
@@ -11483,7 +11439,7 @@ button {
 
 .worldmap-node {
   position: absolute;
-  transform: translate(-50%, -44%);
+  transform: translate(-50%, -44%) scale(var(--wm-pin-scale, 1));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -11499,7 +11455,7 @@ button {
 }
 
 .worldmap-node:hover {
-  transform: translate(-50%, -47%) scale(1.09);
+  transform: translate(-50%, -47%) scale(calc(var(--wm-pin-scale, 1) * 1.09));
   z-index: 7;
 }
 
@@ -11709,35 +11665,36 @@ button {
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.75);
 }
 
-/* On-Map Antique Parchment Cartographer's Key (blends seamlessly into the painted parchment map art) */
+/* On-Map Antique Parchment Cartographer's Key (anchored in bottom-left overlay) */
 .wm-parchment-key {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  z-index: 12;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 5px 8px 5px;
-  border-radius: 3px;
+  border-radius: 6px;
   background: linear-gradient(180deg, rgba(244, 232, 200, 0.93) 0%, rgba(226, 207, 166, 0.92) 100%);
   border: 1.5px solid rgba(76, 46, 18, 0.84);
   box-shadow:
     inset 0 0 0 2px rgba(252, 243, 220, 0.52),
     inset 0 0 0 3px rgba(96, 60, 26, 0.34),
-    0 3px 10px rgba(26, 14, 5, 0.44);
+    0 4px 14px rgba(16, 9, 3, 0.52);
   color: #2a1608;
   font-family: Georgia, 'Times New Roman', serif;
   pointer-events: auto;
-  max-width: 176px;
+  max-width: 192px;
 }
 
 .wm-parchment-key.is-collapsed {
-  padding: 2px 7px;
+  padding: 4px 9px;
   gap: 0;
   max-width: none;
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(245, 234, 204, 0.92) 0%, rgba(226, 206, 164, 0.9) 100%);
+  border-radius: 999px;
+  background: rgba(18, 13, 8, 0.74);
+  border: 1px solid rgba(212, 170, 92, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .rpg-window-world_map .wm-key-toggle {
@@ -11756,7 +11713,7 @@ button {
   box-shadow: none;
   color: #3a200a;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 0.56rem;
+  font-size: 0.58rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -11766,8 +11723,9 @@ button {
 .rpg-window-world_map .wm-parchment-key.is-collapsed .wm-key-toggle {
   padding: 1px 0;
   border-bottom: none;
-  gap: 4px;
-  font-size: 0.55rem;
+  gap: 5px;
+  color: #fef3c7;
+  font-size: 0.62rem;
 }
 
 .rpg-window-world_map .wm-key-toggle:hover {
@@ -11775,9 +11733,13 @@ button {
   background: transparent;
 }
 
+.rpg-window-world_map .wm-parchment-key.is-collapsed .wm-key-toggle:hover {
+  color: #fde047;
+}
+
 .wm-key-caret {
-  font-size: 0.54rem;
-  opacity: 0.72;
+  font-size: 0.56rem;
+  opacity: 0.78;
   line-height: 1;
 }
 
@@ -11818,15 +11780,13 @@ button {
   letter-spacing: 0.02em;
 }
 
-/* Layer 3 Live Zone Map: ultra-slim single-row parchment ribbon nestled in top parchment border margin */
+/* Layer 3 Live Zone Map: slim horizontal parchment ribbon when expanded */
 .wm-parchment-key.wm-key-zone:not(.is-collapsed) {
-  top: 6px;
-  right: 10px;
   flex-direction: row;
   align-items: center;
   gap: 7px;
-  padding: 2.5px 8px;
-  max-width: none;
+  padding: 4px 9px;
+  max-width: calc(100vw - 24px);
 }
 
 .wm-parchment-key.wm-key-zone:not(.is-collapsed) .wm-key-toggle {
@@ -11839,22 +11799,16 @@ button {
 
 .wm-parchment-key.wm-key-zone:not(.is-collapsed) .wm-key-grid {
   display: inline-flex;
-  flex-wrap: nowrap;
-  gap: 7px;
-}
-
-.is-phone-compact .wm-parchment-key {
-  top: 5px;
-  right: 6px;
-  padding: 2px 6px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .is-phone-compact .wm-parchment-key:not(.is-collapsed) {
   flex-direction: row;
   align-items: center;
   gap: 5px;
-  max-width: none;
-  padding: 2px 6px;
+  max-width: calc(100vw - 24px);
+  padding: 3px 7px;
 }
 
 .is-phone-compact .wm-parchment-key:not(.is-collapsed) .wm-key-toggle {
@@ -11863,12 +11817,12 @@ button {
   border-bottom: none;
   border-right: 1px solid rgba(92, 58, 25, 0.34);
   gap: 3px;
-  font-size: 0.48rem;
+  font-size: 0.5rem;
 }
 
 .is-phone-compact .wm-parchment-key:not(.is-collapsed) .wm-key-grid {
   display: inline-flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 5px;
 }
 
@@ -11878,16 +11832,12 @@ button {
   padding-left: 5px;
   border-top: none;
   border-left: 1px solid rgba(92, 58, 25, 0.3);
-  font-size: 0.46rem;
+  font-size: 0.48rem;
   white-space: nowrap;
 }
 
-.is-phone-compact .wm-parchment-key.is-collapsed {
-  padding: 2px 6px;
-}
-
 .is-phone-compact .wm-key-item {
-  font-size: 0.48rem;
+  font-size: 0.5rem;
   gap: 2.5px;
 }
 
@@ -12153,7 +12103,7 @@ button {
 .wm-border-exit,
 .wm-zone-portal-pin {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--wm-pin-scale, 1));
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -12180,7 +12130,7 @@ button {
 
 .wm-border-exit:hover,
 .wm-zone-portal-pin:hover {
-  transform: translate(-50%, -52%) scale(1.06);
+  transform: translate(-50%, -52%) scale(calc(var(--wm-pin-scale, 1) * 1.06));
   background: #fef3c7;
   border-color: #92400e;
   z-index: 8;
@@ -12207,7 +12157,7 @@ button {
 
 .wm-live-pin {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--wm-pin-scale, 1));
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -12320,32 +12270,34 @@ button {
 
 .wm-zone-plaque {
   position: absolute;
-  right: 18px;
-  bottom: 16px;
+  right: calc(14px + var(--safe-right));
+  bottom: calc(14px + var(--safe-bottom));
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  border-radius: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
   background: rgba(244, 232, 200, 0.92);
   border: 1px solid rgba(92, 58, 25, 0.68);
   color: #2b1708;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 0.6rem;
+  font-size: 0.64rem;
   font-weight: 800;
-  box-shadow: 0 2px 6px rgba(24, 13, 4, 0.4);
+  box-shadow: 0 4px 14px rgba(16, 9, 3, 0.45);
   z-index: 7;
 }
 
 .wm-zone-plaque.is-actions {
-  background: rgba(24, 17, 11, 0.88);
-  border-color: rgba(201, 160, 86, 0.6);
-  padding: 3px 5px;
+  background: rgba(22, 16, 10, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-color: rgba(201, 160, 86, 0.58);
+  padding: 4px 6px;
 }
 
 .wm-zone-coords {
   font-family: var(--font-mono);
-  font-size: 0.54rem;
+  font-size: 0.56rem;
   color: #6b4423;
 }
 
@@ -12381,11 +12333,29 @@ button {
   background: #65a30d;
 }
 
-/* Compact phone ergonomics for 3-layer Atlas */
-.is-phone-compact .wm-crumb-btn {
-  padding: 2px 5px;
-  font-size: 0.58rem;
-  min-height: 20px;
+/* Compact phone ergonomics for Fullscreen Atlas */
+.is-phone-compact .wm-overlay-btn {
+  width: 38px;
+  height: 38px;
+}
+
+.is-phone-compact .wm-floating-title-pill {
+  padding: 5px 10px;
+  gap: 5px;
+}
+
+.is-phone-compact .wm-floating-title-name {
+  font-size: 0.74rem;
+}
+
+.is-phone-compact .wm-floating-title-meta {
+  font-size: 0.54rem;
+}
+
+.is-phone-compact .wm-floating-action-btn {
+  padding: 4px 8px;
+  min-height: 26px;
+  font-size: 0.6rem;
 }
 
 .is-phone-compact .wm-region-node .worldmap-pin-medallion {
@@ -21410,22 +21380,17 @@ button.clog-tile.is-selected {
   gap: 6px;
 }
 
-#game-screen.is-tablet-touch .rpg-window.rpg-window-world_map {
-  max-height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
-}
-
+#game-screen.is-tablet-touch .rpg-window.rpg-window-world_map,
 #game-screen.is-phone-landscape .rpg-window.rpg-window-world_map {
-  max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
-}
-
-#game-screen.is-phone-landscape .rpg-window.rpg-window-world_map .rpg-window-header {
-  min-height: 28px;
-  padding: 3px 7px;
+  max-height: none;
+  max-width: none;
+  width: 100vw;
+  height: 100dvh;
 }
 
 #game-screen.is-phone-landscape .rpg-window.rpg-window-world_map .rpg-window-body {
-  padding: 4px 6px 6px;
-  gap: 4px;
+  padding: 0;
+  gap: 0;
 }
 
 /* Compact Left-Anchored 6-Col Quick Menu Dock (sits cleanly beside opened compact windows!) */

@@ -1137,6 +1137,8 @@ export const modalUiState = {
   worldMapLegendCollapsed: null as boolean | null,
   worldMapScrollLeft: 0 as number,
   worldMapScrollTop: 0 as number,
+  worldMapInteracting: false as boolean,
+  worldMapLastTransitionAt: 0 as number,
   selectedSellItemId: null as string | null,
   selectedSellPrice: '',
   selectedSellQty: 1,
@@ -1718,5 +1720,7 @@ export function resetWorldMapViewOnClose(): void {
   modalUiState.worldMapFocusY = 0.5;
   modalUiState.worldMapScrollLeft = 0;
   modalUiState.worldMapScrollTop = 0;
+  modalUiState.worldMapInteracting = false;
+  modalUiState.worldMapLastTransitionAt = 0;
 }
 
