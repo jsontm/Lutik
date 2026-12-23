@@ -3871,23 +3871,28 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const norm = stagePointToMapNorm(stageW, stageH, baseW, baseH, camScale, camFx, camFy, vx, vy);
     const layer = getActiveLayer();
     if (layer === 'continent') {
-      const targetReg = pickRegionForContinentPoint(norm.mx, norm.my, modalUiState.worldMapRegionId);
-      const snap = resolveContextSnapshot();
-      const defaultZone = targetReg.zoneIds.includes(snap.effectiveMapZoneId)
-        ? snap.effectiveMapZoneId
-        : targetReg.zoneIds[0];
-      navigateAtlas('region', { regionId: targetReg.id, zoneId: defaultZone, swapDir: 'in' });
+      if (camScale >= 2.2) {
+        const targetReg = pickRegionForContinentPoint(norm.mx, norm.my, modalUiState.worldMapRegionId);
+        const snap = resolveContextSnapshot();
+        const defaultZone = targetReg.zoneIds.includes(snap.effectiveMapZoneId)
+          ? snap.effectiveMapZoneId
+          : targetReg.zoneIds[0];
+        navigateAtlas('region', { regionId: targetReg.id, zoneId: defaultZone, swapDir: 'in' });
+      } else {
+        const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, norm.mx, norm.my, 2.35, vx, vy);
+        animateCameraTo(zoomed.scale, zoomed.fx, zoomed.fy, 240);
+      }
       return;
     }
     if (layer === 'region') {
-      if (camScale >= 1.32) {
+      if (camScale >= 2.2) {
         const snap = resolveContextSnapshot();
         const targetZone = pickZoneForRegionPoint(snap.activeRegion, norm.mx, norm.my, {
           validZoneIds: OVERWORLD_BLUEPRINT_ZONE_IDS
         });
         navigateAtlas('zone', { zoneId: targetZone.id, subArea: null, swapDir: 'in' });
       } else {
-        const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, norm.mx, norm.my, 1.56, vx, vy);
+        const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, norm.mx, norm.my, 2.35, vx, vy);
         animateCameraTo(zoomed.scale, zoomed.fx, zoomed.fy, 240);
       }
       return;
@@ -3896,7 +3901,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     if (camScale > 1.25) {
       animateCameraTo(MIN_REST_SCALE, 0.5, 0.5, 240);
     } else {
-      const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, norm.mx, norm.my, 1.95, vx, vy);
+      const zoomed = zoomCameraAtAnchor(stageW, stageH, baseW, baseH, norm.mx, norm.my, 2.1, vx, vy);
       animateCameraTo(zoomed.scale, zoomed.fx, zoomed.fy, 240);
     }
   };

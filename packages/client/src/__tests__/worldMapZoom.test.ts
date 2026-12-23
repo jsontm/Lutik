@@ -201,7 +201,25 @@ describe('Fullscreen World Map Camera & Dynamic Semantic Zoom', () => {
     expect(pickRegionForContinentPoint(0.16, 0.72).id).toBe('starlight_sea');
   });
 
-  it('dynamically transitions World -> Territory -> Zone when continuously zooming in', () => {
+  it('dynamically transitions World -> Territory -> Zone only after deep zoom-in (relaxed thresholds)', () => {
+    expect(ENTER_REGION_SCALE).toBeGreaterThanOrEqual(2.8);
+    expect(ENTER_ZONE_SCALE).toBeGreaterThanOrEqual(3.0);
+    expect(EXIT_LAYER_SCALE).toBeLessThanOrEqual(0.82);
+
+    // Generous zoom on World Map (e.g. 2.5x) stays on Continent instead of prematurely switching
+    expect(
+      resolveSemanticZoomTransition({
+        layer: 'continent',
+        regionId: 'heartland_valleys',
+        zoneId: 'valenhold',
+        scale: 2.5,
+        focusX: 0.76,
+        focusY: 0.18,
+        trigger: 'continuous',
+        validZoneIds: VALID_ZONES
+      })
+    ).toBeNull();
+
     // Below threshold: stays on Continent
     expect(
       resolveSemanticZoomTransition({
@@ -233,10 +251,24 @@ describe('Fullscreen World Map Camera & Dynamic Semantic Zoom', () => {
     expect(toRegion!.nextScale).toBe(REGION_LANDING_SCALE_FROM_WORLD);
     expect(toRegion!.direction).toBe('in');
     // Landing scale sits comfortably above EXIT_LAYER_SCALE so there is zero oscillation
-    expect(toRegion!.nextScale).toBeGreaterThan(EXIT_LAYER_SCALE + 0.15);
+    expect(toRegion!.nextScale).toBeGreaterThan(EXIT_LAYER_SCALE + 0.2);
 
-    // Zooming closely into Mirrorlake inside Heartland Valleys transitions into live Mirrorlake zone map
+    // Generous zoom on Territory Map (e.g. 2.6x) stays on Region so players can pan & read closely
     const mirror = WORLD_MAP_ZONE_MAP.mirrorlake!;
+    expect(
+      resolveSemanticZoomTransition({
+        layer: 'region',
+        regionId: 'heartland_valleys',
+        zoneId: 'valenhold',
+        scale: 2.6,
+        focusX: mirror.regionX / 100,
+        focusY: mirror.regionY / 100,
+        trigger: 'continuous',
+        validZoneIds: VALID_ZONES
+      })
+    ).toBeNull();
+
+    // Zooming deeply past ENTER_ZONE_SCALE over Mirrorlake transitions into live Mirrorlake zone map
     const toZone = resolveSemanticZoomTransition({
       layer: 'region',
       regionId: 'heartland_valleys',
@@ -255,6 +287,20 @@ describe('Fullscreen World Map Camera & Dynamic Semantic Zoom', () => {
   });
 
   it('dynamically transitions Zone -> Territory -> World when continuously zooming out, with hysteresis', () => {
+    // Mild elastic pinch-out (0.85x) stays on current map instead of prematurely exiting
+    expect(
+      resolveSemanticZoomTransition({
+        layer: 'zone',
+        regionId: 'heartland_valleys',
+        zoneId: 'meadows',
+        scale: 0.85,
+        focusX: 0.5,
+        focusY: 0.5,
+        trigger: 'continuous',
+        validZoneIds: VALID_ZONES
+      })
+    ).toBeNull();
+
     const toRegion = resolveSemanticZoomTransition({
       layer: 'zone',
       regionId: 'heartland_valleys',
