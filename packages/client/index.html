@@ -370,6 +370,19 @@
             </button>
 
             <button
+              id="btn-hd-graphics"
+              class="hud-feel-btn hud-hd-btn is-hd-on"
+              type="button"
+              title="HD-2D Retro Graphics Pass &amp; Lighting Moods"
+              aria-controls="hd-graphics-popover"
+              aria-expanded="false"
+            >
+              <span class="hud-feel-icon" aria-hidden="true">✦</span>
+              <span id="hud-hd-label">HD-2D</span>
+              <span id="hud-mood-icon" class="hud-hd-mood-badge" aria-hidden="true">☀</span>
+            </button>
+
+            <button
               id="btn-hud-unmount"
               class="hud-unmount-btn"
               type="button"
@@ -474,6 +487,64 @@
               <div class="combat-feel-foot">
                 <span class="combat-feel-hint">3-hit combos + Bonk, Cleave, Circle &amp; Focus animations live!</span>
                 <button id="btn-feel-reset" class="combat-feel-reset" type="button">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live HD-2D Retro Graphics Pass Popover (HD-2D vs. Classic + Time-of-Day Moods) -->
+          <div
+            id="hd-graphics-popover"
+            class="combat-feel-popover hd-graphics-popover"
+            role="dialog"
+            aria-label="HD-2D Visuals Lab"
+            hidden
+          >
+            <div class="combat-feel-head">
+              <div>
+                <strong>HD-2D Visuals Lab</strong>
+                <span class="combat-feel-sub">Pass 1 · Live Before / After &amp; Lighting Moods</span>
+              </div>
+              <button
+                id="btn-hd-popover-close"
+                class="combat-feel-close"
+                type="button"
+                aria-label="Close HD-2D Visuals Lab"
+              >✕</button>
+            </div>
+
+            <div class="combat-feel-mode-row" role="group" aria-label="Graphics Mode">
+              <button
+                id="btn-hd-mode-on"
+                class="combat-feel-seg active"
+                type="button"
+              >
+                ✦ HD-2D (Pass 1)
+              </button>
+              <button
+                id="btn-hd-mode-classic"
+                class="combat-feel-seg"
+                type="button"
+              >
+                16-bit Classic
+              </button>
+            </div>
+
+            <div id="hd-mood-section" class="combat-feel-sliders">
+              <div class="combat-feel-group">
+                <div class="combat-feel-label-row">
+                  <span>Lighting &amp; Time of Day</span>
+                  <strong id="hud-mood-label">Morning</strong>
+                </div>
+                <div class="hd-mood-chips" role="group" aria-label="Lighting Mood">
+                  <button type="button" class="combat-feel-chip active" data-hd-mood="morning">☀ Morning</button>
+                  <button type="button" class="combat-feel-chip" data-hd-mood="golden">🌅 Golden</button>
+                  <button type="button" class="combat-feel-chip" data-hd-mood="day">🌤 Day</button>
+                  <button type="button" class="combat-feel-chip" data-hd-mood="night">🌙 Night</button>
+                  <button type="button" class="combat-feel-chip" data-hd-mood="auto">⟳ Auto</button>
+                </div>
+              </div>
+              <div class="combat-feel-foot">
+                <span class="combat-feel-hint">Dynamic lightmap · Mirror water · Sunbeams · Living flora</span>
               </div>
             </div>
           </div>

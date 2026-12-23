@@ -4684,9 +4684,13 @@ button {
 
   .hud-feel-btn {
     height: 28px;
-    padding: 0 7px;
-    gap: 4px;
-    font-size: 0.62rem;
+    padding: 0 6px;
+    gap: 3px;
+    font-size: 0.6rem;
+  }
+
+  .hud-hd-mood-badge {
+    display: none;
   }
 
   .combat-feel-popover {
@@ -4695,11 +4699,11 @@ button {
     padding: 9px 10px;
   }
 
-  /* Mathematically clear of BOTH top-left Player+Feel strip (<=310px) AND top-right Minimap (>=vw-120px) */
+  /* Mathematically clear of BOTH top-left Player+Feel+HD strip AND top-right Minimap (>=vw-120px) */
   .hud-center-stack {
     position: fixed;
     top: calc(4px + var(--safe-top));
-    left: clamp(304px, 39vw, 346px);
+    left: clamp(334px, 43vw, 390px);
     right: calc(122px + var(--safe-right));
     transform: none;
     align-items: center;
@@ -21300,6 +21304,46 @@ button.clog-tile.is-selected {
 .hud-feel-icon {
   font-size: 0.76rem;
   line-height: 1;
+}
+
+.hud-hd-btn.is-hd-on {
+  border-color: rgba(94, 234, 212, 0.76);
+  color: #ccfbf1;
+  background: linear-gradient(180deg, rgba(19, 64, 72, 0.9) 0%, rgba(11, 34, 42, 0.92) 100%);
+  box-shadow: 0 3px 12px rgba(45, 212, 191, 0.2);
+}
+
+.hud-hd-btn.is-hd-on[data-mood='night'] {
+  border-color: rgba(129, 140, 248, 0.8);
+  color: #e0e7ff;
+  background: linear-gradient(180deg, rgba(30, 36, 74, 0.92) 0%, rgba(16, 20, 44, 0.94) 100%);
+}
+
+.hud-hd-btn.is-hd-on[data-mood='golden'] {
+  border-color: rgba(251, 146, 60, 0.82);
+  color: #ffedd5;
+  background: linear-gradient(180deg, rgba(78, 42, 22, 0.9) 0%, rgba(42, 22, 14, 0.92) 100%);
+}
+
+.hud-hd-mood-badge {
+  font-size: 0.7rem;
+  line-height: 1;
+  opacity: 0.95;
+}
+
+.hd-graphics-popover {
+  border-color: rgba(94, 234, 212, 0.56);
+}
+
+.hd-mood-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.hd-mood-chips .combat-feel-chip {
+  padding: 6px 5px;
+  font-size: 0.68rem;
 }
 
 .combat-feel-popover {

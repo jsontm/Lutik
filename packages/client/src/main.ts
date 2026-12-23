@@ -129,6 +129,7 @@ import {
 import { audio } from './audio';
 import { getCharacterSprite } from './characterSprites';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
+import { HD_TIME_MOOD_ORDER, type HdTimeMood } from './hdAtmosphere';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
 import { computeXpGainDelta, readDeviceEnvSnapshot, resolveLayoutMode, type HudLayoutPref } from './layoutMode';
@@ -9901,6 +9902,150 @@ if (typeof window !== 'undefined' && gameScreen) {
   };
   window.addEventListener('scroll', snapViewportBackIfDrifted, { passive: true });
   window.visualViewport?.addEventListener('scroll', snapViewportBackIfDrifted, { passive: true });
+}
+
+// ==================== HD-2D GRAPHICS PASS LAB POPOVER & LIGHTING MOODS ====================
+{
+  const HD_ENABLED_KEY = 'lutik_hd2d_enabled_v1';
+  const HD_MOOD_KEY = 'lutik_hd2d_mood_v1';
+  const btnHdGraphics = document.getElementById('btn-hd-graphics') as HTMLButtonElement | null;
+  const hudHdLabel = document.getElementById('hud-hd-label');
+  const hudMoodIcon = document.getElementById('hud-mood-icon');
+  const hudMoodLabel = document.getElementById('hud-mood-label');
+  const hdPopover = document.getElementById('hd-graphics-popover');
+  const btnHdClose = document.getElementById('btn-hd-popover-close') as HTMLButtonElement | null;
+  const btnHdModeOn = document.getElementById('btn-hd-mode-on') as HTMLButtonElement | null;
+  const btnHdModeClassic = document.getElementById('btn-hd-mode-classic') as HTMLButtonElement | null;
+  const hdMoodSection = document.getElementById('hd-mood-section');
+  const hdMoodChips = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-hd-mood]'));
+
+  const MOOD_META: Record<HdTimeMood, { icon: string; label: string }> = {
+    morning: { icon: '☀', label: 'Morning' },
+    golden: { icon: '🌅', label: 'Golden Hour' },
+    day: { icon: '🌤', label: 'High Noon' },
+    night: { icon: '🌙', label: 'Moonlit Night' },
+    auto: { icon: '⟳', label: 'Auto Cycle' }
+  };
+
+  let hdEnabled = true;
+  let hdMood: HdTimeMood = 'morning';
+  try {
+    const savedOn = localStorage.getItem(HD_ENABLED_KEY);
+    if (savedOn === '0') hdEnabled = false;
+    const savedMood = localStorage.getItem(HD_MOOD_KEY) as HdTimeMood | null;
+    if (savedMood && HD_TIME_MOOD_ORDER.includes(savedMood)) {
+      hdMood = savedMood;
+    }
+  } catch {
+    // ignore restricted storage
+  }
+
+  const setHdPopoverOpen = (open: boolean) => {
+    if (!hdPopover || !btnHdGraphics) return;
+    if (open) {
+      setCombatFeelPopoverOpen(false);
+    }
+    hdPopover.hidden = !open;
+    btnHdGraphics.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
+  const syncHdUi = () => {
+    renderer.setHdGraphicsEnabled(hdEnabled);
+    renderer.setHdTimeMood(hdMood);
+    if (btnHdGraphics) {
+      btnHdGraphics.classList.toggle('is-hd-on', hdEnabled);
+      btnHdGraphics.dataset.mood = hdMood;
+    }
+    if (hudHdLabel) {
+      hudHdLabel.textContent = hdEnabled ? 'HD-2D' : 'Classic';
+    }
+    if (hudMoodIcon) {
+      hudMoodIcon.hidden = !hdEnabled;
+      hudMoodIcon.textContent = MOOD_META[hdMood].icon;
+    }
+    if (hudMoodLabel) {
+      hudMoodLabel.textContent = MOOD_META[hdMood].label;
+    }
+    if (btnHdModeOn) btnHdModeOn.classList.toggle('active', hdEnabled);
+    if (btnHdModeClassic) btnHdModeClassic.classList.toggle('active', !hdEnabled);
+    if (hdMoodSection) hdMoodSection.classList.toggle('is-disabled', !hdEnabled);
+    for (const chip of hdMoodChips) {
+      chip.classList.toggle('active', chip.dataset.hdMood === hdMood);
+    }
+  };
+
+  syncHdUi();
+
+  btnHdGraphics?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    hapticTap();
+    if (hdPopover) {
+      setHdPopoverOpen(hdPopover.hidden);
+    }
+  });
+
+  btnHdClose?.addEventListener('click', () => {
+    setHdPopoverOpen(false);
+  });
+
+  btnCombatFeel?.addEventListener('click', () => {
+    if (hdPopover && !hdPopover.hidden) {
+      setHdPopoverOpen(false);
+    }
+  });
+
+  btnHdModeOn?.addEventListener('click', () => {
+    hapticTap();
+    hdEnabled = true;
+    try {
+      localStorage.setItem(HD_ENABLED_KEY, '1');
+    } catch {
+      // ignore
+    }
+    syncHdUi();
+  });
+
+  btnHdModeClassic?.addEventListener('click', () => {
+    hapticTap();
+    hdEnabled = false;
+    try {
+      localStorage.setItem(HD_ENABLED_KEY, '0');
+    } catch {
+      // ignore
+    }
+    syncHdUi();
+  });
+
+  for (const chip of hdMoodChips) {
+    chip.addEventListener('click', () => {
+      const nextMood = chip.dataset.hdMood as HdTimeMood | undefined;
+      if (!nextMood || !HD_TIME_MOOD_ORDER.includes(nextMood)) return;
+      hapticTap();
+      hdEnabled = true;
+      hdMood = nextMood;
+      try {
+        localStorage.setItem(HD_ENABLED_KEY, '1');
+        localStorage.setItem(HD_MOOD_KEY, hdMood);
+      } catch {
+        // ignore
+      }
+      syncHdUi();
+    });
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!hdPopover || hdPopover.hidden) return;
+    const target = e.target as Node | null;
+    if (target && !hdPopover.contains(target) && btnHdGraphics && !btnHdGraphics.contains(target)) {
+      setHdPopoverOpen(false);
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && hdPopover && !hdPopover.hidden) {
+      setHdPopoverOpen(false);
+    }
+  });
 }
 
 // Register lightweight offline app-shell Service Worker in production PWA builds (skip in playtest sandbox so phone updates appear immediately)

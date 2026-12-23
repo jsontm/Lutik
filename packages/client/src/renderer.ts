@@ -117,6 +117,15 @@ import { INTERIOR_PROPS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPla
 import type { SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
+import {
+  bakeTerrainGroundAo,
+  buildWaterDepthGrid,
+  HdAtmosphereEngine,
+  resolveHdLightingProfile,
+  type HdLightEmitter,
+  type HdLightingProfile,
+  type HdTimeMood
+} from './hdAtmosphere';
 
 /**
  * Only monsters with wings or magical levitation should hover above the terrain.
@@ -971,6 +980,30 @@ export class WorldRenderer {
   private readonly nodeHitShake = new Map<string, { at: number; dir: number; kind: 'tree' | 'ore' | 'herb' | 'essence' }>();
   private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
   private nodeTrackingZoneId = '';
+  private readonly hdAtmosphere = new HdAtmosphereEngine();
+  private hdGraphicsEnabled = true;
+  private hdTimeMood: HdTimeMood = 'morning';
+  private activeHdProfile: HdLightingProfile | null = null;
+  private waterDepthGrid: Uint8Array | null = null;
+  private waterDepthZoneId = '';
+
+  public setHdGraphicsEnabled(enabled: boolean): void {
+    if (this.hdGraphicsEnabled === enabled) return;
+    this.hdGraphicsEnabled = enabled;
+    this.terrainCacheKey = '';
+  }
+
+  public getHdGraphicsEnabled(): boolean {
+    return this.hdGraphicsEnabled;
+  }
+
+  public setHdTimeMood(mood: HdTimeMood): void {
+    this.hdTimeMood = mood;
+  }
+
+  public getHdTimeMood(): HdTimeMood {
+    return this.hdTimeMood;
+  }
 
   public pushSkillingItemPop(pop: {
     templateId: string;
@@ -2628,6 +2661,9 @@ export class WorldRenderer {
     ctx.imageSmoothingEnabled = false;
 
     // 1. Static Floating-Island Rim + Ground Tiles + Autotile Edges + Ground Props (cached per zone+zoom!)
+    this.activeHdProfile = this.hdGraphicsEnabled
+      ? resolveHdLightingProfile(this.map.id, Boolean(this.map.isInterior), this.hdTimeMood)
+      : null;
     this.ensureTerrainCache(ts);
     if (this.terrainCacheCanvas) {
       ctx.drawImage(this.terrainCacheCanvas, -this.terrainCachePadX, -this.terrainCachePadTop);
@@ -2642,9 +2678,15 @@ export class WorldRenderer {
     const sceneryAtlas = this.atlas.sceneryAtlas;
     const isValenhold = this.map.id === 'valenhold';
     const isCaldera = this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core';
-    const waterFrame = Math.floor(now / 420) % tileAtlas.waterFrames.length;
+    const waterFrame = Math.floor(now / 360) % tileAtlas.waterFrames.length;
+    const foamFrame = Math.floor(now / 420) % tileAtlas.shoreFoamFrames.length;
     const fountainFrame = Math.floor(now / 320) % tileAtlas.fountainFrames.length;
     const brazierFrame = Math.floor(now / 180) % sceneryAtlas.brazierFrames.length;
+
+    if (this.waterDepthZoneId !== this.map.id || !this.waterDepthGrid) {
+      this.waterDepthGrid = buildWaterDepthGrid(this.map);
+      this.waterDepthZoneId = this.map.id;
+    }
 
     // Animated rim waterfalls (collected during static terrain bake)
     if (this.terrainWaterfalls.length > 0) {
@@ -2671,9 +2713,12 @@ export class WorldRenderer {
         if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
         return this.map.tiles[gy][gx];
       };
-      const drawWaterBankEdge = (x: number, y: number): void => {
-        const overlays = tileAtlas.bankOverWater;
-        const matches = (t: TileType | null) => t !== null && t !== 'water' && t !== 'bridge';
+      const drawOverlayEdges = (
+        x: number,
+        y: number,
+        overlays: EdgeOverlaySet,
+        matches: (t: TileType | null) => boolean
+      ): void => {
         const n = matches(tileAt(x, y - 1));
         const s = matches(tileAt(x, y + 1));
         const w = matches(tileAt(x - 1, y));
@@ -2690,6 +2735,10 @@ export class WorldRenderer {
         if (!s && !w && matches(tileAt(x - 1, y + 1))) ctx.drawImage(overlays.sw, dx, dy, dw, dw);
         if (!s && !e && matches(tileAt(x + 1, y + 1))) ctx.drawImage(overlays.se, dx, dy, dw, dw);
       };
+      const isAnyLand = (t: TileType | null) => t !== null && t !== 'water' && t !== 'bridge';
+      const isSandLand = (t: TileType | null) => t === 'sand';
+      const isNonSandLand = (t: TileType | null) => t !== null && t !== 'water' && t !== 'bridge' && t !== 'sand';
+      const hdMood = this.activeHdProfile?.resolvedMood;
 
       for (const entry of this.terrainAnimatedTiles) {
         const { x, y, tile } = entry;
@@ -2710,19 +2759,57 @@ export class WorldRenderer {
           ctx.fillStyle = '#291a16';
           ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
         } else if (tile === 'water') {
-          ctx.drawImage(tileAtlas.waterFrames[waterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
-          // Subtle animated sunlight / moonlight reflection glint ripples
-          const phase = now / 900 + x * 0.73 + y * 1.19;
-          const glintAlpha = 0.12 + 0.1 * Math.sin(phase);
+          const wDepth = this.waterDepthGrid ? this.waterDepthGrid[y * this.map.width + x] : 3;
+          const waterImg =
+            this.hdGraphicsEnabled && wDepth === 1
+              ? tileAtlas.shallowWaterFrames[waterFrame]
+              : tileAtlas.waterFrames[waterFrame];
+          ctx.drawImage(waterImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+          // Subtle mid-shallows translucent aqua blend on depth-2 ring
+          if (this.hdGraphicsEnabled && wDepth === 2) {
+            ctx.fillStyle = 'rgba(56, 178, 206, 0.14)';
+            ctx.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+          }
+          // Subtle animated sunlight / golden-hour / moonlight reflection glint ripples
+          const phase = now / 860 + x * 0.73 + y * 1.19;
+          const glintAlpha = (this.hdGraphicsEnabled ? 0.16 : 0.12) + 0.12 * Math.sin(phase);
           if (glintAlpha > 0.08) {
             const dx = x * ts;
             const dy = y * ts;
             const shiftX = Math.round(Math.sin(phase * 0.8) * 3);
-            ctx.fillStyle = `rgba(224, 242, 254, ${glintAlpha.toFixed(2)})`;
+            ctx.fillStyle =
+              this.hdGraphicsEnabled && (hdMood === 'golden' || hdMood === 'morning')
+                ? `rgba(255, 238, 186, ${glintAlpha.toFixed(2)})`
+                : `rgba(224, 242, 254, ${glintAlpha.toFixed(2)})`;
             ctx.fillRect(dx + 7 + shiftX, dy + Math.round(ts * 0.28), Math.round(ts * 0.28), 2);
             ctx.fillRect(dx + Math.round(ts * 0.45) - shiftX, dy + Math.round(ts * 0.66), Math.round(ts * 0.22), 2);
+            // Crisp twinkling pixel sparkle cross on sunlit shallow/harbor water tiles
+            if (this.hdGraphicsEnabled) {
+              const twinkle = Math.sin(now / 420 + x * 3.7 + y * 5.3);
+              if (twinkle > 0.86) {
+                const spAlpha = ((twinkle - 0.86) / 0.14) * (hdMood === 'night' ? 0.55 : 0.82);
+                const spX = dx + Math.round(ts * (0.22 + ((hash2d(x, y, 521) % 56) / 100)));
+                const spY = dy + Math.round(ts * (0.2 + ((hash2d(x, y, 617) % 56) / 100)));
+                ctx.fillStyle =
+                  hdMood === 'golden'
+                    ? `rgba(255, 243, 196, ${spAlpha.toFixed(2)})`
+                    : hdMood === 'night'
+                      ? `rgba(191, 219, 254, ${spAlpha.toFixed(2)})`
+                      : `rgba(255, 255, 255, ${spAlpha.toFixed(2)})`;
+                ctx.fillRect(spX - 2, spY, 5, 1);
+                ctx.fillRect(spX, spY - 2, 1, 5);
+              }
+            }
           }
-          drawWaterBankEdge(x, y);
+          if (this.hdGraphicsEnabled) {
+            // Animated lapping seafoam crest along every water-meets-land shoreline!
+            drawOverlayEdges(x, y, tileAtlas.shoreFoamFrames[foamFrame], isAnyLand);
+            // Warm golden wet-sand slope on beaches, mossy soil bank on grass/stone shores
+            drawOverlayEdges(x, y, tileAtlas.sandBankOverWater, isSandLand);
+            drawOverlayEdges(x, y, tileAtlas.bankOverWater, isNonSandLand);
+          } else {
+            drawOverlayEdges(x, y, tileAtlas.bankOverWater, isAnyLand);
+          }
         } else if (tile === 'lava_crack') {
           const dx = x * ts;
           const dy = y * ts;
@@ -2765,6 +2852,128 @@ export class WorldRenderer {
         this.camY - viewH / 2,
         this.camY + viewH / 2
       );
+    }
+
+    // 1C. HD-2D Real-Time Mirror Water Reflections + Footprints + Interactive Swaying Meadow Grass!
+    if (this.hdGraphicsEnabled) {
+      this.hdAtmosphere.syncZone(this.map);
+      this.hdAtmosphere.recordPlayerStep(this.map, selfPos.x, selfPos.y, this.localAimX, this.localAimY, now);
+
+      // Collect mirror reflections strictly for sailboats, pier heroes & shoreline trees near water
+      if (!isCaldera && this.terrainAnimatedTiles.length > 0) {
+        const boatBobRefl = Math.sin(now / 650) * 1.6;
+        const reflectors: Array<{
+          canvas: HTMLCanvasElement;
+          worldX: number;
+          worldY: number;
+          drawW: number;
+          drawH: number;
+          alpha?: number;
+        }> = [];
+
+        if (this.map.id === 'tutorial_harbor') {
+          reflectors.push({
+            canvas: sceneryAtlas.boatHull,
+            worldX: 31.85,
+            worldY: 14.22 + boatBobRefl / ts,
+            drawW: 4.0 * ts,
+            drawH: 2.2 * ts,
+            alpha: 0.28
+          });
+          reflectors.push({
+            canvas: sceneryAtlas.boatSail,
+            worldX: 31.85,
+            worldY: 14.36 + boatBobRefl / ts,
+            drawW: 4.0 * ts,
+            drawH: 3.1 * ts,
+            alpha: 0.21
+          });
+        } else if (isValenhold) {
+          reflectors.push({
+            canvas: sceneryAtlas.boatHull,
+            worldX: 3.45,
+            worldY: 30.12 + boatBobRefl / ts,
+            drawW: 4.0 * ts,
+            drawH: 2.1 * ts,
+            alpha: 0.28
+          });
+          reflectors.push({
+            canvas: sceneryAtlas.boatSail,
+            worldX: 3.45,
+            worldY: 30.24 + boatBobRefl / ts,
+            drawW: 4.0 * ts,
+            drawH: 3.0 * ts,
+            alpha: 0.21
+          });
+        }
+
+        // Reflect heroes standing on piers, bridges, or shores adjacent to water!
+        const hasWaterSouth = (wx: number, wy: number): boolean => {
+          const gx = Math.floor(wx + 0.5);
+          const gy = Math.floor(wy + 1.0);
+          for (let dy = 0; dy <= 2; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (this.map?.tiles[gy + dy]?.[gx + dx] === 'water') return true;
+            }
+          }
+          return false;
+        };
+        for (const p of this.snapshot.players) {
+          const vp = p.id === this.self.id ? selfPos : this.smoothPos.get(p.id) ?? { x: p.x, y: p.y };
+          if (vp.x < minTileX - 1 || vp.x > maxTileX + 1 || vp.y < minTileY - 1 || vp.y > maxTileY + 1) continue;
+          if (!hasWaterSouth(vp.x, vp.y)) continue;
+          const heroCanvas = getCharacterSprite(
+            p.classId,
+            'idle',
+            p.id === this.self.id ? equipmentMapToAppearance(this.self.equipment) : p.equipped,
+            p.id === this.self.id ? this.self.cosmetics : p.cosmetics
+          );
+          reflectors.push({
+            canvas: heroCanvas,
+            worldX: vp.x + 0.5,
+            worldY: vp.y + 1.02,
+            drawW: ts * 1.48,
+            drawH: ts * 1.42,
+            alpha: 0.28
+          });
+        }
+
+        // Reflect shoreline trees perched on north banks of lakes & ponds
+        for (let y = Math.max(0, minTileY - 1); y <= maxTileY; y++) {
+          const row = this.map.tiles[y];
+          for (let x = minTileX; x <= maxTileX; x++) {
+            if (row[x] === 'tree' && (this.map.tiles[y + 1]?.[x] === 'water' || this.map.tiles[y + 2]?.[x] === 'water')) {
+              const treeImg = tileAtlas.treeCanopies[hash2d(x, y, 313) % tileAtlas.treeCanopies.length];
+              reflectors.push({
+                canvas: treeImg,
+                worldX: x + 0.5,
+                worldY: y + 1.0,
+                drawW: Math.round(ts * (treeImg.width / 32)),
+                drawH: Math.round(ts * (treeImg.height / 32)),
+                alpha: 0.22
+              });
+            }
+          }
+        }
+
+        this.hdAtmosphere.renderWaterReflections(ctx, this.map, ts, now, minTileX, maxTileX, minTileY, maxTileY, reflectors);
+      }
+
+      // Ground footprints in sand/snow, light step dust & interactive wind-swaying meadow grass
+      this.hdAtmosphere.renderGroundFootprints(ctx, ts, now);
+      const grassMovers: Array<{ x: number; y: number }> = [{ x: selfPos.x, y: selfPos.y }];
+      for (const p of this.snapshot.players) {
+        if (p.id === this.self.id) continue;
+        const vp = this.smoothPos.get(p.id) ?? { x: p.x, y: p.y };
+        grassMovers.push(vp);
+      }
+      for (const m of this.snapshot.monsters) {
+        const vp = this.smoothPos.get(m.id) ?? { x: m.x, y: m.y };
+        if (vp.x >= minTileX - 1 && vp.x <= maxTileX + 1 && vp.y >= minTileY - 1 && vp.y <= maxTileY + 1) {
+          grassMovers.push(vp);
+        }
+      }
+      this.hdAtmosphere.renderInteractiveMeadowGrass(ctx, ts, now, minTileX, maxTileX, minTileY, maxTileY, grassMovers);
     }
 
     // 2. Animated Torch / Crystal Light Pools (frustum-culled cached glow sprites — zero per-frame gradient allocations!)
@@ -3982,8 +4191,27 @@ export class WorldRenderer {
               const drawX = Math.round((x + 0.5) * ts - drawW / 2);
               const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
               const baseHalfW = Math.max(ts * 0.22, Math.round(drawW * metrics.baseHalfWFrac));
+              if (this.hdGraphicsEnabled && this.activeHdProfile) {
+                this.hdAtmosphere.drawDirectionalCastShadow(
+                  ctx,
+                  (x + 0.5) * ts,
+                  groundY,
+                  drawW * 0.44,
+                  ts * 0.28,
+                  this.activeHdProfile
+                );
+              }
               this.drawGroundedContactShadow(ctx, (x + 0.5) * ts, groundY, baseHalfW);
-              ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
+              if (this.hdGraphicsEnabled) {
+                const sway = Math.sin(now * 0.0017 + x * 0.47 + y * 0.31) * 0.026;
+                ctx.save();
+                ctx.translate((x + 0.5) * ts, groundY);
+                ctx.transform(1, 0, sway, 1, 0, 0);
+                ctx.drawImage(treeImg, Math.round(-drawW / 2), Math.round(drawY - groundY), drawW, drawH);
+                ctx.restore();
+              } else {
+                ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
+              }
               this.drawGroundEmbeddingDetail(ctx, (x + 0.5) * ts, groundY, baseHalfW, 'grass', x * 11 + y * 7);
             }
           });
@@ -5266,8 +5494,22 @@ export class WorldRenderer {
               const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 20) * damp * 3.8 * activeHit.dir) : 0;
               const shakeRot = isShaking ? Math.sin(hitElapsed / 22) * damp * 0.045 * activeHit.dir : 0;
 
+              if (this.hdGraphicsEnabled && this.activeHdProfile) {
+                this.hdAtmosphere.drawDirectionalCastShadow(
+                  ctx,
+                  cx,
+                  groundY,
+                  treeDrawW * 0.44,
+                  ts * 0.28,
+                  this.activeHdProfile
+                );
+              }
               ctx.save();
               ctx.translate(cx + shakeX, pivotY);
+              if (this.hdGraphicsEnabled && !isShaking) {
+                const sway = Math.sin(now * 0.0017 + node.x * 0.47 + node.y * 0.31) * 0.025;
+                ctx.transform(1, 0, sway, 1, 0, 0);
+              }
               if (shakeRot !== 0) ctx.rotate(shakeRot);
               ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
 
@@ -12906,12 +13148,63 @@ export class WorldRenderer {
       }
     }
 
+    if (this.hdGraphicsEnabled && this.activeHdProfile) {
+      // Feed rising smoke from brick kitchens, campfires, outdoor forges & Valenhold chimneys
+      const smokeSources: Array<{ x: number; y: number; tint?: string }> = [];
+      for (const node of this.snapshot.resourceNodes ?? []) {
+        if (node.kind === 'campfire') {
+          smokeSources.push({ x: node.x + 0.65, y: node.y - 0.15, tint: 'rgba(235, 228, 220, 0.38)' });
+        } else if (node.kind === 'anvil') {
+          smokeSources.push({ x: node.x + 0.55, y: node.y - 0.35, tint: 'rgba(220, 210, 204, 0.35)' });
+        }
+      }
+      this.hdAtmosphere.spawnChimneySmoke(smokeSources, now);
+      this.hdAtmosphere.renderLivingWorldOverlay(ctx, this.map, ts, now, dtSec, this.activeHdProfile);
+    }
+
     this.drawSkillingItemPops(ctx, ts, now);
 
     ctx.restore();
 
-    this.drawDayNightAtmosphere(ctx, viewW, viewH, now);
-    this.drawNightLightPools(ctx, viewW, viewH, ts, now);
+    if (this.hdGraphicsEnabled && this.activeHdProfile) {
+      this.hdAtmosphere.renderCloudShadows(ctx, viewW, viewH, offsetX, offsetY, now, this.activeHdProfile);
+      const emitters = this.collectHdLightEmitters(now, selfPos, this.activeHdProfile);
+      this.hdAtmosphere.renderPostLightingAndAtmosphere(
+        ctx,
+        viewW,
+        viewH,
+        offsetX,
+        offsetY,
+        ts,
+        now,
+        this.activeHdProfile,
+        emitters
+      );
+      // Warm drifting golden fireflies at dusk, night, caldera, and deep woodland glades
+      if (this.activeHdProfile.fireflyWeight > 0.08 && this.showWeather) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const count = Math.round(16 * this.activeHdProfile.fireflyWeight);
+        const isEmber = this.map.id.includes('caldera');
+        for (let i = 0; i < count; i++) {
+          const seed = i * 97.3;
+          const fx =
+            ((Math.sin(now / 4200 + seed) * 0.5 + 0.5) * viewW + ((i * 73) % Math.max(1, viewW))) % Math.max(1, viewW);
+          const fy =
+            ((Math.cos(now / 3600 + seed * 1.3) * 0.5 + 0.5) * viewH + ((i * 59) % Math.max(1, viewH))) % Math.max(1, viewH);
+          const blink = 0.3 + 0.7 * Math.max(0, Math.sin(now / 520 + seed));
+          ctx.globalAlpha = this.activeHdProfile.fireflyWeight * blink * 0.85;
+          ctx.fillStyle = isEmber ? '#fb923c' : '#fde047';
+          ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+          ctx.fillStyle = isEmber ? 'rgba(249, 115, 22, 0.38)' : 'rgba(254, 240, 138, 0.36)';
+          ctx.fillRect(Math.round(fx) - 2, Math.round(fy) - 2, 6, 6);
+        }
+        ctx.restore();
+      }
+    } else {
+      this.drawDayNightAtmosphere(ctx, viewW, viewH, now);
+      this.drawNightLightPools(ctx, viewW, viewH, ts, now);
+    }
     this.drawAmbientBiomeParticles(ctx, viewW, viewH, now, dtSec);
     this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
 
@@ -12920,6 +13213,207 @@ export class WorldRenderer {
     } else {
       this.lastMinimapBounds = null;
     }
+  }
+
+  private collectHdLightEmitters(
+    now: number,
+    selfPos: { x: number; y: number },
+    profile: HdLightingProfile
+  ): HdLightEmitter[] {
+    if (!this.map || !this.snapshot) return [];
+    const emitters: HdLightEmitter[] = [];
+
+    // 1. Hero warm travel lantern glow (keeps player & immediate surroundings crisp & cozy at night/dungeons!)
+    if (profile.lightmapStrength >= 0.45) {
+      emitters.push({
+        x: selfPos.x + 0.5,
+        y: selfPos.y + 0.45,
+        radiusTiles: profile.resolvedMood === 'night' ? 4.4 : 3.2,
+        r: 255,
+        g: 224,
+        b: 168,
+        intensity: profile.resolvedMood === 'night' ? 0.78 : 0.42,
+        flickerSeed: 0.7,
+        flickerAmp: 0.03
+      });
+    }
+
+    // 2. Standing map props: flickering braziers & luminous arcane crystals
+    const props = this.getMapProps();
+    if (props) {
+      for (const prop of props) {
+        if (prop.kind === 'brazier') {
+          emitters.push({
+            x: prop.x + 0.5,
+            y: prop.y + 0.35,
+            radiusTiles: 3.8,
+            r: 255,
+            g: 184,
+            b: 92,
+            intensity: 0.96,
+            flickerSeed: prop.x * 2.1 + prop.y,
+            flickerAmp: 0.08,
+            dayBloom: true
+          });
+        } else if (prop.kind === 'arcane_crystal') {
+          emitters.push({
+            x: prop.x + 0.5,
+            y: prop.y + 0.35,
+            radiusTiles: 3.4,
+            r: 120,
+            g: 212,
+            b: 255,
+            intensity: 0.88,
+            flickerSeed: prop.x * 1.3 + prop.y * 2.7,
+            flickerAmp: 0.07,
+            dayBloom: true
+          });
+        }
+      }
+    }
+
+    // 3. Skilling & crafting stations: campfires/brick ovens, forge furnaces, alchemy cauldrons & runic altars!
+    for (const node of this.snapshot.resourceNodes ?? []) {
+      if (node.kind === 'campfire') {
+        emitters.push({
+          x: node.x + 0.55,
+          y: node.y + 0.45,
+          radiusTiles: 4.3,
+          r: 255,
+          g: 168,
+          b: 76,
+          intensity: 1.0,
+          flickerSeed: node.x * 1.7 + node.y,
+          flickerAmp: 0.09,
+          dayBloom: true
+        });
+      } else if (node.kind === 'anvil') {
+        emitters.push({
+          x: node.x + 0.5,
+          y: node.y + 0.35,
+          radiusTiles: 3.6,
+          r: 255,
+          g: 136,
+          b: 56,
+          intensity: 0.88,
+          flickerSeed: node.x * 3.1,
+          flickerAmp: 0.08,
+          dayBloom: true
+        });
+      } else if (node.kind === 'cauldron') {
+        emitters.push({
+          x: node.x + 0.5,
+          y: node.y + 0.4,
+          radiusTiles: 3.0,
+          r: 96,
+          g: 245,
+          b: 158,
+          intensity: 0.82,
+          flickerSeed: node.x * 2.4,
+          flickerAmp: 0.06,
+          dayBloom: true
+        });
+      } else if (node.kind === 'rune_altar' || node.kind === 'rune_essence_rock') {
+        emitters.push({
+          x: node.x + 0.5,
+          y: node.y + 0.4,
+          radiusTiles: node.kind === 'rune_altar' ? 3.8 : 2.3,
+          r: 156,
+          g: 178,
+          b: 255,
+          intensity: node.kind === 'rune_altar' ? 0.92 : 0.58,
+          flickerSeed: node.x * 1.9 + node.y,
+          flickerAmp: 0.06,
+          dayBloom: true
+        });
+      }
+    }
+
+    // 4. Warm sunlit/candlelit Valenhold cottage windows & Arcane Tower glow
+    if (this.map.id === 'valenhold') {
+      for (const b of VALENHOLD_BUILDINGS) {
+        const isTower = b.kind === 'tower_wizard';
+        const isForge = b.kind === 'cottage_forge';
+        emitters.push({
+          x: b.x + b.w * 0.5,
+          y: b.y + b.h * 0.55,
+          radiusTiles: b.w * 1.15,
+          r: isTower ? 132 : isForge ? 255 : 255,
+          g: isTower ? 196 : isForge ? 148 : 206,
+          b: isTower ? 255 : isForge ? 72 : 118,
+          intensity: profile.resolvedMood === 'night' ? 0.9 : 0.62,
+          flickerSeed: b.x + b.y,
+          flickerAmp: isForge ? 0.07 : 0.03,
+          dayBloom: isTower || isForge
+        });
+      }
+    }
+
+    // 5. Luminous creatures (Moss Wisps, Crystal Slimes, Djinns, Magma Hounds) & active spell impacts!
+    for (const mon of this.snapshot.monsters) {
+      if (mon.sprite === 'slime_crystal' || mon.templateId === 'tutorial_wisp') {
+        const vp = this.smoothPos.get(mon.id) ?? { x: mon.x, y: mon.y };
+        emitters.push({
+          x: vp.x + 0.5,
+          y: vp.y + 0.45,
+          radiusTiles: 2.2,
+          r: 84,
+          g: 242,
+          b: 212,
+          intensity: 0.65,
+          flickerSeed: mon.x * 2.5,
+          flickerAmp: 0.08,
+          dayBloom: true
+        });
+      } else if (mon.sprite === 'caldera_magma_hound' || mon.sprite === 'caldera_pyro_acolyte') {
+        const vp = this.smoothPos.get(mon.id) ?? { x: mon.x, y: mon.y };
+        emitters.push({
+          x: vp.x + 0.5,
+          y: vp.y + 0.45,
+          radiusTiles: 2.5,
+          r: 255,
+          g: 132,
+          b: 52,
+          intensity: 0.72,
+          flickerSeed: mon.x,
+          flickerAmp: 0.09,
+          dayBloom: true
+        });
+      }
+    }
+
+    // 6. Active combat spells, projectiles & crit impact flashes dynamically illuminate the world!
+    for (const proj of this.snapshot.projectiles) {
+      const vp = this.smoothPos.get(proj.id) ?? { x: proj.x, y: proj.y };
+      emitters.push({
+        x: vp.x + 0.5,
+        y: vp.y + 0.5,
+        radiusTiles: 2.2,
+        r: 255,
+        g: 216,
+        b: 142,
+        intensity: 0.75,
+        dayBloom: true
+      });
+    }
+    for (const fx of this.effects) {
+      if (fx.kind === 'aoe' || fx.kind === 'slash' || fx.kind === 'blink' || fx.kind === 'crit' || fx.kind === 'levelup') {
+        const rem = 1 - Math.min(1, (now - fx.createdAt) / Math.max(1, fx.durationMs));
+        if (rem <= 0.05) continue;
+        emitters.push({
+          x: fx.toX + 0.5,
+          y: fx.toY + 0.5,
+          radiusTiles: (fx.radius ?? 1.8) * 1.45,
+          r: fx.kind === 'blink' ? 148 : 255,
+          g: fx.kind === 'blink' ? 214 : 208,
+          b: fx.kind === 'blink' ? 255 : 112,
+          intensity: rem * 0.92,
+          dayBloom: true
+        });
+      }
+    }
+
+    return emitters;
   }
 
   private drawSkillingItemPops(ctx: CanvasRenderingContext2D, ts: number, now: number): void {
@@ -13783,6 +14277,16 @@ export class WorldRenderer {
   ): void {
     const rx = Math.max(5, halfW);
     const ry = Math.max(1.6, Math.min(4.2, rx * 0.14 * softSpread));
+    if (this.hdGraphicsEnabled && this.activeHdProfile) {
+      this.hdAtmosphere.drawDirectionalCastShadow(
+        ctx,
+        cx,
+        groundY + 0.5,
+        rx * 0.96,
+        Math.max(3.6, ry * 2.1),
+        this.activeHdProfile
+      );
+    }
     ctx.save();
     // Subtle flat ambient ground darkening tucked flush under the base (only ~1.5-2px visible below rim!)
     ctx.fillStyle = 'rgba(14, 10, 7, 0.30)';
@@ -16915,7 +17419,7 @@ export class WorldRenderer {
    */
   private ensureTerrainCache(ts: number): void {
     if (!this.map) return;
-    const key = `${this.map.id}|${this.map.width}|${this.map.height}|${ts}`;
+    const key = `${this.map.id}|${this.map.width}|${this.map.height}|${ts}|hd:${this.hdGraphicsEnabled ? 1 : 0}`;
     if (this.terrainCacheCanvas && this.terrainCacheKey === key) return;
 
     const mapW = this.map.width * ts;
@@ -16959,6 +17463,8 @@ export class WorldRenderer {
     const isGrassGround = (t: TileType | null): boolean =>
       t === 'grass' || t === 'tree' || (isValenhold && t === 'wall');
     const isDirtGround = (t: TileType | null): boolean => t === 'path';
+    const isSandGround = (t: TileType | null): boolean => t === 'sand';
+    const isSnowGround = (t: TileType | null): boolean => t === 'snow';
 
     const drawAutoEdge = (
       x: number,
@@ -17016,6 +17522,15 @@ export class WorldRenderer {
         } else if (groundTile === 'stone') {
           drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround);
           drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
+          if (this.hdGraphicsEnabled) {
+            drawAutoEdge(x, y, tileAtlas.sandOverStone, isSandGround);
+            drawAutoEdge(x, y, tileAtlas.snowOverStone, isSnowGround);
+          }
+        } else if (groundTile === 'sand' && this.hdGraphicsEnabled) {
+          drawAutoEdge(x, y, tileAtlas.pathOverSand, isDirtGround);
+          drawAutoEdge(x, y, tileAtlas.grassOverSand, isGrassGround);
+        } else if (groundTile === 'grass' && this.hdGraphicsEnabled) {
+          drawAutoEdge(x, y, tileAtlas.snowOverGrass, isSnowGround);
         }
 
         if (isMeadows && rawTile === 'grass') {
@@ -17044,6 +17559,11 @@ export class WorldRenderer {
           cctx.drawImage(img, prop.x * ts, prop.y * ts, span, span);
         }
       }
+    }
+
+    // Bake crisp directional sun-cast shadows & ground AO for walls, cliffs & Valenhold buildings!
+    if (this.hdGraphicsEnabled) {
+      bakeTerrainGroundAo(cctx, this.map, ts, isValenhold ? VALENHOLD_BUILDINGS : []);
     }
 
     cctx.restore();

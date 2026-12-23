@@ -20,12 +20,20 @@ export interface TileAtlas {
   cliffWest: HTMLCanvasElement[];
   cliffEast: HTMLCanvasElement[];
   waterFrames: HTMLCanvasElement[];
+  shallowWaterFrames: HTMLCanvasElement[];
+  shoreFoamFrames: EdgeOverlaySet[];
   fountainFrames: HTMLCanvasElement[];
   treeCanopies: HTMLCanvasElement[]; // 44x56 towering sculpted trees drawn over grass!
   grassOverDirt: EdgeOverlaySet;
   grassOverStone: EdgeOverlaySet;
+  grassOverSand: EdgeOverlaySet;
+  pathOverSand: EdgeOverlaySet;
+  sandOverStone: EdgeOverlaySet;
+  snowOverStone: EdgeOverlaySet;
+  snowOverGrass: EdgeOverlaySet;
   dirtOverStone: EdgeOverlaySet;
   bankOverWater: EdgeOverlaySet;
+  sandBankOverWater: EdgeOverlaySet;
 }
 
 /** Delicate 1px meadow grass wisp (2- or 3-blade) grounded cleanly on calm turf. */
@@ -356,27 +364,62 @@ function buildStoneVariants(): HTMLCanvasElement[] {
 
 function buildWaterFrames(): HTMLCanvasElement[] {
   const frames: HTMLCanvasElement[] = [];
-  for (let f = 0; f < 3; f++) {
+  for (let f = 0; f < 4; f++) {
     frames.push(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 0, 0, '#245b82', 32, 32);
-        // Smooth undulating depth bands (no blocky checkerboard)
+        // Deep sapphire-cerulean ocean/lake body (hue-shifted shadows toward rich indigo-teal)
+        px(ctx, 0, 0, '#1d537a', 32, 32);
+        // Smooth undulating depth caustics (4-frame phase shift for silky flow)
         for (let y = 0; y < 32; y += 4) {
-          const bandShift = (f * 3 + Math.floor(y / 4) * 5) % 16;
-          px(ctx, (bandShift + 2) % 24, y, '#2c6c99', 8, 2);
-          px(ctx, (bandShift + 14) % 24, y + 2, '#1e4e70', 7, 1);
+          const bandShift = (f * 4 + Math.floor(y / 4) * 5) % 24;
+          px(ctx, (bandShift + 1) % 24, y, '#266794', 9, 2);
+          px(ctx, (bandShift + 11) % 24, y + 1, '#2d75a6', 5, 1);
+          px(ctx, (bandShift + 15) % 24, y + 2, '#174466', 8, 1);
         }
-        // Animated shimmering water crests
-        const shift = f * 3;
+        // Subtle submerged caustic shimmer meshes
+        const shift = f * 4;
         const ripples: Array<[number, number, number]> = [
-          [(4 + shift) % 23, 6, 7],
-          [(18 - shift + 23) % 23, 15, 8],
-          [(9 + shift) % 23, 25, 6]
+          [(3 + shift) % 23, 5, 8],
+          [(18 - shift + 24) % 23, 14, 9],
+          [(8 + shift) % 23, 24, 7]
         ];
         for (const [rx, ry, rw] of ripples) {
-          px(ctx, rx, ry + 1, '#1b4766', rw, 1);
-          px(ctx, rx, ry, '#56a3d4', rw, 1);
-          px(ctx, rx + 2, ry, '#b3ecff', Math.max(2, rw - 4), 1);
+          px(ctx, rx, ry + 1, '#153d5c', rw, 1);
+          px(ctx, rx, ry, '#4ca0d4', rw, 1);
+          px(ctx, rx + 2, ry, '#a8e6ff', Math.max(2, rw - 4), 1);
+          px(ctx, rx + 3, ry, '#e8fbff', Math.max(1, rw - 6), 1);
+        }
+      })
+    );
+  }
+  return frames;
+}
+
+function buildShallowWaterFrames(): HTMLCanvasElement[] {
+  const frames: HTMLCanvasElement[] = [];
+  for (let f = 0; f < 4; f++) {
+    frames.push(
+      makeCanvas(32, 32, (ctx) => {
+        // Translucent sunlit turquoise-aquamarine shallows (Sea of Stars / coastal lagoon glow!)
+        px(ctx, 0, 0, '#2c7e9c', 32, 32);
+        // Soft sunlit sandy-lagoon subsurface caustic bands
+        for (let y = 0; y < 32; y += 4) {
+          const bandShift = (f * 4 + Math.floor(y / 4) * 6) % 24;
+          px(ctx, (bandShift + 2) % 24, y, '#3896b3', 10, 2);
+          px(ctx, (bandShift + 13) % 24, y + 1, '#4fb2c9', 6, 1);
+          px(ctx, (bandShift + 16) % 24, y + 2, '#246b87', 7, 1);
+        }
+        // Crisp crystalline sunlit ripple crests + delicate pebble glints below
+        const shift = f * 4;
+        const ripples: Array<[number, number, number]> = [
+          [(4 + shift) % 22, 6, 8],
+          [(17 - shift + 24) % 22, 16, 8],
+          [(9 + shift) % 22, 25, 7]
+        ];
+        for (const [rx, ry, rw] of ripples) {
+          px(ctx, rx, ry + 1, '#236680', rw, 1);
+          px(ctx, rx, ry, '#72cee0', rw, 1);
+          px(ctx, rx + 2, ry, '#cef6ff', Math.max(2, rw - 4), 1);
         }
       })
     );
@@ -1059,11 +1102,71 @@ function buildIceVariants(): HTMLCanvasElement[] {
   return variants;
 }
 
+function buildShoreFoamFrames(): EdgeOverlaySet[] {
+  const frames: EdgeOverlaySet[] = [];
+  for (let f = 0; f < 3; f++) {
+    const wave = [2, 3, 3, 4, 3, 2, 2, 3, 4, 4, 3, 2, 1, 2, 3, 4, 3, 2, 2, 3, 4, 3, 2, 1, 2, 3, 4, 4, 3, 2, 2, 3];
+    const foamOffset = f === 0 ? 4 : f === 1 ? 5 : 4;
+    const plot = (ctx: CanvasRenderingContext2D, dir: 'n' | 's' | 'e' | 'w', i: number, k: number, col: string) => {
+      if (k < 0 || k > 31) return;
+      if (dir === 'n') px(ctx, i, k, col);
+      else if (dir === 's') px(ctx, i, 31 - k, col);
+      else if (dir === 'w') px(ctx, k, i, col);
+      else px(ctx, 31 - k, i, col);
+    };
+    const makeSide = (dir: 'n' | 's' | 'e' | 'w') =>
+      makeCanvas(32, 32, (ctx) => {
+        for (let i = 0; i < 32; i++) {
+          const idx = (i + f * 5) % 32;
+          const crest = foamOffset + Math.floor(wave[idx] * 0.55);
+          // Translucent turquoise undertow ribbon
+          plot(ctx, dir, i, crest - 1, 'rgba(136, 224, 240, 0.35)');
+          // Crisp animated white-aqua lapping seafoam crest
+          if ((i + f * 3) % 7 !== 0) {
+            plot(ctx, dir, i, crest, 'rgba(232, 251, 255, 0.72)');
+          }
+          if (wave[idx] >= 4 && (i + f) % 3 === 0) {
+            plot(ctx, dir, i, crest + 1, 'rgba(255, 255, 255, 0.86)');
+          }
+          // Trailing seafoam bubbles further out
+          if (f === 1 && (i * 5 + 3) % 13 === 0) {
+            plot(ctx, dir, i, crest + 3, 'rgba(220, 248, 255, 0.45)');
+          }
+        }
+      });
+    const makeCorner = (cx: number, cy: number) =>
+      makeCanvas(32, 32, (ctx) => {
+        const r = foamOffset + 2.2;
+        for (let y = 0; y < 32; y++) {
+          for (let x = 0; x < 32; x++) {
+            const dist = Math.hypot(x - cx, y - cy);
+            if (Math.abs(dist - r) <= 0.75 && (x + y + f) % 3 !== 0) {
+              px(ctx, x, y, 'rgba(236, 252, 255, 0.72)');
+            }
+          }
+        }
+      });
+    frames.push({
+      n: makeSide('n'),
+      s: makeSide('s'),
+      e: makeSide('e'),
+      w: makeSide('w'),
+      nw: makeCorner(0, 0),
+      ne: makeCorner(31, 0),
+      sw: makeCorner(0, 31),
+      se: makeCorner(31, 31)
+    });
+  }
+  return frames;
+}
+
 export function buildTileAtlas(): TileAtlas {
   const grass = buildGrassVariants();
   const path = buildDirtVariants();
   const stone = buildStoneVariants();
   const waterFrames = buildWaterFrames();
+  const shallowWaterFrames = buildShallowWaterFrames();
+  const shoreFoamFrames = buildShoreFoamFrames();
   const bridge = buildBridgeVariants();
   const fountainFrames = buildFountainFrames();
   const wall = buildDungeonWallVariants();
@@ -1096,22 +1199,36 @@ export function buildTileAtlas(): TileAtlas {
     ['ice', ice]
   ]);
 
-  // Soft natural transitions using matching calm meadow green, warm packed earth, and stone mortar tones
+  // Organic hue-shifted transitions eliminating hard square tile seams across every Lutik biome!
   const grassOverDirt = buildScallopedEdges('#4e7d2e', '#3b6321', '#699e3c', '#634126', 3, '#588c31');
   const grassOverStone = buildScallopedEdges('#4e7d2e', '#3b6321', '#679c3a', '#403932', 2, '#558730');
+  const grassOverSand = buildScallopedEdges('#4e7d2e', '#3c6622', '#6fa640', '#a67f46', 4, '#639938');
+  const pathOverSand = buildScallopedEdges('#8c623e', '#744f30', '#a3774f', '#b58d52', 3);
+  const sandOverStone = buildScallopedEdges('#d9b16c', '#c49854', '#ebd098', '#5e564c', 2);
+  const snowOverStone = buildScallopedEdges('#deedf8', '#c6dcf0', '#ffffff', '#525b66', 3);
+  const snowOverGrass = buildScallopedEdges('#deedf8', '#c4dcee', '#ffffff', '#3d5e37', 3);
   const dirtOverStone = buildScallopedEdges('#8c623e', '#785233', '#9c7049', '#574f46', 2);
-  const bankOverWater = buildScallopedEdges('#6e4a2c', '#4f321c', '#4e7d2e', '#1a4261', 3);
+  const bankOverWater = buildScallopedEdges('#6e4a2c', '#4f321c', '#4e7d2e', '#1e5e78', 3);
+  const sandBankOverWater = buildScallopedEdges('#cfa35e', '#ad8140', '#ebd098', '#2c7e9c', 4);
 
   return {
     variants,
     cliffWest,
     cliffEast,
     waterFrames,
+    shallowWaterFrames,
+    shoreFoamFrames,
     fountainFrames,
     treeCanopies,
     grassOverDirt,
     grassOverStone,
+    grassOverSand,
+    pathOverSand,
+    sandOverStone,
+    snowOverStone,
+    snowOverGrass,
     dirtOverStone,
-    bankOverWater
+    bankOverWater,
+    sandBankOverWater
   };
 }
