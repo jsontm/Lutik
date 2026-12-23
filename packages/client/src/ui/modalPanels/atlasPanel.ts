@@ -1886,7 +1886,11 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     });
   };
 
-  const backdropArtHtml = renderParchmentWorldMapBackdrop(discovered);
+  const initialFocusZoneId =
+    modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId
+      ? modalUiState.selectedWorldMapZoneId
+      : effectiveMapZoneId;
+  const backdropArtHtml = renderParchmentWorldMapBackdrop(discovered, initialFocusZoneId);
 
   const nodesHtml = WORLD_MAP_ZONES.map((z) => {
     const isCurrent = effectiveMapZoneId === z.id;
@@ -2071,17 +2075,78 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     }
   };
 
+  const updateTrailHighlights = (focusId: string | null): void => {
+    container.querySelectorAll<SVGGElement>('.wm-trail-edge').forEach((edge) => {
+      const a = edge.dataset.edgeA;
+      const b = edge.dataset.edgeB;
+      edge.classList.toggle('is-highlighted', Boolean(focusId && (a === focusId || b === focusId)));
+    });
+  };
+
+  // Smooth desktop/trackpad click-and-drag panning when zoomed in (touch uses native scroll)
+  let dragPanMoved = false;
+  if (mapCanvas && scrollWrap) {
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let startScrollLeft = 0;
+    let startScrollTop = 0;
+    mapCanvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || (modalUiState.worldMapZoom || 1) <= 1.05) return;
+      dragging = true;
+      dragPanMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startScrollLeft = scrollWrap.scrollLeft;
+      startScrollTop = scrollWrap.scrollTop;
+      mapCanvas.classList.add('is-dragging-pan');
+    });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      mapCanvas.classList.remove('is-dragging-pan');
+    };
+    mapCanvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.hypot(dx, dy) > 4) dragPanMoved = true;
+      if (!dragPanMoved) return;
+      scrollWrap.scrollLeft = Math.max(0, startScrollLeft - dx);
+      scrollWrap.scrollTop = Math.max(0, startScrollTop - dy);
+      modalUiState.worldMapScrollLeft = scrollWrap.scrollLeft;
+      modalUiState.worldMapScrollTop = scrollWrap.scrollTop;
+    });
+    mapCanvas.addEventListener('pointerup', endDrag);
+    mapCanvas.addEventListener('pointercancel', endDrag);
+    mapCanvas.addEventListener('pointerleave', endDrag);
+  }
+
   container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((btn) => {
     btn.addEventListener('click', () => applyZoom(Number(btn.dataset.wmZoom) || 1));
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-map-zone]').forEach((btn) => {
+    const zoneId = btn.dataset.mapZone ?? 'valenhold';
+    btn.addEventListener('mouseenter', () => updateTrailHighlights(zoneId));
+    btn.addEventListener('mouseleave', () => {
+      const activeFocus =
+        modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId
+          ? modalUiState.selectedWorldMapZoneId
+          : effectiveMapZoneId;
+      updateTrailHighlights(activeFocus);
+    });
     btn.addEventListener('click', () => {
-      const zoneId = btn.dataset.mapZone ?? 'valenhold';
+      if (dragPanMoved) {
+        dragPanMoved = false;
+        return;
+      }
       if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.activeEquipTooltipKey === `worldmap:${zoneId}`) {
         dismissEquipTooltip('world_map');
+        updateTrailHighlights(effectiveMapZoneId);
       } else {
         openWorldMapZoneTooltip(zoneId, btn);
+        updateTrailHighlights(zoneId);
       }
     });
   });

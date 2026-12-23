@@ -66,8 +66,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 7,
     kind: 'combat',
     accentColor: '#ef4444',
-    mapX: 77,
-    mapY: 15,
+    mapX: 78,
+    mapY: 17,
     activities: ['Era 7 • Infernal Behemoth Bosses (Lv.138)', 'Apex Caldera Mythic Drops', 'Core Starlight Ore Vein']
   },
 
@@ -148,7 +148,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 1,
     kind: 'combat',
     accentColor: '#4ade80',
-    mapX: 79,
+    mapX: 77,
     mapY: 51,
     activities: ['Era 1 • Spiders (Lv.9), Wolves (Lv.12) & Trolls (Lv.16)', '1st Job (Lv.10) Proving Grounds', 'South Trail to Goblin Outpost (Lv.21–30)']
   },
@@ -163,8 +163,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 6,
     kind: 'skilling',
     accentColor: '#c084fc',
-    mapX: 20,
-    mapY: 75,
+    mapX: 19,
+    mapY: 71,
     activities: ['Moonfin & Starlight Salmon', '0% Burn Consecrated Hearth'],
     requiresQuestUnlock: 'zone_starlight_cove'
   },
@@ -190,8 +190,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 2,
     kind: 'combat',
     accentColor: '#cbd5e1',
-    mapX: 57,
-    mapY: 67,
+    mapX: 56,
+    mapY: 70,
     activities: ['Era 2 • 2nd Job (Lv.30+) Undead Crypts', 'Skeletons (Lv.32–35) & Bone Archers (Lv.38)', 'West Passage to Ashen Ruins (Lv.41–50)']
   },
   {
@@ -203,8 +203,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 2,
     kind: 'combat',
     accentColor: '#a3e635',
-    mapX: 71,
-    mapY: 63,
+    mapX: 72,
+    mapY: 65,
     activities: ['Era 2 • Goblin Cutthroats (Lv.22) & Scouts (Lv.28)', 'Raider Campfire Hearth', 'West Descent to Sunken Catacombs (Lv.31–40)']
   },
 
@@ -218,7 +218,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 3,
     kind: 'combat',
     accentColor: '#c084fc',
-    mapX: 37,
+    mapX: 36,
     mapY: 84,
     activities: ['Era 3 • Dread Knights (Lv.52) & Iron Golems (Lv.58)', 'Ashen Warband & Citadel Gear Sets', 'East Gate to Sunscorched Dunes (Lv.61–70)']
   },
@@ -231,8 +231,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 4,
     kind: 'combat',
     accentColor: '#f59e0b',
-    mapX: 75,
-    mapY: 79,
+    mapX: 72,
+    mapY: 76,
     activities: ['Era 4 • Scorpions (Lv.62), Raiders (Lv.66) & Djinns (Lv.70)', 'Oasis Koi & Nomad Sage Zahra', 'East Pass to Mirage Canyon (Lv.71–80)']
   },
   {

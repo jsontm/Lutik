@@ -11056,8 +11056,96 @@ button {
   height: 100%;
   display: block;
   pointer-events: none;
-  mix-blend-mode: multiply;
   z-index: 2;
+}
+
+.wm-trail-edge .wm-trail-halo {
+  stroke: rgba(245, 234, 206, 0.52);
+  stroke-width: 5;
+  transition: stroke 0.16s ease, stroke-width 0.16s ease;
+}
+
+.wm-trail-edge.is-undiscovered .wm-trail-halo {
+  stroke: rgba(242, 230, 198, 0.36);
+  stroke-width: 3.8;
+}
+
+.wm-trail-edge.is-land.is-discovered .wm-trail-line {
+  stroke: rgba(58, 33, 12, 0.84);
+  stroke-width: 2.2;
+  stroke-dasharray: 6.5 5.5;
+  transition: stroke 0.16s ease, stroke-width 0.16s ease;
+}
+
+.wm-trail-edge.is-land.is-undiscovered .wm-trail-line {
+  stroke: rgba(68, 43, 21, 0.56);
+  stroke-width: 1.75;
+  stroke-dasharray: 2.6 6.2;
+  transition: stroke 0.16s ease, stroke-width 0.16s ease;
+}
+
+.wm-trail-edge.is-sea .wm-trail-halo {
+  stroke: rgba(214, 232, 238, 0.42);
+  stroke-width: 4.4;
+}
+
+.wm-trail-edge.is-sea .wm-trail-line {
+  stroke: rgba(31, 61, 86, 0.78);
+  stroke-width: 2.1;
+  stroke-dasharray: 4.5 6.5;
+  transition: stroke 0.16s ease, stroke-width 0.16s ease;
+}
+
+.wm-trail-edge .wm-trail-dot {
+  fill: rgba(66, 38, 15, 0.88);
+  stroke: rgba(245, 234, 206, 0.82);
+  stroke-width: 1.1;
+  transition: fill 0.16s ease, stroke 0.16s ease, transform 0.16s ease;
+}
+
+.wm-trail-edge.is-undiscovered .wm-trail-dot {
+  fill: rgba(74, 48, 25, 0.64);
+  stroke: rgba(242, 230, 198, 0.65);
+  stroke-width: 0.9;
+}
+
+.wm-trail-edge.is-sea .wm-trail-dot {
+  fill: rgba(31, 65, 92, 0.86);
+  stroke: rgba(226, 240, 246, 0.78);
+}
+
+.wm-trail-edge.is-highlighted .wm-trail-halo {
+  stroke: rgba(254, 240, 138, 0.78);
+  stroke-width: 6.8;
+}
+
+.wm-trail-edge.is-highlighted .wm-trail-line {
+  stroke: #9a3412;
+  stroke-width: 2.8;
+}
+
+.wm-trail-edge.is-sea.is-highlighted .wm-trail-line {
+  stroke: #0369a1;
+  stroke-width: 2.8;
+}
+
+.wm-trail-edge.is-highlighted .wm-trail-dot {
+  fill: #d97706;
+  stroke: #fef9c3;
+  stroke-width: 1.35;
+}
+
+.wm-trail-edge.is-sea.is-highlighted .wm-trail-dot {
+  fill: #0284c7;
+  stroke: #e0f2fe;
+}
+
+.worldmap-canvas.is-zoomed {
+  cursor: grab;
+}
+
+.worldmap-canvas.is-zoomed.is-dragging-pan {
+  cursor: grabbing;
 }
 
 .worldmap-node {
