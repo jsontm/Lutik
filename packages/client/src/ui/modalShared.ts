@@ -1122,6 +1122,7 @@ export const modalUiState = {
   gearSetsFilter: 'all' as 'all' | 'combat' | 'skilling' | 'monsters' | 'boss_pq' | 'crafting',
   selectedBestiaryId: null as string | null,
   selectedWorldMapZoneId: null as string | null,
+  selectedWorldMapRegionId: null as string | null,
   pendingFocusWorldMapTooltip: false,
   worldMapLayer: null as 'continent' | 'region' | 'zone' | null,
   worldMapRegionId: null as string | null,
@@ -1668,6 +1669,7 @@ export function focusWorldMapZone(zoneId: string): void {
     modalUiState.worldMapRegionId = reg.id;
     modalUiState.worldMapZoneViewId = normalized;
     modalUiState.selectedWorldMapZoneId = normalized;
+    modalUiState.selectedWorldMapRegionId = null;
     modalUiState.pendingFocusWorldMapTooltip = true;
     modalUiState.worldMapSubAreaHighlight = null;
     modalUiState.worldMapSearchOpen = false;
@@ -1676,6 +1678,7 @@ export function focusWorldMapZone(zoneId: string): void {
 
 export function locateFriendOnWorldMap(friendName: string, zoneId?: string | null): void {
   modalUiState.locatedFriendName = friendName;
+  modalUiState.selectedWorldMapRegionId = null;
   modalUiState.worldMapSearchOpen = false;
   modalUiState.worldMapSubAreaHighlight = null;
   modalUiState.worldMapZoom = 1;
@@ -1705,6 +1708,7 @@ export function resetWorldMapViewOnClose(): void {
   modalUiState.worldMapLayer = null;
   modalUiState.worldMapRegionId = null;
   modalUiState.worldMapZoneViewId = null;
+  modalUiState.selectedWorldMapRegionId = null;
   modalUiState.locatedFriendName = null;
   modalUiState.worldMapSearchOpen = false;
   modalUiState.worldMapSearchQuery = '';

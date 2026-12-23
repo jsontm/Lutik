@@ -2,6 +2,8 @@ import {
   WORLD_MAP_EDGES,
   WORLD_MAP_REGION_EDGES,
   WORLD_MAP_REGION_MAP,
+  WORLD_MAP_REGION_POLYGONS,
+  WORLD_MAP_REGIONS,
   WORLD_MAP_ZONE_MAP,
   type WorldMapRegionDef,
   type ZoneMapData,
@@ -102,12 +104,13 @@ function buildDottedCurveSvg(opts: {
 
 /**
  * Layer 1 — Continent Atlas backdrop:
- * Hand-painted antique parchment continent map + clean dotted regional highway trails
- * connecting only the 7 major Regions so every painted monster & structure breathes freely.
+ * Hand-painted antique parchment continent map + seamless touching 7-Region territory borders
+ * (interactive hover & tap highlight) + clean dotted regional highway trails.
  */
 export function renderContinentMapBackdrop(
   discovered: Set<string>,
-  focusRegionId: string | null = null
+  focusRegionId: string | null = null,
+  selectedRegionId: string | null = null
 ): string {
   const bendHints: Record<string, number> = {
     'heartland_valleys:frostpeak_reaches': -34,
@@ -123,6 +126,31 @@ export function renderContinentMapBackdrop(
     const reg = WORLD_MAP_REGION_MAP[regionId];
     return Boolean(reg && reg.zoneIds.some((zid) => discovered.has(zid)));
   };
+
+  // Paint selected region polygon last so its highlighted frontier draws cleanly on top of neighbors
+  const orderedRegions = [...WORLD_MAP_REGIONS].sort((a, b) => {
+    if (a.id === selectedRegionId) return 1;
+    if (b.id === selectedRegionId) return -1;
+    return 0;
+  });
+
+  const regionPolysSvg = orderedRegions
+    .map((reg) => {
+      const pts = WORLD_MAP_REGION_POLYGONS[reg.id];
+      if (!pts || pts.length < 3) return '';
+      const pointsAttr = pts.map(([x, y]) => `${x},${y}`).join(' ');
+      const isSelected = selectedRegionId === reg.id;
+      const isDisc = regionHasDiscovered(reg.id);
+      const cls = [
+        'wm-region-poly',
+        isSelected ? 'is-selected' : '',
+        isDisc ? 'is-discovered' : 'is-undiscovered'
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return `<polygon class="${cls}" data-region-poly="${reg.id}" points="${pointsAttr}" style="--region-accent:${reg.accentColor};" role="button" tabindex="-1" aria-label="${reg.name} Territory" />`;
+    })
+    .join('');
 
   const trailsSvg = WORLD_MAP_REGION_EDGES.map(([aId, bId]) => {
     const a = WORLD_MAP_REGION_MAP[aId];
@@ -146,6 +174,9 @@ export function renderContinentMapBackdrop(
   return `
     <img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" />
     <div class="worldmap-parchment-vignette" aria-hidden="true"></div>
+    <svg class="worldmap-regions-svg" viewBox="0 0 ${ATLAS_MAP_W} ${ATLAS_MAP_H}" preserveAspectRatio="none">
+      ${regionPolysSvg}
+    </svg>
     <svg class="worldmap-trails-svg" viewBox="0 0 ${ATLAS_MAP_W} ${ATLAS_MAP_H}" preserveAspectRatio="none" aria-hidden="true">
       ${trailsSvg}
     </svg>

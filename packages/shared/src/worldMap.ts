@@ -321,6 +321,8 @@ export const WORLD_MAP_REGION_MAP: Record<string, WorldMapRegionDef> = Object.fr
   WORLD_MAP_REGIONS.map((r) => [r.id, r])
 );
 
+export const WORLD_MAP_CONTINENT_NAME = 'Lutik';
+
 export const WORLD_MAP_REGION_EDGES: Array<[string, string]> = [
   ['heartland_valleys', 'frostpeak_reaches'],
   ['frostpeak_reaches', 'obsidian_caldera'],
@@ -330,6 +332,107 @@ export const WORLD_MAP_REGION_EDGES: Array<[string, string]> = [
   ['frontier_crypts', 'ashen_borderlands'],
   ['ashen_borderlands', 'sunscorched_desert']
 ];
+
+/**
+ * Seamless touching territory polygons for each Continent Region in native
+ * lutik-world-map.webp coordinates (1312×720, framed inside x:18..1294, y:18..702).
+ * Adjacent regions share exact frontier vertices so the whole continent is cleanly partitioned.
+ */
+export const WORLD_MAP_REGION_POLYGONS: Record<string, Array<[number, number]>> = {
+  frostpeak_reaches: [
+    [18, 18],
+    [750, 18],
+    [752, 112],
+    [696, 224],
+    [576, 198],
+    [488, 206],
+    [370, 208],
+    [195, 212],
+    [18, 240]
+  ],
+  obsidian_caldera: [
+    [750, 18],
+    [1294, 18],
+    [1294, 246],
+    [1105, 240],
+    [955, 248],
+    [825, 234],
+    [696, 224],
+    [752, 112]
+  ],
+  heartland_valleys: [
+    [18, 240],
+    [195, 212],
+    [370, 208],
+    [488, 206],
+    [576, 198],
+    [696, 224],
+    [825, 234],
+    [955, 248],
+    [1105, 240],
+    [1294, 246],
+    [1294, 464],
+    [1195, 466],
+    [1084, 472],
+    [976, 442],
+    [918, 408],
+    [848, 392],
+    [802, 424],
+    [748, 444],
+    [668, 456],
+    [582, 464],
+    [482, 476],
+    [406, 502],
+    [344, 466],
+    [275, 444],
+    [160, 436],
+    [18, 434]
+  ],
+  starlight_sea: [
+    [18, 434],
+    [160, 436],
+    [275, 444],
+    [344, 466],
+    [406, 502],
+    [398, 576],
+    [382, 702],
+    [18, 702]
+  ],
+  ashen_borderlands: [
+    [406, 502],
+    [482, 476],
+    [582, 464],
+    [668, 456],
+    [678, 534],
+    [748, 588],
+    [760, 702],
+    [382, 702],
+    [398, 576]
+  ],
+  frontier_crypts: [
+    [668, 456],
+    [748, 444],
+    [802, 424],
+    [848, 392],
+    [918, 408],
+    [976, 442],
+    [1084, 472],
+    [952, 524],
+    [845, 558],
+    [748, 588],
+    [678, 534]
+  ],
+  sunscorched_desert: [
+    [748, 588],
+    [845, 558],
+    [952, 524],
+    [1084, 472],
+    [1195, 466],
+    [1294, 464],
+    [1294, 702],
+    [760, 702]
+  ]
+};
 
 export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
   // North Alpine Reaches (Era 5, Lv.81–100) & Northeast Volcanic Caldera (Era 7, Lv.121–140)

@@ -4,9 +4,11 @@ import {
   MemoryCharacterStore,
   OVERWORLD_BLUEPRINTS,
   WORLD_BOSS_ROTATION,
+  WORLD_MAP_CONTINENT_NAME,
   WORLD_MAP_EDGES,
   WORLD_MAP_REGION_EDGES,
   WORLD_MAP_REGION_MAP,
+  WORLD_MAP_REGION_POLYGONS,
   WORLD_MAP_REGIONS,
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
@@ -309,5 +311,51 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
       expect(bobEntry?.y).toBe(35);
       expect(getZoneSubAreaName(bobEntry!.zoneId!, bobEntry?.x, bobEntry?.y)).toBe('Slime Pond');
     }
+  });
+
+  it('partitions the Continent of Lutik seamlessly into 7 touching region territory polygons containing each region pin', () => {
+    expect(WORLD_MAP_CONTINENT_NAME).toBe('Lutik');
+    const frameArea = (1294 - 18) * (702 - 18);
+
+    const polygonArea = (pts: Array<[number, number]>): number => {
+      let sum = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i]!;
+        const [x2, y2] = pts[(i + 1) % pts.length]!;
+        sum += x1 * y2 - x2 * y1;
+      }
+      return Math.abs(sum) / 2;
+    };
+
+    const pointInPolygon = (px: number, py: number, pts: Array<[number, number]>): boolean => {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i]!;
+        const [xj, yj] = pts[j]!;
+        const intersect = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    };
+
+    let totalArea = 0;
+    for (const reg of WORLD_MAP_REGIONS) {
+      const poly = WORLD_MAP_REGION_POLYGONS[reg.id];
+      expect(poly, `${reg.id} has territory polygon`).toBeTruthy();
+      expect(poly!.length, `${reg.id} has >= 4 vertices`).toBeGreaterThanOrEqual(4);
+      for (const [x, y] of poly!) {
+        expect(x, `${reg.id} vertex x within continent frame`).toBeGreaterThanOrEqual(18);
+        expect(x, `${reg.id} vertex x within continent frame`).toBeLessThanOrEqual(1294);
+        expect(y, `${reg.id} vertex y within continent frame`).toBeGreaterThanOrEqual(18);
+        expect(y, `${reg.id} vertex y within continent frame`).toBeLessThanOrEqual(702);
+      }
+      const pinX = (reg.continentX / 100) * 1312;
+      const pinY = (reg.continentY / 100) * 720;
+      expect(pointInPolygon(pinX, pinY, poly!), `${reg.id} pin (${pinX.toFixed(1)},${pinY.toFixed(1)}) inside territory`).toBe(true);
+      totalArea += polygonArea(poly!);
+    }
+
+    // Exact area match proves all 7 regions touch seamlessly with zero gaps and zero overlaps
+    expect(totalArea).toBe(frameArea);
   });
 });

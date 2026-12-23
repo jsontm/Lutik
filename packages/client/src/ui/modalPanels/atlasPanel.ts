@@ -149,13 +149,13 @@ import {
   getSubAreasForZone,
   getZoneSubAreaName,
   OVERWORLD_BLUEPRINTS,
+  WORLD_MAP_CONTINENT_NAME,
   WORLD_MAP_EDGES,
   WORLD_MAP_REGION_MAP,
   WORLD_MAP_REGIONS,
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
   ZONE_DIARIES,
-  ZONE_SUB_AREAS,
   computeMarketSalePayout,
   type BasicAttackDef,
   type ChatMessage,
@@ -238,7 +238,6 @@ import {
   getItemClassBadgeMeta,
   getItemScrollBadge,
   getMiniEventPixelIcon,
-  locateFriendOnWorldMap,
   modalUiState,
   mountAnchoredTooltip,
   mountEquipTooltip,
@@ -1744,12 +1743,6 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   const activeZoneDef = WORLD_MAP_ZONE_MAP[activeZoneId] ?? WORLD_MAP_ZONE_MAP.valenhold;
   const activeLayer = modalUiState.worldMapLayer;
 
-  // Preserve search input focus/caret if server updates trigger a re-render while typing
-  const activeEl = document.activeElement as HTMLInputElement | null;
-  const wasSearchFocused = Boolean(activeEl && activeEl.id === 'wm-search-input');
-  const searchSelStart = wasSearchFocused ? activeEl?.selectionStart ?? null : null;
-  const searchSelEnd = wasSearchFocused ? activeEl?.selectionEnd ?? null : null;
-
   // Resolve overworld door coordinates for any Valenhold interior
   const resolveValenholdDoorCoords = (interiorZoneId: string): { x: number; y: number } => {
     const valMap = OVERWORLD_BLUEPRINTS.valenhold?.map;
@@ -1916,6 +1909,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   ): void => {
     dismissEquipTooltip('world_map');
     modalUiState.worldMapLayer = layer;
+    modalUiState.selectedWorldMapRegionId = null;
     if (opts.regionId && WORLD_MAP_REGION_MAP[opts.regionId]) {
       modalUiState.worldMapRegionId = opts.regionId;
     }
@@ -2118,118 +2112,28 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     }
   }
 
-  // ── Atlas Finder (Search Popover for Friends, Zones, Sub-Areas, Regions) ──
-  let searchPopoverHtml = '';
-  if (modalUiState.worldMapSearchOpen) {
-    const q = modalUiState.worldMapSearchQuery.trim().toLowerCase();
-    const rows: string[] = [];
-
-    // 1. Friends (online first)
-    const matchingFriends = friends.filter((f) => (!q ? f.online : f.name.toLowerCase().includes(q)));
-    for (const f of matchingFriends.slice(0, 6)) {
-      const fCoords = resolveFriendTileCoords(f);
-      const normZ = f.zoneId?.startsWith('valenhold_') ? 'valenhold' : f.zoneId ?? '';
-      const sa = f.online && normZ && fCoords ? getZoneSubAreaName(normZ, fCoords.x, fCoords.y) : null;
-      const locLabel = f.online
-        ? `${f.zoneName ?? 'Valenhold'}${sa ? ` — ${sa}` : ''}`
-        : 'Offline';
-      rows.push(`
-        <button type="button" class="wm-search-row${f.online ? ' is-friend-online' : ' is-friend-offline'}" data-wm-find-friend="${esc(f.name)}" data-wm-find-zone="${esc(f.zoneId ?? '')}" ${f.online ? '' : 'disabled'}>
-          <span class="wm-search-badge is-friend">${f.online ? 'FRIEND' : 'OFFLINE'}</span>
-          <span class="wm-search-title">${esc(f.name)}</span>
-          <span class="wm-search-meta">${esc(locLabel)}</span>
-        </button>`);
-    }
-
-    if (q) {
-      // 2. Named Sub-Areas (e.g. "Slime Pond", "Royal Bank", "Tuskroot Orchard")
-      const matchingSubAreas = ZONE_SUB_AREAS.filter(
-        (sa) => sa.name.toLowerCase().includes(q) || (sa.tag && sa.tag.toLowerCase().includes(q))
-      ).slice(0, 6);
-      for (const sa of matchingSubAreas) {
-        const z = WORLD_MAP_ZONE_MAP[sa.zoneId];
-        rows.push(`
-          <button type="button" class="wm-search-row" data-wm-find-subarea="${sa.id}">
-            <span class="wm-search-badge is-landmark">AREA</span>
-            <span class="wm-search-title">${esc(sa.name)}</span>
-            <span class="wm-search-meta">${esc(z?.name ?? sa.zoneId)}${sa.tag ? ` • ${esc(sa.tag)}` : ''}</span>
-          </button>`);
-      }
-
-      // 3. Zones
-      const matchingZones = WORLD_MAP_ZONES.filter(
-        (z) =>
-          z.name.toLowerCase().includes(q) ||
-          z.shortName.toLowerCase().includes(q) ||
-          z.subtitle.toLowerCase().includes(q)
-      ).slice(0, 6);
-      for (const z of matchingZones) {
-        const reg = WORLD_MAP_REGION_MAP[z.regionId];
-        rows.push(`
-          <button type="button" class="wm-search-row" data-wm-find-zone-id="${z.id}">
-            <span class="wm-search-badge is-zone">ZONE</span>
-            <span class="wm-search-title">${esc(z.name)}</span>
-            <span class="wm-search-meta">${esc(reg?.shortName ?? '')} • ${esc(z.levelLabel)}</span>
-          </button>`);
-      }
-
-      // 4. Regions
-      const matchingRegions = WORLD_MAP_REGIONS.filter(
-        (r) => r.name.toLowerCase().includes(q) || r.subtitle.toLowerCase().includes(q)
-      ).slice(0, 4);
-      for (const r of matchingRegions) {
-        rows.push(`
-          <button type="button" class="wm-search-row" data-wm-find-region-id="${r.id}">
-            <span class="wm-search-badge is-region">REGION</span>
-            <span class="wm-search-title">${esc(r.name)}</span>
-            <span class="wm-search-meta">${esc(r.levelLabel)} • ${r.zoneIds.length} ${r.zoneIds.length === 1 ? 'Zone' : 'Zones'}</span>
-          </button>`);
-      }
-    } else {
-      // Quick suggestions when query is empty: current zone's landmarks
-      const localAreas = getSubAreasForZone(activeZoneId).slice(0, 5);
-      for (const sa of localAreas) {
-        rows.push(`
-          <button type="button" class="wm-search-row" data-wm-find-subarea="${sa.id}">
-            <span class="wm-search-badge is-landmark">AREA</span>
-            <span class="wm-search-title">${esc(sa.name)}</span>
-            <span class="wm-search-meta">${esc(activeZoneDef.shortName)}${sa.tag ? ` • ${esc(sa.tag)}` : ''}</span>
-          </button>`);
-      }
-    }
-
-    searchPopoverHtml = `
-      <div class="wm-search-popover">
-        <div class="wm-search-input-row">
-          <input id="wm-search-input" class="wm-search-input" type="search" placeholder="Find friend, zone, or landmark (e.g. Slime Pond)..." value="${esc(modalUiState.worldMapSearchQuery)}" autocomplete="off" />
-          <button type="button" class="btn-secondary btn-xs" id="btn-wm-search-close" aria-label="Close Finder">✕</button>
-        </div>
-        <div class="wm-search-results">
-          ${
-            rows.length > 0
-              ? rows.join('')
-              : `<div class="wm-search-empty">No matching friends, zones, or landmarks for "${esc(modalUiState.worldMapSearchQuery)}".</div>`
-          }
-        </div>
-      </div>`;
-  }
-
   // ── Layer Canvas Content ──
   const activeZoom = Math.max(1, Math.min(2.5, modalUiState.worldMapZoom || 1));
   const isZoomed = activeZoom > 1.03;
   let canvasInnerHtml = '';
   let stageZonePlaqueHtml = '';
-  let layerAriaLabel = 'Realm of Lutik World Map';
+  let layerAriaLabel = `Continent of ${WORLD_MAP_CONTINENT_NAME} World Map`;
   let zoneCanvasLayout: ReturnType<typeof computeParchmentZoneLayout> | null = null;
   let zoneBlueprintToDraw: (typeof OVERWORLD_BLUEPRINTS)[string] | null = null;
 
+  const selectedContinentRegion =
+    activeLayer === 'continent' && modalUiState.selectedWorldMapRegionId
+      ? WORLD_MAP_REGION_MAP[modalUiState.selectedWorldMapRegionId] ?? null
+      : null;
+
   if (activeLayer === 'continent') {
-    layerAriaLabel = 'Realm of Lutik Continent Atlas — 7 Regions';
-    const focusRegId = currentRegion.id;
-    const backdropHtml = renderContinentMapBackdrop(discovered, focusRegId);
+    layerAriaLabel = `Continent of ${WORLD_MAP_CONTINENT_NAME} — 7 Regions`;
+    const focusRegId = selectedContinentRegion?.id ?? currentRegion.id;
+    const backdropHtml = renderContinentMapBackdrop(discovered, focusRegId, selectedContinentRegion?.id ?? null);
     const regionNodesHtml = WORLD_MAP_REGIONS.map((reg) => {
       const regZones = reg.zoneIds.map((id) => WORLD_MAP_ZONE_MAP[id]).filter(Boolean);
       const isCurrentReg = currentRegion.id === reg.id;
+      const isSelectedReg = selectedContinentRegion?.id === reg.id;
       const discCount = reg.zoneIds.filter((id) => discovered.has(id)).length;
       const hasAnyDiscovered = discCount > 0;
       const partyCount = reg.zoneIds.reduce((sum, id) => sum + (partyByZone.get(id)?.length ?? 0), 0);
@@ -2267,15 +2171,15 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         .join('');
 
       const pinGlyphSvg = getWorldMapPinGlyphSvg(reg.id === 'heartland_valleys' ? 'town' : 'region', reg.id);
-      const subMeta = `${reg.levelLabel} • ${regZones.length} ${regZones.length === 1 ? 'Zone' : 'Zones'}`;
+      const subMeta = `${reg.levelLabel} • ${regZones.length} ${regZones.length === 1 ? 'Map' : 'Maps'}`;
 
       return `
         <button
           type="button"
-          class="worldmap-node wm-region-node${isCurrentReg ? ' is-current' : ''}${hasMainStory ? ' is-main-story' : ''}${hasWb ? ' is-wb-zone' : ''}${hasLocatedFriend ? ' is-friend-located' : ''}${!hasAnyDiscovered ? ' is-undiscovered' : ''}"
+          class="worldmap-node wm-region-node${isCurrentReg ? ' is-current' : ''}${isSelectedReg ? ' is-selected' : ''}${hasMainStory ? ' is-main-story' : ''}${hasWb ? ' is-wb-zone' : ''}${hasLocatedFriend ? ' is-friend-located' : ''}${!hasAnyDiscovered ? ' is-undiscovered' : ''}"
           data-map-region="${reg.id}"
           style="left:${reg.continentX}%; top:${reg.continentY}%; --zone-accent:${reg.accentColor};"
-          title="${esc(reg.name)} — ${esc(reg.subtitle)} (Tap to explore region)"
+          title="${esc(reg.name)} — ${esc(reg.subtitle)} (${isSelectedReg ? 'Click again to enter region' : 'Click to highlight territory'})"
         >
           ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
           <span class="worldmap-pin-medallion">${pinGlyphSvg}</span>
@@ -2285,6 +2189,29 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
           </span>
         </button>`;
     }).join('');
+
+    if (selectedContinentRegion) {
+      const selMapCount = selectedContinentRegion.zoneIds.length;
+      const selMeta = compactPhone
+        ? `${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`
+        : `${selectedContinentRegion.eraLabel} • ${selectedContinentRegion.levelLabel} • ${selMapCount} ${selMapCount === 1 ? 'Map' : 'Maps'}`;
+      stageZonePlaqueHtml = `
+        <div class="wm-region-plaque" style="--region-accent:${selectedContinentRegion.accentColor};">
+          <div class="wm-region-plaque-info">
+            <span class="wm-region-plaque-swatch" aria-hidden="true"></span>
+            <div class="wm-region-plaque-text">
+              <span class="wm-region-plaque-title">${esc(selectedContinentRegion.name)}</span>
+              <span class="wm-region-plaque-meta">${esc(selMeta)}</span>
+            </div>
+          </div>
+          <div class="wm-region-plaque-actions">
+            <button type="button" class="wm-region-enter-btn" id="btn-wm-enter-region" data-enter-region="${selectedContinentRegion.id}">
+              Explore ▸
+            </button>
+            <button type="button" class="wm-region-close-btn" id="btn-wm-deselect-region" aria-label="Clear region highlight" title="Clear highlight">✕</button>
+          </div>
+        </div>`;
+    }
 
     canvasInnerHtml = `${backdropHtml}${regionNodesHtml}`;
   } else if (activeLayer === 'region') {
@@ -2521,19 +2448,39 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     `;
   }
 
-  // ── Top Bar: Clean 3-Layer Breadcrumb (ONLY active layer pill lit gold!) + Compact Controls ──
+  // ── Top Bar: Progressive Drill-Down Breadcrumb (Continent ▸ Region ▸ Map) + Clean Controls ──
   const activeWpZone = ctx.activeWaypointZoneId ? WORLD_MAP_ZONE_MAP[ctx.activeWaypointZoneId] : null;
+  const regionCrumbLabel = compactPhone ? activeRegion.shortName : activeRegion.name;
+  const breadcrumbParts: string[] = [
+    `<button type="button" class="wm-crumb-btn${activeLayer === 'continent' ? ' is-active' : ' is-parent'}" data-wm-crumb="continent" title="${activeLayer === 'continent' ? `Continent of ${WORLD_MAP_CONTINENT_NAME}` : `Zoom out to ${WORLD_MAP_CONTINENT_NAME}`}">${esc(WORLD_MAP_CONTINENT_NAME)}</button>`
+  ];
+  if (activeLayer === 'region' || activeLayer === 'zone') {
+    breadcrumbParts.push(`<span class="wm-crumb-sep" aria-hidden="true">▸</span>`);
+    breadcrumbParts.push(
+      `<button type="button" class="wm-crumb-btn${activeLayer === 'region' ? ' is-active' : ' is-parent'}" data-wm-crumb="region" title="${activeLayer === 'region' ? `${esc(activeRegion.name)} Regional Map` : `Zoom out to ${esc(activeRegion.name)}`}">${esc(regionCrumbLabel)}</button>`
+    );
+  }
+  if (activeLayer === 'zone') {
+    breadcrumbParts.push(`<span class="wm-crumb-sep" aria-hidden="true">▸</span>`);
+    breadcrumbParts.push(
+      `<button type="button" class="wm-crumb-btn is-active" data-wm-crumb="zone" title="${esc(activeZoneDef.name)} Live Map">${esc(activeZoneDef.shortName)}</button>`
+    );
+  }
   const breadcrumbHtml = `
-    <nav class="wm-breadcrumb" aria-label="Atlas View Level">
-      <button type="button" class="wm-crumb-btn${activeLayer === 'continent' ? ' is-active' : ''}" data-wm-crumb="continent" title="7-Region Continent Overview">World</button>
-      <span class="wm-crumb-sep" aria-hidden="true">▸</span>
-      <button type="button" class="wm-crumb-btn${activeLayer === 'region' ? ' is-active' : ''}" data-wm-crumb="region" title="${esc(activeRegion.name)} Regional Map">${esc(compactPhone ? activeRegion.shortName : activeRegion.name)}</button>
-      <span class="wm-crumb-sep" aria-hidden="true">▸</span>
-      <button type="button" class="wm-crumb-btn${activeLayer === 'zone' ? ' is-active' : ''}" data-wm-crumb="zone" title="${esc(activeZoneDef.name)} Live Zone Map">${esc(activeZoneDef.shortName)}</button>
+    <nav class="wm-breadcrumb" aria-label="Atlas Drill-Down">
+      ${breadcrumbParts.join('')}
     </nav>
   `;
 
-  // ── On-Map Antique Parchment Cartographer's Key (styled into the world map art!) ──
+  // Show Town Recall only when outside Valenhold Haven (no confusing disabled "Town ✓" button while already in town)
+  const showTownRecallBtn = !inInstance && effectiveMapZoneId !== 'valenhold';
+  const townRecallBtnHtml = showTownRecallBtn
+    ? `<button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${homeCdSec > 0 ? 'disabled' : ''} title="Teleport back to Valenhold Haven">
+         ${homeCdSec > 0 ? `Recall (${homeCdSec}s)` : compactPhone ? 'Recall Town' : `${pixelIconHtml('sparkle', 'px-icon-xs')} Recall Town`}
+       </button>`
+    : '';
+
+  // ── On-Map Antique Parchment Cartographer's Key (pinned overlay that stays fixed while panning/zooming) ──
   const keyCollapsed =
     modalUiState.worldMapLegendCollapsed !== null ? modalUiState.worldMapLegendCollapsed : compactPhone;
   const keyItemsHtml =
@@ -2584,20 +2531,15 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         ${breadcrumbHtml}
       </div>
       <div class="worldmap-top-right">
-        <button type="button" class="btn-secondary btn-xs wm-find-btn${modalUiState.worldMapSearchOpen ? ' is-active' : ''}" id="btn-wm-find" title="Find online friends, zones, or landmarks">
-          Find
-        </button>
-        <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
-          ${player.zoneId === 'valenhold' ? (compactPhone ? 'Town ✓' : 'In Valenhold ✓') : homeCdSec > 0 ? `Home (${homeCdSec}s)` : compactPhone ? 'Home' : `${pixelIconHtml('sparkle', 'px-icon-xs')} Home`}
-        </button>
+        ${townRecallBtnHtml}
         ${
           activeWpZone && !compactPhone
             ? `<button type="button" class="btn-secondary btn-xs wm-wp-clear-btn" id="btn-clear-waypoint" title="Clear active compass waypoint">✦ ${esc(activeWpZone.shortName)} ✕</button>`
             : ''
         }
         ${
-          returnScrolls && returnScrollQty > 0 && !compactPhone
-            ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>${pixelIconHtml('scroll', 'px-icon-xs')} ×${returnScrollQty}</button>`
+          showTownRecallBtn && returnScrolls && returnScrollQty > 0 && !compactPhone
+            ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" title="Use Town Return Scroll">${pixelIconHtml('scroll', 'px-icon-xs')} ×${returnScrollQty}</button>`
             : ''
         }
         <div class="worldmap-zoom-bar" role="group" aria-label="World Map Zoom">
@@ -2609,7 +2551,6 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     </div>
 
     ${locatedBannerHtml}
-    ${searchPopoverHtml}
 
     <div class="worldmap-viewport-stage${isZoomed ? ' is-zoomed' : ''}" id="wm-scroll-wrap">
       <div class="worldmap-canvas wm-layer-${activeLayer}${isZoomed ? ' is-zoomed' : ''}" id="wm-canvas" role="region" aria-label="${esc(layerAriaLabel)}">
@@ -2650,17 +2591,6 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   }
 
   bindEquipTooltipScrollDismiss(container, 'world_map');
-
-  // Restore search input focus if re-rendered while typing
-  if (wasSearchFocused) {
-    const nextSearchEl = container.querySelector<HTMLInputElement>('#wm-search-input');
-    if (nextSearchEl) {
-      nextSearchEl.focus();
-      if (searchSelStart !== null && searchSelEnd !== null) {
-        nextSearchEl.setSelectionRange(searchSelStart, searchSelEnd);
-      }
-    }
-  }
 
   // ── Silky-Smooth 60fps GPU 2D Map Camera (translate3d + scale, drag + momentum, wheel & touch pinch) ──
   const stageEl = container.querySelector<HTMLElement>('#wm-scroll-wrap');
@@ -2842,7 +2772,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
 
     stageEl.addEventListener('pointerdown', (e) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('.wm-parchment-key, .wm-zone-plaque')) return;
+      if (target?.closest('.wm-parchment-key, .wm-zone-plaque, .wm-region-plaque')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
       stopMomentum();
@@ -2986,7 +2916,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       'wheel',
       (e) => {
         const target = e.target as HTMLElement | null;
-        if (target?.closest('.wm-parchment-key, .wm-zone-plaque')) return;
+        if (target?.closest('.wm-parchment-key, .wm-zone-plaque, .wm-region-plaque')) return;
         e.preventDefault();
         const rect = stageEl.getBoundingClientRect();
         const vx = e.clientX - rect.left;
@@ -3000,7 +2930,11 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     // Double-click empty parchment to smoothly zoom in/out toward that point
     stageEl.addEventListener('dblclick', (e) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('.worldmap-node, .worldmap-border-exit, .wm-zone-portal-btn, .wm-parchment-key, .wm-zone-plaque')) {
+      if (
+        target?.closest(
+          '.worldmap-node, .wm-region-poly, .wm-border-exit, .wm-zone-portal-pin, .wm-parchment-key, .wm-zone-plaque, .wm-region-plaque'
+        )
+      ) {
         return;
       }
       const rect = stageEl.getBoundingClientRect();
@@ -3021,7 +2955,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     renderWorldMap(container, ctx);
   });
 
-  // Breadcrumb navigation
+  // Progressive drill-down / drill-up breadcrumb navigation
   container.querySelectorAll<HTMLButtonElement>('[data-wm-crumb]').forEach((btn) => {
     btn.addEventListener('click', () => {
       stopMomentum();
@@ -3042,66 +2976,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     btn.addEventListener('click', () => applyZoomPreset(Number(btn.dataset.wmZoom) || 1));
   });
 
-  // Finder toggle & search results
-  container.querySelector<HTMLButtonElement>('#btn-wm-find')?.addEventListener('click', () => {
-    dismissEquipTooltip('world_map');
-    modalUiState.worldMapSearchOpen = !modalUiState.worldMapSearchOpen;
-    renderWorldMap(container, ctx);
-    if (modalUiState.worldMapSearchOpen) {
-      container.querySelector<HTMLInputElement>('#wm-search-input')?.focus();
-    }
-  });
-  container.querySelector<HTMLButtonElement>('#btn-wm-search-close')?.addEventListener('click', () => {
-    modalUiState.worldMapSearchOpen = false;
-    renderWorldMap(container, ctx);
-  });
-  const searchInputEl = container.querySelector<HTMLInputElement>('#wm-search-input');
-  searchInputEl?.addEventListener('input', () => {
-    modalUiState.worldMapSearchQuery = searchInputEl.value;
-    renderWorldMap(container, ctx);
-    const next = container.querySelector<HTMLInputElement>('#wm-search-input');
-    if (next) {
-      next.focus();
-      next.setSelectionRange(next.value.length, next.value.length);
-    }
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-wm-find-friend]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const fname = btn.dataset.wmFindFriend;
-      const fzone = btn.dataset.wmFindZone || null;
-      if (!fname) return;
-      locateFriendOnWorldMap(fname, fzone);
-      renderWorldMap(container, ctx);
-    });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-wm-find-subarea]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const saId = btn.dataset.wmFindSubarea;
-      const sa = ZONE_SUB_AREAS.find((s) => s.id === saId);
-      if (!sa) return;
-      modalUiState.worldMapSearchOpen = false;
-      navigateAtlas('zone', { zoneId: sa.zoneId, subArea: { zoneId: sa.zoneId, x: sa.x, y: sa.y, name: sa.name } });
-    });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-wm-find-zone-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const zid = btn.dataset.wmFindZoneId;
-      if (!zid || !WORLD_MAP_ZONE_MAP[zid]) return;
-      modalUiState.worldMapSearchOpen = false;
-      navigateAtlas('zone', { zoneId: zid, subArea: null });
-    });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-wm-find-region-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const rid = btn.dataset.wmFindRegionId;
-      if (!rid || !WORLD_MAP_REGION_MAP[rid]) return;
-      modalUiState.worldMapSearchOpen = false;
-      const reg = WORLD_MAP_REGION_MAP[rid];
-      navigateAtlas('region', { regionId: rid, zoneId: reg.zoneIds[0] });
-    });
-  });
-
-  // Located Friend banner actions
+  // Located Friend banner actions (still accessible from Friends panel "Locate")
   container.querySelector<HTMLButtonElement>('#btn-located-clear')?.addEventListener('click', () => {
     modalUiState.locatedFriendName = null;
     renderWorldMap(container, ctx);
@@ -3118,22 +2993,86 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     }
   });
 
-  // Layer 1 Region drilldown clicks
-  container.querySelectorAll<HTMLButtonElement>('[data-map-region]').forEach((btn) => {
-    const regId = btn.dataset.mapRegion ?? 'heartland_valleys';
-    btn.addEventListener('mouseenter', () => updateTrailHighlights(regId));
-    btn.addEventListener('mouseleave', () => updateTrailHighlights(currentRegion.id));
-    btn.addEventListener('click', () => {
-      if (dragPanMoved) {
-        dragPanMoved = false;
-        return;
-      }
+  // Layer 1 Continent territory border hover + 1st-click highlight + 2nd-click/double-click drill-down
+  if (activeLayer === 'continent') {
+    const enterRegionLayer = (regId: string) => {
       const reg = WORLD_MAP_REGION_MAP[regId];
       if (!reg) return;
       const defaultZone = reg.zoneIds.includes(effectiveMapZoneId) ? effectiveMapZoneId : reg.zoneIds[0];
       navigateAtlas('region', { regionId: regId, zoneId: defaultZone });
+    };
+
+    const setHoveredRegion = (regId: string | null) => {
+      const regionsSvg = container.querySelector<SVGSVGElement>('.worldmap-regions-svg');
+      container.querySelectorAll<SVGPolygonElement>('[data-region-poly]').forEach((poly) => {
+        const isHov = Boolean(regId && poly.dataset.regionPoly === regId);
+        poly.classList.toggle('is-hovered', isHov);
+        if (isHov && regionsSvg) {
+          regionsSvg.appendChild(poly);
+        }
+      });
+      if (selectedContinentRegion && regionsSvg) {
+        const selPoly = regionsSvg.querySelector<SVGPolygonElement>(
+          `[data-region-poly="${selectedContinentRegion.id}"]`
+        );
+        if (selPoly && regId !== selectedContinentRegion.id) {
+          regionsSvg.appendChild(selPoly);
+        }
+      }
+      container.querySelectorAll<HTMLButtonElement>('[data-map-region]').forEach((node) => {
+        node.classList.toggle('is-poly-hovered', Boolean(regId && node.dataset.mapRegion === regId));
+      });
+      updateTrailHighlights(regId ?? selectedContinentRegion?.id ?? currentRegion.id);
+    };
+
+    const handleContinentRegionClick = (regId: string) => {
+      if (dragPanMoved) {
+        dragPanMoved = false;
+        return;
+      }
+      if (!WORLD_MAP_REGION_MAP[regId]) return;
+      if (modalUiState.selectedWorldMapRegionId === regId) {
+        enterRegionLayer(regId);
+        return;
+      }
+      modalUiState.selectedWorldMapRegionId = regId;
+      renderWorldMap(container, ctx);
+    };
+
+    container.querySelectorAll<SVGPolygonElement>('[data-region-poly]').forEach((poly) => {
+      const regId = poly.dataset.regionPoly ?? 'heartland_valleys';
+      poly.addEventListener('mouseenter', () => setHoveredRegion(regId));
+      poly.addEventListener('mouseleave', () => setHoveredRegion(null));
+      poly.addEventListener('click', () => handleContinentRegionClick(regId));
+      poly.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        enterRegionLayer(regId);
+      });
     });
-  });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-map-region]').forEach((btn) => {
+      const regId = btn.dataset.mapRegion ?? 'heartland_valleys';
+      btn.addEventListener('mouseenter', () => setHoveredRegion(regId));
+      btn.addEventListener('mouseleave', () => setHoveredRegion(null));
+      btn.addEventListener('click', () => handleContinentRegionClick(regId));
+      btn.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        enterRegionLayer(regId);
+      });
+    });
+
+    container.querySelector<HTMLButtonElement>('#btn-wm-enter-region')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetRegId = (e.currentTarget as HTMLButtonElement).dataset.enterRegion;
+      if (targetRegId) enterRegionLayer(targetRegId);
+    });
+
+    container.querySelector<HTMLButtonElement>('#btn-wm-deselect-region')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      modalUiState.selectedWorldMapRegionId = null;
+      renderWorldMap(container, ctx);
+    });
+  }
 
   // Layer 2 Zone pin interactions + double-click to drill straight into Layer 3
   container.querySelectorAll<HTMLButtonElement>('[data-map-zone]').forEach((btn) => {
