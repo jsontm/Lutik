@@ -16,16 +16,16 @@ export const ATLAS_NATIVE_ASPECT = ATLAS_NATIVE_W / ATLAS_NATIVE_H;
 /** Resting minimum zoom (full map fitted inside the fullscreen viewport). */
 export const MIN_REST_SCALE = 1;
 /** Elastic pinch-out floor (feels responsive like iOS Photos before triggering zoom-out or springing back). */
-export const MIN_ELASTIC_SCALE = 0.72;
+export const MIN_ELASTIC_SCALE = 0.65;
 /** Deepest inspection zoom on Layer 3 (Live Zone Map). */
-export const MAX_ZONE_SCALE = 2.8;
+export const MAX_ZONE_SCALE = 3.6;
 
 /** Continuous pinch / wheel threshold to dynamically drill from World (Continent) -> Territory (Region). */
-export const ENTER_REGION_SCALE = 1.72;
+export const ENTER_REGION_SCALE = 3.0;
 /** Continuous pinch / wheel threshold to dynamically drill from Territory (Region) -> Live Zone Map. */
-export const ENTER_ZONE_SCALE = 1.78;
+export const ENTER_ZONE_SCALE = 3.15;
 /** Continuous pinch / wheel threshold to dynamically zoom back out to the parent layer. */
-export const EXIT_LAYER_SCALE = 0.89;
+export const EXIT_LAYER_SCALE = 0.78;
 
 /** Clicking the − button when at or near fit scale steps cleanly out to the parent layer. */
 export const BUTTON_EXIT_THRESHOLD = 1.12;
@@ -33,14 +33,14 @@ export const BUTTON_EXIT_THRESHOLD = 1.12;
 export const BUTTON_ZOOM_STEP = 1.42;
 
 /** Hysteresis landing scales for continuous gestures so boundary oscillation cannot occur. */
-export const REGION_LANDING_SCALE_FROM_WORLD = 1.06;
-export const ZONE_LANDING_SCALE_FROM_REGION = 1.05;
-export const REGION_LANDING_SCALE_FROM_ZONE = 1.34;
-export const WORLD_LANDING_SCALE_FROM_REGION = 1.3;
+export const REGION_LANDING_SCALE_FROM_WORLD = 1.08;
+export const ZONE_LANDING_SCALE_FROM_REGION = 1.06;
+export const REGION_LANDING_SCALE_FROM_ZONE = 1.65;
+export const WORLD_LANDING_SCALE_FROM_REGION = 1.6;
 
 /** Short upper caps during transition cooldown so rapid pinches stay controlled. */
-export const MAX_CONTINENT_PRE_SWAP_SCALE = 1.98;
-export const MAX_REGION_PRE_SWAP_SCALE = 2.05;
+export const MAX_CONTINENT_PRE_SWAP_SCALE = 3.35;
+export const MAX_REGION_PRE_SWAP_SCALE = 3.5;
 
 export interface FittedCanvasSize {
   baseW: number;
