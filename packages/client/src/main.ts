@@ -26,6 +26,7 @@ import {
   getQuestProgress,
   getQuickConsumableSlots,
   getStageProgressCounts,
+  getTownBoardReadyCount,
   getTutorialTownGuideByModal,
   getZoneSignpostTheme,
   hasQuestUnlock,
@@ -268,6 +269,9 @@ function openNpcServiceModal(npc: NpcState): void {
   } else if (npc.role === 'stylist') {
     characterSubTab = 'style';
     openGameModal('character', true);
+  } else if (npc.role === 'quest_board') {
+    activeQuestBoardNpc = npc;
+    openGameModal('quest_board', true);
   }
 }
 
@@ -3284,6 +3288,7 @@ let questFilter: QuestFilterMode = 'all';
 let questSearch = '';
 let abilitiesTab: AbilitiesTabMode = 'bars';
 let activeJobInstructor: NpcState | null = null;
+let activeQuestBoardNpc: NpcState | null = null;
 let skillsTab: SkillsTabMode = 'skills';
 let petsTab: PetsTabMode = 'pets';
 let bankFilter: BankFilterMode = 'all';
@@ -6529,6 +6534,7 @@ function getModalIconKey(id: ModalId): MenuIconKey {
     case 'pets':
       return 'pets';
     case 'quests':
+    case 'quest_board':
     case 'dialogue':
     case 'quest_complete':
       return 'quests';
@@ -6642,7 +6648,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
         return Math.min(980, vw - 28, Math.round(availMapH * atlasRatio) + 22);
       }
       case 'trade':
-        return Math.min(520, vw - 24);
+      case 'quest_board':
+        return Math.min(540, vw - 24);
       case 'spells':
       case 'jobs':
         return Math.min(480, vw - 20);
@@ -6665,6 +6672,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       const availMapH = Math.max(360, vh - 116);
       return Math.min(1120, vw - 40, Math.round(availMapH * atlasRatio) + 22);
     }
+    case 'quest_board':
+      return Math.min(620, vw - 24);
     case 'spells':
     case 'jobs':
     case 'trade':
@@ -7032,6 +7041,7 @@ const NPC_ZONE_CLOSE_MODALS: ModalId[] = [
   'codex',
   'market',
   'jobs',
+  'quest_board',
   'merchant',
   'skilling_vendor',
   'dialogue',
@@ -7401,6 +7411,9 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
   if (id === 'jobs') {
     activeJobInstructor = null;
   }
+  if (id === 'quest_board') {
+    activeQuestBoardNpc = null;
+  }
   dismissEquipTooltip(id);
   if (id === 'bank') {
     clearBankMultiSelection();
@@ -7496,6 +7509,7 @@ function closeTopmostGameWindow(): void {
 function closeGameModal(): void {
   slayerNpcSessionActive = false;
   activeJobInstructor = null;
+  activeQuestBoardNpc = null;
   clearBankMultiSelection();
   dismissEquipTooltip();
   if (openWindows.has('world_map')) {
@@ -7604,7 +7618,7 @@ function refreshOpenModalIfChanged(): void {
       `frg:${selectedForgeItemId ?? ''}:${useSafeCharm ? 1 : 0}:${JSON.stringify(lastUpgradeResult)}:${JSON.stringify(lastScrollResult)}`
     );
   }
-  if (has('quests')) {
+  if (has('quests') || has('quest_board')) {
     const questsMap = selfPlayer.quests ?? {};
     const qKeys = Object.keys(questsMap).sort();
     parts.push(
@@ -7619,6 +7633,8 @@ function refreshOpenModalIfChanged(): void {
         ':' +
         (selfPlayer.pinnedQuestId ?? '') +
         ':' +
+        (activeQuestBoardNpc?.id ?? '') +
+        ':' +
         qKeys
           .map((k) => {
             const q = questsMap[k];
@@ -7629,6 +7645,7 @@ function refreshOpenModalIfChanged(): void {
     );
     parts.push('qi:' + (selfPlayer.questItems ?? []).map((q) => `${q.id}:${q.quantity}`).join(','));
     parts.push('bnt:' + JSON.stringify(selfPlayer.dailyBounties ?? null));
+    parts.push('tqb:' + JSON.stringify(selfPlayer.townBoard ?? null));
   }
   if (has('slayer')) {
     const sl = selfPlayer.slayerTask;
@@ -7757,6 +7774,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     questSearch,
     abilitiesTab,
     activeJobInstructor,
+    activeQuestBoardNpc,
     skillsTab,
     petsTab,
     bankFilter,
@@ -9360,38 +9378,50 @@ function updateHud(): void {
     openWindows.has('dialogue');
   btnNpcNearby.hidden = hideNpcPill;
   if (bestNpc && !hideNpcPill) {
-    const questMarker = getNpcQuestMarker(selfPlayer, bestNpc.id);
-    const shortName = bestNpc.name
-      .replace(/^(Old |Master Miner |Master |Vaultkeeper |Keeper |Archivist |Forester |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i, '')
-      .split(/\s+the\s+|\s+/i)[0];
+    let questMarker = getNpcQuestMarker(selfPlayer, bestNpc.id);
+    if (bestNpc.role === 'quest_board') {
+      const bReady = getTownBoardReadyCount(selfPlayer, bestNpc.id, currentSnapshot?.serverTime ?? Date.now());
+      if (bReady.turninReady > 0 || bReady.chestReady) questMarker = 'turnin';
+      else if (questMarker !== 'turnin' && bReady.availableDaily > 0) questMarker = 'available';
+    }
+    const shortName =
+      bestNpc.role === 'quest_board'
+        ? bestNpc.name.replace(/\s+(Quest|Pier|Camp|Quarry|Watch)\s+Board$/i, ' Board')
+        : bestNpc.name
+            .replace(/^(Old |Master Miner |Master |Vaultkeeper |Keeper |Archivist |Forester |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i, '')
+            .split(/\s+the\s+|\s+/i)[0];
     const roleVerb =
-      questMarker === 'turnin'
-        ? 'Turn In'
-        : questMarker === 'available'
-          ? 'Quest'
-          : bestNpc.role === 'healer'
-            ? 'Heal'
-            : bestNpc.role === 'blacksmith'
-              ? 'Forge'
-              : bestNpc.role === 'banker'
-                ? 'Bank'
-                : bestNpc.role === 'pet_keeper'
-                  ? 'Pets'
-                  : bestNpc.role === 'librarian'
-                    ? 'Codex'
-                    : bestNpc.role === 'exchange_clerk'
-                      ? 'Exchange'
-                      : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
-                        ? 'Shop'
-                        : bestNpc.role === 'pq_guide'
-                          ? 'PQ'
-                          : bestNpc.role === 'slayer_master'
-                            ? 'Slayer'
-                            : bestNpc.role === 'apothecary'
-                              ? 'Brew'
-                              : bestNpc.role === 'explorer'
-                                ? 'Altar'
-                                : 'Talk';
+      bestNpc.role === 'quest_board'
+        ? questMarker === 'turnin'
+          ? 'Claim'
+          : 'Board'
+        : questMarker === 'turnin'
+          ? 'Turn In'
+          : questMarker === 'available'
+            ? 'Quest'
+            : bestNpc.role === 'healer'
+              ? 'Heal'
+              : bestNpc.role === 'blacksmith'
+                ? 'Forge'
+                : bestNpc.role === 'banker'
+                  ? 'Bank'
+                  : bestNpc.role === 'pet_keeper'
+                    ? 'Pets'
+                    : bestNpc.role === 'librarian'
+                      ? 'Codex'
+                      : bestNpc.role === 'exchange_clerk'
+                        ? 'Exchange'
+                        : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
+                          ? 'Shop'
+                          : bestNpc.role === 'pq_guide'
+                            ? 'PQ'
+                            : bestNpc.role === 'slayer_master'
+                              ? 'Slayer'
+                              : bestNpc.role === 'apothecary'
+                                ? 'Brew'
+                                : bestNpc.role === 'explorer'
+                                  ? 'Altar'
+                                  : 'Talk';
     const badgeKey = questMarker === 'turnin' ? 'turnin' : questMarker === 'available' ? 'available' : bestNpc.role;
     if (npcNearbyBadge.dataset.badgeKey !== badgeKey) {
       npcNearbyBadge.dataset.badgeKey = badgeKey;
@@ -9405,7 +9435,10 @@ function updateHud(): void {
     }
     setTextIfChanged(npcNearbyLabel, `${roleVerb}: ${shortName}`);
     btnNpcNearby.classList.toggle('npc-pill-quest', questMarker === 'turnin' || questMarker === 'available');
-    setTitleIfChanged(btnNpcNearby, `Interact with ${bestNpc.name} (T)`);
+    setTitleIfChanged(
+      btnNpcNearby,
+      bestNpc.role === 'quest_board' ? `Read ${bestNpc.name} (T)` : `Interact with ${bestNpc.name} (T)`
+    );
   }
 
   const nearbyLoot =

@@ -304,6 +304,46 @@ export interface PlayerDailyBountyState {
   lastCompletedDateKey?: string | null;
 }
 
+export type TownBoardContractSlot = 'combat' | 'trophy' | 'resource';
+
+export type TownBoardContractKind =
+  | 'slay_monsters'
+  | 'lair_sweep'
+  | 'gather_trophy'
+  | 'gather_fish'
+  | 'chop_tree'
+  | 'mine_ore'
+  | 'gather_herb'
+  | 'gather_essence'
+  | 'cook_recipe'
+  | 'smith_recipe'
+  | 'brew_elixir'
+  | 'craft_rune';
+
+export interface TownBoardActiveContract {
+  /** Unique daily contract instance key: `<dateKey>:<boardId>:<templateId>` */
+  id: string;
+  boardId: string;
+  templateId: string;
+  dateKey: string;
+  progress: number;
+  target: number;
+  acceptedAt: number;
+  claimed?: boolean;
+}
+
+export interface PlayerTownBoardState {
+  dateKey: string; // UTC 'YYYY-MM-DD'
+  activeContracts: TownBoardActiveContract[];
+  /** Contract keys `<dateKey>:<boardId>:<templateId>` already completed & claimed today */
+  claimedIds: string[];
+  /** Number of town board daily contracts claimed today (3 unlocks daily chest) */
+  completedToday: number;
+  dailyChestClaimed: boolean;
+  streak: number;
+  lastChestDateKey?: string | null;
+}
+
 export interface SkillProgress {
   level: number;
   xp: number;
@@ -682,6 +722,7 @@ export interface PlayerState {
   arenaTokens?: number; // Endless Trial Arena currency earned from clearing waves & bosses
   loadouts?: Array<GearLoadoutPreset | null>; // 3 saved 1-tap Gear + Action-Bar loadout presets
   dailyBounties?: PlayerDailyBountyState; // rotating 3-task daily bounty board + streak
+  townBoard?: PlayerTownBoardState; // regional Town Quest Board rotating daily contracts + streak chest
   collectionLog?: Record<string, number>; // OSRS Collection Log: templateId -> total obtained
   claimedDiaries?: string[]; // Claimed Zone Achievement Diary IDs
   diaryStats?: DiaryStats; // Lifetime activity counters for Zone Achievement Diaries
@@ -1078,7 +1119,8 @@ export interface NpcState {
     | 'job_instructor'
     | 'stylist'
     | 'pet_keeper'
-    | 'librarian';
+    | 'librarian'
+    | 'quest_board';
   x: number;
   y: number;
   sprite: string;
@@ -1985,6 +2027,10 @@ export type ClientMessage =
   | { type: 'delete_loadout'; slot: number }
   | { type: 'claim_bounty'; bountyId: string }
   | { type: 'claim_bounty_bonus' }
+  | { type: 'board_accept_contract'; boardId: string; contractId: string }
+  | { type: 'board_claim_contract'; boardId: string; contractId: string }
+  | { type: 'board_abandon_contract'; contractId: string }
+  | { type: 'board_claim_daily_chest' }
   | { type: 'toggle_lock_item'; itemId: string }
   | { type: 'lock_valuables' }
   | { type: 'sort_inventory' }

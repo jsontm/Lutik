@@ -18,6 +18,7 @@ export type PixelIconKey =
   | 'npc_stylist'
   | 'npc_pet_keeper'
   | 'npc_librarian'
+  | 'npc_quest_board'
   // World Resource Nodes & Enterable Doorways
   | 'node_fish'
   | 'node_fire'
@@ -715,6 +716,24 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 5, 9, '#f3d2a2', 6, 3);
         break;
       }
+      case 'npc_quest_board': {
+        // Miniature timber noticeboard with pinned cream parchments & red wax seal
+        px(ctx, 3, 11, '#6b4226', 2, 4);
+        px(ctx, 11, 11, '#6b4226', 2, 4);
+        px(ctx, 1, 2, '#7c4a21', 14, 2);
+        px(ctx, 2, 1, '#a1622e', 12, 1);
+        px(ctx, 2, 4, '#5c361a', 12, 8);
+        px(ctx, 3, 5, '#925e32', 10, 6);
+        // Pinned parchments
+        px(ctx, 4, 5, '#fef3c7', 4, 5);
+        px(ctx, 5, 6, '#92400e', 2, 1);
+        px(ctx, 5, 8, '#b45309', 2, 1);
+        px(ctx, 9, 6, '#fde68a', 3, 4);
+        px(ctx, 10, 7, '#dc2626', 1, 1);
+        // Tiny gold pin
+        px(ctx, 6, 5, '#facc15', 1, 1);
+        break;
+      }
     }
     }),
     '#16110d'
@@ -776,6 +795,8 @@ export function getNpcRoleIconKey(role: NpcState['role']): PixelIconKey {
       return 'npc_pet_keeper';
     case 'librarian':
       return 'npc_librarian';
+    case 'quest_board':
+      return 'npc_quest_board';
     default:
       return 'npc_explorer';
   }

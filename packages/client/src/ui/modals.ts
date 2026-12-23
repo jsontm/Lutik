@@ -17,6 +17,7 @@ import {
   DAMAGE_SKIN_LIST,
   EMOTE_LIST,
   ensureDailyBountiesState,
+  ensureTownBoardState,
   evaluateDiaryProgress,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
@@ -42,17 +43,26 @@ import {
   getDefaultScrollSlots,
   getGearSetsForBand,
   getGearTierBandForLevel,
+  getOwnedQuestOrBagItemCount,
   getResourcePouchCapacity,
   getResourcePouchKindForTemplate,
   getResourcePouchTotalUsed,
   getResourcePouchUsed,
   getToolBeltItems,
   getToolBeltSlotForTemplate,
+  getTownBoardDailyOfferings,
+  makeTownBoardContractKey,
+  MAX_ACTIVE_TOWN_BOARD_CONTRACTS,
   MAX_CHARACTER_LEVEL,
   RESOURCE_POUCH_KINDS,
   RESOURCE_POUCH_META,
+  scaleTownBoardReward,
   TOOL_BELT_SLOT_META,
   TOOL_BELT_SLOTS,
+  TOWN_BOARD_CONTRACT_BY_ID,
+  TOWN_BOARD_DAILY_CHEST_REWARD,
+  TOWN_BOARD_DAILY_CHEST_TARGET,
+  TOWN_QUEST_BOARDS,
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
   getEffectiveBasicAttack,
@@ -467,6 +477,8 @@ export function getModalTitle(modal: ModalId): string {
       return 'Job Instructor — Job Paths';
     case 'quests':
       return 'Quest List & Journal';
+    case 'quest_board':
+      return 'Town Quest Board';
     case 'dialogue':
       return 'Conversation';
     case 'quest_complete':
@@ -539,6 +551,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'quests':
       renderQuests(container, ctx);
+      break;
+    case 'quest_board':
+      renderTownQuestBoard(container, ctx);
       break;
     case 'dialogue':
       renderDialogue(container, ctx);
@@ -5338,9 +5353,61 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
+    const townBoardState = ensureTownBoardState(player.townBoard, serverNow);
+    const activeBoardContracts = townBoardState.activeContracts.filter((c) => !c.claimed);
+    const boardChestReady =
+      !townBoardState.dailyChestClaimed && townBoardState.completedToday >= TOWN_BOARD_DAILY_CHEST_TARGET;
+    const townBoardSectionHtml =
+      activeBoardContracts.length > 0 || boardChestReady
+        ? `
+          <div class="tqb-active-strip">
+            <div class="tqb-section-head" style="border-bottom-color:rgba(180,134,72,0.28);">
+              <span class="tqb-section-title">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Active Town Board Contracts (${activeBoardContracts.length}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS})</span>
+              <span class="tqb-section-hint">${Math.min(townBoardState.completedToday, TOWN_BOARD_DAILY_CHEST_TARGET)}/${TOWN_BOARD_DAILY_CHEST_TARGET} Daily Chest</span>
+            </div>
+            ${activeBoardContracts
+              .map((ac) => {
+                const tpl = TOWN_BOARD_CONTRACT_BY_ID[ac.templateId];
+                const bDef = TOWN_QUEST_BOARDS[ac.boardId];
+                if (!tpl) return '';
+                const pct = Math.min(100, Math.round((ac.progress / Math.max(1, ac.target)) * 100));
+                const done = ac.progress >= ac.target;
+                return `
+                  <div class="bounty-card${done ? ' is-ready' : ''}">
+                    <div class="bounty-card-top">
+                      <span class="bounty-cat-pill" style="color:#fde047; border-color:#facc1566;">${esc(bDef?.townName ?? 'TOWN BOARD')}</span>
+                      <strong class="bounty-title">${esc(tpl.title)}</strong>
+                      <span class="bounty-reward-pill">${esc(tpl.areaHint)}</span>
+                    </div>
+                    <div class="bounty-desc">${esc(tpl.description)}</div>
+                    <div class="bounty-bottom-row">
+                      <div class="bounty-prog-wrap">
+                        <div class="skill-xp-track" style="height:7px;">
+                          <div class="skill-xp-fill" style="width:${pct}%; background:${done ? '#4ade80' : '#f59e0b'};"></div>
+                        </div>
+                        <span class="bounty-prog-text">${ac.progress} / ${ac.target}</span>
+                      </div>
+                      ${
+                        done
+                          ? `<span class="tqb-stat-chip is-gold">Return to ${esc(bDef?.name ?? 'Board')}</span>`
+                          : `<button type="button" class="btn-secondary btn-xs" data-bounty-abandon-board="${esc(ac.id)}">Abandon</button>`
+                      }
+                    </div>
+                  </div>`;
+              })
+              .join('')}
+            ${
+              boardChestReady
+                ? `<button type="button" class="btn-primary btn-xs" id="btn-bounty-claim-board-chest">🏆 Claim 3/3 Town Board Bonus Chest!</button>`
+                : ''
+            }
+          </div>`
+        : `<div class="bounty-reset-sub" style="margin-bottom:8px;">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Visit any Town Quest Board (Valenhold, Mirrorlake, Whisperwood, Ironpeak, Dunes, Frostpeak, Caldera) for local daily contracts & Hunt Warrants!</div>`;
+
     container.innerHTML = `
       ${questsTabBarHtml}
       ${miniEventHtml}
+      ${townBoardSectionHtml}
       <div class="bounty-header-strip">
         <div>
           <strong>Daily Bounty Board (${doneCount}/3)</strong>
@@ -5379,6 +5446,14 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     });
     container.querySelector('#btn-claim-bounty-bonus')?.addEventListener('click', () => {
       ctx.send({ type: 'claim_bounty_bonus' });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-bounty-abandon-board]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.send({ type: 'board_abandon_contract', contractId: btn.dataset.bountyAbandonBoard! });
+      });
+    });
+    container.querySelector('#btn-bounty-claim-board-chest')?.addEventListener('click', () => {
+      ctx.send({ type: 'board_claim_daily_chest' });
     });
     return;
   }
@@ -6781,5 +6856,297 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       dismissEquipTooltip('bank');
     }
   }
+}
+
+function getContractKindMeta(kind: string): { label: string; cls: string } {
+  switch (kind) {
+    case 'slay_monsters':
+      return { label: 'SLAY', cls: 'is-combat' };
+    case 'lair_sweep':
+      return { label: 'LAIR RAID', cls: 'is-lair' };
+    case 'gather_trophy':
+      return { label: 'TROPHY', cls: 'is-trophy' };
+    case 'gather_fish':
+    case 'chop_tree':
+    case 'mine_ore':
+    case 'gather_herb':
+    case 'gather_essence':
+      return { label: 'HARVEST', cls: 'is-resource' };
+    case 'cook_recipe':
+    case 'smith_recipe':
+    case 'brew_elixir':
+    case 'craft_rune':
+      return { label: 'COMMISSION', cls: 'is-craft' };
+    default:
+      return { label: 'CONTRACT', cls: 'is-combat' };
+  }
+}
+
+function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
+  const { player, activeQuestBoardNpc, serverNow } = ctx;
+  const boardId = activeQuestBoardNpc?.id ?? 'board_valenhold';
+  const board = TOWN_QUEST_BOARDS[boardId] ?? TOWN_QUEST_BOARDS.board_valenhold;
+  const state = ensureTownBoardState(player.townBoard, serverNow);
+  const offerings = getTownBoardDailyOfferings(board.id, state.dateKey);
+  const openActiveCount = state.activeContracts.filter((c) => !c.claimed).length;
+  const chestTarget = TOWN_BOARD_DAILY_CHEST_TARGET;
+  const chestReady = !state.dailyChestClaimed && state.completedToday >= chestTarget;
+  const chestScaled = scaleTownBoardReward(
+    { baseGold: TOWN_BOARD_DAILY_CHEST_REWARD.baseGold, baseXp: TOWN_BOARD_DAILY_CHEST_REWARD.baseXp },
+    player.level
+  );
+
+  // Section 1: Today's 3 rotating regional daily contracts pinned on the corkboard
+  const dailyCardsHtml = offerings
+    .map((tpl) => {
+      const key = makeTownBoardContractKey(state.dateKey, board.id, tpl.id);
+      const isClaimed = state.claimedIds.includes(key);
+      const active = state.activeContracts.find((c) => c.id === key);
+      const isReady = Boolean(active && !active.claimed && active.progress >= active.target);
+      const progress = isClaimed ? tpl.target : active?.progress ?? 0;
+      const pct = Math.min(100, Math.round((progress / Math.max(1, tpl.target)) * 100));
+      const kindMeta = getContractKindMeta(tpl.kind);
+      const scaled = scaleTownBoardReward(tpl, player.level);
+
+      const rewardPills: string[] = [
+        `<span class="tqb-rpill is-gold">+${scaled.gold.toLocaleString()}g</span>`,
+        `<span class="tqb-rpill">+${scaled.xp.toLocaleString()} XP</span>`
+      ];
+      if (tpl.bonusSkill && scaled.skillXp > 0) {
+        const skName = tpl.bonusSkill.charAt(0).toUpperCase() + tpl.bonusSkill.slice(1);
+        rewardPills.push(`<span class="tqb-rpill is-skill">+${scaled.skillXp} ${skName} XP</span>`);
+      }
+      for (const ri of tpl.rewardItems ?? []) {
+        const itemName = ITEM_TEMPLATES[ri.templateId]?.name ?? ri.templateId;
+        rewardPills.push(`<span class="tqb-rpill">${ri.quantity}× ${esc(itemName)}</span>`);
+      }
+
+      let actionHtml = '';
+      if (isClaimed) {
+        actionHtml = `<span class="tqb-rpill is-skill">Completed ✓</span>`;
+      } else if (isReady) {
+        actionHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-claim="${esc(tpl.id)}">Claim Reward!</button>`;
+      } else if (active) {
+        actionHtml = `<button type="button" class="btn-secondary btn-xs" data-tqb-abandon="${esc(active.id)}">Abandon</button>`;
+      } else {
+        const atCap = openActiveCount >= MAX_ACTIVE_TOWN_BOARD_CONTRACTS;
+        actionHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-accept="${esc(tpl.id)}" ${atCap ? 'disabled title="Contract log full (4/4)"' : ''}>${atCap ? 'Log Full (4/4)' : 'Accept Contract'}</button>`;
+      }
+
+      return `
+        <div class="tqb-notice-card${isReady ? ' is-ready' : ''}${isClaimed ? ' is-claimed' : ''}">
+          <div class="tqb-notice-top">
+            <div class="tqb-notice-title-wrap">
+              <span class="tqb-wax-tag ${kindMeta.cls}">${kindMeta.label}</span>
+              <strong class="tqb-notice-title">${esc(tpl.title)}</strong>
+            </div>
+            <span class="tqb-area-pill">${pixelIconHtml('pin', 'px-icon-xs')} ${esc(tpl.areaHint)}</span>
+          </div>
+          <div class="tqb-notice-desc">${esc(tpl.description)}</div>
+          <div class="tqb-reward-pills">${rewardPills.join('')}</div>
+          <div class="tqb-notice-foot">
+            <div class="tqb-prog-wrap">
+              <div class="tqb-prog-track">
+                <div class="tqb-prog-fill${progress >= tpl.target ? ' is-done' : ''}" style="width:${pct}%;"></div>
+              </div>
+              <span class="tqb-prog-num">${progress} / ${tpl.target}${tpl.trophyName ? ` ${esc(tpl.trophyName)}s` : ''}</span>
+            </div>
+            <div class="tqb-actions">${actionHtml}</div>
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  // Section 2: Standing Regional Hunt Warrants hosted by this Town Quest Board
+  const boardHunts = QUEST_LIST.filter((q) => q.startNpcId === board.id);
+  const huntRank = (q: (typeof boardHunts)[number]): number => {
+    const rec = getQuestProgress(player, q.id);
+    if (rec.status === 'in_progress') {
+      const stage = q.stages[rec.stage];
+      if (
+        stage &&
+        ((stage.objective.kind === 'talk_npc' && stage.objective.npcId === board.id) ||
+          (stage.objective.kind === 'deliver_item' &&
+            stage.objective.npcId === board.id &&
+            getOwnedQuestOrBagItemCount(player, stage.objective.itemTemplateId) >= stage.objective.count))
+      ) {
+        return 0; // Turn-in ready at top!
+      }
+      return 2;
+    }
+    if (rec.status === 'not_started') {
+      return checkQuestRequirements(player, q).met ? 1 : 3;
+    }
+    return 4;
+  };
+  const sortedHunts = [...boardHunts].sort((a, b) => huntRank(a) - huntRank(b) || a.order - b.order);
+
+  const huntsHtml = sortedHunts
+    .map((q) => {
+      const rec = getQuestProgress(player, q.id);
+      const reqCheck = checkQuestRequirements(player, q);
+      const stage = rec.status === 'in_progress' ? q.stages[rec.stage] : null;
+      const isTurninReady =
+        rec.status === 'in_progress' &&
+        Boolean(
+          stage &&
+            ((stage.objective.kind === 'talk_npc' && stage.objective.npcId === board.id) ||
+              (stage.objective.kind === 'deliver_item' &&
+                stage.objective.npcId === board.id &&
+                getOwnedQuestOrBagItemCount(player, stage.objective.itemTemplateId) >= stage.objective.count))
+        );
+      const isPinned = player.pinnedQuestId === q.id;
+
+      let progressText = q.stages[0]?.objectiveLabel ?? q.shortSummary;
+      if (rec.status === 'completed') {
+        progressText = 'Warrant Completed & Paid ✓';
+      } else if (stage) {
+        const counts = getStageProgressCounts(player, q, rec.stage);
+        progressText = counts
+          ? `${stage.objectiveLabel} (${counts.current}/${counts.target})`
+          : stage.objectiveLabel;
+      } else if (!reqCheck.met) {
+        const unmet = reqCheck.checks
+          .filter((c) => !c.met)
+          .map((c) => c.label)
+          .join(', ');
+        progressText = `Requires: ${unmet}`;
+      }
+
+      let btnHtml = '';
+      if (rec.status === 'completed') {
+        btnHtml = `<span class="tqb-stat-chip">Claimed ✓</span>`;
+      } else if (isTurninReady) {
+        btnHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-hunt-advance="${esc(q.id)}">Claim Bounty!</button>`;
+      } else if (rec.status === 'in_progress') {
+        btnHtml = `<button type="button" class="btn-secondary btn-xs" data-tqb-hunt-pin="${esc(q.id)}">${isPinned ? 'Pinned ★' : 'Pin Hunt'}</button>`;
+      } else if (reqCheck.met) {
+        btnHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-hunt-accept="${esc(q.id)}">Accept Hunt</button>`;
+      } else {
+        const minLv = q.requirements.minLevel;
+        btnHtml = `<button type="button" class="btn-secondary btn-xs" disabled>${minLv ? `Lv. ${minLv}+` : 'Locked'}</button>`;
+      }
+
+      return `
+        <div class="tqb-hunt-card${isTurninReady ? ' is-turnin' : ''}${rec.status === 'completed' ? ' is-completed' : ''}">
+          <div class="tqb-hunt-top">
+            <strong class="tqb-hunt-title">${esc(q.name)}</strong>
+            <div class="tqb-hunt-meta">
+              ${q.requirements.minLevel ? `<span class="tqb-level-pill">Lv. ${q.requirements.minLevel}+</span>` : ''}
+              <span class="tqb-stat-chip is-gold">+${q.questPoints} QP</span>
+            </div>
+          </div>
+          <div class="tqb-hunt-desc">${esc(q.shortSummary)}</div>
+          <div class="tqb-hunt-rewards">${q.rewards.summaryLines.map((s) => esc(s)).join(' • ')}</div>
+          <div class="tqb-hunt-foot">
+            <span class="tqb-hunt-prog">${esc(progressText)}</span>
+            <div class="tqb-actions">${btnHtml}</div>
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  container.innerHTML = `
+    <div class="tqb-wrap">
+      <div class="tqb-banner">
+        <div class="tqb-banner-left">
+          <div class="tqb-banner-icon">${pixelIconHtml('npc_quest_board', 'px-icon-md')}</div>
+          <div>
+            <div class="tqb-banner-title-row">
+              <span class="tqb-banner-title">${esc(board.name)}</span>
+              <span class="tqb-level-pill">${esc(board.levelBand)}</span>
+            </div>
+            <div class="tqb-banner-sub">${esc(board.subtitle)}</div>
+          </div>
+        </div>
+        <div class="tqb-banner-stats">
+          <span class="tqb-stat-chip">${openActiveCount}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS} Active</span>
+          <span class="tqb-stat-chip is-gold">${pixelIconHtml('node_fire', 'px-icon-xs')} ${state.streak}d Streak</span>
+        </div>
+      </div>
+
+      <div class="tqb-chest-bar${chestReady ? ' is-ready' : ''}">
+        <div class="tqb-chest-info">
+          <div class="tqb-chest-head">
+            ${pixelIconHtml('trophy', 'px-icon-sm')}
+            <span>Daily Board Bonus Chest (${Math.min(state.completedToday, chestTarget)}/${chestTarget} Contracts Claimed Today)</span>
+          </div>
+          <div class="tqb-chest-rewards">
+            +${chestScaled.gold.toLocaleString()}g • +${chestScaled.xp.toLocaleString()} XP • ${TOWN_BOARD_DAILY_CHEST_REWARD.starlightStones}× Starlight Stone • ${TOWN_BOARD_DAILY_CHEST_REWARD.waystoneRunes}× Waystone Rune
+          </div>
+        </div>
+        <button
+          type="button"
+          class="${chestReady ? 'btn-primary' : 'btn-secondary'} btn-xs"
+          id="btn-tqb-claim-chest"
+          ${chestReady ? '' : 'disabled'}
+        >
+          ${state.dailyChestClaimed ? 'Chest Claimed ✓' : chestReady ? 'Claim 3/3 Chest!' : `${Math.min(state.completedToday, chestTarget)}/${chestTarget} Done`}
+        </button>
+      </div>
+
+      <div class="tqb-section-head">
+        <span class="tqb-section-title">${pixelIconHtml('scroll', 'px-icon-xs')} Today’s Daily Contracts</span>
+        <span class="tqb-section-hint">Rotates daily at 00:00 UTC • Local slay, trophy & supply orders</span>
+      </div>
+      <div class="tqb-cork-grid">${dailyCardsHtml}</div>
+
+      ${
+        sortedHunts.length > 0
+          ? `
+        <div class="tqb-section-head">
+          <span class="tqb-section-title">${pixelIconHtml('sword_cross', 'px-icon-xs')} Regional Hunt Warrants</span>
+          <span class="tqb-section-hint">Standing area bounties • Earn Quest Points, Scrolls & Forge Stones</span>
+        </div>
+        <div class="tqb-hunt-list">${huntsHtml}</div>`
+          : ''
+      }
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-tqb-accept]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({ type: 'board_accept_contract', boardId: board.id, contractId: btn.dataset.tqbAccept! });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-tqb-claim]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({ type: 'board_claim_contract', boardId: board.id, contractId: btn.dataset.tqbClaim! });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-tqb-abandon]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({ type: 'board_abandon_contract', contractId: btn.dataset.tqbAbandon! });
+    });
+  });
+  container.querySelector('#btn-tqb-claim-chest')?.addEventListener('click', () => {
+    ctx.send({ type: 'board_claim_daily_chest' });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-tqb-hunt-accept]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({
+        type: 'quest_dialogue_action',
+        npcId: board.id,
+        action: 'accept_quest',
+        questId: btn.dataset.tqbHuntAccept!
+      });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-tqb-hunt-advance]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({
+        type: 'quest_dialogue_action',
+        npcId: board.id,
+        action: 'advance_quest',
+        questId: btn.dataset.tqbHuntAdvance!
+      });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-tqb-hunt-pin]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const qid = btn.dataset.tqbHuntPin!;
+      ctx.send({ type: 'pin_quest', questId: player.pinnedQuestId === qid ? null : qid });
+    });
+  });
 }
 

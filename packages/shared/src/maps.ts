@@ -244,6 +244,16 @@ function buildValenhold(): ZoneBlueprint {
           y: 22,
           sprite: 'npc_merchant',
           dialogue: 'Potions, Scrolls, Capes, Gloves, and Warding Charms—stock up before heading out!'
+        },
+        {
+          id: 'board_valenhold',
+          name: 'Valenhold Quest Board',
+          role: 'quest_board',
+          x: 24,
+          y: 14,
+          sprite: 'quest_board',
+          dialogue:
+            'Daily Heartland contracts, lair sweeps, supply commissions, and standing Hunt Bounties pinned fresh every dawn.'
         }
       ],
       resourceNodes: [
@@ -1096,6 +1106,16 @@ function buildMirrorlake(): ZoneBlueprint {
           y: 11,
           sprite: 'npc_angler',
           dialogue: 'Tight lines, traveler! Grab a stronger Fishing Pole or Net, cast off all four piers around the bay, and cook your catch at the lakeside brick kitchen.'
+        },
+        {
+          id: 'board_mirrorlake',
+          name: 'Mirrorlake Pier Board',
+          role: 'quest_board',
+          x: 38,
+          y: 11,
+          sprite: 'quest_board',
+          dialogue:
+            'Daily lakeside catch orders, cooking commissions, Sunbrook river contracts, and standing Mirrorlake warrants.'
         }
       ],
       resourceNodes: [
@@ -1329,6 +1349,16 @@ function buildWhisperwood(): ZoneBlueprint {
           y: 13,
           sprite: 'npc_angler',
           dialogue: 'Keep your blade sharp! Chop Oak, Birch, Willow, and Ancient Elderwood across the stream, or duck into the Mossy Tree Hollow up on the northeast ridge if you want a quick woodland tussle.'
+        },
+        {
+          id: 'board_whisperwood',
+          name: 'Whisperwood Camp Board',
+          role: 'quest_board',
+          x: 25,
+          y: 14,
+          sprite: 'quest_board',
+          dialogue:
+            'Daily forestry timber contracts, Briarwood beast trophies, Hollow sweeps, and standing woodland hunts.'
         }
       ],
       resourceNodes: [
@@ -1717,6 +1747,16 @@ function buildIronpeak(): ZoneBlueprint {
           sprite: 'npc_miner',
           dialogue:
             'Hear that rumbling behind the timber door? My old drift caved open into a monster pocket — swoopers and a mossy stone golem took over my favorite seam!'
+        },
+        {
+          id: 'board_ironpeak',
+          name: 'Ironpeak Quarry Board',
+          role: 'quest_board',
+          x: 14,
+          y: 14,
+          sprite: 'quest_board',
+          dialogue:
+            'Daily quarry ore contracts, smelting commissions, Deep Shafts patrols, and standing Ironpeak warrants.'
         }
       ],
       resourceNodes: [
@@ -2128,6 +2168,16 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           sprite: 'npc_zahra',
           dialogue:
             'Peace upon your steps, traveler. Brew Desert Saffron at our oasis cauldron—and beware the Sand Djinns beyond the palms!'
+        },
+        {
+          id: 'board_sunscorched_dunes',
+          name: 'Oasis Caravan Quest Board',
+          role: 'quest_board',
+          x: 15,
+          y: 9,
+          sprite: 'quest_board',
+          dialogue:
+            'Daily desert caravan contracts, sun-glass & mirage trophies, apothecary orders, and regional desert hunts.'
         }
       ],
       resourceNodes: [
@@ -2328,6 +2378,16 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           sprite: 'npc_eirik',
           dialogue:
             'The summit wind cuts deep, hero. Warm your hands by the watch fire, attune runes at our altar, and watch the frozen lake for Glacier Wyrms!'
+        },
+        {
+          id: 'board_frostpeak',
+          name: 'Frostpeak Watch Board',
+          role: 'quest_board',
+          x: 12,
+          y: 3,
+          sprite: 'quest_board',
+          dialogue:
+            'Daily alpine patrol contracts, frost trophy bounties, runic & timber orders, and Summit Watch warrants.'
         }
       ],
       resourceNodes: [
@@ -2519,7 +2579,18 @@ function buildObsidianCaldera(): ZoneBlueprint {
       spawnX: 2,
       spawnY: 10,
       tiles,
-      npcs: [],
+      npcs: [
+        {
+          id: 'board_caldera',
+          name: 'Caldera Watch Board',
+          role: 'quest_board',
+          x: 4,
+          y: 12,
+          sprite: 'quest_board',
+          dialogue:
+            'Volcanic rim contracts, magma core trophies, and apex Obsidian Caldera hunting warrants.'
+        }
+      ],
       resourceNodes: [
         {
           id: 'campfire_caldera',

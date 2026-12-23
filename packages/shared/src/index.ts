@@ -7,6 +7,7 @@ export * from './skilling.js';
 export * from './gearTiers.js';
 export * from './skillGuides.js';
 export * from './quests.js';
+export * from './questBoard.js';
 export * from './npcDialogues.js';
 export * from './worldProps.js';
 export * from './diaries.js';

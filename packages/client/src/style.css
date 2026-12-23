@@ -22087,6 +22087,455 @@ button.clog-tile.is-selected {
   }
 }
 
+/* ==================== TOWN QUEST BOARD (PARCHMENT NOTICEBOARD) ==================== */
+.tqb-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tqb-banner {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 3px;
+  border: 2px solid #8a5a2b;
+  background: linear-gradient(180deg, #4b2f18 0%, #2c1a0d 100%);
+  box-shadow:
+    0 0 0 1px #140b05,
+    inset 0 1px 0 rgba(255, 224, 150, 0.28),
+    inset 0 -2px 0 rgba(16, 9, 4, 0.55);
+}
+
+.tqb-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.tqb-banner-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1px solid #d4a348;
+  background: radial-gradient(circle at 50% 35%, #6d4521 0%, #311c0d 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 179, 0.3);
+}
+
+.tqb-banner-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tqb-banner-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #fef3c7;
+  text-shadow: 1px 1px 0 #160c04;
+}
+
+.tqb-level-pill {
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.14);
+  color: #fde047;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.tqb-banner-sub {
+  margin-top: 2px;
+  font-size: 0.69rem;
+  color: #d6c3a5;
+  line-height: 1.25;
+}
+
+.tqb-banner-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tqb-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 2px;
+  border: 1px solid #6b4b2a;
+  background: rgba(20, 12, 6, 0.72);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #f3e2c0;
+}
+
+.tqb-stat-chip.is-gold {
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+.tqb-chest-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 8px 10px;
+  border-radius: 3px;
+  border: 1px solid #6d502e;
+  background: linear-gradient(180deg, #2d2217 0%, #1d150e 100%);
+}
+
+.tqb-chest-bar.is-ready {
+  border-color: #facc15;
+  background: linear-gradient(180deg, #433214 0%, #241a0b 100%);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.22);
+}
+
+.tqb-chest-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 210px;
+}
+
+.tqb-chest-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #fef3c7;
+}
+
+.tqb-chest-rewards {
+  font-size: 0.66rem;
+  color: #d6c4a4;
+}
+
+.tqb-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(180, 134, 72, 0.35);
+}
+
+.tqb-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.tqb-section-hint {
+  font-size: 0.65rem;
+  color: #b7a48a;
+}
+
+.tqb-cork-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 3px;
+  border: 2px solid #5a381d;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(168, 118, 66, 0.25), transparent 55%),
+    linear-gradient(180deg, #4f331c 0%, #3b2412 100%);
+  box-shadow: inset 0 2px 6px rgba(15, 8, 3, 0.65);
+}
+
+.tqb-notice-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 2px;
+  border: 1px solid #b58d58;
+  background: linear-gradient(180deg, #f6ead0 0%, #ead6b0 100%);
+  color: #2c1b0e;
+  box-shadow:
+    0 2px 5px rgba(14, 8, 3, 0.45),
+    inset 0 1px 0 rgba(255, 252, 240, 0.75);
+}
+
+.tqb-notice-card.is-ready {
+  border-color: #16a34a;
+  box-shadow:
+    0 0 0 1px #4ade80,
+    0 2px 8px rgba(34, 197, 94, 0.35);
+}
+
+.tqb-notice-card.is-claimed {
+  opacity: 0.68;
+  background: linear-gradient(180deg, #dfd4bd 0%, #cfc1a6 100%);
+}
+
+.tqb-notice-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 8px;
+}
+
+.tqb-notice-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tqb-wax-tag {
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fffbeb;
+  box-shadow: 0 1px 2px rgba(20, 10, 4, 0.4);
+}
+
+.tqb-wax-tag.is-combat {
+  background: #991b1b;
+  border: 1px solid #dc2626;
+}
+
+.tqb-wax-tag.is-lair {
+  background: #9a3412;
+  border: 1px solid #ea580c;
+}
+
+.tqb-wax-tag.is-trophy {
+  background: #6b21a8;
+  border: 1px solid #a855f7;
+}
+
+.tqb-wax-tag.is-resource {
+  background: #166534;
+  border: 1px solid #22c55e;
+}
+
+.tqb-wax-tag.is-craft {
+  background: #0f766e;
+  border: 1px solid #14b8a6;
+}
+
+.tqb-notice-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #241307;
+}
+
+.tqb-area-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(120, 68, 28, 0.35);
+  background: rgba(120, 68, 28, 0.11);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #5a3416;
+}
+
+.tqb-notice-desc {
+  font-size: 0.72rem;
+  line-height: 1.32;
+  color: #462c16;
+}
+
+.tqb-reward-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.tqb-rpill {
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(120, 74, 28, 0.35);
+  background: rgba(255, 250, 235, 0.78);
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 800;
+  color: #533114;
+}
+
+.tqb-rpill.is-gold {
+  border-color: #b45309;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.tqb-rpill.is-skill {
+  border-color: #15803d;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.tqb-notice-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  margin-top: 1px;
+}
+
+.tqb-prog-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 140px;
+  min-width: 110px;
+}
+
+.tqb-prog-track {
+  flex: 1 1 auto;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(58, 34, 15, 0.25);
+  border: 1px solid rgba(72, 42, 18, 0.35);
+  overflow: hidden;
+}
+
+.tqb-prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+  transition: width 160ms ease;
+}
+
+.tqb-prog-fill.is-done {
+  background: linear-gradient(90deg, #16a34a 0%, #22c55e 100%);
+}
+
+.tqb-prog-num {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #4b2c13;
+  white-space: nowrap;
+}
+
+.tqb-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tqb-hunt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tqb-hunt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 3px;
+  border: 1px solid #5e4933;
+  background: linear-gradient(180deg, #2b2219 0%, #1d1711 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 170, 0.1);
+}
+
+.tqb-hunt-card.is-turnin {
+  border-color: #4ade80;
+  background: linear-gradient(180deg, #193122 0%, #112217 100%);
+}
+
+.tqb-hunt-card.is-completed {
+  opacity: 0.62;
+}
+
+.tqb-hunt-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 8px;
+}
+
+.tqb-hunt-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #fef3c7;
+}
+
+.tqb-hunt-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tqb-hunt-desc {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: #cbbba3;
+}
+
+.tqb-hunt-rewards {
+  font-size: 0.65rem;
+  color: #e9cf96;
+}
+
+.tqb-hunt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tqb-hunt-prog {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #d8c8ad;
+}
+
+.tqb-active-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 9px;
+  border-radius: 3px;
+  border: 1px solid #7c562c;
+  background: linear-gradient(180deg, #2d2115 0%, #1e160e 100%);
+}
+
 [hidden] {
   display: none !important;
 }

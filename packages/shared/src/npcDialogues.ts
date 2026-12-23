@@ -2547,6 +2547,187 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
         }
       ]
     }
+  ],
+
+  // === Regional Town Quest Board Hunt Warrants (Mirrorlake, Ironpeak, Dunes, Frostpeak, Caldera) ===
+  'accept:quest_hunt_mirrorlake_haul': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "LAKESIDE FISHERMAN’S CONTRACT: Haul 10 fresh catches from Mirrorlake Shores and grill 5 fish meals at the lakeside kitchen—claim gold, Cooking & Fishing XP, and Starlight Stones right at the Mirrorlake Pier Board!",
+      replies: [
+        {
+          id: 'ml_haul_accept',
+          label: "Pin my name to it—I'll bring in the catch!",
+          playerLine: "10 catches and 5 grilled meals? Consider Mirrorlake’s pier stocked!",
+          npcReaction: "Contract stamped for {playerName}. Tight lines off the crescent piers!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_hunt_mirrorlake_haul:claim_mirrorlake_board': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Ten fresh Mirrorlake catches hauled in and five hot meals off the brick hearth—signing off the Pier Board warrant!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Mirrorlake Pier Board stamped PAID: the lakeside smokehouse is overflowing! Your gold, Fishing & Cooking XP, and Starlight Stones are ready, {playerName}.",
+      replies: [
+        {
+          id: 'ml_haul_done',
+          label: 'Check the daily contracts next!',
+          playerLine: "Easy gold and skill XP—I'll keep an eye on this pier board!",
+          npcReaction: "Fresh lakeside notices rotate on the Mirrorlake Pier Board every UTC midnight."
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_hunt_ironpeak_depths': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "QUARRY FOREMAN’S WARRANT: Mine 10 ore seams across Ironpeak, then push into Ironpeak Deep Shafts and clear 18 cavern monsters crowding the galleries. Big Mining XP, Starlight Stones, and a 60% Weapon Scroll await!",
+      replies: [
+        {
+          id: 'ip_depths_accept',
+          label: "Pickaxe and blade ready—I'll clear the shafts!",
+          playerLine: "Ten ore seams and eighteen cavern beasts—signing the Ironpeak Quarry warrant!",
+          npcReaction: "Warrant logged for {playerName}. Watch your lantern in the deep galleries!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_hunt_ironpeak_depths:claim_ironpeak_board': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Ores hauled and eighteen Deep Shafts monsters cleared—turning in my Ironpeak Quarry warrant!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Ironpeak Quarry Board stamped PAID: the lower veins are open for mining once more! Collect your Mining XP, Starlight Stones, 60% Weapon Scroll, and gold, {playerName}.",
+      replies: [
+        {
+          id: 'ip_depths_done',
+          label: 'Time to smelt at the Blast Furnace!',
+          playerLine: "That ore and scroll will make a serious upgrade at the forge!",
+          npcReaction: "New quarry contracts pin to the slate every dawn."
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_hunt_dunes_mirage': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "CARAVAN GUARD WARRANT: Desert stalkers and Sand Djinns are ambushing spice trains across Sunscorched Dunes. Put down 25 desert foes and return to the Oasis Caravan Quest Board for heavy gold, XP, and forge stones!",
+      replies: [
+        {
+          id: 'dunes_hunt_accept',
+          label: "I'll clear the caravan trails!",
+          playerLine: "Twenty-five desert beasts? Consider the oasis routes secured!",
+          npcReaction: "Warrant sealed in sun-wax for {playerName}. Stay hydrated past the palms!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_hunt_dunes_mirage:claim_dunes_board': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Twenty-five desert foes cleared across Sunscorched Dunes—claiming the Oasis Caravan bounty!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Oasis Caravan Quest Board stamped PAID: the merchant trains roll freely again! Claim your Starlight Stones, Warding Charm, and gold, {playerName}.",
+      replies: [
+        {
+          id: 'dunes_hunt_done',
+          label: 'Ready for the Mirage Canyon push!',
+          playerLine: "Great payout—onward deeper into the red sands!",
+          npcReaction: "Fresh caravan contracts arrive at the Oasis board every dawn."
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_hunt_frostpeak_vanguard': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "SUMMIT WATCH WARRANT: Frost Yetis and Glacier Wyrms are pressing down toward the alpine camp. Clear 25 Summit foes and collect your Frostpeak Watch payout of Starlight Stones, scrolls, and massive Hero XP!",
+      replies: [
+        {
+          id: 'frost_hunt_accept',
+          label: "Taking the Summit Watch warrant!",
+          playerLine: "Twenty-five alpine beasts won't slow me down—signing the Frostpeak warrant!",
+          npcReaction: "Warrant pinned for {playerName}. Keep the summit fire at your back!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_hunt_frostpeak_vanguard:claim_frostpeak_board': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Twenty-five alpine foes cleared on Frostpeak Summit—reporting to the Frostpeak Watch Board!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Frostpeak Watch Board stamped PAID: the summit ridge holds firm! Claim your Starlight Stones, 60% Weapon Scroll, and gold, {playerName}.",
+      replies: [
+        {
+          id: 'frost_hunt_done',
+          label: 'Onto Glacier Ridge!',
+          playerLine: "Those stones and XP hit the spot—heading for the higher peaks!",
+          npcReaction: "Fresh alpine patrol notices pin to the Watch Board every dawn."
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_hunt_caldera_dominion': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "CALDERA WATCH WARRANT: Magma Hounds and Pyro Acolytes surge along the obsidian rim. Banish 25 volcanic foes across Obsidian Caldera and claim high-tier Starlight Stones, Warding Charms, and apex Hero XP!",
+      replies: [
+        {
+          id: 'caldera_hunt_accept',
+          label: "Claiming the Caldera Watch warrant!",
+          playerLine: "Twenty-five volcanic foes? Let’s turn up the heat!",
+          npcReaction: "Basalt warrant etched for {playerName}. Stand firm against the magma!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_hunt_caldera_dominion:claim_caldera_board': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Twenty-five volcanic foes banished across Obsidian Caldera—collecting the Caldera Watch bounty!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Caldera Watch Board stamped PAID: the volcanic rim bows to your mastery! Claim your Starlight Stones, Warding Charms, and gold, {playerName}.",
+      replies: [
+        {
+          id: 'caldera_hunt_done',
+          label: 'Nothing in the Caldera can stop me!',
+          playerLine: "Massive haul—ready for the Caldera Core!",
+          npcReaction: "New volcanic contracts ignite on the Caldera Watch Board every dawn."
+        }
+      ]
+    }
   ]
 };
 

@@ -17,11 +17,13 @@ import {
   getPortalSignpostPos,
   getSkillRank,
   getSmithingStationMeta,
+  getTownBoardReadyCount,
   getZoneSignpostTheme,
   hasQuestUnlock,
   isAimableMovementSpell,
   isIndoorCookingStation,
   ITEM_TEMPLATES,
+  TOWN_QUEST_BOARDS,
   ZONE_METADATA,
   isBoxWalkable,
   meetsLootRarityFilter,
@@ -2405,9 +2407,10 @@ export class WorldRenderer {
     }
 
     for (const npc of this.snapshot.npcs) {
+      const isBoard = npc.role === 'quest_board';
       const cx = (npc.x + 0.5) * ts;
-      const cy = (npc.y + 0.5) * ts;
-      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
+      const cy = (npc.y + (isBoard ? 0.36 : 0.5)) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * (isBoard ? 0.96 : 0.74)) {
         return { kind: 'npc', npc };
       }
     }
@@ -5943,7 +5946,8 @@ export class WorldRenderer {
       }
       const x = npc.x * ts;
       const y = npc.y * ts;
-      const img = this.atlas.npcs.get(npc.sprite);
+      const isBoard = npc.role === 'quest_board';
+      const img = isBoard ? undefined : this.atlas.npcs.get(npc.sprite);
       const roleIcon = getPixelIconCanvas(getNpcRoleIconKey(npc.role));
       const npcDrawSize = Math.round(ts * 1.5);
       const npcDrawX = Math.round(x - (npcDrawSize - ts) / 2);
@@ -5951,21 +5955,25 @@ export class WorldRenderer {
       yItems.push({
         sortY: (npc.y + 0.98) * ts,
         draw: () => {
-          this.drawGroundedContactShadow(ctx, x + ts / 2, Math.round(y + ts * 0.96), ts * 0.28);
-          if (img) {
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(img, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
-            ctx.restore();
+          if (isBoard) {
+            this.drawTownQuestBoard(ctx, npc, ts, now);
+          } else {
+            this.drawGroundedContactShadow(ctx, x + ts / 2, Math.round(y + ts * 0.96), ts * 0.28);
+            if (img) {
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(img, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
+              ctx.restore();
+            }
           }
         }
       });
-      const questDetail = getNpcQuestMarkerDetail(this.self, npc.id);
+      const questDetail = this.getEffectiveNpcMarker(npc);
       const isSpeakingNpc =
         this.activeDialogueSpeaker?.npcId === npc.id && this.activeDialogueSpeaker.speaker === 'npc';
-      const labelY = Math.round(y - ts * 0.24);
+      const labelY = Math.round(y - ts * (isBoard ? 0.68 : 0.24));
       labelDraws.push(() => {
-        this.drawWorldLabel(ctx, npc.name, x + ts / 2, labelY, '#f5de98', roleIcon);
+        this.drawWorldLabel(ctx, npc.name, x + ts / 2, labelY, isBoard ? '#fde68a' : '#f5de98', roleIcon);
         if (isSpeakingNpc) {
           this.drawDialogueSpeechBubble(ctx, x + ts / 2, labelY - 22, false, now);
         } else if (questDetail) {
@@ -15572,6 +15580,277 @@ export class WorldRenderer {
     ctx.restore();
   }
 
+  private getEffectiveNpcMarker(npc: NpcState): NpcQuestMarkerDetail | null {
+    if (!this.self) return null;
+    const questDetail = getNpcQuestMarkerDetail(this.self, npc.id);
+    if (npc.role !== 'quest_board') return questDetail;
+    const ready = getTownBoardReadyCount(this.self, npc.id, this.snapshot?.serverTime ?? Date.now());
+    if (ready.turninReady > 0 || ready.chestReady) {
+      return { kind: 'turnin', storyLine: 'hunt', questId: npc.id };
+    }
+    if (questDetail?.kind === 'turnin') return questDetail;
+    if (questDetail?.kind === 'available') return questDetail;
+    if (ready.availableDaily > 0) {
+      return { kind: 'available', storyLine: 'hunt', questId: npc.id };
+    }
+    return questDetail;
+  }
+
+  private drawTownQuestBoard(
+    ctx: CanvasRenderingContext2D,
+    npc: NpcState,
+    ts: number,
+    now: number
+  ): void {
+    const x = npc.x * ts;
+    const y = npc.y * ts;
+    const theme = TOWN_QUEST_BOARDS[npc.id]?.theme ?? 'oak_gold';
+
+    // Biome-tailored timber, roof, backing, and lantern palettes so every town board belongs to its region!
+    const palettes: Record<
+      string,
+      {
+        post: string;
+        postHi: string;
+        frame: string;
+        frameDark: string;
+        roof: string;
+        roofHi: string;
+        backing: string;
+        trim: string;
+        glow: string;
+        capSnow?: boolean;
+        capMoss?: boolean;
+        emberRune?: boolean;
+      }
+    > = {
+      oak_gold: {
+        post: '#5c381c',
+        postHi: '#8a582e',
+        frame: '#6e4220',
+        frameDark: '#361f0d',
+        roof: '#7c2d12',
+        roofHi: '#b45309',
+        backing: '#9a683a',
+        trim: '#facc15',
+        glow: 'rgba(253, 210, 96, 0.28)'
+      },
+      driftwood: {
+        post: '#5b5349',
+        postHi: '#857b6e',
+        frame: '#6b6052',
+        frameDark: '#322d26',
+        roof: '#275a78',
+        roofHi: '#3b82a6',
+        backing: '#8f7556',
+        trim: '#7dd3fc',
+        glow: 'rgba(254, 215, 118, 0.25)'
+      },
+      mossy_cedar: {
+        post: '#4d321c',
+        postHi: '#744b2b',
+        frame: '#5a3a21',
+        frameDark: '#2a1a0e',
+        roof: '#2d5a2e',
+        roofHi: '#4f8a48',
+        backing: '#875c36',
+        trim: '#86efac',
+        glow: 'rgba(253, 224, 128, 0.24)',
+        capMoss: true
+      },
+      iron_slate: {
+        post: '#3d4552',
+        postHi: '#64748b',
+        frame: '#475569',
+        frameDark: '#1e293b',
+        roof: '#334155',
+        roofHi: '#64748b',
+        backing: '#6d5542',
+        trim: '#fb923c',
+        glow: 'rgba(251, 146, 60, 0.30)'
+      },
+      sandstone: {
+        post: '#9c7848',
+        postHi: '#caa66e',
+        frame: '#b0864f',
+        frameDark: '#5b4120',
+        roof: '#9a3412',
+        roofHi: '#dc6838',
+        backing: '#8f6236',
+        trim: '#fde047',
+        glow: 'rgba(251, 191, 36, 0.28)'
+      },
+      frost_pine: {
+        post: '#475569',
+        postHi: '#7689a3',
+        frame: '#526074',
+        frameDark: '#1f2937',
+        roof: '#3b5b7a',
+        roofHi: '#6791b8',
+        backing: '#7c6248',
+        trim: '#bae6fd',
+        glow: 'rgba(254, 215, 118, 0.28)',
+        capSnow: true
+      },
+      obsidian: {
+        post: '#26212c',
+        postHi: '#4a4054',
+        frame: '#312a38',
+        frameDark: '#141019',
+        roof: '#3b1d22',
+        roofHi: '#7f1d1d',
+        backing: '#4a3533',
+        trim: '#fb923c',
+        glow: 'rgba(249, 115, 22, 0.36)',
+        emberRune: true
+      }
+    };
+    const pal = palettes[theme] ?? palettes.oak_gold;
+
+    const u = Math.max(1, ts / 24);
+    const cx = Math.round(x + ts * 0.5);
+    const footY = Math.round(y + ts * 0.96);
+
+    ctx.save();
+    // Grounded contact shadow beneath both sturdy timber posts
+    this.drawGroundedContactShadow(ctx, cx, footY, ts * 0.56);
+
+    const postW = Math.round(4 * u);
+    const postH = Math.round(23 * u);
+    const leftPostX = Math.round(cx - 12 * u);
+    const rightPostX = Math.round(cx + 8 * u);
+    const postTopY = footY - postH;
+
+    // Grounded stone plinth bases anchoring posts solidly into the terrain
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillRect(leftPostX - Math.round(1.5 * u), footY - Math.round(3 * u), postW + Math.round(3 * u), Math.round(3.5 * u));
+    ctx.fillRect(rightPostX - Math.round(1.5 * u), footY - Math.round(3 * u), postW + Math.round(3 * u), Math.round(3.5 * u));
+    ctx.fillStyle = '#71717a';
+    ctx.fillRect(leftPostX - Math.round(1 * u), footY - Math.round(3 * u), postW + Math.round(2 * u), Math.round(1.2 * u));
+    ctx.fillRect(rightPostX - Math.round(1 * u), footY - Math.round(3 * u), postW + Math.round(2 * u), Math.round(1.2 * u));
+
+    // Twin vertical support posts with 16-bit highlight edge
+    for (const pxPos of [leftPostX, rightPostX]) {
+      ctx.fillStyle = pal.frameDark;
+      ctx.fillRect(pxPos - 1, postTopY, postW + 2, postH - Math.round(2 * u));
+      ctx.fillStyle = pal.post;
+      ctx.fillRect(pxPos, postTopY, postW, postH - Math.round(2.5 * u));
+      ctx.fillStyle = pal.postHi;
+      ctx.fillRect(pxPos, postTopY, Math.max(1, Math.round(1.2 * u)), postH - Math.round(3 * u));
+    }
+
+    // Noticeboard frame & cork backing panel
+    const boardW = Math.round(30 * u);
+    const boardH = Math.round(18 * u);
+    const boardX = Math.round(cx - boardW / 2);
+    const boardY = Math.round(footY - 26 * u);
+
+    ctx.fillStyle = pal.frameDark;
+    ctx.fillRect(boardX - Math.round(1.5 * u), boardY - Math.round(1.2 * u), boardW + Math.round(3 * u), boardH + Math.round(2.6 * u));
+    ctx.fillStyle = pal.frame;
+    ctx.fillRect(boardX, boardY, boardW, boardH);
+    ctx.fillStyle = pal.postHi;
+    ctx.fillRect(boardX + Math.round(1 * u), boardY + Math.round(1 * u), boardW - Math.round(2 * u), Math.round(1.2 * u));
+
+    // Inner recessed wood/cork backing
+    const innerX = boardX + Math.round(2.4 * u);
+    const innerY = boardY + Math.round(2.4 * u);
+    const innerW = boardW - Math.round(4.8 * u);
+    const innerH = boardH - Math.round(4.8 * u);
+    ctx.fillStyle = pal.frameDark;
+    ctx.fillRect(innerX - 1, innerY - 1, innerW + 2, innerH + 2);
+    ctx.fillStyle = pal.backing;
+    ctx.fillRect(innerX, innerY, innerW, innerH);
+    // Horizontal plank grain lines
+    ctx.fillStyle = 'rgba(24, 14, 6, 0.22)';
+    ctx.fillRect(innerX, innerY + Math.round(innerH * 0.34), innerW, Math.max(1, Math.round(0.8 * u)));
+    ctx.fillRect(innerX, innerY + Math.round(innerH * 0.68), innerW, Math.max(1, Math.round(0.8 * u)));
+
+    // Pinned parchment contracts with ink lines, wax seals & subtle corner flutter!
+    const flutter = Math.sin(now / 620 + npc.x * 0.7) * 0.7 * u;
+    const notes = [
+      { ox: 1.4, oy: 1.2, w: 6.4, h: 7.4, bg: '#fef3c7', seal: '#dc2626', fl: 0 },
+      { ox: 9.2, oy: 0.9, w: 6.8, h: 6.4, bg: '#fde68a', seal: '#d97706', fl: 0 },
+      { ox: 17.4, oy: 1.5, w: 6.2, h: 7.6, bg: '#fffbeb', seal: '#16a34a', fl: flutter },
+      { ox: 4.8, oy: 6.8, w: 6.6, h: 5.8, bg: '#fef9c3', seal: '#b91c1c', fl: -flutter * 0.7 },
+      { ox: 13.0, oy: 6.6, w: 5.8, h: 5.6, bg: '#fde68a', seal: '#2563eb', fl: 0 }
+    ];
+    for (const n of notes) {
+      const nx = Math.round(innerX + n.ox * u);
+      const ny = Math.round(innerY + n.oy * u);
+      const nw = Math.round(n.w * u);
+      const nh = Math.round(n.h * u);
+      // Drop shadow under parchment
+      ctx.fillStyle = 'rgba(20, 12, 6, 0.35)';
+      ctx.fillRect(nx + Math.round(0.8 * u), ny + Math.round(0.9 * u), nw, nh);
+      // Parchment sheet (slight breeze sway on lower edge)
+      ctx.fillStyle = n.bg;
+      ctx.fillRect(nx, ny, nw, Math.max(2, nh - Math.round(1.2 * u)));
+      ctx.fillRect(nx + Math.round(n.fl), ny + Math.max(1, nh - Math.round(1.6 * u)), nw, Math.round(1.6 * u));
+      // Inked script lines
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(nx + Math.round(1.1 * u), ny + Math.round(2.1 * u), Math.max(2, nw - Math.round(2.4 * u)), Math.max(1, Math.round(0.75 * u)));
+      ctx.fillRect(nx + Math.round(1.1 * u), ny + Math.round(3.7 * u), Math.max(2, nw - Math.round(3.2 * u)), Math.max(1, Math.round(0.75 * u)));
+      // Wax pin/seal dot
+      ctx.fillStyle = n.seal;
+      ctx.fillRect(nx + Math.round(nw * 0.44), ny + Math.round(0.5 * u), Math.max(2, Math.round(1.4 * u)), Math.max(2, Math.round(1.4 * u)));
+    }
+
+    // Pitched rain-shelter shingle roof over the Quest Board
+    const roofW = boardW + Math.round(6 * u);
+    const roofH = Math.round(5.2 * u);
+    const roofX = Math.round(cx - roofW / 2);
+    const roofY = boardY - roofH + Math.round(1.2 * u);
+
+    ctx.fillStyle = pal.frameDark;
+    ctx.fillRect(roofX - 1, roofY + Math.round(1.2 * u), roofW + 2, roofH);
+    ctx.fillStyle = pal.roof;
+    ctx.fillRect(roofX, roofY + Math.round(1.4 * u), roofW, roofH - Math.round(1.2 * u));
+    ctx.fillStyle = pal.roofHi;
+    ctx.fillRect(roofX + Math.round(2 * u), roofY, roofW - Math.round(4 * u), Math.round(2.4 * u));
+
+    // Biome roof flourishes (golden crest, moss tufts, alpine snow drift, or glowing caldera runes)
+    if (pal.capSnow) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(roofX + Math.round(1.5 * u), roofY - Math.round(0.5 * u), roofW - Math.round(3 * u), Math.round(2.1 * u));
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillRect(roofX + Math.round(4 * u), roofY + Math.round(1.3 * u), Math.round(6 * u), Math.round(1.1 * u));
+      ctx.fillRect(roofX + roofW - Math.round(11 * u), roofY + Math.round(1.3 * u), Math.round(5 * u), Math.round(1.1 * u));
+    } else if (pal.capMoss) {
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(roofX + Math.round(3 * u), roofY + Math.round(0.2 * u), Math.round(7 * u), Math.round(1.5 * u));
+      ctx.fillRect(roofX + roofW - Math.round(12 * u), roofY + Math.round(0.4 * u), Math.round(6 * u), Math.round(1.4 * u));
+    } else if (pal.emberRune) {
+      const runeAlpha = 0.65 + 0.35 * Math.sin(now / 380);
+      ctx.fillStyle = `rgba(251, 146, 60, ${runeAlpha.toFixed(2)})`;
+      ctx.fillRect(cx - Math.round(4 * u), roofY + Math.round(2.4 * u), Math.round(8 * u), Math.round(1.2 * u));
+    }
+    // Center metal crest / emblem on the gable ridge
+    ctx.fillStyle = pal.trim;
+    ctx.fillRect(cx - Math.round(2.2 * u), roofY + Math.round(1.4 * u), Math.round(4.4 * u), Math.round(2.4 * u));
+
+    // Warm hanging brass lantern off the right eave post
+    const lanX = roofX + roofW - Math.round(1.5 * u);
+    const lanY = roofY + roofH + Math.round(0.5 * u);
+    const flicker = 0.88 + 0.12 * Math.sin(now / 180 + npc.y);
+    const glowGrad = ctx.createRadialGradient(lanX, lanY + Math.round(2.5 * u), 1, lanX, lanY + Math.round(2.5 * u), Math.round(10 * u * flicker));
+    glowGrad.addColorStop(0, pal.glow);
+    glowGrad.addColorStop(1, 'rgba(255, 190, 80, 0)');
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(lanX, lanY + Math.round(2.5 * u), Math.round(10 * u * flicker), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lantern bracket & glowing amber pane
+    ctx.fillStyle = '#292524';
+    ctx.fillRect(lanX - Math.round(2.2 * u), lanY - Math.round(0.8 * u), Math.round(3.6 * u), Math.round(1.1 * u));
+    ctx.fillRect(lanX - Math.round(1.6 * u), lanY + Math.round(0.3 * u), Math.round(3.2 * u), Math.round(4.2 * u));
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(lanX - Math.round(0.9 * u), lanY + Math.round(1.1 * u), Math.round(1.8 * u), Math.round(2.4 * u));
+
+    ctx.restore();
+  }
+
   private drawQuestMarkerBadge(
     ctx: CanvasRenderingContext2D,
     cx: number,
@@ -15999,21 +16278,32 @@ export class WorldRenderer {
       ctx.fillRect(toX(m.x), toY(m.y), sz, sz);
     }
 
-    // Live Zone NPCs: warm gold-cream dots + collect actionable ! / ? quest badges!
+    // Live Zone NPCs: warm gold-cream dots (and amber noticeboard squares for Town Quest Boards!) + actionable ! / ? badges
     const npcR = Math.max(2.0, Math.min(3.0, scale * 0.54));
     for (const npc of this.snapshot.npcs) {
       if (!isExplored(npc.x, npc.y)) continue;
       const nx = toX(npc.x + 0.5);
       const ny = toY(npc.y + 0.5);
-      ctx.beginPath();
-      ctx.arc(nx, ny, npcR, 0, Math.PI * 2);
-      ctx.fillStyle = '#f5de98';
-      ctx.fill();
-      ctx.lineWidth = 0.9;
-      ctx.strokeStyle = 'rgba(12, 10, 8, 0.9)';
-      ctx.stroke();
+      if (npc.role === 'quest_board') {
+        const bw = Math.max(4.6, npcR * 2.2);
+        const bh = Math.max(3.6, npcR * 1.7);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(nx - bw / 2 - 0.8, ny - bh / 2 - 0.8, bw + 1.6, bh + 1.6);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(nx - bw / 2, ny - bh / 2, bw, bh);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(nx - bw * 0.32, ny - bh * 0.25, bw * 0.64, bh * 0.5);
+      } else {
+        ctx.beginPath();
+        ctx.arc(nx, ny, npcR, 0, Math.PI * 2);
+        ctx.fillStyle = '#f5de98';
+        ctx.fill();
+        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = 'rgba(12, 10, 8, 0.9)';
+        ctx.stroke();
+      }
 
-      const det = getNpcQuestMarkerDetail(this.self, npc.id);
+      const det = this.getEffectiveNpcMarker(npc);
       if (det && det.kind !== 'progress') {
         minimapQuestIcons.push({ x: nx, y: ny, detail: det });
       }

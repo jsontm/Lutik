@@ -302,6 +302,7 @@ export type ModalId =
   | 'talents'
   | 'jobs'
   | 'quests'
+  | 'quest_board'
   | 'dialogue'
   | 'quest_complete'
   | 'forge'
@@ -453,6 +454,7 @@ export interface ModalContext {
   questSearch: string;
   abilitiesTab: AbilitiesTabMode;
   activeJobInstructor: NpcState | null;
+  activeQuestBoardNpc: NpcState | null;
   skillsTab: SkillsTabMode;
   petsTab: PetsTabMode;
   bankFilter: BankFilterMode;

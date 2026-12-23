@@ -39,7 +39,8 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
       { id: 'npc_slayer', name: 'Vex the Slayer Master', role: 'slayer_master' },
       { id: 'npc_stylist', name: 'Mira the Royal Stylist', role: 'stylist' },
       { id: 'npc_exchange', name: 'Clerk Aurelia (Grand Exchange)', role: 'exchange_clerk' },
-      { id: 'npc_merchant', name: 'Bram the Quartermaster', role: 'merchant' }
+      { id: 'npc_merchant', name: 'Bram the Quartermaster', role: 'merchant' },
+      { id: 'board_valenhold', name: 'Valenhold Quest Board', role: 'quest_board' }
     ]
   },
   mirrorlake: {
@@ -48,7 +49,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Peaceful Zone • Expansive Crescent Lake, 4 Fishing Piers & Brick Kitchen',
     isSafeZone: true,
     isInterior: false,
-    npcs: [{ id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' }]
+    npcs: [
+      { id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' },
+      { id: 'board_mirrorlake', name: 'Mirrorlake Pier Board', role: 'quest_board' }
+    ]
   },
   whisperwood: {
     id: 'whisperwood',
@@ -56,7 +60,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Peaceful Zone • Sunlit Timberlands, Woodland Stream & Rowan’s Forestry Camp',
     isSafeZone: true,
     isInterior: false,
-    npcs: [{ id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' }]
+    npcs: [
+      { id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' },
+      { id: 'board_whisperwood', name: 'Whisperwood Camp Board', role: 'quest_board' }
+    ]
   },
   ironpeak: {
     id: 'ironpeak',
@@ -66,7 +73,8 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: false,
     npcs: [
       { id: 'npc_miner', name: 'Master Miner Torin', role: 'miner' },
-      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' }
+      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' },
+      { id: 'board_ironpeak', name: 'Ironpeak Quarry Board', role: 'quest_board' }
     ]
   },
   ironpeak_depths: {
@@ -155,7 +163,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 4 Desert Frontier • Lv. 61–70 Mirage Oasis & Nomad Camp',
     isSafeZone: false,
     isInterior: false,
-    npcs: [{ id: 'npc_zahra', name: 'Nomad Sage Zahra', role: 'apothecary' }]
+    npcs: [
+      { id: 'npc_zahra', name: 'Nomad Sage Zahra', role: 'apothecary' },
+      { id: 'board_sunscorched_dunes', name: 'Oasis Caravan Quest Board', role: 'quest_board' }
+    ]
   },
   mirage_canyon: {
     id: 'mirage_canyon',
@@ -171,7 +182,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 5 Alpine Proving Grounds • Lv. 81–90 Frost Yetis & Glacier Wyrms',
     isSafeZone: false,
     isInterior: false,
-    npcs: [{ id: 'npc_eirik', name: 'Frostwarden Eirik', role: 'explorer' }]
+    npcs: [
+      { id: 'npc_eirik', name: 'Frostwarden Eirik', role: 'explorer' },
+      { id: 'board_frostpeak', name: 'Frostpeak Watch Board', role: 'quest_board' }
+    ]
   },
   glacier_ridge: {
     id: 'glacier_ridge',
@@ -187,7 +201,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 7 Volcanic Rim • Lv. 121–132 Magma Hounds & Pyro Acolytes',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [{ id: 'board_caldera', name: 'Caldera Watch Board', role: 'quest_board' }]
   },
   caldera_core: {
     id: 'caldera_core',

@@ -1,6 +1,7 @@
 import { BEGINNER_STARTER_SPELLS, CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
 import { ensureDailyBountiesState } from './eventsAndBounties.js';
+import { ensureTownBoardState } from './questBoard.js';
 import { createItemInstance, getDefaultScrollSlots, getItemRequiredJobTier, ITEM_TEMPLATES } from './items.js';
 import {
   INTERIOR_BLUEPRINTS,
@@ -491,6 +492,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   });
   parsed.loadouts = normalizedLoadouts;
   parsed.dailyBounties = ensureDailyBountiesState(parsed.dailyBounties);
+  parsed.townBoard = ensureTownBoardState(parsed.townBoard);
 
   // Backfill MapleStory Scroll Slots, Set IDs & Weapon Slot on existing equipment / skilling tools
   const hydrateEquipmentItem = (item: PlayerState['inventory'][number] | undefined) => {
@@ -722,6 +724,7 @@ export function createNewPlayer(
     bestTrialWave: 0,
     loadouts: Array.from({ length: MAX_GEAR_LOADOUTS }, () => null),
     dailyBounties: ensureDailyBountiesState(undefined),
+    townBoard: ensureTownBoardState(undefined),
     equipment,
     inventory,
     bank: [],

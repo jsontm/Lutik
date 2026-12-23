@@ -2136,7 +2136,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     completionSummary: 'You conquered the Infernal Behemoths of Caldera Core and claimed the Caldera Heart Amulet!'
   },
 
-  // ==================== HIGH-KILL MMO GRINDING SIDE HUNTS (Era 1–2) ====================
+  // ==================== TOWN QUEST BOARD HUNT BOUNTIES (Era 1–2) ====================
   quest_side_meadow_slime_cull: {
     id: 'quest_side_meadow_slime_cull',
     order: 21,
@@ -2146,26 +2146,26 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 1,
-    startNpcId: 'npc_merchant',
-    startNpcName: 'Bram the Quartermaster',
+    startNpcId: 'board_valenhold',
+    startNpcName: 'Valenhold Quest Board',
     startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven — Market Square',
-    startHint: 'Speak to Bram the Quartermaster in Valenhold Haven to accept this 20-kill Whispering Meadows hunting bounty.',
+    startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
+    startHint: 'Check the Valenhold Quest Board by the Fountain Plaza to accept this 20-kill Whispering Meadows hunting bounty.',
     shortSummary:
       'Long-form hunting bounty: thin out 20 Emerald Slimes in Whispering Meadows while grinding for early drops and XP.',
     requirements: {},
     acceptDialogue: {
       greeting:
-        'Looking for a real payout while you train east of town? The Emerald Slime tide keeps spilling right up to the road. Put down 20 Emerald Slimes in Whispering Meadows and I’ll pay you in gold, potions, and Starlight Stones!',
+        'POSTED BY THE VALENHOLD GUARD: Emerald Slimes keep spilling right up to the east road. Put down 20 Emerald Slimes in Whispering Meadows and claim your payout in gold, potions, and Starlight Stones right at the Quest Board!',
       acceptLabel: 'Accept Hunt: Slime Tide Cleanup (20 Slimes)',
       acceptedReply:
-        'Great! Knock out 20 Emerald Slimes in Whispering Meadows while you farm drops, then report back to me for a hefty bonus.'
+        'Bounty claimed! Knock out 20 Emerald Slimes in Whispering Meadows while you farm drops, then return to the Valenhold Quest Board to collect.'
     },
     stages: [
       {
         id: 'cull_20_slimes',
         journalEntry:
-          'Bram posted a heavy hunting bounty: defeat 20 Emerald Slimes in Whispering Meadows.',
+          'I pulled a standing Hunt Bounty from the Valenhold Quest Board: defeat 20 Emerald Slimes in Whispering Meadows.',
         objectiveLabel: 'Defeat 20 Emerald Slimes in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
@@ -2177,13 +2177,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_bram_slime_cull',
-        journalEntry: 'I cleared 20 Emerald Slimes! I should return to Bram the Quartermaster to collect my hunting bounty.',
-        objectiveLabel: 'Return to Bram the Quartermaster in Valenhold',
+        journalEntry: 'I cleared 20 Emerald Slimes! I should return to the Valenhold Quest Board to claim my hunting bounty.',
+        objectiveLabel: 'Claim reward at Valenhold Quest Board',
         objective: {
           kind: 'talk_npc',
-          npcId: 'npc_merchant',
+          npcId: 'board_valenhold',
           buttonLabel: '[Hunt Bounty] Claim Slime Tide Cleanup Payout',
-          npcReply: 'Twenty slimes down — the east road looks spotless! Here’s your bounty gold, Starlight Stones, and potions.'
+          npcReply: 'Twenty slimes down — the east road looks spotless! Your bounty gold, Starlight Stones, and potions are paid in full.'
         }
       }
     ],
@@ -2197,7 +2197,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['1 Quest Point & 420 Hero XP', '2× Starlight Stone & 5× Crimson Potion', '220 Gold Bounty']
     },
-    completionSummary: 'You cleared 20 Emerald Slimes from Whispering Meadows and collected Bram’s Slime Tide bounty!'
+    completionSummary: 'You cleared 20 Emerald Slimes from Whispering Meadows and collected the Valenhold Quest Board bounty!'
   },
 
   quest_side_boar_tusk_bounty: {
@@ -2209,17 +2209,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 1,
-    startNpcId: 'npc_merchant',
-    startNpcName: 'Bram the Quartermaster',
+    startNpcId: 'board_valenhold',
+    startNpcName: 'Valenhold Quest Board',
     startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven — Market Square',
-    startHint: 'Speak to Bram the Quartermaster in Valenhold Haven at Level 4+ for this 25-kill Wild Boar grinding hunt.',
+    startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
+    startHint: 'Check the Valenhold Quest Board at Level 4+ for this 25-kill Wild Boar grinding hunt.',
     shortSummary:
-      'Long-form hunting bounty: defeat 25 Wild Boars in Whispering Meadows and bring back 6 Cracked Boar Tusks for a 100% Weapon Scroll!',
+      'Long-form hunting bounty: defeat 25 Wild Boars in Whispering Meadows and turn in 6 Cracked Boar Tusks at the board for a 100% Weapon Scroll!',
     requirements: { minLevel: 4 },
     acceptDialogue: {
       greeting:
-        'Wild Boars in the deeper end of Whispering Meadows have been smashing our merchant wagons! Clear out 25 Wild Boars and haul back 6 Cracked Boar Tusks — I’ll reward you with a guaranteed 100% Weapon Scroll and Starlight Stones.',
+        'POSTED BY THE MERCHANTS GUILD: Wild Boars in the deeper end of Whispering Meadows have been smashing our supply wagons! Clear 25 Wild Boars and drop off 6 Cracked Boar Tusks at the board for a guaranteed 100% Weapon Scroll and Starlight Stones.',
       acceptLabel: 'Accept Hunt: Wild Boar Stampede (25 Boars)',
       acceptedReply: 'Hunt 25 Wild Boars in Whispering Meadows and collect 6 Cracked Boar Tusks in your Quest Bag!'
     },
@@ -2227,7 +2227,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'cull_25_boars',
         journalEntry:
-          'Bram tasked me with hunting 25 Wild Boars in Whispering Meadows and collecting 6 Cracked Boar Tusks.',
+          'I took a Merchants Guild Hunt Bounty from the Valenhold Quest Board: defeat 25 Wild Boars in Whispering Meadows and gather 6 Cracked Boar Tusks.',
         objectiveLabel: 'Defeat 25 Wild Boars in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
@@ -2240,17 +2240,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'deliver_boar_tusks',
         journalEntry:
-          'I broke the Wild Boar stampede! Now I should bring 6 Cracked Boar Tusks to Bram the Quartermaster in Valenhold.',
-        objectiveLabel: 'Deliver 6 Cracked Boar Tusks to Bram in Valenhold',
+          'I broke the Wild Boar stampede! Now I should turn in 6 Cracked Boar Tusks at the Valenhold Quest Board.',
+        objectiveLabel: 'Turn in 6 Cracked Boar Tusks at Valenhold Quest Board',
         objective: {
           kind: 'deliver_item',
-          npcId: 'npc_merchant',
+          npcId: 'board_valenhold',
           itemTemplateId: 'quest_boar_tusk',
           count: 6,
           consume: true,
           buttonLabel: '[Hunt Bounty] Turn in 6 Cracked Boar Tusks',
           missingHint: 'Keep hunting Wild Boars in Whispering Meadows until you have 6 Cracked Boar Tusks in your Quest tab!',
-          npcReply: 'Now that’s a hunter’s haul! Take this 100% Weapon Scroll, Starlight Stones, and gold — you earned every coin.'
+          npcReply: 'Now that’s a hunter’s haul! Take your 100% Weapon Scroll, Starlight Stones, and gold — every coin earned.'
         }
       }
     ],
@@ -2264,7 +2264,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['1 Quest Point & 620 Hero XP', '1× 100% Weapon Scroll (Guaranteed Upgrade!)', '2× Starlight Stone & 320 Gold']
     },
-    completionSummary: 'You culled 25 Wild Boars and delivered 6 Cracked Boar Tusks to Bram for a 100% Weapon Scroll!'
+    completionSummary: 'You culled 25 Wild Boars and turned in 6 Cracked Boar Tusks at the Valenhold Quest Board for a 100% Weapon Scroll!'
   },
 
   quest_side_briarwood_purge: {
@@ -2276,24 +2276,24 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 2,
-    startNpcId: 'npc_woodsman',
-    startNpcName: 'Forester Rowan',
+    startNpcId: 'board_whisperwood',
+    startNpcName: 'Whisperwood Camp Board',
     startZoneId: 'whisperwood',
-    startLocationHint: 'Whisperwood Grove — Woodcutter Camp',
-    startHint: 'Speak to Forester Rowan in Whisperwood Grove at Level 10+ for this 30-kill Briarwood grinding bounty.',
+    startLocationHint: 'Whisperwood Grove — Camp Quest Board',
+    startHint: 'Check the Whisperwood Camp Board at Level 10+ for this 30-kill Briarwood grinding bounty.',
     shortSummary:
       'Long-form hunting bounty: drive back 30 Timber Wolves, Briar Spiders, and Brutes in Briarwood Thicket to keep Whisperwood safe.',
     requirements: { minLevel: 10 },
     acceptDialogue: {
       greeting:
-        'Packs of wolves and spiders from Briarwood Thicket keep creeping toward my logging camp! If you’re farming Briarwood for Lv.9–18 loot, thin out 30 beasts there and I’ll hand over Starlight Stones and a Warding Charm.',
+        'POSTED BY ROWAN’S FORESTERS: Packs of wolves and spiders from Briarwood Thicket keep creeping toward the logging camp! Thin out 30 beasts in Briarwood Thicket and collect Starlight Stones and a Warding Charm at the Whisperwood Camp Board.',
       acceptLabel: 'Accept Hunt: Briarwood Pack Purge (30 Kills)',
-      acceptedReply: 'Clear 30 monsters inside Briarwood Thicket and come back to Whisperwood Grove for your bounty!'
+      acceptedReply: 'Clear 30 monsters inside Briarwood Thicket and return to the Whisperwood Camp Board for your bounty!'
     },
     stages: [
       {
         id: 'cull_30_briarwood',
-        journalEntry: 'Forester Rowan offered a big hunting bounty to defeat 30 monsters inside Briarwood Thicket.',
+        journalEntry: 'I pulled a forestry Hunt Bounty from the Whisperwood Camp Board: defeat 30 monsters inside Briarwood Thicket.',
         objectiveLabel: 'Defeat 30 monsters in Briarwood Thicket',
         objective: {
           kind: 'kill_monster',
@@ -2304,13 +2304,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_rowan_briar_purge',
-        journalEntry: 'I defeated 30 monsters in Briarwood Thicket! I should return to Forester Rowan in Whisperwood Grove.',
-        objectiveLabel: 'Return to Forester Rowan in Whisperwood Grove',
+        journalEntry: 'I defeated 30 monsters in Briarwood Thicket! I should return to the Whisperwood Camp Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Whisperwood Camp Board',
         objective: {
           kind: 'talk_npc',
-          npcId: 'npc_woodsman',
+          npcId: 'board_whisperwood',
           buttonLabel: '[Hunt Bounty] Claim Briarwood Pack Purge Reward',
-          npcReply: 'Thirty beasts down! My woodcutters can breathe easy again — take this Warding Charm, Starlight Stones, and gold!'
+          npcReply: 'Thirty beasts down! The Whisperwood logging roads can breathe easy again — your Warding Charm, Starlight Stones, and gold are stamped paid!'
         }
       }
     ],
@@ -2324,7 +2324,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['2 Quest Points & 1,280 Hero XP', '3× Starlight Stone & 1× Warding Charm', '560 Gold Bounty']
     },
-    completionSummary: 'You purged 30 Briarwood Thicket monsters for Forester Rowan, earning Starlight Stones & a Warding Charm!'
+    completionSummary: 'You purged 30 Briarwood Thicket monsters from the Whisperwood Camp Board, earning Starlight Stones & a Warding Charm!'
   },
 
   quest_side_goblin_warfront_cull: {
@@ -2336,24 +2336,24 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 2,
-    startNpcId: 'npc_slayer',
-    startNpcName: 'Vex the Slayer Master',
+    startNpcId: 'board_valenhold',
+    startNpcName: 'Valenhold Quest Board',
     startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
-    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 22+ for this 35-kill Goblin Outpost warfront contract.',
+    startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
+    startHint: 'Check the Valenhold Quest Board at Level 22+ for this 35-kill Goblin Outpost warfront contract.',
     shortSummary:
       'Long-form hunting bounty: wage a full campaign against 35 raiders inside Goblin Outpost for massive XP, Starlight Stones, and a 60% Weapon Scroll.',
     requirements: { minLevel: 22 },
     acceptDialogue: {
       greeting:
-        'A quick raid won’t break a goblin clan — they breed back overnight! Take my standing warfront contract: put down 35 monsters in Goblin Outpost while you farm their gear drops, and I’ll pay out serious gold, XP, and forge stones.',
+        'POSTED BY THE SLAYER LODGE: A quick raid won’t break a goblin clan — take this standing warfront warrant from the board! Put down 35 monsters in Goblin Outpost while farming gear drops for serious gold, XP, and forge stones.',
       acceptLabel: 'Accept Hunt: 35 Goblin Raiders',
-      acceptedReply: 'Stack those kills in Goblin Outpost — 35 raiders down, then collect your warfront payout from me!'
+      acceptedReply: 'Warrant signed! Stack 35 kills in Goblin Outpost, then claim your warfront payout at the Valenhold Quest Board.'
     },
     stages: [
       {
         id: 'cull_35_goblins',
-        journalEntry: 'Vex gave me a warfront grinding contract: defeat 35 monsters in Goblin Outpost.',
+        journalEntry: 'I pulled a warfront Hunt Warrant from the Valenhold Quest Board: defeat 35 monsters in Goblin Outpost.',
         objectiveLabel: 'Defeat 35 monsters in Goblin Outpost',
         objective: {
           kind: 'kill_monster',
@@ -2364,13 +2364,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_vex_goblin_cull',
-        journalEntry: 'I defeated 35 raiders in Goblin Outpost! I should report back to Vex the Slayer Master.',
-        objectiveLabel: 'Return to Vex the Slayer Master in Valenhold',
+        journalEntry: 'I defeated 35 raiders in Goblin Outpost! I should return to the Valenhold Quest Board to claim my warfront payout.',
+        objectiveLabel: 'Claim reward at Valenhold Quest Board',
         objective: {
           kind: 'talk_npc',
-          npcId: 'npc_slayer',
+          npcId: 'board_valenhold',
           buttonLabel: '[Hunt Bounty] Claim 35 Goblin Raiders Payout',
-          npcReply: 'Thirty-five goblins laid flat! That’s how an adventurer levels up — take your stones, weapon scroll, and gold!'
+          npcReply: 'Thirty-five goblins laid flat! Your Slayer Lodge warfront bounty — stones, weapon scroll, and gold — is ready!'
         }
       }
     ],
@@ -2384,7 +2384,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['2 Quest Points & 2,850 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '960 Gold Bounty']
     },
-    completionSummary: 'You crushed 35 Goblin Outpost raiders for Vex, banking huge XP, Starlight Stones, and a 60% Weapon Scroll!'
+    completionSummary: 'You crushed 35 Goblin Outpost raiders from the Valenhold Quest Board, banking huge XP, Starlight Stones, and a 60% Weapon Scroll!'
   },
 
   quest_side_catacomb_crusade: {
@@ -2396,24 +2396,24 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 2,
-    startNpcId: 'npc_healer',
-    startNpcName: 'Sister Elara',
+    startNpcId: 'board_valenhold',
+    startNpcName: 'Valenhold Quest Board',
     startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven — Sanctuary Fountain',
-    startHint: 'Speak to Sister Elara beside Valenhold Fountain at Level 32+ for this 40-kill Sunken Catacombs grinding crusade.',
+    startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
+    startHint: 'Check the Valenhold Quest Board at Level 32+ for this 40-kill Sunken Catacombs grinding crusade.',
     shortSummary:
       'Long-form hunting bounty: banish 40 restless undead inside Sunken Catacombs (Lv.31–40) to power up your 2nd Job specialization with huge XP & forge supplies!',
     requirements: { minLevel: 32 },
     acceptDialogue: {
       greeting:
-        'Settling into your 2nd Job specialization? The Sunken Catacombs are brimming with restless skeletons and bone archers. Banish 40 undead in the Catacombs while you hunt for Rare drops — my Sanctuary will reward you handsomely!',
+        'POSTED BY THE SANCTUARY ORDER: Restless skeletons and bone archers overflow the Sunken Catacombs. Banish 40 undead in the Catacombs while hunting for Rare drops and claim the Sanctuary bounty right at the Valenhold Quest Board!',
       acceptLabel: 'Accept Hunt: Undead Crusade (40 Undead)',
-      acceptedReply: 'Walk in radiance! Put 40 undead to rest in Sunken Catacombs and return to Valenhold Fountain for your blessing.'
+      acceptedReply: 'Crusade warrant claimed! Put 40 undead to rest in Sunken Catacombs and return to the Valenhold Quest Board.'
     },
     stages: [
       {
         id: 'cull_40_catacombs',
-        journalEntry: 'Sister Elara blessed me for a major Catacombs crusade: banish 40 undead inside Sunken Catacombs.',
+        journalEntry: 'I pulled a Sanctuary Crusade warrant from the Valenhold Quest Board: banish 40 undead inside Sunken Catacombs.',
         objectiveLabel: 'Defeat 40 undead in Sunken Catacombs',
         objective: {
           kind: 'kill_monster',
@@ -2424,13 +2424,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_elara_crusade',
-        journalEntry: 'I banished 40 undead in Sunken Catacombs! I should return to Sister Elara in Valenhold.',
-        objectiveLabel: 'Return to Sister Elara in Valenhold',
+        journalEntry: 'I banished 40 undead in Sunken Catacombs! I should return to the Valenhold Quest Board to claim my Sanctuary payout.',
+        objectiveLabel: 'Claim reward at Valenhold Quest Board',
         objective: {
           kind: 'talk_npc',
-          npcId: 'npc_healer',
+          npcId: 'board_valenhold',
           buttonLabel: '[Hunt Bounty] Claim Undead Crusade Blessing',
-          npcReply: 'Forty restless spirits laid to peace! Take these Starlight Stones, a Warding Charm, and an Armor Scroll — may the light guard your Frontier march!'
+          npcReply: 'Forty restless spirits laid to peace! Take your Sanctuary Starlight Stones, Warding Charm, and Armor Scroll!'
         }
       }
     ],
@@ -2445,7 +2445,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['2 Quest Points & 4,800 Hero XP', '5× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,450 Gold Bounty']
     },
-    completionSummary: 'You completed the 40-kill Undead Crusade in Sunken Catacombs, powering your Frontier campaign!'
+    completionSummary: 'You completed the 40-kill Undead Crusade from the Valenhold Quest Board, powering your Frontier campaign!'
   },
 
   quest_lair_mill_cellar: {
@@ -2771,6 +2771,329 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['2 Quest Points & 1,680 Hero XP', '4× Starlight Stone, 3× Waystone Rune & 1× 60% Armor Scroll', '740 Gold']
     },
     completionSummary: 'You purged the Blight Spore Wardens inside the Blighted Root Cavern for Warden Sylvi!'
+  },
+
+  // ==================== REGIONAL TOWN BOARD HUNT BOUNTIES (Mirrorlake → Caldera) ====================
+  quest_hunt_mirrorlake_haul: {
+    id: 'quest_hunt_mirrorlake_haul',
+    order: 31,
+    name: 'Hunt: Mirrorlake Smokehouse Haul',
+    category: 'skilling',
+    difficulty: 'novice',
+    storyLine: 'side',
+    isGrindHunt: true,
+    questPoints: 1,
+    startNpcId: 'board_mirrorlake',
+    startNpcName: 'Mirrorlake Pier Board',
+    startZoneId: 'mirrorlake',
+    startLocationHint: 'Mirrorlake Shores — Eastern Pier Board',
+    startHint: 'Check the Mirrorlake Pier Board beside Old Barnaby to accept this lakeside fishing & cooking contract.',
+    shortSummary:
+      'Regional board warrant: catch 10 fish around Mirrorlake Shores and cook 5 fish meals at the lakeside brick kitchen for gold, Fishing & Cooking XP, and Starlight Stones.',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        'POSTED BY THE LAKESIDE SMOKEHOUSE: Haul 10 fresh catches from Mirrorlake Shores and cook 5 fish dishes at the brick hearth, then sign off at the Mirrorlake Pier Board!',
+      acceptLabel: 'Accept Hunt: Mirrorlake Smokehouse Haul',
+      acceptedReply: 'Warrant pinned! Catch 10 fish at Mirrorlake Shores and cook 5 hot meals.'
+    },
+    stages: [
+      {
+        id: 'catch_mirrorlake_10',
+        journalEntry: 'I accepted a lakeside supply warrant from the Mirrorlake Pier Board: catch 10 fish at Mirrorlake Shores.',
+        objectiveLabel: 'Catch 10 fish at Mirrorlake Shores',
+        objective: {
+          kind: 'gather_fish',
+          zoneId: 'mirrorlake',
+          count: 10,
+          targetName: 'Mirrorlake Fish'
+        }
+      },
+      {
+        id: 'cook_mirrorlake_5',
+        journalEntry: 'I hauled 10 fresh catches! Now I should cook 5 meals at the Mirrorlake brick kitchen or any hearth.',
+        objectiveLabel: 'Cook 5 fish meals at a cooking station',
+        objective: {
+          kind: 'cook_recipe',
+          count: 5,
+          targetName: 'Cooked Fish Meals'
+        }
+      },
+      {
+        id: 'claim_mirrorlake_board',
+        journalEntry: 'All 10 fish caught and 5 meals cooked! I can claim my payout at the Mirrorlake Pier Board.',
+        objectiveLabel: 'Claim reward at Mirrorlake Pier Board',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'board_mirrorlake',
+          buttonLabel: '[Board Warrant] Claim Smokehouse Haul Payout',
+          npcReply: 'Mirrorlake Pier Board stamped PAID! Enjoy your Fishing & Cooking XP, Starlight Stones, and gold.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 260,
+      xp: 360,
+      skillXp: { fishing: 220, cooking: 200 },
+      items: [
+        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'grilled_perch', quantity: 4 }
+      ],
+      summaryLines: ['1 Quest Point & 360 Hero XP', '+220 Fishing XP & +200 Cooking XP', '2× Starlight Stone & 260 Gold']
+    },
+    completionSummary: 'You filled the Mirrorlake Smokehouse Haul warrant at the Mirrorlake Pier Board!'
+  },
+
+  quest_hunt_ironpeak_depths: {
+    id: 'quest_hunt_ironpeak_depths',
+    order: 32,
+    name: 'Hunt: Ironpeak Shaft Clearance',
+    category: 'combat',
+    difficulty: 'novice',
+    storyLine: 'side',
+    isGrindHunt: true,
+    questPoints: 2,
+    startNpcId: 'board_ironpeak',
+    startNpcName: 'Ironpeak Quarry Board',
+    startZoneId: 'ironpeak',
+    startLocationHint: 'Ironpeak Quarry — Arrival Courtyard Board',
+    startHint: 'Check the Ironpeak Quarry Board at Level 10+ for this ore-hauling & Deep Shafts monster clearance warrant.',
+    shortSummary:
+      'Regional board warrant: mine 10 ores in Ironpeak, then clear 18 monsters inside Ironpeak Deep Shafts for Mining XP, Starlight Stones, and a 60% Weapon Scroll.',
+    requirements: { minLevel: 10 },
+    acceptDialogue: {
+      greeting:
+        'POSTED BY THE QUARRY FOREMEN: Mine 10 ore seams and push into Ironpeak Deep Shafts to clear 18 cavern monsters blocking the lower mithril galleries!',
+      acceptLabel: 'Accept Hunt: Ironpeak Shaft Clearance',
+      acceptedReply: 'Warrant signed! Mine 10 ores, clear 18 Deep Shafts foes, and claim your payout at the Quarry Board.'
+    },
+    stages: [
+      {
+        id: 'mine_ironpeak_10',
+        journalEntry: 'I pulled a Quarry Foreman warrant from the Ironpeak Quarry Board: mine 10 ore seams.',
+        objectiveLabel: 'Mine 10 ore veins',
+        objective: {
+          kind: 'mine_ore',
+          count: 10,
+          targetName: 'Ironpeak Ores'
+        }
+      },
+      {
+        id: 'clear_ironpeak_depths_18',
+        journalEntry: 'I mined 10 ore veins! Next, push into Ironpeak Deep Shafts and clear 18 monsters.',
+        objectiveLabel: 'Defeat 18 monsters in Ironpeak Deep Shafts',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'ironpeak_depths',
+          count: 18,
+          targetName: 'Deep Shafts Monsters'
+        }
+      },
+      {
+        id: 'claim_ironpeak_board',
+        journalEntry: 'The Deep Shafts galleries are clear! Return to the Ironpeak Quarry Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Ironpeak Quarry Board',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'board_ironpeak',
+          buttonLabel: '[Board Warrant] Claim Shaft Clearance Payout',
+          npcReply: 'Ironpeak Quarry Board stamped PAID! Take your Mining XP, Starlight Stones, 60% Weapon Scroll, and gold.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 640,
+      xp: 1350,
+      skillXp: { mining: 340, smithing: 220 },
+      items: [
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'scroll_60_atk', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 1,350 Hero XP', '+340 Mining & +220 Smithing XP', '3× Starlight Stone, 1× 60% Weapon Scroll & 640 Gold']
+    },
+    completionSummary: 'You cleared the Ironpeak Deep Shafts and collected the Ironpeak Quarry Board payout!'
+  },
+
+  quest_hunt_dunes_mirage: {
+    id: 'quest_hunt_dunes_mirage',
+    order: 33,
+    name: 'Hunt: Caravan Trail Purge',
+    category: 'combat',
+    difficulty: 'intermediate',
+    storyLine: 'side',
+    isGrindHunt: true,
+    questPoints: 2,
+    startNpcId: 'board_sunscorched_dunes',
+    startNpcName: 'Oasis Caravan Quest Board',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes — Oasis Sanctuary Board',
+    startHint: 'Check the Oasis Caravan Quest Board in Sunscorched Dunes at Level 62+ for this 25-kill desert hunt.',
+    shortSummary:
+      'Regional board warrant: clear 25 desert foes across Sunscorched Dunes to secure the oasis caravan trails for high-tier XP, Starlight Stones, and a Warding Charm.',
+    requirements: { minLevel: 62 },
+    acceptDialogue: {
+      greeting:
+        'POSTED BY THE OASIS CARAVANS: Desert stalkers and Sand Djinns are ambushing supply trains. Clear 25 monsters across Sunscorched Dunes and claim your bounty at the Oasis Board!',
+      acceptLabel: 'Accept Hunt: Caravan Trail Purge (25 Kills)',
+      acceptedReply: 'Warrant sealed! Put down 25 Sunscorched Dunes monsters and collect at the Oasis Board.'
+    },
+    stages: [
+      {
+        id: 'cull_dunes_25',
+        journalEntry: 'I pulled a caravan hunt warrant from the Oasis Caravan Quest Board: defeat 25 monsters in Sunscorched Dunes.',
+        objectiveLabel: 'Defeat 25 monsters in Sunscorched Dunes',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'sunscorched_dunes',
+          count: 25,
+          targetName: 'Sunscorched Dunes Monsters'
+        }
+      },
+      {
+        id: 'claim_dunes_board',
+        journalEntry: 'I cleared 25 foes across Sunscorched Dunes! Return to the Oasis Caravan Quest Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Oasis Caravan Quest Board',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'board_sunscorched_dunes',
+          buttonLabel: '[Board Warrant] Claim Caravan Trail Purge Payout',
+          npcReply: 'Oasis Caravan Quest Board stamped PAID! The desert spice trains travel safe thanks to you.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2400,
+      xp: 9800,
+      items: [
+        { templateId: 'starlight_stone', quantity: 5 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 9,800 Hero XP', '5× Starlight Stone & 1× Warding Charm', '2,400 Gold Bounty']
+    },
+    completionSummary: 'You secured the Sunscorched Dunes caravan routes and collected the Oasis Quest Board bounty!'
+  },
+
+  quest_hunt_frostpeak_vanguard: {
+    id: 'quest_hunt_frostpeak_vanguard',
+    order: 34,
+    name: 'Hunt: Summit Watch Vanguard',
+    category: 'combat',
+    difficulty: 'experienced',
+    storyLine: 'side',
+    isGrindHunt: true,
+    questPoints: 2,
+    startNpcId: 'board_frostpeak',
+    startNpcName: 'Frostpeak Watch Board',
+    startZoneId: 'frostpeak_summit',
+    startLocationHint: 'Frostpeak Summit — Alpine Camp Board',
+    startHint: 'Check the Frostpeak Watch Board at Level 82+ for this 25-kill Frostpeak Summit hunt.',
+    shortSummary:
+      'Regional board warrant: push back 25 alpine beasts on Frostpeak Summit for massive Hero XP, Starlight Stones, and a 60% Weapon Scroll.',
+    requirements: { minLevel: 82 },
+    acceptDialogue: {
+      greeting:
+        'POSTED BY THE SUMMIT WATCH: Frost Yetis and Glacier Wyrms are closing in on the camp. Defeat 25 foes on Frostpeak Summit and collect your Vanguard payout at the board!',
+      acceptLabel: 'Accept Hunt: Summit Watch Vanguard (25 Kills)',
+      acceptedReply: 'Warrant pinned! Defeat 25 Frostpeak Summit monsters and return to the Watch Board.'
+    },
+    stages: [
+      {
+        id: 'cull_frostpeak_25',
+        journalEntry: 'I pulled an alpine warrant from the Frostpeak Watch Board: defeat 25 monsters on Frostpeak Summit.',
+        objectiveLabel: 'Defeat 25 monsters on Frostpeak Summit',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'frostpeak_summit',
+          count: 25,
+          targetName: 'Frostpeak Summit Monsters'
+        }
+      },
+      {
+        id: 'claim_frostpeak_board',
+        journalEntry: 'I cleared 25 foes on Frostpeak Summit! Return to the Frostpeak Watch Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Frostpeak Watch Board',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'board_frostpeak',
+          buttonLabel: '[Board Warrant] Claim Summit Watch Vanguard Payout',
+          npcReply: 'Frostpeak Watch Board stamped PAID! The alpine pass stands secure.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 3600,
+      xp: 18500,
+      items: [
+        { templateId: 'starlight_stone', quantity: 6 },
+        { templateId: 'scroll_60_atk', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 18,500 Hero XP', '6× Starlight Stone & 1× 60% Weapon Scroll', '3,600 Gold Bounty']
+    },
+    completionSummary: 'You held the alpine ridge and collected the Frostpeak Watch Board vanguard bounty!'
+  },
+
+  quest_hunt_caldera_dominion: {
+    id: 'quest_hunt_caldera_dominion',
+    order: 35,
+    name: 'Hunt: Caldera Rim Dominion',
+    category: 'combat',
+    difficulty: 'master',
+    storyLine: 'side',
+    isGrindHunt: true,
+    questPoints: 2,
+    startNpcId: 'board_caldera',
+    startNpcName: 'Caldera Watch Board',
+    startZoneId: 'obsidian_caldera',
+    startLocationHint: 'Obsidian Caldera — Watch Brazier Board',
+    startHint: 'Check the Caldera Watch Board in Obsidian Caldera at Level 122+ for this 25-kill volcanic hunt.',
+    shortSummary:
+      'Regional board warrant: banish 25 volcanic monsters across Obsidian Caldera for apex Hero XP, Starlight Stones, and Warding Charms.',
+    requirements: { minLevel: 122 },
+    acceptDialogue: {
+      greeting:
+        'POSTED BY THE CALDERA WATCH: Magma Hounds and Pyro Acolytes are overwhelming the rim. Banish 25 volcanic foes across Obsidian Caldera and collect an apex bounty at the Watch Board!',
+      acceptLabel: 'Accept Hunt: Caldera Rim Dominion (25 Kills)',
+      acceptedReply: 'Basalt warrant claimed! Banish 25 Obsidian Caldera monsters and claim at the Watch Board.'
+    },
+    stages: [
+      {
+        id: 'cull_caldera_25',
+        journalEntry: 'I pulled a volcanic warrant from the Caldera Watch Board: defeat 25 monsters in Obsidian Caldera.',
+        objectiveLabel: 'Defeat 25 monsters in Obsidian Caldera',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'obsidian_caldera',
+          count: 25,
+          targetName: 'Obsidian Caldera Monsters'
+        }
+      },
+      {
+        id: 'claim_caldera_board',
+        journalEntry: 'I banished 25 volcanic foes in Obsidian Caldera! Return to the Caldera Watch Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Caldera Watch Board',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'board_caldera',
+          buttonLabel: '[Board Warrant] Claim Caldera Rim Dominion Payout',
+          npcReply: 'Caldera Watch Board stamped PAID! Your mastery over the volcanic rim is unmatched.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 5800,
+      xp: 36000,
+      items: [
+        { templateId: 'starlight_stone', quantity: 8 },
+        { templateId: 'safe_charm', quantity: 2 }
+      ],
+      summaryLines: ['2 Quest Points & 36,000 Hero XP', '8× Starlight Stone & 2× Warding Charm', '5,800 Gold Bounty']
+    },
+    completionSummary: 'You dominated the volcanic rim and claimed the Caldera Watch Board bounty!'
   }
 };
 

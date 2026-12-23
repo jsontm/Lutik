@@ -35,13 +35,13 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(skipHero.pinnedQuestId).toBe(STARTER_MAIN_STORY_QUEST_ID);
     expect(getNextMainStoryQuest(skipHero)?.id).toBe(STARTER_MAIN_STORY_QUEST_ID);
 
-    // Bram's dialogue immediately offers Ch. 1 step AND Bram's Lv.1 20-Slime Grinding Hunt!
+    // Bram's dialogue offers Ch. 1 Main Story step cleanly (bulk Hunt Quests moved to Valenhold Quest Board!)
     const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
     const dlg = buildNpcDialogue(skipHero, bram);
     expect(dlg).not.toBeNull();
     expect(dlg!.questBadge).toContain('Main Story');
     expect(dlg!.choices.some((c) => c.action === 'advance_quest' && c.questId === STARTER_MAIN_STORY_QUEST_ID)).toBe(true);
-    expect(dlg!.choices.some((c) => c.action === 'accept_quest' && c.questId === 'quest_side_meadow_slime_cull')).toBe(true);
+    expect(dlg!.choices.some((c) => c.questId === 'quest_side_meadow_slime_cull')).toBe(false);
 
     // 2. Creation-time skipTutorial -> also starts & pins Ch. 1 automatically
     const createdSkipped = await world.addPlayer('InstantHero', 'ranger', () => {}, {
@@ -186,18 +186,18 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(getNextMainStoryQuest(hero)?.id).toBe('quest_first_job_trial');
   });
 
-  it('tracks high-kill MMO grinding side quests (20-40 kills) and pays out full hunting rewards', async () => {
+  it('tracks high-kill MMO grinding side quests (20-40 kills) hosted on Town Quest Boards and pays out full hunting rewards', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.1);
     const hero = await world.addPlayer('GrindHero', 'ranger', () => {});
 
-    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
-    hero.x = bram.x;
-    hero.y = bram.y + 1;
+    const board = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'board_valenhold')!;
+    hero.x = board.x;
+    hero.y = board.y + 1;
 
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'accept_quest', questId: 'quest_side_meadow_slime_cull' },
+      { type: 'quest_dialogue_action', npcId: 'board_valenhold', action: 'accept_quest', questId: 'quest_side_meadow_slime_cull' },
       1000
     );
     expect(getQuestStatus(hero, 'quest_side_meadow_slime_cull')).toBe('in_progress');
@@ -217,14 +217,14 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     const goldBefore = hero.gold;
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_side_meadow_slime_cull' },
+      { type: 'quest_dialogue_action', npcId: 'board_valenhold', action: 'advance_quest', questId: 'quest_side_meadow_slime_cull' },
       1200
     );
     expect(getQuestStatus(hero, 'quest_side_meadow_slime_cull')).toBe('completed');
     expect(hero.gold).toBe(goldBefore + 220);
   });
 
-  it('prioritizes Main Story markers over Hunt Bounties and Side Quests in getNpcQuestMarkerDetail', async () => {
+  it('prioritizes Main Story markers on NPCs and Hunt Bounty markers on Town Quest Boards in getNpcQuestMarkerDetail', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.1);
     const hero = await world.addPlayer('MarkerHero', 'knight', () => {}, {
@@ -232,14 +232,21 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
       skipTutorial: true
     });
 
-    // Bram has BOTH Ch. 1 Main Story turnin (stage 0 talk) AND Hunt: Slime Tide Cleanup available -> Main Story turnin wins!
+    // Bram has Ch. 1 Main Story turnin (stage 0 talk) -> Main Story turnin!
     expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toEqual({
       kind: 'turnin',
       storyLine: 'main',
       questId: 'quest_msq_01_valenhold_call'
     });
 
-    // Once Ch. 1 advances past Bram to slimes, Bram's top marker becomes the available Hunt Bounty!
+    // Valenhold Quest Board carries the standing Lv.1 Hunt: Slime Tide Cleanup -> 'hunt' available!
+    expect(getNpcQuestMarkerDetail(hero, 'board_valenhold')).toEqual({
+      kind: 'available',
+      storyLine: 'hunt',
+      questId: 'quest_side_meadow_slime_cull'
+    });
+
+    // Once Ch. 1 advances past Bram to slimes, Bram is clean (no hunt clutter on NPCs!)
     const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
     hero.x = bram.x;
     hero.y = bram.y + 1;
@@ -250,8 +257,8 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     );
     expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toEqual({
       kind: 'available',
-      storyLine: 'hunt',
-      questId: 'quest_side_meadow_slime_cull'
+      storyLine: 'side',
+      questId: 'quest_herbalist_mortar'
     });
 
     // Old Barnaby offers standard side skilling quest Line & Lure -> 'side' available!

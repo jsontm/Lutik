@@ -1830,8 +1830,8 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(30);
-    expect(TOTAL_QUEST_POINTS).toBe(64);
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(35);
+    expect(TOTAL_QUEST_POINTS).toBe(73);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -7822,8 +7822,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(vh.height).toBe(32);
     expect(isBoxWalkable(vh, vh.spawnX, vh.spawnY)).toBe(true);
 
-    // 1. All 6 outdoor Valenhold NPCs are generously spaced (>= 4.5 tiles apart) and stand on walkable tiles
-    expect(vh.npcs.length).toBe(6);
+    // 1. All 7 outdoor Valenhold NPCs (6 town NPCs + Valenhold Quest Board) are generously spaced (>= 4.5 tiles apart) and stand on walkable tiles
+    expect(vh.npcs.length).toBe(7);
     expect(vh.npcs.some((n) => n.id === 'npc_banker')).toBe(false); // Vaultkeeper Cedric lives inside the Royal Bank
     expect(vh.npcs.some((n) => n.id === 'npc_blacksmith')).toBe(false); // Orin the Forgemaster lives inside Orin's Smithy
     expect(vh.npcs.some((n) => n.id === 'npc_pet_keeper')).toBe(false); // Keeper Willow lives inside Valenhold Pet Sanctuary
