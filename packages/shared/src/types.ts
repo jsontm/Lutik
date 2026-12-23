@@ -1214,7 +1214,7 @@ export interface PortalState {
   targetY: number;
   rect?: PortalRect;
   edge?: 'north' | 'south' | 'east' | 'west';
-  style?: 'path' | 'orb' | 'door' | 'boat';
+  style?: 'path' | 'orb' | 'door' | 'boat' | 'lair';
   locked?: boolean;
   requiredQuestUnlock?: QuestUnlockId;
   lockedHint?: string;
@@ -1386,6 +1386,7 @@ export type TileType =
   | 'stone'
   | 'water'
   | 'wall'
+  | 'cliff'
   | 'tree'
   | 'floor_crypt'
   | 'floor_sanctum'

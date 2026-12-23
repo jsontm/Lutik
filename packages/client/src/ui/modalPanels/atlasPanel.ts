@@ -96,6 +96,7 @@ import {
   isDamageSkinUnlocked,
   isSpellUnlockedForPlayer,
   ITEM_TEMPLATES,
+  LAIR_PARENT_ZONE,
   LEGENDARY_ASPECTS,
   MARKET_CATEGORY_META,
   MAX_ACTION_BARS,
@@ -1906,10 +1907,16 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     syncZoomButtonStates();
   };
 
+  const isMappedInteriorZone = (zoneId: string | null | undefined): boolean =>
+    Boolean(zoneId && (zoneId.startsWith('valenhold_') || LAIR_PARENT_ZONE[zoneId]));
+
+  const normalizeOverworldZoneId = (zoneId: string): string =>
+    zoneId.startsWith('valenhold_') ? 'valenhold' : LAIR_PARENT_ZONE[zoneId] ?? zoneId;
+
   const resolveContextSnapshot = () => {
     const { player } = currentCtx;
-    const isValenholdInterior = player.zoneId.startsWith('valenhold_');
-    const effectiveMapZoneId = isValenholdInterior ? 'valenhold' : player.zoneId;
+    const isValenholdInterior = isMappedInteriorZone(player.zoneId);
+    const effectiveMapZoneId = normalizeOverworldZoneId(player.zoneId);
     const currentRegion = getRegionForZoneId(effectiveMapZoneId);
     if (!modalUiState.worldMapLayer) {
       modalUiState.worldMapLayer = 'region';
@@ -1933,10 +1940,11 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   };
 
   const resolveValenholdDoorCoords = (interiorZoneId: string): { x: number; y: number } => {
-    const valMap = OVERWORLD_BLUEPRINTS.valenhold?.map;
-    const portal = valMap?.portals.find((p) => p.targetZoneId === interiorZoneId);
+    const parentId = normalizeOverworldZoneId(interiorZoneId);
+    const parentMap = OVERWORLD_BLUEPRINTS[parentId]?.map ?? OVERWORLD_BLUEPRINTS.valenhold?.map;
+    const portal = parentMap?.portals.find((p) => p.targetZoneId === interiorZoneId);
     if (portal) return { x: portal.x, y: portal.y };
-    return { x: valMap?.spawnX ?? 22, y: valMap?.spawnY ?? 17 };
+    return { x: parentMap?.spawnX ?? 22, y: parentMap?.spawnY ?? 17 };
   };
 
   const getDefaultZoomInFocus = (): { fx: number; fy: number } => {
@@ -2065,8 +2073,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const discovered = new Set(player.discoveredZones ?? ['valenhold']);
     discovered.add('valenhold');
     if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
-    const isValenholdInterior = player.zoneId.startsWith('valenhold_');
-    const effectiveMapZoneId = isValenholdInterior ? 'valenhold' : player.zoneId;
+    const effectiveMapZoneId = normalizeOverworldZoneId(player.zoneId);
     const inInstance = !WORLD_MAP_ZONE_MAP[effectiveMapZoneId];
     const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
 
@@ -2095,12 +2102,12 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     if (myParty) {
       for (const m of myParty.members) {
         if (m.id === player.id) continue;
-        const normZ = m.zoneId.startsWith('valenhold_') ? 'valenhold' : m.zoneId;
+        const normZ = normalizeOverworldZoneId(m.zoneId);
         if (normZ === zone.id) selPartyNames.push(m.name);
       }
     }
     const selFriends = friends.filter(
-      (f) => f.online && (f.zoneId?.startsWith('valenhold_') ? 'valenhold' : f.zoneId) === zone.id
+      (f) => f.online && f.zoneId && normalizeOverworldZoneId(f.zoneId) === zone.id
     );
     const slayerTaskZoneId =
       player.slayerTask && player.slayerTask.killed < player.slayerTask.required ? player.slayerTask.zoneId : null;
@@ -2225,7 +2232,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       for (const m of myParty.members) {
         if (m.id === player.id) continue;
         partyMemberIds.add(m.id);
-        const normZone = m.zoneId.startsWith('valenhold_') ? 'valenhold' : m.zoneId;
+        const normZone = normalizeOverworldZoneId(m.zoneId);
         const list = partyByZone.get(normZone) ?? [];
         list.push(m.name);
         partyByZone.set(normZone, list);
@@ -2236,7 +2243,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const onlineFriends = friends.filter((f) => f.online);
     const friendsByZone = new Map<string, FriendStatusEntry[]>();
     for (const f of onlineFriends) {
-      const normZ = f.zoneId?.startsWith('valenhold_') ? 'valenhold' : f.zoneId ?? '';
+      const normZ = f.zoneId ? normalizeOverworldZoneId(f.zoneId) : '';
       if (!normZ) continue;
       const arr = friendsByZone.get(normZ) ?? [];
       arr.push(f);
@@ -2249,16 +2256,14 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       : null;
     const locatedNormZoneId =
       locatedFriend && locatedFriend.online && locatedFriend.zoneId
-        ? locatedFriend.zoneId.startsWith('valenhold_')
-          ? 'valenhold'
-          : locatedFriend.zoneId
+        ? normalizeOverworldZoneId(locatedFriend.zoneId)
         : null;
     const locatedIsOverworld = Boolean(locatedNormZoneId && WORLD_MAP_ZONE_MAP[locatedNormZoneId]);
     const locatedRegionId = locatedIsOverworld && locatedNormZoneId ? getRegionForZoneId(locatedNormZoneId).id : null;
 
     const resolveFriendTileCoords = (f: FriendStatusEntry): { x: number; y: number } | null => {
       if (!f.online || !f.zoneId) return null;
-      if (f.zoneId.startsWith('valenhold_')) {
+      if (isMappedInteriorZone(f.zoneId)) {
         return resolveValenholdDoorCoords(f.zoneId);
       }
       if (f.zoneId === player.zoneId && f.playerId) {
@@ -2643,8 +2648,8 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         if (!coords) continue;
         const isTracked = Boolean(locatedNameLower && f.name.toLowerCase() === locatedNameLower);
         const pct = zoneTileToCanvasPct(zoneCanvasLayout, coords.x, coords.y);
-        const sa = f.zoneId?.startsWith('valenhold_')
-          ? f.zoneName ?? 'Interior'
+        const sa = isMappedInteriorZone(f.zoneId)
+          ? f.zoneName ?? (f.zoneId ? ZONE_METADATA[f.zoneId]?.name : undefined) ?? 'Interior'
           : getZoneSubAreaName(zMap.id, coords.x, coords.y);
         friendPinsHtml.push(`
           <div class="wm-live-pin ${isTracked ? 'is-friend-tracked' : 'is-friend'}" style="left:${pct.leftPct.toFixed(2)}%; top:${pct.topPct.toFixed(2)}%;" title="Friend: ${esc(f.name)}${sa ? ` • ${esc(sa)}` : ''} (${Math.round(coords.x)}, ${Math.round(coords.y)})">

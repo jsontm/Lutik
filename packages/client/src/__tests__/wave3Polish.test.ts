@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { INTERIOR_BLUEPRINTS, OVERWORLD_BLUEPRINTS, ZONE_METADATA } from '@lutik/shared';
+import { INTERIOR_BLUEPRINTS, LAIR_BLUEPRINTS, OVERWORLD_BLUEPRINTS, ZONE_METADATA } from '@lutik/shared';
 import { computeSpatialMix } from '../audio';
 import { DEFAULT_KEYBINDS, KEYBIND_LABELS } from '../ui/modalShared';
 
 describe('Wave 3 Client Polish — Zone Metadata, Keybinds & Spatial SFX', () => {
-  it('keeps lightweight ZONE_METADATA strictly synchronized with OVERWORLD_BLUEPRINTS and INTERIOR_BLUEPRINTS', () => {
+  it('keeps lightweight ZONE_METADATA strictly synchronized with OVERWORLD_BLUEPRINTS, INTERIOR_BLUEPRINTS, and LAIR_BLUEPRINTS', () => {
     const expectedIds = new Set([
       ...Object.keys(OVERWORLD_BLUEPRINTS),
-      ...Object.keys(INTERIOR_BLUEPRINTS)
+      ...Object.keys(INTERIOR_BLUEPRINTS),
+      ...Object.keys(LAIR_BLUEPRINTS)
     ]);
     const metaIds = new Set(Object.keys(ZONE_METADATA));
     expect(metaIds).toEqual(expectedIds);
@@ -20,7 +21,7 @@ describe('Wave 3 Client Polish — Zone Metadata, Keybinds & Spatial SFX', () =>
       expect(meta.isInterior).toBe(false);
     }
 
-    for (const [id, bp] of Object.entries(INTERIOR_BLUEPRINTS)) {
+    for (const [id, bp] of [...Object.entries(INTERIOR_BLUEPRINTS), ...Object.entries(LAIR_BLUEPRINTS)]) {
       const meta = ZONE_METADATA[id];
       expect(meta).toBeDefined();
       expect(meta.name).toBe(bp.map.name);

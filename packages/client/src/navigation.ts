@@ -1,4 +1,5 @@
 import {
+  LAIR_PARENT_ZONE,
   QUEST_DEFINITIONS,
   SLAYER_POOL_BY_MONSTER,
   TUTORIAL_TOWN_STOP_BY_STEP,
@@ -45,9 +46,17 @@ export function findNextZoneHop(fromZoneId: string, targetZoneId: string): strin
   if (fromZoneId.startsWith('valenhold_') || fromZoneId.startsWith('guild_hall_')) {
     return 'valenhold';
   }
+  if (LAIR_PARENT_ZONE[fromZoneId]) {
+    return LAIR_PARENT_ZONE[fromZoneId];
+  }
   if (targetZoneId.startsWith('valenhold_')) {
     if (fromZoneId === 'valenhold') return targetZoneId;
     return findNextZoneHop(fromZoneId, 'valenhold');
+  }
+  if (LAIR_PARENT_ZONE[targetZoneId]) {
+    const parent = LAIR_PARENT_ZONE[targetZoneId];
+    if (fromZoneId === parent) return targetZoneId;
+    return findNextZoneHop(fromZoneId, parent);
   }
 
   const visited = new Set<string>([fromZoneId]);

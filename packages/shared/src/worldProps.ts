@@ -434,6 +434,78 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 16.5, y: 3.4 },
     { kind: 'brazier', x: 4.0, y: 10.8 },
     { kind: 'brazier', x: 16.0, y: 10.8 }
+  ],
+  lair_slime_crack: [
+    { kind: 'arcane_crystal', x: 5.2, y: 2.2 },
+    { kind: 'arcane_crystal', x: 16.0, y: 2.2 },
+    { kind: 'rock', x: 2.2, y: 12.6 },
+    { kind: 'rock', x: 19.0, y: 12.6 },
+    { kind: 'brazier', x: 8.6, y: 13.4 },
+    { kind: 'brazier', x: 12.4, y: 13.4 },
+    { kind: 'fern', x: 3.0, y: 7.4, groundLayer: true },
+    { kind: 'fern', x: 18.2, y: 7.4, groundLayer: true }
+  ],
+  lair_mill_cellar: [
+    { kind: 'supply_crates', x: 2.0, y: 2.0 },
+    { kind: 'supply_crates', x: 3.2, y: 2.0 },
+    { kind: 'supply_crates', x: 16.0, y: 2.0 },
+    { kind: 'supply_crates', x: 17.2, y: 2.0 },
+    { kind: 'coin_chest', x: 9.5, y: 1.8 },
+    { kind: 'brazier', x: 6.2, y: 2.2 },
+    { kind: 'brazier', x: 13.0, y: 2.2 },
+    { kind: 'brazier', x: 7.4, y: 12.4 },
+    { kind: 'brazier', x: 11.6, y: 12.4 }
+  ],
+  lair_whisper_hollow: [
+    { kind: 'stump', x: 2.2, y: 7.2 },
+    { kind: 'stump', x: 17.0, y: 7.2 },
+    { kind: 'rock', x: 2.4, y: 11.8 },
+    { kind: 'rock', x: 16.8, y: 11.8 },
+    { kind: 'brazier', x: 7.6, y: 12.4 },
+    { kind: 'brazier', x: 11.4, y: 12.4 },
+    { kind: 'fern', x: 3.4, y: 9.2, groundLayer: true },
+    { kind: 'flowers_blue', x: 15.6, y: 5.6, groundLayer: true }
+  ],
+  lair_prospector_shaft: [
+    { kind: 'mine_rail_h', x: 8.0, y: 11.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 9.0, y: 11.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 12.0, y: 11.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 13.0, y: 11.0, groundLayer: true },
+    { kind: 'ore_minecart', x: 2.4, y: 12.4 },
+    { kind: 'coal_bin', x: 18.6, y: 12.4 },
+    { kind: 'ingot_stack', x: 18.6, y: 8.8 },
+    { kind: 'mine_timber_arch', x: 10.5, y: 13.4 },
+    { kind: 'brazier', x: 8.4, y: 13.4 },
+    { kind: 'brazier', x: 12.6, y: 13.4 }
+  ],
+  lair_goblin_hut: [
+    { kind: 'coin_chest', x: 2.2, y: 2.0 },
+    { kind: 'supply_crates', x: 3.4, y: 2.0 },
+    { kind: 'supply_crates', x: 2.0, y: 9.0 },
+    { kind: 'weapon_rack', x: 17.2, y: 7.4 },
+    { kind: 'brazier', x: 9.5, y: 2.0 },
+    { kind: 'brazier', x: 7.4, y: 13.4 },
+    { kind: 'brazier', x: 11.6, y: 13.4 }
+  ],
+  lair_spider_hollow: [
+    { kind: 'rock', x: 2.4, y: 3.0 },
+    { kind: 'rock', x: 20.6, y: 3.0 },
+    { kind: 'stump', x: 2.6, y: 14.2 },
+    { kind: 'rock', x: 20.4, y: 14.2 },
+    { kind: 'brazier', x: 9.4, y: 15.4 },
+    { kind: 'brazier', x: 13.6, y: 15.4 },
+    { kind: 'fern', x: 4.0, y: 9.0, groundLayer: true },
+    { kind: 'fern', x: 19.6, y: 7.0, groundLayer: true }
+  ],
+  lair_blight_burrow: [
+    { kind: 'arcane_crystal', x: 5.4, y: 2.2 },
+    { kind: 'arcane_crystal', x: 15.8, y: 2.2 },
+    { kind: 'rock', x: 2.2, y: 8.0 },
+    { kind: 'rock', x: 19.0, y: 11.8 },
+    { kind: 'brazier', x: 8.4, y: 13.4 },
+    { kind: 'brazier', x: 12.6, y: 13.4 },
+    { kind: 'fern', x: 3.4, y: 13.2, groundLayer: true },
+    { kind: 'fern', x: 17.6, y: 7.2, groundLayer: true }
   ]
 };
 

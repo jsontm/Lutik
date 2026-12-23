@@ -783,6 +783,206 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         ]
       }
     ]
+  },
+
+  npc_miller_tobias: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Whoa there—don't mind the flour dust on my apron! I'm Tobias, keeper of the Old Mill Crossroads. Welcome to Whispering Meadows, {playerName}!",
+        replies: [
+          {
+            id: 'tobias_intro_cellar',
+            label: "Nice to meet you, Tobias! What's wrong with the mill?",
+            playerLine: "Good to meet you, Tobias! You look like you've got your hands full out here.",
+            npcReaction: "You bet I do! Cellar Gnawers chewed right through the floorboards beneath the Old Mill Cellar—and slimes keep creeping out of Slime Crack down by the southwest pond!",
+            npcFollowUp: "If you've got a minute to duck down the cellar hatch behind me, I'll pay you well in coin and fresh provisions."
+          },
+          {
+            id: 'tobias_intro_lairs',
+            label: 'Are there hidden caves around the Meadows?',
+            playerLine: "Are there hidden dens around Whispering Meadows worth exploring?",
+            npcReaction: "Sure are! Aside from my Old Mill Cellar right here, there's a glowing rock fissure called Slime Crack down near the southwest pond—great quiet spot to practice fighting without boars interrupting!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Nothing beats the breeze off Sunlit Brook, {playerName}—well, except quiet grain sacks without gnawers chewing holes in 'em!",
+        replies: [
+          {
+            id: 'tobias_chat_meadows',
+            label: 'Where should I explore next?',
+            playerLine: "Any local tips for exploring Whispering Meadows?",
+            npcReaction: "Check Slime Crack down southwest if you want slimes to yourself, cross the north trail to Sunbrook Crossing when you're stronger, or chop the wild birch and willow along the brook!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_prospector_durn: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Heh—hear that echo from the north drift? Name's Durn, oldest prospector in Ironpeak Quarry! Good to see a sharp-eyed {classTitle} like you, {playerName}.",
+        replies: [
+          {
+            id: 'durn_intro_shaft',
+            label: "What's inside that mine shaft behind you?",
+            playerLine: "Nice to meet you, Durn! What's hiding inside that timbered shaft?",
+            npcReaction: "My old Collapsed Mine Pocket! Used to pull sweet copper and iron out of there until Cavern Swoopers and a big Quarry Moss Golem moved right in.",
+            npcFollowUp: "Clear 'em out for me and I'll part with some Starlight Stones and a scroll from my lucky pack!"
+          },
+          {
+            id: 'durn_intro_mining',
+            label: 'Any tips for mining Ironpeak?',
+            playerLine: "Got any old prospector advice for working Ironpeak Quarry?",
+            npcReaction: "Watch the sparkle on the veins, upgrade your pickaxe with Torin as soon as you can, and duck into my mine pocket whenever you want a quick scrap between smelting runs!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Still hear wings fluttering in that north drift, {playerName}. Keep your torch steady if you head inside!",
+        replies: [
+          {
+            id: 'durn_chat_golem',
+            label: 'How tough is that Moss Golem?',
+            playerLine: "Any trick to taking down a Quarry Moss Golem?",
+            npcReaction: "Thick stone hide shrugs off light pokes—burn it with fire or arcane bursts, and dodge back when it winds up its heavy slam!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_scout_mara: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Easy, traveler—friend or raider? Hah, relax! I'm Scout Mara of the Valenhold River Watch. Glad to see {playerName} holding the Sunbrook bridge.",
+        replies: [
+          {
+            id: 'mara_intro_goblins',
+            label: "What's the trouble around Sunbrook Crossing?",
+            playerLine: "Friend! I'm {playerName}. What are you keeping watch for out here?",
+            npcReaction: "Goblin Looters! A sneaky band threw up a smoky Raider Hut on the east ridge and started picking off supply carts at sundown.",
+            npcFollowUp: "If you're up for raiding their hideout, come grab my bounty—the valley needs every brave {classTitle} we've got!"
+          },
+          {
+            id: 'mara_intro_valley',
+            label: 'This river valley is gorgeous—what else is here?',
+            playerLine: "Sunbrook Crossing looks rich in resources! What's worth checking out?",
+            npcReaction: "Best all-in-one valley in Heartland! Rich river fishing below the bridge, copper and iron bluffs to the northeast, and wild willow groves all along the banks."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "River's running clear today, {playerName}, and the orchards smell sweet—almost makes you forget those goblins up on the ridge!",
+        replies: [
+          {
+            id: 'mara_chat_east',
+            label: 'Where does the east road lead?',
+            playerLine: "Where does the trail past Sunbrook lead?",
+            npcReaction: "South drops you back into Whispering Meadows, west climbs into Whisperwood Grove, and the wilds east of Meadows lead straight into Briarwood Thicket!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_ranger_kaelen: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Keep your voice low and your eyes on the branches, {playerName}. I'm Ranger Kaelen—I patrol the Briarwood trail between Meadows and the Goblin Outpost.",
+        replies: [
+          {
+            id: 'kaelen_intro_hollow',
+            label: "What's lurking deeper in Briarwood?",
+            playerLine: "Good to meet you, Kaelen. Something's got you on edge—what's out there?",
+            npcReaction: "Spider Hollow, just north of this clearing. A huge Broodspinner dug into the roots and her silk-weavers are spilling onto the King's Road.",
+            npcFollowUp: "Help me thin her brood and bring down the Broodspinner, and I'll reward you straight from the Rangers' strongbox."
+          },
+          {
+            id: 'kaelen_intro_woods',
+            label: 'Got any survival tips for Briarwood?',
+            playerLine: "What should a {classTitle} watch out for in Briarwood Thicket?",
+            npcReaction: "Wolves patrol the ridges and Moss Trolls guard the old ruins east of the river—and keep a hatchet handy, because wild Elderwoods grow thick in these clearings."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Wind's shifting south from the swamps, {playerName}. Good day to stock up on potions before pushing deeper into the woods.",
+        replies: [
+          {
+            id: 'kaelen_chat_outpost',
+            label: "What's south past Briarwood?",
+            playerLine: "What waits past the southern Briarwood trail?",
+            npcReaction: "Goblin Outpost—true Frontier territory for Level 20+ fighters! Gear up in Briarwood and Blightwood Glade before marching south."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_warden_sylvi: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Step gently around the moat, {playerName}. I am Warden Sylvi, caretaker of Blightwood's ancient stone ring—though the blight grows bolder by the hour.",
+        replies: [
+          {
+            id: 'sylvi_intro_burrow',
+            label: 'Where is the blight coming from?',
+            playerLine: "Nice to meet you, Sylvi! What's causing the strange glow on the east ridge?",
+            npcReaction: "The Blighted Root Cavern—an old hollow under the elderwoods now choked with Blight Spore Wardens. Their spores are creeping across the whole glade.",
+            npcFollowUp: "If you have the courage to step beneath those roots and purge the Spore Wardens, the grove—and I—will reward you richly."
+          },
+          {
+            id: 'sylvi_intro_ring',
+            label: 'Tell me about this ancient stone ring.',
+            playerLine: "What is that stone island in the middle of the moat?",
+            npcReaction: "An old runic sanctuary from before Valenhold was built! Monoliths still hum with essence there, though Moss Trolls claim the flagstones now."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Listen closely and you can still hear the ancient elderwoods humming beneath the moss, {playerName}.",
+        replies: [
+          {
+            id: 'sylvi_chat_trees',
+            label: 'Are those rare trees along the glade?',
+            playerLine: "I noticed rare timber along the edges of Blightwood Glade—what kind are they?",
+            npcReaction: "Ancient Elderwoods and even a pair of rare Ashen Ironwoods tucked into the corners! Skilled woodcutters travel from across Heartland to harvest them."
+          }
+        ]
+      }
+    ]
   }
 };
 
@@ -2164,6 +2364,186 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: 'From Starfall Isle all the way to the Caldera!',
           playerLine: "What a journey—from my first slime outside Valenhold to sealing the Caldera rift!",
           npcReaction: "And your legend has only begun, {playerName}. Every tavern from Mirrorlake to Frostpeak will sing your name!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_lair_mill_cellar': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Thank the stars—someone with a real weapon! Cellar Gnawers burrowed straight under my Old Mill and started tearing through my flour sacks. Could you duck down the cellar doors behind me and clear out 6 of 'em, {playerName}?",
+      replies: [
+        {
+          id: 'mill_cellar_acc_go',
+          label: "Count on me—I'll clear out those Cellar Gnawers!",
+          playerLine: "Leave it to me, Tobias! I'll climb down into the Old Mill Cellar and deal with 6 Cellar Gnawers.",
+          npcReaction: "You're a lifesaver, {playerName}! The cellar doors are right behind me—watch your boots in the dark and come back when the grain's safe!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_lair_mill_cellar:report_miller_tobias': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Your cellar's quiet again, Tobias—cleared out 6 Cellar Gnawers from between the grain crates!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Bless your blade, {playerName}! Not a single gnawer left chewing my harvest! Here—take this coin, fresh grilled perch, and healing potions for the road.",
+      replies: [
+        {
+          id: 'mill_cellar_done_ok',
+          label: 'Happy to help out the Old Mill!',
+          playerLine: "Glad to save the flour stores, Tobias! Always happy to lend a hand.",
+          npcReaction: "Safe travels across Whispering Meadows, {playerName}—and stop by Slime Crack down southwest if you're looking for another lively cave!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_lair_prospector_shaft': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "See that timbered drift right behind me, {playerName}? My Collapsed Mine Pocket is overrun with Cavern Swoopers and a big Quarry Moss Golem. Drive off 5 swoopers and shatter that golem, and I'll split my prospector stash with you!",
+      replies: [
+        {
+          id: 'prospector_acc_go',
+          label: "I'll clear your Collapsed Mine Pocket!",
+          playerLine: "Sounds like my kind of fight, Durn! I'll head into the shaft, clear 5 Cavern Swoopers, and crack that Moss Golem.",
+          npcReaction: "Hah—spoken like a fearless {classTitle}! Keep your lantern high and watch for diving wings in the dark!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_lair_prospector_shaft:report_prospector_durn': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "The shaft is yours again, Durn—scattered the Cavern Swoopers and shattered the Quarry Moss Golem!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "By my pickaxe, you actually cracked that moss-backed boulder wide open! Take these Starlight Stones and a 60% Weapon Scroll—you earned every ounce of 'em, {playerName}!",
+      replies: [
+        {
+          id: 'prospector_done_ok',
+          label: 'Good luck pulling ore out of that vein!',
+          playerLine: "Thanks, Durn! Those Starlight Stones and scroll will come in handy—happy prospecting!",
+          npcReaction: "Swing by anytime you want to mine that pocket or spar with the cave critters, {playerName}!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_lair_goblin_hut': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Glad you're here, {playerName}. A gang of Goblin Looters hammered together a smoky Raider Hut on the east ridge and started hitting our Sunbrook supply wagons. Ready to raid their hut and rout 6 Goblin Looters?",
+      replies: [
+        {
+          id: 'goblin_hut_acc_go',
+          label: "Let's break up their Raider Hut!",
+          playerLine: "No goblin gang is robbing Heartland caravans on my watch, Mara—I'll clear 6 Goblin Looters inside their hut!",
+          npcReaction: "Love the spirit, {classTitle}! Head east past the bridge to the crooked timber hut and hit 'em hard before they scatter!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_lair_goblin_hut:report_scout_mara': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Six Goblin Looters sent packing inside their Raider Hut—the Sunbrook road is clear, Mara!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Crisp work, {playerName}! Our river carts can cross Sunbrook safely again. Here's your full watch bounty, seared trout, and scholar elixirs!",
+      replies: [
+        {
+          id: 'goblin_hut_done_ok',
+          label: 'Glad to keep Sunbrook Crossing safe!',
+          playerLine: "Always happy to clear out raiders, Mara—keep an eye on that ridge!",
+          npcReaction: "Count on it, {playerName}. Safe roads to Briarwood and beyond!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_lair_spider_hollow': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "See those silver strands blowing off the north bluff, {playerName}? A huge Broodspinner dug into Spider Hollow and her brood is creeping toward the King's Road. Thin out 5 Briar Spiders inside the hollow and take down the Broodspinner!",
+      replies: [
+        {
+          id: 'spider_hollow_acc_go',
+          label: "I'll clear Spider Hollow and face the Broodspinner!",
+          playerLine: "Point me at the webs, Kaelen—I'll cut through 5 Briar Spiders and bring down the Broodspinner.",
+          npcReaction: "Stay light on your feet inside the hollow, {playerName}. Don't let her venom trap you against the stone columns!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_lair_spider_hollow:report_ranger_kaelen': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Spider Hollow is clear, Kaelen—the brood is thinned out and the Broodspinner won't threaten the road again!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Cleanest hunt I've seen in Briarwood all season, {playerName}! Take these Starlight Stones, a Warding Charm, and your full Ranger bounty.",
+      replies: [
+        {
+          id: 'spider_hollow_done_ok',
+          label: "Briarwood's trails are open again!",
+          playerLine: "Glad the King's Road is clear, Kaelen—I'll put this Warding Charm to good use!",
+          npcReaction: "Good hunting ahead, {classTitle}—keep your bow or blade ready for Blightwood Glade!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_lair_blight_burrow': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Feel the spores drifting off the east ridge, {playerName}? Blight Spore Wardens have rooted inside the Blighted Root Cavern and are poisoning our ancient elderwoods. Descend beneath the roots and purge 4 Blight Spore Wardens!",
+      replies: [
+        {
+          id: 'blight_burrow_acc_go',
+          label: "I'll descend into the Root Cavern and purge the blight!",
+          playerLine: "I won't let the ancient glade wither, Sylvi—I'll head into the Blighted Root Cavern and defeat 4 Blight Spore Wardens.",
+          npcReaction: "May clean flame guide your strikes, {playerName}. Purge 4 Spore Wardens beneath the roots and return to me by the north trail!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_lair_blight_burrow:report_warden_sylvi': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Four Blight Spore Wardens purged inside the Blighted Root Cavern—the air down there is already clearing, Sylvi!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "You can feel the ancient elderwoods breathing again! Accept these Starlight Stones, Waystone Runes, and a 60% Armor Scroll—the whole glade thanks you, {playerName}.",
+      replies: [
+        {
+          id: 'blight_burrow_done_ok',
+          label: 'Honored to protect Blightwood Glade!',
+          playerLine: "Glad the elderwoods are safe, Sylvi—onward to the Frontier!",
+          npcReaction: "Walk tall beyond Heartland, {playerName}—you are more than ready for what awaits!"
         }
       ]
     }

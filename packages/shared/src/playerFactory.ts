@@ -4,6 +4,7 @@ import { ensureDailyBountiesState } from './eventsAndBounties.js';
 import { createItemInstance, getDefaultScrollSlots, getItemRequiredJobTier, ITEM_TEMPLATES } from './items.js';
 import {
   INTERIOR_BLUEPRINTS,
+  LAIR_BLUEPRINTS,
   OVERWORLD_BLUEPRINTS,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID
@@ -325,7 +326,10 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
         step: 'depart'
       };
     }
-    const zoneBp = OVERWORLD_BLUEPRINTS[parsed.zoneId] ?? INTERIOR_BLUEPRINTS[parsed.zoneId];
+    const zoneBp =
+      OVERWORLD_BLUEPRINTS[parsed.zoneId] ??
+      INTERIOR_BLUEPRINTS[parsed.zoneId] ??
+      LAIR_BLUEPRINTS[parsed.zoneId];
     if (!zoneBp) {
       const town = OVERWORLD_BLUEPRINTS.valenhold.map;
       parsed.zoneId = 'valenhold';

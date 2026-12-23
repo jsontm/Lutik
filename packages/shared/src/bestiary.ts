@@ -301,6 +301,46 @@ export const MONSTER_WEAKNESS_PROFILES: Record<string, MonsterWeaknessProfile> =
     weaknesses: ['frost', 'radiant'],
     resistances: ['fire'],
     tacticTip: 'Interrupt Molten Cataclysm, break its Phase 2 Ward, and hammer with Frost.'
+  },
+  cellar_gnawer: {
+    weaknesses: ['fire', 'bleed'],
+    resistances: [],
+    tacticTip: 'Quick burrowing bites — cleave packs tightly around the cellar grain pillars.'
+  },
+  crystal_slime: {
+    weaknesses: ['heavy', 'fire'],
+    resistances: ['magic'],
+    tacticTip: 'Its mineral jelly shrugs off light arcane taps — shatter its shell with heavy strikes or fire.'
+  },
+  timber_beetle: {
+    weaknesses: ['fire', 'piercing'],
+    resistances: ['poison'],
+    tacticTip: 'Aim between its bark carapace plates with piercing shots or scorch it with fire.'
+  },
+  quarry_bat: {
+    weaknesses: ['piercing', 'frost'],
+    resistances: ['heavy'],
+    tacticTip: 'Fast winged swoopers — chill their wings or pick them off cleanly at range.'
+  },
+  goblin_looter: {
+    weaknesses: ['bleed', 'fire'],
+    resistances: [],
+    tacticTip: 'Watch for their quick lunge around the hut hearth and burst them down before packs surround you.'
+  },
+  moss_golem: {
+    weaknesses: ['fire', 'magic'],
+    resistances: ['piercing'],
+    tacticTip: 'Stone plates blunt arrows — melt its mossy core with arcane spells or fire.'
+  },
+  broodspinner: {
+    weaknesses: ['fire', 'radiant'],
+    resistances: ['poison'],
+    tacticTip: 'Stay mobile to avoid its venomous fangs and burn through its silk guard with fire.'
+  },
+  spore_warden: {
+    weaknesses: ['fire', 'radiant'],
+    resistances: ['poison'],
+    tacticTip: 'Purge its fungal bark with fire or radiant strikes while stepping clear of blight slams.'
   }
 };
 
@@ -547,10 +587,17 @@ export interface BestiaryEntry {
 
 const ZONE_TAG_LABELS: Record<string, string> = {
   meadows: 'Whispering Meadows',
+  lair_slime_crack: 'Slime Crack (Meadows Lair)',
+  lair_mill_cellar: 'Old Mill Cellar (Meadows Lair)',
+  lair_whisper_hollow: 'Mossy Tree Hollow (Whisperwood Lair)',
   sunbrook_crossing: 'Sunbrook Crossing',
+  lair_goblin_hut: 'Goblin Raider Hut (Sunbrook Lair)',
+  lair_prospector_shaft: 'Collapsed Mine Pocket (Quarry Lair)',
   ironpeak_depths: 'Ironpeak Deep Shafts',
   briarwood_thicket: 'Briarwood Thicket',
+  lair_spider_hollow: 'Spider Hollow (Briarwood Lair)',
   blightwood_glade: 'Blightwood Glade',
+  lair_blight_burrow: 'Blighted Root Cavern (Blightwood Lair)',
   goblin_outpost: 'Goblin Outpost',
   sunken_catacombs: 'Sunken Catacombs',
   ruins: 'Ashen Ruins',
@@ -567,10 +614,17 @@ const ZONE_TAG_LABELS: Record<string, string> = {
 
 const ZONE_SORT_ORDER: Record<string, number> = {
   meadows: 1,
+  lair_slime_crack: 1.2,
+  lair_mill_cellar: 1.4,
+  lair_whisper_hollow: 1.8,
   sunbrook_crossing: 2,
+  lair_goblin_hut: 2.3,
+  lair_prospector_shaft: 2.7,
   ironpeak_depths: 3,
   briarwood_thicket: 4,
+  lair_spider_hollow: 4.3,
   blightwood_glade: 5,
+  lair_blight_burrow: 5.3,
   goblin_outpost: 6,
   sunken_catacombs: 7,
   ruins: 8,

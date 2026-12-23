@@ -1449,6 +1449,10 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z === 'obsidian_caldera' || z === 'caldera_core' || z === 'ashen_citadel' || z.includes('caldera') || z.includes('crucible') || z.includes('ash')) {
     return 'caldera';
   }
+  if (z === 'lair_prospector_shaft') return 'ironpeak';
+  if (z === 'lair_whisper_hollow') return 'whisperwood';
+  if (z === 'lair_spider_hollow' || z === 'lair_blight_burrow') return 'briarwood';
+  if (z.startsWith('lair_')) return 'dungeon';
   if (z === 'ruins') {
     return 'ruins';
   }

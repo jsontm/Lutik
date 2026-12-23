@@ -89,6 +89,7 @@ import {
   isDamageSkinUnlocked,
   isSpellUnlockedForPlayer,
   ITEM_TEMPLATES,
+  LAIR_PARENT_ZONE,
   LEGENDARY_ASPECTS,
   MARKET_CATEGORY_META,
   MAX_ACTION_BARS,
@@ -1664,7 +1665,7 @@ export function renderCompactShopGrid(
 
 
 export function focusWorldMapZone(zoneId: string): void {
-  const normalized = zoneId.startsWith('valenhold_') ? 'valenhold' : zoneId;
+  const normalized = zoneId.startsWith('valenhold_') ? 'valenhold' : LAIR_PARENT_ZONE[zoneId] ?? zoneId;
   if (WORLD_MAP_ZONE_MAP[normalized]) {
     const reg = getRegionForZoneId(normalized);
     modalUiState.worldMapLayer = 'region';
@@ -1688,7 +1689,11 @@ export function locateFriendOnWorldMap(friendName: string, zoneId?: string | nul
   modalUiState.worldMapFocusY = 0.5;
   modalUiState.worldMapScrollLeft = 0;
   modalUiState.worldMapScrollTop = 0;
-  const normalized = zoneId?.startsWith('valenhold_') ? 'valenhold' : zoneId ?? null;
+  const normalized = zoneId?.startsWith('valenhold_')
+    ? 'valenhold'
+    : zoneId
+      ? LAIR_PARENT_ZONE[zoneId] ?? zoneId
+      : null;
   if (normalized && WORLD_MAP_ZONE_MAP[normalized] && OVERWORLD_BLUEPRINTS[normalized]) {
     const reg = getRegionForZoneId(normalized);
     modalUiState.worldMapRegionId = reg.id;

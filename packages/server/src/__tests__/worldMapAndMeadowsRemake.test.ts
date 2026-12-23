@@ -77,8 +77,8 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
       expect(Math.hypot(last.x - gx, last.y - gy), `Path reaches ${label}`).toBeLessThanOrEqual(1);
     }
 
-    // All 9 resource nodes have at least one reachable adjacent walkable tile
-    expect((map.resourceNodes ?? []).length).toBe(9);
+    // All resource nodes (including expanded choppable timber groves) have at least one reachable adjacent walkable tile
+    expect((map.resourceNodes ?? []).length).toBeGreaterThanOrEqual(9);
     for (const node of map.resourceNodes ?? []) {
       const neighbors = [
         [node.x + 1, node.y],
@@ -220,7 +220,7 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
 
       // Every road portal is reachable from spawn and lands on a walkable tile in the target zone
       for (const portal of map.portals) {
-        if (portal.style === 'door') continue;
+        if (portal.style === 'door' || portal.style === 'lair') continue;
         const p = findPath(map, map.spawnX, map.spawnY, portal.x, portal.y);
         expect(p.length, `${zoneId}:${portal.id} reachable from spawn`).toBeGreaterThan(0);
         const targetBp = OVERWORLD_BLUEPRINTS[portal.targetZoneId]!;

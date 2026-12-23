@@ -17,6 +17,8 @@ export interface EdgeOverlaySet {
 
 export interface TileAtlas {
   variants: Map<TileType, HTMLCanvasElement[]>;
+  cliffWest: HTMLCanvasElement[];
+  cliffEast: HTMLCanvasElement[];
   waterFrames: HTMLCanvasElement[];
   fountainFrames: HTMLCanvasElement[];
   treeCanopies: HTMLCanvasElement[]; // 44x56 towering sculpted trees drawn over grass!
@@ -479,6 +481,121 @@ function buildDungeonWallVariants(): HTMLCanvasElement[] {
           px(ctx, 4, 12, '#3d6625', 4, 2);
           px(ctx, 5, 11, '#5d9137', 2, 1);
         }
+      })
+    );
+  }
+  return variants;
+}
+
+function buildCliffVariants(): HTMLCanvasElement[] {
+  const variants: HTMLCanvasElement[] = [];
+  for (let v = 0; v < 4; v++) {
+    variants.push(
+      makeCanvas(32, 32, (ctx) => {
+        // Dark earthy crevice foundation
+        px(ctx, 0, 0, '#2c241d', 32, 32);
+        // Lush meadow-green grassy crown capping the top ridge
+        px(ctx, 0, 0, '#4e7d2e', 32, 10);
+        px(ctx, 0, 0, '#62963b', 32, 3);
+        px(ctx, 0, 8, '#3b6321', 32, 2);
+        // Scalloped turf overhangs spilling slightly onto the rock ledge
+        const overhangs = v % 2 === 0 ? [2, 9, 17, 25] : [4, 12, 20, 27];
+        for (const ox of overhangs) {
+          px(ctx, ox, 9, '#4e7d2e', 4, 2);
+          px(ctx, ox + 1, 11, '#365b1e', 2, 1);
+        }
+        // Stratified weathered limestone & boulder cliff face
+        const ledges: Array<[number, number, number, number, string, string]> = [
+          [1, 11, 13, 9, '#7a6c5b', '#938370'],
+          [15, 11, 16, 10, '#6b5e4f', '#857563'],
+          [1, 21, 9, 9, '#625648', '#796a5a'],
+          [11, 22, 12, 8, '#736555', '#8c7c69'],
+          [24, 22, 7, 8, '#5c5043', '#756757']
+        ];
+        for (const [bx, by, bw, bh, body, hi] of ledges) {
+          px(ctx, bx, by, body, bw, bh);
+          px(ctx, bx, by, hi, bw, 1);
+          px(ctx, bx, by + bh - 1, '#3b322a', bw, 1);
+        }
+        // Natural rock fissures, moss tufts & tiny highland wildflowers
+        if (v === 0) {
+          px(ctx, 6, 4, '#facc15', 2, 2);
+          px(ctx, 21, 15, '#3b322a', 1, 4);
+          px(ctx, 22, 18, '#3b322a', 2, 1);
+        } else if (v === 1) {
+          px(ctx, 13, 12, '#4a7a2c', 4, 2);
+          px(ctx, 14, 14, '#365b1e', 2, 1);
+          px(ctx, 24, 3, '#e2e8f0', 2, 2);
+        } else if (v === 2) {
+          px(ctx, 3, 18, '#4a7a2c', 3, 2);
+          px(ctx, 18, 25, '#3b322a', 3, 1);
+          px(ctx, 9, 5, '#fb7185', 2, 1);
+        } else {
+          px(ctx, 26, 13, '#4e7d2e', 3, 2);
+          px(ctx, 7, 14, '#9e8e7a', 3, 1);
+        }
+        // Soft mossy soil shadow at bottom edge
+        px(ctx, 0, 30, '#2e261f', 32, 2);
+      })
+    );
+  }
+  return variants;
+}
+
+function buildVerticalCliffVariants(side: 'west' | 'east'): HTMLCanvasElement[] {
+  const variants: HTMLCanvasElement[] = [];
+  for (let v = 0; v < 4; v++) {
+    variants.push(
+      makeCanvas(32, 32, (ctx) => {
+        // Continuous weathered limestone bedrock face spanning top-to-bottom seamlessly
+        px(ctx, 0, 0, '#2c241d', 32, 32);
+        const isWest = side === 'west';
+        const grassX = isWest ? 0 : 21;
+        const grassEdgeX = isWest ? 9 : 21;
+        const overhangX = isWest ? 10 : 19;
+        const rockStartX = isWest ? 11 : 1;
+        const rockW = 20;
+
+        // Lush highland meadow shoulder running vertically along the outer map edge
+        px(ctx, grassX, 0, '#4e7d2e', 11, 32);
+        px(ctx, isWest ? 0 : 28, 0, '#62963b', 4, 32);
+        px(ctx, grassEdgeX, 0, '#3b6321', 2, 32);
+        const tufts = v % 2 === 0 ? [3, 13, 24] : [6, 17, 27];
+        for (const ty of tufts) {
+          px(ctx, overhangX, ty, '#4e7d2e', 3, 4);
+          px(ctx, isWest ? overhangX + 2 : overhangX - 1, ty + 1, '#365b1e', 1, 2);
+        }
+
+        // Continuous stratified limestone face running cleanly downward with zero horizontal stripes
+        const blocks: Array<[number, number, number, number, string, string]> = [
+          [rockStartX, 1, 10, 14, '#7a6c5b', '#938370'],
+          [rockStartX + 10, 1, rockW - 10, 10, '#6b5e4f', '#857563'],
+          [rockStartX, 16, 8, 15, '#625648', '#796a5a'],
+          [rockStartX + 9, 12, rockW - 9, 19, '#736555', '#8c7c69']
+        ];
+        for (const [bx, by, bw, bh, body, hi] of blocks) {
+          px(ctx, bx, by, body, bw, bh);
+          px(ctx, bx, by, hi, bw, 1);
+          px(ctx, bx + bw - 1, by, '#3b322a', 1, bh);
+        }
+
+        // Subtle wildflowers & rock moss accents
+        if (v === 0) {
+          px(ctx, isWest ? 3 : 26, 8, '#facc15', 2, 2);
+          px(ctx, rockStartX + 4, 19, '#4a7a2c', 3, 2);
+        } else if (v === 1) {
+          px(ctx, isWest ? 4 : 25, 22, '#e2e8f0', 2, 2);
+          px(ctx, rockStartX + 12, 6, '#3b322a', 1, 4);
+        } else if (v === 2) {
+          px(ctx, isWest ? 2 : 27, 15, '#fb7185', 2, 2);
+          px(ctx, rockStartX + 11, 24, '#4a7a2c', 3, 2);
+        } else {
+          px(ctx, rockStartX + 3, 7, '#9e8e7a', 3, 1);
+          px(ctx, rockStartX + 14, 17, '#4e7d2e', 2, 3);
+        }
+
+        // Crisp dark ground shadow kissing the inner meadow grass edge
+        px(ctx, isWest ? 30 : 0, 0, '#2e261f', 2, 32);
       })
     );
   }
@@ -950,6 +1067,9 @@ export function buildTileAtlas(): TileAtlas {
   const bridge = buildBridgeVariants();
   const fountainFrames = buildFountainFrames();
   const wall = buildDungeonWallVariants();
+  const cliff = buildCliffVariants();
+  const cliffWest = buildVerticalCliffVariants('west');
+  const cliffEast = buildVerticalCliffVariants('east');
   const crypt = buildCryptVariants();
   const sanctum = buildSanctumVariants();
   const lava = buildLavaVariants();
@@ -966,6 +1086,7 @@ export function buildTileAtlas(): TileAtlas {
     ['bridge', bridge],
     ['tree', grass], // Base ground under tree is grass; towering 44x56 canopy draws in Y-sorted scenery layer!
     ['wall', wall],
+    ['cliff', cliff],
     ['floor_crypt', crypt],
     ['floor_sanctum', sanctum],
     ['lava_crack', lava],
@@ -983,6 +1104,8 @@ export function buildTileAtlas(): TileAtlas {
 
   return {
     variants,
+    cliffWest,
+    cliffEast,
     waterFrames,
     fountainFrames,
     treeCanopies,

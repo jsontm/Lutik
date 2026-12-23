@@ -245,3 +245,43 @@ export function computeXpGainDelta(params: {
   delta += Math.max(0, nextXp);
   return delta;
 }
+
+/**
+ * Clamps the world camera center inside the playable map bounds so overworld edges and corners
+ * never reveal outside void; the hero smoothly de-centers near borders. Small interiors whose
+ * dimensions fit inside the viewport remain cleanly centered.
+ */
+export function clampCameraPosition(params: {
+  rawX: number;
+  rawY: number;
+  mapPxW: number;
+  mapPxH: number;
+  viewW: number;
+  viewH: number;
+}): { x: number; y: number } {
+  const { rawX, rawY, mapPxW, mapPxH, viewW, viewH } = params;
+  const x =
+    mapPxW <= viewW ? mapPxW * 0.5 : Math.max(viewW * 0.5, Math.min(mapPxW - viewW * 0.5, rawX));
+  const y =
+    mapPxH <= viewH ? mapPxH * 0.5 : Math.max(viewH * 0.5, Math.min(mapPxH - viewH * 0.5, rawY));
+  return { x, y };
+}
+
+/**
+ * Computes smooth proximity/hover visibility alpha (0..1) for world skilling & resource node labels.
+ * Keeps the world visually uncluttered while roaming and smoothly reveals names on walk-up, hover, or interaction.
+ */
+export function computeResourceLabelAlpha(opts: {
+  distTiles: number;
+  isHovered: boolean;
+  isInteracting: boolean;
+  isHidden?: boolean;
+}): number {
+  if (opts.isHidden) return 0;
+  if (opts.isHovered || opts.isInteracting) return 1;
+  const fullDist = 3.2;
+  const fadeOutDist = 4.4;
+  if (opts.distTiles <= fullDist) return 1;
+  if (opts.distTiles >= fadeOutDist) return 0;
+  return (fadeOutDist - opts.distTiles) / (fadeOutDist - fullDist);
+}

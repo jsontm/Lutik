@@ -347,6 +347,8 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
         return '#946237';
       case 'wall':
         return '#785f46';
+      case 'cliff':
+        return n > 0.5 ? '#8a7b62' : '#7f7058';
       case 'tree':
         // Base grass underneath inked canopy
         return '#bcc693';

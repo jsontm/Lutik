@@ -64,7 +64,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Peaceful Zone • Deep Ore Seams, East Blast Smelting Yard & Quarry Forge',
     isSafeZone: true,
     isInterior: false,
-    npcs: [{ id: 'npc_miner', name: 'Master Miner Torin', role: 'miner' }]
+    npcs: [
+      { id: 'npc_miner', name: 'Master Miner Torin', role: 'miner' },
+      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' }
+    ]
   },
   ironpeak_depths: {
     id: 'ironpeak_depths',
@@ -88,7 +91,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 1 Heartland Valley • Lv. 1–8 Slime Shallows, Old Mill & Boar Wallows',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [{ id: 'npc_miller_tobias', name: 'Miller Tobias', role: 'explorer' }]
   },
   sunbrook_crossing: {
     id: 'sunbrook_crossing',
@@ -96,7 +99,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 1 River Valley & Orchards • Lv. 4–10 Multi-Skill Fishing, Ore Bluffs & Timber',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [{ id: 'npc_scout_mara', name: 'Scout Mara', role: 'explorer' }]
   },
   briarwood_thicket: {
     id: 'briarwood_thicket',
@@ -104,7 +107,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 1 Deep Woodland • Lv. 9–16 Spider Hollow, Wolf Ridge & Moss Troll Stronghold',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [{ id: 'npc_ranger_kaelen', name: 'Ranger Kaelen', role: 'explorer' }]
   },
   blightwood_glade: {
     id: 'blightwood_glade',
@@ -112,7 +115,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 1 Ancient Ruin Hollow • Lv. 13–18 Elderwood Ring, Rune Monoliths & Deep Moat',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [{ id: 'npc_warden_sylvi', name: 'Warden Sylvi', role: 'explorer' }]
   },
   goblin_outpost: {
     id: 'goblin_outpost',
@@ -281,7 +284,73 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isSafeZone: true,
     isInterior: true,
     npcs: [{ id: 'npc_instructor_ranger', name: 'Huntmaster Cael (Bowman Master)', role: 'job_instructor' }]
+  },
+  lair_slime_crack: {
+    id: 'lair_slime_crack',
+    name: 'Slime Crack',
+    subtitle: 'Hidden Cave Pocket • Lv. 2–5 Emerald & Crystal Slimes',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_mill_cellar: {
+    id: 'lair_mill_cellar',
+    name: 'Old Mill Cellar',
+    subtitle: 'Underground Granary Vault • Lv. 3–5 Cellar Gnawers',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_whisper_hollow: {
+    id: 'lair_whisper_hollow',
+    name: 'Mossy Tree Hollow',
+    subtitle: 'Heartwood Root Den • Lv. 4–6 Timber Beetles',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_prospector_shaft: {
+    id: 'lair_prospector_shaft',
+    name: 'Collapsed Mine Pocket',
+    subtitle: 'Forgotten Quarry Drift • Lv. 8–11 Quarry Bats & Moss Golem',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_goblin_hut: {
+    id: 'lair_goblin_hut',
+    name: 'Goblin Raider Hut',
+    subtitle: 'Smoky Bandit Hideout • Lv. 8–11 Goblin Looters',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_spider_hollow: {
+    id: 'lair_spider_hollow',
+    name: 'Spider Hollow',
+    subtitle: 'Web-Draped Silk Cavern • Lv. 11–15 Briar Spiders & Broodspinner',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
+  },
+  lair_blight_burrow: {
+    id: 'lair_blight_burrow',
+    name: 'Blighted Root Cavern',
+    subtitle: 'Twilight Fungal Sanctum • Lv. 15–18 Moss Trolls & Spore Wardens',
+    isSafeZone: false,
+    isInterior: true,
+    npcs: []
   }
+};
+
+export const LAIR_PARENT_ZONE: Record<string, string> = {
+  lair_slime_crack: 'meadows',
+  lair_mill_cellar: 'meadows',
+  lair_whisper_hollow: 'whisperwood',
+  lair_prospector_shaft: 'ironpeak',
+  lair_goblin_hut: 'sunbrook_crossing',
+  lair_spider_hollow: 'briarwood_thicket',
+  lair_blight_burrow: 'blightwood_glade'
 };
 
 export function getPortalRect(portal: PortalState): PortalRect {
@@ -382,7 +451,7 @@ export interface SolidTileRect {
   maxY: number;
 }
 
-const SOLID_TILES = new Set<TileType>(['water', 'wall', 'tree', 'fountain']);
+const SOLID_TILES = new Set<TileType>(['water', 'wall', 'cliff', 'tree', 'fountain']);
 // Foot-anchored collision box matching visual boots & ground shadow (x+0.5, y+0.96)
 // so tall 2.5D structures (trees, fountains, cottages) never create invisible walls in front of them!
 const PLAYER_FOOT_HALF_W = 0.25;

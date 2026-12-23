@@ -98,6 +98,7 @@ import {
   isBoxWalkable,
   isPointInPortal,
   isTileWalkable,
+  LAIR_BLUEPRINTS,
   moveContinuous,
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
@@ -952,6 +953,7 @@ export class GameWorld {
     const staticBlueprints: Array<[string, ZoneBlueprint]> = [
       ...Object.entries(OVERWORLD_BLUEPRINTS),
       ...Object.entries(INTERIOR_BLUEPRINTS),
+      ...Object.entries(LAIR_BLUEPRINTS),
       [TUTORIAL_ISLAND_ZONE_ID, TUTORIAL_ISLAND_BLUEPRINT]
     ];
     for (const [zoneId, bp] of staticBlueprints) {

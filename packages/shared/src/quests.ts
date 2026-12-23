@@ -2446,6 +2446,331 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['2 Quest Points & 4,800 Hero XP', '5× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,450 Gold Bounty']
     },
     completionSummary: 'You completed the 40-kill Undead Crusade in Sunken Catacombs, powering your Frontier campaign!'
+  },
+
+  quest_lair_mill_cellar: {
+    id: 'quest_lair_mill_cellar',
+    order: 26,
+    name: 'Cellar Sweep',
+    category: 'combat',
+    difficulty: 'novice',
+    storyLine: 'side',
+    questPoints: 1,
+    startNpcId: 'npc_miller_tobias',
+    startNpcName: 'Miller Tobias',
+    startZoneId: 'meadows',
+    startLocationHint: 'Whispering Meadows — Old Mill Crossroads',
+    startHint: 'Speak to Miller Tobias outside the Old Mill ruins in Whispering Meadows (Lv. 2+).',
+    shortSummary:
+      'Step down into the Old Mill Cellar right behind Tobias and clear out 6 Cellar Gnawers tearing through his grain sacks.',
+    requirements: { minLevel: 2 },
+    acceptDialogue: {
+      greeting:
+        'Thank the stars—someone with a sturdy weapon! Cellar Gnawers burrowed straight under my old stone mill. Duck down the cellar hatch right beside me and clear out 6 of the pests before my flour stores are ruined!',
+      acceptLabel: 'Accept: Cellar Sweep (6 Cellar Gnawers)',
+      acceptedReply: 'You are a lifesaver! The Old Mill Cellar doors are right behind me—watch your ankles down there!'
+    },
+    stages: [
+      {
+        id: 'clear_mill_cellar_gnawers',
+        journalEntry: 'Miller Tobias asked me to climb down into the Old Mill Cellar in Whispering Meadows and defeat 6 Cellar Gnawers.',
+        objectiveLabel: 'Defeat 6 Cellar Gnawers in Old Mill Cellar',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'cellar_gnawer',
+          zoneId: 'lair_mill_cellar',
+          count: 6,
+          targetName: 'Cellar Gnawer'
+        }
+      },
+      {
+        id: 'report_miller_tobias',
+        journalEntry: 'I drove back the Cellar Gnawers in the Old Mill Cellar! I should let Miller Tobias know.',
+        objectiveLabel: 'Return to Miller Tobias in Whispering Meadows',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_miller_tobias',
+          buttonLabel: '[Side Quest] Report Cellar Cleared',
+          npcReply: 'Not a single gnawer chewing my grain sacks! Take this pouch of gold, hearty grilled perch, and healing potions—may the road treat you kindly!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 130,
+      xp: 240,
+      items: [
+        { templateId: 'health_potion', quantity: 4 },
+        { templateId: 'grilled_perch', quantity: 3 }
+      ],
+      summaryLines: ['1 Quest Point & 240 Hero XP', '4× Health Potion & 3× Grilled Perch', '130 Gold']
+    },
+    completionSummary: 'You cleared the Cellar Gnawers out of the Old Mill Cellar for Miller Tobias!'
+  },
+
+  quest_lair_prospector_shaft: {
+    id: 'quest_lair_prospector_shaft',
+    order: 27,
+    name: 'The Collapsed Drift',
+    category: 'combat',
+    difficulty: 'novice',
+    storyLine: 'side',
+    questPoints: 1,
+    startNpcId: 'npc_prospector_durn',
+    startNpcName: 'Old Prospector Durn',
+    startZoneId: 'ironpeak',
+    startLocationHint: 'Ironpeak Quarry — North Mine Shaft',
+    startHint: 'Speak to Old Prospector Durn beside the Collapsed Mine Pocket in northern Ironpeak Quarry (Lv. 7+).',
+    shortSummary:
+      'Venture into the Collapsed Mine Pocket beside Durn, drive off 5 Cavern Swoopers, and shatter the Quarry Moss Golem guarding his old ore vein.',
+    requirements: { minLevel: 7 },
+    acceptDialogue: {
+      greeting:
+        'See that timbered drift behind me? My favorite copper and iron pocket caved in—and now Cavern Swoopers and a big Quarry Moss Golem moved in! Clear out 5 swoopers and crack that golem, and I will share my mining stash.',
+      acceptLabel: 'Accept: The Collapsed Drift',
+      acceptedReply: 'Watch your helmet! Swoopers dive fast, and that Moss Golem hits like a quarry cart!'
+    },
+    stages: [
+      {
+        id: 'clear_quarry_bats',
+        journalEntry: 'Old Prospector Durn asked me to enter the Collapsed Mine Pocket in Ironpeak Quarry and defeat 5 Cavern Swoopers.',
+        objectiveLabel: 'Defeat 5 Cavern Swoopers in Collapsed Mine Pocket',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'quarry_bat',
+          zoneId: 'lair_prospector_shaft',
+          count: 5,
+          targetName: 'Cavern Swooper'
+        }
+      },
+      {
+        id: 'clear_moss_golem',
+        journalEntry: 'The swoopers are scattered! Now shatter the Quarry Moss Golem deeper inside the Collapsed Mine Pocket.',
+        objectiveLabel: 'Defeat 1 Quarry Moss Golem in Collapsed Mine Pocket',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'moss_golem',
+          zoneId: 'lair_prospector_shaft',
+          count: 1,
+          targetName: 'Quarry Moss Golem'
+        }
+      },
+      {
+        id: 'report_prospector_durn',
+        journalEntry: 'The Collapsed Mine Pocket is clear! I should return to Old Prospector Durn outside the shaft.',
+        objectiveLabel: 'Return to Old Prospector Durn in Ironpeak Quarry',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_prospector_durn',
+          buttonLabel: '[Side Quest] Claim Prospector Stash',
+          npcReply: 'Hah! You cracked that moss-backed brute clean open! Here—take these Starlight Stones and a 60% Weapon Scroll I found in the deep seam!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 310,
+      xp: 620,
+      items: [
+        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'scroll_60_atk', quantity: 1 }
+      ],
+      summaryLines: ['1 Quest Point & 620 Hero XP', '2× Starlight Stone & 1× 60% Weapon Scroll', '310 Gold']
+    },
+    completionSummary: 'You cleared the Collapsed Mine Pocket and shattered the Quarry Moss Golem for Old Prospector Durn!'
+  },
+
+  quest_lair_goblin_hut: {
+    id: 'quest_lair_goblin_hut',
+    order: 28,
+    name: 'Raiders of Sunbrook',
+    category: 'combat',
+    difficulty: 'novice',
+    storyLine: 'side',
+    questPoints: 1,
+    startNpcId: 'npc_scout_mara',
+    startNpcName: 'Scout Mara',
+    startZoneId: 'sunbrook_crossing',
+    startLocationHint: 'Sunbrook Crossing — Stone Bridge Plaza',
+    startHint: 'Speak to Scout Mara by the Sunbrook Crossing bridge plaza (Lv. 8+).',
+    shortSummary:
+      'Raid the smoky Goblin Raider Hut on Sunbrook Crossing’s eastern ridge and defeat 6 Goblin Looters stealing valley caravans.',
+    requirements: { minLevel: 8 },
+    acceptDialogue: {
+      greeting:
+        'Glad you crossed the bridge, adventurer. Goblin Looters built a smoky hideout hut up on the east ridge and have been pilfering supply wagons at dusk. Duck inside their hut and route 6 Goblin Looters!',
+      acceptLabel: 'Accept: Raiders of Sunbrook (6 Goblin Looters)',
+      acceptedReply: 'Good hunting! Head east past the bridge to the timber Raider Hut and hit them before they can scatter.'
+    },
+    stages: [
+      {
+        id: 'clear_goblin_looters',
+        journalEntry: 'Scout Mara asked me to enter the Goblin Raider Hut on Sunbrook Crossing’s eastern ridge and defeat 6 Goblin Looters.',
+        objectiveLabel: 'Defeat 6 Goblin Looters in Goblin Raider Hut',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'goblin_looter',
+          zoneId: 'lair_goblin_hut',
+          count: 6,
+          targetName: 'Goblin Looter'
+        }
+      },
+      {
+        id: 'report_scout_mara',
+        journalEntry: 'I broke up the Goblin Looter gang inside their Raider Hut! I should report back to Scout Mara.',
+        objectiveLabel: 'Return to Scout Mara in Sunbrook Crossing',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_scout_mara',
+          buttonLabel: '[Side Quest] Report Raider Hut Cleared',
+          npcReply: 'Clean work! The caravans can cross Sunbrook safely again. Take this bounty, seared trout, and scholar elixirs from the watch post!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 360,
+      xp: 740,
+      items: [
+        { templateId: 'seared_trout', quantity: 3 },
+        { templateId: 'elixir_scholar', quantity: 2 }
+      ],
+      summaryLines: ['1 Quest Point & 740 Hero XP', '3× Seared Trout & 2× Scholar Elixir', '360 Gold']
+    },
+    completionSummary: 'You cleared the Goblin Raider Hut on the Sunbrook ridge for Scout Mara!'
+  },
+
+  quest_lair_spider_hollow: {
+    id: 'quest_lair_spider_hollow',
+    order: 29,
+    name: 'Queen of the Silk Hollow',
+    category: 'combat',
+    difficulty: 'intermediate',
+    storyLine: 'side',
+    questPoints: 2,
+    startNpcId: 'npc_ranger_kaelen',
+    startNpcName: 'Ranger Kaelen',
+    startZoneId: 'briarwood_thicket',
+    startLocationHint: 'Briarwood Thicket — Central Watch Clearing',
+    startHint: 'Speak to Ranger Kaelen in the central clearing of Briarwood Thicket (Lv. 11+).',
+    shortSummary:
+      'Step into Spider Hollow just north of Kaelen’s camp, thin out 5 Briar Spiders, and defeat the Broodspinner weaving webs across the hollow.',
+    requirements: { minLevel: 11 },
+    acceptDialogue: {
+      greeting:
+        'See those silver webs trailing north off the clearing? A massive Broodspinner claimed Spider Hollow and her clutch is spilling onto the King’s Road. Clear 5 Briar Spiders inside the hollow and take down the Broodspinner!',
+      acceptLabel: 'Accept: Queen of the Silk Hollow',
+      acceptedReply: 'Keep moving inside the hollow so her venom never corners you—I will watch the road from here!'
+    },
+    stages: [
+      {
+        id: 'cull_hollow_spiders',
+        journalEntry: 'Ranger Kaelen asked me to enter Spider Hollow in Briarwood Thicket and defeat 5 Briar Spiders.',
+        objectiveLabel: 'Defeat 5 Briar Spiders in Spider Hollow',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'briar_spider',
+          zoneId: 'lair_spider_hollow',
+          count: 5,
+          targetName: 'Briar Spider'
+        }
+      },
+      {
+        id: 'slay_broodspinner',
+        journalEntry: 'Now track down and defeat the Broodspinner deep inside Spider Hollow!',
+        objectiveLabel: 'Defeat 1 Broodspinner in Spider Hollow',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'broodspinner',
+          zoneId: 'lair_spider_hollow',
+          count: 1,
+          targetName: 'Broodspinner'
+        }
+      },
+      {
+        id: 'report_ranger_kaelen',
+        journalEntry: 'The Broodspinner has fallen! I should report back to Ranger Kaelen in Briarwood Thicket.',
+        objectiveLabel: 'Return to Ranger Kaelen in Briarwood Thicket',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_ranger_kaelen',
+          buttonLabel: '[Side Quest] Claim Silk Hollow Bounty',
+          npcReply: 'You took down the Broodspinner single-handed! Briarwood breathes easier tonight—take these Starlight Stones, a Warding Charm, and your full ranger bounty!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 520,
+      xp: 1180,
+      items: [
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 1,180 Hero XP', '3× Starlight Stone & 1× Warding Charm', '520 Gold']
+    },
+    completionSummary: 'You slew the Broodspinner inside Spider Hollow for Ranger Kaelen!'
+  },
+
+  quest_lair_blight_burrow: {
+    id: 'quest_lair_blight_burrow',
+    order: 30,
+    name: 'Roots of the Blight',
+    category: 'combat',
+    difficulty: 'intermediate',
+    storyLine: 'side',
+    questPoints: 2,
+    startNpcId: 'npc_warden_sylvi',
+    startNpcName: 'Warden Sylvi',
+    startZoneId: 'blightwood_glade',
+    startLocationHint: 'Blightwood Glade — North Ring Trail',
+    startHint: 'Speak to Warden Sylvi along the north trail of Blightwood Glade (Lv. 14+).',
+    shortSummary:
+      'Descend into the glowing Blighted Root Cavern on Blightwood Glade’s east ridge and purge 4 Blight Spore Wardens choking the ancient elderwoods.',
+    requirements: { minLevel: 14 },
+    acceptDialogue: {
+      greeting:
+        'Look at the violet glow seeping from the east ridge—the Blighted Root Cavern is pulsing with fungal magic. Descend beneath the roots and purge 4 Blight Spore Wardens before their spores ruin the entire glade!',
+      acceptLabel: 'Accept: Roots of the Blight (4 Spore Wardens)',
+      acceptedReply: 'May the grove shield you! Bring fire or radiant strikes—their fungal bark fears clean flame.'
+    },
+    stages: [
+      {
+        id: 'purge_spore_wardens',
+        journalEntry: 'Warden Sylvi asked me to descend into the Blighted Root Cavern in Blightwood Glade and defeat 4 Blight Spore Wardens.',
+        objectiveLabel: 'Defeat 4 Blight Spore Wardens in Blighted Root Cavern',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'spore_warden',
+          zoneId: 'lair_blight_burrow',
+          count: 4,
+          targetName: 'Blight Spore Warden'
+        }
+      },
+      {
+        id: 'report_warden_sylvi',
+        journalEntry: 'I purged 4 Blight Spore Wardens inside the Blighted Root Cavern! I should return to Warden Sylvi.',
+        objectiveLabel: 'Return to Warden Sylvi in Blightwood Glade',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_warden_sylvi',
+          buttonLabel: '[Side Quest] Report Blight Purged',
+          npcReply: 'Already the air around the moat feels lighter! Accept these Starlight Stones, Waystone Runes, and my gratitude—the elderwoods will remember your name.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 740,
+      xp: 1680,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'waystone_rune', quantity: 3 },
+        { templateId: 'scroll_60_armor', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 1,680 Hero XP', '4× Starlight Stone, 3× Waystone Rune & 1× 60% Armor Scroll', '740 Gold']
+    },
+    completionSummary: 'You purged the Blight Spore Wardens inside the Blighted Root Cavern for Warden Sylvi!'
   }
 };
 
