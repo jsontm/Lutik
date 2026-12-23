@@ -4346,15 +4346,17 @@ export class GameWorld {
       }
       if (liveCount < 20) {
         const addTemplateId =
-          mon.level >= 32
+          mon.level >= 120
             ? 'caldera_magma_hound'
-            : mon.level >= 24
+            : mon.level >= 80
               ? 'frost_berserker'
-              : mon.level >= 16
+              : mon.level >= 60
                 ? 'desert_raider'
-                : mon.level >= 12
-                  ? 'crypt_skeleton'
-                  : 'meadow_skeleton';
+                : mon.level >= 40
+                  ? 'orc_marauder'
+                  : mon.level >= 25
+                    ? 'crypt_skeleton'
+                    : 'timber_wolf';
         if (MONSTER_TEMPLATES[addTemplateId]) {
           for (const offset of [
             [-1.6, 0.8],
@@ -5029,7 +5031,7 @@ export class GameWorld {
   }
 
   private pickTieredEndgameRelic(tierLevel: number, classId: ClassId, classWeaponBias = 0.45): string {
-    if (tierLevel >= 30) {
+    if (tierLevel >= 115) {
       const classWeapon =
         classId === 'knight'
           ? 'caldera_sunblade'
@@ -5051,7 +5053,7 @@ export class GameWorld {
       ];
       return this.rng() < classWeaponBias ? classWeapon : pool[Math.floor(this.rng() * pool.length)];
     }
-    if (tierLevel >= 22) {
+    if (tierLevel >= 80) {
       const classWeapon =
         classId === 'knight'
           ? 'glacier_greatsword'
@@ -5063,16 +5065,16 @@ export class GameWorld {
         'glacier_longstaff',
         'aurora_greatbow',
         'frostguard_helm',
+        'frostguard_cuirass',
         'frostguard_boots',
         'frostguard_gauntlets',
         'frostcrown_mantle',
         'glacial_aegis',
-        'frostheart_amulet',
-        'ascendant_signet'
+        'frostheart_amulet'
       ];
       return this.rng() < classWeaponBias ? classWeapon : pool[Math.floor(this.rng() * pool.length)];
     }
-    if (tierLevel >= 14) {
+    if (tierLevel >= 60) {
       const classWeapon =
         classId === 'knight'
           ? 'scorpion_fang_blade'
@@ -5086,15 +5088,27 @@ export class GameWorld {
         'sunsteel_plate',
         'dune_sunhelm',
         'dune_strider_boots',
+        'dune_gauntlets',
+        'scarab_amulet',
         'sunforged_bulwark',
-        'runic_grimoire',
-        'gale_quiver',
         'desert_nomad_amulet',
         'sunfire_amulet',
-        'vanguard_gauntlets',
-        'vanguard_cloak'
+        'sunfire_band'
       ];
       return this.rng() < classWeaponBias ? classWeapon : pool[Math.floor(this.rng() * pool.length)];
+    }
+    if (tierLevel >= 40) {
+      const pool = [
+        'ashen_warhelm',
+        'ashen_warplate',
+        'ashen_warboots',
+        'ashen_war_ring',
+        'emberglass_diadem',
+        'emberglass_robe',
+        'emberglass_signet',
+        'citadel_signet'
+      ];
+      return pool[Math.floor(this.rng() * pool.length)];
     }
     const classWeapon =
       classId === 'knight'
@@ -5115,7 +5129,11 @@ export class GameWorld {
       'crypt_warden_cloak',
       'crypt_gauntlets',
       'vanguard_helm',
-      'vanguard_greaves'
+      'vanguard_greaves',
+      'vanguard_gauntlets',
+      'vanguard_cloak',
+      'runic_grimoire',
+      'gale_quiver'
     ];
     return this.rng() < classWeaponBias ? classWeapon : pool[Math.floor(this.rng() * pool.length)];
   }
@@ -21046,7 +21064,7 @@ export class GameWorld {
     zone.trial.nextWaveAt = nowMs + TRIAL_INTERMISSION_MS;
     zone.trial.waveExpiresAt = nowMs + TRIAL_INTERMISSION_MS + TRIAL_WAVE_TIME_LIMIT_MS;
 
-    const waveTierLevel = Math.min(36, 8 + clearedWave * 2);
+    const waveTierLevel = Math.min(140, 10 + clearedWave * 6);
 
     for (const sp of this.players.values()) {
       if (sp.state.zoneId !== zone.id) continue;
@@ -21156,7 +21174,7 @@ export class GameWorld {
       // Wave 20 milestone: Infernal Champion Cache (bonus Arena Tokens + Mythic Relic + Realm Broadcast)
       if (prevBest < TRIAL_INFERNAL_MILESTONE_WAVE && clearedWave >= TRIAL_INFERNAL_MILESTONE_WAVE) {
         sp.state.arenaTokens = (sp.state.arenaTokens ?? 0) + 25;
-        const apexTpl = this.pickTieredEndgameRelic(36, sp.state.classId, 0.75);
+        const apexTpl = this.pickTieredEndgameRelic(136, sp.state.classId, 0.75);
         const apex = createItemInstance(apexTpl, { id: generateId(), rarity: 'mythic', rng: this.rng });
         recordCollectionLogItem(sp.state, apex.templateId);
         if (!this.addItemToInventory(sp.state, apex)) {

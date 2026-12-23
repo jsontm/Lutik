@@ -128,9 +128,11 @@ describe('Unified Lv.200 Combat & Total Level + Multi-Set Difficulty-Scaled Gear
     const nonTenLevels = new Set(allSets.map((s) => s.reqLevel).filter((lv) => lv > 1 && lv % 10 !== 0));
     expect(nonTenLevels.size).toBeGreaterThanOrEqual(10);
 
-    // Band 0 (Lv.1-9) & Band 1 (Lv.10-19) each hold multiple distinct competing sets!
-    expect(getGearSetsForBand(0).length).toBeGreaterThanOrEqual(10);
+    // Band 0 (Lv.1-9) & Band 1 (Lv.10-19) each hold multiple distinct competing sets,
+    // while higher-era sets span cleanly out across Era 2–7 (up to Band 12, Lv.120-129)!
+    expect(getGearSetsForBand(0).length).toBeGreaterThanOrEqual(8);
     expect(getGearSetsForBand(1).length).toBeGreaterThanOrEqual(4);
+    expect(getGearSetsForBand(12).length).toBeGreaterThanOrEqual(1);
 
     // Every single set piece exists in ITEM_TEMPLATES and links back to its setId
     for (const def of allSets) {

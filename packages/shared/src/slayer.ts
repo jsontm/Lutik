@@ -15,6 +15,7 @@ export interface SlayerTaskPoolEntry {
 }
 
 export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
+  // Era 1: Heartland Valleys (Lv.1–20)
   {
     monsterTemplateId: 'emerald_slime',
     zoneId: 'meadows',
@@ -30,242 +31,247 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     monsterTemplateId: 'wild_boar',
     zoneId: 'meadows',
     zoneName: 'Whispering Meadows',
-    minHeroLevel: 1,
+    minHeroLevel: 4,
     minSlayerLevel: 1,
     minCount: 7,
     maxCount: 12,
-    xpPerKill: 38,
+    xpPerKill: 55,
     superiorName: 'Bristleback Alpha Boar'
   },
   {
     monsterTemplateId: 'briar_spider',
     zoneId: 'briarwood_thicket',
     zoneName: 'Briarwood Thicket',
-    minHeroLevel: 2,
-    minSlayerLevel: 1,
+    minHeroLevel: 8,
+    minSlayerLevel: 2,
     minCount: 7,
     maxCount: 12,
-    xpPerKill: 40,
+    xpPerKill: 95,
     superiorName: 'Broodmother Briar'
   },
   {
     monsterTemplateId: 'timber_wolf',
     zoneId: 'briarwood_thicket',
     zoneName: 'Briarwood Thicket',
-    minHeroLevel: 2,
-    minSlayerLevel: 1,
+    minHeroLevel: 11,
+    minSlayerLevel: 3,
     minCount: 7,
     maxCount: 12,
-    xpPerKill: 48,
+    xpPerKill: 125,
     superiorName: 'Dire Frostwolf'
   },
+  // Era 2: Frontier Warfront & Crypts (Lv.21–40)
   {
     monsterTemplateId: 'goblin_scout',
     zoneId: 'goblin_outpost',
     zoneName: 'Goblin Outpost',
-    minHeroLevel: 4,
-    minSlayerLevel: 1,
+    minHeroLevel: 21,
+    minSlayerLevel: 6,
     minCount: 7,
     maxCount: 12,
-    xpPerKill: 52,
+    xpPerKill: 230,
     superiorName: 'Goblin Warlord'
   },
   {
     monsterTemplateId: 'crypt_skeleton',
     zoneId: 'sunken_catacombs',
     zoneName: 'Sunken Catacombs',
-    minHeroLevel: 6,
-    minSlayerLevel: 2,
+    minHeroLevel: 31,
+    minSlayerLevel: 10,
     minCount: 8,
     maxCount: 14,
-    xpPerKill: 72,
+    xpPerKill: 320,
     superiorName: 'Dread Crypt Champion'
   },
   {
     monsterTemplateId: 'bone_archer',
     zoneId: 'sunken_catacombs',
     zoneName: 'Sunken Catacombs',
-    minHeroLevel: 7,
-    minSlayerLevel: 2,
+    minHeroLevel: 35,
+    minSlayerLevel: 12,
     minCount: 8,
     maxCount: 14,
-    xpPerKill: 84,
+    xpPerKill: 365,
     superiorName: 'Cursed Bone Marksman'
+  },
+  // Era 3: Ashen Borderlands (Lv.41–60)
+  {
+    monsterTemplateId: 'orc_marauder',
+    zoneId: 'ruins',
+    zoneName: 'Ashen Ruins',
+    minHeroLevel: 41,
+    minSlayerLevel: 15,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 440,
+    superiorName: 'Bloodtusk Warlord'
   },
   {
     monsterTemplateId: 'ember_imp',
     zoneId: 'ruins',
     zoneName: 'Ashen Ruins',
-    minHeroLevel: 9,
-    minSlayerLevel: 3,
+    minHeroLevel: 45,
+    minSlayerLevel: 18,
     minCount: 7,
     maxCount: 12,
-    xpPerKill: 96,
+    xpPerKill: 495,
     superiorName: 'Infernal Cinder Fiend'
+  },
+  {
+    monsterTemplateId: 'dread_knight',
+    zoneId: 'ashen_citadel',
+    zoneName: 'Ashen Citadel',
+    minHeroLevel: 51,
+    minSlayerLevel: 21,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 570,
+    superiorName: 'Dread Sovereign'
   },
   {
     monsterTemplateId: 'iron_golem',
     zoneId: 'ashen_citadel',
     zoneName: 'Ashen Citadel',
-    minHeroLevel: 11,
-    minSlayerLevel: 4,
+    minHeroLevel: 55,
+    minSlayerLevel: 24,
     minCount: 5,
     maxCount: 9,
-    xpPerKill: 130,
+    xpPerKill: 640,
     superiorName: 'Colossal Obsidian Golem'
   },
+  // Era 4: Sunscorched Desert (Lv.61–80)
   {
     monsterTemplateId: 'dune_scorpion',
     zoneId: 'sunscorched_dunes',
     zoneName: 'Sunscorched Dunes',
-    minHeroLevel: 13,
-    minSlayerLevel: 4,
+    minHeroLevel: 61,
+    minSlayerLevel: 28,
     minCount: 6,
     maxCount: 10,
-    xpPerKill: 155,
+    xpPerKill: 720,
     superiorName: 'Dune Emperor Scorpion'
+  },
+  {
+    monsterTemplateId: 'desert_raider',
+    zoneId: 'sunscorched_dunes',
+    zoneName: 'Sunscorched Dunes',
+    minHeroLevel: 65,
+    minSlayerLevel: 31,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 785,
+    superiorName: 'Sunblade Corsair'
   },
   {
     monsterTemplateId: 'sand_djinn',
     zoneId: 'sunscorched_dunes',
     zoneName: 'Sunscorched Dunes',
-    minHeroLevel: 15,
-    minSlayerLevel: 5,
+    minHeroLevel: 69,
+    minSlayerLevel: 34,
     minCount: 6,
     maxCount: 10,
-    xpPerKill: 175,
+    xpPerKill: 850,
     superiorName: 'Mirage Vizier Djinn'
   },
+  {
+    monsterTemplateId: 'mirage_stalker',
+    zoneId: 'mirage_canyon',
+    zoneName: 'Mirage Canyon',
+    minHeroLevel: 74,
+    minSlayerLevel: 38,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 940,
+    superiorName: 'Phantom Mirage Stalker'
+  },
+  // Era 5: Frostpeak Reaches (Lv.81–100)
   {
     monsterTemplateId: 'frost_yeti',
     zoneId: 'frostpeak_summit',
     zoneName: 'Frostpeak Summit',
-    minHeroLevel: 18,
-    minSlayerLevel: 6,
+    minHeroLevel: 81,
+    minSlayerLevel: 44,
     minCount: 5,
     maxCount: 9,
-    xpPerKill: 215,
+    xpPerKill: 1080,
     superiorName: 'Avalanche Matriarch Yeti'
+  },
+  {
+    monsterTemplateId: 'frost_berserker',
+    zoneId: 'frostpeak_summit',
+    zoneName: 'Frostpeak Summit',
+    minHeroLevel: 85,
+    minSlayerLevel: 48,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 1160,
+    superiorName: 'Frostfury Jarl'
   },
   {
     monsterTemplateId: 'glacier_wyrm',
     zoneId: 'frostpeak_summit',
     zoneName: 'Frostpeak Summit',
-    minHeroLevel: 20,
-    minSlayerLevel: 7,
+    minHeroLevel: 89,
+    minSlayerLevel: 52,
     minCount: 5,
     maxCount: 8,
-    xpPerKill: 245,
+    xpPerKill: 1240,
     superiorName: 'Aurora Elder Wyrm'
   },
   {
     monsterTemplateId: 'rime_knight',
     zoneId: 'glacier_ridge',
     zoneName: 'Glacier Ridge',
-    minHeroLevel: 22,
-    minSlayerLevel: 8,
+    minHeroLevel: 94,
+    minSlayerLevel: 56,
     minCount: 4,
     maxCount: 7,
-    xpPerKill: 280,
+    xpPerKill: 1360,
     superiorName: 'Frostcrown Dreadlord'
   },
+  // Era 7: Obsidian Caldera (Lv.121–140)
   {
     monsterTemplateId: 'caldera_magma_hound',
     zoneId: 'obsidian_caldera',
     zoneName: 'Obsidian Caldera',
-    minHeroLevel: 30,
-    minSlayerLevel: 9,
+    minHeroLevel: 121,
+    minSlayerLevel: 72,
     minCount: 5,
     maxCount: 8,
-    xpPerKill: 340,
+    xpPerKill: 1850,
     superiorName: 'Infernal Alpha Hellhound'
   },
   {
     monsterTemplateId: 'caldera_ash_sentinel',
     zoneId: 'obsidian_caldera',
     zoneName: 'Obsidian Caldera',
-    minHeroLevel: 32,
-    minSlayerLevel: 10,
+    minHeroLevel: 126,
+    minSlayerLevel: 76,
     minCount: 4,
     maxCount: 7,
-    xpPerKill: 390,
+    xpPerKill: 2020,
     superiorName: 'Cinderplate Warden'
-  },
-  {
-    monsterTemplateId: 'orc_marauder',
-    zoneId: 'ashen_citadel',
-    zoneName: 'Ashen Citadel',
-    minHeroLevel: 12,
-    minSlayerLevel: 4,
-    minCount: 6,
-    maxCount: 10,
-    xpPerKill: 115,
-    superiorName: 'Bloodtusk Warlord'
-  },
-  {
-    monsterTemplateId: 'dread_knight',
-    zoneId: 'ashen_citadel',
-    zoneName: 'Ashen Citadel',
-    minHeroLevel: 13,
-    minSlayerLevel: 4,
-    minCount: 5,
-    maxCount: 9,
-    xpPerKill: 135,
-    superiorName: 'Dread Sovereign'
-  },
-  {
-    monsterTemplateId: 'desert_raider',
-    zoneId: 'sunscorched_dunes',
-    zoneName: 'Sunscorched Dunes',
-    minHeroLevel: 16,
-    minSlayerLevel: 5,
-    minCount: 6,
-    maxCount: 10,
-    xpPerKill: 165,
-    superiorName: 'Sunblade Corsair'
-  },
-  {
-    monsterTemplateId: 'mirage_stalker',
-    zoneId: 'mirage_canyon',
-    zoneName: 'Mirage Canyon',
-    minHeroLevel: 18,
-    minSlayerLevel: 6,
-    minCount: 5,
-    maxCount: 9,
-    xpPerKill: 195,
-    superiorName: 'Phantom Mirage Stalker'
-  },
-  {
-    monsterTemplateId: 'frost_berserker',
-    zoneId: 'frostpeak_summit',
-    zoneName: 'Frostpeak Summit',
-    minHeroLevel: 23,
-    minSlayerLevel: 7,
-    minCount: 5,
-    maxCount: 8,
-    xpPerKill: 245,
-    superiorName: 'Frostfury Jarl'
   },
   {
     monsterTemplateId: 'caldera_pyro_acolyte',
     zoneId: 'obsidian_caldera',
     zoneName: 'Obsidian Caldera',
-    minHeroLevel: 34,
-    minSlayerLevel: 11,
+    minHeroLevel: 130,
+    minSlayerLevel: 80,
     minCount: 4,
     maxCount: 7,
-    xpPerKill: 450,
+    xpPerKill: 2180,
     superiorName: 'Arch-Pyromancer of Ignis'
   },
   {
     monsterTemplateId: 'caldera_infernal_behemoth',
     zoneId: 'caldera_core',
     zoneName: 'Caldera Core',
-    minHeroLevel: 36,
-    minSlayerLevel: 12,
+    minHeroLevel: 134,
+    minSlayerLevel: 84,
     minCount: 3,
     maxCount: 6,
-    xpPerKill: 560,
+    xpPerKill: 2650,
     superiorName: 'Abyssal Magma Titan'
   },
   // Boss Slayer Contracts (unlocked via boss_slayer perk)
@@ -273,11 +279,11 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     monsterTemplateId: 'pharaoh_archon_boss',
     zoneId: 'sunscorched_dunes',
     zoneName: 'Sunlit Temple PQ / Rift',
-    minHeroLevel: 16,
-    minSlayerLevel: 6,
+    minHeroLevel: 64,
+    minSlayerLevel: 32,
     minCount: 1,
     maxCount: 2,
-    xpPerKill: 680,
+    xpPerKill: 3200,
     superiorName: 'Solar Pharaoh Archon',
     isBossTask: true
   },
@@ -285,11 +291,11 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     monsterTemplateId: 'glacier_sovereign_boss',
     zoneId: 'frostpeak_summit',
     zoneName: 'Glacier Citadel PQ / Rift',
-    minHeroLevel: 23,
-    minSlayerLevel: 8,
+    minHeroLevel: 84,
+    minSlayerLevel: 48,
     minCount: 1,
     maxCount: 2,
-    xpPerKill: 1050,
+    xpPerKill: 4800,
     superiorName: 'Frostcrown Sovereign',
     isBossTask: true
   },
@@ -297,11 +303,11 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     monsterTemplateId: 'obsidian_overlord_boss',
     zoneId: 'obsidian_caldera',
     zoneName: 'Obsidian Crucible PQ / Rift',
-    minHeroLevel: 31,
-    minSlayerLevel: 10,
+    minHeroLevel: 124,
+    minSlayerLevel: 76,
     minCount: 1,
     maxCount: 2,
-    xpPerKill: 1650,
+    xpPerKill: 7600,
     superiorName: 'Infernal Overlord',
     isBossTask: true
   }
@@ -356,17 +362,17 @@ export const SLAYER_UNLOCK_DEFS: Record<SlayerUnlockId, SlayerUnlockDef> = {
     id: 'imbued_slayer_helm',
     name: 'Imbued Slayer Warhelm',
     cost: 75,
-    badge: 'Lv.20 • +18% DMG',
+    badge: 'Lv.35 • +18% DMG',
     description:
-      'Forges a Lv.20 Epic Imbued Slayer Warhelm directly into your bag! Boosts Slayer task damage to +18% and +12% Crit Chance with frontier stats.'
+      'Forges a Lv.35 Epic Imbued Slayer Warhelm directly into your bag! Boosts Slayer task damage to +18% and +12% Crit Chance with frontier stats.'
   },
   obsidian_slayer_helm: {
     id: 'obsidian_slayer_helm',
     name: 'Obsidian Sovereign Slayer Helm',
     cost: 135,
-    badge: 'Lv.32 • +22% DMG',
+    badge: 'Lv.128 • +22% DMG',
     description:
-      'Forges a Lv.32 Mythic Obsidian Sovereign Slayer Helm (counts toward Caldera Sovereign set)! Grants +22% Damage & +14% Crit Chance on Slayer tasks.'
+      'Forges a Lv.128 Mythic Obsidian Sovereign Slayer Helm (counts toward Caldera Sovereign set)! Grants +22% Damage & +14% Crit Chance on Slayer tasks.'
   },
   boss_slayer: {
     id: 'boss_slayer',
@@ -397,13 +403,13 @@ export const SLAYER_SHOP_STOCK: Array<{ templateId: string; pointCost: number; n
   {
     templateId: 'slayer_helm_imbued',
     pointCost: 70,
-    note: 'Lv.20 Epic Imbued Slayer Helm (+18% DMG & +12% CRIT)',
+    note: 'Lv.35 Epic Imbued Slayer Helm (+18% DMG & +12% CRIT)',
     requiresUnlock: 'imbued_slayer_helm'
   },
   {
     templateId: 'slayer_helm_obsidian',
     pointCost: 130,
-    note: 'Lv.32 Mythic Obsidian Slayer Helm (+22% DMG, Caldera Set)',
+    note: 'Lv.128 Mythic Obsidian Slayer Helm (+22% DMG, Caldera Set)',
     requiresUnlock: 'obsidian_slayer_helm'
   },
   {
@@ -414,7 +420,7 @@ export const SLAYER_SHOP_STOCK: Array<{ templateId: string; pointCost: number; n
   {
     templateId: 'caldera_heart_amulet',
     pointCost: 140,
-    note: 'Lv.31 Epic Caldera Amulet (+20 ATK/MAG, +10% Crit)'
+    note: 'Lv.128 Epic Caldera Amulet (Era 7 Sovereign Accessory)'
   },
   {
     templateId: 'obsidian_wrath_rune',

@@ -291,11 +291,17 @@ describe('Lutik MMORPG Core Systems', () => {
     const ranger = await world.addPlayer('Robin', 'ranger', (m) => p1Msgs.push(m));
     const knight = await world.addPlayer('Galahad', 'knight', (m) => p2Msgs.push(m));
 
-    // Boost gear power so the test clears stages cleanly
-    promoteToFirstJob(world, ranger, 12);
-    ranger.skills.distance.level = 25;
-    promoteToFirstJob(world, knight, 12);
-    knight.skills.melee.level = 25;
+    // Boost gear & allocated Lv.16 stats so the test clears Era 1 PQ stages cleanly
+    promoteToFirstJob(world, ranger, 16);
+    ranger.baseStats = { str: 10, int: 6, dex: 48, vit: 40 };
+    ranger.skills.distance.level = 35;
+    ranger.maxHp = 1800;
+    ranger.hp = 1800;
+    promoteToFirstJob(world, knight, 16);
+    knight.baseStats = { str: 46, int: 6, dex: 12, vit: 42 };
+    knight.skills.melee.level = 35;
+    knight.maxHp = 2200;
+    knight.hp = 2200;
 
     // Create party & join
     world.handleMessage(ranger.id, { type: 'party_create', name: 'Crypt Raiders' }, 1000);
@@ -323,8 +329,9 @@ describe('Lutik MMORPG Core Systems', () => {
       ranger.x = mon.x;
       ranger.y = mon.y + 1;
       world.handleMessage(ranger.id, { type: 'target', monsterId: mon.id, hold: true }, now);
-      for (let step = 0; step < 22; step++) {
+      for (let step = 0; step < 40; step++) {
         ranger.hp = ranger.maxHp;
+        knight.hp = knight.maxHp;
         now += 1100;
         world.tick(now);
         const live = getLatestSnap()!.monsters.find((m) => m.id === mon.id);
@@ -358,7 +365,7 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.y = boss!.y + 1;
     world.handleMessage(ranger.id, { type: 'target', monsterId: boss!.id, hold: true }, now);
     world.handleMessage(knight.id, { type: 'target', monsterId: boss!.id, hold: true }, now);
-    for (let step = 0; step < 140; step++) {
+    for (let step = 0; step < 260; step++) {
       ranger.hp = ranger.maxHp;
       knight.hp = knight.maxHp;
       now += 900;
@@ -893,10 +900,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(1.78, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
     expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(210);
-    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(280);
-    expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBe(980);
-    expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBe(2400);
-    expect(MONSTER_TEMPLATES.caldera_magma_hound.maxHp).toBe(6400);
+    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(540);
+    expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBe(3350);
+    expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBe(6500);
+    expect(MONSTER_TEMPLATES.caldera_magma_hound.maxHp).toBe(15800);
     expect(MONSTER_TEMPLATES.emerald_slime.moveIntervalMs).toBe(1840);
     expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(17000);
     expect(MONSTER_TEMPLATES.briar_spider.moveIntervalMs).toBe(1560);
@@ -1369,6 +1376,8 @@ describe('Lutik MMORPG Core Systems', () => {
     // 4. Timber Wolf attacks purely in melee with slash VFX and lunge animation (zero projectiles!)
     const wolf = getSnap()!.monsters.find((m) => m.templateId === 'timber_wolf')!;
     expect(wolf).toBeTruthy();
+    knight.maxHp = 2000;
+    knight.hp = 2000;
     knight.x = wolf.x - 1.1;
     knight.y = wolf.y;
     const hpBeforeWolf = knight.hp;
@@ -1411,9 +1420,9 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const golem = getSnap()!.monsters.find((m) => m.templateId === 'iron_golem')!;
     expect(golem).toBeTruthy();
-    knight.level = 14;
-    knight.maxHp = 2000;
-    knight.hp = 2000;
+    knight.level = 58;
+    knight.maxHp = 8000;
+    knight.hp = 8000;
     knight.x = golem.x;
     knight.y = golem.y - 2.0;
     const hpBeforeSlam = knight.hp;
@@ -2426,7 +2435,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(derived.gatherXpMultiplier).toBeCloseTo(1.4, 2); // 3-pc +40% total XP
     expect(derived.doubleGatherChance).toBeCloseTo(0.25, 2); // 3-pc +25% double catch/log
 
-    // Swap into 3-piece Crypt Warden set (Cuirass + Mantle + Gauntlets) -> verifies 2pc & 3pc combat bonuses
+    // Swap into 3-piece Crypt Warden set (Cuirass + Mantle + Gauntlets, Lv.15) -> verifies 2pc & 3pc combat bonuses
+    hero.level = 15;
     const plate = createItemInstance('warden_plate', { id: 'cw_plate' });
     const cwCape = createItemInstance('crypt_warden_cloak', { id: 'cw_cape' });
     const cwGloves = createItemInstance('crypt_gauntlets', { id: 'cw_gloves' });
@@ -4065,8 +4075,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.4);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('StoryChamp', 'knight', (m) => msgs.push(m));
-    hero.level = 22;
-    hero.skills.melee.level = 45;
+    hero.level = 80;
+    hero.skills.melee.level = 80;
 
     // 1. Accept Story Ch.1 ("Sands of the Compass") from Lyra the Gatekeeper in Valenhold
     hero.x = 23;
@@ -4697,10 +4707,10 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('ArenaChampion', 'knight', (m) => msgs.push(m));
     const rival = await world.addPlayer('TrialRival', 'wizard', () => {});
-    hero.level = 30;
-    hero.baseStats = { str: 90, dex: 30, int: 20, vit: 80 };
-    hero.maxHp = 6000;
-    hero.hp = 6000;
+    hero.level = 90;
+    hero.baseStats = { str: 210, dex: 60, int: 40, vit: 180 };
+    hero.maxHp = 25000;
+    hero.hp = 25000;
     rival.bestTrialWave = 4;
 
     const getLatestSnap = () => {
@@ -8449,7 +8459,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(knight.level).toBe(19);
     expect(getPlayerJobTier(knight)).toBe(1);
 
-    // Glacier Vanguard Greatsword requires Knight + 1st Job + Lv.22 -> Lv.19 Knight gets clear level error!
+    // Glacier Vanguard Greatsword requires Knight + 1st Job + Lv.84 -> Lv.19 Knight gets clear level error!
     const glacierSword = createItemInstance('glacier_greatsword', { id: 'test_glacier_1', rarity: 'rare' });
     knight.inventory.push(glacierSword);
     const check19 = checkItemEquipRequirements(knight, glacierSword);
@@ -8457,9 +8467,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(check19.classMet).toBe(true);
     expect(check19.jobMet).toBe(true);
     expect(check19.levelMet).toBe(false);
-    expect(check19.minLevel).toBe(22);
+    expect(check19.minLevel).toBe(84);
     expect(check19.requiredJobTier).toBe(1);
-    expect(check19.reasons[0]).toContain('Requires Character Level 22 (you are Level 19)');
+    expect(check19.reasons[0]).toContain('Requires Character Level 84 (you are Level 19)');
 
     msgs.length = 0;
     world.handleMessage(knight.id, { type: 'equip_item', itemId: glacierSword.id }, 1100);
@@ -8470,12 +8480,12 @@ describe('Lutik MMORPG Core Systems', () => {
           m.type === 'toast' &&
           m.tone === 'warning' &&
           m.text.includes('Cannot equip Glacier Vanguard Greatsword') &&
-          m.text.includes('Requires Character Level 22 (you are Level 19)')
+          m.text.includes('Requires Character Level 84 (you are Level 19)')
       )
     ).toBe(true);
 
-    // Reaching Level 22 allows equipping Glacier Vanguard Greatsword cleanly!
-    while (knight.level < 22 && s++ < 80) grantCharacterXp(knight, knight.xpToNext);
+    // Reaching Level 84 allows equipping Glacier Vanguard Greatsword cleanly!
+    while (knight.level < 84 && s++ < 200) grantCharacterXp(knight, knight.xpToNext);
     expect(checkItemEquipRequirements(knight, glacierSword).ok).toBe(true);
     world.handleMessage(knight.id, { type: 'equip_item', itemId: glacierSword.id }, 1200);
     expect(knight.equipment.weapon?.id).toBe(glacierSword.id);
@@ -8790,9 +8800,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.hp).toBe(hpBeforeGraceHit);
   });
 
-  it('registers Lv.15+ Sunlit Temple PQ and Lv.30+ Obsidian Crucible PQ with level gating and themed instanced maps', async () => {
-    expect(PQ_LIST.some((p) => p.id === 'desert_temple' && p.minLevel === 15)).toBe(true);
-    expect(PQ_LIST.some((p) => p.id === 'obsidian_crucible' && p.minLevel === 30)).toBe(true);
+  it('registers Lv.60+ Sunlit Temple PQ and Lv.120+ Obsidian Crucible PQ with level gating and themed instanced maps', async () => {
+    expect(PQ_LIST.some((p) => p.id === 'desert_temple' && p.minLevel === 60)).toBe(true);
+    expect(PQ_LIST.some((p) => p.id === 'obsidian_crucible' && p.minLevel === 120)).toBe(true);
     expect(
       PQ_DEFINITIONS.desert_temple.stages.some((s) => s.spawns.some((sp) => sp.templateId === 'pharaoh_archon_boss'))
     ).toBe(true);
@@ -8809,24 +8819,24 @@ describe('Lutik MMORPG Core Systems', () => {
     leader.zoneId = 'valenhold';
     world.handleMessage(leader.id, { type: 'party_create', name: 'Raiders' }, 1000);
 
-    // Lv.14 cannot enter Lv.15+ Sunlit Temple PQ
-    leader.level = 14;
+    // Lv.59 cannot enter Lv.60+ Sunlit Temple PQ
+    leader.level = 59;
     world.handleMessage(leader.id, { type: 'pq_enter', pqId: 'desert_temple' }, 1100);
     expect(leader.zoneId).toBe('valenhold');
 
-    // Lv.15 enters Sunlit Temple PQ cleanly
-    leader.level = 15;
+    // Lv.60 enters Sunlit Temple PQ cleanly
+    leader.level = 60;
     world.handleMessage(leader.id, { type: 'pq_enter', pqId: 'desert_temple' }, 1200);
     expect(leader.zoneId).toContain('pq_desert_temple');
     world.handleMessage(leader.id, { type: 'pq_leave' }, 1300);
     expect(leader.zoneId).toBe('valenhold');
 
-    // Lv.29 cannot enter Lv.30+ Obsidian Crucible PQ, Lv.30 succeeds
-    leader.level = 29;
+    // Lv.119 cannot enter Lv.120+ Obsidian Crucible PQ, Lv.120 succeeds
+    leader.level = 119;
     world.handleMessage(leader.id, { type: 'pq_enter', pqId: 'obsidian_crucible' }, 1400);
     expect(leader.zoneId).toBe('valenhold');
 
-    leader.level = 30;
+    leader.level = 120;
     world.handleMessage(leader.id, { type: 'pq_enter', pqId: 'obsidian_crucible' }, 1500);
     expect(leader.zoneId).toContain('pq_obsidian_crucible');
   });
@@ -9873,7 +9883,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const hero = await world.addPlayer('EndgameHero', 'knight', () => {});
-    hero.level = 30;
+    hero.level = 80;
     hero.gold = 50_000;
 
     // 1. Glacier Citadel PQ definition & entry spawns Glacier Citadel map + has glacier_sovereign_boss in stage 3

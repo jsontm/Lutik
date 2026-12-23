@@ -141,7 +141,7 @@ const RAW_GEAR_TIER_SPECS: readonly RawTierSpec[] = [
     sources: {
       monsters: 'Whispering Meadows & Briarwood starter drops',
       pq_dungeon: 'Moonlit Crypt PQ entry ring & tokens',
-      boss_raid: 'Briarwood Mini-Boss & Slime King drops',
+      boss_raid: 'Elder Blightwood & Crypt Warden drops',
       crafting: 'Copper & Oak starter gear at Orin’s Forge'
     }
   },
@@ -153,9 +153,9 @@ const RAW_GEAR_TIER_SPECS: readonly RawTierSpec[] = [
     materialTheme: 'Bronze & Briarhide',
     status: 'playable',
     sources: {
-      monsters: 'Sunken Catacombs & Ashen Ruins drops',
-      pq_dungeon: 'Moonlit Crypt PQ Guardian set',
-      boss_raid: 'Crypt Warden & Ruins Boss trophies',
+      monsters: 'Briarwood Thicket Wolves, Spiders & Trolls',
+      pq_dungeon: 'Moonlit Crypt & Runic Vault PQ sets',
+      boss_raid: 'Crypt Warden & Elder Blightwood trophies',
       crafting: 'Bronze Forged weapons, Oak Quivers & Tomes'
     }
   },
@@ -167,37 +167,37 @@ const RAW_GEAR_TIER_SPECS: readonly RawTierSpec[] = [
     materialTheme: 'Tempered Bronze & Silverleaf',
     status: 'playable',
     sources: {
-      monsters: 'Ashen Citadel & Mirage border rares',
-      pq_dungeon: 'Sunken Sanctum PQ set',
-      boss_raid: 'Era 1 Boss Cores & Citadel Commander drops',
-      crafting: 'Masterwork Bronze-Core weapons & plate'
+      monsters: 'Deep Briarwood & Goblin border rares',
+      pq_dungeon: 'Runic Vault PQ Champion rewards',
+      boss_raid: 'Era 1 Boss Cores & Briarwood Sovereign drops',
+      crafting: 'Masterwork Bronze & Mithril Sanctuary gear'
     }
   },
   {
     reqLevel: 30,
     era: 2,
     eraSlot: 'mid',
-    name: 'Ironpeak Frontier (2nd Job)',
+    name: 'Frontier Warband (2nd Job)',
     materialTheme: 'Iron & Birch',
     status: 'playable',
     sources: {
-      monsters: 'Frontier & Obsidian Caldera rares',
-      pq_dungeon: 'Obsidian Crucible PQ & Rifts',
-      boss_raid: 'Caldera Sovereign & Frontier Warlord Boss',
-      crafting: 'Iron & Obsidian Forged 2nd-Job sets'
+      monsters: 'Goblin Outpost & Sunken Catacombs drops',
+      pq_dungeon: 'Sunken Sanctum PQ & Tier 2 Rifts',
+      boss_raid: 'Abyssal Archlich & Goblin Warlord drops',
+      crafting: 'Iron & Mithril Forged 2nd-Job sets'
     }
   },
   {
     reqLevel: 40,
     era: 2,
     eraSlot: 'pinnacle',
-    name: 'Warlord Ironclad',
+    name: 'Catacomb Ironclad',
     materialTheme: 'Quenched Iron & Coreplate',
     status: 'playable',
     sources: {
-      monsters: 'Caldera Core Apex & Deep Mines Elites',
-      pq_dungeon: 'Ironpeak Deep Mines Dungeon & PQ',
-      boss_raid: 'Ignis Sovereign & Goblin Warlord Cores',
+      monsters: 'Deep Sunken Catacombs & Ashen Gate elites',
+      pq_dungeon: 'Sunken Sanctum PQ pinnacle drops',
+      boss_raid: 'Abyssal Archlich Cores & Crypt Relics',
       crafting: 'Warlord Iron-Core Masterwork gear'
     }
   },
@@ -205,84 +205,84 @@ const RAW_GEAR_TIER_SPECS: readonly RawTierSpec[] = [
     reqLevel: 50,
     era: 3,
     eraSlot: 'mid',
-    name: 'Sunscorched Nomad',
-    materialTheme: 'Steel & Willow',
-    status: 'planned',
+    name: 'Ashen Warband',
+    materialTheme: 'Steel & Ashwood',
+    status: 'playable',
     sources: {
-      monsters: 'Caravan Desert & Bandit Fortress rares',
-      pq_dungeon: 'Oasis Caravan PQ set',
-      boss_raid: 'Bandit War-Captain & Sand Colossi',
-      crafting: 'Steel Scimitars, Willow Bows & Oasis Robes'
+      monsters: 'Ashen Ruins Orc Marauders & Ember Imps',
+      pq_dungeon: 'Ashen Warfront Rifts & Trials',
+      boss_raid: 'Emberforged Titan World Boss drops',
+      crafting: 'Ashen Warplate, Emberglass & Citadel arms'
     }
   },
   {
     reqLevel: 60,
     era: 3,
     eraSlot: 'pinnacle',
-    name: 'Oasis Sovereign',
-    materialTheme: 'Silversteel & Sun-Glass',
-    status: 'planned',
+    name: 'Ashen Citadel Sovereign',
+    materialTheme: 'Core-Forged Steel & Emberglass',
+    status: 'playable',
     sources: {
-      monsters: 'Mirage Mines & Sandstone Ruins Elites',
-      pq_dungeon: 'Sunken Tomb Dungeon set',
-      boss_raid: 'Djinn Pyramid Boss & Solar Cores',
-      crafting: 'Sun-Glass Infused Silversteel Masterworks'
+      monsters: 'Ashen Citadel Dread Knights & Iron Golems',
+      pq_dungeon: 'Citadel Sanctum Rifts & Vanguard trials',
+      boss_raid: 'Emberforged Titan & Citadel Sovereign Cores',
+      crafting: 'Citadel Masterwork arms & bulwarks'
     }
   },
   {
     reqLevel: 70,
     era: 4,
     eraSlot: 'mid',
-    name: 'Frostgate Warden',
-    materialTheme: 'Mithril & Maple',
-    status: 'planned',
+    name: 'Sunscorched Nomad',
+    materialTheme: 'Sunsteel & Willow',
+    status: 'playable',
     sources: {
-      monsters: 'Frozen Pinewoods & Rimeguard Bastion rares',
-      pq_dungeon: 'Frostgate Siege PQ set',
-      boss_raid: 'Rimeguard Marshal & Alpine World Boss',
-      crafting: 'Mithril Plate, Maple Longbows & Frost Staves'
+      monsters: 'Sunscorched Dunes Scorpions, Raiders & Djinns',
+      pq_dungeon: 'Sunlit Temple PQ set & tokens',
+      boss_raid: 'Sun Pharaoh Archon & Dune Colossus drops',
+      crafting: 'Sunsteel Longswords, Staves & Desert Bows'
     }
   },
   {
     reqLevel: 80,
     era: 4,
     eraSlot: 'pinnacle',
-    name: 'Glacier Leviathan',
-    materialTheme: 'Rime-Mithril & Yew',
-    status: 'planned',
+    name: 'Mirage Sovereign',
+    materialTheme: 'Silversteel & Sun-Glass',
+    status: 'playable',
     sources: {
-      monsters: 'Glacier Quarry & High Pass Elites',
-      pq_dungeon: 'Ice Cavern Dungeon pinnacle drops',
-      boss_raid: 'Glacier Leviathan Boss & Frost Cores',
-      crafting: 'Leviathan-Infused Mithril & Yew Masterworks'
+      monsters: 'Mirage Canyon Stalkers & Solar Elites',
+      pq_dungeon: 'Sunlit Temple PQ Mythic vault drops',
+      boss_raid: 'Colossus of the Dunes & Solar Cores',
+      crafting: 'Sunsteel Grimoires, Quivers & Nomad Masterworks'
     }
   },
   {
     reqLevel: 90,
     era: 5,
     eraSlot: 'mid',
-    name: 'Vanguard Sunsteel',
-    materialTheme: 'Sunsteel & Ashwood',
-    status: 'planned',
+    name: 'Frostgate Warden',
+    materialTheme: 'Mithril & Maple',
+    status: 'playable',
     sources: {
-      monsters: 'Siege Fields & Ashen Woods rares',
-      pq_dungeon: 'Vanguard Defense PQ set',
-      boss_raid: 'Siege Commander World Boss drops',
-      crafting: 'Sunsteel Arms & Ashwood Ranger/Mage gear'
+      monsters: 'Frostpeak Summit Yetis, Berserkers & Wyrms',
+      pq_dungeon: 'Glacier Citadel PQ set & tokens',
+      boss_raid: 'Glacier Sovereign & Alpine Boss drops',
+      crafting: 'Frostguard Regalia, Glacier Blades & Staves'
     }
   },
   {
     reqLevel: 100,
     era: 5,
     eraSlot: 'pinnacle',
-    name: 'Ashen Citadel Sovereign',
-    materialTheme: 'Core-Forged Sunsteel',
-    status: 'planned',
+    name: 'Glacier Leviathan',
+    materialTheme: 'Rime-Mithril & Yew',
+    status: 'playable',
     sources: {
-      monsters: 'Ashen Warfront Superior Elites',
-      pq_dungeon: 'Siege Fortress Dungeon set',
-      boss_raid: 'Ashen Citadel Raid (1st Multi-Party Raid!)',
-      crafting: 'Centurion Boss-Core Sunsteel Masterworks'
+      monsters: 'Glacier Ridge Rime Knights & Wyrms',
+      pq_dungeon: 'Glacier Citadel PQ Mythic drops',
+      boss_raid: 'Glacier Leviathan World Boss & Frost Cores',
+      crafting: 'Glacial Aegis & Leviathan-Infused Masterworks'
     }
   },
   {
@@ -317,14 +317,14 @@ const RAW_GEAR_TIER_SPECS: readonly RawTierSpec[] = [
     reqLevel: 130,
     era: 7,
     eraSlot: 'mid',
-    name: 'Cinderbark Forged',
+    name: 'Caldera Sovereign',
     materialTheme: 'Volcanic Obsidian & Cinderbark',
-    status: 'planned',
+    status: 'playable',
     sources: {
-      monsters: 'Cinderbark Ridge & Volcanic Mines rares',
-      pq_dungeon: 'Caldera Rift PQ set',
-      boss_raid: 'Lava Keep Warden drops',
-      crafting: 'Volcano Forge Obsidian & Cinderbark arms'
+      monsters: 'Obsidian Caldera Magma Hounds & Ash Sentinels',
+      pq_dungeon: 'Obsidian Crucible PQ set & tokens',
+      boss_raid: 'Obsidian Overlord & Pyro Acolyte drops',
+      crafting: 'Caldera Sunblades, Emberstaves & Obsidian Plate'
     }
   },
   {
@@ -333,11 +333,11 @@ const RAW_GEAR_TIER_SPECS: readonly RawTierSpec[] = [
     eraSlot: 'pinnacle',
     name: 'Obsidian Wyrmlord',
     materialTheme: 'Magma-Quenched Obsidian',
-    status: 'planned',
+    status: 'playable',
     sources: {
-      monsters: 'Lava Keep Apex Elites',
-      pq_dungeon: 'Magma Core Dungeon pinnacle drops',
-      boss_raid: 'Caldera Wyrm Raid & Wyrmheart Cores',
+      monsters: 'Caldera Core Infernal Behemoths & Elites',
+      pq_dungeon: 'Obsidian Crucible Mythic Vault drops',
+      boss_raid: 'Ignis, Caldera Sovereign & Apex Mythic Arms',
       crafting: 'Wyrmheart Obsidian Masterwork sets'
     }
   },

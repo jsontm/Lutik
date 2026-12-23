@@ -130,7 +130,23 @@ function buildShowcaseHero(config: {
   player.gold = config.level >= 35 ? 50000 : config.level >= 15 ? 3500 : 1000;
 
   // Allocate authentic class-matched core stats for each showcase tier
-  if (config.level >= 35) {
+  if (config.level >= 120) {
+    if (config.classId === 'knight') {
+      player.baseStats = { str: 260, int: 14, dex: 64, vit: 210 };
+    } else if (config.classId === 'ranger') {
+      player.baseStats = { str: 50, int: 14, dex: 290, vit: 194 };
+    } else {
+      player.baseStats = { str: 14, int: 300, dex: 52, vit: 182 };
+    }
+  } else if (config.level >= 65) {
+    if (config.classId === 'knight') {
+      player.baseStats = { str: 145, int: 10, dex: 38, vit: 120 };
+    } else if (config.classId === 'ranger') {
+      player.baseStats = { str: 30, int: 10, dex: 165, vit: 108 };
+    } else {
+      player.baseStats = { str: 10, int: 170, dex: 32, vit: 101 };
+    }
+  } else if (config.level >= 35) {
     // Full Lv.35 allocation (170 AP spent above base 4/4/4/4; Stat Reset Scrolls included in bag)
     if (config.classId === 'knight') {
       player.baseStats = { str: 84, int: 8, dex: 24, vit: 70 };
@@ -433,13 +449,13 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       ]
     }),
 
-    // === TIER 2: MID-GAME 1ST JOB HEROES (Lv.15 • Sunscorched Dunes) ===
+    // === TIER 2: ERA 4 1ST JOB HEROES (Lv.68 • Sunscorched Dunes) ===
     buildShowcaseHero({
       id: 'pt_vanguard_knight',
       slotIndex: 4,
       name: 'VanguardKnight',
       classId: 'knight',
-      level: 15,
+      level: 68,
       jobTier: 1,
       basicAttackId: 'basic_knight_blade',
       zoneId: 'sunscorched_dunes',
@@ -468,7 +484,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       slotIndex: 5,
       name: 'DuneBowman',
       classId: 'ranger',
-      level: 15,
+      level: 68,
       jobTier: 1,
       basicAttackId: 'basic_ranger_arrow',
       zoneId: 'sunscorched_dunes',
@@ -495,7 +511,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       slotIndex: 6,
       name: 'SolarisMage',
       classId: 'wizard',
-      level: 15,
+      level: 68,
       jobTier: 1,
       basicAttackId: 'basic_wizard_firebolt',
       zoneId: 'sunscorched_dunes',
@@ -518,13 +534,13 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       ]
     }),
 
-    // === TIER 3: ENDGAME 2ND JOB SHOWCASE (Lv.35 • Valenhold Haven) ===
+    // === TIER 3: ERA 7 2ND JOB SHOWCASE (Lv.128 • Valenhold Haven) ===
     buildShowcaseHero({
       id: 'pt_sir_knight',
       slotIndex: 7,
       name: 'SirKnight',
       classId: 'knight',
-      level: 35,
+      level: 128,
       jobTier: 2,
       subClass: 'paladin',
       basicAttackId: 'basic_paladin_smite',
@@ -555,7 +571,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       slotIndex: 8,
       name: 'BloodReaver',
       classId: 'knight',
-      level: 35,
+      level: 128,
       jobTier: 2,
       subClass: 'berserker',
       basicAttackId: 'basic_berserker_cleave',
@@ -585,7 +601,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       slotIndex: 9,
       name: 'BowMaster',
       classId: 'ranger',
-      level: 35,
+      level: 128,
       jobTier: 2,
       subClass: 'sniper',
       basicAttackId: 'basic_sniper_deadeye',
@@ -615,7 +631,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       slotIndex: 10,
       name: 'ArcMage',
       classId: 'wizard',
-      level: 35,
+      level: 128,
       jobTier: 2,
       subClass: 'pyromancer',
       basicAttackId: 'basic_pyro_flare',

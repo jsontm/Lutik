@@ -1827,6 +1827,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
       </div>
       <div class="equip-tooltip-badges">
+        ${zone.era ? `<span class="item-rarity-pill" style="color:${zone.accentColor}; border-color:${zone.accentColor}66;">Era ${zone.era}</span>` : ''}
         <span class="item-rarity-pill">${esc(zone.levelLabel)}</span>
         ${isCurrent ? '<span class="item-rarity-pill" style="color:#6ee787;">You Are Here</span>' : ''}
         ${isWaypointed ? '<span class="item-rarity-pill" style="color:#38bdf8; border-color:rgba(56,189,248,0.55);">✦ Waypoint</span>' : ''}

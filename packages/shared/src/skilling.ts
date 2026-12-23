@@ -1990,10 +1990,10 @@ export interface SkillProgressionEraDef {
 
 export const SKILL_PROGRESSION_ERAS: readonly SkillProgressionEraDef[] = [
   { era: 1, name: 'Novice', minLevel: 1, maxLevel: 20, regionName: 'Heartland Valleys', color: '#86efac' },
-  { era: 2, name: 'Apprentice', minLevel: 21, maxLevel: 40, regionName: 'Whisperwood & Ironpeak', color: '#7dd3fc' },
-  { era: 3, name: 'Journeyman', minLevel: 41, maxLevel: 60, regionName: 'Sunscorched Desert', color: '#fcd34d' },
-  { era: 4, name: 'Veteran', minLevel: 61, maxLevel: 80, regionName: 'Frostpeak Reaches', color: '#93c5fd' },
-  { era: 5, name: 'Expert', minLevel: 81, maxLevel: 100, regionName: 'Ashen Warfront', color: '#fb923c' },
+  { era: 2, name: 'Apprentice', minLevel: 21, maxLevel: 40, regionName: 'Frontier Warfront & Crypts', color: '#7dd3fc' },
+  { era: 3, name: 'Journeyman', minLevel: 41, maxLevel: 60, regionName: 'Ashen Borderlands', color: '#fb923c' },
+  { era: 4, name: 'Veteran', minLevel: 61, maxLevel: 80, regionName: 'Sunscorched Desert', color: '#fcd34d' },
+  { era: 5, name: 'Expert', minLevel: 81, maxLevel: 100, regionName: 'Frostpeak Reaches', color: '#93c5fd' },
   { era: 6, name: 'Artisan', minLevel: 101, maxLevel: 120, regionName: 'Starlight Archipelago', color: '#c084fc' },
   { era: 7, name: 'Master', minLevel: 121, maxLevel: 140, regionName: 'Obsidian Caldera', color: '#f87171' },
   { era: 8, name: 'Grandmaster', minLevel: 141, maxLevel: 160, regionName: 'Sunken Abyssal Rift', color: '#2dd4bf' },

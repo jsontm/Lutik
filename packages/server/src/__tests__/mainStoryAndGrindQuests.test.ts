@@ -118,7 +118,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(hero.pinnedQuestId).toBe('quest_msq_03_forge_and_fang');
 
     // === CHAPTER 3: Tempered Steel & Briar Fangs (tests real Starlight Forge upgrade_item event!) ===
-    hero.level = Math.max(hero.level, 3);
+    hero.level = Math.max(hero.level, 8);
     talkTo('npc_blacksmith', 'accept_quest', 'quest_msq_03_forge_and_fang', 'valenhold_forge');
     expect(getQuestProgress(hero, 'quest_msq_03_forge_and_fang').stage).toBe(0);
 
@@ -142,7 +142,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(hero.pinnedQuestId).toBe('quest_msq_04_goblin_front');
 
     // === CHAPTER 4: Breaking the Goblin Warband ===
-    hero.level = Math.max(hero.level, 5);
+    hero.level = Math.max(hero.level, 20);
     talkTo('npc_slayer', 'accept_quest', 'quest_msq_04_goblin_front', 'valenhold');
     for (let i = 0; i < 10; i++) {
       applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'goblin_raider', zoneId: 'goblin_outpost' });
@@ -165,7 +165,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(hero.pinnedQuestId).toBe('quest_msq_05_crypt_expedition');
 
     // === CHAPTER 5: Trial of the Moonlit Crypt (tests complete_pq event & handoff to 1st Job Trial!) ===
-    hero.level = Math.max(hero.level, 7);
+    hero.level = Math.max(hero.level, 28);
     talkTo('npc_pq', 'accept_quest', 'quest_msq_05_crypt_expedition', 'valenhold');
     for (let i = 0; i < 8; i++) {
       applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'skeleton_swordsman', zoneId: 'sunken_catacombs' });

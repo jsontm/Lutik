@@ -459,14 +459,14 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       summary: 'Trained by landing sword & stick swings. Grants +2.6 Attack Power per level and +1% Crit every 4 levels.',
       weapons: [
         { level: 1, id: 'wooden_stick', note: 'Beginner stick (Lv.1–9 • drops in Meadows in all rarities)' },
-        { level: 4, id: 'gnarled_oak_branch', note: 'Beginner oak stick (Lv.4–9 • Briarwood & Goblin Outpost)' },
-        { level: 7, id: 'ironbark_stick', note: 'Beginner ironbark stick (Lv.7–9 • Outpost & Catacombs)' },
+        { level: 4, id: 'gnarled_oak_branch', note: 'Beginner oak stick (Lv.4–9 • Meadows & Briarwood)' },
+        { level: 7, id: 'ironbark_stick', note: 'Beginner ironbark stick (Lv.7–9 • Briarwood)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'iron_runeblade', note: '1st Job Knight starter blade (Hero Lv.10)' },
-        { level: 12, id: 'valen_greatsword', note: '1st Job Knight steel longsword (Ashen Ruins)' },
-        { level: 14, id: 'moonlit_claymore', note: 'Moonlit Crypt relic blade (14 STR)' },
-        { level: 15, id: 'scorpion_fang_blade', note: 'Sunscorched Dunes scimitar (Hero Lv.15)' },
-        { level: 22, id: 'glacier_greatsword', note: 'Frostpeak Summit claymore (Hero Lv.22)' },
-        { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_sunblade', note: 'Obsidian Caldera 2nd Job greatsword (Hero Lv.30)' }
+        { level: 12, id: 'valen_greatsword', note: '1st Job Knight steel longsword (Era 1 Heartland)' },
+        { level: 16, id: 'moonlit_claymore', note: 'Moonlit Crypt relic blade (Era 1 PQ)' },
+        { level: 62, id: 'scorpion_fang_blade', note: 'Era 4 Sunscorched Dunes scimitar (Hero Lv.62)' },
+        { level: 84, id: 'glacier_greatsword', note: 'Era 5 Frostpeak Summit claymore (Hero Lv.84)' },
+        { level: 122, id: 'caldera_sunblade', note: 'Era 7 Obsidian Caldera 2nd Job greatsword (Hero Lv.122)' }
       ]
     },
     magic: {
@@ -476,14 +476,14 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       summary: 'Trained by casting spells & wand sparks. Grants +2.6 Magic Power per level and +1% Crit every 4 levels.',
       weapons: [
         { level: 1, id: 'toy_wand', note: 'Beginner toy wand (Lv.1–9 • drops in Meadows in all rarities)' },
-        { level: 4, id: 'sparkler_toy_wand', note: 'Beginner starspark wand (Lv.4–9 • Briarwood & Goblin Outpost)' },
-        { level: 7, id: 'moonbeam_toy_wand', note: 'Beginner moonbeam wand (Lv.7–9 • Outpost & Catacombs)' },
+        { level: 4, id: 'sparkler_toy_wand', note: 'Beginner starspark wand (Lv.4–9 • Meadows & Briarwood)' },
+        { level: 7, id: 'moonbeam_toy_wand', note: 'Beginner moonbeam wand (Lv.7–9 • Briarwood)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'apprentice_staff', note: '1st Job Wizard starter staff (Hero Lv.10)' },
-        { level: 12, id: 'frostweave_spire', note: '1st Job Wizard crystal spire (Ashen Ruins)' },
-        { level: 14, id: 'archlich_scepter', note: 'Sunken Sanctum relic scepter (14 INT)' },
-        { level: 15, id: 'solaris_rod', note: 'Sunscorched Dunes sun-crystal rod (Hero Lv.15)' },
-        { level: 22, id: 'glacier_longstaff', note: 'Frostpeak Summit frost spire (Hero Lv.22)' },
-        { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_emberstaff', note: 'Obsidian Caldera 2nd Job staff (Hero Lv.30)' }
+        { level: 12, id: 'frostweave_spire', note: '1st Job Wizard crystal spire (Era 1 Heartland)' },
+        { level: 16, id: 'archlich_scepter', note: 'Starlight Arcana relic scepter (Hero Lv.16)' },
+        { level: 62, id: 'solaris_rod', note: 'Era 4 Sunscorched Dunes sun-crystal rod (Hero Lv.62)' },
+        { level: 84, id: 'glacier_longstaff', note: 'Era 5 Frostpeak Summit frost spire (Hero Lv.84)' },
+        { level: 122, id: 'caldera_emberstaff', note: 'Era 7 Obsidian Caldera 2nd Job staff (Hero Lv.122)' }
       ]
     },
     distance: {
@@ -493,14 +493,14 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       summary: 'Trained by firing slingshot & bow attacks. Grants +2.6 Attack Power per level and +1% Crit every 4 levels.',
       weapons: [
         { level: 1, id: 'slingshot', note: 'Beginner slingshot (Lv.1–9 • drops in Meadows in all rarities)' },
-        { level: 4, id: 'oak_slingshot', note: 'Beginner oak slingshot (Lv.4–9 • Briarwood & Goblin Outpost)' },
-        { level: 7, id: 'catacomb_slingshot', note: 'Beginner horn slingshot (Lv.7–9 • Outpost & Catacombs)' },
+        { level: 4, id: 'oak_slingshot', note: 'Beginner oak slingshot (Lv.4–9 • Meadows & Briarwood)' },
+        { level: 7, id: 'catacomb_slingshot', note: 'Beginner horn slingshot (Lv.7–9 • Briarwood)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'ashwood_bow', note: '1st Job Bowman starter bow (Hero Lv.10)' },
-        { level: 12, id: 'windrunner_longbow', note: '1st Job Bowman longbow (Ashen Ruins)' },
-        { level: 14, id: 'eclipse_warbow', note: 'Masterwork warbow (14 DEX)' },
-        { level: 15, id: 'dune_recurve', note: 'Sunscorched Dunes horn recurve (Hero Lv.15)' },
-        { level: 22, id: 'aurora_greatbow', note: 'Frostpeak Summit greatbow (Hero Lv.22)' },
-        { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_ashbow', note: 'Obsidian Caldera 2nd Job bow (Hero Lv.30)' }
+        { level: 12, id: 'windrunner_longbow', note: '1st Job Bowman longbow (Era 1 Heartland)' },
+        { level: 16, id: 'eclipse_warbow', note: 'Masterwork crypt-yew warbow (Era 1 PQ)' },
+        { level: 62, id: 'dune_recurve', note: 'Era 4 Sunscorched Dunes horn recurve (Hero Lv.62)' },
+        { level: 84, id: 'aurora_greatbow', note: 'Era 5 Frostpeak Summit greatbow (Hero Lv.84)' },
+        { level: 122, id: 'caldera_ashbow', note: 'Era 7 Obsidian Caldera 2nd Job bow (Hero Lv.122)' }
       ]
     },
     defense: {
@@ -511,10 +511,13 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       weapons: [
         { level: 1, id: 'squire_hauberk', note: 'Starter tunic / robe / jerkin (Beginner usable)' },
         { level: 4, id: 'pot_lid_buckler', note: 'Beginner Knight training lid offhand (Lv.4–9)' },
-        { level: 4, id: 'warden_plate', note: 'Crypt Warden Cuirass (Set piece)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'oak_buckler', note: '1st Job Knight starter shield (Hero Lv.10)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'aegis_kite', note: 'Heavy Knight dungeon shield (1st Job)' },
-        { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_obsidian_plate', note: 'Obsidian Caldera 2nd Job cuirass (Hero Lv.30)' }
+        { level: 15, id: 'warden_plate', note: 'Era 1 Crypt Warden Cuirass (Hero Lv.15 Set piece)' },
+        { level: 32, id: 'sanctuary_aegis_plate', note: 'Era 2 Masterwork Mithril Sanctuary Plate (Hero Lv.32)' },
+        { level: 70, id: 'sunsteel_plate', note: 'Era 4 Sunsteel Nomad Cuirass (Hero Lv.70)' },
+        { level: 84, id: 'frostguard_cuirass', note: 'Era 5 Frostguard Regalia Cuirass (Hero Lv.84)' },
+        { level: 122, id: 'caldera_obsidian_plate', note: 'Era 7 Obsidian Caldera 2nd Job cuirass (Hero Lv.122)' }
       ]
     }
   }[key];

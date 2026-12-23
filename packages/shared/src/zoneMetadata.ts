@@ -77,7 +77,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   meadows: {
     id: 'meadows',
     name: 'Whispering Meadows',
-    subtitle: 'Beginner Hunting Grounds • Lv. 1–2',
+    subtitle: 'Era 1 Heartland Grasslands • Lv. 1–8',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -85,7 +85,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   briarwood_thicket: {
     id: 'briarwood_thicket',
     name: 'Briarwood Thicket',
-    subtitle: 'Thorny Woodland • Lv. 3–4 Timber Wolves, Briar Spiders & Brutes',
+    subtitle: 'Era 1 Thorny Woodland • Lv. 9–18 Briar Spiders, Timber Wolves & Moss Trolls',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -93,7 +93,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   goblin_outpost: {
     id: 'goblin_outpost',
     name: 'Goblin Outpost',
-    subtitle: 'Raider Stockade • Lv. 5–6 Goblin Footmen & Raiders',
+    subtitle: 'Era 2 Raider Stockade • Lv. 21–30 Goblin Footmen & Raiders',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -101,7 +101,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   sunken_catacombs: {
     id: 'sunken_catacombs',
     name: 'Sunken Catacombs',
-    subtitle: 'Undead Crypt Dungeon • Lv. 7–9 Skeleton Swordsmen, Crypt Guards & Archers',
+    subtitle: 'Era 2 Undead Crypts • Lv. 31–40 Skeleton Swordsmen, Crypt Guards & Archers',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -109,7 +109,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   ruins: {
     id: 'ruins',
     name: 'Ashen Ruins',
-    subtitle: '1st Job Battlegrounds • Lv. 10–12 Orc Marauders & Ember Imps',
+    subtitle: 'Era 3 Warfront Battlegrounds • Lv. 41–50 Orc Marauders & Ember Imps',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -117,7 +117,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   ashen_citadel: {
     id: 'ashen_citadel',
     name: 'Ashen Citadel',
-    subtitle: 'Cursed Sanctum Keep • Lv. 13–14 Crypt Dreadblades & Ashen Golems',
+    subtitle: 'Era 3 Cursed Sanctum Keep • Lv. 51–60 Crypt Dreadblades & Iron Golems',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -125,7 +125,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   sunscorched_dunes: {
     id: 'sunscorched_dunes',
     name: 'Sunscorched Dunes',
-    subtitle: 'Desert Frontier • Lv. 15–18 Mirage Oasis & Nomad Camp',
+    subtitle: 'Era 4 Desert Frontier • Lv. 61–70 Mirage Oasis & Nomad Camp',
     isSafeZone: false,
     isInterior: false,
     npcs: [{ id: 'npc_zahra', name: 'Nomad Sage Zahra', role: 'apothecary' }]
@@ -133,7 +133,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   mirage_canyon: {
     id: 'mirage_canyon',
     name: 'Mirage Canyon',
-    subtitle: 'Red-Sand Badlands • Lv. 19–21 Mirage Stalkers & Sand Djinns',
+    subtitle: 'Era 4 Red-Sand Badlands • Lv. 71–80 Mirage Stalkers & Sand Djinns',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -141,7 +141,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   frostpeak_summit: {
     id: 'frostpeak_summit',
     name: 'Frostpeak Summit',
-    subtitle: 'Alpine Proving Grounds • Lv. 22–25 Frost Yetis & Glacier Wyrms',
+    subtitle: 'Era 5 Alpine Proving Grounds • Lv. 81–90 Frost Yetis & Glacier Wyrms',
     isSafeZone: false,
     isInterior: false,
     npcs: [{ id: 'npc_eirik', name: 'Frostwarden Eirik', role: 'explorer' }]
@@ -149,7 +149,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   glacier_ridge: {
     id: 'glacier_ridge',
     name: 'Glacier Ridge',
-    subtitle: 'Frozen Vanguard Pass • Lv. 26–29 Rime Knights & Glacier Wyrms',
+    subtitle: 'Era 5 Frozen Vanguard Pass • Lv. 91–100 Rime Knights & Glacier Wyrms',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -157,7 +157,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   obsidian_caldera: {
     id: 'obsidian_caldera',
     name: 'Obsidian Caldera',
-    subtitle: '2nd Job Volcanic Rim • Lv. 30–34 Magma Hounds & Pyro Acolytes',
+    subtitle: 'Era 7 Volcanic Rim • Lv. 121–132 Magma Hounds & Pyro Acolytes',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -165,7 +165,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   caldera_core: {
     id: 'caldera_core',
     name: 'Caldera Core',
-    subtitle: 'Volcanic Apex Lair • Lv. 35–40 Ash Sentinels & Infernal Behemoths',
+    subtitle: 'Era 7 Volcanic Apex Lair • Lv. 133–140 Ash Sentinels & Infernal Behemoths',
     isSafeZone: false,
     isInterior: false,
     npcs: []

@@ -462,9 +462,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'valenhold_forge',
     startLocationHint: "Valenhold Haven — Orin's Smithy (Forge)",
     startHint:
-      "Speak to Orin the Forgemaster inside Orin's Smithy after completing Ch. 2: Tools of the Realm (Lv. 3+).",
+      "Speak to Orin the Forgemaster inside Orin's Smithy after completing Ch. 2: Tools of the Realm (Lv. 8+).",
     requirements: {
-      minLevel: 3,
+      minLevel: 8,
       completedQuests: ['quest_msq_02_tools_of_trade']
     },
     acceptDialogue: {
@@ -489,7 +489,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'enter_briarwood',
         journalEntry:
-          'My gear is tempered! Now I must travel east through Whispering Meadows and cross into Briarwood Thicket (Lv. 3–4).',
+          'My gear is tempered! Now I must travel east through Whispering Meadows and cross into Briarwood Thicket (Lv. 9–18).',
         objectiveLabel: 'Enter Briarwood Thicket (east of Whispering Meadows)',
         objective: {
           kind: 'visit_zone',
@@ -519,20 +519,20 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_slayer',
           buttonLabel: '[Ch. 3] Report your Briarwood hunt to Vex',
           npcReply:
-            'Now THAT is how you break in fresh steel! You’ve got a hunter’s instinct — take this 60% Weapon Scroll and Starlight Stones. Speak to me again when you are Lv.5 to storm the Goblin Outpost!'
+            'Now THAT is how you break in fresh steel! You’ve got a hunter’s instinct — take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for 1st Job at Lv.10, and return to me at Lv.20 to storm the Goblin Outpost!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
       gold: 260,
-      xp: 420,
+      xp: 480,
       items: [
         { templateId: 'starlight_stone', quantity: 2 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
       summaryLines: [
-        '2 Quest Points & 420 Hero XP',
+        '2 Quest Points & 480 Hero XP',
         '1× 60% Weapon Scroll (Bonus Attack/Magic!)',
         '2× Starlight Stone & 260 Gold'
       ]
@@ -552,15 +552,15 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_msq_05_crypt_expedition',
     questPoints: 2,
     shortSummary:
-      'Assault the Goblin Outpost south of Briarwood Thicket, defeat 10 Goblin Raiders, and reclaim 4 stolen Valenhold Supply Crates for Bram.',
+      'Era 2 Opening: assault the Goblin Outpost south of Briarwood Thicket, defeat 10 Goblin Raiders, and reclaim 4 stolen Valenhold Supply Crates for Bram.',
     startNpcId: 'npc_slayer',
     startNpcName: 'Vex the Slayer Master',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
     startHint:
-      'Speak to Vex the Slayer Master in Valenhold Haven after completing Ch. 3: Tempered Steel & Briar Fangs (Lv. 5+).',
+      'Speak to Vex the Slayer Master in Valenhold Haven after completing Ch. 3: Tempered Steel & Briar Fangs (Lv. 20+).',
     requirements: {
-      minLevel: 5,
+      minLevel: 20,
       completedQuests: ['quest_msq_03_forge_and_fang']
     },
     acceptDialogue: {
@@ -568,7 +568,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         'Bram’s supply caravans keep getting ambushed along the southern trail. Goblin Footmen and Raiders have built a stockade right past Briarwood Thicket. March into Goblin Outpost, cut down 10 raiders, and haul 4 stolen Valenhold Supply Crates back to Bram!',
       acceptLabel: 'Begin Main Story: Ch. 4 — Breaking the Goblin Warband',
       acceptedReply:
-        'Head through Briarwood Thicket into Goblin Outpost (Lv. 5–6). Defeat 10 raiders, reclaim 4 Supply Crates in your Quest Bag, and return them to Bram!'
+        'Head through Briarwood Thicket into Goblin Outpost (Lv. 21–30). Defeat 10 raiders, reclaim 4 Supply Crates in your Quest Bag, and return them to Bram!'
     },
     stages: [
       {
@@ -604,17 +604,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 380,
-      xp: 750,
+      gold: 520,
+      xp: 1400,
       items: [
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'safe_charm', quantity: 1 },
         { templateId: 'health_potion', quantity: 5 }
       ],
       summaryLines: [
-        '2 Quest Points & 750 Hero XP',
+        '2 Quest Points & 1,400 Hero XP',
         '3× Starlight Stone & 1× Warding Charm',
-        '5× Crimson Potion & 380 Gold'
+        '5× Crimson Potion & 520 Gold'
       ]
     },
     completionSummary:
@@ -632,29 +632,29 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_first_job_trial',
     questPoints: 3,
     shortSummary:
-      'Era 1 Finale: brave the Sunken Catacombs, clear your first Party Quest (Moonlit Crypt PQ — solo or with friends!), topple the Crypt Warden boss, and prepare for 1st Job Advancement!',
+      'Era 2 Crypt Expedition: brave the Sunken Catacombs, clear the Moonlit Crypt Party Quest (solo or with friends!), and topple the Crypt Warden boss!',
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — North Gatehouse',
     startHint:
-      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing Ch. 4: Breaking the Goblin Warband (Lv. 7+).',
+      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing Ch. 4: Breaking the Goblin Warband (Lv. 28+).',
     requirements: {
-      minLevel: 7,
+      minLevel: 28,
       completedQuests: ['quest_msq_04_goblin_front']
     },
     acceptDialogue: {
       greeting:
-        'You have come far since Starfall Isle — now faces your first true dungeon trial! Undead stir in the Sunken Catacombs beyond Goblin Outpost, and the Crypt Warden commands them from inside the Moonlit Crypt Party Quest. Purge 8 undead in the Catacombs, then enter the Moonlit Crypt PQ (solo or with a party!) and defeat its boss!',
-      acceptLabel: 'Begin Era 1 Finale: Ch. 5 — Trial of the Moonlit Crypt',
+        'You have come far since Starfall Isle — now faces a true crypt trial! Undead stir in the Sunken Catacombs beyond Goblin Outpost, and the Crypt Warden commands them from inside the Moonlit Crypt Party Quest. Purge 8 undead in the Catacombs, then enter the Moonlit Crypt PQ (solo or with a party!) and defeat its boss!',
+      acceptLabel: 'Begin Era 2 Finale: Ch. 5 — Trial of the Moonlit Crypt',
       acceptedReply:
-        'Clear 8 undead in Sunken Catacombs first, then speak with me to launch the Moonlit Crypt Party Quest and topple the Crypt Warden!'
+        'Clear 8 undead in Sunken Catacombs (Lv. 31–40) first, then speak with me to launch the Moonlit Crypt Party Quest and topple the Crypt Warden!'
     },
     stages: [
       {
         id: 'purge_catacombs_msq',
         journalEntry:
-          'Lyra sent me beyond Goblin Outpost into Sunken Catacombs (Lv. 7–9) to thin out 8 restless undead.',
+          'Lyra sent me beyond Goblin Outpost into Sunken Catacombs (Lv. 31–40) to thin out 8 restless undead.',
         objectiveLabel: 'Defeat 8 undead in Sunken Catacombs',
         objective: {
           kind: 'kill_monster',
@@ -678,34 +678,34 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'report_lyra_msq',
         journalEntry:
-          'The Crypt Warden has fallen and the Moonlit Crypt is cleared! I should return to Lyra the Gatekeeper to claim my Era 1 reward.',
+          'The Crypt Warden has fallen and the Moonlit Crypt is cleared! I should return to Lyra the Gatekeeper to claim my reward.',
         objectiveLabel: 'Return to Lyra the Gatekeeper in Valenhold Haven',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_pq',
-          buttonLabel: '[Ch. 5] Claim Era 1 Champion Ring from Lyra',
+          buttonLabel: '[Ch. 5] Claim Crypt Champion Ring from Lyra',
           npcReply:
-            'Incredible! You cleared your first Party Quest and stood triumphant over the Crypt Warden. Accept this Crypt Guardian Ring — your Class Master is now ready to test you for your 1st Job Advancement (Lv. 8–10)!'
+            'Incredible! You cleared the Catacombs and stood triumphant over the Crypt Warden. Accept this Crypt Guardian Ring — your Class Master is waiting to guide your Job Mastery!'
         }
       }
     ],
     rewards: {
       questPoints: 3,
-      gold: 550,
-      xp: 1250,
+      gold: 850,
+      xp: 2600,
       items: [
         { templateId: 'pq_guardian_ring', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points & 1,250 Hero XP',
-        'Rare Crypt Guardian Ring (Era 1 Finale Ring)',
-        '4× Starlight Stone, 1× Warding Charm & 550 Gold'
+        '3 Quest Points & 2,600 Hero XP',
+        'Rare Crypt Guardian Ring (PQ Champion Ring)',
+        '4× Starlight Stone, 1× Warding Charm & 850 Gold'
       ]
     },
     completionSummary:
-      'You purged the Sunken Catacombs, conquered the Moonlit Crypt Party Quest, and earned the Crypt Guardian Ring — ready for your 1st Job Trial!'
+      'You purged the Sunken Catacombs, conquered the Moonlit Crypt Party Quest, and earned the Crypt Guardian Ring!'
   },
 
   quest_line_and_lure: {
@@ -1146,9 +1146,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven (Guild Hall)',
     startHint:
-      'I can begin Chapter I of the Outer Realms storyline by speaking to Lyra the Gatekeeper in northern Valenhold Haven once I reach Level 14.',
+      'I can begin Chapter I of the Outer Realms storyline by speaking to Lyra the Gatekeeper in northern Valenhold Haven once I reach Level 60.',
     requirements: {
-      minLevel: 14
+      minLevel: 60
     },
     acceptDialogue: {
       greeting:
@@ -1213,16 +1213,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 680,
-      xp: 1850,
-      skillXp: { herblore: 160 },
+      gold: 1650,
+      xp: 6200,
+      skillXp: { herblore: 260 },
       items: [{ templateId: 'sunfire_amulet', quantity: 1 }],
       rewardMountId: 'sand_strider',
       summaryLines: [
-        '2 Quest Points & 1,850 Character XP',
+        '2 Quest Points & 6,200 Character XP',
         'Mount Unlocked: Sunrunner Strider (+40% Move Speed!)',
-        'Epic Sunfire Compass Amulet',
-        '160 Herblore XP & 680 Gold'
+        'Epic Lv.66 Sunfire Compass Amulet',
+        '260 Herblore XP & 1,650 Gold'
       ]
     },
     completionSummary:
@@ -1246,9 +1246,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'sunscorched_dunes',
     startLocationHint: 'Sunscorched Dunes (Mirage Oasis)',
     startHint:
-      'I can start Chapter II by speaking to Nomad Sage Zahra in Sunscorched Dunes at Level 21+ after completing "Sands of the Compass".',
+      'I can start Chapter II by speaking to Nomad Sage Zahra in Sunscorched Dunes at Level 80+ after completing "Sands of the Compass".',
     requirements: {
-      minLevel: 21,
+      minLevel: 80,
       completedQuests: ['quest_sands_of_compass']
     },
     acceptDialogue: {
@@ -1325,19 +1325,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 3,
-      gold: 1050,
-      xp: 3100,
-      skillXp: { runecrafting: 220, herblore: 180 },
+      gold: 2600,
+      xp: 12400,
+      skillXp: { runecrafting: 320, herblore: 260 },
       items: [
         { templateId: 'frostcrown_mantle', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points & 3,100 Character XP',
-        'Epic Frostcrown Summit Mantle (Cape)',
+        '3 Quest Points & 12,400 Character XP',
+        'Epic Lv.92 Frostcrown Summit Mantle (Cape)',
         '3× Starlight Stone & 1× Warding Charm',
-        '220 Runecrafting XP, 180 Herblore XP & 1,050 Gold'
+        '320 Runecrafting XP, 260 Herblore XP & 2,600 Gold'
       ]
     },
     completionSummary:
@@ -1367,10 +1367,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'You have outgrown your Beginner training gear! Step into your 1st Job trial—prove your mettle in Whispering Meadows and the Ashen Ruins, and I will personally endorse your 1st Job promotion with tempered gear!',
+        'You have outgrown your Beginner training gear! Step into your 1st Job trial—prove your mettle in Whispering Meadows and Briarwood Thicket, and I will personally endorse your 1st Job promotion with tempered gear!',
       acceptLabel: 'Begin 1st Job Trial: Proof of Mastery',
       acceptedReply:
-        'First, clear 5 monsters in Whispering Meadows to sharpen your fundamentals, then brave the Ashen Ruins!'
+        'First, clear 5 monsters in Whispering Meadows to sharpen your fundamentals, then brave Briarwood Thicket!'
     },
     stages: [
       {
@@ -1386,15 +1386,15 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
-        id: 'ruins_trial',
+        id: 'briarwood_trial',
         journalEntry:
-          'I proved myself in the Meadows! Next, I must defeat 3 monsters in the Ashen Ruins south of Valenhold.',
-        objectiveLabel: 'Defeat 3 monsters in Ashen Ruins',
+          'I proved myself in the Meadows! Next, I must defeat 3 monsters in Briarwood Thicket east of Whispering Meadows.',
+        objectiveLabel: 'Defeat 3 monsters in Briarwood Thicket',
         objective: {
           kind: 'kill_monster',
-          zoneId: 'ruins',
+          zoneId: 'briarwood_thicket',
           count: 3,
-          targetName: 'Ashen Ruins Foes'
+          targetName: 'Briarwood Foes'
         }
       },
       {
@@ -1443,74 +1443,74 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startHint:
       "Return to your Class Master inside Sir Gareth's Fortress, Archmage Selene's Arcane Tower, or Huntmaster Cael's Archery Tower after Level 24.",
     shortSummary:
-      'Conquer the Sunscorched Dunes and Frostpeak Summit to prove yourself worthy of Lv.30 2nd Job Specialization and earn the Epic Ascendant Mastery Signet.',
+      'Conquer the Goblin Outpost and Sunken Catacombs to prove yourself worthy of Lv.30 2nd Job Specialization and earn the Epic Ascendant Mastery Signet.',
     requirements: {
       minLevel: 24,
       completedQuests: ['quest_first_job_trial']
     },
     acceptDialogue: {
       greeting:
-        'You stand on the threshold of Lv.30 2nd Job Specialization! Few heroes master the Outer Realms. Triumph across both the Sunscorched Dunes and Frostpeak Summit, and claim the Ascendant Mastery Signet!',
+        'You stand on the threshold of Lv.30 2nd Job Specialization! Few heroes break the Frontier Warfront & Crypts. Triumph across both the Goblin Outpost and Sunken Catacombs, and claim the Ascendant Mastery Signet!',
       acceptLabel: 'Begin 2nd Job Trial: Ascendant Rite',
       acceptedReply:
-        'Journey south through Ashen Citadel into Sunscorched Dunes and defeat 5 desert foes first, then climb north from Ironpeak Quarry to Frostpeak Summit!'
+        'Journey south past Briarwood Thicket into Goblin Outpost (Lv.21–30) and defeat 5 raiders first, then descend into Sunken Catacombs (Lv.31–40)!'
     },
     stages: [
       {
-        id: 'dunes_rite',
+        id: 'outpost_rite',
         journalEntry:
-          'My Class Master challenged me to prove my strength in Sunscorched Dunes by defeating 5 desert monsters.',
-        objectiveLabel: 'Defeat 5 monsters in Sunscorched Dunes',
+          'My Class Master challenged me to prove my strength in Goblin Outpost by defeating 5 frontier raiders.',
+        objectiveLabel: 'Defeat 5 monsters in Goblin Outpost',
         objective: {
           kind: 'kill_monster',
-          zoneId: 'sunscorched_dunes',
+          zoneId: 'goblin_outpost',
           count: 5,
-          targetName: 'Sunscorched Dunes Foes'
+          targetName: 'Goblin Outpost Foes'
         }
       },
       {
-        id: 'frostpeak_rite',
+        id: 'catacombs_rite',
         journalEntry:
-          'The Dunes yielded! Now I must climb to Frostpeak Summit and defeat 5 alpine monsters.',
-        objectiveLabel: 'Defeat 5 monsters on Frostpeak Summit',
+          'The Outpost yielded! Now I must descend into Sunken Catacombs and defeat 5 undead guardians.',
+        objectiveLabel: 'Defeat 5 monsters in Sunken Catacombs',
         objective: {
           kind: 'kill_monster',
-          zoneId: 'frostpeak_summit',
+          zoneId: 'sunken_catacombs',
           count: 5,
-          targetName: 'Frostpeak Summit Foes'
+          targetName: 'Sunken Catacombs Foes'
         }
       },
       {
         id: 'return_instructor_2nd',
         journalEntry:
-          'Both Outer Realm trials are vanquished! I should return to my Class Master inside their Valenhold Fortress or Tower to receive the Ascendant Mastery Signet.',
+          'Both Frontier trials are vanquished! I should return to my Class Master inside their Valenhold Fortress or Tower to receive the Ascendant Mastery Signet.',
         objectiveLabel: 'Return to your Class Master in Valenhold Haven',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_job_instructor',
           buttonLabel: '[2nd Job Trial] Claim the Ascendant Mastery Signet',
           npcReply:
-            'Extraordinary! You have conquered scorching sands and glacial peaks alike. Wear the Ascendant Mastery Signet and claim your 2nd Job Specialization at Level 30!'
+            'Extraordinary! You have conquered the Goblin Outpost and Sunken Catacombs alike. Wear the Lv.30 Ascendant Mastery Signet and claim your 2nd Job Specialization at Level 30!'
         }
       }
     ],
     rewards: {
       questPoints: 3,
-      gold: 900,
-      xp: 2400,
+      gold: 1100,
+      xp: 3200,
       items: [
         { templateId: 'ascendant_signet', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points & 2,400 Hero XP',
-        'Epic Ascendant Mastery Signet (Ring)',
-        '3× Starlight Stone, 1× Warding Charm & 900 Gold'
+        '3 Quest Points & 3,200 Hero XP',
+        'Epic Lv.30 Ascendant Mastery Signet (Ring)',
+        '3× Starlight Stone, 1× Warding Charm & 1,100 Gold'
       ]
     },
     completionSummary:
-      'You conquered the Sunscorched Dunes and Frostpeak Summit in the Second Job Trial, earning the Epic Ascendant Mastery Signet!'
+      'You conquered the Goblin Outpost and Sunken Catacombs in the Second Job Trial, earning the Epic Ascendant Mastery Signet!'
   },
   quest_goblin_raiders: {
     id: 'quest_goblin_raiders',
@@ -1523,10 +1523,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Vex the Slayer Master',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
-    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 5+.',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 21+.',
     shortSummary:
       'Push into Goblin Outpost beyond Briarwood Thicket and drive back the cutthroat warband threatening trade caravans.',
-    requirements: { minLevel: 5 },
+    requirements: { minLevel: 21 },
     acceptDialogue: {
       greeting:
         'Goblin Cutthroats are fortifying the Outpost south of Briarwood Thicket. March in and clear 6 raiders so Valenhold trade routes stay open!',
@@ -1553,21 +1553,21 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           kind: 'talk_npc',
           npcId: 'npc_slayer',
           buttonLabel: '[Quest] Report Goblin Outpost cleared',
-          npcReply: 'Clean work! Take this Briarstalker Hood and gold bounty — you are ready for deeper crypts.'
+          npcReply: 'Clean work! Take this Cutthroat Bandana and gold bounty — you are ready for deeper crypts.'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 260,
-      xp: 520,
+      gold: 520,
+      xp: 1450,
       items: [
-        { templateId: 'briarstalker_hood', quantity: 1 },
+        { templateId: 'cutthroat_bandana', quantity: 1 },
         { templateId: 'health_potion', quantity: 4 }
       ],
-      summaryLines: ['2 Quest Points & 520 Hero XP', 'Lv.4 Briarstalker Hood (Set Piece)', '4× Crimson Potion & 260 Gold']
+      summaryLines: ['2 Quest Points & 1,450 Hero XP', 'Lv.22 Cutthroat Bandana (Set Piece)', '4× Crimson Potion & 520 Gold']
     },
-    completionSummary: 'You broke the Goblin Outpost raid and claimed a Briarstalker Hood!'
+    completionSummary: 'You broke the Goblin Outpost raid and claimed a Cutthroat Bandana!'
   },
   quest_catacomb_seals: {
     id: 'quest_catacomb_seals',
@@ -1580,10 +1580,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Sister Elara',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Sanctuary Fountain',
-    startHint: 'Speak to Sister Elara beside Valenhold Fountain at Level 7+.',
+    startHint: 'Speak to Sister Elara beside Valenhold Fountain at Level 31+.',
     shortSummary:
       'Descend into the Sunken Catacombs beyond Goblin Outpost to quiet restless skeletons and bone archers.',
-    requirements: { minLevel: 7 },
+    requirements: { minLevel: 31 },
     acceptDialogue: {
       greeting:
         'A cold tremor rises from the Sunken Catacombs beyond Goblin Outpost. Ancient wards keeping the dead at peace are fraying. Please put 8 undead foes to rest so I can reconsecrate the seals!',
@@ -1616,13 +1616,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 380,
-      xp: 860,
+      gold: 780,
+      xp: 2650,
       items: [
         { templateId: 'emerald_band', quantity: 1 },
         { templateId: 'cleanse_draught', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 860 Hero XP', 'Rare Lv.8 Emerald Signet Band', '3× Purity Cleanse Draught & 380 Gold']
+      summaryLines: ['2 Quest Points & 2,650 Hero XP', 'Rare Emerald Signet Band', '3× Purity Cleanse Draught & 780 Gold']
     },
     completionSummary: 'You restored the wards of Sunken Catacombs and received the Emerald Signet Band!'
   },
@@ -1637,10 +1637,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Nomad Sage Zahra',
     startZoneId: 'sunscorched_dunes',
     startLocationHint: 'Sunscorched Dunes — Desert Oasis Camp',
-    startHint: 'Visit Nomad Sage Zahra in Sunscorched Dunes at Level 18+.',
+    startHint: 'Visit Nomad Sage Zahra in Sunscorched Dunes at Level 70+.',
     shortSummary:
       'Venture deeper from Sunscorched Dunes into Mirage Canyon to quell Sand Djinns and mirage stalkers.',
-    requirements: { minLevel: 18 },
+    requirements: { minLevel: 70 },
     acceptDialogue: {
       greeting:
         'The shimmering cliffs of Mirage Canyon hide furious Sand Djinns whipping dust storms toward our oasis. Cross into Mirage Canyon and defeat 8 enemies there before the mirage swallows our trail markers!',
@@ -1673,13 +1673,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 840,
-      xp: 2400,
+      gold: 2150,
+      xp: 9200,
       items: [
         { templateId: 'dune_strider_boots', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 2,400 Hero XP', 'Rare Lv.18 Mirage Strider Boots', '3× Starlight Stone & 840 Gold']
+      summaryLines: ['2 Quest Points & 9,200 Hero XP', 'Rare Lv.68 Mirage Strider Boots', '3× Starlight Stone & 2,150 Gold']
     },
     completionSummary: 'You pacified Mirage Canyon and earned the Mirage Strider Boots!'
   },
@@ -1694,10 +1694,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — North Gatehouse',
-    startHint: 'Speak to Lyra the Gatekeeper in Valenhold Haven at Level 23+.',
+    startHint: 'Speak to Lyra the Gatekeeper in Valenhold Haven at Level 90+.',
     shortSummary:
       'Scout the frozen pass of Glacier Ridge before the Obsidian Caldera gate and thin out the Rime Knights.',
-    requirements: { minLevel: 23 },
+    requirements: { minLevel: 90 },
     acceptDialogue: {
       greeting:
         'Our scouts report Rime Knights and Glacier Wyrms blocking the high pass on Glacier Ridge leading to Obsidian Caldera. Climb past Frostpeak Summit onto Glacier Ridge and defeat 8 alpine veterans!',
@@ -1730,13 +1730,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 1150,
-      xp: 3600,
+      gold: 3200,
+      xp: 15500,
       items: [
         { templateId: 'frostguard_gauntlets', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 4 }
       ],
-      summaryLines: ['2 Quest Points & 3,600 Hero XP', 'Epic Lv.24 Frostguard War-Gauntlets', '4× Starlight Stone & 1,150 Gold']
+      summaryLines: ['2 Quest Points & 15,500 Hero XP', 'Epic Lv.88 Frostguard War-Gauntlets', '4× Starlight Stone & 3,200 Gold']
     },
     completionSummary: 'You broke through Glacier Ridge and earned the Epic Frostguard War-Gauntlets!'
   },
@@ -1754,10 +1754,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Vex the Slayer Master',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
-    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 30+.',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 120+.',
     shortSummary:
       "Lead a 2nd-Job assault across Obsidian Caldera and into Caldera Core to shatter Ignis's volcanic vanguard.",
-    requirements: { minLevel: 30 },
+    requirements: { minLevel: 120 },
     acceptDialogue: {
       greeting:
         "You stand among Valenhold's finest. Beyond Glacier Ridge lies Obsidian Caldera — and deeper still, the searing Caldera Core. Slay 8 volcanic foes in Obsidian Caldera, then defeat 6 defenders in Caldera Core!",
@@ -1801,17 +1801,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 3,
-      gold: 2400,
-      xp: 7200,
+      gold: 5400,
+      xp: 28000,
       items: [
         { templateId: 'caldera_ash_mantle', quantity: 1 },
         { templateId: 'subclass_respec_scroll', quantity: 1 },
         { templateId: 'safe_charm', quantity: 2 }
       ],
       summaryLines: [
-        '3 Quest Points & 7,200 Hero XP',
-        'Epic Lv.30 Ashfire Sovereign Mantle (Caldera Sovereign Set)',
-        '1× Tome of Reawakening (2nd Job Respec), 2× Warding Charm & 2,400 Gold'
+        '3 Quest Points & 28,000 Hero XP',
+        'Epic Lv.124 Ashfire Sovereign Mantle (Caldera Sovereign Set)',
+        '1× Tome of Reawakening (2nd Job Respec), 2× Warding Charm & 5,400 Gold'
       ]
     },
     completionSummary:
@@ -1828,9 +1828,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Forester Rowan',
     startZoneId: 'whisperwood',
     startLocationHint: 'Whisperwood Grove (Central Camp)',
-    startHint: 'Speak to Forester Rowan in Whisperwood Grove at Level 3+.',
+    startHint: 'Speak to Forester Rowan in Whisperwood Grove at Level 9+.',
     shortSummary: 'Collect 4 Briarwolf Fangs from Briarwood Thicket beasts so Rowan can ward the timber trail.',
-    requirements: { minLevel: 3 },
+    requirements: { minLevel: 9 },
     acceptDialogue: {
       greeting:
         'Packs of Timber Wolves and Briar Brutes have crept out of Briarwood Thicket east of Whispering Meadows. Bring me 4 Briarwolf Fangs in your Quest Bag and I will sew you a Briarstalker Tunic!',
@@ -1856,13 +1856,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 1,
-      gold: 180,
-      xp: 280,
+      gold: 260,
+      xp: 560,
       items: [
         { templateId: 'briarstalker_jerkin', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 1 }
       ],
-      summaryLines: ['1 Quest Point & 280 Hero XP', 'Lv.5 Briarstalker Jerkin (Set Piece)', '1× Starlight Stone & 180 Gold']
+      summaryLines: ['1 Quest Point & 560 Hero XP', 'Lv.10 Briarstalker Jerkin (Set Piece)', '1× Starlight Stone & 260 Gold']
     },
     completionSummary: 'You thinned the Briarwood pack for Forester Rowan and earned the Briarstalker Jerkin!'
   },
@@ -1877,12 +1877,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Vex the Slayer Master',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
-    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 12+.',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 45+.',
     shortSummary: 'Infiltrate Ashen Citadel south of Ashen Ruins and reclaim 4 Ashen Citadel Sigils from Dreadblades and Golems.',
-    requirements: { minLevel: 12 },
+    requirements: { minLevel: 45 },
     acceptDialogue: {
       greeting:
-        'Now that you have your 1st Job footing, the cursed garrison inside Ashen Citadel is rallying beneath Crypt Dreadblades. Reclaim 4 Ashen Citadel Sigils from the keep and bring them to me!',
+        'The cursed garrison inside Ashen Citadel is rallying beneath Crypt Dreadblades and Ashen Golems. Reclaim 4 Ashen Citadel Sigils from the keep and bring them to me!',
       acceptLabel: 'Accept: Sigils of the Ashen Citadel',
       acceptedReply: 'Cross south through Ashen Ruins into Ashen Citadel and pry 4 Ashen Citadel Sigils from its guardians.'
     },
@@ -1905,13 +1905,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 620,
-      xp: 1650,
+      gold: 1350,
+      xp: 4800,
       items: [
         { templateId: 'vanguard_helm', quantity: 1 },
         { templateId: 'citadel_signet', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,650 Hero XP', 'Lv.10 Vanguard Helm & Lv.13 Citadel Signet Ring', '620 Gold']
+      summaryLines: ['2 Quest Points & 4,800 Hero XP', 'Lv.24 Vanguard Helm & Lv.52 Citadel Signet Ring', '1,350 Gold']
     },
     completionSummary: 'You shattered the Ashen Citadel rally and claimed the Vanguard Helm and Citadel Signet!'
   },
@@ -1926,9 +1926,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Nomad Sage Zahra',
     startZoneId: 'sunscorched_dunes',
     startLocationHint: 'Sunscorched Dunes — Mirage Oasis',
-    startHint: 'Speak to Nomad Sage Zahra in Sunscorched Dunes at Level 19+.',
+    startHint: 'Speak to Nomad Sage Zahra in Sunscorched Dunes at Level 72+.',
     shortSummary: 'Gather 4 Mirage Sun-Prisms from Mirage Canyon stalkers and djinns to focus the oasis beacons.',
-    requirements: { minLevel: 19 },
+    requirements: { minLevel: 72 },
     acceptDialogue: {
       greeting:
         'Mirage Stalkers hoard crystalline Sun-Prisms along the red cliffs of Mirage Canyon. Bring me 4 Mirage Sun-Prisms so our caravans can read true horizons again!',
@@ -1954,13 +1954,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 960,
-      xp: 2750,
+      gold: 2350,
+      xp: 10200,
       items: [
         { templateId: 'sunfire_band', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 2,750 Hero XP', 'Rare Lv.18 Sunfire Signet Band', '3× Starlight Stone & 960 Gold']
+      summaryLines: ['2 Quest Points & 10,200 Hero XP', 'Rare Lv.70 Sunfire Signet Band', '3× Starlight Stone & 2,350 Gold']
     },
     completionSummary: 'You restored the Mirage Canyon prisms for Zahra and earned the Sunfire Signet Band!'
   },
@@ -1975,9 +1975,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Frostwarden Eirik',
     startZoneId: 'frostpeak_summit',
     startLocationHint: 'Frostpeak Summit — Alpine Watch',
-    startHint: 'Speak to Frostwarden Eirik on Frostpeak Summit at Level 25+.',
+    startHint: 'Speak to Frostwarden Eirik on Frostpeak Summit at Level 92+.',
     shortSummary: 'Harvest 4 Permafrost Core Shards from Rime Knights and Glacier Wyrms along Glacier Ridge.',
-    requirements: { minLevel: 25 },
+    requirements: { minLevel: 92 },
     acceptDialogue: {
       greeting:
         'Our summit wards are cracking under the volcanic heat spilling out of Obsidian Caldera. Bring me 4 Permafrost Core Shards from Glacier Ridge so I can reinforce our Frostguard armor!',
@@ -2003,13 +2003,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 1350,
-      xp: 4100,
+      gold: 3550,
+      xp: 16800,
       items: [
         { templateId: 'frostguard_cuirass', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 4 }
       ],
-      summaryLines: ['2 Quest Points & 4,100 Hero XP', 'Epic Lv.24 Frostguard Cuirass (Set Piece)', '4× Starlight Stone & 1,350 Gold']
+      summaryLines: ['2 Quest Points & 16,800 Hero XP', 'Epic Lv.84 Frostguard Cuirass (Set Piece)', '4× Starlight Stone & 3,550 Gold']
     },
     completionSummary: 'You reinforced Frostpeak Summit with Permafrost Shards and received the Frostguard Cuirass!'
   },
@@ -2024,9 +2024,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Orin the Forgemaster',
     startZoneId: 'valenhold_forge',
     startLocationHint: "Valenhold Haven — Orin's Smithy",
-    startHint: "Speak to Orin the Forgemaster inside Orin's Smithy at Level 35+.",
+    startHint: "Speak to Orin the Forgemaster inside Orin's Smithy at Level 130+.",
     shortSummary: 'Recover 5 Caldera Ember Cores from Caldera Core sentinels and behemoths to temper masterwork obsidian.',
-    requirements: { minLevel: 35 },
+    requirements: { minLevel: 130 },
     acceptDialogue: {
       greeting:
         'True obsidian cannot be quenched in common coal! Venture into the deepest Caldera Core and bring me 5 living Caldera Ember Cores — I will share my finest Obsidian Bars and a Masterwork 10% Legend Scroll!',
@@ -2052,14 +2052,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 3,
-      gold: 2800,
-      xp: 8200,
-      skillXp: { smithing: 450 },
+      gold: 6400,
+      xp: 32500,
+      skillXp: { smithing: 650 },
       items: [
         { templateId: 'obsidian_bar', quantity: 4 },
         { templateId: 'scroll_10_legend', quantity: 1 }
       ],
-      summaryLines: ['3 Quest Points & 8,200 Hero XP', '4× Obsidian Bar & 1× 10% Masterwork Legend Scroll', '450 Smithing XP & 2,800 Gold']
+      summaryLines: ['3 Quest Points & 32,500 Hero XP', '4× Obsidian Bar & 1× 10% Masterwork Legend Scroll', '650 Smithing XP & 6,400 Gold']
     },
     completionSummary: 'You fueled Orin’s Master Forge with Caldera Ember Cores and earned Obsidian Bars & a Legend Scroll!'
   },
@@ -2076,10 +2076,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — North Gatehouse',
-    startHint: 'Speak to Lyra the Gatekeeper in Valenhold Haven at Level 37+ after completing "Reckoning of the Obsidian Caldera".',
-    shortSummary: 'Chapter III finale: topple 3 Infernal Behemoths in Caldera Core and seal the volcanic rift with a Runic attunement.',
+    startHint: 'Speak to Lyra the Gatekeeper in Valenhold Haven at Level 134+ after completing "Reckoning of the Obsidian Caldera".',
+    shortSummary: 'Era 7 Finale: topple 3 Infernal Behemoths in Caldera Core and seal the volcanic rift with a Runic attunement.',
     requirements: {
-      minLevel: 37,
+      minLevel: 134,
       completedQuests: ['quest_caldera_reckoning']
     },
     acceptDialogue: {
@@ -2125,18 +2125,18 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 3,
-      gold: 3400,
-      xp: 9600,
+      gold: 8400,
+      xp: 42000,
       items: [
         { templateId: 'caldera_heart_amulet', quantity: 1 },
         { templateId: 'safe_charm', quantity: 2 }
       ],
-      summaryLines: ['3 Quest Points & 9,600 Hero XP', 'Epic Lv.34 Caldera Heart Amulet', '2× Warding Charm & 3,400 Gold']
+      summaryLines: ['3 Quest Points & 42,000 Hero XP', 'Epic Lv.128 Caldera Heart Amulet', '2× Warding Charm & 8,400 Gold']
     },
     completionSummary: 'You conquered the Infernal Behemoths of Caldera Core and claimed the Caldera Heart Amulet!'
   },
 
-  // ==================== HIGH-KILL MMO GRINDING SIDE HUNTS (Lv.1–9) ====================
+  // ==================== HIGH-KILL MMO GRINDING SIDE HUNTS (Era 1–2) ====================
   quest_side_meadow_slime_cull: {
     id: 'quest_side_meadow_slime_cull',
     order: 21,
@@ -2213,10 +2213,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Bram the Quartermaster',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Market Square',
-    startHint: 'Speak to Bram the Quartermaster in Valenhold Haven at Level 2+ for this 25-kill Wild Boar grinding hunt.',
+    startHint: 'Speak to Bram the Quartermaster in Valenhold Haven at Level 4+ for this 25-kill Wild Boar grinding hunt.',
     shortSummary:
       'Long-form hunting bounty: defeat 25 Wild Boars in Whispering Meadows and bring back 6 Cracked Boar Tusks for a 100% Weapon Scroll!',
-    requirements: { minLevel: 2 },
+    requirements: { minLevel: 4 },
     acceptDialogue: {
       greeting:
         'Wild Boars in the deeper end of Whispering Meadows have been smashing our merchant wagons! Clear out 25 Wild Boars and haul back 6 Cracked Boar Tusks — I’ll reward you with a guaranteed 100% Weapon Scroll and Starlight Stones.',
@@ -2280,13 +2280,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Forester Rowan',
     startZoneId: 'whisperwood',
     startLocationHint: 'Whisperwood Grove — Woodcutter Camp',
-    startHint: 'Speak to Forester Rowan in Whisperwood Grove at Level 4+ for this 30-kill Briarwood grinding bounty.',
+    startHint: 'Speak to Forester Rowan in Whisperwood Grove at Level 10+ for this 30-kill Briarwood grinding bounty.',
     shortSummary:
       'Long-form hunting bounty: drive back 30 Timber Wolves, Briar Spiders, and Brutes in Briarwood Thicket to keep Whisperwood safe.',
-    requirements: { minLevel: 4 },
+    requirements: { minLevel: 10 },
     acceptDialogue: {
       greeting:
-        'Packs of wolves and spiders from Briarwood Thicket keep creeping toward my logging camp! If you’re farming Briarwood for Lv.3–4 loot, thin out 30 beasts there and I’ll hand over Starlight Stones and a Warding Charm.',
+        'Packs of wolves and spiders from Briarwood Thicket keep creeping toward my logging camp! If you’re farming Briarwood for Lv.9–18 loot, thin out 30 beasts there and I’ll hand over Starlight Stones and a Warding Charm.',
       acceptLabel: 'Accept Hunt: Briarwood Pack Purge (30 Kills)',
       acceptedReply: 'Clear 30 monsters inside Briarwood Thicket and come back to Whisperwood Grove for your bounty!'
     },
@@ -2316,13 +2316,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 480,
-      xp: 1050,
+      gold: 560,
+      xp: 1280,
       items: [
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,050 Hero XP', '3× Starlight Stone & 1× Warding Charm', '480 Gold Bounty']
+      summaryLines: ['2 Quest Points & 1,280 Hero XP', '3× Starlight Stone & 1× Warding Charm', '560 Gold Bounty']
     },
     completionSummary: 'You purged 30 Briarwood Thicket monsters for Forester Rowan, earning Starlight Stones & a Warding Charm!'
   },
@@ -2340,10 +2340,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Vex the Slayer Master',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
-    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 6+ for this 35-kill Goblin Outpost warfront contract.',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 22+ for this 35-kill Goblin Outpost warfront contract.',
     shortSummary:
       'Long-form hunting bounty: wage a full campaign against 35 raiders inside Goblin Outpost for massive XP, Starlight Stones, and a 60% Weapon Scroll.',
-    requirements: { minLevel: 6 },
+    requirements: { minLevel: 22 },
     acceptDialogue: {
       greeting:
         'A quick raid won’t break a goblin clan — they breed back overnight! Take my standing warfront contract: put down 35 monsters in Goblin Outpost while you farm their gear drops, and I’ll pay out serious gold, XP, and forge stones.',
@@ -2376,13 +2376,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 680,
-      xp: 1600,
+      gold: 960,
+      xp: 2850,
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,600 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '680 Gold Bounty']
+      summaryLines: ['2 Quest Points & 2,850 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '960 Gold Bounty']
     },
     completionSummary: 'You crushed 35 Goblin Outpost raiders for Vex, banking huge XP, Starlight Stones, and a 60% Weapon Scroll!'
   },
@@ -2400,13 +2400,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Sister Elara',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Sanctuary Fountain',
-    startHint: 'Speak to Sister Elara beside Valenhold Fountain at Level 8+ for this 40-kill Sunken Catacombs grinding crusade.',
+    startHint: 'Speak to Sister Elara beside Valenhold Fountain at Level 32+ for this 40-kill Sunken Catacombs grinding crusade.',
     shortSummary:
-      'Long-form hunting bounty: banish 40 restless undead inside Sunken Catacombs to fuel your push to 1st Job (Lv.10) with huge XP & forge supplies!',
-    requirements: { minLevel: 8 },
+      'Long-form hunting bounty: banish 40 restless undead inside Sunken Catacombs (Lv.31–40) to power up your 2nd Job specialization with huge XP & forge supplies!',
+    requirements: { minLevel: 32 },
     acceptDialogue: {
       greeting:
-        'Preparing for your 1st Job promotion at Level 10? The Sunken Catacombs are brimming with restless skeletons and bone archers. Banish 40 undead in the Catacombs while you hunt for Rare drops — my Sanctuary will reward you handsomely!',
+        'Settling into your 2nd Job specialization? The Sunken Catacombs are brimming with restless skeletons and bone archers. Banish 40 undead in the Catacombs while you hunt for Rare drops — my Sanctuary will reward you handsomely!',
       acceptLabel: 'Accept Hunt: Undead Crusade (40 Undead)',
       acceptedReply: 'Walk in radiance! Put 40 undead to rest in Sunken Catacombs and return to Valenhold Fountain for your blessing.'
     },
@@ -2430,22 +2430,22 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           kind: 'talk_npc',
           npcId: 'npc_healer',
           buttonLabel: '[Hunt Bounty] Claim Undead Crusade Blessing',
-          npcReply: 'Forty restless spirits laid to peace! Take these Starlight Stones, a Warding Charm, and an Armor Scroll — you are truly ready for 1st Job!'
+          npcReply: 'Forty restless spirits laid to peace! Take these Starlight Stones, a Warding Charm, and an Armor Scroll — may the light guard your Frontier march!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 950,
-      xp: 2400,
+      gold: 1450,
+      xp: 4800,
       items: [
         { templateId: 'starlight_stone', quantity: 5 },
         { templateId: 'safe_charm', quantity: 1 },
         { templateId: 'scroll_60_armor', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 2,400 Hero XP', '5× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '950 Gold Bounty']
+      summaryLines: ['2 Quest Points & 4,800 Hero XP', '5× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,450 Gold Bounty']
     },
-    completionSummary: 'You completed the 40-kill Undead Crusade in Sunken Catacombs, powering your push toward 1st Job!'
+    completionSummary: 'You completed the 40-kill Undead Crusade in Sunken Catacombs, powering your Frontier campaign!'
   }
 };
 

@@ -80,9 +80,9 @@ export const TRIAL_GLACIER_MILESTONE_WAVE = 15;
 export const TRIAL_INFERNAL_MILESTONE_WAVE = 20;
 
 export const TRIAL_SHOP_STOCK: Array<{ templateId: string; tokenCost: number; note: string }> = [
-  { templateId: 'frostguard_cuirass', tokenCost: 18, note: 'Lv.22 Epic Frostguard Chestplate (Set Piece)' },
-  { templateId: 'sunsteel_grimoire', tokenCost: 14, note: 'Lv.18 Rare Wizard Offhand Grimoire' },
-  { templateId: 'sunsteel_quiver', tokenCost: 14, note: 'Lv.18 Rare Bowman Offhand Quiver' },
+  { templateId: 'frostguard_cuirass', tokenCost: 18, note: 'Lv.84 Epic Frostguard Chestplate (Set Piece)' },
+  { templateId: 'sunsteel_grimoire', tokenCost: 14, note: 'Lv.74 Rare Wizard Offhand Grimoire' },
+  { templateId: 'sunsteel_quiver', tokenCost: 14, note: 'Lv.74 Rare Bowman Offhand Quiver' },
   { templateId: 'obsidian_wrath_rune', tokenCost: 20, note: 'Mythic Runecrafting Imbue (+14 ATK/MAG, +7% Crit)' },
   { templateId: 'subclass_respec_scroll', tokenCost: 22, note: 'Tome of Reawakening — Change 2nd Job' },
   { templateId: 'scroll_10_legend', tokenCost: 12, note: '10% Masterwork Scroll (+6 ATK/MAG)' },
