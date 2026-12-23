@@ -14842,16 +14842,16 @@ export class WorldRenderer {
       if (id === 'tutorial_island') {
         return { colors: ['#fef08a', '#bae6fd', '#fbcfe8'], vx: 16, vy: 12, count: 24, glow: true, shape: 'petal' };
       }
-      if (id === 'meadows' || id === 'goblin_outpost') {
+      if (id === 'meadows' || id === 'sunbrook_crossing' || id === 'goblin_outpost') {
         return { colors: ['#fef08a', '#dcfce7', '#86efac'], vx: 18, vy: 10, count: 24, glow: false, shape: 'petal' };
       }
       if (id === 'mirrorlake' || id === 'starlight_cove') {
         return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 7, vy: -9, count: 24, glow: true, shape: 'sparkle' };
       }
-      if (id === 'whisperwood' || id === 'briarwood_thicket') {
+      if (id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade') {
         return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'petal' };
       }
-      if (id === 'ironpeak') {
+      if (id === 'ironpeak' || id === 'ironpeak_depths') {
         return { colors: ['#fb923c', '#fde047', '#f87171'], vx: 12, vy: -24, count: 24, glow: true, shape: 'ember' };
       }
       if (id === 'obsidian_caldera' || id === 'caldera_core') {
@@ -15573,7 +15573,7 @@ export class WorldRenderer {
         stars: false
       };
     }
-    if (id === 'ironpeak') {
+    if (id === 'ironpeak' || id === 'ironpeak_depths') {
       return {
         skyTop: '#1a2333',
         skyMid: '#334157',
@@ -15948,8 +15948,10 @@ export class WorldRenderer {
     const isValenhold = this.map.id === 'valenhold';
     const isMeadows =
       this.map.id === 'meadows' ||
+      this.map.id === 'sunbrook_crossing' ||
       this.map.id === 'tutorial_island' ||
       this.map.id === 'briarwood_thicket' ||
+      this.map.id === 'blightwood_glade' ||
       this.map.id === 'goblin_outpost';
 
     const tileAt = (gx: number, gy: number): TileType | null => {

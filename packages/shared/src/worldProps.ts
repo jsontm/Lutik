@@ -236,6 +236,46 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 21.0, y: 4.8 },
     { kind: 'brazier', x: 32.0, y: 7.0 }
   ],
+  ironpeak_depths: [
+    // Subterranean minecart haulage rails along West Haulage & Deep Vein galleries (groundLayer: true — fully walkable!)
+    { kind: 'mine_rail_h', x: 3.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 4.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 5.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 8.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 9.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 10.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 16.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 17.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 26.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 27.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 31.0, y: 15.0, groundLayer: true },
+    { kind: 'mine_rail_h', x: 32.0, y: 15.0, groundLayer: true },
+    // Glowing cavern braziers framing chamber mouths & Crystal Pool bridge
+    { kind: 'brazier', x: 3.0, y: 12.2 },
+    { kind: 'brazier', x: 12.0, y: 12.2 },
+    { kind: 'brazier', x: 17.2, y: 12.2 },
+    { kind: 'brazier', x: 26.4, y: 12.2 },
+    { kind: 'brazier', x: 31.6, y: 12.2 },
+    { kind: 'brazier', x: 40.4, y: 20.6 }
+  ],
+  sunbrook_crossing: [
+    // Sunlit riverside wildflowers & orchard ferns (pure scenery, zero collision blocking)
+    { kind: 'flowers_gold', x: 13.0, y: 12.0, groundLayer: true },
+    { kind: 'flowers_blue', x: 17.0, y: 23.0, groundLayer: true },
+    { kind: 'flowers_red', x: 29.0, y: 19.0, groundLayer: true },
+    { kind: 'flowers_gold', x: 34.0, y: 10.0, groundLayer: true },
+    { kind: 'fern', x: 25.0, y: 22.0, groundLayer: true },
+    { kind: 'fern', x: 42.0, y: 19.0, groundLayer: true }
+  ],
+  blightwood_glade: [
+    // Ancient sanctum braziers & dark glade ferns
+    { kind: 'brazier', x: 14.0, y: 11.2 },
+    { kind: 'brazier', x: 23.0, y: 11.2 },
+    { kind: 'brazier', x: 23.0, y: 16.4 },
+    { kind: 'fern', x: 7.0, y: 11.0, groundLayer: true },
+    { kind: 'fern', x: 30.0, y: 10.0, groundLayer: true },
+    { kind: 'fern', x: 14.0, y: 24.0, groundLayer: true }
+  ],
   valenhold_hall: [
     // North Indoor Grand Tavern Kitchen flanking spice shelves & pantry crates (cleanly outside the checkered culinary terrace!)
     { kind: 'herb_shelf', x: 2.2, y: 1.8 },

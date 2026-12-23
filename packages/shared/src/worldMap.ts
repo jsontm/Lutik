@@ -76,13 +76,23 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
     id: 'heartland_valleys',
     name: 'Heartland Valleys',
     shortName: 'Heartland',
-    subtitle: 'Valenhold Capital, Skilling Sanctuaries, Whispering Meadows & Briarwood',
+    subtitle: '9 Interconnected Era 1 Maps — Valenhold, Safe Camps, Meadows, Sunbrook, Deep Shafts, Briarwood & Blightwood',
     levelLabel: 'Safe • Lv.1–18',
     eraLabel: 'Era 1',
     accentColor: '#facc15',
     continentX: 49,
     continentY: 47,
-    zoneIds: ['valenhold', 'mirrorlake', 'ironpeak', 'whisperwood', 'meadows', 'briarwood_thicket'],
+    zoneIds: [
+      'valenhold',
+      'mirrorlake',
+      'ironpeak',
+      'ironpeak_depths',
+      'whisperwood',
+      'meadows',
+      'sunbrook_crossing',
+      'briarwood_thicket',
+      'blightwood_glade'
+    ],
     hasCustomArtwork: true,
     borderExits: [
       {
@@ -91,8 +101,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'ironpeak',
         label: 'Frostpeak Reaches',
         arrow: '↑',
-        x: 22,
-        y: 8
+        x: 10,
+        y: 7.5
       },
       {
         targetRegionId: 'starlight_sea',
@@ -100,8 +110,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'mirrorlake',
         label: 'Starlight Sea',
         arrow: '←',
-        x: 10,
-        y: 76,
+        x: 11.5,
+        y: 78,
         isSea: true
       },
       {
@@ -110,8 +120,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'valenhold',
         label: 'Ashen Borderlands',
         arrow: '↓',
-        x: 43,
-        y: 90
+        x: 32.5,
+        y: 91
       },
       {
         targetRegionId: 'frontier_crypts',
@@ -119,8 +129,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'briarwood_thicket',
         label: 'Frontier & Crypts',
         arrow: '↘',
-        x: 85,
-        y: 90
+        x: 87.5,
+        y: 89.5
       }
     ]
   },
@@ -388,46 +398,78 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     activities: ['Era 7 • Infernal Behemoth Bosses (Lv.138)', 'Apex Caldera Mythic Drops', 'Core Starlight Ore Vein']
   },
 
-  // Northern Foothills & Timberlands (Safe Skilling Sanctuaries — Heartland Valleys)
+  // Northern Foothills, Deep Caverns, Timberlands & River Valleys (Heartland Valleys — Era 1)
   {
     id: 'ironpeak',
     name: 'Ironpeak Quarry',
     shortName: 'Ironpeak',
-    subtitle: 'Safe Mining Crags, Blast Smelter & Rune Essence',
+    subtitle: 'Safe Mining Crags, Blast Smelter, Forge & Deep Shaft Entrance',
     levelLabel: 'Safe • Mining',
-    era: 2,
+    era: 1,
     kind: 'skilling',
     accentColor: '#fb923c',
     regionId: 'heartland_valleys',
     mapX: 27,
     mapY: 36,
-    regionX: 26,
-    regionY: 28,
-    activities: ['Mining (Copper → Obsidian)', 'Blast Smelter & Rune Monoliths', 'North Pass to Frostpeak (Lv.81–90)']
+    regionX: 21.5,
+    regionY: 20.5,
+    activities: ['Safe Mining (Copper → Obsidian)', 'Blast Smelter & Quarry Forge', 'East Mine Tunnel to Deep Shafts (Lv.10–15)']
+  },
+  {
+    id: 'ironpeak_depths',
+    name: 'Ironpeak Deep Shafts',
+    shortName: 'Deep Shafts',
+    subtitle: 'Era 1 Wild Subterranean Cavern — Rich Mithril/Iron Vaults, Crystal Pool & Rune Shafts',
+    levelLabel: 'Lv.10–15',
+    era: 1,
+    kind: 'combat',
+    accentColor: '#f59e0b',
+    regionId: 'heartland_valleys',
+    mapX: 37,
+    mapY: 35,
+    regionX: 37.5,
+    regionY: 34,
+    activities: ['Wild Mithril, Deep Iron & Starlight Crystal', 'Crystal Pool Spear Fishing & 2 Rune Monoliths', 'Cavern Spiders, Wolves & Moss Trolls (Lv.10–15)']
   },
   {
     id: 'whisperwood',
     name: 'Whisperwood Grove',
     shortName: 'Whisperwood',
-    subtitle: 'Safe Timber Clearing, Moonpetal Herbs & Forestry Camp',
+    subtitle: 'Safe Sunlit Timberlands, Woodland Stream, Rowan’s Camp & Tier 2 Hearth',
     levelLabel: 'Safe • Woodcut',
-    era: 2,
+    era: 1,
     kind: 'skilling',
     accentColor: '#6ee787',
     regionId: 'heartland_valleys',
     mapX: 47,
     mapY: 33,
-    regionX: 54,
-    regionY: 24,
-    activities: ['Woodcutting (Oak → Elderwood)', 'Moonpetal & Emberroot Herbs', 'Campfire Cooking']
+    regionX: 52,
+    regionY: 20.5,
+    activities: ['Safe Woodcutting (Oak → Ancient Elderwood)', 'Stream Fly Fishing & Sunleaf/Moonpetal/Emberroot', 'East Trail to Sunbrook & West Trail to Deep Shafts']
+  },
+  {
+    id: 'sunbrook_crossing',
+    name: 'Sunbrook Crossing',
+    shortName: 'Sunbrook',
+    subtitle: 'Era 1 Winding River Valley & Orchards — Multi-Skill Fishing, Ore Bluffs & Timber',
+    levelLabel: 'Lv.4–10',
+    era: 1,
+    kind: 'combat',
+    accentColor: '#34d399',
+    regionId: 'heartland_valleys',
+    mapX: 59,
+    mapY: 35,
+    regionX: 76.5,
+    regionY: 26.5,
+    activities: ['S-Curving Sunbrook River (Fly & Rod Pools)', 'Northern Copper/Iron Bluff & Orchard Birch/Willow', 'Slimes, Wild Boars & Briar Spiders (Lv.4–10)']
   },
 
-  // Central Heartland Valleys (Era 1, Lv.1–20)
+  // Central Heartland Valleys (Era 1, Lv.1–18)
   {
     id: 'mirrorlake',
     name: 'Mirrorlake Shores',
     shortName: 'Mirrorlake',
-    subtitle: 'Era 1 Peaceful Fishing Piers & Brick Cooking Kitchen',
+    subtitle: 'Era 1 Expansive Crescent Lake, 4 Fishing Piers & Tier 2 Brick Kitchen',
     levelLabel: 'Safe • Fishing',
     era: 1,
     kind: 'skilling',
@@ -435,9 +477,9 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 30,
     mapY: 53,
-    regionX: 23,
+    regionX: 21.5,
     regionY: 59,
-    activities: ['Fishing (Shallow → Deep Schools)', 'Old Barnaby the Angler', 'Tier 2 Brick Cooking Station']
+    activities: ['7 Fishing Spots (Net, Rod, Fly, Spear & Harpoon)', 'Old Barnaby & Tier 2 Lakeside Brick Kitchen', 'Shoreline Willow, Sunleaf & Moonpetal Herbs']
   },
   {
     id: 'valenhold',
@@ -452,7 +494,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     mapX: 50,
     mapY: 49,
     regionX: 44,
-    regionY: 57,
+    regionY: 56.5,
     activities: ['1st Job (Lv.10) & 2nd Job (Lv.30) Class Halls', 'Grand Forge, Royal Bank & Grand Library', 'Grand Exchange, Pets & Vex Slayer']
   },
   {
@@ -467,25 +509,41 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     regionId: 'heartland_valleys',
     mapX: 64,
     mapY: 44,
-    regionX: 69,
-    regionY: 53,
-    activities: ['Slime Shallows & Clover Glade (Lv.1)', 'Tuskroot Boar Wallows (Lv.5) & Brook Fishing', 'Old Mill Crossroads & Elder Blightwood (Lv.18)']
+    regionX: 70.5,
+    regionY: 57.5,
+    activities: ['Slime Shallows & Clover Glade (Lv.1)', 'Tuskroot Boar Wallows (Lv.5) & Brook Fishing', 'Roads to Sunbrook (N), Briarwood (E) & Blightwood (SE)']
   },
   {
     id: 'briarwood_thicket',
     name: 'Briarwood Thicket',
     shortName: 'Briarwood',
-    subtitle: 'Era 1 Deep Woodland — Briar Spiders, Timber Wolves & Moss Trolls',
-    levelLabel: 'Lv.9–18',
+    subtitle: 'Era 1 Deep Woodland — Spider Hollow, Wolf Ridge, Moss Trolls & Wild Resources',
+    levelLabel: 'Lv.9–16',
     era: 1,
     kind: 'combat',
     accentColor: '#4ade80',
     regionId: 'heartland_valleys',
     mapX: 77,
     mapY: 51,
-    regionX: 87,
-    regionY: 56,
-    activities: ['Era 1 • Spiders (Lv.9), Wolves (Lv.12) & Trolls (Lv.16)', '1st Job (Lv.10) Proving Grounds', 'South Trail to Goblin Outpost (Lv.21–30)']
+    regionX: 89.5,
+    regionY: 61.5,
+    activities: ['Spiders (Lv.9), Wolves (Lv.12) & Trolls (Lv.16)', 'Wild Elderwoods, Spring Spear Pool & Ridge Mithril', 'South Roads to Blightwood (SW) & Goblin Outpost (SE)']
+  },
+  {
+    id: 'blightwood_glade',
+    name: 'Blightwood Glade',
+    shortName: 'Blightwood',
+    subtitle: 'Era 1 Ancient Ruin Hollow — Standing Stone Ring, Deep Moat & High-Value Timber/Runes',
+    levelLabel: 'Lv.13–18',
+    era: 1,
+    kind: 'combat',
+    accentColor: '#a78bfa',
+    regionId: 'heartland_valleys',
+    mapX: 66,
+    mapY: 56,
+    regionX: 65.5,
+    regionY: 84,
+    activities: ['Gnarled Elderwoods, 2 Rune Monoliths & Emberroot', 'Ancient Moat Harpoon Deep (Lv.5 Fishing)', 'Outer Wolf Ring & Sanctum Moss Trolls (Lv.13–18)']
   },
 
   // Western Archipelago (Era 6) & Southern Frontier / Crypts / Ashen Warfront (Eras 2–3)
@@ -617,18 +675,26 @@ export const WORLD_MAP_EDGES: Array<[string, string]> = [
   ['valenhold', 'mirrorlake'],
   ['valenhold', 'meadows'],
   ['valenhold', 'ruins'],
+  // Heartland Valleys Multi-Map Exploration & Skilling Loops (Era 1, Lv.1–18)
+  ['ironpeak', 'ironpeak_depths'],
+  ['ironpeak_depths', 'whisperwood'],
+  ['whisperwood', 'sunbrook_crossing'],
+  ['meadows', 'sunbrook_crossing'],
+  ['sunbrook_crossing', 'briarwood_thicket'],
+  ['meadows', 'briarwood_thicket'],
+  ['meadows', 'blightwood_glade'],
+  ['briarwood_thicket', 'blightwood_glade'],
   // Western Fishing & Secret Cove Spur
   ['mirrorlake', 'starlight_cove'],
-  // Early-to-Mid Combat Loop (Lv.1–12)
-  ['meadows', 'briarwood_thicket'],
+  // Frontier & Crypts Chain (Era 2, Lv.21–40)
   ['briarwood_thicket', 'goblin_outpost'],
   ['goblin_outpost', 'sunken_catacombs'],
   ['sunken_catacombs', 'ruins'],
-  // Southern Midgame & Desert Frontier Chain (Lv.13–21)
+  // Southern Midgame & Desert Frontier Chain (Eras 3–4, Lv.41–80)
   ['ruins', 'ashen_citadel'],
   ['ashen_citadel', 'sunscorched_dunes'],
   ['sunscorched_dunes', 'mirage_canyon'],
-  // Northern Alpine & Volcanic Endgame Chain (Lv.22–40)
+  // Northern Alpine & Volcanic Endgame Chain (Eras 5–7, Lv.81–140)
   ['ironpeak', 'frostpeak_summit'],
   ['frostpeak_summit', 'glacier_ridge'],
   ['glacier_ridge', 'obsidian_caldera'],
@@ -659,26 +725,46 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
   { id: 'mea_acorn', zoneId: 'meadows', name: 'Acorn Ridge', x: 54, y: 11, radius: 12, tag: 'Lv.5 Boars' },
   { id: 'mea_orchard', zoneId: 'meadows', name: 'Tuskroot Orchard', x: 54, y: 34, radius: 12, tag: 'Lv.5–8 Boars' },
 
-  // Mirrorlake Shores (26x18)
-  { id: 'mir_deep', zoneId: 'mirrorlake', name: 'Harpoon Deep', x: 10, y: 7, radius: 6, tag: 'Deep Fishing' },
-  { id: 'mir_piers', zoneId: 'mirrorlake', name: 'Fishing Piers', x: 17, y: 9, radius: 6, tag: 'Barnaby & Nets' },
-  { id: 'mir_kitchen', zoneId: 'mirrorlake', name: 'Brick Kitchen', x: 22, y: 11, radius: 5, tag: 'Tier 2 Cooking' },
+  // Mirrorlake Shores (44x28)
+  { id: 'mir_spear', zoneId: 'mirrorlake', name: 'West Spear Point', x: 8, y: 13, radius: 7, tag: 'Spear & Net Shoal' },
+  { id: 'mir_deep', zoneId: 'mirrorlake', name: 'Harpoon Deep Pier', x: 18, y: 10, radius: 7, tag: 'Fly & Deep Fishing' },
+  { id: 'mir_lilypad', zoneId: 'mirrorlake', name: 'Lilypad Cove', x: 12, y: 20, radius: 6, tag: 'Starlight Crossing' },
+  { id: 'mir_piers', zoneId: 'mirrorlake', name: 'Barnaby’s Piers', x: 32, y: 12, radius: 7, tag: 'Old Barnaby & Rods' },
+  { id: 'mir_kitchen', zoneId: 'mirrorlake', name: 'Lakeside Brick Kitchen', x: 37, y: 18, radius: 6, tag: 'Tier 2 Cooking' },
 
-  // Whisperwood Grove (26x18)
-  { id: 'whi_camp', zoneId: 'whisperwood', name: 'Forestry Camp', x: 14, y: 8, radius: 5, tag: 'Forester Rowan' },
-  { id: 'whi_oak', zoneId: 'whisperwood', name: 'Oak & Birch Glade', x: 8, y: 10, radius: 6, tag: 'Woodcutting' },
-  { id: 'whi_elder', zoneId: 'whisperwood', name: 'Ancient Elderwood', x: 21, y: 8, radius: 6, tag: 'High Timber' },
+  // Whisperwood Grove (46x28)
+  { id: 'whi_oak', zoneId: 'whisperwood', name: 'West Oak Glade', x: 10, y: 15, radius: 8, tag: 'Oak & Birch' },
+  { id: 'whi_camp', zoneId: 'whisperwood', name: 'Rowan’s Forestry Camp', x: 23, y: 14, radius: 7, tag: 'Forester Rowan & Hearth' },
+  { id: 'whi_stream', zoneId: 'whisperwood', name: 'Silver Stream Bridges', x: 28, y: 11, radius: 6, tag: 'Fly Eddy & Willows' },
+  { id: 'whi_elder', zoneId: 'whisperwood', name: 'East Elderwood Ridge', x: 38, y: 14, radius: 8, tag: 'Ancient Elderwood' },
 
   // Ironpeak Quarry (38x18)
   { id: 'iro_copper', zoneId: 'ironpeak', name: 'Copper Terraces', x: 7, y: 14, radius: 6, tag: 'Lv.1 Mining' },
   { id: 'iro_forge', zoneId: 'ironpeak', name: 'Quarry Forge', x: 12, y: 10, radius: 5, tag: 'Miner Torin' },
   { id: 'iro_smelter', zoneId: 'ironpeak', name: 'Blast Smelter', x: 23, y: 10, radius: 6, tag: 'Smelting' },
-  { id: 'iro_deep', zoneId: 'ironpeak', name: 'Deep Ore Wall', x: 31, y: 9, radius: 6, tag: 'Iron → Obsidian' },
+  { id: 'iro_deep', zoneId: 'ironpeak', name: 'East Shaft Mouth', x: 33, y: 11, radius: 6, tag: 'To Deep Shafts' },
 
-  // Briarwood Thicket (28x20)
-  { id: 'bri_spiders', zoneId: 'briarwood_thicket', name: 'Spider Hollow', x: 8, y: 7, radius: 7, tag: 'Lv.9 Spiders' },
-  { id: 'bri_wolves', zoneId: 'briarwood_thicket', name: 'Timber Wolf Run', x: 16, y: 10, radius: 7, tag: 'Lv.12 Wolves' },
-  { id: 'bri_trolls', zoneId: 'briarwood_thicket', name: 'Moss Troll Glade', x: 21, y: 15, radius: 7, tag: 'Lv.16 Trolls' },
+  // Ironpeak Deep Shafts (44x30)
+  { id: 'dep_haulage', zoneId: 'ironpeak_depths', name: 'West Haulage Gallery', x: 8, y: 10, radius: 9, tag: 'Deep Iron & Spiders' },
+  { id: 'dep_crystal', zoneId: 'ironpeak_depths', name: 'Crystal Pool Chamber', x: 21, y: 14, radius: 8, tag: 'Spear Pool & Runes' },
+  { id: 'dep_vault', zoneId: 'ironpeak_depths', name: 'Deep Vein Vault', x: 36, y: 13, radius: 9, tag: 'Mithril, Starlight & Trolls' },
+
+  // Sunbrook Crossing (54x34)
+  { id: 'sun_farmstead', zoneId: 'sunbrook_crossing', name: 'West Orchard Farmstead', x: 11, y: 16, radius: 9, tag: 'Birch, Boars & Slimes' },
+  { id: 'sun_bridges', zoneId: 'sunbrook_crossing', name: 'Sunbrook River Bridges', x: 24, y: 15, radius: 8, tag: 'Fly Eddy & Campfire' },
+  { id: 'sun_bluff', zoneId: 'sunbrook_crossing', name: 'Copper & Iron Bluff', x: 37, y: 5, radius: 8, tag: 'Wild Ore Terrace' },
+  { id: 'sun_ridge', zoneId: 'sunbrook_crossing', name: 'East Briar Ridge', x: 45, y: 17, radius: 9, tag: 'Lv.9 Spiders & Boars' },
+
+  // Briarwood Thicket (56x38)
+  { id: 'bri_spiders', zoneId: 'briarwood_thicket', name: 'Spider Hollow', x: 13, y: 9, radius: 10, tag: 'Lv.9 Briar Spiders' },
+  { id: 'bri_spring', zoneId: 'briarwood_thicket', name: 'Shaded Woodland Spring', x: 18, y: 16, radius: 7, tag: 'Spear Pool & Willows' },
+  { id: 'bri_wolves', zoneId: 'briarwood_thicket', name: 'Timber Wolf Ridge', x: 42, y: 10, radius: 10, tag: 'Lv.12 Wolves & Mithril' },
+  { id: 'bri_trolls', zoneId: 'briarwood_thicket', name: 'Moss Troll Stronghold', x: 37, y: 29, radius: 10, tag: 'Lv.16 Trolls & Elderwood' },
+
+  // Blightwood Glade (38x28)
+  { id: 'bli_outer', zoneId: 'blightwood_glade', name: 'Outer Wolf Ring', x: 18, y: 5, radius: 9, tag: 'Lv.12 Wolves & Elderwood' },
+  { id: 'bli_sanctum', zoneId: 'blightwood_glade', name: 'Ancient Stone Sanctum', x: 18, y: 14, radius: 7, tag: 'Lv.16 Trolls & Runes' },
+  { id: 'bli_moat', zoneId: 'blightwood_glade', name: 'Deep Moat', x: 16, y: 19, radius: 6, tag: 'Harpoon Fishing & Herbs' },
 
   // Frontier & Crypts
   { id: 'gob_camp', zoneId: 'goblin_outpost', name: 'Raider Campfire', x: 14, y: 9, radius: 6, tag: 'Stockade Center' },

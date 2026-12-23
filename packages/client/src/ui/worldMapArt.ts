@@ -179,11 +179,18 @@ export function renderRegionalMapBackdrop(
 
   const regionZoneSet = new Set(region.zoneIds);
   const regionalBendHints: Record<string, number> = {
-    'valenhold:ironpeak': -34,
-    'valenhold:whisperwood': -24,
-    'valenhold:mirrorlake': 22,
-    'valenhold:meadows': 20,
-    'meadows:briarwood_thicket': 16,
+    'valenhold:ironpeak': -28,
+    'valenhold:whisperwood': -20,
+    'valenhold:mirrorlake': 18,
+    'valenhold:meadows': 16,
+    'ironpeak:ironpeak_depths': -14,
+    'ironpeak_depths:whisperwood': -14,
+    'whisperwood:sunbrook_crossing': -16,
+    'meadows:sunbrook_crossing': 18,
+    'sunbrook_crossing:briarwood_thicket': -18,
+    'meadows:briarwood_thicket': 14,
+    'meadows:blightwood_glade': -16,
+    'briarwood_thicket:blightwood_glade': 18,
     'goblin_outpost:sunken_catacombs': 24,
     'ruins:ashen_citadel': 18,
     'sunscorched_dunes:mirage_canyon': -20,

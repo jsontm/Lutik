@@ -1423,10 +1423,19 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z.startsWith('trial_') || z.includes('arena')) {
     return 'caldera';
   }
-  if (z === 'briarwood_thicket' || z === 'goblin_outpost' || z.includes('briar') || z.includes('outpost')) {
+  if (
+    z === 'briarwood_thicket' ||
+    z === 'blightwood_glade' ||
+    z === 'goblin_outpost' ||
+    z.includes('briar') ||
+    z.includes('blight') ||
+    z.includes('outpost')
+  ) {
     return 'briarwood';
   }
-  if (z === 'meadows' || z.includes('meadow') || z.includes('plain')) return 'meadows';
+  if (z === 'meadows' || z === 'sunbrook_crossing' || z.includes('meadow') || z.includes('plain') || z.includes('sunbrook')) {
+    return 'meadows';
+  }
   if (z === 'mirrorlake' || z.includes('lake') || z.includes('river') || z.includes('shore')) return 'mirrorlake';
   if (z === 'starlight_cove' || z.includes('cove') || z.includes('ocean') || z.includes('sea')) return 'starlight_cove';
   if (z === 'whisperwood' || z.includes('wood') || z.includes('forest') || z.includes('grove')) return 'whisperwood';
@@ -1436,7 +1445,7 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z === 'sunscorched_dunes' || z === 'mirage_canyon' || z.includes('desert') || z.includes('sand') || z.includes('dune') || z.includes('mirage') || z.includes('oasis')) {
     return 'desert';
   }
-  if (z === 'ironpeak' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) return 'ironpeak';
+  if (z === 'ironpeak' || z === 'ironpeak_depths' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) return 'ironpeak';
   if (z === 'obsidian_caldera' || z === 'caldera_core' || z === 'ashen_citadel' || z.includes('caldera') || z.includes('crucible') || z.includes('ash')) {
     return 'caldera';
   }

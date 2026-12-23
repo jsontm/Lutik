@@ -45,7 +45,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   mirrorlake: {
     id: 'mirrorlake',
     name: 'Mirrorlake Shores',
-    subtitle: 'Peaceful Zone • Fishing Piers & Lakeside Hearth',
+    subtitle: 'Peaceful Zone • Expansive Crescent Lake, 4 Fishing Piers & Brick Kitchen',
     isSafeZone: true,
     isInterior: false,
     npcs: [{ id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' }]
@@ -53,7 +53,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   whisperwood: {
     id: 'whisperwood',
     name: 'Whisperwood Grove',
-    subtitle: 'Peaceful Zone • Timber Groves & Woodcutter Camp',
+    subtitle: 'Peaceful Zone • Sunlit Timberlands, Woodland Stream & Rowan’s Forestry Camp',
     isSafeZone: true,
     isInterior: false,
     npcs: [{ id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' }]
@@ -61,10 +61,18 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   ironpeak: {
     id: 'ironpeak',
     name: 'Ironpeak Quarry',
-    subtitle: 'Peaceful Zone • Ore Veins, Rune Essence & Smithing Anvil',
+    subtitle: 'Peaceful Zone • Deep Ore Seams, East Blast Smelting Yard & Quarry Forge',
     isSafeZone: true,
     isInterior: false,
     npcs: [{ id: 'npc_miner', name: 'Master Miner Torin', role: 'miner' }]
+  },
+  ironpeak_depths: {
+    id: 'ironpeak_depths',
+    name: 'Ironpeak Deep Shafts',
+    subtitle: 'Era 1 Wild Cavern • Lv. 10–15 Rich Mithril/Iron Galleries, Crystal Pool & Rune Shafts',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
   },
   starlight_cove: {
     id: 'starlight_cove',
@@ -77,7 +85,15 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   meadows: {
     id: 'meadows',
     name: 'Whispering Meadows',
-    subtitle: 'Era 1 Heartland Grasslands • Lv. 1–8',
+    subtitle: 'Era 1 Heartland Valley • Lv. 1–8 Slime Shallows, Old Mill & Boar Wallows',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  sunbrook_crossing: {
+    id: 'sunbrook_crossing',
+    name: 'Sunbrook Crossing',
+    subtitle: 'Era 1 River Valley & Orchards • Lv. 4–10 Multi-Skill Fishing, Ore Bluffs & Timber',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -85,7 +101,15 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   briarwood_thicket: {
     id: 'briarwood_thicket',
     name: 'Briarwood Thicket',
-    subtitle: 'Era 1 Thorny Woodland • Lv. 9–18 Briar Spiders, Timber Wolves & Moss Trolls',
+    subtitle: 'Era 1 Deep Woodland • Lv. 9–16 Spider Hollow, Wolf Ridge & Moss Troll Stronghold',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  blightwood_glade: {
+    id: 'blightwood_glade',
+    name: 'Blightwood Glade',
+    subtitle: 'Era 1 Ancient Ruin Hollow • Lv. 13–18 Elderwood Ring, Rune Monoliths & Deep Moat',
     isSafeZone: false,
     isInterior: false,
     npcs: []
@@ -297,8 +321,10 @@ export function getZoneSignpostTheme(
     case 'valenhold':
     case 'tutorial_island':
     case 'meadows':
+    case 'sunbrook_crossing':
     case 'whisperwood':
     case 'briarwood_thicket':
+    case 'blightwood_glade':
     case 'goblin_outpost':
       return 'wood';
     case 'mirrorlake':
@@ -311,6 +337,7 @@ export function getZoneSignpostTheme(
     case 'glacier_ridge':
       return 'ice';
     case 'ironpeak':
+    case 'ironpeak_depths':
       return 'stone';
     case 'sunscorched_dunes':
     case 'mirage_canyon':

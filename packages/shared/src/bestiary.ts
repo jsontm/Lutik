@@ -547,7 +547,10 @@ export interface BestiaryEntry {
 
 const ZONE_TAG_LABELS: Record<string, string> = {
   meadows: 'Whispering Meadows',
+  sunbrook_crossing: 'Sunbrook Crossing',
+  ironpeak_depths: 'Ironpeak Deep Shafts',
   briarwood_thicket: 'Briarwood Thicket',
+  blightwood_glade: 'Blightwood Glade',
   goblin_outpost: 'Goblin Outpost',
   sunken_catacombs: 'Sunken Catacombs',
   ruins: 'Ashen Ruins',
@@ -564,19 +567,22 @@ const ZONE_TAG_LABELS: Record<string, string> = {
 
 const ZONE_SORT_ORDER: Record<string, number> = {
   meadows: 1,
-  briarwood_thicket: 2,
-  goblin_outpost: 3,
-  sunken_catacombs: 4,
-  ruins: 5,
-  ashen_citadel: 6,
-  sunscorched_dunes: 7,
-  mirage_canyon: 8,
-  frostpeak_summit: 9,
-  glacier_ridge: 10,
-  obsidian_caldera: 11,
-  caldera_core: 12,
-  pq: 13,
-  world_boss: 14
+  sunbrook_crossing: 2,
+  ironpeak_depths: 3,
+  briarwood_thicket: 4,
+  blightwood_glade: 5,
+  goblin_outpost: 6,
+  sunken_catacombs: 7,
+  ruins: 8,
+  ashen_citadel: 9,
+  sunscorched_dunes: 10,
+  mirage_canyon: 11,
+  frostpeak_summit: 12,
+  glacier_ridge: 13,
+  obsidian_caldera: 14,
+  caldera_core: 15,
+  pq: 16,
+  world_boss: 17
 };
 
 const RARITY_SORT_RANK: Record<Rarity, number> = {

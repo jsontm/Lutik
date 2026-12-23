@@ -93,8 +93,8 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     }
   });
 
-  it('positions all 17 World Map landmarks cleanly on the illustrated continent with valid roads and spacing', () => {
-    expect(WORLD_MAP_ZONES.length).toBe(17);
+  it('positions all 20 World Map landmarks cleanly on the illustrated continent with valid roads and spacing', () => {
+    expect(WORLD_MAP_ZONES.length).toBe(20);
 
     for (const z of WORLD_MAP_ZONES) {
       expect(z.mapX, `${z.id} mapX bounds`).toBeGreaterThanOrEqual(5);
@@ -121,8 +121,9 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     }
   });
 
-  it('organizes all 17 zones cleanly into 7 spaced Regions with valid border exits and regional layouts', () => {
+  it('organizes all 20 zones cleanly into 7 spaced Regions with valid border exits and regional layouts', () => {
     expect(WORLD_MAP_REGIONS.length).toBe(7);
+    expect(WORLD_MAP_REGION_MAP.heartland_valleys.zoneIds.length).toBe(9);
 
     // Every zone maps cleanly to a registered Region and appears in its zoneIds list
     const seenZones = new Set<string>();
@@ -180,10 +181,78 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     // Helper normalizes Valenhold interiors back to Heartland Valleys
     expect(getRegionForZoneId('valenhold_forge').id).toBe('heartland_valleys');
     expect(getRegionForZoneId('meadows').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('sunbrook_crossing').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('ironpeak_depths').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('blightwood_glade').id).toBe('heartland_valleys');
     expect(getRegionForZoneId('frostpeak_summit').id).toBe('frostpeak_reaches');
   });
 
-  it('resolves named sub-areas for every overworld zone and accurately labels Meadows & Valenhold spots', () => {
+  it('validates all 9 Heartland Valleys maps with varied sizes, walkable spawns, and full A* reachability to every portal & resource node', () => {
+    const heartlandIds = WORLD_MAP_REGION_MAP.heartland_valleys.zoneIds;
+    expect(heartlandIds).toEqual([
+      'valenhold',
+      'mirrorlake',
+      'ironpeak',
+      'ironpeak_depths',
+      'whisperwood',
+      'meadows',
+      'sunbrook_crossing',
+      'briarwood_thicket',
+      'blightwood_glade'
+    ]);
+
+    const sizes = new Set<string>();
+    for (const zoneId of heartlandIds) {
+      const bp = OVERWORLD_BLUEPRINTS[zoneId]!;
+      expect(bp, `Missing Heartland blueprint ${zoneId}`).toBeTruthy();
+      const map = bp.map;
+      sizes.add(`${map.width}x${map.height}`);
+
+      // Spawn is walkable
+      expect(isBoxWalkable(map, map.spawnX, map.spawnY), `${zoneId} spawn walkable`).toBe(true);
+
+      // Every monster spawn sits on a walkable tile
+      for (const sp of bp.spawns) {
+        expect(isBoxWalkable(map, sp.x, sp.y), `${zoneId} spawn ${sp.templateId} (${sp.x},${sp.y}) walkable`).toBe(true);
+      }
+
+      // Every road portal is reachable from spawn and lands on a walkable tile in the target zone
+      for (const portal of map.portals) {
+        if (portal.style === 'door') continue;
+        const p = findPath(map, map.spawnX, map.spawnY, portal.x, portal.y);
+        expect(p.length, `${zoneId}:${portal.id} reachable from spawn`).toBeGreaterThan(0);
+        const targetBp = OVERWORLD_BLUEPRINTS[portal.targetZoneId]!;
+        expect(targetBp, `${zoneId}:${portal.id} target zone exists`).toBeTruthy();
+        expect(
+          isBoxWalkable(targetBp.map, portal.targetX, portal.targetY),
+          `${zoneId}:${portal.id} target (${portal.targetX},${portal.targetY}) walkable in ${portal.targetZoneId}`
+        ).toBe(true);
+      }
+
+      // Every resource node has at least one adjacent walkable tile reachable via A* from spawn
+      for (const node of map.resourceNodes ?? []) {
+        const neighbors = [
+          [node.x + 1, node.y],
+          [node.x - 1, node.y],
+          [node.x, node.y + 1],
+          [node.x, node.y - 1]
+        ].filter(([nx, ny]) => isBoxWalkable(map, nx, ny));
+        expect(neighbors.length, `${zoneId}:${node.id} (${node.x},${node.y}) has walkable neighbor`).toBeGreaterThan(0);
+        const reachable = neighbors.some(([ax, ay]) => {
+          const path = findPath(map, map.spawnX, map.spawnY, ax, ay);
+          if (path.length === 0) return false;
+          const end = path[path.length - 1]!;
+          return Math.hypot(end.x - ax, end.y - ay) <= 1;
+        });
+        expect(reachable, `${zoneId}:${node.id} reachable from spawn (${map.spawnX},${map.spawnY})`).toBe(true);
+      }
+    }
+
+    // Meaningful map-size diversity across Heartland Valleys (at least 7 distinct dimensions across the 9 zones)
+    expect(sizes.size).toBeGreaterThanOrEqual(7);
+  });
+
+  it('resolves named sub-areas for every overworld zone and accurately labels Heartland spots', () => {
     for (const z of WORLD_MAP_ZONES) {
       const areas = getSubAreasForZone(z.id);
       expect(areas.length, `${z.id} has at least one named sub-area`).toBeGreaterThan(0);
@@ -196,13 +265,16 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
       }
     }
 
-    expect(ZONE_SUB_AREAS.length).toBeGreaterThanOrEqual(40);
+    expect(ZONE_SUB_AREAS.length).toBeGreaterThanOrEqual(52);
     expect(getZoneSubAreaName('meadows', 15, 34)).toBe('Slime Pond');
     expect(getZoneSubAreaName('meadows', 29, 21)).toBe('Old Mill Crossroads');
     expect(getZoneSubAreaName('meadows', 53, 9)).toBe('Acorn Ridge');
     expect(getZoneSubAreaName('meadows', 55, 35)).toBe('Tuskroot Orchard');
     expect(getZoneSubAreaName('valenhold', 22, 16)).toBe('Grand Plaza');
     expect(getZoneSubAreaName('valenhold', 9, 12)).toBe('Royal Bank');
+    expect(getZoneSubAreaName('ironpeak_depths', 21, 14)).toBe('Crystal Pool Chamber');
+    expect(getZoneSubAreaName('sunbrook_crossing', 37, 5)).toBe('Copper & Iron Bluff');
+    expect(getZoneSubAreaName('blightwood_glade', 18, 14)).toBe('Ancient Stone Sanctum');
     expect(getZoneSubAreaName('meadows', undefined, undefined)).toBeNull();
   });
 
