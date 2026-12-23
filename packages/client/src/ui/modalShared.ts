@@ -1131,6 +1131,9 @@ export const modalUiState = {
   worldMapSearchQuery: '' as string,
   worldMapSubAreaHighlight: null as { zoneId: string; x: number; y: number; name: string } | null,
   worldMapZoom: 1 as number,
+  worldMapFocusX: 0.5 as number,
+  worldMapFocusY: 0.5 as number,
+  worldMapLegendCollapsed: null as boolean | null,
   worldMapScrollLeft: 0 as number,
   worldMapScrollTop: 0 as number,
   selectedSellItemId: null as string | null,
@@ -1676,6 +1679,8 @@ export function locateFriendOnWorldMap(friendName: string, zoneId?: string | nul
   modalUiState.worldMapSearchOpen = false;
   modalUiState.worldMapSubAreaHighlight = null;
   modalUiState.worldMapZoom = 1;
+  modalUiState.worldMapFocusX = 0.5;
+  modalUiState.worldMapFocusY = 0.5;
   modalUiState.worldMapScrollLeft = 0;
   modalUiState.worldMapScrollTop = 0;
   const normalized = zoneId?.startsWith('valenhold_') ? 'valenhold' : zoneId ?? null;
@@ -1705,6 +1710,8 @@ export function resetWorldMapViewOnClose(): void {
   modalUiState.worldMapSearchQuery = '';
   modalUiState.worldMapSubAreaHighlight = null;
   modalUiState.worldMapZoom = 1;
+  modalUiState.worldMapFocusX = 0.5;
+  modalUiState.worldMapFocusY = 0.5;
   modalUiState.worldMapScrollLeft = 0;
   modalUiState.worldMapScrollTop = 0;
 }

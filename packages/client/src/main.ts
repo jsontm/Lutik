@@ -6601,23 +6601,32 @@ function syncDockActiveStates(): void {
 }
 
 function getPreferredWindowWidth(id: ModalId, vw: number): number {
+  const vh = window.innerHeight;
+  const atlasRatio = 1312 / 720;
   if (isPhoneLandscapeLayout()) {
     // Keep opened menu windows compact and thumb-friendly (anchored to the phone's portrait width,
     // e.g. ~367-429px on an iPhone) so they sit cleanly beside #menu-dock without stretching edge-to-edge.
-    const portraitBase = Math.min(vw, window.innerHeight);
+    // World Map gets an aspect-matched showcase folio centered proudly across the screen!
+    const portraitBase = Math.min(vw, vh);
     switch (id) {
       case 'character':
         return Math.max(320, Math.min(Math.round(portraitBase * 0.94), Math.floor(vw * 0.48)));
       case 'inventory':
         return Math.max(330, Math.min(Math.round(portraitBase * 0.96), Math.floor(vw * 0.49)));
+      case 'world_map': {
+        const availMapH = Math.max(210, vh - 96);
+        return Math.max(460, Math.min(vw - 24, Math.round(availMapH * atlasRatio) + 16));
+      }
       case 'trade':
-      case 'world_map':
         return Math.min(Math.round(portraitBase * 1.24), vw - 24);
       default:
         return Math.min(Math.round(portraitBase * 1.1), vw - 24);
     }
   }
   if (vw <= 680) {
+    if (id === 'world_map') {
+      return Math.min(vw - 10, 660);
+    }
     return Math.min(vw - 12, 460);
   }
   if (isTabletTouchLayout()) {
@@ -6628,8 +6637,11 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
         return Math.min(392, vw - 24);
       case 'inventory':
         return Math.min(404, vw - 24);
+      case 'world_map': {
+        const availMapH = Math.max(300, vh - 110);
+        return Math.min(980, vw - 28, Math.round(availMapH * atlasRatio) + 22);
+      }
       case 'trade':
-      case 'world_map':
         return Math.min(520, vw - 24);
       case 'spells':
       case 'jobs':
@@ -6649,8 +6661,10 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     case 'chat':
     case 'settings':
       return Math.min(450, vw - 36);
-    case 'world_map':
-      return Math.min(780, vw - 48);
+    case 'world_map': {
+      const availMapH = Math.max(360, vh - 116);
+      return Math.min(1120, vw - 40, Math.round(availMapH * atlasRatio) + 22);
+    }
     case 'spells':
     case 'jobs':
     case 'trade':
@@ -6666,7 +6680,7 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
 function applyClampedWindowPos(win: FloatingWindowEntry, x: number, y: number, markMoved = false): void {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const minY = 46;
+  const minY = win.id === 'world_map' ? (isPhoneLandscapeLayout() ? 6 : 14) : 46;
   const maxX = markMoved
     ? Math.max(6, vw - Math.min(win.width, 130))
     : Math.max(6, vw - win.width - 6);
@@ -6829,6 +6843,21 @@ function computeInitialWindowRect(id: ModalId): { x: number; y: number; width: n
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   let width = getPreferredWindowWidth(id, vw);
+
+  if (id === 'world_map') {
+    if (isPhoneLandscapeLayout() && isMenuDockOpen) {
+      setMenuDockOpen(false);
+    }
+    const chromeH = isPhoneLandscapeLayout() ? 64 : 84;
+    const estH = Math.round((width - 20) * (720 / 1312)) + chromeH;
+    const minY = isPhoneLandscapeLayout() ? 6 : 16;
+    const centeredY = Math.max(minY, Math.round((vh - estH) / 2));
+    return {
+      width,
+      x: Math.max(6, Math.round((vw - width) / 2)),
+      y: Math.min(centeredY, Math.max(minY, vh - 120))
+    };
+  }
 
   if (id === 'dialogue' || id === 'quest_complete') {
     return {

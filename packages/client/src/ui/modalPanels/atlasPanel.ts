@@ -1929,6 +1929,8 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       modalUiState.worldMapSubAreaHighlight = null;
     }
     modalUiState.worldMapZoom = 1;
+    modalUiState.worldMapFocusX = 0.5;
+    modalUiState.worldMapFocusY = 0.5;
     modalUiState.worldMapScrollLeft = 0;
     modalUiState.worldMapScrollTop = 0;
     renderWorldMap(container, ctx);
@@ -2213,10 +2215,10 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   }
 
   // ── Layer Canvas Content ──
-  const activeZoom = Math.max(1, Math.min(2.2, modalUiState.worldMapZoom || 1));
-  const isZoomed = activeZoom > 1.05;
-  const canvasStyle = isZoomed ? ` style="width:${Math.round(activeZoom * 100)}%;"` : '';
+  const activeZoom = Math.max(1, Math.min(2.5, modalUiState.worldMapZoom || 1));
+  const isZoomed = activeZoom > 1.03;
   let canvasInnerHtml = '';
+  let stageZonePlaqueHtml = '';
   let layerAriaLabel = 'Realm of Lutik World Map';
   let zoneCanvasLayout: ReturnType<typeof computeParchmentZoneLayout> | null = null;
   let zoneBlueprintToDraw: (typeof OVERWORLD_BLUEPRINTS)[string] | null = null;
@@ -2509,13 +2511,13 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
            </button>
          </div>`;
 
+    stageZonePlaqueHtml = zonePlaqueHtml;
     canvasInnerHtml = `
       <canvas class="worldmap-zone-canvas" id="wm-zone-canvas" width="1312" height="720"></canvas>
       ${portalPinsHtml}
       ${partyPinsHtml.join('')}
       ${friendPinsHtml.join('')}
       ${youPinHtml}
-      ${zonePlaqueHtml}
     `;
   }
 
@@ -2531,25 +2533,50 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     </nav>
   `;
 
-  // Context-aware compact footer legend
-  const legendHtml =
+  // ── On-Map Antique Parchment Cartographer's Key (styled into the world map art!) ──
+  const keyCollapsed =
+    modalUiState.worldMapLegendCollapsed !== null ? modalUiState.worldMapLegendCollapsed : compactPhone;
+  const keyItemsHtml =
     activeLayer === 'zone'
       ? `
-        <span class="worldmap-legend-item"><span class="wm-dot-swatch is-you"></span> You</span>
-        <span class="worldmap-legend-item"><span class="wm-dot-swatch is-friend"></span> Friend</span>
-        <span class="worldmap-legend-item"><span class="wm-dot-swatch is-party"></span> Party</span>
-        <span class="worldmap-legend-item"><span class="wm-dot-swatch is-npc"></span> NPC</span>
-        <span class="worldmap-legend-item"><span class="wm-dot-swatch is-fish"></span> Fish</span>
-        <span class="worldmap-legend-item"><span class="wm-dot-swatch is-node"></span> Skill</span>
+        <span class="wm-key-item"><span class="wm-dot-swatch is-you"></span>You</span>
+        <span class="wm-key-item"><span class="wm-dot-swatch is-friend"></span>Friend</span>
+        <span class="wm-key-item"><span class="wm-dot-swatch is-party"></span>Party</span>
+        <span class="wm-key-item"><span class="wm-dot-swatch is-npc"></span>NPC</span>
+        <span class="wm-key-item"><span class="wm-dot-swatch is-fish"></span>Fish</span>
+        <span class="wm-key-item"><span class="wm-dot-swatch is-node"></span>Skill</span>
       `
       : `
-        <span class="worldmap-legend-item"><span class="wm-badge wm-badge-main">★</span> Story</span>
-        <span class="worldmap-legend-item"><span class="wm-badge wm-badge-turnin">?</span> Turn-In</span>
-        <span class="worldmap-legend-item"><span class="wm-badge wm-badge-quest">!</span> Quest</span>
-        <span class="worldmap-legend-item"><span class="wm-badge wm-badge-friend">F</span> Friend</span>
-        <span class="worldmap-legend-item"><span class="wm-badge wm-badge-waypoint">✦</span> Waypoint</span>
-        <span class="worldmap-legend-item"><span class="wm-badge wm-badge-you">YOU</span> Here</span>
+        <span class="wm-key-item"><span class="wm-badge wm-badge-main">★</span>Story</span>
+        <span class="wm-key-item"><span class="wm-badge wm-badge-turnin">?</span>Turn-In</span>
+        <span class="wm-key-item"><span class="wm-badge wm-badge-quest">!</span>Quest</span>
+        <span class="wm-key-item"><span class="wm-badge wm-badge-friend">F</span>Friend</span>
+        <span class="wm-key-item"><span class="wm-badge wm-badge-waypoint">✦</span>Waypoint</span>
+        <span class="wm-key-item"><span class="wm-badge wm-badge-you">YOU</span>Here</span>
       `;
+  const onMapKeyHtml = `
+    <aside class="wm-parchment-key wm-key-${activeLayer}${keyCollapsed ? ' is-collapsed' : ''}" aria-label="Map Legend">
+      <button
+        type="button"
+        class="wm-key-toggle"
+        id="btn-wm-key-toggle"
+        aria-expanded="${keyCollapsed ? 'false' : 'true'}"
+        title="${keyCollapsed ? 'Show Map Key' : 'Hide Map Key'}"
+      >
+        <span class="wm-key-title">${keyCollapsed ? 'Key' : 'Map Key'}</span>
+        <span class="wm-key-caret" aria-hidden="true">${keyCollapsed ? '▾' : '✕'}</span>
+      </button>
+      ${
+        keyCollapsed
+          ? ''
+          : `<div class="wm-key-grid">${keyItemsHtml}</div>${
+              activeLayer !== 'zone'
+                ? `<div class="wm-key-footer">Waystones ${discovered.size}/${WORLD_MAP_ZONES.length}</div>`
+                : ''
+            }`
+      }
+    </aside>
+  `;
 
   container.innerHTML = `
     <div class="worldmap-top-bar">
@@ -2558,7 +2585,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       </div>
       <div class="worldmap-top-right">
         <button type="button" class="btn-secondary btn-xs wm-find-btn${modalUiState.worldMapSearchOpen ? ' is-active' : ''}" id="btn-wm-find" title="Find online friends, zones, or landmarks">
-          ${compactPhone ? 'Find' : 'Find'}
+          Find
         </button>
         <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
           ${player.zoneId === 'valenhold' ? (compactPhone ? 'Town ✓' : 'In Valenhold ✓') : homeCdSec > 0 ? `Home (${homeCdSec}s)` : compactPhone ? 'Home' : `${pixelIconHtml('sparkle', 'px-icon-xs')} Home`}
@@ -2574,9 +2601,9 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
             : ''
         }
         <div class="worldmap-zoom-bar" role="group" aria-label="World Map Zoom">
-          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${Math.abs(activeZoom - 1) < 0.05 ? ' is-active' : ''}" data-wm-zoom="1" title="Fit view">Fit</button>
-          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${Math.abs(activeZoom - 1.5) < 0.05 ? ' is-active' : ''}" data-wm-zoom="1.5" title="Zoom 1.5x">1.5×</button>
-          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${Math.abs(activeZoom - 2) < 0.05 ? ' is-active' : ''}" data-wm-zoom="2" title="Zoom 2x">2×</button>
+          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${activeZoom < 1.15 ? ' is-active' : ''}" data-wm-zoom="1" title="Fit entire map">Fit</button>
+          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${activeZoom >= 1.15 && activeZoom < 1.75 ? ' is-active' : ''}" data-wm-zoom="1.5" title="Zoom 1.5x">1.5×</button>
+          <button type="button" class="btn-secondary btn-xs wm-zoom-btn${activeZoom >= 1.75 ? ' is-active' : ''}" data-wm-zoom="2" title="Zoom 2x">2×</button>
         </div>
       </div>
     </div>
@@ -2584,19 +2611,12 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     ${locatedBannerHtml}
     ${searchPopoverHtml}
 
-    <div class="worldmap-scroll-wrap" id="wm-scroll-wrap">
-      <div class="worldmap-canvas wm-layer-${activeLayer}${isZoomed ? ' is-zoomed' : ''}" id="wm-canvas"${canvasStyle} role="region" aria-label="${esc(layerAriaLabel)}">
+    <div class="worldmap-viewport-stage${isZoomed ? ' is-zoomed' : ''}" id="wm-scroll-wrap">
+      <div class="worldmap-canvas wm-layer-${activeLayer}${isZoomed ? ' is-zoomed' : ''}" id="wm-canvas" role="region" aria-label="${esc(layerAriaLabel)}">
         ${canvasInnerHtml}
       </div>
-    </div>
-
-    <div class="worldmap-legend" aria-label="Map Legend">
-      ${legendHtml}
-      ${
-        !compactPhone
-          ? `<span class="worldmap-waystone-count" style="margin-left:auto;">Waystones ${discovered.size}/${WORLD_MAP_ZONES.length}</span>`
-          : ''
-      }
+      ${onMapKeyHtml}
+      ${stageZonePlaqueHtml}
     </div>
   `;
 
@@ -2642,66 +2662,133 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     }
   }
 
-  const scrollWrap = container.querySelector<HTMLElement>('#wm-scroll-wrap');
+  // ── Silky-Smooth 60fps GPU 2D Map Camera (translate3d + scale, drag + momentum, wheel & touch pinch) ──
+  const stageEl = container.querySelector<HTMLElement>('#wm-scroll-wrap');
   const mapCanvas = container.querySelector<HTMLElement>('#wm-canvas');
-  if (scrollWrap && isZoomed) {
-    scrollWrap.scrollLeft = modalUiState.worldMapScrollLeft;
-    scrollWrap.scrollTop = modalUiState.worldMapScrollTop;
-  }
-  scrollWrap?.addEventListener(
-    'scroll',
-    () => {
-      modalUiState.worldMapScrollLeft = scrollWrap.scrollLeft;
-      modalUiState.worldMapScrollTop = scrollWrap.scrollTop;
-    },
-    { passive: true }
-  );
+  let camScale = activeZoom;
+  let camFx = Number.isFinite(modalUiState.worldMapFocusX) ? modalUiState.worldMapFocusX : 0.5;
+  let camFy = Number.isFinite(modalUiState.worldMapFocusY) ? modalUiState.worldMapFocusY : 0.5;
+  let momentumRaf = 0;
 
-  const applyZoom = (scale: number) => {
-    if (!mapCanvas || !scrollWrap) return;
-    dismissEquipTooltip('world_map');
-    const clamped = Math.max(1, Math.min(2.2, scale));
-    modalUiState.worldMapZoom = clamped;
-    mapCanvas.classList.toggle('is-zoomed', clamped > 1.05);
-    mapCanvas.style.width = clamped > 1.05 ? `${Math.round(clamped * 100)}%` : '';
-    container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((b) => {
-      b.classList.toggle('is-active', Math.abs(Number(b.dataset.wmZoom) - clamped) < 0.05);
-    });
-    if (clamped > 1.05) {
-      let focusPctX = 50;
-      let focusPctY = 50;
-      if (activeLayer === 'continent') {
-        focusPctX = currentRegion.continentX;
-        focusPctY = currentRegion.continentY;
-      } else if (activeLayer === 'region') {
-        const curZone = activeRegion.zoneIds.includes(effectiveMapZoneId)
-          ? WORLD_MAP_ZONE_MAP[effectiveMapZoneId]
-          : WORLD_MAP_ZONE_MAP[activeZoneId];
-        if (curZone) {
-          focusPctX = curZone.regionX;
-          focusPctY = curZone.regionY;
-        }
-      } else if (activeLayer === 'zone' && zoneCanvasLayout && effectiveMapZoneId === activeZoneId) {
-        const selfPos = isValenholdInterior ? resolveValenholdDoorCoords(player.zoneId) : { x: player.x, y: player.y };
-        const pct = zoneTileToCanvasPct(zoneCanvasLayout, selfPos.x, selfPos.y);
-        focusPctX = pct.leftPct;
-        focusPctY = pct.topPct;
-      }
-      requestAnimationFrame(() => {
-        const targetX = Math.max(0, (focusPctX / 100) * mapCanvas.scrollWidth - scrollWrap.clientWidth / 2);
-        const targetY = Math.max(0, (focusPctY / 100) * mapCanvas.scrollHeight - scrollWrap.clientHeight / 2);
-        scrollWrap.scrollLeft = targetX;
-        scrollWrap.scrollTop = targetY;
-        modalUiState.worldMapScrollLeft = targetX;
-        modalUiState.worldMapScrollTop = targetY;
-      });
-    } else {
-      scrollWrap.scrollLeft = 0;
-      scrollWrap.scrollTop = 0;
-      modalUiState.worldMapScrollLeft = 0;
-      modalUiState.worldMapScrollTop = 0;
+  const stopMomentum = () => {
+    if (momentumRaf) {
+      cancelAnimationFrame(momentumRaf);
+      momentumRaf = 0;
     }
   };
+
+  const clampCamera = (scale: number, fx: number, fy: number): { scale: number; fx: number; fy: number } => {
+    const s = Math.max(1, Math.min(2.5, scale));
+    if (s <= 1.005) {
+      return { scale: 1, fx: 0.5, fy: 0.5 };
+    }
+    const halfSpan = 0.5 / s;
+    return {
+      scale: s,
+      fx: Math.max(halfSpan, Math.min(1 - halfSpan, fx)),
+      fy: Math.max(halfSpan, Math.min(1 - halfSpan, fy))
+    };
+  };
+
+  const syncZoomButtons = (scale: number) => {
+    container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((b) => {
+      const target = Number(b.dataset.wmZoom);
+      const isActive =
+        target === 1 ? scale < 1.15 : target === 1.5 ? scale >= 1.15 && scale < 1.75 : scale >= 1.75;
+      b.classList.toggle('is-active', isActive);
+    });
+  };
+
+  const applyCamera = (animate: boolean) => {
+    if (!mapCanvas || !stageEl) return;
+    const clamped = clampCamera(camScale, camFx, camFy);
+    camScale = clamped.scale;
+    camFx = clamped.fx;
+    camFy = clamped.fy;
+    modalUiState.worldMapZoom = camScale;
+    modalUiState.worldMapFocusX = camFx;
+    modalUiState.worldMapFocusY = camFy;
+
+    const w = stageEl.clientWidth || 1;
+    const h = stageEl.clientHeight || 1;
+    const tx = camScale <= 1.005 ? 0 : w * (0.5 - camFx * camScale);
+    const ty = camScale <= 1.005 ? 0 : h * (0.5 - camFy * camScale);
+    const zoomedNow = camScale > 1.03;
+    stageEl.classList.toggle('is-zoomed', zoomedNow);
+    mapCanvas.classList.toggle('is-zoomed', zoomedNow);
+    mapCanvas.classList.toggle('is-camera-easing', animate);
+    mapCanvas.style.transform =
+      camScale <= 1.005
+        ? 'translate3d(0px, 0px, 0) scale(1)'
+        : `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${camScale.toFixed(4)})`;
+    syncZoomButtons(camScale);
+  };
+
+  const getDefaultFocusPoint = (): { fx: number; fy: number } => {
+    if (activeLayer === 'continent') {
+      return { fx: currentRegion.continentX / 100, fy: currentRegion.continentY / 100 };
+    }
+    if (activeLayer === 'region') {
+      const curZone = activeRegion.zoneIds.includes(effectiveMapZoneId)
+        ? WORLD_MAP_ZONE_MAP[effectiveMapZoneId]
+        : WORLD_MAP_ZONE_MAP[activeZoneId];
+      if (curZone) {
+        return { fx: curZone.regionX / 100, fy: curZone.regionY / 100 };
+      }
+    } else if (activeLayer === 'zone' && zoneCanvasLayout && effectiveMapZoneId === activeZoneId) {
+      const selfPos = isValenholdInterior ? resolveValenholdDoorCoords(player.zoneId) : { x: player.x, y: player.y };
+      const pct = zoneTileToCanvasPct(zoneCanvasLayout, selfPos.x, selfPos.y);
+      return { fx: pct.leftPct / 100, fy: pct.topPct / 100 };
+    }
+    return { fx: 0.5, fy: 0.5 };
+  };
+
+  const zoomAtStagePoint = (nextScale: number, vx: number, vy: number, animate: boolean) => {
+    if (!stageEl) return;
+    stopMomentum();
+    dismissEquipTooltip('world_map');
+    const w = Math.max(1, stageEl.clientWidth);
+    const h = Math.max(1, stageEl.clientHeight);
+    const curTx = camScale <= 1.005 ? 0 : w * (0.5 - camFx * camScale);
+    const curTy = camScale <= 1.005 ? 0 : h * (0.5 - camFy * camScale);
+    const mx = (vx - curTx) / (w * camScale);
+    const my = (vy - curTy) / (h * camScale);
+    const clampedScale = Math.max(1, Math.min(2.5, nextScale));
+    if (clampedScale <= 1.01) {
+      camScale = 1;
+      camFx = 0.5;
+      camFy = 0.5;
+    } else {
+      const nextTx = vx - mx * w * clampedScale;
+      const nextTy = vy - my * h * clampedScale;
+      camScale = clampedScale;
+      camFx = (0.5 - nextTx / w) / clampedScale;
+      camFy = (0.5 - nextTy / h) / clampedScale;
+    }
+    applyCamera(animate);
+  };
+
+  const applyZoomPreset = (scale: number) => {
+    stopMomentum();
+    dismissEquipTooltip('world_map');
+    const targetScale = Math.max(1, Math.min(2.5, scale));
+    if (targetScale <= 1.02) {
+      camScale = 1;
+      camFx = 0.5;
+      camFy = 0.5;
+    } else {
+      if (camScale <= 1.03) {
+        const focus = getDefaultFocusPoint();
+        camFx = focus.fx;
+        camFy = focus.fy;
+      }
+      camScale = targetScale;
+    }
+    applyCamera(true);
+  };
+
+  // Apply initial camera transform on next frame so stageEl has measured layout width/height
+  requestAnimationFrame(() => applyCamera(false));
 
   const updateTrailHighlights = (focusId: string | null): void => {
     container.querySelectorAll<SVGGElement>('.wm-trail-edge').forEach((edge) => {
@@ -2711,48 +2798,233 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     });
   };
 
-  // Smooth desktop/trackpad click-and-drag panning when zoomed in (touch uses native scroll)
+  // Unified pointer pan (mouse + single-finger touch) + 2-finger touch pinch-to-zoom + mouse wheel zoom
   let dragPanMoved = false;
-  if (mapCanvas && scrollWrap) {
-    let dragging = false;
+  if (mapCanvas && stageEl) {
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let draggingPointerId: number | null = null;
+    let pointerCaptured = false;
     let startX = 0;
     let startY = 0;
-    let startScrollLeft = 0;
-    let startScrollTop = 0;
-    mapCanvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0 || (modalUiState.worldMapZoom || 1) <= 1.05) return;
-      dragging = true;
-      dragPanMoved = false;
-      startX = e.clientX;
-      startY = e.clientY;
-      startScrollLeft = scrollWrap.scrollLeft;
-      startScrollTop = scrollWrap.scrollTop;
-      mapCanvas.classList.add('is-dragging-pan');
-    });
-    const endDrag = () => {
-      if (!dragging) return;
-      dragging = false;
-      mapCanvas.classList.remove('is-dragging-pan');
+    let startFx = camFx;
+    let startFy = camFy;
+    let lastX = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velX = 0;
+    let velY = 0;
+
+    // Two-finger pinch state
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+    let pinchMapX = 0.5;
+    let pinchMapY = 0.5;
+
+    const beginPinchIfTwoPointers = () => {
+      if (activePointers.size !== 2) return;
+      stopMomentum();
+      const pts = Array.from(activePointers.values());
+      const rect = stageEl.getBoundingClientRect();
+      const midX = (pts[0]!.x + pts[1]!.x) / 2 - rect.left;
+      const midY = (pts[0]!.y + pts[1]!.y) / 2 - rect.top;
+      pinchStartDist = Math.max(12, Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y));
+      pinchStartScale = camScale;
+      const w = Math.max(1, stageEl.clientWidth);
+      const h = Math.max(1, stageEl.clientHeight);
+      const curTx = camScale <= 1.005 ? 0 : w * (0.5 - camFx * camScale);
+      const curTy = camScale <= 1.005 ? 0 : h * (0.5 - camFy * camScale);
+      pinchMapX = (midX - curTx) / (w * camScale);
+      pinchMapY = (midY - curTy) / (h * camScale);
+      draggingPointerId = null;
+      dragPanMoved = true;
+      dismissEquipTooltip('world_map');
     };
-    mapCanvas.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
+
+    stageEl.addEventListener('pointerdown', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.wm-parchment-key, .wm-zone-plaque')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      stopMomentum();
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        beginPinchIfTwoPointers();
+        return;
+      }
+
+      if (activePointers.size === 1) {
+        dragPanMoved = false;
+        pointerCaptured = false;
+        if (camScale > 1.03) {
+          draggingPointerId = e.pointerId;
+          startX = e.clientX;
+          startY = e.clientY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          lastTime = performance.now();
+          velX = 0;
+          velY = 0;
+          startFx = camFx;
+          startFy = camFy;
+        }
+      }
+    });
+
+    stageEl.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // Two-finger pinch zoom & simultaneous pan around midpoint
+      if (activePointers.size === 2 && pinchStartDist > 0) {
+        const pts = Array.from(activePointers.values());
+        const rect = stageEl.getBoundingClientRect();
+        const dist = Math.max(12, Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y));
+        const midX = (pts[0]!.x + pts[1]!.x) / 2 - rect.left;
+        const midY = (pts[0]!.y + pts[1]!.y) / 2 - rect.top;
+        const nextScale = Math.max(1, Math.min(2.5, pinchStartScale * (dist / pinchStartDist)));
+        const w = Math.max(1, stageEl.clientWidth);
+        const h = Math.max(1, stageEl.clientHeight);
+        if (nextScale <= 1.01) {
+          camScale = 1;
+          camFx = 0.5;
+          camFy = 0.5;
+        } else {
+          const nextTx = midX - pinchMapX * w * nextScale;
+          const nextTy = midY - pinchMapY * h * nextScale;
+          camScale = nextScale;
+          camFx = (0.5 - nextTx / w) / nextScale;
+          camFy = (0.5 - nextTy / h) / nextScale;
+        }
+        applyCamera(false);
+        return;
+      }
+
+      // Single-pointer pan when zoomed in
+      if (draggingPointerId !== e.pointerId || camScale <= 1.03) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (Math.hypot(dx, dy) > 4) dragPanMoved = true;
+      if (!dragPanMoved && Math.hypot(dx, dy) > 6) {
+        dragPanMoved = true;
+        dismissEquipTooltip('world_map');
+        mapCanvas.classList.add('is-dragging-pan');
+        if (!pointerCaptured) {
+          try {
+            stageEl.setPointerCapture(e.pointerId);
+            pointerCaptured = true;
+          } catch {
+            // Ignore capture errors on synthetic events
+          }
+        }
+      }
       if (!dragPanMoved) return;
-      scrollWrap.scrollLeft = Math.max(0, startScrollLeft - dx);
-      scrollWrap.scrollTop = Math.max(0, startScrollTop - dy);
-      modalUiState.worldMapScrollLeft = scrollWrap.scrollLeft;
-      modalUiState.worldMapScrollTop = scrollWrap.scrollTop;
+
+      const now = performance.now();
+      const dt = Math.max(1, now - lastTime);
+      velX = (e.clientX - lastX) / dt;
+      velY = (e.clientY - lastY) / dt;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastTime = now;
+
+      const w = Math.max(1, stageEl.clientWidth);
+      const h = Math.max(1, stageEl.clientHeight);
+      camFx = startFx - dx / (w * camScale);
+      camFy = startFy - dy / (h * camScale);
+      applyCamera(false);
     });
-    mapCanvas.addEventListener('pointerup', endDrag);
-    mapCanvas.addEventListener('pointercancel', endDrag);
-    mapCanvas.addEventListener('pointerleave', endDrag);
+
+    const handlePointerEnd = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        pinchStartDist = 0;
+      }
+      if (draggingPointerId === e.pointerId) {
+        const shouldGlide = dragPanMoved && camScale > 1.03 && Math.hypot(velX, velY) > 0.14;
+        draggingPointerId = null;
+        mapCanvas.classList.remove('is-dragging-pan');
+        if (pointerCaptured) {
+          try {
+            stageEl.releasePointerCapture(e.pointerId);
+          } catch {
+            // Ignore
+          }
+          pointerCaptured = false;
+        }
+        if (shouldGlide) {
+          let vx = Math.max(-1.8, Math.min(1.8, velX));
+          let vy = Math.max(-1.8, Math.min(1.8, velY));
+          let prevT = performance.now();
+          const stepGlide = (t: number) => {
+            if (!stageEl.isConnected) return;
+            const dt = Math.min(32, Math.max(1, t - prevT));
+            prevT = t;
+            const decay = Math.pow(0.88, dt / 16);
+            vx *= decay;
+            vy *= decay;
+            if (Math.hypot(vx, vy) < 0.025) {
+              momentumRaf = 0;
+              return;
+            }
+            const w = Math.max(1, stageEl.clientWidth);
+            const h = Math.max(1, stageEl.clientHeight);
+            camFx -= (vx * dt) / (w * camScale);
+            camFy -= (vy * dt) / (h * camScale);
+            applyCamera(false);
+            momentumRaf = requestAnimationFrame(stepGlide);
+          };
+          momentumRaf = requestAnimationFrame(stepGlide);
+        }
+      }
+    };
+
+    stageEl.addEventListener('pointerup', handlePointerEnd);
+    stageEl.addEventListener('pointercancel', handlePointerEnd);
+
+    // Smooth mouse wheel & trackpad pinch-to-zoom anchored directly under the cursor
+    stageEl.addEventListener(
+      'wheel',
+      (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('.wm-parchment-key, .wm-zone-plaque')) return;
+        e.preventDefault();
+        const rect = stageEl.getBoundingClientRect();
+        const vx = e.clientX - rect.left;
+        const vy = e.clientY - rect.top;
+        const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.0085 : 0.0022));
+        zoomAtStagePoint(camScale * factor, vx, vy, false);
+      },
+      { passive: false }
+    );
+
+    // Double-click empty parchment to smoothly zoom in/out toward that point
+    stageEl.addEventListener('dblclick', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.worldmap-node, .worldmap-border-exit, .wm-zone-portal-btn, .wm-parchment-key, .wm-zone-plaque')) {
+        return;
+      }
+      const rect = stageEl.getBoundingClientRect();
+      const vx = e.clientX - rect.left;
+      const vy = e.clientY - rect.top;
+      if (camScale > 1.15) {
+        applyZoomPreset(1);
+      } else {
+        zoomAtStagePoint(1.75, vx, vy, true);
+      }
+    });
   }
+
+  // On-map antique parchment Cartographer's Key collapse/expand toggle
+  container.querySelector<HTMLButtonElement>('#btn-wm-key-toggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    modalUiState.worldMapLegendCollapsed = !keyCollapsed;
+    renderWorldMap(container, ctx);
+  });
 
   // Breadcrumb navigation
   container.querySelectorAll<HTMLButtonElement>('[data-wm-crumb]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      stopMomentum();
       const targetLayer = btn.dataset.wmCrumb as 'continent' | 'region' | 'zone';
       if (targetLayer === activeLayer) return;
       if (targetLayer === 'continent') {
@@ -2767,7 +3039,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
 
   // Zoom controls
   container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((btn) => {
-    btn.addEventListener('click', () => applyZoom(Number(btn.dataset.wmZoom) || 1));
+    btn.addEventListener('click', () => applyZoomPreset(Number(btn.dataset.wmZoom) || 1));
   });
 
   // Finder toggle & search results

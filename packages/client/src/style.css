@@ -11245,28 +11245,65 @@ button {
   background: rgba(94, 68, 22, 0.88) !important;
 }
 
-.worldmap-canvas {
+/* Grand Showcase Folio Window for the Realm Atlas */
+.rpg-window-world_map {
+  max-height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
+}
+
+.rpg-window-world_map .rpg-window-scroll {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.rpg-window-world_map .rpg-window-body {
+  padding: 6px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.is-phone-compact .rpg-window-world_map {
+  max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+}
+
+.is-phone-compact .rpg-window-world_map .rpg-window-header {
+  padding: 4px 7px;
+}
+
+.is-phone-compact .rpg-window-world_map .rpg-window-body {
+  padding: 4px 6px 6px;
+  gap: 4px;
+}
+
+.worldmap-viewport-stage {
   position: relative;
   width: 100%;
   aspect-ratio: 1312 / 720;
   margin: 0 auto;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   border-radius: 5px;
+  background: #22180e;
+  border: 1.5px solid rgba(206, 166, 92, 0.82);
+  box-shadow:
+    0 3px 16px rgba(0, 0, 0, 0.56),
+    0 0 0 1px rgba(42, 26, 12, 0.92);
+}
+
+.worldmap-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  will-change: transform;
   overflow: hidden;
   background: #22180e;
-  border: 1.5px solid rgba(196, 157, 86, 0.72);
-  box-shadow:
-    0 2px 12px rgba(0, 0, 0, 0.52),
-    0 0 0 1px rgba(42, 26, 12, 0.9);
-  transition: width 0.16s ease;
 }
 
-.is-phone-compact .worldmap-canvas:not(.is-zoomed) {
-  max-width: 400px;
-}
-
-.worldmap-canvas.is-zoomed {
-  max-width: none;
-  margin: 0;
+.worldmap-canvas.is-camera-easing {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .worldmap-parchment-img {
@@ -11625,24 +11662,192 @@ button {
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.75);
 }
 
-.worldmap-legend {
+/* On-Map Antique Parchment Cartographer's Key (blends seamlessly into the painted parchment map art) */
+.wm-parchment-key {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 12;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 5px 10px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  background: rgba(24, 17, 11, 0.88);
-  border: 1px solid rgba(184, 140, 62, 0.36);
-  font-size: 0.6rem;
-  color: var(--ink-muted);
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px 5px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(244, 232, 200, 0.93) 0%, rgba(226, 207, 166, 0.92) 100%);
+  border: 1.5px solid rgba(76, 46, 18, 0.84);
+  box-shadow:
+    inset 0 0 0 2px rgba(252, 243, 220, 0.52),
+    inset 0 0 0 3px rgba(96, 60, 26, 0.34),
+    0 3px 10px rgba(26, 14, 5, 0.44);
+  color: #2a1608;
+  font-family: Georgia, 'Times New Roman', serif;
+  pointer-events: auto;
+  max-width: 176px;
 }
 
-.worldmap-legend-item {
+.wm-parchment-key.is-collapsed {
+  padding: 2px 7px;
+  gap: 0;
+  max-width: none;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(245, 234, 204, 0.92) 0%, rgba(226, 206, 164, 0.9) 100%);
+}
+
+.rpg-window-world_map .wm-key-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0 0 2px;
+  margin: 0;
+  min-height: 0;
+  border: none;
+  border-bottom: 1px solid rgba(92, 58, 25, 0.34);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #3a200a;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.rpg-window-world_map .wm-parchment-key.is-collapsed .wm-key-toggle {
+  padding: 1px 0;
+  border-bottom: none;
+  gap: 4px;
+  font-size: 0.55rem;
+}
+
+.rpg-window-world_map .wm-key-toggle:hover {
+  color: #6b3410;
+  background: transparent;
+}
+
+.wm-key-caret {
+  font-size: 0.54rem;
+  opacity: 0.72;
+  line-height: 1;
+}
+
+.wm-key-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, auto));
+  gap: 3px 9px;
+  align-items: center;
+}
+
+.wm-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #2f1a0a;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.wm-key-item .wm-badge {
+  font-size: 0.45rem;
+  min-height: 11px;
+  padding: 0 3px;
+}
+
+.wm-key-footer {
+  margin-top: 1px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(92, 58, 25, 0.3);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 0.54rem;
+  font-weight: 700;
+  color: #5c3a1a;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+/* Layer 3 Live Zone Map: ultra-slim single-row parchment ribbon nestled in top parchment border margin */
+.wm-parchment-key.wm-key-zone:not(.is-collapsed) {
+  top: 6px;
+  right: 10px;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  padding: 2.5px 8px;
+  max-width: none;
+}
+
+.wm-parchment-key.wm-key-zone:not(.is-collapsed) .wm-key-toggle {
+  width: auto;
+  padding: 0 6px 0 0;
+  border-bottom: none;
+  border-right: 1px solid rgba(92, 58, 25, 0.34);
+  gap: 5px;
+}
+
+.wm-parchment-key.wm-key-zone:not(.is-collapsed) .wm-key-grid {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 7px;
+}
+
+.is-phone-compact .wm-parchment-key {
+  top: 5px;
+  right: 6px;
+  padding: 2px 6px;
+}
+
+.is-phone-compact .wm-parchment-key:not(.is-collapsed) {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  max-width: none;
+  padding: 2px 6px;
+}
+
+.is-phone-compact .wm-parchment-key:not(.is-collapsed) .wm-key-toggle {
+  width: auto;
+  padding: 0 5px 0 0;
+  border-bottom: none;
+  border-right: 1px solid rgba(92, 58, 25, 0.34);
   gap: 3px;
+  font-size: 0.48rem;
+}
+
+.is-phone-compact .wm-parchment-key:not(.is-collapsed) .wm-key-grid {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.is-phone-compact .wm-parchment-key:not(.is-collapsed) .wm-key-footer {
+  margin-top: 0;
+  padding-top: 0;
+  padding-left: 5px;
+  border-top: none;
+  border-left: 1px solid rgba(92, 58, 25, 0.3);
+  font-size: 0.46rem;
+  white-space: nowrap;
+}
+
+.is-phone-compact .wm-parchment-key.is-collapsed {
+  padding: 2px 6px;
+}
+
+.is-phone-compact .wm-key-item {
+  font-size: 0.48rem;
+  gap: 2.5px;
+}
+
+.is-phone-compact .wm-key-item .wm-badge {
+  font-size: 0.42rem;
+  min-height: 10px;
+  padding: 0 2.5px;
 }
 
 .is-phone-compact .worldmap-pin-medallion {
@@ -20141,20 +20346,7 @@ button {
   animation: interruptReadyPulse 0.72s ease-in-out infinite;
 }
 
-/* World Map Waypoint Badge & Zoom/Pan Scrollable Map Wrapper */
-.worldmap-scroll-wrap {
-  width: 100%;
-  max-height: 440px;
-  overflow: auto;
-  -webkit-overflow-scrolling: touch;
-  border-radius: 6px;
-  background: rgba(15, 10, 6, 0.72);
-}
-
-.is-phone-compact .worldmap-scroll-wrap {
-  max-height: 222px;
-}
-
+/* World Map Waypoint Badge */
 .wm-badge-waypoint {
   background: #0284c7;
   color: #e0f2fe;
@@ -20170,12 +20362,6 @@ button {
 .wm-wp-clear-btn {
   border-color: rgba(56, 189, 248, 0.65) !important;
   color: #7dd3fc !important;
-}
-
-@media (max-width: 600px) {
-  .worldmap-scroll-wrap .worldmap-canvas.is-zoomed {
-    min-width: 560px;
-  }
 }
 
 /* Mobile Touch Target Ergonomics (>= 42-44px hit areas on primary touch controls; buff badges stay compact 26px) */
@@ -21022,6 +21208,24 @@ button.clog-tile.is-selected {
 #game-screen.is-phone-landscape .rpg-window-body {
   padding: 6px 8px 10px;
   gap: 6px;
+}
+
+#game-screen.is-tablet-touch .rpg-window.rpg-window-world_map {
+  max-height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
+}
+
+#game-screen.is-phone-landscape .rpg-window.rpg-window-world_map {
+  max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+}
+
+#game-screen.is-phone-landscape .rpg-window.rpg-window-world_map .rpg-window-header {
+  min-height: 28px;
+  padding: 3px 7px;
+}
+
+#game-screen.is-phone-landscape .rpg-window.rpg-window-world_map .rpg-window-body {
+  padding: 4px 6px 6px;
+  gap: 4px;
 }
 
 /* Compact Left-Anchored 6-Col Quick Menu Dock (sits cleanly beside opened compact windows!) */
