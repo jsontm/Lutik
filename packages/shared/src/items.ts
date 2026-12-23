@@ -1368,6 +1368,88 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 110
   },
 
+  // Starfall Archipelago Starter Gear & Loaned Island Practice Tools
+  starfall_novice_cape: {
+    id: 'starfall_novice_cape',
+    name: 'Starfall Novice Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 2, maxHp: 12 },
+    icon: 'cape',
+    description: 'Warm sea-blue woven cape gifted by Elder Lyra on Starfall Isle.',
+    sellValue: 18
+  },
+  starfall_training_gloves: {
+    id: 'starfall_training_gloves',
+    name: 'Starfall Training Gloves',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 1,
+    baseStats: { attack: 2, magic: 2, defense: 1 },
+    icon: 'gloves',
+    description: 'Padded sparring wraps awarded by Captain Garrick on Starfall Landing.',
+    sellValue: 20
+  },
+  starfall_bronze_ring: {
+    id: 'starfall_bronze_ring',
+    name: 'Starfall Forged Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 1,
+    baseStats: { defense: 2, maxHp: 14, critChance: 2 },
+    icon: 'ring',
+    defaultRarity: 'uncommon',
+    description: 'Humble copper-bronze band hammered in Starfall Grove with Apprentice Bramwell.',
+    sellValue: 28
+  },
+  starfall_practice_net: {
+    id: 'starfall_practice_net',
+    name: 'Starfall Practice Net',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fishing_pole',
+    description: 'Loaned practice net for Starfall Grove. Auto-uses straight from your Tool Belt! Returned to Harbormaster Voss before sailing.',
+    sellValue: 0,
+    toolKind: 'fishing_pole',
+    fishingToolStyle: 'net',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
+  starfall_practice_hatchet: {
+    id: 'starfall_practice_hatchet',
+    name: 'Starfall Practice Hatchet',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'axe',
+    description: 'Loaned practice hatchet for Starfall Grove. Auto-uses straight from your Tool Belt! Returned to Harbormaster Voss before sailing.',
+    sellValue: 0,
+    toolKind: 'axe',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
+  starfall_practice_pickaxe: {
+    id: 'starfall_practice_pickaxe',
+    name: 'Starfall Practice Pickaxe',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'pickaxe',
+    description: 'Loaned practice pickaxe for Starfall Grove. Auto-uses straight from your Tool Belt! Returned to Harbormaster Voss before sailing.',
+    sellValue: 0,
+    toolKind: 'pickaxe',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
+
   // Capes (rendered live behind your hero!)
   traveler_cloak: {
     id: 'traveler_cloak',

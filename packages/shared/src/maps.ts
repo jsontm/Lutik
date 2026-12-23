@@ -1,6 +1,14 @@
 import { WOODCUTTING_TREE_TIERS } from './skilling.js';
 import type { GuildHallUpgradeId, NpcState, ResourceNodeState, TileType, ZoneMapData } from './types.js';
-import { TUTORIAL_ISLAND_ZONE_ID, VALENHOLD_HARBOR_SPAWN } from './zoneMetadata.js';
+import {
+  isTutorialZoneId,
+  TUTORIAL_GROVE_ZONE_ID,
+  TUTORIAL_HARBOR_ZONE_ID,
+  TUTORIAL_ISLAND_ZONE_ID,
+  TUTORIAL_RUINS_ZONE_ID,
+  TUTORIAL_ZONE_IDS,
+  VALENHOLD_HARBOR_SPAWN
+} from './zoneMetadata.js';
 
 export {
   distanceToPortal,
@@ -13,9 +21,14 @@ export {
   isBoxWalkable,
   isPointInPortal,
   isTileWalkable,
+  isTutorialZoneId,
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
+  TUTORIAL_GROVE_ZONE_ID,
+  TUTORIAL_HARBOR_ZONE_ID,
   TUTORIAL_ISLAND_ZONE_ID,
+  TUTORIAL_RUINS_ZONE_ID,
+  TUTORIAL_ZONE_IDS,
   VALENHOLD_HARBOR_SPAWN,
   type PortalSignpostPos,
   type SignpostTheme,
@@ -4262,120 +4275,619 @@ function buildCalderaCore(): ZoneBlueprint {
 }
 
 function buildTutorialIsland(): ZoneBlueprint {
-  const w = 28;
-  const h = 18;
+  const w = 36;
+  const h = 24;
   const tiles = makeGrid(w, h, 'grass', 'water');
 
-  // Natural sandy coastal shoreline wrapping the whole island
-  paintRect(tiles, 1, 1, 20, 1, 'sand');
-  paintRect(tiles, 1, 16, 20, 16, 'sand');
-  paintRect(tiles, 1, 1, 1, 16, 'sand');
+  // Sunlit coastal island rim: ocean west/north/south, mossy cliff east with wide opening into Starfall Grove
+  paintRect(tiles, 1, 1, 34, 2, 'sand');
+  paintRect(tiles, 1, 21, 34, 22, 'sand');
+  paintRect(tiles, 1, 1, 5, 22, 'sand');
+  for (let y = 0; y < h; y++) tiles[y][w - 1] = 'wall';
+  for (let y = 10; y <= 13; y++) {
+    tiles[y][w - 1] = 'path';
+    tiles[y][w - 2] = 'path';
+  }
 
-  // Sunlit starter path from west landing glade to east harbor shore
-  paintRect(tiles, 2, 9, 20, 10, 'path');
+  // Sunlit main village road from Landing Cove east to Starfall Grove
+  paintRect(tiles, 4, 11, 35, 13, 'path');
 
-  // North-center cobbled Combat Training Yard
-  paintRect(tiles, 10, 4, 17, 7, 'stone');
-  paintRect(tiles, 12, 8, 14, 8, 'path');
+  // Village Welcome Plaza around Elder Lyra
+  paintRect(tiles, 9, 10, 14, 14, 'stone');
 
-  // South-center Skilling Glade & sparkling tidepool
-  paintRect(tiles, 9, 12, 15, 15, 'grass');
-  paintRect(tiles, 11, 11, 13, 12, 'path');
-  paintRect(tiles, 16, 13, 18, 15, 'water');
+  // North Cobblestone Sparring Yard & entry lane
+  paintRect(tiles, 16, 4, 29, 9, 'stone');
+  paintRect(tiles, 21, 9, 23, 11, 'path');
 
-  // Scenic coastal shore, open harbor bay, wooden pier & walkable moored sailboat deck!
-  paintRect(tiles, 20, 1, 20, 16, 'sand');
-  paintRect(tiles, 21, 0, 27, 17, 'water');
-  // Wooden Harbor Pier (x=21..23) + Moored Valenhold Sailboat boarding deck (x=24..25)
-  paintRect(tiles, 21, 9, 25, 10, 'bridge');
+  // South Tidepool Cove (gentle nooby beach combat ground with tidepool!)
+  paintRect(tiles, 14, 16, 31, 21, 'sand');
+  paintRect(tiles, 19, 14, 21, 16, 'path');
+  paintRect(tiles, 26, 18, 29, 20, 'water');
 
   return {
     map: {
       id: TUTORIAL_ISLAND_ZONE_ID,
-      name: 'Starfall Isle',
-      subtitle: 'Tutorial Island • Learn Controls, Combat, Abilities & Skills',
+      name: 'Starfall Landing',
+      subtitle: 'Starfall Isle (1/4) • Landing Cove, Village Square & Sparring Yard',
       width: w,
       height: h,
       isSafeZone: false,
       spawnX: 4,
-      spawnY: 9,
+      spawnY: 12,
       tiles,
       npcs: [
         {
           id: 'npc_tutorial_guide',
-          name: 'Guide Lyra',
-          role: 'explorer',
-          x: 6,
-          y: 7,
+          name: 'Elder Lyra',
+          role: 'healer',
+          x: 11,
+          y: 11,
           sprite: 'npc_pq',
           dialogue:
-            'Welcome to Starfall Isle! Practice moving, attacking, casting Beginner abilities, and trying Life Skills — then walk east onto the harbor sailboat to journey to Valenhold Haven (or skip anytime).'
+            'Welcome to Starfall Isle, young adventurer! Follow the island quests from village to harbor to master movement, combat, gathering, and crafting before sailing to Valenhold Haven.'
+        },
+        {
+          id: 'npc_tut_captain',
+          name: 'Captain Garrick',
+          role: 'job_instructor',
+          x: 18,
+          y: 8,
+          sprite: 'npc_instructor_knight',
+          dialogue:
+            'Stand tall, recruit! Grab your weapon, test your swing on the straw dummies, practice your Step dodge, and clear a few Tidepool Slimes and Sand Crabs down on the southern beach.'
         }
       ],
       resourceNodes: [
+        makeTreeNode('tut_landing_oak_1', 'oak_tree', 8, 4, 'Sunlit Oak (Lv.1)'),
+        makeTreeNode('tut_landing_oak_2', 'oak_tree', 12, 5, 'Sunlit Oak (Lv.1)'),
+        makeTreeNode('tut_landing_oak_3', 'oak_tree', 32, 6, 'Sunlit Oak (Lv.1)'),
+        makeTreeNode('tut_landing_oak_4', 'oak_tree', 32, 18, 'Sunlit Oak (Lv.1)')
+      ],
+      portals: [
         {
-          id: 'tutorial_herb_1',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herbs',
-          x: 10,
-          y: 14,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 6_000
+          id: 'portal_tut_landing_to_grove',
+          x: 34,
+          y: 12,
+          label: 'Starfall Grove (Skilling)',
+          targetZoneId: TUTORIAL_GROVE_ZONE_ID,
+          targetX: 2,
+          targetY: 12,
+          rect: { minX: 34.4, maxX: 36, minY: 10.1, maxY: 13.9 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'tutorial_dummy', x: 22, y: 5 },
+      { templateId: 'tutorial_dummy', x: 25, y: 5 },
+      { templateId: 'tutorial_dummy', x: 27, y: 7 },
+      { templateId: 'tutorial_slime', x: 17, y: 18 },
+      { templateId: 'tutorial_slime', x: 21, y: 19 },
+      { templateId: 'tutorial_slime', x: 24, y: 17 },
+      { templateId: 'tutorial_crab', x: 16, y: 20 },
+      { templateId: 'tutorial_crab', x: 23, y: 20 },
+      { templateId: 'tutorial_crab', x: 30, y: 17 }
+    ]
+  };
+}
+
+function buildTutorialGrove(): ZoneBlueprint {
+  const w = 36;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'grass', 'wall');
+
+  // Open west road (Starfall Landing) & east road (Starfall Ruin Glade)
+  for (let y = 10; y <= 13; y++) {
+    tiles[y][0] = 'path';
+    tiles[y][w - 1] = 'path';
+  }
+  paintRect(tiles, 0, 11, 35, 13, 'path');
+
+  // South-West Turquoise Fishing Pond, Pier & Brick Hearthside Kitchen
+  paintRect(tiles, 5, 16, 13, 21, 'water');
+  paintRect(tiles, 12, 17, 15, 19, 'bridge');
+  paintRect(tiles, 14, 13, 16, 17, 'path');
+  paintRect(tiles, 18, 16, 23, 20, 'stone');
+  paintRect(tiles, 16, 17, 18, 18, 'path');
+
+  // North-East Copper Bluff & Training Foundry Terrace
+  paintRect(tiles, 16, 3, 31, 8, 'stone');
+  paintRect(tiles, 19, 8, 21, 11, 'path');
+
+  return {
+    map: {
+      id: TUTORIAL_GROVE_ZONE_ID,
+      name: 'Starfall Grove',
+      subtitle: 'Starfall Isle (2/4) • Fishing Pond, Hearthside Kitchen & Copper Bluff',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      spawnX: 2,
+      spawnY: 12,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_tut_pip',
+          name: 'Pip the Camp Cook',
+          role: 'skilling_vendor',
+          x: 16,
+          y: 16,
+          sprite: 'npc_angler',
+          dialogue:
+            'Smell that sea-breeze hearth? Grab my loaned Starfall Net and Hatchet onto your Tool Belt, haul fresh fish off the pier, chop some oak fuel, and grill a hot meal at the brick kitchen!'
         },
         {
-          id: 'tutorial_essence_1',
-          kind: 'rune_essence_rock',
-          tierId: 'rune_essence_rock',
-          name: 'Starfall Runes',
-          x: 15,
-          y: 14,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 6_000
-        },
+          id: 'npc_tut_smith',
+          name: 'Apprentice Bramwell',
+          role: 'miner',
+          x: 19,
+          y: 7,
+          sprite: 'npc_miner',
+          dialogue:
+            'Welcome up to Copper Bluff! Take my loaned Pickaxe, crack open a few copper seams, smelt a Bronze Bar, and hammer a Runed Whetstone right at my quarry forge!'
+        }
+      ],
+      resourceNodes: [
+        // Fishing Net Shoals right beside the wooden pond pier
         {
-          id: 'tutorial_campfire_1',
-          kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Isle Campfire',
-          x: 7,
-          y: 13,
+          id: 'tut_fish_net_1',
+          kind: 'fishing_spot',
+          tierId: 'net_fish',
+          name: 'Starfall Net Shoal (Lv.1 • Net)',
+          x: 11,
+          y: 17,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
         },
-        makeTreeNode('tutorial_oak_1', 'oak_tree', 5, 3),
-        makeTreeNode('tutorial_oak_2', 'oak_tree', 7, 4),
-        makeTreeNode('tutorial_oak_3', 'oak_tree', 4, 13),
-        makeTreeNode('tutorial_oak_4', 'oak_tree', 5, 14)
+        {
+          id: 'tut_fish_net_2',
+          kind: 'fishing_spot',
+          tierId: 'net_fish',
+          name: 'Starfall Net Shoal (Lv.1 • Net)',
+          x: 11,
+          y: 19,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'tut_fish_net_3',
+          kind: 'fishing_spot',
+          tierId: 'net_fish',
+          name: 'Shallow Reed Shoal (Lv.1 • Net)',
+          x: 13,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        // Hearthside Brick Cooking Kitchen (Tier 2 — showcases full prep & cooking animation!)
+        {
+          id: 'campfire_tutorial_grove',
+          kind: 'campfire',
+          tierId: 'campfire_t2',
+          name: 'Starfall Hearthside Kitchen (Tier 2)',
+          x: 20,
+          y: 18,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        // Choppable Oak Trees
+        makeTreeNode('tut_grove_oak_1', 'oak_tree', 5, 5, 'Grove Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_2', 'oak_tree', 8, 7, 'Grove Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_3', 'oak_tree', 11, 4, 'Grove Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_4', 'oak_tree', 26, 17, 'Hearth Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_5', 'oak_tree', 30, 16, 'Hearth Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_6', 'oak_tree', 29, 20, 'Hearth Oak (Lv.1)'),
+        // Copper Ore Veins & Outdoor Quarry Forge (smelts Bronze Bars + forges Runed Whetstones!)
+        {
+          id: 'tut_copper_1',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Ore Vein (Lv.1)',
+          x: 17,
+          y: 4,
+          reqLevel: 1,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 8_000
+        },
+        {
+          id: 'tut_copper_2',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Ore Vein (Lv.1)',
+          x: 21,
+          y: 3,
+          reqLevel: 1,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 8_000
+        },
+        {
+          id: 'tut_copper_3',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Ore Vein (Lv.1)',
+          x: 29,
+          y: 4,
+          reqLevel: 1,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 8_000
+        },
+        {
+          id: 'tut_copper_4',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Ore Vein (Lv.1)',
+          x: 30,
+          y: 7,
+          reqLevel: 1,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 8_000
+        },
+        {
+          id: 'anvil_tutorial_grove',
+          kind: 'anvil',
+          tierId: 'anvil_t2',
+          name: 'Starfall Quarry Forge & Anvil',
+          x: 25,
+          y: 5,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
       ],
       portals: [
         {
+          id: 'portal_tut_grove_to_landing',
+          x: 1,
+          y: 12,
+          label: 'Starfall Landing',
+          targetZoneId: TUTORIAL_ISLAND_ZONE_ID,
+          targetX: 33,
+          targetY: 12,
+          rect: { minX: 0, maxX: 1.6, minY: 10.1, maxY: 13.9 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_tut_grove_to_ruins',
+          x: 34,
+          y: 12,
+          label: 'Starfall Ruin Glade',
+          targetZoneId: TUTORIAL_RUINS_ZONE_ID,
+          targetX: 2,
+          targetY: 11,
+          rect: { minX: 34.4, maxX: 36, minY: 10.1, maxY: 13.9 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
+function buildTutorialRuins(): ZoneBlueprint {
+  const w = 34;
+  const h = 22;
+  const tiles = makeGrid(w, h, 'grass', 'wall');
+
+  // West road (Starfall Grove) & east arch road (Starfall Harbor)
+  for (let y = 9; y <= 12; y++) {
+    tiles[y][0] = 'path';
+    tiles[y][w - 1] = 'path';
+  }
+  paintRect(tiles, 0, 10, 33, 12, 'path');
+
+  // South Sunlit Arcane Stone Sanctuary (Cauldron + Runic Altar)
+  paintRect(tiles, 8, 14, 24, 19, 'stone');
+  paintRect(tiles, 15, 12, 17, 14, 'path');
+
+  // North Ancient Mossy Ruins Yard (Lv.2 Wild Training Field)
+  paintRect(tiles, 12, 4, 21, 7, 'stone');
+  paintRect(tiles, 15, 7, 17, 10, 'path');
+
+  return {
+    map: {
+      id: TUTORIAL_RUINS_ZONE_ID,
+      name: 'Starfall Ruin Glade',
+      subtitle: 'Starfall Isle (3/4) • Herbs, Alchemy, Runes & Mossy Ruins (Lv. 2)',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 11,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_tut_mystic',
+          name: 'Mystic Talia',
+          role: 'apothecary',
+          x: 16,
+          y: 15,
+          sprite: 'npc_zahra',
+          dialogue:
+            'Peace upon your path! Forage Sunleaf Herbs for my alchemy cauldron, chip Rune Essence for the Runic Altar, and test your buffs against the Beetles and Moss Wisps roaming the northern ruins.'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'tut_cauldron_1',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Starfall Alchemy Cauldron',
+          x: 12,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'tut_altar_1',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Starfall Runic Altar',
+          x: 20,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'tut_herb_1',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 6,
+          y: 15,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 7_000
+        },
+        {
+          id: 'tut_herb_2',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 7,
+          y: 18,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 7_000
+        },
+        {
+          id: 'tut_herb_3',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 26,
+          y: 15,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 7_000
+        },
+        {
+          id: 'tut_herb_4',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 27,
+          y: 18,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 7_000
+        },
+        {
+          id: 'tut_essence_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Starfall Rune Monolith (Lv.1)',
+          x: 11,
+          y: 19,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 7_000
+        },
+        {
+          id: 'tut_essence_2',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Starfall Rune Monolith (Lv.1)',
+          x: 16,
+          y: 19,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 7_000
+        },
+        {
+          id: 'tut_essence_3',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Starfall Rune Monolith (Lv.1)',
+          x: 22,
+          y: 19,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 7_000
+        },
+        makeTreeNode('tut_ruins_oak_1', 'oak_tree', 4, 4, 'Ruin Glade Oak (Lv.1)'),
+        makeTreeNode('tut_ruins_oak_2', 'oak_tree', 29, 4, 'Ruin Glade Oak (Lv.1)')
+      ],
+      portals: [
+        {
+          id: 'portal_tut_ruins_to_grove',
+          x: 1,
+          y: 11,
+          label: 'Starfall Grove',
+          targetZoneId: TUTORIAL_GROVE_ZONE_ID,
+          targetX: 33,
+          targetY: 12,
+          rect: { minX: 0, maxX: 1.6, minY: 9.1, maxY: 12.9 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_tut_ruins_to_harbor',
+          x: 32,
+          y: 11,
+          label: 'Starfall Harbor',
+          targetZoneId: TUTORIAL_HARBOR_ZONE_ID,
+          targetX: 2,
+          targetY: 13,
+          rect: { minX: 32.4, maxX: 34, minY: 9.1, maxY: 12.9 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'tutorial_beetle', x: 9, y: 5 },
+      { templateId: 'tutorial_beetle', x: 14, y: 4 },
+      { templateId: 'tutorial_beetle', x: 22, y: 5 },
+      { templateId: 'tutorial_beetle', x: 26, y: 6 },
+      { templateId: 'tutorial_wisp', x: 12, y: 7 },
+      { templateId: 'tutorial_wisp', x: 18, y: 5 },
+      { templateId: 'tutorial_wisp', x: 24, y: 4 }
+    ]
+  };
+}
+
+function buildTutorialHarbor(): ZoneBlueprint {
+  const w = 36;
+  const h = 24;
+  const tiles = makeGrid(w, h, 'grass', 'wall');
+
+  // West road from Starfall Ruin Glade
+  for (let y = 11; y <= 14; y++) {
+    tiles[y][0] = 'path';
+  }
+  // Open Ocean along the entire east coast, north-east bay & south sea
+  paintRect(tiles, 27, 0, 35, 23, 'water');
+  paintRect(tiles, 1, 22, 27, 23, 'water');
+  paintRect(tiles, 25, 1, 26, 21, 'sand');
+  paintRect(tiles, 1, 21, 26, 21, 'sand');
+
+  // Main Harbor Road & Cobblestone Harbor Square
+  paintRect(tiles, 0, 12, 26, 14, 'path');
+  paintRect(tiles, 15, 11, 24, 16, 'stone');
+
+  // North Pinch Cove golden beach arena (King Pinch Lv.3 Mini-Boss!)
+  paintRect(tiles, 6, 3, 21, 8, 'sand');
+  paintRect(tiles, 12, 8, 15, 11, 'path');
+
+  // Grand East Harbor Pier (x=27..30) + Moored Valenhold Sailboat Deck (x=31..33)
+  paintRect(tiles, 27, 12, 33, 14, 'bridge');
+
+  return {
+    map: {
+      id: TUTORIAL_HARBOR_ZONE_ID,
+      name: 'Starfall Harbor',
+      subtitle: 'Starfall Isle (4/4) • Pinch Cove Trial & Valenhold Sailboat Pier',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 13,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_tut_harbormaster',
+          name: 'Harbormaster Voss',
+          role: 'healer',
+          x: 21,
+          y: 12,
+          sprite: 'npc_pq',
+          dialogue:
+            'Ahoy, adventurer! The Valenhold Sailboat sits moored right down the pier — chart Valenhold on your World Map and topple King Pinch up in Pinch Cove to earn your Passage Charter!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'campfire_tutorial_harbor',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Harbor Watch Campfire',
+          x: 16,
+          y: 15,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        makeTreeNode('tut_harbor_oak_1', 'oak_tree', 5, 18, 'Coastal Oak (Lv.1)'),
+        makeTreeNode('tut_harbor_oak_2', 'oak_tree', 9, 19, 'Coastal Oak (Lv.1)')
+      ],
+      portals: [
+        {
+          id: 'portal_tut_harbor_to_ruins',
+          x: 1,
+          y: 13,
+          label: 'Starfall Ruin Glade',
+          targetZoneId: TUTORIAL_RUINS_ZONE_ID,
+          targetX: 31,
+          targetY: 11,
+          rect: { minX: 0, maxX: 1.6, minY: 11.1, maxY: 14.9 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
           id: 'portal_tutorial_to_valenhold',
-          x: 24,
-          y: 9,
+          x: 31,
+          y: 13,
           label: 'Valenhold Sailboat',
           targetZoneId: 'valenhold',
           targetX: VALENHOLD_HARBOR_SPAWN.x,
           targetY: VALENHOLD_HARBOR_SPAWN.y,
-          rect: { minX: 24.3, maxX: 26.0, minY: 8.85, maxY: 11.15 },
+          rect: { minX: 30.8, maxX: 33.8, minY: 11.8, maxY: 14.8 },
           edge: 'east',
           style: 'boat'
         }
       ]
     },
     spawns: [
-      { templateId: 'tutorial_dummy', x: 12, y: 5 },
-      { templateId: 'tutorial_dummy', x: 15, y: 5 },
-      { templateId: 'tutorial_slime', x: 15, y: 7 }
+      { templateId: 'tutorial_crab_boss', x: 14, y: 5 },
+      { templateId: 'tutorial_crab', x: 8, y: 4 },
+      { templateId: 'tutorial_crab', x: 19, y: 4 }
     ]
   };
 }
@@ -5171,6 +5683,16 @@ function buildLairBlightBurrow(): ZoneBlueprint {
 }
 
 export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialIsland();
+export const TUTORIAL_GROVE_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialGrove();
+export const TUTORIAL_RUINS_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialRuins();
+export const TUTORIAL_HARBOR_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialHarbor();
+
+export const TUTORIAL_BLUEPRINTS: Record<string, ZoneBlueprint> = {
+  [TUTORIAL_ISLAND_ZONE_ID]: TUTORIAL_ISLAND_BLUEPRINT,
+  [TUTORIAL_GROVE_ZONE_ID]: TUTORIAL_GROVE_BLUEPRINT,
+  [TUTORIAL_RUINS_ZONE_ID]: TUTORIAL_RUINS_BLUEPRINT,
+  [TUTORIAL_HARBOR_ZONE_ID]: TUTORIAL_HARBOR_BLUEPRINT
+};
 
 export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ (() => ({
   valenhold_bank: buildValenholdBankInterior(),
@@ -5220,7 +5742,7 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/
 }))();
 
 export function getZoneBlueprintById(zoneId: string): ZoneBlueprint | undefined {
-  if (zoneId === TUTORIAL_ISLAND_ZONE_ID) return TUTORIAL_ISLAND_BLUEPRINT;
+  if (TUTORIAL_BLUEPRINTS[zoneId]) return TUTORIAL_BLUEPRINTS[zoneId];
   return OVERWORLD_BLUEPRINTS[zoneId] ?? INTERIOR_BLUEPRINTS[zoneId] ?? LAIR_BLUEPRINTS[zoneId];
 }
 

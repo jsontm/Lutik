@@ -1877,7 +1877,7 @@ export function getCookingBurnChance(
   hasMirrorlakeDiary = false,
   stationTier = 1
 ): number {
-  if (zoneId === 'starlight_cove') return 0;
+  if (zoneId === 'starlight_cove' || zoneId === 'tutorial_grove') return 0;
   const stationBonus = Math.max(0, stationTier - 1) * 2.5;
   const mastery = computeEffectiveMasteryDelta(cookingLevel, recipeReqLevel, 1, stationBonus);
   const raw = Math.max(0, 0.42 - mastery.effectiveDelta * 0.024);

@@ -98,10 +98,14 @@ import {
   isBoxWalkable,
   isPointInPortal,
   isTileWalkable,
+  isTutorialZoneId,
   LAIR_BLUEPRINTS,
   moveContinuous,
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
+  TUTORIAL_BLUEPRINTS,
+  TUTORIAL_HARBOR_BLUEPRINT,
+  TUTORIAL_HARBOR_ZONE_ID,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID,
   VALENHOLD_HARBOR_SPAWN,
@@ -149,8 +153,11 @@ import {
   QUEST_DEFINITIONS,
   QUEST_ITEM_DROP_RULES,
   QUEST_UNLOCK_METADATA,
+  STARFALL_FINAL_QUEST_ID,
+  STARFALL_FIRST_QUEST_ID,
   STARTER_MAIN_STORY_QUEST_ID,
   type QuestDefinition,
+  type QuestGrantedItemSpec,
   type QuestWorldEvent
 } from './quests.js';
 import {
@@ -429,6 +436,7 @@ import {
   isValenholdTutorialStep,
   isValidTutorialMenuId,
   isValidTutorialStepId,
+  STARFALL_PRACTICE_TOOL_IDS,
   TUTORIAL_ATTACK_GOAL,
   TUTORIAL_COMBAT_ABILITY_GOAL,
   TUTORIAL_MOVE_DIR_THRESHOLD,
@@ -967,7 +975,7 @@ export class GameWorld {
       ...Object.entries(OVERWORLD_BLUEPRINTS),
       ...Object.entries(INTERIOR_BLUEPRINTS),
       ...Object.entries(LAIR_BLUEPRINTS),
-      [TUTORIAL_ISLAND_ZONE_ID, TUTORIAL_ISLAND_BLUEPRINT]
+      ...Object.entries(TUTORIAL_BLUEPRINTS)
     ];
     for (const [zoneId, bp] of staticBlueprints) {
       const runtime: ZoneRuntime = {
@@ -1427,7 +1435,9 @@ export class GameWorld {
       channel: 'system',
       sender: 'Realm',
       text: isReturning
-        ? `${state.name} (Lv.${state.level} ${getPlayerJobDisplayName(state)}) returned to Valenhold.`
+        ? isTutorialZoneId(state.zoneId)
+          ? `${state.name} (Lv.${state.level} ${getPlayerJobDisplayName(state)}) arrived on Starfall Isle.`
+          : `${state.name} (Lv.${state.level} ${getPlayerJobDisplayName(state)}) returned to Valenhold.`
         : `${state.name} joined Lutik as a ${getPlayerJobDisplayName(state)} (${CLASS_DEFS[state.classId].name} path)!`,
       timestamp: nowMs
     });
@@ -1963,8 +1973,8 @@ export class GameWorld {
         this.handleSetLootSettings(sp, msg);
         return;
       case 'duel_request':
-        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
-          sp.send({ type: 'toast', text: 'Finish or Skip Tutorial Island before dueling in Valenhold Haven!', tone: 'info' });
+        if (isTutorialZoneId(sp.state.zoneId)) {
+          sp.send({ type: 'toast', text: 'Finish or Skip Starfall Isle before dueling in Valenhold Haven!', tone: 'info' });
           return;
         }
         this.handleDuelRequest(sp, msg.targetPlayerId, msg.targetName, msg.rules, nowMs);
@@ -1997,8 +2007,11 @@ export class GameWorld {
         this.graduateFromTutorial(sp, true, nowMs);
         return;
       case 'tutorial_complete': {
-        if (sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID) return;
-        const boatPortal = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold');
+        if (!isTutorialZoneId(sp.state.zoneId)) return;
+        const boatPortal =
+          sp.state.zoneId === TUTORIAL_HARBOR_ZONE_ID
+            ? TUTORIAL_HARBOR_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')
+            : undefined;
         if (
           boatPortal &&
           (isPointInPortal(sp.state.x, sp.state.y, boatPortal) ||
@@ -2008,32 +2021,36 @@ export class GameWorld {
         } else {
           sp.send({
             type: 'toast',
-            text: 'Walk east down the Harbor Pier and step aboard the sailboat to journey to Valenhold Haven!',
+            text: 'Sail from the East Pier in Starfall Harbor once Harbormaster Voss stamps your Passage Charter!',
             tone: 'info'
           });
         }
         return;
       }
       case 'tutorial_visit_menu':
-        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID && isValidTutorialMenuId(msg.menuId)) {
+        if (isTutorialZoneId(sp.state.zoneId) && isValidTutorialMenuId(msg.menuId)) {
           const tZone = this.getZoneForPlayer(sp);
           this.advanceTutorialProgress(sp, tZone, { kind: 'visit_menu', menuId: msg.menuId }, nowMs);
+          if (msg.menuId === 'world_map') {
+            this.dispatchQuestEvent(sp, tZone, { kind: 'world_map_opened' }, nowMs);
+          }
         }
         return;
       case 'tutorial_skill_guide_opened':
-        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
+        if (isTutorialZoneId(sp.state.zoneId)) {
           const tZone = this.getZoneForPlayer(sp);
           this.advanceTutorialProgress(sp, tZone, { kind: 'skill_guide' }, nowMs);
+          this.dispatchQuestEvent(sp, tZone, { kind: 'skill_guide_opened' }, nowMs);
         }
         return;
       case 'tutorial_ack_step':
-        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID && isValidTutorialStepId(msg.step)) {
+        if (isTutorialZoneId(sp.state.zoneId) && isValidTutorialStepId(msg.step)) {
           const tZone = this.getZoneForPlayer(sp);
           this.advanceTutorialProgress(sp, tZone, { kind: 'ack_step', step: msg.step }, nowMs);
         }
         return;
       case 'tutorial_ack_skills':
-        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
+        if (isTutorialZoneId(sp.state.zoneId)) {
           const tZone = this.getZoneForPlayer(sp);
           this.advanceTutorialProgress(sp, tZone, { kind: 'visit_menu', menuId: 'skills' }, nowMs);
           if (sp.state.tutorial?.step === 'menu_skills') {
@@ -2042,8 +2059,8 @@ export class GameWorld {
         }
         return;
       case 'pq_enter':
-        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
-          sp.send({ type: 'toast', text: 'Finish or Skip Tutorial Island before entering Party Quests!', tone: 'info' });
+        if (isTutorialZoneId(sp.state.zoneId)) {
+          sp.send({ type: 'toast', text: 'Finish or Skip Starfall Isle before entering Party Quests!', tone: 'info' });
           return;
         }
         this.handlePqEnter(sp, msg.pqId, nowMs);
@@ -2058,8 +2075,8 @@ export class GameWorld {
         this.handlePqBuyReward(sp, msg.templateId, nowMs);
         return;
       case 'rift_enter':
-        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
-          sp.send({ type: 'toast', text: 'Finish or Skip Tutorial Island before entering Starlight Rifts!', tone: 'info' });
+        if (isTutorialZoneId(sp.state.zoneId)) {
+          sp.send({ type: 'toast', text: 'Finish or Skip Starfall Isle before entering Starlight Rifts!', tone: 'info' });
           return;
         }
         this.handleRiftEnter(sp, msg.tier, nowMs);
@@ -2068,8 +2085,8 @@ export class GameWorld {
         this.handleRiftLeave(sp);
         return;
       case 'trial_enter':
-        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
-          sp.send({ type: 'toast', text: 'Finish or Skip Tutorial Island before entering Endless Trials!', tone: 'info' });
+        if (isTutorialZoneId(sp.state.zoneId)) {
+          sp.send({ type: 'toast', text: 'Finish or Skip Starfall Isle before entering Endless Trials!', tone: 'info' });
           return;
         }
         this.handleTrialEnter(sp, nowMs);
@@ -2320,7 +2337,7 @@ export class GameWorld {
       sp.state.x = destX;
       sp.state.y = destY;
       sp.lastMoveAt = nowMs;
-      if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
+      if (isTutorialZoneId(sp.state.zoneId)) {
         const moveDx = destX - prevX;
         const moveDy = destY - prevY;
         const d = Math.hypot(moveDx, moveDy);
@@ -2683,8 +2700,9 @@ export class GameWorld {
         color: spell.color,
         timestamp: nowMs
       });
-      if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
+      if (isTutorialZoneId(zone.id)) {
         this.advanceTutorialProgress(sp, zone, { kind: 'move_ability', spellId: spell.id }, nowMs);
+        this.dispatchQuestEvent(sp, zone, { kind: 'move_ability_used', spellId: spell.id }, nowMs);
       }
       if (hasMutator(sp.state, 'wz_mut_blink_decoy')) {
         const decoyRadius = 2.2 + stats.aoeRadiusBonus;
@@ -2768,8 +2786,9 @@ export class GameWorld {
         color: spell.color,
         timestamp: nowMs
       });
-      if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
+      if (isTutorialZoneId(zone.id)) {
         this.advanceTutorialProgress(sp, zone, { kind: 'move_ability', spellId: spell.id }, nowMs);
+        this.dispatchQuestEvent(sp, zone, { kind: 'move_ability_used', spellId: spell.id }, nowMs);
       }
       if (isBeginnerStep && hasMutator(sp.state, 'bg_mut_step_swift')) {
         sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'fleet_footwork' && b.expiresAt > nowMs);
@@ -4286,11 +4305,15 @@ export class GameWorld {
     if (mon.isWorldBoss && roll.damage > 0) {
       this.recordWorldBossDamage(sp, roll.damage);
     }
-    if (zone.id === TUTORIAL_ISLAND_ZONE_ID && roll.damage > 0) {
+    if (isTutorialZoneId(zone.id) && roll.damage > 0) {
       if (sourceSpellId) {
         this.advanceTutorialProgress(sp, zone, { kind: 'combat_ability_hit', spellId: sourceSpellId }, nowMs);
+        this.dispatchQuestEvent(sp, zone, { kind: 'combat_ability_hit', spellId: sourceSpellId }, nowMs);
       } else {
         this.advanceTutorialProgress(sp, zone, { kind: 'basic_attack', isDummy: Boolean(mon.isTrainingDummy) }, nowMs);
+        if (mon.isTrainingDummy) {
+          this.dispatchQuestEvent(sp, zone, { kind: 'dummy_attacked' }, nowMs);
+        }
       }
     }
 
@@ -6265,6 +6288,7 @@ export class GameWorld {
       text: `+${spend} ${meta.label} (${core[stat]} total).`,
       tone: 'success'
     });
+    this.dispatchQuestEvent(sp, this.getZoneForPlayer(sp), { kind: 'ap_spent' }, nowMs);
   }
 
   private handleAutoAllocateAp(sp: ServerPlayer, nowMs: number): void {
@@ -6298,6 +6322,7 @@ export class GameWorld {
       .map((k) => `+${added[k]} ${CORE_STAT_META[k].label}`)
       .join(', ');
     sp.send({ type: 'toast', text: `Auto-Assigned Stat Points: ${summary}!`, tone: 'success' });
+    this.dispatchQuestEvent(sp, this.getZoneForPlayer(sp), { kind: 'ap_spent' }, nowMs);
   }
 
   private handleAllocateSp(sp: ServerPlayer, nodeId: string, nowMs: number): void {
@@ -6333,6 +6358,7 @@ export class GameWorld {
           : `${node.name} ranked up (${nextRank}/${node.maxRank}).`,
       tone: 'success'
     });
+    this.dispatchQuestEvent(sp, zone, { kind: 'sp_spent' }, nowMs);
   }
 
   private handleAdvanceFirstJob(sp: ServerPlayer, nowMs: number): void {
@@ -6689,7 +6715,7 @@ export class GameWorld {
     }
 
     if (tpl.id === 'town_return_scroll') {
-      if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
+      if (isTutorialZoneId(zone.id)) {
         sp.send({
           type: 'toast',
           text: 'Save your Town Return Scroll for the mainland! Finish Starfall Isle or tap Skip to sail.',
@@ -6939,6 +6965,7 @@ export class GameWorld {
       text: `Equipped ${item.name}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}.`,
       tone: 'info'
     });
+    this.dispatchQuestEvent(sp, this.getZoneForPlayer(sp), { kind: 'item_equipped', itemTemplateId: item.templateId }, nowMs);
   }
 
   private handleUnequipSlot(sp: ServerPlayer, slot: EquipSlot, nowMs: number): void {
@@ -7474,7 +7501,7 @@ export class GameWorld {
 
   private handleHomeTeleport(sp: ServerPlayer, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
-    if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
+    if (isTutorialZoneId(zone.id)) {
       sp.send({
         type: 'toast',
         text: 'Finish Starfall Isle or tap Skip to sail to Valenhold Haven!',
@@ -7517,13 +7544,12 @@ export class GameWorld {
 
   private handleFastTravel(sp: ServerPlayer, targetZoneId: string, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
-    if (zone.id === TUTORIAL_ISLAND_ZONE_ID || targetZoneId === TUTORIAL_ISLAND_ZONE_ID) {
+    if (isTutorialZoneId(zone.id) || isTutorialZoneId(targetZoneId)) {
       sp.send({
         type: 'toast',
-        text:
-          zone.id === TUTORIAL_ISLAND_ZONE_ID
-            ? 'Finish Starfall Isle or tap Skip before using mainland Waystones!'
-            : 'Starfall Isle is a one-way starter island — you cannot travel back once you depart.',
+        text: isTutorialZoneId(zone.id)
+          ? 'Finish Starfall Isle or tap Skip before using mainland Waystones!'
+          : 'Starfall Isle is a one-way starter island — you cannot travel back once you depart.',
         tone: 'warning'
       });
       return;
@@ -9439,10 +9465,6 @@ export class GameWorld {
       this.setPlayerAim(sp, dx, dy);
     }
 
-    if (npc.id === 'npc_tutorial_guide') {
-      sp.send({ type: 'npc_dialogue', payload: this.buildTutorialGuideDialogue(sp, npc) });
-      return;
-    }
     if (npc.role === 'quest_board') {
       sp.state.townBoard = ensureTownBoardState(sp.state.townBoard, nowMs);
       sp.send({ type: 'npc_open', npc });
@@ -9451,6 +9473,28 @@ export class GameWorld {
     const dialogue = buildNpcDialogue(sp.state, npc);
     if (dialogue) {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
+    } else if (npc.id === 'npc_tut_captain' || npc.id === 'npc_tut_pip' || npc.id === 'npc_tut_smith') {
+      const firstMeeting = buildServiceFirstMeetingDialogue(sp.state, npc);
+      if (firstMeeting) {
+        sp.send({
+          type: 'npc_dialogue',
+          payload: {
+            ...firstMeeting,
+            autoOpenService: false,
+            choices: [{ id: 'close', label: 'See you around!', action: 'close', tone: 'primary' }]
+          }
+        });
+      } else {
+        sp.send({
+          type: 'npc_dialogue',
+          payload: {
+            npc,
+            greeting: npc.dialogue,
+            questBadge: 'Starfall Isle',
+            choices: [{ id: 'close', label: 'See you around!', action: 'close', tone: 'primary' }]
+          }
+        });
+      }
     } else {
       const firstMeetingDialogue = buildServiceFirstMeetingDialogue(sp.state, npc) ?? undefined;
       this.executeNpcService(sp, npc, nowMs, firstMeetingDialogue);
@@ -9458,6 +9502,53 @@ export class GameWorld {
     if (isTutorialTownNpcId(npc.id)) {
       const zone = this.getZoneForPlayer(sp);
       this.advanceTutorialProgress(sp, zone, { kind: 'visit_town_npc', npcId: npc.id }, nowMs);
+    }
+  }
+
+  private grantQuestSpecItems(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    specs: QuestGrantedItemSpec[] | undefined,
+    nowMs: number
+  ): void {
+    if (!specs || specs.length === 0) return;
+    if (!sp.state.toolBelt) sp.state.toolBelt = {};
+    for (const spec of specs) {
+      const tpl = ITEM_TEMPLATES[spec.templateId];
+      if (!tpl) continue;
+      const qty = Math.max(1, spec.quantity ?? 1);
+      const beltSlot = spec.slotIntoToolBelt ? getToolBeltSlotForTemplate(tpl.id) : null;
+      if (beltSlot) {
+        const currentTool = sp.state.toolBelt[beltSlot];
+        const currentTier = currentTool ? ITEM_TEMPLATES[currentTool.templateId]?.toolTier ?? 0 : 0;
+        const nextTier = tpl.toolTier ?? 1;
+        if (!currentTool || currentTier < nextTier || currentTool.templateId === tpl.id) {
+          const toolInst = createItemInstance(tpl.id, { id: generateId(), quantity: 1, rng: this.rng });
+          sp.state.toolBelt[beltSlot] = toolInst;
+          sp.send({
+            type: 'toast',
+            text: `Clipped ${tpl.name} onto your Tool Belt!`,
+            tone: 'success'
+          });
+        }
+        continue;
+      }
+      const alreadyOwned =
+        sp.state.inventory.some((i) => i.templateId === tpl.id) ||
+        Object.values(sp.state.equipment).some((eq) => eq?.templateId === tpl.id);
+      if (tpl.kind === 'equipment' && alreadyOwned) continue;
+      const inst = createItemInstance(tpl.id, { id: generateId(), quantity: qty, rng: this.rng });
+      const added = this.addItemToInventory(sp.state, inst);
+      if (!added) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: inst, rarity: inst.rarity, label: inst.name }, nowMs);
+        this.notifyInventoryFull(sp, inst.name, nowMs, true);
+      } else {
+        sp.send({
+          type: 'toast',
+          text: `Received ${qty > 1 ? `${qty}× ` : ''}${tpl.name}!`,
+          tone: 'success'
+        });
+      }
     }
   }
 
@@ -9569,9 +9660,14 @@ export class GameWorld {
         counters: {},
         startedAt: nowMs
       };
-      if (!sp.state.pinnedQuestId || quest.storyLine === 'main') {
+      if (!sp.state.pinnedQuestId || quest.storyLine === 'main' || quest.isTutorialQuest) {
         sp.state.pinnedQuestId = quest.id;
       }
+      this.grantQuestSpecItems(sp, zone, quest.onAcceptItems, nowMs);
+      if (startStage > 0 && quest.stages[0]?.id) {
+        this.grantQuestSpecItems(sp, zone, quest.onStageItems?.[quest.stages[0].id], nowMs);
+      }
+      const autoToasts = this.autoSatisfyPreCompletedStages(sp);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -9580,15 +9676,23 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: quest.storyLine === 'main' ? 'MAIN STORY STARTED!' : 'QUEST STARTED!',
+        text: quest.isTutorialQuest
+          ? 'STARFALL TRIAL!'
+          : quest.storyLine === 'main'
+            ? 'MAIN STORY STARTED!'
+            : 'QUEST STARTED!',
         color: '#f6d365',
         timestamp: nowMs
       });
+      const currentStageIdx = sp.state.quests[quest.id]?.stage ?? startStage;
       sp.send({
         type: 'toast',
-        text: `Quest Started: ${quest.name} — ${quest.stages[startStage]?.objectiveLabel ?? quest.acceptDialogue.acceptedReply}`,
+        text: `Quest Started: ${quest.name} — ${quest.stages[currentStageIdx]?.objectiveLabel ?? quest.acceptDialogue.acceptedReply}`,
         tone: 'info'
       });
+      for (const t of autoToasts) {
+        sp.send({ type: 'toast', text: t.text, tone: t.tone });
+      }
       this.sendZoneSnapshotToPlayer(sp, nowMs);
       return;
     }
@@ -9625,11 +9729,13 @@ export class GameWorld {
             quantity: 1
           });
         }
+        this.grantQuestSpecItems(sp, zone, quest.onStageItems?.[stage.id], nowMs);
         if (rec.stage + 1 >= quest.stages.length) {
           this.completeQuest(sp, zone, quest, nowMs);
         } else {
           rec.stage += 1;
           sp.state.quests[quest.id] = rec;
+          const autoToasts = this.autoSatisfyPreCompletedStages(sp);
           sp.dirtySave = true;
           const nextStage = quest.stages[rec.stage];
           sp.send({ type: 'toast', text: `${npc.name}: ${obj.npcReply}`, tone: 'info' });
@@ -9638,6 +9744,9 @@ export class GameWorld {
             text: `Quest Updated (${quest.name}): ${nextStage.objectiveLabel}`,
             tone: 'success'
           });
+          for (const t of autoToasts) {
+            sp.send({ type: 'toast', text: t.text, tone: t.tone });
+          }
           this.sendZoneSnapshotToPlayer(sp, nowMs);
         }
         return;
@@ -9825,6 +9934,13 @@ export class GameWorld {
       timestamp: nowMs
     });
 
+    if (quest.id === STARFALL_FINAL_QUEST_ID) {
+      if (sp.state.tutorial && !sp.state.tutorial.completed) {
+        sp.state.tutorial.step = 'depart';
+      }
+      unlockLabels.push('Valenhold Sailboat unlocked on the East Pier!');
+    }
+
     const event: QuestCompleteEvent = {
       questId: quest.id,
       questName: quest.name,
@@ -9840,14 +9956,60 @@ export class GameWorld {
     };
 
     sp.send({ type: 'quest_complete', event });
-    this.awardGuildContribution(sp, 25, nowMs);
-    this.recordGuildMilestone(sp, 'questsCompleted', 1, nowMs);
+    if (!quest.isTutorialQuest) {
+      this.awardGuildContribution(sp, 25, nowMs);
+      this.recordGuildMilestone(sp, 'questsCompleted', 1, nowMs);
+    }
     sp.send({
       type: 'toast',
-      text: `Quest Complete: ${quest.name}! (+${quest.questPoints} QP)`,
+      text: quest.isTutorialQuest
+        ? `Starfall Trial Complete: ${quest.name}!`
+        : `Quest Complete: ${quest.name}! (+${quest.questPoints} QP)`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private autoSatisfyPreCompletedStages(sp: ServerPlayer): Array<{ text: string; tone: 'info' | 'success' }> {
+    const extraToasts: Array<{ text: string; tone: 'info' | 'success' }> = [];
+    if (!sp.state.quests) return extraToasts;
+    for (const [questId, rec] of Object.entries(sp.state.quests)) {
+      if (rec.status !== 'in_progress') continue;
+      const def = QUEST_DEFINITIONS[questId];
+      if (!def) continue;
+      let guard = 0;
+      while (rec.stage + 1 < def.stages.length && guard < 4) {
+        guard += 1;
+        const stage = def.stages[rec.stage];
+        const obj = stage?.objective;
+        if (!obj) break;
+        let alreadyDone = false;
+        if (obj.kind === 'equip_item') {
+          alreadyDone = Object.values(sp.state.equipment).some(
+            (eq) => Boolean(eq && (!obj.itemTemplateId || eq.templateId === obj.itemTemplateId))
+          );
+        } else if (obj.kind === 'spend_sp') {
+          const spentSp = Object.values(sp.state.skillRanks ?? {}).reduce((s, r) => s + (r || 0), 0);
+          alreadyDone = spentSp > 0 && Math.floor(sp.state.unspentSp ?? 0) <= 0;
+        } else if (obj.kind === 'spend_ap') {
+          const core = getPlayerCoreStats(sp.state);
+          const spentAp =
+            Math.max(0, core.str - DEFAULT_CORE_STATS.str) +
+            Math.max(0, core.dex - DEFAULT_CORE_STATS.dex) +
+            Math.max(0, core.int - DEFAULT_CORE_STATS.int) +
+            Math.max(0, core.vit - DEFAULT_CORE_STATS.vit);
+          alreadyDone = spentAp > 0 && Math.floor(sp.state.unspentAp ?? 0) <= 0;
+        }
+        if (!alreadyDone) break;
+        rec.stage += 1;
+        const nextStage = def.stages[rec.stage];
+        extraToasts.push({
+          text: `Quest Updated (${def.name}): ${nextStage.objectiveLabel}`,
+          tone: 'success'
+        });
+      }
+    }
+    return extraToasts;
   }
 
   private dispatchQuestEvent(
@@ -9883,9 +10045,10 @@ export class GameWorld {
     }
 
     const res = applyQuestEvent(sp.state, event);
-    if (!res.changed) return;
+    const autoToasts = res.changed ? this.autoSatisfyPreCompletedStages(sp) : [];
+    if (!res.changed && autoToasts.length === 0) return;
     sp.dirtySave = true;
-    for (const toast of res.toasts) {
+    for (const toast of [...res.toasts, ...autoToasts]) {
       sp.send({ type: 'toast', text: toast.text, tone: toast.tone });
     }
     this.emitEffect(zone.id, {
@@ -9898,6 +10061,7 @@ export class GameWorld {
       color: '#f6d365',
       timestamp: nowMs
     });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleInteractObelisk(sp: ServerPlayer, obeliskId: string, nowMs: number): void {
@@ -11110,6 +11274,12 @@ export class GameWorld {
         });
         for (let i = 0; i < qty; i++) {
           this.recordTownBoardEvent(gSp, zone, { kind: 'essence_gathered', zoneId: zone.id }, nowMs);
+          this.dispatchQuestEvent(
+            gSp,
+            zone,
+            { kind: 'essence_gathered', essenceTemplateId: essDef.essenceTemplateId, zoneId: zone.id },
+            nowMs
+          );
         }
         this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
         this.sendZoneSnapshotToPlayer(gSp, nowMs);
@@ -12163,8 +12333,8 @@ export class GameWorld {
       return;
     }
 
-    // Part 1: Starfall Isle Academy steps only progress while on Starfall Isle
-    if (zone.id !== TUTORIAL_ISLAND_ZONE_ID) return;
+    // Part 1: Starfall Archipelago progress runs across all 4 Starfall zones
+    if (!isTutorialZoneId(zone.id)) return;
     if (!Array.isArray(tut.visitedMenus)) tut.visitedMenus = [];
     if (!Array.isArray(tut.movedDirs)) tut.movedDirs = [];
     if (!tut.movedDirDist) tut.movedDirDist = {};
@@ -12275,58 +12445,61 @@ export class GameWorld {
 
     if (tut.step !== prevStep) {
       sp.dirtySave = true;
-      const stepToasts: Record<TutorialStepId, string> = {
-        move: '',
-        attack: `✓ All 4 directions mastered! Next: head north to the Training Yard and land ${TUTORIAL_ATTACK_GOAL} basic attacks on a Straw Practice Dummy.`,
-        ability_move: '✓ Auto-attack basics mastered! Next: cast Step (slot 2) to practice your Movement Ability.',
-        ability_combat: `✓ Step mastered! Next: aim Pebble (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} hits on a Training Dummy or Slime.`,
-        menu_abilities: '✓ Aimed combat ability mastered! Next: open Abilities to learn Action Bars & the Ability Tree.',
-        menu_stats: '✓ Abilities & Tree mastered! Next: open Stats (K) to allocate Core Stats & inspect Combat Power.',
-        gather: '✓ Stats mastered! Next: head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes.',
-        menu_skills: '✓ Gathering learned! Next: open Skills and inspect a Level Unlock Guide.',
-        menu_gear_bag: '✓ Skills mastered! Next: open BOTH Character (C) and Bag (I/B) to learn gear, tools & quick slots.',
-        menu_adventure: '✓ Gear & Bag mastered! Next: explore World Map (N), Quests (J) & Slayer.',
-        menu_town_codex: '✓ Adventure menus mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
-        menu_social: '✓ Adventure menus mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
-        menu_system: '✓ Social & Guilds mastered! Final Starfall menu tour: Chat, Settings & Heroes.',
-        depart: '✓ Starfall Isle Academy lessons complete! Walk east down the pier and step onto the sailboat for Valenhold Haven (+60g & +100 XP)!',
-        town_pet_sanctuary: '✓ Welcome to Valenhold Haven! Follow the golden beacon north to visit Keeper Willow at the Pet Sanctuary.',
-        town_bank: '✓ Pet Sanctuary visited! Next: walk north to Vaultkeeper Cedric inside Valenhold Royal Bank.',
-        town_forge: "✓ Royal Bank visited! Next: walk northeast to Orin the Forgemaster inside Orin's Smithy (Forge).",
-        town_library: '✓ Orin’s Forge visited! Final stop: cross Fountain Plaza southeast to Archivist Aldous inside Valenhold Grand Library.'
-      };
-      const bannerByStep: Record<TutorialStepId, string> = {
-        move: '',
-        attack: 'HIT THE DUMMIES!',
-        ability_move: 'TRY STEP!',
-        ability_combat: 'AIM PEBBLE!',
-        menu_abilities: 'OPEN ABILITIES!',
-        menu_stats: 'OPEN STATS!',
-        gather: 'TRY GATHERING!',
-        menu_skills: 'OPEN SKILLS!',
-        menu_gear_bag: 'GEAR & BAG!',
-        menu_adventure: 'WORLD & QUESTS!',
-        menu_town_codex: 'TOWN & DROPS!',
-        menu_social: 'SOCIAL & GUILDS!',
-        menu_system: 'CHAT & SETTINGS!',
-        depart: 'BOARD THE BOAT!',
-        town_pet_sanctuary: 'VISIT PET SANCTUARY!',
-        town_bank: 'VISIT ROYAL BANK!',
-        town_forge: "VISIT ORIN'S FORGE!",
-        town_library: 'VISIT GRAND LIBRARY!'
-      };
-      this.emitEffect(zone.id, {
-        kind: 'levelup',
-        fromX: sp.state.x,
-        fromY: sp.state.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: bannerByStep[tut.step] || 'LESSON COMPLETE!',
-        color: '#fde047',
-        timestamp: nowMs
-      });
-      if (stepToasts[tut.step]) {
-        sp.send({ type: 'toast', text: stepToasts[tut.step], tone: 'success' });
+      const usingStarfallQuestChain = Boolean(sp.state.quests?.[STARFALL_FIRST_QUEST_ID]);
+      if (!usingStarfallQuestChain) {
+        const stepToasts: Record<TutorialStepId, string> = {
+          move: '',
+          attack: `✓ All 4 directions mastered! Next: head north to the Training Yard and land ${TUTORIAL_ATTACK_GOAL} basic attacks on a Straw Practice Dummy.`,
+          ability_move: '✓ Auto-attack basics mastered! Next: cast Step (slot 2) to practice your Movement Ability.',
+          ability_combat: `✓ Step mastered! Next: aim Pebble (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} hits on a Training Dummy or Slime.`,
+          menu_abilities: '✓ Aimed combat ability mastered! Next: open Abilities to learn Action Bars & the Ability Tree.',
+          menu_stats: '✓ Abilities & Tree mastered! Next: open Stats (K) to allocate Core Stats & inspect Combat Power.',
+          gather: '✓ Stats mastered! Next: head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes.',
+          menu_skills: '✓ Gathering learned! Next: open Skills and inspect a Level Unlock Guide.',
+          menu_gear_bag: '✓ Skills mastered! Next: open BOTH Character (C) and Bag (I/B) to learn gear, tools & quick slots.',
+          menu_adventure: '✓ Gear & Bag mastered! Next: explore World Map (N), Quests (J) & Slayer.',
+          menu_town_codex: '✓ Adventure menus mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
+          menu_social: '✓ Adventure menus mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
+          menu_system: '✓ Social & Guilds mastered! Final Starfall menu tour: Chat, Settings & Heroes.',
+          depart: '✓ Starfall Isle Academy lessons complete! Walk east down the pier and step onto the sailboat for Valenhold Haven (+60g & +100 XP)!',
+          town_pet_sanctuary: '✓ Welcome to Valenhold Haven! Follow the golden beacon north to visit Keeper Willow at the Pet Sanctuary.',
+          town_bank: '✓ Pet Sanctuary visited! Next: walk north to Vaultkeeper Cedric inside Valenhold Royal Bank.',
+          town_forge: "✓ Royal Bank visited! Next: walk northeast to Orin the Forgemaster inside Orin's Smithy (Forge).",
+          town_library: '✓ Orin’s Forge visited! Final stop: cross Fountain Plaza southeast to Archivist Aldous inside Valenhold Grand Library.'
+        };
+        const bannerByStep: Record<TutorialStepId, string> = {
+          move: '',
+          attack: 'HIT THE DUMMIES!',
+          ability_move: 'TRY STEP!',
+          ability_combat: 'AIM PEBBLE!',
+          menu_abilities: 'OPEN ABILITIES!',
+          menu_stats: 'OPEN STATS!',
+          gather: 'TRY GATHERING!',
+          menu_skills: 'OPEN SKILLS!',
+          menu_gear_bag: 'GEAR & BAG!',
+          menu_adventure: 'WORLD & QUESTS!',
+          menu_town_codex: 'TOWN & DROPS!',
+          menu_social: 'SOCIAL & GUILDS!',
+          menu_system: 'CHAT & SETTINGS!',
+          depart: 'BOARD THE BOAT!',
+          town_pet_sanctuary: 'VISIT PET SANCTUARY!',
+          town_bank: 'VISIT ROYAL BANK!',
+          town_forge: "VISIT ORIN'S FORGE!",
+          town_library: 'VISIT GRAND LIBRARY!'
+        };
+        this.emitEffect(zone.id, {
+          kind: 'levelup',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          text: bannerByStep[tut.step] || 'LESSON COMPLETE!',
+          color: '#fde047',
+          timestamp: nowMs
+        });
+        if (stepToasts[tut.step]) {
+          sp.send({ type: 'toast', text: stepToasts[tut.step], tone: 'success' });
+        }
       }
       this.sendZoneSnapshotToPlayer(sp, nowMs);
     } else if (stateChanged) {
@@ -12365,9 +12538,30 @@ export class GameWorld {
     return true;
   }
 
+  private collectStarfallPracticeTools(player: PlayerState): number {
+    let removed = 0;
+    if (player.toolBelt) {
+      for (const beltSlot of Object.keys(player.toolBelt) as Array<keyof typeof player.toolBelt>) {
+        const eq = player.toolBelt[beltSlot];
+        if (eq && STARFALL_PRACTICE_TOOL_IDS.has(eq.templateId)) {
+          delete player.toolBelt[beltSlot];
+          removed += 1;
+        }
+      }
+    }
+    if (player.equipment.weapon && STARFALL_PRACTICE_TOOL_IDS.has(player.equipment.weapon.templateId)) {
+      delete player.equipment.weapon;
+      removed += 1;
+    }
+    const before = player.inventory.length;
+    player.inventory = player.inventory.filter((item) => !STARFALL_PRACTICE_TOOL_IDS.has(item.templateId));
+    removed += Math.max(0, before - player.inventory.length);
+    return removed;
+  }
+
   private graduateFromTutorial(sp: ServerPlayer, skipped: boolean, nowMs: number): void {
     if (sp.state.tutorial?.completed) return;
-    if (skipped && sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID && isValenholdTutorialStep(sp.state.tutorial?.step)) {
+    if (skipped && !isTutorialZoneId(sp.state.zoneId) && isValenholdTutorialStep(sp.state.tutorial?.step)) {
       sp.state.tutorial = {
         ...sp.state.tutorial!,
         completed: true,
@@ -12379,28 +12573,36 @@ export class GameWorld {
       sp.send({
         type: 'toast',
         text: storyStarted
-          ? 'Valenhold Town Tour skipped! Main Story Ch. 1 started — follow the golden beacon to Bram the Quartermaster!'
-          : 'Valenhold Town Tour skipped — explore freely!',
+          ? 'Main Story Ch. 1 started — follow the golden beacon to Bram the Quartermaster!'
+          : 'Explore Valenhold freely!',
         tone: 'info'
       });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
       void this.store.save(sp.state);
       return;
     }
-    if (sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID) return;
-    if (!skipped && sp.state.tutorial?.step !== 'depart') {
+    if (!isTutorialZoneId(sp.state.zoneId)) return;
+    const harborCharterReady =
+      getQuestStatus(sp.state, STARFALL_FINAL_QUEST_ID) === 'completed' || sp.state.tutorial?.step === 'depart';
+    if (!skipped && !harborCharterReady) {
       sp.send({
         type: 'toast',
-        text: 'Finish your remaining Starfall Isle lessons first — or tap Skip to sail immediately!',
+        text: 'Complete Harbormaster Voss’s Starfall Harbor Trial to stamp your Passage Charter — or tap Skip to sail immediately!',
         tone: 'info'
       });
       return;
     }
 
+    const returnedTools = this.collectStarfallPracticeTools(sp.state);
+    if (sp.state.pinnedQuestId && QUEST_DEFINITIONS[sp.state.pinnedQuestId]?.isTutorialQuest) {
+      sp.state.pinnedQuestId = null;
+    }
+
+    // Immediate full control on arrival in Valenhold Haven! (Optional "Welcome to Valenhold" tour awaits at Lyra in the plaza.)
     sp.state.tutorial = {
-      completed: skipped,
+      completed: true,
       skipped,
-      step: skipped ? 'depart' : 'town_pet_sanctuary',
+      step: 'depart',
       movedTiles: sp.state.tutorial?.movedTiles ?? 0,
       movedDirs: [...(sp.state.tutorial?.movedDirs ?? [])],
       attacksLanded: sp.state.tutorial?.attacksLanded ?? 0,
@@ -12417,14 +12619,13 @@ export class GameWorld {
       sp.state.gold += 60;
       grantCharacterXp(sp.state, this.scaleCharXp(100));
     }
+    this.recomputeVitals(sp.state, nowMs);
     sp.state.hp = sp.state.maxHp;
     sp.state.mp = sp.state.maxMp;
 
     const dockX = VALENHOLD_HARBOR_SPAWN.x;
     const dockY = VALENHOLD_HARBOR_SPAWN.y;
-    if (skipped) {
-      this.ensureStarterMainStoryStarted(sp, this.zones.get('valenhold'), nowMs);
-    }
+    this.ensureStarterMainStoryStarted(sp, this.zones.get('valenhold'), nowMs);
     this.teleportPlayer(sp, 'valenhold', dockX, dockY, nowMs);
     this.emitEffect('valenhold', {
       kind: 'levelup',
@@ -12432,15 +12633,17 @@ export class GameWorld {
       fromY: dockY,
       toX: dockX,
       toY: dockY,
-      text: skipped ? 'WELCOME TO VALENHOLD!' : 'ISLE GRADUATE! +60g',
+      text: skipped ? 'WELCOME TO VALENHOLD!' : 'STARFALL GRADUATE! +60g',
       color: '#fde047',
       timestamp: nowMs
     });
+    const toolsNote =
+      returnedTools > 0 ? ' (Starfall loaned practice tools returned to harbor crew.)' : '';
     sp.send({
       type: 'toast',
       text: skipped
-        ? 'Skipped Tutorial Island — welcome to Valenhold Haven! Main Story Ch. 1 is pinned: follow the golden beacon to Bram the Quartermaster!'
-        : 'Welcome to Valenhold Haven! (+60g & +100 XP) Follow the golden beacon north to tour the Pet Sanctuary, Royal Bank, Forge & Grand Library!',
+        ? `Skipped Starfall Isle — welcome to Valenhold Haven! Main Story Ch. 1 is pinned: follow the golden beacon to Bram the Quartermaster!${toolsNote}`
+        : `Welcome to Valenhold Haven! (+60g & +100 XP) You have full control — follow Main Story Ch. 1 to Bram, or visit Lyra in the plaza for an optional Welcome Tour!${toolsNote}`,
       tone: 'success'
     });
     void this.store.save(sp.state);
@@ -12448,15 +12651,19 @@ export class GameWorld {
 
   private checkPortalAccess(sp: ServerPlayer, portal: ZoneMapData['portals'][number], nowMs: number, isManual: boolean): boolean {
     if (portal.locked) return false;
-    if (portal.targetZoneId === TUTORIAL_ISLAND_ZONE_ID) return false;
+    if (isTutorialZoneId(portal.targetZoneId) && (!isTutorialZoneId(sp.state.zoneId) || sp.state.tutorial?.completed)) {
+      return false;
+    }
     if (portal.id === 'portal_tutorial_to_valenhold') {
-      if (sp.state.tutorial?.step !== 'depart') {
+      const charterReady =
+        sp.state.tutorial?.step === 'depart' || getQuestStatus(sp.state, STARFALL_FINAL_QUEST_ID) === 'completed';
+      if (!charterReady) {
         const cooldown = isManual ? 350 : 2500;
         if (sp.lastLockedPortalNoticeAt === 0 || nowMs - sp.lastLockedPortalNoticeAt >= cooldown) {
           sp.lastLockedPortalNoticeAt = nowMs;
           sp.send({
             type: 'toast',
-            text: 'Finish your current Starfall Isle lesson — or tap Skip — before boarding the boat to Valenhold Haven!',
+            text: 'Speak with Harbormaster Voss and complete the Harbor Trial — or tap Skip — before boarding the Valenhold Sailboat!',
             tone: 'info'
           });
         }
@@ -12522,8 +12729,8 @@ export class GameWorld {
     y: number,
     nowMs = Date.now()
   ): void {
-    // Hard one-way invariant: nobody can ever teleport back into Tutorial Island!
-    if (targetZoneId === TUTORIAL_ISLAND_ZONE_ID) return;
+    // Hard one-way invariant: nobody on the mainland (or who completed Starfall Isle) can ever return to any Starfall map!
+    if (isTutorialZoneId(targetZoneId) && (!isTutorialZoneId(sp.state.zoneId) || sp.state.tutorial?.completed)) return;
     const targetZone = this.zones.get(targetZoneId);
     if (!targetZone) return;
 
@@ -14406,7 +14613,7 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Join or found a Guild to enter your Private Guild Hall.', tone: 'warning' });
       return;
     }
-    if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
+    if (isTutorialZoneId(sp.state.zoneId)) {
       sp.send({ type: 'toast', text: 'Finish or skip Starfall Isle before entering your Guild Hall.', tone: 'info' });
       return;
     }
@@ -16365,7 +16572,7 @@ export class GameWorld {
       }
     }
 
-    if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
+    if (isTutorialZoneId(sp.state.zoneId)) {
       const moveDx = sp.state.x - prevX;
       const moveDy = sp.state.y - prevY;
       const stepDist = Math.hypot(moveDx, moveDy);
@@ -16588,7 +16795,7 @@ export class GameWorld {
     if (nowMs - sp.lastRegenAt >= 2000) {
       sp.lastRegenAt = nowMs;
       const inSafe = zone.map.isSafeZone;
-      const onTutorial = zone.id === TUTORIAL_ISLAND_ZONE_ID;
+      const onTutorial = isTutorialZoneId(zone.id);
       const outOfCombat = nowMs - sp.lastCombatAt > 4500;
       if (inSafe || outOfCombat || onTutorial) {
         const hpTick = inSafe ? Math.ceil(sp.state.maxHp * 0.14) : Math.ceil(sp.state.maxHp * 0.04);
@@ -18090,7 +18297,7 @@ export class GameWorld {
       // (rewards spacing & Knight knockback; respects invulnerability, Shield Block/Parry, and skips stunned/staggered/stuttered/recovering/winding-up mobs!)
       if (
         !zone.map.isSafeZone &&
-        zone.id !== TUTORIAL_ISLAND_ZONE_ID &&
+        !isTutorialZoneId(zone.id) &&
         !mon.isTrainingDummy &&
         !mon.isTreasureGoblin &&
         mon.hp > 0 &&
@@ -18918,7 +19125,7 @@ export class GameWorld {
       sp.state.hp = Math.max(0, sp.state.hp - dmg);
       const hitKind = hitKindOverride ?? (fromProjectile ? 'ranged' : 'melee');
       this.recordIncomingHit(sp, mon.name, dmg, hitKind, nowMs);
-      if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
+      if (isTutorialZoneId(zone.id)) {
         const safeFloor = Math.max(1, Math.ceil(sp.state.maxHp * 0.2));
         if (sp.state.hp < safeFloor) {
           sp.state.hp = safeFloor;
@@ -19653,8 +19860,8 @@ export class GameWorld {
 
   private broadcastRealmToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'): void {
     for (const sp of this.players.values()) {
-      // Keep Starfall Isle (Tutorial Island) free of distracting mainland World Boss / Buff notifications
-      if (sp.state.zoneId === 'tutorial_island') continue;
+      // Keep Starfall Archipelago free of distracting mainland World Boss / Buff notifications
+      if (isTutorialZoneId(sp.state.zoneId)) continue;
       sp.send({ type: 'toast', text, tone });
     }
   }

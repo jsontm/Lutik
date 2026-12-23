@@ -251,25 +251,25 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     label: 'Bag',
     hotkey: 'I / B',
     lessonStep: 'menu_gear_bag',
-    shortTip: 'Backpack, tools, flasks & Sell All',
-    tagline: 'Manage your 32-slot Backpack, equip skilling tools, bind Q/E flasks, Auto-Sort, Lock & Sell loot.',
+    shortTip: 'Backpack, Pouches, flasks & Sell All',
+    tagline: 'Manage your 32-slot Backpack, inspect Resource Pouches, bind Q/E flasks, Auto-Sort, Lock & Sell loot.',
     bullets: [
-      'Deliberate Tool Equipping: Fishing Poles, Woodcutting Hatchets & Mining Pickaxes must be held in your Weapon slot to gather (and deal tiny damage in combat).',
-      'Quick Flasks & Smart Tools: Bind potions or cooked food to Q / E quick slots, click Auto-Sort to tidy stacks by class, and Lock Valuables before using Sell All or Sell Junk.',
-      'Side-by-Side Mode: Click "+ Character" in this titlebar to keep your Bag and Worn Equipment open together!'
+      'Automatic Tool Belt: Fishing nets/poles, Woodcutting axes & Mining pickaxes clip straight to your Character Tool Belt so your weapon stays equipped.',
+      'Resource Pouches & Quick Flasks: Fish, logs, ores, herbs & rune essence tuck into your Pouches tab while potions & cooked food bind cleanly to Q / E quick slots.',
+      'Smart Organization: Click Auto-Sort to tidy stacks, Lock valuables before using Sell All, or open Quests from the bottom button.'
     ]
   },
   world_map: {
     id: 'world_map',
     label: 'World',
-    hotkey: 'N',
+    hotkey: 'M / N',
     lessonStep: 'menu_adventure',
-    shortTip: '17-zone Atlas & Waystone Travel',
-    tagline: 'Explore the 17-zone Realm Atlas, inspect zone level ranges, and Waystone Fast Travel.',
+    shortTip: 'Interactive Parchment Atlas & Fast Travel',
+    tagline: 'Drill into regions across the Parchment Atlas, spot friends & quests, and Waystone Fast Travel.',
     bullets: [
-      '17 Connected Realms: Hover or tap any zone to preview its recommended level, biome theme, monsters, and gathering spots.',
+      'Regional Drill-Down: Click any continent region (like Heartland Valleys) to zoom in and view every connected town, wild zone, and dungeon inside it.',
       'Waystone Fast Travel: Walk into a zone once to discover it, then fast-travel directly there anytime (or warp home to Valenhold).',
-      'One-Way Departure: Starfall Isle does not appear on the mainland map — once you sail to Valenhold Haven, you cannot return.'
+      'One-Way Departure: Starfall Archipelago is a starter haven — once you sail to Valenhold Haven, your mainland journey begins for good.'
     ]
   },
   quests: {
@@ -541,3 +541,104 @@ export function isValidTutorialStepId(raw: unknown): raw is TutorialStepId {
 export function isValidTutorialMenuId(raw: unknown): raw is TutorialMenuId {
   return typeof raw === 'string' && TUTORIAL_MENU_ID_SET.has(raw);
 }
+
+export interface StarfallChapterMeta {
+  chapter: number;
+  questId: string;
+  shortTitle: string;
+  zoneId: 'tutorial_island' | 'tutorial_grove' | 'tutorial_ruins' | 'tutorial_harbor';
+  zoneName: string;
+  npcId: string;
+  npcName: string;
+  controlTip: string;
+  /** Menu IDs that the active stage might ask the player to open (used for gentle non-spam spotlighting). */
+  stageMenuSpotlights?: Record<string, TutorialMenuId[]>;
+}
+
+export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
+  {
+    chapter: 1,
+    questId: 'quest_tut_01_awakening',
+    shortTitle: 'Waking on the Shore',
+    zoneId: 'tutorial_island',
+    zoneName: 'Starfall Landing',
+    npcId: 'npc_tutorial_guide',
+    npcName: 'Elder Lyra',
+    controlTip: 'Move with WASD or Joystick • Tap NPCs or press F/Space to speak',
+    stageMenuSpotlights: {
+      equip_novice_cape: ['inventory', 'character']
+    }
+  },
+  {
+    chapter: 2,
+    questId: 'quest_tut_02_training_yard',
+    shortTitle: 'Blade, Spell & Step',
+    zoneId: 'tutorial_island',
+    zoneName: 'Starfall Landing',
+    npcId: 'npc_tut_captain',
+    npcName: 'Captain Garrick',
+    controlTip: 'Attack with Space/Whack • Dash with Step (Shift) • Aim Pebble (Slot 1)',
+    stageMenuSpotlights: {
+      spend_ability_point: ['spells'],
+      spend_stat_point: ['talents']
+    }
+  },
+  {
+    chapter: 3,
+    questId: 'quest_tut_03_grove_survival',
+    shortTitle: 'Net, Axe & Hearth',
+    zoneId: 'tutorial_grove',
+    zoneName: 'Starfall Grove',
+    npcId: 'npc_tut_pip',
+    npcName: 'Pip the Camp Cook',
+    controlTip: 'Tools clip automatically onto your Tool Belt • Walk up & tap shoals, trees, or the brick kitchen'
+  },
+  {
+    chapter: 4,
+    questId: 'quest_tut_04_copper_and_anvil',
+    shortTitle: 'Copper & Anvil',
+    zoneId: 'tutorial_grove',
+    zoneName: 'Starfall Grove',
+    npcId: 'npc_tut_smith',
+    npcName: 'Apprentice Bramwell',
+    controlTip: 'Mine Copper Veins on Copper Bluff • Smelt bars & forge gear at the Quarry Forge',
+    stageMenuSpotlights: {
+      inspect_skills_guide: ['skills']
+    }
+  },
+  {
+    chapter: 5,
+    questId: 'quest_tut_05_herbs_and_runes',
+    shortTitle: 'Potions, Runes & Ruins',
+    zoneId: 'tutorial_ruins',
+    zoneName: 'Starfall Ruin Glade',
+    npcId: 'npc_tut_mystic',
+    npcName: 'Mystic Talia',
+    controlTip: 'Herbs need no tool • Brew elixirs at the Cauldron & attune runes at the Runic Altar'
+  },
+  {
+    chapter: 6,
+    questId: 'quest_tut_06_harbor_trial',
+    shortTitle: 'Charting for Valenhold',
+    zoneId: 'tutorial_harbor',
+    zoneName: 'Starfall Harbor',
+    npcId: 'npc_tut_harbormaster',
+    npcName: 'Harbormaster Voss',
+    controlTip: 'Step out of red boss slams • Eat Grilled Perch (Q/E) to heal • Board the East Pier Sailboat!',
+    stageMenuSpotlights: {
+      chart_world_map: ['world_map']
+    }
+  }
+];
+
+export const STARFALL_TUTORIAL_QUEST_ORDER: string[] = STARFALL_CHAPTER_META.map((c) => c.questId);
+
+export const STARFALL_CHAPTER_BY_QUEST_ID: Record<string, StarfallChapterMeta> = Object.fromEntries(
+  STARFALL_CHAPTER_META.map((c) => [c.questId, c])
+);
+
+export const STARFALL_PRACTICE_TOOL_IDS = new Set<string>([
+  'starfall_practice_net',
+  'starfall_practice_hatchet',
+  'starfall_practice_pickaxe'
+]);

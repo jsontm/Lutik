@@ -5,11 +5,15 @@ import { ensureTownBoardState } from './questBoard.js';
 import { createItemInstance, getDefaultScrollSlots, getItemRequiredJobTier, ITEM_TEMPLATES } from './items.js';
 import {
   INTERIOR_BLUEPRINTS,
+  isTutorialZoneId,
   LAIR_BLUEPRINTS,
   OVERWORLD_BLUEPRINTS,
+  TUTORIAL_BLUEPRINTS,
   TUTORIAL_ISLAND_BLUEPRINT,
-  TUTORIAL_ISLAND_ZONE_ID
+  TUTORIAL_ISLAND_ZONE_ID,
+  VALENHOLD_HARBOR_SPAWN
 } from './maps.js';
+import { STARFALL_FIRST_QUEST_ID } from './quests.js';
 import { findNearestWalkablePos, isBoxWalkable, isTileWalkable } from './zoneMetadata.js';
 import { getQuickConsumableSlots } from './skilling.js';
 import {
@@ -246,15 +250,15 @@ export function sanitizeName(raw: string): string {
 }
 
 export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
-  // Tutorial Island one-way invariant: only heroes with an active incomplete Starfall Isle step may remain on Starfall Isle.
-  // Once a hero sails to Valenhold Haven, they continue with the Valenhold Town Tour (town_* steps) while permanently locked out of Starfall Isle.
+  // Starfall Archipelago one-way invariant: only heroes with an active incomplete tutorial may remain on Starfall maps.
+  // Once a hero sails to Valenhold Haven (or retires from legacy town_* tour saves), they have immediate full control and
+  // are permanently locked out of returning to any Starfall Archipelago map.
   const rawStep = parsed.tutorial?.step as string | undefined;
   const isIncomplete = Boolean(parsed.tutorial && !parsed.tutorial.completed);
   const rawTownVisited = Array.isArray(parsed.tutorial?.visitedTownNpcs) ? parsed.tutorial.visitedTownNpcs : [];
   const visitedTownNpcs = Array.from(new Set(rawTownVisited.filter((id) => isTutorialTownNpcId(id))));
   const canBeOnTutorialIsland =
-    parsed.zoneId === TUTORIAL_ISLAND_ZONE_ID && isIncomplete && !isValenholdTutorialStep(rawStep);
-  const isOnValenholdTownTour = isIncomplete && isValenholdTutorialStep(rawStep);
+    isTutorialZoneId(parsed.zoneId) && isIncomplete && !isValenholdTutorialStep(rawStep);
 
   if (canBeOnTutorialIsland) {
     const normalizedStep =
@@ -301,26 +305,17 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       skillGuideOpened: Boolean(parsed.tutorial?.skillGuideOpened),
       visitedTownNpcs
     };
+    const tutBp = TUTORIAL_BLUEPRINTS[parsed.zoneId] ?? TUTORIAL_ISLAND_BLUEPRINT;
+    if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y) || !isTileWalkable(tutBp.map, parsed.x, parsed.y)) {
+      parsed.x = tutBp.map.spawnX;
+      parsed.y = tutBp.map.spawnY;
+    } else if (!isBoxWalkable(tutBp.map, parsed.x, parsed.y)) {
+      const safePos = findNearestWalkablePos(tutBp.map, parsed.x, parsed.y);
+      parsed.x = safePos.x;
+      parsed.y = safePos.y;
+    }
   } else {
-    if (isOnValenholdTownTour && isValidTutorialStepId(rawStep)) {
-      parsed.tutorial = {
-        completed: false,
-        skipped: false,
-        step: rawStep,
-        movedTiles: parsed.tutorial?.movedTiles ?? 0,
-        movedDirs: Array.isArray(parsed.tutorial?.movedDirs) ? [...parsed.tutorial.movedDirs] : [],
-        attacksLanded: parsed.tutorial?.attacksLanded ?? 0,
-        moveAbilityUsed: Boolean(parsed.tutorial?.moveAbilityUsed),
-        combatAbilityHits: parsed.tutorial?.combatAbilityHits ?? 0,
-        abilityUsed: Boolean(parsed.tutorial?.abilityUsed),
-        skillPracticed: Boolean(parsed.tutorial?.skillPracticed),
-        visitedMenus: Array.isArray(parsed.tutorial?.visitedMenus)
-          ? parsed.tutorial.visitedMenus.filter((m) => isValidTutorialMenuId(m))
-          : [],
-        skillGuideOpened: Boolean(parsed.tutorial?.skillGuideOpened),
-        visitedTownNpcs
-      };
-    } else if (!parsed.tutorial || !parsed.tutorial.completed) {
+    if (!parsed.tutorial || !parsed.tutorial.completed) {
       parsed.tutorial = {
         completed: true,
         skipped: Boolean(parsed.tutorial?.skipped),
@@ -332,10 +327,9 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       INTERIOR_BLUEPRINTS[parsed.zoneId] ??
       LAIR_BLUEPRINTS[parsed.zoneId];
     if (!zoneBp) {
-      const town = OVERWORLD_BLUEPRINTS.valenhold.map;
       parsed.zoneId = 'valenhold';
-      parsed.x = town.spawnX;
-      parsed.y = town.spawnY;
+      parsed.x = VALENHOLD_HARBOR_SPAWN.x;
+      parsed.y = VALENHOLD_HARBOR_SPAWN.y;
     } else if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y) || !isTileWalkable(zoneBp.map, parsed.x, parsed.y)) {
       parsed.x = zoneBp.map.spawnX;
       parsed.y = zoneBp.map.spawnY;
@@ -384,8 +378,8 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!Array.isArray(parsed.discoveredZones)) {
     parsed.discoveredZones = canBeOnTutorialIsland ? [] : ['valenhold'];
   }
-  // Tutorial Island is never a fast-travel Waystone!
-  parsed.discoveredZones = parsed.discoveredZones.filter((z) => z !== TUTORIAL_ISLAND_ZONE_ID);
+  // Starfall Archipelago maps are never mainland Waystones!
+  parsed.discoveredZones = parsed.discoveredZones.filter((z) => !isTutorialZoneId(z));
   if (!canBeOnTutorialIsland) {
     if (!parsed.discoveredZones.includes('valenhold')) {
       parsed.discoveredZones.unshift('valenhold');
@@ -423,6 +417,17 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   // Backfill compact OSRS quest progress record map for existing saved heroes
   if (!parsed.quests || typeof parsed.quests !== 'object') {
     parsed.quests = {};
+  }
+  if (canBeOnTutorialIsland && !parsed.quests[STARFALL_FIRST_QUEST_ID]) {
+    parsed.quests[STARFALL_FIRST_QUEST_ID] = {
+      status: 'in_progress',
+      stage: 0,
+      counters: {},
+      startedAt: Date.now()
+    };
+    if (!parsed.pinnedQuestId) {
+      parsed.pinnedQuestId = STARFALL_FIRST_QUEST_ID;
+    }
   }
   if (!Array.isArray(parsed.bank)) {
     parsed.bank = [];
@@ -735,8 +740,16 @@ export function createNewPlayer(
     activeActionBar: 0,
     movementSlots: getDefaultMovementSlots(cls.id, 1, null, 0),
     quickConsumables: ['health_potion', 'mana_potion'],
-    quests:
-      options?.startOnTutorial && options?.skipTutorial
+    quests: startOnTutorial
+      ? {
+          [STARFALL_FIRST_QUEST_ID]: {
+            status: 'in_progress',
+            stage: 0,
+            counters: {},
+            startedAt: Date.now()
+          }
+        }
+      : options?.startOnTutorial && options?.skipTutorial
         ? {
             quest_msq_01_valenhold_call: {
               status: 'in_progress',
@@ -746,7 +759,11 @@ export function createNewPlayer(
             }
           }
         : {},
-    pinnedQuestId: options?.startOnTutorial && options?.skipTutorial ? 'quest_msq_01_valenhold_call' : null,
+    pinnedQuestId: startOnTutorial
+      ? STARFALL_FIRST_QUEST_ID
+      : options?.startOnTutorial && options?.skipTutorial
+        ? 'quest_msq_01_valenhold_call'
+        : null,
     spellCooldowns: {},
     targetId: null,
     partyId: null,

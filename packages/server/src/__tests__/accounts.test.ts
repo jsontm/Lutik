@@ -421,7 +421,7 @@ describe('Lutik Account Authentication, 5-Slot Roster & Account Reset', () => {
         character: { zoneId: string; zoneName: string; equipped?: { weapon?: string } };
       };
       expect(dataDefault.character.zoneId).toBe('tutorial_island');
-      expect(dataDefault.character.zoneName).toBe('Starfall Isle');
+      expect(dataDefault.character.zoneName).toBe('Starfall Landing');
       expect(dataDefault.character.equipped?.weapon).toBe('slingshot');
 
       // Creation with skipTutorial: true -> starts directly in Valenhold Haven

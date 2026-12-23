@@ -2833,10 +2833,171 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // Starfall Landing — Sand Crab (grounded coral beach crab with snapping pincers & eye stalks)
+  m.set(
+    'sand_crab',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Grounded legs resting cleanly on the sand (y=24..28)
+        px(ctx, 5, 22, '#b84222', 3, 2);
+        px(ctx, 4, 24, '#8f2d14', 2, 4);
+        px(ctx, 8, 24, '#b84222', 2, 4);
+        px(ctx, 11, 25, '#8f2d14', 2, 3);
+        px(ctx, 24, 22, '#b84222', 3, 2);
+        px(ctx, 26, 24, '#8f2d14', 2, 4);
+        px(ctx, 22, 24, '#b84222', 2, 4);
+        px(ctx, 19, 25, '#8f2d14', 2, 3);
+        // Rounded coral carapace with sunlit top ridge & warm belly rim
+        px(ctx, 9, 16, '#e85d35', 14, 9);
+        px(ctx, 7, 18, '#d44824', 18, 6);
+        px(ctx, 10, 15, '#f97d4b', 12, 3);
+        px(ctx, 12, 16, '#ffb284', 6, 2);
+        px(ctx, 10, 23, '#f6c89f', 12, 2);
+        // Raised snipping pincers left & right
+        px(ctx, 4, 15, '#d44824', 4, 4);
+        px(ctx, 2, 11, '#f97d4b', 5, 5);
+        px(ctx, 4, 11, '#1a0c08', 1, 2); // claw notch
+        px(ctx, 24, 15, '#d44824', 4, 4);
+        px(ctx, 25, 11, '#f97d4b', 5, 5);
+        px(ctx, 27, 11, '#1a0c08', 1, 2);
+        // Twin eye stalks + dark beady eyes with white glint
+        px(ctx, 11, 12, '#d44824', 2, 3);
+        px(ctx, 19, 12, '#d44824', 2, 3);
+        px(ctx, 10, 10, '#18181b', 3, 3);
+        px(ctx, 19, 10, '#18181b', 3, 3);
+        px(ctx, 11, 10, '#ffffff', 1, 1);
+        px(ctx, 20, 10, '#ffffff', 1, 1);
+      }),
+      '#240b06'
+    )
+  );
+
+  // Starfall Harbor Mini-Boss — King Pinch (heavy armored crimson crab wearing a gleaming golden crown!)
+  m.set(
+    'king_crab',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Heavy armored walking legs planted firmly on the beach
+        px(ctx, 3, 21, '#7f1d1d', 4, 3);
+        px(ctx, 2, 24, '#5c1111', 3, 5);
+        px(ctx, 7, 24, '#991b1b', 3, 5);
+        px(ctx, 11, 26, '#7f1d1d', 2, 3);
+        px(ctx, 25, 21, '#7f1d1d', 4, 3);
+        px(ctx, 27, 24, '#5c1111', 3, 5);
+        px(ctx, 22, 24, '#991b1b', 3, 5);
+        px(ctx, 19, 26, '#7f1d1d', 2, 3);
+        // Broad spiked royal shell + pale ridged underbelly
+        px(ctx, 7, 14, '#b91c1c', 18, 12);
+        px(ctx, 5, 16, '#991b1b', 22, 8);
+        px(ctx, 9, 13, '#dc2626', 14, 4);
+        px(ctx, 10, 14, '#fb7185', 8, 2);
+        px(ctx, 8, 23, '#fde68a', 16, 3);
+        px(ctx, 10, 24, '#d97706', 12, 1);
+        // Massive serrated crusher pincers raised high
+        px(ctx, 2, 12, '#991b1b', 5, 5);
+        px(ctx, 1, 7, '#ef4444', 7, 6);
+        px(ctx, 2, 8, '#fca5a5', 3, 2);
+        px(ctx, 4, 7, '#1a0707', 1, 3); // pincer gap
+        px(ctx, 25, 12, '#991b1b', 5, 5);
+        px(ctx, 24, 7, '#ef4444', 7, 6);
+        px(ctx, 27, 8, '#fca5a5', 3, 2);
+        px(ctx, 27, 7, '#1a0707', 1, 3);
+        // Fierce glowing amber eyes beneath the royal brow
+        px(ctx, 10, 17, '#18181b', 4, 3);
+        px(ctx, 18, 17, '#18181b', 4, 3);
+        px(ctx, 11, 18, '#facc15', 2, 2);
+        px(ctx, 19, 18, '#facc15', 2, 2);
+        px(ctx, 12, 18, '#ffffff', 1, 1);
+        px(ctx, 20, 18, '#ffffff', 1, 1);
+        // Gleaming Golden Jeweled Crown perched proudly atop the carapace!
+        px(ctx, 11, 9, '#d97706', 10, 4);
+        px(ctx, 11, 6, '#facc15', 2, 4);
+        px(ctx, 15, 5, '#fde047', 2, 5);
+        px(ctx, 19, 6, '#facc15', 2, 4);
+        px(ctx, 12, 10, '#fef08a', 8, 2);
+        px(ctx, 15, 10, '#38bdf8', 2, 2); // sapphire center gem
+        px(ctx, 12, 10, '#ef4444', 1, 1); // ruby gem
+        px(ctx, 19, 10, '#ef4444', 1, 1);
+      }),
+      '#1e0707'
+    )
+  );
+
+  // Starfall Ruin Glade — Starfall Beetle (grounded bronze-amber armored carapace beetle with mandibles)
+  m.set(
+    'beetle',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Six planted dark-bronze legs resting solidly on the ground (y=23..28)
+        px(ctx, 6, 20, '#451a03', 3, 2);
+        px(ctx, 4, 22, '#78350f', 2, 5);
+        px(ctx, 8, 24, '#451a03', 2, 4);
+        px(ctx, 12, 25, '#78350f', 2, 3);
+        px(ctx, 23, 20, '#451a03', 3, 2);
+        px(ctx, 26, 22, '#78350f', 2, 5);
+        px(ctx, 22, 24, '#451a03', 2, 4);
+        px(ctx, 18, 25, '#78350f', 2, 3);
+        // Domed iridescent bronze-emerald wing shell with center seam & metallic sheen
+        px(ctx, 8, 12, '#92400e', 16, 13);
+        px(ctx, 7, 14, '#78350f', 18, 9);
+        px(ctx, 10, 11, '#b45309', 12, 4);
+        px(ctx, 11, 13, '#f59e0b', 5, 3);
+        px(ctx, 12, 13, '#fde68a', 3, 1); // sunlit carapace highlight
+        px(ctx, 16, 12, '#451a03', 1, 12); // elytra seam
+        px(ctx, 18, 15, '#34d399', 4, 3); // mossy emerald glint on shell
+        // Armored head plate, glowing amber eyes & curved pincer mandibles
+        px(ctx, 10, 20, '#451a03', 12, 5);
+        px(ctx, 12, 21, '#facc15', 2, 2);
+        px(ctx, 18, 21, '#facc15', 2, 2);
+        px(ctx, 9, 25, '#d97706', 3, 3);
+        px(ctx, 20, 25, '#d97706', 3, 3);
+        // Twin curled antennae
+        px(ctx, 11, 8, '#92400e', 2, 3);
+        px(ctx, 9, 7, '#d97706', 2, 2);
+        px(ctx, 19, 8, '#92400e', 2, 3);
+        px(ctx, 21, 7, '#d97706', 2, 2);
+      }),
+      '#1c0a00'
+    )
+  );
+
+  // Starfall Ruin Glade — Moss Wisp (floating arcane forest-spirit orb with emerald-cyan core & firefly motes)
+  m.set(
+    'slime_crystal',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Outer luminous emerald-teal aura halo (hovering spirit — naturally floats!)
+        px(ctx, 10, 7, '#0f766e', 12, 14);
+        px(ctx, 8, 9, '#0d9488', 16, 10);
+        px(ctx, 11, 6, '#14b8a6', 10, 3);
+        // Radiant mint-cyan core & curling leafy crown
+        px(ctx, 11, 9, '#2dd4bf', 10, 10);
+        px(ctx, 13, 10, '#99f6e4', 6, 7);
+        px(ctx, 14, 11, '#ecfeff', 4, 4);
+        px(ctx, 12, 5, '#4ade80', 3, 3);
+        px(ctx, 17, 4, '#22c55e', 4, 3);
+        // Expressive dark-jade spirit eyes with bright glint
+        px(ctx, 12, 13, '#042f2e', 2, 3);
+        px(ctx, 18, 13, '#042f2e', 2, 3);
+        px(ctx, 12, 13, '#ffffff', 1, 1);
+        px(ctx, 18, 13, '#ffffff', 1, 1);
+        // Wispy trailing spirit tail & orbiting firefly motes
+        px(ctx, 12, 21, '#14b8a6', 8, 3);
+        px(ctx, 14, 24, '#2dd4bf', 4, 3);
+        px(ctx, 15, 27, '#5eead4', 2, 2);
+        px(ctx, 5, 11, '#fde047', 2, 2);
+        px(ctx, 25, 13, '#a7f3d0', 2, 2);
+        px(ctx, 7, 21, '#5eead4', 2, 2);
+      }),
+      '#042f2e'
+    )
+  );
+
   // Synthesize crisp attack/windup pose frames for bosses & Lv.15–40 biome monsters
   const attackAccentBySprite: Record<string, string> = {
     boss_warden: '#ef4444',
     boss_lich: '#38bdf8',
+    king_crab: '#facc15',
     wb_blightwood_elder: '#4ade80',
     wb_ember_titan: '#fb923c',
     wb_dune_colossus: '#facc15',

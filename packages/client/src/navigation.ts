@@ -155,9 +155,9 @@ export function resolveActiveNavigationBeacon(
     }
   }
 
-  // Skip overworld navigation beacons inside instanced dungeons / trials / tutorial island
+  // Skip overworld navigation beacons inside instanced dungeons / trials / Starfall Archipelago
   if (
-    map.id === 'tutorial_island' ||
+    map.id.startsWith('tutorial_') ||
     map.id.startsWith('pq_') ||
     map.id.startsWith('rift_') ||
     map.id.startsWith('trial_')

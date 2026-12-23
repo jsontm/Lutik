@@ -924,7 +924,10 @@ class LocalPlaytestStore implements CharacterStore {
       }
     }
 
-    const state = createNewPlayer(cleanName, input.classId, { skipTutorial: input.skipTutorial });
+    const state = createNewPlayer(cleanName, input.classId, {
+      startOnTutorial: !input.skipTutorial,
+      skipTutorial: input.skipTutorial
+    });
     state.accountId = PLAYTEST_ACCOUNT_ID;
     if (input.skipTutorial) {
       state.zoneId = 'valenhold';

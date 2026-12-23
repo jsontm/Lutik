@@ -3,6 +3,7 @@ import { ITEM_TEMPLATES } from './items.js';
 import { MONSTER_TEMPLATES, type MonsterTemplate } from './monsters.js';
 import type { ClassId, PlayerState, Rarity, SubClassId } from './types.js';
 import { WORLD_BOSS_BY_TEMPLATE } from './worldBoss.js';
+import { isTutorialZoneId } from './zoneMetadata.js';
 
 export const BESTIARY_MAX_KILLS = 100;
 
@@ -845,7 +846,7 @@ function resolveCombatStyle(tpl: MonsterTemplate, isWorldBoss: boolean): Bestiar
 export function getBestiaryEntries(player: Pick<PlayerState, 'bestiaryKills' | 'collectionLog'>): BestiaryEntry[] {
   const entries: BestiaryEntry[] = [];
   for (const tpl of Object.values(MONSTER_TEMPLATES)) {
-    if (tpl.isTrainingDummy || tpl.zoneTags.includes('tutorial_island')) continue;
+    if (tpl.isTrainingDummy || tpl.zoneTags.some((z) => isTutorialZoneId(z))) continue;
     const isWorldBoss = Boolean(WORLD_BOSS_BY_TEMPLATE[tpl.id]);
     const primaryZoneTag = isWorldBoss
       ? 'world_boss'

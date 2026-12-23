@@ -17246,6 +17246,22 @@ button {
   pointer-events: auto;
 }
 
+.tutorial-skip-inline-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.62rem;
+  padding: 2px 7px;
+  border-color: rgba(250, 204, 21, 0.35);
+  color: #fde68a;
+  background: rgba(30, 22, 14, 0.72);
+}
+
+.tutorial-skip-inline-btn:hover {
+  border-color: rgba(250, 204, 21, 0.75);
+  background: rgba(66, 46, 24, 0.9);
+  color: #fffbeb;
+}
+
 .tutorial-dir-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

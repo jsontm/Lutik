@@ -85,10 +85,10 @@ export class StarfallIntroOverlay {
 
     const flavorText =
       player.classId === 'ranger'
-        ? `${player.name} awakens to the warm sea breeze of Starfall Isle, a carved ${weaponName} resting beside your pack.`
+        ? `${player.name} awakens on the golden shore of Starfall Landing, a carved ${weaponName} beside your pack. Elder Lyra waves from the sunlit village path just east.`
         : player.classId === 'wizard'
-          ? `${player.name} awakens beneath drifting starlight on Starfall Isle, a faintly humming ${weaponName} glowing at your side.`
-          : `${player.name} awakens to golden morning light on the shores of Starfall Isle, a sturdy ${weaponName} resting at your side.`;
+          ? `${player.name} awakens beneath drifting starlight on Starfall Landing, a humming ${weaponName} at your side. Elder Lyra awaits up the sunlit path east.`
+          : `${player.name} awakens to morning surf on the sands of Starfall Landing, a sturdy ${weaponName} at your side. Elder Lyra awaits in Starfall Village just east.`;
 
     this.els.flavorEl.textContent = flavorText;
     this.active = true;

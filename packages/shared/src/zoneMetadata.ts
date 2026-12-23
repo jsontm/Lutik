@@ -23,6 +23,18 @@ export interface ZoneMetadataEntry {
 }
 
 export const TUTORIAL_ISLAND_ZONE_ID = 'tutorial_island';
+export const TUTORIAL_GROVE_ZONE_ID = 'tutorial_grove';
+export const TUTORIAL_RUINS_ZONE_ID = 'tutorial_ruins';
+export const TUTORIAL_HARBOR_ZONE_ID = 'tutorial_harbor';
+export const TUTORIAL_ZONE_IDS = new Set<string>([
+  TUTORIAL_ISLAND_ZONE_ID,
+  TUTORIAL_GROVE_ZONE_ID,
+  TUTORIAL_RUINS_ZONE_ID,
+  TUTORIAL_HARBOR_ZONE_ID
+]);
+export function isTutorialZoneId(zoneId: string | undefined | null): boolean {
+  return Boolean(zoneId && TUTORIAL_ZONE_IDS.has(zoneId));
+}
 export const PLAYER_SPEED_TILES_PER_SEC = 1.78;
 export const VALENHOLD_HARBOR_SPAWN = { x: 7, y: 28 } as const;
 

@@ -1,0 +1,612 @@
+import { describe, expect, it } from 'vitest';
+import {
+  findPath,
+  GameWorld,
+  getBestiaryEntries,
+  getPlayerQuestPoints,
+  getQuestStatus,
+  getSkillNodesForClass,
+  INTERIOR_BLUEPRINTS,
+  isBoxWalkable,
+  isTutorialZoneId,
+  MemoryCharacterStore,
+  normalizeLoadedPlayer,
+  OVERWORLD_BLUEPRINTS,
+  QUEST_DEFINITIONS,
+  STARFALL_FINAL_QUEST_ID,
+  STARFALL_FIRST_QUEST_ID,
+  STARFALL_PRACTICE_TOOL_IDS,
+  STARFALL_TUTORIAL_QUEST_ORDER,
+  TUTORIAL_BLUEPRINTS,
+  TUTORIAL_GROVE_BLUEPRINT,
+  TUTORIAL_GROVE_ZONE_ID,
+  TUTORIAL_HARBOR_BLUEPRINT,
+  TUTORIAL_HARBOR_ZONE_ID,
+  TUTORIAL_ISLAND_BLUEPRINT,
+  TUTORIAL_ISLAND_ZONE_ID,
+  TUTORIAL_RUINS_BLUEPRINT,
+  TUTORIAL_RUINS_ZONE_ID,
+  VALENHOLD_HARBOR_SPAWN,
+  type ServerMessage
+} from '@lutik/shared';
+
+describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff', () => {
+  it('validates layout, walkability, A* connectivity, and Bestiary isolation across all 4 Starfall maps', async () => {
+    const blueprints = [
+      TUTORIAL_ISLAND_BLUEPRINT,
+      TUTORIAL_GROVE_BLUEPRINT,
+      TUTORIAL_RUINS_BLUEPRINT,
+      TUTORIAL_HARBOR_BLUEPRINT
+    ];
+    expect(Object.keys(TUTORIAL_BLUEPRINTS)).toHaveLength(4);
+
+    for (const bp of blueprints) {
+      const { map, spawns } = bp;
+      expect(isTutorialZoneId(map.id)).toBe(true);
+      expect(isBoxWalkable(map, map.spawnX, map.spawnY), `${map.id} spawn should be walkable`).toBe(true);
+
+      // Every portal should be reachable from map spawn via A* pathfinding
+      for (const portal of map.portals) {
+        const path = findPath(map, map.spawnX, map.spawnY, portal.x, portal.y);
+        expect(path.length, `${map.id} should have a path from spawn to portal ${portal.id}`).toBeGreaterThan(0);
+      }
+
+      // Every NPC should be reachable from map spawn (stand 1 tile adjacent if NPC tile is near wall/prop)
+      for (const npc of map.npcs) {
+        const targetY = isBoxWalkable(map, npc.x, npc.y + 1) ? npc.y + 1 : npc.y;
+        const path = findPath(map, map.spawnX, map.spawnY, npc.x, targetY);
+        expect(path.length, `${map.id} should have a path from spawn to NPC ${npc.id}`).toBeGreaterThan(0);
+      }
+
+      // Every monster spawn should stand on a walkable tile
+      for (const sp of spawns) {
+        expect(isBoxWalkable(map, sp.x, sp.y), `${map.id} spawn ${sp.templateId} at (${sp.x},${sp.y})`).toBe(true);
+      }
+    }
+
+    // None of the Starfall tutorial creatures should pollute the permanent Bestiary
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.25);
+    const hero = await world.addPlayer('BestiaryCheck', 'knight', () => {}, { startOnTutorial: true });
+    const bestiaryIds = new Set(getBestiaryEntries(hero).map((e) => e.templateId));
+    for (const tutMob of [
+      'tutorial_dummy',
+      'tutorial_slime',
+      'tutorial_crab',
+      'tutorial_beetle',
+      'tutorial_wisp',
+      'tutorial_crab_boss'
+    ]) {
+      expect(bestiaryIds.has(tutMob), `${tutMob} must not appear in Bestiary`).toBe(false);
+    }
+
+    // All 6 Starfall tutorial quests are flagged isTutorialQuest and award 0 permanent QP
+    expect(STARFALL_TUTORIAL_QUEST_ORDER).toHaveLength(6);
+    for (const qid of STARFALL_TUTORIAL_QUEST_ORDER) {
+      const def = QUEST_DEFINITIONS[qid];
+      expect(def, `Missing quest ${qid}`).toBeTruthy();
+      expect(def.isTutorialQuest).toBe(true);
+      expect(def.questPoints).toBe(0);
+    }
+  });
+
+  it('plays through all 6 Starfall Archipelago quests across all 4 maps and hands off cleanly to Valenhold Haven', async () => {
+    const store = new MemoryCharacterStore();
+    // Mid-range deterministic roll (0.65) stays above glancing-strike thresholds for clean mining/woodcutting swings
+    const world = new GameWorld(store, () => 0.65);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('StarfallHero', 'knight', (m) => msgs.push(m), { startOnTutorial: true });
+
+    type InternalZone = {
+      monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number; maxHp: number; alive: boolean }>;
+    };
+    const getZone = (zoneId: string): InternalZone =>
+      (world as unknown as { zones: Map<string, InternalZone> }).zones.get(zoneId)!;
+
+    let t = 1000;
+    const tickFor = (steps: number, dt = 100) => {
+      for (let i = 0; i < steps; i++) {
+        t += dt;
+        world.tick(t);
+      }
+    };
+    const talkAndAdvance = (npcId: string, questId: string, action: 'accept_quest' | 'advance_quest') => {
+      t += 150;
+      world.handleMessage(hero.id, { type: 'quest_dialogue_action', npcId, action, questId }, t);
+    };
+
+    // ==================== CHAPTER 1: Waking on the Shore (Starfall Landing) ====================
+    expect(hero.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(hero.level).toBe(1);
+    expect(hero.tutorial?.completed).toBe(false);
+    expect(getQuestStatus(hero, STARFALL_FIRST_QUEST_ID)).toBe('in_progress');
+    expect(hero.pinnedQuestId).toBe(STARFALL_FIRST_QUEST_ID);
+
+    // Meet Elder Lyra -> receives Starfall Novice Cape
+    const lyra = TUTORIAL_ISLAND_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tutorial_guide')!;
+    hero.x = lyra.x;
+    hero.y = lyra.y + 1;
+    talkAndAdvance(lyra.id, 'quest_tut_01_awakening', 'advance_quest');
+    const capeItem = hero.inventory.find((i) => i.templateId === 'starfall_novice_cape');
+    expect(capeItem).toBeTruthy();
+
+    // Equip Starfall Novice Cape -> advances stage
+    t += 100;
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: capeItem!.id }, t);
+    expect(hero.equipment.cape?.templateId).toBe('starfall_novice_cape');
+
+    // Report back to Elder Lyra -> Ch. 1 complete & instant Level Up to Lv. 2 (+5 Stat Points, +1 Ability Point)!
+    talkAndAdvance(lyra.id, 'quest_tut_01_awakening', 'advance_quest');
+    expect(getQuestStatus(hero, 'quest_tut_01_awakening')).toBe('completed');
+    expect(hero.level).toBeGreaterThanOrEqual(2);
+    expect(hero.unspentAp).toBeGreaterThanOrEqual(5);
+    expect(hero.unspentSp).toBeGreaterThanOrEqual(1);
+
+    // ==================== CHAPTER 2: Blade, Spell & Step (Starfall Landing) ====================
+    const garrick = TUTORIAL_ISLAND_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_captain')!;
+    hero.x = garrick.x;
+    hero.y = garrick.y + 1;
+    talkAndAdvance(garrick.id, 'quest_tut_02_training_yard', 'accept_quest');
+    expect(getQuestStatus(hero, 'quest_tut_02_training_yard')).toBe('in_progress');
+
+    // Stage 1: 4 basic attacks on Straw Practice Dummy
+    const landingZone = getZone(TUTORIAL_ISLAND_ZONE_ID);
+    const dummy = Array.from(landingZone.monsters.values()).find((m) => m.templateId === 'tutorial_dummy')!;
+    hero.x = dummy.x - 1.2;
+    hero.y = dummy.y;
+    for (let hit = 0; hit < 4; hit++) {
+      t += 1200;
+      world.handleMessage(hero.id, { type: 'target', monsterId: dummy.id, hold: false }, t);
+      tickFor(5, 50);
+    }
+    expect(hero.quests?.['quest_tut_02_training_yard']?.stage).toBe(1);
+
+    // Stage 2: Cast Step dodge ability (beginner_nimble_step)
+    t += 800;
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'beginner_nimble_step', aimX: 0, aimY: 1 }, t);
+    tickFor(4, 50);
+    expect(hero.quests?.['quest_tut_02_training_yard']?.stage).toBe(2);
+
+    // Stage 3: Land 3 aimed hits with Pebble Toss on the Training Dummy
+    hero.x = dummy.x - 1.8;
+    hero.y = dummy.y;
+    for (let cast = 0; cast < 3; cast++) {
+      hero.mp = hero.maxMp;
+      t += 3500;
+      world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: 1, aimY: 0 }, t);
+      tickFor(8, 50);
+    }
+    expect(hero.quests?.['quest_tut_02_training_yard']?.stage).toBe(3);
+
+    // Stage 4: Spend 1 Ability Point in the Knight Beginner tree
+    const starterNode = getSkillNodesForClass('knight').find((n) => n.tier === 0)!;
+    t += 100;
+    world.handleMessage(hero.id, { type: 'allocate_sp', nodeId: starterNode.id }, t);
+    expect(hero.quests?.['quest_tut_02_training_yard']?.stage).toBe(4);
+
+    // Stage 5: Spend Stat Points
+    t += 100;
+    world.handleMessage(hero.id, { type: 'allocate_ap', stat: 'str', amount: 3 }, t);
+    expect(hero.quests?.['quest_tut_02_training_yard']?.stage).toBe(5);
+
+    // Stage 6: Defeat 4 Tidepool Slimes or Sand Crabs on southern Tidepool Cove
+    const tidepoolMobs = Array.from(landingZone.monsters.values()).filter(
+      (m) => m.templateId === 'tutorial_slime' || m.templateId === 'tutorial_crab'
+    );
+    expect(tidepoolMobs.length).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < 4; i++) {
+      const mob = tidepoolMobs[i];
+      mob.hp = 1;
+      hero.x = mob.x - 1.1;
+      hero.y = mob.y;
+      t += 1400;
+      world.handleMessage(hero.id, { type: 'target', monsterId: mob.id, hold: false }, t);
+      tickFor(6, 50);
+    }
+    expect(hero.quests?.['quest_tut_02_training_yard']?.stage).toBe(6);
+
+    // Stage 7: Report back to Captain Garrick -> receives Starfall Training Gloves
+    hero.x = garrick.x;
+    hero.y = garrick.y + 1;
+    talkAndAdvance(garrick.id, 'quest_tut_02_training_yard', 'advance_quest');
+    expect(getQuestStatus(hero, 'quest_tut_02_training_yard')).toBe('completed');
+    expect(hero.inventory.some((i) => i.templateId === 'starfall_training_gloves')).toBe(true);
+
+    // ==================== PORTAL 1 -> 2: Starfall Landing -> Starfall Grove ====================
+    const toGrove = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_landing_to_grove')!;
+    hero.x = toGrove.x;
+    hero.y = toGrove.y;
+    t += 900;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toGrove.id }, t);
+    expect(hero.zoneId).toBe(TUTORIAL_GROVE_ZONE_ID);
+
+    // ==================== CHAPTER 3: Net, Axe & Hearth (Starfall Grove) ====================
+    const pip = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_pip')!;
+    hero.x = pip.x;
+    hero.y = pip.y + 1;
+    talkAndAdvance(pip.id, 'quest_tut_03_grove_survival', 'accept_quest');
+    expect(getQuestStatus(hero, 'quest_tut_03_grove_survival')).toBe('in_progress');
+    // Loaned Practice Net & Hatchet auto-clipped directly onto the Tool Belt!
+    expect(hero.toolBelt?.fish_net?.templateId).toBe('starfall_practice_net');
+    expect(hero.toolBelt?.axe?.templateId).toBe('starfall_practice_hatchet');
+
+    // Stage 1: Catch 3 fish off the Starfall Pond Pier
+    const fishNode = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_fish_net_1')!;
+    hero.x = fishNode.x + 1;
+    hero.y = fishNode.y;
+    for (let catchIdx = 0; catchIdx < 3; catchIdx++) {
+      msgs.length = 0;
+      t += 200;
+      world.handleMessage(hero.id, { type: 'interact_node', nodeId: fishNode.id }, t);
+      const startMsg = msgs.find((m): m is Extract<ServerMessage, { type: 'fishing_start' }> => m.type === 'fishing_start');
+      expect(startMsg, `Expected fishing_start on catch ${catchIdx + 1}`).toBeTruthy();
+      t += 2500;
+      world.handleMessage(
+        hero.id,
+        { type: 'fishing_resolve', sessionId: startMsg!.session.sessionId, success: true, perfect: true },
+        t
+      );
+      tickFor(3, 50);
+    }
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(1);
+
+    // Stage 2: Chop 2 Oak Trees in Starfall Grove
+    const groveOaks = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'tree').slice(0, 2);
+    for (const oak of groveOaks) {
+      hero.x = oak.x;
+      hero.y = oak.y + 1;
+      t += 200;
+      world.handleMessage(hero.id, { type: 'interact_node', nodeId: oak.id }, t);
+      for (let step = 0; step < 30 && hero.activeSkill === 'woodcutting'; step++) {
+        t += 500;
+        world.tick(t);
+      }
+    }
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(2);
+
+    // Stage 3: Cook 2 Grilled Perch at the Brick Hearthside Kitchen
+    const hearth = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'campfire_tutorial_grove')!;
+    hero.x = hearth.x;
+    hero.y = hearth.y + 1;
+    t += 200;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 2 }, t);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(3);
+
+    // Stage 4: Report back to Pip
+    hero.x = pip.x;
+    hero.y = pip.y + 1;
+    talkAndAdvance(pip.id, 'quest_tut_03_grove_survival', 'advance_quest');
+    expect(getQuestStatus(hero, 'quest_tut_03_grove_survival')).toBe('completed');
+
+    // ==================== CHAPTER 4: Copper & Anvil (Starfall Grove) ====================
+    const bramwell = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_smith')!;
+    hero.x = bramwell.x;
+    hero.y = bramwell.y + 1;
+    talkAndAdvance(bramwell.id, 'quest_tut_04_copper_and_anvil', 'accept_quest');
+    expect(getQuestStatus(hero, 'quest_tut_04_copper_and_anvil')).toBe('in_progress');
+    expect(hero.toolBelt?.pickaxe?.templateId).toBe('starfall_practice_pickaxe');
+
+    // Stage 1: Mine 3 Copper Ore on Copper Bluff
+    const copperNodes = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'ore_vein');
+    for (let idx = 0; idx < copperNodes.length && (hero.quests?.['quest_tut_04_copper_and_anvil']?.stage ?? 0) < 1; idx++) {
+      const ore = copperNodes[idx];
+      hero.x = ore.x;
+      hero.y = ore.y + 1;
+      t += 200;
+      world.handleMessage(hero.id, { type: 'interact_node', nodeId: ore.id }, t);
+      for (let step = 0; step < 60 && hero.activeSkill === 'mining'; step++) {
+        t += 500;
+        world.tick(t);
+      }
+    }
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(1);
+
+    // Stage 2: Smelt Bronze Bar + forge Runed Whetstone (2 crafts) at Quarry Forge
+    const forge = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'anvil_tutorial_grove')!;
+    hero.x = forge.x;
+    hero.y = forge.y + 1;
+    t += 200;
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, t);
+    t += 200;
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_whetstone', count: 1 }, t);
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(2);
+
+    // Stage 3: Open Skills Unlock Guide
+    t += 100;
+    world.handleMessage(hero.id, { type: 'tutorial_skill_guide_opened' }, t);
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(3);
+
+    // Stage 4: Report back to Apprentice Bramwell -> receives Starfall Bronze Ring
+    hero.x = bramwell.x;
+    hero.y = bramwell.y + 1;
+    talkAndAdvance(bramwell.id, 'quest_tut_04_copper_and_anvil', 'advance_quest');
+    expect(getQuestStatus(hero, 'quest_tut_04_copper_and_anvil')).toBe('completed');
+    expect(hero.inventory.some((i) => i.templateId === 'starfall_bronze_ring')).toBe(true);
+
+    // ==================== PORTAL 2 -> 3: Starfall Grove -> Starfall Ruin Glade ====================
+    const toRuins = TUTORIAL_GROVE_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_grove_to_ruins')!;
+    hero.x = toRuins.x;
+    hero.y = toRuins.y;
+    t += 900;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toRuins.id }, t);
+    expect(hero.zoneId).toBe(TUTORIAL_RUINS_ZONE_ID);
+
+    // ==================== CHAPTER 5: Potions, Runes & Ruins (Starfall Ruin Glade) ====================
+    const talia = TUTORIAL_RUINS_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_mystic')!;
+    hero.x = talia.x;
+    hero.y = talia.y + 1;
+    talkAndAdvance(talia.id, 'quest_tut_05_herbs_and_runes', 'accept_quest');
+    expect(getQuestStatus(hero, 'quest_tut_05_herbs_and_runes')).toBe('in_progress');
+
+    // Stage 1: Forage 2 Sunleaf Herbs
+    const herbs = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'herb_patch').slice(0, 2);
+    for (const herb of herbs) {
+      hero.x = herb.x;
+      hero.y = herb.y - 1;
+      t += 200;
+      world.handleMessage(hero.id, { type: 'interact_node', nodeId: herb.id }, t);
+      for (let step = 0; step < 20 && hero.activeSkill === 'herblore'; step++) {
+        t += 500;
+        world.tick(t);
+      }
+    }
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(1);
+
+    // Stage 2: Brew Elixir of Might at Talia's Alchemy Cauldron
+    const cauldron = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_cauldron_1')!;
+    hero.x = cauldron.x;
+    hero.y = cauldron.y + 1;
+    t += 200;
+    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, t);
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(2);
+
+    // Stage 3: Harvest 2 Rune Essence from Starfall Rune Monoliths
+    const monoliths = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'rune_essence_rock').slice(0, 2);
+    for (const rock of monoliths) {
+      hero.x = rock.x;
+      hero.y = rock.y - 1;
+      t += 200;
+      world.handleMessage(hero.id, { type: 'interact_node', nodeId: rock.id }, t);
+      for (let step = 0; step < 20 && hero.activeSkill === 'runecrafting'; step++) {
+        t += 500;
+        world.tick(t);
+      }
+    }
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(3);
+
+    // Stage 4: Attune Waystone Runes at the Starfall Runic Altar
+    const altar = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_altar_1')!;
+    hero.x = altar.x;
+    hero.y = altar.y + 1;
+    t += 200;
+    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, t);
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(4);
+
+    // Stage 5: Defeat 4 Starfall Beetles or Moss Wisps in the northern ruins
+    const ruinsZone = getZone(TUTORIAL_RUINS_ZONE_ID);
+    const ruinMobs = Array.from(ruinsZone.monsters.values()).filter(
+      (m) => m.templateId === 'tutorial_beetle' || m.templateId === 'tutorial_wisp'
+    );
+    expect(ruinMobs.length).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < 4; i++) {
+      const mob = ruinMobs[i];
+      mob.hp = 1;
+      hero.x = mob.x - 1.1;
+      hero.y = mob.y;
+      t += 1400;
+      world.handleMessage(hero.id, { type: 'target', monsterId: mob.id, hold: false }, t);
+      tickFor(6, 50);
+    }
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(5);
+
+    // Stage 6: Report back to Mystic Talia
+    hero.x = talia.x;
+    hero.y = talia.y + 1;
+    talkAndAdvance(talia.id, 'quest_tut_05_herbs_and_runes', 'advance_quest');
+    expect(getQuestStatus(hero, 'quest_tut_05_herbs_and_runes')).toBe('completed');
+
+    // ==================== PORTAL 3 -> 4: Starfall Ruin Glade -> Starfall Harbor ====================
+    const toHarbor = TUTORIAL_RUINS_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_ruins_to_harbor')!;
+    hero.x = toHarbor.x;
+    hero.y = toHarbor.y;
+    t += 900;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toHarbor.id }, t);
+    expect(hero.zoneId).toBe(TUTORIAL_HARBOR_ZONE_ID);
+
+    // Premature Sailboat boarding must be blocked before completing Harbormaster Voss's Harbor Trial
+    const sailboat = TUTORIAL_HARBOR_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')!;
+    hero.x = sailboat.x;
+    hero.y = sailboat.y;
+    t += 900;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: sailboat.id }, t);
+    expect(hero.zoneId).toBe(TUTORIAL_HARBOR_ZONE_ID);
+
+    // ==================== CHAPTER 6: Charting for Valenhold (Starfall Harbor) ====================
+    const voss = TUTORIAL_HARBOR_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_harbormaster')!;
+    hero.x = voss.x;
+    hero.y = voss.y + 1;
+    talkAndAdvance(voss.id, STARFALL_FINAL_QUEST_ID, 'accept_quest');
+    expect(getQuestStatus(hero, STARFALL_FINAL_QUEST_ID)).toBe('in_progress');
+
+    // Stage 1: Open the World Map to chart Valenhold
+    t += 100;
+    world.handleMessage(hero.id, { type: 'tutorial_visit_menu', menuId: 'world_map' }, t);
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(1);
+
+    // Stage 2: Battle King Pinch (Lv.3 Mini-Boss) — verify non-lethal 20% HP floor protects player, then defeat him!
+    const harborZone = getZone(TUTORIAL_HARBOR_ZONE_ID);
+    const kingPinch = Array.from(harborZone.monsters.values()).find((m) => m.templateId === 'tutorial_crab_boss')!;
+    expect(kingPinch).toBeTruthy();
+    hero.hp = 4;
+    (world as unknown as { applyMonsterHitToPlayer: (...args: unknown[]) => void }).applyMonsterHitToPlayer(
+      kingPinch,
+      999,
+      (world as unknown as { players: Map<string, unknown> }).players.get(hero.id),
+      harborZone,
+      t + 50
+    );
+    expect(hero.hp).toBeGreaterThanOrEqual(Math.ceil(hero.maxHp * 0.2));
+
+    kingPinch.hp = 1;
+    hero.x = kingPinch.x - 1.1;
+    hero.y = kingPinch.y;
+    t += 1400;
+    world.handleMessage(hero.id, { type: 'target', monsterId: kingPinch.id, hold: false }, t);
+    tickFor(6, 50);
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(2);
+
+    // Stage 3: Report back to Harbormaster Voss -> Passage Charter stamped & Sailboat unlocked!
+    hero.x = voss.x;
+    hero.y = voss.y + 1;
+    talkAndAdvance(voss.id, STARFALL_FINAL_QUEST_ID, 'advance_quest');
+    expect(getQuestStatus(hero, STARFALL_FINAL_QUEST_ID)).toBe('completed');
+    expect(hero.tutorial?.step).toBe('depart');
+
+    // ==================== SAIL TO VALENHOLD HAVEN & VERIFY IMMEDIATE FULL CONTROL ====================
+    hero.x = sailboat.x;
+    hero.y = sailboat.y;
+    t += 900;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: sailboat.id }, t);
+
+    expect(hero.zoneId).toBe('valenhold');
+    expect(Math.hypot(hero.x - VALENHOLD_HARBOR_SPAWN.x, hero.y - VALENHOLD_HARBOR_SPAWN.y)).toBeLessThan(1.5);
+    expect(hero.tutorial?.completed).toBe(true);
+    expect(hero.tutorial?.skipped).toBe(false);
+
+    // Main Story Ch. 1 auto-started & pinned immediately on arrival
+    expect(getQuestStatus(hero, 'quest_msq_01_valenhold_call')).toBe('in_progress');
+    expect(hero.pinnedQuestId).toBe('quest_msq_01_valenhold_call');
+
+    // All loaned Starfall Practice Tools cleanly returned to the harbor crew (preserving mainland tool unlock quests!)
+    expect(hero.toolBelt?.fish_net).toBeUndefined();
+    expect(hero.toolBelt?.axe).toBeUndefined();
+    expect(hero.toolBelt?.pickaxe).toBeUndefined();
+    expect(hero.inventory.some((i) => STARFALL_PRACTICE_TOOL_IDS.has(i.templateId))).toBe(false);
+
+    // Earned Starfall keepsake gear stays with the hero!
+    expect(hero.equipment.cape?.templateId).toBe('starfall_novice_cape');
+    expect(hero.inventory.some((i) => i.templateId === 'starfall_training_gloves')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'starfall_bronze_ring')).toBe(true);
+
+    // Strict 1-way lockout across all 4 Starfall zones
+    for (const tutZoneId of Object.keys(TUTORIAL_BLUEPRINTS)) {
+      world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: tutZoneId }, t + 200);
+      expect(hero.zoneId).toBe('valenhold');
+      const reloaded = normalizeLoadedPlayer({ ...structuredClone(hero), zoneId: tutZoneId });
+      expect(reloaded.zoneId).toBe('valenhold');
+    }
+  });
+
+  it('cleanly strips loaned Starfall practice tools when skipping mid-tutorial from Starfall Grove', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.25);
+    const hero = await world.addPlayer('MidSkipHero', 'ranger', () => {}, { startOnTutorial: true });
+
+    let t = 1000;
+    // Fast-forward prerequisite quests so Pip loans the Starfall Practice Net & Hatchet
+    hero.quests = {
+      quest_tut_01_awakening: { status: 'completed', stage: 3 },
+      quest_tut_02_training_yard: { status: 'completed', stage: 7 }
+    };
+    const toGrove = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_landing_to_grove')!;
+    hero.x = toGrove.x;
+    hero.y = toGrove.y;
+    t += 900;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toGrove.id }, t);
+    expect(hero.zoneId).toBe(TUTORIAL_GROVE_ZONE_ID);
+
+    const pip = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_pip')!;
+    hero.x = pip.x;
+    hero.y = pip.y + 1;
+    t += 200;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: pip.id, action: 'accept_quest', questId: 'quest_tut_03_grove_survival' },
+      t
+    );
+    expect(hero.toolBelt?.fish_net?.templateId).toBe('starfall_practice_net');
+    expect(hero.toolBelt?.axe?.templateId).toBe('starfall_practice_hatchet');
+
+    // Tap Skip to Valenhold -> immediate full control, loaned tools removed, Main Story Ch. 1 active & pinned
+    t += 200;
+    world.handleMessage(hero.id, { type: 'tutorial_skip' }, t);
+    expect(hero.zoneId).toBe('valenhold');
+    expect(hero.tutorial?.completed).toBe(true);
+    expect(hero.tutorial?.skipped).toBe(true);
+    expect(hero.toolBelt?.fish_net).toBeUndefined();
+    expect(hero.toolBelt?.axe).toBeUndefined();
+    expect(hero.inventory.some((i) => STARFALL_PRACTICE_TOOL_IDS.has(i.templateId))).toBe(false);
+    expect(getQuestStatus(hero, 'quest_msq_01_valenhold_call')).toBe('in_progress');
+    expect(hero.pinnedQuestId).toBe('quest_msq_01_valenhold_call');
+  });
+
+  it('completes the optional Welcome to Valenhold side quest across all 4 Valenhold landmarks for +1 QP', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.25);
+    const hero = await world.addPlayer('TourHero', 'wizard', () => {}, { startOnTutorial: true, skipTutorial: true });
+    expect(hero.zoneId).toBe('valenhold');
+    expect(hero.tutorial?.completed).toBe(true);
+
+    const qpBefore = getPlayerQuestPoints(hero).earned;
+    const goldBefore = hero.gold;
+    const vh = OVERWORLD_BLUEPRINTS.valenhold.map;
+    const lyraPlaza = vh.npcs.find((n) => n.id === 'npc_pq')!;
+    let t = 2000;
+
+    // Accept optional Welcome to Valenhold at Lyra the Gatekeeper
+    hero.x = lyraPlaza.x;
+    hero.y = lyraPlaza.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_pq', action: 'accept_quest', questId: 'quest_valenhold_grand_tour' },
+      t
+    );
+    expect(getQuestStatus(hero, 'quest_valenhold_grand_tour')).toBe('in_progress');
+
+    const visitLandmark = (interiorId: string, npcId: string) => {
+      const door = vh.portals.find((p) => p.targetZoneId === interiorId)!;
+      hero.x = door.x;
+      hero.y = door.y;
+      t += 900;
+      world.handleMessage(hero.id, { type: 'use_portal', portalId: door.id }, t);
+      expect(hero.zoneId).toBe(interiorId);
+
+      const npc = INTERIOR_BLUEPRINTS[interiorId]!.map.npcs.find((n) => n.id === npcId)!;
+      hero.x = npc.x;
+      hero.y = npc.y + 1;
+      t += 150;
+      world.handleMessage(
+        hero.id,
+        { type: 'quest_dialogue_action', npcId, action: 'advance_quest', questId: 'quest_valenhold_grand_tour' },
+        t
+      );
+
+      const exit = INTERIOR_BLUEPRINTS[interiorId]!.map.portals[0];
+      hero.x = exit.x;
+      hero.y = exit.y;
+      t += 900;
+      world.handleMessage(hero.id, { type: 'use_portal', portalId: exit.id }, t);
+      expect(hero.zoneId).toBe('valenhold');
+    };
+
+    visitLandmark('valenhold_pet_sanctuary', 'npc_pet_keeper');
+    visitLandmark('valenhold_bank', 'npc_banker');
+    visitLandmark('valenhold_forge', 'npc_blacksmith');
+    visitLandmark('valenhold_library', 'npc_librarian');
+
+    // Return to Lyra the Gatekeeper to finish Welcome to Valenhold
+    hero.x = lyraPlaza.x;
+    hero.y = lyraPlaza.y + 1;
+    t += 150;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_pq', action: 'advance_quest', questId: 'quest_valenhold_grand_tour' },
+      t
+    );
+
+    expect(getQuestStatus(hero, 'quest_valenhold_grand_tour')).toBe('completed');
+    expect(getPlayerQuestPoints(hero).earned).toBe(qpBefore + 1);
+    expect(hero.gold).toBe(goldBefore + 150);
+    expect(hero.inventory.some((i) => i.templateId === 'starlight_stone' && i.quantity >= 2)).toBe(true);
+  });
+});

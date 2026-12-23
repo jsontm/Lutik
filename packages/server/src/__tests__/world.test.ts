@@ -99,6 +99,7 @@ import {
   isPointInPortal,
   isPointInTelegraph,
   isTileWalkable,
+  isTutorialZoneId,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
@@ -124,6 +125,7 @@ import {
   PLAYER_TITLES,
   PQ_DEFINITIONS,
   PQ_LIST,
+  QUEST_DEFINITIONS,
   QUEST_ITEM_DROP_RULES,
   QUEST_LIST,
   RARITY_TABLE,
@@ -134,6 +136,7 @@ import {
   SKILL_BRANCH_MAP,
   sortPlayerInventory,
   SPELLS,
+  STARFALL_FIRST_QUEST_ID,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
   TOTAL_QUEST_POINTS,
@@ -141,9 +144,15 @@ import {
   TRIAL_MOUNT_UNLOCK_WAVE,
   TRIAL_SHOP_STOCK,
   TRIAL_SKIN_UNLOCK_WAVE,
+  TUTORIAL_GROVE_BLUEPRINT,
+  TUTORIAL_GROVE_ZONE_ID,
+  TUTORIAL_HARBOR_BLUEPRINT,
+  TUTORIAL_HARBOR_ZONE_ID,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID,
   TUTORIAL_MENU_GUIDES,
+  TUTORIAL_RUINS_BLUEPRINT,
+  TUTORIAL_RUINS_ZONE_ID,
   TUTORIAL_STEP_ORDER,
   TUTORIAL_STEP_REQUIREMENTS,
   VALENHOLD_HARBOR_SPAWN,
@@ -245,8 +254,9 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('upgrades gear with Starlight Stones and respects Warding Charm protection on +5 failure', async () => {
     const store = new MemoryCharacterStore();
-    // Force success first, then force fail (0.99 > successRate)
-    const world = new GameWorld(store, createDeterministicRng([0.1, 0.99]));
+    // Control upgrade rolls directly (independent of constructor monster spawn RNG calls)
+    let roll = 0.1;
+    const world = new GameWorld(store, () => roll);
     const messages: ServerMessage[] = [];
 
     const knight = await world.addPlayer('Arthur', 'knight', (m) => messages.push(m));
@@ -270,6 +280,7 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.gold = 2000;
     const stones = knight.inventory.find((i) => i.templateId === 'starlight_stone')!;
     stones.quantity = 10;
+    roll = 0.99;
 
     world.handleMessage(knight.id, { type: 'upgrade_item', itemId: weapon.id, useSafeCharm: true }, 2000);
     const lastUpgrade = [...messages].reverse().find((m) => m.type === 'upgrade_result');
@@ -915,7 +926,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(MONSTER_TEMPLATES.caldera_magma_hound.respawnMs).toBe(28000);
     // Every respawning non-dummy overworld combat monster has a relaxed respawn timer (>= 17s)
     for (const tpl of Object.values(MONSTER_TEMPLATES)) {
-      if (!tpl.isTrainingDummy && tpl.respawnMs > 0 && !tpl.zoneTags.includes('tutorial_island')) {
+      if (!tpl.isTrainingDummy && tpl.respawnMs > 0 && !tpl.zoneTags.some((z) => isTutorialZoneId(z))) {
         expect(tpl.respawnMs, `${tpl.id} respawnMs`).toBeGreaterThanOrEqual(17000);
       }
     }
@@ -1831,7 +1842,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
     expect(QUEST_LIST.length).toBeGreaterThanOrEqual(35);
-    expect(TOTAL_QUEST_POINTS).toBe(73);
+    expect(TOTAL_QUEST_POINTS).toBe(74);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -2134,7 +2145,7 @@ describe('Lutik MMORPG Core Systems', () => {
       earned: 4,
       total: TOTAL_QUEST_POINTS,
       completedCount: 3,
-      totalCount: QUEST_LIST.length
+      totalCount: QUEST_LIST.filter((q) => !q.isTutorialQuest).length
     });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
@@ -7406,24 +7417,27 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(legacySocialSystem.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(legacySocialSystem.tutorial?.step).toBe('menu_social');
 
-    // Gate premature boat boarding & teleports while on Starfall Isle
-    const harborBoat = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')!;
+    // Gate premature boat boarding (in Starfall Harbor) & teleports while on Starfall Archipelago
+    const harborBoat = TUTORIAL_HARBOR_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')!;
     expect(harborBoat).toBeTruthy();
     expect(harborBoat.style).toBe('boat');
-    ranger.x = harborBoat.x;
-    ranger.y = harborBoat.y;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: harborBoat.id }, 1000);
-    expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
     world.handleMessage(ranger.id, { type: 'home_teleport' }, 1050);
     expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
 
-    // Talking to Guide Lyra surfaces an NPC dialogue with a tutorial_skip option
+    // Talking to Elder Lyra opens a real 2-sided RPG conversation with Starfall Ch. 1 progression (no legacy instant skip button in NPC choices)
     const lyra = TUTORIAL_ISLAND_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tutorial_guide')!;
     ranger.x = lyra.x;
     ranger.y = lyra.y + 1;
     world.handleMessage(ranger.id, { type: 'interact_npc', npcId: lyra.id }, 1100);
     const dlg = [...msgs].reverse().find((m) => m.type === 'npc_dialogue');
-    expect(dlg && dlg.type === 'npc_dialogue' && dlg.payload.choices.some((c) => c.action === 'tutorial_skip')).toBe(true);
+    expect(dlg && dlg.type === 'npc_dialogue' && dlg.payload.isFirstMeeting).toBe(true);
+    expect(
+      dlg &&
+        dlg.type === 'npc_dialogue' &&
+        dlg.payload.choices.some((c) => c.action === 'advance_quest' && c.questId === STARFALL_FIRST_QUEST_ID)
+    ).toBe(true);
+    expect(ranger.quests?.[STARFALL_FIRST_QUEST_ID]?.status).toBe('in_progress');
+    expect(ranger.pinnedQuestId).toBe(STARFALL_FIRST_QUEST_ID);
 
     // Step 1/14 (move): Must walk in ALL 4 directions (right, left, up, down) -> advances to 'attack'
     ranger.x = TUTORIAL_ISLAND_BLUEPRINT.map.spawnX;
@@ -7546,8 +7560,23 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_stats' }, t + 100);
     expect(ranger.tutorial?.step).toBe('gather');
 
-    // Step 6/13 (gather): Forage Sunleaf Herbs in South Skilling Glade (multi-step snip session) -> advances to 'menu_skills'
-    const herbNode = TUTORIAL_ISLAND_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tutorial_herb_1')!;
+    // Cross East Road portals: Starfall Landing -> Starfall Grove -> Starfall Ruin Glade
+    const toGrove = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_landing_to_grove')!;
+    ranger.x = toGrove.x;
+    ranger.y = toGrove.y;
+    t += 900;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: toGrove.id }, t);
+    expect(ranger.zoneId).toBe(TUTORIAL_GROVE_ZONE_ID);
+
+    const toRuins = TUTORIAL_GROVE_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_grove_to_ruins')!;
+    ranger.x = toRuins.x;
+    ranger.y = toRuins.y;
+    t += 900;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: toRuins.id }, t);
+    expect(ranger.zoneId).toBe(TUTORIAL_RUINS_ZONE_ID);
+
+    // Step 6/13 (gather): Forage Sunleaf Herbs in Starfall Ruin Glade (multi-step snip session) -> advances to 'menu_skills'
+    const herbNode = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_herb_1')!;
     ranger.x = herbNode.x;
     ranger.y = herbNode.y - 1;
     t += 200;
@@ -7590,6 +7619,18 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 125);
     expect(ranger.tutorial?.step).toBe('menu_social');
 
+    // Cross into Starfall Harbor and verify premature boarding is still blocked before 'depart'
+    const toHarbor = TUTORIAL_RUINS_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_ruins_to_harbor')!;
+    ranger.x = toHarbor.x;
+    ranger.y = toHarbor.y;
+    t += 900;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: toHarbor.id }, t);
+    expect(ranger.zoneId).toBe(TUTORIAL_HARBOR_ZONE_ID);
+    ranger.x = harborBoat.x;
+    ranger.y = harborBoat.y;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: harborBoat.id }, t + 50);
+    expect(ranger.zoneId).toBe(TUTORIAL_HARBOR_ZONE_ID);
+
     // Step 10/13 (menu_social): Must open ALL 3 (Party, Guild, Friends) before advancing to 'menu_system'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'guild' }, t);
@@ -7609,121 +7650,81 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_system' }, t + 100);
     expect(ranger.tutorial?.step).toBe('depart');
 
-    // Guide Lyra on 'depart' must NOT offer an instant-teleport 'tutorial_complete' button!
-    ranger.x = lyra.x;
-    ranger.y = lyra.y + 1;
-    msgs.length = 0;
-    world.handleMessage(ranger.id, { type: 'interact_npc', npcId: lyra.id }, t + 60);
-    const departDlg = [...msgs].reverse().find((m) => m.type === 'npc_dialogue');
-    expect(departDlg && departDlg.type === 'npc_dialogue' && departDlg.payload.choices.some((c) => c.action === 'tutorial_complete')).toBe(false);
-
     // Remote tutorial_complete button press away from the boat must NOT teleport the player!
+    ranger.x = 6;
+    ranger.y = 13;
     world.handleMessage(ranger.id, { type: 'tutorial_complete' }, t + 80);
-    expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(ranger.zoneId).toBe(TUTORIAL_HARBOR_ZONE_ID);
 
-    // Non-lethal safety net on Starfall Isle: fatal blow clamps HP to >= 20% maxHp
-    const practiceSlime = Array.from(tutZone.monsters.values()).find((m) => m.templateId === 'tutorial_slime')!;
+    // Non-lethal safety net on Starfall Archipelago: fatal blow clamps HP to >= 20% maxHp
+    const harborZone = (
+      world as unknown as {
+        zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number }> }>;
+      }
+    ).zones.get(TUTORIAL_HARBOR_ZONE_ID)!;
+    const harborCrab = Array.from(harborZone.monsters.values()).find((m) => m.templateId === 'tutorial_crab')!;
     ranger.hp = 5;
     (world as unknown as { applyMonsterHitToPlayer: (...args: unknown[]) => void }).applyMonsterHitToPlayer(
-      practiceSlime,
+      harborCrab,
       500,
       (world as unknown as { players: Map<string, unknown> }).players.get(ranger.id),
-      tutZone,
+      harborZone,
       t + 100
     );
     expect(ranger.hp).toBeGreaterThanOrEqual(Math.ceil(ranger.maxHp * 0.2));
 
-    // Step 13/13 (depart): Physically walk east off the pier onto the moored boat deck -> graduates to Valenhold Haven!
+    // Step 13/13 (depart): Physically walk east off Starfall Harbor Pier onto the moored boat deck -> immediate full control in Valenhold!
     const goldBefore = ranger.gold;
     const xpBefore = ranger.xp;
-    ranger.x = 22.5;
-    ranger.y = 9.2;
+    ranger.x = 29.8;
+    ranger.y = 13.0;
     t += 850;
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, t);
-    for (let i = 0; i < 30 && ranger.zoneId === TUTORIAL_ISLAND_ZONE_ID; i++) {
+    for (let i = 0; i < 30 && ranger.zoneId === TUTORIAL_HARBOR_ZONE_ID; i++) {
       t += 50;
       world.tick(t);
     }
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
     expect(ranger.zoneId).toBe('valenhold');
-    expect(ranger.tutorial?.completed).toBe(false);
-    expect(ranger.tutorial?.skipped).toBe(false);
-    expect(ranger.tutorial?.step).toBe('town_pet_sanctuary');
-    expect(ranger.gold).toBe(goldBefore + 60);
-    expect(ranger.xp).toBeGreaterThanOrEqual(xpBefore + 100);
-    expect((ranger.discoveredZones ?? []).includes('valenhold')).toBe(true);
-    expect((ranger.discoveredZones ?? []).includes(TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
-
-    // STRICT ONE-WAY LOCKOUT (even while Valenhold Town Tour is still active!): can NEVER return to Starfall Isle!
-    world.handleMessage(ranger.id, { type: 'fast_travel', targetZoneId: TUTORIAL_ISLAND_ZONE_ID }, t + 200);
-    expect(ranger.zoneId).toBe('valenhold');
-    const tamperedLoad = normalizeLoadedPlayer({
-      ...structuredClone(ranger),
-      zoneId: TUTORIAL_ISLAND_ZONE_ID,
-      discoveredZones: ['valenhold', TUTORIAL_ISLAND_ZONE_ID]
-    });
-    expect(tamperedLoad.zoneId).toBe('valenhold');
-    expect(tamperedLoad.tutorial?.completed).toBe(false);
-    expect(tamperedLoad.tutorial?.step).toBe('town_pet_sanctuary');
-    expect((tamperedLoad.discoveredZones ?? []).includes(TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
-
-    // Part 2 — Valenhold Haven Town Tour (Steps 14-17: Pet Sanctuary, Royal Bank, Orin's Forge, Grand Library)
-    const vh = OVERWORLD_BLUEPRINTS.valenhold.map;
-    const visitTownStop = (targetZoneId: string, npcId: string): void => {
-      const door = vh.portals.find((p) => p.targetZoneId === targetZoneId)!;
-      expect(door, `Missing Valenhold door to ${targetZoneId}`).toBeTruthy();
-      ranger.x = door.x;
-      ranger.y = door.y;
-      t += 900;
-      world.handleMessage(ranger.id, { type: 'use_portal', portalId: door.id }, t);
-      expect(ranger.zoneId).toBe(targetZoneId);
-      const npc = INTERIOR_BLUEPRINTS[targetZoneId]!.map.npcs.find((n) => n.id === npcId)!;
-      expect(npc, `Missing NPC ${npcId} in ${targetZoneId}`).toBeTruthy();
-      ranger.x = npc.x;
-      ranger.y = npc.y + 1;
-      t += 100;
-      world.handleMessage(ranger.id, { type: 'interact_npc', npcId }, t);
-      const exitDoor = INTERIOR_BLUEPRINTS[targetZoneId]!.map.portals[0];
-      ranger.x = exitDoor.x;
-      ranger.y = exitDoor.y;
-      t += 900;
-      world.handleMessage(ranger.id, { type: 'use_portal', portalId: exitDoor.id }, t);
-      expect(ranger.zoneId).toBe('valenhold');
-    };
-
-    // Out-of-order check: visiting Royal Bank early records npc_banker while keeping current step on Pet Sanctuary
-    visitTownStop('valenhold_bank', 'npc_banker');
-    expect(ranger.tutorial?.completed).toBe(false);
-    expect(ranger.tutorial?.step).toBe('town_pet_sanctuary');
-    expect(ranger.tutorial?.visitedTownNpcs).toContain('npc_banker');
-
-    // Visiting Keeper Willow inside Pet Sanctuary completes Pet Sanctuary AND auto-skips already-visited Royal Bank -> Orin's Forge!
-    visitTownStop('valenhold_pet_sanctuary', 'npc_pet_keeper');
-    expect(ranger.tutorial?.completed).toBe(false);
-    expect(ranger.tutorial?.step).toBe('town_forge');
-    expect(ranger.tutorial?.visitedTownNpcs).toEqual(expect.arrayContaining(['npc_banker', 'npc_pet_keeper']));
-
-    // Save/reload persistence mid-Town-Tour preserves step='town_forge' and visitedTownNpcs!
-    const reloadedMidTour = normalizeLoadedPlayer(structuredClone(ranger));
-    expect(reloadedMidTour.tutorial?.completed).toBe(false);
-    expect(reloadedMidTour.tutorial?.step).toBe('town_forge');
-    expect(reloadedMidTour.tutorial?.visitedTownNpcs).toEqual(expect.arrayContaining(['npc_banker', 'npc_pet_keeper']));
-
-    // Step 16/17: Visit Orin inside Orin's Smithy (Forge) -> advances to Grand Library
-    visitTownStop('valenhold_forge', 'npc_blacksmith');
-    expect(ranger.tutorial?.completed).toBe(false);
-    expect(ranger.tutorial?.step).toBe('town_library');
-
-    // Step 17/17: Visit Archivist Aldous inside Valenhold Grand Library -> completes entire Tutorial (+100g & +100 XP)!
-    const goldBeforeTourEnd = ranger.gold;
-    const totalXpBeforeTourEnd = ranger.xp + (ranger.level > 1 ? 300 : 0);
-    visitTownStop('valenhold_library', 'npc_librarian');
     expect(ranger.tutorial?.completed).toBe(true);
     expect(ranger.tutorial?.skipped).toBe(false);
-    expect(ranger.gold).toBe(goldBeforeTourEnd + 100);
-    expect(ranger.xp + (ranger.level > 1 ? 300 : 0)).toBeGreaterThanOrEqual(totalXpBeforeTourEnd + 100);
+    expect(ranger.gold).toBe(goldBefore + 60);
+    expect(ranger.xp).toBeGreaterThanOrEqual(xpBefore + 100);
+    expect(ranger.quests?.['quest_msq_01_valenhold_call']?.status).toBe('in_progress');
+    expect(ranger.pinnedQuestId).toBe('quest_msq_01_valenhold_call');
+    expect((ranger.discoveredZones ?? []).includes('valenhold')).toBe(true);
+    expect((ranger.discoveredZones ?? []).some((z) => isTutorialZoneId(z))).toBe(false);
 
-    // Mid-tutorial skip: Wizard skips directly from Starfall Isle to Valenhold Haven cleanly (skips Town Tour too)
+    // STRICT ONE-WAY LOCKOUT across ALL 4 Starfall zones: can NEVER return to Starfall Archipelago!
+    for (const tutZoneId of [TUTORIAL_ISLAND_ZONE_ID, TUTORIAL_GROVE_ZONE_ID, TUTORIAL_RUINS_ZONE_ID, TUTORIAL_HARBOR_ZONE_ID]) {
+      world.handleMessage(ranger.id, { type: 'fast_travel', targetZoneId: tutZoneId }, t + 200);
+      expect(ranger.zoneId).toBe('valenhold');
+      const tamperedLoad = normalizeLoadedPlayer({
+        ...structuredClone(ranger),
+        zoneId: tutZoneId,
+        discoveredZones: ['valenhold', tutZoneId]
+      });
+      expect(tamperedLoad.zoneId).toBe('valenhold');
+      expect(tamperedLoad.tutorial?.completed).toBe(true);
+      expect((tamperedLoad.discoveredZones ?? []).some((z) => isTutorialZoneId(z))).toBe(false);
+    }
+
+    // Legacy save on retired Valenhold Town Tour ('town_pet_sanctuary') migrates cleanly into immediate full control!
+    const retiredTourSave = normalizeLoadedPlayer({
+      ...structuredClone(ranger),
+      tutorial: {
+        completed: false,
+        skipped: false,
+        step: 'town_pet_sanctuary',
+        movedTiles: 10,
+        attacksLanded: 6
+      }
+    });
+    expect(retiredTourSave.zoneId).toBe('valenhold');
+    expect(retiredTourSave.tutorial?.completed).toBe(true);
+    expect(QUEST_DEFINITIONS.quest_valenhold_grand_tour.questPoints).toBe(1);
+
+    // Mid-tutorial skip: Wizard skips directly from Starfall Isle to Valenhold Haven cleanly
     const wizard = await world.addPlayer('SkipMage', 'wizard', () => {}, { startOnTutorial: true });
     expect(wizard.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(wizard.equipment.weapon?.templateId).toBe('toy_wand');
@@ -7731,6 +7732,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(wizard.zoneId).toBe('valenhold');
     expect(wizard.tutorial?.completed).toBe(true);
     expect(wizard.tutorial?.skipped).toBe(true);
+    expect(wizard.quests?.['quest_msq_01_valenhold_call']?.status).toBe('in_progress');
 
     // Creation-time skip: Knight with skipTutorial: true spawns straight into Valenhold Haven
     const skippedKnight = await world.addPlayer('VeteranK', 'knight', () => {}, {
@@ -8017,8 +8019,7 @@ describe('Lutik MMORPG Core Systems', () => {
       }
     }
 
-    // Guide Lyra's menu_stats & menu_abilities dialogues stay completely free of AP/SP jargon
-    newcomer.tutorial!.step = 'menu_stats';
+    // Starfall Isle NPC dialogues & Ch. 2 Training Yard quest copy stay completely free of AP/SP jargon
     const guideNpc = TUTORIAL_ISLAND_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tutorial_guide')!;
     newcomer.x = guideNpc.x;
     newcomer.y = guideNpc.y + 1;
@@ -8028,19 +8029,17 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(dialogueMsg).toBeTruthy();
     if (dialogueMsg?.type === 'npc_dialogue') {
       expect(dialogueMsg.payload.greeting).not.toMatch(forbiddenPointTerms);
-      expect(dialogueMsg.payload.greeting).toContain('Stat Points');
+      expect(dialogueMsg.payload.isFirstMeeting).toBe(true);
     }
 
-    newcomer.tutorial!.step = 'menu_abilities';
-    tutorialMsgs.length = 0;
-    world.handleMessage(newcomer.id, { type: 'interact_npc', npcId: guideNpc.id }, now + 17_000);
-    const abDialogueMsg = tutorialMsgs.find((m) => m.type === 'npc_dialogue');
-    expect(abDialogueMsg).toBeTruthy();
-    if (abDialogueMsg?.type === 'npc_dialogue') {
-      expect(abDialogueMsg.payload.greeting).not.toMatch(forbiddenPointTerms);
-      expect(abDialogueMsg.payload.greeting).toContain('Ability Points');
-      expect(abDialogueMsg.payload.greeting).toContain('Ability Tree');
+    const ch2 = QUEST_DEFINITIONS.quest_tut_02_training_yard;
+    expect(ch2.shortSummary).not.toMatch(forbiddenPointTerms);
+    for (const st of ch2.stages) {
+      expect(st.objectiveLabel).not.toMatch(forbiddenPointTerms);
+      expect(st.journalEntry).not.toMatch(forbiddenPointTerms);
     }
+    expect(ch2.stages.some((s) => s.objectiveLabel.includes('Ability Point'))).toBe(true);
+    expect(ch2.stages.some((s) => s.objectiveLabel.includes('Stat Points'))).toBe(true);
   });
 
   it('lands Tutorial Island graduates on Valenhold Harbor Dock and sorts inventory gear by class', async () => {

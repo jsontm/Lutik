@@ -506,6 +506,92 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 12.6, y: 13.4 },
     { kind: 'fern', x: 3.4, y: 13.2, groundLayer: true },
     { kind: 'fern', x: 17.6, y: 7.2, groundLayer: true }
+  ],
+  tutorial_island: [
+    // Landing beach driftwood crates & welcoming lanterns
+    { kind: 'supply_crates', x: 3.0, y: 10.0 },
+    { kind: 'brazier', x: 6.0, y: 10.0 },
+    { kind: 'brazier', x: 10.0, y: 10.0 },
+    { kind: 'brazier', x: 14.0, y: 10.0 },
+    // Village wildflowers & seaside rocks
+    { kind: 'flowers_gold', x: 7.5, y: 14.2, groundLayer: true },
+    { kind: 'flowers_blue', x: 12.6, y: 14.6, groundLayer: true },
+    { kind: 'flowers_red', x: 9.2, y: 8.4, groundLayer: true },
+    { kind: 'fern', x: 14.4, y: 8.2, groundLayer: true },
+    { kind: 'stump', x: 6.2, y: 6.4 },
+    // Training Yard fences, weapon racks, archery target & torches
+    { kind: 'fence_h', x: 16.0, y: 9.0 },
+    { kind: 'fence_h', x: 17.0, y: 9.0 },
+    { kind: 'fence_h', x: 19.0, y: 9.0 },
+    { kind: 'fence_h', x: 25.0, y: 9.0 },
+    { kind: 'fence_h', x: 26.0, y: 9.0 },
+    { kind: 'fence_h', x: 27.0, y: 9.0 },
+    { kind: 'weapon_rack', x: 17.0, y: 4.0 },
+    { kind: 'bow_rack', x: 28.0, y: 4.0 },
+    { kind: 'archery_target', x: 29.0, y: 6.0 },
+    { kind: 'brazier', x: 20.0, y: 9.2 },
+    { kind: 'brazier', x: 24.0, y: 9.2 },
+    // East road archway lanterns
+    { kind: 'brazier', x: 33.0, y: 10.0 },
+    { kind: 'brazier', x: 33.0, y: 14.0 }
+  ],
+  tutorial_grove: [
+    // West entry & roadside warm braziers
+    { kind: 'brazier', x: 3.0, y: 10.0 },
+    { kind: 'brazier', x: 3.0, y: 14.0 },
+    { kind: 'brazier', x: 32.0, y: 10.0 },
+    { kind: 'brazier', x: 32.0, y: 14.0 },
+    // Hearthside camp supply crates, banquet table & wildflowers
+    { kind: 'supply_crates', x: 17.0, y: 19.6 },
+    { kind: 'banquet_table', x: 22.8, y: 19.6 },
+    { kind: 'flowers_gold', x: 9.5, y: 14.2, groundLayer: true },
+    { kind: 'flowers_blue', x: 14.2, y: 15.2, groundLayer: true },
+    { kind: 'fern', x: 24.4, y: 15.2, groundLayer: true },
+    { kind: 'stump', x: 13.0, y: 7.0 },
+    // Copper Bluff quarry props (safe distance from anvil at (25, 5) & Bramwell at (19, 7))
+    { kind: 'coal_bin', x: 22.0, y: 4.0 },
+    { kind: 'ingot_stack', x: 27.6, y: 7.0 },
+    { kind: 'quench_trough', x: 23.0, y: 7.4 },
+    { kind: 'brazier', x: 18.0, y: 8.6 },
+    { kind: 'brazier', x: 22.0, y: 8.6 }
+  ],
+  tutorial_ruins: [
+    // Illuminated arcane floor circle in the southern sanctuary (ground layer — walkable!)
+    { kind: 'arcane_circle', x: 15.0, y: 16.0, groundLayer: true, scaleTiles: 3 },
+    { kind: 'arcane_crystal', x: 9.0, y: 14.4 },
+    { kind: 'arcane_crystal', x: 23.0, y: 14.4 },
+    { kind: 'herb_shelf', x: 14.2, y: 13.8 },
+    { kind: 'spell_pedestal', x: 18.2, y: 13.8 },
+    { kind: 'flowers_blue', x: 10.4, y: 17.5, groundLayer: true },
+    { kind: 'flowers_gold', x: 22.2, y: 17.5, groundLayer: true },
+    { kind: 'fern', x: 8.2, y: 9.0, groundLayer: true },
+    { kind: 'fern', x: 25.0, y: 9.0, groundLayer: true },
+    // Ruin courtyard mossy rocks & road torches
+    { kind: 'rock', x: 7.2, y: 3.4 },
+    { kind: 'rock', x: 27.6, y: 3.6 },
+    { kind: 'brazier', x: 3.0, y: 9.0 },
+    { kind: 'brazier', x: 3.0, y: 13.0 },
+    { kind: 'brazier', x: 30.5, y: 9.0 },
+    { kind: 'brazier', x: 30.5, y: 13.0 }
+  ],
+  tutorial_harbor: [
+    // Harbor Square maritime crates, lanterns & heraldic banners
+    { kind: 'brazier', x: 15.2, y: 11.2 },
+    { kind: 'brazier', x: 23.8, y: 11.2 },
+    { kind: 'brazier', x: 23.8, y: 15.8 },
+    { kind: 'supply_crates', x: 18.2, y: 16.2 },
+    { kind: 'supply_crates', x: 22.0, y: 16.2 },
+    { kind: 'shield_banner', x: 24.8, y: 11.4 },
+    { kind: 'shield_banner', x: 24.8, y: 15.0 },
+    // Pinch Cove cliffside boulders & warning braziers
+    { kind: 'brazier', x: 11.2, y: 9.2 },
+    { kind: 'brazier', x: 16.2, y: 9.2 },
+    { kind: 'rock', x: 6.2, y: 3.2 },
+    { kind: 'rock', x: 21.4, y: 3.4 },
+    { kind: 'flowers_gold', x: 7.4, y: 15.4, groundLayer: true },
+    { kind: 'flowers_red', x: 10.6, y: 16.8, groundLayer: true },
+    { kind: 'brazier', x: 3.0, y: 11.0 },
+    { kind: 'brazier', x: 3.0, y: 15.0 }
   ]
 };
 

@@ -151,6 +151,51 @@ export type QuestStageObjective =
       pqId?: string;
       count: number;
       targetName: string;
+    }
+  | {
+      kind: 'equip_item';
+      itemTemplateId?: string;
+      targetName: string;
+    }
+  | {
+      kind: 'attack_dummy';
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'use_move_ability';
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'hit_combat_ability';
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'spend_sp';
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'spend_ap';
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'open_skill_guide';
+      targetName: string;
+    }
+  | {
+      kind: 'open_world_map';
+      targetName: string;
+    }
+  | {
+      kind: 'gather_essence';
+      essenceTemplateId?: string;
+      zoneId?: string;
+      count: number;
+      targetName: string;
     };
 
 export interface QuestStageDef {
@@ -178,6 +223,12 @@ export interface QuestRewards {
   summaryLines: string[];
 }
 
+export interface QuestGrantedItemSpec {
+  templateId: string;
+  quantity?: number;
+  slotIntoToolBelt?: boolean;
+}
+
 export interface QuestDefinition {
   id: string;
   order: number;
@@ -187,6 +238,7 @@ export interface QuestDefinition {
   storyLine?: 'main' | 'side';
   chapterLabel?: string;
   isGrindHunt?: boolean;
+  isTutorialQuest?: boolean;
   nextQuestId?: string;
   questPoints: number;
   shortSummary: string;
@@ -196,6 +248,8 @@ export interface QuestDefinition {
   startLocationHint: string;
   startHint: string;
   requirements: QuestRequirements;
+  onAcceptItems?: QuestGrantedItemSpec[];
+  onStageItems?: Record<string, QuestGrantedItemSpec[]>;
   acceptDialogue: {
     greeting: string;
     acceptLabel: string;
@@ -207,6 +261,8 @@ export interface QuestDefinition {
 }
 
 export const STARTER_MAIN_STORY_QUEST_ID = 'quest_msq_01_valenhold_call';
+export const STARFALL_FIRST_QUEST_ID = 'quest_tut_01_awakening';
+export const STARFALL_FINAL_QUEST_ID = 'quest_tut_06_harbor_trial';
 
 export interface QuestUnlockMeta {
   id: QuestUnlockId;
@@ -3094,6 +3150,644 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['2 Quest Points & 36,000 Hero XP', '8× Starlight Stone & 2× Warding Charm', '5,800 Gold Bounty']
     },
     completionSummary: 'You dominated the volcanic rim and claimed the Caldera Watch Board bounty!'
+  },
+
+  // ==================== STARFALL ARCHIPELAGO PROLOGUE (4-MAP HANDS-ON TUTORIAL) ====================
+  quest_tut_01_awakening: {
+    id: 'quest_tut_01_awakening',
+    order: 901,
+    name: 'Starfall Ch. 1: Waking on the Shore',
+    difficulty: 'novice',
+    category: 'story',
+    storyLine: 'main',
+    chapterLabel: 'Starfall 1/6',
+    isTutorialQuest: true,
+    nextQuestId: 'quest_tut_02_training_yard',
+    questPoints: 0,
+    shortSummary: 'Meet Elder Lyra in Starfall Village and equip your first piece of adventurer gear.',
+    startNpcId: 'npc_tutorial_guide',
+    startNpcName: 'Elder Lyra',
+    startZoneId: 'tutorial_island',
+    startLocationHint: 'Starfall Landing • Sunlit Village Plaza',
+    startHint: 'Walk east from the sandy beach into Starfall Village and speak with Elder Lyra.',
+    requirements: {},
+    onStageItems: {
+      meet_lyra: [{ templateId: 'starfall_novice_cape', quantity: 1 }]
+    },
+    acceptDialogue: {
+      greeting:
+        'Easy there, traveler—you washed ashore on Starfall Landing with the morning tide! Take a breath, find your footing, and let me get a proper cloak on your shoulders.',
+      acceptLabel: 'Speak with Elder Lyra',
+      acceptedReply: 'Good! Take this Starfall Novice Cape—open your Bag and slip it on so you feel the weight of real gear.'
+    },
+    stages: [
+      {
+        id: 'meet_lyra',
+        journalEntry: 'I washed ashore on Starfall Landing. Elder Lyra is waiting up the sunlit path in Starfall Village.',
+        objectiveLabel: 'Walk east & speak with Elder Lyra',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tutorial_guide',
+          buttonLabel: 'Introduce myself to Elder Lyra',
+          npcReply:
+            'Welcome to Starfall Isle! Here—take this Starfall Novice Cape. Open your Bag (B) or Character menu and tap it to equip it, then speak with me again!'
+        }
+      },
+      {
+        id: 'equip_novice_cape',
+        journalEntry:
+          'Elder Lyra gifted me a Starfall Novice Cape! I should open my Bag (B) and equip it to boost my Defense and HP.',
+        objectiveLabel: 'Open Bag & equip Starfall Novice Cape',
+        objective: {
+          kind: 'equip_item',
+          itemTemplateId: 'starfall_novice_cape',
+          targetName: 'Starfall Novice Cape'
+        }
+      },
+      {
+        id: 'report_lyra_gear',
+        journalEntry: 'My Starfall Novice Cape sits snug on my shoulders! Let me report back to Elder Lyra.',
+        objectiveLabel: 'Speak with Elder Lyra again',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tutorial_guide',
+          buttonLabel: 'Show Elder Lyra my equipped cape',
+          npcReply:
+            'Ha—now you look like a real adventurer! Take these rations and some field experience. Captain Garrick is waiting just north-east in the Training Yard to drill your combat skills!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 0,
+      gold: 25,
+      xp: 320,
+      items: [{ templateId: 'health_potion', quantity: 2 }],
+      summaryLines: ['Level Up to Lv. 2 (+5 Stat Points & +1 Ability Point)', '2× Health Potion & 25 Gold', 'Unlocks Captain Garrick’s Training Yard']
+    },
+    completionSummary: 'You found your footing on Starfall Landing and earned your first level up!'
+  },
+
+  quest_tut_02_training_yard: {
+    id: 'quest_tut_02_training_yard',
+    order: 902,
+    name: 'Starfall Ch. 2: Blade, Spell & Step',
+    difficulty: 'novice',
+    category: 'combat',
+    storyLine: 'main',
+    chapterLabel: 'Starfall 2/6',
+    isTutorialQuest: true,
+    nextQuestId: 'quest_tut_03_grove_survival',
+    questPoints: 0,
+    shortSummary:
+      'Drill weapon strikes, Step dodging, aimed abilities, Ability/Stat Points, and clear Tidepool Cove for Captain Garrick.',
+    startNpcId: 'npc_tut_captain',
+    startNpcName: 'Captain Garrick',
+    startZoneId: 'tutorial_island',
+    startLocationHint: 'Starfall Landing • North-East Training Yard',
+    startHint: 'Speak with Captain Garrick in the fenced Training Yard north-east of Elder Lyra.',
+    requirements: { completedQuests: ['quest_tut_01_awakening'] },
+    acceptDialogue: {
+      greeting:
+        'Stand tall, recruit! Before you cross the strait to Valenhold, I want your weapon arm loose, your Step dodge crisp, your Ability & Stat Points invested, and a few live Tidepool critters cleared off the beach!',
+      acceptLabel: 'Begin Combat Training',
+      acceptedReply: 'That’s the spirit! Step up to those straw dummies and give me four clean basic strikes first!'
+    },
+    stages: [
+      {
+        id: 'hit_dummies',
+        journalEntry: 'Captain Garrick wants me to practice 4 basic weapon strikes on the Straw Practice Dummies.',
+        objectiveLabel: 'Land 4 attacks on Straw Practice Dummies',
+        objective: {
+          kind: 'attack_dummy',
+          count: 4,
+          targetName: 'Dummy Strikes'
+        }
+      },
+      {
+        id: 'cast_step',
+        journalEntry: 'Now Captain Garrick wants me to test my Step dodge ability (Shift / Step button) to dash quickly.',
+        objectiveLabel: 'Use your Step dodge ability (Shift / Step)',
+        objective: {
+          kind: 'use_move_ability',
+          count: 1,
+          targetName: 'Step Dodge'
+        }
+      },
+      {
+        id: 'cast_combat_ability',
+        journalEntry:
+          'Next up: aim and land 3 hits with Pebble (Slot 1 — tap/click or hold & aim the ability button!).',
+        objectiveLabel: 'Hit targets 3 times with Pebble (Slot 1)',
+        objective: {
+          kind: 'hit_combat_ability',
+          count: 3,
+          targetName: 'Combat Ability Hits'
+        }
+      },
+      {
+        id: 'spend_ability_point',
+        journalEntry:
+          'Time to sharpen my class kit! Open the Abilities menu and spend an Ability Point in my Ability Tree.',
+        objectiveLabel: 'Open Abilities & spend 1 Ability Point',
+        objective: {
+          kind: 'spend_sp',
+          count: 1,
+          targetName: 'Ability Point Spent'
+        }
+      },
+      {
+        id: 'spend_stat_point',
+        journalEntry:
+          'I earned Stat Points from hitting Level 2! Open Stats / Character and invest them into my class attributes.',
+        objectiveLabel: 'Open Stats & spend Stat Points',
+        objective: {
+          kind: 'spend_ap',
+          count: 1,
+          targetName: 'Stat Points Spent'
+        }
+      },
+      {
+        id: 'clear_tidepool_cove',
+        journalEntry:
+          'Time for real combat! Head down to southern Tidepool Cove and defeat 4 Tidepool Slimes or Sand Crabs.',
+        objectiveLabel: 'Defeat 4 Tidepool Slimes or Sand Crabs',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'tutorial_island',
+          count: 4,
+          targetName: 'Tidepool Critters'
+        }
+      },
+      {
+        id: 'report_garrick',
+        journalEntry: 'I cleared Tidepool Cove without breaking a sweat! Report back to Captain Garrick.',
+        objectiveLabel: 'Report back to Captain Garrick',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_captain',
+          buttonLabel: 'Report Training Yard drills complete',
+          npcReply:
+            'Fine footwork and clean strikes! Slip on these Starfall Training Gloves—then head through the east road into Starfall Grove to meet Pip the Camp Cook!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 0,
+      gold: 35,
+      xp: 220,
+      items: [
+        { templateId: 'starfall_training_gloves', quantity: 1 },
+        { templateId: 'health_potion', quantity: 2 }
+      ],
+      summaryLines: ['Starfall Training Gloves (+2 ATK/MAG, +1 DEF)', '2× Health Potion, 35 Gold & 220 Hero XP', 'Road East → Starfall Grove']
+    },
+    completionSummary: 'You completed Captain Garrick’s combat drills and earned Starfall Training Gloves!'
+  },
+
+  quest_tut_03_grove_survival: {
+    id: 'quest_tut_03_grove_survival',
+    order: 903,
+    name: 'Starfall Ch. 3: Net, Axe & Hearth',
+    difficulty: 'novice',
+    category: 'skilling',
+    storyLine: 'main',
+    chapterLabel: 'Starfall 3/6',
+    isTutorialQuest: true,
+    nextQuestId: 'quest_tut_04_copper_and_anvil',
+    questPoints: 0,
+    shortSummary:
+      'Borrow Pip’s Starfall Net & Hatchet onto your Tool Belt, catch fresh fish, chop oak logs, and cook Grilled Perch.',
+    startNpcId: 'npc_tut_pip',
+    startNpcName: 'Pip the Camp Cook',
+    startZoneId: 'tutorial_grove',
+    startLocationHint: 'Starfall Grove • Hearthside Pond Pier (South-West)',
+    startHint: 'Take the east road from Starfall Landing into Starfall Grove and speak with Pip by the pond.',
+    requirements: { completedQuests: ['quest_tut_02_training_yard'] },
+    onAcceptItems: [
+      { templateId: 'starfall_practice_net', quantity: 1, slotIntoToolBelt: true },
+      { templateId: 'starfall_practice_hatchet', quantity: 1, slotIntoToolBelt: true }
+    ],
+    acceptDialogue: {
+      greeting:
+        'Ah, a fresh face from the Landing! Smell that brick oven? On the road, hot cooked food keeps you alive longer than potions alone. Let me clip a loaned Starfall Net and Hatchet right onto your Tool Belt!',
+      acceptLabel: 'Borrow Pip’s Net & Hatchet',
+      acceptedReply:
+        'Clipped straight to your Tool Belt—no swapping weapons needed! Walk up to the shoals off the pier and haul in 3 fresh fish!'
+    },
+    stages: [
+      {
+        id: 'catch_grove_fish',
+        journalEntry:
+          'Pip loaned me a Starfall Practice Net on my Tool Belt. Step onto the wooden pier and net 3 fish from the shoals!',
+        objectiveLabel: 'Net 3 fish from the Starfall Pond Pier',
+        objective: {
+          kind: 'gather_fish',
+          zoneId: 'tutorial_grove',
+          count: 3,
+          targetName: 'Starfall Fish'
+        }
+      },
+      {
+        id: 'chop_grove_oak',
+        journalEntry: 'Fresh fish caught! Now use my loaned Starfall Hatchet to chop 2 Oak Trees in Starfall Grove for cooking fuel.',
+        objectiveLabel: 'Chop 2 Oak Trees in Starfall Grove',
+        objective: {
+          kind: 'chop_tree',
+          zoneId: 'tutorial_grove',
+          count: 2,
+          targetName: 'Oak Trees'
+        }
+      },
+      {
+        id: 'cook_hearth_meal',
+        journalEntry: 'Walk over to the brick Hearthside Kitchen just east of the pond and cook 2 Grilled Perch!',
+        objectiveLabel: 'Cook 2 Grilled Perch at the Brick Kitchen',
+        objective: {
+          kind: 'cook_recipe',
+          count: 2,
+          targetName: 'Cooked Meals'
+        }
+      },
+      {
+        id: 'report_pip',
+        journalEntry: 'Golden, sizzling Grilled Perch! Bring word back to Pip the Camp Cook.',
+        objectiveLabel: 'Speak with Pip the Camp Cook',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_pip',
+          buttonLabel: 'Show Pip my fresh Grilled Perch',
+          npcReply:
+            'Now THAT smells heavenly! Keep a couple extra fillets for the road—and head north up to Copper Bluff to see Apprentice Bramwell at the forge!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 0,
+      gold: 40,
+      xp: 180,
+      skillXp: { fishing: 45, woodcutting: 45, cooking: 55 },
+      items: [{ templateId: 'grilled_perch', quantity: 2 }],
+      summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 40 Gold', 'North Trail → Copper Bluff Forge']
+    },
+    completionSummary: 'You mastered Fishing, Woodcutting, and Hearthside Cooking in Starfall Grove!'
+  },
+
+  quest_tut_04_copper_and_anvil: {
+    id: 'quest_tut_04_copper_and_anvil',
+    order: 904,
+    name: 'Starfall Ch. 4: Copper & Anvil',
+    difficulty: 'novice',
+    category: 'skilling',
+    storyLine: 'main',
+    chapterLabel: 'Starfall 4/6',
+    isTutorialQuest: true,
+    nextQuestId: 'quest_tut_05_herbs_and_runes',
+    questPoints: 0,
+    shortSummary:
+      'Borrow Bramwell’s Pickaxe, mine Copper Ore, smelt a Bronze Bar, forge a Whetstone, and inspect the Skills Unlock Guide.',
+    startNpcId: 'npc_tut_smith',
+    startNpcName: 'Apprentice Bramwell',
+    startZoneId: 'tutorial_grove',
+    startLocationHint: 'Starfall Grove • North-East Copper Bluff Terrace',
+    startHint: 'Walk north from the Grove path up onto the stone Copper Bluff terrace and talk to Apprentice Bramwell.',
+    requirements: { completedQuests: ['quest_tut_03_grove_survival'] },
+    onAcceptItems: [{ templateId: 'starfall_practice_pickaxe', quantity: 1, slotIntoToolBelt: true }],
+    acceptDialogue: {
+      greeting:
+        'Ho there! Hear that furnace roar? Every legendary blade in Lutik starts as raw ore in the rock face. Take my loaned Practice Pickaxe onto your Tool Belt and let’s smelt your first metal!',
+      acceptLabel: 'Borrow Bramwell’s Pickaxe',
+      acceptedReply: 'Solid grip! Crack open 3 Copper Veins right here on Copper Bluff, then step over to my Quarry Forge!'
+    },
+    stages: [
+      {
+        id: 'mine_copper',
+        journalEntry: 'Apprentice Bramwell slotted a Practice Pickaxe onto my Tool Belt. Mine 3 Copper Ore up on Copper Bluff.',
+        objectiveLabel: 'Mine 3 Copper Ore on Copper Bluff',
+        objective: {
+          kind: 'mine_ore',
+          zoneId: 'tutorial_grove',
+          count: 3,
+          targetName: 'Copper Ore'
+        }
+      },
+      {
+        id: 'smith_grove_gear',
+        journalEntry:
+          'Interact with the Starfall Quarry Forge & Anvil to smelt a Bronze Bar and forge a Runed Whetstone (2 smithing crafts).',
+        objectiveLabel: 'Smelt a Bronze Bar & forge a Whetstone (2 crafts)',
+        objective: {
+          kind: 'smith_recipe',
+          count: 2,
+          targetName: 'Smithing Crafts'
+        }
+      },
+      {
+        id: 'inspect_skills_guide',
+        journalEntry:
+          'Bramwell recommends checking the Skills menu: open Skills and tap any skill card to inspect its Level Unlock Guide!',
+        objectiveLabel: 'Open Skills & tap any skill’s Unlock Guide',
+        objective: {
+          kind: 'open_skill_guide',
+          targetName: 'Skills Unlock Guide'
+        }
+      },
+      {
+        id: 'report_bramwell',
+        journalEntry: 'My first bar and whetstone are forged, and I know how to check skill unlocks! Report back to Bramwell.',
+        objectiveLabel: 'Speak with Apprentice Bramwell',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_smith',
+          buttonLabel: 'Report back to Bramwell',
+          npcReply:
+            'Look at that finish—Orin back in Valenhold would be proud! Slip on this Starfall Bronze Ring, then take the east path into Starfall Ruin Glade to find Mystic Talia!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 0,
+      gold: 45,
+      xp: 200,
+      skillXp: { mining: 50, smithing: 60 },
+      items: [{ templateId: 'starfall_bronze_ring', quantity: 1 }],
+      summaryLines: ['Starfall Bronze Ring (+2 DEF, +14 HP, +2% Crit)', 'Mining & Smithing XP Boost + 45 Gold', 'Road East → Starfall Ruin Glade']
+    },
+    completionSummary: 'You mastered Mining, Smelting, and Smithing on Copper Bluff and earned a Starfall Bronze Ring!'
+  },
+
+  quest_tut_05_herbs_and_runes: {
+    id: 'quest_tut_05_herbs_and_runes',
+    order: 905,
+    name: 'Starfall Ch. 5: Potions, Runes & Ruins',
+    difficulty: 'novice',
+    category: 'skilling',
+    storyLine: 'main',
+    chapterLabel: 'Starfall 5/6',
+    isTutorialQuest: true,
+    nextQuestId: 'quest_tut_06_harbor_trial',
+    questPoints: 0,
+    shortSummary:
+      'Forage Sunleaf Herbs, brew an Elixir of Might, harvest Rune Essence, attune Waystone Runes, and clear the mossy ruins.',
+    startNpcId: 'npc_tut_mystic',
+    startNpcName: 'Mystic Talia',
+    startZoneId: 'tutorial_ruins',
+    startLocationHint: 'Starfall Ruin Glade • Alchemy & Runic Sanctuary',
+    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and speak with Mystic Talia by her cauldron.',
+    requirements: { completedQuests: ['quest_tut_04_copper_and_anvil'] },
+    acceptDialogue: {
+      greeting:
+        'Peace upon your footsteps, traveler! Steel alone won’t carry you across the Frontier—you’ll want alchemical elixirs in your pack and arcane runes on your belt. Shall we brew and attune together?',
+      acceptLabel: 'Learn Herblore & Runecrafting',
+      acceptedReply:
+        'Wonderful! Begin by foraging 2 golden Sunleaf Herbs blooming right beside my sanctuary—no tool needed!'
+    },
+    stages: [
+      {
+        id: 'forage_sunleaf',
+        journalEntry: 'Mystic Talia asked me to forage 2 Sunleaf Herbs from the blooming patches in Starfall Ruin Glade.',
+        objectiveLabel: 'Forage 2 Sunleaf Herbs in Ruin Glade',
+        objective: {
+          kind: 'gather_herb',
+          zoneId: 'tutorial_ruins',
+          count: 2,
+          targetName: 'Sunleaf Herbs'
+        }
+      },
+      {
+        id: 'brew_first_elixir',
+        journalEntry: 'Step up to Talia’s Alchemy Cauldron and brew an Elixir of Might from my Sunleaf Herbs!',
+        objectiveLabel: 'Brew an Elixir at Talia’s Cauldron',
+        objective: {
+          kind: 'brew_elixir',
+          count: 1,
+          targetName: 'Brewed Elixir'
+        }
+      },
+      {
+        id: 'harvest_essence',
+        journalEntry: 'Now chip 2 Rune Essence from the glowing Starfall Rune Monoliths south of the altar.',
+        objectiveLabel: 'Gather 2 Rune Essence from Starfall Monoliths',
+        objective: {
+          kind: 'gather_essence',
+          zoneId: 'tutorial_ruins',
+          count: 2,
+          targetName: 'Rune Essence'
+        }
+      },
+      {
+        id: 'craft_first_rune',
+        journalEntry: 'Bring my Rune Essence to the Starfall Runic Altar and attune Waystone Runes!',
+        objectiveLabel: 'Attune Runes at the Starfall Runic Altar',
+        objective: {
+          kind: 'craft_rune',
+          count: 1,
+          targetName: 'Attuned Runes'
+        }
+      },
+      {
+        id: 'clear_ruin_glade',
+        journalEntry:
+          'Put my combat buffs to the test! Head north into the mossy ruin arches and defeat 4 Starfall Beetles or Moss Wisps.',
+        objectiveLabel: 'Defeat 4 Starfall Beetles or Moss Wisps',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'tutorial_ruins',
+          count: 4,
+          targetName: 'Ruin Glade Foes'
+        }
+      },
+      {
+        id: 'report_talia',
+        journalEntry: 'The northern ruins are calm again! Return to Mystic Talia.',
+        objectiveLabel: 'Speak with Mystic Talia',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_mystic',
+          buttonLabel: 'Report my alchemy & ruin trial complete',
+          npcReply:
+            'Splendid work! You’ve mastered every craft on Starfall Isle. Take the east path into Starfall Harbor—Harbormaster Voss has one final trial before your voyage to Valenhold Haven!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 0,
+      gold: 50,
+      xp: 260,
+      skillXp: { herblore: 55, runecrafting: 55 },
+      items: [{ templateId: 'mana_potion', quantity: 2 }],
+      summaryLines: ['Herblore & Runecrafting XP Boost', '2× Mana Potion, 50 Gold & 260 Hero XP', 'Road East → Starfall Harbor']
+    },
+    completionSummary: 'You mastered Herblore, Runecrafting, and the Ruin Glade creatures!'
+  },
+
+  quest_tut_06_harbor_trial: {
+    id: 'quest_tut_06_harbor_trial',
+    order: 906,
+    name: 'Starfall Ch. 6: Charting for Valenhold',
+    difficulty: 'novice',
+    category: 'combat',
+    storyLine: 'main',
+    chapterLabel: 'Starfall 6/6',
+    isTutorialQuest: true,
+    questPoints: 0,
+    shortSummary:
+      'Chart Valenhold on your World Map, defeat King Pinch up in Pinch Cove, and earn your Valenhold Sailboat Charter!',
+    startNpcId: 'npc_tut_harbormaster',
+    startNpcName: 'Harbormaster Voss',
+    startZoneId: 'tutorial_harbor',
+    startLocationHint: 'Starfall Harbor • East Pier Square',
+    startHint: 'Head east from Starfall Ruin Glade into Starfall Harbor and talk to Harbormaster Voss by the pier.',
+    requirements: { completedQuests: ['quest_tut_05_herbs_and_runes'] },
+    acceptDialogue: {
+      greeting:
+        'Ahoy, hero! The Valenhold Sailboat is rigged and waiting right down that pier—but nobody sails off Starfall without reading the sea charts and proving they can handle a real boss telegraph! Ready for King Pinch?',
+      acceptLabel: 'Accept the Harbor Trial',
+      acceptedReply:
+        'First things first: open your World Map (M) to lay eyes on Valenhold Haven across the strait—then march north to Pinch Cove!'
+    },
+    stages: [
+      {
+        id: 'chart_world_map',
+        journalEntry: 'Harbormaster Voss wants me to open the World Map (M) and chart our voyage to Valenhold Haven.',
+        objectiveLabel: 'Open the World Map (M) to inspect Valenhold',
+        objective: {
+          kind: 'open_world_map',
+          targetName: 'World Map Charted'
+        }
+      },
+      {
+        id: 'defeat_king_pinch',
+        journalEntry:
+          'Time for my graduation trial! March north into Pinch Cove and defeat King Pinch (Lv.3 Mini-Boss) — Step out of his red Tidal Claw Slam ring and eat food if HP dips!',
+        objectiveLabel: 'Defeat King Pinch in Pinch Cove (North Beach)',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'tutorial_crab_boss',
+          zoneId: 'tutorial_harbor',
+          count: 1,
+          targetName: 'King Pinch'
+        }
+      },
+      {
+        id: 'stamp_passage_charter',
+        journalEntry: 'King Pinch is defeated! Return to Harbormaster Voss to stamp my Passage Charter and unlock the Valenhold Sailboat!',
+        objectiveLabel: 'Speak with Harbormaster Voss to unlock the Sailboat',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_harbormaster',
+          buttonLabel: 'Claim my Valenhold Passage Charter',
+          npcReply:
+            'BY THE TIDES, YOU TOPPLED KING PINCH! Your charter is stamped, the loaned island tools will stay with the harbor crew—step aboard the Valenhold Sailboat down the east pier whenever you’re ready!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 0,
+      gold: 120,
+      xp: 350,
+      items: [
+        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'health_potion', quantity: 3 }
+      ],
+      summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Health Potion', '120 Gold & 350 Hero XP']
+    },
+    completionSummary: 'You conquered King Pinch and earned full Passage to Valenhold Haven!'
+  },
+
+  // ==================== OPTIONAL VALENHOLD WELCOME SIDE QUEST (REPLACES FORCED TOWN TOUR) ====================
+  quest_valenhold_grand_tour: {
+    id: 'quest_valenhold_grand_tour',
+    order: 0.25,
+    name: 'Welcome to Valenhold',
+    difficulty: 'novice',
+    category: 'exploration',
+    storyLine: 'side',
+    questPoints: 1,
+    shortSummary:
+      'Optional guided welcome around Valenhold’s four landmarks: the Pet Sanctuary, Royal Bank, Orin’s Forge, and the Grand Library.',
+    startNpcId: 'npc_pq',
+    startNpcName: 'Lyra the Gatekeeper',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven • North-Central Plaza',
+    startHint: 'Speak with Lyra the Gatekeeper in Valenhold Plaza if you want a rewarding tour of the town’s services.',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        'Fresh off the Starfall ferry! Yes, Elder Lyra on Starfall Isle is my grandmother—small world, huh? Want a quick optional tour of Valenhold’s Pet Sanctuary, Royal Bank, Forge, and Library for some extra gold and Starlight Stones?',
+      acceptLabel: 'Sure, show me around Valenhold!',
+      acceptedReply:
+        'Awesome! Start at the south-west corner of town and say hello to Keeper Willow inside the Pet Sanctuary.'
+    },
+    stages: [
+      {
+        id: 'meet_willow',
+        journalEntry: 'Lyra suggested visiting Keeper Willow inside the Pet Sanctuary in south-west Valenhold.',
+        objectiveLabel: 'Visit Keeper Willow (Pet Sanctuary, SW Valenhold)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pet_keeper',
+          buttonLabel: '[Welcome Tour] Say hello to Keeper Willow',
+          npcReply:
+            'Welcome to Valenhold, friend! Whenever you earn pets or mounts on your adventures, stop by my sanctuary—next, head north to the Royal Bank and meet Vaultkeeper Cedric!'
+        }
+      },
+      {
+        id: 'meet_cedric',
+        journalEntry: 'Keeper Willow showed me the Pet Sanctuary! Next, meet Vaultkeeper Cedric inside the Royal Bank on the west side of town.',
+        objectiveLabel: 'Visit Vaultkeeper Cedric (Royal Bank, West Valenhold)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_banker',
+          buttonLabel: '[Welcome Tour] Meet Vaultkeeper Cedric',
+          npcReply:
+            'Your 60-slot vault is always open and monster-proof! Use "Deposit Resources" after long skilling trips—now head north-east to Orin’s Forge!'
+        }
+      },
+      {
+        id: 'meet_orin',
+        journalEntry: 'Vaultkeeper Cedric unlocked my Royal Vault! Next, drop by Orin the Forgemaster inside Orin’s Forge.',
+        objectiveLabel: 'Visit Orin the Forgemaster (Forge, North Valenhold)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_blacksmith',
+          buttonLabel: '[Welcome Tour] Meet Orin the Forgemaster',
+          npcReply:
+            'BWAHAHA! Good to have another fresh hammer in Valenhold! Bring Starlight Stones anytime you want to temper gear to +10—last stop on your tour is Archivist Aldous in the Grand Library!'
+        }
+      },
+      {
+        id: 'meet_aldous',
+        journalEntry: 'Orin showed me his forge! One last landmark: visit Archivist Aldous inside the Grand Library south of the square.',
+        objectiveLabel: 'Visit Archivist Aldous (Grand Library, South Valenhold)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_librarian',
+          buttonLabel: '[Welcome Tour] Meet Archivist Aldous',
+          npcReply:
+            'Ah, a curious mind! Every monster you slay fills in our Bestiary Codex—hit 100 kills to reveal every drop rate and weakness. Head back to Lyra in the plaza for your welcome gift!'
+        }
+      },
+      {
+        id: 'report_lyra_tour',
+        journalEntry: 'I met Willow, Cedric, Orin, and Aldous across Valenhold! Return to Lyra the Gatekeeper for my welcome gift.',
+        objectiveLabel: 'Return to Lyra the Gatekeeper (Valenhold Plaza)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: 'Finish my Valenhold Welcome Tour',
+          npcReply:
+            'Now you know every corner of Valenhold Haven! Here’s your welcome pouch of gold and Starlight Stones—go make your name across the Heartland!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 150,
+      xp: 220,
+      items: [{ templateId: 'starlight_stone', quantity: 2 }],
+      summaryLines: ['1 Quest Point & 220 Hero XP', '2× Starlight Stone & 150 Gold', 'Familiar with all 4 Valenhold Services']
+    },
+    completionSummary: 'You toured Valenhold’s Pet Sanctuary, Royal Bank, Forge, and Grand Library!'
   }
 };
 
@@ -3172,13 +3866,23 @@ export const QUEST_LIST: QuestDefinition[] = Object.values(QUEST_DEFINITIONS).so
 export const TOTAL_QUEST_POINTS = QUEST_LIST.reduce((sum, q) => sum + q.questPoints, 0);
 
 /**
- * Returns the player's current active Main Story chapter, or the next unstarted Main Story chapter in order.
+ * Returns the player's current active mainland Main Story chapter, or the next unstarted Main Story chapter in order.
  */
 export function getNextMainStoryQuest(player: Pick<PlayerState, 'quests'>): QuestDefinition | null {
-  const mainQuests = QUEST_LIST.filter((q) => q.storyLine === 'main');
+  const mainQuests = QUEST_LIST.filter((q) => q.storyLine === 'main' && !q.isTutorialQuest);
   const active = mainQuests.find((q) => getQuestStatus(player, q.id) === 'in_progress');
   if (active) return active;
   return mainQuests.find((q) => getQuestStatus(player, q.id) === 'not_started') ?? null;
+}
+
+/**
+ * Returns the player's current active Starfall Archipelago tutorial chapter, or the next unstarted Starfall chapter.
+ */
+export function getNextTutorialQuest(player: Pick<PlayerState, 'quests'>): QuestDefinition | null {
+  const tutorialQuests = QUEST_LIST.filter((q) => q.isTutorialQuest);
+  const active = tutorialQuests.find((q) => getQuestStatus(player, q.id) === 'in_progress');
+  if (active) return active;
+  return tutorialQuests.find((q) => getQuestStatus(player, q.id) === 'not_started') ?? null;
 }
 
 const SKILL_DISPLAY_NAMES: Record<SkillKey, string> = {
@@ -3225,7 +3929,10 @@ export function getPlayerQuestPoints(player: Pick<PlayerState, 'quests'>): {
   let earned = 0;
   let completedCount = 0;
   let inProgressCount = 0;
+  let totalCount = 0;
   for (const q of QUEST_LIST) {
+    if (q.isTutorialQuest) continue;
+    totalCount += 1;
     const st = getQuestStatus(player, q.id);
     if (st === 'completed') {
       earned += q.questPoints;
@@ -3239,7 +3946,7 @@ export function getPlayerQuestPoints(player: Pick<PlayerState, 'quests'>): {
     total: TOTAL_QUEST_POINTS,
     completedCount,
     inProgressCount,
-    totalCount: QUEST_LIST.length
+    totalCount
   };
 }
 
@@ -3345,7 +4052,13 @@ export function getStageProgressCounts(
     obj.kind === 'brew_elixir' ||
     obj.kind === 'craft_rune' ||
     obj.kind === 'upgrade_item' ||
-    obj.kind === 'complete_pq'
+    obj.kind === 'complete_pq' ||
+    obj.kind === 'attack_dummy' ||
+    obj.kind === 'use_move_ability' ||
+    obj.kind === 'hit_combat_ability' ||
+    obj.kind === 'spend_sp' ||
+    obj.kind === 'spend_ap' ||
+    obj.kind === 'gather_essence'
   ) {
     const cur = rec.counters?.[stage.id] ?? 0;
     return { current: Math.min(obj.count, cur), target: obj.count };
@@ -3416,6 +4129,12 @@ export function getNpcQuestMarker(
   return getNpcQuestMarkerDetail(player, npcId)?.kind ?? null;
 }
 
+const STARFALL_MENTOR_NO_SERVICE_IDS = new Set([
+  'npc_tut_captain',
+  'npc_tut_pip',
+  'npc_tut_smith'
+]);
+
 function getNpcServiceButtonLabel(npc: NpcState): string {
   switch (npc.role) {
     case 'blacksmith':
@@ -3480,7 +4199,13 @@ export function buildNpcDialogue(
     const obj = stage.objective;
 
     if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
-      const prefix = quest.storyLine === 'main' ? 'Main Story' : quest.isGrindHunt ? 'Hunt Bounty' : 'Quest Step';
+      const prefix = quest.isTutorialQuest
+        ? 'Starfall Trial'
+        : quest.storyLine === 'main'
+          ? 'Main Story'
+          : quest.isGrindHunt
+            ? 'Hunt Bounty'
+            : 'Quest Step';
       const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
         questBadge = badge;
@@ -3498,7 +4223,11 @@ export function buildNpcDialogue(
     } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
       const ready = owned >= obj.count;
-      const prefix = quest.storyLine === 'main' ? 'Main Story Turn-In' : 'Quest Turn-In';
+      const prefix = quest.isTutorialQuest
+        ? 'Starfall Turn-In'
+        : quest.storyLine === 'main'
+          ? 'Main Story Turn-In'
+          : 'Quest Turn-In';
       const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
         questBadge = badge;
@@ -3527,8 +4256,15 @@ export function buildNpcDialogue(
     const reqCheck = checkQuestRequirements(player, quest);
     if (!reqCheck.met) continue;
 
-    const prefix = quest.storyLine === 'main' ? 'Main Story' : quest.isGrindHunt ? 'Hunt Bounty' : 'New Quest';
-    const badge = `${prefix} • ${quest.name} (${quest.questPoints} QP)`;
+    const prefix = quest.isTutorialQuest
+      ? 'Starfall Trial'
+      : quest.storyLine === 'main'
+        ? 'Main Story'
+        : quest.isGrindHunt
+          ? 'Hunt Bounty'
+          : 'New Quest';
+    const qpSuffix = quest.isTutorialQuest ? '' : ` (${quest.questPoints} QP)`;
+    const badge = `${prefix} • ${quest.name}${qpSuffix}`;
     if (!questBadge) {
       questBadge = badge;
       greeting = quest.acceptDialogue.greeting;
@@ -3563,7 +4299,7 @@ export function buildNpcDialogue(
 
     const counts = getStageProgressCounts(player, quest, rec.stage);
     const progressSuffix = counts ? ` (${counts.current}/${counts.target})` : '';
-    const badge = `${quest.storyLine === 'main' ? 'Main Story' : 'In Progress'} • ${quest.name}`;
+    const badge = `${quest.isTutorialQuest ? 'Starfall Trial' : quest.storyLine === 'main' ? 'Main Story' : 'In Progress'} • ${quest.name}`;
     if (!questBadge) {
       questBadge = badge;
       greeting = `How goes "${quest.name}"? Current objective: ${stage.objectiveLabel}${progressSuffix}.`;
@@ -3603,7 +4339,11 @@ export function buildNpcDialogue(
         npcReaction: '',
         followUpChoiceId: ch.id,
         tone: 'turnin' as const,
-        badge: ch.badge?.startsWith('Main Story') ? 'Main Story' : 'Quest'
+        badge: ch.badge?.startsWith('Starfall')
+          ? 'Starfall Trial'
+          : ch.badge?.startsWith('Main Story')
+            ? 'Main Story'
+            : 'Quest'
       }));
       // Keep up to 1–2 warm intro replies beneath so the reply stack fits cleanly on phone screens
       const maxCasualReplies = Math.max(1, 3 - questReplies.length);
@@ -3612,20 +4352,22 @@ export function buildNpcDialogue(
     }
   }
 
-  // Always offer immediate access to the NPC's normal shop/forge/healer/PQ/job service right from dialogue!
-  choices.push({
-    id: `svc_${npc.id}`,
-    label: getNpcServiceButtonLabel(npc),
-    action: 'open_service',
-    tone: 'primary'
-  });
+  // Offer immediate access to the NPC's normal shop/forge/healer/PQ/job service (skip for dedicated Starfall quest mentors)
+  if (!STARFALL_MENTOR_NO_SERVICE_IDS.has(npc.id)) {
+    choices.push({
+      id: `svc_${npc.id}`,
+      label: getNpcServiceButtonLabel(npc),
+      action: 'open_service',
+      tone: 'primary'
+    });
+  }
   if (chatBeats && chatBeats.length > 0) {
     const shortNpcName =
       npc.name
         .split('(')[0]
         .split(/\s+the\s+/i)[0]
         .replace(
-          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Miner|Quartermaster|Blacksmith|Elder|Old)\s+/i,
+          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster)\s+/i,
           ''
         )
         .trim()
@@ -3668,7 +4410,16 @@ export type QuestWorldEvent =
   | { kind: 'rune_crafted'; recipeId: string; outputTemplateId: string }
   | { kind: 'zone_entered'; zoneId: string }
   | { kind: 'item_upgraded'; itemTemplateId: string; newLevel: number }
-  | { kind: 'pq_completed'; pqId: string };
+  | { kind: 'pq_completed'; pqId: string }
+  | { kind: 'item_equipped'; itemTemplateId: string }
+  | { kind: 'dummy_attacked' }
+  | { kind: 'move_ability_used'; spellId?: string }
+  | { kind: 'combat_ability_hit'; spellId?: string }
+  | { kind: 'sp_spent' }
+  | { kind: 'ap_spent' }
+  | { kind: 'skill_guide_opened' }
+  | { kind: 'world_map_opened' }
+  | { kind: 'essence_gathered'; essenceTemplateId: string; zoneId: string };
 
 /**
  * Pure event-driven progression hook designed to scale cleanly to 100+ quests:
@@ -3784,6 +4535,49 @@ export function applyQuestEvent(
     } else if (event.kind === 'pq_completed' && obj.kind === 'complete_pq') {
       const pqOk = !obj.pqId || obj.pqId === event.pqId;
       if (pqOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'item_equipped' && obj.kind === 'equip_item') {
+      const itemOk = !obj.itemTemplateId || obj.itemTemplateId === event.itemTemplateId;
+      if (itemOk) {
+        matched = true;
+        targetCount = 1;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'dummy_attacked' && obj.kind === 'attack_dummy') {
+      matched = true;
+      targetCount = obj.count;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'move_ability_used' && obj.kind === 'use_move_ability') {
+      matched = true;
+      targetCount = obj.count;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'combat_ability_hit' && obj.kind === 'hit_combat_ability') {
+      matched = true;
+      targetCount = obj.count;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'sp_spent' && obj.kind === 'spend_sp') {
+      matched = true;
+      targetCount = obj.count;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'ap_spent' && obj.kind === 'spend_ap') {
+      matched = true;
+      targetCount = obj.count;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'skill_guide_opened' && obj.kind === 'open_skill_guide') {
+      matched = true;
+      targetCount = 1;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'world_map_opened' && obj.kind === 'open_world_map') {
+      matched = true;
+      targetCount = 1;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'essence_gathered' && obj.kind === 'gather_essence') {
+      const essOk = !obj.essenceTemplateId || obj.essenceTemplateId === event.essenceTemplateId;
+      const zoneOk = !obj.zoneId || obj.zoneId === event.zoneId;
+      if (essOk && zoneOk) {
         matched = true;
         targetCount = obj.count;
         targetLabel = obj.targetName;

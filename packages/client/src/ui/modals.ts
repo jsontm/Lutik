@@ -126,7 +126,9 @@ import {
   isMovementSlotSpell,
   isSpellBindableToMainAttack,
   isSpellUnlockedForPlayer,
+  isTutorialZoneId,
   ITEM_TEMPLATES,
+  getNextTutorialQuest,
   LEGENDARY_ASPECTS,
   MARKET_CATEGORY_META,
   MAX_ACTION_BARS,
@@ -5607,13 +5609,15 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     return;
   }
 
-  // Quest List View (Main Story Pathway Banner + OSRS Red/Yellow/Green Status Colors)
+  // Quest List View (Starfall Archipelago Trials while on Starfall, Mainland Campaign & Side Quests on Mainland)
   const searchLower = ctx.questSearch.trim().toLowerCase();
-  const mainStoryQuests = QUEST_LIST.filter((q) => q.storyLine === 'main');
+  const onStarfallIsle = isTutorialZoneId(player.zoneId);
+  const visibleQuests = QUEST_LIST.filter((q) => (onStarfallIsle ? Boolean(q.isTutorialQuest) : !q.isTutorialQuest));
+  const mainStoryQuests = visibleQuests.filter((q) => q.storyLine === 'main');
   const mainCompleted = mainStoryQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
-  const sideQuestCount = QUEST_LIST.length - mainStoryQuests.length;
+  const sideQuestCount = visibleQuests.length - mainStoryQuests.length;
 
-  const filtered = QUEST_LIST.filter((q) => {
+  const filtered = visibleQuests.filter((q) => {
     const st = getQuestStatus(player, q.id);
     if (ctx.questFilter === 'main') {
       if (q.storyLine !== 'main') return false;
@@ -5632,18 +5636,27 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     );
   });
 
-  const unstartedCount = QUEST_LIST.length - qp.completedCount - qp.inProgressCount;
-  const filters: Array<{ id: QuestFilterMode; label: string; dotClass?: string }> = [
-    { id: 'all', label: `All (${QUEST_LIST.length})` },
-    { id: 'main', label: `Main Story (${mainCompleted}/${mainStoryQuests.length})`, dotClass: 'dot-gold' },
-    { id: 'side', label: `Side & Hunts (${sideQuestCount})`, dotClass: 'dot-hunt' },
-    { id: 'in_progress', label: `Active (${qp.inProgressCount})`, dotClass: 'dot-yellow' },
-    { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
-    { id: 'completed', label: `Done (${qp.completedCount})`, dotClass: 'dot-green' }
-  ];
+  const visibleCompleted = visibleQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
+  const visibleInProgress = visibleQuests.filter((q) => getQuestStatus(player, q.id) === 'in_progress').length;
+  const unstartedCount = visibleQuests.length - visibleCompleted - visibleInProgress;
+  const filters: Array<{ id: QuestFilterMode; label: string; dotClass?: string }> = onStarfallIsle
+    ? [
+        { id: 'all', label: `Starfall Trials (${visibleCompleted}/${visibleQuests.length})` },
+        { id: 'in_progress', label: `Active (${visibleInProgress})`, dotClass: 'dot-yellow' },
+        { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
+        { id: 'completed', label: `Done (${visibleCompleted})`, dotClass: 'dot-green' }
+      ]
+    : [
+        { id: 'all', label: `All (${visibleQuests.length})` },
+        { id: 'main', label: `Main Story (${mainCompleted}/${mainStoryQuests.length})`, dotClass: 'dot-gold' },
+        { id: 'side', label: `Side & Hunts (${sideQuestCount})`, dotClass: 'dot-hunt' },
+        { id: 'in_progress', label: `Active (${visibleInProgress})`, dotClass: 'dot-yellow' },
+        { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
+        { id: 'completed', label: `Done (${visibleCompleted})`, dotClass: 'dot-green' }
+      ];
 
-  // Next Main Story Pathway Banner Card
-  const nextStory = getNextMainStoryQuest(player);
+  // Next Story Pathway Banner Card
+  const nextStory = onStarfallIsle ? getNextTutorialQuest(player) : getNextMainStoryQuest(player);
   let mainStoryBannerHtml = '';
   if (nextStory) {
     const mRec = getQuestProgress(player, nextStory.id);

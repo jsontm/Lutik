@@ -983,6 +983,243 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         ]
       }
     ]
+  },
+
+  // ==================== STARFALL ARCHIPELAGO INSTRUCTORS ====================
+  npc_tutorial_guide: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Ah—you're awake! Welcome to Starfall Landing, {playerName}. I'm Elder Lyra; every great {classTitle} of Lutik takes their first steps right here on these golden sands.",
+        replies: [
+          {
+            id: 'lyra_tut_intro_ready',
+            label: "Glad to be on solid ground! Where do I start?",
+            playerLine: "Good to meet you, Elder Lyra! That tide nearly soaked my boots—where should I begin?",
+            npcReaction: "Right here in Starfall Village! Walk along our four island trails from Landing to Harbor, learn your blade, crafts, and sea charts, and we'll get you aboard the Valenhold Sailboat.",
+            npcFollowUp: "Take your time—Starfall Isle is safe, welcoming, and yours to explore at your own pace!"
+          },
+          {
+            id: 'lyra_tut_intro_valenhold',
+            label: "What's across the sea in Valenhold?",
+            playerLine: "Everyone talks about Valenhold Haven—what's waiting for me on the mainland?",
+            npcReaction: "A bustling stone capital surrounded by emerald meadows, deep mines, dark forests, and guild halls! Even my granddaughter Lyra tends the plaza gates there.",
+            npcFollowUp: "First let's make sure you're geared up and battle-ready before you set sail, {playerName}."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "The sea breeze always feels brightest on Starfall Landing, doesn't it, {playerName}? Come step beside me anytime if your health or mana needs a quick refresh.",
+        replies: [
+          {
+            id: 'lyra_tut_chat_island',
+            label: 'How big is Starfall Isle?',
+            playerLine: "What else lies east of Starfall Village?",
+            npcReaction: "Four sunlit stretches! Captain Garrick's Training Yard and Tidepool Cove here, Pip's Grove and Bramwell's Copper Bluff just east, Mystic Talia's Ruin Glade beyond that, and finally Harbormaster Voss's Harbor."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tut_captain: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "HA! Look at the stride on this one! Name's Captain Garrick, master-at-arms of Starfall Training Yard. Let's see what a fresh {classTitle} like you, {playerName}, can do!",
+        replies: [
+          {
+            id: 'garrick_intro_fight',
+            label: "Ready to swing! Teach me how combat works.",
+            playerLine: "Ready when you are, Captain! Show me how to fight and dodge properly.",
+            npcReaction: "THAT'S the fire I like to hear! Basic strikes build rhythm, Step keeps you out of red boss slams, and aimed abilities tear straight through mobs!"
+          },
+          {
+            id: 'garrick_intro_stats',
+            label: "I just hit Level 2—what do Ability & Stat Points do?",
+            playerLine: "Elder Lyra's lesson just bumped me to Level 2—how do I spend my new points?",
+            npcReaction: "Open Abilities to unlock upgrades in your Ability Tree, and open Stats in your Character sheet to boost your main damage attribute! We'll drill both right here."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Keep your feet moving, {playerName}! Standing still in a red danger ring is the fastest way to meet the floor—always save a Step dodge when a boss winds up!",
+        replies: [
+          {
+            id: 'garrick_chat_aim',
+            label: 'Any tips for aiming abilities?',
+            playerLine: "How do I aim my abilities best in the heat of a fight?",
+            npcReaction: "Tap for quick auto-aim on the nearest target, or drag/aim right toward where a monster is walking to lead your shot cleanly!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tut_pip: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Whoa—watch the sizzling skillet! Welcome to Starfall Grove, {playerName}! I'm Pip the Camp Cook. Nothing beats fresh-netted perch sizzling over oak embers!",
+        replies: [
+          {
+            id: 'pip_intro_food',
+            label: "Smells amazing! Why cook when I have potions?",
+            playerLine: "That brick kitchen smells incredible, Pip! Is cooked food really better than starter potions?",
+            npcReaction: "Oh, a HUNDRED times better! Even a humble Grilled Perch heals 95 HP, and higher-tier feasts pack massive stat buffs for raids and bosses!"
+          },
+          {
+            id: 'pip_intro_tools',
+            label: "Do I have to swap away my weapon to fish or chop?",
+            playerLine: "Wait—if I want to fish or chop wood, do I have to unequip my weapon?",
+            npcReaction: "Not at all! Your Tool Belt holds your Fishing gear, Axe, and Pickaxe automatically—keep your weapon ready and walk straight up to any resource!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Notice how your fish and oak logs glide straight into your Resource Pouches, {playerName}? That keeps your main Bag tidy for shiny loot!",
+        replies: [
+          {
+            id: 'pip_chat_kitchen',
+            label: 'Are there bigger kitchens in the world?',
+            playerLine: "Are there higher-level cooking stations once I reach Valenhold?",
+            npcReaction: "You bet! Campfires handle simple fish, brick hearth kitchens unlock hearty roasts, and grand indoor inns and guild kitchens let master chefs prepare whole banquets!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tut_smith: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "CLANG! Heh—sorry about the sparks, {playerName}! I'm Apprentice Bramwell. Master Orin in Valenhold sent me out to Copper Bluff to teach new arrivals proper ore-to-anvil craft!",
+        replies: [
+          {
+            id: 'bramwell_intro_smith',
+            label: "Awesome! Can you craft real combat gear with Smithing?",
+            playerLine: "Good to meet you, Bramwell! Can Smithing actually make strong weapons and armor?",
+            npcReaction: "Every era of Lutik! From Bronze Bulwark armor and Runed Whetstones at level 1 all the way up to Mithril, Starlight, and Caldera Obsidian masterwork sets!"
+          },
+          {
+            id: 'bramwell_intro_rocks',
+            label: "How does mining work on these copper veins?",
+            playerLine: "Just walk up and swing my pickaxe at those copper veins?",
+            npcReaction: "Walk right up and tap to mine! Some swings glance off tough stone and others crack big chunks free—as your Mining level climbs, your strikes hit cleaner and faster!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Whenever you're curious what new ores, fish, trees, or armor recipes unlock next, open your Skills menu and tap any skill card, {playerName}!",
+        replies: [
+          {
+            id: 'bramwell_chat_orin',
+            label: "I'll tell Master Orin you said hello.",
+            playerLine: "Once I reach Valenhold, I'll be sure to visit Master Orin's Forge!",
+            npcReaction: "Hah, tell him I haven't cracked his spare anvil yet! Wait 'til you see him temper gear up to +10 with Starlight Stones."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tut_mystic: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "A gentle aura follows you into the glade, {playerName}. I am Mystic Talia, keeper of the Starfall Ruin Glade. Here you will taste the quieter arts: Herblore and Runecrafting.",
+        replies: [
+          {
+            id: 'talia_intro_arts',
+            label: "What do Herblore and Runecrafting give a {classTitle}?",
+            playerLine: "Nice to meet you, Talia! How do elixirs and runes help me in real fights?",
+            npcReaction: "Herblore brews potent elixirs that boost Attack, Magic, Defense, and speed for whole minutes—and Runecrafting attunes Waystone teleport runes and combat surge runes!"
+          },
+          {
+            id: 'talia_intro_ruins',
+            label: "What are those glowing wisps up in the ruins?",
+            playerLine: "I spotted armored beetles and floating wisps north of your sanctuary—are they hostile?",
+            npcReaction: "Just playful island spirits and Starfall Beetles! The Moss Wisps fire slow arcane bolts, so they're wonderful practice for dodging ranged attacks."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Herbs ask for no tool at all—just keen eyes and steady hands, {playerName}. Watch for Moonpetal and Emberroot once you explore the mainland wilds.",
+        replies: [
+          {
+            id: 'talia_chat_runes',
+            label: 'Where can I attune runes on the mainland?',
+            playerLine: "Where do I find Runic Altars once I leave Starfall Isle?",
+            npcReaction: "Look near ancient ruins, sacred groves, and your future Guild Hall! Even Valenhold's explorers keep altars charted on the World Map."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tut_harbormaster: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "AHOY, {playerName}! Look at that horizon—on a clear morning you can almost spot Valenhold's watchtowers! I'm Harbormaster Voss, captain of the Starfall crossing.",
+        replies: [
+          {
+            id: 'voss_intro_sail',
+            label: "Is that sailboat on the pier bound for Valenhold?",
+            playerLine: "Good to meet you, Harbormaster! Is that the ship that takes adventurers to Valenhold Haven?",
+            npcReaction: "Sure is—freshly caulked and catching the east wind! Complete my short Harbor Trial up in Pinch Cove and I'll stamp your Passage Charter on the spot!"
+          },
+          {
+            id: 'voss_intro_boss',
+            label: "What's up in Pinch Cove?",
+            playerLine: "I saw a massive crowned crab skittering around the north beach—is that King Pinch?",
+            npcReaction: "Heh—good eyes! King Pinch is Starfall's crowned mini-boss. Watch for his glowing red Tidal Claw Slam ring, Step clean out of it, and snack on your Grilled Perch if he clips you!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Need a breather before tackling King Pinch, {playerName}? Step up to me anytime to patch your wounds, and remember you can always sail straight to Valenhold once your charter is stamped!",
+        replies: [
+          {
+            id: 'voss_chat_tools',
+            label: "What happens to Pip & Bramwell's loaned tools?",
+            playerLine: "Do I keep these loaned Starfall practice tools when I sail to Valenhold?",
+            npcReaction: "Our harbor crew collects the practice gear for the next wave of castaways! Once you reach Valenhold, Old Barnaby, Forester Rowan, and Master Miner Torin will set you up with permanent mainland tools."
+          }
+        ]
+      }
+    ]
   }
 };
 
@@ -2725,6 +2962,377 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: 'Nothing in the Caldera can stop me!',
           playerLine: "Massive haul—ready for the Caldera Core!",
           npcReaction: "New volcanic contracts ignite on the Caldera Watch Board every dawn."
+        }
+      ]
+    }
+  ],
+
+  // === Starfall Ch. 1: Waking on the Shore ===
+  'accept:quest_tut_01_awakening': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Easy there, {playerName}—you made it ashore on Starfall Landing! Let's get a proper cloak on your shoulders before you wander the island.",
+      replies: [
+        {
+          id: 'tut1_acc_yes',
+          label: "Sounds good—let's get started!",
+          playerLine: "Thanks, Elder Lyra! I'm ready to get my bearings on Starfall Isle.",
+          npcReaction: "Splendid! Let's start with your gear—speak with me whenever you're ready for your Starfall Novice Cape."
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_01_awakening:meet_lyra': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Hello Elder Lyra! I'm {playerName}—just walked up from the shore. Where do I begin?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Wonderful to meet you, {playerName}! First rule of Lutik: never explore bare-backed. I just tucked a Starfall Novice Cape into your Bag—open your Bag (B) or Character menu, tap the cape to equip it, then show me how it fits!",
+      replies: [
+        {
+          id: 'tut1_meet_bag',
+          label: "Got it—I'll open my Bag and put the cape on!",
+          playerLine: "A real cape already! I'll open my Bag and slip it on right away.",
+          npcReaction: "It grants +2 Defense and +12 Max HP—you'll feel sturdier the moment you put it on!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_01_awakening:report_lyra_gear': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Starfall Novice Cape equipped! Feels much better than damp tunic sleeves."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Look at that posture—a true {classTitle} in the making! Take these Health Potions and a boost of field experience—that should push you straight to Level 2 with fresh Stat Points! Head north-east to Captain Garrick's Training Yard next.",
+      replies: [
+        {
+          id: 'tut1_done_garrick',
+          label: "I'll head up to Captain Garrick right now!",
+          playerLine: "Level 2 already?! Thanks, Elder Lyra—I'm heading up to the Training Yard to meet Captain Garrick!",
+          npcReaction: "Stay light on your feet, {playerName}! Garrick loves putting new recruits through their paces."
+        }
+      ]
+    }
+  ],
+
+  // === Starfall Ch. 2: Blade, Spell & Step ===
+  'accept:quest_tut_02_training_yard': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Stand tall, {playerName}! Before you ever cross the sea to Valenhold, I want four crisp strikes on my straw dummies, a clean Step dodge, aimed ability hits, your Ability & Stat Points invested, and four Tidepool critters cleared off the south beach!",
+      replies: [
+        {
+          id: 'tut2_acc_go',
+          label: "Let's do it—bring on the drills!",
+          playerLine: "You've got yourself a recruit, Captain! Point me at those training dummies.",
+          npcReaction: "HA! That's the grit! Start with 4 basic weapon swings on the Straw Practice Dummies right behind me!"
+        },
+        {
+          id: 'tut2_acc_controls',
+          label: "Walk me through the buttons as we go?",
+          playerLine: "I'm game, Captain—just keep the orders one step at a time!",
+          npcReaction: "One drill at a time, recruit! Watch your pinned quest box: basic attacks first, then Step dodge, then aimed abilities, then Ability & Stat Points, then live targets!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_02_training_yard:report_garrick': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Drills complete, Captain! Dummies battered, Step sharp, points spent, and Tidepool Cove is cleared!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Now THAT is combat readiness, {playerName}! You've earned these Starfall Training Gloves—slip them on from your Bag whenever you like. Next, take the east road into Starfall Grove and meet Pip the Camp Cook by the fishing pond!",
+      replies: [
+        {
+          id: 'tut2_done_grove',
+          label: "Thanks, Captain! East to Starfall Grove next!",
+          playerLine: "Awesome gloves—thanks, Captain Garrick! I'll head east to Starfall Grove and find Pip.",
+          npcReaction: "Don't turn down Pip's Grilled Perch—good food wins more fights than stubborn pride!"
+        }
+      ]
+    }
+  ],
+
+  // === Starfall Ch. 3: Net, Axe & Hearth ===
+  'accept:quest_tut_03_grove_survival': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Welcome to Starfall Grove, {playerName}! Every seasoned traveler knows you can't live on shop potions alone—want to borrow my Starfall Practice Net and Hatchet onto your Tool Belt and cook your first hot meal?",
+      replies: [
+        {
+          id: 'tut3_acc_borrow',
+          label: "Clip them to my Tool Belt—let's fish and cook!",
+          playerLine: "Yes please, Pip! Clip that Net and Hatchet to my Tool Belt and teach me how it works.",
+          npcReaction: "Done—both tools are snapped onto your Tool Belt so your weapon stays right in hand! Step onto the wooden pier and net 3 fresh fish first!"
+        },
+        {
+          id: 'tut3_acc_pouch',
+          label: "Where do fish and logs go when I gather them?",
+          playerLine: "I'll gladly learn—just tell me, won't fish and logs clog up my Bag?",
+          npcReaction: "Never! Fresh fish and timber glide straight into your dedicated Resource Pouches automatically. Now go haul in 3 fish off the pier!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_03_grove_survival:report_pip': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Fresh perch netted, oak chopped, and two plates of sizzling Grilled Perch cooked right at the brick hearth!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "WHOA—golden crisp edges and not a single burned scale! Take two extra Grilled Perch for your pack, {playerName}. Next, hike north up the stone path to Copper Bluff and meet Apprentice Bramwell at the forge!",
+      replies: [
+        {
+          id: 'tut3_done_bluff',
+          label: "Smells amazing—heading up to Copper Bluff!",
+          playerLine: "Cooking at that brick kitchen felt awesome, Pip! I'll head up to Copper Bluff to see Bramwell.",
+          npcReaction: "Eat one of those Grilled Perch whenever your HP dips in combat—they're lifesavers!"
+        }
+      ]
+    }
+  ],
+
+  // === Starfall Ch. 4: Copper & Anvil ===
+  'accept:quest_tut_04_copper_and_anvil': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Ho there, {playerName}! Pip sent you up to Copper Bluff? Grab my loaned Starfall Practice Pickaxe onto your Tool Belt—let's crack 3 Copper Ore, smelt a Bronze Bar, forge a Runed Whetstone, and show you the Skills Unlock Guide!",
+      replies: [
+        {
+          id: 'tut4_acc_mine',
+          label: "Hand over the pickaxe—let's smelt some metal!",
+          playerLine: "Ready to swing a pickaxe, Bramwell! Let's turn Copper Ore into real gear.",
+          npcReaction: "Slotted straight onto your Tool Belt! Walk over to those gleaming copper seams and mine 3 Copper Ore first!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_04_copper_and_anvil:report_bramwell': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Copper mined, Bronze Bar smelted, Runed Whetstone forged, and I checked the Skills Unlock Guide!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Clean hammer work, {playerName}! Keep this Starfall Bronze Ring I hammered this morning—equip it from your Bag for extra Defense, HP, and Crit! Follow the east road into Starfall Ruin Glade to meet Mystic Talia next!",
+      replies: [
+        {
+          id: 'tut4_done_ruins',
+          label: "Thanks, Bramwell! Off to Starfall Ruin Glade!",
+          playerLine: "A hand-forged Bronze Ring?! Thanks, Bramwell—I'll head east to meet Mystic Talia!",
+          npcReaction: "Keep that Runed Whetstone handy for King Pinch over at the Harbor—it'll make your strikes sing!"
+        }
+      ]
+    }
+  ],
+
+  // === Starfall Ch. 5: Potions, Runes & Ruins ===
+  'accept:quest_tut_05_herbs_and_runes': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Welcome to Starfall Ruin Glade, {playerName}. Let's teach your hands the arcane crafts: forage 2 Sunleaf Herbs, brew an Elixir at my cauldron, chip 2 Rune Essence, attune Waystone Runes, and clear 4 Beetles or Moss Wisps north of here.",
+      replies: [
+        {
+          id: 'tut5_acc_learn',
+          label: "Teach me Herblore and Runecrafting!",
+          playerLine: "I'm ready, Mystic Talia—show me how elixirs and runes come together!",
+          npcReaction: "Begin by gathering 2 Sunleaf Herbs blooming right around my glade—no tool is needed, just walk up and harvest!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_05_herbs_and_runes:report_talia': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Elixir brewed, Waystone Runes attuned, and the Beetles and Moss Wisps in the northern ruins are handled!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Radiant work, {playerName}! Every pillar of Lutik's skills now answers to your hands. Take these Mana Potions and follow the east road to Starfall Harbor—Harbormaster Voss awaits beside the Valenhold Sailboat!",
+      replies: [
+        {
+          id: 'tut5_done_harbor',
+          label: "Thank you, Talia! Onward to Starfall Harbor!",
+          playerLine: "Thank you for everything, Mystic Talia! Starfall Harbor is my last stop before Valenhold!",
+          npcReaction: "May the Waystones always guide you home, {playerName}."
+        }
+      ]
+    }
+  ],
+
+  // === Starfall Ch. 6: Charting for Valenhold ===
+  'accept:quest_tut_06_harbor_trial': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Ahoy, {playerName}! Ready for your final graduation trial before sailing to Valenhold Haven? Open your World Map (M) to lay eyes on the mainland, then march north into Pinch Cove and topple King Pinch!",
+      replies: [
+        {
+          id: 'tut6_acc_boss',
+          label: "Chart the map and beat King Pinch—count me in!",
+          playerLine: "I've trained across the whole island for this, Harbormaster! Let's chart Valenhold and take on King Pinch!",
+          npcReaction: "THAT'S the spirit! Open your World Map first, then head north to Pinch Cove—watch for King Pinch's red Tidal Claw Slam ring and Step out in time!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_06_harbor_trial:stamp_passage_charter': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "King Pinch is down and the sea chart is memorized! Ready to sail for Valenhold Haven!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "BY THE TIDES, YOU TOPPLED KING PINCH! Your Passage Charter is stamped, {playerName}! Take this pouch of gold, Starlight Stones, and Health Potions—my dockhands will collect your loaned practice tools as you board. Walk down the east pier onto the Valenhold Sailboat whenever you're ready!",
+      replies: [
+        {
+          id: 'tut6_done_sail',
+          label: "Set sail for Valenhold Haven!",
+          playerLine: "Thanks for everything, Harbormaster Voss—I'm heading down the pier to Valenhold!",
+          npcReaction: "Fair winds and high loot, {playerName}! Valenhold Haven is all yours once you step ashore!"
+        }
+      ]
+    }
+  ],
+
+  // === Optional Valenhold Side Quest: Welcome to Valenhold ===
+  'accept:quest_valenhold_grand_tour': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Welcome to Valenhold Haven, {playerName}! Yes, Elder Lyra on Starfall Isle really is my grandmother! Since you have full run of town now, want an optional sightseeing quest to meet Willow, Cedric, Orin, and Aldous for extra gold and Starlight Stones?",
+      replies: [
+        {
+          id: 'vh_tour_acc_yes',
+          label: "Sure—I'd love to meet everyone and earn the reward!",
+          playerLine: "Haha, small world! Sure, Lyra—point me to the first stop on the Valenhold tour.",
+          npcReaction: "Start at the south-west corner of town and step inside the Pet Sanctuary to say hello to Keeper Willow!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_valenhold_grand_tour:meet_willow': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Hi Keeper Willow! Lyra sent me by on the Valenhold Welcome Tour!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Welcome to the Pet Sanctuary, {playerName}! Whenever you earn companion pets or swift mounts on your adventures, summon and care for them right here. Next stop: Vaultkeeper Cedric inside the Royal Bank to the north!",
+      replies: [
+        {
+          id: 'vh_tour_willow_ok',
+          label: "Awesome—heading over to the Royal Bank next!",
+          playerLine: "I can't wait to earn my first pet and mount! Off to meet Vaultkeeper Cedric.",
+          npcReaction: "See you soon, {playerName}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_valenhold_grand_tour:meet_cedric': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Good day, Vaultkeeper Cedric! Stopping by on Lyra's Welcome Tour."
+    },
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Your 60-slot Royal Vault is ready at a moment's notice, {playerName}! Use 'Deposit Resources' whenever your pouches fill up. Next on Lyra's list is Orin the Forgemaster up in the northern Forge!",
+      replies: [
+        {
+          id: 'vh_tour_cedric_ok',
+          label: "Good to know—off to Orin's Forge!",
+          playerLine: "Sixty slots will save my bag on long runs! Heading over to Orin's Forge next.",
+          npcReaction: "May your ledgers always stay golden, {playerName}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_valenhold_grand_tour:meet_orin': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Hey Orin! Bramwell sent his regards from Starfall Isle—and Lyra sent me by to see your forge!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "BWAHAHA! So young Bramwell's still keeping that Copper Bluff anvil singing! Whenever you find Starlight Stones, bring your favorite gear right here to temper it up to +10! Last stop: Archivist Aldous in the Grand Library south of the square!",
+      replies: [
+        {
+          id: 'vh_tour_orin_ok',
+          label: "I'll be back with Starlight Stones—off to the Library!",
+          playerLine: "Can't wait to temper my gear here, Orin! Heading south to the Grand Library now.",
+          npcReaction: "Keep your edge sharp, {playerName}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_valenhold_grand_tour:meet_aldous': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Hello Archivist Aldous! Finishing up Lyra's Valenhold Welcome Tour here at the Grand Library."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Splendid to welcome a thoughtful {classTitle}, {playerName}! Our Bestiary Codex tracks every monster you slay—from 0 kills up to 100 kills where every power level, weakness, and drop rate is unlocked. Head back to Lyra in the plaza for your welcome pouch!",
+      replies: [
+        {
+          id: 'vh_tour_aldous_ok',
+          label: "Awesome—returning to Lyra in the plaza!",
+          playerLine: "That Bestiary Codex is going to be super helpful! I'll report back to Lyra now.",
+          npcReaction: "Happy hunting and happy reading, {playerName}!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_valenhold_grand_tour:report_lyra_tour': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Met Willow, Cedric, Orin, and Aldous! Valenhold already feels like home."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "There you go, {playerName}—now you know every landmark inside Valenhold's walls! Here's your Quest Point, gold, and Starlight Stones. Whenever you're ready for dungeons, Party Quests, or Rifts, come talk to me right here!",
+      replies: [
+        {
+          id: 'vh_tour_done',
+          label: "Thanks, Lyra—time to explore the Heartland!",
+          playerLine: "Thanks for the warm welcome, Lyra! Time to dive into the Heartland adventures!",
+          npcReaction: "Go make Elder Lyra proud, {playerName}!"
         }
       ]
     }

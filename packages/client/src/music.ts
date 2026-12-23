@@ -1415,7 +1415,7 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
     z === 'valenhold' ||
     z.startsWith('valenhold_') ||
     z.startsWith('guild_hall_') ||
-    z === 'tutorial_island' ||
+    z.startsWith('tutorial_') ||
     z.includes('town') ||
     z.includes('haven')
   )

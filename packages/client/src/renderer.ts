@@ -11,10 +11,13 @@ import {
   getCookingStationTier,
   getEquippedSkillingTool,
   getFishingToolStyle,
+  getNextTutorialQuest,
   getNpcQuestMarkerDetail,
   getPlayerJobTier,
   getPortalRect,
   getPortalSignpostPos,
+  getQuestProgress,
+  getQuestStatus,
   getSkillRank,
   getSmithingStationMeta,
   getTownBoardReadyCount,
@@ -22,8 +25,12 @@ import {
   hasQuestUnlock,
   isAimableMovementSpell,
   isIndoorCookingStation,
+  isTutorialZoneId,
   ITEM_TEMPLATES,
+  STARFALL_CHAPTER_BY_QUEST_ID,
+  STARFALL_FINAL_QUEST_ID,
   TOWN_QUEST_BOARDS,
+  TUTORIAL_ZONE_IDS,
   ZONE_METADATA,
   isBoxWalkable,
   meetsLootRarityFilter,
@@ -2803,13 +2810,13 @@ export class WorldRenderer {
       }
     }
 
-    // Moored Valenhold Sailboat Hull & Boarding Deck (Starfall Isle East Pier + Valenhold Haven West Harbor Dock!)
+    // Moored Valenhold Sailboat Hull & Boarding Deck (Starfall Harbor East Pier + Valenhold Haven West Harbor Dock!)
     const boatBobPx = Math.sin(now / 650) * 1.6;
-    if (this.map.id === 'tutorial_island') {
+    if (this.map.id === 'tutorial_harbor') {
       ctx.drawImage(
         sceneryAtlas.boatHull,
-        23.35 * ts,
-        8.45 * ts + boatBobPx,
+        29.85 * ts,
+        11.45 * ts + boatBobPx,
         4.0 * ts,
         3.0 * ts
       );
@@ -3100,40 +3107,103 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // Universal World Navigation & Tutorial Beacons — Pulsing ground rings + bobbing chevron
+    // Universal World Navigation & Starfall Archipelago Beacons — Pulsing ground rings + bobbing chevron
     {
       const beacons: Array<{ x: number; y: number; color: string }> = [];
-      if (this.self?.tutorial && !this.self.tutorial.completed) {
-        const step = this.self.tutorial.step;
-        if (this.map.id === 'tutorial_island') {
-          if (step === 'attack' || step === 'ability_combat') {
-            let bestMon = null as (typeof this.snapshot.monsters)[number] | null;
-            let bestDist = Infinity;
-            for (const m of this.snapshot.monsters) {
-              if (m.hp <= 0) continue;
-              if (step === 'attack' && !m.isTrainingDummy) continue;
-              const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
-              if (d < bestDist) {
-                bestDist = d;
-                bestMon = m;
+      if (this.self && this.snapshot && isTutorialZoneId(this.map.id)) {
+        const snap = this.snapshot;
+        const nextQuest = getNextTutorialQuest(this.self);
+        const charterDone =
+          !nextQuest ||
+          getQuestStatus(this.self, STARFALL_FINAL_QUEST_ID) === 'completed' ||
+          this.self.tutorial?.step === 'depart';
+
+        const pushNearestNode = (kind: string, color: string): void => {
+          let best = null as (typeof snap.resourceNodes)[number] | null;
+          let bestDist = Infinity;
+          for (const node of snap.resourceNodes) {
+            if (node.kind !== kind) continue;
+            if (node.depletedUntil > snap.serverTime) continue;
+            const d = Math.hypot(node.x - selfPos.x, node.y - selfPos.y);
+            if (d < bestDist) {
+              bestDist = d;
+              best = node;
+            }
+          }
+          if (best) beacons.push({ x: best.x, y: best.y, color });
+        };
+
+        const pushNearestMonster = (filter: (m: (typeof snap.monsters)[number]) => boolean, color: string): void => {
+          let best = null as (typeof snap.monsters)[number] | null;
+          let bestDist = Infinity;
+          for (const m of snap.monsters) {
+            if (m.hp <= 0 || !filter(m)) continue;
+            const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
+            if (d < bestDist) {
+              bestDist = d;
+              best = m;
+            }
+          }
+          if (best) beacons.push({ x: best.x, y: best.y, color });
+        };
+
+        if (charterDone) {
+          if (this.map.id === 'tutorial_harbor') {
+            const boat = snap.portals.find((p) => p.id === 'portal_tutorial_to_valenhold');
+            if (boat) beacons.push({ x: boat.x + 0.5, y: boat.y + 0.45, color: '#fde047' });
+          } else {
+            const eastPortal = snap.portals.find((p) => p.edge === 'east');
+            if (eastPortal) beacons.push({ x: eastPortal.x, y: eastPortal.y, color: '#fde047' });
+          }
+        } else if (nextQuest) {
+          const meta = STARFALL_CHAPTER_BY_QUEST_ID[nextQuest.id];
+          const targetZoneId = meta?.zoneId ?? nextQuest.startZoneId;
+          if (targetZoneId !== this.map.id) {
+            const zoneOrder = Array.from(TUTORIAL_ZONE_IDS);
+            const curIdx = zoneOrder.indexOf(this.map.id);
+            const targetIdx = zoneOrder.indexOf(targetZoneId);
+            const wantEdge = targetIdx > curIdx ? 'east' : 'west';
+            const roadPortal = snap.portals.find((p) => p.edge === wantEdge);
+            if (roadPortal) beacons.push({ x: roadPortal.x, y: roadPortal.y, color: '#fde047' });
+          } else {
+            const rec = getQuestProgress(this.self, nextQuest.id);
+            if (rec.status === 'not_started') {
+              const npc = this.snapshot.npcs.find((n) => n.id === nextQuest.startNpcId);
+              if (npc) beacons.push({ x: npc.x, y: npc.y, color: '#fde047' });
+            } else if (rec.status === 'in_progress') {
+              const stage = nextQuest.stages[rec.stage];
+              const obj = stage?.objective;
+              if (obj?.kind === 'talk_npc' || obj?.kind === 'deliver_item') {
+                const npc = this.snapshot.npcs.find((n) => n.id === obj.npcId);
+                if (npc) beacons.push({ x: npc.x, y: npc.y, color: '#fde047' });
+              } else if (obj?.kind === 'attack_dummy') {
+                pushNearestMonster((m) => Boolean(m.isTrainingDummy), '#fde047');
+              } else if (obj?.kind === 'hit_combat_ability') {
+                pushNearestMonster(() => true, '#38bdf8');
+              } else if (obj?.kind === 'kill_monster') {
+                pushNearestMonster(
+                  (m) => !m.isTrainingDummy && (!obj.monsterTemplateId || m.templateId === obj.monsterTemplateId),
+                  '#f87171'
+                );
+              } else if (obj?.kind === 'gather_fish') {
+                pushNearestNode('fishing_spot', '#38bdf8');
+              } else if (obj?.kind === 'chop_tree') {
+                pushNearestNode('tree', '#4ade80');
+              } else if (obj?.kind === 'cook_recipe') {
+                pushNearestNode('campfire', '#fb923c');
+              } else if (obj?.kind === 'mine_ore') {
+                pushNearestNode('ore_vein', '#fbbf24');
+              } else if (obj?.kind === 'smith_recipe') {
+                pushNearestNode('anvil', '#fb923c');
+              } else if (obj?.kind === 'gather_herb') {
+                pushNearestNode('herb_patch', '#4ade80');
+              } else if (obj?.kind === 'brew_elixir') {
+                pushNearestNode('cauldron', '#a855f7');
+              } else if (obj?.kind === 'gather_essence') {
+                pushNearestNode('rune_essence_rock', '#38bdf8');
+              } else if (obj?.kind === 'craft_rune') {
+                pushNearestNode('rune_altar', '#60a5fa');
               }
-            }
-            if (bestMon) {
-              beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability_combat' ? '#38bdf8' : '#fde047' });
-            }
-          } else if (step === 'gather') {
-            for (const node of this.snapshot.resourceNodes) {
-              if (node.depletedUntil <= this.snapshot.serverTime) {
-                beacons.push({ x: node.x, y: node.y, color: '#4ade80' });
-              }
-            }
-          } else if (step === 'depart') {
-            for (const p of this.snapshot.portals) {
-              beacons.push({
-                x: p.style === 'boat' ? p.x + 0.5 : p.x,
-                y: p.style === 'boat' ? p.y + 0.45 : p.y,
-                color: '#fde047'
-              });
             }
           }
         }
@@ -4055,15 +4125,15 @@ export class WorldRenderer {
       }
     }
 
-    // Moored Sailboat Foreground Mast & Billowing Sail (Starfall Isle East Pier + Valenhold Haven West Harbor Dock!)
-    if (this.map.id === 'tutorial_island') {
+    // Moored Sailboat Foreground Mast & Billowing Sail (Starfall Harbor East Pier + Valenhold Haven West Harbor Dock!)
+    if (this.map.id === 'tutorial_harbor') {
       yItems.push({
-        sortY: 8.92 * ts,
+        sortY: 11.92 * ts,
         draw: () => {
           ctx.drawImage(
             sceneryAtlas.boatSail,
-            23.35 * ts,
-            5.8 * ts + boatBobPx,
+            29.85 * ts,
+            8.8 * ts + boatBobPx,
             4.0 * ts,
             3.5 * ts
           );
@@ -4165,8 +4235,8 @@ export class WorldRenderer {
     for (const portal of this.snapshot.portals) {
       if (portal.style === 'boat') {
         const readyToSail = !this.self?.tutorial || this.self.tutorial.step === 'depart' || this.self.tutorial.completed;
-        const cx = 25.35 * ts;
-        const labelY = 5.65 * ts + boatBobPx;
+        const cx = 31.35 * ts;
+        const labelY = 15.15 * ts + boatBobPx;
         labelDraws.push(() => {
           ctx.save();
           ctx.globalAlpha = readyToSail ? 0.98 : 0.78;
@@ -15467,7 +15537,7 @@ export class WorldRenderer {
       if (id === 'valenhold') {
         return { colors: ['#fbcfe8', '#fde68a', '#f9a8d4'], vx: 14, vy: 16, count: 22, glow: false, shape: 'petal' };
       }
-      if (id === 'tutorial_island') {
+      if (isTutorialZoneId(id)) {
         return { colors: ['#fef08a', '#bae6fd', '#fbcfe8'], vx: 16, vy: 12, count: 24, glow: true, shape: 'petal' };
       }
       if (id === 'meadows' || id === 'sunbrook_crossing' || id === 'goblin_outpost') {
@@ -16506,7 +16576,7 @@ export class WorldRenderer {
         stars: false
       };
     }
-    if (id === 'tutorial_island') {
+    if (isTutorialZoneId(id)) {
       return {
         skyTop: '#16355c',
         skyMid: '#2b6b96',
@@ -16877,7 +16947,7 @@ export class WorldRenderer {
     const isMeadows =
       this.map.id === 'meadows' ||
       this.map.id === 'sunbrook_crossing' ||
-      this.map.id === 'tutorial_island' ||
+      isTutorialZoneId(this.map.id) ||
       this.map.id === 'briarwood_thicket' ||
       this.map.id === 'blightwood_glade' ||
       this.map.id === 'goblin_outpost';

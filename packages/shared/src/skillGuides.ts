@@ -58,7 +58,7 @@ function buildFishingGuide(): SkillGuideDef {
 
   // 1. Fishing Rods (Tools)
   const rods = Object.values(ITEM_TEMPLATES)
-    .filter((t) => t.kind === 'tool' && t.toolKind === 'fishing_pole')
+    .filter((t) => t.kind === 'tool' && t.toolKind === 'fishing_pole' && !t.id.startsWith('starfall_practice_'))
     .sort((a, b) => (a.reqSkillLevel ?? 1) - (b.reqSkillLevel ?? 1));
   for (const rod of rods) {
     entries.push({
@@ -150,7 +150,7 @@ function buildFishingGuide(): SkillGuideDef {
 function buildWoodcuttingGuide(): SkillGuideDef {
   const entries: SkillGuideEntry[] = [];
   const axes = Object.values(ITEM_TEMPLATES)
-    .filter((t) => t.kind === 'tool' && t.toolKind === 'axe')
+    .filter((t) => t.kind === 'tool' && t.toolKind === 'axe' && !t.id.startsWith('starfall_practice_'))
     .sort((a, b) => (a.reqSkillLevel ?? 1) - (b.reqSkillLevel ?? 1));
   for (const axe of axes) {
     entries.push({
@@ -194,7 +194,7 @@ function buildWoodcuttingGuide(): SkillGuideDef {
 function buildMiningGuide(): SkillGuideDef {
   const entries: SkillGuideEntry[] = [];
   const picks = Object.values(ITEM_TEMPLATES)
-    .filter((t) => t.kind === 'tool' && t.toolKind === 'pickaxe')
+    .filter((t) => t.kind === 'tool' && t.toolKind === 'pickaxe' && !t.id.startsWith('starfall_practice_'))
     .sort((a, b) => (a.reqSkillLevel ?? 1) - (b.reqSkillLevel ?? 1));
   for (const pick of picks) {
     entries.push({
