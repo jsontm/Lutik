@@ -899,6 +899,8 @@ export class WorldRenderer {
   private camInitialized = false;
   private tapMarker: { x: number; y: number; expiresAt: number } | null = null;
   private rafId: number | null = null;
+  private renderLoopStarted = false;
+  private renderPaused = false;
   private lastFrameTime = 0;
   private snapshotReceivedAt = 0;
   private lastSelfAttackAt = -1;
@@ -2076,10 +2078,14 @@ export class WorldRenderer {
     this.onFrameRendered = cb;
   }
 
-  start(): void {
-    if (this.rafId !== null) return;
+  private scheduleRenderLoop(): void {
+    if (this.rafId !== null || this.renderPaused) return;
     this.lastFrameTime = performance.now();
     const loop = (now: number) => {
+      if (this.renderPaused) {
+        this.rafId = null;
+        return;
+      }
       this.render(now);
       this.onFrameRendered?.();
       this.rafId = requestAnimationFrame(loop);
@@ -2087,7 +2093,26 @@ export class WorldRenderer {
     this.rafId = requestAnimationFrame(loop);
   }
 
+  setRenderPaused(paused: boolean): void {
+    if (this.renderPaused === paused) return;
+    this.renderPaused = paused;
+    if (paused) {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    } else if (this.renderLoopStarted) {
+      this.scheduleRenderLoop();
+    }
+  }
+
+  start(): void {
+    this.renderLoopStarted = true;
+    this.scheduleRenderLoop();
+  }
+
   stop(): void {
+    this.renderLoopStarted = false;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;

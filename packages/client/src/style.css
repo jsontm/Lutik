@@ -11047,36 +11047,30 @@ button {
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 3;
   transform-origin: 0 0;
-  will-change: transform;
+  will-change: transform, opacity;
+  contain: layout style;
   overflow: hidden;
   background: #22180e;
-  box-shadow:
-    0 10px 44px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(196, 156, 86, 0.42);
+  outline: 1px solid rgba(196, 156, 86, 0.42);
 }
 
-.worldmap-canvas.is-camera-easing {
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+.worldmap-outgoing-canvas {
+  z-index: 2;
+  pointer-events: none;
 }
 
-@keyframes wmLayerFadeIn {
-  0% {
-    opacity: 0.42;
-    filter: brightness(1.06);
-  }
-  100% {
-    opacity: 1;
-    filter: brightness(1);
-  }
+.worldmap-pin-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: opacity;
 }
 
-.worldmap-canvas.is-layer-entering-in,
-.worldmap-canvas.is-layer-entering-out {
-  animation: wmLayerFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Floating Fullscreen Map Overlays */
+/* Floating Fullscreen Map Overlays (crisp dark-parchment pills — zero backdrop-filter GPU readbacks!) */
 .wm-hud-top-left {
   position: absolute;
   top: calc(12px + var(--safe-top));
@@ -11100,11 +11094,9 @@ button {
   gap: 7px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(18, 13, 8, 0.74);
-  border: 1px solid rgba(212, 170, 92, 0.48);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  background: rgba(18, 13, 8, 0.88);
+  border: 1px solid rgba(212, 170, 92, 0.52);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
   pointer-events: none;
   user-select: none;
 }
@@ -11122,7 +11114,7 @@ button {
   font-family: var(--font-mono);
   font-size: 0.62rem;
   font-weight: 700;
-  color: rgba(232, 206, 152, 0.86);
+  color: rgba(232, 206, 152, 0.88);
   white-space: nowrap;
 }
 
@@ -11133,34 +11125,32 @@ button {
   padding: 6px 10px;
   min-height: 30px;
   border-radius: 999px;
-  border: 1px solid rgba(212, 170, 92, 0.5);
-  background: rgba(22, 16, 10, 0.78);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(212, 170, 92, 0.52);
+  background: rgba(22, 16, 10, 0.88);
   color: #f8eed8;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 0.68rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
   transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
 }
 
 .wm-floating-action-btn.is-primary {
-  background: linear-gradient(180deg, rgba(164, 112, 32, 0.9), rgba(110, 72, 18, 0.92));
+  background: linear-gradient(180deg, rgba(164, 112, 32, 0.94), rgba(110, 72, 18, 0.96));
   border-color: rgba(250, 204, 21, 0.72);
   color: #fef9c3;
 }
 
 .wm-floating-action-btn:hover:not(:disabled) {
   border-color: #fde047;
-  background: rgba(54, 38, 18, 0.9);
+  background: rgba(54, 38, 18, 0.94);
   color: #ffffff;
 }
 
 .wm-floating-action-btn.is-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(188, 130, 38, 0.95), rgba(130, 86, 22, 0.95));
+  background: linear-gradient(180deg, rgba(188, 130, 38, 0.96), rgba(130, 86, 22, 0.96));
 }
 
 .wm-floating-action-btn:active:not(:disabled) {
@@ -11212,11 +11202,9 @@ button {
   flex-direction: column;
   border-radius: 12px;
   overflow: hidden;
-  background: rgba(18, 13, 8, 0.76);
-  border: 1px solid rgba(212, 170, 92, 0.52);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.52);
+  background: rgba(18, 13, 8, 0.88);
+  border: 1px solid rgba(212, 170, 92, 0.54);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
 }
 
 .wm-overlay-btn {
@@ -11240,11 +11228,9 @@ button {
 
 .wm-close-btn {
   border-radius: 12px;
-  border: 1px solid rgba(212, 170, 92, 0.54);
-  background: rgba(18, 13, 8, 0.78);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.52);
+  border: 1px solid rgba(212, 170, 92, 0.56);
+  background: rgba(18, 13, 8, 0.88);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
   font-size: 1.02rem;
 }
 
@@ -11262,13 +11248,13 @@ button {
 }
 
 .wm-overlay-btn:hover:not(:disabled) {
-  background: rgba(96, 68, 28, 0.78);
+  background: rgba(96, 68, 28, 0.86);
   color: #ffffff;
 }
 
 .wm-close-btn:hover:not(:disabled) {
   border-color: #fde047;
-  background: rgba(120, 44, 28, 0.84);
+  background: rgba(120, 44, 28, 0.9);
 }
 
 .wm-overlay-btn:active:not(:disabled) {
@@ -11310,17 +11296,15 @@ button {
   gap: 6px;
   padding: 5px 10px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(13, 64, 58, 0.9), rgba(19, 41, 38, 0.92));
+  background: linear-gradient(90deg, rgba(13, 64, 58, 0.94), rgba(19, 41, 38, 0.95));
   border: 1px solid rgba(45, 212, 191, 0.65);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   font-size: 0.68rem;
   color: #e6fffb;
 }
 
 .wm-located-banner.is-offline {
-  background: rgba(34, 27, 22, 0.9);
+  background: rgba(34, 27, 22, 0.94);
   border-color: rgba(148, 163, 184, 0.45);
   color: var(--ink-muted);
 }
@@ -11372,7 +11356,6 @@ button {
   display: block;
   pointer-events: none;
   user-select: none;
-  filter: sepia(0.06) contrast(1.03) saturate(0.98);
 }
 
 .worldmap-parchment-img.is-region-crop {
@@ -11429,6 +11412,7 @@ button {
   filter: drop-shadow(0 0 9px rgba(254, 240, 138, 0.65));
 }
 
+.worldmap-viewport-stage.is-zoomed,
 .worldmap-canvas.is-zoomed {
   cursor: grab;
 }
@@ -11439,7 +11423,8 @@ button {
 
 .worldmap-node {
   position: absolute;
-  transform: translate(-50%, -44%) scale(var(--wm-pin-scale, 1));
+  top: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -11450,13 +11435,18 @@ button {
   background: transparent;
   color: #241407;
   cursor: pointer;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  pointer-events: auto;
+  will-change: transform;
   z-index: 5;
 }
 
+.worldmap-node > * {
+  pointer-events: none;
+}
+
 .worldmap-node:hover {
-  transform: translate(-50%, -47%) scale(calc(var(--wm-pin-scale, 1) * 1.09));
-  z-index: 7;
+  z-index: 9;
+  filter: brightness(1.06);
 }
 
 /* Understated antique brass / wax-seal map stud so the painted art shines through */
@@ -11473,6 +11463,11 @@ button {
   box-shadow:
     0 1px 4px rgba(24, 13, 4, 0.72),
     0 0 0 1px rgba(42, 24, 9, 0.72);
+  transition: transform 0.12s ease;
+}
+
+.worldmap-node:hover .worldmap-pin-medallion {
+  transform: scale(1.14);
 }
 
 .wm-kind-town .worldmap-pin-medallion {
@@ -11585,7 +11580,7 @@ button {
   white-space: nowrap;
 }
 
-.worldmap-canvas.is-zoomed .worldmap-node-lvl {
+.worldmap-pin-layer.is-zoomed .worldmap-node-lvl {
   display: block;
 }
 
@@ -11690,11 +11685,9 @@ button {
   gap: 0;
   max-width: none;
   border-radius: 999px;
-  background: rgba(18, 13, 8, 0.74);
-  border: 1px solid rgba(212, 170, 92, 0.48);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  background: rgba(18, 13, 8, 0.88);
+  border: 1px solid rgba(212, 170, 92, 0.52);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
 }
 
 .rpg-window-world_map .wm-key-toggle {
@@ -11884,7 +11877,7 @@ button {
   display: none;
 }
 
-.is-phone-compact .worldmap-canvas.is-zoomed .worldmap-node-lvl {
+.is-phone-compact .worldmap-pin-layer.is-zoomed .worldmap-node-lvl {
   display: block;
   font-size: 0.44rem;
 }
@@ -12103,36 +12096,44 @@ button {
 .wm-border-exit,
 .wm-zone-portal-pin {
   position: absolute;
-  transform: translate(-50%, -50%) scale(var(--wm-pin-scale, 1));
+  top: 0;
+  left: 0;
   display: inline-flex;
   align-items: center;
   gap: 3px;
   padding: 2px 6px;
   border-radius: 999px;
   border: 1px solid rgba(92, 58, 25, 0.72);
-  background: rgba(244, 232, 200, 0.9);
+  background: rgba(244, 232, 200, 0.92);
   color: #2c1808;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 0.54rem;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
+  pointer-events: auto;
+  will-change: transform;
   z-index: 4;
   box-shadow: 0 1px 4px rgba(28, 16, 6, 0.45);
-  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.wm-border-exit > *,
+.wm-zone-portal-pin > * {
+  pointer-events: none;
 }
 
 .wm-border-exit.is-sea {
-  background: rgba(219, 238, 245, 0.9);
+  background: rgba(219, 238, 245, 0.92);
   border-color: rgba(31, 78, 108, 0.7);
   color: #163a52;
 }
 
 .wm-border-exit:hover,
 .wm-zone-portal-pin:hover {
-  transform: translate(-50%, -52%) scale(calc(var(--wm-pin-scale, 1) * 1.06));
   background: #fef3c7;
   border-color: #92400e;
+  box-shadow: 0 2px 8px rgba(28, 16, 6, 0.55);
   z-index: 8;
 }
 
@@ -12157,11 +12158,13 @@ button {
 
 .wm-live-pin {
   position: absolute;
-  transform: translate(-50%, -50%) scale(var(--wm-pin-scale, 1));
+  top: 0;
+  left: 0;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   pointer-events: auto;
+  will-change: transform;
   z-index: 6;
 }
 
@@ -12288,9 +12291,7 @@ button {
 }
 
 .wm-zone-plaque.is-actions {
-  background: rgba(22, 16, 10, 0.84);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(22, 16, 10, 0.9);
   border-color: rgba(201, 160, 86, 0.58);
   padding: 4px 6px;
 }
