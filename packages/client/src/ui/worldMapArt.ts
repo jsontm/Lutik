@@ -1,6 +1,4 @@
 import {
-  WORLD_MAP_EDGES,
-  WORLD_MAP_REGION_EDGES,
   WORLD_MAP_REGION_MAP,
   WORLD_MAP_REGION_POLYGONS,
   WORLD_MAP_REGIONS,
@@ -28,100 +26,15 @@ if (typeof Image !== 'undefined') {
 }
 
 /**
- * Evaluates a point on a quadratic Bézier curve at parameter t in [0, 1].
- */
-function quadPoint(
-  x1: number,
-  y1: number,
-  cx: number,
-  cy: number,
-  x2: number,
-  y2: number,
-  t: number
-): { x: number; y: number } {
-  const mt = 1 - t;
-  return {
-    x: mt * mt * x1 + 2 * mt * t * cx + t * t * x2,
-    y: mt * mt * y1 + 2 * mt * t * cy + t * t * y2
-  };
-}
-
-function buildDottedCurveSvg(opts: {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  bend: number;
-  isSea: boolean;
-  isDiscovered: boolean;
-  isHighlighted: boolean;
-  edgeA: string;
-  edgeB: string;
-  dotSpacing?: number;
-}): string {
-  const { x1, y1, x2, y2, bend, isSea, isDiscovered, isHighlighted, edgeA, edgeB, dotSpacing = 48 } = opts;
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len = Math.max(1, Math.hypot(dx, dy));
-  const nx = -dy / len;
-  const ny = dx / len;
-  const cx = mx + nx * bend;
-  const cy = my + ny * bend;
-
-  const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-  const approxCurveLen = Math.hypot(dx, dy) + Math.abs(bend) * 0.4;
-  const dotCount = Math.max(2, Math.min(8, Math.floor(approxCurveLen / dotSpacing)));
-  const dotRadius = isSea ? 2.6 : isDiscovered ? 2.8 : 2.2;
-  const dotsSvg: string[] = [];
-  for (let i = 1; i <= dotCount; i++) {
-    const t = i / (dotCount + 1);
-    if (approxCurveLen * Math.min(t, 1 - t) < 26) continue;
-    const pt = quadPoint(x1, y1, cx, cy, x2, y2, t);
-    dotsSvg.push(
-      `<circle class="wm-trail-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${dotRadius}" />`
-    );
-  }
-
-  const stateClasses = [
-    'wm-trail-edge',
-    isSea ? 'is-sea' : 'is-land',
-    isDiscovered ? 'is-discovered' : 'is-undiscovered',
-    isHighlighted ? 'is-highlighted' : ''
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  return `
-    <g class="${stateClasses}" data-edge-a="${edgeA}" data-edge-b="${edgeB}">
-      <path class="wm-trail-halo" d="${d}" fill="none" stroke-linecap="round" />
-      <path class="wm-trail-line" d="${d}" fill="none" stroke-linecap="round" />
-      ${dotsSvg.join('')}
-    </g>
-  `;
-}
-
-/**
  * Layer 1 — Continent Atlas backdrop:
- * Hand-painted antique parchment continent map + seamless touching 7-Region territory borders
- * (interactive hover & tap highlight) + clean dotted regional highway trails.
+ * Hand-painted antique parchment continent map (with painted roads baked directly into the art)
+ * + seamless touching 7-Region territory borders for interactive hover & tap highlight.
  */
 export function renderContinentMapBackdrop(
   discovered: Set<string>,
-  focusRegionId: string | null = null,
+  _focusRegionId: string | null = null,
   selectedRegionId: string | null = null
 ): string {
-  const bendHints: Record<string, number> = {
-    'heartland_valleys:frostpeak_reaches': -34,
-    'frostpeak_reaches:obsidian_caldera': -28,
-    'heartland_valleys:starlight_sea': -30,
-    'heartland_valleys:frontier_crypts': 24,
-    'heartland_valleys:ashen_borderlands': -22,
-    'frontier_crypts:ashen_borderlands': 18,
-    'ashen_borderlands:sunscorched_desert': 32
-  };
-
   const regionHasDiscovered = (regionId: string): boolean => {
     const reg = WORLD_MAP_REGION_MAP[regionId];
     return Boolean(reg && reg.zoneIds.some((zid) => discovered.has(zid)));
@@ -152,33 +65,11 @@ export function renderContinentMapBackdrop(
     })
     .join('');
 
-  const trailsSvg = WORLD_MAP_REGION_EDGES.map(([aId, bId]) => {
-    const a = WORLD_MAP_REGION_MAP[aId];
-    const b = WORLD_MAP_REGION_MAP[bId];
-    if (!a || !b) return '';
-    return buildDottedCurveSvg({
-      x1: a.continentX * (ATLAS_MAP_W / 100),
-      y1: a.continentY * (ATLAS_MAP_H / 100),
-      x2: b.continentX * (ATLAS_MAP_W / 100),
-      y2: b.continentY * (ATLAS_MAP_H / 100),
-      bend: bendHints[`${aId}:${bId}`] ?? bendHints[`${bId}:${aId}`] ?? 18,
-      isSea: aId === 'starlight_sea' || bId === 'starlight_sea',
-      isDiscovered: regionHasDiscovered(aId) && regionHasDiscovered(bId),
-      isHighlighted: Boolean(focusRegionId && (focusRegionId === aId || focusRegionId === bId)),
-      edgeA: aId,
-      edgeB: bId,
-      dotSpacing: 58
-    });
-  }).join('');
-
   return `
     <img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" />
     <div class="worldmap-parchment-vignette" aria-hidden="true"></div>
     <svg class="worldmap-regions-svg" viewBox="0 0 ${ATLAS_MAP_W} ${ATLAS_MAP_H}" preserveAspectRatio="none">
       ${regionPolysSvg}
-    </svg>
-    <svg class="worldmap-trails-svg" viewBox="0 0 ${ATLAS_MAP_W} ${ATLAS_MAP_H}" preserveAspectRatio="none" aria-hidden="true">
-      ${trailsSvg}
     </svg>
   `;
 }
@@ -186,13 +77,13 @@ export function renderContinentMapBackdrop(
 /**
  * Layer 2 — Regional Parchment Map backdrop:
  * Uses dedicated hand-painted regional parchment artwork when available (e.g. Heartland Valleys),
- * or an aspect-locked parchment zoom-crop of the Continent map for other Regions, plus
- * subtle dotted cartographer trails connecting every zone inside the Region and its border exits.
+ * or an aspect-locked parchment zoom-crop of the Continent map for other Regions.
+ * Adjacent zone paths are painted directly into the map artwork itself (no dotted line overlays).
  */
 export function renderRegionalMapBackdrop(
   region: WorldMapRegionDef,
-  discovered: Set<string>,
-  focusZoneId: string | null = null
+  _discovered?: Set<string>,
+  _focusZoneId: string | null = null
 ): string {
   const customArtUrl = REGION_ART_BY_ID[region.id];
   let imgHtml = '';
@@ -208,77 +99,9 @@ export function renderRegionalMapBackdrop(
     imgHtml = `<img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" />`;
   }
 
-  const regionZoneSet = new Set(region.zoneIds);
-  const regionalBendHints: Record<string, number> = {
-    'valenhold:ironpeak': -28,
-    'valenhold:whisperwood': -20,
-    'valenhold:mirrorlake': 18,
-    'valenhold:meadows': 16,
-    'ironpeak:ironpeak_depths': -14,
-    'ironpeak_depths:whisperwood': -14,
-    'whisperwood:sunbrook_crossing': -16,
-    'meadows:sunbrook_crossing': 18,
-    'sunbrook_crossing:briarwood_thicket': -18,
-    'meadows:briarwood_thicket': 14,
-    'meadows:blightwood_glade': -16,
-    'briarwood_thicket:blightwood_glade': 18,
-    'goblin_outpost:sunken_catacombs': 24,
-    'ruins:ashen_citadel': 18,
-    'sunscorched_dunes:mirage_canyon': -20,
-    'frostpeak_summit:glacier_ridge': -28,
-    'obsidian_caldera:caldera_core': -18
-  };
-
-  // Internal roads connecting zones inside this region
-  const internalTrails = WORLD_MAP_EDGES.filter(([a, b]) => regionZoneSet.has(a) && regionZoneSet.has(b))
-    .map(([aId, bId]) => {
-      const a = WORLD_MAP_ZONE_MAP[aId];
-      const b = WORLD_MAP_ZONE_MAP[bId];
-      if (!a || !b) return '';
-      return buildDottedCurveSvg({
-        x1: a.regionX * (ATLAS_MAP_W / 100),
-        y1: a.regionY * (ATLAS_MAP_H / 100),
-        x2: b.regionX * (ATLAS_MAP_W / 100),
-        y2: b.regionY * (ATLAS_MAP_H / 100),
-        bend: regionalBendHints[`${aId}:${bId}`] ?? regionalBendHints[`${bId}:${aId}`] ?? 18,
-        isSea: aId === 'starlight_cove' || bId === 'starlight_cove',
-        isDiscovered: discovered.has(aId) && discovered.has(bId),
-        isHighlighted: Boolean(focusZoneId && (focusZoneId === aId || focusZoneId === bId)),
-        edgeA: aId,
-        edgeB: bId,
-        dotSpacing: 52
-      });
-    })
-    .join('');
-
-  // Border trails extending smoothly from edge zones to each neighboring-Region exit signpost
-  const borderTrails = region.borderExits
-    .map((exit) => {
-      const from = WORLD_MAP_ZONE_MAP[exit.fromZoneId];
-      if (!from) return '';
-      return buildDottedCurveSvg({
-        x1: from.regionX * (ATLAS_MAP_W / 100),
-        y1: from.regionY * (ATLAS_MAP_H / 100),
-        x2: exit.x * (ATLAS_MAP_W / 100),
-        y2: exit.y * (ATLAS_MAP_H / 100),
-        bend: exit.isSea ? -20 : 14,
-        isSea: Boolean(exit.isSea),
-        isDiscovered: discovered.has(exit.fromZoneId) && discovered.has(exit.targetZoneId),
-        isHighlighted: Boolean(focusZoneId && focusZoneId === exit.fromZoneId),
-        edgeA: exit.fromZoneId,
-        edgeB: `exit:${exit.targetRegionId}`,
-        dotSpacing: 46
-      });
-    })
-    .join('');
-
   return `
     ${imgHtml}
     <div class="worldmap-parchment-vignette" aria-hidden="true"></div>
-    <svg class="worldmap-trails-svg" viewBox="0 0 ${ATLAS_MAP_W} ${ATLAS_MAP_H}" preserveAspectRatio="none" aria-hidden="true">
-      ${borderTrails}
-      ${internalTrails}
-    </svg>
   `;
 }
 
