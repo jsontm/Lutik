@@ -11,19 +11,28 @@ import {
   REGION_LANDING_SCALE_FROM_ZONE,
   WORLD_LANDING_SCALE_FROM_REGION,
   ZONE_LANDING_SCALE_FROM_REGION,
+  applyIncrementalPanStep,
   clampMapCamera,
   computeCameraTransform,
   computeCrossfadeFrame,
   computeFittedCanvasSize,
+  createTouchGestureState,
   mapContinentFocusToRegionFocus,
   mapNormToStagePoint,
   pickRegionForContinentPoint,
   pickZoneForRegionPoint,
+  reconcileTouchGestureState,
   resolveSemanticZoomTransition,
   stagePointToMapNorm,
   zoomCameraAtAnchor
 } from '../ui/worldMapZoom';
-import { renderContinentMapBackdrop, renderRegionalMapBackdrop } from '../ui/worldMapArt';
+import {
+  ZONE_CANVAS_H,
+  ZONE_CANVAS_W,
+  clusterMonsterSpawns,
+  renderContinentMapBackdrop,
+  renderRegionalMapBackdrop
+} from '../ui/worldMapArt';
 
 const VALID_ZONES = new Set(Object.keys(OVERWORLD_BLUEPRINTS));
 
@@ -364,5 +373,126 @@ describe('Fullscreen World Map Camera & Dynamic Semantic Zoom', () => {
       expect(regionHtml).not.toContain('wm-trail-dot');
       expect(regionHtml).not.toContain('stroke-dasharray');
     }
+  });
+
+  it('guarantees 1-finger touch ALWAYS resolves to pan (never stuck in pinch) across pinch -> partial lift -> full lift -> pan', () => {
+    let state = createTouchGestureState();
+    expect(state.mode).toBe('idle');
+
+    // 1 finger down -> pan
+    state = reconcileTouchGestureState(state, [{ id: 1, x: 200, y: 200 }]);
+    expect(state.mode).toBe('pan');
+    expect(state.dragTouchId).toBe(1);
+    expect(state.pinchIds).toBeNull();
+    expect(state.reanchored).toBe(true);
+
+    // Same finger moves -> pan without re-anchoring
+    state = reconcileTouchGestureState(state, [{ id: 1, x: 225, y: 210 }]);
+    expect(state.mode).toBe('pan');
+    expect(state.reanchored).toBe(false);
+
+    // 2nd finger joins -> pinch (reanchored)
+    state = reconcileTouchGestureState(state, [
+      { id: 1, x: 225, y: 210 },
+      { id: 2, x: 350, y: 260 }
+    ]);
+    expect(state.mode).toBe('pinch');
+    expect(state.pinchIds).toEqual([1, 2]);
+    expect(state.dragTouchId).toBeNull();
+    expect(state.reanchored).toBe(true);
+
+    // Pinch continues with same pair -> pinch without re-anchoring
+    state = reconcileTouchGestureState(state, [
+      { id: 1, x: 180, y: 190 },
+      { id: 2, x: 420, y: 290 }
+    ]);
+    expect(state.mode).toBe('pinch');
+    expect(state.reanchored).toBe(false);
+
+    // 1st finger lifts while 2nd stays down -> IMMEDIATELY exits pinch into pan on finger 2
+    state = reconcileTouchGestureState(state, [{ id: 2, x: 420, y: 290 }]);
+    expect(state.mode).toBe('pan');
+    expect(state.dragTouchId).toBe(2);
+    expect(state.pinchIds).toBeNull();
+    expect(state.reanchored).toBe(true);
+
+    // Remaining finger drags -> stays pan (NEVER reverts to pinch!)
+    state = reconcileTouchGestureState(state, [{ id: 2, x: 460, y: 315 }]);
+    expect(state.mode).toBe('pan');
+    expect(state.pinchIds).toBeNull();
+    expect(state.reanchored).toBe(false);
+
+    // Both fingers lifted -> idle
+    state = reconcileTouchGestureState(state, []);
+    expect(state.mode).toBe('idle');
+    expect(state.dragTouchId).toBeNull();
+    expect(state.pinchIds).toBeNull();
+
+    // Brand new single finger placed after pinch -> MUST be pan, never pinch
+    state = reconcileTouchGestureState(state, [{ id: 9, x: 300, y: 300 }]);
+    expect(state.mode).toBe('pan');
+    expect(state.dragTouchId).toBe(9);
+    expect(state.pinchIds).toBeNull();
+    expect(state.reanchored).toBe(true);
+
+    // 3 fingers down then 1st lifts -> re-anchors cleanly onto remaining pair [10, 11]
+    state = reconcileTouchGestureState(state, [
+      { id: 9, x: 300, y: 300 },
+      { id: 10, x: 400, y: 300 },
+      { id: 11, x: 500, y: 350 }
+    ]);
+    expect(state.mode).toBe('pinch');
+    expect(state.pinchIds).toEqual([9, 10]);
+
+    state = reconcileTouchGestureState(state, [
+      { id: 10, x: 405, y: 305 },
+      { id: 11, x: 505, y: 355 }
+    ]);
+    expect(state.mode).toBe('pinch');
+    expect(state.pinchIds).toEqual([10, 11]);
+    expect(state.reanchored).toBe(true);
+  });
+
+  it('applies 1:1 incremental panning inside bounds, 0.32x edge resistance outward, and immediate 1:1 pull-back on reversal', () => {
+    const stageW = 1280;
+    const stageH = 720;
+    const { baseW, baseH } = computeFittedCanvasSize(stageW, stageH);
+    const scale = 2.0;
+
+    // Inside bounds: exact 1:1 movement (-dx / (baseW * scale))
+    const inside = applyIncrementalPanStep(stageW, stageH, baseW, baseH, scale, 0.5, 0.5, -128, 72);
+    expect(inside.fx).toBeCloseTo(0.5 + 128 / (baseW * scale), 6);
+    expect(inside.fy).toBeCloseTo(0.5 - 72 / (baseH * scale), 6);
+
+    // Past left edge (minFx = 0.25 at scale 2.0): pushing further left damps by 0.32x
+    const pastLeft = 0.22;
+    const pushFurther = applyIncrementalPanStep(stageW, stageH, baseW, baseH, scale, pastLeft, 0.5, 100, 0);
+    expect(pushFurther.fx).toBeCloseTo(pastLeft - (100 / (baseW * scale)) * 0.32, 6);
+
+    // Reversing back right from overscroll responds immediately at 1:1 (zero deadzone)
+    const pullBack = applyIncrementalPanStep(stageW, stageH, baseW, baseH, scale, pastLeft, 0.5, -100, 0);
+    expect(pullBack.fx).toBeCloseTo(pastLeft + 100 / (baseW * scale), 6);
+  });
+
+  it('clusters monster spawns into readable hunting grounds for the high-res fullscreen Zone Map', () => {
+    expect(ZONE_CANVAS_W).toBeGreaterThanOrEqual(1600);
+    expect(ZONE_CANVAS_W / ZONE_CANVAS_H).toBeCloseTo(ATLAS_NATIVE_ASPECT, 4);
+
+    const meadowsSpawns = OVERWORLD_BLUEPRINTS.meadows?.spawns ?? [];
+    const clusters = clusterMonsterSpawns(meadowsSpawns);
+    expect(clusters.length).toBeGreaterThanOrEqual(2);
+    expect(clusters.every((c) => c.name.length > 0 && c.level >= 1 && c.count >= 1)).toBe(true);
+
+    // Distant spawns of the same monster template stay separated into distinct hunting grounds
+    const synthetic = clusterMonsterSpawns([
+      { templateId: 'slime', x: 5, y: 5 },
+      { templateId: 'slime', x: 8, y: 7 },
+      { templateId: 'slime', x: 42, y: 30 }
+    ]);
+    expect(synthetic).toHaveLength(2);
+    expect(synthetic[0]!.count).toBe(2);
+    expect(synthetic[0]!.cx).toBeCloseTo(6.5, 4);
+    expect(synthetic[1]!.count).toBe(1);
+    expect(synthetic[1]!.cx).toBeCloseTo(42, 4);
   });
 });

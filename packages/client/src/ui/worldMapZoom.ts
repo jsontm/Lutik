@@ -539,3 +539,127 @@ export function resolveSemanticZoomTransition(params: {
 
   return null;
 }
+
+export interface TouchPointSnapshot {
+  id: number;
+  x: number;
+  y: number;
+}
+
+export type TouchGestureMode = 'idle' | 'pan' | 'pinch';
+
+export interface TouchGestureState {
+  mode: TouchGestureMode;
+  dragTouchId: number | null;
+  pinchIds: [number, number] | null;
+  /** True whenever finger count or active finger IDs changed so caller re-anchors without a jump */
+  reanchored: boolean;
+}
+
+export function createTouchGestureState(): TouchGestureState {
+  return {
+    mode: 'idle',
+    dragTouchId: null,
+    pinchIds: null,
+    reanchored: false
+  };
+}
+
+/**
+ * Reconciles the World Map touch gesture mode purely from the OS-authoritative `TouchEvent.touches`
+ * list so ghost touches can never accumulate across finger lifts or DOM layer swaps:
+ * - 0 fingers -> always `idle`
+ * - 1 finger  -> always `pan` (never `pinch`, guaranteeing 1-finger drags cannot zoom)
+ * - 2+ fingers -> `pinch`, re-anchoring cleanly whenever the active pair of touch IDs changes
+ */
+export function reconcileTouchGestureState(
+  prev: TouchGestureState,
+  touches: readonly TouchPointSnapshot[]
+): TouchGestureState {
+  if (touches.length === 0) {
+    return {
+      mode: 'idle',
+      dragTouchId: null,
+      pinchIds: null,
+      reanchored: prev.mode !== 'idle'
+    };
+  }
+  if (touches.length === 1) {
+    const t0 = touches[0]!;
+    const reanchored = prev.mode !== 'pan' || prev.dragTouchId !== t0.id;
+    return {
+      mode: 'pan',
+      dragTouchId: t0.id,
+      pinchIds: null,
+      reanchored
+    };
+  }
+  const t0 = touches[0]!;
+  const t1 = touches[1]!;
+  const samePair =
+    prev.mode === 'pinch' &&
+    prev.pinchIds !== null &&
+    prev.pinchIds[0] === t0.id &&
+    prev.pinchIds[1] === t1.id;
+  return {
+    mode: 'pinch',
+    dragTouchId: null,
+    pinchIds: [t0.id, t1.id],
+    reanchored: !samePair
+  };
+}
+
+/**
+ * Applies one incremental screen-space drag step `(stepDx, stepDy)` to normalized map focus `(fx, fy)`
+ * without ever altering `scale`. Applies tactile rubber-band resistance only when pushing *further*
+ * past an edge, so pulling back toward the map responds 1:1 immediately with zero deadzone.
+ */
+export function applyIncrementalPanStep(
+  stageW: number,
+  stageH: number,
+  baseW: number,
+  baseH: number,
+  scale: number,
+  fx: number,
+  fy: number,
+  stepDx: number,
+  stepDy: number
+): { fx: number; fy: number } {
+  const scaledW = Math.max(1, baseW * scale);
+  const scaledH = Math.max(1, baseH * scale);
+
+  let minFx = 0.5;
+  let maxFx = 0.5;
+  if (scaledW > stageW + 0.5) {
+    const halfX = (stageW * 0.5) / scaledW;
+    minFx = halfX;
+    maxFx = 1 - halfX;
+  }
+
+  let minFy = 0.5;
+  let maxFy = 0.5;
+  if (scaledH > stageH + 0.5) {
+    const halfY = (stageH * 0.5) / scaledH;
+    minFy = halfY;
+    maxFy = 1 - halfY;
+  }
+
+  let dfx = -stepDx / scaledW;
+  let dfy = -stepDy / scaledH;
+
+  if ((fx < minFx && dfx < 0) || (fx > maxFx && dfx > 0) || minFx === maxFx) {
+    dfx *= 0.32;
+  }
+  if ((fy < minFy && dfy < 0) || (fy > maxFy && dfy > 0) || minFy === maxFy) {
+    dfy *= 0.32;
+  }
+
+  const elasticX = Math.min(0.16, (stageW * 0.14) / scaledW);
+  const elasticY = Math.min(0.16, (stageH * 0.14) / scaledH);
+
+  return {
+    fx: clamp(fx + dfx, minFx - elasticX, maxFx + elasticX),
+    fy: clamp(fy + dfy, minFy - elasticY, maxFy + elasticY)
+  };
+}
+
