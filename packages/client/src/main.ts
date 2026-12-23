@@ -6648,6 +6648,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     case 'chat':
     case 'settings':
       return Math.min(450, vw - 36);
+    case 'world_map':
+      return Math.min(780, vw - 48);
     case 'spells':
     case 'jobs':
     case 'trade':

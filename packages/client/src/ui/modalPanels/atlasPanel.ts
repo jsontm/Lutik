@@ -209,7 +209,7 @@ import {
   SVG_ICONS
 } from '../abilityVisuals';
 import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from '../pixelIcons';
-import { getWorldMapLandmarkIconSvg, renderIllustratedWorldMapSvg } from '../worldMapArt';
+import { getWorldMapPinGlyphSvg, renderParchmentWorldMapBackdrop } from '../worldMapArt';
 
 
 import {
@@ -1886,7 +1886,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     });
   };
 
-  const backdropArtSvg = renderIllustratedWorldMapSvg(discovered);
+  const backdropArtHtml = renderParchmentWorldMapBackdrop(discovered);
 
   const nodesHtml = WORLD_MAP_ZONES.map((z) => {
     const isCurrent = effectiveMapZoneId === z.id;
@@ -1957,7 +1957,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       .filter(Boolean)
       .join('');
 
-    const landmarkSvg = getWorldMapLandmarkIconSvg(z.id);
+    const pinGlyphSvg = getWorldMapPinGlyphSvg(z.kind, z.id);
 
     return `
       <button
@@ -1970,7 +1970,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         title="${esc(z.name)} — ${esc(z.levelLabel)}"
       >
         ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
-        <span class="worldmap-pin-medallion">${landmarkSvg}</span>
+        <span class="worldmap-pin-medallion">${pinGlyphSvg}</span>
         <span class="worldmap-ribbon">
           <span class="worldmap-node-name">${isQuestLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
           <span class="worldmap-node-lvl">${esc(z.levelLabel)}</span>
@@ -1981,9 +1981,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   const activeWpZone = ctx.activeWaypointZoneId ? WORLD_MAP_ZONE_MAP[ctx.activeWaypointZoneId] : null;
   const activeZoom = Math.max(1, Math.min(2.2, modalUiState.worldMapZoom || 1));
   const isZoomed = activeZoom > 1.05;
-  const canvasStyle = isZoomed
-    ? ` style="width:${Math.round(activeZoom * 100)}%; height:${Math.round(activeZoom * 244)}px;"`
-    : '';
+  const canvasStyle = isZoomed ? ` style="width:${Math.round(activeZoom * 100)}%;"` : '';
 
   container.innerHTML = `
     <div class="worldmap-top-bar">
@@ -2011,7 +2009,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
 
     <div class="worldmap-scroll-wrap" id="wm-scroll-wrap">
       <div class="worldmap-canvas${isZoomed ? ' is-zoomed' : ''}" id="wm-canvas"${canvasStyle} role="region" aria-label="Realm of Lutik World Map">
-        ${backdropArtSvg}
+        ${backdropArtHtml}
         ${nodesHtml}
       </div>
     </div>
@@ -2049,8 +2047,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const clamped = Math.max(1, Math.min(2.2, scale));
     modalUiState.worldMapZoom = clamped;
     mapCanvas.classList.toggle('is-zoomed', clamped > 1.05);
-    mapCanvas.style.width = `${Math.round(clamped * 100)}%`;
-    mapCanvas.style.height = clamped > 1.05 ? `${Math.round(clamped * 244)}px` : '';
+    mapCanvas.style.width = clamped > 1.05 ? `${Math.round(clamped * 100)}%` : '';
     container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((b) => {
       b.classList.toggle('is-active', Math.abs(Number(b.dataset.wmZoom) - clamped) < 0.05);
     });

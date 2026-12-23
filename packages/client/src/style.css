@@ -10988,143 +10988,210 @@ button {
 .worldmap-canvas {
   position: relative;
   width: 100%;
-  height: 336px;
-  border-radius: 6px;
+  aspect-ratio: 1312 / 720;
+  margin: 0 auto;
+  border-radius: 5px;
   overflow: hidden;
-  background: #0c1d2c;
-  border: 1.5px solid rgba(212, 175, 99, 0.68);
+  background: #22180e;
+  border: 1.5px solid rgba(196, 157, 86, 0.72);
   box-shadow:
-    inset 0 0 28px rgba(4, 10, 18, 0.72),
-    0 2px 10px rgba(0, 0, 0, 0.45);
-  transition: width 0.16s ease, height 0.16s ease;
+    0 2px 12px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(42, 26, 12, 0.9);
+  transition: width 0.16s ease;
 }
 
-.is-phone-compact .worldmap-canvas {
-  height: 234px;
+.is-phone-compact .worldmap-canvas:not(.is-zoomed) {
+  max-width: 400px;
 }
 
-.worldmap-art-svg,
-.worldmap-edges-svg {
+.worldmap-canvas.is-zoomed {
+  max-width: none;
+  margin: 0;
+}
+
+.worldmap-parchment-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  filter: sepia(0.08) contrast(1.03) saturate(0.96);
+}
+
+.worldmap-parchment-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 26px rgba(28, 16, 6, 0.62),
+    inset 0 0 5px rgba(20, 11, 4, 0.55);
+  z-index: 1;
+}
+
+.worldmap-trails-svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
   pointer-events: none;
+  mix-blend-mode: multiply;
+  z-index: 2;
 }
 
 .worldmap-node {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -44%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 0;
+  gap: 2px;
+  padding: 2px;
   min-width: 0;
   border: none;
   background: transparent;
-  color: var(--ink);
+  color: #241407;
   cursor: pointer;
   transition: transform 0.12s ease, filter 0.12s ease;
   z-index: 3;
 }
 
 .worldmap-node:hover {
-  transform: translate(-50%, -53%) scale(1.08);
-  z-index: 6;
+  transform: translate(-50%, -47%) scale(1.09);
+  z-index: 7;
 }
 
+/* Understated antique brass / wax-seal map stud so the painted art shines through */
 .worldmap-pin-medallion {
-  width: 24px;
-  height: 24px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 35% 30%, rgba(48, 38, 26, 0.96), rgba(18, 13, 9, 0.96));
-  border: 2px solid var(--zone-accent, #d4af63);
+  color: #f6e7c4;
+  background: radial-gradient(circle at 35% 30%, #704924, #36200d);
+  border: 1.5px solid #e7c985;
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.72),
-    inset 0 0 6px rgba(255, 255, 255, 0.1);
+    0 1px 4px rgba(24, 13, 4, 0.72),
+    0 0 0 1px rgba(42, 24, 9, 0.72);
 }
 
 .wm-kind-town .worldmap-pin-medallion {
-  width: 28px;
-  height: 28px;
-  background: radial-gradient(circle at 35% 30%, rgba(92, 66, 22, 0.98), rgba(38, 25, 10, 0.98));
+  width: 20px;
+  height: 20px;
+  color: #fef3c7;
+  background: radial-gradient(circle at 35% 30%, #b45309, #6b2d0c);
+  border: 1.8px solid #f7d77d;
   box-shadow:
-    0 0 12px rgba(250, 204, 21, 0.48),
-    0 2px 6px rgba(0, 0, 0, 0.78);
+    0 0 10px rgba(245, 194, 76, 0.55),
+    0 1px 5px rgba(24, 13, 4, 0.8);
 }
 
-.wm-pin-svg {
+.wm-kind-skilling .worldmap-pin-medallion {
   width: 15px;
   height: 15px;
+  color: #eef6e8;
+  background: radial-gradient(circle at 35% 30%, #3d5e45, #1f3324);
+  border: 1.5px solid #d9c48f;
+}
+
+.wm-stud-svg {
+  width: 10px;
+  height: 10px;
   display: block;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65));
 }
 
-.wm-kind-town .wm-pin-svg {
-  width: 17px;
-  height: 17px;
+.wm-kind-town .wm-stud-svg {
+  width: 13px;
+  height: 13px;
 }
 
+/* Warm antique-parchment cartouche ribbon that blends naturally with the painted map */
 .worldmap-ribbon {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgba(16, 12, 8, 0.88);
-  border: 1px solid rgba(212, 175, 99, 0.54);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.68);
-  line-height: 1.08;
+  padding: 1px 4.5px;
+  border-radius: 2px;
+  background: rgba(242, 229, 198, 0.86);
+  border: 1px solid rgba(92, 58, 25, 0.56);
+  box-shadow: 0 1px 3px rgba(32, 18, 6, 0.42);
+  line-height: 1.06;
 }
 
 .worldmap-node.is-selected .worldmap-pin-medallion {
-  box-shadow: 0 0 0 2px #fde047, 0 0 14px rgba(250, 204, 21, 0.78);
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px #fde047, 0 0 12px rgba(250, 204, 21, 0.8);
 }
 
 .worldmap-node.is-selected .worldmap-ribbon {
-  border-color: #fde047;
-  background: rgba(48, 34, 14, 0.96);
+  border-color: #854d0e;
+  background: rgba(254, 243, 199, 0.96);
+  box-shadow: 0 0 0 1px rgba(217, 155, 42, 0.65), 0 2px 5px rgba(32, 18, 6, 0.55);
 }
 
 .worldmap-node.is-selected {
-  z-index: 7;
+  z-index: 8;
 }
 
 .worldmap-node.is-current .worldmap-pin-medallion {
-  box-shadow: 0 0 0 2px #facc15, 0 0 14px rgba(250, 204, 21, 0.72);
+  background: radial-gradient(circle at 35% 30%, #d97706, #7c2d12);
+  border-color: #fef08a;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.9), 0 0 12px rgba(217, 119, 6, 0.72);
 }
 
 .worldmap-node.is-current .worldmap-ribbon {
-  border-color: #facc15;
-  background: rgba(54, 39, 14, 0.95);
+  border-color: #92400e;
+  background: rgba(253, 240, 196, 0.95);
 }
 
 .worldmap-node.is-undiscovered {
-  opacity: 0.72;
+  opacity: 0.86;
 }
 
 .worldmap-node.is-undiscovered .worldmap-pin-medallion {
-  border-style: dashed;
-  filter: saturate(0.55);
+  width: 11px;
+  height: 11px;
+  background: rgba(235, 220, 188, 0.65);
+  color: #54371d;
+  border: 1.4px dashed #4a2e16;
+  box-shadow: 0 1px 2px rgba(28, 16, 6, 0.45);
+}
+
+.worldmap-node.is-undiscovered .worldmap-ribbon {
+  background: rgba(235, 220, 188, 0.74);
+  border-color: rgba(92, 62, 32, 0.42);
 }
 
 .worldmap-node-name {
-  font-family: var(--font-pixel);
-  font-size: 0.48rem;
-  color: #fef3c7;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #241306;
   white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.worldmap-node.is-undiscovered .worldmap-node-name {
+  color: #462c15;
+  font-style: italic;
 }
 
 .worldmap-node-lvl {
+  display: none;
+  font-family: var(--font-mono);
   font-size: 0.46rem;
-  color: #d6c5a3;
+  font-weight: 700;
+  color: #5c3a1a;
   white-space: nowrap;
+}
+
+.worldmap-canvas.is-zoomed .worldmap-node-lvl {
+  display: block;
 }
 
 .worldmap-node-badges {
@@ -11136,7 +11203,7 @@ button {
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
-  z-index: 4;
+  z-index: 5;
 }
 
 .wm-badge {
@@ -11150,8 +11217,8 @@ button {
   min-height: 12px;
   border-radius: 3px;
   line-height: 1.2;
-  border: 1px solid #140f0a;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
+  border: 1px solid #2b1808;
+  box-shadow: 0 1px 3px rgba(24, 13, 4, 0.65);
 }
 
 .wm-badge .px-icon,
@@ -11161,45 +11228,46 @@ button {
 }
 
 .wm-badge-you {
-  background: #facc15;
-  color: #1c150c;
+  background: #b91c1c;
+  color: #fef3c7;
+  border-color: #fde68a;
 }
 
 .wm-badge-party {
-  background: #4ade80;
-  color: #0b2414;
+  background: #2e7d32;
+  color: #f0fdf4;
 }
 
 .wm-badge-slayer {
-  background: #f43f5e;
+  background: #9f1239;
   color: #fff1f2;
 }
 
 .wm-badge-quest {
-  background: #fde047;
-  color: #1c150c;
+  background: #eab308;
+  color: #1c1206;
 }
 
 .wm-badge-turnin {
-  background: #4ade80;
-  color: #0b2414;
+  background: #16a34a;
+  color: #f0fdf4;
 }
 
 .wm-badge-main {
-  background: linear-gradient(135deg, #fde047, #f59e0b);
+  background: linear-gradient(135deg, #fde047, #d97706);
   color: #291404;
   border-color: #78350f;
-  box-shadow: 0 0 8px rgba(250, 204, 21, 0.72);
+  box-shadow: 0 0 7px rgba(245, 158, 11, 0.72);
 }
 
 .wm-badge-hunt {
-  background: #fb923c;
-  color: #2c1004;
+  background: #ea580c;
+  color: #fff7ed;
 }
 
 .worldmap-node.is-main-story .worldmap-pin-medallion {
   border-color: #fde047;
-  box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.75);
 }
 
 .worldmap-legend {
@@ -11209,9 +11277,9 @@ button {
   justify-content: center;
   gap: 5px 10px;
   padding: 3px 6px;
-  border-radius: 5px;
-  background: rgba(15, 12, 9, 0.85);
-  border: 1px solid rgba(184, 140, 62, 0.34);
+  border-radius: 4px;
+  background: rgba(24, 17, 11, 0.88);
+  border: 1px solid rgba(184, 140, 62, 0.36);
   font-size: 0.6rem;
   color: var(--ink-muted);
 }
@@ -11223,31 +11291,36 @@ button {
 }
 
 .is-phone-compact .worldmap-pin-medallion {
-  width: 20px;
-  height: 20px;
-}
-
-.is-phone-compact .wm-kind-town .worldmap-pin-medallion {
-  width: 24px;
-  height: 24px;
-}
-
-.is-phone-compact .wm-pin-svg {
   width: 12px;
   height: 12px;
 }
 
-.is-phone-compact .wm-kind-town .wm-pin-svg {
-  width: 15px;
-  height: 15px;
+.is-phone-compact .wm-kind-town .worldmap-pin-medallion {
+  width: 16px;
+  height: 16px;
+}
+
+.is-phone-compact .worldmap-node.is-undiscovered .worldmap-pin-medallion {
+  width: 9px;
+  height: 9px;
+}
+
+.is-phone-compact .wm-stud-svg {
+  width: 8px;
+  height: 8px;
+}
+
+.is-phone-compact .wm-kind-town .wm-stud-svg {
+  width: 10px;
+  height: 10px;
 }
 
 .is-phone-compact .worldmap-ribbon {
-  padding: 1px 4px;
+  padding: 0.5px 3.5px;
 }
 
 .is-phone-compact .worldmap-node-name {
-  font-size: 0.44rem;
+  font-size: 0.5rem;
 }
 
 .is-phone-compact .worldmap-node-lvl {
@@ -19376,14 +19449,15 @@ button {
 /* World Map Waypoint Badge & Zoom/Pan Scrollable Map Wrapper */
 .worldmap-scroll-wrap {
   width: 100%;
-  max-height: 344px;
+  max-height: 440px;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: 6px;
+  background: rgba(15, 10, 6, 0.72);
 }
 
 .is-phone-compact .worldmap-scroll-wrap {
-  max-height: 238px;
+  max-height: 222px;
 }
 
 .wm-badge-waypoint {
@@ -19404,7 +19478,7 @@ button {
 }
 
 @media (max-width: 600px) {
-  .worldmap-scroll-wrap .worldmap-canvas {
+  .worldmap-scroll-wrap .worldmap-canvas.is-zoomed {
     min-width: 560px;
   }
 }
