@@ -21,26 +21,26 @@ export const MIN_ELASTIC_SCALE = 0.72;
 export const MAX_ZONE_SCALE = 2.8;
 
 /** Continuous pinch / wheel threshold to dynamically drill from World (Continent) -> Territory (Region). */
-export const ENTER_REGION_SCALE = 1.78;
+export const ENTER_REGION_SCALE = 1.72;
 /** Continuous pinch / wheel threshold to dynamically drill from Territory (Region) -> Live Zone Map. */
-export const ENTER_ZONE_SCALE = 1.88;
+export const ENTER_ZONE_SCALE = 1.78;
 /** Continuous pinch / wheel threshold to dynamically zoom back out to the parent layer. */
-export const EXIT_LAYER_SCALE = 0.86;
+export const EXIT_LAYER_SCALE = 0.89;
 
 /** Clicking the − button when at or near fit scale steps cleanly out to the parent layer. */
 export const BUTTON_EXIT_THRESHOLD = 1.12;
 /** Multiplier per + / − zoom button click. */
-export const BUTTON_ZOOM_STEP = 1.45;
+export const BUTTON_ZOOM_STEP = 1.42;
 
 /** Hysteresis landing scales for continuous gestures so boundary oscillation cannot occur. */
-export const REGION_LANDING_SCALE_FROM_WORLD = 1.08;
-export const ZONE_LANDING_SCALE_FROM_REGION = 1.06;
-export const REGION_LANDING_SCALE_FROM_ZONE = 1.38;
-export const WORLD_LANDING_SCALE_FROM_REGION = 1.32;
+export const REGION_LANDING_SCALE_FROM_WORLD = 1.06;
+export const ZONE_LANDING_SCALE_FROM_REGION = 1.05;
+export const REGION_LANDING_SCALE_FROM_ZONE = 1.34;
+export const WORLD_LANDING_SCALE_FROM_REGION = 1.3;
 
 /** Short upper caps during transition cooldown so rapid pinches stay controlled. */
-export const MAX_CONTINENT_PRE_SWAP_SCALE = 2.05;
-export const MAX_REGION_PRE_SWAP_SCALE = 2.15;
+export const MAX_CONTINENT_PRE_SWAP_SCALE = 1.98;
+export const MAX_REGION_PRE_SWAP_SCALE = 2.05;
 
 export interface FittedCanvasSize {
   baseW: number;
@@ -204,6 +204,75 @@ export function stagePointToMapNorm(
   const mx = (vx - tx) / Math.max(1, baseW * scale);
   const my = (vy - ty) / Math.max(1, baseH * scale);
   return { mx, my };
+}
+
+/**
+ * Projects a normalized map coordinate `(mx, my)` in `[0..1]` into crisp screen-space
+ * stage pixel coordinates `(vx, vy)` so map markers render at native 1:1 resolution without
+ * CSS custom property subtree style recalculations.
+ */
+export function mapNormToStagePoint(
+  tx: number,
+  ty: number,
+  baseW: number,
+  baseH: number,
+  scale: number,
+  mx: number,
+  my: number
+): { vx: number; vy: number } {
+  return {
+    vx: tx + mx * baseW * scale,
+    vy: ty + my * baseH * scale
+  };
+}
+
+export interface CrossfadeFrame {
+  outgoingScale: number;
+  outgoingOpacity: number;
+  incomingScale: number;
+  incomingOpacity: number;
+  pinOpacity: number;
+}
+
+/**
+ * Evaluates one frame of the dual-layer optical zoom cross-dissolve between map tiers
+ * (World <-> Territory <-> Zone). Both outgoing and incoming layers glide smoothly in the
+ * same optical zoom direction while crossfading opacity so transitions feel continuous rather
+ * than a hard cut.
+ */
+export function computeCrossfadeFrame(params: {
+  progress: number;
+  direction: 'in' | 'out';
+  outgoingStartScale: number;
+  incomingTargetScale: number;
+  isLivePinch: boolean;
+}): CrossfadeFrame {
+  const t = clamp(params.progress, 0, 1);
+  // Smooth cubic ease-out for silky velocity decay
+  const ease = 1 - Math.pow(1 - t, 3);
+  // Smoothstep for gentle non-linear opacity dissolve (no harsh brightness dip)
+  const smoothAlpha = t * t * (3 - 2 * t);
+
+  const outEndFactor = params.direction === 'in' ? 1.24 : 0.8;
+  const outgoingScale = params.outgoingStartScale * (1 + (outEndFactor - 1) * ease);
+  // Incoming renders above outgoing: keeping outgoing opaque through the midpoint prevents
+  // Porter-Duff dark stage bleed-through while still fading any wider outgoing edges cleanly out.
+  const outgoingOpacity = clamp(1 - Math.max(0, (t - 0.5) / 0.5), 0, 1);
+
+  const inStartFactor = params.direction === 'in' ? 0.86 : 1.18;
+  const incomingScale = params.isLivePinch
+    ? params.incomingTargetScale
+    : params.incomingTargetScale * (inStartFactor + (1 - inStartFactor) * ease);
+  const incomingOpacity = clamp(smoothAlpha, 0, 1);
+  const pinOpacity = clamp((t - 0.16) / 0.84, 0, 1);
+
+  return {
+    outgoingScale,
+    outgoingOpacity,
+    incomingScale,
+    incomingOpacity,
+    pinOpacity
+  };
 }
 
 /**

@@ -7351,6 +7351,9 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   lastFocusedWindowId = id;
   lastModalRenderSig = '';
   syncDockActiveStates();
+  if (id === 'world_map') {
+    renderer.setRenderPaused(true);
+  }
   renderGameWindow(id);
   const activeNow = document.activeElement as HTMLElement | null;
   if (!activeNow || !el.contains(activeNow)) {
@@ -7407,6 +7410,7 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
   }
   if (id === 'world_map') {
     resetWorldMapViewOnClose();
+    renderer.setRenderPaused(false);
   }
   if (!fromServer && id === 'trade' && activeTrade) {
     network.send({ type: 'trade_cancel' });
@@ -7494,6 +7498,10 @@ function closeGameModal(): void {
   activeJobInstructor = null;
   clearBankMultiSelection();
   dismissEquipTooltip();
+  if (openWindows.has('world_map')) {
+    resetWorldMapViewOnClose();
+  }
+  renderer.setRenderPaused(false);
   if (openWindows.has('trade') && activeTrade) {
     network.send({ type: 'trade_cancel' });
   }

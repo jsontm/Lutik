@@ -13,8 +13,10 @@ import {
   ZONE_LANDING_SCALE_FROM_REGION,
   clampMapCamera,
   computeCameraTransform,
+  computeCrossfadeFrame,
   computeFittedCanvasSize,
   mapContinentFocusToRegionFocus,
+  mapNormToStagePoint,
   pickRegionForContinentPoint,
   pickZoneForRegionPoint,
   resolveSemanticZoomTransition,
@@ -68,6 +70,89 @@ describe('Fullscreen World Map Camera & Dynamic Semantic Zoom', () => {
 
     expect(after.mx).toBeCloseTo(before.mx, 4);
     expect(after.my).toBeCloseTo(before.my, 4);
+  });
+
+  it('projects normalized map coordinates into exact 1:1 screen-space stage pixels as the inverse of stagePointToMapNorm', () => {
+    const stageW = 844;
+    const stageH = 390;
+    const { baseW, baseH } = computeFittedCanvasSize(stageW, stageH);
+    const scale = 1.65;
+    const fx = 0.37;
+    const fy = 0.62;
+    const tf = computeCameraTransform(stageW, stageH, baseW, baseH, scale, fx, fy);
+
+    const pinMx = 0.44;
+    const pinMy = 0.565;
+    const stagePt = mapNormToStagePoint(tf.tx, tf.ty, baseW, baseH, scale, pinMx, pinMy);
+    const roundTrip = stagePointToMapNorm(stageW, stageH, baseW, baseH, scale, fx, fy, stagePt.vx, stagePt.vy);
+
+    expect(roundTrip.mx).toBeCloseTo(pinMx, 6);
+    expect(roundTrip.my).toBeCloseTo(pinMy, 6);
+  });
+
+  it('computes dip-free optical zoom cross-dissolve frames for zoom-in, zoom-out, and live pinch', () => {
+    const zIn0 = computeCrossfadeFrame({
+      progress: 0,
+      direction: 'in',
+      outgoingStartScale: 1.72,
+      incomingTargetScale: 1.06,
+      isLivePinch: false
+    });
+    const zInMid = computeCrossfadeFrame({
+      progress: 0.5,
+      direction: 'in',
+      outgoingStartScale: 1.72,
+      incomingTargetScale: 1.06,
+      isLivePinch: false
+    });
+    const zIn1 = computeCrossfadeFrame({
+      progress: 1,
+      direction: 'in',
+      outgoingStartScale: 1.72,
+      incomingTargetScale: 1.06,
+      isLivePinch: false
+    });
+
+    // Zoom-in: outgoing continues scaling up while incoming glides smoothly up to target scale
+    expect(zIn0.outgoingOpacity).toBe(1);
+    expect(zIn0.incomingOpacity).toBe(0);
+    expect(zInMid.outgoingScale).toBeGreaterThan(zIn0.outgoingScale);
+    expect(zInMid.incomingScale).toBeGreaterThan(zIn0.incomingScale);
+    // Porter-Duff midpoint coverage stays 100% (zero dark flash)
+    const midCoverage = zInMid.incomingOpacity + (1 - zInMid.incomingOpacity) * zInMid.outgoingOpacity;
+    expect(midCoverage).toBeCloseTo(1, 5);
+    expect(zIn1.outgoingOpacity).toBe(0);
+    expect(zIn1.incomingOpacity).toBe(1);
+    expect(zIn1.pinOpacity).toBe(1);
+    expect(zIn1.incomingScale).toBeCloseTo(1.06, 5);
+
+    // Zoom-out: outgoing shrinks while incoming glides down to target scale
+    const zOut0 = computeCrossfadeFrame({
+      progress: 0,
+      direction: 'out',
+      outgoingStartScale: 0.89,
+      incomingTargetScale: 1.3,
+      isLivePinch: false
+    });
+    const zOut1 = computeCrossfadeFrame({
+      progress: 1,
+      direction: 'out',
+      outgoingStartScale: 0.89,
+      incomingTargetScale: 1.3,
+      isLivePinch: false
+    });
+    expect(zOut0.incomingScale).toBeGreaterThan(zOut1.incomingScale);
+    expect(zOut1.outgoingScale).toBeLessThan(zOut0.outgoingScale);
+
+    // Live 2-finger pinch keeps incoming scale locked directly to the user's fingers
+    const livePinch = computeCrossfadeFrame({
+      progress: 0.25,
+      direction: 'in',
+      outgoingStartScale: 1.72,
+      incomingTargetScale: 1.18,
+      isLivePinch: true
+    });
+    expect(livePinch.incomingScale).toBe(1.18);
   });
 
   it('clamps pan cleanly at rest and applies bounded elastic rubber-banding during active touch drag', () => {

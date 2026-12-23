@@ -17,11 +17,19 @@ const REGION_ART_BY_ID: Record<string, string> = {
   heartland_valleys: heartlandRegionParchmentUrl
 };
 
+const preloadedAtlasImages: HTMLImageElement[] = [];
+
 if (typeof Image !== 'undefined') {
   for (const url of [worldMapParchmentUrl, heartlandRegionParchmentUrl]) {
     const img = new Image();
     img.decoding = 'async';
     img.src = url;
+    if (typeof img.decode === 'function') {
+      img.decode().catch(() => {
+        // Ignore decode rejection if image isn't ready yet
+      });
+    }
+    preloadedAtlasImages.push(img);
   }
 }
 
@@ -66,7 +74,7 @@ export function renderContinentMapBackdrop(
     .join('');
 
   return `
-    <img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" />
+    <img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" decoding="sync" />
     <div class="worldmap-parchment-vignette" aria-hidden="true"></div>
     <svg class="worldmap-regions-svg" viewBox="0 0 ${ATLAS_MAP_W} ${ATLAS_MAP_H}" preserveAspectRatio="none">
       ${regionPolysSvg}
@@ -88,15 +96,15 @@ export function renderRegionalMapBackdrop(
   const customArtUrl = REGION_ART_BY_ID[region.id];
   let imgHtml = '';
   if (customArtUrl) {
-    imgHtml = `<img class="worldmap-parchment-img" src="${customArtUrl}" alt="" draggable="false" />`;
+    imgHtml = `<img class="worldmap-parchment-img" src="${customArtUrl}" alt="" draggable="false" decoding="sync" />`;
   } else if (region.cropBox) {
     const { x0, y0, span } = region.cropBox;
     const scalePct = (10000 / span).toFixed(3);
     const leftPct = ((-x0 * 100) / span).toFixed(3);
     const topPct = ((-y0 * 100) / span).toFixed(3);
-    imgHtml = `<img class="worldmap-parchment-img is-region-crop" src="${worldMapParchmentUrl}" alt="" draggable="false" style="width:${scalePct}%; height:${scalePct}%; left:${leftPct}%; top:${topPct}%;" />`;
+    imgHtml = `<img class="worldmap-parchment-img is-region-crop" src="${worldMapParchmentUrl}" alt="" draggable="false" decoding="sync" style="width:${scalePct}%; height:${scalePct}%; left:${leftPct}%; top:${topPct}%;" />`;
   } else {
-    imgHtml = `<img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" />`;
+    imgHtml = `<img class="worldmap-parchment-img" src="${worldMapParchmentUrl}" alt="" draggable="false" decoding="sync" />`;
   }
 
   return `
@@ -520,6 +528,16 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
 
   zoneBaseCanvasCache.set(cacheKey, off);
   return off;
+}
+
+/**
+ * Lazily pre-bakes the static offscreen parchment base canvas for a Zone Map so zooming
+ * from Territory -> Live Zone completes in < 1ms without a main-thread draw stall.
+ */
+export function prewarmParchmentZoneCanvas(map: ZoneMapData): void {
+  if (typeof document === 'undefined') return;
+  const layout = computeParchmentZoneLayout(map.width, map.height);
+  getOrBuildParchmentZoneBaseCanvas(map, layout);
 }
 
 export interface ParchmentZoneOverlayOpts {
