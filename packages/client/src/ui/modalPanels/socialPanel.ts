@@ -141,6 +141,7 @@ import {
   TRIAL_SKIN_UNLOCK_WAVE,
   WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WOODCUTTING_TREE_TIERS,
+  getZoneSubAreaName,
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
@@ -221,6 +222,7 @@ import {
   getItemClassBadgeMeta,
   getItemScrollBadge,
   getMiniEventPixelIcon,
+  locateFriendOnWorldMap,
   modalUiState,
   mountAnchoredTooltip,
   mountEquipTooltip,
@@ -1949,8 +1951,13 @@ export function renderFriends(container: HTMLElement, ctx: ModalContext): void {
             const tag = f.guildTag
               ? `<span class="social-guild-tag" style="color:${esc(f.guildColor ?? '#f5c85c')}">[${esc(f.guildTag)}]</span> `
               : '';
+            const normFriendZone = f.zoneId?.startsWith('valenhold_') ? 'valenhold' : f.zoneId ?? '';
+            const subArea =
+              f.online && normFriendZone && !f.zoneId?.startsWith('valenhold_')
+                ? getZoneSubAreaName(normFriendZone, f.x, f.y)
+                : null;
             const meta = f.online
-              ? `Lv.${f.level ?? 1} ${esc(sub ? sub.name : cls?.name ?? 'Hero')} • ${esc(f.zoneName ?? 'Valenhold')}`
+              ? `Lv.${f.level ?? 1} ${esc(sub ? sub.name : cls?.name ?? 'Hero')} • ${esc(f.zoneName ?? 'Valenhold')}${subArea ? ` (${esc(subArea)})` : ''}`
               : 'Offline';
             return `
               <div class="social-row${f.online ? ' is-online-row' : ' is-offline-row'}${compactPhone ? ' is-compact' : ''}">
@@ -1965,6 +1972,7 @@ export function renderFriends(container: HTMLElement, ctx: ModalContext): void {
                   ${
                     f.online
                       ? `
+                        <button type="button" class="btn-primary btn-xs" data-social-locate-name="${esc(f.name)}" data-social-locate-zone="${esc(f.zoneId ?? '')}" title="Pinpoint ${esc(f.name)} on the World Map">Locate</button>
                         <button type="button" class="btn-secondary btn-xs" data-social-whisper="${esc(f.name)}">${compactPhone ? 'Msg' : 'Whisper'}</button>
                         <button type="button" class="btn-secondary btn-xs" data-social-inspect-name="${esc(f.name)}">Inspect</button>
                         ${sameZone ? `<button type="button" class="btn-primary btn-xs" data-social-trade-name="${esc(f.name)}">Trade</button>` : ''}
@@ -2060,6 +2068,15 @@ export function renderFriends(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const targetName = btn.dataset.socialTradeName;
       if (targetName) ctx.send({ type: 'trade_request', targetName });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-locate-name]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetName = btn.dataset.socialLocateName;
+      const targetZone = btn.dataset.socialLocateZone || null;
+      if (!targetName) return;
+      locateFriendOnWorldMap(targetName, targetZone);
+      ctx.onOpenModal?.('world_map');
     });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-social-whisper]').forEach((btn) => {

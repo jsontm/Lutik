@@ -136,6 +136,8 @@ import {
   TRIAL_SKIN_UNLOCK_WAVE,
   WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WOODCUTTING_TREE_TIERS,
+  getRegionForZoneId,
+  OVERWORLD_BLUEPRINTS,
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
@@ -1121,6 +1123,13 @@ export const modalUiState = {
   selectedBestiaryId: null as string | null,
   selectedWorldMapZoneId: null as string | null,
   pendingFocusWorldMapTooltip: false,
+  worldMapLayer: null as 'continent' | 'region' | 'zone' | null,
+  worldMapRegionId: null as string | null,
+  worldMapZoneViewId: null as string | null,
+  locatedFriendName: null as string | null,
+  worldMapSearchOpen: false as boolean,
+  worldMapSearchQuery: '' as string,
+  worldMapSubAreaHighlight: null as { zoneId: string; x: number; y: number; name: string } | null,
   worldMapZoom: 1 as number,
   worldMapScrollLeft: 0 as number,
   worldMapScrollTop: 0 as number,
@@ -1649,9 +1658,54 @@ export function renderCompactShopGrid(
 
 
 export function focusWorldMapZone(zoneId: string): void {
-  if (WORLD_MAP_ZONE_MAP[zoneId]) {
-    modalUiState.selectedWorldMapZoneId = zoneId;
+  const normalized = zoneId.startsWith('valenhold_') ? 'valenhold' : zoneId;
+  if (WORLD_MAP_ZONE_MAP[normalized]) {
+    const reg = getRegionForZoneId(normalized);
+    modalUiState.worldMapLayer = 'region';
+    modalUiState.worldMapRegionId = reg.id;
+    modalUiState.worldMapZoneViewId = normalized;
+    modalUiState.selectedWorldMapZoneId = normalized;
     modalUiState.pendingFocusWorldMapTooltip = true;
+    modalUiState.worldMapSubAreaHighlight = null;
+    modalUiState.worldMapSearchOpen = false;
   }
+}
+
+export function locateFriendOnWorldMap(friendName: string, zoneId?: string | null): void {
+  modalUiState.locatedFriendName = friendName;
+  modalUiState.worldMapSearchOpen = false;
+  modalUiState.worldMapSubAreaHighlight = null;
+  modalUiState.worldMapZoom = 1;
+  modalUiState.worldMapScrollLeft = 0;
+  modalUiState.worldMapScrollTop = 0;
+  const normalized = zoneId?.startsWith('valenhold_') ? 'valenhold' : zoneId ?? null;
+  if (normalized && WORLD_MAP_ZONE_MAP[normalized] && OVERWORLD_BLUEPRINTS[normalized]) {
+    const reg = getRegionForZoneId(normalized);
+    modalUiState.worldMapRegionId = reg.id;
+    modalUiState.worldMapZoneViewId = normalized;
+    modalUiState.worldMapLayer = 'zone';
+    modalUiState.selectedWorldMapZoneId = normalized;
+    modalUiState.pendingFocusWorldMapTooltip = false;
+  } else {
+    // Instanced dungeon / PQ or unknown zone: open Heartland Valleys Region map (Valenhold PQ Gate)
+    modalUiState.worldMapRegionId = 'heartland_valleys';
+    modalUiState.worldMapZoneViewId = 'valenhold';
+    modalUiState.worldMapLayer = 'region';
+    modalUiState.selectedWorldMapZoneId = null;
+    modalUiState.pendingFocusWorldMapTooltip = false;
+  }
+}
+
+export function resetWorldMapViewOnClose(): void {
+  modalUiState.worldMapLayer = null;
+  modalUiState.worldMapRegionId = null;
+  modalUiState.worldMapZoneViewId = null;
+  modalUiState.locatedFriendName = null;
+  modalUiState.worldMapSearchOpen = false;
+  modalUiState.worldMapSearchQuery = '';
+  modalUiState.worldMapSubAreaHighlight = null;
+  modalUiState.worldMapZoom = 1;
+  modalUiState.worldMapScrollLeft = 0;
+  modalUiState.worldMapScrollTop = 0;
 }
 

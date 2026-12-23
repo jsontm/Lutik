@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GameWorld,
+  MemoryCharacterStore,
   OVERWORLD_BLUEPRINTS,
   WORLD_BOSS_ROTATION,
   WORLD_MAP_EDGES,
+  WORLD_MAP_REGION_EDGES,
+  WORLD_MAP_REGION_MAP,
+  WORLD_MAP_REGIONS,
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
+  ZONE_SUB_AREAS,
   findPath,
-  isBoxWalkable
+  getRegionForZoneId,
+  getSubAreasForZone,
+  getZoneSubAreaName,
+  isBoxWalkable,
+  type ServerMessage
 } from '@lutik/shared';
 
 describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
@@ -108,6 +118,124 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
         const distPx = Math.hypot(dxPx, dyPx);
         expect(distPx, `${a.id} vs ${b.id} spacing`).toBeGreaterThanOrEqual(62);
       }
+    }
+  });
+
+  it('organizes all 17 zones cleanly into 7 spaced Regions with valid border exits and regional layouts', () => {
+    expect(WORLD_MAP_REGIONS.length).toBe(7);
+
+    // Every zone maps cleanly to a registered Region and appears in its zoneIds list
+    const seenZones = new Set<string>();
+    for (const z of WORLD_MAP_ZONES) {
+      const reg = WORLD_MAP_REGION_MAP[z.regionId];
+      expect(reg, `${z.id} has valid regionId ${z.regionId}`).toBeTruthy();
+      expect(reg.zoneIds, `${reg.id} includes ${z.id}`).toContain(z.id);
+      expect(z.regionX, `${z.id} regionX bounds`).toBeGreaterThanOrEqual(8);
+      expect(z.regionX, `${z.id} regionX bounds`).toBeLessThanOrEqual(92);
+      expect(z.regionY, `${z.id} regionY bounds`).toBeGreaterThanOrEqual(10);
+      expect(z.regionY, `${z.id} regionY bounds`).toBeLessThanOrEqual(90);
+      seenZones.add(z.id);
+    }
+    expect(seenZones.size).toBe(WORLD_MAP_ZONES.length);
+
+    // Continent 7-region banners have generous breathing room (>150px apart on 1312x720)
+    for (let i = 0; i < WORLD_MAP_REGIONS.length; i++) {
+      for (let j = i + 1; j < WORLD_MAP_REGIONS.length; j++) {
+        const a = WORLD_MAP_REGIONS[i]!;
+        const b = WORLD_MAP_REGIONS[j]!;
+        const distPx = Math.hypot(
+          ((a.continentX - b.continentX) / 100) * 1312,
+          ((a.continentY - b.continentY) / 100) * 720
+        );
+        expect(distPx, `Region ${a.id} vs ${b.id} continent spacing`).toBeGreaterThanOrEqual(150);
+      }
+    }
+
+    // Within each Region, zone pins are generously spaced (>140px apart on 1312x720) and border exits are valid
+    for (const reg of WORLD_MAP_REGIONS) {
+      const regZones = reg.zoneIds.map((id) => WORLD_MAP_ZONE_MAP[id]!);
+      for (let i = 0; i < regZones.length; i++) {
+        for (let j = i + 1; j < regZones.length; j++) {
+          const a = regZones[i]!;
+          const b = regZones[j]!;
+          const distPx = Math.hypot(
+            ((a.regionX - b.regionX) / 100) * 1312,
+            ((a.regionY - b.regionY) / 100) * 720
+          );
+          expect(distPx, `${reg.id}: ${a.id} vs ${b.id} regional spacing`).toBeGreaterThanOrEqual(140);
+        }
+      }
+      for (const exit of reg.borderExits) {
+        expect(WORLD_MAP_REGION_MAP[exit.targetRegionId], `${reg.id} exit region ${exit.targetRegionId}`).toBeTruthy();
+        expect(WORLD_MAP_ZONE_MAP[exit.targetZoneId], `${reg.id} exit zone ${exit.targetZoneId}`).toBeTruthy();
+        expect(reg.zoneIds, `${reg.id} exit origin ${exit.fromZoneId}`).toContain(exit.fromZoneId);
+      }
+    }
+
+    for (const [aId, bId] of WORLD_MAP_REGION_EDGES) {
+      expect(WORLD_MAP_REGION_MAP[aId], `Region edge ${aId}`).toBeTruthy();
+      expect(WORLD_MAP_REGION_MAP[bId], `Region edge ${bId}`).toBeTruthy();
+    }
+
+    // Helper normalizes Valenhold interiors back to Heartland Valleys
+    expect(getRegionForZoneId('valenhold_forge').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('meadows').id).toBe('heartland_valleys');
+    expect(getRegionForZoneId('frostpeak_summit').id).toBe('frostpeak_reaches');
+  });
+
+  it('resolves named sub-areas for every overworld zone and accurately labels Meadows & Valenhold spots', () => {
+    for (const z of WORLD_MAP_ZONES) {
+      const areas = getSubAreasForZone(z.id);
+      expect(areas.length, `${z.id} has at least one named sub-area`).toBeGreaterThan(0);
+      const map = OVERWORLD_BLUEPRINTS[z.id]!.map;
+      for (const sa of areas) {
+        expect(sa.x, `${sa.id} x in bounds`).toBeGreaterThanOrEqual(0);
+        expect(sa.x, `${sa.id} x in bounds`).toBeLessThan(map.width);
+        expect(sa.y, `${sa.id} y in bounds`).toBeGreaterThanOrEqual(0);
+        expect(sa.y, `${sa.id} y in bounds`).toBeLessThan(map.height);
+      }
+    }
+
+    expect(ZONE_SUB_AREAS.length).toBeGreaterThanOrEqual(40);
+    expect(getZoneSubAreaName('meadows', 15, 34)).toBe('Slime Pond');
+    expect(getZoneSubAreaName('meadows', 29, 21)).toBe('Old Mill Crossroads');
+    expect(getZoneSubAreaName('meadows', 53, 9)).toBe('Acorn Ridge');
+    expect(getZoneSubAreaName('meadows', 55, 35)).toBe('Tuskroot Orchard');
+    expect(getZoneSubAreaName('valenhold', 22, 16)).toBe('Grand Plaza');
+    expect(getZoneSubAreaName('valenhold', 9, 12)).toBe('Royal Bank');
+    expect(getZoneSubAreaName('meadows', undefined, undefined)).toBeNull();
+  });
+
+  it('includes live integer tile coordinates (x, y) on online FriendStatusEntry snapshots', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const aliceMsgs: ServerMessage[] = [];
+    const bobMsgs: ServerMessage[] = [];
+
+    const alice = await world.addPlayer('AtlasAlice', 'knight', (m) => aliceMsgs.push(m));
+    const bob = await world.addPlayer('AtlasBob', 'ranger', (m) => bobMsgs.push(m));
+
+    // Move Bob to Whispering Meadows near Slime Pond
+    bob.zoneId = 'meadows';
+    bob.x = 15.4;
+    bob.y = 34.6;
+
+    // Alice adds Bob as a friend; server sends an updated snapshot with Bob's live zone & rounded (x, y)
+    aliceMsgs.length = 0;
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'AtlasBob' });
+
+    const snapWithFriend = [...aliceMsgs]
+      .reverse()
+      .find((m) => m.type === 'state' && Array.isArray(m.friends) && m.friends.length > 0);
+    expect(snapWithFriend?.type).toBe('state');
+    if (snapWithFriend && snapWithFriend.type === 'state') {
+      const bobEntry = snapWithFriend.friends?.find((f) => f.name === 'AtlasBob');
+      expect(bobEntry).toBeTruthy();
+      expect(bobEntry?.online).toBe(true);
+      expect(bobEntry?.zoneId).toBe('meadows');
+      expect(bobEntry?.x).toBe(15);
+      expect(bobEntry?.y).toBe(35);
+      expect(getZoneSubAreaName(bobEntry!.zoneId!, bobEntry?.x, bobEntry?.y)).toBe('Slime Pond');
     }
   });
 });

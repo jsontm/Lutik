@@ -1483,6 +1483,9 @@ export interface FriendStatusEntry {
   subClass?: SubClassId | null;
   zoneId?: string;
   zoneName?: string;
+  /** Integer tile coordinates when online so friends can be pinpointed on the live Zone Map */
+  x?: number;
+  y?: number;
   guildTag?: string | null;
   guildColor?: string | null;
 }

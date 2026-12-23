@@ -156,6 +156,7 @@ import {
   prefetchHeavyModalPanels,
   renderModalContent,
   replaceEmojisWithPixelIcons,
+  resetWorldMapViewOnClose,
   showEquipErrorPopup,
   type AbilitiesTabMode,
   type BankFilterMode,
@@ -7358,6 +7359,9 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
   if (id === 'settings') {
     modalUiState.capturingKeybindAction = null;
   }
+  if (id === 'world_map') {
+    resetWorldMapViewOnClose();
+  }
   if (!fromServer && id === 'trade' && activeTrade) {
     network.send({ type: 'trade_cancel' });
   }
@@ -7586,8 +7590,14 @@ function refreshOpenModalIfChanged(): void {
       : 0;
     const homeCd = Math.max(0, Math.ceil(((selfPlayer.homeTeleportReadyAt ?? 0) - nowServer) / 1000));
     const ftCd = Math.max(0, Math.ceil(((selfPlayer.fastTravelReadyAt ?? 0) - nowServer) / 1000));
+    const selfTileSig =
+      modalUiState.worldMapLayer === 'zone' ? `${Math.round(selfPlayer.x)},${Math.round(selfPlayer.y)}` : '';
+    const onlineFriendsSig = currentFriends
+      .filter((f) => f.online)
+      .map((f) => `${f.name}:${f.zoneId ?? ''}:${f.x ?? ''},${f.y ?? ''}`)
+      .join(',');
     parts.push(
-      `map:${(selfPlayer.discoveredZones ?? []).length}:${homeCd}:${ftCd}:${wb ? `${wb.state}:${wb.zoneId}:${Math.round((wb.hp / Math.max(1, wb.maxHp)) * 20)}` : ''}:${me ? `${me.state}:${me.id}:${me.zoneId}:${meTick}` : ''}`
+      `map:${(selfPlayer.discoveredZones ?? []).length}:${homeCd}:${ftCd}:${selfTileSig}:${onlineFriendsSig}:${wb ? `${wb.state}:${wb.zoneId}:${Math.round((wb.hp / Math.max(1, wb.maxHp)) * 20)}` : ''}:${me ? `${me.state}:${me.id}:${me.zoneId}:${meTick}` : ''}`
     );
   }
   if (has('talents') || has('spells') || has('jobs')) {

@@ -10967,15 +10967,257 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 5px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .worldmap-top-left {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.worldmap-top-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+/* 3-Layer Atlas Breadcrumb — ONLY the currently active layer is illuminated gold */
+.wm-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 5px;
+  background: rgba(20, 14, 9, 0.88);
+  border: 1px solid rgba(184, 140, 62, 0.34);
+}
+
+.wm-crumb-btn {
+  padding: 2px 7px;
+  min-height: 22px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(214, 198, 170, 0.78);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.wm-crumb-btn:hover:not(.is-active) {
+  color: #f8edd4;
+  background: rgba(120, 88, 42, 0.3);
+}
+
+.wm-crumb-btn.is-active {
+  color: #fef08a;
+  background: linear-gradient(180deg, rgba(133, 93, 28, 0.92), rgba(84, 56, 15, 0.95));
+  border-color: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.28);
+}
+
+.wm-crumb-sep {
+  font-size: 0.6rem;
+  color: rgba(184, 152, 98, 0.56);
+  user-select: none;
+}
+
+.wm-find-btn.is-active {
+  border-color: #facc15 !important;
+  color: #fef08a !important;
+  background: rgba(94, 68, 22, 0.88) !important;
+}
+
+.wm-drill-btn {
+  border-color: rgba(229, 190, 106, 0.65) !important;
+  color: #fde68a !important;
+}
+
+/* Located Friend Tracking Banner */
+.wm-located-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, rgba(13, 64, 58, 0.9), rgba(19, 41, 38, 0.92));
+  border: 1px solid rgba(45, 212, 191, 0.62);
+  font-size: 0.68rem;
+  color: #e6fffb;
+}
+
+.wm-located-banner.is-offline {
+  background: rgba(34, 27, 22, 0.9);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: var(--ink-muted);
+}
+
+.wm-located-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2dd4bf;
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.9);
+  flex-shrink: 0;
+}
+
+.wm-located-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-located-sub {
+  color: #99f6e4;
+  margin-left: 3px;
+}
+
+.wm-located-banner.is-offline .wm-located-sub {
+  color: var(--ink-muted);
+}
+
+.wm-located-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.wm-located-clear {
+  padding: 1px 6px !important;
+  min-height: 20px;
+}
+
+/* Compact Atlas Finder Popover */
+.wm-search-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 5px;
+  background: rgba(20, 15, 10, 0.96);
+  border: 1px solid rgba(212, 168, 84, 0.56);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.wm-search-input-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wm-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(10, 8, 5, 0.92);
+  border: 1px solid rgba(201, 160, 86, 0.45);
+  color: #f8eed8;
+  font-size: 0.72rem;
+}
+
+.wm-search-input:focus {
+  outline: none;
+  border-color: #facc15;
+}
+
+.wm-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.wm-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 4px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(164, 132, 82, 0.25);
+  background: rgba(36, 26, 17, 0.85);
+  color: #f5ebd6;
+  font-size: 0.69rem;
+  cursor: pointer;
+}
+
+.wm-search-row:hover:not(:disabled) {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: rgba(66, 48, 24, 0.92);
+}
+
+.wm-search-row:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.wm-search-badge {
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.wm-search-badge.is-friend {
+  background: rgba(13, 148, 136, 0.32);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.55);
+}
+
+.wm-search-badge.is-landmark {
+  background: rgba(217, 119, 6, 0.26);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+}
+
+.wm-search-badge.is-zone {
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+}
+
+.wm-search-badge.is-region {
+  background: rgba(168, 85, 247, 0.24);
+  color: #d8b4fe;
+  border: 1px solid rgba(192, 132, 252, 0.45);
+}
+
+.wm-search-title {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.wm-search-meta {
+  margin-left: auto;
+  color: var(--ink-muted);
+  font-size: 0.63rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-search-empty {
+  padding: 6px;
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
 }
 
 .worldmap-waystone-count {
@@ -11037,6 +11279,13 @@ button {
   pointer-events: none;
   user-select: none;
   filter: sepia(0.08) contrast(1.03) saturate(0.96);
+}
+
+.worldmap-parchment-img.is-region-crop {
+  inset: auto;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
 }
 
 .worldmap-parchment-vignette {
@@ -11435,6 +11684,346 @@ button {
 
 .is-phone-compact .worldmap-canvas.is-zoomed .worldmap-node-lvl {
   display: block;
+  font-size: 0.44rem;
+}
+
+/* Layer 1: Spacious 7-Region Continent Banners */
+.wm-region-node .worldmap-pin-medallion {
+  width: 20px;
+  height: 20px;
+  border-width: 1.8px;
+}
+
+.wm-region-node .wm-stud-svg {
+  width: 12px;
+  height: 12px;
+}
+
+.wm-region-ribbon {
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(247, 236, 206, 0.92);
+  border: 1.2px solid rgba(92, 58, 25, 0.68);
+  box-shadow: 0 2px 5px rgba(24, 13, 4, 0.48);
+}
+
+.wm-region-node .worldmap-node-name {
+  font-size: 0.68rem;
+}
+
+.worldmap-region-sub {
+  font-family: var(--font-mono);
+  font-size: 0.48rem;
+  font-weight: 700;
+  color: #5c3a1a;
+  white-space: nowrap;
+}
+
+/* Layer 2: Regional Zone Level Subtitles (always visible on spacious regional maps on desktop) */
+.wm-layer-region .worldmap-node-lvl.wm-show-in-region {
+  display: block;
+}
+
+.is-phone-compact .wm-layer-region:not(.is-zoomed) .worldmap-node-lvl.wm-show-in-region {
+  display: block;
+  font-size: 0.41rem;
+}
+
+.wm-badge-friend {
+  background: #0d9488;
+  color: #f0fdfa;
+  border-color: #99f6e4;
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.worldmap-node.is-friend-located .worldmap-pin-medallion {
+  border-color: #5eead4;
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.85), 0 0 12px rgba(13, 148, 136, 0.78);
+}
+
+/* Layer 2 & 3 Clickable Border / Portal Signposts */
+.wm-border-exit,
+.wm-zone-portal-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 58, 25, 0.72);
+  background: rgba(244, 232, 200, 0.9);
+  color: #2c1808;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.54rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 4;
+  box-shadow: 0 1px 4px rgba(28, 16, 6, 0.45);
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.wm-border-exit.is-sea {
+  background: rgba(219, 238, 245, 0.9);
+  border-color: rgba(31, 78, 108, 0.7);
+  color: #163a52;
+}
+
+.wm-border-exit:hover,
+.wm-zone-portal-pin:hover {
+  transform: translate(-50%, -52%) scale(1.06);
+  background: #fef3c7;
+  border-color: #92400e;
+  z-index: 8;
+}
+
+.wm-border-exit-arrow {
+  font-family: var(--font-mono);
+  font-weight: 900;
+  color: #9a3412;
+}
+
+.wm-border-exit.is-sea .wm-border-exit-arrow {
+  color: #0369a1;
+}
+
+/* Layer 3: Live Hand-Inked Parchment Zone Map Canvas & Live Entity Pins */
+.worldmap-zone-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.wm-live-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+  z-index: 6;
+}
+
+.wm-live-pin.is-you {
+  z-index: 9;
+}
+
+.wm-live-pin.is-friend-tracked {
+  z-index: 10;
+}
+
+.wm-live-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #fef3c7;
+  box-shadow: 0 1px 4px rgba(20, 10, 4, 0.75);
+}
+
+.wm-live-pin.is-you .wm-live-dot {
+  background: #dc2626;
+  border-color: #fef08a;
+  box-shadow: 0 0 0 1.5px #450a0a, 0 0 10px rgba(220, 38, 38, 0.85);
+}
+
+.wm-live-pin.is-friend-tracked .wm-live-dot {
+  width: 13px;
+  height: 13px;
+  background: #14b8a6;
+  border-color: #ccfbf1;
+  box-shadow: 0 0 0 1.5px #042f2e, 0 0 12px rgba(20, 184, 166, 0.92);
+}
+
+.wm-live-pin.is-friend .wm-live-dot {
+  background: #0d9488;
+  border-color: #ccfbf1;
+}
+
+.wm-live-pin.is-party .wm-live-dot {
+  background: #16a34a;
+  border-color: #dcfce7;
+}
+
+.wm-live-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin-top: -19px;
+  margin-left: -12px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: wmLivePulseRing 1.7s ease-out infinite;
+}
+
+.wm-live-pin.is-you .wm-live-pulse {
+  border: 2px solid rgba(220, 38, 38, 0.78);
+}
+
+.wm-live-pin.is-friend-tracked .wm-live-pulse {
+  border: 2.2px solid rgba(20, 184, 166, 0.9);
+}
+
+@keyframes wmLivePulseRing {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.wm-live-label {
+  margin-top: 2px;
+  padding: 0.5px 4px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(20, 10, 4, 0.65);
+}
+
+.wm-live-pin.is-you .wm-live-label {
+  background: #991b1b;
+  color: #fef3c7;
+  border: 1px solid #fde68a;
+}
+
+.wm-live-pin.is-friend-tracked .wm-live-label,
+.wm-live-pin.is-friend .wm-live-label {
+  background: #0f766e;
+  color: #f0fdfa;
+  border: 1px solid #99f6e4;
+}
+
+.wm-live-pin.is-party .wm-live-label {
+  background: #166534;
+  color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.wm-zone-plaque {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(244, 232, 200, 0.92);
+  border: 1px solid rgba(92, 58, 25, 0.68);
+  color: #2b1708;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.6rem;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(24, 13, 4, 0.4);
+  z-index: 7;
+}
+
+.wm-zone-plaque.is-actions {
+  background: rgba(24, 17, 11, 0.88);
+  border-color: rgba(201, 160, 86, 0.6);
+  padding: 3px 5px;
+}
+
+.wm-zone-coords {
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  color: #6b4423;
+}
+
+.wm-dot-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid #fef3c7;
+}
+
+.wm-dot-swatch.is-you {
+  background: #dc2626;
+}
+
+.wm-dot-swatch.is-friend {
+  background: #14b8a6;
+}
+
+.wm-dot-swatch.is-party {
+  background: #16a34a;
+}
+
+.wm-dot-swatch.is-npc {
+  background: #ca8a04;
+}
+
+.wm-dot-swatch.is-fish {
+  background: #0284c7;
+}
+
+.wm-dot-swatch.is-node {
+  background: #65a30d;
+}
+
+/* Compact phone ergonomics for 3-layer Atlas */
+.is-phone-compact .wm-crumb-btn {
+  padding: 2px 5px;
+  font-size: 0.58rem;
+  min-height: 20px;
+}
+
+.is-phone-compact .wm-region-node .worldmap-pin-medallion {
+  width: 15px;
+  height: 15px;
+}
+
+.is-phone-compact .wm-region-ribbon {
+  padding: 1px 4.5px;
+}
+
+.is-phone-compact .wm-region-node .worldmap-node-name {
+  font-size: 0.52rem;
+}
+
+.is-phone-compact .worldmap-region-sub {
+  display: none;
+}
+
+.is-phone-compact .worldmap-canvas.is-zoomed .worldmap-region-sub {
+  display: block;
+  font-size: 0.42rem;
+}
+
+.is-phone-compact .wm-border-exit,
+.is-phone-compact .wm-zone-portal-pin {
+  padding: 1px 4.5px;
+  font-size: 0.45rem;
+}
+
+.is-phone-compact .wm-zone-plaque {
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 6px;
+  font-size: 0.5rem;
+}
+
+.is-phone-compact .wm-live-dot {
+  width: 9px;
+  height: 9px;
+}
+
+.is-phone-compact .wm-live-label {
   font-size: 0.44rem;
 }
 

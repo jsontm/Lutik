@@ -15203,6 +15203,8 @@ export class GameWorld {
         subClass: online.state.subClass ?? null,
         zoneId: online.state.zoneId,
         zoneName,
+        x: Math.round(online.state.x),
+        y: Math.round(online.state.y),
         guildTag: online.state.guildTag ?? null,
         guildColor: online.state.guildColor ?? null
       };
