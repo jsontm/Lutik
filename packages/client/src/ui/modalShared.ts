@@ -647,7 +647,7 @@ function clearSellAllConfirmTimer(): void {
   }
 }
 
-export function renderSellJunkBtnHtml(player: PlayerState, compact = false): string {
+export function renderSellJunkBtnHtml(player: PlayerState, compact = false, extraRightBtnHtml = ''): string {
   const summary = getJunkSellSummary(player);
   const allSummary = getBagSellAllSummary(player);
   const isConfirmingAll = allSummary.count > 0 && Date.now() < sellAllBagConfirmUntil;
@@ -673,6 +673,7 @@ export function renderSellJunkBtnHtml(player: PlayerState, compact = false): str
           : ''
       }
       <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked items are always kept safe.">${allLabel}</button>
+      ${extraRightBtnHtml}
     </div>`;
 }
 
@@ -1140,7 +1141,7 @@ export const modalUiState = {
   duelRuleEqualized: false,
   duelRuleWager: '',
   bankSearchQuery: '',
-  bagSubTab: 'backpack' as 'backpack' | 'quest',
+  bagSubTab: 'backpack' as 'backpack' | 'pouches' | 'quest',
   activePouchDrawer: 'auto' as ResourcePouchKind | null | 'auto',
   bagSearchOpen: false as boolean,
   bagSearchQuery: '',

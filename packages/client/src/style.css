@@ -10565,6 +10565,24 @@ button {
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
 }
 
+.bag-quest-btn {
+  border-color: rgba(164, 171, 182, 0.62);
+  color: #e2e8f0;
+  background: linear-gradient(180deg, rgba(94, 100, 110, 0.72), rgba(54, 58, 66, 0.84));
+}
+
+.bag-quest-btn:hover:not(:disabled) {
+  border-color: #cbd5e1;
+  filter: brightness(1.1);
+}
+
+.bag-quest-btn.is-active {
+  border-color: #f1f5f9;
+  color: #ffffff;
+  background: linear-gradient(180deg, rgba(124, 132, 145, 0.88), rgba(74, 80, 90, 0.96));
+  box-shadow: 0 0 8px rgba(203, 213, 225, 0.42);
+}
+
 .btn-lock-item.is-locked {
   border-color: rgba(250, 204, 21, 0.7);
   color: #fde68a;
