@@ -638,12 +638,12 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 1. Wizard Arcane Blink: teleports ~3.8 tiles along facing direction on open road
     wizard.x = 4;
-    wizard.y = 9;
+    wizard.y = 22;
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 1, aimY: 0 }, 1100);
     expect(wizard.x).toBeGreaterThan(7.4);
     expect(wizard.invulnUntil).toBeGreaterThan(1100);
     // Blinking straight into north tree border (y=0) stops safely without clipping into wall!
-    wizard.x = 4;
+    wizard.x = 9;
     wizard.y = 1.6;
     wizard.spellCooldowns['wizard_blink'] = 0;
     wizard.mp = wizard.maxMp;
@@ -741,8 +741,8 @@ describe('Lutik MMORPG Core Systems', () => {
     ranger.x = 42;
     ranger.y = 15;
     world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
-    ranger.x = 26;
-    ranger.y = 9;
+    ranger.x = 66;
+    ranger.y = 22;
     world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
     world.tick(1050);
 
@@ -1347,8 +1347,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(dodger.hp).toBe(hpBeforeDodge); // Completely sidestepped the Wild Boar charge!
 
     // 3. Enter Briarwood Thicket: Briar Spider shoots themed 'web' balls and sets ranged attack animation fields
-    knight.x = 26;
-    knight.y = 9;
+    knight.x = 66;
+    knight.y = 22;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 4900);
     world.tick(4950);
 
@@ -1408,7 +1408,7 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.hp = 400;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, 9250);
     knight.x = 1;
-    knight.y = 9;
+    knight.y = 22;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 9265);
     knight.x = 21;
     knight.y = 30;
@@ -1930,7 +1930,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Return to Valenhold, talk to Bram -> advances stage 1 -> 2
     hero.x = 1;
-    hero.y = 9;
+    hero.y = 22;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, now);
     hero.x = 30;
@@ -2018,8 +2018,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 15;
     now += 900;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, now);
-    hero.x = 26;
-    hero.y = 9;
+    hero.x = 66;
+    hero.y = 22;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, now);
     const briarwoodZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('briarwood_thicket')!;
@@ -2042,7 +2042,7 @@ describe('Lutik MMORPG Core Systems', () => {
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, now);
     hero.x = 1;
-    hero.y = 9;
+    hero.y = 22;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, now);
     hero.x = 34;
@@ -5033,9 +5033,12 @@ describe('Lutik MMORPG Core Systems', () => {
       'obsidian_caldera',
       'caldera_core'
     ]) {
-      const spawns = OVERWORLD_BLUEPRINTS[zoneId].spawns;
+      const bp = OVERWORLD_BLUEPRINTS[zoneId];
+      const spawns = bp.spawns;
+      const area = bp.map.width * bp.map.height;
+      const maxSpawns = area >= 2000 ? 24 : 7;
       expect(spawns.length, `${zoneId} calm overworld density`).toBeGreaterThanOrEqual(6);
-      expect(spawns.length, `${zoneId} calm overworld density`).toBeLessThanOrEqual(7);
+      expect(spawns.length, `${zoneId} calm overworld density`).toBeLessThanOrEqual(maxSpawns);
       let meleeCount = 0;
       let rangedCount = 0;
       for (const sp of spawns) {
@@ -5904,8 +5907,8 @@ describe('Lutik MMORPG Core Systems', () => {
     holdHero.x = 42;
     holdHero.y = 15;
     holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
-    holdHero.x = 26;
-    holdHero.y = 9;
+    holdHero.x = 66;
+    holdHero.y = 22;
     holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
     holdSpiderWorld.tick(1050);
     const hZone = (holdSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('briarwood_thicket')!;
@@ -5931,8 +5934,8 @@ describe('Lutik MMORPG Core Systems', () => {
     advHero.x = 42;
     advHero.y = 15;
     advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
-    advHero.x = 26;
-    advHero.y = 9;
+    advHero.x = 66;
+    advHero.y = 22;
     advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
     advanceSpiderWorld.tick(1050);
     const aZone = (advanceSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('briarwood_thicket')!;
@@ -6131,15 +6134,15 @@ describe('Lutik MMORPG Core Systems', () => {
       if (m.id !== skel.id && m.id !== boar.id) meadows.monsters.delete(m.id);
     }
 
-    // 1. Simulate both monsters having chased the hero all the way to the west entrance portal (x=3, y=9)
+    // 1. Simulate both monsters having chased the hero all the way to the west entrance portal (x=3, y=22)
     skel.x = 3.2;
-    skel.y = 9.0;
+    skel.y = 22.0;
     skel.targetPlayerId = hero.id;
     skel.tauntedById = hero.id;
     skel.threatTable.set(hero.id, 120);
 
     boar.x = 3.8;
-    boar.y = 9.4;
+    boar.y = 22.4;
     boar.targetPlayerId = hero.id;
     boar.chargeState = 'charging';
     boar.threatTable.set(hero.id, 90);
@@ -6147,13 +6150,13 @@ describe('Lutik MMORPG Core Systems', () => {
     // Advance server tick clock to 2000ms right before exiting so subsequent 100ms ticks measure real 100ms walk steps
     world.tick(2000);
     skel.x = 3.2;
-    skel.y = 9.0;
+    skel.y = 22.0;
     boar.x = 3.8;
-    boar.y = 9.4;
+    boar.y = 22.4;
 
     // Hero exits Whispering Meadows back to Valenhold via west portal
     hero.x = 1.5;
-    hero.y = 9.0;
+    hero.y = 22.0;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 2000);
     expect(hero.zoneId).toBe('valenhold');
 
@@ -6167,13 +6170,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(boar.threatTable.size).toBe(0);
     expect(boar.returningToSpawn).toBe(true);
 
-    // 2. Even while Meadows has 0 players, server ticks smoothly walk BOTH monsters all the way back to their exact spawn points!
+    // 2. Even while Meadows has 0 players, server ticks smoothly walk BOTH monsters across Sunlit Brook all the way back to their exact spawn points!
     const skelStartDist = Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY);
     expect(skelStartDist).toBeGreaterThan(4.0);
     let prevX = skel.x;
     let prevY = skel.y;
     let maxReturnStep = 0;
-    for (let t = 2100; t <= 14_000; t += 100) {
+    for (let t = 2100; t <= 48_000; t += 100) {
       world.tick(t);
       const step = Math.hypot(skel.x - prevX, skel.y - prevY);
       if (step > maxReturnStep) maxReturnStep = step;
@@ -6189,37 +6192,37 @@ describe('Lutik MMORPG Core Systems', () => {
     // 3. Exit & immediately re-enter while a monster is mid-return -> does NOT passively re-aggro at the portal doorway!
     hero.x = 42;
     hero.y = 15;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 15_000);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 49_000);
     expect(hero.zoneId).toBe('meadows');
     skel.x = 3.2;
-    skel.y = 9.0;
+    skel.y = 22.0;
     skel.targetPlayerId = hero.id;
     skel.threatTable.set(hero.id, 60);
 
     // Leave to Valenhold, wait only 800ms (still near entrance while walking back), then step right back in!
     hero.x = 1.5;
-    hero.y = 9.0;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 16_000);
-    for (let t = 16_100; t <= 16_800; t += 100) world.tick(t);
+    hero.y = 22.0;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 50_000);
+    for (let t = 50_100; t <= 50_800; t += 100) world.tick(t);
     expect(skel.returningToSpawn).toBe(true);
 
     hero.x = 42;
     hero.y = 15;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 17_000);
-    // Stand right beside the returning skeleton (within 1.5 tiles) -> stays unaggroed and finishes walking home!
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 51_000);
+    // Stand right beside the returning monster (within 1.5 tiles) -> stays unaggroed and finishes walking home!
     hero.x = Math.max(1.5, skel.x - 1.2);
     hero.y = skel.y;
-    for (let t = 17_100; t <= 18_500; t += 100) {
+    for (let t = 51_100; t <= 52_500; t += 100) {
       world.tick(t);
       expect(skel.targetPlayerId).toBeNull();
     }
-    expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThan(Math.hypot(3.2 - skel.homeX, 9.0 - skel.homeY));
+    expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThan(Math.hypot(3.2 - skel.homeX, 22.0 - skel.homeY));
 
     // Deliberately attacking a returning monster still re-pulls its attention cleanly!
     hero.x = skel.x - 1.0;
     hero.y = skel.y;
-    world.handleMessage(hero.id, { type: 'target', monsterId: skel.id, hold: false }, 18_600);
-    world.tick(18_650);
+    world.handleMessage(hero.id, { type: 'target', monsterId: skel.id, hold: false }, 52_600);
+    world.tick(52_650);
     expect(skel.returningToSpawn).toBe(false);
     expect(skel.targetPlayerId).toBe(hero.id);
 
@@ -6229,7 +6232,7 @@ describe('Lutik MMORPG Core Systems', () => {
     ally.maxHp = 600;
     ally.x = 42;
     ally.y = 15;
-    world.handleMessage(ally.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 19_000);
+    world.handleMessage(ally.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 53_000);
     ally.x = skel.x + 2.0;
     ally.y = skel.y;
     skel.threatTable.set(hero.id, 200);
@@ -6237,8 +6240,8 @@ describe('Lutik MMORPG Core Systems', () => {
     skel.targetPlayerId = hero.id;
 
     hero.x = 1.5;
-    hero.y = 9.0;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 20_000);
+    hero.y = 22.0;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 54_000);
     expect(skel.threatTable.has(hero.id)).toBe(false);
     expect(skel.targetPlayerId).toBe(ally.id);
     expect(skel.returningToSpawn).toBe(false);
@@ -7142,21 +7145,23 @@ describe('Lutik MMORPG Core Systems', () => {
       'caldera_core'
     ] as const;
 
-    // 1. Every overworld combat zone has relaxed density (6-7 spawns), 2-3 distinct enemy types, and a World Map entry
+    // 1. Every overworld combat zone has relaxed density scaled to map area, 2-3 distinct enemy types, and a World Map entry
     for (const zoneId of allCombatZones) {
       const bp = OVERWORLD_BLUEPRINTS[zoneId];
       expect(bp, `Missing blueprint ${zoneId}`).toBeTruthy();
       expect(WORLD_MAP_ZONE_MAP[zoneId], `Missing World Map entry ${zoneId}`).toBeTruthy();
+      const area = bp.map.width * bp.map.height;
+      const maxSpawns = area >= 2000 ? 24 : 7;
       expect(bp.spawns.length, `${zoneId} spawn density`).toBeGreaterThanOrEqual(6);
-      expect(bp.spawns.length, `${zoneId} spawn density`).toBeLessThanOrEqual(7);
+      expect(bp.spawns.length, `${zoneId} spawn density`).toBeLessThanOrEqual(maxSpawns);
       const species = new Set(bp.spawns.map((s) => s.templateId));
       expect(species.size, `${zoneId} species variety`).toBeGreaterThanOrEqual(2);
       expect(species.size, `${zoneId} species variety`).toBeLessThanOrEqual(3);
     }
 
-    // 2. Whispering Meadows (starter Lv.1-2) has ZERO skeletons and strictly calm density (6 mobs: Slimes & Boars)
+    // 2. Whispering Meadows (exploration-scale 68x46 starter zone) has ZERO skeletons and 20 grouped mobs (10 Slimes + 10 Boars)
     const meadowSpecies = new Set(OVERWORLD_BLUEPRINTS.meadows.spawns.map((s) => s.templateId));
-    expect(OVERWORLD_BLUEPRINTS.meadows.spawns.length).toBe(6);
+    expect(OVERWORLD_BLUEPRINTS.meadows.spawns.length).toBe(20);
     expect(meadowSpecies.has('meadow_skeleton')).toBe(false);
     expect(meadowSpecies.has('crypt_skeleton')).toBe(false);
     expect(meadowSpecies.has('bone_archer')).toBe(false);

@@ -3056,7 +3056,7 @@ function startAutoApproach(
     goalTileY = bestTile.y;
   }
 
-  const path = findPath(currentMap, startTileX, startTileY, goalTileX, goalTileY, 64);
+  const path = findPath(currentMap, startTileX, startTileY, goalTileX, goalTileY, 360);
   if (path.length === 0 && (goalTileX !== startTileX || goalTileY !== startTileY)) {
     return false;
   }

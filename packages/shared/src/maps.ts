@@ -365,8 +365,8 @@ function buildValenhold(): ZoneBlueprint {
           y: 15,
           label: 'Whispering Meadows (Lv. 1–8)',
           targetZoneId: 'meadows',
-          targetX: 2,
-          targetY: 9,
+          targetX: 3,
+          targetY: 22,
           rect: { minX: 43.1, maxX: 44, minY: 14.9, maxY: 17.1 },
           edge: 'east',
           style: 'path'
@@ -526,43 +526,132 @@ function buildValenhold(): ZoneBlueprint {
 }
 
 function buildMeadows(): ZoneBlueprint {
-  const w = 28;
-  const h = 20;
+  const w = 68;
+  const h = 46;
   const tiles = makeGrid(w, h, 'grass', 'tree');
 
-  // Dirt roads
-  paintRect(tiles, 1, 9, 26, 10, 'path');
-  paintRect(tiles, 14, 3, 15, 17, 'path');
+  // ── 1. Natural Organic Tree Border Undulation (feels like a real valley, not a flat rectangle) ──
+  const borderGroves: Array<[number, number, number, number]> = [
+    [1, 1, 5, 3],
+    [14, 1, 18, 2],
+    [27, 1, 33, 3],
+    [43, 1, 47, 2],
+    [60, 1, 66, 3],
+    [1, 42, 6, 44],
+    [17, 43, 24, 44],
+    [44, 43, 50, 44],
+    [61, 42, 66, 44],
+    [1, 13, 2, 18],
+    [1, 27, 2, 32],
+    [65, 12, 66, 17],
+    [65, 28, 66, 33]
+  ];
+  for (const [x1, y1, x2, y2] of borderGroves) {
+    paintRect(tiles, x1, y1, x2, y2, 'tree');
+  }
 
-  // Stream with bridge
-  paintRect(tiles, 17, 1, 18, 18, 'water');
-  paintRect(tiles, 17, 9, 18, 10, 'bridge');
+  // ── 2. Heartland King's Road & Branching Exploration Trails ──
+  // Main East-West King's Road connecting Valenhold Haven (west) to Briarwood Thicket (east)
+  paintRect(tiles, 1, 22, 66, 23, 'path');
+  // North-West Clover Glade & Acorn Ridge Upper Loop
+  paintRect(tiles, 16, 10, 17, 21, 'path');
+  paintRect(tiles, 16, 10, 56, 11, 'path');
+  // South-West Slime Pond Loop & Tuskroot Orchard Lower Trail
+  paintRect(tiles, 16, 24, 17, 30, 'path');
+  paintRect(tiles, 21, 35, 56, 36, 'path');
+  paintRect(tiles, 21, 24, 22, 35, 'path');
+  // Eastern Frontier Cross-Trail connecting Acorn Ridge, King's Road & Tuskroot Orchard
+  paintRect(tiles, 55, 10, 56, 36, 'path');
 
-  // Tree clusters for tactical kiting
-  tiles[4][6] = 'tree';
-  tiles[4][7] = 'tree';
-  tiles[5][6] = 'tree';
-  tiles[14][7] = 'tree';
-  tiles[14][8] = 'tree';
-  tiles[5][22] = 'tree';
-  tiles[14][23] = 'tree';
+  // ── 3. Central Landmark: Old Mill Crossroads Plaza & Ruined Watchtower ──
+  paintRect(tiles, 28, 20, 35, 25, 'stone');
+  // Weathered Watchtower Stone Ruins just north of the crossroads (open walkable interior)
+  paintRect(tiles, 29, 14, 34, 18, 'stone');
+  tiles[14][29] = 'wall';
+  tiles[14][30] = 'wall';
+  tiles[14][33] = 'wall';
+  tiles[14][34] = 'wall';
+  tiles[15][29] = 'wall';
+  tiles[15][34] = 'wall';
+  tiles[17][29] = 'wall';
+  tiles[17][34] = 'wall';
+  // Connecting flagstone walk from ruins to crossroads
+  paintRect(tiles, 31, 18, 32, 20, 'stone');
 
-  // Open west (Valenhold) and east (Briarwood Thicket) 2-tile-wide road exits
-  tiles[9][0] = 'path';
-  tiles[10][0] = 'path';
-  tiles[9][27] = 'path';
-  tiles[10][27] = 'path';
+  // ── 4. Southwest Slime Pond & Fishing Jetty (Lv.1–2) ──
+  paintRect(tiles, 10, 32, 17, 37, 'water');
+  paintRect(tiles, 11, 31, 16, 31, 'water');
+  paintRect(tiles, 11, 38, 15, 38, 'water');
+  // Short wooden angler's jetty jutting into Slime Pond from the east shore
+  tiles[34][17] = 'bridge';
+  tiles[34][18] = 'bridge';
+  paintRect(tiles, 19, 34, 21, 35, 'path');
+
+  // ── 5. Meandering Sunlit Brook (Natural Divide: Western Slime Meadows vs Eastern Boar Woods) ──
+  // Upper reach
+  paintRect(tiles, 37, 1, 38, 14, 'water');
+  // Mid bend (curves east around Old Mill Crossroads)
+  paintRect(tiles, 38, 14, 40, 15, 'water');
+  paintRect(tiles, 39, 15, 40, 29, 'water');
+  // Lower bend
+  paintRect(tiles, 38, 29, 40, 30, 'water');
+  paintRect(tiles, 38, 30, 39, 44, 'water');
+
+  // Three handcrafted wooden bridges crossing Sunlit Brook
+  paintRect(tiles, 37, 10, 38, 11, 'bridge'); // North Footbridge (Clover Glade <-> Acorn Ridge)
+  paintRect(tiles, 39, 22, 40, 23, 'bridge'); // King's Road Main Bridge
+  paintRect(tiles, 38, 35, 39, 36, 'bridge'); // South Fisherman's Crossing (Slime Pond <-> Tuskroot Orchard)
+
+  // ── 6. Scenic Interior Tree Groves & Orchard Stone Ruins (framing distinct habitats) ──
+  const scenicClusters: Array<[number, number]> = [
+    // Clover Glade copses (NW)
+    [6, 7], [7, 7], [6, 8],
+    [14, 14], [15, 14],
+    [22, 15], [23, 15], [23, 16],
+    [26, 6], [27, 6],
+    // Slime Shallows willow/oak framing (SW)
+    [6, 27], [7, 27],
+    [7, 38], [8, 38],
+    [25, 29], [26, 29], [26, 30],
+    [28, 39], [29, 39],
+    // Acorn Ridge oak thickets (NE)
+    [43, 6], [44, 6],
+    [50, 13], [51, 13],
+    [57, 6], [58, 6],
+    [62, 15], [63, 15], [63, 16],
+    // Tuskroot Orchard & Boar Wallows framing (SE)
+    [44, 27], [45, 27],
+    [52, 33], [53, 33],
+    [59, 27], [60, 27],
+    [47, 41], [48, 41],
+    [60, 41], [61, 41]
+  ];
+  for (const [tx, ty] of scenicClusters) {
+    tiles[ty][tx] = 'tree';
+  }
+
+  // Mossy old orchard boundary wall fragment in Southeast Tuskroot Orchard (memorable landmark)
+  tiles[31][56] = 'wall';
+  tiles[31][57] = 'wall';
+  tiles[32][57] = 'wall';
+  paintRect(tiles, 55, 38, 57, 40, 'stone');
+
+  // ── 7. Open West (Valenhold) & East (Briarwood Thicket) 2-Tile-Wide Road Mouths ──
+  tiles[22][0] = 'path';
+  tiles[23][0] = 'path';
+  tiles[22][67] = 'path';
+  tiles[23][67] = 'path';
 
   return {
     map: {
       id: 'meadows',
       name: 'Whispering Meadows',
-      subtitle: 'Era 1 Heartland Grasslands • Lv. 1–8',
+      subtitle: 'Era 1 Heartland Valley • Lv. 1–8 Slime Shallows, Old Mill & Boar Wallows',
       width: w,
       height: h,
       isSafeZone: false,
-      spawnX: 2,
-      spawnY: 9,
+      spawnX: 3,
+      spawnY: 22,
       tiles,
       npcs: [],
       resourceNodes: [
@@ -571,8 +660,21 @@ function buildMeadows(): ZoneBlueprint {
           kind: 'herb_patch',
           tierId: 'sunleaf_patch',
           name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 5,
-          y: 15,
+          x: 8,
+          y: 30,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'herb_sunleaf_meadow_2',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 22,
+          y: 7,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -584,50 +686,148 @@ function buildMeadows(): ZoneBlueprint {
           kind: 'herb_patch',
           tierId: 'moonpetal_patch',
           name: 'Moonpetal Bloom (Lv.3)',
-          x: 19,
-          y: 15,
+          x: 47,
+          y: 39,
           reqLevel: 3,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 18_000
+        },
+        {
+          id: 'herb_moonpetal_meadow_2',
+          kind: 'herb_patch',
+          tierId: 'moonpetal_patch',
+          name: 'Moonpetal Bloom (Lv.3)',
+          x: 60,
+          y: 7,
+          reqLevel: 3,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'fish_meadow_pond_1',
+          kind: 'fishing_spot',
+          tierId: 'net_fish',
+          name: 'Slime Pond Shoal (Lv.1 • Net)',
+          x: 16,
+          y: 34,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_meadow_brook_1',
+          kind: 'fishing_spot',
+          tierId: 'shallow_fish',
+          name: 'Sunlit Brook Pool (Lv.1 • Rod)',
+          x: 40,
+          y: 27,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'tree_meadow_oak_1',
+          kind: 'tree',
+          tierId: 'oak_tree',
+          name: 'Meadow Oak Tree (Lv.1)',
+          x: 10,
+          y: 6,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'tree_meadow_oak_2',
+          kind: 'tree',
+          tierId: 'oak_tree',
+          name: 'Ridge Oak Tree (Lv.1)',
+          x: 50,
+          y: 16,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'campfire_meadow_crossroads',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: "Wayfarer's Campfire Hearth (Tier 1)",
+          x: 29,
+          y: 20,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
         }
       ],
       portals: [
         {
           id: 'portal_meadows_town',
           x: 1,
-          y: 9,
+          y: 22,
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
           targetX: 41,
           targetY: 15,
-          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          rect: { minX: 0, maxX: 0.9, minY: 21.9, maxY: 24.1 },
           edge: 'west',
           style: 'path'
         },
         {
           id: 'portal_meadows_briarwood',
-          x: 26,
-          y: 9,
+          x: 66,
+          y: 22,
           label: 'Briarwood Thicket (Lv. 9–18)',
           targetZoneId: 'briarwood_thicket',
           targetX: 2,
           targetY: 9,
-          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          rect: { minX: 67.1, maxX: 68, minY: 21.9, maxY: 24.1 },
           edge: 'east',
           style: 'path'
         }
       ]
     },
     spawns: [
-      // Relaxed starter meadow density: 6 total spawns (3 Wild Boars & 3 Bouncing Melee Emerald Slimes!)
-      { templateId: 'wild_boar', x: 12, y: 6 },
-      { templateId: 'wild_boar', x: 21, y: 6 },
-      { templateId: 'wild_boar', x: 22, y: 13 },
-      { templateId: 'emerald_slime', x: 6, y: 12 },
-      { templateId: 'emerald_slime', x: 9, y: 10 },
-      { templateId: 'emerald_slime', x: 23, y: 9 }
+      // Pocket 1 — Slime Pond & Brook Shallows (SW, Lv.1–2 • 5 Emerald Slimes)
+      { templateId: 'emerald_slime', x: 8, y: 34 },
+      { templateId: 'emerald_slime', x: 11, y: 40 },
+      { templateId: 'emerald_slime', x: 15, y: 28 },
+      { templateId: 'emerald_slime', x: 21, y: 31 },
+      { templateId: 'emerald_slime', x: 24, y: 38 },
+
+      // Pocket 2 — Clover Meadow & Sunlit Glade (NW, Lv.1–3 • 5 Emerald Slimes)
+      { templateId: 'emerald_slime', x: 8, y: 12 },
+      { templateId: 'emerald_slime', x: 13, y: 7 },
+      { templateId: 'emerald_slime', x: 12, y: 17 },
+      { templateId: 'emerald_slime', x: 19, y: 13 },
+      { templateId: 'emerald_slime', x: 24, y: 9 },
+
+      // Pocket 3 — Acorn Ridge (NE across Sunlit Brook, Lv.5–7 • 5 Wild Boars)
+      { templateId: 'wild_boar', x: 46, y: 8 },
+      { templateId: 'wild_boar', x: 52, y: 7 },
+      { templateId: 'wild_boar', x: 47, y: 15 },
+      { templateId: 'wild_boar', x: 59, y: 13 },
+      { templateId: 'wild_boar', x: 61, y: 8 },
+
+      // Pocket 4 — Tuskroot Orchard & Muddy Wallows (SE across Sunlit Brook, Lv.5–8 • 5 Wild Boars)
+      { templateId: 'wild_boar', x: 46, y: 31 },
+      { templateId: 'wild_boar', x: 53, y: 29 },
+      { templateId: 'wild_boar', x: 50, y: 38 },
+      { templateId: 'wild_boar', x: 59, y: 33 },
+      { templateId: 'wild_boar', x: 61, y: 38 }
     ]
   };
 }
@@ -2462,8 +2662,8 @@ function buildBriarwoodThicket(): ZoneBlueprint {
           y: 9,
           label: 'Whispering Meadows (Lv. 1–8)',
           targetZoneId: 'meadows',
-          targetX: 25,
-          targetY: 9,
+          targetX: 65,
+          targetY: 22,
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'

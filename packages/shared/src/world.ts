@@ -17304,7 +17304,7 @@ export class GameWorld {
     // 2. Obstacle-aware smooth waypoint following when walls/trees/water block straight-line walking
     const goalShifted = Math.hypot(goalX - mon.movePathGoalX, goalY - mon.movePathGoalY) >= 0.85;
     if (mon.movePath.length === 0 || nowMs - mon.movePathUpdatedAt >= 380 || goalShifted) {
-      mon.movePath = findPath(zone.map, mon.x, mon.y, goalX, goalY, 400);
+      mon.movePath = findPath(zone.map, mon.x, mon.y, goalX, goalY);
       mon.movePathUpdatedAt = nowMs;
       mon.movePathGoalX = goalX;
       mon.movePathGoalY = goalY;

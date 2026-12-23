@@ -209,6 +209,7 @@ import {
   SVG_ICONS
 } from '../abilityVisuals';
 import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from '../pixelIcons';
+import { getWorldMapLandmarkIconSvg, renderIllustratedWorldMapSvg } from '../worldMapArt';
 
 
 import {
@@ -1885,13 +1886,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     });
   };
 
-  const edgesSvg = WORLD_MAP_EDGES.map(([aId, bId]) => {
-    const a = WORLD_MAP_ZONE_MAP[aId];
-    const b = WORLD_MAP_ZONE_MAP[bId];
-    if (!a || !b) return '';
-    const bothDiscovered = discovered.has(aId) && discovered.has(bId);
-    return `<line x1="${a.mapX}%" y1="${a.mapY}%" x2="${b.mapX}%" y2="${b.mapY}%" stroke="${bothDiscovered ? 'rgba(229, 190, 106, 0.58)' : 'rgba(130, 114, 90, 0.28)'}" stroke-width="${bothDiscovered ? 2.2 : 1.5}" stroke-dasharray="${bothDiscovered ? '5 4' : '3 5'}" />`;
-  }).join('');
+  const backdropArtSvg = renderIllustratedWorldMapSvg(discovered);
 
   const nodesHtml = WORLD_MAP_ZONES.map((z) => {
     const isCurrent = effectiveMapZoneId === z.id;
@@ -1962,10 +1957,12 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       .filter(Boolean)
       .join('');
 
+    const landmarkSvg = getWorldMapLandmarkIconSvg(z.id);
+
     return `
       <button
         type="button"
-        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isMainStoryZone ? ' is-main-story' : ''}${isWaypoint ? ' is-waypoint' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
+        class="worldmap-node wm-kind-${z.kind}${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isMainStoryZone ? ' is-main-story' : ''}${isWaypoint ? ' is-waypoint' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
         data-map-zone="${z.id}"
         data-tt-anchor="1"
         data-tt-owner="world_map"
@@ -1973,46 +1970,113 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         title="${esc(z.name)} — ${esc(z.levelLabel)}"
       >
         ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
-        <span class="worldmap-node-name">${isQuestLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
-        <span class="worldmap-node-lvl">${esc(z.levelLabel)}</span>
+        <span class="worldmap-pin-medallion">${landmarkSvg}</span>
+        <span class="worldmap-ribbon">
+          <span class="worldmap-node-name">${isQuestLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
+          <span class="worldmap-node-lvl">${esc(z.levelLabel)}</span>
+        </span>
       </button>`;
   }).join('');
 
   const activeWpZone = ctx.activeWaypointZoneId ? WORLD_MAP_ZONE_MAP[ctx.activeWaypointZoneId] : null;
+  const activeZoom = Math.max(1, Math.min(2.2, modalUiState.worldMapZoom || 1));
+  const isZoomed = activeZoom > 1.05;
+  const canvasStyle = isZoomed
+    ? ` style="width:${Math.round(activeZoom * 100)}%; height:${Math.round(activeZoom * 244)}px;"`
+    : '';
+
   container.innerHTML = `
     <div class="worldmap-top-bar">
-      <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
-        ${player.zoneId === 'valenhold' ? 'In Valenhold ✓' : homeCdSec > 0 ? `Home Teleport (${homeCdSec}s)` : `${pixelIconHtml('sparkle', 'px-icon-xs')} Home Teleport (Free)`}
-      </button>
-      ${
-        activeWpZone
-          ? `<button type="button" class="btn-secondary btn-xs wm-wp-clear-btn" id="btn-clear-waypoint" title="Clear active compass waypoint">✦ ${esc(activeWpZone.shortName)} ✕</button>`
-          : ''
-      }
-      ${
-        returnScrolls && returnScrollQty > 0
-          ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>${pixelIconHtml('scroll', 'px-icon-xs')} Return Scroll (×${returnScrollQty})</button>`
-          : `<span style="font-size:0.68rem; color:var(--ink-muted);">Waystones: ${discovered.size}/${WORLD_MAP_ZONES.length} • Tap a zone for Waypoint or Fast Travel</span>`
-      }
+      <div class="worldmap-top-left">
+        <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
+          ${player.zoneId === 'valenhold' ? 'In Valenhold ✓' : homeCdSec > 0 ? `Home (${homeCdSec}s)` : `${pixelIconHtml('sparkle', 'px-icon-xs')} Home (Free)`}
+        </button>
+        ${
+          activeWpZone
+            ? `<button type="button" class="btn-secondary btn-xs wm-wp-clear-btn" id="btn-clear-waypoint" title="Clear active compass waypoint">✦ ${esc(activeWpZone.shortName)} ✕</button>`
+            : ''
+        }
+        ${
+          returnScrolls && returnScrollQty > 0
+            ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>${pixelIconHtml('scroll', 'px-icon-xs')} Scroll (×${returnScrollQty})</button>`
+            : `<span class="worldmap-waystone-count">Waystones ${discovered.size}/${WORLD_MAP_ZONES.length}</span>`
+        }
+      </div>
+      <div class="worldmap-zoom-bar" role="group" aria-label="World Map Zoom">
+        <button type="button" class="btn-secondary btn-xs wm-zoom-btn${Math.abs(activeZoom - 1) < 0.05 ? ' is-active' : ''}" data-wm-zoom="1" title="Fit whole continent">Fit</button>
+        <button type="button" class="btn-secondary btn-xs wm-zoom-btn${Math.abs(activeZoom - 1.5) < 0.05 ? ' is-active' : ''}" data-wm-zoom="1.5" title="Zoom in 1.5x">1.5×</button>
+        <button type="button" class="btn-secondary btn-xs wm-zoom-btn${Math.abs(activeZoom - 2) < 0.05 ? ' is-active' : ''}" data-wm-zoom="2" title="Close-up 2x">2×</button>
+      </div>
     </div>
 
-    <div class="worldmap-scroll-wrap">
-      <div class="worldmap-canvas" role="region" aria-label="Realm of Lutik World Map">
-        <svg class="worldmap-edges-svg" aria-hidden="true">${edgesSvg}</svg>
+    <div class="worldmap-scroll-wrap" id="wm-scroll-wrap">
+      <div class="worldmap-canvas${isZoomed ? ' is-zoomed' : ''}" id="wm-canvas"${canvasStyle} role="region" aria-label="Realm of Lutik World Map">
+        ${backdropArtSvg}
         ${nodesHtml}
       </div>
     </div>
 
     <div class="worldmap-legend" aria-label="Map Legend">
-      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-main">★</span> Main Story</span>
+      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-main">★</span> Story</span>
       <span class="worldmap-legend-item"><span class="wm-badge wm-badge-turnin">?</span> Turn-In</span>
       <span class="worldmap-legend-item"><span class="wm-badge wm-badge-quest">!</span> Quest</span>
-      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-hunt">!</span> Hunt Bounty</span>
+      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-hunt">!</span> Hunt</span>
       <span class="worldmap-legend-item"><span class="wm-badge wm-badge-waypoint">✦</span> Waypoint</span>
+      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-you">YOU</span> Here</span>
     </div>
   `;
 
   bindEquipTooltipScrollDismiss(container, 'world_map');
+
+  const scrollWrap = container.querySelector<HTMLElement>('#wm-scroll-wrap');
+  const mapCanvas = container.querySelector<HTMLElement>('#wm-canvas');
+  if (scrollWrap && isZoomed) {
+    scrollWrap.scrollLeft = modalUiState.worldMapScrollLeft;
+    scrollWrap.scrollTop = modalUiState.worldMapScrollTop;
+  }
+  scrollWrap?.addEventListener(
+    'scroll',
+    () => {
+      modalUiState.worldMapScrollLeft = scrollWrap.scrollLeft;
+      modalUiState.worldMapScrollTop = scrollWrap.scrollTop;
+    },
+    { passive: true }
+  );
+
+  const applyZoom = (scale: number) => {
+    if (!mapCanvas || !scrollWrap) return;
+    dismissEquipTooltip('world_map');
+    const clamped = Math.max(1, Math.min(2.2, scale));
+    modalUiState.worldMapZoom = clamped;
+    mapCanvas.classList.toggle('is-zoomed', clamped > 1.05);
+    mapCanvas.style.width = `${Math.round(clamped * 100)}%`;
+    mapCanvas.style.height = clamped > 1.05 ? `${Math.round(clamped * 244)}px` : '';
+    container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((b) => {
+      b.classList.toggle('is-active', Math.abs(Number(b.dataset.wmZoom) - clamped) < 0.05);
+    });
+    if (clamped > 1.05) {
+      const curZone = WORLD_MAP_ZONE_MAP[effectiveMapZoneId] ?? WORLD_MAP_ZONE_MAP.valenhold;
+      if (curZone) {
+        requestAnimationFrame(() => {
+          const targetX = Math.max(0, (curZone.mapX / 100) * mapCanvas.scrollWidth - scrollWrap.clientWidth / 2);
+          const targetY = Math.max(0, (curZone.mapY / 100) * mapCanvas.scrollHeight - scrollWrap.clientHeight / 2);
+          scrollWrap.scrollLeft = targetX;
+          scrollWrap.scrollTop = targetY;
+          modalUiState.worldMapScrollLeft = targetX;
+          modalUiState.worldMapScrollTop = targetY;
+        });
+      }
+    } else {
+      scrollWrap.scrollLeft = 0;
+      scrollWrap.scrollTop = 0;
+      modalUiState.worldMapScrollLeft = 0;
+      modalUiState.worldMapScrollTop = 0;
+    }
+  };
+
+  container.querySelectorAll<HTMLButtonElement>('[data-wm-zoom]').forEach((btn) => {
+    btn.addEventListener('click', () => applyZoom(Number(btn.dataset.wmZoom) || 1));
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-map-zone]').forEach((btn) => {
     btn.addEventListener('click', () => {

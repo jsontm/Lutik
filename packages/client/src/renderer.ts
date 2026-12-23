@@ -15165,13 +15165,19 @@ export class WorldRenderer {
     ctx.fillStyle = '#fde047';
     ctx.fillText('MAP', mapBadgeX + mapBadgeW / 2, mapBadgeY + mapBadgeH / 2 + 0.4);
 
-    // Clipped zone title on the left of header
-    const maxTitleW = Math.max(24, w - mapBadgeW - 5);
+    // Clipped zone title on the left of header (auto-fits longer zone names cleanly beside MAP pill)
+    const maxTitleW = Math.max(24, w - mapBadgeW - 4);
     ctx.save();
     ctx.beginPath();
     ctx.rect(x0, y0 - 1, maxTitleW, headerH);
     ctx.clip();
-    ctx.font = `700 ${isCompactLandscape ? 8 : 8.5}px system-ui, sans-serif`;
+    let titleFontPx = isCompactLandscape ? 8 : 8.5;
+    ctx.font = `700 ${titleFontPx}px system-ui, sans-serif`;
+    const measuredW = ctx.measureText(this.map.name).width;
+    if (measuredW > maxTitleW - 2) {
+      titleFontPx = Math.max(6.8, Number(((titleFontPx * (maxTitleW - 2)) / measuredW).toFixed(1)));
+      ctx.font = `700 ${titleFontPx}px system-ui, sans-serif`;
+    }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#f5e7c4';

@@ -17,7 +17,7 @@ export interface WorldMapZoneDef {
 }
 
 export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
-  // Row 1 (y = 12): Era 5 Alpine Reaches (Lv.81–100) & Era 7 Volcanic Caldera (Lv.121–140)
+  // North Alpine Reaches (Era 5, Lv.81–100) & Northeast Volcanic Caldera (Era 7, Lv.121–140)
   {
     id: 'frostpeak_summit',
     name: 'Frostpeak Summit',
@@ -27,8 +27,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 5,
     kind: 'combat',
     accentColor: '#7dd3fc',
-    mapX: 14,
-    mapY: 12,
+    mapX: 21,
+    mapY: 16,
     activities: ['Era 5 • Frost Yetis & Berserkers', 'Glacier Wyrms & Frostbloom Herbs', 'East Pass to Glacier Ridge (Lv.91–100)']
   },
   {
@@ -40,8 +40,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 5,
     kind: 'combat',
     accentColor: '#38bdf8',
-    mapX: 38,
-    mapY: 12,
+    mapX: 44,
+    mapY: 16,
     activities: ['Era 5 • Rime Knights (Lv.90+ Gear)', 'Glacier Wyrms & Frostbloom', 'East Pass to Obsidian Caldera (Lv.121–132)']
   },
   {
@@ -53,8 +53,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 7,
     kind: 'combat',
     accentColor: '#f97316',
-    mapX: 62,
-    mapY: 12,
+    mapX: 67,
+    mapY: 17,
     activities: ['Era 7 • Lv.120+ Caldera Sovereign Gear', 'Ignis World Boss Arena (Lv.140)', 'Starlight Ore & Emberroot']
   },
   {
@@ -67,11 +67,11 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#ef4444',
     mapX: 86,
-    mapY: 12,
+    mapY: 20,
     activities: ['Era 7 • Infernal Behemoth Bosses (Lv.138)', 'Apex Caldera Mythic Drops', 'Core Starlight Ore Vein']
   },
 
-  // Row 2 (y = 31): Northern Safe Skilling Hubs
+  // Northern Foothills & Timberlands (Safe Skilling Sanctuaries)
   {
     id: 'ironpeak',
     name: 'Ironpeak Quarry',
@@ -81,8 +81,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 2,
     kind: 'skilling',
     accentColor: '#fb923c',
-    mapX: 14,
-    mapY: 31,
+    mapX: 24,
+    mapY: 37,
     activities: ['Mining (Copper → Obsidian)', 'Blast Smelter & Rune Monoliths', 'North Pass to Frostpeak (Lv.81–90)']
   },
   {
@@ -94,12 +94,12 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 2,
     kind: 'skilling',
     accentColor: '#6ee787',
-    mapX: 38,
-    mapY: 31,
+    mapX: 44,
+    mapY: 36,
     activities: ['Woodcutting (Oak → Elderwood)', 'Moonpetal & Emberroot Herbs', 'Campfire Cooking']
   },
 
-  // Row 3 (y = 50): Era 1 Heartland Valleys (Lv.1–20)
+  // Central Heartland Valleys (Era 1, Lv.1–20)
   {
     id: 'mirrorlake',
     name: 'Mirrorlake Shores',
@@ -109,8 +109,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 1,
     kind: 'skilling',
     accentColor: '#38bdf8',
-    mapX: 14,
-    mapY: 50,
+    mapX: 15,
+    mapY: 54,
     activities: ['Fishing (Shallow → Deep Schools)', 'Old Barnaby the Angler', 'Tier 2 Brick Cooking Station']
   },
   {
@@ -122,22 +122,22 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 1,
     kind: 'town',
     accentColor: '#facc15',
-    mapX: 38,
-    mapY: 50,
+    mapX: 37,
+    mapY: 53,
     activities: ['1st Job (Lv.10) & 2nd Job (Lv.30) Class Halls', 'Grand Forge, Royal Bank & Grand Library', 'Grand Exchange, Pets & Vex Slayer']
   },
   {
     id: 'meadows',
     name: 'Whispering Meadows',
     shortName: 'Meadows',
-    subtitle: 'Era 1 Heartland Grasslands — Emerald Slimes & Wild Boars',
+    subtitle: 'Era 1 Sprawling Heartland Valley — Slime Shallows, Old Mill & Boar Wallows',
     levelLabel: 'Lv.1–8',
     era: 1,
     kind: 'combat',
     accentColor: '#86efac',
-    mapX: 62,
-    mapY: 50,
-    activities: ['Era 1 • Emerald Slimes (Lv.1) & Wild Boars (Lv.5)', 'Elder Blightwood World Boss (Lv.18)', 'East Road to Briarwood Thicket (Lv.9–18)']
+    mapX: 61,
+    mapY: 51,
+    activities: ['Slime Shallows & Clover Glade (Lv.1)', 'Tuskroot Boar Wallows (Lv.5) & Brook Fishing', 'Old Mill Crossroads & Elder Blightwood (Lv.18)']
   },
   {
     id: 'briarwood_thicket',
@@ -148,12 +148,12 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 1,
     kind: 'combat',
     accentColor: '#4ade80',
-    mapX: 86,
+    mapX: 84,
     mapY: 50,
     activities: ['Era 1 • Spiders (Lv.9), Wolves (Lv.12) & Trolls (Lv.16)', '1st Job (Lv.10) Proving Grounds', 'South Trail to Goblin Outpost (Lv.21–30)']
   },
 
-  // Row 4 (y = 69): Era 2 Frontier & Crypts (Lv.21–40), Era 3 Ashen (Lv.41–60) & Era 6 Starlight
+  // Western Archipelago (Era 6) & Southern Frontier / Crypts / Ashen Warfront (Eras 2–3)
   {
     id: 'starlight_cove',
     name: 'Starlight Cove',
@@ -164,7 +164,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'skilling',
     accentColor: '#c084fc',
     mapX: 14,
-    mapY: 69,
+    mapY: 74,
     activities: ['Moonfin & Starlight Salmon', '0% Burn Consecrated Hearth'],
     requiresQuestUnlock: 'zone_starlight_cove'
   },
@@ -178,7 +178,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#f87171',
     mapX: 38,
-    mapY: 69,
+    mapY: 68,
     activities: ['Era 3 • Orc Marauders (Lv.42) & Ember Imps (Lv.47)', 'Emberforged Titan World Boss (Lv.56)', 'South Gate to Ashen Citadel (Lv.51–60)']
   },
   {
@@ -190,8 +190,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 2,
     kind: 'combat',
     accentColor: '#cbd5e1',
-    mapX: 62,
-    mapY: 69,
+    mapX: 61,
+    mapY: 67,
     activities: ['Era 2 • 2nd Job (Lv.30+) Undead Crypts', 'Skeletons (Lv.32–35) & Bone Archers (Lv.38)', 'West Passage to Ashen Ruins (Lv.41–50)']
   },
   {
@@ -203,12 +203,12 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 2,
     kind: 'combat',
     accentColor: '#a3e635',
-    mapX: 86,
-    mapY: 69,
+    mapX: 84,
+    mapY: 66,
     activities: ['Era 2 • Goblin Cutthroats (Lv.22) & Scouts (Lv.28)', 'Raider Campfire Hearth', 'West Descent to Sunken Catacombs (Lv.31–40)']
   },
 
-  // Row 5 (y = 88): Era 3 Citadel (Lv.51–60) & Era 4 Sunscorched Desert (Lv.61–80)
+  // Far South Citadel (Era 3) & Sunscorched Desert Cape (Era 4, Lv.61–80)
   {
     id: 'ashen_citadel',
     name: 'Ashen Citadel',
@@ -218,8 +218,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 3,
     kind: 'combat',
     accentColor: '#c084fc',
-    mapX: 38,
-    mapY: 88,
+    mapX: 37,
+    mapY: 86,
     activities: ['Era 3 • Dread Knights (Lv.52) & Iron Golems (Lv.58)', 'Ashen Warband & Citadel Gear Sets', 'East Gate to Sunscorched Dunes (Lv.61–70)']
   },
   {
@@ -231,8 +231,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 4,
     kind: 'combat',
     accentColor: '#f59e0b',
-    mapX: 62,
-    mapY: 88,
+    mapX: 61,
+    mapY: 86,
     activities: ['Era 4 • Scorpions (Lv.62), Raiders (Lv.66) & Djinns (Lv.70)', 'Oasis Koi & Nomad Sage Zahra', 'East Pass to Mirage Canyon (Lv.71–80)']
   },
   {
@@ -244,8 +244,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     era: 4,
     kind: 'combat',
     accentColor: '#fbbf24',
-    mapX: 86,
-    mapY: 88,
+    mapX: 85,
+    mapY: 85,
     activities: ['Era 4 • Mirage Stalkers (Lv.76) & Desert Saffron', 'Sunsteel Desert Weapons & Armor', 'Deep Desert Oasis Spring']
   }
 ];
