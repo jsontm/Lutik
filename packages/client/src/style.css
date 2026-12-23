@@ -12154,6 +12154,8 @@ button {
   width: 100%;
   height: 100%;
   display: block;
+  pointer-events: none;
+  user-select: none;
 }
 
 .wm-live-pin {
@@ -12332,6 +12334,132 @@ button {
 
 .wm-dot-swatch.is-node {
   background: #65a30d;
+}
+
+.wm-dot-swatch.is-building {
+  background: #b45309;
+  border-radius: 2px;
+}
+
+.wm-dot-swatch.is-monsters {
+  background: #b91c1c;
+}
+
+/* Layer 3 Fullscreen Zone Map Interactive POIs (Building Doorways & Outdoor NPCs) */
+.wm-zone-poi-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  will-change: transform;
+  z-index: 5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wm-zone-poi-pin > * {
+  pointer-events: none;
+}
+
+.wm-zone-poi-pin.has-quest {
+  z-index: 7;
+}
+
+.wm-zone-poi-pin:hover,
+.wm-zone-poi-pin:focus-visible {
+  z-index: 12;
+  outline: none;
+}
+
+.wm-zone-poi-dot {
+  display: block;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.wm-zone-poi-dot.is-building-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+  border: 1.5px solid #fef3c7;
+  box-shadow: 0 1px 4px rgba(18, 10, 4, 0.72), 0 0 0 1px rgba(46, 24, 9, 0.55);
+}
+
+.wm-zone-poi-dot.is-npc-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fef08a 0%, #eab308 65%, #a16207 100%);
+  border: 1.5px solid #2b1808;
+  box-shadow: 0 1px 4px rgba(18, 10, 4, 0.72), 0 0 0 1px rgba(254, 243, 199, 0.75);
+}
+
+.wm-zone-poi-pin:hover .wm-zone-poi-dot,
+.wm-zone-poi-pin:focus-visible .wm-zone-poi-dot {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.85), 0 2px 8px rgba(16, 9, 3, 0.85);
+}
+
+.wm-zone-poi-qbadge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.75));
+}
+
+.wm-zone-poi-tag {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(246, 234, 204, 0.94);
+  border: 1px solid rgba(92, 56, 22, 0.72);
+  color: #2b1708;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.52rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(20, 10, 4, 0.55);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.wm-zone-poi-pin.is-npc .wm-zone-poi-tag {
+  background: rgba(34, 22, 12, 0.9);
+  border-color: rgba(234, 179, 8, 0.65);
+  color: #fef3c7;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.wm-zone-poi-pin.is-building .wm-zone-poi-tag {
+  opacity: 0.92;
+}
+
+.is-phone-compact .wm-zone-poi-pin.is-building .wm-zone-poi-tag {
+  opacity: 0;
+}
+
+.wm-zone-poi-pin:hover .wm-zone-poi-tag,
+.wm-zone-poi-pin:focus-visible .wm-zone-poi-tag,
+.wm-zone-poi-pin.has-quest .wm-zone-poi-tag,
+.worldmap-pin-layer.is-detail-zoom .wm-zone-poi-tag,
+.is-phone-compact .wm-zone-poi-pin:hover .wm-zone-poi-tag,
+.is-phone-compact .wm-zone-poi-pin.has-quest .wm-zone-poi-tag,
+.is-phone-compact .worldmap-pin-layer.is-detail-zoom .wm-zone-poi-tag {
+  opacity: 1;
 }
 
 /* Compact phone ergonomics for Fullscreen Atlas */

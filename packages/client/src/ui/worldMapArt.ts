@@ -1,17 +1,25 @@
 import {
+  MONSTER_TEMPLATES,
   WORLD_MAP_REGION_MAP,
   WORLD_MAP_REGION_POLYGONS,
   WORLD_MAP_REGIONS,
   WORLD_MAP_ZONE_MAP,
+  getZoneWorldProps,
+  type MonsterSpawnPoint,
+  type ResourceNodeState,
   type WorldMapRegionDef,
   type ZoneMapData,
   type ZoneSubAreaDef
 } from '@lutik/shared';
+import { VALENHOLD_BUILDINGS, type WorldBuildingPlacement } from '../scenery';
 import worldMapParchmentUrl from '../assets/lutik-world-map.webp';
 import heartlandRegionParchmentUrl from '../assets/region-heartland-valleys.webp';
 
 export const ATLAS_MAP_W = 1312;
 export const ATLAS_MAP_H = 720;
+/** High-resolution Layer 3 Zone Map internal backing size (exact 1312:720 native aspect ratio) */
+export const ZONE_CANVAS_W = 1640;
+export const ZONE_CANVAS_H = 900;
 
 const REGION_ART_BY_ID: Record<string, string> = {
   heartland_valleys: heartlandRegionParchmentUrl
@@ -156,7 +164,8 @@ export function getWorldMapPinGlyphSvg(kind: 'town' | 'skilling' | 'combat' | 'r
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Layer 3 — Live Hand-Inked Parchment Zone Map Canvas Renderer
+// Layer 3 — High-Detail Hand-Inked Parchment Zone Map Canvas Renderer
+// (Fullscreen Zone Map only; HUD minimap remains untouched!)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface ParchmentZoneLayout {
@@ -172,18 +181,18 @@ export interface ParchmentZoneLayout {
 }
 
 export function computeParchmentZoneLayout(mapW: number, mapH: number): ParchmentZoneLayout {
-  const padX = 76;
-  const padY = 52;
-  const availW = ATLAS_MAP_W - padX * 2;
-  const availH = ATLAS_MAP_H - padY * 2;
-  const tilePx = Math.max(4, Math.min(availW / Math.max(1, mapW), availH / Math.max(1, mapH)));
+  const padX = 56;
+  const padY = 42;
+  const availW = ZONE_CANVAS_W - padX * 2;
+  const availH = ZONE_CANVAS_H - padY * 2;
+  const tilePx = Math.max(5, Math.min(availW / Math.max(1, mapW), availH / Math.max(1, mapH)));
   const gridPxW = tilePx * mapW;
   const gridPxH = tilePx * mapH;
-  const offsetX = (ATLAS_MAP_W - gridPxW) / 2;
-  const offsetY = (ATLAS_MAP_H - gridPxH) / 2;
+  const offsetX = (ZONE_CANVAS_W - gridPxW) / 2;
+  const offsetY = (ZONE_CANVAS_H - gridPxH) / 2;
   return {
-    canvasW: ATLAS_MAP_W,
-    canvasH: ATLAS_MAP_H,
+    canvasW: ZONE_CANVAS_W,
+    canvasH: ZONE_CANVAS_H,
     mapW,
     mapH,
     tilePx,
@@ -196,7 +205,7 @@ export function computeParchmentZoneLayout(mapW: number, mapH: number): Parchmen
 
 /**
  * Converts a tile coordinate `(tx, ty)` inside `map` into percentage `(leftPct, topPct)`
- * coordinates matching the 1312×720 Layer 3 parchment canvas so interactive HTML markers align exactly.
+ * coordinates matching the high-resolution Layer 3 parchment canvas so interactive markers align 1:1.
  */
 export function zoneTileToCanvasPct(
   layout: ParchmentZoneLayout,
@@ -206,8 +215,8 @@ export function zoneTileToCanvasPct(
   const cx = layout.offsetX + (tx + 0.5) * layout.tilePx;
   const cy = layout.offsetY + (ty + 0.5) * layout.tilePx;
   return {
-    leftPct: Math.max(2, Math.min(98, (cx / layout.canvasW) * 100)),
-    topPct: Math.max(3, Math.min(97, (cy / layout.canvasH) * 100))
+    leftPct: Math.max(1.8, Math.min(98.2, (cx / layout.canvasW) * 100)),
+    topPct: Math.max(2.5, Math.min(97.5, (cy / layout.canvasH) * 100))
   };
 }
 
@@ -219,53 +228,492 @@ function hashTile(x: number, y: number): number {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
+type ZoneBiomeKind = 'heartland' | 'alpine' | 'desert' | 'volcanic' | 'crypt' | 'starlight';
+
+interface ZoneBiomePalette {
+  kind: ZoneBiomeKind;
+  paperInner: string;
+  paperMid: string;
+  paperOuter: string;
+  cliffTop: string;
+  cliffFace: string;
+  cliffStroke: string;
+  cliffCap: string;
+  waterDeep: string;
+  waterMid: string;
+  waterShoal: string;
+  waterShoreStroke: string;
+  treeBaseA: string;
+  treeBaseB: string;
+  treeHi: string;
+  treeStroke: string;
+  treeStyle: 'deciduous' | 'pine' | 'palm' | 'scorched';
+}
+
+function getZoneBiomePalette(zoneId: string): ZoneBiomePalette {
+  const id = zoneId.toLowerCase();
+  if (id.includes('frost') || id.includes('glacier') || id.includes('snow')) {
+    return {
+      kind: 'alpine',
+      paperInner: '#ece8dc',
+      paperMid: '#ddd8c8',
+      paperOuter: '#bfb8a4',
+      cliffTop: '#9aa7b4',
+      cliffFace: '#687686',
+      cliffStroke: 'rgba(42, 54, 68, 0.84)',
+      cliffCap: '#eef3f7',
+      waterDeep: '#6a96ae',
+      waterMid: '#7da8be',
+      waterShoal: '#acd0dc',
+      waterShoreStroke: 'rgba(42, 72, 92, 0.78)',
+      treeBaseA: '#4d7360',
+      treeBaseB: '#3e6150',
+      treeHi: '#dfe9ec',
+      treeStroke: 'rgba(30, 48, 42, 0.76)',
+      treeStyle: 'pine'
+    };
+  }
+  if (id.includes('desert') || id.includes('mirage') || id.includes('dune') || id.includes('sunscorch')) {
+    return {
+      kind: 'desert',
+      paperInner: '#f1dfc0',
+      paperMid: '#e3caa0',
+      paperOuter: '#c6a471',
+      cliffTop: '#ba7e4d',
+      cliffFace: '#8c532e',
+      cliffStroke: 'rgba(72, 36, 16, 0.84)',
+      cliffCap: '#d9a471',
+      waterDeep: '#6199a4',
+      waterMid: '#78aeb8',
+      waterShoal: '#b3d4cf',
+      waterShoreStroke: 'rgba(48, 82, 88, 0.74)',
+      treeBaseA: '#6c8d45',
+      treeBaseB: '#597a37',
+      treeHi: '#9db863',
+      treeStroke: 'rgba(44, 58, 22, 0.74)',
+      treeStyle: 'palm'
+    };
+  }
+  if (id.includes('obsidian') || id.includes('caldera') || id.includes('ashen') || id.includes('ruins')) {
+    return {
+      kind: 'volcanic',
+      paperInner: '#e4d3b8',
+      paperMid: '#d3be9c',
+      paperOuter: '#b49a74',
+      cliffTop: '#6b5e58',
+      cliffFace: '#433834',
+      cliffStroke: 'rgba(34, 24, 20, 0.88)',
+      cliffCap: '#8a7a70',
+      waterDeep: '#687b86',
+      waterMid: '#7a8e99',
+      waterShoal: '#a3b3b8',
+      waterShoreStroke: 'rgba(46, 56, 62, 0.76)',
+      treeBaseA: '#6b604a',
+      treeBaseB: '#574d3b',
+      treeHi: '#8a7b5e',
+      treeStroke: 'rgba(42, 32, 22, 0.8)',
+      treeStyle: 'scorched'
+    };
+  }
+  if (id.includes('crypt') || id.includes('depths') || id.includes('catacomb') || id.includes('tomb') || id.includes('void')) {
+    return {
+      kind: 'crypt',
+      paperInner: '#e1d4bb',
+      paperMid: '#cfbe9f',
+      paperOuter: '#ae9a78',
+      cliffTop: '#7e766b',
+      cliffFace: '#524b43',
+      cliffStroke: 'rgba(38, 32, 26, 0.86)',
+      cliffCap: '#9a9183',
+      waterDeep: '#628394',
+      waterMid: '#7698a8',
+      waterShoal: '#a2bec8',
+      waterShoreStroke: 'rgba(40, 62, 74, 0.78)',
+      treeBaseA: '#607354',
+      treeBaseB: '#4f6145',
+      treeHi: '#7e936d',
+      treeStroke: 'rgba(34, 46, 28, 0.78)',
+      treeStyle: 'deciduous'
+    };
+  }
+  if (id.includes('starlight') || id.includes('lunar')) {
+    return {
+      kind: 'starlight',
+      paperInner: '#e8dfc9',
+      paperMid: '#d8ccb0',
+      paperOuter: '#b8a888',
+      cliffTop: '#7f899c',
+      cliffFace: '#535d70',
+      cliffStroke: 'rgba(34, 42, 58, 0.84)',
+      cliffCap: '#adb8cc',
+      waterDeep: '#5d7ea6',
+      waterMid: '#7294ba',
+      waterShoal: '#a5c0d8',
+      waterShoreStroke: 'rgba(38, 58, 86, 0.78)',
+      treeBaseA: '#547c74',
+      treeBaseB: '#446b64',
+      treeHi: '#88b3a8',
+      treeStroke: 'rgba(26, 52, 48, 0.76)',
+      treeStyle: 'deciduous'
+    };
+  }
+  return {
+    kind: 'heartland',
+    paperInner: '#efe1c1',
+    paperMid: '#e0cca2',
+    paperOuter: '#c3a877',
+    cliffTop: '#8e846f',
+    cliffFace: '#635947',
+    cliffStroke: 'rgba(48, 36, 22, 0.84)',
+    cliffCap: '#a7b57a',
+    waterDeep: '#6c98ab',
+    waterMid: '#82abb9',
+    waterShoal: '#b2cfd5',
+    waterShoreStroke: 'rgba(48, 76, 88, 0.78)',
+    treeBaseA: '#6c8b4e',
+    treeBaseB: '#5c7a42',
+    treeHi: '#96b16f',
+    treeStroke: 'rgba(38, 52, 24, 0.76)',
+    treeStyle: 'deciduous'
+  };
+}
+
 function drawCompassRose(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.strokeStyle = 'rgba(72, 46, 22, 0.58)';
-  ctx.fillStyle = 'rgba(72, 46, 22, 0.52)';
+  ctx.strokeStyle = 'rgba(72, 46, 22, 0.62)';
+  ctx.fillStyle = 'rgba(72, 46, 22, 0.56)';
   ctx.lineWidth = 1.4;
 
-  // Outer compass rings
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 0.64, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 4-point main star
+  for (let i = 0; i < 4; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI) / 2 + Math.PI / 4);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.72);
+    ctx.lineTo(r * 0.13, 0);
+    ctx.lineTo(0, r * 0.12);
+    ctx.lineTo(-r * 0.13, 0);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(110, 74, 34, 0.42)';
+    ctx.fill();
+    ctx.restore();
+  }
+
   for (let i = 0; i < 4; i++) {
     ctx.save();
     ctx.rotate((i * Math.PI) / 2);
     ctx.beginPath();
     ctx.moveTo(0, -r);
-    ctx.lineTo(r * 0.2, 0);
+    ctx.lineTo(r * 0.21, 0);
     ctx.lineTo(0, r * 0.16);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(66, 38, 16, 0.72)';
+    ctx.fillStyle = i === 0 ? 'rgba(138, 44, 22, 0.86)' : 'rgba(66, 38, 16, 0.76)';
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(0, -r);
-    ctx.lineTo(-r * 0.2, 0);
+    ctx.lineTo(-r * 0.21, 0);
     ctx.lineTo(0, r * 0.16);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(225, 206, 168, 0.78)';
+    ctx.fillStyle = 'rgba(235, 218, 182, 0.86)';
     ctx.fill();
     ctx.stroke();
     ctx.restore();
   }
 
-  ctx.fillStyle = 'rgba(62, 36, 14, 0.8)';
-  ctx.font = 'bold 13px Georgia, serif';
+  ctx.fillStyle = 'rgba(62, 36, 14, 0.85)';
+  ctx.font = 'bold 12px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('N', 0, -r - 10);
+  ctx.fillText('N', 0, -r - 9);
+  ctx.font = 'bold 9px Georgia, serif';
+  ctx.fillStyle = 'rgba(62, 36, 14, 0.62)';
+  ctx.fillText('S', 0, r + 8);
+  ctx.fillText('E', r + 8, 0);
+  ctx.fillText('W', -r - 9, 0);
+  ctx.restore();
+}
+
+function drawIllustratedValenholdBuilding(
+  ctx: CanvasRenderingContext2D,
+  b: WorldBuildingPlacement,
+  offsetX: number,
+  offsetY: number,
+  tilePx: number
+): void {
+  const bx = offsetX + b.x * tilePx;
+  const by = offsetY + b.y * tilePx;
+  const bw = b.w * tilePx;
+  const bh = b.h * tilePx;
+  const roofPad = tilePx * 0.16;
+  const rx = bx - roofPad * 0.6;
+  const ry = by - roofPad;
+  const rw = bw + roofPad * 1.2;
+  const rh = bh + roofPad * 1.15;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(42, 24, 10, 0.28)';
+  ctx.beginPath();
+  ctx.roundRect(rx + tilePx * 0.18, ry + tilePx * 0.22, rw, rh, 4);
+  ctx.fill();
+
+  ctx.fillStyle = '#a89274';
+  ctx.strokeStyle = '#362110';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  let roofLight = '#a65432';
+  let roofDark = '#7c381f';
+  let trimColor = '#3f2210';
+  let ridgeColor = '#e3c083';
+  switch (b.kind) {
+    case 'cottage_bank':
+      roofLight = '#d8c59e';
+      roofDark = '#b0996e';
+      trimColor = '#5b4118';
+      ridgeColor = '#f5d26b';
+      break;
+    case 'cottage_forge':
+      roofLight = '#69625d';
+      roofDark = '#48423f';
+      trimColor = '#29221e';
+      ridgeColor = '#d97706';
+      break;
+    case 'cottage_thatch':
+      roofLight = '#cfa356';
+      roofDark = '#a67b34';
+      trimColor = '#4a3112';
+      ridgeColor = '#f2d699';
+      break;
+    case 'cottage_sanctuary':
+      roofLight = '#4c826a';
+      roofDark = '#325c4a';
+      trimColor = '#1e3a2e';
+      ridgeColor = '#e8d49c';
+      break;
+    case 'tower_wizard':
+      roofLight = '#3c5ea8';
+      roofDark = '#253c73';
+      trimColor = '#19264a';
+      ridgeColor = '#93c5fd';
+      break;
+    case 'cottage_pet_sanctuary':
+      roofLight = '#688c52';
+      roofDark = '#496938';
+      trimColor = '#2c4020';
+      ridgeColor = '#dfd29c';
+      break;
+    case 'cottage_shop':
+      roofLight = '#b85a3a';
+      roofDark = '#8b3e24';
+      trimColor = '#471e11';
+      ridgeColor = '#f5d59c';
+      break;
+    case 'cottage_salon':
+      roofLight = '#8f4f7d';
+      roofDark = '#69345c';
+      trimColor = '#3b1933';
+      ridgeColor = '#f5c2d9';
+      break;
+    case 'cottage_library':
+      roofLight = '#7b3c42';
+      roofDark = '#56242a';
+      trimColor = '#331216';
+      ridgeColor = '#e6c278';
+      break;
+    case 'fortress_knight':
+      roofLight = '#8f897e';
+      roofDark = '#69635a';
+      trimColor = '#332e29';
+      ridgeColor = '#dc2626';
+      break;
+    case 'tower_archery':
+      roofLight = '#87603c';
+      roofDark = '#5f4124';
+      trimColor = '#362210';
+      ridgeColor = '#b91c1c';
+      break;
+  }
+
+  if (b.kind === 'tower_wizard') {
+    const cx = bx + bw * 0.5;
+    const cy = by + bh * 0.44;
+    const rad = Math.min(bw, bh) * 0.58;
+    ctx.fillStyle = roofDark;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = roofLight;
+    ctx.beginPath();
+    ctx.arc(cx - rad * 0.14, cy - rad * 0.14, rad * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = trimColor;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = ridgeColor;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad * 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(2.6, tilePx * 0.14), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (b.kind === 'fortress_knight') {
+    ctx.fillStyle = roofLight;
+    ctx.strokeStyle = trimColor;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, rw, rh, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = roofDark;
+    ctx.fillRect(rx + tilePx * 0.34, ry + tilePx * 0.32, rw - tilePx * 0.68, rh - tilePx * 0.64);
+    ctx.strokeStyle = 'rgba(40, 34, 28, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rx + tilePx * 0.34, ry + tilePx * 0.32, rw - tilePx * 0.68, rh - tilePx * 0.64);
+    const tSize = tilePx * 0.48;
+    for (const [tx, ty] of [
+      [rx - 2, ry - 2],
+      [rx + rw - tSize + 2, ry - 2],
+      [rx - 2, ry + rh - tSize + 2],
+      [rx + rw - tSize + 2, ry + rh - tSize + 2]
+    ]) {
+      ctx.fillStyle = '#aba498';
+      ctx.fillRect(tx, ty, tSize, tSize);
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(tx, ty, tSize, tSize);
+    }
+    const mx = rx + rw * 0.5;
+    const my = ry + rh * 0.5;
+    ctx.fillStyle = ridgeColor;
+    ctx.beginPath();
+    ctx.moveTo(mx - 4, my - 5);
+    ctx.lineTo(mx + 6, my - 1);
+    ctx.lineTo(mx - 4, my + 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  } else {
+    const midY = ry + rh * 0.48;
+    ctx.fillStyle = roofLight;
+    ctx.fillRect(rx, ry, rw, midY - ry);
+    ctx.fillStyle = roofDark;
+    ctx.fillRect(rx, midY, rw, ry + rh - midY);
+
+    ctx.strokeStyle = 'rgba(30, 18, 8, 0.2)';
+    ctx.lineWidth = 0.9;
+    const step = Math.max(5, tilePx * 0.34);
+    for (let sx = rx + step; sx < rx + rw - 2; sx += step) {
+      ctx.beginPath();
+      ctx.moveTo(sx, ry + 1);
+      ctx.lineTo(sx, ry + rh - 1);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = trimColor;
+    ctx.lineWidth = 1.7;
+    ctx.strokeRect(rx, ry, rw, rh);
+
+    ctx.strokeStyle = ridgeColor;
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(rx + tilePx * 0.22, midY);
+    ctx.lineTo(rx + rw - tilePx * 0.22, midY);
+    ctx.stroke();
+
+    if (b.kind === 'cottage_bank') {
+      const cx = rx + rw * 0.5;
+      ctx.fillStyle = '#e5b84b';
+      ctx.strokeStyle = '#5c3c0e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, midY, tilePx * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(cx - tilePx * 0.1, midY - tilePx * 0.1, tilePx * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (b.kind === 'cottage_forge') {
+      const chX = rx + tilePx * 0.35;
+      const chY = ry + tilePx * 0.25;
+      const chS = tilePx * 0.42;
+      ctx.fillStyle = '#4a3a30';
+      ctx.strokeStyle = '#1f1611';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(chX, chY, chS, chS);
+      ctx.strokeRect(chX, chY, chS, chS);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(chX + 2, chY + 2, chS - 4, chS - 4);
+    } else if (b.kind === 'cottage_shop') {
+      const awH = Math.max(4, tilePx * 0.24);
+      const stripes = 6;
+      const sw = (rw - 4) / stripes;
+      for (let i = 0; i < stripes; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#fef3c7';
+        ctx.fillRect(rx + 2 + i * sw, ry + rh - awH, sw, awH);
+      }
+      ctx.strokeStyle = '#471e11';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx + 2, ry + rh - awH, rw - 4, awH);
+    } else if (b.kind === 'cottage_library') {
+      const cx = rx + rw * 0.5;
+      ctx.fillStyle = '#f5d07a';
+      ctx.strokeStyle = '#451a1d';
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(cx - tilePx * 0.28, midY - tilePx * 0.24, tilePx * 0.56, tilePx * 0.48);
+      ctx.strokeRect(cx - tilePx * 0.28, midY - tilePx * 0.24, tilePx * 0.56, tilePx * 0.48);
+    } else if (b.kind === 'tower_archery') {
+      const cx = rx + rw * 0.5;
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(cx, midY - 6);
+      ctx.lineTo(cx + 10, midY - 2);
+      ctx.lineTo(cx, midY + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#362210';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, midY - 7);
+      ctx.lineTo(cx, midY + 5);
+      ctx.stroke();
+    } else if (b.kind === 'cottage_sanctuary') {
+      const cx = rx + rw * 0.5;
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(cx - 1.5, midY - 5, 3, 10);
+      ctx.fillRect(cx - 5, midY - 1.5, 10, 3);
+    }
+  }
+
+  const doorW = Math.max(6, tilePx * 0.55);
+  const doorH = Math.max(3, tilePx * 0.2);
+  ctx.fillStyle = '#fbbf24';
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = 1.1;
+  ctx.fillRect(bx + bw * 0.5 - doorW * 0.5, by + bh - doorH * 0.45, doorW, doorH);
+  ctx.strokeRect(bx + bw * 0.5 - doorW * 0.5, by + bh - doorH * 0.45, doorW, doorH);
+
   ctx.restore();
 }
 
 function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZoneLayout): HTMLCanvasElement {
-  const cacheKey = `${map.id}:${map.width}x${map.height}`;
+  const cacheKey = `${map.id}:${map.width}x${map.height}:${layout.canvasW}x${layout.canvasH}:v2`;
   const cached = zoneBaseCanvasCache.get(cacheKey);
   if (cached) return cached;
 
@@ -277,40 +725,41 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
 
   const W = layout.canvasW;
   const H = layout.canvasH;
+  const palette = getZoneBiomePalette(map.id);
 
   // 1. Warm aged parchment sheet background
-  const paperGrad = ctx.createRadialGradient(W * 0.5, H * 0.48, 80, W * 0.5, H * 0.5, W * 0.64);
-  paperGrad.addColorStop(0, '#ecddbc');
-  paperGrad.addColorStop(0.68, '#dec99e');
-  paperGrad.addColorStop(1, '#c3a776');
+  const paperGrad = ctx.createRadialGradient(W * 0.5, H * 0.48, 90, W * 0.5, H * 0.5, W * 0.65);
+  paperGrad.addColorStop(0, palette.paperInner);
+  paperGrad.addColorStop(0.68, palette.paperMid);
+  paperGrad.addColorStop(1, palette.paperOuter);
   ctx.fillStyle = paperGrad;
   ctx.fillRect(0, 0, W, H);
 
   // Subtle parchment aging mottling
   ctx.save();
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < 56; i++) {
     const px = hashTile(i, 11) * W;
     const py = hashTile(i, 29) * H;
-    const pr = 40 + hashTile(i, 47) * 90;
+    const pr = 46 + hashTile(i, 47) * 105;
     const stain = ctx.createRadialGradient(px, py, 4, px, py, pr);
-    stain.addColorStop(0, i % 2 === 0 ? 'rgba(130, 92, 42, 0.055)' : 'rgba(255, 248, 230, 0.06)');
+    stain.addColorStop(0, i % 2 === 0 ? 'rgba(130, 92, 42, 0.055)' : 'rgba(255, 248, 230, 0.065)');
     stain.addColorStop(1, 'rgba(130, 92, 42, 0)');
     ctx.fillStyle = stain;
     ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
   }
   ctx.restore();
 
-  // Subtle nautical rhumb lines in the parchment margins
+  // Subtle cartographer grid / rhumb lines in margins
   ctx.save();
-  ctx.strokeStyle = 'rgba(102, 72, 36, 0.1)';
+  ctx.strokeStyle = 'rgba(102, 72, 36, 0.09)';
   ctx.lineWidth = 1;
-  for (let x = 120; x < W; x += 160) {
+  for (let x = 140; x < W; x += 180) {
     ctx.beginPath();
     ctx.moveTo(x, 18);
     ctx.lineTo(x, H - 18);
     ctx.stroke();
   }
-  for (let y = 120; y < H; y += 140) {
+  for (let y = 130; y < H; y += 150) {
     ctx.beginPath();
     ctx.moveTo(18, y);
     ctx.lineTo(W - 18, y);
@@ -320,60 +769,85 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
 
   // Antique double-line border frame
   ctx.strokeStyle = 'rgba(72, 44, 18, 0.72)';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.6;
   ctx.strokeRect(14, 14, W - 28, H - 28);
   ctx.strokeStyle = 'rgba(92, 58, 25, 0.45)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(20, 20, W - 40, H - 40);
+  ctx.lineWidth = 1.1;
+  ctx.strokeRect(21, 21, W - 42, H - 42);
 
   // Soft recessed cartouche frame around the actual zone tile grid
   const { offsetX, offsetY, tilePx, gridPxW, gridPxH } = layout;
   ctx.save();
-  ctx.shadowColor = 'rgba(54, 32, 12, 0.25)';
-  ctx.shadowBlur = 12;
-  ctx.fillStyle = '#d4c39b';
-  ctx.fillRect(offsetX - 3, offsetY - 3, gridPxW + 6, gridPxH + 6);
+  ctx.shadowColor = 'rgba(54, 32, 12, 0.28)';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#c8b48a';
+  ctx.fillRect(offsetX - 4, offsetY - 4, gridPxW + 8, gridPxH + 8);
   ctx.restore();
 
-  // 2. Hand-inked watercolor tile pass
   const tiles = map.tiles;
   const h = map.height;
   const w = map.width;
+  const isValenhold = map.id === 'valenhold';
+  const isTileInsideValenholdBuilding = (tx: number, ty: number): boolean => {
+    if (!isValenhold) return false;
+    for (const b of VALENHOLD_BUILDINGS) {
+      if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return true;
+    }
+    return false;
+  };
 
+  const tileAt = (x: number, y: number): string => {
+    if (y < 0 || y >= h || x < 0 || x >= w) return '';
+    return tiles[y]?.[x] ?? '';
+  };
+
+  // 2. Watercolor base tile pass (with coastal water shoal depth!)
   const baseFillFor = (t: string, x: number, y: number): string => {
     const n = hashTile(x, y);
     switch (t) {
       case 'grass':
-        return n > 0.66 ? '#c5ce9e' : n > 0.33 ? '#ced6aa' : '#bfc895';
+        return n > 0.68 ? '#c3cf9a' : n > 0.34 ? '#ccd7a6' : '#bac690';
       case 'path':
-        return n > 0.5 ? '#e1cd9f' : '#d8c291';
+        return n > 0.5 ? '#e4cf9f' : '#dac390';
       case 'stone':
-        return n > 0.5 ? '#cac0ab' : '#bfb49d';
-      case 'water':
-        return n > 0.5 ? '#96b5c0' : '#8dadba';
+        return n > 0.5 ? '#ccc2ad' : '#c0b59e';
+      case 'water': {
+        const nearLand =
+          tileAt(x - 1, y) !== 'water' ||
+          tileAt(x + 1, y) !== 'water' ||
+          tileAt(x, y - 1) !== 'water' ||
+          tileAt(x, y + 1) !== 'water';
+        if (nearLand) return palette.waterShoal;
+        return n > 0.5 ? palette.waterMid : palette.waterDeep;
+      }
       case 'bridge':
-        return '#946237';
+        return '#9b6738';
       case 'wall':
-        return '#785f46';
+        return '#856b52';
       case 'cliff':
-        return n > 0.5 ? '#8a7b62' : '#7f7058';
+        return palette.cliffTop;
       case 'tree':
-        // Base grass underneath inked canopy
-        return '#bcc693';
+        return palette.kind === 'alpine'
+          ? '#e0e3dc'
+          : palette.kind === 'desert'
+            ? '#e2ca94'
+            : palette.kind === 'volcanic'
+              ? '#8f8273'
+              : '#b8c48f';
       case 'fountain':
-        return '#6daec7';
+        return '#c8beaa';
       case 'sand':
-        return n > 0.5 ? '#e5ce98' : '#dcc389';
+        return n > 0.5 ? '#e8d19b' : '#dec58b';
       case 'snow':
-        return n > 0.5 ? '#ebe8de' : '#e2dfd4';
+        return n > 0.5 ? '#edf0eb' : '#e2e6df';
       case 'ice':
-        return '#b6d5e3';
+        return n > 0.5 ? '#b9daea' : '#abd0e3';
       case 'floor_crypt':
-        return n > 0.5 ? '#9e9588' : '#948b7e';
+        return n > 0.5 ? '#9e9587' : '#938a7c';
       case 'floor_sanctum':
-        return n > 0.5 ? '#7c6d75' : '#73646c';
+        return n > 0.5 ? '#7e6f78' : '#73646d';
       case 'lava_crack':
-        return '#b35327';
+        return '#633528';
       default:
         return '#d2c7a8';
     }
@@ -387,11 +861,11 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
       const px = offsetX + x * tilePx;
       const py = offsetY + y * tilePx;
       ctx.fillStyle = baseFillFor(t, x, y);
-      ctx.fillRect(px, py, tilePx + 0.6, tilePx + 0.6);
+      ctx.fillRect(px, py, tilePx + 0.65, tilePx + 0.65);
     }
   }
 
-  // 3. Hand-inked terrain details (water shorelines, road edges, stone masonry, bridges, walls, tree canopies)
+  // 3. Detailed hand-inked terrain cartography pass (cliffs, shorelines, cobbles, dunes, bridges, walls, foliage)
   for (let y = 0; y < h; y++) {
     const row = tiles[y];
     if (!row) continue;
@@ -399,132 +873,495 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
       const t = row[x];
       const px = offsetX + x * tilePx;
       const py = offsetY + y * tilePx;
-      const cx = px + tilePx / 2;
-      const cy = py + tilePx / 2;
+      const cx = px + tilePx * 0.5;
+      const cy = py + tilePx * 0.5;
+      const n = hashTile(x, y);
 
-      if (t === 'water') {
-        // Ink shorelines where water meets land
-        ctx.strokeStyle = 'rgba(56, 84, 96, 0.72)';
-        ctx.lineWidth = Math.max(1, tilePx * 0.11);
-        if (y > 0 && tiles[y - 1][x] !== 'water' && tiles[y - 1][x] !== 'bridge') {
+      if (t === 'grass') {
+        if (n > 0.72) {
+          ctx.strokeStyle = 'rgba(84, 106, 52, 0.34)';
+          ctx.lineWidth = Math.max(0.8, tilePx * 0.055);
+          const gx = px + tilePx * (0.25 + hashTile(x + 5, y) * 0.5);
+          const gy = py + tilePx * (0.45 + hashTile(x, y + 9) * 0.35);
           ctx.beginPath();
-          ctx.moveTo(px, py + 0.5);
-          ctx.lineTo(px + tilePx, py + 0.5);
+          ctx.moveTo(gx - tilePx * 0.1, gy);
+          ctx.lineTo(gx - tilePx * 0.14, gy - tilePx * 0.18);
+          ctx.moveTo(gx, gy + 1);
+          ctx.lineTo(gx + tilePx * 0.02, gy - tilePx * 0.22);
+          ctx.moveTo(gx + tilePx * 0.1, gy);
+          ctx.lineTo(gx + tilePx * 0.16, gy - tilePx * 0.16);
+          ctx.stroke();
+        } else if (n < 0.07) {
+          ctx.fillStyle = hashTile(x * 3, y) > 0.5 ? 'rgba(234, 179, 8, 0.55)' : 'rgba(239, 108, 128, 0.45)';
+          ctx.beginPath();
+          ctx.arc(cx + (n - 0.03) * tilePx * 3, cy, Math.max(1.2, tilePx * 0.08), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (t === 'stone' || t === 'floor_crypt' || t === 'floor_sanctum') {
+        ctx.strokeStyle =
+          t === 'stone' ? 'rgba(112, 96, 72, 0.24)' : 'rgba(42, 34, 30, 0.32)';
+        ctx.lineWidth = 0.85;
+        ctx.strokeRect(px + 0.5, py + 0.5, tilePx - 1, tilePx - 1);
+        if (tilePx >= 14) {
+          const midY = py + tilePx * 0.5;
+          const splitX = px + tilePx * ((x + y) % 2 === 0 ? 0.48 : 0.65);
+          ctx.beginPath();
+          ctx.moveTo(px + 1, midY);
+          ctx.lineTo(px + tilePx - 1, midY);
+          ctx.moveTo(splitX, py + 1);
+          ctx.lineTo(splitX, midY);
           ctx.stroke();
         }
-        if (y < h - 1 && tiles[y + 1][x] !== 'water' && tiles[y + 1][x] !== 'bridge') {
-          ctx.beginPath();
-          ctx.moveTo(px, py + tilePx - 0.5);
-          ctx.lineTo(px + tilePx, py + tilePx - 0.5);
-          ctx.stroke();
-        }
-        if (x > 0 && tiles[y][x - 1] !== 'water' && tiles[y][x - 1] !== 'bridge') {
-          ctx.beginPath();
-          ctx.moveTo(px + 0.5, py);
-          ctx.lineTo(px + 0.5, py + tilePx);
-          ctx.stroke();
-        }
-        if (x < w - 1 && tiles[y][x + 1] !== 'water' && tiles[y][x + 1] !== 'bridge') {
-          ctx.beginPath();
-          ctx.moveTo(px + tilePx - 0.5, py);
-          ctx.lineTo(px + tilePx - 0.5, py + tilePx);
-          ctx.stroke();
-        }
-        // Gentle water wave hatching
-        if (hashTile(x, y) > 0.76) {
-          ctx.strokeStyle = 'rgba(232, 244, 248, 0.42)';
+      } else if (t === 'sand') {
+        if (n > 0.72) {
+          ctx.strokeStyle = 'rgba(166, 124, 66, 0.34)';
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(px + tilePx * 0.2, cy);
-          ctx.lineTo(px + tilePx * 0.78, cy);
+          ctx.moveTo(px + tilePx * 0.12, cy + tilePx * 0.1);
+          ctx.quadraticCurveTo(cx, cy - tilePx * 0.14, px + tilePx * 0.88, cy + tilePx * 0.06);
+          ctx.stroke();
+        }
+      } else if (t === 'snow' || t === 'ice') {
+        if (t === 'ice' && n > 0.55) {
+          ctx.strokeStyle = 'rgba(240, 250, 255, 0.65)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px + tilePx * 0.2, py + tilePx * 0.75);
+          ctx.lineTo(px + tilePx * 0.72, py + tilePx * 0.22);
+          ctx.stroke();
+        } else if (t === 'snow' && n > 0.76) {
+          ctx.strokeStyle = 'rgba(148, 168, 184, 0.34)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px + tilePx * 0.16, cy);
+          ctx.quadraticCurveTo(cx, cy + tilePx * 0.14, px + tilePx * 0.84, cy - tilePx * 0.04);
+          ctx.stroke();
+        }
+      } else if (t === 'water') {
+        ctx.strokeStyle = palette.waterShoreStroke;
+        ctx.lineWidth = Math.max(1.2, tilePx * 0.1);
+        const isCoast = (nx: number, ny: number) => {
+          const nt = tileAt(nx, ny);
+          return nt !== '' && nt !== 'water' && nt !== 'bridge';
+        };
+        if (isCoast(x, y - 1)) {
+          ctx.beginPath();
+          ctx.moveTo(px, py + 0.6);
+          ctx.lineTo(px + tilePx, py + 0.6);
+          ctx.stroke();
+        }
+        if (isCoast(x, y + 1)) {
+          ctx.beginPath();
+          ctx.moveTo(px, py + tilePx - 0.6);
+          ctx.lineTo(px + tilePx, py + tilePx - 0.6);
+          ctx.stroke();
+        }
+        if (isCoast(x - 1, y)) {
+          ctx.beginPath();
+          ctx.moveTo(px + 0.6, py);
+          ctx.lineTo(px + 0.6, py + tilePx);
+          ctx.stroke();
+        }
+        if (isCoast(x + 1, y)) {
+          ctx.beginPath();
+          ctx.moveTo(px + tilePx - 0.6, py);
+          ctx.lineTo(px + tilePx - 0.6, py + tilePx);
+          ctx.stroke();
+        }
+        if (n > 0.7) {
+          ctx.strokeStyle = 'rgba(238, 248, 252, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px + tilePx * 0.18, cy);
+          ctx.quadraticCurveTo(cx, cy - tilePx * 0.12, px + tilePx * 0.82, cy);
           ctx.stroke();
         }
       } else if (t === 'path') {
-        // Subtle road borders against grass/sand/snow
-        ctx.strokeStyle = 'rgba(128, 96, 56, 0.35)';
-        ctx.lineWidth = 1;
-        if (y > 0 && tiles[y - 1][x] === 'grass') {
+        ctx.strokeStyle = 'rgba(112, 80, 42, 0.44)';
+        ctx.lineWidth = Math.max(1, tilePx * 0.065);
+        const isSoftEdge = (nx: number, ny: number) => {
+          const nt = tileAt(nx, ny);
+          return nt === 'grass' || nt === 'sand' || nt === 'snow' || nt === 'tree';
+        };
+        if (isSoftEdge(x, y - 1)) {
           ctx.beginPath();
-          ctx.moveTo(px, py + 0.5);
-          ctx.lineTo(px + tilePx, py + 0.5);
+          ctx.moveTo(px, py + 0.6);
+          ctx.lineTo(px + tilePx, py + 0.6);
           ctx.stroke();
         }
-        if (y < h - 1 && tiles[y + 1][x] === 'grass') {
+        if (isSoftEdge(x, y + 1)) {
           ctx.beginPath();
-          ctx.moveTo(px, py + tilePx - 0.5);
-          ctx.lineTo(px + tilePx, py + tilePx - 0.5);
+          ctx.moveTo(px, py + tilePx - 0.6);
+          ctx.lineTo(px + tilePx, py + tilePx - 0.6);
           ctx.stroke();
         }
-        if (x > 0 && tiles[y][x - 1] === 'grass') {
+        if (isSoftEdge(x - 1, y)) {
           ctx.beginPath();
-          ctx.moveTo(px + 0.5, py);
-          ctx.lineTo(px + 0.5, py + tilePx);
+          ctx.moveTo(px + 0.6, py);
+          ctx.lineTo(px + 0.6, py + tilePx);
           ctx.stroke();
         }
-        if (x < w - 1 && tiles[y][x + 1] === 'grass') {
+        if (isSoftEdge(x + 1, y)) {
           ctx.beginPath();
-          ctx.moveTo(px + tilePx - 0.5, py);
-          ctx.lineTo(px + tilePx - 0.5, py + tilePx);
+          ctx.moveTo(px + tilePx - 0.6, py);
+          ctx.lineTo(px + tilePx - 0.6, py + tilePx);
           ctx.stroke();
+        }
+        if (n > 0.74) {
+          ctx.fillStyle = 'rgba(128, 92, 48, 0.3)';
+          ctx.fillRect(px + tilePx * 0.3, py + tilePx * 0.45, Math.max(1.5, tilePx * 0.08), Math.max(1.5, tilePx * 0.08));
         }
       } else if (t === 'bridge') {
-        ctx.strokeStyle = 'rgba(58, 34, 14, 0.78)';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(px + 0.5, py + 0.5, tilePx - 1, tilePx - 1);
-      } else if (t === 'wall') {
-        ctx.fillStyle = '#6c523b';
+        const horizBridge = tileAt(x - 1, y) === 'bridge' || tileAt(x + 1, y) === 'bridge';
+        ctx.strokeStyle = 'rgba(66, 38, 16, 0.62)';
+        ctx.lineWidth = 1;
+        const plankCount = Math.max(3, Math.round(tilePx / 5.5));
+        for (let i = 1; i < plankCount; i++) {
+          const frac = i / plankCount;
+          ctx.beginPath();
+          if (horizBridge) {
+            ctx.moveTo(px + tilePx * frac, py + 1);
+            ctx.lineTo(px + tilePx * frac, py + tilePx - 1);
+          } else {
+            ctx.moveTo(px + 1, py + tilePx * frac);
+            ctx.lineTo(px + tilePx - 1, py + tilePx * frac);
+          }
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(48, 26, 10, 0.85)';
+        ctx.lineWidth = 1.6;
+        if (tileAt(x, y - 1) === 'water') {
+          ctx.beginPath();
+          ctx.moveTo(px, py + 0.8);
+          ctx.lineTo(px + tilePx, py + 0.8);
+          ctx.stroke();
+        }
+        if (tileAt(x, y + 1) === 'water') {
+          ctx.beginPath();
+          ctx.moveTo(px, py + tilePx - 0.8);
+          ctx.lineTo(px + tilePx, py + tilePx - 0.8);
+          ctx.stroke();
+        }
+        if (tileAt(x - 1, y) === 'water') {
+          ctx.beginPath();
+          ctx.moveTo(px + 0.8, py);
+          ctx.lineTo(px + 0.8, py + tilePx);
+          ctx.stroke();
+        }
+        if (tileAt(x + 1, y) === 'water') {
+          ctx.beginPath();
+          ctx.moveTo(px + tilePx - 0.8, py);
+          ctx.lineTo(px + tilePx - 0.8, py + tilePx);
+          ctx.stroke();
+        }
+      } else if (t === 'cliff') {
+        const southWalkable = tileAt(x, y + 1) !== '' && tileAt(x, y + 1) !== 'cliff';
+        const faceH = southWalkable ? tilePx * 0.44 : tilePx * 0.28;
+        ctx.fillStyle = palette.cliffFace;
+        ctx.fillRect(px, py + tilePx - faceH, tilePx + 0.5, faceH + 0.5);
+        ctx.fillStyle = palette.cliffCap;
+        ctx.fillRect(px + 1, py + 1, tilePx - 2, Math.max(2.2, tilePx * 0.24));
+        ctx.strokeStyle = palette.cliffStroke;
+        ctx.lineWidth = 1;
+        const hachures = Math.max(2, Math.round(tilePx / 8));
+        for (let i = 0; i < hachures; i++) {
+          const hx = px + tilePx * ((i + 0.5) / hachures);
+          ctx.beginPath();
+          ctx.moveTo(hx, py + tilePx - faceH);
+          ctx.lineTo(hx + (n - 0.5) * 2.5, py + tilePx - 1);
+          ctx.stroke();
+        }
+        if (southWalkable) {
+          ctx.fillStyle = 'rgba(42, 28, 14, 0.22)';
+          ctx.fillRect(px, py + tilePx, tilePx, Math.max(2.5, tilePx * 0.22));
+        }
+        if (tileAt(x + 1, y) !== '' && tileAt(x + 1, y) !== 'cliff') {
+          ctx.fillStyle = 'rgba(42, 28, 14, 0.16)';
+          ctx.fillRect(px + tilePx, py, Math.max(2, tilePx * 0.16), tilePx);
+        }
+      } else if (t === 'wall' && !isTileInsideValenholdBuilding(x, y)) {
+        ctx.fillStyle = '#735a42';
         ctx.fillRect(px + 1, py + 1, tilePx - 2, tilePx - 2);
+        ctx.fillStyle = 'rgba(232, 214, 182, 0.22)';
+        ctx.fillRect(px + 1, py + 1, tilePx - 2, Math.max(2, tilePx * 0.22));
         ctx.strokeStyle = 'rgba(46, 28, 13, 0.85)';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.25;
         ctx.strokeRect(px + 0.5, py + 0.5, tilePx - 1, tilePx - 1);
+        if (tileAt(x, y + 1) !== 'wall') {
+          ctx.fillStyle = 'rgba(38, 22, 10, 0.22)';
+          ctx.fillRect(px + 1, py + tilePx, tilePx - 1, Math.max(2.5, tilePx * 0.2));
+        }
       } else if (t === 'fountain') {
-        ctx.fillStyle = '#e8d8b5';
+        ctx.fillStyle = 'rgba(42, 26, 12, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx + 1.5, cy + 1.8, tilePx * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ebe0c6';
+        ctx.strokeStyle = '#4a331d';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(cx, cy, tilePx * 0.48, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#5ba7c4';
-        ctx.beginPath();
-        ctx.arc(cx, cy, tilePx * 0.34, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#3b2410';
-        ctx.lineWidth = 1;
         ctx.stroke();
-      } else if (t === 'lava_crack') {
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = Math.max(1.2, tilePx * 0.14);
+        ctx.fillStyle = '#4ea5c7';
         ctx.beginPath();
-        ctx.moveTo(px + tilePx * 0.2, py + tilePx * 0.25);
+        ctx.arc(cx, cy, tilePx * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(236, 250, 255, 0.72)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, tilePx * 0.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#f0f9ff';
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(1.8, tilePx * 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (t === 'lava_crack') {
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = Math.max(2.2, tilePx * 0.22);
+        ctx.beginPath();
+        ctx.moveTo(px + tilePx * 0.16, py + tilePx * 0.22);
         ctx.lineTo(cx, cy);
-        ctx.lineTo(px + tilePx * 0.82, py + tilePx * 0.78);
+        ctx.lineTo(px + tilePx * 0.84, py + tilePx * 0.78);
+        ctx.stroke();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = Math.max(1, tilePx * 0.09);
         ctx.stroke();
       } else if (t === 'tree') {
         const jx = (hashTile(x + 3, y) - 0.5) * tilePx * 0.18;
         const jy = (hashTile(x, y + 7) - 0.5) * tilePx * 0.18;
-        const rad = tilePx * (0.43 + hashTile(x, y) * 0.12);
-        ctx.fillStyle = 'rgba(58, 42, 22, 0.18)';
+        const rad = tilePx * (0.45 + n * 0.12);
+
+        ctx.fillStyle = 'rgba(46, 32, 16, 0.22)';
         ctx.beginPath();
-        ctx.arc(cx + jx + 1.2, cy + jy + 1.5, rad, 0, Math.PI * 2);
+        ctx.arc(cx + jx + 1.8, cy + jy + 2.2, rad, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = hashTile(x * 2, y) > 0.5 ? '#758f57' : '#657e4a';
-        ctx.beginPath();
-        ctx.arc(cx + jx, cy + jy, rad, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = 'rgba(46, 58, 30, 0.65)';
-        ctx.lineWidth = Math.max(0.8, tilePx * 0.075);
-        ctx.stroke();
+        if (palette.treeStyle === 'pine') {
+          ctx.fillStyle = n > 0.5 ? palette.treeBaseA : palette.treeBaseB;
+          ctx.strokeStyle = palette.treeStroke;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(cx + jx, cy + jy - rad * 1.15);
+          ctx.lineTo(cx + jx + rad * 0.95, cy + jy + rad * 0.82);
+          ctx.lineTo(cx + jx - rad * 0.95, cy + jy + rad * 0.82);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = palette.treeHi;
+          ctx.beginPath();
+          ctx.moveTo(cx + jx, cy + jy - rad * 1.1);
+          ctx.lineTo(cx + jx + rad * 0.42, cy + jy - rad * 0.18);
+          ctx.lineTo(cx + jx - rad * 0.42, cy + jy - rad * 0.18);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillStyle = n > 0.5 ? palette.treeBaseA : palette.treeBaseB;
+          ctx.beginPath();
+          ctx.arc(cx + jx, cy + jy, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = palette.treeHi;
+          ctx.beginPath();
+          ctx.arc(cx + jx - rad * 0.24, cy + jy - rad * 0.24, rad * 0.54, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = palette.treeStroke;
+          ctx.lineWidth = Math.max(0.95, tilePx * 0.07);
+          ctx.beginPath();
+          ctx.arc(cx + jx, cy + jy, rad, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
     }
   }
 
-  // Crisp ink border around the tile grid
-  ctx.strokeStyle = 'rgba(64, 39, 17, 0.82)';
-  ctx.lineWidth = 2;
+  // 4. Illustrated Valenhold Architectural Buildings (11 bespoke roofs, chimneys, spires, battlements!)
+  if (isValenhold) {
+    for (const b of VALENHOLD_BUILDINGS) {
+      drawIllustratedValenholdBuilding(ctx, b, offsetX, offsetY, tilePx);
+    }
+  }
+
+  // 5. Village & Quarry World Props (fences, boulders, stumps, braziers, crystals, archery targets, minecarts)
+  const props = getZoneWorldProps(map.id);
+  if (props && props.length > 0) {
+    ctx.save();
+    for (const p of props) {
+      const px = offsetX + (p.x + 0.5) * tilePx;
+      const py = offsetY + (p.y + 0.5) * tilePx;
+      switch (p.kind) {
+        case 'fence_h':
+          ctx.strokeStyle = '#6b4222';
+          ctx.lineWidth = Math.max(1.8, tilePx * 0.12);
+          ctx.beginPath();
+          ctx.moveTo(offsetX + p.x * tilePx, py + tilePx * 0.2);
+          ctx.lineTo(offsetX + (p.x + 1) * tilePx, py + tilePx * 0.2);
+          ctx.stroke();
+          break;
+        case 'rock':
+          ctx.fillStyle = '#8b8378';
+          ctx.strokeStyle = '#474038';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(px, py, tilePx * 0.3, tilePx * 0.22, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case 'stump':
+          ctx.fillStyle = '#8c6239';
+          ctx.strokeStyle = '#472c14';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(px, py, tilePx * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case 'brazier':
+          ctx.fillStyle = '#3b281a';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2.4, tilePx * 0.15), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fb923c';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(1.4, tilePx * 0.085), 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case 'arcane_crystal':
+          ctx.fillStyle = '#38bdf8';
+          ctx.strokeStyle = '#1e3a8a';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px, py - tilePx * 0.24);
+          ctx.lineTo(px + tilePx * 0.16, py);
+          ctx.lineTo(px, py + tilePx * 0.24);
+          ctx.lineTo(px - tilePx * 0.16, py);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case 'archery_target':
+          ctx.fillStyle = '#fef3c7';
+          ctx.strokeStyle = '#b91c1c';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(3, tilePx * 0.19), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(1.3, tilePx * 0.08), 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case 'supply_crates':
+          ctx.fillStyle = '#a4713b';
+          ctx.strokeStyle = '#4a2b10';
+          ctx.lineWidth = 1;
+          ctx.fillRect(px - tilePx * 0.2, py - tilePx * 0.16, tilePx * 0.4, tilePx * 0.32);
+          ctx.strokeRect(px - tilePx * 0.2, py - tilePx * 0.16, tilePx * 0.4, tilePx * 0.32);
+          break;
+        case 'mine_rail_h':
+          ctx.strokeStyle = '#524944';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(offsetX + p.x * tilePx, py - 2);
+          ctx.lineTo(offsetX + (p.x + 1) * tilePx, py - 2);
+          ctx.moveTo(offsetX + p.x * tilePx, py + 2);
+          ctx.lineTo(offsetX + (p.x + 1) * tilePx, py + 2);
+          ctx.stroke();
+          break;
+        case 'ore_minecart':
+          ctx.fillStyle = '#57534e';
+          ctx.strokeStyle = '#1c1917';
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(px - tilePx * 0.26, py - tilePx * 0.18, tilePx * 0.52, tilePx * 0.36);
+          ctx.strokeRect(px - tilePx * 0.26, py - tilePx * 0.18, tilePx * 0.52, tilePx * 0.36);
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(px - tilePx * 0.16, py - tilePx * 0.1, tilePx * 0.32, tilePx * 0.16);
+          break;
+        case 'flowers_gold':
+        case 'flowers_red':
+        case 'flowers_blue':
+          ctx.fillStyle =
+            p.kind === 'flowers_gold'
+              ? 'rgba(234, 179, 8, 0.72)'
+              : p.kind === 'flowers_red'
+                ? 'rgba(225, 29, 72, 0.65)'
+                : 'rgba(59, 130, 246, 0.65)';
+          ctx.beginPath();
+          ctx.arc(px - 2, py, 1.8, 0, Math.PI * 2);
+          ctx.arc(px + 2.5, py - 1.5, 1.6, 0, Math.PI * 2);
+          ctx.arc(px + 0.5, py + 2.2, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+      }
+    }
+    ctx.restore();
+  }
+
+  // 6. Shrines & Obelisks baked into terrain layer
+  for (const ob of map.obelisks ?? []) {
+    const cx = offsetX + (ob.x + 0.5) * tilePx;
+    const cy = offsetY + (ob.y + 0.5) * tilePx;
+    ctx.save();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(8, tilePx * 0.62), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - tilePx * 0.42);
+    ctx.lineTo(cx + tilePx * 0.26, cy);
+    ctx.lineTo(cx, cy + tilePx * 0.42);
+    ctx.lineTo(cx - tilePx * 0.26, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  for (const sh of map.shrines ?? []) {
+    const cx = offsetX + (sh.x + 0.5) * tilePx;
+    const cy = offsetY + (sh.y + 0.5) * tilePx;
+    ctx.save();
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.2)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(8, tilePx * 0.62), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(4.5, tilePx * 0.32), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 7. Crisp ink border around the tile grid + antique corner compass rose & scale bar
+  ctx.strokeStyle = 'rgba(64, 39, 17, 0.85)';
+  ctx.lineWidth = 2.4;
   ctx.strokeRect(offsetX, offsetY, gridPxW, gridPxH);
 
-  // Corner antique compass rose in the parchment margin
-  drawCompassRose(ctx, 44, H - 46, 20);
+  drawCompassRose(ctx, 56, H - 56, 24);
+
+  const scaleTiles = 10;
+  const barW = Math.min(180, Math.max(64, tilePx * scaleTiles));
+  const barX = W - 40 - barW;
+  const barY = H - 34;
+  ctx.save();
+  ctx.fillStyle = 'rgba(62, 36, 14, 0.72)';
+  ctx.strokeStyle = 'rgba(62, 36, 14, 0.8)';
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(barX, barY, barW * 0.5, 4);
+  ctx.fillStyle = 'rgba(244, 232, 200, 0.85)';
+  ctx.fillRect(barX + barW * 0.5, barY, barW * 0.5, 4);
+  ctx.strokeRect(barX, barY, barW, 4);
+  ctx.fillStyle = 'rgba(62, 36, 14, 0.78)';
+  ctx.font = 'bold 11px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(`${scaleTiles} Paces`, barX + barW * 0.5, barY - 3);
+  ctx.restore();
 
   zoneBaseCanvasCache.set(cacheKey, off);
   return off;
@@ -540,17 +1377,194 @@ export function prewarmParchmentZoneCanvas(map: ZoneMapData): void {
   getOrBuildParchmentZoneBaseCanvas(map, layout);
 }
 
+export interface MonsterTerritoryCluster {
+  templateId: string;
+  name: string;
+  level: number;
+  cx: number;
+  cy: number;
+  radiusTiles: number;
+  count: number;
+}
+
+/**
+ * Groups raw monster spawn tiles into clean spatial hunting-ground clusters (within ~14 tiles)
+ * so the fullscreen Layer 3 Zone Map clearly shows where each monster pack roams.
+ */
+export function clusterMonsterSpawns(spawns: readonly MonsterSpawnPoint[]): MonsterTerritoryCluster[] {
+  const groups: Array<{ templateId: string; xs: number[]; ys: number[] }> = [];
+  const MERGE_DIST = 14;
+
+  for (const sp of spawns) {
+    let matched = false;
+    for (const g of groups) {
+      if (g.templateId !== sp.templateId) continue;
+      const avgX = g.xs.reduce((a, b) => a + b, 0) / g.xs.length;
+      const avgY = g.ys.reduce((a, b) => a + b, 0) / g.ys.length;
+      if (Math.hypot(sp.x - avgX, sp.y - avgY) <= MERGE_DIST) {
+        g.xs.push(sp.x);
+        g.ys.push(sp.y);
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      groups.push({ templateId: sp.templateId, xs: [sp.x], ys: [sp.y] });
+    }
+  }
+
+  return groups.map((g) => {
+    const cx = g.xs.reduce((a, b) => a + b, 0) / g.xs.length;
+    const cy = g.ys.reduce((a, b) => a + b, 0) / g.ys.length;
+    let maxD = 2.4;
+    for (let i = 0; i < g.xs.length; i++) {
+      maxD = Math.max(maxD, Math.hypot(g.xs[i]! - cx, g.ys[i]! - cy) + 1.8);
+    }
+    const tpl = MONSTER_TEMPLATES[g.templateId];
+    return {
+      templateId: g.templateId,
+      name: tpl?.name ?? g.templateId.replace(/_/g, ' '),
+      level: tpl?.level ?? 1,
+      cx,
+      cy,
+      radiusTiles: Math.min(7.5, maxD),
+      count: g.xs.length
+    };
+  });
+}
+
+function drawResourceNodeEmblem(
+  ctx: CanvasRenderingContext2D,
+  node: ResourceNodeState,
+  cx: number,
+  cy: number,
+  tilePx: number
+): void {
+  const r = Math.max(5.5, Math.min(9.5, tilePx * 0.42));
+  let bg = '#4d7c0f';
+  const rim = '#fef3c7';
+  switch (node.kind) {
+    case 'fishing_spot':
+      bg = '#0284c7';
+      break;
+    case 'campfire':
+      bg = '#ea580c';
+      break;
+    case 'anvil':
+      bg = '#57534e';
+      break;
+    case 'ore_vein':
+      bg = '#b45309';
+      break;
+    case 'herb_patch':
+      bg = '#15803d';
+      break;
+    case 'rune_altar':
+    case 'rune_essence_rock':
+      bg = '#6d28d9';
+      break;
+    case 'cauldron':
+      bg = '#0f766e';
+      break;
+    case 'tree':
+      bg = '#3f6212';
+      break;
+  }
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(28, 16, 6, 0.34)';
+  ctx.beginPath();
+  ctx.arc(cx + 1, cy + 1.5, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = rim;
+  ctx.stroke();
+
+  ctx.fillStyle = '#fef9c3';
+  ctx.strokeStyle = '#fef9c3';
+  ctx.lineWidth = 1.25;
+  const s = r * 0.56;
+  if (node.kind === 'fishing_spot') {
+    ctx.beginPath();
+    ctx.ellipse(cx - s * 0.12, cy, s * 0.72, s * 0.44, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx + s * 0.45, cy);
+    ctx.lineTo(cx + s * 0.98, cy - s * 0.48);
+    ctx.lineTo(cx + s * 0.98, cy + s * 0.48);
+    ctx.closePath();
+    ctx.fill();
+  } else if (node.kind === 'ore_vein') {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.92);
+    ctx.lineTo(cx + s * 0.78, cy - s * 0.12);
+    ctx.lineTo(cx + s * 0.45, cy + s * 0.82);
+    ctx.lineTo(cx - s * 0.45, cy + s * 0.82);
+    ctx.lineTo(cx - s * 0.78, cy - s * 0.12);
+    ctx.closePath();
+    ctx.fill();
+  } else if (node.kind === 'campfire') {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.96);
+    ctx.quadraticCurveTo(cx + s * 0.82, cy + s * 0.05, cx, cy + s * 0.88);
+    ctx.quadraticCurveTo(cx - s * 0.82, cy + s * 0.05, cx, cy - s * 0.96);
+    ctx.fill();
+  } else if (node.kind === 'anvil') {
+    ctx.fillRect(cx - s * 0.85, cy - s * 0.45, s * 1.7, s * 0.42);
+    ctx.fillRect(cx - s * 0.35, cy - s * 0.05, s * 0.7, s * 0.55);
+    ctx.fillRect(cx - s * 0.65, cy + s * 0.44, s * 1.3, s * 0.32);
+  } else if (node.kind === 'herb_patch') {
+    ctx.beginPath();
+    ctx.arc(cx, cy - s * 0.36, s * 0.38, 0, Math.PI * 2);
+    ctx.arc(cx - s * 0.42, cy + s * 0.24, s * 0.36, 0, Math.PI * 2);
+    ctx.arc(cx + s * 0.42, cy + s * 0.24, s * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (node.kind === 'rune_altar' || node.kind === 'rune_essence_rock') {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.95);
+    ctx.lineTo(cx + s * 0.75, cy);
+    ctx.lineTo(cx, cy + s * 0.95);
+    ctx.lineTo(cx - s * 0.75, cy);
+    ctx.closePath();
+    ctx.fill();
+  } else if (node.kind === 'cauldron') {
+    ctx.beginPath();
+    ctx.arc(cx, cy + s * 0.16, s * 0.68, 0, Math.PI);
+    ctx.fill();
+    ctx.fillRect(cx - s * 0.72, cy - s * 0.18, s * 1.44, s * 0.36);
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.22, cy - s * 0.52, s * 0.22, 0, Math.PI * 2);
+    ctx.arc(cx + s * 0.28, cy - s * 0.64, s * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.92);
+    ctx.lineTo(cx + s * 0.75, cy + s * 0.38);
+    ctx.lineTo(cx - s * 0.75, cy + s * 0.38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(cx - s * 0.2, cy + s * 0.36, s * 0.4, s * 0.48);
+  }
+  ctx.restore();
+}
+
 export interface ParchmentZoneOverlayOpts {
   subAreas: ZoneSubAreaDef[];
+  spawns?: readonly MonsterSpawnPoint[];
   highlightSubArea?: { x: number; y: number; name: string } | null;
   npcQuestKinds?: Record<string, 'main' | 'turnin' | 'available' | 'hunt' | null>;
 }
 
 /**
- * Draws the Layer 3 hand-inked antique parchment zone map (base tile blueprint + subtle skilling
- * & NPC landmarks + named sub-area serif captions) onto `canvas`.
- * Interactive pins (Portals, YOU, Party allies, Located Friend) are overlaid as crisp DOM elements
- * using `zoneTileToCanvasPct(layout, tx, ty)`.
+ * Draws the high-resolution Layer 3 hand-inked antique parchment zone map (biome terrain,
+ * architectural Valenhold buildings, world props, illustrated skilling emblems, monster hunting
+ * ground zones, NPC medallions, and antique serif district captions) onto `canvas`.
+ * Interactive pins (Portals, Building Doorways, NPCs, YOU, Party, Friends) align 1:1 in `#wm-pin-layer`.
  */
 export function drawParchmentZoneMapCanvas(
   canvas: HTMLCanvasElement,
@@ -571,96 +1585,138 @@ export function drawParchmentZoneMapCanvas(
 
   const { offsetX, offsetY, tilePx } = layout;
 
-  // 1. Subtle skilling node dots
+  // Identify enterable building doorways so canvas sub-area captions never duplicate screen-space building plates
+  const doorPortals = map.portals.filter((p) => p.style === 'door');
+  const isDenseTown = opts.subAreas.length >= 8;
+  const visibleSubAreas = opts.subAreas.filter(
+    (sa) => !doorPortals.some((d) => Math.hypot(d.x - sa.x, d.y - 0.55 - sa.y) < 3.0)
+  );
+  const subAreaScreens = visibleSubAreas.map((sa) => ({
+    sa,
+    sx: offsetX + (sa.x + 0.5) * tilePx,
+    sy: offsetY + (sa.y + 0.5) * tilePx,
+    hasTag: Boolean(sa.tag && !isDenseTown)
+  }));
+
+  // 1. Shaded Monster Hunting Grounds (combat zones & training dummy areas)
+  if (opts.spawns && opts.spawns.length > 0) {
+    const clusters = clusterMonsterSpawns(opts.spawns);
+    const placedLabels: Array<{ x: number; y: number }> = [];
+    for (const c of clusters) {
+      const mx = offsetX + (c.cx + 0.5) * tilePx;
+      const my = offsetY + (c.cy + 0.5) * tilePx;
+      const rx = Math.max(24, c.radiusTiles * tilePx * 0.72);
+      const ry = Math.max(18, c.radiusTiles * tilePx * 0.55);
+      const isTrainingDummy = Boolean(map.isSafeZone);
+
+      ctx.save();
+      ctx.fillStyle = isTrainingDummy ? 'rgba(120, 74, 24, 0.08)' : 'rgba(153, 27, 27, 0.08)';
+      ctx.strokeStyle = isTrainingDummy ? 'rgba(120, 74, 24, 0.34)' : 'rgba(153, 27, 27, 0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.ellipse(mx, my, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Position hunting-ground label cleanly below any nearby sub-area title so captions never overlap
+      let labelY = my;
+      for (const s of subAreaScreens) {
+        if (Math.abs(mx - s.sx) < 125 && Math.abs(labelY - s.sy) < (s.hasTag ? 42 : 28)) {
+          labelY = s.sy + (s.hasTag ? 34 : 22);
+        }
+      }
+      for (const prev of placedLabels) {
+        if (Math.abs(mx - prev.x) < 120 && Math.abs(labelY - prev.y) < 18) {
+          labelY = prev.y + 18;
+        }
+      }
+      labelY = Math.max(offsetY + 14, Math.min(offsetY + layout.gridPxH - 14, labelY));
+      placedLabels.push({ x: mx, y: labelY });
+
+      const label = `${c.name} · Lv.${c.level}`;
+      ctx.font = '700 12px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.6;
+      ctx.strokeStyle = 'rgba(246, 236, 210, 0.94)';
+      ctx.strokeText(`⚔ ${label}`, mx, labelY);
+      ctx.fillStyle = isTrainingDummy ? '#78350f' : '#7f1d1d';
+      ctx.fillText(`⚔ ${label}`, mx, labelY);
+      ctx.restore();
+    }
+  }
+
+  // 2. Illustrated Skilling & Crafting Node Emblems
   for (const node of map.resourceNodes ?? []) {
     const cx = offsetX + (node.x + 0.5) * tilePx;
     const cy = offsetY + (node.y + 0.5) * tilePx;
-    const r = Math.max(3.4, Math.min(6, tilePx * 0.34));
-
-    let fill = '#65a30d';
-    if (node.kind === 'fishing_spot') fill = '#0284c7';
-    else if (node.kind === 'campfire') fill = '#ea580c';
-    else if (node.kind === 'anvil') fill = '#b45309';
-    else if (node.kind === 'ore_vein') fill = '#d97706';
-    else if (node.kind === 'herb_patch') fill = '#16a34a';
-    else if (node.kind === 'rune_altar' || node.kind === 'rune_essence_rock') fill = '#7c3aed';
-    else if (node.kind === 'cauldron') fill = '#0d9488';
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = '#f8ecd0';
-    ctx.stroke();
-    ctx.restore();
+    drawResourceNodeEmblem(ctx, node, cx, cy, tilePx);
   }
 
-  // 2. NPC brass dots + quest indicator badges
+  // 3. NPC brass medallions (interactive pins & quest markers also overlay on #wm-pin-layer)
   for (const npc of map.npcs ?? []) {
     const cx = offsetX + (npc.x + 0.5) * tilePx;
     const cy = offsetY + (npc.y + 0.5) * tilePx;
-    const r = Math.max(4, Math.min(6.4, tilePx * 0.36));
+    const r = Math.max(5.5, Math.min(8.5, tilePx * 0.36));
     const qKind = opts.npcQuestKinds?.[npc.id] ?? null;
 
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = qKind === 'main' ? '#eab308' : qKind === 'turnin' ? '#16a34a' : '#854d0e';
+    ctx.fillStyle = qKind === 'main' ? '#eab308' : qKind === 'turnin' ? '#16a34a' : '#92400e';
     ctx.fill();
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.strokeStyle = '#fef3c7';
     ctx.stroke();
-
-    if (qKind) {
-      const sym = qKind === 'main' ? '★' : qKind === 'turnin' ? '?' : '!';
-      ctx.font = 'bold 13px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#241406';
-      ctx.strokeText(sym, cx, cy - r - 1);
-      ctx.fillStyle = qKind === 'turnin' ? '#86efac' : '#fde047';
-      ctx.fillText(sym, cx, cy - r - 1);
-    }
     ctx.restore();
   }
 
-  // 3. Optional search-highlighted sub-area beacon ring
+  // 4. Optional search-highlighted sub-area beacon ring
   if (opts.highlightSubArea) {
     const hx = offsetX + (opts.highlightSubArea.x + 0.5) * tilePx;
     const hy = offsetY + (opts.highlightSubArea.y + 0.5) * tilePx;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(hx, hy, Math.max(24, tilePx * 2.2), 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+    ctx.arc(hx, hy, Math.max(30, tilePx * 2.3), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.18)';
     ctx.fill();
-    ctx.setLineDash([6, 4]);
-    ctx.lineWidth = 2.4;
+    ctx.setLineDash([7, 4]);
+    ctx.lineWidth = 2.6;
     ctx.strokeStyle = '#b45309';
     ctx.stroke();
     ctx.restore();
   }
 
-  // 4. Antique serif Sub-Area captions printed gently across the parchment
+  // 5. Antique serif Sub-Area / District captions with subtle parchment halo (open-air districts only)
   ctx.save();
-  const isDenseTown = opts.subAreas.length >= 8;
-  ctx.font = isDenseTown ? 'italic 700 14px Georgia, "Times New Roman", serif' : 'italic 700 17px Georgia, "Times New Roman", serif';
+  ctx.font = isDenseTown
+    ? 'italic 700 15px Georgia, "Times New Roman", serif'
+    : 'italic 700 19px Georgia, "Times New Roman", serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const sa of opts.subAreas) {
-    const sx = offsetX + (sa.x + 0.5) * tilePx;
-    const sy = offsetY + (sa.y + 0.5) * tilePx;
+  for (const { sa, sx, sy, hasTag } of subAreaScreens) {
     const isHl = Boolean(
       opts.highlightSubArea &&
         opts.highlightSubArea.name.toLowerCase() === sa.name.toLowerCase()
     );
-    ctx.lineWidth = isHl ? 5 : 4;
-    ctx.strokeStyle = isHl ? 'rgba(254, 240, 138, 0.96)' : 'rgba(244, 232, 202, 0.88)';
+    ctx.lineWidth = isHl ? 6 : 4.5;
+    ctx.strokeStyle = isHl ? 'rgba(254, 240, 138, 0.96)' : 'rgba(246, 236, 210, 0.9)';
     ctx.strokeText(sa.name, sx, sy);
-    ctx.fillStyle = isHl ? '#7c2d12' : 'rgba(54, 30, 12, 0.88)';
+    ctx.fillStyle = isHl ? '#7c2d12' : 'rgba(46, 24, 9, 0.9)';
     ctx.fillText(sa.name, sx, sy);
+
+    if (hasTag && sa.tag) {
+      ctx.save();
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(246, 236, 210, 0.9)';
+      ctx.strokeText(sa.tag, sx, sy + 16);
+      ctx.fillStyle = 'rgba(92, 54, 22, 0.86)';
+      ctx.fillText(sa.tag, sx, sy + 16);
+      ctx.restore();
+    }
   }
   ctx.restore();
 

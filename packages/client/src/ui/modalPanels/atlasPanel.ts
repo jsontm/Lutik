@@ -149,6 +149,7 @@ import {
   getRegionForZoneId,
   getSubAreasForZone,
   getZoneSubAreaName,
+  INTERIOR_BLUEPRINTS,
   OVERWORLD_BLUEPRINTS,
   WORLD_MAP_CONTINENT_NAME,
   WORLD_MAP_EDGES,
@@ -218,6 +219,8 @@ import {
 } from '../abilityVisuals';
 import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from '../pixelIcons';
 import {
+  ZONE_CANVAS_H,
+  ZONE_CANVAS_W,
   computeParchmentZoneLayout,
   drawParchmentZoneMapCanvas,
   getWorldMapPinGlyphSvg,
@@ -234,17 +237,22 @@ import {
   MAX_ZONE_SCALE,
   MIN_ELASTIC_SCALE,
   MIN_REST_SCALE,
+  applyIncrementalPanStep,
   clampMapCamera,
   computeCameraTransform,
   computeCrossfadeFrame,
   computeFittedCanvasSize,
+  createTouchGestureState,
   mapNormToStagePoint,
   pickRegionForContinentPoint,
   pickZoneForRegionPoint,
+  reconcileTouchGestureState,
   resolveSemanticZoomTransition,
   stagePointToMapNorm,
   zoomCameraAtAnchor,
-  type AtlasLayerId
+  type AtlasLayerId,
+  type TouchGestureState,
+  type TouchPointSnapshot
 } from '../worldMapZoom';
 
 
@@ -1854,6 +1862,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
 
   let positionedPins: ScreenSpacePin[] = [];
   let cachedZoomedClass: boolean | null = null;
+  let cachedDetailZoomClass: boolean | null = null;
   let cachedZoomInDisabled: boolean | null = null;
   let cachedZoomOutDisabled: boolean | null = null;
 
@@ -1873,21 +1882,20 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   let lastSurfaceSig = '';
   let lastPinHtml = '';
   let lastRenderedZoneLayout: ReturnType<typeof computeParchmentZoneLayout> | null = null;
-  let dragPanMoved = false;
+  let suppressClickUntil = 0;
 
-  // Persistent multi-touch & drag gesture state (survives Continent <-> Territory <-> Zone swaps!)
-  const activePointers = new Map<number, { x: number; y: number }>();
-  let draggingPointerId: number | null = null;
-  let pointerCaptured = false;
-  let startX = 0;
-  let startY = 0;
-  let startFx = 0.5;
-  let startFy = 0.5;
-  let lastX = 0;
-  let lastY = 0;
-  let lastMoveTime = 0;
-  let velX = 0;
-  let velY = 0;
+  // Authoritative TouchList gesture state (zero ghost touches across finger lifts or DOM swaps!)
+  let touchGesture: TouchGestureState = createTouchGestureState();
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchLastX = 0;
+  let touchLastY = 0;
+  let touchLastMoveTime = 0;
+  let touchVelX = 0;
+  let touchVelY = 0;
+  let touchDragMoved = false;
+  let touchWasMulti = false;
+  let touchPinchHandoffAt = 0;
   let pinchStartDist = 0;
   let pinchStartScale = 1;
   let pinchMapX = 0.5;
@@ -1896,7 +1904,21 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   let lastTouchTapX = 0;
   let lastTouchTapY = 0;
 
+  // Isolated Mouse / Pen single-pointer drag state (never touches pinch logic!)
+  let mouseDragPointerId: number | null = null;
+  let mouseStartX = 0;
+  let mouseStartY = 0;
+  let mouseLastX = 0;
+  let mouseLastY = 0;
+  let mouseLastMoveTime = 0;
+  let mouseVelX = 0;
+  let mouseVelY = 0;
+  let mouseDragMoved = false;
+
   const LAYER_SWAP_COOLDOWN_MS = 340;
+
+  const isGestureActive = (): boolean => touchGesture.mode !== 'idle' || mouseDragPointerId !== null;
+  const shouldSuppressClick = (): boolean => performance.now() < suppressClickUntil;
 
   const setInteracting = (active: boolean) => {
     modalUiState.worldMapInteracting = active;
@@ -1960,6 +1982,11 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       mapCanvas.classList.toggle('is-zoomed', zoomedNow);
       pinLayer.classList.toggle('is-zoomed', zoomedNow);
     }
+    const detailZoomNow = scale >= 1.28;
+    if (cachedDetailZoomClass !== detailZoomNow) {
+      cachedDetailZoomClass = detailZoomNow;
+      pinLayer.classList.toggle('is-detail-zoom', detailZoomNow);
+    }
     syncZoomButtonStates(scale);
   };
 
@@ -1980,7 +2007,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     if (!keepCrossfade && activeCrossfade) {
       finishCrossfade();
     }
-    if (activePointers.size === 0 && !activeCrossfade) {
+    if (!isGestureActive() && !activeCrossfade) {
       setInteracting(false);
     }
   };
@@ -2008,7 +2035,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       dirtyElastic = false;
       if (rawT >= 1) {
         activeAnim = null;
-        if (activePointers.size === 0 && !glideActive && !activeCrossfade) {
+        if (!isGestureActive() && !glideActive && !activeCrossfade) {
           setInteracting(false);
         }
       } else {
@@ -2025,7 +2052,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       glideVy *= decay;
       if (Math.hypot(glideVx, glideVy) < 0.018) {
         glideActive = false;
-        if (activePointers.size === 0 && !activeCrossfade) {
+        if (!isGestureActive() && !activeCrossfade) {
           setInteracting(false);
         }
       } else {
@@ -2078,7 +2105,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       if (progress >= 1) {
         finishCrossfade();
         renderScale = camScale;
-        if (activePointers.size === 0 && !glideActive && !activeAnim) {
+        if (!isGestureActive() && !glideActive && !activeAnim) {
           setInteracting(false);
         }
       } else {
@@ -2336,8 +2363,8 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     pinchStartDist = Math.max(18, dist);
     pinchStartScale = camScale;
     const norm = stagePointToMapNorm(stageW, stageH, baseW, baseH, camScale, camFx, camFy, midX, midY);
-    pinchMapX = Math.max(0.02, Math.min(0.98, norm.mx));
-    pinchMapY = Math.max(0.02, Math.min(0.98, norm.my));
+    pinchMapX = norm.mx;
+    pinchMapY = norm.my;
   };
 
   const trySemanticTransition = (
@@ -2525,6 +2552,48 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         tooltipEl.querySelector<HTMLButtonElement>('#btn-fast-travel')?.addEventListener('click', () => {
           dismissEquipTooltip('world_map');
           currentCtx.send({ type: 'fast_travel', targetZoneId: zone.id });
+        });
+      }
+    });
+  };
+
+  const formatNpcRoleLabel = (role: string): string =>
+    role
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+  const openZonePoiTooltip = (
+    key: string,
+    title: string,
+    badge: string,
+    bodyHtml: string,
+    borderColor: string,
+    anchorEl: HTMLElement
+  ): void => {
+    if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.activeEquipTooltipKey === key) {
+      dismissEquipTooltip('world_map');
+      return;
+    }
+    const html = `
+      <div class="equip-tooltip-title-row">
+        <strong style="color:${borderColor}; font-size:0.82rem;">${esc(title)}</strong>
+        <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+      </div>
+      <div class="equip-tooltip-badges">
+        <span class="item-rarity-pill" style="color:${borderColor}; border-color:${borderColor}66;">${esc(badge)}</span>
+      </div>
+      <div class="equip-tooltip-stats">${bodyHtml}</div>`;
+    mountAnchoredTooltip({
+      owner: 'world_map',
+      key,
+      anchorEl,
+      html,
+      borderColor,
+      preferredSide: 'right',
+      ariaLabel: title,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          dismissEquipTooltip('world_map');
         });
       }
     });
@@ -2912,7 +2981,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
 
       pinLayerHtml = `${borderExitsHtml}${zoneNodesHtml}`;
     } else {
-      // ── Layer 3: Live Hand-Inked Parchment Zone Map ──
+      // ── Layer 3: High-Detail Hand-Inked Parchment Zone Map ──
       zoneBlueprintToDraw = OVERWORLD_BLUEPRINTS[activeZoneId] ?? OVERWORLD_BLUEPRINTS.valenhold;
       const zMap = zoneBlueprintToDraw.map;
       layerAriaLabel = `${zMap.name} Live Zone Map`;
@@ -2943,10 +3012,10 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         ? `${zoneHighlightSub.name}:${zoneHighlightSub.x}:${zoneHighlightSub.y}`
         : '';
       surfaceSig = `zone:${zMap.id}:${highlightKey}:${npcQuestParts.join(',')}`;
-      surfaceInnerHtml = `<canvas class="worldmap-zone-canvas" id="wm-zone-canvas" width="1312" height="720"></canvas>`;
+      surfaceInnerHtml = `<canvas class="worldmap-zone-canvas" id="wm-zone-canvas" width="${ZONE_CANVAS_W}" height="${ZONE_CANVAS_H}"></canvas>`;
 
       const portalPinsHtml = zMap.portals
-        .filter((p) => Boolean(OVERWORLD_BLUEPRINTS[p.targetZoneId]))
+        .filter((p) => p.style !== 'door' && Boolean(OVERWORLD_BLUEPRINTS[p.targetZoneId]))
         .map((p) => {
           const pos = zoneTileToCanvasPct(zoneCanvasLayout, p.x, p.y);
           const targetZone = WORLD_MAP_ZONE_MAP[p.targetZoneId];
@@ -2965,6 +3034,93 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
             >
               <span class="wm-border-exit-arrow">${arrow}</span>
               <span>${esc(shortTarget)}</span>
+            </button>`;
+        })
+        .join('');
+
+      // Tappable enterable building doorways (e.g. Valenhold's 11 civic & class halls + indoor quest badges)
+      const buildingPinsHtml = zMap.portals
+        .filter((p) => p.style === 'door')
+        .map((p) => {
+          const pos = zoneTileToCanvasPct(zoneCanvasLayout, p.x, p.y - 0.55);
+          const interiorNpcs = INTERIOR_BLUEPRINTS[p.targetZoneId]?.map.npcs ?? [];
+          const prioOrder = ['main', 'turnin', 'hunt', 'available'] as const;
+          let bestKind: (typeof prioOrder)[number] | null = null;
+          for (const inNpc of interiorNpcs) {
+            const mk = getNpcQuestMarkerDetail(player, inNpc.id);
+            if (!mk) continue;
+            const k: (typeof prioOrder)[number] =
+              mk.storyLine === 'main'
+                ? 'main'
+                : mk.kind === 'turnin'
+                  ? 'turnin'
+                  : mk.storyLine === 'hunt'
+                    ? 'hunt'
+                    : 'available';
+            if (!bestKind || prioOrder.indexOf(k) < prioOrder.indexOf(bestKind)) {
+              bestKind = k;
+            }
+          }
+          const qBadge =
+            bestKind === 'main'
+              ? '<span class="wm-badge wm-badge-main">★</span>'
+              : bestKind === 'turnin'
+                ? '<span class="wm-badge wm-badge-turnin">?</span>'
+                : bestKind === 'hunt'
+                  ? '<span class="wm-badge wm-badge-hunt">!</span>'
+                  : bestKind === 'available'
+                    ? '<span class="wm-badge wm-badge-quest">!</span>'
+                    : '';
+          const shortTitle = p.label
+            .replace(/^Valenhold\s+/i, '')
+            .replace(/\s*&.*$/, '');
+          return `
+            <button
+              type="button"
+              class="wm-zone-poi-pin is-building${bestKind ? ' has-quest' : ''}"
+              data-zone-building-id="${esc(p.targetZoneId)}"
+              data-zone-building-label="${esc(p.label)}"
+              data-pin-x="${pos.leftPct.toFixed(3)}"
+              data-pin-y="${pos.topPct.toFixed(3)}"
+              data-pin-anchor="-50%"
+              title="${esc(p.label)} (Tap to inspect interior)"
+            >
+              ${qBadge ? `<span class="wm-zone-poi-qbadge">${qBadge}</span>` : ''}
+              <span class="wm-zone-poi-dot is-building-dot" aria-hidden="true"></span>
+              <span class="wm-zone-poi-tag">${esc(shortTitle)}</span>
+            </button>`;
+        })
+        .join('');
+
+      // Tappable outdoor NPCs with crisp live quest markers & detail-zoom name tags
+      const npcPinsHtml = (zMap.npcs ?? [])
+        .map((npc) => {
+          const pos = zoneTileToCanvasPct(zoneCanvasLayout, npc.x, npc.y);
+          const qKind = zoneNpcQuestKinds[npc.id] ?? null;
+          const qBadge =
+            qKind === 'main'
+              ? '<span class="wm-badge wm-badge-main">★</span>'
+              : qKind === 'turnin'
+                ? '<span class="wm-badge wm-badge-turnin">?</span>'
+                : qKind === 'hunt'
+                  ? '<span class="wm-badge wm-badge-hunt">!</span>'
+                  : qKind === 'available'
+                    ? '<span class="wm-badge wm-badge-quest">!</span>'
+                    : '';
+          const shortNpcName = npc.name.split('(')[0].split(' the ')[0].trim();
+          return `
+            <button
+              type="button"
+              class="wm-zone-poi-pin is-npc${qKind ? ' has-quest' : ''}"
+              data-zone-npc-id="${esc(npc.id)}"
+              data-pin-x="${pos.leftPct.toFixed(3)}"
+              data-pin-y="${pos.topPct.toFixed(3)}"
+              data-pin-anchor="-50%"
+              title="${esc(npc.name)} (Tap for details)"
+            >
+              ${qBadge ? `<span class="wm-zone-poi-qbadge">${qBadge}</span>` : ''}
+              <span class="wm-zone-poi-dot is-npc-dot" aria-hidden="true"></span>
+              <span class="wm-zone-poi-tag">${esc(shortNpcName)}</span>
             </button>`;
         })
         .join('');
@@ -3063,7 +3219,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
              </button>
            </div>`;
 
-      pinLayerHtml = `${portalPinsHtml}${partyPinsHtml.join('')}${friendPinsHtml.join('')}${youPinHtml}`;
+      pinLayerHtml = `${buildingPinsHtml}${npcPinsHtml}${portalPinsHtml}${partyPinsHtml.join('')}${friendPinsHtml.join('')}${youPinHtml}`;
     }
 
     // ── Minimal Floating Top-Left Context Pill (pure label — NO world/territory switcher buttons) ──
@@ -3165,11 +3321,13 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       activeLayer === 'zone'
         ? `
           <span class="wm-key-item"><span class="wm-dot-swatch is-you"></span>You</span>
-          <span class="wm-key-item"><span class="wm-dot-swatch is-friend"></span>Friend</span>
-          <span class="wm-key-item"><span class="wm-dot-swatch is-party"></span>Party</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-building"></span>Building</span>
           <span class="wm-key-item"><span class="wm-dot-swatch is-npc"></span>NPC</span>
           <span class="wm-key-item"><span class="wm-dot-swatch is-fish"></span>Fish</span>
           <span class="wm-key-item"><span class="wm-dot-swatch is-node"></span>Skill</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-monsters"></span>Foes</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-party"></span>Party</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-friend"></span>Friend</span>
         `
         : `
           <span class="wm-key-item"><span class="wm-badge wm-badge-main">★</span>Story</span>
@@ -3222,6 +3380,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         if (zoneCanvasEl) {
           drawParchmentZoneMapCanvas(zoneCanvasEl, zoneBlueprintToDraw.map, {
             subAreas: getSubAreasForZone(zoneBlueprintToDraw.map.id),
+            spawns: zoneBlueprintToDraw.spawns,
             highlightSubArea: zoneHighlightSub,
             npcQuestKinds: zoneNpcQuestKinds
           });
@@ -3333,10 +3492,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       };
 
       const handleContinentRegionClick = (regId: string) => {
-        if (dragPanMoved) {
-          dragPanMoved = false;
-          return;
-        }
+        if (shouldSuppressClick()) return;
         if (!WORLD_MAP_REGION_MAP[regId]) return;
         if (modalUiState.selectedWorldMapRegionId === regId) {
           enterRegionLayer(regId);
@@ -3401,10 +3557,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
           });
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (dragPanMoved) {
-              dragPanMoved = false;
-              return;
-            }
+            if (shouldSuppressClick()) return;
             modalUiState.worldMapZoneViewId = zoneId;
             if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.activeEquipTooltipKey === `worldmap:${zoneId}`) {
               dismissEquipTooltip('world_map');
@@ -3417,10 +3570,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         pinLayer.querySelectorAll<HTMLButtonElement>('[data-exit-region]').forEach((btn) => {
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (dragPanMoved) {
-              dragPanMoved = false;
-              return;
-            }
+            if (shouldSuppressClick()) return;
             const nextRegId = btn.dataset.exitRegion;
             const reg = nextRegId ? WORLD_MAP_REGION_MAP[nextRegId] : null;
             if (!reg) return;
@@ -3449,20 +3599,71 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       }
     }
 
-    // Layer 3 Portal road signposts & plaque buttons
+    // Layer 3 Portal road signposts, tappable Building Doorways, NPCs & plaque buttons
     if (activeLayer === 'zone') {
       if (pinsChanged) {
         pinLayer.querySelectorAll<HTMLButtonElement>('[data-zone-portal-target]').forEach((btn) => {
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (dragPanMoved) {
-              dragPanMoved = false;
-              return;
-            }
+            if (shouldSuppressClick()) return;
             const targetId = btn.dataset.zonePortalTarget;
             if (targetId && OVERWORLD_BLUEPRINTS[targetId]) {
               navigateAtlas('zone', { zoneId: targetId, subArea: null, swapDir: 'in' });
             }
+          });
+        });
+
+        pinLayer.querySelectorAll<HTMLButtonElement>('[data-zone-building-id]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (shouldSuppressClick()) return;
+            const bId = btn.dataset.zoneBuildingId ?? '';
+            const bLabel = btn.dataset.zoneBuildingLabel ?? 'Building';
+            const interiorBp = INTERIOR_BLUEPRINTS[bId];
+            const interiorNpcs = interiorBp?.map.npcs ?? [];
+            const npcLines =
+              interiorNpcs.length > 0
+                ? interiorNpcs
+                    .map((n) => {
+                      const mk = getNpcQuestMarkerDetail(currentCtx.player, n.id);
+                      const qTag = mk ? (mk.kind === 'turnin' ? ' <strong style="color:#6ee787;">[Turn-In]</strong>' : ' <strong style="color:#fde047;">[Quest]</strong>') : '';
+                      return `<div>${pixelIconHtml(getNpcRoleIconKey(n.role), 'px-icon-xs')} <strong>${esc(n.name)}</strong> <span style="opacity:0.78;">— ${esc(formatNpcRoleLabel(n.role))}</span>${qTag}</div>`;
+                    })
+                    .join('')
+                : `<div>${esc(interiorBp?.map.subtitle ?? 'Step through the front doorway to enter.')}</div>`;
+            openZonePoiTooltip(
+              `zone_building:${bId}`,
+              bLabel,
+              'Enterable Building',
+              npcLines,
+              '#fbbf24',
+              btn
+            );
+          });
+        });
+
+        pinLayer.querySelectorAll<HTMLButtonElement>('[data-zone-npc-id]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (shouldSuppressClick()) return;
+            const npcId = btn.dataset.zoneNpcId ?? '';
+            const snap = resolveContextSnapshot();
+            const curBp = OVERWORLD_BLUEPRINTS[snap.activeZoneId];
+            const npc = curBp?.map.npcs?.find((n) => n.id === npcId);
+            if (!npc) return;
+            const mk = getNpcQuestMarkerDetail(currentCtx.player, npc.id);
+            const qNote = mk
+              ? `<div style="margin-top:4px; color:${mk.kind === 'turnin' ? '#6ee787' : '#fde047'};"><strong>${mk.kind === 'turnin' ? '✓ Quest Turn-In Ready' : '! Quest Available'}</strong></div>`
+              : '';
+            const body = `<div>${pixelIconHtml(getNpcRoleIconKey(npc.role), 'px-icon-xs')} ${esc(npc.dialogue ?? 'Speak with this townsfolk in person.')}</div>${qNote}`;
+            openZonePoiTooltip(
+              `zone_npc:${npc.id}`,
+              npc.name,
+              formatNpcRoleLabel(npc.role),
+              body,
+              '#f59e0b',
+              btn
+            );
           });
         });
       }
@@ -3483,7 +3684,48 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   const stopOverlayPointer = (e: Event) => e.stopPropagation();
   [closeBtn, zoomInBtn, zoomOutBtn].forEach((btn) => {
     btn.addEventListener('pointerdown', stopOverlayPointer);
+    btn.addEventListener('touchstart', stopOverlayPointer, { passive: true });
   });
+
+  // Forward-declared teardown for window/document listeners & detached mid-pinch touch targets
+  let teardownWindowListeners = () => {};
+  let untrackAllTouchTargets = () => {};
+
+  const resetAllGestures = (snapOverscroll = false) => {
+    untrackAllTouchTargets();
+    touchGesture = createTouchGestureState();
+    pinchStartDist = 0;
+    touchDragMoved = false;
+    touchWasMulti = false;
+    touchVelX = 0;
+    touchVelY = 0;
+    touchPinchHandoffAt = 0;
+    mouseDragPointerId = null;
+    mouseDragMoved = false;
+    mouseVelX = 0;
+    mouseVelY = 0;
+    mapCanvas.classList.remove('is-dragging-pan');
+
+    if (snapOverscroll && stageEl.isConnected) {
+      const layer = getActiveLayer();
+      const restClamped = clampMapCamera(stageW, stageH, baseW, baseH, camScale, camFx, camFy, {
+        allowElastic: false,
+        minScale: MIN_REST_SCALE,
+        maxScale: getLayerMaxScale(layer)
+      });
+      const wasOverscrolled =
+        Math.abs(restClamped.scale - camScale) > 0.005 ||
+        Math.abs(restClamped.fx - camFx) > 0.002 ||
+        Math.abs(restClamped.fy - camFy) > 0.002;
+      if (wasOverscrolled) {
+        animateCameraTo(restClamped.scale, restClamped.fx, restClamped.fy, 240);
+        return;
+      }
+    }
+    if (!activeCrossfade && !activeAnim && !glideActive) {
+      setInteracting(false);
+    }
+  };
 
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -3499,6 +3741,8 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       cancelAnimationFrame(pumpRafId);
       pumpRafId = 0;
     }
+    teardownWindowListeners();
+    resetAllGestures(false);
     stopMotion(false);
     dismissEquipTooltip('world_map');
     currentCtx.onClose();
@@ -3538,7 +3782,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     animateCameraTo(nextScale, nextFx, nextFy, 230);
   });
 
-  // ── Persistent iPhone Photos–style Gestures (Coalesced 60/120fps Pinch, Pan + Momentum, Wheel, Double-Tap) ──
+  // ── Persistent iPhone Photos–style Gestures (Authoritative TouchList + Isolated Mouse/Pen + Wheel + Double-Tap) ──
   const isHudOverlayTarget = (target: HTMLElement | null): boolean =>
     Boolean(
       target?.closest(
@@ -3552,34 +3796,72 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   };
   stageEl.addEventListener('gesturestart', preventSafariGesture, { passive: false });
   stageEl.addEventListener('gesturechange', preventSafariGesture, { passive: false });
+  stageEl.addEventListener('gestureend', preventSafariGesture, { passive: false });
 
-  const startSinglePointerDrag = (pointerId: number, clientX: number, clientY: number) => {
-    draggingPointerId = pointerId;
-    startX = clientX;
-    startY = clientY;
-    lastX = clientX;
-    lastY = clientY;
-    lastMoveTime = performance.now();
-    velX = 0;
-    velY = 0;
-    startFx = camFx;
-    startFy = camFy;
-    pointerCaptured = false;
+  const extractTouchSnapshots = (list: TouchList): TouchPointSnapshot[] => {
+    const out: TouchPointSnapshot[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const t = list.item(i);
+      if (t) out.push({ id: t.identifier, x: t.clientX, y: t.clientY });
+    }
+    return out;
   };
 
-  const beginPinchIfTwoPointers = () => {
-    if (activePointers.size !== 2) return;
+  const reanchorTouchPan = (pt: TouchPointSnapshot, alreadyMoved: boolean) => {
+    pinchStartDist = 0;
+    touchStartX = pt.x;
+    touchStartY = pt.y;
+    touchLastX = pt.x;
+    touchLastY = pt.y;
+    touchLastMoveTime = performance.now();
+    touchVelX = 0;
+    touchVelY = 0;
+    touchDragMoved = alreadyMoved;
+  };
+
+  const beginOrReanchorTouchPinch = (p0: TouchPointSnapshot, p1: TouchPointSnapshot) => {
     stopMotion(true);
     measureStage(true);
-    const pts = Array.from(activePointers.values());
-    const midX = (pts[0]!.x + pts[1]!.x) / 2 - stageRectLeft;
-    const midY = (pts[0]!.y + pts[1]!.y) / 2 - stageRectTop;
-    const dist = Math.max(12, Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y));
+    const midX = (p0.x + p1.x) / 2 - stageRectLeft;
+    const midY = (p0.y + p1.y) / 2 - stageRectTop;
+    const dist = Math.max(18, Math.hypot(p1.x - p0.x, p1.y - p0.y));
     reanchorActivePinch(midX, midY, dist);
-    draggingPointerId = null;
-    dragPanMoved = true;
+    touchWasMulti = true;
+    touchDragMoved = true;
+    touchVelX = 0;
+    touchVelY = 0;
     setInteracting(true);
     dismissEquipTooltip('world_map');
+  };
+
+  const settleAfterGestureRelease = (vx: number, vy: number, moved: boolean, wasMulti: boolean) => {
+    const layer = getActiveLayer();
+    const restClamped = clampMapCamera(stageW, stageH, baseW, baseH, camScale, camFx, camFy, {
+      allowElastic: false,
+      minScale: MIN_REST_SCALE,
+      maxScale: getLayerMaxScale(layer)
+    });
+    const wasOverscrolled =
+      Math.abs(restClamped.scale - camScale) > 0.005 ||
+      Math.abs(restClamped.fx - camFx) > 0.002 ||
+      Math.abs(restClamped.fy - camFy) > 0.002;
+    const tf = computeCameraTransform(stageW, stageH, baseW, baseH, camScale, camFx, camFy);
+    const shouldGlide =
+      !wasMulti && !wasOverscrolled && moved && (tf.canPanX || tf.canPanY) && Math.hypot(vx, vy) > 0.12;
+
+    if (wasOverscrolled) {
+      // Spring smoothly back inside bounds (iPhone Photos rubber-band release)
+      animateCameraTo(restClamped.scale, restClamped.fx, restClamped.fy, 260);
+    } else if (shouldGlide) {
+      glideVx = Math.max(-2.2, Math.min(2.2, vx));
+      glideVy = Math.max(-2.2, Math.min(2.2, vy));
+      glidePrevT = performance.now();
+      glideActive = true;
+      setInteracting(true);
+      scheduleCameraPump(false);
+    } else if (!activeCrossfade && !activeAnim) {
+      setInteracting(false);
+    }
   };
 
   const handleDoubleZoomAt = (vx: number, vy: number) => {
@@ -3619,36 +3901,36 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     }
   };
 
-  stageEl.addEventListener('pointerdown', (e) => {
-    const target = e.target as HTMLElement | null;
-    if (isHudOverlayTarget(target)) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+  // 1. OS-Authoritative TouchEvent Pipeline (0 -> idle, 1 -> pan NEVER pinch, 2+ -> pinch)
+  // Also tracks child DOM nodes where touches began so if a live mid-pinch layer swap replaces
+  // mapCanvas/pinLayer innerHTML, detached touch targets still forward touchmove/touchend cleanly!
+  const trackedTouchTargets = new Set<Node>();
 
-    stopMotion(true);
-    measureStage(true);
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (activePointers.size === 2) {
-      beginPinchIfTwoPointers();
+  const handleTouchMove = (e: TouchEvent) => {
+    if (!stageEl.isConnected) {
+      untrackAllTouchTargets();
       return;
     }
+    const target = e.target as HTMLElement | null;
+    if (touchGesture.mode === 'idle' && isHudOverlayTarget(target)) return;
 
-    if (activePointers.size === 1) {
-      dragPanMoved = false;
-      startSinglePointerDrag(e.pointerId, e.clientX, e.clientY);
-    }
-  });
-
-  stageEl.addEventListener('pointermove', (e) => {
-    if (!activePointers.has(e.pointerId)) return;
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const prev = touchGesture;
+    const snaps = extractTouchSnapshots(e.touches);
+    touchGesture = reconcileTouchGestureState(prev, snaps);
+    if (touchGesture.mode === 'idle') return;
 
     // Two-finger pinch-to-zoom + simultaneous midpoint pan + live optical cross-dissolve swaps
-    if (activePointers.size === 2 && pinchStartDist > 0) {
-      const pts = Array.from(activePointers.values());
-      const dist = Math.max(12, Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y));
-      const midX = (pts[0]!.x + pts[1]!.x) / 2 - stageRectLeft;
-      const midY = (pts[0]!.y + pts[1]!.y) / 2 - stageRectTop;
+    if (touchGesture.mode === 'pinch') {
+      e.preventDefault();
+      if (touchGesture.reanchored || pinchStartDist <= 0) {
+        beginOrReanchorTouchPinch(snaps[0]!, snaps[1]!);
+        return;
+      }
+      const p0 = snaps[0]!;
+      const p1 = snaps[1]!;
+      const dist = Math.max(18, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+      const midX = (p0.x + p1.x) / 2 - stageRectLeft;
+      const midY = (p0.y + p1.y) / 2 - stageRectTop;
       const rawScale = pinchStartScale * (dist / pinchStartDist);
 
       if (
@@ -3669,137 +3951,313 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       return;
     }
 
-    // Single-pointer pan (zero layout reads; coalesced to 1 RAF commit per display vsync)
-    if (draggingPointerId !== e.pointerId) return;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    const tf = computeCameraTransform(stageW, stageH, baseW, baseH, camScale, camFx, camFy);
-    const canPan = tf.canPanX || tf.canPanY || e.pointerType === 'touch';
-    if (!canPan) return;
-
-    if (!dragPanMoved && Math.hypot(dx, dy) > 6) {
-      dragPanMoved = true;
-      setInteracting(true);
-      dismissEquipTooltip('world_map');
-      mapCanvas.classList.add('is-dragging-pan');
-      if (!pointerCaptured) {
-        try {
-          stageEl.setPointerCapture(e.pointerId);
-          pointerCaptured = true;
-        } catch {
-          // Ignore synthetic events
-        }
-      }
-    }
-    if (!dragPanMoved) return;
-
-    const now = performance.now();
-    const dt = Math.max(1, now - lastMoveTime);
-    const instVx = (e.clientX - lastX) / dt;
-    const instVy = (e.clientY - lastY) / dt;
-    velX = velX * 0.35 + instVx * 0.65;
-    velY = velY * 0.35 + instVy * 0.65;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    lastMoveTime = now;
-
-    camFx = startFx - dx / Math.max(1, baseW * camScale);
-    camFy = startFy - dy / Math.max(1, baseH * camScale);
-    scheduleCameraPump(true);
-  });
-
-  const handlePointerEnd = (e: PointerEvent) => {
-    const wasTwoFinger = activePointers.size >= 2;
-    activePointers.delete(e.pointerId);
-
-    // Smoothly hand off from 2-finger pinch to 1-finger pan when lifting one finger
-    if (wasTwoFinger && activePointers.size === 1) {
-      pinchStartDist = 0;
-      const [[remId, remPt]] = Array.from(activePointers.entries());
-      startSinglePointerDrag(remId, remPt.x, remPt.y);
-      dragPanMoved = true;
+    // Single-finger pan (guaranteed snaps.length === 1; NEVER alters camScale!)
+    const pt = snaps[0]!;
+    if (touchGesture.reanchored) {
+      touchPinchHandoffAt = prev.mode === 'pinch' ? performance.now() : 0;
+      reanchorTouchPan(pt, prev.mode === 'pinch');
+      e.preventDefault();
       return;
     }
 
-    if (activePointers.size < 2) {
-      pinchStartDist = 0;
+    const now = performance.now();
+    if (touchPinchHandoffAt > 0 && now - touchPinchHandoffAt < 45) {
+      touchLastX = pt.x;
+      touchLastY = pt.y;
+      touchLastMoveTime = now;
+      e.preventDefault();
+      return;
     }
 
-    // Touch double-tap zoom on empty map canvas
-    if (
-      e.type === 'pointerup' &&
-      e.pointerType === 'touch' &&
-      !wasTwoFinger &&
-      !dragPanMoved &&
-      activePointers.size === 0
-    ) {
+    if (!touchDragMoved) {
+      if (Math.hypot(pt.x - touchStartX, pt.y - touchStartY) <= 6) {
+        return;
+      }
+      touchDragMoved = true;
+      setInteracting(true);
+      dismissEquipTooltip('world_map');
+      mapCanvas.classList.add('is-dragging-pan');
+      touchLastX = pt.x;
+      touchLastY = pt.y;
+      touchLastMoveTime = now;
+    }
+
+    e.preventDefault();
+    const stepDx = pt.x - touchLastX;
+    const stepDy = pt.y - touchLastY;
+    const dt = Math.max(1, now - touchLastMoveTime);
+    touchVelX = touchVelX * 0.35 + (stepDx / dt) * 0.65;
+    touchVelY = touchVelY * 0.35 + (stepDy / dt) * 0.65;
+    touchLastX = pt.x;
+    touchLastY = pt.y;
+    touchLastMoveTime = now;
+
+    const stepped = applyIncrementalPanStep(stageW, stageH, baseW, baseH, camScale, camFx, camFy, stepDx, stepDy);
+    camFx = stepped.fx;
+    camFy = stepped.fy;
+    scheduleCameraPump(true);
+  };
+
+  const handleTouchEndOrCancel = (e: TouchEvent) => {
+    if (!stageEl.isConnected) {
+      untrackAllTouchTargets();
+      return;
+    }
+    const prev = touchGesture;
+    if (prev.mode === 'idle' && e.touches.length === 0) {
+      untrackAllTouchTargets();
+      return;
+    }
+
+    const snaps = extractTouchSnapshots(e.touches);
+    touchGesture = reconcileTouchGestureState(prev, snaps);
+
+    // 3+ fingers -> 2 fingers: smoothly re-anchor pinch on the remaining pair
+    if (touchGesture.mode === 'pinch') {
+      if (touchGesture.reanchored) {
+        beginOrReanchorTouchPinch(snaps[0]!, snaps[1]!);
+      }
+      return;
+    }
+
+    // 2 fingers -> 1 finger: cleanly exit pinch mode and hand off to 1-finger pan
+    if (touchGesture.mode === 'pan') {
+      touchPinchHandoffAt = prev.mode === 'pinch' ? performance.now() : 0;
+      reanchorTouchPan(snaps[0]!, true);
+      suppressClickUntil = performance.now() + 340;
+      return;
+    }
+
+    // 0 fingers left: release completely and either spring back, glide, or check double-tap
+    untrackAllTouchTargets();
+    pinchStartDist = 0;
+    touchPinchHandoffAt = 0;
+    mapCanvas.classList.remove('is-dragging-pan');
+    const wasMoved = touchDragMoved;
+    const wasMulti = touchWasMulti || prev.mode === 'pinch';
+    const vx = touchVelX;
+    const vy = touchVelY;
+    touchDragMoved = false;
+    touchWasMulti = false;
+    touchVelX = 0;
+    touchVelY = 0;
+
+    if (wasMoved || wasMulti) {
+      suppressClickUntil = performance.now() + 340;
+    }
+
+    // Touch double-tap zoom on empty parchment
+    if (e.type === 'touchend' && !wasMulti && !wasMoved) {
+      const changed = e.changedTouches.item(0);
       const target = e.target as HTMLElement | null;
       const onInteractivePin = Boolean(
-        target?.closest('.worldmap-node, .wm-border-exit, .wm-zone-portal-pin') || isHudOverlayTarget(target)
+        target?.closest('.worldmap-node, .wm-border-exit, .wm-zone-portal-pin, .wm-zone-poi-pin') ||
+          isHudOverlayTarget(target)
       );
-      if (!onInteractivePin) {
+      if (changed && !onInteractivePin) {
         const now = performance.now();
-        if (now - lastTouchTapTime < 300 && Math.hypot(e.clientX - lastTouchTapX, e.clientY - lastTouchTapY) < 28) {
+        if (
+          now - lastTouchTapTime < 300 &&
+          Math.hypot(changed.clientX - lastTouchTapX, changed.clientY - lastTouchTapY) < 28
+        ) {
           lastTouchTapTime = 0;
-          handleDoubleZoomAt(e.clientX - stageRectLeft, e.clientY - stageRectTop);
+          handleDoubleZoomAt(changed.clientX - stageRectLeft, changed.clientY - stageRectTop);
           return;
         }
         lastTouchTapTime = now;
-        lastTouchTapX = e.clientX;
-        lastTouchTapY = e.clientY;
+        lastTouchTapX = changed.clientX;
+        lastTouchTapY = changed.clientY;
       }
     }
 
-    if (draggingPointerId === e.pointerId || wasTwoFinger) {
-      const layer = getActiveLayer();
-      const restClamped = clampMapCamera(stageW, stageH, baseW, baseH, camScale, camFx, camFy, {
-        allowElastic: false,
-        minScale: MIN_REST_SCALE,
-        maxScale: getLayerMaxScale(layer)
-      });
-      const wasOverscrolled =
-        Math.abs(restClamped.scale - camScale) > 0.005 ||
-        Math.abs(restClamped.fx - camFx) > 0.002 ||
-        Math.abs(restClamped.fy - camFy) > 0.002;
-      const tf = computeCameraTransform(stageW, stageH, baseW, baseH, camScale, camFx, camFy);
-      const shouldGlide =
-        !wasTwoFinger &&
-        !wasOverscrolled &&
-        dragPanMoved &&
-        (tf.canPanX || tf.canPanY) &&
-        Math.hypot(velX, velY) > 0.12;
+    settleAfterGestureRelease(vx, vy, wasMoved, wasMulti);
+  };
 
-      draggingPointerId = null;
-      mapCanvas.classList.remove('is-dragging-pan');
-      if (pointerCaptured) {
-        try {
-          stageEl.releasePointerCapture(e.pointerId);
-        } catch {
-          // Ignore
+  const onDetachedTargetTouchMove = (e: Event) => {
+    const node = e.currentTarget as Node | null;
+    if (!node || node.isConnected) return;
+    handleTouchMove(e as TouchEvent);
+  };
+
+  const onDetachedTargetTouchEnd = (e: Event) => {
+    const node = e.currentTarget as Node | null;
+    if (!node || node.isConnected) return;
+    handleTouchEndOrCancel(e as TouchEvent);
+  };
+
+  const trackTouchTarget = (target: EventTarget | null) => {
+    if (!target || target === stageEl || !(target instanceof Node)) return;
+    if (trackedTouchTargets.has(target)) return;
+    trackedTouchTargets.add(target);
+    target.addEventListener('touchmove', onDetachedTargetTouchMove, { passive: false });
+    target.addEventListener('touchend', onDetachedTargetTouchEnd);
+    target.addEventListener('touchcancel', onDetachedTargetTouchEnd);
+  };
+
+  untrackAllTouchTargets = () => {
+    for (const target of trackedTouchTargets) {
+      target.removeEventListener('touchmove', onDetachedTargetTouchMove);
+      target.removeEventListener('touchend', onDetachedTargetTouchEnd);
+      target.removeEventListener('touchcancel', onDetachedTargetTouchEnd);
+    }
+    trackedTouchTargets.clear();
+  };
+
+  stageEl.addEventListener(
+    'touchstart',
+    (e) => {
+      const target = e.target as HTMLElement | null;
+      if (touchGesture.mode === 'idle' && isHudOverlayTarget(target)) return;
+
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        trackTouchTarget(e.changedTouches.item(i)?.target ?? null);
+      }
+
+      stopMotion(true);
+      measureStage(true);
+      const prev = touchGesture;
+      const snaps = extractTouchSnapshots(e.touches);
+      touchGesture = reconcileTouchGestureState(prev, snaps);
+
+      if (touchGesture.mode === 'pinch') {
+        e.preventDefault();
+        if (touchGesture.reanchored) {
+          beginOrReanchorTouchPinch(snaps[0]!, snaps[1]!);
         }
-        pointerCaptured = false;
+        return;
       }
 
-      if (wasOverscrolled) {
-        // Spring smoothly back inside bounds (iPhone Photos rubber-band release)
-        animateCameraTo(restClamped.scale, restClamped.fx, restClamped.fy, 260);
-      } else if (shouldGlide) {
-        glideVx = Math.max(-2.2, Math.min(2.2, velX));
-        glideVy = Math.max(-2.2, Math.min(2.2, velY));
-        glidePrevT = performance.now();
-        glideActive = true;
-        setInteracting(true);
-        scheduleCameraPump(false);
-      } else if (!activeCrossfade && !activeAnim) {
-        setInteracting(false);
+      if (touchGesture.mode === 'pan') {
+        if (prev.mode === 'idle') {
+          touchWasMulti = false;
+        }
+        touchPinchHandoffAt = 0;
+        reanchorTouchPan(snaps[0]!, false);
       }
-    } else if (activePointers.size === 0 && !activeCrossfade && !activeAnim && !glideActive) {
-      setInteracting(false);
+    },
+    { passive: false }
+  );
+
+  stageEl.addEventListener('touchmove', handleTouchMove, { passive: false });
+  stageEl.addEventListener('touchend', handleTouchEndOrCancel);
+  stageEl.addEventListener('touchcancel', handleTouchEndOrCancel);
+
+  // 2. Isolated Mouse / Pen Drag Pipeline (window-bound move/up so dragging outside stage never sticks)
+  stageEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (isHudOverlayTarget(target)) return;
+
+    stopMotion(true);
+    measureStage(true);
+    mouseDragPointerId = e.pointerId;
+    mouseStartX = e.clientX;
+    mouseStartY = e.clientY;
+    mouseLastX = e.clientX;
+    mouseLastY = e.clientY;
+    mouseLastMoveTime = performance.now();
+    mouseVelX = 0;
+    mouseVelY = 0;
+    mouseDragMoved = false;
+  });
+
+  const onWindowPointerEnd = (e: PointerEvent) => {
+    if (!stageEl.isConnected) {
+      teardownWindowListeners();
+      return;
+    }
+    if (e.pointerType === 'touch' || mouseDragPointerId !== e.pointerId) return;
+
+    const wasMoved = mouseDragMoved;
+    const vx = mouseVelX;
+    const vy = mouseVelY;
+    mouseDragPointerId = null;
+    mouseDragMoved = false;
+    mouseVelX = 0;
+    mouseVelY = 0;
+    mapCanvas.classList.remove('is-dragging-pan');
+
+    if (wasMoved) {
+      suppressClickUntil = performance.now() + 260;
+    }
+    settleAfterGestureRelease(vx, vy, wasMoved, false);
+  };
+
+  const onWindowPointerMove = (e: PointerEvent) => {
+    if (!stageEl.isConnected) {
+      teardownWindowListeners();
+      return;
+    }
+    if (e.pointerType === 'touch' || mouseDragPointerId !== e.pointerId) return;
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      onWindowPointerEnd(e);
+      return;
+    }
+
+    const tf = computeCameraTransform(stageW, stageH, baseW, baseH, camScale, camFx, camFy);
+    if (!tf.canPanX && !tf.canPanY) return;
+
+    const now = performance.now();
+    if (!mouseDragMoved) {
+      if (Math.hypot(e.clientX - mouseStartX, e.clientY - mouseStartY) <= 6) {
+        return;
+      }
+      mouseDragMoved = true;
+      setInteracting(true);
+      dismissEquipTooltip('world_map');
+      mapCanvas.classList.add('is-dragging-pan');
+      mouseLastX = e.clientX;
+      mouseLastY = e.clientY;
+      mouseLastMoveTime = now;
+    }
+
+    const stepDx = e.clientX - mouseLastX;
+    const stepDy = e.clientY - mouseLastY;
+    const dt = Math.max(1, now - mouseLastMoveTime);
+    mouseVelX = mouseVelX * 0.35 + (stepDx / dt) * 0.65;
+    mouseVelY = mouseVelY * 0.35 + (stepDy / dt) * 0.65;
+    mouseLastX = e.clientX;
+    mouseLastY = e.clientY;
+    mouseLastMoveTime = now;
+
+    const stepped = applyIncrementalPanStep(stageW, stageH, baseW, baseH, camScale, camFx, camFy, stepDx, stepDy);
+    camFx = stepped.fx;
+    camFy = stepped.fy;
+    scheduleCameraPump(true);
+  };
+
+  const onWindowBlur = () => {
+    if (!stageEl.isConnected) {
+      teardownWindowListeners();
+      return;
+    }
+    resetAllGestures(true);
+  };
+
+  const onVisibilityChange = () => {
+    if (!stageEl.isConnected) {
+      teardownWindowListeners();
+      return;
+    }
+    if (document.hidden) {
+      resetAllGestures(true);
     }
   };
 
-  stageEl.addEventListener('pointerup', handlePointerEnd);
-  stageEl.addEventListener('pointercancel', handlePointerEnd);
+  window.addEventListener('pointermove', onWindowPointerMove);
+  window.addEventListener('pointerup', onWindowPointerEnd);
+  window.addEventListener('pointercancel', onWindowPointerEnd);
+  window.addEventListener('blur', onWindowBlur);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  teardownWindowListeners = () => {
+    window.removeEventListener('pointermove', onWindowPointerMove);
+    window.removeEventListener('pointerup', onWindowPointerEnd);
+    window.removeEventListener('pointercancel', onWindowPointerEnd);
+    window.removeEventListener('blur', onWindowBlur);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
 
   // Smooth mouse wheel & trackpad pinch-to-zoom anchored directly under cursor + optical cross-dissolve
   stageEl.addEventListener(
@@ -3835,7 +4293,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       if (wheelSnapTimer) window.clearTimeout(wheelSnapTimer);
       wheelSnapTimer = window.setTimeout(() => {
         wheelSnapTimer = 0;
-        if (!stageEl.isConnected || activePointers.size > 0) return;
+        if (!stageEl.isConnected || isGestureActive()) return;
         if (camScale < MIN_REST_SCALE) {
           animateCameraTo(MIN_REST_SCALE, 0.5, 0.5, 220);
         } else if (!activeCrossfade && !activeAnim && !glideActive) {
@@ -3851,7 +4309,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const target = e.target as HTMLElement | null;
     if (
       isHudOverlayTarget(target) ||
-      target?.closest('.worldmap-node, .wm-region-poly, .wm-border-exit, .wm-zone-portal-pin')
+      target?.closest('.worldmap-node, .wm-region-poly, .wm-border-exit, .wm-zone-portal-pin, .wm-zone-poi-pin')
     ) {
       return;
     }
@@ -3864,6 +4322,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const ro = new ResizeObserver(() => {
       if (!stageEl.isConnected) {
         ro.disconnect();
+        teardownWindowListeners();
         return;
       }
       measureStage(true);
