@@ -37,7 +37,12 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'slayer_helm',
       'slayer_helm_imbued',
       'slayer_helm_obsidian',
-      'imbued_heart_charm'
+      'imbued_heart_charm',
+      'blightwood_heartcore',
+      'heartwood_greatsword',
+      'heartwood_warbow',
+      'heartwood_runestaff',
+      'heartwood_sovereign_mantle'
     ]
   },
   {
@@ -56,6 +61,10 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'willow_log',
       'elderwood_log',
       'grilled_perch',
+      'angler_herb_skewer',
+      'boar_roast_platter',
+      'woodsmans_fish_chowder',
+      'heartland_banquet',
       'starlight_salmon_stew',
       'obsidian_rod',
       'obsidian_axe'
@@ -64,7 +73,7 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
   {
     id: 'mining_smithing',
     name: 'Ironpeak Mining & Smithing',
-    subtitle: 'Ores, ingots, and master-smithed weapons & armor from Ironpeak Quarry',
+    subtitle: 'Ores, ingots, monster craft reagents, and master-smithed gear from Heartland & Ironpeak',
     templateIds: [
       'copper_ore',
       'iron_ore',
@@ -74,6 +83,15 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'iron_bar',
       'mithril_bar',
       'starlight_bar',
+      'slime_gel_vial',
+      'wild_boar_haunch',
+      'coarse_boar_hide',
+      'spider_silk_spool',
+      'timberwolf_pelt',
+      'golem_core_shard',
+      'forged_bronze_broadsword',
+      'silkstrung_oak_bow',
+      'sunleaf_channeler_staff',
       'sharpening_whetstone',
       'mithril_warblade',
       'starlight_runestaff',
@@ -94,10 +112,14 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'scroll_30_dark',
       'scroll_10_legend',
       'valenhold_diary_cape',
+      'meadows_diary_cape',
       'heartland_diary_cape',
       'mirrorlake_diary_cape',
       'whisperwood_diary_cape',
-      'ironpeak_diary_cape'
+      'ironpeak_diary_cape',
+      'ironpeak_depths_diary_cape',
+      'sunbrook_diary_cape',
+      'blightwood_diary_cape'
     ]
   },
   {
@@ -112,6 +134,8 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'frostbloom',
       'pure_rune_essence',
       'caldera_rune_essence',
+      'tonic_prospector',
+      'elixir_venomguard',
       'elixir_scholar',
       'elixir_frostfury',
       'waystone_rune',
@@ -252,10 +276,14 @@ export function getCollectionLogBonus(
 
 export type DiaryPerkId =
   | 'valenhold_sell_bonus'
+  | 'meadows_trailblazer'
+  | 'sunbrook_bountiful_harvest'
   | 'heartland_frontier_valor'
   | 'mirrorlake_fish_and_hearth'
   | 'whisperwood_double_logs'
   | 'ironpeak_double_bars'
+  | 'ironpeak_depths_mastery'
+  | 'blightwood_boss_fortune'
   | 'dunes_desert_bounty'
   | 'frostpeak_crit_mastery'
   | 'caldera_endgame_fortune';
@@ -317,6 +345,75 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Temper or Scroll 1 piece of gear at Orin’s Forge',
         goal: 1,
         current: (p) => p.diaryStats?.itemsEnhanced ?? 0
+      }
+    ]
+  },
+  {
+    id: 'diary_meadows',
+    zoneId: 'meadows',
+    name: 'Whispering Meadows Diary',
+    color: '#4ade80',
+    perkId: 'meadows_trailblazer',
+    perkLabel: '+5% Gather Speed & +5% Move Speed permanently',
+    rewardGold: 240,
+    rewardXp: 280,
+    rewardCapeTemplateId: 'meadows_diary_cape',
+    tasks: [
+      {
+        id: 'mw_slay',
+        label: 'Defeat 8 Emerald Slimes or Wild Boars in Whispering Meadows',
+        goal: 8,
+        current: (p) => (p.bestiaryKills?.emerald_slime ?? 0) + (p.bestiaryKills?.wild_boar ?? 0)
+      },
+      {
+        id: 'mw_lair',
+        label: 'Uncover a Meadows Secret Lair (Slime Crack or Old Mill Cellar)',
+        goal: 1,
+        current: (p) =>
+          (p.discoveredZones ?? []).includes('lair_slime_crack') ||
+          (p.discoveredZones ?? []).includes('lair_mill_cellar')
+            ? 1
+            : 0
+      },
+      {
+        id: 'mw_cook',
+        label: 'Cook 2 hearty dishes at a Campfire or Kitchen',
+        goal: 2,
+        current: (p) => p.diaryStats?.foodsCooked ?? 0
+      }
+    ]
+  },
+  {
+    id: 'diary_sunbrook',
+    zoneId: 'sunbrook_crossing',
+    name: 'Sunbrook Crossing Diary',
+    color: '#38bdf8',
+    perkId: 'sunbrook_bountiful_harvest',
+    perkLabel: '+8% Double Gather Chance across all gathering skills permanently',
+    rewardGold: 320,
+    rewardXp: 460,
+    rewardCapeTemplateId: 'sunbrook_diary_cape',
+    tasks: [
+      {
+        id: 'sb_discover',
+        label: 'Discover Sunbrook Crossing & its Goblin Raider Hut hideout',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('sunbrook_crossing') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('lair_goblin_hut') ? 1 : 0)
+      },
+      {
+        id: 'sb_goblin',
+        label: 'Defeat 6 Goblin Looters or Wild Boars',
+        goal: 6,
+        current: (p) => (p.bestiaryKills?.goblin_looter ?? 0) + (p.bestiaryKills?.wild_boar ?? 0)
+      },
+      {
+        id: 'sb_gather',
+        label: 'Harvest 10 total Fish, Logs, or Ores across Heartland Valleys',
+        goal: 10,
+        current: (p) =>
+          (p.diaryStats?.fishCaught ?? 0) + (p.diaryStats?.logsChopped ?? 0) + (p.diaryStats?.oresMined ?? 0)
       }
     ]
   },
@@ -451,6 +548,75 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Smelt or Smith 2 Items at the Ironpeak Anvil',
         goal: 2,
         current: (p) => p.diaryStats?.barsSmithed ?? 0
+      }
+    ]
+  },
+  {
+    id: 'diary_ironpeak_depths',
+    zoneId: 'ironpeak_depths',
+    name: 'Ironpeak Depths Diary',
+    color: '#a78bfa',
+    perkId: 'ironpeak_depths_mastery',
+    perkLabel: '+10% Skilling XP across all gathering & crafting skills permanently',
+    rewardGold: 380,
+    rewardXp: 620,
+    rewardCapeTemplateId: 'ironpeak_depths_diary_cape',
+    tasks: [
+      {
+        id: 'id_discover',
+        label: 'Explore Ironpeak Deep Shafts & the Collapsed Mine Pocket',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('ironpeak_depths') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('lair_prospector_shaft') ? 1 : 0)
+      },
+      {
+        id: 'id_golem',
+        label: 'Defeat 5 Cavern Swoopers or Quarry Moss Golems',
+        goal: 5,
+        current: (p) => (p.bestiaryKills?.quarry_bat ?? 0) + (p.bestiaryKills?.moss_golem ?? 0)
+      },
+      {
+        id: 'id_smith',
+        label: 'Reach Smithing Level 4',
+        goal: 4,
+        current: (p) => p.skills.smithing.level
+      }
+    ]
+  },
+  {
+    id: 'diary_blightwood',
+    zoneId: 'blightwood_glade',
+    name: 'Blightwood Glade Diary',
+    color: '#10b981',
+    perkId: 'blightwood_boss_fortune',
+    perkLabel: '+20 Max HP & +10% Boss Drop Luck permanently',
+    rewardGold: 520,
+    rewardXp: 980,
+    rewardCapeTemplateId: 'blightwood_diary_cape',
+    tasks: [
+      {
+        id: 'bw_discover',
+        label: 'Explore Blightwood Glade & uncover the Blighted Root Cavern',
+        goal: 2,
+        current: (p) =>
+          ((p.discoveredZones ?? []).includes('blightwood_glade') ? 1 : 0) +
+          ((p.discoveredZones ?? []).includes('lair_blight_burrow') ? 1 : 0)
+      },
+      {
+        id: 'bw_slay',
+        label: 'Defeat 6 Briar Brutes, Spore Wardens, or Elder Blightwood',
+        goal: 6,
+        current: (p) =>
+          (p.bestiaryKills?.moss_troll ?? 0) +
+          (p.bestiaryKills?.spore_warden ?? 0) +
+          (p.bestiaryKills?.wb_blightwood_elder ?? 0)
+      },
+      {
+        id: 'bw_heartcore',
+        label: 'Claim an Elder Blightwood Heartcore or reach Level 16',
+        goal: 1,
+        current: (p) => ((p.collectionLog?.blightwood_heartcore ?? 0) > 0 || p.level >= 16 ? 1 : 0)
       }
     ]
   },

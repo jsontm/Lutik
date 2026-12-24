@@ -1842,7 +1842,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
     expect(QUEST_LIST.length).toBeGreaterThanOrEqual(35);
-    expect(TOTAL_QUEST_POINTS).toBe(74);
+    expect(TOTAL_QUEST_POINTS).toBe(78);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -2838,7 +2838,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
     expect(COLLECTION_LOG_CATEGORIES.length).toBe(7);
-    expect(ZONE_DIARIES.length).toBe(8);
+    expect(ZONE_DIARIES.length).toBe(12);
 
     const store = new MemoryCharacterStore();
     // rng=0.1 triggers the 20% Ironpeak Diary Double Ingot perk!
@@ -10143,6 +10143,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(rookie.xp).toBe(0);
 
     // Move to Whispering Meadows and slay 2 Lv.1 Emerald Slimes (base 28 XP each -> 280 XP each at 10x -> Lv.2 in 2 kills!)
+    rookie.discoveredZones = ['valenhold', 'meadows'];
     rookie.x = 42;
     rookie.y = 15;
     testWorld.handleMessage(rookie.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);

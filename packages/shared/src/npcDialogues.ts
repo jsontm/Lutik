@@ -2786,6 +2786,153 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
+  // === Era 1 Cross-Skill & Exploration Quests (Hearth & Hunt, Slime Crack Delve, Heartwood Masterwork) ===
+  'accept:quest_era1_hearth_and_hunt': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Smell that woodsmoke drifting off Valenhold Plaza, {playerName}? Ever since the Wild Boars started rooting up the north meadow, I've been dreaming of a proper Hearty Boar Roast—boar haunch, fresh Sunleaf herbs, and oak fire. Think you're up for hunting, foraging, and cooking one?",
+      replies: [
+        {
+          id: 'hearth_hunt_acc_cook',
+          label: "Hunt boars, pick herbs, and roast dinner? Count me in!",
+          playerLine: "Hunting, foraging, and cooking all in one run—sounds like my kind of afternoon, Tobias! What do I need?",
+          npcReaction: "Hah, that's the spirit! Bring down 3 Wild Boars here in Whispering Meadows for a Wild Boar Haunch, pick 2 Sunleaf Herbs, and sear a Hearty Boar Roast at any Tier 2 Brick Kitchen (Valenhold Plaza, Mirrorlake, or Whisperwood)!"
+        },
+        {
+          id: 'hearth_hunt_acc_why',
+          label: 'Is a Boar Roast really stronger than fish?',
+          playerLine: "Why go through all that trouble when I can grill a perch on a stick?",
+          npcReaction: "Perch patches a scrape, {classTitle}, sure—but a Herb-Seared Skewer speeds up all your gathering, and a Hearty Boar Roast gives +10 ATK/MAG, +8 DEF, and steady regen! Monsters and skills feed right into each other out here."
+        }
+      ]
+    }
+  ],
+  'stage:quest_era1_hearth_and_hunt:report_tobias_roast': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "You weren't kidding, Tobias—that Hearty Boar Roast came off the brick hearth smelling incredible!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "I could smell the Sunleaf sear all the way from the Old Mill, {playerName}! Take this coin, a pair of Herb-Seared Perch Skewers for your next gathering trip, and extra Boar Roast platters for the road.",
+      replies: [
+        {
+          id: 'hearth_hunt_done_ok',
+          label: 'Nothing beats fighting on a full stomach!',
+          playerLine: "Much appreciated, Tobias! I'll keep an eye out for monster reagents whenever I'm hunting now.",
+          npcReaction: "Smart {classTitle}! Wait till you try Woodsman's Fish Chowder or a full Heartland Banquet at Valenhold's Tavern Kitchen!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_era1_slime_crack_delve': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "{playerName}, a moment? Rangers patrolling Whispering Meadows found a glowing fissure along the southwest cliffs—they call it Slime Crack. The Crystal Slimes down inside drop pure Viscous Slime Gel that turns ordinary Sunleaf into a Prospector's Fortune Tonic!",
+      replies: [
+        {
+          id: 'slime_delve_acc_go',
+          label: "I'll find Slime Crack and brew the tonic!",
+          playerLine: "A hidden cavern and a gathering tonic? Tell me where to look, Sister Elara!",
+          npcReaction: "Follow the southwest rock shelf in Whispering Meadows until you spot the glowing crack. Clear 4 Crystal Slimes inside, collect Viscous Slime Gel, then brew 1 Prospector's Fortune Tonic right at my Sanctuary Cauldron!"
+        },
+        {
+          id: 'slime_delve_acc_perk',
+          label: "What does a Prospector's Fortune Tonic do?",
+          playerLine: "What makes this Prospector's Tonic worth delving into a slime cave for?",
+          npcReaction: "One sip speeds up Fishing, Woodcutting, Mining, Herblore, and Runecrafting by 15% AND boosts your Double Harvest chance by 18%—and because it's an elixir, it stacks right on top of cooked food!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_era1_slime_crack_delve:report_elara_slime_crack': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Found Slime Crack, cleared the Crystal Slimes, and brewed a fresh Prospector's Fortune Tonic at your cauldron, Sister Elara!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Look at that emerald shimmer in the flask—flawless brewing, {playerName}! Keep two extra Prospector's Tonics and these Starlight Stones from the Sanctuary stores.",
+      replies: [
+        {
+          id: 'slime_delve_done_ok',
+          label: "Time to stack this with food and hit the quarry!",
+          playerLine: "Thanks, Sister Elara! Now my fishing, mining, and woodcutting trips are going to fly.",
+          npcReaction: "And remember, {playerName}—every secret lair hidden across Heartland Valleys holds its own special reagent and a first-discovery cache. Keep exploring!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_era1_heartwood_masterwork': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "You've grown strong across the Heartland, {playerName}—strong enough for an ancient craft few remember. Beneath Blightwood Glade's east ridge lies the Blighted Root Cavern, and within its guardians—or Elder Blightwood himself—beats an Elder Blightwood Heartcore.",
+      replies: [
+        {
+          id: 'heartwood_mw_acc_forge',
+          label: 'Can Orin forge a Heartwood Masterwork from it?',
+          playerLine: "An Elder Blightwood Heartcore... if I bring one to Forgemaster Orin, what can we forge?",
+          npcReaction: "Any of the Heartland Sovereign Masterworks—Greatsword, Warbow, Runestaff, or Sovereign Mantle! Uncover the Blighted Root Cavern, bring a Heartcore to Orin inside his Valenhold Grand Smithy, and temper your own Masterwork at his Tier 3 Indoor Foundry!"
+        },
+        {
+          id: 'heartwood_mw_acc_sources',
+          label: 'Where else can I earn a Blightwood Heartcore?',
+          playerLine: "Where should I hunt if I want to earn an Elder Blightwood Heartcore?",
+          npcReaction: "Elder Blightwood always drops one on defeat, and both the Blight Spore Wardens inside Blighted Root Cavern and the Crypt Warden in Moonlit Crypt can yield one too. You'll also need Iron Bars, Silver Birch, Silk or Golem Shards from across Heartland!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_era1_heartwood_masterwork:deliver_heartcore_to_orin': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Forgemaster Orin! Warden Sylvi sent me—take a look at this Elder Blightwood Heartcore!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "BWAHAHA! By the bellows, {playerName}, it's still humming with ancient sap-fire! No outdoor quarry anvil could hold that heat—good thing you brought it straight to my Tier 3 Indoor Grand Foundry! Keep that Heartcore in your pack, step up to my Grand Anvil right here, and forge your Heartland Sovereign Masterwork!",
+      replies: [
+        {
+          id: 'heartwood_orin_ready',
+          label: "Let's fire up the Grand Foundry!",
+          playerLine: "Time to put every ore, log, and monster trophy I gathered in Heartland to work!",
+          npcReaction: "Hammer true, {classTitle}! Once it's cooled and gleaming, take it back to Warden Sylvi in Blightwood Glade!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_era1_heartwood_masterwork:report_sylvi_masterwork': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "It's finished, Warden Sylvi—tempered right in Orin's Tier 3 Grand Foundry using the Blightwood Heartcore!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Magnificent... the living grain of the elderwoods sings along the edge! You have truly mastered combat, exploration, and craft across all of Heartland Valleys, {playerName}. Take this Masterwork cache—you are ready for the Frontiers beyond!",
+      replies: [
+        {
+          id: 'heartwood_done_ok',
+          label: 'Heartland forged me for whatever comes next!',
+          playerLine: "Thank you, Warden Sylvi—this Heartwood Masterwork will carry me straight into Era 2!",
+          npcReaction: "Walk proud, Sovereign of the Heartland! And if you pair your weapon with the Heartwood Sovereign Mantle, the full 2-piece set bonus will awaken!"
+        }
+      ]
+    }
+  ],
+
   // === Regional Town Quest Board Hunt Warrants (Mirrorlake, Ironpeak, Dunes, Frostpeak, Caldera) ===
   'accept:quest_hunt_mirrorlake_haul': [
     {

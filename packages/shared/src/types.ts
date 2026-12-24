@@ -45,7 +45,8 @@ export type SetBonusId =
   | 'hearthstone_chef'
   | 'ashen_raider'
   | 'emberglass_pyre'
-  | 'mithril_sanctuary';
+  | 'mithril_sanctuary'
+  | 'heartland_champion';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -139,6 +140,8 @@ export interface FoodBuffSpec {
   mpRegenPerTick?: number; // extra MP restored every 2s
   xpBonusPct?: number; // e.g. 0.25 = +25% character & skill XP
   shieldHp?: number; // instant protective barrier granted on activation
+  gatherSpeedBonus?: number; // e.g. 0.15 = 15% faster fishing, woodcutting, mining, foraging & siphoning
+  doubleHarvestChance?: number; // e.g. 0.15 = +15% chance for 2x gathered yield
 }
 
 export interface ItemTemplate {
@@ -608,6 +611,8 @@ export interface ActiveBuff {
   dotDamagePerTick?: number; // negative effect DoT damage per 2s tick (e.g. Poison, Burn)
   fortuneBonus?: number; // extra drop luck & gold bonus (e.g. Fortune Shrine)
   xpBonusPct?: number; // bonus character & skill XP multiplier (e.g. Scholar's Elixir)
+  gatherSpeedBonus?: number; // faster gathering & fishing swing/bite speed
+  doubleHarvestChance?: number; // bonus chance to double gathered fish/logs/ores/herbs/essence
   icon?: string; // item templateId sprite (for food/whetstones/elixirs/runes)
   iconKey?: string; // vector status emblem key (for spell buffs, auras, shrines, debuffs)
   description?: string; // rich tooltip description when tapped

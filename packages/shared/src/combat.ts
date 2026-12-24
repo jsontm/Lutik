@@ -64,6 +64,7 @@ export interface DerivedCombatStats {
   passiveHpRegen: number;
   moveSpeedBonus: number;
   gatherXpMultiplier: number; // e.g. 1.20 = +20% gathering/cooking XP
+  gatherSpeedBonus: number; // e.g. 0.15 = 15% faster fishing, woodcutting, mining, foraging & siphoning
   doubleGatherChance: number; // e.g. 0.25 = +25% bonus catch/log yield
   activeSets: ActiveSetSummary[];
   coreStats: CoreStatAllocation;
@@ -132,6 +133,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     bonusSpeed += st.speed ?? 0;
   }
 
+  let buffGatherSpeed = 0;
+  let buffDoubleHarvest = 0;
   for (const buff of player.buffs) {
     if (buff.expiresAt <= nowMs) continue;
     bonusCrit += buff.critBonus ?? 0;
@@ -141,8 +144,19 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     if (buff.damageReductionPct) {
       damageReductionPct += buff.damageReductionPct;
     }
+    if (buff.gatherSpeedBonus) {
+      buffGatherSpeed += buff.gatherSpeedBonus;
+    }
+    if (buff.doubleHarvestChance) {
+      buffDoubleHarvest += buff.doubleHarvestChance;
+    }
   }
   damageReductionPct = Math.min(0.6, Math.max(0, damageReductionPct));
+  const claimedDiaries = player.claimedDiaries ?? [];
+  const hasMeadowsDiary = claimedDiaries.includes('diary_meadows');
+  const hasSunbrookDiary = claimedDiaries.includes('diary_sunbrook');
+  const hasIronpeakDepthsDiary = claimedDiaries.includes('diary_ironpeak_depths');
+  const hasBlightwoodDiary = claimedDiaries.includes('diary_blightwood');
 
   // Core stat allocation bonuses (scaled from points invested above base 4)
   const strPts = Math.max(0, core.str - DEFAULT_CORE_STATS.str);
@@ -166,7 +180,9 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   // Beginners (jobTier 0, Lv.1–9) are intentionally scrappier & weaker until advancing to 1st Job at Lv.10!
   const beginnerVitalMult = isBeginner ? 0.85 : 1;
   const beginnerOffenseMult = isBeginner ? 0.76 : 1;
-  const maxHp = Math.round((cls.baseHp * beginnerVitalMult) + lvlDelta * cls.hpPerLevel + bonusHp + apHp + talents.maxHpFlat);
+  const maxHp = Math.round(
+    cls.baseHp * beginnerVitalMult + lvlDelta * cls.hpPerLevel + bonusHp + apHp + talents.maxHpFlat + (hasBlightwoodDiary ? 20 : 0)
+  );
   const maxMp = Math.round((cls.baseMp * beginnerVitalMult) + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
 
   // Combat skill training steadily scales offense & defense
@@ -245,9 +261,15 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     aoeRadiusBonus: Number((talents.aoeRadiusBonus + setBonus.aoeRadiusBonus).toFixed(2)),
     lifeLeechOnCrit: Math.min(0.35, Number((talents.lifeLeechOnCrit + setBonus.lifeLeechOnCrit).toFixed(3))),
     passiveHpRegen: apRegen + talents.passiveHpRegen + setBonus.passiveHpRegen,
-    moveSpeedBonus: talents.moveSpeedBonus + setBonus.moveSpeedBonus + (petPerk?.moveSpeedBonus ?? 0),
-    gatherXpMultiplier: Number((1 + setBonus.gatherXpBonus + guildBonus.gatherXpBonus).toFixed(2)),
-    doubleGatherChance: setBonus.doubleGatherChance,
+    moveSpeedBonus:
+      talents.moveSpeedBonus + setBonus.moveSpeedBonus + (petPerk?.moveSpeedBonus ?? 0) + (hasMeadowsDiary ? 0.05 : 0),
+    gatherXpMultiplier: Number(
+      (1 + setBonus.gatherXpBonus + guildBonus.gatherXpBonus + (hasIronpeakDepthsDiary ? 0.1 : 0)).toFixed(2)
+    ),
+    gatherSpeedBonus: Number(Math.min(0.6, buffGatherSpeed + (hasMeadowsDiary ? 0.05 : 0)).toFixed(2)),
+    doubleGatherChance: Number(
+      Math.min(0.65, setBonus.doubleGatherChance + buffDoubleHarvest + (hasSunbrookDiary ? 0.08 : 0)).toFixed(3)
+    ),
     activeSets: setBonus.sets,
     coreStats: core,
     primarySkillLevel: primarySkill.level,
@@ -260,7 +282,15 @@ export function getPlayerMoveSpeedMultiplier(
     Partial<
       Pick<
         PlayerState,
-        'classId' | 'skillRanks' | 'subClass' | 'equipment' | 'activeMountId' | 'activePetId' | 'combatFeel' | 'combatAction'
+        | 'classId'
+        | 'skillRanks'
+        | 'subClass'
+        | 'equipment'
+        | 'activeMountId'
+        | 'activePetId'
+        | 'combatFeel'
+        | 'combatAction'
+        | 'claimedDiaries'
       >
     >,
   nowMs = Date.now()
@@ -270,6 +300,9 @@ export function getPlayerMoveSpeedMultiplier(
     if (buff.expiresAt > nowMs && buff.moveSpeedBonus) {
       bonus += buff.moveSpeedBonus;
     }
+  }
+  if (player.claimedDiaries?.includes('diary_meadows')) {
+    bonus += 0.05;
   }
   if (player.classId) {
     const talents = computeTalentModifiers({

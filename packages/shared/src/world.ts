@@ -5572,6 +5572,7 @@ export class GameWorld {
     const dunesGoldMult = hasDiaryPerk(killer.state, 'dunes_desert_bounty') ? 1.15 : 1;
     const heartlandGoldMult = hasDiaryPerk(killer.state, 'heartland_frontier_valor') ? 1.08 : 1;
     const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.2 : 1;
+    const blightwoodBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'blightwood_boss_fortune') ? 1.1 : 1;
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
     const rawGoldDrop = Math.round(
       baseGold *
@@ -5598,6 +5599,7 @@ export class GameWorld {
       bestiaryBonus.dropMult *
       (1 + killerGuildBonuses.dropLuckBonus + (killerPetPerk?.dropLuckBonus ?? 0) + collectionBonus.dropLuckBonus) *
       calderaDropLuckMult *
+      blightwoodBossLuckMult *
       combatEventLootMult;
     for (const entry of tpl.drops) {
       const itemTpl = ITEM_TEMPLATES[entry.templateId];
@@ -5612,7 +5614,7 @@ export class GameWorld {
               ? 'rare'
               : entry.templateId === 'starlight_stone'
                 ? 'uncommon'
-                : 'common';
+                : itemTpl.defaultRarity ?? 'common';
         const instance = createItemInstance(entry.templateId, {
           id: generateId(),
           rarity,
@@ -6902,6 +6904,8 @@ export class GameWorld {
         hpRegenPerTick: fb.hpRegenPerTick,
         mpRegenPerTick: fb.mpRegenPerTick,
         xpBonusPct: fb.xpBonusPct,
+        gatherSpeedBonus: fb.gatherSpeedBonus,
+        doubleHarvestChance: fb.doubleHarvestChance,
         icon: tpl.id,
         description: tpl.description,
         sourceName: `${sourcePrefix} (10m) • ${tpl.name}`
@@ -10448,6 +10452,8 @@ export class GameWorld {
       return;
     }
 
+    const gatherSpeedMult = 1 + Math.max(0, Math.min(0.85, computePlayerStats(sp.state, nowMs).gatherSpeedBonus));
+
     if (node.kind === 'herb_patch') {
       const herbLvl = sp.state.skills.herblore.level;
       if (herbLvl < node.reqLevel) {
@@ -10467,7 +10473,10 @@ export class GameWorld {
       if (node.maxHp <= 1) {
         this.rollInitialNodeHp(node);
       }
-      const chopIntervalMs = computeGatherSwingIntervalMs(860, herbLvl, node.reqLevel, 1);
+      const chopIntervalMs = Math.max(
+        320,
+        Math.round(computeGatherSwingIntervalMs(860, herbLvl, node.reqLevel, 1) / gatherSpeedMult)
+      );
       const herbMastery = computeGatherMasteryProfile('herblore', herbLvl, 1, node.reqLevel);
 
       sp.woodcutSession = {
@@ -10534,7 +10543,10 @@ export class GameWorld {
       if (node.maxHp <= 1) {
         this.rollInitialNodeHp(node);
       }
-      const chopIntervalMs = computeGatherSwingIntervalMs(900, rcLvl, node.reqLevel, 1);
+      const chopIntervalMs = Math.max(
+        340,
+        Math.round(computeGatherSwingIntervalMs(900, rcLvl, node.reqLevel, 1) / gatherSpeedMult)
+      );
       const rcMastery = computeGatherMasteryProfile('runecrafting', rcLvl, 1, node.reqLevel);
 
       sp.woodcutSession = {
@@ -10643,7 +10655,10 @@ export class GameWorld {
         fishDifficulty: rolled.difficulty,
         toolStyle
       });
-      const biteDelayMs = Math.round(fishMastery.minWaitMs + this.rng() * fishMastery.spreadWaitMs);
+      const biteDelayMs = Math.max(
+        450,
+        Math.round((fishMastery.minWaitMs + this.rng() * fishMastery.spreadWaitMs) / gatherSpeedMult)
+      );
       // Anti-frustration cap: never slip more than 2 bites in a row!
       const prevEscapes = sp.consecutiveFishEscapes ?? 0;
       const willEscape = prevEscapes < 2 && fishMastery.escapeChance > 0 && this.rng() < fishMastery.escapeChance;
@@ -10728,7 +10743,10 @@ export class GameWorld {
         return;
       }
       const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
-      const chopIntervalMs = computeGatherSwingIntervalMs(treeDef.baseChopMs, wcLvl, node.reqLevel, axe.tier);
+      const chopIntervalMs = Math.max(
+        340,
+        Math.round(computeGatherSwingIntervalMs(treeDef.baseChopMs, wcLvl, node.reqLevel, axe.tier) / gatherSpeedMult)
+      );
       const wcMastery = computeGatherMasteryProfile('woodcutting', wcLvl, axe.tier, node.reqLevel);
       const toolDrawMs = axe.fromBag ? 560 : 0;
 
@@ -10813,7 +10831,10 @@ export class GameWorld {
         return;
       }
       const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
-      const mineIntervalMs = computeGatherSwingIntervalMs(oreDef.baseMineMs, miningLvl, node.reqLevel, pick.tier);
+      const mineIntervalMs = Math.max(
+        340,
+        Math.round(computeGatherSwingIntervalMs(oreDef.baseMineMs, miningLvl, node.reqLevel, pick.tier) / gatherSpeedMult)
+      );
       const mineMastery = computeGatherMasteryProfile('mining', miningLvl, pick.tier, node.reqLevel);
       const toolDrawMs = pick.fromBag ? 560 : 0;
 
@@ -12756,15 +12777,56 @@ export class GameWorld {
     sp.dashUntil = 0;
     sp.lastTeleportAt = nowMs;
     sp.pendingInteraction = null;
+    let discoveryEffectText: string | null = null;
     if (OVERWORLD_BLUEPRINTS[targetZone.id]) {
       if (!sp.state.discoveredZones) sp.state.discoveredZones = ['valenhold'];
       if (!sp.state.discoveredZones.includes(targetZone.id)) {
         sp.state.discoveredZones.push(targetZone.id);
+        if (targetZone.id !== 'valenhold') {
+          const lvlMatch = WORLD_MAP_ZONE_MAP[targetZone.id]?.levelLabel?.match(/\d+/);
+          const zoneRecLevel = lvlMatch ? Number(lvlMatch[0]) : 1;
+          const discoveryXp = 90 + zoneRecLevel * 25;
+          const discoveryGold = 35 + zoneRecLevel * 10;
+          sp.state.gold += discoveryGold;
+          const leveled = grantCharacterXp(sp.state, this.scaleCharXp(discoveryXp));
+          discoveryEffectText = `DISCOVERED! +${discoveryXp} XP +${discoveryGold}g`;
+          sp.send({
+            type: 'toast',
+            text: `✦ Waystone Discovered: ${targetZone.map.name}! +${discoveryXp} XP & +${discoveryGold}g — Fast travel unlocked on your World Map.`,
+            tone: 'success'
+          });
+          if (leveled) {
+            sp.send({ type: 'toast', text: `Level Up! Now Level ${sp.state.level}!`, tone: 'success' });
+          }
+        }
+      }
+    } else if (LAIR_BLUEPRINTS[targetZone.id]) {
+      if (!sp.state.discoveredZones) sp.state.discoveredZones = ['valenhold'];
+      if (!sp.state.discoveredZones.includes(targetZone.id)) {
+        sp.state.discoveredZones.push(targetZone.id);
+        const totalLairs = Object.keys(LAIR_BLUEPRINTS).length;
+        const foundLairs = sp.state.discoveredZones.filter((z) => Boolean(LAIR_BLUEPRINTS[z])).length;
+        const lairXp = 160 + sp.state.level * 22;
+        const lairGold = 65 + sp.state.level * 8;
+        sp.state.gold += lairGold;
+        const leveled = grantCharacterXp(sp.state, this.scaleCharXp(lairXp));
+        const stone = createItemInstance('starlight_stone', {
+          id: generateId(),
+          rarity: 'uncommon',
+          quantity: 1
+        });
+        const addedStone = this.addItemToInventory(sp.state, stone);
+        discoveryEffectText = `SECRET LAIR (${foundLairs}/${totalLairs})!`;
         sp.send({
           type: 'toast',
-          text: `✦ Waystone Discovered: ${targetZone.map.name}! Fast travel unlocked on your World Map.`,
+          text: addedStone
+            ? `✦ Secret Lair Discovered: ${targetZone.map.name} (${foundLairs}/${totalLairs})! +${lairXp} XP, +${lairGold}g & 1× Starlight Stone!`
+            : `✦ Secret Lair Discovered: ${targetZone.map.name} (${foundLairs}/${totalLairs})! +${lairXp} XP & +${lairGold}g!`,
           tone: 'success'
         });
+        if (leveled) {
+          sp.send({ type: 'toast', text: `Level Up! Now Level ${sp.state.level}!`, tone: 'success' });
+        }
       }
     }
     sp.lastTickZoneId = undefined;
@@ -12792,6 +12854,18 @@ export class GameWorld {
       zoneEpoch: sp.zoneEpoch
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
+    if (discoveryEffectText) {
+      this.emitEffect(targetZone.id, {
+        kind: 'levelup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: discoveryEffectText,
+        color: '#fde047',
+        timestamp: nowMs
+      });
+    }
   }
 
   private handlePartyCreate(sp: ServerPlayer, rawName?: string): void {

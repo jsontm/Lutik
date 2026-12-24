@@ -424,6 +424,20 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Restores 125 HP & 45 MP.'
   },
   {
+    id: 'cook_angler_herb_skewer',
+    outputTemplateId: 'angler_herb_skewer',
+    reqLevel: 2,
+    reqStationTier: 1,
+    cookDurationMs: 5200,
+    xp: 48,
+    ingredients: [
+      { templateId: 'raw_perch', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Restores 115 HP + Gatherer\'s Focus (+12% Gather Speed, +12% Double Harvest, +10% XP for 180s).'
+  },
+  {
     id: 'cook_smoked_bass',
     outputTemplateId: 'smoked_bass',
     reqLevel: 3,
@@ -435,6 +449,20 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'birch_log', quantity: 1 }
     ],
     summary: 'Heals 145 HP + Ironbark (+14 DEF for 60s).'
+  },
+  {
+    id: 'cook_boar_roast',
+    outputTemplateId: 'boar_roast_platter',
+    reqLevel: 3,
+    reqStationTier: 2,
+    cookDurationMs: 7200,
+    xp: 74,
+    ingredients: [
+      { templateId: 'wild_boar_haunch', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Restores 165 HP + Boar\'s Might (+10 ATK/MAG, +8 DEF, +8 HP/2s Regen for 90s).'
   },
   {
     id: 'cook_golden_carp_feast',
@@ -463,6 +491,21 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Restores 160 HP & 60 MP + Keen Instinct (+14% Crit & +14 ATK/MAG for 60s).'
   },
   {
+    id: 'cook_woodsmans_chowder',
+    outputTemplateId: 'woodsmans_fish_chowder',
+    reqLevel: 5,
+    reqStationTier: 2,
+    cookDurationMs: 8600,
+    xp: 112,
+    ingredients: [
+      { templateId: 'raw_trout', quantity: 1 },
+      { templateId: 'slime_gel_vial', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'birch_log', quantity: 1 }
+    ],
+    summary: 'Restores 170 HP & 70 MP + Trailblazer\'s Stride (+15% Move Speed, +18% Gather Speed, +15% Double Harvest, +15% XP for 240s).'
+  },
+  {
     id: 'cook_oasis_koi',
     outputTemplateId: 'spiced_oasis_koi',
     reqLevel: 6,
@@ -474,6 +517,21 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'willow_log', quantity: 1 }
     ],
     summary: 'Restores 205 HP & 85 MP + Desert Vigor (+16 ATK/MAG, +12 DEF, +12 HP/2s for 70s).'
+  },
+  {
+    id: 'cook_heartland_banquet',
+    outputTemplateId: 'heartland_banquet',
+    reqLevel: 7,
+    reqStationTier: 3,
+    cookDurationMs: 11200,
+    xp: 175,
+    ingredients: [
+      { templateId: 'raw_golden_carp', quantity: 1 },
+      { templateId: 'wild_boar_haunch', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'birch_log', quantity: 1 }
+    ],
+    summary: 'Restores 260 HP & 120 MP + Heartland Feast (+15 ATK/MAG, +12 DEF, +10% Crit, +12 HP/2s, +15% XP for 180s).'
   },
   {
     id: 'cook_starlight_salmon_stew',
@@ -599,7 +657,7 @@ export function getSmithingCraftDiscipline(
 ): SmithingCraftDiscipline {
   if (category === 'smelt' || /_bar$/.test(outputTemplateId)) return 'smelt';
   const id = outputTemplateId.toLowerCase();
-  if (/(plate|helm|gauntlet|aegis|shield|bulwark|greaves|crown|mail|cuirass|armor)/.test(id)) {
+  if (/(plate|helm|gauntlet|aegis|shield|bulwark|greaves|crown|mail|cuirass|armor|vest|jerkin|cloak|mantle)/.test(id)) {
     return 'armor';
   }
   if (/(blade|sword|axe|pickaxe|dagger|hammer|greataxe|claymore|longsword|warblade)/.test(id)) {
@@ -641,7 +699,8 @@ export function getSmithingRecipeStationReq(recipe: SmithingRecipeDef): {
       hint: 'Ironpeak Blast Smelter or any Forge Foundry'
     };
   }
-  if (recipe.reqLevel >= 9) {
+  const requiresBossCore = recipe.ingredients.some((ing) => ing.templateId === 'blightwood_heartcore');
+  if (recipe.reqLevel >= 9 || requiresBossCore) {
     return {
       requiredRole: 'forge',
       minTier: 3,
@@ -1351,6 +1410,188 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'magma_bar', quantity: 1 }
     ],
     summary: 'Masterwork Lv.18 Sanctuary Mantle (Multi-Alloy Tank/Healer Set).'
+  },
+  // === Era 1 Heartland Loop: Craftable Beginner Upgrades, Tier 2 Tools, Hybrid Monster Sets & Boss-Core Masterworks ===
+  {
+    id: 'smith_bronze_broadsword',
+    category: 'forge',
+    outputTemplateId: 'forged_bronze_broadsword',
+    reqLevel: 2,
+    xp: 62,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 3 },
+      { templateId: 'coarse_boar_hide', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.6 Beginner Upgrade Broadsword (+17 ATK, +5% Crit — works before 1st Job!).'
+  },
+  {
+    id: 'woodcraft_silkstrung_bow',
+    category: 'forge',
+    outputTemplateId: 'silkstrung_oak_bow',
+    reqLevel: 2,
+    xp: 62,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'String a Lv.6 Beginner Upgrade Oak Bow (+16 ATK, +7% Crit, +5 SPD — works before 1st Job!).'
+  },
+  {
+    id: 'woodcraft_sunleaf_staff',
+    category: 'forge',
+    outputTemplateId: 'sunleaf_channeler_staff',
+    reqLevel: 2,
+    xp: 62,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 2 },
+      { templateId: 'slime_gel_vial', quantity: 1 }
+    ],
+    summary: 'Carve a Lv.6 Beginner Upgrade Channeler Staff (+19 MAG, +38 MP — works before 1st Job!).'
+  },
+  {
+    id: 'smith_steel_woodaxe',
+    category: 'forge',
+    outputTemplateId: 'steel_woodaxe',
+    reqLevel: 3,
+    xp: 78,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'golem_core_shard', quantity: 1 }
+    ],
+    summary: 'Forge a Tier-2 Steel Woodcutter Axe (Woodcutting Lv.3 — faster chops & higher log yield).'
+  },
+  {
+    id: 'smith_iron_pickaxe',
+    category: 'forge',
+    outputTemplateId: 'iron_pickaxe',
+    reqLevel: 3,
+    xp: 78,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'golem_core_shard', quantity: 1 }
+    ],
+    summary: 'Forge a Tier-2 Iron Prospector Pickaxe (Mining Lv.3 — faster swings & richer seams).'
+  },
+  {
+    id: 'woodcraft_riverwood_rod',
+    category: 'forge',
+    outputTemplateId: 'riverwood_rod',
+    reqLevel: 3,
+    xp: 74,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 2 }
+    ],
+    summary: 'Craft a Tier-2 Riverwood Angler Rod (Fishing Lv.3 — silk-lined rod for faster bites).'
+  },
+  {
+    id: 'woodcraft_willow_fly_rod',
+    category: 'forge',
+    outputTemplateId: 'willow_fly_rod',
+    reqLevel: 3,
+    xp: 78,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Craft a Tier-2 Willow Fly Rod (Fishing Lv.3 — unlocks Fly Eddy fishing spots!).'
+  },
+  {
+    id: 'craft_boarhide_vest',
+    category: 'forge',
+    outputTemplateId: 'boarhide_vest',
+    reqLevel: 3,
+    xp: 84,
+    ingredients: [
+      { templateId: 'coarse_boar_hide', quantity: 3 },
+      { templateId: 'bronze_bar', quantity: 2 }
+    ],
+    summary: 'Stitch a Lv.5 Boarhide Leather Vest (Boarhide Pelt set piece — no RNG needed!).'
+  },
+  {
+    id: 'craft_wolf_pelt_cloak',
+    category: 'forge',
+    outputTemplateId: 'wolf_pelt_cloak',
+    reqLevel: 4,
+    xp: 108,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 2 }
+    ],
+    summary: 'Tailor a Lv.11 Timberwolf Pelt Cloak (Timberwolf Pack set piece — deterministic craft).'
+  },
+  {
+    id: 'craft_briarstalker_jerkin',
+    category: 'forge',
+    outputTemplateId: 'briarstalker_jerkin',
+    reqLevel: 5,
+    xp: 132,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'timberwolf_pelt', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Reinforce a Lv.10 Briarstalker Silk Jerkin (Briarstalker Garb set piece).'
+  },
+  {
+    id: 'smith_heartwood_greatsword',
+    category: 'forge',
+    outputTemplateId: 'heartwood_greatsword',
+    reqLevel: 7,
+    xp: 225,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 4 },
+      { templateId: 'birch_log', quantity: 3 },
+      { templateId: 'golem_core_shard', quantity: 2 },
+      { templateId: 'blightwood_heartcore', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.16 Knight Heartwood Greatsword (Heartland Sovereign Set — requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_heartwood_warbow',
+    category: 'forge',
+    outputTemplateId: 'heartwood_warbow',
+    reqLevel: 7,
+    xp: 225,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 4 },
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'blightwood_heartcore', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.16 Bowman Heartwood Warbow (Heartland Sovereign Set — requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_heartwood_runestaff',
+    category: 'forge',
+    outputTemplateId: 'heartwood_runestaff',
+    reqLevel: 7,
+    xp: 225,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 4 },
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'golem_core_shard', quantity: 2 },
+      { templateId: 'blightwood_heartcore', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.16 Wizard Heartwood Runestaff (Heartland Sovereign Set — requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_heartwood_mantle',
+    category: 'forge',
+    outputTemplateId: 'heartwood_sovereign_mantle',
+    reqLevel: 8,
+    xp: 255,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 3 },
+      { templateId: 'golem_core_shard', quantity: 2 },
+      { templateId: 'blightwood_heartcore', quantity: 1 }
+    ],
+    summary: 'Masterwork Lv.18 Heartwood Sovereign Mantle (Completes 2pc Heartland Sovereign Set — Tier 3 Foundry!).'
   }
 ];
 
@@ -1474,6 +1715,17 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: '+14 MAG & +12 MP/2s Regen for 90s.'
   },
   {
+    id: 'brew_tonic_prospector',
+    outputTemplateId: 'tonic_prospector',
+    reqLevel: 2,
+    xp: 54,
+    ingredients: [
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'slime_gel_vial', quantity: 1 }
+    ],
+    summary: '+15% Gather Speed & +18% Double Harvest across all gathering skills for 180s! Stacks with Food.'
+  },
+  {
     id: 'brew_cleanse_draught',
     outputTemplateId: 'cleanse_draught',
     outputQuantity: 2,
@@ -1495,6 +1747,17 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'sunleaf_herb', quantity: 1 }
     ],
     summary: '+18 DEF & +12 HP/2s Regen for 90s.'
+  },
+  {
+    id: 'brew_elixir_venomguard',
+    outputTemplateId: 'elixir_venomguard',
+    reqLevel: 4,
+    xp: 86,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'Cleanses debuffs, heals 135 HP, and grants +14 DEF, +10% Crit & +14% Move Speed for 120s!'
   },
   {
     id: 'brew_greater_health_potion',

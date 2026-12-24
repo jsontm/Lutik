@@ -164,12 +164,17 @@ export function getRawPrepSpriteId(dishId?: string | null): string | null {
   if (!dishId) return null;
   switch (dishId) {
     case 'grilled_perch':
+    case 'angler_herb_skewer':
       return 'raw_perch';
     case 'seared_trout':
+    case 'woodsmans_fish_chowder':
       return 'raw_trout';
+    case 'boar_roast_platter':
+      return 'wild_boar_haunch';
     case 'smoked_bass':
       return 'raw_bass';
     case 'golden_carp_feast':
+    case 'heartland_banquet':
       return 'raw_golden_carp';
     case 'moonfin_fillet':
       return 'raw_moonfin';
@@ -223,6 +228,23 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     ]
   },
 
+  // 2b. Lv.2 Herb-Seared Perch Skewer (Tier 1 • 5.6s): Set Perch & Sunleaf -> Kindle Oak -> Skewer & Chop -> Sunleaf Spice Dust -> Flame Sear -> Serve!
+  angler_herb_skewer: {
+    styleId: 'herb_skewer_perch',
+    ingredientColors: ['#86efac', '#e0f2fe', '#4ade80', '#fde047'],
+    flameColors: ['#ea580c', '#f59e0b', '#fde047', '#dcfce7'],
+    steamColor: '#dcfce7',
+    accentColor: '#4ade80',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.11, beatMs: 9999, pillTemplate: 'Skewering {dish}...', callout: 'SKEWER!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.29, beatMs: 255, pillTemplate: 'Firing oak embers!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.49, beatMs: 165, pillTemplate: 'Chopping sunleaf herbs...', callout: 'HERB CHOP!', badgeLabel: 'Prep' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.67, beatMs: 185, pillTemplate: 'Seasoning {dish} with Sunleaf!', callout: 'SEASON!', badgeLabel: 'Season' },
+      { stage: 'flambe_sear', station: 'hearth', endFrac: 0.87, beatMs: 225, pillTemplate: 'Flame-searing {dish}!', callout: 'SEAR!', badgeLabel: 'Grill' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'ZESTY!', badgeLabel: 'Plating' }
+    ]
+  },
+
   // 3. Lv.3 Hearth-Smoked Bass (Tier 2 • 6.4s): Set Catch -> Load Birch Logs -> Score Fillets -> Bellows Birch Smoke -> Honey Glaze -> Plate!
   smoked_bass: {
     styleId: 'hearth_smoke_bass',
@@ -237,6 +259,23 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
       { stage: 'hearth_smoke', station: 'hearth', endFrac: 0.69, beatMs: 260, pillTemplate: 'Birch-smoking {dish}!', callout: 'WHOOSH!', badgeLabel: 'Smoker' },
       { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 230, pillTemplate: 'Glazing {dish}!', callout: 'SMOKED!', badgeLabel: 'Glaze' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  // 3b. Lv.3 Hearty Boar Roast (Tier 2 • 7.2s): Set Boar Haunch -> Load Oak Logs -> Carve & Score -> Brick-Oven Roast -> Herb-Butter Baste -> Savory Platter!
+  boar_roast_platter: {
+    styleId: 'hearth_roast_boar',
+    ingredientColors: ['#dc2626', '#b45309', '#4ade80', '#fde047'],
+    flameColors: ['#991b1b', '#ea580c', '#f59e0b', '#fef08a'],
+    steamColor: '#fed7aa',
+    accentColor: '#fb923c',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 255, pillTemplate: 'Stoking oak roasting pit!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 185, pillTemplate: 'Scoring wild boar haunch...', callout: 'CARVE!', badgeLabel: 'Carve' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.68, beatMs: 9999, pillTemplate: 'Slow-roasting {dish}!', callout: 'ROAST!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 225, pillTemplate: 'Sunleaf-basting {dish}!', callout: 'BASTE!', badgeLabel: 'Baste' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving {dish}!', callout: 'HEARTY ROAST!', badgeLabel: 'Plating' }
     ]
   },
 
@@ -274,6 +313,24 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     ]
   },
 
+  // 5b. Lv.5 Woodsman's Fish Chowder (Tier 2 • 8.6s): Set Ingredients -> Stack Birch Logs -> Dice Trout & Herbs -> Hearth Boil -> Velvety Cauldron Stir -> Moonpetal Garnish -> Ladle!
+  woodsmans_fish_chowder: {
+    styleId: 'cauldron_chowder_woodsman',
+    ingredientColors: ['#fef3c7', '#fb7185', '#7dd3fc', '#4ade80'],
+    flameColors: ['#ea580c', '#f59e0b', '#7dd3fc', '#fef9c3'],
+    steamColor: '#e0f2fe',
+    accentColor: '#38bdf8',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.09, beatMs: 9999, pillTemplate: 'Preparing {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.24, beatMs: 260, pillTemplate: 'Stacking birch logs!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.42, beatMs: 165, pillTemplate: 'Dicing trout & moonpetal...', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.57, beatMs: 9999, pillTemplate: 'Heating chowder broth!', callout: 'SIMMER!', badgeLabel: 'Hearth' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.78, beatMs: 250, pillTemplate: 'Thickening {dish}...', callout: 'STIR!', badgeLabel: 'Cauldron' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.89, beatMs: 190, pillTemplate: 'Moonpetal-leaf garnish!', callout: 'AROMA!', badgeLabel: 'Season' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'TRAILBLAZER!', badgeLabel: 'Plating' }
+    ]
+  },
+
   // 6. Lv.6 Spiced Oasis Koi (Tier 3 Indoor Kitchen • 7.8s): Set Catch -> Load Willow Logs -> Dice Chilies -> Saffron Spice Rain -> Triple Wok Flambé -> Banquet Pass!
   spiced_oasis_koi: {
     styleId: 'wok_spice_koi',
@@ -288,6 +345,24 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
       { stage: 'spice_dust', station: 'range', endFrac: 0.65, beatMs: 185, pillTemplate: 'Dusting saffron on {dish}!', callout: 'SPICE!', badgeLabel: 'Spice' },
       { stage: 'flambe_sear', station: 'hearth', endFrac: 0.87, beatMs: 215, pillTemplate: 'Wok-flambéing {dish}!', callout: 'FLAMBÉ!', badgeLabel: 'Wok' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SPICY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  // 6b. Lv.7 Heartland Feast Banquet (Tier 3 Indoor Tavern Kitchen • 11.2s): Set Carp & Boar -> Stoke Birch -> Precision Carve -> Oven Roast -> Golden Glaze -> Moonpetal Spice -> Grand Banquet!
+  heartland_banquet: {
+    styleId: 'grand_banquet_heartland',
+    ingredientColors: ['#facc15', '#dc2626', '#4ade80', '#7dd3fc'],
+    flameColors: ['#b45309', '#f59e0b', '#facc15', '#fef9c3'],
+    steamColor: '#fef08a',
+    accentColor: '#facc15',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.08, beatMs: 9999, pillTemplate: 'Laying out {dish}...', callout: 'BANQUET!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.21, beatMs: 250, pillTemplate: 'Stoking tavern hearth!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.38, beatMs: 165, pillTemplate: 'Carving boar & golden carp!', callout: 'CARVE!', badgeLabel: 'Carve' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.56, beatMs: 9999, pillTemplate: 'Roasting {dish} in brick oven!', callout: 'ROAST!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.73, beatMs: 215, pillTemplate: 'Glazing {dish} platter!', callout: 'GLAZE!', badgeLabel: 'Baste' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.87, beatMs: 185, pillTemplate: 'Crowning with moonpetal herbs!', callout: 'FINISHING!', badgeLabel: 'Season' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Presenting {dish}!', callout: 'GRAND FEAST!', badgeLabel: 'Banquet' }
     ]
   },
 

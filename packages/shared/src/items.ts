@@ -647,6 +647,31 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
         moveSpeedBonus: 0.08
       }
     ]
+  },
+  heartland_champion: {
+    id: 'heartland_champion',
+    name: 'Heartland Sovereign',
+    color: '#4ade80',
+    reqLevel: 16,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'masterwork',
+    roleTag: 'Era 1 Boss-Core Masterwork • Combat & Skilling Apex',
+    howToObtain: "Forge at Orin's Grand Smithy using Elder Blightwood Heartcore, Golem Core Shards & Heartland materials",
+    pieceIds: [
+      'heartwood_greatsword',
+      'heartwood_warbow',
+      'heartwood_runestaff',
+      'heartwood_sovereign_mantle'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+14 ATK/MAG, +12 DEF, +80 Max HP, +8% Crit & +15% Skilling XP',
+        stats: { attack: 14, magic: 14, defense: 12, maxHp: 80, critChance: 8 },
+        gatherXpBonus: 0.15
+      }
+    ]
   }
 };
 
@@ -4745,6 +4770,403 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'cape',
     description: 'Radiant starlight-woven mantle crafted by master smiths and runecrafters.',
     sellValue: 535,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 1 Heartland Monster & Secret-Lair Craft/Cook Reagents ===
+  slime_gel_vial: {
+    id: 'slime_gel_vial',
+    name: 'Emerald Slime Gel',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'slime_gel',
+    description: 'Shimmering alchemical slime gel harvested from Meadows Slimes and the hidden Slime Crack. Used in Herblore, Chowders, and Runestaves.',
+    sellValue: 18,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  wild_boar_haunch: {
+    id: 'wild_boar_haunch',
+    name: 'Wild Boar Haunch',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Prime wild cut from Heartland Boars and Mill Cellar Gnawers. Roast at a Brick Kitchen or Tavern Hearth for powerful combat feasts.',
+    sellValue: 24,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  coarse_boar_hide: {
+    id: 'coarse_boar_hide',
+    name: 'Coarse Boar Hide',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'armor',
+    description: 'Tough cured hide dropped by Wild Boars and Sunbrook Goblin Looters. Used at an Anvil to craft bronze grips and Boarhide armor.',
+    sellValue: 26,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  spider_silk_spool: {
+    id: 'spider_silk_spool',
+    name: 'Briar Spider Silk',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'orb',
+    description: 'Tensile forest silk spun by Briar Spiders, Timber Beetles, and the Broodspinner in Silk Hollow. Essential for bows, fly rods, and Ranger gear.',
+    sellValue: 34,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  timberwolf_pelt: {
+    id: 'timberwolf_pelt',
+    name: 'Timberwolf Pelt',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'cape',
+    description: 'Thick silver-grey pelt from Briarwood Timber Wolves. Tailored with spider silk into Timberwolf, Briarstalker, and Heartwood cloaks.',
+    sellValue: 42,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  golem_core_shard: {
+    id: 'golem_core_shard',
+    name: 'Golem Core Shard',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'stone',
+    description: 'Resonant stone fragment chipped from Quarry Moss Golems, Briar Brutes, and Crystal Slimes. Forges Tier 2 skilling tools and Heartwood Masterworks.',
+    sellValue: 55,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  blightwood_heartcore: {
+    id: 'blightwood_heartcore',
+    name: 'Elder Blightwood Heartcore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'starlight_stone',
+    description: 'Era 1 Boss Core pulsing with ancient forest vigor from Elder Blightwood, Blightwood Burrow, and the Crypt Warden. Forges Heartland Sovereign Masterworks at Orin’s Grand Smithy.',
+    sellValue: 240,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // === Era 1 Cross-Skill Cooking Dishes (Skilling + Combat Buffs) ===
+  angler_herb_skewer: {
+    id: 'angler_herb_skewer',
+    name: 'Herb-Seared Perch Skewer',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Fresh Mirrorlake perch skewered with fragrant Sunleaf herbs. Heals 115 HP & grants Gatherer’s Focus (+12% Gather Speed, +12% Double Harvest & +10% XP for 10m).',
+    sellValue: 42,
+    stackable: true,
+    healHp: 115,
+    foodBuff: {
+      id: 'food_gatherers_focus',
+      name: "Gatherer's Focus",
+      durationMs: 600_000,
+      gatherSpeedBonus: 0.12,
+      doubleHarvestChance: 0.12,
+      xpBonusPct: 0.1
+    },
+    defaultRarity: 'uncommon'
+  },
+  boar_roast_platter: {
+    id: 'boar_roast_platter',
+    name: 'Hearty Boar Roast',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Slow-roasted Wild Boar haunch basted with Sunleaf herbs at a Brick Kitchen. Heals 155 HP & grants Boar’s Might (+10 ATK/MAG, +8 DEF, +8 HP/2s for 10m).',
+    sellValue: 64,
+    stackable: true,
+    healHp: 155,
+    foodBuff: {
+      id: 'food_boar_might',
+      name: "Boar's Might",
+      durationMs: 600_000,
+      attackBonus: 10,
+      magicBonus: 10,
+      defenseBonus: 8,
+      hpRegenPerTick: 8
+    },
+    defaultRarity: 'uncommon'
+  },
+  woodsmans_fish_chowder: {
+    id: 'woodsmans_fish_chowder',
+    name: "Woodsman's Gel & Trout Chowder",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Rich birch-smoked trout chowder thickened with clarified slime gel and Moonpetal. Restores 165 HP & 70 MP + Trailblazer’s Stride (+15% Move Speed, +18% Gather Speed, +15% Double Harvest & +15% XP for 10m).',
+    sellValue: 96,
+    stackable: true,
+    healHp: 165,
+    healMp: 70,
+    foodBuff: {
+      id: 'food_trailblazer_stride',
+      name: "Trailblazer's Stride",
+      durationMs: 600_000,
+      moveSpeedBonus: 0.15,
+      gatherSpeedBonus: 0.18,
+      doubleHarvestChance: 0.15,
+      xpBonusPct: 0.15
+    },
+    defaultRarity: 'rare'
+  },
+  heartland_banquet: {
+    id: 'heartland_banquet',
+    name: 'Heartland Sovereign Banquet',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Multi-course Indoor Tavern feast pairing Golden Carp, Wild Boar Roast, and Moonpetal glaze. Restores 215 HP & 95 MP + Heartland Feast (+15 ATK/MAG, +12 DEF, +10% Crit, +12 HP/2s & +15% XP for 10m).',
+    sellValue: 165,
+    stackable: true,
+    healHp: 215,
+    healMp: 95,
+    foodBuff: {
+      id: 'food_heartland_feast',
+      name: 'Heartland Feast',
+      durationMs: 600_000,
+      attackBonus: 15,
+      magicBonus: 15,
+      defenseBonus: 12,
+      critBonus: 10,
+      hpRegenPerTick: 12,
+      xpBonusPct: 0.15
+    },
+    defaultRarity: 'epic'
+  },
+
+  // === Era 1 Herblore Skilling & Exploration Tonics (Stack with Food Buffs!) ===
+  tonic_prospector: {
+    id: 'tonic_prospector',
+    name: "Prospector's Fortune Tonic",
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Alchemical Sunleaf & Slime Gel tonic that sharpens gathering instincts. Grants Prospector’s Eye (+15% Gather Speed & +18% Double Harvest for 10m; stacks with Food!).',
+    sellValue: 58,
+    stackable: true,
+    foodBuff: {
+      id: 'elixir_prospector_eye',
+      name: "Prospector's Eye",
+      durationMs: 600_000,
+      gatherSpeedBonus: 0.15,
+      doubleHarvestChance: 0.18
+    },
+    defaultRarity: 'uncommon'
+  },
+  elixir_venomguard: {
+    id: 'elixir_venomguard',
+    name: 'Briar Venomguard Draught',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Silken Moonpetal antivenom brewed for Briarwood and Secret Lair delves. Purges debuffs, heals 130 HP & grants Briar Ward (+14 DEF, +10% Crit & +14% Move Speed for 10m).',
+    sellValue: 82,
+    stackable: true,
+    healHp: 130,
+    cleanseDebuffs: true,
+    foodBuff: {
+      id: 'elixir_briar_ward',
+      name: 'Briar Ward',
+      durationMs: 600_000,
+      defenseBonus: 14,
+      critBonus: 10,
+      moveSpeedBonus: 0.14
+    },
+    defaultRarity: 'rare'
+  },
+
+  // === Era 1 Craftable Lv.6 Beginner Upgrade Weapons ===
+  forged_bronze_broadsword: {
+    id: 'forged_bronze_broadsword',
+    name: 'Forged Bronze Broadsword',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    minLevel: 6,
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    scrollSlots: 5,
+    baseStats: { attack: 9, defense: 2, maxHp: 18 },
+    icon: 'sword',
+    description: 'Hand-forged bronze blade wrapped in coarse boar hide — a prized pre-1st-Job smithing upgrade.',
+    sellValue: 75,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  silkstrung_oak_bow: {
+    id: 'silkstrung_oak_bow',
+    name: 'Silk-Strung Oak Bow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    minLevel: 6,
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    scrollSlots: 5,
+    baseStats: { attack: 9, critChance: 4, speed: 4 },
+    icon: 'bow',
+    description: 'Supple Whisperwood oak bow strung with Briar Spider silk for snappy early-game shots.',
+    sellValue: 75,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  sunleaf_channeler_staff: {
+    id: 'sunleaf_channeler_staff',
+    name: 'Sunleaf Channeler Staff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    minLevel: 6,
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    scrollSlots: 5,
+    baseStats: { magic: 10, maxMp: 24, critChance: 3 },
+    icon: 'staff',
+    description: 'Carved oak stave bound with rune essence and glowing slime gel for apprentice casters.',
+    sellValue: 75,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+
+  // === Era 1 Pinnacle Boss-Core Masterworks (Heartland Sovereign 2-Piece Set) ===
+  heartwood_greatsword: {
+    id: 'heartwood_greatsword',
+    name: 'Heartwood Vanguard Blade',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    minLevel: 16,
+    requiredJobTier: 1,
+    setId: 'heartland_champion',
+    scrollSlots: 6,
+    baseStats: { attack: 34, defense: 8, maxHp: 68, critChance: 6 },
+    icon: 'sword',
+    description: 'Era 1 Masterwork greatsword tempered with Ironpeak iron, Golem Shards, and an Elder Blightwood Heartcore.',
+    sellValue: 360,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  heartwood_warbow: {
+    id: 'heartwood_warbow',
+    name: 'Heartwood Sovereign Bow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    minLevel: 16,
+    requiredJobTier: 1,
+    setId: 'heartland_champion',
+    scrollSlots: 6,
+    baseStats: { attack: 34, critChance: 10, speed: 8, maxHp: 46 },
+    icon: 'bow',
+    description: 'Era 1 Masterwork recurve bow laminated from living Blightwood heartwood and Briar Spider silk.',
+    sellValue: 360,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  heartwood_runestaff: {
+    id: 'heartwood_runestaff',
+    name: 'Heartwood Sage Staff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    minLevel: 16,
+    requiredJobTier: 1,
+    setId: 'heartland_champion',
+    scrollSlots: 6,
+    baseStats: { magic: 36, maxMp: 65, critChance: 8, maxHp: 44 },
+    icon: 'staff',
+    description: 'Era 1 Masterwork staff channeling an Elder Blightwood Heartcore through etched Golem runes.',
+    sellValue: 360,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  heartwood_sovereign_mantle: {
+    id: 'heartwood_sovereign_mantle',
+    name: 'Heartwood Sovereign Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 18,
+    setId: 'heartland_champion',
+    scrollSlots: 5,
+    baseStats: { defense: 18, maxHp: 95, attack: 8, magic: 8, speed: 6 },
+    icon: 'cape',
+    description: 'Era 1 Masterwork cloak stitched from Timberwolf pelts, spider silk, and an Elder Blightwood Heartcore.',
+    sellValue: 380,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Additional Heartland Achievement Diary Capes (Completing 9/9 Heartland Maps) ===
+  meadows_diary_cape: {
+    id: 'meadows_diary_cape',
+    name: 'Meadows Trailblazer Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 6, maxHp: 45, speed: 7, critChance: 4 },
+    icon: 'cape',
+    description: 'Awarded for completing the Whispering Meadows Achievement Diary.',
+    sellValue: 185,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  sunbrook_diary_cape: {
+    id: 'sunbrook_diary_cape',
+    name: 'Sunbrook Harvester Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 7, maxHp: 50, attack: 6, magic: 6, speed: 5 },
+    icon: 'cape',
+    description: 'Awarded for completing the Sunbrook Crossing Achievement Diary.',
+    sellValue: 200,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  ironpeak_depths_diary_cape: {
+    id: 'ironpeak_depths_diary_cape',
+    name: 'Deep Shaft Prospector Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 10, maxHp: 70, attack: 8, magic: 8 },
+    icon: 'cape',
+    description: 'Awarded for completing the Ironpeak Deep Shafts Achievement Diary.',
+    sellValue: 230,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  blightwood_diary_cape: {
+    id: 'blightwood_diary_cape',
+    name: 'Blightwood Warden Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 11, maxHp: 85, attack: 10, magic: 10, critChance: 5 },
+    icon: 'cape',
+    description: 'Awarded for completing the Blightwood Glade Achievement Diary.',
+    sellValue: 260,
+    stackable: false,
     defaultRarity: 'epic'
   }
 };

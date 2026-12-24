@@ -111,6 +111,7 @@ export type QuestStageObjective =
   | {
       kind: 'smith_recipe';
       recipeId?: string;
+      recipeIds?: string[];
       outputTemplateId?: string;
       count: number;
       targetName: string;
@@ -3152,6 +3153,279 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     completionSummary: 'You dominated the volcanic rim and claimed the Caldera Watch Board bounty!'
   },
 
+  // ==================== ERA 1 HEARTLAND CROSS-SKILL & EXPLORATION QUESTS ====================
+  quest_era1_hearth_and_hunt: {
+    id: 'quest_era1_hearth_and_hunt',
+    order: 36,
+    name: 'Hearth & Boar Roast',
+    category: 'skilling',
+    difficulty: 'novice',
+    storyLine: 'side',
+    questPoints: 1,
+    startNpcId: 'npc_miller_tobias',
+    startNpcName: 'Miller Tobias',
+    startZoneId: 'meadows',
+    startLocationHint: 'Whispering Meadows — Old Mill Crossroads',
+    startHint: 'Speak to Miller Tobias outside the Old Mill ruins in Whispering Meadows (Lv. 4+).',
+    shortSummary:
+      'Hunt Wild Boars for fresh boar haunches, forage Sunleaf Herbs, and cook a Hearty Boar Roast at a Tier 2 Brick Kitchen to learn how combat drops power up Cooking.',
+    requirements: { minLevel: 4 },
+    acceptDialogue: {
+      greeting:
+        'Wild Boars in the north meadow drop prime haunches—pair one with Sunleaf Herbs and oak firewood at a Brick Kitchen and you have a feast that boosts ATK, DEF, and regeneration!',
+      acceptLabel: 'Accept: Hearth & Boar Roast',
+      acceptedReply: 'Hunt 3 Wild Boars, forage 2 Sunleaf Herbs, and cook 1 Hearty Boar Roast at a Tier 2 Brick Kitchen!'
+    },
+    stages: [
+      {
+        id: 'hunt_boars_for_roast',
+        journalEntry: 'Miller Tobias told me Wild Boars drop fresh haunches for Cooking. I should defeat 3 Wild Boars in Whispering Meadows.',
+        objectiveLabel: 'Defeat 3 Wild Boars in Whispering Meadows',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'wild_boar',
+          count: 3,
+          targetName: 'Wild Boar'
+        }
+      },
+      {
+        id: 'gather_sunleaf_for_roast',
+        journalEntry: 'Now I need 2 fresh Sunleaf Herbs to season the boar roast.',
+        objectiveLabel: 'Gather 2 Sunleaf Herbs from Herb Patches',
+        objective: {
+          kind: 'gather_herb',
+          herbTemplateId: 'sunleaf_herb',
+          count: 2,
+          targetName: 'Sunleaf Herb'
+        }
+      },
+      {
+        id: 'cook_boar_roast_dish',
+        journalEntry: 'I have boar hunting and herb foraging down! Now cook 1 Hearty Boar Roast at a Tier 2 Brick Kitchen (Valenhold Plaza, Mirrorlake, or Whisperwood).',
+        objectiveLabel: 'Cook 1 Hearty Boar Roast at a Tier 2 Brick Kitchen',
+        objective: {
+          kind: 'cook_recipe',
+          recipeId: 'cook_boar_roast',
+          outputTemplateId: 'boar_roast_platter',
+          count: 1,
+          targetName: 'Hearty Boar Roast'
+        }
+      },
+      {
+        id: 'report_tobias_roast',
+        journalEntry: 'I cooked a sizzling Hearty Boar Roast! Return to Miller Tobias outside the Old Mill in Whispering Meadows.',
+        objectiveLabel: 'Return to Miller Tobias in Whispering Meadows',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_miller_tobias',
+          buttonLabel: '[Cross-Skill Quest] Report Boar Roast Cooked',
+          npcReply: 'I could smell that Sunleaf sear from the Old Mill! Take these Herb-Seared Skewers and extra Boar Roasts for your adventures.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 220,
+      xp: 420,
+      skillXp: { cooking: 160, herblore: 100 },
+      items: [
+        { templateId: 'angler_herb_skewer', quantity: 2 },
+        { templateId: 'boar_roast_platter', quantity: 2 }
+      ],
+      summaryLines: [
+        '1 Quest Point & 420 Hero XP',
+        '+160 Cooking XP & +100 Herblore XP',
+        '2× Herb-Seared Perch Skewer & 2× Hearty Boar Roast',
+        '220 Gold'
+      ]
+    },
+    completionSummary: 'You hunted Wild Boars, foraged Sunleaf, and cooked a Hearty Boar Roast for Miller Tobias!'
+  },
+
+  quest_era1_slime_crack_delve: {
+    id: 'quest_era1_slime_crack_delve',
+    order: 37,
+    name: 'Crystals of Slime Crack',
+    category: 'skilling',
+    difficulty: 'novice',
+    storyLine: 'side',
+    questPoints: 1,
+    startNpcId: 'npc_healer',
+    startNpcName: 'Sister Elara',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Sanctuary Square',
+    startHint: 'Speak to Sister Elara by the Valenhold Sanctuary Fountain (Lv. 5+).',
+    shortSummary:
+      'Uncover the hidden Slime Crack fissure in southwest Whispering Meadows, defeat 4 Crystal Slimes for Viscous Slime Gel, and brew a Prospector’s Fortune Tonic at the Cauldron.',
+    requirements: { minLevel: 5 },
+    acceptDialogue: {
+      greeting:
+        'Scouts spotted a glowing fissure called Slime Crack along Whispering Meadows’ southwest cliffs! Crystal Slimes inside drop pure Viscous Slime Gel—perfect for brewing Prospector’s Fortune Tonics that supercharge every gathering skill.',
+      acceptLabel: 'Accept: Crystals of Slime Crack',
+      acceptedReply: 'Find Slime Crack in southwest Whispering Meadows, clear 4 Crystal Slimes, and brew 1 Prospector’s Fortune Tonic at my Sanctuary Cauldron!'
+    },
+    stages: [
+      {
+        id: 'visit_slime_crack',
+        journalEntry: 'Sister Elara asked me to find the hidden Slime Crack cavern along Whispering Meadows’ southwest cliffs.',
+        objectiveLabel: 'Discover and enter Slime Crack (SW Whispering Meadows)',
+        objective: {
+          kind: 'visit_zone',
+          zoneId: 'lair_slime_crack',
+          zoneName: 'Slime Crack'
+        }
+      },
+      {
+        id: 'slay_crystal_slimes',
+        journalEntry: 'I found Slime Crack! Now defeat 4 Crystal Slimes inside to collect Viscous Slime Gel.',
+        objectiveLabel: 'Defeat 4 Crystal Slimes inside Slime Crack',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'crystal_slime',
+          zoneId: 'lair_slime_crack',
+          count: 4,
+          targetName: 'Crystal Slime'
+        }
+      },
+      {
+        id: 'brew_prospector_tonic',
+        journalEntry: 'With Viscous Slime Gel and a Sunleaf Herb in hand, brew 1 Prospector’s Fortune Tonic at a Herblore Cauldron.',
+        objectiveLabel: 'Brew 1 Prospector’s Fortune Tonic at a Cauldron',
+        objective: {
+          kind: 'brew_elixir',
+          recipeId: 'brew_tonic_prospector',
+          outputTemplateId: 'tonic_prospector',
+          count: 1,
+          targetName: "Prospector's Fortune Tonic"
+        }
+      },
+      {
+        id: 'report_elara_slime_crack',
+        journalEntry: 'I brewed a shimmering Prospector’s Fortune Tonic! Return to Sister Elara in Valenhold Haven.',
+        objectiveLabel: 'Return to Sister Elara in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_healer',
+          buttonLabel: '[Cross-Skill Quest] Show Prospector Tonic',
+          npcReply: 'Flawless brewing! Keep two extra Prospector’s Tonics and Starlight Stones—remember, tonics stack right on top of cooked food!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 260,
+      xp: 520,
+      skillXp: { herblore: 180 },
+      items: [
+        { templateId: 'tonic_prospector', quantity: 2 },
+        { templateId: 'starlight_stone', quantity: 2 }
+      ],
+      summaryLines: [
+        '1 Quest Point & 520 Hero XP',
+        '+180 Herblore XP',
+        "2× Prospector's Fortune Tonic & 2× Starlight Stone",
+        '260 Gold'
+      ]
+    },
+    completionSummary: 'You uncovered Slime Crack, felled Crystal Slimes, and brewed a Prospector’s Fortune Tonic for Sister Elara!'
+  },
+
+  quest_era1_heartwood_masterwork: {
+    id: 'quest_era1_heartwood_masterwork',
+    order: 38,
+    name: 'Heartwood Masterwork',
+    category: 'skilling',
+    difficulty: 'intermediate',
+    storyLine: 'side',
+    questPoints: 2,
+    startNpcId: 'npc_warden_sylvi',
+    startNpcName: 'Warden Sylvi',
+    startZoneId: 'blightwood_glade',
+    startLocationHint: 'Blightwood Glade — North Ring Trail',
+    startHint: 'Speak to Warden Sylvi along the north trail of Blightwood Glade (Lv. 14+).',
+    shortSummary:
+      'Uncover Blighted Root Cavern, claim an Elder Blightwood Heartcore from Blightwood’s guardians or Elder Blightwood, bring it to Orin’s Tier 3 Indoor Grand Smithy, and forge a Heartland Sovereign Masterwork!',
+    requirements: { minLevel: 14 },
+    acceptDialogue: {
+      greeting:
+        'An Elder Blightwood Heartcore—dropped by Elder Blightwood, Blight Spore Wardens, or the Crypt Warden—can be tempered inside Orin’s Tier 3 Indoor Grand Smithy into a Heartland Sovereign Masterwork!',
+      acceptLabel: 'Accept: Heartwood Masterwork',
+      acceptedReply: 'Uncover Blighted Root Cavern, carry an Elder Blightwood Heartcore to Orin in Valenhold, and forge a Heartland Sovereign Masterwork!'
+    },
+    stages: [
+      {
+        id: 'visit_blight_burrow_masterwork',
+        journalEntry: 'Warden Sylvi sent me to uncover the Blighted Root Cavern along Blightwood Glade’s eastern ridge.',
+        objectiveLabel: 'Discover and enter Blighted Root Cavern (Blightwood Glade)',
+        objective: {
+          kind: 'visit_zone',
+          zoneId: 'lair_blight_burrow',
+          zoneName: 'Blighted Root Cavern'
+        }
+      },
+      {
+        id: 'deliver_heartcore_to_orin',
+        journalEntry: 'Now earn an Elder Blightwood Heartcore (from Blight Spore Wardens, Elder Blightwood, or the Crypt Warden) and show it to Forgemaster Orin inside his Valenhold Grand Smithy.',
+        objectiveLabel: 'Show 1 Elder Blightwood Heartcore to Forgemaster Orin (Valenhold)',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_blacksmith',
+          itemTemplateId: 'blightwood_heartcore',
+          count: 1,
+          consume: false,
+          buttonLabel: '[Masterwork Quest] Show Elder Blightwood Heartcore',
+          missingHint: 'Bring an Elder Blightwood Heartcore from Elder Blightwood, Blight Spore Wardens (Blighted Root Cavern), or Crypt Warden!',
+          npcReply: 'By the bellows, it’s humming with ancient sap-fire! Keep it in your pack and step up to my Tier 3 Grand Anvil right here to forge your Heartland Sovereign Masterwork!'
+        }
+      },
+      {
+        id: 'forge_heartwood_masterwork',
+        journalEntry: 'Orin inspected my Heartcore! Forge any Heartland Sovereign Masterwork (Greatsword, Warbow, Runestaff, or Sovereign Mantle) at Orin’s Tier 3 Indoor Grand Foundry.',
+        objectiveLabel: "Forge a Heartland Sovereign Masterwork at Orin's Grand Foundry",
+        objective: {
+          kind: 'smith_recipe',
+          recipeIds: [
+            'smith_heartwood_greatsword',
+            'smith_heartwood_warbow',
+            'smith_heartwood_runestaff',
+            'smith_heartwood_mantle'
+          ],
+          count: 1,
+          targetName: 'Heartland Sovereign Masterwork'
+        }
+      },
+      {
+        id: 'report_sylvi_masterwork',
+        journalEntry: 'I forged a Heartland Sovereign Masterwork in Orin’s Grand Foundry! Return to Warden Sylvi in Blightwood Glade.',
+        objectiveLabel: 'Return to Warden Sylvi in Blightwood Glade',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_warden_sylvi',
+          buttonLabel: '[Masterwork Quest] Present Heartwood Masterwork',
+          npcReply: 'Magnificent—the living grain of the elderwoods sings along the edge! You have truly mastered Heartland Valleys.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 950,
+      xp: 2400,
+      skillXp: { smithing: 420 },
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'heartland_banquet', quantity: 2 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: [
+        '2 Quest Points & 2,400 Hero XP',
+        '+420 Smithing XP',
+        '4× Starlight Stone, 2× Heartland Feast Banquet & 1× Warding Charm',
+        '950 Gold'
+      ]
+    },
+    completionSummary: 'You forged a Heartland Sovereign Masterwork in Orin’s Tier 3 Grand Foundry using an Elder Blightwood Heartcore!'
+  },
+
   // ==================== STARFALL ARCHIPELAGO PROLOGUE (4-MAP HANDS-ON TUTORIAL) ====================
   quest_tut_01_awakening: {
     id: 'quest_tut_01_awakening',
@@ -4492,8 +4766,9 @@ export function applyQuestEvent(
       }
     } else if (event.kind === 'item_smithed' && obj.kind === 'smith_recipe') {
       const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
+      const anyRecOk = !obj.recipeIds || obj.recipeIds.includes(event.recipeId);
       const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
-      if (recOk && outOk) {
+      if (recOk && anyRecOk && outOk) {
         matched = true;
         targetCount = obj.count;
         targetLabel = obj.targetName;

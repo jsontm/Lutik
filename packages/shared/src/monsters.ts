@@ -338,6 +338,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     crawlPulse: true,
     contactDamageMult: 0.62,
     drops: [
+      { templateId: 'slime_gel_vial', chance: 0.42 },
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.12 },
       { templateId: 'wooden_stick', chance: 0.045, luckBoost: 0.08 },
@@ -409,6 +410,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       label: 'CHARGE!'
     },
     drops: [
+      { templateId: 'wild_boar_haunch', chance: 0.55 },
+      { templateId: 'coarse_boar_hide', chance: 0.42 },
       { templateId: 'health_potion', chance: 0.18 },
       { templateId: 'starlight_stone', chance: 0.14 },
       { templateId: 'wooden_stick', chance: 0.045, luckBoost: 0.12 },
@@ -452,6 +455,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 20
     },
     drops: [
+      { templateId: 'spider_silk_spool', chance: 0.45 },
       { templateId: 'mana_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.15 },
       { templateId: 'sparkler_toy_wand', chance: 0.045, luckBoost: 0.12 },
@@ -484,6 +488,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     combatRole: 'Melee Stalker',
     meleeColor: '#e2ebf5',
     drops: [
+      { templateId: 'timberwolf_pelt', chance: 0.48 },
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.16 },
       { templateId: 'strider_boots', chance: 0.045 },
@@ -550,6 +555,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     combatRole: 'Heavy Club Bruiser',
     meleeColor: '#a3e635',
     drops: [
+      { templateId: 'golem_core_shard', chance: 0.34 },
+      { templateId: 'birch_log', chance: 0.3 },
       { templateId: 'health_potion', chance: 0.2 },
       { templateId: 'starlight_stone', chance: 0.2 },
       { templateId: 'gnarled_oak_branch', chance: 0.05, luckBoost: 0.15 },
@@ -883,6 +890,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
+      { templateId: 'blightwood_heartcore', chance: 0.55 },
       { templateId: 'starlight_stone', chance: 0.75 },
       { templateId: 'safe_charm', chance: 0.38 },
       { templateId: 'scroll_60_atk', chance: 0.3 },
@@ -1480,6 +1488,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
+      { templateId: 'blightwood_heartcore', chance: 1.0 },
       { templateId: 'starlight_stone', chance: 0.85 },
       { templateId: 'safe_charm', chance: 0.45 },
       { templateId: 'scroll_60_atk', chance: 0.32 },
@@ -1899,6 +1908,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     stancePauseMs: 210,
     attackRecoverMs: 560,
     drops: [
+      { templateId: 'wild_boar_haunch', chance: 0.45 },
+      { templateId: 'coarse_boar_hide', chance: 0.4 },
       { templateId: 'health_potion', chance: 0.18 },
       { templateId: 'starlight_stone', chance: 0.1 },
       { templateId: 'strider_boots', chance: 0.04, luckBoost: 0.08 },
@@ -1933,6 +1944,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     crawlPulse: true,
     contactDamageMult: 0.62,
     drops: [
+      { templateId: 'slime_gel_vial', chance: 0.75 },
+      { templateId: 'rune_essence', chance: 0.35 },
+      { templateId: 'golem_core_shard', chance: 0.3 },
       { templateId: 'health_potion', chance: 0.2 },
       { templateId: 'mana_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.18 },
@@ -1966,6 +1980,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     stancePauseMs: 220,
     attackRecoverMs: 560,
     drops: [
+      { templateId: 'spider_silk_spool', chance: 0.45 },
+      { templateId: 'oak_log', chance: 0.4 },
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.12 },
       { templateId: 'iron_coif', chance: 0.04, luckBoost: 0.1 },
@@ -1998,6 +2014,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     stancePauseMs: 180,
     attackRecoverMs: 500,
     drops: [
+      { templateId: 'iron_ore', chance: 0.35 },
+      { templateId: 'timberwolf_pelt', chance: 0.32 },
       { templateId: 'health_potion', chance: 0.18 },
       { templateId: 'mana_potion', chance: 0.14 },
       { templateId: 'starlight_stone', chance: 0.15 },
@@ -2030,6 +2048,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     stancePauseMs: 190,
     attackRecoverMs: 520,
     drops: [
+      { templateId: 'coarse_boar_hide', chance: 0.45 },
+      { templateId: 'wild_boar_haunch', chance: 0.35 },
+      { templateId: 'bronze_bar', chance: 0.25 },
       { templateId: 'health_potion', chance: 0.18 },
       { templateId: 'starlight_stone', chance: 0.16 },
       { templateId: 'iron_coif', chance: 0.045, luckBoost: 0.1 },
@@ -2072,6 +2093,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: true
     },
     drops: [
+      { templateId: 'golem_core_shard', chance: 0.8 },
+      { templateId: 'iron_ore', chance: 0.5 },
       { templateId: 'health_potion', chance: 0.22 },
       { templateId: 'starlight_stone', chance: 0.24 },
       { templateId: 'iron_coif', chance: 0.05, luckBoost: 0.12 },
@@ -2104,6 +2127,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     stancePauseMs: 200,
     attackRecoverMs: 580,
     drops: [
+      { templateId: 'spider_silk_spool', chance: 0.85 },
+      { templateId: 'moonpetal_leaf', chance: 0.4 },
       { templateId: 'health_potion', chance: 0.24 },
       { templateId: 'mana_potion', chance: 0.2 },
       { templateId: 'starlight_stone', chance: 0.26 },
@@ -2147,6 +2172,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: true
     },
     drops: [
+      { templateId: 'blightwood_heartcore', chance: 0.55 },
+      { templateId: 'golem_core_shard', chance: 0.5 },
+      { templateId: 'emberroot', chance: 0.45 },
       { templateId: 'health_potion', chance: 0.25 },
       { templateId: 'mana_potion', chance: 0.22 },
       { templateId: 'starlight_stone', chance: 0.28 },

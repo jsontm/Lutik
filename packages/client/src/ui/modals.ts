@@ -242,6 +242,9 @@ import {
   SVG_ICONS
 } from './abilityVisuals';
 import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from './pixelIcons';
+import * as socialPanelMod from './modalPanels/socialPanel';
+import * as skillingPanelMod from './modalPanels/skillingPanel';
+import * as atlasPanelMod from './modalPanels/atlasPanel';
 
 
 import {
@@ -375,67 +378,31 @@ let forgeSalvageConfirmItemId: string | null = null;
 let treeTierTab: JobTier | null = null;
 let lastTreePlayerId: string | null = null;
 
-type SocialPanelMod = typeof import('./modalPanels/socialPanel');
-type SkillingPanelMod = typeof import('./modalPanels/skillingPanel');
-type AtlasPanelMod = typeof import('./modalPanels/atlasPanel');
+type SocialPanelMod = typeof socialPanelMod;
+type SkillingPanelMod = typeof skillingPanelMod;
+type AtlasPanelMod = typeof atlasPanelMod;
 
-let socialPanelCache: SocialPanelMod | null = null;
-let skillingPanelCache: SkillingPanelMod | null = null;
-let atlasPanelCache: AtlasPanelMod | null = null;
-
-let socialPanelPromise: Promise<SocialPanelMod> | null = null;
-let skillingPanelPromise: Promise<SkillingPanelMod> | null = null;
-let atlasPanelPromise: Promise<AtlasPanelMod> | null = null;
+const socialPanelCache: SocialPanelMod = socialPanelMod;
+const skillingPanelCache: SkillingPanelMod = skillingPanelMod;
+const atlasPanelCache: AtlasPanelMod = atlasPanelMod;
 
 const latestContainerCtx = new WeakMap<HTMLElement, { modal: ModalId; ctx: ModalContext }>();
 
 function loadSocialPanel(): Promise<SocialPanelMod> {
-  if (socialPanelCache) return Promise.resolve(socialPanelCache);
-  if (!socialPanelPromise) {
-    socialPanelPromise = import('./modalPanels/socialPanel').then((mod) => {
-      socialPanelCache = mod;
-      return mod;
-    });
-  }
-  return socialPanelPromise;
+  return Promise.resolve(socialPanelCache);
 }
 
 function loadSkillingPanel(): Promise<SkillingPanelMod> {
-  if (skillingPanelCache) return Promise.resolve(skillingPanelCache);
-  if (!skillingPanelPromise) {
-    skillingPanelPromise = import('./modalPanels/skillingPanel').then((mod) => {
-      skillingPanelCache = mod;
-      return mod;
-    });
-  }
-  return skillingPanelPromise;
+  return Promise.resolve(skillingPanelCache);
 }
 
 function loadAtlasPanel(): Promise<AtlasPanelMod> {
-  if (atlasPanelCache) return Promise.resolve(atlasPanelCache);
-  if (!atlasPanelPromise) {
-    atlasPanelPromise = import('./modalPanels/atlasPanel').then((mod) => {
-      atlasPanelCache = mod;
-      return mod;
-    });
-  }
-  return atlasPanelPromise;
+  return Promise.resolve(atlasPanelCache);
 }
 
-/** Background-prefetches lazy modal chunks during idle frames after boot so tab switches stay instant. */
+/** Modal panels are statically bundled inside the preloaded modals chunk for instant, reliable opens. */
 export function prefetchHeavyModalPanels(): void {
-  const run = () => {
-    void loadAtlasPanel();
-    void loadSkillingPanel();
-    void loadSocialPanel();
-  };
-  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-    (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(run, {
-      timeout: 3500
-    });
-  } else {
-    setTimeout(run, 1800);
-  }
+  // No-op: socialPanel, skillingPanel, and atlasPanel are bundled directly with modals.
 }
 
 function renderLazyPanel<T>(
@@ -455,12 +422,19 @@ function renderLazyPanel<T>(
     container.dataset.lazyLoading = modal;
     container.innerHTML = `<div class="panel-card" style="padding:18px; text-align:center; color:var(--ink-muted); font-size:0.8rem;">Loading ${esc(getModalTitle(modal))}…</div>`;
   }
-  void loader().then((mod) => {
-    delete container.dataset.lazyLoading;
-    const latest = latestContainerCtx.get(container);
-    if (!container.isConnected || !latest || latest.modal !== modal) return;
-    invoke(mod, container, latest.ctx);
-  });
+  void loader()
+    .then((mod) => {
+      delete container.dataset.lazyLoading;
+      const latest = latestContainerCtx.get(container);
+      if (!container.isConnected || !latest || latest.modal !== modal) return;
+      invoke(mod, container, latest.ctx);
+    })
+    .catch(() => {
+      delete container.dataset.lazyLoading;
+      const latest = latestContainerCtx.get(container);
+      if (!container.isConnected || !latest || latest.modal !== modal) return;
+      container.innerHTML = `<div class="panel-card" style="padding:18px; text-align:center; color:var(--ink-muted); font-size:0.8rem;">Could not load ${esc(getModalTitle(modal))}. Re-open to retry.</div>`;
+    });
 }
 
 export function getModalTitle(modal: ModalId): string {

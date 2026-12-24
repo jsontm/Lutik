@@ -7496,6 +7496,12 @@ function formatBuffStatPills(b: ActiveBuff): string[] {
     const xpPct = Math.round(b.xpBonusPct * 100);
     pills.push(`${xpPct > 0 ? '+' : ''}${xpPct}% XP`);
   }
+  if (b.gatherSpeedBonus) {
+    pills.push(`+${Math.round(b.gatherSpeedBonus * 100)}% Gather Speed`);
+  }
+  if (b.doubleHarvestChance) {
+    pills.push(`+${Math.round(b.doubleHarvestChance * 100)}% Double Harvest`);
+  }
   if (b.fortuneBonus) pills.push('2× Gold & Drop Luck');
   return pills;
 }
