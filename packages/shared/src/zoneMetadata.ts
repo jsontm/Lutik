@@ -247,6 +247,14 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: true,
     npcs: [{ id: 'npc_pet_keeper', name: 'Keeper Willow (Pet Sanctuary)', role: 'pet_keeper' }]
   },
+  mirrorlake_boathouse: {
+    id: 'mirrorlake_boathouse',
+    name: "Barnaby's Boathouse",
+    subtitle: 'Lakeside Tackle Cabin • Weathered Nets, Spare Rods & Cold Silt Bench',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_finn_boathouse', name: 'Dockhand Finn', role: 'skilling_vendor' }]
+  },
   valenhold_library: {
     id: 'valenhold_library',
     name: 'Valenhold Grand Library',

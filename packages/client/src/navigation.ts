@@ -225,6 +225,39 @@ export function resolveActiveNavigationBeacon(
                 }
                 if (bestMon) return { x: bestMon.x, y: bestMon.y, label: obj.targetName, color: '#facc15', source: 'quest' };
               }
+              const gatherKind =
+                obj.kind === 'gather_fish'
+                  ? 'fishing_spot'
+                  : obj.kind === 'chop_tree'
+                    ? 'tree'
+                    : obj.kind === 'mine_ore'
+                      ? 'ore_vein'
+                      : obj.kind === 'gather_herb'
+                        ? 'herb_patch'
+                        : obj.kind === 'gather_essence'
+                          ? 'rune_essence_rock'
+                          : null;
+              if (gatherKind) {
+                let bestNode: { x: number; y: number } | null = null;
+                let bestDist = Infinity;
+                const nowMs = snapshot.serverTime ?? Date.now();
+                for (const node of snapshot.resourceNodes) {
+                  if (node.kind !== gatherKind) continue;
+                  if (gatherKind !== 'fishing_spot' && (node.hp <= 0 || node.depletedUntil > nowMs)) continue;
+                  // Prefer Lv.1 rod pool when fishing with starter rod on Ch. 2
+                  if (gatherKind === 'fishing_spot' && node.reqLevel > (player.skills?.fishing?.level ?? 1) + 1) continue;
+                  if (gatherKind === 'fishing_spot' && node.tierId && node.tierId !== 'shallow_fish' && !player.toolBelt?.fish_net) {
+                    continue;
+                  }
+                  const d = Math.hypot(node.x - player.x, node.y - player.y);
+                  if (d < bestDist) {
+                    bestDist = d;
+                    bestNode = node;
+                  }
+                }
+                const gatherLabel = 'targetName' in obj ? obj.targetName : quest.name;
+                if (bestNode) return { x: bestNode.x, y: bestNode.y, label: gatherLabel, color: '#38bdf8', source: 'quest' };
+              }
             } else {
               const zName = WORLD_MAP_ZONE_MAP[targetZone]?.name ?? targetZone;
               const routed = routeToZonePortal(map, snapshot, targetZone, `${quest.name} (${zName})`, '#facc15', 'quest');

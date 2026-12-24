@@ -392,6 +392,30 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 5.6, y: 9.2 },
     { kind: 'brazier', x: 10.4, y: 9.2 }
   ],
+  mirrorlake: [
+    // Warm dockside lanterns & stacked bait crates flanking Barnaby's Boathouse porch
+    { kind: 'brazier', x: 34.1, y: 9.2 },
+    { kind: 'brazier', x: 38.3, y: 9.2 },
+    { kind: 'supply_crates', x: 38.4, y: 8.0 }
+  ],
+  mirrorlake_boathouse: [
+    // Lakeside dock slip railing & cozy cedar boathouse interior furnishings
+    { kind: 'supply_crates', x: 2.0, y: 2.0 },
+    { kind: 'supply_crates', x: 13.4, y: 2.0 },
+    { kind: 'herb_shelf', x: 5.4, y: 1.7 },
+    { kind: 'herb_shelf', x: 10.6, y: 1.7 },
+    // Finn's cold-silt specimen bench & nautical chart table
+    { kind: 'banquet_table', x: 3.3, y: 4.8 },
+    { kind: 'arcane_crystal', x: 4.3, y: 4.5 },
+    { kind: 'war_table', x: 12.2, y: 5.2 },
+    // Stacked bait crates & warm stove braziers lighting the cedar floorboards
+    { kind: 'supply_crates', x: 2.2, y: 9.4 },
+    { kind: 'bookshelf', x: 13.6, y: 8.4 },
+    { kind: 'brazier', x: 5.8, y: 4.1 },
+    { kind: 'brazier', x: 10.2, y: 4.1 },
+    { kind: 'brazier', x: 5.8, y: 9.3 },
+    { kind: 'brazier', x: 10.2, y: 9.3 }
+  ],
   valenhold_library: [
     // Floor-to-ceiling illuminated archive bookshelves lining the Grand Library
     { kind: 'bookshelf', x: 2.0, y: 1.6 },

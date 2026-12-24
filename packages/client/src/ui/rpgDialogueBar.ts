@@ -68,7 +68,7 @@ function extractNpcShortTag(npcName: string): string {
       .split('(')[0]
       .split(/\s+the\s+/i)[0]
       .replace(
-        /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Miner|Quartermaster|Blacksmith|Elder|Old)\s+/i,
+        /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster|Dockhand|Prospector)\s+/i,
         ''
       )
       .trim()

@@ -1092,6 +1092,10 @@ function buildMirrorlake(): ZoneBlueprint {
   // Spacious terracotta-brick culinary terrace set cleanly east of the lakeside walkway
   paintRect(tiles, 35, 16, 40, 20, 'stone');
 
+  // Barnaby's Boathouse (solid 3x2 timber lakeside cabin tucked right behind Old Barnaby) + cozy porch path
+  paintRect(tiles, 35, 7, 37, 8, 'wall');
+  paintRect(tiles, 34, 9, 38, 10, 'path');
+
   // Four handcrafted timber fishing piers extending cleanly into Mirrorlake
   paintRect(tiles, 28, 13, 32, 14, 'bridge'); // East Main Pier (Rod Pool & Net Shoal)
   paintRect(tiles, 17, 7, 18, 10, 'bridge'); // North Cove Pier (Fly Eddy & Harpoon Deep)
@@ -1106,7 +1110,7 @@ function buildMirrorlake(): ZoneBlueprint {
     map: {
       id: 'mirrorlake',
       name: 'Mirrorlake Shores',
-      subtitle: 'Peaceful Zone • Expansive Crescent Lake, 4 Fishing Piers & Brick Kitchen',
+      subtitle: "Peaceful Zone • Crescent Lake, Barnaby's Boathouse, 4 Fishing Piers & Brick Kitchen",
       width: w,
       height: h,
       isSafeZone: true,
@@ -1289,6 +1293,18 @@ function buildMirrorlake(): ZoneBlueprint {
           rect: { minX: 43.1, maxX: 44, minY: 12.9, maxY: 15.1 },
           edge: 'east',
           style: 'path'
+        },
+        {
+          id: 'portal_enter_mirrorlake_boathouse',
+          x: 36,
+          y: 9,
+          label: "Barnaby's Boathouse",
+          targetZoneId: 'mirrorlake_boathouse',
+          targetX: 7.5,
+          targetY: 9,
+          rect: { minX: 36.0, maxX: 37.0, minY: 8.95, maxY: 9.55 },
+          edge: 'north',
+          style: 'door'
         },
         {
           id: 'portal_mirrorlake_starlight',
@@ -4906,7 +4922,8 @@ function makeInteriorRoom(
   exitY: number,
   customize?: (tiles: TileType[][]) => void,
   npcs: ZoneMapData['npcs'] = [],
-  resourceNodes: ZoneMapData['resourceNodes'] = []
+  resourceNodes: ZoneMapData['resourceNodes'] = [],
+  exitTarget?: { zoneId: string; label: string }
 ): ZoneBlueprint {
   const tiles = makeGrid(w, h, floorTile, 'wall');
   const doorLeft = Math.floor(w / 2) - 1;
@@ -4935,8 +4952,8 @@ function makeInteriorRoom(
           id: `portal_exit_${id}`,
           x: doorLeft,
           y: h - 2,
-          label: 'Exit to Valenhold Haven',
-          targetZoneId: 'valenhold',
+          label: exitTarget?.label ?? 'Exit to Valenhold Haven',
+          targetZoneId: exitTarget?.zoneId ?? 'valenhold',
           targetX: exitX,
           targetY: exitY,
           rect: { minX: doorLeft - 0.1, maxX: doorRight + 1.1, minY: h - 0.9, maxY: h },
@@ -4947,6 +4964,39 @@ function makeInteriorRoom(
     },
     spawns: []
   };
+}
+
+function buildMirrorlakeBoathouseInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'mirrorlake_boathouse',
+    "Barnaby's Boathouse",
+    'Lakeside Tackle Cabin • Weathered Nets, Spare Rods & Cold Silt Bench',
+    16,
+    12,
+    'path',
+    36,
+    10,
+    (tiles) => {
+      // Cedar plank central jetty runner + stone hearth apron + indoor shallow skiff slip along west wall
+      paintRect(tiles, 7, 3, 8, 10, 'bridge');
+      paintRect(tiles, 6, 3, 9, 4, 'stone');
+      paintRect(tiles, 2, 6, 4, 8, 'water');
+    },
+    [
+      {
+        id: 'npc_finn_boathouse',
+        name: 'Dockhand Finn',
+        role: 'skilling_vendor',
+        x: 8,
+        y: 4,
+        sprite: 'npc_pet_keeper',
+        dialogue:
+          "Mind the wet planks! I'm Finn—I mend Barnaby's nets, keep the spare rods waxed, and watch the Mirrorlake shoals."
+      }
+    ],
+    [],
+    { zoneId: 'mirrorlake', label: 'Exit to Mirrorlake Shores' }
+  );
 }
 
 function buildValenholdBankInterior(): ZoneBlueprint {
@@ -5708,7 +5758,8 @@ export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ 
   valenhold_salon: buildValenholdSalonInterior(),
   valenhold_wizard_tower: buildValenholdWizardTowerInterior(),
   valenhold_knight_fortress: buildValenholdKnightFortressInterior(),
-  valenhold_archery_tower: buildValenholdArcheryTowerInterior()
+  valenhold_archery_tower: buildValenholdArcheryTowerInterior(),
+  mirrorlake_boathouse: buildMirrorlakeBoathouseInterior()
 }))();
 
 export const LAIR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ (() => ({

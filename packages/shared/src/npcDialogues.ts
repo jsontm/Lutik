@@ -593,19 +593,20 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Whoa there—don't spook the perch! Hah, just teasing, {playerName}! I'm Old Barnaby, Mirrorlake's resident angler.",
+        text: "Whoa there—don't spook the perch! Hah, just teasing, {playerName}! I'm Old Barnaby. That weathered cabin behind me is my boathouse, and these four piers are my whole kingdom.",
         replies: [
           {
             id: 'barnaby_intro_fish',
             label: 'The lake looks packed with fish!',
-            playerLine: "Nice to meet you, Barnaby! I can actually see schools swimming right under the water!",
-            npcReaction: "Aye! Rod pools, net shoals, fly eddies, even deep harpoon waters—every spot takes the right tool, and cooked fish heals better than half the potions in town!"
+            playerLine: "Nice to meet you, Barnaby! I can actually see schools darting right beneath the pier!",
+            npcReaction: "Aye, Mirrorlake's been good to Valenhold for forty winters—though the deep shoals have been acting jumpy since last night's chill.",
+            npcFollowUp: "Step into my boathouse anytime to say hello to young Finn, or come ask me about proper tackle when you're ready to cast!"
           },
           {
             id: 'barnaby_intro_cook',
-            label: 'Can I cook what I catch?',
-            playerLine: "Good to meet you, Barnaby! Do I cook my catches right by the shore?",
-            npcReaction: "You bet! There's a Field Kitchen right up the bank, or Valenhold's big Plaza Kitchen for bigger buff feasts. Tight lines, {playerName}!"
+            label: 'Do folks cook what they catch right here?',
+            playerLine: "Good to meet you, Barnaby! Smells like woodsmoke down the bank—is there a lakeside kitchen?",
+            npcReaction: "You bet! Field Kitchen's just down the stone terrace south of the pier. Nothing steadies a {classTitle}'s nerve like fresh grilled perch over hot oak coals."
           }
         ]
       }
@@ -614,13 +615,64 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Patience wins the biggest lunkers, {playerName}. Wait for the tug on your line and you'll haul in rare catches before you know it!",
+        text: "You hear that low splash out by the western reeds, {playerName}? Either a trophy bass is hunting, or the deep current's shifting again.",
         replies: [
           {
             id: 'barnaby_chat_ok',
-            label: 'Tight lines, Barnaby!',
-            playerLine: "Thanks for the tips, Barnaby—I'll cast a line!",
-            npcReaction: "May your net stay heavy and your boots stay dry!"
+            label: 'How are you and Finn holding up out here?',
+            playerLine: "How's the boathouse holding up? Finn keeping those nets mended?",
+            npcReaction: "Best dockhand I ever had—even if he insists on bottling every odd pebble and cold silt-clump that washes ashore. Tight lines, {playerName}!"
+          },
+          {
+            id: 'barnaby_chat_spots',
+            label: 'Where do the rarer fish bite?',
+            playerLine: "Which pier should I try once my fishing arm gets stronger?",
+            npcReaction: "Shallow perch hug this East Pier, fly trout love the North Cove eddy, and the deep western dropoff is spear-and-harpoon water. Upgrade your kit with me whenever you're ready!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_finn_boathouse: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Oh—hey! Watch the wet plank by the skiff slip! I'm Finn—I mend Old Barnaby's nets, wax the spare rods, and keep the stove burning in here.",
+        replies: [
+          {
+            id: 'finn_intro_cabin',
+            label: "Cozy setup you've got inside this boathouse!",
+            playerLine: "Nice to meet you, Finn! I'm {playerName}. Love the smell of cedar and pine pitch in here.",
+            npcReaction: "Hah, thanks! Barnaby built this place before Valenhold's south gate even had stone arches. Come warm up by the stove anytime the lake wind bites!"
+          },
+          {
+            id: 'finn_intro_silt',
+            label: "What's that pale glowing jar on your workbench?",
+            playerLine: "Hey Finn—what's that frosty jar sitting over on your workbench?",
+            npcReaction: "Wild, right? Scraped that cold silver silt off the west cove nets this morning. Set it right beside the hearth an hour ago and it STILL feels like winter ice!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Hey {playerName}! Still keeping that Driftwood Rod dry? I've been watching the skiff slip water—ripples keep rolling in from the northern creek even when there's zero wind.",
+        replies: [
+          {
+            id: 'finn_chat_pier',
+            label: 'Any luck figuring out the cold silt?',
+            playerLine: "Have you figured out what that freezing ash-silt actually is?",
+            npcReaction: "Not yet—Sister Elara asked me to keep a sealed sample for her. Whatever's pulsing beneath the valley, I'm glad a {classTitle} like you is tracking it down!"
+          },
+          {
+            id: 'finn_chat_thanks',
+            label: 'Thanks again for waxing that rod for me.',
+            playerLine: "That Driftwood Rod casts smooth as silk, Finn. Thanks for setting it up!",
+            npcReaction: "Anytime! Tell Barnaby I've got fresh cedar floats drying whenever you're ready for bigger fish out on the deep piers."
           }
         ]
       }
@@ -1283,43 +1335,46 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     },
     {
       speaker: 'npc',
-      mood: 'warm',
-      text: "Bless you, {playerName}! These cores are still shimmering—I'll have enough healing salve for the whole town guard tonight.",
+      mood: 'warn',
+      text: "Bless you, {playerName}... wait. Hold one up to the fountain light. Do you see that pale violet vein pulsing inside the gel? Meadow slimes are supposed to glow pure leaf-green.",
       replies: [
         {
           id: 'msq1_elara_glad',
-          label: 'Happy to help Valenhold!',
-          playerLine: "Glad to pitch in! What should I learn next to get stronger?",
-          npcReaction: "Take this Traveler's Cloak and potions as thanks! When you catch your breath, talk to me again—I want to introduce you to Valenhold's finest gatherers and smiths."
+          label: 'Violet? What could be souring the slimes?',
+          playerLine: "Now that you mention it, those cores felt ice-cold when I picked them up. What's causing it?",
+          npcReaction: "That's what worries me—slimes drink straight from the valley's springs. If the groundwater is turning cold and strange, Valenhold's food, timber, and mines might be feeling it too.",
+          npcFollowUp: "Take this Valenhold Cloak and potions as thanks for guarding the gate. Catch your breath, then speak with me again—I need someone sharp to survey Mirrorlake, Whisperwood, and Ironpeak."
         },
         {
           id: 'msq1_elara_next',
-          label: 'Those slimes barely slowed me down.',
-          playerLine: "Those slimes were good practice—ready for whatever comes next!",
-          npcReaction: "Spoken like a true {classTitle}! Wear this Traveler's Cloak with pride, and speak with me when you're ready for Chapter 2—combat steel needs skilling craft behind it!"
+          label: "Whatever's out there, I'm ready to track it down.",
+          playerLine: "Those slimes were jumpy, too—like something underground spooked them. Point me where to look next!",
+          npcReaction: "Spoken like a true {classTitle}! Wear this Valenhold Cloak with pride, and speak with me right away for Chapter 2—we need to check in with Barnaby, Rowan, and Torin before the valley's supplies sour."
         }
       ]
     }
   ],
 
-  // === Main Story Ch. 2: Tools of the Trade ===
+  // === Main Story Ch. 2: Tools of the Realm (The Hollow Pulse Survey) ===
   'accept:quest_msq_02_tools_of_trade': [
     {
       speaker: 'npc',
-      mood: 'warm',
-      text: "You handled yourself wonderfully against the slimes, {playerName}. Before you push into Briarwood, every great hero learns to live off the land.",
+      mood: 'warn',
+      text: "I tested those three Meadow Slime Cores in pure sanctuary water, {playerName}. The violet glow didn't fade—it drifted straight to the bottom like cold ash. Something beneath the Heartland is stirring.",
       replies: [
         {
           id: 'msq2_accept_yes',
-          label: 'Who should I meet first?',
-          playerLine: "Makes sense—good food and forged gear will keep me alive. Who should I visit?",
-          npcReaction: "Visit Old Barnaby at Mirrorlake, Forester Rowan in Whisperwood, and Master Miner Torin at Ironpeak Quarry—then bring Torin's ore sample to Orin at the Forge!"
+          label: "I'll check the lake, forest, and quarry myself.",
+          playerLine: "If the valley's water and earth are turning strange, Valenhold needs eyes out there right now. Where do I start?",
+          npcReaction: "Take my sealed field survey west to Old Barnaby at Mirrorlake Shores first. If the lake's turning sour, Barnaby will have spotted it in his morning nets.",
+          npcFollowUp: "From there, follow the trail north to Forester Rowan in Whisperwood and west to Master Miner Torin in Ironpeak Quarry—and don't just listen; put a real rod, hatchet, and pickaxe to the test!"
         },
         {
           id: 'msq2_accept_craft',
-          label: 'I want to craft my own gear too!',
-          playerLine: "I definitely want to fish, mine, and forge my own sets!",
-          npcReaction: "Then you'll love this tour! Meet Barnaby, Rowan, and Torin around the Heartland, and deliver Torin's sample to Orin the Forgemaster."
+          label: 'Wait—could whatever spooked the slimes hit Valenhold?',
+          playerLine: "Think whatever's waking up underground could threaten the town gates?",
+          npcReaction: "Bram and Orin fear it might—which is why Valenhold needs fresh rations from Mirrorlake, sound oak beams from Whisperwood, and live copper ore from Ironpeak tested in Orin's furnace.",
+          npcFollowUp: "Start west at Mirrorlake Shores with Old Barnaby—hand him my sealed survey and see what he's pulled out of the water!"
         }
       ]
     }
@@ -1328,60 +1383,235 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Sister Elara sent me over, Barnaby! I'm learning the Heartland's trades."
+      text: "Barnaby! Sister Elara sent me over from Valenhold with her field survey—the slime cores outside the East Gate are glowing cold-violet, and she thinks the valley's water is souring."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "...Cold-violet, you say? Step closer to the pier planks, {playerName}. Last night my deep western nets came up coated in freezing silver silt—and half the perch in the cove bolted straight into the shallows!",
+      replies: [
+        {
+          id: 'msq2_barnaby_safe',
+          label: 'Are the shallow fish still safe to feed Valenhold?',
+          playerLine: "If Valenhold's watchmen are eating Mirrorlake fish, we need to know right now whether the shallow shoals are clean!",
+          npcReaction: "Aye—a {classTitle} who thinks about the whole town, not just swinging steel! No sense guessing from the grass when the water's right at our boots.",
+          npcFollowUp: "Duck inside Barnaby's Boathouse right behind me and talk to young Finn. He jarred a scoop of that freezing silt on his workbench and hung my spare Driftwood Rod right beside the stove!"
+        },
+        {
+          id: 'msq2_barnaby_cast',
+          label: "Hand me a rod—let's pull a live catch right now!",
+          playerLine: "Don't just tell me about the shoals, Barnaby—lend me a rod and let's pull a live perch off this pier and inspect it!",
+          npcReaction: "Hah! Now THAT'S the grit I was hoping Elara sent me! I like someone who tests the water with their own hands instead of listening to an old man ramble.",
+          npcFollowUp: "Step right through that door behind me into Barnaby's Boathouse—young Finn will show you the icy silt jar and hand over my spare Driftwood Casting Rod!"
+        }
+      ]
+    },
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Got it—I'll head inside Barnaby's Boathouse, check the silt jar with Finn, grab your Driftwood Rod, and bring a live catch right back to you!"
+    }
+  ],
+  'stage:quest_msq_02_tools_of_trade:visit_finn_boathouse': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Hey—you must be {playerName}! Barnaby hollered through the shutter that you're checking on the lake. Look over at my workbench—I set that silver silt right beside the stove an hour ago and it STILL hasn't thawed!",
+      replies: [
+        {
+          id: 'msq2_finn_silt',
+          label: 'Inspect the frosty silt jar—what does it smell like?',
+          playerLine: "Whoa... it's frost-cold even next to the brazier. Smells faintly like wet iron and dead chimney ash.",
+          npcReaction: "Right?! I've worked these piers since I was knee-high and Mirrorlake's NEVER smelled like forge ash! Whatever's stirring, it drifted straight down from the northern ridge stream.",
+          npcFollowUp: "Here—Barnaby told me to press his spare Driftwood Rod straight into your hands. Fresh waxed line, brass eyelets—I'll clip it right onto your Tool Belt so it draws automatically!"
+        },
+        {
+          id: 'msq2_finn_rod',
+          label: "Seal that jar for Elara—hand me Barnaby's rod!",
+          playerLine: "Keep that silt sealed tight for Sister Elara! Hand me Barnaby's spare rod and I'll test the live shoals off the pier.",
+          npcReaction: "Already waxed the line and checked the knots for you! Here—take Barnaby's Driftwood Rod. I'll clip it straight onto your Tool Belt so you don't even have to unequip your weapon!",
+          npcFollowUp: "Step right back outside onto the East Pier, tap the shimmering Rod Pool, and haul up a live fish for Barnaby to check!"
+        }
+      ]
+    },
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Nice balance on this rod! I'm heading back out onto Mirrorlake Pier to pull up a live catch right now."
+    }
+  ],
+  'stage:quest_msq_02_tools_of_trade:report_barnaby_catch': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Got one, Barnaby! Pulled a fresh catch straight off your East Pier with the Driftwood Rod—take a look at the gills."
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Hah! Good woman, that Elara! Remember, {playerName}: match your fishing tool to the water spot, cook your catch at a kitchen, and you'll never run short on healing food. Head north to Forester Rowan in Whisperwood next!"
+      text: "Bright crimson gills, clear eyes, tight silver scales—hah! Thank the tides, {playerName}! The shallow shoals are clean as spring snow. Valenhold's watchmen won't miss a hot meal tonight!",
+      replies: [
+        {
+          id: 'msq2_barnaby_where',
+          label: 'Then where did that icy ash-silt come from?',
+          playerLine: "If the shallows are clean, then that cold ash-silt Finn jarred had to wash in from upstream.",
+          npcReaction: "Sharp as a fillet knife! Mirrorlake's northern feeder creek cuts straight down through Whisperwood Grove. Keep that Driftwood Rod clipped to your belt—you've got real angler's hands!",
+          npcFollowUp: "Hurry north-east to Whisperwood Grove and warn Forester Rowan what's drifting in the water—and swing back anytime for Line & Lure when you want my full tackle shop of nets, fly rods, and spears!"
+        },
+        {
+          id: 'msq2_barnaby_rod',
+          label: 'Glad the lake is safe—mind if I keep the rod?',
+          playerLine: "Good to hear town rations are safe! Mind if I hold onto this Driftwood Rod?",
+          npcReaction: "It's yours, {playerName}! Any hero who pulls a clean catch on their first cast earns the ash. (Come back for Line & Lure whenever you want to unlock nets, fly rods, spears, and deeper gear!)",
+          npcFollowUp: "Now run north-east to Forester Rowan in Whisperwood Grove—that icy silt washed straight down out of his woods!"
+        }
+      ]
     }
   ],
   'stage:quest_msq_02_tools_of_trade:meet_rowan': [
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Forester Rowan! Barnaby sent me north from Mirrorlake."
+      text: "Forester Rowan! Old Barnaby sent me up from Mirrorlake—freezing ash-silt washed down from your northern stream and coated his deep nets."
     },
     {
       speaker: 'npc',
-      mood: 'warm',
-      text: "Welcome to Whisperwood, {playerName}! Oak and Birch here fuel cooking hearths, bowcraft, and Runewoven gear alike. Next, head west to Ironpeak Quarry and introduce yourself to Master Miner Torin!"
+      mood: 'warn',
+      text: "So I wasn't imagining it... Look up along the northern creek, {playerName}. Three healthy oaks went pale-barked overnight, and agitated beasts have been crawling into the Mossy Tree Hollow up on the ridge.",
+      replies: [
+        {
+          id: 'msq2_rowan_axe',
+          label: 'Valenhold needs solid East Gate beams—hand me an axe.',
+          playerLine: "If trouble is creeping toward Valenhold, Bram needs strong oak timber for the East Gate. Lend me a hatchet and let's test the trees here!",
+          npcReaction: "Spoken like someone who actually gets splinters under their nails! Take my spare Field Hatchet—I'll clip it straight onto your Tool Belt.",
+          npcFollowUp: "Step over to one of the sunlit Oak Trees in this southern clearing and fell 2 fresh Oak Logs. If the heartwood splits rich and golden, the blight hasn't touched the south glade!"
+        },
+        {
+          id: 'msq2_rowan_blight',
+          label: 'Is the southern grove still healthy enough to fell?',
+          playerLine: "Has that cold ash-blight reached the southern clearing yet, or is the timber here still sound?",
+          npcReaction: "Only one honest way to know a tree—open its grain with real iron! Here, clip my Field Hatchet onto your Tool Belt.",
+          npcFollowUp: "Walk up to an Oak Tree right around camp and split 2 fresh Oak Logs for me—bring 'em back and we'll read the rings together!"
+        }
+      ]
+    },
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Feels solid in the grip! Let me step over to those Oaks and bring back two clean cuts."
+    }
+  ],
+  'stage:quest_msq_02_tools_of_trade:report_rowan_timber': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Here you go, Rowan—two fresh Oak Logs straight off the southern glade. How's the grain look?"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Sweet sap, tight golden rings, not a trace of ash-rot! Hah—that's pure Heartland oak, {playerName}! I'll haul a wagonload down to Valenhold's East Gate before sundown.",
+      replies: [
+        {
+          id: 'msq2_rowan_roots',
+          label: 'So the chill is coming from even further upriver?',
+          playerLine: "If the southern glade is clean, the cold ash has to be welling up from the headwaters beneath the northern ridge.",
+          npcReaction: "Dead right—and Master Miner Torin's shafts in Ironpeak Quarry cut straight underneath those headwaters! Keep that Field Hatchet clipped to your belt (and ask me about The Woodsman's Edge anytime for guild axes).",
+          npcFollowUp: "Follow the ravine trail west out of Whisperwood straight into Ironpeak Quarry and ask Torin if the bedrock itself is shaking!"
+        },
+        {
+          id: 'msq2_rowan_torin',
+          label: "I'll head west to Ironpeak Quarry and check with Torin.",
+          playerLine: "Sounds like Master Miner Torin is closest to whatever's pulsing underground—I'll head to Ironpeak right now.",
+          npcReaction: "Take that Field Hatchet with my blessing—and swing back for The Woodsman's Edge whenever you want heavier axes for Silver Birch and Ancient Elderwood. Tell Torin I said watch his ceiling beams!"
+        }
+      ]
     }
   ],
   'stage:quest_msq_02_tools_of_trade:meet_torin': [
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Master Torin! I'm making the rounds for Sister Elara and Rowan—ready to see the Quarry."
+      text: "Master Torin! I've been tracking a strange trail for Sister Elara—violet slime cores in the Meadows, icy ash-silt in Mirrorlake, and gray creek roots in Whisperwood."
     },
     {
       speaker: 'npc',
+      mood: 'warn',
+      text: "By the Mountain Forge, I KNEW it wasn't just my old knees! Every dusk a low rumble rolls right through this quarry floor—cracked open Old Prospector Durn's drift up on the north ledge, too!",
+      replies: [
+        {
+          id: 'msq2_torin_pick',
+          label: "Lend me a pickaxe—I'll chip a live copper seam for Orin.",
+          playerLine: "Orin needs live ore straight from the rock to see what's coursing through the valley. Hand me a pickaxe!",
+          npcReaction: "Hah! Finally a {classTitle} who'd rather strike live stone than carry dusty courier papers! Here—clip my Prospector Pick right onto your Tool Belt.",
+          npcFollowUp: "Head down the ramp to any Copper Seam and chip out 2 fresh Copper Ore. Watch closely when the rock splits—you'll see pale violet sparks dancing right inside the vein!"
+        },
+        {
+          id: 'msq2_torin_rumble',
+          label: 'What could make the whole quarry bedrock hum?',
+          playerLine: "A rumble strong enough to cave open a drift and chill a lake... what's down beneath Ironpeak?",
+          npcReaction: "Ancient stone—older than Valenhold's walls, running east all the way under the Sunken Catacombs! Don't take my word for it, {playerName}—clip my Prospector Pick onto your Tool Belt.",
+          npcFollowUp: "Strike a Copper Seam down the ramp and mine 2 fresh Copper Ore. Bring 'em up to the light and see what's threading through the metal!"
+        }
+      ]
+    },
+    {
+      speaker: 'player',
       mood: 'proud',
-      text: "A hero who actually respects the pickaxe! Here, {playerName}—take this gleaming Ironpeak Ore Sample back to Orin at Valenhold Forge. He'll put a real hammer in your hands!"
+      text: "Pickaxe is belted—I'm heading down to the Copper Seams right now to see those sparks for myself."
+    }
+  ],
+  'stage:quest_msq_02_tools_of_trade:report_torin_ore': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Torin—look at these two chunks of Copper Ore I just pulled off the vein! Pale violet threads are shimmering right inside the raw copper!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Hoo-boy... cold to the touch, just like Barnaby's silt and Elara's slime cores! That ain't natural copper luster, {playerName}—something ancient is bleeding power straight through our bedrock.",
+      replies: [
+        {
+          id: 'msq2_torin_orin',
+          label: 'Orin needs to test this live ore in his furnace!',
+          playerLine: "If anyone in Valenhold can read metal under heat, it's Orin the Forgemaster. Wrap that chunk up—I'll run it straight to his smithy!",
+          npcReaction: "Already wrapped tight in oilcloth so the spark stays live! Keep my Prospector Pick on your belt—and come back for Pick & Spark anytime you want Ironpeak Guild pickaxes for Iron and Silver.",
+          npcFollowUp: "Run this Ironpeak Ore Sample straight inside Orin's Smithy in Valenhold Haven!"
+        },
+        {
+          id: 'msq2_torin_gear',
+          label: 'Can a smith even forge metal touched by that glow?',
+          playerLine: "Wait—is violet-veined ore ruined, or can Orin actually temper it?",
+          npcReaction: "Only one dwarf-trained smith in the valley can answer that! Take this wrapped Ironpeak Ore Sample straight to Orin's Smithy—and keep that Prospector Pick clipped to your belt, rookie. You earned it!"
+        }
+      ]
     }
   ],
   'stage:quest_msq_02_tools_of_trade:deliver_sample_orin': [
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Orin! Master Torin sent me back from Ironpeak Quarry with this rich ore sample for you."
+      text: "Orin! I fished Mirrorlake with Barnaby, split oak for Rowan, and just mined this violet-veined Copper Ore from Ironpeak Quarry for Torin—toss it in the coals!"
     },
     {
       speaker: 'npc',
-      mood: 'proud',
-      text: "WHOA—look at the luster on this vein! Torin wasn't kidding about you, {playerName}!",
+      mood: 'warn',
+      text: "*HSSSSS!* ...Stand back, {playerName}! Did you see that silver-violet flare before it cooled?! Look at the metal left in the tongs—hard as tempered star-iron, humming like a bell.",
       replies: [
         {
           id: 'msq2_orin_ready',
-          label: 'Ready to forge something real!',
-          playerLine: "Now that I've met all the mentors, show me how to temper real gear!",
-          npcReaction: "That's what I like to hear! Take this starter metalworking haul, and talk to me again when you're ready for Chapter 3—Forge & Fang!"
+          label: "What's causing that pulse beneath the valley?",
+          playerLine: "Slimes turning violet, icy silt in Mirrorlake, tremors in Ironpeak—Orin, what IS waking up under Valenhold?",
+          npcReaction: "Crypt-resonance. The sealed heartstone deep beneath the Sunken Catacombs hasn't pulsed like this in fifty years—and every wild wolf, spider, and goblin east in Briarwood is feeling the tremor!",
+          npcFollowUp: "Take these 3 Starlight Stones and Barnaby's smoked rations. Catch your breath, then speak with me for Chapter 3—we're tempering your steel before you march east into Briarwood Thicket!"
         },
         {
           id: 'msq2_orin_thanks',
-          label: 'Good to know where all the materials are.',
-          playerLine: "Fish, timber, ore—I feel like I actually know the whole valley now!",
-          npcReaction: "And that knowledge will carry you all the way to Lv. 200 Masterworks! Catch your breath, then ask me about Chapter 3 when you're ready to temper steel."
+          label: 'At least we have the lake, timber, and steel ready.',
+          playerLine: "Barnaby's shallows are clean, Rowan's oak beams are solid, and I've got rod, axe, and pickaxe on my belt—let's sharpen my blade next!",
+          npcReaction: "That's the backbone of a real Valenhold defender! Whatever's waking beneath the Sunken Catacombs is already driving the Briarwood beasts mad.",
+          npcFollowUp: "Take these 3 Starlight Stones and rations—talk to me again whenever you're ready for Chapter 3 so we temper your gear at my anvil!"
         }
       ]
     }
@@ -1392,19 +1622,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Alright, {playerName}—time to test your steel! Upgrade any piece of gear at my anvil, then march into Briarwood Thicket and thin out the wild beasts crowding the road.",
+      text: "That Crypt-resonance we pulled out of Torin's ore is already driving the Timber Wolves and Briar Spiders in Briarwood Thicket wild, {playerName}. Before you step past Whispering Meadows, use those Starlight Stones at my anvil to temper any weapon or armor +1!",
       replies: [
         {
           id: 'msq3_accept_go',
-          label: "I'll temper my gear and head into Briarwood!",
-          playerLine: "Let's fire up the anvil—Briarwood's beasts won't know what hit them!",
-          npcReaction: "Hah! Once you've tempered your gear and pushed back the Briarwood packs, report straight to Vex the Slayer Master in Valenhold's North Plaza."
+          label: "I'll temper my gear and push into Briarwood!",
+          playerLine: "Let's fire up the Starlight Forge—once my steel's tempered, I'll head east into Briarwood Thicket!",
+          npcReaction: "Hah! Hammer one piece to +1, clear 8 frenzied beasts in Briarwood Thicket, and report straight to Vex the Slayer Master in Valenhold's East Square—he's been tracking what's riling them up!"
         },
         {
           id: 'msq3_accept_warn',
-          label: 'What monsters lurk in Briarwood?',
-          playerLine: "What's waiting for me past Whispering Meadows?",
-          npcReaction: "Web-slinging Briar Spiders, fast Timber Wolves, and heavy Briar Brutes—and they drop killer Briarstalker and Timberwolf gear! Report to Vex once you clear them."
+          label: 'What beasts are waiting past Whispering Meadows?',
+          playerLine: "What's waiting for me once I cross into Briarwood Thicket?",
+          npcReaction: "Web-slinging Briar Spiders, snarling Timber Wolves, and towering Briar Brutes—driven frantic by that underground hum. Temper your gear +1 first, clear 8 of them, and report to Vex!"
         }
       ]
     }
@@ -1413,24 +1643,25 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Vex! Orin sent me—I tempered my gear and pushed back the Briarwood packs."
+      text: "Vex! Orin sent me—I tempered my steel at his forge and pushed back the frenzied packs in Briarwood Thicket."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Not a scratch—well, maybe a few spider webs. Not bad at all, {playerName}. You're starting to look like a real hunter.",
+      text: "Barely a scratch—just a few spider threads on your cloak. Not bad at all, {playerName}. That Starlight temper held true.",
       replies: [
         {
           id: 'msq3_vex_next',
-          label: "What's the bigger threat out there?",
-          playerLine: "Those wolves seemed spooked—is something bigger pushing them toward town?",
-          npcReaction: "Sharp instincts. Goblin raiders have fortified an outpost past Briarwood and they're looting Valenhold's supply trains. Speak to me again when you're ready for Chapter 4."
+          label: 'The wolves looked spooked—is something pushing them east?',
+          playerLine: "Those wolves weren't hunting normally—they were fleeing from deeper down the road. Did your scouts spot who's stirring the woods?",
+          npcReaction: "Sharp instincts. Goblin raiders have fortified an outpost south of Briarwood—they're raiding Valenhold's supply trains AND digging straight toward the Sunken Catacombs!",
+          npcFollowUp: "Take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for your 1st Job Trial at Lv. 10, and return to me when you're ready to smash the Goblin Outpost!"
         },
         {
           id: 'msq3_vex_ready',
-          label: 'Give me the next target!',
-          playerLine: "Point me at the next threat, Vex—I'm warmed up now!",
-          npcReaction: "Take your reward first, hotshot. When you're stocked up on potions, talk to me and we'll hit the Goblin Outpost."
+          label: 'Point me at the next lead!',
+          playerLine: "I'm warmed up now, Vex—where does the trail lead past Briarwood?",
+          npcReaction: "Goblin Raiders have fortified an outpost past the thicket and they're digging straight toward the Sunken Catacombs. Take your reward, earn your 1st Job Trial, and come back for Chapter 4!"
         }
       ]
     }
@@ -1441,19 +1672,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Listen up, {playerName}. Goblin Footmen and Raiders have hijacked Valenhold's supply wagons at the Goblin Outpost. Smash their front line and recover 3 Stolen Supply Crates for Bram.",
+      text: "Listen up, {playerName}. Goblin Footmen and Raiders hijacked Bram's eastern supply wagons and hauled them back to the Goblin Outpost—my scouts swear they're stockpiling powder to blast open the old Catacomb seal.",
       replies: [
         {
           id: 'msq4_accept_go',
-          label: "I'll get Bram's supplies back.",
-          playerLine: "No goblin steals from Valenhold on my watch—I'm heading to the Outpost!",
-          npcReaction: "Keep moving when their Raiders throw daggers, and watch for Goblin Cutthroat gear drops—high crit, high speed. Bring the crates straight to Bram!"
+          label: "I'll smash their line and reclaim Bram's crates!",
+          playerLine: "No goblin warband loots Valenhold or cracks open a sealed crypt on my watch—I'm marching on the Outpost!",
+          npcReaction: "Keep moving when their Raiders throw daggers, smash 10 raiders, and bring those 4 Stolen Supply Crates straight back to Bram in Market Square!"
         },
         {
           id: 'msq4_accept_prep',
-          label: 'Any combat advice for the Outpost?',
-          playerLine: "Do they swarm together at the Outpost?",
-          npcReaction: "They try! Pull a couple at a time, dodge their ranged daggers, and use AoE abilities when they clump. Bram will pay handsomely for those 3 crates."
+          label: 'Any tactical advice for storming the Outpost?',
+          playerLine: "Do they fight in packs at the Goblin Outpost?",
+          npcReaction: "They try! Pull a couple at a time, Step-dodge their ranged daggers, and bring cooked Mirrorlake food to stay topped off. Bram's counting on those supply crates!"
         }
       ]
     }
@@ -1462,24 +1693,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Bram! Recovered all 3 Stolen Supply Crates straight from the Goblin Outpost!"
+      text: "Bram! Broke the Goblin Outpost line and hauled back your Stolen Supply Crates—not a single barrel missing!"
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "By the Seven Stars—you actually brought 'em back intact, {playerName}! Valenhold owes you a huge debt!",
+      text: "By the Seven Stars—you actually brought 'em back intact, {playerName}! Wait... look at the chalk symbols the goblins scratched onto the lids. That's the seal of the Moonlit Crypt!",
       replies: [
         {
           id: 'msq4_bram_crypt',
-          label: "The goblins mentioned something in the Crypt...",
-          playerLine: "I overheard the goblins panicking about undead spilling out of Sunken Catacombs.",
-          npcReaction: "You heard right—Lyra the Gatekeeper by the North Gate has been asking for a proven {classTitle} to investigate the Moonlit Crypt. Go see her for Chapter 5!"
+          label: 'The goblins were panicking about undead rising...',
+          playerLine: "I overheard their raiders panicking about skeletons pouring out of the Sunken Catacombs—the tremor we traced in Ironpeak came from down there!",
+          npcReaction: "Everything connects—the violet slimes, Barnaby's cold silt, Torin's trembling quarry! Lyra the Gatekeeper by the North Gate has been waiting for a proven {classTitle} to enter the Moonlit Crypt. Go see her for Chapter 5!"
         },
         {
           id: 'msq4_bram_reward',
-          label: 'Just doing my job as a Valenhold hero.',
-          playerLine: "Always happy to keep Market Square stocked, Bram!",
-          npcReaction: "Here's your reward—and when you're ready for your first real dungeon run, Lyra the Gatekeeper needs you for the Moonlit Crypt Expedition!"
+          label: 'Time to end whatever is pulsing beneath Valenhold.',
+          playerLine: "Glad Market Square is stocked again, Bram—now I'm going to finish what started at the East Gate!",
+          npcReaction: "Take your reward with all of Valenhold's gratitude—Lyra the Gatekeeper is waiting at the North Gate to lead you into the Moonlit Crypt Expedition!"
         }
       ]
     }
@@ -1490,19 +1721,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Bram told me you broke the Goblin front, {playerName}. Now we face the real shadow beneath the valley: the undead in Sunken Catacombs and Lutik's Crypt Warden inside the Moonlit Crypt.",
+      text: "Bram told me you traced the tremor from Mirrorlake all the way to the Goblin Outpost, {playerName}. The source lies right beneath our boots: the restless dead of Sunken Catacombs and Lutik's Crypt Warden waking inside the Moonlit Crypt.",
       replies: [
         {
           id: 'msq5_accept_bold',
-          label: "I'm ready to face the Crypt Warden!",
-          playerLine: "Point me toward the Catacombs and the Moonlit Crypt—I'll put the Crypt Warden to rest!",
-          npcReaction: "That's the courage Valenhold needs! Thin out the undead in Sunken Catacombs, then step through my Party Quest gate—solo or with allies—and clear the Moonlit Crypt!"
+          label: "I'll silence the Crypt Warden and quiet the valley!",
+          playerLine: "Point me down into the Catacombs and the Moonlit Crypt—I'll put the Crypt Warden back to rest!",
+          npcReaction: "That's the courage Valenhold needs! Push back the undead in Sunken Catacombs, then step through my Party Quest gate—solo or with allies—and bring down the Crypt Warden!"
         },
         {
           id: 'msq5_accept_solo',
-          label: 'Can I clear the Moonlit Crypt solo or in a party?',
-          playerLine: "Do I need a full party to clear the Moonlit Crypt, or can I brave it myself?",
-          npcReaction: "Either works! A party makes it faster and livelier, or a well-geared solo hero with cooked food and potions can conquer it too. Return to me once the Warden falls!"
+          label: 'Should I bring allies into the Moonlit Crypt?',
+          playerLine: "Do I need a party for the Moonlit Crypt, or can I brave the Warden myself?",
+          npcReaction: "Either works! Allies make the crypt halls faster and livelier, or a well-tempered solo {classTitle} stocked with Mirrorlake rations and elixirs can conquer it too. Return to me once the Warden falls!"
         }
       ]
     }
@@ -1511,24 +1742,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Lyra—the Sunken Catacombs are pushed back, and Lutik's Crypt Warden has fallen!"
+      text: "Lyra—the Sunken Catacombs are pushed back, and Lutik's Crypt Warden has fallen! The hollow rumble beneath the stone finally stopped."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Incredible work, {playerName}! You stepped off the Starfall ferry as a rookie and just conquered Valenhold's first great dungeon!",
+      text: "Can you feel it, {playerName}? Even the breeze off Mirrorlake feels warm again! You arrived as a stranger from Starfall Isle and just saved the entire Heartland!",
       replies: [
         {
           id: 'msq5_lyra_next',
-          label: "What's waiting beyond the Heartland?",
-          playerLine: "That was a rush! Where does the road lead next?",
-          npcReaction: "Your 1st Job Trial at Lv. 10, the Ashen Ruins, Sunscorched Dunes, Frostpeak, and all the Eras up to Lv. 200! Take your Crypt Expedition rewards—you've earned your place as a true Champion of Valenhold!"
+          label: 'Where does the road lead beyond the Heartland?',
+          playerLine: "Valenhold is safe—what other frontiers across Lutik need a blade like mine?",
+          npcReaction: "The Ashen Ruins, Sunscorched Dunes, Frostpeak Citadel, and deeper realms beyond—every frontier has its own storms waiting. Take your Crypt Expedition rewards, Champion of Valenhold!"
         },
         {
           id: 'msq5_lyra_thanks',
-          label: "I couldn't have done it without Valenhold's help.",
-          playerLine: "Bram, Elara, Orin, Vex—this whole town really had my back.",
-          npcReaction: "And now you're one of its finest defenders, {playerName}. Wear your victory proudly—your legend across Lutik has only just begun!"
+          label: "I couldn't have done it without the whole town.",
+          playerLine: "Elara, Barnaby, Finn, Rowan, Torin, Orin, Vex—every clue came from them.",
+          npcReaction: "And now your name stands right beside theirs in Valenhold's chronicles, {playerName}. Wear your victory proudly—your legend across Lutik has only just begun!"
         }
       ]
     }

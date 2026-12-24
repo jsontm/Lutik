@@ -11,7 +11,7 @@ import {
   type ZoneMapData,
   type ZoneSubAreaDef
 } from '@lutik/shared';
-import { VALENHOLD_BUILDINGS, type WorldBuildingPlacement } from '../scenery';
+import { MIRRORLAKE_BUILDINGS, VALENHOLD_BUILDINGS, type WorldBuildingPlacement } from '../scenery';
 import worldMapParchmentUrl from '../assets/lutik-world-map.webp';
 import heartlandRegionParchmentUrl from '../assets/region-heartland-valleys.webp';
 
@@ -481,6 +481,12 @@ function drawIllustratedValenholdBuilding(
       roofDark = '#b0996e';
       trimColor = '#5b4118';
       ridgeColor = '#f5d26b';
+      break;
+    case 'cottage_boathouse':
+      roofLight = '#347599';
+      roofDark = '#1d4b66';
+      trimColor = '#162c3d';
+      ridgeColor = '#ebd09d';
       break;
     case 'cottage_forge':
       roofLight = '#69625d';
@@ -1174,11 +1180,10 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
     }
   }
 
-  // 4. Illustrated Valenhold Architectural Buildings (11 bespoke roofs, chimneys, spires, battlements!)
-  if (isValenhold) {
-    for (const b of VALENHOLD_BUILDINGS) {
-      drawIllustratedValenholdBuilding(ctx, b, offsetX, offsetY, tilePx);
-    }
+  // 4. Illustrated Architectural Buildings (Valenhold + Mirrorlake Boathouse!)
+  const mapBuildings = isValenhold ? VALENHOLD_BUILDINGS : map.id === 'mirrorlake' ? MIRRORLAKE_BUILDINGS : [];
+  for (const b of mapBuildings) {
+    drawIllustratedValenholdBuilding(ctx, b, offsetX, offsetY, tilePx);
   }
 
   // 5. Village & Quarry World Props (fences, boulders, stumps, braziers, crystals, archery targets, minecarts)

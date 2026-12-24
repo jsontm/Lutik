@@ -1474,6 +1474,55 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     reqSkillLevel: 1,
     defaultRarity: 'common'
   },
+  barnaby_driftwood_rod: {
+    id: 'barnaby_driftwood_rod',
+    name: "Barnaby's Driftwood Rod",
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fishing_pole',
+    description:
+      'Weathered driftwood casting rod handed down from Barnaby’s Boathouse. Auto-draws from your Tool Belt at any Rod Pool! Complete Line & Lure to unlock full Tackle Shop gear.',
+    sellValue: 0,
+    toolKind: 'fishing_pole',
+    fishingToolStyle: 'rod',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
+  rowan_field_hatchet: {
+    id: 'rowan_field_hatchet',
+    name: "Rowan's Field Hatchet",
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'axe',
+    description:
+      'Sturdy forester’s felling hatchet loaned by Forester Rowan in Whisperwood Grove. Auto-draws from your Tool Belt to chop Oak Trees!',
+    sellValue: 0,
+    toolKind: 'axe',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
+  torin_prospector_pick: {
+    id: 'torin_prospector_pick',
+    name: "Torin's Prospector Pick",
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'pickaxe',
+    description:
+      'Well-balanced quarry prospector pick handed over by Master Miner Torin in Ironpeak Quarry. Auto-draws from your Tool Belt to mine Copper Seams!',
+    sellValue: 0,
+    toolKind: 'pickaxe',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
 
   // Capes (rendered live behind your hero!)
   traveler_cloak: {

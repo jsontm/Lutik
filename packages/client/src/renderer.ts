@@ -118,7 +118,7 @@ import {
   type PetTrailState
 } from './petSprites';
 import { hash2d } from './pixelArt';
-import { INTERIOR_PROPS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPlacement } from './scenery';
+import { INTERIOR_PROPS, MIRRORLAKE_BUILDINGS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPlacement } from './scenery';
 import type { SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
@@ -4004,9 +4004,14 @@ export class WorldRenderer {
       }
     }
 
-    // Medieval Valenhold Village Cottages & standing village / interior props (braziers, counters, vaults, racks)
-    if (isValenhold) {
-      for (const b of VALENHOLD_BUILDINGS) {
+    // Medieval Valenhold Village Cottages & Mirrorlake Boathouse
+    const zoneBuildings = isValenhold
+      ? VALENHOLD_BUILDINGS
+      : this.map.id === 'mirrorlake'
+        ? MIRRORLAKE_BUILDINGS
+        : [];
+    if (zoneBuildings.length > 0) {
+      for (const b of zoneBuildings) {
         const img = sceneryAtlas.buildings.get(b.kind);
         if (!img) continue;
         yItems.push({
@@ -4020,7 +4025,7 @@ export class WorldRenderer {
             const drawH = (b.h + overhangTiles) * ts;
             ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-            // Cozy rising pixel chimney smoke above Orin's Stone Forge
+            // Cozy rising pixel chimney smoke above Orin's Stone Forge & Barnaby's Boathouse
             if (b.hasChimneySmoke) {
               for (let s = 0; s < 3; s++) {
                 const cycle = ((now / 1800 + s * 0.33) % 1);
@@ -4052,6 +4057,8 @@ export class WorldRenderer {
           }
         });
       }
+    }
+    if (isValenhold) {
 
       // Subtle Fountain Plaza mist & water sparkles
       yItems.push({
@@ -13104,9 +13111,10 @@ export class WorldRenderer {
       }
     }
 
-    // 3. Warm Valenhold cottage windows at dusk/night
-    if (this.map.id === 'valenhold' && nightW >= 0.08) {
-      for (const b of VALENHOLD_BUILDINGS) {
+    // 3. Warm Valenhold & Mirrorlake Boathouse cottage windows at dusk/night
+    if ((this.map.id === 'valenhold' || this.map.id === 'mirrorlake') && nightW >= 0.08) {
+      const litBuildings = this.map.id === 'valenhold' ? VALENHOLD_BUILDINGS : MIRRORLAKE_BUILDINGS;
+      for (const b of litBuildings) {
         const glowSprite = b.kind === 'tower_wizard' ? crystalNightGlow : warmGlow;
         drawPool(b.x + b.w * 0.5, b.y + b.h * 0.65, ts * (b.w * 0.72), glowSprite, nightW * 0.48);
       }
@@ -14886,6 +14894,21 @@ export class WorldRenderer {
         rivet: '#4ade80',
         selectGlow: '#86efac',
         glintRgb: '220, 252, 231'
+      },
+      // Barnaby's Boathouse: weathered lakeside driftwood post & sea-slate plaque with brass rivets
+      mirrorlake_boathouse: {
+        material: 'oak',
+        outline: '#10222e',
+        postLight: '#7b634b',
+        postDark: '#4f3e2e',
+        postTop: '#a3876a',
+        boardFace: '#25536e',
+        boardTop: '#4c88ab',
+        boardBottom: '#163447',
+        etch: '#bae6fd',
+        rivet: '#fde047',
+        selectGlow: '#7dd3fc',
+        glintRgb: '224, 242, 254'
       },
       // Bram's Provisioner Store: classic warm rustic oak matching Valenhold's thatched cottages
       valenhold_shop: {

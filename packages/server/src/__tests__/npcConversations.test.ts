@@ -10,6 +10,7 @@ import {
   NPC_CHARACTER_SCRIPTS,
   OVERWORLD_BLUEPRINTS,
   INTERIOR_BLUEPRINTS,
+  isBoxWalkable,
   QUEST_CONVERSATION_SCRIPTS,
   QUEST_LIST,
   type ServerMessage
@@ -235,5 +236,88 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
       expect(healerDlg.payload.autoOpenService).toBe(false);
       expect(healerDlg.payload.choices.every((c) => c.action === 'close')).toBe(true);
     }
+  });
+
+  it("features Barnaby's Boathouse with Dockhand Finn, interactive back-and-forth choices on every Ch. 2 stage, and live Driftwood Rod fishing", async () => {
+    // 1. Barnaby's Boathouse interior & bidirectional Mirrorlake doorway portals are valid & walkable
+    const mirrorlake = OVERWORLD_BLUEPRINTS.mirrorlake.map;
+    const boathouse = INTERIOR_BLUEPRINTS.mirrorlake_boathouse?.map;
+    expect(boathouse).toBeDefined();
+    expect(isBoxWalkable(boathouse!, boathouse!.spawnX, boathouse!.spawnY)).toBe(true);
+    const enterPortal = mirrorlake.portals.find((p) => p.targetZoneId === 'mirrorlake_boathouse');
+    const exitPortal = boathouse!.portals.find((p) => p.targetZoneId === 'mirrorlake');
+    expect(enterPortal).toBeDefined();
+    expect(exitPortal).toBeDefined();
+    expect(isBoxWalkable(mirrorlake, exitPortal!.targetX, exitPortal!.targetY)).toBe(true);
+
+    const finn = boathouse!.npcs.find((n) => n.id === 'npc_finn_boathouse');
+    expect(finn).toBeDefined();
+    expect(NPC_CHARACTER_SCRIPTS.npc_finn_boathouse?.firstMeeting.length).toBeGreaterThanOrEqual(1);
+    expect(NPC_CHARACTER_SCRIPTS.npc_finn_boathouse?.casualChat.length).toBeGreaterThanOrEqual(1);
+
+    // 2. Every single talk/deliver stage of Ch. 2 has real interactive back-and-forth choices (no flat 2-line wiki dumps!)
+    const ch2 = QUEST_LIST.find((q) => q.id === 'quest_msq_02_tools_of_trade')!;
+    const hero = createNewPlayer('Helios', 'knight', { startOnTutorial: true, skipTutorial: true });
+    const interactiveStages = ch2.stages.filter(
+      (s) => s.objective.kind === 'talk_npc' || s.objective.kind === 'deliver_item'
+    );
+    expect(interactiveStages.length).toBe(8);
+    for (let i = 0; i < ch2.stages.length; i++) {
+      const stage = ch2.stages[i];
+      if (stage.objective.kind !== 'talk_npc' && stage.objective.kind !== 'deliver_item') continue;
+      const beats = buildQuestStageConversation(hero, ch2, stage, i >= ch2.stages.length - 1);
+      const replyCount = beats.reduce((sum, b) => sum + (b.replies?.length ?? 0), 0);
+      expect(replyCount, `Ch. 2 stage ${stage.id} must have >= 2 player dialogue choices`).toBeGreaterThanOrEqual(2);
+    }
+
+    // 3. End-to-end Mirrorlake flow: Barnaby -> Finn inside Boathouse -> auto-belts Driftwood Rod -> live Rod Pool cast works immediately!
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const player = await world.addPlayer('Helios', 'knight', (m) => msgs.push(m));
+    player.quests = {
+      quest_msq_01_valenhold_call: { status: 'completed', stage: 3, counters: {} },
+      quest_msq_02_tools_of_trade: { status: 'in_progress', stage: 0, counters: {} }
+    };
+    player.discoveredZones = ['valenhold', 'mirrorlake'];
+
+    // Talk to Barnaby on Mirrorlake Pier
+    world.handleMessage(player.id, { type: 'fast_travel', targetZoneId: 'mirrorlake' }, 1000);
+    const barnaby = mirrorlake.npcs.find((n) => n.id === 'npc_angler')!;
+    player.x = barnaby.x;
+    player.y = barnaby.y + 1;
+    world.handleMessage(
+      player.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_angler', action: 'advance_quest', questId: 'quest_msq_02_tools_of_trade' },
+      1100
+    );
+    expect(player.quests.quest_msq_02_tools_of_trade.stage).toBe(1);
+
+    // Step through Barnaby's Boathouse door and talk to Dockhand Finn -> receives Barnaby's Driftwood Rod on Tool Belt!
+    player.x = enterPortal!.x;
+    player.y = enterPortal!.y;
+    world.handleMessage(player.id, { type: 'use_portal', portalId: enterPortal!.id }, 1200);
+    expect(player.zoneId).toBe('mirrorlake_boathouse');
+    player.x = finn!.x;
+    player.y = finn!.y + 1;
+    world.handleMessage(
+      player.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_finn_boathouse', action: 'advance_quest', questId: 'quest_msq_02_tools_of_trade' },
+      1300
+    );
+    expect(player.toolBelt?.fish_rod?.templateId).toBe('barnaby_driftwood_rod');
+    expect(player.quests.quest_msq_02_tools_of_trade.stage).toBe(2);
+
+    // Exit back onto Mirrorlake Shores and cast at East Pier Rod Pool right away using Barnaby's Driftwood Rod!
+    player.x = exitPortal!.x;
+    player.y = exitPortal!.y;
+    world.handleMessage(player.id, { type: 'use_portal', portalId: exitPortal!.id }, 1400);
+    expect(player.zoneId).toBe('mirrorlake');
+    player.x = 29;
+    player.y = 13;
+    msgs.length = 0;
+    world.handleMessage(player.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1500);
+    const fishStart = msgs.find((m) => m.type === 'fishing_start');
+    expect(fishStart && fishStart.type === 'fishing_start' && fishStart.session.toolTemplateId).toBe('barnaby_driftwood_rod');
   });
 });

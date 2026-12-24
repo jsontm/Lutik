@@ -408,7 +408,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_msq_03_forge_and_fang',
     questPoints: 1,
     shortSummary:
-      'Meet Valenhold’s three master gatherers — Barnaby (Fishing), Rowan (Woodcutting), and Torin (Mining) — and carry an Ironpeak Ore Sample back to Orin’s Forge.',
+      'Trace the cold violet tremor through Mirrorlake, Whisperwood, and Ironpeak—test each craft hands-on with Barnaby, Finn, Rowan, and Torin, and bring live ore to Orin’s Smithy.',
     startNpcId: 'npc_healer',
     startNpcName: 'Sister Elara',
     startZoneId: 'valenhold',
@@ -419,57 +419,150 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       minLevel: 2,
       completedQuests: ['quest_msq_01_valenhold_call']
     },
+    onStageItems: {
+      visit_finn_boathouse: [{ templateId: 'barnaby_driftwood_rod', quantity: 1, slotIntoToolBelt: true }],
+      meet_rowan: [{ templateId: 'rowan_field_hatchet', quantity: 1, slotIntoToolBelt: true }],
+      meet_torin: [{ templateId: 'torin_prospector_pick', quantity: 1, slotIntoToolBelt: true }]
+    },
     acceptDialogue: {
       greeting:
-        'A sword alone will not carry you across Lutik! True heroes live off the land — catching fish for rations, felling timber, and mining ore to smith and temper stronger gear. Go introduce yourself to Old Barnaby at Mirrorlake, Forester Rowan in Whisperwood, and Master Miner Torin in Ironpeak Quarry!',
+        'Those Meadow Slime Cores you brought me weren’t ordinary ooze—they carry a cold violet taint, as if something deep beneath the valley is souring our waters and shaking the bedrock. Valenhold needs clean rations, sound gate timber, and tested steel. Take my sealed survey west to Old Barnaby at Mirrorlake Shores first!',
       acceptLabel: 'Begin Main Story: Ch. 2 — Tools of the Realm',
       acceptedReply:
-        'Start west at Mirrorlake Shores with Old Barnaby, then visit Forester Rowan in Whisperwood Grove and Master Miner Torin in Ironpeak Quarry. Each can also teach you to unlock their specialty tools!'
+        'Start west at Mirrorlake Shores with Old Barnaby. Check the lake shoals with him, follow the trail north to Forester Rowan in Whisperwood, and see Master Miner Torin in Ironpeak Quarry!'
     },
     stages: [
       {
         id: 'meet_barnaby',
         journalEntry:
-          'Sister Elara encouraged me to meet Valenhold’s skilling masters. First stop: Old Barnaby the Angler west of town at Mirrorlake Shores.',
-        objectiveLabel: 'Meet Old Barnaby at Mirrorlake Shores (west of Valenhold)',
+          'Sister Elara noticed a cold violet taint inside the Meadow Slime Cores. She asked me to bring her field survey west to Old Barnaby at Mirrorlake Shores.',
+        objectiveLabel: 'Speak with Old Barnaby at Mirrorlake Shores (west)',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_angler',
-          buttonLabel: '[Ch. 2] Introduce yourself to Old Barnaby (Fishing)',
+          buttonLabel: "[Ch. 2] Show Sister Elara's Field Survey to Old Barnaby",
           npcReply:
-            'Ah, Elara sent you! Mirrorlake teems with trout, perch, and bass — fish here and cook at the hearth for cheap healing food. Anytime you want your first Fishing Pole, ask me about Line & Lure! Next, head north-east of Valenhold to meet Forester Rowan.'
+            'Cold silver silt fouled my west nets last night! Duck into Barnaby’s Boathouse right behind me—young Finn has the silt jar and my spare Driftwood Rod waiting for you.'
+        }
+      },
+      {
+        id: 'visit_finn_boathouse',
+        journalEntry:
+          'Old Barnaby told me freezing silver silt rose out of Mirrorlake’s west trench last night. He asked me to step inside Barnaby’s Boathouse right behind him to inspect the silt and borrow his spare rod from Dockhand Finn.',
+        objectiveLabel: "Meet Dockhand Finn inside Barnaby's Boathouse",
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_finn_boathouse',
+          buttonLabel: "[Ch. 2] Inspect the cold silt & claim Barnaby's Driftwood Rod",
+          npcReply:
+            'Weird, right? Even next to the stove that silt stays ice-cold! Here—clip Barnaby’s Driftwood Rod onto your belt, step out onto the East Pier, and haul up a live fish for him!'
+        }
+      },
+      {
+        id: 'catch_mirrorlake_fish',
+        journalEntry:
+          'Dockhand Finn clipped Barnaby’s Driftwood Rod onto my Tool Belt and showed me the freezing ash-silt. Now I should step back outside onto Mirrorlake’s East Pier and catch a live fish so Barnaby can inspect the gills.',
+        objectiveLabel: 'Catch 1 fish off Mirrorlake Pier',
+        objective: {
+          kind: 'gather_fish',
+          zoneId: 'mirrorlake',
+          count: 1,
+          targetName: 'Mirrorlake Catch'
+        }
+      },
+      {
+        id: 'report_barnaby_catch',
+        journalEntry:
+          'I pulled a fresh catch right off Mirrorlake Pier! Let me bring it over to Old Barnaby so he can check whether the shallow shoals are safe for Valenhold.',
+        objectiveLabel: 'Show your fresh catch to Old Barnaby',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_angler',
+          buttonLabel: '[Ch. 2] Show your fresh Mirrorlake catch to Barnaby',
+          npcReply:
+            'Bright gills and clear eyes—the shallow shoals are clean! Keep that Driftwood Rod, and hurry north-east to Forester Rowan in Whisperwood Grove—that icy silt washed straight down his creek!'
         }
       },
       {
         id: 'meet_rowan',
         journalEntry:
-          'Old Barnaby introduced me to Mirrorlake Fishing. Next, I should meet Forester Rowan in Whisperwood Grove (north-east of Valenhold).',
-        objectiveLabel: 'Meet Forester Rowan in Whisperwood Grove (north-east)',
+          'Mirrorlake’s shallow fish are clean, but Barnaby thinks the freezing ash-silt washed down from the northern stream. I need to warn Forester Rowan in Whisperwood Grove (north-east of Valenhold).',
+        objectiveLabel: 'Warn Forester Rowan in Whisperwood Grove',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_woodsman',
-          buttonLabel: '[Ch. 2] Introduce yourself to Forester Rowan (Woodcutting)',
+          buttonLabel: "[Ch. 2] Warn Forester Rowan about Mirrorlake's cold silt",
           npcReply:
-            'Welcome to Whisperwood! Chop timber here to fuel cooking hearths and craft bow shafts — ask me about The Woodsman’s Edge whenever you want your first Iron Hatchet. Head across to Ironpeak Quarry next to see Master Miner Torin!'
+            'So the creek really IS carrying ash-blight... Take my Field Hatchet—step over to the sunlit southern oaks and fell 2 fresh Oak Logs so we can check if the heartwood is still strong for Valenhold’s East Gate!'
+        }
+      },
+      {
+        id: 'chop_whisperwood_oak',
+        journalEntry:
+          'Forester Rowan clipped his Field Hatchet onto my Tool Belt. He wants me to fell 2 fresh Oak Logs in Whisperwood Grove so we can inspect the timber grain for Valenhold’s East Gate beams.',
+        objectiveLabel: 'Chop 2 Oak Logs in Whisperwood Grove',
+        objective: {
+          kind: 'chop_tree',
+          zoneId: 'whisperwood',
+          count: 2,
+          targetName: 'Whisperwood Oak Logs'
+        }
+      },
+      {
+        id: 'report_rowan_timber',
+        journalEntry:
+          'I split 2 fresh Oak Logs in Whisperwood Grove! I should bring them back to Forester Rowan so he can test the heartwood.',
+        objectiveLabel: 'Have Forester Rowan inspect your Oak Logs',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_woodsman',
+          buttonLabel: '[Ch. 2] Show your fresh Oak Logs to Forester Rowan',
+          npcReply:
+            'Solid golden heartwood—Valenhold’s East Gate will hold! Keep that Field Hatchet, and head west along the ravine trail to Master Miner Torin in Ironpeak Quarry. His shafts run right beneath the northern headwaters!'
         }
       },
       {
         id: 'meet_torin',
         journalEntry:
-          'Forester Rowan showed me Whisperwood Grove. Now I need to visit Master Miner Torin in Ironpeak Quarry (north-west of Valenhold).',
-        objectiveLabel: 'Meet Master Miner Torin in Ironpeak Quarry (north-west)',
+          'Forester Rowan confirmed the southern oaks are strong, but the northern creek roots are brittle and gray. He sent me west to Ironpeak Quarry to ask Master Miner Torin if the bedrock beneath the valley is trembling.',
+        objectiveLabel: 'Speak with Master Miner Torin in Ironpeak Quarry',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_miner',
-          buttonLabel: '[Ch. 2] Collect Ironpeak Ore Sample from Torin (Mining)',
+          buttonLabel: '[Ch. 2] Ask Master Torin about the valley tremors',
           npcReply:
-            'Good timing, rookie! Take this Ironpeak Ore Sample straight to Orin inside Orin’s Smithy in Valenhold — and come back for Pick & Spark when you want to start mining your own ores and smithing armor!'
+            'Every dusk the bedrock hums like a struck bell, and the copper veins are sweating pale violet flecks! Take my Prospector Pick, head down the ramp, and mine 2 fresh Copper Ore straight from the seam!'
+        }
+      },
+      {
+        id: 'mine_ironpeak_copper',
+        journalEntry:
+          'Master Miner Torin clipped his Prospector Pick onto my Tool Belt! He wants me to mine 2 fresh Copper Ore from Ironpeak Quarry’s veins so we can inspect the strange violet flecks.',
+        objectiveLabel: 'Mine 2 Copper Ore in Ironpeak Quarry',
+        objective: {
+          kind: 'mine_ore',
+          zoneId: 'ironpeak',
+          count: 2,
+          targetName: 'Ironpeak Copper Ore'
+        }
+      },
+      {
+        id: 'report_torin_ore',
+        journalEntry:
+          'I chipped 2 fresh Copper Ore right off the Ironpeak vein—and pale violet sparks glint inside the stone! Let me show Master Miner Torin.',
+        objectiveLabel: 'Show your freshly mined Copper Ore to Torin',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_miner',
+          buttonLabel: '[Ch. 2] Show your violet-flecked Copper Ore to Torin',
+          npcReply:
+            'Look at those violet sparks—that’s the same taint Elara saw in the slimes! Take this wrapped Ironpeak Ore Sample straight to Orin inside Orin’s Smithy in Valenhold!'
         }
       },
       {
         id: 'deliver_sample_orin',
         journalEntry:
-          'Master Miner Torin handed me an Ironpeak Ore Sample. I should deliver it to Orin the Forgemaster inside Orin’s Smithy in Valenhold.',
+          'Master Miner Torin wrapped the violet-flecked Ironpeak Ore Sample for furnace testing. I need to rush it to Orin the Forgemaster inside Orin’s Smithy in Valenhold.',
         objectiveLabel: "Deliver the Ironpeak Ore Sample to Orin inside Orin's Smithy",
         objective: {
           kind: 'deliver_item',
@@ -477,29 +570,30 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           itemTemplateId: 'quest_quarry_sample',
           count: 1,
           consume: true,
-          buttonLabel: '[Ch. 2] Deliver Ironpeak Ore Sample to Orin',
-          missingHint: 'Speak to Master Miner Torin in Ironpeak Quarry to pick up the Ironpeak Ore Sample.',
+          buttonLabel: '[Ch. 2] Test the Ironpeak Ore Sample in Orin’s Furnace',
+          missingHint: 'Speak to Master Miner Torin in Ironpeak Quarry after mining Copper Ore to receive the wrapped Ore Sample.',
           npcReply:
-            'Top-grade seam! You’ve met the whole gathering guild now. Take these 3 Starlight Stones and rations — talk to me again and I’ll teach you how to temper your gear for Briarwood Thicket!'
+            'Crypt-resonance... the sealed heartstone beneath the Sunken Catacombs is stirring again! Take these 3 Starlight Stones and smoked rations—talk to me again when you are ready to temper your steel for Briarwood!'
         }
       }
     ],
     rewards: {
       questPoints: 1,
-      gold: 180,
-      xp: 260,
+      gold: 220,
+      xp: 340,
+      skillXp: { fishing: 35, woodcutting: 35, mining: 35 },
       items: [
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'grilled_perch', quantity: 2 }
       ],
       summaryLines: [
-        '1 Quest Point & 260 Hero XP',
+        '1 Quest Point, 340 Hero XP & +35 Fishing / Woodcutting / Mining XP',
         '3× Starlight Stone (for tempering gear at Orin’s Forge!)',
-        '2× Grilled Perch & 180 Gold'
+        '2× Grilled Perch & 220 Gold'
       ]
     },
     completionSummary:
-      'You met Barnaby, Rowan, and Torin across the skilling sanctuaries and delivered fresh Ironpeak ore to Orin’s Forge!'
+      'You investigated Barnaby’s Boathouse, fished Mirrorlake Pier, felled Whisperwood Oak, mined violet-flecked Ironpeak Copper, and uncovered the Crypt-resonance waking beneath Valenhold!'
   },
 
   quest_msq_03_forge_and_fang: {
@@ -4406,7 +4500,8 @@ export function getNpcQuestMarker(
 const STARFALL_MENTOR_NO_SERVICE_IDS = new Set([
   'npc_tut_captain',
   'npc_tut_pip',
-  'npc_tut_smith'
+  'npc_tut_smith',
+  'npc_finn_boathouse'
 ]);
 
 function getNpcServiceButtonLabel(npc: NpcState): string {
@@ -4641,7 +4736,7 @@ export function buildNpcDialogue(
         .split('(')[0]
         .split(/\s+the\s+/i)[0]
         .replace(
-          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster)\s+/i,
+          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster|Dockhand|Prospector)\s+/i,
           ''
         )
         .trim()

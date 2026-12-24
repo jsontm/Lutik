@@ -7848,6 +7848,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const doorPortals = vh.portals.filter((p) => p.style === 'door');
     expect(doorPortals.length).toBe(11);
     expect(Object.keys(INTERIOR_BLUEPRINTS).sort()).toEqual([
+      'mirrorlake_boathouse',
       'valenhold_archery_tower',
       'valenhold_bank',
       'valenhold_forge',

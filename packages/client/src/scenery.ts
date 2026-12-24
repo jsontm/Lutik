@@ -17,6 +17,7 @@ export type BuildingKind =
   | 'cottage_salon'
   | 'cottage_pet_sanctuary'
   | 'cottage_library'
+  | 'cottage_boathouse'
   | 'tower_wizard'
   | 'fortress_knight'
   | 'tower_archery';
@@ -59,6 +60,10 @@ export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_library', x: 28, y: 26, w: 3, h: 2 },
   { kind: 'fortress_knight', x: 34, y: 19, w: 4, h: 2 },
   { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2 }
+];
+
+export const MIRRORLAKE_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_boathouse', x: 35, y: 7, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
 function drawCottageWindow(
@@ -921,6 +926,39 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 47, 49, '#d97706', 2, 6);
       px(ctx, 44, 51, '#c9382e', 2, 1);
       px(ctx, 50, 51, '#2563eb', 2, 1);
+    })
+  );
+
+  // 12. Barnaby's Boathouse (96x84): Weathered lake-slate coastal shingles, warm hearth chimney & golden fish plaque!
+  map.set(
+    'cottage_boathouse',
+    makeCanvas(96, 84, (ctx) => {
+      fillPixelEllipse(ctx, 49, 80, 42, 4, 'rgba(16,24,32,0.34)');
+      drawTimberWallFacade(ctx, 12, 52, 76, 28, 'amber');
+      drawSculptedShingleRoof(ctx, 8, 13, 84, 41, {
+        base: '#16384d',
+        shingles: ['#21516e', '#1c4661', '#2a6385'],
+        hi: '#5ba0c7',
+        midHi: '#3d7fa6',
+        shadow: '#15364a',
+        eaveShadow: '#0d2230',
+        ridge: '#b88b54',
+        ridgeHi: '#ebd09d',
+        trimBeam: '#4f331c',
+        trimHi: '#7d5430'
+      });
+      drawStoneChimney(ctx, 2, 5, 57);
+      drawArchedDoorAndPlaque(ctx, 41, 57, 'window');
+      // Hanging golden lakeside fish plaque over the boathouse arch
+      px(ctx, 43, 47, '#1c140f', 14, 9);
+      px(ctx, 44, 48, '#234c66', 12, 7);
+      px(ctx, 44, 48, '#3d7fa6', 12, 1);
+      // Crisp pixel trout emblem (tail on left, golden-silver body, dark eye)
+      px(ctx, 45, 50, '#93c5fd', 2, 3);
+      px(ctx, 47, 50, '#fde047', 6, 3);
+      px(ctx, 48, 49, '#fef08a', 4, 1);
+      px(ctx, 53, 51, '#fde047', 2, 1);
+      px(ctx, 51, 50, '#0f172a', 1, 1);
     })
   );
 

@@ -1667,6 +1667,7 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     sunken_catacombs: 'radial-gradient(circle at 50% 45%, rgba(46, 36, 54, 0.52), rgba(10, 8, 14, 0.9))',
     whisperwood: 'radial-gradient(circle at 50% 45%, rgba(18, 46, 28, 0.46), rgba(7, 14, 10, 0.86))',
     mirrorlake: 'radial-gradient(circle at 50% 45%, rgba(16, 46, 66, 0.46), rgba(7, 13, 20, 0.86))',
+    mirrorlake_boathouse: 'radial-gradient(circle at 50% 45%, rgba(20, 56, 74, 0.54), rgba(7, 14, 20, 0.92))',
     starlight_cove: 'radial-gradient(circle at 50% 45%, rgba(44, 24, 72, 0.48), rgba(9, 7, 20, 0.88))',
     ironpeak: 'radial-gradient(circle at 50% 45%, rgba(56, 36, 24, 0.46), rgba(12, 10, 9, 0.86))',
     ruins: 'radial-gradient(circle at 50% 45%, rgba(54, 18, 18, 0.5), rgba(12, 7, 8, 0.88))',
@@ -4464,6 +4465,14 @@ function showSignpostPopover(portal: PortalState): void {
         kicker: 'Companion Care',
         service: 'Follower Pets',
         desc: 'Adopt, rename, and care for loyal companion pets.'
+      },
+      mirrorlake_boathouse: {
+        theme: 'water',
+        accent: '#7dd3fc',
+        icon: 'node_fish',
+        kicker: 'Lakeside Tackle Cabin',
+        service: 'Dockhand Finn & Gear',
+        desc: "Old Barnaby's weathered tackle shed, spare casting rods, and lakeside specimen bench."
       },
       valenhold_shop: {
         theme: 'wood',

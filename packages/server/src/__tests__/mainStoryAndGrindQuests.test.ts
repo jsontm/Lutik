@@ -105,14 +105,32 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(hero.pinnedQuestId).toBe('quest_msq_02_tools_of_trade');
     expect(getNextMainStoryQuest(hero)?.id).toBe('quest_msq_02_tools_of_trade');
 
-    // === CHAPTER 2: Tools of the Realm ===
+    // === CHAPTER 2: Tools of the Realm (Hands-on Boathouse, Fishing, Woodcutting & Mining Investigation) ===
     hero.level = Math.max(hero.level, 2);
     talkTo('npc_healer', 'accept_quest', 'quest_msq_02_tools_of_trade', 'valenhold');
     expect(getQuestStatus(hero, 'quest_msq_02_tools_of_trade')).toBe('in_progress');
+    // 1. Barnaby on Mirrorlake Pier -> sends hero into Barnaby's Boathouse to meet Dockhand Finn
     talkTo('npc_angler', 'advance_quest', 'quest_msq_02_tools_of_trade', 'mirrorlake');
+    // 2. Dockhand Finn inside Barnaby's Boathouse -> clips Barnaby's Driftwood Rod onto Tool Belt!
+    talkTo('npc_finn_boathouse', 'advance_quest', 'quest_msq_02_tools_of_trade', 'mirrorlake_boathouse');
+    expect(hero.toolBelt?.fish_rod?.templateId).toBe('barnaby_driftwood_rod');
+    // 3. Catch 1 live fish off Mirrorlake Pier -> report back to Barnaby
+    applyQuestEvent(hero, { kind: 'fish_caught', fishTemplateId: 'raw_perch', zoneId: 'mirrorlake' });
+    talkTo('npc_angler', 'advance_quest', 'quest_msq_02_tools_of_trade', 'mirrorlake');
+    // 4. Forester Rowan in Whisperwood -> clips Rowan's Field Hatchet -> chop 2 Oak Logs -> report back
     talkTo('npc_woodsman', 'advance_quest', 'quest_msq_02_tools_of_trade', 'whisperwood');
+    expect(hero.toolBelt?.axe?.templateId).toBe('rowan_field_hatchet');
+    applyQuestEvent(hero, { kind: 'tree_chopped', logTemplateId: 'oak_log', zoneId: 'whisperwood' });
+    applyQuestEvent(hero, { kind: 'tree_chopped', logTemplateId: 'oak_log', zoneId: 'whisperwood' });
+    talkTo('npc_woodsman', 'advance_quest', 'quest_msq_02_tools_of_trade', 'whisperwood');
+    // 5. Master Miner Torin in Ironpeak Quarry -> clips Torin's Prospector Pick -> mine 2 Copper Ore -> receive Ore Sample
+    talkTo('npc_miner', 'advance_quest', 'quest_msq_02_tools_of_trade', 'ironpeak');
+    expect(hero.toolBelt?.pickaxe?.templateId).toBe('torin_prospector_pick');
+    applyQuestEvent(hero, { kind: 'ore_mined', oreTemplateId: 'copper_ore', zoneId: 'ironpeak' });
+    applyQuestEvent(hero, { kind: 'ore_mined', oreTemplateId: 'copper_ore', zoneId: 'ironpeak' });
     talkTo('npc_miner', 'advance_quest', 'quest_msq_02_tools_of_trade', 'ironpeak');
     expect(getOwnedQuestOrBagItemCount(hero, 'quest_quarry_sample')).toBe(1);
+    // 6. Test the violet-veined ore in Orin's Furnace -> completes Ch. 2 & auto-pins Ch. 3!
     talkTo('npc_blacksmith', 'advance_quest', 'quest_msq_02_tools_of_trade', 'valenhold_forge');
     expect(getQuestStatus(hero, 'quest_msq_02_tools_of_trade')).toBe('completed');
     expect(hero.pinnedQuestId).toBe('quest_msq_03_forge_and_fang');

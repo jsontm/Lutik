@@ -137,7 +137,7 @@ import {
   PET_DROP_CHANCES,
   PET_FEED_THRESHOLDS
 } from './pets.js';
-import { buildServiceFirstMeetingDialogue } from './npcDialogues.js';
+import { buildServiceFirstMeetingDialogue, getNpcCasualChatBeats } from './npcDialogues.js';
 import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
 import {
   applyQuestEvent,
@@ -8994,6 +8994,7 @@ export class GameWorld {
         : `Belted ${item.name} to your Tool Belt (${meta.shortLabel}) — auto-drawn when skilling!`,
       tone: 'success'
     });
+    this.dispatchQuestEvent(sp, this.getZoneForPlayer(sp), { kind: 'item_equipped', itemTemplateId: item.templateId }, nowMs);
   }
 
   private handleToolBeltRemove(sp: ServerPlayer, slot: ToolBeltSlot, nowMs: number): void {
@@ -9482,7 +9483,12 @@ export class GameWorld {
     const dialogue = buildNpcDialogue(sp.state, npc);
     if (dialogue) {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
-    } else if (npc.id === 'npc_tut_captain' || npc.id === 'npc_tut_pip' || npc.id === 'npc_tut_smith') {
+    } else if (
+      npc.id === 'npc_tut_captain' ||
+      npc.id === 'npc_tut_pip' ||
+      npc.id === 'npc_tut_smith' ||
+      npc.id === 'npc_finn_boathouse'
+    ) {
       const firstMeeting = buildServiceFirstMeetingDialogue(sp.state, npc);
       if (firstMeeting) {
         sp.send({
@@ -9494,13 +9500,33 @@ export class GameWorld {
           }
         });
       } else {
+        const badgeLabel = npc.id === 'npc_finn_boathouse' ? "Barnaby's Boathouse" : 'Starfall Isle';
+        const chatBeats = getNpcCasualChatBeats(
+          { name: sp.state.name, classId: sp.state.classId },
+          npc.id
+        );
         sp.send({
           type: 'npc_dialogue',
           payload: {
             npc,
             greeting: npc.dialogue,
-            questBadge: 'Starfall Isle',
-            choices: [{ id: 'close', label: 'See you around!', action: 'close', tone: 'primary' }]
+            questBadge: badgeLabel,
+            chatBeats: chatBeats ?? undefined,
+            choices: [
+              ...(chatBeats && chatBeats.length > 0
+                ? [
+                    {
+                      id: `chat_${npc.id}`,
+                      label: `Chat with ${npc.name.split(' ')[1] ?? npc.name}`,
+                      action: 'chat' as const,
+                      tone: 'secondary' as const,
+                      badge: badgeLabel,
+                      conversation: chatBeats
+                    }
+                  ]
+                : []),
+              { id: 'close', label: 'See you around!', action: 'close', tone: 'primary' }
+            ]
           }
         });
       }
@@ -9723,7 +9749,7 @@ export class GameWorld {
               ? 'quest_hatchet_head'
               : quest.id === 'quest_pick_and_spark' && stage.id === 'orin_pickhead'
                 ? 'quest_pick_head'
-                : quest.id === 'quest_msq_02_tools_of_trade' && stage.id === 'meet_torin'
+                : quest.id === 'quest_msq_02_tools_of_trade' && stage.id === 'report_torin_ore'
                   ? 'quest_quarry_sample'
                   : null;
         if (stageQuestItemId && ITEM_TEMPLATES[stageQuestItemId]) {
@@ -9994,9 +10020,13 @@ export class GameWorld {
         if (!obj) break;
         let alreadyDone = false;
         if (obj.kind === 'equip_item') {
-          alreadyDone = Object.values(sp.state.equipment).some(
-            (eq) => Boolean(eq && (!obj.itemTemplateId || eq.templateId === obj.itemTemplateId))
-          );
+          alreadyDone =
+            Object.values(sp.state.equipment).some((eq) =>
+              Boolean(eq && (!obj.itemTemplateId || eq.templateId === obj.itemTemplateId))
+            ) ||
+            Object.values(sp.state.toolBelt ?? {}).some((tb) =>
+              Boolean(tb && (!obj.itemTemplateId || tb.templateId === obj.itemTemplateId))
+            );
         } else if (obj.kind === 'spend_sp') {
           const spentSp = Object.values(sp.state.skillRanks ?? {}).reduce((s, r) => s + (r || 0), 0);
           alreadyDone = spentSp > 0 && Math.floor(sp.state.unspentSp ?? 0) <= 0;
