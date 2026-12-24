@@ -93,9 +93,12 @@ import {
   buildGuildHallMap,
   createPqMapTemplate,
   distanceToPortal,
+  findBestResourceGatherSpot,
   getResourceNodeCollider,
+  getResourceNodeInteractRange,
   INTERIOR_BLUEPRINTS,
   isBoxWalkable,
+  isCloseGatherNodeKind,
   isPointInPortal,
   isTileWalkable,
   isTutorialZoneId,
@@ -661,6 +664,8 @@ interface ZoneRuntime {
 interface PendingInteraction {
   kind: 'npc' | 'obelisk' | 'shrine' | 'pq_chest' | 'portal' | 'loot' | 'node';
   id: string;
+  destX?: number;
+  destY?: number;
 }
 
 interface ServerFishingSession {
@@ -10378,20 +10383,36 @@ export class GameWorld {
     this.clearTarget(sp);
     this.cancelActiveSkilling(sp, true);
 
-    const maxRange = node.kind === 'fishing_spot' ? 2.45 : 2.15;
+    const maxRange = getResourceNodeInteractRange(node.kind);
     if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= maxRange) {
       this.executeNodeInteraction(sp, zone, node, nowMs);
     } else {
       const dest =
-        isTileWalkable(zone.map, node.x, node.y) && !getResourceNodeCollider(node)
+        findBestResourceGatherSpot(zone.map, node, sp.state.x, sp.state.y) ??
+        (isTileWalkable(zone.map, node.x, node.y) && !getResourceNodeCollider(node)
           ? { x: node.x, y: node.y }
-          : this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y);
+          : this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y));
       if (!dest) {
         sp.send({ type: 'toast', text: 'Cannot reach that spot from here.', tone: 'warning' });
         return;
       }
-      sp.pendingInteraction = { kind: 'node', id: node.id };
-      sp.path = findPath(zone.map, sp.state.x, sp.state.y, dest.x, dest.y);
+      const path = findPath(zone.map, sp.state.x, sp.state.y, dest.x, dest.y);
+      const lastPt = path.length > 0 ? path[path.length - 1] : { x: sp.state.x, y: sp.state.y };
+      const remToDest = Math.hypot(lastPt.x - dest.x, lastPt.y - dest.y);
+      if (
+        remToDest > 0.04 &&
+        remToDest <= 1.55 &&
+        isBoxWalkable(zone.map, dest.x, dest.y) &&
+        isBoxWalkable(zone.map, (lastPt.x + dest.x) * 0.5, (lastPt.y + dest.y) * 0.5)
+      ) {
+        path.push({ x: dest.x, y: dest.y });
+      }
+      if (path.length === 0) {
+        sp.send({ type: 'toast', text: 'Cannot reach that spot from here.', tone: 'warning' });
+        return;
+      }
+      sp.pendingInteraction = { kind: 'node', id: node.id, destX: dest.x, destY: dest.y };
+      sp.path = path;
     }
   }
 
@@ -16682,13 +16703,26 @@ export class GameWorld {
         }
       } else if (pi.kind === 'node') {
         const node = zone.resourceNodes.find((n) => n.id === pi.id);
-        const reach = node?.kind === 'fishing_spot' ? 2.45 : 2.15;
         if (!node) {
           sp.pendingInteraction = null;
-        } else if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= reach) {
-          sp.pendingInteraction = null;
-          sp.path = [];
-          this.executeNodeInteraction(sp, zone, node, nowMs);
+        } else {
+          const reach = getResourceNodeInteractRange(node.kind);
+          const distToNode = Math.hypot(sp.state.x - node.x, sp.state.y - node.y);
+          const hasFlushDest =
+            isCloseGatherNodeKind(node.kind) && typeof pi.destX === 'number' && typeof pi.destY === 'number';
+          const arrivedAtFlush =
+            hasFlushDest && Math.hypot(sp.state.x - pi.destX!, sp.state.y - pi.destY!) <= 0.16;
+          if (
+            arrivedAtFlush ||
+            (!hasFlushDest && distToNode <= reach) ||
+            (sp.path.length === 0 && distToNode <= (hasFlushDest ? Math.max(reach, 1.48) : reach))
+          ) {
+            sp.pendingInteraction = null;
+            sp.path = [];
+            this.executeNodeInteraction(sp, zone, node, nowMs);
+          } else if (sp.path.length === 0) {
+            sp.pendingInteraction = null;
+          }
         }
       } else if (pi.kind === 'portal') {
         const portal = zone.map.portals.find((p) => p.id === pi.id);
@@ -16725,7 +16759,7 @@ export class GameWorld {
     if (sp.woodcutSession && nowMs >= sp.woodcutSession.nextChopAt) {
       const sess = sp.woodcutSession;
       const node = zone.resourceNodes.find((n) => n.id === sess.nodeId);
-      if (!node || node.depletedUntil > nowMs || node.hp <= 0 || Math.hypot(sp.state.x - node.x, sp.state.y - node.y) > 2.6) {
+      if (!node || node.depletedUntil > nowMs || node.hp <= 0 || Math.hypot(sp.state.x - node.x, sp.state.y - node.y) > 1.85) {
         this.cancelActiveSkilling(sp, true);
       } else {
         const skillLvl =

@@ -8,6 +8,7 @@ import {
   CLASS_LIST,
   DEFAULT_WEIGHTY_COMBAT_FEEL,
   EMOTE_LIST,
+  findBestResourceGatherSpot,
   findPath,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
@@ -27,6 +28,7 @@ import {
   getQuestProgress,
   getQuestStatus,
   getQuickConsumableSlots,
+  getResourceNodeInteractRange,
   getStageProgressCounts,
   getTownBoardReadyCount,
   getTutorialTownGuideByModal,
@@ -34,6 +36,8 @@ import {
   hasQuestUnlock,
   isAimableMovementSpell,
   isAimableSpell,
+  isBoxWalkable,
+  isCloseGatherNodeKind,
   isPlayerUnarmed,
   isTileWalkable,
   isTutorialStepReadyToAck,
@@ -2343,7 +2347,7 @@ function startAutoApproach(
   let goalTileY = Math.round(targetY);
 
   // If the target tile itself is solid (e.g. tree / ore vein / wall-side NPC), pick nearest adjacent walkable tile
-  if (!isTileWalkable(currentMap, goalTileX, goalTileY)) {
+  if (!isBoxWalkable(currentMap, goalTileX, goalTileY)) {
     let bestTile: { x: number; y: number } | null = null;
     let bestDist = Infinity;
     for (let dy = -1; dy <= 1; dy++) {
@@ -2351,7 +2355,7 @@ function startAutoApproach(
         if (dx === 0 && dy === 0) continue;
         const cx = goalTileX + dx;
         const cy = goalTileY + dy;
-        if (!isTileWalkable(currentMap, cx, cy)) continue;
+        if (!isBoxWalkable(currentMap, cx, cy)) continue;
         const d = Math.hypot(cx - selfPlayer.x, cy - selfPlayer.y);
         if (d < bestDist) {
           bestDist = d;
@@ -2377,6 +2381,46 @@ function startAutoApproach(
     startedAt: Date.now()
   };
   return true;
+}
+
+function interactWithResourceNode(node: ResourceNodeState): void {
+  if (!selfPlayer || !currentMap) {
+    network.send({ type: 'interact_node', nodeId: node.id });
+    return;
+  }
+  const dist = Math.hypot(selfPlayer.x - node.x, selfPlayer.y - node.y);
+  const maxRange = getResourceNodeInteractRange(node.kind);
+
+  if (isCloseGatherNodeKind(node.kind)) {
+    if (dist > maxRange) {
+      const spot = findBestResourceGatherSpot(currentMap, node, selfPlayer.x, selfPlayer.y);
+      if (
+        spot &&
+        startAutoApproach(spot.x, spot.y, 0.2, () => {
+          renderer.facePoint(node.x, node.y);
+          network.send({ type: 'interact_node', nodeId: node.id });
+        })
+      ) {
+        return;
+      }
+    }
+    renderer.facePoint(node.x, node.y);
+    network.send({ type: 'interact_node', nodeId: node.id });
+    return;
+  }
+
+  const approachRange = Math.max(0.9, maxRange - 0.12);
+  if (
+    dist > maxRange &&
+    startAutoApproach(node.x, node.y, approachRange, () => {
+      renderer.facePoint(node.x, node.y);
+      network.send({ type: 'interact_node', nodeId: node.id });
+    })
+  ) {
+    return;
+  }
+  renderer.facePoint(node.x, node.y);
+  network.send({ type: 'interact_node', nodeId: node.id });
 }
 
 function stepAutoApproachAndBuffer(): void {
@@ -4230,16 +4274,7 @@ const joystick = new DynamicJoystick({
         network.send({ type: 'pq_open_chest', chestId: hit.chest.id });
         break;
       case 'node':
-        if (
-          selfPlayer &&
-          Math.hypot(selfPlayer.x - hit.node.x, selfPlayer.y - hit.node.y) > 2.25 &&
-          startAutoApproach(hit.node.x, hit.node.y, 2.05, () => {
-            network.send({ type: 'interact_node', nodeId: hit.node.id });
-          })
-        ) {
-          break;
-        }
-        network.send({ type: 'interact_node', nodeId: hit.node.id });
+        interactWithResourceNode(hit.node);
         break;
       case 'signpost':
         showSignpostPopover(hit.portal);
@@ -4886,7 +4921,7 @@ window.addEventListener('keydown', (ev) => {
     if (key === customKeybinds.interact_node) {
       if (!hasBlockingModal() && nearestSkillNode) {
         flashButtonUse(btnSkillNearby);
-        network.send({ type: 'interact_node', nodeId: nearestSkillNode.id });
+        interactWithResourceNode(nearestSkillNode);
       }
       return;
     }
@@ -5333,7 +5368,7 @@ onInstantTap(btnSkillNearby, () => {
   if (!nearestSkillNode) return;
   hapticTap(false);
   flashButtonUse(btnSkillNearby);
-  network.send({ type: 'interact_node', nodeId: nearestSkillNode.id });
+  interactWithResourceNode(nearestSkillNode);
 });
 
 onInstantTap(btnNpcNearby, () => {

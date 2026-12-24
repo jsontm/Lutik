@@ -768,6 +768,108 @@ export function findNearestWalkablePos(map: ZoneMapData, x: number, y: number): 
   return { x: map.spawnX, y: map.spawnY };
 }
 
+export function isCloseGatherNodeKind(kind: ResourceNodeState['kind']): boolean {
+  return kind === 'herb_patch' || kind === 'ore_vein' || kind === 'tree' || kind === 'rune_essence_rock';
+}
+
+export function getResourceNodeInteractRange(kind: ResourceNodeState['kind']): number {
+  if (kind === 'fishing_spot') return 2.35;
+  if (kind === 'campfire' || kind === 'anvil' || kind === 'cauldron' || kind === 'rune_altar') return 1.85;
+  return 1.22;
+}
+
+/**
+ * Picks the cleanest walkable standing spot flush beside a resource node so players visibly
+ * kneel beside herbs or swing directly into ore veins, trees, and rune rocks rather than
+ * harvesting empty air from tiles away.
+ */
+export function findBestResourceGatherSpot(
+  map: ZoneMapData,
+  node: Pick<ResourceNodeState, 'kind' | 'x' | 'y'>,
+  fromX: number,
+  fromY: number
+): { x: number; y: number } | null {
+  const pickClosestWalkable = (points: Array<{ x: number; y: number }>): { x: number; y: number } | null => {
+    const valid = points.filter((p) => isBoxWalkable(map, p.x, p.y));
+    if (valid.length === 0) return null;
+    valid.sort((a, b) => Math.hypot(a.x - fromX, a.y - fromY) - Math.hypot(b.x - fromX, b.y - fromY));
+    return { x: Number(valid[0].x.toFixed(2)), y: Number(valid[0].y.toFixed(2)) };
+  };
+
+  if (isCloseGatherNodeKind(node.kind)) {
+    const sideOffset =
+      node.kind === 'herb_patch'
+        ? 0.74
+        : node.kind === 'tree'
+          ? 0.86
+          : node.kind === 'rune_essence_rock'
+            ? 0.88
+            : 0.9;
+    const sideYOffset = node.kind === 'herb_patch' ? 0.02 : 0.02;
+
+    // 1. Primary: flush horizontal left/right flanks so tools/hands visibly contact the node
+    const primaryFlank = pickClosestWalkable([
+      { x: node.x - sideOffset, y: node.y + sideYOffset },
+      { x: node.x + sideOffset, y: node.y + sideYOffset }
+    ]);
+    if (primaryFlank) return primaryFlank;
+
+    // 2. Integer horizontal flanks if fractional offset clips an adjacent fence/prop
+    const intFlank = pickClosestWalkable([
+      { x: node.x - 1, y: node.y },
+      { x: node.x + 1, y: node.y }
+    ]);
+    if (intFlank) return intFlank;
+
+    // 3. Flush south/north spots if both left and right sides are walled off
+    const verticalFlank = pickClosestWalkable(
+      node.kind === 'herb_patch'
+        ? [
+            { x: node.x, y: node.y + 0.72 },
+            { x: node.x, y: node.y - 0.72 },
+            { x: node.x, y: node.y + 1 },
+            { x: node.x, y: node.y - 1 }
+          ]
+        : [
+            { x: node.x, y: node.y + 0.96 },
+            { x: node.x, y: node.y - 0.78 },
+            { x: node.x, y: node.y + 1 },
+            { x: node.x, y: node.y - 1 }
+          ]
+    );
+    if (verticalFlank) return verticalFlank;
+
+    // 4. Close walkable diagonals (dist ~1.10 <= 1.22) before falling back to integer diagonals
+    const tightDiag = pickClosestWalkable([
+      { x: node.x - 0.78, y: node.y + 0.78 },
+      { x: node.x + 0.78, y: node.y + 0.78 },
+      { x: node.x - 0.78, y: node.y - 0.78 },
+      { x: node.x + 0.78, y: node.y - 0.78 }
+    ]);
+    if (tightDiag) return tightDiag;
+
+    return pickClosestWalkable([
+      { x: node.x - 1, y: node.y + 1 },
+      { x: node.x + 1, y: node.y + 1 },
+      { x: node.x - 1, y: node.y - 1 },
+      { x: node.x + 1, y: node.y - 1 }
+    ]);
+  }
+
+  if (node.kind !== 'fishing_spot' && isBoxWalkable(map, node.x, node.y)) {
+    return { x: node.x, y: node.y };
+  }
+
+  const adjacent: Array<{ x: number; y: number }> = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      adjacent.push({ x: node.x + dx, y: node.y + dy });
+    }
+  }
+  return pickClosestWalkable(adjacent);
+}
+
 export function getPortalSignpostPos(map: ZoneMapData, portal: PortalState): PortalSignpostPos {
   const r = getPortalRect(portal);
   const edge = portal.edge ?? 'west';

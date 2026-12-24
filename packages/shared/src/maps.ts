@@ -12,13 +12,16 @@ import {
 
 export {
   distanceToPortal,
+  findBestResourceGatherSpot,
   getPlayerFootBox,
   getPortalRect,
   getPortalSignpostPos,
   getResourceNodeCollider,
+  getResourceNodeInteractRange,
   getSolidTileCollider,
   getZoneSignpostTheme,
   isBoxWalkable,
+  isCloseGatherNodeKind,
   isPointInPortal,
   isTileWalkable,
   isTutorialZoneId,

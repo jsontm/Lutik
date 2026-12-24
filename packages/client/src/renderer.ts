@@ -111,7 +111,12 @@ import {
 } from './layoutMode';
 import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
 import { resolveActiveNavigationBeacon, type NavigationBeacon } from './navigation';
-import { getPetSpriteCanvas } from './petSprites';
+import {
+  getPetSpriteCanvas,
+  resolvePetRenderState,
+  stepPetTrailState,
+  type PetTrailState
+} from './petSprites';
 import { hash2d } from './pixelArt';
 import { INTERIOR_PROPS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPlacement } from './scenery';
 import type { SpriteAtlas } from './sprites';
@@ -864,7 +869,7 @@ export class WorldRenderer {
   private readonly smoothPos = new Map<string, VisualPos>();
   private readonly monsterMoveSpeed = new Map<string, number>();
   private readonly monsterTrackDist = new Map<string, number>();
-  private readonly petTrailPos = new Map<string, VisualPos>();
+  private readonly petTrailPos = new Map<string, PetTrailState>();
   private readonly petReactions = new Map<string, PetReactionState>();
   private readonly playerIdleState = new Map<string, { x: number; y: number; since: number }>();
   private readonly playerCombatStance = new Map<
@@ -7872,26 +7877,12 @@ export class WorldRenderer {
       }
       const isPlayerIdleLong = now - idleTrack.since > 6000;
 
-      // Render active Follower Pet trotting smoothly behind the player (with idle curl/nap & tap-to-pet hearts!)
+      // Render active Follower Pet with species-accurate articulated locomotion (4-leg trot, frog hop, wing flap, hover, curled nap & tap-to-pet hearts!)
       const activePetId = isSelf ? (this.self.activePetId ?? p.activePetId) : p.activePetId;
       if (activePetId) {
-        const followOffX = (p.dir === 'left' ? 0.72 : -0.72);
-        const followOffY = 0.16;
-        const targetPetX = vp.x + followOffX;
-        const targetPetY = vp.y + followOffY;
-        let petPos = this.petTrailPos.get(p.id);
-        if (!petPos || Math.hypot(targetPetX - petPos.x, targetPetY - petPos.y) > 5.5) {
-          petPos = { x: targetPetX, y: targetPetY };
-          this.petTrailPos.set(p.id, petPos);
-        } else {
-          const lerp = Math.min(1, dtSec * 6.5);
-          petPos.x += (targetPetX - petPos.x) * lerp;
-          petPos.y += (targetPetY - petPos.y) * lerp;
-        }
-        const petDx = targetPetX - petPos.x;
-        const petDist = Math.hypot(petDx, targetPetY - petPos.y);
-        const petFaceLeft = Math.abs(petDx) > 0.04 ? petDx < 0 : p.dir === 'left';
-        const isFloatPet = activePetId === 'mini_rift_fiend' || activePetId === 'slayer_imp' || activePetId === 'forge_sprite';
+        const prevTrail = this.petTrailPos.get(p.id);
+        const petTrail = stepPetTrailState(prevTrail, vp.x, vp.y, p.dir, dtSec);
+        this.petTrailPos.set(p.id, petTrail);
 
         let reaction = this.petReactions.get(p.id) ?? null;
         if (reaction && now - reaction.createdAt >= reaction.durationMs) {
@@ -7899,37 +7890,32 @@ export class WorldRenderer {
           reaction = null;
         }
         const isExcited = Boolean(reaction && now - reaction.createdAt < 1050);
-        const isNapping = !isFloatPet && !isExcited && isPlayerIdleLong && petDist <= 0.1;
-
-        const petBob = isExcited
-          ? Math.abs(Math.sin((now - reaction!.createdAt) / 95)) * 7.5
-          : isFloatPet
-            ? Math.sin(now / 210 + petPos.x) * 3.2 + 4
-            : isNapping
-              ? Math.sin(now / 650 + petPos.x) * 0.6
-              : petDist > 0.08
-                ? Math.abs(Math.sin(now / 95 + petPos.x * 2)) * 3.8
-                : Math.sin(now / 360 + petPos.x) * 0.9;
-        const petCanvas = getPetSpriteCanvas(activePetId);
-        const petSize = Math.round(ts * 0.62);
-        const petDrawX = petPos.x * ts + ts * 0.16;
-        const petDrawY = petPos.y * ts + ts * 0.34 - petBob + (isNapping ? 3 : 0);
+        const poseRes = resolvePetRenderState(activePetId, petTrail, now, {
+          isPlayerIdleLong,
+          isExcited,
+          excitedElapsedMs: reaction ? now - reaction.createdAt : 0
+        });
+        const isNapping = poseRes.pose === 'sleep';
+        const petCanvas = getPetSpriteCanvas(activePetId, poseRes.pose);
+        const petW = Math.round(ts * 0.8);
+        const petH = Math.round(petW * (20 / 24));
+        const petCenterX = Math.round((petTrail.x + 0.5) * ts);
+        const petDrawX = Math.round(petCenterX - petW / 2);
+        const petGroundY = (petTrail.y + 0.94) * ts;
+        const drawTop = Math.round(petGroundY - petH * 0.94 - poseRes.liftPx);
         const capturedReaction = reaction;
         yItems.push({
-          sortY: (petPos.y + 0.94) * ts,
+          sortY: petGroundY,
           draw: () => {
-            this.drawShadow(ctx, petDrawX + petSize / 2, petPos.y * ts + ts * 0.94, ts * (isNapping ? 0.22 : 0.19));
+            this.drawShadow(ctx, petCenterX, petGroundY, ts * 0.23 * poseRes.shadowScale);
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            const scaleY = isNapping ? 0.85 : 1;
-            const drawH = Math.round(petSize * scaleY);
-            const drawTop = petDrawY + (petSize - drawH);
-            if (petFaceLeft) {
-              ctx.translate(petDrawX + petSize, drawTop);
+            if (petTrail.faceLeft) {
+              ctx.translate(petDrawX + petW, drawTop);
               ctx.scale(-1, 1);
-              ctx.drawImage(petCanvas, 0, 0, petSize, drawH);
+              ctx.drawImage(petCanvas, 0, 0, petW, petH);
             } else {
-              ctx.drawImage(petCanvas, petDrawX, drawTop, petSize, drawH);
+              ctx.drawImage(petCanvas, petDrawX, drawTop, petW, petH);
             }
             ctx.restore();
 
@@ -7943,7 +7929,7 @@ export class WorldRenderer {
                 ctx.font = '700 10px "JetBrains Mono", monospace';
                 ctx.textAlign = 'center';
                 ctx.fillStyle = '#bae6fd';
-                ctx.fillText(zPhase > 0.5 ? 'Z' : 'z', petDrawX + petSize * 0.72 + Math.sin(zPhase * 6) * 2, drawTop - 2 - zPhase * 12);
+                ctx.fillText(zPhase > 0.5 ? 'Z' : 'z', petDrawX + petW * 0.72 + Math.sin(zPhase * 6) * 2, drawTop + 4 - zPhase * 12);
                 ctx.restore();
               }
             }
@@ -7951,7 +7937,7 @@ export class WorldRenderer {
             // Tap-to-pet pixel hearts + charming species reaction bubble!
             if (capturedReaction) {
               const elapsed = now - capturedReaction.createdAt;
-              const centerX = petDrawX + petSize / 2;
+              const centerX = petCenterX;
               for (const h of capturedReaction.hearts) {
                 const he = elapsed - h.delay;
                 if (he < 0 || he > 1100) continue;
