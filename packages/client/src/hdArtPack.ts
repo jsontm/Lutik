@@ -39,6 +39,66 @@ import propOreUrl from './assets/hd/prop_ore.webp';
 import propDummyUrl from './assets/hd/prop_dummy.webp';
 import propFenceUrl from './assets/hd/prop_fence.webp';
 import propBushUrl from './assets/hd/prop_bush.webp';
+import propSignpostUrl from './assets/hd/prop_signpost.webp';
+import propTackleCrateUrl from './assets/hd/prop_tackle_crate.webp';
+import propFlowersUrl from './assets/hd/prop_flowers.webp';
+import propHerbUrl from './assets/hd/prop_herb.webp';
+import propChestUrl from './assets/hd/prop_chest.webp';
+
+// Unified 32-bit Skilling Stations
+import stationKitchenUrl from './assets/hd/station_kitchen.webp';
+import stationSmithingUrl from './assets/hd/station_smithing.webp';
+import stationCauldronUrl from './assets/hd/station_cauldron.webp';
+import stationAltarUrl from './assets/hd/station_altar.webp';
+
+// Unified 32-bit Player Heroes
+import heroBeginnerUrl from './assets/hd/hero_beginner.webp';
+import heroKnightUrl from './assets/hd/hero_knight.webp';
+import heroPaladinUrl from './assets/hd/hero_paladin.webp';
+import heroBerserkerUrl from './assets/hd/hero_berserker.webp';
+import heroWizardUrl from './assets/hd/hero_wizard.webp';
+import heroBowmanUrl from './assets/hd/hero_bowman.webp';
+
+// Unified 32-bit Townsfolk & Quest NPCs (100% of all 17 unique NPC sprites!)
+import npcMerchantUrl from './assets/hd/npc_merchant.webp';
+import npcStylistUrl from './assets/hd/npc_stylist.webp';
+import npcExchangeUrl from './assets/hd/npc_exchange.webp';
+import npcPqUrl from './assets/hd/npc_pq.webp';
+import npcHealerUrl from './assets/hd/npc_healer.webp';
+import npcSlayerUrl from './assets/hd/npc_slayer.webp';
+import npcInstructorKnightUrl from './assets/hd/npc_instructor_knight.webp';
+import npcInstructorWizardUrl from './assets/hd/npc_instructor_wizard.webp';
+import npcInstructorRangerUrl from './assets/hd/npc_instructor_ranger.webp';
+import npcBlacksmithUrl from './assets/hd/npc_blacksmith.webp';
+import npcAnglerUrl from './assets/hd/npc_angler.webp';
+import npcMinerUrl from './assets/hd/npc_miner.webp';
+import npcBankerUrl from './assets/hd/npc_banker.webp';
+import npcPetKeeperUrl from './assets/hd/npc_pet_keeper.webp';
+import npcLibrarianUrl from './assets/hd/npc_librarian.webp';
+import npcZahraUrl from './assets/hd/npc_zahra.webp';
+import npcEirikUrl from './assets/hd/npc_eirik.webp';
+
+// Unified 32-bit Monsters & Zone Bosses
+import monSlimeUrl from './assets/hd/mon_slime.webp';
+import monSlimeCrystalUrl from './assets/hd/mon_slime_crystal.webp';
+import monSandCrabUrl from './assets/hd/mon_sand_crab.webp';
+import monKingCrabUrl from './assets/hd/mon_king_crab.webp';
+import monBeetleUrl from './assets/hd/mon_beetle.webp';
+import monBoarUrl from './assets/hd/mon_boar.webp';
+import monWolfUrl from './assets/hd/mon_wolf.webp';
+import monSpiderUrl from './assets/hd/mon_spider.webp';
+import monGoblinUrl from './assets/hd/mon_goblin.webp';
+import monGoblinMeleeUrl from './assets/hd/mon_goblin_melee.webp';
+import monBriarBruteUrl from './assets/hd/mon_briar_brute.webp';
+import monSkeletonUrl from './assets/hd/mon_skeleton.webp';
+import monSkeletonArcherUrl from './assets/hd/mon_skeleton_archer.webp';
+import monOrcMarauderUrl from './assets/hd/mon_orc_marauder.webp';
+import monDreadKnightUrl from './assets/hd/mon_dread_knight.webp';
+import monImpUrl from './assets/hd/mon_imp.webp';
+import monGolemUrl from './assets/hd/mon_golem.webp';
+import monBossWardenUrl from './assets/hd/mon_boss_warden.webp';
+import monBossLichUrl from './assets/hd/mon_boss_lich.webp';
+import monSlimeKingUrl from './assets/hd/mon_slime_king.webp';
 
 export type HdTerrainKey =
   | 'grass'
@@ -60,15 +120,40 @@ export type HdPropKey =
   | 'ore'
   | 'dummy'
   | 'fence'
-  | 'bush';
+  | 'bush'
+  | 'signpost'
+  | 'tackle_crate'
+  | 'flowers'
+  | 'herb'
+  | 'chest';
 
 export type HdTreeKey = 'oak' | 'blossom' | 'pine';
+export type HdStationKey = 'kitchen' | 'smithing' | 'cauldron' | 'altar';
+export type HdHeroKey = 'beginner' | 'knight' | 'paladin' | 'berserker' | 'wizard' | 'bowman';
+
+export function resolveHdHeroKey(
+  classId: string,
+  jobTier?: number | null,
+  subClass?: string | null
+): HdHeroKey {
+  if (jobTier === 0) return 'beginner';
+  if (subClass === 'paladin') return 'paladin';
+  if (subClass === 'berserker') return 'berserker';
+  if (classId === 'knight') return 'knight';
+  if (classId === 'wizard') return 'wizard';
+  if (classId === 'ranger') return 'bowman';
+  return 'beginner';
+}
 
 class HdArtPackStore {
   private terrains = new Map<HdTerrainKey, HTMLImageElement>();
   private buildings = new Map<BuildingKind, HTMLImageElement>();
   private trees = new Map<HdTreeKey, HTMLImageElement>();
   private props = new Map<HdPropKey, HTMLImageElement>();
+  private stations = new Map<HdStationKey, HTMLImageElement>();
+  private heroes = new Map<HdHeroKey, HTMLImageElement>();
+  private npcs = new Map<string, HTMLImageElement>();
+  private monsters = new Map<string, HTMLImageElement>();
   private loadedCount = 0;
   private totalCount = 0;
   private started = false;
@@ -120,31 +205,136 @@ class HdArtPackStore {
       ['ore', propOreUrl],
       ['dummy', propDummyUrl],
       ['fence', propFenceUrl],
-      ['bush', propBushUrl]
+      ['bush', propBushUrl],
+      ['signpost', propSignpostUrl],
+      ['tackle_crate', propTackleCrateUrl],
+      ['flowers', propFlowersUrl],
+      ['herb', propHerbUrl],
+      ['chest', propChestUrl]
+    ];
+
+    const stationEntries: Array<[HdStationKey, string]> = [
+      ['kitchen', stationKitchenUrl],
+      ['smithing', stationSmithingUrl],
+      ['cauldron', stationCauldronUrl],
+      ['altar', stationAltarUrl]
+    ];
+
+    const heroEntries: Array<[HdHeroKey, string]> = [
+      ['beginner', heroBeginnerUrl],
+      ['knight', heroKnightUrl],
+      ['paladin', heroPaladinUrl],
+      ['berserker', heroBerserkerUrl],
+      ['wizard', heroWizardUrl],
+      ['bowman', heroBowmanUrl]
+    ];
+
+    const npcEntries: Array<[string, string]> = [
+      ['npc_merchant', npcMerchantUrl],
+      ['npc_stylist', npcStylistUrl],
+      ['npc_exchange', npcExchangeUrl],
+      ['npc_pq', npcPqUrl],
+      ['npc_healer', npcHealerUrl],
+      ['npc_slayer', npcSlayerUrl],
+      ['npc_instructor_knight', npcInstructorKnightUrl],
+      ['npc_instructor_wizard', npcInstructorWizardUrl],
+      ['npc_instructor_ranger', npcInstructorRangerUrl],
+      ['npc_blacksmith', npcBlacksmithUrl],
+      ['npc_angler', npcAnglerUrl],
+      ['npc_miner', npcMinerUrl],
+      ['npc_banker', npcBankerUrl],
+      ['npc_pet_keeper', npcPetKeeperUrl],
+      ['npc_librarian', npcLibrarianUrl],
+      ['npc_zahra', npcZahraUrl],
+      ['npc_eirik', npcEirikUrl]
+    ];
+
+    const monsterEntries: Array<[string, string]> = [
+      ['slime', monSlimeUrl],
+      ['slime_crystal', monSlimeCrystalUrl],
+      ['sand_crab', monSandCrabUrl],
+      ['king_crab', monKingCrabUrl],
+      ['beetle', monBeetleUrl],
+      ['boar', monBoarUrl],
+      ['wolf', monWolfUrl],
+      ['spider', monSpiderUrl],
+      ['goblin', monGoblinUrl],
+      ['goblin_melee', monGoblinMeleeUrl],
+      ['briar_brute', monBriarBruteUrl],
+      ['skeleton', monSkeletonUrl],
+      ['skeleton_sword', monSkeletonUrl],
+      ['skeleton_archer', monSkeletonArcherUrl],
+      ['orc_marauder', monOrcMarauderUrl],
+      ['dread_knight', monDreadKnightUrl],
+      ['imp', monImpUrl],
+      ['golem', monGolemUrl],
+      ['boss_warden', monBossWardenUrl],
+      ['boss_lich', monBossLichUrl],
+      ['slime_king', monSlimeKingUrl]
     ];
 
     this.totalCount =
-      terrainEntries.length + buildingEntries.length + treeEntries.length + propEntries.length;
+      terrainEntries.length +
+      buildingEntries.length +
+      treeEntries.length +
+      propEntries.length +
+      stationEntries.length +
+      heroEntries.length +
+      npcEntries.length +
+      monsterEntries.length;
 
-    const loadOne = <K>(target: Map<K, HTMLImageElement>, key: K, url: string) => {
-      const img = new Image();
-      img.decoding = 'async';
-      img.onload = () => {
-        target.set(key, img);
-        this.loadedCount++;
-        this.version++;
-        for (const fn of this.listeners) fn();
-      };
-      img.onerror = () => {
-        this.loadedCount++;
-      };
-      img.src = url;
+    const queue: Array<() => void> = [];
+    const MAX_CONCURRENT = 8;
+    let inFlight = 0;
+
+    const pumpQueue = () => {
+      while (inFlight < MAX_CONCURRENT && queue.length > 0) {
+        const next = queue.shift();
+        if (next) next();
+      }
     };
 
-    for (const [k, u] of terrainEntries) loadOne(this.terrains, k, u);
-    for (const [k, u] of buildingEntries) loadOne(this.buildings, k, u);
-    for (const [k, u] of treeEntries) loadOne(this.trees, k, u);
-    for (const [k, u] of propEntries) loadOne(this.props, k, u);
+    const enqueueLoad = <K>(target: Map<K, HTMLImageElement>, key: K, url: string) => {
+      const attemptLoad = (attempt: number) => {
+        inFlight++;
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          inFlight = Math.max(0, inFlight - 1);
+          target.set(key, img);
+          this.loadedCount++;
+          this.version++;
+          for (const fn of this.listeners) fn();
+          pumpQueue();
+        };
+        img.onerror = () => {
+          inFlight = Math.max(0, inFlight - 1);
+          if (attempt < 2) {
+            const delayMs = attempt === 0 ? 350 : 900;
+            setTimeout(() => {
+              queue.push(() => attemptLoad(attempt + 1));
+              pumpQueue();
+            }, delayMs);
+          } else {
+            this.loadedCount++;
+          }
+          pumpQueue();
+        };
+        img.src = url;
+      };
+      queue.push(() => attemptLoad(0));
+    };
+
+    // Priority order: terrain & heroes first, then props/trees/stations/buildings, then NPCs & monsters
+    for (const [k, u] of terrainEntries) enqueueLoad(this.terrains, k, u);
+    for (const [k, u] of heroEntries) enqueueLoad(this.heroes, k, u);
+    for (const [k, u] of treeEntries) enqueueLoad(this.trees, k, u);
+    for (const [k, u] of propEntries) enqueueLoad(this.props, k, u);
+    for (const [k, u] of stationEntries) enqueueLoad(this.stations, k, u);
+    for (const [k, u] of buildingEntries) enqueueLoad(this.buildings, k, u);
+    for (const [k, u] of npcEntries) enqueueLoad(this.npcs, k, u);
+    for (const [k, u] of monsterEntries) enqueueLoad(this.monsters, k, u);
+    pumpQueue();
   }
 
   onUpdate(listener: () => void): () => void {
@@ -172,12 +362,56 @@ class HdArtPackStore {
     return this.props.get(key) ?? null;
   }
 
+  getStation(key: HdStationKey): HTMLImageElement | null {
+    this.ensureLoaded();
+    return this.stations.get(key) ?? null;
+  }
+
+  getHero(key: HdHeroKey): HTMLImageElement | null {
+    this.ensureLoaded();
+    return this.heroes.get(key) ?? null;
+  }
+
+  getNpc(spriteKey: string): HTMLImageElement | null {
+    this.ensureLoaded();
+    return this.npcs.get(spriteKey) ?? null;
+  }
+
+  getMonster(spriteKey: string, isBoss = false): HTMLImageElement | null {
+    this.ensureLoaded();
+    if (spriteKey === 'slime' && isBoss) {
+      const king = this.monsters.get('slime_king');
+      if (king) return king;
+    }
+    return this.monsters.get(spriteKey) ?? null;
+  }
+
   getReadyRatio(): number {
     return this.totalCount > 0 ? this.loadedCount / this.totalCount : 0;
   }
 }
 
 export const hdArtPack = new HdArtPackStore();
+
+const hdWhiteSilhouetteCache = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+
+/** Builds and caches a crisp solid-white hit-flash silhouette matching any 32-bit HD sprite's alpha. */
+export function getHdWhiteSilhouette(img: HTMLImageElement): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || !img.complete || img.naturalWidth <= 0) return null;
+  const cached = hdWhiteSilhouetteCache.get(img);
+  if (cached) return cached;
+  const out = document.createElement('canvas');
+  out.width = img.naturalWidth;
+  out.height = img.naturalHeight;
+  const ctx = out.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  hdWhiteSilhouetteCache.set(img, out);
+  return out;
+}
 
 /** Maps a game TileType to our high-craft seamless 4x4 macro-tile terrain texture key. */
 export function resolveHdTerrainKey(tile: TileType): HdTerrainKey | null {

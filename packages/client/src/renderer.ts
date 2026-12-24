@@ -129,8 +129,10 @@ import {
 import {
   drawHdMacroTile,
   getHdEnhancedSprite,
+  getHdWhiteSilhouette,
   hdArtPack,
   paintHdOrganicBiomeTransitions,
+  resolveHdHeroKey,
   resolveHdTerrainKey,
   type HdTreeKey
 } from './hdArtPack';
@@ -2984,20 +2986,36 @@ export class WorldRenderer {
           const vp = p.id === this.self.id ? selfPos : this.smoothPos.get(p.id) ?? { x: p.x, y: p.y };
           if (vp.x < minTileX - 1 || vp.x > maxTileX + 1 || vp.y < minTileY - 1 || vp.y > maxTileY + 1) continue;
           if (!hasWaterSouth(vp.x, vp.y)) continue;
-          const heroCanvas = getCharacterSprite(
-            p.classId,
-            'idle',
-            p.id === this.self.id ? equipmentMapToAppearance(this.self.equipment) : p.equipped,
-            p.id === this.self.id ? this.self.cosmetics : p.cosmetics
-          );
-          reflectors.push({
-            canvas: heroCanvas,
-            worldX: vp.x + 0.5,
-            worldY: vp.y + 1.02,
-            drawW: ts * 1.48,
-            drawH: ts * 1.42,
-            alpha: 0.28
-          });
+          const pJobTier = p.id === this.self.id ? (this.self.jobTier ?? p.jobTier) : p.jobTier;
+          const pSubClass = p.id === this.self.id ? (this.self.subClass ?? p.subClass) : p.subClass;
+          const hdHeroRefl = hdArtPack.getHero(resolveHdHeroKey(p.classId, pJobTier, pSubClass));
+          if (hdHeroRefl) {
+            const reflH = Math.round(ts * 1.44);
+            const reflW = Math.round(reflH * (hdHeroRefl.naturalWidth / Math.max(1, hdHeroRefl.naturalHeight)));
+            reflectors.push({
+              canvas: hdHeroRefl,
+              worldX: vp.x + 0.5,
+              worldY: vp.y + 1.0,
+              drawW: reflW,
+              drawH: reflH,
+              alpha: 0.34
+            });
+          } else {
+            const heroCanvas = getCharacterSprite(
+              p.classId,
+              'idle',
+              p.id === this.self.id ? equipmentMapToAppearance(this.self.equipment) : p.equipped,
+              p.id === this.self.id ? this.self.cosmetics : p.cosmetics
+            );
+            reflectors.push({
+              canvas: heroCanvas,
+              worldX: vp.x + 0.5,
+              worldY: vp.y + 1.02,
+              drawW: ts * 1.48,
+              drawH: ts * 1.42,
+              alpha: 0.28
+            });
+          }
         }
 
         // Reflect shoreline trees perched on north banks of lakes & ponds
@@ -4493,36 +4511,58 @@ export class WorldRenderer {
           draw: () => {
             const px = gx * ts;
             const py = gy * ts;
-            const guardPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
-            const guardPose: CharacterPose = isWalking
-              ? guardPoses[Math.floor((now / 185) + patrol.phaseOffset * 8) % 4]
-              : 'idle';
-            const guardSprite = getCharacterSprite(
-              'knight',
-              guardPose,
-              {
-                weapon: 'iron_runeblade',
-                offhand: 'aegis_kite',
-                armor: 'squire_hauberk',
-                helm: 'iron_coif',
-                cape: 'traveler_cloak'
-              },
-              { cloakTint: patrol.cloak }
-            );
-            const guardSize = Math.round(ts * 1.5);
-            const guardX = Math.round(px - (guardSize - ts) / 2);
-            const guardTopY = Math.round(py + ts * 0.975 - guardSize * (43.5 / 48));
-            this.drawGroundedContactShadow(ctx, px + ts * 0.5, Math.round(py + ts * 0.96), ts * 0.28);
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            if (facingLeft) {
-              ctx.translate(guardX + guardSize, guardTopY);
-              ctx.scale(-1, 1);
-              ctx.drawImage(guardSprite, 0, 0, guardSize, guardSize);
+            const hdGuard = this.hdGraphicsEnabled ? hdArtPack.getHero('knight') : null;
+            const groundY = Math.round(py + ts * 0.96);
+            if (hdGuard) {
+              if (this.activeHdProfile) {
+                this.hdAtmosphere.drawDirectionalCastShadow(ctx, px + ts * 0.5, groundY, ts * 0.34, ts * 0.15, this.activeHdProfile);
+              }
+              this.drawGroundedContactShadow(ctx, px + ts * 0.5, groundY, ts * 0.28);
+              const gh = Math.round(ts * 1.44);
+              const gw = Math.round(gh * (hdGuard.naturalWidth / Math.max(1, hdGuard.naturalHeight)));
+              const stride = isWalking ? Math.sin(now / 105 + patrol.phaseOffset * 12) : 0;
+              const bobY = -Math.abs(stride) * 2.4;
+              const tilt = stride * 0.055;
+              ctx.save();
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.translate(Math.round(px + ts * 0.5), groundY + bobY);
+              if (facingLeft) ctx.scale(-1, 1);
+              if (tilt !== 0) ctx.rotate(tilt);
+              ctx.drawImage(hdGuard, Math.round(-gw / 2), Math.round(-gh * 0.96), gw, gh);
+              ctx.restore();
             } else {
-              ctx.drawImage(guardSprite, guardX, guardTopY, guardSize, guardSize);
+              const guardPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
+              const guardPose: CharacterPose = isWalking
+                ? guardPoses[Math.floor((now / 185) + patrol.phaseOffset * 8) % 4]
+                : 'idle';
+              const guardSprite = getCharacterSprite(
+                'knight',
+                guardPose,
+                {
+                  weapon: 'iron_runeblade',
+                  offhand: 'aegis_kite',
+                  armor: 'squire_hauberk',
+                  helm: 'iron_coif',
+                  cape: 'traveler_cloak'
+                },
+                { cloakTint: patrol.cloak }
+              );
+              const guardSize = Math.round(ts * 1.5);
+              const guardX = Math.round(px - (guardSize - ts) / 2);
+              const guardTopY = Math.round(py + ts * 0.975 - guardSize * (43.5 / 48));
+              this.drawGroundedContactShadow(ctx, px + ts * 0.5, groundY, ts * 0.28);
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              if (facingLeft) {
+                ctx.translate(guardX + guardSize, guardTopY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(guardSprite, 0, 0, guardSize, guardSize);
+              } else {
+                ctx.drawImage(guardSprite, guardX, guardTopY, guardSize, guardSize);
+              }
+              ctx.restore();
             }
-            ctx.restore();
           }
         });
       }
@@ -4577,7 +4617,11 @@ export class WorldRenderer {
                   ? hdArtPack.getProp('ore')
                   : prop.kind === 'fern'
                     ? hdArtPack.getProp('bush')
-                    : null
+                    : prop.kind === 'supply_crates'
+                      ? hdArtPack.getProp('tackle_crate')
+                      : prop.kind === 'coin_chest'
+                        ? hdArtPack.getProp('chest')
+                        : null
           : null;
         const img =
           prop.kind === 'brazier'
@@ -4612,6 +4656,12 @@ export class WorldRenderer {
                 dw = Math.round(dh * (hdPropImg.naturalWidth / Math.max(1, hdPropImg.naturalHeight)));
               } else if (prop.kind === 'fence_h') {
                 dw = Math.round(ts * 1.24);
+                dh = Math.round(dw * (hdPropImg.naturalHeight / Math.max(1, hdPropImg.naturalWidth)));
+              } else if (prop.kind === 'supply_crates') {
+                dw = Math.round(ts * 1.28);
+                dh = Math.round(dw * (hdPropImg.naturalHeight / Math.max(1, hdPropImg.naturalWidth)));
+              } else if (prop.kind === 'coin_chest') {
+                dw = Math.round(ts * 1.06);
                 dh = Math.round(dw * (hdPropImg.naturalHeight / Math.max(1, hdPropImg.naturalWidth)));
               }
               if (this.activeHdProfile) {
@@ -4903,24 +4953,34 @@ export class WorldRenderer {
             ctx.ellipse(cx, groundY - 1, ts * 0.44, ts * 0.2, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
-          // Oak & gold-banded treasure chest body
-          ctx.fillStyle = chest.opened ? '#4b3624' : '#7c4a1d';
-          ctx.fillRect(bx, by, bw, bh);
-          // Lid
-          ctx.fillStyle = chest.opened ? '#362619' : '#9a5b25';
-          ctx.fillRect(bx - 1, chest.opened ? by - bh * 0.42 : by - bh * 0.32, bw + 2, bh * 0.36);
-          // Gold trim bands & latch
-          ctx.fillStyle = chest.opened ? '#786232' : '#facc15';
-          ctx.fillRect(bx + 3, by - (chest.opened ? bh * 0.4 : bh * 0.3), 3, bh + bh * 0.3);
-          ctx.fillRect(bx + bw - 6, by - (chest.opened ? bh * 0.4 : bh * 0.3), 3, bh + bh * 0.3);
-          if (!chest.opened) {
-            ctx.fillRect(cx - 3, by - 2, 6, 7);
-            ctx.fillStyle = '#fef9c3';
-            ctx.fillRect(cx - 1, by, 2, 3);
+          const hdChest = this.hdGraphicsEnabled ? hdArtPack.getProp('chest') : null;
+          if (hdChest) {
+            const dw = Math.round(ts * 1.06);
+            const dh = Math.round(dw * (hdChest.naturalHeight / Math.max(1, hdChest.naturalWidth)));
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            if (chest.opened) ctx.globalAlpha = 0.56;
+            ctx.drawImage(hdChest, Math.round(cx - dw / 2), Math.round(groundY - dh * 0.9), dw, dh);
+          } else {
+            // Oak & gold-banded treasure chest body
+            ctx.fillStyle = chest.opened ? '#4b3624' : '#7c4a1d';
+            ctx.fillRect(bx, by, bw, bh);
+            // Lid
+            ctx.fillStyle = chest.opened ? '#362619' : '#9a5b25';
+            ctx.fillRect(bx - 1, chest.opened ? by - bh * 0.42 : by - bh * 0.32, bw + 2, bh * 0.36);
+            // Gold trim bands & latch
+            ctx.fillStyle = chest.opened ? '#786232' : '#facc15';
+            ctx.fillRect(bx + 3, by - (chest.opened ? bh * 0.4 : bh * 0.3), 3, bh + bh * 0.3);
+            ctx.fillRect(bx + bw - 6, by - (chest.opened ? bh * 0.4 : bh * 0.3), 3, bh + bh * 0.3);
+            if (!chest.opened) {
+              ctx.fillRect(cx - 3, by - 2, 6, 7);
+              ctx.fillStyle = '#fef9c3';
+              ctx.fillRect(cx - 1, by, 2, 3);
+            }
+            ctx.strokeStyle = '#1c140e';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(bx, by, bw, bh);
           }
-          ctx.strokeStyle = '#1c140e';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(bx, by, bw, bh);
           ctx.restore();
         }
       });
@@ -5125,6 +5185,7 @@ export class WorldRenderer {
         const stationTier = getCookingStationTier(node.id, node.tierId);
         const isIndoor = isIndoorCookingStation(node.id, node.tierId);
         const isGrand = stationTier >= 2 && isGrandKitchenNode(node.id);
+        const hdKitchen = this.hdGraphicsEnabled && stationTier >= 2 ? hdArtPack.getStation('kitchen') : null;
         const kitchenKey =
           stationTier === 1
             ? `campfire_${campfireFrame}`
@@ -5138,17 +5199,27 @@ export class WorldRenderer {
           [0.55, 'rgba(255, 110, 32, 0.14)'],
           [1, 'rgba(0, 0, 0, 0)']
         ]);
-        const drawW = fireImg ? Math.round(ts * (fireImg.width / 32)) : ts;
-        const drawH = fireImg ? Math.round(ts * (fireImg.height / 32)) : ts;
+        const drawW = hdKitchen
+          ? Math.round(ts * (isIndoor ? 3.55 : isGrand ? 3.2 : 2.75))
+          : fireImg
+            ? Math.round(ts * (fireImg.width / 32))
+            : ts;
+        const drawH = hdKitchen
+          ? Math.round(drawW * (hdKitchen.naturalHeight / Math.max(1, hdKitchen.naturalWidth)))
+          : fireImg
+            ? Math.round(ts * (fireImg.height / 32))
+            : ts;
         const drawX = Math.round(cx - drawW / 2);
         const groundY = Math.round((node.y + 0.94) * ts);
         const fireMetrics = fireImg ? getSpriteGroundMetrics(fireImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.44 };
-        const fireDrawY = Math.round(groundY - fireMetrics.bottomFrac * drawH);
-        const fireBaseHalfW = Math.round(drawW * fireMetrics.baseHalfWFrac);
+        const fireDrawY = hdKitchen
+          ? Math.round(groundY + ts * 0.24 - drawH)
+          : Math.round(groundY - fireMetrics.bottomFrac * drawH);
+        const fireBaseHalfW = hdKitchen ? Math.round(drawW * 0.46) : Math.round(drawW * fireMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
-        // 1. Ground-Layer Handcrafted Warm Terracotta Brick Culinary Terrace (Tier 2..4) or Rustic Hearth Patch (Tier 1)!
-        if (stationTier >= 2) {
+        // 1. Ground-Layer Handcrafted Warm Terracotta Brick Culinary Terrace (Classic mode — 32-bit HD kitchen includes its own shaded brick terrace!)
+        if (stationTier >= 2 && !hdKitchen) {
           const apronTilesW = isIndoor ? 5.6 : stationTier === 4 ? 3.85 : isGrand ? 3.55 : 2.95;
           const apronTilesH = isIndoor ? 1.88 : stationTier === 4 ? 1.78 : isGrand ? 1.72 : 1.64;
           const apronW = Math.round(ts * apronTilesW);
@@ -5231,7 +5302,7 @@ export class WorldRenderer {
             ctx.fillRect(pxC + 1, pyC + 1, Math.max(2, postSz - 3), Math.max(2, postSz - 3));
           }
           ctx.restore();
-        } else {
+        } else if (stationTier < 2) {
           // Tier 1 Wilderness Campfire Pit: cozy tamped earth & soot ring
           ctx.save();
           ctx.fillStyle = 'rgba(38, 27, 18, 0.45)';
@@ -5278,20 +5349,38 @@ export class WorldRenderer {
           }
         }
 
-        const chimneyX = stationTier === 1 ? cx : drawX + drawW * (isGrand ? 0.68 : 0.71);
-        const chimneyY = stationTier === 1 ? fireDrawY + drawH * 0.25 : fireDrawY + drawH * (isGrand ? 0.06 : 0.07);
-        const ovenX = stationTier === 1 ? cx : drawX + drawW * (isGrand ? 0.68 : 0.71);
-        const ovenY = stationTier === 1 ? fireDrawY + drawH * 0.6 : fireDrawY + drawH * (isGrand ? 0.67 : 0.68);
-        const boardX =
-          stationTier === 1
+        const chimneyX = hdKitchen
+          ? drawX + drawW * 0.77
+          : stationTier === 1
+            ? cx
+            : drawX + drawW * (isGrand ? 0.68 : 0.71);
+        const chimneyY = hdKitchen
+          ? fireDrawY + drawH * 0.08
+          : stationTier === 1
+            ? fireDrawY + drawH * 0.25
+            : fireDrawY + drawH * (isGrand ? 0.06 : 0.07);
+        const ovenX = hdKitchen
+          ? drawX + drawW * 0.74
+          : stationTier === 1
+            ? cx
+            : drawX + drawW * (isGrand ? 0.68 : 0.71);
+        const ovenY = hdKitchen
+          ? fireDrawY + drawH * 0.62
+          : stationTier === 1
+            ? fireDrawY + drawH * 0.6
+            : fireDrawY + drawH * (isGrand ? 0.67 : 0.68);
+        const boardX = hdKitchen
+          ? drawX + drawW * 0.25
+          : stationTier === 1
             ? cx - ts * 0.22
             : isIndoor
               ? cx - ts * 1.72
               : isGrand
                 ? drawX + drawW * (19 / 72)
                 : drawX + drawW * (12.5 / 54);
-        const boardY =
-          stationTier === 1
+        const boardY = hdKitchen
+          ? fireDrawY + drawH * 0.56
+          : stationTier === 1
             ? groundY - ts * 0.26
             : isIndoor
               ? groundY - ts * 0.78
@@ -5305,7 +5394,7 @@ export class WorldRenderer {
         const pxUnit = Math.max(2, Math.round(ts / 16));
 
         // For Indoor Grand Tavern / Master Kitchens, render separate flanking Butcher Prep Island (West) & Copper Cauldron Range (East)!
-        if (isIndoor) {
+        if (isIndoor && !hdKitchen) {
           const wingY = Math.round((node.y + 0.94) * ts);
           yItems.push({
             sortY: (node.y + 0.92) * ts,
@@ -5363,7 +5452,7 @@ export class WorldRenderer {
         }
 
         yItems.push({
-          sortY: (node.y + 0.94) * ts,
+          sortY: (node.y + (hdKitchen ? 1.12 : 0.94)) * ts,
           draw: () => {
             const liveCookSpec = activeChefArrived ? activeCookSpec : null;
             // Warm hearth glow pool radiating from the brick oven (flares hugely during Log Ignition, Oven Fire, Smoker Bellows, or Flambé!)
@@ -5376,14 +5465,26 @@ export class WorldRenderer {
             const glowR = ts * glowBoost * flicker;
             ctx.drawImage(campfireGlow, ovenX - glowR, ovenY - glowR * 0.9, glowR * 2, glowR * 2);
 
-            this.drawGroundedContactShadow(ctx, cx, groundY, fireBaseHalfW);
-            if (fireImg) {
+            if (hdKitchen) {
+              if (this.activeHdProfile) {
+                this.hdAtmosphere.drawDirectionalCastShadow(ctx, cx, groundY + ts * 0.12, drawW * 0.45, ts * 0.24, this.activeHdProfile);
+              }
+              this.drawGroundedContactShadow(ctx, cx, groundY + ts * 0.14, fireBaseHalfW);
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(fireImg, drawX, fireDrawY, drawW, drawH);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(hdKitchen, drawX, fireDrawY, drawW, drawH);
               ctx.restore();
+            } else {
+              this.drawGroundedContactShadow(ctx, cx, groundY, fireBaseHalfW);
+              if (fireImg) {
+                ctx.save();
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(fireImg, drawX, fireDrawY, drawW, drawH);
+                ctx.restore();
+              }
+              this.drawGroundEmbeddingDetail(ctx, cx, groundY, fireBaseHalfW, underTile, node.x * 5 + node.y * 11);
             }
-            this.drawGroundEmbeddingDetail(ctx, cx, groundY, fireBaseHalfW, underTile, node.x * 5 + node.y * 11);
 
             // Cozy rising smoke puffs billowing out of the brick oven chimney (or Tier 1 campfire!)
             const smokeCount = isSmoker ? 7 : isOvenRoar || isFlambe || isLogIgnition ? 5 : 3;
@@ -5940,21 +6041,32 @@ export class WorldRenderer {
         const smithMeta = getSmithingStationMeta(node.id, node.tierId);
         const isSmelterStation = smithMeta.role === 'smelter';
         const isIndoorFoundry = smithMeta.isIndoor;
+        const hdSmithing = this.hdGraphicsEnabled ? hdArtPack.getStation('smithing') : null;
         const anvilFrame = Math.floor(now / 260 + node.x) % 2;
         const mainKey = isSmelterStation ? `smelter_${anvilFrame}` : `anvil_${anvilFrame}`;
         const anvilImg =
           this.atlas.objects.get(mainKey) ??
           this.atlas.objects.get(isSmelterStation ? 'smelter_0' : 'anvil_0');
-        const drawW = anvilImg ? Math.round(ts * (anvilImg.width / 32)) : ts;
-        const drawH = anvilImg ? Math.round(ts * (anvilImg.height / 32)) : ts;
+        const drawW = hdSmithing
+          ? Math.round(ts * (isIndoorFoundry ? 3.8 : 3.2))
+          : anvilImg
+            ? Math.round(ts * (anvilImg.width / 32))
+            : ts;
+        const drawH = hdSmithing
+          ? Math.round(drawW * (hdSmithing.naturalHeight / Math.max(1, hdSmithing.naturalWidth)))
+          : anvilImg
+            ? Math.round(ts * (anvilImg.height / 32))
+            : ts;
         const groundY = Math.round((node.y + 0.96) * ts);
         const anvilMetrics = anvilImg ? getSpriteGroundMetrics(anvilImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.44 };
-        const topY = Math.round(groundY - anvilMetrics.bottomFrac * drawH);
-        const baseHalfW = Math.round(drawW * anvilMetrics.baseHalfWFrac);
+        const topY = hdSmithing
+          ? Math.round(groundY + ts * 0.2 - drawH)
+          : Math.round(groundY - anvilMetrics.bottomFrac * drawH);
+        const baseHalfW = hdSmithing ? Math.round(drawW * 0.45) : Math.round(drawW * anvilMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
-        // 1. Ground-Layer Handcrafted Dark Firebrick & Iron-Curbed Foundry Terrace (cleanly beneath boots & stations!)
-        {
+        // 1. Ground-Layer Handcrafted Dark Firebrick & Iron-Curbed Foundry Terrace (Classic mode — 32-bit smithing station includes shaded stonework pad!)
+        if (!hdSmithing) {
           const apronTilesW = isIndoorFoundry ? 6.3 : isSmelterStation ? 4.4 : 4.5;
           const apronTilesH = isIndoorFoundry ? 1.98 : 1.76;
           const apronW = Math.round(ts * apronTilesW);
@@ -6096,8 +6208,10 @@ export class WorldRenderer {
         const smelterWingImg =
           this.atlas.objects.get(`smelter_${anvilFrame}`) ?? this.atlas.objects.get('smelter_0');
 
-        // 2. Render Dedicated Flanking Foundry Workstations so the hero walks to REAL visible stations!
-        if (isIndoorFoundry) {
+        // 2. Render Dedicated Flanking Foundry Workstations (Classic mode — 32-bit smithing station unifies furnace, anvil, quench barrel & ingot stack!)
+        if (hdSmithing) {
+          // Rendered cleanly as one cohesive 32-bit blacksmith station below.
+        } else if (isIndoorFoundry) {
           // Indoor Grand Master Foundry:
           // Far-West Blast Smelter + Ingot Mold Table | Center Horned Anvil | East Armor Mandrel Bench | Far-East Grindstone & Quench Barrel!
           yItems.push({
@@ -6221,22 +6335,33 @@ export class WorldRenderer {
             );
             const flicker = (isHeating ? 1.18 : 0.88) + 0.14 * Math.sin(now / (isHeating ? 75 : 120) + node.x);
             const glowR = ts * (isSmelterStation ? 1.4 : 1.15) * flicker;
-            ctx.drawImage(anvilGlow, cx - glowR, cy + ts * 0.04 - glowR, glowR * 2, glowR * 2);
+            const furnaceGlowX = hdSmithing ? cx + drawW * 0.24 : cx;
+            ctx.drawImage(anvilGlow, furnaceGlowX - glowR, cy + ts * 0.04 - glowR, glowR * 2, glowR * 2);
 
-            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
-            if (anvilImg) {
-              ctx.drawImage(anvilImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            if (hdSmithing) {
+              if (this.activeHdProfile) {
+                this.hdAtmosphere.drawDirectionalCastShadow(ctx, cx, groundY + ts * 0.12, drawW * 0.44, ts * 0.22, this.activeHdProfile);
+              }
+              this.drawGroundedContactShadow(ctx, cx, groundY + ts * 0.14, baseHalfW);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(hdSmithing, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            } else {
+              this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
+              if (anvilImg) {
+                ctx.drawImage(anvilImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+              }
+              this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 17 + node.y * 5);
             }
-            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 17 + node.y * 5);
 
             // Crisp rising pixel chimney embers & soot plumes (boosted in metal color during active smithing!)
             const emberCount = isHeating ? 6 : isSmelterStation ? 5 : 3;
             const emberCols = activeSmithSpec ? activeSmithSpec.moltenColors : ['#fb923c', '#fde047', '#f97316', '#d6d3d1'];
             for (let s = 0; s < emberCount; s++) {
               const ph = (now / (isHeating ? 780 : 1220) + s * (1 / emberCount)) % 1;
-              const chimneyOff = isSmelterStation ? -ts * 0.08 : -ts * 0.24;
+              const chimneyOff = hdSmithing ? drawW * 0.24 : isSmelterStation ? -ts * 0.08 : -ts * 0.24;
               const sx = cx + chimneyOff + Math.sin(ph * 6.5 + s * 1.4) * (isHeating ? 5 : 3);
-              const sy = topY + 2 - ph * ts * (isHeating ? 0.82 : 0.56);
+              const sy = (hdSmithing ? topY + drawH * 0.12 : topY + 2) - ph * ts * (isHeating ? 0.82 : 0.56);
               ctx.globalAlpha = (1 - ph) * 0.86;
               ctx.fillStyle = emberCols[s % emberCols.length];
               ctx.fillRect(Math.round(sx), Math.round(sy), s % 2 === 0 ? 3 : 2, s % 2 === 0 ? 3 : 2);
@@ -6281,13 +6406,24 @@ export class WorldRenderer {
                   : node.tierId === 'moonpetal_patch'
                     ? 'herb_moonpetal'
                     : 'herb_sunleaf';
+        const hdHerbImg = this.hdGraphicsEnabled && !isDepleted ? hdArtPack.getProp('herb') : null;
         const herbImg = this.atlas.objects.get(herbKey);
-        const drawW = herbImg ? Math.round(ts * (herbImg.width / 32)) : ts;
-        const drawH = herbImg ? Math.round(ts * (herbImg.height / 32)) : ts;
+        const drawW = hdHerbImg
+          ? Math.round(ts * 1.12)
+          : herbImg
+            ? Math.round(ts * (herbImg.width / 32))
+            : ts;
+        const drawH = hdHerbImg
+          ? Math.round(drawW * (hdHerbImg.naturalHeight / Math.max(1, hdHerbImg.naturalWidth)))
+          : herbImg
+            ? Math.round(ts * (herbImg.height / 32))
+            : ts;
         const groundY = Math.round((node.y + 0.92) * ts);
         const herbMetrics = herbImg ? getSpriteGroundMetrics(herbImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.34 };
-        const topY = Math.round(groundY - herbMetrics.bottomFrac * drawH);
-        const baseHalfW = Math.round(drawW * herbMetrics.baseHalfWFrac);
+        const topY = hdHerbImg
+          ? Math.round(groundY - drawH * 0.88)
+          : Math.round(groundY - herbMetrics.bottomFrac * drawH);
+        const baseHalfW = hdHerbImg ? Math.round(drawW * 0.38) : Math.round(drawW * herbMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.9);
 
         const activeHerbHit = this.nodeHitShake.get(node.id);
@@ -6308,10 +6444,13 @@ export class WorldRenderer {
           sortY: (node.y + 0.9) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
+            ctx.imageSmoothingEnabled = Boolean(hdHerbImg);
+            if (hdHerbImg) ctx.imageSmoothingQuality = 'high';
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW, 0.85);
             const sway = isDepleted ? 0 : Math.round(Math.sin(now / 520 + node.x * 1.4 + node.y) * 1.0);
-            if (herbImg) {
+            if (hdHerbImg) {
+              ctx.drawImage(hdHerbImg, Math.round(cx - drawW / 2) + sway + herbShakeX, topY, drawW, drawH);
+            } else if (herbImg) {
               ctx.drawImage(herbImg, Math.round(cx - drawW / 2) + sway + herbShakeX, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 3 + node.y * 19);
@@ -6358,29 +6497,49 @@ export class WorldRenderer {
           [1, 'rgba(0, 0, 0, 0)']
         ]);
         const cauldronFrame = Math.floor(now / 300 + node.x) % 2;
+        const hdCauldron = this.hdGraphicsEnabled ? hdArtPack.getStation('cauldron') : null;
         const cauldronImg = this.atlas.objects.get(`cauldron_${cauldronFrame}`) ?? this.atlas.objects.get('cauldron_0');
-        const drawW = cauldronImg ? Math.round(ts * (cauldronImg.width / 32)) : ts;
-        const drawH = cauldronImg ? Math.round(ts * (cauldronImg.height / 32)) : ts;
+        const drawW = hdCauldron
+          ? Math.round(ts * 2.05)
+          : cauldronImg
+            ? Math.round(ts * (cauldronImg.width / 32))
+            : ts;
+        const drawH = hdCauldron
+          ? Math.round(drawW * (hdCauldron.naturalHeight / Math.max(1, hdCauldron.naturalWidth)))
+          : cauldronImg
+            ? Math.round(ts * (cauldronImg.height / 32))
+            : ts;
         const groundY = Math.round((node.y + 0.95) * ts);
         const cauldronMetrics = cauldronImg ? getSpriteGroundMetrics(cauldronImg) : { bottomFrac: 0.95, baseHalfWFrac: 0.38 };
-        const topY = Math.round(groundY - cauldronMetrics.bottomFrac * drawH);
-        const baseHalfW = Math.round(drawW * cauldronMetrics.baseHalfWFrac);
+        const topY = hdCauldron
+          ? Math.round(groundY + ts * 0.16 - drawH)
+          : Math.round(groundY - cauldronMetrics.bottomFrac * drawH);
+        const baseHalfW = hdCauldron ? Math.round(drawW * 0.44) : Math.round(drawW * cauldronMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         yItems.push({
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
+            ctx.imageSmoothingEnabled = Boolean(hdCauldron);
+            if (hdCauldron) ctx.imageSmoothingQuality = 'high';
             const pulse = 0.85 + 0.15 * Math.sin(now / 180 + node.x);
-            const r = ts * 1.02 * pulse;
+            const r = ts * 1.08 * pulse;
             ctx.drawImage(cauldronGlow, cx - r, cy - r, r * 2, r * 2);
 
-            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
-            if (cauldronImg) {
-              ctx.drawImage(cauldronImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            if (hdCauldron) {
+              if (this.activeHdProfile) {
+                this.hdAtmosphere.drawDirectionalCastShadow(ctx, cx, groundY + ts * 0.1, drawW * 0.42, ts * 0.2, this.activeHdProfile);
+              }
+              this.drawGroundedContactShadow(ctx, cx, groundY + ts * 0.12, baseHalfW);
+              ctx.drawImage(hdCauldron, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            } else {
+              this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
+              if (cauldronImg) {
+                ctx.drawImage(cauldronImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+              }
+              this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 23 + node.y * 5);
             }
-            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 23 + node.y * 5);
             // Rising crisp pixel alchemy bubbles
             for (let b = 0; b < 3; b++) {
               const ph = (now / 1150 + b * 0.33) % 1;
@@ -6489,29 +6648,49 @@ export class WorldRenderer {
           [1, 'rgba(0, 0, 0, 0)']
         ]);
         const altarFrame = Math.floor(now / 360 + node.y) % 2;
+        const hdAltar = this.hdGraphicsEnabled ? hdArtPack.getStation('altar') : null;
         const altarImg = this.atlas.objects.get(`rune_altar_${altarFrame}`) ?? this.atlas.objects.get('rune_altar_0');
-        const drawW = altarImg ? Math.round(ts * (altarImg.width / 32)) : ts;
-        const drawH = altarImg ? Math.round(ts * (altarImg.height / 32)) : ts;
+        const drawW = hdAltar
+          ? Math.round(ts * 1.72)
+          : altarImg
+            ? Math.round(ts * (altarImg.width / 32))
+            : ts;
+        const drawH = hdAltar
+          ? Math.round(drawW * (hdAltar.naturalHeight / Math.max(1, hdAltar.naturalWidth)))
+          : altarImg
+            ? Math.round(ts * (altarImg.height / 32))
+            : ts;
         const groundY = Math.round((node.y + 0.96) * ts);
         const altarMetrics = altarImg ? getSpriteGroundMetrics(altarImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.44 };
-        const topY = Math.round(groundY - altarMetrics.bottomFrac * drawH);
-        const baseHalfW = Math.round(drawW * altarMetrics.baseHalfWFrac);
+        const topY = hdAltar
+          ? Math.round(groundY + ts * 0.14 - drawH)
+          : Math.round(groundY - altarMetrics.bottomFrac * drawH);
+        const baseHalfW = hdAltar ? Math.round(drawW * 0.44) : Math.round(drawW * altarMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         yItems.push({
           sortY: (node.y + 0.96) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
+            ctx.imageSmoothingEnabled = Boolean(hdAltar);
+            if (hdAltar) ctx.imageSmoothingQuality = 'high';
             const pulse = 0.86 + 0.14 * Math.sin(now / 240 + node.x);
-            const r = ts * 1.15 * pulse;
+            const r = ts * 1.18 * pulse;
             ctx.drawImage(altarGlow, cx - r, cy - r, r * 2, r * 2);
 
-            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
-            if (altarImg) {
-              ctx.drawImage(altarImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            if (hdAltar) {
+              if (this.activeHdProfile) {
+                this.hdAtmosphere.drawDirectionalCastShadow(ctx, cx, groundY + ts * 0.08, drawW * 0.42, ts * 0.2, this.activeHdProfile);
+              }
+              this.drawGroundedContactShadow(ctx, cx, groundY + ts * 0.1, baseHalfW);
+              ctx.drawImage(hdAltar, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            } else {
+              this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
+              if (altarImg) {
+                ctx.drawImage(altarImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+              }
+              this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 29 + node.y * 3);
             }
-            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 29 + node.y * 3);
             // Orbiting sanctuary rune sparks around the levitating crystal
             for (let rIdx = 0; rIdx < 2; rIdx++) {
               const ang = now / 520 + rIdx * Math.PI;
@@ -6529,7 +6708,7 @@ export class WorldRenderer {
       }
     }
 
-    // NPCs (48x48 articulated hero-matched townsfolk locked 1:1 with player scale & grounded flush onto contact shadows!)
+    // NPCs (32-bit HD JRPG townsfolk in HD-2D mode, or 48x48 articulated 16-bit sprites in Classic mode!)
     for (const npc of this.snapshot.npcs) {
       if (npc.x < minTileX - 2 || npc.x > maxTileX + 2 || npc.y < minTileY - 2 || npc.y > maxTileY + 2) {
         continue;
@@ -6537,22 +6716,39 @@ export class WorldRenderer {
       const x = npc.x * ts;
       const y = npc.y * ts;
       const isBoard = npc.role === 'quest_board';
+      const hdNpcImg = !isBoard && this.hdGraphicsEnabled ? hdArtPack.getNpc(npc.sprite) : null;
       const img = isBoard ? undefined : this.atlas.npcs.get(npc.sprite);
       const roleIcon = getPixelIconCanvas(getNpcRoleIconKey(npc.role));
       const npcDrawSize = Math.round(ts * 1.5);
       const npcDrawX = Math.round(x - (npcDrawSize - ts) / 2);
       const npcDrawY = Math.round(y + ts * 0.975 - npcDrawSize * (43.5 / 48));
+      const hdNpcH = Math.round(ts * 1.46);
+      const hdNpcW = hdNpcImg
+        ? Math.round(hdNpcH * (hdNpcImg.naturalWidth / Math.max(1, hdNpcImg.naturalHeight)))
+        : npcDrawSize;
       yItems.push({
         sortY: (npc.y + 0.98) * ts,
         draw: () => {
           if (isBoard) {
             this.drawTownQuestBoard(ctx, npc, ts, now);
           } else {
+            const groundY = Math.round(y + ts * 0.965);
             if (this.hdGraphicsEnabled && this.activeHdProfile) {
-              this.hdAtmosphere.drawDirectionalCastShadow(ctx, x + ts / 2, Math.round(y + ts * 0.96), ts * 0.34, ts * 0.16, this.activeHdProfile);
+              this.hdAtmosphere.drawDirectionalCastShadow(ctx, x + ts / 2, groundY, ts * 0.36, ts * 0.16, this.activeHdProfile);
             }
-            this.drawGroundedContactShadow(ctx, x + ts / 2, Math.round(y + ts * 0.96), ts * 0.28);
-            if (img) {
+            this.drawGroundedContactShadow(ctx, x + ts / 2, groundY, ts * 0.3);
+            if (hdNpcImg) {
+              const breath = Math.sin(now / 480 + npc.x * 1.7 + npc.y * 0.9);
+              const sY = 1 + breath * 0.016;
+              const sX = 1 - breath * 0.01;
+              ctx.save();
+              ctx.translate(Math.round(x + ts / 2), groundY);
+              ctx.scale(sX, sY);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(hdNpcImg, Math.round(-hdNpcW / 2), Math.round(-hdNpcH * 0.96), hdNpcW, hdNpcH);
+              ctx.restore();
+            } else if (img) {
               ctx.save();
               ctx.imageSmoothingEnabled = false;
               const npcImg = this.hdGraphicsEnabled ? getHdEnhancedSprite(img) : img;
@@ -6565,7 +6761,7 @@ export class WorldRenderer {
       const questDetail = this.getEffectiveNpcMarker(npc);
       const isSpeakingNpc =
         this.activeDialogueSpeaker?.npcId === npc.id && this.activeDialogueSpeaker.speaker === 'npc';
-      const labelY = Math.round(y - ts * (isBoard ? 0.68 : 0.24));
+      const labelY = Math.round(y - ts * (isBoard ? 0.68 : hdNpcImg ? 0.42 : 0.24));
       labelDraws.push(() => {
         this.drawWorldLabel(ctx, npc.name, x + ts / 2, labelY, isBoard ? '#fde68a' : '#f5de98', roleIcon);
         if (isSpeakingNpc) {
@@ -7240,6 +7436,9 @@ export class WorldRenderer {
             );
           } else {
             // Razor-tight sole/paw contact crease directly beneath grounded beasts & humanoids!
+            if (this.hdGraphicsEnabled && this.activeHdProfile) {
+              this.hdAtmosphere.drawDirectionalCastShadow(ctx, anchorX, groundY, groundedHalfW * 1.08, ts * 0.16 * scale, this.activeHdProfile);
+            }
             this.drawGroundedContactShadow(ctx, anchorX, groundY, groundedHalfW);
           }
 
@@ -7273,19 +7472,85 @@ export class WorldRenderer {
           if (skewX !== 0) ctx.transform(1, 0, skewX, 1, 0, 0);
           ctx.scale(scaleX, scaleY);
           const hdDummy = this.hdGraphicsEnabled && mon.isTrainingDummy ? hdArtPack.getProp('dummy') : null;
+          const hdMonImg =
+            !hdDummy && this.hdGraphicsEnabled
+              ? hdArtPack.getMonster(mon.sprite, Boolean(mon.isBoss || mon.isWorldBoss))
+              : null;
           if (hdDummy) {
             const dh = Math.round(ts * 1.48);
             const dw = Math.round(dh * (hdDummy.naturalWidth / Math.max(1, hdDummy.naturalHeight)));
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(hdDummy, -dw / 2, -dh * 0.94, dw, dh);
+            if (hitFlashAlpha > 0.03) {
+              const sil = getHdWhiteSilhouette(hdDummy);
+              if (sil) {
+                ctx.globalAlpha = hitFlashAlpha;
+                ctx.drawImage(sil, -dw / 2, -dh * 0.94, dw, dh);
+              }
+            }
+          } else if (hdMonImg) {
+            const aspect = hdMonImg.naturalWidth / Math.max(1, hdMonImg.naturalHeight);
+            let dw: number;
+            let dh: number;
+            if (
+              mon.sprite === 'slime' ||
+              mon.sprite === 'slime_crystal' ||
+              mon.sprite === 'sand_crab' ||
+              mon.sprite === 'king_crab' ||
+              mon.sprite === 'beetle' ||
+              mon.sprite === 'boar' ||
+              mon.sprite === 'wolf' ||
+              mon.sprite === 'spider'
+            ) {
+              const widthFactor =
+                mon.sprite === 'slime'
+                  ? mon.isBoss || mon.isWorldBoss
+                    ? 1.38
+                    : 1.04
+                  : mon.sprite === 'slime_crystal'
+                    ? 1.12
+                    : mon.sprite === 'sand_crab' || mon.sprite === 'beetle'
+                      ? 1.16
+                      : mon.sprite === 'king_crab'
+                        ? 1.42
+                        : 1.32;
+              dw = Math.round(ts * widthFactor * scale);
+              dh = Math.round(dw / Math.max(0.2, aspect));
+            } else {
+              const heightFactor =
+                mon.sprite === 'goblin' || mon.sprite === 'imp'
+                  ? 1.24
+                  : mon.sprite === 'goblin_melee'
+                    ? 1.32
+                    : mon.sprite === 'dread_knight'
+                      ? 1.52
+                      : mon.sprite === 'briar_brute' ||
+                          mon.sprite === 'golem' ||
+                          mon.sprite === 'boss_warden' ||
+                          mon.sprite === 'boss_lich'
+                        ? 1.62
+                        : 1.44;
+              dh = Math.round(ts * heightFactor * scale);
+              dw = Math.round(dh * aspect);
+            }
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(hdMonImg, -dw / 2, -dh * 0.94, dw, dh);
+            if (hitFlashAlpha > 0.03) {
+              const sil = getHdWhiteSilhouette(hdMonImg);
+              if (sil) {
+                ctx.globalAlpha = hitFlashAlpha;
+                ctx.drawImage(sil, -dw / 2, -dh * 0.94, dw, dh);
+              }
+            }
           } else {
             const renderMonImg = this.hdGraphicsEnabled ? getHdEnhancedSprite(img) : img;
             ctx.drawImage(renderMonImg, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
-          }
-          if (hitFlashAlpha > 0.03 && hitFlashImg) {
-            ctx.globalAlpha = hitFlashAlpha;
-            ctx.drawImage(hitFlashImg, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
+            if (hitFlashAlpha > 0.03 && hitFlashImg) {
+              ctx.globalAlpha = hitFlashAlpha;
+              ctx.drawImage(hitFlashImg, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
+            }
           }
           ctx.restore();
 
@@ -9244,6 +9509,16 @@ export class WorldRenderer {
           } else if (actionVisual?.pose === 'bonk_leap') {
             this.drawShadow(ctx, heroBaseX + ts / 2, heroBaseY + ts - 1, ts * 0.22);
           } else {
+            if (this.hdGraphicsEnabled && this.activeHdProfile) {
+              this.hdAtmosphere.drawDirectionalCastShadow(
+                ctx,
+                heroBaseX + ts / 2,
+                Math.round(heroBaseY + ts * 0.96),
+                ts * 0.36,
+                ts * 0.16,
+                this.activeHdProfile
+              );
+            }
             this.drawGroundedContactShadow(ctx, heroBaseX + ts / 2, Math.round(heroBaseY + ts * 0.96), ts * 0.3);
           }
 
@@ -9291,6 +9566,11 @@ export class WorldRenderer {
           const spriteDrawSize = Math.round(ts * 1.5);
           const heroCenterY = Math.round(drawY + ts * 0.34);
           const heroSpriteTopY = Math.round(drawY + ts * 0.975 - spriteDrawSize * (43.5 / 48));
+          const pJobTier = isSelf ? (this.self?.jobTier ?? p.jobTier) : p.jobTier;
+          const pSubClass = isSelf ? (this.self?.subClass ?? p.subClass) : p.subClass;
+          const hdHeroImg = this.hdGraphicsEnabled
+            ? hdArtPack.getHero(resolveHdHeroKey(p.classId, pJobTier, pSubClass))
+            : null;
 
           if (p.shieldHp > 0) {
             ctx.strokeStyle = 'rgba(115, 179, 255, 0.85)';
@@ -9336,30 +9616,45 @@ export class WorldRenderer {
             this.drawShadow(ctx, px + ts / 2, py + ts * 0.96, ts * 0.46);
 
             // 2. Draw seated hero behind the mount so hips & boots tuck naturally into the saddle (with full unclipped weapon headroom!)
-            const riderPadPx = Math.round(riderSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
-            const riderFullW = riderSize + riderPadPx * 2;
-            const riderSrcH = Math.round(CHARACTER_SPRITE_PAD + CHARACTER_SPRITE_BODY_SIZE * riderCropFrac);
-            const riderFullH = riderPadPx + riderDrawH;
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            if (facingLeft) {
-              ctx.translate(riderX + riderSize + riderPadPx, riderY - riderPadPx);
-              ctx.scale(-1, 1);
-              ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, 0, 0, riderFullW, riderFullH);
+            if (hdHeroImg) {
+              const hdRiderH = Math.round(ts * 1.26);
+              const hdRiderW = Math.round(hdRiderH * (hdHeroImg.naturalWidth / Math.max(1, hdHeroImg.naturalHeight)));
+              const srcH = Math.round(hdHeroImg.naturalHeight * 0.78);
+              const dstH = Math.round(hdRiderH * 0.78);
+              const rx = Math.round(px + ts / 2 + (facingLeft ? seatBackOffset : -seatBackOffset));
+              const ry = Math.round(saddleY - dstH * 0.84);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.translate(rx, ry);
+              if (facingLeft) ctx.scale(-1, 1);
+              ctx.drawImage(hdHeroImg, 0, 0, hdHeroImg.naturalWidth, srcH, Math.round(-hdRiderW / 2), 0, hdRiderW, dstH);
             } else {
-              ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, riderX - riderPadPx, riderY - riderPadPx, riderFullW, riderFullH);
+              const riderPadPx = Math.round(riderSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+              const riderFullW = riderSize + riderPadPx * 2;
+              const riderSrcH = Math.round(CHARACTER_SPRITE_PAD + CHARACTER_SPRITE_BODY_SIZE * riderCropFrac);
+              const riderFullH = riderPadPx + riderDrawH;
+              ctx.imageSmoothingEnabled = false;
+              if (facingLeft) {
+                ctx.translate(riderX + riderSize + riderPadPx, riderY - riderPadPx);
+                ctx.scale(-1, 1);
+                ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, 0, 0, riderFullW, riderFullH);
+              } else {
+                ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, riderX - riderPadPx, riderY - riderPadPx, riderFullW, riderFullH);
+              }
             }
             ctx.restore();
 
             // 3. Draw pixel-art mount in the foreground so head, mane, saddle & body frame the rider
             ctx.save();
             ctx.imageSmoothingEnabled = false;
+            const renderMount = this.hdGraphicsEnabled ? getHdEnhancedSprite(mountCanvas) : mountCanvas;
             if (facingLeft) {
               ctx.translate(mountX + mountW, mountY);
               ctx.scale(-1, 1);
-              ctx.drawImage(mountCanvas, 0, 0, mountW, mountH);
+              ctx.drawImage(renderMount, 0, 0, mountW, mountH);
             } else {
-              ctx.drawImage(mountCanvas, mountX, mountY, mountW, mountH);
+              ctx.drawImage(renderMount, mountX, mountY, mountW, mountH);
             }
             ctx.restore();
           } else {
@@ -9370,15 +9665,58 @@ export class WorldRenderer {
                   ? !facingLeft
                   : facingLeft;
             const drawPx = heroBaseX + (actionVisual?.offX ?? 0);
-            const spriteX = Math.round(drawPx - (spriteDrawSize - ts) / 2);
-            const padPx = Math.round(spriteDrawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
-            const fullDrawSize = spriteDrawSize + padPx * 2;
-            if (drawFacingLeft) {
-              ctx.translate(spriteX + spriteDrawSize + padPx, heroSpriteTopY - padPx);
-              ctx.scale(-1, 1);
-              ctx.drawImage(sprite, 0, 0, fullDrawSize, fullDrawSize);
+            if (hdHeroImg) {
+              const hdHeroH = Math.round(ts * 1.48);
+              const hdHeroW = Math.round(hdHeroH * (hdHeroImg.naturalWidth / Math.max(1, hdHeroImg.naturalHeight)));
+              const groundAnchorX = Math.round(drawPx + ts / 2);
+              const groundAnchorY = Math.round(drawY + ts * 0.975);
+              let bobY = 0;
+              let tilt = 0;
+              let sX = 1;
+              let sY = 1;
+              let lungeX = 0;
+              const isSkillingWork = Boolean(activeNonFishSkill || activeFishingVis || isRemoteFishing);
+              if (isAttackAnim || Boolean(actionVisual)) {
+                const swingPh = Math.sin(((now % 260) / 260) * Math.PI);
+                tilt = 0.14 * swingPh;
+                sX = 1 + 0.07 * swingPh;
+                sY = 1 - 0.05 * swingPh;
+                lungeX = 3.5 * swingPh;
+              } else if (isMoving && !isWizard) {
+                const stride = Math.sin(now / 92 + vp.x * 1.6);
+                bobY = -Math.abs(stride) * 3.0;
+                tilt = stride * 0.068;
+                sY = 1 + Math.abs(stride) * 0.042 - 0.018;
+                sX = 1 - Math.abs(stride) * 0.028 + 0.012;
+              } else if (isSkillingWork) {
+                const work = Math.sin(now / 170 + vp.x);
+                tilt = work * 0.095;
+                bobY = -Math.max(0, work) * 1.8;
+                sY = 1 - Math.abs(work) * 0.025;
+                sX = 1 + Math.abs(work) * 0.02;
+              } else {
+                const breath = Math.sin(now / 420 + vp.x * 1.3);
+                sY = 1 + breath * 0.018;
+                sX = 1 - breath * 0.012;
+              }
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.translate(groundAnchorX + (drawFacingLeft ? -lungeX : lungeX), groundAnchorY + bobY);
+              if (drawFacingLeft) ctx.scale(-1, 1);
+              if (tilt !== 0) ctx.rotate(tilt);
+              ctx.scale(sX, sY);
+              ctx.drawImage(hdHeroImg, Math.round(-hdHeroW / 2), Math.round(-hdHeroH * 0.96), hdHeroW, hdHeroH);
             } else {
-              ctx.drawImage(sprite, spriteX - padPx, heroSpriteTopY - padPx, fullDrawSize, fullDrawSize);
+              const spriteX = Math.round(drawPx - (spriteDrawSize - ts) / 2);
+              const padPx = Math.round(spriteDrawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+              const fullDrawSize = spriteDrawSize + padPx * 2;
+              if (drawFacingLeft) {
+                ctx.translate(spriteX + spriteDrawSize + padPx, heroSpriteTopY - padPx);
+                ctx.scale(-1, 1);
+                ctx.drawImage(sprite, 0, 0, fullDrawSize, fullDrawSize);
+              } else {
+                ctx.drawImage(sprite, spriteX - padPx, heroSpriteTopY - padPx, fullDrawSize, fullDrawSize);
+              }
             }
           }
           ctx.restore();
@@ -14693,6 +15031,40 @@ export class WorldRenderer {
   ): void {
     const bx = Math.round(x);
     const by = Math.round(y);
+    const hdSign = this.hdGraphicsEnabled ? hdArtPack.getProp('signpost') : null;
+    if (hdSign) {
+      const dh = Math.round(ts * 1.08);
+      const dw = Math.round(dh * (hdSign.naturalWidth / Math.max(1, hdSign.naturalHeight)));
+      if (this.activeHdProfile) {
+        this.hdAtmosphere.drawDirectionalCastShadow(ctx, bx, by, ts * 0.3, ts * 0.14, this.activeHdProfile);
+      }
+      this.drawGroundedContactShadow(ctx, bx, by, ts * 0.28);
+      if (isSelected) {
+        const pulse = 0.55 + 0.35 * Math.sin(now / 180);
+        ctx.save();
+        ctx.strokeStyle = isLocked ? `rgba(245, 158, 11, ${pulse})` : `rgba(250, 204, 21, ${pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, ts * 0.4, ts * 0.18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.translate(bx, by);
+      if (direction === 'west') ctx.scale(-1, 1);
+      ctx.drawImage(hdSign, Math.round(-dw / 2), Math.round(-dh * 0.92), dw, dh);
+      ctx.restore();
+      if (distTiles < 3.8) {
+        const glint = 0.35 + 0.55 * Math.abs(Math.sin(now / 360 + bx));
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 248, 200, ${glint.toFixed(2)})`;
+        ctx.fillRect(bx - 1, Math.round(by - dh * 0.84), 2, 2);
+        ctx.restore();
+      }
+      return;
+    }
     const u = Math.max(1.5, ts / 26);
     const r = (n: number) => Math.round(n * u);
     const zoneDef = WORLD_MAP_ZONE_MAP[portal.targetZoneId];
@@ -15576,6 +15948,38 @@ export class WorldRenderer {
   ): void {
     const bx = Math.round(x);
     const by = Math.round(y);
+    const hdSign = this.hdGraphicsEnabled ? hdArtPack.getProp('signpost') : null;
+    if (hdSign) {
+      const dh = Math.round(ts * 0.94);
+      const dw = Math.round(dh * (hdSign.naturalWidth / Math.max(1, hdSign.naturalHeight)));
+      if (this.activeHdProfile) {
+        this.hdAtmosphere.drawDirectionalCastShadow(ctx, bx, by, ts * 0.26, ts * 0.12, this.activeHdProfile);
+      }
+      this.drawGroundedContactShadow(ctx, bx, by, ts * 0.24);
+      if (isSelected) {
+        const pulse = 0.55 + 0.35 * Math.sin(now / 180);
+        ctx.save();
+        ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, ts * 0.36, ts * 0.16, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(hdSign, Math.round(bx - dw / 2), Math.round(by - dh * 0.92), dw, dh);
+      ctx.restore();
+      if (distTiles < 3.5) {
+        const glint = 0.35 + 0.55 * Math.abs(Math.sin(now / 360 + bx));
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 248, 200, ${glint.toFixed(2)})`;
+        ctx.fillRect(bx - 1, Math.round(by - dh * 0.84), 2, 2);
+        ctx.restore();
+      }
+      return;
+    }
     const u = Math.max(1.5, ts / 26);
     const r = (n: number) => Math.round(n * u);
 
@@ -17881,16 +18285,34 @@ export class WorldRenderer {
           }
         }
 
-        if (isMeadows && rawTile === 'grass' && !useHdTextures) {
+        if (isMeadows && rawTile === 'grass') {
           const decoRoll = hash2d(x, y, 919) % 100;
-          if (decoRoll < 5) {
-            const fern = sceneryAtlas.props.get('fern');
-            if (fern) cctx.drawImage(fern, x * ts, y * ts, ts, ts);
-          } else if (decoRoll < 9) {
-            const flw = sceneryAtlas.props.get(
-              decoRoll === 5 ? 'flowers_red' : decoRoll === 6 ? 'flowers_gold' : 'flowers_blue'
-            );
-            if (flw) cctx.drawImage(flw, x * ts, y * ts, ts, ts);
+          if (useHdTextures) {
+            if (decoRoll < 3) {
+              const hdFlw = hdArtPack.getProp('flowers');
+              if (hdFlw) {
+                const sc = 0.72 + (hash2d(x, y, 331) % 24) / 100;
+                const fw = ts * sc;
+                const fh = fw * (hdFlw.naturalHeight / Math.max(1, hdFlw.naturalWidth));
+                cctx.save();
+                cctx.imageSmoothingEnabled = true;
+                cctx.imageSmoothingQuality = 'high';
+                cctx.translate((x + 0.5) * ts, (y + 0.54) * ts);
+                if (hash2d(x, y, 173) % 2 === 1) cctx.scale(-1, 1);
+                cctx.drawImage(hdFlw, -fw / 2, -fh / 2, fw, fh);
+                cctx.restore();
+              }
+            }
+          } else {
+            if (decoRoll < 5) {
+              const fern = sceneryAtlas.props.get('fern');
+              if (fern) cctx.drawImage(fern, x * ts, y * ts, ts, ts);
+            } else if (decoRoll < 9) {
+              const flw = sceneryAtlas.props.get(
+                decoRoll === 5 ? 'flowers_red' : decoRoll === 6 ? 'flowers_gold' : 'flowers_blue'
+              );
+              if (flw) cctx.drawImage(flw, x * ts, y * ts, ts, ts);
+            }
           }
         }
       }
@@ -17911,11 +18333,16 @@ export class WorldRenderer {
       for (const prop of groundProps) {
         if (!prop.groundLayer) continue;
         if (useHdTextures && (prop.kind === 'flowers_red' || prop.kind === 'flowers_gold' || prop.kind === 'flowers_blue' || prop.kind === 'fern')) {
-          const hdBush = hdArtPack.getProp('bush');
-          if (hdBush && prop.kind === 'fern') {
+          const hdSprite = prop.kind === 'fern' ? hdArtPack.getProp('bush') : hdArtPack.getProp('flowers');
+          if (hdSprite) {
+            const span = (prop.scaleTiles ?? 1) * ts * (prop.kind === 'fern' ? 1.02 : 0.94);
+            const fh = span * (hdSprite.naturalHeight / Math.max(1, hdSprite.naturalWidth));
             cctx.save();
             cctx.imageSmoothingEnabled = true;
-            cctx.drawImage(hdBush, prop.x * ts, prop.y * ts, ts, ts * 0.86);
+            cctx.imageSmoothingQuality = 'high';
+            cctx.translate((prop.x + 0.5) * ts, (prop.y + 0.55) * ts);
+            if (hash2d(Math.round(prop.x * 10), Math.round(prop.y * 10), 401) % 2 === 1) cctx.scale(-1, 1);
+            cctx.drawImage(hdSprite, -span / 2, -fh / 2, span, fh);
             cctx.restore();
             continue;
           }
