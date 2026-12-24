@@ -484,6 +484,7 @@ export interface ModalContext {
   zoomLabel: string;
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
   showWeather: boolean;
+  showProximitySigns: boolean;
   dayNightCycle: boolean;
   reducedScreenShake: boolean;
   damageTextScale: 'compact' | 'normal' | 'large';
@@ -521,6 +522,7 @@ export interface ModalContext {
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;
   onToggleWeather: (enabled: boolean) => void;
+  onToggleProximitySigns: (enabled: boolean) => void;
   onToggleDayNightCycle: (enabled: boolean) => void;
   onToggleReducedShake: (enabled: boolean) => void;
   onChangeDamageTextScale: (scale: 'compact' | 'normal' | 'large') => void;

@@ -58,35 +58,28 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   mirrorlake: {
     id: 'mirrorlake',
     name: 'Mirrorlake Shores',
-    subtitle: 'Peaceful Zone • Expansive Crescent Lake, 4 Fishing Piers & Brick Kitchen',
+    subtitle: "Peaceful Cove • Barnaby's Boathouse, 4 Fishing Piers & Lakeside Hearth",
     isSafeZone: true,
     isInterior: false,
-    npcs: [
-      { id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' },
-      { id: 'board_mirrorlake', name: 'Mirrorlake Pier Board', role: 'quest_board' }
-    ]
+    npcs: [{ id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' }]
   },
   whisperwood: {
     id: 'whisperwood',
     name: 'Whisperwood Grove',
-    subtitle: 'Peaceful Zone • Sunlit Timberlands, Woodland Stream & Rowan’s Forestry Camp',
+    subtitle: 'Peaceful Forest • Sunlit Timberlands, Silver Stream & Rowan’s Logging Camp',
     isSafeZone: true,
     isInterior: false,
-    npcs: [
-      { id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' },
-      { id: 'board_whisperwood', name: 'Whisperwood Camp Board', role: 'quest_board' }
-    ]
+    npcs: [{ id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' }]
   },
   ironpeak: {
     id: 'ironpeak',
     name: 'Ironpeak Quarry',
-    subtitle: 'Peaceful Zone • Deep Ore Seams, East Blast Smelting Yard & Quarry Forge',
+    subtitle: 'Peaceful Quarry • Deep Ore Seams, East Blast Smelter & Quarry Forge',
     isSafeZone: true,
     isInterior: false,
     npcs: [
       { id: 'npc_miner', name: 'Master Miner Torin', role: 'miner' },
-      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' },
-      { id: 'board_ironpeak', name: 'Ironpeak Quarry Board', role: 'quest_board' }
+      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' }
     ]
   },
   ironpeak_depths: {
@@ -111,7 +104,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 1 Heartland Valley • Lv. 1–8 Slime Shallows, Old Mill & Boar Wallows',
     isSafeZone: false,
     isInterior: false,
-    npcs: [{ id: 'npc_miller_tobias', name: 'Miller Tobias', role: 'explorer' }]
+    npcs: [
+      { id: 'npc_miller_tobias', name: 'Miller Tobias', role: 'explorer' },
+      { id: 'board_meadows', name: 'Meadows Hunter Post', role: 'quest_board' }
+    ]
   },
   sunbrook_crossing: {
     id: 'sunbrook_crossing',
@@ -127,7 +123,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 1 Deep Woodland • Lv. 9–16 Spider Hollow, Wolf Ridge & Moss Troll Stronghold',
     isSafeZone: false,
     isInterior: false,
-    npcs: [{ id: 'npc_ranger_kaelen', name: 'Ranger Kaelen', role: 'explorer' }]
+    npcs: [
+      { id: 'npc_ranger_kaelen', name: 'Ranger Kaelen', role: 'explorer' },
+      { id: 'board_briarwood', name: 'Briarwood Frontier Board', role: 'quest_board' }
+    ]
   },
   blightwood_glade: {
     id: 'blightwood_glade',

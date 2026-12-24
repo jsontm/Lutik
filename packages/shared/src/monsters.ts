@@ -455,7 +455,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 20
     },
     drops: [
-      { templateId: 'spider_silk_spool', chance: 0.45 },
+      { templateId: 'spider_silk_spool', chance: 0.62 },
       { templateId: 'mana_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.15 },
       { templateId: 'sparkler_toy_wand', chance: 0.045, luckBoost: 0.12 },
@@ -488,7 +488,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     combatRole: 'Melee Stalker',
     meleeColor: '#e2ebf5',
     drops: [
-      { templateId: 'timberwolf_pelt', chance: 0.48 },
+      { templateId: 'timberwolf_pelt', chance: 0.62 },
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.16 },
       { templateId: 'strider_boots', chance: 0.045 },

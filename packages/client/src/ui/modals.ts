@@ -4829,6 +4829,16 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
+          <strong>Proximity Sign Labels</strong>
+          <span class="settings-toggle-desc">Show concise, semi-transparent tooltips when walking near town shops and roadside signs.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Proximity Sign Labels">
+          <input id="modal-toggle-proximity-signs" type="checkbox" ${ctx.showProximitySigns ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
           <strong>Day / Night Atmosphere</strong>
           <span class="settings-toggle-desc">Optional 24-minute outdoor dawn, golden dusk, and starlit twilight lighting with glowing lanterns &amp; fireflies.</span>
         </div>
@@ -5149,6 +5159,10 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLInputElement>('#modal-toggle-weather')?.addEventListener('change', (ev) => {
     ctx.onToggleWeather((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-proximity-signs')?.addEventListener('change', (ev) => {
+    ctx.onToggleProximitySigns((ev.currentTarget as HTMLInputElement).checked);
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-day-night')?.addEventListener('change', (ev) => {

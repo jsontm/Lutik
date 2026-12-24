@@ -1770,21 +1770,21 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Want to try your hand at angling, {playerName}? I'd lend you a rod right now, except those pesky Emerald Slimes in Whispering Meadows swallowed my spare brass lures—and my twine spool snapped clean in half!",
+      text: "Thinking of wetting a line on Mirrorlake, {playerName}? I'd rig you a pole right now, except Emerald Slimes crept onto my drying rack last night and gulped down half my brass spoons—and my last spool of linen went brittle in the cold.",
       replies: [
         {
           id: 'lure_accept_eager',
-          label: "I'll recover your lures and get fresh line!",
-          playerLine: "Leave it to me, Barnaby! I'll hunt down those slimes and bring back fresh waxed twine.",
-          npcReaction: "Hah—now that's an angler's spirit! Defeat 2 Emerald Slimes east of Valenhold in Whispering Meadows to recover my brass lures.",
-          npcFollowUp: "Once you've got 'em, swing by Bram the Quartermaster in Valenhold for a spool of waxed line, then bring it all back here and I'll string your first Ash Fishing Pole!"
+          label: "I'll dig your lures back out and grab fresh line.",
+          playerLine: "Leave it to me, Barnaby—I'll thin out the slimes for your brass spoons and pick up fresh twine.",
+          npcReaction: "Hah—now that's an angler's spirit! Thin out a dozen Emerald Slimes over in Whispering Meadows until you turn up my brass lures.",
+          npcFollowUp: "Once you've got 'em, swing past Bram in Market Square for a spool of waxed twine, then bring the lot back to the pier and I'll string your first Ash Fishing Pole!"
         },
         {
           id: 'lure_accept_where',
-          label: 'Where exactly do I find the slimes and twine?',
-          playerLine: "Point me in the right direction—where are the Emerald Slimes, and who has waxed line?",
-          npcReaction: "Head east through Valenhold out into Whispering Meadows—two Emerald Slimes there have my brass lures bouncing around inside 'em!",
-          npcFollowUp: "Then ask Bram the Quartermaster in Market Square for a spool of waxed twine and hurry back to Mirrorlake. Your first Ash Fishing Pole will be waiting!"
+          label: 'Where did those slimes haul your tackle off to?',
+          playerLine: "Where should I look for those slimes, and who stocks proper waxed twine?",
+          npcReaction: "East out of Valenhold—the damp meadows right past the gate are thick with Emerald Slimes. Clear a dozen of 'em and you'll have my brass spoons clinking in your pouch.",
+          npcFollowUp: "Then ask Bram the Quartermaster for waxed twine and hurry back to Mirrorlake. Your Ash Fishing Pole will be waiting!"
         }
       ]
     }
@@ -1793,24 +1793,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Hey Bram! I recovered Old Barnaby's swallowed brass lures—he sent me over for a spool of your waxed fishing twine."
+      text: "Hey Bram! Dug Barnaby's brass spoons out of the meadow slimes—he needs a spool of your waxed twine."
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Barnaby snapped another line? Haha—typical old sea dog! Here, {playerName}, take a spool of my finest waxed twine on the house.",
+      text: "Barnaby lost another rig? Haha—typical old sea dog! Here, {playerName}, take a fresh coil of waxed flax on the house.",
       replies: [
         {
           id: 'lure_bram_thanks',
-          label: "Thanks, Bram! I'll run this right back to Barnaby.",
-          playerLine: "Much appreciated, Bram! I'll take this straight back to Mirrorlake Shores.",
-          npcReaction: "Tell Barnaby to save me a grilled Silver Perch when you're casting! Good luck on your first catch, {playerName}!"
+          label: "Thanks, Bram! I'll run this back to the lake.",
+          playerLine: "Much appreciated, Bram—I'll bring this straight back to Mirrorlake.",
+          npcReaction: "Tell Barnaby to save me a grilled Silver Perch when your bobber dips! Good luck on your first cast, {playerName}!"
         },
         {
           id: 'lure_bram_joke',
-          label: "He swears it was a monster fish that snapped it.",
-          playerLine: "Barnaby swears a huge lake monster snapped his old spool!",
-          npcReaction: "Hah! Every fisherman's favorite story. Run this twine back to him at Mirrorlake so he can string your Ash Fishing Pole!"
+          label: "He swears it was a lake monster that snapped his line.",
+          playerLine: "Barnaby swears some giant lake fish snapped his old spool!",
+          npcReaction: "Hah! Every angler's favorite excuse. Run this twine back to him at Mirrorlake so he can string your Ash Fishing Pole!"
         }
       ]
     }
@@ -1819,24 +1819,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Back again, Barnaby! Got your brass lures from the slimes AND a fresh spool of waxed twine from Bram."
+      text: "Back again, Barnaby! Polished brass spoons and a fresh coil of Bram's waxed twine."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "By the tides—both lures polished and Bram's best waxed twine! Give me two seconds to tie the rig... there! This Ash Fishing Pole is all yours, {playerName}!",
+      text: "By the tides—both spoons gleaming and Bram's best flax! Give me a heartbeat to whip the knot... there! This Ash Fishing Pole is yours, {playerName}!",
       replies: [
         {
           id: 'lure_done_cast',
           label: "Can't wait to cast my first line!",
-          playerLine: "Awesome—thanks, Barnaby! I'm going to try casting at the Rod Pool right now!",
-          npcReaction: "Just clip the rod onto your Tool Belt (or keep it in your bag) and tap any Rod Pool—and my angling shop is wide open whenever you're ready for nets, fly rods, or spears!"
+          playerLine: "Feels balanced already—thanks, Barnaby! I'm heading straight for the pier!",
+          npcReaction: "Clip it straight to your Tool Belt and tap any Rod Pool—and my angling gear is wide open whenever you're ready for nets, fly rods, or spears!"
         },
         {
           id: 'lure_done_tips',
-          label: 'Any tips for catching better fish?',
-          playerLine: "Any veteran angler tips before I start fishing Mirrorlake?",
-          npcReaction: "Watch the water—each swimming school matches its tool (Rod, Net, Fly, Spear, or Harpoon)! Upgrade your gear in my shop as your Fishing level climbs!"
+          label: 'Any tips for reading the lake?',
+          playerLine: "Any veteran tips before I cast off Mirrorlake Pier?",
+          npcReaction: "Watch the ripples—shallow shoals take Rods or Nets right at Lv.1, while deeper Fly Eddies and Spear Dropoffs wait until your Fishing level climbs!"
         }
       ]
     }
@@ -1847,19 +1847,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "No proper woodsman swings a rusty blade in Whisperwood, {playerName}! Before I trust you with a Timber Guild hatchet, help me commission a tempered iron head from Orin and bind the ash handle properly.",
+      text: "You can spot a green lumberjack a mile off by the blisters on his palms, {playerName}. Whisperwood oak splits bargain-bin iron clean in two—if you want a true Timber Guild hatchet, let's build yours the old way.",
       replies: [
         {
           id: 'wood_accept_go',
-          label: "I'll head to Orin's Forge right away!",
-          playerLine: "Sounds like a fair test, Rowan—I'll visit Orin at Valenhold Forge for that tempered head.",
-          npcReaction: "Good spirit! Head south to Valenhold Haven and ask Orin the Forgemaster for a tempered hatchet head—he knows the exact weight I like."
+          label: "I'll head down to Orin's Smithy first.",
+          playerLine: "Fair enough, Rowan—I'll go ask Orin to quench a proper iron wedge.",
+          npcReaction: "Good instincts. Drop into Orin's Smithy in Valenhold and tell him Rowan sent you for one of his seasoned wedges—he knows the exact bevel I cut with."
         },
         {
           id: 'wood_accept_why',
-          label: 'Why do I need a custom hatchet?',
-          playerLine: "What makes a Timber Guild hatchet better than a regular axe?",
-          npcReaction: "Whisperwood oak and elderwood are dense as iron! A balanced head from Orin and proper grip wrap let you fell clean logs without blistering your palms. Go see Orin first!"
+          label: 'What makes a Timber Guild hatchet special?',
+          playerLine: "What sets a Timber Guild hatchet apart from a store-bought axe?",
+          npcReaction: "Temper and grip. A heavy wedge from Orin bites clean into hardwood, and a proper braided wrap keeps the ash haft from twisting when rain hits the bark. Go see Orin first!"
         }
       ]
     }
@@ -1868,24 +1868,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Master Orin! Forester Rowan sent me down from Whisperwood for a freshly tempered iron hatchet head."
+      text: "Master Orin! Forester Rowan sent me down from Whisperwood for one of his seasoned iron hatchet wedges."
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Rowan's new apprentice, eh? Just pulled a razor-sharp iron head out of the quench tank! Only thing missing is resinous silk so the ash haft won't slip in your grip.",
+      text: "Rowan's breaking in a new hand? Hah—good thing I left a wedge cooling in the quench oil. Take it, {playerName}, though bare ash turns slick as soap in wet timber.",
       replies: [
         {
           id: 'wood_orin_go',
-          label: 'Where do I get resinous silk?',
-          playerLine: "Where can I find resinous silk wrap for the handle?",
-          npcReaction: "Clear 2 Briar Spiders in Briarwood Thicket—east past Whispering Meadows—for their sticky silk-resin, then take both straight back to Rowan!"
+          label: 'What does Rowan wrap his handles with?',
+          playerLine: "What should I bring Rowan to wrap the ash handle?",
+          npcReaction: "Briar Spider Silk—nothing grips wet wood like it, and bowyers and anglers fight over every spare spool too. Pull 6 spools off the Briar Spiders out in the bramble woods and take them straight to Rowan."
         },
         {
           id: 'wood_orin_ready',
-          label: 'Briar Spiders? Easy—consider it done.',
-          playerLine: "A couple of Briar Spiders? No problem—I'll grab the silk-resin and bring it right to Rowan!",
-          npcReaction: "Hah, love the confidence, {playerName}! Watch their webs out in Briarwood Thicket, and Rowan will have you chopping timber in no time."
+          label: "I'll track down Briar Spider Silk and bring it to Rowan.",
+          playerLine: "Briar Spider Silk for the wrap—got it. I'll gather 6 spools and bring the lot back to Whisperwood.",
+          npcReaction: "Smart hunter! Hold onto any extra spools you pick up, {playerName}—they string oak bows, line fishing rods, and stitch fine hunting leather at my anvil."
         }
       ]
     }
@@ -1894,24 +1894,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Here you go, Rowan—Orin's tempered iron head plus fresh Briar Spider silk-resin wrap for the handle!"
+      text: "Got Orin's tempered wedge and 6 fresh spools of Briar Spider Silk for the handle wrap, Rowan!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Balanced to the ounce! Feel that grip—smooth as river stone. Take this Iron Hatchet, {playerName}, and welcome to the Timber Guild!",
+      text: "Now THAT is silk worth its weight in steel—tacky in a downpour and tough as braided sinew! One tight whip-wrap... feel that balance, {playerName}. This Iron Hatchet is yours!",
       replies: [
         {
           id: 'wood_done_chop',
-          label: "Time to chop some Whisperwood oak!",
-          playerLine: "Feels great in my hands—thanks, Rowan! I'll put it to work on these oaks!",
-          npcReaction: "Remember, you can buy upgraded Steel and Runic Axes from me anytime as your Woodcutting rises. Happy chopping!"
+          label: "Feels solid—time to fell some Whisperwood oak!",
+          playerLine: "Sits in the hand like it was carved for me—thanks, Rowan!",
+          npcReaction: "Start on the Oak Trees until your swing steadies, then work up to Silver Birch at Lv.12 and Weeping Willows at Lv.25. Welcome to the Timber Guild!"
         },
         {
           id: 'wood_done_use',
-          label: 'What can I craft with all these logs?',
-          playerLine: "Besides cooking fires, what should I save my logs for?",
-          npcReaction: "Cooking hearths, Runewoven staves, Ranger bows, and hearty market gold! Check back whenever you need a sharper axe."
+          label: 'What else can I do with extra Spider Silk and logs?',
+          playerLine: "I noticed Spider Silk drops pretty regularly—what else should I save it and my logs for?",
+          npcReaction: "Everything! Silk + Oak strings your first Silkstrung Bow, Silk + Birch builds Riverwood & Fly Rods, and spare spools stitch Briarstalker gear or brew Venomguard Elixirs!"
         }
       ]
     }
@@ -1922,19 +1922,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Want to crack open Ironpeak's copper and starlight veins, {playerName}? My spare apprentice picks snapped clean off on a deep mithril seam—help me forge a fresh pick head and leather wrap, and the first Bronze Pickaxe is yours!",
+      text: "Got a taste for Ironpeak stone, {playerName}? A stubborn iron shelf sheared two of my spare picks clean off the haft this week. Help me outfit a fresh bronze head and hide-bound grip, and the pickaxe is yours.",
       replies: [
         {
           id: 'pick_accept_go',
-          label: "I'll ask Orin for a quenched pick head!",
-          playerLine: "Count me in, Torin—I'll run down to Valenhold and get a quenched bronze pick head from Orin.",
-          npcReaction: "Grand! Orin's right inside Valenhold Forge south of here. Tell him Torin needs his toughest quarry temper!"
+          label: "I'll visit Orin's Smithy for the bronze head.",
+          playerLine: "Count me in, Torin—I'll head down to Valenhold and ask Orin for a heavy bronze pick head.",
+          npcReaction: "Grand! Orin keeps his hearth roaring inside Orin's Smithy south of here—tell him Torin needs his thick quarry pour."
         },
         {
           id: 'pick_accept_ore',
-          label: 'What ores can I mine once I have a pick?',
-          playerLine: "What kind of ores are hiding here in Ironpeak Quarry?",
-          npcReaction: "Copper, Iron, Mithril, and shimmering Starlight veins—everything you need to smelt bars and forge your own armor sets! Go see Orin first and we'll get you swinging."
+          label: 'What veins run through Ironpeak Quarry?',
+          playerLine: "What kind of ore can I pull out of these quarry terraces?",
+          npcReaction: "Copper seams right at Lv.1, deep Iron veins at Lv.12, Mithril lodes at Lv.30, and luminous Starlight crystal far down the road. Go see Orin first and we'll get you swinging."
         }
       ]
     }
@@ -1943,18 +1943,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Orin! Master Miner Torin broke another pick on the mithril seam and sent me for a quenched bronze pick head."
+      text: "Orin! Master Miner Torin sheared another pick on the quarry shelves and asked for your heavy bronze head."
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Haha—Torin swings like a mountain troll! Good thing I keep spares quenched and ready. Here's the bronze head, {playerName}—you'll just need tough hide straps from 2 Timber Wolves in Briarwood Thicket to wrap the shaft.",
+      text: "Haha—Torin swings like an avalanche! Good thing I cast his heads double-thick. Take this bronze wedge, {playerName}—just bring him 5 Timberwolf Pelts from Briarwood Thicket so the shock won't rattle the hickory haft apart.",
       replies: [
         {
           id: 'pick_orin_go',
-          label: "I'll hunt 2 Timber Wolves and head back to Torin.",
-          playerLine: "Got it—Timber Wolves in Briarwood Thicket for tough hide straps, then back to Ironpeak Quarry!",
-          npcReaction: "Stay sharp out there—Timber Wolves hit fast, and they drop slick Timberwolf gear too. Tell Torin I expect a cart of copper in return!"
+          label: "I'll gather 5 Timberwolf Pelts and head back to Torin.",
+          playerLine: "Five Timberwolf Pelts for the shock-wrap, then back up to Ironpeak Quarry—on it!",
+          npcReaction: "Watch their flank out in Briarwood, and save any spare pelts you haul home—they tailor straight into Timberwolf Cloaks and Briarstalker armor at my anvil!"
         }
       ]
     }
@@ -1963,18 +1963,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Back from Briarwood, Torin—here's Orin's quenched bronze head and fresh Timber Wolf hide straps!"
+      text: "Back from Briarwood, Torin—here's Orin's heavy bronze head and 5 thick Timberwolf Pelts for the grip!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Sturdy as mountain granite! One swing of this Bronze Pickaxe and those veins will sing, {playerName}. Welcome to Ironpeak Quarry!",
+      text: "Thick winter pelts and Orin's stoutest pour—sturdy as mountain granite! One swing of this Bronze Pickaxe and those copper seams will sing, {playerName}. Welcome to Ironpeak!",
       replies: [
         {
           id: 'pick_done_mine',
-          label: "Let's crack some rocks and smelt bars!",
-          playerLine: "Can't wait to test this out on the copper veins and try the smelter!",
-          npcReaction: "Smelt your ore right at my Quarry Furnace and hammer gear at the Anvil—and my Iron, Mithril, and Starlight picks are unlocked in my shop whenever you're ready!"
+          label: "Time to crack some copper seams and smelt bars!",
+          playerLine: "Can't wait to swing this on the copper seams and fire up the smelter!",
+          npcReaction: "Smelt your ore at my Blast Smelter and forge starter blades at the Quarry Anvil—and my upgraded Iron, Mithril, and Starlight picks wait in my shop as your Mining climbs!"
         }
       ]
     }
@@ -3881,15 +3881,44 @@ export function buildQuestStageConversation(
 
 /**
  * Two-sided mid-quest check-in conversation when talking to an NPC while still
- * working through an active quest (e.g., asking Old Barnaby what you still need
- * while on Line & Lure).
+ * working through an active quest (either the quest giver OR an ally whose part
+ * you already finished on a multi-stage quest!). Always speaks cleanly in
+ * second person—never reading the hero's first-person journal entry out loud!
  */
 export function buildQuestProgressConversation(
   player: Pick<PlayerState, 'name' | 'classId'>,
   quest: { id: string; name: string },
   stage: { objectiveLabel: string; journalEntry: string },
-  progressSuffix: string
+  progressSuffix: string,
+  mode: 'giver' | 'past_ally' = 'giver'
 ): DialogueBeat[] {
+  const cleanObjective = stage.objectiveLabel.trim().replace(/[.!?]+$/, '');
+  if (mode === 'past_ally') {
+    return hydrateDialogueBeats(
+      [
+        {
+          speaker: 'player',
+          mood: 'greet',
+          text: `Hey—checking in on "${quest.name}". Did I miss anything on your end?`
+        },
+        {
+          speaker: 'npc',
+          mood: 'warm',
+          text: `We already wrapped up our part of "${quest.name}", {playerName}! Your next step is: ${cleanObjective}${progressSuffix}.`,
+          replies: [
+            {
+              id: `prog_ally_gotit_${quest.id}`,
+              label: "Good to know—I'll head there next!",
+              playerLine: `Thanks for the nudge—I'll head straight for my next step!`,
+              npcReaction: `Safe roads ahead, {playerName}! Keep your gear sharp and stop back by whenever you've got a spare moment.`
+            }
+          ]
+        }
+      ],
+      player
+    );
+  }
+
   return hydrateDialogueBeats(
     [
       {
@@ -3900,13 +3929,13 @@ export function buildQuestProgressConversation(
       {
         speaker: 'npc',
         mood: 'warm',
-        text: `Here's where you're at on "${quest.name}", {playerName}: ${stage.objectiveLabel}${progressSuffix}.`,
+        text: `You're making good headway on "${quest.name}", {playerName}. Next up for you: ${cleanObjective}${progressSuffix}.`,
         replies: [
           {
             id: `prog_gotit_${quest.id}`,
             label: "Got it—I'm right on it!",
             playerLine: `Got it! I'll go knock that out and report right back.`,
-            npcReaction: `${stage.journalEntry} Take your time and stay sharp out there, {playerName}!`
+            npcReaction: `Steady hands and sharp eyes out there, {playerName}. Take it one step at a time—you know where to find me if you need a hand.`
           }
         ]
       }

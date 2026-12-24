@@ -80,8 +80,8 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     talkTo('npc_merchant', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold');
     expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(1);
 
-    // Slay 5 Emerald Slimes in meadows & gather 3 Meadow Slime Cores
-    for (let i = 0; i < 5; i++) {
+    // Slay 15 Emerald Slimes in meadows & gather 6 Meadow Slime Cores
+    for (let i = 0; i < 15; i++) {
       applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'emerald_slime', zoneId: 'meadows' });
     }
     expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(2);
@@ -94,7 +94,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
         name: 'Meadow Slime Core',
         description: 'Core',
         icon: 'slime_gel',
-        quantity: 3
+        quantity: 6
       }
     ];
 
@@ -147,10 +147,10 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(hero.equipment.weapon!.upgradeLevel).toBe(1);
     expect(getQuestProgress(hero, 'quest_msq_03_forge_and_fang').stage).toBe(1);
 
-    // Enter Briarwood Thicket & defeat 8 monsters
+    // Enter Briarwood Thicket & defeat 25 monsters
     applyQuestEvent(hero, { kind: 'zone_entered', zoneId: 'briarwood_thicket' });
     expect(getQuestProgress(hero, 'quest_msq_03_forge_and_fang').stage).toBe(2);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 25; i++) {
       applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'timber_wolf', zoneId: 'briarwood_thicket' });
     }
     expect(getQuestProgress(hero, 'quest_msq_03_forge_and_fang').stage).toBe(3);
@@ -162,7 +162,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     // === CHAPTER 4: Breaking the Goblin Warband ===
     hero.level = Math.max(hero.level, 20);
     talkTo('npc_slayer', 'accept_quest', 'quest_msq_04_goblin_front', 'valenhold');
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 35; i++) {
       applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'goblin_raider', zoneId: 'goblin_outpost' });
     }
     expect(getQuestProgress(hero, 'quest_msq_04_goblin_front').stage).toBe(1);
@@ -175,7 +175,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
         name: 'Valenhold Supply Crate',
         description: 'Crate',
         icon: 'log',
-        quantity: 4
+        quantity: 6
       }
     ];
     talkTo('npc_merchant', 'advance_quest', 'quest_msq_04_goblin_front', 'valenhold');
@@ -185,7 +185,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     // === CHAPTER 5: Trial of the Moonlit Crypt (tests complete_pq event & handoff to 1st Job Trial!) ===
     hero.level = Math.max(hero.level, 28);
     talkTo('npc_pq', 'accept_quest', 'quest_msq_05_crypt_expedition', 'valenhold');
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 30; i++) {
       applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'skeleton_swordsman', zoneId: 'sunken_catacombs' });
     }
     expect(getQuestProgress(hero, 'quest_msq_05_crypt_expedition').stage).toBe(1);
@@ -204,7 +204,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(getNextMainStoryQuest(hero)?.id).toBe('quest_first_job_trial');
   });
 
-  it('tracks high-kill MMO grinding side quests (20-40 kills) hosted on Town Quest Boards and pays out full hunting rewards', async () => {
+  it('tracks high-kill MMO grinding side quests (25-60 kills) hosted on Town Quest Boards and pays out full hunting rewards', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.1);
     const hero = await world.addPlayer('GrindHero', 'ranger', () => {});
@@ -221,14 +221,14 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(getQuestStatus(hero, 'quest_side_meadow_slime_cull')).toBe('in_progress');
     expect(QUEST_DEFINITIONS.quest_side_meadow_slime_cull.isGrindHunt).toBe(true);
 
-    // 19 kills keeps stage 0 active
-    for (let i = 0; i < 19; i++) {
+    // 24 kills keeps stage 0 active
+    for (let i = 0; i < 24; i++) {
       applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'emerald_slime', zoneId: 'meadows' });
     }
     expect(getQuestProgress(hero, 'quest_side_meadow_slime_cull').stage).toBe(0);
-    expect(getQuestProgress(hero, 'quest_side_meadow_slime_cull').counters?.cull_20_slimes).toBe(19);
+    expect(getQuestProgress(hero, 'quest_side_meadow_slime_cull').counters?.cull_20_slimes).toBe(24);
 
-    // 20th kill advances to turn-in stage
+    // 25th kill advances to turn-in stage
     applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'emerald_slime', zoneId: 'meadows' });
     expect(getQuestProgress(hero, 'quest_side_meadow_slime_cull').stage).toBe(1);
 
@@ -239,7 +239,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
       1200
     );
     expect(getQuestStatus(hero, 'quest_side_meadow_slime_cull')).toBe('completed');
-    expect(hero.gold).toBe(goldBefore + 220);
+    expect(hero.gold).toBe(goldBefore + (QUEST_DEFINITIONS.quest_side_meadow_slime_cull.rewards.gold ?? 0));
   });
 
   it('prioritizes Main Story markers on NPCs and Hunt Bounty markers on Town Quest Boards in getNpcQuestMarkerDetail', async () => {

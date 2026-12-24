@@ -142,7 +142,7 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       {
         templateId: 'raw_perch',
         reqLevel: 1,
-        xp: 22,
+        xp: 24,
         weight: 74,
         difficulty: 0.28,
         rarity: 'common',
@@ -150,8 +150,8 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       },
       {
         templateId: 'raw_trout',
-        reqLevel: 2,
-        xp: 34,
+        reqLevel: 6,
+        xp: 42,
         weight: 26,
         difficulty: 0.4,
         rarity: 'common',
@@ -168,7 +168,7 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       {
         templateId: 'raw_perch',
         reqLevel: 1,
-        xp: 24,
+        xp: 26,
         weight: 74,
         difficulty: 0.28,
         rarity: 'common',
@@ -176,8 +176,8 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       },
       {
         templateId: 'raw_trout',
-        reqLevel: 2,
-        xp: 36,
+        reqLevel: 6,
+        xp: 44,
         weight: 26,
         difficulty: 0.38,
         rarity: 'common',
@@ -188,13 +188,13 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   fly_fish: {
     tierId: 'fly_fish',
     name: 'Fly Eddy',
-    reqLevel: 3,
+    reqLevel: 10,
     requiredToolStyle: 'fly_rod',
     catches: [
       {
         templateId: 'raw_trout',
-        reqLevel: 2,
-        xp: 38,
+        reqLevel: 10,
+        xp: 54,
         weight: 72,
         difficulty: 0.44,
         rarity: 'common',
@@ -202,8 +202,8 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       },
       {
         templateId: 'raw_golden_carp',
-        reqLevel: 4,
-        xp: 74,
+        reqLevel: 18,
+        xp: 102,
         weight: 28,
         difficulty: 0.64,
         rarity: 'uncommon',
@@ -214,13 +214,13 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   cove_fish: {
     tierId: 'cove_fish',
     name: 'Lilypad Cove',
-    reqLevel: 3,
+    reqLevel: 15,
     requiredToolStyle: 'rod',
     catches: [
       {
         templateId: 'raw_bass',
-        reqLevel: 3,
-        xp: 52,
+        reqLevel: 15,
+        xp: 78,
         weight: 72,
         difficulty: 0.52,
         rarity: 'uncommon',
@@ -228,8 +228,8 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       },
       {
         templateId: 'raw_golden_carp',
-        reqLevel: 4,
-        xp: 74,
+        reqLevel: 18,
+        xp: 104,
         weight: 28,
         difficulty: 0.64,
         rarity: 'uncommon',
@@ -240,13 +240,13 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   spear_fish: {
     tierId: 'spear_fish',
     name: 'Spear Dropoff',
-    reqLevel: 4,
+    reqLevel: 28,
     requiredToolStyle: 'spear',
     catches: [
       {
         templateId: 'raw_bass',
-        reqLevel: 3,
-        xp: 58,
+        reqLevel: 28,
+        xp: 118,
         weight: 66,
         difficulty: 0.56,
         rarity: 'uncommon',
@@ -254,8 +254,8 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       },
       {
         templateId: 'raw_moonfin',
-        reqLevel: 5,
-        xp: 98,
+        reqLevel: 36,
+        xp: 175,
         weight: 34,
         difficulty: 0.76,
         rarity: 'rare',
@@ -266,13 +266,13 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   deep_fish: {
     tierId: 'deep_fish',
     name: 'Harpoon Deep',
-    reqLevel: 5,
+    reqLevel: 45,
     requiredToolStyle: 'harpoon',
     catches: [
       {
         templateId: 'raw_moonfin',
-        reqLevel: 5,
-        xp: 98,
+        reqLevel: 45,
+        xp: 195,
         weight: 70,
         difficulty: 0.76,
         rarity: 'rare',
@@ -280,8 +280,8 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       },
       {
         templateId: 'raw_starlight_salmon',
-        reqLevel: 7,
-        xp: 145,
+        reqLevel: 60,
+        xp: 280,
         weight: 30,
         difficulty: 0.88,
         rarity: 'epic',
@@ -292,13 +292,13 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   oasis_fish: {
     tierId: 'oasis_fish',
     name: 'Mirage Fly Oasis',
-    reqLevel: 5,
+    reqLevel: 65,
     requiredToolStyle: 'fly_rod',
     catches: [
       {
         templateId: 'raw_oasis_koi',
-        reqLevel: 5,
-        xp: 118,
+        reqLevel: 65,
+        xp: 265,
         weight: 74,
         difficulty: 0.78,
         rarity: 'rare',
@@ -306,8 +306,8 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       },
       {
         templateId: 'raw_starlight_salmon',
-        reqLevel: 7,
-        xp: 150,
+        reqLevel: 75,
+        xp: 335,
         weight: 26,
         difficulty: 0.88,
         rarity: 'epic',
@@ -318,13 +318,13 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   caldera_fish: {
     tierId: 'caldera_fish',
     name: 'Caldera Harpoon Vent',
-    reqLevel: 9,
+    reqLevel: 120,
     requiredToolStyle: 'harpoon',
     catches: [
       {
         templateId: 'raw_cinderfish',
-        reqLevel: 9,
-        xp: 245,
+        reqLevel: 120,
+        xp: 485,
         weight: 74,
         difficulty: 0.92,
         rarity: 'epic',
@@ -332,8 +332,8 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       },
       {
         templateId: 'raw_starlight_salmon',
-        reqLevel: 7,
-        xp: 160,
+        reqLevel: 105,
+        xp: 355,
         weight: 26,
         difficulty: 0.86,
         rarity: 'epic',
@@ -349,7 +349,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     name: 'Oak Tree',
     logTemplateId: 'oak_log',
     reqLevel: 1,
-    xp: 24,
+    xp: 26,
     maxHp: 3,
     respawnMs: 16_000,
     baseChopMs: 950
@@ -358,8 +358,8 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     tierId: 'birch_tree',
     name: 'Silver Birch',
     logTemplateId: 'birch_log',
-    reqLevel: 3,
-    xp: 46,
+    reqLevel: 12,
+    xp: 62,
     maxHp: 4,
     respawnMs: 20_000,
     baseChopMs: 1050
@@ -368,8 +368,8 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     tierId: 'willow_tree',
     name: 'Weeping Willow',
     logTemplateId: 'willow_log',
-    reqLevel: 5,
-    xp: 74,
+    reqLevel: 25,
+    xp: 112,
     maxHp: 4,
     respawnMs: 24_000,
     baseChopMs: 1120
@@ -378,8 +378,8 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     tierId: 'elderwood_tree',
     name: 'Ancient Elderwood',
     logTemplateId: 'elderwood_log',
-    reqLevel: 7,
-    xp: 118,
+    reqLevel: 55,
+    xp: 210,
     maxHp: 5,
     respawnMs: 28_000,
     baseChopMs: 1200
@@ -388,8 +388,8 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     tierId: 'ashen_tree',
     name: 'Ashen Ironwood',
     logTemplateId: 'ashen_log',
-    reqLevel: 9,
-    xp: 195,
+    reqLevel: 105,
+    xp: 385,
     maxHp: 6,
     respawnMs: 30_000,
     baseChopMs: 1260
@@ -403,7 +403,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     reqLevel: 1,
     reqStationTier: 1,
     cookDurationMs: 4800,
-    xp: 26,
+    xp: 28,
     ingredients: [
       { templateId: 'raw_perch', quantity: 1 },
       { templateId: 'oak_log', quantity: 1 }
@@ -411,12 +411,26 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Heals 95 HP (stronger than Crimson Potion).'
   },
   {
-    id: 'cook_seared_trout',
-    outputTemplateId: 'seared_trout',
-    reqLevel: 2,
+    id: 'cook_angler_herb_skewer',
+    outputTemplateId: 'angler_herb_skewer',
+    reqLevel: 5,
     reqStationTier: 1,
     cookDurationMs: 5200,
-    xp: 42,
+    xp: 52,
+    ingredients: [
+      { templateId: 'raw_perch', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: "Restores 115 HP + Gatherer's Focus (+12% Gather Speed, +12% Double Harvest, +10% XP for 180s)."
+  },
+  {
+    id: 'cook_seared_trout',
+    outputTemplateId: 'seared_trout',
+    reqLevel: 8,
+    reqStationTier: 1,
+    cookDurationMs: 5200,
+    xp: 58,
     ingredients: [
       { templateId: 'raw_trout', quantity: 1 },
       { templateId: 'oak_log', quantity: 1 }
@@ -424,26 +438,26 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Restores 125 HP & 45 MP.'
   },
   {
-    id: 'cook_angler_herb_skewer',
-    outputTemplateId: 'angler_herb_skewer',
-    reqLevel: 2,
-    reqStationTier: 1,
-    cookDurationMs: 5200,
-    xp: 48,
+    id: 'cook_boar_roast',
+    outputTemplateId: 'boar_roast_platter',
+    reqLevel: 12,
+    reqStationTier: 2,
+    cookDurationMs: 7200,
+    xp: 84,
     ingredients: [
-      { templateId: 'raw_perch', quantity: 1 },
+      { templateId: 'wild_boar_haunch', quantity: 1 },
       { templateId: 'sunleaf_herb', quantity: 1 },
       { templateId: 'oak_log', quantity: 1 }
     ],
-    summary: 'Restores 115 HP + Gatherer\'s Focus (+12% Gather Speed, +12% Double Harvest, +10% XP for 180s).'
+    summary: "Restores 165 HP + Boar's Might (+10 ATK/MAG, +8 DEF, +8 HP/2s Regen for 90s)."
   },
   {
     id: 'cook_smoked_bass',
     outputTemplateId: 'smoked_bass',
-    reqLevel: 3,
+    reqLevel: 16,
     reqStationTier: 2,
     cookDurationMs: 6400,
-    xp: 64,
+    xp: 98,
     ingredients: [
       { templateId: 'raw_bass', quantity: 1 },
       { templateId: 'birch_log', quantity: 1 }
@@ -451,26 +465,12 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Heals 145 HP + Ironbark (+14 DEF for 60s).'
   },
   {
-    id: 'cook_boar_roast',
-    outputTemplateId: 'boar_roast_platter',
-    reqLevel: 3,
-    reqStationTier: 2,
-    cookDurationMs: 7200,
-    xp: 74,
-    ingredients: [
-      { templateId: 'wild_boar_haunch', quantity: 1 },
-      { templateId: 'sunleaf_herb', quantity: 1 },
-      { templateId: 'oak_log', quantity: 1 }
-    ],
-    summary: 'Restores 165 HP + Boar\'s Might (+10 ATK/MAG, +8 DEF, +8 HP/2s Regen for 90s).'
-  },
-  {
     id: 'cook_golden_carp_feast',
     outputTemplateId: 'golden_carp_feast',
-    reqLevel: 4,
+    reqLevel: 20,
     reqStationTier: 2,
     cookDurationMs: 7000,
-    xp: 90,
+    xp: 125,
     ingredients: [
       { templateId: 'raw_golden_carp', quantity: 1 },
       { templateId: 'birch_log', quantity: 1 }
@@ -478,53 +478,27 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Heals 185 HP + Hearty Vigor (+10 ATK/MAG & +10 HP/2s Regen for 60s).'
   },
   {
-    id: 'cook_moonfin_fillet',
-    outputTemplateId: 'moonfin_fillet',
-    reqLevel: 5,
-    reqStationTier: 3,
-    cookDurationMs: 7400,
-    xp: 120,
-    ingredients: [
-      { templateId: 'raw_moonfin', quantity: 1 },
-      { templateId: 'willow_log', quantity: 1 }
-    ],
-    summary: 'Restores 160 HP & 60 MP + Keen Instinct (+14% Crit & +14 ATK/MAG for 60s).'
-  },
-  {
     id: 'cook_woodsmans_chowder',
     outputTemplateId: 'woodsmans_fish_chowder',
-    reqLevel: 5,
+    reqLevel: 24,
     reqStationTier: 2,
     cookDurationMs: 8600,
-    xp: 112,
+    xp: 150,
     ingredients: [
       { templateId: 'raw_trout', quantity: 1 },
       { templateId: 'slime_gel_vial', quantity: 1 },
       { templateId: 'moonpetal_leaf', quantity: 1 },
       { templateId: 'birch_log', quantity: 1 }
     ],
-    summary: 'Restores 170 HP & 70 MP + Trailblazer\'s Stride (+15% Move Speed, +18% Gather Speed, +15% Double Harvest, +15% XP for 240s).'
-  },
-  {
-    id: 'cook_oasis_koi',
-    outputTemplateId: 'spiced_oasis_koi',
-    reqLevel: 6,
-    reqStationTier: 3,
-    cookDurationMs: 7800,
-    xp: 145,
-    ingredients: [
-      { templateId: 'raw_oasis_koi', quantity: 1 },
-      { templateId: 'willow_log', quantity: 1 }
-    ],
-    summary: 'Restores 205 HP & 85 MP + Desert Vigor (+16 ATK/MAG, +12 DEF, +12 HP/2s for 70s).'
+    summary: "Restores 170 HP & 70 MP + Trailblazer's Stride (+15% Move Speed, +18% Gather Speed, +15% Double Harvest, +15% XP for 240s)."
   },
   {
     id: 'cook_heartland_banquet',
     outputTemplateId: 'heartland_banquet',
-    reqLevel: 7,
+    reqLevel: 30,
     reqStationTier: 3,
     cookDurationMs: 11200,
-    xp: 175,
+    xp: 195,
     ingredients: [
       { templateId: 'raw_golden_carp', quantity: 1 },
       { templateId: 'wild_boar_haunch', quantity: 1 },
@@ -534,12 +508,25 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Restores 260 HP & 120 MP + Heartland Feast (+15 ATK/MAG, +12 DEF, +10% Crit, +12 HP/2s, +15% XP for 180s).'
   },
   {
+    id: 'cook_moonfin_fillet',
+    outputTemplateId: 'moonfin_fillet',
+    reqLevel: 38,
+    reqStationTier: 3,
+    cookDurationMs: 7400,
+    xp: 225,
+    ingredients: [
+      { templateId: 'raw_moonfin', quantity: 1 },
+      { templateId: 'willow_log', quantity: 1 }
+    ],
+    summary: 'Restores 160 HP & 60 MP + Keen Instinct (+14% Crit & +14 ATK/MAG for 60s).'
+  },
+  {
     id: 'cook_starlight_salmon_stew',
     outputTemplateId: 'starlight_salmon_stew',
-    reqLevel: 7,
+    reqLevel: 60,
     reqStationTier: 4,
     cookDurationMs: 8600,
-    xp: 170,
+    xp: 310,
     ingredients: [
       { templateId: 'raw_starlight_salmon', quantity: 1 },
       { templateId: 'elderwood_log', quantity: 1 }
@@ -547,12 +534,25 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     summary: 'Restores 230 HP & 140 MP + Starlight Rush (+18% Move Speed, +18 ATK/MAG, +10 DEF for 75s).'
   },
   {
+    id: 'cook_oasis_koi',
+    outputTemplateId: 'spiced_oasis_koi',
+    reqLevel: 68,
+    reqStationTier: 3,
+    cookDurationMs: 7800,
+    xp: 345,
+    ingredients: [
+      { templateId: 'raw_oasis_koi', quantity: 1 },
+      { templateId: 'willow_log', quantity: 1 }
+    ],
+    summary: 'Restores 205 HP & 85 MP + Desert Vigor (+16 ATK/MAG, +12 DEF, +12 HP/2s for 70s).'
+  },
+  {
     id: 'cook_cinderfish_feast',
     outputTemplateId: 'cinderfish_feast',
-    reqLevel: 9,
+    reqLevel: 122,
     reqStationTier: 4,
     cookDurationMs: 9200,
-    xp: 265,
+    xp: 560,
     ingredients: [
       { templateId: 'raw_cinderfish', quantity: 1 },
       { templateId: 'ashen_log', quantity: 1 }
@@ -614,8 +614,8 @@ export const SMITHING_STATION_META: Record<'smelter' | 'quarry_anvil' | 'master_
     isIndoor: false,
     canSmelt: true,
     canForge: true,
-    maxForgeLevel: 8,
-    description: 'Outdoor furnace, horned anvil & quench trough for smelting bars and forging Tier 1–2 weapons, armor & tools (up to Smithing Lv.8).',
+    maxForgeLevel: 55,
+    description: 'Outdoor furnace, horned anvil & quench trough for smelting bars and forging Era 1–3 weapons, armor & tools (up to Smithing Lv.55).',
     locationHint: "Ironpeak Quarry Forge & Anvil or Orin's Grand Smithy (Valenhold)"
   },
   master_foundry: {
@@ -627,8 +627,8 @@ export const SMITHING_STATION_META: Record<'smelter' | 'quarry_anvil' | 'master_
     isIndoor: true,
     canSmelt: true,
     canForge: true,
-    maxForgeLevel: 99,
-    description: 'Walk-around indoor blacksmith hall with Blast Furnace, Mold Bench, Horned Anvil, Armor Mandrel & Grindstone — crafts every bar, weapon, armor & masterwork!',
+    maxForgeLevel: 200,
+    description: 'Walk-around indoor blacksmith hall with Blast Furnace, Mold Bench, Horned Anvil, Armor Mandrel & Grindstone — crafts every bar, weapon, armor & masterwork up to Lv.200!',
     locationHint: "Orin's Grand Smithy (Valenhold Indoor Foundry) or Guild Master Foundry"
   }
 };
@@ -671,17 +671,18 @@ export function getSmithingCraftDiscipline(
 
 export function getSmithingRecipeDurationMs(recipe: SmithingRecipeDef): number {
   const discipline = getSmithingCraftDiscipline(recipe.outputTemplateId, recipe.category);
+  const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
   switch (discipline) {
     case 'smelt':
-      return 7800 + Math.min(2000, Math.max(0, recipe.reqLevel - 1) * 200);
+      return 7800 + Math.min(2000, eraStep * 250);
     case 'utility':
-      return 8400 + Math.min(1200, Math.max(0, recipe.reqLevel - 1) * 180);
+      return 8400 + Math.min(1200, eraStep * 180);
     case 'bow_staff':
-      return 9200 + Math.min(1600, Math.max(0, recipe.reqLevel - 2) * 180);
+      return 9200 + Math.min(1600, eraStep * 200);
     case 'blade':
-      return 10200 + Math.min(1400, Math.max(0, recipe.reqLevel - 5) * 200);
+      return 10200 + Math.min(1400, eraStep * 200);
     case 'armor':
-      return 10600 + Math.min(1400, Math.max(0, recipe.reqLevel - 6) * 220);
+      return 10600 + Math.min(1400, eraStep * 220);
   }
 }
 
@@ -700,7 +701,7 @@ export function getSmithingRecipeStationReq(recipe: SmithingRecipeDef): {
     };
   }
   const requiresBossCore = recipe.ingredients.some((ing) => ing.templateId === 'blightwood_heartcore');
-  if (recipe.reqLevel >= 9 || requiresBossCore) {
+  if (recipe.reqLevel >= 60 || requiresBossCore) {
     return {
       requiredRole: 'forge',
       minTier: 3,
@@ -769,8 +770,8 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     tierId: 'iron_vein',
     name: 'Iron Vein',
     oreTemplateId: 'iron_ore',
-    reqLevel: 3,
-    xp: 48,
+    reqLevel: 12,
+    xp: 64,
     maxHp: 4,
     respawnMs: 20_000,
     baseMineMs: 1040,
@@ -780,8 +781,8 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     tierId: 'mithril_vein',
     name: 'Mithril Lode',
     oreTemplateId: 'mithril_ore',
-    reqLevel: 5,
-    xp: 82,
+    reqLevel: 30,
+    xp: 128,
     maxHp: 4,
     respawnMs: 24_000,
     baseMineMs: 1120,
@@ -791,8 +792,8 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     tierId: 'starlight_vein',
     name: 'Starlight Crystal Vein',
     oreTemplateId: 'starlight_ore',
-    reqLevel: 7,
-    xp: 132,
+    reqLevel: 65,
+    xp: 240,
     maxHp: 5,
     respawnMs: 28_000,
     baseMineMs: 1200,
@@ -802,8 +803,8 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     tierId: 'magma_vein',
     name: 'Magma Ore Vein',
     oreTemplateId: 'magma_ore',
-    reqLevel: 9,
-    xp: 205,
+    reqLevel: 110,
+    xp: 390,
     maxHp: 5,
     respawnMs: 28_000,
     baseMineMs: 1240,
@@ -813,8 +814,8 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     tierId: 'obsidian_vein',
     name: 'Obsidian Heart Vein',
     oreTemplateId: 'obsidian_ore',
-    reqLevel: 11,
-    xp: 295,
+    reqLevel: 130,
+    xp: 535,
     maxHp: 6,
     respawnMs: 30_000,
     baseMineMs: 1300,
@@ -828,7 +829,7 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     category: 'smelt',
     outputTemplateId: 'bronze_bar',
     reqLevel: 1,
-    xp: 24,
+    xp: 26,
     ingredients: [{ templateId: 'copper_ore', quantity: 2 }],
     summary: 'Smelt 2 Copper Ore into a solid Bronze Bar.'
   },
@@ -836,8 +837,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smelt_iron_bar',
     category: 'smelt',
     outputTemplateId: 'iron_bar',
-    reqLevel: 3,
-    xp: 44,
+    reqLevel: 12,
+    xp: 62,
     ingredients: [{ templateId: 'iron_ore', quantity: 2 }],
     summary: 'Smelt 2 Iron Ore into a refined Iron Bar.'
   },
@@ -845,8 +846,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smelt_mithril_bar',
     category: 'smelt',
     outputTemplateId: 'mithril_bar',
-    reqLevel: 5,
-    xp: 78,
+    reqLevel: 30,
+    xp: 122,
     ingredients: [{ templateId: 'mithril_ore', quantity: 2 }],
     summary: 'Smelt 2 Mithril Ore into an azure Mithril Bar.'
   },
@@ -854,8 +855,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smelt_starlight_bar',
     category: 'smelt',
     outputTemplateId: 'starlight_bar',
-    reqLevel: 7,
-    xp: 125,
+    reqLevel: 65,
+    xp: 235,
     ingredients: [{ templateId: 'starlight_ore', quantity: 2 }],
     summary: 'Smelt 2 Starlight Ore into luminous Starlight Bullion.'
   },
@@ -863,8 +864,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smelt_magma_bar',
     category: 'smelt',
     outputTemplateId: 'magma_bar',
-    reqLevel: 9,
-    xp: 195,
+    reqLevel: 110,
+    xp: 385,
     ingredients: [{ templateId: 'magma_ore', quantity: 2 }],
     summary: 'Smelt 2 Magma Ore into an incandescent Magma Bar.'
   },
@@ -872,8 +873,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smelt_obsidian_bar',
     category: 'smelt',
     outputTemplateId: 'obsidian_bar',
-    reqLevel: 11,
-    xp: 285,
+    reqLevel: 130,
+    xp: 530,
     ingredients: [{ templateId: 'obsidian_ore', quantity: 2 }],
     summary: 'Smelt 2 Obsidian Heart Ore into a masterwork Obsidian Bar.'
   },
@@ -891,8 +892,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     category: 'forge',
     outputTemplateId: 'starlight_stone',
     outputQuantity: 2,
-    reqLevel: 3,
-    xp: 64,
+    reqLevel: 12,
+    xp: 86,
     ingredients: [{ templateId: 'iron_bar', quantity: 2 }],
     summary: 'Temper 2 Iron Bars into 2 Starlight Stones for +1..+10 Forge upgrades.'
   },
@@ -900,44 +901,44 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_mithril_warblade',
     category: 'forge',
     outputTemplateId: 'mithril_warblade',
-    reqLevel: 5,
-    xp: 115,
+    reqLevel: 30,
+    xp: 165,
     ingredients: [{ templateId: 'mithril_bar', quantity: 3 }],
-    summary: 'Forge a Rare+ Lv.5 Knight Warblade (+26 ATK, +6 DEF, +6% Crit).'
+    summary: 'Forge a Rare+ Knight Mithril Warblade (+26 ATK, +6 DEF, +6% Crit).'
   },
   {
     id: 'smith_starlight_runestaff',
     category: 'forge',
     outputTemplateId: 'starlight_runestaff',
-    reqLevel: 5,
-    xp: 115,
+    reqLevel: 30,
+    xp: 165,
     ingredients: [{ templateId: 'mithril_bar', quantity: 3 }],
-    summary: 'Forge a Rare+ Lv.5 Wizard Staff (+30 MAG, +65 MP, +7% Crit).'
+    summary: 'Forge a Rare+ Wizard Starlight Runestaff (+30 MAG, +65 MP, +7% Crit).'
   },
   {
     id: 'smith_mithril_recurve_bow',
     category: 'forge',
     outputTemplateId: 'mithril_recurve_bow',
-    reqLevel: 5,
-    xp: 115,
+    reqLevel: 30,
+    xp: 165,
     ingredients: [{ templateId: 'mithril_bar', quantity: 3 }],
-    summary: 'Forge a Rare+ Lv.5 Bowman Bow (+27 ATK, +9 SPD, +9% Crit).'
+    summary: 'Forge a Rare+ Bowman Mithril Recurve Bow (+27 ATK, +9 SPD, +9% Crit).'
   },
   {
     id: 'smith_mithril_bastion_plate',
     category: 'forge',
     outputTemplateId: 'mithril_bastion_plate',
-    reqLevel: 6,
-    xp: 145,
+    reqLevel: 34,
+    xp: 195,
     ingredients: [{ templateId: 'mithril_bar', quantity: 4 }],
-    summary: 'Forge an Epic Lv.5 Armor Cuirass (+18 DEF, +110 HP, rolls ★ Aspect!).'
+    summary: 'Forge an Epic Mithril Bastion Cuirass (+18 DEF, +110 HP, rolls ★ Aspect!).'
   },
   {
     id: 'smith_safe_charm',
     category: 'forge',
     outputTemplateId: 'safe_charm',
-    reqLevel: 7,
-    xp: 175,
+    reqLevel: 65,
+    xp: 275,
     ingredients: [{ templateId: 'starlight_bar', quantity: 2 }],
     summary: 'Forge a Warding Charm to protect +5..+10 upgrades & 30% Dark Scrolls.'
   },
@@ -945,8 +946,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_scroll_60_atk',
     category: 'forge',
     outputTemplateId: 'scroll_60_atk',
-    reqLevel: 7,
-    xp: 175,
+    reqLevel: 65,
+    xp: 275,
     ingredients: [{ templateId: 'starlight_bar', quantity: 2 }],
     summary: 'Inscribe a 60% Scroll for Weapon Power (+3 ATK/MAG per slot).'
   },
@@ -954,470 +955,470 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_sunsteel_longsword',
     category: 'forge',
     outputTemplateId: 'sunsteel_longsword',
-    reqLevel: 9,
-    xp: 240,
+    reqLevel: 110,
+    xp: 430,
     ingredients: [{ templateId: 'magma_bar', quantity: 3 }],
-    summary: 'Forge a Lv.18 Knight Sunsteel Bastard Sword (+42 ATK, +10 DEF, +11% Crit).'
+    summary: 'Forge a Knight Sunsteel Bastard Sword (+42 ATK, +10 DEF, +11% Crit).'
   },
   {
     id: 'smith_sunsteel_staff',
     category: 'forge',
     outputTemplateId: 'sunsteel_staff',
-    reqLevel: 9,
-    xp: 240,
+    reqLevel: 110,
+    xp: 430,
     ingredients: [{ templateId: 'magma_bar', quantity: 3 }],
-    summary: 'Forge a Lv.18 Wizard Sunsteel Conduit Staff (+45 MAG, +95 MP, +11% Crit).'
+    summary: 'Forge a Wizard Sunsteel Conduit Staff (+45 MAG, +95 MP, +11% Crit).'
   },
   {
     id: 'smith_sunsteel_longbow',
     category: 'forge',
     outputTemplateId: 'sunsteel_longbow',
-    reqLevel: 9,
-    xp: 240,
+    reqLevel: 110,
+    xp: 430,
     ingredients: [{ templateId: 'magma_bar', quantity: 3 }],
-    summary: 'Forge a Lv.18 Bowman Sunsteel Warbow (+41 ATK, +14% Crit, +12 SPD).'
+    summary: 'Forge a Bowman Sunsteel Warbow (+41 ATK, +14% Crit, +12 SPD).'
   },
   {
     id: 'smith_sunsteel_plate',
     category: 'forge',
     outputTemplateId: 'sunsteel_plate',
-    reqLevel: 10,
-    xp: 280,
+    reqLevel: 114,
+    xp: 475,
     ingredients: [{ templateId: 'magma_bar', quantity: 4 }],
-    summary: 'Forge an Epic Lv.18 Sunsteel Vanguard Plate (+29 DEF, +165 HP).'
+    summary: 'Forge an Epic Sunsteel Vanguard Plate (+29 DEF, +165 HP).'
   },
   {
     id: 'smith_frostguard_helm',
     category: 'forge',
     outputTemplateId: 'frostguard_helm',
-    reqLevel: 10,
-    xp: 295,
+    reqLevel: 114,
+    xp: 485,
     ingredients: [
       { templateId: 'magma_bar', quantity: 3 },
       { templateId: 'starlight_bar', quantity: 2 }
     ],
-    summary: 'Forge the Lv.22 Frostguard Greathelm (Frostguard Regalia set piece).'
+    summary: 'Forge the Frostguard Greathelm (Frostguard Regalia set piece).'
   },
   {
     id: 'smith_caldera_cinder_gauntlets',
     category: 'forge',
     outputTemplateId: 'caldera_cinder_gauntlets',
-    reqLevel: 11,
-    xp: 365,
+    reqLevel: 132,
+    xp: 590,
     ingredients: [{ templateId: 'obsidian_bar', quantity: 3 }],
-    summary: 'Forge Epic Lv.32 Cinderflame Gauntlets (Caldera Sovereign set piece).'
+    summary: 'Forge Epic Cinderflame Gauntlets (Caldera Sovereign set piece).'
   },
   {
     id: 'smith_caldera_obsidian_helm',
     category: 'forge',
     outputTemplateId: 'caldera_obsidian_helm',
-    reqLevel: 12,
-    xp: 430,
+    reqLevel: 136,
+    xp: 650,
     ingredients: [
       { templateId: 'obsidian_bar', quantity: 4 },
       { templateId: 'magma_bar', quantity: 2 }
     ],
-    summary: 'Forge the Lv.30 Obsidian Sovereign Crown (Caldera Sovereign set piece).'
+    summary: 'Forge the Obsidian Sovereign Crown (Caldera Sovereign set piece).'
   },
-  // === Wave 4: Woodcraft & Fletching (every log tier Oak -> Ashen!) ===
+  // === Woodcraft & Fletching (every log tier Oak -> Ashen!) ===
   {
     id: 'woodcraft_hunting_quiver',
     category: 'forge',
     outputTemplateId: 'hunting_quiver',
-    reqLevel: 2,
-    xp: 48,
+    reqLevel: 5,
+    xp: 56,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'bronze_bar', quantity: 1 }
     ],
-    summary: 'Woodcraft a Lv.5 Bowman Hunting Quiver (+8 ATK, +4% Crit, +5 SPD).'
+    summary: 'Woodcraft a Bowman Hunting Quiver (+8 ATK, +4% Crit, +5 SPD).'
   },
   {
     id: 'woodcraft_apprentice_tome',
     category: 'forge',
     outputTemplateId: 'apprentice_tome',
-    reqLevel: 2,
-    xp: 48,
+    reqLevel: 5,
+    xp: 56,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'rune_essence', quantity: 2 }
     ],
-    summary: 'Bind a Lv.5 Wizard Apprentice Grimoire (+10 MAG, +40 MP, +4% Crit).'
+    summary: 'Bind a Wizard Apprentice Grimoire (+10 MAG, +40 MP, +4% Crit).'
   },
   {
     id: 'woodcraft_citadel_recurve',
     category: 'forge',
     outputTemplateId: 'citadel_recurve',
-    reqLevel: 4,
-    xp: 88,
+    reqLevel: 18,
+    xp: 122,
     ingredients: [
       { templateId: 'birch_log', quantity: 4 },
       { templateId: 'iron_bar', quantity: 2 }
     ],
-    summary: 'Fletch a Lv.12 Citadel Recurve Bow (+36 ATK, +11% Crit, +10 SPD).'
+    summary: 'Fletch a Citadel Recurve Bow (+36 ATK, +11% Crit, +10 SPD).'
   },
   {
     id: 'woodcraft_citadel_spellstaff',
     category: 'forge',
     outputTemplateId: 'citadel_spellstaff',
-    reqLevel: 4,
-    xp: 88,
+    reqLevel: 18,
+    xp: 122,
     ingredients: [
       { templateId: 'birch_log', quantity: 4 },
       { templateId: 'iron_bar', quantity: 2 }
     ],
-    summary: 'Carve a Lv.12 Citadel Runic Staff (+39 MAG, +85 MP, +9% Crit).'
+    summary: 'Carve a Citadel Runic Staff (+39 MAG, +85 MP, +9% Crit).'
   },
   {
     id: 'woodcraft_sunsteel_quiver',
     category: 'forge',
     outputTemplateId: 'sunsteel_quiver',
-    reqLevel: 6,
-    xp: 145,
+    reqLevel: 38,
+    xp: 205,
     ingredients: [
       { templateId: 'willow_log', quantity: 4 },
       { templateId: 'mithril_bar', quantity: 2 }
     ],
-    summary: 'Fletch a Lv.18 Sunsteel Quiver (+20 ATK, +9% Crit, +8 SPD).'
+    summary: 'Fletch a Sunsteel Quiver (+20 ATK, +9% Crit, +8 SPD).'
   },
   {
     id: 'woodcraft_sunsteel_grimoire',
     category: 'forge',
     outputTemplateId: 'sunsteel_grimoire',
-    reqLevel: 6,
-    xp: 145,
+    reqLevel: 38,
+    xp: 205,
     ingredients: [
       { templateId: 'willow_log', quantity: 4 },
       { templateId: 'pure_rune_essence', quantity: 3 }
     ],
-    summary: 'Bind a Lv.18 Sunsteel Grimoire (+23 MAG, +95 MP, +8% Crit).'
+    summary: 'Bind a Sunsteel Grimoire (+23 MAG, +95 MP, +8% Crit).'
   },
   {
     id: 'woodcraft_glacial_aegis',
     category: 'forge',
     outputTemplateId: 'glacial_aegis',
-    reqLevel: 8,
-    xp: 215,
+    reqLevel: 72,
+    xp: 315,
     ingredients: [
       { templateId: 'elderwood_log', quantity: 4 },
       { templateId: 'starlight_bar', quantity: 3 }
     ],
-    summary: 'Reinforce a Lv.24 Knight Glacial Aegis Shield (+26 DEF, +160 HP).'
+    summary: 'Reinforce a Knight Glacial Aegis Shield (+26 DEF, +160 HP).'
   },
   {
     id: 'woodcraft_obsidian_quiver',
     category: 'forge',
     outputTemplateId: 'obsidian_quiver',
-    reqLevel: 10,
-    xp: 310,
+    reqLevel: 130,
+    xp: 560,
     ingredients: [
       { templateId: 'ashen_log', quantity: 4 },
       { templateId: 'obsidian_bar', quantity: 2 }
     ],
-    summary: 'Fletch an Epic Lv.32 Obsidian Flame Quiver (+34 ATK, +13% Crit, +12 SPD).'
+    summary: 'Fletch an Epic Obsidian Flame Quiver (+34 ATK, +13% Crit, +12 SPD).'
   },
   {
     id: 'woodcraft_obsidian_grimoire',
     category: 'forge',
     outputTemplateId: 'obsidian_grimoire',
-    reqLevel: 10,
-    xp: 310,
+    reqLevel: 130,
+    xp: 560,
     ingredients: [
       { templateId: 'ashen_log', quantity: 4 },
       { templateId: 'caldera_rune_essence', quantity: 4 }
     ],
-    summary: 'Bind an Epic Lv.32 Obsidian Spellbook (+38 MAG, +145 MP, +11% Crit).'
+    summary: 'Bind an Epic Obsidian Spellbook (+38 MAG, +145 MP, +11% Crit).'
   },
-  // === Wave 4: Lv.30+ Endgame Obsidian Smithing & Tier-5 Obsidian Tools ===
+  // === Era 7 Endgame Obsidian Smithing & Tier-5 Obsidian Tools ===
   {
     id: 'smith_obsidian_rod',
     category: 'forge',
     outputTemplateId: 'obsidian_rod',
-    reqLevel: 10,
-    xp: 295,
+    reqLevel: 125,
+    xp: 540,
     ingredients: [
       { templateId: 'ashen_log', quantity: 3 },
       { templateId: 'obsidian_bar', quantity: 2 }
     ],
-    summary: 'Craft the Tier-5 Obsidian Thermal Rod (Fishing Lv.10, +38% Catch Speed & Luck).'
+    summary: 'Craft the Tier-5 Obsidian Sovereign Rod (Fishing Lv.120, +38% Catch Speed & Luck).'
   },
   {
     id: 'smith_obsidian_axe',
     category: 'forge',
     outputTemplateId: 'obsidian_axe',
-    reqLevel: 10,
-    xp: 295,
+    reqLevel: 125,
+    xp: 540,
     ingredients: [
       { templateId: 'ashen_log', quantity: 2 },
       { templateId: 'obsidian_bar', quantity: 3 }
     ],
-    summary: 'Forge the Tier-5 Obsidian Felling Axe (Woodcutting Lv.10, fastest timber speed).'
+    summary: 'Forge the Tier-5 Obsidian Sovereign Hatchet (Woodcutting Lv.110, fastest timber speed).'
   },
   {
     id: 'smith_obsidian_pickaxe',
     category: 'forge',
     outputTemplateId: 'obsidian_pickaxe',
-    reqLevel: 11,
-    xp: 340,
+    reqLevel: 130,
+    xp: 580,
     ingredients: [
       { templateId: 'ashen_log', quantity: 2 },
       { templateId: 'obsidian_bar', quantity: 3 }
     ],
-    summary: 'Forge the Tier-5 Obsidian Heart Pickaxe (Mining Lv.11, apex ore yield).'
+    summary: 'Forge the Tier-5 Obsidian Sovereign Pickaxe (Mining Lv.125, apex ore yield).'
   },
   {
     id: 'smith_caldera_sunblade',
     category: 'forge',
     outputTemplateId: 'caldera_sunblade',
-    reqLevel: 11,
-    xp: 390,
+    reqLevel: 132,
+    xp: 620,
     ingredients: [
       { templateId: 'obsidian_bar', quantity: 4 },
       { templateId: 'magma_bar', quantity: 2 }
     ],
-    summary: 'Forge an Epic Lv.30 Knight Caldera Sunblade (rolls ★ Legendary Aspect!).'
+    summary: 'Forge an Epic Knight Caldera Sunblade (rolls ★ Legendary Aspect!).'
   },
   {
     id: 'smith_caldera_emberstaff',
     category: 'forge',
     outputTemplateId: 'caldera_emberstaff',
-    reqLevel: 11,
-    xp: 390,
+    reqLevel: 132,
+    xp: 620,
     ingredients: [
       { templateId: 'obsidian_bar', quantity: 3 },
       { templateId: 'ashen_log', quantity: 3 }
     ],
-    summary: 'Forge an Epic Lv.30 Wizard Caldera Emberstaff (rolls ★ Legendary Aspect!).'
+    summary: 'Forge an Epic Wizard Caldera Emberstaff (rolls ★ Legendary Aspect!).'
   },
   {
     id: 'smith_caldera_ashbow',
     category: 'forge',
     outputTemplateId: 'caldera_ashbow',
-    reqLevel: 11,
-    xp: 390,
+    reqLevel: 132,
+    xp: 620,
     ingredients: [
       { templateId: 'obsidian_bar', quantity: 3 },
       { templateId: 'ashen_log', quantity: 3 }
     ],
-    summary: 'Forge an Epic Lv.30 Bowman Caldera Ashbow (rolls ★ Legendary Aspect!).'
+    summary: 'Forge an Epic Bowman Caldera Ashbow (rolls ★ Legendary Aspect!).'
   },
   {
     id: 'smith_caldera_obsidian_plate',
     category: 'forge',
     outputTemplateId: 'caldera_obsidian_plate',
-    reqLevel: 12,
-    xp: 455,
+    reqLevel: 136,
+    xp: 680,
     ingredients: [
       { templateId: 'obsidian_bar', quantity: 5 },
       { templateId: 'magma_bar', quantity: 2 }
     ],
-    summary: 'Forge the Epic Lv.30 Obsidian Sovereign Plate (Caldera Sovereign Set).'
+    summary: 'Forge the Epic Obsidian Sovereign Plate (Caldera Sovereign Set).'
   },
-  // === Round 59: Craftable Varying-Level & Difficulty-Scaled Gear Sets (Runewoven, Bulwark, Chef, Emberglass, Sanctuary) ===
+  // === Craftable Varying-Level & Difficulty-Scaled Gear Sets ===
   {
     id: 'craft_oak_runecowl',
     category: 'forge',
     outputTemplateId: 'oak_runecowl',
-    reqLevel: 2,
-    xp: 52,
+    reqLevel: 6,
+    xp: 62,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'rune_essence', quantity: 2 }
     ],
-    summary: 'Weave a Lv.5 Runewoven Oak Cowl (Runewoven Acolyte Set — Spell AoE & CDR).'
+    summary: 'Weave a Runewoven Oak Cowl (Runewoven Acolyte Set — Spell AoE & CDR).'
   },
   {
     id: 'craft_oak_rune_wraps',
     category: 'forge',
     outputTemplateId: 'oak_rune_wraps',
-    reqLevel: 2,
-    xp: 52,
+    reqLevel: 6,
+    xp: 62,
     ingredients: [
       { templateId: 'oak_log', quantity: 2 },
       { templateId: 'rune_essence', quantity: 3 }
     ],
-    summary: 'Weave Lv.5 Runewoven Casting Wraps (Runewoven Acolyte Set).'
+    summary: 'Weave Runewoven Casting Wraps (Runewoven Acolyte Set).'
   },
   {
     id: 'craft_oak_focus_charm',
     category: 'forge',
     outputTemplateId: 'oak_focus_charm',
-    reqLevel: 2,
-    xp: 58,
+    reqLevel: 6,
+    xp: 68,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'rune_essence', quantity: 3 }
     ],
-    summary: 'Bind a Lv.5 Heartwood Focus Pendant (Runewoven Acolyte Set).'
+    summary: 'Bind a Heartwood Focus Pendant (Runewoven Acolyte Set).'
   },
   {
     id: 'craft_chef_hearth_apron',
     category: 'forge',
     outputTemplateId: 'chef_hearth_apron',
-    reqLevel: 3,
-    xp: 74,
+    reqLevel: 10,
+    xp: 84,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'bronze_bar', quantity: 2 }
     ],
-    summary: 'Tailor a Lv.9 Hearthstone Chef Apron (2pc Micro-Set: Skilling XP + Heal Power).'
+    summary: 'Tailor a Hearthstone Chef Apron (2pc Micro-Set: Skilling XP + Heal Power).'
   },
   {
     id: 'craft_chef_spice_amulet',
     category: 'forge',
     outputTemplateId: 'chef_spice_amulet',
-    reqLevel: 3,
-    xp: 74,
+    reqLevel: 10,
+    xp: 84,
     ingredients: [
       { templateId: 'oak_log', quantity: 2 },
       { templateId: 'bronze_bar', quantity: 2 },
       { templateId: 'rune_essence', quantity: 2 }
     ],
-    summary: 'Craft a Lv.9 Hearthstone Spice Locket (2pc Micro-Set: Double Gather + HP Regen).'
+    summary: 'Craft a Hearthstone Spice Locket (2pc Micro-Set: Double Gather + HP Regen).'
   },
   {
     id: 'smith_bronze_bulwark_helm',
     category: 'forge',
     outputTemplateId: 'bronze_bulwark_helm',
-    reqLevel: 4,
-    xp: 98,
+    reqLevel: 15,
+    xp: 112,
     ingredients: [
       { templateId: 'bronze_bar', quantity: 3 },
       { templateId: 'iron_bar', quantity: 1 }
     ],
-    summary: 'Forge a Lv.8 Bronze Bulwark Barbute (Hard-Earned Heavy Tank Set).'
+    summary: 'Forge a Bronze Bulwark Barbute (Hard-Earned Heavy Tank Set).'
   },
   {
     id: 'smith_bronze_bulwark_plate',
     category: 'forge',
     outputTemplateId: 'bronze_bulwark_plate',
-    reqLevel: 4,
-    xp: 120,
+    reqLevel: 15,
+    xp: 132,
     ingredients: [
       { templateId: 'bronze_bar', quantity: 4 },
       { templateId: 'iron_bar', quantity: 2 }
     ],
-    summary: 'Forge a Lv.8 Bronze Bulwark Cuirass (Hard-Earned Heavy Tank Set).'
+    summary: 'Forge a Bronze Bulwark Cuirass (Hard-Earned Heavy Tank Set).'
   },
   {
     id: 'smith_bronze_bulwark_greaves',
     category: 'forge',
     outputTemplateId: 'bronze_bulwark_greaves',
-    reqLevel: 4,
-    xp: 98,
+    reqLevel: 15,
+    xp: 112,
     ingredients: [
       { templateId: 'bronze_bar', quantity: 3 },
       { templateId: 'iron_bar', quantity: 1 }
     ],
-    summary: 'Forge Lv.8 Bronze Bulwark Greaves (Hard-Earned Heavy Tank Set).'
+    summary: 'Forge Bronze Bulwark Greaves (Hard-Earned Heavy Tank Set).'
   },
   {
     id: 'smith_bronze_bulwark_shield',
     category: 'forge',
     outputTemplateId: 'bronze_bulwark_shield',
-    reqLevel: 4,
-    xp: 115,
+    reqLevel: 15,
+    xp: 128,
     ingredients: [
       { templateId: 'bronze_bar', quantity: 4 },
       { templateId: 'iron_bar', quantity: 2 }
     ],
-    summary: 'Forge a Lv.8 Knight Bronze Bulwark Tower Shield (Heavy Tank Set).'
+    summary: 'Forge a Knight Bronze Bulwark Tower Shield (Heavy Tank Set).'
   },
   {
     id: 'craft_emberglass_diadem',
     category: 'forge',
     outputTemplateId: 'emberglass_diadem',
-    reqLevel: 7,
-    xp: 195,
+    reqLevel: 68,
+    xp: 295,
     ingredients: [
       { templateId: 'starlight_bar', quantity: 2 },
       { templateId: 'pure_rune_essence', quantity: 3 }
     ],
-    summary: 'Fuse a Lv.14 Emberglass Crown (Challenge AoE Pyromancy Set — punches like Lv.18).'
+    summary: 'Fuse an Emberglass Crown (Challenge AoE Pyromancy Set).'
   },
   {
     id: 'craft_emberglass_robe',
     category: 'forge',
     outputTemplateId: 'emberglass_robe',
-    reqLevel: 7,
-    xp: 225,
+    reqLevel: 68,
+    xp: 325,
     ingredients: [
       { templateId: 'starlight_bar', quantity: 3 },
       { templateId: 'pure_rune_essence', quantity: 4 }
     ],
-    summary: 'Fuse a Lv.14 Emberglass Spellweave Robe (Challenge AoE Pyromancy Set).'
+    summary: 'Fuse an Emberglass Spellweave Robe (Challenge AoE Pyromancy Set).'
   },
   {
     id: 'craft_emberglass_signet',
     category: 'forge',
     outputTemplateId: 'emberglass_signet',
-    reqLevel: 7,
-    xp: 185,
+    reqLevel: 68,
+    xp: 280,
     ingredients: [
       { templateId: 'starlight_bar', quantity: 2 },
       { templateId: 'pure_rune_essence', quantity: 2 }
     ],
-    summary: 'Fuse a Lv.14 Emberglass Focus Ring (Challenge AoE Pyromancy Set).'
+    summary: 'Fuse an Emberglass Focus Ring (Challenge AoE Pyromancy Set).'
   },
   {
     id: 'smith_sanctuary_helm',
     category: 'forge',
     outputTemplateId: 'sanctuary_helm',
-    reqLevel: 9,
-    xp: 290,
+    reqLevel: 115,
+    xp: 485,
     ingredients: [
       { templateId: 'mithril_bar', quantity: 3 },
       { templateId: 'starlight_bar', quantity: 2 },
       { templateId: 'magma_bar', quantity: 1 }
     ],
-    summary: 'Masterwork Lv.18 Sanctuary Crown (Multi-Alloy Tank/Healer Set — punches ~Lv.23!).'
+    summary: 'Masterwork Sanctuary Crown (Multi-Alloy Tank/Healer Set).'
   },
   {
     id: 'smith_sanctuary_aegis_plate',
     category: 'forge',
     outputTemplateId: 'sanctuary_aegis_plate',
-    reqLevel: 10,
-    xp: 350,
+    reqLevel: 118,
+    xp: 535,
     ingredients: [
       { templateId: 'mithril_bar', quantity: 4 },
       { templateId: 'starlight_bar', quantity: 3 },
       { templateId: 'magma_bar', quantity: 2 }
     ],
-    summary: 'Masterwork Lv.18 Sanctuary Aegis Plate (Multi-Alloy Tank/Healer Set).'
+    summary: 'Masterwork Sanctuary Aegis Plate (Multi-Alloy Tank/Healer Set).'
   },
   {
     id: 'smith_sanctuary_gauntlets',
     category: 'forge',
     outputTemplateId: 'sanctuary_gauntlets',
-    reqLevel: 9,
-    xp: 275,
+    reqLevel: 115,
+    xp: 470,
     ingredients: [
       { templateId: 'mithril_bar', quantity: 3 },
       { templateId: 'starlight_bar', quantity: 2 },
       { templateId: 'magma_bar', quantity: 1 }
     ],
-    summary: 'Masterwork Lv.18 Sanctuary Gauntlets (Multi-Alloy Tank/Healer Set).'
+    summary: 'Masterwork Sanctuary Gauntlets (Multi-Alloy Tank/Healer Set).'
   },
   {
     id: 'smith_sanctuary_mantle',
     category: 'forge',
     outputTemplateId: 'sanctuary_mantle',
-    reqLevel: 9,
-    xp: 285,
+    reqLevel: 115,
+    xp: 480,
     ingredients: [
       { templateId: 'mithril_bar', quantity: 2 },
       { templateId: 'starlight_bar', quantity: 3 },
       { templateId: 'magma_bar', quantity: 1 }
     ],
-    summary: 'Masterwork Lv.18 Sanctuary Mantle (Multi-Alloy Tank/Healer Set).'
+    summary: 'Masterwork Sanctuary Mantle (Multi-Alloy Tank/Healer Set).'
   },
   // === Era 1 Heartland Loop: Craftable Beginner Upgrades, Tier 2 Tools, Hybrid Monster Sets & Boss-Core Masterworks ===
   {
     id: 'smith_bronze_broadsword',
     category: 'forge',
     outputTemplateId: 'forged_bronze_broadsword',
-    reqLevel: 2,
-    xp: 62,
+    reqLevel: 7,
+    xp: 72,
     ingredients: [
       { templateId: 'bronze_bar', quantity: 3 },
       { templateId: 'coarse_boar_hide', quantity: 1 }
@@ -1428,8 +1429,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'woodcraft_silkstrung_bow',
     category: 'forge',
     outputTemplateId: 'silkstrung_oak_bow',
-    reqLevel: 2,
-    xp: 62,
+    reqLevel: 7,
+    xp: 72,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'spider_silk_spool', quantity: 1 }
@@ -1440,8 +1441,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'woodcraft_sunleaf_staff',
     category: 'forge',
     outputTemplateId: 'sunleaf_channeler_staff',
-    reqLevel: 2,
-    xp: 62,
+    reqLevel: 7,
+    xp: 72,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'rune_essence', quantity: 2 },
@@ -1453,59 +1454,59 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_steel_woodaxe',
     category: 'forge',
     outputTemplateId: 'steel_woodaxe',
-    reqLevel: 3,
-    xp: 78,
+    reqLevel: 12,
+    xp: 96,
     ingredients: [
       { templateId: 'iron_bar', quantity: 2 },
       { templateId: 'oak_log', quantity: 2 },
       { templateId: 'golem_core_shard', quantity: 1 }
     ],
-    summary: 'Forge a Tier-2 Steel Woodcutter Axe (Woodcutting Lv.3 — faster chops & higher log yield).'
+    summary: 'Forge a Tier-2 Valenhold Woodaxe (Woodcutting Lv.12 — faster chops & higher log yield).'
   },
   {
     id: 'smith_iron_pickaxe',
     category: 'forge',
     outputTemplateId: 'iron_pickaxe',
-    reqLevel: 3,
-    xp: 78,
+    reqLevel: 12,
+    xp: 96,
     ingredients: [
       { templateId: 'iron_bar', quantity: 2 },
       { templateId: 'oak_log', quantity: 2 },
       { templateId: 'golem_core_shard', quantity: 1 }
     ],
-    summary: 'Forge a Tier-2 Iron Prospector Pickaxe (Mining Lv.3 — faster swings & richer seams).'
+    summary: 'Forge a Tier-2 Tempered Iron Pickaxe (Mining Lv.12 — faster swings & richer seams).'
   },
   {
     id: 'woodcraft_riverwood_rod',
     category: 'forge',
     outputTemplateId: 'riverwood_rod',
-    reqLevel: 3,
-    xp: 74,
+    reqLevel: 14,
+    xp: 102,
     ingredients: [
       { templateId: 'birch_log', quantity: 2 },
       { templateId: 'spider_silk_spool', quantity: 2 }
     ],
-    summary: 'Craft a Tier-2 Riverwood Angler Rod (Fishing Lv.3 — silk-lined rod for faster bites).'
+    summary: 'Craft a Tier-2 Riverwood Pole (Fishing Lv.15 — silk-lined rod for faster bites).'
   },
   {
     id: 'woodcraft_willow_fly_rod',
     category: 'forge',
     outputTemplateId: 'willow_fly_rod',
-    reqLevel: 3,
-    xp: 78,
+    reqLevel: 10,
+    xp: 92,
     ingredients: [
       { templateId: 'birch_log', quantity: 2 },
       { templateId: 'spider_silk_spool', quantity: 2 },
       { templateId: 'bronze_bar', quantity: 1 }
     ],
-    summary: 'Craft a Tier-2 Willow Fly Rod (Fishing Lv.3 — unlocks Fly Eddy fishing spots!).'
+    summary: 'Craft a Tier-2 Willow Fly Rod (Fishing Lv.10 — unlocks Fly Eddy fishing spots!).'
   },
   {
     id: 'craft_boarhide_vest',
     category: 'forge',
     outputTemplateId: 'boarhide_vest',
-    reqLevel: 3,
-    xp: 84,
+    reqLevel: 8,
+    xp: 88,
     ingredients: [
       { templateId: 'coarse_boar_hide', quantity: 3 },
       { templateId: 'bronze_bar', quantity: 2 }
@@ -1516,8 +1517,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'craft_wolf_pelt_cloak',
     category: 'forge',
     outputTemplateId: 'wolf_pelt_cloak',
-    reqLevel: 4,
-    xp: 108,
+    reqLevel: 14,
+    xp: 120,
     ingredients: [
       { templateId: 'timberwolf_pelt', quantity: 3 },
       { templateId: 'spider_silk_spool', quantity: 2 }
@@ -1528,8 +1529,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'craft_briarstalker_jerkin',
     category: 'forge',
     outputTemplateId: 'briarstalker_jerkin',
-    reqLevel: 5,
-    xp: 132,
+    reqLevel: 16,
+    xp: 142,
     ingredients: [
       { templateId: 'spider_silk_spool', quantity: 3 },
       { templateId: 'timberwolf_pelt', quantity: 2 },
@@ -1541,8 +1542,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_heartwood_greatsword',
     category: 'forge',
     outputTemplateId: 'heartwood_greatsword',
-    reqLevel: 7,
-    xp: 225,
+    reqLevel: 18,
+    xp: 245,
     ingredients: [
       { templateId: 'iron_bar', quantity: 4 },
       { templateId: 'birch_log', quantity: 3 },
@@ -1555,8 +1556,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_heartwood_warbow',
     category: 'forge',
     outputTemplateId: 'heartwood_warbow',
-    reqLevel: 7,
-    xp: 225,
+    reqLevel: 18,
+    xp: 245,
     ingredients: [
       { templateId: 'birch_log', quantity: 4 },
       { templateId: 'spider_silk_spool', quantity: 3 },
@@ -1569,8 +1570,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_heartwood_runestaff',
     category: 'forge',
     outputTemplateId: 'heartwood_runestaff',
-    reqLevel: 7,
-    xp: 225,
+    reqLevel: 18,
+    xp: 245,
     ingredients: [
       { templateId: 'birch_log', quantity: 4 },
       { templateId: 'rune_essence', quantity: 4 },
@@ -1583,8 +1584,8 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_heartwood_mantle',
     category: 'forge',
     outputTemplateId: 'heartwood_sovereign_mantle',
-    reqLevel: 8,
-    xp: 255,
+    reqLevel: 20,
+    xp: 275,
     ingredients: [
       { templateId: 'timberwolf_pelt', quantity: 3 },
       { templateId: 'spider_silk_spool', quantity: 3 },
@@ -1651,8 +1652,8 @@ export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
     tierId: 'moonpetal_patch',
     name: 'Moonpetal Bloom',
     herbTemplateId: 'moonpetal_leaf',
-    reqLevel: 3,
-    xp: 48,
+    reqLevel: 12,
+    xp: 60,
     respawnMs: 18_000,
     accentColor: '#7dd3fc'
   },
@@ -1660,8 +1661,8 @@ export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
     tierId: 'emberroot_patch',
     name: 'Emberroot Cluster',
     herbTemplateId: 'emberroot',
-    reqLevel: 5,
-    xp: 76,
+    reqLevel: 25,
+    xp: 112,
     respawnMs: 20_000,
     accentColor: '#fb923c'
   },
@@ -1669,8 +1670,8 @@ export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
     tierId: 'saffron_patch',
     name: 'Desert Saffron Tuft',
     herbTemplateId: 'desert_saffron',
-    reqLevel: 7,
-    xp: 112,
+    reqLevel: 62,
+    xp: 230,
     respawnMs: 22_000,
     accentColor: '#facc15'
   },
@@ -1678,8 +1679,8 @@ export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
     tierId: 'frostbloom_patch',
     name: 'Frostbloom Blossom',
     herbTemplateId: 'frostbloom',
-    reqLevel: 9,
-    xp: 158,
+    reqLevel: 84,
+    xp: 325,
     respawnMs: 25_000,
     accentColor: '#a5f3fc'
   },
@@ -1687,8 +1688,8 @@ export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
     tierId: 'emberbloom_patch',
     name: 'Emberbloom Caldera Blossom',
     herbTemplateId: 'emberbloom_herb',
-    reqLevel: 10,
-    xp: 235,
+    reqLevel: 122,
+    xp: 495,
     respawnMs: 26_000,
     accentColor: '#f97316'
   }
@@ -1704,21 +1705,10 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: '+12 ATK & +6% Crit Chance for 90s.'
   },
   {
-    id: 'brew_elixir_arcana',
-    outputTemplateId: 'elixir_arcana',
-    reqLevel: 2,
-    xp: 52,
-    ingredients: [
-      { templateId: 'moonpetal_leaf', quantity: 1 },
-      { templateId: 'sunleaf_herb', quantity: 1 }
-    ],
-    summary: '+14 MAG & +12 MP/2s Regen for 90s.'
-  },
-  {
     id: 'brew_tonic_prospector',
     outputTemplateId: 'tonic_prospector',
-    reqLevel: 2,
-    xp: 54,
+    reqLevel: 5,
+    xp: 56,
     ingredients: [
       { templateId: 'sunleaf_herb', quantity: 1 },
       { templateId: 'slime_gel_vial', quantity: 1 }
@@ -1726,11 +1716,22 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: '+15% Gather Speed & +18% Double Harvest across all gathering skills for 180s! Stacks with Food.'
   },
   {
+    id: 'brew_elixir_arcana',
+    outputTemplateId: 'elixir_arcana',
+    reqLevel: 12,
+    xp: 72,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 }
+    ],
+    summary: '+14 MAG & +12 MP/2s Regen for 90s.'
+  },
+  {
     id: 'brew_cleanse_draught',
     outputTemplateId: 'cleanse_draught',
     outputQuantity: 2,
-    reqLevel: 3,
-    xp: 66,
+    reqLevel: 16,
+    xp: 86,
     ingredients: [
       { templateId: 'moonpetal_leaf', quantity: 1 },
       { templateId: 'sunleaf_herb', quantity: 1 }
@@ -1738,21 +1739,10 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: 'Purges Poison, Burn & Chill, heals 120 HP, and grants 3s Purity Ward.'
   },
   {
-    id: 'brew_elixir_ironbark',
-    outputTemplateId: 'elixir_ironbark',
-    reqLevel: 4,
-    xp: 80,
-    ingredients: [
-      { templateId: 'emberroot', quantity: 1 },
-      { templateId: 'sunleaf_herb', quantity: 1 }
-    ],
-    summary: '+18 DEF & +12 HP/2s Regen for 90s.'
-  },
-  {
     id: 'brew_elixir_venomguard',
     outputTemplateId: 'elixir_venomguard',
-    reqLevel: 4,
-    xp: 86,
+    reqLevel: 20,
+    xp: 110,
     ingredients: [
       { templateId: 'moonpetal_leaf', quantity: 1 },
       { templateId: 'spider_silk_spool', quantity: 1 }
@@ -1760,11 +1750,22 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: 'Cleanses debuffs, heals 135 HP, and grants +14 DEF, +10% Crit & +14% Move Speed for 120s!'
   },
   {
+    id: 'brew_elixir_ironbark',
+    outputTemplateId: 'elixir_ironbark',
+    reqLevel: 26,
+    xp: 128,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 }
+    ],
+    summary: '+18 DEF & +12 HP/2s Regen for 90s.'
+  },
+  {
     id: 'brew_greater_health_potion',
     outputTemplateId: 'greater_health_potion',
     outputQuantity: 2,
-    reqLevel: 5,
-    xp: 98,
+    reqLevel: 32,
+    xp: 155,
     ingredients: [
       { templateId: 'emberroot', quantity: 1 },
       { templateId: 'moonpetal_leaf', quantity: 1 }
@@ -1775,27 +1776,16 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     id: 'brew_greater_mana_potion',
     outputTemplateId: 'greater_mana_potion',
     outputQuantity: 2,
-    reqLevel: 5,
-    xp: 98,
+    reqLevel: 32,
+    xp: 155,
     ingredients: [{ templateId: 'moonpetal_leaf', quantity: 2 }],
     summary: 'Brew 2 Greater Azure Potions (+165 MP instantly).'
   },
   {
-    id: 'brew_elixir_swiftfoot',
-    outputTemplateId: 'elixir_swiftfoot',
-    reqLevel: 5,
-    xp: 112,
-    ingredients: [
-      { templateId: 'desert_saffron', quantity: 1 },
-      { templateId: 'moonpetal_leaf', quantity: 1 }
-    ],
-    summary: '+22% Move Speed & +10% Crit Chance for 90s.'
-  },
-  {
     id: 'brew_elixir_scholar',
     outputTemplateId: 'elixir_scholar',
-    reqLevel: 6,
-    xp: 140,
+    reqLevel: 42,
+    xp: 195,
     ingredients: [
       { templateId: 'moonpetal_leaf', quantity: 2 },
       { templateId: 'emberroot', quantity: 1 }
@@ -1803,10 +1793,21 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: '+25% Character & Skill XP for 120s! Stacks with combat Elixirs.'
   },
   {
+    id: 'brew_elixir_swiftfoot',
+    outputTemplateId: 'elixir_swiftfoot',
+    reqLevel: 64,
+    xp: 260,
+    ingredients: [
+      { templateId: 'desert_saffron', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 1 }
+    ],
+    summary: '+22% Move Speed & +10% Crit Chance for 90s.'
+  },
+  {
     id: 'brew_elixir_frostfury',
     outputTemplateId: 'elixir_frostfury',
-    reqLevel: 8,
-    xp: 205,
+    reqLevel: 86,
+    xp: 350,
     ingredients: [
       { templateId: 'frostbloom', quantity: 1 },
       { templateId: 'desert_saffron', quantity: 1 }
@@ -1817,8 +1818,8 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     id: 'brew_supreme_health_potion',
     outputTemplateId: 'supreme_health_potion',
     outputQuantity: 2,
-    reqLevel: 9,
-    xp: 235,
+    reqLevel: 92,
+    xp: 385,
     ingredients: [
       { templateId: 'frostbloom', quantity: 1 },
       { templateId: 'emberroot', quantity: 2 }
@@ -1829,8 +1830,8 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     id: 'brew_supreme_mana_potion',
     outputTemplateId: 'supreme_mana_potion',
     outputQuantity: 2,
-    reqLevel: 9,
-    xp: 235,
+    reqLevel: 92,
+    xp: 385,
     ingredients: [
       { templateId: 'frostbloom', quantity: 1 },
       { templateId: 'moonpetal_leaf', quantity: 2 }
@@ -1840,8 +1841,8 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
   {
     id: 'brew_elixir_caldera',
     outputTemplateId: 'elixir_caldera',
-    reqLevel: 10,
-    xp: 315,
+    reqLevel: 124,
+    xp: 550,
     ingredients: [
       { templateId: 'emberbloom_herb', quantity: 2 },
       { templateId: 'frostbloom', quantity: 1 }
@@ -1868,8 +1869,8 @@ export const RUNE_ESSENCE_TIERS: Record<string, RuneEssenceTierDef> = {
     essenceTemplateId: 'pure_rune_essence',
     yieldMin: 3,
     yieldMax: 5,
-    reqLevel: 5,
-    xp: 72,
+    reqLevel: 60,
+    xp: 225,
     respawnMs: 18_000,
     accentColor: '#38bdf8'
   },
@@ -1879,8 +1880,8 @@ export const RUNE_ESSENCE_TIERS: Record<string, RuneEssenceTierDef> = {
     essenceTemplateId: 'caldera_rune_essence',
     yieldMin: 4,
     yieldMax: 6,
-    reqLevel: 9,
-    xp: 175,
+    reqLevel: 120,
+    xp: 475,
     respawnMs: 24_000,
     accentColor: '#fb923c'
   }
@@ -1900,8 +1901,8 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     id: 'craft_ember_surge_rune',
     outputTemplateId: 'ember_surge_rune',
     outputQuantity: 2,
-    reqLevel: 3,
-    xp: 66,
+    reqLevel: 12,
+    xp: 74,
     ingredients: [
       { templateId: 'rune_essence', quantity: 3 },
       { templateId: 'sunleaf_herb', quantity: 1 }
@@ -1912,8 +1913,8 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     id: 'craft_aegis_ward_rune',
     outputTemplateId: 'aegis_ward_rune',
     outputQuantity: 2,
-    reqLevel: 5,
-    xp: 108,
+    reqLevel: 28,
+    xp: 138,
     ingredients: [
       { templateId: 'rune_essence', quantity: 4 },
       { templateId: 'emberroot', quantity: 1 }
@@ -1924,8 +1925,8 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     id: 'craft_safe_charm_rune',
     outputTemplateId: 'safe_charm',
     outputQuantity: 1,
-    reqLevel: 7,
-    xp: 165,
+    reqLevel: 62,
+    xp: 255,
     ingredients: [
       { templateId: 'pure_rune_essence', quantity: 4 },
       { templateId: 'starlight_stone', quantity: 1 }
@@ -1936,8 +1937,8 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     id: 'craft_astral_overcharge_rune',
     outputTemplateId: 'astral_overcharge_rune',
     outputQuantity: 2,
-    reqLevel: 8,
-    xp: 215,
+    reqLevel: 85,
+    xp: 345,
     ingredients: [
       { templateId: 'pure_rune_essence', quantity: 4 },
       { templateId: 'frostbloom', quantity: 1 }
@@ -1948,8 +1949,8 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     id: 'craft_frostbite_ward_rune',
     outputTemplateId: 'frostbite_ward_rune',
     outputQuantity: 2,
-    reqLevel: 9,
-    xp: 265,
+    reqLevel: 95,
+    xp: 395,
     ingredients: [
       { templateId: 'pure_rune_essence', quantity: 5 },
       { templateId: 'frostbloom', quantity: 2 }
@@ -1960,8 +1961,8 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     id: 'craft_obsidian_wrath_rune',
     outputTemplateId: 'obsidian_wrath_rune',
     outputQuantity: 2,
-    reqLevel: 11,
-    xp: 360,
+    reqLevel: 125,
+    xp: 565,
     ingredients: [
       { templateId: 'caldera_rune_essence', quantity: 5 },
       { templateId: 'emberbloom_herb', quantity: 2 }
@@ -2605,11 +2606,11 @@ export function getRequiredToolHintForStyle(style: FishingToolStyle): {
     case 'net':
       return { label: 'Cast Net', exampleTool: 'Woven Cast Net', minLevel: 1 };
     case 'fly_rod':
-      return { label: 'Fly Rod', exampleTool: 'Willow Fly Rod', minLevel: 3 };
+      return { label: 'Fly Rod', exampleTool: 'Willow Fly Rod', minLevel: 10 };
     case 'spear':
-      return { label: 'Fishing Spear', exampleTool: 'Barbed Fishing Spear', minLevel: 4 };
+      return { label: 'Fishing Spear', exampleTool: 'Barbed Fishing Spear', minLevel: 28 };
     case 'harpoon':
-      return { label: 'Harpoon', exampleTool: 'Iron Whaler Harpoon', minLevel: 5 };
+      return { label: 'Harpoon', exampleTool: 'Iron Whaler Harpoon', minLevel: 45 };
     case 'rod':
     default:
       return { label: 'Fishing Rod', exampleTool: 'Ash Fishing Pole', minLevel: 1 };

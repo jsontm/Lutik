@@ -130,14 +130,14 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(startLure!.conversation![0].text).toContain('Emerald Slimes');
     expect(startLure!.conversation![0].replies?.length).toBeGreaterThanOrEqual(2);
 
-    // 2. While working through Line & Lure (stage 0: 1/2 slimes), Barnaby offers an interactive mid-quest check-in conversation!
+    // 2. While working through Line & Lure (stage 0: 1/12 slimes), Barnaby offers an interactive mid-quest check-in conversation!
     hero.quests = hero.quests ?? {};
     hero.quests.quest_line_and_lure = { status: 'in_progress', stage: 0, counters: { slimes: 1 } };
     const progressDlg = buildNpcDialogue(hero, barnaby);
     const askLure = progressDlg!.choices.find((c) => c.action === 'chat' && c.id === 'prog_quest_line_and_lure');
     expect(askLure).toBeDefined();
     expect(askLure!.conversation?.some((b) => b.speaker === 'player')).toBe(true);
-    expect(askLure!.conversation?.some((b) => b.speaker === 'npc' && b.text.includes('1/2'))).toBe(true);
+    expect(askLure!.conversation?.some((b) => b.speaker === 'npc' && b.text.includes('1/12'))).toBe(true);
 
     // 3. Stage 1 (Bram waxed twine) & Stage 2 (Barnaby final turn-in) both have full 2-sided exchanges!
     hero.quests.quest_line_and_lure = { status: 'in_progress', stage: 1, counters: {} };
@@ -313,8 +313,8 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     player.y = exitPortal!.y;
     world.handleMessage(player.id, { type: 'use_portal', portalId: exitPortal!.id }, 1400);
     expect(player.zoneId).toBe('mirrorlake');
-    player.x = 29;
-    player.y = 13;
+    player.x = 20;
+    player.y = 10;
     msgs.length = 0;
     world.handleMessage(player.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1500);
     const fishStart = msgs.find((m) => m.type === 'fishing_start');

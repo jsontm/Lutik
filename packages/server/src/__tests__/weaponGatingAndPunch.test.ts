@@ -237,9 +237,9 @@ describe('Weapon Archetypes, Ability Weapon Gating & Unarmed Punch', () => {
     player.level = 15;
     player.jobTier = 1;
     player.discoveredZones = ['valenhold', 'mirrorlake', 'whisperwood', 'ironpeak'];
-    player.skills.fishing.level = 6;
-    player.skills.woodcutting.level = 6;
-    player.skills.mining.level = 6;
+    player.skills.fishing.level = 15;
+    player.skills.woodcutting.level = 15;
+    player.skills.mining.level = 30;
     player.equipment.weapon = makeItem('iron_runeblade');
     const swordId = player.equipment.weapon.id;
     player.inventory.push(

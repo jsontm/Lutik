@@ -20,8 +20,8 @@ import {
 } from '@lutik/shared';
 
 describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () => {
-  it('places all 7 Town Quest Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
-    expect(TOWN_BOARD_LIST.length).toBe(7);
+  it('places all 6 Town & Frontier Quest Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
+    expect(TOWN_BOARD_LIST.length).toBe(6);
 
     for (const board of TOWN_BOARD_LIST) {
       const bp = OVERWORLD_BLUEPRINTS[board.zoneId];
@@ -186,17 +186,17 @@ describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () =>
     }
     expect(hero.townBoard!.activeContracts.length).toBe(3);
 
-    // Travel to Mirrorlake Pier Board: accept 1st (hits 4/4 cap), 2nd is blocked until abandoning one!
-    const mlBoard = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'board_mirrorlake')!;
-    hero.zoneId = 'mirrorlake';
-    hero.x = mlBoard.x;
-    hero.y = mlBoard.y + 1;
-    const mlOfferings = getTownBoardDailyOfferings('board_mirrorlake', '2026-12-23');
+    // Travel to Whispering Meadows Hunter Post: accept 1st (hits 4/4 cap), 2nd is blocked until abandoning one!
+    const meadowsBoard = OVERWORLD_BLUEPRINTS.meadows.map.npcs.find((n) => n.id === 'board_meadows')!;
+    hero.zoneId = 'meadows';
+    hero.x = meadowsBoard.x;
+    hero.y = meadowsBoard.y + 1;
+    const meadowsOfferings = getTownBoardDailyOfferings('board_meadows', '2026-12-23');
 
-    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_mirrorlake', contractId: mlOfferings[0].id }, fixedNow + 10);
+    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_meadows', contractId: meadowsOfferings[0].id }, fixedNow + 10);
     expect(hero.townBoard!.activeContracts.length).toBe(MAX_ACTIVE_TOWN_BOARD_CONTRACTS);
 
-    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_mirrorlake', contractId: mlOfferings[1].id }, fixedNow + 20);
+    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_meadows', contractId: meadowsOfferings[1].id }, fixedNow + 20);
     expect(hero.townBoard!.activeContracts.length).toBe(MAX_ACTIVE_TOWN_BOARD_CONTRACTS);
 
     // Abandon one contract -> frees a slot immediately!
@@ -204,12 +204,13 @@ describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () =>
     world.handleMessage(hero.id, { type: 'board_abandon_contract', contractId: toAbandon }, fixedNow + 30);
     expect(hero.townBoard!.activeContracts.length).toBe(MAX_ACTIVE_TOWN_BOARD_CONTRACTS - 1);
 
-    // Accept Mirrorlake's permanent regional Hunt Warrant right from the board
+    // Accept Meadows' permanent regional Hunt Warrant right from the board
+    hero.level = Math.max(hero.level, 5);
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: 'board_mirrorlake', action: 'accept_quest', questId: 'quest_hunt_mirrorlake_haul' },
+      { type: 'quest_dialogue_action', npcId: 'board_meadows', action: 'accept_quest', questId: 'quest_side_boar_tusk_bounty' },
       fixedNow + 40
     );
-    expect(getQuestStatus(hero, 'quest_hunt_mirrorlake_haul')).toBe('in_progress');
+    expect(getQuestStatus(hero, 'quest_side_boar_tusk_bounty')).toBe('in_progress');
   });
 });

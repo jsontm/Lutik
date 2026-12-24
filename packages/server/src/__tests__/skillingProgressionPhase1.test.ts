@@ -95,8 +95,8 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     const world = new GameWorld(new MemoryCharacterStore(), makeSeededRng(7));
     const msgs: ServerMessage[] = [];
     const player = await world.addPlayer('BeltTester', 'knight', (m) => msgs.push(m));
-    player.skills.mining.level = 10;
-    player.skills.fishing.level = 8;
+    player.skills.mining.level = 30;
+    player.skills.fishing.level = 28;
     const sword = createItemInstance('iron_runeblade', { id: 'sword_1' });
     const pick = createItemInstance('mithril_pickaxe', { id: 'pick_1' });
     const spear = createItemInstance('barbed_fishing_spear', { id: 'spear_1' });
@@ -112,11 +112,11 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     expect(player.toolBelt?.fish_spear?.templateId).toBe('barbed_fishing_spear');
     expect(player.equipment.weapon?.templateId).toBe('iron_runeblade');
 
-    const resolvedPick = getBestAvailableTool(player, 'pickaxe', 10);
+    const resolvedPick = getBestAvailableTool(player, 'pickaxe', 30);
     expect(resolvedPick?.item.templateId).toBe('mithril_pickaxe');
     expect(resolvedPick?.fromBelt).toBe(true);
 
-    const resolvedSpear = getBestAvailableFishingToolForStyle(player, 'spear', 8);
+    const resolvedSpear = getBestAvailableFishingToolForStyle(player, 'spear', 28);
     expect(resolvedSpear?.item.templateId).toBe('barbed_fishing_spear');
     expect(resolvedSpear?.fromBelt).toBe(true);
 
@@ -207,7 +207,7 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
       world.handleMessage(p.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1000);
       p.x = copperNode.x;
       p.y = copperNode.y + 1;
-      p.skills.mining.level = 5;
+      p.skills.mining.level = 12;
       p.inventory = [];
       p.toolBelt = { pickaxe: createItemInstance('iron_pickaxe', { id: `pick_${p.id}` }) };
       p.resourcePouches = {};

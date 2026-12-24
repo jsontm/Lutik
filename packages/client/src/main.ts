@@ -429,6 +429,25 @@ function setShowWeatherPref(enabled: boolean): void {
   }
 }
 
+const SHOW_PROXIMITY_SIGNS_STORAGE_KEY = 'lutik.settings.showProximitySigns';
+
+function readShowProximitySignsPref(): boolean {
+  try {
+    return window.localStorage.getItem(SHOW_PROXIMITY_SIGNS_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function setShowProximitySignsPref(enabled: boolean): void {
+  renderer.showProximitySigns = enabled;
+  try {
+    window.localStorage.setItem(SHOW_PROXIMITY_SIGNS_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const REDUCED_SHAKE_STORAGE_KEY = 'lutik.settings.reducedShake';
 const DMG_TEXT_SCALE_STORAGE_KEY = 'lutik.settings.damageTextScale';
 const COLORBLIND_STORAGE_KEY = 'lutik.settings.colorblindMode';
@@ -695,6 +714,7 @@ function applyUiFontScale(scale: 1 | 1.15 | 1.3): void {
 
 renderer.showMinimap = readShowMinimapPref();
 renderer.showWeather = readShowWeatherPref();
+renderer.showProximitySigns = readShowProximitySignsPref();
 renderer.dayNightCycle = readDayNightPref();
 renderer.minimapScale = readMinimapScalePref();
 renderer.reducedScreenShake = readReducedShakePref();
@@ -7151,6 +7171,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
     showWeather: renderer.showWeather,
+    showProximitySigns: renderer.showProximitySigns,
     dayNightCycle: renderer.dayNightCycle,
     reducedScreenShake: renderer.reducedScreenShake,
     damageTextScale: renderer.damageTextScale,
@@ -7290,6 +7311,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onToggleWeather: (enabled: boolean) => {
       setShowWeatherPref(enabled);
+      hapticTap(false);
+    },
+    onToggleProximitySigns: (enabled: boolean) => {
+      setShowProximitySignsPref(enabled);
       hapticTap(false);
     },
     onToggleDayNightCycle: (enabled: boolean) => {

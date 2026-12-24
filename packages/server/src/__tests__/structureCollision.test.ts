@@ -285,15 +285,15 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
   });
 
   it('enforces 4-tier cooking station progression, lets higher tiers cook lower-tier dishes, clears Mirrorlake walkway, and scales dish durations', async () => {
-    // 1. Mirrorlake Shores walkway clearance: kitchen sits east at (37, 18) on the brick terrace leaving the lakeside path wide open!
+    // 1. Mirrorlake Shores walkway clearance: kitchen sits east at (27, 14) on the brick terrace leaving the lakeside path wide open!
     const mirrorlake = getZoneBlueprintById('mirrorlake')!.map;
     const mlKitchen = (mirrorlake.resourceNodes ?? []).find((n) => n.id === 'campfire_mirrorlake')!;
     expect(mlKitchen).toBeDefined();
-    expect(mlKitchen.x).toBe(37);
-    expect(mlKitchen.y).toBe(18);
+    expect(mlKitchen.x).toBe(27);
+    expect(mlKitchen.y).toBe(14);
     expect(mlKitchen.tierId).toBe('campfire_t2');
-    expect(isBoxWalkable(mirrorlake, 33, 18)).toBe(true);
-    expect(isBoxWalkable(mirrorlake, 37, 19.12)).toBe(true);
+    expect(isBoxWalkable(mirrorlake, 23, 14)).toBe(true);
+    expect(isBoxWalkable(mirrorlake, 27, 15.12)).toBe(true);
 
     // 2. Valenhold Adventurers' Hall indoor Tier 3 Grand Tavern Kitchen exists on walkable tiled wing!
     const vhHall = getZoneBlueprintById('valenhold_hall')!.map;
@@ -308,7 +308,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     const messages: ServerMessage[] = [];
     const chef = await world.addPlayer('MasterChef', 'knight', (m) => messages.push(m));
     chef.discoveredZones = ['valenhold', 'mirrorlake', 'starlight_cove'];
-    chef.skills.cooking = { level: 9, xp: 0, xpToNext: 100 };
+    chef.skills.cooking = { level: 125, xp: 0, xpToNext: 100 };
     const supply = [
       ['raw_perch', 3],
       ['oak_log', 3],
@@ -419,7 +419,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     const messages: ServerMessage[] = [];
     const smith = await world.addPlayer('MasterSmith', 'knight', (m) => messages.push(m));
     smith.discoveredZones = ['valenhold', 'ironpeak'];
-    smith.skills.smithing = { level: 12, xp: 0, xpToNext: 200 };
+    smith.skills.smithing = { level: 120, xp: 0, xpToNext: 200 };
     for (const [tpl, qty] of [
       ['copper_ore', 4],
       ['iron_ore', 4],

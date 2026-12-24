@@ -119,7 +119,7 @@ import {
 } from './petSprites';
 import { hash2d } from './pixelArt';
 import { INTERIOR_PROPS, MIRRORLAKE_BUILDINGS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPlacement } from './scenery';
-import type { SpriteAtlas } from './sprites';
+import type { NpcPose, SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
 
@@ -976,6 +976,22 @@ export class WorldRenderer {
   private readonly nodeHitShake = new Map<string, { at: number; dir: number; kind: 'tree' | 'ore' | 'herb' | 'essence' }>();
   private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
   private nodeTrackingZoneId = '';
+  private readonly npcLiveStates = new Map<
+    string,
+    {
+      zoneId: string;
+      x: number;
+      y: number;
+      homeX: number;
+      homeY: number;
+      targetX: number;
+      targetY: number;
+      facingLeft: boolean;
+      mode: 'idle' | 'stroll' | 'work';
+      nextSwitchAt: number;
+      seed: number;
+    }
+  >();
 
   public pushSkillingItemPop(pop: {
     templateId: string;
@@ -1021,6 +1037,7 @@ export class WorldRenderer {
   public connected = true;
   public showMinimap = true;
   public showWeather = true;
+  public showProximitySigns = true;
   public dayNightCycle = false;
   public minimapScale = 1.0;
   public reducedScreenShake = false;
@@ -1047,6 +1064,7 @@ export class WorldRenderer {
   private lastMinimapBounds: { x: number; y: number; w: number; h: number } | null = null;
   private glowSpriteCache = new Map<string, HTMLCanvasElement>();
   private labelWidthCache = new Map<string, number>();
+  private frameLabelRects: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
   private backdropCacheCanvas: HTMLCanvasElement | null = null;
   private backdropCacheKey = '';
 
@@ -2420,9 +2438,12 @@ export class WorldRenderer {
 
     for (const npc of this.snapshot.npcs) {
       const isBoard = npc.role === 'quest_board';
-      const cx = (npc.x + 0.5) * ts;
-      const cy = (npc.y + (isBoard ? 0.36 : 0.5)) * ts;
-      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * (isBoard ? 0.96 : 0.74)) {
+      const live = !isBoard ? this.npcLiveStates.get(npc.id) : undefined;
+      const nx = live && live.zoneId === this.map.id ? live.x : npc.x;
+      const ny = live && live.zoneId === this.map.id ? live.y : npc.y;
+      const cx = (nx + 0.5) * ts;
+      const cy = (ny + (isBoard ? 0.36 : 0.5)) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * (isBoard ? 0.96 : 0.78)) {
         return { kind: 'npc', npc };
       }
     }
@@ -4025,16 +4046,40 @@ export class WorldRenderer {
             const drawH = (b.h + overhangTiles) * ts;
             ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-            // Cozy rising pixel chimney smoke above Orin's Stone Forge & Barnaby's Boathouse
+            // Cozy rising pixel chimney smoke (+ glowing orange embers on Orin's Forge!)
             if (b.hasChimneySmoke) {
-              for (let s = 0; s < 3; s++) {
-                const cycle = ((now / 1800 + s * 0.33) % 1);
+              const isForgeBldg = b.kind === 'cottage_forge';
+              if (isForgeBldg) {
+                // Flickering molten hearth glow pulsing from the open left stone furnace arch
+                const hearthFlick = 0.24 + 0.14 * Math.sin(now / 115) + 0.08 * Math.cos(now / 67);
+                ctx.save();
+                ctx.globalAlpha = hearthFlick;
+                ctx.fillStyle = '#fb923c';
+                ctx.fillRect(
+                  Math.round(drawX + drawW * 0.18),
+                  Math.round(drawY + drawH * 0.72),
+                  Math.round(drawW * 0.20),
+                  Math.round(drawH * 0.19)
+                );
+                ctx.globalAlpha = hearthFlick * 0.85;
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(
+                  Math.round(drawX + drawW * 0.22),
+                  Math.round(drawY + drawH * 0.78),
+                  Math.round(drawW * 0.11),
+                  Math.round(drawH * 0.09)
+                );
+                ctx.restore();
+              }
+              const puffCount = isForgeBldg ? 4 : 3;
+              for (let s = 0; s < puffCount; s++) {
+                const cycle = ((now / (isForgeBldg ? 1450 : 1800) + s * (1 / puffCount)) % 1);
                 const sx = drawX + ts * 0.32 + Math.sin(cycle * Math.PI * 2 + s) * 4 + cycle * 6;
-                const sy = drawY + ts * 0.1 - cycle * ts * 0.85;
+                const sy = drawY + ts * 0.1 - cycle * ts * 0.92;
                 const r = (3 + cycle * 4) * (ts / 48);
                 ctx.save();
-                ctx.globalAlpha = (1 - cycle) * 0.42;
-                ctx.fillStyle = '#e8e4dc';
+                ctx.globalAlpha = (1 - cycle) * (isForgeBldg ? 0.52 : 0.42);
+                ctx.fillStyle = isForgeBldg && s % 2 === 0 && cycle < 0.42 ? '#fb923c' : '#e8e4dc';
                 ctx.fillRect(Math.round(sx - r / 2), Math.round(sy - r / 2), Math.round(r), Math.round(r));
                 ctx.restore();
               }
@@ -4054,6 +4099,47 @@ export class WorldRenderer {
               }
               ctx.restore();
             }
+          }
+        });
+      }
+    }
+    // Gently bobbing moored wooden skiffs on Mirrorlake Shores for living lakeside charm
+    if (this.map.id === 'mirrorlake') {
+      const skiffs = [
+        { x: 17.6, y: 8.1, phase: 0 },
+        { x: 10.7, y: 15.6, phase: 2.2 }
+      ];
+      for (const sk of skiffs) {
+        yItems.push({
+          sortY: (sk.y + 0.85) * ts,
+          draw: () => {
+            const bob = Math.sin(now / 620 + sk.phase) * 2.2;
+            const sx = Math.round(sk.x * ts);
+            const sy = Math.round(sk.y * ts + bob);
+            const bw = Math.round(ts * 1.35);
+            const bh = Math.round(ts * 0.62);
+            ctx.save();
+            // Shimmering water wake ripples beneath the hull
+            const ripAlpha = 0.28 + 0.14 * Math.sin(now / 420 + sk.phase);
+            ctx.fillStyle = `rgba(186, 230, 253, ${ripAlpha.toFixed(2)})`;
+            ctx.fillRect(sx - 3, sy + bh - 2, bw + 6, 2);
+            ctx.fillRect(sx + 4, sy + bh + 2, bw - 8, 2);
+            // Crisp 16-bit clinker-built rowboat hull & wooden bench
+            ctx.fillStyle = '#140f0c';
+            ctx.fillRect(sx, sy + 2, bw, bh - 2);
+            ctx.fillRect(sx + 3, sy, bw - 6, bh + 1);
+            ctx.fillStyle = '#7c4a26';
+            ctx.fillRect(sx + 2, sy + 3, bw - 4, bh - 4);
+            ctx.fillStyle = '#a66b3c';
+            ctx.fillRect(sx + 4, sy + 2, bw - 8, 3);
+            ctx.fillStyle = '#523017';
+            ctx.fillRect(sx + 5, sy + 5, bw - 10, bh - 8);
+            // Rowboat thwart bench & resting oar
+            ctx.fillStyle = '#c48f5c';
+            ctx.fillRect(sx + Math.round(bw * 0.44), sy + 3, 4, bh - 5);
+            ctx.fillStyle = '#e2c08d';
+            ctx.fillRect(sx + 7, sy + Math.round(bh * 0.45), Math.round(bw * 0.56), 2);
+            ctx.restore();
           }
         });
       }
@@ -4192,10 +4278,18 @@ export class WorldRenderer {
           prop.kind === 'knight_armor_stand' ||
           prop.kind === 'war_table' ||
           prop.kind === 'archery_target' ||
-          prop.kind === 'bow_rack';
+          prop.kind === 'bow_rack' ||
+          prop.kind === 'grindstone' ||
+          prop.kind === 'quench_trough' ||
+          prop.kind === 'coal_bin' ||
+          prop.kind === 'ingot_stack' ||
+          prop.kind === 'ore_minecart' ||
+          prop.kind === 'weapon_rack';
         yItems.push({
           sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : 0.92)) * ts,
           draw: () => {
+            const propDrawX = Math.round(prop.x * ts);
+            let propDrawY = Math.round(prop.y * ts);
             if (isVault) {
               const scale = 1.24;
               const drawW = ts * scale;
@@ -4203,19 +4297,42 @@ export class WorldRenderer {
               const drawX = (prop.x + 0.5) * ts - drawW / 2;
               const drawY = (prop.y + 0.5) * ts - drawH * 0.55;
               ctx.drawImage(img, drawX, drawY, drawW, drawH);
+            } else if (prop.kind === 'shield_banner') {
+              // Gentle cloth wind flutter on Valenhold & Guild banners!
+              const sway = Math.round(Math.sin(now / 420 + prop.x * 1.7 + prop.y) * 1.2);
+              const splitY = Math.round(ts * 0.52);
+              ctx.drawImage(img, 0, 0, img.width, Math.round(img.height * 0.52), propDrawX, propDrawY, ts, splitY);
+              ctx.drawImage(
+                img,
+                0,
+                Math.round(img.height * 0.52),
+                img.width,
+                img.height - Math.round(img.height * 0.52),
+                propDrawX + sway,
+                propDrawY + splitY,
+                ts,
+                ts - splitY
+              );
             } else if (isGroundedProp) {
               const metrics = getSpriteGroundMetrics(img);
               const groundY = Math.round((prop.y + 0.94) * ts);
-              const drawY = Math.round(groundY - metrics.bottomFrac * ts);
+              propDrawY = Math.round(groundY - metrics.bottomFrac * ts);
               const baseHalfW = Math.round(ts * metrics.baseHalfWFrac);
               this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW);
-              ctx.drawImage(img, Math.round(prop.x * ts), drawY, ts, ts);
+              ctx.drawImage(img, propDrawX, propDrawY, ts, ts);
               if (prop.kind === 'rock' || prop.kind === 'stump' || prop.kind === 'brazier') {
                 const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
                 this.drawGroundEmbeddingDetail(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW, underTile, prop.x * 9 + prop.y * 17);
               }
             } else {
-              ctx.drawImage(img, prop.x * ts, prop.y * ts, ts, ts);
+              ctx.drawImage(img, propDrawX, propDrawY, ts, ts);
+            }
+
+            // Living moving machinery overlays on Forge Grindstones & Quench Troughs!
+            if (prop.kind === 'grindstone') {
+              this.drawGrindstoneMotion(ctx, propDrawX + ts * 0.5, propDrawY + ts * 0.42, ts, now, prop.x * 3.1, false);
+            } else if (prop.kind === 'quench_trough') {
+              this.drawQuenchSteamMotion(ctx, propDrawX + ts * 0.5, propDrawY + ts * 0.28, ts, now, prop.x * 2.3);
             }
           }
         });
@@ -4317,6 +4434,12 @@ export class WorldRenderer {
             this.drawBuildingSignpost(ctx, sp.x * ts, sp.y * ts, ts, portal, isSelected, spDist, now);
           }
         });
+        if (this.showProximitySigns && spDist <= 3.35) {
+          const proxAlpha = Math.max(0, Math.min(1, (3.35 - spDist) / 1.05));
+          labelDraws.push(() => {
+            this.drawProximitySignTooltip(ctx, sp.x * ts, sp.y * ts - ts * 0.62, portal, proxAlpha, true);
+          });
+        }
         continue;
       }
       if (portal.style === 'lair') {
@@ -4392,6 +4515,12 @@ export class WorldRenderer {
           );
         }
       });
+      if (this.showProximitySigns && dist <= 3.65) {
+        const proxAlpha = Math.max(0, Math.min(1, (3.65 - dist) / 1.15));
+        labelDraws.push(() => {
+          this.drawProximitySignTooltip(ctx, sp.x * ts, sp.y * ts - ts * 0.68, portal, proxAlpha, false, isLocked);
+        });
+      }
     }
 
     // PQ Obelisks (and 3-Plate Rune Combination Puzzle Plates!)
@@ -5597,7 +5726,7 @@ export class WorldRenderer {
             draw: () => {
               ctx.save();
               ctx.imageSmoothingEnabled = false;
-              // West Blast Smelter Kiln & Cast-Iron Ingot Mold Wing (centered at cx - 1.65*ts)
+              // West Blast Smelter Kiln + Animated Pumping Leather Bellows (centered at cx - 1.65*ts)
               if (smelterWingImg) {
                 const sw = Math.round(ts * (smelterWingImg.width / 32));
                 const sh = Math.round(ts * (smelterWingImg.height / 32));
@@ -5607,6 +5736,16 @@ export class WorldRenderer {
                 ctx.drawImage(anvilGlow, cx - ts * 1.75 - glR, cy - glR, glR * 2, glR * 2);
                 this.drawGroundedContactShadow(ctx, cx - ts * 1.68, groundY, sw * 0.46);
                 ctx.drawImage(smelterWingImg, sx, sy, sw, sh);
+                // Living pumping double-board leather bellows feeding air & sparks into the Blast Smelter!
+                this.drawForgeBellowsMotion(
+                  ctx,
+                  cx - ts * 2.48,
+                  groundY - ts * 0.34,
+                  ts,
+                  now,
+                  Boolean(activeSmithSpec),
+                  1
+                );
               }
               // East Armorer's Mandrel & Riveting Bench (centered at cx + 1.25*ts)
               const bx = Math.round(cx + ts * 1.25 - ts * 0.52);
@@ -5639,60 +5778,95 @@ export class WorldRenderer {
               ctx.fillRect(bx + Math.round(bw * 0.64), by + Math.round(bh * 0.1), 2, Math.round(bh * 0.18));
               ctx.fillStyle = '#cbd5e1';
               ctx.fillRect(bx + Math.round(bw * 0.58), by + Math.round(bh * 0.08), 7, 3);
-              // Far-East Pedaled Sandstone Grindstone Wheel (at cx + 2.25*ts)
+              // Far-East Pedaled Sandstone Grindstone Wheel with continuous spinning wheel & sparks!
               if (grindPropImg) {
+                const grindGroundY = Math.round((node.y + 0.78) * ts);
                 const gx = Math.round(cx + ts * 2.26 - ts * 0.52);
-                const gy = Math.round(groundY - ts * 0.96);
-                this.drawGroundedContactShadow(ctx, cx + ts * 2.26, groundY, ts * 0.38);
+                const gy = Math.round(grindGroundY - ts * 0.96);
+                this.drawGroundedContactShadow(ctx, cx + ts * 2.26, grindGroundY, ts * 0.36);
                 ctx.drawImage(grindPropImg, gx, gy, ts, ts);
+                this.drawGrindstoneMotion(
+                  ctx,
+                  gx + ts * 0.5,
+                  gy + ts * 0.42,
+                  ts,
+                  now,
+                  node.x,
+                  activeSmithSpec?.stage === 'forge_grind'
+                );
               }
               ctx.restore();
             }
           });
-          // Front-East Oak Quench Barrel (Y-sorted cleanly on the front-right apron!)
+          // Front-East Oak Quench Barrel cleanly seated on lower-east foundry apron with rising steam wisps!
           if (quenchPropImg) {
-            const qy = Math.round((node.y + 1.24) * ts);
+            const qy = Math.round((node.y + 1.68) * ts);
             yItems.push({
-              sortY: (node.y + 1.24) * ts,
+              sortY: (node.y + 1.68) * ts,
               draw: () => {
                 ctx.save();
                 ctx.imageSmoothingEnabled = false;
-                const qx = Math.round(cx + ts * 2.32 - ts * 0.5);
-                this.drawGroundedContactShadow(ctx, cx + ts * 2.32, qy, ts * 0.34);
+                const qx = Math.round(cx + ts * 2.42 - ts * 0.5);
+                this.drawGroundedContactShadow(ctx, cx + ts * 2.42, qy, ts * 0.34);
                 ctx.drawImage(quenchPropImg, qx, Math.round(qy - ts * 0.94), ts, ts);
+                this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, qy - ts * 0.66, ts, now, node.x + 1.1);
                 ctx.restore();
               }
             });
           }
         } else if (isSmelterStation) {
-          // Outdoor Ironpeak Blast Smelter: Flanking Right Oak Quench Barrel!
-          if (quenchPropImg) {
-            yItems.push({
-              sortY: (node.y + 0.98) * ts,
-              draw: () => {
-                ctx.save();
-                ctx.imageSmoothingEnabled = false;
+          // Outdoor Ironpeak Blast Smelter: Flanking Left Pumping Bellows + Right Oak Quench Barrel!
+          yItems.push({
+            sortY: (node.y + 0.98) * ts,
+            draw: () => {
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              this.drawForgeBellowsMotion(
+                ctx,
+                cx - ts * 1.18,
+                groundY - ts * 0.34,
+                ts,
+                now,
+                Boolean(activeSmithSpec),
+                1
+              );
+              if (quenchPropImg) {
                 const qx = Math.round(cx + ts * 1.44 - ts * 0.5);
                 this.drawGroundedContactShadow(ctx, cx + ts * 1.44, groundY, ts * 0.34);
                 ctx.drawImage(quenchPropImg, qx, Math.round(groundY - ts * 0.94), ts, ts);
-                ctx.restore();
+                this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, groundY - ts * 0.66, ts, now, node.x + 2.5);
               }
-            });
-          }
+              ctx.restore();
+            }
+          });
         } else {
-          // Outdoor Quarry Forge & Anvil: Flanking West Oak Quench Barrel + East Sandstone Grindstone!
+          // Outdoor Quarry Forge & Anvil: Pumping Bellows + Steaming Quench Barrel + Spinning Grindstone!
           yItems.push({
             sortY: (node.y + 0.95) * ts,
             draw: () => {
               ctx.save();
               ctx.imageSmoothingEnabled = false;
+              this.drawForgeBellowsMotion(
+                ctx,
+                cx - ts * 0.88,
+                groundY - ts * 0.54,
+                ts * 0.85,
+                now,
+                Boolean(activeSmithSpec),
+                1
+              );
               if (quenchPropImg) {
+                const qx = Math.round(cx - ts * 1.24 - ts * 0.5);
                 this.drawGroundedContactShadow(ctx, cx - ts * 1.24, groundY, ts * 0.34);
-                ctx.drawImage(quenchPropImg, Math.round(cx - ts * 1.24 - ts * 0.5), Math.round(groundY - ts * 0.94), ts, ts);
+                ctx.drawImage(quenchPropImg, qx, Math.round(groundY - ts * 0.94), ts, ts);
+                this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, groundY - ts * 0.66, ts, now, node.x);
               }
               if (grindPropImg) {
+                const gx = Math.round(cx + ts * 1.26 - ts * 0.5);
+                const gy = Math.round(groundY - ts * 0.94);
                 this.drawGroundedContactShadow(ctx, cx + ts * 1.26, groundY, ts * 0.36);
-                ctx.drawImage(grindPropImg, Math.round(cx + ts * 1.26 - ts * 0.5), Math.round(groundY - ts * 0.94), ts, ts);
+                ctx.drawImage(grindPropImg, gx, gy, ts, ts);
+                this.drawGrindstoneMotion(ctx, gx + ts * 0.5, gy + ts * 0.42, ts, now, node.x + 4, false);
               }
               ctx.restore();
             }
@@ -6021,21 +6195,26 @@ export class WorldRenderer {
       }
     }
 
-    // NPCs (48x48 articulated hero-matched townsfolk locked 1:1 with player scale & grounded flush onto contact shadows!)
+    // NPCs (48x48 living articulated townsfolk: idle breathing, blinking, artisan work cycles, organic strolling & facing nearby heroes!)
     for (const npc of this.snapshot.npcs) {
-      if (npc.x < minTileX - 2 || npc.x > maxTileX + 2 || npc.y < minTileY - 2 || npc.y > maxTileY + 2) {
+      const isBoard = npc.role === 'quest_board';
+      const liveInfo = isBoard ? null : this.stepNpcLivePose(npc, selfPos, now, dtSec);
+      const liveX = liveInfo ? liveInfo.x : npc.x;
+      const liveY = liveInfo ? liveInfo.y : npc.y;
+      if (liveX < minTileX - 2 || liveX > maxTileX + 2 || liveY < minTileY - 2 || liveY > maxTileY + 2) {
         continue;
       }
-      const x = npc.x * ts;
-      const y = npc.y * ts;
-      const isBoard = npc.role === 'quest_board';
-      const img = isBoard ? undefined : this.atlas.npcs.get(npc.sprite);
+      const x = liveX * ts;
+      const y = liveY * ts;
+      const poseKey = liveInfo ? `${npc.sprite}:${liveInfo.pose}` : npc.sprite;
+      const img = isBoard ? undefined : (this.atlas.npcs.get(poseKey) ?? this.atlas.npcs.get(npc.sprite));
+      const facingLeft = liveInfo?.facingLeft ?? false;
       const roleIcon = getPixelIconCanvas(getNpcRoleIconKey(npc.role));
       const npcDrawSize = Math.round(ts * 1.5);
       const npcDrawX = Math.round(x - (npcDrawSize - ts) / 2);
       const npcDrawY = Math.round(y + ts * 0.975 - npcDrawSize * (43.5 / 48));
       yItems.push({
-        sortY: (npc.y + 0.98) * ts,
+        sortY: (liveY + 0.98) * ts,
         draw: () => {
           if (isBoard) {
             this.drawTownQuestBoard(ctx, npc, ts, now);
@@ -6044,8 +6223,26 @@ export class WorldRenderer {
             if (img) {
               ctx.save();
               ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(img, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
+              if (facingLeft) {
+                ctx.translate(npcDrawX + npcDrawSize, npcDrawY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(img, 0, 0, npcDrawSize, npcDrawSize);
+              } else {
+                ctx.drawImage(img, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
+              }
               ctx.restore();
+            }
+            if (liveInfo && (liveInfo.pose === 'work0' || liveInfo.pose === 'work1')) {
+              this.drawNpcAmbientWorkFx(
+                ctx,
+                npc.sprite,
+                x + ts * 0.5,
+                y + ts * 0.45,
+                ts,
+                now,
+                facingLeft,
+                liveInfo.pose === 'work1'
+              );
             }
           }
         }
@@ -6055,13 +6252,20 @@ export class WorldRenderer {
         this.activeDialogueSpeaker?.npcId === npc.id && this.activeDialogueSpeaker.speaker === 'npc';
       const labelY = Math.round(y - ts * (isBoard ? 0.68 : 0.24));
       labelDraws.push(() => {
-        this.drawWorldLabel(ctx, npc.name, x + ts / 2, labelY, isBoard ? '#fde68a' : '#f5de98', roleIcon);
+        const resolvedLabelY = this.drawWorldLabel(
+          ctx,
+          npc.name,
+          x + ts / 2,
+          labelY,
+          isBoard ? '#fde68a' : '#f5de98',
+          roleIcon
+        );
         if (isSpeakingNpc) {
-          this.drawDialogueSpeechBubble(ctx, x + ts / 2, labelY - 22, false, now);
+          this.drawDialogueSpeechBubble(ctx, x + ts / 2, resolvedLabelY - 22, false, now);
         } else if (questDetail) {
           const bob = Math.sin(now / 280 + npc.x) * 3;
           const mx = x + ts / 2;
-          const my = labelY - (questDetail.storyLine === 'main' ? 21 : 19) + bob;
+          const my = resolvedLabelY - (questDetail.storyLine === 'main' ? 21 : 19) + bob;
           this.drawQuestMarkerBadge(ctx, mx, my, questDetail, now, false);
         }
       });
@@ -11245,7 +11449,8 @@ export class WorldRenderer {
       }
     }
 
-    // Floating UI nameplates & HP bars on top
+    // Floating UI nameplates & HP bars on top (with 2D screen-space de-overlapping!)
+    this.frameLabelRects.length = 0;
     for (const drawLabel of labelDraws) {
       drawLabel();
     }
@@ -13048,6 +13253,352 @@ export class WorldRenderer {
 
       ctx.restore();
     }
+  }
+
+  /** Steps a living NPC's subtle idle breathing, blinking, artisan work motion, organic strolling & face-player awareness. */
+  private stepNpcLivePose(
+    npc: NpcState,
+    selfPos: { x: number; y: number },
+    now: number,
+    dtSec: number
+  ): { x: number; y: number; pose: NpcPose; facingLeft: boolean } {
+    const zoneId = this.map?.id ?? '';
+    let st = this.npcLiveStates.get(npc.id);
+    if (!st || st.zoneId !== zoneId || Math.hypot(st.homeX - npc.x, st.homeY - npc.y) > 0.25) {
+      let seed = 17;
+      for (let i = 0; i < npc.id.length; i++) {
+        seed = (seed * 31 + npc.id.charCodeAt(i)) & 0xffff;
+      }
+      st = {
+        zoneId,
+        x: npc.x,
+        y: npc.y,
+        homeX: npc.x,
+        homeY: npc.y,
+        targetX: npc.x,
+        targetY: npc.y,
+        facingLeft: seed % 3 === 0,
+        mode: seed % 2 === 0 ? 'work' : 'idle',
+        nextSwitchAt: now + 1800 + (seed % 2600),
+        seed
+      };
+      this.npcLiveStates.set(npc.id, st);
+    }
+
+    const distToHero = Math.hypot(selfPos.x - st.x, selfPos.y - st.y);
+    const isSpeaking = this.activeDialogueSpeaker?.npcId === npc.id;
+    const isCloseGreeting = isSpeaking || distToHero <= 2.6;
+
+    // Counter / narrow-desk clerks stay neatly at their post while still breathing, blinking & turning to greet
+    const isCounterAnchored =
+      zoneId === 'valenhold_bank' ||
+      zoneId === 'valenhold_shop' ||
+      zoneId === 'valenhold_salon' ||
+      zoneId === 'valenhold_library' ||
+      zoneId === 'mirrorlake_boathouse' ||
+      npc.role === 'banker' ||
+      npc.role === 'exchange_clerk';
+
+    if (isCloseGreeting) {
+      if (Math.abs(selfPos.x - st.x) > 0.14) {
+        st.facingLeft = selfPos.x < st.x;
+      }
+      if (st.mode === 'stroll') {
+        st.mode = 'idle';
+        st.targetX = st.x;
+        st.targetY = st.y;
+        st.nextSwitchAt = now + 2200;
+      }
+    } else if (now >= st.nextSwitchAt) {
+      const roll = ((Math.floor(now / 137) + st.seed * 7) % 100) / 100;
+      if (st.mode === 'stroll') {
+        st.mode = roll < 0.55 ? 'work' : 'idle';
+        st.nextSwitchAt = now + (st.mode === 'work' ? 2400 + (st.seed % 1600) : 2200 + (st.seed % 1800));
+      } else if (!isCounterAnchored && roll < 0.36 && this.map) {
+        // Pick a short, walkable organic stroll point within 0.45..0.85 tiles of home anchor
+        const ang = ((now * 0.0013 + st.seed * 0.77) % (Math.PI * 2));
+        const rad = zoneId === 'valenhold_forge' ? 0.52 : 0.78;
+        const candX = st.homeX + Math.cos(ang) * rad;
+        const candY = st.homeY + Math.sin(ang) * (rad * 0.72);
+        const targetCandX = Math.hypot(st.x - st.homeX, st.y - st.homeY) > 0.45 ? st.homeX : candX;
+        const targetCandY = Math.hypot(st.x - st.homeX, st.y - st.homeY) > 0.45 ? st.homeY : candY;
+        if (isBoxWalkable(this.map, targetCandX, targetCandY)) {
+          st.mode = 'stroll';
+          st.targetX = targetCandX;
+          st.targetY = targetCandY;
+          st.nextSwitchAt = now + 3200;
+        } else {
+          st.mode = st.mode === 'work' ? 'idle' : 'work';
+          st.nextSwitchAt = now + 2400 + (st.seed % 1400);
+        }
+      } else {
+        st.mode = st.mode === 'work' ? 'idle' : 'work';
+        st.nextSwitchAt = now + (st.mode === 'work' ? 2600 + (st.seed % 1600) : 2200 + (st.seed % 1600));
+        if (roll > 0.72) st.facingLeft = !st.facingLeft;
+      }
+    }
+
+    // Advance smooth grounded strolling toward target point
+    let isMoving = false;
+    if (st.mode === 'stroll') {
+      const dx = st.targetX - st.x;
+      const dy = st.targetY - st.y;
+      const dist = Math.hypot(dx, dy);
+      const step = Math.min(dist, dtSec * 0.95);
+      if (dist > 0.04 && step > 0) {
+        const nx = st.x + (dx / dist) * step;
+        const ny = st.y + (dy / dist) * step;
+        if (!this.map || isBoxWalkable(this.map, nx, ny)) {
+          st.x = nx;
+          st.y = ny;
+          if (Math.abs(dx) > 0.03) st.facingLeft = dx < 0;
+          isMoving = true;
+        } else {
+          st.mode = 'idle';
+          st.nextSwitchAt = now + 1800;
+        }
+      } else {
+        st.x = st.targetX;
+        st.y = st.targetY;
+        st.mode = 'work';
+        st.nextSwitchAt = now + 2400 + (st.seed % 1400);
+      }
+    }
+
+    // Resolve natural living pixel-art frame
+    let pose: NpcPose = 'idle0';
+    if (isMoving) {
+      const stridePhase = Math.floor((now + st.seed * 53) / 210) % 2;
+      pose = stridePhase === 0 ? 'walkL' : 'walkR';
+    } else if (isSpeaking) {
+      // Lively conversational gesture cadence while speaking to the player
+      const talkPhase = Math.floor((now + st.seed * 29) / 360) % 4;
+      pose = talkPhase === 0 ? 'idle0' : talkPhase === 1 ? 'work1' : talkPhase === 2 ? 'idle1' : 'idle0';
+    } else if (!isCloseGreeting && st.mode === 'work') {
+      const workCycleMs = npc.sprite === 'npc_blacksmith' || npc.sprite === 'npc_woodsman' || npc.sprite === 'npc_miner' ? 440 : 620;
+      const workPhase = Math.floor((now + st.seed * 71) / workCycleMs) % 2;
+      pose = workPhase === 0 ? 'work0' : 'work1';
+    } else {
+      // Natural calm chest breathing + occasional quick 160ms eye blink every ~4.1s
+      const blinkSlot = (now + st.seed * 193) % 4100;
+      if (blinkSlot < 160) {
+        pose = 'blink';
+      } else {
+        pose = Math.floor((now + st.seed * 89) / 860) % 2 === 0 ? 'idle0' : 'idle1';
+      }
+    }
+
+    return { x: st.x, y: st.y, pose, facingLeft: st.facingLeft };
+  }
+
+  /** Role-specific living ambient micro-FX emitted while artisans work (anvil sparks, wood gleam, chalice motes, etc.). */
+  private drawNpcAmbientWorkFx(
+    ctx: CanvasRenderingContext2D,
+    spriteKey: string,
+    cx: number,
+    cy: number,
+    ts: number,
+    now: number,
+    facingLeft: boolean,
+    isStrikePhase: boolean
+  ): void {
+    const dir = facingLeft ? -1 : 1;
+    const handX = cx + dir * ts * 0.42;
+    const handY = cy - ts * 0.08;
+    ctx.save();
+    if (spriteKey === 'npc_blacksmith' && isStrikePhase) {
+      for (let i = 0; i < 3; i++) {
+        const ph = ((now / 380 + i * 0.33) % 1);
+        const sx = Math.round(handX + dir * (3 + ph * 10) + (i - 1) * 3);
+        const sy = Math.round(handY + 6 - Math.sin(ph * Math.PI) * 10 + ph * 4);
+        ctx.globalAlpha = (1 - ph) * 0.92;
+        ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#fb923c';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    } else if (spriteKey === 'npc_woodsman' && isStrikePhase) {
+      // Crisp bright honed-steel axe glint & tiny pale timber shaving
+      const ph = (now / 420) % 1;
+      ctx.globalAlpha = (1 - ph) * 0.86;
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(Math.round(handX + dir * 6), Math.round(handY - 6), 3, 2);
+      ctx.fillStyle = '#d9b078';
+      ctx.fillRect(Math.round(handX + dir * (4 + ph * 8)), Math.round(handY + ph * 9), 2, 2);
+    } else if (spriteKey === 'npc_miner' && isStrikePhase) {
+      const ph = (now / 400) % 1;
+      ctx.globalAlpha = (1 - ph) * 0.85;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(Math.round(handX + dir * (4 + ph * 8)), Math.round(handY - 4 - Math.sin(ph * Math.PI) * 6), 2, 2);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(Math.round(handX + dir * (2 + ph * 6)), Math.round(handY - 2 + ph * 5), 2, 2);
+    } else if (spriteKey === 'npc_healer') {
+      for (let i = 0; i < 2; i++) {
+        const ph = ((now / 950 + i * 0.5) % 1);
+        const sx = Math.round(handX + Math.sin(ph * 6 + i) * 4);
+        const sy = Math.round(handY - ph * 14);
+        ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.85;
+        ctx.fillStyle = i === 0 ? '#86efac' : '#fef08a';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    } else if (spriteKey === 'npc_angler' && isStrikePhase) {
+      const ph = (now / 620) % 1;
+      ctx.globalAlpha = (1 - ph) * 0.78;
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(Math.round(handX + dir * 7), Math.round(handY + 6 + ph * 6), 2, 2);
+    } else if (spriteKey === 'npc_instructor_wizard' || spriteKey === 'npc_zahra') {
+      const ang = now * 0.006;
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = spriteKey === 'npc_zahra' ? '#fde047' : '#7dd3fc';
+      ctx.fillRect(Math.round(handX + Math.cos(ang) * 6), Math.round(handY - 8 + Math.sin(ang) * 4), 2, 2);
+    } else if ((spriteKey === 'npc_merchant' || spriteKey === 'npc_exchange' || spriteKey === 'npc_banker') && isStrikePhase) {
+      const ph = (now / 580) % 1;
+      ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(Math.round(handX + dir * 3), Math.round(handY - ph * 8), 2, 2);
+    }
+    ctx.restore();
+  }
+
+  /** Animated pumping double-board leather bellows feeding air gusts & hot embers into a forge furnace. */
+  private drawForgeBellowsMotion(
+    ctx: CanvasRenderingContext2D,
+    anchorX: number,
+    anchorY: number,
+    ts: number,
+    now: number,
+    activeBoost: boolean,
+    dir: 1 | -1
+  ): void {
+    const period = activeBoost ? 340 : 680;
+    const pump = (Math.sin(now / period) + 1) * 0.5; // 0 = compressed, 1 = expanded
+    const w = Math.max(14, Math.round(ts * 0.58));
+    const maxH = Math.max(10, Math.round(ts * 0.36));
+    const minH = Math.max(5, Math.round(ts * 0.16));
+    const curH = Math.round(minH + pump * (maxH - minH));
+    const bx = Math.round(anchorX - w * 0.5);
+    const baseY = Math.round(anchorY);
+    const topY = baseY - curH;
+
+    ctx.save();
+    // Ground contact shadow beneath bellows timber frame
+    ctx.fillStyle = 'rgba(20, 14, 10, 0.34)';
+    ctx.fillRect(bx + 1, baseY + 1, w - 2, 3);
+    // Iron nozzle pointing toward furnace mouth
+    const nozzleX = dir > 0 ? bx + w - 2 : bx - 5;
+    ctx.fillStyle = '#140f0c';
+    ctx.fillRect(nozzleX, baseY - 6, 7, 5);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(nozzleX + 1, baseY - 5, 5, 3);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(nozzleX + 1, baseY - 5, 4, 1);
+
+    // Lower stationary oak board
+    ctx.fillStyle = '#140f0c';
+    ctx.fillRect(bx - 1, baseY - 4, w + 2, 5);
+    ctx.fillStyle = '#784421';
+    ctx.fillRect(bx, baseY - 3, w, 3);
+
+    // Pleated tanned-leather accordion belly expanding & compressing!
+    const pleatH = Math.max(2, curH - 5);
+    ctx.fillStyle = '#140f0c';
+    ctx.fillRect(bx + 1, topY + 2, w - 3, pleatH + 1);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(bx + 2, topY + 3, w - 5, Math.max(1, pleatH - 1));
+    ctx.fillStyle = '#b45309';
+    if (pleatH >= 5) {
+      ctx.fillRect(bx + 3, topY + 3 + Math.floor(pleatH * 0.35), w - 7, 1);
+      ctx.fillRect(bx + 3, topY + 3 + Math.floor(pleatH * 0.68), w - 7, 1);
+    }
+
+    // Upper hinged oak pump paddle + brass handle lifting & squeezing!
+    ctx.fillStyle = '#140f0c';
+    ctx.fillRect(bx - 2, topY - 1, w + 3, 5);
+    ctx.fillStyle = '#9a5b2c';
+    ctx.fillRect(bx - 1, topY, w + 1, 3);
+    ctx.fillStyle = '#d99b52';
+    ctx.fillRect(bx, topY, w - 2, 1);
+    // Brass rivets on paddle
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(bx + 2, topY + 1, 1, 1);
+    ctx.fillRect(bx + w - 4, topY + 1, 1, 1);
+
+    // Hot ember air-gust puffing out of the nozzle during the down-stroke!
+    if (pump < 0.45) {
+      const gustAlpha = (0.45 - pump) / 0.45;
+      const puffX = dir > 0 ? nozzleX + 7 : nozzleX - 5;
+      ctx.globalAlpha = gustAlpha * (activeBoost ? 0.92 : 0.68);
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(puffX + (dir > 0 ? 1 : -1), baseY - 6, 3, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(puffX + (dir > 0 ? 4 : -4), baseY - 8 - Math.round(gustAlpha * 3), 2, 2);
+    }
+    ctx.restore();
+  }
+
+  /** Animated rotating sandstone wheel spokes & bright sparks over any Grindstone prop/station. */
+  private drawGrindstoneMotion(
+    ctx: CanvasRenderingContext2D,
+    wheelCx: number,
+    wheelCy: number,
+    ts: number,
+    now: number,
+    seed: number,
+    activeBoost: boolean
+  ): void {
+    const r = Math.max(4, Math.round(ts * 0.17));
+    const speed = activeBoost ? 0.018 : 0.0085;
+    const angle = now * speed + seed;
+    ctx.save();
+    // Crisp rotating spoke dots & rim highlight showing continuous wheel spin
+    for (let i = 0; i < 4; i++) {
+      const a = angle + i * (Math.PI * 0.5);
+      const sx = Math.round(wheelCx + Math.cos(a) * r * 0.72);
+      const sy = Math.round(wheelCy + Math.sin(a) * r * 0.72);
+      ctx.fillStyle = i % 2 === 0 ? '#e7e5e4' : '#78716c';
+      ctx.fillRect(sx - 1, sy - 1, 2, 2);
+    }
+    // Iron axle bolt glint
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(Math.round(wheelCx) - 1, Math.round(wheelCy) - 1, 2, 2);
+    // Periodic bright white-gold honing sparks flicking off the spinning rim!
+    const sparkCount = activeBoost ? 4 : 2;
+    for (let s = 0; s < sparkCount; s++) {
+      const ph = ((now / (activeBoost ? 340 : 620) + seed * 0.3 + s * (1 / sparkCount)) % 1);
+      const sparkX = Math.round(wheelCx - r * 0.4 - ph * ts * (activeBoost ? 0.34 : 0.2));
+      const sparkY = Math.round(wheelCy - r * 0.55 - Math.sin(ph * Math.PI) * ts * 0.18 + ph * ts * 0.14);
+      ctx.globalAlpha = (1 - ph) * (activeBoost ? 0.95 : 0.65);
+      ctx.fillStyle = s % 2 === 0 ? '#fef08a' : '#fb923c';
+      ctx.fillRect(sparkX, sparkY, 2, 2);
+    }
+    ctx.restore();
+  }
+
+  /** Animated cool white-blue steam wisps & surface ripples rising off a blacksmith Quench Trough. */
+  private drawQuenchSteamMotion(
+    ctx: CanvasRenderingContext2D,
+    centerX: number,
+    surfaceY: number,
+    ts: number,
+    now: number,
+    seed: number
+  ): void {
+    ctx.save();
+    // Shimmering water glint across the trough surface
+    const shimmerX = Math.round(centerX - ts * 0.14 + Math.sin(now / 380 + seed) * 3);
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(shimmerX, Math.round(surfaceY + ts * 0.1), Math.max(3, Math.round(ts * 0.14)), 2);
+
+    // Three gentle rising translucent steam curls
+    for (let i = 0; i < 3; i++) {
+      const ph = ((now / 1550 + seed * 0.4 + i * 0.33) % 1);
+      const wx = Math.round(centerX + Math.sin(ph * Math.PI * 2 + seed + i) * 4 + (i - 1) * 3);
+      const wy = Math.round(surfaceY - ph * ts * 0.48);
+      const sz = ph < 0.5 ? 2 : 3;
+      ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.48;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(wx, wy, sz, sz);
+    }
+    ctx.restore();
   }
 
   private drawNightLightPools(
@@ -15224,6 +15775,42 @@ export class WorldRenderer {
     ctx.restore();
   }
 
+  private resolveNonOverlappingLabelY(
+    x: number,
+    y: number,
+    width: number,
+    height: number
+  ): number {
+    const padX = 5;
+    const padY = 2;
+    const halfW = width * 0.5 + padX;
+    const step = height + 3;
+    let curY = y;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const rx1 = x - halfW;
+      const rx2 = x + halfW;
+      const ry1 = curY - height - padY;
+      const ry2 = curY + padY;
+      let collided = false;
+      for (let i = 0; i < this.frameLabelRects.length; i++) {
+        const b = this.frameLabelRects[i];
+        if (rx1 < b.x2 && rx2 > b.x1 && ry1 < b.y2 && ry2 > b.y1) {
+          collided = true;
+          break;
+        }
+      }
+      if (!collided) break;
+      curY -= step;
+    }
+    this.frameLabelRects.push({
+      x1: x - halfW,
+      y1: curY - height - padY,
+      x2: x + halfW,
+      y2: curY + padY
+    });
+    return curY;
+  }
+
   private drawWorldLabel(
     ctx: CanvasRenderingContext2D,
     text: string,
@@ -15231,19 +15818,11 @@ export class WorldRenderer {
     y: number,
     color: string,
     icon?: HTMLCanvasElement | HTMLCanvasElement[] | null
-  ): void {
+  ): number {
     const size = this.tileSize >= 54 ? 12 : 11;
     ctx.font = `700 ${size}px Inter, -apple-system, sans-serif`;
     ctx.textBaseline = 'bottom';
     const iconList = Array.isArray(icon) ? icon : icon ? [icon] : [];
-    if (iconList.length === 0) {
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
-      ctx.fillText(text, x + 1, y + 1);
-      ctx.fillStyle = color;
-      ctx.fillText(text, x, y);
-      return;
-    }
     const iconSize = this.tileSize >= 54 ? 14 : 13;
     const gap = 3;
     const iconsTotalW = iconList.length * (iconSize + gap);
@@ -15255,8 +15834,18 @@ export class WorldRenderer {
       this.labelWidthCache.set(cacheKey, textW);
     }
     const totalW = iconsTotalW + textW;
+    const resolvedY = this.resolveNonOverlappingLabelY(x, y, totalW, size + 2);
+
+    if (iconList.length === 0) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+      ctx.fillText(text, x + 1, resolvedY + 1);
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, resolvedY);
+      return resolvedY;
+    }
     const startX = Math.round(x - totalW / 2);
-    const iconY = Math.round(y - iconSize + 1);
+    const iconY = Math.round(resolvedY - iconSize + 1);
     const prevSmooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     for (let i = 0; i < iconList.length; i++) {
@@ -15266,9 +15855,98 @@ export class WorldRenderer {
     ctx.textAlign = 'left';
     const textX = startX + iconsTotalW;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
-    ctx.fillText(text, textX + 1, y + 1);
+    ctx.fillText(text, textX + 1, resolvedY + 1);
     ctx.fillStyle = color;
-    ctx.fillText(text, textX, y);
+    ctx.fillText(text, textX, resolvedY);
+    return resolvedY;
+  }
+
+  /** Renders a sleek, concise, semi-transparent glass tooltip when approaching any building or roadside sign. */
+  private drawProximitySignTooltip(
+    ctx: CanvasRenderingContext2D,
+    anchorX: number,
+    anchorY: number,
+    portal: PortalState,
+    proximityAlpha: number,
+    isBuilding: boolean,
+    isLocked = false
+  ): void {
+    if (proximityAlpha <= 0.04) return;
+    const rawLabel = portal.label.replace(/\s*\(Town\)\s*/i, '').trim();
+    const meta = ZONE_METADATA[portal.targetZoneId];
+    const BUILDING_HINTS: Record<string, string> = {
+      valenhold_bank: 'Vault & Item Storage',
+      valenhold_forge: 'Smelt, Forge & Enhance',
+      valenhold_shop: 'Potions, Tools & Gear',
+      valenhold_hall: 'Quests, PQs & Tavern',
+      valenhold_sanctuary: 'Healing & Herblore',
+      valenhold_salon: 'Hair, Outfit & Style',
+      valenhold_pet_sanctuary: 'Pets & Mounts',
+      valenhold_library: 'Bestiary & Drop Rates',
+      valenhold_wizard_tower: 'Arcane Trials & Magic',
+      valenhold_knight_fortress: 'Vanguard Trials & Plate',
+      valenhold_archery_tower: 'Ranger Trials & Bows',
+      mirrorlake_boathouse: 'Nets, Rods & Tackle'
+    };
+    // Parse compact title + short 2–4 word subtitle so signs stay concise and never block player sightlines
+    const parenMatch = rawLabel.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    const title = (parenMatch ? parenMatch[1] : rawLabel).trim();
+    const subtitle = isLocked
+      ? 'Quest Locked'
+      : isBuilding
+        ? (BUILDING_HINTS[portal.targetZoneId] ?? 'Step Inside')
+        : parenMatch
+          ? parenMatch[2].trim()
+          : meta?.isSafeZone
+            ? 'Safe Zone'
+            : (meta?.subtitle?.split('•')[0]?.trim() || 'Wilderness');
+
+    ctx.save();
+    ctx.font = '700 10.5px Inter, -apple-system, sans-serif';
+    const titleW = ctx.measureText(title).width;
+    ctx.font = '600 9px Inter, -apple-system, sans-serif';
+    const subW = subtitle ? ctx.measureText(subtitle).width : 0;
+    const pillW = Math.ceil(Math.max(titleW, subW) + 16);
+    const pillH = subtitle ? 28 : 18;
+    const resolvedBottomY = this.resolveNonOverlappingLabelY(anchorX, anchorY, pillW, pillH);
+    const pillX = Math.round(anchorX - pillW * 0.5);
+    const pillY = Math.round(resolvedBottomY - pillH);
+
+    // Semi-transparent glass panel (max 0.78 alpha) so player & surroundings remain clearly visible underneath!
+    ctx.globalAlpha = proximityAlpha * 0.78;
+    ctx.fillStyle = isLocked ? 'rgba(34, 15, 19, 0.84)' : 'rgba(13, 19, 30, 0.80)';
+    ctx.strokeStyle = isLocked
+      ? 'rgba(248, 113, 113, 0.65)'
+      : isBuilding
+        ? 'rgba(250, 204, 21, 0.58)'
+        : 'rgba(148, 163, 184, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle pointer caret aimed at the wooden signpost
+    ctx.fillStyle = isLocked ? 'rgba(34, 15, 19, 0.84)' : 'rgba(13, 19, 30, 0.80)';
+    ctx.beginPath();
+    ctx.moveTo(anchorX - 4, pillY + pillH);
+    ctx.lineTo(anchorX + 4, pillY + pillH);
+    ctx.lineTo(anchorX, pillY + pillH + 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.globalAlpha = proximityAlpha * 0.92;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = '700 10.5px Inter, -apple-system, sans-serif';
+    ctx.fillStyle = isLocked ? '#fca5a5' : isBuilding ? '#fef08a' : '#f1f5f9';
+    ctx.fillText(title, anchorX, pillY + 4);
+    if (subtitle) {
+      ctx.font = '600 9px Inter, -apple-system, sans-serif';
+      ctx.fillStyle = isLocked ? '#fda4af' : '#cbd5e1';
+      ctx.fillText(subtitle, anchorX, pillY + 16);
+    }
+    ctx.restore();
   }
 
   private wrapChatText(
@@ -15558,7 +16236,7 @@ export class WorldRenderer {
       if (id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade') {
         return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'petal' };
       }
-      if (id === 'ironpeak' || id === 'ironpeak_depths') {
+      if (id === 'ironpeak' || id === 'ironpeak_depths' || id === 'valenhold_forge') {
         return { colors: ['#fb923c', '#fde047', '#f87171'], vx: 12, vy: -24, count: 24, glow: true, shape: 'ember' };
       }
       if (id === 'obsidian_caldera' || id === 'caldera_core') {

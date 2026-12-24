@@ -1633,11 +1633,11 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(lakeSnap.resourceNodes.some((n) => n.id === 'fish_mirror_shallow_1')).toBe(true);
     expect(lakeSnap.resourceNodes.some((n) => n.id === 'campfire_mirrorlake')).toBe(true);
 
-    // 3. Fishing mini-game: equip Wooden Fishing Pole into weapon slot, stand on East Pier (29, 13), and cast!
+    // 3. Fishing mini-game: equip Wooden Fishing Pole into weapon slot, stand on East Pier (20, 10), and cast!
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'test_pole' }, 1080);
     expect(hero.equipment.weapon?.templateId).toBe('wooden_fishing_pole');
-    hero.x = 29;
-    hero.y = 13;
+    hero.x = 20;
+    hero.y = 10;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1100);
     expect(hero.activeSkill).toBe('fishing');
@@ -1668,14 +1668,14 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Buying an upgraded tool from Old Barnaby (skilling_vendor) works cleanly
     hero.gold = 300;
-    hero.x = 35;
-    hero.y = 12;
+    hero.x = 24;
+    hero.y = 10;
     world.handleMessage(hero.id, { type: 'buy_item', templateId: 'riverwood_rod' }, 3600);
     expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
 
-    // 4. Travel to Whisperwood Grove via Valenhold Haven (0 monsters, 10 trees, campfire)
-    hero.x = 42;
-    hero.y = 13;
+    // 4. Travel to Whisperwood Grove via Valenhold Haven (0 monsters, 10+ trees, campfire)
+    hero.x = 30;
+    hero.y = 10;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 3650);
     expect(hero.zoneId).toBe('valenhold');
     hero.x = 34;
@@ -1687,11 +1687,11 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(woodSnap.monsters.length).toBe(0);
     expect(woodSnap.resourceNodes.filter((n) => n.kind === 'tree').length).toBeGreaterThanOrEqual(10);
 
-    // 5. Woodcutting: equip Iron Hatchet into weapon slot, chop tree_oak_1 (7, 12) from adjacent tile (7, 13)!
+    // 5. Woodcutting: equip Iron Hatchet into weapon slot, chop tree_oak_1 (6, 14) from adjacent tile (6, 15)!
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'test_axe' }, 3950);
     expect(hero.equipment.weapon?.templateId).toBe('iron_hatchet');
-    hero.x = 7;
-    hero.y = 13;
+    hero.x = 6;
+    hero.y = 15;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 4000);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -1721,9 +1721,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(regrownOak.depletedUntil).toBe(0);
     expect(regrownOak.hp).toBe(regrownOak.maxHp);
 
-    // 6. Campfire Cooking: interact with Woodcutter Campfire (21, 14) and cook Grilled Silver Perch
-    hero.x = 21;
-    hero.y = 15;
+    // 6. Campfire Cooking: interact with Woodcutter Hearth (24, 15) and cook Grilled Silver Perch
+    hero.x = 24;
+    hero.y = 16;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'campfire_whisperwood' }, 22_100);
     expect(msgs.some((m) => m.type === 'cooking_open')).toBe(true);
@@ -1882,16 +1882,16 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.zoneId).toBe('mirrorlake');
 
     // Sealed Starlight Cove portal blocks entry prior to Quest 3
-    hero.x = 12;
-    hero.y = 19;
+    hero.x = 8;
+    hero.y = 15;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_starlight' }, 1150);
     expect(hero.zoneId).toBe('mirrorlake');
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Lantern of Starlight Cove'))).toBe(true);
 
     // Talk to Old Barnaby -> receives npc_dialogue with accept_quest for Line & Lure
-    hero.x = 35;
-    hero.y = 12;
+    hero.x = 24;
+    hero.y = 10;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_angler' }, 1200);
     const barnabyDlg = msgs.find((m) => m.type === 'npc_dialogue');
@@ -1909,9 +1909,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('in_progress');
     expect(hero.quests?.quest_line_and_lure?.stage).toBe(0);
 
-    // Head to Whispering Meadows & defeat 2 Emerald Slimes -> auto-advances to stage 1 (talk to Bram)
-    hero.x = 42;
-    hero.y = 13;
+    // Head to Whispering Meadows & defeat 12 Emerald Slimes -> auto-advances to stage 1 (talk to Bram)
+    hero.x = 30;
+    hero.y = 10;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 1300);
     hero.x = 42;
     hero.y = 15;
@@ -1923,11 +1923,16 @@ describe('Lutik MMORPG Core Systems', () => {
         zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number }> }>;
       }
     ).zones.get('meadows')!;
-    const slimes = Array.from(meadowsZone.monsters.values()).filter((m) => m.templateId === 'emerald_slime').slice(0, 2);
-    expect(slimes.length).toBe(2);
-
     let now = 2000;
-    for (const slime of slimes) {
+    let safety = 0;
+    while ((hero.quests?.quest_line_and_lure?.stage ?? 0) === 0 && safety++ < 30) {
+      let slime = Array.from(meadowsZone.monsters.values()).find((m) => m.templateId === 'emerald_slime' && m.hp > 0);
+      if (!slime) {
+        now += 15_000;
+        world.tick(now);
+        slime = Array.from(meadowsZone.monsters.values()).find((m) => m.templateId === 'emerald_slime' && m.hp > 0);
+      }
+      if (!slime) break;
       slime.hp = 1;
       hero.x = slime.x + 1;
       hero.y = slime.y;
@@ -1960,8 +1965,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 15;
     now += 100;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, now);
-    hero.x = 35;
-    hero.y = 12;
+    hero.x = 24;
+    hero.y = 10;
     msgs.length = 0;
     now += 100;
     world.handleMessage(
@@ -1978,9 +1983,9 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'buy_item', templateId: 'riverwood_rod' }, now + 50);
     expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
 
-    // 3. QUEST 2: "The Woodsman's Edge" — Accept at Forester Rowan -> Orin -> 2 Briar Spiders -> Rowan!
-    hero.x = 42;
-    hero.y = 13;
+    // 3. QUEST 2: "The Woodsman's Edge" — Accept at Forester Rowan -> Orin -> Deliver 6 Spider Silk Spools -> Rowan!
+    hero.x = 30;
+    hero.y = 10;
     now += 100;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, now);
     expect(hero.zoneId).toBe('valenhold');
@@ -1989,8 +1994,8 @@ describe('Lutik MMORPG Core Systems', () => {
     now += 100;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
     expect(hero.zoneId).toBe('whisperwood');
-    hero.x = 24;
-    hero.y = 14;
+    hero.x = 28;
+    hero.y = 15;
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_woodsman', action: 'accept_quest', questId: 'quest_woodsmans_edge' },
@@ -2000,8 +2005,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getNpcQuestMarker(hero, 'npc_blacksmith')).toBe('turnin');
 
     // Talk to Orin inside Orin's Smithy (Forge) (stage 0 -> 1)
-    hero.x = 22;
-    hero.y = 26;
+    hero.x = 26;
+    hero.y = 30;
     now += 900;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
     hero.x = 14;
@@ -2024,44 +2029,14 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'use_portal', portalId: forgeExit.id }, now);
     expect(hero.zoneId).toBe('valenhold');
 
-    // Kill 2 Briar Spiders in Briarwood Thicket (stage 1 -> 2)
-    hero.x = 42;
-    hero.y = 15;
-    now += 900;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, now);
-    hero.x = 66;
-    hero.y = 22;
-    now += 200;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, now);
-    const briarwoodZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('briarwood_thicket')!;
-    const spiders = Array.from(briarwoodZone.monsters.values()).filter((m) => m.templateId === 'briar_spider').slice(0, 2);
-    expect(spiders.length).toBe(2);
-    for (const spider of spiders) {
-      spider.hp = 1;
-      hero.x = spider.x + 1;
-      hero.y = spider.y;
-      world.handleMessage(hero.id, { type: 'target', monsterId: spider.id, hold: true }, now);
-      now += 1100;
-      world.tick(now);
-      world.handleMessage(hero.id, { type: 'attack_release' }, now + 10);
-    }
-    expect(hero.quests?.quest_woodsmans_edge?.stage).toBe(2);
-
-    // Return to Forester Rowan -> completes The Woodsman's Edge + Iron Hatchet + woodcutting_axes unlock!
-    hero.x = 1;
-    hero.y = 20;
-    now += 200;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, now);
-    hero.x = 1;
-    hero.y = 22;
-    now += 200;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, now);
+    // Gather 6 Spider Silk Spools from Briarwood Spiders and return to Forester Rowan!
+    hero.inventory.push(createItemInstance('spider_silk_spool', { id: 'quest_silk', quantity: 6 }));
     hero.x = 34;
     hero.y = 1;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
-    hero.x = 24;
-    hero.y = 14;
+    hero.x = 28;
+    hero.y = 15;
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_woodsman', action: 'advance_quest', questId: 'quest_woodsmans_edge' },
@@ -2073,8 +2048,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 4. QUEST 3: "Lantern of Starlight Cove" — Sister Elara now shows '!' available because both prereqs are met!
     expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('available');
-    hero.x = 22;
-    hero.y = 26;
+    hero.x = 26;
+    hero.y = 30;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
     hero.x = 31;
@@ -2086,7 +2061,7 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('in_progress');
 
-    // Stage 0: Equip Wooden Fishing Pole and catch Raw Silver Perch at Valenhold Village Pond (5, 13)
+    // Stage 0: Equip Wooden Fishing Pole and catch Raw Silver Perch at Valenhold Harbor Pond (8, 25)
     const poleItem = hero.inventory.find((i) => i.templateId === 'wooden_fishing_pole')!;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: poleItem.id }, now + 100);
     hero.x = 10;
@@ -2108,8 +2083,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 1;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
-    hero.x = 7;
-    hero.y = 13;
+    hero.x = 6;
+    hero.y = 15;
     now += 100;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, now);
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_oak_1' }, now + 100);
@@ -2118,9 +2093,9 @@ describe('Lutik MMORPG Core Systems', () => {
     }
     expect(hero.quests?.quest_starlight_cove?.stage).toBe(2);
 
-    // Stage 2: Cook Grilled Silver Perch at Woodcutter Campfire (Skilled Cooking Lv.10 -> clean cook at rng=0.25)
-    hero.x = 21;
-    hero.y = 15;
+    // Stage 2: Cook Grilled Silver Perch at Woodcutter Hearth (Skilled Cooking Lv.10 -> clean cook at rng=0.25)
+    hero.x = 24;
+    hero.y = 16;
     hero.skills.cooking.level = 10;
     now += 8600;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, now);
@@ -2128,8 +2103,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('turnin');
 
     // Stage 3: Deliver Grilled Silver Perch to Sister Elara -> unlocks Starlight Cove & awards 4/4 Quest Points!
-    hero.x = 22;
-    hero.y = 26;
+    hero.x = 26;
+    hero.y = 30;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
     hero.x = 31;
@@ -2153,8 +2128,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 15;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, now);
-    hero.x = 12;
-    hero.y = 19;
+    hero.x = 8;
+    hero.y = 15;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_starlight' }, now);
     expect(hero.zoneId).toBe('starlight_cove');
@@ -2734,21 +2709,14 @@ describe('Lutik MMORPG Core Systems', () => {
       1300
     );
 
-    // Stage 2: Slay 2 Timber Wolves in Briarwood Thicket
+    // Stage 2: Gather 5 Timberwolf Pelts in Briarwood Thicket and deliver to Master Miner Torin!
     hero.zoneId = 'briarwood_thicket';
     const briarwoodZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('briarwood_thicket')!;
     const wolves = Array.from(briarwoodZone.monsters.values()).filter((m) => m.templateId === 'timber_wolf');
     expect(wolves.length).toBeGreaterThanOrEqual(2);
-    for (let i = 0; i < 2; i++) {
-      const w = wolves[i];
-      w.hp = 1;
-      hero.x = w.x - 1;
-      hero.y = w.y;
-      world.handleMessage(hero.id, { type: 'target', monsterId: w.id, hold: false }, 2000 + i * 1500);
-      world.tick(2050 + i * 1500);
-    }
+    hero.inventory.push(createItemInstance('timberwolf_pelt', { id: 'quest_pelts', quantity: 5 }));
 
-    // Stage 3: Return to Master Miner Torin in Ironpeak -> receive Bronze Pickaxe + 'mining_picks' unlock!
+    // Return to Master Miner Torin in Ironpeak -> deliver 5 Timberwolf Pelts & receive Bronze Pickaxe + 'mining_picks' unlock!
     hero.zoneId = 'ironpeak';
     hero.x = torin.x;
     hero.y = torin.y + 1;
@@ -4069,8 +4037,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.fastTravelReadyAt).toBe(0);
     expect(hero.mp).toBeGreaterThan(10);
 
-    // Craft & activate Aegis Ward Rune at Lv.5 -> grants instant protective Shield HP & DEF buff
-    hero.skills.runecrafting.level = 5;
+    // Craft & activate Aegis Ward Rune at Lv.28 -> grants instant protective Shield HP & DEF buff
+    hero.skills.runecrafting.level = 28;
     hero.inventory.push(createItemInstance('rune_essence', { id: 'ess_extra', quantity: 4 }));
     hero.inventory.push(createItemInstance('emberroot', { id: 'emb_extra', quantity: 1 }));
     world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_aegis_ward_rune', count: 1 }, 2200);
@@ -5449,16 +5417,16 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 1. Having NO skilling tool in weapon, Tool Belt, or Bag blocks fishing, woodcutting, and mining!
     hero.zoneId = 'mirrorlake';
-    hero.x = 29;
-    hero.y = 13;
+    hero.x = 20;
+    hero.y = 10;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 800);
     expect(hero.activeSkill).toBeNull();
     expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('rod'))).toBe(true);
 
     hero.zoneId = 'whisperwood';
-    hero.x = 7;
-    hero.y = 13;
+    hero.x = 6;
+    hero.y = 15;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 850);
     expect(hero.activeSkill).toBeNull();
@@ -5490,8 +5458,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 2b. Carrying tools in Bag (sword still equipped) auto-uses the right tool without swapping out the sword!
     hero.zoneId = 'mirrorlake';
-    hero.x = 29;
-    hero.y = 13;
+    hero.x = 20;
+    hero.y = 10;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1000);
     expect(hero.activeSkill).toBe('fishing');
@@ -5499,8 +5467,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'fishing_cancel' }, 1050);
 
     hero.zoneId = 'whisperwood';
-    hero.x = 7;
-    hero.y = 13;
+    hero.x = 6;
+    hero.y = 15;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 1100);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -5516,16 +5484,16 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.equipment.weapon?.id).toBe(starterSwordId);
     hero.activeSkill = null;
 
-    // 3. Equipping Tier 2 Riverwood Rod (Req Fishing Lv.3) at Fishing Lv.1 is blocked
+    // 3. Equipping Tier 2 Riverwood Rod (Req Fishing Lv.15) at Fishing Lv.1 is blocked
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'tier2_rod' }, 1300);
     expect(hero.equipment.weapon?.id).toBe(starterSwordId);
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Fishing Lv.3'))).toBe(true);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Fishing Lv.15'))).toBe(true);
 
     // 4. Equipping Wooden Fishing Pole swaps starter sword to bag -> Fishing works! Swapping back cancels active skilling!
     hero.zoneId = 'mirrorlake';
-    hero.x = 29;
-    hero.y = 13;
+    hero.x = 20;
+    hero.y = 10;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'legacy_pole' }, 1400);
     expect(hero.equipment.weapon?.id).toBe('legacy_pole');
     expect(getEquippedSkillingTool(hero)?.toolKind).toBe('fishing_pole');
@@ -6071,15 +6039,15 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(rods.map((r) => r.iconTemplateId)).toEqual([
       'small_cast_net',
       'wooden_fishing_pole',
-      'riverwood_rod',
       'willow_fly_rod',
+      'riverwood_rod',
       'barbed_fishing_spear',
       'iron_harpoon',
       'starlight_rod',
       'starlight_fishing_rod',
       'obsidian_rod'
     ]);
-    expect(rods.map((r) => r.level)).toEqual([1, 1, 3, 3, 4, 5, 6, 8, 10]);
+    expect(rods.map((r) => r.level)).toEqual([1, 1, 10, 15, 28, 45, 55, 70, 120]);
 
     const areas = fishing.entries.filter((e) => e.category === 'areas');
     expect(areas.length).toBeGreaterThanOrEqual(5);
@@ -10007,16 +9975,16 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('OsrsAngler', 'knight', (m) => msgs.push(m));
-    hero.skills.fishing.level = 6;
+    hero.skills.fishing.level = 15;
     hero.skills.cooking.level = 5;
     hero.x = 1;
     hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 900);
     expect(hero.zoneId).toBe('mirrorlake');
 
-    // Stand beside fish_mirror_shallow_2 (Net Shoal, requiredToolStyle: 'net') on East Main Pier at (29, 14)
-    hero.x = 29;
-    hero.y = 14;
+    // Stand beside fish_mirror_shallow_2 (Net Shoal, requiredToolStyle: 'net') on East Main Pier at (20, 11)
+    hero.x = 20;
+    hero.y = 11;
     hero.equipment.weapon = createItemInstance('riverwood_rod', { id: 'rod_equipped', quantity: 1 });
     hero.inventory = [];
 
@@ -10092,15 +10060,15 @@ describe('Lutik MMORPG Core Systems', () => {
       createItemInstance('oak_log', { id: 'cook_oak2', quantity: 1 }),
       createItemInstance('oak_log', { id: 'cook_oak3', quantity: 1 })
     ];
-    hero.x = 37;
-    hero.y = 19; // Next to Mirrorlake brick kitchen (37, 18)
+    hero.x = 27;
+    hero.y = 15; // Next to Mirrorlake Lakeside Hearth (27, 14)
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 2 }, 7000);
     expect(hero.inventory.filter((i) => i.templateId === 'raw_perch').length).toBe(1);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch' && i.quantity === 2)).toBe(true);
 
     // 6. Bank Vault stacks OSRS non-stackable raw fish into 1 bank slot & unpacks back to individual bag slots on withdraw!
-    hero.x = 42;
-    hero.y = 13;
+    hero.x = 30;
+    hero.y = 10;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 7200);
     expect(hero.zoneId).toBe('valenhold');
     hero.x = 9;
@@ -10177,8 +10145,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Verify 4x Fishing Skill XP scales cleanly on test server (1 Raw Silver Perch = 25 * 4 = 100 Fishing XP -> Lv.2 in 1 catch!)
     rookie.zoneId = 'mirrorlake';
-    rookie.x = 29;
-    rookie.y = 13;
+    rookie.x = 20;
+    rookie.y = 10;
     rookie.equipment.weapon = createItemInstance('wooden_fishing_pole', { id: 'fast_pole', quantity: 1 });
     msgs.length = 0;
     testWorld.handleMessage(rookie.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 3000);

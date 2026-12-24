@@ -389,7 +389,9 @@ function npcBox(
   }
 }
 
-function drawNpcLegs(
+export type NpcPose = 'idle0' | 'idle1' | 'blink' | 'work0' | 'work1' | 'walkL' | 'walkR';
+
+function renderNpcLegs(
   ctx: CanvasRenderingContext2D,
   cx: number,
   hipY: number,
@@ -402,7 +404,8 @@ function drawNpcLegs(
     bootM?: string;
     bootH?: string;
     bootD?: string;
-  }
+  },
+  stride: -1 | 0 | 1 = 0
 ): void {
   const O = '#1c140f';
   const bM = opts.bootM ?? '#4f3522';
@@ -410,38 +413,45 @@ function drawNpcLegs(
   const bD = opts.bootD ?? '#2c1c11';
 
   if (opts.kind === 'trousers') {
-    // Articulated hero-matched left & right legs (5px wide) + grounded boots locked flush on row 43
-    npcBox(ctx, cx - 6, hipY, 5, 8, opts.dark, opts.main, O, O);
-    npcBox(ctx, cx + 1, hipY, 5, 8, opts.main, opts.hi, opts.dark, O);
-    npcBox(ctx, cx - 7, 40, 6, 4, bM, bH, bD, O);
-    px(ctx, cx - 2, 41, bM, 1, 2);
-    px(ctx, cx - 6, 43, bD, 5, 1);
-    npcBox(ctx, cx + 1, 40, 6, 4, bM, bH, bD, O);
-    px(ctx, cx + 6, 41, bM, 2, 3);
-    px(ctx, cx + 6, 41, bH, 1, 1);
-    px(ctx, cx + 2, 43, bD, 6, 1);
+    const lDx = stride === -1 ? -2 : stride === 1 ? 1 : 0;
+    const lDy = stride === -1 ? -1 : 0;
+    const rDx = stride === 1 ? 2 : stride === -1 ? -1 : 0;
+    const rDy = stride === 1 ? -1 : 0;
+    // Articulated hero-matched left & right legs + grounded boots (animated during strolls!)
+    npcBox(ctx, cx - 6 + Math.round(lDx * 0.5), hipY, 5, 8, opts.dark, opts.main, O, O);
+    npcBox(ctx, cx + 1 + Math.round(rDx * 0.5), hipY, 5, 8, opts.main, opts.hi, opts.dark, O);
+    npcBox(ctx, cx - 7 + lDx, 40 + lDy, 6, 4, bM, bH, bD, O);
+    px(ctx, cx - 2 + lDx, 41 + lDy, bM, 1, 2);
+    px(ctx, cx - 6 + lDx, 43 + lDy, bD, 5, 1);
+    npcBox(ctx, cx + 1 + rDx, 40 + rDy, 6, 4, bM, bH, bD, O);
+    px(ctx, cx + 6 + rDx, 41 + rDy, bM, 2, 3);
+    px(ctx, cx + 6 + rDx, 41 + rDy, bH, 1, 1);
+    px(ctx, cx + 2 + rDx, 43 + rDy, bD, 6, 1);
   } else {
-    // Sculpted layered gown / robe skirt with vertical drapery folds & neat grounded slippers on row 43
+    const hemShift = stride;
+    // Sculpted layered gown / robe skirt with vertical drapery folds & gentle walking hem sway
     px(ctx, cx - 7, hipY - 1, O, 14, 10);
-    px(ctx, cx - 8, hipY + 3, O, 16, 7);
+    px(ctx, cx - 8 + hemShift, hipY + 3, O, 16, 7);
     px(ctx, cx - 6, hipY, opts.main, 12, 8);
-    px(ctx, cx - 7, hipY + 3, opts.main, 14, 6);
+    px(ctx, cx - 7 + hemShift, hipY + 3, opts.main, 14, 6);
     // Sunlit left drapery fold & shadowed right fold
     px(ctx, cx - 5, hipY, opts.hi, 3, 8);
-    px(ctx, cx - 6, hipY + 4, opts.hi, 2, 4);
+    px(ctx, cx - 6 + hemShift, hipY + 4, opts.hi, 2, 4);
     px(ctx, cx + 3, hipY, opts.dark, 3, 8);
-    px(ctx, cx + 4, hipY + 3, opts.dark, 3, 6);
+    px(ctx, cx + 4 + hemShift, hipY + 3, opts.dark, 3, 6);
     px(ctx, cx - 1, hipY + 1, opts.dark, 1, 7);
     if (opts.trim) {
-      px(ctx, cx - 7, hipY + 8, opts.trim, 14, 1);
+      px(ctx, cx - 7 + hemShift, hipY + 8, opts.trim, 14, 1);
     }
-    // Neat grounded slippers/boots locked flush onto row 43
-    npcBox(ctx, cx - 6, 40, 5, 4, bM, bH, bD, O);
-    npcBox(ctx, cx + 1, 40, 5, 4, bM, bH, bD, O);
+    // Neat grounded slippers/boots locked flush onto row 43 (alternating during strolls)
+    const lDy = stride === -1 ? -1 : 0;
+    const rDy = stride === 1 ? -1 : 0;
+    npcBox(ctx, cx - 6 + (stride === -1 ? -1 : 0), 40 + lDy, 5, 4, bM, bH, bD, O);
+    npcBox(ctx, cx + 1 + (stride === 1 ? 1 : 0), 40 + rDy, 5, 4, bM, bH, bD, O);
   }
 }
 
-function drawNpcArms(
+function renderNpcArms(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -457,38 +467,49 @@ function drawNpcArms(
     leftPose?: 'down' | 'hip';
     pauldronM?: string;
     pauldronH?: string;
-  }
+  },
+  pose: NpcPose = 'idle0'
 ): void {
   const O = '#1c140f';
   const handM = opts.skinM ?? '#f0c49e';
   const handH = opts.skinH ?? '#fce2c4';
   const handD = opts.skinD ?? '#c79670';
   const shY = cy + 1;
+  const effLeftPose = pose === 'walkL' ? 'hip' : pose === 'work0' ? 'hip' : (opts.leftPose ?? 'down');
+  const effRightPose =
+    pose === 'work0'
+      ? 'raised'
+      : pose === 'work1'
+        ? 'hold'
+        : (opts.rightPose ?? 'down');
 
   // Left arm (far/back side, subtly shaded)
-  if (opts.leftPose === 'hip') {
+  if (effLeftPose === 'hip') {
     npcBox(ctx, cx - 9, shY, 4, 6, opts.sleeveD, opts.sleeveM, O, O);
     npcBox(ctx, cx - 8, shY + 5, 4, 4, handM, handH, handD, O);
   } else {
-    npcBox(ctx, cx - 9, shY, 4, 7, opts.sleeveD, opts.sleeveM, O, O);
-    if (opts.cuff) px(ctx, cx - 8, shY + 5, opts.cuff, 2, 1);
-    npcBox(ctx, cx - 9, shY + 6, 4, 4, handM, handH, handD, O);
+    const lSwing = pose === 'walkR' ? -1 : 0;
+    npcBox(ctx, cx - 9 + lSwing, shY, 4, 7, opts.sleeveD, opts.sleeveM, O, O);
+    if (opts.cuff) px(ctx, cx - 8 + lSwing, shY + 5, opts.cuff, 2, 1);
+    npcBox(ctx, cx - 9 + lSwing, shY + 6, 4, 4, handM, handH, handD, O);
   }
   if (opts.pauldronM) {
     npcBox(ctx, cx - 10, shY - 1, 5, 4, opts.pauldronM, opts.pauldronH ?? null, opts.sleeveD, O);
   }
 
   // Right arm (near/prop-holding side, sunlit!)
-  if (opts.rightPose === 'raised') {
+  if (effRightPose === 'raised') {
     npcBox(ctx, cx + 5, shY - 1, 5, 4, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
     npcBox(ctx, cx + 8, shY - 3, 4, 5, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
     if (opts.cuff) px(ctx, cx + 9, shY - 2, opts.cuff, 2, 1);
     npcBox(ctx, cx + 8, shY - 4, 4, 4, handM, handH, handD, O);
-  } else if (opts.rightPose === 'hold') {
+  } else if (effRightPose === 'hold') {
+    const thrustX = pose === 'work1' ? 1 : 0;
+    const thrustY = pose === 'work1' ? 1 : 0;
     npcBox(ctx, cx + 5, shY, 4, 6, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    npcBox(ctx, cx + 7, shY + 3, 5, 4, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    if (opts.cuff) px(ctx, cx + 9, shY + 4, opts.cuff, 1, 2);
-    npcBox(ctx, cx + 10, shY + 3, 4, 4, handM, handH, handD, O);
+    npcBox(ctx, cx + 7 + thrustX, shY + 3 + thrustY, 5, 4, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
+    if (opts.cuff) px(ctx, cx + 9 + thrustX, shY + 4 + thrustY, opts.cuff, 1, 2);
+    npcBox(ctx, cx + 10 + thrustX, shY + 3 + thrustY, 4, 4, handM, handH, handD, O);
   } else {
     npcBox(ctx, cx + 5, shY, 4, 7, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
     if (opts.cuff) px(ctx, cx + 6, shY + 5, opts.cuff, 2, 1);
@@ -499,7 +520,7 @@ function drawNpcArms(
   }
 }
 
-function drawNpcFace(
+function renderNpcFace(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -513,6 +534,7 @@ function drawNpcFace(
     beardHi?: string;
     glasses?: 'spectacles' | 'monocle';
     shadowFace?: boolean;
+    blink?: boolean;
   } = {}
 ): void {
   const O = '#1c140f';
@@ -530,22 +552,31 @@ function drawNpcFace(
   px(ctx, hx + 1, hy + 9, sD, 9, 1);
   px(ctx, hx + 9, hy + 2, sD, 1, 7);
 
-  // Crisp 1x2 hero-matched expressive eyes (facing slightly front-right)
+  // Crisp 1x2 hero-matched expressive eyes (or relaxed closed-eyelid blink frame!)
   const eyeCol = opts.eyeColor ?? '#1c140f';
-  px(ctx, hx + 3, hy + 5, eyeCol, 1, 2);
-  px(ctx, hx + 7, hy + 5, eyeCol, 1, 2);
-  if (!opts.shadowFace) {
-    px(ctx, hx + 3, hy + 5, '#ffffff', 1, 1);
-    px(ctx, hx + 7, hy + 5, '#ffffff', 1, 1);
-    px(ctx, hx + 3, hy + 6, eyeCol, 1, 1);
-    px(ctx, hx + 7, hy + 6, eyeCol, 1, 1);
+  if (opts.blink && !opts.shadowFace) {
+    px(ctx, hx + 2, hy + 6, O, 2, 1);
+    px(ctx, hx + 7, hy + 6, O, 2, 1);
     if (opts.blush) {
       px(ctx, hx + 2, hy + 7, '#e8998d', 1, 1);
       px(ctx, hx + 8, hy + 7, '#e8998d', 1, 1);
     }
   } else {
-    px(ctx, hx + 3, hy + 5, eyeCol, 2, 1);
-    px(ctx, hx + 7, hy + 5, eyeCol, 2, 1);
+    px(ctx, hx + 3, hy + 5, eyeCol, 1, 2);
+    px(ctx, hx + 7, hy + 5, eyeCol, 1, 2);
+    if (!opts.shadowFace) {
+      px(ctx, hx + 3, hy + 5, '#ffffff', 1, 1);
+      px(ctx, hx + 7, hy + 5, '#ffffff', 1, 1);
+      px(ctx, hx + 3, hy + 6, eyeCol, 1, 1);
+      px(ctx, hx + 7, hy + 6, eyeCol, 1, 1);
+      if (opts.blush) {
+        px(ctx, hx + 2, hy + 7, '#e8998d', 1, 1);
+        px(ctx, hx + 8, hy + 7, '#e8998d', 1, 1);
+      }
+    } else {
+      px(ctx, hx + 3, hy + 5, eyeCol, 2, 1);
+      px(ctx, hx + 7, hy + 5, eyeCol, 2, 1);
+    }
   }
 
   if (opts.glasses === 'spectacles') {
@@ -569,29 +600,54 @@ function drawNpcFace(
   }
 }
 
-function drawNpc48(
-  role:
-    | 'blacksmith'
-    | 'pq'
-    | 'healer'
-    | 'merchant'
-    | 'angler'
-    | 'banker'
-    | 'miner'
-    | 'slayer'
-    | 'zahra'
-    | 'eirik'
-    | 'exchange'
-    | 'instructor_knight'
-    | 'instructor_wizard'
-    | 'instructor_ranger'
-    | 'stylist'
-    | 'pet_keeper'
-    | 'librarian'
-): HTMLCanvasElement {
+type NpcSpriteRole =
+  | 'blacksmith'
+  | 'pq'
+  | 'healer'
+  | 'merchant'
+  | 'angler'
+  | 'woodsman'
+  | 'banker'
+  | 'miner'
+  | 'slayer'
+  | 'zahra'
+  | 'eirik'
+  | 'exchange'
+  | 'instructor_knight'
+  | 'instructor_wizard'
+  | 'instructor_ranger'
+  | 'stylist'
+  | 'pet_keeper'
+  | 'librarian';
+
+function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElement {
   const O = '#1c140f';
+  const stride: -1 | 0 | 1 = pose === 'walkL' ? -1 : pose === 'walkR' ? 1 : 0;
+  const bodyDy =
+    pose === 'idle1' || pose === 'work1' ? 1 : pose === 'work0' || pose === 'walkL' || pose === 'walkR' ? -1 : 0;
   const cx = 23;
-  const cy = 21;
+  const cy = 21 + bodyDy;
+  const tx = cx + (pose === 'work0' ? -2 : pose === 'work1' ? 2 : 0);
+  const ty = cy + (pose === 'work0' ? -5 : pose === 'work1' ? 2 : 0);
+
+  const drawNpcLegs = (
+    c: CanvasRenderingContext2D,
+    lx: number,
+    _hipY: number,
+    opts: Parameters<typeof renderNpcLegs>[3]
+  ) => renderNpcLegs(c, lx, 33, opts, stride);
+  const drawNpcArms = (
+    c: CanvasRenderingContext2D,
+    ax: number,
+    ay: number,
+    opts: Parameters<typeof renderNpcArms>[3]
+  ) => renderNpcArms(c, ax, ay, opts, pose);
+  const drawNpcFace = (
+    c: CanvasRenderingContext2D,
+    fx: number,
+    fy: number,
+    opts: Parameters<typeof renderNpcFace>[3] = {}
+  ) => renderNpcFace(c, fx, fy, { ...opts, blink: pose === 'blink' });
 
   return makeCanvas(48, 48, (ctx) => {
     if (role === 'stylist') {
@@ -764,10 +820,10 @@ function drawNpc48(
         pauldronM: '#a63429',
         pauldronH: '#cc493d'
       });
-      // Heavy forged steel blacksmith hammer held upright in right hand
-      px(ctx, cx + 11, cy - 6, O, 4, 17);
-      px(ctx, cx + 12, cy - 5, '#784e2a', 2, 15);
-      npcBox(ctx, cx + 8, cy - 10, 10, 6, '#7a848f', '#cbd5e1', '#475059', O);
+      // Heavy forged steel blacksmith hammer (hefts high on work0, strikes down on work1!)
+      px(ctx, tx + 11, ty - 6, O, 4, 17);
+      px(ctx, tx + 12, ty - 5, '#784e2a', 2, 15);
+      npcBox(ctx, tx + 8, ty - 10, 10, 6, '#7a848f', '#cbd5e1', '#475059', O);
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#753f20', beardHi: '#9e5932' });
       // Thick windswept auburn hair
@@ -844,10 +900,10 @@ function drawNpc48(
         rightPose: 'hold',
         leftPose: 'down'
       });
-      // Glowing emerald sanctuary chalice held in right hand
-      npcBox(ctx, cx + 10, cy + 2, 7, 7, '#2f8a4e', '#86efac', '#16592d', O);
-      px(ctx, cx + 12, cy, '#4ade80', 3, 2);
-      px(ctx, cx + 13, cy + 1, '#ffffff', 1, 1);
+      // Glowing emerald sanctuary chalice held in right hand (lifts in blessing on work0!)
+      npcBox(ctx, tx + 10, ty + 2, 7, 7, '#2f8a4e', '#86efac', '#16592d', O);
+      px(ctx, tx + 12, ty, '#4ade80', 3, 2);
+      px(ctx, tx + 13, ty + 1, '#ffffff', 1, 1);
 
       // Rounded ivory sanctuary veil & serene face
       px(ctx, cx - 7, cy - 12, O, 15, 13);
@@ -858,7 +914,7 @@ function drawNpc48(
       px(ctx, cx - 5, cy - 11, '#ffffff', 6, 1);
       px(ctx, cx - 5, cy - 1, '#3b9c5c', 11, 1);
     } else if (role === 'angler') {
-      // Old Barnaby / Forester Rowan: Forest-teal vest, wicker creel, straw sunhat with crimson band, white beard & bamboo rod!
+      // Old Barnaby the Angler: Forest-teal vest, wicker creel, straw sunhat with crimson band, white beard & bamboo rod!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: '#594836',
@@ -881,11 +937,11 @@ function drawNpc48(
         rightPose: 'hold',
         leftPose: 'down'
       });
-      // Bamboo fishing pole with line & red bobber
-      px(ctx, cx + 12, cy - 14, O, 3, 28);
-      px(ctx, cx + 13, cy - 13, '#b58443', 1, 26);
-      px(ctx, cx + 15, cy - 12, '#bae6fd', 1, 13);
-      npcBox(ctx, cx + 14, cy + 1, 4, 4, '#dc2626', '#fca5a5', '#7f1d1d', O);
+      // Bamboo fishing pole with line & red bobber (lifts & dips on work poses!)
+      px(ctx, tx + 12, ty - 14, O, 3, 28);
+      px(ctx, tx + 13, ty - 13, '#b58443', 1, 26);
+      px(ctx, tx + 15, ty - 12, '#bae6fd', 1, 13);
+      npcBox(ctx, tx + 14, ty + 1, 4, 4, '#dc2626', '#fca5a5', '#7f1d1d', O);
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#e2ded5', beardHi: '#ffffff' });
       // Wide-brimmed woven straw sunhat with crimson band
@@ -894,6 +950,55 @@ function drawNpc48(
       px(ctx, cx - 8, cy - 8, '#f5d57a', 12, 1);
       npcBox(ctx, cx - 6, cy - 14, 13, 6, '#e0b85e', '#fae18e', '#a88132', O);
       px(ctx, cx - 5, cy - 10, '#c43b31', 11, 1);
+    } else if (role === 'woodsman') {
+      // Forester Rowan: Rugged crimson flannel sleeves, stitched leather lumberjack vest, coiled timber rope, feathered forest cap & gleaming IRON FELLING AXE!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#4c3e2e',
+        hi: '#6b5843',
+        dark: '#2e251b',
+        bootM: '#3d2817',
+        bootH: '#634125',
+        bootD: '#1f140b'
+      });
+      // Stitched chestnut leather vest over deep crimson lumberjack shirt
+      npcBox(ctx, cx - 6, cy, 12, 13, '#633c1f', '#8a562f', '#3d2412', O);
+      px(ctx, cx - 2, cy + 1, '#991b1b', 4, 4); // crimson flannel collar
+      px(ctx, cx - 1, cy + 1, '#dc2626', 2, 3);
+      px(ctx, cx - 5, cy + 9, '#3b2413', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#eab308', 4, 2);
+      // Coiled pale hemp timber rope slung at left hip
+      npcBox(ctx, cx - 11, cy + 7, 5, 6, '#c7a46b', '#ebd09b', '#87693a', O);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#991b1b',
+        sleeveH: '#dc2626',
+        sleeveD: '#5c1010',
+        cuff: '#472a14',
+        rightPose: 'hold',
+        leftPose: 'down'
+      });
+      // Gleaming heavy forged-iron felling axe (ashwood haft + curved honed steel axe head!)
+      px(ctx, tx + 11, ty - 11, O, 4, 24);
+      px(ctx, tx + 12, ty - 10, '#8c5a32', 2, 22);
+      px(ctx, tx + 12, ty - 10, '#b87c4b', 1, 20);
+      // Broad curved steel felling blade extending cleanly outward
+      px(ctx, tx + 14, ty - 11, O, 8, 9);
+      px(ctx, tx + 14, ty - 10, '#64748b', 6, 7);
+      px(ctx, tx + 15, ty - 10, '#cbd5e1', 5, 6);
+      px(ctx, tx + 19, ty - 10, '#ffffff', 2, 7); // razor-sharp honed blade edge!
+      px(ctx, tx + 9, ty - 9, O, 4, 5); // iron poll back-lug
+      px(ctx, tx + 10, ty - 8, '#64748b', 2, 3);
+
+      drawNpcFace(ctx, cx, cy, { beardColor: '#7a4522', beardHi: '#a66235' });
+      // Forest-green wool woodsman cap with upturned brim & bright golden pheasant feather!
+      px(ctx, cx - 8, cy - 9, O, 17, 3);
+      px(ctx, cx - 7, cy - 8, '#14532d', 15, 1);
+      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#166534', '#22c55e', '#0f3d20', O);
+      px(ctx, cx - 5, cy - 10, '#78350f', 11, 1);
+      px(ctx, cx + 5, cy - 17, O, 4, 7);
+      px(ctx, cx + 6, cy - 16, '#f59e0b', 2, 5);
+      px(ctx, cx + 6, cy - 16, '#fef08a', 1, 3);
     } else if (role === 'banker') {
       // Royal Vaultkeeper: Navy tailcoat, gold waistcoat buttons, crisp cravat, velvet top hat, gold monocle & ornate vault key!
       drawNpcLegs(ctx, cx, cy + 12, {
@@ -918,10 +1023,10 @@ function drawNpc48(
         leftPose: 'down'
       });
       // Ornate golden vault key held in right hand
-      npcBox(ctx, cx + 11, cy - 1, 5, 5, '#eab308', '#fef08a', '#92400e', O);
-      px(ctx, cx + 12, cy + 4, O, 3, 9);
-      px(ctx, cx + 13, cy + 4, '#f5c542', 1, 8);
-      px(ctx, cx + 14, cy + 9, '#fde047', 3, 2);
+      npcBox(ctx, tx + 11, ty - 1, 5, 5, '#eab308', '#fef08a', '#92400e', O);
+      px(ctx, tx + 12, ty + 4, O, 3, 9);
+      px(ctx, tx + 13, ty + 4, '#f5c542', 1, 8);
+      px(ctx, tx + 14, ty + 9, '#fde047', 3, 2);
 
       drawNpcFace(ctx, cx, cy, { glasses: 'monocle' });
       // Tall dignified velvet top hat with golden band
@@ -952,10 +1057,10 @@ function drawNpc48(
         rightPose: 'hold',
         leftPose: 'down'
       });
-      // Steel pickaxe held at right side
-      px(ctx, cx + 12, cy - 7, O, 3, 19);
-      px(ctx, cx + 13, cy - 6, '#7a4f2b', 1, 17);
-      npcBox(ctx, cx + 8, cy - 10, 11, 4, '#94a3b8', '#e2e8f0', '#475569', O);
+      // Steel pickaxe held at right side (hefts on work0, swings on work1!)
+      px(ctx, tx + 12, ty - 7, O, 3, 19);
+      px(ctx, tx + 13, ty - 6, '#7a4f2b', 1, 17);
+      npcBox(ctx, tx + 8, ty - 10, 11, 4, '#94a3b8', '#e2e8f0', '#475569', O);
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#6b4226', beardHi: '#8f5b37' });
       // Iron quarry helmet with glowing warm lantern crystal
@@ -4303,24 +4408,38 @@ export class SpriteAtlas {
     this._classFrames.set('ranger', [rangerStrideL, rangerPass, rangerStrideR, rangerPass]);
     this._classAttackFrames.set('ranger', drawRangerAttack32());
 
-    // Build 32x32 NPCs, Monsters, Bosses & Obelisks
-    this._npcs.set('npc_blacksmith', drawNpc48('blacksmith'));
-    this._npcs.set('npc_pq', drawNpc48('pq'));
-    this._npcs.set('npc_healer', drawNpc48('healer'));
-    this._npcs.set('npc_merchant', drawNpc48('merchant'));
-    this._npcs.set('npc_angler', drawNpc48('angler'));
-    this._npcs.set('npc_banker', drawNpc48('banker'));
-    this._npcs.set('npc_miner', drawNpc48('miner'));
-    this._npcs.set('npc_slayer', drawNpc48('slayer'));
-    this._npcs.set('npc_zahra', drawNpc48('zahra'));
-    this._npcs.set('npc_eirik', drawNpc48('eirik'));
-    this._npcs.set('npc_exchange', drawNpc48('exchange'));
-    this._npcs.set('npc_instructor_knight', drawNpc48('instructor_knight'));
-    this._npcs.set('npc_instructor_wizard', drawNpc48('instructor_wizard'));
-    this._npcs.set('npc_instructor_ranger', drawNpc48('instructor_ranger'));
-    this._npcs.set('npc_stylist', drawNpc48('stylist'));
-    this._npcs.set('npc_pet_keeper', drawNpc48('pet_keeper'));
-    this._npcs.set('npc_librarian', drawNpc48('librarian'));
+    // Build 48x48 multi-pose living NPCs (idle breathing, blinking, work cycles & stride frames!)
+    const npcRoles: NpcSpriteRole[] = [
+      'blacksmith',
+      'pq',
+      'healer',
+      'merchant',
+      'angler',
+      'woodsman',
+      'banker',
+      'miner',
+      'slayer',
+      'zahra',
+      'eirik',
+      'exchange',
+      'instructor_knight',
+      'instructor_wizard',
+      'instructor_ranger',
+      'stylist',
+      'pet_keeper',
+      'librarian'
+    ];
+    const npcPoses: NpcPose[] = ['idle0', 'idle1', 'blink', 'work0', 'work1', 'walkL', 'walkR'];
+    for (const role of npcRoles) {
+      const baseKey = `npc_${role}`;
+      for (const pose of npcPoses) {
+        const canvas = drawNpc48(role, pose);
+        if (pose === 'idle0') {
+          this._npcs.set(baseKey, canvas);
+        }
+        this._npcs.set(`${baseKey}:${pose}`, canvas);
+      }
+    }
 
     this._monsters = buildMonsters32();
     for (const [key, spriteCanvas] of this._monsters.entries()) {

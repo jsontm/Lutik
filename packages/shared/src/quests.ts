@@ -317,7 +317,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_msq_02_tools_of_trade',
     questPoints: 1,
     shortSummary:
-      'Step off Starfall Isle into Valenhold Haven, meet Quartermaster Bram, clear Emerald Slimes in Whispering Meadows, and bring Slime Cores to Sister Elara.',
+      'Step off Starfall Isle into Valenhold Haven, meet Quartermaster Bram, clear 15 Emerald Slimes in Whispering Meadows, and bring 6 Slime Cores to Sister Elara.',
     startNpcId: 'npc_merchant',
     startNpcName: 'Bram the Quartermaster',
     startZoneId: 'valenhold',
@@ -327,10 +327,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        'Fresh off Starfall Isle, eh? Welcome to Valenhold Haven! Emerald Slimes have been creeping too close to the East Gate. Head into Whispering Meadows, clear out 5 slimes, and bring 3 Meadow Slime Cores to Sister Elara by the Fountain — she uses them for salves!',
+        'Fresh off the Starfall ferry, eh? Good timing—Emerald Slimes have been pooling right outside the East Gate since the rains. Thin out a proper batch in Whispering Meadows—say fifteen—and bring half a dozen Meadow Slime Cores to Sister Elara by the Fountain. She boils them down for ward-salves.',
       acceptLabel: 'Begin Main Story: Ch. 1 — A Stranger in Valenhold',
       acceptedReply:
-        'Head out the East Gate into Whispering Meadows! Defeat 5 Emerald Slimes and collect 3 Meadow Slime Cores for Sister Elara. Grab my Slime Tide Cleanup bounty too if you want extra loot while hunting!'
+        'Head out the East Gate into Whispering Meadows! Put down 15 Emerald Slimes and gather 6 Meadow Slime Cores for Sister Elara—check the Quest Board by the Fountain too if you want a standing hunt bounty stacked on top.'
     },
     stages: [
       {
@@ -343,36 +343,36 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_merchant',
           buttonLabel: '[Ch. 1] Report to Bram for your first Valenhold task',
           npcReply:
-            'Glad you stopped by! Emerald Slimes are crowding the East Gate in Whispering Meadows. Clear out 5 of them and bring 3 Meadow Slime Cores to Sister Elara by the Fountain — and feel free to grab my Slime Tide Cleanup hunt before you go!'
+            'Glad you stopped by! Emerald Slimes are crowding the East Gate in Whispering Meadows. Clear out 15 of them and gather 6 Meadow Slime Cores for Sister Elara by the Fountain—stack the Valenhold Quest Board slime bounty too for extra gold and stones!'
         }
       },
       {
         id: 'meadow_slimes',
         journalEntry:
-          'Bram asked me to head east into Whispering Meadows and defeat 5 Emerald Slimes while gathering 3 Meadow Slime Cores for Sister Elara.',
-        objectiveLabel: 'Defeat 5 Emerald Slimes in Whispering Meadows',
+          'Bram asked me to head east into Whispering Meadows and defeat 15 Emerald Slimes while gathering 6 Meadow Slime Cores for Sister Elara.',
+        objectiveLabel: 'Defeat 15 Emerald Slimes in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'emerald_slime',
           zoneId: 'meadows',
-          count: 5,
+          count: 15,
           targetName: 'Emerald Slimes'
         }
       },
       {
         id: 'deliver_gel_elara',
         journalEntry:
-          'I thinned out the Meadow Slimes! Now I should bring 3 Meadow Slime Cores to Sister Elara beside Valenhold Sanctuary Fountain.',
-        objectiveLabel: 'Deliver 3 Meadow Slime Cores to Sister Elara in Valenhold',
+          'I thinned out the Meadow Slimes! Now I should bring 6 Meadow Slime Cores to Sister Elara beside Valenhold Sanctuary Fountain.',
+        objectiveLabel: 'Deliver 6 Meadow Slime Cores to Sister Elara in Valenhold',
         objective: {
           kind: 'deliver_item',
           npcId: 'npc_healer',
           itemTemplateId: 'quest_meadow_slime_gel',
-          count: 3,
+          count: 6,
           consume: true,
-          buttonLabel: '[Ch. 1] Deliver 3 Meadow Slime Cores to Sister Elara',
+          buttonLabel: '[Ch. 1] Deliver 6 Meadow Slime Cores to Sister Elara',
           missingHint:
-            'Keep fighting Emerald Slimes in Whispering Meadows until you have 3 Meadow Slime Cores in your Quest tab!',
+            'Keep fighting Emerald Slimes in Whispering Meadows until you have 6 Meadow Slime Cores in your Quest tab!',
           npcReply:
             'Wonderful work, young adventurer! Take this Traveler’s Cloak and potions — when you are ready, speak with me again to meet Valenhold’s master gatherers and craftsmen!'
         }
@@ -380,17 +380,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 1,
-      gold: 120,
-      xp: 180,
+      gold: 185,
+      xp: 380,
       items: [
         { templateId: 'traveler_cloak', quantity: 1 },
-        { templateId: 'health_potion', quantity: 4 },
-        { templateId: 'mana_potion', quantity: 2 }
+        { templateId: 'health_potion', quantity: 5 },
+        { templateId: 'mana_potion', quantity: 3 }
       ],
       summaryLines: [
-        '1 Quest Point & 180 Hero XP',
+        '1 Quest Point & 380 Hero XP',
         'Lv.1 Traveler’s Cloak (Back Slot Gear)',
-        '4× Crimson Potion, 2× Sapphire Potion & 120 Gold'
+        '5× Crimson Potion, 3× Sapphire Potion & 185 Gold'
       ]
     },
     completionSummary:
@@ -607,7 +607,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_msq_04_goblin_front',
     questPoints: 2,
     shortSummary:
-      'Temper a piece of gear at Orin’s Starlight Forge, push past Whispering Meadows into Briarwood Thicket, slay 8 beasts, and report to Vex the Slayer Master.',
+      'Temper a piece of gear at Orin’s Starlight Forge, push past Whispering Meadows into Briarwood Thicket, slay 25 beasts, and report to Vex the Slayer Master.',
     startNpcId: 'npc_blacksmith',
     startNpcName: 'Orin the Forgemaster',
     startZoneId: 'valenhold_forge',
@@ -620,10 +620,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Whispering Meadows is child’s play compared to what lurks east in Briarwood Thicket — Timber Wolves, Briar Spiders, and Briar Brutes will chew through untempered gear. Use those Starlight Stones at my Forge to upgrade any weapon or armor +1, then test it in Briarwood Thicket!',
+        'Whispering Meadows is soft turf next to the bramble hollow east of the brook. Timber Wolves and Briar Spiders split cheap iron in two—draw a fresh edge on my anvil first, then put your steel to work across Briarwood Thicket until twenty-five beasts are down.',
       acceptLabel: 'Begin Main Story: Ch. 3 — Tempered Steel & Briar Fangs',
       acceptedReply:
-        'Open my Starlight Forge and upgrade any equipped item once, then march east past Whispering Meadows into Briarwood Thicket and clear 8 beasts!'
+        'Temper any gear piece +1 at my Starlight Forge, then march into Briarwood Thicket and cull 25 beasts before reporting to Vex the Slayer Master.'
     },
     stages: [
       {
@@ -651,12 +651,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'clear_briarwood',
         journalEntry:
-          'I have reached Briarwood Thicket! I need to defeat 8 Timber Wolves, Briar Spiders, or Briar Brutes to prove my tempered gear.',
-        objectiveLabel: 'Defeat 8 monsters in Briarwood Thicket',
+          'I have reached Briarwood Thicket! I need to defeat 25 Timber Wolves, Briar Spiders, or Briar Brutes to prove my tempered gear.',
+        objectiveLabel: 'Defeat 25 monsters in Briarwood Thicket',
         objective: {
           kind: 'kill_monster',
           zoneId: 'briarwood_thicket',
-          count: 8,
+          count: 25,
           targetName: 'Briarwood Foes'
         }
       },
@@ -670,26 +670,26 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_slayer',
           buttonLabel: '[Ch. 3] Report your Briarwood hunt to Vex',
           npcReply:
-            'Now THAT is how you break in fresh steel! You’ve got a hunter’s instinct — take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for 1st Job at Lv.10, and return to me at Lv.20 to storm the Goblin Outpost!'
+            'Twenty-five beasts in the brambles—now THAT is how you break in fresh steel! Take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for 1st Job at Lv.10, and return to me at Lv.20 to storm the Goblin Outpost!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 260,
-      xp: 480,
+      gold: 440,
+      xp: 1150,
       items: [
-        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
       summaryLines: [
-        '2 Quest Points & 480 Hero XP',
+        '2 Quest Points & 1,150 Hero XP',
         '1× 60% Weapon Scroll (Bonus Attack/Magic!)',
-        '2× Starlight Stone & 260 Gold'
+        '3× Starlight Stone & 440 Gold'
       ]
     },
     completionSummary:
-      'You tempered your gear at Orin’s Forge, conquered the beasts of Briarwood Thicket, and earned Vex the Slayer Master’s respect!'
+      'You tempered your gear at Orin’s Forge, conquered 25 beasts of Briarwood Thicket, and earned Vex the Slayer Master’s respect!'
   },
 
   quest_msq_04_goblin_front: {
@@ -703,7 +703,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_msq_05_crypt_expedition',
     questPoints: 2,
     shortSummary:
-      'Era 2 Opening: assault the Goblin Outpost south of Briarwood Thicket, defeat 10 Goblin Raiders, and reclaim 4 stolen Valenhold Supply Crates for Bram.',
+      'Era 2 Opening: assault the Goblin Outpost south of Briarwood Thicket, defeat 35 Goblin Raiders, and reclaim 6 stolen Valenhold Supply Crates for Bram.',
     startNpcId: 'npc_slayer',
     startNpcName: 'Vex the Slayer Master',
     startZoneId: 'valenhold',
@@ -716,38 +716,38 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Bram’s supply caravans keep getting ambushed along the southern trail. Goblin Footmen and Raiders have built a stockade right past Briarwood Thicket. March into Goblin Outpost, cut down 10 raiders, and haul 4 stolen Valenhold Supply Crates back to Bram!',
+        'Bram’s supply caravans keep getting ambushed along the southern trail. Goblin Footmen and Raiders have built a stockade right past Briarwood Thicket. March into Goblin Outpost, cut down 35 raiders, and haul 6 stolen Valenhold Supply Crates back to Bram!',
       acceptLabel: 'Begin Main Story: Ch. 4 — Breaking the Goblin Warband',
       acceptedReply:
-        'Head through Briarwood Thicket into Goblin Outpost (Lv. 21–30). Defeat 10 raiders, reclaim 4 Supply Crates in your Quest Bag, and return them to Bram!'
+        'Head through Briarwood Thicket into Goblin Outpost (Lv. 21–30). Defeat 35 raiders, reclaim 6 Supply Crates in your Quest Bag, and return them to Bram!'
     },
     stages: [
       {
         id: 'slay_goblins',
         journalEntry:
-          'Vex sent me into Goblin Outpost (south of Briarwood Thicket) to defeat 10 raiders and recover 4 stolen Valenhold Supply Crates.',
-        objectiveLabel: 'Defeat 10 raiders in Goblin Outpost',
+          'Vex sent me into Goblin Outpost (south of Briarwood Thicket) to defeat 35 raiders and recover 6 stolen Valenhold Supply Crates.',
+        objectiveLabel: 'Defeat 35 raiders in Goblin Outpost',
         objective: {
           kind: 'kill_monster',
           zoneId: 'goblin_outpost',
-          count: 10,
+          count: 35,
           targetName: 'Goblin Outpost Raiders'
         }
       },
       {
         id: 'deliver_crates_bram',
         journalEntry:
-          'I broke the Goblin Outpost skirmishers! Now I should deliver 4 reclaimed Valenhold Supply Crates to Bram the Quartermaster.',
-        objectiveLabel: 'Deliver 4 Valenhold Supply Crates to Bram in Valenhold',
+          'I broke the Goblin Outpost skirmishers! Now I should deliver 6 reclaimed Valenhold Supply Crates to Bram the Quartermaster.',
+        objectiveLabel: 'Deliver 6 Valenhold Supply Crates to Bram in Valenhold',
         objective: {
           kind: 'deliver_item',
           npcId: 'npc_merchant',
           itemTemplateId: 'quest_stolen_supply_crate',
-          count: 4,
+          count: 6,
           consume: true,
-          buttonLabel: '[Ch. 4] Return 4 Valenhold Supply Crates to Bram',
+          buttonLabel: '[Ch. 4] Return 6 Valenhold Supply Crates to Bram',
           missingHint:
-            'Defeat raiders in Goblin Outpost until you have 4 Valenhold Supply Crates in your Quest tab!',
+            'Defeat raiders in Goblin Outpost until you have 6 Valenhold Supply Crates in your Quest tab!',
           npcReply:
             'You saved half my inventory AND the southern road! Take these Starlight Stones, a Warding Charm, and potions. Lyra the Gatekeeper by the North Gatehouse is asking for you — she’s organizing an expedition into the Sunken Catacombs and Moonlit Crypt!'
         }
@@ -755,17 +755,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 520,
-      xp: 1400,
+      gold: 820,
+      xp: 2800,
       items: [
-        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'safe_charm', quantity: 1 },
-        { templateId: 'health_potion', quantity: 5 }
+        { templateId: 'health_potion', quantity: 6 }
       ],
       summaryLines: [
-        '2 Quest Points & 1,400 Hero XP',
-        '3× Starlight Stone & 1× Warding Charm',
-        '5× Crimson Potion & 520 Gold'
+        '2 Quest Points & 2,800 Hero XP',
+        '4× Starlight Stone & 1× Warding Charm',
+        '6× Crimson Potion & 820 Gold'
       ]
     },
     completionSummary:
@@ -783,7 +783,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_first_job_trial',
     questPoints: 3,
     shortSummary:
-      'Era 2 Crypt Expedition: brave the Sunken Catacombs, clear the Moonlit Crypt Party Quest (solo or with friends!), and topple the Crypt Warden boss!',
+      'Era 2 Crypt Expedition: brave the Sunken Catacombs, clear 30 undead, complete the Moonlit Crypt Party Quest (solo or with friends!), and topple the Crypt Warden boss!',
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
@@ -796,21 +796,21 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'You have come far since Starfall Isle — now faces a true crypt trial! Undead stir in the Sunken Catacombs beyond Goblin Outpost, and the Crypt Warden commands them from inside the Moonlit Crypt Party Quest. Purge 8 undead in the Catacombs, then enter the Moonlit Crypt PQ (solo or with a party!) and defeat its boss!',
+        'You have come far since Starfall Isle — now faces a true crypt trial! Undead stir in the Sunken Catacombs beyond Goblin Outpost, and the Crypt Warden commands them from inside the Moonlit Crypt Party Quest. Purge 30 undead in the Catacombs, then enter the Moonlit Crypt PQ (solo or with a party!) and defeat its boss!',
       acceptLabel: 'Begin Era 2 Finale: Ch. 5 — Trial of the Moonlit Crypt',
       acceptedReply:
-        'Clear 8 undead in Sunken Catacombs (Lv. 31–40) first, then speak with me to launch the Moonlit Crypt Party Quest and topple the Crypt Warden!'
+        'Clear 30 undead in Sunken Catacombs (Lv. 31–40) first, then speak with me to launch the Moonlit Crypt Party Quest and topple the Crypt Warden!'
     },
     stages: [
       {
         id: 'purge_catacombs_msq',
         journalEntry:
-          'Lyra sent me beyond Goblin Outpost into Sunken Catacombs (Lv. 31–40) to thin out 8 restless undead.',
-        objectiveLabel: 'Defeat 8 undead in Sunken Catacombs',
+          'Lyra sent me beyond Goblin Outpost into Sunken Catacombs (Lv. 31–40) to thin out 30 restless undead.',
+        objectiveLabel: 'Defeat 30 undead in Sunken Catacombs',
         objective: {
           kind: 'kill_monster',
           zoneId: 'sunken_catacombs',
-          count: 8,
+          count: 30,
           targetName: 'Sunken Catacombs Undead'
         }
       },
@@ -842,17 +842,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 3,
-      gold: 850,
-      xp: 2600,
+      gold: 1250,
+      xp: 4600,
       items: [
         { templateId: 'pq_guardian_ring', quantity: 1 },
-        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'starlight_stone', quantity: 5 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points & 2,600 Hero XP',
+        '3 Quest Points & 4,600 Hero XP',
         'Rare Crypt Guardian Ring (PQ Champion Ring)',
-        '4× Starlight Stone, 1× Warding Charm & 850 Gold'
+        '5× Starlight Stone, 1× Warding Charm & 1,250 Gold'
       ]
     },
     completionSummary:
@@ -866,7 +866,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'novice',
     category: 'skilling',
     questPoints: 1,
-    shortSummary: 'Recover Old Barnaby’s stolen brass lures and string your very first Fishing Pole.',
+    shortSummary: 'Recover Old Barnaby’s lost brass lures from Whispering Meadows slimes and string your very first Fishing Pole.',
     startNpcId: 'npc_angler',
     startNpcName: 'Old Barnaby the Angler',
     startZoneId: 'mirrorlake',
@@ -875,29 +875,29 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        "Want to try your hand at angling, traveler? I'd lend you a rod, but pesky Emerald Slimes in Whispering Meadows swallowed my spare brass lures—and my twine spool snapped!",
+        "Thinking of wetting a line on Mirrorlake? I'd rig you a pole right now, only a pack of meadow slimes crept onto my drying rack last night and gulped down half my brass spoons—and my last spool of linen line went brittle in the frost.",
       acceptLabel: 'Start Quest: Line & Lure',
       acceptedReply:
-        'Splendid! Clear out 2 Emerald Slimes east of town in Whispering Meadows to recover my lures, then swing by Bram in Valenhold for waxed line.'
+        'Good lad! Clear out 12 Emerald Slimes in Whispering Meadows to dig my brass lures back out, then stop by Bram in Valenhold for fresh waxed twine.'
     },
     stages: [
       {
         id: 'slimes',
         journalEntry:
-          'Old Barnaby asked me to defeat 2 Emerald Slimes in Whispering Meadows (east of Valenhold) to recover his swallowed brass lures.',
-        objectiveLabel: 'Defeat Emerald Slimes in Whispering Meadows',
+          'Old Barnaby asked me to clear out 12 Emerald Slimes in Whispering Meadows (east of Valenhold) to recover his swallowed brass lures.',
+        objectiveLabel: 'Defeat 12 Emerald Slimes in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'emerald_slime',
           zoneId: 'meadows',
-          count: 2,
+          count: 12,
           targetName: 'Emerald Slimes'
         }
       },
       {
         id: 'bram_line',
         journalEntry:
-          'I recovered the brass lures! Next, I should speak with Bram the Quartermaster in Valenhold Haven for a spool of waxed fishing line.',
+          'I recovered Barnaby’s brass lures! Next, I should speak with Bram the Quartermaster in Valenhold Haven for a spool of waxed fishing line.',
         objectiveLabel: 'Get Waxed Fishing Line from Bram the Quartermaster (Valenhold)',
         objective: {
           kind: 'talk_npc',
@@ -923,16 +923,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 1,
-      gold: 60,
-      xp: 45,
-      skillXp: { fishing: 50 },
+      gold: 110,
+      xp: 165,
+      skillXp: { fishing: 85 },
       items: [{ templateId: 'wooden_fishing_pole', quantity: 1 }],
       unlocks: ['fishing_poles'],
       summaryLines: [
-        '1 Quest Point',
+        '1 Quest Point & 165 Hero XP',
         'Ash Fishing Pole (your first rod)',
         'Unlocks purchasing Tier 1–3 Fishing Poles',
-        '50 Fishing XP & 60 Gold'
+        '85 Fishing XP & 110 Gold'
       ]
     },
     completionSummary:
@@ -946,7 +946,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'novice',
     category: 'skilling',
     questPoints: 1,
-    shortSummary: 'Help Forester Rowan forge a proper chopping hatchet and unlock Woodcutting.',
+    shortSummary: 'Commission a tempered iron head from Orin and harvest 6 spools of Briar Spider Silk to wrap your first Timber Guild Hatchet.',
     startNpcId: 'npc_woodsman',
     startNpcName: 'Forester Rowan',
     startZoneId: 'whisperwood',
@@ -955,68 +955,60 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        "No proper woodsman swings a rusty blade in Whisperwood! Before I trust you with one of my axes, help me commission a tempered head from Orin and wrap the ash haft properly.",
+        "You can tell a green lumberjack by the blisters on his thumbs. Whisperwood oak splits cheap blades in half—if you want a real Timber Guild hatchet, go ask Orin to quench a proper iron wedge, then we'll bind the ash haft right.",
       acceptLabel: "Start Quest: The Woodsman's Edge",
       acceptedReply:
-        'Good spirit! Head south to Valenhold Haven and ask Orin the Forgemaster for a tempered hatchet head.'
+        'Head down to Orin’s Smithy in Valenhold first—tell him Rowan needs one of his high-carbon hatchet wedges.'
     },
     stages: [
       {
         id: 'orin_head',
         journalEntry:
-          'Forester Rowan sent me to speak with Orin the Forgemaster in Valenhold Haven about forging a tempered hatchet head.',
-        objectiveLabel: 'Speak to Orin the Forgemaster in Valenhold Haven',
+          'Forester Rowan sent me to speak with Orin the Forgemaster inside Orin’s Smithy in Valenhold about forging a tempered hatchet head.',
+        objectiveLabel: "Speak to Orin inside Orin's Smithy (Valenhold)",
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_blacksmith',
           buttonLabel: "[Woodsman's Edge] Request a Tempered Hatchet Head for Rowan",
           npcReply:
-            "Rowan’s apprentice, eh? I just quenched a fine iron head, though the handle needs resinous silk so it won't slip. Clear 2 Briar Spiders in Briarwood Thicket (east of Whispering Meadows) for silk-resin wrap!"
-        }
-      },
-      {
-        id: 'spiders',
-        journalEntry:
-          'Orin tempered the iron hatchet head! He told me to defeat 2 Briar Spiders in Briarwood Thicket (east of Whispering Meadows) to gather silk-resin grip wrap.',
-        objectiveLabel: 'Defeat Briar Spiders in Briarwood Thicket',
-        objective: {
-          kind: 'kill_monster',
-          monsterTemplateId: 'briar_spider',
-          zoneId: 'briarwood_thicket',
-          count: 2,
-          targetName: 'Briar Spiders'
+            "Rowan's sending fresh timber hands again? Good—I kept an iron wedge cooling in the oil trough just for him. One catch: bare ash slips straight out of sweaty palms. Bring Rowan 6 spools of Briar Spider Silk from the bramble woods so he can whip-wrap the grip tight."
         }
       },
       {
         id: 'rowan_return',
         journalEntry:
-          'I collected enough spider silk-resin to bind the handle. I should return to Forester Rowan in Whisperwood Grove to receive my Iron Hatchet.',
-        objectiveLabel: 'Return to Forester Rowan in Whisperwood Grove',
+          'Orin gave me the tempered iron hatchet head, but the ash handle needs tough grip wrapping. I should hunt Briar Spiders in Briarwood Thicket or Spider Hollow for 6 spools of Briar Spider Silk and bring them to Forester Rowan.',
+        objectiveLabel: 'Deliver 6 Briar Spider Silk to Forester Rowan (Whisperwood)',
         objective: {
-          kind: 'talk_npc',
+          kind: 'deliver_item',
           npcId: 'npc_woodsman',
-          buttonLabel: "[Woodsman's Edge] Deliver Hatchet Head & Grip Wrap to Rowan",
+          itemTemplateId: 'spider_silk_spool',
+          count: 6,
+          consume: true,
+          buttonLabel: "[Woodsman's Edge] Deliver 6 Briar Spider Silk & Hatchet Head to Rowan",
+          missingHint:
+            'Hunt Briar Spiders in Briarwood Thicket (or Spider Hollow) until you have 6× Briar Spider Silk in your Bag—extra spools also craft bows, rods & armor!',
           npcReply:
-            'Balanced to the ounce! Take this Iron Hatchet and welcome to the Timber Guild. You may now purchase upgraded Steel and Runic Axes whenever you need more bite.'
+            'Now THAT is silk worth its weight in iron—tacky in rain, smooth in dry air, and every bowyer and angler in Valenhold begs for spare spools! Take this Iron Hatchet and welcome to the Timber Guild.'
         }
       }
     ],
     rewards: {
       questPoints: 1,
-      gold: 65,
-      xp: 55,
-      skillXp: { woodcutting: 50 },
+      gold: 165,
+      xp: 320,
+      skillXp: { woodcutting: 95 },
       items: [{ templateId: 'iron_hatchet', quantity: 1 }],
       unlocks: ['woodcutting_axes'],
       summaryLines: [
-        '1 Quest Point',
-        'Iron Hatchet (your first axe)',
+        '1 Quest Point & 320 Hero XP',
+        'Iron Hatchet (your first Timber Guild axe)',
         'Unlocks purchasing Tier 1–3 Woodcutting Axes',
-        '50 Woodcutting XP & 65 Gold'
+        '95 Woodcutting XP & 165 Gold'
       ]
     },
     completionSummary:
-      'With Orin’s tempered steel and Briar Spider silk-resin wrap, Forester Rowan forged your first Iron Hatchet—unlocking Woodcutting and Timber Guild axes!'
+      'With Orin’s tempered steel and 6 spools of real Briar Spider Silk, Forester Rowan bound your first Iron Hatchet—unlocking Woodcutting and Timber Guild axes!'
   },
 
   quest_starlight_cove: {
@@ -1102,16 +1094,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 150,
-      xp: 110,
-      skillXp: { cooking: 100 },
+      gold: 210,
+      xp: 260,
+      skillXp: { cooking: 140 },
       items: [{ templateId: 'seared_trout', quantity: 2 }],
       unlocks: ['zone_starlight_cove'],
       summaryLines: [
-        '2 Quest Points',
+        '2 Quest Points & 260 Hero XP',
         'Unlocks Starlight Cove (Mirrorlake South Pier Portal)',
         '2× Seared Brook Trout (bindable to Q / E)',
-        '100 Cooking XP & 150 Gold'
+        '140 Cooking XP & 210 Gold'
       ]
     },
     completionSummary:
@@ -1125,7 +1117,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'novice',
     category: 'skilling',
     questPoints: 1,
-    shortSummary: 'Help Master Miner Torin forge a balanced Quarry Pickaxe and unlock Mining & Smithing in Ironpeak Quarry.',
+    shortSummary: 'Help Master Miner Torin forge a balanced Quarry Pickaxe with Orin’s bronze head and 5 Timberwolf Pelts to unlock Mining & Smithing.',
     startNpcId: 'npc_miner',
     startNpcName: 'Master Miner Torin',
     startZoneId: 'ironpeak',
@@ -1134,68 +1126,60 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        'Interested in cracking open Ironpeak’s copper and starlight veins, adventurer? My apprentice pickaxes snapped on a mithril seam—help me forge a fresh head and leather grip, and the first Bronze Pickaxe is yours!',
+        'Got an itch to split Ironpeak rock, eh? A stubborn mithril rib snapped two of my spare picks clean through this week. Fetch a fresh quenched head from Orin and heavy wolf-hide wraps for the haft, and the first Bronze Pickaxe is yours.',
       acceptLabel: 'Start Quest: Pick & Spark',
       acceptedReply:
-        'Grand! First head south to Valenhold Haven and ask Orin the Forgemaster for a quenched bronze pick head.'
+        'Start south at Orin’s Smithy in Valenhold—tell him Torin needs his heavy quarry temper.'
     },
     stages: [
       {
         id: 'orin_pickhead',
         journalEntry:
-          'Master Miner Torin asked me to fetch a quenched bronze pick head from Orin the Forgemaster in Valenhold Haven.',
-        objectiveLabel: 'Ask Orin the Forgemaster for a Quenched Pick Head (Valenhold)',
+          'Master Miner Torin asked me to fetch a quenched bronze pick head from Orin the Forgemaster inside Orin’s Smithy in Valenhold.',
+        objectiveLabel: "Ask Orin for a Quenched Pick Head (Orin's Smithy)",
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_blacksmith',
           buttonLabel: '[Pick & Spark] Request Torin’s Quenched Pick Head',
           npcReply:
-            'Torin broke another pick on the deep mithril veins? Take this freshly quenched bronze head—you’ll want tough hide straps from Timber Wolves in Briarwood Thicket to wrap the shaft.'
-        }
-      },
-      {
-        id: 'wolves',
-        journalEntry:
-          'Orin forged the bronze pick head! Next, I should defeat 2 Timber Wolves in Briarwood Thicket (east of Whispering Meadows) to gather tough hide grip wraps.',
-        objectiveLabel: 'Defeat 2 Timber Wolves in Briarwood Thicket',
-        objective: {
-          kind: 'kill_monster',
-          monsterTemplateId: 'timber_wolf',
-          zoneId: 'briarwood_thicket',
-          count: 2,
-          targetName: 'Timber Wolves'
+            'Torin sheared another pick on the iron shelves? Hah—I pour them double-thick just for him. Take this bronze head, and bring Torin 5 Timberwolf Pelts from Briarwood Thicket so the shock won’t splinter his hickory handle.'
         }
       },
       {
         id: 'torin_return',
         journalEntry:
-          'I have the quenched pick head and tough hide straps! I should return to Master Miner Torin in Ironpeak Quarry to assemble my Bronze Pickaxe.',
-        objectiveLabel: 'Return to Master Miner Torin in Ironpeak Quarry',
+          'Orin forged the bronze pick head! Now I should hunt Timber Wolves in Briarwood Thicket for 5 Timberwolf Pelts and deliver them to Master Miner Torin in Ironpeak Quarry.',
+        objectiveLabel: 'Deliver 5 Timberwolf Pelts to Master Miner Torin (Ironpeak)',
         objective: {
-          kind: 'talk_npc',
+          kind: 'deliver_item',
           npcId: 'npc_miner',
-          buttonLabel: '[Pick & Spark] Assemble Bronze Pickaxe with Torin',
+          itemTemplateId: 'timberwolf_pelt',
+          count: 5,
+          consume: true,
+          buttonLabel: '[Pick & Spark] Deliver 5 Timberwolf Pelts & Pick Head to Torin',
+          missingHint:
+            'Hunt Timber Wolves in Briarwood Thicket until you have 5× Timberwolf Pelt in your Bag—extra pelts also craft Timberwolf Cloaks & Briarstalker armor!',
           npcReply:
-            'Sturdy as mountain granite! Here is your Bronze Pickaxe—and my quarry outfitter stock of Iron, Mithril, and Starlight picks is now unlocked for you!'
+            'Thick winter pelts and Orin’s heavy bronze—sturdy as mountain granite! Here is your Bronze Pickaxe, and my quarry outfitter stock of Iron, Mithril, and Starlight picks is open whenever your Mining climbs!'
         }
       }
     ],
     rewards: {
       questPoints: 1,
-      gold: 80,
-      xp: 60,
-      skillXp: { mining: 55, smithing: 40 },
+      gold: 185,
+      xp: 340,
+      skillXp: { mining: 95, smithing: 65 },
       items: [{ templateId: 'bronze_pickaxe', quantity: 1 }],
       unlocks: ['mining_picks'],
       summaryLines: [
-        '1 Quest Point',
+        '1 Quest Point & 340 Hero XP',
         'Bronze Pickaxe (your first mining tool)',
         'Unlocks purchasing Tier 1–4 Pickaxes',
-        '55 Mining XP, 40 Smithing XP & 80 Gold'
+        '95 Mining XP, 65 Smithing XP & 185 Gold'
       ]
     },
     completionSummary:
-      'You assembled your first Bronze Pickaxe with Master Miner Torin—unlocking Mining across Ironpeak Quarry and Smithing at the Ironpeak Furnace & Anvil!'
+      'You assembled your first Bronze Pickaxe with Orin’s tempered head and 5 Timberwolf Pelts—unlocking Mining across Ironpeak Quarry and Smithing at the Foundry!'
   },
 
   quest_herbalist_mortar: {
@@ -2287,7 +2271,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     completionSummary: 'You conquered the Infernal Behemoths of Caldera Core and claimed the Caldera Heart Amulet!'
   },
 
-  // ==================== TOWN QUEST BOARD HUNT BOUNTIES (Era 1–2) ====================
+  // ==================== TOWN & FRONTIER QUEST BOARD HUNT BOUNTIES (Era 1–2) ====================
   quest_side_meadow_slime_cull: {
     id: 'quest_side_meadow_slime_cull',
     order: 21,
@@ -2301,54 +2285,54 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Valenhold Quest Board',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
-    startHint: 'Check the Valenhold Quest Board by the Fountain Plaza to accept this 20-kill Whispering Meadows hunting bounty.',
+    startHint: 'Check the Valenhold Quest Board by the Fountain Plaza to accept this 25-kill Whispering Meadows hunting bounty.',
     shortSummary:
-      'Long-form hunting bounty: thin out 20 Emerald Slimes in Whispering Meadows while grinding for early drops and XP.',
+      'Long-form hunting bounty: thin out 25 Emerald Slimes in Whispering Meadows while grinding for early drops and XP.',
     requirements: {},
     acceptDialogue: {
       greeting:
-        'POSTED BY THE VALENHOLD GUARD: Emerald Slimes keep spilling right up to the east road. Put down 20 Emerald Slimes in Whispering Meadows and claim your payout in gold, potions, and Starlight Stones right at the Quest Board!',
-      acceptLabel: 'Accept Hunt: Slime Tide Cleanup (20 Slimes)',
+        'POSTED BY THE VALENHOLD GUARD: Emerald Slimes keep spilling right up to the east road. Put down 25 Emerald Slimes in Whispering Meadows and claim your payout in gold, potions, and Starlight Stones right at the Quest Board!',
+      acceptLabel: 'Accept Hunt: Slime Tide Cleanup (25 Slimes)',
       acceptedReply:
-        'Bounty claimed! Knock out 20 Emerald Slimes in Whispering Meadows while you farm drops, then return to the Valenhold Quest Board to collect.'
+        'Bounty claimed! Knock out 25 Emerald Slimes in Whispering Meadows while you farm drops, then return to the Valenhold Quest Board to collect.'
     },
     stages: [
       {
         id: 'cull_20_slimes',
         journalEntry:
-          'I pulled a standing Hunt Bounty from the Valenhold Quest Board: defeat 20 Emerald Slimes in Whispering Meadows.',
-        objectiveLabel: 'Defeat 20 Emerald Slimes in Whispering Meadows',
+          'I pulled a standing Hunt Bounty from the Valenhold Quest Board: defeat 25 Emerald Slimes in Whispering Meadows.',
+        objectiveLabel: 'Defeat 25 Emerald Slimes in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'emerald_slime',
           zoneId: 'meadows',
-          count: 20,
+          count: 25,
           targetName: 'Emerald Slimes'
         }
       },
       {
         id: 'report_bram_slime_cull',
-        journalEntry: 'I cleared 20 Emerald Slimes! I should return to the Valenhold Quest Board to claim my hunting bounty.',
+        journalEntry: 'I cleared 25 Emerald Slimes! I should return to the Valenhold Quest Board to claim my hunting bounty.',
         objectiveLabel: 'Claim reward at Valenhold Quest Board',
         objective: {
           kind: 'talk_npc',
           npcId: 'board_valenhold',
           buttonLabel: '[Hunt Bounty] Claim Slime Tide Cleanup Payout',
-          npcReply: 'Twenty slimes down — the east road looks spotless! Your bounty gold, Starlight Stones, and potions are paid in full.'
+          npcReply: 'Twenty-five slimes down — the east road looks spotless! Your bounty gold, Starlight Stones, and potions are paid in full.'
         }
       }
     ],
     rewards: {
       questPoints: 1,
-      gold: 220,
-      xp: 420,
+      gold: 280,
+      xp: 560,
       items: [
         { templateId: 'starlight_stone', quantity: 2 },
-        { templateId: 'health_potion', quantity: 5 }
+        { templateId: 'health_potion', quantity: 6 }
       ],
-      summaryLines: ['1 Quest Point & 420 Hero XP', '2× Starlight Stone & 5× Crimson Potion', '220 Gold Bounty']
+      summaryLines: ['1 Quest Point & 560 Hero XP', '2× Starlight Stone & 6× Crimson Potion', '280 Gold Bounty']
     },
-    completionSummary: 'You cleared 20 Emerald Slimes from Whispering Meadows and collected the Valenhold Quest Board bounty!'
+    completionSummary: 'You cleared 25 Emerald Slimes from Whispering Meadows and collected the Valenhold Quest Board bounty!'
   },
 
   quest_side_boar_tusk_bounty: {
@@ -2360,62 +2344,62 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 1,
-    startNpcId: 'board_valenhold',
-    startNpcName: 'Valenhold Quest Board',
-    startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
-    startHint: 'Check the Valenhold Quest Board at Level 4+ for this 25-kill Wild Boar grinding hunt.',
+    startNpcId: 'board_meadows',
+    startNpcName: 'Meadows Hunter Post Board',
+    startZoneId: 'meadows',
+    startLocationHint: 'Whispering Meadows — Crossroads Hunter Post',
+    startHint: 'Check the Meadows Hunter Post Board in Whispering Meadows at Level 4+ for this 30-kill Wild Boar grinding hunt.',
     shortSummary:
-      'Long-form hunting bounty: defeat 25 Wild Boars in Whispering Meadows and turn in 6 Cracked Boar Tusks at the board for a 100% Weapon Scroll!',
+      'Long-form hunting bounty: defeat 30 Wild Boars in Whispering Meadows and turn in 10 Cracked Boar Tusks at the board for a 100% Weapon Scroll!',
     requirements: { minLevel: 4 },
     acceptDialogue: {
       greeting:
-        'POSTED BY THE MERCHANTS GUILD: Wild Boars in the deeper end of Whispering Meadows have been smashing our supply wagons! Clear 25 Wild Boars and drop off 6 Cracked Boar Tusks at the board for a guaranteed 100% Weapon Scroll and Starlight Stones.',
-      acceptLabel: 'Accept Hunt: Wild Boar Stampede (25 Boars)',
-      acceptedReply: 'Hunt 25 Wild Boars in Whispering Meadows and collect 6 Cracked Boar Tusks in your Quest Bag!'
+        'POSTED BY THE MERCHANTS GUILD: Wild Boars in the deeper end of Whispering Meadows have been smashing our supply wagons! Clear 30 Wild Boars and drop off 10 Cracked Boar Tusks at the Meadows Hunter Post for a guaranteed 100% Weapon Scroll and Starlight Stones.',
+      acceptLabel: 'Accept Hunt: Wild Boar Stampede (30 Boars)',
+      acceptedReply: 'Hunt 30 Wild Boars in Whispering Meadows and collect 10 Cracked Boar Tusks in your Quest Bag!'
     },
     stages: [
       {
         id: 'cull_25_boars',
         journalEntry:
-          'I took a Merchants Guild Hunt Bounty from the Valenhold Quest Board: defeat 25 Wild Boars in Whispering Meadows and gather 6 Cracked Boar Tusks.',
-        objectiveLabel: 'Defeat 25 Wild Boars in Whispering Meadows',
+          'I took a Merchants Guild Hunt Bounty from the Meadows Hunter Post Board: defeat 30 Wild Boars in Whispering Meadows and gather 10 Cracked Boar Tusks.',
+        objectiveLabel: 'Defeat 30 Wild Boars in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'wild_boar',
           zoneId: 'meadows',
-          count: 25,
+          count: 30,
           targetName: 'Wild Boars'
         }
       },
       {
         id: 'deliver_boar_tusks',
         journalEntry:
-          'I broke the Wild Boar stampede! Now I should turn in 6 Cracked Boar Tusks at the Valenhold Quest Board.',
-        objectiveLabel: 'Turn in 6 Cracked Boar Tusks at Valenhold Quest Board',
+          'I broke the Wild Boar stampede! Now I should turn in 10 Cracked Boar Tusks at the Meadows Hunter Post Board.',
+        objectiveLabel: 'Turn in 10 Cracked Boar Tusks at Meadows Hunter Post Board',
         objective: {
           kind: 'deliver_item',
-          npcId: 'board_valenhold',
+          npcId: 'board_meadows',
           itemTemplateId: 'quest_boar_tusk',
-          count: 6,
+          count: 10,
           consume: true,
-          buttonLabel: '[Hunt Bounty] Turn in 6 Cracked Boar Tusks',
-          missingHint: 'Keep hunting Wild Boars in Whispering Meadows until you have 6 Cracked Boar Tusks in your Quest tab!',
+          buttonLabel: '[Hunt Bounty] Turn in 10 Cracked Boar Tusks',
+          missingHint: 'Keep hunting Wild Boars in Whispering Meadows until you have 10 Cracked Boar Tusks in your Quest tab!',
           npcReply: 'Now that’s a hunter’s haul! Take your 100% Weapon Scroll, Starlight Stones, and gold — every coin earned.'
         }
       }
     ],
     rewards: {
       questPoints: 1,
-      gold: 320,
-      xp: 620,
+      gold: 420,
+      xp: 860,
       items: [
-        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'scroll_100_atk', quantity: 1 }
       ],
-      summaryLines: ['1 Quest Point & 620 Hero XP', '1× 100% Weapon Scroll (Guaranteed Upgrade!)', '2× Starlight Stone & 320 Gold']
+      summaryLines: ['1 Quest Point & 860 Hero XP', '1× 100% Weapon Scroll (Guaranteed Upgrade!)', '3× Starlight Stone & 420 Gold']
     },
-    completionSummary: 'You culled 25 Wild Boars and turned in 6 Cracked Boar Tusks at the Valenhold Quest Board for a 100% Weapon Scroll!'
+    completionSummary: 'You culled 30 Wild Boars and turned in 10 Cracked Boar Tusks at the Meadows Hunter Post Board for a 100% Weapon Scroll!'
   },
 
   quest_side_briarwood_purge: {
@@ -2427,61 +2411,61 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 2,
-    startNpcId: 'board_whisperwood',
-    startNpcName: 'Whisperwood Camp Board',
-    startZoneId: 'whisperwood',
-    startLocationHint: 'Whisperwood Grove — Camp Quest Board',
-    startHint: 'Check the Whisperwood Camp Board at Level 10+ for this 30-kill Briarwood grinding bounty.',
+    startNpcId: 'board_briarwood',
+    startNpcName: 'Briarwood Frontier Board',
+    startZoneId: 'briarwood_thicket',
+    startLocationHint: 'Briarwood Thicket — Trailhead Watch Board',
+    startHint: 'Check the Briarwood Frontier Board inside Briarwood Thicket at Level 10+ for this 40-kill grinding bounty.',
     shortSummary:
-      'Long-form hunting bounty: drive back 30 Timber Wolves, Briar Spiders, and Brutes in Briarwood Thicket to keep Whisperwood safe.',
+      'Long-form hunting bounty: drive back 40 Timber Wolves, Briar Spiders, and Brutes in Briarwood Thicket to keep the Heartland frontier safe.',
     requirements: { minLevel: 10 },
     acceptDialogue: {
       greeting:
-        'POSTED BY ROWAN’S FORESTERS: Packs of wolves and spiders from Briarwood Thicket keep creeping toward the logging camp! Thin out 30 beasts in Briarwood Thicket and collect Starlight Stones and a Warding Charm at the Whisperwood Camp Board.',
-      acceptLabel: 'Accept Hunt: Briarwood Pack Purge (30 Kills)',
-      acceptedReply: 'Clear 30 monsters inside Briarwood Thicket and return to the Whisperwood Camp Board for your bounty!'
+        'POSTED BY THE HEARTLAND RANGERS: Packs of wolves and spiders inside Briarwood Thicket keep creeping toward the logging roads! Thin out 40 beasts in Briarwood Thicket and collect Starlight Stones and a Warding Charm at the Briarwood Frontier Board.',
+      acceptLabel: 'Accept Hunt: Briarwood Pack Purge (40 Kills)',
+      acceptedReply: 'Clear 40 monsters inside Briarwood Thicket and return to the Briarwood Frontier Board for your bounty!'
     },
     stages: [
       {
         id: 'cull_30_briarwood',
-        journalEntry: 'I pulled a forestry Hunt Bounty from the Whisperwood Camp Board: defeat 30 monsters inside Briarwood Thicket.',
-        objectiveLabel: 'Defeat 30 monsters in Briarwood Thicket',
+        journalEntry: 'I pulled a frontier Hunt Bounty from the Briarwood Frontier Board: defeat 40 monsters inside Briarwood Thicket.',
+        objectiveLabel: 'Defeat 40 monsters in Briarwood Thicket',
         objective: {
           kind: 'kill_monster',
           zoneId: 'briarwood_thicket',
-          count: 30,
+          count: 40,
           targetName: 'Briarwood Monsters'
         }
       },
       {
         id: 'report_rowan_briar_purge',
-        journalEntry: 'I defeated 30 monsters in Briarwood Thicket! I should return to the Whisperwood Camp Board to claim my reward.',
-        objectiveLabel: 'Claim reward at Whisperwood Camp Board',
+        journalEntry: 'I defeated 40 monsters in Briarwood Thicket! I should return to the Briarwood Frontier Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Briarwood Frontier Board',
         objective: {
           kind: 'talk_npc',
-          npcId: 'board_whisperwood',
+          npcId: 'board_briarwood',
           buttonLabel: '[Hunt Bounty] Claim Briarwood Pack Purge Reward',
-          npcReply: 'Thirty beasts down! The Whisperwood logging roads can breathe easy again — your Warding Charm, Starlight Stones, and gold are stamped paid!'
+          npcReply: 'Forty beasts down! The Heartland trails can breathe easy again — your Warding Charm, Starlight Stones, and gold are stamped paid!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 560,
-      xp: 1280,
+      gold: 740,
+      xp: 1850,
       items: [
-        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,280 Hero XP', '3× Starlight Stone & 1× Warding Charm', '560 Gold Bounty']
+      summaryLines: ['2 Quest Points & 1,850 Hero XP', '4× Starlight Stone & 1× Warding Charm', '740 Gold Bounty']
     },
-    completionSummary: 'You purged 30 Briarwood Thicket monsters from the Whisperwood Camp Board, earning Starlight Stones & a Warding Charm!'
+    completionSummary: 'You purged 40 Briarwood Thicket monsters from the Briarwood Frontier Board, earning Starlight Stones & a Warding Charm!'
   },
 
   quest_side_goblin_warfront_cull: {
     id: 'quest_side_goblin_warfront_cull',
     order: 24,
-    name: 'Hunt: 35 Goblin Raiders',
+    name: 'Hunt: 50 Goblin Raiders',
     category: 'combat',
     difficulty: 'intermediate',
     storyLine: 'side',
@@ -2491,51 +2475,51 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Valenhold Quest Board',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
-    startHint: 'Check the Valenhold Quest Board at Level 22+ for this 35-kill Goblin Outpost warfront contract.',
+    startHint: 'Check the Valenhold Quest Board at Level 22+ for this 50-kill Goblin Outpost warfront contract.',
     shortSummary:
-      'Long-form hunting bounty: wage a full campaign against 35 raiders inside Goblin Outpost for massive XP, Starlight Stones, and a 60% Weapon Scroll.',
+      'Long-form hunting bounty: wage a full campaign against 50 raiders inside Goblin Outpost for massive XP, Starlight Stones, and a 60% Weapon Scroll.',
     requirements: { minLevel: 22 },
     acceptDialogue: {
       greeting:
-        'POSTED BY THE SLAYER LODGE: A quick raid won’t break a goblin clan — take this standing warfront warrant from the board! Put down 35 monsters in Goblin Outpost while farming gear drops for serious gold, XP, and forge stones.',
-      acceptLabel: 'Accept Hunt: 35 Goblin Raiders',
-      acceptedReply: 'Warrant signed! Stack 35 kills in Goblin Outpost, then claim your warfront payout at the Valenhold Quest Board.'
+        'POSTED BY THE SLAYER LODGE: A quick raid won’t break a goblin clan — take this standing warfront warrant from the board! Put down 50 monsters in Goblin Outpost while farming gear drops for serious gold, XP, and forge stones.',
+      acceptLabel: 'Accept Hunt: 50 Goblin Raiders',
+      acceptedReply: 'Warrant signed! Stack 50 kills in Goblin Outpost, then claim your warfront payout at the Valenhold Quest Board.'
     },
     stages: [
       {
         id: 'cull_35_goblins',
-        journalEntry: 'I pulled a warfront Hunt Warrant from the Valenhold Quest Board: defeat 35 monsters in Goblin Outpost.',
-        objectiveLabel: 'Defeat 35 monsters in Goblin Outpost',
+        journalEntry: 'I pulled a warfront Hunt Warrant from the Valenhold Quest Board: defeat 50 monsters in Goblin Outpost.',
+        objectiveLabel: 'Defeat 50 monsters in Goblin Outpost',
         objective: {
           kind: 'kill_monster',
           zoneId: 'goblin_outpost',
-          count: 35,
+          count: 50,
           targetName: 'Goblin Outpost Raiders'
         }
       },
       {
         id: 'report_vex_goblin_cull',
-        journalEntry: 'I defeated 35 raiders in Goblin Outpost! I should return to the Valenhold Quest Board to claim my warfront payout.',
+        journalEntry: 'I defeated 50 raiders in Goblin Outpost! I should return to the Valenhold Quest Board to claim my warfront payout.',
         objectiveLabel: 'Claim reward at Valenhold Quest Board',
         objective: {
           kind: 'talk_npc',
           npcId: 'board_valenhold',
-          buttonLabel: '[Hunt Bounty] Claim 35 Goblin Raiders Payout',
-          npcReply: 'Thirty-five goblins laid flat! Your Slayer Lodge warfront bounty — stones, weapon scroll, and gold — is ready!'
+          buttonLabel: '[Hunt Bounty] Claim 50 Goblin Raiders Payout',
+          npcReply: 'Fifty goblins laid flat! Your Slayer Lodge warfront bounty — stones, weapon scroll, and gold — is ready!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 960,
-      xp: 2850,
+      gold: 1320,
+      xp: 4100,
       items: [
-        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'starlight_stone', quantity: 5 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 2,850 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '960 Gold Bounty']
+      summaryLines: ['2 Quest Points & 4,100 Hero XP', '5× Starlight Stone & 1× 60% Weapon Scroll', '1,320 Gold Bounty']
     },
-    completionSummary: 'You crushed 35 Goblin Outpost raiders from the Valenhold Quest Board, banking huge XP, Starlight Stones, and a 60% Weapon Scroll!'
+    completionSummary: 'You crushed 50 Goblin Outpost raiders from the Valenhold Quest Board, banking huge XP, Starlight Stones, and a 60% Weapon Scroll!'
   },
 
   quest_side_catacomb_crusade: {
@@ -2551,52 +2535,52 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Valenhold Quest Board',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
-    startHint: 'Check the Valenhold Quest Board at Level 32+ for this 40-kill Sunken Catacombs grinding crusade.',
+    startHint: 'Check the Valenhold Quest Board at Level 32+ for this 60-kill Sunken Catacombs grinding crusade.',
     shortSummary:
-      'Long-form hunting bounty: banish 40 restless undead inside Sunken Catacombs (Lv.31–40) to power up your 2nd Job specialization with huge XP & forge supplies!',
+      'Long-form hunting bounty: banish 60 restless undead inside Sunken Catacombs (Lv.31–40) to power up your 2nd Job specialization with huge XP & forge supplies!',
     requirements: { minLevel: 32 },
     acceptDialogue: {
       greeting:
-        'POSTED BY THE SANCTUARY ORDER: Restless skeletons and bone archers overflow the Sunken Catacombs. Banish 40 undead in the Catacombs while hunting for Rare drops and claim the Sanctuary bounty right at the Valenhold Quest Board!',
-      acceptLabel: 'Accept Hunt: Undead Crusade (40 Undead)',
-      acceptedReply: 'Crusade warrant claimed! Put 40 undead to rest in Sunken Catacombs and return to the Valenhold Quest Board.'
+        'POSTED BY THE SANCTUARY ORDER: Restless skeletons and bone archers overflow the Sunken Catacombs. Banish 60 undead in the Catacombs while hunting for Rare drops and claim the Sanctuary bounty right at the Valenhold Quest Board!',
+      acceptLabel: 'Accept Hunt: Undead Crusade (60 Undead)',
+      acceptedReply: 'Crusade warrant claimed! Put 60 undead to rest in Sunken Catacombs and return to the Valenhold Quest Board.'
     },
     stages: [
       {
         id: 'cull_40_catacombs',
-        journalEntry: 'I pulled a Sanctuary Crusade warrant from the Valenhold Quest Board: banish 40 undead inside Sunken Catacombs.',
-        objectiveLabel: 'Defeat 40 undead in Sunken Catacombs',
+        journalEntry: 'I pulled a Sanctuary Crusade warrant from the Valenhold Quest Board: banish 60 undead inside Sunken Catacombs.',
+        objectiveLabel: 'Defeat 60 undead in Sunken Catacombs',
         objective: {
           kind: 'kill_monster',
           zoneId: 'sunken_catacombs',
-          count: 40,
+          count: 60,
           targetName: 'Sunken Catacombs Undead'
         }
       },
       {
         id: 'report_elara_crusade',
-        journalEntry: 'I banished 40 undead in Sunken Catacombs! I should return to the Valenhold Quest Board to claim my Sanctuary payout.',
+        journalEntry: 'I banished 60 undead in Sunken Catacombs! I should return to the Valenhold Quest Board to claim my Sanctuary payout.',
         objectiveLabel: 'Claim reward at Valenhold Quest Board',
         objective: {
           kind: 'talk_npc',
           npcId: 'board_valenhold',
           buttonLabel: '[Hunt Bounty] Claim Undead Crusade Blessing',
-          npcReply: 'Forty restless spirits laid to peace! Take your Sanctuary Starlight Stones, Warding Charm, and Armor Scroll!'
+          npcReply: 'Sixty restless spirits laid to peace! Take your Sanctuary Starlight Stones, Warding Charm, and Armor Scroll!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 1450,
-      xp: 4800,
+      gold: 1950,
+      xp: 6800,
       items: [
-        { templateId: 'starlight_stone', quantity: 5 },
+        { templateId: 'starlight_stone', quantity: 6 },
         { templateId: 'safe_charm', quantity: 1 },
         { templateId: 'scroll_60_armor', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 4,800 Hero XP', '5× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,450 Gold Bounty']
+      summaryLines: ['2 Quest Points & 6,800 Hero XP', '6× Starlight Stone, 1× Warding Charm & 1× 60% Armor Scroll', '1,950 Gold Bounty']
     },
-    completionSummary: 'You completed the 40-kill Undead Crusade from the Valenhold Quest Board, powering your Frontier campaign!'
+    completionSummary: 'You completed the 60-kill Undead Crusade from the Valenhold Quest Board, powering your Frontier campaign!'
   },
 
   quest_lair_mill_cellar: {
@@ -2924,7 +2908,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     completionSummary: 'You purged the Blight Spore Wardens inside the Blighted Root Cavern for Warden Sylvi!'
   },
 
-  // ==================== REGIONAL TOWN BOARD HUNT BOUNTIES (Mirrorlake → Caldera) ====================
+  // ==================== REGIONAL TOWN BOARD HUNT BOUNTIES (Heartland → Caldera) ====================
   quest_hunt_mirrorlake_haul: {
     id: 'quest_hunt_mirrorlake_haul',
     order: 31,
@@ -2934,24 +2918,24 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 1,
-    startNpcId: 'board_mirrorlake',
-    startNpcName: 'Mirrorlake Pier Board',
-    startZoneId: 'mirrorlake',
-    startLocationHint: 'Mirrorlake Shores — Eastern Pier Board',
-    startHint: 'Check the Mirrorlake Pier Board beside Old Barnaby to accept this lakeside fishing & cooking contract.',
+    startNpcId: 'board_valenhold',
+    startNpcName: 'Valenhold Quest Board',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
+    startHint: 'Check the Valenhold Quest Board in Fountain Plaza to accept this lakeside fishing & cooking contract.',
     shortSummary:
-      'Regional board warrant: catch 10 fish around Mirrorlake Shores and cook 5 fish meals at the lakeside brick kitchen for gold, Fishing & Cooking XP, and Starlight Stones.',
+      'Town board warrant: catch 10 fish around Mirrorlake Shores and cook 5 fish meals at a hearth kitchen for gold, Fishing & Cooking XP, and Starlight Stones.',
     requirements: {},
     acceptDialogue: {
       greeting:
-        'POSTED BY THE LAKESIDE SMOKEHOUSE: Haul 10 fresh catches from Mirrorlake Shores and cook 5 fish dishes at the brick hearth, then sign off at the Mirrorlake Pier Board!',
+        'POSTED BY THE LAKESIDE SMOKEHOUSE: Haul 10 fresh catches from Mirrorlake Shores and cook 5 fish dishes at the lakeside hearth, then sign off at the Valenhold Quest Board!',
       acceptLabel: 'Accept Hunt: Mirrorlake Smokehouse Haul',
       acceptedReply: 'Warrant pinned! Catch 10 fish at Mirrorlake Shores and cook 5 hot meals.'
     },
     stages: [
       {
         id: 'catch_mirrorlake_10',
-        journalEntry: 'I accepted a lakeside supply warrant from the Mirrorlake Pier Board: catch 10 fish at Mirrorlake Shores.',
+        journalEntry: 'I accepted a lakeside supply warrant from the Valenhold Quest Board: catch 10 fish at Mirrorlake Shores.',
         objectiveLabel: 'Catch 10 fish at Mirrorlake Shores',
         objective: {
           kind: 'gather_fish',
@@ -2972,13 +2956,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'claim_mirrorlake_board',
-        journalEntry: 'All 10 fish caught and 5 meals cooked! I can claim my payout at the Mirrorlake Pier Board.',
-        objectiveLabel: 'Claim reward at Mirrorlake Pier Board',
+        journalEntry: 'All 10 fish caught and 5 meals cooked! I can claim my payout at the Valenhold Quest Board.',
+        objectiveLabel: 'Claim reward at Valenhold Quest Board',
         objective: {
           kind: 'talk_npc',
-          npcId: 'board_mirrorlake',
+          npcId: 'board_valenhold',
           buttonLabel: '[Board Warrant] Claim Smokehouse Haul Payout',
-          npcReply: 'Mirrorlake Pier Board stamped PAID! Enjoy your Fishing & Cooking XP, Starlight Stones, and gold.'
+          npcReply: 'Valenhold Quest Board stamped PAID! Enjoy your Fishing & Cooking XP, Starlight Stones, and gold.'
         }
       }
     ],
@@ -2993,7 +2977,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['1 Quest Point & 360 Hero XP', '+220 Fishing XP & +200 Cooking XP', '2× Starlight Stone & 260 Gold']
     },
-    completionSummary: 'You filled the Mirrorlake Smokehouse Haul warrant at the Mirrorlake Pier Board!'
+    completionSummary: 'You filled the Mirrorlake Smokehouse Haul warrant at the Valenhold Quest Board!'
   },
 
   quest_hunt_ironpeak_depths: {
@@ -3005,66 +2989,66 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 2,
-    startNpcId: 'board_ironpeak',
-    startNpcName: 'Ironpeak Quarry Board',
-    startZoneId: 'ironpeak',
-    startLocationHint: 'Ironpeak Quarry — Arrival Courtyard Board',
-    startHint: 'Check the Ironpeak Quarry Board at Level 10+ for this ore-hauling & Deep Shafts monster clearance warrant.',
+    startNpcId: 'board_valenhold',
+    startNpcName: 'Valenhold Quest Board',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Fountain Plaza Quest Board',
+    startHint: 'Check the Valenhold Quest Board at Level 10+ for this ore-hauling & Deep Shafts monster clearance warrant.',
     shortSummary:
-      'Regional board warrant: mine 10 ores in Ironpeak, then clear 18 monsters inside Ironpeak Deep Shafts for Mining XP, Starlight Stones, and a 60% Weapon Scroll.',
+      'Town board warrant: mine 12 ores in Ironpeak, then clear 30 monsters inside Ironpeak Deep Shafts for Mining XP, Starlight Stones, and a 60% Weapon Scroll.',
     requirements: { minLevel: 10 },
     acceptDialogue: {
       greeting:
-        'POSTED BY THE QUARRY FOREMEN: Mine 10 ore seams and push into Ironpeak Deep Shafts to clear 18 cavern monsters blocking the lower mithril galleries!',
-      acceptLabel: 'Accept Hunt: Ironpeak Shaft Clearance',
-      acceptedReply: 'Warrant signed! Mine 10 ores, clear 18 Deep Shafts foes, and claim your payout at the Quarry Board.'
+        'POSTED BY THE QUARRY FOREMEN: Mine 12 ore seams and push into Ironpeak Deep Shafts to clear 30 cavern monsters blocking the lower mithril galleries!',
+      acceptLabel: 'Accept Hunt: Ironpeak Shaft Clearance (30 Kills)',
+      acceptedReply: 'Warrant signed! Mine 12 ores, clear 30 Deep Shafts foes, and claim your payout at the Valenhold Quest Board.'
     },
     stages: [
       {
         id: 'mine_ironpeak_10',
-        journalEntry: 'I pulled a Quarry Foreman warrant from the Ironpeak Quarry Board: mine 10 ore seams.',
-        objectiveLabel: 'Mine 10 ore veins',
+        journalEntry: 'I pulled a Quarry Foreman warrant from the Valenhold Quest Board: mine 12 ore seams.',
+        objectiveLabel: 'Mine 12 ore veins',
         objective: {
           kind: 'mine_ore',
-          count: 10,
+          count: 12,
           targetName: 'Ironpeak Ores'
         }
       },
       {
         id: 'clear_ironpeak_depths_18',
-        journalEntry: 'I mined 10 ore veins! Next, push into Ironpeak Deep Shafts and clear 18 monsters.',
-        objectiveLabel: 'Defeat 18 monsters in Ironpeak Deep Shafts',
+        journalEntry: 'I mined 12 ore veins! Next, push into Ironpeak Deep Shafts and clear 30 monsters.',
+        objectiveLabel: 'Defeat 30 monsters in Ironpeak Deep Shafts',
         objective: {
           kind: 'kill_monster',
           zoneId: 'ironpeak_depths',
-          count: 18,
+          count: 30,
           targetName: 'Deep Shafts Monsters'
         }
       },
       {
         id: 'claim_ironpeak_board',
-        journalEntry: 'The Deep Shafts galleries are clear! Return to the Ironpeak Quarry Board to claim my reward.',
-        objectiveLabel: 'Claim reward at Ironpeak Quarry Board',
+        journalEntry: 'The Deep Shafts galleries are clear! Return to the Valenhold Quest Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Valenhold Quest Board',
         objective: {
           kind: 'talk_npc',
-          npcId: 'board_ironpeak',
+          npcId: 'board_valenhold',
           buttonLabel: '[Board Warrant] Claim Shaft Clearance Payout',
-          npcReply: 'Ironpeak Quarry Board stamped PAID! Take your Mining XP, Starlight Stones, 60% Weapon Scroll, and gold.'
+          npcReply: 'Valenhold Quest Board stamped PAID! Take your Mining XP, Starlight Stones, 60% Weapon Scroll, and gold.'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 640,
-      xp: 1350,
-      skillXp: { mining: 340, smithing: 220 },
+      gold: 840,
+      xp: 1850,
+      skillXp: { mining: 420, smithing: 280 },
       items: [
-        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,350 Hero XP', '+340 Mining & +220 Smithing XP', '3× Starlight Stone, 1× 60% Weapon Scroll & 640 Gold']
+      summaryLines: ['2 Quest Points & 1,850 Hero XP', '+420 Mining & +280 Smithing XP', '4× Starlight Stone, 1× 60% Weapon Scroll & 840 Gold']
     },
-    completionSummary: 'You cleared the Ironpeak Deep Shafts and collected the Ironpeak Quarry Board payout!'
+    completionSummary: 'You cleared 30 Ironpeak Deep Shafts foes and collected the Valenhold Quest Board payout!'
   },
 
   quest_hunt_dunes_mirage: {
@@ -4174,14 +4158,14 @@ export const QUEST_ITEM_DROP_RULES: QuestItemDropRule[] = [
     itemTemplateId: 'quest_meadow_slime_gel',
     zoneIds: ['meadows'],
     monsterTemplateIds: ['emerald_slime'],
-    maxRequired: 3,
+    maxRequired: 6,
     chance: 0.9
   },
   {
     questId: 'quest_msq_04_goblin_front',
     itemTemplateId: 'quest_stolen_supply_crate',
     zoneIds: ['goblin_outpost'],
-    maxRequired: 4,
+    maxRequired: 6,
     chance: 0.85
   },
   {
@@ -4189,8 +4173,8 @@ export const QUEST_ITEM_DROP_RULES: QuestItemDropRule[] = [
     itemTemplateId: 'quest_boar_tusk',
     zoneIds: ['meadows'],
     monsterTemplateIds: ['wild_boar'],
-    maxRequired: 6,
-    chance: 0.65
+    maxRequired: 10,
+    chance: 0.68
   },
   {
     questId: 'quest_briar_hunt',
@@ -4578,7 +4562,7 @@ export function buildNpcDialogue(
       const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
         questBadge = badge;
-        greeting = stage.journalEntry;
+        greeting = `Good to see you, ${heroIdentity.name}! Ready to talk about "${quest.name}"?`;
       }
       choices.push({
         id: `adv_${quest.id}_${stage.id}`,
@@ -4600,7 +4584,9 @@ export function buildNpcDialogue(
       const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
         questBadge = badge;
-        greeting = ready ? stage.journalEntry : obj.missingHint;
+        greeting = ready
+          ? `Looks like you've got everything ready for "${quest.name}", ${heroIdentity.name}!`
+          : obj.missingHint;
       }
       choices.push({
         id: `del_${quest.id}_${stage.id}`,
@@ -4652,10 +4638,19 @@ export function buildNpcDialogue(
     });
   }
 
-  // 3. In-progress quest check-in conversation for quests started by this NPC on field/gather/kill stages
+  // 3. In-progress quest check-in conversation for quests started by this NPC OR where this NPC already finished an earlier stage
   for (const quest of QUEST_LIST) {
     const rec = getQuestProgress(player, quest.id);
-    if (rec.status !== 'in_progress' || !doesQuestNpcMatch(player, quest.startNpcId, npc.id)) continue;
+    if (rec.status !== 'in_progress') continue;
+    const isStarter = doesQuestNpcMatch(player, quest.startNpcId, npc.id);
+    const helpedEarlier =
+      !isStarter &&
+      quest.stages.slice(0, rec.stage).some((prev) => {
+        const po = prev.objective;
+        return (po.kind === 'talk_npc' || po.kind === 'deliver_item') && doesQuestNpcMatch(player, po.npcId, npc.id);
+      });
+    if (!isStarter && !helpedEarlier) continue;
+
     const stage = quest.stages[rec.stage];
     if (!stage) continue;
     const obj = stage.objective;
@@ -4669,19 +4664,22 @@ export function buildNpcDialogue(
     const counts = getStageProgressCounts(player, quest, rec.stage);
     const progressSuffix = counts ? ` (${counts.current}/${counts.target})` : '';
     const badge = `${quest.isTutorialQuest ? 'Starfall Trial' : quest.storyLine === 'main' ? 'Main Story' : 'In Progress'} • ${quest.name}`;
+    const mode = isStarter ? 'giver' : 'past_ally';
     if (!questBadge) {
       questBadge = badge;
-      greeting = `How goes "${quest.name}"? Current objective: ${stage.objectiveLabel}${progressSuffix}.`;
+      greeting = isStarter
+        ? `How goes "${quest.name}", ${heroIdentity.name}? Next step: ${stage.objectiveLabel}${progressSuffix}.`
+        : `We've wrapped up our part of "${quest.name}", ${heroIdentity.name}—next up for you: ${stage.objectiveLabel}${progressSuffix}.`;
     }
     choices.push({
       id: `prog_${quest.id}`,
-      label: `Ask about ${quest.name}`,
+      label: isStarter ? `Ask about ${quest.name}` : `Check in on ${quest.name}`,
       action: 'chat',
       questId: quest.id,
       tone: 'secondary',
       badge,
       hint: `${stage.objectiveLabel}${progressSuffix}`,
-      conversation: buildQuestProgressConversation(heroIdentity, quest, stage, progressSuffix)
+      conversation: buildQuestProgressConversation(heroIdentity, quest, stage, progressSuffix, mode)
     });
   }
 

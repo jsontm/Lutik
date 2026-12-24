@@ -829,18 +829,18 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
   { id: 'mea_acorn', zoneId: 'meadows', name: 'Acorn Ridge', x: 54, y: 11, radius: 12, tag: 'Lv.5 Boars' },
   { id: 'mea_orchard', zoneId: 'meadows', name: 'Tuskroot Orchard', x: 54, y: 34, radius: 12, tag: 'Lv.5–8 Boars' },
 
-  // Mirrorlake Shores (44x28)
-  { id: 'mir_spear', zoneId: 'mirrorlake', name: 'West Spear Point', x: 8, y: 13, radius: 7, tag: 'Spear & Net Shoal' },
-  { id: 'mir_deep', zoneId: 'mirrorlake', name: 'Harpoon Deep Pier', x: 18, y: 10, radius: 7, tag: 'Fly & Deep Fishing' },
-  { id: 'mir_lilypad', zoneId: 'mirrorlake', name: 'Lilypad Cove', x: 12, y: 20, radius: 6, tag: 'Starlight Crossing' },
-  { id: 'mir_piers', zoneId: 'mirrorlake', name: 'Barnaby’s Piers', x: 32, y: 12, radius: 7, tag: 'Old Barnaby & Rods' },
-  { id: 'mir_kitchen', zoneId: 'mirrorlake', name: 'Lakeside Brick Kitchen', x: 37, y: 18, radius: 6, tag: 'Tier 2 Cooking' },
+  // Mirrorlake Shores (32x22)
+  { id: 'mir_spear', zoneId: 'mirrorlake', name: 'West Spear Point', x: 5, y: 11, radius: 6, tag: 'Spear & Net Shoal' },
+  { id: 'mir_deep', zoneId: 'mirrorlake', name: 'Harpoon Deep Pier', x: 13, y: 7, radius: 6, tag: 'Fly & Deep Fishing' },
+  { id: 'mir_lilypad', zoneId: 'mirrorlake', name: 'Lilypad Cove', x: 9, y: 16, radius: 5, tag: 'Starlight Crossing' },
+  { id: 'mir_piers', zoneId: 'mirrorlake', name: 'Barnaby’s Piers', x: 24, y: 9, radius: 6, tag: 'Old Barnaby & Rods' },
+  { id: 'mir_kitchen', zoneId: 'mirrorlake', name: 'Lakeside Hearth', x: 27, y: 15, radius: 5, tag: 'Tier 2 Cooking' },
 
-  // Whisperwood Grove (46x28)
-  { id: 'whi_oak', zoneId: 'whisperwood', name: 'West Oak Glade', x: 10, y: 15, radius: 8, tag: 'Oak & Birch' },
-  { id: 'whi_camp', zoneId: 'whisperwood', name: 'Rowan’s Forestry Camp', x: 23, y: 14, radius: 7, tag: 'Forester Rowan & Hearth' },
-  { id: 'whi_stream', zoneId: 'whisperwood', name: 'Silver Stream Bridges', x: 28, y: 11, radius: 6, tag: 'Fly Eddy & Willows' },
-  { id: 'whi_elder', zoneId: 'whisperwood', name: 'East Elderwood Ridge', x: 38, y: 14, radius: 8, tag: 'Ancient Elderwood' },
+  // Whisperwood Grove (54x32)
+  { id: 'whi_oak', zoneId: 'whisperwood', name: 'West Oak Glade', x: 11, y: 16, radius: 9, tag: 'Oak & Birch' },
+  { id: 'whi_camp', zoneId: 'whisperwood', name: 'Rowan’s Forestry Camp', x: 26, y: 15, radius: 7, tag: 'Forester Rowan & Hearth' },
+  { id: 'whi_stream', zoneId: 'whisperwood', name: 'Silver Stream Bridges', x: 34, y: 14, radius: 6, tag: 'Fly Eddy & Willows' },
+  { id: 'whi_elder', zoneId: 'whisperwood', name: 'East Elderwood Ridge', x: 46, y: 16, radius: 9, tag: 'Ancient Elderwood' },
 
   // Ironpeak Quarry (38x18)
   { id: 'iro_copper', zoneId: 'ironpeak', name: 'Copper Terraces', x: 7, y: 14, radius: 6, tag: 'Lv.1 Mining' },

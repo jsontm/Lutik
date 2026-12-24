@@ -63,7 +63,7 @@ export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
 ];
 
 export const MIRRORLAKE_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_boathouse', x: 35, y: 7, w: 3, h: 2, hasChimneySmoke: true }
+  { kind: 'cottage_boathouse', x: 24, y: 5, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
 function drawCottageWindow(
@@ -447,22 +447,134 @@ function drawStoneChimney(ctx: CanvasRenderingContext2D, x0: number, y0: number,
   px(ctx, x0, y0 + 12, '#2d2b29', 16, 2);
 }
 
+const PIXEL_FONT_3X5: Record<string, string[]> = {
+  A: ['010', '101', '111', '101', '101'],
+  B: ['110', '101', '110', '101', '110'],
+  C: ['011', '100', '100', '100', '011'],
+  D: ['110', '101', '101', '101', '110'],
+  E: ['111', '100', '110', '100', '111'],
+  F: ['111', '100', '110', '100', '100'],
+  G: ['011', '100', '101', '101', '011'],
+  H: ['101', '101', '111', '101', '101'],
+  I: ['111', '010', '010', '010', '111'],
+  K: ['101', '101', '110', '101', '101'],
+  L: ['100', '100', '100', '100', '111'],
+  M: ['101', '111', '111', '101', '101'],
+  N: ['111', '101', '101', '101', '101'],
+  O: ['010', '101', '101', '101', '010'],
+  P: ['110', '101', '110', '100', '100'],
+  R: ['110', '101', '110', '101', '101'],
+  S: ['011', '100', '010', '001', '110'],
+  T: ['111', '010', '010', '010', '010'],
+  U: ['101', '101', '101', '101', '111'],
+  W: ['101', '101', '111', '111', '101'],
+  Y: ['101', '101', '010', '010', '010'],
+  ' ': ['00', '00', '00', '00', '00']
+};
+
+/** Draws an authentic 16-bit framed fascia signboard with crisp 3x5 pixel lettering centered on centerX. */
+function drawStorefrontSignboard(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  y: number,
+  label: string,
+  pal: { bg: string; trim: string; text: string; rivet?: string }
+): void {
+  const chars = label.toUpperCase().split('');
+  let textW = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const g = PIXEL_FONT_3X5[chars[i]];
+    textW += g ? g[0].length : 3;
+    if (i < chars.length - 1) textW += 1;
+  }
+  const boardW = textW + 10;
+  const boardH = 9;
+  const bx = Math.round(centerX - boardW / 2);
+  // Crisp dark border + metallic/wood rim + recessed signboard face
+  px(ctx, bx - 1, y - 1, '#140f0c', boardW + 2, boardH + 2);
+  px(ctx, bx, y, pal.trim, boardW, boardH);
+  px(ctx, bx + 1, y + 1, pal.bg, boardW - 2, boardH - 2);
+  // Corner mounting studs/rivets
+  const rivet = pal.rivet ?? '#fde047';
+  px(ctx, bx + 1, y + 1, rivet, 1, 1);
+  px(ctx, bx + boardW - 2, y + 1, rivet, 1, 1);
+  px(ctx, bx + 1, y + boardH - 2, rivet, 1, 1);
+  px(ctx, bx + boardW - 2, y + boardH - 2, rivet, 1, 1);
+
+  // Render crisp 3x5 pixel letters with subtle 1px drop shadow
+  let cx = bx + 5;
+  const ty = y + 2;
+  for (const ch of chars) {
+    const g = PIXEL_FONT_3X5[ch];
+    if (!g) {
+      cx += 4;
+      continue;
+    }
+    for (let ry = 0; ry < g.length; ry++) {
+      for (let rx = 0; rx < g[ry].length; rx++) {
+        if (g[ry][rx] === '1') {
+          px(ctx, cx + rx, ty + ry + 1, '#140f0c', 1, 1);
+        }
+      }
+    }
+    for (let ry = 0; ry < g.length; ry++) {
+      for (let rx = 0; rx < g[ry].length; rx++) {
+        if (g[ry][rx] === '1') {
+          px(ctx, cx + rx, ty + ry, pal.text, 1, 1);
+        }
+      }
+    }
+    cx += g[0].length + 1;
+  }
+}
+
 function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
   const map = new Map<BuildingKind, HTMLCanvasElement>();
 
-  // 1. Orin's Forge (96x84): Terracotta clay shingles, glowing forge windows, stone chimney & sword crest!
+  // 1. Orin's Forge (96x84): Dressed soot-stone blacksmith masonry, open glowing hearth arch, iron-banded stone chimney & riveted FORGE sign!
   map.set(
     'cottage_forge',
     makeCanvas(96, 84, (ctx) => {
-      fillPixelEllipse(ctx, 49, 80, 42, 4, 'rgba(20,14,10,0.34)');
-      drawTimberWallFacade(ctx, 12, 52, 76, 28, 'forge');
-      buildCrimsonShingleRoof(ctx, 10, 12, 80, 42);
-      drawStoneChimney(ctx, 2, 4, 58);
+      fillPixelEllipse(ctx, 49, 80, 43, 4, 'rgba(20,14,10,0.38)');
+      // Heavy forged-granite masonry smithy wall (distinct dark ashlar stone, NOT plaster!)
+      px(ctx, 12, 51, '#1c140f', 76, 29);
+      px(ctx, 13, 52, '#57534e', 74, 27);
+      px(ctx, 13, 52, '#3d3935', 74, 4);
+      for (let ry = 57; ry < 78; ry += 5) {
+        const shift = ((ry - 57) / 5) % 2 === 0 ? 0 : 5;
+        px(ctx, 13, ry + 4, '#292524', 74, 1);
+        for (let rx = 18 + shift; rx < 84; rx += 10) {
+          px(ctx, rx, ry, '#292524', 1, 4);
+          px(ctx, rx + 2, ry + 1, '#78716c', 4, 1);
+        }
+      }
+      // Left glowing open blacksmith hearth alcove with roaring orange coals & iron grate!
+      px(ctx, 17, 58, '#140f0c', 18, 17);
+      px(ctx, 19, 59, '#7c2d12', 14, 15);
+      px(ctx, 20, 62, '#ea580c', 12, 11);
+      px(ctx, 22, 65, '#facc15', 8, 7);
+      px(ctx, 24, 67, '#fef9c3', 4, 4);
+      px(ctx, 22, 59, '#292524', 1, 14);
+      px(ctx, 26, 59, '#292524', 1, 14);
+      px(ctx, 30, 59, '#292524', 1, 14);
+      // Right hot-iron forge window & hanging steel horseshoe display
+      drawCottageWindow(ctx, 68, 59, 'forge');
+      // Heavy slate-charcoal iron-riveted smithy roof with ember-red clay ridge
+      buildCrimsonShingleRoof(ctx, 10, 12, 80, 41);
+      // Broad smoking stone furnace chimney with wrought-iron straps
+      drawStoneChimney(ctx, 2, 4, 62);
       drawArchedDoorAndPlaque(ctx, 41, 57, 'sword');
+      // Bold riveted iron & blazing gold storefront fascia plaque reading FORGE!
+      drawStorefrontSignboard(ctx, 50, 44, 'FORGE', {
+        bg: '#261812',
+        trim: '#b45309',
+        text: '#fef08a',
+        rivet: '#fb923c'
+      });
     })
   );
 
-  // 2. Valenhold Guild Hall (96x84): Arched golden thatched gable roof, warm guild windows & crimson-gold crest!
+  // 2. Valenhold Guild Hall (96x84): Arched golden thatched gable roof, twin crimson guild banners & GUILD signboard!
   map.set(
     'cottage_thatch',
     makeCanvas(96, 84, (ctx) => {
@@ -471,65 +583,110 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       buildGoldenThatchRoof(ctx, 6, 8, 84, 44, true);
       px(ctx, 26, 43, '#1c140f', 44, 10);
       px(ctx, 28, 45, '#d6c6a9', 40, 8);
+      // Twin hanging crimson & gold Adventurers' Guild pennants flanking the entry bay
+      for (const bx of [29, 61]) {
+        px(ctx, bx, 56, '#140f0c', 6, 16);
+        px(ctx, bx + 1, 57, '#991b1b', 4, 13);
+        px(ctx, bx + 2, 58, '#fde047', 2, 6);
+        px(ctx, bx + 2, 70, '#991b1b', 2, 2);
+      }
       drawArchedDoorAndPlaque(ctx, 39, 57, 'guild');
+      drawStorefrontSignboard(ctx, 48, 42, 'GUILD', {
+        bg: '#5c1412',
+        trim: '#d49b28',
+        text: '#fef08a'
+      });
     })
   );
 
-  // 3. Sanctuary Apothecary (96x84): Warm terracotta shingles, emerald stained windows & healing cross crest!
+  // 3. Sanctuary Apothecary (96x84): Warm terracotta shingles, emerald herb windows, hanging herb bundles & HEAL signboard!
   map.set(
     'cottage_sanctuary',
     makeCanvas(96, 84, (ctx) => {
       fillPixelEllipse(ctx, 48, 80, 41, 4, 'rgba(20,14,10,0.34)');
       drawTimberWallFacade(ctx, 10, 52, 76, 28, 'emerald');
       buildCrimsonShingleRoof(ctx, 6, 13, 84, 41);
+      // Hanging emerald herb bunches under the eaves
+      for (const hx of [14, 78]) {
+        px(ctx, hx, 53, '#14532d', 4, 6);
+        px(ctx, hx + 1, 54, '#4ade80', 2, 4);
+        px(ctx, hx + 1, 53, '#d97706', 2, 1);
+      }
       drawArchedDoorAndPlaque(ctx, 39, 57, 'cross');
+      drawStorefrontSignboard(ctx, 48, 44, 'HEAL', {
+        bg: '#113b24',
+        trim: '#4ade80',
+        text: '#ecfdf5',
+        rivet: '#fde047'
+      });
     })
   );
 
-  // 4. Bram's Provisioner Shop (96x84): Tapered golden thatched roof, cozy striped market awning & potion sign!
+  // 4. Bram's Provisioner Shop (96x84): Golden thatched roof, bold crimson-cream market awning, potion display & SHOP signboard!
   map.set(
     'cottage_shop',
     makeCanvas(96, 84, (ctx) => {
       fillPixelEllipse(ctx, 48, 80, 41, 4, 'rgba(20,14,10,0.34)');
       drawTimberWallFacade(ctx, 10, 52, 76, 28, 'amber');
       buildGoldenThatchRoof(ctx, 6, 13, 84, 41, false);
-      // Striped crimson-and-cream market awnings above the shop windows
-      for (const ax of [16, 64]) {
-        px(ctx, ax, 54, '#1c140f', 16, 6);
-        for (let sx = 0; sx < 14; sx += 4) {
-          px(ctx, ax + 1 + sx, 55, '#b83227', 2, 4);
-          if (sx + 2 < 14) px(ctx, ax + 3 + sx, 55, '#f0e6d2', 2, 4);
+      // Bold full-bay crimson-and-cream striped market awnings over left & right stalls
+      for (const ax of [14, 62]) {
+        px(ctx, ax, 53, '#1c140f', 20, 8);
+        for (let sx = 0; sx < 18; sx += 4) {
+          px(ctx, ax + 1 + sx, 54, '#c42b23', 2, 6);
+          if (sx + 2 < 18) px(ctx, ax + 3 + sx, 54, '#f8eedc', 2, 6);
         }
+        px(ctx, ax + 1, 59, '#7f1d1d', 18, 1);
       }
+      // Colorful bottled wares displayed along the left shop sill
+      px(ctx, 19, 68, '#ef4444', 2, 3);
+      px(ctx, 22, 68, '#38bdf8', 2, 3);
+      px(ctx, 25, 68, '#22c55e', 2, 3);
       drawArchedDoorAndPlaque(ctx, 39, 57, 'potion');
+      drawStorefrontSignboard(ctx, 48, 44, 'SHOP', {
+        bg: '#522611',
+        trim: '#e0a938',
+        text: '#fff7d6'
+      });
     })
   );
 
-  // 5. Valenhold Royal Bank (160x88, 5x2 footprint): Dressed marble columns, tapered navy-slate roof, golden pediment & studded vault doors!
+  // 5. Valenhold Royal Bank (160x88, 5x2 footprint): Grand marble temple treasury, fluted columns, gilded vault doors & unmistakable ROYAL BANK pediment!
   map.set(
     'cottage_bank',
     makeCanvas(160, 88, (ctx) => {
-      fillPixelEllipse(ctx, 80, 84, 74, 4, 'rgba(20,14,10,0.36)');
-      // Carved cream-stone ashlar facade wall
+      fillPixelEllipse(ctx, 80, 84, 75, 4, 'rgba(20,14,10,0.38)');
+      // Carved cream-marble ashlar treasury facade
       px(ctx, 10, 50, '#1c140f', 140, 34);
-      px(ctx, 12, 52, '#d4cec0', 136, 30);
-      px(ctx, 12, 52, '#9e9789', 136, 4);
+      px(ctx, 12, 52, '#ded8ca', 136, 30);
+      px(ctx, 12, 52, '#a8a092', 136, 4);
       px(ctx, 12, 79, '#857e71', 136, 3);
       for (let ry = 58; ry < 79; ry += 5) {
-        px(ctx, 12, ry, '#bdb6a8', 136, 1);
+        px(ctx, 12, ry, '#c4bdb0', 136, 1);
       }
-      // Four grand fluted marble columns framing the entrance
-      for (const cx of [18, 44, 106, 132]) {
+      // Golden barred vault windows flanking the grand entrance
+      for (const wx of [30, 118]) {
+        px(ctx, wx, 58, '#140f0c', 12, 14);
+        px(ctx, wx + 1, 59, '#1e293b', 10, 12);
+        px(ctx, wx + 2, 60, '#f59e0b', 8, 9);
+        px(ctx, wx + 3, 61, '#fef08a', 4, 4);
+        // Vertical gilded iron vault bars
+        px(ctx, wx + 3, 59, '#334155', 1, 12);
+        px(ctx, wx + 6, 59, '#334155', 1, 12);
+        px(ctx, wx + 9, 59, '#334155', 1, 12);
+      }
+      // Four grand fluted white-marble columns with gleaming gold capitals
+      for (const cx of [16, 46, 104, 134]) {
         px(ctx, cx, 49, '#1c140f', 10, 34);
-        px(ctx, cx + 1, 50, '#e8e3d6', 8, 32);
-        px(ctx, cx + 2, 50, '#faf7f0', 3, 30);
-        px(ctx, cx + 5, 50, '#c7c0b2', 1, 30);
+        px(ctx, cx + 1, 50, '#eee9dc', 8, 32);
+        px(ctx, cx + 2, 50, '#ffffff', 3, 30);
+        px(ctx, cx + 5, 50, '#ccc5b6', 1, 30);
         px(ctx, cx + 7, 50, '#aba496', 2, 31);
         px(ctx, cx - 1, 49, '#d49b28', 12, 3);
-        px(ctx, cx, 49, '#fde047', 8, 1);
+        px(ctx, cx, 49, '#fef08a', 9, 1);
         px(ctx, cx - 1, 80, '#787268', 12, 3);
       }
-      // Tapered royal navy-slate scalloped shingle roof with antique gold ridge!
+      // Tapered royal navy-slate scalloped roof with antique gold ridge & twin coin finials!
       drawSculptedShingleRoof(ctx, 4, 12, 152, 40, {
         base: '#192640',
         shingles: ['#273b63', '#223357', '#2f4775'],
@@ -542,28 +699,46 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         trimBeam: '#2b3957',
         trimHi: '#536894'
       });
-      // Classical golden pediment over doorway
-      px(ctx, 50, 44, '#1c140f', 60, 10);
-      px(ctx, 52, 45, '#d49b28', 56, 8);
-      px(ctx, 56, 46, '#233252', 48, 6);
-      px(ctx, 74, 46, '#fde047', 12, 6);
-      px(ctx, 76, 47, '#fef9c3', 8, 4);
-      px(ctx, 79, 48, '#b45309', 2, 2);
-      // Grand arched brass-bound double vault doors
-      px(ctx, 65, 55, '#1c140f', 30, 28);
-      px(ctx, 67, 57, '#6b401d', 26, 26);
-      px(ctx, 69, 59, '#855126', 10, 23);
-      px(ctx, 81, 59, '#855126', 10, 23);
-      px(ctx, 79, 57, '#1c140f', 2, 26);
-      px(ctx, 75, 69, '#fde047', 3, 3);
-      px(ctx, 82, 69, '#fde047', 3, 3);
-      px(ctx, 60, 82, '#1c140f', 40, 3);
-      px(ctx, 61, 82, '#9e978b', 38, 2);
-      px(ctx, 62, 82, '#d6d1c4', 36, 1);
+      // Classical triangular golden treasury pediment crown above the lintel
+      for (let row = 0; row < 8; row++) {
+        const halfW = 14 + row * 4;
+        px(ctx, 80 - halfW - 1, 32 + row, '#140f0c', halfW * 2 + 2, 1);
+        px(ctx, 80 - halfW, 32 + row, row < 2 ? '#fef08a' : '#d49b28', halfW * 2, 1);
+        if (row >= 2 && halfW > 6) {
+          px(ctx, 80 - halfW + 4, 32 + row, '#1d2d4f', (halfW - 4) * 2, 1);
+        }
+      }
+      // Gleaming gold treasury coin emblem inside the pediment gable
+      fillPixelEllipse(ctx, 80, 36, 4, 3, '#f59e0b');
+      px(ctx, 78, 35, '#fef08a', 3, 2);
+      // Unmistakable grand royal fascia signboard reading ROYAL BANK!
+      drawStorefrontSignboard(ctx, 80, 41, 'ROYAL BANK', {
+        bg: '#162442',
+        trim: '#eab308',
+        text: '#fef08a',
+        rivet: '#ffffff'
+      });
+      // Grand arched steel-and-brass studded double vault doors + marble steps
+      px(ctx, 64, 54, '#1c140f', 32, 29);
+      px(ctx, 66, 56, '#78461e', 28, 27);
+      px(ctx, 68, 58, '#965a28', 11, 24);
+      px(ctx, 81, 58, '#965a28', 11, 24);
+      px(ctx, 79, 56, '#1c140f', 2, 27);
+      // Gilded iron lockplates & twin ring handles
+      px(ctx, 68, 63, '#d49b28', 11, 1);
+      px(ctx, 81, 63, '#d49b28', 11, 1);
+      px(ctx, 74, 68, '#fde047', 4, 4);
+      px(ctx, 82, 68, '#fde047', 4, 4);
+      px(ctx, 75, 69, '#b45309', 2, 2);
+      px(ctx, 83, 69, '#b45309', 2, 2);
+      // Wide grand marble steps
+      px(ctx, 56, 82, '#1c140f', 48, 4);
+      px(ctx, 57, 82, '#bdb6a8', 46, 3);
+      px(ctx, 58, 82, '#f5f2ea', 44, 1);
     })
   );
 
-  // 6. Mira's Royal Boutique (96x84): Tapered royal mulberry-plum scalloped shingles, glowing salon bay windows & gilded mirror plaque!
+  // 6. Mira's Royal Boutique (96x84): Royal mulberry-plum shingles, scalloped boutique awnings & SALON signboard!
   map.set(
     'cottage_salon',
     makeCanvas(96, 84, (ctx) => {
@@ -581,7 +756,18 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         trimBeam: '#4f285c',
         trimHi: '#804794'
       });
+      // Scalloped plum-and-gold velvet window canopies
+      for (const ax of [16, 64]) {
+        px(ctx, ax, 54, '#1c140f', 16, 5);
+        px(ctx, ax + 1, 55, '#7e22ce', 14, 3);
+        px(ctx, ax + 1, 57, '#fde047', 14, 1);
+      }
       drawArchedDoorAndPlaque(ctx, 39, 57, 'mirror');
+      drawStorefrontSignboard(ctx, 48, 44, 'SALON', {
+        bg: '#3f1654',
+        trim: '#eab308',
+        text: '#fdf2f8'
+      });
     })
   );
 
@@ -667,11 +853,12 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 47, 3, '#ffffff', 2, 2);
 
       drawArchedDoorAndPlaque(ctx, 39, 89, 'window');
-      px(ctx, 41, 81, '#1c140f', 14, 10);
-      px(ctx, 42, 82, '#312e81', 12, 8);
-      px(ctx, 47, 83, '#fde047', 2, 6);
-      px(ctx, 45, 85, '#fde047', 6, 2);
-      px(ctx, 47, 85, '#ffffff', 2, 2);
+      drawStorefrontSignboard(ctx, 48, 79, 'MAGE', {
+        bg: '#1e1b4b',
+        trim: '#eab308',
+        text: '#bae6fd',
+        rivet: '#fde047'
+      });
     })
   );
 
@@ -758,6 +945,12 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 61, 53, '#1e3a8a', 6, 2);
       px(ctx, 63, 44, '#f8fafc', 2, 10);
       px(ctx, 60, 47, '#fde047', 8, 2);
+      drawStorefrontSignboard(ctx, 64, 52, 'KNIGHTS', {
+        bg: '#451212',
+        trim: '#eab308',
+        text: '#fef08a',
+        rivet: '#cbd5e1'
+      });
     })
   );
 
@@ -834,18 +1027,15 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 52, 5, '#fde047', 5, 1);
 
       drawArchedDoorAndPlaque(ctx, 39, 85, 'window');
-      px(ctx, 41, 76, '#1c140f', 14, 10);
-      px(ctx, 42, 77, '#c7b08e', 12, 8);
-      px(ctx, 44, 78, '#6b3e1f', 2, 6);
-      px(ctx, 46, 78, '#6b3e1f', 1, 1);
-      px(ctx, 46, 83, '#6b3e1f', 1, 1);
-      px(ctx, 46, 79, '#f5f0e1', 1, 4);
-      px(ctx, 45, 81, '#d97706', 7, 1);
-      px(ctx, 51, 80, '#e2e8f0', 2, 3);
+      drawStorefrontSignboard(ctx, 48, 74, 'BOWS', {
+        bg: '#154025',
+        trim: '#d49b28',
+        text: '#fef08a'
+      });
     })
   );
 
-  // 10. Valenhold Pet Sanctuary (96x84, 3x2 footprint): Sculpted woodland-emerald shingled lodge, glowing flowerbox windows & paw crest!
+  // 10. Valenhold Pet Sanctuary (96x84, 3x2 footprint): Sculpted woodland-emerald shingled lodge, glowing flowerbox windows & PETS signboard!
   map.set(
     'cottage_pet_sanctuary',
     makeCanvas(96, 84, (ctx) => {
@@ -864,19 +1054,15 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         trimHi: '#7d4e29'
       });
       drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
-      // Crisp golden paw print sanctuary crest plaque above the arched door
-      px(ctx, 41, 47, '#1c140f', 14, 11);
-      px(ctx, 42, 48, '#174d2c', 12, 9);
-      px(ctx, 43, 50, '#fde047', 2, 2);
-      px(ctx, 46, 49, '#fef08a', 2, 2);
-      px(ctx, 49, 49, '#fef08a', 2, 2);
-      px(ctx, 51, 50, '#fde047', 2, 2);
-      px(ctx, 45, 52, '#f59e0b', 6, 4);
-      px(ctx, 46, 52, '#fde047', 4, 2);
+      drawStorefrontSignboard(ctx, 48, 44, 'PETS', {
+        bg: '#144527',
+        trim: '#e0a938',
+        text: '#fef9c3'
+      });
     })
   );
 
-  // 11. Valenhold Grand Library (96x84, 3x2 footprint): Tapered Oxford sapphire-slate shingles, warm dressed limestone pilasters, candlelit arched windows & open tome crest!
+  // 11. Valenhold Grand Library (96x84, 3x2 footprint): Tapered Oxford sapphire-slate shingles, warm dressed limestone pilasters, candlelit arched windows & LIBRARY signboard!
   map.set(
     'cottage_library',
     makeCanvas(96, 84, (ctx) => {
@@ -917,19 +1103,15 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         trimHi: '#4f689c'
       });
       drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
-      // Illuminated golden Open Tome crest plaque centered above the archway
-      px(ctx, 40, 46, '#1c140f', 16, 12);
-      px(ctx, 41, 47, '#d49b28', 14, 10);
-      px(ctx, 42, 48, '#1e3566', 12, 8);
-      px(ctx, 43, 49, '#fef9c3', 4, 6);
-      px(ctx, 49, 49, '#fef9c3', 4, 6);
-      px(ctx, 47, 49, '#d97706', 2, 6);
-      px(ctx, 44, 51, '#c9382e', 2, 1);
-      px(ctx, 50, 51, '#2563eb', 2, 1);
+      drawStorefrontSignboard(ctx, 48, 44, 'LIBRARY', {
+        bg: '#172b54',
+        trim: '#eab308',
+        text: '#fef9c3'
+      });
     })
   );
 
-  // 12. Barnaby's Boathouse (96x84): Weathered lake-slate coastal shingles, warm hearth chimney & golden fish plaque!
+  // 12. Barnaby's Boathouse (96x84): Weathered lake-slate coastal shingles, warm hearth chimney, lifebuoy & BAIT signboard!
   map.set(
     'cottage_boathouse',
     makeCanvas(96, 84, (ctx) => {
@@ -948,17 +1130,19 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         trimHi: '#7d5430'
       });
       drawStoneChimney(ctx, 2, 5, 57);
+      // Coiled nautical rope & red-white harbor ring hanging by the east boathouse timber
+      fillPixelEllipse(ctx, 78, 70, 4, 4, '#140f0c');
+      fillPixelEllipse(ctx, 78, 70, 3, 3, '#ef4444');
+      px(ctx, 77, 67, '#f8fafc', 2, 2);
+      px(ctx, 77, 71, '#f8fafc', 2, 2);
+      px(ctx, 77, 69, '#4f331c', 2, 2);
       drawArchedDoorAndPlaque(ctx, 41, 57, 'window');
-      // Hanging golden lakeside fish plaque over the boathouse arch
-      px(ctx, 43, 47, '#1c140f', 14, 9);
-      px(ctx, 44, 48, '#234c66', 12, 7);
-      px(ctx, 44, 48, '#3d7fa6', 12, 1);
-      // Crisp pixel trout emblem (tail on left, golden-silver body, dark eye)
-      px(ctx, 45, 50, '#93c5fd', 2, 3);
-      px(ctx, 47, 50, '#fde047', 6, 3);
-      px(ctx, 48, 49, '#fef08a', 4, 1);
-      px(ctx, 53, 51, '#fde047', 2, 1);
-      px(ctx, 51, 50, '#0f172a', 1, 1);
+      drawStorefrontSignboard(ctx, 50, 44, 'BAIT', {
+        bg: '#153a54',
+        trim: '#d49b28',
+        text: '#fef08a',
+        rivet: '#7dd3fc'
+      });
     })
   );
 
