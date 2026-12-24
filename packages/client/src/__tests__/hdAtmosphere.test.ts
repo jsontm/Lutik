@@ -6,8 +6,23 @@ import {
   HdAtmosphereEngine,
   resolveHdLightingProfile
 } from '../hdAtmosphere';
+import { resolveHdTerrainKey } from '../hdArtPack';
 
 describe('HD-2D Retro Graphics Pass — Lighting, Water Depth & Living World', () => {
+  it('maps every core overworld, coastal, alpine, and dungeon tile to a seamless HD macro-tile texture', () => {
+    expect(resolveHdTerrainKey('grass')).toBe('grass');
+    expect(resolveHdTerrainKey('tree')).toBe('grass');
+    expect(resolveHdTerrainKey('path')).toBe('dirt');
+    expect(resolveHdTerrainKey('stone')).toBe('stone');
+    expect(resolveHdTerrainKey('fountain')).toBe('stone');
+    expect(resolveHdTerrainKey('sand')).toBe('sand');
+    expect(resolveHdTerrainKey('snow')).toBe('snow');
+    expect(resolveHdTerrainKey('floor_crypt')).toBe('dungeon');
+    expect(resolveHdTerrainKey('bridge')).toBe('wood_bridge');
+    expect(resolveHdTerrainKey('cliff')).toBe('cliff');
+    expect(resolveHdTerrainKey('water')).toBe('water');
+  });
+
   it('resolves distinct lighting profiles across morning, golden, day, night, interiors, dungeons, and caldera', () => {
     const morning = resolveHdLightingProfile('valenhold', false, 'morning');
     const day = resolveHdLightingProfile('valenhold', false, 'day');

@@ -126,6 +126,14 @@ import {
   type HdLightingProfile,
   type HdTimeMood
 } from './hdAtmosphere';
+import {
+  drawHdMacroTile,
+  getHdEnhancedSprite,
+  hdArtPack,
+  paintHdOrganicBiomeTransitions,
+  resolveHdTerrainKey,
+  type HdTreeKey
+} from './hdArtPack';
 
 /**
  * Only monsters with wings or magical levitation should hover above the terrain.
@@ -2760,15 +2768,46 @@ export class WorldRenderer {
           ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
         } else if (tile === 'water') {
           const wDepth = this.waterDepthGrid ? this.waterDepthGrid[y * this.map.width + x] : 3;
-          const waterImg =
-            this.hdGraphicsEnabled && wDepth === 1
-              ? tileAtlas.shallowWaterFrames[waterFrame]
-              : tileAtlas.waterFrames[waterFrame];
-          ctx.drawImage(waterImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
-          // Subtle mid-shallows translucent aqua blend on depth-2 ring
-          if (this.hdGraphicsEnabled && wDepth === 2) {
-            ctx.fillStyle = 'rgba(56, 178, 206, 0.14)';
-            ctx.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+          const hdWaterTex = this.hdGraphicsEnabled ? hdArtPack.getTerrain('water') : null;
+          if (hdWaterTex) {
+            const natW = hdWaterTex.naturalWidth;
+            const cellW = natW / 4;
+            const cellH = hdWaterTex.naturalHeight / 4;
+            const mx = ((x % 4) + 4) % 4;
+            const my = ((y % 4) + 4) % 4;
+            const driftX = (now * 0.009 + Math.sin(now / 2200 + y * 0.35) * 3.5) % natW;
+            const sx = (((mx * cellW + driftX) % natW) + natW) % natW;
+            const sy = my * cellH;
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            if (sx + cellW <= natW) {
+              ctx.drawImage(hdWaterTex, sx, sy, cellW, cellH, x * ts, y * ts, ts + 0.5, ts + 0.5);
+            } else {
+              const firstW = natW - sx;
+              const secondW = cellW - firstW;
+              const firstDestW = (firstW / cellW) * (ts + 0.5);
+              ctx.drawImage(hdWaterTex, sx, sy, firstW, cellH, x * ts, y * ts, firstDestW + 0.3, ts + 0.5);
+              ctx.drawImage(hdWaterTex, 0, sy, secondW, cellH, x * ts + firstDestW, y * ts, ts + 0.5 - firstDestW, ts + 0.5);
+            }
+            if (wDepth === 1) {
+              ctx.fillStyle = 'rgba(72, 218, 224, 0.3)';
+              ctx.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+            } else if (wDepth === 2) {
+              ctx.fillStyle = 'rgba(46, 182, 206, 0.14)';
+              ctx.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+            }
+            ctx.restore();
+          } else {
+            const waterImg =
+              this.hdGraphicsEnabled && wDepth === 1
+                ? tileAtlas.shallowWaterFrames[waterFrame]
+                : tileAtlas.waterFrames[waterFrame];
+            ctx.drawImage(waterImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+            // Subtle mid-shallows translucent aqua blend on depth-2 ring
+            if (this.hdGraphicsEnabled && wDepth === 2) {
+              ctx.fillStyle = 'rgba(56, 178, 206, 0.14)';
+              ctx.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+            }
           }
           // Subtle animated sunlight / golden-hour / moonlight reflection glint ripples
           const phase = now / 860 + x * 0.73 + y * 1.19;
@@ -2855,6 +2894,7 @@ export class WorldRenderer {
     }
 
     // 1C. HD-2D Real-Time Mirror Water Reflections + Footprints + Interactive Swaying Meadow Grass!
+    const hdSailboat = this.hdGraphicsEnabled ? hdArtPack.getProp('sailboat') : null;
     if (this.hdGraphicsEnabled) {
       this.hdAtmosphere.syncZone(this.map);
       this.hdAtmosphere.recordPlayerStep(this.map, selfPos.x, selfPos.y, this.localAimX, this.localAimY, now);
@@ -2863,7 +2903,7 @@ export class WorldRenderer {
       if (!isCaldera && this.terrainAnimatedTiles.length > 0) {
         const boatBobRefl = Math.sin(now / 650) * 1.6;
         const reflectors: Array<{
-          canvas: HTMLCanvasElement;
+          canvas: HTMLCanvasElement | HTMLImageElement;
           worldX: number;
           worldY: number;
           drawW: number;
@@ -2872,39 +2912,61 @@ export class WorldRenderer {
         }> = [];
 
         if (this.map.id === 'tutorial_harbor') {
-          reflectors.push({
-            canvas: sceneryAtlas.boatHull,
-            worldX: 31.85,
-            worldY: 14.22 + boatBobRefl / ts,
-            drawW: 4.0 * ts,
-            drawH: 2.2 * ts,
-            alpha: 0.28
-          });
-          reflectors.push({
-            canvas: sceneryAtlas.boatSail,
-            worldX: 31.85,
-            worldY: 14.36 + boatBobRefl / ts,
-            drawW: 4.0 * ts,
-            drawH: 3.1 * ts,
-            alpha: 0.21
-          });
+          if (hdSailboat) {
+            reflectors.push({
+              canvas: hdSailboat,
+              worldX: 31.88,
+              worldY: 13.52 + boatBobRefl / ts,
+              drawW: 4.35 * ts,
+              drawH: 3.38 * ts,
+              alpha: 0.42
+            });
+          } else {
+            reflectors.push({
+              canvas: sceneryAtlas.boatHull,
+              worldX: 31.85,
+              worldY: 14.22 + boatBobRefl / ts,
+              drawW: 4.0 * ts,
+              drawH: 2.2 * ts,
+              alpha: 0.28
+            });
+            reflectors.push({
+              canvas: sceneryAtlas.boatSail,
+              worldX: 31.85,
+              worldY: 14.36 + boatBobRefl / ts,
+              drawW: 4.0 * ts,
+              drawH: 3.1 * ts,
+              alpha: 0.21
+            });
+          }
         } else if (isValenhold) {
-          reflectors.push({
-            canvas: sceneryAtlas.boatHull,
-            worldX: 3.45,
-            worldY: 30.12 + boatBobRefl / ts,
-            drawW: 4.0 * ts,
-            drawH: 2.1 * ts,
-            alpha: 0.28
-          });
-          reflectors.push({
-            canvas: sceneryAtlas.boatSail,
-            worldX: 3.45,
-            worldY: 30.24 + boatBobRefl / ts,
-            drawW: 4.0 * ts,
-            drawH: 3.0 * ts,
-            alpha: 0.21
-          });
+          if (hdSailboat) {
+            reflectors.push({
+              canvas: hdSailboat,
+              worldX: 3.48,
+              worldY: 29.42 + boatBobRefl / ts,
+              drawW: 4.35 * ts,
+              drawH: 3.38 * ts,
+              alpha: 0.42
+            });
+          } else {
+            reflectors.push({
+              canvas: sceneryAtlas.boatHull,
+              worldX: 3.45,
+              worldY: 30.12 + boatBobRefl / ts,
+              drawW: 4.0 * ts,
+              drawH: 2.1 * ts,
+              alpha: 0.28
+            });
+            reflectors.push({
+              canvas: sceneryAtlas.boatSail,
+              worldX: 3.45,
+              worldY: 30.24 + boatBobRefl / ts,
+              drawW: 4.0 * ts,
+              drawH: 3.0 * ts,
+              alpha: 0.21
+            });
+          }
         }
 
         // Reflect heroes standing on piers, bridges, or shores adjacent to water!
@@ -2939,19 +3001,43 @@ export class WorldRenderer {
         }
 
         // Reflect shoreline trees perched on north banks of lakes & ponds
+        const isAlpineOrDarkWood =
+          this.map.id === 'frostpeak_summit' ||
+          this.map.id === 'glacier_ridge' ||
+          this.map.id === 'whisperwood' ||
+          this.map.id === 'briarwood_thicket';
         for (let y = Math.max(0, minTileY - 1); y <= maxTileY; y++) {
           const row = this.map.tiles[y];
           for (let x = minTileX; x <= maxTileX; x++) {
             if (row[x] === 'tree' && (this.map.tiles[y + 1]?.[x] === 'water' || this.map.tiles[y + 2]?.[x] === 'water')) {
-              const treeImg = tileAtlas.treeCanopies[hash2d(x, y, 313) % tileAtlas.treeCanopies.length];
-              reflectors.push({
-                canvas: treeImg,
-                worldX: x + 0.5,
-                worldY: y + 1.0,
-                drawW: Math.round(ts * (treeImg.width / 32)),
-                drawH: Math.round(ts * (treeImg.height / 32)),
-                alpha: 0.22
-              });
+              const treeKey: HdTreeKey = isAlpineOrDarkWood
+                ? 'pine'
+                : hash2d(x, y, 313) % 4 === 3
+                  ? 'blossom'
+                  : 'oak';
+              const hdTree = hdArtPack.getTree(treeKey);
+              if (hdTree) {
+                const drawH = Math.round(ts * 2.25);
+                const drawW = Math.round(drawH * (hdTree.naturalWidth / Math.max(1, hdTree.naturalHeight)));
+                reflectors.push({
+                  canvas: hdTree,
+                  worldX: x + 0.5,
+                  worldY: y + 0.96,
+                  drawW,
+                  drawH,
+                  alpha: 0.24
+                });
+              } else {
+                const treeImg = tileAtlas.treeCanopies[hash2d(x, y, 313) % tileAtlas.treeCanopies.length];
+                reflectors.push({
+                  canvas: treeImg,
+                  worldX: x + 0.5,
+                  worldY: y + 1.0,
+                  drawW: Math.round(ts * (treeImg.width / 32)),
+                  drawH: Math.round(ts * (treeImg.height / 32)),
+                  alpha: 0.22
+                });
+              }
             }
           }
         }
@@ -3022,21 +3108,37 @@ export class WorldRenderer {
     // Moored Valenhold Sailboat Hull & Boarding Deck (Starfall Harbor East Pier + Valenhold Haven West Harbor Dock!)
     const boatBobPx = Math.sin(now / 650) * 1.6;
     if (this.map.id === 'tutorial_harbor') {
-      ctx.drawImage(
-        sceneryAtlas.boatHull,
-        29.85 * ts,
-        11.45 * ts + boatBobPx,
-        4.0 * ts,
-        3.0 * ts
-      );
+      if (hdSailboat) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(hdSailboat, 29.7 * ts, 10.4 * ts + boatBobPx, 4.35 * ts, 3.38 * ts);
+        ctx.restore();
+      } else {
+        ctx.drawImage(
+          sceneryAtlas.boatHull,
+          29.85 * ts,
+          11.45 * ts + boatBobPx,
+          4.0 * ts,
+          3.0 * ts
+        );
+      }
     } else if (isValenhold) {
-      ctx.drawImage(
-        sceneryAtlas.boatHull,
-        1.45 * ts,
-        27.45 * ts + boatBobPx,
-        4.0 * ts,
-        3.0 * ts
-      );
+      if (hdSailboat) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(hdSailboat, 1.3 * ts, 26.32 * ts + boatBobPx, 4.35 * ts, 3.38 * ts);
+        ctx.restore();
+      } else {
+        ctx.drawImage(
+          sceneryAtlas.boatHull,
+          1.45 * ts,
+          27.45 * ts + boatBobPx,
+          4.0 * ts,
+          3.0 * ts
+        );
+      }
     }
 
     if (this.tapMarker && now < this.tapMarker.expiresAt) {
@@ -4174,20 +4276,58 @@ export class WorldRenderer {
       }
     }
 
-    // Tall 44x56 sculpted trees & 2.5D Y-sorted carved fountains (matching foot-anchored colliders!)
+    // Tall sculpted trees & 2.5D Y-sorted carved fountains (matching foot-anchored colliders!)
+    const isAlpineOrDarkWoodZone =
+      this.map.id === 'frostpeak_summit' ||
+      this.map.id === 'glacier_ridge' ||
+      this.map.id === 'whisperwood' ||
+      this.map.id === 'briarwood_thicket';
+    const hdFountain = this.hdGraphicsEnabled ? hdArtPack.getProp('fountain') : null;
     for (let y = minTileY; y <= maxTileY; y++) {
       const row = this.map.tiles[y];
       for (let x = minTileX; x <= maxTileX; x++) {
         const tile = row[x];
         if (tile === 'tree') {
+          const hdTreeKey: HdTreeKey = isAlpineOrDarkWoodZone
+            ? 'pine'
+            : hash2d(x, y, 313) % 4 === 3
+              ? 'blossom'
+              : 'oak';
+          const hdTree = this.hdGraphicsEnabled ? hdArtPack.getTree(hdTreeKey) : null;
           const treeImg = tileAtlas.treeCanopies[hash2d(x, y, 313) % tileAtlas.treeCanopies.length];
           yItems.push({
             sortY: (y + 0.96) * ts,
             draw: () => {
+              const groundY = Math.round((y + 0.96) * ts);
+              if (hdTree) {
+                const drawH = Math.round(ts * 2.35);
+                const drawW = Math.round(drawH * (hdTree.naturalWidth / Math.max(1, hdTree.naturalHeight)));
+                const drawY = Math.round(groundY - drawH * 0.94);
+                const baseHalfW = Math.max(ts * 0.28, Math.round(drawW * 0.28));
+                if (this.activeHdProfile) {
+                  this.hdAtmosphere.drawDirectionalCastShadow(
+                    ctx,
+                    (x + 0.5) * ts,
+                    groundY,
+                    drawW * 0.44,
+                    ts * 0.28,
+                    this.activeHdProfile
+                  );
+                }
+                this.drawGroundedContactShadow(ctx, (x + 0.5) * ts, groundY, baseHalfW);
+                const sway = Math.sin(now * 0.0017 + x * 0.47 + y * 0.31) * 0.024;
+                ctx.save();
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.translate((x + 0.5) * ts, groundY);
+                ctx.transform(1, 0, sway, 1, 0, 0);
+                ctx.drawImage(hdTree, Math.round(-drawW / 2), Math.round(drawY - groundY), drawW, drawH);
+                ctx.restore();
+                return;
+              }
               const drawW = Math.round(ts * (treeImg.width / 32));
               const drawH = Math.round(ts * (treeImg.height / 32));
               const metrics = getSpriteGroundMetrics(treeImg);
-              const groundY = Math.round((y + 0.96) * ts);
               const drawX = Math.round((x + 0.5) * ts - drawW / 2);
               const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
               const baseHalfW = Math.max(ts * 0.22, Math.round(drawW * metrics.baseHalfWFrac));
@@ -4217,12 +4357,36 @@ export class WorldRenderer {
           });
         } else if (tile === 'fountain') {
           const fountainImg = tileAtlas.fountainFrames[fountainFrame];
-          yItems.push({
-            sortY: (y + 0.72) * ts,
-            draw: () => {
-              ctx.drawImage(fountainImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
-            }
-          });
+          const isRightHalfOfPairedFountain = Boolean(hdFountain && row[x - 1] === 'fountain');
+          const isLeftHalfOfPairedFountain = Boolean(hdFountain && row[x + 1] === 'fountain');
+          if (!isRightHalfOfPairedFountain) {
+            yItems.push({
+              sortY: (y + 0.88) * ts,
+              draw: () => {
+                if (hdFountain) {
+                  const drawW = Math.round(ts * (isLeftHalfOfPairedFountain ? 2.02 : 1.12));
+                  const drawH = Math.round(drawW * (hdFountain.naturalHeight / Math.max(1, hdFountain.naturalWidth)));
+                  const cx = (x + (isLeftHalfOfPairedFountain ? 1.0 : 0.5)) * ts;
+                  const cy = (y + 0.54) * ts;
+                  if (this.activeHdProfile) {
+                    this.hdAtmosphere.drawDirectionalCastShadow(ctx, cx, cy + drawH * 0.34, drawW * 0.45, ts * 0.24, this.activeHdProfile);
+                  }
+                  ctx.save();
+                  ctx.imageSmoothingEnabled = true;
+                  ctx.imageSmoothingQuality = 'high';
+                  ctx.drawImage(hdFountain, Math.round(cx - drawW / 2), Math.round(cy - drawH * 0.56), drawW, drawH);
+                  // Animated sparkling fountain spray droplets
+                  const sp = (now / 260 + x) % 1;
+                  ctx.fillStyle = 'rgba(232, 252, 255, 0.9)';
+                  ctx.fillRect(Math.round(cx - 2 + Math.sin(now / 140) * 3), Math.round(cy - drawH * 0.46 - sp * 4), 2, 2);
+                  ctx.fillRect(Math.round(cx + 3 - Math.cos(now / 160) * 3), Math.round(cy - drawH * 0.38 - (1 - sp) * 4), 2, 2);
+                  ctx.restore();
+                } else {
+                  ctx.drawImage(fountainImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+                }
+              }
+            });
+          }
         }
       }
     }
@@ -4230,18 +4394,29 @@ export class WorldRenderer {
     // Medieval Valenhold Village Cottages & standing village / interior props (braziers, counters, vaults, racks)
     if (isValenhold) {
       for (const b of VALENHOLD_BUILDINGS) {
-        const img = sceneryAtlas.buildings.get(b.kind);
+        const hdBuilding = this.hdGraphicsEnabled ? hdArtPack.getBuilding(b.kind) : null;
+        const img = hdBuilding ?? sceneryAtlas.buildings.get(b.kind);
         if (!img) continue;
         yItems.push({
           sortY: (b.y + b.h) * ts,
           draw: () => {
-            const tileUnit = img.width / b.w;
-            const overhangTiles = Math.max(0.5, img.height / tileUnit - b.h);
+            const natW = 'naturalWidth' in img ? img.naturalWidth : img.width;
+            const natH = 'naturalHeight' in img ? img.naturalHeight : img.height;
+            const tileUnit = natW / b.w;
+            const overhangTiles = Math.max(0.5, natH / tileUnit - b.h);
             const drawX = b.x * ts;
             const drawY = (b.y - overhangTiles) * ts;
             const drawW = b.w * ts;
             const drawH = (b.h + overhangTiles) * ts;
-            ctx.drawImage(img, drawX, drawY, drawW, drawH);
+            if (hdBuilding) {
+              ctx.save();
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(img, drawX, drawY, drawW, drawH);
+              ctx.restore();
+            } else {
+              ctx.drawImage(img, drawX, drawY, drawW, drawH);
+            }
 
             // Cozy rising pixel chimney smoke above Orin's Stone Forge
             if (b.hasChimneySmoke) {
@@ -4353,33 +4528,35 @@ export class WorldRenderer {
       }
     }
 
-    // Moored Sailboat Foreground Mast & Billowing Sail (Starfall Harbor East Pier + Valenhold Haven West Harbor Dock!)
-    if (this.map.id === 'tutorial_harbor') {
-      yItems.push({
-        sortY: 11.92 * ts,
-        draw: () => {
-          ctx.drawImage(
-            sceneryAtlas.boatSail,
-            29.85 * ts,
-            8.8 * ts + boatBobPx,
-            4.0 * ts,
-            3.5 * ts
-          );
-        }
-      });
-    } else if (isValenhold) {
-      yItems.push({
-        sortY: 27.92 * ts,
-        draw: () => {
-          ctx.drawImage(
-            sceneryAtlas.boatSail,
-            1.45 * ts,
-            24.8 * ts + boatBobPx,
-            4.0 * ts,
-            3.5 * ts
-          );
-        }
-      });
+    // Moored Sailboat Foreground Mast & Billowing Sail (only in Classic mode; HD-2D renders unified AAA sailboat!)
+    if (!hdSailboat) {
+      if (this.map.id === 'tutorial_harbor') {
+        yItems.push({
+          sortY: 11.92 * ts,
+          draw: () => {
+            ctx.drawImage(
+              sceneryAtlas.boatSail,
+              29.85 * ts,
+              8.8 * ts + boatBobPx,
+              4.0 * ts,
+              3.5 * ts
+            );
+          }
+        });
+      } else if (isValenhold) {
+        yItems.push({
+          sortY: 27.92 * ts,
+          draw: () => {
+            ctx.drawImage(
+              sceneryAtlas.boatSail,
+              1.45 * ts,
+              24.8 * ts + boatBobPx,
+              4.0 * ts,
+              3.5 * ts
+            );
+          }
+        });
+      }
     }
 
     const standingProps = this.getMapProps();
@@ -4389,11 +4566,24 @@ export class WorldRenderer {
         if (prop.x < minTileX - 2 || prop.x > maxTileX + 2 || prop.y < minTileY - 2 || prop.y > maxTileY + 2) {
           continue;
         }
+        const hdPropImg = this.hdGraphicsEnabled
+          ? prop.kind === 'brazier'
+            ? hdArtPack.getProp('brazier')
+            : prop.kind === 'stump'
+              ? hdArtPack.getProp('stump')
+              : prop.kind === 'fence_h'
+                ? hdArtPack.getProp('fence')
+                : prop.kind === 'rock'
+                  ? hdArtPack.getProp('ore')
+                  : prop.kind === 'fern'
+                    ? hdArtPack.getProp('bush')
+                    : null
+          : null;
         const img =
           prop.kind === 'brazier'
             ? sceneryAtlas.brazierFrames[brazierFrame]
             : sceneryAtlas.props.get(prop.kind);
-        if (!img) continue;
+        if (!hdPropImg && !img) continue;
         const isVault = prop.kind === 'vault_door';
         const isCounter = prop.kind === 'bank_counter';
         const isGroundedProp =
@@ -4412,14 +4602,45 @@ export class WorldRenderer {
         yItems.push({
           sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : 0.92)) * ts,
           draw: () => {
-            if (isVault) {
+            if (hdPropImg) {
+              const cx = (prop.x + 0.5) * ts;
+              const groundY = Math.round((prop.y + 0.94) * ts);
+              let dw = ts * 1.12;
+              let dh = Math.round(dw * (hdPropImg.naturalHeight / Math.max(1, hdPropImg.naturalWidth)));
+              if (prop.kind === 'brazier') {
+                dh = Math.round(ts * 1.28);
+                dw = Math.round(dh * (hdPropImg.naturalWidth / Math.max(1, hdPropImg.naturalHeight)));
+              } else if (prop.kind === 'fence_h') {
+                dw = Math.round(ts * 1.24);
+                dh = Math.round(dw * (hdPropImg.naturalHeight / Math.max(1, hdPropImg.naturalWidth)));
+              }
+              if (this.activeHdProfile) {
+                this.hdAtmosphere.drawDirectionalCastShadow(ctx, cx, groundY, dw * 0.38, ts * 0.16, this.activeHdProfile);
+              }
+              this.drawGroundedContactShadow(ctx, cx, groundY, Math.round(dw * 0.34));
+              ctx.save();
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              const drawY = Math.round(groundY - dh * 0.9);
+              ctx.drawImage(hdPropImg, Math.round(cx - dw / 2), drawY, dw, dh);
+              // Subtle live flame shimmer on brazier bowl
+              if (prop.kind === 'brazier') {
+                const flick = 0.18 + 0.14 * Math.sin(now / 120 + prop.x * 2.7 + prop.y);
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = `rgba(255, 198, 92, ${flick.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(cx, drawY + dh * 0.28, ts * 0.26, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.restore();
+            } else if (isVault && img) {
               const scale = 1.24;
               const drawW = ts * scale;
               const drawH = ts * scale;
               const drawX = (prop.x + 0.5) * ts - drawW / 2;
               const drawY = (prop.y + 0.5) * ts - drawH * 0.55;
               ctx.drawImage(img, drawX, drawY, drawW, drawH);
-            } else if (isGroundedProp) {
+            } else if (isGroundedProp && img) {
               const metrics = getSpriteGroundMetrics(img);
               const groundY = Math.round((prop.y + 0.94) * ts);
               const drawY = Math.round(groundY - metrics.bottomFrac * ts);
@@ -4430,7 +4651,7 @@ export class WorldRenderer {
                 const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
                 this.drawGroundEmbeddingDetail(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW, underTile, prop.x * 9 + prop.y * 17);
               }
-            } else {
+            } else if (img) {
               ctx.drawImage(img, prop.x * ts, prop.y * ts, ts, ts);
             }
           }
@@ -5395,6 +5616,14 @@ export class WorldRenderer {
                   : 'tree_oak';
         const fullTreeImg = this.atlas.objects.get(speciesKey);
         const stumpImg = this.atlas.objects.get('tree_stump');
+        const hdTreeKey: HdTreeKey =
+          node.tierId === 'willow_tree' || node.tierId === 'ashen_tree' || node.tierId === 'elderwood_tree'
+            ? 'pine'
+            : node.tierId === 'birch_tree' || hash2d(node.x, node.y, 313) % 4 === 3
+              ? 'blossom'
+              : 'oak';
+        const hdTreeImg = this.hdGraphicsEnabled ? hdArtPack.getTree(hdTreeKey) : null;
+        const hdStumpImg = this.hdGraphicsEnabled ? hdArtPack.getProp('stump') : null;
         const labelColor =
           node.tierId === 'ashen_tree'
             ? '#fb923c'
@@ -5415,10 +5644,26 @@ export class WorldRenderer {
                 : '#4ade80';
 
         const groundY = Math.round((node.y + 0.96) * ts);
-        const treeDrawW = fullTreeImg ? Math.round(ts * (fullTreeImg.width / 32)) : ts;
-        const treeDrawH = fullTreeImg ? Math.round(ts * (fullTreeImg.height / 32)) : ts;
-        const treeMetrics = fullTreeImg ? getSpriteGroundMetrics(fullTreeImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.24 };
-        const stumpMetrics = stumpImg ? getSpriteGroundMetrics(stumpImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.34 };
+        const treeDrawH = hdTreeImg
+          ? Math.round(ts * 2.28)
+          : fullTreeImg
+            ? Math.round(ts * (fullTreeImg.height / 32))
+            : ts;
+        const treeDrawW = hdTreeImg
+          ? Math.round(treeDrawH * (hdTreeImg.naturalWidth / Math.max(1, hdTreeImg.naturalHeight)))
+          : fullTreeImg
+            ? Math.round(ts * (fullTreeImg.width / 32))
+            : ts;
+        const treeMetrics = hdTreeImg
+          ? { bottomFrac: 0.94, baseHalfWFrac: 0.28 }
+          : fullTreeImg
+            ? getSpriteGroundMetrics(fullTreeImg)
+            : { bottomFrac: 0.96, baseHalfWFrac: 0.24 };
+        const stumpMetrics = hdStumpImg
+          ? { bottomFrac: 0.93, baseHalfWFrac: 0.38 }
+          : stumpImg
+            ? getSpriteGroundMetrics(stumpImg)
+            : { bottomFrac: 0.94, baseHalfWFrac: 0.34 };
         const canopyTopY = isDepleted
           ? Math.round(groundY - stumpMetrics.bottomFrac * ts)
           : Math.round(groundY - treeMetrics.bottomFrac * treeDrawH);
@@ -5446,15 +5691,22 @@ export class WorldRenderer {
             ctx.imageSmoothingEnabled = false;
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (isDepleted) {
-              if (stumpImg) {
+              if (hdStumpImg) {
+                const sw = Math.round(ts * 1.12);
+                const sh = Math.round(sw * (hdStumpImg.naturalHeight / Math.max(1, hdStumpImg.naturalWidth)));
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(hdStumpImg, Math.round(cx - sw / 2), Math.round(groundY - sh * 0.88), sw, sh);
+              } else if (stumpImg) {
                 ctx.drawImage(stumpImg, Math.round(node.x * ts), Math.round(groundY - stumpMetrics.bottomFrac * ts), ts, ts);
               }
               this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 7 + node.y * 13);
               // Gravity-accelerated 90-degree timber felling fall into the stump!
               if (activeFell && fellElapsed < 780) {
-                const fellSprite = this.atlas.objects.get(activeFell.speciesKey) ?? fullTreeImg;
+                const fellSprite: HTMLCanvasElement | HTMLImageElement | undefined =
+                  hdTreeImg ?? this.atlas.objects.get(activeFell.speciesKey) ?? fullTreeImg;
                 if (fellSprite) {
-                  const fellMetrics = getSpriteGroundMetrics(fellSprite);
+                  const fellMetrics = hdTreeImg ? treeMetrics : getSpriteGroundMetrics(fellSprite as HTMLCanvasElement);
                   const fellTopY = Math.round(groundY - fellMetrics.bottomFrac * treeDrawH);
                   const t = fellElapsed / 780;
                   const fallFrac = Math.min(1, t / 0.68);
@@ -5465,6 +5717,10 @@ export class WorldRenderer {
 
                   ctx.save();
                   ctx.globalAlpha = fadeAlpha;
+                  if (hdTreeImg) {
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                  }
                   ctx.translate(cx, pivotY);
                   ctx.rotate(angle);
                   ctx.drawImage(fellSprite, Math.round(-treeDrawW / 2), Math.round(fellTopY - pivotY), treeDrawW, treeDrawH);
@@ -5488,7 +5744,7 @@ export class WorldRenderer {
                   }
                 }
               }
-            } else if (fullTreeImg) {
+            } else if (hdTreeImg || fullTreeImg) {
               const isShaking = activeHit && hitElapsed >= 0 && hitElapsed < 280;
               const damp = isShaking ? Math.exp(-hitElapsed / 115) : 0;
               const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 20) * damp * 3.8 * activeHit.dir) : 0;
@@ -5511,7 +5767,13 @@ export class WorldRenderer {
                 ctx.transform(1, 0, sway, 1, 0, 0);
               }
               if (shakeRot !== 0) ctx.rotate(shakeRot);
-              ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+              if (hdTreeImg) {
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(hdTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+              } else if (fullTreeImg) {
+                ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+              }
 
               // Progressive axe chop-notch carved visibly into the lower trunk!
               if (node.hp < node.maxHp) {
@@ -5589,10 +5851,19 @@ export class WorldRenderer {
                   ? 'ore_iron'
                   : 'ore_copper';
         const oreImg = this.atlas.objects.get(oreKey);
-        const drawW = oreImg ? Math.round(ts * (oreImg.width / 32)) : ts;
-        const drawH = oreImg ? Math.round(ts * (oreImg.height / 32)) : ts;
+        const hdOreImg = this.hdGraphicsEnabled && !isDepleted ? hdArtPack.getProp('ore') : null;
+        const drawW = hdOreImg ? Math.round(ts * 1.18) : oreImg ? Math.round(ts * (oreImg.width / 32)) : ts;
+        const drawH = hdOreImg
+          ? Math.round(drawW * (hdOreImg.naturalHeight / Math.max(1, hdOreImg.naturalWidth)))
+          : oreImg
+            ? Math.round(ts * (oreImg.height / 32))
+            : ts;
         const groundY = Math.round((node.y + 0.95) * ts);
-        const oreMetrics = oreImg ? getSpriteGroundMetrics(oreImg) : { bottomFrac: 0.95, baseHalfWFrac: 0.42 };
+        const oreMetrics = hdOreImg
+          ? { bottomFrac: 0.94, baseHalfWFrac: 0.42 }
+          : oreImg
+            ? getSpriteGroundMetrics(oreImg)
+            : { bottomFrac: 0.95, baseHalfWFrac: 0.42 };
         const topY = Math.round(groundY - oreMetrics.bottomFrac * drawH);
         const baseHalfW = Math.round(drawW * oreMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
@@ -5608,10 +5879,17 @@ export class WorldRenderer {
           draw: () => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
+            if (this.hdGraphicsEnabled && this.activeHdProfile) {
+              this.hdAtmosphere.drawDirectionalCastShadow(ctx, cx, groundY, drawW * 0.44, ts * 0.2, this.activeHdProfile);
+            }
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             const isShaking = !isDepleted && activeHit && hitElapsed >= 0 && hitElapsed < 240;
             const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 17) * Math.exp(-hitElapsed / 90) * 3.2 * activeHit.dir) : 0;
-            if (oreImg) {
+            if (hdOreImg) {
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(hdOreImg, Math.round(cx - drawW / 2) + shakeX, topY, drawW, drawH);
+            } else if (oreImg) {
               ctx.drawImage(oreImg, Math.round(cx - drawW / 2) + shakeX, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 13 + node.y * 7);
@@ -6270,11 +6548,15 @@ export class WorldRenderer {
           if (isBoard) {
             this.drawTownQuestBoard(ctx, npc, ts, now);
           } else {
+            if (this.hdGraphicsEnabled && this.activeHdProfile) {
+              this.hdAtmosphere.drawDirectionalCastShadow(ctx, x + ts / 2, Math.round(y + ts * 0.96), ts * 0.34, ts * 0.16, this.activeHdProfile);
+            }
             this.drawGroundedContactShadow(ctx, x + ts / 2, Math.round(y + ts * 0.96), ts * 0.28);
             if (img) {
               ctx.save();
               ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(img, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
+              const npcImg = this.hdGraphicsEnabled ? getHdEnhancedSprite(img) : img;
+              ctx.drawImage(npcImg, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
               ctx.restore();
             }
           }
@@ -6990,7 +7272,17 @@ export class WorldRenderer {
           if (faceLeft) ctx.scale(-1, 1);
           if (skewX !== 0) ctx.transform(1, 0, skewX, 1, 0, 0);
           ctx.scale(scaleX, scaleY);
-          ctx.drawImage(img, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
+          const hdDummy = this.hdGraphicsEnabled && mon.isTrainingDummy ? hdArtPack.getProp('dummy') : null;
+          if (hdDummy) {
+            const dh = Math.round(ts * 1.48);
+            const dw = Math.round(dh * (hdDummy.naturalWidth / Math.max(1, hdDummy.naturalHeight)));
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(hdDummy, -dw / 2, -dh * 0.94, dw, dh);
+          } else {
+            const renderMonImg = this.hdGraphicsEnabled ? getHdEnhancedSprite(img) : img;
+            ctx.drawImage(renderMonImg, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
+          }
           if (hitFlashAlpha > 0.03 && hitFlashImg) {
             ctx.globalAlpha = hitFlashAlpha;
             ctx.drawImage(hitFlashImg, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
@@ -8087,7 +8379,7 @@ export class WorldRenderer {
       }
       const weaponsSheathed = !weaponsDrawn;
 
-      const sprite = getFullCharacterSprite(
+      const rawHeroSprite = getFullCharacterSprite(
         p.classId,
         pose,
         renderEquippedLook,
@@ -8096,6 +8388,7 @@ export class WorldRenderer {
         isAimingWeapon,
         weaponsSheathed
       );
+      const sprite = this.hdGraphicsEnabled ? getHdEnhancedSprite(rawHeroSprite) : rawHeroSprite;
 
       const craftWalkTile = cookWalkTile ?? smithWalkTile;
       const heroBaseX = craftWalkTile ? craftWalkTile.x * ts : px;
@@ -16178,6 +16471,31 @@ export class WorldRenderer {
   ): void {
     const x = npc.x * ts;
     const y = npc.y * ts;
+    const hdBoard = this.hdGraphicsEnabled ? hdArtPack.getProp('quest_board') : null;
+    if (hdBoard) {
+      const drawW = Math.round(ts * 1.65);
+      const drawH = Math.round(drawW * (hdBoard.naturalHeight / Math.max(1, hdBoard.naturalWidth)));
+      const groundY = Math.round(y + ts * 0.96);
+      const drawX = Math.round(x + ts * 0.5 - drawW / 2);
+      const drawY = Math.round(groundY - drawH * 0.95);
+      if (this.activeHdProfile) {
+        this.hdAtmosphere.drawDirectionalCastShadow(ctx, x + ts * 0.5, groundY, drawW * 0.42, ts * 0.2, this.activeHdProfile);
+      }
+      this.drawGroundedContactShadow(ctx, x + ts * 0.5, groundY, drawW * 0.36);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(hdBoard, drawX, drawY, drawW, drawH);
+      // Warm living lantern halo pulse on the left lantern post
+      const pulse = 0.24 + 0.1 * Math.sin(now / 210 + npc.x);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255, 210, 108, ${pulse.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(drawX + drawW * 0.14, drawY + drawH * 0.56, ts * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     const theme = TOWN_QUEST_BOARDS[npc.id]?.theme ?? 'oak_gold';
 
     // Biome-tailored timber, roof, backing, and lantern palettes so every town board belongs to its region!
@@ -17419,7 +17737,11 @@ export class WorldRenderer {
    */
   private ensureTerrainCache(ts: number): void {
     if (!this.map) return;
-    const key = `${this.map.id}|${this.map.width}|${this.map.height}|${ts}|hd:${this.hdGraphicsEnabled ? 1 : 0}`;
+    if (this.hdGraphicsEnabled) {
+      hdArtPack.ensureLoaded();
+    }
+    const hdVer = this.hdGraphicsEnabled ? hdArtPack.version : 0;
+    const key = `${this.map.id}|${this.map.width}|${this.map.height}|${ts}|hd:${this.hdGraphicsEnabled ? 1 : 0}|hdv:${hdVer}`;
     if (this.terrainCacheCanvas && this.terrainCacheKey === key) return;
 
     const mapW = this.map.width * ts;
@@ -17489,51 +17811,77 @@ export class WorldRenderer {
       if (!s && !e && matches(tileAt(x + 1, y + 1))) cctx.drawImage(overlays.se, dx, dy, dw, dw);
     };
 
+    const useHdTextures = this.hdGraphicsEnabled && Boolean(hdArtPack.getTerrain('grass'));
+
     for (let y = 0; y < this.map.height; y++) {
       const row = this.map.tiles[y];
       for (let x = 0; x < this.map.width; x++) {
         const rawTile = row[x];
         const groundTile: TileType = isValenhold && rawTile === 'wall' ? 'grass' : rawTile;
 
-        if (groundTile === 'fountain') {
-          const stoneVars = tileAtlas.variants.get('stone');
-          if (stoneVars && stoneVars.length > 0) {
-            cctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
-          }
-        } else if (groundTile === 'water') {
+        if (groundTile === 'water') {
           this.terrainAnimatedTiles.push({ x, y, tile: 'water' });
-        } else if (groundTile === 'cliff' && y > 0 && y < this.map.height - 1 && (x === 0 || x === this.map.width - 1)) {
-          const sideVars = x === 0 ? tileAtlas.cliffWest : tileAtlas.cliffEast;
-          const tileImg = sideVars[hash2d(x, y, 17) % sideVars.length];
-          cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
-        } else {
-          const variants = tileAtlas.variants.get(groundTile);
-          if (variants && variants.length > 0) {
-            const tileImg = variants[hash2d(x, y, 17) % variants.length];
+          continue;
+        }
+
+        let drewHdTile = false;
+        if (useHdTextures) {
+          const hdKey = resolveHdTerrainKey(groundTile);
+          const hdTex = hdKey ? hdArtPack.getTerrain(hdKey) : null;
+          if (hdTex) {
+            cctx.save();
+            cctx.imageSmoothingEnabled = true;
+            cctx.imageSmoothingQuality = 'high';
+            drawHdMacroTile(cctx, hdTex, x, y, x * ts, y * ts, ts);
+            cctx.restore();
+            drewHdTile = true;
+            if (groundTile === 'lava_crack') {
+              this.terrainAnimatedTiles.push({ x, y, tile: 'lava_crack' });
+            }
+          }
+        }
+
+        if (!drewHdTile) {
+          if (groundTile === 'fountain') {
+            const stoneVars = tileAtlas.variants.get('stone');
+            if (stoneVars && stoneVars.length > 0) {
+              cctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
+            }
+          } else if (groundTile === 'cliff' && y > 0 && y < this.map.height - 1 && (x === 0 || x === this.map.width - 1)) {
+            const sideVars = x === 0 ? tileAtlas.cliffWest : tileAtlas.cliffEast;
+            const tileImg = sideVars[hash2d(x, y, 17) % sideVars.length];
             cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
-          }
-          if (groundTile === 'lava_crack') {
-            this.terrainAnimatedTiles.push({ x, y, tile: 'lava_crack' });
+          } else {
+            const variants = tileAtlas.variants.get(groundTile);
+            if (variants && variants.length > 0) {
+              const tileImg = variants[hash2d(x, y, 17) % variants.length];
+              cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+            }
+            if (groundTile === 'lava_crack') {
+              this.terrainAnimatedTiles.push({ x, y, tile: 'lava_crack' });
+            }
           }
         }
 
-        if (groundTile === 'path') {
-          drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
-        } else if (groundTile === 'stone') {
-          drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround);
-          drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
-          if (this.hdGraphicsEnabled) {
-            drawAutoEdge(x, y, tileAtlas.sandOverStone, isSandGround);
-            drawAutoEdge(x, y, tileAtlas.snowOverStone, isSnowGround);
+        if (!useHdTextures) {
+          if (groundTile === 'path') {
+            drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
+          } else if (groundTile === 'stone') {
+            drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround);
+            drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
+            if (this.hdGraphicsEnabled) {
+              drawAutoEdge(x, y, tileAtlas.sandOverStone, isSandGround);
+              drawAutoEdge(x, y, tileAtlas.snowOverStone, isSnowGround);
+            }
+          } else if (groundTile === 'sand' && this.hdGraphicsEnabled) {
+            drawAutoEdge(x, y, tileAtlas.pathOverSand, isDirtGround);
+            drawAutoEdge(x, y, tileAtlas.grassOverSand, isGrassGround);
+          } else if (groundTile === 'grass' && this.hdGraphicsEnabled) {
+            drawAutoEdge(x, y, tileAtlas.snowOverGrass, isSnowGround);
           }
-        } else if (groundTile === 'sand' && this.hdGraphicsEnabled) {
-          drawAutoEdge(x, y, tileAtlas.pathOverSand, isDirtGround);
-          drawAutoEdge(x, y, tileAtlas.grassOverSand, isGrassGround);
-        } else if (groundTile === 'grass' && this.hdGraphicsEnabled) {
-          drawAutoEdge(x, y, tileAtlas.snowOverGrass, isSnowGround);
         }
 
-        if (isMeadows && rawTile === 'grass') {
+        if (isMeadows && rawTile === 'grass' && !useHdTextures) {
           const decoRoll = hash2d(x, y, 919) % 100;
           if (decoRoll < 5) {
             const fern = sceneryAtlas.props.get('fern');
@@ -17548,11 +17896,30 @@ export class WorldRenderer {
       }
     }
 
+    // Soft organic curved biome transitions using real neighboring HD textures + dappled macro-sunlight!
+    if (useHdTextures) {
+      cctx.save();
+      cctx.imageSmoothingEnabled = true;
+      cctx.imageSmoothingQuality = 'high';
+      paintHdOrganicBiomeTransitions(cctx, this.map, ts, isValenhold);
+      cctx.restore();
+    }
+
     // Bake static groundLayer props (wildflower patches, arcane floor circles, courtyard carpets)
     const groundProps = this.getMapProps();
     if (groundProps) {
       for (const prop of groundProps) {
         if (!prop.groundLayer) continue;
+        if (useHdTextures && (prop.kind === 'flowers_red' || prop.kind === 'flowers_gold' || prop.kind === 'flowers_blue' || prop.kind === 'fern')) {
+          const hdBush = hdArtPack.getProp('bush');
+          if (hdBush && prop.kind === 'fern') {
+            cctx.save();
+            cctx.imageSmoothingEnabled = true;
+            cctx.drawImage(hdBush, prop.x * ts, prop.y * ts, ts, ts * 0.86);
+            cctx.restore();
+            continue;
+          }
+        }
         const img = sceneryAtlas.props.get(prop.kind);
         if (img) {
           const span = (prop.scaleTiles ?? 1) * ts;

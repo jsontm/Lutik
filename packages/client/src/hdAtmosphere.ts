@@ -896,7 +896,7 @@ export class HdAtmosphereEngine {
     minTileY: number,
     maxTileY: number,
     reflectors: Array<{
-      canvas: HTMLCanvasElement;
+      canvas: HTMLCanvasElement | HTMLImageElement;
       sx?: number;
       sy?: number;
       sw?: number;
@@ -933,8 +933,10 @@ export class HdAtmosphereEngine {
       const baseAlpha = ref.alpha ?? 0.28;
       const srcX = ref.sx ?? 0;
       const srcY = ref.sy ?? 0;
-      const srcW = ref.sw ?? ref.canvas.width;
-      const srcH = ref.sh ?? ref.canvas.height;
+      const natW = 'naturalWidth' in ref.canvas ? ref.canvas.naturalWidth : ref.canvas.width;
+      const natH = 'naturalHeight' in ref.canvas ? ref.canvas.naturalHeight : ref.canvas.height;
+      const srcW = ref.sw ?? natW;
+      const srcH = ref.sh ?? natH;
       if (srcW <= 0 || srcH <= 0) continue;
 
       const reflTopY = ref.worldY * ts;

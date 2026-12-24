@@ -22724,6 +22724,115 @@ button.clog-tile.is-selected {
   background: linear-gradient(180deg, #2d2115 0%, #1e160e 100%);
 }
 
+/* ==================== AAA RETRO HD-2D FANTASY RPG UI CHROME ==================== */
+body.hd-ui-enabled .hud-menu-btn {
+  border: 1.5px solid #d4a652;
+  background: linear-gradient(180deg, rgba(64, 46, 26, 0.94) 0%, rgba(30, 21, 14, 0.96) 100%);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 232, 168, 0.48),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+}
+
+body.hd-ui-enabled .hud-player-strip {
+  border: 1.5px solid rgba(218, 173, 88, 0.82);
+  background: linear-gradient(180deg, rgba(46, 34, 22, 0.92) 0%, rgba(22, 16, 12, 0.95) 100%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 234, 174, 0.34),
+    inset 0 -2px 0 rgba(8, 5, 3, 0.72),
+    0 0 0 1px rgba(24, 15, 8, 0.85);
+}
+
+body.hd-ui-enabled .hud-class-badge,
+body.hd-ui-enabled .hud-level-pill {
+  border-color: rgba(232, 188, 96, 0.65);
+  background: linear-gradient(180deg, rgba(84, 58, 28, 0.92) 0%, rgba(42, 28, 14, 0.95) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 184, 0.36);
+  color: #fef0c0;
+}
+
+body.hd-ui-enabled .bar-track {
+  border: 1px solid rgba(214, 174, 96, 0.36);
+  background: linear-gradient(180deg, rgba(12, 9, 8, 0.92) 0%, rgba(28, 21, 16, 0.92) 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.78);
+}
+
+body.hd-ui-enabled .bar-fill-hp {
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 48%, #991b1b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 224, 224, 0.55), 0 0 8px rgba(239, 68, 68, 0.35);
+}
+
+body.hd-ui-enabled .bar-fill-mp {
+  background: linear-gradient(180deg, #60a5fa 0%, #2563eb 48%, #1d4ed8 100%);
+  box-shadow: inset 0 1px 0 rgba(219, 234, 254, 0.55), 0 0 8px rgba(59, 130, 246, 0.35);
+}
+
+body.hd-ui-enabled .pinned-quest-hud {
+  border: 1.5px solid rgba(218, 174, 88, 0.72);
+  border-left: 3.5px solid #f5c95c;
+  background: linear-gradient(180deg, rgba(44, 33, 21, 0.9) 0%, rgba(21, 16, 11, 0.93) 100%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 232, 170, 0.24);
+}
+
+body.hd-ui-enabled .pinned-quest-title {
+  color: #fde68a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+body.hd-ui-enabled .hud-chat-box {
+  border: 1.5px solid rgba(206, 164, 88, 0.62);
+  background: linear-gradient(180deg, rgba(36, 27, 18, 0.88) 0%, rgba(18, 14, 10, 0.92) 100%);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 230, 166, 0.2);
+}
+
+body.hd-ui-enabled .auto-attack-btn {
+  border: 2.5px solid #eab34b;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.58),
+    0 0 18px rgba(239, 68, 68, 0.36),
+    inset 0 2px 3px rgba(255, 232, 198, 0.52),
+    inset 0 -4px 8px rgba(84, 12, 12, 0.68);
+}
+
+body.hd-ui-enabled .radial-spell-btn,
+body.hd-ui-enabled .radial-move-btn,
+body.hd-ui-enabled .bar-swap-btn {
+  border: 2px solid rgba(226, 184, 98, 0.82);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.52),
+    inset 0 2px 2px rgba(255, 244, 212, 0.38),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.55);
+}
+
+body.hd-ui-enabled .side-flask-btn {
+  border: 1.5px solid rgba(224, 182, 98, 0.78);
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.5),
+    inset 0 1px 2px rgba(255, 240, 200, 0.36);
+}
+
+body.hd-ui-enabled .loot-pill-btn {
+  border: 1.5px solid rgba(234, 188, 92, 0.86);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 240, 192, 0.36);
+}
+
+body.hd-ui-enabled .menu-dock,
+body.hd-ui-enabled .floating-window,
+body.hd-ui-enabled .rpg-dialogue-card {
+  border-color: rgba(218, 174, 88, 0.8);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.66),
+    inset 0 1px 0 rgba(255, 232, 172, 0.28),
+    0 0 0 1px rgba(18, 12, 8, 0.9);
+}
+
 [hidden] {
   display: none !important;
 }

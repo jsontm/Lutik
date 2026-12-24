@@ -9952,6 +9952,7 @@ if (typeof window !== 'undefined' && gameScreen) {
   const syncHdUi = () => {
     renderer.setHdGraphicsEnabled(hdEnabled);
     renderer.setHdTimeMood(hdMood);
+    document.body.classList.toggle('hd-ui-enabled', hdEnabled);
     if (btnHdGraphics) {
       btnHdGraphics.classList.toggle('is-hd-on', hdEnabled);
       btnHdGraphics.dataset.mood = hdMood;
