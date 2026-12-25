@@ -46,7 +46,9 @@ export type SetBonusId =
   | 'ashen_raider'
   | 'emberglass_pyre'
   | 'mithril_sanctuary'
-  | 'heartland_champion';
+  | 'heartland_champion'
+  | 'bronze_pioneer'
+  | 'heartland_forged';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -1847,6 +1849,8 @@ export interface DialogueReplyOption {
   npcReaction: string;
   /** Optional follow-up beat from the NPC after reacting */
   npcFollowUp?: string;
+  /** Optional semantic topic key remembered during this conversation session so later quest handoffs react naturally */
+  topic?: string;
   /** Optional NpcDialogueChoice.id to seamlessly chain into (skips menu jump when player already has a quest for a new NPC) */
   followUpChoiceId?: string;
   /** Optional visual highlight for quest-linked replies inside a first-meeting intro */
@@ -1875,11 +1879,17 @@ export interface NpcDialogueChoice {
   badge?: string;
   /** Optional multi-beat back-and-forth story conversation played before committing the choice */
   conversation?: DialogueBeat[];
+  /** Seamless continuation beats used if the player already spoke with this NPC in the current session (never re-introduces!) */
+  continuationConversation?: DialogueBeat[];
+  /** Topic-keyed continuation beats matched against the player's last chosen reply topic in this session */
+  topicContinuations?: Record<string, DialogueBeat[]>;
 }
 
 export interface NpcDialoguePayload {
   npc: NpcState;
   greeting: string;
+  /** Shorter follow-up menu prompt used after intro/chat beats finish in this same session so the NPC never repeats a cold greeting */
+  afterIntroGreeting?: string;
   questBadge?: string;
   choices: NpcDialogueChoice[];
   /** Automatic opening conversation beats (e.g. first-meeting NPC introduction in Valenhold) */

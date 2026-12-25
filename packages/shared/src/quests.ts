@@ -3,8 +3,11 @@ import {
   buildQuestAcceptConversation,
   buildQuestProgressConversation,
   buildQuestStageConversation,
+  getNpcAfterIntroGreeting,
   getNpcCasualChatBeats,
-  getNpcFirstMeetingBeats
+  getNpcFirstMeetingBeats,
+  getQuestAcceptContinuation,
+  getQuestStageContinuation
 } from './npcDialogues.js';
 import type {
   ClassId,
@@ -156,6 +159,7 @@ export type QuestStageObjective =
   | {
       kind: 'equip_item';
       itemTemplateId?: string;
+      itemTemplateIds?: string[];
       targetName: string;
     }
   | {
@@ -309,7 +313,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
   quest_msq_01_valenhold_call: {
     id: 'quest_msq_01_valenhold_call',
     order: 0.1,
-    name: 'Ch. 1: A Stranger in Valenhold',
+    name: 'Ch. 1: Welcome to Valenhold',
     difficulty: 'novice',
     category: 'story',
     storyLine: 'main',
@@ -317,39 +321,78 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_msq_02_tools_of_trade',
     questPoints: 1,
     shortSummary:
-      'Step off Starfall Isle into Valenhold Haven, meet Quartermaster Bram, clear 15 Emerald Slimes in Whispering Meadows, and bring 6 Slime Cores to Sister Elara.',
+      'Meet Valenhold’s core townsfolk (Bram, Cedric’s Royal Bank, Aurelia’s Grand Exchange & Orin’s Smithy), clear 15 Emerald Slimes in Whispering Meadows, and deliver 6 Slime Cores to Sister Elara.',
     startNpcId: 'npc_merchant',
     startNpcName: 'Bram the Quartermaster',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Market Square',
     startHint:
-      'Speak to Bram the Quartermaster in Valenhold Market Square to begin your Era 1 Main Story adventure.',
+      'Speak to Bram the Quartermaster in Valenhold Market Square to get your bearings in town and start your mainland journey.',
     requirements: {},
     acceptDialogue: {
       greeting:
-        'Fresh off the Starfall ferry, eh? Good timing—Emerald Slimes have been pooling right outside the East Gate since the rains. Thin out a proper batch in Whispering Meadows—say fifteen—and bring half a dozen Meadow Slime Cores to Sister Elara by the Fountain. She boils them down for ward-salves.',
-      acceptLabel: 'Begin Main Story: Ch. 1 — A Stranger in Valenhold',
+        'Stepping off the harbor planks into Valenhold for the first time? Before you march past the East Gate, let me introduce you to the folks who keep this town breathing—the Royal Bank, the Grand Exchange, and Orin’s Smithy—then we’ll put your gear to work out in Whispering Meadows.',
+      acceptLabel: 'Begin Main Story: Ch. 1 — Welcome to Valenhold',
       acceptedReply:
-        'Head out the East Gate into Whispering Meadows! Put down 15 Emerald Slimes and gather 6 Meadow Slime Cores for Sister Elara—check the Quest Board by the Fountain too if you want a standing hunt bounty stacked on top.'
+        'Start right up the west lane at Valenhold Royal Bank with Vaultkeeper Cedric, swing by Clerk Aurelia at the Grand Exchange, and step into Orin’s Smithy—then head out the East Gate into Whispering Meadows!'
     },
     stages: [
       {
         id: 'meet_bram',
         journalEntry:
-          'I have arrived in Valenhold Haven! I should speak to Bram the Quartermaster in Market Square for my first real contract.',
-        objectiveLabel: 'Speak to Bram the Quartermaster in Valenhold Haven',
+          'I have arrived in Valenhold Haven! Bram the Quartermaster is waving me over from his stall in Market Square to help me get my bearings.',
+        objectiveLabel: 'Speak to Bram the Quartermaster in Market Square',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_merchant',
-          buttonLabel: '[Ch. 1] Report to Bram for your first Valenhold task',
+          buttonLabel: '[Ch. 1] Meet Bram & learn the lay of Valenhold',
           npcReply:
-            'Glad you stopped by! Emerald Slimes are crowding the East Gate in Whispering Meadows. Clear out 15 of them and gather 6 Meadow Slime Cores for Sister Elara by the Fountain—stack the Valenhold Quest Board slime bounty too for extra gold and stones!'
+            'Glad you stopped by! Before you march outside the walls, drop in on Vaultkeeper Cedric inside the Royal Bank to the west—you’ll want a safe vault before your pockets burst with loot.'
+        }
+      },
+      {
+        id: 'meet_cedric_bank',
+        journalEntry:
+          'Bram suggested introducing myself around Valenhold before heading out to the Meadows. First stop: Vaultkeeper Cedric inside the Valenhold Royal Bank (west side of town).',
+        objectiveLabel: 'Meet Vaultkeeper Cedric inside Valenhold Royal Bank',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_banker',
+          buttonLabel: '[Ch. 1] Meet Vaultkeeper Cedric at the Royal Bank',
+          npcReply:
+            'Your 60-slot vault is open whenever you need to stash ores, fish, or spare gear. Step back onto the square next and introduce yourself to Clerk Aurelia at the Grand Exchange!'
+        }
+      },
+      {
+        id: 'meet_aurelia_exchange',
+        journalEntry:
+          'Vaultkeeper Cedric opened my Royal Vault! Next, I should meet Clerk Aurelia at the Grand Exchange in Valenhold Square to see how player trading and selling crafted goods work.',
+        objectiveLabel: 'Meet Clerk Aurelia at the Grand Exchange (Valenhold Square)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_exchange',
+          buttonLabel: '[Ch. 1] Meet Clerk Aurelia at the Grand Exchange',
+          npcReply:
+            'Once you’ve forged armor for yourself, extra blades, plates, and fresh catches sell like hotcakes right here. Duck into Orin’s Smithy north of the square next—he’s been eager to check your steel!'
+        }
+      },
+      {
+        id: 'meet_orin_smithy',
+        journalEntry:
+          'Clerk Aurelia showed me how the Grand Exchange turns extra crafted gear and resources into gold. Last town stop before the Meadows: visit Orin the Forgemaster inside Orin’s Smithy (north Valenhold).',
+        objectiveLabel: "Meet Orin the Forgemaster inside Orin's Smithy",
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_blacksmith',
+          buttonLabel: "[Ch. 1] Visit Orin inside Orin's Smithy",
+          npcReply:
+            'Now you know where to bank, trade, and forge! Head out the East Gate into Whispering Meadows, put down 15 Emerald Slimes, and carry 6 Meadow Slime Cores back to Sister Elara by the Sanctuary Fountain.'
         }
       },
       {
         id: 'meadow_slimes',
         journalEntry:
-          'Bram asked me to head east into Whispering Meadows and defeat 15 Emerald Slimes while gathering 6 Meadow Slime Cores for Sister Elara.',
+          'I’ve met Bram, Cedric, Aurelia, and Orin across Valenhold! Now it’s time to head out the East Gate into Whispering Meadows, defeat 15 Emerald Slimes, and collect 6 Meadow Slime Cores for Sister Elara.',
         objectiveLabel: 'Defeat 15 Emerald Slimes in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
@@ -362,7 +405,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'deliver_gel_elara',
         journalEntry:
-          'I thinned out the Meadow Slimes! Now I should bring 6 Meadow Slime Cores to Sister Elara beside Valenhold Sanctuary Fountain.',
+          'I cleared out the Emerald Slimes outside the East Gate! Now I should bring 6 Meadow Slime Cores to Sister Elara beside Valenhold Sanctuary Fountain.',
         objectiveLabel: 'Deliver 6 Meadow Slime Cores to Sister Elara in Valenhold',
         objective: {
           kind: 'deliver_item',
@@ -374,27 +417,27 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           missingHint:
             'Keep fighting Emerald Slimes in Whispering Meadows until you have 6 Meadow Slime Cores in your Quest tab!',
           npcReply:
-            'Wonderful work, young adventurer! Take this Traveler’s Cloak and potions — when you are ready, speak with me again to meet Valenhold’s master gatherers and craftsmen!'
+            'Wait—look at the pale violet veins inside these cores... Take this Valenhold Cloak and potions, catch your breath, and speak with me again—we need to check Mirrorlake, Whisperwood, and Ironpeak right away.'
         }
       }
     ],
     rewards: {
       questPoints: 1,
-      gold: 185,
-      xp: 380,
+      gold: 210,
+      xp: 420,
       items: [
         { templateId: 'traveler_cloak', quantity: 1 },
         { templateId: 'health_potion', quantity: 5 },
         { templateId: 'mana_potion', quantity: 3 }
       ],
       summaryLines: [
-        '1 Quest Point & 380 Hero XP',
-        'Lv.1 Traveler’s Cloak (Back Slot Gear)',
-        '5× Crimson Potion, 3× Sapphire Potion & 185 Gold'
+        '1 Quest Point & 420 Hero XP',
+        'Lv.1 Valenhold Cloak (Back Slot Gear)',
+        '5× Crimson Potion, 3× Sapphire Potion & 210 Gold'
       ]
     },
     completionSummary:
-      'You answered Valenhold’s call, thinned the Whispering Meadows slimes, and earned your first cloak from Sister Elara!'
+      'You met Valenhold’s key townsfolk, thinned the Whispering Meadows slimes, and uncovered the first sign of the valley’s violet taint with Sister Elara!'
   },
 
   quest_msq_02_tools_of_trade: {
@@ -414,7 +457,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Sanctuary Fountain',
     startHint:
-      'Speak to Sister Elara beside Valenhold Fountain after completing Ch. 1: A Stranger in Valenhold (Lv. 2+).',
+      'Speak to Sister Elara beside Valenhold Fountain after completing Ch. 1: Welcome to Valenhold (Lv. 2+).',
     requirements: {
       minLevel: 2,
       completedQuests: ['quest_msq_01_valenhold_call']
@@ -613,9 +656,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'valenhold_forge',
     startLocationHint: "Valenhold Haven — Orin's Smithy (Forge)",
     startHint:
-      "Speak to Orin the Forgemaster inside Orin's Smithy after completing Ch. 2: Tools of the Realm (Lv. 8+).",
+      "Speak to Orin the Forgemaster inside Orin's Smithy after completing Ch. 2: Tools of the Realm (Lv. 6+).",
     requirements: {
-      minLevel: 8,
+      minLevel: 6,
       completedQuests: ['quest_msq_02_tools_of_trade']
     },
     acceptDialogue: {
@@ -3504,6 +3547,101 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     completionSummary: 'You forged a Heartland Sovereign Masterwork in Orin’s Tier 3 Grand Foundry using an Elder Blightwood Heartcore!'
   },
 
+  quest_era1_forged_for_briar: {
+    id: 'quest_era1_forged_for_briar',
+    order: 35.5,
+    name: 'Forged for the Thicket',
+    category: 'skilling',
+    difficulty: 'novice',
+    storyLine: 'side',
+    questPoints: 1,
+    startNpcId: 'npc_blacksmith',
+    startNpcName: 'Orin the Forgemaster',
+    startZoneId: 'valenhold_forge',
+    startLocationHint: "Valenhold Haven — Orin's Smithy",
+    startHint: "Speak to Orin the Forgemaster inside Orin's Smithy once you reach Level 4.",
+    shortSummary:
+      'Bridge the road from Whispering Meadows to Briarwood: gather Ironpeak copper, forge a Bronze Pioneer armor piece or Lv.5 mainland weapon upgrade at Orin’s Anvil, and learn how extra crafts fuel your purse.',
+    requirements: { minLevel: 4 },
+    acceptDialogue: {
+      greeting:
+        'A Starfall shortsword gets you through the Meadows, sure—but the wolves and spiders past the brook chew right through light starter metal. Smelt fresh Ironpeak bronze and hammer yourself real mainland steel or armor right here on my anvil.',
+      acceptLabel: 'Accept: Forged for the Thicket',
+      acceptedReply:
+        'Head up to Ironpeak Quarry for 6 Copper Ore, smelt Bronze Bars, and forge a Bronze Pioneer armor piece or Lv.5 mainland weapon upgrade at my anvil!'
+    },
+    stages: [
+      {
+        id: 'mine_mainland_copper',
+        journalEntry:
+          'Orin wants me to mine 6 fresh Copper Ore up in Ironpeak Quarry (north-west of Valenhold) to stock my forging bench.',
+        objectiveLabel: 'Mine 6 Copper Ore in Ironpeak Quarry',
+        objective: {
+          kind: 'mine_ore',
+          oreTemplateId: 'copper_ore',
+          zoneId: 'ironpeak',
+          count: 6,
+          targetName: 'Ironpeak Copper Ore'
+        }
+      },
+      {
+        id: 'forge_mainland_upgrade',
+        journalEntry:
+          'With mainland ore ready, smelt Bronze Bars and forge any Bronze Pioneer armor piece, Lv.5 power weapon (Forged Bronze Broadsword, Silk-Strung Oak Bow, or Sunleaf Channeler Staff), or Heartland Forged gear at the Forge!',
+        objectiveLabel: 'Forge a Bronze Pioneer piece or Lv.5+ Upgrade Gear',
+        objective: {
+          kind: 'smith_recipe',
+          recipeIds: [
+            'smith_bronze_traveler_helm',
+            'smith_bronze_traveler_cuirass',
+            'smith_bronze_traveler_boots',
+            'smith_bronze_traveler_buckler',
+            'smith_bronze_broadsword',
+            'woodcraft_silkstrung_bow',
+            'woodcraft_sunleaf_staff',
+            'craft_boarhide_bracers',
+            'craft_boarhide_vest',
+            'smith_heartland_ward_helm',
+            'smith_heartland_ward_mail',
+            'smith_heartland_ward_greaves'
+          ],
+          count: 1,
+          targetName: 'Forged Mainland Gear'
+        }
+      },
+      {
+        id: 'report_orin_forged',
+        journalEntry:
+          'Freshly forged mainland gear in hand! Let me show Orin the Forgemaster inside Orin’s Smithy.',
+        objectiveLabel: "Show your forged gear to Orin inside Orin's Smithy",
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_blacksmith',
+          buttonLabel: '[Forged for the Thicket] Show Orin your mainland craftwork',
+          npcReply:
+            'Now THAT has ring to it! Wear your best set into Briarwood and the PQs—and whenever you mine extra ore to level Smithing, hammer spare pieces and sell them to Bram or on Aurelia’s Grand Exchange for clean profit!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 260,
+      xp: 480,
+      skillXp: { mining: 120, smithing: 180 },
+      items: [
+        { templateId: 'bronze_bar', quantity: 3 },
+        { templateId: 'starlight_stone', quantity: 2 }
+      ],
+      summaryLines: [
+        '1 Quest Point & 480 Hero XP',
+        '+180 Smithing XP & +120 Mining XP',
+        '3× Bronze Bar, 2× Starlight Stone & 260 Gold'
+      ]
+    },
+    completionSummary:
+      'You mined Ironpeak Copper, forged real mainland combat gear, and learned how crafting spare sets turns skilling into steady gold!'
+  },
+
   // ==================== STARFALL ARCHIPELAGO PROLOGUE (4-MAP HANDS-ON TUTORIAL) ====================
   quest_tut_01_awakening: {
     id: 'quest_tut_01_awakening',
@@ -3516,7 +3654,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     isTutorialQuest: true,
     nextQuestId: 'quest_tut_02_training_yard',
     questPoints: 0,
-    shortSummary: 'Meet Elder Lyra in Starfall Village and equip your first piece of adventurer gear.',
+    shortSummary: 'Meet Elder Lyra in Starfall Village and slip on your first traveler’s cloak.',
     startNpcId: 'npc_tutorial_guide',
     startNpcName: 'Elder Lyra',
     startZoneId: 'tutorial_island',
@@ -3528,9 +3666,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Easy there, traveler—you washed ashore on Starfall Landing with the morning tide! Take a breath, find your footing, and let me get a proper cloak on your shoulders.',
+        'Easy there—catch your breath before your legs give out! The morning swell tossed you right onto Starfall’s shingle. Come up into the square and let’s get something dry over your shoulders.',
       acceptLabel: 'Speak with Elder Lyra',
-      acceptedReply: 'Good! Take this Starfall Novice Cape—open your Bag and slip it on so you feel the weight of real gear.'
+      acceptedReply: 'Here, take this Starfall Novice Cape out of my cedar chest. Slip it on from your Bag and let me see if you can stand straight in the breeze.'
     },
     stages: [
       {
@@ -3540,15 +3678,15 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tutorial_guide',
-          buttonLabel: 'Introduce myself to Elder Lyra',
+          buttonLabel: 'Speak with Elder Lyra',
           npcReply:
-            'Welcome to Starfall Isle! Here—take this Starfall Novice Cape. Open your Bag (B) or Character menu and tap it to equip it, then speak with me again!'
+            'Still got saltwater in your hair, poor soul—here, slip this dry Starfall Novice Cape on from your Bag before the sea breeze chills you through.'
         }
       },
       {
         id: 'equip_novice_cape',
         journalEntry:
-          'Elder Lyra gifted me a Starfall Novice Cape! I should open my Bag (B) and equip it to boost my Defense and HP.',
+          'Elder Lyra handed me a warm Starfall Novice Cape! I should open my Bag (B) and put it on.',
         objectiveLabel: 'Open Bag & equip Starfall Novice Cape',
         objective: {
           kind: 'equip_item',
@@ -3558,14 +3696,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_lyra_gear',
-        journalEntry: 'My Starfall Novice Cape sits snug on my shoulders! Let me report back to Elder Lyra.',
+        journalEntry: 'The Starfall Novice Cape fits cleanly! Let me check back in with Elder Lyra.',
         objectiveLabel: 'Speak with Elder Lyra again',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tutorial_guide',
-          buttonLabel: 'Show Elder Lyra my equipped cape',
+          buttonLabel: 'Show Elder Lyra the cape fits',
           npcReply:
-            'Ha—now you look like a real adventurer! Take these rations and some field experience. Captain Garrick is waiting just north-east in the Training Yard to drill your combat skills!'
+            'Much better—now you look like you belong on your feet instead of washed up with the driftwood. Captain Garrick is waiting up in the Training Yard north-east of here whenever you’re ready to test that stick of yours.'
         }
       }
     ],
@@ -3582,7 +3720,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
   quest_tut_02_training_yard: {
     id: 'quest_tut_02_training_yard',
     order: 902,
-    name: 'Starfall Ch. 2: Blade, Spell & Step',
+    name: 'Starfall Ch. 2: Stick, Step & Survival',
     difficulty: 'novice',
     category: 'combat',
     storyLine: 'main',
@@ -3591,7 +3729,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_03_grove_survival',
     questPoints: 0,
     shortSummary:
-      'Drill weapon strikes, Step dodging, aimed abilities, Ability/Stat Points, and clear Tidepool Cove for Captain Garrick.',
+      'Learn fighting basics with your starter stick, practice Step dodging and aimed abilities, invest Ability/Stat Points, and clear 6 Tidepool Cove critters for Captain Garrick.',
     startNpcId: 'npc_tut_captain',
     startNpcName: 'Captain Garrick',
     startZoneId: 'tutorial_island',
@@ -3600,14 +3738,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: { completedQuests: ['quest_tut_01_awakening'] },
     acceptDialogue: {
       greeting:
-        'Stand tall, recruit! Before you cross the strait to Valenhold, I want your weapon arm loose, your Step dodge crisp, your Ability & Stat Points invested, and a few live Tidepool critters cleared off the beach!',
+        'Look at that driftwood weapon in your grip—every hero in Valenhold started with worse, trust me. Before you go foraging across the island, let’s get your stance honest on my straw dummies and clear the Tidepool beach.',
       acceptLabel: 'Begin Combat Training',
-      acceptedReply: 'That’s the spirit! Step up to those straw dummies and give me four clean basic strikes first!'
+      acceptedReply: 'Good! Give those straw dummies four solid strikes first so I can see how you balance your weight.'
     },
     stages: [
       {
         id: 'hit_dummies',
-        journalEntry: 'Captain Garrick wants me to practice 4 basic weapon strikes on the Straw Practice Dummies.',
+        journalEntry: 'Captain Garrick wants me to practice 4 basic strikes on the Straw Practice Dummies with my starter weapon.',
         objectiveLabel: 'Land 4 attacks on Straw Practice Dummies',
         objective: {
           kind: 'attack_dummy',
@@ -3617,7 +3755,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'cast_step',
-        journalEntry: 'Now Captain Garrick wants me to test my Step dodge ability (Shift / Step button) to dash quickly.',
+        journalEntry: 'Now Captain Garrick wants me to test my Step dodge (Shift / Step button) so I can get clear of heavy hits.',
         objectiveLabel: 'Use your Step dodge ability (Shift / Step)',
         objective: {
           kind: 'use_move_ability',
@@ -3628,7 +3766,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'cast_combat_ability',
         journalEntry:
-          'Next up: aim and land 3 hits with Pebble (Slot 1 — tap/click or hold & aim the ability button!).',
+          'Next up: aim and land 3 hits with Pebble (Slot 1 — tap or hold-and-aim the ability button).',
         objectiveLabel: 'Hit targets 3 times with Pebble (Slot 1)',
         objective: {
           kind: 'hit_combat_ability',
@@ -3639,7 +3777,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'spend_ability_point',
         journalEntry:
-          'Time to sharpen my class kit! Open the Abilities menu and spend an Ability Point in my Ability Tree.',
+          'Time to grow stronger: open Abilities and spend an Ability Point in my Ability Tree.',
         objectiveLabel: 'Open Abilities & spend 1 Ability Point',
         objective: {
           kind: 'spend_sp',
@@ -3650,7 +3788,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'spend_stat_point',
         journalEntry:
-          'I earned Stat Points from hitting Level 2! Open Stats / Character and invest them into my class attributes.',
+          'I earned Stat Points from hitting Level 2! Open Stats / Character and invest them into my attributes.',
         objectiveLabel: 'Open Stats & spend Stat Points',
         objective: {
           kind: 'spend_ap',
@@ -3661,39 +3799,39 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'clear_tidepool_cove',
         journalEntry:
-          'Time for real combat! Head down to southern Tidepool Cove and defeat 4 Tidepool Slimes or Sand Crabs.',
-        objectiveLabel: 'Defeat 4 Tidepool Slimes or Sand Crabs',
+          'Time to survive real wild critters with my starter weapon! Head south to Tidepool Cove and defeat 6 Tidepool Slimes or Sand Crabs.',
+        objectiveLabel: 'Defeat 6 Tidepool Slimes or Sand Crabs',
         objective: {
           kind: 'kill_monster',
           zoneId: 'tutorial_island',
-          count: 4,
+          count: 6,
           targetName: 'Tidepool Critters'
         }
       },
       {
         id: 'report_garrick',
-        journalEntry: 'I cleared Tidepool Cove without breaking a sweat! Report back to Captain Garrick.',
+        journalEntry: 'Tidepool Cove is clear—though I can definitely feel why I’ll want a real forged weapon soon! Report back to Captain Garrick.',
         objectiveLabel: 'Report back to Captain Garrick',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_captain',
-          buttonLabel: 'Report Training Yard drills complete',
+          buttonLabel: 'Report Tidepool Cove cleared',
           npcReply:
-            'Fine footwork and clean strikes! Slip on these Starfall Training Gloves—then head through the east road into Starfall Grove to meet Pip the Camp Cook!'
+            'Not bad at all for a driftwood start! Take these Starfall Training Gloves—then head east into Starfall Grove to learn living off the land with Pip and hammering real bronze with Bramwell.'
         }
       }
     ],
     rewards: {
       questPoints: 0,
-      gold: 35,
-      xp: 220,
+      gold: 40,
+      xp: 260,
       items: [
         { templateId: 'starfall_training_gloves', quantity: 1 },
         { templateId: 'health_potion', quantity: 2 }
       ],
-      summaryLines: ['Starfall Training Gloves (+2 ATK/MAG, +1 DEF)', '2× Health Potion, 35 Gold & 220 Hero XP', 'Road East → Starfall Grove']
+      summaryLines: ['Starfall Training Gloves (+2 ATK/MAG, +1 DEF)', '2× Health Potion, 40 Gold & 260 Hero XP', 'Road East → Starfall Grove']
     },
-    completionSummary: 'You completed Captain Garrick’s combat drills and earned Starfall Training Gloves!'
+    completionSummary: 'You survived Tidepool Cove with your starter weapon and earned Captain Garrick’s Training Gloves!'
   },
 
   quest_tut_03_grove_survival: {
@@ -3708,7 +3846,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_04_copper_and_anvil',
     questPoints: 0,
     shortSummary:
-      'Borrow Pip’s Starfall Net & Hatchet onto your Tool Belt, catch fresh fish, chop oak logs, and cook Grilled Perch.',
+      'Borrow Pip’s Starfall Net & Hatchet onto your Tool Belt, net 4 fresh fish, chop 4 oak logs (for cooking fuel and your first weapon!), and cook 2 Grilled Perch.',
     startNpcId: 'npc_tut_pip',
     startNpcName: 'Pip the Camp Cook',
     startZoneId: 'tutorial_grove',
@@ -3721,38 +3859,38 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     acceptDialogue: {
       greeting:
-        'Ah, a fresh face from the Landing! Smell that brick oven? On the road, hot cooked food keeps you alive longer than potions alone. Let me clip a loaned Starfall Net and Hatchet right onto your Tool Belt!',
+        'Garrick sent another hungry recruit down the hill? Good—potions patch cuts, but hot fish keeps your legs moving all afternoon. Take my spare net and hatchet onto your belt and let’s put dinner over the coals.',
       acceptLabel: 'Borrow Pip’s Net & Hatchet',
       acceptedReply:
-        'Clipped straight to your Tool Belt—no swapping weapons needed! Walk up to the shoals off the pier and haul in 3 fresh fish!'
+        'Snapped right onto your belt! Step out on the pier and haul in 4 fish, then fell 4 oaks so we have firewood and spare timber for Bramwell’s forge up north.'
     },
     stages: [
       {
         id: 'catch_grove_fish',
         journalEntry:
-          'Pip loaned me a Starfall Practice Net on my Tool Belt. Step onto the wooden pier and net 3 fish from the shoals!',
-        objectiveLabel: 'Net 3 fish from the Starfall Pond Pier',
+          'Pip loaned me a Starfall Practice Net on my Tool Belt. Step onto the wooden pier and net 4 fish from the shoals!',
+        objectiveLabel: 'Net 4 fish from the Starfall Pond Pier',
         objective: {
           kind: 'gather_fish',
           zoneId: 'tutorial_grove',
-          count: 3,
+          count: 4,
           targetName: 'Starfall Fish'
         }
       },
       {
         id: 'chop_grove_oak',
-        journalEntry: 'Fresh fish caught! Now use my loaned Starfall Hatchet to chop 2 Oak Trees in Starfall Grove for cooking fuel.',
-        objectiveLabel: 'Chop 2 Oak Trees in Starfall Grove',
+        journalEntry: 'Fresh fish caught! Now chop 4 Oak Trees in Starfall Grove for hearth firewood and spare oak timber for forging.',
+        objectiveLabel: 'Chop 4 Oak Trees in Starfall Grove',
         objective: {
           kind: 'chop_tree',
           zoneId: 'tutorial_grove',
-          count: 2,
+          count: 4,
           targetName: 'Oak Trees'
         }
       },
       {
         id: 'cook_hearth_meal',
-        journalEntry: 'Walk over to the brick Hearthside Kitchen just east of the pond and cook 2 Grilled Perch!',
+        journalEntry: 'Walk over to the brick Hearthside Kitchen east of the pond and cook 2 Grilled Perch!',
         objectiveLabel: 'Cook 2 Grilled Perch at the Brick Kitchen',
         objective: {
           kind: 'cook_recipe',
@@ -3762,32 +3900,32 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_pip',
-        journalEntry: 'Golden, sizzling Grilled Perch! Bring word back to Pip the Camp Cook.',
+        journalEntry: 'Golden, sizzling Grilled Perch—and extra Oak Logs tucked in my pouch! Bring word back to Pip.',
         objectiveLabel: 'Speak with Pip the Camp Cook',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_pip',
-          buttonLabel: 'Show Pip my fresh Grilled Perch',
+          buttonLabel: 'Show Pip my Grilled Perch',
           npcReply:
-            'Now THAT smells heavenly! Keep a couple extra fillets for the road—and head north up to Copper Bluff to see Apprentice Bramwell at the forge!'
+            'Golden skin and not a scorched fin—pack those spare fillets for the ruins! Take your leftover Oak Logs north up to Copper Bluff and let Apprentice Bramwell show you how to trade that stick for real forged bronze.'
         }
       }
     ],
     rewards: {
       questPoints: 0,
-      gold: 40,
-      xp: 180,
-      skillXp: { fishing: 45, woodcutting: 45, cooking: 55 },
+      gold: 50,
+      xp: 220,
+      skillXp: { fishing: 60, woodcutting: 60, cooking: 65 },
       items: [{ templateId: 'grilled_perch', quantity: 2 }],
-      summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 40 Gold', 'North Trail → Copper Bluff Forge']
+      summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 50 Gold', 'North Trail → Copper Bluff Forge']
     },
-    completionSummary: 'You mastered Fishing, Woodcutting, and Hearthside Cooking in Starfall Grove!'
+    completionSummary: 'You mastered Fishing, Woodcutting, and Hearthside Cooking in Starfall Grove—with spare oak ready for forging!'
   },
 
   quest_tut_04_copper_and_anvil: {
     id: 'quest_tut_04_copper_and_anvil',
     order: 904,
-    name: 'Starfall Ch. 4: Copper & Anvil',
+    name: 'Starfall Ch. 4: Bronze & First Weapon',
     difficulty: 'novice',
     category: 'skilling',
     storyLine: 'main',
@@ -3796,7 +3934,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_05_herbs_and_runes',
     questPoints: 0,
     shortSummary:
-      'Borrow Bramwell’s Pickaxe, mine Copper Ore, smelt a Bronze Bar, forge a Whetstone, and inspect the Skills Unlock Guide.',
+      'Borrow Bramwell’s Pickaxe, mine 6 Copper Ore, smelt 2 Bronze Bars, forge and equip your class’s real Bronze Weapon (Bronze Shortsword / Cured Oak Shortbow / Runed Bronze Staff), and inspect the Skills Unlock Guide.',
     startNpcId: 'npc_tut_smith',
     startNpcName: 'Apprentice Bramwell',
     startZoneId: 'tutorial_grove',
@@ -3806,37 +3944,69 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     onAcceptItems: [{ templateId: 'starfall_practice_pickaxe', quantity: 1, slotIntoToolBelt: true }],
     acceptDialogue: {
       greeting:
-        'Ho there! Hear that furnace roar? Every legendary blade in Lutik starts as raw ore in the rock face. Take my loaned Practice Pickaxe onto your Tool Belt and let’s smelt your first metal!',
-      acceptLabel: 'Borrow Bramwell’s Pickaxe',
-      acceptedReply: 'Solid grip! Crack open 3 Copper Veins right here on Copper Bluff, then step over to my Quarry Forge!'
+        'Pip sent you up with fresh oak timber? Good—because nobody leaves my bluff still swinging a starter stick! Take my pickaxe, pull real Copper Ore out of the rock, and let’s hammer your first true Bronze weapon.',
+      acceptLabel: 'Borrow Bramwell’s Pickaxe & Forge My Weapon',
+      acceptedReply: 'Clipped straight to your belt! Mine 6 Copper Ore from the seams up here—enough to pour proper Bronze Bars at my forge.'
     },
     stages: [
       {
         id: 'mine_copper',
-        journalEntry: 'Apprentice Bramwell slotted a Practice Pickaxe onto my Tool Belt. Mine 3 Copper Ore up on Copper Bluff.',
-        objectiveLabel: 'Mine 3 Copper Ore on Copper Bluff',
+        journalEntry: 'Apprentice Bramwell slotted his Practice Pickaxe onto my Tool Belt. Mine 6 Copper Ore from the seams on Copper Bluff.',
+        objectiveLabel: 'Mine 6 Copper Ore on Copper Bluff',
         objective: {
           kind: 'mine_ore',
           zoneId: 'tutorial_grove',
-          count: 3,
+          count: 6,
           targetName: 'Copper Ore'
         }
       },
       {
-        id: 'smith_grove_gear',
+        id: 'smelt_bronze_bars',
         journalEntry:
-          'Interact with the Starfall Quarry Forge & Anvil to smelt a Bronze Bar and forge a Runed Whetstone (2 smithing crafts).',
-        objectiveLabel: 'Smelt a Bronze Bar & forge a Whetstone (2 crafts)',
+          'I have raw Copper Ore! Step over to the Starfall Quarry Forge & Anvil and smelt 2 Bronze Bars.',
+        objectiveLabel: 'Smelt 2 Bronze Bars at the Quarry Forge',
         objective: {
           kind: 'smith_recipe',
+          recipeId: 'smelt_bronze_bar',
           count: 2,
-          targetName: 'Smithing Crafts'
+          targetName: 'Bronze Bars'
+        }
+      },
+      {
+        id: 'forge_bronze_weapon',
+        journalEntry:
+          'Time to leave my starter stick behind! At the Starfall Quarry Forge, craft my class’s Bronze Starter Weapon (Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff).',
+        objectiveLabel: 'Forge your Bronze Weapon (Sword, Shortbow, or Staff)',
+        objective: {
+          kind: 'smith_recipe',
+          recipeIds: [
+            'smith_starfall_bronze_sword',
+            'smith_starfall_oak_shortbow',
+            'smith_starfall_bronze_staff'
+          ],
+          count: 1,
+          targetName: 'Bronze Starter Weapon'
+        }
+      },
+      {
+        id: 'equip_bronze_weapon',
+        journalEntry:
+          'My first forged Bronze Weapon is warm off the anvil! Open my Bag (B) and equip it to feel the jump in combat power.',
+        objectiveLabel: 'Open Bag & equip your new Bronze Weapon',
+        objective: {
+          kind: 'equip_item',
+          itemTemplateIds: [
+            'starfall_bronze_sword',
+            'starfall_oak_shortbow',
+            'starfall_bronze_staff'
+          ],
+          targetName: 'Bronze Starter Weapon'
         }
       },
       {
         id: 'inspect_skills_guide',
         journalEntry:
-          'Bramwell recommends checking the Skills menu: open Skills and tap any skill card to inspect its Level Unlock Guide!',
+          'Bramwell suggested checking the Skills menu to see what armor sets, tools, and alloys unlock as my skills climb—open Skills and tap any skill card.',
         objectiveLabel: 'Open Skills & tap any skill’s Unlock Guide',
         objective: {
           kind: 'open_skill_guide',
@@ -3845,26 +4015,26 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_bramwell',
-        journalEntry: 'My first bar and whetstone are forged, and I know how to check skill unlocks! Report back to Bramwell.',
-        objectiveLabel: 'Speak with Apprentice Bramwell',
+        journalEntry: 'My newly forged Bronze Weapon feels incredible in hand! Let me show Apprentice Bramwell.',
+        objectiveLabel: 'Show your new Bronze Weapon to Bramwell',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_smith',
-          buttonLabel: 'Report back to Bramwell',
+          buttonLabel: 'Show Bramwell my forged Bronze Weapon',
           npcReply:
-            'Look at that finish—Orin back in Valenhold would be proud! Slip on this Starfall Bronze Ring, then take the east path into Starfall Ruin Glade to find Mystic Talia!'
+            'Look at the balance on that piece—Master Orin back in Valenhold would grin ear to ear! Take this Starfall Bronze Ring I hammered this morning (and feel free to hammer a Bronze Pioneer Helm or Brigandine before heading east to Mystic Talia!).'
         }
       }
     ],
     rewards: {
       questPoints: 0,
-      gold: 45,
-      xp: 200,
-      skillXp: { mining: 50, smithing: 60 },
+      gold: 60,
+      xp: 280,
+      skillXp: { mining: 90, smithing: 120 },
       items: [{ templateId: 'starfall_bronze_ring', quantity: 1 }],
-      summaryLines: ['Starfall Bronze Ring (+2 DEF, +14 HP, +2% Crit)', 'Mining & Smithing XP Boost + 45 Gold', 'Road East → Starfall Ruin Glade']
+      summaryLines: ['Your Own Forged Bronze Weapon Equipped!', 'Starfall Bronze Ring (+2 DEF, +14 HP, +2% Crit)', 'Mining & Smithing Lv.2+ (Unlocks Bronze Pioneer Armor!) + 60 Gold']
     },
-    completionSummary: 'You mastered Mining, Smelting, and Smithing on Copper Bluff and earned a Starfall Bronze Ring!'
+    completionSummary: 'You mined Copper Ore, smelted Bronze Bars, forged and equipped your first real Bronze Weapon, and earned Bramwell’s Bronze Ring!'
   },
 
   quest_tut_05_herbs_and_runes: {
@@ -3879,7 +4049,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_06_harbor_trial',
     questPoints: 0,
     shortSummary:
-      'Forage Sunleaf Herbs, brew an Elixir of Might, harvest Rune Essence, attune Waystone Runes, and clear the mossy ruins.',
+      'Forage 3 Sunleaf Herbs, brew an Elixir of Might, harvest 3 Rune Essence, attune Waystone Runes, and test your newly forged Bronze weapon against 6 northern ruin creatures.',
     startNpcId: 'npc_tut_mystic',
     startNpcName: 'Mystic Talia',
     startZoneId: 'tutorial_ruins',
@@ -3888,20 +4058,20 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: { completedQuests: ['quest_tut_04_copper_and_anvil'] },
     acceptDialogue: {
       greeting:
-        'Peace upon your footsteps, traveler! Steel alone won’t carry you across the Frontier—you’ll want alchemical elixirs in your pack and arcane runes on your belt. Shall we brew and attune together?',
+        'Ah—fresh forged bronze humming at your hip! Steel carries half a fight; the other half lives in steeped herbs and steady runes. Care to try both before putting that new weapon to work in the northern arches?',
       acceptLabel: 'Learn Herblore & Runecrafting',
       acceptedReply:
-        'Wonderful! Begin by foraging 2 golden Sunleaf Herbs blooming right beside my sanctuary—no tool needed!'
+        'Start by gathering 3 golden Sunleaf Herbs blooming around the stones here—no tool needed, just steady fingers.'
     },
     stages: [
       {
         id: 'forage_sunleaf',
-        journalEntry: 'Mystic Talia asked me to forage 2 Sunleaf Herbs from the blooming patches in Starfall Ruin Glade.',
-        objectiveLabel: 'Forage 2 Sunleaf Herbs in Ruin Glade',
+        journalEntry: 'Mystic Talia asked me to forage 3 Sunleaf Herbs from the blooming patches in Starfall Ruin Glade.',
+        objectiveLabel: 'Forage 3 Sunleaf Herbs in Ruin Glade',
         objective: {
           kind: 'gather_herb',
           zoneId: 'tutorial_ruins',
-          count: 2,
+          count: 3,
           targetName: 'Sunleaf Herbs'
         }
       },
@@ -3917,12 +4087,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'harvest_essence',
-        journalEntry: 'Now chip 2 Rune Essence from the glowing Starfall Rune Monoliths south of the altar.',
-        objectiveLabel: 'Gather 2 Rune Essence from Starfall Monoliths',
+        journalEntry: 'Now chip 3 Rune Essence from the glowing Starfall Rune Monoliths south of the altar.',
+        objectiveLabel: 'Gather 3 Rune Essence from Starfall Monoliths',
         objective: {
           kind: 'gather_essence',
           zoneId: 'tutorial_ruins',
-          count: 2,
+          count: 3,
           targetName: 'Rune Essence'
         }
       },
@@ -3939,37 +4109,37 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'clear_ruin_glade',
         journalEntry:
-          'Put my combat buffs to the test! Head north into the mossy ruin arches and defeat 4 Starfall Beetles or Moss Wisps.',
-        objectiveLabel: 'Defeat 4 Starfall Beetles or Moss Wisps',
+          'Time to feel the jump from my forged Bronze Weapon + Elixir! Head north into the mossy ruin arches and defeat 6 Starfall Beetles or Moss Wisps.',
+        objectiveLabel: 'Defeat 6 Starfall Beetles or Moss Wisps',
         objective: {
           kind: 'kill_monster',
           zoneId: 'tutorial_ruins',
-          count: 4,
+          count: 6,
           targetName: 'Ruin Glade Foes'
         }
       },
       {
         id: 'report_talia',
-        journalEntry: 'The northern ruins are calm again! Return to Mystic Talia.',
+        journalEntry: 'My Bronze weapon and Elixir tore right through the northern ruins! Return to Mystic Talia.',
         objectiveLabel: 'Speak with Mystic Talia',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_mystic',
-          buttonLabel: 'Report my alchemy & ruin trial complete',
+          buttonLabel: 'Report the northern ruins cleared',
           npcReply:
-            'Splendid work! You’ve mastered every craft on Starfall Isle. Take the east path into Starfall Harbor—Harbormaster Voss has one final trial before your voyage to Valenhold Haven!'
+            'Hear how quiet the stones fell? Every pillar of survival now answers to your hands. Take these Mana Potions and follow the east trail to Starfall Harbor—Harbormaster Voss has one last test waiting by the pier.'
         }
       }
     ],
     rewards: {
       questPoints: 0,
-      gold: 50,
-      xp: 260,
-      skillXp: { herblore: 55, runecrafting: 55 },
+      gold: 65,
+      xp: 310,
+      skillXp: { herblore: 75, runecrafting: 75 },
       items: [{ templateId: 'mana_potion', quantity: 2 }],
-      summaryLines: ['Herblore & Runecrafting XP Boost', '2× Mana Potion, 50 Gold & 260 Hero XP', 'Road East → Starfall Harbor']
+      summaryLines: ['Herblore & Runecrafting XP Boost', '2× Mana Potion, 65 Gold & 310 Hero XP', 'Road East → Starfall Harbor']
     },
-    completionSummary: 'You mastered Herblore, Runecrafting, and the Ruin Glade creatures!'
+    completionSummary: 'You mastered Herblore, Runecrafting, and proved your forged Bronze weapon in Starfall Ruin Glade!'
   },
 
   quest_tut_06_harbor_trial: {
@@ -3983,7 +4153,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     isTutorialQuest: true,
     questPoints: 0,
     shortSummary:
-      'Chart Valenhold on your World Map, defeat King Pinch up in Pinch Cove, and earn your Valenhold Sailboat Charter!',
+      'Chart Valenhold on your World Map, defeat King Pinch up in Pinch Cove with your forged Bronze weapon, and earn your Valenhold Sailboat Charter!',
     startNpcId: 'npc_tut_harbormaster',
     startNpcName: 'Harbormaster Voss',
     startZoneId: 'tutorial_harbor',
@@ -3992,15 +4162,15 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: { completedQuests: ['quest_tut_05_herbs_and_runes'] },
     acceptDialogue: {
       greeting:
-        'Ahoy, hero! The Valenhold Sailboat is rigged and waiting right down that pier—but nobody sails off Starfall without reading the sea charts and proving they can handle a real boss telegraph! Ready for King Pinch?',
+        'Look at that fresh bronze gear catching the sea glare! The Valenhold ferry is rigged and straining at her lines—chart the crossing on your map, settle my old score with King Pinch up in Pinch Cove, and you’re bound for the mainland.',
       acceptLabel: 'Accept the Harbor Trial',
       acceptedReply:
-        'First things first: open your World Map (M) to lay eyes on Valenhold Haven across the strait—then march north to Pinch Cove!'
+        'Check your World Map (M) so you know the strait to Valenhold Haven, then march north to Pinch Cove and show King Pinch what forged bronze feels like!'
     },
     stages: [
       {
         id: 'chart_world_map',
-        journalEntry: 'Harbormaster Voss wants me to open the World Map (M) and chart our voyage to Valenhold Haven.',
+        journalEntry: 'Harbormaster Voss wants me to open the World Map (M) and chart our crossing to Valenhold Haven.',
         objectiveLabel: 'Open the World Map (M) to inspect Valenhold',
         objective: {
           kind: 'open_world_map',
@@ -4010,7 +4180,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'defeat_king_pinch',
         journalEntry:
-          'Time for my graduation trial! March north into Pinch Cove and defeat King Pinch (Lv.3 Mini-Boss) — Step out of his red Tidal Claw Slam ring and eat food if HP dips!',
+          'Time for my graduation fight! March north into Pinch Cove and defeat King Pinch (Lv.4 Mini-Boss) with my Bronze weapon — Step clear of his red Tidal Claw Slam ring and eat Grilled Perch if HP dips!',
         objectiveLabel: 'Defeat King Pinch in Pinch Cove (North Beach)',
         objective: {
           kind: 'kill_monster',
@@ -4029,28 +4199,28 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_harbormaster',
           buttonLabel: 'Claim my Valenhold Passage Charter',
           npcReply:
-            'BY THE TIDES, YOU TOPPLED KING PINCH! Your charter is stamped, the loaned island tools will stay with the harbor crew—step aboard the Valenhold Sailboat down the east pier whenever you’re ready!'
+            'BY THE TIDES, YOU CRACKED HIS SHELL CLEAN! Keep your forged Bronze weapon, ring, gloves, and cloak—my crew will rack the island practice tools for the next castaway. Step aboard the Valenhold Sailboat whenever you’re ready!'
         }
       }
     ],
     rewards: {
       questPoints: 0,
-      gold: 120,
-      xp: 350,
+      gold: 140,
+      xp: 380,
       items: [
         { templateId: 'starlight_stone', quantity: 2 },
         { templateId: 'health_potion', quantity: 3 }
       ],
-      summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Health Potion', '120 Gold & 350 Hero XP']
+      summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Health Potion', '140 Gold & 380 Hero XP']
     },
-    completionSummary: 'You conquered King Pinch and earned full Passage to Valenhold Haven!'
+    completionSummary: 'You conquered King Pinch with your own forged Bronze weapon and earned full Passage to Valenhold Haven!'
   },
 
-  // ==================== OPTIONAL VALENHOLD WELCOME SIDE QUEST (REPLACES FORCED TOWN TOUR) ====================
+  // ==================== OPTIONAL VALENHOLD LANDMARKS SIDE QUEST ====================
   quest_valenhold_grand_tour: {
     id: 'quest_valenhold_grand_tour',
     order: 0.25,
-    name: 'Welcome to Valenhold',
+    name: 'Valenhold Landmarks Tour',
     difficulty: 'novice',
     category: 'exploration',
     storyLine: 'side',
@@ -4531,16 +4701,21 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
  */
 export function buildNpcDialogue(
   player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory' | 'questItems'> &
-    Partial<Pick<PlayerState, 'name' | 'metNpcIds'>>,
+    Partial<Pick<PlayerState, 'name' | 'metNpcIds' | 'tutorial' | 'equipment'>>,
   npc: NpcState
 ): NpcDialoguePayload | null {
   const choices: NpcDialogueChoice[] = [];
   let greeting = npc.dialogue;
   let questBadge: string | undefined;
+  let primaryQuestName: string | undefined;
   const heroIdentity = {
     name: player.name ?? 'Adventurer',
     classId: player.classId,
-    metNpcIds: player.metNpcIds
+    metNpcIds: player.metNpcIds,
+    quests: player.quests,
+    tutorial: player.tutorial,
+    level: player.level,
+    equipment: player.equipment
   };
 
   // 1. Active quest stages targeting this NPC (highest priority!)
@@ -4562,8 +4737,21 @@ export function buildNpcDialogue(
       const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
         questBadge = badge;
+        primaryQuestName = quest.name;
         greeting = `Good to see you, ${heroIdentity.name}! Ready to talk about "${quest.name}"?`;
       }
+      const conversation = buildQuestStageConversation(
+        heroIdentity,
+        quest,
+        stage,
+        rec.stage >= quest.stages.length - 1
+      );
+      const { continuationConversation, topicContinuations } = getQuestStageContinuation(
+        heroIdentity,
+        quest.id,
+        stage.id,
+        conversation
+      );
       choices.push({
         id: `adv_${quest.id}_${stage.id}`,
         label: obj.buttonLabel,
@@ -4571,7 +4759,9 @@ export function buildNpcDialogue(
         questId: quest.id,
         tone: 'turnin',
         badge,
-        conversation: buildQuestStageConversation(heroIdentity, quest, stage, rec.stage >= quest.stages.length - 1)
+        conversation,
+        continuationConversation,
+        topicContinuations
       });
     } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
@@ -4584,10 +4774,17 @@ export function buildNpcDialogue(
       const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
         questBadge = badge;
+        primaryQuestName = quest.name;
         greeting = ready
           ? `Looks like you've got everything ready for "${quest.name}", ${heroIdentity.name}!`
           : obj.missingHint;
       }
+      const conversation = ready
+        ? buildQuestStageConversation(heroIdentity, quest, stage, rec.stage >= quest.stages.length - 1)
+        : undefined;
+      const continuation = conversation
+        ? getQuestStageContinuation(heroIdentity, quest.id, stage.id, conversation)
+        : undefined;
       choices.push({
         id: `del_${quest.id}_${stage.id}`,
         label: obj.buttonLabel,
@@ -4597,9 +4794,9 @@ export function buildNpcDialogue(
         badge,
         disabled: !ready,
         hint: ready ? undefined : obj.missingHint,
-        conversation: ready
-          ? buildQuestStageConversation(heroIdentity, quest, stage, rec.stage >= quest.stages.length - 1)
-          : undefined
+        conversation,
+        continuationConversation: continuation?.continuationConversation,
+        topicContinuations: continuation?.topicContinuations
       });
     }
   }
@@ -4622,9 +4819,16 @@ export function buildNpcDialogue(
     const badge = `${prefix} • ${quest.name}${qpSuffix}`;
     if (!questBadge) {
       questBadge = badge;
+      primaryQuestName = quest.name;
       greeting = quest.acceptDialogue.greeting;
     }
 
+    const conversation = buildQuestAcceptConversation(heroIdentity, quest);
+    const { continuationConversation, topicContinuations } = getQuestAcceptContinuation(
+      heroIdentity,
+      quest.id,
+      conversation
+    );
     choices.push({
       id: `acc_${quest.id}`,
       label: quest.acceptDialogue.acceptLabel,
@@ -4634,7 +4838,9 @@ export function buildNpcDialogue(
       badge,
       disabled: false,
       hint: `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}`,
-      conversation: buildQuestAcceptConversation(heroIdentity, quest)
+      conversation,
+      continuationConversation,
+      topicContinuations
     });
   }
 
@@ -4667,6 +4873,7 @@ export function buildNpcDialogue(
     const mode = isStarter ? 'giver' : 'past_ally';
     if (!questBadge) {
       questBadge = badge;
+      primaryQuestName = quest.name;
       greeting = isStarter
         ? `How goes "${quest.name}", ${heroIdentity.name}? Next step: ${stage.objectiveLabel}${progressSuffix}.`
         : `We've wrapped up our part of "${quest.name}", ${heroIdentity.name}—next up for you: ${stage.objectiveLabel}${progressSuffix}.`;
@@ -4691,11 +4898,14 @@ export function buildNpcDialogue(
   let introBeats = getNpcFirstMeetingBeats(heroIdentity, npc.id);
   const chatBeats = getNpcCasualChatBeats(heroIdentity, npc.id);
 
-  // If this is a first meeting AND the hero already has a ready active quest step/turn-in for this NPC,
-  // weave the quest reply directly into the opening intro beat so it flows as ONE unbroken conversation
-  // (no jarring jump to a separate menu window or double greeting!).
+  // If this is a first meeting AND the hero already has a ready active quest step/turn-in OR an
+  // eligible new quest with this NPC, weave the primary quest reply directly into the opening intro
+  // beat so it flows as ONE unbroken conversation (while keeping casual intro replies right below
+  // that feed into topic-aware continuations if the hero chats first!).
   if (introBeats && introBeats.length > 0) {
     const readyQuestSteps = choices.filter((ch) => ch.action === 'advance_quest' && !ch.disabled);
+    const availableQuests = choices.filter((ch) => ch.action === 'accept_quest' && !ch.disabled);
+
     if (readyQuestSteps.length > 0) {
       const firstBeat = { ...introBeats[0] };
       const existingReplies = firstBeat.replies ? [...firstBeat.replies] : [];
@@ -4715,6 +4925,25 @@ export function buildNpcDialogue(
       // Keep up to 1–2 warm intro replies beneath so the reply stack fits cleanly on phone screens
       const maxCasualReplies = Math.max(1, 3 - questReplies.length);
       firstBeat.replies = [...questReplies, ...existingReplies.slice(0, maxCasualReplies)];
+      introBeats = [firstBeat, ...introBeats.slice(1)];
+    } else if (availableQuests.length > 0) {
+      const primaryOffer = availableQuests[0];
+      const firstBeat = { ...introBeats[0] };
+      const existingReplies = firstBeat.replies ? [...firstBeat.replies] : [];
+      const offerReply = {
+        id: `intro_chain_${primaryOffer.id}`,
+        label: primaryOffer.label,
+        playerLine: '',
+        npcReaction: '',
+        followUpChoiceId: primaryOffer.id,
+        tone: 'quest' as const,
+        badge: primaryOffer.badge?.startsWith('Starfall')
+          ? 'Starfall Trial'
+          : primaryOffer.badge?.startsWith('Main Story')
+            ? 'Main Story'
+            : 'New Quest'
+      };
+      firstBeat.replies = [offerReply, ...existingReplies.slice(0, 2)];
       introBeats = [firstBeat, ...introBeats.slice(1)];
     }
   }
@@ -4757,6 +4986,7 @@ export function buildNpcDialogue(
   return {
     npc,
     greeting,
+    afterIntroGreeting: getNpcAfterIntroGreeting(heroIdentity, npc.id, primaryQuestName),
     questBadge,
     choices,
     introBeats,
@@ -4908,8 +5138,9 @@ export function applyQuestEvent(
         targetLabel = obj.targetName;
       }
     } else if (event.kind === 'item_equipped' && obj.kind === 'equip_item') {
-      const itemOk = !obj.itemTemplateId || obj.itemTemplateId === event.itemTemplateId;
-      if (itemOk) {
+      const singleOk = !obj.itemTemplateId || obj.itemTemplateId === event.itemTemplateId;
+      const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(event.itemTemplateId);
+      if (singleOk && multiOk) {
         matched = true;
         targetCount = 1;
         targetLabel = obj.targetName;

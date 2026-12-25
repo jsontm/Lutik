@@ -1412,43 +1412,211 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     ],
     summary: 'Masterwork Sanctuary Mantle (Multi-Alloy Tank/Healer Set).'
   },
-  // === Era 1 Heartland Loop: Craftable Beginner Upgrades, Tier 2 Tools, Hybrid Monster Sets & Boss-Core Masterworks ===
+  // === Starfall & Early Era 1 Craftable Weapons & Starter Bronze Pioneer Armor ===
+  {
+    id: 'smith_starfall_bronze_sword',
+    category: 'forge',
+    outputTemplateId: 'starfall_bronze_sword',
+    reqLevel: 1,
+    xp: 42,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.2 Knight Bronze Shortsword (+7 ATK, +1 DEF, +12 HP — huge step up from Wooden Stick!).'
+  },
+  {
+    id: 'smith_starfall_oak_shortbow',
+    category: 'forge',
+    outputTemplateId: 'starfall_oak_shortbow',
+    reqLevel: 1,
+    xp: 42,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Craft a Lv.2 Bowman Cured Oak Shortbow (+7 ATK, +4% Crit, +3 SPD — real bow upgrade over Slingshot!).'
+  },
+  {
+    id: 'smith_starfall_bronze_staff',
+    category: 'forge',
+    outputTemplateId: 'starfall_bronze_staff',
+    reqLevel: 1,
+    xp: 42,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 1 },
+      { templateId: 'oak_log', quantity: 2 }
+    ],
+    summary: 'Bind a Lv.2 Wizard Runed Bronze Staff (+8 MAG, +18 MP, +2% Crit — real staff upgrade over Toy Wand!).'
+  },
+  {
+    id: 'smith_bronze_traveler_helm',
+    category: 'forge',
+    outputTemplateId: 'bronze_traveler_helm',
+    reqLevel: 2,
+    xp: 46,
+    ingredients: [{ templateId: 'bronze_bar', quantity: 2 }],
+    summary: 'Forge a Lv.3 Bronze Pioneer Helm (Bronze Pioneer Set — wear once, craft extras for gold!).'
+  },
+  {
+    id: 'smith_bronze_traveler_cuirass',
+    category: 'forge',
+    outputTemplateId: 'bronze_traveler_cuirass',
+    reqLevel: 2,
+    xp: 56,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 3 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.3 Bronze Pioneer Brigandine (Bronze Pioneer Set — sturdy starter armor & steady profit).'
+  },
+  {
+    id: 'smith_bronze_traveler_boots',
+    category: 'forge',
+    outputTemplateId: 'bronze_traveler_boots',
+    reqLevel: 2,
+    xp: 46,
+    ingredients: [{ templateId: 'bronze_bar', quantity: 2 }],
+    summary: 'Forge Lv.3 Bronze-Shod Boots (Bronze Pioneer Set — +4 DEF, +16 HP, +3 SPD).'
+  },
+  {
+    id: 'smith_bronze_traveler_buckler',
+    category: 'forge',
+    outputTemplateId: 'bronze_traveler_buckler',
+    reqLevel: 3,
+    xp: 52,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.4 Knight Reinforced Bronze Buckler (+7 DEF, +24 HP, +2 ATK — works before 1st Job!).'
+  },
+  // === Era 1 Heartland Loop: Craftable Beginner Upgrades, Mid-Era Armor, Tier 2 Tools & Iron Class Weapons ===
   {
     id: 'smith_bronze_broadsword',
     category: 'forge',
     outputTemplateId: 'forged_bronze_broadsword',
-    reqLevel: 7,
-    xp: 72,
+    reqLevel: 5,
+    xp: 74,
     ingredients: [
       { templateId: 'bronze_bar', quantity: 3 },
       { templateId: 'coarse_boar_hide', quantity: 1 }
     ],
-    summary: 'Forge a Lv.6 Beginner Upgrade Broadsword (+17 ATK, +5% Crit — works before 1st Job!).'
+    summary: 'Forge a Lv.5 Knight Forged Bronze Broadsword (+13 ATK, +3 DEF, +3% Crit — works before 1st Job!).'
   },
   {
     id: 'woodcraft_silkstrung_bow',
     category: 'forge',
     outputTemplateId: 'silkstrung_oak_bow',
-    reqLevel: 7,
-    xp: 72,
+    reqLevel: 5,
+    xp: 74,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'spider_silk_spool', quantity: 1 }
     ],
-    summary: 'String a Lv.6 Beginner Upgrade Oak Bow (+16 ATK, +7% Crit, +5 SPD — works before 1st Job!).'
+    summary: 'String a Lv.5 Bowman Silk-Strung Oak Bow (+13 ATK, +6% Crit, +5 SPD — works before 1st Job!).'
   },
   {
     id: 'woodcraft_sunleaf_staff',
     category: 'forge',
     outputTemplateId: 'sunleaf_channeler_staff',
-    reqLevel: 7,
-    xp: 72,
+    reqLevel: 5,
+    xp: 74,
     ingredients: [
       { templateId: 'oak_log', quantity: 3 },
       { templateId: 'rune_essence', quantity: 2 },
       { templateId: 'slime_gel_vial', quantity: 1 }
     ],
-    summary: 'Carve a Lv.6 Beginner Upgrade Channeler Staff (+19 MAG, +38 MP — works before 1st Job!).'
+    summary: 'Carve a Lv.5 Wizard Sunleaf Channeler Staff (+14 MAG, +34 MP, +4% Crit — works before 1st Job!).'
+  },
+  {
+    id: 'craft_boarhide_bracers',
+    category: 'forge',
+    outputTemplateId: 'boarhide_bracers',
+    reqLevel: 6,
+    xp: 76,
+    ingredients: [
+      { templateId: 'coarse_boar_hide', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Strap Lv.4 Boarhide Wristguards (Boarhide Bruiser Set — deterministic craft & profitable resale).'
+  },
+  {
+    id: 'smith_heartland_ward_helm',
+    category: 'forge',
+    outputTemplateId: 'heartland_ward_helm',
+    reqLevel: 8,
+    xp: 94,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'coarse_boar_hide', quantity: 1 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.8 Heartland Forged Helm (Heartland Forged Mail Set — bridges Meadows into Briarwood!).'
+  },
+  {
+    id: 'smith_heartland_ward_mail',
+    category: 'forge',
+    outputTemplateId: 'heartland_ward_mail',
+    reqLevel: 8,
+    xp: 110,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 3 },
+      { templateId: 'coarse_boar_hide', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.8 Heartland Forged Hauberk (Heartland Forged Mail Set — strong armor & strong market resale).'
+  },
+  {
+    id: 'smith_heartland_ward_greaves',
+    category: 'forge',
+    outputTemplateId: 'heartland_ward_greaves',
+    reqLevel: 8,
+    xp: 94,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'coarse_boar_hide', quantity: 1 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'Forge Lv.8 Heartland Forged Greaves (Heartland Forged Mail Set — +11 DEF, +42 HP, +5 SPD).'
+  },
+  {
+    id: 'smith_tempered_iron_blade',
+    category: 'forge',
+    outputTemplateId: 'tempered_iron_blade',
+    reqLevel: 12,
+    xp: 124,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 3 },
+      { templateId: 'coarse_boar_hide', quantity: 1 }
+    ],
+    summary: 'Forge a Lv.11 1st-Job Knight Tempered Iron Longsword (+23 ATK, +5 DEF, +4% Crit).'
+  },
+  {
+    id: 'smith_birchwood_hunter_bow',
+    category: 'forge',
+    outputTemplateId: 'birchwood_hunter_bow',
+    reqLevel: 12,
+    xp: 124,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Fletch a Lv.11 1st-Job Bowman Birchwood Hunter Bow (+23 ATK, +7% Crit, +6 SPD).'
+  },
+  {
+    id: 'smith_ironbound_arcane_staff',
+    category: 'forge',
+    outputTemplateId: 'ironbound_arcane_staff',
+    reqLevel: 12,
+    xp: 124,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Carve a Lv.11 1st-Job Wizard Ironbound Arcane Staff (+26 MAG, +54 MP, +5% Crit).'
   },
   {
     id: 'smith_steel_woodaxe',
@@ -1505,13 +1673,13 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'craft_boarhide_vest',
     category: 'forge',
     outputTemplateId: 'boarhide_vest',
-    reqLevel: 8,
+    reqLevel: 7,
     xp: 88,
     ingredients: [
       { templateId: 'coarse_boar_hide', quantity: 3 },
       { templateId: 'bronze_bar', quantity: 2 }
     ],
-    summary: 'Stitch a Lv.5 Boarhide Leather Vest (Boarhide Pelt set piece — no RNG needed!).'
+    summary: 'Stitch a Lv.5 Boarhide Leather Vest (Boarhide Bruiser set piece — no RNG needed!).'
   },
   {
     id: 'craft_wolf_pelt_cloak',

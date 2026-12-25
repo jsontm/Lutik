@@ -749,7 +749,7 @@ export function createNewPlayer(
             startedAt: Date.now()
           }
         }
-      : options?.startOnTutorial && options?.skipTutorial
+      : options?.skipTutorial
         ? {
             quest_msq_01_valenhold_call: {
               status: 'in_progress',
@@ -761,7 +761,7 @@ export function createNewPlayer(
         : {},
     pinnedQuestId: startOnTutorial
       ? STARFALL_FIRST_QUEST_ID
-      : options?.startOnTutorial && options?.skipTutorial
+      : options?.skipTutorial
         ? 'quest_msq_01_valenhold_call'
         : null,
     spellCooldowns: {},

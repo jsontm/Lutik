@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createItemInstance,
   findPath,
   GameWorld,
   getBestiaryEntries,
@@ -189,12 +190,12 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'allocate_ap', stat: 'str', amount: 3 }, t);
     expect(hero.quests?.['quest_tut_02_training_yard']?.stage).toBe(5);
 
-    // Stage 6: Defeat 4 Tidepool Slimes or Sand Crabs on southern Tidepool Cove
+    // Stage 6: Defeat 6 Tidepool Slimes or Sand Crabs on southern Tidepool Cove
     const tidepoolMobs = Array.from(landingZone.monsters.values()).filter(
       (m) => m.templateId === 'tutorial_slime' || m.templateId === 'tutorial_crab'
     );
-    expect(tidepoolMobs.length).toBeGreaterThanOrEqual(4);
-    for (let i = 0; i < 4; i++) {
+    expect(tidepoolMobs.length).toBeGreaterThanOrEqual(6);
+    for (let i = 0; i < 6; i++) {
       const mob = tidepoolMobs[i];
       mob.hp = 1;
       hero.x = mob.x - 1.1;
@@ -230,11 +231,11 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.toolBelt?.fish_net?.templateId).toBe('starfall_practice_net');
     expect(hero.toolBelt?.axe?.templateId).toBe('starfall_practice_hatchet');
 
-    // Stage 1: Catch 3 fish off the Starfall Pond Pier
+    // Stage 1: Catch 4 fish off the Starfall Pond Pier
     const fishNode = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_fish_net_1')!;
     hero.x = fishNode.x + 1;
     hero.y = fishNode.y;
-    for (let catchIdx = 0; catchIdx < 3; catchIdx++) {
+    for (let catchIdx = 0; catchIdx < 4; catchIdx++) {
       msgs.length = 0;
       t += 200;
       world.handleMessage(hero.id, { type: 'interact_node', nodeId: fishNode.id }, t);
@@ -250,8 +251,9 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     }
     expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(1);
 
-    // Stage 2: Chop 2 Oak Trees in Starfall Grove
-    const groveOaks = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'tree').slice(0, 2);
+    // Stage 2: Chop 4 Oak Trees in Starfall Grove (fuel for hearth + timber for first Bronze weapon!)
+    const groveOaks = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'tree').slice(0, 4);
+    expect(groveOaks.length).toBe(4);
     for (const oak of groveOaks) {
       hero.x = oak.x;
       hero.y = oak.y + 1;
@@ -278,7 +280,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     talkAndAdvance(pip.id, 'quest_tut_03_grove_survival', 'advance_quest');
     expect(getQuestStatus(hero, 'quest_tut_03_grove_survival')).toBe('completed');
 
-    // ==================== CHAPTER 4: Copper & Anvil (Starfall Grove) ====================
+    // ==================== CHAPTER 4: Bronze & First Weapon (Starfall Grove) ====================
     const bramwell = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_smith')!;
     hero.x = bramwell.x;
     hero.y = bramwell.y + 1;
@@ -286,7 +288,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(getQuestStatus(hero, 'quest_tut_04_copper_and_anvil')).toBe('in_progress');
     expect(hero.toolBelt?.pickaxe?.templateId).toBe('starfall_practice_pickaxe');
 
-    // Stage 1: Mine 3 Copper Ore on Copper Bluff
+    // Stage 1: Mine 6 Copper Ore on Copper Bluff (4 veins x 2 hp = 8 ore without waiting!)
     const copperNodes = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'ore_vein');
     for (let idx = 0; idx < copperNodes.length && (hero.quests?.['quest_tut_04_copper_and_anvil']?.stage ?? 0) < 1; idx++) {
       const ore = copperNodes[idx];
@@ -301,27 +303,39 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     }
     expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(1);
 
-    // Stage 2: Smelt Bronze Bar + forge Runed Whetstone (2 crafts) at Quarry Forge
+    // Stage 2: Smelt 2 Bronze Bars at Quarry Forge
     const forge = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'anvil_tutorial_grove')!;
     hero.x = forge.x;
     hero.y = forge.y + 1;
     t += 200;
-    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, t);
-    t += 200;
-    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_whetstone', count: 1 }, t);
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 2 }, t);
     expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(2);
 
-    // Stage 3: Open Skills Unlock Guide
+    // Stage 3: Forge your real Bronze Starter Weapon (Bronze Shortsword for Knight!)
+    t += 200;
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_starfall_bronze_sword', count: 1 }, t);
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(3);
+    const bronzeSword = hero.inventory.find((i) => i.templateId === 'starfall_bronze_sword');
+    expect(bronzeSword).toBeTruthy();
+
+    // Stage 4: Equip the newly forged Bronze Shortsword
+    t += 150;
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: bronzeSword!.id }, t);
+    expect(hero.equipment.weapon?.templateId).toBe('starfall_bronze_sword');
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(4);
+
+    // Stage 5: Open Skills Unlock Guide
     t += 100;
     world.handleMessage(hero.id, { type: 'tutorial_skill_guide_opened' }, t);
-    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(3);
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(5);
 
-    // Stage 4: Report back to Apprentice Bramwell -> receives Starfall Bronze Ring
+    // Stage 6: Report back to Apprentice Bramwell -> receives Starfall Bronze Ring + Smithing Lv.2+ (unlocking Bronze Pioneer armor!)
     hero.x = bramwell.x;
     hero.y = bramwell.y + 1;
     talkAndAdvance(bramwell.id, 'quest_tut_04_copper_and_anvil', 'advance_quest');
     expect(getQuestStatus(hero, 'quest_tut_04_copper_and_anvil')).toBe('completed');
     expect(hero.inventory.some((i) => i.templateId === 'starfall_bronze_ring')).toBe(true);
+    expect(hero.skills.smithing.level).toBeGreaterThanOrEqual(2);
 
     // ==================== PORTAL 2 -> 3: Starfall Grove -> Starfall Ruin Glade ====================
     const toRuins = TUTORIAL_GROVE_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_grove_to_ruins')!;
@@ -338,8 +352,9 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     talkAndAdvance(talia.id, 'quest_tut_05_herbs_and_runes', 'accept_quest');
     expect(getQuestStatus(hero, 'quest_tut_05_herbs_and_runes')).toBe('in_progress');
 
-    // Stage 1: Forage 2 Sunleaf Herbs
-    const herbs = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'herb_patch').slice(0, 2);
+    // Stage 1: Forage 3 Sunleaf Herbs
+    const herbs = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'herb_patch').slice(0, 3);
+    expect(herbs.length).toBe(3);
     for (const herb of herbs) {
       hero.x = herb.x;
       hero.y = herb.y - 1;
@@ -360,8 +375,9 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, t);
     expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(2);
 
-    // Stage 3: Harvest 2 Rune Essence from Starfall Rune Monoliths
-    const monoliths = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'rune_essence_rock').slice(0, 2);
+    // Stage 3: Harvest 3 Rune Essence from Starfall Rune Monoliths
+    const monoliths = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'rune_essence_rock').slice(0, 3);
+    expect(monoliths.length).toBe(3);
     for (const rock of monoliths) {
       hero.x = rock.x;
       hero.y = rock.y - 1;
@@ -382,13 +398,13 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, t);
     expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(4);
 
-    // Stage 5: Defeat 4 Starfall Beetles or Moss Wisps in the northern ruins
+    // Stage 5: Defeat 6 Starfall Beetles or Moss Wisps in the northern ruins with your forged Bronze weapon!
     const ruinsZone = getZone(TUTORIAL_RUINS_ZONE_ID);
     const ruinMobs = Array.from(ruinsZone.monsters.values()).filter(
       (m) => m.templateId === 'tutorial_beetle' || m.templateId === 'tutorial_wisp'
     );
-    expect(ruinMobs.length).toBeGreaterThanOrEqual(4);
-    for (let i = 0; i < 4; i++) {
+    expect(ruinMobs.length).toBeGreaterThanOrEqual(6);
+    for (let i = 0; i < 6; i++) {
       const mob = ruinMobs[i];
       mob.hp = 1;
       hero.x = mob.x - 1.1;
@@ -433,7 +449,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'tutorial_visit_menu', menuId: 'world_map' }, t);
     expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(1);
 
-    // Stage 2: Battle King Pinch (Lv.3 Mini-Boss) — verify non-lethal 20% HP floor protects player, then defeat him!
+    // Stage 2: Battle King Pinch (Lv.4 Mini-Boss) — verify non-lethal 20% HP floor protects player, then defeat him!
     const harborZone = getZone(TUTORIAL_HARBOR_ZONE_ID);
     const kingPinch = Array.from(harborZone.monsters.values()).find((m) => m.templateId === 'tutorial_crab_boss')!;
     expect(kingPinch).toBeTruthy();
@@ -483,7 +499,8 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.toolBelt?.pickaxe).toBeUndefined();
     expect(hero.inventory.some((i) => STARFALL_PRACTICE_TOOL_IDS.has(i.templateId))).toBe(false);
 
-    // Earned Starfall keepsake gear stays with the hero!
+    // Earned Starfall keepsake gear AND self-forged Bronze Shortsword stay equipped on arrival in Valenhold!
+    expect(hero.equipment.weapon?.templateId).toBe('starfall_bronze_sword');
     expect(hero.equipment.cape?.templateId).toBe('starfall_novice_cape');
     expect(hero.inventory.some((i) => i.templateId === 'starfall_training_gloves')).toBe(true);
     expect(hero.inventory.some((i) => i.templateId === 'starfall_bronze_ring')).toBe(true);
@@ -494,6 +511,42 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       expect(hero.zoneId).toBe('valenhold');
       const reloaded = normalizeLoadedPlayer({ ...structuredClone(hero), zoneId: tutZoneId });
       expect(reloaded.zoneId).toBe('valenhold');
+    }
+  });
+
+  it('lets Wizard and Ranger forge & equip their class Starfall Bronze Weapons to advance Ch. 4 cleanly', async () => {
+    const cases = [
+      { classId: 'wizard' as const, recipeId: 'smith_starfall_bronze_staff', itemId: 'starfall_bronze_staff' },
+      { classId: 'ranger' as const, recipeId: 'smith_starfall_oak_shortbow', itemId: 'starfall_oak_shortbow' }
+    ];
+    for (const c of cases) {
+      const store = new MemoryCharacterStore();
+      const world = new GameWorld(store, () => 0.5);
+      const hero = await world.addPlayer(`Star_${c.classId}`, c.classId, () => {}, { startOnTutorial: true });
+      hero.level = 2;
+      hero.zoneId = TUTORIAL_GROVE_ZONE_ID;
+      const forge = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'anvil_tutorial_grove')!;
+      hero.x = forge.x;
+      hero.y = forge.y + 1;
+      hero.quests = {
+        quest_tut_01_awakening: { status: 'completed', stage: 3 },
+        quest_tut_02_training_yard: { status: 'completed', stage: 7 },
+        quest_tut_03_grove_survival: { status: 'completed', stage: 4 },
+        quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: 2, counters: {} } // forge_bronze_weapon
+      };
+      hero.inventory.push(createItemInstance('bronze_bar', { id: `test_bar_${c.classId}`, quantity: 2 }));
+      hero.resourcePouches = {
+        ...hero.resourcePouches,
+        log: { oak_log: 4 }
+      };
+      world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: c.recipeId, count: 1 }, 1000);
+      expect(hero.quests.quest_tut_04_copper_and_anvil.stage).toBe(3); // equip_bronze_weapon
+      const forged = hero.inventory.find((i) => i.templateId === c.itemId);
+      expect(forged, `${c.classId} should craft ${c.itemId}`).toBeTruthy();
+
+      world.handleMessage(hero.id, { type: 'equip_item', itemId: forged!.id }, 1200);
+      expect(hero.equipment.weapon?.templateId).toBe(c.itemId);
+      expect(hero.quests.quest_tut_04_copper_and_anvil.stage).toBe(4); // inspect_skills_guide
     }
   });
 

@@ -76,15 +76,29 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
       world.handleMessage(hero.id, { type: 'quest_dialogue_action', npcId, action, questId }, t);
     };
 
-    // === CHAPTER 1: A Stranger in Valenhold ===
+    // === CHAPTER 1: Welcome to Valenhold (Bram -> Royal Bank -> Grand Exchange -> Orin's Smithy -> Slimes -> Elara) ===
     talkTo('npc_merchant', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold');
     expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(1);
+
+    // Meet Vaultkeeper Cedric inside Valenhold Royal Bank
+    talkTo('npc_banker', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold_bank');
+    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(2);
+
+    // Meet Clerk Aurelia at the Grand Exchange
+    talkTo('npc_exchange', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold');
+    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(3);
+
+    // Meet Orin inside Orin's Smithy -> tutorial-skipper still carrying starter stick receives starter Copper + Oak to forge Bronze weapon!
+    talkTo('npc_blacksmith', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold_forge');
+    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(4);
+    expect(getOwnedQuestOrBagItemCount(hero, 'copper_ore')).toBeGreaterThanOrEqual(4);
+    expect(getOwnedQuestOrBagItemCount(hero, 'oak_log')).toBeGreaterThanOrEqual(2);
 
     // Slay 15 Emerald Slimes in meadows & gather 6 Meadow Slime Cores
     for (let i = 0; i < 15; i++) {
       applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'emerald_slime', zoneId: 'meadows' });
     }
-    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(2);
+    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(5);
     hero.questItems = [
       ...(hero.questItems ?? []),
       {
@@ -135,8 +149,8 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(getQuestStatus(hero, 'quest_msq_02_tools_of_trade')).toBe('completed');
     expect(hero.pinnedQuestId).toBe('quest_msq_03_forge_and_fang');
 
-    // === CHAPTER 3: Tempered Steel & Briar Fangs (tests real Starlight Forge upgrade_item event!) ===
-    hero.level = Math.max(hero.level, 8);
+    // === CHAPTER 3: Tempered Steel & Briar Fangs (now unlocks earlier at Lv. 6 to close the Era 1 progression lull!) ===
+    hero.level = Math.max(hero.level, 6);
     talkTo('npc_blacksmith', 'accept_quest', 'quest_msq_03_forge_and_fang', 'valenhold_forge');
     expect(getQuestProgress(hero, 'quest_msq_03_forge_and_fang').stage).toBe(0);
 

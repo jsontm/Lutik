@@ -297,4 +297,72 @@ describe('Era 1 Heartland Loop: Monster Reagents, Skilling Buffs, Boss-Core Mast
     expect(res.changed).toBe(true);
     expect(hero.quests.quest_era1_heartwood_masterwork.stage).toBe(3);
   });
+
+  it('makes EVERY Era 1 craftable weapon/armor recipe profitable above raw ingredient sellValue and completes Forged for the Thicket', async () => {
+    // 1. Verify Bronze Pioneer (Lv.3) & Heartland Forged Mail (Lv.8) fill the early Era 1 armor ladder
+    expect(SET_BONUS_DEFS.bronze_pioneer).toBeDefined();
+    expect(SET_BONUS_DEFS.heartland_forged).toBeDefined();
+    for (const id of [
+      'starfall_bronze_sword',
+      'starfall_oak_shortbow',
+      'starfall_bronze_staff',
+      'bronze_traveler_helm',
+      'bronze_traveler_cuirass',
+      'bronze_traveler_boots',
+      'bronze_traveler_buckler',
+      'heartland_ward_helm',
+      'heartland_ward_mail',
+      'heartland_ward_greaves',
+      'tempered_iron_blade',
+      'birchwood_hunter_bow',
+      'ironbound_arcane_staff'
+    ]) {
+      expect(ITEM_TEMPLATES[id], `Missing Era 1 craftable ${id}`).toBeDefined();
+    }
+
+    // 2. Craft-once-wear, craft-extras-sell economy invariant: every Era 1 gear recipe (reqLevel <= 15) MUST beat raw material sell value!
+    const era1GearRecipes = SMITHING_RECIPES.filter((r) => {
+      if (r.reqLevel > 15) return false;
+      const out = ITEM_TEMPLATES[r.outputTemplateId];
+      return Boolean(out?.slot) && !out.toolKind;
+    });
+    expect(era1GearRecipes.length).toBeGreaterThanOrEqual(16);
+    for (const rec of era1GearRecipes) {
+      const out = ITEM_TEMPLATES[rec.outputTemplateId];
+      const rawCost = rec.ingredients.reduce(
+        (sum, ing) => sum + (ITEM_TEMPLATES[ing.templateId]?.sellValue ?? 0) * ing.quantity,
+        0
+      );
+      expect(
+        out.sellValue,
+        `Era 1 craftable ${rec.id} (${out.name}: ${out.sellValue}g) must beat raw ingredient value (${rawCost}g)`
+      ).toBeGreaterThan(rawCost);
+    }
+
+    // 3. Forged for the Thicket (Lv.4+ Orin quest) bridges Ironpeak Copper -> Bronze Pioneer / Lv.5 upgrade -> Orin report
+    const q = QUEST_DEFINITIONS.quest_era1_forged_for_briar;
+    expect(q).toBeDefined();
+    expect(QUEST_CONVERSATION_SCRIPTS['accept:quest_era1_forged_for_briar']?.length).toBeGreaterThan(0);
+    expect(QUEST_CONVERSATION_SCRIPTS['stage:quest_era1_forged_for_briar:report_orin_forged']?.length).toBeGreaterThan(0);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const hero = await world.addPlayer('SmithEconomy', 'knight', () => {});
+    hero.level = 5;
+    hero.quests = {
+      ...(hero.quests ?? {}),
+      quest_era1_forged_for_briar: { status: 'in_progress', stage: 0, counters: {} }
+    };
+    for (let i = 0; i < 6; i++) {
+      applyQuestEvent(hero, { kind: 'ore_mined', oreTemplateId: 'copper_ore', zoneId: 'ironpeak' });
+    }
+    expect(hero.quests.quest_era1_forged_for_briar.stage).toBe(1);
+
+    applyQuestEvent(hero, {
+      kind: 'item_smithed',
+      recipeId: 'smith_bronze_traveler_cuirass',
+      outputTemplateId: 'bronze_traveler_cuirass'
+    });
+    expect(hero.quests.quest_era1_forged_for_briar.stage).toBe(2);
+  });
 });

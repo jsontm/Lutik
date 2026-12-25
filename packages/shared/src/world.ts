@@ -9765,6 +9765,28 @@ export class GameWorld {
           });
         }
         this.grantQuestSpecItems(sp, zone, quest.onStageItems?.[stage.id], nowMs);
+        let orinStarterGiftToast: string | null = null;
+        if (quest.id === 'quest_msq_01_valenhold_call' && stage.id === 'meet_orin_smithy') {
+          const curWep = sp.state.equipment.weapon?.templateId ?? '';
+          const isStillStarterStick =
+            curWep === '' || curWep === 'wooden_stick' || curWep === 'toy_wand' || curWep === 'slingshot';
+          const alreadyHasBronze = sp.state.inventory.some((i) =>
+            ['starfall_bronze_sword', 'starfall_oak_shortbow', 'starfall_bronze_staff'].includes(i.templateId)
+          );
+          if (isStillStarterStick && !alreadyHasBronze) {
+            this.grantQuestSpecItems(
+              sp,
+              zone,
+              [
+                { templateId: 'copper_ore', quantity: 4 },
+                { templateId: 'oak_log', quantity: 2 }
+              ],
+              nowMs
+            );
+            orinStarterGiftToast =
+              "Orin tossed 4× Copper Ore & 2× Oak Logs into your pack — smelt 2 Bronze Bars & forge your first Bronze Weapon right at Orin's Anvil!";
+          }
+        }
         if (rec.stage + 1 >= quest.stages.length) {
           this.completeQuest(sp, zone, quest, nowMs);
         } else {
@@ -9779,6 +9801,9 @@ export class GameWorld {
             text: `Quest Updated (${quest.name}): ${nextStage.objectiveLabel}`,
             tone: 'success'
           });
+          if (orinStarterGiftToast) {
+            sp.send({ type: 'toast', text: orinStarterGiftToast, tone: 'success' });
+          }
           for (const t of autoToasts) {
             sp.send({ type: 'toast', text: t.text, tone: t.tone });
           }
@@ -10020,13 +10045,14 @@ export class GameWorld {
         if (!obj) break;
         let alreadyDone = false;
         if (obj.kind === 'equip_item') {
+          const matchesEquip = (tplId: string): boolean => {
+            const singleOk = !obj.itemTemplateId || tplId === obj.itemTemplateId;
+            const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(tplId);
+            return singleOk && multiOk;
+          };
           alreadyDone =
-            Object.values(sp.state.equipment).some((eq) =>
-              Boolean(eq && (!obj.itemTemplateId || eq.templateId === obj.itemTemplateId))
-            ) ||
-            Object.values(sp.state.toolBelt ?? {}).some((tb) =>
-              Boolean(tb && (!obj.itemTemplateId || tb.templateId === obj.itemTemplateId))
-            );
+            Object.values(sp.state.equipment).some((eq) => Boolean(eq && matchesEquip(eq.templateId))) ||
+            Object.values(sp.state.toolBelt ?? {}).some((tb) => Boolean(tb && matchesEquip(tb.templateId)));
         } else if (obj.kind === 'spend_sp') {
           const spentSp = Object.values(sp.state.skillRanks ?? {}).reduce((s, r) => s + (r || 0), 0);
           alreadyDone = spentSp > 0 && Math.floor(sp.state.unspentSp ?? 0) <= 0;
@@ -12714,8 +12740,8 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: skipped
-        ? `Skipped Starfall Isle — welcome to Valenhold Haven! Main Story Ch. 1 is pinned: follow the golden beacon to Bram the Quartermaster!${toolsNote}`
-        : `Welcome to Valenhold Haven! (+60g & +100 XP) You have full control — follow Main Story Ch. 1 to Bram, or visit Lyra in the plaza for an optional Welcome Tour!${toolsNote}`,
+        ? `Welcome to Valenhold Haven! Ch. 1: Welcome to Valenhold is pinned — meet Bram in Market Square to learn the town and head into Whispering Meadows!${toolsNote}`
+        : `Welcome to Valenhold Haven! (+60g & +100 XP) Your forged Bronze gear came ashore with you — meet Bram in Market Square for Ch. 1: Welcome to Valenhold!${toolsNote}`,
       tone: 'success'
     });
     void this.store.save(sp.state);

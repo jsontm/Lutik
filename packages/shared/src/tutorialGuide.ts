@@ -596,13 +596,14 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
   {
     chapter: 4,
     questId: 'quest_tut_04_copper_and_anvil',
-    shortTitle: 'Copper & Anvil',
+    shortTitle: 'Bronze & First Weapon',
     zoneId: 'tutorial_grove',
     zoneName: 'Starfall Grove',
     npcId: 'npc_tut_smith',
     npcName: 'Apprentice Bramwell',
-    controlTip: 'Mine Copper Veins on Copper Bluff • Smelt bars & forge gear at the Quarry Forge',
+    controlTip: 'Mine Copper on Copper Bluff • Smelt Bronze Bars & forge your first real Bronze Weapon at the Anvil!',
     stageMenuSpotlights: {
+      equip_bronze_weapon: ['inventory', 'character'],
       inspect_skills_guide: ['skills']
     }
   },

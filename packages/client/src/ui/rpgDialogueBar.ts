@@ -102,6 +102,8 @@ export class RpgDialogueBar {
   private revealedChars = 0;
   private typeTimer: number | null = null;
   private markedMetThisSession = false;
+  private talkedInSession = false;
+  private lastReplyTopic: string | null = null;
 
   private openedAtMs = 0;
   private beatStartedAtMs = 0;
@@ -147,6 +149,8 @@ export class RpgDialogueBar {
     this.payload = payload;
     this.playerSnapshot = player;
     this.markedMetThisSession = false;
+    this.talkedInSession = false;
+    this.lastReplyTopic = null;
     this.openedAtMs = performance.now();
     this.beatStartedAtMs = this.openedAtMs;
     this.typingFinishedAtMs = 0;
@@ -178,6 +182,8 @@ export class RpgDialogueBar {
     this.beatIdx = 0;
     this.activeBadge = '';
     this.lastFooterSig = '';
+    this.talkedInSession = false;
+    this.lastReplyTopic = null;
     this.overlayEl.hidden = true;
     this.overlayEl.innerHTML = '';
     this.gameScreenEl.classList.remove('has-rpg-dialogue');
@@ -384,16 +390,42 @@ export class RpgDialogueBar {
     }
   }
 
+  private resolveChoiceConversation(choice: NpcDialogueChoice): DialogueBeat[] | undefined {
+    if (this.talkedInSession) {
+      if (this.lastReplyTopic && choice.topicContinuations?.[this.lastReplyTopic]?.length) {
+        return choice.topicContinuations[this.lastReplyTopic];
+      }
+      if (choice.continuationConversation && choice.continuationConversation.length > 0) {
+        return choice.continuationConversation;
+      }
+    }
+    return choice.conversation;
+  }
+
+  private getCurrentMenuGreeting(): string {
+    if (!this.payload) return '';
+    if (this.talkedInSession && this.payload.afterIntroGreeting) {
+      return this.payload.afterIntroGreeting;
+    }
+    return this.payload.greeting;
+  }
+
   private selectReply(reply: DialogueReplyOption): void {
+    this.talkedInSession = true;
+    if (reply.topic) {
+      this.lastReplyTopic = reply.topic;
+    }
+
     // Seamless First-Meeting -> Active Quest chaining inside the exact same dialogue bar!
     if (reply.followUpChoiceId && this.payload) {
       const targetChoice = this.payload.choices.find((c) => c.id === reply.followUpChoiceId);
       if (targetChoice && !targetChoice.disabled) {
         this.markMetIfNeeded();
         this.callbacks.onPlayUiTick?.();
-        if (targetChoice.conversation && targetChoice.conversation.length > 0) {
+        const script = this.resolveChoiceConversation(targetChoice);
+        if (script && script.length > 0) {
           this.activeBadge = targetChoice.badge ?? this.payload.questBadge ?? '';
-          this.startBeats(targetChoice.conversation, { kind: 'execute_choice', choice: targetChoice });
+          this.startBeats(script, { kind: 'execute_choice', choice: targetChoice });
           return;
         }
         if (targetChoice.action === 'chat') {
@@ -437,6 +469,7 @@ export class RpgDialogueBar {
     const payload = this.payload;
     if (!payload) return;
 
+    this.talkedInSession = true;
     this.markMetIfNeeded();
 
     if (after.kind === 'auto_service') {
@@ -471,7 +504,7 @@ export class RpgDialogueBar {
   private enterMenuMode(): void {
     this.clearTypeTimer();
     this.phase = 'menu';
-    this.fullText = this.payload?.greeting ?? '';
+    this.fullText = this.getCurrentMenuGreeting();
     this.revealedChars = this.fullText.length;
     this.beatStartedAtMs = performance.now();
     this.typingFinishedAtMs = this.beatStartedAtMs;
@@ -544,8 +577,8 @@ export class RpgDialogueBar {
           </div>`;
       }
     } else {
-      bodyText = payload.greeting;
-      footerSig = `menu:${payload.npc.id}:${payload.choices.map((c) => `${c.id}:${c.disabled ? 1 : 0}`).join(',')}`;
+      bodyText = this.getCurrentMenuGreeting();
+      footerSig = `menu:${payload.npc.id}:${this.talkedInSession ? '1' : '0'}:${payload.choices.map((c) => `${c.id}:${c.disabled ? 1 : 0}`).join(',')}`;
       footerHtml = `
         <div class="rpg-dlg-choices is-smooth-in">
           ${payload.choices
@@ -662,7 +695,7 @@ export class RpgDialogueBar {
             return;
           }
           if (choice.action === 'chat') {
-            const chatScript = choice.conversation ?? payload.chatBeats;
+            const chatScript = this.resolveChoiceConversation(choice) ?? payload.chatBeats;
             if (chatScript && chatScript.length > 0) {
               this.callbacks.onPlayUiTick?.();
               this.activeBadge = choice.badge ?? 'Conversation';
@@ -670,10 +703,11 @@ export class RpgDialogueBar {
             }
             return;
           }
-          if (choice.conversation && choice.conversation.length > 0) {
+          const choiceScript = this.resolveChoiceConversation(choice);
+          if (choiceScript && choiceScript.length > 0) {
             this.callbacks.onPlayUiTick?.();
             this.activeBadge = choice.badge ?? payload.questBadge ?? '';
-            this.startBeats(choice.conversation, { kind: 'execute_choice', choice });
+            this.startBeats(choiceScript, { kind: 'execute_choice', choice });
             return;
           }
           this.markMetIfNeeded();

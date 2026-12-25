@@ -672,6 +672,58 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
         gatherXpBonus: 0.15
       }
     ]
+  },
+  bronze_pioneer: {
+    id: 'bronze_pioneer',
+    name: 'Bronze Pioneer',
+    color: '#d97706',
+    reqLevel: 3,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'accessible',
+    roleTag: 'Starter Forged Armor • Craft Once to Wear, Sell Extras',
+    howToObtain: "Smelt Copper into Bronze Bars and forge at Starfall Quarry Forge or Orin's Smithy (Smithing Lv.2+)",
+    pieceIds: ['bronze_traveler_helm', 'bronze_traveler_cuirass', 'bronze_traveler_boots'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+6 DEF, +32 Max HP & +8% Skilling XP',
+        stats: { defense: 6, maxHp: 32 },
+        gatherXpBonus: 0.08
+      },
+      {
+        pieces: 3,
+        label: '+4 ATK/MAG, +3% Crit & +5% Move Speed',
+        stats: { attack: 4, magic: 4, critChance: 3 },
+        moveSpeedBonus: 0.05
+      }
+    ]
+  },
+  heartland_forged: {
+    id: 'heartland_forged',
+    name: 'Heartland Forged Mail',
+    color: '#f59e0b',
+    reqLevel: 8,
+    category: 'combat',
+    sourcePillar: 'crafting',
+    difficulty: 'contested',
+    roleTag: 'Mid-Era 1 Forged Vanguard • Briarwood & 1st Job Prep',
+    howToObtain: "Forge at Ironpeak Quarry Anvil or Orin's Smithy using Bronze Bars, Boar Hide & Briar Spider Silk (Smithing Lv.8+)",
+    pieceIds: ['heartland_ward_helm', 'heartland_ward_mail', 'heartland_ward_greaves'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+10 DEF, +58 Max HP & +6 ATK/MAG',
+        stats: { defense: 10, maxHp: 58, attack: 6, magic: 6 }
+      },
+      {
+        pieces: 3,
+        label: '+5% Crit, +6% Dmg Reduction & +10% Skilling XP',
+        stats: { critChance: 5 },
+        damageReductionPct: 0.06,
+        gatherXpBonus: 0.1
+      }
+    ]
   }
 };
 
@@ -3899,7 +3951,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { magic: 6, maxMp: 35, critChance: 3 },
     icon: 'staff',
     description: 'Carved willow-bound grimoire crafted from Whisperwood timber for novice mages.',
-    sellValue: 65,
+    sellValue: 78,
     stackable: false,
     defaultRarity: 'uncommon'
   },
@@ -3913,7 +3965,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { attack: 6, critChance: 4, speed: 4 },
     icon: 'bow',
     description: 'Lightweight oak-ribbed quiver holding balanced hunting shafts.',
-    sellValue: 65,
+    sellValue: 78,
     stackable: false,
     defaultRarity: 'uncommon'
   },
@@ -3945,7 +3997,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { defense: 18, attack: 11, speed: 5, maxHp: 92 },
     icon: 'armor',
     description: 'Supple stitched jerkin worn by Valenhold frontier archers.',
-    sellValue: 135,
+    sellValue: 365,
     stackable: false,
     defaultRarity: 'rare'
   },
@@ -4444,7 +4496,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { defense: 13, maxHp: 50, attack: 6 },
     icon: 'armor',
     description: 'Thick bristle-lined hide cured from Whispering Meadows wild boars.',
-    sellValue: 78,
+    sellValue: 168,
     defaultRarity: 'uncommon'
   },
   boarhide_bracers: {
@@ -4457,7 +4509,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { attack: 6, defense: 4, maxHp: 18 },
     icon: 'gloves',
     description: 'Heavy strapped leather cuffs built for brawling through brush and bone.',
-    sellValue: 64,
+    sellValue: 105,
     defaultRarity: 'uncommon'
   },
   boar_tusk_amulet: {
@@ -4524,7 +4576,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { attack: 13, speed: 6, critChance: 4, defense: 10 },
     icon: 'cape',
     description: 'Silver-gray wolf pelt worn by swift Briarwood pack hunters.',
-    sellValue: 130,
+    sellValue: 255,
     defaultRarity: 'rare'
   },
   wolf_fang_gloves: {
@@ -4564,7 +4616,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { defense: 21, maxHp: 86, attack: 6 },
     icon: 'helm',
     description: 'Double-layered bronze helm hammered thick at Valenhold Forge.',
-    sellValue: 155,
+    sellValue: 168,
     defaultRarity: 'rare'
   },
   bronze_bulwark_plate: {
@@ -4577,7 +4629,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { defense: 32, maxHp: 138, attack: 8 },
     icon: 'armor',
     description: 'Heavy iron-riveted bronze breastplate forged to outlast dungeon sieges.',
-    sellValue: 195,
+    sellValue: 265,
     defaultRarity: 'rare'
   },
   bronze_bulwark_greaves: {
@@ -4590,7 +4642,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { defense: 20, maxHp: 80 },
     icon: 'boots',
     description: 'Weighted bronze shin-plates that anchor a defender’s stance.',
-    sellValue: 150,
+    sellValue: 165,
     defaultRarity: 'rare'
   },
   bronze_bulwark_shield: {
@@ -4605,7 +4657,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { defense: 29, maxHp: 110, attack: 6 },
     icon: 'shield',
     description: 'Broad iron-rimmed bronze tower shield forged for stalwart Knights.',
-    sellValue: 185,
+    sellValue: 258,
     defaultRarity: 'rare'
   },
   // 6. Goblin Cutthroat (Lv.9 · 3pc Contested · Glass-Cannon Crit & Haste)
@@ -5044,21 +5096,137 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'rare'
   },
 
-  // === Era 1 Craftable Lv.6 Beginner Upgrade Weapons ===
+  // === Starfall & Early Era 1 Craftable Lv.2 Bronze Starter Weapons (Forged on Starfall Isle or Valenhold!) ===
+  starfall_bronze_sword: {
+    id: 'starfall_bronze_sword',
+    name: 'Bronze Shortsword',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    minLevel: 2,
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    scrollSlots: 4,
+    baseStats: { attack: 7, defense: 1, maxHp: 12 },
+    icon: 'sword',
+    description: 'Your first real forged bronze blade—balanced over Copper Bluff coals and miles ahead of a wooden stick.',
+    sellValue: 78,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  starfall_oak_shortbow: {
+    id: 'starfall_oak_shortbow',
+    name: 'Cured Oak Shortbow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    minLevel: 2,
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    scrollSlots: 4,
+    baseStats: { attack: 7, critChance: 4, speed: 3 },
+    icon: 'bow',
+    description: 'Stave-carved Starfall oak bow braced with a bronze arrow-rest—crisp pull and clean range over a slingshot.',
+    sellValue: 66,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  starfall_bronze_staff: {
+    id: 'starfall_bronze_staff',
+    name: 'Runed Bronze Staff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    minLevel: 2,
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    scrollSlots: 4,
+    baseStats: { magic: 8, maxMp: 18, critChance: 2 },
+    icon: 'staff',
+    description: 'Oak conduit crowned with hammered bronze rings—channels steady arcane bolts far past a toy wand.',
+    sellValue: 66,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+
+  // === Lv.3 Craftable Bronze Pioneer Armor Set & Lv.4 Buckler (Wear Once, Craft Extras to Sell!) ===
+  bronze_traveler_helm: {
+    id: 'bronze_traveler_helm',
+    name: 'Bronze Pioneer Helm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 3,
+    setId: 'bronze_pioneer',
+    scrollSlots: 4,
+    baseStats: { defense: 5, maxHp: 20 },
+    icon: 'helm',
+    description: 'Riveted starter bronze cap hammered for early Meadow runs—craft one to wear, forge extras for coin.',
+    sellValue: 72,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  bronze_traveler_cuirass: {
+    id: 'bronze_traveler_cuirass',
+    name: 'Bronze Pioneer Brigandine',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 3,
+    setId: 'bronze_pioneer',
+    scrollSlots: 4,
+    baseStats: { defense: 9, maxHp: 38, attack: 2, magic: 2 },
+    icon: 'armor',
+    description: 'Layered bronze-plate vest padded with oak-tanned backing; holds off slime acid and boar tusks alike.',
+    sellValue: 115,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  bronze_traveler_boots: {
+    id: 'bronze_traveler_boots',
+    name: 'Bronze-Shod Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 3,
+    setId: 'bronze_pioneer',
+    scrollSlots: 4,
+    baseStats: { defense: 4, maxHp: 16, speed: 3 },
+    icon: 'boots',
+    description: 'Sturdy road boots capped with hammered bronze toes for muddy meadow trails.',
+    sellValue: 70,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  bronze_traveler_buckler: {
+    id: 'bronze_traveler_buckler',
+    name: 'Reinforced Bronze Buckler',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 0,
+    minLevel: 4,
+    scrollSlots: 4,
+    baseStats: { defense: 7, maxHp: 24, attack: 2 },
+    icon: 'shield',
+    description: 'Oak-backed bronze buckler for apprentice Knights bracing against Whispering Meadows boars.',
+    sellValue: 82,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+
+  // === Era 1 Craftable Lv.5 Beginner Power Weapons ===
   forged_bronze_broadsword: {
     id: 'forged_bronze_broadsword',
     name: 'Forged Bronze Broadsword',
     kind: 'equipment',
     slot: 'weapon',
     classRestriction: 'knight',
-    minLevel: 6,
+    minLevel: 5,
     requiredJobTier: 0,
     isBeginnerWeapon: true,
     scrollSlots: 5,
-    baseStats: { attack: 9, defense: 2, maxHp: 18 },
+    baseStats: { attack: 13, defense: 3, maxHp: 24, critChance: 3 },
     icon: 'sword',
-    description: 'Hand-forged bronze blade wrapped in coarse boar hide — a prized pre-1st-Job smithing upgrade.',
-    sellValue: 75,
+    description: 'Heavy double-fullered bronze broadsword wrapped in coarse boar hide — a major pre-1st-Job smithing leap.',
+    sellValue: 138,
     stackable: false,
     defaultRarity: 'uncommon'
   },
@@ -5068,14 +5236,14 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'weapon',
     classRestriction: 'ranger',
-    minLevel: 6,
+    minLevel: 5,
     requiredJobTier: 0,
     isBeginnerWeapon: true,
     scrollSlots: 5,
-    baseStats: { attack: 9, critChance: 4, speed: 4 },
+    baseStats: { attack: 13, critChance: 6, speed: 5 },
     icon: 'bow',
-    description: 'Supple Whisperwood oak bow strung with Briar Spider silk for snappy early-game shots.',
-    sellValue: 75,
+    description: 'Supple Whisperwood oak bow strung with Briar Spider silk for snappy Briarwood-ready shots.',
+    sellValue: 108,
     stackable: false,
     defaultRarity: 'uncommon'
   },
@@ -5085,16 +5253,113 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'weapon',
     classRestriction: 'wizard',
-    minLevel: 6,
+    minLevel: 5,
     requiredJobTier: 0,
     isBeginnerWeapon: true,
     scrollSlots: 5,
-    baseStats: { magic: 10, maxMp: 24, critChance: 3 },
+    baseStats: { magic: 14, maxMp: 34, critChance: 4 },
     icon: 'staff',
-    description: 'Carved oak stave bound with rune essence and glowing slime gel for apprentice casters.',
-    sellValue: 75,
+    description: 'Carved oak stave bound with rune essence and glowing slime gel for rising casters.',
+    sellValue: 108,
     stackable: false,
     defaultRarity: 'uncommon'
+  },
+
+  // === Lv.8 Craftable Heartland Forged Mail Set (Bridges Meadows -> Briarwood & 1st Job!) ===
+  heartland_ward_helm: {
+    id: 'heartland_ward_helm',
+    name: 'Heartland Forged Helm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 8,
+    setId: 'heartland_forged',
+    scrollSlots: 5,
+    baseStats: { defense: 12, maxHp: 46, attack: 4, magic: 4 },
+    icon: 'helm',
+    description: 'Silk-lined bronze helm reinforced with tough boar leather for Briarwood skirmishes.',
+    sellValue: 158,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  heartland_ward_mail: {
+    id: 'heartland_ward_mail',
+    name: 'Heartland Forged Hauberk',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 8,
+    setId: 'heartland_forged',
+    scrollSlots: 5,
+    baseStats: { defense: 19, maxHp: 78, attack: 5, magic: 5 },
+    icon: 'armor',
+    description: 'Interlocking bronze-and-hide hauberk stitched with spider silk; shrugs off wolf claws and brambles.',
+    sellValue: 224,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  heartland_ward_greaves: {
+    id: 'heartland_ward_greaves',
+    name: 'Heartland Forged Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 8,
+    setId: 'heartland_forged',
+    scrollSlots: 5,
+    baseStats: { defense: 11, maxHp: 42, speed: 5, critChance: 2 },
+    icon: 'boots',
+    description: 'Fitted bronze shin-guards laced over boarhide boots for fast footing across Briarwood roots.',
+    sellValue: 154,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+
+  // === Lv.11 Craftable 1st-Job Iron Class Weapons (Smithing Lv.12 — Profitable & Powerful!) ===
+  tempered_iron_blade: {
+    id: 'tempered_iron_blade',
+    name: 'Tempered Iron Longsword',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    minLevel: 11,
+    requiredJobTier: 1,
+    scrollSlots: 5,
+    baseStats: { attack: 23, defense: 5, maxHp: 42, critChance: 4 },
+    icon: 'sword',
+    description: 'Quenched Ironpeak longsword with boarhide grip — forged by 1st-Job Knights pushing deep into Briarwood and PQs.',
+    sellValue: 235,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  birchwood_hunter_bow: {
+    id: 'birchwood_hunter_bow',
+    name: 'Birchwood Hunter Bow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    minLevel: 11,
+    requiredJobTier: 1,
+    scrollSlots: 5,
+    baseStats: { attack: 23, critChance: 7, speed: 6, maxHp: 28 },
+    icon: 'bow',
+    description: 'Laminated Silver Birch bow backed with iron tips and braided Briar Spider silk for 1st-Job Bowmen.',
+    sellValue: 230,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  ironbound_arcane_staff: {
+    id: 'ironbound_arcane_staff',
+    name: 'Ironbound Arcane Staff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    minLevel: 11,
+    requiredJobTier: 1,
+    scrollSlots: 5,
+    baseStats: { magic: 26, maxMp: 54, critChance: 5, maxHp: 24 },
+    icon: 'staff',
+    description: 'Silver Birch stave banded with refined Ironpeak rings and etched essence channels for 1st-Job Wizards.',
+    sellValue: 230,
+    stackable: false,
+    defaultRarity: 'rare'
   },
 
   // === Era 1 Pinnacle Boss-Core Masterworks (Heartland Sovereign 2-Piece Set) ===
@@ -5111,7 +5376,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { attack: 34, defense: 8, maxHp: 68, critChance: 6 },
     icon: 'sword',
     description: 'Era 1 Masterwork greatsword tempered with Ironpeak iron, Golem Shards, and an Elder Blightwood Heartcore.',
-    sellValue: 360,
+    sellValue: 760,
     stackable: false,
     defaultRarity: 'epic'
   },
@@ -5128,7 +5393,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { attack: 34, critChance: 10, speed: 8, maxHp: 46 },
     icon: 'bow',
     description: 'Era 1 Masterwork recurve bow laminated from living Blightwood heartwood and Briar Spider silk.',
-    sellValue: 360,
+    sellValue: 740,
     stackable: false,
     defaultRarity: 'epic'
   },
@@ -5145,7 +5410,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { magic: 36, maxMp: 65, critChance: 8, maxHp: 44 },
     icon: 'staff',
     description: 'Era 1 Masterwork staff channeling an Elder Blightwood Heartcore through etched Golem runes.',
-    sellValue: 360,
+    sellValue: 740,
     stackable: false,
     defaultRarity: 'epic'
   },
@@ -5160,7 +5425,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { defense: 18, maxHp: 95, attack: 8, magic: 8, speed: 6 },
     icon: 'cape',
     description: 'Era 1 Masterwork cloak stitched from Timberwolf pelts, spider silk, and an Elder Blightwood Heartcore.',
-    sellValue: 380,
+    sellValue: 780,
     stackable: false,
     defaultRarity: 'epic'
   },

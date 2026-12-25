@@ -209,7 +209,8 @@ describe('Era 1 Polish, World Integrity & Level 1–200 Skilling Rescaling', () 
     ).toBeGreaterThanOrEqual(0.55);
 
     // Early MMO combat counts are substantially higher than old 4–6 demo counts
-    expect(QUEST_DEFINITIONS.quest_msq_01_valenhold_call.stages[1].objective).toMatchObject({
+    const ch1SlimesStage = QUEST_DEFINITIONS.quest_msq_01_valenhold_call.stages.find((s) => s.id === 'meadow_slimes');
+    expect(ch1SlimesStage?.objective).toMatchObject({
       kind: 'kill_monster',
       count: 15
     });

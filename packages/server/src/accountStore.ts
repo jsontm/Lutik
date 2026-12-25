@@ -285,7 +285,7 @@ export class MemoryAccountStore implements AccountStore {
     const slotIndex = pickAvailableSlot(existing, acc.maxCharacterSlots, input.slotIndex);
     const now = Date.now();
     const state = createNewPlayer(input.name, input.classId, {
-      startOnTutorial: !input.skipTutorial,
+      startOnTutorial: true,
       skipTutorial: Boolean(input.skipTutorial)
     });
     state.accountId = input.accountId;
@@ -761,7 +761,7 @@ export class PostgresAccountStore implements AccountStore {
     const slotIndex = pickAvailableSlot(existing, acc.maxCharacterSlots, input.slotIndex);
     const now = Date.now();
     const state = createNewPlayer(input.name, input.classId, {
-      startOnTutorial: !input.skipTutorial,
+      startOnTutorial: true,
       skipTutorial: Boolean(input.skipTutorial)
     });
     state.accountId = input.accountId;

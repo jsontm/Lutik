@@ -3422,12 +3422,16 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
 }
 
 .item-name {
   font-size: 0.8rem;
   font-weight: 700;
+  min-width: 0;
+  flex: 1 1 130px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3447,9 +3451,11 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
+  flex-shrink: 1;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .item-class-pill {

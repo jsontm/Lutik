@@ -4424,7 +4424,7 @@ function buildTutorialGrove(): ZoneBlueprint {
           y: 7,
           sprite: 'npc_miner',
           dialogue:
-            'Welcome up to Copper Bluff! Take my loaned Pickaxe, crack open a few copper seams, smelt a Bronze Bar, and hammer a Runed Whetstone right at my quarry forge!'
+            'Welcome up to Copper Bluff! Take my loaned Pickaxe, crack open six copper seams, pour Bronze Bars, and forge your first real Bronze weapon right at my quarry forge!'
         }
       ],
       resourceNodes: [
@@ -4489,7 +4489,7 @@ function buildTutorialGrove(): ZoneBlueprint {
         makeTreeNode('tut_grove_oak_4', 'oak_tree', 26, 17, 'Hearth Oak (Lv.1)'),
         makeTreeNode('tut_grove_oak_5', 'oak_tree', 30, 16, 'Hearth Oak (Lv.1)'),
         makeTreeNode('tut_grove_oak_6', 'oak_tree', 29, 20, 'Hearth Oak (Lv.1)'),
-        // Copper Ore Veins & Outdoor Quarry Forge (smelts Bronze Bars + forges Runed Whetstones!)
+        // Copper Ore Veins & Outdoor Quarry Forge (smelts Bronze Bars + forges Starfall Bronze Weapons & Pioneer Armor!)
         {
           id: 'tut_copper_1',
           kind: 'ore_vein',
@@ -4535,6 +4535,32 @@ function buildTutorialGrove(): ZoneBlueprint {
           tierId: 'copper_vein',
           name: 'Copper Ore Vein (Lv.1)',
           x: 30,
+          y: 7,
+          reqLevel: 1,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 8_000
+        },
+        {
+          id: 'tut_copper_5',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Ore Vein (Lv.1)',
+          x: 24,
+          y: 3,
+          reqLevel: 1,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 8_000
+        },
+        {
+          id: 'tut_copper_6',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Ore Vein (Lv.1)',
+          x: 27,
           y: 7,
           reqLevel: 1,
           hp: 2,

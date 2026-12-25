@@ -1,10 +1,26 @@
 import type { DialogueBeat, DialogueReplyOption, NpcDialoguePayload, NpcState, PlayerState } from './types.js';
 
+export type DialoguePlayerContext = Pick<PlayerState, 'name' | 'classId'> &
+  Partial<Pick<PlayerState, 'metNpcIds' | 'quests' | 'tutorial' | 'level' | 'equipment'>>;
+
+export interface ProgressedChatVariant {
+  when: (player: DialoguePlayerContext) => boolean;
+  beats: DialogueBeat[];
+}
+
 export interface NpcCharacterScript {
   /** Personal introduction played the very first time the hero meets this NPC */
   firstMeeting: DialogueBeat[];
   /** Casual town-lore / character conversation available anytime via "Chat" */
   casualChat: DialogueBeat[];
+  /** Shorter follow-up menu prompt used after intro/chat beats in the same session so the NPC never repeats a cold greeting */
+  afterIntroGreeting?: string;
+  /** Story-reactive casual chats checked in order (most recent story beat wins) */
+  progressedChats?: ProgressedChatVariant[];
+}
+
+function isQuestDone(player: DialoguePlayerContext, questId: string): boolean {
+  return player.quests?.[questId]?.status === 'completed';
 }
 
 function formatText(
@@ -43,38 +59,41 @@ export function hydrateDialogueBeats(
 }
 
 /**
- * Handcrafted first-meeting introductions & casual lore chats for Valenhold Haven
- * and the surrounding Heartland skilling mentors. Every NPC introduces themselves
- * and invites a real back-and-forth reply from the player's hero!
+ * Handcrafted first-meeting introductions, topic memory tags & story-reactive casual chats
+ * for Valenhold Haven, Heartland skilling masters, and Starfall Archipelago mentors.
  */
 export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   npc_merchant: {
+    afterIntroGreeting: "Anyway—while you're leaning on my counter, {playerName}, need supplies or ready to talk business?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Hold on—salt on your boots and Starfall sand on your cloak! You must be {playerName}. Welcome to Valenhold Haven! I'm Bram, Quartermaster of Market Square.",
+        text: "Hold on—salt spray on your shoulders and fresh harbor dust on your boots! You've got to be {playerName}. Welcome inside the walls of Valenhold Haven. I'm Bram—I keep Market Square stocked and half the watch fed.",
         replies: [
           {
             id: 'bram_intro_eager',
-            label: "Good to meet you, Bram. What's happening in town?",
-            playerLine: "Good to meet you, Bram! Just got off the Starfall ferry—what's going on around Valenhold?",
-            npcReaction: "Hah, eager already—I like that! Valenhold's peaceful inside the walls, but Emerald Slimes and wild boars have been creeping closer to the East Gate all week.",
-            npcFollowUp: "Stop by my stall whenever you need potions, scrolls, or tools—and whenever you're ready for honest work, I've always got contracts."
+            topic: 'town',
+            label: "Good to meet you, Bram. How's Valenhold holding up?",
+            playerLine: "Good to meet you, Bram! Feels good to step onto solid cobblestone—how's the town faring?",
+            npcReaction: "Inside the walls? Warm bread, loud hammers, and Cedric fussing over every copper coin in his bank. Outside the East Gate, though, the rains washed Emerald Slimes right up to the wagon posts.",
+            npcFollowUp: "Give yourself five minutes to meet the folks around the square—once you know whose roof does what, Valenhold feels like home fast."
           },
           {
             id: 'bram_intro_gear',
-            label: "I'm looking for work—and better gear.",
-            playerLine: "Name's {playerName}. I'm looking for real work—and something stronger than starter gear.",
-            npcReaction: "Straight to business! A {classTitle} after my own heart. You'll earn gold fast out in Whispering Meadows, and Orin's Forge is right up the square.",
-            npcFollowUp: "I stock potions, gathering tools, and upgrade scrolls right here. Come talk to me when you want your first contract!"
+            topic: 'work',
+            label: "I'm looking for honest work—and stronger gear.",
+            playerLine: "Name's {playerName}. I didn't cross the strait to sightsee—where's the real work and better gear?",
+            npcReaction: "Hah, straight to the ledger! A {classTitle} after my own heart. You'll want Orin's Smithy up north and Aurelia's Grand Exchange right on the square—good crafters and hunters are making a killing this month.",
+            npcFollowUp: "Let's get you introduced around the square first, then I've got real work waiting past the East Gate."
           },
           {
             id: 'bram_intro_look',
-            label: 'Just getting my bearings around Valenhold.',
-            playerLine: "Just taking a look around town first. Valenhold's a lot bigger than Starfall Isle!",
-            npcReaction: "Wait 'til you see the roads beyond the gates—Briarwood, Ironpeak Quarry, even the Dunes past the ruins. Take your time and meet the folks here.",
-            npcFollowUp: "Whenever you need supplies or a contract to get started, you know where to find me, {playerName}."
+            topic: 'explore',
+            label: "This place is huge—I'm still getting my bearings.",
+            playerLine: "Valenhold's a whole stone city compared to the coast! Just trying to learn which street goes where.",
+            npcReaction: "Don't let the stone arches fool you—everything important sits a short stroll from the fountain. Bank's west, Forge is north, Grand Exchange is right across the cobbles, and Sister Elara's fountain sits dead center.",
+            npcFollowUp: "Stop by my stall anytime you need potions, scrolls, or a lead on what's stirring outside the walls, {playerName}."
           }
         ]
       }
@@ -83,19 +102,71 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Business is booming, {playerName}, though my caravan runners swear the goblins in Briarwood are getting bolder every sunset.",
+        text: "Busiest morning we've had all week, {playerName}. Three caravan runners swore the wolves past the brook are howling at midday now.",
         replies: [
           {
             id: 'bram_chat_tip',
-            label: 'Any tips for making gold early?',
-            playerLine: "Got any merchant's advice for making gold fast around the Heartland?",
-            npcReaction: "Don't sleep on gathering! Fish from Mirrorlake, timber from Whisperwood, and spare gear sets fetch a pretty penny on Aurelia's Grand Exchange."
+            topic: 'gold',
+            label: 'How are folks making steady gold around here?',
+            playerLine: "Between you and me, Bram, what's the smartest way to build up coin early on?",
+            npcReaction: "Craft your own armor set once to wear—then keep hammering spare bronze or boarhide pieces while you level Smithing! I pay fair coin over the counter, and Aurelia's Grand Exchange pays even better when delvers don't feel like mining."
           },
           {
             id: 'bram_chat_gear',
-            label: 'Where do the best early gear sets drop?',
-            playerLine: "Where should I hunt if I want to build a real gear set?",
-            npcReaction: "Even Emerald Slimes and Wild Boars drop their own themed sets now—and Orin can forge Bronze Bulwark or Runewoven gear if you bring bars and essence!"
+            topic: 'gear',
+            label: 'Where should I hunt for real upgrades next?',
+            playerLine: "Once I outgrow starter gear, where do the worthwhile upgrades come from?",
+            npcReaction: "Boars in Whispering Meadows drop hides for Boarhide Brigandine and Forged Bronze blades, and once you cross into Briarwood, spiders drop silk that half the artisans in town are begging for."
+          }
+        ]
+      }
+    ],
+    progressedChats: [
+      {
+        when: (p) => isQuestDone(p, 'quest_msq_04_goblin_front'),
+        beats: [
+          {
+            speaker: 'npc',
+            mood: 'proud',
+            text: "My shelves are stocked floor to rafters again thanks to you hauling those supply crates back from Goblin Outpost, {playerName}! Folks in the square still talk about how you broke their line.",
+            replies: [
+              {
+                id: 'bram_prog_ch4_crypt',
+                label: 'Any word from Lyra about the Moonlit Crypt?',
+                playerLine: "Glad Market Square is back in business, Bram—has Lyra sent any scouts down toward the Sunken Catacombs?",
+                npcReaction: "Every watchman near the North Gate says the stone hums louder after sunset. Stock up on potions and hot food before you march down there!"
+              },
+              {
+                id: 'bram_prog_ch4_trade',
+                label: "Good to see Valenhold thriving.",
+                playerLine: "Makes the fight worth it seeing the square busy and bright again.",
+                npcReaction: "You've earned a seat by any hearth in Valenhold, {classTitle}—stop by my counter anytime."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        when: (p) => isQuestDone(p, 'quest_msq_02_tools_of_trade'),
+        beats: [
+          {
+            speaker: 'npc',
+            mood: 'warn',
+            text: "Orin came storming out of his smithy with soot up to his eyebrows telling me about that violet copper you pulled out of Ironpeak, {playerName}. Whatever's humming under this valley, I'm glad you're out ahead of it.",
+            replies: [
+              {
+                id: 'bram_prog_ch2_supplies',
+                label: 'Are the town food and timber stores holding?',
+                playerLine: "Barnaby's shallows are clean and Rowan's southern oak is solid—your East Gate beams should be rolling in soon.",
+                npcReaction: "Best news I've heard since Tuesday! Keep your pack stocked with cooked food and elixirs before you push into Briarwood—things bite harder past the brook."
+              },
+              {
+                id: 'bram_prog_ch2_market',
+                label: 'How are crafted goods selling right now?',
+                playerLine: "With everyone bracing for Briarwood, are bronze and iron pieces moving?",
+                npcReaction: "Flying off the racks! Craft yourself a Heartland Forged set first, then sell whatever extra blades and helms you hammer while training up Smithing."
+              }
+            ]
           }
         ]
       }
@@ -103,25 +174,28 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_healer: {
+    afterIntroGreeting: "The water's cool and clear today, {playerName}. Need a moment's rest, or something on your mind?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Peace be with you, traveler. You've got the bright eyes of a newcomer from Starfall Isle! I'm Sister Elara—I tend the Sanctuary Fountain here in Valenhold.",
+        text: "Step close to the basin, traveler—you look like you've walked twice as far as your boots wanted. I'm Sister Elara. I tend the Sanctuary Fountain here in Valenhold, and I never charge a copper for patching up a neighbor.",
         replies: [
           {
             id: 'elara_intro_warm',
+            topic: 'fountain',
             label: "Nice to meet you, Sister Elara. I'm {playerName}.",
-            playerLine: "Nice to meet you, Sister Elara! I'm {playerName}. The fountain feels calming already.",
-            npcReaction: "Welcome home to Valenhold, {playerName}. Whenever the wilds leave you bruised or short on mana, step up to me—my blessing is always free.",
-            npcFollowUp: "I also brew healing salves from Meadow ingredients and know all the town's craft masters if you ever need guidance."
+            playerLine: "Good to meet you, Sister Elara—I'm {playerName}. Even the air around this fountain feels lighter.",
+            npcReaction: "Old stone holds old peace, {playerName}. Whenever the wilds leave you bruised or running dry on mana, come stand beside the basin and I'll set you right.",
+            npcFollowUp: "I also keep our alchemy cauldron simmering just across the flagstones if you ever take up Herblore."
           },
           {
             id: 'elara_intro_danger',
-            label: 'Are the roads outside town dangerous?',
-            playerLine: "Are the wilds outside Valenhold rough? I'd rather know what I'm walking into.",
-            npcReaction: "Whispering Meadows is gentle enough for a fresh {classTitle}, so long as you watch out for charging Wild Boars. Briarwood beyond it bites much harder!",
-            npcFollowUp: "Never hesitate to retreat to my fountain if you're low—a living adventurer fights another day."
+            topic: 'roads',
+            label: 'How rough are the roads outside Valenhold?',
+            playerLine: "People keep glancing nervously at the East Gate—how dangerous is it really out there?",
+            npcReaction: "Whispering Meadows won't overwhelm a careful {classTitle}, so long as you respect a charging Wild Boar. Briarwood beyond the creek is another story—go in tempered gear with hot food in your pack.",
+            npcFollowUp: "And never let pride keep you from stepping back to the fountain. Living heroes finish more quests than stubborn ones."
           }
         ]
       }
@@ -130,19 +204,39 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "You look stronger than when you first arrived, {playerName}. Remember to eat hearty cooked dishes before tough bosses—good food keeps a hero standing!",
+        text: "You're carrying yourself steadier than the day you arrived, {playerName}. Funny how quickly the Heartland puts calluses on a traveler's hands.",
         replies: [
           {
             id: 'elara_chat_thanks',
-            label: 'Thanks for keeping everyone patched up.',
-            playerLine: "Thanks for watching over everyone in Valenhold, Sister Elara.",
-            npcReaction: "It's my joy, {playerName}. A strong town looks after its own—come back anytime your spirit or health runs thin."
+            label: 'How do you keep up with every bruised rookie in town?',
+            playerLine: "You patch up half the watch and every green adventurer who stumbles back through the gate—when do you ever rest?",
+            npcReaction: "Hah—usually when Bram slips a warm meat pie onto the fountain ledge and refuses to leave until I eat it. A town stays strong when folks watch out for each other."
           },
           {
             id: 'elara_chat_story',
-            label: "What's been troubling the Sanctuary lately?",
-            playerLine: "Have you noticed anything strange around the Heartland lately?",
-            npcReaction: "The slimes near the East Gate have grown strangely restless, and travelers whisper of cold lantern-light deep inside the Moonlit Crypt."
+            label: "Have you noticed anything odd around the Sanctuary lately?",
+            playerLine: "Anything strange turning up in the valley springs or the wards?",
+            npcReaction: "After heavy rain, the fountain basin tastes faintly of cold iron—and the slimes near the East Gate have been restless well past dusk. Something deep down is shifting."
+          }
+        ]
+      }
+    ],
+    progressedChats: [
+      {
+        when: (p) => isQuestDone(p, 'quest_msq_02_tools_of_trade'),
+        beats: [
+          {
+            speaker: 'npc',
+            mood: 'warn',
+            text: "Dockhand Finn sent me a sealed jar of that silver Mirrorlake silt by courier, {playerName}. Even wrapped in wool, the glass sweats frost. Orin is right—the heartstone beneath the old Catacombs hasn't stirred like this in my lifetime.",
+            replies: [
+              {
+                id: 'elara_prog_ch2_ready',
+                label: "We'll push into Briarwood and find out what's waking it.",
+                playerLine: "Orin's helping me temper my steel for Briarwood—I'll trace this all the way to its source.",
+                npcReaction: "Keep elixirs and cooked food stacked before you cross the brook, {playerName}. And stop by the basin whenever you return from the brush."
+              }
+            ]
           }
         ]
       }
@@ -150,25 +244,28 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_blacksmith: {
+    afterIntroGreeting: "Coals are white-hot, {playerName}. Stepping up to the anvil, tempering gear, or got news for me?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "BWAHAHA! Careful where you step, rookie—sparks fly hot in my forge! Name's Orin, Forgemaster of Valenhold. And you are...?",
+        text: "BWAHAHA! Mind the tongs, rookie—just pulled a bar out of the throat of the furnace! Name's Orin, Forgemaster of Valenhold. Let's have a name to go with those dusty boots.",
         replies: [
           {
             id: 'orin_intro_proud',
-            label: "I'm {playerName}. Ready to forge real gear!",
-            playerLine: "I'm {playerName}! Teach me how to smelt and forge something worth carrying.",
-            npcReaction: "NOW you're speaking my language! Bring copper, iron, or mithril from the Quarry—I'll show you how to smelt bars, hammer full armor sets, and temper blades to +10!",
-            npcFollowUp: "Mark my words, {playerName}: a hard-forged Masterwork set punches far above ordinary monster scraps."
+            topic: 'smith',
+            label: "I'm {playerName}. Teach me to forge gear that actually bites.",
+            playerLine: "I'm {playerName}! I want to hammer my own weapons and armor instead of relying on scrap drops.",
+            npcReaction: "HA! Now THAT'S music louder than my bellows! Haul Copper and Iron down from Ironpeak Quarry, mix in hides or spider silk from the wilds, and my anvil will turn out sets that leave merchant junk in the dust.",
+            npcFollowUp: "Better yet—wear your favorite set once, then hammer spare blades and plates while training Smithing and sell 'em across the square for crisp gold!"
           },
           {
             id: 'orin_intro_upgrade',
-            label: 'Can you upgrade the gear I already have?',
-            playerLine: "I'm {playerName}. Can you make the weapons and armor I find stronger?",
-            npcReaction: "Can I?! Hand me Starlight Stones and I'll temper any blade or cuirass right here on the anvil—just bring Safe Charms once you push past +5!",
-            npcFollowUp: "Whenever you're ready to smith or temper, my anvil is always warm."
+            topic: 'upgrade',
+            label: "I'm {playerName}—can you make the gear I already wear stronger?",
+            playerLine: "I'm {playerName}. Once I forge or loot a good weapon, how do I push it even further?",
+            npcReaction: "Starlight Tempering! Bring me Starlight Stones and a little coin, and I'll hammer any blade or cuirass right up to +10—just pack a Warding Charm once we get past +5 so the steel doesn't crack under the heat!",
+            npcFollowUp: "My foundry door's always open, {playerName}. You bring the metal, I'll bring the fire."
           }
         ]
       }
@@ -177,19 +274,39 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "Nothing sings like a clean hammer strike on hot bronze, eh {playerName}? Keep mining—the deeper ores in Ironpeak hold true power.",
+        text: "Still hear from young Bramwell out on Starfall every month, {playerName}. Kid writes three pages about copper slag and forgets to mention if he's eating proper dinners!",
         replies: [
           {
             id: 'orin_chat_masterwork',
-            label: 'Tell me about Masterwork crafting.',
-            playerLine: "What makes a Masterwork set stronger than normal drops?",
-            npcReaction: "When you blend rare alloys like Mithril, Starlight, and Magma bars—or infuse Boss Cores later on—the steel holds magic normal gear can't dream of!"
+            label: 'What makes a Masterwork forge piece so special?',
+            playerLine: "People keep whispering about Masterwork sets—what separates them from regular forged iron?",
+            npcReaction: "Regular bronze and iron hold an edge; Masterworks drink monster cores and ancient timber right into the grain! Once you pull an Elder Blightwood Heartcore, bring it right to my indoor Grand Foundry."
           },
           {
             id: 'orin_chat_keep',
-            label: "I'll bring you plenty of ore soon.",
-            playerLine: "I'll head to Ironpeak Quarry and haul back a full pack of ore.",
-            npcReaction: "That's the spirit! Watch your back around the deep veins, and don't forget your pickaxe!"
+            label: 'Got any tips for turning Smithing into gold?',
+            playerLine: "Once I've forged my own armor set, is there still a reason to keep hammering bars?",
+            npcReaction: "Every reason! Spare Bronze Pioneer, Heartland Forged, and Iron blades sell clean for more than the raw ore—and players hunting PQs pay top coin on Aurelia's Exchange for high-tier crafted sets!"
+          }
+        ]
+      }
+    ],
+    progressedChats: [
+      {
+        when: (p) => isQuestDone(p, 'quest_msq_02_tools_of_trade'),
+        beats: [
+          {
+            speaker: 'npc',
+            mood: 'warn',
+            text: "Still got that chunk of Torin's violet copper cooling in a clay bowl, {playerName}. Damn thing hums whenever the wind blows off the Catacombs. Make sure your steel's tempered before you tangle with Briarwood packs.",
+            replies: [
+              {
+                id: 'orin_prog_ch2_temper',
+                label: 'How high should I temper before Briarwood?',
+                playerLine: "Is +1 enough for Briarwood, or should I push my weapon higher?",
+                npcReaction: "Even +1 or +2 takes the bite out of wolf hides—pair that with a Forged Bronze Broadsword or Heartland Forged Mail and you'll slice right through 'em."
+              }
+            ]
           }
         ]
       }
@@ -197,23 +314,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_banker: {
+    afterIntroGreeting: "Your ledger sits right on top, {playerName}. Opening the vault, or something else on your mind?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Ah—a fresh ledger entry! Good day, {playerName}. I am Vaultkeeper Cedric, custodian of the Valenhold Royal Vaults.",
+        text: "Ah—mind the ink blotter! Good day, {playerName}. I am Vaultkeeper Cedric, custodian of the Valenhold Royal Bank. If it glints, stacks, or smells faintly of lake perch, we keep it locked dry behind twelve inches of granite.",
         replies: [
           {
             id: 'cedric_intro_store',
-            label: 'Glad to meet you, Cedric. My bag fills up fast!',
-            playerLine: "Good to meet you, Cedric! I've been wondering where to stash extra loot and materials.",
-            npcReaction: "Say no more—that is precisely what our reinforced vaults are for! Every ore, log, fish, and spare gear piece stays safe under triple lock here."
+            topic: 'store',
+            label: "Good to meet you, Cedric—my pack already fills up fast.",
+            playerLine: "Nice to meet you, Cedric! Between ores, logs, and loot, I already needed somewhere safe to stash extras.",
+            npcReaction: "Sensible soul! Sixty reinforced slots await you—and please, use the 'Deposit Resources' drawer instead of dumping wet fish directly onto my mahogany counter like half the rookies do."
           },
           {
             id: 'cedric_intro_safe',
-            label: 'Is this vault really monster-proof?',
-            playerLine: "Can I trust my best rare drops in here?",
-            npcReaction: "Not a single goblin, dragon, or clumsy adventurer has lost a copper coin on my watch, {playerName}. Let me open your vault right away."
+            topic: 'safe',
+            label: "Can my best gear really sit safe in here?",
+            playerLine: "If I stash spare armor sets and upgrade scrolls in your vault, nothing's touching them?",
+            npcReaction: "Not a goblin, dragon, nor absent-minded adventurer has misplaced a single copper coin on my watch, {playerName}. My books balance to the grain."
           }
         ]
       }
@@ -222,13 +342,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Everything accounted for down to the last Starlight Stone, {playerName}. Use 'Deposit Resources' whenever you return from a long skilling run!",
+        text: "Everything neatly tallied down to your last Starlight Stone, {playerName}. Though if you ever bring back Briar Spider silk, kindly wrap it first—it stuck my favorite quill to the desk Tuesday.",
         replies: [
           {
             id: 'cedric_chat_ok',
-            label: 'Thanks, Cedric. Always organized.',
-            playerLine: "You run the tidiest vault in the realm, Cedric.",
-            npcReaction: "Order is the foundation of wealth, my friend!"
+            label: "Promise I'll spool the silk neatly next time.",
+            playerLine: "Fair warning, Cedric—I'll tie the silk spools tight before handing them over.",
+            npcReaction: "A considerate hero AND a solvent one. Rare combination!"
           }
         ]
       }
@@ -236,23 +356,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_exchange: {
+    afterIntroGreeting: "Boards are ticking fast today, {playerName}. Checking listings, or want to talk trade?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Welcome to the Grand Exchange, {playerName}! I'm Clerk Aurelia—if an adventurer loots it, catches it, or forges it, you can trade it right here.",
+        text: "Step right up to the tally boards, {playerName}! I'm Clerk Aurelia—I run Valenhold's Grand Exchange. Every spare blade, fresh catch, ore stack, and rare drop in the realm changes hands right across this counter.",
         replies: [
           {
             id: 'aurelia_intro_trade',
-            label: 'Awesome—how does player trading work?',
-            playerLine: "Nice to meet you, Aurelia! So I can buy and sell gear with other players here?",
-            npcReaction: "Exactly! List spare set pieces or crafted materials for gold, or post a Buy Order and let sellers fill it while you're out adventuring."
+            topic: 'trade',
+            label: "So I can sell extra gear I craft to other players here?",
+            playerLine: "Nice to meet you, Aurelia! Once I make my own armor set, I can craft extras and sell them right here?",
+            npcReaction: "Bingo! You only need one suit of armor on your back—the extras you forge while training Smithing turn straight into gold here, or you can post a Buy Order and let miners deliver ore while you're off clearing dungeons."
           },
           {
             id: 'aurelia_intro_rich',
-            label: "I'm going to make a fortune here.",
-            playerLine: "Sounds like my kind of place—I'm planning to become the richest {classTitle} in Lutik.",
-            npcReaction: "Hah! I love the ambition, {playerName}. Keep an eye on rare gear sets and cooked boss food—those always move fast!"
+            topic: 'rich',
+            label: "Sounds like where I'll build my fortune.",
+            playerLine: "A real player market? I plan on becoming the wealthiest {classTitle} in Valenhold.",
+            npcReaction: "Hah—now that's ambition with a pulse, {playerName}! Watch crafted weapons, Spider Silk, Boar Hide, and cooked boss meals—those move faster than cold ale on harvest night!"
           }
         ]
       }
@@ -261,13 +384,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Prices are lively today, {playerName}! Crafters are snapping up ores and herbs while dungeon delvers are hunting set pieces.",
+        text: "Prices are lively this afternoon, {playerName}! Dungeon teams are snapping up Boar Roasts and Prospector Tonics faster than cooks can plate them.",
         replies: [
           {
             id: 'aurelia_chat_browse',
-            label: "I'll check the listings!",
-            playerLine: "Let's see what treasures are on the board today.",
-            npcReaction: "May every bid land in your favor!"
+            label: "What's fetching the best coin for early crafters?",
+            playerLine: "If I've got spare copper, oak, or boar hides, what's moving quickest?",
+            npcReaction: "Forged Bronze weapons, Bronze Pioneer plates, Heartland Forged Mail, and bundles of Briar Spider Silk—never sell raw ore cheap when two minutes at Orin's anvil doubles its worth!"
           }
         ]
       }
@@ -275,25 +398,28 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_pq: {
+    afterIntroGreeting: "The archway's quiet for the moment, {playerName}. Looking to queue a dungeon, or just catching up?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Easy there, {playerName}—feel that chill rolling off the archway? I'm Lyra the Gatekeeper. I watch the portals into the realm's Party Quests and dungeons.",
+        text: "Easy there, {playerName}—feel that cool draft curling off the stone arch? I'm Lyra the Gatekeeper. Yes, Elder Lyra back on Starfall is my grandmother—and yes, she still sends me knitted socks by ferryboat.",
         replies: [
           {
             id: 'lyra_intro_pq',
-            label: 'What happens inside Party Quests?',
-            playerLine: "Nice to meet you, Lyra! What kind of challenges wait behind that gate?",
-            npcReaction: "Timed multi-stage dungeon runs—like the Moonlit Crypt—built for solo heroes or parties! Clear them for PQ Tokens, rare Crypt Warden gear, and huge XP.",
-            npcFollowUp: "Train up in the Heartland first, then come see me when you're ready to lead an expedition."
+            topic: 'pq',
+            label: "What waits behind that stone arch?",
+            playerLine: "Haha, small world—Elder Lyra mentioned you! What kind of trials wait behind your gate?",
+            npcReaction: "Timed dungeon runs—starting with the Moonlit Crypt—built for solo heroes or four-person parties. Clear them for PQ Tokens, ★ Legendary Aspect gear, and serious combat power.",
+            npcFollowUp: "Gear up around the Heartland first, then come see me when you're ready to step through."
           },
           {
             id: 'lyra_intro_ready',
-            label: "Sounds exciting—I want to clear them all!",
-            playerLine: "Dungeons and boss loot? Count me in, Lyra!",
-            npcReaction: "That's the spark I look for in a {classTitle}! Keep sharpening your skills and gear—the Crypt Warden won't go down easy.",
-            npcFollowUp: "Whenever you're ready to queue up or spend PQ Tokens, talk to me."
+            topic: 'ready',
+            label: "Dungeons and boss loot? Count me in!",
+            playerLine: "Sounds right up my alley, Lyra—once my gear's sharp, I'm clearing every run you've got.",
+            npcReaction: "Hah, grandmother picked a bold {classTitle} this time! Forge solid armor, pack hot food, and come find me whenever you're ready to test your mettle against the Crypt Warden.",
+            npcFollowUp: "And if you want a quick tour of the Pet Sanctuary and Grand Library while you're getting settled, ask me anytime."
           }
         ]
       }
@@ -302,13 +428,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'curious',
-        text: "The seals on the Moonlit Crypt hum louder every night, {playerName}. Bring friends—or plenty of potions—before stepping through!",
+        text: "The seals on the Moonlit Crypt hum louder after sundown, {playerName}. Bring a solid crafted set—and a friend or two if you've got 'em—before stepping across!",
         replies: [
           {
             id: 'lyra_chat_tokens',
-            label: 'What can I spend PQ Tokens on?',
-            playerLine: "What kind of rewards do you trade for PQ Tokens?",
-            npcReaction: "Epic PQ gear with ★ Legendary Aspects, Frostguard and Caldera set pieces, and masterwork upgrade scrolls!"
+            label: 'What can I trade PQ Tokens for?',
+            playerLine: "What kind of gear do you keep behind the counter for PQ Tokens?",
+            npcReaction: "Guardian Rings, Ribbon Caps, Wing Cloaks, and later Frostguard and Caldera sets with ★ Legendary Aspects—the kind of pieces that turn a tough fight into a victory lap!"
           }
         ]
       }
@@ -316,23 +442,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_slayer: {
+    afterIntroGreeting: "Blade sharp, {playerName}? Ready for a hunting contract, or just swapping war stories?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "Hmph. Another fresh {classTitle} wandering north of the square? I'm Vex—Valenhold's Slayer Master. I turn rookies into monster hunters.",
+        text: "Hmph. Another fresh {classTitle} eyeing the East Gate? Name's Vex—Valenhold's Slayer Master. Bram pays for errands; I pay for clean hunts and dead monsters.",
         replies: [
           {
             id: 'vex_intro_hunt',
-            label: 'Give me monsters to hunt, Vex.',
-            playerLine: "I'm {playerName}. Point me at the toughest monsters around and I'll handle them.",
-            npcReaction: "Bold words! Take my Slayer assignments and every kill earns Slayer XP, bonus drop luck, and Slayer Points for hunter perks."
+            topic: 'hunt',
+            label: 'Point me at real prey, Vex.',
+            playerLine: "I'm {playerName}. Give me a real target and watch me clear it.",
+            npcReaction: "Good—no whining about blisters. Take my Slayer contracts and every kill on task earns Slayer XP, extra drop luck, and Slayer Points toward real hunter gear."
           },
           {
             id: 'vex_intro_cautious',
-            label: 'How tough are Slayer tasks?',
-            playerLine: "I'm {playerName}. Do your tasks match my level?",
-            npcReaction: "I don't send greenhorns straight into a dragon's jaws—not usually, anyway. Your contracts scale up with your level and combat grit."
+            topic: 'scale',
+            label: "Do your contracts match what I can actually survive?",
+            playerLine: "I'm {playerName}. Are you sending me after meadow beasts or throwing me straight to dragons?",
+            npcReaction: "I don't waste promising rookies on beasts ten sizes too big—not before breakfast, anyway. Your assignments scale right alongside your level and steel."
           }
         ]
       }
@@ -341,13 +470,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warn',
-        text: "Keep your Slayer streak alive, {playerName}. Every fifth and tenth contract pays out hefty bonus Slayer Points.",
+        text: "Don't break your Slayer streak, {playerName}. Every fifth and tenth contract back-to-back pays out a fat stack of bonus Slayer Points.",
         replies: [
           {
             id: 'vex_chat_nod',
-            label: "I won't break the streak.",
-            playerLine: "Count on it, Vex—I'm keeping that streak rolling.",
-            npcReaction: "Good. Now go spill some slime and goblin ink."
+            label: "I'll keep the streak rolling.",
+            playerLine: "Count on it, Vex—no skipped tasks on my ledger.",
+            npcReaction: "Good. Now go put that weapon to work."
           }
         ]
       }
@@ -355,23 +484,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_stylist: {
+    afterIntroGreeting: "Back by the mirror so soon, {playerName}? Ready for a new look?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Oh, darling—look at that travel-worn hair! Welcome to Valenhold, {playerName}! I'm Mira, the Royal Stylist. Heroes deserve to look legendary while saving the realm!",
+        text: "Oh, darling—sea salt and forge soot in the exact same fringe! Welcome to Valenhold, {playerName}! I'm Mira, the Royal Stylist. Just because you fight slimes doesn't mean you have to look like one.",
         replies: [
           {
             id: 'mira_intro_style',
+            topic: 'style',
             label: 'Can you change my hair and cloak colors?',
-            playerLine: "Ha, fair point! Nice to meet you, Mira—what styles do you offer?",
-            npcReaction: "Hairstyles, colors, cloak dyes, even custom floating damage skins! Come visit me anytime you want a fresh look."
+            playerLine: "Ha, fair point! Nice to meet you, Mira—what kind of styles do you do?",
+            npcReaction: "Fresh cuts, rich dyes, cloak tints, earned titles, even custom combat flair! Step into my parlor whenever your armor needs a look to match."
           },
           {
             id: 'mira_intro_laugh',
-            label: "Hey, muddy boots show I've been busy!",
-            playerLine: "Hey now, these boots carried me all the way from Starfall Isle!",
-            npcReaction: "And we'll polish you right up into a proper Valenhold legend, {playerName}. Let me show you my mirror!"
+            topic: 'boots',
+            label: "Hey, road dust proves I've actually been working!",
+            playerLine: "Hey now—these muddy boots earned every scuff on the way here!",
+            npcReaction: "And we'll frame that grit with a hairstyle worthy of a Valenhold legend, {playerName}. Come take a peek at the mirror!"
           }
         ]
       }
@@ -380,13 +512,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Looking sharp today, {playerName}! A matching cloak dye can really tie a whole gear set together.",
+        text: "Looking sharper already, {playerName}! A matching cloak dye can turn mismatched dungeon drops into a signature outfit.",
         replies: [
           {
             id: 'mira_chat_ok',
-            label: 'Thanks, Mira!',
-            playerLine: "You've got the best eye in town, Mira.",
-            npcReaction: "Flattery gets you free styling tips, darling!"
+            label: "You've got the sharpest eye in town, Mira.",
+            playerLine: "Nobody in Valenhold spots a crooked hem faster than you, Mira.",
+            npcReaction: "Flattery earns you complimentary styling tips, darling!"
           }
         ]
       }
@@ -394,23 +526,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_pet_keeper: {
+    afterIntroGreeting: "The pups perked right up when you stepped in, {playerName}! Visiting the sanctuary?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Shh—careful, the pups love sniffing new boots! Hello {playerName}, I'm Keeper Willow. I care for Valenhold's loyal pets and riding mounts!",
+        text: "Careful by the doorway—the Valen Pups love untying newcomers' bootlaces! Hello {playerName}, I'm Keeper Willow. I raise Valenhold's loyal travel companions and stable mounts.",
         replies: [
           {
             id: 'willow_intro_pets',
-            label: 'Pets can actually travel with me?',
-            playerLine: "Nice to meet you, Willow! Do pets and mounts help out on adventures?",
-            npcReaction: "Oh yes! Pets follow beside you, scoop up ground loot automatically, and even feed you potions in a pinch—and mounts carry you swiftly across every road!"
+            topic: 'pets',
+            label: 'Can a companion actually travel beside me in the wilds?',
+            playerLine: "Nice to meet you, Willow! Do pets really follow me out into the meadows and dungeons?",
+            npcReaction: "Right at your heels! A good companion scoops up ground loot so you stay focused on fighting, and nudges a healing potion into your hand if your health dips low."
           },
           {
             id: 'willow_intro_mounts',
-            label: "I'd love a fast mount someday!",
-            playerLine: "The world feels huge already—I'm definitely saving up for a mount!",
-            npcReaction: "Nothing beats riding across the Heartland wind with a loyal companion at your heels. Take a peek at who's waiting to meet you!"
+            topic: 'mounts',
+            label: "What about a mount for the long roads?",
+            playerLine: "The Heartland roads stretch a long way—do you raise riding mounts too?",
+            npcReaction: "I sure do! Nothing makes hauling ore from Ironpeak or chasing bounties across Briarwood feel smoother than a swift steed beneath you. Come meet who's waiting!"
           }
         ]
       }
@@ -419,13 +554,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Every creature in my sanctuary senses a kind heart, {playerName}. Treat your companions well and they'll never leave your side.",
+        text: "Animals know a steady heart before you even speak, {playerName}. Give your companion a tap on the head now and then—they love the fuss!",
         replies: [
           {
             id: 'willow_chat_ok',
-            label: 'I will take good care of them.',
-            playerLine: "They're in good hands, Willow.",
-            npcReaction: "I knew it the moment you walked through the door!"
+            label: "I'll make sure they're well looked after.",
+            playerLine: "They're spoiled rotten already, Willow—don't worry.",
+            npcReaction: "Hah, I knew I liked you the moment you walked in!"
           }
         ]
       }
@@ -433,23 +568,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_librarian: {
+    afterIntroGreeting: "Careful around the inkpots, {playerName}. Checking the Bestiary archives?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'curious',
-        text: "Aha! Mind the inkwells—welcome to the Grand Library, {playerName}! I'm Archivist Aldous, keeper of the Realm Bestiary, Drop Tables, and Collection Log.",
+        text: "Aha—step around that stack of parchment! Welcome to the Grand Library, {playerName}. I'm Archivist Aldous. Every beast, drop table, and rare artifact spotted across Lutik ends up neatly inked on my shelves.",
         replies: [
           {
             id: 'aldous_intro_lore',
-            label: 'Can I look up monster drops here?',
-            playerLine: "Nice to meet you, Aldous! So your archives track every monster and rare drop?",
-            npcReaction: "Every slime, wolf, boss, and gear set across Lutik! Defeating monsters fills in your Bestiary and unlocks bonus Drop Luck milestones."
+            topic: 'drops',
+            label: 'Can your archives tell me what monsters drop?',
+            playerLine: "Nice to meet you, Aldous! If I'm hunting a specific reagent or gear set, your books track it?",
+            npcReaction: "Down to the exact percentage! Every creature you defeat adds fresh pages to your Bestiary—and hitting Mastery milestones even sharpens your Gold and Drop Luck permanently."
           },
           {
             id: 'aldous_intro_collect',
-            label: 'I want to fill out the whole Collection Log!',
-            playerLine: "A collector's paradise—I'm going to hunt down every rare drop in the book!",
-            npcReaction: "Splendid! A true scholar of steel and treasure. Let me lay open the archives for you!"
+            topic: 'collect',
+            label: "I'd love to fill out every page in the library.",
+            playerLine: "A living encyclopedia of every monster and treasure in the realm? I'm filling every entry!",
+            npcReaction: "Spoken like a scholar with a sharp blade! Come—let me lay the Codex open for you."
           }
         ]
       }
@@ -458,13 +596,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'curious',
-        text: "Have you inspected the new gear sets across the Heartland, {playerName}? Even humble slimes and boars hide clever set bonuses in the margins!",
+        text: "Fascinating entries coming in from Whispering Meadows and Briarwood lately, {playerName}. Even humble boars and spiders carry reagents that master smiths prize!",
         replies: [
           {
             id: 'aldous_chat_ok',
-            label: "I'll keep filling out the Bestiary!",
-            playerLine: "I'll bring back plenty of field research, Aldous.",
-            npcReaction: "Wonderful! Knowledge sharpens a blade better than any whetstone."
+            label: "I'll bring back plenty more field notes.",
+            playerLine: "Leave the fieldwork to me, Aldous—I'll keep your inkwells busy.",
+            npcReaction: "Splendid! Nothing sharpens steel like knowing what your quarry hides."
           }
         ]
       }
@@ -472,23 +610,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_instructor_knight: {
+    afterIntroGreeting: "Stand steady, {playerName}. Ready to review your Knight training?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "Stand tall, {playerName}! I am Sir Gareth, Commander of the Valenhold Knight's Fortress. Every sworn Paladin and Berserker earns their steel under this roof.",
+        text: "Steady stance, {playerName}—good shoulders! I am Sir Gareth, Commander of Valenhold's Knight Fortress. Every sworn Vanguard, Paladin, and Berserker earns their spurs under these banners.",
         replies: [
           {
             id: 'gareth_intro_knight',
-            label: 'When can I advance to 1st Job?',
-            playerLine: "Honored to meet you, Sir Gareth! How do I earn my real Knight advancement?",
-            npcReaction: "Reach Level 10 and prove your resolve in my trial! Once sworn, you'll wield true swords and shields—and at Level 30, choose between Paladin or Berserker."
+            topic: 'job',
+            label: 'How do I earn my 1st Job Knight promotion?',
+            playerLine: "Honored to meet you, Sir Gareth! What does it take to move past beginner training?",
+            npcReaction: "Train up to Level 8 for my First Job Trial and hit Level 10 to take the oath. You'll unlock full Knight blades, tower shields, and real front-line techniques—then choose Paladin or Berserker at Level 30."
           },
           {
             id: 'gareth_intro_honor',
-            label: "I'll train hard and make Valenhold proud.",
-            playerLine: "I won't let Valenhold down, Commander.",
-            npcReaction: "That is the heart of a true guardian, {playerName}. Return whenever you are ready to train!"
+            topic: 'honor',
+            label: "I'll forge solid steel and earn my place here.",
+            playerLine: "I won't ask for shortcuts, Commander—I'll earn my oath out in the Heartland first.",
+            npcReaction: "That is the backbone of a true guardian, {playerName}. Keep your shield arm honest and return when you're ready for the trial!"
           }
         ]
       }
@@ -497,12 +638,12 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "A sturdy shield buys you time; a well-timed strike ends the fight. Never neglect Defense training, {playerName}.",
+        text: "A strong shield buys you a heartbeat; a clean strike ends the argument. Never neglect Defense or forged armor, {playerName}.",
         replies: [
           {
             id: 'gareth_chat_ok',
-            label: 'Wise words, Sir Gareth.',
-            playerLine: "I'll keep my guard up out there, Commander.",
+            label: 'Sound counsel, Commander.',
+            playerLine: "I'll keep my guard tight out in the thicket, Sir Gareth.",
             npcReaction: "Steel and discipline, {playerName}!"
           }
         ]
@@ -511,23 +652,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_instructor_wizard: {
+    afterIntroGreeting: "Watch the chalk circle by your heel, {playerName}. Ready to study?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'curious',
-        text: "Step lightly around the summoning chalk, {playerName}! I'm Archmage Selene of the Arcane Tower. I guide promising casters from spark-wands to true elemental mastery.",
+        text: "Mind the chalk rune—I just spent an hour sweeping starlight ash off that tile! Welcome to the Arcane Tower, {playerName}. I'm Archmage Selene. I turn spark-happy apprentices into true elementalists.",
         replies: [
           {
             id: 'selene_intro_magic',
-            label: 'What magic paths can I master?',
-            playerLine: "Nice to meet you, Archmage Selene! What branches of magic do you teach?",
-            npcReaction: "At Level 10 you'll unlock true staves and spells—and at Level 30 you can specialize as a blazing Pyromancer or a battlefield-freezing Cryomancer!"
+            topic: 'job',
+            label: 'What arcane paths open up as I grow stronger?',
+            playerLine: "Nice to meet you, Archmage Selene! What awaits once I pass my 1st Job Trial?",
+            npcReaction: "At Level 10 you'll claim true staves, Blink, and Frost Nova—and at Level 30 you'll choose between scorching Pyromancy or battlefield-freezing Cryomancy!"
           },
           {
             id: 'selene_intro_power',
-            label: 'I want to cast massive AoE spells!',
-            playerLine: "I'm ready to light up the whole battlefield with arcane fire and frost!",
-            npcReaction: "Hah—careful not to singe the library tapestries! Pair Runewoven or Emberglass gear with your spells and you'll watch your blasts grow huge."
+            topic: 'power',
+            label: 'I want spells that light up the whole battlefield.',
+            playerLine: "Forget tiny sparks—I want to master real elemental fire and frost!",
+            npcReaction: "Hah—just promise not to singe Aldous's tapestries next door! Pair Runewoven Oak or Ironbound staves with your casting and watch your spells bloom."
           }
         ]
       }
@@ -536,13 +680,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'curious',
-        text: "Mana flows smoothest when you weave Runecrafting into your routine, {playerName}. A prepared mind casts twice as fast!",
+        text: "Don't overlook Runecrafting and Herblore, {playerName}. A wizard who brews their own tonics and carves their own staves never runs dry mid-boss!",
         replies: [
           {
             id: 'selene_chat_ok',
-            label: "I'll study the runes closely.",
-            playerLine: "Good tip, Archmage—I'll visit the Runic Altar soon.",
-            npcReaction: "May the stars illuminate your casting!"
+            label: "I'll keep my cauldron and altar busy.",
+            playerLine: "Wise advice, Archmage—good crafting keeps my mana singing.",
+            npcReaction: "May starlight steady every cast!"
           }
         ]
       }
@@ -550,23 +694,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_instructor_ranger: {
+    afterIntroGreeting: "Quiet feet as always, {playerName}. What brings you up the Archery Tower?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Quiet footsteps—not bad for someone fresh off the boat! I'm Huntmaster Cael of the Archery Tower. If you aim to master bow and wildcraft, you've found the right place.",
+        text: "Quiet footsteps—half the recruits clatter up these stairs like tin pans. I'm Huntmaster Cael of the Archery Tower. Welcome, {playerName}—if you mean to master bow, wind, and wildcraft, you're in the right loft.",
         replies: [
           {
             id: 'cael_intro_bow',
-            label: 'Tell me about the Bowman path!',
-            playerLine: "Good to meet you, Huntmaster Cael! What unlocks as I level up?",
-            npcReaction: "Hit Level 10 and trade that slingshot for a real warbow! At Level 30, choose between a long-range Sniper or a trap-weaving Warden."
+            topic: 'job',
+            label: 'What opens up on the Bowman path?',
+            playerLine: "Good to meet you, Huntmaster Cael! What do I unlock once I pass my 1st Job Trial?",
+            npcReaction: "True warbows, Piercing Shot, Volley, and Dodge Roll at Level 10—then at Level 30 you'll pick between long-range Sniper precision or trap-weaving Warden craft."
           },
           {
             id: 'cael_intro_aim',
-            label: 'I love kiting monsters at range.',
-            playerLine: "Nothing beats staying nimble and landing crits before they even reach me!",
-            npcReaction: "Spoken like a born hunter, {playerName}. Keep an eye out for Briarstalker and Timberwolf gear—speed and crit are your best friends."
+            topic: 'kite',
+            label: 'I prefer staying fast and hitting before they get close.',
+            playerLine: "Why trade bruises up close when I can land crits from across the clearing?",
+            npcReaction: "Spoken like a born marksman, {playerName}. String your own Oak and Birchwood bows with Briar Spider silk, and keep your eyes out for Briarstalker gear."
           }
         ]
       }
@@ -575,13 +722,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Watch the wind and watch your footing, {playerName}. A good dodge movement skill saves more lives than heavy plate ever will.",
+        text: "Read the wind and keep two steps of space behind your heel, {playerName}. Clean footwork saves more hides than heavy plate ever will.",
         replies: [
           {
             id: 'cael_chat_ok',
-            label: 'Always stay moving.',
-            playerLine: "Noted, Huntmaster—light on my feet!",
-            npcReaction: "Happy hunting out in the thicket."
+            label: 'Light feet and clean shots.',
+            playerLine: "Always moving, Huntmaster—never standing flat-footed.",
+            npcReaction: "Clear sights out in the thicket!"
           }
         ]
       }
@@ -589,24 +736,27 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_angler: {
+    afterIntroGreeting: "Pull up a bait crate, {playerName}. Need tackle, or ready to talk about Mirrorlake?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Whoa there—don't spook the perch! Hah, just teasing, {playerName}! I'm Old Barnaby. That weathered cabin behind me is my boathouse, and these four piers are my whole kingdom.",
+        text: "Whoa—easy on the loose plank, you'll spook the perch! Hah, just teasing, {playerName}. I'm Old Barnaby. Forty winters on these piers, and that weathered cabin behind me is my boathouse.",
         replies: [
           {
             id: 'barnaby_intro_fish',
-            label: 'The lake looks packed with fish!',
-            playerLine: "Nice to meet you, Barnaby! I can actually see schools darting right beneath the pier!",
-            npcReaction: "Aye, Mirrorlake's been good to Valenhold for forty winters—though the deep shoals have been acting jumpy since last night's chill.",
-            npcFollowUp: "Step into my boathouse anytime to say hello to young Finn, or come ask me about proper tackle when you're ready to cast!"
+            topic: 'fish',
+            label: 'The water is clear—I can see fish right under the pier!',
+            playerLine: "Good to meet you, Barnaby! Look at those silver schools darting right beside the pilings!",
+            npcReaction: "Mirrorlake's fed Valenhold since before the outer walls went up—though the deep shoals turned weirdly jumpy after last night's cold mist.",
+            npcFollowUp: "Duck inside my boathouse anytime to say hello to young Finn, or grab a word with me whenever you want proper tackle."
           },
           {
             id: 'barnaby_intro_cook',
-            label: 'Do folks cook what they catch right here?',
-            playerLine: "Good to meet you, Barnaby! Smells like woodsmoke down the bank—is there a lakeside kitchen?",
-            npcReaction: "You bet! Field Kitchen's just down the stone terrace south of the pier. Nothing steadies a {classTitle}'s nerve like fresh grilled perch over hot oak coals."
+            topic: 'cook',
+            label: 'Smells like oak smoke—do folks grill their catch right here?',
+            playerLine: "Nice to meet you, Barnaby! That woodsmoke down the terrace smells like somebody's searing fresh perch.",
+            npcReaction: "Field Kitchen's twenty paces south of the pier! Nothing puts fight back into a {classTitle}'s legs like hot perch with a pinch of Sunleaf over oak coals."
           }
         ]
       }
@@ -615,19 +765,39 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "You hear that low splash out by the western reeds, {playerName}? Either a trophy bass is hunting, or the deep current's shifting again.",
+        text: "Hear that slow ripple out past the west reeds, {playerName}? Either a trophy bass is cruising, or the deep current's still cold from the northern creek.",
         replies: [
           {
             id: 'barnaby_chat_ok',
             label: 'How are you and Finn holding up out here?',
-            playerLine: "How's the boathouse holding up? Finn keeping those nets mended?",
-            npcReaction: "Best dockhand I ever had—even if he insists on bottling every odd pebble and cold silt-clump that washes ashore. Tight lines, {playerName}!"
+            playerLine: "Finn keeping those nets patched up inside the boathouse?",
+            npcReaction: "Best dockhand I ever had—even if he insists on bottling every odd pebble and cold clump of silt that washes in. Tight lines, {playerName}!"
           },
           {
             id: 'barnaby_chat_spots',
-            label: 'Where do the rarer fish bite?',
-            playerLine: "Which pier should I try once my fishing arm gets stronger?",
-            npcReaction: "Shallow perch hug this East Pier, fly trout love the North Cove eddy, and the deep western dropoff is spear-and-harpoon water. Upgrade your kit with me whenever you're ready!"
+            label: 'Where do the bigger fish hide as my Fishing climbs?',
+            playerLine: "Once I outgrow shallow perch, which pier should I try next?",
+            npcReaction: "Perch hug this East Pier, Fly Trout love the North Cove eddy around Lv.10, and the western dropoff is spear-and-harpoon water once your arms are seasoned!"
+          }
+        ]
+      }
+    ],
+    progressedChats: [
+      {
+        when: (p) => isQuestDone(p, 'quest_msq_02_tools_of_trade'),
+        beats: [
+          {
+            speaker: 'npc',
+            mood: 'warm',
+            text: "The shallows are still biting clean as ever, {playerName}! Finn says Sister Elara picked up that frosty silt jar—and word reached the pier that Orin found the same chill inside Ironpeak's copper.",
+            replies: [
+              {
+                id: 'barnaby_prog_ch2_ok',
+                label: 'Glad Mirrorlake is feeding the town safely.',
+                playerLine: "Good to hear the perch are still clean—Valenhold's watch is going to need hot meals with Briarwood riled up.",
+                npcReaction: "You swing back anytime you need a fresh catch or heavier rods, {playerName}. That Driftwood Rod looks right at home on your belt!"
+              }
+            ]
           }
         ]
       }
@@ -635,23 +805,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_finn_boathouse: {
+    afterIntroGreeting: "Stove's still warm in here, {playerName}. Something else I can help with?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Oh—hey! Watch the wet plank by the skiff slip! I'm Finn—I mend Old Barnaby's nets, wax the spare rods, and keep the stove burning in here.",
+        text: "Oh—watch that slick plank by the skiff slip! I'm Finn. I mend Old Barnaby's nets, wax the spare rods, and try to keep the kettle from boiling dry in here.",
         replies: [
           {
             id: 'finn_intro_cabin',
+            topic: 'cabin',
             label: "Cozy setup you've got inside this boathouse!",
-            playerLine: "Nice to meet you, Finn! I'm {playerName}. Love the smell of cedar and pine pitch in here.",
-            npcReaction: "Hah, thanks! Barnaby built this place before Valenhold's south gate even had stone arches. Come warm up by the stove anytime the lake wind bites!"
+            playerLine: "Nice to meet you, Finn—I'm {playerName}. Smells like cedar shavings, pine pitch, and warm tea in here.",
+            npcReaction: "Hah, thanks! Barnaby framed these rafters before Valenhold's south gate even had arches. Duck inside anytime the lake wind gets teeth!"
           },
           {
             id: 'finn_intro_silt',
-            label: "What's that pale glowing jar on your workbench?",
-            playerLine: "Hey Finn—what's that frosty jar sitting over on your workbench?",
-            npcReaction: "Wild, right? Scraped that cold silver silt off the west cove nets this morning. Set it right beside the hearth an hour ago and it STILL feels like winter ice!"
+            topic: 'silt',
+            label: "What's that frosty jar sitting on your workbench?",
+            playerLine: "Hey Finn—why is there frost creeping up the outside of that jar right next to your stove?",
+            npcReaction: "Creepy, right? Scraped that pale silver silt off the west cove nets at dawn. Set it three feet from the coals an hour ago and it STILL bites like January ice!"
           }
         ]
       }
@@ -660,19 +833,19 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Hey {playerName}! Still keeping that Driftwood Rod dry? I've been watching the skiff slip water—ripples keep rolling in from the northern creek even when there's zero wind.",
+        text: "Hey {playerName}! Keeping that Driftwood Rod waxed? Even on dead-calm mornings, cold ripples still drift in from the northern stream.",
         replies: [
           {
             id: 'finn_chat_pier',
-            label: 'Any luck figuring out the cold silt?',
-            playerLine: "Have you figured out what that freezing ash-silt actually is?",
-            npcReaction: "Not yet—Sister Elara asked me to keep a sealed sample for her. Whatever's pulsing beneath the valley, I'm glad a {classTitle} like you is tracking it down!"
+            label: 'Any word back from Sister Elara about that silt?',
+            playerLine: "Did Sister Elara figure out what that freezing ash-silt actually is?",
+            npcReaction: "She sealed it in ward-glass and hurried straight to Orin's Smithy. Whatever's waking beneath the valley, I'm glad a {classTitle} like you is on the trail!"
           },
           {
             id: 'finn_chat_thanks',
-            label: 'Thanks again for waxing that rod for me.',
-            playerLine: "That Driftwood Rod casts smooth as silk, Finn. Thanks for setting it up!",
-            npcReaction: "Anytime! Tell Barnaby I've got fresh cedar floats drying whenever you're ready for bigger fish out on the deep piers."
+            label: 'That Driftwood Rod still casts like a dream.',
+            playerLine: "Just stopped in to say thanks again for rigging that rod—smooth cast every time.",
+            npcReaction: "Anytime! I've got fresh cedar floats drying by the eaves whenever you step up to deeper piers."
           }
         ]
       }
@@ -680,23 +853,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_woodsman: {
+    afterIntroGreeting: "Got a minute to lean on the chopping block, {playerName}? What can I do for you?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Timber! Heh—good reflexes, {playerName}. I'm Forester Rowan. I tend Whisperwood Grove and teach newcomers how to read good wood.",
+        text: "Timber! Heh—quick feet, {playerName}, didn't even flinch. I'm Forester Rowan. I tend Whisperwood Grove, cut gate beams for Valenhold, and keep green hands from dulling good steel on knots.",
         replies: [
           {
             id: 'rowan_intro_wood',
-            label: 'What can I craft with logs?',
-            playerLine: "Nice to meet you, Rowan! What are oak and birch logs best used for?",
-            npcReaction: "Sturdy bows, quivers, spellstaves, Runewoven gear, and warm cooking fires! Bring a sharp hatchet and these groves will keep you geared for eras."
+            topic: 'wood',
+            label: 'What can I actually craft from Whisperwood logs?',
+            playerLine: "Good to meet you, Rowan! Besides cooking fires, what do Oak and Birch logs turn into?",
+            npcReaction: "Bows, quivers, spellstaves, Runewoven hoods, even handles for forged blades and upgraded rods! Pair clean timber with Ironpeak metal or Spider Silk and you can outfit yourself for eras."
           },
           {
             id: 'rowan_intro_grove',
-            label: 'Whisperwood feels peaceful out here.',
-            playerLine: "It's gorgeous out here among the oaks and birches, Rowan.",
-            npcReaction: "Peaceful near the camp—just watch the deep edge near Briarwood Thicket, where the spiders and wolves prowl!"
+            topic: 'grove',
+            label: "It's peaceful out here under these oaks.",
+            playerLine: "Hard to believe slimes and boars are just over the ridge—this grove feels calm.",
+            npcReaction: "Calm near my campfire, aye—just mind the eastern edge where the brush thickens toward Briarwood. Wolves and spiders have been pacing the tree line since dusk."
           }
         ]
       }
@@ -705,13 +881,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Higher-level trees like Willow and Elderwood take sharper axes, {playerName}, but the bows and staves they make are unmatched.",
+        text: "Oak gets you started, {playerName}, but wait till your Woodcutting hits Lv.12 and you split your first Silver Birch—that timber flexes like steel in a bow or staff.",
         replies: [
           {
             id: 'rowan_chat_ok',
-            label: "I'll keep chopping!",
-            playerLine: "Time to swing the hatchet, Rowan!",
-            npcReaction: "Swing true and respect the forest!"
+            label: 'Any trick to felling faster?',
+            playerLine: "Got any woodsman's secret for hauling more logs per trip?",
+            npcReaction: "Eat an Herb-Seared Perch Skewer or sip a Prospector's Tonic before you start swinging—and forge yourself a Steel Woodaxe as soon as Ironpeak iron opens up!"
           }
         ]
       }
@@ -719,23 +895,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_miner: {
+    afterIntroGreeting: "Dust's settling, {playerName}. Ready to talk stone, pickaxes, or quarry work?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "Hear that ring of stone? Welcome to Ironpeak Quarry, {playerName}! I'm Master Miner Torin. Every great weapon in Valenhold starts right here in the rock.",
+        text: "Hear that iron ring off the cliff face? Welcome to Ironpeak Quarry, {playerName}! I'm Master Miner Torin. Every blade, helm, and gate hinge in Valenhold started right here as stubborn rock.",
         replies: [
           {
             id: 'torin_intro_mine',
-            label: 'Can I smelt ore right here in the quarry?',
-            playerLine: "Good to meet you, Torin! I noticed a big Blast Smelter right over there.",
-            npcReaction: "Sharp eyes! Mine Copper, Iron, or Mithril seams, melt 'em into bars at the Blast Smelter, then forge full armor sets on the Quarry Anvil or back at Orin's!"
+            topic: 'smelt',
+            label: 'Can I smelt ore right here without hauling it back to town?',
+            playerLine: "Good to meet you, Torin! That big Blast Smelter right over there—can I pour bars on the spot?",
+            npcReaction: "Sharp eyes! Crack Copper or Iron seams on the terraces, pour bars right in my Blast Smelter, then hammer Bronze Pioneer or Heartland gear at the Quarry Anvil or down in Orin's Smithy!"
           },
           {
             id: 'torin_intro_pick',
-            label: 'What ore should I start mining?',
-            playerLine: "Where should a rookie miner swing their pickaxe first?",
-            npcReaction: "Start on the Copper seams right near the entrance! Once your Mining climbs, Iron and Mithril veins open up—and that's where the real forge sets begin."
+            topic: 'veins',
+            label: 'Which seams should I work first?',
+            playerLine: "Where's the best spot for a newcomer to start swinging a pickaxe?",
+            npcReaction: "Copper seams line the lower terrace right at Lv.1—easy to smelt into Bronze Bars for starter weapons and profit. Once your Mining climbs to Lv.12, the deep Iron ledges open up!"
           }
         ]
       }
@@ -744,13 +923,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "Don't rush the swing, {playerName}—every vein yields differently, and sometimes a lucky strike cracks out pure Starlight!",
+        text: "Don't fight the rock, {playerName}—read the fracture line and let the pick head do the work. Hit it clean and you'll even shake loose raw Starlight now and then.",
         replies: [
           {
             id: 'torin_chat_ok',
-            label: 'Back to the veins!',
-            playerLine: "Appreciate the wisdom, Torin—time to mine!",
-            npcReaction: "Strike deep and stay steady!"
+            label: 'How are Prospector Durn and the upper drifts holding up?',
+            playerLine: "Saw old Durn camping up by the north drift—he staying out of trouble?",
+            npcReaction: "Stubborn as bedrock, that one! Still swears the richest iron pocket in Ironpeak sits behind that collapsed timber shaft—just watch out for the Moss Golem inside if you peek in."
           }
         ]
       }
@@ -758,6 +937,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_zahra: {
+    afterIntroGreeting: "Grab a cup of mint water while you're in the shade, {playerName}—what brings you to the Waystone?",
     firstMeeting: [
       {
         speaker: 'npc',
@@ -766,6 +946,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         replies: [
           {
             id: 'zahra_intro_explore',
+            topic: 'dunes',
             label: "Good to meet you, Zahra! What's out in these dunes?",
             playerLine: "Glad to find a friendly camp out here, Zahra! What dangers should I watch for in the Dunes?",
             npcReaction: "Dune Scorpions ambush from beneath the warm sand, and Sand Djinns whip up blinding cyclones in Mirage Canyon to the south.",
@@ -773,6 +954,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
           },
           {
             id: 'zahra_intro_frost',
+            topic: 'frost',
             label: "I've heard the Dunes lead toward Frostpeak?",
             playerLine: "People back in Valenhold say this camp is the gateway to Frostpeak Summit too.",
             npcReaction: "You heard right, {classTitle}! Once you master the heat of the Dunes and Mirage Canyon, I'll guide you straight up the glacier pass to Frostwarden Eirik."
@@ -798,6 +980,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_eirik: {
+    afterIntroGreeting: "Keep your hands near the brazier, {playerName}—what do you need up here on the ridge?",
     firstMeeting: [
       {
         speaker: 'npc',
@@ -806,6 +989,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         replies: [
           {
             id: 'eirik_intro_cold',
+            topic: 'summit',
             label: "It's freezing up here—what are we up against?",
             playerLine: "Good to meet you, Eirik! This wind bites right through armor—what roams these peaks?",
             npcReaction: "Frost Yetis, armored Rime Knights, and ancient Glacier Wyrms! Keep moving so their frost chills don't lock your boots to the ice.",
@@ -813,6 +997,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
           },
           {
             id: 'eirik_intro_ready',
+            topic: 'fight',
             label: "Cold won't stop me—point me at the toughest fight.",
             playerLine: "I didn't climb Frostpeak to hide by a fire, Eirik—where's the real fight?",
             npcReaction: "Spoken like a true {classTitle}! Push east onto Glacier Ridge if you want a test worthy of your steel."
@@ -838,24 +1023,27 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_miller_tobias: {
+    afterIntroGreeting: "Catching your breath by the mill wheel, {playerName}? What can I do for you?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Whoa there—don't mind the flour dust on my apron! I'm Tobias, keeper of the Old Mill Crossroads. Welcome to Whispering Meadows, {playerName}!",
+        text: "Whoa there—don't mind the flour dust on my apron! I'm Tobias, keeper of the Old Mill Crossroads. Good to see another set of boots out in Whispering Meadows, {playerName}.",
         replies: [
           {
             id: 'tobias_intro_cellar',
+            topic: 'cellar',
             label: "Nice to meet you, Tobias! What's wrong with the mill?",
             playerLine: "Good to meet you, Tobias! You look like you've got your hands full out here.",
-            npcReaction: "You bet I do! Cellar Gnawers chewed right through the floorboards beneath the Old Mill Cellar—and slimes keep creeping out of Slime Crack down by the southwest pond!",
-            npcFollowUp: "If you've got a minute to duck down the cellar hatch behind me, I'll pay you well in coin and fresh provisions."
+            npcReaction: "You bet I do! Cellar Gnawers chewed right through the floorboards beneath my mill—and the Wild Boars up north have been tearing up the clover.",
+            npcFollowUp: "At least a fresh boar haunch roasts up sweeter than anything in Valenhold's inns, if someone's brave enough to haul one in."
           },
           {
             id: 'tobias_intro_lairs',
+            topic: 'meadows',
             label: 'Are there hidden caves around the Meadows?',
             playerLine: "Are there hidden dens around Whispering Meadows worth exploring?",
-            npcReaction: "Sure are! Aside from my Old Mill Cellar right here, there's a glowing rock fissure called Slime Crack down near the southwest pond—great quiet spot to practice fighting without boars interrupting!"
+            npcReaction: "Sure are! Aside from my Old Mill Cellar right behind me, there's a glowing rock fissure called Slime Crack down near the southwest pond—quiet spot if you want Crystal Slimes all to yourself."
           }
         ]
       }
@@ -870,7 +1058,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             id: 'tobias_chat_meadows',
             label: 'Where should I explore next?',
             playerLine: "Any local tips for exploring Whispering Meadows?",
-            npcReaction: "Check Slime Crack down southwest if you want slimes to yourself, cross the north trail to Sunbrook Crossing when you're stronger, or chop the wild birch and willow along the brook!"
+            npcReaction: "Check Slime Crack down southwest if you want Crystal Slimes for Herblore tonics, cross north toward Sunbrook Crossing once your steel's stronger, or hunt boars along the ridge for Hearty Boar Roasts!"
           }
         ]
       }
@@ -878,6 +1066,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_prospector_durn: {
+    afterIntroGreeting: "Lantern's still lit, {playerName}. Want to talk rock or that north drift?",
     firstMeeting: [
       {
         speaker: 'npc',
@@ -886,6 +1075,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         replies: [
           {
             id: 'durn_intro_shaft',
+            topic: 'shaft',
             label: "What's inside that mine shaft behind you?",
             playerLine: "Nice to meet you, Durn! What's hiding inside that timbered shaft?",
             npcReaction: "My old Collapsed Mine Pocket! Used to pull sweet copper and iron out of there until Cavern Swoopers and a big Quarry Moss Golem moved right in.",
@@ -893,6 +1083,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
           },
           {
             id: 'durn_intro_mining',
+            topic: 'mining',
             label: 'Any tips for mining Ironpeak?',
             playerLine: "Got any old prospector advice for working Ironpeak Quarry?",
             npcReaction: "Watch the sparkle on the veins, upgrade your pickaxe with Torin as soon as you can, and duck into my mine pocket whenever you want a quick scrap between smelting runs!"
@@ -910,7 +1101,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             id: 'durn_chat_golem',
             label: 'How tough is that Moss Golem?',
             playerLine: "Any trick to taking down a Quarry Moss Golem?",
-            npcReaction: "Thick stone hide shrugs off light pokes—burn it with fire or arcane bursts, and dodge back when it winds up its heavy slam!"
+            npcReaction: "Thick stone hide shrugs off light pokes—burn it with fire or arcane bursts, and dodge back when it winds up its heavy slam! Those Moss Golem Shards are pure gold for armor smiths too."
           }
         ]
       }
@@ -918,6 +1109,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_scout_mara: {
+    afterIntroGreeting: "Bridge is quiet for the moment, {playerName}. What's on your mind?",
     firstMeeting: [
       {
         speaker: 'npc',
@@ -926,13 +1118,15 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         replies: [
           {
             id: 'mara_intro_goblins',
+            topic: 'raiders',
             label: "What's the trouble around Sunbrook Crossing?",
             playerLine: "Friend! I'm {playerName}. What are you keeping watch for out here?",
             npcReaction: "Goblin Looters! A sneaky band threw up a smoky Raider Hut on the east ridge and started picking off supply carts at sundown.",
-            npcFollowUp: "If you're up for raiding their hideout, come grab my bounty—the valley needs every brave {classTitle} we've got!"
+            npcFollowUp: "If you're up for raiding their hideout, say the word—the valley needs every steady {classTitle} we've got."
           },
           {
             id: 'mara_intro_valley',
+            topic: 'valley',
             label: 'This river valley is gorgeous—what else is here?',
             playerLine: "Sunbrook Crossing looks rich in resources! What's worth checking out?",
             npcReaction: "Best all-in-one valley in Heartland! Rich river fishing below the bridge, copper and iron bluffs to the northeast, and wild willow groves all along the banks."
@@ -958,6 +1152,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_ranger_kaelen: {
+    afterIntroGreeting: "Keep your eyes on the canopy, {playerName}. What do you need?",
     firstMeeting: [
       {
         speaker: 'npc',
@@ -966,6 +1161,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         replies: [
           {
             id: 'kaelen_intro_hollow',
+            topic: 'hollow',
             label: "What's lurking deeper in Briarwood?",
             playerLine: "Good to meet you, Kaelen. Something's got you on edge—what's out there?",
             npcReaction: "Spider Hollow, just north of this clearing. A huge Broodspinner dug into the roots and her silk-weavers are spilling onto the King's Road.",
@@ -973,9 +1169,10 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
           },
           {
             id: 'kaelen_intro_woods',
+            topic: 'woods',
             label: 'Got any survival tips for Briarwood?',
             playerLine: "What should a {classTitle} watch out for in Briarwood Thicket?",
-            npcReaction: "Wolves patrol the ridges and Moss Trolls guard the old ruins east of the river—and keep a hatchet handy, because wild Elderwoods grow thick in these clearings."
+            npcReaction: "Wolves patrol the ridges and Briar Brutes guard the old stones east of the river—and save every spool of Briar Spider Silk you pull, because bowyers and armorers pay top coin for it."
           }
         ]
       }
@@ -998,6 +1195,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_warden_sylvi: {
+    afterIntroGreeting: "The glade listens, {playerName}. Speak softly—what brings you back?",
     firstMeeting: [
       {
         speaker: 'npc',
@@ -1006,6 +1204,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         replies: [
           {
             id: 'sylvi_intro_burrow',
+            topic: 'blight',
             label: 'Where is the blight coming from?',
             playerLine: "Nice to meet you, Sylvi! What's causing the strange glow on the east ridge?",
             npcReaction: "The Blighted Root Cavern—an old hollow under the elderwoods now choked with Blight Spore Wardens. Their spores are creeping across the whole glade.",
@@ -1013,6 +1212,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
           },
           {
             id: 'sylvi_intro_ring',
+            topic: 'ring',
             label: 'Tell me about this ancient stone ring.',
             playerLine: "What is that stone island in the middle of the moat?",
             npcReaction: "An old runic sanctuary from before Valenhold was built! Monoliths still hum with essence there, though Moss Trolls claim the flagstones now."
@@ -1039,25 +1239,28 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
 
   // ==================== STARFALL ARCHIPELAGO INSTRUCTORS ====================
   npc_tutorial_guide: {
+    afterIntroGreeting: "Steady on your feet now, {playerName}? Ready to see what Starfall has for you?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Ah—you're awake! Welcome to Starfall Landing, {playerName}. I'm Elder Lyra; every great {classTitle} of Lutik takes their first steps right here on these golden sands.",
+        text: "Well now—look who finally blinked the saltwater out of their eyes! Easy, {playerName}. I'm Elder Lyra. Half the legends sitting in Valenhold's taverns washed up right on that shingle below us, shivering and clutching a piece of driftwood.",
         replies: [
           {
             id: 'lyra_tut_intro_ready',
-            label: "Glad to be on solid ground! Where do I start?",
-            playerLine: "Good to meet you, Elder Lyra! That tide nearly soaked my boots—where should I begin?",
-            npcReaction: "Right here in Starfall Village! Walk along our four island trails from Landing to Harbor, learn your blade, crafts, and sea charts, and we'll get you aboard the Valenhold Sailboat.",
-            npcFollowUp: "Take your time—Starfall Isle is safe, welcoming, and yours to explore at your own pace!"
+            topic: 'stranded',
+            label: "Where am I? That tide nearly took my boots.",
+            playerLine: "Good to meet you, Elder Lyra—my head's still spinning from that crossing. Where exactly did I wash up?",
+            npcReaction: "Starfall Landing—a quiet little archipelago a half-day's sail west of Valenhold Haven. Folks here patch up newcomers, feed 'em hot perch, and make sure nobody sails to the mainland empty-handed.",
+            npcFollowUp: "By the time Harbormaster Voss stamps your charter on the eastern pier, you'll have forged your own bronze weapon and earned your sea legs."
           },
           {
             id: 'lyra_tut_intro_valenhold',
-            label: "What's across the sea in Valenhold?",
-            playerLine: "Everyone talks about Valenhold Haven—what's waiting for me on the mainland?",
-            npcReaction: "A bustling stone capital surrounded by emerald meadows, deep mines, dark forests, and guild halls! Even my granddaughter Lyra tends the plaza gates there.",
-            npcFollowUp: "First let's make sure you're geared up and battle-ready before you set sail, {playerName}."
+            topic: 'valenhold',
+            label: "Valenhold's really just across the water?",
+            playerLine: "People speak of Valenhold like it's the heart of the whole realm—is it really just across the strait?",
+            npcReaction: "On clear mornings you can spot the smoke from Orin's smithy over the waves! My granddaughter Lyra even keeps watch at the northern gatehouse there.",
+            npcFollowUp: "You'll be walking its cobblestones soon enough, {playerName}—first let's get a dry cloak on your back."
           }
         ]
       }
@@ -1066,13 +1269,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "The sea breeze always feels brightest on Starfall Landing, doesn't it, {playerName}? Come step beside me anytime if your health or mana needs a quick refresh.",
+        text: "Smell that salt breeze mixed with Pip's woodsmoke, {playerName}? Stand near me a breath whenever your scrapes need mending—island air does the rest.",
         replies: [
           {
             id: 'lyra_tut_chat_island',
-            label: 'How big is Starfall Isle?',
-            playerLine: "What else lies east of Starfall Village?",
-            npcReaction: "Four sunlit stretches! Captain Garrick's Training Yard and Tidepool Cove here, Pip's Grove and Bramwell's Copper Bluff just east, Mystic Talia's Ruin Glade beyond that, and finally Harbormaster Voss's Harbor."
+            label: 'Who else lives out along the Starfall trail?',
+            playerLine: "Besides your village here, who am I going to meet heading east?",
+            npcReaction: "Captain Garrick drilling recruits up by the yard, Pip keeping a skillet hot by the pond, young Bramwell hammering away on Copper Bluff, Mystic Talia out in the old ruins, and stubborn old Voss down at the harbor."
           }
         ]
       }
@@ -1080,23 +1283,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_captain: {
+    afterIntroGreeting: "Alright, {playerName}—feet planted, eyes up. Ready to run the yard?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "HA! Look at the stride on this one! Name's Captain Garrick, master-at-arms of Starfall Training Yard. Let's see what a fresh {classTitle} like you, {playerName}, can do!",
+        text: "HA! Elder Lyra sent me another live one! Look at that driftwood stick you're gripping, {playerName}—don't laugh, half the Valenhold watch started out swinging fence posts. I'm Captain Garrick.",
         replies: [
           {
             id: 'garrick_intro_fight',
-            label: "Ready to swing! Teach me how combat works.",
-            playerLine: "Ready when you are, Captain! Show me how to fight and dodge properly.",
-            npcReaction: "THAT'S the fire I like to hear! Basic strikes build rhythm, Step keeps you out of red boss slams, and aimed abilities tear straight through mobs!"
+            topic: 'fight',
+            label: "Driftwood's all I washed up with—show me how to use it.",
+            playerLine: "It's not much to look at, Captain, I know—show me how to stay alive with it until I forge something better.",
+            npcReaction: "THAT'S the right head on your shoulders! Footwork beats fancy steel every single morning. You learn to read a wind-up and Step out of trouble now, and when Bramwell puts real bronze in your hands later, you'll be dangerous."
           },
           {
             id: 'garrick_intro_stats',
-            label: "I just hit Level 2—what do Ability & Stat Points do?",
-            playerLine: "Elder Lyra's lesson just bumped me to Level 2—how do I spend my new points?",
-            npcReaction: "Open Abilities to unlock upgrades in your Ability Tree, and open Stats in your Character sheet to boost your main damage attribute! We'll drill both right here."
+            topic: 'stronger',
+            label: "I already feel sharper since reaching the square.",
+            playerLine: "Feels like waking up on this island shook something loose—I already feel stronger than on the beach.",
+            npcReaction: "First level always hits like cold sea water! Put those fresh Stat and Ability Points to work while we drill—a recruit who trains smart outlasts a brute twice their size."
           }
         ]
       }
@@ -1105,13 +1311,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "Keep your feet moving, {playerName}! Standing still in a red danger ring is the fastest way to meet the floor—always save a Step dodge when a boss winds up!",
+        text: "Never plant your heels in a red telegraph ring, {playerName}! Even King Pinch up at the harbor telegraphs his big claw slam—Step clean out of it and punish him while his arm's stuck in the sand.",
         replies: [
           {
             id: 'garrick_chat_aim',
-            label: 'Any tips for aiming abilities?',
-            playerLine: "How do I aim my abilities best in the heat of a fight?",
-            npcReaction: "Tap for quick auto-aim on the nearest target, or drag/aim right toward where a monster is walking to lead your shot cleanly!"
+            label: 'How do I keep from missing fast targets?',
+            playerLine: "Those Tidepool crabs skitter sideways fast—any trick to landing aimed skills?",
+            npcReaction: "Tap for a quick snap-shot when they're close, or hold and lead slightly ahead of their stride when they're scurrying across the beach."
           }
         ]
       }
@@ -1119,23 +1325,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_pip: {
+    afterIntroGreeting: "Skillet's still hot, {playerName}! Need the net and hatchet or just warming your hands?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Whoa—watch the sizzling skillet! Welcome to Starfall Grove, {playerName}! I'm Pip the Camp Cook. Nothing beats fresh-netted perch sizzling over oak embers!",
+        text: "Whoa—mind the sizzling grease! Welcome down to Starfall Grove, {playerName}! I'm Pip. Garrick's loud enough to scare the perch clean across the pond, so I keep a hearth burning here for everyone who survives his yard.",
         replies: [
           {
             id: 'pip_intro_food',
-            label: "Smells amazing! Why cook when I have potions?",
-            playerLine: "That brick kitchen smells incredible, Pip! Is cooked food really better than starter potions?",
-            npcReaction: "Oh, a HUNDRED times better! Even a humble Grilled Perch heals 95 HP, and higher-tier feasts pack massive stat buffs for raids and bosses!"
+            topic: 'food',
+            label: "Smells way better than bitter health potions.",
+            playerLine: "Whew, that brick oven smells incredible, Pip—does real food hold up in a fight?",
+            npcReaction: "Hold up? A crisp Grilled Perch mends nearly a hundred health in one bite—and out on the mainland, hunters sear boar roasts and herbal skewers that boost your swing and your harvest speed for minutes on end!"
           },
           {
             id: 'pip_intro_tools',
-            label: "Do I have to swap away my weapon to fish or chop?",
-            playerLine: "Wait—if I want to fish or chop wood, do I have to unequip my weapon?",
-            npcReaction: "Not at all! Your Tool Belt holds your Fishing gear, Axe, and Pickaxe automatically—keep your weapon ready and walk straight up to any resource!"
+            topic: 'tools',
+            label: "How do I fish or chop if my hands are full with my weapon?",
+            playerLine: "Wait—if I start fishing or cutting oak, do I have to stow my weapon every time?",
+            npcReaction: "Not a chance! Every adventurer clips nets, rods, axes, and picks right onto their Tool Belt—your weapon stays ready for trouble, and your fish and logs slide straight into Resource Pouches so your pack stays light."
           }
         ]
       }
@@ -1144,13 +1353,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Notice how your fish and oak logs glide straight into your Resource Pouches, {playerName}? That keeps your main Bag tidy for shiny loot!",
+        text: "Always chop a couple extra oak logs while your hatchet's warm, {playerName}—half go under the skillet and the other half end up as sword hilts, bow staves, or staff shafts up at Bramwell's forge!",
         replies: [
           {
             id: 'pip_chat_kitchen',
-            label: 'Are there bigger kitchens in the world?',
-            playerLine: "Are there higher-level cooking stations once I reach Valenhold?",
-            npcReaction: "You bet! Campfires handle simple fish, brick hearth kitchens unlock hearty roasts, and grand indoor inns and guild kitchens let master chefs prepare whole banquets!"
+            label: 'Are there bigger kitchens over in Valenhold?',
+            playerLine: "Do mainland towns have brick kitchens like yours?",
+            npcReaction: "Even better! Campfires roast simple catches, brick hearths handle hearty game roasts, and grand indoor taverns let seasoned cooks lay out whole banquets for dungeon runs."
           }
         ]
       }
@@ -1158,23 +1367,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_smith: {
+    afterIntroGreeting: "Bellows are stoked and the anvil's warm, {playerName}. Ready to swing a hammer?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "CLANG! Heh—sorry about the sparks, {playerName}! I'm Apprentice Bramwell. Master Orin in Valenhold sent me out to Copper Bluff to teach new arrivals proper ore-to-anvil craft!",
+        text: "CLANG! Heh—sorry about the sparks, {playerName}! I'm Bramwell. Master Orin in Valenhold sent me out to Copper Bluff so castaways stop showing up at his smithy waving wet beach sticks.",
         replies: [
           {
             id: 'bramwell_intro_smith',
-            label: "Awesome! Can you craft real combat gear with Smithing?",
-            playerLine: "Good to meet you, Bramwell! Can Smithing actually make strong weapons and armor?",
-            npcReaction: "Every era of Lutik! From Bronze Bulwark armor and Runed Whetstones at level 1 all the way up to Mithril, Starlight, and Caldera Obsidian masterwork sets!"
+            topic: 'weapon',
+            label: "Can I really forge my own weapon right here?",
+            playerLine: "You mean I don't have to keep fighting with this starter stick all the way to Valenhold?",
+            npcReaction: "Not if I have anything to say about it! Crack copper off this bluff, pour clean Bronze Bars in the furnace, and pair 'em with Pip's oak—you'll walk off this terrace carrying a real Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff forged by your own hands."
           },
           {
             id: 'bramwell_intro_rocks',
-            label: "How does mining work on these copper veins?",
-            playerLine: "Just walk up and swing my pickaxe at those copper veins?",
-            npcReaction: "Walk right up and tap to mine! Some swings glance off tough stone and others crack big chunks free—as your Mining level climbs, your strikes hit cleaner and faster!"
+            topic: 'armor',
+            label: "What about armor—can Smithing make sets too?",
+            playerLine: "Once I've got a weapon, can I hammer armor at a forge too?",
+            npcReaction: "You bet! By Smithing Lv. 2 you can hammer a full Bronze Pioneer set right here on the bluff—and once you've got your own set on your back, spare pieces you forge for skill XP sell for real coin back in Valenhold!"
           }
         ]
       }
@@ -1183,13 +1395,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Whenever you're curious what new ores, fish, trees, or armor recipes unlock next, open your Skills menu and tap any skill card, {playerName}!",
+        text: "Take a peek inside your Skills guide whenever you hit a new tier, {playerName}—seeing the next alloy or armor set right ahead of you makes every swing of the pickaxe feel twice as sweet.",
         replies: [
           {
             id: 'bramwell_chat_orin',
-            label: "I'll tell Master Orin you said hello.",
-            playerLine: "Once I reach Valenhold, I'll be sure to visit Master Orin's Forge!",
-            npcReaction: "Hah, tell him I haven't cracked his spare anvil yet! Wait 'til you see him temper gear up to +10 with Starlight Stones."
+            label: "I'll tell Master Orin you're keeping the bluff busy.",
+            playerLine: "When I land in Valenhold, I'll be sure to tell Master Orin you broke me in right.",
+            npcReaction: "Hah—tell him I haven't cracked his spare anvil yet, and watch him light up when he shows you how Starlight Stones temper bronze and iron past +1!"
           }
         ]
       }
@@ -1197,23 +1409,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_mystic: {
+    afterIntroGreeting: "The stones are calm, {playerName}. Ready to steep some herbs and wake a rune?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "A gentle aura follows you into the glade, {playerName}. I am Mystic Talia, keeper of the Starfall Ruin Glade. Here you will taste the quieter arts: Herblore and Runecrafting.",
+        text: "Ah—I heard the ring of Bramwell's hammer all the way down the ridge, {playerName}. Fresh forged bronze suits you! I'm Talia. I tend the mossy arches and old monoliths here in Ruin Glade.",
         replies: [
           {
             id: 'talia_intro_arts',
-            label: "What do Herblore and Runecrafting give a {classTitle}?",
-            playerLine: "Nice to meet you, Talia! How do elixirs and runes help me in real fights?",
-            npcReaction: "Herblore brews potent elixirs that boost Attack, Magic, Defense, and speed for whole minutes—and Runecrafting attunes Waystone teleport runes and combat surge runes!"
+            topic: 'arts',
+            label: "How do herbs and runes pair with real forged steel?",
+            playerLine: "Nice to meet you, Talia! Now that I've got real bronze in hand, what do Herblore and Runecrafting add?",
+            npcReaction: "A clean edge wins a duel; a steeped elixir and a pocket of attuned runes win the whole campaign. Elixirs stack right alongside Pip's hot food, and Waystone Runes keep you moving across the mainland without sore boots."
           },
           {
             id: 'talia_intro_ruins',
-            label: "What are those glowing wisps up in the ruins?",
-            playerLine: "I spotted armored beetles and floating wisps north of your sanctuary—are they hostile?",
-            npcReaction: "Just playful island spirits and Starfall Beetles! The Moss Wisps fire slow arcane bolts, so they're wonderful practice for dodging ranged attacks."
+            topic: 'ruins',
+            label: "Those beetles and wisps up in the arches look livelier than crabs.",
+            playerLine: "I noticed armored beetles and glowing wisps floating around the north ruins—will they put up a real fight?",
+            npcReaction: "Much livelier than Tidepool slimes! The Starfall Beetles have sturdy shells and the Moss Wisps lob slow arcane bolts—the perfect place to feel how much harder your new bronze hits."
           }
         ]
       }
@@ -1222,13 +1437,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Herbs ask for no tool at all—just keen eyes and steady hands, {playerName}. Watch for Moonpetal and Emberroot once you explore the mainland wilds.",
+        text: "Wild Sunleaf grows wherever sunlight touches old stone, {playerName}—you never even need a tool to pick it. Keep your eyes open along the Valenhold roads once you cross.",
         replies: [
           {
             id: 'talia_chat_runes',
-            label: 'Where can I attune runes on the mainland?',
-            playerLine: "Where do I find Runic Altars once I leave Starfall Isle?",
-            npcReaction: "Look near ancient ruins, sacred groves, and your future Guild Hall! Even Valenhold's explorers keep altars charted on the World Map."
+            label: 'Are there Runic Altars over on the mainland too?',
+            playerLine: "Will I find Runic Altars like yours once I reach Valenhold?",
+            npcReaction: "Right in Valenhold's square and tucked beside ancient stones in Blightwood and Frostpeak! Every time a new monster drops strange gel or spores, bring it to a cauldron—you'll be surprised what brews."
           }
         ]
       }
@@ -1236,23 +1451,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_harbormaster: {
+    afterIntroGreeting: "East wind's still freshening, {playerName}. Ready to settle up with Pinch Cove and sail?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "AHOY, {playerName}! Look at that horizon—on a clear morning you can almost spot Valenhold's watchtowers! I'm Harbormaster Voss, captain of the Starfall crossing.",
+        text: "AHOY, {playerName}! Stand still a second—fresh cloak, gloves, bronze weapon shining off the glare... Bramwell and Talia really did right by you! I'm Harbormaster Voss. That sloop bobbing on the east pier runs straight to Valenhold Haven.",
         replies: [
           {
             id: 'voss_intro_sail',
-            label: "Is that sailboat on the pier bound for Valenhold?",
-            playerLine: "Good to meet you, Harbormaster! Is that the ship that takes adventurers to Valenhold Haven?",
-            npcReaction: "Sure is—freshly caulked and catching the east wind! Complete my short Harbor Trial up in Pinch Cove and I'll stamp your Passage Charter on the spot!"
+            topic: 'sail',
+            label: "What's keeping the boat tied to the pier?",
+            playerLine: "Good to meet you, Harbormaster! She looks ready to cast off—what do I need to do to earn passage?",
+            npcReaction: "One sea chart and one giant nuisance up on the north beach! Big crowned crab we call King Pinch stole my brass sextant out of the bait shack last Tuesday—settle his shell and I'll stamp your charter myself."
           },
           {
             id: 'voss_intro_boss',
-            label: "What's up in Pinch Cove?",
-            playerLine: "I saw a massive crowned crab skittering around the north beach—is that King Pinch?",
-            npcReaction: "Heh—good eyes! King Pinch is Starfall's crowned mini-boss. Watch for his glowing red Tidal Claw Slam ring, Step clean out of it, and snack on your Grilled Perch if he clips you!"
+            topic: 'pinch',
+            label: "How tough is this King Pinch crab?",
+            playerLine: "A giant crab wearing a crown? Sounds like a real test for my new bronze weapon!",
+            npcReaction: "Tough enough to crack a wooden stick in two—which is why I'm glad you forged proper bronze! Watch his red Tidal Claw Slam ring, Step clean out of it, and eat one of Pip's Grilled Perch if he clips your ribs."
           }
         ]
       }
@@ -1261,13 +1479,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Need a breather before tackling King Pinch, {playerName}? Step up to me anytime to patch your wounds, and remember you can always sail straight to Valenhold once your charter is stamped!",
+        text: "Catch your breath on the pier anytime, {playerName}—my bandages are free, and once your charter's stamped that sloop sails for Valenhold on your say-so.",
         replies: [
           {
             id: 'voss_chat_tools',
-            label: "What happens to Pip & Bramwell's loaned tools?",
-            playerLine: "Do I keep these loaned Starfall practice tools when I sail to Valenhold?",
-            npcReaction: "Our harbor crew collects the practice gear for the next wave of castaways! Once you reach Valenhold, Old Barnaby, Forester Rowan, and Master Miner Torin will set you up with permanent mainland tools."
+            label: "Do I keep everything I forged when I sail?",
+            playerLine: "When I board for Valenhold, what stays on the island and what comes with me?",
+            npcReaction: "Every weapon, ring, cloak, meal, potion, and gold piece you earned comes straight aboard! My dockhands only rack Pip and Bramwell's loaned practice tools for the next castaway—Barnaby, Rowan, and Torin on the mainland will outfit you with permanent guild tools."
           }
         ]
       }
@@ -1282,24 +1500,24 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
  *  - `stage:<questId>:<stageId>` -> played when advancing/turning in that stage
  */
 export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
-  // === Main Story Ch. 1: A Stranger in Valenhold ===
+  // === Main Story Ch. 1: Welcome to Valenhold ===
   'accept:quest_msq_01_valenhold_call': [
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Welcome to Valenhold Haven, {playerName}! Ready to make your name in the Heartland and take on your first official contract?",
+      text: "First morning inside Valenhold's walls, {playerName}? Before you march outside the East Gate, let me point you around the square—meet Vaultkeeper Cedric at the Royal Bank, Clerk Aurelia at the Grand Exchange, and Orin at his Smithy—then we'll send you into Whispering Meadows.",
       replies: [
         {
           id: 'msq1_acc_yes',
-          label: "Count me in—what's my first task?",
-          playerLine: "I'm ready, Bram! Point me toward the first job in Valenhold.",
-          npcReaction: "Let's start right outside the East Gate—Emerald Slimes have been creeping onto the meadow road. Check in with me for your briefing!"
+          label: "Sounds smart—who should I meet first?",
+          playerLine: "Good idea, Bram! Better to know where the bank, market, and smithy are before my pack fills up.",
+          npcReaction: "Start up the west lane at Valenhold Royal Bank with Vaultkeeper Cedric—he'll open your 60-slot vault. Swing by Clerk Aurelia and Orin after that, and Orin will send you east into Whispering Meadows!"
         },
         {
           id: 'msq1_acc_ready',
-          label: 'Lead the way—Valenhold can count on me.',
-          playerLine: "I came off Starfall Isle looking for real adventure—sign me up!",
-          npcReaction: "That's what I love to hear from a {classTitle}! Report right back to me and I'll send you out to Whispering Meadows."
+          label: "Let's meet the town and get to work!",
+          playerLine: "I'm eager to see what Valenhold runs on—lead the way, Bram!",
+          npcReaction: "That's the right stride for a {classTitle}! Drop into Valenhold Royal Bank west of the square to meet Vaultkeeper Cedric, then Aurelia and Orin—won't take five minutes and it'll save you hours later."
         }
       ]
     }
@@ -1307,22 +1525,102 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
   'stage:quest_msq_01_valenhold_call:meet_bram': [
     {
       speaker: 'npc',
-      mood: 'warn',
-      text: "Glad you came straight over, {playerName}! I've got a real job for you right outside the East Gate.",
+      mood: 'warm',
+      text: "Glad you stopped by my stall, {playerName}! Every newcomer wants to sprint straight out the East Gate, and half of 'em hobble back ten minutes later wondering where to stash ore or sell extra blades.",
       replies: [
         {
           id: 'msq1_bram_ask',
-          label: "What's happening at the East Gate?",
-          playerLine: "What kind of trouble is out there, Bram?",
-          npcReaction: "Emerald Slimes have been swarming out of Whispering Meadows right up to our walls. They're chewing through supply carts!",
-          npcFollowUp: "Head east, clear out 5 Emerald Slimes, and bring 3 Meadow Slime Cores to Sister Elara by the Fountain—she turns them into healing salves."
+          label: "Who around Market Square should I introduce myself to?",
+          playerLine: "Fair point, Bram—who keeps things running inside Valenhold's walls?",
+          npcReaction: "Three folks you'll visit every day: Vaultkeeper Cedric at the Royal Bank up the west lane, Clerk Aurelia at the Grand Exchange across the cobbles, and Orin hammering away inside his Smithy to the north.",
+          npcFollowUp: "Start with Cedric inside the Royal Bank—he's already set aside a 60-slot vault with your name on the ledger!"
         },
         {
           id: 'msq1_bram_bold',
-          label: 'Slimes? Easy—consider them cleared!',
-          playerLine: "Just slimes? Give me five minutes and the East Gate will be spotless!",
-          npcReaction: "Hah! Don't underestimate their poison spit, {classTitle}—keep potions handy! Clear 5 Emerald Slimes and bring 3 Meadow Slime Cores to Sister Elara by the Fountain.",
-          npcFollowUp: "Oh, and grab my Slime Tide Cleanup bounty if you want extra gold while you're out there!"
+          label: "I'll say hello around the square—then what's waiting outside?",
+          playerLine: "I'll meet Cedric, Aurelia, and Orin right now—what's stirring past the East Gate once I'm set?",
+          npcReaction: "Emerald Slimes have been creeping right up to our eastern supply posts, and Sister Elara wants fresh cores from Whispering Meadows to figure out why they're acting strange.",
+          npcFollowUp: "Meet Cedric inside the Royal Bank first, swing by Aurelia and Orin so your gear is ready, and Orin will point you straight out the East Gate!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_msq_01_valenhold_call:meet_cedric_bank': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Good day, Vaultkeeper Cedric! Bram sent me up from Market Square—just arrived in Valenhold and getting my bearings."
+    },
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Ah, {playerName}—Bram did well sending you before your pack burst at the seams! Your 60-slot Royal Vault is keyed and iron-barred. Toss raw ores, fish, herbs, or spare gear in here anytime; nothing inside ever gets scratched, even if a boar sends you limping home.",
+      replies: [
+        {
+          id: 'msq1_cedric_store',
+          label: "Sixty slots will help a ton—who's next on the square?",
+          playerLine: "That's a huge relief—I'll keep my crafting mats safe in here. Where should I head next?",
+          npcReaction: "Step back onto Market Square and greet Clerk Aurelia at the Grand Exchange counter. Once you start forging spare gear or pulling rare catches, her ledger turns extra craftwork straight into gold!"
+        },
+        {
+          id: 'msq1_cedric_pouch',
+          label: "Can I dump all my gathered resources here in one go?",
+          playerLine: "When I come back from fishing or mining runs, is there a fast way to stash everything?",
+          npcReaction: "One tap of 'Deposit Resources' sweeps your fish, timber, ore, and herbs neatly into the vault in half a heartbeat! Now go meet Clerk Aurelia at the Grand Exchange across the cobbles."
+        }
+      ]
+    }
+  ],
+  'stage:quest_msq_01_valenhold_call:meet_aurelia_exchange': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Hello Clerk Aurelia! Cedric just unlocked my vault—Bram said I should see how the Grand Exchange works."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Welcome to the Grand Exchange, {playerName}! Every coin in Heartland passes across this counter sooner or later. Forge your best armor once to wear into quests and dungeons—and whenever you craft extra swords, plates, or stacks of cooked food to level your skills, list them right here for other players or sell straight to Bram for clean profit.",
+      replies: [
+        {
+          id: 'msq1_aurelia_market',
+          label: "So skilling and crafting actually pays for itself?",
+          playerLine: "Wait—forging spare Bronze or Iron gear actually earns more gold than selling raw bars?",
+          npcReaction: "Always! Finished blades, shields, and armor sets command far better coin than raw ore—that's how smart smiths fund Starlight Stones and scrolls. Duck into Orin's Smithy north of the square next; he's itching to inspect your weapon!"
+        },
+        {
+          id: 'msq1_aurelia_orin',
+          label: "Got it—I'll go meet Orin in his Smithy next!",
+          playerLine: "Good to know my extra craftwork won't go to waste! Heading up to Orin's Smithy now.",
+          npcReaction: "Tell Orin his bellows are rattling my inkwells again! Once he checks your gear, you'll be ready for the East Gate."
+        }
+      ]
+    }
+  ],
+  'stage:quest_msq_01_valenhold_call:meet_orin_smithy': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Master Orin! Bram, Cedric, and Aurelia sent me up—just arrived in Valenhold and ready to see the Smithy."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "BWAHAHA! Come in out of the breeze, {playerName}! Let me get a look at what you're carrying. My anvil right here forges Bronze Pioneer and Heartland steel—and once you pull Starlight Stones from quests or bounties, my Starlight Forge tempers your favorite pieces all the way to +10.",
+      replies: [
+        {
+          id: 'msq1_orin_gate',
+          label: "I'm ready to test my gear outside the East Gate!",
+          playerLine: "Now I know the bank, market, and smithy inside out—where's the trouble Bram mentioned?",
+          npcReaction: "Right past the East Gate in Whispering Meadows! Put down 15 Emerald Slimes to clear the wagon road, scoop up 6 Meadow Slime Cores into your Quest Bag, and carry them straight to Sister Elara by the Sanctuary Fountain.",
+          npcFollowUp: "Oh—and once you hit Level 4, come right back into my smithy! I'll put you to work mining Ironpeak copper and forging real mainland upgrades for Briarwood."
+        },
+        {
+          id: 'msq1_orin_forge',
+          label: "Can I use your forge whenever I gather mainland ore?",
+          playerLine: "So anytime I haul Copper or Iron back from the hills, I can smelt and forge right here?",
+          npcReaction: "Door's open day and night, {classTitle}! Forge your own set to wear, hammer extras to sell for gold, and bring Starlight Stones to temper what you keep.",
+          npcFollowUp: "Now march east into Whispering Meadows, clear 15 Emerald Slimes, and carry 6 Meadow Slime Cores back to Sister Elara by the Fountain! (And grab the Slime Tide Cleanup warrant off the Plaza Quest Board if you want double payout!)"
         }
       ]
     }
@@ -1331,12 +1629,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Sister Elara! Bram sent me—I cleared the slimes at the East Gate and brought you 3 fresh Meadow Slime Cores."
+      text: "Sister Elara! I met the folks around the square, cleared 15 Emerald Slimes out in Whispering Meadows, and brought you 6 fresh Meadow Slime Cores."
     },
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Bless you, {playerName}... wait. Hold one up to the fountain light. Do you see that pale violet vein pulsing inside the gel? Meadow slimes are supposed to glow pure leaf-green.",
+      text: "Bless you, {playerName}... wait. Hold one of those six cores up to the fountain light. Do you see that pale violet vein pulsing inside the gel? Meadow slimes are supposed to glow pure leaf-green.",
       replies: [
         {
           id: 'msq1_elara_glad',
@@ -1360,7 +1658,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "I tested those three Meadow Slime Cores in pure sanctuary water, {playerName}. The violet glow didn't fade—it drifted straight to the bottom like cold ash. Something beneath the Heartland is stirring.",
+      text: "I tested those six Meadow Slime Cores in pure sanctuary water, {playerName}. The violet glow didn't fade—it drifted straight to the bottom like cold ash. Something beneath the Heartland is stirring.",
       replies: [
         {
           id: 'msq2_accept_yes',
@@ -1622,19 +1920,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "That Crypt-resonance we pulled out of Torin's ore is already driving the Timber Wolves and Briar Spiders in Briarwood Thicket wild, {playerName}. Before you step past Whispering Meadows, use those Starlight Stones at my anvil to temper any weapon or armor +1!",
+      text: "That Crypt-resonance we pulled out of Torin's ore is already driving the Timber Wolves and Briar Spiders in Briarwood Thicket wild, {playerName}. Before you step past Whispering Meadows, use those Starlight Stones at my anvil to temper any weapon or armor +1.",
       replies: [
         {
           id: 'msq3_accept_go',
           label: "I'll temper my gear and push into Briarwood!",
           playerLine: "Let's fire up the Starlight Forge—once my steel's tempered, I'll head east into Briarwood Thicket!",
-          npcReaction: "Hah! Hammer one piece to +1, clear 8 frenzied beasts in Briarwood Thicket, and report straight to Vex the Slayer Master in Valenhold's East Square—he's been tracking what's riling them up!"
+          npcReaction: "Hah! Hammer one piece to +1, drive back 25 frenzied beasts in Briarwood Thicket, and report straight to Vex the Slayer Master in Valenhold's East Square—he's been tracking what's riling them up!"
         },
         {
           id: 'msq3_accept_warn',
           label: 'What beasts are waiting past Whispering Meadows?',
           playerLine: "What's waiting for me once I cross into Briarwood Thicket?",
-          npcReaction: "Web-slinging Briar Spiders, snarling Timber Wolves, and towering Briar Brutes—driven frantic by that underground hum. Temper your gear +1 first, clear 8 of them, and report to Vex!"
+          npcReaction: "Web-slinging Briar Spiders, snarling Timber Wolves, and towering Briar Brutes—driven frantic by that underground hum. Temper your gear +1 first, thin out 25 of them, and report to Vex!"
         }
       ]
     }
@@ -1643,19 +1941,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Vex! Orin sent me—I tempered my steel at his forge and pushed back the frenzied packs in Briarwood Thicket."
+      text: "Vex! Orin sent me—I tempered my steel at his forge and cleared 25 frenzied beasts out of Briarwood Thicket."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Barely a scratch—just a few spider threads on your cloak. Not bad at all, {playerName}. That Starlight temper held true.",
+      text: "Twenty-five beasts in the brambles and barely a scratch—just a few spider threads on your cloak. Not bad at all, {playerName}. That Starlight temper held true.",
       replies: [
         {
           id: 'msq3_vex_next',
           label: 'The wolves looked spooked—is something pushing them east?',
           playerLine: "Those wolves weren't hunting normally—they were fleeing from deeper down the road. Did your scouts spot who's stirring the woods?",
           npcReaction: "Sharp instincts. Goblin raiders have fortified an outpost south of Briarwood—they're raiding Valenhold's supply trains AND digging straight toward the Sunken Catacombs!",
-          npcFollowUp: "Take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for your 1st Job Trial at Lv. 10, and return to me when you're ready to smash the Goblin Outpost!"
+          npcFollowUp: "Take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for your 1st Job Trial at Lv. 10, and return to me at Lv. 20 when you're ready to smash the Goblin Outpost!"
         },
         {
           id: 'msq3_vex_ready',
@@ -1678,13 +1976,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'msq4_accept_go',
           label: "I'll smash their line and reclaim Bram's crates!",
           playerLine: "No goblin warband loots Valenhold or cracks open a sealed crypt on my watch—I'm marching on the Outpost!",
-          npcReaction: "Keep moving when their Raiders throw daggers, smash 10 raiders, and bring those 4 Stolen Supply Crates straight back to Bram in Market Square!"
+          npcReaction: "Keep moving when their Raiders throw daggers, cut down 35 raiders, and haul those 6 Valenhold Supply Crates straight back to Bram in Market Square!"
         },
         {
           id: 'msq4_accept_prep',
           label: 'Any tactical advice for storming the Outpost?',
           playerLine: "Do they fight in packs at the Goblin Outpost?",
-          npcReaction: "They try! Pull a couple at a time, Step-dodge their ranged daggers, and bring cooked Mirrorlake food to stay topped off. Bram's counting on those supply crates!"
+          npcReaction: "They try! Pull a couple at a time, Step-dodge their ranged daggers, and bring cooked Mirrorlake food to stay topped off. Cut through 35 raiders and haul 6 Supply Crates back to Bram!"
         }
       ]
     }
@@ -1693,7 +1991,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Bram! Broke the Goblin Outpost line and hauled back your Stolen Supply Crates—not a single barrel missing!"
+      text: "Bram! Broke the Goblin Outpost line and hauled back all 6 Valenhold Supply Crates—not a single barrel missing!"
     },
     {
       speaker: 'npc',
@@ -2077,13 +2375,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'job1_accept_ready',
           label: "I'm ready—tell me the trial!",
           playerLine: "I'm ready to leave beginner gear behind—what's my 1st Job Trial?",
-          npcReaction: "Defeat 5 foes in Whispering Meadows to warm your stance, then push north into the Ashen Ruins and defeat 3 stronger monsters. Return here victorious to ascend!"
+          npcReaction: "Defeat 5 foes in Whispering Meadows to warm your stance, then push east into Briarwood Thicket and defeat 3 stronger beasts. Return here victorious to earn your 1st Job commendation!"
         },
         {
           id: 'job1_accept_unlock',
           label: 'What unlocks when I pass 1st Job?',
           playerLine: "What new powers will I unlock once I complete this trial?",
-          npcReaction: "True {classTitle} weapons, your full 1st Job ability tree, and a major combat power leap! Clear 5 Meadows foes and 3 Ashen Ruins foes, then report straight back to me."
+          npcReaction: "True {classTitle} weapons, your full 1st Job ability tree, and a major combat power leap! Clear 5 Meadows foes and 3 Briarwood Thicket foes, then report straight back to me."
         }
       ]
     }
@@ -2092,12 +2390,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "The trial is complete! I cleared Whispering Meadows and defeated the monsters in the Ashen Ruins."
+      text: "The trial is complete! I cleared Whispering Meadows and defeated the beasts in Briarwood Thicket."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Stand tall, {playerName}! You have proven your discipline and courage. By Valenhold's oath, I hereby elevate you to your 1st Job as a true {classTitle}!",
+      text: "Stand tall, {playerName}! You have proven your discipline and courage. By Valenhold's oath, I hereby endorse your 1st Job ascension as a true {classTitle}!",
       replies: [
         {
           id: 'job1_done_honor',
@@ -2112,13 +2410,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Few heroes ever reach Level 30 with this much fire, {playerName}. The Ascendant Rite awaits—pass it, and you will unlock your specialized 2nd Job Subclass!",
+      text: "Few heroes carry this much fire into the Frontier, {playerName}. The Ascendant Rite awaits—pass it, and you'll stand ready for your Lv. 30 2nd Job Subclass!",
       replies: [
         {
           id: 'job2_accept_go',
           label: 'Name the proving grounds—I will conquer them!',
-          playerLine: "I'm ready to claim my 2nd Job Subclass! Where does the Ascendant Rite take me?",
-          npcReaction: "Defeat 5 foes in the Sunscorched Dunes and 5 beasts on Frostpeak Summit—survive both fire and ice, then return to choose your Ascendant path!"
+          playerLine: "I'm ready to earn my 2nd Job Subclass! Where does the Ascendant Rite take me?",
+          npcReaction: "Push south past Briarwood into Goblin Outpost and drop 5 raiders, then descend into Sunken Catacombs and defeat 5 undead guardians. Return here to claim the Ascendant Mastery Signet!"
         }
       ]
     }
@@ -2127,12 +2425,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Both Sunscorched Dunes and Frostpeak Summit are conquered—I'm ready for my 2nd Job Ascension!"
+      text: "Both Goblin Outpost and Sunken Catacombs are conquered—I'm ready for my 2nd Job Ascension!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Magnificent, {playerName}! Fire and frost could not break you. Your 2nd Job Subclass paths are now open—step into legend!",
+      text: "Magnificent, {playerName}! Raiders and restless dead alike could not break you. Wear this Ascendant Mastery Signet—your 2nd Job Subclass paths await at Level 30!",
       replies: [
         {
           id: 'job2_done_ascend',
@@ -2144,18 +2442,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Valenhold & Heartland Bounty Hunts ===
+  // === Valenhold & Heartland Quest Board Bounty Hunts ===
   'accept:quest_side_meadow_slime_cull': [
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Looking for steady XP, gold, and upgrade stones, {playerName}? Emerald Slimes are multiplying out in Whispering Meadows—I've got a standing bounty on 20 of 'em!",
+      text: "VALENHOLD GUARD WARRANT: Emerald Slimes keep creeping up to the East Gate wagon road. Put down 25 Emerald Slimes in Whispering Meadows and claim gold, potions, and Starlight Stones right back at the Valenhold Quest Board!",
       replies: [
         {
           id: 'slime_hunt_go',
-          label: "20 slimes? Easy XP and loot—I'll take it!",
-          playerLine: "Put my name on that bounty, Bram! I'll clear out 20 Emerald Slimes and collect!",
-          npcReaction: "That's the spirit! Watch for Slimehide gear set pieces while you hunt—come back when all 20 are down for your gold, Starlight Stones, and potions!"
+          label: "25 slimes? Easy XP and stones—I'll pin my name!",
+          playerLine: "Pin my name to the Slime Tide warrant—I'll clear out 25 Emerald Slimes in Whispering Meadows.",
+          npcReaction: "Warrant stamped for {playerName}. Watch for Slimehide set drops while you hunt, and return to the Valenhold Quest Board once all 25 are down!"
         }
       ]
     }
@@ -2164,18 +2462,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Twenty Emerald Slimes cleared out of Whispering Meadows, Bram—the east road is safe again!"
+      text: "Twenty-five Emerald Slimes cleared out of Whispering Meadows—signing off the Valenhold Quest Board warrant!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Twenty slimes down—the east road looks spotless! Here's your bounty gold, Starlight Stones, and potions, {playerName}. Ready for the Boar bounty next?",
+      text: "Valenhold Quest Board stamped PAID: the east road is spotless! Your bounty gold, Starlight Stones, and Crimson Potions are waiting, {playerName}.",
       replies: [
         {
           id: 'slime_hunt_done',
-          label: 'Always happy to collect an honest bounty!',
-          playerLine: "Nice payout, Bram! I'll keep an eye on the bounty board for more hunts.",
-          npcReaction: "Spend those Starlight Stones at Orin's Forge—stronger gear makes the next hunt even faster!"
+          label: 'Time to put those Starlight Stones to work!',
+          playerLine: "Solid payout—I'll bring these Starlight Stones straight over to Orin's Smithy.",
+          npcReaction: "Check the Meadows Hunter Post Board next once you're ready for the Wild Boar bounty!"
         }
       ]
     }
@@ -2184,13 +2482,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Wild Boars have been charging right up to our supply fences in Whispering Meadows, {playerName}. Clear 25 Wild Boars and bring me 6 Cracked Boar Tusks—I'm paying out a guaranteed 100% Weapon Scroll!",
+      text: "MERCHANTS GUILD WARRANT: Wild Boars across northern Whispering Meadows have been splintering supply carts! Clear 30 Wild Boars and drop off 10 Cracked Boar Tusks at the Meadows Hunter Post Board for a guaranteed 100% Weapon Scroll.",
       replies: [
         {
           id: 'boar_hunt_go',
-          label: 'A 100% Weapon Scroll? Consider those boars hunted!',
-          playerLine: "25 Wild Boars and 6 Cracked Tusks for a guaranteed Weapon Scroll? Sign me up, Bram!",
-          npcReaction: "Tusks go straight into your Quest tab so they won't clog your bag—and watch out for those boars' Tuskhunter gear drops too!"
+          label: "A 100% Weapon Scroll? I'll hunt all 30 boars!",
+          playerLine: "30 Wild Boars and 10 Cracked Tusks for a guaranteed Weapon Scroll? Signing the Hunter Post warrant!",
+          npcReaction: "Warrant logged for {playerName}. Tusks tuck neatly into your Quest Bag—and save any Boar Haunches and Hide for Cooking and Smithing!"
         }
       ]
     }
@@ -2199,18 +2497,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Twenty-five Wild Boars cleared and 6 Cracked Boar Tusks right here for you, Bram!"
+      text: "Thirty Wild Boars cleared and 10 Cracked Boar Tusks stacked at the Meadows Hunter Post Board!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Now that's a hunter's haul! Take this 100% Weapon Scroll, Starlight Stones, and gold, {playerName}—you earned every single coin!",
+      text: "Meadows Hunter Post Board stamped PAID: the wagon tracks are safe again! Collect your 100% Weapon Scroll, Starlight Stones, and gold bounty, {playerName}.",
       replies: [
         {
           id: 'boar_hunt_done',
-          label: "Time to upgrade my weapon at Orin's Forge!",
-          playerLine: "A guaranteed weapon upgrade—thanks, Bram! Heading straight to the anvil!",
-          npcReaction: "Orin's going to grin ear to ear when he sees that scroll. Good hunting out there!"
+          label: "Time to scroll my weapon at Orin's Forge!",
+          playerLine: "A guaranteed weapon scroll—heading straight back to Orin's anvil!",
+          npcReaction: "Warrant archived. Check Briarwood Frontier Board once your steel is ready for the thicket!"
         }
       ]
     }
@@ -2219,13 +2517,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Briarwood Thicket is crawling with spiders, wolves, and brutes, {playerName}—my woodcutters can barely haul timber safely. Thin out 30 Briarwood monsters and I'll reward you with a Warding Charm and Starlight Stones!",
+      text: "HEARTLAND RANGERS WARRANT: Wolf packs, Briar Spiders, and Brutes are crowding the logging trails through Briarwood Thicket. Clear 40 Briarwood monsters and claim Starlight Stones and a Warding Charm at the Briarwood Frontier Board!",
       replies: [
         {
           id: 'briar_hunt_go',
-          label: "I'll push those Briarwood packs back for you!",
-          playerLine: "Consider the logging road guarded, Rowan—30 Briarwood monsters coming right up!",
-          npcReaction: "Keep your eyes peeled for Briarstalker and Timberwolf gear drops out there, and report back to Whisperwood once 30 fall!"
+          label: "I'll push those 40 Briarwood beasts back!",
+          playerLine: "Forty Briarwood monsters? Pin my name—I'll clear the thicket trails!",
+          npcReaction: "Warrant stamped for {playerName}. Pocket any Briar Spider Silk and Timberwolf Pelts you pull—they craft straight into top Heartland gear!"
         }
       ]
     }
@@ -2234,18 +2532,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Thirty Briarwood monsters cleared, Rowan—your woodcutters can work in peace again!"
+      text: "Forty Briarwood monsters cleared—turning in my warrant at the Briarwood Frontier Board!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Thirty beasts down! My crew can breathe easy again—take this Warding Charm, Starlight Stones, and gold, {playerName}!",
+      text: "Briarwood Frontier Board stamped PAID: forty beasts down and the timber road breathes easy again! Your Warding Charm, Starlight Stones, and gold are ready, {playerName}.",
       replies: [
         {
           id: 'briar_hunt_done',
-          label: 'Glad to keep Whisperwood safe!',
-          playerLine: "Anytime, Rowan—the loot out in Briarwood was worth the fight too!",
-          npcReaction: "You're turning into one heck of a {classTitle}. Stop by whenever you need timber or a sharper axe!"
+          label: 'Worth every scrape—onward to stronger hunts!',
+          playerLine: "Great bounty and plenty of silk and pelts for the forge!",
+          npcReaction: "Safe trails across Heartland, {classTitle}."
         }
       ]
     }
@@ -2254,13 +2552,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Want a real warm-up for Endgame Slaying, {playerName}? Hit the Goblin Outpost, drop 35 Goblin Raiders, and come back here for a Weapon Scroll and a fat stack of Starlight Stones.",
+      text: "SLAYER LODGE WARFRONT WARRANT: A quick raid won't scatter a goblin clan—march into Goblin Outpost, put down 50 raiders, and return to the Valenhold Quest Board for a 60% Weapon Scroll, Starlight Stones, and serious Hero XP.",
       replies: [
         {
           id: 'goblin_hunt_go',
-          label: "35 goblins? I'll clean out the whole Outpost!",
-          playerLine: "Now you're talking, Vex! 35 Goblin Raiders won't last long.",
-          npcReaction: "Dodge their dagger volleys, scoop up any Goblin Cutthroat gear they drop, and collect your warfront payout once all 35 are down!"
+          label: "50 Goblin Raiders? Pin my name to the warrant!",
+          playerLine: "Fifty raiders at Goblin Outpost—signing the Slayer Lodge warfront warrant!",
+          npcReaction: "Warrant stamped for {playerName}. Dodge their dagger volleys, watch for Cutthroat set drops, and collect once all 50 fall!"
         }
       ]
     }
@@ -2269,18 +2567,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Thirty-five Goblin Raiders down at the Outpost, Vex—ready for my warfront payout!"
+      text: "Fifty Goblin Outpost raiders laid flat—collecting my warfront payout at the Valenhold Quest Board!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Thirty-five goblins laid flat! That's how a real hunter levels up—take your Weapon Scroll, Starlight Stones, and gold, {playerName}!",
+      text: "Valenhold Quest Board stamped PAID: fifty goblins routed! Your 60% Weapon Scroll, 5 Starlight Stones, and gold bounty are paid in full, {playerName}.",
       replies: [
         {
           id: 'goblin_hunt_done',
-          label: "Bring on the next contract!",
-          playerLine: "Solid payout, Vex—I'm ready for bigger prey!",
-          npcReaction: "Check my Slayer Contracts whenever you want nonstop monster bounties and Slayer Points!"
+          label: "Ready for the next Frontier contract!",
+          playerLine: "Massive haul—time to push down into Sunken Catacombs next!",
+          npcReaction: "Fresh Slayer Contracts wait inside Vex's lodge whenever you want nonstop bounties."
         }
       ]
     }
@@ -2289,13 +2587,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Restless spirits and skeletal guards have overrun the Sunken Catacombs, {playerName}. Will you walk in radiance, put 40 undead to peace, and earn my Sanctuary blessing?",
+      text: "SANCTUARY ORDER CRUSADE WARRANT: Restless skeletons and bone archers overflow the Sunken Catacombs. Put 60 undead to rest and return to the Valenhold Quest Board for Starlight Stones, a Warding Charm, and a 60% Armor Scroll!",
       replies: [
         {
           id: 'crypt_hunt_go',
-          label: "I'll lay those 40 undead to rest, Sister Elara.",
-          playerLine: "You can count on me, Sister Elara—I'll clear 40 undead out of the Sunken Catacombs.",
-          npcReaction: "May the Sanctuary light steady your hand. Return to me when 40 fall for Starlight Stones, a Warding Charm, and an Armor Scroll!"
+          label: "I'll lay those 60 undead to rest.",
+          playerLine: "Signing the Sanctuary Crusade warrant—60 undead inside Sunken Catacombs won't stand long.",
+          npcReaction: "Warrant sealed in sanctuary wax for {playerName}. Keep potions and food stocked for the deep crypt halls!"
         }
       ]
     }
@@ -2304,18 +2602,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Forty undead laid to rest inside the Sunken Catacombs, Sister Elara!"
+      text: "Sixty undead banished inside the Sunken Catacombs—turning in the Sanctuary Crusade warrant!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Forty restless spirits given peace! Take these Starlight Stones, a Warding Charm, and an Armor Scroll, {playerName}—you are truly ready for your 1st Job Trial!",
+      text: "Valenhold Quest Board stamped PAID: sixty restless spirits given peace! Claim your Starlight Stones, Warding Charm, 60% Armor Scroll, and gold, {playerName}—your 2nd Job frontier campaign is rolling!",
       replies: [
         {
           id: 'crypt_hunt_done',
-          label: 'Thank you, Sister Elara—Valenhold is safer tonight.',
-          playerLine: "Glad to help keep the valley safe—and these upgrade scrolls will go straight into my gear!",
-          npcReaction: "Walk with grace, {playerName}. Whenever you are weary, my fountain will always restore you."
+          label: 'Valenhold sleeps safer tonight.',
+          playerLine: "Great payout—putting that Armor Scroll and those stones straight to work!",
+          npcReaction: "Sanctuary blessing recorded. Safe roads beyond the Frontier, {playerName}."
         }
       ]
     }
@@ -2358,7 +2656,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'sands_zahra_go',
           label: "Tell me how many to clear—I'm on it!",
           playerLine: "Leave the scorpions and djinns to me, Zahra! How many do we need to push back?",
-          npcReaction: "Clear 3 Dune Scorpions and 3 Sand Djinns across the Sunscorched Dunes, then hurry back here so we can reopen the compass road!"
+          npcReaction: "Clear 3 Dune Scorpions and 2 Sand Djinns across the Sunscorched Dunes, then hurry back here so we can reopen the compass road!"
         }
       ]
     }
@@ -2450,7 +2748,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'raiders_acc_go',
           label: "Six goblins? I'll clear the outpost right now.",
           playerLine: "Leave those raiders to me, Vex—I'll sweep the Goblin Outpost and report back.",
-          npcReaction: "Sharp blades, hero! Clear 6 foes inside Goblin Outpost and report back to me for a Briarstalker Hood and bounty gold."
+          npcReaction: "Sharp blades, hero! Clear 6 foes inside Goblin Outpost and report back to me for a Cutthroat Bandana and bounty gold."
         }
       ]
     }
@@ -2464,12 +2762,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Clean work, {playerName}! Take this Briarstalker Hood and gold bounty—you're ready for deeper crypts now.",
+      text: "Clean work, {playerName}! Take this Cutthroat Bandana and gold bounty—you're ready for deeper crypts now.",
       replies: [
         {
           id: 'raiders_done_ok',
-          label: 'Nice hood—thanks, Vex!',
-          playerLine: "This Briarstalker Hood fits great—thanks, Vex!",
+          label: 'Nice bandana—thanks, Vex!',
+          playerLine: "This Cutthroat Bandana fits great—thanks, Vex!",
           npcReaction: "Keep sharpening your gear; the Sunken Catacombs hit a lot harder than goblins!"
         }
       ]
@@ -3345,18 +3643,67 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
+  // === Era 1 Mainland Smithing Bridge: Forged for the Thicket ===
+  'accept:quest_era1_forged_for_briar': [
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Hold up a second, {playerName}—let me tap the edge of what you're carrying. Still wearing light starter kit? That'll clear Whispering Meadows fine, sure, but Briarwood wolves and spiders chew straight through thin gear. Want to forge your first true mainland upgrade right here?",
+      replies: [
+        {
+          id: 'briar_forge_acc_go',
+          label: "Let's do it—what do I need to gather and forge?",
+          playerLine: "Sounds like exactly what I need before crossing into Briarwood! Where do I start, Orin?",
+          npcReaction: "Head north-west up to Ironpeak Quarry and crack 6 fresh Copper Ore off the lower seams. Smelt Bronze Bars right at Torin's furnace or mine, then hammer yourself a Bronze Pioneer armor piece or one of my Lv.5 mainland weapons!"
+        },
+        {
+          id: 'briar_forge_acc_profit',
+          label: "What happens when I outgrow the gear I forge?",
+          playerLine: "Once I've hammered my own set to wear, is there still a reason to keep forging?",
+          npcReaction: "Every reason in the ledger! Wear your best set into quests and Party Quests, and whenever you smelt extra ore for Smithing levels, hammer spare blades or armor and sell them to Bram or on Aurelia's Grand Exchange for clean profit—now go haul 6 Copper Ore from Ironpeak!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_era1_forged_for_briar:report_orin_forged': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Take a look, Orin—hauled Ironpeak copper off the cliffs and forged fresh mainland gear right on the anvil!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "BWAHAHA! Hear that clean ring off the metal, {playerName}? No thin starter tin there—that piece will carry you straight past the Meadows and into Briarwood Thicket with your chin up!",
+      replies: [
+        {
+          id: 'briar_forge_done_wear',
+          label: "Feels solid—time to finish my set and test it!",
+          playerLine: "I can feel the weight difference already! Think I'll complete the full set before pushing deeper.",
+          npcReaction: "Smart {classTitle}! Take these 3 spare Bronze Bars, 2 Starlight Stones, and coin—finish out your set to wear, and hammer extras to sell whenever your purse runs thin."
+        },
+        {
+          id: 'briar_forge_done_sell',
+          label: "And extra pieces I smith sell for real gold?",
+          playerLine: "So while I'm training Mining and Smithing toward Iron at Lv.12, spare crafts fund my scrolls and potions?",
+          npcReaction: "Dead right! Wear your best set, sell your surplus across Bram's counter or Aurelia's Grand Exchange, and come back at Smithing Lv.8 for Heartland Forged Mail and Lv.12 for Tempered Iron weapons!"
+        }
+      ]
+    }
+  ],
+
   // === Starfall Ch. 1: Waking on the Shore ===
   'accept:quest_tut_01_awakening': [
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Easy there, {playerName}—you made it ashore on Starfall Landing! Let's get a proper cloak on your shoulders before you wander the island.",
+      text: "Easy there, {playerName}—don't rush off the shingle in wet sleeves! Come up into Starfall Village and let me find you a dry traveler's cloak before the sea wind cuts through you.",
       replies: [
         {
           id: 'tut1_acc_yes',
-          label: "Sounds good—let's get started!",
-          playerLine: "Thanks, Elder Lyra! I'm ready to get my bearings on Starfall Isle.",
-          npcReaction: "Splendid! Let's start with your gear—speak with me whenever you're ready for your Starfall Novice Cape."
+          label: "Gladly—my shoulders are still soaked.",
+          playerLine: "Appreciate it, Elder Lyra—a dry cloak sounds wonderful after that tide.",
+          npcReaction: "Good! Come stand by the square hearth whenever you're ready and I'll press a Starfall Novice Cape straight into your hands."
         }
       ]
     }
@@ -3365,18 +3712,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Hello Elder Lyra! I'm {playerName}—just walked up from the shore. Where do I begin?"
+      text: "Made it up from the beach, Elder Lyra—still shaking sand out of my boots."
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Wonderful to meet you, {playerName}! First rule of Lutik: never explore bare-backed. I just tucked a Starfall Novice Cape into your Bag—open your Bag (B) or Character menu, tap the cape to equip it, then show me how it fits!",
+      text: "Bless you, {playerName}—look how pale you still are from the surf. Here, I tucked a wool Starfall Novice Cape straight into your Bag. Slip it over your shoulders and let me see if it fits.",
       replies: [
         {
           id: 'tut1_meet_bag',
-          label: "Got it—I'll open my Bag and put the cape on!",
-          playerLine: "A real cape already! I'll open my Bag and slip it on right away.",
-          npcReaction: "It grants +2 Defense and +12 Max HP—you'll feel sturdier the moment you put it on!"
+          label: "I'll slip the cloak on right now.",
+          playerLine: "Thank you, Elder Lyra—let me open my Bag and throw this on.",
+          npcReaction: "Sturdy wool lined with salt-cured leather—it'll add +2 Defense and +12 Max HP the moment it rests on your shoulders!"
         }
       ]
     }
@@ -3385,41 +3732,41 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Starfall Novice Cape equipped! Feels much better than damp tunic sleeves."
+      text: "Fits like it was stitched for me, Elder Lyra—already feels warmer out here in the breeze."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Look at that posture—a true {classTitle} in the making! Take these Health Potions and a boost of field experience—that should push you straight to Level 2 with fresh Stat Points! Head north-east to Captain Garrick's Training Yard next.",
+      text: "Now look at you—color back in your cheeks and standing straight as a mast! Take these Crimson Potions and a little coin for the trail. Captain Garrick's been pacing up in the Training Yard north-east of here—go let him show you how to handle that starter stick before you wander toward the tidepools.",
       replies: [
         {
           id: 'tut1_done_garrick',
-          label: "I'll head up to Captain Garrick right now!",
-          playerLine: "Level 2 already?! Thanks, Elder Lyra—I'm heading up to the Training Yard to meet Captain Garrick!",
-          npcReaction: "Stay light on your feet, {playerName}! Garrick loves putting new recruits through their paces."
+          label: "I'll walk up to Captain Garrick's yard next.",
+          playerLine: "Thanks for getting me back on my feet, Elder Lyra—I'll head north-east to see Captain Garrick.",
+          npcReaction: "Don't let his bark fool you, {playerName}—he's proud as a father hen whenever one of his recruits sails for Valenhold."
         }
       ]
     }
   ],
 
-  // === Starfall Ch. 2: Blade, Spell & Step ===
+  // === Starfall Ch. 2: Stick, Step & Survival ===
   'accept:quest_tut_02_training_yard': [
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Stand tall, {playerName}! Before you ever cross the sea to Valenhold, I want four crisp strikes on my straw dummies, a clean Step dodge, aimed ability hits, your Ability & Stat Points invested, and four Tidepool critters cleared off the south beach!",
+      text: "Alright, {playerName}—let's see what you've got with that starter stick before anything on this island bites back. Four solid swings on my straw dummies, one clean Step dodge, aimed ability hits, put your fresh Level 2 points to work, and clear 6 Tidepool critters off the south beach.",
       replies: [
         {
           id: 'tut2_acc_go',
-          label: "Let's do it—bring on the drills!",
-          playerLine: "You've got yourself a recruit, Captain! Point me at those training dummies.",
-          npcReaction: "HA! That's the grit! Start with 4 basic weapon swings on the Straw Practice Dummies right behind me!"
+          label: "Point me at the straw dummies—let's train!",
+          playerLine: "Sounds fair, Captain—better to learn footwork here than against mainland wolves.",
+          npcReaction: "HA! Now that's a recruit who listens! Step up to the Straw Practice Dummies right behind me and give 'em four honest strikes!"
         },
         {
           id: 'tut2_acc_controls',
-          label: "Walk me through the buttons as we go?",
-          playerLine: "I'm game, Captain—just keep the orders one step at a time!",
-          npcReaction: "One drill at a time, recruit! Watch your pinned quest box: basic attacks first, then Step dodge, then aimed abilities, then Ability & Stat Points, then live targets!"
+          label: "One drill at a time, Captain—where do I start?",
+          playerLine: "I'm game, Captain—just keep the orders coming one at a time while I get my footing.",
+          npcReaction: "One step at a time, recruit! Four basic strikes on my straw dummies first—I'll call out Step, abilities, points, and the south beach as you clear each one."
         }
       ]
     }
@@ -3428,18 +3775,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Drills complete, Captain! Dummies battered, Step sharp, points spent, and Tidepool Cove is cleared!"
+      text: "Six Tidepool critters down, Captain—though I can sure tell why folks don't fight with driftwood forever!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Now THAT is combat readiness, {playerName}! You've earned these Starfall Training Gloves—slip them on from your Bag whenever you like. Next, take the east road into Starfall Grove and meet Pip the Camp Cook by the fishing pond!",
+      text: "HA! Good—that ache in your knuckles is the best teacher on Starfall Isle! Slip on these Starfall Training Gloves I kept aside for you, then take the east path into Starfall Grove. Pip will put hot perch in your belly, and Bramwell up on Copper Bluff will trade that stick for real forged bronze!",
       replies: [
         {
           id: 'tut2_done_grove',
-          label: "Thanks, Captain! East to Starfall Grove next!",
-          playerLine: "Awesome gloves—thanks, Captain Garrick! I'll head east to Starfall Grove and find Pip.",
-          npcReaction: "Don't turn down Pip's Grilled Perch—good food wins more fights than stubborn pride!"
+          label: "Real forged bronze sounds great—east to Starfall Grove!",
+          playerLine: "Thanks for the gloves and the drills, Captain! Heading east to meet Pip and Bramwell.",
+          npcReaction: "Eat Pip's hot perch before you pick a bigger fight, {playerName}—good steel and a full belly win half the battle!"
         }
       ]
     }
@@ -3450,19 +3797,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Welcome to Starfall Grove, {playerName}! Every seasoned traveler knows you can't live on shop potions alone—want to borrow my Starfall Practice Net and Hatchet onto your Tool Belt and cook your first hot meal?",
+      text: "Welcome down to Starfall Grove, {playerName}! Garrick works recruits half to starving, so I keep spare nets and hatchets right by the fire. Let's clip 'em onto your Tool Belt, haul in 4 fresh fish, chop 4 oak logs, and sear a proper meal at the brick kitchen!",
       replies: [
         {
           id: 'tut3_acc_borrow',
-          label: "Clip them to my Tool Belt—let's fish and cook!",
-          playerLine: "Yes please, Pip! Clip that Net and Hatchet to my Tool Belt and teach me how it works.",
-          npcReaction: "Done—both tools are snapped onto your Tool Belt so your weapon stays right in hand! Step onto the wooden pier and net 3 fresh fish first!"
+          label: "Clip them to my belt—let's catch dinner!",
+          playerLine: "Sounds great, Pip! Hand over that net and hatchet and I'll bring back perch and oak.",
+          npcReaction: "Snapped right onto your belt so your weapon never leaves your hand! Walk out onto the pond pier and net 4 fish first—and chop 4 oak logs after, because you'll want extra oak timber for Bramwell's forge too!"
         },
         {
           id: 'tut3_acc_pouch',
-          label: "Where do fish and logs go when I gather them?",
-          playerLine: "I'll gladly learn—just tell me, won't fish and logs clog up my Bag?",
-          npcReaction: "Never! Fresh fish and timber glide straight into your dedicated Resource Pouches automatically. Now go haul in 3 fish off the pier!"
+          label: "Why four oak logs if we're only cooking two perch?",
+          playerLine: "Gladly! Wait—why chop four whole oak logs just to grill two fish?",
+          npcReaction: "Two logs stoke the brick hearth, and the spare Oak Logs slide straight into your Resource Pouch ready for Bramwell up on Copper Bluff—you'll need oak for a proper sword hilt, bow stave, or staff shaft! Now net 4 fish off the pier!"
         }
       ]
     }
@@ -3471,35 +3818,41 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Fresh perch netted, oak chopped, and two plates of sizzling Grilled Perch cooked right at the brick hearth!"
+      text: "Four fish netted, four oak logs split, and two crisp Grilled Perch right off the brick hearth—smell that!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "WHOA—golden crisp edges and not a single burned scale! Take two extra Grilled Perch for your pack, {playerName}. Next, hike north up the stone path to Copper Bluff and meet Apprentice Bramwell at the forge!",
+      text: "WHOA—golden skin and not a single scorched fin! Tuck two extra Grilled Perch into your pack, {playerName}. Now carry those leftover Oak Logs north up the stone path to Copper Bluff—Apprentice Bramwell's anvil is waiting to put a real Bronze weapon in your hands!",
       replies: [
         {
           id: 'tut3_done_bluff',
-          label: "Smells amazing—heading up to Copper Bluff!",
-          playerLine: "Cooking at that brick kitchen felt awesome, Pip! I'll head up to Copper Bluff to see Bramwell.",
-          npcReaction: "Eat one of those Grilled Perch whenever your HP dips in combat—they're lifesavers!"
+          label: "Oak's in my pouch—heading north to Copper Bluff!",
+          playerLine: "Thanks, Pip! Going to see Bramwell and finally trade this stick for forged bronze.",
+          npcReaction: "Don't forget to munch a Grilled Perch if anything hits hard up in the ruins!"
         }
       ]
     }
   ],
 
-  // === Starfall Ch. 4: Copper & Anvil ===
+  // === Starfall Ch. 4: Bronze & First Weapon ===
   'accept:quest_tut_04_copper_and_anvil': [
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Ho there, {playerName}! Pip sent you up to Copper Bluff? Grab my loaned Starfall Practice Pickaxe onto your Tool Belt—let's crack 3 Copper Ore, smelt a Bronze Bar, forge a Runed Whetstone, and show you the Skills Unlock Guide!",
+      text: "Pip sent you up with fresh oak timber, {playerName}? Perfect timing—nobody leaves my bluff still swinging a starter stick! Take my loaned Starfall Pickaxe onto your Tool Belt, crack 6 Copper Ore off this terrace, smelt 2 Bronze Bars, and hammer yourself a real Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff!",
       replies: [
         {
           id: 'tut4_acc_mine',
-          label: "Hand over the pickaxe—let's smelt some metal!",
-          playerLine: "Ready to swing a pickaxe, Bramwell! Let's turn Copper Ore into real gear.",
-          npcReaction: "Slotted straight onto your Tool Belt! Walk over to those gleaming copper seams and mine 3 Copper Ore first!"
+          label: "Hand over the pickaxe—I'm ready to forge my weapon!",
+          playerLine: "Finally leaving this starter stick behind! Clip that pickaxe to my belt, Bramwell—let's mine!",
+          npcReaction: "Slotted straight onto your belt! Strike those copper seams up on the terrace until you've pulled 6 Copper Ore, then bring 'em right back to my Quarry Forge."
+        },
+        {
+          id: 'tut4_acc_which',
+          label: "Which Bronze weapon should a {classTitle} forge?",
+          playerLine: "Which of those three Bronze weapons fits a {classTitle} best?",
+          npcReaction: "Knights swing the Bronze Shortsword, Bowmen draw the Cured Oak Shortbow, and Wizards channel through the Runed Bronze Staff—all three hit WAY harder than beach driftwood! Mine 6 Copper Ore first and let's light the smelter!"
         }
       ]
     }
@@ -3508,18 +3861,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Copper mined, Bronze Bar smelted, Runed Whetstone forged, and I checked the Skills Unlock Guide!"
+      text: "Take a look, Bramwell—mined the copper, poured the Bronze Bars, forged my Bronze weapon, and slipped it straight into my grip!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Clean hammer work, {playerName}! Keep this Starfall Bronze Ring I hammered this morning—equip it from your Bag for extra Defense, HP, and Crit! Follow the east road into Starfall Ruin Glade to meet Mystic Talia next!",
+      text: "HOLD STILL—look at the grain and sheen on that piece! Master Orin back in Valenhold is going to laugh out loud when he sees you didn't show up empty-handed. Take this Starfall Bronze Ring I hammered this morning, and hey—your Smithing's Lv. 2 now, so feel free to hammer a Bronze Pioneer piece if you want extra armor before heading east to Mystic Talia!",
       replies: [
         {
           id: 'tut4_done_ruins',
-          label: "Thanks, Bramwell! Off to Starfall Ruin Glade!",
-          playerLine: "A hand-forged Bronze Ring?! Thanks, Bramwell—I'll head east to meet Mystic Talia!",
-          npcReaction: "Keep that Runed Whetstone handy for King Pinch over at the Harbor—it'll make your strikes sing!"
+          label: "Feels incredible—can't wait to test this in the ruins!",
+          playerLine: "Night and day next to that wooden stick! Thanks for the Bronze Ring, Bramwell—heading east to Mystic Talia!",
+          npcReaction: "Go give those northern beetles a taste of real forged bronze, {playerName}—and tell Orin I haven't cracked his spare anvil!"
         }
       ]
     }
@@ -3530,13 +3883,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Welcome to Starfall Ruin Glade, {playerName}. Let's teach your hands the arcane crafts: forage 2 Sunleaf Herbs, brew an Elixir at my cauldron, chip 2 Rune Essence, attune Waystone Runes, and clear 4 Beetles or Moss Wisps north of here.",
+      text: "Fresh forged bronze at your side—now you look ready for Ruin Glade, {playerName}. Let's pair that weapon with steeped herbs and steady runes: gather 3 Sunleaf Herbs, brew an Elixir at my cauldron, chip 3 Rune Essence, attune Waystone Runes, then test your full kit on 6 Beetles or Moss Wisps in the northern arches.",
       replies: [
         {
           id: 'tut5_acc_learn',
-          label: "Teach me Herblore and Runecrafting!",
-          playerLine: "I'm ready, Mystic Talia—show me how elixirs and runes come together!",
-          npcReaction: "Begin by gathering 2 Sunleaf Herbs blooming right around my glade—no tool is needed, just walk up and harvest!"
+          label: "Teach me Herblore and Runecrafting, Talia!",
+          playerLine: "I'm ready, Talia—show me how elixirs and runes power up a fight.",
+          npcReaction: "Begin with 3 golden Sunleaf Herbs blooming right around my glade—no tool needed, just steady hands. Steep them at my cauldron once your pouch has them!"
+        },
+        {
+          id: 'tut5_acc_test',
+          label: "I'm itching to test my new Bronze weapon on those ruins too.",
+          playerLine: "Elixirs, runes, AND a real fight against those Beetles and Moss Wisps? Sign me up!",
+          npcReaction: "You'll feel the difference immediately—sip an Elixir of Might right before stepping under the northern arches and watch your bronze cut straight through those shells! Start by picking 3 Sunleaf Herbs nearby."
         }
       ]
     }
@@ -3545,18 +3904,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Elixir brewed, Waystone Runes attuned, and the Beetles and Moss Wisps in the northern ruins are handled!"
+      text: "Elixir brewed, Waystone Runes humming in my pouch, and my new Bronze weapon tore straight through 6 ruin foes!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Radiant work, {playerName}! Every pillar of Lutik's skills now answers to your hands. Take these Mana Potions and follow the east road to Starfall Harbor—Harbormaster Voss awaits beside the Valenhold Sailboat!",
+      text: "Hear how quiet the arches fell? Gathering, cooking, smithing, herblore, runecrafting, and real bronze in your grip—you've lived the whole rhythm of Lutik on one island, {playerName}. Take these Mana Potions and follow the east road to Starfall Harbor; Harbormaster Voss has one final test before Valenhold.",
       replies: [
         {
           id: 'tut5_done_harbor',
-          label: "Thank you, Talia! Onward to Starfall Harbor!",
-          playerLine: "Thank you for everything, Mystic Talia! Starfall Harbor is my last stop before Valenhold!",
-          npcReaction: "May the Waystones always guide you home, {playerName}."
+          label: "Thank you, Talia—onward to Starfall Harbor!",
+          playerLine: "Thank you for everything, Talia! Next stop: Starfall Harbor and the Valenhold sailboat!",
+          npcReaction: "May the Waystones always carry you safely home, {playerName}."
         }
       ]
     }
@@ -3567,13 +3926,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Ahoy, {playerName}! Ready for your final graduation trial before sailing to Valenhold Haven? Open your World Map (M) to lay eyes on the mainland, then march north into Pinch Cove and topple King Pinch!",
+      text: "Ahoy, {playerName}! That bronze weapon you forged on Copper Bluff is catching half the harbor sun—good, because you'll need it! Open your World Map (M) so you know the strait to Valenhold Haven, then march north into Pinch Cove and settle my score with King Pinch!",
       replies: [
         {
           id: 'tut6_acc_boss',
-          label: "Chart the map and beat King Pinch—count me in!",
+          label: "Chart the strait and crack King Pinch's shell—I'm in!",
           playerLine: "I've trained across the whole island for this, Harbormaster! Let's chart Valenhold and take on King Pinch!",
-          npcReaction: "THAT'S the spirit! Open your World Map first, then head north to Pinch Cove—watch for King Pinch's red Tidal Claw Slam ring and Step out in time!"
+          npcReaction: "THAT'S the fire! Lay eyes on the World Map first, then hike north to Pinch Cove—Step clean out of King Pinch's red Tidal Claw Slam ring, eat Pip's Grilled Perch if he clips you, and bring back my peace of mind!"
+        },
+        {
+          id: 'tut6_acc_prep',
+          label: "Any last advice before fighting a Lv. 4 crowned crab?",
+          playerLine: "King Pinch looks a whole size bigger than those Tidepool crabs—anything I should watch for?",
+          npcReaction: "Aye—he hits like a falling mast if you stand still in his red warning ring! Sip Talia's Elixir of Might, Step sideways when he winds up, and let your forged bronze do the talking. Check your World Map first!"
         }
       ]
     }
@@ -3582,35 +3947,35 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "King Pinch is down and the sea chart is memorized! Ready to sail for Valenhold Haven!"
+      text: "King Pinch is flat on his back in the sand—and here's your brass sextant back, Harbormaster!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "BY THE TIDES, YOU TOPPLED KING PINCH! Your Passage Charter is stamped, {playerName}! Take this pouch of gold, Starlight Stones, and Health Potions—my dockhands will collect your loaned practice tools as you board. Walk down the east pier onto the Valenhold Sailboat whenever you're ready!",
+      text: "BY THE TIDES, MY SEXTANT—AND NOT EVEN A DENT IN THE GLASS! Your Passage Charter is stamped, {playerName}! Keep your forged Bronze weapon, ring, gloves, cloak, food, and gold—my crew will only rack Pip and Bramwell's loaned island tools for the next castaway. Walk down the east pier onto the Valenhold Sailboat whenever you're ready!",
       replies: [
         {
           id: 'tut6_done_sail',
           label: "Set sail for Valenhold Haven!",
-          playerLine: "Thanks for everything, Harbormaster Voss—I'm heading down the pier to Valenhold!",
-          npcReaction: "Fair winds and high loot, {playerName}! Valenhold Haven is all yours once you step ashore!"
+          playerLine: "Thanks for everything, Harbormaster Voss—I'll tell Bram in Valenhold you sent me!",
+          npcReaction: "Fair winds and high loot, {playerName}! Valenhold's cobblestones are waiting just past the waves!"
         }
       ]
     }
   ],
 
-  // === Optional Valenhold Side Quest: Welcome to Valenhold ===
+  // === Optional Valenhold Side Quest: Valenhold Landmarks Tour ===
   'accept:quest_valenhold_grand_tour': [
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Welcome to Valenhold Haven, {playerName}! Yes, Elder Lyra on Starfall Isle really is my grandmother! Since you have full run of town now, want an optional sightseeing quest to meet Willow, Cedric, Orin, and Aldous for extra gold and Starlight Stones?",
+      text: "Glad to see you walking Valenhold's stones, {playerName}! Yes, Elder Lyra on Starfall Isle really is my grandmother—small world, right? Want an optional sightseeing loop around the Pet Sanctuary, Royal Bank, Orin's Forge, and Grand Library for extra gold and Starlight Stones?",
       replies: [
         {
           id: 'vh_tour_acc_yes',
-          label: "Sure—I'd love to meet everyone and earn the reward!",
-          playerLine: "Haha, small world! Sure, Lyra—point me to the first stop on the Valenhold tour.",
-          npcReaction: "Start at the south-west corner of town and step inside the Pet Sanctuary to say hello to Keeper Willow!"
+          label: "Sure—I'd love to see the rest of town!",
+          playerLine: "Haha, small world! Point me to the first stop, Lyra—I haven't checked out the Pet Sanctuary or Library yet.",
+          npcReaction: "Start down at the south-west corner of town and step inside the Pet Sanctuary to say hello to Keeper Willow!"
         }
       ]
     }
@@ -3619,17 +3984,17 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Hi Keeper Willow! Lyra sent me by on the Valenhold Welcome Tour!"
+      text: "Hi Keeper Willow! Lyra sent me by on the Valenhold Landmarks Tour!"
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Welcome to the Pet Sanctuary, {playerName}! Whenever you earn companion pets or swift mounts on your adventures, summon and care for them right here. Next stop: Vaultkeeper Cedric inside the Royal Bank to the north!",
+      text: "Welcome to the Pet Sanctuary, {playerName}! Whenever you earn companion pets or swift mounts on your adventures, summon and care for them right here. Next stop on Lyra's card: Vaultkeeper Cedric inside the Royal Bank to the north!",
       replies: [
         {
           id: 'vh_tour_willow_ok',
           label: "Awesome—heading over to the Royal Bank next!",
-          playerLine: "I can't wait to earn my first pet and mount! Off to meet Vaultkeeper Cedric.",
+          playerLine: "I can't wait to earn my first pet and mount! Off to check in with Vaultkeeper Cedric.",
           npcReaction: "See you soon, {playerName}!"
         }
       ]
@@ -3639,17 +4004,17 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Good day, Vaultkeeper Cedric! Stopping by on Lyra's Welcome Tour."
+      text: "Good to see you again, Vaultkeeper Cedric! Checking off Lyra's Landmarks Tour card."
     },
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Your 60-slot Royal Vault is ready at a moment's notice, {playerName}! Use 'Deposit Resources' whenever your pouches fill up. Next on Lyra's list is Orin the Forgemaster up in the northern Forge!",
+      text: "Aha, back so soon, {playerName}! Good habit—the smartest adventurers visit my 60-slot vault before every big run and tap 'Deposit Resources' the moment they return. Stamp's on your card—head north-east to Orin's Smithy next!",
       replies: [
         {
           id: 'vh_tour_cedric_ok',
-          label: "Good to know—off to Orin's Forge!",
-          playerLine: "Sixty slots will save my bag on long runs! Heading over to Orin's Forge next.",
+          label: "Thanks, Cedric—over to Orin's Smithy next!",
+          playerLine: "Appreciate the stamp, Cedric! Heading over to Orin's Smithy now.",
           npcReaction: "May your ledgers always stay golden, {playerName}!"
         }
       ]
@@ -3659,17 +4024,17 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Hey Orin! Bramwell sent his regards from Starfall Isle—and Lyra sent me by to see your forge!"
+      text: "Hey Orin! Stopping back in for Lyra's Landmarks Tour—Bramwell sends his regards from Copper Bluff too!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "BWAHAHA! So young Bramwell's still keeping that Copper Bluff anvil singing! Whenever you find Starlight Stones, bring your favorite gear right here to temper it up to +10! Last stop: Archivist Aldous in the Grand Library south of the square!",
+      text: "BWAHAHA! So young Bramwell's still keeping that Copper Bluff anvil singing! Bring every Starlight Stone you find straight back here to temper your favorite gear up to +10. Last stop on Lyra's list: Archivist Aldous in the Grand Library south of the square!",
       replies: [
         {
           id: 'vh_tour_orin_ok',
           label: "I'll be back with Starlight Stones—off to the Library!",
-          playerLine: "Can't wait to temper my gear here, Orin! Heading south to the Grand Library now.",
+          playerLine: "Will do, Orin! Heading south to meet Archivist Aldous at the Grand Library now.",
           npcReaction: "Keep your edge sharp, {playerName}!"
         }
       ]
@@ -3679,12 +4044,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Hello Archivist Aldous! Finishing up Lyra's Valenhold Welcome Tour here at the Grand Library."
+      text: "Hello Archivist Aldous! Finishing up Lyra's Valenhold Landmarks Tour here at the Grand Library."
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Splendid to welcome a thoughtful {classTitle}, {playerName}! Our Bestiary Codex tracks every monster you slay—from 0 kills up to 100 kills where every power level, weakness, and drop rate is unlocked. Head back to Lyra in the plaza for your welcome pouch!",
+      text: "Splendid to welcome a thoughtful {classTitle}, {playerName}! Our Bestiary Codex tracks every monster you slay—from 0 kills up to 100 kills where every power level, weakness, and drop rate is revealed. Head back to Lyra in the plaza for your welcome pouch!",
       replies: [
         {
           id: 'vh_tour_aldous_ok',
@@ -3717,6 +4082,192 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
   ]
 };
 
+/**
+ * Context-aware opening lines used when the hero ALREADY chatted or finished a first-meeting intro
+ * with this NPC during the SAME conversation session—so the NPC picks up smoothly without repeating
+ * a cold greeting or re-introducing themselves.
+ */
+const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
+  // Valenhold Ch. 1–3 & Forge Bridge
+  'accept:quest_msq_01_valenhold_call':
+    "Since we've got the hellos out of the way, {playerName}, let me introduce you around the square before you step past the East Gate—Cedric at the Royal Bank, Aurelia at the Grand Exchange, and Orin at his Smithy—then we'll send you into Whispering Meadows.",
+  'stage:quest_msq_01_valenhold_call:meet_bram':
+    "Now that we're properly acquainted, {playerName}, let's make sure you know who keeps this town turning before you march out the East Gate.",
+  'stage:quest_msq_01_valenhold_call:meet_cedric_bank':
+    "Speaking of my vault—Bram actually sent me over so I know where to stash loot before heading into Whispering Meadows.",
+  'stage:quest_msq_01_valenhold_call:meet_aurelia_exchange':
+    "That's actually why Bram and Cedric sent me over—wanted to see how the Grand Exchange works before heading past the East Gate.",
+  'stage:quest_msq_01_valenhold_call:meet_orin_smithy':
+    "Bram, Cedric, and Aurelia all told me to stop by your Smithy next before heading out to Whispering Meadows!",
+  'stage:quest_msq_01_valenhold_call:deliver_gel_elara':
+    "Actually, Sister Elara—speaking of the roads outside the gate, I cleared 15 Emerald Slimes in Whispering Meadows and brought you 6 fresh Meadow Slime Cores.",
+  'accept:quest_msq_02_tools_of_trade':
+    "Which brings me to the real reason I'm glad you're standing here, {playerName}—I tested those six Meadow Slime Cores in pure sanctuary water, and the violet glow drifted straight to the bottom like cold ash. Something beneath Heartland is stirring.",
+  'stage:quest_msq_02_tools_of_trade:meet_barnaby':
+    "Speaking of the lake, Barnaby—Sister Elara sent me over from Valenhold with her field survey. The slime cores outside the East Gate are glowing cold-violet, and she thinks the water's souring.",
+  'stage:quest_msq_02_tools_of_trade:visit_finn_boathouse':
+    "Barnaby actually sent me inside to look at that jar of cold silt—and to borrow his spare Driftwood Rod so we can test the shallow shoals.",
+  'stage:quest_msq_02_tools_of_trade:meet_rowan':
+    "Actually, Rowan—Old Barnaby sent me up from Mirrorlake. Freezing ash-silt washed right down your northern stream and coated his deep nets.",
+  'stage:quest_msq_02_tools_of_trade:meet_torin':
+    "Speaking of the rock, Torin—I've been tracking a cold violet trail for Sister Elara from the Meadows through Mirrorlake and Whisperwood, and Rowan said your shafts run right under the headwaters.",
+  'accept:quest_msq_03_forge_and_fang':
+    "Now—about that Crypt-resonance we pulled out of Torin's ore. It's already driving the Timber Wolves and Briar Spiders in Briarwood Thicket wild, so let's temper a piece of your gear +1 at my anvil before you cross the brook.",
+  'accept:quest_era1_forged_for_briar':
+    "While you've got your hands warm by the hearth, {playerName}, let me take a closer look at your kit—if you're gearing up for Briarwood wolves and spiders, let's get you mining Ironpeak copper and forging real mainland steel right here.",
+
+  // Heartland Skilling & Exploration Quests
+  'accept:quest_line_and_lure':
+    "Now, if you're itching to wet a line of your own, {playerName}, I'd rig you a pole right now—only Emerald Slimes crept onto my drying rack last night and gulped down half my brass spoons, and my linen line went brittle in the cold.",
+  'accept:quest_woodsmans_edge':
+    "Now if you want to swing a true Timber Guild hatchet instead of splitting bargain iron on Whisperwood oak, {playerName}, let's build yours properly from head to grip.",
+  'accept:quest_pick_and_spark':
+    "Since you're ready to put a pick to Ironpeak rock, {playerName}, a stubborn shelf sheared two of my spare picks clean off the haft this week—help me outfit a fresh bronze head and hide-bound grip, and the pickaxe is yours.",
+  'accept:quest_herbalist_mortar':
+    "Oh—and while you're here, {playerName}, our apothecary cauldron by the Sanctuary is simmering again! Wild Sunleaf grows right outside the walls if you'd like to learn how to brew battle elixirs.",
+  'accept:quest_starlight_cove':
+    "Since you carry both rod and axe now, {playerName}, there is a quiet Valenhold secret I can finally share—the sealed crossing on Mirrorlake's southern pier opens onto Starlight Cove.",
+  'accept:quest_valenhold_grand_tour':
+    "And hey—since you're getting your bearings inside the walls anyway, {playerName}, want a quick optional landmarks loop around the Pet Sanctuary, Royal Bank, Orin's Forge, and Grand Library for extra gold and Starlight Stones?",
+  'accept:quest_era1_hearth_and_hunt':
+    "Speaking of those Wild Boars rooting up the north meadow, {playerName}—pair a fresh boar haunch with Sunleaf Herbs over a brick hearth and you've got a Hearty Boar Roast that outshines plain fish every time. Want to try hunting and cooking one?",
+  'accept:quest_era1_slime_crack_delve':
+    "While I have you here, {playerName}, rangers patrolling Whispering Meadows found a glowing fissure along the southwest cliffs called Slime Crack—the Crystal Slimes inside drop pure gel that turns Sunleaf into Prospector's Fortune Tonics.",
+  'accept:quest_lair_mill_cellar':
+    "Speaking of my mill trouble, {playerName}—those Cellar Gnawers are tearing right through my flour sacks downstairs. Think you could duck down the hatch behind me and clear 6 of 'em?",
+  'accept:quest_lair_prospector_shaft':
+    "Speaking of that north drift behind me, {playerName}—drive off 5 Cavern Swoopers and shatter that Quarry Moss Golem inside my Collapsed Mine Pocket, and I'll split my lucky stash with you!",
+  'accept:quest_lair_goblin_hut':
+    "Since you've got steady hands, {playerName}, that band of Goblin Looters hammered together a smoky Raider Hut up on the east ridge—ready to break up their hideout and rout 6 of 'em?",
+  'accept:quest_lair_spider_hollow':
+    "Now about those webs blowing off the north bluff, {playerName}—thin out 5 Briar Spiders inside Spider Hollow and bring down the Broodspinner before her brood blocks the King's Road.",
+  'accept:quest_lair_blight_burrow':
+    "As for the blight creeping off the east ridge, {playerName}—descend into the Blighted Root Cavern beneath the elderwoods and purge 4 Blight Spore Wardens before the roots choke.",
+
+  // Starfall Archipelago Ch. 1–6
+  'accept:quest_tut_01_awakening':
+    "First things first, {playerName}—let's get you out of those damp sleeves and into a dry Starfall Novice Cape before the sea breeze settles in your bones.",
+  'stage:quest_tut_01_awakening:meet_lyra':
+    "I'm still shivering a bit from that surf—did you mention a dry cloak, Elder Lyra?",
+  'accept:quest_tut_02_training_yard':
+    "Alright, enough talk—let's put that starter stick to work! Four crisp strikes on my straw dummies, a clean Step dodge, aimed ability hits, your Level 2 points invested, and 6 Tidepool critters cleared off the south beach.",
+  'accept:quest_tut_03_grove_survival':
+    "Let's put words into fire then, {playerName}! Clip my spare Starfall Net and Hatchet onto your Tool Belt, haul in 4 fresh fish, split 4 oak logs, and sear yourself a hot plate at the brick kitchen!",
+  'accept:quest_tut_04_copper_and_anvil':
+    "Good—grab my loaned Starfall Pickaxe onto your Tool Belt, crack 6 Copper Ore off this terrace, pour 2 Bronze Bars, and let's hammer your first real Bronze weapon right here on my anvil!",
+  'accept:quest_tut_05_herbs_and_runes':
+    "Let's try both with your own hands then, {playerName}: gather 3 Sunleaf Herbs, brew an Elixir at my cauldron, chip 3 Rune Essence, attune Waystone Runes, and test your new Bronze weapon on 6 foes up in the northern arches.",
+  'accept:quest_tut_06_harbor_trial':
+    "Let's get that Passage Charter stamped then, {playerName}! Open your World Map (M) to sight the strait to Valenhold Haven, then march north into Pinch Cove and settle my score with King Pinch!"
+};
+
+/**
+ * Topic-specific continuations keyed by `<questScriptKey>` -> `<introReplyTopic>`.
+ * When the player picks a specific reply during an NPC's introduction or chat and then accepts
+ * or advances a quest in the same session, the NPC explicitly picks up on what the player JUST said!
+ */
+const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
+  'accept:quest_msq_01_valenhold_call': {
+    town: "Since you wanted to know how Valenhold runs, {playerName}, let's walk the square properly—meet Cedric inside the Royal Bank, Aurelia at the Grand Exchange, and Orin in his Smithy, then head out to Whispering Meadows.",
+    work: "You asked for real work right off the planks, {playerName}—and I've got it! Meet Cedric, Aurelia, and Orin around the square so your bank, market, and forge are set, then help clear the Emerald Slimes outside the East Gate.",
+    explore: "Before you wander out toward the meadows and wilds you asked about, {playerName}, take five minutes to meet Cedric at the Royal Bank, Aurelia at the Grand Exchange, and Orin at his Smithy—then march straight through the East Gate!"
+  },
+  'stage:quest_msq_01_valenhold_call:meet_bram': {
+    town: "Since you're curious how Valenhold holds together, {playerName}, let's start with the three doors every adventurer leans on before stepping outside the East Gate.",
+    work: "You asked for honest work right away, {playerName}—let's get you introduced to Cedric, Aurelia, and Orin around the square first, then Orin will point you straight at the slimes outside the East Gate!",
+    explore: "Eager to see what lies past the walls, huh? Meet Cedric, Aurelia, and Orin right here in town first so you've got a vault, a market counter, and a forge ready—then Whispering Meadows is all yours!"
+  },
+  'stage:quest_msq_01_valenhold_call:meet_cedric_bank': {
+    store: "Good to hear my raw ores and fish fit right in—Bram actually sent me up to open my vault before I head into Whispering Meadows.",
+    safe: "Glad nothing gets lost if a boar knocks me flat! Bram sent me up to get my Royal Vault set up before I head out the East Gate."
+  },
+  'stage:quest_msq_01_valenhold_call:meet_aurelia_exchange': {
+    trade: "Sounds like the Grand Exchange will keep my smithing runs profitable—Bram and Cedric sent me by so I know the counter before heading to Whispering Meadows.",
+    rich: "I'll definitely keep an eye out for Starlight Stones and spare crafted gear! Bram and Cedric sent me over to learn the ropes here before I visit Orin."
+  },
+  'stage:quest_msq_01_valenhold_call:meet_orin_smithy': {
+    smith: "Hearing how craftwork turns into real gear and profit makes me glad Bram, Cedric, and Aurelia sent me up here before the East Gate!",
+    upgrade: "Can't wait to start tempering with Starlight Stones once I earn them—Bram and Aurelia sent me by your Smithy as my last stop before Whispering Meadows!"
+  },
+  'accept:quest_era1_forged_for_briar': {
+    smith: "Since you were just asking about smelting and forging here, {playerName}, let's put a hammer in your fist right now—haul 6 Copper Ore from Ironpeak Quarry and forge yourself a Bronze Pioneer piece or Lv.5 mainland weapon!",
+    upgrade: "Before we even spend Starlight Stones tempering your steel, {playerName}, let's make sure the base metal is worthy of Briarwood—mine 6 Copper Ore in Ironpeak and forge a proper mainland upgrade on my anvil!"
+  },
+  'accept:quest_line_and_lure': {
+    fish: "Since you're already eager to learn Mirrorlake's waters, {playerName}, I'd rig you a pole right now—only Emerald Slimes crept onto my drying rack last night and gulped down half my brass spoons!",
+    cook: "If you want to keep that brick hearth fed with fresh perch and trout like we were just talking about, {playerName}, we'll need to rig you a proper Ash Fishing Pole first—only Emerald Slimes swallowed my spare brass spoons last night!"
+  },
+  'accept:quest_woodsmans_edge': {
+    wood: "If you want to haul the Oak and Birch for those bows, staves, and handles we were just talking about, {playerName}, let's forge you a real Timber Guild hatchet from head to grip.",
+    grove: "Since you're already eying that wild timberline toward Briarwood, {playerName}, let's make sure you're carrying a proper Timber Guild hatchet—and we'll put Briar Spider Silk straight into the handle wrap!"
+  },
+  'accept:quest_pick_and_spark': {
+    smelt: "If you want to keep my Blast Smelter fed with clean ore like we were just talking about, {playerName}, help me outfit a fresh heavy bronze pick head and hide-bound grip—and the pickaxe is yours!",
+    veins: "Since you're ready to work those lower Copper seams we were just talking about, {playerName}, let's get a real Bronze Pickaxe onto your Tool Belt—Orin casts the heavy heads down in Valenhold."
+  },
+  'accept:quest_tut_01_awakening': {
+    stranded: "First step to shaking off that shipwreck, {playerName}, is trading wet sleeves for a warm Starfall Novice Cape—come stand by the square hearth.",
+    valenhold: "Before you ever step onto Valenhold's cobblestones, {playerName}, let's get a dry Starfall Novice Cape over your shoulders and start your island trail."
+  },
+  'accept:quest_tut_02_training_yard': {
+    fight: "Let's put that footwork we just talked about straight onto the dirt, {playerName}! Four swings on my straw dummies, a clean Step dodge, aimed ability hits, points spent, and 6 Tidepool critters off the south beach.",
+    stronger: "Good—let's put that fresh Level 2 spark straight into action, {playerName}! Run my dummy drills, Step dodge, aimed abilities, spend those points, and clear 6 Tidepool critters off the south beach."
+  },
+  'accept:quest_tut_03_grove_survival': {
+    food: "Since that sizzling perch already has your mouth watering, {playerName}, clip my Starfall Net and Hatchet onto your belt, haul in 4 fish, split 4 oak logs, and sear a couple crisp fillets yourself!",
+    tools: "Let's see that Tool Belt in action right now, {playerName}! Clip my loaned Net and Hatchet onto your belt, net 4 fish off the pier, split 4 oak logs, and grill 2 perch at the brick kitchen!"
+  },
+  'accept:quest_tut_04_copper_and_anvil': {
+    weapon: "Let's trade that beach stick for real forged bronze right now, {playerName}! Clip my Starfall Pickaxe to your belt, mine 6 Copper Ore, pour 2 Bronze Bars, and hammer your class's Bronze Weapon!",
+    armor: "Before we hammer a whole Bronze Pioneer set, {playerName}, let's forge your class's Bronze Weapon first—clip my Pickaxe to your belt, crack 6 Copper Ore, and smelt 2 Bronze Bars right here!"
+  },
+  'accept:quest_tut_05_herbs_and_runes': {
+    arts: "Let's steep your first elixir and attune your first rune right now, {playerName}—forage 3 Sunleaf Herbs, brew at my cauldron, chip 3 Rune Essence, attune Waystone Runes, then test the pair on 6 ruin foes!",
+    ruins: "Before you march into those arches to test your bronze on the beetles and wisps, {playerName}, let's forage 3 Sunleaf Herbs, brew an Elixir of Might, and attune Waystone Runes so you step in prepared!"
+  },
+  'accept:quest_tut_06_harbor_trial': {
+    sail: "To cast off that sloop for Valenhold Haven, {playerName}, sight the strait on your World Map (M), march north to Pinch Cove, and pry my brass sextant back from King Pinch!",
+    pinch: "Ready to test that forged bronze on the crowned crab we were just talking about, {playerName}? Check your World Map (M) first, then march north into Pinch Cove and topple King Pinch!"
+  }
+};
+
+function applyOpenerOverride(
+  baseBeats: DialogueBeat[],
+  opener: string,
+  player: Pick<PlayerState, 'name' | 'classId'>
+): DialogueBeat[] {
+  if (baseBeats.length === 0) return baseBeats;
+  const first = baseBeats[0];
+  return [
+    {
+      ...first,
+      text: formatText(opener, player)
+    },
+    ...baseBeats.slice(1)
+  ];
+}
+
+/**
+ * Fallback anti-repetition trimmer for quests without a bespoke continuation opener:
+ * strips cold-open salutations ("Welcome to ...!", "Ahoy, ...!", "Hello ...!") when
+ * continuing straight from an intro or casual chat in the same conversation session.
+ */
+function stripColdGreetingFromBeats(baseBeats: DialogueBeat[]): DialogueBeat[] {
+  if (baseBeats.length === 0) return baseBeats;
+  const first = baseBeats[0];
+  const trimmed = first.text
+    .replace(
+      /^(?:Welcome(?: back)?(?: to [^!.,?]+)?|Ahoy|Ho there|Hello|Good day|Good to see you|Greetings|Stand tall|Hey there|Easy there)[,!\s—-]+(?:[A-Z][a-zA-Z0-9_' -]{0,24}[,!\s—-]+)?/i,
+      ''
+    )
+    .trim();
+  if (!trimmed || trimmed === first.text || trimmed.length < 24) {
+    return baseBeats;
+  }
+  const capitalized = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  return [{ ...first, text: capitalized }, ...baseBeats.slice(1)];
+}
+
 export function hasPlayerMetNpc(
   player: Pick<PlayerState, 'metNpcIds'>,
   npcId: string
@@ -3725,7 +4276,7 @@ export function hasPlayerMetNpc(
 }
 
 export function getNpcFirstMeetingBeats(
-  player: Pick<PlayerState, 'name' | 'classId' | 'metNpcIds'>,
+  player: DialoguePlayerContext,
   npcId: string
 ): DialogueBeat[] | undefined {
   if (hasPlayerMetNpc(player, npcId)) return undefined;
@@ -3735,12 +4286,33 @@ export function getNpcFirstMeetingBeats(
 }
 
 export function getNpcCasualChatBeats(
-  player: Pick<PlayerState, 'name' | 'classId'>,
+  player: DialoguePlayerContext,
   npcId: string
 ): DialogueBeat[] | undefined {
   const script = NPC_CHARACTER_SCRIPTS[npcId];
   if (!script) return undefined;
+  if (script.progressedChats && script.progressedChats.length > 0) {
+    const matched = script.progressedChats.find((variant) => variant.when(player));
+    if (matched) {
+      return hydrateDialogueBeats(matched.beats, player);
+    }
+  }
   return hydrateDialogueBeats(script.casualChat, player);
+}
+
+export function getNpcAfterIntroGreeting(
+  player: DialoguePlayerContext,
+  npcId: string,
+  primaryQuestName?: string
+): string {
+  const script = NPC_CHARACTER_SCRIPTS[npcId];
+  if (script?.afterIntroGreeting) {
+    return formatText(script.afterIntroGreeting, player);
+  }
+  if (primaryQuestName) {
+    return formatText(`So—ready to talk about "${primaryQuestName}", {playerName}, or need anything else?`, player);
+  }
+  return formatText(`So, {playerName}—what can I help you with while you're here?`, player);
 }
 
 export function getQuestAcceptConversation(
@@ -3758,6 +4330,57 @@ export function getQuestStageConversation(
 ): DialogueBeat[] | undefined {
   const raw = QUEST_CONVERSATION_SCRIPTS[`stage:${questId}:${stageId}`];
   return raw ? hydrateDialogueBeats(raw, player) : undefined;
+}
+
+export function getQuestAcceptContinuation(
+  player: Pick<PlayerState, 'name' | 'classId'>,
+  questId: string,
+  baseBeats: DialogueBeat[]
+): {
+  continuationConversation: DialogueBeat[];
+  topicContinuations?: Record<string, DialogueBeat[]>;
+} {
+  const key = `accept:${questId}`;
+  const opener = QUEST_CONTINUATION_OPENERS[key];
+  const continuationConversation = opener
+    ? applyOpenerOverride(baseBeats, opener, player)
+    : stripColdGreetingFromBeats(baseBeats);
+
+  const rawTopics = QUEST_TOPIC_CONTINUATIONS[key];
+  let topicContinuations: Record<string, DialogueBeat[]> | undefined;
+  if (rawTopics) {
+    topicContinuations = {};
+    for (const [topic, topicOpener] of Object.entries(rawTopics)) {
+      topicContinuations[topic] = applyOpenerOverride(baseBeats, topicOpener, player);
+    }
+  }
+  return { continuationConversation, topicContinuations };
+}
+
+export function getQuestStageContinuation(
+  player: Pick<PlayerState, 'name' | 'classId'>,
+  questId: string,
+  stageId: string,
+  baseBeats: DialogueBeat[]
+): {
+  continuationConversation: DialogueBeat[];
+  topicContinuations?: Record<string, DialogueBeat[]>;
+} {
+  const key = `stage:${questId}:${stageId}`;
+  const opener = QUEST_CONTINUATION_OPENERS[key];
+  const continuationConversation = opener
+    ? applyOpenerOverride(baseBeats, opener, player)
+    : stripColdGreetingFromBeats(baseBeats);
+
+  const rawTopics = QUEST_TOPIC_CONTINUATIONS[key];
+  let topicContinuations: Record<string, DialogueBeat[]> | undefined;
+  if (rawTopics) {
+    topicContinuations = {};
+    for (const [topic, topicOpener] of Object.entries(rawTopics)) {
+      topicContinuations[topic] = applyOpenerOverride(baseBeats, topicOpener, player);
+    }
+  }
+  return { continuationConversation, topicContinuations };
 }
 
 /**
@@ -3778,9 +4401,9 @@ export function buildQuestAcceptConversation(
   if (handcrafted && handcrafted.length > 0) return handcrafted;
 
   const firstObjective = quest.stages[0]?.objectiveLabel;
-  const detailsFollowUp = firstObjective
-    ? `First step for "${quest.name}": ${firstObjective}. Come right back once you've got it handled, {playerName}!`
-    : undefined;
+  const detailedReaction = firstObjective
+    ? `Here's the short of it, {playerName}: start with ${firstObjective.charAt(0).toLowerCase()}${firstObjective.slice(1)}.`
+    : `Fair question, {playerName}—take it one step at a time and check back in once you've made progress.`;
 
   return hydrateDialogueBeats(
     [
@@ -3792,15 +4415,15 @@ export function buildQuestAcceptConversation(
           {
             id: `auto_acc_go_${quest.id}`,
             label: "Count me in—I'll handle it!",
-            playerLine: `Leave "${quest.name}" to me! Tell me what I need to do first.`,
+            playerLine: `Leave "${quest.name}" to me! I'll get right on it.`,
             npcReaction: quest.acceptDialogue.acceptedReply
           },
           {
             id: `auto_acc_info_${quest.id}`,
-            label: 'Walk me through what you need.',
+            label: 'Walk me through what you need first.',
             playerLine: `I'm listening—what exactly do you need from a {classTitle} for "${quest.name}"?`,
-            npcReaction: quest.acceptDialogue.acceptedReply,
-            npcFollowUp: detailsFollowUp
+            npcReaction: detailedReaction,
+            npcFollowUp: `Once you've got that handled, come straight back here and we'll take care of the rest.`
           }
         ]
       }
@@ -3951,7 +4574,7 @@ export function buildQuestProgressConversation(
  * on your first meeting and then open their service cleanly!
  */
 export function buildServiceFirstMeetingDialogue(
-  player: Pick<PlayerState, 'name' | 'classId' | 'metNpcIds'>,
+  player: DialoguePlayerContext,
   npc: NpcState
 ): NpcDialoguePayload | null {
   const introBeats = getNpcFirstMeetingBeats(player, npc.id);
@@ -3960,6 +4583,7 @@ export function buildServiceFirstMeetingDialogue(
   return {
     npc,
     greeting: npc.dialogue,
+    afterIntroGreeting: getNpcAfterIntroGreeting(player, npc.id),
     questBadge: 'First Meeting',
     introBeats,
     chatBeats,

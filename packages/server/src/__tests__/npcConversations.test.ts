@@ -320,4 +320,96 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     const fishStart = msgs.find((m) => m.type === 'fishing_start');
     expect(fishStart && fishStart.type === 'fishing_start' && fishStart.session.toolTemplateId).toBe('barnaby_driftwood_rod');
   });
+
+  it('provides session-memory continuations, topic-specific reactions, progression-aware chats, zero duplicate sibling replies, and zero stale quest numbers', () => {
+    const hero = createNewPlayer('Helios', 'knight', { startOnTutorial: true, skipTutorial: true });
+    hero.metNpcIds = [];
+
+    // 1. Bram on first meeting: menu has afterIntroGreeting different from cold greeting, AND Ch. 1 has topicContinuations for 'town' vs 'work'!
+    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
+    const bramDlg = buildNpcDialogue(hero, bram)!;
+    expect(bramDlg.afterIntroGreeting).toBeTruthy();
+    expect(bramDlg.afterIntroGreeting).not.toBe(bramDlg.greeting);
+    const bramCh1 = bramDlg.choices.find((c) => c.action === 'advance_quest' && c.questId === 'quest_msq_01_valenhold_call')!;
+    expect(bramCh1.continuationConversation?.length).toBeGreaterThanOrEqual(1);
+    expect(bramCh1.continuationConversation![0].text).not.toBe(bramCh1.conversation![0].text);
+    expect(bramCh1.topicContinuations?.town?.[0].text).toBeTruthy();
+    expect(bramCh1.topicContinuations?.work?.[0].text).toBeTruthy();
+    expect(bramCh1.topicContinuations!.town[0].text).not.toBe(bramCh1.topicContinuations!.work[0].text);
+
+    // 2. Old Barnaby on first meeting with Line & Lure available: weaves accept_quest cleanly AND reacts distinctly to 'fish' vs 'cook'!
+    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
+    const barnabyDlg = buildNpcDialogue(hero, barnaby)!;
+    expect(barnabyDlg.introBeats?.[0].replies?.[0].tone).toBe('quest');
+    expect(barnabyDlg.introBeats?.[0].replies?.[0].followUpChoiceId).toBe('acc_quest_line_and_lure');
+    const lureChoice = barnabyDlg.choices.find((c) => c.id === 'acc_quest_line_and_lure')!;
+    expect(lureChoice.topicContinuations?.fish?.[0].text).toBeTruthy();
+    expect(lureChoice.topicContinuations?.cook?.[0].text).toBeTruthy();
+    expect(lureChoice.topicContinuations!.fish[0].text).not.toBe(lureChoice.topicContinuations!.cook[0].text);
+    expect(lureChoice.topicContinuations!.cook[0].text.toLowerCase()).toContain('hearth');
+
+    // 3. Progression-aware casual chats update once Main Story chapters are completed!
+    const earlyChatText = bramDlg.chatBeats?.[0]?.text ?? '';
+    const progressedHero = createNewPlayer('Helios', 'knight', { startOnTutorial: true, skipTutorial: true });
+    progressedHero.quests = {
+      ...(progressedHero.quests ?? {}),
+      quest_msq_01_valenhold_call: { status: 'completed', stage: 6 },
+      quest_msq_04_goblin_front: { status: 'completed', stage: 2 }
+    };
+    const laterDlg = buildNpcDialogue(progressedHero, bram);
+    if (laterDlg?.chatBeats?.[0]) {
+      expect(laterDlg.chatBeats[0].text).not.toBe(earlyChatText);
+    }
+
+    // 4. Audit EVERY NPC script and EVERY quest script: ZERO duplicate sibling npcReaction strings!
+    const checkBeatsUniqueReactions = (label: string, beats: Array<{ replies?: Array<{ npcReaction: string }> }>) => {
+      for (const beat of beats) {
+        if (!beat.replies || beat.replies.length < 2) continue;
+        const reactions = beat.replies.map((r) => r.npcReaction.trim()).filter(Boolean);
+        const unique = new Set(reactions);
+        expect(unique.size, `${label} has duplicate sibling npcReaction`).toBe(reactions.length);
+      }
+    };
+    for (const [npcId, script] of Object.entries(NPC_CHARACTER_SCRIPTS)) {
+      checkBeatsUniqueReactions(`npc:${npcId}:firstMeeting`, script.firstMeeting);
+      checkBeatsUniqueReactions(`npc:${npcId}:casualChat`, script.casualChat);
+    }
+    for (const [key, beats] of Object.entries(QUEST_CONVERSATION_SCRIPTS)) {
+      checkBeatsUniqueReactions(`quest:${key}`, beats);
+    }
+    // Even the synthetic fallback for unknown quests must produce distinct sibling reactions
+    const fallbackBeats = buildQuestAcceptConversation(hero, {
+      id: 'synthetic_test_quest',
+      name: 'Test Errand',
+      acceptDialogue: { greeting: 'Need a quick hand.', acceptedReply: 'Go knock it out!' },
+      stages: [{ objectiveLabel: 'Gather 3 apples' }]
+    });
+    checkBeatsUniqueReactions('fallback_accept', fallbackBeats);
+
+    // 5. Anti-staleness regression audit across Era 1, Job Trials, and Frontier quests
+    const flatten = (key: string) =>
+      (QUEST_CONVERSATION_SCRIPTS[key] ?? [])
+        .flatMap((b) => [b.text, ...(b.replies?.flatMap((r) => [r.label, r.playerLine, r.npcReaction, r.npcFollowUp ?? '']) ?? [])])
+        .join(' ');
+
+    expect(flatten('stage:quest_msq_01_valenhold_call:deliver_gel_elara')).toContain('6');
+    expect(flatten('stage:quest_msq_01_valenhold_call:deliver_gel_elara')).not.toContain('3 fresh Meadow Slime Cores');
+    expect(flatten('accept:quest_msq_03_forge_and_fang')).toContain('25');
+    expect(flatten('accept:quest_msq_03_forge_and_fang')).not.toContain('8 frenzied');
+    expect(flatten('accept:quest_msq_04_goblin_front')).toContain('35');
+    expect(flatten('accept:quest_msq_04_goblin_front')).toContain('6');
+    expect(flatten('accept:quest_first_job_trial')).toContain('Briarwood Thicket');
+    expect(flatten('accept:quest_first_job_trial')).not.toContain('Ashen Ruins');
+    expect(flatten('accept:quest_second_job_trial')).toContain('Goblin Outpost');
+    expect(flatten('accept:quest_second_job_trial')).toContain('Sunken Catacombs');
+    expect(flatten('accept:quest_second_job_trial')).not.toContain('Sunscorched Dunes');
+    expect(flatten('accept:quest_goblin_raiders')).toContain('Cutthroat Bandana');
+    expect(flatten('accept:quest_goblin_raiders')).not.toContain('Briarstalker Hood');
+    expect(flatten('accept:quest_side_meadow_slime_cull')).toContain('25');
+    expect(flatten('accept:quest_side_boar_tusk_bounty')).toContain('30');
+    expect(flatten('accept:quest_side_boar_tusk_bounty')).toContain('10');
+    expect(flatten('accept:quest_side_briarwood_purge')).toContain('40');
+    expect(flatten('accept:quest_side_goblin_warfront_cull')).toContain('50');
+    expect(flatten('accept:quest_side_catacomb_crusade')).toContain('60');
+  });
 });
