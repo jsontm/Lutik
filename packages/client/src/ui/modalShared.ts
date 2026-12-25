@@ -1165,6 +1165,7 @@ export const modalUiState = {
   activePouchDrawer: 'auto' as ResourcePouchKind | null | 'auto',
   bagSearchOpen: false as boolean,
   bagSearchQuery: '',
+  questSearchOpen: false as boolean,
   bagRarityFilter: 'all' as 'all' | 'uncommon' | 'rare' | 'epic',
   chatModalTab: 'chat' as 'chat' | 'combat',
   combatLogFilter: 'all' as 'all' | 'outgoing' | 'incoming' | 'loot' | 'xp',
@@ -1720,6 +1721,8 @@ export function resetWorldMapViewOnClose(): void {
   modalUiState.worldMapRegionId = null;
   modalUiState.worldMapZoneViewId = null;
   modalUiState.selectedWorldMapRegionId = null;
+  modalUiState.selectedWorldMapZoneId = null;
+  modalUiState.pendingFocusWorldMapTooltip = false;
   modalUiState.locatedFriendName = null;
   modalUiState.worldMapSearchOpen = false;
   modalUiState.worldMapSearchQuery = '';

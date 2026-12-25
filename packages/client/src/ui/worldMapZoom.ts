@@ -663,3 +663,93 @@ export function applyIncrementalPanStep(
   };
 }
 
+// ── Predictable "release past the edge" layer navigation ──
+// Pinch / wheel only ever zoom the CURRENT map tier. Layer swaps never fire mid-gesture (that is what
+// made the map feel like it "got caught"). Instead, pulling past a zoom limit rubber-bands softly,
+// shows a hint, and the swap happens only when the fingers lift (or the wheel keeps pushing).
+
+/** How far (fraction of the layer max) a pinch may stretch past the max before it fully resists. */
+export const PINCH_OVER_MAX_ELASTIC = 0.2;
+/** How far below fit (1.0) a pinch may squeeze before it fully resists. */
+export const PINCH_UNDER_MIN_ELASTIC = 0.34;
+/** Releasing a pinch below this scale steps OUT to the parent tier. */
+export const RELEASE_STEP_OUT_SCALE = 0.86;
+/** Releasing a pinch above `layerMax × this` steps IN to the child tier. */
+export const RELEASE_STEP_IN_FACTOR = 1.07;
+/** Accumulated wheel delta (px) pushed against a zoom limit before the wheel steps a tier. */
+export const WHEEL_LIMIT_STEP_DELTA = 220;
+
+/**
+ * Applies smooth exponential resistance once a raw pinch scale passes `[min, max]`, so limits feel
+ * like a soft wall instead of a hard stop (and never jump).
+ */
+export function rubberBandScale(
+  raw: number,
+  min: number,
+  max: number,
+  underElastic = PINCH_UNDER_MIN_ELASTIC,
+  overElasticFrac = PINCH_OVER_MAX_ELASTIC
+): number {
+  const v = Number.isFinite(raw) ? raw : min;
+  if (v >= min && v <= max) return v;
+  if (v < min) {
+    const over = min - v;
+    return min - underElastic * (1 - Math.exp(-over / Math.max(1e-6, underElastic)));
+  }
+  const room = max * overElasticFrac;
+  const over = v - max;
+  return max + room * (1 - Math.exp(-over / Math.max(1e-6, room)));
+}
+
+/** Exact inverse of {@link rubberBandScale}: recovers the raw (un-resisted) scale for a banded value. */
+export function unbandScale(
+  banded: number,
+  min: number,
+  max: number,
+  underElastic = PINCH_UNDER_MIN_ELASTIC,
+  overElasticFrac = PINCH_OVER_MAX_ELASTIC
+): number {
+  const v = Number.isFinite(banded) ? banded : min;
+  if (v >= min && v <= max) return v;
+  if (v < min) {
+    const frac = Math.min(0.999, (min - v) / Math.max(1e-6, underElastic));
+    return min + underElastic * Math.log(1 - frac);
+  }
+  const room = max * overElasticFrac;
+  const frac = Math.min(0.999, (v - max) / Math.max(1e-6, room));
+  return max - room * Math.log(1 - frac);
+}
+
+/**
+ * Decides whether a released gesture at `scale` should step a map tier. Zone is the deepest tier
+ * (never steps in) and Continent the widest (never steps out).
+ */
+export function resolveReleaseLayerStep(layer: AtlasLayerId, scale: number, layerMax: number): 'in' | 'out' | null {
+  if (scale < RELEASE_STEP_OUT_SCALE && layer !== 'continent') return 'out';
+  if (scale > layerMax * RELEASE_STEP_IN_FACTOR && layer !== 'zone') return 'in';
+  return null;
+}
+
+/**
+ * Accumulates wheel pushes against a zoom limit. Returns the new accumulator and whether it crossed
+ * the step threshold. Pushing the other way (or not being at a limit) resets the accumulator.
+ */
+export function accumulateWheelLimitPush(
+  prevAccum: number,
+  deltaY: number,
+  atMin: boolean,
+  atMax: boolean
+): { accum: number; step: 'in' | 'out' | null } {
+  let accum = prevAccum;
+  if (deltaY > 0 && atMin) {
+    accum = accum >= 0 ? accum + deltaY : deltaY;
+  } else if (deltaY < 0 && atMax) {
+    accum = accum <= 0 ? accum + deltaY : deltaY;
+  } else {
+    return { accum: 0, step: null };
+  }
+  if (accum >= WHEEL_LIMIT_STEP_DELTA) return { accum: 0, step: 'out' };
+  if (accum <= -WHEEL_LIMIT_STEP_DELTA) return { accum: 0, step: 'in' };
+  return { accum, step: null };
+}
+

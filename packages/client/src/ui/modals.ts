@@ -5267,14 +5267,47 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
   const bountyBoard = ensureDailyBountiesState(player.dailyBounties, serverNow);
   const claimableBounties = getClaimableDailyBountyCount(bountyBoard);
 
-  const questsTabBarHtml = `
-    <div class="talents-tabs" role="tablist" aria-label="Quests and Daily Bounties" style="margin-bottom:8px;">
-      <button type="button" role="tab" class="talents-tab-btn${questsTab === 'quests' ? ' active' : ''}" data-quests-tab="quests" id="tab-quests-list">
-        Quests (${qp.completedCount}/${qp.totalCount})
-      </button>
-      <button type="button" role="tab" class="talents-tab-btn${questsTab === 'bounties' ? ' active' : ''}" data-quests-tab="bounties" id="tab-daily-bounties">
-        Daily Bounties${claimableBounties > 0 ? ` <span class="tab-badge tab-badge-gold">${claimableBounties}</span>` : ''}
-      </button>
+  const searchIconSvg =
+    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
+  const showQuestSearch = modalUiState.questSearchOpen || Boolean(ctx.questSearch);
+
+  const buildQuestsTopBarHtml = (showSearchBtn: boolean) => `
+    <div class="quest-top-bar">
+      <div class="quest-seg-tabs" role="tablist" aria-label="Quests and Daily Bounties">
+        <button type="button" role="tab" class="quest-seg-btn${questsTab === 'quests' ? ' active' : ''}" data-quests-tab="quests" id="tab-quests-list">
+          Quests
+        </button>
+        <button type="button" role="tab" class="quest-seg-btn${questsTab === 'bounties' ? ' active' : ''}" data-quests-tab="bounties" id="tab-daily-bounties">
+          Bounties${claimableBounties > 0 ? ` <span class="tab-badge tab-badge-gold">${claimableBounties}</span>` : ''}
+        </button>
+      </div>
+      <div class="quest-top-right">
+        <div
+          class="quest-progress-chip"
+          title="Quest Points: ${qp.earned}/${qp.total} • Completed ${qp.completedCount} of ${qp.totalCount} Quests (${pct}%) • Red = Open • Yellow = Active • Green = Done"
+        >
+          <span class="quest-progress-chip-qp">${qp.earned}/${qp.total} QP</span>
+          <span class="quest-progress-chip-sep" aria-hidden="true">·</span>
+          <span class="quest-progress-chip-done">${qp.completedCount}/${qp.totalCount}</span>
+          <span class="quest-progress-chip-track" aria-hidden="true">
+            <span class="quest-progress-chip-fill" style="width:${pct}%;"></span>
+          </span>
+        </div>
+        ${
+          showSearchBtn
+            ? `<button
+                 type="button"
+                 id="btn-quest-search-toggle"
+                 class="bag-search-toggle-btn${showQuestSearch ? ' is-active' : ''}"
+                 title="${showQuestSearch ? 'Hide quest search' : 'Search quests, NPCs, or unlocks'}"
+                 aria-label="Search Quests"
+                 aria-expanded="${showQuestSearch ? 'true' : 'false'}"
+               >
+                 ${searchIconSvg}${ctx.questSearch ? '<span class="bag-search-toggle-dot" aria-hidden="true"></span>' : ''}
+               </button>`
+            : ''
+        }
+      </div>
     </div>`;
 
   if (questsTab === 'bounties') {
@@ -5392,10 +5425,10 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
                 : ''
             }
           </div>`
-        : `<div class="bounty-reset-sub" style="margin-bottom:8px;">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Visit any Town Quest Board (Valenhold, Mirrorlake, Whisperwood, Ironpeak, Dunes, Frostpeak, Caldera) for local daily contracts & Hunt Warrants!</div>`;
+        : `<div class="bounty-reset-sub" style="margin-bottom:8px;">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Visit any Town or Frontier Quest Board (Valenhold, Meadows, Briarwood, Dunes, Frostpeak, Caldera) for local daily contracts & Hunt Warrants!</div>`;
 
     container.innerHTML = `
-      ${questsTabBarHtml}
+      ${buildQuestsTopBarHtml(false)}
       ${miniEventHtml}
       ${townBoardSectionHtml}
       <div class="bounty-header-strip">
@@ -5624,28 +5657,41 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     );
   });
 
+  // Surface active quests first in All/Side views while keeping Main Story strictly in chapter order
+  const orderedQuests =
+    ctx.questFilter === 'all' || ctx.questFilter === 'side'
+      ? [...filtered].sort((a, b) => {
+          const rank = (id: string) => {
+            const s = getQuestStatus(player, id);
+            return s === 'in_progress' ? 0 : s === 'not_started' ? 1 : 2;
+          };
+          const diff = rank(a.id) - rank(b.id);
+          return diff !== 0 ? diff : a.order - b.order;
+        })
+      : filtered;
+
   const visibleCompleted = visibleQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
   const visibleInProgress = visibleQuests.filter((q) => getQuestStatus(player, q.id) === 'in_progress').length;
   const unstartedCount = visibleQuests.length - visibleCompleted - visibleInProgress;
   const filters: Array<{ id: QuestFilterMode; label: string; dotClass?: string }> = onStarfallIsle
     ? [
-        { id: 'all', label: `Starfall Trials (${visibleCompleted}/${visibleQuests.length})` },
+        { id: 'all', label: `All (${visibleQuests.length})` },
         { id: 'in_progress', label: `Active (${visibleInProgress})`, dotClass: 'dot-yellow' },
         { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
         { id: 'completed', label: `Done (${visibleCompleted})`, dotClass: 'dot-green' }
       ]
     : [
         { id: 'all', label: `All (${visibleQuests.length})` },
-        { id: 'main', label: `Main Story (${mainCompleted}/${mainStoryQuests.length})`, dotClass: 'dot-gold' },
-        { id: 'side', label: `Side & Hunts (${sideQuestCount})`, dotClass: 'dot-hunt' },
+        { id: 'main', label: `Story (${mainCompleted}/${mainStoryQuests.length})`, dotClass: 'dot-gold' },
+        { id: 'side', label: `Side (${sideQuestCount})`, dotClass: 'dot-hunt' },
         { id: 'in_progress', label: `Active (${visibleInProgress})`, dotClass: 'dot-yellow' },
         { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
         { id: 'completed', label: `Done (${visibleCompleted})`, dotClass: 'dot-green' }
       ];
 
-  // Next Story Pathway Banner Card
+  // Compact Single-Bar Main Story Spotlight Strip (tapping opens Journal; pin button tracks on HUD)
   const nextStory = onStarfallIsle ? getNextTutorialQuest(player) : getNextMainStoryQuest(player);
-  let mainStoryBannerHtml = '';
+  let mainStoryStripHtml = '';
   if (nextStory) {
     const mRec = getQuestProgress(player, nextStory.id);
     const mStage = mRec.status === 'in_progress' ? nextStory.stages[mRec.stage] : null;
@@ -5657,35 +5703,41 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     if (mRec.status === 'in_progress' && mStage) {
       mStepLine = `➤ ${mStage.objectiveLabel}${mCounts ? ` (${mCounts.current}/${mCounts.target})` : ''}`;
     } else if (mReq.met) {
-      mStepLine = `Speak to ${nextStory.startNpcName} • ${nextStory.startLocationHint}`;
+      mStepLine = `Talk to ${nextStory.startNpcName} • ${nextStory.startLocationHint}`;
     } else {
       const unmet = mReq.checks
         .filter((c) => !c.met)
         .map((c) => c.label)
         .join(', ');
-      mStepLine = `Unlock at ${unmet} • Starts at ${nextStory.startNpcName}`;
+      mStepLine = `Unlock at ${unmet} • ${nextStory.startNpcName}`;
     }
 
-    mainStoryBannerHtml = `
-      <div class="quest-msq-banner${mRec.status === 'in_progress' ? ' is-active' : ''}">
-        <div class="quest-msq-head">
-          <span class="quest-story-tag">MAIN STORY · ${esc(nextStory.chapterLabel ?? 'CAMPAIGN')}</span>
-          <span class="quest-msq-prog">${mainCompleted}/${mainStoryQuests.length} Chapters</span>
-        </div>
-        <div class="quest-msq-title">${esc(nextStory.name)}</div>
-        <div class="quest-msq-step">${esc(mStepLine)}</div>
-        <div class="quest-msq-actions">
-          <button type="button" class="btn-primary btn-xs" data-quest-id="${nextStory.id}">Open Journal</button>
-          <button type="button" class="btn-secondary btn-xs btn-quest-pin${mPinned ? ' is-pinned' : ''}" data-pin-quest="${nextStory.id}">
-            ${mPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Tracked ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Track`}
-          </button>
-        </div>
+    const shortTitle = nextStory.name.replace(/^Ch\.\s*\d+:\s*/i, '');
+    mainStoryStripHtml = `
+      <div class="quest-msq-strip${mRec.status === 'in_progress' ? ' is-active' : ''}">
+        <button type="button" class="quest-msq-strip-main" data-quest-id="${nextStory.id}" title="Open Main Story Journal">
+          <div class="quest-msq-strip-top">
+            <span class="quest-story-tag">${esc(nextStory.chapterLabel ?? (onStarfallIsle ? 'TRIAL' : 'STORY'))}</span>
+            <span class="quest-msq-strip-title">${esc(shortTitle)}</span>
+            <span class="quest-msq-strip-prog">${mainCompleted}/${mainStoryQuests.length}</span>
+          </div>
+          <div class="quest-msq-strip-step">${esc(mStepLine)}</div>
+        </button>
+        <button
+          type="button"
+          class="quest-row-pin-btn quest-msq-strip-pin${mPinned ? ' is-pinned' : ''}"
+          data-pin-quest="${nextStory.id}"
+          title="${mPinned ? 'Unpin Main Story from HUD' : 'Track Main Story on HUD'}"
+          aria-label="${mPinned ? 'Unpin Main Story' : 'Track Main Story'}"
+        >
+          ${pixelIconHtml('pin', 'px-icon-xs')}
+        </button>
       </div>`;
   }
 
   const rowsHtml =
-    filtered.length > 0
-      ? filtered
+    orderedQuests.length > 0
+      ? orderedQuests
           .map((q) => {
             const rec = getQuestProgress(player, q.id);
             const st = rec.status;
@@ -5718,7 +5770,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
             const kindBadge =
               q.storyLine === 'main'
-                ? `<span class="quest-story-tag">MAIN · ${esc(q.chapterLabel ?? 'MSQ')}</span>`
+                ? `<span class="quest-story-tag">${esc(q.chapterLabel ?? 'MSQ')}</span>`
                 : q.isGrindHunt
                   ? `<span class="quest-hunt-tag">HUNT</span>`
                   : '';
@@ -5732,7 +5784,6 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
                       <span class="quest-row-name quest-title-${st}">${esc(q.name)}</span>
                       <span class="quest-row-badges">
                         ${kindBadge}
-                        <span class="quest-diff-tag">${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
                         <span class="quest-qp-tag">${q.questPoints} QP</span>
                       </span>
                     </div>
@@ -5746,47 +5797,64 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
           .join('')
       : `<div class="quest-empty-note">No quests match your filter.</div>`;
 
+  const searchBarHtml = showQuestSearch
+    ? `
+      <div class="quest-search-row">
+        <input
+          id="quest-search-input"
+          type="search"
+          class="quest-search-input"
+          placeholder="Search quests, NPCs, or unlocks..."
+          value="${esc(ctx.questSearch)}"
+          autocomplete="off"
+        />
+        <button type="button" id="btn-quest-search-clear" class="quest-search-clear-btn" title="Close search" aria-label="Close search">×</button>
+      </div>`
+    : '';
+
   container.innerHTML = `
-    ${questsTabBarHtml}
-    ${mainStoryBannerHtml}
-    <div class="quest-overview-card">
-      <div class="quest-overview-top">
-        <div>
-          <strong class="quest-overview-title">Quest Points: <span>${qp.earned} / ${qp.total}</span></strong>
-          <div class="quest-overview-sub">Completed ${qp.completedCount} of ${qp.totalCount} Quests (${pct}%) • Red = Open • Yellow = Active • Green = Done</div>
-        </div>
-      </div>
-      <div class="skill-xp-track">
-        <div class="skill-xp-fill" style="width:${pct}%; background: linear-gradient(90deg, #facc15, #4ade80);"></div>
-      </div>
+    ${buildQuestsTopBarHtml(true)}
+    ${searchBarHtml}
+    ${mainStoryStripHtml}
+    <div class="quest-filter-row" role="tablist" aria-label="Filter quests">
+      ${filters
+        .map(
+          (f) => `
+        <button type="button" class="quest-filter-pill${ctx.questFilter === f.id ? ' active' : ''}" data-quest-filter="${f.id}">
+          ${f.dotClass ? `<span class="qf-dot ${f.dotClass}"></span>` : ''}${esc(f.label)}
+        </button>`
+        )
+        .join('')}
     </div>
-
-    <div class="quest-toolbar">
-      <input
-        id="quest-search-input"
-        type="search"
-        class="quest-search-input"
-        placeholder="Search quests, NPCs, or unlocks..."
-        value="${esc(ctx.questSearch)}"
-        autocomplete="off"
-      />
-      <div class="quest-filter-row">
-        ${filters
-          .map(
-            (f) => `
-          <button type="button" class="quest-filter-pill${ctx.questFilter === f.id ? ' active' : ''}" data-quest-filter="${f.id}">
-            ${f.dotClass ? `<span class="qf-dot ${f.dotClass}"></span>` : ''}${esc(f.label)}
-          </button>`
-          )
-          .join('')}
-      </div>
-    </div>
-
     <div class="quest-list">${rowsHtml}</div>
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-quests-tab]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.onSetQuestsTab(btn.dataset.questsTab as 'quests' | 'bounties'));
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-quest-search-toggle')?.addEventListener('click', () => {
+    if (showQuestSearch) {
+      modalUiState.questSearchOpen = false;
+      if (ctx.questSearch) {
+        ctx.onSetQuestSearch('');
+      } else {
+        renderQuests(container, ctx);
+      }
+    } else {
+      modalUiState.questSearchOpen = true;
+      renderQuests(container, ctx);
+      container.querySelector<HTMLInputElement>('#quest-search-input')?.focus();
+    }
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-quest-search-clear')?.addEventListener('click', () => {
+    modalUiState.questSearchOpen = false;
+    if (ctx.questSearch) {
+      ctx.onSetQuestSearch('');
+    } else {
+      renderQuests(container, ctx);
+    }
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-quest-id]').forEach((btn) => {

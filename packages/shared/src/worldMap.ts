@@ -102,8 +102,8 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
         fromZoneId: 'ironpeak',
         label: 'Frostpeak Reaches',
         arrow: '↑',
-        x: 10,
-        y: 7.5
+        x: 37,
+        y: 6.5
       },
       {
         targetRegionId: 'starlight_sea',
