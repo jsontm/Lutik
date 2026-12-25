@@ -341,11 +341,22 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   }
   const cls = CLASS_DEFS[parsed.classId] ?? CLASS_DEFS.knight;
   parsed.xpToNext = xpForNextLevel(Math.max(1, parsed.level ?? 1));
+  const nowMs = Date.now();
   parsed.targetId = null;
   parsed.partyId = null;
   parsed.isAttacking = false;
-  parsed.buffs = [];
-  parsed.spellCooldowns = {};
+  parsed.buffs = Array.isArray(parsed.buffs)
+    ? parsed.buffs.filter((b) => b && typeof b.expiresAt === 'number' && Number.isFinite(b.expiresAt) && b.expiresAt > nowMs)
+    : [];
+  const nextCooldowns: Record<string, number> = {};
+  if (parsed.spellCooldowns && typeof parsed.spellCooldowns === 'object') {
+    for (const [spellId, readyAt] of Object.entries(parsed.spellCooldowns)) {
+      if (typeof readyAt === 'number' && Number.isFinite(readyAt) && readyAt > nowMs) {
+        nextCooldowns[spellId] = readyAt;
+      }
+    }
+  }
+  parsed.spellCooldowns = nextCooldowns;
   parsed.aimX = Number.isFinite(parsed.aimX) ? parsed.aimX : 1;
   parsed.aimY = Number.isFinite(parsed.aimY) ? parsed.aimY : 0;
   parsed.attackAnimUntil = 0;

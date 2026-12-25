@@ -788,6 +788,7 @@ export interface PlayerState {
   guildTag?: string | null;
   guildColor?: string | null;
   guildLevel?: number;
+  guildHallUpgrades?: GuildHallUpgradeId[];
   friends?: string[];
   blockedNames?: string[]; // Ignored player names (suppresses chat, whispers, invites, mail)
   unreadPlayerMailCount?: number; // Unclaimed offline player mail badge count
