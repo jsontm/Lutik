@@ -5,16 +5,15 @@ const config: CapacitorConfig = {
   appName: 'Lutik',
   webDir: 'dist',
   ios: {
-    contentInset: 'always',
+    contentInset: 'never',
     preferredContentMode: 'mobile',
     backgroundColor: '#12100e',
     allowsLinkPreview: false,
     scrollEnabled: false
   },
   server: {
-    // For local device testing via Xcode, you can point `url` to your LAN dev machine
-    // or leave commented to bundle the production `dist/` directly into the iOS app.
-    cleartext: true
+    // For local device testing via Xcode, you can temporarily set `url` and `cleartext: true`
+    // pointing to your LAN dev machine; leave unset for production HTTPS & bundled `dist/`.
   },
   plugins: {
     StatusBar: {

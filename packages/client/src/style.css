@@ -19908,6 +19908,18 @@ button {
   transform: scaleX(-1);
 }
 
+#game-screen.is-left-handed .radial-ability-btn:active:not(.is-aiming) {
+  transform: scaleX(-1) scale(0.91);
+}
+
+#game-screen.is-left-handed .radial-ability-btn.is-holding:not(.is-aiming) {
+  transform: scaleX(-1) scale(0.94);
+}
+
+#game-screen.is-left-handed .radial-ability-btn.is-aiming {
+  transform: scaleX(-1);
+}
+
 #game-screen.is-left-handed .joystick-hint {
   left: auto;
   right: calc(22px + var(--safe-right));

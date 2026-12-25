@@ -42,7 +42,15 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'heartwood_greatsword',
       'heartwood_warbow',
       'heartwood_runestaff',
-      'heartwood_sovereign_mantle'
+      'heartwood_sovereign_mantle',
+      'archlich_phylactery_core',
+      'phylactery_greatsword',
+      'phylactery_warbow',
+      'phylactery_runestaff',
+      'ashen_titan_core',
+      'ashen_sovereign_blade',
+      'ashen_sovereign_bow',
+      'ashen_sovereign_staff'
     ]
   },
   {
@@ -193,6 +201,8 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'ashen_log',
       'emberbloom_herb',
       'obsidian_wrath_rune',
+      'catacombs_diary_cape',
+      'citadel_diary_cape',
       'dunes_diary_cape',
       'frostpeak_diary_cape',
       'caldera_diary_cape'
@@ -284,6 +294,8 @@ export type DiaryPerkId =
   | 'ironpeak_double_bars'
   | 'ironpeak_depths_mastery'
   | 'blightwood_boss_fortune'
+  | 'catacombs_undead_ward'
+  | 'citadel_siege_prowess'
   | 'dunes_desert_bounty'
   | 'frostpeak_crit_mastery'
   | 'caldera_endgame_fortune';
@@ -436,25 +448,23 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
       },
       {
         id: 'hl_briar_goblin',
-        label: 'Defeat 12 Briarwood or Goblin Outpost monsters',
+        label: 'Defeat 12 Briarwood Thicket or Blightwood Glade beasts',
         goal: 12,
         current: (p) =>
           (p.bestiaryKills?.briar_spider ?? 0) +
           (p.bestiaryKills?.timber_wolf ?? 0) +
           (p.bestiaryKills?.moss_troll ?? 0) +
-          (p.bestiaryKills?.goblin_cutthroat ?? 0) +
-          (p.bestiaryKills?.goblin_scout ?? 0)
+          (p.bestiaryKills?.spore_warden ?? 0)
       },
       {
-        id: 'hl_citadel',
-        label: 'Defeat 10 Sunken Catacombs or Ashen Citadel foes',
+        id: 'hl_depths',
+        label: 'Defeat 10 Ironpeak Depths or Secret Lair foes',
         goal: 10,
         current: (p) =>
-          (p.bestiaryKills?.meadow_skeleton ?? 0) +
-          (p.bestiaryKills?.crypt_skeleton ?? 0) +
-          (p.bestiaryKills?.bone_archer ?? 0) +
-          (p.bestiaryKills?.dread_knight ?? 0) +
-          (p.bestiaryKills?.iron_golem ?? 0)
+          (p.bestiaryKills?.quarry_bat ?? 0) +
+          (p.bestiaryKills?.moss_golem ?? 0) +
+          (p.bestiaryKills?.cellar_gnawer ?? 0) +
+          (p.bestiaryKills?.goblin_looter ?? 0)
       }
     ]
   },
@@ -621,36 +631,102 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
     ]
   },
   {
+    id: 'diary_catacombs',
+    zoneId: 'sunken_catacombs',
+    name: 'Outpost & Catacombs Diary',
+    color: '#94a3b8',
+    perkId: 'catacombs_undead_ward',
+    perkLabel: '+8% Combat XP in Era 2/3 Zones & +10% Monster Gold permanently',
+    rewardGold: 780,
+    rewardXp: 2400,
+    rewardCapeTemplateId: 'catacombs_diary_cape',
+    tasks: [
+      {
+        id: 'cat_level',
+        label: 'Reach Character Level 26',
+        goal: 26,
+        current: (p) => p.level
+      },
+      {
+        id: 'cat_outpost',
+        label: 'Defeat 12 Goblin Cutthroats or Scouts at Goblin Outpost',
+        goal: 12,
+        current: (p) => (p.bestiaryKills?.goblin_cutthroat ?? 0) + (p.bestiaryKills?.goblin_scout ?? 0)
+      },
+      {
+        id: 'cat_undead',
+        label: 'Defeat 12 Skeletons or Bone Archers in Sunken Catacombs',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.meadow_skeleton ?? 0) +
+          (p.bestiaryKills?.crypt_skeleton ?? 0) +
+          (p.bestiaryKills?.bone_archer ?? 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_citadel',
+    zoneId: 'ashen_citadel',
+    name: 'Ashen Ruins & Citadel Diary',
+    color: '#fb923c',
+    perkId: 'citadel_siege_prowess',
+    perkLabel: '+10% Boss Drop Luck & +10% Mining/Smithing XP permanently',
+    rewardGold: 1350,
+    rewardXp: 5400,
+    rewardCapeTemplateId: 'citadel_diary_cape',
+    tasks: [
+      {
+        id: 'cit_level',
+        label: 'Reach Character Level 46',
+        goal: 46,
+        current: (p) => p.level
+      },
+      {
+        id: 'cit_ruins',
+        label: 'Defeat 12 Orc Marauders or Ember Imps in Ashen Ruins',
+        goal: 12,
+        current: (p) => (p.bestiaryKills?.orc_marauder ?? 0) + (p.bestiaryKills?.ember_imp ?? 0)
+      },
+      {
+        id: 'cit_citadel',
+        label: 'Defeat 10 Crypt Dreadblades or Iron Golems in Ashen Citadel',
+        goal: 10,
+        current: (p) => (p.bestiaryKills?.dread_knight ?? 0) + (p.bestiaryKills?.iron_golem ?? 0)
+      }
+    ]
+  },
+  {
     id: 'diary_dunes',
     zoneId: 'sunscorched_dunes',
     name: 'Sunscorched Dunes Diary',
     color: '#facc15',
     perkId: 'dunes_desert_bounty',
-    perkLabel: '+12% Monster Gold & +10% Herblore/Runecrafting XP permanently',
-    rewardGold: 550,
-    rewardXp: 1200,
+    perkLabel: '+15% Monster Gold, +15% Frontier XP & +10% Herblore/Runecrafting XP permanently',
+    rewardGold: 1850,
+    rewardXp: 8200,
     rewardCapeTemplateId: 'dunes_diary_cape',
     tasks: [
       {
         id: 'dn_level',
-        label: 'Reach Character Level 15',
-        goal: 15,
+        label: 'Reach Character Level 65',
+        goal: 65,
         current: (p) => p.level
       },
       {
         id: 'dn_quest',
-        label: 'Complete "Sands of the Star Compass"',
+        label: 'Complete "Sands of the Compass"',
         goal: 1,
         current: (p) => (p.quests?.quest_sands_of_compass?.status === 'completed' ? 1 : 0)
       },
       {
         id: 'dn_slay',
-        label: 'Defeat 10 Desert monsters (Scorpions, Raiders, or Djinns)',
-        goal: 10,
+        label: 'Defeat 12 Desert foes across Sunscorched Dunes or Mirage Canyon',
+        goal: 12,
         current: (p) =>
           (p.bestiaryKills?.dune_scorpion ?? 0) +
           (p.bestiaryKills?.desert_raider ?? 0) +
-          (p.bestiaryKills?.sand_djinn ?? 0)
+          (p.bestiaryKills?.sand_djinn ?? 0) +
+          (p.bestiaryKills?.mirage_stalker ?? 0)
       }
     ]
   },
@@ -661,14 +737,14 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
     color: '#7dd3fc',
     perkId: 'frostpeak_crit_mastery',
     perkLabel: '+4% Permanent Crit Chance & +15% Slayer XP',
-    rewardGold: 850,
-    rewardXp: 2400,
+    rewardGold: 2650,
+    rewardXp: 14800,
     rewardCapeTemplateId: 'frostpeak_diary_cape',
     tasks: [
       {
         id: 'fp_level',
-        label: 'Reach Character Level 22',
-        goal: 22,
+        label: 'Reach Character Level 85',
+        goal: 85,
         current: (p) => p.level
       },
       {
@@ -695,16 +771,16 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
     name: 'Obsidian Caldera Diary',
     color: '#ef4444',
     perkId: 'caldera_endgame_fortune',
-    perkLabel: '+15% Rare+ Drop Luck, +10% Character XP & unlocks Mythic Magma Drake Mount!',
-    rewardGold: 1500,
-    rewardXp: 4800,
+    perkLabel: '+20% Rare+ Drop Luck, +1 Bonus Starlight Stone from Bosses & unlocks Mythic Magma Drake Mount!',
+    rewardGold: 4800,
+    rewardXp: 32000,
     rewardCapeTemplateId: 'caldera_diary_cape',
     tasks: [
       {
         id: 'cal_level',
-        label: 'Reach Character Level 30 & Claim 2nd Job',
-        goal: 30,
-        current: (p) => (p.subClass ? p.level : Math.min(29, p.level))
+        label: 'Reach Character Level 125 & Claim 2nd Job',
+        goal: 125,
+        current: (p) => (p.subClass ? p.level : Math.min(124, p.level))
       },
       {
         id: 'cal_slay',

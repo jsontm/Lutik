@@ -1490,6 +1490,147 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         ]
       }
     ]
+  },
+
+  npc_dren: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Steady boots, {playerName}! You're past Briarwood now—welcome to Goblin Outpost. I'm Scout Captain Dren, holding the northern watchpost while these cutthroats swarm the palisades.",
+        replies: [
+          {
+            id: 'dren_intro_scout',
+            label: "What's beyond this stockade?",
+            playerLine: "Good to meet you, Captain Dren. What lies down that western passage?",
+            npcReaction: "The Sunken Catacombs—miles of flooded crypt corridors packed with Skeleton Swordsmen and Bone Archers. Stock up on potions and check our Outpost Bounty Board before descending!",
+            npcFollowUp: "Once you've cleared the Catacombs and conquered the Abyssal Archlich, an Archlich Phylactery Core can forge fearsome Lv.36 Masterworks back at Orin's Grand Smithy."
+          },
+          {
+            id: 'dren_intro_ready',
+            label: 'Point me at the raiders—I can handle them.',
+            playerLine: "Sounds like my kind of frontier. Where do you need a {classTitle} most?",
+            npcReaction: "Hah—that's the Heartland spirit! Thin out the Goblin Cutthroats around the campfire, then take a warrant off the Outpost Bounty Board right beside me.",
+            npcFollowUp: "Keep an eye on the timber groves too—Elderwood logs along the stockade rim fetch top gold and forge strong Era 2 bows and staves."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Our scouts keep spotting pale lantern-light drifting out of Sunken Catacombs after midnight, {playerName}. You've got guts patrolling this stretch.",
+        replies: [
+          {
+            id: 'dren_chat_cores',
+            label: 'Tell me about the Archlich Phylactery Core.',
+            playerLine: "What makes the Archlich Phylactery Core so prized by Valenhold smiths?",
+            npcReaction: "It channels cold crypt-fire straight through Mithril steel. Bring one plus Mithril bars and Elderwood logs to Orin's Grand Smithy at Smithing Lv.34 for a true Era 2 Masterwork!"
+          },
+          {
+            id: 'dren_chat_route',
+            label: 'Where does the Catacombs tunnel come out?',
+            playerLine: "If I fight all the way west through Sunken Catacombs, where do I emerge?",
+            npcReaction: "Straight into Ashen Ruins, where Vanguard Marshal Kaelen holds the Era 3 warfront against the Orcs and the Emberforged Titan."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_kaelen: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "At last—fresh steel on the Ashen line! I'm Vanguard Marshal Kaelen. Whether you marched south from Valenhold or fought through the Sunken Catacombs, welcome to Ashen Ruins, {playerName}.",
+        replies: [
+          {
+            id: 'kaelen_intro_warfront',
+            label: "What's the situation in Ashen Ruins?",
+            playerLine: "Reporting in, Marshal Kaelen. How bad is the push from Ashen Citadel?",
+            npcReaction: "Orc Marauders and Ember Imps hold the central square, while Crypt Dreadblades and Ashen Golems lock down Ashen Citadel to the south—sealing off the eastern road to Sunscorched Dunes.",
+            npcFollowUp: "Once you're Level 42+, speak to me to spearhead 'March of the Ashen Vanguard'—and check our Shattered Citadel Warboard for daily warfront bounties."
+          },
+          {
+            id: 'kaelen_intro_titan',
+            label: 'I heard an Emberforged Titan stalks these ruins.',
+            playerLine: "Rumors in Valenhold say a molten colossus rises here—is that true?",
+            npcReaction: "Every word of it, {playerName}. When the Emberforged Titan wakes, rally the realm! Its Titan Core—and rare shards from Citadel elites—forge Lv.56 Ashen Sovereign Masterworks at Orin's Foundry.",
+            npcFollowUp: "Grab Mithril ore along the southern rubble and Emberroot herbs for potions before crossing into the Citadel."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Keep your armor polished and your potions topped up, {playerName}. Ashen Citadel hits harder than anything in the Heartland.",
+        replies: [
+          {
+            id: 'kaelen_chat_dunes',
+            label: "What's waiting past Ashen Citadel?",
+            playerLine: "Once I push through Ashen Citadel's eastern gate, what's on the other side?",
+            npcReaction: "The Sunscorched Dunes—Nomad Sage Zahra's Mirage Oasis! Complete our vanguard push and Lyra in Valenhold will point you straight to her desert expedition."
+          },
+          {
+            id: 'kaelen_chat_gear',
+            label: 'Any tips for gearing up in Era 3?',
+            playerLine: "How should a {classTitle} prepare for Level 50–60 enemies here?",
+            npcReaction: "Claim your 2nd Job at Level 30, complete the Ashen Ruins & Citadel Diary for +10% Boss Drop Luck, and forge an Ashen Sovereign weapon once you secure an Emberforged Titan Core!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_ash_watcher: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "So another champion braves the basalt rim! I'm Ash-Watcher Ignis—chronicler of the Caldera Watch. Few heroes ever make it past Glacier Ridge to stand where you stand, {playerName}.",
+        replies: [
+          {
+            id: 'ignis_intro_core',
+            label: 'What lies inside the Caldera Core to the east?',
+            playerLine: "I've crossed half of Lutik to get here. What's waiting inside Caldera Core?",
+            npcReaction: "Obsidian veins, volcanic ley-lines, and Infernal Behemoths guarding the molten heart of the mountain. Even a seasoned {classTitle} should carry Supreme Potions and hearty Caldera Feasts before stepping east!",
+            npcFollowUp: "Our Caldera Watch Board beside me posts daily volcanic contracts—and completing the Obsidian Caldera Diary unlocks the Mythic Magma Drake mount."
+          },
+          {
+            id: 'ignis_intro_wyrm',
+            label: 'Tell me about the Caldera World Boss.',
+            playerLine: "Does the Caldera Wyrm still circle these lava flows?",
+            npcReaction: "Aye—when the sky glows crimson above the rim, every guild in Valenhold rides here to face it. Keep your dodge ready when its meteor rings light up the stone!",
+            npcFollowUp: "Fish the magma pools for Cinderfish and harvest Emberbloom nearby—those provisions keep even solo vanguard runs alive."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "The mountain hums louder every night, {playerName}. You've earned the respect of everyone on the Caldera Watch.",
+        replies: [
+          {
+            id: 'ignis_chat_endgame',
+            label: 'How do I unlock the Mythic Magma Drake?',
+            playerLine: "What does it take to earn the Mythic Magma Drake mount here?",
+            npcReaction: "Complete all three milestones in the Obsidian Caldera Achievement Diary—reach Level 125 with your 2nd Job, slay 15 Caldera foes, and unlock 20 Collection Log entries!"
+          },
+          {
+            id: 'ignis_chat_craft',
+            label: 'What resources are unique to the Caldera?',
+            playerLine: "Are there rare gathering materials I should watch out for on the rim and Core?",
+            npcReaction: "Magma Ore and Emberbloom line the outer rim, while pure Obsidian Ore and Caldera Essence wait inside Caldera Core. Every bit feeds top-tier endgame gear and runes."
+          }
+        ]
+      }
+    ]
   }
 };
 
@@ -2657,6 +2798,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "Tell me how many to clear—I'm on it!",
           playerLine: "Leave the scorpions and djinns to me, Zahra! How many do we need to push back?",
           npcReaction: "Clear 3 Dune Scorpions and 2 Sand Djinns across the Sunscorched Dunes, then hurry back here so we can reopen the compass road!"
+        },
+        {
+          id: 'sands_zahra_tactics',
+          label: 'Any tips for fighting Sand Djinns?',
+          playerLine: "I've dealt with desert beasts before, but what makes Sand Djinns tricky?",
+          npcReaction: "Keep moving when their whirlwinds gather and drink a Cleanse Draught if a Scorpion clips you. Clear 3 Dune Scorpions and 2 Sand Djinns, then report straight back to camp!"
         }
       ]
     }
@@ -2677,6 +2824,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "Happy to help—what's happening on Frostpeak?",
           playerLine: "Glad the caravans are safe! What's waiting up north in the snow?",
           npcReaction: "Take your desert rewards first—then speak to me whenever you're ready for Crown of Frostpeak!"
+        },
+        {
+          id: 'sands_done_rest',
+          label: "I'll resupply before heading north.",
+          playerLine: "That sun was brutal—let me patch up my gear and stock rations before climbing into the frost.",
+          npcReaction: "Smart {classTitle}! Rest by our oasis fires, check the Dunes Quest Board if you want extra contracts, and speak to me when you're ready for Frostpeak."
         }
       ]
     }
@@ -2693,6 +2846,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "I'm climbing Frostpeak right away!",
           playerLine: "Eirik won't have to hold that ridge alone—I'm heading up to Frostpeak Summit!",
           npcReaction: "Pack warm cloaks and strong potions, {classTitle}. Find Frostwarden Eirik at the northern watch camp and tell him Zahra sent Valenhold's best!"
+        },
+        {
+          id: 'frost_acc_signals',
+          label: 'Why did the northern signal fires go dark?',
+          playerLine: "Eirik isn't the type to let his watch fires die—what hit the Summit so hard?",
+          npcReaction: "Scouts saw Glacier Wyrms circling the mountain rune seal and Frost Yetis smashing the supply sleds. Climb to Frostpeak Summit and reinforce Eirik before the seal gives out!"
         }
       ]
     }
@@ -2713,6 +2872,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: 'Give me the battle plan, Eirik!',
           playerLine: "Tell me what needs killing and what needs sealing!",
           npcReaction: "Drive back 3 Frost Yetis and 2 Glacier Wyrms on Frostpeak Summit, attune a fresh rune at any Runic Altar, and bring word straight back to me!"
+        },
+        {
+          id: 'frost_eirik_seal',
+          label: 'How do I reinforce the mountain rune seal?',
+          playerLine: "I can handle the Yetis and Wyrms—what kind of rune does the ward stone need?",
+          npcReaction: "Any freshly attuned rune from a Runic Altar will lock the crack tight once the pack is thinned! Bring down 3 Frost Yetis and 2 Glacier Wyrms, craft a rune, and hurry back here."
         }
       ]
     }
@@ -2733,6 +2898,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: 'Nothing beats a good mountain brawl!',
           playerLine: "Cold wind, tough wyrms, great loot—anytime, Eirik!",
           npcReaction: "Hah! Spoken like a legend of the peaks. Rest by the brazier whenever you pass through!"
+        },
+        {
+          id: 'frost_done_beyond',
+          label: 'What lies beyond Glacier Ridge?',
+          playerLine: "With the Summit steady, what's waiting farther along the high pass?",
+          npcReaction: "Glacier Ridge leads toward the volcanic heart of the Obsidian Caldera—where fire never dies. Strengthen your gear here and speak to Lyra or Vex when you're ready for the final march!"
         }
       ]
     }
@@ -2893,6 +3064,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "I'm ready for the Caldera—sign me up!",
           playerLine: "Let's test my build against the fiercest monsters in Lutik—I'm heading into the Caldera!",
           npcReaction: "Bring Supreme Potions and Cleanse Draughts! Break the Caldera vanguard and Core, then come claim your Sovereign relic."
+        },
+        {
+          id: 'caldera_acc_intel',
+          label: 'Is anyone holding a watch inside the Caldera?',
+          playerLine: "Any friendly faces down by the volcanic rim, or am I completely on my own?",
+          npcReaction: "Ash-Watcher Ignis keeps a stone lookout by the Caldera entrance—talk to him if you want volcanic lore or tips before diving into Caldera Core!"
         }
       ]
     }
@@ -2913,6 +3090,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "Best fight I've had yet!",
           playerLine: "That was intense—thanks for the Sovereign Mantle, Vex!",
           npcReaction: "You're officially in the top tier of Valenhold champions now!"
+        },
+        {
+          id: 'caldera_done_rift',
+          label: "I felt something deeper stirring in the Core.",
+          playerLine: "The magma shook right as the last vanguard fell—is the Caldera really quiet?",
+          npcReaction: "Sharp instincts, {classTitle}. Lyra's scouts spotted a volcanic rift tearing open inside Caldera Core—talk to her as soon as you've caught your breath!"
         }
       ]
     }
@@ -3110,6 +3293,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "I'll slay the Behemoths and seal the rift!",
           playerLine: "Valenhold won't burn on my watch, Lyra—I'll defeat 3 Infernal Behemoths and attune the sealing rune!",
           npcReaction: "All of Valenhold stands behind you, {classTitle}. Bring down 3 Infernal Behemoths in Caldera Core, craft 1 rune at any Runic Altar, and return victorious!"
+        },
+        {
+          id: 'ignis_acc_fate',
+          label: 'What happens if the volcanic rift stays open?',
+          playerLine: "How bad is this rift inside Caldera Core, Lyra?",
+          npcReaction: "Left unchecked, molten tremors would crack Glacier Ridge and spill ash straight across the Heartland. Fell 3 Infernal Behemoths, bind a sealing rune at a Runic Altar, and close it for good!"
         }
       ]
     }
@@ -3130,6 +3319,156 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: 'From Starfall Isle all the way to the Caldera!',
           playerLine: "What a journey—from my first slime outside Valenhold to sealing the Caldera rift!",
           npcReaction: "And your legend has only begun, {playerName}. Every tavern from Mirrorlake to Frostpeak will sing your name!"
+        },
+        {
+          id: 'ignis_done_endgame',
+          label: 'What challenges still await a Sovereign?',
+          playerLine: "Now that the Caldera rift is sealed, where does a {classTitle} test their limits next?",
+          npcReaction: "Challenge Mythic Rifts, hunt World Bosses across the eras, master every Zone Diary, and forge Masterwork relics at the Master Foundry!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_msq_ashen_vanguard': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Good steel arrives at last, {playerName}! Orc Marauders and Ember Imps have overrun Ashen Ruins, and Dreadblades hold Ashen Citadel to the south—cutting off our caravan road to Sunscorched Dunes. Will you spearhead the breakthrough?",
+      replies: [
+        {
+          id: 'ashen_msq_acc_go',
+          label: "Count me in—I'll break the blockade!",
+          playerLine: "I'm ready, Marshal Kaelen! Tell me where to hit the Ruins and Citadel vanguard first.",
+          npcReaction: "Break 8 Orc Marauders or Ember Imps here in Ashen Ruins, then push south into Ashen Citadel to crush 6 Dreadblades or Golems. Report back once the eastern road is clear!"
+        },
+        {
+          id: 'ashen_msq_acc_reward',
+          label: 'What is holding the eastern caravan road?',
+          playerLine: "Why are Dreadblades reinforcing Ashen Citadel so heavily right now?",
+          npcReaction: "They've forged a war-core out of molten titan slag to seal the pass to Sunscorched Dunes. Shatter their lines in the Ruins and Citadel, and I'll hand you our captured Emberforged Titan Core!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_msq_ashen_vanguard:report_kaelen_vanguard': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Both Ashen Ruins and the Ashen Citadel blockade are broken, Marshal Kaelen—the road to Sunscorched Dunes stands open!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Masterfully fought, {playerName}! Our desert couriers are already saddling up for Sunscorched Dunes. Take this Emberforged Titan Core and Vanguard cache—Lyra at Valenhold Guild Hall has urgent word from Nomad Sage Zahra!",
+      replies: [
+        {
+          id: 'ashen_msq_done_forge',
+          label: "I'll take this Titan Core straight to the Master Foundry!",
+          playerLine: "An Emberforged Titan Core! Orin's Master Foundry is going to roar with this!",
+          npcReaction: "Pair it with Mithril Bars at a Tier 3 Master Foundry to forge an Ashen Sovereign weapon—it'll serve you well in the desert sands ahead!"
+        },
+        {
+          id: 'ashen_msq_done_dunes',
+          label: "I'll check in with Lyra and ride for the Dunes.",
+          playerLine: "Good to see the vanguard holding strong, Kaelen. I'll head back to Lyra and see what Zahra needs!",
+          npcReaction: "Safe travels, {classTitle}—and check the Ruins Quest Board anytime you want extra contracts out here on the front!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_hunt_outpost_catacombs': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "POSTED BY SCOUT CAPTAIN DREN: Goblin raiders keep swarming the timber stockade, {playerName}! Defeat 25 monsters in Goblin Outpost and return to this board for your frontier payout.",
+      replies: [
+        {
+          id: 'hunt_outpost_go',
+          label: "I'll clear 25 raiders at Goblin Outpost!",
+          playerLine: "Consider the stockade cleared—I'll take down 25 Goblin Outpost raiders and claim the bounty.",
+          npcReaction: "Warrant pinned! Defeat 25 foes in Goblin Outpost and return to the Outpost Bounty Board for your reward."
+        },
+        {
+          id: 'hunt_outpost_tips',
+          label: 'Any tips for hunting here?',
+          playerLine: "Anything to watch out for around the Goblin Outpost trenches?",
+          npcReaction: "Keep an eye on Goblin Scouts sniping from range and pair this warrant with daily board contracts to double your XP!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_hunt_outpost_catacombs:claim_outpost_board': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Twenty-five Goblin Outpost raiders cleared out—turning in the frontier warrant!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Warrant verified by Captain Dren's mark, {playerName}! Collect your Era 2 Hero XP, gold, Starlight Stones, and 60% Weapon Scroll from the bounty chest.",
+      replies: [
+        {
+          id: 'hunt_outpost_done_ok',
+          label: 'Great haul—on to Sunken Catacombs!',
+          playerLine: "Solid bounty—time to push deeper into the frontier!",
+          npcReaction: "The timber roads stay clear thanks to heroes like you, {classTitle}!"
+        },
+        {
+          id: 'hunt_outpost_done_more',
+          label: "I'll grab a daily contract while I'm here.",
+          playerLine: "Let's see what other contracts are pinned to the Outpost Board today!",
+          npcReaction: "Fresh contracts rotate daily—check back anytime!"
+        }
+      ]
+    }
+  ],
+
+  'accept:quest_hunt_ruins_citadel': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "POSTED BY MARSHAL KAELEN: Orc warbands and Ember Imps are choking the ruins courtyard, {playerName}. Defeat 25 monsters in Ashen Ruins and report back to this warboard!",
+      replies: [
+        {
+          id: 'hunt_ruins_go',
+          label: "I'll break 25 warband foes in Ashen Ruins!",
+          playerLine: "I'll push those Orc Marauders and Ember Imps straight back—25 kills coming right up.",
+          npcReaction: "Warfront order signed! Defeat 25 foes in Ashen Ruins and return to the Shattered Citadel Warboard to collect your payout."
+        },
+        {
+          id: 'hunt_ruins_tips',
+          label: 'What makes the Ashen Ruins warband dangerous?',
+          playerLine: "Should I pack anything special for the Orc Marauders and Ember Imps?",
+          npcReaction: "Orc Marauders cleave hard in packs while Ember Imps hurl fire bolts—bring strong potions and check Marshal Kaelen's quest while you're out there!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_hunt_ruins_citadel:claim_ruins_board': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Twenty-five Ashen Ruins warband foes defeated—signing off on Marshal Kaelen's warfront warrant!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Warfront seal stamped, {playerName}! Marshal Kaelen authorizes your Era 3 Hero XP, gold, Starlight Stones, and Warding Charm!",
+      replies: [
+        {
+          id: 'hunt_ruins_done_ok',
+          label: 'The Ruins courtyard is ours!',
+          playerLine: "Good fight out there—ready to march toward Ashen Citadel and the Dunes!",
+          npcReaction: "Valenhold's vanguard stands stronger for every blade you shatter, {classTitle}!"
+        },
+        {
+          id: 'hunt_ruins_done_forge',
+          label: "Time to put these Starlight Stones to work!",
+          playerLine: "These Starlight Stones and Warding Charm will go straight into upgrading my gear!",
+          npcReaction: "Sharp steel wins wars—return to the Warboard anytime for fresh Era 3 contracts!"
         }
       ]
     }

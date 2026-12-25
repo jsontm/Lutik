@@ -1217,7 +1217,7 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
     drawIllustratedValenholdBuilding(ctx, b, offsetX, offsetY, tilePx);
   }
 
-  // 5. Village & Quarry World Props (fences, boulders, stumps, braziers, crystals, archery targets, minecarts)
+  // 5. Village, Outpost & Quarry World Props (full PropKind coverage across all 7 Eras)
   const props = getZoneWorldProps(map.id);
   if (props && props.length > 0) {
     ctx.save();
@@ -1232,6 +1232,13 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
           ctx.moveTo(offsetX + p.x * tilePx, py + tilePx * 0.2);
           ctx.lineTo(offsetX + (p.x + 1) * tilePx, py + tilePx * 0.2);
           ctx.stroke();
+          break;
+        case 'fence_post':
+          ctx.fillStyle = '#6b4222';
+          ctx.strokeStyle = '#362110';
+          ctx.lineWidth = 1;
+          ctx.fillRect(px - tilePx * 0.1, py - tilePx * 0.12, tilePx * 0.2, tilePx * 0.24);
+          ctx.strokeRect(px - tilePx * 0.1, py - tilePx * 0.12, tilePx * 0.2, tilePx * 0.24);
           break;
         case 'rock':
           ctx.fillStyle = '#8b8378';
@@ -1262,7 +1269,8 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
           ctx.fill();
           break;
         case 'arcane_crystal':
-          ctx.fillStyle = '#38bdf8';
+        case 'spell_pedestal':
+          ctx.fillStyle = p.kind === 'arcane_crystal' ? '#38bdf8' : '#a78bfa';
           ctx.strokeStyle = '#1e3a8a';
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -1272,6 +1280,13 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
           ctx.lineTo(px - tilePx * 0.16, py);
           ctx.closePath();
           ctx.fill();
+          ctx.stroke();
+          break;
+        case 'arcane_circle':
+          ctx.strokeStyle = 'rgba(139, 92, 246, 0.58)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(4, tilePx * 0.38), 0, Math.PI * 2);
           ctx.stroke();
           break;
         case 'archery_target':
@@ -1288,11 +1303,87 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
           ctx.fill();
           break;
         case 'supply_crates':
-          ctx.fillStyle = '#a4713b';
+        case 'coin_chest':
+          ctx.fillStyle = p.kind === 'coin_chest' ? '#d97706' : '#a4713b';
           ctx.strokeStyle = '#4a2b10';
           ctx.lineWidth = 1;
           ctx.fillRect(px - tilePx * 0.2, py - tilePx * 0.16, tilePx * 0.4, tilePx * 0.32);
           ctx.strokeRect(px - tilePx * 0.2, py - tilePx * 0.16, tilePx * 0.4, tilePx * 0.32);
+          if (p.kind === 'coin_chest') {
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(px - tilePx * 0.06, py - tilePx * 0.04, tilePx * 0.12, tilePx * 0.08);
+          }
+          break;
+        case 'weapon_rack':
+        case 'bow_rack':
+        case 'knight_armor_stand':
+          ctx.fillStyle = '#78716c';
+          ctx.strokeStyle = '#292524';
+          ctx.lineWidth = 1;
+          ctx.fillRect(px - tilePx * 0.22, py - tilePx * 0.12, tilePx * 0.44, tilePx * 0.24);
+          ctx.strokeRect(px - tilePx * 0.22, py - tilePx * 0.12, tilePx * 0.44, tilePx * 0.24);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(px - tilePx * 0.14, py - tilePx * 0.05, tilePx * 0.28, tilePx * 0.08);
+          break;
+        case 'shield_banner':
+          ctx.fillStyle = '#b91c1c';
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px - tilePx * 0.14, py - tilePx * 0.2);
+          ctx.lineTo(px + tilePx * 0.14, py - tilePx * 0.2);
+          ctx.lineTo(px + tilePx * 0.14, py + tilePx * 0.08);
+          ctx.lineTo(px, py + tilePx * 0.22);
+          ctx.lineTo(px - tilePx * 0.14, py + tilePx * 0.08);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case 'war_table':
+        case 'banquet_table':
+        case 'bookshelf':
+        case 'herb_shelf':
+          ctx.fillStyle = p.kind === 'herb_shelf' ? '#3f6212' : '#7c4a21';
+          ctx.strokeStyle = '#362110';
+          ctx.lineWidth = 1;
+          ctx.fillRect(px - tilePx * 0.26, py - tilePx * 0.16, tilePx * 0.52, tilePx * 0.32);
+          ctx.strokeRect(px - tilePx * 0.26, py - tilePx * 0.16, tilePx * 0.52, tilePx * 0.32);
+          break;
+        case 'ingot_stack':
+          ctx.fillStyle = '#d97706';
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 1;
+          ctx.fillRect(px - tilePx * 0.2, py - tilePx * 0.1, tilePx * 0.4, tilePx * 0.22);
+          ctx.strokeRect(px - tilePx * 0.2, py - tilePx * 0.1, tilePx * 0.4, tilePx * 0.22);
+          ctx.fillStyle = '#fde68a';
+          ctx.fillRect(px - tilePx * 0.12, py - tilePx * 0.18, tilePx * 0.24, tilePx * 0.1);
+          break;
+        case 'coal_bin':
+          ctx.fillStyle = '#292524';
+          ctx.strokeStyle = '#57534e';
+          ctx.lineWidth = 1;
+          ctx.fillRect(px - tilePx * 0.2, py - tilePx * 0.16, tilePx * 0.4, tilePx * 0.32);
+          ctx.strokeRect(px - tilePx * 0.2, py - tilePx * 0.16, tilePx * 0.4, tilePx * 0.32);
+          break;
+        case 'quench_trough':
+          ctx.fillStyle = '#57534e';
+          ctx.fillRect(px - tilePx * 0.24, py - tilePx * 0.14, tilePx * 0.48, tilePx * 0.28);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(px - tilePx * 0.18, py - tilePx * 0.08, tilePx * 0.36, tilePx * 0.16);
+          break;
+        case 'grindstone':
+          ctx.fillStyle = '#94a3b8';
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2.6, tilePx * 0.18), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case 'mine_timber_arch':
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = Math.max(2, tilePx * 0.14);
+          ctx.strokeRect(px - tilePx * 0.32, py - tilePx * 0.24, tilePx * 0.64, tilePx * 0.48);
           break;
         case 'mine_rail_h':
           ctx.strokeStyle = '#524944';
@@ -1313,6 +1404,12 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
           ctx.fillStyle = '#d97706';
           ctx.fillRect(px - tilePx * 0.16, py - tilePx * 0.1, tilePx * 0.32, tilePx * 0.16);
           break;
+        case 'fern':
+          ctx.fillStyle = 'rgba(46, 125, 50, 0.55)';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(1.6, tilePx * 0.12), 0, Math.PI * 2);
+          ctx.fill();
+          break;
         case 'flowers_gold':
         case 'flowers_red':
         case 'flowers_blue':
@@ -1331,6 +1428,59 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
       }
     }
     ctx.restore();
+  }
+
+  // 5b. Regional Outpost & Crafting Station Landmarks (Anvils, Hearths, Runic Altars, Quest Boards)
+  const drawStationLandmark = (
+    tx: number,
+    ty: number,
+    fill: string,
+    stroke: string,
+    shape: 'square' | 'diamond' | 'hearth'
+  ) => {
+    const cx = offsetX + (tx + 0.5) * tilePx;
+    const cy = offsetY + (ty + 0.5) * tilePx;
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.3;
+    if (shape === 'hearth') {
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(3.6, tilePx * 0.28), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1.8, tilePx * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (shape === 'diamond') {
+      const r = Math.max(4, tilePx * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + r, cy);
+      ctx.lineTo(cx, cy + r);
+      ctx.lineTo(cx - r, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      const r = Math.max(3.5, tilePx * 0.26);
+      ctx.fillRect(cx - r, cy - r * 0.78, r * 2, r * 1.56);
+      ctx.strokeRect(cx - r, cy - r * 0.78, r * 2, r * 1.56);
+    }
+    ctx.restore();
+  };
+
+  for (const st of map.resourceNodes ?? []) {
+    if (st.kind === 'campfire') {
+      drawStationLandmark(st.x, st.y, '#ea580c', '#431407', 'hearth');
+    } else if (st.kind === 'anvil') {
+      drawStationLandmark(st.x, st.y, '#64748b', '#0f172a', 'square');
+    } else if (st.kind === 'cauldron') {
+      drawStationLandmark(st.x, st.y, '#15803d', '#052e16', 'hearth');
+    } else if (st.kind === 'rune_altar') {
+      drawStationLandmark(st.x, st.y, '#8b5cf6', '#2e1065', 'diamond');
+    }
   }
 
   // 6. Shrines & Obelisks baked into terrain layer

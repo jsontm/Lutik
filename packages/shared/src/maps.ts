@@ -981,7 +981,28 @@ function buildRuins(): ZoneBlueprint {
       spawnX: 11,
       spawnY: 2,
       tiles,
-      npcs: [],
+      npcs: [
+        {
+          id: 'npc_kaelen',
+          name: 'Vanguard Marshal Kaelen',
+          role: 'explorer',
+          x: 9,
+          y: 3,
+          sprite: 'npc_instructor_knight',
+          dialogue:
+            'Hold the line, adventurer! The Ashen Ruins are only the outer courtyard—beyond the southern breach lies Ashen Citadel and the Emberforged Titan.'
+        },
+        {
+          id: 'board_ruins',
+          name: 'Shattered Citadel Warboard',
+          role: 'quest_board',
+          x: 13,
+          y: 3,
+          sprite: 'quest_board',
+          dialogue:
+            'Era 3 Warfront orders, Citadel siege bounties, and Mithril/Emberroot supply requisitions.'
+        }
+      ],
       resourceNodes: [
         {
           id: 'herb_emberroot_ruins_1',
@@ -1008,6 +1029,19 @@ function buildRuins(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 14_000
+        },
+        {
+          id: 'ore_mithril_ruins_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Mithril Vein (Lv.5)',
+          x: 19,
+          y: 15,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 22_000
         }
       ],
       portals: [
@@ -2591,6 +2625,16 @@ function buildObsidianCaldera(): ZoneBlueprint {
       tiles,
       npcs: [
         {
+          id: 'npc_ash_watcher',
+          name: 'Ash-Watcher Ignis',
+          role: 'explorer',
+          x: 6,
+          y: 11,
+          sprite: 'npc_slayer',
+          dialogue:
+            'Only seasoned 2nd-Job champions endure the air of Obsidian Caldera. Keep your remedies ready—beyond the eastern lava arch beats the Caldera Core.'
+        },
+        {
           id: 'board_caldera',
           name: 'Caldera Watch Board',
           role: 'quest_board',
@@ -3763,7 +3807,28 @@ function buildGoblinOutpost(): ZoneBlueprint {
       spawnX: 13,
       spawnY: 2,
       tiles,
-      npcs: [],
+      npcs: [
+        {
+          id: 'npc_dren',
+          name: 'Scout Captain Dren',
+          role: 'explorer',
+          x: 11,
+          y: 3,
+          sprite: 'npc_instructor_ranger',
+          dialogue:
+            'Keep your head low, traveler. Goblin raiders hold the timber stockade south of here, and the western tunnel drops straight into Sunken Catacombs.'
+        },
+        {
+          id: 'board_goblin_outpost',
+          name: 'Outpost Bounty Board',
+          role: 'quest_board',
+          x: 15,
+          y: 3,
+          sprite: 'quest_board',
+          dialogue:
+            'Era 2 frontier contracts, Goblin Outpost raider sweeps, and Sunken Catacombs undead warrants.'
+        }
+      ],
       resourceNodes: [
         {
           id: 'campfire_goblin_outpost',
@@ -3871,6 +3936,32 @@ function buildSunkenCatacombs(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 14_000
+        },
+        {
+          id: 'ore_iron_catacombs_1',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Crypt Iron Seam (Lv.3)',
+          x: 22,
+          y: 15,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 19_000
+        },
+        {
+          id: 'herb_emberroot_catacombs_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Crypt Emberroot Patch (Lv.5)',
+          x: 6,
+          y: 15,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
         }
       ],
       portals: [
@@ -3960,6 +4051,32 @@ function buildAshenCitadel(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 20_000
+        },
+        {
+          id: 'ore_mithril_citadel_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Citadel Mithril Seam (Lv.5)',
+          x: 22,
+          y: 15,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'essence_citadel_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Sanctum Rune Obelisk (Lv.1)',
+          x: 13,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
         }
       ],
       portals: [
@@ -4045,6 +4162,32 @@ function buildMirageCanyon(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 22_000
+        },
+        {
+          id: 'essence_mirage_1',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Mirage Pure Essence Spire (Lv.6)',
+          x: 5,
+          y: 16,
+          reqLevel: 6,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'ore_mithril_mirage_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Red-Sand Mithril Seam (Lv.5)',
+          x: 19,
+          y: 4,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 22_000
         }
       ],
       portals: [
@@ -4123,6 +4266,32 @@ function buildGlacierRidge(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 25_000
+        },
+        {
+          id: 'ore_starlight_glacier_1',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Glacial Starlight Vein (Lv.7)',
+          x: 22,
+          y: 4,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 26_000
+        },
+        {
+          id: 'essence_glacier_1',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Rime Pure Essence Pillar (Lv.6)',
+          x: 22,
+          y: 15,
+          reqLevel: 6,
+          hp: 2,
+          maxHp: 2,
+          depletedUntil: 0,
+          respawnMs: 18_000
         }
       ],
       portals: [

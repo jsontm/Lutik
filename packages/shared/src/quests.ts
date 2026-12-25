@@ -823,7 +823,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     category: 'story',
     storyLine: 'main',
     chapterLabel: 'Ch. 6',
-    nextQuestId: 'quest_sands_of_compass',
+    nextQuestId: 'quest_msq_ashen_vanguard',
     questPoints: 3,
     shortSummary:
       'Era 2 Finale: brave the Sunken Catacombs, clear 30 undead, complete the Sunken Sanctum Party Quest (Lv. 28–40, solo or with friends!), and topple the Abyssal Archlich!',
@@ -1305,6 +1305,93 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     completionSummary:
       'You mastered the basics of Herblore at the Valenhold Alchemy Cauldron, earning Scholar Elixirs and Waystone Runes from Bram!'
+  },
+
+  quest_msq_ashen_vanguard: {
+    id: 'quest_msq_ashen_vanguard',
+    order: 5.5,
+    name: 'March of the Ashen Vanguard',
+    difficulty: 'intermediate',
+    category: 'story',
+    storyLine: 'main',
+    chapterLabel: 'Ch. 6.5',
+    nextQuestId: 'quest_sands_of_compass',
+    questPoints: 2,
+    shortSummary:
+      'Era 3 Warfront Storyline: rally with Vanguard Marshal Kaelen in Ashen Ruins, shatter the Orc Marauder vanguard, push into Ashen Citadel, and open the eastern gate to Sunscorched Dunes.',
+    startNpcId: 'npc_kaelen',
+    startNpcName: 'Vanguard Marshal Kaelen',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins — Northern Vanguard Camp',
+    startHint:
+      'Travel south from Valenhold Haven into Ashen Ruins (Lv. 41–50) and speak to Vanguard Marshal Kaelen once you reach Level 42.',
+    requirements: {
+      minLevel: 42
+    },
+    acceptDialogue: {
+      greeting:
+        'Good steel arrives at last! Orc Marauders and Ember Imps have overrun Ashen Ruins, and Dreadblades hold Ashen Citadel to the south—cutting off our caravan road to Sunscorched Dunes. Will you spearhead the breakthrough?',
+      acceptLabel: 'Begin Era 3 Story: March of the Ashen Vanguard',
+      acceptedReply:
+        'Break the Orc Marauders and Ember Imps here in Ashen Ruins first, then press south into Ashen Citadel and report back once the road east stands open!'
+    },
+    stages: [
+      {
+        id: 'clear_ruins_front',
+        journalEntry:
+          'Vanguard Marshal Kaelen asked me to push back 8 Orc Marauders or Ember Imps contesting the courtyard of Ashen Ruins.',
+        objectiveLabel: 'Defeat 8 foes in Ashen Ruins',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'ruins',
+          count: 8,
+          targetName: 'Ashen Ruins Foes'
+        }
+      },
+      {
+        id: 'breach_ashen_citadel',
+        journalEntry:
+          'Ashen Ruins is steadied! Next I must march south into Ashen Citadel and defeat 6 Crypt Dreadblades or Ashen Golems blocking the eastern desert gate.',
+        objectiveLabel: 'Defeat 6 foes in Ashen Citadel',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'ashen_citadel',
+          count: 6,
+          targetName: 'Ashen Citadel Vanguard'
+        }
+      },
+      {
+        id: 'report_kaelen_vanguard',
+        journalEntry:
+          'The Ashen Citadel blockade is broken and the eastern road to Sunscorched Dunes is clear! I should report back to Vanguard Marshal Kaelen in Ashen Ruins.',
+        objectiveLabel: 'Return to Vanguard Marshal Kaelen in Ashen Ruins',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_kaelen',
+          buttonLabel: '[Ashen Vanguard] Report Citadel Road Secured',
+          npcReply:
+            'Masterfully fought! Our desert couriers can ride east into Sunscorched Dunes once more. Take this Emberforged Titan Core and Vanguard cache—Lyra at Valenhold Guild Hall has urgent word from Nomad Sage Zahra!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1350,
+      xp: 4800,
+      skillXp: { smithing: 220 },
+      items: [
+        { templateId: 'ashen_titan_core', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: [
+        '2 Quest Points & 4,800 Character XP',
+        '1× Emberforged Titan Core (Forges Lv.56 Era 3 Masterworks!)',
+        '4× Starlight Stone, 1× Warding Charm, 220 Smithing XP & 1,350 Gold'
+      ]
+    },
+    completionSummary:
+      'You broke the Ashen Ruins and Ashen Citadel blockade alongside Vanguard Marshal Kaelen, earning an Emberforged Titan Core and clearing the caravan pass to Sunscorched Dunes!'
   },
 
   quest_sands_of_compass: {
@@ -3272,6 +3359,126 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['2 Quest Points & 36,000 Hero XP', '8× Starlight Stone & 2× Warding Charm', '5,800 Gold Bounty']
     },
     completionSummary: 'You dominated the volcanic rim and claimed the Caldera Watch Board bounty!'
+  },
+
+  quest_hunt_outpost_catacombs: {
+    id: 'quest_hunt_outpost_catacombs',
+    order: 35.1,
+    name: 'Hunt: Outpost & Catacomb Reckoning',
+    category: 'combat',
+    difficulty: 'intermediate',
+    storyLine: 'side',
+    isGrindHunt: true,
+    questPoints: 2,
+    startNpcId: 'board_goblin_outpost',
+    startNpcName: 'Outpost Bounty Board',
+    startZoneId: 'goblin_outpost',
+    startLocationHint: 'Goblin Outpost — North Watchpost Board',
+    startHint: 'Check the Outpost Bounty Board in Goblin Outpost at Level 22+ for this 25-kill Era 2 frontier hunt.',
+    shortSummary:
+      'Regional board warrant: thin out 25 raiders at Goblin Outpost for generous Era 2 Hero XP, Starlight Stones, and a 60% Weapon Scroll.',
+    requirements: { minLevel: 22 },
+    acceptDialogue: {
+      greeting:
+        'POSTED BY SCOUT CAPTAIN DREN: Goblin raiders keep swarming the timber stockade! Defeat 25 monsters in Goblin Outpost and collect your frontier payout at the board.',
+      acceptLabel: 'Accept Hunt: Outpost & Catacomb Reckoning (25 Kills)',
+      acceptedReply: 'Warrant pinned! Defeat 25 Goblin Outpost foes and claim your bounty at the board.'
+    },
+    stages: [
+      {
+        id: 'cull_outpost_25',
+        journalEntry: 'I pulled an Era 2 warrant from the Outpost Bounty Board: defeat 25 monsters in Goblin Outpost.',
+        objectiveLabel: 'Defeat 25 monsters in Goblin Outpost',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'goblin_outpost',
+          count: 25,
+          targetName: 'Goblin Outpost Raiders'
+        }
+      },
+      {
+        id: 'claim_outpost_board',
+        journalEntry: 'I cleared 25 raiders at Goblin Outpost! Return to the Outpost Bounty Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Outpost Bounty Board',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'board_goblin_outpost',
+          buttonLabel: '[Board Warrant] Claim Outpost Frontier Payout',
+          npcReply: 'Outpost Bounty Board stamped PAID! Scout Captain Dren sends his regards.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1150,
+      xp: 4800,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'scroll_60_atk', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 4,800 Hero XP', '4× Starlight Stone & 1× 60% Weapon Scroll', '1,150 Gold Bounty']
+    },
+    completionSummary: 'You broke the Goblin Outpost stockade push and claimed the Outpost Bounty Board warrant!'
+  },
+
+  quest_hunt_ruins_citadel: {
+    id: 'quest_hunt_ruins_citadel',
+    order: 35.2,
+    name: 'Hunt: Shattered Ruins Warfront',
+    category: 'combat',
+    difficulty: 'experienced',
+    storyLine: 'side',
+    isGrindHunt: true,
+    questPoints: 2,
+    startNpcId: 'board_ruins',
+    startNpcName: 'Shattered Citadel Warboard',
+    startZoneId: 'ruins',
+    startLocationHint: 'Ashen Ruins — Northern Vanguard Warboard',
+    startHint: 'Check the Shattered Citadel Warboard in Ashen Ruins at Level 44+ for this 25-kill Era 3 hunt.',
+    shortSummary:
+      'Regional board warrant: push back 25 Orc Marauders and Ember Imps in Ashen Ruins for strong Era 3 Hero XP, Starlight Stones, and a Warding Charm.',
+    requirements: { minLevel: 44 },
+    acceptDialogue: {
+      greeting:
+        'POSTED BY MARSHAL KAELEN: Orc warbands and Ember Imps are choking the ruins courtyard. Defeat 25 monsters in Ashen Ruins and collect your warfront payout at the board!',
+      acceptLabel: 'Accept Hunt: Shattered Ruins Warfront (25 Kills)',
+      acceptedReply: 'Warfront order signed! Defeat 25 Ashen Ruins foes and report back to the board.'
+    },
+    stages: [
+      {
+        id: 'cull_ruins_25',
+        journalEntry: 'I pulled an Era 3 warfront warrant from the Shattered Citadel Warboard: defeat 25 monsters in Ashen Ruins.',
+        objectiveLabel: 'Defeat 25 monsters in Ashen Ruins',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'ruins',
+          count: 25,
+          targetName: 'Ashen Ruins Warband'
+        }
+      },
+      {
+        id: 'claim_ruins_board',
+        journalEntry: 'I drove back 25 foes across Ashen Ruins! Return to the Shattered Citadel Warboard to claim my reward.',
+        objectiveLabel: 'Claim reward at Shattered Citadel Warboard',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'board_ruins',
+          buttonLabel: '[Board Warrant] Claim Warfront Bounty Payout',
+          npcReply: 'Shattered Citadel Warboard stamped PAID! The vanguard pushes south with your momentum.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 2100,
+      xp: 9800,
+      items: [
+        { templateId: 'starlight_stone', quantity: 5 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 9,800 Hero XP', '5× Starlight Stone & 1× Warding Charm', '2,100 Gold Bounty']
+    },
+    completionSummary: 'You shattered the Ashen Ruins frontline and claimed the Warboard bounty!'
   },
 
   // ==================== ERA 1 HEARTLAND CROSS-SKILL & EXPLORATION QUESTS ====================

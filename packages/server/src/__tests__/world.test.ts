@@ -1851,7 +1851,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
     expect(QUEST_LIST.length).toBeGreaterThanOrEqual(35);
-    expect(TOTAL_QUEST_POINTS).toBe(79);
+    expect(TOTAL_QUEST_POINTS).toBe(85);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -2815,7 +2815,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
     expect(COLLECTION_LOG_CATEGORIES.length).toBe(7);
-    expect(ZONE_DIARIES.length).toBe(12);
+    expect(ZONE_DIARIES.length).toBe(14);
 
     const store = new MemoryCharacterStore();
     // rng=0.1 triggers the 20% Ironpeak Diary Double Ingot perk!
