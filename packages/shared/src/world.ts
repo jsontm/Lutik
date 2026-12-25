@@ -5576,6 +5576,11 @@ export class GameWorld {
     const baseXpEach = (tpl.xpReward * riftXpScale * eliteXpScale * partyBonus) / recipients.length;
 
     const isFrontierZone = FRONTIER_EXPEDITION_ZONES.has(zone.id);
+    const isEra2Or3Zone =
+      zone.id === 'goblin_outpost' ||
+      zone.id === 'sunken_catacombs' ||
+      zone.id === 'ruins' ||
+      zone.id === 'ashen_citadel';
     for (const member of recipients) {
       const guildBonuses = this.getGuildBonusesForPlayer(member.state);
       const xpBuffMult = getPlayerXpMultiplier(member.state, nowMs);
@@ -5583,6 +5588,8 @@ export class GameWorld {
       const petXpMult = 1 + (memberPetPerk?.combatXpBonusPct ?? 0);
       const frontierDiaryXpMult =
         isFrontierZone && hasDiaryPerk(member.state, 'dunes_desert_bounty') ? 1.15 : 1;
+      const catacombsDiaryXpMult =
+        isEra2Or3Zone && hasDiaryPerk(member.state, 'catacombs_undead_ward') ? 1.08 : 1;
       const xpEach = Math.max(
         1,
         Math.round(
@@ -5591,6 +5598,7 @@ export class GameWorld {
             xpBuffMult *
             petXpMult *
             frontierDiaryXpMult *
+            catacombsDiaryXpMult *
             combatEventXpMult *
             this.xpMultiplier
         )
@@ -5698,8 +5706,10 @@ export class GameWorld {
     const guildBannerGoldMult = hasGuildBanner ? 1 + GUILD_BANNER_GOLD_BONUS : 1;
     const dunesGoldMult = hasDiaryPerk(killer.state, 'dunes_desert_bounty') ? 1.15 : 1;
     const heartlandGoldMult = hasDiaryPerk(killer.state, 'heartland_frontier_valor') ? 1.08 : 1;
-    const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.15 : 1;
+    const catacombsGoldMult = hasDiaryPerk(killer.state, 'catacombs_undead_ward') ? 1.1 : 1;
+    const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.2 : 1;
     const blightwoodBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'blightwood_boss_fortune') ? 1.1 : 1;
+    const citadelBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'citadel_siege_prowess') ? 1.1 : 1;
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
     const rawGoldDrop = Math.round(
       baseGold *
@@ -5711,6 +5721,7 @@ export class GameWorld {
         guildBannerGoldMult *
         dunesGoldMult *
         heartlandGoldMult *
+        catacombsGoldMult *
         combatEventLootMult
     );
     // Every combat monster always drops a small sum of gold even when no equipment drops!
@@ -5727,6 +5738,7 @@ export class GameWorld {
       (1 + killerGuildBonuses.dropLuckBonus + (killerPetPerk?.dropLuckBonus ?? 0) + collectionBonus.dropLuckBonus) *
       calderaDropLuckMult *
       blightwoodBossLuckMult *
+      citadelBossLuckMult *
       combatEventLootMult;
     for (const entry of tpl.drops) {
       const itemTpl = ITEM_TEMPLATES[entry.templateId];
@@ -11011,9 +11023,23 @@ export class GameWorld {
     const petSkillMult = petPerk?.skillBonusKind === skillKey ? 1 + (petPerk.skillXpBonusPct ?? 0) : 1;
     const activeEvent = this.getActiveMiniEventFor(zone.id, skillKey);
     const eventMult = activeEvent ? 1 + activeEvent.bonusXpPct / 100 : 1;
+    const depthsSkillMult = hasDiaryPerk(sp.state, 'ironpeak_depths_mastery') ? 1.1 : 1;
+    const citadelSmithMineMult =
+      (skillKey === 'mining' || skillKey === 'smithing') && hasDiaryPerk(sp.state, 'citadel_siege_prowess')
+        ? 1.1
+        : 1;
     const scaledAmount = Math.max(
       1,
-      Math.round(amount * (1 + guildGatherBonus) * xpBuffMult * petSkillMult * eventMult * this.skillXpMultiplier)
+      Math.round(
+        amount *
+          (1 + guildGatherBonus) *
+          xpBuffMult *
+          petSkillMult *
+          eventMult *
+          depthsSkillMult *
+          citadelSmithMineMult *
+          this.skillXpMultiplier
+      )
     );
     const leveled = grantSkillXp(sp.state.skills[skillKey], scaledAmount);
     sp.dirtySave = true;

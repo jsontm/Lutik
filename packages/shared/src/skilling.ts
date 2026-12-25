@@ -686,6 +686,12 @@ export function getSmithingRecipeDurationMs(recipe: SmithingRecipeDef): number {
   }
 }
 
+export const BOSS_CORE_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'blightwood_heartcore',
+  'archlich_phylactery_core',
+  'ashen_titan_core'
+]);
+
 export function getSmithingRecipeStationReq(recipe: SmithingRecipeDef): {
   requiredRole: 'smelt' | 'forge';
   minTier: SmithingStationTier;
@@ -700,7 +706,7 @@ export function getSmithingRecipeStationReq(recipe: SmithingRecipeDef): {
       hint: 'Ironpeak Blast Smelter or any Forge Foundry'
     };
   }
-  const requiresBossCore = recipe.ingredients.some((ing) => ing.templateId === 'blightwood_heartcore');
+  const requiresBossCore = recipe.ingredients.some((ing) => BOSS_CORE_TEMPLATE_IDS.has(ing.templateId));
   if (recipe.reqLevel >= 60 || requiresBossCore) {
     return {
       requiredRole: 'forge',
@@ -1761,6 +1767,90 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'blightwood_heartcore', quantity: 1 }
     ],
     summary: 'Masterwork Lv.18 Heartwood Sovereign Mantle (Completes 2pc Heartland Sovereign Set — Tier 3 Foundry!).'
+  },
+  {
+    id: 'smith_phylactery_greatsword',
+    category: 'forge',
+    outputTemplateId: 'phylactery_greatsword',
+    reqLevel: 34,
+    xp: 560,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 5 },
+      { templateId: 'elderwood_log', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'archlich_phylactery_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Masterwork Lv.36 Knight Phylactery Cryptblade (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_phylactery_warbow',
+    category: 'forge',
+    outputTemplateId: 'phylactery_warbow',
+    reqLevel: 34,
+    xp: 560,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 5 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'spider_silk_spool', quantity: 4 },
+      { templateId: 'archlich_phylactery_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Masterwork Lv.36 Bowman Phylactery Soulbow (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_phylactery_runestaff',
+    category: 'forge',
+    outputTemplateId: 'phylactery_runestaff',
+    reqLevel: 34,
+    xp: 560,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'archlich_phylactery_core', quantity: 1 }
+    ],
+    summary: 'Era 2 Masterwork Lv.36 Wizard Phylactery Spirestaff (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ashen_sovereign_blade',
+    category: 'forge',
+    outputTemplateId: 'ashen_sovereign_blade',
+    reqLevel: 52,
+    xp: 980,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 7 },
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'emberroot', quantity: 4 },
+      { templateId: 'ashen_titan_core', quantity: 1 }
+    ],
+    summary: 'Era 3 Masterwork Lv.56 Knight Ashen Sovereign Claymore (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ashen_sovereign_bow',
+    category: 'forge',
+    outputTemplateId: 'ashen_sovereign_bow',
+    reqLevel: 52,
+    xp: 980,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 6 },
+      { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'emberroot', quantity: 4 },
+      { templateId: 'ashen_titan_core', quantity: 1 }
+    ],
+    summary: 'Era 3 Masterwork Lv.56 Bowman Ashen Sovereign Warbow (Requires Tier 3 Master Foundry!).'
+  },
+  {
+    id: 'smith_ashen_sovereign_staff',
+    category: 'forge',
+    outputTemplateId: 'ashen_sovereign_staff',
+    reqLevel: 52,
+    xp: 980,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'rune_essence', quantity: 8 },
+      { templateId: 'ashen_titan_core', quantity: 1 }
+    ],
+    summary: 'Era 3 Masterwork Lv.56 Wizard Ashen Sovereign Scepter (Requires Tier 3 Master Foundry!).'
   }
 ];
 

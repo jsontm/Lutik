@@ -998,6 +998,27 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawEyewear24('cracked');
     case 'gilded_astrolabe_spectacles':
       return drawEyewear24('gilded');
+    // Era 2 & Era 3 Regional Diary Capes, Boss Cores & Masterworks
+    case 'catacombs_diary_cape':
+      return drawCape24('crypt');
+    case 'citadel_diary_cape':
+      return drawCape24('crimson');
+    case 'archlich_phylactery_core':
+      return drawImbuedHeart24();
+    case 'ashen_titan_core':
+      return drawOre24('magma');
+    case 'phylactery_greatsword':
+      return drawSword24('moonlit');
+    case 'phylactery_warbow':
+      return drawBow24('eclipse');
+    case 'phylactery_runestaff':
+      return drawStaff24('archlich');
+    case 'ashen_sovereign_blade':
+      return drawSword24('valen');
+    case 'ashen_sovereign_bow':
+      return drawBow24('eclipse');
+    case 'ashen_sovereign_staff':
+      return drawStaff24('archlich');
   }
 
   // Fallback by template icon category

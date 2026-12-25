@@ -59,6 +59,7 @@ import {
   STARFALL_FINAL_QUEST_ID,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  TOWN_QUEST_BOARDS,
   TUTORIAL_ATTACK_GOAL,
   TUTORIAL_COMBAT_ABILITY_GOAL,
   TUTORIAL_ISLAND_ZONE_ID,
@@ -69,6 +70,7 @@ import {
   TUTORIAL_TOWN_STOP_BY_STEP,
   TUTORIAL_ZONE_IDS,
   WORLD_MAP_ZONE_MAP,
+  ensureTownBoardState,
   xpForNextLevel,
   ZONE_METADATA,
   type ActiveBuff,
@@ -3406,6 +3408,15 @@ function clearReconnectLobbyTimer(): void {
   }
   if (btnReconnectLobby) btnReconnectLobby.hidden = true;
 }
+
+network.subscribeDroppedAction((_msg, status) => {
+  showToast(
+    status === 'reconnecting'
+      ? 'Reconnecting to Lutik… action paused until connection resumes.'
+      : 'Connecting to Lutik… please wait a moment.',
+    'info'
+  );
+});
 
 network.subscribeStatus((status, detail) => {
   if (status === 'reconnecting') {
@@ -8332,10 +8343,30 @@ function updateHud(): void {
     }
   }
   if (dockBadgeQuests) {
-    const claimable = getClaimableDailyBountyCount(selfPlayer.dailyBounties);
-    if (claimable > 0) {
+    let readyCount = getClaimableDailyBountyCount(selfPlayer.dailyBounties);
+    const nowMs = currentSnapshot?.serverTime ?? Date.now();
+    const tbState = ensureTownBoardState(selfPlayer.townBoard, nowMs);
+    for (const c of tbState.activeContracts) {
+      if (!c.claimed && c.progress >= c.target) readyCount++;
+    }
+    let anyBoardChestReady = false;
+    for (const boardId of Object.keys(TOWN_QUEST_BOARDS)) {
+      if (getTownBoardReadyCount(selfPlayer, boardId, nowMs).chestReady) {
+        anyBoardChestReady = true;
+        break;
+      }
+    }
+    if (anyBoardChestReady) readyCount++;
+    for (const [qId, rec] of Object.entries(selfPlayer.quests ?? {})) {
+      if (rec.status !== 'in_progress') continue;
+      const qDef = QUEST_DEFINITIONS[qId];
+      if (!qDef || rec.stage !== qDef.stages.length - 1) continue;
+      const finalObj = qDef.stages[rec.stage]?.objective;
+      if (finalObj?.kind === 'talk_npc') readyCount++;
+    }
+    if (readyCount > 0) {
       dockBadgeQuests.hidden = false;
-      setTextIfChanged(dockBadgeQuests, `${claimable}!`);
+      setTextIfChanged(dockBadgeQuests, `${readyCount}!`);
     } else {
       dockBadgeQuests.hidden = true;
     }

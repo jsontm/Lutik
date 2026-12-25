@@ -27,10 +27,20 @@ export interface LocalNetworkTransport {
 
 const PING_INTERVAL_MS = 5000;
 const WATCHDOG_INTERVAL_MS = 1500;
-const STALE_PROBE_MS = 3200;
-const STALE_RECONNECT_MS = 5200;
-const WAKE_PROBE_TIMEOUT_MS = 1800;
-const CONNECT_TIMEOUT_MS = 6500;
+const STALE_PROBE_MS = 4500;
+const STALE_RECONNECT_MS = 9500;
+const WAKE_PROBE_TIMEOUT_MS = 2600;
+const CONNECT_TIMEOUT_MS = 8000;
+const DROPPED_ACTION_NOTIFY_COOLDOWN_MS = 2500;
+
+const SILENT_DROP_MESSAGE_TYPES = new Set<ClientMessage['type']>([
+  'ping',
+  'move_vec',
+  'auth_token',
+  'set_combat_feel'
+]);
+
+export type DroppedActionListener = (msg: ClientMessage, status: NetworkStatus) => void;
 
 // Non-recoverable close codes: do not auto-reconnect in a loop
 const FATAL_CLOSE_CODES = new Set([4401, 4403, 4409]);
@@ -40,6 +50,7 @@ export class GameNetwork {
   private localTransport: LocalNetworkTransport | null = null;
   private listeners = new Set<ServerMessageListener>();
   private statusListeners = new Set<NetworkStatusListener>();
+  private droppedActionListeners = new Set<DroppedActionListener>();
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private watchdogTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -50,6 +61,7 @@ export class GameNetwork {
   private reconnectAttempt = 0;
   private lastMessageAt = 0;
   private lastProbeAt = 0;
+  private lastDroppedNotifyAt = 0;
   private lifecycleBound = false;
 
   public status: NetworkStatus = 'disconnected';
@@ -69,6 +81,11 @@ export class GameNetwork {
   subscribeStatus(fn: NetworkStatusListener): () => void {
     this.statusListeners.add(fn);
     return () => this.statusListeners.delete(fn);
+  }
+
+  subscribeDroppedAction(fn: DroppedActionListener): () => void {
+    this.droppedActionListeners.add(fn);
+    return () => this.droppedActionListeners.delete(fn);
   }
 
   private emit(msg: ServerMessage): void {
@@ -497,6 +514,19 @@ export class GameNetwork {
       } catch {
         if (this.session && !this.manualDisconnect && this.hasConnectedOnce) {
           this.forceReconnect('Connection interrupted.');
+        }
+      }
+      return;
+    }
+    if (
+      !SILENT_DROP_MESSAGE_TYPES.has(msg.type) &&
+      (this.status === 'reconnecting' || this.status === 'connecting')
+    ) {
+      const now = Date.now();
+      if (now - this.lastDroppedNotifyAt >= DROPPED_ACTION_NOTIFY_COOLDOWN_MS) {
+        this.lastDroppedNotifyAt = now;
+        for (const fn of this.droppedActionListeners) {
+          fn(msg, this.status);
         }
       }
     }

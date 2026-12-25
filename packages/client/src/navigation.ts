@@ -1,10 +1,13 @@
 import {
+  ITEM_TEMPLATES,
+  LAIR_PARENT_ZONE,
   QUEST_DEFINITIONS,
   SLAYER_POOL_BY_MONSTER,
   TUTORIAL_TOWN_STOP_BY_STEP,
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   ZONE_METADATA,
+  getEquippedSkillingTool,
   getJobInstructorNpcId,
   getParentOverworldZone,
   getQuestProgress,
@@ -238,10 +241,15 @@ export function resolveActiveNavigationBeacon(
                 for (const node of snapshot.resourceNodes) {
                   if (node.kind !== gatherKind) continue;
                   if (gatherKind !== 'fishing_spot' && (node.hp <= 0 || node.depletedUntil > nowMs)) continue;
-                  // Prefer Lv.1 rod pool when fishing with starter rod on Ch. 2
+                  // Prefer Lv.1 shallow pool unless hero owns a fishing rod/net in toolBelt, equipment, or backpack
                   if (gatherKind === 'fishing_spot' && node.reqLevel > (player.skills?.fishing?.level ?? 1) + 1) continue;
-                  if (gatherKind === 'fishing_spot' && node.tierId && node.tierId !== 'shallow_fish' && !player.toolBelt?.fish_net) {
-                    continue;
+                  if (gatherKind === 'fishing_spot' && node.tierId && node.tierId !== 'shallow_fish') {
+                    const hasRodOrNet =
+                      Boolean(player.toolBelt?.fish_net) ||
+                      Boolean(player.toolBelt?.fish_rod) ||
+                      getEquippedSkillingTool(player)?.toolKind === 'fishing_pole' ||
+                      player.inventory.some((item) => ITEM_TEMPLATES[item.templateId]?.toolKind === 'fishing_pole');
+                    if (!hasRodOrNet) continue;
                   }
                   const d = Math.hypot(node.x - player.x, node.y - player.y);
                   if (d < bestDist) {

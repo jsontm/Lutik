@@ -26,12 +26,14 @@ export interface DynamicJoystickOptions {
 const DEADZONE_PX = 8;
 const DRAG_PROMOTE_PX = 13;
 const CORNER_MONSTER_HOLD_MS = 180;
+const CORNER_GROUND_HOLD_MS = 155;
 const NETWORK_THROTTLE_MS = 32;
 
 /**
- * Brawl Stars-style dynamic floating 360-degree analog joystick:
- * - Activates anywhere in the bottom-left corner movement zone.
- * - Anchors right where the user first touches and dynamically appears there.
+ * Dynamic floating 360-degree analog joystick:
+ * - Activates anywhere in the bottom-left (or bottom-right in left-handed mode) corner zone.
+ * - Anchors right where the user touches (clamped inside iOS safe-area insets) on drag or hold,
+ *   while allowing quick taps in the corner zone to pass through to world ground/entity taps.
  * - Outputs smooth continuous 360-degree velocity vectors (vx, vy) with proportional speed.
  * - Multi-touch safe (tracks joystick pointer and monster-hold pointer independently so the
  *   right thumb can tap/hold monsters/NPCs/spells while the left thumb steers).
@@ -53,7 +55,14 @@ export class DynamicJoystick {
     startY: number;
     hit: Exclude<TapPickResult, { kind: 'tile' }>;
   } | null = null;
+  private pendingGroundTap: {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    tile?: { x: number; y: number };
+  } | null = null;
   private cornerMonsterHoldTimer: ReturnType<typeof setTimeout> | null = null;
+  private cornerGroundHoldTimer: ReturnType<typeof setTimeout> | null = null;
   private hintPulseTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly opts: DynamicJoystickOptions) {
@@ -64,6 +73,24 @@ export class DynamicJoystick {
     if (this.cornerMonsterHoldTimer) {
       clearTimeout(this.cornerMonsterHoldTimer);
       this.cornerMonsterHoldTimer = null;
+    }
+  }
+
+  private clearCornerGroundTimer(): void {
+    if (this.cornerGroundHoldTimer) {
+      clearTimeout(this.cornerGroundHoldTimer);
+      this.cornerGroundHoldTimer = null;
+    }
+  }
+
+  private readSafeInsetPx(varName: '--safe-left' | '--safe-right' | '--safe-top' | '--safe-bottom'): number {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+    try {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+      const val = parseFloat(raw);
+      return Number.isFinite(val) && val > 0 ? val : 0;
+    } catch {
+      return 0;
     }
   }
 
@@ -136,6 +163,8 @@ export class DynamicJoystick {
       if (inCorner) {
         if (isEntity) {
           this.clearCornerMonsterTimer();
+          this.clearCornerGroundTimer();
+          this.pendingGroundTap = null;
           this.pendingEntityTap = {
             pointerId: ev.pointerId,
             startX: ev.clientX,
@@ -159,7 +188,27 @@ export class DynamicJoystick {
             // Ignore synthetic events without pointer capture support
           }
         } else {
-          this.activateStick(ev.pointerId, ev.clientX, ev.clientY);
+          // Defer stick activation briefly so quick corner taps can pass through to onGroundTap,
+          // while immediate thumb drags (> DRAG_PROMOTE_PX) or brief holds pop the analog stick smoothly.
+          this.clearCornerGroundTimer();
+          this.clearCornerMonsterTimer();
+          this.pendingEntityTap = null;
+          const pid = ev.pointerId;
+          const sx = ev.clientX;
+          const sy = ev.clientY;
+          this.pendingGroundTap = {
+            pointerId: pid,
+            startX: sx,
+            startY: sy,
+            tile: hit?.kind === 'tile' ? { x: hit.x, y: hit.y } : undefined
+          };
+          this.cornerGroundHoldTimer = setTimeout(() => {
+            this.cornerGroundHoldTimer = null;
+            if (this.pendingGroundTap && this.pendingGroundTap.pointerId === pid) {
+              this.pendingGroundTap = null;
+              this.activateStick(pid, sx, sy);
+            }
+          }, CORNER_GROUND_HOLD_MS);
           try {
             canvas.setPointerCapture(ev.pointerId);
           } catch {
@@ -199,6 +248,21 @@ export class DynamicJoystick {
         return;
       }
 
+      if (this.pendingGroundTap && ev.pointerId === this.pendingGroundTap.pointerId) {
+        const dist = Math.hypot(
+          ev.clientX - this.pendingGroundTap.startX,
+          ev.clientY - this.pendingGroundTap.startY
+        );
+        if (dist >= DRAG_PROMOTE_PX) {
+          this.clearCornerGroundTimer();
+          const { startX, startY, pointerId } = this.pendingGroundTap;
+          this.pendingGroundTap = null;
+          this.activateStick(pointerId, startX, startY);
+          this.updateStick(ev.clientX, ev.clientY);
+        }
+        return;
+      }
+
       if (this.activePointerId === ev.pointerId && this.isStickVisible) {
         this.updateStick(ev.clientX, ev.clientY);
       }
@@ -221,26 +285,51 @@ export class DynamicJoystick {
         return;
       }
 
+      if (this.pendingGroundTap && ev.pointerId === this.pendingGroundTap.pointerId) {
+        this.clearCornerGroundTimer();
+        const tile = this.pendingGroundTap.tile;
+        this.pendingGroundTap = null;
+        this.opts.onGroundTap?.(tile);
+        return;
+      }
+
       if (this.activePointerId === ev.pointerId) {
         this.releaseStick();
       }
     };
 
-    window.addEventListener('pointerup', handleEnd);
-    window.addEventListener('pointercancel', handleEnd);
-    window.addEventListener('blur', () => {
+    const resetAllInputs = () => {
       this.clearCornerMonsterTimer();
+      this.clearCornerGroundTimer();
+      this.pendingGroundTap = null;
       this.endMonsterHold();
       this.releaseStick();
+    };
+
+    window.addEventListener('pointerup', handleEnd);
+    window.addEventListener('pointercancel', handleEnd);
+    window.addEventListener('blur', resetAllInputs);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        resetAllInputs();
+      }
     });
   }
 
   private activateStick(pointerId: number, clientX: number, clientY: number): void {
     const pad = this.getMaxRadius() + 14;
+    const safeLeft = this.readSafeInsetPx('--safe-left');
+    const safeRight = this.readSafeInsetPx('--safe-right');
+    const safeTop = this.readSafeInsetPx('--safe-top');
+    const safeBottom = this.readSafeInsetPx('--safe-bottom');
+    const minX = pad + safeLeft;
+    const maxX = Math.max(minX, window.innerWidth - pad - safeRight);
+    const minY = pad + safeTop;
+    const maxY = Math.max(minY, window.innerHeight - pad - safeBottom);
     this.activePointerId = pointerId;
     this.isStickVisible = true;
-    this.anchorX = Math.max(pad, Math.min(window.innerWidth - pad, clientX));
-    this.anchorY = Math.max(pad, Math.min(window.innerHeight - pad, clientY));
+    this.anchorX = Math.max(minX, Math.min(maxX, clientX));
+    this.anchorY = Math.max(minY, Math.min(maxY, clientY));
 
     const { baseEl, knobEl, hintEl } = this.opts;
     baseEl.style.left = `${this.anchorX}px`;

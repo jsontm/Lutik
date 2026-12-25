@@ -714,7 +714,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'vanguard_greaves', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'moonlit_claymore', chance: 0.035, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'warden_plate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.22 },
-      { templateId: 'crown_of_embers', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 }
+      { templateId: 'crown_of_embers', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'ashen_titan_core', chance: 0.08 }
     ],
     zoneTags: ['ashen_citadel', 'pq_sanctum']
   },
@@ -836,6 +837,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 0.32 },
       { templateId: 'safe_charm', chance: 0.07 },
+      { templateId: 'ashen_titan_core', chance: 0.1 },
       { templateId: 'citadel_breastplate', chance: 0.05, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'ashen_warplate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'ashen_warhelm', chance: 0.044, minRarity: 'uncommon', luckBoost: 0.24 },
@@ -891,6 +893,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     },
     drops: [
       { templateId: 'blightwood_heartcore', chance: 0.55 },
+      { templateId: 'archlich_phylactery_core', chance: 0.35 },
       { templateId: 'starlight_stone', chance: 0.75 },
       { templateId: 'safe_charm', chance: 0.38 },
       { templateId: 'scroll_60_atk', chance: 0.3 },
@@ -943,6 +946,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
+      { templateId: 'archlich_phylactery_core', chance: 0.75 },
       { templateId: 'starlight_stone', chance: 0.85 },
       { templateId: 'safe_charm', chance: 0.5 },
       { templateId: 'scroll_30_dark', chance: 0.28 },
@@ -1541,6 +1545,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
+      { templateId: 'ashen_titan_core', chance: 1.0 },
       { templateId: 'starlight_stone', chance: 0.9 },
       { templateId: 'safe_charm', chance: 0.52 },
       { templateId: 'scroll_30_dark', chance: 0.28 },

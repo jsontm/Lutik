@@ -274,6 +274,7 @@ describe('Tier 1 Server, Shared & Economy Bug Fixes', () => {
       'quest_first_job_trial',
       'quest_msq_04_goblin_front',
       'quest_msq_05_crypt_expedition',
+      'quest_msq_ashen_vanguard',
       'quest_sands_of_compass'
     ];
     const chain = chainIds.map((id) => QUEST_DEFINITIONS[id]!);

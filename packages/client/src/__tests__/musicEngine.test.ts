@@ -246,7 +246,7 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
 
     expect(resolveZoneTrackId('obsidian_caldera')).toBe('caldera');
     expect(resolveZoneTrackId('caldera_core')).toBe('caldera');
-    expect(resolveZoneTrackId('ashen_citadel')).toBe('caldera');
+    expect(resolveZoneTrackId('ashen_citadel')).toBe('ruins');
     expect(resolveZoneTrackId('briarwood_thicket')).toBe('briarwood');
     expect(resolveZoneTrackId('goblin_outpost')).toBe('briarwood');
 

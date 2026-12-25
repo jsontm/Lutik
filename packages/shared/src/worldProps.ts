@@ -790,6 +790,203 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'flowers_red', x: 10.6, y: 16.8, groundLayer: true },
     { kind: 'brazier', x: 3.0, y: 11.0 },
     { kind: 'brazier', x: 3.0, y: 15.0 }
+  ],
+
+  // === Era 2–7 Frontier & Endgame World Dressing (all 11 overworld zones) ===
+  goblin_outpost: [
+    // Northern vanguard watchpost flanking Captain Dren & Outpost Bounty Board
+    { kind: 'brazier', x: 8.8, y: 2.2 },
+    { kind: 'brazier', x: 17.4, y: 2.2 },
+    { kind: 'shield_banner', x: 8.8, y: 3.6 },
+    { kind: 'shield_banner', x: 17.4, y: 3.6 },
+    { kind: 'supply_crates', x: 7.4, y: 2.4 },
+    { kind: 'weapon_rack', x: 18.8, y: 2.4 },
+    // Raider palisade accents, stolen crates & woodland stumps
+    { kind: 'fence_h', x: 5.0, y: 4.0 },
+    { kind: 'fence_h', x: 6.0, y: 4.0 },
+    { kind: 'fence_h', x: 20.0, y: 4.0 },
+    { kind: 'fence_h', x: 21.0, y: 4.0 },
+    { kind: 'supply_crates', x: 12.2, y: 10.6 },
+    { kind: 'supply_crates', x: 16.2, y: 10.6 },
+    { kind: 'archery_target', x: 22.0, y: 6.2 },
+    { kind: 'stump', x: 5.2, y: 14.2 },
+    { kind: 'stump', x: 21.8, y: 14.2 },
+    { kind: 'rock', x: 4.2, y: 12.2 },
+    { kind: 'fern', x: 6.4, y: 12.4, groundLayer: true },
+    { kind: 'fern', x: 21.2, y: 12.2, groundLayer: true }
+  ],
+
+  sunken_catacombs: [
+    // Atmospheric crypt braziers, weathered banners & ancient stone reliquaries
+    { kind: 'brazier', x: 23.0, y: 7.4 },
+    { kind: 'brazier', x: 23.0, y: 11.6 },
+    { kind: 'brazier', x: 4.2, y: 7.4 },
+    { kind: 'brazier', x: 4.2, y: 11.6 },
+    { kind: 'brazier', x: 11.2, y: 7.2 },
+    { kind: 'brazier', x: 16.2, y: 7.2 },
+    { kind: 'brazier', x: 11.2, y: 12.2 },
+    { kind: 'brazier', x: 16.2, y: 12.2 },
+    { kind: 'shield_banner', x: 9.0, y: 7.1 },
+    { kind: 'shield_banner', x: 18.0, y: 7.1 },
+    { kind: 'arcane_circle', x: 13.5, y: 9.5, groundLayer: true },
+    { kind: 'supply_crates', x: 5.2, y: 3.4 },
+    { kind: 'coin_chest', x: 22.2, y: 3.4 },
+    { kind: 'rock', x: 4.4, y: 16.2 },
+    { kind: 'rock', x: 23.2, y: 16.2 }
+  ],
+
+  ruins: [
+    // Shattered Citadel vanguard staging camp flanking Marshal Kaelen & Warboard
+    { kind: 'brazier', x: 6.4, y: 2.2 },
+    { kind: 'brazier', x: 15.8, y: 2.2 },
+    { kind: 'shield_banner', x: 6.4, y: 3.6 },
+    { kind: 'shield_banner', x: 15.8, y: 3.6 },
+    { kind: 'weapon_rack', x: 5.2, y: 2.4 },
+    { kind: 'supply_crates', x: 17.2, y: 2.4 },
+    { kind: 'war_table', x: 11.0, y: 4.4 },
+    // Ruined courtyard torches, siege debris & war remnants
+    { kind: 'brazier', x: 5.2, y: 8.0 },
+    { kind: 'brazier', x: 19.2, y: 8.0 },
+    { kind: 'brazier', x: 9.2, y: 16.2 },
+    { kind: 'brazier', x: 13.2, y: 16.2 },
+    { kind: 'rock', x: 4.2, y: 5.2 },
+    { kind: 'rock', x: 20.8, y: 5.2 },
+    { kind: 'knight_armor_stand', x: 18.4, y: 12.4 },
+    { kind: 'coal_bin', x: 5.6, y: 12.6 }
+  ],
+
+  ashen_citadel: [
+    // Cursed sanctum gatehouse braziers, heraldic banners & iron fortress gear
+    { kind: 'brazier', x: 10.2, y: 2.2 },
+    { kind: 'brazier', x: 16.2, y: 2.2 },
+    { kind: 'brazier', x: 11.2, y: 16.2 },
+    { kind: 'brazier', x: 16.2, y: 16.2 },
+    { kind: 'brazier', x: 23.6, y: 7.4 },
+    { kind: 'brazier', x: 23.6, y: 11.6 },
+    { kind: 'shield_banner', x: 8.0, y: 6.1 },
+    { kind: 'shield_banner', x: 19.0, y: 6.1 },
+    { kind: 'knight_armor_stand', x: 6.2, y: 4.2 },
+    { kind: 'knight_armor_stand', x: 21.2, y: 4.2 },
+    { kind: 'weapon_rack', x: 6.2, y: 11.8 },
+    { kind: 'ingot_stack', x: 21.2, y: 12.4 },
+    { kind: 'arcane_circle', x: 13.5, y: 9.5, groundLayer: true },
+    { kind: 'rock', x: 3.4, y: 15.8 }
+  ],
+
+  sunscorched_dunes: [
+    // Mirage Oasis nomad camp framing Zahra, Caravan Board & Alchemical Cauldron
+    { kind: 'brazier', x: 9.0, y: 6.2 },
+    { kind: 'brazier', x: 16.8, y: 6.2 },
+    { kind: 'herb_shelf', x: 13.0, y: 4.8 },
+    { kind: 'supply_crates', x: 16.8, y: 8.0 },
+    { kind: 'supply_crates', x: 9.8, y: 8.8 },
+    { kind: 'coin_chest', x: 17.2, y: 10.2 },
+    // Desert trade road markers & sandstone boulders
+    { kind: 'brazier', x: 4.4, y: 7.2 },
+    { kind: 'brazier', x: 23.6, y: 7.6 },
+    { kind: 'rock', x: 4.2, y: 3.6 },
+    { kind: 'rock', x: 23.2, y: 3.6 },
+    { kind: 'rock', x: 8.2, y: 16.2 },
+    { kind: 'flowers_gold', x: 11.2, y: 10.6, groundLayer: true },
+    { kind: 'flowers_gold', x: 14.4, y: 10.6, groundLayer: true }
+  ],
+
+  mirage_canyon: [
+    // Red-sand canyon wayfinder lanterns, nomad supply caches & sandstone cover
+    { kind: 'brazier', x: 4.6, y: 7.4 },
+    { kind: 'brazier', x: 4.6, y: 11.4 },
+    { kind: 'brazier', x: 12.2, y: 7.6 },
+    { kind: 'brazier', x: 15.2, y: 11.4 },
+    { kind: 'supply_crates', x: 5.2, y: 4.2 },
+    { kind: 'coin_chest', x: 23.4, y: 4.2 },
+    { kind: 'arcane_crystal', x: 9.4, y: 14.6 },
+    { kind: 'rock', x: 4.0, y: 6.2 },
+    { kind: 'rock', x: 22.8, y: 6.2 },
+    { kind: 'rock', x: 16.4, y: 16.2 },
+    { kind: 'flowers_gold', x: 8.4, y: 13.4, groundLayer: true }
+  ],
+
+  frostpeak_summit: [
+    // Alpine Watch staging camp framing Frostwarden Eirik & Watch Board
+    { kind: 'brazier', x: 9.6, y: 3.2 },
+    { kind: 'brazier', x: 16.6, y: 3.2 },
+    { kind: 'shield_banner', x: 10.0, y: 4.6 },
+    { kind: 'shield_banner', x: 16.4, y: 4.6 },
+    { kind: 'supply_crates', x: 9.8, y: 5.6 },
+    { kind: 'weapon_rack', x: 17.4, y: 5.6 },
+    // Glacial path cairns & frost crystal spires
+    { kind: 'arcane_crystal', x: 11.2, y: 7.8 },
+    { kind: 'arcane_crystal', x: 16.2, y: 7.8 },
+    { kind: 'brazier', x: 11.2, y: 16.2 },
+    { kind: 'brazier', x: 23.6, y: 8.4 },
+    { kind: 'rock', x: 4.2, y: 15.6 },
+    { kind: 'rock', x: 21.8, y: 16.2 }
+  ],
+
+  glacier_ridge: [
+    // High-altitude vanguard trail braziers, ice crystal outcrops & bastion banners
+    { kind: 'brazier', x: 4.8, y: 8.0 },
+    { kind: 'brazier', x: 4.8, y: 12.0 },
+    { kind: 'brazier', x: 23.4, y: 8.0 },
+    { kind: 'brazier', x: 23.4, y: 12.0 },
+    { kind: 'shield_banner', x: 7.0, y: 5.2 },
+    { kind: 'shield_banner', x: 20.0, y: 5.2 },
+    { kind: 'arcane_crystal', x: 10.2, y: 7.2 },
+    { kind: 'arcane_crystal', x: 17.2, y: 12.2 },
+    { kind: 'supply_crates', x: 5.2, y: 6.2 },
+    { kind: 'rock', x: 13.4, y: 3.2 },
+    { kind: 'rock', x: 14.4, y: 16.2 }
+  ],
+
+  starlight_cove: [
+    // Starlight Cove serene lantern piers, dockside fishing crates & coastal blooms
+    { kind: 'brazier', x: 8.4, y: 12.2 },
+    { kind: 'brazier', x: 13.8, y: 12.2 },
+    { kind: 'brazier', x: 9.2, y: 6.2 },
+    { kind: 'brazier', x: 13.2, y: 6.2 },
+    { kind: 'supply_crates', x: 8.6, y: 7.4 },
+    { kind: 'supply_crates', x: 14.2, y: 7.4 },
+    { kind: 'arcane_crystal', x: 9.2, y: 4.2 },
+    { kind: 'arcane_crystal', x: 13.2, y: 4.2 },
+    { kind: 'flowers_blue', x: 8.2, y: 9.8, groundLayer: true },
+    { kind: 'flowers_blue', x: 14.2, y: 9.8, groundLayer: true },
+    { kind: 'flowers_gold', x: 10.0, y: 10.8, groundLayer: true },
+    { kind: 'flowers_gold', x: 12.6, y: 10.8, groundLayer: true }
+  ],
+
+  obsidian_caldera: [
+    // Volcanic Rim Watch camp framing Ash-Watcher Ignis, Watch Board & Brazier
+    { kind: 'brazier', x: 3.2, y: 6.0 },
+    { kind: 'brazier', x: 2.8, y: 14.4 },
+    { kind: 'shield_banner', x: 5.6, y: 12.8 },
+    { kind: 'coal_bin', x: 8.2, y: 8.4 },
+    { kind: 'ingot_stack', x: 8.2, y: 12.4 },
+    // Volcanic rim basalt boulders, foundry embers & east core gate torches
+    { kind: 'brazier', x: 22.0, y: 8.2 },
+    { kind: 'brazier', x: 21.4, y: 11.4 },
+    { kind: 'brazier', x: 14.2, y: 7.2 },
+    { kind: 'brazier', x: 14.2, y: 12.4 },
+    { kind: 'rock', x: 12.4, y: 3.4 },
+    { kind: 'rock', x: 18.4, y: 3.4 },
+    { kind: 'rock', x: 11.2, y: 16.2 },
+    { kind: 'rock', x: 19.2, y: 16.2 }
+  ],
+
+  caldera_core: [
+    // Sovereign volcanic sanctum braziers, obsidian forge plinths & arcane sigil
+    { kind: 'brazier', x: 5.8, y: 8.2 },
+    { kind: 'brazier', x: 5.8, y: 11.6 },
+    { kind: 'brazier', x: 11.2, y: 6.4 },
+    { kind: 'brazier', x: 16.2, y: 6.4 },
+    { kind: 'brazier', x: 11.2, y: 13.2 },
+    { kind: 'brazier', x: 16.2, y: 13.2 },
+    { kind: 'arcane_circle', x: 13.5, y: 9.5, groundLayer: true },
+    { kind: 'spell_pedestal', x: 22.2, y: 5.2 },
+    { kind: 'spell_pedestal', x: 22.2, y: 14.2 },
+    { kind: 'ingot_stack', x: 9.4, y: 3.4 },
+    { kind: 'coal_bin', x: 9.4, y: 16.2 },
+    { kind: 'rock', x: 18.2, y: 3.4 },
+    { kind: 'rock', x: 18.2, y: 16.2 }
   ]
 };
 

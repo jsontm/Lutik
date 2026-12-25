@@ -20,8 +20,8 @@ import {
 } from '@lutik/shared';
 
 describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () => {
-  it('places all 6 Town & Frontier Quest Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
-    expect(TOWN_BOARD_LIST.length).toBe(6);
+  it('places all 8 Town & Frontier Quest Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
+    expect(TOWN_BOARD_LIST.length).toBe(8);
 
     for (const board of TOWN_BOARD_LIST) {
       const bp = OVERWORLD_BLUEPRINTS[board.zoneId];

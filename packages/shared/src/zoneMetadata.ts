@@ -142,7 +142,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 2 Raider Stockade • Lv. 21–30 Goblin Footmen & Raiders',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [
+      { id: 'npc_dren', name: 'Scout Captain Dren', role: 'explorer' },
+      { id: 'board_goblin_outpost', name: 'Outpost Bounty Board', role: 'quest_board' }
+    ]
   },
   sunken_catacombs: {
     id: 'sunken_catacombs',
@@ -158,7 +161,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 3 Warfront Battlegrounds • Lv. 41–50 Orc Marauders & Ember Imps',
     isSafeZone: false,
     isInterior: false,
-    npcs: []
+    npcs: [
+      { id: 'npc_kaelen', name: 'Vanguard Marshal Kaelen', role: 'explorer' },
+      { id: 'board_ruins', name: 'Shattered Citadel Warboard', role: 'quest_board' }
+    ]
   },
   ashen_citadel: {
     id: 'ashen_citadel',
@@ -212,7 +218,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Era 7 Volcanic Rim • Lv. 121–132 Magma Hounds & Pyro Acolytes',
     isSafeZone: false,
     isInterior: false,
-    npcs: [{ id: 'board_caldera', name: 'Caldera Watch Board', role: 'quest_board' }]
+    npcs: [
+      { id: 'npc_ash_watcher', name: 'Ash-Watcher Ignis', role: 'explorer' },
+      { id: 'board_caldera', name: 'Caldera Watch Board', role: 'quest_board' }
+    ]
   },
   caldera_core: {
     id: 'caldera_core',

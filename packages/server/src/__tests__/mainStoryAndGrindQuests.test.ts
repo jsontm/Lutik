@@ -214,8 +214,8 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     talkTo('npc_pq', 'advance_quest', 'quest_msq_05_crypt_expedition', 'valenhold');
     expect(getQuestStatus(hero, 'quest_msq_05_crypt_expedition')).toBe('completed');
     expect(hero.inventory.some((i) => i.templateId === 'pq_guardian_ring')).toBe(true);
-    // Hands off cleanly forward to Era 4 Ch. 7 (never backwards to Lv.8 First Job Trial!)
-    expect(hero.pinnedQuestId).toBe('quest_sands_of_compass');
+    // Hands off cleanly forward to Era 3 Ch. 6.5 (March of the Ashen Vanguard, never backwards to Lv.8 First Job Trial!)
+    expect(hero.pinnedQuestId).toBe('quest_msq_ashen_vanguard');
   });
 
   it('tracks high-kill MMO grinding side quests (25-60 kills) hosted on Town Quest Boards and pays out full hunting rewards', async () => {

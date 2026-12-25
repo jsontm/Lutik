@@ -1,11 +1,10 @@
 /**
- * Procedural whimsical OST & zone soundtrack engine for Lutik.
- * Features an iconic 16-bar Login / Character Select anthem
- * ("Dawn Over Valenhold") plus distinct 16-bar area-themed compositions
- * with rich polyphonic layers (glockenspiel, grand piano, legato strings,
- * singing wooden flute, pizzicato violin, acoustic guitar, walking bass,
- * sparkling waterbells, celesta, desert oud, and soft acoustic percussion)
- * routed through a stereo hall reverb bus with smooth zone crossfading.
+ * Procedural whimsical fantasy OST & zone soundtrack engine for Lutik.
+ * Features an iconic 16-bar Login / Character Select anthem ("Dawn Over Valenhold")
+ * plus 16 distinct area-themed compositions with rich polyphonic layers
+ * (glockenspiel, grand piano, legato strings, singing wooden flute, pizzicato violin,
+ * acoustic guitar, walking bass, sparkling waterbells, celesta, desert oud, and
+ * soft acoustic percussion) routed through a stereo hall reverb bus with smooth zone crossfading.
  */
 
 import { isBuildingInteriorZone } from '@lutik/shared';
@@ -18,6 +17,7 @@ import {
 
 export type MusicTrackId =
   | 'lobby'
+  | 'starfall_dawn'
   | 'valenhold'
   | 'meadows'
   | 'mirrorlake'
@@ -27,6 +27,7 @@ export type MusicTrackId =
   | 'ironpeak'
   | 'ruins'
   | 'caldera'
+  | 'trial_arena'
   | 'desert'
   | 'frostpeak'
   | 'dungeon'
@@ -1391,8 +1392,161 @@ function buildCalderaTrack(): TrackComposition {
   };
 }
 
+function buildStarfallDawnTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+  // Bright sunlit coastal starter isle waltz-pop in G major (Starfall Archipelago)
+  const chords = [
+    { b: 43, m: [55, 59, 62, 67] }, // G
+    { b: 47, m: [59, 62, 66, 71] }, // Bm
+    { b: 48, m: [60, 64, 67, 71] }, // Cmaj7
+    { b: 50, m: [62, 66, 69, 72] }, // D7
+    { b: 52, m: [59, 64, 67, 71] }, // Em
+    { b: 48, m: [60, 64, 67, 72] }, // C
+    { b: 45, m: [57, 60, 64, 69] }, // Am
+    { b: 50, m: [62, 66, 69, 74] }  // D
+  ];
+
+  chords.forEach((ch, bar) => {
+    addBarArp(notes, bar, ch.m, 'guitar', [0, 1, 2, 3, 2, 1, 2, 3], 0.5, 0.72, 0.34);
+    addBarArp(notes, bar, ch.m, 'waterbell', [3, 2, 1, 2], 1, 1.1, 0.24);
+    addBarStrings(notes, bar, [ch.m[0], ch.m[2]], 0.18, 4.2);
+    notes.push({ beat: bar * 4, midi: ch.b, dur: 2, vel: 0.36, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 2, midi: ch.b + 7, dur: 1.8, vel: 0.3, inst: 'bass' });
+
+    perc.push({ beat: bar * 4, kind: 'kick', vel: 0.22 });
+    perc.push({ beat: bar * 4 + 1, kind: 'tamb', vel: 0.16 });
+    perc.push({ beat: bar * 4 + 2, kind: 'wood', vel: 0.18 });
+    perc.push({ beat: bar * 4 + 3, kind: 'triangle', vel: 0.15 });
+  });
+
+  addPhrase(
+    notes,
+    0,
+    'flute',
+    [
+      [79, 1], [81, 0.5], [83, 0.5], [86, 1.5], [83, 0.5],
+      [81, 1], [79, 1], [78, 2],
+      [76, 1], [79, 1], [83, 1.5], [81, 0.5],
+      [79, 1], [78, 1], [74, 2],
+      [79, 1], [83, 1], [86, 1], [88, 1],
+      [86, 1.5], [83, 0.5], [81, 2],
+      [79, 1], [81, 1], [83, 1], [81, 1],
+      [79, 3], [null, 1]
+    ],
+    0.42
+  );
+
+  addPhrase(
+    notes,
+    0,
+    'glock',
+    [
+      [91, 0.5], [null, 1.5], [95, 0.5], [null, 1.5],
+      [90, 0.5], [null, 1.5], [86, 0.5], [null, 1.5],
+      [88, 0.5], [null, 1.5], [91, 0.5], [null, 1.5],
+      [90, 1], [86, 1], [null, 2],
+      [91, 0.5], [null, 1.5], [95, 0.5], [null, 1.5],
+      [96, 0.5], [null, 1.5], [91, 0.5], [null, 1.5],
+      [93, 1], [91, 1], [90, 1], [86, 1],
+      [91, 2], [null, 2]
+    ],
+    0.24
+  );
+
+  return {
+    id: 'starfall_dawn',
+    title: 'Breeze of Starfall Isle',
+    vibe: 'Sunlit coastal wooden flute, acoustic guitar & sea-glass bells',
+    bpm: 112,
+    loopBeats: 32,
+    reverbMix: 0.44,
+    notes,
+    perc
+  };
+}
+
+function buildTrialArenaTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+  // High-energy heroic gauntlet theme in D minor / Dorian (Endless Trial Arena)
+  const chords = [
+    { b: 38, m: [50, 53, 57, 62] }, // Dm
+    { b: 41, m: [53, 57, 60, 65] }, // F
+    { b: 43, m: [55, 58, 62, 67] }, // Gm
+    { b: 45, m: [57, 61, 64, 69] }, // A7
+    { b: 46, m: [58, 62, 65, 70] }, // Bb
+    { b: 48, m: [60, 64, 67, 72] }, // C
+    { b: 38, m: [50, 53, 57, 62] }, // Dm
+    { b: 45, m: [57, 61, 64, 69] }  // A
+  ];
+
+  chords.forEach((ch, bar) => {
+    addBarArp(notes, bar, ch.m, 'pizz', [0, 2, 1, 3, 0, 2, 3, 1], 0.5, 0.45, 0.42);
+    addBarArp(notes, bar, ch.m, 'piano', [0, 3, 2, 3], 1, 0.8, 0.34);
+    addBarStrings(notes, bar, [ch.m[0], ch.m[1], ch.m[3]], 0.24, 4.1);
+    notes.push({ beat: bar * 4, midi: ch.b, dur: 1, vel: 0.5, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 1, midi: ch.b + 7, dur: 1, vel: 0.42, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 2, midi: ch.b, dur: 1, vel: 0.48, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 3, midi: ch.b + 12, dur: 0.9, vel: 0.4, inst: 'bass' });
+
+    perc.push({ beat: bar * 4, kind: 'kick', vel: 0.48 });
+    perc.push({ beat: bar * 4 + 0.5, kind: 'tamb', vel: 0.22 });
+    perc.push({ beat: bar * 4 + 1, kind: 'snare', vel: 0.32 });
+    perc.push({ beat: bar * 4 + 2, kind: 'kick', vel: 0.44 });
+    perc.push({ beat: bar * 4 + 2.5, kind: 'kick', vel: 0.34 });
+    perc.push({ beat: bar * 4 + 3, kind: 'snare', vel: 0.36 });
+  });
+
+  addPhrase(
+    notes,
+    0,
+    'strings',
+    [
+      [74, 1], [77, 0.5], [79, 0.5], [81, 1.5], [79, 0.5],
+      [77, 1], [76, 1], [74, 2],
+      [79, 1], [81, 1], [82, 1], [81, 1],
+      [79, 1.5], [77, 0.5], [76, 2],
+      [74, 1], [77, 1], [81, 1], [86, 1],
+      [84, 1.5], [81, 0.5], [79, 2],
+      [81, 1], [79, 1], [77, 1], [76, 1],
+      [74, 2.5], [73, 1.5]
+    ],
+    0.46
+  );
+
+  addPhrase(
+    notes,
+    0,
+    'glock',
+    [
+      [86, 0.5], [null, 1.5], [93, 0.5], [null, 1.5],
+      [89, 0.5], [null, 1.5], [86, 0.5], [null, 1.5],
+      [91, 0.5], [null, 1.5], [94, 0.5], [null, 1.5],
+      [93, 1], [88, 1], [null, 2],
+      [86, 0.5], [null, 1.5], [98, 0.5], [null, 1.5],
+      [96, 0.5], [null, 1.5], [91, 0.5], [null, 1.5],
+      [93, 1], [91, 1], [89, 1], [88, 1],
+      [86, 2], [null, 2]
+    ],
+    0.28
+  );
+
+  return {
+    id: 'trial_arena',
+    title: 'Gauntlet of the Crimson Ring',
+    vibe: 'Driving arena pizzicato, heroic strings & crisp snare march',
+    bpm: 132,
+    loopBeats: 32,
+    reverbMix: 0.42,
+    notes,
+    perc
+  };
+}
+
 const TRACKS: Record<MusicTrackId, TrackComposition> = {
   lobby: buildLobbyTrack(),
+  starfall_dawn: buildStarfallDawnTrack(),
   valenhold: buildValenholdTrack(),
   meadows: buildMeadowsTrack(),
   mirrorlake: buildMirrorlakeTrack(),
@@ -1402,6 +1556,7 @@ const TRACKS: Record<MusicTrackId, TrackComposition> = {
   ironpeak: buildIronpeakTrack(),
   ruins: buildRuinsTrack(),
   caldera: buildCalderaTrack(),
+  trial_arena: buildTrialArenaTrack(),
   desert: buildDesertTrack(),
   frostpeak: buildFrostpeakTrack(),
   dungeon: buildDungeonTrack(false),
@@ -1412,17 +1567,19 @@ const TRACKS: Record<MusicTrackId, TrackComposition> = {
 export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrackId {
   if (!zoneId || zoneId === 'lobby') return 'lobby';
   const z = zoneId.toLowerCase();
+  if (z.startsWith('tutorial_')) {
+    return 'starfall_dawn';
+  }
   if (
     z === 'valenhold' ||
     z.startsWith('valenhold_') ||
     z.startsWith('guild_hall_') ||
-    z.startsWith('tutorial_') ||
     z.includes('town') ||
     z.includes('haven')
   )
     return 'valenhold';
   if (z.startsWith('trial_') || z.includes('arena')) {
-    return 'caldera';
+    return 'trial_arena';
   }
   if (
     z === 'briarwood_thicket' ||
@@ -1447,18 +1604,17 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
     return 'desert';
   }
   if (z === 'ironpeak' || z === 'ironpeak_depths' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) return 'ironpeak';
-  if (z === 'obsidian_caldera' || z === 'caldera_core' || z === 'ashen_citadel' || z.includes('caldera') || z.includes('crucible') || z.includes('ash')) {
+  if (z === 'ruins' || z === 'ashen_citadel') {
+    return 'ruins';
+  }
+  if (z === 'obsidian_caldera' || z === 'caldera_core' || z.includes('caldera') || z.includes('crucible') || z.includes('ash')) {
     return 'caldera';
   }
   if (z === 'lair_prospector_shaft') return 'ironpeak';
   if (z === 'lair_whisper_hollow') return 'whisperwood';
   if (z === 'lair_spider_hollow' || z === 'lair_blight_burrow') return 'briarwood';
   if (z.startsWith('lair_')) return 'dungeon';
-  if (z === 'ruins') {
-    return 'ruins';
-  }
-  if (z === 'sunken_catacombs') return 'dungeon';
-  if (z.includes('sunken')) return 'sunken_sanctum';
+  if (z === 'sunken_catacombs' || z.includes('sunken')) return 'sunken_sanctum';
   if (z.startsWith('rift') || z.includes('rift')) return 'rift';
   if (z.startsWith('pq') || z.includes('crypt') || z.includes('vault') || z.includes('catacomb') || z.includes('dungeon')) return 'dungeon';
   return 'meadows';
