@@ -24,6 +24,7 @@ import {
   getZoneSignpostTheme,
   hasQuestUnlock,
   isAimableMovementSpell,
+  isBuildingInteriorZone,
   isIndoorCookingStation,
   isTutorialZoneId,
   ITEM_TEMPLATES,
@@ -2688,10 +2689,19 @@ export class WorldRenderer {
     ctx.translate(offsetX, offsetY);
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Static Floating-Island Rim + Ground Tiles + Autotile Edges + Ground Props (cached per zone+zoom!)
-    this.ensureTerrainCache(ts);
+    // 1. Static Floating-Island Rim + Ground Tiles + Autotile Edges + Ground Props
+    //    Baked once per zone at fixed native 32px tile resolution (cuts iOS Safari GPU backing memory ~85%
+    //    and eliminates zoom re-bake hitches), then blitted crisp with nearest-neighbor scaling.
+    const terrainBakeTs = this.ensureTerrainCache();
+    const terrainScale = ts / terrainBakeTs;
     if (this.terrainCacheCanvas) {
-      ctx.drawImage(this.terrainCacheCanvas, -this.terrainCachePadX, -this.terrainCachePadTop);
+      ctx.drawImage(
+        this.terrainCacheCanvas,
+        -this.terrainCachePadX * terrainScale,
+        -this.terrainCachePadTop * terrainScale,
+        this.terrainCacheCanvas.width * terrainScale,
+        this.terrainCacheCanvas.height * terrainScale
+      );
     }
 
     const minTileX = Math.max(0, Math.floor((this.camX - viewW / 2) / ts) - 2);
@@ -2707,23 +2717,26 @@ export class WorldRenderer {
     const fountainFrame = Math.floor(now / 320) % tileAtlas.fountainFrames.length;
     const brazierFrame = Math.floor(now / 180) % sceneryAtlas.brazierFrames.length;
 
-    // Animated rim waterfalls (collected during static terrain bake)
+    // Animated rim waterfalls (collected during static terrain bake at terrainBakeTs coordinates)
     if (this.terrainWaterfalls.length > 0) {
       const wfShift = Math.floor((now / 95) % 12);
+      ctx.save();
+      ctx.scale(terrainScale, terrainScale);
       for (const wf of this.terrainWaterfalls) {
         const { tx, mapH, colH, tipH } = wf;
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(tx + 4, mapH, ts - 8, colH + tipH + 8);
+        ctx.fillRect(tx + 4, mapH, terrainBakeTs - 8, colH + tipH + 8);
         ctx.fillStyle = '#bae6fd';
         for (let wy = wfShift; wy < colH + tipH + 6; wy += 12) {
           ctx.fillRect(tx + 7, mapH + wy, 4, 5);
-          ctx.fillRect(tx + ts - 12, mapH + ((wy + 6) % (colH + tipH + 6)), 3, 4);
+          ctx.fillRect(tx + terrainBakeTs - 12, mapH + ((wy + 6) % (colH + tipH + 6)), 3, 4);
         }
         ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
         ctx.beginPath();
-        ctx.ellipse(tx + ts * 0.5, mapH + colH + tipH + 8, ts * 0.42, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(tx + terrainBakeTs * 0.5, mapH + colH + tipH + 8, terrainBakeTs * 0.42, 6, 0, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
     }
 
     // Animated water / caldera magma / fountain tiles only (typically a small fraction of the map)
@@ -17631,7 +17644,9 @@ export class WorldRenderer {
       const ph = Math.max(3, (r.maxY - r.minY) * scale);
       const px = toX(r.minX);
       const py = toY(r.minY);
-      const isBuildingDoor = Boolean(p.targetZoneId.startsWith('valenhold_') && !this.map.isInterior);
+      const isBuildingDoor = Boolean(
+        (p.style === 'door' || isBuildingInteriorZone(p.targetZoneId)) && !this.map.isInterior
+      );
       const isLairEntrance = Boolean(p.style === 'lair' && !this.map.isInterior);
       ctx.fillStyle = isBuildingDoor ? '#fbbf24' : isLairEntrance ? '#c084fc' : '#38bdf8';
       ctx.fillRect(px, py, pw, ph);
@@ -18289,11 +18304,16 @@ export class WorldRenderer {
    * Gives every zone a handcrafted floating-island silhouette with layered rocky cliff strata
    * beneath the south edge, stepped earthy/stone side bevels along west/east/north borders,
    * soft cloud drop-shadow, and cascading mini-waterfalls where water meets the island rim!
+   *
+   * Always baked at fixed 32px native tile pixel resolution (matching the 32x32 tile atlas)
+   * so large maps stay well inside iOS Safari's GPU canvas area budget (~3.2MP vs ~22.7MP)
+   * and never need to re-bake when camera zoom changes.
    */
-  private ensureTerrainCache(ts: number): void {
-    if (!this.map) return;
+  private ensureTerrainCache(): number {
+    const ts = 32;
+    if (!this.map) return ts;
     const key = `${this.map.id}|${this.map.width}|${this.map.height}|${ts}`;
-    if (this.terrainCacheCanvas && this.terrainCacheKey === key) return;
+    if (this.terrainCacheCanvas && this.terrainCacheKey === key) return ts;
 
     const mapW = this.map.width * ts;
     const mapH = this.map.height * ts;
@@ -18305,7 +18325,7 @@ export class WorldRenderer {
     canvas.width = mapW + padX * 2;
     canvas.height = mapH + padTop + padBottom;
     const cctx = canvas.getContext('2d');
-    if (!cctx) return;
+    if (!cctx) return ts;
 
     cctx.clearRect(0, 0, canvas.width, canvas.height);
     cctx.save();
@@ -18428,6 +18448,7 @@ export class WorldRenderer {
     this.terrainCacheKey = key;
     this.terrainCachePadX = padX;
     this.terrainCachePadTop = padTop;
+    return ts;
   }
 
   private drawFloatingIslandDepth(

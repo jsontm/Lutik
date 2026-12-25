@@ -22,7 +22,19 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('/packages/shared/') || id.includes('@lutik/shared')) return 'shared';
+          if (id.includes('/src/localPlaytest')) return 'localPlaytest';
+          if (id.includes('/packages/shared/') || id.includes('@lutik/shared')) {
+            if (
+              id.includes('/packages/shared/dist/index.') ||
+              id.includes('/packages/shared/src/index.')
+            ) {
+              return undefined;
+            }
+            if (id.includes('/world.')) {
+              return 'localPlaytest';
+            }
+            return 'shared';
+          }
           if (id.includes('/src/ui/modals.ts') || id.includes('/src/ui/modalShared')) return 'modals';
           if (id.includes('/src/renderer')) return 'renderer';
           if (

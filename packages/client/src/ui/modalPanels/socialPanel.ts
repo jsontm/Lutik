@@ -142,7 +142,9 @@ import {
   TRIAL_SKIN_UNLOCK_WAVE,
   WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WOODCUTTING_TREE_TIERS,
+  getParentOverworldZone,
   getZoneSubAreaName,
+  isInteriorZone,
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
@@ -2015,9 +2017,9 @@ export function renderFriends(container: HTMLElement, ctx: ModalContext): void {
             const tag = f.guildTag
               ? `<span class="social-guild-tag" style="color:${esc(f.guildColor ?? '#f5c85c')}">[${esc(f.guildTag)}]</span> `
               : '';
-            const normFriendZone = f.zoneId?.startsWith('valenhold_') ? 'valenhold' : f.zoneId ?? '';
+            const normFriendZone = f.zoneId ? getParentOverworldZone(f.zoneId) : '';
             const subArea =
-              f.online && normFriendZone && !f.zoneId?.startsWith('valenhold_')
+              f.online && normFriendZone && !isInteriorZone(f.zoneId)
                 ? getZoneSubAreaName(normFriendZone, f.x, f.y)
                 : null;
             const meta = f.online

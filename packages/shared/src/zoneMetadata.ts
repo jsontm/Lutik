@@ -386,6 +386,51 @@ export const LAIR_PARENT_ZONE: Record<string, string> = {
   lair_blight_burrow: 'blightwood_glade'
 };
 
+/** Maps every enterable building interior (including Valenhold halls and Mirrorlake Boathouse) to its parent overworld zone. */
+export const INTERIOR_PARENT_ZONE: Record<string, string> = {
+  valenhold_bank: 'valenhold',
+  valenhold_forge: 'valenhold',
+  valenhold_pet_sanctuary: 'valenhold',
+  valenhold_library: 'valenhold',
+  valenhold_hall: 'valenhold',
+  valenhold_sanctuary: 'valenhold',
+  valenhold_shop: 'valenhold',
+  valenhold_salon: 'valenhold',
+  valenhold_wizard_tower: 'valenhold',
+  valenhold_knight_fortress: 'valenhold',
+  valenhold_archery_tower: 'valenhold',
+  mirrorlake_boathouse: 'mirrorlake'
+};
+
+/** Returns true if a zoneId is an enterable building interior, Guild Hall, or hidden lair sub-zone. */
+export function isInteriorZone(zoneId: string | null | undefined): boolean {
+  if (!zoneId) return false;
+  if (INTERIOR_PARENT_ZONE[zoneId] || LAIR_PARENT_ZONE[zoneId]) return true;
+  if (zoneId.startsWith('valenhold_') || zoneId.startsWith('guild_hall_')) return true;
+  return Boolean(ZONE_METADATA[zoneId]?.isInterior);
+}
+
+/** Returns true if a zoneId is an enterable building interior (excluding underground lairs). */
+export function isBuildingInteriorZone(zoneId: string | null | undefined): boolean {
+  if (!zoneId) return false;
+  if (LAIR_PARENT_ZONE[zoneId]) return false;
+  return Boolean(
+    INTERIOR_PARENT_ZONE[zoneId] ||
+      zoneId.startsWith('valenhold_') ||
+      zoneId.startsWith('guild_hall_') ||
+      ZONE_METADATA[zoneId]?.isInterior
+  );
+}
+
+/** Resolves any building interior, Guild Hall, or hidden lair zoneId to its parent overworld zoneId. */
+export function getParentOverworldZone(zoneId: string | null | undefined): string {
+  if (!zoneId) return 'valenhold';
+  if (INTERIOR_PARENT_ZONE[zoneId]) return INTERIOR_PARENT_ZONE[zoneId];
+  if (LAIR_PARENT_ZONE[zoneId]) return LAIR_PARENT_ZONE[zoneId];
+  if (zoneId.startsWith('valenhold_') || zoneId.startsWith('guild_hall_')) return 'valenhold';
+  return zoneId;
+}
+
 export function getPortalRect(portal: PortalState): PortalRect {
   if (portal.rect) return portal.rect;
   return {

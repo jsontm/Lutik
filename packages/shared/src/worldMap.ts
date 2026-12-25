@@ -1,5 +1,5 @@
 import type { QuestUnlockId } from './types.js';
-import { LAIR_PARENT_ZONE } from './zoneMetadata.js';
+import { getParentOverworldZone } from './zoneMetadata.js';
 
 export interface WorldMapRegionBorderExit {
   targetRegionId: string;
@@ -902,11 +902,7 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
 ];
 
 export function getRegionForZoneId(zoneId: string | null | undefined): WorldMapRegionDef {
-  const normalized = zoneId?.startsWith('valenhold_')
-    ? 'valenhold'
-    : zoneId
-      ? LAIR_PARENT_ZONE[zoneId] ?? zoneId
-      : 'valenhold';
+  const normalized = getParentOverworldZone(zoneId);
   const z = WORLD_MAP_ZONE_MAP[normalized];
   if (z && WORLD_MAP_REGION_MAP[z.regionId]) {
     return WORLD_MAP_REGION_MAP[z.regionId];
@@ -915,7 +911,7 @@ export function getRegionForZoneId(zoneId: string | null | undefined): WorldMapR
 }
 
 export function getSubAreasForZone(zoneId: string): ZoneSubAreaDef[] {
-  const normalized = zoneId.startsWith('valenhold_') ? 'valenhold' : LAIR_PARENT_ZONE[zoneId] ?? zoneId;
+  const normalized = getParentOverworldZone(zoneId);
   return ZONE_SUB_AREAS.filter((sa) => sa.zoneId === normalized);
 }
 

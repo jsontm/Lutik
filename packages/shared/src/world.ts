@@ -450,8 +450,11 @@ import {
   TUTORIAL_TOWN_STOP_BY_STEP,
   TUTORIAL_TOWN_TOUR_STOPS
 } from './tutorialGuide.js';
-
-export const AUTO_GOLD_PICKUP_RADIUS = 1.5;
+import {
+  AUTO_GOLD_PICKUP_RADIUS,
+  canFitItemInInventory,
+  MAX_INVENTORY_SIZE
+} from './inventoryUtils.js';
 
 export type SendCallback = (msg: ServerMessage) => void;
 
@@ -806,7 +809,6 @@ interface ServerPlayer {
   lastContactDamageAt: number;
 }
 
-export const MAX_INVENTORY_SIZE = 32;
 const MOVE_INTERVAL_MS = 360;
 const LOOT_TTL_MS = 90_000;
 const AUTO_INVENTORY_FULL_COOLDOWN_MS = 3000;
@@ -822,25 +824,6 @@ const AURA_BUFF_IDS = new Set<string>(
     .filter((spell) => spell.kind === 'aura_circle' && spell.buffSpec)
     .map((spell) => spell.buffSpec!.id)
 );
-
-export function canFitItemInInventory(
-  player: Pick<PlayerState, 'inventory'> & Partial<Pick<PlayerState, 'questItems'>>,
-  item: Pick<ItemInstance, 'templateId'> & Partial<Pick<ItemInstance, 'kind' | 'id'>>
-): boolean {
-  const tpl = ITEM_TEMPLATES[item.templateId];
-  if (item.kind === 'quest' || tpl?.kind === 'quest') {
-    const pouch = player.questItems ?? [];
-    const key = item.templateId || item.id;
-    if (key && pouch.some((q) => q.templateId === key || q.id === key)) {
-      return true;
-    }
-    return pouch.length < MAX_QUEST_INVENTORY_SIZE;
-  }
-  if (tpl?.stackable && player.inventory.some((i) => i.templateId === item.templateId)) {
-    return true;
-  }
-  return player.inventory.length < MAX_INVENTORY_SIZE;
-}
 
 const MAX_FRIENDS_LIST = 40;
 const MAX_TRADE_ITEMS = 8;

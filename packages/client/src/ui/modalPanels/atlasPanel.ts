@@ -146,10 +146,14 @@ import {
   TRIAL_SKIN_UNLOCK_WAVE,
   WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WOODCUTTING_TREE_TIERS,
+  getParentOverworldZone,
   getRegionForZoneId,
   getSubAreasForZone,
   getZoneSubAreaName,
   INTERIOR_BLUEPRINTS,
+  INTERIOR_PARENT_ZONE,
+  isInteriorZone,
+  LAIR_BLUEPRINTS,
   OVERWORLD_BLUEPRINTS,
   WORLD_MAP_CONTINENT_NAME,
   WORLD_MAP_EDGES,
@@ -224,6 +228,7 @@ import {
   computeParchmentZoneLayout,
   drawParchmentZoneMapCanvas,
   getWorldMapPinGlyphSvg,
+  preloadAtlasBackdropImages,
   prewarmParchmentZoneCanvas,
   renderContinentMapBackdrop,
   renderRegionalMapBackdrop,
@@ -1793,6 +1798,7 @@ interface LayerCrossfade {
 const worldMapControllers = new WeakMap<HTMLElement, WorldMapController>();
 
 export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
+  preloadAtlasBackdropImages();
   const existing = worldMapControllers.get(container);
   if (existing && container.querySelector('#wm-scroll-wrap')) {
     existing.ctx = ctx;
@@ -2237,11 +2243,9 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     return { outStartScale: camScale, outFx: camFx, outFy: camFy };
   };
 
-  const isMappedInteriorZone = (zoneId: string | null | undefined): boolean =>
-    Boolean(zoneId && (zoneId.startsWith('valenhold_') || LAIR_PARENT_ZONE[zoneId]));
+  const isMappedInteriorZone = (zoneId: string | null | undefined): boolean => isInteriorZone(zoneId);
 
-  const normalizeOverworldZoneId = (zoneId: string): string =>
-    zoneId.startsWith('valenhold_') ? 'valenhold' : LAIR_PARENT_ZONE[zoneId] ?? zoneId;
+  const normalizeOverworldZoneId = (zoneId: string): string => getParentOverworldZone(zoneId);
 
   const resolveContextSnapshot = () => {
     const { player } = currentCtx;
@@ -2764,7 +2768,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       const npcId = rawNpcId === 'npc_job_instructor' ? getJobInstructorNpcId(player.classId) : rawNpcId;
       for (const [zId, meta] of Object.entries(ZONE_METADATA)) {
         if (meta.npcs.some((n) => n.id === npcId)) {
-          return zId.startsWith('valenhold_') ? 'valenhold' : zId;
+          return getParentOverworldZone(zId);
         }
       }
       return null;
@@ -2776,8 +2780,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       const mRec = getQuestProgress(player, nextMainStory.id);
       if (mRec.status === 'not_started') {
         mainStoryZoneId =
-          findOverworldZoneForNpc(nextMainStory.startNpcId) ??
-          (nextMainStory.startZoneId.startsWith('valenhold_') ? 'valenhold' : nextMainStory.startZoneId);
+          findOverworldZoneForNpc(nextMainStory.startNpcId) ?? getParentOverworldZone(nextMainStory.startZoneId);
         mainStoryHint = `${nextMainStory.name} — Speak to ${nextMainStory.startNpcName}`;
       } else if (mRec.status === 'in_progress') {
         const st = nextMainStory.stages[mRec.stage];
@@ -2789,7 +2792,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
           } else if (obj.kind === 'upgrade_item' || obj.kind === 'complete_pq') {
             mainStoryZoneId = 'valenhold';
           } else if ('zoneId' in obj && obj.zoneId) {
-            mainStoryZoneId = obj.zoneId.startsWith('valenhold_') ? 'valenhold' : obj.zoneId;
+            mainStoryZoneId = getParentOverworldZone(obj.zoneId);
           }
         }
       }
@@ -2800,9 +2803,9 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     ): 'main_turnin' | 'main_avail' | 'turnin' | 'hunt' | 'avail' | 'main_obj' | null => {
       const zoneMeta = ZONE_METADATA[zoneId];
       const npcsToCheck = [...(zoneMeta?.npcs ?? [])];
-      if (zoneId === 'valenhold') {
-        for (const [mId, meta] of Object.entries(ZONE_METADATA)) {
-          if (mId.startsWith('valenhold_')) npcsToCheck.push(...meta.npcs);
+      for (const [mId, parentId] of Object.entries(INTERIOR_PARENT_ZONE)) {
+        if (parentId === zoneId && ZONE_METADATA[mId]) {
+          npcsToCheck.push(...ZONE_METADATA[mId].npcs);
         }
       }
       let hasMainTurnin = false;
@@ -3191,6 +3194,30 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         })
         .join('');
 
+      // Tappable hidden monster lair & mini-dungeon entrances (7 handcrafted overworld lairs)
+      const lairPinsHtml = zMap.portals
+        .filter((p) => p.style === 'lair')
+        .map((p) => {
+          const pos = zoneTileToCanvasPct(zoneCanvasLayout, p.x, p.y - 0.35);
+          const lairBp = LAIR_BLUEPRINTS[p.targetZoneId];
+          const shortTitle = (lairBp?.map.name ?? p.label).replace(/\s*\([^)]*\)\s*$/, '').trim();
+          return `
+            <button
+              type="button"
+              class="wm-zone-poi-pin is-lair"
+              data-zone-lair-id="${esc(p.targetZoneId)}"
+              data-zone-lair-label="${esc(lairBp?.map.name ?? p.label)}"
+              data-pin-x="${pos.leftPct.toFixed(3)}"
+              data-pin-y="${pos.topPct.toFixed(3)}"
+              data-pin-anchor="-50%"
+              title="${esc(lairBp?.map.name ?? p.label)} (Tap to inspect lair)"
+            >
+              <span class="wm-zone-poi-dot is-lair-dot" aria-hidden="true"></span>
+              <span class="wm-zone-poi-tag">${esc(shortTitle)}</span>
+            </button>`;
+        })
+        .join('');
+
       // Tappable outdoor NPCs with crisp live quest markers & detail-zoom name tags
       const npcPinsHtml = (zMap.npcs ?? [])
         .map((npc) => {
@@ -3318,7 +3345,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
              </button>
            </div>`;
 
-      pinLayerHtml = `${buildingPinsHtml}${npcPinsHtml}${portalPinsHtml}${partyPinsHtml.join('')}${friendPinsHtml.join('')}${youPinHtml}`;
+      pinLayerHtml = `${buildingPinsHtml}${lairPinsHtml}${npcPinsHtml}${portalPinsHtml}${partyPinsHtml.join('')}${friendPinsHtml.join('')}${youPinHtml}`;
     }
 
     // ── Minimal Floating Top-Left Context Pill (pure label — NO world/territory switcher buttons) ──
@@ -3378,9 +3405,12 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
           locatedIsOverworld && locatedNormZoneId && fCoords
             ? getZoneSubAreaName(locatedNormZoneId, fCoords.x, fCoords.y)
             : null;
-        const isInterior = Boolean(locatedFriend.zoneId?.startsWith('valenhold_'));
+        const isInterior = isInteriorZone(locatedFriend.zoneId);
+        const parentZoneName = locatedNormZoneId
+          ? WORLD_MAP_ZONE_MAP[locatedNormZoneId]?.name ?? 'Overworld'
+          : 'Overworld';
         const locDetail = isInterior
-          ? `Valenhold Haven • ${locatedFriend.zoneName ?? 'Interior'}`
+          ? `${parentZoneName} • ${locatedFriend.zoneName ?? (locatedFriend.zoneId ? ZONE_METADATA[locatedFriend.zoneId]?.name : undefined) ?? 'Interior'}`
           : locatedIsOverworld
             ? `${locatedFriend.zoneName ?? WORLD_MAP_ZONE_MAP[locatedNormZoneId!]?.name ?? ''}${subArea ? ` — ${subArea}` : ''}`
             : `${locatedFriend.zoneName ?? 'Instance'} (Dungeon)`;
@@ -3430,6 +3460,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         ? `
           <span class="wm-key-item"><span class="wm-dot-swatch is-you"></span>You</span>
           <span class="wm-key-item"><span class="wm-dot-swatch is-building"></span>Building</span>
+          <span class="wm-key-item"><span class="wm-dot-swatch is-lair"></span>Lair</span>
           <span class="wm-key-item"><span class="wm-dot-swatch is-npc"></span>NPC</span>
           <span class="wm-key-item"><span class="wm-dot-swatch is-fish"></span>Fish</span>
           <span class="wm-key-item"><span class="wm-dot-swatch is-node"></span>Skill</span>
@@ -3760,6 +3791,42 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
               'Enterable Building',
               npcLines,
               '#fbbf24',
+              btn
+            );
+          });
+        });
+
+        pinLayer.querySelectorAll<HTMLButtonElement>('[data-zone-lair-id]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (shouldSuppressClick()) return;
+            const lId = btn.dataset.zoneLairId ?? '';
+            const lLabel = btn.dataset.zoneLairLabel ?? 'Hidden Lair';
+            const lairBp = LAIR_BLUEPRINTS[lId];
+            const rosterCounts = new Map<string, number>();
+            for (const sp of lairBp?.spawns ?? []) {
+              rosterCounts.set(sp.templateId, (rosterCounts.get(sp.templateId) ?? 0) + 1);
+            }
+            const rosterLines = Array.from(rosterCounts.entries())
+              .map(([templateId, count]) => {
+                const m = MONSTER_TEMPLATES[templateId];
+                if (!m) return '';
+                const bossTag = m.isBoss ? ' <strong style="color:#f0abfc;">[Boss]</strong>' : '';
+                return `<div>• <strong>${esc(m.name)}</strong> <span style="opacity:0.8;">Lv.${m.level} ×${count}</span>${bossTag}</div>`;
+              })
+              .filter(Boolean)
+              .join('');
+            const bodyHtml = `${
+              lairBp?.map.subtitle
+                ? `<div style="margin-bottom:4px;opacity:0.88;">${esc(lairBp.map.subtitle)}</div>`
+                : ''
+            }${rosterLines || '<div>Step into the entrance to explore this hidden lair.</div>'}`;
+            openZonePoiTooltip(
+              `zone_lair:${lId}`,
+              lLabel,
+              'Hidden Monster Lair',
+              bodyHtml,
+              '#c084fc',
               btn
             );
           });
