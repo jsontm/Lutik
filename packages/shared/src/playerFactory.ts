@@ -227,6 +227,7 @@ export interface CharacterStore {
   save(player: PlayerState): Promise<void>;
   loadGuilds?(): Promise<GuildState[]>;
   saveGuilds?(guilds: GuildState[]): Promise<void>;
+  saveDirtyGuilds?(upserts: GuildState[], deleteIds: string[]): Promise<void>;
   loadMarket?(): Promise<MarketPersistState>;
   saveMarket?(state: MarketPersistState): Promise<void>;
   loadSharedBank?(accountId: string): Promise<ItemInstance[]>;

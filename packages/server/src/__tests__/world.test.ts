@@ -5612,7 +5612,7 @@ describe('Lutik MMORPG Core Systems', () => {
     }
 
     // 2. Unaggroed monster stays calm (targetPlayerId === null), stands still AND slowly strolls within its home area
-    const idleRng = createDeterministicRng([0.1, 0.75, 0.25, 0.6, 0.5, 0.85, 0.4, 0.9]);
+    const idleRng = createDeterministicRng([0.1, 0.75, 0.6, 0.25, 0.85, 0.4, 0.9]);
     const idleWorld = new GameWorld(new MemoryCharacterStore(), idleRng);
     const idleMsgs: ServerMessage[] = [];
     const observer = await idleWorld.addPlayer('CalmWatcher', 'ranger', (m) => idleMsgs.push(m));
@@ -7175,9 +7175,9 @@ describe('Lutik MMORPG Core Systems', () => {
     const catacombSpecies = new Set(OVERWORLD_BLUEPRINTS.sunken_catacombs.spawns.map((s) => s.templateId));
     expect(catacombSpecies).toEqual(new Set(['meadow_skeleton', 'crypt_skeleton', 'bone_archer']));
 
-    // 4. All 20 overworld zones exist on the World Map with non-overlapping coordinates
-    expect(Object.keys(OVERWORLD_BLUEPRINTS).length).toBe(20);
-    expect(WORLD_MAP_ZONES.length).toBe(20);
+    // 4. All 21 overworld zones exist on the World Map with non-overlapping coordinates
+    expect(Object.keys(OVERWORLD_BLUEPRINTS).length).toBe(21);
+    expect(WORLD_MAP_ZONES.length).toBe(21);
 
     // 5. Cooperative Party Quest Dungeons retain higher enemy density (>= 8 Stage 1 spawns) for multi-player groups
     for (const pq of Object.values(PQ_DEFINITIONS)) {
@@ -9137,8 +9137,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(wiz.actionBars?.[0]).toContain('cryo_glacial_blizzard');
   });
 
-  it('scales Trial/Rift HP dynamically for groups, tracks bestSoloTrialWave, and supports Rift Tiers 6–10 & Lv.9–12 Caldera skilling (#2, #3, #5)', async () => {
-    expect(MAX_RIFT_TIER).toBe(10);
+  it('scales Trial/Rift HP dynamically for groups, tracks bestSoloTrialWave, and supports Rift Tiers 6–14 & Lv.9–12 Caldera skilling (#2, #3, #5)', async () => {
+    expect(MAX_RIFT_TIER).toBe(14);
     const t10 = generateProceduralRift('rift_t10_test', 10, 424242);
     expect(t10.tierConfig.tier).toBe(10);
     expect(t10.tierConfig.bossTemplateId).toBe('obsidian_overlord_boss');

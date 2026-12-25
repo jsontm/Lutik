@@ -2865,11 +2865,293 @@ export function getPriorTierPointGate(
   return { blocked: false };
 }
 
+export const PARAGON_UNLOCK_LEVEL = 40;
+
+export interface ParagonBranchDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  accent: string;
+  unlockLevel: number;
+}
+
+export interface ParagonNodeDef {
+  id: string;
+  branchId: string;
+  slot: 'root' | 'left' | 'right';
+  kind: 'passive';
+  name: string;
+  maxRank: number;
+  reqBranchPoints: number;
+  description: string;
+}
+
+export const PARAGON_BRANCHES: ParagonBranchDef[] = [
+  {
+    id: 'paragon_warlord',
+    name: "Warlord's Edge",
+    subtitle: 'Raw Weapon, Spell & Critical Power',
+    accent: '#f97316',
+    unlockLevel: PARAGON_UNLOCK_LEVEL
+  },
+  {
+    id: 'paragon_bastion',
+    name: 'Aegis Bastion',
+    subtitle: 'Vitality, Armor, Warding & Regeneration',
+    accent: '#38bdf8',
+    unlockLevel: PARAGON_UNLOCK_LEVEL
+  },
+  {
+    id: 'paragon_conduit',
+    name: 'Arcane Conduit',
+    subtitle: 'Mana Pool, Haste, Tempo & Crit Sustain',
+    accent: '#c084fc',
+    unlockLevel: PARAGON_UNLOCK_LEVEL
+  },
+  {
+    id: 'paragon_strider',
+    name: "Strider's Grace",
+    subtitle: 'Precision, Mobility, Range & AoE Reach',
+    accent: '#4ade80',
+    unlockLevel: PARAGON_UNLOCK_LEVEL
+  }
+];
+
+export const PARAGON_BRANCH_MAP: Record<string, ParagonBranchDef> = Object.fromEntries(
+  PARAGON_BRANCHES.map((b) => [b.id, b])
+);
+
+export const PARAGON_NODES: ParagonNodeDef[] = [
+  // Warlord's Edge (100 pts max)
+  {
+    id: 'pg_warlord_might',
+    branchId: 'paragon_warlord',
+    slot: 'root',
+    kind: 'passive',
+    name: 'Apex Might',
+    maxRank: 40,
+    reqBranchPoints: 0,
+    description: 'Paragon: +2 Attack Power and +2 Magic Power per rank.'
+  },
+  {
+    id: 'pg_warlord_crit',
+    branchId: 'paragon_warlord',
+    slot: 'left',
+    kind: 'passive',
+    name: 'Execution',
+    maxRank: 30,
+    reqBranchPoints: 10,
+    description: 'Paragon: +0.5% Crit Chance and +1% Crit Damage per rank.'
+  },
+  {
+    id: 'pg_warlord_ferocity',
+    branchId: 'paragon_warlord',
+    slot: 'right',
+    kind: 'passive',
+    name: 'Ferocity',
+    maxRank: 30,
+    reqBranchPoints: 25,
+    description: 'Paragon: +0.4% Attack Power and +0.4% Magic Power per rank.'
+  },
+
+  // Aegis Bastion (100 pts max)
+  {
+    id: 'pg_bastion_vit',
+    branchId: 'paragon_bastion',
+    slot: 'root',
+    kind: 'passive',
+    name: 'Titan Heart',
+    maxRank: 40,
+    reqBranchPoints: 0,
+    description: 'Paragon: +22 Max HP and +1.5 Defense per rank.'
+  },
+  {
+    id: 'pg_bastion_ward',
+    branchId: 'paragon_bastion',
+    slot: 'left',
+    kind: 'passive',
+    name: 'Sanctum',
+    maxRank: 30,
+    reqBranchPoints: 10,
+    description: 'Paragon: +1% Shield Power, +1% Heal Power, and +1 HP/2s Regen per rank.'
+  },
+  {
+    id: 'pg_bastion_fort',
+    branchId: 'paragon_bastion',
+    slot: 'right',
+    kind: 'passive',
+    name: 'Bulwark',
+    maxRank: 30,
+    reqBranchPoints: 25,
+    description: 'Paragon: +18 Max HP and +2 Defense per rank.'
+  },
+
+  // Arcane Conduit (100 pts max)
+  {
+    id: 'pg_conduit_focus',
+    branchId: 'paragon_conduit',
+    slot: 'root',
+    kind: 'passive',
+    name: 'Leyfont',
+    maxRank: 40,
+    reqBranchPoints: 0,
+    description: 'Paragon: +12 Max MP, +1.5 Attack Power, and +1.5 Magic Power per rank.'
+  },
+  {
+    id: 'pg_conduit_tempo',
+    branchId: 'paragon_conduit',
+    slot: 'left',
+    kind: 'passive',
+    name: 'Alacrity',
+    maxRank: 30,
+    reqBranchPoints: 10,
+    description: 'Paragon: +0.5% Attack Speed and -0.35% Ability Cooldowns per rank.'
+  },
+  {
+    id: 'pg_conduit_leech',
+    branchId: 'paragon_conduit',
+    slot: 'right',
+    kind: 'passive',
+    name: 'Siphon',
+    maxRank: 30,
+    reqBranchPoints: 25,
+    description: 'Paragon: +0.25% Crit Life Leech and +10 Max MP per rank.'
+  },
+
+  // Strider's Grace (100 pts max)
+  {
+    id: 'pg_strider_edge',
+    branchId: 'paragon_strider',
+    slot: 'root',
+    kind: 'passive',
+    name: 'Deadeye',
+    maxRank: 40,
+    reqBranchPoints: 0,
+    description: 'Paragon: +1.5 Attack Power, +1.5 Magic Power, and +0.4% Crit Damage per rank.'
+  },
+  {
+    id: 'pg_strider_agility',
+    branchId: 'paragon_strider',
+    slot: 'left',
+    kind: 'passive',
+    name: 'Zephyr',
+    maxRank: 30,
+    reqBranchPoints: 10,
+    description: 'Paragon: +0.3% Move Speed and +0.6% Attack Speed per rank.'
+  },
+  {
+    id: 'pg_strider_reach',
+    branchId: 'paragon_strider',
+    slot: 'right',
+    kind: 'passive',
+    name: 'Horizon',
+    maxRank: 30,
+    reqBranchPoints: 25,
+    description: 'Paragon: +0.025 Tile Attack Range and +0.02 Tile AoE Radius per rank.'
+  }
+];
+
+export const PARAGON_NODE_MAP: Record<string, ParagonNodeDef> = Object.fromEntries(
+  PARAGON_NODES.map((n) => [n.id, n])
+);
+
+export function getParagonBranchMaxPoints(branchId: string): number {
+  let total = 0;
+  for (const n of PARAGON_NODES) {
+    if (n.branchId === branchId) total += n.maxRank;
+  }
+  return total;
+}
+
+export function getParagonBranchPointsSpent(player: Pick<PlayerState, 'skillRanks'>, branchId: string): number {
+  let total = 0;
+  for (const n of PARAGON_NODES) {
+    if (n.branchId === branchId) total += getSkillRank(player, n.id);
+  }
+  return total;
+}
+
+export function getParagonMaxPoints(): number {
+  return PARAGON_NODES.reduce((sum, n) => sum + n.maxRank, 0);
+}
+
+export function getParagonPointsSpent(player: Pick<PlayerState, 'skillRanks'>): number {
+  return PARAGON_NODES.reduce((sum, n) => sum + getSkillRank(player, n.id), 0);
+}
+
+export function getParagonPointGate(
+  player: Pick<PlayerState, 'classId' | 'skillRanks'> & Partial<Pick<PlayerState, 'level' | 'jobTier' | 'subClass'>>
+): PriorTierPointGate {
+  const tier = getPlayerJobTier({ jobTier: player.jobTier, subClass: player.subClass });
+  if (tier < 2 || !player.subClass) {
+    return {
+      blocked: true,
+      requiredTier: 2,
+      requiredTierLabel: '2nd Job',
+      targetTierLabel: 'Paragon Mastery',
+      message: `Unlock 2nd Job Advancement (Lv.${SUBCLASS_UNLOCK_LEVEL}) and reach Lv.${PARAGON_UNLOCK_LEVEL} to unlock Paragon Mastery.`
+    };
+  }
+  if (typeof player.level === 'number' && player.level < PARAGON_UNLOCK_LEVEL) {
+    return {
+      blocked: true,
+      requiredTier: 2,
+      requiredTierLabel: '2nd Job',
+      targetTierLabel: 'Paragon Mastery',
+      message: `Reach Character Level ${PARAGON_UNLOCK_LEVEL} to unlock Paragon Mastery.`
+    };
+  }
+  const prior2 = getPriorTierPointGate(player, 2);
+  if (prior2.blocked) {
+    return {
+      ...prior2,
+      targetTierLabel: 'Paragon Mastery',
+      message: `Spend ${prior2.remaining} more ability point${prior2.remaining === 1 ? '' : 's'} on ${prior2.requiredTierLabel} abilities before you can apply points to Paragon Mastery.`
+    };
+  }
+  const max2 = getTierMaxPoints(player.classId, 2, player.subClass);
+  const spent2 = getTierPointsSpent(
+    { classId: player.classId, subClass: player.subClass, skillRanks: player.skillRanks },
+    2
+  );
+  if (spent2 < max2) {
+    const remaining = max2 - spent2;
+    return {
+      blocked: true,
+      requiredTier: 2,
+      requiredTierLabel: '2nd Job',
+      targetTierLabel: 'Paragon Mastery',
+      remaining,
+      message: `Spend ${remaining} more ability point${remaining === 1 ? '' : 's'} on 2nd Job abilities before you can apply points to Paragon Mastery.`
+    };
+  }
+  return { blocked: false };
+}
+
 export function canAllocateSkillNode(
   player: Pick<PlayerState, 'classId' | 'skillRanks' | 'unspentSp'> &
     Partial<Pick<PlayerState, 'level' | 'jobTier' | 'subClass'>>,
   nodeId: string
 ): { ok: boolean; reason?: string } {
+  const paragonNode = PARAGON_NODE_MAP[nodeId];
+  if (paragonNode) {
+    const gate = getParagonPointGate(player);
+    if (gate.blocked) {
+      return { ok: false, reason: gate.message ?? `Unlocks at Level ${PARAGON_UNLOCK_LEVEL}.` };
+    }
+    if ((player.unspentSp ?? 0) <= 0) return { ok: false, reason: 'No Ability Points available.' };
+    const currentRank = getSkillRank(player, nodeId);
+    if (currentRank >= paragonNode.maxRank) return { ok: false, reason: 'Already at max rank.' };
+    const branchSpent = getParagonBranchPointsSpent(player, paragonNode.branchId);
+    if (branchSpent < paragonNode.reqBranchPoints) {
+      return {
+        ok: false,
+        reason: `Requires ${paragonNode.reqBranchPoints} Ability Point${paragonNode.reqBranchPoints === 1 ? '' : 's'} invested in this Paragon branch.`
+      };
+    }
+    return { ok: true };
+  }
+
   const node = SKILL_NODE_MAP[nodeId];
   if (!node) return { ok: false, reason: 'Unknown ability node.' };
   if (node.classId !== 'beginner' && node.classId !== player.classId) {
@@ -3208,6 +3490,71 @@ export function computeTalentModifiers(
   if (wrdEclipse > 0) {
     mods.attackFlat += wrdEclipse * 10;
     mods.cooldownReduction += wrdEclipse * 0.05;
+  }
+
+  // Paragon Mastery (Lv.40–200 endgame ability point sink)
+  const pgMight = getSkillRank(player, 'pg_warlord_might');
+  if (pgMight > 0) {
+    mods.attackFlat += pgMight * 2;
+    mods.magicFlat += pgMight * 2;
+  }
+  const pgCrit = getSkillRank(player, 'pg_warlord_crit');
+  if (pgCrit > 0) {
+    mods.critFlat += pgCrit * 0.5;
+    mods.critDamageBonus += pgCrit * 0.01;
+  }
+  const pgFerocity = getSkillRank(player, 'pg_warlord_ferocity');
+  if (pgFerocity > 0) {
+    mods.attackPct += pgFerocity * 0.004;
+    mods.magicPct += pgFerocity * 0.004;
+  }
+  const pgVit = getSkillRank(player, 'pg_bastion_vit');
+  if (pgVit > 0) {
+    mods.maxHpFlat += pgVit * 22;
+    mods.defenseFlat += pgVit * 1.5;
+  }
+  const pgWard = getSkillRank(player, 'pg_bastion_ward');
+  if (pgWard > 0) {
+    mods.shieldPowerPct += pgWard * 0.01;
+    mods.healPowerPct += pgWard * 0.01;
+    mods.passiveHpRegen += pgWard * 1;
+  }
+  const pgFort = getSkillRank(player, 'pg_bastion_fort');
+  if (pgFort > 0) {
+    mods.maxHpFlat += pgFort * 18;
+    mods.defenseFlat += pgFort * 2;
+  }
+  const pgFocus = getSkillRank(player, 'pg_conduit_focus');
+  if (pgFocus > 0) {
+    mods.maxMpFlat += pgFocus * 12;
+    mods.attackFlat += pgFocus * 1.5;
+    mods.magicFlat += pgFocus * 1.5;
+  }
+  const pgTempo = getSkillRank(player, 'pg_conduit_tempo');
+  if (pgTempo > 0) {
+    mods.speedFlat += pgTempo * 0.5;
+    mods.cooldownReduction += pgTempo * 0.0035;
+  }
+  const pgLeech = getSkillRank(player, 'pg_conduit_leech');
+  if (pgLeech > 0) {
+    mods.lifeLeechOnCrit += pgLeech * 0.0025;
+    mods.maxMpFlat += pgLeech * 10;
+  }
+  const pgEdge = getSkillRank(player, 'pg_strider_edge');
+  if (pgEdge > 0) {
+    mods.attackFlat += pgEdge * 1.5;
+    mods.magicFlat += pgEdge * 1.5;
+    mods.critDamageBonus += pgEdge * 0.004;
+  }
+  const pgAgility = getSkillRank(player, 'pg_strider_agility');
+  if (pgAgility > 0) {
+    mods.moveSpeedBonus += pgAgility * 0.003;
+    mods.speedFlat += pgAgility * 0.6;
+  }
+  const pgReach = getSkillRank(player, 'pg_strider_reach');
+  if (pgReach > 0) {
+    mods.attackRangeBonus += pgReach * 0.025;
+    mods.aoeRadiusBonus += pgReach * 0.02;
   }
 
   // 2nd Job Advancement bonuses

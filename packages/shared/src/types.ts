@@ -49,7 +49,8 @@ export type SetBonusId =
   | 'mithril_sanctuary'
   | 'heartland_champion'
   | 'bronze_pioneer'
-  | 'heartland_forged';
+  | 'heartland_forged'
+  | 'starlight_sovereign';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -255,7 +256,10 @@ export type MiniWorldEventId =
   | 'leyline_surge'
   | 'desert_oasis_bloom'
   | 'obsidian_vein_eruption'
-  | 'frontier_bounty_surge';
+  | 'frontier_bounty_surge'
+  | 'catacomb_eclipse'
+  | 'ashen_warfront_surge'
+  | 'starlight_tide_surge';
 
 export interface MiniWorldEventStatus {
   id: MiniWorldEventId;
@@ -1991,7 +1995,7 @@ export type ClientMessage =
   | { type: 'set_quick_consumables'; slots: [string, string] }
   | { type: 'allocate_ap'; stat: CoreStatKey; amount?: number }
   | { type: 'auto_allocate_ap' }
-  | { type: 'allocate_sp'; nodeId: string }
+  | { type: 'allocate_sp'; nodeId: string; amount?: number }
   | { type: 'advance_first_job' }
   | { type: 'choose_subclass'; subClass: SubClassId }
   | { type: 'respec_subclass'; subClass: SubClassId }

@@ -229,6 +229,40 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     xpPerKill: 1360,
     superiorName: 'Frostcrown Dreadlord'
   },
+  // Era 6: Starlight Shoals (Lv.101–120)
+  {
+    monsterTemplateId: 'tidal_stalker',
+    zoneId: 'starlight_shoals',
+    zoneName: 'Starlight Shoals',
+    minHeroLevel: 102,
+    minSlayerLevel: 60,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 1520,
+    superiorName: 'Moonstone Reef Crusher'
+  },
+  {
+    monsterTemplateId: 'abyssal_tidecaller',
+    zoneId: 'starlight_shoals',
+    zoneName: 'Starlight Shoals',
+    minHeroLevel: 108,
+    minSlayerLevel: 64,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 1640,
+    superiorName: 'Astral Maelstrom Weaver'
+  },
+  {
+    monsterTemplateId: 'astral_leviathan_guard',
+    zoneId: 'starlight_shoals',
+    zoneName: 'Starlight Shoals',
+    minHeroLevel: 114,
+    minSlayerLevel: 68,
+    minCount: 4,
+    maxCount: 7,
+    xpPerKill: 1760,
+    superiorName: 'Starlight Reef Sovereign'
+  },
   // Era 7: Obsidian Caldera (Lv.121–140)
   {
     monsterTemplateId: 'caldera_magma_hound',
@@ -276,6 +310,18 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
   },
   // Boss Slayer Contracts (unlocked via boss_slayer perk)
   {
+    monsterTemplateId: 'ashen_warlord_boss',
+    zoneId: 'ashen_citadel',
+    zoneName: 'Ashen Bastion PQ',
+    minHeroLevel: 48,
+    minSlayerLevel: 22,
+    minCount: 1,
+    maxCount: 2,
+    xpPerKill: 2450,
+    superiorName: 'Grand Ashen Siege Lord',
+    isBossTask: true
+  },
+  {
     monsterTemplateId: 'pharaoh_archon_boss',
     zoneId: 'sunscorched_dunes',
     zoneName: 'Sunlit Temple PQ / Rift',
@@ -300,6 +346,18 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     isBossTask: true
   },
   {
+    monsterTemplateId: 'wb_starlight_serpent',
+    zoneId: 'starlight_shoals',
+    zoneName: 'Starlight Shoals / Tier IX Rift',
+    minHeroLevel: 112,
+    minSlayerLevel: 66,
+    minCount: 1,
+    maxCount: 2,
+    xpPerKill: 6400,
+    superiorName: 'Celestial Tide-Serpent',
+    isBossTask: true
+  },
+  {
     monsterTemplateId: 'obsidian_overlord_boss',
     zoneId: 'obsidian_caldera',
     zoneName: 'Obsidian Crucible PQ / Rift',
@@ -309,6 +367,18 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 2,
     xpPerKill: 7600,
     superiorName: 'Infernal Overlord',
+    isBossTask: true
+  },
+  {
+    monsterTemplateId: 'wb_caldera_wyrm',
+    zoneId: 'obsidian_caldera',
+    zoneName: 'Obsidian Caldera / Ascension Rifts',
+    minHeroLevel: 150,
+    minSlayerLevel: 110,
+    minCount: 1,
+    maxCount: 2,
+    xpPerKill: 11800,
+    superiorName: 'Eternal Ignis Wyrmlord',
     isBossTask: true
   }
 ];

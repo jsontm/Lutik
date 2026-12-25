@@ -987,6 +987,21 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'coal_bin', x: 9.4, y: 16.2 },
     { kind: 'rock', x: 18.2, y: 3.4 },
     { kind: 'rock', x: 18.2, y: 16.2 }
+  ],
+  starlight_shoals: [
+    // Astral Landing pier lanterns & supply crates
+    { kind: 'brazier', x: 22.0, y: 7.4 },
+    { kind: 'brazier', x: 22.0, y: 12.2 },
+    { kind: 'supply_crates', x: 20.6, y: 7.2 },
+    // Moonstone sanctum crystals, braziers & coastal boulders
+    { kind: 'brazier', x: 10.4, y: 7.4 },
+    { kind: 'brazier', x: 16.4, y: 12.2 },
+    { kind: 'arcane_crystal', x: 13.4, y: 8.2 },
+    { kind: 'arcane_crystal', x: 14.4, y: 11.8 },
+    { kind: 'rock', x: 5.2, y: 7.4 },
+    { kind: 'rock', x: 5.2, y: 12.6 },
+    { kind: 'flowers_blue', x: 12.2, y: 14.4, groundLayer: true },
+    { kind: 'flowers_gold', x: 15.2, y: 14.4, groundLayer: true }
   ]
 };
 

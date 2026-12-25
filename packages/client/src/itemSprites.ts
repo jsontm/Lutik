@@ -1019,6 +1019,21 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawBow24('eclipse');
     case 'ashen_sovereign_staff':
       return drawStaff24('archlich');
+    // Era 6 Starlight Shoals Weapons & Starlight Sovereign Set
+    case 'astral_tideblade':
+      return drawSword24('moonlit');
+    case 'astral_tidestaff':
+      return drawStaff24('frostweave');
+    case 'astral_tidebow':
+      return drawBow24('eclipse');
+    case 'starlight_sovereign_helm':
+      return drawHelm24('ember_crown');
+    case 'starlight_sovereign_plate':
+      return drawArmor24('warden');
+    case 'starlight_sovereign_cloak':
+      return drawCape24('starlight');
+    case 'starlight_sovereign_ring':
+      return drawRing24();
   }
 
   // Fallback by template icon category

@@ -85,25 +85,27 @@ describe('Era 1–7 (Lv.1–140) Monotonic Map, Monster, Dungeon & Gear Scaling'
     expect(SKILL_PROGRESSION_ERAS[4].regionName).toBe('Frostpeak Reaches');
     expect(SKILL_PROGRESSION_ERAS[6].regionName).toBe('Obsidian Caldera');
 
-    // World Bosses rise strictly from Era 1 (Lv.18) to Era 7 (Lv.140)
+    // World Bosses rise strictly from Era 1 (Lv.18) through Era 6 (Lv.118) to Era 7 (Lv.140)
     const wbLevels = WORLD_BOSS_ROTATION.map((b) => b.level);
-    expect(wbLevels).toEqual([18, 56, 78, 98, 140]);
+    expect(wbLevels).toEqual([18, 56, 78, 98, 118, 140]);
 
-    // PQs cover Era 1 -> Era 2 -> Era 4 -> Era 5 -> Era 7 cleanly
+    // PQs cover Era 1 -> Era 2 -> Era 3 -> Era 4 -> Era 5 -> Era 7 cleanly
     expect(PQ_DEFINITIONS.moonlit_crypt.minLevel).toBe(1);
     expect(PQ_DEFINITIONS.kerning_vault.minLevel).toBe(5);
     expect(PQ_DEFINITIONS.sunken_sanctum.minLevel).toBe(28);
+    expect(PQ_DEFINITIONS.ashen_bastion.minLevel).toBe(45);
     expect(PQ_DEFINITIONS.desert_temple.minLevel).toBe(60);
     expect(PQ_DEFINITIONS.glacier_citadel.minLevel).toBe(80);
     expect(PQ_DEFINITIONS.obsidian_crucible.minLevel).toBe(120);
     expect(PQ_LIST.some((p) => p.id === 'glacier_citadel')).toBe(true);
+    expect(PQ_LIST.some((p) => p.id === 'ashen_bastion')).toBe(true);
 
-    // Rift Tiers 1..10 rise strictly from Lv.12 to Lv.138
+    // Rift Tiers 1..14 rise strictly from Lv.12 to Lv.190
     for (let i = 1; i < RIFT_TIERS.length; i++) {
       expect(RIFT_TIERS[i].recommendedLevel).toBeGreaterThan(RIFT_TIERS[i - 1].recommendedLevel);
     }
     expect(RIFT_TIERS[0].recommendedLevel).toBe(12);
-    expect(RIFT_TIERS[RIFT_TIERS.length - 1].recommendedLevel).toBe(138);
+    expect(RIFT_TIERS[RIFT_TIERS.length - 1].recommendedLevel).toBe(190);
   });
 
   it('keeps Job Trials playable at their unlock levels and every Gear Set piece aligned with its set reqLevel', () => {

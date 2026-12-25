@@ -1047,7 +1047,24 @@ const SKILL_NODE_VISUALS: Record<string, SkillNodeVisual> = {
   wrd_snare_mastery: { short: 'Snare', bg: '#064e3b', bg2: '#10b981', rim: '#6ee7b7', fg: '#ecfdf5', iconSvg: SVG_ICONS.leaf },
   wrd_mut_snare_bloom: { short: 'Bramble', bg: '#14532d', bg2: '#22c55e', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.thorn_caltrops },
   wrd_mut_snare_night: { short: 'Nightfall', bg: '#134e4a', bg2: '#14b8a6', rim: '#99f6e4', fg: '#f0fdfa', iconSvg: SVG_ICONS.volley },
-  wrd_pass_eclipse: { short: 'Eclipse', bg: '#115e59', bg2: '#2dd4bf', rim: '#ccfbf1', fg: '#f0fdfa', iconSvg: TREE_NODE_SVGS.quicksilver_draw }
+  wrd_pass_eclipse: { short: 'Eclipse', bg: '#115e59', bg2: '#2dd4bf', rim: '#ccfbf1', fg: '#f0fdfa', iconSvg: TREE_NODE_SVGS.quicksilver_draw },
+
+  // ==================== PARAGON MASTERY (LV.40–200) ====================
+  pg_warlord_might: { short: 'Apex Might', bg: '#7c2d12', bg2: '#f97316', rim: '#fed7aa', fg: '#fff7ed', iconSvg: SVG_ICONS.sword },
+  pg_warlord_crit: { short: 'Execution', bg: '#7f1d1d', bg2: '#ef4444', rim: '#fecaca', fg: '#fef2f2', iconSvg: TREE_NODE_SVGS.bloodletter },
+  pg_warlord_ferocity: { short: 'Ferocity', bg: '#9a3412', bg2: '#fb923c', rim: '#ffedd5', fg: '#fff7ed', iconSvg: TREE_NODE_SVGS.titans_might },
+
+  pg_bastion_vit: { short: 'Titan Heart', bg: '#0c4a6e', bg2: '#0284c7', rim: '#bae6fd', fg: '#f0f9ff', iconSvg: SVG_ICONS.shield },
+  pg_bastion_ward: { short: 'Sanctum', bg: '#1e3a8a', bg2: '#38bdf8', rim: '#e0f2fe', fg: '#f0f9ff', iconSvg: TREE_NODE_SVGS.sanctuary_ward },
+  pg_bastion_fort: { short: 'Bulwark', bg: '#172554', bg2: '#3b82f6', rim: '#bfdbfe', fg: '#eff6ff', iconSvg: SVG_ICONS.shrine_aegis },
+
+  pg_conduit_focus: { short: 'Leyfont', bg: '#4c1d95', bg2: '#a855f7', rim: '#e9d5ff', fg: '#faf5ff', iconSvg: SVG_ICONS.arcane_brilliance },
+  pg_conduit_tempo: { short: 'Alacrity', bg: '#312e81', bg2: '#818cf8', rim: '#c7d2fe', fg: '#eef2ff', iconSvg: TREE_NODE_SVGS.astral_manafont },
+  pg_conduit_leech: { short: 'Siphon', bg: '#581c87', bg2: '#c084fc', rim: '#f3e8ff', fg: '#faf5ff', iconSvg: TREE_NODE_SVGS.astral_focus },
+
+  pg_strider_edge: { short: 'Deadeye', bg: '#14532d', bg2: '#22c55e', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: SVG_ICONS.hawk_eye },
+  pg_strider_agility: { short: 'Zephyr', bg: '#065f46', bg2: '#10b981', rim: '#a7f3d0', fg: '#ecfdf5', iconSvg: SVG_ICONS.wind_haste },
+  pg_strider_reach: { short: 'Horizon', bg: '#115e59', bg2: '#14b8a6', rim: '#99f6e4', fg: '#f0fdfa', iconSvg: TREE_NODE_SVGS.railshot }
 };
 
 export function getBasicAttackVisual(attackId: string): AbilityVisual {

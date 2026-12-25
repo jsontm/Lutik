@@ -238,6 +238,7 @@ import {
   hasMutator,
   SECOND_JOB_BONUS_SP,
   SKILL_BRANCH_MAP,
+  PARAGON_NODE_MAP,
   SKILL_NODE_MAP,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL
@@ -818,6 +819,7 @@ const INSTANCE_CREATE_WINDOW_MS = 10_000;
 const INSTANCE_CREATE_MAX_PER_WINDOW = 4;
 const GUILD_HALL_EMPTY_REAP_MS = 60_000;
 const MAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const CLAIMED_MAIL_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 const AURA_BUFF_IDS = new Set<string>(
   Object.values(SPELLS)
@@ -908,6 +910,8 @@ export class GameWorld {
   private readonly guilds = new Map<string, GuildState>();
   private readonly sharedBanks = new Map<string, ItemInstance[]>();
   private guildsDirty = false;
+  private dirtyGuildIds = new Set<string>();
+  private deletedGuildIds = new Set<string>();
   private guildDirectoryRevision = 1;
   private guildDirectoryFingerprint = '';
   private cachedGuildDirectory: GuildSummary[] = [];
@@ -1236,11 +1240,36 @@ export class GameWorld {
     }
   }
 
-  private persistGuildsEager(): void {
-    this.guildsDirty = true;
-    if (this.store.saveGuilds) {
+  private persistGuildsEager(guildId?: string, deleted = false): void {
+    if (guildId) {
+      this.markGuildDirty(guildId, deleted);
+    } else {
+      this.guildsDirty = true;
+    }
+    if (this.store.saveDirtyGuilds && (this.dirtyGuildIds.size > 0 || this.deletedGuildIds.size > 0)) {
+      const dirtyIds = Array.from(this.dirtyGuildIds);
+      const deleteIds = Array.from(this.deletedGuildIds);
+      this.guildsDirty = false;
+      this.dirtyGuildIds.clear();
+      this.deletedGuildIds.clear();
+      const upserts: GuildState[] = [];
+      for (const gid of dirtyIds) {
+        const g = this.guilds.get(gid);
+        if (g) upserts.push(structuredClone(g));
+      }
+      if (upserts.length > 0 || deleteIds.length > 0) {
+        void this.store.saveDirtyGuilds(upserts, deleteIds).catch((err) => {
+          this.guildsDirty = true;
+          for (const gid of dirtyIds) this.dirtyGuildIds.add(gid);
+          for (const gid of deleteIds) this.deletedGuildIds.add(gid);
+          console.error('[GameWorld] Failed to save guilds eagerly:', err);
+        });
+      }
+    } else if (this.store.saveGuilds) {
       const snapshot = structuredClone(Array.from(this.guilds.values()));
       this.guildsDirty = false;
+      this.dirtyGuildIds.clear();
+      this.deletedGuildIds.clear();
       void this.store.saveGuilds(snapshot).catch((err) => {
         this.guildsDirty = true;
         console.error('[GameWorld] Failed to save guilds eagerly:', err);
@@ -1270,6 +1299,7 @@ export class GameWorld {
       const hallId = `guild_hall_${guild.id}`;
       if (guild.members.length === 0) {
         this.guilds.delete(guild.id);
+        this.markGuildDirty(guild.id, true);
         if (this.zones.has(hallId)) {
           const town = OVERWORLD_BLUEPRINTS.valenhold.map;
           for (const occupant of this.players.values()) {
@@ -1279,11 +1309,14 @@ export class GameWorld {
           }
           this.zones.delete(hallId);
         }
-      } else if (guild.leaderId === charId) {
-        const nextLeader = guild.members.find((m) => m.rank === 'officer') ?? guild.members[0];
-        guild.leaderId = nextLeader.id;
-        nextLeader.rank = 'leader';
-        this.broadcastGuildToast(guild, `${nextLeader.name} is now the Guild Leader of ${guild.name}.`, 'info');
+      } else {
+        if (guild.leaderId === charId) {
+          const nextLeader = guild.members.find((m) => m.rank === 'officer') ?? guild.members[0];
+          guild.leaderId = nextLeader.id;
+          nextLeader.rank = 'leader';
+          this.broadcastGuildToast(guild, `${nextLeader.name} is now the Guild Leader of ${guild.name}.`, 'info');
+        }
+        this.markGuildDirty(guild.id);
       }
     }
     if (guildMutated) {
@@ -1911,7 +1944,7 @@ export class GameWorld {
         this.handleAutoAllocateAp(sp, nowMs);
         return;
       case 'allocate_sp':
-        this.handleAllocateSp(sp, msg.nodeId, nowMs);
+        this.handleAllocateSp(sp, msg.nodeId, nowMs, msg.amount ?? 1);
         return;
       case 'advance_first_job':
         this.handleAdvanceFirstJob(sp, nowMs);
@@ -6550,36 +6583,50 @@ export class GameWorld {
     this.dispatchQuestEvent(sp, this.getZoneForPlayer(sp), { kind: 'ap_spent' }, nowMs);
   }
 
-  private handleAllocateSp(sp: ServerPlayer, nodeId: string, nowMs: number): void {
-    const check = canAllocateSkillNode(sp.state, nodeId);
-    if (!check.ok) {
-      sp.send({ type: 'toast', text: check.reason ?? 'Cannot allocate Ability Point.', tone: 'warning' });
+  private handleAllocateSp(sp: ServerPlayer, nodeId: string, nowMs: number, requestedAmount = 1): void {
+    const firstCheck = canAllocateSkillNode(sp.state, nodeId);
+    if (!firstCheck.ok) {
+      sp.send({ type: 'toast', text: firstCheck.reason ?? 'Cannot allocate Ability Point.', tone: 'warning' });
       return;
     }
-    const node = SKILL_NODE_MAP[nodeId];
+    const skillNode = SKILL_NODE_MAP[nodeId];
+    const paragonNode = !skillNode ? PARAGON_NODE_MAP[nodeId] : undefined;
+    const node = skillNode ?? paragonNode;
     if (!node) return;
     if (!sp.state.skillRanks) sp.state.skillRanks = {};
-    const nextRank = getSkillRank(sp.state, nodeId) + 1;
-    sp.state.skillRanks[nodeId] = nextRank;
-    sp.state.unspentSp = Math.max(0, Math.floor(sp.state.unspentSp ?? 0) - 1);
+
+    const steps = Math.max(1, Math.min(10, Math.floor(Number.isFinite(requestedAmount) ? requestedAmount : 1)));
+    let allocated = 0;
+    let nextRank = getSkillRank(sp.state, nodeId);
+    for (let i = 0; i < steps; i++) {
+      if (i > 0 && !canAllocateSkillNode(sp.state, nodeId).ok) break;
+      nextRank += 1;
+      sp.state.skillRanks[nodeId] = nextRank;
+      sp.state.unspentSp = Math.max(0, Math.floor(sp.state.unspentSp ?? 0) - 1);
+      allocated += 1;
+    }
+    if (allocated <= 0) return;
+
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
     const zone = this.getZoneForPlayer(sp);
+    const isMutator = Boolean(skillNode && skillNode.kind === 'mutator');
     this.emitEffect(zone.id, {
       kind: 'skillup',
       fromX: sp.state.x,
       fromY: sp.state.y,
       toX: sp.state.x,
       toY: sp.state.y,
-      text: node.kind === 'mutator' ? `RUNE: ${node.name.toUpperCase()}!` : `${node.name} Lv.${nextRank}`,
-      color: '#ffd54f',
+      text: isMutator ? `RUNE: ${node.name.toUpperCase()}!` : `${node.name} Lv.${nextRank}`,
+      color: paragonNode ? '#c084fc' : '#ffd54f',
       timestamp: nowMs
     });
     sp.send({
       type: 'toast',
-      text:
-        node.kind === 'mutator'
-          ? `Mutator Rune unlocked: ${node.name}!`
+      text: isMutator
+        ? `Mutator Rune unlocked: ${node.name}!`
+        : allocated > 1
+          ? `${node.name} ranked up +${allocated} (${nextRank}/${node.maxRank}).`
           : `${node.name} ranked up (${nextRank}/${node.maxRank}).`,
       tone: 'success'
     });
@@ -15097,6 +15144,17 @@ export class GameWorld {
     return valid;
   }
 
+  private markGuildDirty(guildId: string, deleted = false): void {
+    this.guildsDirty = true;
+    if (deleted) {
+      this.dirtyGuildIds.delete(guildId);
+      this.deletedGuildIds.add(guildId);
+    } else {
+      this.deletedGuildIds.delete(guildId);
+      this.dirtyGuildIds.add(guildId);
+    }
+  }
+
   private broadcastGuildToast(
     guild: GuildState,
     text: string,
@@ -15116,7 +15174,7 @@ export class GameWorld {
       member.contributionXp += Math.round(amount);
     }
     const leveledUp = grantGuildXp(guild, amount);
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
     if (leveledUp) {
       for (const m of guild.members) {
         const online = this.players.get(m.id);
@@ -15220,7 +15278,7 @@ export class GameWorld {
       createdAt: nowMs
     };
     this.guilds.set(guildId, guild);
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
 
     this.syncPlayerGuildInfo(sp.state, true);
     this.recomputeVitals(sp.state, nowMs);
@@ -15335,7 +15393,7 @@ export class GameWorld {
       zoneId: sp.state.zoneId,
       joinedAt: nowMs
     });
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
     this.syncPlayerGuildInfo(sp.state, true);
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
@@ -15357,7 +15415,6 @@ export class GameWorld {
     sp.state.guildHallUpgrades = [];
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
-    this.guildsDirty = true;
 
     const hallId = `guild_hall_${guild.id}`;
     if (sp.state.zoneId === hallId) {
@@ -15367,6 +15424,7 @@ export class GameWorld {
 
     if (guild.members.length === 0) {
       this.guilds.delete(guild.id);
+      this.markGuildDirty(guild.id, true);
       if (this.zones.has(hallId)) {
         const town = OVERWORLD_BLUEPRINTS.valenhold.map;
         for (const occupant of this.players.values()) {
@@ -15385,6 +15443,7 @@ export class GameWorld {
         nextLeader.rank = 'leader';
         this.broadcastGuildToast(guild, `${nextLeader.name} is now the Guild Leader of ${guild.name}.`, 'info');
       }
+      this.markGuildDirty(guild.id);
       sp.send({ type: 'toast', text: `You left [${guild.tag}] ${guild.name}.`, tone: 'info' });
       this.broadcastGuildToast(guild, `${sp.state.name} left the Guild.`, 'info');
     }
@@ -15406,7 +15465,7 @@ export class GameWorld {
     }
 
     guild.members = guild.members.filter((m) => m.id !== memberId);
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
 
     const onlineTarget = this.players.get(memberId);
     if (onlineTarget) {
@@ -15448,7 +15507,7 @@ export class GameWorld {
     const targetEntry = guild.members.find((m) => m.id === memberId);
     if (!targetEntry || targetEntry.id === sp.state.id) return;
     targetEntry.rank = rank === 'officer' ? 'officer' : 'member';
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
     this.broadcastGuildToast(
       guild,
       `${targetEntry.name} is now a Guild ${targetEntry.rank === 'officer' ? 'Officer' : 'Member'}.`,
@@ -15466,7 +15525,7 @@ export class GameWorld {
       return;
     }
     guild.motd = (rawMotd ?? '').trim().slice(0, 140) || `Welcome to ${guild.name}!`;
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
     this.broadcastGuildToast(guild, `[${guild.tag}] MOTD updated: ${guild.motd}`, 'info');
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -15483,7 +15542,7 @@ export class GameWorld {
       return;
     }
     guild.lastRallyAt = nowMs;
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
 
     const powerBonus = 10 + guild.level * 2;
     const rallySpec: SpellBuffSpec = {
@@ -15550,7 +15609,7 @@ export class GameWorld {
         );
       }
     }
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
 
     for (const def of GUILD_MILESTONE_DEFS) {
       if (def.stat !== stat) continue;
@@ -15588,7 +15647,7 @@ export class GameWorld {
       return;
     }
     guild.bannerBuffReadyAt = nowMs + GUILD_BANNER_COOLDOWN_MS;
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
 
     for (const m of guild.members) {
       const online = this.players.get(m.id);
@@ -15683,7 +15742,7 @@ export class GameWorld {
     }
 
     this.persistPlayerEager(sp);
-    this.persistGuildsEager();
+    this.persistGuildsEager(guild.id);
     sp.send({
       type: 'toast',
       text: `Deposited ${qty > 1 ? `${qty}x ` : ''}${source.name} into the [${guild.tag}] Guild Vault.`,
@@ -15739,7 +15798,7 @@ export class GameWorld {
     this.addItemToInventory(sp.state, withdrawn, false);
 
     this.persistPlayerEager(sp);
-    this.persistGuildsEager();
+    this.persistGuildsEager(guild.id);
     sp.send({
       type: 'toast',
       text: `Withdrew ${qty > 1 ? `${qty}x ` : ''}${withdrawn.name} from the [${guild.tag}] Guild Vault.`,
@@ -15766,7 +15825,7 @@ export class GameWorld {
     sp.state.gold -= amount;
     guild.treasuryGold = (guild.treasuryGold ?? 0) + amount;
     this.persistPlayerEager(sp);
-    this.persistGuildsEager();
+    this.persistGuildsEager(guild.id);
     this.broadcastGuildToast(guild, `${sp.state.name} deposited ${amount.toLocaleString()}g into the [${guild.tag}] Treasury!`, 'success');
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -15791,7 +15850,7 @@ export class GameWorld {
     guild.treasuryGold = treasury - amount;
     sp.state.gold += amount;
     this.persistPlayerEager(sp);
-    this.persistGuildsEager();
+    this.persistGuildsEager(guild.id);
     sp.send({ type: 'toast', text: `Withdrew ${amount.toLocaleString()}g from the [${guild.tag}] Treasury.`, tone: 'success' });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -15876,7 +15935,7 @@ export class GameWorld {
     }
     guild.treasuryGold = treasury - def.costTreasuryGold;
     guild.hallUpgrades.push(upgradeId);
-    this.persistGuildsEager();
+    this.persistGuildsEager(guild.id);
 
     // Hot-refresh live Guild Hall stations & NPCs if the hall instance is currently active
     const hallId = `guild_hall_${guild.id}`;
@@ -15937,7 +15996,7 @@ export class GameWorld {
       return;
     }
     guild.lastBrazierAt = nowMs;
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
 
     let buffedCount = 0;
     for (const memberSp of this.players.values()) {
@@ -16005,7 +16064,7 @@ export class GameWorld {
     }
     bounty.claimed = true;
     guild.treasuryGold = (guild.treasuryGold ?? 0) + bounty.rewardTreasuryGold;
-    this.guildsDirty = true;
+    this.markGuildDirty(guild.id);
     this.awardGuildContribution(sp, bounty.rewardGuildXp, nowMs);
     this.broadcastGuildToast(
       guild,
@@ -21162,7 +21221,6 @@ export class GameWorld {
   }
 
   private async runFlushPass(): Promise<void> {
-    let savedAnyPlayer = false;
     for (const sp of Array.from(this.players.values())) {
       if (!sp.dirtySave) continue;
       // Clear dirtySave BEFORE awaiting async save so concurrent mutations re-arm dirtySave cleanly
@@ -21170,22 +21228,35 @@ export class GameWorld {
       const snapshot = structuredClone(sp.state);
       try {
         await this.store.save(snapshot);
-        savedAnyPlayer = true;
       } catch (err) {
         sp.dirtySave = true;
         console.error(`[GameWorld] Failed to save player ${sp.state.name}:`, err);
       }
     }
-    if (savedAnyPlayer) {
-      this.hiscoresSavedCache = null;
-    }
-    if (this.guildsDirty && this.store.saveGuilds) {
+    if (this.guildsDirty && (this.store.saveDirtyGuilds || this.store.saveGuilds)) {
+      const dirtyIds = Array.from(this.dirtyGuildIds);
+      const deleteIds = Array.from(this.deletedGuildIds);
       this.guildsDirty = false;
-      const snapshot = structuredClone(Array.from(this.guilds.values()));
+      this.dirtyGuildIds.clear();
+      this.deletedGuildIds.clear();
       try {
-        await this.store.saveGuilds(snapshot);
+        if (this.store.saveDirtyGuilds) {
+          const upserts: GuildState[] = [];
+          for (const gid of dirtyIds) {
+            const g = this.guilds.get(gid);
+            if (g) upserts.push(structuredClone(g));
+          }
+          if (upserts.length > 0 || deleteIds.length > 0) {
+            await this.store.saveDirtyGuilds(upserts, deleteIds);
+          }
+        } else if (this.store.saveGuilds) {
+          const snapshot = structuredClone(Array.from(this.guilds.values()));
+          await this.store.saveGuilds(snapshot);
+        }
       } catch (err) {
         this.guildsDirty = true;
+        for (const gid of dirtyIds) this.dirtyGuildIds.add(gid);
+        for (const gid of deleteIds) this.deletedGuildIds.add(gid);
         console.error('[GameWorld] Failed to save guilds:', err);
       }
     }
@@ -21615,10 +21686,13 @@ export class GameWorld {
     }
     this.marketBuyOrders = keptOrders;
 
-    // 30-day TTL cleanup for old claimed playerMail and ancient unclaimed mailbox entries so storage stays bounded
+    // 14-day TTL for already-claimed playerMail, 30-day TTL for unclaimed mail & GE mailbox entries
+    const claimedMailCutoff = nowMs - CLAIMED_MAIL_TTL_MS;
     const mailCutoff = nowMs - MAIL_TTL_MS;
     const prevMailLen = this.playerMail.length;
-    this.playerMail = this.playerMail.filter((m) => m.sentAt > mailCutoff);
+    this.playerMail = this.playerMail.filter((m) =>
+      m.claimed ? m.sentAt > claimedMailCutoff : m.sentAt > mailCutoff
+    );
     if (this.playerMail.length !== prevMailLen) changed = true;
 
     const prevMailboxLen = this.marketMailbox.length;
@@ -22297,6 +22371,10 @@ export class GameWorld {
   // Realm Hiscores & Leaderboards
   // =========================================================================
 
+  invalidateHiscoresCache(): void {
+    this.hiscoresSavedCache = null;
+  }
+
   async computeHiscores(
     category: HiscoreCategory = 'overall',
     selfPlayerId?: string,
@@ -22314,7 +22392,7 @@ export class GameWorld {
           this.hiscoresFetchPromise = this.store
             .listAllCharacters()
             .then((rows) => {
-              this.hiscoresSavedCache = { fetchedAt: Date.now(), players: rows };
+              this.hiscoresSavedCache = { fetchedAt: nowMs, players: rows };
               return rows;
             })
             .finally(() => {

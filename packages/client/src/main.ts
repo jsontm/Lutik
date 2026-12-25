@@ -1680,6 +1680,7 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     mirrorlake: 'radial-gradient(circle at 50% 45%, rgba(16, 46, 66, 0.46), rgba(7, 13, 20, 0.86))',
     mirrorlake_boathouse: 'radial-gradient(circle at 50% 45%, rgba(20, 56, 74, 0.54), rgba(7, 14, 20, 0.92))',
     starlight_cove: 'radial-gradient(circle at 50% 45%, rgba(44, 24, 72, 0.48), rgba(9, 7, 20, 0.88))',
+    starlight_shoals: 'radial-gradient(circle at 50% 45%, rgba(56, 28, 92, 0.52), rgba(10, 7, 24, 0.9))',
     ironpeak: 'radial-gradient(circle at 50% 45%, rgba(56, 36, 24, 0.46), rgba(12, 10, 9, 0.86))',
     ruins: 'radial-gradient(circle at 50% 45%, rgba(54, 18, 18, 0.5), rgba(12, 7, 8, 0.88))',
     ashen_citadel: 'radial-gradient(circle at 50% 45%, rgba(58, 22, 44, 0.52), rgba(12, 7, 12, 0.9))',
@@ -2244,7 +2245,10 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   leyline_surge: 'rune_essence',
   desert_oasis_bloom: 'raw_frostfin',
   obsidian_vein_eruption: 'obsidian_ore',
-  frontier_bounty_surge: 'caldera_sunblade'
+  frontier_bounty_surge: 'caldera_sunblade',
+  catacomb_eclipse: 'starlight_stone',
+  ashen_warfront_surge: 'citadel_broadsword',
+  starlight_tide_surge: 'astral_tideblade'
 };
 
 let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;

@@ -106,6 +106,14 @@ import {
   getSubClassSpells,
   getTierMaxPoints,
   getTierPointsSpent,
+  getParagonBranchMaxPoints,
+  getParagonBranchPointsSpent,
+  getParagonMaxPoints,
+  getParagonPointGate,
+  getParagonPointsSpent,
+  PARAGON_BRANCHES,
+  PARAGON_NODES,
+  PARAGON_UNLOCK_LEVEL,
   getUnlockedTitleIds,
   getUpgradeTier,
   GUILD_COLORS,
@@ -375,7 +383,7 @@ const QUEST_DIFF_LABEL: Record<string, string> = {
 
 let merchantTab: 'stock' | 'buyback' = 'stock';
 let forgeSalvageConfirmItemId: string | null = null;
-let treeTierTab: JobTier | null = null;
+let treeTierTab: JobTier | 'paragon' | null = null;
 let lastTreePlayerId: string | null = null;
 
 type SocialPanelMod = typeof socialPanelMod;
@@ -4169,12 +4177,36 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
 
   const tier1Locked = jobTier < 1;
   const tier2Locked = jobTier < 2 || !subDef;
+  const paragonLocked = tier2Locked || player.level < PARAGON_UNLOCK_LEVEL;
   const maxUnlockedTier: JobTier = !tier2Locked ? 2 : !tier1Locked ? 1 : 0;
-  const rawTier: JobTier = treeTierTab ?? maxUnlockedTier;
-  const activeTreeTier: JobTier = (rawTier > maxUnlockedTier ? maxUnlockedTier : rawTier) as JobTier;
-  if (treeTierTab !== null && treeTierTab > maxUnlockedTier) {
+
+  const spent0 = getTierPointsSpent(player, 0);
+  const max0 = getTierMaxPoints(player.classId, 0);
+  const spent1 = getTierPointsSpent(player, 1);
+  const max1 = getTierMaxPoints(player.classId, 1);
+  const spent2 = getTierPointsSpent(player, 2);
+  const max2 = subDef ? getTierMaxPoints(player.classId, 2, subDef.id) : 21;
+  const spentParagon = getParagonPointsSpent(player);
+  const maxParagon = getParagonMaxPoints();
+
+  const tier1PointGate = !tier1Locked ? getPriorTierPointGate(player, 1) : { blocked: false };
+  const tier2PointGate = !tier2Locked ? getPriorTierPointGate(player, 2) : { blocked: false };
+  const paragonPointGate = !paragonLocked ? getParagonPointGate(player) : { blocked: false };
+
+  const defaultTab: JobTier | 'paragon' =
+    !paragonLocked && !paragonPointGate.blocked ? 'paragon' : maxUnlockedTier;
+  let activeTreeTab: JobTier | 'paragon' = treeTierTab ?? defaultTab;
+  if (activeTreeTab === 'paragon' && paragonLocked) {
+    activeTreeTab = maxUnlockedTier;
+    treeTierTab = maxUnlockedTier;
+  } else if (typeof activeTreeTab === 'number' && activeTreeTab > maxUnlockedTier) {
+    activeTreeTab = maxUnlockedTier;
     treeTierTab = maxUnlockedTier;
   }
+
+  const isParagonView = activeTreeTab === 'paragon';
+  const activeTierGate =
+    activeTreeTab === 'paragon' ? paragonPointGate : getPriorTierPointGate(player, activeTreeTab);
 
   if (modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.activeEquipTooltipKey && !modalUiState.activeEquipTooltipKey.startsWith('tree-node:')) {
     dismissEquipTooltip('spells');
@@ -4185,20 +4217,86 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
   const secondJobBranches = getSkillBranchesForTier(player.classId, 2, player.subClass);
   const allVisibleBranches = [...starterBranches, ...firstJobBranches, ...secondJobBranches];
   const tierBranches =
-    activeTreeTier === 0 ? starterBranches : activeTreeTier === 1 ? firstJobBranches : secondJobBranches;
+    activeTreeTab === 0 ? starterBranches : activeTreeTab === 1 ? firstJobBranches : secondJobBranches;
   const allNodes = getSkillNodesForClass(player.classId, player.subClass);
 
-  const spent0 = getTierPointsSpent(player, 0);
-  const max0 = getTierMaxPoints(player.classId, 0);
-  const spent1 = getTierPointsSpent(player, 1);
-  const max1 = getTierMaxPoints(player.classId, 1);
-  const spent2 = getTierPointsSpent(player, 2);
-  const max2 = subDef ? getTierMaxPoints(player.classId, 2, subDef.id) : 14;
-  const tier1PointGate = !tier1Locked ? getPriorTierPointGate(player, 1) : { blocked: false };
-  const tier2PointGate = !tier2Locked ? getPriorTierPointGate(player, 2) : { blocked: false };
-  const activeTierGate = getPriorTierPointGate(player, activeTreeTier);
-
   const openTreeNodeTooltip = (nodeId: string, anchorEl: HTMLElement): void => {
+    const pNode = PARAGON_NODES.find((n) => n.id === nodeId);
+    if (pNode) {
+      const pBranch = PARAGON_BRANCHES.find((b) => b.id === pNode.branchId);
+      const accent = pBranch?.accent ?? '#c084fc';
+      const vis = getSkillNodeVisual(pNode.id, accent);
+      const rank = getSkillRank(player, pNode.id);
+      const check = canAllocateSkillNode(player, pNode.id);
+      const maxed = rank >= pNode.maxRank;
+      const spentInBranch = getParagonBranchPointsSpent(player, pNode.branchId);
+      const pct = Math.min(100, Math.round((rank / Math.max(1, pNode.maxRank)) * 100));
+      const canAdd5 = check.ok && !maxed && unspentSp >= 5 && rank + 5 <= pNode.maxRank;
+      modalUiState.inspectedTreeNodeId = nodeId;
+
+      const html = `
+        <div class="equip-tooltip-head">
+          <span class="tree-node-socket tree-tt-socket is-passive" style="--node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg};">
+            ${vis.iconSvg}
+          </span>
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${accent}">${esc(pNode.name)}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="item-rarity-pill" style="color:#d8b4fe;">PARAGON</span>
+              <span class="item-rarity-pill">Rank ${rank}/${pNode.maxRank}</span>
+              ${pBranch ? `<span class="item-rarity-pill">${esc(pBranch.name)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="tree-tt-pips-row">
+          <div class="paragon-rank-bar" aria-hidden="true"><div class="paragon-rank-bar-fill" style="width:${pct}%; background:${accent};"></div></div>
+          <span class="tree-tt-req${spentInBranch >= pNode.reqBranchPoints ? ' is-met' : ''}">${
+            pNode.reqBranchPoints > 0
+              ? `1 pt/rank • Req ${pNode.reqBranchPoints} pts (${spentInBranch}/${pNode.reqBranchPoints})`
+              : '1 pt/rank • Paragon Root'
+          }</span>
+        </div>
+        <div class="equip-tooltip-stats">${esc(pNode.description)}</div>
+        <div class="equip-tooltip-actions">
+          ${
+            maxed
+              ? '<span class="skill-node-state state-active">MAX RANK ACTIVE ✓</span>'
+              : check.ok
+                ? `<button type="button" class="btn-primary btn-xs" data-alloc-sp="${pNode.id}" data-alloc-amt="1">+1 Rank (${unspentSp} left)</button>${
+                    canAdd5
+                      ? ` <button type="button" class="btn-secondary btn-xs" data-alloc-sp="${pNode.id}" data-alloc-amt="5">+5 Ranks</button>`
+                      : ''
+                  }`
+                : `<span class="tree-tt-lock-reason">${esc(check.reason ?? 'Requirements not met')}</span>`
+          }
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'spells',
+        key: `tree-node:${nodeId}`,
+        anchorEl,
+        html,
+        borderColor: maxed ? '#4ade80' : accent,
+        preferredSide: 'right',
+        ariaLabel: pNode.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('spells');
+          });
+          tooltipEl.querySelectorAll<HTMLButtonElement>('[data-alloc-sp]').forEach((allocBtn) => {
+            allocBtn.addEventListener('click', () => {
+              const amt = Number(allocBtn.dataset.allocAmt ?? '1');
+              ctx.send({ type: 'allocate_sp', nodeId: pNode.id, amount: amt });
+            });
+          });
+        }
+      });
+      return;
+    }
+
     const node = allNodes.find((n) => n.id === nodeId);
     if (!node) return;
     const br = allVisibleBranches.find((b) => b.id === node.branchId);
@@ -4294,92 +4392,31 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
     });
   };
 
-  const branchCols = tierBranches
-    .map((br) => {
-      const spentInBranch = getBranchPointsSpent(player, br.id);
-      const maxInBranch = getBranchMaxPoints(br.id);
-      const nodes = allNodes.filter((n) => n.branchId === br.id);
-      const mastery = nodes.find((n) => n.kind === 'mastery');
-      const mutators = nodes.filter((n) => n.kind === 'mutator');
-      const mutLeft = mutators[0];
-      const mutRight = mutators[1];
-      const passive = nodes.find((n) => n.kind === 'passive');
+  const branchCols = isParagonView
+    ? PARAGON_BRANCHES.map((br) => {
+        const spentInBranch = getParagonBranchPointsSpent(player, br.id);
+        const maxInBranch = getParagonBranchMaxPoints(br.id);
+        const nodes = PARAGON_NODES.filter((n) => n.branchId === br.id);
+        const rootNode = nodes.find((n) => n.slot === 'root');
+        const leftNode = nodes.find((n) => n.slot === 'left');
+        const rightNode = nodes.find((n) => n.slot === 'right');
+        const branchLocked = paragonLocked || activeTierGate.blocked;
+        const rootRank = rootNode ? getSkillRank(player, rootNode.id) : 0;
+        const leftRank = leftNode ? getSkillRank(player, leftNode.id) : 0;
+        const rightRank = rightNode ? getSkillRank(player, rightNode.id) : 0;
 
-      const lockedByJob = br.jobTier > jobTier;
-      const lockedBySub = Boolean(br.requiredSubClass && br.requiredSubClass !== player.subClass);
-      const lockedByLevel = (br.unlockLevel ?? 1) > player.level;
-      const branchLocked = lockedByJob || lockedBySub || lockedByLevel || activeTierGate.blocked;
+        const stemTopState = rootRank > 0 ? 'is-active' : 'is-locked';
+        const leftEdgeState = leftRank > 0 ? 'is-active' : spentInBranch >= 10 ? 'is-ready' : 'is-locked';
+        const rightEdgeState = rightRank > 0 ? 'is-active' : spentInBranch >= 25 ? 'is-ready' : 'is-locked';
 
-      const branchPillHtml = lockedByJob
-        ? `<span class="branch-pts-pill is-locked">${br.jobTier === 1 ? '1st Job' : '2nd Job'}</span>`
-        : lockedBySub && br.requiredSubClass
-          ? `<span class="branch-pts-pill is-locked">${esc(SUBCLASS_DEFS[br.requiredSubClass].badge)}</span>`
-          : lockedByLevel
-            ? `<span class="branch-pts-pill is-locked">Lv.${br.unlockLevel}</span>`
-            : `<span class="branch-pts-pill${spentInBranch >= maxInBranch ? ' is-maxed' : ''}">${spentInBranch}/${maxInBranch}</span>`;
-
-      const masteryRank = mastery ? getSkillRank(player, mastery.id) : 0;
-      const mutLeftRank = mutLeft ? getSkillRank(player, mutLeft.id) : 0;
-      const mutRightRank = mutRight ? getSkillRank(player, mutRight.id) : 0;
-      const passiveRank = passive ? getSkillRank(player, passive.id) : 0;
-
-      const stemTopState = masteryRank > 0 ? 'is-active' : 'is-locked';
-      const forkLeftState =
-        mutLeftRank > 0
-          ? 'is-active'
-          : mutRightRank > 0
-            ? 'is-rival'
-            : spentInBranch >= 1
-              ? 'is-ready'
-              : 'is-locked';
-      const forkRightState =
-        mutRightRank > 0
-          ? 'is-active'
-          : mutLeftRank > 0
-            ? 'is-rival'
-            : spentInBranch >= 1
-              ? 'is-ready'
-              : 'is-locked';
-      const mergeLeftState =
-        mutLeftRank > 0 && passiveRank > 0
-          ? 'is-active'
-          : mutLeftRank > 0 && spentInBranch >= 2
-            ? 'is-ready'
-            : mutRightRank > 0
-              ? 'is-rival'
-              : 'is-locked';
-      const mergeRightState =
-        mutRightRank > 0 && passiveRank > 0
-          ? 'is-active'
-          : mutRightRank > 0 && spentInBranch >= 2
-            ? 'is-ready'
-            : mutLeftRank > 0
-              ? 'is-rival'
-              : 'is-locked';
-      const spineBypassState =
-        spentInBranch >= 2 && mutLeftRank === 0 && mutRightRank === 0
-          ? passiveRank > 0
-            ? 'is-active'
-            : 'is-ready'
-          : 'is-hidden';
-      const stemBottomState = passiveRank > 0 ? 'is-active' : spentInBranch >= 2 ? 'is-ready' : 'is-locked';
-
-      const renderTreeNode = (node: (typeof nodes)[number], leftPct: number, topPct: number): string => {
-        const rank = getSkillRank(player, node.id);
-        const check = canAllocateSkillNode(player, node.id);
-        const maxed = rank >= node.maxRank;
-        const lockedByRival =
-          Boolean(node.exclusiveGroup) &&
-          rank === 0 &&
-          allNodes.some(
-            (other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup && getSkillRank(player, other.id) > 0
-          );
-        const vis = getSkillNodeVisual(node.id, br.accent);
-        const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedTreeNodeId === node.id;
-        const statusClass = maxed
-          ? 'is-maxed'
-          : lockedByRival
-            ? 'is-rival-locked'
+        const renderParagonNode = (node: (typeof nodes)[number], leftPct: number, topPct: number): string => {
+          const rank = getSkillRank(player, node.id);
+          const check = canAllocateSkillNode(player, node.id);
+          const maxed = rank >= node.maxRank;
+          const vis = getSkillNodeVisual(node.id, br.accent);
+          const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedTreeNodeId === node.id;
+          const statusClass = maxed
+            ? 'is-maxed'
             : rank > 0
               ? check.ok
                 ? 'is-invested is-available'
@@ -4387,64 +4424,200 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
               : check.ok
                 ? 'is-available'
                 : 'is-locked';
+          return `
+            <button
+              type="button"
+              class="tree-node-btn ${statusClass}${isSel ? ' is-selected' : ''}"
+              data-tree-node="${node.id}"
+              data-node-kind="passive"
+              data-tt-anchor="1"
+              data-tt-owner="spells"
+              style="left:${leftPct}%; top:${topPct}%; --node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg}; --branch-accent:${br.accent};"
+              title="${esc(node.name)} (${rank}/${node.maxRank})"
+              aria-label="${esc(node.name)} (${rank}/${node.maxRank})"
+              ${activeTierGate.blocked ? 'tabindex="-1" aria-disabled="true"' : ''}
+            >
+              <span class="tree-node-socket is-passive">
+                ${vis.iconSvg}
+                ${check.ok && !maxed ? '<span class="tree-node-plus" aria-hidden="true">+</span>' : ''}
+                <span class="tree-node-rank-pill">${rank}/${node.maxRank}</span>
+              </span>
+              <span class="tree-node-label">${esc(vis.short)}</span>
+            </button>`;
+        };
 
         return `
-          <button
-            type="button"
-            class="tree-node-btn ${statusClass}${isSel ? ' is-selected' : ''}"
-            data-tree-node="${node.id}"
-            data-node-kind="${node.kind}"
-            data-tt-anchor="1"
-            data-tt-owner="spells"
-            style="left:${leftPct}%; top:${topPct}%; --node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg}; --branch-accent:${br.accent};"
-            title="${esc(node.name)} (${rank}/${node.maxRank})"
-            aria-label="${esc(node.name)} (${rank}/${node.maxRank})"
-            ${activeTierGate.blocked ? 'tabindex="-1" aria-disabled="true"' : ''}
-          >
-            <span class="tree-node-socket is-${node.kind}">
-              ${vis.iconSvg}
-              ${check.ok && !maxed ? '<span class="tree-node-plus" aria-hidden="true">+</span>' : ''}
-              ${lockedByRival ? '<span class="tree-node-rival-x" aria-hidden="true">✕</span>' : ''}
-              <span class="tree-node-rank-pill">${rank}/${node.maxRank}</span>
-            </span>
-            <span class="tree-node-label">${esc(vis.short)}</span>
-          </button>`;
-      };
+          <div class="ability-tree-branch${branchLocked ? ' is-branch-locked' : ''}" style="--branch-accent:${br.accent};">
+            <div class="ability-tree-branch-head">
+              <strong class="ability-tree-branch-title" style="color:${br.accent}">${esc(br.name)}</strong>
+              <span class="branch-pts-pill${spentInBranch >= maxInBranch ? ' is-maxed' : ''}">${spentInBranch}/${maxInBranch}</span>
+            </div>
+            <div class="ability-tree-stage is-paragon-stage">
+              <svg class="ability-tree-edges" viewBox="0 0 160 190" preserveAspectRatio="none" aria-hidden="true">
+                <path class="tree-edge ${stemTopState}" d="M 80 34 L 80 80" />
+                <path class="tree-edge ${leftEdgeState}" d="M 80 80 C 80 100, 42 94, 42 126" />
+                <path class="tree-edge ${rightEdgeState}" d="M 80 80 C 80 100, 118 94, 118 126" />
+              </svg>
+              ${rootNode ? renderParagonNode(rootNode, 50, 22) : ''}
+              ${leftNode ? renderParagonNode(leftNode, 26, 70) : ''}
+              ${rightNode ? renderParagonNode(rightNode, 74, 70) : ''}
+            </div>
+          </div>`;
+      }).join('')
+    : tierBranches
+        .map((br) => {
+          const spentInBranch = getBranchPointsSpent(player, br.id);
+          const maxInBranch = getBranchMaxPoints(br.id);
+          const nodes = allNodes.filter((n) => n.branchId === br.id);
+          const mastery = nodes.find((n) => n.kind === 'mastery');
+          const mutators = nodes.filter((n) => n.kind === 'mutator');
+          const mutLeft = mutators[0];
+          const mutRight = mutators[1];
+          const passive = nodes.find((n) => n.kind === 'passive');
 
-      return `
-        <div class="ability-tree-branch${branchLocked ? ' is-branch-locked' : ''}" style="--branch-accent:${br.accent};">
-          <div class="ability-tree-branch-head">
-            <strong class="ability-tree-branch-title" style="color:${br.accent}">${esc(br.name)}</strong>
-            ${branchPillHtml}
-          </div>
-          <div class="ability-tree-stage">
-            <svg class="ability-tree-edges" viewBox="0 0 160 220" preserveAspectRatio="none" aria-hidden="true">
-              <path class="tree-edge ${stemTopState}" d="M 80 29 L 80 72" />
-              <path class="tree-edge ${forkLeftState}" d="M 80 72 C 80 86, 40 78, 40 100" />
-              <path class="tree-edge ${forkRightState}" d="M 80 72 C 80 86, 120 78, 120 100" />
-              <line class="tree-edge-or-line" x1="60" y1="100" x2="100" y2="100" />
-              <path class="tree-edge tree-edge-bypass ${spineBypassState}" d="M 80 72 L 80 138" />
-              <path class="tree-edge ${mergeLeftState}" d="M 40 100 C 40 126, 80 122, 80 138" />
-              <path class="tree-edge ${mergeRightState}" d="M 120 100 C 120 126, 80 122, 80 138" />
-              <path class="tree-edge ${stemBottomState}" d="M 80 138 L 80 170" />
-            </svg>
-            <span class="tree-or-pill" style="left:50%; top:45.5%;">OR</span>
-            ${mastery ? renderTreeNode(mastery, 50, 16.5) : ''}
-            ${mutLeft ? renderTreeNode(mutLeft, 25, 49) : ''}
-            ${mutRight ? renderTreeNode(mutRight, 75, 49) : ''}
-            ${passive ? renderTreeNode(passive, 50, 81) : ''}
-          </div>
-        </div>`;
-    })
-    .join('');
+          const lockedByJob = br.jobTier > jobTier;
+          const lockedBySub = Boolean(br.requiredSubClass && br.requiredSubClass !== player.subClass);
+          const lockedByLevel = (br.unlockLevel ?? 1) > player.level;
+          const branchLocked = lockedByJob || lockedBySub || lockedByLevel || activeTierGate.blocked;
 
-  const gridColsClass = tierBranches.length <= 2 || tierBranches.length === 4 ? ' is-cols-2' : '';
+          const branchPillHtml = lockedByJob
+            ? `<span class="branch-pts-pill is-locked">${br.jobTier === 1 ? '1st Job' : '2nd Job'}</span>`
+            : lockedBySub && br.requiredSubClass
+              ? `<span class="branch-pts-pill is-locked">${esc(SUBCLASS_DEFS[br.requiredSubClass].badge)}</span>`
+              : lockedByLevel
+                ? `<span class="branch-pts-pill is-locked">Lv.${br.unlockLevel}</span>`
+                : `<span class="branch-pts-pill${spentInBranch >= maxInBranch ? ' is-maxed' : ''}">${spentInBranch}/${maxInBranch}</span>`;
+
+          const masteryRank = mastery ? getSkillRank(player, mastery.id) : 0;
+          const mutLeftRank = mutLeft ? getSkillRank(player, mutLeft.id) : 0;
+          const mutRightRank = mutRight ? getSkillRank(player, mutRight.id) : 0;
+          const passiveRank = passive ? getSkillRank(player, passive.id) : 0;
+
+          const stemTopState = masteryRank > 0 ? 'is-active' : 'is-locked';
+          const forkLeftState =
+            mutLeftRank > 0
+              ? 'is-active'
+              : mutRightRank > 0
+                ? 'is-rival'
+                : spentInBranch >= 1
+                  ? 'is-ready'
+                  : 'is-locked';
+          const forkRightState =
+            mutRightRank > 0
+              ? 'is-active'
+              : mutLeftRank > 0
+                ? 'is-rival'
+                : spentInBranch >= 1
+                  ? 'is-ready'
+                  : 'is-locked';
+          const mergeLeftState =
+            mutLeftRank > 0 && passiveRank > 0
+              ? 'is-active'
+              : mutLeftRank > 0 && spentInBranch >= 2
+                ? 'is-ready'
+                : mutRightRank > 0
+                  ? 'is-rival'
+                  : 'is-locked';
+          const mergeRightState =
+            mutRightRank > 0 && passiveRank > 0
+              ? 'is-active'
+              : mutRightRank > 0 && spentInBranch >= 2
+                ? 'is-ready'
+                : mutLeftRank > 0
+                  ? 'is-rival'
+                  : 'is-locked';
+          const spineBypassState =
+            spentInBranch >= 2 && mutLeftRank === 0 && mutRightRank === 0
+              ? passiveRank > 0
+                ? 'is-active'
+                : 'is-ready'
+              : 'is-hidden';
+          const stemBottomState = passiveRank > 0 ? 'is-active' : spentInBranch >= 2 ? 'is-ready' : 'is-locked';
+
+          const renderTreeNode = (node: (typeof nodes)[number], leftPct: number, topPct: number): string => {
+            const rank = getSkillRank(player, node.id);
+            const check = canAllocateSkillNode(player, node.id);
+            const maxed = rank >= node.maxRank;
+            const lockedByRival =
+              Boolean(node.exclusiveGroup) &&
+              rank === 0 &&
+              allNodes.some(
+                (other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup && getSkillRank(player, other.id) > 0
+              );
+            const vis = getSkillNodeVisual(node.id, br.accent);
+            const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedTreeNodeId === node.id;
+            const statusClass = maxed
+              ? 'is-maxed'
+              : lockedByRival
+                ? 'is-rival-locked'
+                : rank > 0
+                  ? check.ok
+                    ? 'is-invested is-available'
+                    : 'is-invested'
+                  : check.ok
+                    ? 'is-available'
+                    : 'is-locked';
+
+            return `
+              <button
+                type="button"
+                class="tree-node-btn ${statusClass}${isSel ? ' is-selected' : ''}"
+                data-tree-node="${node.id}"
+                data-node-kind="${node.kind}"
+                data-tt-anchor="1"
+                data-tt-owner="spells"
+                style="left:${leftPct}%; top:${topPct}%; --node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg}; --branch-accent:${br.accent};"
+                title="${esc(node.name)} (${rank}/${node.maxRank})"
+                aria-label="${esc(node.name)} (${rank}/${node.maxRank})"
+                ${activeTierGate.blocked ? 'tabindex="-1" aria-disabled="true"' : ''}
+              >
+                <span class="tree-node-socket is-${node.kind}">
+                  ${vis.iconSvg}
+                  ${check.ok && !maxed ? '<span class="tree-node-plus" aria-hidden="true">+</span>' : ''}
+                  ${lockedByRival ? '<span class="tree-node-rival-x" aria-hidden="true">✕</span>' : ''}
+                  <span class="tree-node-rank-pill">${rank}/${node.maxRank}</span>
+                </span>
+                <span class="tree-node-label">${esc(vis.short)}</span>
+              </button>`;
+          };
+
+          return `
+            <div class="ability-tree-branch${branchLocked ? ' is-branch-locked' : ''}" style="--branch-accent:${br.accent};">
+              <div class="ability-tree-branch-head">
+                <strong class="ability-tree-branch-title" style="color:${br.accent}">${esc(br.name)}</strong>
+                ${branchPillHtml}
+              </div>
+              <div class="ability-tree-stage">
+                <svg class="ability-tree-edges" viewBox="0 0 160 220" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="tree-edge ${stemTopState}" d="M 80 29 L 80 72" />
+                  <path class="tree-edge ${forkLeftState}" d="M 80 72 C 80 86, 40 78, 40 100" />
+                  <path class="tree-edge ${forkRightState}" d="M 80 72 C 80 86, 120 78, 120 100" />
+                  <line class="tree-edge-or-line" x1="60" y1="100" x2="100" y2="100" />
+                  <path class="tree-edge tree-edge-bypass ${spineBypassState}" d="M 80 72 L 80 138" />
+                  <path class="tree-edge ${mergeLeftState}" d="M 40 100 C 40 126, 80 122, 80 138" />
+                  <path class="tree-edge ${mergeRightState}" d="M 120 100 C 120 126, 80 122, 80 138" />
+                  <path class="tree-edge ${stemBottomState}" d="M 80 138 L 80 170" />
+                </svg>
+                <span class="tree-or-pill" style="left:50%; top:45.5%;">OR</span>
+                ${mastery ? renderTreeNode(mastery, 50, 16.5) : ''}
+                ${mutLeft ? renderTreeNode(mutLeft, 25, 49) : ''}
+                ${mutRight ? renderTreeNode(mutRight, 75, 49) : ''}
+                ${passive ? renderTreeNode(passive, 50, 81) : ''}
+              </div>
+            </div>`;
+        })
+        .join('');
+
+  const visibleBranchCount = isParagonView ? PARAGON_BRANCHES.length : tierBranches.length;
+  const gridColsClass = visibleBranchCount <= 2 || visibleBranchCount === 4 ? ' is-cols-2' : '';
   const tierSubtitle =
-    activeTreeTier === 0
-      ? 'Starter Trees (Lv.1–9) • 20 pts max'
-      : activeTreeTier === 1
-        ? `${cls.name} 1st Job Trees (Lv.10–29) • 42 pts max`
-        : `${subDef ? subDef.name : '2nd Job'} Trees (Lv.30+) • ${max2} pts max`;
+    isParagonView
+      ? `Paragon Mastery (Lv.${PARAGON_UNLOCK_LEVEL}–200) • ${spentParagon}/${maxParagon} pts`
+      : activeTreeTab === 0
+        ? 'Starter Trees (Lv.1–9) • 20 pts max'
+        : activeTreeTab === 1
+          ? `${cls.name} 1st Job Trees (Lv.10–29) • 42 pts max`
+          : `${subDef ? subDef.name : '2nd Job'} Trees (Lv.30–39) • ${max2} pts max`;
 
   const gateOverlayHtml = activeTierGate.blocked
     ? `
@@ -4454,7 +4627,7 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
           <div class="ability-tree-gate-title">${esc(activeTierGate.targetTierLabel ?? 'Job')} Ability Tree Locked</div>
           <p class="ability-tree-gate-msg">${esc(activeTierGate.message ?? '')}</p>
           <button type="button" class="btn-primary btn-xs" data-goto-tree-tier="${activeTierGate.requiredTier ?? 0}">
-            Go to ${esc(activeTierGate.requiredTierLabel ?? 'Beginner')} Abilities (${activeTierGate.remaining} left)
+            Go to ${esc(activeTierGate.requiredTierLabel ?? 'Beginner')} Abilities${typeof activeTierGate.remaining === 'number' ? ` (${activeTierGate.remaining} left)` : ''}
           </button>
         </div>
       </div>`
@@ -4473,14 +4646,14 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
         </div>
       </div>
       <div class="ability-tree-tier-tabs" role="tablist" aria-label="Ability Tree Job Tier">
-        <button type="button" role="tab" class="ability-tree-tier-btn${activeTreeTier === 0 ? ' active' : ''}" data-tree-tier="0">
+        <button type="button" role="tab" class="ability-tree-tier-btn${activeTreeTab === 0 ? ' active' : ''}" data-tree-tier="0">
           <span>Beginner</span>
           <span class="ability-tree-tier-count">${spent0}/${max0}</span>
         </button>
         <button
           type="button"
           role="tab"
-          class="ability-tree-tier-btn${activeTreeTier === 1 ? ' active' : ''}${tier1Locked ? ' is-tier-locked' : tier1PointGate.blocked ? ' is-tier-point-gated' : ''}"
+          class="ability-tree-tier-btn${activeTreeTab === 1 ? ' active' : ''}${tier1Locked ? ' is-tier-locked' : tier1PointGate.blocked ? ' is-tier-point-gated' : ''}"
           data-tree-tier="1"
           ${tier1Locked ? `disabled aria-disabled="true" title="Unlock 1st Job (${esc(cls.name)}) at Lv.${FIRST_JOB_UNLOCK_LEVEL} via ${esc(instructor.shortName)} in ${esc(instructor.hall)}"` : tier1PointGate.blocked ? `title="${esc(tier1PointGate.message ?? '')}"` : ''}
         >
@@ -4490,12 +4663,22 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
         <button
           type="button"
           role="tab"
-          class="ability-tree-tier-btn${activeTreeTier === 2 ? ' active' : ''}${tier2Locked ? ' is-tier-locked' : tier2PointGate.blocked ? ' is-tier-point-gated' : ''}"
+          class="ability-tree-tier-btn${activeTreeTab === 2 ? ' active' : ''}${tier2Locked ? ' is-tier-locked' : tier2PointGate.blocked ? ' is-tier-point-gated' : ''}"
           data-tree-tier="2"
           ${tier2Locked ? `disabled aria-disabled="true" title="Unlock 2nd Job at Lv.${SUBCLASS_UNLOCK_LEVEL} via ${esc(instructor.shortName)} in ${esc(instructor.hall)}"` : tier2PointGate.blocked ? `title="${esc(tier2PointGate.message ?? '')}"` : ''}
         >
           <span>2nd Job</span>
           <span class="ability-tree-tier-count">${tier2Locked ? `${TREE_TIER_LOCK_SVG}Lv.${SUBCLASS_UNLOCK_LEVEL}` : tier2PointGate.blocked ? `${TREE_TIER_LOCK_SVG}${spent2}/${max2}` : `${spent2}/${max2}`}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="ability-tree-tier-btn${isParagonView ? ' active' : ''}${paragonLocked ? ' is-tier-locked' : paragonPointGate.blocked ? ' is-tier-point-gated' : ''}"
+          data-tree-tier="paragon"
+          ${paragonLocked ? `disabled aria-disabled="true" title="Unlock Paragon Mastery at Lv.${PARAGON_UNLOCK_LEVEL} after claiming 2nd Job"` : paragonPointGate.blocked ? `title="${esc(paragonPointGate.message ?? '')}"` : ''}
+        >
+          <span>Paragon</span>
+          <span class="ability-tree-tier-count">${paragonLocked ? `${TREE_TIER_LOCK_SVG}Lv.${PARAGON_UNLOCK_LEVEL}` : paragonPointGate.blocked ? `${TREE_TIER_LOCK_SVG}${spentParagon}/${maxParagon}` : `${spentParagon}/${maxParagon}`}</span>
         </button>
       </div>
       <div class="ability-tree-grid-wrap${activeTierGate.blocked ? ' is-tier-point-gated' : ''}">
@@ -4519,6 +4702,13 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
       const raw = btn.dataset.treeTier ?? btn.dataset.gotoTreeTier;
+      if (raw === 'paragon') {
+        if (paragonLocked) return;
+        dismissEquipTooltip('spells');
+        treeTierTab = 'paragon';
+        renderSpells(container, ctx);
+        return;
+      }
       const nextTier = Number(raw) as JobTier;
       if (nextTier > maxUnlockedTier) return;
       dismissEquipTooltip('spells');

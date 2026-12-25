@@ -291,12 +291,12 @@ const RAW_GEAR_TIER_SPECS: readonly RawTierSpec[] = [
     eraSlot: 'mid',
     name: 'Astral Mariner',
     materialTheme: 'Starlight Ore & Elderwood',
-    status: 'planned',
+    status: 'playable',
     sources: {
-      monsters: 'Moonstone Cliffs & Reef Sanctum rares',
-      pq_dungeon: 'Astral Tides PQ set',
-      boss_raid: 'Tidecaller World Boss drops',
-      crafting: 'Starlight Alloy & Elderwood Arcana sets'
+      monsters: 'Starlight Shoals Tidal Stalkers & Abyssal Tidecallers',
+      pq_dungeon: 'Tier IX Starlight Shoals Arcane Rift',
+      boss_raid: 'Astral Tide-Serpent World Boss drops',
+      crafting: 'Starlight Alloy & Elderwood Tide-Weapons at the Forge'
     }
   },
   {
@@ -305,12 +305,12 @@ const RAW_GEAR_TIER_SPECS: readonly RawTierSpec[] = [
     eraSlot: 'pinnacle',
     name: 'Starlight Sovereign',
     materialTheme: 'Moonstone Starlight',
-    status: 'planned',
+    status: 'playable',
     sources: {
-      monsters: 'Starlight Archipelago Apex Elites',
-      pq_dungeon: 'Reef Vault Dungeon pinnacle set',
-      boss_raid: 'Starlight Sovereign Raid & Astral Cores',
-      crafting: 'Astral-Infused Starlight Masterworks'
+      monsters: 'Starlight Shoals Astral Leviathan Guards & Elites',
+      pq_dungeon: 'Tier IX Starlight Shoals Mythic Rift Vaults',
+      boss_raid: 'Astral Tide-Serpent (Lv.118) World Boss & Sovereign drops',
+      crafting: 'Starlight Sovereign Helm, Cuirass, Cloak & Signet Smithing'
     }
   },
   {

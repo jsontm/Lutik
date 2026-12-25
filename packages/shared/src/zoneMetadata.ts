@@ -98,6 +98,14 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: false,
     npcs: []
   },
+  starlight_shoals: {
+    id: 'starlight_shoals',
+    name: 'Starlight Shoals',
+    subtitle: 'Era 6 Astral Reef • Lv. 101–120 Tidal Stalkers, Tidecallers & Astral Leviathan Guards',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
   meadows: {
     id: 'meadows',
     name: 'Whispering Meadows',
@@ -499,6 +507,7 @@ export function getZoneSignpostTheme(
     case 'mirage_canyon':
       return 'sandstone';
     case 'starlight_cove':
+    case 'starlight_shoals':
       return 'starlight';
     case 'obsidian_caldera':
     case 'caldera_core':

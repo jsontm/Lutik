@@ -1595,7 +1595,7 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
     return 'meadows';
   }
   if (z === 'mirrorlake' || z.includes('lake') || z.includes('river') || z.includes('shore')) return 'mirrorlake';
-  if (z === 'starlight_cove' || z.includes('cove') || z.includes('ocean') || z.includes('sea')) return 'starlight_cove';
+  if (z === 'starlight_cove' || z === 'starlight_shoals' || z.includes('cove') || z.includes('shoal') || z.includes('ocean') || z.includes('sea')) return 'starlight_cove';
   if (z === 'whisperwood' || z.includes('wood') || z.includes('forest') || z.includes('grove')) return 'whisperwood';
   if (z === 'frostpeak_summit' || z === 'glacier_ridge' || z.includes('frost') || z.includes('snow') || z.includes('glacier') || z.includes('summit')) {
     return 'frostpeak';
