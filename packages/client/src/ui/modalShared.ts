@@ -354,6 +354,7 @@ export const SHORT_SLOT_TAGS: Record<EquipSlot, string> = {
   weapon: 'WPN',
   offhand: 'OFF',
   helm: 'HLM',
+  eyewear: 'EYE',
   armor: 'ARM',
   gloves: 'GLV',
   boots: 'BTS',
@@ -571,6 +572,7 @@ export function formatStats(stats: StatBlock): string {
 
 export const SLOT_LABELS: Record<EquipSlot, string> = {
   helm: 'Helm',
+  eyewear: 'Eyewear',
   armor: 'Armor',
   gloves: 'Gloves',
   boots: 'Boots',
@@ -583,6 +585,7 @@ export const SLOT_LABELS: Record<EquipSlot, string> = {
 
 export const SLOT_PLACEHOLDER_ICONS: Record<EquipSlot, string> = {
   helm: 'iron_coif',
+  eyewear: 'cracked_astrolabe_spectacles',
   armor: 'squire_hauberk',
   gloves: 'leather_bracers',
   boots: 'strider_boots',
@@ -593,7 +596,7 @@ export const SLOT_PLACEHOLDER_ICONS: Record<EquipSlot, string> = {
   ring: 'signet_of_lutik'
 };
 
-export const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'armor', 'gloves', 'boots'];
+export const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'eyewear', 'armor', 'gloves', 'boots'];
 export const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'cape', 'amulet', 'ring'];
 
 export function renderEquipCompareHtml(

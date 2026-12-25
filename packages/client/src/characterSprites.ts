@@ -2553,6 +2553,7 @@ export function equipmentMapToAppearance(equipment: EquipmentMap): EquippedAppea
     offhand: equipment.offhand?.templateId,
     armor: equipment.armor?.templateId,
     helm: equipment.helm?.templateId,
+    eyewear: equipment.eyewear?.templateId,
     boots: equipment.boots?.templateId,
     ring: equipment.ring?.templateId,
     cape: equipment.cape?.templateId,
@@ -4677,6 +4678,57 @@ function drawHeadAndHelm(
   }
 }
 
+function drawEyewearOverlay(
+  ctx: CanvasRenderingContext2D,
+  pose: CharacterPose,
+  cx: number,
+  cy: number,
+  eyewear: string | undefined,
+  aimDeg: number | null = null
+): void {
+  if (!eyewear) return;
+  const pm = getPoseMetrics(pose, aimDeg);
+  if (pm.isBackView || pm.isBackDiag) return;
+  const hx = cx - 6 + (pm.twist > 0 ? 1 : 0);
+  const hy = cy - 11 + (pose === 'bonk_slam' ? 1 : 0);
+  const isFront = Boolean(pm.isFrontView);
+  const exLeft = isFront ? hx + 3 : hx + 4;
+  const exRight = isFront ? hx + 7 : hx + 8;
+  const ey = hy + 6;
+
+  if (eyewear === 'belfry_apprentice_monocle') {
+    // Single right-eye gilded brass monocle with sapphire glint & tiny chain
+    px(ctx, exRight - 1, ey - 1, '#b45309', 4, 4);
+    px(ctx, exRight, ey, '#38bdf8', 2, 2);
+    px(ctx, exRight, ey, '#ffffff', 1, 1);
+    px(ctx, exRight + 2, ey + 2, '#f59e0b', 1, 2);
+    return;
+  }
+
+  const isGilded = eyewear === 'gilded_astrolabe_spectacles';
+  const rim = isGilded ? '#fde047' : '#f59e0b';
+  const rimShadow = isGilded ? '#b45309' : '#78350f';
+  const leftLens = isGilded ? '#38bdf8' : '#0ea5e9';
+  const rightLens = isGilded ? '#c084fc' : '#38bdf8';
+
+  // Frame outlines & nose bridge spanning across both eyes
+  px(ctx, exLeft - 1, ey - 1, rimShadow, 4, 4);
+  px(ctx, exRight - 1, ey - 1, rimShadow, 4, 4);
+  px(ctx, exLeft, ey - 1, rim, 2, 1);
+  px(ctx, exRight, ey - 1, rim, 2, 1);
+  px(ctx, exLeft + 2, ey, rim, exRight - (exLeft + 2), 1);
+
+  // Starlight lenses + iconic hairline gleam on cracked spectacles
+  px(ctx, exLeft, ey, leftLens, 2, 2);
+  px(ctx, exLeft, ey, '#e0f2fe', 1, 1);
+  px(ctx, exRight, ey, rightLens, 2, 2);
+  px(ctx, exRight, ey, isGilded ? '#ffffff' : '#fef08a', 1, 1);
+  if (!isGilded) {
+    // Diagonal hairline starlight crack across right lens
+    px(ctx, exRight + 1, ey + 1, '#ffffff', 1, 1);
+  }
+}
+
 function drawOffhandShield(
   ctx: CanvasRenderingContext2D,
   pose: CharacterPose,
@@ -6715,7 +6767,7 @@ export function getFullCharacterSprite(
     isPropSkilling ||
     (isFishing && !isHoldingFishingPoleInSlot) ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v29|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v29|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.eyewear ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) {
     // True LRU promotion so hot directional walk frames stay resident on mobile RAM budgets
@@ -6847,8 +6899,9 @@ export function getFullCharacterSprite(
     // 7. Back Pauldron over rear shoulder joint
     drawPauldron(ctx, shBX - 2, shY - 2, style, false);
 
-    // 8. Defined Head / Helm / Hat / Hood / Hair
+    // 8. Defined Head / Helm / Hat / Hood / Hair + Eyewear Overlay
     drawHeadAndHelm(ctx, classId, pose, cx, cy, eq.armor, eq.helm, cosmetics, outlineColor, effAimDeg);
+    drawEyewearOverlay(ctx, pose, cx, cy, eq.eyewear, effAimDeg);
 
     // 9. Back-view & 3/4-Back Cape & Quiver (North & NE/NW walking & attacks!)
     if (isRearBackPass) {

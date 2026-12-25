@@ -151,6 +151,8 @@ export const FLOATING_MONSTER_SPRITES = new Set<string>([
   'djinn',
   'wyrm',
   'boss_lich',
+  'belfry_chronomancer',
+  'boss_horologium',
   'wb_glacier_leviathan',
   'wb_caldera_wyrm'
 ]);
@@ -998,6 +1000,7 @@ export class WorldRenderer {
   private readonly nodeHitShake = new Map<string, { at: number; dir: number; kind: 'tree' | 'ore' | 'herb' | 'essence' }>();
   private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
   private nodeTrackingZoneId = '';
+  private darkMaskCanvas: HTMLCanvasElement | null = null;
   private readonly npcLiveStates = new Map<
     string,
     {
@@ -2532,7 +2535,14 @@ export class WorldRenderer {
 
     // Check tiny roadside zone & building signposts BEFORE portal rects so tapping a signpost opens info without warping
     for (const portal of this.snapshot.portals) {
-      if (portal.style === 'boat' || portal.style === 'lair' || (portal.style === 'door' && this.map.isInterior)) continue;
+      if (
+        portal.style === 'boat' ||
+        portal.style === 'lair' ||
+        portal.style === 'orb' ||
+        (portal.style === 'door' && this.map.isInterior)
+      ) {
+        continue;
+      }
       const sp = getPortalSignpostPos(this.map, portal);
       const sx = sp.x * ts;
       const sy = (sp.y - 0.28) * ts;
@@ -3032,6 +3042,73 @@ export class WorldRenderer {
       const isQuestLocked =
         Boolean(portal.requiredQuestUnlock) && !hasQuestUnlock(this.self, portal.requiredQuestUnlock!);
       const isLocked = isQuestLocked || Boolean(portal.locked);
+
+      if (portal.style === 'orb') {
+        const cx = rx + rw * 0.5;
+        const cy = ry + rh * 0.55;
+        ctx.save();
+        // Ornate brass clockwork floor dais beneath the Ascension Portal
+        ctx.fillStyle = isLocked ? 'rgba(54, 24, 24, 0.78)' : 'rgba(20, 38, 62, 0.75)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rw * 0.48, rh * 0.46, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isLocked ? '#9a3412' : '#f59e0b';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        if (isLocked) {
+          // Sealed crimson-brass clockwork ward bars & pulsing lock sigil
+          const sealPulse = 0.55 + 0.35 * Math.sin(now / 360);
+          ctx.strokeStyle = `rgba(248, 113, 113, ${sealPulse.toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rw * 0.36, rh * 0.34, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          // Crossed barrier bars
+          ctx.strokeStyle = `rgba(251, 146, 60, ${(0.72 * sealPulse).toFixed(3)})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - rw * 0.3, cy - rh * 0.16);
+          ctx.lineTo(cx + rw * 0.3, cy + rh * 0.16);
+          ctx.moveTo(cx + rw * 0.3, cy - rh * 0.16);
+          ctx.lineTo(cx - rw * 0.3, cy + rh * 0.16);
+          ctx.stroke();
+        } else {
+          // Unsealed radiant golden-azure Ascension Vortex!
+          const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rw * 0.52);
+          grad.addColorStop(0, `rgba(254, 249, 195, ${(0.95 * pulse).toFixed(3)})`);
+          grad.addColorStop(0.42, `rgba(56, 189, 248, ${(0.62 * pulse).toFixed(3)})`);
+          grad.addColorStop(0.78, `rgba(250, 204, 21, ${(0.34 * pulse).toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rw * 0.52, rh * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rotating golden starlight ring
+          const spin = now * 0.0024;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rw * 0.38, rh * 0.34, 0, spin, spin + Math.PI * 1.35);
+          ctx.stroke();
+
+          // Rising golden-cyan ascension motes
+          for (let i = 0; i < 6; i++) {
+            const ph = (now * 0.00095 + i / 6) % 1;
+            const ang = spin + i * ((Math.PI * 2) / 6);
+            const mx = cx + Math.cos(ang) * rw * 0.28 * (1 - ph * 0.35);
+            const my = cy + Math.sin(ang) * rh * 0.22 - ph * ts * 0.95;
+            ctx.fillStyle = i % 2 === 0
+              ? `rgba(254, 240, 138, ${(Math.sin(ph * Math.PI) * 0.95).toFixed(3)})`
+              : `rgba(186, 230, 253, ${(Math.sin(ph * Math.PI) * 0.92).toFixed(3)})`;
+            ctx.fillRect(Math.round(mx - 1.5), Math.round(my - 1.5), 3, 3);
+          }
+        }
+        ctx.restore();
+        continue;
+      }
+
       const revealDist = isLocked ? 5.2 : 4.8;
       if (dist > revealDist) continue;
 
@@ -4516,6 +4593,25 @@ export class WorldRenderer {
         }
         continue;
       }
+      if (portal.style === 'orb') {
+        const isQuestLocked =
+          Boolean(portal.requiredQuestUnlock) && !hasQuestUnlock(this.self, portal.requiredQuestUnlock!);
+        const isLocked = isQuestLocked || Boolean(portal.locked);
+        const r = getPortalRect(portal);
+        const cx = ((r.minX + r.maxX) / 2) * ts;
+        const labelY = r.minY * ts - ts * 0.12;
+        labelDraws.push(() => {
+          this.drawWorldLabel(
+            ctx,
+            isLocked ? 'Sealed North Gate' : portal.label,
+            cx,
+            labelY,
+            isLocked ? '#fca5a5' : '#fde047',
+            isLocked ? null : getPixelIconCanvas('sparkle')
+          );
+        });
+        continue;
+      }
       const sp = getPortalSignpostPos(this.map, portal);
       const isQuestLocked =
         Boolean(portal.requiredQuestUnlock) && !hasQuestUnlock(this.self, portal.requiredQuestUnlock!);
@@ -4548,11 +4644,412 @@ export class WorldRenderer {
       }
     }
 
-    // PQ Obelisks (and 3-Plate Rune Combination Puzzle Plates!)
+    // PQ Obelisks, Rune Plates & Fractured Belfry Interactive Mechanisms
     const runeLabels = ['Sun', 'Moon', 'Star'];
     const runeIconKeys: PixelIconKey[] = ['sun', 'moon', 'star'];
     const runeAuraColors = ['#fbbf24', '#93c5fd', '#c084fc'];
+    const activeCaptain = this.snapshot.monsters.find((m) => m.templateId === 'brass_automaton_captain' && m.hp > 0);
     for (const ob of this.snapshot.obelisks) {
+      const cx = (ob.x + 0.5) * ts;
+      const cy = (ob.y + 0.5) * ts;
+      const kind = ob.kind;
+
+      if (kind === 'reliquary') {
+        const opened = ob.activated;
+        const wasMimic = ob.stateTag === 'wrong';
+        yItems.push({
+          sortY: (ob.y + 0.92) * ts,
+          draw: () => {
+            ctx.save();
+            const bw = ts * 0.64;
+            const bh = ts * 0.42;
+            const bx = cx - bw / 2;
+            const by = cy - bh * 0.1;
+            this.drawGroundedContactShadow(ctx, cx, by + bh, bw * 0.52);
+            if (!opened) {
+              const pulse = 0.42 + 0.35 * Math.sin(now / 260 + ob.x);
+              ctx.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(3)})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(cx, by + bh - 1, ts * 0.44, ts * 0.2, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.fillStyle = opened ? (wasMimic ? '#3b1c4a' : '#3a2d24') : '#5b3a24';
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.fillStyle = opened ? (wasMimic ? '#581c87' : '#2c221b') : '#784c2e';
+            ctx.fillRect(bx - 1, opened ? by - bh * 0.45 : by - bh * 0.3, bw + 2, bh * 0.34);
+            ctx.fillStyle = opened ? '#64748b' : '#f59e0b';
+            ctx.fillRect(bx + 4, by - bh * 0.26, 3, bh + bh * 0.26);
+            ctx.fillRect(bx + bw - 7, by - bh * 0.26, 3, bh + bh * 0.26);
+            if (!opened) {
+              ctx.fillStyle = '#fde047';
+              ctx.fillRect(cx - 3, by - 2, 6, 7);
+            }
+            ctx.strokeStyle = '#140f0c';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(bx, by, bw, bh);
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(
+            ctx,
+            opened ? (wasMimic ? 'Mimic Trap!' : 'Opened ✓') : `${ob.label} (Tap)`,
+            cx,
+            ob.y * ts - ts * 0.12,
+            opened ? (wasMimic ? '#d8b4fe' : '#94a3b8') : '#fde047'
+          );
+        });
+        continue;
+      }
+
+      if (kind === 'pylon') {
+        const shattered = ob.activated;
+        yItems.push({
+          sortY: (ob.y + 0.94) * ts,
+          draw: () => {
+            ctx.save();
+            const groundY = Math.round(cy + ts * 0.38);
+            this.drawGroundedContactShadow(ctx, cx, groundY, ts * 0.28);
+            // Energy tether beam linking standing Aegis Pylon to the Brass Automaton Captain!
+            if (!shattered && activeCaptain) {
+              const capPos = this.smoothPos.get(activeCaptain.id) ?? { x: activeCaptain.x, y: activeCaptain.y };
+              const tx = (capPos.x + 0.5) * ts;
+              const ty = (capPos.y + 0.35) * ts;
+              const pulse = 0.55 + 0.35 * Math.sin(now / 160 + ob.x);
+              ctx.strokeStyle = `rgba(56, 189, 248, ${(0.72 * pulse).toFixed(3)})`;
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - ts * 0.35);
+              ctx.lineTo(tx, ty);
+              ctx.stroke();
+              ctx.strokeStyle = `rgba(224, 242, 254, ${(0.95 * pulse).toFixed(3)})`;
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - ts * 0.35);
+              ctx.lineTo(tx, ty);
+              ctx.stroke();
+            }
+            // Brass & slate pedestal
+            ctx.fillStyle = shattered ? '#334155' : '#78350f';
+            ctx.fillRect(cx - ts * 0.26, cy + ts * 0.1, ts * 0.52, ts * 0.28);
+            ctx.fillStyle = shattered ? '#475569' : '#b45309';
+            ctx.fillRect(cx - ts * 0.16, cy - ts * 0.22, ts * 0.32, ts * 0.36);
+            ctx.strokeStyle = '#111827';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(cx - ts * 0.26, cy + ts * 0.1, ts * 0.52, ts * 0.28);
+            if (!shattered) {
+              const bob = Math.sin(now / 210 + ob.x) * 3.5;
+              ctx.fillStyle = '#0ea5e9';
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - ts * 0.64 + bob);
+              ctx.lineTo(cx + ts * 0.16, cy - ts * 0.38 + bob);
+              ctx.lineTo(cx, cy - ts * 0.14 + bob);
+              ctx.lineTo(cx - ts * 0.16, cy - ts * 0.38 + bob);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = '#e0f2fe';
+              ctx.beginPath();
+              ctx.arc(cx, cy - ts * 0.38 + bob, ts * 0.06, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(
+            ctx,
+            shattered ? `${ob.label} Shattered` : `${ob.label} (Tap to Shatter!)`,
+            cx,
+            ob.y * ts - ts * 0.32,
+            shattered ? '#94a3b8' : '#38bdf8'
+          );
+        });
+        continue;
+      }
+
+      if (kind === 'lantern') {
+        const lit = ob.activated || ob.stateTag === 'lit';
+        yItems.push({
+          sortY: (ob.y + 0.92) * ts,
+          draw: () => {
+            ctx.save();
+            const groundY = Math.round(cy + ts * 0.36);
+            this.drawGroundedContactShadow(ctx, cx, groundY, ts * 0.24);
+            if (lit) {
+              const glow = ctx.createRadialGradient(cx, cy - ts * 0.15, 2, cx, cy - ts * 0.15, ts * 1.15);
+              glow.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
+              glow.addColorStop(0.5, 'rgba(251, 146, 60, 0.22)');
+              glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+              ctx.fillStyle = glow;
+              ctx.beginPath();
+              ctx.arc(cx, cy - ts * 0.15, ts * 1.15, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              const pulse = 0.4 + 0.35 * Math.sin(now / 280 + ob.x);
+              ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(3)})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(cx, groundY - 2, ts * 0.38, ts * 0.18, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            // Iron brazier tripod & bowl
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(cx - ts * 0.08, cy, ts * 0.16, ts * 0.36);
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(cx - ts * 0.24, cy - ts * 0.12, ts * 0.48, ts * 0.18);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.4;
+            ctx.strokeRect(cx - ts * 0.24, cy - ts * 0.12, ts * 0.48, ts * 0.18);
+            if (lit) {
+              const flick = Math.sin(now / 95 + ob.x * 3) * 2.5;
+              ctx.fillStyle = '#f97316';
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - ts * 0.52 + flick);
+              ctx.lineTo(cx + ts * 0.16, cy - ts * 0.12);
+              ctx.lineTo(cx - ts * 0.16, cy - ts * 0.12);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = '#fef08a';
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - ts * 0.36 + flick * 0.6);
+              ctx.lineTo(cx + ts * 0.08, cy - ts * 0.12);
+              ctx.lineTo(cx - ts * 0.08, cy - ts * 0.12);
+              ctx.closePath();
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(
+            ctx,
+            lit ? `${ob.label} Lit ✓` : `${ob.label} (Tap to Ignite)`,
+            cx,
+            ob.y * ts - ts * 0.22,
+            lit ? '#fde047' : '#fbbf24'
+          );
+        });
+        continue;
+      }
+
+      if (kind === 'weight_plate') {
+        const tag = ob.stateTag ?? 'idle';
+        const isCorrect = tag === 'correct';
+        const isOccupied = tag === 'occupied';
+        const isLockedWeight = tag === 'locked_weight';
+        yItems.push({
+          // Draw flush on floor UNDER standing players!
+          sortY: (ob.y - 0.15) * ts,
+          draw: () => {
+            ctx.save();
+            const r = ts * 0.46;
+            const ringColor = isCorrect
+              ? '#fde047'
+              : isOccupied
+                ? '#38bdf8'
+                : isLockedWeight
+                  ? '#f59e0b'
+                  : '#78716c';
+            const fillColor = isCorrect
+              ? '#713f12'
+              : isOccupied
+                ? '#0c4a6e'
+                : isLockedWeight
+                  ? '#78350f'
+                  : '#292524';
+            ctx.fillStyle = fillColor;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + ts * 0.08, r, r * 0.78, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = ringColor;
+            ctx.lineWidth = isOccupied || isCorrect || isLockedWeight ? 3 : 2;
+            ctx.stroke();
+
+            if (isOccupied || isCorrect || isLockedWeight) {
+              const pulse = 0.45 + 0.35 * Math.sin(now / 220 + ob.x);
+              ctx.strokeStyle = ringColor;
+              ctx.globalAlpha = pulse;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(cx, cy + ts * 0.08, r * 1.18, r * 0.92, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.globalAlpha = 1;
+            }
+            if (isLockedWeight) {
+              // Seated Brass Counterweight cylinder on the plate
+              ctx.fillStyle = '#b45309';
+              ctx.fillRect(cx - ts * 0.18, cy - ts * 0.12, ts * 0.36, ts * 0.24);
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath();
+              ctx.ellipse(cx, cy - ts * 0.12, ts * 0.18, ts * 0.08, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#1c1917';
+              ctx.lineWidth = 1.4;
+              ctx.strokeRect(cx - ts * 0.18, cy - ts * 0.12, ts * 0.36, ts * 0.24);
+            }
+            // Crisp Roman numeral badge centered on the plate
+            ctx.fillStyle = isCorrect ? '#fef9c3' : isOccupied ? '#e0f2fe' : '#fde68a';
+            ctx.font = `bold ${Math.max(12, Math.round(ts * 0.34))}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(ob.badge ?? '?', cx, cy + ts * 0.1);
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          const stateText = isCorrect
+            ? `${ob.label} ✓`
+            : isOccupied
+              ? `${ob.label} [ACTIVE]`
+              : isLockedWeight
+                ? `${ob.label} [WEIGHT]`
+                : ob.label;
+          this.drawWorldLabel(
+            ctx,
+            stateText,
+            cx,
+            ob.y * ts - ts * 0.14,
+            isCorrect ? '#fde047' : isOccupied ? '#38bdf8' : isLockedWeight ? '#fbbf24' : '#cbd5e1'
+          );
+        });
+        continue;
+      }
+
+      if (kind === 'arbiter') {
+        const solved = ob.activated || ob.stateTag === 'correct';
+        yItems.push({
+          sortY: (ob.y + 0.94) * ts,
+          draw: () => {
+            ctx.save();
+            const groundY = Math.round(cy + ts * 0.38);
+            this.drawGroundedContactShadow(ctx, cx, groundY, ts * 0.32);
+            // Pedestal
+            ctx.fillStyle = '#44403c';
+            ctx.fillRect(cx - ts * 0.28, cy + ts * 0.12, ts * 0.56, ts * 0.26);
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(cx - ts * 0.14, cy - ts * 0.16, ts * 0.28, ts * 0.3);
+            // Rotating golden astrolabe armillary rings
+            const spin = now * 0.0022;
+            const orbY = cy - ts * 0.34;
+            ctx.strokeStyle = solved ? '#4ade80' : '#facc15';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.ellipse(cx, orbY, ts * 0.32, ts * 0.32, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = solved ? '#bbf7d0' : '#38bdf8';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(cx, orbY, ts * 0.32, ts * 0.14, spin, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = solved ? '#4ade80' : '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx, orbY, ts * 0.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(
+            ctx,
+            solved ? 'Harmony Verified ✓' : 'Astrolabe Arbiter (Tap to Check!)',
+            cx,
+            ob.y * ts - ts * 0.38,
+            solved ? '#4ade80' : '#fde047',
+            solved ? null : getPixelIconCanvas('sparkle')
+          );
+        });
+        continue;
+      }
+
+      if (kind === 'star_tile') {
+        const tag = ob.stateTag ?? 'idle';
+        const isCorrect = tag === 'correct';
+        const isWrong = tag === 'wrong';
+        yItems.push({
+          sortY: (ob.y - 0.15) * ts,
+          draw: () => {
+            ctx.save();
+            const r = ts * 0.44;
+            ctx.fillStyle = isCorrect ? '#854d0e' : isWrong ? '#450a0a' : '#1e1b4b';
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + ts * 0.06, r, r * 0.78, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = isCorrect ? '#fde047' : isWrong ? '#ef4444' : '#818cf8';
+            ctx.lineWidth = isCorrect ? 3 : 2;
+            ctx.stroke();
+            if (isCorrect) {
+              const pulse = 0.55 + 0.35 * Math.sin(now / 240 + ob.x);
+              ctx.strokeStyle = `rgba(254, 240, 138, ${pulse.toFixed(3)})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(cx, cy + ts * 0.06, r * 1.18, r * 0.92, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.fillStyle = isCorrect ? '#fef9c3' : isWrong ? '#fca5a5' : '#e0e7ff';
+            ctx.font = `bold ${Math.max(12, Math.round(ts * 0.36))}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(isWrong ? '✕' : (ob.badge ?? '?'), cx, cy + ts * 0.08);
+            ctx.restore();
+          }
+        });
+        continue;
+      }
+
+      if (kind === 'chime') {
+        const rung = ob.activated;
+        yItems.push({
+          sortY: (ob.y + 0.94) * ts,
+          draw: () => {
+            ctx.save();
+            const groundY = Math.round(cy + ts * 0.38);
+            this.drawGroundedContactShadow(ctx, cx, groundY, ts * 0.26);
+            // Wooden & brass bell gantry
+            ctx.fillStyle = '#5c3a21';
+            ctx.fillRect(cx - ts * 0.3, cy - ts * 0.46, ts * 0.08, ts * 0.84);
+            ctx.fillRect(cx + ts * 0.22, cy - ts * 0.46, ts * 0.08, ts * 0.84);
+            ctx.fillRect(cx - ts * 0.34, cy - ts * 0.5, ts * 0.68, ts * 0.1);
+            // Hanging bronze bell
+            const swing = rung ? Math.sin(now / 90) * 3 : 0;
+            ctx.fillStyle = rung ? '#facc15' : '#b45309';
+            ctx.beginPath();
+            ctx.moveTo(cx + swing, cy - ts * 0.38);
+            ctx.lineTo(cx + ts * 0.18 + swing, cy + ts * 0.08);
+            ctx.lineTo(cx - ts * 0.18 + swing, cy + ts * 0.08);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#1c140e';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            if (rung) {
+              const pulse = 0.45 + 0.35 * Math.sin(now / 150);
+              ctx.strokeStyle = `rgba(253, 224, 71, ${pulse.toFixed(3)})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(cx, cy - ts * 0.1, ts * 0.44, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.fillStyle = rung ? '#1c1917' : '#fef3c7';
+            ctx.font = `bold ${Math.max(10, Math.round(ts * 0.26))}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(ob.badge ?? '', cx + swing, cy - ts * 0.08);
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(
+            ctx,
+            rung ? `${ob.label} Resonating ✓` : `${ob.label} (Tap)`,
+            cx,
+            ob.y * ts - ts * 0.34,
+            rung ? '#fde047' : '#fbbf24'
+          );
+        });
+        continue;
+      }
+
       const img = this.atlas.objects.get(ob.activated ? 'obelisk_on' : 'obelisk_off');
       const hasRune = typeof ob.runeIndex === 'number';
       const runeColor = hasRune ? runeAuraColors[(ob.runeIndex ?? 0) % 3] : '#6fe6ff';
@@ -4598,7 +5095,7 @@ export class WorldRenderer {
       });
     }
 
-    // MapleStory-style 45s PQ Bonus Treasure Room Golden Chests
+    // 45s PQ Bonus Treasure Room Golden Chests
     for (const chest of this.snapshot.pqBonusChests ?? []) {
       const cx = (chest.x + 0.5) * ts;
       const cy = (chest.y + 0.5) * ts;
@@ -13233,6 +13730,7 @@ export class WorldRenderer {
 
     this.drawDayNightAtmosphere(ctx, viewW, viewH, now);
     this.drawNightLightPools(ctx, viewW, viewH, ts, now);
+    this.drawDarkChamberOverlay(ctx, viewW, viewH, ts, now);
     this.drawAmbientBiomeParticles(ctx, viewW, viewH, now, dtSec);
     this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
 
@@ -13241,6 +13739,75 @@ export class WorldRenderer {
     } else {
       this.lastMinimapBounds = null;
     }
+  }
+
+  private drawDarkChamberOverlay(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    ts: number,
+    now: number
+  ): void {
+    if (!this.map?.isDarkChamber || !this.snapshot) return;
+    if (this.snapshot.pq?.stageCleared || this.snapshot.pq?.completed) return;
+
+    const w = Math.max(1, Math.round(viewW));
+    const h = Math.max(1, Math.round(viewH));
+    if (!this.darkMaskCanvas) {
+      this.darkMaskCanvas = document.createElement('canvas');
+    }
+    if (this.darkMaskCanvas.width !== w || this.darkMaskCanvas.height !== h) {
+      this.darkMaskCanvas.width = w;
+      this.darkMaskCanvas.height = h;
+    }
+    const mctx = this.darkMaskCanvas.getContext('2d');
+    if (!mctx) return;
+
+    const lanterns = this.snapshot.obelisks.filter((o) => o.kind === 'lantern');
+    const litCount = lanterns.filter((o) => o.activated || o.stateTag === 'lit').length;
+    const darknessAlpha = litCount >= 3 ? 0.44 : litCount === 2 ? 0.72 : litCount === 1 ? 0.83 : 0.91;
+
+    mctx.globalCompositeOperation = 'source-over';
+    mctx.clearRect(0, 0, w, h);
+    mctx.fillStyle = `rgba(6, 7, 16, ${darknessAlpha})`;
+    mctx.fillRect(0, 0, w, h);
+
+    const camOffsetX = Math.round(viewW / 2 - this.camX);
+    const camOffsetY = Math.round(viewH / 2 - this.camY);
+
+    mctx.globalCompositeOperation = 'destination-out';
+    const punchHole = (wx: number, wy: number, radiusPx: number, innerFrac = 0.28) => {
+      const sx = wx * ts + camOffsetX;
+      const sy = wy * ts + camOffsetY;
+      const g = mctx.createRadialGradient(sx, sy, radiusPx * innerFrac, sx, sy, radiusPx);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.6, 'rgba(0,0,0,0.72)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      mctx.fillStyle = g;
+      mctx.beginPath();
+      mctx.arc(sx, sy, radiusPx, 0, Math.PI * 2);
+      mctx.fill();
+    };
+
+    const flicker = 1 + Math.sin(now / 150) * 0.035;
+    // Party torchlight pools around every player in the dark chamber
+    for (const pl of this.snapshot.players) {
+      const vp = this.smoothPos.get(pl.id) ?? { x: pl.x, y: pl.y };
+      punchHole(vp.x + 0.5, vp.y + 0.45, ts * 3.7 * flicker, 0.25);
+    }
+    // Wide golden illumination pools around every lit brazier lantern (+ subtle glint near unlit braziers)
+    for (const lan of lanterns) {
+      const lit = lan.activated || lan.stateTag === 'lit';
+      if (lit) {
+        punchHole(lan.x + 0.5, lan.y + 0.4, ts * 5.4 * flicker, 0.34);
+      } else {
+        punchHole(lan.x + 0.5, lan.y + 0.4, ts * 1.45, 0.1);
+      }
+    }
+
+    ctx.save();
+    ctx.drawImage(this.darkMaskCanvas, 0, 0, viewW, viewH);
+    ctx.restore();
   }
 
   private drawSkillingItemPops(ctx: CanvasRenderingContext2D, ts: number, now: number): void {

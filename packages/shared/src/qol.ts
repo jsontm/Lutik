@@ -206,12 +206,13 @@ const SLOT_SORT_RANK: Record<EquipSlot, number> = {
   weapon: 0,
   offhand: 1,
   helm: 2,
-  armor: 3,
-  cape: 4,
-  gloves: 5,
-  boots: 6,
-  ring: 7,
-  amulet: 8
+  eyewear: 3,
+  armor: 4,
+  cape: 5,
+  gloves: 6,
+  boots: 7,
+  ring: 8,
+  amulet: 9
 };
 
 /**

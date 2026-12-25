@@ -3648,6 +3648,9 @@ network.subscribe((msg: ServerMessage) => {
             };
       selfPlayer = mergedSelf;
       currentSnapshot = mergedSnapshot;
+      if (msg.snapshot.portals && currentMap && currentMap.id === mergedSnapshot.zoneId) {
+        currentMap.portals = msg.snapshot.portals;
+      }
       if (msg.parties !== undefined) currentParties = msg.parties;
       if (msg.guild !== undefined) currentGuild = msg.guild;
       if (msg.guildDirectory !== undefined) currentGuildDirectory = msg.guildDirectory;
@@ -7067,7 +7070,7 @@ function refreshOpenModalIfChanged(): void {
   }
   if (has('party')) {
     parts.push(
-      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}:${p.lfg ? `${p.lfg.activity}:${p.lfg.minLevel}:${p.lfg.postedAt}` : ''}`).join(',')}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
+      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${JSON.stringify(selfPlayer.pqClearsById ?? {})}:${JSON.stringify(selfPlayer.pqMilestoneClaims ?? {})}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}:${p.lfg ? `${p.lfg.activity}:${p.lfg.minLevel}:${p.lfg.postedAt}` : ''}`).join(',')}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
     );
   }
   if (has('guild')) {
@@ -9079,16 +9082,27 @@ function updateHud(): void {
     btnLeavePq.hidden = false;
     lastTrialTitleSig = '';
     setTextIfChanged(btnLeavePq, 'Leave PQ');
-    setTextIfChanged(pqStageTitle, `${pq.name} • ${pq.stageTitle}`);
+    const stageSuffix = pq.isMultiZone ? ` (${pq.stageIndex + 1}/${pq.totalStages})` : '';
+    setTextIfChanged(pqStageTitle, `${pq.name} • ${pq.stageTitle}${stageSuffix}`);
     setTextIfChanged(pqObjective, pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText);
-    const msLeft = pq.bonusRoomActive && typeof pq.bonusTimeLeftMs === 'number' ? pq.bonusTimeLeftMs : pq.timeLeftMs;
+    const hasVaultCountdown = typeof pq.bonusTimeLeftMs === 'number' && (pq.bonusRoomActive || pq.completed);
+    const msLeft = hasVaultCountdown ? pq.bonusTimeLeftMs! : pq.timeLeftMs;
     const totalSec = Math.ceil(msLeft / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    setTextIfChanged(pqTimer, pq.bonusRoomActive ? `Bonus ${min}:${sec}` : `${min}:${sec}`);
+    setTextIfChanged(
+      pqTimer,
+      pq.bonusRoomActive ? `Bonus ${min}:${sec}` : hasVaultCountdown ? `Vault ${min}:${sec}` : `${min}:${sec}`
+    );
     setStyleWidthIfChanged(pqProgressFill, `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`);
-    setTextIfChanged(pqProgressText, `${pq.progress} / ${pq.goal}`);
+    const northOpen = Boolean(pq.isMultiZone && pq.stageCleared && !pq.bonusRoomActive);
+    pqBanner.classList.toggle('is-stage-cleared', northOpen);
+    setTextIfChanged(
+      pqProgressText,
+      northOpen ? 'NORTH GATE OPEN →' : `${pq.progress} / ${pq.goal}`
+    );
   } else if (rift) {
+    pqBanner.classList.remove('is-stage-cleared');
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
     lastTrialTitleSig = '';
