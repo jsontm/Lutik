@@ -1,5 +1,10 @@
 import type { EmoteId, MountId } from '@lutik/shared';
+import type { SpriteView5 } from './directionalFacing';
+import { buildDirectionalMountRows, type MountStrideFrame } from './mountDirectionalSprites';
 import { applyPixelOutline, bakeSprite, type Palette } from './pixelArt';
+
+export type MountSpriteView = SpriteView5;
+export type { MountStrideFrame };
 
 interface PixelSpriteSpec {
   rows: string[];
@@ -1160,6 +1165,8 @@ export interface MountSeatLayout {
   seatRowFrac: number;
   /** Mount draw width as a multiple of tile size */
   scale: number;
+  /** When true, draw the seated hero in front of the mount body (North / NE / NW back views & South front view) */
+  riderInFront?: boolean;
 }
 
 const MOUNT_SEAT_LAYOUTS: Record<MountId, MountSeatLayout> = {
@@ -1173,8 +1180,42 @@ const MOUNT_SEAT_LAYOUTS: Record<MountId, MountSeatLayout> = {
   magma_drake: { seatBackFrac: 0.01, seatRowFrac: 0.38, scale: 1.52 }
 };
 
-export function getMountSeatLayout(mountId: MountId): MountSeatLayout {
-  return MOUNT_SEAT_LAYOUTS[mountId] ?? MOUNT_SEAT_LAYOUTS.meadow_pony;
+export function getMountSeatLayout(mountId: MountId, view: MountSpriteView = 'side'): MountSeatLayout {
+  const base = MOUNT_SEAT_LAYOUTS[mountId] ?? MOUNT_SEAT_LAYOUTS.meadow_pony;
+  if (view === 'side') {
+    return { ...base, riderInFront: false };
+  }
+  if (view === 'up') {
+    return {
+      seatBackFrac: 0,
+      seatRowFrac: Math.max(0.2, base.seatRowFrac - 0.06),
+      scale: base.scale * 0.96,
+      riderInFront: true
+    };
+  }
+  if (view === 'up_diag') {
+    return {
+      seatBackFrac: base.seatBackFrac * 0.65,
+      seatRowFrac: Math.max(0.2, base.seatRowFrac - 0.04),
+      scale: base.scale * 0.98,
+      riderInFront: true
+    };
+  }
+  if (view === 'down') {
+    return {
+      seatBackFrac: 0,
+      seatRowFrac: Math.max(0.18, base.seatRowFrac - 0.14),
+      scale: base.scale * 0.96,
+      riderInFront: false
+    };
+  }
+  // down_diag (3/4 front)
+  return {
+    seatBackFrac: base.seatBackFrac * 0.72,
+    seatRowFrac: Math.max(0.22, base.seatRowFrac - 0.03),
+    scale: base.scale * 0.98,
+    riderInFront: false
+  };
 }
 
 const mountCanvasCache = new Map<string, HTMLCanvasElement>();
@@ -1182,13 +1223,14 @@ const mountUrlCache = new Map<MountId, string>();
 const emoteCanvasCache = new Map<string, HTMLCanvasElement>();
 const emoteUrlCache = new Map<string, string>();
 
-function buildMountStrideRows(mountId: MountId, rows: string[]): string[] {
+function buildMountStrideRows(mountId: MountId, rows: string[], frame: MountStrideFrame): string[] {
   const h = rows.length;
   const w = rows[0]?.length ?? 24;
+  if (frame === 0) return rows;
   const grid = rows.map((r) => r.split(''));
 
   const shiftRowSegment = (rowIdx: number, colStart: number, colEnd: number, dx: number) => {
-    if (rowIdx < 0 || rowIdx >= h) return;
+    if (rowIdx < 0 || rowIdx >= h || dx === 0) return;
     const orig = grid[rowIdx].slice();
     for (let c = colStart; c <= colEnd && c < w; c++) {
       grid[rowIdx][c] = '.';
@@ -1201,8 +1243,9 @@ function buildMountStrideRows(mountId: MountId, rows: string[]): string[] {
     }
   };
 
-  if (mountId === 'rift_drake') {
-    // Wing-beat downstroke: drop wing tips on left half (cols 0..13, rows 0..5) down by 1-2px
+  if (mountId === 'rift_drake' || mountId === 'magma_drake') {
+    // 4-frame wingbeat: frame 0=high, 1=mid-down, 2=full-down, 3=mid-up
+    const dropExtra = frame === 2 ? 2 : 1;
     const next = rows.map((r) => r.split(''));
     for (let r = 0; r <= 5 && r < h; r++) {
       for (let c = 0; c <= 13 && c < w; c++) {
@@ -1213,11 +1256,10 @@ function buildMountStrideRows(mountId: MountId, rows: string[]): string[] {
       for (let c = 0; c <= 13 && c < w; c++) {
         const ch = grid[r][c];
         if (ch === '.') continue;
-        const nr = Math.min(h - 2, r + (c < 7 ? 2 : 1));
+        const nr = Math.min(h - 2, r + (c < 7 ? dropExtra : 1));
         if (next[nr][c] === '.') next[nr][c] = ch;
       }
     }
-    // Slight claw kick on rows 11..14
     for (let r = 11; r <= 14 && r < h; r++) {
       const orig = next[r].slice();
       for (let c = 5; c <= 15 && c < w; c++) next[r][c] = '.';
@@ -1228,40 +1270,58 @@ function buildMountStrideRows(mountId: MountId, rows: string[]): string[] {
   }
 
   if (mountId === 'reef_turtle') {
-    // Flipper glide stroke on rows 11..14
+    const dir = frame === 2 ? -1 : 1;
     for (let r = 11; r <= 14 && r < h; r++) {
-      shiftRowSegment(r, 1, 10, 1);
-      shiftRowSegment(r, 12, 22, -1);
+      shiftRowSegment(r, 1, 10, dir);
+      shiftRowSegment(r, 12, 22, -dir);
     }
     return grid.map((r) => r.join(''));
   }
 
   if (mountId === 'sand_strider') {
-    // Alternating running bird stride on rows 12..16
+    const d1 = frame === 1 ? 2 : frame === 2 ? -1 : 1;
+    const d2 = frame === 1 ? -1 : frame === 2 ? 2 : -1;
     for (let r = 12; r <= 16 && r < h; r++) {
-      shiftRowSegment(r, 3, 9, 2);
-      shiftRowSegment(r, 10, 17, -1);
+      shiftRowSegment(r, 3, 9, d1);
+      shiftRowSegment(r, 10, 17, d2);
     }
     return grid.map((r) => r.join(''));
   }
 
-  // Quadruped gallop stride (meadow_pony, iron_ram, frost_stag, arena_charger):
-  // splay rear legs backward & front legs forward on rows 13..16
+  // Quadruped 4-frame gallop cycle (extend -> gather -> reverse-extend -> pushoff)
+  const dir = frame === 2 ? -1 : 1;
+  const amp = frame === 3 ? 1 : 2;
   for (let r = 13; r <= 16 && r < h; r++) {
-    const step = r >= 15 ? 2 : 1;
+    const step = r >= 15 ? amp * dir : dir;
     shiftRowSegment(r, 4, 11, -step);
     shiftRowSegment(r, 12, 21, step);
   }
   return grid.map((r) => r.join(''));
 }
 
-export function getMountSpriteCanvas(mountId: MountId, frame: 0 | 1 = 0): HTMLCanvasElement {
-  const frameIdx: 0 | 1 = frame === 1 ? 1 : 0;
-  const key = `${mountId}:${frameIdx}`;
+export function getMountFrameRows(
+  mountId: MountId,
+  frame: MountStrideFrame = 0,
+  view: MountSpriteView = 'side'
+): string[] {
+  const spec = MOUNT_SPRITE_SPECS[mountId] ?? MOUNT_SPRITE_SPECS.meadow_pony;
+  if (view === 'side') {
+    return buildMountStrideRows(mountId, spec.rows, frame);
+  }
+  return buildDirectionalMountRows(mountId, view, frame);
+}
+
+export function getMountSpriteCanvas(
+  mountId: MountId,
+  frame: MountStrideFrame = 0,
+  view: MountSpriteView = 'side'
+): HTMLCanvasElement {
+  const frameIdx: MountStrideFrame = ((frame % 4 + 4) % 4) as MountStrideFrame;
+  const key = `${mountId}:${view}:${frameIdx}`;
   const existing = mountCanvasCache.get(key);
   if (existing) return existing;
   const spec = MOUNT_SPRITE_SPECS[mountId] ?? MOUNT_SPRITE_SPECS.meadow_pony;
-  const rows = frameIdx === 1 ? buildMountStrideRows(mountId, spec.rows) : spec.rows;
+  const rows = getMountFrameRows(mountId, frameIdx, view);
   const canvas = bakeSprite(rows, spec.palette);
   applyPixelOutline(canvas, '#140f0c');
   mountCanvasCache.set(key, canvas);

@@ -1,14 +1,39 @@
 import type { PetId } from '@lutik/shared';
+import {
+  facing8ToView5,
+  resolveFacing8,
+  type Facing8,
+  type SpriteView5
+} from './directionalFacing';
 import { applyPixelOutline, bakeSprite, type Palette } from './pixelArt';
+import { buildAllPetDiagonalFrames, type DiagonalPetFrames } from './petDiagonalSprites';
 import { buildAllPetDirectionalFrames, type DirectionalPetFrames } from './petDirectionalSprites';
 
 export type PetPose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'walk2' | 'walk3' | 'sleep';
-export type PetFacingDir = 'down' | 'up' | 'left' | 'right';
-export type PetSpriteView = 'side' | 'down' | 'up';
+export type PetFacingDir =
+  | 'down'
+  | 'down_right'
+  | 'right'
+  | 'up_right'
+  | 'up'
+  | 'up_left'
+  | 'left'
+  | 'down_left';
+export type PetSpriteView = SpriteView5;
 export type PetLocomotionKind = 'quadruped' | 'biped' | 'hop' | 'bird_wade' | 'bird_fly' | 'float';
 
 export const PET_POSES: readonly PetPose[] = ['idle0', 'idle1', 'walk0', 'walk1', 'walk2', 'walk3', 'sleep'];
-export const PET_SPRITE_VIEWS: readonly PetSpriteView[] = ['side', 'down', 'up'];
+export const PET_SPRITE_VIEWS: readonly PetSpriteView[] = ['side', 'down', 'up', 'down_diag', 'up_diag'];
+export const PET_FACING_DIRS: readonly PetFacingDir[] = [
+  'down',
+  'down_right',
+  'right',
+  'up_right',
+  'up',
+  'up_left',
+  'left',
+  'down_left'
+];
 
 export interface PetAnimatedSpriteSpec {
   locomotion: PetLocomotionKind;
@@ -1841,6 +1866,9 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
 export const PET_DIRECTIONAL_FRAMES: Record<PetId, DirectionalPetFrames> =
   buildAllPetDirectionalFrames(PET_SPRITE_SPECS);
 
+export const PET_DIAGONAL_FRAMES: Record<PetId, DiagonalPetFrames> =
+  buildAllPetDiagonalFrames(PET_SPRITE_SPECS);
+
 export function getPetLocomotionKind(petId: PetId): PetLocomotionKind {
   return (PET_SPRITE_SPECS[petId] ?? PET_SPRITE_SPECS.valen_pup).locomotion;
 }
@@ -1853,6 +1881,11 @@ export function getPetFrameRows(
   const spec = PET_SPRITE_SPECS[petId] ?? PET_SPRITE_SPECS.valen_pup;
   if (pose === 'sleep' || view === 'side') {
     return spec.frames[pose] ?? spec.frames.idle0;
+  }
+  if (view === 'down_diag' || view === 'up_diag') {
+    const diagSet = PET_DIAGONAL_FRAMES[petId] ?? PET_DIAGONAL_FRAMES.valen_pup;
+    const viewFrames = view === 'up_diag' ? diagSet.up_diag : diagSet.down_diag;
+    return viewFrames[pose] ?? viewFrames.idle0;
   }
   const dirSet = PET_DIRECTIONAL_FRAMES[petId] ?? PET_DIRECTIONAL_FRAMES.valen_pup;
   const viewFrames = view === 'up' ? dirSet.up : dirSet.down;
@@ -1910,6 +1943,63 @@ export interface PetRenderPoseResult {
   shadowScale: number;
 }
 
+function petDirToFacing8(dir: PetFacingDir): Facing8 {
+  switch (dir) {
+    case 'right':
+      return 'E';
+    case 'down_right':
+      return 'SE';
+    case 'down':
+      return 'S';
+    case 'down_left':
+      return 'SW';
+    case 'left':
+      return 'W';
+    case 'up_left':
+      return 'NW';
+    case 'up':
+      return 'N';
+    case 'up_right':
+      return 'NE';
+  }
+}
+
+function facing8ToPetDir(f: Facing8): PetFacingDir {
+  switch (f) {
+    case 'E':
+      return 'right';
+    case 'SE':
+      return 'down_right';
+    case 'S':
+      return 'down';
+    case 'SW':
+      return 'down_left';
+    case 'W':
+      return 'left';
+    case 'NW':
+      return 'up_left';
+    case 'N':
+      return 'up';
+    case 'NE':
+      return 'up_right';
+  }
+}
+
+/**
+ * Resolves a pet's 8-directional facing into its 5-view sprite perspective and horizontal mirror flag.
+ */
+export function resolvePetSpriteView(
+  dir: PetFacingDir,
+  isNapping: boolean,
+  fallbackFaceLeft: boolean
+): { view: PetSpriteView; flipX: boolean } {
+  if (isNapping) {
+    return { view: 'side', flipX: fallbackFaceLeft };
+  }
+  const resolved = facing8ToView5(petDirToFacing8(dir));
+  return { view: resolved.view, flipX: resolved.flipX };
+}
+
 function getHeelOffset(dir: PetFacingDir, heelSide: -1 | 1): { ox: number; oy: number } {
   switch (dir) {
     case 'up':
@@ -1920,44 +2010,32 @@ function getHeelOffset(dir: PetFacingDir, heelSide: -1 | 1): { ox: number; oy: n
       return { ox: 0.86, oy: 0.14 };
     case 'right':
       return { ox: -0.86, oy: 0.14 };
+    case 'up_right':
+      return { ox: -0.66, oy: 0.62 };
+    case 'up_left':
+      return { ox: 0.66, oy: 0.62 };
+    case 'down_right':
+      return { ox: -0.68, oy: -0.46 };
+    case 'down_left':
+      return { ox: 0.68, oy: -0.46 };
   }
 }
 
 function resolveFacingFromVector(
   dx: number,
   dy: number,
-  prevDir: PetFacingDir,
-  ownerDir: PetFacingDir
+  prevDir: PetFacingDir
 ): PetFacingDir {
-  const absDx = Math.abs(dx);
-  const absDy = Math.abs(dy);
-  if (absDx < 0.025 && absDy < 0.025) return prevDir;
-
-  // Clear dominant axis -> snap cleanly to that cardinal direction
-  if (absDy > absDx * 1.18) {
-    return dy < 0 ? 'up' : 'down';
-  }
-  if (absDx > absDy * 1.18) {
-    return dx < 0 ? 'left' : 'right';
-  }
-
-  // Near-45° diagonal motion: honor ownerDir when consistent with travel half-plane, else keep prevDir
-  if (ownerDir === 'up' && dy < -0.02) return 'up';
-  if (ownerDir === 'down' && dy > 0.02) return 'down';
-  if (ownerDir === 'left' && dx < -0.02) return 'left';
-  if (ownerDir === 'right' && dx > 0.02) return 'right';
-
-  if (prevDir === 'up' || prevDir === 'down') {
-    return dy < 0 ? 'up' : 'down';
-  }
-  return dx < 0 ? 'left' : 'right';
+  if (Math.hypot(dx, dy) < 0.025) return prevDir;
+  const next8 = resolveFacing8(dx, dy, petDirToFacing8(prevDir), 7);
+  return facing8ToPetDir(next8);
 }
 
 /**
- * Advances a follower pet with natural 4-directional heel-follow steering:
+ * Advances a follower pet with natural 8-directional heel-follow steering:
  * - Never whips across the hero when the hero merely pivots in place
- * - Trails naturally behind the hero in all 4 directions (North, South, East, West)
- * - Faces its true 4-way movement direction (up/down/left/right) with smooth diagonal hysteresis
+ * - Trails naturally behind the hero in all 8 compass directions (N, NE, E, SE, S, SW, W, NW)
+ * - Faces its true 8-way movement vector with smooth angular hysteresis
  * - Plants paws firmly on the ground when stopped
  */
 export function stepPetTrailState(
@@ -1967,7 +2045,8 @@ export function stepPetTrailState(
   ownerDir: PetFacingDir,
   dtSec: number
 ): PetTrailState {
-  const defaultSide: -1 | 1 = ownerDir === 'left' ? 1 : -1;
+  const isLeftHalf = ownerDir === 'left' || ownerDir === 'up_left' || ownerDir === 'down_left';
+  const defaultSide: -1 | 1 = isLeftHalf ? 1 : -1;
 
   if (!prev || Math.hypot(ownerX - prev.x, ownerY - prev.y) > 6.0) {
     const off = getHeelOffset(ownerDir, defaultSide);
@@ -1975,7 +2054,7 @@ export function stepPetTrailState(
       x: ownerX + off.ox,
       y: ownerY + off.oy,
       dir: ownerDir,
-      faceLeft: ownerDir === 'left',
+      faceLeft: isLeftHalf,
       walkDist: 0,
       moving: false,
       heelSide: defaultSide,
@@ -1998,17 +2077,11 @@ export function stepPetTrailState(
   if (distOwner > startFollowDist) {
     const absDx = Math.abs(dxOwner);
     const absDy = Math.abs(dyOwner);
-    if (absDx > 0.35 && absDx >= absDy * 0.85) {
+    if (absDx > 0.35 && absDx >= absDy * 0.65) {
       heelSide = dxOwner > 0 ? -1 : 1;
     }
-    const wasVert = followDir === 'up' || followDir === 'down';
-    if (absDy > absDx * (wasVert ? 0.88 : 1.15)) {
-      followDir = dyOwner < 0 ? 'up' : 'down';
-    } else if (absDx > absDy * (wasVert ? 1.15 : 0.88)) {
-      followDir = dxOwner < 0 ? 'left' : 'right';
-    } else {
-      followDir = ownerDir;
-    }
+    const nextFollow8 = resolveFacing8(dxOwner, dyOwner, petDirToFacing8(followDir), 8);
+    followDir = facing8ToPetDir(nextFollow8);
   }
 
   const off = getHeelOffset(followDir, heelSide);
@@ -2035,11 +2108,12 @@ export function stepPetTrailState(
   const step = Math.min(distTarget, speed * dtSec);
   const nx = prev.x + (dxTarget / Math.max(0.0001, distTarget)) * step;
   const ny = prev.y + (dyTarget / Math.max(0.0001, distTarget)) * step;
-  const nextDir = resolveFacingFromVector(dxTarget, dyTarget, prev.dir, ownerDir);
+  // Lock facing cleanly during the final 0.24-tile settling step so pets don't twitch right as they stop
+  const nextDir = distTarget >= 0.24 ? resolveFacingFromVector(dxTarget, dyTarget, prev.dir) : prev.dir;
   const nextFaceLeft =
-    nextDir === 'left'
+    nextDir === 'left' || nextDir === 'up_left' || nextDir === 'down_left'
       ? true
-      : nextDir === 'right'
+      : nextDir === 'right' || nextDir === 'up_right' || nextDir === 'down_right'
         ? false
         : Math.abs(dxTarget) > 0.06
           ? dxTarget < 0

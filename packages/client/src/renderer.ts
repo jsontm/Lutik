@@ -70,6 +70,7 @@ import { CombatActionPredictor, MovementReconciler } from './prediction';
 import {
   CHARACTER_SPRITE_BODY_SIZE,
   CHARACTER_SPRITE_PAD,
+  PLAYER_WALK_POSES,
   equipmentMapToAppearance,
   getCharacterSprite,
   getFishingHandAnchor,
@@ -79,6 +80,12 @@ import {
   quantizeAimDeg,
   type CharacterPose
 } from './characterSprites';
+import {
+  facing8ToView5,
+  updateEntityFacingTracker,
+  type EntityFacingTracker,
+  type Facing8
+} from './directionalFacing';
 import {
   getRawPrepSpriteId,
   isGrandKitchenNode,
@@ -109,13 +116,24 @@ import {
   computeOffscreenCompassPointer,
   computeResourceLabelAlpha
 } from './layoutMode';
-import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
+import {
+  getDirectionalMonsterHitFlash,
+  getDirectionalMonsterSprite,
+  type MonsterWalkFrame
+} from './monsterDirectionalSprites';
+import {
+  getEmoteSpriteCanvas,
+  getMountSeatLayout,
+  getMountSpriteCanvas,
+  type MountStrideFrame
+} from './mountSprites';
 import { resolveActiveNavigationBeacon, type NavigationBeacon } from './navigation';
 import {
   getPetSpriteCanvas,
   resolvePetRenderState,
+  resolvePetSpriteView,
   stepPetTrailState,
-  type PetSpriteView,
+  type PetFacingDir,
   type PetTrailState
 } from './petSprites';
 import { hash2d } from './pixelArt';
@@ -870,6 +888,9 @@ export class WorldRenderer {
   private readonly smoothPos = new Map<string, VisualPos>();
   private readonly monsterMoveSpeed = new Map<string, number>();
   private readonly monsterTrackDist = new Map<string, number>();
+  private readonly monsterWalkDist = new Map<string, number>();
+  private readonly monsterFacing8 = new Map<string, EntityFacingTracker>();
+  private readonly playerFacing8 = new Map<string, EntityFacingTracker>();
   private readonly petTrailPos = new Map<string, PetTrailState>();
   private readonly petReactions = new Map<string, PetReactionState>();
   private readonly playerIdleState = new Map<string, { x: number; y: number; since: number }>();
@@ -1716,6 +1737,9 @@ export class WorldRenderer {
     this.lastFrameTime = now;
     this.monsterMoveSpeed.clear();
     this.monsterTrackDist.clear();
+    this.monsterWalkDist.clear();
+    this.monsterFacing8.clear();
+    this.playerFacing8.clear();
     this.petTrailPos.clear();
     this.petReactions.clear();
     this.playerIdleState.clear();
@@ -6374,13 +6398,34 @@ export class WorldRenderer {
       const atkDx = mon.attackDirX ?? (mon.dir === 'left' ? -1 : mon.dir === 'right' ? 1 : 0);
       const atkDy = mon.attackDirY ?? (mon.dir === 'up' ? -1 : mon.dir === 'down' ? 1 : 0);
 
-      // Horizontal sprite flip so monsters visibly face left/right toward their prey!
-      const faceLeft =
+      // Track true 8-directional monster facing from live velocity or combat aim with angular hysteresis + smooth pivot turns!
+      const monVx = dtSec > 0.001 ? (vp.x - prevX) / dtSec : 0;
+      const monVy = dtSec > 0.001 ? (vp.y - prevY) / dtSec : 0;
+      const combatAimOverride =
         isCharging || isChargeWindup || isMeleeWindup || isAttackAnim
-          ? atkDx < -0.12
-          : mon.dir === 'left';
+          ? { x: atkDx, y: atkDy }
+          : null;
+      const prevMonFacing = this.monsterFacing8.get(mon.id);
+      const monFacing = mon.isTrainingDummy
+        ? { desired: 'S' as Facing8, visual: 'S' as Facing8, lastStepAtMs: now, lastVelX: 0, lastVelY: 0 }
+        : updateEntityFacingTracker(prevMonFacing, monVx, monVy, mon.dir, now, {
+            minMoveSpeed: 0.14,
+            deadbandDeg: 8,
+            smoothPivotMs: 52,
+            overrideVec: combatAimOverride
+          });
+      this.monsterFacing8.set(mon.id, monFacing);
+      const monView5 = facing8ToView5(monFacing.visual);
+      const faceLeft = monView5.flipX;
 
-      // Choose expressive pose sprite (multi-frame gooey crawl & battle stance for slimes, attack/charge/slam for others)
+      // Track actual tiles walked for articulated 4-frame monster stride (ZERO side-to-side waddle!)
+      const prevWalkDist = this.monsterWalkDist.get(mon.id) ?? 0;
+      const nextWalkDist = prevWalkDist + (mon.isTrainingDummy ? 0 : monStepDist);
+      this.monsterWalkDist.set(mon.id, nextWalkDist);
+      const isMonMoving = !mon.isTrainingDummy && smoothSpeed >= 0.18 && !isStunned && !isHitStuttered;
+      const monWalkFrame = (Math.floor(nextWalkDist * 4.4) % 4) as MonsterWalkFrame;
+
+      // Choose expressive pose sprite (5-view directional + articulated walk frames + special combat poses)
       const monSeed = mon.id.charCodeAt(mon.id.length - 1) * 0.73;
       const isSlimeCrawling = mon.sprite === 'slime' && !mon.isTrainingDummy && smoothSpeed >= 0.12 && !isMeleeWindup && !isAttackAnim && !isCharging && !isChargeWindup && !isStunned && !isHitStuttered;
       const slimeCrawlCycleMs = mon.targetPlayerId ? 1050 : 1450;
@@ -6399,8 +6444,8 @@ export class WorldRenderer {
           spriteKey = 'slime_attack';
         } else if (isMeleeWindup || isChargeWindup) {
           spriteKey = 'slime_windup';
-        } else if (isSlimeCrawling) {
-          // 4-frame seamless liquid gooey roll: Rear Swell -> Top Crest -> Leading Nose Spill -> Ground Spread
+        } else if (isSlimeCrawling && monView5.view === 'side') {
+          // 4-frame seamless liquid gooey roll on side profile
           const rollIdx = Math.floor(slimeCrawlPhase * 4) % 4;
           spriteKey =
             rollIdx === 0
@@ -6410,7 +6455,7 @@ export class WorldRenderer {
                 : rollIdx === 2
                   ? 'slime_crawl_2'
                   : 'slime_crawl_3';
-        } else if (mon.combatStance === 'ready' && !isRecovering && !isStunned) {
+        } else if (mon.combatStance === 'ready' && !isRecovering && !isStunned && monView5.view === 'side') {
           spriteKey = 'slime_stance';
         } else {
           spriteKey = 'slime';
@@ -6421,8 +6466,26 @@ export class WorldRenderer {
       ) {
         spriteKey = `${mon.sprite}_attack`;
       }
-      const img = this.atlas.monsters.get(spriteKey) ?? this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
-      const hitFlashImg = this.atlas.monsterHitFlashes.get(spriteKey) ?? this.atlas.monsterHitFlashes.get(mon.sprite);
+      const slimeDirFrame = (Math.floor(slimeCrawlPhase * 4) % 4) as MonsterWalkFrame;
+      const effWalkFrame = mon.sprite === 'slime' ? slimeDirFrame : monWalkFrame;
+      const effMoving = mon.sprite === 'slime' ? isSlimeCrawling : isMonMoving;
+      const img = getDirectionalMonsterSprite(
+        this.atlas.monsters,
+        spriteKey,
+        mon.sprite,
+        monView5.view,
+        effWalkFrame,
+        effMoving
+      );
+      const hitFlashImg = getDirectionalMonsterHitFlash(
+        this.atlas.monsters,
+        this.atlas.monsterHitFlashes,
+        spriteKey,
+        mon.sprite,
+        monView5.view,
+        effWalkFrame,
+        effMoving
+      );
 
       // Compute dynamic animation offset, squash-and-stretch, bottom-pinned rolling shear, shadow scale & tilt
       let offsetX = 0;
@@ -6444,12 +6507,11 @@ export class WorldRenderer {
             const rollWave = Math.sin(tau);
             const crestWave = Math.cos(tau);
             offsetY = 0;
-            // Smooth continuous forward-rolling shear + subtle liquid breathing synced to the 4 tumbling frames
-            skewX = -0.15 - rollWave * 0.11;
-            scaleX = 1.04 - crestWave * 0.065;
-            scaleY = 0.96 + crestWave * 0.065;
+            // Apply lateral rolling shear only on side/diagonal views so North/South jelly moves straight cleanly
+            skewX = monView5.view === 'down' || monView5.view === 'up' ? 0 : -0.12 - rollWave * 0.08;
+            scaleX = 1.04 - crestWave * 0.06;
+            scaleY = 0.96 + crestWave * 0.06;
             shadowScale = 1.04 - crestWave * 0.045;
-            // Occasional glistening translucent wet trail bead left behind as the jelly rolls forward
             if (Math.random() < 0.06) {
               const stepMag = Math.hypot(vp.x - prevX, vp.y - prevY);
               const mvX = stepMag > 0.0005 ? (vp.x - prevX) / stepMag : faceLeft ? -1 : 1;
@@ -6466,47 +6528,38 @@ export class WorldRenderer {
               });
             }
           } else if (mon.combatStance === 'ready') {
-            // Battle Stance: planted wide & squared up, slow deliberate breathing pulse facing the hero!
             const stancePulse = Math.sin(now / 360 + monSeed);
             offsetY = 0;
-            scaleX = 1.05 + stancePulse * 0.045;
-            scaleY = 0.95 - stancePulse * 0.045;
-            skewX = -0.04;
-            shadowScale = 1.08 + stancePulse * 0.035;
+            scaleX = 1.04 + stancePulse * 0.04;
+            scaleY = 0.96 - stancePulse * 0.04;
+            skewX = monView5.view === 'down' || monView5.view === 'up' ? 0 : -0.03;
+            shadowScale = 1.07 + stancePulse * 0.03;
           } else {
-            // Planted, weighty idle jelly breathing (zero hover, zero waddle!)
             const breath = Math.sin(now / 540 + monSeed);
             offsetY = 0;
-            scaleX = 1.02 + breath * 0.045;
-            scaleY = 0.98 - breath * 0.045;
-            shadowScale = 1.02 + breath * 0.035;
+            scaleX = 1.02 + breath * 0.04;
+            scaleY = 0.98 - breath * 0.04;
+            shadowScale = 1.02 + breath * 0.03;
           }
         } else if (isFloatingMonster) {
           // Winged & levitating monsters (Imps, Djinns, Wyrms, Archlich) hover smoothly above their ground shadow
           const hoverWave = Math.sin(now / (smoothSpeed >= 0.4 ? 210 : 340) + monSeed);
           offsetY = -4.5 + hoverWave * 2.5;
           shadowScale = 0.86 - hoverWave * 0.08;
-          tiltRad = smoothSpeed >= 0.4 ? (faceLeft ? -0.05 : 0.05) + hoverWave * 0.03 : hoverWave * 0.02;
-        } else if (smoothSpeed >= 1.35) {
-          // Active aggro grounded stride (feet stay planted on ground with weighty stride lean & step compression!)
-          const stride = Math.sin(now / 120 + monSeed);
+          tiltRad = 0;
+        } else if (isMonMoving) {
+          // Articulated grounded 4-frame monster stride handles footfalls cleanly with ZERO tilt-waddling!
           offsetY = 0;
-          tiltRad = stride * 0.045;
-          scaleX = 1 + Math.abs(stride) * 0.035;
-          scaleY = 1 - Math.abs(stride) * 0.045;
-        } else if (smoothSpeed >= 0.22) {
-          // Relaxed grounded strolling step (no airborne hop!)
-          const stroll = Math.sin(now / 200 + monSeed);
-          offsetY = 0;
-          tiltRad = stroll * 0.028;
-          scaleX = 1 + Math.abs(stroll) * 0.022;
-          scaleY = 1 - Math.abs(stroll) * 0.03;
+          tiltRad = 0;
+          scaleX = 1;
+          scaleY = 1;
         } else {
           // Grounded calm standing breathing anchored flush at the feet!
           const breath = Math.sin(now / 540 + monSeed);
           offsetY = 0;
-          scaleX = 1 + breath * 0.022;
-          scaleY = 1 - breath * 0.022;
+          tiltRad = 0;
+          scaleX = 1 + breath * 0.018;
+          scaleY = 1 - breath * 0.018;
         }
       }
 
@@ -7451,10 +7504,10 @@ export class WorldRenderer {
       let walkFrameIdx = 0;
 
       if (isMoving) {
-        const prevPhase = Math.floor(loco.distAccum * 3.12);
+        const prevPhase = Math.floor(loco.distAccum * 6.24);
         loco.distAccum += frameDist;
-        const nextPhase = Math.floor(loco.distAccum * 3.12);
-        walkFrameIdx = nextPhase % 4;
+        const nextPhase = Math.floor(loco.distAccum * 6.24);
+        walkFrameIdx = nextPhase % PLAYER_WALK_POSES.length;
 
         if (activeMount) {
           if (now - loco.lastTrailAt >= 85) {
@@ -7470,11 +7523,11 @@ export class WorldRenderer {
               durationMs: 380
             });
           }
-          if (nextPhase > prevPhase && isSelf) {
+          if (nextPhase > prevPhase && nextPhase % 2 === 0 && isSelf) {
             loco.stepCount += 1;
             audio.playFootstep(tileUnderfoot, loco.stepCount);
           }
-        } else if (!isWizard && nextPhase > prevPhase && nextPhase % 2 === 0) {
+        } else if (!isWizard && nextPhase > prevPhase && nextPhase % 4 === 0) {
           loco.stepCount += 1;
           // Stamp alternating left/right world-locked boot print or pressed grass mark directly onto the terrain!
           const moveAng = frameDist > 0.0005 ? Math.atan2(frameDy, frameDx) : p.dir === 'left' ? Math.PI : 0;
@@ -7864,7 +7917,7 @@ export class WorldRenderer {
       const isDrawingBagTool =
         isToolSwingSkill && typeof p.skillToolDrawUntil === 'number' && serverNow < p.skillToolDrawUntil;
 
-      const walkPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
+      const walkPoses = PLAYER_WALK_POSES;
       let pose: CharacterPose = 'idle';
       if (activeMount) {
         pose = 'idle';
@@ -7915,9 +7968,9 @@ export class WorldRenderer {
       } else if (activeNonFishSkill === 'mining') {
         pose = isAttackAnim ? 'skill_mine_strike' : 'skill_mine_raise';
       } else if (activeNonFishSkill === 'cooking' && cookSpec) {
-        pose = isChefWalking ? walkPoses[chefWalkFrameIdx % walkPoses.length] : cookSpec.pose;
+        pose = isChefWalking ? walkPoses[(chefWalkFrameIdx * 2) % walkPoses.length] : cookSpec.pose;
       } else if (activeNonFishSkill === 'smithing' && smithSpec) {
-        pose = isSmithWalking ? walkPoses[smithWalkFrameIdx % walkPoses.length] : smithSpec.pose;
+        pose = isSmithWalking ? walkPoses[(smithWalkFrameIdx * 2) % walkPoses.length] : smithSpec.pose;
       } else if (activeNonFishSkill === 'smithing') {
         pose = Math.floor(now / 320) % 2 === 0 ? 'skill_smith_raise' : 'skill_smith_strike';
       } else if (activeNonFishSkill === 'herblore') {
@@ -7946,20 +7999,35 @@ export class WorldRenderer {
         pose = walkPoses[walkFrameIdx % walkPoses.length];
       }
 
+      // Hysteresis-stabilized 8-direction movement & idle facing for hero, follower pet, and mount!
+      const playerVx = dtSec > 0.001 ? frameDx / dtSec : 0;
+      const playerVy = dtSec > 0.001 ? frameDy / dtSec : 0;
+      const prevPlayerFacing = this.playerFacing8.get(p.id);
+      const playerFacing = updateEntityFacingTracker(prevPlayerFacing, playerVx, playerVy, p.dir, now, {
+        minMoveSpeed: 0.14,
+        deadbandDeg: 8,
+        smoothPivotMs: 0,
+        overrideVec: Math.hypot(normActDirX, normActDirY) >= 0.05 ? { x: normActDirX, y: normActDirY } : null
+      });
+      this.playerFacing8.set(p.id, playerFacing);
+      const playerView5 = facing8ToView5(playerFacing.visual);
+
       const isAimingWeapon =
         !activeMount &&
         !activeFishingVis &&
         !isRemoteFishing &&
         !activeNonFishSkill &&
         (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
-      let actionAimDeg: number | null =
-        !activeMount && !activeFishingVis && !isRemoteFishing && !activeNonFishSkill
-          ? quantizeAimDeg(normActDirX, normActDirY)
-          : null;
-      if (!isAimingWeapon && actionAimDeg !== null) {
-        // Snap relaxed North/South strolling cleanly to symmetrical -90/+90 so weapon & shield never swap hands
-        if (actionAimDeg <= -60) actionAimDeg = -90;
-        else if (actionAimDeg >= 60) actionAimDeg = 90;
+      let actionAimDeg: number | null = null;
+      if (!activeFishingVis && !isRemoteFishing && !activeNonFishSkill) {
+        if (isAimingWeapon) {
+          // Full 16-direction combat aim precision when swinging, firing bow, or casting spells!
+          actionAimDeg = quantizeAimDeg(normActDirX, normActDirY);
+        } else {
+          // Rock-solid 8-direction 5-view walking, strolling, and mounted riding with angular hysteresis!
+          actionAimDeg = playerView5.aimDeg;
+          facingLeft = playerView5.flipX;
+        }
       }
 
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
@@ -8089,11 +8157,27 @@ export class WorldRenderer {
       }
       const isPlayerIdleLong = now - idleTrack.since > 6000;
 
-      // Render active Follower Pet with species-accurate articulated locomotion (4-leg trot, frog hop, wing flap, hover, curled nap & tap-to-pet hearts!)
+      // Render active Follower Pet with species-accurate 8-directional articulated locomotion!
       const activePetId = isSelf ? (this.self.activePetId ?? p.activePetId) : p.activePetId;
       if (activePetId) {
+        const ownerPetDir: PetFacingDir =
+          playerFacing.visual === 'N'
+            ? 'up'
+            : playerFacing.visual === 'NE'
+              ? 'up_right'
+              : playerFacing.visual === 'E'
+                ? 'right'
+                : playerFacing.visual === 'SE'
+                  ? 'down_right'
+                  : playerFacing.visual === 'S'
+                    ? 'down'
+                    : playerFacing.visual === 'SW'
+                      ? 'down_left'
+                      : playerFacing.visual === 'W'
+                        ? 'left'
+                        : 'up_left';
         const prevTrail = this.petTrailPos.get(p.id);
-        const petTrail = stepPetTrailState(prevTrail, vp.x, vp.y, p.dir, dtSec);
+        const petTrail = stepPetTrailState(prevTrail, vp.x, vp.y, ownerPetDir, dtSec);
         this.petTrailPos.set(p.id, petTrail);
 
         let reaction = this.petReactions.get(p.id) ?? null;
@@ -8108,16 +8192,11 @@ export class WorldRenderer {
           excitedElapsedMs: reaction ? now - reaction.createdAt : 0
         });
         const isNapping = poseRes.pose === 'sleep';
-        const petView: PetSpriteView =
-          isNapping
-            ? 'side'
-            : petTrail.dir === 'up'
-              ? 'up'
-              : petTrail.dir === 'down'
-                ? 'down'
-                : 'side';
-        const flipHorizontal =
-          petView === 'side' && (isNapping ? petTrail.faceLeft : petTrail.dir === 'left');
+        const { view: petView, flipX: flipHorizontal } = resolvePetSpriteView(
+          petTrail.dir,
+          isNapping,
+          petTrail.faceLeft
+        );
         const petCanvas = getPetSpriteCanvas(activePetId, poseRes.pose, petView);
         const petW = Math.round(ts * 0.8);
         const petH = Math.round(petW * (20 / 24));
@@ -8125,7 +8204,8 @@ export class WorldRenderer {
         const petDrawX = Math.round(petCenterX - petW / 2);
         const petGroundY = (petTrail.y + 0.94) * ts;
         const drawTop = Math.round(petGroundY - petH * 0.94 - poseRes.liftPx);
-        const shadowBase = petView === 'side' ? 0.23 : 0.19;
+        const shadowBase =
+          petView === 'side' ? 0.23 : petView === 'down_diag' || petView === 'up_diag' ? 0.21 : 0.19;
         const capturedReaction = reaction;
         yItems.push({
           sortY: petGroundY,
@@ -8980,19 +9060,25 @@ export class WorldRenderer {
             ctx.globalAlpha = 0.62 + 0.2 * Math.sin(now / 35);
           }
           if (activeMount) {
+            const mountView = playerView5.view;
+            const mountFlipX = playerView5.flipX;
+            const isFlyingMount = activeMount.id === 'rift_drake' || activeMount.id === 'magma_drake';
             const gallopBob = isMoving
-              ? Math.abs(Math.sin(now / 88 + vp.x * 2.4)) * 3.6
-              : Math.sin(now / 380 + vp.x) * 1.1;
-            const mountFrame: 0 | 1 =
-              activeMount.id === 'rift_drake'
-                ? Math.floor(now / (isMoving ? 150 : 280)) % 2 === 1
-                  ? 1
+              ? isFlyingMount
+                ? Math.sin(now / 150 + vp.x) * 3.0
+                : Math.abs(Math.sin(loco.distAccum * Math.PI * 2.6)) * 1.6
+              : isFlyingMount
+                ? Math.sin(now / 320 + vp.x) * 2.2
+                : Math.sin(now / 420 + vp.x) * 0.6;
+            const mountFrame = (
+              isFlyingMount
+                ? Math.floor(now / (isMoving ? 115 : 210)) % 4
+                : isMoving
+                  ? Math.floor(loco.distAccum * 5.2) % 4
                   : 0
-                : isMoving && Math.floor(now / 150) % 2 === 1
-                  ? 1
-                  : 0;
-            const mountCanvas = getMountSpriteCanvas(activeMount.id, mountFrame);
-            const seat = getMountSeatLayout(activeMount.id);
+            ) as MountStrideFrame;
+            const mountCanvas = getMountSpriteCanvas(activeMount.id, mountFrame, mountView);
+            const seat = getMountSeatLayout(activeMount.id, mountView);
             const mountW = Math.round(ts * seat.scale);
             const mountH = Math.round(mountW * (mountCanvas.height / Math.max(1, mountCanvas.width)));
             const mountX = Math.round(px + (ts - mountW) / 2);
@@ -9002,40 +9088,65 @@ export class WorldRenderer {
             const riderCropFrac = 0.84;
             const riderDrawH = Math.round(riderSize * riderCropFrac);
             const seatBackOffset = Math.round(mountW * seat.seatBackFrac);
-            const riderX = Math.round(px + (ts - riderSize) / 2 + (facingLeft ? seatBackOffset : -seatBackOffset));
+            const riderX = Math.round(
+              px + (ts - riderSize) / 2 + (mountFlipX ? seatBackOffset : -seatBackOffset)
+            );
             const saddleY = mountY + mountH * seat.seatRowFrac;
             const riderY = Math.round(saddleY - riderSize * 0.68);
 
-            // 1. Ground shadow sized to the mount
-            this.drawShadow(ctx, px + ts / 2, py + ts * 0.96, ts * 0.46);
+            // 1. Ground shadow sized cleanly to mount perspective
+            const shadowRad = mountView === 'down' || mountView === 'up' ? ts * 0.36 : ts * 0.46;
+            this.drawShadow(ctx, px + ts / 2, py + ts * 0.96, shadowRad);
 
-            // 2. Draw seated hero behind the mount so hips & boots tuck naturally into the saddle (with full unclipped weapon headroom!)
-            const riderPadPx = Math.round(riderSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
-            const riderFullW = riderSize + riderPadPx * 2;
-            const riderSrcH = Math.round(CHARACTER_SPRITE_PAD + CHARACTER_SPRITE_BODY_SIZE * riderCropFrac);
-            const riderFullH = riderPadPx + riderDrawH;
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            if (facingLeft) {
-              ctx.translate(riderX + riderSize + riderPadPx, riderY - riderPadPx);
-              ctx.scale(-1, 1);
-              ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, 0, 0, riderFullW, riderFullH);
-            } else {
-              ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, riderX - riderPadPx, riderY - riderPadPx, riderFullW, riderFullH);
-            }
-            ctx.restore();
+            const drawMountSprite = () => {
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              if (mountFlipX) {
+                ctx.translate(mountX + mountW, mountY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(mountCanvas, 0, 0, mountW, mountH);
+              } else {
+                ctx.drawImage(mountCanvas, mountX, mountY, mountW, mountH);
+              }
+              ctx.restore();
+            };
 
-            // 3. Draw pixel-art mount in the foreground so head, mane, saddle & body frame the rider
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            if (facingLeft) {
-              ctx.translate(mountX + mountW, mountY);
-              ctx.scale(-1, 1);
-              ctx.drawImage(mountCanvas, 0, 0, mountW, mountH);
+            const drawSeatedRider = () => {
+              const riderPadPx = Math.round(riderSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+              const riderFullW = riderSize + riderPadPx * 2;
+              const riderSrcH = Math.round(CHARACTER_SPRITE_PAD + CHARACTER_SPRITE_BODY_SIZE * riderCropFrac);
+              const riderFullH = riderPadPx + riderDrawH;
+              const riderFlipX = actionAimDeg === -90 || actionAimDeg === 90 ? false : mountFlipX;
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              if (riderFlipX) {
+                ctx.translate(riderX + riderSize + riderPadPx, riderY - riderPadPx);
+                ctx.scale(-1, 1);
+                ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, 0, 0, riderFullW, riderFullH);
+              } else {
+                ctx.drawImage(
+                  sprite,
+                  0,
+                  0,
+                  sprite.width,
+                  riderSrcH,
+                  riderX - riderPadPx,
+                  riderY - riderPadPx,
+                  riderFullW,
+                  riderFullH
+                );
+              }
+              ctx.restore();
+            };
+
+            // Layer mount & seated rider according to viewing direction (on North/NE/NW the hero sits in front of the mount!)
+            if (seat.riderInFront) {
+              drawMountSprite();
+              drawSeatedRider();
             } else {
-              ctx.drawImage(mountCanvas, mountX, mountY, mountW, mountH);
+              drawSeatedRider();
+              drawMountSprite();
             }
-            ctx.restore();
           } else {
             const drawFacingLeft =
               actionAimDeg === -90 || actionAimDeg === 90

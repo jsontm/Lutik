@@ -258,4 +258,57 @@ describe('Articulated Companion Pet Sprites & 4-Directional Locomotion', () => {
       expect(hover.liftPx).toBeGreaterThan(1);
     }
   });
+
+  it('steers follower pets in all 4 diagonal headings (NE, SE, SW, NW) with distinct 3/4 diagonal sprites', () => {
+    // Every pet has distinct 3/4 front (down_diag) vs 3/4 back (up_diag) views
+    for (const def of PET_LIST) {
+      expect(
+        getPetFrameRows(def.id, 'idle0', 'down_diag').join('\n'),
+        `${def.id} down_diag and up_diag idle0 must differ`
+      ).not.toBe(getPetFrameRows(def.id, 'idle0', 'up_diag').join('\n'));
+      expect(
+        getPetFrameRows(def.id, 'walk0', 'down_diag').join('\n'),
+        `${def.id} down_diag and side walk0 must differ`
+      ).not.toBe(getPetFrameRows(def.id, 'walk0', 'side').join('\n'));
+    }
+
+    let trail = stepPetTrailState(undefined, 10, 10, 'right', 0.016);
+
+    // 1. Diagonal NE (+3, -3) -> faces 'up_right'
+    let sawNE = false;
+    for (let i = 0; i < 60; i++) {
+      trail = stepPetTrailState(trail, 13, 7, 'up_right', 0.05);
+      if (trail.moving && trail.dir === 'up_right') sawNE = true;
+    }
+    expect(sawNE).toBe(true);
+    expect(trail.dir).toBe('up_right');
+
+    // 2. Diagonal SE (+3, +3) -> faces 'down_right'
+    let sawSE = false;
+    for (let i = 0; i < 60; i++) {
+      trail = stepPetTrailState(trail, 16, 10, 'down_right', 0.05);
+      if (trail.moving && trail.dir === 'down_right') sawSE = true;
+    }
+    expect(sawSE).toBe(true);
+    expect(trail.dir).toBe('down_right');
+
+    // 3. Diagonal SW (-3, +3) -> faces 'down_left'
+    let sawSW = false;
+    for (let i = 0; i < 60; i++) {
+      trail = stepPetTrailState(trail, 13, 13, 'down_left', 0.05);
+      if (trail.moving && trail.dir === 'down_left') sawSW = true;
+    }
+    expect(sawSW).toBe(true);
+    expect(trail.dir).toBe('down_left');
+
+    // 4. Diagonal NW (-3, -3) -> faces 'up_left'
+    let sawNW = false;
+    for (let i = 0; i < 60; i++) {
+      trail = stepPetTrailState(trail, 10, 10, 'up_left', 0.05);
+      if (trail.moving && trail.dir === 'up_left') sawNW = true;
+    }
+    expect(sawNW).toBe(true);
+    expect(trail.dir).toBe('up_left');
+  });
 });
+
