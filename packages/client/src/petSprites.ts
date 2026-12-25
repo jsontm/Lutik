@@ -1,10 +1,14 @@
 import type { PetId } from '@lutik/shared';
 import { applyPixelOutline, bakeSprite, type Palette } from './pixelArt';
+import { buildAllPetDirectionalFrames, type DirectionalPetFrames } from './petDirectionalSprites';
 
 export type PetPose = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'walk2' | 'walk3' | 'sleep';
+export type PetFacingDir = 'down' | 'up' | 'left' | 'right';
+export type PetSpriteView = 'side' | 'down' | 'up';
 export type PetLocomotionKind = 'quadruped' | 'biped' | 'hop' | 'bird_wade' | 'bird_fly' | 'float';
 
 export const PET_POSES: readonly PetPose[] = ['idle0', 'idle1', 'walk0', 'walk1', 'walk2', 'walk3', 'sleep'];
+export const PET_SPRITE_VIEWS: readonly PetSpriteView[] = ['side', 'down', 'up'];
 
 export interface PetAnimatedSpriteSpec {
   locomotion: PetLocomotionKind;
@@ -1834,19 +1838,41 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
   }
 };
 
+export const PET_DIRECTIONAL_FRAMES: Record<PetId, DirectionalPetFrames> =
+  buildAllPetDirectionalFrames(PET_SPRITE_SPECS);
+
 export function getPetLocomotionKind(petId: PetId): PetLocomotionKind {
   return (PET_SPRITE_SPECS[petId] ?? PET_SPRITE_SPECS.valen_pup).locomotion;
+}
+
+export function getPetFrameRows(
+  petId: PetId,
+  pose: PetPose = 'idle0',
+  view: PetSpriteView = 'side'
+): string[] {
+  const spec = PET_SPRITE_SPECS[petId] ?? PET_SPRITE_SPECS.valen_pup;
+  if (pose === 'sleep' || view === 'side') {
+    return spec.frames[pose] ?? spec.frames.idle0;
+  }
+  const dirSet = PET_DIRECTIONAL_FRAMES[petId] ?? PET_DIRECTIONAL_FRAMES.valen_pup;
+  const viewFrames = view === 'up' ? dirSet.up : dirSet.down;
+  return viewFrames[pose] ?? viewFrames.idle0;
 }
 
 const petCanvasCache = new Map<string, HTMLCanvasElement>();
 const petUrlCache = new Map<PetId, string>();
 
-export function getPetSpriteCanvas(petId: PetId, pose: PetPose = 'idle0'): HTMLCanvasElement {
-  const key = `${petId}:${pose}`;
+export function getPetSpriteCanvas(
+  petId: PetId,
+  pose: PetPose = 'idle0',
+  view: PetSpriteView = 'side'
+): HTMLCanvasElement {
+  const effectiveView: PetSpriteView = pose === 'sleep' ? 'side' : view;
+  const key = `${petId}:${effectiveView}:${pose}`;
   let cached = petCanvasCache.get(key);
   if (!cached) {
     const spec = PET_SPRITE_SPECS[petId] ?? PET_SPRITE_SPECS.valen_pup;
-    const rawRows = spec.frames[pose] ?? spec.frames.idle0;
+    const rawRows = getPetFrameRows(petId, pose, effectiveView);
     // Guarantee exact 24-char row cleanliness
     const cleanRows = rawRows.map((r) => (r.length === 24 ? r : r.padEnd(24, '.').slice(0, 24)));
     cached = bakeSprite(cleanRows, spec.palette);
@@ -1859,7 +1885,7 @@ export function getPetSpriteCanvas(petId: PetId, pose: PetPose = 'idle0'): HTMLC
 export function getPetSpriteDataUrl(petId: PetId): string {
   let cached = petUrlCache.get(petId);
   if (!cached) {
-    cached = getPetSpriteCanvas(petId, 'idle0').toDataURL('image/png');
+    cached = getPetSpriteCanvas(petId, 'idle0', 'side').toDataURL('image/png');
     petUrlCache.set(petId, cached);
   }
   return cached;
@@ -1868,10 +1894,12 @@ export function getPetSpriteDataUrl(petId: PetId): string {
 export interface PetTrailState {
   x: number;
   y: number;
+  dir: PetFacingDir;
   faceLeft: boolean;
   walkDist: number;
   moving: boolean;
   heelSide: -1 | 1;
+  followDir?: PetFacingDir;
 }
 
 export interface PetRenderPoseResult {
@@ -1882,31 +1910,76 @@ export interface PetRenderPoseResult {
   shadowScale: number;
 }
 
+function getHeelOffset(dir: PetFacingDir, heelSide: -1 | 1): { ox: number; oy: number } {
+  switch (dir) {
+    case 'up':
+      return { ox: heelSide * 0.44, oy: 0.78 };
+    case 'down':
+      return { ox: heelSide * 0.58, oy: -0.58 };
+    case 'left':
+      return { ox: 0.86, oy: 0.14 };
+    case 'right':
+      return { ox: -0.86, oy: 0.14 };
+  }
+}
+
+function resolveFacingFromVector(
+  dx: number,
+  dy: number,
+  prevDir: PetFacingDir,
+  ownerDir: PetFacingDir
+): PetFacingDir {
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+  if (absDx < 0.025 && absDy < 0.025) return prevDir;
+
+  // Clear dominant axis -> snap cleanly to that cardinal direction
+  if (absDy > absDx * 1.18) {
+    return dy < 0 ? 'up' : 'down';
+  }
+  if (absDx > absDy * 1.18) {
+    return dx < 0 ? 'left' : 'right';
+  }
+
+  // Near-45° diagonal motion: honor ownerDir when consistent with travel half-plane, else keep prevDir
+  if (ownerDir === 'up' && dy < -0.02) return 'up';
+  if (ownerDir === 'down' && dy > 0.02) return 'down';
+  if (ownerDir === 'left' && dx < -0.02) return 'left';
+  if (ownerDir === 'right' && dx > 0.02) return 'right';
+
+  if (prevDir === 'up' || prevDir === 'down') {
+    return dy < 0 ? 'up' : 'down';
+  }
+  return dx < 0 ? 'left' : 'right';
+}
+
 /**
- * Advances a follower pet with natural heel-follow steering:
+ * Advances a follower pet with natural 4-directional heel-follow steering:
  * - Never whips across the hero when the hero merely pivots in place
- * - Trots smoothly with distance-driven gait when the hero walks away
+ * - Trails naturally behind the hero in all 4 directions (North, South, East, West)
+ * - Faces its true 4-way movement direction (up/down/left/right) with smooth diagonal hysteresis
  * - Plants paws firmly on the ground when stopped
  */
 export function stepPetTrailState(
   prev: PetTrailState | undefined,
   ownerX: number,
   ownerY: number,
-  ownerDir: 'up' | 'down' | 'left' | 'right',
+  ownerDir: PetFacingDir,
   dtSec: number
 ): PetTrailState {
   const defaultSide: -1 | 1 = ownerDir === 'left' ? 1 : -1;
-  const initX = ownerX + defaultSide * 0.86;
-  const initY = ownerY + 0.14;
 
   if (!prev || Math.hypot(ownerX - prev.x, ownerY - prev.y) > 6.0) {
+    const off = getHeelOffset(ownerDir, defaultSide);
     return {
-      x: initX,
-      y: initY,
+      x: ownerX + off.ox,
+      y: ownerY + off.oy,
+      dir: ownerDir,
       faceLeft: ownerDir === 'left',
       walkDist: 0,
       moving: false,
-      heelSide: defaultSide
+      heelSide: defaultSide,
+      followDir: ownerDir
     };
   }
 
@@ -1916,16 +1989,31 @@ export function stepPetTrailState(
 
   // Hysteresis so pets stay calmly planted while the player turns or gathers nearby,
   // then smoothly trot to catch up once the player walks away.
-  const startFollowDist = 1.18;
+  const startFollowDist = 1.1;
   const stopHeelDist = 0.12;
 
   let heelSide: -1 | 1 = prev.heelSide;
-  if (distOwner > 1.35 && Math.abs(dxOwner) > 0.35) {
-    heelSide = dxOwner > 0 ? -1 : 1;
+  let followDir: PetFacingDir = prev.followDir ?? prev.dir;
+
+  if (distOwner > startFollowDist) {
+    const absDx = Math.abs(dxOwner);
+    const absDy = Math.abs(dyOwner);
+    if (absDx > 0.35 && absDx >= absDy * 0.85) {
+      heelSide = dxOwner > 0 ? -1 : 1;
+    }
+    const wasVert = followDir === 'up' || followDir === 'down';
+    if (absDy > absDx * (wasVert ? 0.88 : 1.15)) {
+      followDir = dyOwner < 0 ? 'up' : 'down';
+    } else if (absDx > absDy * (wasVert ? 1.15 : 0.88)) {
+      followDir = dxOwner < 0 ? 'left' : 'right';
+    } else {
+      followDir = ownerDir;
+    }
   }
 
-  const targetX = ownerX + heelSide * 0.86;
-  const targetY = ownerY + 0.14;
+  const off = getHeelOffset(followDir, heelSide);
+  const targetX = ownerX + off.ox;
+  const targetY = ownerY + off.oy;
   const dxTarget = targetX - prev.x;
   const dyTarget = targetY - prev.y;
   const distTarget = Math.hypot(dxTarget, dyTarget);
@@ -1938,7 +2026,8 @@ export function stepPetTrailState(
     return {
       ...prev,
       moving: false,
-      heelSide
+      heelSide,
+      followDir
     };
   }
 
@@ -1946,15 +2035,25 @@ export function stepPetTrailState(
   const step = Math.min(distTarget, speed * dtSec);
   const nx = prev.x + (dxTarget / Math.max(0.0001, distTarget)) * step;
   const ny = prev.y + (dyTarget / Math.max(0.0001, distTarget)) * step;
-  const nextFaceLeft = Math.abs(dxTarget) > 0.04 ? dxTarget < 0 : prev.faceLeft;
+  const nextDir = resolveFacingFromVector(dxTarget, dyTarget, prev.dir, ownerDir);
+  const nextFaceLeft =
+    nextDir === 'left'
+      ? true
+      : nextDir === 'right'
+        ? false
+        : Math.abs(dxTarget) > 0.06
+          ? dxTarget < 0
+          : prev.faceLeft;
 
   return {
     x: nx,
     y: ny,
+    dir: nextDir,
     faceLeft: nextFaceLeft,
     walkDist: prev.walkDist + step,
     moving: step > 0.002 && distTarget - step > stopHeelDist * 0.5,
-    heelSide
+    heelSide,
+    followDir
   };
 }
 

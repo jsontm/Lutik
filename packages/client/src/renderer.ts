@@ -115,6 +115,7 @@ import {
   getPetSpriteCanvas,
   resolvePetRenderState,
   stepPetTrailState,
+  type PetSpriteView,
   type PetTrailState
 } from './petSprites';
 import { hash2d } from './pixelArt';
@@ -8107,21 +8108,32 @@ export class WorldRenderer {
           excitedElapsedMs: reaction ? now - reaction.createdAt : 0
         });
         const isNapping = poseRes.pose === 'sleep';
-        const petCanvas = getPetSpriteCanvas(activePetId, poseRes.pose);
+        const petView: PetSpriteView =
+          isNapping
+            ? 'side'
+            : petTrail.dir === 'up'
+              ? 'up'
+              : petTrail.dir === 'down'
+                ? 'down'
+                : 'side';
+        const flipHorizontal =
+          petView === 'side' && (isNapping ? petTrail.faceLeft : petTrail.dir === 'left');
+        const petCanvas = getPetSpriteCanvas(activePetId, poseRes.pose, petView);
         const petW = Math.round(ts * 0.8);
         const petH = Math.round(petW * (20 / 24));
         const petCenterX = Math.round((petTrail.x + 0.5) * ts);
         const petDrawX = Math.round(petCenterX - petW / 2);
         const petGroundY = (petTrail.y + 0.94) * ts;
         const drawTop = Math.round(petGroundY - petH * 0.94 - poseRes.liftPx);
+        const shadowBase = petView === 'side' ? 0.23 : 0.19;
         const capturedReaction = reaction;
         yItems.push({
           sortY: petGroundY,
           draw: () => {
-            this.drawShadow(ctx, petCenterX, petGroundY, ts * 0.23 * poseRes.shadowScale);
+            this.drawShadow(ctx, petCenterX, petGroundY, ts * shadowBase * poseRes.shadowScale);
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            if (petTrail.faceLeft) {
+            if (flipHorizontal) {
               ctx.translate(petDrawX + petW, drawTop);
               ctx.scale(-1, 1);
               ctx.drawImage(petCanvas, 0, 0, petW, petH);

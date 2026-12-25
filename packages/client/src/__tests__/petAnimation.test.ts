@@ -1,46 +1,66 @@
 import { PET_LIST, type PetId } from '@lutik/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  getPetFrameRows,
   getPetLocomotionKind,
+  PET_DIRECTIONAL_FRAMES,
   PET_POSES,
   PET_SPRITE_SPECS,
+  PET_SPRITE_VIEWS,
   resolvePetRenderState,
   stepPetTrailState,
   type PetTrailState
 } from '../petSprites';
 
-describe('Articulated Companion Pet Sprites & Species-Accurate Locomotion', () => {
-  it('defines all 14 companion pets with valid 24x20 articulated frames and complete palettes across all 7 poses', () => {
+describe('Articulated Companion Pet Sprites & 4-Directional Locomotion', () => {
+  it('defines all 14 companion pets with valid 24x20 articulated frames and complete palettes across all 3 views (side, down, up) and 7 poses', () => {
     expect(PET_LIST.length).toBe(14);
     for (const def of PET_LIST) {
       const spec = PET_SPRITE_SPECS[def.id];
       expect(spec, `Missing PET_SPRITE_SPECS for ${def.id}`).toBeDefined();
+      expect(PET_DIRECTIONAL_FRAMES[def.id], `Missing directional frames for ${def.id}`).toBeDefined();
 
-      for (const pose of PET_POSES) {
-        const rows = spec.frames[pose];
-        expect(rows, `Missing pose ${pose} for ${def.id}`).toBeDefined();
-        expect(rows.length, `${def.id}:${pose} must have 20 rows`).toBe(20);
-        for (let r = 0; r < rows.length; r++) {
-          expect(rows[r].length, `${def.id}:${pose} row ${r} must be 24 chars`).toBe(24);
-          for (let c = 0; c < rows[r].length; c++) {
-            const ch = rows[r][c];
-            if (ch !== '.') {
-              expect(
-                spec.palette[ch],
-                `${def.id}:${pose} (${c},${r}) uses unknown palette char '${ch}'`
-              ).toBeDefined();
+      for (const view of PET_SPRITE_VIEWS) {
+        for (const pose of PET_POSES) {
+          const rows = getPetFrameRows(def.id, pose, view);
+          expect(rows, `Missing ${def.id}:${view}:${pose}`).toBeDefined();
+          expect(rows.length, `${def.id}:${view}:${pose} must have 20 rows`).toBe(20);
+          for (let r = 0; r < rows.length; r++) {
+            expect(rows[r].length, `${def.id}:${view}:${pose} row ${r} must be 24 chars`).toBe(24);
+            for (let c = 0; c < rows[r].length; c++) {
+              const ch = rows[r][c];
+              if (ch !== '.') {
+                expect(
+                  spec.palette[ch],
+                  `${def.id}:${view}:${pose} (${c},${r}) uses unknown palette char '${ch}'`
+                ).toBeDefined();
+              }
             }
           }
         }
+
+        // Every view must articulate between idle frames and walk frames
+        expect(getPetFrameRows(def.id, 'idle0', view).join('\n')).not.toBe(
+          getPetFrameRows(def.id, 'idle1', view).join('\n')
+        );
+        expect(getPetFrameRows(def.id, 'walk0', view).join('\n')).not.toBe(
+          getPetFrameRows(def.id, 'walk1', view).join('\n')
+        );
       }
 
-      // Every pet must have distinct idle/walk silhouettes so movement visibly articulates
-      expect(spec.frames.idle0.join('\n')).not.toBe(spec.frames.idle1.join('\n'));
-      expect(spec.frames.walk0.join('\n')).not.toBe(spec.frames.walk1.join('\n'));
+      // Every pet must have visually distinct Front (down) vs Back (up) sprites so walking North vs South reads clearly!
+      expect(
+        getPetFrameRows(def.id, 'idle0', 'down').join('\n'),
+        `${def.id} down and up views must differ`
+      ).not.toBe(getPetFrameRows(def.id, 'idle0', 'up').join('\n'));
+      expect(
+        getPetFrameRows(def.id, 'walk0', 'down').join('\n'),
+        `${def.id} down and up walk0 must differ`
+      ).not.toBe(getPetFrameRows(def.id, 'walk0', 'up').join('\n'));
     }
   });
 
-  it('keeps Valen Pup and all grounded quadrupeds firmly planted on row 18 with zero sine-wave bounce', () => {
+  it('keeps Valen Pup and all grounded quadrupeds firmly planted on row 18 across side, down, and up views with zero sine-wave bounce', () => {
     const quadrupeds: PetId[] = [
       'valen_pup',
       'wheaten_terrier',
@@ -53,11 +73,21 @@ describe('Articulated Companion Pet Sprites & Species-Accurate Locomotion', () =
 
     for (const petId of quadrupeds) {
       expect(getPetLocomotionKind(petId)).toBe('quadruped');
-      const spec = PET_SPRITE_SPECS[petId];
-      // Grounded paws sit on row 18 (row 19 reserved for bottom 1px outline)
-      expect(spec.frames.idle0[18].replace(/\./g, '').length).toBeGreaterThan(0);
-      expect(spec.frames.walk0[18].replace(/\./g, '').length).toBeGreaterThan(0);
-      expect(spec.frames.walk2[18].replace(/\./g, '').length).toBeGreaterThan(0);
+
+      // Grounded paws sit on row 18 across ALL 3 views (side, down, up)
+      for (const view of PET_SPRITE_VIEWS) {
+        expect(getPetFrameRows(petId, 'idle0', view)[18].replace(/\./g, '').length).toBeGreaterThan(0);
+        expect(getPetFrameRows(petId, 'walk0', view)[18].replace(/\./g, '').length).toBeGreaterThan(0);
+        expect(getPetFrameRows(petId, 'walk2', view)[18].replace(/\./g, '').length).toBeGreaterThan(0);
+      }
+
+      // Grounded quadrupeds also have distinct side vs front vs back silhouettes
+      expect(getPetFrameRows(petId, 'idle0', 'side').join('\n')).not.toBe(
+        getPetFrameRows(petId, 'idle0', 'down').join('\n')
+      );
+      expect(getPetFrameRows(petId, 'idle0', 'side').join('\n')).not.toBe(
+        getPetFrameRows(petId, 'idle0', 'up').join('\n')
+      );
 
       // Walking cycles through articulated walk0..walk3 with ZERO artificial vertical lift!
       const walkingPoses = new Set<string>();
@@ -65,6 +95,7 @@ describe('Articulated Companion Pet Sprites & Species-Accurate Locomotion', () =
         const trail: PetTrailState = {
           x: 10 + d,
           y: 10,
+          dir: 'right',
           faceLeft: false,
           walkDist: d,
           moving: true,
@@ -87,6 +118,7 @@ describe('Articulated Companion Pet Sprites & Species-Accurate Locomotion', () =
       const idleTrail: PetTrailState = {
         x: 10,
         y: 10,
+        dir: 'down',
         faceLeft: false,
         walkDist: 3.2,
         moving: false,
@@ -105,21 +137,22 @@ describe('Articulated Companion Pet Sprites & Species-Accurate Locomotion', () =
     }
   });
 
-  it('steers follower pets naturally at heel without whipping across the hero during in-place turns', () => {
+  it('steers follower pets smoothly in all 4 directions (North, South, East, West) without whipping during in-place turns', () => {
     let trail = stepPetTrailState(undefined, 15, 20, 'right', 0.016);
     expect(trail.moving).toBe(false);
     expect(trail.x).toBeLessThan(15);
+    expect(trail.dir).toBe('right');
 
-    // Turning left/right in place (e.g. while harvesting or idling) keeps Valen Pup calmly planted!
+    // Turning in place keeps Valen Pup calmly planted!
     const afterPivotL = stepPetTrailState(trail, 15, 20, 'left', 0.05);
     expect(afterPivotL.moving).toBe(false);
     expect(afterPivotL.x).toBe(trail.x);
 
-    const afterPivotR = stepPetTrailState(afterPivotL, 15, 20, 'right', 0.05);
-    expect(afterPivotR.moving).toBe(false);
-    expect(afterPivotR.x).toBe(trail.x);
+    const afterPivotUp = stepPetTrailState(afterPivotL, 15, 20, 'up', 0.05);
+    expect(afterPivotUp.moving).toBe(false);
+    expect(afterPivotUp.x).toBe(trail.x);
 
-    // Walking 3 tiles east causes Valen Pup to trot smoothly to heel and then plant paws once caught up
+    // 1. Walking East -> faces 'right' and settles to west heel
     let movedAny = false;
     for (let i = 0; i < 60; i++) {
       trail = stepPetTrailState(trail, 18, 20, 'right', 0.05);
@@ -128,13 +161,61 @@ describe('Articulated Companion Pet Sprites & Species-Accurate Locomotion', () =
     expect(movedAny).toBe(true);
     expect(trail.walkDist).toBeGreaterThan(2.0);
     expect(trail.moving).toBe(false);
+    expect(trail.dir).toBe('right');
     expect(trail.faceLeft).toBe(false);
     expect(Math.hypot(trail.x - (18 - 0.86), trail.y - 20.14)).toBeLessThan(0.2);
+
+    // 2. Walking North -> faces 'up' and trails behind the hero's heels (south of hero)
+    let sawUpWhileMoving = false;
+    for (let i = 0; i < 60; i++) {
+      trail = stepPetTrailState(trail, 18, 16, 'up', 0.05);
+      if (trail.moving && trail.dir === 'up') sawUpWhileMoving = true;
+    }
+    expect(sawUpWhileMoving).toBe(true);
+    expect(trail.dir).toBe('up');
+    expect(trail.y).toBeGreaterThan(16.4);
+
+    // 3. Walking South -> faces 'down' toward camera and trails behind (north of hero)
+    let sawDownWhileMoving = false;
+    for (let i = 0; i < 60; i++) {
+      trail = stepPetTrailState(trail, 18, 21, 'down', 0.05);
+      if (trail.moving && trail.dir === 'down') sawDownWhileMoving = true;
+    }
+    expect(sawDownWhileMoving).toBe(true);
+    expect(trail.dir).toBe('down');
+    expect(trail.y).toBeLessThan(20.6);
+
+    // 4. Walking West -> faces 'left' and settles to east heel
+    let sawLeftWhileMoving = false;
+    for (let i = 0; i < 60; i++) {
+      trail = stepPetTrailState(trail, 13, 21, 'left', 0.05);
+      if (trail.moving && trail.dir === 'left') sawLeftWhileMoving = true;
+    }
+    expect(sawLeftWhileMoving).toBe(true);
+    expect(trail.dir).toBe('left');
+    expect(trail.faceLeft).toBe(true);
+    expect(trail.x).toBeGreaterThan(13.4);
   });
 
   it('drives species-specific locomotion for frogs (hop arc), owls (perch vs flight), wading birds, bipeds, and floating familiars', () => {
-    const movingTrail: PetTrailState = { x: 8, y: 8, faceLeft: false, walkDist: 0.25, moving: true, heelSide: -1 };
-    const idleTrail: PetTrailState = { x: 8, y: 8, faceLeft: false, walkDist: 0.25, moving: false, heelSide: -1 };
+    const movingTrail: PetTrailState = {
+      x: 8,
+      y: 8,
+      dir: 'down',
+      faceLeft: false,
+      walkDist: 0.25,
+      moving: true,
+      heelSide: -1
+    };
+    const idleTrail: PetTrailState = {
+      x: 8,
+      y: 8,
+      dir: 'up',
+      faceLeft: false,
+      walkDist: 0.25,
+      moving: false,
+      heelSide: -1
+    };
 
     // Dewdrop Frog: real mid-air hop arc while moving, grounded ribbit sit when stopped
     const frogMidAir = resolvePetRenderState('dewdrop_frog', movingTrail, 1000, {
