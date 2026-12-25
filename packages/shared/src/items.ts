@@ -724,6 +724,44 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
         gatherXpBonus: 0.1
       }
     ]
+  },
+  starlight_sovereign: {
+    id: 'starlight_sovereign',
+    name: 'Starlight Sovereign',
+    color: '#c084fc',
+    reqLevel: 104,
+    category: 'combat',
+    sourcePillar: 'boss_raid',
+    difficulty: 'challenge',
+    roleTag: 'Era 6 Astral Tide Set • Starlight Shoals & Tide-Serpent',
+    howToObtain: 'Starlight Shoals Reef Guardians, Astral Tide-Serpent World Boss & Starlight Smithing',
+    pieceIds: [
+      'starlight_sovereign_helm',
+      'starlight_sovereign_plate',
+      'starlight_sovereign_cloak',
+      'starlight_sovereign_ring'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+22 ATK/MAG, +20 DEF, +135 Max HP',
+        stats: { attack: 22, magic: 22, defense: 20, maxHp: 135 }
+      },
+      {
+        pieces: 3,
+        label: '+12% Crit, +18% Crit Dmg, -10% Cooldowns',
+        stats: { critChance: 12 },
+        critDamageBonus: 0.18,
+        cooldownReduction: 0.1
+      },
+      {
+        pieces: 4,
+        label: '+14 ATK/MAG, +10% Life Leech on Crit & +10% Damage Reduction',
+        stats: { attack: 14, magic: 14 },
+        lifeLeechOnCrit: 0.1,
+        damageReductionPct: 0.1
+      }
+    ]
   }
 };
 
@@ -5685,6 +5723,115 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'cape',
     description: 'Awarded for completing the Blightwood Glade Achievement Diary.',
     sellValue: 260,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  // === Era 6 Starlight Shoals Weapons & Starlight Sovereign Set (Lv.104–114) ===
+  astral_tideblade: {
+    id: 'astral_tideblade',
+    name: 'Astral Tideblade',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    requiredJobTier: 2,
+    minLevel: 106,
+    reqStats: { str: 84 },
+    baseStats: { attack: 218, defense: 50, maxHp: 460, critChance: 16 },
+    icon: 'sword',
+    description: 'Moonstone-tempered greatsword forged for 2nd Job Knights braving Starlight Shoals.',
+    sellValue: 860,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  astral_tidestaff: {
+    id: 'astral_tidestaff',
+    name: 'Astral Tidestaff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    requiredJobTier: 2,
+    minLevel: 106,
+    reqStats: { int: 84 },
+    baseStats: { magic: 224, maxMp: 380, maxHp: 390, critChance: 17 },
+    icon: 'staff',
+    description: 'Starlit reef focus channeling lunar tides for 2nd Job Wizards across Era 6.',
+    sellValue: 860,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  astral_tidebow: {
+    id: 'astral_tidebow',
+    name: 'Astral Tidebow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 106,
+    reqStats: { dex: 84 },
+    baseStats: { attack: 214, speed: 24, maxHp: 410, critChance: 19 },
+    icon: 'bow',
+    description: 'Elderwood & moonstone warbow prized by 2nd Job Bowmen hunting Starlight Shoals.',
+    sellValue: 860,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  starlight_sovereign_helm: {
+    id: 'starlight_sovereign_helm',
+    name: 'Starlight Sovereign Crown',
+    kind: 'equipment',
+    slot: 'helm',
+    requiredJobTier: 2,
+    minLevel: 104,
+    setId: 'starlight_sovereign',
+    baseStats: { defense: 118, maxHp: 640, attack: 42, magic: 42, critChance: 9 },
+    icon: 'helm',
+    description: 'Era 6 moonstone crest worn by Astral Mariners and Reef Sovereigns.',
+    sellValue: 790,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  starlight_sovereign_plate: {
+    id: 'starlight_sovereign_plate',
+    name: 'Starlight Sovereign Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    requiredJobTier: 2,
+    minLevel: 108,
+    setId: 'starlight_sovereign',
+    baseStats: { defense: 156, maxHp: 880, attack: 57, magic: 57, critChance: 10 },
+    icon: 'armor',
+    description: 'Starlight-alloy breastplate bridging Era 5 Frostguard Regalia into Era 7 Obsidian Caldera.',
+    sellValue: 880,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  starlight_sovereign_cloak: {
+    id: 'starlight_sovereign_cloak',
+    name: 'Starlight Sovereign Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    requiredJobTier: 2,
+    minLevel: 112,
+    setId: 'starlight_sovereign',
+    baseStats: { defense: 104, maxHp: 560, attack: 48, magic: 48, speed: 12, critChance: 9 },
+    icon: 'cape',
+    description: 'Woven starlit cape shimmering with Astral Tide-Serpent scales.',
+    sellValue: 840,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  starlight_sovereign_ring: {
+    id: 'starlight_sovereign_ring',
+    name: 'Starlight Sovereign Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    requiredJobTier: 2,
+    minLevel: 114,
+    setId: 'starlight_sovereign',
+    baseStats: { attack: 54, magic: 54, critChance: 12, speed: 10, maxHp: 380 },
+    icon: 'ring',
+    description: 'Luminous moonstone signet completing the Era 6 Starlight Sovereign set.',
+    sellValue: 920,
     stackable: false,
     defaultRarity: 'epic'
   }

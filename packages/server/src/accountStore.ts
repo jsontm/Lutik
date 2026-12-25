@@ -905,6 +905,38 @@ export class PostgresAccountStore implements AccountStore {
     return task;
   }
 
+  async saveDirtyGuilds(upserts: GuildState[], deleteIds: string[]): Promise<void> {
+    if (upserts.length === 0 && deleteIds.length === 0) return;
+    const upsertSnap = structuredClone(upserts);
+    const deleteSnap = [...deleteIds];
+    const task = this.guildWriteQueue.catch(() => {}).then(async () => {
+      const now = Date.now();
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        if (deleteSnap.length > 0) {
+          await client.query('DELETE FROM lutik_guilds WHERE id = ANY($1::text[])', [deleteSnap]);
+        }
+        for (const g of upsertSnap) {
+          await client.query(
+            `INSERT INTO lutik_guilds (id, state_json, updated_at)
+             VALUES ($1, $2::jsonb, $3)
+             ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
+            [g.id, JSON.stringify(g), now]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    });
+    this.guildWriteQueue = task;
+    return task;
+  }
+
   async loadMarket(): Promise<MarketPersistState> {
     const res = await this.pool.query<{ state_json: Partial<MarketPersistState> }>(
       'SELECT state_json FROM lutik_market WHERE id = $1 LIMIT 1',

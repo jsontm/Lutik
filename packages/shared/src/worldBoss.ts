@@ -85,6 +85,27 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     signatureDropIds: ['frostguard_cuirass', 'frostguard_helm', 'glacial_aegis', 'frostheart_amulet']
   },
   {
+    templateId: 'wb_starlight_serpent',
+    name: 'Astral Tide-Serpent',
+    title: 'Starlight Shoals Sovereign',
+    zoneId: 'starlight_shoals',
+    zoneName: 'Starlight Shoals',
+    spawnX: 14,
+    spawnY: 10,
+    level: 118,
+    accentColor: '#c084fc',
+    rewardGold: 2750,
+    rewardXp: 46000,
+    signatureMountId: 'rift_drake',
+    signatureDropIds: [
+      'astral_tideblade',
+      'astral_tidestaff',
+      'astral_tidebow',
+      'starlight_sovereign_plate',
+      'starlight_sovereign_ring'
+    ]
+  },
+  {
     templateId: 'wb_caldera_wyrm',
     name: 'Ignis, Caldera Sovereign',
     title: 'Molten Heart Dragonlord',

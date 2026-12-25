@@ -1851,6 +1851,183 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'ashen_titan_core', quantity: 1 }
     ],
     summary: 'Era 3 Masterwork Lv.56 Wizard Ashen Sovereign Scepter (Requires Tier 3 Master Foundry!).'
+  },
+  // === Era 3 Ashen Borderlands Smithing Recipes (Lv.44–54) ===
+  {
+    id: 'smith_citadel_broadsword',
+    category: 'forge',
+    outputTemplateId: 'citadel_broadsword',
+    reqLevel: 44,
+    xp: 245,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Forge an Era 3 Knight Citadel Broadsword for Ashen Ruins & Citadel.'
+  },
+  {
+    id: 'smith_citadel_spellstaff',
+    category: 'forge',
+    outputTemplateId: 'citadel_spellstaff',
+    reqLevel: 44,
+    xp: 245,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'willow_log', quantity: 4 }
+    ],
+    summary: 'Bind an Era 3 Wizard Citadel Spellstaff with tempered mithril rings.'
+  },
+  {
+    id: 'smith_citadel_recurve',
+    category: 'forge',
+    outputTemplateId: 'citadel_recurve',
+    reqLevel: 44,
+    xp: 245,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'willow_log', quantity: 4 }
+    ],
+    summary: 'Fletch an Era 3 Bowman Citadel Recurve reinforced with mithril limbs.'
+  },
+  {
+    id: 'smith_citadel_breastplate',
+    category: 'forge',
+    outputTemplateId: 'citadel_breastplate',
+    reqLevel: 52,
+    xp: 280,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 4 },
+      { templateId: 'iron_bar', quantity: 3 }
+    ],
+    summary: 'Forge an Era 3 Citadel Breastplate for Ashen Citadel & Sunscorched Dunes prep.'
+  },
+  // === Era 5 Frostpeak Glacier Smithing Recipes (Lv.84–94) ===
+  {
+    id: 'smith_glacier_greatsword',
+    category: 'forge',
+    outputTemplateId: 'glacier_greatsword',
+    reqLevel: 84,
+    xp: 390,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 3 }
+    ],
+    summary: 'Forge an Era 5 Knight Glacier Vanguard Greatsword (Lv.84 Epic).'
+  },
+  {
+    id: 'smith_glacier_longstaff',
+    category: 'forge',
+    outputTemplateId: 'glacier_longstaff',
+    reqLevel: 84,
+    xp: 390,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'elderwood_log', quantity: 4 }
+    ],
+    summary: 'Craft an Era 5 Wizard Glacier Longstaff (Lv.84 Epic).'
+  },
+  {
+    id: 'smith_aurora_greatbow',
+    category: 'forge',
+    outputTemplateId: 'aurora_greatbow',
+    reqLevel: 84,
+    xp: 390,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'elderwood_log', quantity: 4 }
+    ],
+    summary: 'Fletch an Era 5 Bowman Aurora Greatbow (Lv.84 Epic).'
+  },
+  {
+    id: 'smith_frostguard_cuirass',
+    category: 'forge',
+    outputTemplateId: 'frostguard_cuirass',
+    reqLevel: 92,
+    xp: 435,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 4 },
+      { templateId: 'mithril_bar', quantity: 3 }
+    ],
+    summary: 'Forge an Era 5 Frostguard Glacier Cuirass (Frostguard Regalia Set).'
+  },
+  // === Era 6 Starlight Shoals Smithing Recipes (Lv.104–114) ===
+  {
+    id: 'smith_astral_tideblade',
+    category: 'forge',
+    outputTemplateId: 'astral_tideblade',
+    reqLevel: 106,
+    xp: 495,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 4 },
+      { templateId: 'pure_rune_essence', quantity: 4 }
+    ],
+    summary: 'Forge an Era 6 Knight Astral Tideblade (Lv.106 Epic).'
+  },
+  {
+    id: 'smith_astral_tidestaff',
+    category: 'forge',
+    outputTemplateId: 'astral_tidestaff',
+    reqLevel: 106,
+    xp: 495,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'pure_rune_essence', quantity: 4 }
+    ],
+    summary: 'Bind an Era 6 Wizard Astral Tidestaff (Lv.106 Epic).'
+  },
+  {
+    id: 'smith_astral_tidebow',
+    category: 'forge',
+    outputTemplateId: 'astral_tidebow',
+    reqLevel: 106,
+    xp: 495,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 3 },
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'pure_rune_essence', quantity: 3 }
+    ],
+    summary: 'Fletch an Era 6 Bowman Astral Tidebow (Lv.106 Epic).'
+  },
+  {
+    id: 'smith_starlight_sovereign_plate',
+    category: 'forge',
+    outputTemplateId: 'starlight_sovereign_plate',
+    reqLevel: 112,
+    xp: 530,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 5 },
+      { templateId: 'pure_rune_essence', quantity: 5 }
+    ],
+    summary: 'Forge an Era 6 Starlight Sovereign Cuirass (Starlight Sovereign Set).'
+  },
+  // === Era 8–10 Endgame Mastery Smithing (Lv.155–185) ===
+  {
+    id: 'smith_apex_whetstone_bundle',
+    category: 'forge',
+    outputTemplateId: 'sharpening_whetstone',
+    outputQuantity: 3,
+    reqLevel: 155,
+    xp: 840,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 2 },
+      { templateId: 'caldera_rune_essence', quantity: 3 }
+    ],
+    summary: 'Temper 3 Apex Whetstones for massive Lv.155–180 Smithing mastery XP.'
+  },
+  {
+    id: 'smith_sovereign_starlight_stones',
+    category: 'forge',
+    outputTemplateId: 'starlight_stone',
+    outputQuantity: 3,
+    reqLevel: 180,
+    xp: 1180,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 3 },
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'caldera_rune_essence', quantity: 4 }
+    ],
+    summary: 'Refine 3 Starlight Stones in the Master Foundry for Lv.180–200 Smithing mastery.'
   }
 ];
 
@@ -2106,6 +2283,19 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'frostbloom', quantity: 1 }
     ],
     summary: '+34 ATK/MAG, +22 DEF, +18% Crit & +16% Move Speed for 120s!'
+  },
+  {
+    id: 'brew_apex_caldera_batch',
+    outputTemplateId: 'elixir_caldera',
+    outputQuantity: 3,
+    reqLevel: 160,
+    xp: 980,
+    ingredients: [
+      { templateId: 'emberbloom_herb', quantity: 4 },
+      { templateId: 'frostbloom', quantity: 2 },
+      { templateId: 'desert_saffron', quantity: 2 }
+    ],
+    summary: 'Distill 3 Caldera Sovereign Elixirs in one master batch for Lv.160–200 Herblore mastery.'
   }
 ];
 
@@ -2226,6 +2416,19 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
       { templateId: 'emberbloom_herb', quantity: 2 }
     ],
     summary: 'Restores 180 MP + +34 ATK/MAG & +20% Crit for 60s, or imbue at Forge for +14 ATK/MAG, +7% Crit!'
+  },
+  {
+    id: 'craft_sovereign_wrath_batch',
+    outputTemplateId: 'obsidian_wrath_rune',
+    outputQuantity: 4,
+    reqLevel: 165,
+    xp: 1080,
+    ingredients: [
+      { templateId: 'caldera_rune_essence', quantity: 8 },
+      { templateId: 'pure_rune_essence', quantity: 4 },
+      { templateId: 'emberbloom_herb', quantity: 3 }
+    ],
+    summary: 'Attune 4 Obsidian Wrath Runes simultaneously for Lv.165–200 Runecrafting mastery.'
   }
 ];
 

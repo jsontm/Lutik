@@ -271,13 +271,13 @@ export const WORLD_MAP_REGIONS: WorldMapRegionDef[] = [
     id: 'starlight_sea',
     name: 'Starlight Sea',
     shortName: 'Starlight Sea',
-    subtitle: 'Crescent Lunar Sanctuary, Deep Waters & Consecrated Hearth',
-    levelLabel: 'Safe • Era 6',
+    subtitle: 'Crescent Lunar Sanctuary & Starlight Shoals Combat Reef (Lv.101–120)',
+    levelLabel: 'Safe • Lv.101–120',
     eraLabel: 'Era 6',
     accentColor: '#c084fc',
     continentX: 19,
     continentY: 71,
-    zoneIds: ['starlight_cove'],
+    zoneIds: ['starlight_cove', 'starlight_shoals'],
     cropBox: { x0: 3, y0: 46, span: 46 },
     borderExits: [
       {
@@ -665,7 +665,24 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     mapY: 71,
     regionX: 34.8,
     regionY: 54.3,
-    activities: ['Moonfin & Starlight Salmon', '0% Burn Consecrated Hearth'],
+    activities: ['Moonfin & Starlight Salmon', '0% Burn Consecrated Hearth', 'West Pier to Starlight Shoals (Lv.101–120)'],
+    requiresQuestUnlock: 'zone_starlight_cove'
+  },
+  {
+    id: 'starlight_shoals',
+    name: 'Starlight Shoals',
+    shortName: 'Shoals',
+    subtitle: 'Era 6 Astral Reef — Tidal Stalkers, Abyssal Tidecallers & Astral Leviathan Guards',
+    levelLabel: 'Lv.101–120',
+    era: 6,
+    kind: 'combat',
+    accentColor: '#a855f7',
+    regionId: 'starlight_sea',
+    mapX: 10,
+    mapY: 82,
+    regionX: 15.2,
+    regionY: 78.3,
+    activities: ['Era 6 • Stalkers (Lv.104), Tidecallers (Lv.110) & Guards (Lv.116)', 'Astral Tide-Serpent World Boss (Lv.118)', 'Starlight Sovereign Gear & Starlight Ore'],
     requiresQuestUnlock: 'zone_starlight_cove'
   },
   {
@@ -788,8 +805,9 @@ export const WORLD_MAP_EDGES: Array<[string, string]> = [
   ['meadows', 'briarwood_thicket'],
   ['meadows', 'blightwood_glade'],
   ['briarwood_thicket', 'blightwood_glade'],
-  // Western Fishing & Secret Cove Spur
+  // Western Fishing & Secret Cove Spur (Era 6)
   ['mirrorlake', 'starlight_cove'],
+  ['starlight_cove', 'starlight_shoals'],
   // Frontier & Crypts Chain (Era 2, Lv.21–40)
   ['briarwood_thicket', 'goblin_outpost'],
   ['goblin_outpost', 'sunken_catacombs'],
@@ -894,6 +912,8 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
   // Starlight Sea
   { id: 'sta_hearth', zoneId: 'starlight_cove', name: 'Consecrated Hearth', x: 11, y: 6, radius: 5, tag: '0% Burn Kitchen' },
   { id: 'sta_reef', zoneId: 'starlight_cove', name: 'Moonlit Reef', x: 18, y: 7, radius: 6, tag: 'Starlight Salmon' },
+  { id: 'sho_reef', zoneId: 'starlight_shoals', name: 'Moonstone Reef', x: 13, y: 10, radius: 8, tag: 'Lv.101–120 Reef' },
+  { id: 'sho_pier', zoneId: 'starlight_shoals', name: 'Astral Landing', x: 23, y: 9, radius: 5, tag: 'To Starlight Cove' },
 
   // Obsidian Caldera
   { id: 'cal_rim', zoneId: 'obsidian_caldera', name: 'Volcanic Watch', x: 8, y: 9, radius: 7, tag: 'Thermal Vent & Ore' },

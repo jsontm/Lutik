@@ -515,6 +515,63 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
       }
     ]
   },
+  ashen_bastion: {
+    id: 'ashen_bastion',
+    name: 'Ashen Bastion PQ',
+    minLevel: 45,
+    recommendedParty: '2–4 Players',
+    durationMs: 12 * 60 * 1000,
+    mapTemplateId: 'pq_ashen_bastion',
+    description:
+      'Era 3 Warfront Citadel Trial (Lv.45–58): break the Orc & Dreadblade Vanguard, solve the 3-Plate Ashen Rune Lock, topple the Ashen Siege Warlord, and raid the 45s Bonus Vault!',
+    rewardXp: 15600,
+    rewardGold: 1080,
+    rewardStones: 7,
+    rewardTokens: 8,
+    guaranteedMinRarity: 'epic',
+    stages: [
+      {
+        title: 'Stage 1: Warfront Vanguard',
+        objectiveText: 'Defeat 7 Ashen Bastion Defenders to breach the keep gate',
+        kind: 'kill_count',
+        goal: 7,
+        spawns: [
+          { templateId: 'orc_marauder', x: 5, y: 11 },
+          { templateId: 'orc_marauder', x: 17, y: 11 },
+          { templateId: 'ember_imp', x: 8, y: 10 },
+          { templateId: 'ember_imp', x: 14, y: 10 },
+          { templateId: 'dread_knight', x: 7, y: 7 },
+          { templateId: 'dread_knight', x: 15, y: 7 },
+          { templateId: 'iron_golem', x: 11, y: 8 },
+          { templateId: 'orc_marauder', x: 11, y: 5 }
+        ]
+      },
+      {
+        title: 'Stage 2: Ashen Rune Lock',
+        objectiveText: 'Align the 3 Ashen Rune Plates while surviving Dreadblade counterattacks',
+        kind: 'rune_puzzle',
+        goal: 3,
+        spawns: [
+          { templateId: 'orc_marauder', x: 6, y: 6 },
+          { templateId: 'orc_marauder', x: 16, y: 6 },
+          { templateId: 'ember_imp', x: 9, y: 9 },
+          { templateId: 'dread_knight', x: 13, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 3: Siege Warlord',
+        objectiveText: 'Defeat the Ashen Siege Warlord (interrupt Siege Cataclysm!) to unlock the Bonus Room',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'ashen_warlord_boss', x: 11, y: 5 },
+          { templateId: 'dread_knight', x: 7, y: 6 },
+          { templateId: 'dread_knight', x: 15, y: 6 },
+          { templateId: 'ember_imp', x: 11, y: 9 }
+        ]
+      }
+    ]
+  },
   obsidian_crucible: {
     id: 'obsidian_crucible',
     name: 'Obsidian Crucible PQ',
@@ -581,6 +638,7 @@ export const PQ_LIST: PqDefinition[] = [
   PQ_DEFINITIONS.moonlit_crypt,
   PQ_DEFINITIONS.kerning_vault,
   PQ_DEFINITIONS.sunken_sanctum,
+  PQ_DEFINITIONS.ashen_bastion,
   PQ_DEFINITIONS.desert_temple,
   PQ_DEFINITIONS.glacier_citadel,
   PQ_DEFINITIONS.obsidian_crucible

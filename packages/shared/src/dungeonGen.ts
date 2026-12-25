@@ -1,6 +1,6 @@
 import type { EliteAffixId, ShrineKind, ShrineState, TileType, ZoneMapData } from './types.js';
 
-export const MAX_RIFT_TIER = 10;
+export const MAX_RIFT_TIER = 14;
 
 export interface RiftTierConfig {
   tier: number;
@@ -22,6 +22,7 @@ export interface RiftTierConfig {
     | 'abyssal_archlich_boss'
     | 'pharaoh_archon_boss'
     | 'glacier_sovereign_boss'
+    | 'wb_starlight_serpent'
     | 'obsidian_overlord_boss';
   mobPool: string[];
 }
@@ -173,12 +174,30 @@ export const RIFT_TIERS: RiftTierConfig[] = [
   },
   {
     tier: 9,
-    name: 'Tier IX — Ashen Crucible Rift',
-    recommendedLevel: 126,
-    hpScale: 1.2,
+    name: 'Tier IX — Starlight Shoals Rift',
+    recommendedLevel: 112,
+    hpScale: 1.22,
     atkScale: 1.12,
-    xpScale: 2.4,
-    goldScale: 2.6,
+    xpScale: 2.35,
+    goldScale: 2.5,
+    eliteAffixCount: 2,
+    minRewardRarity: 'mythic',
+    rewardGold: 4400,
+    rewardXp: 20500,
+    rewardStones: 17,
+    timeLimitMs: 13 * 60 * 1000,
+    themeFloor: 'floor_sanctum',
+    bossTemplateId: 'wb_starlight_serpent',
+    mobPool: ['tidal_stalker', 'abyssal_tidecaller', 'astral_leviathan_guard']
+  },
+  {
+    tier: 10,
+    name: 'Tier X — Ashen Crucible Rift',
+    recommendedLevel: 126,
+    hpScale: 1.25,
+    atkScale: 1.14,
+    xpScale: 2.45,
+    goldScale: 2.65,
     eliteAffixCount: 2,
     minRewardRarity: 'mythic',
     rewardGold: 5200,
@@ -190,8 +209,8 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     mobPool: ['caldera_magma_hound', 'caldera_ash_sentinel', 'caldera_pyro_acolyte']
   },
   {
-    tier: 10,
-    name: 'Tier X — Obsidian Singularity',
+    tier: 11,
+    name: 'Tier XI — Obsidian Singularity',
     recommendedLevel: 138,
     hpScale: 1.45,
     atkScale: 1.25,
@@ -206,6 +225,60 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     themeFloor: 'lava_crack',
     bossTemplateId: 'obsidian_overlord_boss',
     mobPool: ['caldera_magma_hound', 'caldera_ash_sentinel', 'caldera_pyro_acolyte', 'caldera_infernal_behemoth']
+  },
+  {
+    tier: 12,
+    name: 'Tier XII — Astral Breach Ascension',
+    recommendedLevel: 152,
+    hpScale: 1.75,
+    atkScale: 1.4,
+    xpScale: 3.3,
+    goldScale: 3.5,
+    eliteAffixCount: 2,
+    minRewardRarity: 'mythic',
+    rewardGold: 9600,
+    rewardXp: 54000,
+    rewardStones: 28,
+    timeLimitMs: 15 * 60 * 1000,
+    themeFloor: 'floor_sanctum',
+    bossTemplateId: 'wb_starlight_serpent',
+    mobPool: ['abyssal_tidecaller', 'astral_leviathan_guard', 'caldera_pyro_acolyte', 'caldera_infernal_behemoth']
+  },
+  {
+    tier: 13,
+    name: 'Tier XIII — Abyssal Singularity',
+    recommendedLevel: 172,
+    hpScale: 2.15,
+    atkScale: 1.58,
+    xpScale: 3.9,
+    goldScale: 4.1,
+    eliteAffixCount: 2,
+    minRewardRarity: 'mythic',
+    rewardGold: 12500,
+    rewardXp: 76000,
+    rewardStones: 34,
+    timeLimitMs: 16 * 60 * 1000,
+    themeFloor: 'lava_crack',
+    bossTemplateId: 'obsidian_overlord_boss',
+    mobPool: ['astral_leviathan_guard', 'caldera_ash_sentinel', 'caldera_pyro_acolyte', 'caldera_infernal_behemoth']
+  },
+  {
+    tier: 14,
+    name: 'Tier XIV — Eternal Sovereign Rift',
+    recommendedLevel: 190,
+    hpScale: 2.65,
+    atkScale: 1.8,
+    xpScale: 4.6,
+    goldScale: 4.8,
+    eliteAffixCount: 2,
+    minRewardRarity: 'mythic',
+    rewardGold: 16500,
+    rewardXp: 105000,
+    rewardStones: 42,
+    timeLimitMs: 16 * 60 * 1000,
+    themeFloor: 'lava_crack',
+    bossTemplateId: 'obsidian_overlord_boss',
+    mobPool: ['astral_leviathan_guard', 'caldera_pyro_acolyte', 'caldera_infernal_behemoth']
   }
 ];
 

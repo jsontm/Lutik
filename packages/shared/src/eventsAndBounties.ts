@@ -129,6 +129,45 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     doubleYieldChance: 0.35,
     accentColor: '#f97316',
     bonusCallout: 'HUNT SURGE!'
+  },
+  {
+    id: 'catacomb_eclipse',
+    name: 'Catacomb Eclipse',
+    icon: '💀',
+    description: 'Pale moonfire stirs Sunken Catacombs: +50% Combat XP & +35% Gold/Drop Luck from undead foes!',
+    zoneId: 'sunken_catacombs',
+    zoneName: 'Sunken Catacombs',
+    skill: 'combat',
+    bonusXpPct: 50,
+    doubleYieldChance: 0.35,
+    accentColor: '#94a3b8',
+    bonusCallout: 'CRYPT ECLIPSE!'
+  },
+  {
+    id: 'ashen_warfront_surge',
+    name: 'Ashen Warfront Surge',
+    icon: '🔥',
+    description: 'Siege horns thunder through Ashen Citadel: +50% Combat XP & +35% Gold/Drop Luck from Citadel foes!',
+    zoneId: 'ashen_citadel',
+    zoneName: 'Ashen Citadel',
+    skill: 'combat',
+    bonusXpPct: 50,
+    doubleYieldChance: 0.35,
+    accentColor: '#fb923c',
+    bonusCallout: 'WARFRONT SURGE!'
+  },
+  {
+    id: 'starlight_tide_surge',
+    name: 'Starlight Tide Surge',
+    icon: '🌊',
+    description: 'Astral tides crest across Starlight Shoals: +50% Combat XP & +35% Gold/Drop Luck from Era 6 reef foes!',
+    zoneId: 'starlight_shoals',
+    zoneName: 'Starlight Shoals',
+    skill: 'combat',
+    bonusXpPct: 50,
+    doubleYieldChance: 0.35,
+    accentColor: '#c084fc',
+    bonusCallout: 'ASTRAL TIDE!'
   }
 ];
 

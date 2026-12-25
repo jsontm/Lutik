@@ -16933,7 +16933,7 @@ export class WorldRenderer {
       if (id === 'meadows' || id === 'sunbrook_crossing' || id === 'goblin_outpost') {
         return { colors: ['#fef08a', '#dcfce7', '#86efac'], vx: 18, vy: 10, count: 24, glow: false, shape: 'petal' };
       }
-      if (id === 'mirrorlake' || id === 'starlight_cove') {
+      if (id === 'mirrorlake' || id === 'starlight_cove' || id === 'starlight_shoals') {
         return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 7, vy: -9, count: 24, glow: true, shape: 'sparkle' };
       }
       if (id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade') {
@@ -17988,7 +17988,7 @@ export class WorldRenderer {
         stars: false
       };
     }
-    if (id === 'mirrorlake' || id === 'starlight_cove') {
+    if (id === 'mirrorlake' || id === 'starlight_cove' || id === 'starlight_shoals') {
       return {
         skyTop: '#102542',
         skyMid: '#1f4b73',
@@ -18004,7 +18004,7 @@ export class WorldRenderer {
         cliffDark: '#242d36',
         vineColor: '#4ade80',
         moteColor: 'rgba(186, 230, 253, 0.65)',
-        aurora: id === 'starlight_cove',
+        aurora: id === 'starlight_cove' || id === 'starlight_shoals',
         stars: true
       };
     }

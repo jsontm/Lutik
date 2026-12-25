@@ -1627,9 +1627,10 @@ function buildStarlightCove(): ZoneBlueprint {
   paintRect(tiles, 11, 8, 12, 13, 'path');
   paintRect(tiles, 6, 7, 17, 7, 'path');
 
-  // Arrival South Pier + West & East Deep-Water Fishing Piers
+  // Arrival South Pier + West & East Deep-Water Fishing Piers + West Shoals Crossing Pier
   paintRect(tiles, 11, 13, 12, 14, 'bridge');
   paintRect(tiles, 2, 7, 4, 7, 'bridge');
+  paintRect(tiles, 1, 9, 4, 10, 'bridge');
   paintRect(tiles, 19, 7, 21, 7, 'bridge');
   paintRect(tiles, 11, 2, 12, 3, 'bridge');
 
@@ -1722,10 +1723,137 @@ function buildStarlightCove(): ZoneBlueprint {
           rect: { minX: 10.9, maxX: 13.1, minY: 14.1, maxY: 15.0 },
           edge: 'south',
           style: 'path'
+        },
+        {
+          id: 'portal_cove_shoals',
+          x: 1,
+          y: 9,
+          label: 'Starlight Shoals (Lv. 101–120)',
+          targetZoneId: 'starlight_shoals',
+          targetX: 24,
+          targetY: 9,
+          rect: { minX: 0.9, maxX: 1.8, minY: 8.8, maxY: 11.0 },
+          edge: 'west',
+          style: 'path'
         }
       ]
     },
     spawns: []
+  };
+}
+
+function buildStarlightShoals(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'water', 'water');
+
+  // Moonlit coastal reef island surrounded by starlit waters
+  paintRect(tiles, 4, 3, 23, 16, 'sand');
+  tiles[3][4] = 'water';
+  tiles[3][23] = 'water';
+  tiles[16][4] = 'water';
+  tiles[16][23] = 'water';
+
+  // Elevated moonstone sanctum plateau at center of the reef
+  paintRect(tiles, 9, 6, 18, 13, 'floor_sanctum');
+  paintRect(tiles, 5, 9, 23, 10, 'stone');
+
+  // East arrival pier (from Starlight Cove) & West deep-water fishing pier
+  paintRect(tiles, 23, 9, 26, 10, 'bridge');
+  paintRect(tiles, 3, 9, 5, 10, 'bridge');
+
+  return {
+    map: {
+      id: 'starlight_shoals',
+      name: 'Starlight Shoals',
+      subtitle: 'Era 6 Astral Reef • Lv. 101–120 Tidal Stalkers, Tidecallers & Astral Leviathan Guards',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 24,
+      spawnY: 9,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'ore_starlight_shoals_1',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Starlight Crystal Vein (Lv.85)',
+          x: 6,
+          y: 5,
+          reqLevel: 85,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 36_000
+        },
+        makeTreeNode('tree_elderwood_shoals_1', 'elderwood_tree', 21, 5),
+        {
+          id: 'herb_frostbloom_shoals_1',
+          kind: 'herb_patch',
+          tierId: 'frostbloom_patch',
+          name: 'Frostbloom Blossom (Lv.84)',
+          x: 6,
+          y: 15,
+          reqLevel: 84,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 25_000
+        },
+        {
+          id: 'essence_shoals_1',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Pure Astral Monolith (Lv.60)',
+          x: 21,
+          y: 15,
+          reqLevel: 60,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'fish_shoals_west',
+          kind: 'fishing_spot',
+          tierId: 'deep_fish',
+          name: 'Starlight Deep (Lv.45 • Harpoon)',
+          x: 2,
+          y: 9,
+          reqLevel: 45,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_shoals_cove',
+          x: 26,
+          y: 9,
+          label: 'Starlight Cove (Safe Sanctuary)',
+          targetZoneId: 'starlight_cove',
+          targetX: 3,
+          targetY: 9,
+          rect: { minX: 25.9, maxX: 26.8, minY: 8.8, maxY: 11.0 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'tidal_stalker', x: 8, y: 6 },
+      { templateId: 'tidal_stalker', x: 10, y: 14 },
+      { templateId: 'tidal_stalker', x: 17, y: 14 },
+      { templateId: 'abyssal_tidecaller', x: 13, y: 5 },
+      { templateId: 'abyssal_tidecaller', x: 17, y: 7 },
+      { templateId: 'abyssal_tidecaller', x: 11, y: 10 },
+      { templateId: 'astral_leviathan_guard', x: 8, y: 10 },
+      { templateId: 'astral_leviathan_guard', x: 19, y: 10 }
+    ]
   };
 }
 
@@ -5965,6 +6093,7 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/
   ironpeak: buildIronpeak(),
   ironpeak_depths: buildIronpeakDepths(),
   starlight_cove: buildStarlightCove(),
+  starlight_shoals: buildStarlightShoals(),
   meadows: buildMeadows(),
   sunbrook_crossing: buildSunbrookCrossing(),
   briarwood_thicket: buildBriarwoodThicket(),
@@ -5989,6 +6118,9 @@ export function getZoneBlueprintById(zoneId: string): ZoneBlueprint | undefined 
 export function createPqMapTemplate(templateId: string, instanceId: string): ZoneBlueprint {
   if (templateId === 'pq_sanctum') {
     return buildPqDungeon(instanceId, 'Sunken Sanctum (PQ)', 'floor_sanctum');
+  }
+  if (templateId === 'pq_ashen_bastion') {
+    return buildPqDungeon(instanceId, 'Ashen Bastion (PQ)', 'floor_sanctum');
   }
   if (templateId === 'pq_desert_temple') {
     return buildPqDungeon(instanceId, 'Sunlit Temple (PQ)', 'sand');
