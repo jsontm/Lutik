@@ -1,5 +1,4 @@
 import {
-  LAIR_PARENT_ZONE,
   QUEST_DEFINITIONS,
   SLAYER_POOL_BY_MONSTER,
   TUTORIAL_TOWN_STOP_BY_STEP,
@@ -7,7 +6,9 @@ import {
   WORLD_MAP_ZONE_MAP,
   ZONE_METADATA,
   getJobInstructorNpcId,
+  getParentOverworldZone,
   getQuestProgress,
+  isInteriorZone,
   isValenholdTutorialStep,
   type PlayerState,
   type ZoneMapData,
@@ -43,18 +44,11 @@ const ADJACENCY: Map<string, string[]> = (() => {
  */
 export function findNextZoneHop(fromZoneId: string, targetZoneId: string): string | null {
   if (!fromZoneId || !targetZoneId || fromZoneId === targetZoneId) return null;
-  if (fromZoneId.startsWith('valenhold_') || fromZoneId.startsWith('guild_hall_')) {
-    return 'valenhold';
+  if (isInteriorZone(fromZoneId)) {
+    return getParentOverworldZone(fromZoneId);
   }
-  if (LAIR_PARENT_ZONE[fromZoneId]) {
-    return LAIR_PARENT_ZONE[fromZoneId];
-  }
-  if (targetZoneId.startsWith('valenhold_')) {
-    if (fromZoneId === 'valenhold') return targetZoneId;
-    return findNextZoneHop(fromZoneId, 'valenhold');
-  }
-  if (LAIR_PARENT_ZONE[targetZoneId]) {
-    const parent = LAIR_PARENT_ZONE[targetZoneId];
+  if (isInteriorZone(targetZoneId)) {
+    const parent = getParentOverworldZone(targetZoneId);
     if (fromZoneId === parent) return targetZoneId;
     return findNextZoneHop(fromZoneId, parent);
   }

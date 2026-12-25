@@ -242,9 +242,9 @@ import {
   SVG_ICONS
 } from './abilityVisuals';
 import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from './pixelIcons';
-import * as socialPanelMod from './modalPanels/socialPanel';
-import * as skillingPanelMod from './modalPanels/skillingPanel';
-import * as atlasPanelMod from './modalPanels/atlasPanel';
+import type * as socialPanelMod from './modalPanels/socialPanel';
+import type * as skillingPanelMod from './modalPanels/skillingPanel';
+import type * as atlasPanelMod from './modalPanels/atlasPanel';
 
 
 import {
@@ -382,27 +382,81 @@ type SocialPanelMod = typeof socialPanelMod;
 type SkillingPanelMod = typeof skillingPanelMod;
 type AtlasPanelMod = typeof atlasPanelMod;
 
-const socialPanelCache: SocialPanelMod = socialPanelMod;
-const skillingPanelCache: SkillingPanelMod = skillingPanelMod;
-const atlasPanelCache: AtlasPanelMod = atlasPanelMod;
+let socialPanelCache: SocialPanelMod | null = null;
+let skillingPanelCache: SkillingPanelMod | null = null;
+let atlasPanelCache: AtlasPanelMod | null = null;
+
+let socialPanelPromise: Promise<SocialPanelMod> | null = null;
+let skillingPanelPromise: Promise<SkillingPanelMod> | null = null;
+let atlasPanelPromise: Promise<AtlasPanelMod> | null = null;
+let heavyPanelsPrefetched = false;
 
 const latestContainerCtx = new WeakMap<HTMLElement, { modal: ModalId; ctx: ModalContext }>();
 
 function loadSocialPanel(): Promise<SocialPanelMod> {
-  return Promise.resolve(socialPanelCache);
+  if (socialPanelCache) return Promise.resolve(socialPanelCache);
+  if (!socialPanelPromise) {
+    socialPanelPromise = import('./modalPanels/socialPanel')
+      .then((mod) => {
+        socialPanelCache = mod;
+        return mod;
+      })
+      .catch((err) => {
+        socialPanelPromise = null;
+        throw err;
+      });
+  }
+  return socialPanelPromise;
 }
 
 function loadSkillingPanel(): Promise<SkillingPanelMod> {
-  return Promise.resolve(skillingPanelCache);
+  if (skillingPanelCache) return Promise.resolve(skillingPanelCache);
+  if (!skillingPanelPromise) {
+    skillingPanelPromise = import('./modalPanels/skillingPanel')
+      .then((mod) => {
+        skillingPanelCache = mod;
+        return mod;
+      })
+      .catch((err) => {
+        skillingPanelPromise = null;
+        throw err;
+      });
+  }
+  return skillingPanelPromise;
 }
 
 function loadAtlasPanel(): Promise<AtlasPanelMod> {
-  return Promise.resolve(atlasPanelCache);
+  if (atlasPanelCache) return Promise.resolve(atlasPanelCache);
+  if (!atlasPanelPromise) {
+    atlasPanelPromise = import('./modalPanels/atlasPanel')
+      .then((mod) => {
+        atlasPanelCache = mod;
+        return mod;
+      })
+      .catch((err) => {
+        atlasPanelPromise = null;
+        throw err;
+      });
+  }
+  return atlasPanelPromise;
 }
 
-/** Modal panels are statically bundled inside the preloaded modals chunk for instant, reliable opens. */
+/** Lazily warm lightweight social/skilling panels during idle time; atlasPanel (blueprints + WebP maps) loads strictly on demand. */
 export function prefetchHeavyModalPanels(): void {
-  // No-op: socialPanel, skillingPanel, and atlasPanel are bundled directly with modals.
+  if (heavyPanelsPrefetched || typeof window === 'undefined') return;
+  heavyPanelsPrefetched = true;
+  const run = () => {
+    void loadSocialPanel().catch(() => {});
+    void loadSkillingPanel().catch(() => {});
+  };
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(run, { timeout: 4000 });
+  } else {
+    window.setTimeout(run, 1800);
+  }
 }
 
 function renderLazyPanel<T>(

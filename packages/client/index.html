@@ -361,9 +361,10 @@
               id="btn-combat-feel"
               class="hud-feel-btn is-weighty"
               type="button"
-              title="Toggle Classic vs. New Combat Feel & Live Tuner"
+              title="Adjust Combat Feel Settings"
               aria-controls="combat-feel-popover"
               aria-expanded="false"
+              hidden
             >
               <span class="hud-feel-icon" aria-hidden="true">⚔</span>
               <span id="hud-feel-label">New Feel</span>
@@ -382,24 +383,24 @@
             </button>
           </div>
 
-          <!-- Live Combat Feel Lab Popover (Classic vs. New Feel + Per-Class Movement Sliders) -->
+          <!-- Combat Feel Settings Popover (local playtest / ?feelLab=1 opt-in) -->
           <div
             id="combat-feel-popover"
             class="combat-feel-popover"
             role="dialog"
-            aria-label="Combat Feel Tuner"
+            aria-label="Combat Feel Settings"
             hidden
           >
             <div class="combat-feel-head">
               <div>
-                <strong>Combat Feel Test Lab</strong>
-                <span class="combat-feel-sub">Save Slot #2 · Live Side-by-Side Comparison</span>
+                <strong>Combat Feel Settings</strong>
+                <span class="combat-feel-sub">Combat Movement Preferences</span>
               </div>
               <button
                 id="btn-combat-feel-close"
                 class="combat-feel-close"
                 type="button"
-                aria-label="Close Combat Feel Tuner"
+                aria-label="Close Combat Feel Settings"
               >✕</button>
             </div>
 

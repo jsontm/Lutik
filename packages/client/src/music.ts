@@ -1,13 +1,14 @@
 /**
- * MapleStory-inspired procedural whimsical OST & zone soundtrack engine.
- * Features an unforgettable iconic 16-bar Login / Character Select anthem
- * ("Dawn Over Valenhold") plus 10 distinct 16-bar area-themed compositions
+ * Procedural whimsical OST & zone soundtrack engine for Lutik.
+ * Features an iconic 16-bar Login / Character Select anthem
+ * ("Dawn Over Valenhold") plus distinct 16-bar area-themed compositions
  * with rich polyphonic layers (glockenspiel, grand piano, legato strings,
  * singing wooden flute, pizzicato violin, acoustic guitar, walking bass,
  * sparkling waterbells, celesta, desert oud, and soft acoustic percussion)
  * routed through a stereo hall reverb bus with smooth zone crossfading.
  */
 
+import { isBuildingInteriorZone } from '@lutik/shared';
 import {
   getSharedAudioContext,
   onSharedAudioRunning,
@@ -1617,9 +1618,7 @@ class ZoneMusicEngine {
     const changed = nextId !== this.currentTrackId;
     this.currentTrackId = nextId;
     const inferredInterior =
-      typeof isInterior === 'boolean'
-        ? isInterior
-        : Boolean(zoneId && (zoneId.toLowerCase().startsWith('valenhold_') || zoneId.toLowerCase().startsWith('guild_hall_')));
+      typeof isInterior === 'boolean' ? isInterior : isBuildingInteriorZone(zoneId);
     this.setInteriorAcoustics(inferredInterior);
 
     if (changed && this.isPlaying) {

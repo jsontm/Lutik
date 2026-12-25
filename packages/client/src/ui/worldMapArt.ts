@@ -26,8 +26,12 @@ const REGION_ART_BY_ID: Record<string, string> = {
 };
 
 const preloadedAtlasImages: HTMLImageElement[] = [];
+let atlasBackdropsPreloaded = false;
 
-if (typeof Image !== 'undefined') {
+/** Lazily preloads and decodes the WebP parchment continent/region backdrops when the World Map first opens. */
+export function preloadAtlasBackdropImages(): void {
+  if (atlasBackdropsPreloaded || typeof Image === 'undefined') return;
+  atlasBackdropsPreloaded = true;
   for (const url of [worldMapParchmentUrl, heartlandRegionParchmentUrl]) {
     const img = new Image();
     img.decoding = 'async';
@@ -220,7 +224,35 @@ export function zoneTileToCanvasPct(
   };
 }
 
+const MAX_ZONE_BASE_CANVAS_CACHE = 6;
 const zoneBaseCanvasCache = new Map<string, HTMLCanvasElement>();
+
+function getCachedZoneBaseCanvas(key: string): HTMLCanvasElement | undefined {
+  const existing = zoneBaseCanvasCache.get(key);
+  if (!existing) return undefined;
+  // Refresh LRU recency
+  zoneBaseCanvasCache.delete(key);
+  zoneBaseCanvasCache.set(key, existing);
+  return existing;
+}
+
+function setCachedZoneBaseCanvas(key: string, canvas: HTMLCanvasElement): void {
+  if (zoneBaseCanvasCache.has(key)) {
+    zoneBaseCanvasCache.delete(key);
+  }
+  zoneBaseCanvasCache.set(key, canvas);
+  while (zoneBaseCanvasCache.size > MAX_ZONE_BASE_CANVAS_CACHE) {
+    const oldestKey = zoneBaseCanvasCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const evicted = zoneBaseCanvasCache.get(oldestKey);
+    zoneBaseCanvasCache.delete(oldestKey);
+    if (evicted) {
+      // Explicitly release WebKit / iOS Safari backing store memory
+      evicted.width = 0;
+      evicted.height = 0;
+    }
+  }
+}
 
 function hashTile(x: number, y: number): number {
   let n = (x * 374761393 + y * 668265263) ^ 0x5bd1e995;
@@ -720,7 +752,7 @@ function drawIllustratedValenholdBuilding(
 
 function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZoneLayout): HTMLCanvasElement {
   const cacheKey = `${map.id}:${map.width}x${map.height}:${layout.canvasW}x${layout.canvasH}:v2`;
-  const cached = zoneBaseCanvasCache.get(cacheKey);
+  const cached = getCachedZoneBaseCanvas(cacheKey);
   if (cached) return cached;
 
   const off = document.createElement('canvas');
@@ -794,9 +826,9 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
   const h = map.height;
   const w = map.width;
   const isValenhold = map.id === 'valenhold';
-  const isTileInsideValenholdBuilding = (tx: number, ty: number): boolean => {
-    if (!isValenhold) return false;
-    for (const b of VALENHOLD_BUILDINGS) {
+  const mapBuildings = isValenhold ? VALENHOLD_BUILDINGS : map.id === 'mirrorlake' ? MIRRORLAKE_BUILDINGS : [];
+  const isTileInsideBuilding = (tx: number, ty: number): boolean => {
+    for (const b of mapBuildings) {
       if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return true;
     }
     return false;
@@ -1085,7 +1117,7 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
           ctx.fillStyle = 'rgba(42, 28, 14, 0.16)';
           ctx.fillRect(px + tilePx, py, Math.max(2, tilePx * 0.16), tilePx);
         }
-      } else if (t === 'wall' && !isTileInsideValenholdBuilding(x, y)) {
+      } else if (t === 'wall' && !isTileInsideBuilding(x, y)) {
         ctx.fillStyle = '#735a42';
         ctx.fillRect(px + 1, py + 1, tilePx - 2, tilePx - 2);
         ctx.fillStyle = 'rgba(232, 214, 182, 0.22)';
@@ -1181,7 +1213,6 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
   }
 
   // 4. Illustrated Architectural Buildings (Valenhold + Mirrorlake Boathouse!)
-  const mapBuildings = isValenhold ? VALENHOLD_BUILDINGS : map.id === 'mirrorlake' ? MIRRORLAKE_BUILDINGS : [];
   for (const b of mapBuildings) {
     drawIllustratedValenholdBuilding(ctx, b, offsetX, offsetY, tilePx);
   }
@@ -1368,7 +1399,7 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
   ctx.fillText(`${scaleTiles} Paces`, barX + barW * 0.5, barY - 3);
   ctx.restore();
 
-  zoneBaseCanvasCache.set(cacheKey, off);
+  setCachedZoneBaseCanvas(cacheKey, off);
   return off;
 }
 

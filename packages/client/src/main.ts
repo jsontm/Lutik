@@ -1167,8 +1167,6 @@ let tutorialTrackerDragState: {
 let hoveredDockTutorialEntry: TutorialDockEntryId | null = null;
 let pinnedTutorialArrowMenu: TutorialDockEntryId | null = null;
 let tutorialAbilitiesInspected = false;
-let tutorialArrowRafId: number | null = null;
-let tutorialArrowFollowupTimer: number | null = null;
 let lastChimingReadyCheckId: string | null = null;
 let zoneFadeHideTimer: number | null = null;
 let pendingStarfallIntroCharId: string | null = null;
@@ -1213,31 +1211,22 @@ function clearTutorialInWinTargets(): void {
   });
 }
 
+let tutorialArrowsCleared = false;
+
 function renderTutorialGuideArrows(): void {
+  if (tutorialArrowsCleared && tutorialArrowLayer.hidden && !tutorialArrowLayer.innerHTML) {
+    return;
+  }
   clearTutorialInWinTargets();
   if (!tutorialArrowLayer.hidden || tutorialArrowLayer.innerHTML) {
     tutorialArrowLayer.hidden = true;
     tutorialArrowLayer.innerHTML = '';
   }
+  tutorialArrowsCleared = true;
 }
 
-function scheduleTutorialArrowSync(withPopFollowup = false): void {
-  if (tutorialArrowRafId !== null) {
-    window.cancelAnimationFrame(tutorialArrowRafId);
-  }
-  tutorialArrowRafId = window.requestAnimationFrame(() => {
-    tutorialArrowRafId = null;
-    renderTutorialGuideArrows();
-  });
-  if (withPopFollowup) {
-    if (tutorialArrowFollowupTimer !== null) {
-      window.clearTimeout(tutorialArrowFollowupTimer);
-    }
-    tutorialArrowFollowupTimer = window.setTimeout(() => {
-      tutorialArrowFollowupTimer = null;
-      renderTutorialGuideArrows();
-    }, 145);
-  }
+function scheduleTutorialArrowSync(_withPopFollowup = false): void {
+  renderTutorialGuideArrows();
 }
 
 tutorialTracker.addEventListener(
@@ -9862,7 +9851,12 @@ function setCombatFeelPopoverOpen(open: boolean): void {
   btnCombatFeel.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
+const COMBAT_FEEL_LAB_ENABLED =
+  IS_LOCAL_PLAYTEST_MODE ||
+  (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('feelLab'));
+
 if (btnCombatFeel && combatFeelPopover) {
+  btnCombatFeel.hidden = !COMBAT_FEEL_LAB_ENABLED;
   renderCombatFeelUi();
 
   btnCombatFeel.addEventListener('click', (e) => {
@@ -9918,7 +9912,7 @@ if (btnCombatFeel && combatFeelPopover) {
   });
 
   btnFeelReset?.addEventListener('click', () => {
-    applyCombatFeelUpdate({ ...DEFAULT_WEIGHTY_COMBAT_FEEL }, 'Combat Feel reset to Slice 1 defaults.');
+    applyCombatFeelUpdate({ ...DEFAULT_WEIGHTY_COMBAT_FEEL }, 'Combat Feel reset to defaults.');
   });
 
   document.addEventListener('pointerdown', (e) => {

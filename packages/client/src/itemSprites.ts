@@ -28,22 +28,39 @@ function drawGoldPile24(): HTMLCanvasElement {
   return applyPixelOutline(c, '#1c150f');
 }
 
-function drawHealthPotion24(): HTMLCanvasElement {
+function drawHealthPotion24(tier: 'minor' | 'greater' | 'supreme' = 'minor'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    // Cork stopper
-    px(ctx, 10, 3, '#b88454', 4, 3);
-    px(ctx, 10, 3, '#d9a773', 2, 2);
+    // Stopper / gilded cap
+    if (tier === 'supreme') {
+      px(ctx, 9, 2, '#eab308', 6, 4);
+      px(ctx, 10, 2, '#fef08a', 3, 2);
+    } else {
+      px(ctx, 10, 3, '#b88454', 4, 3);
+      px(ctx, 10, 3, '#d9a773', 2, 2);
+    }
     // Glass neck & rim
     px(ctx, 9, 6, '#d9e7f5', 6, 2);
-    px(ctx, 10, 7, '#a8c2db', 4, 2);
-    // Round crimson flask body
-    px(ctx, 6, 9, '#b82525', 12, 10);
-    px(ctx, 5, 11, '#b82525', 14, 7);
-    px(ctx, 7, 19, '#851616', 10, 2);
+    px(ctx, 10, 7, tier === 'minor' ? '#a8c2db' : '#f5c94c', 4, 2);
+    // Flask body
+    const bodyDark = tier === 'supreme' ? '#7f1d1d' : tier === 'greater' ? '#991b1b' : '#b82525';
+    const bodyMid = tier === 'supreme' ? '#ef4444' : tier === 'greater' ? '#dc2626' : '#e63939';
+    const bodyHi = tier === 'supreme' ? '#fde047' : tier === 'greater' ? '#fca5a5' : '#ff7a7a';
+    px(ctx, 6, 9, bodyDark, 12, 10);
+    px(ctx, 5, 11, bodyDark, 14, 7);
+    px(ctx, 7, 19, '#691212', 10, 2);
     // Glowing ruby interior & liquid meniscus
-    px(ctx, 7, 11, '#e63939', 10, 7);
-    px(ctx, 7, 10, '#ff7a7a', 10, 2);
-    px(ctx, 7, 17, '#991b1b', 10, 2);
+    px(ctx, 7, 11, bodyMid, 10, 7);
+    px(ctx, 7, 10, bodyHi, 10, 2);
+    px(ctx, 7, 17, '#7f1d1d', 10, 2);
+    if (tier !== 'minor') {
+      // Gold shoulder collar band
+      px(ctx, 8, 9, '#f59e0b', 8, 1);
+      px(ctx, 11, 13, '#fef08a', 2, 2);
+    }
+    if (tier === 'supreme') {
+      px(ctx, 18, 6, '#fef08a', 1, 3);
+      px(ctx, 17, 7, '#fef08a', 3, 1);
+    }
     // Specular glass highlight
     px(ctx, 7, 11, '#ffffff', 2, 3);
     px(ctx, 8, 15, '#ffb3b3', 1, 2);
@@ -51,23 +68,39 @@ function drawHealthPotion24(): HTMLCanvasElement {
   return applyPixelOutline(c, '#1c1414');
 }
 
-function drawManaPotion24(): HTMLCanvasElement {
+function drawManaPotion24(tier: 'minor' | 'greater' | 'supreme' = 'minor'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    // Cork stopper
-    px(ctx, 10, 3, '#b88454', 4, 3);
-    px(ctx, 10, 3, '#d9a773', 2, 2);
+    // Stopper / astral cap
+    if (tier === 'supreme') {
+      px(ctx, 9, 2, '#c084fc', 6, 4);
+      px(ctx, 10, 2, '#f5d0fe', 3, 2);
+    } else {
+      px(ctx, 10, 3, '#b88454', 4, 3);
+      px(ctx, 10, 3, '#d9a773', 2, 2);
+    }
     // Glass neck
     px(ctx, 9, 6, '#d9e7f5', 6, 2);
-    px(ctx, 10, 7, '#a8c2db', 4, 2);
-    // Faceted teardrop sapphire body
-    px(ctx, 8, 9, '#1f64b5', 8, 3);
-    px(ctx, 6, 11, '#1f64b5', 12, 7);
-    px(ctx, 5, 13, '#1a5296', 14, 4);
-    px(ctx, 7, 18, '#133a6e', 10, 2);
-    px(ctx, 9, 20, '#0f2d57', 6, 1);
-    // Luminous cyan-blue liquid
-    px(ctx, 7, 12, '#3490e6', 10, 5);
-    px(ctx, 7, 11, '#7dd3fc', 10, 2);
+    px(ctx, 10, 7, tier === 'minor' ? '#a8c2db' : '#e2e8f0', 4, 2);
+    // Faceted teardrop sapphire/astral body
+    const bodyDark = tier === 'supreme' ? '#312e81' : tier === 'greater' ? '#1e40af' : '#1f64b5';
+    const bodyMid = tier === 'supreme' ? '#6366f1' : tier === 'greater' ? '#2563eb' : '#3490e6';
+    const bodyHi = tier === 'supreme' ? '#e879f9' : tier === 'greater' ? '#93c5fd' : '#7dd3fc';
+    px(ctx, 8, 9, bodyDark, 8, 3);
+    px(ctx, 6, 11, bodyDark, 12, 7);
+    px(ctx, 5, 13, '#1a3f7a', 14, 4);
+    px(ctx, 7, 18, '#133060', 10, 2);
+    px(ctx, 9, 20, '#0f2447', 6, 1);
+    // Luminous liquid
+    px(ctx, 7, 12, bodyMid, 10, 5);
+    px(ctx, 7, 11, bodyHi, 10, 2);
+    if (tier !== 'minor') {
+      px(ctx, 8, 9, '#cbd5e1', 8, 1);
+      px(ctx, 11, 14, '#e0f2fe', 2, 2);
+    }
+    if (tier === 'supreme') {
+      px(ctx, 18, 6, '#f0abfc', 1, 3);
+      px(ctx, 17, 7, '#f0abfc', 3, 1);
+    }
     // Glass glint
     px(ctx, 7, 12, '#ffffff', 2, 3);
     px(ctx, 8, 16, '#bae6fd', 1, 1);
@@ -586,9 +619,17 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'gold':
       return drawGoldPile24();
     case 'health_potion':
-      return drawHealthPotion24();
+      return drawHealthPotion24('minor');
+    case 'greater_health_potion':
+      return drawHealthPotion24('greater');
+    case 'supreme_health_potion':
+      return drawHealthPotion24('supreme');
     case 'mana_potion':
-      return drawManaPotion24();
+      return drawManaPotion24('minor');
+    case 'greater_mana_potion':
+      return drawManaPotion24('greater');
+    case 'supreme_mana_potion':
+      return drawManaPotion24('supreme');
     case 'starlight_stone':
       return drawStarlightStone24();
     case 'safe_charm':
@@ -624,6 +665,10 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawShield24('buckler');
     case 'aegis_kite':
       return drawShield24('aegis');
+    case 'runic_grimoire':
+      return drawGrimoire24();
+    case 'gale_quiver':
+      return drawQuiver24();
     case 'apprentice_staff':
       return drawStaff24('apprentice');
     case 'frostweave_spire':
@@ -653,6 +698,7 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'signet_of_lutik':
       return drawRing24();
     // Fishing Tools (Cast Net, Classic Rods, Fly Rod, Spear, Harpoon)
+    case 'starfall_practice_net':
     case 'small_cast_net':
       return drawCastNet24();
     case 'wooden_fishing_pole':
@@ -704,7 +750,7 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawLog24('elderwood');
     case 'ashen_log':
       return drawLog24('ashen');
-    // Cooked Foods
+    // Cooked Foods & Heartland / Caldera Feasts
     case 'grilled_perch':
       return drawCookedFood24('perch');
     case 'seared_trout':
@@ -717,11 +763,23 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawCookedFood24('moonfin');
     case 'starlight_salmon_stew':
       return drawCookedFood24('stew');
+    case 'boar_roast_platter':
+      return drawCookedFood24('roast');
+    case 'angler_herb_skewer':
+      return drawCookedFood24('skewer');
+    case 'woodsmans_fish_chowder':
+      return drawCookedFood24('chowder');
+    case 'heartland_banquet':
+      return drawCookedFood24('banquet');
+    case 'cinderfish_feast':
+      return drawCookedFood24('cinder');
     case 'ap_reset_scroll':
       return drawResetScroll24('ap');
     case 'sp_reset_scroll':
       return drawResetScroll24('sp');
-    // MapleStory Upgrade Scrolls
+    case 'subclass_respec_scroll':
+      return drawUpgradeScroll24('10');
+    // Upgrade Scrolls
     case 'scroll_100_atk':
       return drawUpgradeScroll24('100');
     case 'scroll_60_atk':
@@ -758,6 +816,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'harvesters_charm':
       return drawAmulet24('gatherer');
     // Mining Pickaxes
+    case 'starfall_practice_pickaxe':
+    case 'torin_prospector_pick':
     case 'bronze_pickaxe':
       return drawPickaxe24('bronze');
     case 'iron_pickaxe':
@@ -766,6 +826,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawPickaxe24('mithril');
     case 'starlight_pickaxe':
       return drawPickaxe24('starlight');
+    case 'obsidian_pickaxe':
+      return drawPickaxe24('obsidian');
     // Raw Ores
     case 'copper_ore':
       return drawOre24('copper');
@@ -788,6 +850,38 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawIngotBar24('mithril');
     case 'starlight_bar':
       return drawIngotBar24('starlight');
+    case 'magma_bar':
+      return drawIngotBar24('magma');
+    case 'obsidian_bar':
+      return drawIngotBar24('obsidian');
+    // Crafting Reagents & Boss Cores
+    case 'slime_gel_vial':
+      return drawSlimeGel24('vial');
+    case 'spider_silk_spool':
+      return drawSilkSpool24('silk');
+    case 'blightwood_heartcore':
+      return drawHeartcore24('blightwood');
+    // Quest Items (Dedicated Silhouettes)
+    case 'quest_brass_lures':
+      return drawBrassLures24();
+    case 'quest_waxed_twine':
+      return drawSilkSpool24('twine');
+    case 'quest_hatchet_head':
+      return drawToolHead24('hatchet');
+    case 'quest_pick_head':
+      return drawToolHead24('pick');
+    case 'quest_briar_fang':
+      return drawBriarFang24();
+    case 'quest_citadel_sigil':
+      return drawWarSigil24();
+    case 'quest_mirage_prism':
+      return drawRelicCrystal24('mirage');
+    case 'quest_glacier_shard':
+      return drawRelicCrystal24('glacier');
+    case 'quest_caldera_ember_core':
+      return drawHeartcore24('caldera');
+    case 'quest_meadow_slime_gel':
+      return drawSlimeGel24('core');
     // Smithed Consumable & Craftable Endgame Gear
     case 'sharpening_whetstone':
       return drawWhetstone24();
@@ -836,6 +930,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawHerb24('#d97706', '#fde047', '#fb7185');
     case 'frostbloom':
       return drawHerb24('#22d3ee', '#ecfeff', '#a5b4fc');
+    case 'emberbloom_herb':
+      return drawHerb24('#dc2626', '#fb923c', '#fef08a');
     // Herblore Elixirs
     case 'elixir_might':
       return drawElixir24('#dc2626', '#fca5a5', '#f59e0b');
@@ -899,6 +995,7 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
   const icon = ITEM_TEMPLATES[templateId]?.icon ?? templateId;
   switch (icon) {
     case 'herb':
+    case 'sunleaf_herb':
       return drawHerb24('#4ade80', '#bbf7d0', '#fde047');
     case 'elixir':
       return drawElixir24('#9333ea', '#e9d5ff', '#fde047');
@@ -907,17 +1004,23 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'rune':
       return drawRuneStone24('#7e22ce', '#d8b4fe', '#ffffff');
     case 'hp_pot':
-      return drawHealthPotion24();
+    case 'potion_hp':
+      return drawHealthPotion24('minor');
     case 'mp_pot':
-      return drawManaPotion24();
+    case 'potion_mp':
+      return drawManaPotion24('minor');
     case 'stone':
+    case 'starlight_stone':
       return drawStarlightStone24();
     case 'charm':
+    case 'safe_charm':
       return drawSafeCharm24();
     case 'scroll_ap':
+    case 'scroll_town':
       return drawResetScroll24('ap');
     case 'scroll_sp':
       return drawResetScroll24('sp');
+    case 'scroll':
     case 'scroll_100':
       return drawUpgradeScroll24('100');
     case 'scroll_60':
@@ -932,6 +1035,10 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawSword24('iron');
     case 'shield':
       return drawShield24('buckler');
+    case 'orb':
+      return drawGrimoire24();
+    case 'quiver':
+      return drawQuiver24();
     case 'staff':
       return drawStaff24('apprentice');
     case 'bow':
@@ -955,11 +1062,19 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'axe':
       return drawWoodAxe24('iron');
     case 'tool':
+    case 'pickaxe':
       return drawPickaxe24('bronze');
     case 'ore':
       return drawOre24('copper');
     case 'bar':
+    case 'bronze_bar':
       return drawIngotBar24('bronze');
+    case 'iron_bar':
+      return drawIngotBar24('iron');
+    case 'slime_gel':
+      return drawSlimeGel24('vial');
+    case 'ancient_seal':
+      return drawWarSigil24();
     case 'whetstone':
       return drawWhetstone24();
     case 'coupon':
@@ -1441,66 +1556,129 @@ function drawLog24(variant: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen'):
   return applyPixelOutline(c, '#16110c');
 }
 
-function drawCookedFood24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfin' | 'stew'): HTMLCanvasElement {
+function drawCookedFood24(
+  variant:
+    | 'perch'
+    | 'trout'
+    | 'bass'
+    | 'carp'
+    | 'moonfin'
+    | 'stew'
+    | 'roast'
+    | 'skewer'
+    | 'chowder'
+    | 'banquet'
+    | 'cinder'
+): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    if (variant === 'stew') {
-      // Steaming cast-iron cauldron bowl brimming with Starlight Salmon Stew!
-      px(ctx, 4, 12, '#2d313b', 16, 7);
-      px(ctx, 6, 19, '#23262e', 12, 2);
-      px(ctx, 5, 13, '#474e5e', 3, 5);
-      // Rich amber-coral salmon stew broth
-      px(ctx, 5, 10, '#d95338', 14, 4);
-      px(ctx, 6, 11, '#f58c42', 12, 2);
-      // Pink salmon chunks + herb + starlight sparkles
-      px(ctx, 7, 10, '#ff9eb0', 3, 2);
-      px(ctx, 13, 10, '#ff9eb0', 3, 2);
-      px(ctx, 11, 11, '#6ee787', 2, 1);
-      // Twinkling starlight steam wisps
-      px(ctx, 8, 6, '#b8f4ff', 1, 3);
-      px(ctx, 12, 4, '#ffe885', 1, 4);
-      px(ctx, 16, 6, '#b8f4ff', 1, 3);
-      px(ctx, 11, 5, '#ffffff', 1, 1);
+    if (variant === 'stew' || variant === 'chowder') {
+      const isChowder = variant === 'chowder';
+      // Steaming cast-iron cauldron / timber bowl brimming with hearty stew or chowder
+      px(ctx, 4, 12, isChowder ? '#6b3e1f' : '#2d313b', 16, 7);
+      px(ctx, 6, 19, isChowder ? '#4d2b15' : '#23262e', 12, 2);
+      px(ctx, 5, 13, isChowder ? '#9c6035' : '#474e5e', 3, 5);
+      // Rich broth surface
+      px(ctx, 5, 10, isChowder ? '#eab676' : '#d95338', 14, 4);
+      px(ctx, 6, 11, isChowder ? '#fef3c7' : '#f58c42', 12, 2);
+      // Chunks & herb garnish
+      px(ctx, 7, 10, isChowder ? '#f8fafc' : '#ff9eb0', 3, 2);
+      px(ctx, 13, 10, isChowder ? '#fb923c' : '#ff9eb0', 3, 2);
+      px(ctx, 11, 11, '#4ade80', 2, 1);
+      // Rising steam wisps
+      px(ctx, 8, 6, isChowder ? '#e2e8f0' : '#b8f4ff', 1, 3);
+      px(ctx, 12, 4, isChowder ? '#f8fafc' : '#ffe885', 1, 4);
+      px(ctx, 16, 6, isChowder ? '#e2e8f0' : '#b8f4ff', 1, 3);
+      if (!isChowder) px(ctx, 11, 5, '#ffffff', 1, 1);
+      return;
+    }
+
+    if (variant === 'skewer') {
+      // Diagonal bamboo skewer threaded with seared fish chunks & emerald herbs
+      for (let i = 0; i < 16; i++) {
+        px(ctx, 4 + i, 19 - i, '#d4a36a', 1, 1);
+      }
+      // Three sizzling glazed medallions + bright herb/pepper accents
+      px(ctx, 6, 14, '#c2410c', 4, 4);
+      px(ctx, 7, 14, '#fb923c', 2, 2);
+      px(ctx, 10, 10, '#16a34a', 3, 3);
+      px(ctx, 11, 10, '#86efac', 1, 1);
+      px(ctx, 13, 7, '#b45309', 4, 4);
+      px(ctx, 14, 7, '#facc15', 2, 2);
+      px(ctx, 17, 4, '#ef4444', 2, 2);
+      return;
+    }
+
+    if (variant === 'roast' || variant === 'banquet') {
+      const isBanquet = variant === 'banquet';
+      // Broad golden or oak platter with glazed haunch roast & garnishes
+      px(ctx, 2, 14, isBanquet ? '#a16207' : '#5e3a1e', 20, 6);
+      px(ctx, 3, 15, isBanquet ? '#facc15' : '#966135', 18, 4);
+      px(ctx, 5, 19, isBanquet ? '#854d0e' : '#4a2b14', 14, 2);
+      // Glazed boar roast haunch
+      px(ctx, 5, 8, '#7c2d12', 11, 8);
+      px(ctx, 6, 7, '#b45309', 9, 7);
+      px(ctx, 7, 8, '#ea580c', 6, 4);
+      px(ctx, 8, 8, '#fdba74', 4, 2);
+      // Protruding bone end
+      px(ctx, 16, 10, '#e2e8f0', 4, 3);
+      px(ctx, 19, 9, '#f8fafc', 2, 5);
+      // Roast veggies & golden crown steam for Banquet
+      px(ctx, 4, 14, '#4ade80', 3, 2);
+      px(ctx, 15, 14, '#f59e0b', 3, 2);
+      if (isBanquet) {
+        px(ctx, 9, 4, '#fde047', 1, 3);
+        px(ctx, 13, 3, '#fde047', 1, 4);
+        px(ctx, 11, 14, '#ef4444', 3, 2);
+      }
       return;
     }
 
     // Wooden trencher / banquet plate underneath
-    const plateDark = variant === 'carp' ? '#a67521' : variant === 'moonfin' ? '#3a3554' : '#5e3a1e';
-    const plateMid = variant === 'carp' ? '#e8bd4a' : variant === 'moonfin' ? '#635c8a' : '#8f5d32';
+    const plateDark =
+      variant === 'carp' || variant === 'cinder' ? '#a67521' : variant === 'moonfin' ? '#3a3554' : '#5e3a1e';
+    const plateMid =
+      variant === 'carp' || variant === 'cinder' ? '#e8bd4a' : variant === 'moonfin' ? '#635c8a' : '#8f5d32';
     px(ctx, 3, 14, plateDark, 18, 5);
     px(ctx, 4, 15, plateMid, 16, 3);
     px(ctx, 5, 18, plateDark, 14, 2);
 
-    // Seared / smoked / gilded fish fillet on top of plate
+    // Seared / smoked / gilded / cinder fish fillet on top of plate
     const roastDark =
-      variant === 'moonfin'
-        ? '#4b3380'
-        : variant === 'carp'
-          ? '#b86814'
-          : variant === 'bass'
-            ? '#6e3b1d'
-            : variant === 'trout'
-              ? '#b85c35'
-              : '#8c5324';
+      variant === 'cinder'
+        ? '#7f1d1d'
+        : variant === 'moonfin'
+          ? '#4b3380'
+          : variant === 'carp'
+            ? '#b86814'
+            : variant === 'bass'
+              ? '#6e3b1d'
+              : variant === 'trout'
+                ? '#b85c35'
+                : '#8c5324';
     const roastMid =
-      variant === 'moonfin'
-        ? '#8a68db'
-        : variant === 'carp'
-          ? '#f5ba38'
-          : variant === 'bass'
-            ? '#a85f2c'
-            : variant === 'trout'
-              ? '#e88b54'
-              : '#c78342';
+      variant === 'cinder'
+        ? '#dc2626'
+        : variant === 'moonfin'
+          ? '#8a68db'
+          : variant === 'carp'
+            ? '#f5ba38'
+            : variant === 'bass'
+              ? '#a85f2c'
+              : variant === 'trout'
+                ? '#e88b54'
+                : '#c78342';
     const roastHi =
-      variant === 'moonfin'
-        ? '#d6c2ff'
-        : variant === 'carp'
-          ? '#fff2a6'
-          : variant === 'bass'
-            ? '#e09b58'
-            : variant === 'trout'
-              ? '#ffc499'
-              : '#f0ba78';
+      variant === 'cinder'
+        ? '#fb923c'
+        : variant === 'moonfin'
+          ? '#d6c2ff'
+          : variant === 'carp'
+            ? '#fff2a6'
+            : variant === 'bass'
+              ? '#e09b58'
+              : variant === 'trout'
+                ? '#ffc499'
+                : '#f0ba78';
 
     px(ctx, 5, 10, roastDark, 14, 6);
     px(ctx, 6, 9, roastMid, 12, 6);
@@ -1534,24 +1712,53 @@ function drawCookedFood24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfi
       px(ctx, 16, 10, '#8fe8ff', 2, 2);
       px(ctx, 9, 5, '#c7b0ff', 1, 3);
       px(ctx, 13, 4, '#8fe8ff', 1, 4);
+    } else if (variant === 'cinder') {
+      // Blazing ember wisps & gold pepper glaze
+      px(ctx, 8, 5, '#fb923c', 1, 3);
+      px(ctx, 12, 4, '#fde047', 1, 4);
+      px(ctx, 16, 5, '#ef4444', 1, 3);
     }
   });
   return applyPixelOutline(c, '#16110c');
 }
 
-function drawPickaxe24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight'): HTMLCanvasElement {
+function drawPickaxe24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight' | 'obsidian'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
     const headDark =
-      tier === 'starlight' ? '#7e22ce' : tier === 'mithril' ? '#0369a1' : tier === 'iron' ? '#475569' : '#9a4d1e';
+      tier === 'obsidian'
+        ? '#1e1b2e'
+        : tier === 'starlight'
+          ? '#7e22ce'
+          : tier === 'mithril'
+            ? '#0369a1'
+            : tier === 'iron'
+              ? '#475569'
+              : '#9a4d1e';
     const headMid =
-      tier === 'starlight' ? '#c084fc' : tier === 'mithril' ? '#38bdf8' : tier === 'iron' ? '#94a3b8' : '#d97736';
+      tier === 'obsidian'
+        ? '#4c1d95'
+        : tier === 'starlight'
+          ? '#c084fc'
+          : tier === 'mithril'
+            ? '#38bdf8'
+            : tier === 'iron'
+              ? '#94a3b8'
+              : '#d97736';
     const headHi =
-      tier === 'starlight' ? '#f3e8ff' : tier === 'mithril' ? '#bae6fd' : tier === 'iron' ? '#e2e8f0' : '#fdba74';
+      tier === 'obsidian'
+        ? '#fb923c'
+        : tier === 'starlight'
+          ? '#f3e8ff'
+          : tier === 'mithril'
+            ? '#bae6fd'
+            : tier === 'iron'
+              ? '#e2e8f0'
+              : '#fdba74';
 
     // Diagonal hardwood handle
     for (let i = 0; i < 13; i++) {
-      px(ctx, 5 + i, 18 - i, '#6b4226', 2, 2);
-      px(ctx, 5 + i, 18 - i, '#9a633b', 1, 1);
+      px(ctx, 5 + i, 18 - i, tier === 'obsidian' ? '#292524' : '#6b4226', 2, 2);
+      px(ctx, 5 + i, 18 - i, tier === 'obsidian' ? '#57534e' : '#9a633b', 1, 1);
     }
     // Curved double-tipped pickaxe head
     px(ctx, 9, 4, headDark, 10, 3);
@@ -1562,7 +1769,7 @@ function drawPickaxe24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight'): HTMLC
     px(ctx, 17, 6, headMid, 3, 3);
     px(ctx, 18, 8, headHi, 2, 2);
     // Socket collar
-    px(ctx, 14, 6, '#e5b84b', 3, 3);
+    px(ctx, 14, 6, tier === 'obsidian' ? '#f97316' : '#e5b84b', 3, 3);
   });
   return applyPixelOutline(c, '#17120e');
 }
@@ -1614,14 +1821,44 @@ function drawOre24(tier: 'copper' | 'iron' | 'mithril' | 'starlight' | 'magma' |
   return applyPixelOutline(c, '#171412');
 }
 
-function drawIngotBar24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight'): HTMLCanvasElement {
+function drawIngotBar24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight' | 'magma' | 'obsidian'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
     const dark =
-      tier === 'starlight' ? '#6b21a8' : tier === 'mithril' ? '#075985' : tier === 'iron' ? '#475569' : '#92400e';
+      tier === 'obsidian'
+        ? '#1e1b2e'
+        : tier === 'magma'
+          ? '#9a3412'
+          : tier === 'starlight'
+            ? '#6b21a8'
+            : tier === 'mithril'
+              ? '#075985'
+              : tier === 'iron'
+                ? '#475569'
+                : '#92400e';
     const mid =
-      tier === 'starlight' ? '#a855f7' : tier === 'mithril' ? '#38bdf8' : tier === 'iron' ? '#94a3b8' : '#d97706';
+      tier === 'obsidian'
+        ? '#5b21b6'
+        : tier === 'magma'
+          ? '#ea580c'
+          : tier === 'starlight'
+            ? '#a855f7'
+            : tier === 'mithril'
+              ? '#38bdf8'
+              : tier === 'iron'
+                ? '#94a3b8'
+                : '#d97706';
     const hi =
-      tier === 'starlight' ? '#f3e8ff' : tier === 'mithril' ? '#e0f2fe' : tier === 'iron' ? '#f1f5f9' : '#fde68a';
+      tier === 'obsidian'
+        ? '#ddd6fe'
+        : tier === 'magma'
+          ? '#fef08a'
+          : tier === 'starlight'
+            ? '#f3e8ff'
+            : tier === 'mithril'
+              ? '#e0f2fe'
+              : tier === 'iron'
+                ? '#f1f5f9'
+                : '#fde68a';
 
     // Trapezoidal smelted metal bullion ingot
     px(ctx, 4, 12, dark, 16, 6);
@@ -1652,7 +1889,7 @@ function drawWhetstone24(): HTMLCanvasElement {
 
 function drawPqCoupon24(): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    // Classic golden MapleStory-inspired notched Party Quest pass ticket
+    // Classic golden notched Party Quest pass ticket
     px(ctx, 4, 7, '#b45309', 16, 10);
     px(ctx, 5, 8, '#f59e0b', 14, 8);
     px(ctx, 6, 9, '#fef08a', 12, 6);
@@ -1684,7 +1921,7 @@ function drawPqToken24(): HTMLCanvasElement {
 
 function drawSlayerHelm24(): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    // Iconic OSRS Black Slayer Helmet with curved bone horns, spiked obsidian faceplate & crimson visor
+    // Black Slayer Helmet with curved bone horns, spiked obsidian faceplate & crimson visor
     // Curved ivory horns
     px(ctx, 3, 4, '#e7e5e4', 3, 4);
     px(ctx, 4, 3, '#ffffff', 2, 2);
@@ -1715,7 +1952,7 @@ function drawSlayerHelm24(): HTMLCanvasElement {
 
 function drawImbuedHeart24(): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    // OSRS Mythic Imbued Heart — pulsing arcane magenta-violet crystalline heart
+    // Mythic Imbued Heart — pulsing arcane magenta-violet crystalline heart
     px(ctx, 5, 7, '#581c87', 14, 7);
     px(ctx, 6, 5, '#7e22ce', 5, 5);
     px(ctx, 13, 5, '#7e22ce', 5, 5);
@@ -1798,7 +2035,7 @@ function drawRuneEssence24(): HTMLCanvasElement {
 
 function drawRuneStone24(rim: string, sigil: string, core: string): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    // Smooth oval carved OSRS-style rune tablet
+    // Smooth oval carved rune tablet
     px(ctx, 6, 4, '#475569', 12, 16);
     px(ctx, 5, 6, '#334155', 14, 12);
     px(ctx, 7, 5, '#64748b', 10, 14);
@@ -1811,6 +2048,228 @@ function drawRuneStone24(rim: string, sigil: string, core: string): HTMLCanvasEl
     px(ctx, 11, 11, '#ffffff', 2, 2);
   });
   return applyPixelOutline(c, '#14151e');
+}
+
+function drawGrimoire24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Ornate cobalt leather spellbook cover with gold corners & glowing starlight crest
+    px(ctx, 5, 4, '#1e3a8a', 14, 16);
+    px(ctx, 6, 5, '#2563eb', 12, 14);
+    // Book spine & gold clasps
+    px(ctx, 5, 4, '#172554', 3, 16);
+    px(ctx, 7, 4, '#f59e0b', 1, 16);
+    px(ctx, 5, 4, '#fde047', 3, 2);
+    px(ctx, 17, 4, '#fde047', 2, 2);
+    px(ctx, 5, 18, '#fde047', 3, 2);
+    px(ctx, 17, 18, '#fde047', 2, 2);
+    // Cream parchment page edges on right & bottom
+    px(ctx, 18, 6, '#f5e6c4', 2, 12);
+    px(ctx, 8, 19, '#e7d2a4', 11, 1);
+    // Glowing arcane star rune on cover
+    px(ctx, 12, 8, '#7dd3fc', 2, 8);
+    px(ctx, 9, 11, '#7dd3fc', 8, 2);
+    px(ctx, 12, 11, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#101628');
+}
+
+function drawQuiver24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Fletched emerald & gold arrows poking out the top-right mouth
+    px(ctx, 13, 3, '#4ade80', 3, 3);
+    px(ctx, 16, 4, '#facc15', 3, 3);
+    px(ctx, 11, 4, '#86efac', 2, 3);
+    px(ctx, 12, 6, '#a16207', 2, 3);
+    px(ctx, 15, 6, '#a16207', 2, 3);
+    // Diagonal stitched leather quiver body
+    for (let i = 0; i < 10; i++) {
+      const qx = 12 - Math.floor(i * 0.7);
+      const qy = 8 + i;
+      px(ctx, qx, qy, '#78350f', 6, 3);
+      px(ctx, qx + 1, qy, '#b45309', 4, 2);
+    }
+    // Gold lip trim & forest wind-charm strap
+    px(ctx, 11, 8, '#eab308', 7, 2);
+    px(ctx, 7, 13, '#22c55e', 6, 2);
+    px(ctx, 5, 18, '#eab308', 5, 2);
+  });
+  return applyPixelOutline(c, '#1a130c');
+}
+
+function drawSlimeGel24(variant: 'vial' | 'core' = 'vial'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    if (variant === 'core') {
+      // Shimmering concentrated emerald slime core glob
+      px(ctx, 6, 9, '#15803d', 12, 10);
+      px(ctx, 5, 12, '#166534', 14, 6);
+      px(ctx, 8, 6, '#22c55e', 8, 12);
+      px(ctx, 7, 10, '#4ade80', 10, 7);
+      px(ctx, 9, 8, '#bbf7d0', 4, 4);
+      px(ctx, 10, 9, '#ffffff', 2, 2);
+      px(ctx, 15, 13, '#86efac', 2, 2);
+      return;
+    }
+    // Corked glass reagent jar filled with vibrant emerald slime gel
+    px(ctx, 9, 3, '#b88454', 6, 3);
+    px(ctx, 8, 6, '#cbd5e1', 8, 2);
+    px(ctx, 6, 8, '#94a3b8', 12, 12);
+    px(ctx, 7, 9, '#16a34a', 10, 10);
+    px(ctx, 7, 10, '#4ade80', 10, 5);
+    px(ctx, 8, 11, '#bbf7d0', 3, 3);
+    px(ctx, 8, 11, '#ffffff', 2, 1);
+    px(ctx, 13, 14, '#86efac', 2, 2);
+  });
+  return applyPixelOutline(c, '#0e1f14');
+}
+
+function drawSilkSpool24(variant: 'silk' | 'twine' = 'silk'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const threadDark = variant === 'twine' ? '#a16207' : '#94a3b8';
+    const threadMid = variant === 'twine' ? '#eab308' : '#e2e8f0';
+    const threadHi = variant === 'twine' ? '#fef08a' : '#ffffff';
+    // Wooden top and bottom spool flanges
+    px(ctx, 5, 4, '#7c4a21', 14, 3);
+    px(ctx, 6, 4, '#b87a42', 12, 1);
+    px(ctx, 5, 17, '#7c4a21', 14, 3);
+    px(ctx, 6, 17, '#b87a42', 12, 1);
+    // Wound thread cylinder with diagonal sheen
+    px(ctx, 7, 7, threadDark, 10, 10);
+    px(ctx, 8, 7, threadMid, 8, 10);
+    px(ctx, 8, 9, threadHi, 7, 2);
+    px(ctx, 8, 13, threadHi, 7, 2);
+    // Loose trailing strand
+    px(ctx, 17, 11, threadHi, 2, 1);
+    px(ctx, 18, 12, threadMid, 2, 3);
+  });
+  return applyPixelOutline(c, '#1c1510');
+}
+
+function drawHeartcore24(variant: 'blightwood' | 'caldera' = 'blightwood'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const outer = variant === 'caldera' ? '#7f1d1d' : '#14532d';
+    const mid = variant === 'caldera' ? '#ea580c' : '#16a34a';
+    const hi = variant === 'caldera' ? '#fde047' : '#86efac';
+    const bark = variant === 'caldera' ? '#292524' : '#5c3a21';
+    // Encasing ancient roots / obsidian ribs
+    px(ctx, 6, 4, bark, 12, 16);
+    px(ctx, 4, 7, bark, 16, 10);
+    // Pulsing organic elemental core crystal inside
+    px(ctx, 7, 6, outer, 10, 12);
+    px(ctx, 6, 8, mid, 12, 8);
+    px(ctx, 8, 7, mid, 8, 10);
+    px(ctx, 9, 9, hi, 6, 6);
+    px(ctx, 11, 10, '#ffffff', 2, 3);
+    // Ambient spark motes
+    px(ctx, 4, 4, hi, 1, 2);
+    px(ctx, 19, 17, hi, 2, 1);
+  });
+  return applyPixelOutline(c, '#16110e');
+}
+
+function drawBrassLures24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Gleaming brass spinner fishing lure with crimson feather & treble hook
+    px(ctx, 10, 3, '#fde047', 4, 2);
+    px(ctx, 9, 5, '#d97706', 6, 8);
+    px(ctx, 10, 6, '#facc15', 4, 6);
+    px(ctx, 10, 6, '#fef9c3', 2, 3);
+    // Crimson feather tuft
+    px(ctx, 9, 13, '#dc2626', 6, 3);
+    px(ctx, 10, 14, '#f87171', 4, 2);
+    // Curved treble steel hooks
+    px(ctx, 11, 16, '#cbd5e1', 2, 4);
+    px(ctx, 8, 17, '#e2e8f0', 3, 2);
+    px(ctx, 13, 17, '#e2e8f0', 3, 2);
+    px(ctx, 7, 16, '#ffffff', 1, 1);
+    px(ctx, 16, 16, '#ffffff', 1, 1);
+  });
+  return applyPixelOutline(c, '#1c150f');
+}
+
+function drawToolHead24(kind: 'hatchet' | 'pick'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    if (kind === 'hatchet') {
+      // Forged iron hatchet head with eye socket & gleaming blade bevel
+      px(ctx, 6, 6, '#475569', 6, 12);
+      px(ctx, 7, 8, '#1e293b', 3, 5); // haft eye socket
+      px(ctx, 11, 5, '#64748b', 6, 14);
+      px(ctx, 13, 6, '#94a3b8', 5, 12);
+      px(ctx, 17, 6, '#f8fafc', 2, 12); // razor edge
+    } else {
+      // Quenched bronze pickaxe head (curved arc with central haft socket)
+      px(ctx, 9, 8, '#9a4d1e', 6, 6);
+      px(ctx, 11, 9, '#3b2416', 2, 4); // socket eye
+      px(ctx, 4, 10, '#d97736', 16, 3);
+      px(ctx, 6, 9, '#f59e0b', 12, 2);
+      px(ctx, 3, 12, '#fdba74', 4, 3);
+      px(ctx, 17, 12, '#fdba74', 4, 3);
+      px(ctx, 3, 14, '#fef3c7', 2, 1);
+      px(ctx, 19, 14, '#fef3c7', 2, 1);
+    }
+  });
+  return applyPixelOutline(c, '#16120e');
+}
+
+function drawBriarFang24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Curved ivory spider fang dripping with bright emerald venom
+    px(ctx, 6, 4, '#a8a29e', 5, 4);
+    px(ctx, 7, 4, '#f5f5f4', 4, 3);
+    px(ctx, 8, 7, '#d6d3d1', 5, 4);
+    px(ctx, 9, 7, '#ffffff', 3, 3);
+    px(ctx, 10, 10, '#e7e5e4', 5, 4);
+    px(ctx, 12, 13, '#4ade80', 5, 4);
+    px(ctx, 14, 16, '#22c55e', 4, 3);
+    px(ctx, 16, 18, '#bbf7d0', 2, 2);
+    // Venom droplet
+    px(ctx, 17, 13, '#4ade80', 2, 2);
+  });
+  return applyPixelOutline(c, '#141a14');
+}
+
+function drawWarSigil24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Charred iron citadel war-standard with crimson crest & molten emblem
+    px(ctx, 4, 4, '#94a3b8', 16, 2);
+    px(ctx, 11, 3, '#fde047', 2, 3);
+    px(ctx, 6, 6, '#7f1d1d', 12, 11);
+    px(ctx, 7, 7, '#dc2626', 10, 9);
+    px(ctx, 8, 16, '#7f1d1d', 8, 3);
+    px(ctx, 10, 19, '#991b1b', 4, 2);
+    // Iron-and-gold war sigil diamond
+    px(ctx, 11, 8, '#facc15', 2, 7);
+    px(ctx, 9, 10, '#facc15', 6, 3);
+    px(ctx, 11, 10, '#fef9c3', 2, 2);
+  });
+  return applyPixelOutline(c, '#1a0e0e');
+}
+
+function drawRelicCrystal24(variant: 'mirage' | 'glacier'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const isMirage = variant === 'mirage';
+    const dark = isMirage ? '#b45309' : '#0369a1';
+    const mid = isMirage ? '#f59e0b' : '#38bdf8';
+    const hi = isMirage ? '#fef08a' : '#e0f2fe';
+    // Faceted prism / glacier shard
+    px(ctx, 10, 3, hi, 4, 3);
+    px(ctx, 8, 6, mid, 8, 5);
+    px(ctx, 6, 10, dark, 12, 6);
+    px(ctx, 7, 10, mid, 10, 5);
+    px(ctx, 9, 16, dark, 6, 4);
+    // Crisp specular prism planes
+    px(ctx, 9, 6, hi, 3, 9);
+    px(ctx, 11, 9, '#ffffff', 2, 4);
+    if (isMirage) {
+      // Sunburst side gleams
+      px(ctx, 17, 6, '#fde047', 2, 2);
+      px(ctx, 5, 16, '#fb923c', 2, 2);
+    } else {
+      // Rime frost crystals
+      px(ctx, 4, 8, '#bae6fd', 2, 2);
+      px(ctx, 18, 12, '#e0f2fe', 2, 2);
+    }
+  });
+  return applyPixelOutline(c, '#141926');
 }
 
 const itemCanvasCache = new Map<string, HTMLCanvasElement>();

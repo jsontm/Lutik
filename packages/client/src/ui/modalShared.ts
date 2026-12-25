@@ -137,12 +137,13 @@ import {
   TRIAL_SKIN_UNLOCK_WAVE,
   WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WOODCUTTING_TREE_TIERS,
+  getParentOverworldZone,
   getRegionForZoneId,
-  OVERWORLD_BLUEPRINTS,
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
   ZONE_DIARIES,
+  ZONE_METADATA,
   computeMarketSalePayout,
   type BasicAttackDef,
   type ChatMessage,
@@ -1669,7 +1670,7 @@ export function renderCompactShopGrid(
 
 
 export function focusWorldMapZone(zoneId: string): void {
-  const normalized = zoneId.startsWith('valenhold_') ? 'valenhold' : LAIR_PARENT_ZONE[zoneId] ?? zoneId;
+  const normalized = getParentOverworldZone(zoneId);
   if (WORLD_MAP_ZONE_MAP[normalized]) {
     const reg = getRegionForZoneId(normalized);
     modalUiState.worldMapLayer = 'region';
@@ -1693,12 +1694,9 @@ export function locateFriendOnWorldMap(friendName: string, zoneId?: string | nul
   modalUiState.worldMapFocusY = 0.5;
   modalUiState.worldMapScrollLeft = 0;
   modalUiState.worldMapScrollTop = 0;
-  const normalized = zoneId?.startsWith('valenhold_')
-    ? 'valenhold'
-    : zoneId
-      ? LAIR_PARENT_ZONE[zoneId] ?? zoneId
-      : null;
-  if (normalized && WORLD_MAP_ZONE_MAP[normalized] && OVERWORLD_BLUEPRINTS[normalized]) {
+  const normalized = zoneId ? getParentOverworldZone(zoneId) : null;
+  const meta = normalized ? ZONE_METADATA[normalized] : undefined;
+  if (normalized && WORLD_MAP_ZONE_MAP[normalized] && meta && !meta.isInterior) {
     const reg = getRegionForZoneId(normalized);
     modalUiState.worldMapRegionId = reg.id;
     modalUiState.worldMapZoneViewId = normalized;
