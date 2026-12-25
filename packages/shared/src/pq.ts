@@ -1,30 +1,231 @@
 import type { Rarity } from './types.js';
 
+export type PqStageKind =
+  | 'kill_count'
+  | 'coupon_collect'
+  | 'activate_obelisks'
+  | 'rune_puzzle'
+  | 'defeat_boss'
+  | 'pass_collect'
+  | 'search_reliquaries'
+  | 'defeat_miniboss'
+  | 'lantern_hunt'
+  | 'weight_plates'
+  | 'star_sequence'
+  | 'miniboss_chimes'
+  | 'bonus_room';
+
 export interface PqStageDef {
   title: string;
   objectiveText: string;
-  kind: 'kill_count' | 'coupon_collect' | 'activate_obelisks' | 'rune_puzzle' | 'defeat_boss';
+  kind: PqStageKind;
   goal: number;
   spawns: Array<{ templateId: string; x: number; y: number }>;
+  /** Optional zone title shown on HUD / portal when this stage owns its own connected map */
+  roomName?: string;
+}
+
+export interface PqMilestoneRewardDef {
+  id: string;
+  requiredClears: number;
+  /** If set, can be claimed repeatedly every N clears (e.g. 10, 20, 30...) */
+  repeatableEvery?: number;
+  templateId: string;
+  title: string;
+  note: string;
 }
 
 export interface PqDefinition {
   id: string;
   name: string;
   minLevel: number;
+  recommendedLevelRange?: string;
   recommendedParty: string;
   durationMs: number;
   mapTemplateId: string;
+  /** When true, every stage is its own connected one-way instanced chamber */
+  multiZone?: boolean;
   description: string;
   rewardXp: number;
   rewardGold: number;
   rewardStones: number;
   rewardTokens: number;
   guaranteedMinRarity: Rarity;
+  /** Exclusive rewards unlocked strictly by clearing this PQ multiple times */
+  milestones?: PqMilestoneRewardDef[];
   stages: PqStageDef[];
 }
 
+/** Computes how many claims of `milestone` are currently ready for `clears` and `alreadyClaimed`. */
+export function getAvailablePqMilestoneClaims(
+  milestone: PqMilestoneRewardDef,
+  clears: number,
+  alreadyClaimed: number
+): number {
+  const safeClears = Math.max(0, Math.floor(clears || 0));
+  const safeClaimed = Math.max(0, Math.floor(alreadyClaimed || 0));
+  if (milestone.repeatableEvery && milestone.repeatableEvery > 0) {
+    if (safeClears < milestone.requiredClears) return 0;
+    const totalEarned = 1 + Math.floor((safeClears - milestone.requiredClears) / milestone.repeatableEvery);
+    return Math.max(0, totalEarned - safeClaimed);
+  }
+  return safeClears >= milestone.requiredClears && safeClaimed < 1 ? 1 : 0;
+}
+
 export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
+  fractured_belfry: {
+    id: 'fractured_belfry',
+    name: 'Fractured Belfry PQ',
+    minLevel: 10,
+    recommendedLevelRange: 'Lv.10–15',
+    recommendedParty: '2–4 Players',
+    durationMs: 25 * 60 * 1000,
+    mapTemplateId: 'pq_belfry',
+    multiZone: true,
+    description:
+      'Flagship 9-Zone One-Way Expedition (Lv.10–15): ascend the ancient clockwork spire through 9 connected chambers — Gear Pass Hunt, Reliquary Caskets, Twin Sentinels Miniboss, Shadowed Lantern Passage, Echoing Weight Plates, Ascending Star-Walk, Bell-Ringer Miniboss, Horologium Final Boss, and the 45s Gilded Bell-Vault!',
+    rewardXp: 3600,
+    rewardGold: 520,
+    rewardStones: 4,
+    rewardTokens: 5,
+    guaranteedMinRarity: 'rare',
+    milestones: [
+      {
+        id: 'belfry_monocle_3',
+        requiredClears: 3,
+        templateId: 'belfry_apprentice_monocle',
+        title: '3 Clears — Belfry Apprentice Monocle',
+        note: 'Rare Eyewear (+4 ATK/MAG/DEF, +35 HP, +2% Crit, +3% SPD • 5 Scroll Slots)'
+      },
+      {
+        id: 'belfry_spectacles_10',
+        requiredClears: 10,
+        repeatableEvery: 10,
+        templateId: 'cracked_astrolabe_spectacles',
+        title: '10 Clears — Cracked Astrolabe Spectacles',
+        note: 'Signature Epic Eyewear (+10 ATK/MAG, +8 DEF, +85 HP, +6% Crit/SPD, 7 Scroll Slots + ★ Aspect • Repeatable every 10 clears!)'
+      },
+      {
+        id: 'belfry_gilded_25',
+        requiredClears: 25,
+        templateId: 'gilded_astrolabe_spectacles',
+        title: '25 Clears — Gilded Astrolabe Spectacles',
+        note: 'Mythic Veteran Eyewear (+16 ATK/MAG, +12 DEF, +135 HP, +9% Crit/SPD, 7 Scroll Slots + ★ Aspect)'
+      }
+    ],
+    stages: [
+      {
+        title: 'Stage 1: Belfry Vestibule',
+        roomName: 'Belfry Vestibule (1/9)',
+        objectiveText: 'Slay Clockwork Rats & Gargoyles and collect 10 Belfry Gear Passes',
+        kind: 'pass_collect',
+        goal: 10,
+        spawns: [
+          { templateId: 'clockwork_rat', x: 5, y: 10 },
+          { templateId: 'clockwork_rat', x: 8, y: 9 },
+          { templateId: 'clockwork_rat', x: 15, y: 9 },
+          { templateId: 'clockwork_rat', x: 18, y: 10 },
+          { templateId: 'clockwork_rat', x: 7, y: 6 },
+          { templateId: 'clockwork_rat', x: 16, y: 6 },
+          { templateId: 'belfry_gargoyle', x: 5, y: 4 },
+          { templateId: 'belfry_gargoyle', x: 11, y: 5 },
+          { templateId: 'belfry_gargoyle', x: 18, y: 4 },
+          { templateId: 'clockwork_rat', x: 12, y: 8 },
+          { templateId: 'belfry_gargoyle', x: 9, y: 4 },
+          { templateId: 'belfry_gargoyle', x: 14, y: 4 }
+        ]
+      },
+      {
+        title: 'Stage 2: Cracked Reliquaries',
+        roomName: 'Vault of Cracked Reliquaries (2/9)',
+        objectiveText: 'Crack open Reliquary Caskets to find 5 hidden Gear Passes (beware trapped mimics!)',
+        kind: 'search_reliquaries',
+        goal: 5,
+        spawns: [
+          { templateId: 'clockwork_rat', x: 10, y: 8 },
+          { templateId: 'clockwork_rat', x: 13, y: 8 }
+        ]
+      },
+      {
+        title: 'Stage 3: Twin Sentinels Miniboss',
+        roomName: 'Gallery of the Twin Sentinels (3/9)',
+        objectiveText: 'Shatter the 2 Aegis Pylons to break his shield, then defeat the Brass Automaton Captain!',
+        kind: 'defeat_miniboss',
+        goal: 1,
+        spawns: [
+          { templateId: 'brass_automaton_captain', x: 13, y: 5 },
+          { templateId: 'pendulum_construct', x: 7, y: 8 },
+          { templateId: 'pendulum_construct', x: 18, y: 8 },
+          { templateId: 'belfry_gargoyle', x: 13, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 4: Shadowed Passage',
+        roomName: 'The Shadowed Passage (4/9)',
+        objectiveText: 'Fan out in the dark: ignite all 3 Brazier Lanterns and slay 6 Shadow Lurkers',
+        kind: 'lantern_hunt',
+        goal: 9,
+        spawns: [
+          { templateId: 'shadow_lurker', x: 5, y: 9 },
+          { templateId: 'shadow_lurker', x: 9, y: 6 },
+          { templateId: 'shadow_lurker', x: 13, y: 8 },
+          { templateId: 'shadow_lurker', x: 17, y: 6 },
+          { templateId: 'shadow_lurker', x: 20, y: 9 },
+          { templateId: 'shadow_lurker', x: 13, y: 4 },
+          { templateId: 'shadow_lurker', x: 7, y: 4 },
+          { templateId: 'shadow_lurker', x: 19, y: 4 }
+        ]
+      },
+      {
+        title: 'Stage 5: Hall of Echoing Weights',
+        roomName: 'Hall of Echoing Weights (5/9)',
+        objectiveText: 'Stand on 3 of the 5 Brass Floor Plates (I–V) and tap the Astrolabe Arbiter to test harmony!',
+        kind: 'weight_plates',
+        goal: 3,
+        spawns: []
+      },
+      {
+        title: 'Stage 6: Ascending Star-Walk',
+        roomName: 'The Ascending Star-Walk (6/9)',
+        objectiveText: 'Cross all 5 Astral Rows by finding the safe Star Tile (1–3) on each row — safe tiles glow gold for teammates!',
+        kind: 'star_sequence',
+        goal: 5,
+        spawns: []
+      },
+      {
+        title: 'Stage 7: Bell-Ringer Miniboss',
+        roomName: 'Antechamber of the Bell-Ringer (7/9)',
+        objectiveText: 'Defeat the Belfry Chronomancer! Ring Bronze Chimes I → II → III in order to stun & shatter him!',
+        kind: 'miniboss_chimes',
+        goal: 1,
+        spawns: [
+          { templateId: 'belfry_chronomancer', x: 13, y: 5 },
+          { templateId: 'clockwork_knight', x: 8, y: 8 },
+          { templateId: 'clockwork_knight', x: 17, y: 8 }
+        ]
+      },
+      {
+        title: 'Stage 8: Shattered Orrery (Final Boss)',
+        roomName: 'The Shattered Orrery (8/9)',
+        objectiveText: 'Vanquish Horologium, Sovereign of the Fracture to unlock the 45s Gilded Bell-Vault!',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'horologium_boss', x: 14, y: 6 },
+          { templateId: 'clockwork_knight', x: 8, y: 9 },
+          { templateId: 'clockwork_knight', x: 19, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 9: Gilded Bell-Vault (Bonus)',
+        roomName: 'The Gilded Bell-Vault (9/9)',
+        objectiveText: 'Plunder as many Golden Vault Chests as you can before the 45s Bonus Timer expires!',
+        kind: 'bonus_room',
+        goal: 10,
+        spawns: []
+      }
+    ]
+  },
   moonlit_crypt: {
     id: 'moonlit_crypt',
     name: 'Moonlit Crypt PQ',
@@ -376,6 +577,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
 };
 
 export const PQ_LIST: PqDefinition[] = [
+  PQ_DEFINITIONS.fractured_belfry,
   PQ_DEFINITIONS.moonlit_crypt,
   PQ_DEFINITIONS.kerning_vault,
   PQ_DEFINITIONS.sunken_sanctum,

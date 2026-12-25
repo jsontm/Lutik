@@ -5,7 +5,15 @@ import {
   RUNE_ESSENCE_TIERS,
   WOODCUTTING_TREE_TIERS
 } from './skilling.js';
-import type { GuildHallUpgradeId, NpcState, ResourceNodeState, TileType, ZoneMapData } from './types.js';
+import type {
+  GuildHallUpgradeId,
+  NpcState,
+  ObeliskState,
+  PortalState,
+  ResourceNodeState,
+  TileType,
+  ZoneMapData
+} from './types.js';
 import {
   isTutorialZoneId,
   TUTORIAL_GROVE_ZONE_ID,
@@ -5823,6 +5831,415 @@ export function createPqMapTemplate(templateId: string, instanceId: string): Zon
     return buildPqDungeon(instanceId, 'Obsidian Crucible (PQ)', 'lava_crack');
   }
   return buildPqDungeon(instanceId, 'Moonlit Crypt (PQ)', 'floor_crypt');
+}
+
+/**
+ * Builds one of the 9 strictly one-way connected chambers of the Lv.10–15 Fractured Belfry PQ.
+ * Every stage `0..7` features a sealed North Ascension Portal that unlocks when its puzzle/boss
+ * clears and leads forward only (no backtracking to earlier rooms).
+ */
+export function createBelfryStageMap(
+  stageIndex: number,
+  zoneId: string,
+  nextZoneId: string | null,
+  nextRoomLabel?: string
+): ZoneBlueprint {
+  const makeNorthPortal = (
+    x: number,
+    targetZoneId: string,
+    targetX: number,
+    targetY: number,
+    lockedHint: string,
+    label?: string
+  ): PortalState => ({
+    id: 'portal_pq_next',
+    x,
+    y: 1,
+    label: label ?? (nextRoomLabel ? `Ascend → ${nextRoomLabel}` : 'Ascend to Next Chamber →'),
+    targetZoneId,
+    targetX,
+    targetY,
+    rect: { minX: x - 1.35, maxX: x + 1.35, minY: 0.65, maxY: 2.25 },
+    edge: 'north',
+    style: 'orb',
+    locked: true,
+    lockedHint
+  });
+
+  const makeExitPortal = (w: number, h: number): PortalState => ({
+    id: 'portal_pq_exit',
+    x: Math.floor(w / 2),
+    y: h - 2,
+    label: 'Return to Valenhold',
+    targetZoneId: 'valenhold',
+    targetX: 21,
+    targetY: 7,
+    rect: { minX: Math.floor(w / 2) - 1.1, maxX: Math.floor(w / 2) + 1.1, minY: h - 1.9, maxY: h - 0.9 },
+    edge: 'south',
+    style: 'path'
+  });
+
+  // Stage 0: Belfry Vestibule (Pass Hunt)
+  if (stageIndex === 0) {
+    const w = 24;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'floor_crypt', 'wall');
+    paintRect(tiles, 10, 1, 13, 14, 'stone');
+    paintRect(tiles, 3, 3, 8, 12, 'floor_sanctum');
+    paintRect(tiles, 15, 3, 20, 12, 'floor_sanctum');
+    tiles[5][6] = 'wall';
+    tiles[5][17] = 'wall';
+    tiles[11][6] = 'wall';
+    tiles[11][17] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Belfry Vestibule (1/9)',
+        subtitle: 'Fractured Belfry PQ • Stage 1',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 12,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: [
+          makeExitPortal(w, h),
+          ...(nextZoneId
+            ? [makeNorthPortal(12, nextZoneId, 12, 13, 'Collect 10 Belfry Gear Passes to unseal the North Gate!')]
+            : [])
+        ],
+        obelisks: []
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 1: Vault of Cracked Reliquaries (8 Caskets — 5 Passes, 3 Trapped Mimics)
+  if (stageIndex === 1) {
+    const w = 24;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'floor_crypt', 'wall');
+    paintRect(tiles, 10, 1, 13, 14, 'stone');
+    paintRect(tiles, 2, 2, 8, 6, 'floor_sanctum');
+    paintRect(tiles, 15, 2, 21, 6, 'floor_sanctum');
+    paintRect(tiles, 2, 8, 8, 13, 'floor_sanctum');
+    paintRect(tiles, 15, 8, 21, 13, 'floor_sanctum');
+    // Alcove divider pillars with generous walkways
+    tiles[4][9] = 'wall';
+    tiles[5][9] = 'wall';
+    tiles[4][14] = 'wall';
+    tiles[5][14] = 'wall';
+    tiles[10][9] = 'wall';
+    tiles[11][9] = 'wall';
+    tiles[10][14] = 'wall';
+    tiles[11][14] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Vault of Cracked Reliquaries (2/9)',
+        subtitle: 'Fractured Belfry PQ • Stage 2',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 12,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(12, nextZoneId, 13, 13, 'Find 5 Gear Passes hidden inside the Reliquary Caskets!')]
+          : [],
+        obelisks: [
+          { id: 'reliquary_1', x: 4, y: 4, activated: false, label: 'Reliquary #1', kind: 'reliquary', badge: '1' },
+          { id: 'reliquary_2', x: 7, y: 4, activated: false, label: 'Reliquary #2', kind: 'reliquary', badge: '2' },
+          { id: 'reliquary_3', x: 16, y: 4, activated: false, label: 'Reliquary #3', kind: 'reliquary', badge: '3' },
+          { id: 'reliquary_4', x: 19, y: 4, activated: false, label: 'Reliquary #4', kind: 'reliquary', badge: '4' },
+          { id: 'reliquary_5', x: 4, y: 10, activated: false, label: 'Reliquary #5', kind: 'reliquary', badge: '5' },
+          { id: 'reliquary_6', x: 7, y: 10, activated: false, label: 'Reliquary #6', kind: 'reliquary', badge: '6' },
+          { id: 'reliquary_7', x: 16, y: 10, activated: false, label: 'Reliquary #7', kind: 'reliquary', badge: '7' },
+          { id: 'reliquary_8', x: 19, y: 10, activated: false, label: 'Reliquary #8', kind: 'reliquary', badge: '8' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 2: Gallery of the Twin Sentinels (Miniboss #1 + 2 Aegis Pylons)
+  if (stageIndex === 2) {
+    const w = 26;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+    paintRect(tiles, 10, 1, 15, 14, 'stone');
+    paintRect(tiles, 3, 4, 22, 11, 'floor_crypt');
+    paintRect(tiles, 10, 3, 15, 11, 'stone');
+    tiles[5][7] = 'wall';
+    tiles[5][18] = 'wall';
+    tiles[11][7] = 'wall';
+    tiles[11][18] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Gallery of the Twin Sentinels (3/9)',
+        subtitle: 'Fractured Belfry PQ • Stage 3 Miniboss',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 13,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(13, nextZoneId, 13, 13, 'Defeat the Brass Automaton Captain to unseal the North Gate!')]
+          : [],
+        obelisks: [
+          { id: 'pylon_west', x: 4, y: 6, activated: false, label: 'West Aegis Pylon', kind: 'pylon', badge: 'W' },
+          { id: 'pylon_east', x: 21, y: 6, activated: false, label: 'East Aegis Pylon', kind: 'pylon', badge: 'E' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 3: The Shadowed Passage (Dark Chamber + 3 Brazier Lanterns + 6 Shadow Lurkers)
+  if (stageIndex === 3) {
+    const w = 26;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'floor_crypt', 'wall');
+    paintRect(tiles, 11, 1, 14, 14, 'stone');
+    paintRect(tiles, 3, 5, 22, 8, 'stone');
+    // Framing shadow pillars (zero overlap with lantern or lurker spawns)
+    tiles[7][6] = 'wall';
+    tiles[6][11] = 'wall';
+    tiles[6][15] = 'wall';
+    tiles[7][20] = 'wall';
+    tiles[11][10] = 'wall';
+    tiles[11][16] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'The Shadowed Passage (4/9)',
+        subtitle: 'Fractured Belfry PQ • Stage 4 (Darkness)',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        isDarkChamber: true,
+        spawnX: 13,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(13, nextZoneId, 13, 13, 'Ignite all 3 Brazier Lanterns & slay 6 Shadow Lurkers!')]
+          : [],
+        obelisks: [
+          { id: 'lantern_west', x: 4, y: 6, activated: false, label: 'West Brazier Lantern', kind: 'lantern', badge: 'W' },
+          { id: 'lantern_north', x: 13, y: 3, activated: false, label: 'North Brazier Lantern', kind: 'lantern', badge: 'N' },
+          { id: 'lantern_east', x: 22, y: 6, activated: false, label: 'East Brazier Lantern', kind: 'lantern', badge: 'E' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 4: Hall of Echoing Weights (5 Numbered Floor Plates I-V + Central Astrolabe Arbiter)
+  if (stageIndex === 4) {
+    const w = 26;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+    paintRect(tiles, 4, 3, 21, 12, 'stone');
+    paintRect(tiles, 9, 6, 16, 10, 'floor_crypt');
+    tiles[3][4] = 'wall';
+    tiles[3][21] = 'wall';
+    tiles[12][4] = 'wall';
+    tiles[12][21] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Hall of Echoing Weights (5/9)',
+        subtitle: 'Fractured Belfry PQ • Stage 5 Group Puzzle',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 13,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(13, nextZoneId, 14, 17, 'Align 3 of the 5 Brass Floor Plates and check with the Arbiter!')]
+          : [],
+        obelisks: [
+          { id: 'plate_1', x: 5, y: 9, activated: false, label: 'Brass Plate I', kind: 'weight_plate', badge: 'I', stateTag: 'idle' },
+          { id: 'plate_2', x: 8, y: 5, activated: false, label: 'Brass Plate II', kind: 'weight_plate', badge: 'II', stateTag: 'idle' },
+          { id: 'plate_3', x: 13, y: 4, activated: false, label: 'Brass Plate III', kind: 'weight_plate', badge: 'III', stateTag: 'idle' },
+          { id: 'plate_4', x: 18, y: 5, activated: false, label: 'Brass Plate IV', kind: 'weight_plate', badge: 'IV', stateTag: 'idle' },
+          { id: 'plate_5', x: 21, y: 9, activated: false, label: 'Brass Plate V', kind: 'weight_plate', badge: 'V', stateTag: 'idle' },
+          { id: 'belfry_arbiter', x: 13, y: 9, activated: false, label: 'Astrolabe Arbiter', kind: 'arbiter', badge: '?' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 5: The Ascending Star-Walk (5 Separated Abyss Rows × 3 Stepping Tiles + Summit Ledge)
+  if (stageIndex === 5) {
+    const w = 28;
+    const h = 19;
+    const tiles = makeGrid(w, h, 'water', 'wall');
+    // Summit Ledge (y = 1..2)
+    paintRect(tiles, 5, 1, 22, 2, 'floor_sanctum');
+    // 5 Separated Stepping Ledges separated by impassable abyss water rows (y = 3, 6, 9, 12, 15)
+    const rowTileYs = [16, 13, 10, 7, 4]; // Row 0 (bottom start) -> Row 4 (top before summit)
+    const colXs = [8, 14, 20];
+    const starTiles: ObeliskState[] = [];
+    for (let r = 0; r < rowTileYs.length; r++) {
+      const ty = rowTileYs[r]!;
+      paintRect(tiles, 5, ty, 22, ty + 1, r % 2 === 0 ? 'stone' : 'floor_crypt');
+      for (let c = 0; c < colXs.length; c++) {
+        starTiles.push({
+          id: `star_r${r}_c${c}`,
+          x: colXs[c]!,
+          y: ty,
+          activated: false,
+          label: `Row ${r + 1} • Tile ${c + 1}`,
+          kind: 'star_tile',
+          badge: String(c + 1),
+          stateTag: 'idle',
+          row: r,
+          col: c
+        });
+      }
+    }
+    return {
+      map: {
+        id: zoneId,
+        name: 'The Ascending Star-Walk (6/9)',
+        subtitle: 'Fractured Belfry PQ • Stage 6 Trial Bridge',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 14,
+        spawnY: 17,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(14, nextZoneId, 13, 13, 'Reach the Summit Ledge by finding the safe Star Tile on all 5 rows!')]
+          : [],
+        obelisks: starTiles
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 6: Antechamber of the Bell-Ringer (Miniboss #2 + 3 Ordered Bronze Chimes I -> II -> III)
+  if (stageIndex === 6) {
+    const w = 26;
+    const h = 16;
+    const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+    paintRect(tiles, 6, 3, 19, 12, 'stone');
+    paintRect(tiles, 10, 4, 15, 9, 'floor_crypt');
+    tiles[4][5] = 'wall';
+    tiles[4][20] = 'wall';
+    tiles[11][5] = 'wall';
+    tiles[11][20] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'Antechamber of the Bell-Ringer (7/9)',
+        subtitle: 'Fractured Belfry PQ • Stage 7 Miniboss',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 13,
+        spawnY: 13,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [makeNorthPortal(13, nextZoneId, 14, 15, 'Defeat the Belfry Chronomancer to unseal the Shattered Orrery!')]
+          : [],
+        obelisks: [
+          { id: 'chime_1', x: 4, y: 8, activated: false, label: 'Bronze Chime I', kind: 'chime', badge: 'I' },
+          { id: 'chime_2', x: 13, y: 3, activated: false, label: 'Bronze Chime II', kind: 'chime', badge: 'II' },
+          { id: 'chime_3', x: 21, y: 8, activated: false, label: 'Bronze Chime III', kind: 'chime', badge: 'III' }
+        ]
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 7: The Shattered Orrery (Final Boss — Horologium, Sovereign of the Fracture)
+  if (stageIndex === 7) {
+    const w = 28;
+    const h = 18;
+    const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+    paintRect(tiles, 4, 3, 23, 14, 'floor_crypt');
+    paintRect(tiles, 12, 1, 15, 16, 'stone');
+    paintRect(tiles, 4, 7, 23, 10, 'stone');
+    tiles[5][7] = 'wall';
+    tiles[5][20] = 'wall';
+    tiles[12][7] = 'wall';
+    tiles[12][20] = 'wall';
+    return {
+      map: {
+        id: zoneId,
+        name: 'The Shattered Orrery (8/9)',
+        subtitle: 'Fractured Belfry PQ • Final Boss Sanctum',
+        width: w,
+        height: h,
+        isSafeZone: false,
+        isInstance: true,
+        spawnX: 14,
+        spawnY: 15,
+        tiles,
+        npcs: [],
+        portals: nextZoneId
+          ? [
+              makeNorthPortal(
+                14,
+                nextZoneId,
+                12,
+                13,
+                'Vanquish Horologium to unlock the 45s Gilded Bell-Vault!',
+                'Enter Gilded Bell-Vault (Bonus!)'
+              )
+            ]
+          : [],
+        obelisks: []
+      },
+      spawns: []
+    };
+  }
+
+  // Stage 8: The Gilded Bell-Vault (45s Bonus Treasure Room — 10 Golden Chests!)
+  const w = 24;
+  const h = 16;
+  const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+  paintRect(tiles, 10, 2, 13, 14, 'bridge');
+  paintRect(tiles, 3, 3, 20, 12, 'stone');
+  paintRect(tiles, 10, 2, 13, 14, 'bridge');
+  return {
+    map: {
+      id: zoneId,
+      name: 'The Gilded Bell-Vault (9/9)',
+      subtitle: 'Fractured Belfry PQ • 45s Bonus Vault',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      isInstance: true,
+      spawnX: 12,
+      spawnY: 13,
+      tiles,
+      npcs: [],
+      portals: [makeExitPortal(w, h)],
+      obelisks: []
+    },
+    spawns: []
+  };
 }
 
 export function buildGuildHallMap(

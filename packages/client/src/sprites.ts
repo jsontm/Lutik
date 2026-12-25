@@ -3098,10 +3098,218 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // Fractured Belfry PQ — Clockwork Rat (bronze wind-up rodent with brass gear back, ruby eye & coiled key tail)
+  m.set(
+    'clockwork_rat',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Brass wind-up key & spinning dorsal cog
+        px(ctx, 11, 10, '#f59e0b', 6, 3);
+        px(ctx, 13, 12, '#b45309', 2, 4);
+        px(ctx, 12, 11, '#fde68a', 2, 1);
+        // Rounded riveted bronze body
+        fillPixelEllipse(ctx, 15, 20, 8, 5, '#92400e');
+        fillPixelEllipse(ctx, 15, 19, 7, 4, '#b45309');
+        px(ctx, 11, 17, '#d97706', 7, 2);
+        px(ctx, 12, 18, '#fbbf24', 2, 2);
+        // Snout, whiskers & glowing ruby eye (facing right)
+        px(ctx, 21, 17, '#b45309', 6, 4);
+        px(ctx, 26, 18, '#78350f', 2, 2);
+        px(ctx, 22, 15, '#d97706', 3, 3);
+        px(ctx, 23, 16, '#fbbf24', 1, 1);
+        px(ctx, 23, 18, '#ef4444', 2, 2);
+        px(ctx, 24, 18, '#fecaca', 1, 1);
+        // Scuttling brass claws & coiled spring tail
+        px(ctx, 10, 24, '#78350f', 3, 3);
+        px(ctx, 19, 24, '#78350f', 3, 3);
+        px(ctx, 5, 18, '#d97706', 3, 2);
+        px(ctx, 3, 16, '#fbbf24', 3, 2);
+        px(ctx, 4, 14, '#fde68a', 2, 2);
+      }),
+      '#1c1108'
+    )
+  );
+
+  // Fractured Belfry PQ — Belfry Gargoyle (weathered slate stone sentry with folded bat-wings & glowing amber eyes)
+  m.set(
+    'belfry_gargoyle',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Jagged stone bat-wings flared behind shoulders
+        px(ctx, 3, 9, '#475569', 7, 9);
+        px(ctx, 4, 7, '#64748b', 5, 4);
+        px(ctx, 22, 9, '#475569', 7, 9);
+        px(ctx, 23, 7, '#64748b', 5, 4);
+        px(ctx, 5, 11, '#94a3b8', 3, 2);
+        px(ctx, 24, 11, '#94a3b8', 3, 2);
+        // Muscular crouched stone torso & brass collar
+        px(ctx, 10, 12, '#64748b', 12, 11);
+        px(ctx, 12, 13, '#94a3b8', 8, 5);
+        px(ctx, 11, 22, '#475569', 4, 5);
+        px(ctx, 17, 22, '#475569', 4, 5);
+        px(ctx, 10, 26, '#cbd5e1', 4, 2);
+        px(ctx, 18, 26, '#cbd5e1', 4, 2);
+        // Horned stone head & molten amber eyes
+        px(ctx, 10, 4, '#94a3b8', 2, 4);
+        px(ctx, 20, 4, '#94a3b8', 2, 4);
+        px(ctx, 11, 6, '#64748b', 10, 7);
+        px(ctx, 12, 7, '#94a3b8', 8, 3);
+        px(ctx, 12, 9, '#f59e0b', 3, 2);
+        px(ctx, 17, 9, '#f59e0b', 3, 2);
+        px(ctx, 13, 9, '#fef08a', 1, 1);
+        px(ctx, 18, 9, '#fef08a', 1, 1);
+      }),
+      '#131720'
+    )
+  );
+
+  // Fractured Belfry PQ — Brass Automaton Captain (Miniboss #1: gilded clockwork colossus with cyan core & halberd)
+  m.set(
+    'brass_automaton',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Heavy iron-and-brass legs
+        px(ctx, 9, 21, '#78350f', 5, 8);
+        px(ctx, 18, 21, '#78350f', 5, 8);
+        px(ctx, 10, 22, '#b45309', 3, 5);
+        px(ctx, 19, 22, '#b45309', 3, 5);
+        // Broad gilded pauldrons & armored chest with cyan Aegis core
+        px(ctx, 4, 9, '#d97706', 6, 7);
+        px(ctx, 5, 10, '#fde047', 4, 3);
+        px(ctx, 22, 9, '#d97706', 6, 7);
+        px(ctx, 23, 10, '#fde047', 4, 3);
+        px(ctx, 9, 10, '#b45309', 14, 12);
+        px(ctx, 11, 11, '#f59e0b', 10, 8);
+        px(ctx, 13, 13, '#0ea5e9', 6, 5);
+        px(ctx, 14, 14, '#bae6fd', 4, 3);
+        px(ctx, 15, 14, '#ffffff', 2, 2);
+        // Crested brass automaton helm & glowing cyan visor slit
+        px(ctx, 14, 2, '#facc15', 4, 3);
+        px(ctx, 11, 4, '#b45309', 10, 7);
+        px(ctx, 12, 5, '#fbbf24', 8, 2);
+        px(ctx, 12, 7, '#38bdf8', 8, 2);
+        px(ctx, 14, 7, '#ffffff', 4, 1);
+        // Brass tower halberd on right side
+        px(ctx, 27, 2, '#94a3b8', 2, 26);
+        px(ctx, 25, 3, '#e2e8f0', 5, 6);
+        px(ctx, 26, 4, '#fef08a', 3, 3);
+      }),
+      '#1a1107'
+    )
+  );
+
+  // Fractured Belfry PQ — Shadow Lurker (Stage 4 Dark Chamber wraith with piercing violet-white eyes)
+  m.set(
+    'shadow_lurker',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Billowing smoky shadow cloak
+        px(ctx, 9, 11, '#1e1b4b', 14, 13);
+        px(ctx, 7, 15, '#312e81', 18, 9);
+        px(ctx, 8, 24, '#1e1b4b', 4, 4);
+        px(ctx, 14, 24, '#312e81', 4, 5);
+        px(ctx, 20, 24, '#1e1b4b', 4, 4);
+        // Clawed wisps reaching forward
+        px(ctx, 4, 14, '#4c1d95', 4, 3);
+        px(ctx, 24, 14, '#4c1d95', 4, 3);
+        px(ctx, 26, 15, '#a855f7', 2, 2);
+        // Hooded shadow head & luminous twin spectral eyes
+        fillPixelEllipse(ctx, 16, 10, 6, 5, '#0f0c29');
+        px(ctx, 12, 6, '#312e81', 8, 2);
+        px(ctx, 12, 9, '#e879f9', 3, 2);
+        px(ctx, 17, 9, '#e879f9', 3, 2);
+        px(ctx, 13, 9, '#ffffff', 1, 1);
+        px(ctx, 18, 9, '#ffffff', 1, 1);
+        // Faint violet ember motes
+        px(ctx, 6, 8, '#c084fc', 2, 2);
+        px(ctx, 25, 9, '#c084fc', 2, 2);
+      }),
+      '#090714'
+    )
+  );
+
+  // Fractured Belfry PQ — Belfry Chronomancer (Miniboss #2: royal-indigo & gold bell-ringer with orbital brass rings)
+  m.set(
+    'belfry_chronomancer',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Golden astrolabe halo behind shoulders
+        px(ctx, 6, 7, '#f59e0b', 20, 2);
+        px(ctx, 5, 9, '#fde047', 2, 10);
+        px(ctx, 25, 9, '#fde047', 2, 10);
+        // Floating indigo & gold chronomancer vestments
+        px(ctx, 9, 12, '#1e3a8a', 14, 14);
+        px(ctx, 11, 13, '#3b82f6', 10, 10);
+        px(ctx, 14, 13, '#f59e0b', 4, 12);
+        px(ctx, 15, 14, '#fef08a', 2, 9);
+        px(ctx, 10, 26, '#1d4ed8', 4, 3);
+        px(ctx, 18, 26, '#1d4ed8', 4, 3);
+        // Hooded time-seer crown & starlit cyan eyes
+        px(ctx, 11, 3, '#1e3a8a', 10, 9);
+        px(ctx, 12, 4, '#f59e0b', 8, 2);
+        px(ctx, 12, 6, '#0f172a', 8, 5);
+        px(ctx, 13, 7, '#38bdf8', 2, 2);
+        px(ctx, 17, 7, '#38bdf8', 2, 2);
+        px(ctx, 13, 7, '#ffffff', 1, 1);
+        px(ctx, 17, 7, '#ffffff', 1, 1);
+        // Bronze Bell-Staff
+        px(ctx, 26, 4, '#b45309', 2, 22);
+        px(ctx, 24, 3, '#fbbf24', 6, 4);
+        px(ctx, 25, 4, '#fef9c3', 3, 2);
+      }),
+      '#0b1124'
+    )
+  );
+
+  // Fractured Belfry PQ — Horologium, Sovereign of the Fracture (Final Boss: gilded astrolabe titan with fractured hourglass core)
+  m.set(
+    'boss_horologium',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Sweeping brass astrolabe wing-gears
+        px(ctx, 1, 7, '#b45309', 7, 13);
+        px(ctx, 2, 9, '#fbbf24', 5, 9);
+        px(ctx, 3, 11, '#fef08a', 2, 5);
+        px(ctx, 24, 7, '#b45309', 7, 13);
+        px(ctx, 25, 9, '#fbbf24', 5, 9);
+        px(ctx, 27, 11, '#fef08a', 2, 5);
+        // Regal midnight-bronze sovereign armor & floating pendulum lower robe
+        px(ctx, 8, 11, '#1e1b4b', 16, 15);
+        px(ctx, 10, 12, '#312e81', 12, 12);
+        px(ctx, 14, 26, '#f59e0b', 4, 4);
+        px(ctx, 15, 27, '#fef08a', 2, 2);
+        // Fractured Hourglass Starlight Core in chest
+        px(ctx, 12, 13, '#f59e0b', 8, 9);
+        px(ctx, 13, 14, '#0284c7', 6, 3);
+        px(ctx, 15, 17, '#ffffff', 2, 2);
+        px(ctx, 13, 19, '#38bdf8', 6, 2);
+        px(ctx, 14, 14, '#e0f2fe', 3, 2);
+        // Radiant Sun-Dial Crown & Sovereign Mask
+        px(ctx, 10, 1, '#fde047', 2, 4);
+        px(ctx, 15, 0, '#fef9c3', 2, 5);
+        px(ctx, 20, 1, '#fde047', 2, 4);
+        px(ctx, 9, 4, '#f59e0b', 14, 2);
+        px(ctx, 10, 6, '#334155', 12, 6);
+        px(ctx, 11, 7, '#fbbf24', 10, 4);
+        px(ctx, 12, 8, '#38bdf8', 3, 2);
+        px(ctx, 17, 8, '#38bdf8', 3, 2);
+        px(ctx, 13, 8, '#ffffff', 1, 1);
+        px(ctx, 18, 8, '#ffffff', 1, 1);
+      }),
+      '#0e0b1a'
+    )
+  );
+
   // Synthesize crisp attack/windup pose frames for bosses & Lv.15–40 biome monsters
   const attackAccentBySprite: Record<string, string> = {
     boss_warden: '#ef4444',
     boss_lich: '#38bdf8',
+    boss_horologium: '#fde047',
+    clockwork_rat: '#fbbf24',
+    belfry_gargoyle: '#f59e0b',
+    brass_automaton: '#38bdf8',
+    shadow_lurker: '#c084fc',
+    belfry_chronomancer: '#7dd3fc',
     king_crab: '#facc15',
     wb_blightwood_elder: '#4ade80',
     wb_ember_titan: '#fb923c',

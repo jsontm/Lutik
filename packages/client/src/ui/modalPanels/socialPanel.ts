@@ -20,6 +20,7 @@ import {
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
   getBagSellAllSummary,
+  getAvailablePqMilestoneClaims,
   getBasicAttacksForClass,
   getBeginnerSpells,
   getBestiaryEntries,
@@ -603,16 +604,70 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
 
   const pqCards = PQ_LIST.map((pq) => {
     const locked = player.level < pq.minLevel;
+    const clears = player.pqClearsById?.[pq.id] ?? 0;
+    const levelRangeText = pq.recommendedLevelRange ?? `Lv.${pq.minLevel}+`;
+    const milestoneTrackHtml =
+      pq.milestones && pq.milestones.length > 0
+        ? `
+          <div class="pq-milestone-track">
+            <div class="pq-milestone-head">
+              <span>Multi-Clear Exclusive Rewards</span>
+              <span class="pq-clears-pill">Your Clears: <strong>${clears}</strong></span>
+            </div>
+            <div class="pq-milestone-list">
+              ${pq.milestones
+                .map((m) => {
+                  const tpl = ITEM_TEMPLATES[m.templateId];
+                  const rarity: Rarity = tpl?.defaultRarity ?? 'epic';
+                  const r = RARITY_TABLE[rarity];
+                  const claimed = player.pqMilestoneClaims?.[m.id] ?? 0;
+                  const available = getAvailablePqMilestoneClaims(m, clears, claimed);
+                  const isRepeatable = Boolean(m.repeatableEvery && m.repeatableEvery > 0);
+                  const nextTarget =
+                    m.repeatableEvery && claimed > 0
+                      ? m.requiredClears + claimed * m.repeatableEvery
+                      : m.requiredClears;
+                  const pct = Math.min(100, Math.round((clears / Math.max(1, nextTarget)) * 100));
+                  const statsText = tpl?.baseStats ? formatStats(tpl.baseStats) : '';
+                  const btnHtml =
+                    available > 0
+                      ? `<button type="button" class="btn-primary btn-xs pq-claim-btn" data-pq-claim-pq="${pq.id}" data-pq-claim-milestone="${m.id}">Claim${available > 1 ? ` (${available})` : ''}</button>`
+                      : claimed > 0 && !isRepeatable
+                        ? `<span class="pq-milestone-done">Claimed ✓</span>`
+                        : `<span class="pq-milestone-need">${clears}/${nextTarget} Clears</span>`;
+                  return `
+                    <div class="pq-milestone-row${available > 0 ? ' is-claimable' : ''}" style="border-color:${available > 0 ? r.color : 'rgba(255,255,255,0.08)'};">
+                      ${renderItemIconTile(m.templateId, rarity, { compact: true, viewerClassId: player.classId })}
+                      <div class="pq-milestone-info">
+                        <div class="pq-milestone-title-row">
+                          <strong style="color:${r.color};">${esc(tpl?.name ?? m.title)}</strong>
+                          <span class="pq-milestone-req">${m.requiredClears} Clears${isRepeatable ? ` (+${m.repeatableEvery})` : ''}</span>
+                        </div>
+                        <div class="pq-milestone-sub">${esc(statsText || m.note)}</div>
+                        <div class="pq-milestone-bar"><span style="width:${pct}%; background:${r.color};"></span></div>
+                      </div>
+                      <div class="pq-milestone-action">${btnHtml}</div>
+                    </div>`;
+                })
+                .join('')}
+            </div>
+          </div>`
+        : '';
+
     return `
-      <div class="pq-card">
+      <div class="pq-card${pq.multiZone ? ' is-featured-pq' : ''}">
         <div class="pq-card-head">
           <strong>${esc(pq.name)}</strong>
-          <span class="item-rarity-pill">Lv.${pq.minLevel}+ • ${pq.recommendedParty}</span>
+          <span class="pq-card-pills">
+            ${pq.multiZone ? `<span class="item-rarity-pill" style="color:#fde047; border-color:rgba(253,224,71,0.45);">${pq.stages.length} Connected Zones</span>` : ''}
+            <span class="item-rarity-pill">${esc(levelRangeText)} • ${esc(pq.recommendedParty)}</span>
+          </span>
         </div>
         <div class="item-stats-line">${esc(pq.description)}</div>
         <div class="item-stats-line" style="color:var(--gold-bright);">
           Rewards: +${pq.rewardXp} XP • +${pq.rewardGold}g • +${pq.rewardTokens} PQ Tokens • +${pq.rewardStones} Stones • Guaranteed ${RARITY_TABLE[pq.guaranteedMinRarity].label}+ Relic
         </div>
+        ${milestoneTrackHtml}
         <div class="item-actions">
           ${
             isMultiPartyLeader && !locked
@@ -862,6 +917,15 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
   container.querySelectorAll<HTMLButtonElement>('[data-pq-buy]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ctx.send({ type: 'pq_buy_reward', templateId: btn.dataset.pqBuy! });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pq-claim-milestone]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pqId = btn.dataset.pqClaimPq;
+      const milestoneId = btn.dataset.pqClaimMilestone;
+      if (pqId && milestoneId) {
+        ctx.send({ type: 'pq_claim_milestone', pqId, milestoneId });
+      }
     });
   });
 }

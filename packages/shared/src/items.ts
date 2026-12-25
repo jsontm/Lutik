@@ -2467,6 +2467,63 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     stackable: false,
     defaultRarity: 'epic'
   },
+  belfry_pass: {
+    id: 'belfry_pass',
+    name: 'Belfry Gear Pass',
+    kind: 'material',
+    minLevel: 10,
+    baseStats: {},
+    icon: 'belfry_pass',
+    description: 'Engraved brass gear seal dropped inside the Fractured Belfry PQ.',
+    sellValue: 5,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  belfry_apprentice_monocle: {
+    id: 'belfry_apprentice_monocle',
+    name: 'Belfry Apprentice Monocle',
+    kind: 'equipment',
+    slot: 'eyewear',
+    minLevel: 10,
+    scrollSlots: 5,
+    baseStats: { attack: 4, magic: 4, defense: 4, maxHp: 35, critChance: 2, speed: 3 },
+    icon: 'belfry_apprentice_monocle',
+    description:
+      'Brass starlight monocle awarded exclusively for completing the Fractured Belfry PQ 3 times.',
+    sellValue: 260,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  cracked_astrolabe_spectacles: {
+    id: 'cracked_astrolabe_spectacles',
+    name: 'Cracked Astrolabe Spectacles',
+    kind: 'equipment',
+    slot: 'eyewear',
+    minLevel: 10,
+    scrollSlots: 7,
+    baseStats: { attack: 10, magic: 10, defense: 8, maxHp: 85, maxMp: 35, critChance: 6, speed: 6 },
+    icon: 'cracked_astrolabe_spectacles',
+    description:
+      'Fractured brass spectacles salvaged from Horologium’s shattered orrery. Prized well into the midgame — earned exclusively from 10 Fractured Belfry PQ clears (repeatable every 10 clears).',
+    sellValue: 640,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  gilded_astrolabe_spectacles: {
+    id: 'gilded_astrolabe_spectacles',
+    name: 'Gilded Astrolabe Spectacles',
+    kind: 'equipment',
+    slot: 'eyewear',
+    minLevel: 15,
+    scrollSlots: 7,
+    baseStats: { attack: 16, magic: 16, defense: 12, maxHp: 135, maxMp: 55, critChance: 9, speed: 9 },
+    icon: 'gilded_astrolabe_spectacles',
+    description:
+      'Flawlessly restored celestial spectacles radiating twin rings of starlight. Awarded exclusively to veterans with 25 Fractured Belfry PQ clears.',
+    sellValue: 1450,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
   slayer_helm: {
     id: 'slayer_helm',
     name: 'Black Slayer Helm',

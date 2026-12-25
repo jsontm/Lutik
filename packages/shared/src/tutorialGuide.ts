@@ -241,7 +241,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     shortTip: 'Worn gear, Cosmetics & Loadouts',
     tagline: 'Inspect worn equipment, total combat stats, Cosmetics/Titles, and 1-click Gear Loadouts.',
     bullets: [
-      'Worn Equipment: Manage Weapon, Offhand, Armor, Helm, Gloves, Boots, Cape, Amulet & Ring — hover or tap any slot to compare stats.',
+      'Worn Equipment: Manage Weapon, Offhand, Armor, Helm, Eyewear, Gloves, Boots, Cape, Amulet & Ring — hover or tap any slot to compare stats.',
       'Style & Titles Tab: Equip earned Titles and visit Mira the Royal Stylist in Valenhold for custom hair styles & cloak dyes.',
       'Gear Loadout Presets: Save Combat vs Skilling gear sets at the bottom of this window to swap outfits in one click outside combat.'
     ]

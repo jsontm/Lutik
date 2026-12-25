@@ -893,6 +893,15 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawArmor24('warden');
     case 'caldera_magma_band':
       return drawRing24();
+    // Fractured Belfry PQ Pass & Multi-Clear Exclusive Eyewear
+    case 'belfry_pass':
+      return drawBelfryGearPass24();
+    case 'belfry_apprentice_monocle':
+      return drawEyewear24('monocle');
+    case 'cracked_astrolabe_spectacles':
+      return drawEyewear24('cracked');
+    case 'gilded_astrolabe_spectacles':
+      return drawEyewear24('gilded');
   }
 
   // Fallback by template icon category
@@ -940,6 +949,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawArmor24('hauberk');
     case 'helm':
       return drawHelm24('coif');
+    case 'eyewear':
+      return drawEyewear24('cracked');
     case 'boots':
       return drawBoots24();
     case 'ring':
@@ -975,6 +986,80 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     default:
       return drawStarlightStone24();
   }
+}
+
+function drawBelfryGearPass24(): HTMLCanvasElement {
+  return makeCanvas(24, 24, (ctx) => {
+    // Brass cogwheel teeth
+    px(ctx, 10, 3, '#b45309', 4, 18);
+    px(ctx, 3, 10, '#b45309', 18, 4);
+    px(ctx, 5, 5, '#d97706', 14, 14);
+    px(ctx, 6, 6, '#f59e0b', 12, 12);
+    px(ctx, 7, 7, '#fde68a', 4, 3);
+    // Starlight azure hub core
+    px(ctx, 9, 9, '#0284c7', 6, 6);
+    px(ctx, 10, 10, '#38bdf8', 4, 4);
+    px(ctx, 10, 10, '#ffffff', 2, 2);
+  });
+}
+
+function drawEyewear24(variant: 'monocle' | 'cracked' | 'gilded'): HTMLCanvasElement {
+  return makeCanvas(24, 24, (ctx) => {
+    if (variant === 'monocle') {
+      // Brass hanging chain
+      px(ctx, 16, 13, '#b45309', 2, 6);
+      px(ctx, 14, 18, '#f59e0b', 3, 2);
+      // Single gilded brass rim
+      px(ctx, 6, 6, '#78350f', 11, 11);
+      px(ctx, 7, 7, '#f59e0b', 9, 9);
+      px(ctx, 8, 8, '#0ea5e9', 7, 7);
+      px(ctx, 9, 9, '#bae6fd', 4, 4);
+      px(ctx, 9, 9, '#ffffff', 2, 2);
+      return;
+    }
+    const rimDark = variant === 'gilded' ? '#b45309' : '#78350f';
+    const rimBright = variant === 'gilded' ? '#fde047' : '#f59e0b';
+    const lensLeft = variant === 'gilded' ? '#38bdf8' : '#0ea5e9';
+    const lensRight = variant === 'gilded' ? '#c084fc' : '#38bdf8';
+
+    // Temple arms tucked diagonally behind frames
+    px(ctx, 3, 7, rimDark, 3, 2);
+    px(ctx, 18, 7, rimDark, 3, 2);
+    px(ctx, 5, 6, rimBright, 2, 2);
+    px(ctx, 17, 6, rimBright, 2, 2);
+
+    // Left frame & lens
+    px(ctx, 2, 8, rimDark, 9, 9);
+    px(ctx, 3, 9, rimBright, 7, 7);
+    px(ctx, 4, 10, lensLeft, 5, 5);
+    px(ctx, 5, 11, '#e0f2fe', 2, 2);
+    px(ctx, 5, 11, '#ffffff', 1, 1);
+
+    // Ornate nose bridge
+    px(ctx, 11, 10, rimDark, 2, 3);
+    px(ctx, 11, 11, variant === 'gilded' ? '#ffffff' : rimBright, 2, 1);
+
+    // Right frame & lens (with signature diagonal fracture line on 'cracked'!)
+    px(ctx, 13, 8, rimDark, 9, 9);
+    px(ctx, 14, 9, rimBright, 7, 7);
+    px(ctx, 15, 10, lensRight, 5, 5);
+    px(ctx, 16, 11, '#e0f2fe', 2, 2);
+    if (variant === 'cracked') {
+      // Iconic hairline starlight fracture across the right lens!
+      px(ctx, 15, 10, '#fef08a', 1, 1);
+      px(ctx, 16, 11, '#ffffff', 1, 1);
+      px(ctx, 17, 12, '#fef08a', 1, 1);
+      px(ctx, 18, 13, '#ffffff', 1, 1);
+      px(ctx, 19, 14, '#fef08a', 1, 1);
+      px(ctx, 18, 11, '#bae6fd', 1, 1);
+    } else {
+      // Mythic star-glint sparks above gilded frames
+      px(ctx, 11, 5, '#fef08a', 2, 2);
+      px(ctx, 17, 11, '#ffffff', 2, 2);
+      px(ctx, 4, 15, '#fde047', 1, 1);
+      px(ctx, 19, 15, '#fde047', 1, 1);
+    }
+  });
 }
 
 function drawUpgradeScroll24(variant: '100' | '60' | '10' | 'armor' | 'dark'): HTMLCanvasElement {

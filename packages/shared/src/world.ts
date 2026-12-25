@@ -91,6 +91,7 @@ import {
 } from './items.js';
 import {
   buildGuildHallMap,
+  createBelfryStageMap,
   createPqMapTemplate,
   distanceToPortal,
   findBestResourceGatherSpot,
@@ -138,7 +139,7 @@ import {
   PET_FEED_THRESHOLDS
 } from './pets.js';
 import { buildServiceFirstMeetingDialogue, getNpcCasualChatBeats } from './npcDialogues.js';
-import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
+import { getAvailablePqMilestoneClaims, PQ_DEFINITIONS, type PqDefinition } from './pq.js';
 import {
   applyQuestEvent,
   buildNpcDialogue,
@@ -587,6 +588,32 @@ interface ServerProjectile extends ProjectileState {
   onHitShield?: number;
 }
 
+interface PqStageRuntime {
+  stageIndex: number;
+  zoneId: string;
+  spawned: boolean;
+  cleared: boolean;
+  progress: number;
+  goal: number;
+  hint?: string;
+  /** Stage 2: reliquaryId -> 'pass' | 'mimic' */
+  reliquaryRewards?: Record<string, 'pass' | 'mimic'>;
+  /** Stage 4: dark chamber progress */
+  lanternsLit?: number;
+  shadowKills?: number;
+  /** Stage 5: 3 sorted indices (0..4) of the 5 Brass Floor Plates */
+  weightSolution?: number[];
+  /** Stage 5: counterweight toggle states when party < 3 */
+  weightLocked?: boolean[];
+  weightChecks?: number;
+  /** Stage 6: 5 rows, each holds safe col index (0..2) */
+  starSafeCols?: number[];
+  starRowCleared?: boolean[];
+  /** Stage 7: ordered chimes I -> II -> III */
+  chimesNextOrder?: number;
+  chimeStunUsed?: boolean;
+}
+
 interface PqRuntime {
   def: PqDefinition;
   instanceId: string;
@@ -602,6 +629,11 @@ interface PqRuntime {
   runeSolution?: number[];
   runeHint?: string;
   bonusRoomActive?: boolean;
+  /** True for connected multi-zone PQs (e.g. 9-zone Fractured Belfry) */
+  isMultiZone?: boolean;
+  stageZoneIds?: string[];
+  highestUnlockedStage?: number;
+  stageRuntimes?: PqStageRuntime[];
 }
 
 interface RiftRuntime {
@@ -656,6 +688,8 @@ interface ZoneRuntime {
   groundAuras: ServerGroundAura[];
   resourceNodes: ResourceNodeState[];
   pq: PqRuntime | null;
+  /** 0-based chamber index when this zone is one connected room of a multi-zone PQ */
+  pqStageIdx?: number;
   rift: RiftRuntime | null;
   trial: TrialRuntime | null;
   emptySinceMs?: number;
@@ -1167,14 +1201,14 @@ export class GameWorld {
   }
 
   getStats() {
-    let pqInstances = 0;
+    const pqIds = new Set<string>();
     for (const z of this.zones.values()) {
-      if (z.pq) pqInstances++;
+      if (z.pq) pqIds.add(z.pq.instanceId);
     }
     return {
       onlinePlayers: this.players.size,
       activeParties: this.parties.size,
-      activePqInstances: pqInstances,
+      activePqInstances: pqIds.size,
       uptimeSeconds: Math.floor((Date.now() - this.startedAt) / 1000)
     };
   }
@@ -2078,6 +2112,9 @@ export class GameWorld {
         return;
       case 'pq_buy_reward':
         this.handlePqBuyReward(sp, msg.templateId, nowMs);
+        return;
+      case 'pq_claim_milestone':
+        this.handlePqClaimMilestone(sp, msg.pqId, msg.milestoneId, nowMs);
         return;
       case 'rift_enter':
         if (isTutorialZoneId(sp.state.zoneId)) {
@@ -4255,6 +4292,26 @@ export class GameWorld {
     if (sourceSpellId === 'cryo_shatter_lance' && (mon.chilledUntil ?? 0) > nowMs) {
       aspectDmgMult *= 1.25;
     }
+    // Fractured Belfry Stage 3: Brass Automaton Captain's twin Aegis Pylons absorb 60% damage until shattered
+    if (
+      mon.templateId === 'brass_automaton_captain' &&
+      zone.pq?.isMultiZone &&
+      zone.obelisks.some((o) => o.kind === 'pylon' && !o.activated)
+    ) {
+      aspectDmgMult *= 0.4;
+      if (this.rng() < 0.25) {
+        this.emitEffect(zone.id, {
+          kind: 'warning',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y - 0.55,
+          text: 'AEGIS SHIELD (-60%) — Tap Pylons!',
+          color: '#38bdf8',
+          timestamp: nowMs
+        });
+      }
+    }
 
     const attackAffinityTags = getAttackAffinityTags({
       classId: sp.state.classId,
@@ -4401,17 +4458,23 @@ export class GameWorld {
       }
       if (liveCount < 20) {
         const addTemplateId =
-          mon.level >= 120
-            ? 'caldera_magma_hound'
-            : mon.level >= 80
-              ? 'frost_berserker'
-              : mon.level >= 60
-                ? 'desert_raider'
-                : mon.level >= 40
-                  ? 'orc_marauder'
-                  : mon.level >= 25
-                    ? 'crypt_skeleton'
-                    : 'timber_wolf';
+          mon.templateId === 'horologium_boss'
+            ? 'rift_shade'
+            : mon.templateId === 'belfry_chronomancer'
+              ? 'belfry_specter'
+              : mon.templateId === 'brass_automaton_captain'
+                ? 'clockwork_mite'
+                : mon.level >= 120
+                  ? 'caldera_magma_hound'
+                  : mon.level >= 80
+                    ? 'frost_berserker'
+                    : mon.level >= 60
+                      ? 'desert_raider'
+                      : mon.level >= 40
+                        ? 'orc_marauder'
+                        : mon.level >= 25
+                          ? 'crypt_skeleton'
+                          : 'timber_wolf';
         if (MONSTER_TEMPLATES[addTemplateId]) {
           for (const offset of [
             [-1.6, 0.8],
@@ -5698,24 +5761,71 @@ export class GameWorld {
     }
 
     if (zone.pq && !zone.pq.completed && !zone.pq.failed) {
-      const stage = zone.pq.def.stages[zone.pq.stageIndex];
-      if (stage.kind === 'kill_count') {
-        zone.pq.progress += 1;
-        if (zone.pq.progress >= stage.goal) {
-          this.advancePqStage(zone, nowMs);
+      if (zone.pq.isMultiZone && typeof zone.pqStageIdx === 'number' && zone.pq.stageRuntimes) {
+        const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
+        const stage = zone.pq.def.stages[zone.pqStageIdx];
+        if (sr && stage && !sr.cleared) {
+          if (stage.kind === 'pass_collect') {
+            const pass = createItemInstance('belfry_pass', { id: generateId(), quantity: 1 });
+            this.spawnGroundLoot(
+              zone,
+              mon.x,
+              mon.y,
+              { item: pass, rarity: 'uncommon', label: 'Belfry Gear Pass' },
+              nowMs
+            );
+            // Guarantee pass hunt never soft-locks if ground loot decays
+            let alive = 0;
+            for (const m of zone.monsters.values()) {
+              if (m.hp > 0) alive += 1;
+            }
+            if (alive <= 1 && sr.progress < stage.goal) {
+              const hpScale = getGroupHpMultiplier(zone.pq.participantCount);
+              this.spawnMonsterInZone(zone, 'clockwork_rat', 7, 7, { hpScale });
+              this.spawnMonsterInZone(zone, 'clockwork_rat', 16, 7, { hpScale });
+            }
+          } else if (stage.kind === 'defeat_miniboss' && mon.templateId === 'brass_automaton_captain') {
+            sr.progress = 1;
+            this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+          } else if (stage.kind === 'lantern_hunt' && mon.templateId === 'shadow_lurker') {
+            sr.shadowKills = Math.min(6, (sr.shadowKills ?? 0) + 1);
+            const lit = sr.lanternsLit ?? 0;
+            sr.progress = Math.min(stage.goal, lit + sr.shadowKills);
+            sr.hint = `Lanterns: ${lit}/3 • Shadow Lurkers: ${sr.shadowKills}/6`;
+            if (lit >= 3 && sr.shadowKills >= 6) {
+              zone.map.isDarkChamber = false;
+              this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+            }
+          } else if (stage.kind === 'miniboss_chimes' && mon.templateId === 'belfry_chronomancer') {
+            sr.progress = 1;
+            this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+          } else if (stage.kind === 'defeat_boss' && mon.isBoss) {
+            sr.progress = 1;
+            sr.cleared = true;
+            this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+            this.completePq(zone, nowMs);
+          }
         }
-      } else if (stage.kind === 'coupon_collect') {
-        const coupon = createItemInstance('pq_coupon', { id: generateId(), quantity: 1 });
-        this.spawnGroundLoot(
-          zone,
-          mon.x,
-          mon.y,
-          { item: coupon, rarity: 'uncommon', label: 'Vault PQ Coupon' },
-          nowMs
-        );
-      } else if (stage.kind === 'defeat_boss' && mon.isBoss) {
-        zone.pq.progress = 1;
-        this.completePq(zone, nowMs);
+      } else {
+        const stage = zone.pq.def.stages[zone.pq.stageIndex];
+        if (stage.kind === 'kill_count') {
+          zone.pq.progress += 1;
+          if (zone.pq.progress >= stage.goal) {
+            this.advancePqStage(zone, nowMs);
+          }
+        } else if (stage.kind === 'coupon_collect') {
+          const coupon = createItemInstance('pq_coupon', { id: generateId(), quantity: 1 });
+          this.spawnGroundLoot(
+            zone,
+            mon.x,
+            mon.y,
+            { item: coupon, rarity: 'uncommon', label: 'Vault PQ Coupon' },
+            nowMs
+          );
+        } else if (stage.kind === 'defeat_boss' && mon.isBoss) {
+          zone.pq.progress = 1;
+          this.completePq(zone, nowMs);
+        }
       }
     }
 
@@ -6057,6 +6167,41 @@ export class GameWorld {
     }
 
     if (loot.item) {
+      if (
+        loot.item.templateId === 'belfry_pass' &&
+        zone.pq?.isMultiZone &&
+        typeof zone.pqStageIdx === 'number' &&
+        zone.pq.stageRuntimes &&
+        !zone.pq.completed &&
+        !zone.pq.failed
+      ) {
+        const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
+        const stage = zone.pq.def.stages[zone.pqStageIdx];
+        if (sr && stage?.kind === 'pass_collect' && !sr.cleared) {
+          zone.loot.delete(loot.id);
+          sr.progress = Math.min(stage.goal, sr.progress + Math.max(1, loot.item.quantity));
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: loot.x,
+            fromY: loot.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: `GEAR PASS (${sr.progress}/${stage.goal})`,
+            color: '#fbbf24',
+            timestamp: nowMs
+          });
+          this.broadcastZoneToast(
+            zone.id,
+            `${sp.state.name} recovered a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
+            'success'
+          );
+          if (sr.progress >= stage.goal) {
+            this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+          }
+          return;
+        }
+      }
+
       if (
         loot.item.templateId === 'pq_coupon' &&
         zone.pq &&
@@ -10132,10 +10277,16 @@ export class GameWorld {
   private handleInteractObelisk(sp: ServerPlayer, obeliskId: string, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
     const obelisk = zone.obelisks.find((o) => o.id === obeliskId);
-    if (!obelisk || obelisk.activated) return;
+    if (!obelisk) return;
+    // Allow re-interacting with weight plates, arbiter, and solved star tiles (so teammates can leapfrog!)
+    const reusable =
+      obelisk.kind === 'weight_plate' || obelisk.kind === 'arbiter' || obelisk.kind === 'star_tile';
+    if (obelisk.activated && !reusable) return;
 
     this.clearTarget(sp);
-    if (chebyshevDistance(sp.state.x, sp.state.y, obelisk.x, obelisk.y) <= 2) {
+    // The Stage 5 Astrolabe Arbiter resonates across the chamber so 3 players can stay on their plates while checking
+    const interactRange = obelisk.kind === 'arbiter' ? 99 : 2.15;
+    if (chebyshevDistance(sp.state.x, sp.state.y, obelisk.x, obelisk.y) <= interactRange) {
       this.executeObeliskInteraction(sp, zone, obelisk, nowMs);
     } else {
       sp.pendingInteraction = { kind: 'obelisk', id: obelisk.id };
@@ -10143,8 +10294,450 @@ export class GameWorld {
     }
   }
 
+  private handleStarTileTrigger(sp: ServerPlayer, zone: ZoneRuntime, tile: ObeliskState, nowMs: number): void {
+    if (!zone.pq?.isMultiZone || typeof zone.pqStageIdx !== 'number' || !zone.pq.stageRuntimes) return;
+    if (zone.pq.completed || zone.pq.failed) return;
+    const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
+    const stage = zone.pq.def.stages[zone.pqStageIdx];
+    if (!sr || !stage || stage.kind !== 'star_sequence') return;
+    const row = tile.row ?? 0;
+    const col = tile.col ?? 0;
+    // Ensure the player is actually standing on this row's ledge (cannot click across abyss gaps!)
+    if (Math.abs(sp.state.y - tile.y) > 2.15) {
+      sp.send({ type: 'toast', text: 'Climb row by row — reach this ledge first!', tone: 'info' });
+      return;
+    }
+
+    const safeCol = sr.starSafeCols?.[row] ?? 1;
+    sp.lastTeleportAt = nowMs;
+    sp.path = [];
+    sp.pendingInteraction = null;
+
+    if (col === safeCol) {
+      const firstDiscovery = !tile.activated;
+      tile.activated = true;
+      tile.stateTag = 'correct';
+      if (sr.starRowCleared) {
+        sr.starRowCleared[row] = true;
+        sr.progress = sr.starRowCleared.filter(Boolean).length;
+      }
+      const nextY = Math.max(2, tile.y - 2);
+      sp.state.x = tile.x;
+      sp.state.y = nextY;
+      this.emitEffect(zone.id, {
+        kind: 'blink',
+        fromX: tile.x,
+        fromY: tile.y,
+        toX: tile.x,
+        toY: nextY,
+        text: row === 4 ? 'SUMMIT!' : `ROW ${row + 1} ✓`,
+        color: '#fde047',
+        timestamp: nowMs
+      });
+      if (firstDiscovery) {
+        sr.hint = `Rows Cleared: ${sr.progress}/5 (Row ${row + 1} safe: Tile ${col + 1})`;
+        this.broadcastZoneToast(
+          zone.id,
+          `✦ ${sp.state.name} found Row ${row + 1}’s true Star Tile (#${col + 1}) — now lit gold for the party!`,
+          'success'
+        );
+      }
+      if (row === 4 && !sr.cleared) {
+        sr.progress = stage.goal;
+        this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+      }
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+    } else {
+      tile.stateTag = 'wrong';
+      const shock = Math.max(1, Math.round(sp.state.maxHp * 0.1));
+      sp.state.hp = Math.max(1, sp.state.hp - shock);
+      const startX = zone.map.spawnX;
+      const startY = zone.map.spawnY;
+      this.emitEffect(zone.id, {
+        kind: 'damage',
+        fromX: tile.x,
+        fromY: tile.y,
+        toX: tile.x,
+        toY: tile.y - 0.5,
+        value: shock,
+        text: `TRAP! -${shock}`,
+        color: '#f87171',
+        timestamp: nowMs
+      });
+      sp.state.x = startX;
+      sp.state.y = startY;
+      this.broadcastZoneToast(
+        zone.id,
+        `⚠ ${sp.state.name} triggered a false Star Tile on Row ${row + 1} (#${col + 1}) and fell back to Row 1!`,
+        'warning'
+      );
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+    }
+  }
+
   private executeObeliskInteraction(sp: ServerPlayer, zone: ZoneRuntime, obelisk: ObeliskState, nowMs: number): void {
     if (!zone.pq || zone.pq.completed || zone.pq.failed) return;
+
+    // ── Multi-Zone Cooperative PQ Mechanisms (Fractured Belfry) ──
+    if (zone.pq.isMultiZone && typeof zone.pqStageIdx === 'number' && zone.pq.stageRuntimes) {
+      const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
+      const stage = zone.pq.def.stages[zone.pqStageIdx];
+      if (!sr || !stage) return;
+
+      // Stage 2: Reliquary Caskets (5 Passes / 3 Trapped Mimics)
+      if (stage.kind === 'search_reliquaries' && obelisk.kind === 'reliquary') {
+        if (obelisk.activated || sr.cleared) return;
+        obelisk.activated = true;
+        const outcome = sr.reliquaryRewards?.[obelisk.id] ?? 'pass';
+        if (outcome === 'pass') {
+          obelisk.stateTag = 'correct';
+          sr.progress = Math.min(stage.goal, sr.progress + 1);
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: obelisk.x,
+            fromY: obelisk.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: `PASS FOUND! (${sr.progress}/${stage.goal})`,
+            color: '#fde047',
+            timestamp: nowMs
+          });
+          this.broadcastZoneToast(
+            zone.id,
+            `✦ ${sp.state.name} cracked ${obelisk.label} and found a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
+            'success'
+          );
+          if (sr.progress >= stage.goal) {
+            this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+          }
+        } else {
+          obelisk.stateTag = 'wrong';
+          const hpScale = getGroupHpMultiplier(zone.pq.participantCount);
+          const s1 = this.spawnMonsterInZone(zone, 'belfry_specter', Math.max(2, obelisk.x - 1), obelisk.y + 1, { hpScale });
+          const s2 = this.spawnMonsterInZone(zone, 'belfry_specter', Math.min(zone.map.width - 3, obelisk.x + 1), obelisk.y + 1, { hpScale });
+          if (s1) this.addMonsterThreat(s1, sp, 50, nowMs, zone);
+          if (s2) this.addMonsterThreat(s2, sp, 50, nowMs, zone);
+          this.emitEffect(zone.id, {
+            kind: 'aoe',
+            fromX: obelisk.x,
+            fromY: obelisk.y,
+            toX: obelisk.x,
+            toY: obelisk.y,
+            radius: 2.0,
+            text: 'MIMIC TRAP!',
+            color: '#a855f7',
+            timestamp: nowMs
+          });
+          this.broadcastZoneToast(
+            zone.id,
+            `⚠ ${obelisk.label} was a Mimic Trap! Reliquary Specters ambushed ${sp.state.name}!`,
+            'warning'
+          );
+        }
+        return;
+      }
+
+      // Stage 3: Twin Brass Aegis Pylons (shattering both breaks Captain's 60% shield!)
+      if (stage.kind === 'defeat_miniboss' && obelisk.kind === 'pylon') {
+        if (obelisk.activated || sr.cleared) return;
+        obelisk.activated = true;
+        obelisk.stateTag = 'shattered';
+        const remaining = zone.obelisks.filter((o) => o.kind === 'pylon' && !o.activated).length;
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: obelisk.x,
+          fromY: obelisk.y,
+          toX: obelisk.x,
+          toY: obelisk.y,
+          radius: 2.2,
+          text: remaining === 0 ? 'SHIELD BROKEN!' : 'PYLON SHATTERED!',
+          color: '#38bdf8',
+          timestamp: nowMs
+        });
+        if (remaining === 0) {
+          for (const mon of zone.monsters.values()) {
+            if (mon.templateId === 'brass_automaton_captain' && mon.hp > 0) {
+              mon.vulnerableUntil = Math.max(mon.vulnerableUntil ?? 0, nowMs + 4500);
+            }
+          }
+          sr.hint = 'Aegis Shield SHATTERED — burn down the Brass Automaton Captain!';
+          this.broadcastZoneToast(
+            zone.id,
+            `⚡ ${sp.state.name} shattered the final Aegis Pylon! Brass Automaton Captain’s shield is BROKEN (+25% dmg)!`,
+            'success'
+          );
+        } else {
+          sr.hint = `${remaining} Aegis Pylon remaining — shatter it to break Captain’s shield!`;
+          this.broadcastZoneToast(
+            zone.id,
+            `${sp.state.name} shattered ${obelisk.label}! (${remaining} pylon left)`,
+            'info'
+          );
+        }
+        return;
+      }
+
+      // Stage 4: Dark Chamber Brazier Lanterns (3 lanterns + 6 Shadow Lurkers)
+      if (stage.kind === 'lantern_hunt' && obelisk.kind === 'lantern') {
+        if (obelisk.activated || sr.cleared) return;
+        obelisk.activated = true;
+        obelisk.stateTag = 'lit';
+        sr.lanternsLit = Math.min(3, (sr.lanternsLit ?? 0) + 1);
+        const kills = sr.shadowKills ?? 0;
+        sr.progress = Math.min(stage.goal, sr.lanternsLit + kills);
+        sr.hint = `Lanterns: ${sr.lanternsLit}/3 • Shadow Lurkers: ${kills}/6`;
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: obelisk.x,
+          fromY: obelisk.y,
+          toX: obelisk.x,
+          toY: obelisk.y,
+          radius: 3.0,
+          text: `LANTERN LIT (${sr.lanternsLit}/3)`,
+          color: '#fbbf24',
+          timestamp: nowMs
+        });
+        this.broadcastZoneToast(
+          zone.id,
+          `🔥 ${sp.state.name} ignited ${obelisk.label} (${sr.lanternsLit}/3 lanterns, ${kills}/6 Shadow Lurkers)!`,
+          'success'
+        );
+        if (sr.lanternsLit >= 3 && kills >= 6) {
+          zone.map.isDarkChamber = false;
+          this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+        }
+        return;
+      }
+
+      // Stage 5: Hall of Echoing Weights (5 Brass Plates I-V + Central Astrolabe Arbiter)
+      if (stage.kind === 'weight_plates') {
+        if (sr.cleared) return;
+        const plates = zone.obelisks.filter((o) => o.kind === 'weight_plate');
+        const roomPlayers: ServerPlayer[] = [];
+        for (const p of this.players.values()) {
+          if (p.state.zoneId === zone.id && !p.state.deathRecap) roomPlayers.push(p);
+        }
+
+        if (obelisk.kind === 'weight_plate') {
+          const plateIdx = plates.findIndex((p) => p.id === obelisk.id);
+          if (plateIdx < 0) return;
+          if (!sr.weightLocked) sr.weightLocked = plates.map(() => false);
+          // Allow Brass Counterweights when fewer than 3 party members are in the room so 1–2 player groups aren't soft-locked!
+          const maxCounterweights = Math.max(0, 3 - roomPlayers.length);
+          if (maxCounterweights === 0) {
+            sp.send({
+              type: 'toast',
+              text: 'You have 3+ party members here — stand directly on 3 Brass Plates and tap the Astrolabe Arbiter!',
+              tone: 'info'
+            });
+            return;
+          }
+          if (sr.weightLocked[plateIdx]) {
+            sr.weightLocked[plateIdx] = false;
+            obelisk.stateTag = 'idle';
+            this.broadcastZoneToast(zone.id, `${sp.state.name} lifted the Brass Counterweight from ${obelisk.label}.`, 'info');
+          } else {
+            const currentLocks = sr.weightLocked.filter(Boolean).length;
+            if (currentLocks >= maxCounterweights) {
+              sp.send({
+                type: 'toast',
+                text: `Max ${maxCounterweights} Counterweight${maxCounterweights === 1 ? '' : 's'} active — stand on another plate or lift one first!`,
+                tone: 'warning'
+              });
+              return;
+            }
+            sr.weightLocked[plateIdx] = true;
+            obelisk.stateTag = 'locked_weight';
+            this.broadcastZoneToast(
+              zone.id,
+              `${sp.state.name} placed a Brass Counterweight on ${obelisk.label} (${currentLocks + 1}/${maxCounterweights}).`,
+              'info'
+            );
+          }
+          return;
+        }
+
+        if (obelisk.kind === 'arbiter') {
+          const activeSet = new Set<number>();
+          for (let i = 0; i < plates.length; i++) {
+            const pl = plates[i]!;
+            const hasPlayer = roomPlayers.some((rp) => Math.hypot(rp.state.x - pl.x, rp.state.y - pl.y) <= 1.25);
+            const hasWeight = Boolean(sr.weightLocked?.[i]);
+            if (hasPlayer || hasWeight) activeSet.add(i);
+          }
+          if (activeSet.size !== 3) {
+            const cwTip =
+              roomPlayers.length < 3
+                ? ` (Tip: tap up to ${3 - roomPlayers.length} plates to drop Brass Counterweights!)`
+                : '';
+            this.broadcastZoneToast(
+              zone.id,
+              `⚖ Exactly 3 of the 5 Brass Plates must be weighted before checking (currently ${activeSet.size}/3)!${cwTip}`,
+              'warning'
+            );
+            sr.hint = `Weighted: ${activeSet.size}/3 plates — stand on 3 plates and tap Arbiter!`;
+            return;
+          }
+          const sol = sr.weightSolution ?? [0, 2, 4];
+          let matches = 0;
+          for (const idx of sol) {
+            if (activeSet.has(idx)) matches += 1;
+          }
+          sr.weightChecks = (sr.weightChecks ?? 0) + 1;
+          sr.progress = matches;
+          const activeLabels = Array.from(activeSet)
+            .sort((a, b) => a - b)
+            .map((i) => plates[i]?.badge ?? String(i + 1))
+            .join(', ');
+
+          if (matches >= 3) {
+            for (let i = 0; i < plates.length; i++) {
+              const isRight = sol.includes(i);
+              plates[i]!.activated = isRight;
+              plates[i]!.stateTag = isRight ? 'correct' : 'idle';
+            }
+            obelisk.activated = true;
+            obelisk.stateTag = 'correct';
+            sr.hint = `Solved! Harmony Plates: ${activeLabels}`;
+            this.emitEffect(zone.id, {
+              kind: 'aoe',
+              fromX: obelisk.x,
+              fromY: obelisk.y,
+              toX: obelisk.x,
+              toY: obelisk.y,
+              radius: 3.5,
+              text: '3/3 HARMONY!',
+              color: '#fde047',
+              timestamp: nowMs
+            });
+            this.broadcastZoneToast(
+              zone.id,
+              `✦ PERFECT HARMONY! Plates [${activeLabels}] unlocked the North Ascension Gate!`,
+              'success'
+            );
+            this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+          } else {
+            sr.hint = `Check #${sr.weightChecks} [${activeLabels}]: ${matches} of 3 plates correct!`;
+            this.emitEffect(zone.id, {
+              kind: 'aoe',
+              fromX: obelisk.x,
+              fromY: obelisk.y,
+              toX: obelisk.x,
+              toY: obelisk.y,
+              radius: 2.4,
+              text: `${matches}/3 IN HARMONY`,
+              color: '#fb923c',
+              timestamp: nowMs
+            });
+            this.broadcastZoneToast(
+              zone.id,
+              `✦ Arbiter Check #${sr.weightChecks} (Plates ${activeLabels}): ${matches} of 3 Plates resonate in harmony! Shift positions and try again.`,
+              'info'
+            );
+            // Spawn up to 2 Clockwork Mites on a mismatch (capped at 4 alive)
+            let mitesAlive = 0;
+            for (const m of zone.monsters.values()) {
+              if (m.hp > 0) mitesAlive += 1;
+            }
+            if (mitesAlive < 4) {
+              const m1 = this.spawnMonsterInZone(zone, 'clockwork_mite', 10, 7, {});
+              if (m1) this.addMonsterThreat(m1, sp, 35, nowMs, zone);
+              if (mitesAlive < 3) {
+                const m2 = this.spawnMonsterInZone(zone, 'clockwork_mite', 16, 7, {});
+                if (m2) this.addMonsterThreat(m2, sp, 35, nowMs, zone);
+              }
+            }
+          }
+          return;
+        }
+      }
+
+      // Stage 6: Ascending Star-Walk Stepping Tiles
+      if (stage.kind === 'star_sequence' && obelisk.kind === 'star_tile') {
+        this.handleStarTileTrigger(sp, zone, obelisk, nowMs);
+        return;
+      }
+
+      // Stage 7: Ordered Bronze Chimes (I -> II -> III) to stun & shatter Belfry Chronomancer
+      if (stage.kind === 'miniboss_chimes' && obelisk.kind === 'chime') {
+        if (sr.cleared) return;
+        if (sr.chimeStunUsed) {
+          sp.send({ type: 'toast', text: 'The Bronze Chimes have already shattered the Chronomancer!', tone: 'info' });
+          return;
+        }
+        const chimes = zone.obelisks.filter((o) => o.kind === 'chime');
+        const idx = chimes.findIndex((c) => c.id === obelisk.id);
+        const expected = sr.chimesNextOrder ?? 0;
+        if (idx === expected) {
+          obelisk.activated = true;
+          obelisk.stateTag = 'lit';
+          sr.chimesNextOrder = expected + 1;
+          this.emitEffect(zone.id, {
+            kind: 'aoe',
+            fromX: obelisk.x,
+            fromY: obelisk.y,
+            toX: obelisk.x,
+            toY: obelisk.y,
+            radius: 2.2,
+            text: `CHIME ${obelisk.badge}!`,
+            color: '#fde047',
+            timestamp: nowMs
+          });
+          if (sr.chimesNextOrder >= 3) {
+            sr.chimeStunUsed = true;
+            sr.hint = 'Harmonic Shatter triggered! Finish off the Belfry Chronomancer!';
+            for (const mon of zone.monsters.values()) {
+              if (mon.templateId === 'belfry_chronomancer' && mon.hp > 0) {
+                const burst = Math.max(120, Math.round(mon.maxHp * 0.2));
+                mon.hp = Math.max(1, mon.hp - burst);
+                mon.stunnedUntil = Math.max(mon.stunnedUntil ?? 0, nowMs + 5000);
+                mon.vulnerableUntil = Math.max(mon.vulnerableUntil ?? 0, nowMs + 6000);
+                mon.telegraph = null;
+                this.emitEffect(zone.id, {
+                  kind: 'crit',
+                  fromX: obelisk.x,
+                  fromY: obelisk.y,
+                  toX: mon.x,
+                  toY: mon.y,
+                  value: burst,
+                  text: `HARMONIC SHATTER! -${burst}`,
+                  color: '#fde047',
+                  timestamp: nowMs
+                });
+              }
+            }
+            this.broadcastZoneToast(
+              zone.id,
+              '🔔 HARMONIC SHATTER! All 3 Bronze Chimes rang in harmony — Belfry Chronomancer stunned for 5s (-20% HP)!',
+              'success'
+            );
+          } else {
+            sr.hint = `Chimes rung: ${sr.chimesNextOrder}/3 — ring Chime ${sr.chimesNextOrder === 1 ? 'II' : 'III'} next!`;
+            this.broadcastZoneToast(
+              zone.id,
+              `🔔 ${sp.state.name} rang ${obelisk.label}! Ring Chime ${sr.chimesNextOrder === 1 ? 'II' : 'III'} next!`,
+              'info'
+            );
+          }
+        } else {
+          for (const c of chimes) {
+            c.activated = false;
+            c.stateTag = 'idle';
+          }
+          sr.chimesNextOrder = 0;
+          sr.hint = 'Chime sequence reset — ring Chime I → II → III in order!';
+          this.broadcastZoneToast(
+            zone.id,
+            `🔔 Dissonant clang! Ring the Bronze Chimes in order: I → II → III.`,
+            'warning'
+          );
+        }
+        return;
+      }
+      return;
+    }
+
+    // ── Legacy Single-Zone PQ Obelisk / 3-Plate Rune Logic ──
     const stage = zone.pq.def.stages[zone.pq.stageIndex];
     if (stage.kind === 'rune_puzzle') {
       if (obelisk.activated) return;
@@ -12748,7 +13341,16 @@ export class GameWorld {
   }
 
   private checkPortalAccess(sp: ServerPlayer, portal: ZoneMapData['portals'][number], nowMs: number, isManual: boolean): boolean {
-    if (portal.locked) return false;
+    if (portal.locked) {
+      if (portal.lockedHint) {
+        const cooldown = isManual ? 350 : 2500;
+        if (sp.lastLockedPortalNoticeAt === 0 || nowMs - sp.lastLockedPortalNoticeAt >= cooldown) {
+          sp.lastLockedPortalNoticeAt = nowMs;
+          sp.send({ type: 'toast', text: portal.lockedHint, tone: 'warning' });
+        }
+      }
+      return false;
+    }
     if (isTutorialZoneId(portal.targetZoneId) && (!isTutorialZoneId(sp.state.zoneId) || sp.state.tutorial?.completed)) {
       return false;
     }
@@ -12807,9 +13409,25 @@ export class GameWorld {
   }
 
   private checkPortalStep(sp: ServerPlayer, zone: ZoneRuntime, nowMs = Date.now()): void {
+    // Stage 6 Star-Walk: walking directly onto any Star Tile triggers it seamlessly!
+    if (
+      zone.pq?.isMultiZone &&
+      typeof zone.pqStageIdx === 'number' &&
+      zone.pq.def.stages[zone.pqStageIdx]?.kind === 'star_sequence' &&
+      nowMs - sp.lastTeleportAt >= 550
+    ) {
+      const steppedTile = zone.obelisks.find(
+        (o) => o.kind === 'star_tile' && Math.hypot(sp.state.x - o.x, sp.state.y - o.y) <= 0.68
+      );
+      if (steppedTile) {
+        this.handleStarTileTrigger(sp, zone, steppedTile, nowMs);
+        return;
+      }
+    }
+
     if (nowMs - sp.lastTeleportAt < 750) return;
     const portal = zone.map.portals.find(
-      (p) => !p.locked && isPointInPortal(sp.state.x, sp.state.y, p)
+      (p) => isPointInPortal(sp.state.x, sp.state.y, p)
     );
     if (portal && this.checkPortalAccess(sp, portal, nowMs, false)) {
       if (portal.id === 'portal_tutorial_to_valenhold') {
@@ -12910,15 +13528,31 @@ export class GameWorld {
     sp.dirtySave = true;
 
     if (prevZone && prevZone.id !== targetZone.id && (prevZone.pq || prevZone.rift || prevZone.trial)) {
-      let hasOccupants = false;
-      for (const other of this.players.values()) {
-        if (other.state.zoneId === prevZone.id) {
-          hasOccupants = true;
-          break;
+      if (prevZone.pq?.isMultiZone && prevZone.pq.stageZoneIds) {
+        const runZoneSet = new Set(prevZone.pq.stageZoneIds);
+        let hasAnyRunOccupants = false;
+        for (const other of this.players.values()) {
+          if (runZoneSet.has(other.state.zoneId)) {
+            hasAnyRunOccupants = true;
+            break;
+          }
         }
-      }
-      if (!hasOccupants) {
-        this.zones.delete(prevZone.id);
+        if (!hasAnyRunOccupants) {
+          for (const zId of prevZone.pq.stageZoneIds) {
+            this.zones.delete(zId);
+          }
+        }
+      } else {
+        let hasOccupants = false;
+        for (const other of this.players.values()) {
+          if (other.state.zoneId === prevZone.id) {
+            hasOccupants = true;
+            break;
+          }
+        }
+        if (!hasOccupants) {
+          this.zones.delete(prevZone.id);
+        }
       }
     }
 
@@ -13410,9 +14044,17 @@ export class GameWorld {
       return false;
     }
 
+    const seenPqRuns = new Set<string>();
     let activeInstances = 0;
     for (const z of this.zones.values()) {
-      if (z.pq || z.rift || z.trial) activeInstances += 1;
+      if (z.pq) {
+        if (!seenPqRuns.has(z.pq.instanceId)) {
+          seenPqRuns.add(z.pq.instanceId);
+          activeInstances += 1;
+        }
+      } else if (z.rift || z.trial) {
+        activeInstances += 1;
+      }
     }
     if (activeInstances >= MAX_ACTIVE_INSTANCES) {
       sp.send({
@@ -13435,6 +14077,70 @@ export class GameWorld {
     recent.push(nowMs);
     sp.instanceCreateTimestamps = recent;
     return true;
+  }
+
+  private spawnMultiZonePqStage(run: PqRuntime, stageIdx: number): void {
+    if (!run.isMultiZone || !run.stageZoneIds || !run.stageRuntimes) return;
+    const sr = run.stageRuntimes[stageIdx];
+    const stage = run.def.stages[stageIdx];
+    const zoneId = run.stageZoneIds[stageIdx];
+    if (!sr || !stage || !zoneId || sr.spawned) return;
+    const zone = this.zones.get(zoneId);
+    if (!zone) return;
+    sr.spawned = true;
+    const hpScale = getGroupHpMultiplier(run.participantCount);
+    for (const spawn of stage.spawns) {
+      this.spawnMonsterInZone(zone, spawn.templateId, spawn.x, spawn.y, { hpScale });
+    }
+  }
+
+  private completeMultiZonePqStage(zone: ZoneRuntime, stageIdx: number, nowMs: number): void {
+    const run = zone.pq;
+    if (!run || !run.isMultiZone || !run.stageRuntimes || !run.stageZoneIds) return;
+    const sr = run.stageRuntimes[stageIdx];
+    const stage = run.def.stages[stageIdx];
+    if (!sr || !stage) return;
+    const alreadyCleared = sr.cleared;
+    sr.cleared = true;
+    sr.progress = sr.goal;
+
+    const nextIdx = stageIdx + 1;
+    const nextStage = run.def.stages[nextIdx];
+    run.highestUnlockedStage = Math.max(run.highestUnlockedStage ?? 0, nextIdx);
+    run.stageIndex = Math.max(run.stageIndex, Math.min(nextIdx, run.def.stages.length - 1));
+
+    const northPortal = zone.map.portals.find((p) => p.id === 'portal_pq_next');
+    if (northPortal) {
+      northPortal.locked = false;
+    }
+    if (nextStage) {
+      this.spawnMultiZonePqStage(run, nextIdx);
+    }
+
+    if (!alreadyCleared && nextStage && stage.kind !== 'defeat_boss') {
+      this.emitEffect(zone.id, {
+        kind: 'levelup',
+        fromX: northPortal?.x ?? Math.floor(zone.map.width / 2),
+        fromY: northPortal?.y ?? 2,
+        toX: northPortal?.x ?? Math.floor(zone.map.width / 2),
+        toY: northPortal?.y ?? 2,
+        text: 'NORTH GATE UNSEALED!',
+        color: '#fde047',
+        timestamp: nowMs
+      });
+      this.broadcastZoneToast(
+        zone.id,
+        `✦ ${stage.title} CLEARED! Walk through the North Ascension Portal to ${nextStage.roomName ?? nextStage.title}!`,
+        'success'
+      );
+      this.broadcastChat({
+        id: generateId(),
+        channel: 'system',
+        sender: run.def.name,
+        text: `${stage.title} cleared! The one-way North Portal to ${nextStage.roomName ?? nextStage.title} is now open.`,
+        timestamp: nowMs
+      });
+    }
   }
 
   private handlePqEnter(sp: ServerPlayer, pqId: string, nowMs: number): void {
@@ -13468,6 +14174,131 @@ export class GameWorld {
     }
 
     const instanceId = `pq_${pqId}_${generateId().slice(0, 6)}`;
+
+    // ── Multi-Zone Connected One-Way PQ (e.g. 9-Chamber Fractured Belfry PQ) ──
+    if (def.multiZone) {
+      const stageZoneIds = def.stages.map((_, idx) => `${instanceId}_s${idx}`);
+      const stageRuntimes: PqStageRuntime[] = def.stages.map((st, idx) => {
+        const sr: PqStageRuntime = {
+          stageIndex: idx,
+          zoneId: stageZoneIds[idx]!,
+          spawned: false,
+          cleared: false,
+          progress: 0,
+          goal: st.goal
+        };
+        if (st.kind === 'search_reliquaries') {
+          const ids = Array.from({ length: 8 }, (_, i) => `reliquary_${i + 1}`);
+          for (let i = ids.length - 1; i > 0; i--) {
+            const j = Math.floor(this.rng() * (i + 1));
+            const tmp = ids[i]!;
+            ids[i] = ids[j]!;
+            ids[j] = tmp;
+          }
+          const rewards: Record<string, 'pass' | 'mimic'> = {};
+          ids.forEach((id, rank) => {
+            rewards[id] = rank < 5 ? 'pass' : 'mimic';
+          });
+          sr.reliquaryRewards = rewards;
+        } else if (st.kind === 'defeat_miniboss') {
+          sr.hint = '2 Aegis Pylons active — shatter both to break the Captain’s 60% shield!';
+        } else if (st.kind === 'lantern_hunt') {
+          sr.lanternsLit = 0;
+          sr.shadowKills = 0;
+          sr.hint = 'Lanterns: 0/3 • Shadow Lurkers: 0/6';
+        } else if (st.kind === 'weight_plates') {
+          const indices = [0, 1, 2, 3, 4];
+          for (let i = indices.length - 1; i > 0; i--) {
+            const j = Math.floor(this.rng() * (i + 1));
+            const tmp = indices[i]!;
+            indices[i] = indices[j]!;
+            indices[j] = tmp;
+          }
+          sr.weightSolution = indices.slice(0, 3).sort((a, b) => a - b);
+          sr.weightLocked = [false, false, false, false, false];
+          sr.weightChecks = 0;
+          sr.hint = 'Stand on 3 of the 5 Brass Plates (I–V) and tap the Astrolabe Arbiter!';
+        } else if (st.kind === 'star_sequence') {
+          sr.starSafeCols = Array.from({ length: 5 }, () => Math.floor(this.rng() * 3));
+          sr.starRowCleared = [false, false, false, false, false];
+          sr.hint = 'Rows Cleared: 0/5 — step onto Star Tile 1, 2, or 3 on Row 1!';
+        } else if (st.kind === 'miniboss_chimes') {
+          sr.chimesNextOrder = 0;
+          sr.chimeStunUsed = false;
+          sr.hint = 'Ring Bronze Chimes I → II → III in order to stun & shatter the Chronomancer!';
+        }
+        return sr;
+      });
+
+      const sharedRun: PqRuntime = {
+        def,
+        instanceId,
+        partyId: sp.state.partyId,
+        ownerPlayerId: sp.state.id,
+        participantCount: participants.length,
+        stageIndex: 0,
+        progress: 0,
+        expiresAt: nowMs + def.durationMs,
+        completed: false,
+        failed: false,
+        returnAt: null,
+        bonusRoomActive: false,
+        isMultiZone: true,
+        stageZoneIds,
+        highestUnlockedStage: 0,
+        stageRuntimes
+      };
+
+      let entryBp: ZoneBlueprint | null = null;
+      for (let idx = 0; idx < def.stages.length; idx++) {
+        const zId = stageZoneIds[idx]!;
+        const nextZId = idx + 1 < def.stages.length ? stageZoneIds[idx + 1]! : null;
+        const nextRoomLabel = idx + 1 < def.stages.length ? def.stages[idx + 1]?.roomName : undefined;
+        const bp = createBelfryStageMap(idx, zId, nextZId, nextRoomLabel);
+        if (idx === 0) entryBp = bp;
+        const stageRuntimeZone: ZoneRuntime = {
+          id: zId,
+          map: bp.map,
+          monsters: new Map(),
+          projectiles: new Map(),
+          loot: new Map(),
+          obelisks: structuredClone(bp.map.obelisks ?? []),
+          shrines: [],
+          resourceNodes: [],
+          pqBonusChests: [],
+          groundAuras: [],
+          pq: sharedRun,
+          pqStageIdx: idx,
+          rift: null,
+          trial: null
+        };
+        this.zones.set(zId, stageRuntimeZone);
+      }
+
+      this.spawnMultiZonePqStage(sharedRun, 0);
+
+      const startZoneId = stageZoneIds[0]!;
+      const startMap = entryBp!.map;
+      for (let i = 0; i < participants.length; i++) {
+        const member = participants[i]!;
+        const offsetX = (i % 2 === 0 ? -1 : 1) * Math.floor((i + 1) / 2);
+        this.teleportPlayer(
+          member,
+          startZoneId,
+          Math.max(2, Math.min(startMap.width - 3, startMap.spawnX + offsetX)),
+          startMap.spawnY,
+          nowMs
+        );
+        member.send({
+          type: 'toast',
+          text: `Entered ${def.name} (9 Connected Chambers) — ${def.stages[0]!.title}!`,
+          tone: 'info'
+        });
+      }
+      return;
+    }
+
+    // ── Legacy Single-Zone PQ ──
     const bp = createPqMapTemplate(def.mapTemplateId, instanceId);
     bp.map.name = def.name;
     const hasRunePuzzle = def.stages.some((st) => st.kind === 'rune_puzzle');
@@ -13588,67 +14419,100 @@ export class GameWorld {
   }
 
   private completePq(zone: ZoneRuntime, nowMs: number): void {
-    if (!zone.pq || zone.pq.completed) return;
-    zone.pq.completed = true;
-    zone.pq.bonusRoomActive = true;
-    zone.pq.returnAt = nowMs + 45_000;
+    const run = zone.pq;
+    if (!run || run.completed) return;
+    run.completed = true;
+    run.bonusRoomActive = true;
+    run.returnAt = nowMs + 45_000;
 
-    // Spawn 6 45s Bonus Treasure Room Golden Chests!
-    const chestCoords: Array<[number, number]> = [
-      [6, 5],
-      [15, 5],
-      [5, 8],
-      [16, 8],
-      [8, 10],
-      [13, 10]
-    ];
-    zone.pqBonusChests = chestCoords.map(([x, y], idx) => ({
-      id: `pq_chest_${idx + 1}`,
-      x,
-      y,
-      opened: false,
-      label: `Golden Vault Chest #${idx + 1}`
-    }));
+    let bonusZone: ZoneRuntime = zone;
+    if (run.isMultiZone && run.stageZoneIds && run.stageZoneIds.length > 0) {
+      const vaultZoneId = run.stageZoneIds[run.stageZoneIds.length - 1]!;
+      const maybeVault = this.zones.get(vaultZoneId);
+      if (maybeVault) bonusZone = maybeVault;
+      const belfryChestCoords: Array<[number, number]> = [
+        [4, 4],
+        [8, 4],
+        [15, 4],
+        [19, 4],
+        [4, 8],
+        [8, 8],
+        [15, 8],
+        [19, 8],
+        [6, 11],
+        [17, 11]
+      ];
+      bonusZone.pqBonusChests = belfryChestCoords.map(([x, y], idx) => ({
+        id: `pq_chest_${idx + 1}`,
+        x,
+        y,
+        opened: false,
+        label: `Gilded Vault Chest #${idx + 1}`
+      }));
+    } else {
+      // Spawn 6 45s Bonus Treasure Room Golden Chests!
+      const chestCoords: Array<[number, number]> = [
+        [6, 5],
+        [15, 5],
+        [5, 8],
+        [16, 8],
+        [8, 10],
+        [13, 10]
+      ];
+      zone.pqBonusChests = chestCoords.map(([x, y], idx) => ({
+        id: `pq_chest_${idx + 1}`,
+        x,
+        y,
+        opened: false,
+        label: `Golden Vault Chest #${idx + 1}`
+      }));
+    }
 
-    const pqTierLevel = zone.pq.def.minLevel;
+    const pqTierLevel = run.def.minLevel;
+    const runZoneSet = new Set(run.isMultiZone && run.stageZoneIds ? run.stageZoneIds : [zone.id]);
 
     for (const sp of this.players.values()) {
-      if (sp.state.zoneId !== zone.id) continue;
+      if (!runZoneSet.has(sp.state.zoneId)) continue;
+      const playerZone = this.zones.get(sp.state.zoneId) ?? zone;
 
-      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(zone.pq.def.rewardXp));
-      sp.state.gold += zone.pq.def.rewardGold;
+      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(run.def.rewardXp));
+      sp.state.gold += run.def.rewardGold;
       this.progressDailyBounty(sp, 'dungeon_clears', 1, nowMs);
       const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
       const stones = createItemInstance('starlight_stone', {
         id: generateId(),
-        quantity: zone.pq.def.rewardStones + bonusStone
+        quantity: run.def.rewardStones + bonusStone
       });
       const stonesAdded = this.addItemToInventory(sp.state, stones);
       if (!stonesAdded) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
+        this.spawnGroundLoot(playerZone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
       }
 
-      const tokenCount = zone.pq.def.rewardTokens ?? 3;
+      const tokenCount = run.def.rewardTokens ?? 3;
       const tokens = createItemInstance('pq_token', { id: generateId(), quantity: tokenCount, rng: this.rng });
       const tokensAdded = this.addItemToInventory(sp.state, tokens);
       if (!tokensAdded) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: tokens, rarity: tokens.rarity, label: tokens.name }, nowMs);
+        this.spawnGroundLoot(playerZone, sp.state.x, sp.state.y, { item: tokens, rarity: tokens.rarity, label: tokens.name }, nowMs);
       }
 
       const chosenTemplate = this.pickTieredEndgameRelic(pqTierLevel, sp.state.classId, 0.55);
-      const relicRarity = rollRarity(this.rng, zone.pq.def.guaranteedMinRarity, 0.9);
+      const relicRarity = rollRarity(this.rng, run.def.guaranteedMinRarity, 0.9);
       const relic = createItemInstance(chosenTemplate, { id: generateId(), rarity: relicRarity, rng: this.rng });
       recordCollectionLogItem(sp.state, relic.templateId);
       const relicAdded = this.addItemToInventory(sp.state, relic);
       if (!relicAdded) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
+        this.spawnGroundLoot(playerZone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
       }
+
+      if (!sp.state.pqClearsById) sp.state.pqClearsById = {};
+      const nextClears = (sp.state.pqClearsById[run.def.id] ?? 0) + 1;
+      sp.state.pqClearsById[run.def.id] = nextClears;
       this.incrementDiaryStat(sp.state, 'pqClears', 1);
-      this.dispatchQuestEvent(sp, zone, { kind: 'pq_completed', pqId: zone.pq.def.id }, nowMs);
+      this.dispatchQuestEvent(sp, playerZone, { kind: 'pq_completed', pqId: run.def.id }, nowMs);
       this.awardGuildContribution(sp, 60, nowMs);
       sp.dirtySave = true;
 
-      this.emitEffect(zone.id, {
+      this.emitEffect(playerZone.id, {
         kind: 'levelup',
         fromX: sp.state.x,
         fromY: sp.state.y,
@@ -13659,9 +14523,31 @@ export class GameWorld {
         timestamp: nowMs
       });
 
+      const bonusPrompt = run.isMultiZone
+        ? `Enter the North Golden Vault Portal for the 45s Bonus Room (${bonusZone.pqBonusChests.length} Chests)!`
+        : `45s Bonus Treasure Room open — tap the ${bonusZone.pqBonusChests.length} Golden Chests!`;
+
+      let milestoneNote = '';
+      if (run.def.milestones && run.def.milestones.length > 0) {
+        const claims = sp.state.pqMilestoneClaims ?? {};
+        const newlyReady = run.def.milestones.find(
+          (m) => getAvailablePqMilestoneClaims(m, nextClears, claims[m.id] ?? 0) > 0
+        );
+        if (newlyReady) {
+          const mTpl = ITEM_TEMPLATES[newlyReady.templateId];
+          milestoneNote = ` ★ MILESTONE UNLOCKED (${nextClears} clears): Claim ${mTpl?.name ?? newlyReady.title} in Party → PQ!`;
+        } else {
+          const nextLocked = run.def.milestones.find((m) => nextClears < m.requiredClears);
+          if (nextLocked) {
+            const mTpl = ITEM_TEMPLATES[nextLocked.templateId];
+            milestoneNote = ` (${run.def.name} Clears: ${nextClears}/${nextLocked.requiredClears} toward ${mTpl?.name ?? nextLocked.title})`;
+          }
+        }
+      }
+
       sp.send({
         type: 'toast',
-        text: `PQ Clear! +${zone.pq.def.rewardXp} XP, +${zone.pq.def.rewardGold}g, +${tokenCount} PQ Tokens & ${RARITY_TABLE[relicRarity].label} ${relic.name}! 45s Bonus Treasure Room open — tap the 6 Golden Chests!`,
+        text: `PQ Clear! +${run.def.rewardXp} XP, +${run.def.rewardGold}g, +${tokenCount} PQ Tokens & ${RARITY_TABLE[relicRarity].label} ${relic.name}! ${bonusPrompt}${milestoneNote}`,
         tone: 'success'
       });
       if (!stonesAdded || !relicAdded || !tokensAdded) {
@@ -13773,6 +14659,66 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: `Redeemed ${inst.name}${aspectSuffix} for ${offer.tokenCost} PQ Tokens!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handlePqClaimMilestone(sp: ServerPlayer, pqId: string, milestoneId: string, nowMs: number): void {
+    const def = PQ_DEFINITIONS[pqId];
+    const milestone = def?.milestones?.find((m) => m.id === milestoneId);
+    if (!def || !milestone) return;
+    const tpl = ITEM_TEMPLATES[milestone.templateId];
+    if (!tpl) return;
+
+    const clears = sp.state.pqClearsById?.[pqId] ?? 0;
+    const claimed = sp.state.pqMilestoneClaims?.[milestone.id] ?? 0;
+    const available = getAvailablePqMilestoneClaims(milestone, clears, claimed);
+    if (available <= 0) {
+      const nextTarget =
+        milestone.repeatableEvery && claimed > 0
+          ? milestone.requiredClears + claimed * milestone.repeatableEvery
+          : milestone.requiredClears;
+      sp.send({
+        type: 'toast',
+        text: `Complete ${def.name} ${nextTarget} times to claim ${tpl.name} (${clears}/${nextTarget} clears).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    if (!canFitItemInInventory(sp.state, { templateId: tpl.id })) {
+      this.notifyInventoryFull(sp, tpl.name, nowMs, true);
+      return;
+    }
+
+    if (!sp.state.pqMilestoneClaims) sp.state.pqMilestoneClaims = {};
+    sp.state.pqMilestoneClaims[milestone.id] = claimed + 1;
+    const inst = createItemInstance(tpl.id, {
+      id: generateId(),
+      rarity: tpl.defaultRarity ?? 'epic',
+      rng: this.rng
+    });
+    recordCollectionLogItem(sp.state, inst.templateId);
+    this.addItemToInventory(sp.state, inst);
+    sp.dirtySave = true;
+    void this.store.save(sp.state);
+
+    const aspectSuffix = inst.legendaryAspect ? ` ★ ${LEGENDARY_ASPECTS[inst.legendaryAspect].shortLabel}` : '';
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `${inst.name.toUpperCase()}!`,
+      color: '#fde047',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `✦ Claimed exclusive PQ reward: ${inst.name}${aspectSuffix}! Equip it in your Eyewear slot!`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -15974,6 +16920,7 @@ export class GameWorld {
         offhand: target.state.equipment.offhand?.templateId,
         armor: target.state.equipment.armor?.templateId,
         helm: target.state.equipment.helm?.templateId,
+        eyewear: target.state.equipment.eyewear?.templateId,
         boots: target.state.equipment.boots?.templateId,
         ring: target.state.equipment.ring?.templateId,
         cape: target.state.equipment.cape?.templateId,
@@ -17876,6 +18823,7 @@ export class GameWorld {
     projDtSec: number,
     zonePlayersBucket?: ServerPlayer[]
   ): void {
+    if (!this.zones.has(zone.id)) return;
     const zonePlayers: ServerPlayer[] = zonePlayersBucket ?? [];
     if (!zonePlayersBucket) {
       for (const sp of this.players.values()) {
@@ -17961,22 +18909,76 @@ export class GameWorld {
     }
 
     if (zone.pq) {
-      if (!zone.pq.completed && !zone.pq.failed && nowMs >= zone.pq.expiresAt) {
-        zone.pq.failed = true;
-        zone.pq.returnAt = nowMs + 4000;
-        this.broadcastZoneToast(zone.id, 'Time expired! Returning to Valenhold...', 'danger');
-      }
-      if (zone.pq.returnAt && nowMs >= zone.pq.returnAt) {
-        const town = OVERWORLD_BLUEPRINTS.valenhold.map;
-        for (const sp of zonePlayers) {
-          this.teleportPlayer(sp, 'valenhold', town.spawnX, 5);
+      if (zone.pq.isMultiZone && zone.pq.stageZoneIds) {
+        // Live Stage 5 Brass Floor Plate occupancy visual feedback
+        if (typeof zone.pqStageIdx === 'number' && zone.pq.stageRuntimes) {
+          const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
+          const stageDef = zone.pq.def.stages[zone.pqStageIdx];
+          if (sr && stageDef?.kind === 'weight_plates' && !sr.cleared) {
+            const plates = zone.obelisks.filter((o) => o.kind === 'weight_plate');
+            for (let i = 0; i < plates.length; i++) {
+              const pl = plates[i]!;
+              const hasPlayer = zonePlayers.some(
+                (rp) => !rp.state.deathRecap && Math.hypot(rp.state.x - pl.x, rp.state.y - pl.y) <= 1.25
+              );
+              const hasWeight = Boolean(sr.weightLocked?.[i]);
+              pl.stateTag = hasPlayer ? 'occupied' : hasWeight ? 'locked_weight' : 'idle';
+            }
+          }
         }
-        this.zones.delete(zone.id);
-        return;
-      }
-      if (zonePlayers.length === 0 && nowMs - (zone.pq.expiresAt - zone.pq.def.durationMs) > 20_000) {
-        this.zones.delete(zone.id);
-        return;
+        // Run-level lifecycle runs once on the first live chamber and spans all connected chambers
+        const leadZoneId = zone.pq.stageZoneIds.find((id) => this.zones.has(id));
+        if (zone.id === leadZoneId) {
+          const runZoneIds = zone.pq.stageZoneIds;
+          const runZoneSet = new Set(runZoneIds);
+          if (!zone.pq.completed && !zone.pq.failed && nowMs >= zone.pq.expiresAt) {
+            zone.pq.failed = true;
+            zone.pq.returnAt = nowMs + 4000;
+            for (const zId of runZoneIds) {
+              this.broadcastZoneToast(zId, 'Time expired! Returning to Valenhold...', 'danger');
+            }
+          }
+          if (zone.pq.returnAt && nowMs >= zone.pq.returnAt) {
+            const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+            for (const sp of this.players.values()) {
+              if (runZoneSet.has(sp.state.zoneId)) {
+                this.teleportPlayer(sp, 'valenhold', town.spawnX, 5, nowMs);
+              }
+            }
+            for (const zId of runZoneIds) {
+              this.zones.delete(zId);
+            }
+            return;
+          }
+          let totalRunPlayers = 0;
+          for (const sp of this.players.values()) {
+            if (runZoneSet.has(sp.state.zoneId)) totalRunPlayers += 1;
+          }
+          if (totalRunPlayers === 0 && nowMs - (zone.pq.expiresAt - zone.pq.def.durationMs) > 20_000) {
+            for (const zId of runZoneIds) {
+              this.zones.delete(zId);
+            }
+            return;
+          }
+        }
+      } else {
+        if (!zone.pq.completed && !zone.pq.failed && nowMs >= zone.pq.expiresAt) {
+          zone.pq.failed = true;
+          zone.pq.returnAt = nowMs + 4000;
+          this.broadcastZoneToast(zone.id, 'Time expired! Returning to Valenhold...', 'danger');
+        }
+        if (zone.pq.returnAt && nowMs >= zone.pq.returnAt) {
+          const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+          for (const sp of zonePlayers) {
+            this.teleportPlayer(sp, 'valenhold', town.spawnX, 5);
+          }
+          this.zones.delete(zone.id);
+          return;
+        }
+        if (zonePlayers.length === 0 && nowMs - (zone.pq.expiresAt - zone.pq.def.durationMs) > 20_000) {
+          this.zones.delete(zone.id);
+          return;
+        }
       }
     }
 
@@ -19410,6 +20412,7 @@ export class GameWorld {
           offhand: sp.state.equipment.offhand?.templateId,
           armor: sp.state.equipment.armor?.templateId,
           helm: sp.state.equipment.helm?.templateId,
+          eyewear: sp.state.equipment.eyewear?.templateId,
           boots: sp.state.equipment.boots?.templateId,
           ring: sp.state.equipment.ring?.templateId,
           cape: sp.state.equipment.cape?.templateId,
@@ -19524,36 +20527,75 @@ export class GameWorld {
 
     let pq: PqInstanceInfo | null = null;
     if (zone.pq) {
-      const stage = zone.pq.def.stages[zone.pq.stageIndex] ?? zone.pq.def.stages[zone.pq.def.stages.length - 1];
       const openedChests = zone.pqBonusChests.filter((c) => c.opened).length;
       const totalChests = zone.pqBonusChests.length;
       const bonusTimeLeftMs =
         zone.pq.bonusRoomActive && zone.pq.returnAt ? Math.max(0, zone.pq.returnAt - nowMs) : undefined;
-      pq = {
-        instanceId: zone.pq.instanceId,
-        pqId: zone.pq.def.id,
-        name: zone.pq.def.name,
-        stageIndex: zone.pq.stageIndex,
-        totalStages: zone.pq.def.stages.length,
-        stageTitle: zone.pq.bonusRoomActive
-          ? 'Bonus Treasure Room!'
-          : zone.pq.completed
-            ? 'Dungeon Cleared!'
-            : stage.title,
-        objectiveText: zone.pq.bonusRoomActive
-          ? `Tap the Golden Vault Chests before time runs out! (${openedChests}/${totalChests} opened)`
-          : zone.pq.completed
-            ? 'Collect your boss loot! Returning to Valenhold soon...'
-            : stage.objectiveText,
-        progress: zone.pq.bonusRoomActive ? openedChests : zone.pq.progress,
-        goal: zone.pq.bonusRoomActive ? Math.max(1, totalChests) : stage.goal,
-        timeLeftMs: Math.max(0, zone.pq.expiresAt - nowMs),
-        completed: zone.pq.completed,
-        failed: zone.pq.failed,
-        bonusRoomActive: zone.pq.bonusRoomActive,
-        bonusTimeLeftMs,
-        runeHint: stage.kind === 'rune_puzzle' && !zone.pq.completed ? zone.pq.runeHint : undefined
-      };
+
+      if (zone.pq.isMultiZone && typeof zone.pqStageIdx === 'number' && zone.pq.stageRuntimes) {
+        const roomIdx = zone.pqStageIdx;
+        const stage = zone.pq.def.stages[roomIdx] ?? zone.pq.def.stages[zone.pq.def.stages.length - 1];
+        const sr = zone.pq.stageRuntimes[roomIdx];
+        const isBonusRoom = stage.kind === 'bonus_room';
+        const nextStage = zone.pq.def.stages[roomIdx + 1];
+        const nextLabel = nextStage?.roomName ?? nextStage?.title ?? 'Next Chamber';
+        pq = {
+          instanceId: zone.pq.instanceId,
+          pqId: zone.pq.def.id,
+          name: zone.pq.def.name,
+          stageIndex: roomIdx,
+          totalStages: zone.pq.def.stages.length,
+          stageTitle: isBonusRoom
+            ? stage.title
+            : zone.pq.completed
+              ? 'Belfry Cleared!'
+              : stage.title,
+          objectiveText: isBonusRoom
+            ? `Tap the Gilded Vault Chests before time runs out! (${openedChests}/${totalChests} opened)`
+            : zone.pq.completed
+              ? 'Horologium defeated! Step through the North Golden Vault Portal for 10 Bonus Chests!'
+              : sr?.cleared
+                ? `Chamber Cleared! Walk North to ${nextLabel} →`
+                : stage.objectiveText,
+          progress: isBonusRoom ? openedChests : (sr?.progress ?? 0),
+          goal: isBonusRoom ? Math.max(1, totalChests) : (sr?.goal ?? stage.goal),
+          timeLeftMs: Math.max(0, zone.pq.expiresAt - nowMs),
+          completed: zone.pq.completed,
+          failed: zone.pq.failed,
+          bonusRoomActive: Boolean(zone.pq.bonusRoomActive && isBonusRoom),
+          bonusTimeLeftMs,
+          runeHint: !zone.pq.completed && !sr?.cleared ? sr?.hint : undefined,
+          isMultiZone: true,
+          stageCleared: Boolean(sr?.cleared)
+        };
+      } else {
+        const stage = zone.pq.def.stages[zone.pq.stageIndex] ?? zone.pq.def.stages[zone.pq.def.stages.length - 1];
+        pq = {
+          instanceId: zone.pq.instanceId,
+          pqId: zone.pq.def.id,
+          name: zone.pq.def.name,
+          stageIndex: zone.pq.stageIndex,
+          totalStages: zone.pq.def.stages.length,
+          stageTitle: zone.pq.bonusRoomActive
+            ? 'Bonus Treasure Room!'
+            : zone.pq.completed
+              ? 'Dungeon Cleared!'
+              : stage.title,
+          objectiveText: zone.pq.bonusRoomActive
+            ? `Tap the Golden Vault Chests before time runs out! (${openedChests}/${totalChests} opened)`
+            : zone.pq.completed
+              ? 'Collect your boss loot! Returning to Valenhold soon...'
+              : stage.objectiveText,
+          progress: zone.pq.bonusRoomActive ? openedChests : zone.pq.progress,
+          goal: zone.pq.bonusRoomActive ? Math.max(1, totalChests) : stage.goal,
+          timeLeftMs: Math.max(0, zone.pq.expiresAt - nowMs),
+          completed: zone.pq.completed,
+          failed: zone.pq.failed,
+          bonusRoomActive: zone.pq.bonusRoomActive,
+          bonusTimeLeftMs,
+          runeHint: stage.kind === 'rune_puzzle' && !zone.pq.completed ? zone.pq.runeHint : undefined
+        };
+      }
     }
 
     let rift: RiftInstanceInfo | null = null;
@@ -19915,8 +20957,11 @@ export class GameWorld {
     if (useSnapshotDelta) {
       const partialSnap: Partial<ZoneSnapshot> = { ...snapshot };
       // Static zone geometry/NPCs/portals are already cached from initial full state / zone_change
+      // Preserve portals in multi-zone PQs where the North Ascension Gate unlocks mid-room!
       delete partialSnap.npcs;
-      delete partialSnap.portals;
+      if (!zone.pq?.isMultiZone) {
+        delete partialSnap.portals;
+      }
       delete partialSnap.zoneName;
       delete partialSnap.zoneSubtitle;
       delete partialSnap.isSafeZone;

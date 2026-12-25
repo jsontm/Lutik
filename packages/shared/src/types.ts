@@ -16,6 +16,7 @@ export type EquipSlot =
   | 'offhand'
   | 'armor'
   | 'helm'
+  | 'eyewear'
   | 'boots'
   | 'ring'
   | 'cape'
@@ -440,6 +441,7 @@ export interface EquippedAppearance {
   offhand?: string;
   armor?: string;
   helm?: string;
+  eyewear?: string;
   boots?: string;
   ring?: string;
   cape?: string;
@@ -733,6 +735,8 @@ export interface PlayerState {
   collectionLog?: Record<string, number>; // OSRS Collection Log: templateId -> total obtained
   claimedDiaries?: string[]; // Claimed Zone Achievement Diary IDs
   diaryStats?: DiaryStats; // Lifetime activity counters for Zone Achievement Diaries
+  pqClearsById?: Record<string, number>; // Lifetime clear count per Party Quest ID (unlocks multi-clear exclusives)
+  pqMilestoneClaims?: Record<string, number>; // Claim count per PQ milestone ID (supports repeatable clear rewards)
   hp: number;
   maxHp: number;
   mp: number;
@@ -1229,6 +1233,16 @@ export interface SkillHaulEvent {
   bagMax: number;
 }
 
+export type PqMechanismKind =
+  | 'obelisk'
+  | 'reliquary'
+  | 'pylon'
+  | 'lantern'
+  | 'weight_plate'
+  | 'arbiter'
+  | 'star_tile'
+  | 'chime';
+
 export interface ObeliskState {
   id: string;
   x: number;
@@ -1236,6 +1250,11 @@ export interface ObeliskState {
   activated: boolean;
   label: string;
   runeIndex?: number; // 0=Sun, 1=Moon, 2=Star for 3-Plate Rune Combination Puzzles
+  kind?: PqMechanismKind;
+  badge?: string;
+  stateTag?: 'idle' | 'occupied' | 'locked_weight' | 'correct' | 'wrong' | 'lit' | 'shattered';
+  row?: number;
+  col?: number;
 }
 
 export interface PqBonusChestState {
@@ -1427,6 +1446,10 @@ export interface PqInstanceInfo {
   bonusRoomActive?: boolean;
   bonusTimeLeftMs?: number;
   runeHint?: string;
+  /** True for connected multi-zone PQs where each cleared chamber opens a one-way Ascension Portal */
+  isMultiZone?: boolean;
+  /** True once the current room's objective is cleared and its forward Ascension Portal is open */
+  stageCleared?: boolean;
 }
 
 export type TileType =
@@ -1455,6 +1478,8 @@ export interface ZoneMapData {
   isSafeZone: boolean;
   isInterior?: boolean;
   isInstance?: boolean;
+  /** Renders an atmospheric midnight darkness vignette pierced by party torches & lit Brazier Lanterns */
+  isDarkChamber?: boolean;
   isProceduralRift?: boolean;
   riftTier?: number;
   spawnX: number;
@@ -2032,6 +2057,7 @@ export type ClientMessage =
   | { type: 'pq_leave' }
   | { type: 'pq_open_chest'; chestId: string }
   | { type: 'pq_buy_reward'; templateId: string }
+  | { type: 'pq_claim_milestone'; pqId: string; milestoneId: string }
   | { type: 'rift_enter'; tier: number }
   | { type: 'rift_leave' }
   | { type: 'trial_enter' }

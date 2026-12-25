@@ -480,6 +480,12 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.diaryStats || typeof parsed.diaryStats !== 'object') {
     parsed.diaryStats = {};
   }
+  if (!parsed.pqClearsById || typeof parsed.pqClearsById !== 'object') {
+    parsed.pqClearsById = {};
+  }
+  if (!parsed.pqMilestoneClaims || typeof parsed.pqMilestoneClaims !== 'object') {
+    parsed.pqMilestoneClaims = {};
+  }
   if (typeof parsed.bestTrialWave !== 'number' || !Number.isFinite(parsed.bestTrialWave)) {
     parsed.bestTrialWave = 0;
   } else {
@@ -669,6 +675,8 @@ export function createNewPlayer(
     collectionLog: {},
     claimedDiaries: [],
     diaryStats: {},
+    pqClearsById: {},
+    pqMilestoneClaims: {},
     hp: cls.baseHp,
     maxHp: cls.baseHp,
     mp: cls.baseMp,
