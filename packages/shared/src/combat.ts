@@ -110,7 +110,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const core = getPlayerCoreStats(player);
   const talents = computeTalentModifiers(player);
   const setBonus = computeActiveSetBonuses(player.equipment);
-  const guildBonus = computeGuildBonuses(player.guildLevel ?? 0);
+  const guildBonus = computeGuildBonuses(player.guildLevel ?? 0, player.guildHallUpgrades);
 
   let bonusAttack = (setBonus.stats.attack ?? 0) + guildBonus.attackFlat;
   let bonusMagic = (setBonus.stats.magic ?? 0) + guildBonus.magicFlat;
@@ -345,6 +345,9 @@ export function getPlayerXpMultiplier(
   }
   if (player.claimedDiaries?.includes('diary_heartland')) {
     bonus += 0.06;
+  }
+  if (player.claimedDiaries?.includes('diary_caldera')) {
+    bonus += 0.1;
   }
   return Number((1 + Math.min(1.0, Math.max(0, bonus))).toFixed(2));
 }

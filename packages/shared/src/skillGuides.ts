@@ -13,7 +13,13 @@ import {
   WOODCUTTING_TREE_TIERS
 } from './skilling.js';
 import { FIRST_JOB_UNLOCK_LEVEL, SUBCLASS_UNLOCK_LEVEL } from './skillTree.js';
-import { SLAYER_TASK_POOL } from './slayer.js';
+import {
+  SLAYER_HELM_CRIT_BONUS,
+  SLAYER_HELM_DMG_MULT,
+  SLAYER_TASK_POOL,
+  SLAYER_UNLOCK_DEFS,
+  SUPERIOR_SPAWN_CHANCE
+} from './slayer.js';
 import type { PlayerSkills } from './types.js';
 
 export type SkillGuideKey = keyof PlayerSkills;
@@ -424,13 +430,17 @@ function buildSlayerGuide(): SkillGuideDef {
       location: `${t.zoneName} (Hero Lv.${t.minHeroLevel}+)`
     };
   });
+  const supDef = SLAYER_UNLOCK_DEFS.superior_foes;
+  const helmDef = SLAYER_UNLOCK_DEFS.slayer_helm;
+  const supPct = Math.round(SUPERIOR_SPAWN_CHANCE * 100);
+  const helmDmgPct = Math.round((SLAYER_HELM_DMG_MULT - 1) * 100);
   entries.push(
     {
       level: 1,
       category: 'rewards',
-      name: 'Bigger & Badder (Superior Monsters)',
+      name: `${supDef.name} (Superior Monsters)`,
       iconTemplateId: 'slayer_helm',
-      detail: 'Unlock from Vex for 40 Slayer Points: 10% chance for elite Superior monsters with massive bonus drops.',
+      detail: `Unlock from Vex for ${supDef.cost} Slayer Points: ${supPct}% chance for elite Superior monsters with massive bonus drops.`,
       location: 'Vex the Slayer Master (Valenhold)'
     },
     {
@@ -438,7 +448,7 @@ function buildSlayerGuide(): SkillGuideDef {
       category: 'rewards',
       name: 'Black Slayer Helm',
       iconTemplateId: 'slayer_helm',
-      detail: 'Unlock from Vex for 80 Slayer Points: +15% Damage & Crit against your assigned Slayer Task monster!',
+      detail: `Unlock from Vex for ${helmDef.cost} Slayer Points: +${helmDmgPct}% Damage & +${SLAYER_HELM_CRIT_BONUS}% Crit against your assigned Slayer Task monster!`,
       location: 'Vex the Slayer Master (Valenhold)'
     }
   );
@@ -465,7 +475,7 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       name: 'Melee',
       color: '#f5b041',
       icon: 'iron_runeblade',
-      summary: 'Trained by landing sword & stick swings. Grants +2.6 Attack Power per level and +1% Crit every 4 levels.',
+      summary: 'Trained by landing sword & stick swings. Grants +1.15 Attack Power per level and +1% Crit every 5 levels.',
       weapons: [
         { level: 1, id: 'wooden_stick', note: 'Beginner stick (Lv.1–9 • drops in Meadows in all rarities)' },
         { level: 4, id: 'gnarled_oak_branch', note: 'Beginner oak stick (Lv.4–9 • Meadows & Briarwood)' },
@@ -482,7 +492,7 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       name: 'Magic',
       color: '#63b3ed',
       icon: 'apprentice_staff',
-      summary: 'Trained by casting spells & wand sparks. Grants +2.6 Magic Power per level and +1% Crit every 4 levels.',
+      summary: 'Trained by casting spells & wand sparks. Grants +1.15 Magic Power per level and +1% Crit every 5 levels.',
       weapons: [
         { level: 1, id: 'toy_wand', note: 'Beginner toy wand (Lv.1–9 • drops in Meadows in all rarities)' },
         { level: 4, id: 'sparkler_toy_wand', note: 'Beginner starspark wand (Lv.4–9 • Meadows & Briarwood)' },
@@ -499,7 +509,7 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       name: 'Distance',
       color: '#6ee787',
       icon: 'ashwood_bow',
-      summary: 'Trained by firing slingshot & bow attacks. Grants +2.6 Attack Power per level and +1% Crit every 4 levels.',
+      summary: 'Trained by firing slingshot & bow attacks. Grants +1.15 Attack Power per level and +1% Crit every 5 levels.',
       weapons: [
         { level: 1, id: 'slingshot', note: 'Beginner slingshot (Lv.1–9 • drops in Meadows in all rarities)' },
         { level: 4, id: 'oak_slingshot', note: 'Beginner oak slingshot (Lv.4–9 • Meadows & Briarwood)' },
@@ -516,7 +526,7 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       name: 'Defense',
       color: '#cbd5e1',
       icon: 'oak_buckler',
-      summary: 'Trained by taking and blocking hits in combat. Grants +2.1 Defense per level against all monster attacks.',
+      summary: 'Trained by taking and blocking hits in combat. Grants +0.95 Defense per level against all monster attacks.',
       weapons: [
         { level: 1, id: 'squire_hauberk', note: 'Starter tunic / robe / jerkin (Beginner usable)' },
         { level: 4, id: 'pot_lid_buckler', note: 'Beginner Knight training lid offhand (Lv.4–9)' },
@@ -546,18 +556,18 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
             : 'Available to Beginners'
     })),
     {
-      level: 4,
+      level: 5,
       category: 'milestones',
       name: 'Precision Tier I (+1% Crit)',
       iconTemplateId: meta.icon,
-      detail: key === 'defense' ? '+6.3 Defense from skill training.' : '+7.8 Power & +1% Crit Chance from skill mastery.'
+      detail: key === 'defense' ? '+3.8 Defense from skill training.' : '+4.6 Power & +1% Crit Chance from skill mastery.'
     },
     {
-      level: 8,
+      level: 10,
       category: 'milestones',
       name: 'Precision Tier II (+2% Crit)',
       iconTemplateId: meta.icon,
-      detail: key === 'defense' ? '+14.7 Defense from skill training.' : '+18.2 Power & +2% Crit Chance from skill mastery.'
+      detail: key === 'defense' ? '+8.55 Defense from skill training.' : '+10.35 Power & +2% Crit Chance from skill mastery.'
     },
     {
       level: FIRST_JOB_UNLOCK_LEVEL,

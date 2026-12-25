@@ -48,6 +48,11 @@ const MIME_TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json'
 };
@@ -394,6 +399,7 @@ export function createLutikServer(options?: CreateServerOptions) {
           slotIndex,
           skipTutorial: Boolean(body.skipTutorial)
         });
+        world.registerKnownCharacterName(created.name);
         const chars = await store.listCharacters(account.id);
         sendJson(res, 201, {
           character: toCharacterSummary(created),
@@ -410,8 +416,9 @@ export function createLutikServer(options?: CreateServerOptions) {
         if (!target || target.accountId !== account.id) {
           throw new StoreError(404, 'Character not found on your account.');
         }
-        // Disconnect character first without re-saving deleted data
+        // Disconnect character first without re-saving deleted data, then scrub guild/GE/hiscores state
         await world.removePlayer(charId, { skipSave: true });
+        world.cleanupDeletedCharacter(charId, target.name);
         await store.deleteCharacter(account.id, charId);
         const chars = await store.listCharacters(account.id);
         sendJson(res, 200, {
@@ -428,7 +435,11 @@ export function createLutikServer(options?: CreateServerOptions) {
         if (String(body.confirm ?? '').trim().toUpperCase() !== 'RESET') {
           throw new StoreError(400, 'Confirmation required: send { "confirm": "RESET" } to reset your account.');
         }
+        const existingChars = await store.listCharacters(account.id);
         await world.disconnectAccount(account.id, 'Your account was reset from Settings.', { skipSave: true });
+        for (const ch of existingChars) {
+          world.cleanupDeletedCharacter(ch.id, ch.name);
+        }
         world.evictSharedBank(account.id);
         const { deletedCount } = await store.resetAccount(account.id);
         sendJson(res, 200, {

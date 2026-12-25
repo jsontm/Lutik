@@ -169,7 +169,8 @@ import {
   type PlayerState,
   type ServerMessage,
   type SkillGuideKey,
-  type TelegraphZone
+  type TelegraphZone,
+  type ZoneSnapshot
 } from '@lutik/shared';
 
 function createDeterministicRng(values: number[]) {
@@ -1617,9 +1618,17 @@ describe('Lutik MMORPG Core Systems', () => {
       createItemInstance('iron_hatchet', { id: 'test_axe', quantity: 1 })
     );
 
-    const getSnap = () => {
-      const st = [...msgs].reverse().find((m) => m.type === 'state');
-      return st && st.type === 'state' ? st.snapshot : null;
+    const getSnap = (): ZoneSnapshot | null => {
+      let merged = null as ZoneSnapshot | null;
+      for (const m of msgs) {
+        if (m.type !== 'state') continue;
+        if (m.snapshotDelta && merged && merged.zoneId === m.snapshot.zoneId) {
+          merged = { ...merged, ...m.snapshot };
+        } else {
+          merged = { ...m.snapshot };
+        }
+      }
+      return merged;
     };
 
     // 2. Portal West from Valenhold -> Mirrorlake Shores (0 monsters, fishing spots + campfire + Barnaby)
@@ -3782,6 +3791,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getLatestTrade(msgsA)).toBeTruthy();
     expect(alice.gold).toBe(300);
     expect(bob.gold).toBe(150);
+    // Dry-run failure must NOT leak Bob's offered item into Alice's live collectionLog!
+    expect(alice.collectionLog?.iron_coif ?? 0).toBe(0);
 
     // Free 2 slots on Bob's bag -> both confirm -> atomic swap succeeds!
     bob.inventory = bob.inventory.filter((i) => !i.id.startsWith('filler_'));
@@ -3795,7 +3806,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(alice.inventory.some((i) => i.templateId === 'mithril_warblade')).toBe(false);
     expect(bob.inventory.some((i) => i.templateId === 'mithril_warblade')).toBe(true);
     expect(bob.inventory.some((i) => i.templateId === 'leather_bracers')).toBe(true);
-    expect(bob.collectionLog?.mithril_warblade).toBeGreaterThanOrEqual(1);
+    // Trading items back and forth must NOT cheese Collection Log bonuses!
+    expect(bob.collectionLog?.mithril_warblade ?? 0).toBe(0);
+    expect(alice.collectionLog?.iron_coif ?? 0).toBe(0);
 
     // 5. Auto-cancel on zone teleport and on disconnect!
     world.handleMessage(alice.id, { type: 'trade_request', targetPlayerId: bob.id }, 1600);

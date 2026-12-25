@@ -124,19 +124,31 @@ export function toCharacterSummary(rec: StoredCharacterRecord): CharacterSlotSum
 }
 
 function cleanStateForSave(player: PlayerState): PlayerState {
+  const nowMs = Date.now();
   const cloned = structuredClone(player);
   delete cloned.sharedBank;
   delete cloned.buybackItems;
   delete cloned.deathRecap;
   delete cloned.unreadMarketMailCount;
+  const activeBuffs = Array.isArray(cloned.buffs)
+    ? cloned.buffs.filter((b) => b && typeof b.expiresAt === 'number' && Number.isFinite(b.expiresAt) && b.expiresAt > nowMs)
+    : [];
+  const activeCooldowns: Record<string, number> = {};
+  if (cloned.spellCooldowns && typeof cloned.spellCooldowns === 'object') {
+    for (const [spellId, readyAt] of Object.entries(cloned.spellCooldowns)) {
+      if (typeof readyAt === 'number' && Number.isFinite(readyAt) && readyAt > nowMs) {
+        activeCooldowns[spellId] = readyAt;
+      }
+    }
+  }
   return {
     ...cloned,
     hp: Math.max(1, cloned.hp),
     targetId: null,
     partyId: null,
-    buffs: [],
+    buffs: activeBuffs,
     isAttacking: false,
-    spellCooldowns: {}
+    spellCooldowns: activeCooldowns
   };
 }
 
@@ -636,6 +648,12 @@ export class PostgresAccountStore implements AccountStore {
   }
 
   async close(): Promise<void> {
+    await Promise.allSettled([
+      this.marketWriteQueue,
+      this.guildWriteQueue,
+      ...this.characterWriteQueues.values(),
+      ...this.sharedBankWriteQueues.values()
+    ]);
     await this.pool.end();
   }
 
@@ -790,11 +808,22 @@ export class PostgresAccountStore implements AccountStore {
 
   async saveCharacterState(player: PlayerState): Promise<void> {
     const clean = cleanStateForSave(player);
-    await this.pool.query('UPDATE lutik_characters SET state_json = $1::jsonb, updated_at = $2 WHERE id = $3', [
-      JSON.stringify(clean),
-      Date.now(),
-      player.id
-    ]);
+    const serialized = JSON.stringify(clean);
+    const prev = this.characterWriteQueues.get(player.id) ?? Promise.resolve();
+    const task = prev.catch(() => {}).then(async () => {
+      await this.pool.query('UPDATE lutik_characters SET state_json = $1::jsonb, updated_at = $2 WHERE id = $3', [
+        serialized,
+        Date.now(),
+        player.id
+      ]);
+    });
+    this.characterWriteQueues.set(player.id, task);
+    void task.finally(() => {
+      if (this.characterWriteQueues.get(player.id) === task) {
+        this.characterWriteQueues.delete(player.id);
+      }
+    });
+    return task;
   }
 
   async deleteCharacter(accountId: string, characterId: string): Promise<boolean> {
@@ -840,6 +869,7 @@ export class PostgresAccountStore implements AccountStore {
 
   private marketWriteQueue: Promise<void> = Promise.resolve();
   private guildWriteQueue: Promise<void> = Promise.resolve();
+  private readonly characterWriteQueues = new Map<string, Promise<void>>();
   private readonly sharedBankWriteQueues = new Map<string, Promise<void>>();
 
   async saveGuilds(guilds: GuildState[]): Promise<void> {

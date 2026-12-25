@@ -604,7 +604,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     category: 'story',
     storyLine: 'main',
     chapterLabel: 'Ch. 3',
-    nextQuestId: 'quest_msq_04_goblin_front',
+    nextQuestId: 'quest_first_job_trial',
     questPoints: 2,
     shortSummary:
       'Temper a piece of gear at Orin’s Starlight Forge, push past Whispering Meadows into Briarwood Thicket, slay 25 beasts, and report to Vex the Slayer Master.',
@@ -694,12 +694,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
 
   quest_msq_04_goblin_front: {
     id: 'quest_msq_04_goblin_front',
-    order: 0.4,
-    name: 'Ch. 4: Breaking the Goblin Warband',
+    order: 0.45,
+    name: 'Ch. 5: Breaking the Goblin Warband',
     difficulty: 'novice',
     category: 'story',
     storyLine: 'main',
-    chapterLabel: 'Ch. 4',
+    chapterLabel: 'Ch. 5',
     nextQuestId: 'quest_msq_05_crypt_expedition',
     questPoints: 2,
     shortSummary:
@@ -717,7 +717,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     acceptDialogue: {
       greeting:
         'Bram’s supply caravans keep getting ambushed along the southern trail. Goblin Footmen and Raiders have built a stockade right past Briarwood Thicket. March into Goblin Outpost, cut down 35 raiders, and haul 6 stolen Valenhold Supply Crates back to Bram!',
-      acceptLabel: 'Begin Main Story: Ch. 4 — Breaking the Goblin Warband',
+      acceptLabel: 'Begin Main Story: Ch. 5 — Breaking the Goblin Warband',
       acceptedReply:
         'Head through Briarwood Thicket into Goblin Outpost (Lv. 21–30). Defeat 35 raiders, reclaim 6 Supply Crates in your Quest Bag, and return them to Bram!'
     },
@@ -774,32 +774,32 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
 
   quest_msq_05_crypt_expedition: {
     id: 'quest_msq_05_crypt_expedition',
-    order: 0.5,
-    name: 'Ch. 5: Trial of the Moonlit Crypt',
+    order: 0.55,
+    name: 'Ch. 6: Trial of the Sunken Sanctum',
     difficulty: 'intermediate',
     category: 'story',
     storyLine: 'main',
-    chapterLabel: 'Ch. 5',
-    nextQuestId: 'quest_first_job_trial',
+    chapterLabel: 'Ch. 6',
+    nextQuestId: 'quest_sands_of_compass',
     questPoints: 3,
     shortSummary:
-      'Era 2 Crypt Expedition: brave the Sunken Catacombs, clear 30 undead, complete the Moonlit Crypt Party Quest (solo or with friends!), and topple the Crypt Warden boss!',
+      'Era 2 Finale: brave the Sunken Catacombs, clear 30 undead, complete the Sunken Sanctum Party Quest (Lv. 28–40, solo or with friends!), and topple the Abyssal Archlich!',
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — North Gatehouse',
     startHint:
-      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing Ch. 4: Breaking the Goblin Warband (Lv. 28+).',
+      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing Ch. 5: Breaking the Goblin Warband (Lv. 28+).',
     requirements: {
       minLevel: 28,
       completedQuests: ['quest_msq_04_goblin_front']
     },
     acceptDialogue: {
       greeting:
-        'You have come far since Starfall Isle — now faces a true crypt trial! Undead stir in the Sunken Catacombs beyond Goblin Outpost, and the Crypt Warden commands them from inside the Moonlit Crypt Party Quest. Purge 30 undead in the Catacombs, then enter the Moonlit Crypt PQ (solo or with a party!) and defeat its boss!',
-      acceptLabel: 'Begin Era 2 Finale: Ch. 5 — Trial of the Moonlit Crypt',
+        'You have come far since Starfall Isle — now faces a true crypt trial! Undead stir in the Sunken Catacombs beyond Goblin Outpost, and the Abyssal Archlich commands them from inside the Sunken Sanctum Party Quest. Purge 30 undead in the Catacombs, then enter the Sunken Sanctum PQ (Lv. 28–40, solo or with a party!) and defeat its boss!',
+      acceptLabel: 'Begin Era 2 Finale: Ch. 6 — Trial of the Sunken Sanctum',
       acceptedReply:
-        'Clear 30 undead in Sunken Catacombs (Lv. 31–40) first, then speak with me to launch the Moonlit Crypt Party Quest and topple the Crypt Warden!'
+        'Clear 30 undead in Sunken Catacombs (Lv. 31–40) first, then speak with me to launch the Sunken Sanctum Party Quest and topple the Abyssal Archlich!'
     },
     stages: [
       {
@@ -817,19 +817,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'clear_moonlit_pq',
         journalEntry:
-          'The outer Catacombs are cleared! Now I must speak with Lyra the Gatekeeper to enter the Moonlit Crypt Party Quest (solo or party) and defeat the Crypt Warden boss.',
-        objectiveLabel: 'Complete the Moonlit Crypt Party Quest (via Lyra)',
+          'The outer Catacombs are cleared! Now I must speak with Lyra the Gatekeeper to enter the Sunken Sanctum Party Quest (Lv. 28–40, solo or party) and defeat the Abyssal Archlich.',
+        objectiveLabel: 'Complete the Sunken Sanctum Party Quest (via Lyra)',
         objective: {
           kind: 'complete_pq',
-          pqId: 'moonlit_crypt',
+          pqId: 'sunken_sanctum',
           count: 1,
-          targetName: 'Moonlit Crypt PQ'
+          targetName: 'Sunken Sanctum PQ'
         }
       },
       {
         id: 'report_lyra_msq',
         journalEntry:
-          'The Crypt Warden has fallen and the Moonlit Crypt is cleared! I should return to Lyra the Gatekeeper to claim my reward.',
+          'The Abyssal Archlich has fallen and the Sunken Sanctum is cleared! I should return to Lyra the Gatekeeper to claim my reward.',
         objectiveLabel: 'Return to Lyra the Gatekeeper in Valenhold Haven',
         objective: {
           kind: 'talk_npc',
@@ -1481,13 +1481,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
 
   quest_first_job_trial: {
     id: 'quest_first_job_trial',
-    order: 0.6,
+    order: 0.35,
     name: 'First Job Trial: Proof of Mastery',
     category: 'combat',
     difficulty: 'intermediate',
     storyLine: 'main',
-    chapterLabel: 'Ch. 6',
-    nextQuestId: 'quest_sands_of_compass',
+    chapterLabel: 'Ch. 4',
+    nextQuestId: 'quest_msq_04_goblin_front',
     questPoints: 2,
     startNpcId: 'npc_job_instructor',
     startNpcName: 'Valenhold Class Master',

@@ -157,9 +157,10 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
 
     talkTo('npc_slayer', 'advance_quest', 'quest_msq_03_forge_and_fang', 'valenhold');
     expect(getQuestStatus(hero, 'quest_msq_03_forge_and_fang')).toBe('completed');
-    expect(hero.pinnedQuestId).toBe('quest_msq_04_goblin_front');
+    // Ch. 3 (Lv.8) hands off to Ch. 4: First Job Trial (Lv.8) before Era 2 Lv.20!
+    expect(hero.pinnedQuestId).toBe('quest_first_job_trial');
 
-    // === CHAPTER 4: Breaking the Goblin Warband ===
+    // === CHAPTER 5 (Era 2 Opening): Breaking the Goblin Warband ===
     hero.level = Math.max(hero.level, 20);
     talkTo('npc_slayer', 'accept_quest', 'quest_msq_04_goblin_front', 'valenhold');
     for (let i = 0; i < 35; i++) {
@@ -182,7 +183,7 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     expect(getQuestStatus(hero, 'quest_msq_04_goblin_front')).toBe('completed');
     expect(hero.pinnedQuestId).toBe('quest_msq_05_crypt_expedition');
 
-    // === CHAPTER 5: Trial of the Moonlit Crypt (tests complete_pq event & handoff to 1st Job Trial!) ===
+    // === CHAPTER 6 (Era 2 Finale): Trial of the Sunken Sanctum (Lv.28 -> Ch. 7 Lv.60) ===
     hero.level = Math.max(hero.level, 28);
     talkTo('npc_pq', 'accept_quest', 'quest_msq_05_crypt_expedition', 'valenhold');
     for (let i = 0; i < 30; i++) {
@@ -190,18 +191,17 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     }
     expect(getQuestProgress(hero, 'quest_msq_05_crypt_expedition').stage).toBe(1);
 
-    // Wrong PQ does not complete Moonlit Crypt objective; right PQ ('moonlit_crypt') advances to stage 2!
+    // Wrong PQ does not complete Sunken Sanctum objective; right PQ ('sunken_sanctum') advances to stage 2!
     applyQuestEvent(hero, { kind: 'pq_completed', pqId: 'sunlit_temple' });
     expect(getQuestProgress(hero, 'quest_msq_05_crypt_expedition').stage).toBe(1);
-    applyQuestEvent(hero, { kind: 'pq_completed', pqId: 'moonlit_crypt' });
+    applyQuestEvent(hero, { kind: 'pq_completed', pqId: 'sunken_sanctum' });
     expect(getQuestProgress(hero, 'quest_msq_05_crypt_expedition').stage).toBe(2);
 
     talkTo('npc_pq', 'advance_quest', 'quest_msq_05_crypt_expedition', 'valenhold');
     expect(getQuestStatus(hero, 'quest_msq_05_crypt_expedition')).toBe('completed');
     expect(hero.inventory.some((i) => i.templateId === 'pq_guardian_ring')).toBe(true);
-    // Seamlessly hands off to 1st Job Trial!
-    expect(hero.pinnedQuestId).toBe('quest_first_job_trial');
-    expect(getNextMainStoryQuest(hero)?.id).toBe('quest_first_job_trial');
+    // Hands off cleanly forward to Era 4 Ch. 7 (never backwards to Lv.8 First Job Trial!)
+    expect(hero.pinnedQuestId).toBe('quest_sands_of_compass');
   });
 
   it('tracks high-kill MMO grinding side quests (25-60 kills) hosted on Town Quest Boards and pays out full hunting rewards', async () => {

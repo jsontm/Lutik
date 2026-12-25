@@ -886,6 +886,7 @@ export interface GameWorldOptions {
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
   private readonly players = new Map<string, ServerPlayer>();
+  private readonly knownCharacterNames = new Map<string, string>();
   private readonly parties = new Map<string, PartyState>();
   private readonly guilds = new Map<string, GuildState>();
   private readonly sharedBanks = new Map<string, ItemInstance[]>();
@@ -972,6 +973,14 @@ export class GameWorld {
       this.marketMailbox = Array.isArray(market.mailbox) ? market.mailbox : [];
       this.marketRecentSales = Array.isArray(market.recentSales) ? market.recentSales : [];
       this.playerMail = Array.isArray(market.playerMail) ? market.playerMail : [];
+    }
+    if (this.store.listAllCharacters) {
+      const savedChars = await this.store.listAllCharacters();
+      for (const ch of savedChars) {
+        if (ch?.name) {
+          this.knownCharacterNames.set(ch.name.trim().toLowerCase(), ch.name);
+        }
+      }
     }
   }
 
@@ -1210,6 +1219,71 @@ export class GameWorld {
     }
   }
 
+  private persistGuildsEager(): void {
+    this.guildsDirty = true;
+    if (this.store.saveGuilds) {
+      const snapshot = structuredClone(Array.from(this.guilds.values()));
+      this.guildsDirty = false;
+      void this.store.saveGuilds(snapshot).catch((err) => {
+        this.guildsDirty = true;
+        console.error('[GameWorld] Failed to save guilds eagerly:', err);
+      });
+    }
+  }
+
+  public registerKnownCharacterName(name: string): void {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (trimmed.length > 0) {
+      this.knownCharacterNames.set(trimmed.toLowerCase(), trimmed);
+    }
+  }
+
+  public cleanupDeletedCharacter(charId: string, charName?: string): void {
+    const nowMs = Date.now();
+    if (charName) {
+      this.knownCharacterNames.delete(charName.trim().toLowerCase());
+    }
+
+    let guildMutated = false;
+    for (const guild of Array.from(this.guilds.values())) {
+      const hadMember = guild.members.some((m) => m.id === charId);
+      if (!hadMember && guild.leaderId !== charId) continue;
+      guild.members = guild.members.filter((m) => m.id !== charId);
+      guildMutated = true;
+      const hallId = `guild_hall_${guild.id}`;
+      if (guild.members.length === 0) {
+        this.guilds.delete(guild.id);
+        if (this.zones.has(hallId)) {
+          const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+          for (const occupant of this.players.values()) {
+            if (occupant.state.zoneId === hallId) {
+              this.teleportPlayer(occupant, 'valenhold', town.spawnX, town.spawnY, nowMs);
+            }
+          }
+          this.zones.delete(hallId);
+        }
+      } else if (guild.leaderId === charId) {
+        const nextLeader = guild.members.find((m) => m.rank === 'officer') ?? guild.members[0];
+        guild.leaderId = nextLeader.id;
+        nextLeader.rank = 'leader';
+        this.broadcastGuildToast(guild, `${nextLeader.name} is now the Guild Leader of ${guild.name}.`, 'info');
+      }
+    }
+    if (guildMutated) {
+      this.persistGuildsEager();
+    }
+
+    const listingsBefore = this.marketListings.length;
+    const ordersBefore = this.marketBuyOrders.length;
+    this.marketListings = this.marketListings.filter((l) => l.sellerId !== charId);
+    this.marketBuyOrders = this.marketBuyOrders.filter((o) => o.buyerId !== charId);
+    if (this.marketListings.length !== listingsBefore || this.marketBuyOrders.length !== ordersBefore) {
+      this.persistMarket();
+    }
+
+    this.hiscoresSavedCache = null;
+  }
+
   public evictSharedBank(accountId: string): void {
     this.sharedBanks.delete(accountId);
   }
@@ -1416,6 +1490,7 @@ export class GameWorld {
       lastContactDamageAt: 0
     };
     this.players.set(state.id, sp);
+    this.registerKnownCharacterName(state.name);
 
     const zone = this.zones.get(state.zoneId) ?? this.zones.get('valenhold')!;
     state.zoneId = zone.id;
@@ -1532,10 +1607,7 @@ export class GameWorld {
       }
     }
     this.syncPlayerGuildInfo(sp.state, false);
-    if (!options?.skipSave) {
-      await this.store.save(sp.state);
-      this.hiscoresSavedCache = null;
-    }
+    const saveSnapshot = options?.skipSave ? null : structuredClone(sp.state);
     this.players.delete(playerId);
     this.evictSharedBankIfUnused(this.getSharedBankKey(sp.state));
     this.broadcastChat({
@@ -1545,6 +1617,10 @@ export class GameWorld {
       text: `${sp.state.name} disconnected.`,
       timestamp: Date.now()
     });
+    if (saveSnapshot) {
+      await this.store.save(saveSnapshot);
+      this.hiscoresSavedCache = null;
+    }
   }
 
   getPlayer(playerId: string): PlayerState | null {
@@ -5576,7 +5652,7 @@ export class GameWorld {
     const guildBannerGoldMult = hasGuildBanner ? 1 + GUILD_BANNER_GOLD_BONUS : 1;
     const dunesGoldMult = hasDiaryPerk(killer.state, 'dunes_desert_bounty') ? 1.15 : 1;
     const heartlandGoldMult = hasDiaryPerk(killer.state, 'heartland_frontier_valor') ? 1.08 : 1;
-    const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.2 : 1;
+    const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.15 : 1;
     const blightwoodBossLuckMult = mon.isBoss && hasDiaryPerk(killer.state, 'blightwood_boss_fortune') ? 1.1 : 1;
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
     const rawGoldDrop = Math.round(
@@ -5736,9 +5812,11 @@ export class GameWorld {
     if (!mon.isTrainingDummy) {
       this.progressDailyBounty(killer, 'slay_monsters', 1, nowMs);
       if (
+        zone.id === 'ironpeak_depths' ||
+        zone.id === 'goblin_outpost' ||
+        zone.id === 'sunken_catacombs' ||
         zone.id === 'ruins' ||
         zone.id === 'ashen_citadel' ||
-        zone.id === 'ironpeak' ||
         zone.id === 'sunscorched_dunes' ||
         zone.id === 'mirage_canyon' ||
         zone.id === 'frostpeak_summit' ||
@@ -6151,7 +6229,7 @@ export class GameWorld {
     return Boolean(player.questItems?.some((q) => q.id === itemId || q.templateId === itemId));
   }
 
-  private addItemToInventory(player: PlayerState, item: ItemInstance): boolean {
+  private addItemToInventory(player: PlayerState, item: ItemInstance, recordCollection = true): boolean {
     const tpl = ITEM_TEMPLATES[item.templateId];
     if (item.kind === 'quest' || tpl?.kind === 'quest') {
       return this.addQuestItem(player, {
@@ -6167,7 +6245,7 @@ export class GameWorld {
       const existing = player.inventory.find((i) => i.templateId === item.templateId);
       if (existing) {
         existing.quantity += item.quantity;
-        recordCollectionLogItem(player, item.templateId, item.quantity);
+        if (recordCollection) recordCollectionLogItem(player, item.templateId, item.quantity);
         return true;
       }
     }
@@ -6175,7 +6253,7 @@ export class GameWorld {
       return false;
     }
     player.inventory.push(item);
-    recordCollectionLogItem(player, item.templateId, item.quantity);
+    if (recordCollection) recordCollectionLogItem(player, item.templateId, item.quantity);
     return true;
   }
 
@@ -7080,7 +7158,7 @@ export class GameWorld {
     }
     const restored = structuredClone(entry.item);
     restored.id = generateId();
-    if (!this.addItemToInventory(sp.state, restored)) {
+    if (!this.addItemToInventory(sp.state, restored, false)) {
       this.notifyInventoryFull(sp, entry.item.name, nowMs, true);
       return;
     }
@@ -8549,7 +8627,7 @@ export class GameWorld {
       : 1;
 
     if (!tpl?.stackable && bankStacked) {
-      // OSRS-style non-stackable material (e.g. raw fish): unpack into individual backpack slots!
+      // Non-stackable raw material (e.g. raw fish): unpack into individual backpack slots
       const freeSlots = Math.max(0, MAX_INVENTORY_SIZE - sp.state.inventory.length);
       const countToMove = Math.min(requestedQty, freeSlots);
       if (countToMove <= 0) {
@@ -8557,7 +8635,7 @@ export class GameWorld {
         return;
       }
       for (let k = 0; k < countToMove; k++) {
-        this.addItemToInventory(sp.state, { ...structuredClone(item), id: generateId(), quantity: 1 });
+        this.addItemToInventory(sp.state, { ...structuredClone(item), id: generateId(), quantity: 1 }, false);
       }
       item.quantity -= countToMove;
       if (item.quantity <= 0) {
@@ -8576,13 +8654,13 @@ export class GameWorld {
     const qty = requestedQty;
     if (qty < item.quantity && tpl?.stackable) {
       const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
-      if (!this.addItemToInventory(sp.state, slice)) {
+      if (!this.addItemToInventory(sp.state, slice, false)) {
         this.notifyInventoryFull(sp, item.name, nowMs, true);
         return;
       }
       item.quantity -= qty;
     } else {
-      if (!this.addItemToInventory(sp.state, item)) {
+      if (!this.addItemToInventory(sp.state, item, false)) {
         this.notifyInventoryFull(sp, item.name, nowMs, true);
         return;
       }
@@ -8691,7 +8769,7 @@ export class GameWorld {
 
     sp.state.gold -= transferFee;
     sp.state.sharedBank = structuredClone(vault);
-    sp.dirtySave = true;
+    this.persistPlayerEager(sp);
     this.persistSharedBank(vaultKey);
     this.recomputeVitals(sp.state, nowMs);
     sp.send({
@@ -8726,14 +8804,14 @@ export class GameWorld {
 
     if (qty < item.quantity && tpl?.stackable) {
       const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
-      if (!this.addItemToInventory(sp.state, slice)) {
+      if (!this.addItemToInventory(sp.state, slice, false)) {
         this.notifyInventoryFull(sp, item.name, nowMs, true);
         return;
       }
       item.quantity -= qty;
     } else {
       const copy: ItemInstance = { ...structuredClone(item), id: generateId() };
-      if (!this.addItemToInventory(sp.state, copy)) {
+      if (!this.addItemToInventory(sp.state, copy, false)) {
         this.notifyInventoryFull(sp, item.name, nowMs, true);
         return;
       }
@@ -8742,7 +8820,7 @@ export class GameWorld {
 
     sp.state.gold -= transferFee;
     sp.state.sharedBank = structuredClone(vault);
-    sp.dirtySave = true;
+    this.persistPlayerEager(sp);
     this.persistSharedBank(vaultKey);
     this.recomputeVitals(sp.state, nowMs);
     sp.send({
@@ -8891,7 +8969,7 @@ export class GameWorld {
         remaining.push(item);
         continue;
       }
-      if (this.addItemToInventory(sp.state, item)) {
+      if (this.addItemToInventory(sp.state, item, false)) {
         movedStacks += 1;
         movedUnits += item.quantity;
       } else {
@@ -13955,6 +14033,7 @@ export class GameWorld {
       state.guildTag = null;
       state.guildColor = null;
       state.guildLevel = 0;
+      state.guildHallUpgrades = [];
       return;
     }
     const member = guild.members.find((m) => m.id === state.id);
@@ -13964,6 +14043,7 @@ export class GameWorld {
       state.guildTag = null;
       state.guildColor = null;
       state.guildLevel = 0;
+      state.guildHallUpgrades = [];
       return;
     }
     state.guildId = guild.id;
@@ -13971,6 +14051,7 @@ export class GameWorld {
     state.guildTag = guild.tag;
     state.guildColor = guild.color;
     state.guildLevel = guild.level;
+    state.guildHallUpgrades = [...(guild.hallUpgrades ?? [])];
 
     member.name = state.name;
     member.classId = state.classId;
@@ -14292,6 +14373,7 @@ export class GameWorld {
     sp.state.guildTag = null;
     sp.state.guildColor = null;
     sp.state.guildLevel = 0;
+    sp.state.guildHallUpgrades = [];
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
     this.guildsDirty = true;
@@ -14352,6 +14434,7 @@ export class GameWorld {
       onlineTarget.state.guildTag = null;
       onlineTarget.state.guildColor = null;
       onlineTarget.state.guildLevel = 0;
+      onlineTarget.state.guildHallUpgrades = [];
       this.recomputeVitals(onlineTarget.state, nowMs);
       onlineTarget.dirtySave = true;
       const hallId = `guild_hall_${guild.id}`;
@@ -14618,8 +14701,8 @@ export class GameWorld {
       });
     }
 
-    sp.dirtySave = true;
-    this.guildsDirty = true;
+    this.persistPlayerEager(sp);
+    this.persistGuildsEager();
     sp.send({
       type: 'toast',
       text: `Deposited ${qty > 1 ? `${qty}x ` : ''}${source.name} into the [${guild.tag}] Guild Vault.`,
@@ -14672,10 +14755,10 @@ export class GameWorld {
     } else {
       guild.bank.splice(idx, 1);
     }
-    this.addItemToInventory(sp.state, withdrawn);
+    this.addItemToInventory(sp.state, withdrawn, false);
 
-    sp.dirtySave = true;
-    this.guildsDirty = true;
+    this.persistPlayerEager(sp);
+    this.persistGuildsEager();
     sp.send({
       type: 'toast',
       text: `Withdrew ${qty > 1 ? `${qty}x ` : ''}${withdrawn.name} from the [${guild.tag}] Guild Vault.`,
@@ -14701,8 +14784,8 @@ export class GameWorld {
     }
     sp.state.gold -= amount;
     guild.treasuryGold = (guild.treasuryGold ?? 0) + amount;
-    sp.dirtySave = true;
-    this.guildsDirty = true;
+    this.persistPlayerEager(sp);
+    this.persistGuildsEager();
     this.broadcastGuildToast(guild, `${sp.state.name} deposited ${amount.toLocaleString()}g into the [${guild.tag}] Treasury!`, 'success');
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -14726,8 +14809,8 @@ export class GameWorld {
     }
     guild.treasuryGold = treasury - amount;
     sp.state.gold += amount;
-    sp.dirtySave = true;
-    this.guildsDirty = true;
+    this.persistPlayerEager(sp);
+    this.persistGuildsEager();
     sp.send({ type: 'toast', text: `Withdrew ${amount.toLocaleString()}g from the [${guild.tag}] Treasury.`, tone: 'success' });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -14812,7 +14895,7 @@ export class GameWorld {
     }
     guild.treasuryGold = treasury - def.costTreasuryGold;
     guild.hallUpgrades.push(upgradeId);
-    this.guildsDirty = true;
+    this.persistGuildsEager();
 
     // Hot-refresh live Guild Hall stations & NPCs if the hall instance is currently active
     const hallId = `guild_hall_${guild.id}`;
@@ -14837,6 +14920,8 @@ export class GameWorld {
 
     for (const memberSp of this.players.values()) {
       if (memberSp.state.guildId === guild.id) {
+        memberSp.state.guildHallUpgrades = [...guild.hallUpgrades];
+        this.recomputeVitals(memberSp.state, nowMs);
         memberSp.send({
           type: 'toast',
           text: `🏰 [${guild.tag}] built ${def.name} in the Guild Hall! (${def.summary})`,
@@ -15131,8 +15216,8 @@ export class GameWorld {
       }
       sp.state.gold -= wagerGold;
       requester.state.gold -= wagerGold;
-      sp.dirtySave = true;
-      requester.dirtySave = true;
+      this.persistPlayerEager(sp);
+      this.persistPlayerEager(requester);
     }
 
     requester.state.hp = requester.state.maxHp;
@@ -15390,7 +15475,7 @@ export class GameWorld {
       }
       if (wagerPot > 0) {
         winner.state.gold += wagerPot;
-        winner.dirtySave = true;
+        this.persistPlayerEager(winner);
         wagerAwardedText = ` (+${wagerPot.toLocaleString()}g wager pot!)`;
       }
     } else if (wagerPot > 0) {
@@ -15399,7 +15484,7 @@ export class GameWorld {
         const sp = this.players.get(pid);
         if (sp) {
           sp.state.gold += half;
-          sp.dirtySave = true;
+          this.persistPlayerEager(sp);
         } else {
           this.marketMailbox.unshift({
             id: `mail_${generateId().slice(0, 10)}`,
@@ -15741,12 +15826,79 @@ export class GameWorld {
       return;
     }
     const onlineRecipient = this.findOnlinePlayerByName(recipientName);
-    if (onlineRecipient && this.isPlayerBlockedBy(onlineRecipient.state, sp.state.name)) {
-      sp.send({ type: 'toast', text: `${onlineRecipient.state.name} is not accepting mail from you.`, tone: 'warning' });
+    if (onlineRecipient) {
+      if (this.isPlayerBlockedBy(onlineRecipient.state, sp.state.name)) {
+        sp.send({ type: 'toast', text: `${onlineRecipient.state.name} is not accepting mail from you.`, tone: 'warning' });
+        return;
+      }
+      this.commitPlayerMailSend(sp, onlineRecipient.state.name, onlineRecipient, rawSubject, rawBody, rawGold, itemId, nowMs);
       return;
     }
 
-    const canonicalRecipient = onlineRecipient?.state.name ?? recipientName;
+    const knownName = this.knownCharacterNames.get(recipientName.toLowerCase());
+    if (knownName) {
+      this.commitPlayerMailSend(sp, knownName, undefined, rawSubject, rawBody, rawGold, itemId, nowMs);
+      return;
+    }
+
+    // Recipient is not online or in our known registry — verify existence in store before deducting anything
+    const senderId = sp.state.id;
+    const senderName = sp.state.name;
+    void this.store
+      .load(recipientName)
+      .then((loaded) => {
+        const liveSender = this.players.get(senderId);
+        if (!liveSender) return;
+        if (!loaded) {
+          liveSender.send({
+            type: 'toast',
+            text: `Hero "${recipientName}" was not found — double-check the spelling before mailing!`,
+            tone: 'warning'
+          });
+          return;
+        }
+        this.registerKnownCharacterName(loaded.name);
+        if (this.isPlayerBlockedBy(loaded, senderName)) {
+          liveSender.send({
+            type: 'toast',
+            text: `${loaded.name} is not accepting mail from you.`,
+            tone: 'warning'
+          });
+          return;
+        }
+        const liveRecipient = this.findOnlinePlayerByName(loaded.name);
+        this.commitPlayerMailSend(
+          liveSender,
+          liveRecipient?.state.name ?? loaded.name,
+          liveRecipient,
+          rawSubject,
+          rawBody,
+          rawGold,
+          itemId,
+          Date.now()
+        );
+      })
+      .catch((err) => {
+        console.error('[GameWorld] Failed offline mail recipient lookup:', err);
+        const liveSender = this.players.get(senderId);
+        liveSender?.send({
+          type: 'toast',
+          text: `Could not verify recipient "${recipientName}". Please try again.`,
+          tone: 'warning'
+        });
+      });
+  }
+
+  private commitPlayerMailSend(
+    sp: ServerPlayer,
+    canonicalRecipient: string,
+    onlineRecipient: ServerPlayer | null | undefined,
+    rawSubject: string,
+    rawBody: string,
+    rawGold: number | undefined,
+    itemId: string | undefined,
+    nowMs: number
+  ): void {
     const existingInboxCount = this.playerMail.filter(
       (m) => m.recipientName.trim().toLowerCase() === canonicalRecipient.toLowerCase()
     ).length;
@@ -15819,7 +15971,7 @@ export class GameWorld {
       claimed: false
     };
     this.playerMail.unshift(entry);
-    sp.dirtySave = true;
+    this.persistPlayerEager(sp);
     this.persistMarket();
 
     sp.send({
@@ -15867,12 +16019,12 @@ export class GameWorld {
     if (entry.item) {
       const copy = structuredClone(entry.item);
       copy.id = generateId();
-      this.addItemToInventory(sp.state, copy);
+      this.addItemToInventory(sp.state, copy, false);
       parts.push(`${copy.quantity > 1 ? `${copy.quantity}x ` : ''}${copy.name}`);
       entry.item = undefined;
     }
     entry.claimed = true;
-    sp.dirtySave = true;
+    this.persistPlayerEager(sp);
     this.persistMarket();
 
     if (parts.length > 0) {
@@ -16406,7 +16558,7 @@ export class GameWorld {
 
     for (const incoming of offeredB) {
       const copy: ItemInstance = { ...structuredClone(incoming), id: generateId(), locked: false };
-      if (!this.addItemToInventory(testStateA, copy)) {
+      if (!this.addItemToInventory(testStateA, copy, false)) {
         session.sideA.confirmed = false;
         session.sideB.confirmed = false;
         const msg = `${spA.state.name}'s Bag is too full to receive all traded items!`;
@@ -16418,7 +16570,7 @@ export class GameWorld {
     }
     for (const incoming of offeredA) {
       const copy: ItemInstance = { ...structuredClone(incoming), id: generateId(), locked: false };
-      if (!this.addItemToInventory(testStateB, copy)) {
+      if (!this.addItemToInventory(testStateB, copy, false)) {
         session.sideA.confirmed = false;
         session.sideB.confirmed = false;
         const msg = `${spB.state.name}'s Bag is too full to receive all traded items!`;
@@ -16429,14 +16581,11 @@ export class GameWorld {
       }
     }
 
-    // 4. Atomic Commit!
+    // 4. Atomic Commit! (Traded items do not grant Collection Log credit.)
     spA.state.inventory = testStateA.inventory;
     spB.state.inventory = testStateB.inventory;
     spA.state.gold = spA.state.gold - session.sideA.gold + session.sideB.gold;
     spB.state.gold = spB.state.gold - session.sideB.gold + session.sideA.gold;
-
-    for (const item of offeredB) recordCollectionLogItem(spA.state, item.templateId);
-    for (const item of offeredA) recordCollectionLogItem(spB.state, item.templateId);
 
     this.persistPlayerEager(spA);
     this.persistPlayerEager(spB);
@@ -19894,6 +20043,9 @@ export class GameWorld {
       delete partialSnap.zoneName;
       delete partialSnap.zoneSubtitle;
       delete partialSnap.isSafeZone;
+      if (sp.lastTickResourceNodesSig === resourceNodesSig) {
+        delete partialSnap.resourceNodes;
+      }
       if (sp.lastTickWorldBossSig === worldBossSig) {
         delete partialSnap.worldBoss;
       }
@@ -20620,7 +20772,7 @@ export class GameWorld {
     }
 
     sp.state.unreadMarketMailCount = this.getUnreadMarketMailCount(sp.state.id);
-    sp.dirtySave = true;
+    this.persistPlayerEager(sp);
     this.persistMarket();
 
     if (instantSoldQty > 0 && remainingQty === 0) {
@@ -20819,7 +20971,7 @@ export class GameWorld {
     }
 
     sp.state.unreadMarketMailCount = this.getUnreadMarketMailCount(sp.state.id);
-    sp.dirtySave = true;
+    this.persistPlayerEager(sp);
     this.persistMarket();
 
     if (instantFilledQty === requestedQty) {
@@ -20857,7 +21009,7 @@ export class GameWorld {
     if (refund > 0) {
       sp.state.gold += refund;
     }
-    sp.dirtySave = true;
+    this.persistPlayerEager(sp);
     this.persistMarket();
     sp.send({
       type: 'toast',
@@ -20898,8 +21050,8 @@ export class GameWorld {
     sp.state.gold -= listing.priceGold;
     const boughtCopy = structuredClone(listing.item);
     boughtCopy.id = generateId();
-    this.addItemToInventory(sp.state, boughtCopy);
-    sp.dirtySave = true;
+    this.addItemToInventory(sp.state, boughtCopy, false);
+    this.persistPlayerEager(sp);
 
     const { feeGold, sellerNetGold } = computeMarketSalePayout(listing.priceGold);
     const qtyLabel = listing.item.quantity > 1 ? `${listing.item.quantity}x ` : '';
@@ -20971,7 +21123,7 @@ export class GameWorld {
     returnedCopy.id = generateId();
     const qtyLabel = returnedCopy.quantity > 1 ? `${returnedCopy.quantity}x ` : '';
 
-    if (canFitItemInInventory(sp.state, returnedCopy) && this.addItemToInventory(sp.state, returnedCopy)) {
+    if (canFitItemInInventory(sp.state, returnedCopy) && this.addItemToInventory(sp.state, returnedCopy, false)) {
       sp.send({
         type: 'toast',
         text: `Canceled listing: ${qtyLabel}${returnedCopy.name} returned to your Bag.`,
@@ -20993,7 +21145,7 @@ export class GameWorld {
       });
     }
 
-    sp.dirtySave = true;
+    this.persistPlayerEager(sp);
     this.persistMarket();
     this.sendMarketState(sp);
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -21022,7 +21174,7 @@ export class GameWorld {
         if (canFitItemInInventory(sp.state, entry.item)) {
           const itemCopy = structuredClone(entry.item);
           itemCopy.id = generateId();
-          if (this.addItemToInventory(sp.state, itemCopy)) {
+          if (this.addItemToInventory(sp.state, itemCopy, false)) {
             claimedItems += 1;
             claimedIds.add(entry.id);
           } else {
@@ -21037,7 +21189,7 @@ export class GameWorld {
     if (claimedIds.size > 0) {
       if (claimedGold > 0) sp.state.gold += claimedGold;
       this.marketMailbox = this.marketMailbox.filter((m) => !claimedIds.has(m.id));
-      sp.dirtySave = true;
+      this.persistPlayerEager(sp);
       this.persistMarket();
       const parts: string[] = [];
       if (claimedGold > 0) parts.push(`+${claimedGold}g`);
