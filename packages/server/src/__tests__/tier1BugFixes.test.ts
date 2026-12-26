@@ -229,20 +229,18 @@ describe('Tier 1 Server, Shared & Economy Bug Fixes', () => {
     const now = Date.now();
     // Seed daily bounties with a slay_frontier task explicitly so the test is date-independent
     hero.dailyBounties = ensureDailyBountiesState(hero.dailyBounties, now);
-    hero.dailyBounties.tasks = [
-      {
-        id: 'combat_frontier_4',
-        category: 'combat',
-        metric: 'slay_frontier',
-        title: 'Frontier Vanguard',
-        description: 'Slay 4 frontier monsters.',
-        target: 4,
-        progress: 0,
-        rewardGold: 150,
-        rewardXp: 180,
-        claimed: false
-      }
-    ];
+    hero.dailyBounties.tasks[0] = {
+      id: 'combat_frontier_4',
+      category: 'combat',
+      metric: 'slay_frontier',
+      title: 'Frontier Vanguard',
+      description: 'Slay 4 frontier monsters.',
+      target: 4,
+      progress: 0,
+      rewardGold: 150,
+      rewardXp: 180,
+      claimed: false
+    };
 
     const outpostZone = (world as unknown as { zones: Map<string, any> }).zones.get('goblin_outpost')!;
     const mon = Array.from(outpostZone.monsters.values())[0] as any;
