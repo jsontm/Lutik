@@ -5,6 +5,8 @@ import {
   type WorldPropPlacement
 } from '@lutik/shared';
 import { applyPixelOutline, fillPixelEllipse, hash2d, makeCanvas, px } from './pixelArt';
+import { buildUniqueBuildings } from './buildingSprites';
+import { registerStorytellingProps } from './storytellingPropSprites';
 
 export { INTERIOR_PROPS, VALENHOLD_PROPS, type PropKind, type WorldPropPlacement };
 
@@ -2023,6 +2025,8 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
     )
   );
 
+  registerStorytellingProps(props);
+
   return props;
 }
 
@@ -2160,7 +2164,7 @@ function buildBoatSail(): HTMLCanvasElement {
 
 export function buildSceneryAtlas(): SceneryAtlas {
   return {
-    buildings: buildBuildings(),
+    buildings: buildUniqueBuildings(),
     brazierFrames: buildBrazierFrames(),
     props: buildProps(),
     boatHull: buildBoatHull(),

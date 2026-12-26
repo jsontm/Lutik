@@ -385,31 +385,38 @@ function buildWaterFrames(): HTMLCanvasElement[] {
 }
 
 function buildBridgeVariants(): HTMLCanvasElement[] {
-  return [
-    makeCanvas(32, 32, (ctx) => {
-      // Water visible beneath plank gaps
-      px(ctx, 0, 0, '#1e4c6e', 32, 32);
-      // Warm cottage-matching oak timber planks
-      for (let x = 0; x < 32; x += 6) {
-        const w = Math.min(5, 32 - x);
-        px(ctx, x, 3, '#82522b', w, 26);
-        px(ctx, x, 3, '#a66e41', w - 1, 2);
-        px(ctx, x, 27, '#59361a', w, 2);
-        // Wood grain & forged iron nail heads
-        px(ctx, x + 2, 7, '#694020', 1, 18);
-        px(ctx, x + 1, 5, WORLD_OUTLINE, 1, 1);
-        px(ctx, x + 1, 25, WORLD_OUTLINE, 1, 1);
-        px(ctx, x + 3, 5, '#8c857d', 1, 1);
-      }
-      // Top & bottom timber side rails with crisp warm ink outline
-      px(ctx, 0, 0, WORLD_OUTLINE, 32, 1);
-      px(ctx, 0, 1, '#b37b4b', 32, 2);
-      px(ctx, 0, 3, '#543218', 32, 1);
-      px(ctx, 0, 28, '#543218', 32, 1);
-      px(ctx, 0, 29, '#966136', 32, 2);
-      px(ctx, 0, 31, WORLD_OUTLINE, 32, 1);
-    })
-  ];
+  const variants: HTMLCanvasElement[] = [];
+  for (let v = 0; v < 2; v++) {
+    variants.push(
+      makeCanvas(32, 32, (ctx) => {
+        // Warm weathered oak timber deck planks (seamless vertically & horizontally across multi-tile bridges/piers!)
+        px(ctx, 0, 0, '#6e4523', 32, 32);
+        for (let x = 0; x < 32; x += 6) {
+          const w = Math.min(5, 32 - x);
+          const tone = (Math.floor(x / 6) + v) % 3;
+          const fill = tone === 0 ? '#8c5a30' : tone === 1 ? '#805029' : '#966337';
+          px(ctx, x, 0, fill, w, 32);
+          // Warm sunlit plank edge & subtle weathered wood grain
+          px(ctx, x, 0, '#b57e4c', 1, 32);
+          px(ctx, x + w - 1, 0, '#59361a', 1, 32);
+          const knotY = ((x * 7 + v * 11) % 20) + 4;
+          px(ctx, x + 2, knotY, '#663d1d', 1, 5);
+          // Forged iron deck nails near cross-stringers
+          px(ctx, x + 1, 4, '#2b221b', 1, 1);
+          px(ctx, x + 3, 4, '#8c857d', 1, 1);
+          px(ctx, x + 1, 27, '#2b221b', 1, 1);
+          px(ctx, x + 3, 27, '#8c857d', 1, 1);
+        }
+        // Subtle recessed timber cross-beam shadow bands (no harsh black cut line!)
+        px(ctx, 0, 2, 'rgba(38, 22, 10, 0.28)', 32, 1);
+        px(ctx, 0, 29, 'rgba(38, 22, 10, 0.28)', 32, 1);
+        // Subtle left & right plank curb bevel
+        px(ctx, 0, 0, '#543218', 1, 32);
+        px(ctx, 31, 0, '#543218', 1, 32);
+      })
+    );
+  }
+  return variants;
 }
 
 function buildFountainFrames(): HTMLCanvasElement[] {
@@ -492,50 +499,52 @@ function buildCliffVariants(): HTMLCanvasElement[] {
   for (let v = 0; v < 4; v++) {
     variants.push(
       makeCanvas(32, 32, (ctx) => {
-        // Dark earthy crevice foundation
-        px(ctx, 0, 0, '#2c241d', 32, 32);
-        // Lush meadow-green grassy crown capping the top ridge
-        px(ctx, 0, 0, '#4e7d2e', 32, 10);
-        px(ctx, 0, 0, '#62963b', 32, 3);
-        px(ctx, 0, 8, '#3b6321', 32, 2);
-        // Scalloped turf overhangs spilling slightly onto the rock ledge
-        const overhangs = v % 2 === 0 ? [2, 9, 17, 25] : [4, 12, 20, 27];
+        // Deep earthy shadow crevices behind sculpted rock strata
+        px(ctx, 0, 0, '#261f19', 32, 32);
+        // Lush highland grassy plateau rim capping the cliff top
+        px(ctx, 0, 0, '#4e7d2e', 32, 9);
+        px(ctx, 0, 0, '#6aa340', 32, 3);
+        px(ctx, 0, 7, '#35591d', 32, 2);
+        // Organic hanging mossy turf tongues draping over rock brow
+        const overhangs = v % 2 === 0 ? [1, 8, 16, 24] : [3, 11, 19, 26];
         for (const ox of overhangs) {
-          px(ctx, ox, 9, '#4e7d2e', 4, 2);
-          px(ctx, ox + 1, 11, '#365b1e', 2, 1);
+          px(ctx, ox, 8, '#4e7d2e', 5, 3);
+          px(ctx, ox + 1, 11, '#2e4f19', 3, 2);
         }
-        // Stratified weathered limestone & boulder cliff face
-        const ledges: Array<[number, number, number, number, string, string]> = [
-          [1, 11, 13, 9, '#7a6c5b', '#938370'],
-          [15, 11, 16, 10, '#6b5e4f', '#857563'],
-          [1, 21, 9, 9, '#625648', '#796a5a'],
-          [11, 22, 12, 8, '#736555', '#8c7c69'],
-          [24, 22, 7, 8, '#5c5043', '#756757']
+        // Multi-tiered stratified limestone & boulder cliff face with strong sunlit top planes
+        const ledges: Array<[number, number, number, number, string, string, string]> = [
+          [1, 11, 14, 9, '#7d6e5c', '#a3927d', '#4a4035'],
+          [16, 11, 15, 10, '#6e6050', '#91806c', '#40372e'],
+          [1, 21, 10, 9, '#615446', '#827260', '#383028'],
+          [12, 22, 12, 8, '#756655', '#998773', '#453b31'],
+          [25, 22, 6, 8, '#594d40', '#786857', '#332b24']
         ];
-        for (const [bx, by, bw, bh, body, hi] of ledges) {
+        for (const [bx, by, bw, bh, body, hi, sh] of ledges) {
           px(ctx, bx, by, body, bw, bh);
-          px(ctx, bx, by, hi, bw, 1);
-          px(ctx, bx, by + bh - 1, '#3b322a', bw, 1);
+          px(ctx, bx, by, hi, bw, 2);
+          px(ctx, bx, by + bh - 2, sh, bw, 2);
+          px(ctx, bx + bw - 2, by + 2, sh, 2, bh - 2);
         }
-        // Natural rock fissures, moss tufts & tiny highland wildflowers
+        // Natural rock fissures, hanging mossy vines & highland flora
         if (v === 0) {
-          px(ctx, 6, 4, '#facc15', 2, 2);
-          px(ctx, 21, 15, '#3b322a', 1, 4);
-          px(ctx, 22, 18, '#3b322a', 2, 1);
+          px(ctx, 6, 3, '#facc15', 2, 2);
+          px(ctx, 21, 15, '#2b241d', 1, 5);
+          px(ctx, 22, 19, '#2b241d', 2, 1);
         } else if (v === 1) {
-          px(ctx, 13, 12, '#4a7a2c', 4, 2);
-          px(ctx, 14, 14, '#365b1e', 2, 1);
-          px(ctx, 24, 3, '#e2e8f0', 2, 2);
+          px(ctx, 13, 12, '#3d7024', 5, 3);
+          px(ctx, 14, 15, '#2d541a', 3, 3);
+          px(ctx, 24, 3, '#f1f5f9', 2, 2);
         } else if (v === 2) {
-          px(ctx, 3, 18, '#4a7a2c', 3, 2);
-          px(ctx, 18, 25, '#3b322a', 3, 1);
-          px(ctx, 9, 5, '#fb7185', 2, 1);
+          px(ctx, 3, 17, '#3d7024', 4, 3);
+          px(ctx, 4, 20, '#5a9938', 2, 2);
+          px(ctx, 18, 25, '#2b241d', 3, 1);
+          px(ctx, 9, 4, '#fb7185', 2, 1);
         } else {
-          px(ctx, 26, 13, '#4e7d2e', 3, 2);
-          px(ctx, 7, 14, '#9e8e7a', 3, 1);
+          px(ctx, 26, 13, '#4e7d2e', 3, 3);
+          px(ctx, 7, 14, '#b5a38d', 4, 1);
         }
-        // Soft mossy soil shadow at bottom edge
-        px(ctx, 0, 30, '#2e261f', 32, 2);
+        // Dark grounded rock foot rim
+        px(ctx, 0, 30, '#261f19', 32, 2);
       })
     );
   }

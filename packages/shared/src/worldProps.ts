@@ -33,7 +33,19 @@ export type PropKind =
   | 'quench_trough'
   | 'grindstone'
   | 'ingot_stack'
-  | 'mine_timber_arch';
+  | 'mine_timber_arch'
+  // Town Civic Architecture & Wilderness Adventure Storytelling Props
+  | 'street_lamp'
+  | 'market_stall'
+  | 'flower_planter'
+  | 'town_bench'
+  | 'barrel_cluster'
+  | 'ruin_arch'
+  | 'ruin_pillar'
+  | 'waymarker'
+  | 'fallen_log'
+  | 'hunter_tent'
+  | 'lily_pads';
 
 export interface WorldPropPlacement {
   kind: PropKind;
@@ -59,23 +71,39 @@ export interface WorldPropRect {
  * Shared across server and client so collisions match rendered structures 1:1.
  */
 export const VALENHOLD_PROPS: WorldPropPlacement[] = [
-  // Torch braziers lighting the central Fountain Plaza corners
-  { kind: 'brazier', x: 19.0, y: 13.0 },
-  { kind: 'brazier', x: 24.0, y: 13.0 },
-  { kind: 'brazier', x: 19.0, y: 18.0 },
-  { kind: 'brazier', x: 24.0, y: 18.0 },
-  // Royal Bank grand marble plaza torches, heraldic banners & treasury chests
+  // Wrought-iron capital street lamps, limestone planters & oak benches framing Grand Cobblestone Plaza
+  { kind: 'street_lamp', x: 18.0, y: 12.6 },
+  { kind: 'street_lamp', x: 25.0, y: 12.6 },
+  { kind: 'street_lamp', x: 18.0, y: 18.4 },
+  { kind: 'street_lamp', x: 25.0, y: 18.4 },
+  { kind: 'flower_planter', x: 19.2, y: 12.4 },
+  { kind: 'flower_planter', x: 23.8, y: 12.4 },
+  { kind: 'flower_planter', x: 19.2, y: 18.6 },
+  { kind: 'flower_planter', x: 23.8, y: 18.6 },
+  { kind: 'town_bench', x: 18.1, y: 14.2 },
+  { kind: 'town_bench', x: 25.0, y: 16.8 },
+  // Capital avenue street lamps lining West, East, and South Stone Boulevards
+  { kind: 'street_lamp', x: 3.1, y: 14.1 },
+  { kind: 'street_lamp', x: 12.8, y: 14.1 },
+  { kind: 'street_lamp', x: 31.4, y: 14.1 },
+  { kind: 'street_lamp', x: 39.6, y: 14.1 },
+  { kind: 'street_lamp', x: 20.1, y: 25.0 },
+  { kind: 'street_lamp', x: 20.1, y: 29.0 },
+  // Royal Bank grand marble forecourt torches, planters, heraldic banners & treasury chests
   { kind: 'brazier', x: 6.1, y: 12.1 },
   { kind: 'brazier', x: 11.9, y: 12.1 },
+  { kind: 'flower_planter', x: 5.2, y: 13.8 },
+  { kind: 'flower_planter', x: 12.8, y: 13.8 },
   { kind: 'shield_banner', x: 6.3, y: 10.6 },
   { kind: 'shield_banner', x: 12.05, y: 10.6 },
   { kind: 'coin_chest', x: 5.3, y: 12.3 },
   { kind: 'coin_chest', x: 12.6, y: 12.3 },
-  // Orin's Forge Courtyard — blazing outdoor foundry equipment (quench trough, grindstone, coal bin, ingots & weapon rack!)
+  // Orin's Forge Courtyard — blazing outdoor foundry equipment (quench trough, grindstone, coal bin, ingots, barrels & weapon rack!)
   { kind: 'brazier', x: 12.2, y: 5.7 },
   { kind: 'brazier', x: 16.05, y: 5.7 },
   { kind: 'quench_trough', x: 11.4, y: 7.0 },
   { kind: 'grindstone', x: 11.4, y: 8.2 },
+  { kind: 'barrel_cluster', x: 11.4, y: 9.0 },
   { kind: 'coal_bin', x: 16.4, y: 7.0 },
   { kind: 'ingot_stack', x: 16.4, y: 8.2 },
   { kind: 'weapon_rack', x: 16.4, y: 5.0 },
@@ -87,24 +115,26 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'brazier', x: 27.2, y: 5.7 },
   { kind: 'brazier', x: 31.05, y: 5.7 },
   { kind: 'herb_shelf', x: 27.2, y: 7.3 },
+  { kind: 'flower_planter', x: 27.2, y: 8.6 },
   // Archmage Selene's Magical Tower glowing sapphire crystal obelisks
   { kind: 'arcane_crystal', x: 36.1, y: 5.1 },
   { kind: 'arcane_crystal', x: 40.0, y: 5.1 },
-  // Valenhold Pet Sanctuary welcoming courtyard braziers
+  // Valenhold Pet Sanctuary welcoming courtyard braziers & trough barrels
   { kind: 'brazier', x: 4.2, y: 20.9 },
   { kind: 'brazier', x: 8.05, y: 20.9 },
-  // Bram's Provisioner Shop Market Square crates, Mira's Boutique, Grand Exchange & Grand Library torches
+  { kind: 'barrel_cluster', x: 4.2, y: 22.0 },
+  // Bram's Provisioner Market Square stalls, Mira's Boutique planters, Grand Exchange market stall & Grand Library scholar bench
   { kind: 'brazier', x: 26.2, y: 20.8 },
   { kind: 'brazier', x: 30.8, y: 20.8 },
-  { kind: 'supply_crates', x: 26.2, y: 23.0 },
-  { kind: 'supply_crates', x: 30.8, y: 23.2 },
-  { kind: 'brazier', x: 12.2, y: 22.8 },
-  { kind: 'brazier', x: 16.0, y: 22.8 },
-  { kind: 'brazier', x: 22.1, y: 24.2 },
-  { kind: 'brazier', x: 26.0, y: 24.2 },
+  { kind: 'market_stall', x: 26.2, y: 23.0 },
+  { kind: 'barrel_cluster', x: 30.8, y: 23.2 },
+  { kind: 'street_lamp', x: 12.2, y: 22.8 },
+  { kind: 'flower_planter', x: 16.0, y: 22.8 },
+  { kind: 'market_stall', x: 25.4, y: 24.4 },
   { kind: 'coin_chest', x: 22.2, y: 27.2 },
-  { kind: 'brazier', x: 27.2, y: 27.8 },
-  { kind: 'brazier', x: 31.0, y: 27.8 },
+  { kind: 'street_lamp', x: 27.2, y: 27.8 },
+  { kind: 'street_lamp', x: 31.0, y: 27.8 },
+  { kind: 'town_bench', x: 27.2, y: 29.0 },
   // Knight's Tiny Fortress gate braziers, heraldic banners & Archery Tower outdoor targets + braziers
   { kind: 'brazier', x: 33.2, y: 21.0 },
   { kind: 'brazier', x: 38.0, y: 21.0 },
@@ -114,8 +144,9 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'archery_target', x: 36.6, y: 27.0 },
   { kind: 'brazier', x: 40.9, y: 27.0 },
   { kind: 'brazier', x: 36.1, y: 8.1 },
-  // Valenhold Southwest Harbor Dock warm lantern brazier & dockside crates
-  { kind: 'brazier', x: 10.2, y: 27.6 },
+  // Valenhold Southwest Harbor Quay warm street lamp, cargo barrels & dockside crates
+  { kind: 'street_lamp', x: 10.2, y: 26.8 },
+  { kind: 'barrel_cluster', x: 10.6, y: 24.4 },
   { kind: 'supply_crates', x: 10.5, y: 29.3 },
 
   // Rustic wooden fences framing parks, sparring ring, and gardens
@@ -141,27 +172,20 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'rock', x: 41.2, y: 6.2 },
   { kind: 'rock', x: 25.8, y: 11.4 },
 
-  // Lush wildflower beds & woodland ferns (ground layer — walkable!)
-  { kind: 'flowers_gold', x: 17.4, y: 13.6, groundLayer: true },
-  { kind: 'flowers_red', x: 25.4, y: 13.6, groundLayer: true },
-  { kind: 'flowers_blue', x: 17.4, y: 17.4, groundLayer: true },
-  { kind: 'flowers_gold', x: 25.4, y: 17.4, groundLayer: true },
-  { kind: 'flowers_blue', x: 6.2, y: 6.8, groundLayer: true },
+  // Curated park wildflower beds & woodland ferns along grassy lawns (ground layer — walkable!)
+  { kind: 'flowers_gold', x: 6.2, y: 6.8, groundLayer: true },
   { kind: 'flowers_red', x: 8.6, y: 4.6, groundLayer: true },
   { kind: 'flowers_gold', x: 16.8, y: 4.8, groundLayer: true },
   { kind: 'flowers_red', x: 26.4, y: 5.0, groundLayer: true },
   { kind: 'flowers_blue', x: 31.8, y: 5.2, groundLayer: true },
   { kind: 'flowers_gold', x: 4.4, y: 18.3, groundLayer: true },
   { kind: 'flowers_blue', x: 8.5, y: 18.4, groundLayer: true },
-  { kind: 'flowers_gold', x: 10.2, y: 26.8, groundLayer: true },
   { kind: 'flowers_red', x: 17.6, y: 26.4, groundLayer: true },
-  { kind: 'flowers_blue', x: 26.8, y: 25.4, groundLayer: true },
   { kind: 'flowers_gold', x: 35.2, y: 29.6, groundLayer: true },
   { kind: 'fern', x: 3.2, y: 12.8, groundLayer: true },
   { kind: 'fern', x: 11.2, y: 4.4, groundLayer: true },
   { kind: 'fern', x: 25.2, y: 4.4, groundLayer: true },
   { kind: 'fern', x: 36.1, y: 3.2, groundLayer: true },
-  { kind: 'fern', x: 10.2, y: 20.6, groundLayer: true },
   { kind: 'fern', x: 18.6, y: 28.4, groundLayer: true },
   { kind: 'fern', x: 33.4, y: 28.4, groundLayer: true }
 ];
@@ -279,6 +303,22 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 40.4, y: 20.6 }
   ],
   sunbrook_crossing: [
+    // Northern Copper & Iron Bluff Quarry Amphitheater mining gear
+    { kind: 'mine_timber_arch', x: 36.5, y: 8.2 },
+    { kind: 'ore_minecart', x: 34.2, y: 6.2 },
+    { kind: 'coal_bin', x: 39.2, y: 7.2 },
+    { kind: 'barrel_cluster', x: 31.2, y: 7.2 },
+    // Scout Mara's Riverside Crossing camp & trail waymarkers
+    { kind: 'hunter_tent', x: 29.4, y: 15.2 },
+    { kind: 'barrel_cluster', x: 26.2, y: 13.2 },
+    { kind: 'waymarker', x: 25.4, y: 12.2 },
+    { kind: 'brazier', x: 26.0, y: 18.0 },
+    { kind: 'brazier', x: 30.0, y: 18.0 },
+    // West orchard farmstead ruins & valley woodland fallen logs
+    { kind: 'ruin_pillar', x: 7.2, y: 17.2 },
+    { kind: 'ruin_pillar', x: 13.2, y: 21.2 },
+    { kind: 'fallen_log', x: 14.2, y: 17.4 },
+    { kind: 'fallen_log', x: 40.4, y: 23.4 },
     // Sunlit riverside wildflowers & orchard ferns (pure scenery, zero collision blocking)
     { kind: 'flowers_gold', x: 13.0, y: 12.0, groundLayer: true },
     { kind: 'flowers_blue', x: 17.0, y: 23.0, groundLayer: true },
@@ -413,19 +453,21 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 10.4, y: 9.2 }
   ],
   mirrorlake: [
-    // Warm dockside lanterns & stacked bait crates framing Barnaby's Boathouse porch (32x22 cove)
-    { kind: 'brazier', x: 23.2, y: 7.2 },
-    { kind: 'brazier', x: 27.2, y: 7.2 },
-    { kind: 'supply_crates', x: 23.0, y: 5.8 },
-    { kind: 'supply_crates', x: 27.2, y: 5.8 },
-    // Lakeside Hearth terracotta culinary deck & cozy timber rail
+    // Warm dockside street lamps & stacked bait barrel clusters framing Barnaby's Boathouse porch (32x22 cove)
+    { kind: 'street_lamp', x: 23.2, y: 7.2 },
+    { kind: 'street_lamp', x: 27.2, y: 7.2 },
+    { kind: 'barrel_cluster', x: 23.0, y: 5.8 },
+    { kind: 'barrel_cluster', x: 27.2, y: 5.8 },
+    // Lakeside Hearth terracotta culinary deck, angler's bench & cozy timber rail
     { kind: 'brazier', x: 25.2, y: 13.2 },
     { kind: 'brazier', x: 29.0, y: 13.2 },
     { kind: 'banquet_table', x: 28.4, y: 15.4 },
+    { kind: 'town_bench', x: 23.2, y: 13.4 },
     { kind: 'fence_h', x: 24.0, y: 12.2 },
     { kind: 'fence_h', x: 25.0, y: 12.2 },
-    // East Valenhold trailhead lanterns & dry-shore natural details
-    { kind: 'brazier', x: 29.6, y: 9.2 },
+    // East Valenhold trailhead lamp, trail waymarker & dry-shore natural details
+    { kind: 'street_lamp', x: 29.6, y: 9.2 },
+    { kind: 'waymarker', x: 28.0, y: 9.2 },
     { kind: 'brazier', x: 29.6, y: 12.2 },
     { kind: 'stump', x: 24.2, y: 2.2 },
     { kind: 'stump', x: 10.2, y: 2.2 },
@@ -445,13 +487,14 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fern', x: 20.5, y: 18.8, groundLayer: true }
   ],
   whisperwood: [
-    // Forester Rowan's sunlit logging camp around (22..30, 13..18)
-    { kind: 'brazier', x: 22.3, y: 13.4 },
+    // Forester Rowan's sunlit logging camp around (21..30, 13..18)
+    { kind: 'hunter_tent', x: 21.2, y: 13.4 },
     { kind: 'brazier', x: 29.8, y: 13.4 },
     { kind: 'brazier', x: 22.3, y: 17.6 },
     { kind: 'brazier', x: 29.8, y: 17.6 },
     { kind: 'banquet_table', x: 29.2, y: 15.6 },
-    { kind: 'supply_crates', x: 22.4, y: 16.0 },
+    { kind: 'barrel_cluster', x: 22.4, y: 16.0 },
+    { kind: 'waymarker', x: 27.6, y: 18.6 },
     { kind: 'weapon_rack', x: 29.8, y: 14.3 },
     { kind: 'fence_h', x: 23.0, y: 12.3 },
     { kind: 'fence_h', x: 24.0, y: 12.3 },
@@ -459,12 +502,15 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fence_h', x: 30.0, y: 12.3 },
     // Lanterns marking all three Whisperwood Stream footbridges
     { kind: 'brazier', x: 32.1, y: 15.2 },
-    { kind: 'brazier', x: 35.1, y: 15.2 },
+    { kind: 'brazier', x: 36.1, y: 15.2 },
     { kind: 'brazier', x: 32.1, y: 5.2 },
     { kind: 'brazier', x: 35.1, y: 5.2 },
     { kind: 'brazier', x: 32.1, y: 23.2 },
     { kind: 'brazier', x: 35.1, y: 23.2 },
-    // Chopped timber stumps & mossy forest boulders across the glades
+    // Mossy fallen timber logs, chopped stumps & forest boulders across the glades
+    { kind: 'fallen_log', x: 12.2, y: 18.2 },
+    { kind: 'fallen_log', x: 40.4, y: 14.2 },
+    { kind: 'fallen_log', x: 38.4, y: 22.4 },
     { kind: 'stump', x: 14.2, y: 15.0 },
     { kind: 'stump', x: 19.4, y: 14.2 },
     { kind: 'stump', x: 21.2, y: 22.0 },
@@ -491,24 +537,40 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fern', x: 23.5, y: 9.5, groundLayer: true }
   ],
   meadows: [
-    // Old Mill Crossroads Plaza lanterns, grain crates & wayside camp (28..35, 20..25)
+    // NW Hidden Copper Quarry Cove — carved timber gateway arch, ore minecart, coal bin & barrels
+    { kind: 'mine_timber_arch', x: 6.0, y: 5.2 },
+    { kind: 'ore_minecart', x: 9.0, y: 4.6 },
+    { kind: 'coal_bin', x: 4.2, y: 5.2 },
+    { kind: 'barrel_cluster', x: 9.2, y: 6.2 },
+    // Old Mill Crossroads Plaza lanterns, hunter tent, waymarker & barrels (28..35, 20..25)
     { kind: 'brazier', x: 28.2, y: 24.4 },
     { kind: 'brazier', x: 35.0, y: 24.4 },
     { kind: 'brazier', x: 28.2, y: 19.4 },
     { kind: 'brazier', x: 35.0, y: 19.4 },
-    { kind: 'supply_crates', x: 34.4, y: 20.4 },
-    { kind: 'supply_crates', x: 34.4, y: 21.6 },
+    { kind: 'barrel_cluster', x: 34.4, y: 20.4 },
+    { kind: 'hunter_tent', x: 34.4, y: 23.2 },
+    { kind: 'waymarker', x: 27.4, y: 21.2 },
     { kind: 'banquet_table', x: 29.2, y: 24.2 },
     { kind: 'fence_h', x: 28.0, y: 25.4 },
     { kind: 'fence_h', x: 29.0, y: 25.4 },
     { kind: 'fence_h', x: 34.0, y: 25.4 },
     { kind: 'fence_h', x: 35.0, y: 25.4 },
-    // Watchtower ruins entry torches & Sunlit Brook / Slime Pond bridge lanterns
+    // Ancient Watchtower Ruins mossy archway, flanking broken columns & Sunlit Brook / Slime Lagoon markers
+    { kind: 'ruin_arch', x: 31.0, y: 17.8 },
+    { kind: 'ruin_pillar', x: 28.2, y: 17.2 },
+    { kind: 'ruin_pillar', x: 35.2, y: 17.2 },
     { kind: 'brazier', x: 30.0, y: 18.2 },
     { kind: 'brazier', x: 33.2, y: 18.2 },
     { kind: 'brazier', x: 38.2, y: 21.2 },
     { kind: 'brazier', x: 41.2, y: 21.2 },
-    { kind: 'brazier', x: 19.2, y: 33.2 },
+    { kind: 'waymarker', x: 41.4, y: 20.2 },
+    { kind: 'waymarker', x: 19.4, y: 33.0 },
+    // Southeast Orchard Ruins Moonpetal Sanctuary columns & mossy woodland fallen logs
+    { kind: 'ruin_pillar', x: 57.2, y: 37.2 },
+    { kind: 'ruin_pillar', x: 59.4, y: 40.4 },
+    { kind: 'fallen_log', x: 10.5, y: 15.2 },
+    { kind: 'fallen_log', x: 45.5, y: 29.2 },
+    { kind: 'fallen_log', x: 50.2, y: 12.2 },
     // Scattered pasture stumps & boulders
     { kind: 'stump', x: 19.2, y: 18.2 },
     { kind: 'stump', x: 25.2, y: 27.2 },
@@ -519,38 +581,44 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'rock', x: 27.2, y: 11.2 },
     { kind: 'rock', x: 48.2, y: 18.2 },
     { kind: 'rock', x: 54.2, y: 31.2 },
-    // Sunlit Heartland meadow wildflower patches & clover ferns (ground layer — walkable!)
+    // Curated meadow wildflower patches & clover ferns (ground layer — walkable!)
     { kind: 'flowers_gold', x: 6.5, y: 20.5, groundLayer: true },
     { kind: 'flowers_blue', x: 12.5, y: 20.8, groundLayer: true },
     { kind: 'flowers_red', x: 22.5, y: 24.5, groundLayer: true },
-    { kind: 'flowers_gold', x: 26.5, y: 20.5, groundLayer: true },
     { kind: 'flowers_blue', x: 35.5, y: 26.5, groundLayer: true },
-    { kind: 'flowers_red', x: 15.5, y: 14.5, groundLayer: true },
     { kind: 'flowers_gold', x: 25.5, y: 13.5, groundLayer: true },
     { kind: 'flowers_blue', x: 43.5, y: 20.5, groundLayer: true },
-    { kind: 'flowers_red', x: 48.5, y: 24.5, groundLayer: true },
     { kind: 'flowers_gold', x: 52.5, y: 14.5, groundLayer: true },
     { kind: 'flowers_blue', x: 43.5, y: 33.5, groundLayer: true },
-    { kind: 'flowers_red', x: 58.5, y: 20.5, groundLayer: true },
     { kind: 'fern', x: 18.5, y: 37.5, groundLayer: true },
     { kind: 'fern', x: 26.5, y: 32.5, groundLayer: true },
     { kind: 'fern', x: 33.5, y: 29.5, groundLayer: true },
     { kind: 'fern', x: 8.5, y: 24.5, groundLayer: true }
   ],
   briarwood_thicket: [
-    // Ranger Kaelen's Frontier Camp & Board clearing around (23..27, 18..22)
+    // Ranger Kaelen's Frontier Camp & Board clearing around (22..28, 18..22)
     { kind: 'brazier', x: 23.0, y: 19.0 },
     { kind: 'brazier', x: 26.5, y: 19.0 },
     { kind: 'brazier', x: 23.0, y: 22.0 },
     { kind: 'brazier', x: 26.5, y: 22.0 },
-    { kind: 'supply_crates', x: 26.4, y: 20.2 },
+    { kind: 'hunter_tent', x: 27.4, y: 19.6 },
+    { kind: 'waymarker', x: 22.2, y: 19.6 },
+    { kind: 'barrel_cluster', x: 26.4, y: 21.2 },
     { kind: 'bow_rack', x: 26.4, y: 18.2 },
-    // Woodland Spring bridge lanterns & Troll Stronghold ruins torches
+    // Timber Wolf Ridge Highland Quarry entrance arch
+    { kind: 'mine_timber_arch', x: 44.2, y: 12.2 },
+    // Woodland Spring bridge lanterns & Moss Troll Stronghold ruin archway + pillars
     { kind: 'brazier', x: 17.2, y: 18.6 },
     { kind: 'brazier', x: 20.2, y: 18.6 },
+    { kind: 'ruin_arch', x: 38.6, y: 27.6 },
+    { kind: 'ruin_pillar', x: 43.4, y: 24.4 },
+    { kind: 'ruin_pillar', x: 45.4, y: 27.4 },
     { kind: 'brazier', x: 39.4, y: 25.0 },
     { kind: 'brazier', x: 45.4, y: 30.2 },
-    // Deep woodland boulders & weathered stumps
+    // Deep woodland fallen trunks, boulders & weathered stumps
+    { kind: 'fallen_log', x: 10.2, y: 12.4 },
+    { kind: 'fallen_log', x: 31.2, y: 15.2 },
+    { kind: 'fallen_log', x: 35.2, y: 24.2 },
     { kind: 'rock', x: 41.2, y: 6.4 },
     { kind: 'rock', x: 47.2, y: 11.4 },
     { kind: 'rock', x: 34.2, y: 22.2 },
@@ -1029,17 +1097,31 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
     case 'arcane_circle':
     case 'shield_banner':
     case 'mine_timber_arch':
+    case 'ruin_arch':
+    case 'lily_pads':
       return null;
 
     case 'fence_h':
       // Spans full 1.0 tile horizontally so adjacent fence segments seal cleanly with no walk-through gaps
       return { minX: px + 0.0, maxX: px + 1.0, minY: py + 0.56, maxY: py + 0.94 };
     case 'fence_post':
+    case 'street_lamp':
+    case 'waymarker':
       return { minX: px + 0.28, maxX: px + 0.72, minY: py + 0.54, maxY: py + 0.94 };
+    case 'ruin_pillar':
+      return { minX: px + 0.22, maxX: px + 0.78, minY: py + 0.48, maxY: py + 0.94 };
     case 'stump':
       return { minX: px + 0.16, maxX: px + 0.84, minY: py + 0.50, maxY: py + 0.94 };
     case 'rock':
+    case 'barrel_cluster':
       return { minX: px + 0.14, maxX: px + 0.86, minY: py + 0.46, maxY: py + 0.94 };
+    case 'flower_planter':
+    case 'town_bench':
+    case 'fallen_log':
+      return { minX: px + 0.08, maxX: px + 0.92, minY: py + 0.48, maxY: py + 0.94 };
+    case 'market_stall':
+    case 'hunter_tent':
+      return { minX: px + 0.04, maxX: px + 0.96, minY: py + 0.38, maxY: py + 0.94 };
     case 'brazier':
       // Tight pedestal base so heroes cannot walk into open flames while keeping doorway lanes spacious
       return { minX: px + 0.28, maxX: px + 0.72, minY: py + 0.58, maxY: py + 0.94 };

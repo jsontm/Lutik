@@ -840,6 +840,7 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
   { id: 'val_archery', zoneId: 'valenhold', name: 'Archery Tower', x: 39, y: 27, radius: 4, tag: 'Ranger Hall' },
 
   // Whispering Meadows (68x46)
+  { id: 'mea_quarry', zoneId: 'meadows', name: 'Hidden Copper Quarry', x: 6, y: 4, radius: 6, tag: 'Lv.1 Copper Quarry' },
   { id: 'mea_clover', zoneId: 'meadows', name: 'Clover Glade', x: 16, y: 11, radius: 12, tag: 'Lv.1 Slimes' },
   { id: 'mea_slime_pond', zoneId: 'meadows', name: 'Slime Pond', x: 14, y: 35, radius: 11, tag: 'Fishing & Slimes' },
   { id: 'mea_crossroads', zoneId: 'meadows', name: 'Old Mill Crossroads', x: 29, y: 22, radius: 9, tag: 'Campfire' },

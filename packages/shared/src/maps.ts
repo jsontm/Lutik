@@ -143,6 +143,61 @@ function paintRect(grid: TileType[][], x0: number, y0: number, x1: number, y1: n
   }
 }
 
+function paintOrganicEllipse(
+  grid: TileType[][],
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  tile: TileType
+): void {
+  const minX = Math.max(1, Math.floor(cx - rx - 1));
+  const maxX = Math.min((grid[0]?.length ?? 1) - 2, Math.ceil(cx + rx + 1));
+  const minY = Math.max(1, Math.floor(cy - ry - 1));
+  const maxY = Math.min(grid.length - 2, Math.ceil(cy + ry + 1));
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const dx = (x - cx) / Math.max(0.5, rx);
+      const dy = (y - cy) / Math.max(0.5, ry);
+      if (dx * dx + dy * dy <= 1.0) {
+        grid[y][x] = tile;
+      }
+    }
+  }
+}
+
+function paintWindingPath(
+  grid: TileType[][],
+  points: ReadonlyArray<readonly [number, number]>,
+  width = 2,
+  tile: TileType = 'path'
+): void {
+  if (points.length < 2) return;
+  const maxY = grid.length - 1;
+  const maxX = (grid[0]?.length ?? 1) - 1;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x0, y0] = points[i]!;
+    const [x1, y1] = points[i + 1]!;
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 3));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const cx = Math.round(x0 + (x1 - x0) * t);
+      const cy = Math.round(y0 + (y1 - y0) * t);
+      for (let dy = 0; dy < width; dy++) {
+        for (let dx = 0; dx < width; dx++) {
+          const px = cx + dx;
+          const py = cy + dy;
+          if (py >= 0 && py <= maxY && px >= 0 && px <= maxX) {
+            if (grid[py][px] !== 'cliff' && grid[py][px] !== 'wall' && grid[py][px] !== 'water') {
+              grid[py][px] = tile;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 function buildValenhold(): ZoneBlueprint {
   const w = 44;
   const h = 32;
@@ -609,32 +664,74 @@ function buildValenhold(): ZoneBlueprint {
 function buildMeadows(): ZoneBlueprint {
   const w = 68;
   const h = 46;
-  // Natural mossy valley cliffs & sparkling southern creek instead of artificial tree walls
+  // Natural mossy valley cliffs & sparkling southern creek
   const tiles = makeGrid(w, h, 'grass', 'cliff');
   paintRect(tiles, 1, 45, 53, 45, 'water');
   paintRect(tiles, 58, 45, 66, 45, 'water');
 
-  // ── 1. Natural Valley Ledges & Rocky Outcrops along corners ──
-  paintRect(tiles, 1, 1, 3, 2, 'cliff');
-  paintRect(tiles, 63, 1, 66, 2, 'cliff');
+  // ── 1. Carved Hidden Copper Quarry Cove (NW Cliff Amphitheater) & NE Acorn Ridge Bluff ──
+  // NW Cliff Amphitheater framing a recessed stone quarry floor (x=3..9, y=2..5)
+  paintRect(tiles, 1, 1, 11, 1, 'cliff');
+  paintRect(tiles, 1, 2, 2, 5, 'cliff');
+  paintRect(tiles, 10, 2, 11, 3, 'cliff');
+  paintRect(tiles, 3, 2, 9, 5, 'stone');
+  paintRect(tiles, 5, 6, 8, 7, 'path');
+
+  // NE Acorn Ridge Rocky Highland Bluff overlooking the birch & boar woods
+  paintRect(tiles, 61, 1, 66, 2, 'cliff');
+  paintRect(tiles, 64, 3, 66, 4, 'cliff');
+  paintRect(tiles, 59, 3, 63, 5, 'stone');
+
+  // Scenic corner shoreline bends
   paintRect(tiles, 1, 43, 3, 44, 'water');
   paintRect(tiles, 63, 44, 66, 44, 'water');
 
-  // ── 2. Heartland King's Road & Branching Exploration Trails ──
-  // Main East-West King's Road connecting Valenhold Haven (west) to Briarwood Thicket (east)
-  paintRect(tiles, 1, 22, 66, 23, 'path');
-  // North-West Clover Glade & Acorn Ridge Upper Loop
-  paintRect(tiles, 16, 10, 17, 21, 'path');
-  paintRect(tiles, 16, 10, 56, 11, 'path');
-  // South-West Slime Pond Loop & Tuskroot Orchard Lower Trail
-  paintRect(tiles, 16, 24, 17, 30, 'path');
-  paintRect(tiles, 21, 35, 56, 36, 'path');
-  paintRect(tiles, 21, 24, 22, 35, 'path');
-  // Eastern Frontier Cross-Trail connecting Acorn Ridge, King's Road & Tuskroot Orchard
-  paintRect(tiles, 55, 10, 56, 36, 'path');
+  // ── 2. Organic Winding King's Road & Branching Adventure Trails (no 90° box grids!) ──
+  paintWindingPath(tiles, [
+    [1, 22],
+    [10, 21],
+    [18, 22],
+    [26, 22],
+    [34, 22],
+    [43, 22],
+    [51, 24],
+    [59, 21],
+    [66, 22]
+  ], 2, 'path');
 
-  // ── 3. Central Landmark: Old Mill Crossroads Plaza & Ruined Watchtower ──
-  paintRect(tiles, 28, 20, 35, 25, 'stone');
+  // Winding NW Quarry & Northern Waterfall Loop
+  paintWindingPath(tiles, [
+    [15, 21],
+    [15, 14],
+    [9, 8],
+    [7, 6]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [15, 11],
+    [23, 10],
+    [32, 10],
+    [37, 10],
+    [45, 11],
+    [54, 9],
+    [56, 15],
+    [55, 22]
+  ], 2, 'path');
+
+  // Winding Southern Slime Lagoon & Tuskroot Orchard Loop
+  paintWindingPath(tiles, [
+    [18, 23],
+    [20, 29],
+    [20, 34],
+    [28, 36],
+    [37, 35],
+    [46, 36],
+    [54, 35],
+    [55, 28],
+    [55, 23]
+  ], 2, 'path');
+
+  // ── 3. Central Landmark: Rounded Old Mill Cobblestone Plaza & Ancient Watchtower Ruins ──
+  paintOrganicEllipse(tiles, 31.5, 22.5, 4.2, 3.0, 'stone');
   // Weathered Watchtower Stone Ruins just north of the crossroads (open walkable interior)
   paintRect(tiles, 29, 14, 34, 18, 'stone');
   tiles[14][29] = 'wall';
@@ -645,38 +742,43 @@ function buildMeadows(): ZoneBlueprint {
   tiles[15][34] = 'wall';
   tiles[17][29] = 'wall';
   tiles[17][34] = 'wall';
-  // Connecting flagstone walk from ruins to crossroads
+  // Flagstone walk ascending from crossroads through the ancient ruin archway
   paintRect(tiles, 31, 18, 32, 20, 'stone');
 
-  // ── 4. Southwest Slime Pond & Fishing Jetty (Lv.1–2) ──
-  paintRect(tiles, 10, 32, 17, 37, 'water');
-  paintRect(tiles, 11, 31, 16, 31, 'water');
-  paintRect(tiles, 11, 38, 15, 38, 'water');
-  // Short wooden angler's jetty jutting into Slime Pond from the east shore
+  // ── 4. Organic Southwest Slime Lagoon, Sandy Cove & Angler's Jetty (Lv.1–2) ──
+  paintOrganicEllipse(tiles, 13.5, 34.5, 5.1, 4.3, 'sand');
+  paintOrganicEllipse(tiles, 13.5, 34.5, 4.1, 3.5, 'water');
+  // Keep Slime Crack lair entry at (12, 29) & north Sunleaf bank crisp on grassy turf
+  paintRect(tiles, 8, 28, 16, 30, 'grass');
+  // Wooden angler's jetty jutting into Slime Lagoon from the east shore
   tiles[34][17] = 'bridge';
   tiles[34][18] = 'bridge';
   paintRect(tiles, 19, 34, 21, 35, 'path');
 
-  // ── 5. Meandering Sunlit Brook (Natural Divide: Western Slime Meadows vs Eastern Boar Woods) ──
-  // Upper reach (flowing naturally from the northern valley edge)
-  paintRect(tiles, 37, 0, 38, 14, 'water');
-  // Mid bend (curves east around Old Mill Crossroads)
+  // ── 5. Northern Waterfall Cliff & Meandering Sunlit Brook (Natural Divide: Slimes W vs Boars E) ──
+  // Northern rocky cliff shelf immediately north of the plunge pool -> triggers live animated waterfall!
+  tiles[1][37] = 'cliff';
+  tiles[1][38] = 'cliff';
+  // Upper plunge pool & winding upper reach
+  paintRect(tiles, 37, 2, 38, 12, 'water');
+  paintRect(tiles, 38, 12, 39, 14, 'water');
+  // Mid bend curving gracefully east around Old Mill Crossroads
   paintRect(tiles, 38, 14, 40, 15, 'water');
   paintRect(tiles, 39, 15, 40, 29, 'water');
-  // Lower bend (flowing cleanly into the southern meadow river)
+  // Lower bend flowing into the southern meadow creek
   paintRect(tiles, 38, 29, 40, 30, 'water');
   paintRect(tiles, 38, 30, 39, 45, 'water');
 
   // Three handcrafted wooden bridges crossing Sunlit Brook
-  paintRect(tiles, 37, 10, 38, 11, 'bridge'); // North Footbridge (Clover Glade <-> Acorn Ridge)
+  paintRect(tiles, 37, 10, 38, 11, 'bridge'); // North Waterfall Footbridge (Clover Glade <-> Acorn Ridge)
   paintRect(tiles, 39, 22, 40, 23, 'bridge'); // King's Road Main Bridge
   paintRect(tiles, 38, 35, 39, 36, 'bridge'); // South Fisherman's Crossing (Slime Pond <-> Tuskroot Orchard)
 
-  // Mossy old orchard boundary wall fragment in Southeast Tuskroot Orchard (memorable landmark)
+  // Mossy old orchard boundary wall ruins in Southeast Tuskroot Orchard (Moonpetal shade sanctuary)
   tiles[31][56] = 'wall';
   tiles[31][57] = 'wall';
   tiles[32][57] = 'wall';
-  paintRect(tiles, 55, 38, 57, 40, 'stone');
+  paintRect(tiles, 55, 38, 59, 41, 'stone');
 
   // ── 6. Open West (Valenhold), East (Briarwood), North (Sunbrook Crossing) & Southeast (Blightwood Glade) Road Mouths ──
   tiles[22][0] = 'path';
@@ -684,7 +786,13 @@ function buildMeadows(): ZoneBlueprint {
   tiles[22][67] = 'path';
   tiles[23][67] = 'path';
   // North Crossing Trail ascending from Clover/Watchtower loop toward Sunbrook Crossing
-  paintRect(tiles, 31, 0, 32, 10, 'path');
+  paintWindingPath(tiles, [
+    [31, 10],
+    [30, 5],
+    [31, 0]
+  ], 2, 'path');
+  tiles[0][31] = 'path';
+  tiles[0][32] = 'path';
   // Southeast Orchard Trail descending from Tuskroot Orchard toward Blightwood Glade
   paintRect(tiles, 55, 36, 56, 45, 'path');
 
@@ -692,7 +800,7 @@ function buildMeadows(): ZoneBlueprint {
     map: {
       id: 'meadows',
       name: 'Whispering Meadows',
-      subtitle: 'Era 1 Heartland Valley • Lv. 1–8 Slime Shallows, Old Mill & Boar Wallows',
+      subtitle: 'Era 1 Heartland Valley • Lv. 1–8 Slime Lagoon, Hidden Copper Quarry, Waterfall Brook & Boar Thickets',
       width: w,
       height: h,
       isSafeZone: false,
@@ -722,12 +830,13 @@ function buildMeadows(): ZoneBlueprint {
         }
       ],
       resourceNodes: [
+        // ── Ecological Foraging: Sunleaf strictly down by waterbanks & waterfall spray; Moonpetal in shaded ruins! ──
         {
           id: 'herb_sunleaf_meadow_1',
           kind: 'herb_patch',
           tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 8,
+          name: 'Lagoon Bank Sunleaf (Lv.1)',
+          x: 9,
           y: 30,
           reqLevel: 1,
           hp: 1,
@@ -739,9 +848,22 @@ function buildMeadows(): ZoneBlueprint {
           id: 'herb_sunleaf_meadow_2',
           kind: 'herb_patch',
           tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 22,
-          y: 7,
+          name: 'Waterfall Mist Sunleaf (Lv.1)',
+          x: 35,
+          y: 4,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'herb_sunleaf_meadow_3',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Brook Bend Sunleaf (Lv.1)',
+          x: 36,
+          y: 33,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -752,10 +874,10 @@ function buildMeadows(): ZoneBlueprint {
           id: 'herb_moonpetal_meadow_1',
           kind: 'herb_patch',
           tierId: 'moonpetal_patch',
-          name: 'Moonpetal Bloom (Lv.3)',
-          x: 47,
-          y: 39,
-          reqLevel: 3,
+          name: 'Ruins Shade Moonpetal (Lv.12)',
+          x: 28,
+          y: 15,
+          reqLevel: 12,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
@@ -765,20 +887,74 @@ function buildMeadows(): ZoneBlueprint {
           id: 'herb_moonpetal_meadow_2',
           kind: 'herb_patch',
           tierId: 'moonpetal_patch',
-          name: 'Moonpetal Bloom (Lv.3)',
-          x: 60,
-          y: 7,
-          reqLevel: 3,
+          name: 'Orchard Ruin Moonpetal (Lv.12)',
+          x: 58,
+          y: 39,
+          reqLevel: 12,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 18_000
         },
+        // ── Hidden Quarry & Ridge Mining: Copper Veins tucked inside carved cliff rockfaces! ──
+        {
+          id: 'ore_meadow_copper_1',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Hidden Quarry Copper Seam (Lv.1)',
+          x: 4,
+          y: 2,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
+          id: 'ore_meadow_copper_2',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Hidden Quarry Copper Seam (Lv.1)',
+          x: 8,
+          y: 2,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
+          id: 'ore_meadow_copper_3',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Quarry Wall Copper Vein (Lv.1)',
+          x: 3,
+          y: 4,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
+          id: 'ore_meadow_copper_4',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Acorn Bluff Copper Vein (Lv.1)',
+          x: 62,
+          y: 4,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        // ── Quiet Fishing Coves ──
         {
           id: 'fish_meadow_pond_1',
           kind: 'fishing_spot',
           tierId: 'net_fish',
-          name: 'Slime Pond Shoal (Lv.1 • Net)',
+          name: 'Slime Lagoon Shoal (Lv.1 • Net)',
           x: 16,
           y: 34,
           reqLevel: 1,
@@ -800,27 +976,32 @@ function buildMeadows(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 0
         },
-        // Lively Biome-Mixed Choppable Valley Trees (mostly Oak, plus scattered Silver Birch & shoreline Willow!)
-        makeTreeNode('tree_meadow_oak_1', 'oak_tree', 10, 6, 'Meadow Oak Tree (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_2', 'oak_tree', 50, 16, 'Ridge Oak Tree (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_3', 'oak_tree', 6, 7, 'Clover Oak Tree (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_4', 'oak_tree', 14, 14, 'Meadow Oak Tree (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_5', 'oak_tree', 23, 16, 'Crossroads Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_6', 'oak_tree', 26, 6, 'Northfield Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_7', 'oak_tree', 6, 27, 'Pondside Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_8', 'oak_tree', 26, 29, 'Brookside Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_9', 'oak_tree', 28, 39, 'South Meadow Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_10', 'oak_tree', 44, 6, 'Acorn Ridge Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_11', 'oak_tree', 44, 27, 'Orchard Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_12', 'oak_tree', 52, 33, 'Tuskroot Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_oak_13', 'oak_tree', 60, 41, 'Orchard Oak (Lv.1)'),
-        makeTreeNode('tree_meadow_birch_1', 'birch_tree', 57, 6, 'Acorn Silver Birch (Lv.3)'),
-        makeTreeNode('tree_meadow_birch_2', 'birch_tree', 63, 16, 'East Ridge Birch (Lv.3)'),
-        makeTreeNode('tree_meadow_birch_3', 'birch_tree', 60, 27, 'Tuskroot Birch (Lv.3)'),
-        makeTreeNode('tree_meadow_birch_road', 'birch_tree', 22, 19, 'Roadside Silver Birch (Lv.3)'),
-        makeTreeNode('tree_meadow_willow_1', 'willow_tree', 8, 38, 'Pondside Willow (Lv.5)'),
-        makeTreeNode('tree_meadow_willow_2', 'willow_tree', 35, 31, 'Brookside Willow (Lv.5)'),
-        makeTreeNode('tree_meadow_willow_brook', 'willow_tree', 36, 19, 'Sunlit Brook Willow (Lv.5)'),
+        // ── Ecological Woodland Groves: Oaks in sunlit stands & Tuskroot Boar Thicket, Birches on NE Highland Ridge, Willows strictly on Waterbanks! ──
+        // West Clover Glade Oak Stand
+        makeTreeNode('tree_meadow_oak_1', 'oak_tree', 5, 11, 'Clover Grove Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_2', 'oak_tree', 7, 15, 'Clover Grove Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_3', 'oak_tree', 12, 14, 'Clover Trail Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_4', 'oak_tree', 22, 6, 'Northfield Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_5', 'oak_tree', 26, 6, 'Northfield Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_6', 'oak_tree', 5, 26, 'Lagoon Edge Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_7', 'oak_tree', 25, 29, 'South Clearing Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_8', 'oak_tree', 29, 40, 'South Meadow Oak (Lv.1)'),
+        // East Tuskroot Acorn Thicket (dense shaded oak grove where Wild Boars forage!)
+        makeTreeNode('tree_meadow_oak_9', 'oak_tree', 43, 6, 'Acorn Ridge Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_10', 'oak_tree', 48, 17, 'Acorn Thicket Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_11', 'oak_tree', 44, 28, 'Tuskroot Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_12', 'oak_tree', 50, 32, 'Tuskroot Oak (Lv.1)'),
+        makeTreeNode('tree_meadow_oak_13', 'oak_tree', 61, 41, 'Orchard Fringe Oak (Lv.1)'),
+        // NE Highland Silver Birch Ridge (clustered along the elevated rocky northeastern hills!)
+        makeTreeNode('tree_meadow_birch_1', 'birch_tree', 55, 5, 'Highland Silver Birch (Lv.12)'),
+        makeTreeNode('tree_meadow_birch_2', 'birch_tree', 58, 6, 'Acorn Bluff Birch (Lv.12)'),
+        makeTreeNode('tree_meadow_birch_3', 'birch_tree', 63, 14, 'East Ridge Birch (Lv.12)'),
+        makeTreeNode('tree_meadow_birch_4', 'birch_tree', 62, 26, 'East Slope Birch (Lv.12)'),
+        // Shoreline Weeping Willows (exclusively draping over Slime Lagoon & Sunlit Brook waterbanks!)
+        makeTreeNode('tree_meadow_willow_1', 'willow_tree', 8, 38, 'Lagoon Bank Willow (Lv.25)'),
+        makeTreeNode('tree_meadow_willow_2', 'willow_tree', 35, 31, 'Brookside Willow (Lv.25)'),
+        makeTreeNode('tree_meadow_willow_brook', 'willow_tree', 36, 18, 'Sunlit Brook Willow (Lv.25)'),
+        makeTreeNode('tree_meadow_willow_4', 'willow_tree', 41, 13, 'Waterfall Reach Willow (Lv.25)'),
         {
           id: 'campfire_meadow_crossroads',
           kind: 'campfire',
@@ -1404,28 +1585,59 @@ function buildMirrorlake(): ZoneBlueprint {
 function buildWhisperwood(): ZoneBlueprint {
   const w = 54;
   const h = 32;
-  // Expansive sunlit woodland forest with mossy cliffs, flowing silver stream & timber camp!
+  // Expansive sunlit woodland forest with mossy cliffs, waterfall silver stream & timber camp!
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // Winding sunlit woodland roads connecting Valenhold (S), Ironpeak Deep Shafts (W), & Sunbrook Crossing (E)
-  paintRect(tiles, 26, 6, 27, 31, 'path'); // Central Forestry Avenue (South from Valenhold)
-  paintRect(tiles, 0, 10, 27, 11, 'path'); // West Mountain Ravine Trail -> Ironpeak Deep Shafts
-  paintRect(tiles, 11, 16, 53, 17, 'path'); // East Timber Trail -> Sunbrook Crossing
-  paintRect(tiles, 11, 10, 12, 25, 'path'); // West Oak Glade Loop
-  paintRect(tiles, 11, 24, 42, 25, 'path'); // South Birch Trail
-  paintRect(tiles, 41, 6, 42, 25, 'path'); // East Elderwood Ridge Loop
-  paintRect(tiles, 26, 6, 42, 7, 'path'); // North Stream Overlook
+  // Organic winding woodland logging trails connecting Valenhold (S), Ironpeak Deep Shafts (W), & Sunbrook Crossing (E)
+  paintWindingPath(tiles, [
+    [26, 31],
+    [25, 24],
+    [26, 17],
+    [26, 10],
+    [27, 6]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [0, 10],
+    [9, 11],
+    [18, 10],
+    [26, 11]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [11, 16],
+    [21, 16],
+    [33, 16],
+    [43, 17],
+    [53, 16]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [11, 10],
+    [10, 18],
+    [12, 24],
+    [23, 25],
+    [33, 24],
+    [42, 24],
+    [41, 15],
+    [42, 6],
+    [33, 6],
+    [27, 6]
+  ], 2, 'path');
 
-  // Central Woodcutter Camp & Brick Hearth Terrace (spacious & uncluttered)
-  paintRect(tiles, 22, 13, 30, 18, 'path');
+  // Central Woodcutter Camp & Brick Hearth Terrace (organic clearing)
+  paintOrganicEllipse(tiles, 26, 15.5, 4.6, 3.0, 'path');
   paintRect(tiles, 23, 14, 25, 16, 'stone');
 
-  // Tranquil silver woodland stream & NW spring pond flowing naturally from the northern ridge
-  paintRect(tiles, 0, 0, 8, 5, 'water');
-  paintRect(tiles, 33, 0, 34, 31, 'water');
+  // Tranquil NW cliff-fed woodland spring lagoon & northern waterfall pouring into Silver Stream!
+  paintRect(tiles, 1, 1, 7, 1, 'cliff');
+  paintOrganicEllipse(tiles, 4.5, 3.5, 3.8, 2.3, 'water');
+  // Northern Waterfall Cliff feeding the meandering Silver Stream
+  tiles[1][33] = 'cliff';
+  tiles[1][34] = 'cliff';
+  paintRect(tiles, 33, 2, 34, 14, 'water');
+  paintRect(tiles, 34, 14, 35, 18, 'water');
+  paintRect(tiles, 33, 18, 34, 31, 'water');
   // Three wooden footbridges across Whisperwood Stream
   paintRect(tiles, 33, 6, 34, 7, 'bridge');
-  paintRect(tiles, 33, 16, 34, 17, 'bridge');
+  paintRect(tiles, 33, 16, 35, 17, 'bridge');
   paintRect(tiles, 33, 24, 34, 25, 'bridge');
 
   // Open South (Valenhold), West (Ironpeak Deep Shafts), and East (Sunbrook Crossing) road mouths
@@ -2911,30 +3123,79 @@ function buildObsidianCaldera(): ZoneBlueprint {
 function buildBriarwoodThicket(): ZoneBlueprint {
   const w = 56;
   const h = 38;
-  // Natural mossy ravine cliffs & dark southwest bog water instead of artificial tree walls
+  // Natural mossy ravine cliffs & organic dark southwest bog water instead of artificial tree walls
   const tiles = makeGrid(w, h, 'grass', 'cliff');
   paintRect(tiles, 0, 35, 18, 37, 'water');
+  paintOrganicEllipse(tiles, 8, 36.5, 9.5, 2.4, 'water');
   paintRect(tiles, 1, 1, 3, 2, 'cliff');
   paintRect(tiles, 52, 1, 54, 2, 'cliff');
   paintRect(tiles, 52, 34, 54, 36, 'cliff');
 
-  // Winding branching woodland trails linking 4 exits:
+  // Organic winding woodland trails linking 4 exits:
   // West (Meadows y=20..21), NW (Sunbrook y=8..9), SW-West (Blightwood Glade y=31..32), SE (Goblin Outpost x=36..37)
-  paintRect(tiles, 0, 20, 44, 21, 'path'); // Main West-East Thicket Road
-  paintRect(tiles, 0, 8, 44, 9, 'path'); // North Spider Hollow & Wolf Ridge Trail
-  paintRect(tiles, 12, 8, 13, 32, 'path'); // Western Hollow Road (Sunbrook -> Meadows -> Blightwood Glade)
-  paintRect(tiles, 0, 31, 13, 32, 'path'); // Southwest Blightwood Glade West Gate Trail
-  paintRect(tiles, 36, 8, 37, 37, 'path'); // Eastern Frontier Trail (Wolf Ridge -> Troll Stronghold -> Goblin Outpost)
-  paintRect(tiles, 24, 14, 25, 29, 'path'); // Central Briar Cut-Through
-  paintRect(tiles, 12, 28, 44, 29, 'path'); // Southern Troll Stronghold Loop
+  paintWindingPath(tiles, [
+    [0, 20],
+    [10, 21],
+    [19, 20],
+    [25, 20],
+    [34, 19],
+    [43, 20]
+  ], 2, 'path'); // Main West-East Thicket Road
+  paintWindingPath(tiles, [
+    [0, 8],
+    [11, 9],
+    [20, 8],
+    [29, 9],
+    [37, 8],
+    [43, 8]
+  ], 2, 'path'); // North Spider Hollow & Wolf Ridge Trail
+  paintWindingPath(tiles, [
+    [12, 8],
+    [13, 15],
+    [12, 21],
+    [11, 27],
+    [12, 31],
+    [0, 31]
+  ], 2, 'path'); // Western Hollow Road (Sunbrook -> Meadows -> Blightwood Glade)
+  paintWindingPath(tiles, [
+    [36, 8],
+    [37, 16],
+    [36, 23],
+    [37, 29],
+    [36, 37]
+  ], 2, 'path'); // Eastern Frontier Trail (Wolf Ridge -> Troll Stronghold -> Goblin Outpost)
+  paintWindingPath(tiles, [
+    [24, 13],
+    [25, 20],
+    [24, 28]
+  ], 2, 'path'); // Central Briar Cut-Through
+  paintWindingPath(tiles, [
+    [12, 28],
+    [22, 29],
+    [31, 28],
+    [38, 29],
+    [43, 29]
+  ], 2, 'path'); // Southern Troll Stronghold Loop
 
-  // Shaded Woodland Spring (west-central tranquil pool crossed by wooden footbridge)
-  paintRect(tiles, 16, 13, 21, 17, 'water');
-  tiles[13][16] = 'grass';
+  // Ranger Kaelen's Frontier Outpost clearing
+  paintOrganicEllipse(tiles, 25, 20, 3.4, 2.5, 'path');
+  paintRect(tiles, 24, 19, 26, 21, 'stone');
+
+  // Waterfall-fed Shaded Woodland Spring (west-central tranquil pool crossed by wooden footbridge)
+  // Mossy rock ledge north of the plunge pool triggers live animated woodland waterfall!
+  tiles[12][18] = 'cliff';
+  tiles[12][19] = 'cliff';
+  paintOrganicEllipse(tiles, 18.5, 15.0, 2.7, 2.2, 'water');
+  paintRect(tiles, 17, 13, 20, 16, 'water');
+  // Keep shoreline willow & spider banks crisp dry grass
+  tiles[13][14] = 'grass';
+  tiles[13][15] = 'grass';
+  tiles[16][15] = 'grass';
   tiles[17][21] = 'grass';
   paintRect(tiles, 18, 17, 19, 19, 'bridge'); // Short angler's footbridge on south bank
 
   // Mossy Ancient Troll Stronghold stone clearing (southeast)
+  paintOrganicEllipse(tiles, 42.5, 27.5, 4.6, 4.2, 'stone');
   paintRect(tiles, 39, 24, 46, 31, 'stone');
   tiles[24][41] = 'wall';
   tiles[24][42] = 'wall';
@@ -2943,8 +3204,11 @@ function buildBriarwoodThicket(): ZoneBlueprint {
   tiles[30][40] = 'wall';
   tiles[31][40] = 'wall';
 
-  // Rocky Timber Wolf Ridge outcrop (northeast)
-  paintRect(tiles, 40, 5, 48, 13, 'stone');
+  // Carved Rocky Timber Wolf Ridge Highland Quarry (northeast — Mithril & Iron seams beneath granite bluff!)
+  paintOrganicEllipse(tiles, 44.5, 8.5, 5.1, 4.7, 'stone');
+  paintRect(tiles, 40, 4, 48, 13, 'stone');
+  paintRect(tiles, 40, 3, 49, 3, 'cliff');
+  paintRect(tiles, 49, 4, 49, 7, 'cliff');
 
   // Open 4 road mouths cleanly
   tiles[8][0] = 'path';
@@ -3418,29 +3682,60 @@ function buildSunbrookCrossing(): ZoneBlueprint {
   // Natural valley cliffs & Sunbrook River flowing cleanly into the north/south borders
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // Scenic S-curving Sunbrook River flowing north-to-south through the valley
-  paintRect(tiles, 21, 0, 22, 11, 'water');
+  // Organic winding orchard & river-crossing trails connecting Whisperwood (W), Meadows (S), & Briarwood (E)
+  paintWindingPath(tiles, [
+    [0, 10],
+    [10, 11],
+    [16, 10],
+    [21, 10],
+    [27, 11],
+    [36, 10],
+    [43, 11]
+  ], 2, 'path'); // North Orchard & Whisperwood Road
+  paintWindingPath(tiles, [
+    [26, 33],
+    [26, 25],
+    [27, 17],
+    [27, 11]
+  ], 2, 'path'); // South Meadow River Road -> Whispering Meadows
+  paintWindingPath(tiles, [
+    [27, 16],
+    [35, 17],
+    [44, 16],
+    [53, 16]
+  ], 2, 'path'); // East Ridge Trail -> Briarwood Thicket
+  paintWindingPath(tiles, [
+    [10, 11],
+    [11, 17],
+    [10, 24],
+    [15, 25],
+    [20, 24],
+    [26, 25]
+  ], 2, 'path'); // West Farmstead Loop & South River Flats Bridge Lane
+
+  // Northern Waterfall Cliff pouring into S-curving Sunbrook River (triggers live animated waterfall!)
+  tiles[1][21] = 'cliff';
+  tiles[1][22] = 'cliff';
+  paintRect(tiles, 21, 2, 22, 11, 'water');
   paintRect(tiles, 22, 11, 24, 13, 'water');
   paintRect(tiles, 23, 13, 24, 22, 'water');
   paintRect(tiles, 20, 21, 23, 23, 'water');
   paintRect(tiles, 19, 23, 20, 33, 'water');
-
-  // Winding orchard & river-crossing trails connecting Whisperwood (W), Meadows (S), & Briarwood (E)
-  paintRect(tiles, 0, 10, 44, 11, 'path'); // North Orchard & Whisperwood Road
-  paintRect(tiles, 26, 10, 27, 33, 'path'); // South Meadow River Road -> Whispering Meadows
-  paintRect(tiles, 26, 16, 53, 17, 'path'); // East Ridge Trail -> Briarwood Thicket
-  paintRect(tiles, 10, 10, 11, 25, 'path'); // West Farmstead Loop
-  paintRect(tiles, 10, 24, 27, 25, 'path'); // South River Flats Bridge Lane
 
   // Two handcrafted bridges spanning Sunbrook River
   paintRect(tiles, 21, 10, 22, 11, 'bridge'); // North Stone-and-Timber Crossing
   paintRect(tiles, 19, 24, 20, 25, 'bridge'); // South Orchard Footbridge
 
   // Central Riverside Crossing Campfire Plaza
+  paintOrganicEllipse(tiles, 28.0, 15.5, 3.1, 2.8, 'stone');
   paintRect(tiles, 26, 13, 30, 18, 'stone');
 
-  // Northern Rocky Copper & Iron Bluff (scenic stone terrace)
+  // Carved Cliffside Copper & Iron Bluff Quarry Amphitheater (northeast rockface + stone terrace + quarry ramp)
   paintRect(tiles, 30, 3, 44, 8, 'stone');
+  paintRect(tiles, 35, 8, 38, 10, 'stone');
+  paintRect(tiles, 29, 2, 45, 2, 'cliff');
+  paintRect(tiles, 29, 3, 29, 6, 'cliff');
+  paintRect(tiles, 45, 3, 45, 7, 'cliff');
 
   // Rustic Apple/Acorn Farmstead stone orchard wall ruins (west bank)
   tiles[15][6] = 'wall';

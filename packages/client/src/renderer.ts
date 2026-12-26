@@ -2797,6 +2797,46 @@ export class WorldRenderer {
             ctx.fillRect(dx + Math.round(ts * 0.45) - shiftX, dy + Math.round(ts * 0.66), Math.round(ts * 0.22), 2);
           }
           drawWaterBankEdge(x, y);
+
+          // Automatic animated cliff-face waterfall cascade whenever a cliff shelf sits immediately north of water!
+          if (y > 0 && tileAt(x, y - 1) === 'cliff') {
+            const dx = Math.round(x * ts);
+            const cliffTopY = Math.round((y - 1) * ts + ts * 0.26);
+            const fallH = Math.round(ts * 0.92);
+            const wfShift = Math.floor((now / 85 + x * 3) % 10);
+            // Deep waterfall core & bright aerated turquoise curtain
+            ctx.fillStyle = '#2473a8';
+            ctx.fillRect(dx + Math.round(ts * 0.14), cliffTopY, Math.round(ts * 0.72), fallH);
+            ctx.fillStyle = '#4cb4e6';
+            ctx.fillRect(dx + Math.round(ts * 0.2), cliffTopY + 1, Math.round(ts * 0.6), fallH - 2);
+            // Animated downward pixel whitewater streaks
+            ctx.fillStyle = '#e0f7ff';
+            for (let sy = wfShift; sy < fallH - 4; sy += 10) {
+              ctx.fillRect(dx + Math.round(ts * 0.26), cliffTopY + sy, Math.max(2, Math.round(ts * 0.11)), 5);
+              ctx.fillRect(dx + Math.round(ts * 0.56), cliffTopY + ((sy + 5) % Math.max(6, fallH - 4)), Math.max(2, Math.round(ts * 0.12)), 4);
+            }
+            // Frothy bubbling plunge-pool foam apron at base of cascade
+            const foamY = Math.round(y * ts + ts * 0.14);
+            const foamPulse = Math.round(Math.sin(now / 190 + x * 1.7) * 2);
+            ctx.fillStyle = 'rgba(224, 247, 255, 0.85)';
+            ctx.fillRect(dx + Math.round(ts * 0.12) - foamPulse, foamY, Math.round(ts * 0.76) + foamPulse * 2, Math.max(3, Math.round(ts * 0.12)));
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.fillRect(dx + Math.round(ts * 0.24), foamY - 1, Math.round(ts * 0.52), Math.max(2, Math.round(ts * 0.08)));
+          } else if (
+            !this.map.isInterior &&
+            hash2d(x, y, 733) % 7 === 0 &&
+            (tileAt(x - 1, y) === 'grass' ||
+              tileAt(x + 1, y) === 'grass' ||
+              tileAt(x, y - 1) === 'grass' ||
+              tileAt(x, y + 1) === 'grass')
+          ) {
+            // Natural floating lily pads & reeds tucked along calm mossy waterbanks
+            const lilyImg = sceneryAtlas.props.get('lily_pads');
+            if (lilyImg) {
+              const bobY = Math.round(Math.sin(now / 720 + x * 1.4 + y * 2.1) * 1);
+              ctx.drawImage(lilyImg, x * ts, y * ts + bobY, ts, ts);
+            }
+          }
         } else if (tile === 'lava_crack') {
           const dx = x * ts;
           const dy = y * ts;
@@ -4123,6 +4163,13 @@ export class WorldRenderer {
               const drawX = Math.round((x + 0.5) * ts - drawW / 2);
               const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
               const baseHalfW = Math.max(ts * 0.22, Math.round(drawW * metrics.baseHalfWFrac));
+              // Subtle dappled forest canopy shade cast slightly southeast on turf
+              ctx.save();
+              ctx.fillStyle = 'rgba(14, 28, 16, 0.16)';
+              ctx.beginPath();
+              ctx.ellipse((x + 0.58) * ts, groundY + ts * 0.04, drawW * 0.44, ts * 0.24, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
               this.drawGroundedContactShadow(ctx, (x + 0.5) * ts, groundY, baseHalfW);
               ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
               this.drawGroundEmbeddingDetail(ctx, (x + 0.5) * ts, groundY, baseHalfW, 'grass', x * 11 + y * 7);
@@ -4165,31 +4212,32 @@ export class WorldRenderer {
             if (b.hasChimneySmoke) {
               const isForgeBldg = b.kind === 'cottage_forge';
               if (isForgeBldg) {
-                // Flickering molten hearth glow pulsing from the open left stone furnace arch
+                // Flickering molten hearth glow pulsing from the right-side open lean-to brick furnace arch!
                 const hearthFlick = 0.24 + 0.14 * Math.sin(now / 115) + 0.08 * Math.cos(now / 67);
                 ctx.save();
                 ctx.globalAlpha = hearthFlick;
                 ctx.fillStyle = '#fb923c';
                 ctx.fillRect(
-                  Math.round(drawX + drawW * 0.18),
-                  Math.round(drawY + drawH * 0.72),
-                  Math.round(drawW * 0.20),
-                  Math.round(drawH * 0.19)
+                  Math.round(drawX + drawW * 0.71),
+                  Math.round(drawY + drawH * 0.64),
+                  Math.round(drawW * 0.16),
+                  Math.round(drawH * 0.14)
                 );
                 ctx.globalAlpha = hearthFlick * 0.85;
                 ctx.fillStyle = '#fef08a';
                 ctx.fillRect(
-                  Math.round(drawX + drawW * 0.22),
-                  Math.round(drawY + drawH * 0.78),
-                  Math.round(drawW * 0.11),
-                  Math.round(drawH * 0.09)
+                  Math.round(drawX + drawW * 0.74),
+                  Math.round(drawY + drawH * 0.69),
+                  Math.round(drawW * 0.10),
+                  Math.round(drawH * 0.07)
                 );
                 ctx.restore();
               }
               const puffCount = isForgeBldg ? 4 : 3;
+              const chimneyFracX = b.kind === 'cottage_thatch' ? 0.84 : isForgeBldg ? 0.12 : 0.19;
               for (let s = 0; s < puffCount; s++) {
                 const cycle = ((now / (isForgeBldg ? 1450 : 1800) + s * (1 / puffCount)) % 1);
-                const sx = drawX + ts * 0.32 + Math.sin(cycle * Math.PI * 2 + s) * 4 + cycle * 6;
+                const sx = drawX + drawW * chimneyFracX + Math.sin(cycle * Math.PI * 2 + s) * 4 + cycle * 6;
                 const sy = drawY + ts * 0.1 - cycle * ts * 0.92;
                 const r = (3 + cycle * 4) * (ts / 48);
                 ctx.save();
@@ -4381,7 +4429,19 @@ export class WorldRenderer {
         if (!img) continue;
         const isVault = prop.kind === 'vault_door';
         const isCounter = prop.kind === 'bank_counter';
+        const isProportionalProp =
+          prop.kind === 'street_lamp' ||
+          prop.kind === 'market_stall' ||
+          prop.kind === 'flower_planter' ||
+          prop.kind === 'town_bench' ||
+          prop.kind === 'barrel_cluster' ||
+          prop.kind === 'ruin_arch' ||
+          prop.kind === 'ruin_pillar' ||
+          prop.kind === 'waymarker' ||
+          prop.kind === 'fallen_log' ||
+          prop.kind === 'hunter_tent';
         const isGroundedProp =
+          isProportionalProp ||
           prop.kind === 'brazier' ||
           prop.kind === 'stump' ||
           prop.kind === 'rock' ||
@@ -4401,7 +4461,7 @@ export class WorldRenderer {
           prop.kind === 'ore_minecart' ||
           prop.kind === 'weapon_rack';
         yItems.push({
-          sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : 0.92)) * ts,
+          sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : prop.kind === 'ruin_arch' ? 0.96 : 0.92)) * ts,
           draw: () => {
             const propDrawX = Math.round(prop.x * ts);
             let propDrawY = Math.round(prop.y * ts);
@@ -4428,6 +4488,33 @@ export class WorldRenderer {
                 ts,
                 ts - splitY
               );
+            } else if (isProportionalProp) {
+              const mult = prop.scaleTiles ?? 1;
+              const drawW = Math.round((img.width / 32) * ts * mult);
+              const drawH = Math.round((img.height / 32) * ts * mult);
+              const metrics = getSpriteGroundMetrics(img);
+              const groundY = Math.round((prop.y + 0.94) * ts);
+              const drawX = Math.round((prop.x + 0.5) * ts - drawW / 2);
+              const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
+              const baseHalfW = Math.max(ts * 0.2, Math.round(drawW * metrics.baseHalfWFrac));
+              if (prop.kind === 'ruin_arch') {
+                // Separate twin pillar shadows so the open archway center stays clean & inviting!
+                this.drawGroundedContactShadow(ctx, drawX + drawW * 0.2, groundY, ts * 0.24);
+                this.drawGroundedContactShadow(ctx, drawX + drawW * 0.8, groundY, ts * 0.24);
+              } else {
+                this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW);
+              }
+              ctx.drawImage(img, drawX, drawY, drawW, drawH);
+              // Subtle warm lantern shimmer on wrought-iron Valenhold street lamps!
+              if (prop.kind === 'street_lamp') {
+                const flick = 0.2 + 0.08 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
+                ctx.save();
+                ctx.fillStyle = `rgba(253, 224, 71, ${flick.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc((prop.x + 0.5) * ts, drawY + drawH * 0.21, ts * 0.34, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
             } else if (isGroundedProp) {
               const metrics = getSpriteGroundMetrics(img);
               const groundY = Math.round((prop.y + 0.94) * ts);
@@ -14341,13 +14428,16 @@ export class WorldRenderer {
       ctx.drawImage(sprite, sx - radiusPx, sy - radiusPx, radiusPx * 2, radiusPx * 2);
     };
 
-    // 1. Braziers & arcane crystals
+    // 1. Braziers, wrought-iron street lamps & arcane crystals
     const props = this.getMapProps();
     if (props) {
       for (const prop of props) {
         if (prop.kind === 'brazier') {
           const flick = 0.92 + 0.08 * Math.sin(now / 150 + prop.x * 2.1 + prop.y);
           drawPool(prop.x + 0.5, prop.y + 0.45, ts * 2.35 * flick, warmGlow, strength * 0.85);
+        } else if (prop.kind === 'street_lamp') {
+          const flick = 0.95 + 0.05 * Math.sin(now / 210 + prop.x * 1.9 + prop.y);
+          drawPool(prop.x + 0.5, prop.y + 0.1, ts * 2.55 * flick, warmGlow, strength * 0.9);
         } else if (prop.kind === 'arcane_crystal') {
           const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x);
           drawPool(prop.x + 0.5, prop.y + 0.4, ts * 2.2 * pulse, crystalNightGlow, strength * 0.8);
@@ -18415,14 +18505,28 @@ export class WorldRenderer {
           drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
         }
 
+        // Subtle grounded south-facing elevation cast shadows below cliffs & stone walls (baked once — zero runtime cost!)
+        if (y > 0 && groundTile !== 'cliff' && groundTile !== 'wall' && groundTile !== 'water') {
+          const northRaw = this.map.tiles[y - 1]?.[x];
+          if (northRaw === 'cliff') {
+            cctx.fillStyle = 'rgba(18, 14, 10, 0.24)';
+            cctx.fillRect(x * ts, y * ts, ts + 0.5, Math.round(ts * 0.16));
+            cctx.fillStyle = 'rgba(18, 14, 10, 0.11)';
+            cctx.fillRect(x * ts, y * ts + Math.round(ts * 0.16), ts + 0.5, Math.round(ts * 0.14));
+          } else if (northRaw === 'wall' && !isValenhold) {
+            cctx.fillStyle = 'rgba(18, 14, 10, 0.18)';
+            cctx.fillRect(x * ts, y * ts, ts + 0.5, Math.round(ts * 0.14));
+          }
+        }
+
         if (isMeadows && rawTile === 'grass') {
           const decoRoll = hash2d(x, y, 919) % 100;
-          if (decoRoll < 5) {
+          if (decoRoll < 4) {
             const fern = sceneryAtlas.props.get('fern');
             if (fern) cctx.drawImage(fern, x * ts, y * ts, ts, ts);
-          } else if (decoRoll < 9) {
+          } else if (decoRoll === 5) {
             const flw = sceneryAtlas.props.get(
-              decoRoll === 5 ? 'flowers_red' : decoRoll === 6 ? 'flowers_gold' : 'flowers_blue'
+              hash2d(x, y, 331) % 2 === 0 ? 'flowers_gold' : 'flowers_blue'
             );
             if (flw) cctx.drawImage(flw, x * ts, y * ts, ts, ts);
           }
