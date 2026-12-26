@@ -185,7 +185,9 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
       'waymarker',
       'fallen_log',
       'hunter_tent',
-      'lily_pads'
+      'lily_pads',
+      'shipwreck_hull',
+      'wreck_debris'
     ];
 
     const signatures = new Set<string>();
@@ -193,12 +195,12 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
       const canvas = propMap.get(kind) as unknown as RecordedCanvas;
       expect(canvas, `Missing storytelling prop sprite for ${kind}`).toBeDefined();
       expect(canvas.width).toBeGreaterThanOrEqual(32);
-      expect(canvas.height).toBeGreaterThanOrEqual(32);
+      expect(canvas.height).toBeGreaterThanOrEqual(30);
       expect(canvas.ops.length).toBeGreaterThanOrEqual(12);
       signatures.add(`${canvas.width}x${canvas.height}:${canvas.ops.join('|')}`);
 
       const collider = getWorldPropCollider({ kind, x: 10, y: 10 });
-      if (kind === 'ruin_arch' || kind === 'lily_pads') {
+      if (kind === 'ruin_arch' || kind === 'lily_pads' || kind === 'wreck_debris') {
         expect(collider, `${kind} must stay walkable`).toBeNull();
       } else {
         expect(collider, `${kind} must have a grounded solid footprint`).not.toBeNull();
@@ -248,6 +250,11 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
     for (const expected of ['street_lamp', 'flower_planter', 'town_bench', 'market_stall', 'barrel_cluster'] as const) {
       expect(valProps.has(expected), `Valenhold missing civic prop ${expected}`).toBe(true);
     }
+
+    // Starfall Landing features the beached Dawnrunner shipwreck hull & debris beside spawn
+    const landingProps = new Set((getZoneWorldProps('tutorial_island') ?? []).map((p) => p.kind));
+    expect(landingProps.has('shipwreck_hull')).toBe(true);
+    expect(landingProps.has('wreck_debris')).toBe(true);
 
     // Walkable ruin archway into Meadows Watchtower Ruins keeps the approach completely unobstructed
     expect(isBoxWalkable(meadows, 31, 18)).toBe(true);

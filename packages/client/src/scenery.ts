@@ -68,6 +68,14 @@ export const MIRRORLAKE_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_boathouse', x: 24, y: 5, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
+export const STARFALL_LANDING_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_thatch', x: 10, y: 7, w: 3, h: 2, hasChimneySmoke: true }
+];
+
+export const STARFALL_HARBOR_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_boathouse', x: 22, y: 8, w: 3, h: 2, hasChimneySmoke: true }
+];
+
 function drawCottageWindow(
   ctx: CanvasRenderingContext2D,
   wx: number,

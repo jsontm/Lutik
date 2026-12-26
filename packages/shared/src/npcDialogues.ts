@@ -1239,28 +1239,28 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
 
   // ==================== STARFALL ARCHIPELAGO INSTRUCTORS ====================
   npc_tutorial_guide: {
-    afterIntroGreeting: "Steady on your feet now, {playerName}? Ready to see what Starfall has for you?",
+    afterIntroGreeting: "Warming up by the watchhouse, {playerName}? Ready to get dry gear on your back?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Well now—look who finally blinked the saltwater out of their eyes! Easy, {playerName}. I'm Elder Lyra. Half the legends sitting in Valenhold's taverns washed up right on that shingle below us, shivering and clutching a piece of driftwood.",
+        text: "Thank the stars—someone actually walked off that reef! Easy, {playerName}, catch your breath. I'm Elder Lyra. We saw the Dawnrunner's mast snap when that strange violet squall hit before dawn—I've been waving this lantern down the shingle ever since.",
         replies: [
           {
             id: 'lyra_tut_intro_ready',
             topic: 'stranded',
-            label: "Where am I? That tide nearly took my boots.",
-            playerLine: "Good to meet you, Elder Lyra—my head's still spinning from that crossing. Where exactly did I wash up?",
-            npcReaction: "Starfall Landing—a quiet little archipelago a half-day's sail west of Valenhold Haven. Folks here patch up newcomers, feed 'em hot perch, and make sure nobody sails to the mainland empty-handed.",
-            npcFollowUp: "By the time Harbormaster Voss stamps your charter on the eastern pier, you'll have forged your own bronze weapon and earned your sea legs."
+            label: "That storm came out of nowhere—what is this island?",
+            playerLine: "Glad you spotted me, Elder Lyra. That violet lightning tore our sails in half—where did the tide throw us?",
+            npcReaction: "Starfall Landing—a wreck-watch waystation half a day's sail west of Valenhold Haven. I haven't seen stormlight turn violet over the strait in forty years, and I don't like what it means for the mainland.",
+            npcFollowUp: "Rest easy for now. Harbormaster Voss runs the supply sloop back to Valenhold from our eastern pier—we'll get you dry clothes, proper food, and a real bronze weapon before you sail."
           },
           {
             id: 'lyra_tut_intro_valenhold',
             topic: 'valenhold',
-            label: "Valenhold's really just across the water?",
-            playerLine: "People speak of Valenhold like it's the heart of the whole realm—is it really just across the strait?",
-            npcReaction: "On clear mornings you can spot the smoke from Orin's smithy over the waves! My granddaughter Lyra even keeps watch at the northern gatehouse there.",
-            npcFollowUp: "You'll be walking its cobblestones soon enough, {playerName}—first let's get a dry cloak on your back."
+            label: "I lost my pack in the hull—can I still reach Valenhold?",
+            playerLine: "My sea chest went straight to the bottom with the Dawnrunner. Is there any boat heading back across to Valenhold?",
+            npcReaction: "Voss's ferry makes the crossing from Starfall Harbor on the east side of the island—on clear mornings you can even spot the smoke from Orin's smithy over the waves, and my granddaughter Lyra keeps watch at the town gatehouse.",
+            npcFollowUp: "Nobody leaves Starfall empty-handed, {playerName}. First let's get a dry cloak over your shoulders before the sea breeze chills you through."
           }
         ]
       }
@@ -1274,8 +1274,8 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
           {
             id: 'lyra_tut_chat_island',
             label: 'Who else lives out along the Starfall trail?',
-            playerLine: "Besides your village here, who am I going to meet heading east?",
-            npcReaction: "Captain Garrick drilling recruits up by the yard, Pip keeping a skillet hot by the pond, young Bramwell hammering away on Copper Bluff, Mystic Talia out in the old ruins, and stubborn old Voss down at the harbor."
+            playerLine: "Besides your watchhouse here, who am I going to meet heading east toward the harbor?",
+            npcReaction: "Captain Garrick drilling recruits up by the yard, Pip keeping a skillet hot by the waterfall pond, young Bramwell hammering away at Copper Bluff quarry, Mystic Talia out in the old ruins, and stubborn old Voss down at the harbor."
           }
         ]
       }
@@ -1288,21 +1288,21 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "HA! Elder Lyra sent me another live one! Look at that driftwood stick you're gripping, {playerName}—don't laugh, half the Valenhold watch started out swinging fence posts. I'm Captain Garrick.",
+        text: "So you're the survivor who dragged off the Dawnrunner! Don't look ashamed of that salt-soaked spar in your hand, {playerName}—half the Valenhold watch started out with worse after a rough crossing. I'm Captain Garrick.",
         replies: [
           {
             id: 'garrick_intro_fight',
             topic: 'fight',
-            label: "Driftwood's all I washed up with—show me how to use it.",
-            playerLine: "It's not much to look at, Captain, I know—show me how to stay alive with it until I forge something better.",
-            npcReaction: "THAT'S the right head on your shoulders! Footwork beats fancy steel every single morning. You learn to read a wind-up and Step out of trouble now, and when Bramwell puts real bronze in your hands later, you'll be dangerous."
+            label: "It's all I pulled from the wreck—show me how to hold my own.",
+            playerLine: "My real gear went down with the ferry, Captain—show me how to stay alive with this until I can forge proper steel.",
+            npcReaction: "THAT'S the right head on your shoulders! Footwork beats fancy steel every single morning. You learn to read a wind-up and Step out of trouble now, and when Bramwell puts real bronze in your hands at the quarry, you'll be dangerous."
           },
           {
             id: 'garrick_intro_stats',
             topic: 'stronger',
-            label: "I already feel sharper since reaching the square.",
-            playerLine: "Feels like waking up on this island shook something loose—I already feel stronger than on the beach.",
-            npcReaction: "First level always hits like cold sea water! Put those fresh Stat and Ability Points to work while we drill—a recruit who trains smart outlasts a brute twice their size."
+            label: "I already feel steadier since getting off the shingle.",
+            playerLine: "Shaking off the chill up at Lyra's watchhouse helped—I already feel sharper than when I woke on the beach.",
+            npcReaction: "Surviving a reef wreck wakes your blood right up! Put those fresh Stat and Ability Points to work while we drill—a recruit who trains smart outlasts a brute twice their size."
           }
         ]
       }

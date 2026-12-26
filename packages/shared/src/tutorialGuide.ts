@@ -71,7 +71,7 @@ export const TUTORIAL_TOWN_TOUR_STOPS: TutorialTownStopDef[] = [
     modalId: 'pets',
     iconKey: 'npc_pet_keeper',
     accentColor: '#4ade80',
-    directionHint: 'Walk north from the Harbor Dock to the emerald-roofed Pet Sanctuary.',
+    directionHint: 'Walk north from the Harbor Dock to the timber-gambrel Pet Sanctuary barn.',
     shortTip: 'Follower Pets & Royal Mounts',
     bullets: [
       'Follower Pets: Adopt loyal companions from Keeper Willow that automatically pick up loot and feed you your Q-slot potion when HP drops low.',
@@ -91,7 +91,7 @@ export const TUTORIAL_TOWN_TOUR_STOPS: TutorialTownStopDef[] = [
     modalId: 'bank',
     iconKey: 'npc_banker',
     accentColor: '#facc15',
-    directionHint: 'Head north past the west plaza to the grand marble Valenhold Royal Bank.',
+    directionHint: 'Head north past the west plaza to the domed marble Valenhold Royal Bank.',
     shortTip: '60-slot Vault storage & Quick-Stack',
     bullets: [
       'Safe Vault Storage: Deposit spare class gear, scrolls, fish, ores, and herbs in your 60-slot vault (expandable to 80 slots via Guild Perks).',
@@ -111,7 +111,7 @@ export const TUTORIAL_TOWN_TOUR_STOPS: TutorialTownStopDef[] = [
     modalId: 'forge',
     iconKey: 'npc_blacksmith',
     accentColor: '#fb923c',
-    directionHint: "Walk northeast from the Bank to Orin's smoking red-roofed Smithy.",
+    directionHint: "Walk northeast from the Bank to Orin's stone-chimney Forge with the glowing open hearth.",
     shortTip: 'Temper gear to +10 & slot Scrolls',
     bullets: [
       'Starlight Tempering: Spend Starlight Stones and gold with Orin to upgrade weapons and armor up to +10 for major combat stats.',
@@ -131,7 +131,7 @@ export const TUTORIAL_TOWN_TOUR_STOPS: TutorialTownStopDef[] = [
     modalId: 'codex',
     iconKey: 'npc_librarian',
     accentColor: '#60a5fa',
-    directionHint: 'Cross Fountain Plaza southeast to the sapphire-roofed Valenhold Grand Library.',
+    directionHint: 'Cross Fountain Plaza southeast to the teal-roofed clock-gable Grand Library.',
     shortTip: 'Monster Bestiary & Drop Rates',
     bullets: [
       'Monster Bestiary: Track every monster and boss you have discovered across Lutik, plus species Mastery tiers (10 / 25 / 50 kills) for permanent Gold & Drop Rate bonuses.',

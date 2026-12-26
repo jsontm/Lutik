@@ -138,7 +138,15 @@ import {
   type PetTrailState
 } from './petSprites';
 import { hash2d } from './pixelArt';
-import { INTERIOR_PROPS, MIRRORLAKE_BUILDINGS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPlacement } from './scenery';
+import {
+  INTERIOR_PROPS,
+  MIRRORLAKE_BUILDINGS,
+  STARFALL_HARBOR_BUILDINGS,
+  STARFALL_LANDING_BUILDINGS,
+  VALENHOLD_BUILDINGS,
+  VALENHOLD_PROPS,
+  type WorldPropPlacement
+} from './scenery';
 import type { NpcPose, SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
@@ -4187,12 +4195,16 @@ export class WorldRenderer {
       }
     }
 
-    // Medieval Valenhold Village Cottages & Mirrorlake Boathouse
+    // Medieval Valenhold Village Cottages, Mirrorlake Boathouse & Starfall Coastal Outposts
     const zoneBuildings = isValenhold
       ? VALENHOLD_BUILDINGS
       : this.map.id === 'mirrorlake'
         ? MIRRORLAKE_BUILDINGS
-        : [];
+        : this.map.id === 'tutorial_island'
+          ? STARFALL_LANDING_BUILDINGS
+          : this.map.id === 'tutorial_harbor'
+            ? STARFALL_HARBOR_BUILDINGS
+            : [];
     if (zoneBuildings.length > 0) {
       for (const b of zoneBuildings) {
         const img = sceneryAtlas.buildings.get(b.kind);
@@ -4419,7 +4431,7 @@ export class WorldRenderer {
     if (standingProps) {
       for (const prop of standingProps) {
         if (prop.groundLayer) continue;
-        if (prop.x < minTileX - 2 || prop.x > maxTileX + 2 || prop.y < minTileY - 2 || prop.y > maxTileY + 2) {
+        if (prop.x < minTileX - 3 || prop.x > maxTileX + 3 || prop.y < minTileY - 2 || prop.y > maxTileY + 2) {
           continue;
         }
         const img =
@@ -4439,7 +4451,8 @@ export class WorldRenderer {
           prop.kind === 'ruin_pillar' ||
           prop.kind === 'waymarker' ||
           prop.kind === 'fallen_log' ||
-          prop.kind === 'hunter_tent';
+          prop.kind === 'hunter_tent' ||
+          prop.kind === 'shipwreck_hull';
         const isGroundedProp =
           isProportionalProp ||
           prop.kind === 'brazier' ||
@@ -13834,7 +13847,8 @@ export class WorldRenderer {
     this.drawAmbientBiomeParticles(ctx, viewW, viewH, now, dtSec);
     this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
 
-    if (this.showMinimap) {
+    const introActive = typeof document !== 'undefined' && document.body.classList.contains('starfall-intro-active');
+    if (this.showMinimap && !introActive) {
       this.renderMinimap(ctx, viewW, viewH);
     } else {
       this.lastMinimapBounds = null;
@@ -14455,9 +14469,22 @@ export class WorldRenderer {
       }
     }
 
-    // 3. Warm Valenhold & Mirrorlake Boathouse cottage windows at dusk/night
-    if ((this.map.id === 'valenhold' || this.map.id === 'mirrorlake') && nightW >= 0.08) {
-      const litBuildings = this.map.id === 'valenhold' ? VALENHOLD_BUILDINGS : MIRRORLAKE_BUILDINGS;
+    // 3. Warm Valenhold, Mirrorlake & Starfall coastal building windows at dusk/night
+    if (
+      (this.map.id === 'valenhold' ||
+        this.map.id === 'mirrorlake' ||
+        this.map.id === 'tutorial_island' ||
+        this.map.id === 'tutorial_harbor') &&
+      nightW >= 0.08
+    ) {
+      const litBuildings =
+        this.map.id === 'valenhold'
+          ? VALENHOLD_BUILDINGS
+          : this.map.id === 'mirrorlake'
+            ? MIRRORLAKE_BUILDINGS
+            : this.map.id === 'tutorial_island'
+              ? STARFALL_LANDING_BUILDINGS
+              : STARFALL_HARBOR_BUILDINGS;
       for (const b of litBuildings) {
         const glowSprite = b.kind === 'tower_wizard' ? crystalNightGlow : warmGlow;
         drawPool(b.x + b.w * 0.5, b.y + b.h * 0.65, ts * (b.w * 0.72), glowSprite, nightW * 0.48);
@@ -18541,8 +18568,21 @@ export class WorldRenderer {
         if (!prop.groundLayer) continue;
         const img = sceneryAtlas.props.get(prop.kind);
         if (img) {
-          const span = (prop.scaleTiles ?? 1) * ts;
-          cctx.drawImage(img, prop.x * ts, prop.y * ts, span, span);
+          if (prop.kind === 'wreck_debris') {
+            const mult = prop.scaleTiles ?? 1;
+            const drawW = Math.round((img.width / 32) * ts * mult);
+            const drawH = Math.round((img.height / 32) * ts * mult);
+            cctx.drawImage(
+              img,
+              Math.round((prop.x + 0.5) * ts - drawW / 2),
+              Math.round((prop.y + 0.5) * ts - drawH / 2),
+              drawW,
+              drawH
+            );
+          } else {
+            const span = (prop.scaleTiles ?? 1) * ts;
+            cctx.drawImage(img, prop.x * ts, prop.y * ts, span, span);
+          }
         }
       }
     }

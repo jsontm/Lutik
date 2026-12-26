@@ -3861,33 +3861,33 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     isTutorialQuest: true,
     nextQuestId: 'quest_tut_02_training_yard',
     questPoints: 0,
-    shortSummary: 'Meet Elder Lyra in Starfall Village and slip on your first traveler’s cloak.',
+    shortSummary: 'Leave the wreck of the Dawnrunner behind, meet Elder Lyra at Starfall Watchhouse, and slip on a dry traveler’s cloak.',
     startNpcId: 'npc_tutorial_guide',
     startNpcName: 'Elder Lyra',
     startZoneId: 'tutorial_island',
-    startLocationHint: 'Starfall Landing • Sunlit Village Plaza',
-    startHint: 'Walk east from the sandy beach into Starfall Village and speak with Elder Lyra.',
+    startLocationHint: 'Starfall Landing • Watchhouse Square',
+    startHint: 'Head east from the Dawnrunner wreckage into Starfall Watchhouse Square and speak with Elder Lyra.',
     requirements: {},
     onStageItems: {
       meet_lyra: [{ templateId: 'starfall_novice_cape', quantity: 1 }]
     },
     acceptDialogue: {
       greeting:
-        'Easy there—catch your breath before your legs give out! The morning swell tossed you right onto Starfall’s shingle. Come up into the square and let’s get something dry over your shoulders.',
+        'Easy there—catch your breath before your legs give out! We watched the Dawnrunner break on the reef in that violet squall before dawn. Come up to the watchhouse square and let’s get something dry over your shoulders.',
       acceptLabel: 'Speak with Elder Lyra',
       acceptedReply: 'Here, take this Starfall Novice Cape out of my cedar chest. Slip it on from your Bag and let me see if you can stand straight in the breeze.'
     },
     stages: [
       {
         id: 'meet_lyra',
-        journalEntry: 'I washed ashore on Starfall Landing. Elder Lyra is waiting up the sunlit path in Starfall Village.',
-        objectiveLabel: 'Walk east & speak with Elder Lyra',
+        journalEntry: 'A violet squall drove the Valenhold ferry Dawnrunner onto Starfall’s reef. Elder Lyra is waving from the watchhouse square just east of the wreckage.',
+        objectiveLabel: 'Head east from the wreck & speak with Elder Lyra',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tutorial_guide',
           buttonLabel: 'Speak with Elder Lyra',
           npcReply:
-            'Still got saltwater in your hair, poor soul—here, slip this dry Starfall Novice Cape on from your Bag before the sea breeze chills you through.'
+            'Still got saltwater in your hair after that reef crossing—here, slip this dry Starfall Novice Cape on from your Bag before the sea breeze chills you through.'
         }
       },
       {
@@ -3910,7 +3910,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tutorial_guide',
           buttonLabel: 'Show Elder Lyra the cape fits',
           npcReply:
-            'Much better—now you look like you belong on your feet instead of washed up with the driftwood. Captain Garrick is waiting up in the Training Yard north-east of here whenever you’re ready to test that stick of yours.'
+            'Much better—now you look ready to cross the island instead of dragged off a reef. Captain Garrick is waiting up in the Training Yard north-east of here whenever you’re ready to test your footing.'
         }
       }
     ],
@@ -3921,7 +3921,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       items: [{ templateId: 'health_potion', quantity: 2 }],
       summaryLines: ['Level Up to Lv. 2 (+5 Stat Points & +1 Ability Point)', '2× Health Potion & 25 Gold', 'Unlocks Captain Garrick’s Training Yard']
     },
-    completionSummary: 'You found your footing on Starfall Landing and earned your first level up!'
+    completionSummary: 'You recovered from the Dawnrunner wreck at Starfall Watchhouse and earned your first level up!'
   },
 
   quest_tut_02_training_yard: {

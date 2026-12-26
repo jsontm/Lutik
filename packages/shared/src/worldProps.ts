@@ -45,7 +45,9 @@ export type PropKind =
   | 'waymarker'
   | 'fallen_log'
   | 'hunter_tent'
-  | 'lily_pads';
+  | 'lily_pads'
+  | 'shipwreck_hull'
+  | 'wreck_debris';
 
 export interface WorldPropPlacement {
   kind: PropKind;
@@ -774,18 +776,26 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fern', x: 17.6, y: 7.2, groundLayer: true }
   ],
   tutorial_island: [
-    // Landing beach driftwood crates & welcoming lanterns
-    { kind: 'supply_crates', x: 3.0, y: 10.0 },
-    { kind: 'brazier', x: 6.0, y: 10.0 },
-    { kind: 'brazier', x: 10.0, y: 10.0 },
-    { kind: 'brazier', x: 14.0, y: 10.0 },
-    // Village wildflowers & seaside rocks
+    // The Wreck of the Dawnrunner beached right beside the western spawn cove + washed-up cargo!
+    { kind: 'shipwreck_hull', x: 2.4, y: 9.2 },
+    { kind: 'wreck_debris', x: 2.5, y: 13.0, groundLayer: true },
+    { kind: 'wreck_debris', x: 5.2, y: 10.6, groundLayer: true },
+    { kind: 'barrel_cluster', x: 5.4, y: 14.2 },
+    { kind: 'supply_crates', x: 2.6, y: 14.4 },
+    { kind: 'waymarker', x: 6.4, y: 10.2 },
+    // Starfall Watchhouse & Village Square civic lighting, planters, bench & hearth barrels
+    { kind: 'street_lamp', x: 8.2, y: 10.2 },
+    { kind: 'street_lamp', x: 14.2, y: 10.2 },
+    { kind: 'flower_planter', x: 9.2, y: 9.4 },
+    { kind: 'flower_planter', x: 13.4, y: 9.4 },
+    { kind: 'town_bench', x: 9.2, y: 14.4 },
+    { kind: 'barrel_cluster', x: 13.6, y: 8.6 },
+    // Coastal woods fallen timber & wildflowers
+    { kind: 'fallen_log', x: 6.4, y: 6.2 },
     { kind: 'flowers_gold', x: 7.5, y: 14.2, groundLayer: true },
     { kind: 'flowers_blue', x: 12.6, y: 14.6, groundLayer: true },
-    { kind: 'flowers_red', x: 9.2, y: 8.4, groundLayer: true },
     { kind: 'fern', x: 14.4, y: 8.2, groundLayer: true },
-    { kind: 'stump', x: 6.2, y: 6.4 },
-    // Training Yard fences, weapon racks, archery target & torches
+    // Training Yard fences, weapon racks, archery target, scout tent & torches
     { kind: 'fence_h', x: 16.0, y: 9.0 },
     { kind: 'fence_h', x: 17.0, y: 9.0 },
     { kind: 'fence_h', x: 19.0, y: 9.0 },
@@ -795,68 +805,89 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'weapon_rack', x: 17.0, y: 4.0 },
     { kind: 'bow_rack', x: 28.0, y: 4.0 },
     { kind: 'archery_target', x: 29.0, y: 6.0 },
+    { kind: 'hunter_tent', x: 30.4, y: 7.4 },
     { kind: 'brazier', x: 20.0, y: 9.2 },
     { kind: 'brazier', x: 24.0, y: 9.2 },
-    // East road archway lanterns
-    { kind: 'brazier', x: 33.0, y: 10.0 },
-    { kind: 'brazier', x: 33.0, y: 14.0 }
+    // East road archway lamps
+    { kind: 'street_lamp', x: 33.0, y: 10.0 },
+    { kind: 'street_lamp', x: 33.0, y: 14.0 }
   ],
   tutorial_grove: [
-    // West entry & roadside warm braziers
-    { kind: 'brazier', x: 3.0, y: 10.0 },
+    // West & east trailhead street lamps & directional waymarker
+    { kind: 'street_lamp', x: 3.0, y: 10.0 },
     { kind: 'brazier', x: 3.0, y: 14.0 },
-    { kind: 'brazier', x: 32.0, y: 10.0 },
+    { kind: 'street_lamp', x: 32.0, y: 10.0 },
     { kind: 'brazier', x: 32.0, y: 14.0 },
-    // Hearthside camp supply crates, banquet table & wildflowers
-    { kind: 'supply_crates', x: 17.0, y: 19.6 },
+    { kind: 'waymarker', x: 17.4, y: 10.2 },
+    // Pip's Hearthside Pond camp — hunter tent, barrels, angler's bench, banquet table & fallen logs
+    { kind: 'hunter_tent', x: 23.4, y: 17.6 },
+    { kind: 'barrel_cluster', x: 17.0, y: 19.6 },
+    { kind: 'town_bench', x: 15.4, y: 19.6 },
     { kind: 'banquet_table', x: 22.8, y: 19.6 },
-    { kind: 'flowers_gold', x: 9.5, y: 14.2, groundLayer: true },
+    { kind: 'fallen_log', x: 6.4, y: 8.4 },
+    { kind: 'fallen_log', x: 27.4, y: 19.4 },
+    { kind: 'flowers_gold', x: 10.5, y: 14.2, groundLayer: true },
     { kind: 'flowers_blue', x: 14.2, y: 15.2, groundLayer: true },
     { kind: 'fern', x: 24.4, y: 15.2, groundLayer: true },
     { kind: 'stump', x: 13.0, y: 7.0 },
-    // Copper Bluff quarry props (safe distance from anvil at (25, 5) & Bramwell at (19, 7))
+    // Copper Bluff Cliff Quarry props (safe distance from anvil at (25, 5), ore veins & Bramwell at (19, 7))
+    { kind: 'mine_timber_arch', x: 20.0, y: 8.2 },
+    { kind: 'ore_minecart', x: 28.4, y: 5.4 },
     { kind: 'coal_bin', x: 22.0, y: 4.0 },
-    { kind: 'ingot_stack', x: 27.6, y: 7.0 },
+    { kind: 'ingot_stack', x: 28.6, y: 6.8 },
     { kind: 'quench_trough', x: 23.0, y: 7.4 },
     { kind: 'brazier', x: 18.0, y: 8.6 },
     { kind: 'brazier', x: 22.0, y: 8.6 }
   ],
   tutorial_ruins: [
-    // Illuminated arcane floor circle in the southern sanctuary (ground layer — walkable!)
+    // Illuminated arcane floor circle in Talia's southern sanctuary (ground layer — walkable!)
     { kind: 'arcane_circle', x: 15.0, y: 16.0, groundLayer: true, scaleTiles: 3 },
-    { kind: 'arcane_crystal', x: 9.0, y: 14.4 },
-    { kind: 'arcane_crystal', x: 23.0, y: 14.4 },
+    { kind: 'ruin_pillar', x: 8.4, y: 14.2 },
+    { kind: 'ruin_pillar', x: 23.6, y: 14.2 },
+    { kind: 'arcane_crystal', x: 9.6, y: 14.6 },
+    { kind: 'arcane_crystal', x: 22.4, y: 14.6 },
     { kind: 'herb_shelf', x: 14.2, y: 13.8 },
     { kind: 'spell_pedestal', x: 18.2, y: 13.8 },
+    { kind: 'waymarker', x: 13.6, y: 12.6 },
+    // Ancient mossy northern ruin archway (walkable!) & flanking weathered columns + fallen logs
+    { kind: 'ruin_arch', x: 15.5, y: 8.0 },
+    { kind: 'ruin_pillar', x: 13.2, y: 7.4 },
+    { kind: 'ruin_pillar', x: 20.6, y: 7.4 },
+    { kind: 'fallen_log', x: 5.4, y: 7.4 },
+    { kind: 'fallen_log', x: 28.2, y: 7.4 },
     { kind: 'flowers_blue', x: 10.4, y: 17.5, groundLayer: true },
     { kind: 'flowers_gold', x: 22.2, y: 17.5, groundLayer: true },
     { kind: 'fern', x: 8.2, y: 9.0, groundLayer: true },
     { kind: 'fern', x: 25.0, y: 9.0, groundLayer: true },
-    // Ruin courtyard mossy rocks & road torches
+    // Ruin glade mossy rocks & trail lamps
     { kind: 'rock', x: 7.2, y: 3.4 },
     { kind: 'rock', x: 27.6, y: 3.6 },
-    { kind: 'brazier', x: 3.0, y: 9.0 },
+    { kind: 'street_lamp', x: 3.0, y: 9.0 },
     { kind: 'brazier', x: 3.0, y: 13.0 },
-    { kind: 'brazier', x: 30.5, y: 9.0 },
+    { kind: 'street_lamp', x: 30.5, y: 9.0 },
     { kind: 'brazier', x: 30.5, y: 13.0 }
   ],
   tutorial_harbor: [
-    // Harbor Square maritime crates, lanterns & heraldic banners
-    { kind: 'brazier', x: 15.2, y: 11.2 },
-    { kind: 'brazier', x: 23.8, y: 11.2 },
-    { kind: 'brazier', x: 23.8, y: 15.8 },
-    { kind: 'supply_crates', x: 18.2, y: 16.2 },
-    { kind: 'supply_crates', x: 22.0, y: 16.2 },
+    // Starfall Harbor Square lamps, dockside provision stall, resting bench, cargo barrels & banners
+    { kind: 'street_lamp', x: 15.2, y: 11.2 },
+    { kind: 'street_lamp', x: 24.4, y: 11.2 },
+    { kind: 'street_lamp', x: 24.4, y: 15.6 },
+    { kind: 'market_stall', x: 17.6, y: 16.2 },
+    { kind: 'town_bench', x: 19.6, y: 16.2 },
+    { kind: 'barrel_cluster', x: 22.0, y: 16.2 },
+    { kind: 'barrel_cluster', x: 20.6, y: 10.6 },
+    { kind: 'waymarker', x: 11.2, y: 11.2 },
     { kind: 'shield_banner', x: 24.8, y: 11.4 },
     { kind: 'shield_banner', x: 24.8, y: 15.0 },
-    // Pinch Cove cliffside boulders & warning braziers
+    // Pinch Cove coastal boulders, warning braziers & drifted timber
     { kind: 'brazier', x: 11.2, y: 9.2 },
     { kind: 'brazier', x: 16.2, y: 9.2 },
     { kind: 'rock', x: 6.2, y: 3.2 },
     { kind: 'rock', x: 21.4, y: 3.4 },
+    { kind: 'fallen_log', x: 6.4, y: 15.6 },
     { kind: 'flowers_gold', x: 7.4, y: 15.4, groundLayer: true },
     { kind: 'flowers_red', x: 10.6, y: 16.8, groundLayer: true },
-    { kind: 'brazier', x: 3.0, y: 11.0 },
+    { kind: 'street_lamp', x: 3.0, y: 11.0 },
     { kind: 'brazier', x: 3.0, y: 15.0 }
   ],
 
@@ -1099,7 +1130,11 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
     case 'mine_timber_arch':
     case 'ruin_arch':
     case 'lily_pads':
+    case 'wreck_debris':
       return null;
+
+    case 'shipwreck_hull':
+      return { minX: px - 0.72, maxX: px + 1.72, minY: py + 0.12, maxY: py + 0.94 };
 
     case 'fence_h':
       // Spans full 1.0 tile horizontally so adjacent fence segments seal cleanly with no walk-through gaps

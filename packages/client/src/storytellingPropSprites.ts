@@ -397,4 +397,119 @@ export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement
       px(ctx, 25, 8, '#78421d', 2, 3);
     })
   );
+
+  // 12. Shipwrecked Sloop Hull — The Dawnrunner (96x62 — unmistakable beached wooden sloop on wet sand!)
+  props.set(
+    'shipwreck_hull',
+    applyPixelOutline(
+      makeCanvas(96, 62, (ctx) => {
+        // Soft wet sand trough & foaming surf line where the hull plowed ashore (no wheel-like symmetrical rocks!)
+        fillPixelEllipse(ctx, 48, 53, 38, 6, 'rgba(138, 114, 72, 0.45)');
+        px(ctx, 14, 54, '#bae6fd', 18, 2);
+        px(ctx, 46, 55, '#e0f2fe', 24, 2);
+        px(ctx, 28, 52, '#2d6a3e', 11, 2); // tangled wet seaweed
+
+        // Curved wooden sloop hull — pointed upturned bow prow on left, raised transom stern on right
+        for (let r = 0; r < 23; r++) {
+          const y = 30 + r;
+          // Sharp tapering ship prow on the left (curving inward toward the keel) + slightly tapered stern on the right
+          const bowInset = r < 6 ? Math.round((6 - r) * 1.1) : Math.round((r - 5) * 1.35);
+          const sternInset = r < 14 ? 0 : Math.round((r - 13) * 1.4);
+          const left = 8 + bowInset;
+          const right = 86 - sternInset;
+          const w = Math.max(8, right - left);
+          const col =
+            r < 3 ? '#b87a42' : r < 8 ? '#8f582c' : r < 14 ? '#6e411f' : r < 19 ? '#522f16' : '#3a200f';
+          px(ctx, left, y, col, w, 1);
+          if (r % 4 === 0 && r > 2) px(ctx, left + 2, y, '#381f0f', Math.max(4, w - 4), 1); // hull planking seams
+        }
+        // Upturned curved ship bowsprit jutting out front-left
+        for (let i = 0; i < 14; i++) {
+          px(ctx, 14 - i, 30 - Math.round(i * 0.48), '#7d4a23', 4, 3);
+          px(ctx, 14 - i, 30 - Math.round(i * 0.48), '#b87a42', 2, 1);
+        }
+        // Highlighted gunwale trim & raised stern cabin deck on right
+        px(ctx, 13, 29, '#c7894c', 73, 2);
+        px(ctx, 64, 22, '#7d4a23', 22, 8);
+        px(ctx, 65, 21, '#b87a42', 20, 2);
+        px(ctx, 68, 24, '#241811', 14, 4); // stern deck recess
+        px(ctx, 72, 25, '#fbbf24', 3, 2); // tiny cabin porthole glint
+
+        // Single jagged dark reef rock jutting up into the mid-hull breach!
+        px(ctx, 37, 45, '#475569', 14, 9);
+        px(ctx, 39, 41, '#64748b', 10, 8);
+        px(ctx, 41, 39, '#94a3b8', 5, 3);
+        // Jagged splintered hull breach exposing dark hold & broken oak ribs
+        px(ctx, 34, 33, '#1a110b', 17, 13);
+        px(ctx, 36, 33, '#9c6030', 2, 11);
+        px(ctx, 42, 34, '#875126', 2, 10);
+        px(ctx, 47, 34, '#9c6030', 2, 11);
+        // Subtle violet lightning scorch along the torn planking (story clue for the violet squall!)
+        px(ctx, 32, 37, '#5b21b6', 3, 4);
+        px(ctx, 49, 36, '#6d28d9', 3, 3);
+        px(ctx, 33, 38, '#c4b5fd', 1, 2);
+
+        // Tall snapped mainmast standing amidships + broken top spar fallen across the bow
+        px(ctx, 48, 8, '#6b3e1d', 5, 23);
+        px(ctx, 49, 8, '#a66a38', 2, 22);
+        px(ctx, 48, 6, '#c7894c', 2, 3); // jagged splintered mast crown
+        px(ctx, 51, 7, '#8f582c', 2, 2);
+        // Broken upper yardarm leaning down-left from the mast toward the bow
+        for (let i = 0; i < 30; i++) {
+          const mx = 47 - i;
+          const my = 12 + Math.round(i * 0.56);
+          px(ctx, mx, my, '#7d4a23', 4, 3);
+          px(ctx, mx, my, '#b87a42', 2, 1);
+        }
+
+        // Large billowing torn Valenhold sailcloth (cream canvas + royal blue maritime stripe) hanging from mast
+        for (let r = 0; r < 24; r++) {
+          const sy = 14 + r;
+          const sx = 28 - Math.round(r * 0.36) + Math.round(Math.sin(r * 0.35) * 2);
+          const sw = 23 - Math.round(r * 0.12);
+          px(ctx, sx, sy, r % 7 < 2 ? '#cbd5e1' : '#f5ecd9', Math.max(8, sw), 1);
+          if (r >= 6 && r <= 12) {
+            px(ctx, sx + 4, sy, '#2563eb', Math.max(5, Math.round(sw * 0.42)), 1);
+          }
+          if (r >= 18) {
+            px(ctx, sx + 9, sy, '#1c140f', 3, 1); // storm-ripped notch at sail hem
+          }
+        }
+        // Draped rope stays connecting snapped mast to stern
+        for (let i = 0; i < 24; i++) {
+          px(ctx, 53 + i, 12 + Math.round(i * 0.42), '#c7a46c', 1, 1);
+        }
+        // Warm amber brass stern lantern hanging off the transom
+        px(ctx, 85, 22, '#5c381c', 4, 2);
+        px(ctx, 86, 24, '#b45309', 4, 5);
+        px(ctx, 87, 25, '#fde047', 2, 3);
+      }),
+      O
+    )
+  );
+
+  // 13. Washed-Up Wreckage Debris (44x30 — walkable splintered planks, broken oar & rope on wet sand)
+  props.set(
+    'wreck_debris',
+    makeCanvas(44, 30, (ctx) => {
+      // Soft wet sand shadow beneath debris
+      fillPixelEllipse(ctx, 22, 22, 16, 5, 'rgba(30, 26, 18, 0.24)');
+      // Splintered cedar hull planks scattered diagonally
+      for (let i = 0; i < 18; i++) {
+        px(ctx, 6 + i, 18 - Math.round(i * 0.25), '#7a4822', 3, 3);
+        px(ctx, 6 + i, 18 - Math.round(i * 0.25), '#a66a38', 2, 1);
+      }
+      // Broken wooden oar lying half-buried in sand
+      for (let i = 0; i < 20; i++) {
+        px(ctx, 16 + i, 12 + Math.round(i * 0.42), '#945d31', 2, 2);
+      }
+      px(ctx, 33, 19, '#b57b47', 6, 4);
+      px(ctx, 34, 20, '#d49a62', 4, 2);
+      // Coiled hemp rope & clump of sea kelp
+      px(ctx, 11, 21, '#b89660', 6, 4);
+      px(ctx, 12, 22, '#785c36', 4, 2);
+      px(ctx, 24, 22, '#2d6a3e', 6, 3);
+      px(ctx, 25, 21, '#4ca358', 4, 2);
+    })
+  );
 }

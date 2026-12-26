@@ -4878,36 +4878,47 @@ function buildTutorialIsland(): ZoneBlueprint {
   const h = 24;
   const tiles = makeGrid(w, h, 'grass', 'water');
 
-  // Sunlit coastal island rim: ocean west/north/south, mossy cliff east with wide opening into Starfall Grove
+  // Sunlit coastal island rim: ocean west/north/south, natural mossy cliff east with wide opening into Starfall Grove
   paintRect(tiles, 1, 1, 34, 2, 'sand');
   paintRect(tiles, 1, 21, 34, 22, 'sand');
   paintRect(tiles, 1, 1, 5, 22, 'sand');
-  for (let y = 0; y < h; y++) tiles[y][w - 1] = 'wall';
+  paintOrganicEllipse(tiles, 4.5, 12.0, 3.6, 5.2, 'sand');
+  for (let y = 0; y < h; y++) tiles[y][w - 1] = 'cliff';
   for (let y = 10; y <= 13; y++) {
     tiles[y][w - 1] = 'path';
     tiles[y][w - 2] = 'path';
   }
 
-  // Sunlit main village road from Landing Cove east to Starfall Grove
-  paintRect(tiles, 4, 11, 35, 13, 'path');
+  // Organic winding shore trail from the Dawnrunner shipwreck cove through Starfall Village east to Starfall Grove
+  paintWindingPath(tiles, [
+    [4, 12],
+    [11, 12],
+    [19, 12],
+    [26, 11],
+    [34, 12]
+  ], 2, 'path');
+  paintRect(tiles, 34, 10, 35, 13, 'path');
 
-  // Village Welcome Plaza around Elder Lyra
+  // Starfall Village Welcome Plaza around Elder Lyra + Starfall Watchhouse cottage (10..12, 7..8)
+  paintOrganicEllipse(tiles, 11.5, 12.0, 3.3, 2.5, 'stone');
   paintRect(tiles, 9, 10, 14, 14, 'stone');
+  paintRect(tiles, 10, 7, 12, 8, 'wall');
 
   // North Cobblestone Sparring Yard & entry lane
   paintRect(tiles, 16, 4, 29, 9, 'stone');
   paintRect(tiles, 21, 9, 23, 11, 'path');
 
-  // South Tidepool Cove (gentle nooby beach combat ground with tidepool!)
+  // South Tidepool Cove (curved sandy beach combat ground with organic tidepool!)
   paintRect(tiles, 14, 16, 31, 21, 'sand');
+  paintOrganicEllipse(tiles, 22.5, 18.5, 9.2, 3.2, 'sand');
   paintRect(tiles, 19, 14, 21, 16, 'path');
-  paintRect(tiles, 26, 18, 29, 20, 'water');
+  paintOrganicEllipse(tiles, 27.5, 19.0, 2.3, 1.5, 'water');
 
   return {
     map: {
       id: TUTORIAL_ISLAND_ZONE_ID,
       name: 'Starfall Landing',
-      subtitle: 'Starfall Isle (1/4) • Landing Cove, Village Square & Sparring Yard',
+      subtitle: 'Starfall Isle (1/4) • Dawnrunner Wreck, Starfall Watchhouse & Sparring Yard',
       width: w,
       height: h,
       isSafeZone: false,
@@ -4923,7 +4934,7 @@ function buildTutorialIsland(): ZoneBlueprint {
           y: 11,
           sprite: 'npc_pq',
           dialogue:
-            'Welcome to Starfall Isle, young adventurer! Follow the island quests from village to harbor to master movement, combat, gathering, and crafting before sailing to Valenhold Haven.'
+            'Thank the stars someone walked off that reef! Follow the island trail from our watchhouse to the harbor to refit yourself with proper bronze before catching Harbormaster Voss’s sloop to Valenhold Haven.'
         },
         {
           id: 'npc_tut_captain',
@@ -4938,7 +4949,7 @@ function buildTutorialIsland(): ZoneBlueprint {
       ],
       resourceNodes: [
         makeTreeNode('tut_landing_oak_1', 'oak_tree', 8, 4, 'Sunlit Oak (Lv.1)'),
-        makeTreeNode('tut_landing_oak_2', 'oak_tree', 12, 5, 'Sunlit Oak (Lv.1)'),
+        makeTreeNode('tut_landing_oak_2', 'oak_tree', 14, 4, 'Sunlit Oak (Lv.1)'),
         makeTreeNode('tut_landing_oak_3', 'oak_tree', 32, 6, 'Sunlit Oak (Lv.1)'),
         makeTreeNode('tut_landing_oak_4', 'oak_tree', 32, 18, 'Sunlit Oak (Lv.1)')
       ],
@@ -4974,31 +4985,48 @@ function buildTutorialIsland(): ZoneBlueprint {
 function buildTutorialGrove(): ZoneBlueprint {
   const w = 36;
   const h = 24;
-  const tiles = makeGrid(w, h, 'grass', 'wall');
+  // Natural mossy coastal cliffs framing Starfall Grove instead of artificial brick walls
+  const tiles = makeGrid(w, h, 'grass', 'cliff');
 
   // Open west road (Starfall Landing) & east road (Starfall Ruin Glade)
+  paintWindingPath(tiles, [
+    [0, 12],
+    [9, 11],
+    [18, 12],
+    [27, 11],
+    [35, 12]
+  ], 2, 'path');
   for (let y = 10; y <= 13; y++) {
     tiles[y][0] = 'path';
     tiles[y][w - 1] = 'path';
   }
-  paintRect(tiles, 0, 11, 35, 13, 'path');
 
-  // South-West Turquoise Fishing Pond, Pier & Brick Hearthside Kitchen
-  paintRect(tiles, 5, 16, 13, 21, 'water');
+  // Waterfall-Fed South-West Turquoise Fishing Pond, Pier & Brick Hearthside Kitchen
+  paintOrganicEllipse(tiles, 9.5, 18.5, 4.4, 2.7, 'water');
+  paintRect(tiles, 7, 16, 13, 20, 'water');
+  // Mossy rock cliff directly north of pond water -> triggers live animated waterfall!
+  tiles[15][8] = 'cliff';
+  tiles[15][9] = 'cliff';
   paintRect(tiles, 12, 17, 15, 19, 'bridge');
   paintRect(tiles, 14, 13, 16, 17, 'path');
+  paintOrganicEllipse(tiles, 20.5, 18.0, 3.2, 2.4, 'stone');
   paintRect(tiles, 18, 16, 23, 20, 'stone');
   paintRect(tiles, 16, 17, 18, 18, 'path');
 
-  // North-East Copper Bluff & Training Foundry Terrace
+  // Carved North-East Copper Bluff Cliff Quarry & Training Foundry Terrace
   paintRect(tiles, 16, 3, 31, 8, 'stone');
+  paintRect(tiles, 16, 2, 31, 2, 'cliff');
+  tiles[3][15] = 'cliff';
+  tiles[4][15] = 'cliff';
+  tiles[3][32] = 'cliff';
+  tiles[4][32] = 'cliff';
   paintRect(tiles, 19, 8, 21, 11, 'path');
 
   return {
     map: {
       id: TUTORIAL_GROVE_ZONE_ID,
       name: 'Starfall Grove',
-      subtitle: 'Starfall Isle (2/4) • Fishing Pond, Hearthside Kitchen & Copper Bluff',
+      subtitle: 'Starfall Isle (2/4) • Waterfall Pond, Hearthside Kitchen & Copper Bluff Quarry',
       width: w,
       height: h,
       isSafeZone: true,
@@ -5216,20 +5244,29 @@ function buildTutorialGrove(): ZoneBlueprint {
 function buildTutorialRuins(): ZoneBlueprint {
   const w = 34;
   const h = 22;
-  const tiles = makeGrid(w, h, 'grass', 'wall');
+  // Natural mossy glade cliffs encircling Starfall Ruin Glade
+  const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // West road (Starfall Grove) & east arch road (Starfall Harbor)
+  // Organic winding path from Starfall Grove (W) to Starfall Harbor (E)
+  paintWindingPath(tiles, [
+    [0, 11],
+    [9, 10],
+    [16, 11],
+    [25, 10],
+    [33, 11]
+  ], 2, 'path');
   for (let y = 9; y <= 12; y++) {
     tiles[y][0] = 'path';
     tiles[y][w - 1] = 'path';
   }
-  paintRect(tiles, 0, 10, 33, 12, 'path');
 
   // South Sunlit Arcane Stone Sanctuary (Cauldron + Runic Altar)
+  paintOrganicEllipse(tiles, 16.0, 16.5, 8.6, 3.0, 'stone');
   paintRect(tiles, 8, 14, 24, 19, 'stone');
   paintRect(tiles, 15, 12, 17, 14, 'path');
 
   // North Ancient Mossy Ruins Yard (Lv.2 Wild Training Field)
+  paintOrganicEllipse(tiles, 16.5, 5.5, 5.4, 2.3, 'stone');
   paintRect(tiles, 12, 4, 21, 7, 'stone');
   paintRect(tiles, 15, 7, 17, 10, 'path');
 
@@ -5237,7 +5274,7 @@ function buildTutorialRuins(): ZoneBlueprint {
     map: {
       id: TUTORIAL_RUINS_ZONE_ID,
       name: 'Starfall Ruin Glade',
-      subtitle: 'Starfall Isle (3/4) • Herbs, Alchemy, Runes & Mossy Ruins (Lv. 2)',
+      subtitle: 'Starfall Isle (3/4) • Herbs, Alchemy, Runes & Ancient Arches (Lv. 2)',
       width: w,
       height: h,
       isSafeZone: false,
@@ -5419,9 +5456,16 @@ function buildTutorialRuins(): ZoneBlueprint {
 function buildTutorialHarbor(): ZoneBlueprint {
   const w = 36;
   const h = 24;
-  const tiles = makeGrid(w, h, 'grass', 'wall');
+  // Natural coastal cliffs along the landward edge opening into the Sapphire Strait
+  const tiles = makeGrid(w, h, 'grass', 'cliff');
 
   // West road from Starfall Ruin Glade
+  paintWindingPath(tiles, [
+    [0, 13],
+    [8, 12],
+    [16, 13],
+    [25, 13]
+  ], 2, 'path');
   for (let y = 11; y <= 14; y++) {
     tiles[y][0] = 'path';
   }
@@ -5431,13 +5475,14 @@ function buildTutorialHarbor(): ZoneBlueprint {
   paintRect(tiles, 25, 1, 26, 21, 'sand');
   paintRect(tiles, 1, 21, 26, 21, 'sand');
 
-  // Main Harbor Road & Cobblestone Harbor Square
-  paintRect(tiles, 0, 12, 26, 14, 'path');
+  // Main Harbor Cobblestone Square + Voss's Coastal Boathouse (22..24, 8..9)
   paintRect(tiles, 15, 11, 24, 16, 'stone');
+  paintRect(tiles, 22, 8, 24, 9, 'wall');
 
-  // North Pinch Cove golden beach arena (King Pinch Lv.3 Mini-Boss!)
-  paintRect(tiles, 6, 3, 21, 8, 'sand');
-  paintRect(tiles, 12, 8, 15, 11, 'path');
+  // North Pinch Cove curved golden beach arena (King Pinch Lv.4 Mini-Boss!)
+  paintOrganicEllipse(tiles, 13.5, 5.5, 7.6, 3.1, 'sand');
+  paintRect(tiles, 7, 3, 20, 8, 'sand');
+  paintRect(tiles, 12, 8, 15, 12, 'path');
 
   // Grand East Harbor Pier (x=27..30) + Moored Valenhold Sailboat Deck (x=31..33)
   paintRect(tiles, 27, 12, 33, 14, 'bridge');
@@ -5446,7 +5491,7 @@ function buildTutorialHarbor(): ZoneBlueprint {
     map: {
       id: TUTORIAL_HARBOR_ZONE_ID,
       name: 'Starfall Harbor',
-      subtitle: 'Starfall Isle (4/4) • Pinch Cove Trial & Valenhold Sailboat Pier',
+      subtitle: 'Starfall Isle (4/4) • Pinch Cove Trial, Harbor Boathouse & Valenhold Pier',
       width: w,
       height: h,
       isSafeZone: false,
