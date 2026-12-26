@@ -4212,12 +4212,15 @@ export class WorldRenderer {
         yItems.push({
           sortY: (b.y + b.h) * ts,
           draw: () => {
-            const tileUnit = img.width / b.w;
-            const overhangTiles = Math.max(0.5, img.height / tileUnit - b.h);
-            const drawX = b.x * ts;
-            const drawY = (b.y - overhangTiles) * ts;
-            const drawW = b.w * ts;
-            const drawH = (b.h + overhangTiles) * ts;
+            const eavePadTiles = 0.28;
+            const visualTilesW = b.w + eavePadTiles * 2;
+            const tileUnit = img.width / visualTilesW;
+            const visualTilesH = img.height / tileUnit;
+            const overhangTiles = Math.max(0.5, visualTilesH - b.h);
+            const drawX = Math.round((b.x - eavePadTiles) * ts);
+            const drawY = Math.round((b.y - overhangTiles) * ts);
+            const drawW = Math.round(visualTilesW * ts);
+            const drawH = Math.round(visualTilesH * ts);
             ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
             // Cozy rising pixel chimney smoke (+ glowing orange embers on Orin's Forge!)
@@ -4281,39 +4284,37 @@ export class WorldRenderer {
     // Gently bobbing moored wooden skiffs on Mirrorlake Shores for living lakeside charm
     if (this.map.id === 'mirrorlake') {
       const skiffs = [
-        { x: 17.6, y: 8.1, phase: 0 },
-        { x: 10.7, y: 15.6, phase: 2.2 }
+        { x: 17.5, y: 8.0, phase: 0, flip: false },
+        { x: 10.6, y: 15.5, phase: 2.2, flip: true }
       ];
       for (const sk of skiffs) {
         yItems.push({
           sortY: (sk.y + 0.85) * ts,
           draw: () => {
-            const bob = Math.sin(now / 620 + sk.phase) * 2.2;
+            const bob = Math.round(Math.sin(now / 620 + sk.phase) * 2);
             const sx = Math.round(sk.x * ts);
             const sy = Math.round(sk.y * ts + bob);
-            const bw = Math.round(ts * 1.35);
-            const bh = Math.round(ts * 0.62);
+            const bw = Math.round(ts * 1.55);
+            const bh = Math.round(ts * 0.78);
             ctx.save();
-            // Shimmering water wake ripples beneath the hull
-            const ripAlpha = 0.28 + 0.14 * Math.sin(now / 420 + sk.phase);
+            ctx.imageSmoothingEnabled = false;
+            // Subtle dark hull reflection + shimmering pixel water wake ripples beneath the skiff
+            ctx.fillStyle = 'rgba(14, 38, 62, 0.30)';
+            ctx.fillRect(sx + Math.round(bw * 0.10), sy + bh - 3, Math.round(bw * 0.80), 4);
+            ctx.fillRect(sx + Math.round(bw * 0.18), sy + bh + 1, Math.round(bw * 0.64), 2);
+            const ripShift = Math.round(Math.sin(now / 420 + sk.phase) * 2);
+            const ripAlpha = 0.26 + 0.14 * Math.sin(now / 420 + sk.phase);
             ctx.fillStyle = `rgba(186, 230, 253, ${ripAlpha.toFixed(2)})`;
-            ctx.fillRect(sx - 3, sy + bh - 2, bw + 6, 2);
-            ctx.fillRect(sx + 4, sy + bh + 2, bw - 8, 2);
-            // Crisp 16-bit clinker-built rowboat hull & wooden bench
-            ctx.fillStyle = '#140f0c';
-            ctx.fillRect(sx, sy + 2, bw, bh - 2);
-            ctx.fillRect(sx + 3, sy, bw - 6, bh + 1);
-            ctx.fillStyle = '#7c4a26';
-            ctx.fillRect(sx + 2, sy + 3, bw - 4, bh - 4);
-            ctx.fillStyle = '#a66b3c';
-            ctx.fillRect(sx + 4, sy + 2, bw - 8, 3);
-            ctx.fillStyle = '#523017';
-            ctx.fillRect(sx + 5, sy + 5, bw - 10, bh - 8);
-            // Rowboat thwart bench & resting oar
-            ctx.fillStyle = '#c48f5c';
-            ctx.fillRect(sx + Math.round(bw * 0.44), sy + 3, 4, bh - 5);
-            ctx.fillStyle = '#e2c08d';
-            ctx.fillRect(sx + 7, sy + Math.round(bh * 0.45), Math.round(bw * 0.56), 2);
+            ctx.fillRect(sx + 2 + ripShift, sy + bh - 1, bw - 4, 2);
+            ctx.fillRect(sx + 10 - ripShift, sy + bh + 3, bw - 20, 2);
+            // Crisp native pixel-art clinker lake skiff
+            if (sk.flip) {
+              ctx.translate(sx + bw, sy);
+              ctx.scale(-1, 1);
+              ctx.drawImage(sceneryAtlas.rowboat, 0, 0, bw, bh);
+            } else {
+              ctx.drawImage(sceneryAtlas.rowboat, sx, sy, bw, bh);
+            }
             ctx.restore();
           }
         });
@@ -4486,20 +4487,45 @@ export class WorldRenderer {
               const drawY = (prop.y + 0.5) * ts - drawH * 0.55;
               ctx.drawImage(img, drawX, drawY, drawW, drawH);
             } else if (prop.kind === 'shield_banner') {
-              // Gentle cloth wind flutter on Valenhold & Guild banners!
-              const sway = Math.round(Math.sin(now / 420 + prop.x * 1.7 + prop.y) * 1.2);
-              const splitY = Math.round(ts * 0.52);
-              ctx.drawImage(img, 0, 0, img.width, Math.round(img.height * 0.52), propDrawX, propDrawY, ts, splitY);
+              // Grounded contact shadow under stone pedestal; only the middle cloth band flutters in the breeze
+              this.drawGroundedContactShadow(
+                ctx,
+                (prop.x + 0.5) * ts,
+                Math.round((prop.y + 0.94) * ts),
+                Math.round(ts * 0.24)
+              );
+              const sway = Math.round(Math.sin(now / 420 + prop.x * 1.7 + prop.y) * 1.0);
+              const topFrac = 0.20;
+              const baseFrac = 0.72;
+              const srcTop = Math.round(img.height * topFrac);
+              const srcBase = Math.round(img.height * baseFrac);
+              const dstTop = Math.round(ts * topFrac);
+              const dstBase = Math.round(ts * baseFrac);
+              // Rock-solid finial & crossbar (0..0.20)
+              ctx.drawImage(img, 0, 0, img.width, srcTop, propDrawX, propDrawY, ts, dstTop);
+              // Gentle fluttering crimson cloth (0.20..0.72)
               ctx.drawImage(
                 img,
                 0,
-                Math.round(img.height * 0.52),
+                srcTop,
                 img.width,
-                img.height - Math.round(img.height * 0.52),
+                srcBase - srcTop,
                 propDrawX + sway,
-                propDrawY + splitY,
+                propDrawY + dstTop,
                 ts,
-                ts - splitY
+                dstBase - dstTop
+              );
+              // Rock-solid carved limestone pedestal (0.72..1.0)
+              ctx.drawImage(
+                img,
+                0,
+                srcBase,
+                img.width,
+                img.height - srcBase,
+                propDrawX,
+                propDrawY + dstBase,
+                ts,
+                ts - dstBase
               );
             } else if (isProportionalProp) {
               const mult = prop.scaleTiles ?? 1;
@@ -8114,9 +8140,9 @@ export class WorldRenderer {
       let walkFrameIdx = 0;
 
       if (isMoving) {
-        const prevPhase = Math.floor(loco.distAccum * 6.24);
+        const prevPhase = Math.floor(loco.distAccum * 4.65);
         loco.distAccum += frameDist;
-        const nextPhase = Math.floor(loco.distAccum * 6.24);
+        const nextPhase = Math.floor(loco.distAccum * 4.65);
         walkFrameIdx = nextPhase % PLAYER_WALK_POSES.length;
 
         if (activeMount) {
@@ -18466,12 +18492,53 @@ export class WorldRenderer {
       this.map.id === 'blightwood_glade' ||
       this.map.id === 'goblin_outpost';
 
-    const tileAt = (gx: number, gy: number): TileType | null => {
+    const zoneBuildings = isValenhold
+      ? VALENHOLD_BUILDINGS
+      : this.map.id === 'mirrorlake'
+        ? MIRRORLAKE_BUILDINGS
+        : this.map.id === 'tutorial_island'
+          ? STARFALL_LANDING_BUILDINGS
+          : this.map.id === 'tutorial_harbor'
+            ? STARFALL_HARBOR_BUILDINGS
+            : [];
+    const buildingBaseSet = new Set<string>();
+    const buildingTopSet = new Set<string>();
+    const buildingApronSet = new Set<string>();
+    for (const b of zoneBuildings) {
+      for (let bx = b.x; bx < b.x + b.w; bx++) {
+        for (let by = b.y; by < b.y + b.h; by++) {
+          if (by === b.y + b.h - 1) {
+            buildingBaseSet.add(`${bx},${by}`);
+          } else {
+            buildingTopSet.add(`${bx},${by}`);
+          }
+        }
+        buildingApronSet.add(`${bx},${b.y + b.h}`);
+      }
+      // Step-out doorway connector tile so rural/coastal cottages always join cleanly to nearby trails
+      const doorTileX = b.x + Math.floor(b.w / 2);
+      buildingApronSet.add(`${doorTileX},${b.y + b.h + 1}`);
+    }
+
+    const effectiveGroundAt = (gx: number, gy: number): TileType | null => {
       if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
-      return this.map.tiles[gy][gx];
+      const raw = this.map.tiles[gy][gx];
+      const cellKey = `${gx},${gy}`;
+      if (buildingBaseSet.has(cellKey)) {
+        return isValenhold ? 'stone' : 'path';
+      }
+      if (buildingTopSet.has(cellKey)) {
+        return 'grass';
+      }
+      if (buildingApronSet.has(cellKey) && raw === 'grass') {
+        return isValenhold ? 'stone' : 'path';
+      }
+      if (isValenhold && raw === 'wall') {
+        return 'grass';
+      }
+      return raw;
     };
-    const isGrassGround = (t: TileType | null): boolean =>
-      t === 'grass' || t === 'tree' || (isValenhold && t === 'wall');
+    const isGrassGround = (t: TileType | null): boolean => t === 'grass' || t === 'tree';
     const isDirtGround = (t: TileType | null): boolean => t === 'path';
 
     const drawAutoEdge = (
@@ -18480,10 +18547,10 @@ export class WorldRenderer {
       overlays: EdgeOverlaySet,
       matches: (neighbor: TileType | null) => boolean
     ): void => {
-      const n = matches(tileAt(x, y - 1));
-      const s = matches(tileAt(x, y + 1));
-      const w = matches(tileAt(x - 1, y));
-      const e = matches(tileAt(x + 1, y));
+      const n = matches(effectiveGroundAt(x, y - 1));
+      const s = matches(effectiveGroundAt(x, y + 1));
+      const w = matches(effectiveGroundAt(x - 1, y));
+      const e = matches(effectiveGroundAt(x + 1, y));
       const dx = x * ts;
       const dy = y * ts;
       const dw = ts + 0.5;
@@ -18491,17 +18558,16 @@ export class WorldRenderer {
       if (s) cctx.drawImage(overlays.s, dx, dy, dw, dw);
       if (w) cctx.drawImage(overlays.w, dx, dy, dw, dw);
       if (e) cctx.drawImage(overlays.e, dx, dy, dw, dw);
-      if (!n && !w && matches(tileAt(x - 1, y - 1))) cctx.drawImage(overlays.nw, dx, dy, dw, dw);
-      if (!n && !e && matches(tileAt(x + 1, y - 1))) cctx.drawImage(overlays.ne, dx, dy, dw, dw);
-      if (!s && !w && matches(tileAt(x - 1, y + 1))) cctx.drawImage(overlays.sw, dx, dy, dw, dw);
-      if (!s && !e && matches(tileAt(x + 1, y + 1))) cctx.drawImage(overlays.se, dx, dy, dw, dw);
+      if (!n && !w && matches(effectiveGroundAt(x - 1, y - 1))) cctx.drawImage(overlays.nw, dx, dy, dw, dw);
+      if (!n && !e && matches(effectiveGroundAt(x + 1, y - 1))) cctx.drawImage(overlays.ne, dx, dy, dw, dw);
+      if (!s && !w && matches(effectiveGroundAt(x - 1, y + 1))) cctx.drawImage(overlays.sw, dx, dy, dw, dw);
+      if (!s && !e && matches(effectiveGroundAt(x + 1, y + 1))) cctx.drawImage(overlays.se, dx, dy, dw, dw);
     };
 
     for (let y = 0; y < this.map.height; y++) {
-      const row = this.map.tiles[y];
       for (let x = 0; x < this.map.width; x++) {
-        const rawTile = row[x];
-        const groundTile: TileType = isValenhold && rawTile === 'wall' ? 'grass' : rawTile;
+        const groundTile = effectiveGroundAt(x, y);
+        if (!groundTile) continue;
 
         if (groundTile === 'fountain') {
           const stoneVars = tileAtlas.variants.get('stone');
@@ -18540,13 +18606,13 @@ export class WorldRenderer {
             cctx.fillRect(x * ts, y * ts, ts + 0.5, Math.round(ts * 0.16));
             cctx.fillStyle = 'rgba(18, 14, 10, 0.11)';
             cctx.fillRect(x * ts, y * ts + Math.round(ts * 0.16), ts + 0.5, Math.round(ts * 0.14));
-          } else if (northRaw === 'wall' && !isValenhold) {
+          } else if (northRaw === 'wall' && !isValenhold && !buildingBaseSet.has(`${x},${y - 1}`)) {
             cctx.fillStyle = 'rgba(18, 14, 10, 0.18)';
             cctx.fillRect(x * ts, y * ts, ts + 0.5, Math.round(ts * 0.14));
           }
         }
 
-        if (isMeadows && rawTile === 'grass') {
+        if (isMeadows && groundTile === 'grass') {
           const decoRoll = hash2d(x, y, 919) % 100;
           if (decoRoll < 4) {
             const fern = sceneryAtlas.props.get('fern');
@@ -18557,6 +18623,67 @@ export class WorldRenderer {
             );
             if (flw) cctx.drawImage(flw, x * ts, y * ts, ts, ts);
           }
+        }
+      }
+    }
+
+    // Crisp native integer-pixel foundation drop shadows & aligned doorway threshold curbs for zone buildings
+    if (zoneBuildings.length > 0) {
+      const eavePadTiles = 0.28;
+      for (const b of zoneBuildings) {
+        const baseY = (b.y + b.h) * ts;
+        const visualX = (b.x - eavePadTiles) * ts;
+        const visualW = (b.w + eavePadTiles * 2) * ts;
+        const shX = Math.round((b.x - 0.16) * ts);
+        const shW = Math.round((b.w + 0.32) * ts);
+
+        // Stepped integer-pixel foundation cast shadow (matches Lutik's crisp native pixel aesthetic)
+        cctx.fillStyle = 'rgba(16, 12, 9, 0.38)';
+        cctx.fillRect(shX + 2, baseY - 2, shW - 4, 3);
+        cctx.fillStyle = 'rgba(16, 12, 9, 0.20)';
+        cctx.fillRect(shX + 4, baseY + 1, shW - 8, 3);
+        cctx.fillStyle = 'rgba(16, 12, 9, 0.09)';
+        cctx.fillRect(shX + 7, baseY + 4, shW - 14, 2);
+
+        // Aligned pixel-art doorway threshold step (timber slab for wooden cottages/boathouses, stone curb in Valenhold)
+        const doorFracX =
+          b.kind === 'cottage_boathouse'
+            ? 0.438
+            : b.kind === 'cottage_forge'
+              ? 0.451
+              : b.kind === 'cottage_shop'
+                ? 0.521
+                : 0.5;
+        const doorCx = Math.round(visualX + visualW * doorFracX);
+        const isTimberStep = !isValenhold || b.kind === 'cottage_boathouse' || b.kind === 'cottage_pet_sanctuary';
+        if (isTimberStep) {
+          const sw = 22;
+          const sx = doorCx - Math.floor(sw / 2);
+          const sy = baseY - 1;
+          cctx.fillStyle = '#1c140f';
+          cctx.fillRect(sx, sy, sw, 6);
+          cctx.fillStyle = '#7c4c27';
+          cctx.fillRect(sx + 1, sy + 1, sw - 2, 4);
+          cctx.fillStyle = '#a36d3e';
+          cctx.fillRect(sx + 1, sy + 1, sw - 2, 1);
+          cctx.fillStyle = '#5c3518';
+          cctx.fillRect(sx + 1, sy + 4, sw - 2, 1);
+          cctx.fillRect(sx + 7, sy + 1, 1, 4);
+          cctx.fillRect(sx + 14, sy + 1, 1, 4);
+        } else {
+          const sw = 24;
+          const sx = doorCx - Math.floor(sw / 2);
+          const sy = baseY - 1;
+          cctx.fillStyle = '#26211c';
+          cctx.fillRect(sx, sy, sw, 6);
+          cctx.fillStyle = '#999082';
+          cctx.fillRect(sx + 1, sy + 1, sw - 2, 4);
+          cctx.fillStyle = '#bfb7aa';
+          cctx.fillRect(sx + 1, sy + 1, sw - 2, 1);
+          cctx.fillStyle = '#6e665c';
+          cctx.fillRect(sx + 1, sy + 4, sw - 2, 1);
+          cctx.fillRect(sx + 8, sy + 1, 1, 4);
+          cctx.fillRect(sx + 16, sy + 1, 1, 4);
         }
       }
     }
