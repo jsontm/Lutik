@@ -2663,6 +2663,591 @@ interface ArmorStyle {
   outline: string;
 }
 
+interface ArmorVisualSpec {
+  // Torso architecture
+  silhouette: 'plate' | 'hauberk' | 'leather' | 'robe' | 'apron';
+  bodyM: string;
+  bodyH: string;
+  bodyD: string;
+  yokeM: string;
+  yokeH: string;
+  emblemA?: string;
+  emblemB?: string;
+  emblemShape?: 'cross' | 'chevron' | 'diamond' | 'stole' | 'bandolier' | 'slash' | 'chalice' | 'star' | 'apron';
+  beltM: string;
+  buckle: string;
+  skirtM: string;
+  skirtH: string;
+  skirtD: string;
+  // Arms & pauldrons
+  armM: string;
+  armH: string;
+  armD: string;
+  armBack: string;
+  defaultCuff: string;
+  handM: string;
+  handH: string;
+  handD: string;
+  pauldronM?: string;
+  pauldronH?: string;
+  pauldronD?: string;
+  pauldronW?: string;
+  pauldronBack?: string;
+  // Legs & knee guards
+  legM: string;
+  legH: string;
+  legD: string;
+  legBack: string;
+  kneeTrim?: string;
+  // Optional mage float hem palette
+  robeHemTrim?: string;
+  robeMoteA?: string;
+  robeMoteB?: string;
+}
+
+const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
+  boarhide_vest: {
+    silhouette: 'leather',
+    bodyM: '#6e4024',
+    bodyH: '#995e38',
+    bodyD: '#402312',
+    yokeM: '#d6c7b2',
+    yokeH: '#f5ece0',
+    emblemA: '#4a2914',
+    emblemB: '#f5efe6',
+    emblemShape: 'bandolier',
+    beltM: '#3d2211',
+    buckle: '#e2d5c1',
+    skirtM: '#5c341c',
+    skirtH: '#854e2c',
+    skirtD: '#361d0e',
+    armM: '#6e4024',
+    armH: '#995e38',
+    armD: '#402312',
+    armBack: '#522e19',
+    defaultCuff: '#d6c7b2',
+    handM: '#ecc39e',
+    handH: '#ffe3c7',
+    handD: '#b5845d',
+    pauldronM: '#c9b79f',
+    pauldronH: '#ede3d5',
+    pauldronD: '#7a6852',
+    pauldronBack: '#9e8c76',
+    legM: '#543b2a',
+    legH: '#75543d',
+    legD: '#302016',
+    legBack: '#422d1f'
+  },
+  bronze_traveler_cuirass: {
+    silhouette: 'hauberk',
+    bodyM: '#3b5963',
+    bodyH: '#577e8c',
+    bodyD: '#22363d',
+    yokeM: '#bd7838',
+    yokeH: '#ebad6a',
+    emblemA: '#d99148',
+    emblemB: '#fce1b6',
+    emblemShape: 'chevron',
+    beltM: '#54351c',
+    buckle: '#e8a85a',
+    skirtM: '#a8692e',
+    skirtH: '#d99552',
+    skirtD: '#693e18',
+    armM: '#b57235',
+    armH: '#e6a663',
+    armD: '#6e4119',
+    armBack: '#8a5424',
+    defaultCuff: '#e8a85a',
+    handM: '#c98849',
+    handH: '#f5c587',
+    handD: '#6e4119',
+    pauldronM: '#bd7838',
+    pauldronH: '#f0b673',
+    pauldronD: '#6e4119',
+    pauldronW: '#fff0d4',
+    pauldronBack: '#945b26',
+    legM: '#4d5d63',
+    legH: '#6f848c',
+    legD: '#2c373b',
+    legBack: '#3b484d',
+    kneeTrim: '#d99148'
+  },
+  bronze_bulwark_plate: {
+    silhouette: 'plate',
+    bodyM: '#b87130',
+    bodyH: '#eba860',
+    bodyD: '#6e3f16',
+    yokeM: '#d99145',
+    yokeH: '#ffe0a8',
+    emblemA: '#b91c1c',
+    emblemB: '#fde047',
+    emblemShape: 'chevron',
+    beltM: '#7c2d12',
+    buckle: '#fde047',
+    skirtM: '#b87130',
+    skirtH: '#f0b26c',
+    skirtD: '#6e3f16',
+    armM: '#c47c38',
+    armH: '#f2ba74',
+    armD: '#734216',
+    armBack: '#965c26',
+    defaultCuff: '#fde047',
+    handM: '#d99148',
+    handH: '#ffe2ad',
+    handD: '#734216',
+    pauldronM: '#d99145',
+    pauldronH: '#ffe0a8',
+    pauldronD: '#784416',
+    pauldronW: '#ffffff',
+    pauldronBack: '#a8692b',
+    legM: '#a86629',
+    legH: '#db934b',
+    legD: '#633912',
+    legBack: '#824e1e',
+    kneeTrim: '#fde047'
+  },
+  heartland_ward_mail: {
+    silhouette: 'hauberk',
+    bodyM: '#1f633a',
+    bodyH: '#348c56',
+    bodyD: '#123d23',
+    yokeM: '#aeb8c7',
+    yokeH: '#e6eef7',
+    emblemA: '#d4deeb',
+    emblemB: '#86efac',
+    emblemShape: 'diamond',
+    beltM: '#4a301e',
+    buckle: '#d4deeb',
+    skirtM: '#9aa5b5',
+    skirtH: '#d4deeb',
+    skirtD: '#5a6473',
+    armM: '#9aa5b5',
+    armH: '#d4deeb',
+    armD: '#5a6473',
+    armBack: '#768191',
+    defaultCuff: '#4ade80',
+    handM: '#b8c3d4',
+    handH: '#eef4fc',
+    handD: '#5a6473',
+    pauldronM: '#aeb8c7',
+    pauldronH: '#edf4fc',
+    pauldronD: '#5a6473',
+    pauldronW: '#86efac',
+    pauldronBack: '#818c9c',
+    legM: '#7f8a99',
+    legH: '#aeb8c7',
+    legD: '#49525e',
+    legBack: '#636d7a',
+    kneeTrim: '#4ade80'
+  },
+  briarstalker_jerkin: {
+    silhouette: 'leather',
+    bodyM: '#2d3b2e',
+    bodyH: '#49634b',
+    bodyD: '#19241a',
+    yokeM: '#1f5e36',
+    yokeH: '#3ca360',
+    emblemA: '#172118',
+    emblemB: '#eab308',
+    emblemShape: 'bandolier',
+    beltM: '#3b2516',
+    buckle: '#facc15',
+    skirtM: '#1f5e36',
+    skirtH: '#3ca360',
+    skirtD: '#11381f',
+    armM: '#2d3b2e',
+    armH: '#49634b',
+    armD: '#19241a',
+    armBack: '#1f5e36',
+    defaultCuff: '#86efac',
+    handM: '#4a3525',
+    handH: '#75563d',
+    handD: '#241810',
+    pauldronM: '#1f5e36',
+    pauldronH: '#4ade80',
+    pauldronD: '#11381f',
+    pauldronW: '#fde047',
+    pauldronBack: '#174728',
+    legM: '#29332a',
+    legH: '#415243',
+    legD: '#151c16',
+    legBack: '#1e261f'
+  },
+  chef_hearth_apron: {
+    silhouette: 'apron',
+    bodyM: '#7c2d2d',
+    bodyH: '#a64242',
+    bodyD: '#4a1818',
+    yokeM: '#b91c1c',
+    yokeH: '#ef4444',
+    emblemA: '#f5f0e6',
+    emblemB: '#f59e0b',
+    emblemShape: 'apron',
+    beltM: '#d6cfc2',
+    buckle: '#f59e0b',
+    skirtM: '#f5f0e6',
+    skirtH: '#ffffff',
+    skirtD: '#bfb5a4',
+    armM: '#8c3535',
+    armH: '#b84b4b',
+    armD: '#541e1e',
+    armBack: '#6b2727',
+    defaultCuff: '#f5f0e6',
+    handM: '#ecc39e',
+    handH: '#ffe3c7',
+    handD: '#b5845d',
+    legM: '#4a3b32',
+    legH: '#6b5649',
+    legD: '#2b221c',
+    legBack: '#3b2f28'
+  },
+  sunsteel_plate: {
+    silhouette: 'plate',
+    bodyM: '#d9b14a',
+    bodyH: '#fff3b0',
+    bodyD: '#8a6214',
+    yokeM: '#f5d471',
+    yokeH: '#ffffff',
+    emblemA: '#b91c1c',
+    emblemB: '#fffbeb',
+    emblemShape: 'star',
+    beltM: '#991b1b',
+    buckle: '#fef08a',
+    skirtM: '#e8c566',
+    skirtH: '#fff7cc',
+    skirtD: '#9c7118',
+    armM: '#e8c566',
+    armH: '#fff7cc',
+    armD: '#9c7118',
+    armBack: '#bd973a',
+    defaultCuff: '#dc2626',
+    handM: '#f5d471',
+    handH: '#ffffff',
+    handD: '#9c7118',
+    pauldronM: '#f5d471',
+    pauldronH: '#ffffff',
+    pauldronD: '#991b1b',
+    pauldronW: '#ef4444',
+    pauldronBack: '#c79f34',
+    legM: '#d4ab46',
+    legH: '#fae38c',
+    legD: '#825c12',
+    legBack: '#ab852b',
+    kneeTrim: '#fffbeb'
+  },
+  mithril_bastion_plate: {
+    silhouette: 'plate',
+    bodyM: '#4978ad',
+    bodyH: '#8fc2f5',
+    bodyD: '#254366',
+    yokeM: '#9bc8f7',
+    yokeH: '#e6f4ff',
+    emblemA: '#1e3a8a',
+    emblemB: '#e0f2fe',
+    emblemShape: 'diamond',
+    beltM: '#1e3a8a',
+    buckle: '#7dd3fc',
+    skirtM: '#6395c9',
+    skirtH: '#b8dcff',
+    skirtD: '#30507a',
+    armM: '#6395c9',
+    armH: '#b8dcff',
+    armD: '#30507a',
+    armBack: '#466f9c',
+    defaultCuff: '#7dd3fc',
+    handM: '#89b9eb',
+    handH: '#e6f4ff',
+    handD: '#30507a',
+    pauldronM: '#89b9eb',
+    pauldronH: '#e6f4ff',
+    pauldronD: '#254366',
+    pauldronW: '#ffffff',
+    pauldronBack: '#5a88b8',
+    legM: '#4d7cb0',
+    legH: '#8fc2f5',
+    legD: '#264469',
+    legBack: '#395f8a',
+    kneeTrim: '#e0f2fe'
+  },
+  citadel_breastplate: {
+    silhouette: 'plate',
+    bodyM: '#4b5563',
+    bodyH: '#8b96a6',
+    bodyD: '#1f2937',
+    yokeM: '#6b7280',
+    yokeH: '#d1d5db',
+    emblemA: '#dc2626',
+    emblemB: '#facc15',
+    emblemShape: 'cross',
+    beltM: '#7f1d1d',
+    buckle: '#facc15',
+    skirtM: '#4b5563',
+    skirtH: '#9ca3af',
+    skirtD: '#1f2937',
+    armM: '#55606e',
+    armH: '#9ca3af',
+    armD: '#1f2937',
+    armBack: '#3a424d',
+    defaultCuff: '#dc2626',
+    handM: '#6b7280',
+    handH: '#d1d5db',
+    handD: '#1f2937',
+    pauldronM: '#7f1d1d',
+    pauldronH: '#ef4444',
+    pauldronD: '#3b0c0c',
+    pauldronW: '#facc15',
+    pauldronBack: '#5c1414',
+    legM: '#404854',
+    legH: '#717d8c',
+    legD: '#1c222b',
+    legBack: '#2f3640',
+    kneeTrim: '#facc15'
+  },
+  ashen_warplate: {
+    silhouette: 'plate',
+    bodyM: '#383336',
+    bodyH: '#61585d',
+    bodyD: '#1c181a',
+    yokeM: '#4f474c',
+    yokeH: '#877a82',
+    emblemA: '#ea580c',
+    emblemB: '#fde047',
+    emblemShape: 'slash',
+    beltM: '#7c2d12',
+    buckle: '#fb923c',
+    skirtM: '#383336',
+    skirtH: '#61585d',
+    skirtD: '#1c181a',
+    armM: '#403a3e',
+    armH: '#6e646a',
+    armD: '#1c181a',
+    armBack: '#2b272a',
+    defaultCuff: '#fb923c',
+    handM: '#52494f',
+    handH: '#fb923c',
+    handD: '#1c181a',
+    pauldronM: '#4f474c',
+    pauldronH: '#fb923c',
+    pauldronD: '#1c181a',
+    pauldronW: '#fde047',
+    pauldronBack: '#363034',
+    legM: '#332e31',
+    legH: '#574e53',
+    legD: '#171416',
+    legBack: '#262224',
+    kneeTrim: '#fb923c'
+  },
+  emberglass_robe: {
+    silhouette: 'robe',
+    bodyM: '#5c1d3d',
+    bodyH: '#9e3366',
+    bodyD: '#2e0c1e',
+    yokeM: '#9e3366',
+    yokeH: '#f472b6',
+    emblemA: '#ea580c',
+    emblemB: '#fef08a',
+    emblemShape: 'stole',
+    beltM: '#b45309',
+    buckle: '#fef08a',
+    skirtM: '#5c1d3d',
+    skirtH: '#9e3366',
+    skirtD: '#2e0c1e',
+    armM: '#5c1d3d',
+    armH: '#9e3366',
+    armD: '#2e0c1e',
+    armBack: '#42132b',
+    defaultCuff: '#fb923c',
+    handM: '#f2cca8',
+    handH: '#ffe5cc',
+    handD: '#b88560',
+    pauldronM: '#7a2550',
+    pauldronH: '#fb923c',
+    pauldronD: '#42132b',
+    pauldronW: '#fef08a',
+    pauldronBack: '#541837',
+    legM: '#5c1d3d',
+    legH: '#9e3366',
+    legD: '#2e0c1e',
+    legBack: '#42132b',
+    robeHemTrim: '#fb923c',
+    robeMoteA: '#fb923c',
+    robeMoteB: '#fef08a'
+  },
+  frostguard_cuirass: {
+    silhouette: 'plate',
+    bodyM: '#6da8c9',
+    bodyH: '#bfeaff',
+    bodyD: '#35607d',
+    yokeM: '#e2f4fc',
+    yokeH: '#ffffff',
+    emblemA: '#0891b2',
+    emblemB: '#a5f3fc',
+    emblemShape: 'diamond',
+    beltM: '#264963',
+    buckle: '#67e8f9',
+    skirtM: '#7db8d6',
+    skirtH: '#d8f3ff',
+    skirtD: '#3c6c8a',
+    armM: '#7db8d6',
+    armH: '#d8f3ff',
+    armD: '#3c6c8a',
+    armBack: '#558aa8',
+    defaultCuff: '#67e8f9',
+    handM: '#a3d5ed',
+    handH: '#ffffff',
+    handD: '#3c6c8a',
+    pauldronM: '#bfeaff',
+    pauldronH: '#ffffff',
+    pauldronD: '#3c6c8a',
+    pauldronW: '#22d3ee',
+    pauldronBack: '#7db8d6',
+    legM: '#5c93b3',
+    legH: '#a3d5ed',
+    legD: '#2d536b',
+    legBack: '#43728f',
+    kneeTrim: '#a5f3fc'
+  },
+  sanctuary_aegis_plate: {
+    silhouette: 'plate',
+    bodyM: '#dce5f0',
+    bodyH: '#ffffff',
+    bodyD: '#8494a8',
+    yokeM: '#eab308',
+    yokeH: '#fef08a',
+    emblemA: '#eab308',
+    emblemB: '#34d399',
+    emblemShape: 'chalice',
+    beltM: '#ca8a04',
+    buckle: '#34d399',
+    skirtM: '#dce5f0',
+    skirtH: '#ffffff',
+    skirtD: '#8494a8',
+    armM: '#e6edf5',
+    armH: '#ffffff',
+    armD: '#8c9bb0',
+    armBack: '#b8c5d6',
+    defaultCuff: '#eab308',
+    handM: '#f0f5fa',
+    handH: '#ffffff',
+    handD: '#8c9bb0',
+    pauldronM: '#eab308',
+    pauldronH: '#fef9c3',
+    pauldronD: '#854d0e',
+    pauldronW: '#34d399',
+    pauldronBack: '#ca8a04',
+    legM: '#cdd8e6',
+    legH: '#f5f9ff',
+    legD: '#7a8a9e',
+    legBack: '#a2b0c2',
+    kneeTrim: '#eab308'
+  },
+  starlight_sovereign_plate: {
+    silhouette: 'plate',
+    bodyM: '#1e2959',
+    bodyH: '#4c64b8',
+    bodyD: '#0f1533',
+    yokeM: '#94a8d9',
+    yokeH: '#e6f0ff',
+    emblemA: '#7dd3fc',
+    emblemB: '#fde047',
+    emblemShape: 'star',
+    beltM: '#312e81',
+    buckle: '#fde047',
+    skirtM: '#263570',
+    skirtH: '#6380d9',
+    skirtD: '#11193d',
+    armM: '#263570',
+    armH: '#6380d9',
+    armD: '#11193d',
+    armBack: '#1b2652',
+    defaultCuff: '#7dd3fc',
+    handM: '#94a8d9',
+    handH: '#ffffff',
+    handD: '#1e2959',
+    pauldronM: '#4c64b8',
+    pauldronH: '#bae6fd',
+    pauldronD: '#11193d',
+    pauldronW: '#fde047',
+    pauldronBack: '#31448a',
+    legM: '#1e2959',
+    legH: '#4c64b8',
+    legD: '#0f1533',
+    legBack: '#161f45',
+    kneeTrim: '#7dd3fc',
+    robeHemTrim: '#fde047',
+    robeMoteA: '#7dd3fc',
+    robeMoteB: '#fde047'
+  },
+  forgehand_apron: {
+    silhouette: 'apron',
+    bodyM: '#3b3533',
+    bodyH: '#5c5350',
+    bodyD: '#1f1b1a',
+    yokeM: '#574e4b',
+    yokeH: '#857773',
+    emblemA: '#7c4724',
+    emblemB: '#fb923c',
+    emblemShape: 'apron',
+    beltM: '#4a2912',
+    buckle: '#fb923c',
+    skirtM: '#7c4724',
+    skirtH: '#a66235',
+    skirtD: '#4a2912',
+    armM: '#47403e',
+    armH: '#6e6360',
+    armD: '#24201f',
+    armBack: '#332e2c',
+    defaultCuff: '#fb923c',
+    handM: '#5c3822',
+    handH: '#8c5838',
+    handD: '#301c0f',
+    legM: '#383330',
+    legH: '#544d49',
+    legD: '#1f1c1a',
+    legBack: '#2b2725'
+  }
+};
+
+function getGloveCuffColor(gloves: string | undefined): string | null {
+  if (!gloves) return null;
+  switch (gloves) {
+    case 'starfall_training_gloves':
+      return '#b47b44';
+    case 'leather_bracers':
+      return '#854d0e';
+    case 'boarhide_bracers':
+      return '#d6c7b2';
+    case 'woodsman_grips':
+      return '#6ee787';
+    case 'oak_rune_wraps':
+      return '#34d399';
+    case 'wolf_fang_gloves':
+      return '#cbd5e1';
+    case 'cutthroat_gloves':
+      return '#dc2626';
+    case 'smelter_gauntlets':
+      return '#f97316';
+    case 'runescribe_gloves':
+      return '#a78bfa';
+    case 'crypt_gauntlets':
+      return '#f59e0b';
+    case 'astral_gloves':
+      return '#7dd3fc';
+    case 'vanguard_gauntlets':
+      return '#fde047';
+    case 'dune_gauntlets':
+      return '#fbbf24';
+    case 'frostguard_gauntlets':
+      return '#67e8f9';
+    case 'sanctuary_gauntlets':
+      return '#fef08a';
+    case 'caldera_cinder_gauntlets':
+      return '#fb923c';
+    default:
+      return '#e5b94c';
+  }
+}
+
 function isCalderaArmor(armor: string | undefined): boolean {
   return Boolean(armor && (armor.includes('caldera') || armor.includes('obsidian') || armor.includes('magma')));
 }
@@ -2672,6 +3257,8 @@ function isFloatingMageRobe(classId: ClassId, armor: string | undefined): boolea
     classId === 'wizard' &&
     Boolean(
       armor === 'initiate_robe' ||
+        armor === 'emberglass_robe' ||
+        armor === 'starlight_sovereign_plate' ||
         isCalderaArmor(armor) ||
         (armor && (armor.includes('robe') || armor.includes('vestment') || armor.includes('mantle') || armor.includes('glacier')))
     )
@@ -2684,18 +3271,7 @@ function getArmorStyle(
   gloves: string | undefined,
   outline: string
 ): ArmorStyle {
-  const customCuff =
-    gloves === 'astral_gloves'
-      ? '#7dd3fc'
-      : gloves === 'caldera_cinder_gauntlets'
-        ? '#fb923c'
-        : gloves === 'crypt_gauntlets'
-          ? '#f59e0b'
-          : gloves === 'woodsman_grips'
-            ? '#6ee787'
-            : gloves
-              ? '#e5b94c'
-              : null;
+  const customCuff = getGloveCuffColor(gloves);
 
   if (isCalderaArmor(armor)) {
     if (classId === 'wizard') {
@@ -2820,6 +3396,25 @@ function getArmorStyle(
       pauldronD: '#1b4a28',
       pauldronW: '#86efac',
       pauldronBack: '#225930',
+      outline
+    };
+  }
+  const spec = armor ? ARMOR_VISUAL_SPECS[armor] : undefined;
+  if (spec) {
+    return {
+      armM: spec.armM,
+      armH: spec.armH,
+      armD: spec.armD,
+      armBack: spec.armBack,
+      cuff: customCuff ?? spec.defaultCuff,
+      handM: spec.handM,
+      handH: spec.handH,
+      handD: spec.handD,
+      pauldronM: spec.pauldronM,
+      pauldronH: spec.pauldronH,
+      pauldronD: spec.pauldronD,
+      pauldronW: spec.pauldronW,
+      pauldronBack: spec.pauldronBack,
       outline
     };
   }
@@ -2990,12 +3585,13 @@ function drawLegsAndBoots(
   // Wizard in any mage robe / endgame armor levitates smoothly with flowing hem & arcane/ember hover motes!
   if (isFloatingMageRobe(classId, armor)) {
     const volcanic = isCalderaArmor(armor);
-    const robeM = volcanic ? '#33253b' : '#2d62a3';
-    const robeH = volcanic ? '#63466e' : '#5596e6';
-    const robeD = volcanic ? '#1a1121' : '#1b3d69';
-    const hemTrim = volcanic ? '#fb923c' : '#f5d269';
-    const moteA = volcanic ? '#fb923c' : '#38bdf8';
-    const moteB = volcanic ? '#fde047' : '#fef08a';
+    const spec = armor ? ARMOR_VISUAL_SPECS[armor] : undefined;
+    const robeM = volcanic ? '#33253b' : (spec?.bodyM ?? '#2d62a3');
+    const robeH = volcanic ? '#63466e' : (spec?.bodyH ?? '#5596e6');
+    const robeD = volcanic ? '#1a1121' : (spec?.bodyD ?? '#1b3d69');
+    const hemTrim = volcanic ? '#fb923c' : (spec?.robeHemTrim ?? '#f5d269');
+    const moteA = volcanic ? '#fb923c' : (spec?.robeMoteA ?? '#38bdf8');
+    const moteB = volcanic ? '#fde047' : (spec?.robeMoteB ?? '#fef08a');
     const isCardinalFB = Boolean(pm.isFrontView || pm.isBackView);
     const sw = isCardinalFB
       ? pose === 'float1' || pose === 'strideR'
@@ -3029,7 +3625,7 @@ function drawLegsAndBoots(
     return;
   }
 
-  // Leg palette follows equipped chest armor
+  // Leg palette follows equipped chest armor across all 19 armor tiers
   let legM = '#756453';
   let legH = '#96826d';
   let legD = '#4a3f34';
@@ -3063,20 +3659,102 @@ function drawLegsAndBoots(
     legH = '#826b58';
     legD = '#3d3128';
     legBack = '#4a3d33';
+  } else if (armor && ARMOR_VISUAL_SPECS[armor]) {
+    const spec = ARMOR_VISUAL_SPECS[armor];
+    legM = spec.legM;
+    legH = spec.legH;
+    legD = spec.legD;
+    legBack = spec.legBack;
+    kneeTrim = spec.kneeTrim ?? null;
   }
 
-  const isStrider = boots === 'strider_boots';
-  const isMagmaBoots = Boolean(boots && (boots.includes('magma') || boots.includes('caldera')));
-  const bootM = isMagmaBoots ? '#36262e' : isStrider ? '#45664e' : '#573b26';
-  const bootH = isMagmaBoots ? '#fb923c' : isStrider ? '#fde047' : '#80593c';
-  const bootD = isMagmaBoots ? '#1a1116' : isStrider ? '#2a4030' : '#301f13';
-  const bootCuff = isMagmaBoots
-    ? '#fde047'
-    : isStrider
-      ? '#fde047'
-      : armor === 'scout_jerkin'
-        ? '#eab844'
-        : null;
+  // Dedicated palettes for all 12 boot tiers
+  let bootM = '#573b26';
+  let bootH = '#80593c';
+  let bootD = '#301f13';
+  let bootCuff: string | null = armor === 'scout_jerkin' ? '#eab844' : null;
+  switch (boots) {
+    case 'caldera_magma_greaves':
+      bootM = '#36262e';
+      bootH = '#fb923c';
+      bootD = '#1a1116';
+      bootCuff = '#fde047';
+      break;
+    case 'strider_boots':
+      bootM = '#45664e';
+      bootH = '#fde047';
+      bootD = '#2a4030';
+      bootCuff = '#fde047';
+      break;
+    case 'bronze_traveler_boots':
+      bootM = '#8f5929';
+      bootH = '#d99552';
+      bootD = '#4f2f12';
+      bootCuff = '#d99552';
+      break;
+    case 'bronze_bulwark_greaves':
+      bootM = '#b87130';
+      bootH = '#f2ba74';
+      bootD = '#6e3f16';
+      bootCuff = '#fde047';
+      break;
+    case 'heartland_ward_greaves':
+      bootM = '#8d98a8';
+      bootH = '#dce6f2';
+      bootD = '#4b5563';
+      bootCuff = '#4ade80';
+      break;
+    case 'slime_spongy_boots':
+      bootM = '#3fa85c';
+      bootH = '#86efac';
+      bootD = '#1f6332';
+      bootCuff = '#bef264';
+      break;
+    case 'wolf_stride_boots':
+      bootM = '#5e564e';
+      bootH = '#9e958b';
+      bootD = '#332e29';
+      bootCuff = '#e2e8f0';
+      break;
+    case 'briarstalker_boots':
+      bootM = '#2b3d2e';
+      bootH = '#527357';
+      bootD = '#162118';
+      bootCuff = '#eab308';
+      break;
+    case 'vanguard_greaves':
+      bootM = '#c7a44a';
+      bootH = '#fff3b0';
+      bootD = '#755a14';
+      bootCuff = '#dc2626';
+      break;
+    case 'dune_strider_boots':
+      bootM = '#b57b3c';
+      bootH = '#f5d08a';
+      bootD = '#694118';
+      bootCuff = '#fef08a';
+      break;
+    case 'frostguard_boots':
+      bootM = '#6ba3c4';
+      bootH = '#d8f3ff';
+      bootD = '#325a75';
+      bootCuff = '#67e8f9';
+      break;
+    case 'ashen_warboots':
+      bootM = '#3b3538';
+      bootH = '#786c72';
+      bootD = '#1a1618';
+      bootCuff = '#fb923c';
+      break;
+    default:
+      if (boots && (boots.includes('magma') || boots.includes('caldera'))) {
+        bootM = '#36262e';
+        bootH = '#fb923c';
+        bootD = '#1a1116';
+        bootCuff = '#fde047';
+      }
+      break;
+  }
 
   const legPal = { legM, legH, legD, legBack, kneeTrim, bootM, bootH, bootD, bootCuff, outline };
 
@@ -4265,6 +4943,112 @@ function drawTorso(
     // Emerald mantle collar & gold clasp
     box(ctx, tx0, cy - 1, twFull, 3, '#2d7540', '#4da864', '#1b4a28', outline);
     if (!isBackFacing) px(ctx, cx + 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy, '#fde68a', 2, 2);
+  } else if (armor && ARMOR_VISUAL_SPECS[armor]) {
+    const spec = ARMOR_VISUAL_SPECS[armor];
+    if (spec.silhouette === 'leather') {
+      // Tapered hunter/brigandine leather jerkin with plush collar, diagonal strap & hunter hem
+      const rx0 = cx - 5;
+      const rw = isSideProfile ? 9 : 10;
+      px(ctx, rx0, cy, outline, rw, 12);
+      px(ctx, rx0 + 1, cy + 1, spec.bodyM, rw - 2, 10);
+      px(ctx, rx0 + 2, cy + 1, spec.bodyH, Math.min(4, rw - 4), 6);
+      px(ctx, rx0 + rw - 3, cy + 1, spec.bodyD, 2, 10);
+      if (!isBackFacing && spec.emblemA && spec.emblemB) {
+        pxLine(ctx, rx0 + 1, cy + 1, rx0 + rw - 2, cy + 8, spec.emblemA);
+        pxLine(ctx, rx0 + 1, cy + 2, rx0 + rw - 2, cy + 9, outline);
+        px(ctx, cx - 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy + 4, spec.emblemB, 2, 2);
+      } else if (pm.isBackDiag) {
+        px(ctx, cx + 2, cy + 3, spec.bodyH, 2, 5);
+      }
+      px(ctx, rx0, cy + 9, spec.beltM, rw, 2);
+      if (!isBackFacing) {
+        px(ctx, cx - 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy + 9, spec.buckle, isSideProfile ? 2 : 3, 2);
+      }
+      box(ctx, rx0, cy + 11, rw, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
+      box(ctx, tx0, cy - 1, twFull, 3, spec.yokeM, spec.yokeH, spec.bodyD, outline);
+      if (!isBackFacing && spec.emblemB) {
+        px(ctx, cx + 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy, spec.emblemB, 2, 2);
+      }
+    } else if (spec.silhouette === 'robe') {
+      // Layered archmage vestments with vertical embroidered stole & glowing belt gem
+      px(ctx, tx0, cy, outline, twFull, 11);
+      px(ctx, tx0 + 1, cy + 1, spec.bodyM, twIn, 9);
+      px(ctx, tx0 + 2, cy + 1, spec.bodyH, Math.min(4, twIn - 2), 8);
+      px(ctx, tx0 + twFull - 3, cy + 1, spec.bodyD, 2, 9);
+      if (!isBackFacing && spec.emblemA && spec.emblemB) {
+        px(ctx, cx - 1 + tw, cy + 1, spec.emblemA, isSideProfile ? 2 : 3, 9);
+        px(ctx, cx + tw, cy + 1, spec.emblemB, 1, 9);
+      } else if (pm.isBackDiag) {
+        px(ctx, cx + 3, cy + 1, spec.bodyH, 2, 7);
+      }
+      px(ctx, tx0 + 1, cy + 7, spec.beltM, twIn, 2);
+      if (!isBackFacing) {
+        px(ctx, cx - 1 + tw, cy + 6, spec.buckle, isSideProfile ? 2 : 3, 3);
+        px(ctx, cx + tw, cy + 7, '#ffffff', 1, 1);
+      }
+    } else if (spec.silhouette === 'apron') {
+      // Hearthstone Chef tunic with crisp ivory bib apron, neckerchief & brass waist buckle
+      px(ctx, tx0, cy, outline, twFull, 12);
+      px(ctx, tx0 + 1, cy + 1, spec.bodyM, twIn, 10);
+      px(ctx, tx0 + 2, cy + 1, spec.bodyH, Math.min(4, twIn - 3), 6);
+      px(ctx, tx0 + 1, cy + 1, spec.yokeM, twIn, 2);
+      px(ctx, tx0 + 2, cy + 1, spec.yokeH, Math.min(5, twIn - 2), 1);
+      if (!isBackFacing) {
+        // Crisp ivory chef apron bib centered over chest
+        const bibW = isSideProfile ? 5 : 6;
+        const bibX = cx - Math.floor(bibW / 2) + (isSideProfile ? 2 : pm.isFrontDiag ? 1 : 0);
+        px(ctx, bibX, cy + 3, spec.emblemA ?? '#f5f0e6', bibW, 6);
+        px(ctx, bibX + 1, cy + 3, '#ffffff', Math.max(2, bibW - 2), 2);
+      }
+      px(ctx, tx0 + 1, cy + 9, spec.beltM, twIn, 2);
+      if (!isBackFacing) {
+        px(ctx, cx - 1 + tw, cy + 9, spec.buckle, isSideProfile ? 2 : 3, 2);
+      }
+      box(ctx, tx0 + 1, cy + 11, twIn, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
+    } else {
+      // Sculpted Plate Cuirass or Forged Mail Hauberk with yoke, chest heraldry, belt & segmented tassets!
+      px(ctx, tx0, cy, outline, twFull, 12);
+      px(ctx, tx0 + 1, cy + 1, spec.bodyM, twIn, 10);
+      px(ctx, tx0 + 2, cy + 1, spec.bodyH, Math.min(5, twIn - 3), 6);
+      px(ctx, tx0 + twFull - 3, cy + 1, spec.bodyD, 2, 10);
+      px(ctx, tx0 + 1, cy + 1, spec.yokeM, twIn, spec.silhouette === 'hauberk' ? 3 : 2);
+      px(ctx, tx0 + 2, cy + 1, spec.yokeH, Math.min(6, twIn - 2), 1);
+      if (!isBackFacing && spec.emblemA && spec.emblemB) {
+        if (spec.emblemShape === 'cross') {
+          px(ctx, cx - 2 + tw, cy + 5, spec.emblemA, isSideProfile ? 3 : 5, 1);
+          px(ctx, cx + tw, cy + 3, spec.emblemA, 1, 5);
+          px(ctx, cx + tw, cy + 5, spec.emblemB, 1, 1);
+        } else if (spec.emblemShape === 'chevron') {
+          px(ctx, cx - 2 + tw, cy + 4, spec.emblemA, isSideProfile ? 3 : 5, 2);
+          px(ctx, cx - 1 + tw, cy + 6, spec.emblemA, isSideProfile ? 2 : 3, 2);
+          px(ctx, cx + tw, cy + 5, spec.emblemB, 1, 2);
+        } else if (spec.emblemShape === 'slash') {
+          pxLine(ctx, cx - 2 + tw, cy + 3, cx + 2 + Math.min(1, tw), cy + 7, spec.emblemA);
+          px(ctx, cx + tw, cy + 5, spec.emblemB, 2, 2);
+        } else if (spec.emblemShape === 'chalice') {
+          px(ctx, cx - 2 + tw, cy + 4, spec.emblemA, isSideProfile ? 3 : 5, 2);
+          px(ctx, cx - 1 + tw, cy + 6, spec.emblemA, 2, 2);
+          px(ctx, cx - 1 + tw, cy + 4, spec.emblemB, 2, 2);
+        } else if (spec.emblemShape === 'star') {
+          px(ctx, cx - 2 + tw, cy + 5, spec.emblemA, isSideProfile ? 3 : 5, 1);
+          px(ctx, cx + tw, cy + 3, spec.emblemA, 1, 5);
+          px(ctx, cx - 1 + tw, cy + 4, spec.emblemB, 2, 3);
+        } else {
+          // Diamond crest (Heartland / Mithril / Frostguard)
+          px(ctx, cx - 2 + tw, cy + 4, spec.emblemA, isSideProfile ? 3 : 4, 4);
+          px(ctx, cx - 1 + tw, cy + 5, spec.emblemB, 2, 2);
+        }
+      } else if (pm.isBackDiag) {
+        px(ctx, cx + 3, cy + 4, spec.bodyH, 2, 5);
+      }
+      px(ctx, tx0 + 1, cy + 9, spec.beltM, twIn, 2);
+      if (!isBackFacing) {
+        px(ctx, cx - 1 + tw, cy + 9, spec.buckle, isSideProfile ? 2 : 3, 2);
+      }
+      const halfT = Math.floor(twFull / 2);
+      box(ctx, tx0, cy + 11, halfT, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
+      box(ctx, tx0 + halfT, cy + 11, twFull - halfT, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
+    }
   } else {
     // Crisp defined starter cloth adventurer tunic with laced collar & buckled belt!
     px(ctx, tx0, cy, outline, twFull, 12);
@@ -4289,9 +5073,17 @@ function drawTorso(
         ? '#fb923c'
         : amulet === 'starlight_pendant'
           ? '#7dd3fc'
-          : amulet === 'harvesters_charm'
-            ? '#6ee787'
-            : '#fbbf24';
+          : amulet === 'frostheart_amulet'
+            ? '#67e8f9'
+            : amulet === 'imbued_heart_charm'
+              ? '#f43f5e'
+              : amulet === 'oak_focus_charm' || amulet === 'harvesters_charm'
+                ? '#4ade80'
+                : amulet === 'boar_tusk_amulet'
+                  ? '#f5efe6'
+                  : amulet === 'chef_spice_amulet'
+                    ? '#f87171'
+                    : '#fbbf24';
     const ax = isSideProfile ? 2 : pm.isFrontDiag ? 1 : 0;
     px(ctx, cx - 2 + ax, cy + 1, '#eab844', isSideProfile ? 3 : 4, 1);
     px(ctx, cx - 1 + ax, cy + 2, gem, 2, 2);
@@ -4429,67 +5221,346 @@ function drawHeadAndHelm(
     return;
   }
 
-  // 1. Equipped Plumed Steel Greathelm (iron_coif / vanguard_helm)
+  // 1. Equipped Full Greathelms, Warhelms, Nasal Helms & Woodland Hoods (all 5 directional views!)
+  const isPureSideHelm = !isFront && !isFrontDiag && !isBack && !isBackDiag;
+
   if ((helm === 'iron_coif' || helm === 'vanguard_helm') && !customStyle) {
+    const isVanguard = helm === 'vanguard_helm';
+    const domeM = isVanguard ? '#d8e3f2' : '#cfd9e8';
+    const domeH = isVanguard ? '#ffffff' : '#f0f6ff';
+    const domeD = isVanguard ? '#7c8ea8' : '#8a99b3';
+    const plumeM = isVanguard ? '#dc2626' : '#c9382e';
+    const plumeH = isVanguard ? '#fde047' : '#eab844';
     if (isFront || isBack) {
-      // Centered heroic crimson & gold helm crest crown!
-      px(ctx, hx + 4, hy - 3, outline, 4, 4);
-      px(ctx, hx + 5, hy - 2, '#eab844', 2, 2);
-      px(ctx, hx + 5, hy - 2, '#fffbeb', 1, 1);
-      px(ctx, hx + 4, hy - 1, '#c9382e', 4, 2);
+      px(ctx, hx + 4, hy - (isVanguard ? 4 : 3), outline, 4, isVanguard ? 5 : 4);
+      px(ctx, hx + 5, hy - (isVanguard ? 3 : 2), plumeH, 2, isVanguard ? 3 : 2);
+      px(ctx, hx + 5, hy - (isVanguard ? 3 : 2), '#fffbeb', 1, 1);
+      px(ctx, hx + 4, hy - 1, plumeM, 4, 2);
+      if (isVanguard) {
+        // Gilded side wings framing Vanguard Greathelm
+        px(ctx, hx - 1, hy + 1, outline, 2, 4);
+        px(ctx, hx + 11, hy + 1, outline, 2, 4);
+        px(ctx, hx, hy + 2, '#fde047', 1, 2);
+        px(ctx, hx + 11, hy + 2, '#fde047', 1, 2);
+      }
     } else if (isFrontDiag || isBackDiag) {
-      // 3/4 diagonal helm crest plume swept cleanly back-left
       px(ctx, hx, hy - 2, outline, 7, 3);
-      px(ctx, hx + 1, hy - 1, '#c9382e', 5, 2);
+      px(ctx, hx + 1, hy - 1, plumeM, 5, 2);
       px(ctx, hx + 2, hy - 3, outline, 6, 3);
-      px(ctx, hx + 3, hy - 2, '#eab844', 4, 2);
+      px(ctx, hx + 3, hy - 2, plumeH, 4, 2);
       px(ctx, hx + 4, hy - 2, '#fffbeb', 2, 1);
     } else {
-      // Flowing side-profile crimson & gold helm crest plume
       px(ctx, hx - 2, hy - 2, outline, 8, 3);
-      px(ctx, hx - 1, hy - 1, '#c9382e', 6, 2);
+      px(ctx, hx - 1, hy - 1, plumeM, 6, 2);
       px(ctx, hx + 1, hy - 3, outline, 7, 3);
-      px(ctx, hx + 2, hy - 2, '#eab844', 5, 2);
+      px(ctx, hx + 2, hy - 2, plumeH, 5, 2);
       px(ctx, hx + 3, hy - 2, '#fffbeb', 3, 1);
     }
-    // Polished steel dome with internal dark border
     px(ctx, hx + 1, hy, outline, 10, 11);
     px(ctx, hx, hy + 2, outline, 12, 8);
-    px(ctx, hx + 1, hy + 1, '#cfd9e8', 10, 9);
-    px(ctx, hx + 2, hy + 1, '#f0f6ff', 5, 3);
-    px(ctx, hx + 8, hy + 3, '#8a99b3', 3, 6);
+    px(ctx, hx + 1, hy + 1, domeM, 10, 9);
+    px(ctx, hx + 2, hy + 1, domeH, 5, 3);
+    px(ctx, hx + 8, hy + 3, domeD, 3, 6);
+    if (isVanguard) {
+      px(ctx, hx + 1, hy + 2, '#eab844', 10, 1);
+    }
     if (isBack) {
-      // Back-view crimson plume cascade + steel ridge + neck aventail!
-      px(ctx, hx + 4, hy + 1, '#c9382e', 4, 4);
-      px(ctx, hx + 5, hy + 1, '#eab844', 2, 3);
-      px(ctx, hx + 5, hy + 5, '#f0f6ff', 2, 4);
+      px(ctx, hx + 4, hy + 1, plumeM, 4, 4);
+      px(ctx, hx + 5, hy + 1, plumeH, 2, 3);
+      px(ctx, hx + 5, hy + 5, domeH, 2, 4);
       px(ctx, hx + 1, hy + 8, '#6c7a91', 10, 2);
     } else if (isBackDiag) {
-      // 3/4 Back: crimson plume sweeping rear-left + rear steel ridge + subtle right visor edge!
-      px(ctx, hx + 2, hy + 1, '#c9382e', 4, 4);
-      px(ctx, hx + 3, hy + 1, '#eab844', 2, 3);
-      px(ctx, hx + 4, hy + 5, '#f0f6ff', 2, 4);
+      px(ctx, hx + 2, hy + 1, plumeM, 4, 4);
+      px(ctx, hx + 3, hy + 1, plumeH, 2, 3);
+      px(ctx, hx + 4, hy + 5, domeH, 2, 4);
       px(ctx, hx + 1, hy + 8, '#6c7a91', 9, 2);
       px(ctx, hx + 9, hy + 4, outline, 2, 2);
-      px(ctx, hx + 10, hy + 4, '#bae6fd', 1, 1);
+      px(ctx, hx + 10, hy + 4, isVanguard ? '#fde047' : '#bae6fd', 1, 1);
     } else if (isFront) {
-      // Centered South-facing visor slit, nasal guard & symmetrical steel eye glints!
       px(ctx, hx + 2, hy + 4, outline, 8, 2);
-      px(ctx, hx + 5, hy + 4, '#f0f6ff', 2, 3);
-      px(ctx, hx + 3, hy + 4, '#bae6fd', 2, 1);
-      px(ctx, hx + 7, hy + 4, '#bae6fd', 2, 1);
+      px(ctx, hx + 5, hy + 4, isVanguard ? '#fde047' : domeH, 2, 3);
+      px(ctx, hx + 3, hy + 4, isVanguard ? '#fef08a' : '#bae6fd', 2, 1);
+      px(ctx, hx + 7, hy + 4, isVanguard ? '#fef08a' : '#bae6fd', 2, 1);
     } else if (isFrontDiag) {
-      // 3/4 Front: visor slightly angled right showing both eyes clearly!
       px(ctx, hx + 2, hy + 4, outline, 9, 2);
-      px(ctx, hx + 6, hy + 4, '#f0f6ff', 2, 3);
-      px(ctx, hx + 3, hy + 4, '#bae6fd', 2, 1);
-      px(ctx, hx + 8, hy + 4, '#bae6fd', 2, 1);
+      px(ctx, hx + 6, hy + 4, isVanguard ? '#fde047' : domeH, 2, 3);
+      px(ctx, hx + 3, hy + 4, isVanguard ? '#fef08a' : '#bae6fd', 2, 1);
+      px(ctx, hx + 8, hy + 4, isVanguard ? '#fef08a' : '#bae6fd', 2, 1);
     } else {
-      // Crisp side-profile visor slit, nasal guard & subtle steel eye glint!
-      px(ctx, hx + 3, hy + 4, outline, 8, 2);
-      px(ctx, hx + 6, hy + 4, '#f0f6ff', 2, 3);
-      px(ctx, hx + 4, hy + 4, '#bae6fd', 2, 1);
-      px(ctx, hx + 9, hy + 4, '#bae6fd', 1, 1);
+      px(ctx, hx + 4, hy + 4, outline, 7, 2);
+      px(ctx, hx + 6, hy + 4, isVanguard ? '#fde047' : domeH, 2, 3);
+      px(ctx, hx + 8, hy + 4, isVanguard ? '#fef08a' : '#bae6fd', 2, 1);
+    }
+    return;
+  }
+
+  // 1b. Menacing Horned Slayer Warhelms (Black / Imbued Violet / Obsidian Magma)
+  if (
+    (helm === 'slayer_helm' || helm === 'slayer_helm_imbued' || helm === 'slayer_helm_obsidian') &&
+    !customStyle
+  ) {
+    const isImbued = helm === 'slayer_helm_imbued';
+    const isObsidian = helm === 'slayer_helm_obsidian';
+    const eyeCol = isObsidian ? '#fb923c' : isImbued ? '#c084fc' : '#ef4444';
+    const eyeHi = isObsidian ? '#fef08a' : isImbued ? '#f3e8ff' : '#fecaca';
+    const hornM = isObsidian ? '#ea580c' : isImbued ? '#9333ea' : '#d6cfc2';
+    const hornH = isObsidian ? '#fde047' : isImbued ? '#e9d5ff' : '#ffffff';
+    // Twin curved warhelm horns
+    px(ctx, hx - 1, hy - 3, outline, 4, 4);
+    px(ctx, hx, hy - 2, hornM, 2, 3);
+    px(ctx, hx, hy - 2, hornH, 1, 1);
+    px(ctx, hx + 9, hy - 3, outline, 4, 4);
+    px(ctx, hx + 10, hy - 2, hornM, 2, 3);
+    px(ctx, hx + 10, hy - 2, hornH, 1, 1);
+    // Dark charcoal skull-plate shell
+    px(ctx, hx + 1, hy, outline, 10, 11);
+    px(ctx, hx, hy + 2, outline, 12, 8);
+    px(ctx, hx + 1, hy + 1, '#222029', 10, 9);
+    px(ctx, hx + 2, hy + 1, '#444052', 5, 3);
+    px(ctx, hx + 8, hy + 3, '#141218', 3, 6);
+    if (isBack) {
+      px(ctx, hx + 5, hy + 1, eyeCol, 2, 7);
+      px(ctx, hx + 1, hy + 8, '#141218', 10, 2);
+    } else if (isBackDiag) {
+      px(ctx, hx + 4, hy + 1, eyeCol, 2, 7);
+      px(ctx, hx + 1, hy + 8, '#141218', 9, 2);
+      px(ctx, hx + 9, hy + 4, eyeCol, 2, 1);
+    } else {
+      // Sculpted breather grille + glowing slayer eyes
+      const gx = isFront ? hx + 3 : isFrontDiag ? hx + 4 : hx + 6;
+      const gw = isPureSideHelm ? 4 : 6;
+      px(ctx, gx, hy + 7, '#575366', gw, 3);
+      px(ctx, gx + 1, hy + 8, '#141218', Math.max(2, gw - 2), 1);
+      if (isFront) {
+        px(ctx, hx + 2, hy + 4, outline, 8, 2);
+        px(ctx, hx + 3, hy + 4, eyeCol, 2, 2);
+        px(ctx, hx + 7, hy + 4, eyeCol, 2, 2);
+        px(ctx, hx + 3, hy + 4, eyeHi, 1, 1);
+        px(ctx, hx + 7, hy + 4, eyeHi, 1, 1);
+      } else if (isFrontDiag) {
+        px(ctx, hx + 2, hy + 4, outline, 9, 2);
+        px(ctx, hx + 4, hy + 4, eyeCol, 2, 2);
+        px(ctx, hx + 8, hy + 4, eyeCol, 2, 2);
+        px(ctx, hx + 4, hy + 4, eyeHi, 1, 1);
+        px(ctx, hx + 8, hy + 4, eyeHi, 1, 1);
+      } else {
+        px(ctx, hx + 5, hy + 4, outline, 6, 2);
+        px(ctx, hx + 7, hy + 4, eyeCol, 2, 2);
+        px(ctx, hx + 7, hy + 4, eyeHi, 1, 1);
+      }
+    }
+    return;
+  }
+
+  // 1c. Open-Face Forged Nasal / Barbute Helms (Bronze Pioneer, Bronze Bulwark, Heartland Forged)
+  if (
+    (helm === 'bronze_traveler_helm' || helm === 'bronze_bulwark_helm' || helm === 'heartland_ward_helm') &&
+    !customStyle
+  ) {
+    const isHeartland = helm === 'heartland_ward_helm';
+    const isBulwark = helm === 'bronze_bulwark_helm';
+    const mCol = isHeartland ? '#aeb8c7' : isBulwark ? '#c97e36' : '#b87130';
+    const hCol = isHeartland ? '#edf4fc' : isBulwark ? '#ffe0a8' : '#ebb06c';
+    const dCol = isHeartland ? '#5a6473' : '#703e14';
+    const bandCol = isHeartland ? '#1f633a' : isBulwark ? '#b91c1c' : '#854d1b';
+    if (isBulwark) {
+      px(ctx, hx + 4, hy - 2, outline, 4, 3);
+      px(ctx, hx + 5, hy - 1, '#dc2626', 2, 2);
+    }
+    px(ctx, hx + 1, hy, outline, isPureSideHelm ? 9 : 10, 11);
+    px(ctx, hx + (isPureSideHelm ? 1 : 0), hy + 2, outline, isPureSideHelm ? 10 : 12, 8);
+    px(ctx, hx + 1, hy + 1, mCol, isPureSideHelm ? 9 : 10, 9);
+    px(ctx, hx + 2, hy + 1, hCol, isPureSideHelm ? 5 : 6, 3);
+    px(ctx, hx + 1, hy + 3, bandCol, isPureSideHelm ? 9 : 10, 1);
+    if (isBack) {
+      px(ctx, hx + 1, hy + 7, dCol, 10, 3);
+      px(ctx, hx + 5, hy + 1, hCol, 2, 6);
+    } else if (isBackDiag) {
+      px(ctx, hx + 1, hy + 7, dCol, 9, 3);
+      px(ctx, hx + 4, hy + 1, hCol, 2, 6);
+      px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 3);
+    } else if (isPureSideHelm) {
+      // Clean side profile face tucked under nasal helm brow
+      px(ctx, hx + 5, hy + 4, '#c4926c', 5, 6);
+      px(ctx, hx + 6, hy + 5, '#f2cca8', 4, 5);
+      px(ctx, hx + 7, hy + 6, '#18141c', 2, 2);
+      px(ctx, hx + 7, hy + 6, '#ffffff', 1, 1);
+      px(ctx, hx + 1, hy + 4, mCol, 4, 6);
+      px(ctx, hx + 1, hy + 7, dCol, 4, 3);
+    } else {
+      const fx = isFront ? hx + 2 : hx + 3;
+      const fw = isFront ? 8 : 7;
+      px(ctx, fx, hy + 4, '#c4926c', fw, 6);
+      px(ctx, fx, hy + 5, '#f2cca8', fw, 5);
+      const eL = isFront ? hx + 3 : hx + 4;
+      const eR = isFront ? hx + 7 : hx + 8;
+      px(ctx, eL, hy + 6, '#18141c', 2, 2);
+      px(ctx, eR, hy + 6, '#18141c', 2, 2);
+      px(ctx, eL, hy + 6, '#ffffff', 1, 1);
+      px(ctx, eR, hy + 6, '#ffffff', 1, 1);
+      // Forged nasal guard bar down bridge of nose
+      px(ctx, isFront ? hx + 5 : hx + 6, hy + 4, hCol, 2, 4);
+      px(ctx, isFront ? hx + 1 : hx + 1, hy + 4, dCol, 1, 6);
+      if (isFront) px(ctx, hx + 10, hy + 4, dCol, 1, 6);
+    }
+    return;
+  }
+
+  // 1d. Endgame & Specialty Full Greathelms (Dune Sunhelm, Frostguard, Ashen Warhelm, Sanctuary Crown-Helm)
+  if (
+    (helm === 'dune_sunhelm' ||
+      helm === 'frostguard_helm' ||
+      helm === 'ashen_warhelm' ||
+      helm === 'sanctuary_helm') &&
+    !customStyle
+  ) {
+    const isDune = helm === 'dune_sunhelm';
+    const isFrost = helm === 'frostguard_helm';
+    const isAshen = helm === 'ashen_warhelm';
+    const domeM = isDune ? '#e5b94c' : isFrost ? '#7db8d6' : isAshen ? '#383336' : '#e6edf5';
+    const domeH = isDune ? '#fff7cc' : isFrost ? '#e0f7ff' : isAshen ? '#6e646a' : '#ffffff';
+    const domeD = isDune ? '#9c6e18' : isFrost ? '#35607d' : isAshen ? '#1c181a' : '#8c9bb0';
+    const trimCol = isDune ? '#f8fafc' : isFrost ? '#22d3ee' : isAshen ? '#fb923c' : '#eab308';
+    const eyeCol = isDune ? '#fef08a' : isFrost ? '#67e8f9' : isAshen ? '#fb923c' : '#34d399';
+    if (isFrost || isAshen) {
+      // Swept frost/iron horns
+      px(ctx, hx - 1, hy - 3, outline, 4, 4);
+      px(ctx, hx, hy - 2, isFrost ? '#e0f7ff' : '#a8a29e', 2, 3);
+      px(ctx, hx + 9, hy - 3, outline, 4, 4);
+      px(ctx, hx + 10, hy - 2, isFrost ? '#ffffff' : '#d6d3d1', 2, 3);
+    } else if (isDune) {
+      // Sunburst crown spike & billowing white desert keffiyeh neck-cloth
+      px(ctx, hx + 4, hy - 3, outline, 4, 4);
+      px(ctx, hx + 5, hy - 2, '#fef08a', 2, 3);
+      px(ctx, hx - 1, hy + 6, outline, 3, 5);
+      px(ctx, hx, hy + 7, '#f8fafc', 2, 3);
+    } else {
+      // Sanctuary gilded crown wings & emerald crest jewel
+      px(ctx, hx + 3, hy - 3, outline, 6, 4);
+      px(ctx, hx + 4, hy - 2, '#eab308', 4, 3);
+      px(ctx, hx + 5, hy - 2, '#34d399', 2, 2);
+      px(ctx, hx - 1, hy + 1, outline, 2, 4);
+      px(ctx, hx + 11, hy + 1, outline, 2, 4);
+      px(ctx, hx, hy + 2, '#fef08a', 1, 2);
+      px(ctx, hx + 11, hy + 2, '#fef08a', 1, 2);
+    }
+    px(ctx, hx + 1, hy, outline, 10, 11);
+    px(ctx, hx, hy + 2, outline, 12, 8);
+    px(ctx, hx + 1, hy + 1, domeM, 10, 9);
+    px(ctx, hx + 2, hy + 1, domeH, 5, 3);
+    px(ctx, hx + 8, hy + 3, domeD, 3, 6);
+    px(ctx, hx + 1, hy + 2, trimCol, 10, 1);
+    if (isBack) {
+      px(ctx, hx + 5, hy + 1, trimCol, 2, 8);
+      px(ctx, hx + 1, hy + 8, isDune ? '#f8fafc' : domeD, 10, 2);
+    } else if (isBackDiag) {
+      px(ctx, hx + 4, hy + 1, trimCol, 2, 8);
+      px(ctx, hx + 1, hy + 8, isDune ? '#f8fafc' : domeD, 9, 2);
+      px(ctx, hx + 9, hy + 4, eyeCol, 2, 1);
+    } else if (isFront) {
+      px(ctx, hx + 2, hy + 4, outline, 8, 2);
+      px(ctx, hx + 5, hy + 4, trimCol, 2, 3);
+      px(ctx, hx + 3, hy + 4, eyeCol, 2, 1);
+      px(ctx, hx + 7, hy + 4, eyeCol, 2, 1);
+    } else if (isFrontDiag) {
+      px(ctx, hx + 2, hy + 4, outline, 9, 2);
+      px(ctx, hx + 6, hy + 4, trimCol, 2, 3);
+      px(ctx, hx + 3, hy + 4, eyeCol, 2, 1);
+      px(ctx, hx + 8, hy + 4, eyeCol, 2, 1);
+    } else {
+      px(ctx, hx + 4, hy + 4, outline, 7, 2);
+      px(ctx, hx + 6, hy + 4, trimCol, 2, 3);
+      px(ctx, hx + 8, hy + 4, eyeCol, 2, 1);
+    }
+    return;
+  }
+
+  // 1e. Woodland Hoods, Runewoven Cowls & Herbalist Botanical Hood
+  if ((helm === 'briarstalker_hood' || helm === 'oak_runecowl' || helm === 'herbalist_hood') && !customStyle) {
+    const isOak = helm === 'oak_runecowl';
+    const isHerbalist = helm === 'herbalist_hood';
+    const hoodM = isOak ? '#5c3d24' : isHerbalist ? '#3a6e4c' : '#25422c';
+    const hoodH = isOak ? '#8c5f3a' : isHerbalist ? '#62a878' : '#3d6e48';
+    const hoodD = isOak ? '#362212' : isHerbalist ? '#21422c' : '#142618';
+    const trimCol = isOak ? '#4ade80' : isHerbalist ? '#fde047' : '#eab308';
+    if (!isFront && !isBack) {
+      const tailW = isFrontDiag ? 3 : 4;
+      px(ctx, hx - (tailW - 1), hy + 3, outline, tailW, 5);
+      px(ctx, hx - (tailW - 2), hy + 4, hoodD, tailW - 1, 3);
+    }
+    px(ctx, hx + 1, hy, outline, 10, 11);
+    px(ctx, hx, hy + 2, outline, 12, 8);
+    px(ctx, hx + 1, hy + 1, hoodM, 10, 9);
+    px(ctx, hx + 2, hy + 1, hoodH, 6, 3);
+    px(ctx, hx + 2, hy + 2, trimCol, 8, 1);
+    if (isHerbalist) {
+      // Tiny golden sunleaf blossom sprig tucked at crown of Herbalist Hood
+      px(ctx, hx + 8, hy, '#4ade80', 2, 2);
+      px(ctx, hx + 9, hy - 1, '#fef08a', 2, 2);
+    }
+    if (isBack) {
+      px(ctx, hx + 2, hy + 6, hoodD, 8, 4);
+      px(ctx, hx + 5, hy + 6, trimCol, 2, 3);
+    } else if (isBackDiag) {
+      px(ctx, hx + 2, hy + 5, hoodD, 7, 5);
+      px(ctx, hx + 9, hy + 5, '#c4926c', 1, 3);
+    } else if (isPureSideHelm) {
+      px(ctx, hx + 5, hy + 3, hoodD, 5, 7);
+      px(ctx, hx + 6, hy + 4, '#c4926c', 4, 6);
+      px(ctx, hx + 7, hy + 4, '#f2cca8', 3, 5);
+      px(ctx, hx + 7, hy + 5, isOak ? '#34d399' : '#18141c', 2, 2);
+      px(ctx, hx + 7, hy + 5, '#ffffff', 1, 1);
+    } else {
+      px(ctx, hx + 2, hy + 3, '#c4926c', 8, 6);
+      px(ctx, isFront ? hx + 2 : hx + 3, hy + 4, '#f2cca8', isFront ? 8 : 7, 5);
+      if (isOak) px(ctx, isFront ? hx + 5 : hx + 6, hy + 2, '#86efac', 2, 2);
+      const eyeCol = isOak ? '#34d399' : '#18141c';
+      const eL = isFront ? hx + 3 : hx + 4;
+      const eR = isFront ? hx + 7 : hx + 8;
+      px(ctx, eL, hy + 5, eyeCol, 2, 2);
+      px(ctx, eR, hy + 5, eyeCol, 2, 2);
+      px(ctx, eL, hy + 5, '#ffffff', 1, 1);
+      px(ctx, eR, hy + 5, '#ffffff', 1, 1);
+    }
+    return;
+  }
+
+  // 1f. Prospector's Miner Helm (brushed brass-iron dome with glowing headlamp crystal!)
+  if (helm === 'prospector_helm' && !customStyle) {
+    px(ctx, hx + 1, hy, outline, isPureSideHelm ? 9 : 10, 11);
+    px(ctx, hx + (isPureSideHelm ? 1 : 0), hy + 2, outline, isPureSideHelm ? 10 : 12, 8);
+    px(ctx, hx + 1, hy + 1, '#a17335', isPureSideHelm ? 9 : 10, 4);
+    px(ctx, hx + 2, hy + 1, '#e0b35e', isPureSideHelm ? 5 : 6, 2);
+    px(ctx, hx + (isPureSideHelm ? 1 : 0), hy + 4, '#6b4719', isPureSideHelm ? 10 : 12, 1);
+    if (!isBack && !isBackDiag) {
+      // Glowing warm lantern headlamp mounted on the miner's brow
+      const lx = isFront ? hx + 4 : isFrontDiag ? hx + 5 : hx + 8;
+      px(ctx, lx, hy + 1, outline, 4, 3);
+      px(ctx, lx + 1, hy + 1, '#fde047', 2, 2);
+      px(ctx, lx + 1, hy + 1, '#ffffff', 1, 1);
+    }
+    if (isBack) {
+      px(ctx, hx + 1, hy + 5, '#593818', 10, 5);
+      px(ctx, hx + 4, hy + 10, '#c4926c', 4, 1);
+    } else if (isBackDiag) {
+      px(ctx, hx + 1, hy + 5, '#593818', 8, 5);
+      px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 3);
+    } else if (isPureSideHelm) {
+      px(ctx, hx + 1, hy + 5, '#593818', 4, 5);
+      px(ctx, hx + 5, hy + 5, '#c4926c', 5, 5);
+      px(ctx, hx + 6, hy + 5, '#f2cca8', 4, 5);
+      px(ctx, hx + 7, hy + 6, '#18141c', 2, 2);
+      px(ctx, hx + 7, hy + 6, '#ffffff', 1, 1);
+    } else {
+      const fx = isFront ? hx + 2 : hx + 3;
+      const fw = isFront ? 8 : 7;
+      px(ctx, fx, hy + 5, '#f2cca8', fw, 5);
+      const eL = isFront ? hx + 3 : hx + 4;
+      const eR = isFront ? hx + 7 : hx + 8;
+      px(ctx, eL, hy + 6, '#18141c', 2, 2);
+      px(ctx, eR, hy + 6, '#18141c', 2, 2);
+      px(ctx, eL, hy + 6, '#ffffff', 1, 1);
+      px(ctx, eR, hy + 6, '#ffffff', 1, 1);
     }
     return;
   }
@@ -4701,17 +5772,52 @@ function drawHeadAndHelm(
     }
   }
 
-  // Crown of Embers circlet resting boldly across the brow!
-  if (helm === 'crown_of_embers') {
+  // Over-hair Circlets, Sovereign Crowns, Roguish Bandanas & Ribbon Caps!
+  if (helm === 'crown_of_embers' || helm === 'emberglass_diadem' || helm === 'starlight_sovereign_helm') {
+    const isStarlight = helm === 'starlight_sovereign_helm';
+    const isEmberglass = helm === 'emberglass_diadem';
+    const bandM = isStarlight ? '#94a8d9' : isEmberglass ? '#d97706' : '#f5c94c';
+    const spikeM = isStarlight ? '#e0f2fe' : isEmberglass ? '#fbbf24' : '#e5b94c';
+    const gemCol = isStarlight ? '#7dd3fc' : isEmberglass ? '#f97316' : '#ef4444';
+    const gemHi = isStarlight ? '#ffffff' : '#fef08a';
     px(ctx, hx + (isPureSide ? 1 : 0), hy + 2, outline, isPureSide ? 10 : 12, 3);
-    px(ctx, hx + (isPureSide ? 2 : 1), hy + 3, '#f5c94c', isPureSide ? 8 : 10, 1);
-    px(ctx, hx + (isPureSide ? 2 : 1), hy + 1, '#e5b94c', 2, 3);
-    px(ctx, hx + (isPureSide ? 8 : 9), hy + 1, '#e5b94c', 2, 3);
+    px(ctx, hx + (isPureSide ? 2 : 1), hy + 3, bandM, isPureSide ? 8 : 10, 1);
+    px(ctx, hx + (isPureSide ? 2 : 1), hy + 1, spikeM, 2, 3);
+    px(ctx, hx + (isPureSide ? 8 : 9), hy + 1, spikeM, 2, 3);
+    if (isStarlight) {
+      // Taller 3-point celestial sovereign crest prongs
+      px(ctx, hx + (isPureSide ? 4 : 5), hy - 2, outline, 2, 4);
+      px(ctx, hx + (isPureSide ? 4 : 5), hy - 1, '#fde047', 2, 3);
+    }
     if (!isBack && !isBackDiag) {
       const gx = isFront ? 5 : isFrontDiag ? 6 : 7;
-      px(ctx, hx + gx - 1, hy, '#fde68a', 3, 4);
-      px(ctx, hx + gx, hy + 1, '#ef4444', 1, 2);
-      px(ctx, hx + gx, hy + 1, '#fff5b8', 1, 1);
+      px(ctx, hx + gx - 1, hy, isStarlight ? '#bae6fd' : '#fde68a', 3, 4);
+      px(ctx, hx + gx, hy + 1, gemCol, 1, 2);
+      px(ctx, hx + gx, hy + 1, gemHi, 1, 1);
+    }
+  } else if (helm === 'cutthroat_bandana') {
+    // Roguish crimson cloth bandana wrapped tight across brow with knotted tail trailing behind!
+    px(ctx, hx + (isPureSide ? 1 : 0), hy + 1, outline, isPureSide ? 10 : 12, 4);
+    px(ctx, hx + (isPureSide ? 2 : 1), hy + 2, '#b91c1c', isPureSide ? 8 : 10, 2);
+    px(ctx, hx + (isPureSide ? 2 : 1), hy + 2, '#ef4444', isPureSide ? 5 : 6, 1);
+    if (isBack || isBackDiag) {
+      px(ctx, hx + (isBack ? 5 : 3), hy + 3, '#fde047', 2, 2);
+      px(ctx, hx + (isBack ? 4 : 2), hy + 5, '#991b1b', 2, 4);
+      px(ctx, hx + (isBack ? 6 : 4), hy + 5, '#dc2626', 2, 3);
+    } else if (!isFront) {
+      // Fluttering bandana knot tails trailing behind rear of head on side/front-diag
+      px(ctx, hx - 2, hy + 3, outline, 3, 4);
+      px(ctx, hx - 1, hy + 4, '#dc2626', 2, 3);
+    }
+  } else if (helm === 'pq_ribbon_cap') {
+    // Jaunty royal-indigo Vault adventurer beret with gold ribbon pin & trailing ribbon tail!
+    px(ctx, hx, hy - 2, outline, isPureSide ? 10 : 12, 6);
+    px(ctx, hx + 1, hy - 1, '#3b4ca8', isPureSide ? 8 : 10, 4);
+    px(ctx, hx + 2, hy - 1, '#6378e0', isPureSide ? 5 : 6, 2);
+    px(ctx, hx + 1, hy + 2, '#eab308', isPureSide ? 8 : 10, 1);
+    if (!isFront) {
+      px(ctx, hx - 2, hy + 1, outline, 3, 5);
+      px(ctx, hx - 1, hy + 2, '#fde047', 2, 3);
     }
   }
 }
@@ -6209,6 +7315,45 @@ function drawSkillingProp(
   }
 }
 
+interface CapePalette {
+  dark: string;
+  mid: string;
+  hi: string;
+  trim: string;
+  accent?: 'stars' | 'embers' | 'fur' | 'herald' | 'wings';
+}
+
+const CAPE_VISUAL_PALETTES: Record<string, CapePalette> = {
+  starfall_novice_cape: { dark: '#1e3a5f', mid: '#2f659c', hi: '#60a5fa', trim: '#fde047' },
+  traveler_cloak: { dark: '#7a1919', mid: '#c4322d', hi: '#f05d54', trim: '#eab844' },
+  wolf_pelt_cloak: { dark: '#3b3733', mid: '#635d56', hi: '#9e978e', trim: '#e2e8f0', accent: 'fur' },
+  valenhold_diary_cape: { dark: '#172554', mid: '#25489c', hi: '#60a5fa', trim: '#facc15', accent: 'herald' },
+  mirrorlake_diary_cape: { dark: '#114a5c', mid: '#1d7a94', hi: '#67e8f9', trim: '#e0f2fe' },
+  whisperwood_diary_cape: { dark: '#144225', mid: '#236e3d', hi: '#4ade80', trim: '#fde047' },
+  ironpeak_diary_cape: { dark: '#2e2a2d', mid: '#524b50', hi: '#8c8189', trim: '#fb923c', accent: 'embers' },
+  meadows_diary_cape: { dark: '#35521d', mid: '#56852f', hi: '#a3e635', trim: '#fef08a' },
+  sunbrook_diary_cape: { dark: '#784414', mid: '#b86d1f', hi: '#fbbf24', trim: '#7dd3fc' },
+  ironpeak_depths_diary_cape: { dark: '#242938', mid: '#424c66', hi: '#7b8cb5', trim: '#f59e0b' },
+  blightwood_diary_cape: { dark: '#2b1b3d', mid: '#4e316e', hi: '#8a5ec2', trim: '#a3e635' },
+  heartland_diary_cape: { dark: '#19472c', mid: '#2c7548', hi: '#5ec282', trim: '#f59e0b', accent: 'herald' },
+  angler_cape: { dark: '#184a36', mid: '#2f855a', hi: '#68d391', trim: '#f6e05e' },
+  pq_wing_cloak: { dark: '#242b6b', mid: '#4353bd', hi: '#7dd3fc', trim: '#fef08a', accent: 'wings' },
+  vanguard_cloak: { dark: '#7f1d1d', mid: '#b91c1c', hi: '#f87171', trim: '#fde047', accent: 'herald' },
+  crypt_warden_cloak: { dark: '#271e2b', mid: '#4b3854', hi: '#8a6899', trim: '#f59e0b' },
+  catacombs_diary_cape: { dark: '#252130', mid: '#463f5c', hi: '#7f74a3', trim: '#e2d5c1' },
+  citadel_diary_cape: { dark: '#2c2529', mid: '#5c262e', hi: '#a34350', trim: '#d1d5db', accent: 'herald' },
+  dunes_diary_cape: { dark: '#7c3614', mid: '#c45b23', hi: '#f59e0b', trim: '#fef08a' },
+  frostcrown_mantle: { dark: '#244e6b', mid: '#488ab5', hi: '#a5e3ff', trim: '#ffffff', accent: 'fur' },
+  frostpeak_diary_cape: { dark: '#1f425e', mid: '#3b7aa6', hi: '#93d5fa', trim: '#e0f2fe', accent: 'fur' },
+  starlight_mantle: { dark: '#1c2b59', mid: '#3a5ec4', hi: '#7dd3fc', trim: '#fde047', accent: 'stars' },
+  starlight_sovereign_cloak: { dark: '#121940', mid: '#273885', hi: '#7dd3fc', trim: '#fef08a', accent: 'stars' },
+  sanctuary_mantle: { dark: '#8c9bb0', mid: '#dce5f0', hi: '#ffffff', trim: '#eab308', accent: 'herald' },
+  heartwood_sovereign_mantle: { dark: '#1b3d24', mid: '#306e3f', hi: '#6ee787', trim: '#fbbf24', accent: 'herald' },
+  caldera_ash_mantle: { dark: '#1c1924', mid: '#3a2433', hi: '#7c2d12', trim: '#fb923c', accent: 'embers' },
+  caldera_diary_cape: { dark: '#241417', mid: '#592020', hi: '#b91c1c', trim: '#fde047', accent: 'embers' },
+  alchemist_satchel: { dark: '#1c3d35', mid: '#2f6e5e', hi: '#5ec4a8', trim: '#f59e0b' }
+};
+
 function drawCapeAndQuiverBehind(
   ctx: CanvasRenderingContext2D,
   classId: ClassId,
@@ -6227,22 +7372,21 @@ function drawCapeAndQuiverBehind(
   const fl = pm.capeFlare;
 
   // Flowing cloak (either equipped cape, custom cloakTint, OR Bowman's iconic emerald ranger cloak!)
-  const hasRangerCloak = !cape && !cloakTint && armor === 'scout_jerkin';
+  const hasRangerCloak = !cape && !cloakTint && (armor === 'scout_jerkin' || armor === 'briarstalker_jerkin');
   const isRearCapeLayer = pm.isBackView || Boolean(pm.isBackDiag);
   if ((cape || cloakTint || hasRangerCloak) && backPass === isRearCapeLayer) {
-    const pal = cloakTint
+    const pal: CapePalette = cloakTint
       ? { dark: shadeHex(cloakTint, 0.65), mid: cloakTint, hi: shadeHex(cloakTint, 1.3), trim: '#facc15' }
       : hasRangerCloak
-        ? { dark: '#1b4a28', mid: '#2d7540', hi: '#4da864', trim: '#eab844' }
-        : cape === 'caldera_ash_mantle'
-          ? { dark: '#1c1924', mid: '#3a2433', hi: '#7c2d12', trim: '#fb923c' }
-          : cape === 'starlight_mantle'
-            ? { dark: '#1c2b59', mid: '#3a5ec4', hi: '#7dd3fc', trim: '#fde047' }
-            : cape === 'crypt_warden_cloak'
-              ? { dark: '#271e2b', mid: '#4b3854', hi: '#8a6899', trim: '#f59e0b' }
-              : cape === 'angler_cape'
-                ? { dark: '#184a36', mid: '#2f855a', hi: '#68d391', trim: '#f6e05e' }
-                : { dark: '#7a1919', mid: '#c4322d', hi: '#f05d54', trim: '#eab844' };
+        ? armor === 'briarstalker_jerkin'
+          ? { dark: '#142919', mid: '#1f5e36', hi: '#4ade80', trim: '#eab308' }
+          : { dark: '#1b4a28', mid: '#2d7540', hi: '#4da864', trim: '#eab844' }
+        : (cape && CAPE_VISUAL_PALETTES[cape]) || {
+            dark: '#7a1919',
+            mid: '#c4322d',
+            hi: '#f05d54',
+            trim: '#eab844'
+          };
 
     if (pm.isBackView) {
       // Tapered dramatic cloak draped smoothly between the shoulders so BOTH arms stay clearly readable!
@@ -6253,6 +7397,21 @@ function drawCapeAndQuiverBehind(
       px(ctx, cx - 4, cy + 2, pal.hi, 4, 10);
       px(ctx, cx + 2, cy + 4, pal.dark, 3, 9);
       px(ctx, cx - 6, cy + 13, pal.trim, 12, 1);
+      if (pal.accent === 'fur') {
+        px(ctx, cx - 5, cy + 1, pal.trim, 10, 2);
+      } else if (pal.accent === 'herald') {
+        px(ctx, cx - 1, cy + 3, pal.trim, 2, 9);
+      } else if (pal.accent === 'wings') {
+        px(ctx, cx - 5, cy + 5, '#e0f2fe', 2, 5);
+        px(ctx, cx + 3, cy + 5, '#e0f2fe', 2, 5);
+      } else if (pal.accent === 'stars') {
+        px(ctx, cx - 3, cy + 5, '#ffffff', 1, 1);
+        px(ctx, cx + 2, cy + 8, '#fef08a', 1, 1);
+        px(ctx, cx - 1, cy + 10, '#7dd3fc', 1, 1);
+      } else if (pal.accent === 'embers') {
+        px(ctx, cx - 3, cy + 8, '#fb923c', 1, 1);
+        px(ctx, cx + 2, cy + 10, '#fde047', 1, 1);
+      }
     } else if (pm.isBackDiag) {
       // Graceful tapered 3/4-back cloak flowing rear-left while leaving leading right shoulder & arm fully clear!
       const dFl = Math.min(2, fl);
@@ -6262,11 +7421,24 @@ function drawCapeAndQuiverBehind(
       px(ctx, cx - 7 - dFl, cy + 4, pal.mid, 8 + dFl, 10);
       px(ctx, cx - 5 - Math.floor(dFl / 2), cy + 2, pal.hi, 3, 10);
       px(ctx, cx - 7 - dFl, cy + 13, pal.trim, 8 + dFl, 1);
+      if (pal.accent === 'fur') {
+        px(ctx, cx - 6, cy + 1, pal.trim, 8, 2);
+      } else if (pal.accent === 'herald') {
+        px(ctx, cx - 4 - Math.floor(dFl / 2), cy + 4, pal.trim, 2, 8);
+      } else if (pal.accent === 'stars') {
+        px(ctx, cx - 5 - dFl, cy + 6, '#ffffff', 1, 1);
+        px(ctx, cx - 2, cy + 9, '#fef08a', 1, 1);
+      } else if (pal.accent === 'embers') {
+        px(ctx, cx - 5 - dFl, cy + 9, '#fb923c', 1, 1);
+      }
     } else if (pm.isFrontView) {
       // Symmetrical cape peeking neatly behind both shoulders when facing South!
       px(ctx, cx - 7, cy + 2, pal.dark, 14, 13);
       px(ctx, cx - 6, cy + 3, pal.mid, 12, 11);
       px(ctx, cx - 6, cy + 14, pal.trim, 12, 1);
+      if (pal.accent === 'fur') {
+        px(ctx, cx - 7, cy + 1, pal.trim, 14, 2);
+      }
     } else if (pm.isFrontDiag) {
       // 3/4 Front cape flowing neatly behind back-left shoulder
       const dFl = Math.min(2, fl);
@@ -6274,6 +7446,9 @@ function drawCapeAndQuiverBehind(
       px(ctx, cx - 7 - dFl, cy + 3, pal.mid, 10 + dFl, 11);
       px(ctx, cx - 6 - Math.floor(dFl / 2), cy + 3, pal.hi, 2, 9);
       px(ctx, cx - 7 - dFl, cy + 14, pal.trim, 10 + dFl, 1);
+      if (pal.accent === 'fur') {
+        px(ctx, cx - 7, cy + 1, pal.trim, 10, 2);
+      }
     } else {
       // Flowing tapered side-profile cloak trailing cleanly off the back shoulder
       const sFl = Math.min(3, fl);
@@ -6282,12 +7457,16 @@ function drawCapeAndQuiverBehind(
       px(ctx, cx - 6 - sFl, cy + 2, pal.mid, 4 + sFl, 12);
       px(ctx, cx - 5 - Math.floor(sFl / 2), cy + 2, pal.hi, 2, 10);
       px(ctx, cx - 8 - sFl, cy + 14, pal.trim, 6 + sFl, 1);
-      if (cape === 'starlight_mantle') {
+      if (pal.accent === 'fur') {
+        px(ctx, cx - 7 - sFl, cy + 1, pal.trim, 5, 2);
+      } else if (pal.accent === 'stars') {
         px(ctx, cx - 6 - sFl, cy + 6, '#ffffff', 1, 1);
         px(ctx, cx - 4 - sFl, cy + 10, '#fef08a', 1, 1);
-      } else if (cape === 'caldera_ash_mantle') {
+      } else if (pal.accent === 'embers') {
         px(ctx, cx - 6 - sFl, cy + 8, '#fb923c', 1, 1);
         px(ctx, cx - 4 - sFl, cy + 11, '#fde047', 1, 1);
+      } else if (pal.accent === 'wings') {
+        px(ctx, cx - 7 - sFl, cy + 5, '#e0f2fe', 2, 5);
       }
     }
   }
@@ -6973,9 +8152,9 @@ export function getFullCharacterSprite(
     // 6. Sculpted Torso + Belt + Tassets + Amulet
     drawTorso(ctx, classId, pose, cx, cy, eq.armor, eq.amulet, outlineColor, effAimDeg);
 
-    // 7. Back Pauldron over rear shoulder joint (omitted in pure side profile so chest silhouette stays clean!)
-    if (!isCleanSideProfile) {
-      drawPauldron(ctx, shBX - 2, shY - 2, style, false);
+    // 7. Back Pauldron over rear shoulder joint (omitted in pure side profile; drawn after cape on North view for left/right symmetry!)
+    if (!isCleanSideProfile && !pm.isBackView) {
+      drawPauldron(ctx, pm.isFrontView ? shBX - 3 : shBX - 2, shY - 2, style, false);
     }
 
     // 8. Defined Head / Helm / Hat / Hood / Hair + Eyewear Overlay
@@ -7029,7 +8208,10 @@ export function getFullCharacterSprite(
       drawBowDrawingArmForeground(ctx, pose, cx, cy, style, effAimDeg);
     }
 
-    // 13. Front Pauldron capping the near/weapon shoulder cleanly!
+    // 13. Front Pauldron (+ symmetrical left pauldron on North view) capping shoulders cleanly!
+    if (pm.isBackView) {
+      drawPauldron(ctx, shBX - 3, shY - 2, style, true);
+    }
     const frontPauldronX =
       isCleanSideProfile || pm.isFrontView || pm.isBackView ? shFX - 3 : shFX - 2;
     drawPauldron(ctx, frontPauldronX, shY - 2, style, true);
@@ -7098,3 +8280,86 @@ export function getCharacterSprite(
   characterPortraitCache.set(key, cropped);
   return cropped;
 }
+
+const DEDICATED_HELM_VISUALS = new Set<string>([
+  'iron_coif',
+  'crown_of_embers',
+  'pq_ribbon_cap',
+  'slayer_helm',
+  'vanguard_helm',
+  'dune_sunhelm',
+  'frostguard_helm',
+  'caldera_obsidian_helm',
+  'briarstalker_hood',
+  'slayer_helm_imbued',
+  'slayer_helm_obsidian',
+  'oak_runecowl',
+  'bronze_bulwark_helm',
+  'cutthroat_bandana',
+  'ashen_warhelm',
+  'emberglass_diadem',
+  'sanctuary_helm',
+  'bronze_traveler_helm',
+  'heartland_ward_helm',
+  'starlight_sovereign_helm',
+  'prospector_helm',
+  'herbalist_hood'
+]);
+
+const DEDICATED_BOOT_VISUALS = new Set<string>([
+  'strider_boots',
+  'vanguard_greaves',
+  'dune_strider_boots',
+  'frostguard_boots',
+  'caldera_magma_greaves',
+  'briarstalker_boots',
+  'slime_spongy_boots',
+  'wolf_stride_boots',
+  'bronze_bulwark_greaves',
+  'ashen_warboots',
+  'bronze_traveler_boots',
+  'heartland_ward_greaves'
+]);
+
+const DEDICATED_GLOVE_VISUALS = new Set<string>([
+  'starfall_training_gloves',
+  'leather_bracers',
+  'crypt_gauntlets',
+  'astral_gloves',
+  'woodsman_grips',
+  'vanguard_gauntlets',
+  'frostguard_gauntlets',
+  'caldera_cinder_gauntlets',
+  'dune_gauntlets',
+  'boarhide_bracers',
+  'oak_rune_wraps',
+  'wolf_fang_gloves',
+  'cutthroat_gloves',
+  'sanctuary_gauntlets',
+  'smelter_gauntlets',
+  'runescribe_gloves'
+]);
+
+const CORE_ARMOR_VISUALS = new Set<string>([
+  'squire_hauberk',
+  'initiate_robe',
+  'scout_jerkin',
+  'warden_plate',
+  'caldera_obsidian_plate'
+]);
+
+/** Returns true when a wearable item template has a bespoke native 48px visual in characterSprites. */
+export function hasDedicatedGearVisual(
+  slot: 'armor' | 'helm' | 'cape' | 'boots' | 'gloves',
+  templateId: string
+): boolean {
+  if (slot === 'armor') {
+    return CORE_ARMOR_VISUALS.has(templateId) || Boolean(ARMOR_VISUAL_SPECS[templateId]) || isCalderaArmor(templateId);
+  }
+  if (slot === 'helm') return DEDICATED_HELM_VISUALS.has(templateId);
+  if (slot === 'cape') return Boolean(CAPE_VISUAL_PALETTES[templateId]);
+  if (slot === 'boots') return DEDICATED_BOOT_VISUALS.has(templateId);
+  if (slot === 'gloves') return DEDICATED_GLOVE_VISUALS.has(templateId);
+  return false;
+}
+
