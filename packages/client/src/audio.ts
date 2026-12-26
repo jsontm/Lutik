@@ -944,6 +944,21 @@ class RetroAudio {
     this.beepAt(392, 0.14, 'sine', 0.028, 523.3);
   }
 
+  playDialogueBlip(pitch = 480): void {
+    if (!this.canPlay('dialogue_blip', 45)) return;
+    this.beepAt(this.jitter(pitch, 0.03), 0.042, 'triangle', 0.045, pitch * 1.18, 0);
+  }
+
+  playThunderCrack(heavy = false): void {
+    if (!this.canPlay('thunder_crack', 220)) return;
+    // Sharp arcane-lightning crack + deep rolling sea-storm thunder boom
+    this.noiseBurstAt(heavy ? 0.11 : 0.08, 'highpass', 2400, 1.3, heavy ? 0.11 : 0.075, 0, undefined, 900);
+    this.noiseBurstAt(heavy ? 0.42 : 0.28, 'lowpass', 260, 0.85, heavy ? 0.14 : 0.095, 0.04, undefined, 95);
+    this.beepAt(heavy ? 92 : 112, heavy ? 0.38 : 0.24, 'sawtooth', heavy ? 0.055 : 0.036, 44, 0.03);
+    // Faint violet arcane hum ringing underneath the squall
+    this.beepAt(311, 0.18, 'sine', heavy ? 0.036 : 0.022, 185, 0.02);
+  }
+
   playReadyCheckChime(): void {
     this.beepAt(523.3, 0.09, 'triangle', 0.06, undefined, 0);
     this.beepAt(659.3, 0.09, 'triangle', 0.06, undefined, 0.085);

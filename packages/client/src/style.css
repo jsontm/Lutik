@@ -17489,18 +17489,19 @@ button {
   font-size: 0.68rem;
 }
 
-/* Starfall Isle (Tutorial Island) — Option C Condensed Draggable Guide Card (stays behind #window-layer menus) */
+/* Starfall Isle (Tutorial Island) — Compact Slim Guide Pill (stays clear of NPCs & behind #window-layer menus) */
 .tutorial-tracker {
   pointer-events: auto;
-  width: min(302px, 84vw);
-  padding: 6px 8px;
+  width: min(258px, 60vw);
+  padding: 5px 8px;
   border-radius: 9px;
-  background: rgba(14, 11, 9, 0.58);
-  border: 1px solid rgba(250, 204, 21, 0.52);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  background: rgba(14, 11, 9, 0.72);
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.44);
+  backdrop-filter: blur(4px);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   color: var(--ink);
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
@@ -17526,7 +17527,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
 }
 
 .tutorial-drag-handle {
@@ -17543,16 +17544,16 @@ button {
 
 .tutorial-drag-dots {
   display: inline-grid;
-  grid-template-columns: repeat(2, 2.5px);
+  grid-template-columns: repeat(2, 2px);
   gap: 2px;
-  opacity: 0.68;
+  opacity: 0.6;
   flex-shrink: 0;
   padding-right: 1px;
 }
 
 .tutorial-drag-dots span {
-  width: 2.5px;
-  height: 2.5px;
+  width: 2px;
+  height: 2px;
   border-radius: 1px;
   background: #fde68a;
   display: block;
@@ -17569,25 +17570,27 @@ button {
 .tutorial-head-controls {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   flex-shrink: 0;
 }
 
 .tutorial-step-pill {
   padding: 1px 5px;
   border-radius: 999px;
-  background: rgba(250, 204, 21, 0.2);
-  border: 1px solid rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.52);
   color: #fde047;
-  font-family: var(--font-pixel);
-  font-size: 0.48rem;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   flex-shrink: 0;
 }
 
 .tutorial-step-title {
-  font-family: var(--font-pixel);
-  font-size: 0.56rem;
-  line-height: 1.25;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
   color: #fef3c7;
   white-space: nowrap;
   overflow: hidden;
@@ -17609,11 +17612,18 @@ button {
   padding: 1px 5px;
   border-radius: 5px;
   background: rgba(24, 19, 14, 0.62);
-  border: 1px solid rgba(201, 157, 75, 0.38);
+  border: 1px solid rgba(201, 157, 75, 0.36);
   color: #fde68a;
-  font-size: 0.62rem;
+  font-size: 0.6rem;
+  font-weight: 700;
   line-height: 1.15;
   cursor: pointer;
+}
+
+.tutorial-collapse-btn.is-active {
+  background: rgba(68, 48, 16, 0.85);
+  border-color: rgba(250, 204, 21, 0.78);
+  color: #fef9c3;
 }
 
 .tutorial-collapse-btn:hover {
@@ -17644,10 +17654,31 @@ button {
   box-shadow: 0 0 6px rgba(253, 224, 71, 0.65);
 }
 
+.tutorial-tracker-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
 .tutorial-tracker-desc {
   font-size: 0.64rem;
-  line-height: 1.28;
+  line-height: 1.24;
   color: #f3ead8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.tutorial-tracker-hint {
+  font-size: 0.6rem;
+  line-height: 1.3;
+  color: #cbd5e1;
+  padding-top: 3px;
+  border-top: 1px solid rgba(250, 204, 21, 0.16);
 }
 
 .tutorial-menu-list {
@@ -18177,7 +18208,7 @@ button {
 }
 
 /* ============================================================================
-   Starfall Isle New-Character Waking-Up Intro Overlay
+   Starfall Isle Multi-Act Opening Sequence ("The Wreck of the Dawnrunner")
    ============================================================================ */
 body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro-overlay) {
   opacity: 0 !important;
@@ -18191,7 +18222,7 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
   background: transparent;
   overflow: hidden;
   opacity: 1;
-  transition: opacity 0.42s ease;
+  transition: opacity 0.38s ease;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -18208,6 +18239,11 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
   height: 100%;
   display: block;
   pointer-events: none;
+}
+
+.starfall-intro-canvas.is-pixel-scene {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .starfall-eyelid {
@@ -18230,6 +18266,51 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
   box-shadow: 0 -26px 54px 20px #070912;
 }
 
+.starfall-intro-scene-badge {
+  position: absolute;
+  top: calc(12px + var(--safe-top));
+  left: calc(14px + var(--safe-left));
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(11, 13, 24, 0.82);
+  border: 1px solid rgba(217, 173, 86, 0.52);
+  color: #f4e6c7;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.starfall-intro-scene-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #f5ca5c;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.75);
+}
+
+.starfall-intro-scene-badge.is-storm {
+  background: rgba(24, 12, 42, 0.84);
+  border-color: rgba(192, 132, 252, 0.65);
+  color: #f3e8ff;
+}
+
+.starfall-intro-scene-badge.is-storm .starfall-intro-scene-dot {
+  background: #c084fc;
+  box-shadow: 0 0 10px rgba(192, 132, 252, 0.9);
+}
+
+.starfall-intro-scene-badge.is-dawn {
+  background: rgba(20, 15, 11, 0.78);
+  border-color: rgba(250, 204, 21, 0.56);
+}
+
 .starfall-intro-skip {
   position: absolute;
   top: calc(12px + var(--safe-top));
@@ -18237,8 +18318,8 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
   z-index: 10;
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(12, 10, 9, 0.72);
-  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: rgba(12, 10, 9, 0.76);
+  border: 1px solid rgba(250, 204, 21, 0.48);
   color: #efe2c6;
   font-size: 0.72rem;
   font-weight: 700;
@@ -18248,40 +18329,75 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
 }
 
 .starfall-intro-skip:hover {
-  background: rgba(34, 26, 16, 0.88);
-  border-color: rgba(253, 224, 71, 0.84);
+  background: rgba(34, 26, 16, 0.9);
+  border-color: rgba(253, 224, 71, 0.86);
   color: #fef3c7;
+}
+
+.starfall-intro-interlude {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.42s ease;
+}
+
+.starfall-intro-interlude[hidden] {
+  display: none;
+}
+
+.starfall-intro-interlude.is-visible {
+  opacity: 1;
+}
+
+.starfall-intro-interlude-text {
+  margin: 0;
+  max-width: 520px;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: clamp(0.68rem, 1.9vw, 0.88rem);
+  line-height: 1.75;
+  color: #e9d5ff;
+  text-shadow: 0 2px 18px rgba(168, 85, 247, 0.55), 0 2px 8px rgba(0, 0, 0, 0.9);
 }
 
 .starfall-intro-card-wrap {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: max(16px, calc(12px + var(--safe-bottom)));
+  bottom: max(14px, calc(10px + var(--safe-bottom)));
   z-index: 10;
   display: flex;
   justify-content: center;
-  padding: 0 16px;
+  padding: 0 14px;
   pointer-events: none;
 }
 
 .starfall-intro-card {
-  width: min(660px, 100%);
-  padding: 13px 18px 14px;
+  width: min(740px, 100%);
+  padding: 12px 15px;
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(16, 14, 13, 0.88), rgba(10, 9, 10, 0.92));
-  border: 1.5px solid rgba(217, 173, 86, 0.56);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(254, 243, 199, 0.14);
+  background: linear-gradient(180deg, rgba(16, 14, 17, 0.9), rgba(10, 9, 13, 0.95));
+  border: 1.5px solid rgba(217, 173, 86, 0.58);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(254, 243, 199, 0.14);
   backdrop-filter: blur(6px);
   text-align: left;
   display: flex;
   flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  align-items: flex-start;
+  gap: 14px;
   opacity: 0;
   transform: translateY(14px);
-  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity 0.38s ease,
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
   pointer-events: none;
 }
 
@@ -18291,70 +18407,198 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
   pointer-events: auto;
 }
 
+.starfall-intro-card.is-storm-urgent {
+  border-color: rgba(192, 132, 252, 0.78);
+  box-shadow:
+    0 14px 38px rgba(0, 0, 0, 0.78),
+    0 0 24px rgba(168, 85, 247, 0.26),
+    inset 0 1px 0 rgba(243, 232, 255, 0.18);
+}
+
+.starfall-intro-portrait-frame {
+  flex: 0 0 auto;
+  width: 66px;
+  height: 66px;
+  border-radius: 8px;
+  border: 2px solid rgba(217, 173, 86, 0.72);
+  background: #0d1424;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.starfall-intro-card.is-storm-urgent .starfall-intro-portrait-frame {
+  border-color: rgba(192, 132, 252, 0.82);
+}
+
+.starfall-intro-portrait {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .starfall-intro-copy {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .starfall-intro-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 10px;
 }
 
-.starfall-intro-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-pixel);
-  font-size: 0.48rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #f5ca5c;
-}
-
-.starfall-intro-step {
-  font-family: var(--font-pixel);
-  font-size: 0.46rem;
-  letter-spacing: 0.06em;
-  color: rgba(231, 220, 200, 0.64);
-}
-
-.starfall-intro-rule {
-  width: 18px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.65), transparent);
+.starfall-intro-speaker-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
 
 .starfall-intro-title {
   margin: 0;
   font-family: var(--font-pixel);
-  font-size: clamp(0.76rem, 2.1vw, 0.96rem);
-  line-height: 1.3;
+  font-size: clamp(0.7rem, 1.8vw, 0.86rem);
+  line-height: 1.25;
   color: #fef3c7;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.starfall-intro-kicker-text {
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #d4b06a;
+}
+
+.starfall-intro-card.is-storm-urgent .starfall-intro-kicker-text {
+  color: #d8b4fe;
+}
+
+.starfall-intro-step {
+  flex: 0 0 auto;
+  font-family: var(--font-pixel);
+  font-size: 0.45rem;
+  letter-spacing: 0.06em;
+  color: rgba(231, 220, 200, 0.6);
 }
 
 .starfall-intro-flavor {
-  margin: 1px 0 0;
-  font-size: 0.78rem;
-  line-height: 1.44;
-  color: #e7dcc8;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  color: #efe6d5;
+}
+
+.starfall-intro-footer {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.starfall-intro-choices {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.starfall-intro-choices[hidden],
+.starfall-intro-actions[hidden] {
+  display: none;
+}
+
+.starfall-intro-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(44, 34, 22, 0.92), rgba(27, 21, 15, 0.96));
+  border: 1px solid rgba(217, 173, 86, 0.52);
+  color: #fef3c7;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.28;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.12s ease,
+    box-shadow 0.14s ease;
+}
+
+.starfall-intro-choice-btn:hover,
+.starfall-intro-choice-btn:focus-visible {
+  background: linear-gradient(180deg, rgba(68, 50, 26, 0.96), rgba(42, 30, 16, 0.98));
+  border-color: rgba(253, 224, 71, 0.9);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.starfall-intro-card.is-storm-urgent .starfall-intro-choice-btn {
+  background: linear-gradient(180deg, rgba(52, 24, 82, 0.92), rgba(31, 14, 52, 0.96));
+  border-color: rgba(192, 132, 252, 0.62);
+  color: #f5f0ff;
+}
+
+.starfall-intro-card.is-storm-urgent .starfall-intro-choice-btn:hover,
+.starfall-intro-card.is-storm-urgent .starfall-intro-choice-btn:focus-visible {
+  background: linear-gradient(180deg, rgba(78, 35, 122, 0.96), rgba(46, 20, 76, 0.98));
+  border-color: rgba(233, 213, 255, 0.92);
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.36);
+}
+
+.starfall-intro-choice-key {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  font-family: var(--font-pixel);
+  font-size: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.starfall-intro-card.is-storm-urgent .starfall-intro-choice-key {
+  background: rgba(192, 132, 252, 0.2);
+  border-color: rgba(216, 180, 254, 0.65);
+  color: #e9d5ff;
+}
+
+.starfall-intro-choice-label {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .starfall-intro-actions {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  margin-left: auto;
 }
 
 .starfall-intro-begin {
-  padding: 10px 18px;
-  font-size: 0.74rem;
+  padding: 8px 16px;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -18372,29 +18616,69 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
   }
 }
 
-@media (max-height: 460px), (max-width: 600px) {
+@media (max-height: 460px), (max-width: 680px) {
+  .starfall-intro-scene-badge {
+    top: calc(8px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    padding: 4px 10px;
+    font-size: 0.62rem;
+  }
+
+  .starfall-intro-skip {
+    top: calc(8px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+    padding: 4px 10px;
+    font-size: 0.68rem;
+  }
+
   .starfall-intro-card-wrap {
-    bottom: max(8px, calc(6px + var(--safe-bottom)));
+    bottom: max(7px, calc(5px + var(--safe-bottom)));
     padding: 0 10px;
   }
 
   .starfall-intro-card {
-    padding: 10px 13px;
-    gap: 12px;
+    padding: 9px 12px;
+    gap: 10px;
+  }
+
+  .starfall-intro-portrait-frame {
+    width: 56px;
+    height: 56px;
   }
 
   .starfall-intro-title {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+
+  .starfall-intro-kicker-text {
+    font-size: 0.61rem;
   }
 
   .starfall-intro-flavor {
-    font-size: 0.69rem;
-    line-height: 1.36;
+    font-size: 0.7rem;
+    line-height: 1.32;
+  }
+
+  .starfall-intro-choices {
+    gap: 6px;
+  }
+
+  .starfall-intro-choice-btn {
+    padding: 6px 8px;
+    font-size: 0.64rem;
+    gap: 6px;
   }
 
   .starfall-intro-begin {
-    padding: 8px 14px;
-    font-size: 0.68rem;
+    padding: 7px 13px;
+    font-size: 0.66rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .starfall-intro-choices {
+    grid-template-columns: 1fr;
   }
 }
 

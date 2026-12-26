@@ -1155,6 +1155,7 @@ let lastTutorialTrackerStep: TutorialStepId | '' = '';
 let savedTutorialListScrollTop = 0;
 let lastTutorialDockSig = '';
 let tutorialTrackerCollapsed = false;
+let tutorialTrackerHintOpen = false;
 let tutorialTrackerDragPos: { left: number; top: number } | null = null;
 let tutorialTrackerDragState: {
   pointerId: number;
@@ -1316,37 +1317,23 @@ window.addEventListener('resize', () => {
   scheduleTutorialArrowSync();
 });
 
-let tutorialSkipConfirmUntil = 0;
-
 tutorialTracker.addEventListener('click', (ev) => {
   const target = ev.target as HTMLElement | null;
   if (!target) return;
   if (target.closest('[data-tutorial-collapse]')) {
     tutorialTrackerCollapsed = !tutorialTrackerCollapsed;
+    if (tutorialTrackerCollapsed) tutorialTrackerHintOpen = false;
     lastTutorialTrackerSig = '';
     hapticTap(false);
     updateTutorialTracker();
     return;
   }
-  const skipBtn = target.closest<HTMLButtonElement>('[data-tutorial-skip]');
-  if (skipBtn) {
-    const now = Date.now();
-    if (now > tutorialSkipConfirmUntil) {
-      tutorialSkipConfirmUntil = now + 4500;
-      lastTutorialTrackerSig = '';
-      hapticTap(false);
-      updateTutorialTracker();
-      window.setTimeout(() => {
-        if (Date.now() >= tutorialSkipConfirmUntil) {
-          lastTutorialTrackerSig = '';
-          updateTutorialTracker();
-        }
-      }, 4600);
-      return;
-    }
-    tutorialSkipConfirmUntil = 0;
-    hapticTap(true);
-    network.send({ type: 'tutorial_skip' });
+  if (target.closest('[data-tutorial-hint-toggle]')) {
+    tutorialTrackerHintOpen = !tutorialTrackerHintOpen;
+    if (tutorialTrackerHintOpen) tutorialTrackerCollapsed = false;
+    lastTutorialTrackerSig = '';
+    hapticTap(false);
+    updateTutorialTracker();
     return;
   }
   const openMenuBtn = target.closest<HTMLElement>('[data-tutorial-open-menu]');
@@ -1483,12 +1470,12 @@ function updateTutorialTracker(): void {
     getQuestStatus(selfPlayer, STARFALL_FINAL_QUEST_ID) === 'completed' ||
     selfPlayer.tutorial.step === 'depart';
 
-  let chapterPill = 'Starfall · Sail!';
+  let chapterPill = 'Sail!';
   let chapterTitle = 'Board the Valenhold Sailboat';
   let directionLine =
     curZoneId === 'tutorial_harbor'
-      ? 'Your Passage Charter is stamped! Walk east down the pier onto the Valenhold Sailboat!'
-      : 'Your Passage Charter is stamped! Follow the east road to Starfall Harbor & board the Sailboat!';
+      ? 'Passage Charter stamped — board the Valenhold Sailboat at the east pier!'
+      : 'Passage Charter stamped — head east to Starfall Harbor & board the Sailboat!';
   let controlHint = 'Arrival grants immediate full control in Valenhold Haven + Main Story Ch. 1.';
   let quickMenuHtml = '';
   let activeChapterIdx = STARFALL_CHAPTER_META.length;
@@ -1497,7 +1484,7 @@ function updateTutorialTracker(): void {
   if (!charterReady && nextQuest) {
     const meta = STARFALL_CHAPTER_BY_QUEST_ID[nextQuest.id] ?? STARFALL_CHAPTER_META[0];
     activeChapterIdx = meta.chapter - 1;
-    chapterPill = `Starfall ${meta.chapter}/${STARFALL_CHAPTER_META.length}`;
+    chapterPill = `${meta.chapter}/${STARFALL_CHAPTER_META.length}`;
     chapterTitle = meta.shortTitle;
     controlHint = meta.controlTip;
 
@@ -1523,13 +1510,12 @@ function updateTutorialTracker(): void {
       if (spotlightMenus && spotlightMenus.length > 0) {
         const mId = spotlightMenus[0];
         const mLabel = TUTORIAL_MENU_GUIDES[mId]?.label ?? mId;
-        quickMenuHtml = `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-open-menu="${escapeHudHtml(mId)}">Open ${escapeHudHtml(mLabel)} →</button>`;
+        quickMenuHtml = `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-open-menu="${escapeHudHtml(mId)}">${escapeHudHtml(mLabel)} →</button>`;
       }
     }
   }
 
-  const confirmingSkip = Date.now() <= tutorialSkipConfirmUntil;
-  const sig = `${curZoneId}|${completedChapters}|${stageSig}|${tutorialTrackerCollapsed ? '1' : '0'}|${confirmingSkip ? '1' : '0'}`;
+  const sig = `${curZoneId}|${completedChapters}|${stageSig}|${tutorialTrackerCollapsed ? '1' : '0'}|${tutorialTrackerHintOpen ? '1' : '0'}`;
   if (sig === lastTutorialTrackerSig) return;
   lastTutorialTrackerSig = sig;
 
@@ -1541,7 +1527,6 @@ function updateTutorialTracker(): void {
 
   const dragGripHtml =
     '<span class="tutorial-drag-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></span>';
-  const skipBtnHtml = `<button type="button" class="btn-secondary btn-xs tutorial-skip-inline-btn" data-tutorial-skip="1" title="Skip Starfall Archipelago and sail directly to Valenhold Haven">${confirmingSkip ? 'Confirm Sail →' : 'Skip to Valenhold'}</button>`;
 
   tutorialTracker.hidden = false;
   tutorialTracker.classList.toggle('is-collapsed', tutorialTrackerCollapsed);
@@ -1553,16 +1538,19 @@ function updateTutorialTracker(): void {
         <span class="tutorial-step-title">${escapeHudHtml(chapterTitle)}</span>
       </div>
       <div class="tutorial-head-controls">
+        <button type="button" class="tutorial-collapse-btn ${tutorialTrackerHintOpen ? 'is-active' : ''}" data-tutorial-hint-toggle title="${tutorialTrackerHintOpen ? 'Hide control tip' : 'Show control tip'}" aria-label="Toggle Control Tip">?</button>
         <button type="button" class="tutorial-collapse-btn" data-tutorial-collapse title="${tutorialTrackerCollapsed ? 'Expand guide' : 'Minimize guide'}" aria-label="Toggle Starfall Guide">${tutorialTrackerCollapsed ? '▸' : '▾'}</button>
       </div>
     </div>
     <div class="tutorial-dots-row" aria-hidden="true">${dotsHtml}</div>
     ${
       tutorialTrackerCollapsed
-        ? `<div class="tutorial-tracker-actions"><span class="tutorial-tracker-progress">${escapeHudHtml(directionLine)}</span>${skipBtnHtml}</div>`
-        : `<div class="tutorial-tracker-desc">${escapeHudHtml(directionLine)}</div>
-           <div class="tutorial-tracker-hint" style="font-size:11px;color:#cbd5e1;opacity:0.86;margin-top:3px;line-height:1.35;">${escapeHudHtml(controlHint)}</div>
-           <div class="tutorial-tracker-actions" style="margin-top:6px;">${quickMenuHtml || `<span class="tutorial-tracker-progress">${completedChapters}/${STARFALL_CHAPTER_META.length} chapters</span>`}${skipBtnHtml}</div>`
+        ? ''
+        : `<div class="tutorial-tracker-body"><span class="tutorial-tracker-desc" title="${escapeHudHtml(directionLine)}">${escapeHudHtml(directionLine)}</span>${quickMenuHtml}</div>${
+            tutorialTrackerHintOpen
+              ? `<div class="tutorial-tracker-hint">${escapeHudHtml(controlHint)}</div>`
+              : ''
+          }`
     }
   `;
 
@@ -3305,6 +3293,7 @@ async function returnToCharacterSelect(): Promise<void> {
   savedTutorialListScrollTop = 0;
   lastTutorialDockSig = '';
   tutorialTrackerCollapsed = false;
+  tutorialTrackerHintOpen = false;
   hoveredDockTutorialEntry = null;
   pinnedTutorialArrowMenu = null;
   tutorialAbilitiesInspected = false;
@@ -3584,6 +3573,7 @@ network.subscribe((msg: ServerMessage) => {
         starfallIntro.hideImmediate();
         closeGameModal();
         tutorialTrackerCollapsed = false;
+        tutorialTrackerHintOpen = false;
       } else {
         closeAllNpcServiceWindows();
       }

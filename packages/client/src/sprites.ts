@@ -600,7 +600,7 @@ function renderNpcFace(
   }
 }
 
-type NpcSpriteRole =
+export type NpcSpriteRole =
   | 'blacksmith'
   | 'pq'
   | 'healer'
@@ -618,7 +618,8 @@ type NpcSpriteRole =
   | 'instructor_ranger'
   | 'stylist'
   | 'pet_keeper'
-  | 'librarian';
+  | 'librarian'
+  | 'sea_captain';
 
 function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElement {
   const O = '#1c140f';
@@ -1357,6 +1358,55 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy - 12, '#8c3718', 11, 3);
       px(ctx, cx - 5, cy - 11, '#22c55e', 11, 2); // emerald leaf ribbon
       px(ctx, cx + 4, cy - 13, '#4ade80', 3, 2);
+    } else if (role === 'sea_captain') {
+      // Captain Marlowe of the Dawnrunner: Weathered Valenhold-navy captain's coat, twin brass buttons, cream kerchief, salt-grey beard, peaked navy cap & gleaming brass spyglass!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: '#24344d',
+        hi: '#3b5378',
+        dark: '#141e2e',
+        bootM: '#3b2416',
+        bootH: '#5c3923',
+        bootD: '#1f120b'
+      });
+      // Double-breasted Valenhold navy sea coat with twin brass button rows & gold-trimmed lapels
+      npcBox(ctx, cx - 6, cy, 12, 13, '#1e3a5f', '#2f5a8f', '#11223b', O);
+      // Cream seafarer neckerchief tucked at collar
+      px(ctx, cx - 3, cy + 1, '#f3ebd8', 6, 3);
+      px(ctx, cx - 1, cy + 3, '#c43b31', 2, 2);
+      // Twin rows of brass coat buttons & leather sea belt
+      px(ctx, cx - 3, cy + 5, '#facc15', 1, 1);
+      px(ctx, cx + 2, cy + 5, '#facc15', 1, 1);
+      px(ctx, cx - 3, cy + 7, '#facc15', 1, 1);
+      px(ctx, cx + 2, cy + 7, '#facc15', 1, 1);
+      px(ctx, cx - 5, cy + 9, '#3d2412', 10, 2);
+      px(ctx, cx - 2, cy + 9, '#eab308', 4, 2);
+
+      drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#1e3a5f',
+        sleeveH: '#2f5a8f',
+        sleeveD: '#11223b',
+        cuff: '#e8bc4f',
+        rightPose: 'hold',
+        leftPose: 'hip',
+        pauldronM: '#d49b28',
+        pauldronH: '#fde047'
+      });
+      // Gleaming collapsible brass spyglass in right hand (tilts up on work0!)
+      px(ctx, tx + 11, ty - 2, O, 4, 12);
+      px(ctx, tx + 12, ty - 1, '#d97706', 2, 10);
+      px(ctx, tx + 12, ty, '#fde047', 1, 8);
+      px(ctx, tx + 11, ty - 3, '#38bdf8', 4, 2); // glass lens glint
+      px(ctx, tx + 12, ty - 3, '#ffffff', 1, 1);
+
+      drawNpcFace(ctx, cx, cy, { beardColor: '#cbd5e1', beardHi: '#f8fafc' });
+      // Peaked navy captain's cap with dark leather visor & gold anchor crest
+      px(ctx, cx - 8, cy - 9, O, 17, 3);
+      px(ctx, cx - 7, cy - 8, '#172554', 15, 1);
+      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#1e3a5f', '#2f5a8f', '#0f172a', O);
+      px(ctx, cx - 5, cy - 10, '#eab308', 11, 1);
+      px(ctx, cx - 1, cy - 13, '#fde047', 3, 2);
+      px(ctx, cx, cy - 13, '#ffffff', 1, 1);
     } else {
       // Archivist Aldous ('librarian'): Royal indigo scholar robes, gilded stole, silver hair & beard, brass spectacles & open illuminated Bestiary tome!
       drawNpcLegs(ctx, cx, cy + 12, {
@@ -1399,6 +1449,20 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy - 10, '#facc15', 11, 1);
     }
   });
+}
+
+const standaloneNpcSpriteCache = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Lightweight cached accessor for 48x48 NPC pixel sprites (used by cutscenes & dialogue portraits).
+ */
+export function renderNpcSprite48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElement {
+  const key = `${role}:${pose}`;
+  const cached = standaloneNpcSpriteCache.get(key);
+  if (cached) return cached;
+  const sprite = drawNpc48(role, pose);
+  standaloneNpcSpriteCache.set(key, sprite);
+  return sprite;
 }
 
 function buildMonsters32(): Map<string, HTMLCanvasElement> {

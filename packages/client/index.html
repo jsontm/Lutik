@@ -991,39 +991,59 @@
         <!-- Non-blocking Viewport Overlay for Starfall Academy Guided Menu Arrows -->
         <div id="tutorial-arrow-layer" class="tutorial-arrow-layer" aria-hidden="true" hidden></div>
 
-        <!-- New-Character Starfall Shipwreck Prologue Overlay (Transparent over Live World) -->
+        <!-- New-Character Multi-Act Opening Sequence ("The Wreck of the Dawnrunner") -->
         <div
           id="starfall-intro-overlay"
           class="starfall-intro-overlay"
           role="dialog"
           aria-modal="true"
-          aria-label="Starfall Shipwreck Prologue"
+          aria-label="The Wreck of the Dawnrunner Opening Sequence"
           hidden
         >
           <canvas id="starfall-intro-canvas" class="starfall-intro-canvas"></canvas>
           <div id="starfall-eyelid-top" class="starfall-eyelid starfall-eyelid-top" aria-hidden="true"></div>
           <div id="starfall-eyelid-bottom" class="starfall-eyelid starfall-eyelid-bottom" aria-hidden="true"></div>
 
+          <div id="starfall-intro-scene-badge" class="starfall-intro-scene-badge" aria-live="polite">
+            <span class="starfall-intro-scene-dot" aria-hidden="true"></span>
+            <span class="starfall-intro-scene-text">Act I • Aboard the Dawnrunner</span>
+          </div>
+
           <button id="btn-starfall-intro-skip" class="starfall-intro-skip" type="button">Skip ›</button>
+
+          <div id="starfall-intro-interlude" class="starfall-intro-interlude" aria-live="polite" hidden>
+            <p class="starfall-intro-interlude-text">
+              Before dawn, the violet squall vanished as suddenly as it struck...
+            </p>
+          </div>
 
           <div class="starfall-intro-card-wrap">
             <div id="starfall-intro-card" class="starfall-intro-card">
+              <div class="starfall-intro-portrait-frame" aria-hidden="true">
+                <canvas
+                  id="starfall-intro-portrait"
+                  class="starfall-intro-portrait"
+                  width="56"
+                  height="56"
+                ></canvas>
+              </div>
               <div class="starfall-intro-copy">
                 <div class="starfall-intro-header">
-                  <div class="starfall-intro-kicker">
-                    <span class="starfall-intro-rule" aria-hidden="true"></span>
-                    <span class="starfall-intro-kicker-text">Prologue • Sapphire Strait</span>
-                    <span class="starfall-intro-rule" aria-hidden="true"></span>
+                  <div class="starfall-intro-speaker-group">
+                    <h2 class="starfall-intro-title">Captain Marlowe</h2>
+                    <span class="starfall-intro-kicker-text">Master of the Dawnrunner</span>
                   </div>
-                  <span class="starfall-intro-step" aria-hidden="true">1 / 2</span>
+                  <span class="starfall-intro-step" aria-hidden="true">1 / 5</span>
                 </div>
-                <h2 class="starfall-intro-title">The Wreck of the Dawnrunner</h2>
                 <p id="starfall-intro-flavor" class="starfall-intro-flavor"></p>
-              </div>
-              <div class="starfall-intro-actions">
-                <button id="btn-starfall-intro-begin" class="btn-primary starfall-intro-begin" type="button">
-                  Continue →
-                </button>
+                <div class="starfall-intro-footer">
+                  <div id="starfall-intro-choices" class="starfall-intro-choices" hidden></div>
+                  <div class="starfall-intro-actions">
+                    <button id="btn-starfall-intro-begin" class="btn-primary starfall-intro-begin" type="button">
+                      Continue →
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

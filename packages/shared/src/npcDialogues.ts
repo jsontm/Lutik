@@ -1244,7 +1244,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Thank the stars—someone actually walked off that reef! Easy, {playerName}, catch your breath. I'm Elder Lyra. We saw the Dawnrunner's mast snap when that strange violet squall hit before dawn—I've been waving this lantern down the shingle ever since.",
+        text: "There you are—closer to the hearth, {playerName}, you're soaked clear through! I'm Elder Lyra. We watched the Dawnrunner's mast snap when that strange violet squall struck before dawn—I've been keeping watch down the shingle ever since.",
         replies: [
           {
             id: 'lyra_tut_intro_ready',
