@@ -411,5 +411,58 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(flatten('accept:quest_side_briarwood_purge')).toContain('40');
     expect(flatten('accept:quest_side_goblin_warfront_cull')).toContain('50');
     expect(flatten('accept:quest_side_catacomb_crusade')).toContain('60');
+    expect(flatten('stage:quest_msq_03_forge_and_fang:report_vex')).toContain('Chapter 5');
+    expect(flatten('stage:quest_msq_04_goblin_front:deliver_crates_bram')).toContain('Sunken Sanctum');
+    expect(flatten('stage:quest_msq_05_crypt_expedition:report_lyra_msq')).toContain('Abyssal Archlich');
+  });
+
+  it('adapts Valenhold intros/tour for tutorial skippers and acknowledges Ch. 2 field tools on Guild tool quests', () => {
+    const skipper = createNewPlayer('SkipRunner', 'knight', { startOnTutorial: true, skipTutorial: true });
+    skipper.metNpcIds = [];
+
+    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
+    const lyra = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_pq')!;
+    const orin = INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
+
+    const bramSkipDlg = buildNpcDialogue(skipper, bram)!;
+    expect(bramSkipDlg.introBeats?.[0]?.text.toLowerCase()).not.toContain('salt spray');
+
+    const lyraSkipDlg = buildNpcDialogue(skipper, lyra)!;
+    expect(lyraSkipDlg.introBeats?.[0]?.text).not.toContain('Elder Lyra');
+    const tourSkipChoice = lyraSkipDlg.choices.find((c) => c.id === 'acc_quest_valenhold_grand_tour')!;
+    expect(tourSkipChoice.conversation?.[0]?.text).not.toContain('Elder Lyra');
+
+    skipper.quests = {
+      ...(skipper.quests ?? {}),
+      quest_valenhold_grand_tour: { status: 'in_progress', stage: 2, counters: {} }
+    };
+    const orinTourSkip = buildNpcDialogue(skipper, orin)!;
+    const orinStep = orinTourSkip.choices.find((c) => c.questId === 'quest_valenhold_grand_tour')!;
+    expect(orinStep.conversation?.map((b) => b.text).join(' ')).not.toContain('Bramwell');
+
+    // Starfall graduate still receives warm Elder Lyra & Bramwell callbacks
+    const grad = createNewPlayer('StarGrad', 'knight', { startOnTutorial: true });
+    grad.tutorial = { completed: true, skipped: false, step: 'depart' };
+    grad.metNpcIds = [];
+    const lyraGradDlg = buildNpcDialogue(grad, lyra)!;
+    expect(lyraGradDlg.introBeats?.[0]?.text).toContain('Elder Lyra');
+
+    // Ch. 2 field tools are explicitly acknowledged when offering Line & Lure, Woodsman's Edge, and Pick & Spark
+    const ch2Hero = createNewPlayer('Surveyor', 'ranger', { startOnTutorial: true, skipTutorial: true });
+    ch2Hero.quests = { quest_msq_02_tools_of_trade: { status: 'completed', stage: 11 } };
+    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
+    const rowan = OVERWORLD_BLUEPRINTS.whisperwood.map.npcs.find((n) => n.id === 'npc_woodsman')!;
+    const torin = OVERWORLD_BLUEPRINTS.ironpeak.map.npcs.find((n) => n.id === 'npc_miner')!;
+
+    const lureAfterCh2 = buildNpcDialogue(ch2Hero, barnaby)!.choices.find((c) => c.id === 'acc_quest_line_and_lure')!;
+    expect(lureAfterCh2.conversation?.[0]?.text).toContain('Driftwood Rod');
+    expect(lureAfterCh2.continuationConversation?.[0]?.text).toContain('Driftwood Rod');
+
+    const woodAfterCh2 = buildNpcDialogue(ch2Hero, rowan)!.choices.find((c) => c.id === 'acc_quest_woodsmans_edge')!;
+    expect(woodAfterCh2.conversation?.[0]?.text).toContain('Field Hatchet');
+
+    const pickAfterCh2 = buildNpcDialogue(ch2Hero, torin)!.choices.find((c) => c.id === 'acc_quest_pick_and_spark')!;
+    expect(pickAfterCh2.conversation?.[0]?.text).toContain('Prospector Pick');
   });
 });
+

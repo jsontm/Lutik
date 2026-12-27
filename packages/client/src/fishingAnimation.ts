@@ -580,6 +580,22 @@ export interface FishingToolPalette {
  */
 export function getFishingToolPalette(toolTemplateId?: string | null): FishingToolPalette {
   switch (toolTemplateId) {
+    case 'barnaby_driftwood_rod':
+      // Weathered pale driftwood blank, warm brass reel & crimson bobber
+      return {
+        shaft: '#b08b63',
+        dark: '#75583c',
+        hi: '#dec29e',
+        cork: '#9e7448',
+        reel: '#d9a441',
+        line: '#dce8f0',
+        accent: '#e03c31',
+        edge: '#fff2b2',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#d6b174'
+      };
     case 'wooden_fishing_pole':
       return {
         shaft: '#966237',
@@ -658,6 +674,7 @@ export function getFishingToolPalette(toolTemplateId?: string | null): FishingTo
         sinker: '#64748b',
         lash: '#d6b174'
       };
+    case 'starfall_practice_net':
     case 'small_cast_net':
       // Woven tan rope & mesh matching drawCastNet24() 1:1!
       return {

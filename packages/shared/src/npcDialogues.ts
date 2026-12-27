@@ -1,7 +1,7 @@
 import type { DialogueBeat, DialogueReplyOption, NpcDialoguePayload, NpcState, PlayerState } from './types.js';
 
 export type DialoguePlayerContext = Pick<PlayerState, 'name' | 'classId'> &
-  Partial<Pick<PlayerState, 'metNpcIds' | 'quests' | 'tutorial' | 'level' | 'equipment'>>;
+  Partial<Pick<PlayerState, 'metNpcIds' | 'quests' | 'tutorial' | 'level' | 'equipment' | 'toolBelt' | 'inventory'>>;
 
 export interface ProgressedChatVariant {
   when: (player: DialoguePlayerContext) => boolean;
@@ -21,6 +21,21 @@ export interface NpcCharacterScript {
 
 function isQuestDone(player: DialoguePlayerContext, questId: string): boolean {
   return player.quests?.[questId]?.status === 'completed';
+}
+
+function hasSkippedStarfall(player: DialoguePlayerContext): boolean {
+  return Boolean(player.tutorial?.skipped);
+}
+
+function hasCh2FieldTool(
+  player: DialoguePlayerContext,
+  toolId: 'barnaby_driftwood_rod' | 'rowan_field_hatchet' | 'torin_prospector_pick'
+): boolean {
+  if (isQuestDone(player, 'quest_msq_02_tools_of_trade')) return true;
+  const belt = player.toolBelt;
+  if (belt && Object.values(belt).some((item) => item?.templateId === toolId)) return true;
+  if (player.inventory?.some((item) => item.templateId === toolId)) return true;
+  return false;
 }
 
 function formatText(
@@ -2043,14 +2058,14 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "What's causing that pulse beneath the valley?",
           playerLine: "Slimes turning violet, icy silt in Mirrorlake, tremors in Ironpeak—Orin, what IS waking up under Valenhold?",
           npcReaction: "Crypt-resonance. The sealed heartstone deep beneath the Sunken Catacombs hasn't pulsed like this in fifty years—and every wild wolf, spider, and goblin east in Briarwood is feeling the tremor!",
-          npcFollowUp: "Take these 3 Starlight Stones and Barnaby's smoked rations. Catch your breath, then speak with me for Chapter 3—we're tempering your steel before you march east into Briarwood Thicket!"
+          npcFollowUp: "Take these 3 Starlight Stones and Barnaby's smoked rations. At Lv. 4, hammer yourself real mainland bronze gear right here at my anvil—then talk to me at Lv. 6 for Chapter 3 to temper your steel for Briarwood!"
         },
         {
           id: 'msq2_orin_thanks',
           label: 'At least we have the lake, timber, and steel ready.',
           playerLine: "Barnaby's shallows are clean, Rowan's oak beams are solid, and I've got rod, axe, and pickaxe on my belt—let's sharpen my blade next!",
           npcReaction: "That's the backbone of a real Valenhold defender! Whatever's waking beneath the Sunken Catacombs is already driving the Briarwood beasts mad.",
-          npcFollowUp: "Take these 3 Starlight Stones and rations—talk to me again whenever you're ready for Chapter 3 so we temper your gear at my anvil!"
+          npcFollowUp: "Take these 3 Starlight Stones and rations—swing back at Lv. 4 for Forged for the Thicket to upgrade your bronze, and at Lv. 6 for Chapter 3 so we temper your gear at my anvil!"
         }
       ]
     }
@@ -2094,19 +2109,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: 'The wolves looked spooked—is something pushing them east?',
           playerLine: "Those wolves weren't hunting normally—they were fleeing from deeper down the road. Did your scouts spot who's stirring the woods?",
           npcReaction: "Sharp instincts. Goblin raiders have fortified an outpost south of Briarwood—they're raiding Valenhold's supply trains AND digging straight toward the Sunken Catacombs!",
-          npcFollowUp: "Take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for your 1st Job Trial at Lv. 10, and return to me at Lv. 20 when you're ready to smash the Goblin Outpost!"
+          npcFollowUp: "Take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for your 1st Job Trial (Ch. 4) at Lv. 8–10, and return to me at Lv. 20 for Chapter 5 when you're ready to smash the Goblin Outpost!"
         },
         {
           id: 'msq3_vex_ready',
           label: 'Point me at the next lead!',
           playerLine: "I'm warmed up now, Vex—where does the trail lead past Briarwood?",
-          npcReaction: "Goblin Raiders have fortified an outpost past the thicket and they're digging straight toward the Sunken Catacombs. Take your reward, earn your 1st Job Trial, and come back for Chapter 4!"
+          npcReaction: "Goblin Raiders have fortified an outpost past the thicket and they're digging straight toward the Sunken Catacombs. Take your reward, earn your 1st Job Trial with your Class Master, and come back at Lv. 20 for Chapter 5!"
         }
       ]
     }
   ],
 
-  // === Main Story Ch. 4: The Goblin Front ===
+  // === Main Story Ch. 5: Breaking the Goblin Warband ===
   'accept:quest_msq_04_goblin_front': [
     {
       speaker: 'npc',
@@ -2137,42 +2152,42 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "By the Seven Stars—you actually brought 'em back intact, {playerName}! Wait... look at the chalk symbols the goblins scratched onto the lids. That's the seal of the Moonlit Crypt!",
+      text: "By the Seven Stars—you actually brought 'em back intact, {playerName}! Wait... look at the chalk symbols the goblins scratched onto the lids. That's the ancient seal of the Sunken Sanctum!",
       replies: [
         {
           id: 'msq4_bram_crypt',
           label: 'The goblins were panicking about undead rising...',
           playerLine: "I overheard their raiders panicking about skeletons pouring out of the Sunken Catacombs—the tremor we traced in Ironpeak came from down there!",
-          npcReaction: "Everything connects—the violet slimes, Barnaby's cold silt, Torin's trembling quarry! Lyra the Gatekeeper by the North Gate has been waiting for a proven {classTitle} to enter the Moonlit Crypt. Go see her for Chapter 5!"
+          npcReaction: "Everything connects—the violet slimes, Barnaby's cold silt, Torin's trembling quarry! Lyra the Gatekeeper by the North Gate has been waiting for a proven {classTitle} to breach the Sunken Sanctum. Go see her at Lv. 28 for Chapter 6!"
         },
         {
           id: 'msq4_bram_reward',
           label: 'Time to end whatever is pulsing beneath Valenhold.',
           playerLine: "Glad Market Square is stocked again, Bram—now I'm going to finish what started at the East Gate!",
-          npcReaction: "Take your reward with all of Valenhold's gratitude—Lyra the Gatekeeper is waiting at the North Gate to lead you into the Moonlit Crypt Expedition!"
+          npcReaction: "Take your reward with all of Valenhold's gratitude—Lyra the Gatekeeper is waiting at the North Gate to lead you into Chapter 6 and the Sunken Sanctum!"
         }
       ]
     }
   ],
 
-  // === Main Story Ch. 5: Moonlit Crypt Expedition ===
+  // === Main Story Ch. 6: Trial of the Sunken Sanctum ===
   'accept:quest_msq_05_crypt_expedition': [
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Bram told me you traced the tremor from Mirrorlake all the way to the Goblin Outpost, {playerName}. The source lies right beneath our boots: the restless dead of Sunken Catacombs and Lutik's Crypt Warden waking inside the Moonlit Crypt.",
+      text: "Bram told me you traced the tremor from Mirrorlake all the way to the Goblin Outpost, {playerName}. The source lies right beneath our boots: the restless dead of Sunken Catacombs and the Abyssal Archlich waking inside the Sunken Sanctum.",
       replies: [
         {
           id: 'msq5_accept_bold',
-          label: "I'll silence the Crypt Warden and quiet the valley!",
-          playerLine: "Point me down into the Catacombs and the Moonlit Crypt—I'll put the Crypt Warden back to rest!",
-          npcReaction: "That's the courage Valenhold needs! Push back the undead in Sunken Catacombs, then step through my Party Quest gate—solo or with allies—and bring down the Crypt Warden!"
+          label: "I'll silence the Abyssal Archlich and quiet the valley!",
+          playerLine: "Point me down into the Catacombs and the Sunken Sanctum—I'll put the Abyssal Archlich back to rest!",
+          npcReaction: "That's the courage Valenhold needs! Push back 30 undead in Sunken Catacombs, then step through my Party Quest gate—solo or with allies—and bring down the Abyssal Archlich!"
         },
         {
           id: 'msq5_accept_solo',
-          label: 'Should I bring allies into the Moonlit Crypt?',
-          playerLine: "Do I need a party for the Moonlit Crypt, or can I brave the Warden myself?",
-          npcReaction: "Either works! Allies make the crypt halls faster and livelier, or a well-tempered solo {classTitle} stocked with Mirrorlake rations and elixirs can conquer it too. Return to me once the Warden falls!"
+          label: 'Should I bring allies into the Sunken Sanctum?',
+          playerLine: "Do I need a party for the Sunken Sanctum, or can I face the Archlich myself?",
+          npcReaction: "Either works! Allies make the sanctum halls faster and livelier, or a well-tempered solo {classTitle} stocked with Mirrorlake rations and elixirs can conquer it too. Return to me once the Archlich falls!"
         }
       ]
     }
@@ -2181,18 +2196,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Lyra—the Sunken Catacombs are pushed back, and Lutik's Crypt Warden has fallen! The hollow rumble beneath the stone finally stopped."
+      text: "Lyra—the Sunken Catacombs are pushed back, and the Abyssal Archlich has fallen! The hollow rumble beneath the stone finally stopped."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Can you feel it, {playerName}? Even the breeze off Mirrorlake feels warm again! You arrived as a stranger from Starfall Isle and just saved the entire Heartland!",
+      text: "Can you feel it, {playerName}? Even the breeze off Mirrorlake feels warm again! You arrived in Valenhold as a fresh newcomer and just saved the entire Heartland!",
       replies: [
         {
           id: 'msq5_lyra_next',
           label: 'Where does the road lead beyond the Heartland?',
           playerLine: "Valenhold is safe—what other frontiers across Lutik need a blade like mine?",
-          npcReaction: "The Ashen Ruins, Sunscorched Dunes, Frostpeak Citadel, and deeper realms beyond—every frontier has its own storms waiting. Take your Crypt Expedition rewards, Champion of Valenhold!"
+          npcReaction: "The Ashen Ruins, Sunscorched Dunes, Frostpeak Citadel, and deeper realms beyond—every frontier has its own storms waiting. Take your Sanctum Expedition rewards, Champion of Valenhold!"
         },
         {
           id: 'msq5_lyra_thanks',
@@ -4621,6 +4636,49 @@ export function getNpcFirstMeetingBeats(
   if (hasPlayerMetNpc(player, npcId)) return undefined;
   const script = NPC_CHARACTER_SCRIPTS[npcId];
   if (!script) return undefined;
+
+  if (hasSkippedStarfall(player)) {
+    if (npcId === 'npc_merchant') {
+      return hydrateDialogueBeats(
+        [
+          {
+            ...script.firstMeeting[0],
+            text: "Hold on—road dust on your cloak and fresh fire in your eyes! You've got to be {playerName}. Welcome inside the walls of Valenhold Haven. I'm Bram—I keep Market Square stocked and half the watch fed."
+          },
+          ...script.firstMeeting.slice(1)
+        ],
+        player
+      );
+    }
+    if (npcId === 'npc_pq') {
+      const base = script.firstMeeting[0];
+      return hydrateDialogueBeats(
+        [
+          {
+            ...base,
+            text: "Easy there, {playerName}—feel that cool draft curling off the stone arch? I'm Lyra the Gatekeeper. I guard Valenhold's Guild Gate and keep the old dungeon seals steady.",
+            replies: base.replies?.map((r) =>
+              r.id === 'lyra_intro_pq'
+                ? {
+                    ...r,
+                    playerLine: 'Good to meet you, Lyra! What kind of trials wait behind your gate?'
+                  }
+                : r.id === 'lyra_intro_ready'
+                  ? {
+                      ...r,
+                      npcReaction:
+                        "Hah—that's the fire I like in a fresh {classTitle}! Forge solid armor, pack hot food, and come find me whenever you're ready to test your mettle against the Crypt Warden."
+                    }
+                  : r
+            )
+          },
+          ...script.firstMeeting.slice(1)
+        ],
+        player
+      );
+    }
+  }
+
   return hydrateDialogueBeats(script.firstMeeting, player);
 }
 
@@ -4655,24 +4713,128 @@ export function getNpcAfterIntroGreeting(
 }
 
 export function getQuestAcceptConversation(
-  player: Pick<PlayerState, 'name' | 'classId'>,
+  player: DialoguePlayerContext,
   questId: string
 ): DialogueBeat[] | undefined {
   const raw = QUEST_CONVERSATION_SCRIPTS[`accept:${questId}`];
-  return raw ? hydrateDialogueBeats(raw, player) : undefined;
+  if (!raw) return undefined;
+
+  if (questId === 'quest_valenhold_grand_tour' && hasSkippedStarfall(player)) {
+    const first = raw[0];
+    return hydrateDialogueBeats(
+      [
+        {
+          ...first,
+          text: "Glad to see you walking Valenhold's stones, {playerName}! Want an optional sightseeing loop around the Pet Sanctuary, Royal Bank, Orin's Forge, and Grand Library for extra gold and Starlight Stones?",
+          replies: first.replies?.map((r) =>
+            r.id === 'vh_tour_acc_yes'
+              ? {
+                  ...r,
+                  playerLine: "Sure thing, Lyra! Point me to the first stop—I haven't checked out the Pet Sanctuary or Library yet."
+                }
+              : r
+          )
+        },
+        ...raw.slice(1)
+      ],
+      player
+    );
+  }
+
+  if (questId === 'quest_line_and_lure' && hasCh2FieldTool(player, 'barnaby_driftwood_rod')) {
+    const first = raw[0];
+    return hydrateDialogueBeats(
+      [
+        {
+          ...first,
+          text: "That Driftwood Rod served you well off the East Pier, {playerName}! Ready to earn your full Angler's Guild charter and unlock my proper Ash Fishing Pole, Cast Nets, Fly Rods, and Spears? Only hitch—Emerald Slimes crept onto my drying rack last night and gulped down half my brass spoons!"
+        },
+        ...raw.slice(1)
+      ],
+      player
+    );
+  }
+
+  if (questId === 'quest_woodsmans_edge' && hasCh2FieldTool(player, 'rowan_field_hatchet')) {
+    const first = raw[0];
+    return hydrateDialogueBeats(
+      [
+        {
+          ...first,
+          text: "My Field Hatchet handles soft oak well enough, {playerName}—but once you tackle deep Silver Birch and Elderwood, you'll want a true Timber Guild Iron Hatchet and access to Steel & Runic axes. Let's build yours the old way."
+        },
+        ...raw.slice(1)
+      ],
+      player
+    );
+  }
+
+  if (questId === 'quest_pick_and_spark' && hasCh2FieldTool(player, 'torin_prospector_pick')) {
+    const first = raw[0];
+    return hydrateDialogueBeats(
+      [
+        {
+          ...first,
+          text: "You've got a good swing with that Prospector Pick, {playerName}—ready to earn your full Quarry Guild charter and unlock Iron, Mithril, and Starlight picks? A stubborn shelf sheared two of my heavy picks clean off the haft; help me outfit a fresh bronze head and wolf-hide wrap, and my whole outfitter stock opens!"
+        },
+        ...raw.slice(1)
+      ],
+      player
+    );
+  }
+
+  return hydrateDialogueBeats(raw, player);
 }
 
 export function getQuestStageConversation(
-  player: Pick<PlayerState, 'name' | 'classId'>,
+  player: DialoguePlayerContext,
   questId: string,
   stageId: string
 ): DialogueBeat[] | undefined {
   const raw = QUEST_CONVERSATION_SCRIPTS[`stage:${questId}:${stageId}`];
-  return raw ? hydrateDialogueBeats(raw, player) : undefined;
+  if (!raw) return undefined;
+
+  if (questId === 'quest_valenhold_grand_tour' && hasSkippedStarfall(player)) {
+    if (stageId === 'meet_orin' && raw.length >= 2) {
+      return hydrateDialogueBeats(
+        [
+          {
+            ...raw[0],
+            text: "Hey Orin! Stopping back in for Lyra's Landmarks Tour—getting to know every corner of Valenhold."
+          },
+          {
+            ...raw[1],
+            text: "BWAHAHA! Always glad to see a determined {classTitle} back by the coals! Bring every Starlight Stone you find straight here to temper your favorite gear up to +10. Last stop on Lyra's list: Archivist Aldous in the Grand Library south of the square!"
+          },
+          ...raw.slice(2)
+        ],
+        player
+      );
+    }
+    if (stageId === 'report_lyra_tour' && raw.length >= 2) {
+      return hydrateDialogueBeats(
+        [
+          raw[0],
+          {
+            ...raw[1],
+            replies: raw[1].replies?.map((r) =>
+              r.id === 'vh_tour_done'
+                ? { ...r, npcReaction: 'Go make your mark across the Heartland, {playerName}!' }
+                : r
+            )
+          },
+          ...raw.slice(2)
+        ],
+        player
+      );
+    }
+  }
+
+  return hydrateDialogueBeats(raw, player);
 }
 
 export function getQuestAcceptContinuation(
-  player: Pick<PlayerState, 'name' | 'classId'>,
+  player: DialoguePlayerContext,
   questId: string,
   baseBeats: DialogueBeat[]
 ): {
@@ -4680,7 +4842,15 @@ export function getQuestAcceptContinuation(
   topicContinuations?: Record<string, DialogueBeat[]>;
 } {
   const key = `accept:${questId}`;
-  const opener = QUEST_CONTINUATION_OPENERS[key];
+  const fieldToolOverride =
+    questId === 'quest_line_and_lure' && hasCh2FieldTool(player, 'barnaby_driftwood_rod')
+      ? "And since that Driftwood Rod served you well off the pier, {playerName}, ready to earn your full Angler's Guild charter and unlock my proper Ash Rod, Nets, Fly Rods, and Spears? Emerald Slimes swallowed my spare brass spoons last night!"
+      : questId === 'quest_woodsmans_edge' && hasCh2FieldTool(player, 'rowan_field_hatchet')
+        ? "And while my Field Hatchet handles soft oak fine, {playerName}, once you step up to Silver Birch and Elderwood you'll want a true Timber Guild Iron Hatchet—let's build yours properly from head to grip."
+        : questId === 'quest_pick_and_spark' && hasCh2FieldTool(player, 'torin_prospector_pick')
+          ? "And since you're already swinging that Prospector Pick like a natural, {playerName}, ready to earn your Quarry Guild charter and unlock Iron, Mithril, and Starlight picks? Help me outfit a fresh heavy bronze head and hide-bound grip!"
+          : undefined;
+  const opener = fieldToolOverride ?? QUEST_CONTINUATION_OPENERS[key];
   const continuationConversation = opener
     ? applyOpenerOverride(baseBeats, opener, player)
     : stripColdGreetingFromBeats(baseBeats);
@@ -4690,14 +4860,14 @@ export function getQuestAcceptContinuation(
   if (rawTopics) {
     topicContinuations = {};
     for (const [topic, topicOpener] of Object.entries(rawTopics)) {
-      topicContinuations[topic] = applyOpenerOverride(baseBeats, topicOpener, player);
+      topicContinuations[topic] = applyOpenerOverride(baseBeats, fieldToolOverride ?? topicOpener, player);
     }
   }
   return { continuationConversation, topicContinuations };
 }
 
 export function getQuestStageContinuation(
-  player: Pick<PlayerState, 'name' | 'classId'>,
+  player: DialoguePlayerContext,
   questId: string,
   stageId: string,
   baseBeats: DialogueBeat[]
@@ -4728,7 +4898,7 @@ export function getQuestStageContinuation(
  * hero-and-NPC exchange from the quest's own briefing & first objective otherwise.
  */
 export function buildQuestAcceptConversation(
-  player: Pick<PlayerState, 'name' | 'classId'>,
+  player: DialoguePlayerContext,
   quest: {
     id: string;
     name: string;
@@ -4777,7 +4947,7 @@ export function buildQuestAcceptConversation(
  * hero reply on quest completion!).
  */
 export function buildQuestStageConversation(
-  player: Pick<PlayerState, 'name' | 'classId'>,
+  player: DialoguePlayerContext,
   quest: { id: string; name: string },
   stage: {
     id: string;

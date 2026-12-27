@@ -46,4 +46,36 @@ describe('Round 2 Native 48px Outfits & Subtle World Atmosphere', () => {
     expect(rendererSrc).toContain('drawSubtleDaylightAtmosphere');
     expect(rendererSrc).toContain('day_emerald_pool');
   });
+
+  it('gives all Starfall and Era 1 forged weapons, bronze buckler, and loaned/field gathering tools bespoke 48px sprites & icons', () => {
+    const charSrc = readFileSync(resolve(__dirname, '../characterSprites.ts'), 'utf8');
+    const itemSrc = readFileSync(resolve(__dirname, '../itemSprites.ts'), 'utf8');
+    const fishSrc = readFileSync(resolve(__dirname, '../fishingAnimation.ts'), 'utf8');
+
+    for (const id of [
+      'starfall_bronze_sword',
+      'forged_bronze_broadsword',
+      'starfall_oak_shortbow',
+      'silkstrung_oak_bow',
+      'starfall_bronze_staff',
+      'sunleaf_channeler_staff',
+      'bronze_traveler_buckler',
+      'heartwood_greatsword',
+      'heartwood_warbow',
+      'heartwood_runestaff',
+      'starfall_practice_net',
+      'starfall_practice_hatchet',
+      'starfall_practice_pickaxe',
+      'barnaby_driftwood_rod',
+      'rowan_field_hatchet',
+      'torin_prospector_pick'
+    ]) {
+      expect(charSrc, `characterSprites.ts must explicitly support ${id}`).toContain(`'${id}'`);
+      expect(itemSrc, `itemSprites.ts must explicitly support ${id}`).toContain(`'${id}'`);
+    }
+
+    expect(fishSrc).toContain("'barnaby_driftwood_rod'");
+    expect(fishSrc).toContain("'starfall_practice_net'");
+  });
 });
+

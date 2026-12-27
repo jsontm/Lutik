@@ -5932,12 +5932,35 @@ function drawOffhandShield(
   if (isSlungBack) {
     // Shield strapped cleanly on the hero's back (out-of-combat sheath, two-handed swings, or North view!)
     const isCalderaShield = offhand.includes('caldera') || offhand.includes('bulwark') || offhand.includes('obsidian');
+    const isBronzeBuckler = offhand === 'bronze_traveler_buckler';
     const isOak = offhand === 'oak_buckler';
     const isPotLid = offhand === 'pot_lid_buckler';
-    const rimCol = isCalderaShield ? '#fb923c' : isPotLid ? '#94a3b8' : '#eab844';
-    const faceCol = isCalderaShield ? '#262330' : isOak ? '#8a5930' : isPotLid ? '#9a6738' : '#c9382e';
-    const hiCol = isCalderaShield ? '#474357' : isOak ? '#b37a47' : isPotLid ? '#c28b52' : '#e65549';
-    const emblemCol = isCalderaShield ? '#fde047' : isPotLid ? '#f1f5f9' : '#fde68a';
+    const rimCol = isCalderaShield ? '#fb923c' : isBronzeBuckler ? '#f59e0b' : isPotLid ? '#94a3b8' : '#eab844';
+    const faceCol = isCalderaShield
+      ? '#262330'
+      : isBronzeBuckler
+        ? '#92400e'
+        : isOak
+          ? '#8a5930'
+          : isPotLid
+            ? '#9a6738'
+            : '#c9382e';
+    const hiCol = isCalderaShield
+      ? '#474357'
+      : isBronzeBuckler
+        ? '#d97706'
+        : isOak
+          ? '#b37a47'
+          : isPotLid
+            ? '#c28b52'
+            : '#e65549';
+    const emblemCol = isCalderaShield
+      ? '#fde047'
+      : isBronzeBuckler
+        ? '#fef3c7'
+        : isPotLid
+          ? '#f1f5f9'
+          : '#fde68a';
 
     if (pm.isBackView || pm.isBackDiag) {
       // Full iconic heraldic shield strapped across back (centered on North, 3/4 angled left-back on NE/NW!)
@@ -5952,7 +5975,7 @@ function drawOffhandShield(
       px(ctx, bx + 2, by + 2, faceCol, bw - 4, 7);
       px(ctx, bx + 2, by + 2, hiCol, 2, 3);
       const emCx = bx + Math.floor(bw / 2);
-      if (isOak || isPotLid) {
+      if (isOak || isPotLid || isBronzeBuckler) {
         px(ctx, emCx - 2, by + 4, emblemCol, Math.min(4, bw - 4), 2);
         px(ctx, emCx - 1, by + 4, '#ffffff', 1, 1);
       } else {
@@ -6056,6 +6079,17 @@ function drawOffhandShield(
     px(ctx, sx - w / 2 + 2, sy - 3, '#c28b52', w - 4, 6);
     px(ctx, sx - 1, sy - 4, '#94a3b8', 2, 8);
     px(ctx, sx - 2, sy - 1, '#f1f5f9', 4, 2);
+  } else if (offhand === 'bronze_traveler_buckler') {
+    // Round hammered-bronze buckler with warm oak-backed face, bright bronze rim & gleaming central boss!
+    const w = isFront ? 10 : 8;
+    const lx = Math.round(sx - w / 2);
+    px(ctx, lx, sy - 5, outline, w, 10);
+    px(ctx, lx + 1, sy - 4, '#f59e0b', w - 2, 8);
+    px(ctx, lx + 1, sy + 3, '#b45309', w - 2, 1);
+    px(ctx, lx + 2, sy - 3, '#92400e', w - 4, 6);
+    px(ctx, lx + 2, sy - 3, '#d97706', Math.max(2, Math.floor((w - 4) / 2)), 3);
+    px(ctx, Math.round(sx) - 2, sy - 1, '#fde68a', 4, 3);
+    px(ctx, Math.round(sx) - 1, sy - 1, '#ffffff', 2, 1);
   } else if (offhand === 'oak_buckler') {
     const w = isFront ? 10 : 8;
     px(ctx, sx - w / 2, sy - 5, outline, w, 10);
@@ -6409,7 +6443,7 @@ function drawWeapon(
     return;
   }
 
-  // === SWORDS (All Knight Runeblades, Greatswords & Claymores!) ===
+  // === SWORDS (All Knight Runeblades, Bronze Blades, Greatswords & Claymores!) ===
   const isSword =
     weapon === 'iron_runeblade' ||
     weapon === 'valen_greatsword' ||
@@ -6430,35 +6464,55 @@ function drawWeapon(
             pommel: '#fde047',
             rune: '#ffffff'
           }
-        : weapon === 'valen_greatsword' || weapon.includes('frost') || weapon.includes('mithril')
+        : weapon === 'heartwood_greatsword'
           ? {
-              edge: '#ffffff',
-              mid: '#93c5fd',
-              dark: '#3b6ca8',
-              guard: '#fde68a',
-              guardDark: '#b88322',
-              pommel: '#60a5fa',
-              rune: '#e0f2fe'
+              edge: '#ecfdf5',
+              mid: '#34d399',
+              dark: '#14532d',
+              guard: '#fbbf24',
+              guardDark: '#92400e',
+              pommel: '#4ade80',
+              rune: '#fef08a'
             }
-          : weapon.includes('ember') || weapon.includes('crimson') || weapon.includes('caldera')
+          : weapon === 'starfall_bronze_sword' || weapon === 'forged_bronze_broadsword' || weapon.includes('bronze')
             ? {
-                edge: '#fffbeb',
-                mid: '#fb923c',
-                dark: '#9a3412',
-                guard: '#facc15',
-                guardDark: '#b45309',
-                pommel: '#ef4444',
+                edge: '#fef3c7',
+                mid: weapon === 'forged_bronze_broadsword' ? '#ea8a1a' : '#d97706',
+                dark: '#92400e',
+                guard: '#fbbf24',
+                guardDark: '#78350f',
+                pommel: weapon === 'forged_bronze_broadsword' ? '#dc2626' : '#fde68a',
                 rune: '#fef08a'
               }
-            : {
-                edge: '#ffffff',
-                mid: '#cfd9e8',
-                dark: '#8a99b3',
-                guard: '#fde68a',
-                guardDark: '#9c6e18',
-                pommel: '#eab844',
-                rune: '#38bdf8'
-              };
+            : weapon === 'valen_greatsword' || weapon.includes('frost') || weapon.includes('mithril')
+              ? {
+                  edge: '#ffffff',
+                  mid: '#93c5fd',
+                  dark: '#3b6ca8',
+                  guard: '#fde68a',
+                  guardDark: '#b88322',
+                  pommel: '#60a5fa',
+                  rune: '#e0f2fe'
+                }
+              : weapon.includes('ember') || weapon.includes('crimson') || weapon.includes('caldera')
+                ? {
+                    edge: '#fffbeb',
+                    mid: '#fb923c',
+                    dark: '#9a3412',
+                    guard: '#facc15',
+                    guardDark: '#b45309',
+                    pommel: '#ef4444',
+                    rune: '#fef08a'
+                  }
+                : {
+                    edge: '#ffffff',
+                    mid: '#cfd9e8',
+                    dark: '#8a99b3',
+                    guard: '#fde68a',
+                    guardDark: '#9c6e18',
+                    pommel: '#eab844',
+                    rune: '#38bdf8'
+                  };
 
     if (pose === 'circle_salute') {
       drawSwordBlade(ctx, cx, cy + 5, -90, pal, outline, true, 18);
@@ -6489,9 +6543,13 @@ function drawWeapon(
       const baseBladeLen =
         pose === 'rend_heave' || pose === 'rend_rip' || pose === 'whirl_spin_a' || pose === 'whirl_spin_b'
           ? 20
-          : weapon === 'iron_runeblade'
-            ? 16
-            : 18;
+          : weapon === 'starfall_bronze_sword'
+            ? 15
+            : weapon === 'iron_runeblade'
+              ? 16
+              : weapon === 'heartwood_greatsword'
+                ? 19
+                : 18;
       const bladeLen =
         pose === 'poke_thrust'
           ? baseBladeLen + 3
@@ -6608,11 +6666,17 @@ function drawWeapon(
     const pal =
       weapon === 'archlich_scepter' || weapon.includes('lich') || weapon.includes('void')
         ? { shaft: '#433054', shaftHi: '#785a94', metal: '#f5c94c', orb: '#c084fc', orbHi: '#fae8ff', orbDark: '#6b21a8' }
-        : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
-          ? { shaft: '#6c8aa8', shaftHi: '#c4e1fc', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
-          : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
-            ? { shaft: '#522619', shaftHi: '#a65126', metal: '#facc15', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
-            : { shaft: '#784c27', shaftHi: '#b37a47', metal: '#eab844', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
+        : weapon === 'starfall_bronze_staff'
+          ? { shaft: '#7c4d24', shaftHi: '#b87b42', metal: '#d97706', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
+          : weapon === 'sunleaf_channeler_staff'
+            ? { shaft: '#624b26', shaftHi: '#9a7b42', metal: '#eab308', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
+            : weapon === 'heartwood_runestaff'
+              ? { shaft: '#3f2e1f', shaftHi: '#785a3a', metal: '#fbbf24', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
+              : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
+                ? { shaft: '#6c8aa8', shaftHi: '#c4e1fc', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
+                : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
+                  ? { shaft: '#522619', shaftHi: '#a65126', metal: '#facc15', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
+                  : { shaft: '#784c27', shaftHi: '#b37a47', metal: '#eab844', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
 
     const staffAngDeg =
       pm.isAttackPose || (isAimingWeapon && aimDeg !== null)
@@ -6677,11 +6741,17 @@ function drawWeapon(
     const pal =
       weapon === 'eclipse_warbow' || weapon.includes('eclipse') || weapon.includes('caldera')
         ? { limb: '#572848', hi: '#e85d70', tip: '#fef08a', str: '#fae8ff', arrow: '#fde047', fletch: '#f87171' }
-        : weapon === 'windrunner_longbow' || weapon.includes('wind') || weapon.includes('aurora')
-          ? { limb: '#2b6e48', hi: '#6ee7a0', tip: '#f0fdf4', str: '#ecfdf5', arrow: '#bef264', fletch: '#34d399' }
-          : weapon.includes('mithril')
-            ? { limb: '#334155', hi: '#93c5fd', tip: '#f8fafc', str: '#e0f2fe', arrow: '#bae6fd', fletch: '#38bdf8' }
-            : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc', arrow: '#ffffff', fletch: '#ef4444' };
+        : weapon === 'starfall_oak_shortbow'
+          ? { limb: '#9a5e28', hi: '#d9924a', tip: '#f59e0b', str: '#f1e7d2', arrow: '#fde68a', fletch: '#f59e0b' }
+          : weapon === 'silkstrung_oak_bow'
+            ? { limb: '#6b4423', hi: '#b87b42', tip: '#f8fafc', str: '#ffffff', arrow: '#f8fafc', fletch: '#34d399' }
+            : weapon === 'heartwood_warbow'
+              ? { limb: '#245233', hi: '#4ade80', tip: '#fbbf24', str: '#fef9c3', arrow: '#fde047', fletch: '#10b981' }
+              : weapon === 'windrunner_longbow' || weapon.includes('wind') || weapon.includes('aurora')
+                ? { limb: '#2b6e48', hi: '#6ee7a0', tip: '#f0fdf4', str: '#ecfdf5', arrow: '#bef264', fletch: '#34d399' }
+                : weapon.includes('mithril')
+                  ? { limb: '#334155', hi: '#93c5fd', tip: '#f8fafc', str: '#e0f2fe', arrow: '#bae6fd', fletch: '#38bdf8' }
+                  : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc', arrow: '#ffffff', fletch: '#ef4444' };
 
     const isBowAction = pose === 'bow_draw' || pose === 'bow_release' || pose === 'focus_stance';
     const isBowAiming = isBowAction || pose === 'attack' || (isAimingWeapon && aimDeg !== null);
@@ -6705,6 +6775,7 @@ function drawWeapon(
 
   // === FISHING TOOLS (1:1 matched to itemSprites.ts via getFishingToolPalette!) ===
   if (
+    weapon === 'barnaby_driftwood_rod' ||
     weapon === 'wooden_fishing_pole' ||
     weapon === 'riverwood_rod' ||
     weapon === 'willow_fly_rod' ||
@@ -6729,7 +6800,7 @@ function drawWeapon(
     return;
   }
 
-  if (weapon === 'small_cast_net') {
+  if (weapon === 'small_cast_net' || weapon === 'starfall_practice_net') {
     const pal = getFishingToolPalette(weapon);
     // Compact woven pixel cast net matching drawCastNet24() 1:1!
     px(ctx, hx - 2, hy - 2, outline, 7, 7);
@@ -6780,6 +6851,8 @@ function drawWeapon(
 
   // === WOODCUTTING AXES (directional 16-bit bearded axe head rotating cleanly with chop swing!) ===
   if (
+    weapon === 'starfall_practice_hatchet' ||
+    weapon === 'rowan_field_hatchet' ||
     weapon === 'iron_hatchet' ||
     weapon === 'steel_woodaxe' ||
     weapon === 'runic_lumberaxe' ||
@@ -6822,6 +6895,8 @@ function drawWeapon(
 
   // === MINING PICKAXES (directional curved twin-pointed pick head rotating cleanly with strike!) ===
   if (
+    weapon === 'starfall_practice_pickaxe' ||
+    weapon === 'torin_prospector_pick' ||
     weapon === 'bronze_pickaxe' ||
     weapon === 'iron_pickaxe' ||
     weapon === 'mithril_pickaxe' ||
@@ -6873,6 +6948,12 @@ export function getWoodaxePalette(weapon: string): {
   if (weapon === 'steel_woodaxe') {
     return { haft: '#6b4222', haftHi: '#a46a3b', blade: '#cbd5e1', edge: '#ffffff', dark: '#475569', trim: '#e5b94c' };
   }
+  if (weapon === 'rowan_field_hatchet') {
+    return { haft: '#6e4c2a', haftHi: '#a87d4e', blade: '#94a3b8', edge: '#e2e8f0', dark: '#475569', trim: '#3f6212' };
+  }
+  if (weapon === 'starfall_practice_hatchet') {
+    return { haft: '#8c6239', haftHi: '#c49664', blade: '#8b95a5', edge: '#dce4f0', dark: '#4b5563', trim: '#b45309' };
+  }
   return { haft: '#7a4f2b', haftHi: '#b8824a', blade: '#9ca3af', edge: '#f3f4f6', dark: '#4b5563', trim: '#92400e' };
 }
 
@@ -6894,6 +6975,9 @@ export function getPickaxePalette(weapon: string): {
   }
   if (weapon === 'iron_pickaxe') {
     return { haft: '#6b4222', haftHi: '#a46a3b', head: '#cbd5e1', hi: '#ffffff', dark: '#475569' };
+  }
+  if (weapon === 'torin_prospector_pick') {
+    return { haft: '#684426', haftHi: '#a37146', head: '#cd7f32', hi: '#fde68a', dark: '#78350f' };
   }
   return { haft: '#7a4f2b', haftHi: '#b8824a', head: '#d97706', hi: '#fde68a', dark: '#92400e' };
 }
@@ -7551,11 +7635,22 @@ function drawSheathedBackWeapon(
     const pal =
       weapon === 'moonlit_claymore' || weapon.includes('moon') || weapon.includes('astral')
         ? { scabbard: '#3b1c5c', scabbardHi: '#6b21a8', trim: '#f3e8ff', guard: '#f3e8ff', guardDark: '#9333ea', pommel: '#fde047' }
-        : weapon === 'valen_greatsword' || weapon.includes('frost') || weapon.includes('mithril')
-          ? { scabbard: '#273c5e', scabbardHi: '#4a6b9e', trim: '#fde68a', guard: '#fde68a', guardDark: '#b88322', pommel: '#60a5fa' }
-          : weapon.includes('ember') || weapon.includes('crimson') || weapon.includes('caldera')
-            ? { scabbard: '#3d1912', scabbardHi: '#7c2d12', trim: '#facc15', guard: '#facc15', guardDark: '#b45309', pommel: '#ef4444' }
-            : { scabbard: '#4a301e', scabbardHi: '#7a5233', trim: '#eab844', guard: '#fde68a', guardDark: '#9c6e18', pommel: '#eab844' };
+        : weapon === 'heartwood_greatsword'
+          ? { scabbard: '#1c3b28', scabbardHi: '#2f6342', trim: '#fbbf24', guard: '#fbbf24', guardDark: '#92400e', pommel: '#4ade80' }
+          : weapon === 'starfall_bronze_sword' || weapon === 'forged_bronze_broadsword' || weapon.includes('bronze')
+            ? {
+                scabbard: weapon === 'forged_bronze_broadsword' ? '#5c2419' : '#57361d',
+                scabbardHi: weapon === 'forged_bronze_broadsword' ? '#8c3b2b' : '#8c5a32',
+                trim: '#f59e0b',
+                guard: '#fbbf24',
+                guardDark: '#78350f',
+                pommel: weapon === 'forged_bronze_broadsword' ? '#dc2626' : '#fde68a'
+              }
+            : weapon === 'valen_greatsword' || weapon.includes('frost') || weapon.includes('mithril')
+              ? { scabbard: '#273c5e', scabbardHi: '#4a6b9e', trim: '#fde68a', guard: '#fde68a', guardDark: '#b88322', pommel: '#60a5fa' }
+              : weapon.includes('ember') || weapon.includes('crimson') || weapon.includes('caldera')
+                ? { scabbard: '#3d1912', scabbardHi: '#7c2d12', trim: '#facc15', guard: '#facc15', guardDark: '#b45309', pommel: '#ef4444' }
+                : { scabbard: '#4a301e', scabbardHi: '#7a5233', trim: '#eab844', guard: '#fde68a', guardDark: '#9c6e18', pommel: '#eab844' };
 
     // Crisp 1px outline around full diagonal scabbard & hilt
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
@@ -7659,11 +7754,17 @@ function drawSheathedBackWeapon(
     const pal =
       weapon === 'archlich_scepter' || weapon.includes('lich') || weapon.includes('void')
         ? { shaft: '#433054', orb: '#c084fc', orbHi: '#fae8ff', orbDark: '#6b21a8' }
-        : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
-          ? { shaft: '#6c8aa8', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
-          : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
-            ? { shaft: '#522619', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
-            : { shaft: '#784c27', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
+        : weapon === 'starfall_bronze_staff'
+          ? { shaft: '#7c4d24', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
+          : weapon === 'sunleaf_channeler_staff'
+            ? { shaft: '#624b26', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
+            : weapon === 'heartwood_runestaff'
+              ? { shaft: '#3f2e1f', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
+              : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
+                ? { shaft: '#6c8aa8', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
+                : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
+                  ? { shaft: '#522619', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
+                  : { shaft: '#784c27', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       pxLine(ctx, topX + ox, topY + oy, botX + ox, botY + oy, outline);
     }
@@ -7679,11 +7780,17 @@ function drawSheathedBackWeapon(
     const pal =
       weapon === 'eclipse_warbow' || weapon.includes('eclipse') || weapon.includes('caldera')
         ? { limb: '#572848', hi: '#e85d70', tip: '#fef08a', str: '#fae8ff' }
-        : weapon === 'windrunner_longbow' || weapon.includes('wind') || weapon.includes('aurora')
-          ? { limb: '#2b6e48', hi: '#6ee7a0', tip: '#f0fdf4', str: '#ecfdf5' }
-          : weapon.includes('mithril')
-            ? { limb: '#334155', hi: '#93c5fd', tip: '#f8fafc', str: '#e0f2fe' }
-            : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc' };
+        : weapon === 'starfall_oak_shortbow'
+          ? { limb: '#9a5e28', hi: '#d9924a', tip: '#f59e0b', str: '#f1e7d2' }
+          : weapon === 'silkstrung_oak_bow'
+            ? { limb: '#6b4423', hi: '#b87b42', tip: '#f8fafc', str: '#ffffff' }
+            : weapon === 'heartwood_warbow'
+              ? { limb: '#245233', hi: '#4ade80', tip: '#fbbf24', str: '#fef9c3' }
+              : weapon === 'windrunner_longbow' || weapon.includes('wind') || weapon.includes('aurora')
+                ? { limb: '#2b6e48', hi: '#6ee7a0', tip: '#f0fdf4', str: '#ecfdf5' }
+                : weapon.includes('mithril')
+                  ? { limb: '#334155', hi: '#93c5fd', tip: '#f8fafc', str: '#e0f2fe' }
+                  : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc' };
     const curveX = Math.round((topX + botX) * 0.5 - perpX * 4);
     const curveY = Math.round((topY + botY) * 0.5 - perpY * 4);
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
@@ -7701,7 +7808,7 @@ function drawSheathedBackWeapon(
   }
 
   // === FISHING TOOLS (realistic compact proportions, 1:1 matched to equipped icon palette!) ===
-  if (weapon === 'small_cast_net') {
+  if (weapon === 'small_cast_net' || weapon === 'starfall_practice_net') {
     const pal = getFishingToolPalette(weapon);
     const nx = pm.isBackView || pm.isFrontView ? cx + 1 : cx - 6;
     const ny = cy + 2;
@@ -7760,6 +7867,7 @@ function drawSheathedBackWeapon(
     return;
   }
   if (
+    weapon === 'barnaby_driftwood_rod' ||
     weapon === 'wooden_fishing_pole' ||
     weapon === 'riverwood_rod' ||
     weapon === 'willow_fly_rod' ||
@@ -7788,7 +7896,7 @@ function drawSheathedBackWeapon(
   }
 
   // === MINING PICKAXES (compact ~15px sturdy wood haft + bold arched twin-pointed forged head!) ===
-  if (weapon.includes('pickaxe')) {
+  if (weapon.includes('pickaxe') || weapon === 'torin_prospector_pick') {
     const pal = getPickaxePalette(weapon);
     const geom = getBackToolGeometry(pm.isBackView, pm.isFrontView, cx, cy);
     const { tTopX, tTopY, tBotX, tBotY, tx, ty, nx, ny } = geom;

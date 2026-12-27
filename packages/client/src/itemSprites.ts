@@ -151,17 +151,23 @@ function drawSafeCharm24(): HTMLCanvasElement {
   return applyPixelOutline(c, '#1a1610');
 }
 
-function drawSword24(style: 'iron' | 'valen' | 'moonlit'): HTMLCanvasElement {
+function drawSword24(style: 'bronze' | 'bronze_broad' | 'iron' | 'valen' | 'moonlit' | 'heartwood'): HTMLCanvasElement {
   const pal =
     style === 'moonlit'
       ? { edge: '#f5e8ff', mid: '#c084fc', dark: '#6b21a8', guard: '#e9d5ff', guardDark: '#9333ea', grip: '#2e1a47', pommel: '#fde047' }
-      : style === 'valen'
-        ? { edge: '#ffffff', mid: '#93c5fd', dark: '#3b6ca8', guard: '#f7d972', guardDark: '#b88322', grip: '#3b2416', pommel: '#60a5fa' }
-        : { edge: '#ffffff', mid: '#dbe4f2', dark: '#8d9cb3', guard: '#f2ca5c', guardDark: '#a6741e', grip: '#4d301d', pommel: '#e8bc4f' };
+      : style === 'heartwood'
+        ? { edge: '#ecfdf5', mid: '#34d399', dark: '#14532d', guard: '#fbbf24', guardDark: '#92400e', grip: '#3f2e1f', pommel: '#4ade80' }
+        : style === 'bronze_broad'
+          ? { edge: '#fef3c7', mid: '#ea8a1a', dark: '#92400e', guard: '#fbbf24', guardDark: '#78350f', grip: '#7f1d1d', pommel: '#fde047' }
+          : style === 'bronze'
+            ? { edge: '#fef3c7', mid: '#d97706', dark: '#92400e', guard: '#f59e0b', guardDark: '#78350f', grip: '#5a361d', pommel: '#fde68a' }
+            : style === 'valen'
+              ? { edge: '#ffffff', mid: '#93c5fd', dark: '#3b6ca8', guard: '#f7d972', guardDark: '#b88322', grip: '#3b2416', pommel: '#60a5fa' }
+              : { edge: '#ffffff', mid: '#dbe4f2', dark: '#8d9cb3', guard: '#f2ca5c', guardDark: '#a6741e', grip: '#4d301d', pommel: '#e8bc4f' };
 
   const c = makeCanvas(24, 24, (ctx) => {
     // Diagonal blade from top-right (19,3) down-left to (8,14)
-    const width = style === 'moonlit' ? 4 : 3;
+    const width = style === 'moonlit' || style === 'bronze_broad' || style === 'heartwood' ? 4 : 3;
     for (let i = 0; i < 12; i++) {
       const bx = 18 - i;
       const by = 4 + i;
@@ -172,17 +178,17 @@ function drawSword24(style: 'iron' | 'valen' | 'moonlit'): HTMLCanvasElement {
     // Razor tip
     px(ctx, 19, 3, pal.edge, 2, 2);
     px(ctx, 18, 3, pal.edge, 2, 1);
-    if (style === 'moonlit') {
-      // Glowing lunar fuller dots
-      px(ctx, 15, 7, '#ffffff', 1, 1);
-      px(ctx, 12, 10, '#ffffff', 1, 1);
+    if (style === 'moonlit' || style === 'heartwood') {
+      // Glowing rune fuller dots
+      px(ctx, 15, 7, style === 'heartwood' ? '#fef08a' : '#ffffff', 1, 1);
+      px(ctx, 12, 10, style === 'heartwood' ? '#fef08a' : '#ffffff', 1, 1);
     }
     // Crossguard
     px(ctx, 5, 11, pal.guard, 3, 2);
     px(ctx, 7, 13, pal.guard, 3, 2);
     px(ctx, 9, 15, pal.guard, 3, 2);
     px(ctx, 11, 17, pal.guardDark, 2, 2);
-    if (style === 'valen' || style === 'moonlit') {
+    if (style === 'valen' || style === 'moonlit' || style === 'bronze_broad' || style === 'heartwood') {
       px(ctx, 4, 10, pal.guard, 2, 2);
       px(ctx, 12, 18, pal.guard, 2, 2);
     }
@@ -197,9 +203,23 @@ function drawSword24(style: 'iron' | 'valen' | 'moonlit'): HTMLCanvasElement {
   return applyPixelOutline(c, '#1a1512');
 }
 
-function drawShield24(style: 'buckler' | 'aegis'): HTMLCanvasElement {
+function drawShield24(style: 'buckler' | 'bronze_buckler' | 'aegis'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    if (style === 'buckler') {
+    if (style === 'bronze_buckler') {
+      // Hammered bronze rim with warm riveted bronze-oak center boss
+      px(ctx, 6, 5, '#f59e0b', 12, 14);
+      px(ctx, 5, 7, '#d97706', 14, 10);
+      px(ctx, 7, 6, '#92400e', 10, 12);
+      px(ctx, 6, 8, '#78350f', 12, 8);
+      px(ctx, 8, 7, '#d97706', 3, 9);
+      px(ctx, 12, 7, '#b45309', 2, 10);
+      px(ctx, 10, 10, '#fbbf24', 4, 4);
+      px(ctx, 10, 10, '#fef9c3', 2, 2);
+      px(ctx, 11, 6, '#fef3c7', 2, 1);
+      px(ctx, 11, 17, '#fef3c7', 2, 1);
+      px(ctx, 6, 11, '#fef3c7', 1, 2);
+      px(ctx, 17, 11, '#fef3c7', 1, 2);
+    } else if (style === 'buckler') {
       // Round oak & bronze buckler
       px(ctx, 6, 5, '#d9a441', 12, 14);
       px(ctx, 5, 7, '#c48d2d', 14, 10);
@@ -235,13 +255,19 @@ function drawShield24(style: 'buckler' | 'aegis'): HTMLCanvasElement {
   return applyPixelOutline(c, '#1c1510');
 }
 
-function drawStaff24(style: 'apprentice' | 'frostweave' | 'archlich'): HTMLCanvasElement {
+function drawStaff24(style: 'bronze' | 'sunleaf' | 'heartwood' | 'apprentice' | 'frostweave' | 'archlich'): HTMLCanvasElement {
   const pal =
     style === 'archlich'
       ? { wood: '#3b2b4a', woodHi: '#62487a', metal: '#f5c94c', orb: '#c084fc', orbHi: '#f5d0fe', orbDark: '#6b21a8' }
-      : style === 'frostweave'
-        ? { wood: '#6c8aa8', woodHi: '#b4d6f5', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
-        : { wood: '#704524', woodHi: '#a66e40', metal: '#e8bc4f', orb: '#4dd6f7', orbHi: '#d9fbff', orbDark: '#1c7ea8' };
+      : style === 'bronze'
+        ? { wood: '#7c4d24', woodHi: '#b87b42', metal: '#d97706', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
+        : style === 'sunleaf'
+          ? { wood: '#624b26', woodHi: '#9a7b42', metal: '#eab308', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
+          : style === 'heartwood'
+            ? { wood: '#3f2e1f', woodHi: '#785a3a', metal: '#fbbf24', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
+            : style === 'frostweave'
+              ? { wood: '#6c8aa8', woodHi: '#b4d6f5', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
+              : { wood: '#704524', woodHi: '#a66e40', metal: '#e8bc4f', orb: '#4dd6f7', orbHi: '#d9fbff', orbDark: '#1c7ea8' };
 
   const c = makeCanvas(24, 24, (ctx) => {
     // Diagonal shaft from bottom-left (4,20) to upper-right (15,9)
@@ -267,6 +293,9 @@ function drawStaff24(style: 'apprentice' | 'frostweave' | 'archlich'): HTMLCanva
     } else if (style === 'frostweave') {
       px(ctx, 16, 2, '#e0f2fe', 2, 2);
       px(ctx, 19, 6, '#bae6fd', 2, 1);
+    } else if (style === 'sunleaf' || style === 'heartwood') {
+      px(ctx, 16, 2, '#fef08a', 2, 2);
+      px(ctx, 19, 4, '#4ade80', 2, 2);
     }
     // Butt cap
     px(ctx, 3, 19, pal.metal, 2, 2);
@@ -274,13 +303,19 @@ function drawStaff24(style: 'apprentice' | 'frostweave' | 'archlich'): HTMLCanva
   return applyPixelOutline(c, '#161822');
 }
 
-function drawBow24(style: 'ashwood' | 'windrunner' | 'eclipse'): HTMLCanvasElement {
+function drawBow24(style: 'oak_bronze' | 'silkstrung' | 'heartwood' | 'ashwood' | 'windrunner' | 'eclipse'): HTMLCanvasElement {
   const pal =
     style === 'eclipse'
       ? { limb: '#45223b', hi: '#c94a59', tip: '#f7d972', str: '#f5d0fe', fletch: '#ff6b6b', head: '#fde047' }
-      : style === 'windrunner'
-        ? { limb: '#2b6e48', hi: '#5ec985', tip: '#e2f2e9', str: '#e6f7ef', fletch: '#7ef5a8', head: '#ffffff' }
-        : { limb: '#8f5b2c', hi: '#c99352', tip: '#e8d5b5', str: '#e6dfd1', fletch: '#f2ede4', head: '#dbe4f2' };
+      : style === 'oak_bronze'
+        ? { limb: '#9a5e28', hi: '#d9924a', tip: '#f59e0b', str: '#f1e7d2', fletch: '#f59e0b', head: '#fde68a' }
+        : style === 'silkstrung'
+          ? { limb: '#6b4423', hi: '#b87b42', tip: '#f8fafc', str: '#ffffff', fletch: '#34d399', head: '#f8fafc' }
+          : style === 'heartwood'
+            ? { limb: '#245233', hi: '#4ade80', tip: '#fbbf24', str: '#fef9c3', fletch: '#10b981', head: '#fde047' }
+            : style === 'windrunner'
+              ? { limb: '#2b6e48', hi: '#5ec985', tip: '#e2f2e9', str: '#e6f7ef', fletch: '#7ef5a8', head: '#ffffff' }
+              : { limb: '#8f5b2c', hi: '#c99352', tip: '#e8d5b5', str: '#e6dfd1', fletch: '#f2ede4', head: '#dbe4f2' };
 
   const c = makeCanvas(24, 24, (ctx) => {
     // Curved bow limbs
@@ -655,12 +690,20 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawSlingshot24('oak');
     case 'catacomb_slingshot':
       return drawSlingshot24('horn');
+    case 'starfall_bronze_sword':
+      return drawSword24('bronze');
+    case 'forged_bronze_broadsword':
+      return drawSword24('bronze_broad');
+    case 'heartwood_greatsword':
+      return drawSword24('heartwood');
     case 'iron_runeblade':
       return drawSword24('iron');
     case 'valen_greatsword':
       return drawSword24('valen');
     case 'moonlit_claymore':
       return drawSword24('moonlit');
+    case 'bronze_traveler_buckler':
+      return drawShield24('bronze_buckler');
     case 'oak_buckler':
       return drawShield24('buckler');
     case 'aegis_kite':
@@ -669,12 +712,24 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawGrimoire24();
     case 'gale_quiver':
       return drawQuiver24();
+    case 'starfall_bronze_staff':
+      return drawStaff24('bronze');
+    case 'sunleaf_channeler_staff':
+      return drawStaff24('sunleaf');
+    case 'heartwood_runestaff':
+      return drawStaff24('heartwood');
     case 'apprentice_staff':
       return drawStaff24('apprentice');
     case 'frostweave_spire':
       return drawStaff24('frostweave');
     case 'archlich_scepter':
       return drawStaff24('archlich');
+    case 'starfall_oak_shortbow':
+      return drawBow24('oak_bronze');
+    case 'silkstrung_oak_bow':
+      return drawBow24('silkstrung');
+    case 'heartwood_warbow':
+      return drawBow24('heartwood');
     case 'ashwood_bow':
       return drawBow24('ashwood');
     case 'windrunner_longbow':
@@ -701,6 +756,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'starfall_practice_net':
     case 'small_cast_net':
       return drawCastNet24();
+    case 'barnaby_driftwood_rod':
+      return drawFishingPole24('driftwood');
     case 'wooden_fishing_pole':
       return drawFishingPole24('ash');
     case 'riverwood_rod':
@@ -718,6 +775,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     case 'obsidian_rod':
       return drawHarpoon24('obsidian');
     // Woodcutting Axes
+    case 'starfall_practice_hatchet':
+    case 'rowan_field_hatchet':
     case 'iron_hatchet':
       return drawWoodAxe24('iron');
     case 'steel_woodaxe':
@@ -1357,12 +1416,38 @@ function drawResetScroll24(variant: 'ap' | 'sp'): HTMLCanvasElement {
   return applyPixelOutline(c, '#16110c');
 }
 
-function drawFishingPole24(variant: 'ash' | 'riverwood' | 'starlight'): HTMLCanvasElement {
+function drawFishingPole24(variant: 'driftwood' | 'ash' | 'riverwood' | 'starlight'): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    const rodDark = variant === 'starlight' ? '#1f4d78' : variant === 'riverwood' ? '#4a2b17' : '#633c1e';
-    const rodMid = variant === 'starlight' ? '#3d8fd6' : variant === 'riverwood' ? '#7a4926' : '#966237';
-    const rodHi = variant === 'starlight' ? '#a6e6ff' : variant === 'riverwood' ? '#b37644' : '#c9935d';
-    const reel = variant === 'starlight' ? '#ffd54f' : variant === 'riverwood' ? '#d9a441' : '#8c8378';
+    const rodDark =
+      variant === 'starlight'
+        ? '#1f4d78'
+        : variant === 'riverwood'
+          ? '#4a2b17'
+          : variant === 'driftwood'
+            ? '#75583c'
+            : '#633c1e';
+    const rodMid =
+      variant === 'starlight'
+        ? '#3d8fd6'
+        : variant === 'riverwood'
+          ? '#7a4926'
+          : variant === 'driftwood'
+            ? '#b08b63'
+            : '#966237';
+    const rodHi =
+      variant === 'starlight'
+        ? '#a6e6ff'
+        : variant === 'riverwood'
+          ? '#b37644'
+          : variant === 'driftwood'
+            ? '#dec29e'
+            : '#c9935d';
+    const reel =
+      variant === 'starlight'
+        ? '#ffd54f'
+        : variant === 'riverwood' || variant === 'driftwood'
+          ? '#d9a441'
+          : '#8c8378';
     const line = variant === 'starlight' ? '#b8f4ff' : '#dce8f0';
 
     // Curved diagonal rod from bottom-left (4,20) to upper-right (16,4)

@@ -662,4 +662,80 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.gold).toBe(goldBefore + 150);
     expect(hero.inventory.some((i) => i.templateId === 'starlight_stone' && i.quantity >= 2)).toBe(true);
   });
+
+  it('prevents Starfall Ch. 4 oak soft-traps, lets Lv. 1 skippers forge & equip Orin starter bronze gear, and emits zero stale Skip prompts', async () => {
+    // 1. Even with 0 oak logs left after cooking all Ch. 3 fish, accepting Ch. 4 grants 2 seasoned Oak Logs alongside the pickaxe
+    const store1 = new MemoryCharacterStore();
+    const world1 = new GameWorld(store1, () => 0.5);
+    const msgs1: ServerMessage[] = [];
+    const tutHero = await world1.addPlayer('OakSafeHero', 'ranger', (m) => msgs1.push(m), { startOnTutorial: true });
+    tutHero.zoneId = TUTORIAL_GROVE_ZONE_ID;
+    tutHero.quests = {
+      quest_tut_01_awakening: { status: 'completed', stage: 3 },
+      quest_tut_02_training_yard: { status: 'completed', stage: 7 },
+      quest_tut_03_grove_survival: { status: 'completed', stage: 4 }
+    };
+    tutHero.resourcePouches = { fish: {}, log: {}, ore: {} };
+    const bramwell = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_smith')!;
+    tutHero.x = bramwell.x;
+    tutHero.y = bramwell.y + 1;
+    world1.handleMessage(
+      tutHero.id,
+      { type: 'quest_dialogue_action', npcId: bramwell.id, action: 'accept_quest', questId: 'quest_tut_04_copper_and_anvil' },
+      1000
+    );
+    expect(tutHero.toolBelt?.pickaxe?.templateId).toBe('starfall_practice_pickaxe');
+    const oakOwned =
+      (tutHero.resourcePouches?.log?.oak_log ?? 0) +
+      tutHero.inventory.filter((i) => i.templateId === 'oak_log').reduce((sum, i) => sum + i.quantity, 0);
+    expect(oakOwned).toBeGreaterThanOrEqual(2);
+
+    // 2. Zero stale "tap Skip" prompts when using Home Teleport, Waystones, or blocked Harbor Sailboat on Starfall
+    msgs1.length = 0;
+    world1.handleMessage(tutHero.id, { type: 'home_teleport' }, 1200);
+    world1.handleMessage(tutHero.id, { type: 'fast_travel', targetZoneId: 'valenhold' }, 1400);
+    tutHero.zoneId = TUTORIAL_HARBOR_ZONE_ID;
+    const sailboat = TUTORIAL_HARBOR_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')!;
+    tutHero.x = sailboat.x;
+    tutHero.y = sailboat.y;
+    world1.handleMessage(tutHero.id, { type: 'use_portal', portalId: sailboat.id }, 2200);
+    const toastTexts = msgs1
+      .filter((m): m is Extract<ServerMessage, { type: 'toast' }> => m.type === 'toast')
+      .map((m) => m.text);
+    expect(toastTexts.length).toBeGreaterThanOrEqual(3);
+    for (const txt of toastTexts) {
+      expect(txt.toLowerCase()).not.toContain('tap skip');
+    }
+
+    // 3. Tutorial skipper at Lv. 1 gets 4 Copper Ore + 2 Oak Logs from Orin during Ch. 1, smelts, forges, and immediately equips at Lv. 1!
+    const store2 = new MemoryCharacterStore();
+    const world2 = new GameWorld(store2, () => 0.5);
+    const skipper = await world2.addPlayer('SkipSmith', 'knight', () => {}, { startOnTutorial: true, skipTutorial: true });
+    expect(skipper.level).toBe(1);
+    skipper.quests = {
+      quest_msq_01_valenhold_call: { status: 'in_progress', stage: 3, counters: {} } // meet_orin_smithy
+    };
+    const forgeDoor = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'valenhold_forge')!;
+    skipper.x = forgeDoor.x;
+    skipper.y = forgeDoor.y;
+    world2.handleMessage(skipper.id, { type: 'use_portal', portalId: forgeDoor.id }, 1000);
+    const orin = INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
+    skipper.x = orin.x;
+    skipper.y = orin.y + 1;
+    world2.handleMessage(
+      skipper.id,
+      { type: 'quest_dialogue_action', npcId: orin.id, action: 'advance_quest', questId: 'quest_msq_01_valenhold_call' },
+      1200
+    );
+    const anvil = INTERIOR_BLUEPRINTS.valenhold_forge.map.resourceNodes!.find((n) => n.kind === 'anvil')!;
+    skipper.x = anvil.x;
+    skipper.y = anvil.y + 1;
+    world2.handleMessage(skipper.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 2 }, 1400);
+    world2.handleMessage(skipper.id, { type: 'smith_recipe', recipeId: 'smith_starfall_bronze_sword', count: 1 }, 1600);
+    const forgedSword = skipper.inventory.find((i) => i.templateId === 'starfall_bronze_sword');
+    expect(forgedSword).toBeTruthy();
+    world2.handleMessage(skipper.id, { type: 'equip_item', itemId: forgedSword!.id }, 1800);
+    expect(skipper.equipment.weapon?.templateId).toBe('starfall_bronze_sword');
+  });
 });
+

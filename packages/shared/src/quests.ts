@@ -616,7 +616,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           buttonLabel: '[Ch. 2] Test the Ironpeak Ore Sample in Orin’s Furnace',
           missingHint: 'Speak to Master Miner Torin in Ironpeak Quarry after mining Copper Ore to receive the wrapped Ore Sample.',
           npcReply:
-            'Crypt-resonance... the sealed heartstone beneath the Sunken Catacombs is stirring again! Take these 3 Starlight Stones and smoked rations—talk to me again when you are ready to temper your steel for Briarwood!'
+            'Crypt-resonance... the sealed heartstone beneath the Sunken Catacombs is stirring again! Take these 3 Starlight Stones and smoked rations—once you hit Lv. 4, forge yourself real mainland bronze upgrades right here at my anvil, then come back at Lv. 6 to temper your steel for Briarwood!'
         }
       }
     ],
@@ -877,9 +877,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_pq',
-          buttonLabel: '[Ch. 5] Claim Crypt Champion Ring from Lyra',
+          buttonLabel: '[Ch. 6] Claim Crypt Champion Ring from Lyra',
           npcReply:
-            'Incredible! You cleared the Catacombs and stood triumphant over the Crypt Warden. Accept this Crypt Guardian Ring — your Class Master is waiting to guide your Job Mastery!'
+            'Incredible! You purged the Sunken Catacombs and brought down the Abyssal Archlich inside the Sunken Sanctum. Accept this Crypt Guardian Ring — your Class Master and the southern Ashen Ruins await!'
         }
       }
     ],
@@ -899,7 +899,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ]
     },
     completionSummary:
-      'You purged the Sunken Catacombs, conquered the Moonlit Crypt Party Quest, and earned the Crypt Guardian Ring!'
+      'You purged the Sunken Catacombs, conquered the Sunken Sanctum Party Quest, and earned the Crypt Guardian Ring!'
   },
 
   quest_line_and_lure: {
@@ -909,7 +909,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'novice',
     category: 'skilling',
     questPoints: 1,
-    shortSummary: 'Recover Old Barnaby’s lost brass lures from Whispering Meadows slimes and string your very first Fishing Pole.',
+    shortSummary: 'Recover Old Barnaby’s lost brass lures from Whispering Meadows slimes to earn your Angler’s Guild Ash Fishing Pole and unlock his full tackle shop.',
     startNpcId: 'npc_angler',
     startNpcName: 'Old Barnaby the Angler',
     startZoneId: 'mirrorlake',
@@ -918,7 +918,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        "Thinking of wetting a line on Mirrorlake? I'd rig you a pole right now, only a pack of meadow slimes crept onto my drying rack last night and gulped down half my brass spoons—and my last spool of linen line went brittle in the frost.",
+        "Thinking of earning your full Angler's Guild charter on Mirrorlake? I'd rig you a proper Ash Fishing Pole right now, only a pack of meadow slimes crept onto my drying rack last night and gulped down half my brass spoons—and my last spool of linen line went brittle in the frost.",
       acceptLabel: 'Start Quest: Line & Lure',
       acceptedReply:
         'Good lad! Clear out 12 Emerald Slimes in Whispering Meadows to dig my brass lures back out, then stop by Bram in Valenhold for fresh waxed twine.'
@@ -953,14 +953,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'barnaby_return',
         journalEntry:
-          'Bram gave me a spool of waxed twine. I should return to Old Barnaby the Angler at Mirrorlake Shores to assemble my Fishing Pole.',
+          'Bram gave me a spool of waxed twine. I should return to Old Barnaby the Angler at Mirrorlake Shores to assemble my Ash Fishing Pole.',
         objectiveLabel: 'Return to Old Barnaby at Mirrorlake Shores',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_angler',
           buttonLabel: '[Line & Lure] Hand Barnaby the Brass Lures & Waxed Twine',
           npcReply:
-            'Fine work! With those lures and Bram’s twine, this Ash Fishing Pole is yours. My angling shop is now open to you whenever you are ready to upgrade!'
+            'Fine work! With those lures and Bram’s twine, this Guild-grade Ash Fishing Pole is yours—and my full angling shop of Nets, Fly Rods, Spears, and Harpoons is now open whenever your Fishing climbs!'
         }
       }
     ],
@@ -973,13 +973,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       unlocks: ['fishing_poles'],
       summaryLines: [
         '1 Quest Point & 165 Hero XP',
-        'Ash Fishing Pole (your first rod)',
-        'Unlocks purchasing Tier 1–3 Fishing Poles',
+        "Ash Fishing Pole (Angler's Guild Rod)",
+        'Unlocks Barnaby’s Full Tackle Shop (Nets, Rods, Fly Rods & Spears)',
         '85 Fishing XP & 110 Gold'
       ]
     },
     completionSummary:
-      'You recovered Old Barnaby’s brass lures, fetched waxed twine from Bram, and earned your first Ash Fishing Pole—unlocking Fishing across the realm!'
+      'You recovered Old Barnaby’s brass lures, fetched waxed twine from Bram, and earned your Guild-grade Ash Fishing Pole—unlocking Barnaby’s full tackle shop across the realm!'
   },
 
   quest_woodsmans_edge: {
@@ -989,7 +989,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'novice',
     category: 'skilling',
     questPoints: 1,
-    shortSummary: 'Commission a tempered iron head from Orin and harvest 6 spools of Briar Spider Silk to wrap your first Timber Guild Hatchet.',
+    shortSummary: 'Commission a tempered iron head from Orin and harvest 6 spools of Briar Spider Silk to bind your Timber Guild Iron Hatchet and unlock higher-tier axes.',
     startNpcId: 'npc_woodsman',
     startNpcName: 'Forester Rowan',
     startZoneId: 'whisperwood',
@@ -998,7 +998,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        "You can tell a green lumberjack by the blisters on his thumbs. Whisperwood oak splits cheap blades in half—if you want a real Timber Guild hatchet, go ask Orin to quench a proper iron wedge, then we'll bind the ash haft right.",
+        "A light field hatchet handles soft oak, sure—but deep Whisperwood hardwood splits light iron clean in two. If you want a real Timber Guild Iron Hatchet and access to Steel & Runic axes, ask Orin to quench a proper iron wedge first.",
       acceptLabel: "Start Quest: The Woodsman's Edge",
       acceptedReply:
         'Head down to Orin’s Smithy in Valenhold first—tell him Rowan needs one of his high-carbon hatchet wedges.'
@@ -1045,13 +1045,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       unlocks: ['woodcutting_axes'],
       summaryLines: [
         '1 Quest Point & 320 Hero XP',
-        'Iron Hatchet (your first Timber Guild axe)',
-        'Unlocks purchasing Tier 1–3 Woodcutting Axes',
+        'Iron Hatchet (Timber Guild Axe)',
+        'Unlocks Rowan’s Timber Guild Axes (Steel, Runic & Starlight)',
         '95 Woodcutting XP & 165 Gold'
       ]
     },
     completionSummary:
-      'With Orin’s tempered steel and 6 spools of real Briar Spider Silk, Forester Rowan bound your first Iron Hatchet—unlocking Woodcutting and Timber Guild axes!'
+      'With Orin’s tempered steel and 6 spools of real Briar Spider Silk, Forester Rowan bound your Timber Guild Iron Hatchet—unlocking Rowan’s full line of Timber Guild axes!'
   },
 
   quest_starlight_cove: {
@@ -1160,7 +1160,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'novice',
     category: 'skilling',
     questPoints: 1,
-    shortSummary: 'Help Master Miner Torin forge a balanced Quarry Pickaxe with Orin’s bronze head and 5 Timberwolf Pelts to unlock Mining & Smithing.',
+    shortSummary: 'Help Master Miner Torin forge a heavy Guild Quarry Pickaxe with Orin’s bronze head and 5 Timberwolf Pelts to unlock Iron, Mithril, and Starlight picks.',
     startNpcId: 'npc_miner',
     startNpcName: 'Master Miner Torin',
     startZoneId: 'ironpeak',
@@ -1169,7 +1169,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        'Got an itch to split Ironpeak rock, eh? A stubborn mithril rib snapped two of my spare picks clean through this week. Fetch a fresh quenched head from Orin and heavy wolf-hide wraps for the haft, and the first Bronze Pickaxe is yours.',
+        'Ready to graduate to full Ironpeak Guild steel, eh? A stubborn iron shelf snapped two of my spare picks clean through this week. Fetch a heavy quenched head from Orin and wolf-hide wraps for the haft, and a Guild Bronze Pickaxe plus my full quarry outfitter stock are yours.',
       acceptLabel: 'Start Quest: Pick & Spark',
       acceptedReply:
         'Start south at Orin’s Smithy in Valenhold—tell him Torin needs his heavy quarry temper.'
@@ -1203,7 +1203,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           missingHint:
             'Hunt Timber Wolves in Briarwood Thicket until you have 5× Timberwolf Pelt in your Bag—extra pelts also craft Timberwolf Cloaks & Briarstalker armor!',
           npcReply:
-            'Thick winter pelts and Orin’s heavy bronze—sturdy as mountain granite! Here is your Bronze Pickaxe, and my quarry outfitter stock of Iron, Mithril, and Starlight picks is open whenever your Mining climbs!'
+            'Thick winter pelts and Orin’s heavy bronze—sturdy as mountain granite! Here is your Guild Bronze Pickaxe, and my quarry outfitter stock of Iron, Mithril, and Starlight picks is open whenever your Mining climbs!'
         }
       }
     ],
@@ -1216,13 +1216,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       unlocks: ['mining_picks'],
       summaryLines: [
         '1 Quest Point & 340 Hero XP',
-        'Bronze Pickaxe (your first mining tool)',
-        'Unlocks purchasing Tier 1–4 Pickaxes',
+        'Bronze Pickaxe (Quarry Guild Pick)',
+        'Unlocks Torin’s Outfitter Pickaxes (Iron, Mithril & Starlight)',
         '95 Mining XP, 65 Smithing XP & 185 Gold'
       ]
     },
     completionSummary:
-      'You assembled your first Bronze Pickaxe with Orin’s tempered head and 5 Timberwolf Pelts—unlocking Mining across Ironpeak Quarry and Smithing at the Foundry!'
+      'You assembled a Guild Bronze Pickaxe with Orin’s tempered head and 5 Timberwolf Pelts—unlocking Torin’s full line of Iron, Mithril, and Starlight pickaxes across Ironpeak Quarry!'
   },
 
   quest_herbalist_mortar: {
@@ -4148,12 +4148,15 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startLocationHint: 'Starfall Grove • North-East Copper Bluff Terrace',
     startHint: 'Walk north from the Grove path up onto the stone Copper Bluff terrace and talk to Apprentice Bramwell.',
     requirements: { completedQuests: ['quest_tut_03_grove_survival'] },
-    onAcceptItems: [{ templateId: 'starfall_practice_pickaxe', quantity: 1, slotIntoToolBelt: true }],
+    onAcceptItems: [
+      { templateId: 'starfall_practice_pickaxe', quantity: 1, slotIntoToolBelt: true },
+      { templateId: 'oak_log', quantity: 2 }
+    ],
     acceptDialogue: {
       greeting:
-        'Pip sent you up with fresh oak timber? Good—because nobody leaves my bluff still swinging a starter stick! Take my pickaxe, pull real Copper Ore out of the rock, and let’s hammer your first true Bronze weapon.',
+        'Pip sent you up from the grove? Good—because nobody leaves my bluff still swinging a starter stick! Take my pickaxe and two seasoned oak hilt blanks, pull real Copper Ore out of the rock, and let’s hammer your first true Bronze weapon.',
       acceptLabel: 'Borrow Bramwell’s Pickaxe & Forge My Weapon',
-      acceptedReply: 'Clipped straight to your belt! Mine 6 Copper Ore from the seams up here—enough to pour proper Bronze Bars at my forge.'
+      acceptedReply: 'Pickaxe clipped to your belt and 2 seasoned Oak Logs tucked into your pouch! Mine 6 Copper Ore from the seams up here—enough to pour proper Bronze Bars at my forge.'
     },
     stages: [
       {
@@ -4442,7 +4445,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: {},
     acceptDialogue: {
       greeting:
-        'Fresh off the Starfall ferry! Yes, Elder Lyra on Starfall Isle is my grandmother—small world, huh? Want a quick optional tour of Valenhold’s Pet Sanctuary, Royal Bank, Forge, and Library for some extra gold and Starlight Stones?',
+        'Glad to see a fresh face walking Valenhold’s cobblestones! Want a quick optional tour of Valenhold’s Pet Sanctuary, Royal Bank, Forge, and Library for some extra gold and Starlight Stones?',
       acceptLabel: 'Sure, show me around Valenhold!',
       acceptedReply:
         'Awesome! Start at the south-west corner of town and say hello to Keeper Willow inside the Pet Sanctuary.'
@@ -4908,7 +4911,7 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
  */
 export function buildNpcDialogue(
   player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory' | 'questItems'> &
-    Partial<Pick<PlayerState, 'name' | 'metNpcIds' | 'tutorial' | 'equipment'>>,
+    Partial<Pick<PlayerState, 'name' | 'metNpcIds' | 'tutorial' | 'equipment' | 'toolBelt'>>,
   npc: NpcState
 ): NpcDialoguePayload | null {
   const choices: NpcDialogueChoice[] = [];
@@ -4922,7 +4925,9 @@ export function buildNpcDialogue(
     quests: player.quests,
     tutorial: player.tutorial,
     level: player.level,
-    equipment: player.equipment
+    equipment: player.equipment,
+    toolBelt: player.toolBelt,
+    inventory: player.inventory
   };
 
   // 1. Active quest stages targeting this NPC (highest priority!)

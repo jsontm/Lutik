@@ -6990,7 +6990,7 @@ export class GameWorld {
       if (isTutorialZoneId(zone.id)) {
         sp.send({
           type: 'toast',
-          text: 'Save your Town Return Scroll for the mainland! Finish Starfall Isle or tap Skip to sail.',
+          text: 'Save your Town Return Scroll for the mainland! Complete Starfall Harbor Trial to sail for Valenhold.',
           tone: 'info'
         });
         return;
@@ -7778,7 +7778,7 @@ export class GameWorld {
     if (isTutorialZoneId(zone.id)) {
       sp.send({
         type: 'toast',
-        text: 'Finish Starfall Isle or tap Skip to sail to Valenhold Haven!',
+        text: 'Finish the Starfall Archipelago trials to sail aboard the Valenhold Sailboat!',
         tone: 'info'
       });
       return;
@@ -7822,7 +7822,7 @@ export class GameWorld {
       sp.send({
         type: 'toast',
         text: isTutorialZoneId(zone.id)
-          ? 'Finish Starfall Isle or tap Skip before using mainland Waystones!'
+          ? 'Finish Starfall Harbor Trial to unlock mainland Waystones and Valenhold Haven!'
           : 'Starfall Isle is a one-way starter island — you cannot travel back once you depart.',
         tone: 'warning'
       });
@@ -10049,7 +10049,7 @@ export class GameWorld {
               nowMs
             );
             orinStarterGiftToast =
-              "Orin tossed 4× Copper Ore & 2× Oak Logs into your pack — smelt 2 Bronze Bars & forge your first Bronze Weapon right at Orin's Anvil!";
+              "Orin tossed 4× Copper Ore & 2× Oak Logs into your Resource Pouches — step to Orin's Anvil right beside him to smelt 2 Bronze Bars, forge your first Bronze Weapon, and equip it right away!";
           }
         }
         if (rec.stage + 1 >= quest.stages.length) {
@@ -13412,7 +13412,7 @@ export class GameWorld {
     if (!skipped && !harborCharterReady) {
       sp.send({
         type: 'toast',
-        text: 'Complete Harbormaster Voss’s Starfall Harbor Trial to stamp your Passage Charter — or tap Skip to sail immediately!',
+        text: 'Complete Harbormaster Voss’s Starfall Harbor Trial to stamp your Passage Charter before setting sail!',
         tone: 'info'
       });
       return;
@@ -13497,7 +13497,7 @@ export class GameWorld {
           sp.lastLockedPortalNoticeAt = nowMs;
           sp.send({
             type: 'toast',
-            text: 'Speak with Harbormaster Voss and complete the Harbor Trial — or tap Skip — before boarding the Valenhold Sailboat!',
+            text: 'Speak with Harbormaster Voss and complete the Starfall Harbor Trial before boarding the Valenhold Sailboat!',
             tone: 'info'
           });
         }

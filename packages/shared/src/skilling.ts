@@ -1429,7 +1429,7 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'bronze_bar', quantity: 2 },
       { templateId: 'oak_log', quantity: 1 }
     ],
-    summary: 'Forge a Lv.2 Knight Bronze Shortsword (+7 ATK, +1 DEF, +12 HP — huge step up from Wooden Stick!).'
+    summary: 'Forge a Lv.1+ Knight Bronze Shortsword (+7 ATK, +1 DEF, +12 HP — huge step up from Wooden Stick!).'
   },
   {
     id: 'smith_starfall_oak_shortbow',
@@ -1441,7 +1441,7 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'oak_log', quantity: 2 },
       { templateId: 'bronze_bar', quantity: 1 }
     ],
-    summary: 'Craft a Lv.2 Bowman Cured Oak Shortbow (+7 ATK, +4% Crit, +3 SPD — real bow upgrade over Slingshot!).'
+    summary: 'Craft a Lv.1+ Bowman Cured Oak Shortbow (+7 ATK, +4% Crit, +3 SPD — real bow upgrade over Slingshot!).'
   },
   {
     id: 'smith_starfall_bronze_staff',
@@ -1453,7 +1453,7 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'bronze_bar', quantity: 1 },
       { templateId: 'oak_log', quantity: 2 }
     ],
-    summary: 'Bind a Lv.2 Wizard Runed Bronze Staff (+8 MAG, +18 MP, +2% Crit — real staff upgrade over Toy Wand!).'
+    summary: 'Bind a Lv.1+ Wizard Runed Bronze Staff (+8 MAG, +18 MP, +2% Crit — real staff upgrade over Toy Wand!).'
   },
   {
     id: 'smith_bronze_traveler_helm',
