@@ -4878,20 +4878,25 @@ function buildTutorialIsland(): ZoneBlueprint {
   const h = 24;
   const tiles = makeGrid(w, h, 'grass', 'water');
 
-  // Sunlit coastal island rim: ocean west/north/south, natural mossy cliff east with wide opening into Starfall Grove
+  // Sunlit coastal island rim: gently curved ocean cove west/north/south, mossy cliff east into Starfall Grove
   paintRect(tiles, 1, 1, 34, 2, 'sand');
   paintRect(tiles, 1, 21, 34, 22, 'sand');
-  paintRect(tiles, 1, 1, 5, 22, 'sand');
-  paintOrganicEllipse(tiles, 4.5, 12.0, 3.6, 5.2, 'sand');
+  paintRect(tiles, 1, 1, 4, 22, 'sand');
+  paintOrganicEllipse(tiles, 4.2, 11.8, 3.4, 6.4, 'sand');
+  // Curve the western shoreline subtly at the NW & SW capes so the coast reads as a natural crescent cove
+  for (let y = 1; y <= 4; y++) tiles[y][1] = 'water';
+  tiles[1][2] = 'water';
+  for (let y = 19; y <= 22; y++) tiles[y][1] = 'water';
+  tiles[22][2] = 'water';
   for (let y = 0; y < h; y++) tiles[y][w - 1] = 'cliff';
   for (let y = 10; y <= 13; y++) {
     tiles[y][w - 1] = 'path';
     tiles[y][w - 2] = 'path';
   }
 
-  // Organic winding shore trail from the Dawnrunner shipwreck cove through Starfall Village east to Starfall Grove
+  // Organic winding coastal village trail starting at the dune waymarker east through Starfall Village to Starfall Grove
   paintWindingPath(tiles, [
-    [4, 12],
+    [6, 12],
     [11, 12],
     [19, 12],
     [26, 11],
@@ -4899,20 +4904,29 @@ function buildTutorialIsland(): ZoneBlueprint {
   ], 2, 'path');
   paintRect(tiles, 34, 10, 35, 13, 'path');
 
-  // Starfall Village Welcome Plaza around Elder Lyra + Starfall Watchhouse cottage (10..12, 7..8)
-  paintOrganicEllipse(tiles, 11.5, 12.0, 3.3, 2.5, 'stone');
-  paintRect(tiles, 9, 10, 14, 14, 'stone');
+  // Rounded Starfall Village Welcome Plaza around Elder Lyra + Starfall Watchhouse (10..12, 7..8)
+  paintOrganicEllipse(tiles, 11.5, 12.0, 3.4, 2.6, 'stone');
+  paintRect(tiles, 10, 10, 13, 14, 'stone');
+  paintRect(tiles, 9, 11, 14, 13, 'stone');
   paintRect(tiles, 10, 7, 12, 8, 'wall');
 
-  // North Cobblestone Sparring Yard & entry lane
+  // North Cobblestone Sparring Yard with softly beveled outer corners & entry lane
   paintRect(tiles, 16, 4, 29, 9, 'stone');
+  tiles[4][16] = 'grass';
+  tiles[4][29] = 'grass';
+  tiles[9][16] = 'grass';
+  tiles[9][29] = 'grass';
   paintRect(tiles, 21, 9, 23, 11, 'path');
 
-  // South Tidepool Cove (curved sandy beach combat ground with organic tidepool!)
-  paintRect(tiles, 14, 16, 31, 21, 'sand');
-  paintOrganicEllipse(tiles, 22.5, 18.5, 9.2, 3.2, 'sand');
+  // South Tidepool Cove (sweeping curved sandy beach & natural oval coastal tidepool!)
+  paintOrganicEllipse(tiles, 22.5, 18.8, 9.6, 3.6, 'sand');
+  paintRect(tiles, 15, 17, 30, 21, 'sand');
   paintRect(tiles, 19, 14, 21, 16, 'path');
-  paintOrganicEllipse(tiles, 27.5, 19.0, 2.3, 1.5, 'water');
+  // Natural curved coastal tidepool lagoon (clean rounded oval/kidney shape with no cross arms!)
+  paintRect(tiles, 26, 18, 28, 19, 'water');
+  tiles[19][29] = 'water';
+  tiles[20][27] = 'water';
+  tiles[20][28] = 'water';
 
   return {
     map: {
@@ -5001,16 +5015,16 @@ function buildTutorialGrove(): ZoneBlueprint {
     tiles[y][w - 1] = 'path';
   }
 
-  // Waterfall-Fed South-West Turquoise Fishing Pond, Pier & Brick Hearthside Kitchen
-  paintOrganicEllipse(tiles, 9.5, 18.5, 4.4, 2.7, 'water');
-  paintRect(tiles, 7, 16, 13, 20, 'water');
+  // Waterfall-Fed South-West Turquoise Fishing Pond, Pier & Rounded Brick Hearthside Kitchen Terrace
+  paintOrganicEllipse(tiles, 9.5, 18.5, 4.5, 2.8, 'water');
   // Mossy rock cliff directly north of pond water -> triggers live animated waterfall!
   tiles[15][8] = 'cliff';
   tiles[15][9] = 'cliff';
   paintRect(tiles, 12, 17, 15, 19, 'bridge');
   paintRect(tiles, 14, 13, 16, 17, 'path');
-  paintOrganicEllipse(tiles, 20.5, 18.0, 3.2, 2.4, 'stone');
-  paintRect(tiles, 18, 16, 23, 20, 'stone');
+  paintOrganicEllipse(tiles, 20.5, 18.0, 3.3, 2.5, 'stone');
+  paintRect(tiles, 19, 16, 22, 20, 'stone');
+  paintRect(tiles, 18, 17, 23, 19, 'stone');
   paintRect(tiles, 16, 17, 18, 18, 'path');
 
   // Carved North-East Copper Bluff Cliff Quarry & Training Foundry Terrace

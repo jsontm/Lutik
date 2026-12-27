@@ -1538,5 +1538,198 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
     })
   );
 
+  // ═══════════════════════════════════════════════════════════════════════
+  // 13. STARFALL COASTAL WATCHHOUSE (144x158, 3x2 footprint)
+  //     Weathered Seaside Outpost Lodge: sea-slate shingled roof topped with
+  //     a glowing harbor beacon cupola, warm cream plaster & driftwood oak
+  //     half-timber walls, mossy fieldstone foundation hugging the coastal
+  //     turf, azure-and-gold Starfall Watch pennants, coastal windowboxes,
+  //     coiled ship rope & unmistakable WATCH plaque!
+  // ═══════════════════════════════════════════════════════════════════════
+  map.set(
+    'cottage_watchhouse',
+    makeCanvas(144, 158, (ctx) => {
+      drawBaseShadow(ctx, 72, 150, 65, 6);
+
+      // Sun-Warmed Coastal Plaster & Driftwood Timber Facade
+      px(ctx, 12, 76, O, 120, 72);
+      px(ctx, 14, 78, '#ede2cc', 116, 68);
+      px(ctx, 14, 78, '#cfc1a7', 116, 5);
+
+      // Rugged Mossy Fieldstone Foundation Skirt
+      fillAshlarWall(
+        ctx,
+        14,
+        125,
+        116,
+        21,
+        {
+          base: '#7f776b',
+          lit: '#9e9587',
+          dark: '#5b554c',
+          mortar: '#3c3731'
+        },
+        6,
+        14
+      );
+      // Natural coastal moss tucked into the stone plinth seams
+      px(ctx, 17, 141, '#47732a', 8, 4);
+      px(ctx, 19, 140, '#699e3d', 4, 2);
+      px(ctx, 118, 141, '#47732a', 9, 4);
+      px(ctx, 121, 140, '#699e3d', 4, 2);
+      px(ctx, 38, 129, '#4f7d2f', 5, 2);
+      px(ctx, 102, 134, '#4f7d2f', 5, 2);
+
+      // Weathered Driftwood Timber Corner & Bay Framing
+      for (const tx of [14, 42, 98, 126]) {
+        px(ctx, tx, 78, '#543922', 4, 68);
+        px(ctx, tx + 1, 78, '#735032', 1, 66);
+      }
+      // Horizontal timber belt beam separating plaster & stonework
+      px(ctx, 14, 123, '#3f2a18', 116, 3);
+      px(ctx, 14, 123, '#7d5737', 116, 1);
+
+      // Sea-Weathered Teal-Slate Shingled Roof
+      drawSlopedRoof(ctx, 6, 34, 132, 46, 18, {
+        base: '#365e70',
+        lit: '#548599',
+        dark: '#22404f',
+        ridge: '#8c6742',
+        eave: '#593c23'
+      });
+      // Sculpted layered slate shingle texture & sunlit salt-spray highlights
+      for (let sy = 44; sy <= 70; sy += 7) {
+        const shift = ((sy - 44) / 7) % 2 === 0 ? 0 : 6;
+        for (let sx = 14 + shift; sx < 126; sx += 12) {
+          px(ctx, sx, sy, '#234252', 1, 5);
+          px(ctx, sx + 2, sy + 1, '#689bb0', 4, 1);
+        }
+      }
+
+      // Stout Fieldstone Hearth Chimney on right roof (matches chimneyFracX = 0.84)
+      px(ctx, 112, 16, O, 18, 36);
+      fillAshlarWall(
+        ctx,
+        114,
+        18,
+        14,
+        32,
+        {
+          base: '#7a7268',
+          lit: '#9c9387',
+          dark: '#544e47',
+          mortar: '#332f2b'
+        },
+        6,
+        8
+      );
+      px(ctx, 110, 14, O, 22, 5);
+      px(ctx, 112, 15, '#9e9588', 18, 3);
+
+      // Glowing Harbor Beacon Watch Cupola perched on central roof peak!
+      // Timber cupola base & glowing amber coastal beacon glass
+      px(ctx, 57, 16, O, 30, 24);
+      px(ctx, 59, 18, '#6e4a2b', 26, 20);
+      px(ctx, 61, 20, '#f59e0b', 22, 14);
+      px(ctx, 63, 21, '#fde047', 18, 11);
+      px(ctx, 66, 22, '#fef9c3', 10, 7);
+      // Cupola muntin bars framing the warm beacon light
+      px(ctx, 67, 19, '#3d2614', 2, 16);
+      px(ctx, 75, 19, '#3d2614', 2, 16);
+      px(ctx, 60, 26, '#3d2614', 24, 2);
+      // Weathered copper mini hip roof + brass compass spire finial
+      for (let ry = 0; ry < 11; ry++) {
+        const hw = Math.round(4 + ry * 1.45);
+        px(ctx, 72 - hw - 1, 6 + ry, O, hw * 2 + 2, 1);
+        px(ctx, 72 - hw, 6 + ry, ry < 3 ? '#5ba39b' : ry < 7 ? '#3d7d78' : '#295c59', hw * 2, 1);
+      }
+      px(ctx, 71, 2, O, 2, 5);
+      px(ctx, 71, 2, '#fde047', 2, 2);
+
+      // Warm Amber Watchhouse Windows with Sea-Blue Shutters & Blooming Coastal Windowboxes
+      drawDetailWindow(ctx, 21, 90, 17, 18, {
+        glass: '#f5b942',
+        glow: '#fef3c7',
+        frame: '#4a2f1a',
+        shutter: '#285269'
+      });
+      drawDetailWindow(ctx, 106, 90, 17, 18, {
+        glass: '#f5b942',
+        glow: '#fef3c7',
+        frame: '#4a2f1a',
+        shutter: '#285269'
+      });
+      // Lush blooming coastal windowboxes below both windows
+      for (const wx of [19, 104]) {
+        px(ctx, wx, 108, O, 21, 7);
+        px(ctx, wx + 1, 109, '#6e4524', 19, 5);
+        px(ctx, wx + 1, 109, '#915f36', 19, 1);
+        px(ctx, wx + 2, 106, '#366e2a', 17, 4);
+        px(ctx, wx + 4, 105, '#facc15', 3, 2);
+        px(ctx, wx + 10, 105, '#7dd3fc', 3, 2);
+        px(ctx, wx + 15, 106, '#fef08a', 2, 2);
+      }
+
+      // Twin Azure-and-Gold Starfall Watch Pennants flanking the arched doorway
+      for (const bx of [47, 89]) {
+        px(ctx, bx, 88, O, 9, 27);
+        px(ctx, bx + 1, 89, '#1d4e78', 7, 23);
+        px(ctx, bx + 2, 90, '#2c6da3', 5, 18);
+        // Golden Starfall compass star emblem on pennant
+        px(ctx, bx + 4, 93, '#fde047', 1, 7);
+        px(ctx, bx + 2, 96, '#fde047', 5, 1);
+        px(ctx, bx + 3, 95, '#fef9c3', 3, 3);
+        px(ctx, bx + 2, 111, '#1d4e78', 5, 3);
+      }
+
+      // Coiled nautical mooring rope leaning beside the left watchhouse foundation
+      px(ctx, 28, 134, O, 12, 10);
+      px(ctx, 29, 135, '#bfa06b', 10, 8);
+      px(ctx, 30, 136, '#dec28c', 8, 2);
+      px(ctx, 30, 139, '#8f7245', 8, 1);
+      px(ctx, 30, 141, '#dec28c', 8, 1);
+
+      // Glowing wall lantern bracket beside the right entrance frame
+      px(ctx, 92, 118, O, 6, 8);
+      px(ctx, 93, 119, '#facc15', 4, 5);
+      px(ctx, 94, 120, '#fef9c3', 2, 3);
+
+      // Sturdy Arched Oak Watchhouse Double Doors & Crisp WATCH Plaque!
+      drawEntranceDoor(
+        ctx,
+        56,
+        98,
+        32,
+        48,
+        {
+          frame: '#422915',
+          wood: '#6e4524',
+          woodLit: '#996439',
+          woodDark: '#422713',
+          metal: '#e5b84b'
+        },
+        true
+      );
+      drawPlaque(ctx, 72, 70, 'WATCH', {
+        bg: '#16354d',
+        trim: '#e0a938',
+        text: '#fef3c7',
+        rivet: '#7dd3fc'
+      });
+
+      // Soft coastal garden shrubs anchoring the left & right foundation corners into the meadow turf
+      for (const [sx, sy] of [
+        [14, 143],
+        [130, 143]
+      ] as const) {
+        fillPixelEllipse(ctx, sx, sy, 8, 5, '#264a1c');
+        fillPixelEllipse(ctx, sx, sy - 1, 7, 4, '#3d6e28');
+        fillPixelEllipse(ctx, sx - 1, sy - 2, 5, 2, '#5c9138');
+        px(ctx, sx - 2, sy - 2, '#fde047', 2, 1);
+        px(ctx, sx + 2, sy - 1, '#93c5fd', 2, 1);
+      }
+    })
+  );
+
   return map;
 }

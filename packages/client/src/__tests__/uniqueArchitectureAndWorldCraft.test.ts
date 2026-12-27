@@ -9,7 +9,8 @@ import {
 } from '@lutik/shared';
 import { buildUniqueBuildings } from '../buildingSprites';
 import { registerStorytellingProps } from '../storytellingPropSprites';
-import type { BuildingKind } from '../scenery';
+import { STARFALL_LANDING_BUILDINGS, type BuildingKind } from '../scenery';
+import { buildTileAtlas, type EdgeOverlaySet } from '../tiles';
 
 interface RecordedCanvas {
   width: number;
@@ -128,7 +129,7 @@ afterEach(() => {
 });
 
 describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 World Craft', () => {
-  it('builds all 12 bespoke non-clone buildings at 48px/tile density with distinct silhouettes and draw signatures', () => {
+  it('builds all 13 bespoke non-clone buildings at 48px/tile density with distinct silhouettes and draw signatures', () => {
     restoreDocument = installRecordingCanvasStub();
     const buildings = buildUniqueBuildings();
 
@@ -139,6 +140,7 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
       'tower_wizard',
       'cottage_pet_sanctuary',
       'cottage_thatch',
+      'cottage_watchhouse',
       'cottage_sanctuary',
       'cottage_salon',
       'cottage_library',
@@ -148,6 +150,7 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
     ];
 
     expect([...buildings.keys()].sort()).toEqual([...expectedKinds].sort());
+    expect(STARFALL_LANDING_BUILDINGS[0]?.kind).toBe('cottage_watchhouse');
 
     const signatures = new Set<string>();
     for (const kind of expectedKinds) {
@@ -159,7 +162,7 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
       signatures.add(`${canvas.width}x${canvas.height}:${canvas.ops.join('|')}`);
     }
 
-    // Zero clones: all 12 architectural sprites must be strictly unique
+    // Zero clones: all 13 architectural sprites must be strictly unique
     expect(signatures.size).toBe(expectedKinds.length);
 
     // Verify iconic hero silhouettes
@@ -167,6 +170,57 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
     expect(buildings.get('fortress_knight')!.width).toBe(192);
     expect(buildings.get('tower_wizard')!.height).toBeGreaterThan(buildings.get('cottage_shop')!.height);
     expect(buildings.get('tower_archery')!.height).toBeGreaterThan(buildings.get('cottage_pet_sanctuary')!.height);
+  });
+
+  it('builds complete organic biome transition overlays with rounded concave inner corners and varied ground tiles', () => {
+    restoreDocument = installRecordingCanvasStub();
+    const atlas = buildTileAtlas();
+
+    expect(atlas.variants.get('grass')?.length).toBe(6);
+    expect(atlas.variants.get('path')?.length).toBe(6);
+    expect(atlas.variants.get('sand')?.length).toBe(6);
+
+    const edgeSets: Array<[string, EdgeOverlaySet]> = [
+      ['grassOverDirt', atlas.grassOverDirt],
+      ['grassOverStone', atlas.grassOverStone],
+      ['grassOverSand', atlas.grassOverSand],
+      ['dirtOverStone', atlas.dirtOverStone],
+      ['dirtOverSand', atlas.dirtOverSand],
+      ['sandOverDirt', atlas.sandOverDirt],
+      ['sandOverStone', atlas.sandOverStone],
+      ['sandOverWater', atlas.sandOverWater],
+      ['stoneOverWater', atlas.stoneOverWater],
+      ['bankOverWater', atlas.bankOverWater],
+      ['snowOverGrass', atlas.snowOverGrass],
+      ['snowOverDirt', atlas.snowOverDirt],
+      ['snowOverStone', atlas.snowOverStone],
+      ['snowOverIce', atlas.snowOverIce]
+    ];
+
+    const keys: Array<keyof EdgeOverlaySet> = [
+      'n',
+      's',
+      'e',
+      'w',
+      'nw',
+      'ne',
+      'sw',
+      'se',
+      'inNW',
+      'inNE',
+      'inSW',
+      'inSE'
+    ];
+
+    for (const [name, set] of edgeSets) {
+      for (const k of keys) {
+        const canvas = set[k] as unknown as RecordedCanvas;
+        expect(canvas, `${name}.${k} must exist`).toBeDefined();
+        expect(canvas.width, `${name}.${k} width`).toBe(32);
+        expect(canvas.height, `${name}.${k} height`).toBe(32);
+        expect(canvas.ops.length, `${name}.${k} must paint organic pixels`).toBeGreaterThan(10);
+      }
+    }
   });
 
   it('registers all 11 civic and wilderness storytelling props with truthful grounded or walkable colliders', () => {

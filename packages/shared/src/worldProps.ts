@@ -783,15 +783,24 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'barrel_cluster', x: 5.4, y: 14.2 },
     { kind: 'supply_crates', x: 2.6, y: 14.4 },
     { kind: 'waymarker', x: 6.4, y: 10.2 },
-    // Starfall Watchhouse & Village Square civic lighting, planters, bench & hearth barrels
+    // Starfall Watchhouse & Village Square civic lighting, planters, bench, garden greenery & hearth barrels
     { kind: 'street_lamp', x: 8.2, y: 10.2 },
     { kind: 'street_lamp', x: 14.2, y: 10.2 },
     { kind: 'flower_planter', x: 9.2, y: 9.4 },
     { kind: 'flower_planter', x: 13.4, y: 9.4 },
     { kind: 'town_bench', x: 9.2, y: 14.4 },
     { kind: 'barrel_cluster', x: 13.6, y: 8.6 },
-    // Coastal woods fallen timber & wildflowers
+    { kind: 'flowers_gold', x: 9.0, y: 8.1, groundLayer: true },
+    { kind: 'fern', x: 9.2, y: 7.0, groundLayer: true },
+    { kind: 'flowers_blue', x: 13.2, y: 7.4, groundLayer: true },
+    // Coastal woods fallen timber, weathered boulders, woodcut stump & dune wildflowers
     { kind: 'fallen_log', x: 6.4, y: 6.2 },
+    { kind: 'rock', x: 2.6, y: 6.2 },
+    { kind: 'rock', x: 7.6, y: 5.4 },
+    { kind: 'stump', x: 14.4, y: 6.4 },
+    { kind: 'fern', x: 6.8, y: 7.6, groundLayer: true },
+    { kind: 'flowers_gold', x: 7.4, y: 8.8, groundLayer: true },
+    { kind: 'flowers_blue', x: 7.2, y: 11.4, groundLayer: true },
     { kind: 'flowers_gold', x: 7.5, y: 14.2, groundLayer: true },
     { kind: 'flowers_blue', x: 12.6, y: 14.6, groundLayer: true },
     { kind: 'fern', x: 14.4, y: 8.2, groundLayer: true },

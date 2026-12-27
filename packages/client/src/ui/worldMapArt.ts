@@ -532,6 +532,12 @@ function drawIllustratedValenholdBuilding(
       trimColor = '#4a3112';
       ridgeColor = '#f2d699';
       break;
+    case 'cottage_watchhouse':
+      roofLight = '#4c7e94';
+      roofDark = '#294c5e';
+      trimColor = '#1b313d';
+      ridgeColor = '#ebd09d';
+      break;
     case 'cottage_sanctuary':
       roofLight = '#4c826a';
       roofDark = '#325c4a';

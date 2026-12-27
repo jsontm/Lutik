@@ -13,6 +13,7 @@ export { INTERIOR_PROPS, VALENHOLD_PROPS, type PropKind, type WorldPropPlacement
 export type BuildingKind =
   | 'cottage_forge'
   | 'cottage_thatch'
+  | 'cottage_watchhouse'
   | 'cottage_sanctuary'
   | 'cottage_shop'
   | 'cottage_bank'
@@ -70,7 +71,7 @@ export const MIRRORLAKE_BUILDINGS: WorldBuildingPlacement[] = [
 ];
 
 export const STARFALL_LANDING_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_thatch', x: 10, y: 7, w: 3, h: 2, hasChimneySmoke: true }
+  { kind: 'cottage_watchhouse', x: 10, y: 7, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
 export const STARFALL_HARBOR_BUILDINGS: WorldBuildingPlacement[] = [
@@ -1387,29 +1388,28 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
   props.set(
     'fern',
     makeCanvas(32, 32, (ctx) => {
-      // Soft grounded base shadow & dark stem core
-      px(ctx, 12, 24, 'rgba(28, 20, 15, 0.25)', 8, 2);
-      px(ctx, 13, 22, '#1f3d16', 6, 3);
-      // Sweeping left & right arched fronds
-      px(ctx, 6, 19, '#2b571d', 7, 3);
-      px(ctx, 5, 20, '#3e7828', 4, 2);
-      px(ctx, 7, 18, '#62a33a', 4, 1);
-      px(ctx, 19, 19, '#2b571d', 7, 3);
-      px(ctx, 23, 20, '#3e7828', 4, 2);
-      px(ctx, 21, 18, '#62a33a', 4, 1);
-      // Upper diagonal & central rising fronds
-      px(ctx, 9, 14, '#366b24', 14, 8);
-      px(ctx, 12, 10, '#4c8c2f', 8, 7);
-      px(ctx, 14, 9, '#73b843', 4, 3);
-      px(ctx, 10, 14, '#62a33a', 4, 2);
-      px(ctx, 18, 14, '#589935', 4, 2);
-      // Crisp dark frond rib veins + sunlit tips
-      px(ctx, 15, 12, '#224517', 2, 10);
-      px(ctx, 10, 17, '#224517', 4, 1);
-      px(ctx, 18, 17, '#224517', 4, 1);
-      px(ctx, 15, 9, '#8fd156', 2, 1);
-      px(ctx, 6, 19, '#7fc24a', 2, 1);
-      px(ctx, 24, 19, '#7fc24a', 2, 1);
+      // Soft grounded dappled shadow under a graceful coastal-meadow fern cluster (no rigid cross lines!)
+      fillPixelEllipse(ctx, 16, 22, 7, 3, 'rgba(24, 42, 16, 0.22)');
+      // Lower sweeping outward fronds (left, right & forward)
+      px(ctx, 8, 19, '#326322', 6, 3);
+      px(ctx, 7, 20, '#46822d', 4, 2);
+      px(ctx, 9, 18, '#66a33c', 3, 1);
+      px(ctx, 18, 19, '#326322', 6, 3);
+      px(ctx, 21, 20, '#46822d', 4, 2);
+      px(ctx, 20, 18, '#66a33c', 3, 1);
+      // Soft arched upper-left & upper-right leafy plumes
+      px(ctx, 10, 14, '#3b7326', 5, 5);
+      px(ctx, 11, 13, '#589434', 4, 3);
+      px(ctx, 11, 12, '#7ab848', 2, 1);
+      px(ctx, 17, 15, '#3b7326', 5, 4);
+      px(ctx, 18, 14, '#589434', 3, 3);
+      px(ctx, 19, 13, '#7ab848', 2, 1);
+      // Gentle tucked center leaves & tiny sunlit clover dew glint
+      px(ctx, 13, 16, '#48822e', 6, 5);
+      px(ctx, 14, 15, '#6aa63e', 4, 3);
+      px(ctx, 15, 14, '#88c452', 2, 1);
+      px(ctx, 14, 21, '#3b7326', 4, 2);
+      px(ctx, 15, 21, '#589434', 2, 1);
     })
   );
 

@@ -2753,9 +2753,12 @@ export class WorldRenderer {
         if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
         return this.map.tiles[gy][gx];
       };
-      const drawWaterBankEdge = (x: number, y: number): void => {
-        const overlays = tileAtlas.bankOverWater;
-        const matches = (t: TileType | null) => t !== null && t !== 'water' && t !== 'bridge';
+      const drawWaterEdgeSet = (
+        x: number,
+        y: number,
+        overlays: EdgeOverlaySet,
+        matches: (t: TileType | null) => boolean
+      ): boolean => {
         const n = matches(tileAt(x, y - 1));
         const s = matches(tileAt(x, y + 1));
         const w = matches(tileAt(x - 1, y));
@@ -2763,14 +2766,80 @@ export class WorldRenderer {
         const dx = x * ts;
         const dy = y * ts;
         const dw = ts + 0.5;
-        if (n) ctx.drawImage(overlays.n, dx, dy, dw, dw);
-        if (s) ctx.drawImage(overlays.s, dx, dy, dw, dw);
-        if (w) ctx.drawImage(overlays.w, dx, dy, dw, dw);
-        if (e) ctx.drawImage(overlays.e, dx, dy, dw, dw);
-        if (!n && !w && matches(tileAt(x - 1, y - 1))) ctx.drawImage(overlays.nw, dx, dy, dw, dw);
-        if (!n && !e && matches(tileAt(x + 1, y - 1))) ctx.drawImage(overlays.ne, dx, dy, dw, dw);
-        if (!s && !w && matches(tileAt(x - 1, y + 1))) ctx.drawImage(overlays.sw, dx, dy, dw, dw);
-        if (!s && !e && matches(tileAt(x + 1, y + 1))) ctx.drawImage(overlays.se, dx, dy, dw, dw);
+        let drew = false;
+        if (n) {
+          ctx.drawImage(overlays.n, dx, dy, dw, dw);
+          drew = true;
+        }
+        if (s) {
+          ctx.drawImage(overlays.s, dx, dy, dw, dw);
+          drew = true;
+        }
+        if (w) {
+          ctx.drawImage(overlays.w, dx, dy, dw, dw);
+          drew = true;
+        }
+        if (e) {
+          ctx.drawImage(overlays.e, dx, dy, dw, dw);
+          drew = true;
+        }
+        // Round concave inner corners where two land edges meet
+        if (n && w) ctx.drawImage(overlays.inNW, dx, dy, dw, dw);
+        if (n && e) ctx.drawImage(overlays.inNE, dx, dy, dw, dw);
+        if (s && w) ctx.drawImage(overlays.inSW, dx, dy, dw, dw);
+        if (s && e) ctx.drawImage(overlays.inSE, dx, dy, dw, dw);
+        // Round outer diagonal corners
+        if (!n && !w && matches(tileAt(x - 1, y - 1))) {
+          ctx.drawImage(overlays.nw, dx, dy, dw, dw);
+          drew = true;
+        }
+        if (!n && !e && matches(tileAt(x + 1, y - 1))) {
+          ctx.drawImage(overlays.ne, dx, dy, dw, dw);
+          drew = true;
+        }
+        if (!s && !w && matches(tileAt(x - 1, y + 1))) {
+          ctx.drawImage(overlays.sw, dx, dy, dw, dw);
+          drew = true;
+        }
+        if (!s && !e && matches(tileAt(x + 1, y + 1))) {
+          ctx.drawImage(overlays.se, dx, dy, dw, dw);
+          drew = true;
+        }
+        return drew;
+      };
+      const isSandShore = (t: TileType | null): boolean => t === 'sand';
+      const isStoneShore = (t: TileType | null): boolean => t === 'stone' || t === 'cliff' || t === 'wall';
+      const isBankShore = (t: TileType | null): boolean =>
+        t !== null && t !== 'water' && t !== 'bridge' && !isSandShore(t) && !isStoneShore(t);
+      const drawWaterBankEdge = (x: number, y: number): void => {
+        const hasSand = drawWaterEdgeSet(x, y, tileAtlas.sandOverWater, isSandShore);
+        drawWaterEdgeSet(x, y, tileAtlas.stoneOverWater, isStoneShore);
+        drawWaterEdgeSet(x, y, tileAtlas.bankOverWater, isBankShore);
+        // Gentle animated white-foam lapping pulse along coastal sandy shorelines
+        if (hasSand) {
+          const wavePulse = Math.sin(now / 680 + x * 0.85 + y * 0.72);
+          if (wavePulse > -0.1) {
+            const alpha = (0.18 + 0.24 * ((wavePulse + 0.1) / 1.1)).toFixed(2);
+            const drift = Math.round(wavePulse * 1.5);
+            const dx = Math.round(x * ts);
+            const dy = Math.round(y * ts);
+            const pxUnit = Math.max(1, Math.round(ts / 32));
+            ctx.fillStyle = `rgba(232, 249, 255, ${alpha})`;
+            if (isSandShore(tileAt(x + 1, y))) {
+              ctx.fillRect(dx + ts - Math.round(ts * 0.26) - drift, dy + Math.round(ts * 0.2), pxUnit * 2, Math.round(ts * 0.28));
+              ctx.fillRect(dx + ts - Math.round(ts * 0.22) - drift, dy + Math.round(ts * 0.62), pxUnit * 2, Math.round(ts * 0.24));
+            }
+            if (isSandShore(tileAt(x - 1, y))) {
+              ctx.fillRect(dx + Math.round(ts * 0.2) + drift, dy + Math.round(ts * 0.24), pxUnit * 2, Math.round(ts * 0.26));
+            }
+            if (isSandShore(tileAt(x, y + 1))) {
+              ctx.fillRect(dx + Math.round(ts * 0.22), dy + ts - Math.round(ts * 0.25) - drift, Math.round(ts * 0.28), pxUnit * 2);
+            }
+            if (isSandShore(tileAt(x, y - 1))) {
+              ctx.fillRect(dx + Math.round(ts * 0.26), dy + Math.round(ts * 0.2) + drift, Math.round(ts * 0.28), pxUnit * 2);
+            }
+          }
+        }
       };
 
       for (const entry of this.terrainAnimatedTiles) {
@@ -2792,7 +2861,8 @@ export class WorldRenderer {
           ctx.fillStyle = '#291a16';
           ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
         } else if (tile === 'water') {
-          ctx.drawImage(tileAtlas.waterFrames[waterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
+          const tileWaterFrame = (waterFrame + hash2d(x, y, 41)) % tileAtlas.waterFrames.length;
+          ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
           // Subtle animated sunlight / moonlight reflection glint ripples
           const phase = now / 900 + x * 0.73 + y * 1.19;
           const glintAlpha = 0.12 + 0.1 * Math.sin(phase);
@@ -4263,7 +4333,12 @@ export class WorldRenderer {
                 ctx.restore();
               }
               const puffCount = isForgeBldg ? 4 : 3;
-              const chimneyFracX = b.kind === 'cottage_thatch' ? 0.84 : isForgeBldg ? 0.12 : 0.19;
+              const chimneyFracX =
+                b.kind === 'cottage_thatch' || b.kind === 'cottage_watchhouse'
+                  ? 0.84
+                  : isForgeBldg
+                    ? 0.12
+                    : 0.19;
               for (let s = 0; s < puffCount; s++) {
                 const cycle = ((now / (isForgeBldg ? 1450 : 1800) + s * (1 / puffCount)) % 1);
                 const sx = drawX + drawW * chimneyFracX + Math.sin(cycle * Math.PI * 2 + s) * 4 + cycle * 6;
@@ -18670,6 +18745,7 @@ export class WorldRenderer {
     const buildingBaseSet = new Set<string>();
     const buildingTopSet = new Set<string>();
     const buildingApronSet = new Set<string>();
+    const steppingStoneWalkBuildings: typeof zoneBuildings = [];
     for (const b of zoneBuildings) {
       for (let bx = b.x; bx < b.x + b.w; bx++) {
         for (let by = b.y; by < b.y + b.h; by++) {
@@ -18679,11 +18755,25 @@ export class WorldRenderer {
             buildingTopSet.add(`${bx},${by}`);
           }
         }
-        buildingApronSet.add(`${bx},${b.y + b.h}`);
+        if (isValenhold) {
+          buildingApronSet.add(`${bx},${b.y + b.h}`);
+        }
       }
-      // Step-out doorway connector tile so rural/coastal cottages always join cleanly to nearby trails
+      // Step-out doorway connector: Valenhold buildings join cobblestone plazas; rural/coastal cottages either
+      // bridge cleanly via stepping stones to an adjacent stone square or open onto a single cozy trail tile!
       const doorTileX = b.x + Math.floor(b.w / 2);
-      buildingApronSet.add(`${doorTileX},${b.y + b.h + 1}`);
+      if (isValenhold) {
+        buildingApronSet.add(`${doorTileX},${b.y + b.h + 1}`);
+      } else {
+        const southTile = this.map.tiles[b.y + b.h + 1]?.[doorTileX];
+        const apronRaw = this.map.tiles[b.y + b.h]?.[doorTileX];
+        if (apronRaw === 'grass' && southTile === 'stone') {
+          steppingStoneWalkBuildings.push(b);
+        } else {
+          buildingApronSet.add(`${doorTileX},${b.y + b.h}`);
+          buildingApronSet.add(`${doorTileX},${b.y + b.h + 1}`);
+        }
+      }
     }
 
     const effectiveGroundAt = (gx: number, gy: number): TileType | null => {
@@ -18691,7 +18781,7 @@ export class WorldRenderer {
       const raw = this.map.tiles[gy][gx];
       const cellKey = `${gx},${gy}`;
       if (buildingBaseSet.has(cellKey)) {
-        return isValenhold ? 'stone' : 'path';
+        return isValenhold ? 'stone' : 'grass';
       }
       if (buildingTopSet.has(cellKey)) {
         return 'grass';
@@ -18706,17 +18796,28 @@ export class WorldRenderer {
     };
     const isGrassGround = (t: TileType | null): boolean => t === 'grass' || t === 'tree';
     const isDirtGround = (t: TileType | null): boolean => t === 'path';
+    const isSandGround = (t: TileType | null): boolean => t === 'sand';
+    const isSnowGround = (t: TileType | null): boolean => t === 'snow';
 
     const drawAutoEdge = (
       x: number,
       y: number,
       overlays: EdgeOverlaySet,
-      matches: (neighbor: TileType | null) => boolean
+      matches: (neighbor: TileType | null) => boolean,
+      cornerAlsoMatches?: (neighbor: TileType | null) => boolean
     ): void => {
-      const n = matches(effectiveGroundAt(x, y - 1));
-      const s = matches(effectiveGroundAt(x, y + 1));
-      const w = matches(effectiveGroundAt(x - 1, y));
-      const e = matches(effectiveGroundAt(x + 1, y));
+      const nt = effectiveGroundAt(x, y - 1);
+      const st = effectiveGroundAt(x, y + 1);
+      const wt = effectiveGroundAt(x - 1, y);
+      const et = effectiveGroundAt(x + 1, y);
+      const n = matches(nt);
+      const s = matches(st);
+      const w = matches(wt);
+      const e = matches(et);
+      const nc = n || Boolean(cornerAlsoMatches?.(nt));
+      const sc = s || Boolean(cornerAlsoMatches?.(st));
+      const wc = w || Boolean(cornerAlsoMatches?.(wt));
+      const ec = e || Boolean(cornerAlsoMatches?.(et));
       const dx = x * ts;
       const dy = y * ts;
       const dw = ts + 0.5;
@@ -18724,6 +18825,12 @@ export class WorldRenderer {
       if (s) cctx.drawImage(overlays.s, dx, dy, dw, dw);
       if (w) cctx.drawImage(overlays.w, dx, dy, dw, dw);
       if (e) cctx.drawImage(overlays.e, dx, dy, dw, dw);
+      // Round concave inner corners smoothly wherever two cardinal edges meet (including mixed biome junctions!)
+      if ((n && wc) || (w && nc)) cctx.drawImage(overlays.inNW, dx, dy, dw, dw);
+      if ((n && ec) || (e && nc)) cctx.drawImage(overlays.inNE, dx, dy, dw, dw);
+      if ((s && wc) || (w && sc)) cctx.drawImage(overlays.inSW, dx, dy, dw, dw);
+      if ((s && ec) || (e && sc)) cctx.drawImage(overlays.inSE, dx, dy, dw, dw);
+      // Round outer convex diagonal corners
       if (!n && !w && matches(effectiveGroundAt(x - 1, y - 1))) cctx.drawImage(overlays.nw, dx, dy, dw, dw);
       if (!n && !e && matches(effectiveGroundAt(x + 1, y - 1))) cctx.drawImage(overlays.ne, dx, dy, dw, dw);
       if (!s && !w && matches(effectiveGroundAt(x - 1, y + 1))) cctx.drawImage(overlays.sw, dx, dy, dw, dw);
@@ -18757,11 +18864,23 @@ export class WorldRenderer {
           }
         }
 
-        if (groundTile === 'path') {
+        // Layered organic biome edge blending (sand drifts smoothly onto dirt trails, grass drapes over sand & dirt & stone)
+        if (groundTile === 'sand') {
+          drawAutoEdge(x, y, tileAtlas.grassOverSand, isGrassGround);
+          drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
+        } else if (groundTile === 'path') {
+          drawAutoEdge(x, y, tileAtlas.sandOverDirt, isSandGround, isGrassGround);
           drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
+          drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
         } else if (groundTile === 'stone') {
-          drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround);
+          drawAutoEdge(x, y, tileAtlas.sandOverStone, isSandGround);
+          drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround, isGrassGround);
           drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
+          drawAutoEdge(x, y, tileAtlas.snowOverStone, isSnowGround);
+        } else if (groundTile === 'grass' || groundTile === 'tree') {
+          drawAutoEdge(x, y, tileAtlas.snowOverGrass, isSnowGround);
+        } else if (groundTile === 'ice') {
+          drawAutoEdge(x, y, tileAtlas.snowOverIce, isSnowGround);
         }
 
         // Subtle grounded south-facing elevation cast shadows below cliffs & stone walls (baked once — zero runtime cost!)
@@ -18793,7 +18912,152 @@ export class WorldRenderer {
       }
     }
 
-    // Crisp native integer-pixel foundation drop shadows & aligned doorway threshold curbs for zone buildings
+    // Zero-cost baked multi-tile sunlit macro-dapple & organic biome-seam micro-details (breaks 32px grid feel!)
+    const drawPixelSeamTuft = (px0: number, py0: number, coastal: boolean): void => {
+      cctx.fillStyle = coastal ? '#446e29' : '#3a6121';
+      cctx.fillRect(px0, py0 + 3, 4, 1);
+      cctx.fillStyle = coastal ? '#68993d' : '#5b8f34';
+      cctx.fillRect(px0, py0 + 1, 1, 2);
+      cctx.fillRect(px0 + 2, py0 + 1, 1, 2);
+      cctx.fillRect(px0 + 3, py0 + 2, 1, 1);
+      cctx.fillStyle = coastal ? '#d1bf75' : '#85bd4d';
+      cctx.fillRect(px0 - 1, py0, 1, 1);
+      cctx.fillRect(px0 + 2, py0, 1, 1);
+      if (coastal) {
+        cctx.fillRect(px0 + 4, py0 + 1, 1, 1);
+      }
+    };
+
+    for (let y = 1; y < this.map.height - 1; y++) {
+      for (let x = 1; x < this.map.width - 1; x++) {
+        const g = effectiveGroundAt(x, y);
+        if (!g || g === 'water' || g === 'cliff' || g === 'wall') continue;
+
+        // 1. Subtle multi-tile pixel sunlight/breeze contour patches straddling tile boundaries
+        if (x % 2 === 1 && y % 2 === 1 && (g === 'grass' || g === 'sand')) {
+          const samePatch =
+            effectiveGroundAt(x + 1, y) === g &&
+            effectiveGroundAt(x, y + 1) === g &&
+            effectiveGroundAt(x + 1, y + 1) === g;
+          const macroRoll = hash2d(x, y, 607) % 10;
+          if (samePatch && macroRoll < 4) {
+            const warm = macroRoll % 2 === 0;
+            const ox = x * ts + 14 + (hash2d(x, y, 613) % 14);
+            const oy = y * ts + 14 + (hash2d(x, y, 619) % 14);
+            cctx.fillStyle =
+              g === 'sand'
+                ? warm
+                  ? 'rgba(255, 244, 206, 0.06)'
+                  : 'rgba(148, 108, 54, 0.045)'
+                : warm
+                  ? 'rgba(245, 242, 180, 0.048)'
+                  : 'rgba(22, 48, 16, 0.045)';
+            cctx.fillRect(ox, oy + 2, 24, 10);
+            cctx.fillRect(ox + 3, oy, 18, 14);
+          }
+        }
+
+        // 2. Coastal dune-grass / sea-oats tufts & shore pebbles softening sand <-> grass boundaries
+        if (g === 'sand') {
+          const nGrass = isGrassGround(effectiveGroundAt(x, y - 1));
+          const sGrass = isGrassGround(effectiveGroundAt(x, y + 1));
+          const wGrass = isGrassGround(effectiveGroundAt(x - 1, y));
+          const eGrass = isGrassGround(effectiveGroundAt(x + 1, y));
+          const edgeRoll = hash2d(x, y, 733) % 10;
+          if (nGrass && edgeRoll < 5) {
+            drawPixelSeamTuft(x * ts + 6 + (hash2d(x, y, 739) % 18), y * ts + 2, true);
+          }
+          if (eGrass && edgeRoll >= 2 && edgeRoll < 7) {
+            drawPixelSeamTuft(x * ts + ts - 8, y * ts + 6 + (hash2d(x, y, 743) % 18), true);
+          }
+          if (wGrass && edgeRoll >= 3 && edgeRoll < 8) {
+            drawPixelSeamTuft(x * ts + 4, y * ts + 6 + (hash2d(x, y, 751) % 18), true);
+          }
+          if (sGrass && edgeRoll < 5) {
+            drawPixelSeamTuft(x * ts + 6 + (hash2d(x, y, 757) % 18), y * ts + ts - 7, true);
+          }
+
+          // Scattered tiny shells & wet smooth shore pebbles near the ocean tide line
+          const nearWater =
+            effectiveGroundAt(x - 1, y) === 'water' ||
+            effectiveGroundAt(x + 1, y) === 'water' ||
+            effectiveGroundAt(x, y - 1) === 'water' ||
+            effectiveGroundAt(x, y + 1) === 'water';
+          if (nearWater) {
+            const shellRoll = hash2d(x, y, 787) % 10;
+            const sx = x * ts + 6 + (hash2d(x, y, 797) % 18);
+            const sy = y * ts + 6 + (hash2d(x, y, 809) % 18);
+            if (shellRoll < 2) {
+              // Pearlescent coastal clam shell
+              cctx.fillStyle = '#a88958';
+              cctx.fillRect(sx, sy + 2, 4, 1);
+              cctx.fillStyle = '#f2e6cf';
+              cctx.fillRect(sx, sy + 1, 4, 1);
+              cctx.fillRect(sx + 1, sy, 2, 1);
+              cctx.fillStyle = '#fff9ed';
+              cctx.fillRect(sx + 1, sy, 1, 1);
+            } else if (shellRoll === 3 || shellRoll === 4) {
+              // Smooth tide-tumbled shore pebbles
+              cctx.fillStyle = '#8f744c';
+              cctx.fillRect(sx, sy + 2, 3, 1);
+              cctx.fillStyle = '#bfa375';
+              cctx.fillRect(sx, sy + 1, 3, 1);
+              cctx.fillStyle = '#e0caa0';
+              cctx.fillRect(sx, sy + 1, 1, 1);
+              cctx.fillStyle = '#997d54';
+              cctx.fillRect(sx + 4, sy + 2, 2, 1);
+            }
+          }
+        } else if (g === 'path' || g === 'stone') {
+          // Subtle moss / clover tufts hugging the rim where paths or cobblestone plazas meet meadow grass
+          const nearGrass =
+            isGrassGround(effectiveGroundAt(x, y - 1)) ||
+            isGrassGround(effectiveGroundAt(x, y + 1)) ||
+            isGrassGround(effectiveGroundAt(x - 1, y)) ||
+            isGrassGround(effectiveGroundAt(x + 1, y));
+          if (nearGrass && hash2d(x, y, 821) % 6 === 0) {
+            const tx = x * ts + 5 + (hash2d(x, y, 827) % 20);
+            const ty =
+              isGrassGround(effectiveGroundAt(x, y - 1))
+                ? y * ts + 2
+                : isGrassGround(effectiveGroundAt(x, y + 1))
+                  ? y * ts + ts - 6
+                  : y * ts + 6 + (hash2d(x, y, 829) % 18);
+            drawPixelSeamTuft(tx, ty, false);
+          }
+        }
+      }
+    }
+
+    // Hand-laid sandstone stepping-stone garden walkways for coastal/rural cottages facing stone plazas!
+    for (const b of steppingStoneWalkBuildings) {
+      const doorTileX = b.x + Math.floor(b.w / 2);
+      const walkX = doorTileX * ts;
+      const walkY = (b.y + b.h) * ts;
+      const slabs: Array<[number, number, number, number]> = [
+        [walkX + 8, walkY + 5, 16, 7],
+        [walkX + 5, walkY + 14, 13, 6],
+        [walkX + 14, walkY + 17, 13, 6],
+        [walkX + 7, walkY + 24, 18, 7]
+      ];
+      for (const [sx, sy, sw, sh] of slabs) {
+        // Warm mossy earth bed around each stepping stone
+        cctx.fillStyle = '#5c4b37';
+        cctx.fillRect(sx - 1, sy, sw + 2, sh + 1);
+        cctx.fillStyle = '#857c6f';
+        cctx.fillRect(sx, sy, sw, sh);
+        cctx.fillStyle = '#a69d8f';
+        cctx.fillRect(sx + 1, sy, sw - 2, 1);
+        cctx.fillStyle = '#635b51';
+        cctx.fillRect(sx, sy + sh - 1, sw, 1);
+      }
+      // Flanking tiny lawn tufts kissing the stepping stones
+      drawPixelSeamTuft(walkX + 2, walkY + 11, false);
+      drawPixelSeamTuft(walkX + 26, walkY + 9, false);
+      drawPixelSeamTuft(walkX + 2, walkY + 23, false);
+    }
+
+    // Crisp native integer-pixel foundation drop shadows, cozy base foliage & aligned doorway threshold curbs
     if (zoneBuildings.length > 0) {
       const eavePadTiles = 0.28;
       for (const b of zoneBuildings) {
@@ -18810,6 +19074,14 @@ export class WorldRenderer {
         cctx.fillRect(shX + 4, baseY + 1, shW - 8, 3);
         cctx.fillStyle = 'rgba(16, 12, 9, 0.09)';
         cctx.fillRect(shX + 7, baseY + 4, shW - 14, 2);
+
+        // Grounded base grass & flower tufts hugging the corners of non-Valenhold rural/coastal buildings
+        if (!isValenhold) {
+          drawPixelSeamTuft(shX + 3, baseY - 1, false);
+          drawPixelSeamTuft(shX + 11, baseY + 1, false);
+          drawPixelSeamTuft(shX + shW - 15, baseY + 1, false);
+          drawPixelSeamTuft(shX + shW - 7, baseY - 1, false);
+        }
 
         // Aligned pixel-art doorway threshold step (timber slab for wooden cottages/boathouses, stone curb in Valenhold)
         const doorFracX =
