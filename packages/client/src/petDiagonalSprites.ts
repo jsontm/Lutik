@@ -125,21 +125,6 @@ function makeDiagBackQuadLegs(
   }
 }
 
-/**
- * Substitutes a palette template for parameterized 3/4 species families (dogs, cats, woodland, birds, floaters)
- * while guaranteeing exact 24-char row width.
- */
-function mapRows(rows: string[], repl: Record<string, string>): string[] {
-  return rows.map((row) => {
-    let out = '';
-    for (let i = 0; i < row.length; i++) {
-      const ch = row[i];
-      out += repl[ch] ?? ch;
-    }
-    return out.length === 24 ? out : out.padEnd(24, '.').slice(0, 24);
-  });
-}
-
 function buildQuadDiagSet(
   heads: {
     idle0: string[];
@@ -419,110 +404,324 @@ const WHEATEN_NE_ALT = [
 ];
 
 // ====================================================================================================
-// 3. FELINE TEMPLATE (Sleek 3/4 Cats: Balinese, Orange Tabby, Cornish Rex)
-// Tokens: B=body, M=mid/shade, D=dark ear/tail/stripe, C=chest/muzzle, E=eye, N=nose, T=tail tip
+// 3a. BALINESE CAT (Seal-Point Longhair — Dark Seal/Black Mask, Sapphire Eyes, Plumed Tail)
+// Palette: c=cream, m=warm cream shade, b=seal brown, d=deep seal brown, e=sapphire eye, E=deep iris, k=seal-black nose/mask
 // ====================================================================================================
-const CAT_SE_IDLE0 = [
+const BALINESE_SE_IDLE0 = [
   '........................',
   '........................',
-  '...T....................',
-  '..TD........DD...DD.....',
-  '...D.......DMMD.DMMD....',
-  '...MD.....MBBBBBBBBM....',
-  '....MD....MBBEBBBEBM....',
-  '....MD....MBBCCCCBBM....',
-  '.....MD....MBBCNCBM.....',
-  '.....BMM....MBCCBM......',
-  '.....BBBBM..MBCCBM......',
-  '.....MBBBBBMBBCCBM......',
-  '......MBBBBBBBCCBM......',
-  '.......MMBBBBBBBM.......',
-  '........MMBBBBBM........'
+  '...dd...................',
+  '..dbd.......dd....dd....',
+  '..dbm......dbd...dbd....',
+  '...bm.....mccbdddddbm...',
+  '...bm.....ccbdeEddeEb...',
+  '....bm....ccbdddkkddb...',
+  '....bm.....ccbbddddbc...',
+  '....bmm....mcccccccm....',
+  '.....mcccm.mcccccccm....',
+  '.....mcccccccccccccm....',
+  '.....mccccccccccccm.....',
+  '......mmccccccccccm.....',
+  '.......mmccccccccm......'
 ];
-const CAT_SE_IDLE1 = [
+const BALINESE_SE_IDLE1 = [
   '........................',
-  '....T...................',
-  '...TD...................',
-  '...D........DD...DD.....',
-  '...MD......DMMD.DMMD....',
-  '....MD....MBBBBBBBBM....',
-  '....MD....MBBEBBBEBM....',
-  '.....MD...MBBCCCCBBM....',
-  '.....MD....MBBCNCBM.....',
-  '.....BMM....MBCCBM......',
-  '.....BBBBM..MBCCBM......',
-  '.....MBBBBBMBBCCBM......',
-  '......MBBBBBBBCCBM......',
-  '.......MMBBBBBBBM.......',
-  '........MMBBBBBM........'
+  '....dd..................',
+  '...dbd..................',
+  '...dbm......dd....dd....',
+  '...bm......dbd...dbd....',
+  '....bm....mccbdddddbm...',
+  '....bm....ccbdeEddeEb...',
+  '.....bm...ccbdddkkddb...',
+  '.....bm....ccbbddddbc...',
+  '....bmm....mcccccccm....',
+  '.....mcccm.mcccccccm....',
+  '.....mcccccccccccccm....',
+  '.....mccccccccccccm.....',
+  '......mmccccccccccm.....',
+  '.......mmccccccccm......'
 ];
-const CAT_SE_WALK0 = [
+const BALINESE_SE_WALK0 = [
   '........................',
   '........................',
-  '..T.....................',
-  '..TD.........DD...DD....',
-  '...D........DMMD.DMMD...',
-  '...MD......MBBBBBBBBM...',
-  '....MD.....MBBEBBBEBM...',
-  '.....MD....MBBCCCCBBM...',
-  '.....BMM....MBBCNCBM....',
-  '.....BBBBM...MBCCBM.....',
-  '.....MBBBBBM.MBCCBM.....',
-  '......MBBBBBMBBCCBM.....',
-  '.......MBBBBBBBCCBM.....',
-  '........MMBBBBBBBM......',
-  '.........MMBBBBBM.......'
+  '..dd....................',
+  '..dbd........dd....dd...',
+  '..dbm.......dbd...dbd...',
+  '...bm......mccbdddddbm..',
+  '....bm.....ccbdeEddeEb..',
+  '.....bm....ccbdddkkddb..',
+  '....bmm.....ccbbddddbc..',
+  '.....mcccm..mcccccccm...',
+  '.....mcccccm.mccccccm...',
+  '......mcccccccccccccm...',
+  '......mccccccccccccm....',
+  '.......mmccccccccccm....',
+  '........mmccccccccm.....'
 ];
-const CAT_NE_IDLE0 = [
+const BALINESE_NE_IDLE0 = [
   '........................',
   '........................',
-  '...T....................',
-  '..TD.......DD...DD......',
-  '...D......DMMD.DMMD.....',
-  '...MD.....MBBBBBBBBM....',
-  '....MD....MBBBBBBBBD....',
-  '....MD....MBBBBBBBCN....',
-  '.....MD....MMBBBBBM.....',
-  '.....BMM..MBBBBBBBM.....',
-  '.....BBBBMBBBBBBBBM.....',
-  '.....MBBBBBBBBBBBBM.....',
-  '......MBBBBBBBBBBM......',
-  '.......MMBBBBBBBM.......',
-  '........MMBBBBBM........'
+  '...dd...................',
+  '..dbd......dd....dd.....',
+  '..dbm.....dbd...dbd.....',
+  '...bm.....mccccccccm....',
+  '...bm.....mccccccccbd...',
+  '....bm....mccccccccdk...',
+  '....bm.....mcccccccb....',
+  '....bmm...mccccccccm....',
+  '.....mccccmccccccccm....',
+  '.....mccccccccccccm.....',
+  '.....mccccccccccccm.....',
+  '......mmccccccccccm.....',
+  '.......mmccccccccm......'
 ];
-const CAT_NE_IDLE1 = [
+const BALINESE_NE_IDLE1 = [
   '........................',
-  '....T...................',
-  '...TD...................',
-  '...D.......DD...DD......',
-  '...MD.....DMMD.DMMD.....',
-  '....MD....MBBBBBBBBM....',
-  '....MD....MBBBBBBBBD....',
-  '.....MD...MBBBBBBBCN....',
-  '.....MD....MMBBBBBM.....',
-  '.....BMM..MBBBBBBBM.....',
-  '.....BBBBMBBBBBBBBM.....',
-  '.....MBBBBBBBBBBBBM.....',
-  '......MBBBBBBBBBBM......',
-  '.......MMBBBBBBBM.......',
-  '........MMBBBBBM........'
+  '....dd..................',
+  '...dbd..................',
+  '...dbm.....dd....dd.....',
+  '...bm.....dbd...dbd.....',
+  '....bm....mccccccccm....',
+  '....bm....mccccccccbd...',
+  '.....bm...mccccccccdk...',
+  '.....bm....mcccccccb....',
+  '....bmm...mccccccccm....',
+  '.....mccccmccccccccm....',
+  '.....mccccccccccccm.....',
+  '.....mccccccccccccm.....',
+  '......mmccccccccccm.....',
+  '.......mmccccccccm......'
 ];
-const CAT_NE_WALK0 = [
+const BALINESE_NE_WALK0 = [
   '........................',
   '........................',
-  '..T.....................',
-  '..TD........DD...DD.....',
-  '...D.......DMMD.DMMD....',
-  '...MD......MBBBBBBBBM...',
-  '....MD.....MBBBBBBBBD...',
-  '.....MD....MBBBBBBBCN...',
-  '.....BMM....MMBBBBBM....',
-  '.....BBBBM.MBBBBBBBM....',
-  '.....MBBBBBBBBBBBBBM....',
-  '......MBBBBBBBBBBBBM....',
-  '.......MBBBBBBBBBBM.....',
-  '........MMBBBBBBBM......',
-  '.........MMBBBBBM.......'
+  '..dd....................',
+  '..dbd.......dd....dd....',
+  '..dbm......dbd...dbd....',
+  '...bm......mccccccccm...',
+  '....bm.....mccccccccbd..',
+  '.....bm....mccccccccdk..',
+  '....bmm.....mcccccccb...',
+  '.....mccccmmccccccccm...',
+  '.....mcccccccccccccm....',
+  '......mccccccccccccm....',
+  '......mccccccccccccm....',
+  '.......mmccccccccccm....',
+  '........mmccccccccm.....'
+];
+
+// ====================================================================================================
+// 3b. ORANGE CAT (Ginger Marmalade Tabby — Tabby Stripes, Pink Inner Ears, White Bib & Tail Tip)
+// Palette: o=ginger, O=deep orange, s=tabby stripe, w=white muzzle/bib/mittens, p=pink ears/nose, g=green eyes, k=pupil
+// ====================================================================================================
+const ORANGE_SE_IDLE0 = [
+  '........................',
+  '........................',
+  '...ws...................',
+  '..oOs.......OO....OO....',
+  '..oOs......OpO...OpO....',
+  '...oO.....OosoossoosO...',
+  '...oO.....ooogkoogkoo...',
+  '....oO....ooowwppwwoo...',
+  '....oO.....ooowwwwoo....',
+  '....OOo....OowwwwwOo....',
+  '.....OosooO.OowwwwOo....',
+  '.....OosooosooowwwOo....',
+  '.....OosooooooooowOo....',
+  '......OOosooooosooO.....',
+  '.......OOooooooooO......'
+];
+const ORANGE_SE_IDLE1 = [
+  '........................',
+  '....ws..................',
+  '...oOs..................',
+  '...oOs......OO....OO....',
+  '...oO......OpO...OpO....',
+  '....oO....OosoossoosO...',
+  '....oO....ooogkoogkoo...',
+  '.....oO...ooowwppwwoo...',
+  '.....oO....ooowwwwoo....',
+  '....OOo....OowwwwwOo....',
+  '.....OosooO.OowwwwOo....',
+  '.....OosooosooowwwOo....',
+  '.....OosooooooooowOo....',
+  '......OOosooooosooO.....',
+  '.......OOooooooooO......'
+];
+const ORANGE_SE_WALK0 = [
+  '........................',
+  '........................',
+  '..ws....................',
+  '..oOs........OO....OO...',
+  '..oOs.......OpO...OpO...',
+  '...oO......OosoossoosO..',
+  '....oO.....ooogkoogkoo..',
+  '.....oO....ooowwppwwoo..',
+  '....OOo.....ooowwwwoo...',
+  '.....OosooO.OowwwwwOo...',
+  '.....Oosooos.OowwwwOo...',
+  '......OosooosooowwwOo...',
+  '......OosooooooooowOo...',
+  '.......OOosooooosooO....',
+  '........OOooooooooO.....'
+];
+const ORANGE_NE_IDLE0 = [
+  '........................',
+  '........................',
+  '...ws...................',
+  '..oOs......OO....OO.....',
+  '..oOs.....OsO...OsO.....',
+  '...oO.....OosoossoosO...',
+  '...oO.....OoooooooooO...',
+  '....oO....Oosoooooswp...',
+  '....oO.....Ooooooooow...',
+  '....OOo...OosooooosO....',
+  '.....OosooOooooooooO....',
+  '.....OosooosoooooooO....',
+  '.....OooooooooooooO.....',
+  '......OOosooooosooO.....',
+  '.......OOooooooooO......'
+];
+const ORANGE_NE_IDLE1 = [
+  '........................',
+  '....ws..................',
+  '...oOs..................',
+  '...oOs.....OO....OO.....',
+  '...oO.....OsO...OsO.....',
+  '....oO....OosoossoosO...',
+  '....oO....OoooooooooO...',
+  '.....oO...Oosoooooswp...',
+  '.....oO....Ooooooooow...',
+  '....OOo...OosooooosO....',
+  '.....OosooOooooooooO....',
+  '.....OosooosoooooooO....',
+  '.....OooooooooooooO.....',
+  '......OOosooooosooO.....',
+  '.......OOooooooooO......'
+];
+const ORANGE_NE_WALK0 = [
+  '........................',
+  '........................',
+  '..ws....................',
+  '..oOs.......OO....OO....',
+  '..oOs......OsO...OsO....',
+  '...oO......OosoossoosO..',
+  '....oO.....OoooooooooO..',
+  '.....oO....Oosoooooswp..',
+  '....OOo.....Ooooooooow..',
+  '.....OosooOosooooosO....',
+  '.....OosooosoooooooO....',
+  '......OosooosooooooO....',
+  '......OooooooooooooO....',
+  '.......OOosooooosooO....',
+  '........OOooooooooO.....'
+];
+
+// ====================================================================================================
+// 3c. CORNISH REX (Tuxedo Bat-Eared Cat — Tall Bat Ears, Chartreuse Eyes, Crisp White Tuxedo Bib)
+// Palette: B=deep black, b=charcoal, h=fur highlight, a=tan inner ear, p=shaded inner ear, y=chartreuse eyes, k=pupil, w=white, c=cream
+// ====================================================================================================
+const CORNISH_SE_IDLE0 = [
+  '........................',
+  '...........BB.....BB....',
+  '...B.......BaB...BaB....',
+  '..Bb......BapB..BpaB....',
+  '..Bb......BbhhbbbhhB....',
+  '...b......bbbykbbykb....',
+  '...b......bbbwwkkwwb....',
+  '....b......bbwwwwbb.....',
+  '....b......BbcwwwcB.....',
+  '....Bb.....BbwwwwwB.....',
+  '.....Bbhbhb.BbwwwwB.....',
+  '.....BbhbhbhbbwwwwB.....',
+  '.....BbbbbbbbbwwwcB.....',
+  '......BBbhbbbhbbbbB.....',
+  '.......BBbbbbbbbbB......'
+];
+const CORNISH_SE_IDLE1 = [
+  '........................',
+  '....B......BB.....BB....',
+  '...Bb......BaB...BaB....',
+  '...b......BapB..BpaB....',
+  '...b......BbhhbbbhhB....',
+  '....b.....bbbykbbykb....',
+  '....b.....bbbwwkkwwb....',
+  '.....b.....bbwwwwbb.....',
+  '.....b.....BbcwwwcB.....',
+  '....Bb.....BbwwwwwB.....',
+  '.....Bbhbhb.BbwwwwB.....',
+  '.....BbhbhbhbbwwwwB.....',
+  '.....BbbbbbbbbwwwcB.....',
+  '......BBbhbbbhbbbbB.....',
+  '.......BBbbbbbbbbB......'
+];
+const CORNISH_SE_WALK0 = [
+  '........................',
+  '............BB.....BB...',
+  '..B.........BaB...BaB...',
+  '..Bb.......BapB..BpaB...',
+  '...b.......BbhhbbbhhB...',
+  '...b.......bbbykbbykb...',
+  '....b......bbbwwkkwwb...',
+  '.....b......bbwwwwbb....',
+  '....Bb......BbcwwwcB....',
+  '.....Bbhbhb.BbwwwwwB....',
+  '.....Bbhbhbh.BbwwwwB....',
+  '......BbhbhbhbbwwwwB....',
+  '......BbbbbbbbbwwwcB....',
+  '.......BBbhbbbhbbbbB....',
+  '........BBbbbbbbbbB.....'
+];
+const CORNISH_NE_IDLE0 = [
+  '........................',
+  '..........BB.....BB.....',
+  '...B......BaB...BaB.....',
+  '..Bb.....BpbB..BbpB.....',
+  '..Bb.....BbhhbbbhhB.....',
+  '...b.....BbbbbbbbbB.....',
+  '...b.....Bbbhbbbbbw.....',
+  '....b....Bbbbbbbbbwk....',
+  '....b.....Bbbbbbbwc.....',
+  '....Bb...BbhbhbbbbB.....',
+  '.....BbhbhbbbbbbbbB.....',
+  '.....BbhbhbhbbbbbbB.....',
+  '.....BbbbbbbbbbbbbB.....',
+  '......BBbhbbbhbbbbB.....',
+  '.......BBbbbbbbbbB......'
+];
+const CORNISH_NE_IDLE1 = [
+  '........................',
+  '....B.....BB.....BB.....',
+  '...Bb.....BaB...BaB.....',
+  '...b.....BpbB..BbpB.....',
+  '...b.....BbhhbbbhhB.....',
+  '....b....BbbbbbbbbB.....',
+  '....b....Bbbhbbbbbw.....',
+  '.....b...Bbbbbbbbbwk....',
+  '.....b....Bbbbbbbwc.....',
+  '....Bb...BbhbhbbbbB.....',
+  '.....BbhbhbbbbbbbbB.....',
+  '.....BbhbhbhbbbbbbB.....',
+  '.....BbbbbbbbbbbbbB.....',
+  '......BBbhbbbhbbbbB.....',
+  '.......BBbbbbbbbbB......'
+];
+const CORNISH_NE_WALK0 = [
+  '........................',
+  '...........BB.....BB....',
+  '..B........BaB...BaB....',
+  '..Bb......BpbB..BbpB....',
+  '...b......BbhhbbbhhB....',
+  '...b......BbbbbbbbbB....',
+  '....b.....Bbbhbbbbbw....',
+  '.....b....Bbbbbbbbbwk...',
+  '....Bb.....Bbbbbbbwc....',
+  '.....BbhbhbbhbhbbbbB....',
+  '.....BbhbhbhbbbbbbbB....',
+  '......BbhbhbhbbbbbbB....',
+  '......BbbbbbbbbbbbbB....',
+  '.......BBbhbbbhbbbbB....',
+  '........BBbbbbbbbbB.....'
 ];
 
 // ====================================================================================================
@@ -1275,23 +1474,18 @@ function shiftRowsX(rows: string[], dx: number): string[] {
 export function buildAllPetDiagonalFrames(
   specs: Record<PetId, { frames: Record<PetPose, string[]> }>
 ): Record<PetId, DiagonalPetFrames> {
-  const makeCatDiag = (
+  const makeBespokeQuadDiag = (
     petId: PetId,
-    repl: Record<string, string>,
+    se: { idle0: string[]; idle1: string[]; walk0: string[] },
+    ne: { idle0: string[]; idle1: string[]; walk0: string[] },
     l: string,
     s: string,
     p: string
   ): DiagonalPetFrames => {
     const sleep = specs[petId].frames.sleep;
-    const seIdle0 = mapRows(CAT_SE_IDLE0, repl);
-    const seIdle1 = mapRows(CAT_SE_IDLE1, repl);
-    const seWalk0 = mapRows(CAT_SE_WALK0, repl);
-    const neIdle0 = mapRows(CAT_NE_IDLE0, repl);
-    const neIdle1 = mapRows(CAT_NE_IDLE1, repl);
-    const neWalk0 = mapRows(CAT_NE_WALK0, repl);
     return {
       down_diag: buildQuadDiagSet(
-        { idle0: seIdle0, idle1: seIdle1, walk0: seWalk0, walk1: seIdle0, walk2: seIdle1, walk3: seIdle0 },
+        { idle0: se.idle0, idle1: se.idle1, walk0: se.walk0, walk1: se.idle0, walk2: se.idle1, walk3: se.idle0 },
         makeDiagFrontQuadLegs,
         l,
         s,
@@ -1299,7 +1493,7 @@ export function buildAllPetDiagonalFrames(
         sleep
       ),
       up_diag: buildQuadDiagSet(
-        { idle0: neIdle0, idle1: neIdle1, walk0: neWalk0, walk1: neIdle0, walk2: neIdle1, walk3: neIdle0 },
+        { idle0: ne.idle0, idle1: ne.idle1, walk0: ne.walk0, walk1: ne.idle0, walk2: ne.idle1, walk3: ne.idle0 },
         makeDiagBackQuadLegs,
         l,
         s,
@@ -1403,28 +1597,31 @@ export function buildAllPetDiagonalFrames(
       )
     },
 
-    balinese_cat: makeCatDiag(
+    balinese_cat: makeBespokeQuadDiag(
       'balinese_cat',
-      { B: 'c', M: 'm', D: 'b', C: 'c', E: 'e', N: 'd', T: 'd' },
-      'b',
-      'd',
+      { idle0: BALINESE_SE_IDLE0, idle1: BALINESE_SE_IDLE1, walk0: BALINESE_SE_WALK0 },
+      { idle0: BALINESE_NE_IDLE0, idle1: BALINESE_NE_IDLE1, walk0: BALINESE_NE_WALK0 },
+      'c',
+      'm',
       'd'
     ),
 
-    orange_cat: makeCatDiag(
+    orange_cat: makeBespokeQuadDiag(
       'orange_cat',
-      { B: 'o', M: 'O', D: 's', C: 'w', E: 'g', N: 'p', T: 'w' },
+      { idle0: ORANGE_SE_IDLE0, idle1: ORANGE_SE_IDLE1, walk0: ORANGE_SE_WALK0 },
+      { idle0: ORANGE_NE_IDLE0, idle1: ORANGE_NE_IDLE1, walk0: ORANGE_NE_WALK0 },
       'o',
       'O',
       'w'
     ),
 
-    cornish_rex: makeCatDiag(
+    cornish_rex: makeBespokeQuadDiag(
       'cornish_rex',
-      { B: 'b', M: 'h', D: 'B', C: 'w', E: 'y', N: 'p', T: 'h' },
+      { idle0: CORNISH_SE_IDLE0, idle1: CORNISH_SE_IDLE1, walk0: CORNISH_SE_WALK0 },
+      { idle0: CORNISH_NE_IDLE0, idle1: CORNISH_NE_IDLE1, walk0: CORNISH_NE_WALK0 },
       'b',
       'B',
-      'c'
+      'w'
     ),
 
     hearth_fox: {

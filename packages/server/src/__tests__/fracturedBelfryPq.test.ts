@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   computePlayerStats,
+  createItemInstance,
   GameWorld,
   getAvailablePqMilestoneClaims,
   ITEM_TEMPLATES,
+  MAX_INVENTORY_SIZE,
   MemoryCharacterStore,
   PQ_DEFINITIONS,
   PQ_LIST,
@@ -37,6 +39,8 @@ interface LiveStageRuntime {
 interface LivePqRuntime {
   instanceId: string;
   isMultiZone?: boolean;
+  stageIndex?: number;
+  progress?: number;
   stageZoneIds?: string[];
   stageRuntimes?: LiveStageRuntime[];
   completed: boolean;
@@ -588,5 +592,80 @@ describe('Fractured Belfry PQ (Lv.10–15, 9 Connected One-Way Zones & Multi-Cle
     const lastState = [...msgs].reverse().find((m) => m.type === 'state');
     const publicSelf = lastState?.type === 'state' ? lastState.snapshot.players.find((p) => p.id === hero.id) : null;
     expect(publicSelf?.equipped?.eyewear).toBe('cracked_astrolabe_spectacles');
+  });
+
+  it('credits Belfry Gear Passes and Vault PQ Coupons during companion pet auto-loot even with a full bag and mythic loot filter', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const hero = await world.addPlayer('PetPassHero', 'knight', () => {});
+    hero.level = 20;
+    hero.activePetId = 'balinese_cat';
+    hero.petAutoLoot = true;
+    hero.lootSettings = { autoGoldPickup: true, minLootRarity: 'mythic' };
+
+    // Completely fill regular backpack to MAX_INVENTORY_SIZE with non-stackable gear
+    hero.inventory = [];
+    for (let i = 0; i < MAX_INVENTORY_SIZE; i++) {
+      hero.inventory.push(createItemInstance('belfry_apprentice_monocle', { id: `filler_${i}` }));
+    }
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+
+    let now = 20_000;
+    world.handleMessage(hero.id, { type: 'pq_enter', pqId: 'fractured_belfry' }, now);
+    const zones = getLiveZones(world);
+    const stage0 = zones.get(hero.zoneId)!;
+    expect(stage0.pq?.isMultiZone).toBe(true);
+
+    // Kill 11 Stage 1 monsters while standing adjacent without manual pickup_loot — let the Balinese Cat sweep every drop
+    const mobs = Array.from(stage0.monsters.values());
+    expect(mobs.length).toBeGreaterThanOrEqual(11);
+    for (let i = 0; i < 11; i++) {
+      const m = mobs[i]!;
+      m.hp = 1;
+      hero.x = m.x - 1;
+      hero.y = m.y;
+      now += 1500;
+      world.handleMessage(hero.id, { type: 'target', monsterId: m.id, hold: false }, now);
+      now += 60;
+      world.tick(now);
+      now += 60;
+      world.tick(now);
+    }
+
+    expect(stage0.pq!.stageRuntimes![0]!.progress).toBe(10);
+    expect(stage0.pq!.stageRuntimes![0]!.cleared).toBe(true);
+    expect(findPortal(stage0, 'portal_pq_next').locked).toBe(false);
+    // Neither the 10 counted passes nor the 11th leftover pass should ever enter the player's bag
+    expect(hero.inventory.some((i) => i.templateId === 'belfry_pass')).toBe(false);
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+
+    // Leave Fractured Belfry and verify single-zone coupon_collect PQ (Runic Vault) behaves identically
+    now += 1500;
+    world.handleMessage(hero.id, { type: 'pq_leave' }, now);
+    now += 1500;
+    world.handleMessage(hero.id, { type: 'pq_enter', pqId: 'kerning_vault' }, now);
+    const vaultZone = zones.get(hero.zoneId)!;
+    expect(vaultZone.pq).not.toBeNull();
+    expect(vaultZone.pq!.stageIndex).toBe(0);
+
+    const vaultMobs = Array.from(vaultZone.monsters.values());
+    expect(vaultMobs.length).toBeGreaterThanOrEqual(5);
+    for (let i = 0; i < 5; i++) {
+      const m = vaultMobs[i]!;
+      m.hp = 1;
+      hero.x = m.x - 1;
+      hero.y = m.y;
+      now += 1500;
+      world.handleMessage(hero.id, { type: 'target', monsterId: m.id, hold: false }, now);
+      now += 60;
+      world.tick(now);
+      now += 60;
+      world.tick(now);
+    }
+
+    // 5 Vault PQ Coupons swept by pet auto-loot should advance Stage 1 -> Stage 2 without entering inventory
+    expect(vaultZone.pq!.stageIndex).toBe(1);
+    expect(hero.inventory.some((i) => i.templateId === 'pq_coupon')).toBe(false);
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
   });
 });

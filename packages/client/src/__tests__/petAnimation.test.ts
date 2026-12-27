@@ -310,5 +310,37 @@ describe('Articulated Companion Pet Sprites & 4-Directional Locomotion', () => {
     expect(sawNW).toBe(true);
     expect(trail.dir).toBe('up_left');
   });
+
+  it('preserves breed-accurate facial masks, markings, and legs for all 3 cats on diagonal views', () => {
+    // 1. Balinese Cat: dark seal/black facial mask ('d' & 'k') + sapphire blue eyes ('e' & 'E') on down_diag face,
+    //    plus silky cream upper legs ('c') with dark seal stockings ('d') rather than solid brown legs.
+    const baliDiag = getPetFrameRows('balinese_cat', 'idle0', 'down_diag');
+    const baliFace = baliDiag.slice(5, 9).join('');
+    expect(baliFace).toContain('d');
+    expect(baliFace).toContain('k');
+    expect(baliFace).toContain('e');
+    expect(baliFace).toContain('E');
+    expect(baliDiag[15]).toContain('c');
+    expect(baliDiag[18]).toContain('d');
+
+    // 2. Orange Cat: tabby stripes ('s'), pink inner ears/nose ('p'), green eyes ('g'), and white bib/mittens ('w')
+    const orangeDiag = getPetFrameRows('orange_cat', 'idle0', 'down_diag');
+    const orangeHead = orangeDiag.slice(3, 9).join('');
+    expect(orangeHead).toContain('s');
+    expect(orangeHead).toContain('p');
+    expect(orangeHead).toContain('g');
+    expect(orangeHead).toContain('w');
+    expect(orangeDiag[18]).toContain('w');
+
+    // 3. Cornish Rex: tall bat ears starting on row 1 with warm tan inner ears ('a'), chartreuse eyes ('y'),
+    //    and crisp white tuxedo muzzle/chest/paws ('w')
+    const cornishDiag = getPetFrameRows('cornish_rex', 'idle0', 'down_diag');
+    expect(cornishDiag[1]).toContain('B');
+    const cornishHead = cornishDiag.slice(1, 11).join('');
+    expect(cornishHead).toContain('a');
+    expect(cornishHead).toContain('y');
+    expect(cornishHead).toContain('w');
+    expect(cornishDiag[18]).toContain('w');
+  });
 });
 
