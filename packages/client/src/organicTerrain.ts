@@ -90,65 +90,82 @@ interface BiomeTextureSheets {
 let cachedSheets: BiomeTextureSheets | null = null;
 
 /**
- * Calm, serene storybook meadow turf (128x128):
- * Pure matte 16-bit meadow base (ZERO algorithmic noise rings or blobs!) brought to life
- * by naturally grouped clusters of hand-pixeled grass tufts, subtle sunlit turf patches,
- * clover clusters, and rare tiny wildflowers (just like Minish Cap / Stardew Valley).
+ * Painterly storybook meadow turf (128x128):
+ * Harmonized with Lutik's oak/stone world palette — lush sunlit meadow swells,
+ * shaded lawn hollows, organically clustered 3-blade grass tufts with grounded roots,
+ * clover beds, and rare tiny wildflowers so trees & props sit physically inside the turf.
  */
 function buildGrassSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const cBase = hexToPacked('#548333');
-  const cPatchLit = hexToPacked('#5b8c38');
-  const cPatchShade = hexToPacked('#4d7a2e');
-  const cRoot = hexToPacked('#3f6924');
-  const cBladeMid = hexToPacked('#63983b');
-  const cBladeTip = hexToPacked('#79b348');
-  const cCloverDark = hexToPacked('#447027');
-  const cCloverLit = hexToPacked('#68a13f');
+  const cBase = hexToPacked('#4d7d30');
+  const cPatchLit = hexToPacked('#588c37');
+  const cPatchCrest = hexToPacked('#62993d');
+  const cPatchShade = hexToPacked('#437029');
+  const cRoot = hexToPacked('#2f541d');
+  const cBladeDark = hexToPacked('#3c6924');
+  const cBladeMid = hexToPacked('#649c3c');
+  const cBladeTip = hexToPacked('#82ba4c');
+  const cCloverDark = hexToPacked('#386121');
+  const cCloverLit = hexToPacked('#6ea842');
   const cButtercup = hexToPacked('#ebd067');
+  const cButtercupHi = hexToPacked('#fff5b8');
   const cDaisy = hexToPacked('#f2f5df');
 
   buf.fill(cBase);
 
-  // 1. Hand-placed soft irregular micro-patches of sunlit/shaded grass (organic pixel shapes, zero rings!)
-  const turfPatches: Array<[number, number, number, number, boolean]> = [
-    [14, 18, 9, 4, true],
-    [52, 12, 11, 5, false],
-    [94, 24, 10, 4, true],
-    [28, 56, 12, 5, false],
-    [76, 48, 10, 4, true],
-    [112, 64, 9, 5, false],
-    [18, 96, 11, 4, true],
-    [64, 90, 10, 5, true],
-    [104, 108, 11, 4, false]
+  // 1. Broad, soft painterly lawn swells & shaded meadow dips (organic stepped ellipses, zero harsh rings!)
+  const turfSwells: Array<[number, number, number, number, number]> = [
+    [14, 16, 16, 7, 1],
+    [54, 10, 18, 8, -1],
+    [96, 22, 16, 7, 1],
+    [26, 54, 19, 8, -1],
+    [76, 46, 17, 7, 1],
+    [114, 62, 15, 7, -1],
+    [16, 94, 18, 7, 1],
+    [64, 88, 17, 8, 1],
+    [106, 106, 18, 7, -1],
+    [40, 118, 14, 6, -1]
   ];
-  for (const [px0, py0, pw, ph, lit] of turfPatches) {
-    const col = lit ? cPatchLit : cPatchShade;
-    fillSheetRect(buf, px0 + 1, py0, pw - 2, ph, col);
-    fillSheetRect(buf, px0, py0 + 1, pw, Math.max(1, ph - 2), col);
+  for (const [px0, py0, pw, ph, kind] of turfSwells) {
+    const col = kind > 0 ? cPatchLit : cPatchShade;
+    fillSheetRect(buf, px0 + 3, py0, pw - 6, ph, col);
+    fillSheetRect(buf, px0 + 1, py0 + 1, pw - 2, Math.max(1, ph - 2), col);
+    fillSheetRect(buf, px0, py0 + 2, pw, Math.max(1, ph - 4), col);
+    if (kind > 0 && pw >= 16) {
+      fillSheetRect(buf, px0 + 4, py0 + 1, pw - 9, Math.max(1, ph - 4), cPatchCrest);
+    }
   }
 
-  // 2. Organically clustered 16-bit grass tufts (natural groups of 2-3 tufts with serene open lawn between!)
+  // 2. Subtle organic turf grain flecks (2-pixel soft horizontal soil/blade variations, never random static)
+  for (let i = 0; i < 36; i++) {
+    const gx = hash2d(i, 7, 131) & SHEET_MASK;
+    const gy = hash2d(i, 13, 173) & SHEET_MASK;
+    const lit = (i & 1) === 0;
+    setSheetPx(buf, gx, gy, lit ? cPatchLit : cPatchShade);
+    setSheetPx(buf, gx + 1, gy, lit ? cPatchCrest : cBladeDark);
+  }
+
+  // 3. Organically clustered 16-bit grass tufts & clover beds (natural groups with grounded root shadows!)
   const tuftClusters: Array<[number, number]> = [
-    [12, 14], [19, 17],
-    [46, 22], [53, 25], [49, 30],
+    [12, 14], [20, 17],
+    [46, 22], [53, 25], [49, 31],
     [88, 14], [96, 18],
     [114, 34],
-    [22, 48], [29, 52],
+    [22, 48], [30, 52],
     [68, 44], [75, 47], [71, 53],
     [106, 58], [113, 62],
-    [14, 82], [21, 86], [17, 91],
+    [14, 82], [21, 86], [17, 92],
     [54, 78], [62, 82],
     [92, 86], [99, 90], [95, 96],
     [36, 110], [43, 114],
     [78, 112], [85, 116],
-    [116, 106]
+    [116, 106], [8, 58], [104, 32]
   ];
   for (let i = 0; i < tuftClusters.length; i++) {
     const [tx, ty] = tuftClusters[i];
     const style = hash2d(i, 3, 229) % 3;
     if (style === 0) {
-      // Classic 3-blade curved 16-bit meadow tuft
+      // Sculpted 3-blade curved 16-bit meadow tuft with grounded root shade & sunlit tips
       setSheetPx(buf, tx, ty + 2, cRoot);
       setSheetPx(buf, tx + 1, ty + 2, cRoot);
       setSheetPx(buf, tx + 2, ty + 2, cRoot);
@@ -156,19 +173,23 @@ function buildGrassSheet(): Uint32Array {
       setSheetPx(buf, tx + 1, ty + 1, cBladeTip);
       setSheetPx(buf, tx + 2, ty + 1, cBladeMid);
       setSheetPx(buf, tx - 1, ty, cBladeTip);
+      setSheetPx(buf, tx + 1, ty, cBladeTip);
       setSheetPx(buf, tx + 3, ty, cBladeMid);
     } else if (style === 1) {
       // Compact 2-blade wisp
       setSheetPx(buf, tx, ty + 2, cRoot);
       setSheetPx(buf, tx + 1, ty + 2, cRoot);
       setSheetPx(buf, tx, ty + 1, cBladeMid);
-      setSheetPx(buf, tx + 1, ty + 1, cBladeMid);
+      setSheetPx(buf, tx + 1, ty + 1, cBladeTip);
       setSheetPx(buf, tx - 1, ty, cBladeMid);
       setSheetPx(buf, tx + 2, ty, cBladeTip);
     } else {
       // Cozy tiny 3-leaf ground clover cluster
+      setSheetPx(buf, tx, ty + 2, cRoot);
+      setSheetPx(buf, tx + 1, ty + 2, cRoot);
+      setSheetPx(buf, tx + 2, ty + 2, cRoot);
       setSheetPx(buf, tx, ty + 1, cCloverDark);
-      setSheetPx(buf, tx + 1, ty + 1, cCloverDark);
+      setSheetPx(buf, tx + 1, ty + 1, cCloverLit);
       setSheetPx(buf, tx + 2, ty + 1, cCloverDark);
       setSheetPx(buf, tx, ty, cCloverLit);
       setSheetPx(buf, tx + 2, ty, cCloverLit);
@@ -176,63 +197,75 @@ function buildGrassSheet(): Uint32Array {
     }
   }
 
-  // 3. Rare delicate meadow flower accents tucked beside grass clusters
+  // 4. Delicate meadow flower accents tucked beside grass clusters
   const blossoms: Array<[number, number, boolean]> = [
     [24, 15, true],
     [74, 51, false],
     [98, 88, true],
-    [40, 113, false]
+    [40, 113, false],
+    [110, 26, true]
   ];
   for (const [fx, fy, isDaisy] of blossoms) {
     setSheetPx(buf, fx, fy + 1, cRoot);
     setSheetPx(buf, fx + 1, fy + 1, cRoot);
+    setSheetPx(buf, fx + 2, fy + 1, cCloverDark);
     setSheetPx(buf, fx, fy, isDaisy ? cDaisy : cButtercup);
+    setSheetPx(buf, fx + 1, fy - 1, isDaisy ? cDaisy : cButtercupHi);
     setSheetPx(buf, fx + 1, fy, cCloverLit);
   }
   return buf;
 }
 
 /**
- * Calm golden coastal beach sand (128x128):
- * Pure silky warm sand base (ZERO stripes or 128px vertical bands!) accented with sparse,
- * delicate hand-pixeled curved wind-ripple arcs, smooth beach pebbles, and rare tiny shells.
+ * Warm painted golden coastal beach sand (128x128):
+ * Enriched golden ochre-sandstone warmth harmonized with shipwreck timber, oak barrels,
+ * and coastal limestone rocks — sweeping sculpted wind-dunes, curved 2-tone wind-ripple arcs,
+ * faceted beach pebbles, and pearlescent shells.
  */
 function buildSandSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const cBase = hexToPacked('#ddc089');
-  const cSoftLit = hexToPacked('#e3c792');
-  const cSoftSh = hexToPacked('#d6b881');
-  const cArcHi = hexToPacked('#ebd5a6');
-  const cArcSh = hexToPacked('#cca972');
-  const cPebDark = hexToPacked('#a38657');
-  const cPebMid = hexToPacked('#c4a876');
+  const cBase = hexToPacked('#d6b47a');
+  const cSoftLit = hexToPacked('#dfc087');
+  const cSoftCrest = hexToPacked('#e3c68f');
+  const cSoftSh = hexToPacked('#caa66c');
+  const cArcHi = hexToPacked('#ebd4a2');
+  const cArcSh = hexToPacked('#bf9a61');
+  const cPebDeep = hexToPacked('#8c6d42');
+  const cPebDark = hexToPacked('#a38252');
+  const cPebMid = hexToPacked('#c4a472');
   const cShell = hexToPacked('#f4ead6');
   const cShellHi = hexToPacked('#fffaf0');
 
   buf.fill(cBase);
 
-  // Subtle hand-placed elongated wind-sculpted dune cushions (irregular, low-contrast, zero stripes!)
+  // 1. Broad elongated wind-sculpted golden sand cushions with sunlit crests & leeward hollows
   const duneCushions: Array<[number, number, number, number, boolean]> = [
-    [12, 16, 14, 4, true],
-    [68, 22, 16, 4, false],
-    [104, 44, 13, 3, true],
-    [26, 62, 15, 4, false],
-    [78, 72, 14, 4, true],
-    [16, 102, 15, 4, true],
-    [88, 108, 16, 4, false]
+    [10, 14, 22, 6, true],
+    [66, 20, 24, 6, false],
+    [100, 42, 20, 5, true],
+    [22, 60, 24, 6, false],
+    [74, 70, 22, 6, true],
+    [14, 98, 23, 6, true],
+    [84, 106, 24, 6, false],
+    [48, 38, 18, 5, true],
+    [44, 86, 19, 5, false]
   ];
   for (const [dx, dy, dw, dh, lit] of duneCushions) {
     const col = lit ? cSoftLit : cSoftSh;
-    fillSheetRect(buf, dx + 2, dy, dw - 4, dh, col);
-    fillSheetRect(buf, dx, dy + 1, dw, Math.max(1, dh - 2), col);
+    fillSheetRect(buf, dx + 3, dy, dw - 6, dh, col);
+    fillSheetRect(buf, dx + 1, dy + 1, dw - 2, Math.max(1, dh - 2), col);
+    fillSheetRect(buf, dx, dy + 2, dw, Math.max(1, dh - 4), col);
+    if (lit) {
+      fillSheetRect(buf, dx + 5, dy + 1, Math.max(4, dw - 12), 1, cSoftCrest);
+    }
   }
 
-  // Sparse, delicate hand-pixeled curved wind-ripple wisps (asymmetric & natural!)
+  // 2. Graceful hand-pixeled curved wind-ripple arcs (sunlit top ridge + warm ochre shadow trough)
   const ripples: Array<[number, number, number]> = [
-    [14, 14, 8], [58, 10, 7], [96, 26, 9],
-    [34, 42, 7], [82, 48, 8], [114, 62, 7],
-    [18, 76, 9], [64, 84, 7], [102, 92, 8],
-    [42, 114, 8], [86, 118, 7]
+    [14, 14, 10], [58, 10, 9], [96, 26, 11],
+    [32, 42, 9], [80, 48, 10], [112, 62, 9],
+    [18, 76, 11], [62, 84, 9], [100, 92, 10],
+    [40, 114, 10], [86, 118, 9], [6, 48, 8]
   ];
   for (const [rx, ry, len] of ripples) {
     for (let k = 0; k < len; k++) {
@@ -244,159 +277,244 @@ function buildSandSheet(): Uint32Array {
     }
   }
 
-  // Sparse smooth beach pebbles & rare pearlescent coastal shells
+  // 3. Faceted coastal sandstone pebbles & pearlescent shells matching beach boulders
   const scatter: Array<[number, number, boolean]> = [
     [26, 28, false], [74, 34, true], [110, 18, false],
     [48, 66, false], [92, 74, true], [22, 94, false],
-    [66, 104, false], [112, 112, true]
+    [66, 104, false], [112, 112, true], [38, 18, false], [88, 56, false]
   ];
   for (const [px0, py0, isShell] of scatter) {
     if (!isShell) {
-      fillSheetRect(buf, px0, py0 + 1, 2, 1, cPebDark);
-      fillSheetRect(buf, px0, py0, 2, 1, cPebMid);
+      fillSheetRect(buf, px0, py0 + 1, 3, 1, cPebDeep);
+      fillSheetRect(buf, px0, py0, 3, 1, cPebMid);
       setSheetPx(buf, px0, py0, cArcHi);
+      setSheetPx(buf, px0 + 2, py0, cPebDark);
     } else {
       fillSheetRect(buf, px0, py0 + 1, 3, 1, cPebDark);
-      fillSheetRect(buf, px0, py0, 2, 1, cShell);
-      setSheetPx(buf, px0 + 1, py0, cShellHi);
+      fillSheetRect(buf, px0, py0, 3, 1, cShell);
+      setSheetPx(buf, px0 + 1, py0 - 1, cShellHi);
     }
   }
   return buf;
 }
 
 /**
- * Calm sun-baked packed-earth country trail (128x128):
- * Pure serene matte sandy-loam clay (ZERO brown bullseye rings or camo blobs!) with
- * subtle compacted-soil grain patches, delicate footpath streaks, and sparse warm pebbles.
+ * Rich sun-baked packed-earth country road (128x128):
+ * Harmonized with OAK_WOOD, WEATHERED_STONE, and golden coastal sand — warm trodden loam swells,
+ * compacted footpath streaks, grounded gravel clusters, and sculpted sandstone trail pebbles.
  */
 function buildPathSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const cBase = hexToPacked('#a37e55');
-  const cSoftLit = hexToPacked('#aa855c');
-  const cSoftSh = hexToPacked('#9b764e');
-  const cStreakHi = hexToPacked('#b28e65');
-  const cStreakSh = hexToPacked('#906c46');
-  const cPebShade = hexToPacked('#7a5b3b');
-  const cPebBody = hexToPacked('#bc986f');
-  const cPebHi = hexToPacked('#d4b68f');
+  const cBase = hexToPacked('#99734b');
+  const cSoftLit = hexToPacked('#a67f55');
+  const cSoftCrest = hexToPacked('#b0895e');
+  const cSoftSh = hexToPacked('#8c6742');
+  const cStreakHi = hexToPacked('#b89268');
+  const cStreakSh = hexToPacked('#7d5a38');
+  const cPebDeep = hexToPacked('#66482b');
+  const cPebShade = hexToPacked('#7a5938');
+  const cPebBody = hexToPacked('#bd986e');
+  const cPebHi = hexToPacked('#d9bb93');
 
   buf.fill(cBase);
 
-  // Subtle irregular hand-placed compacted-earth patches (zero circular noise rings!)
+  // 1. Broad worn footpath & compacted loam patches (organic stepped shapes, zero camo rings!)
   const earthPatches: Array<[number, number, number, number, boolean]> = [
-    [10, 14, 12, 4, true],
-    [56, 20, 14, 4, false],
-    [98, 12, 11, 4, true],
-    [28, 52, 13, 4, false],
-    [74, 58, 12, 4, true],
-    [110, 76, 11, 4, false],
-    [18, 92, 14, 4, true],
-    [66, 102, 13, 4, false]
+    [8, 12, 20, 6, true],
+    [54, 18, 22, 6, false],
+    [96, 10, 18, 5, true],
+    [26, 50, 21, 6, false],
+    [72, 56, 20, 6, true],
+    [108, 74, 18, 5, false],
+    [16, 90, 22, 6, true],
+    [64, 100, 21, 6, false],
+    [42, 34, 16, 5, true],
+    [90, 94, 17, 5, false]
   ];
   for (const [ex, ey, ew, eh, lit] of earthPatches) {
     const col = lit ? cSoftLit : cSoftSh;
-    fillSheetRect(buf, ex + 2, ey, ew - 4, eh, col);
-    fillSheetRect(buf, ex, ey + 1, ew, Math.max(1, eh - 2), col);
+    fillSheetRect(buf, ex + 3, ey, ew - 6, eh, col);
+    fillSheetRect(buf, ex + 1, ey + 1, ew - 2, Math.max(1, eh - 2), col);
+    fillSheetRect(buf, ex, ey + 2, ew, Math.max(1, eh - 4), col);
+    if (lit) {
+      fillSheetRect(buf, ex + 4, ey + 1, Math.max(4, ew - 10), 1, cSoftCrest);
+    }
   }
 
-  // Delicate hand-pixeled packed-earth streaks
+  // 2. Sculpted 2-tone compacted footpath ruts & sunlit soil flecks
   const streaks: Array<[number, number, number, boolean]> = [
-    [16, 16, 6, true], [44, 12, 5, false], [86, 24, 7, true],
-    [22, 38, 5, false], [64, 42, 6, true], [104, 46, 5, false],
-    [14, 68, 6, true], [52, 72, 7, false], [92, 78, 5, true],
-    [32, 98, 6, false], [76, 108, 7, true], [112, 114, 5, false]
+    [16, 16, 8, true], [44, 12, 7, false], [86, 24, 9, true],
+    [22, 38, 7, false], [64, 42, 8, true], [104, 46, 7, false],
+    [14, 68, 8, true], [52, 72, 9, false], [92, 78, 7, true],
+    [32, 98, 8, false], [76, 108, 9, true], [112, 114, 7, false]
   ];
   for (const [sx, sy, len, bright] of streaks) {
     fillSheetRect(buf, sx, sy, len, 1, bright ? cStreakHi : cStreakSh);
+    if (bright) fillSheetRect(buf, sx + 1, sy + 1, len - 2, 1, cSoftSh);
   }
 
-  // Sparse hand-sculpted warm trail pebbles (organically clustered, never grid-stamped!)
+  // 3. Hand-sculpted 3/4 warm trail pebbles & gravel clusters (shared top-left sun lighting!)
   const pebbles: Array<[number, number, number]> = [
-    [24, 24, 2], [29, 27, 2],
-    [72, 18, 3],
-    [106, 34, 2],
+    [24, 24, 3], [29, 27, 2],
+    [72, 18, 3], [77, 20, 2],
+    [106, 34, 3],
     [40, 56, 2], [46, 59, 3],
-    [86, 62, 2],
-    [18, 84, 3],
-    [64, 88, 2], [70, 91, 2],
-    [102, 102, 2],
-    [34, 118, 2]
+    [86, 62, 3],
+    [18, 84, 3], [23, 86, 2],
+    [64, 88, 3], [70, 91, 2],
+    [102, 102, 3],
+    [34, 118, 2], [96, 48, 2]
   ];
   for (const [px0, py0, pw] of pebbles) {
-    fillSheetRect(buf, px0, py0 + 1, pw, 1, cPebShade);
+    fillSheetRect(buf, px0, py0 + 1, pw, 1, cPebDeep);
     fillSheetRect(buf, px0, py0, pw, 1, cPebBody);
     setSheetPx(buf, px0, py0, cPebHi);
+    if (pw >= 3) setSheetPx(buf, px0 + 2, py0, cPebShade);
   }
   return buf;
 }
 
 /**
- * Quiet, sunlit medieval sandstone-flagstone courtyard sheet (128x128):
- * Mixed-height irregular flagstones (7..14px wide x 7..11px tall — neither chunky 19px blocks
- * nor busy uniform 8px brick rows!) with soft warm mortar & calm bevel contrast so characters,
- * buildings, and market stalls pop cleanly against the ground!
+ * Hand-laid warm weathered sandstone-granite courtyard flagstones (128x128):
+ * Pulls directly from Lutik's shared WEATHERED_STONE ramp (matching Watchhouse plinths,
+ * street lamp bases, braziers, and boulders!) with interlocking 1- and 2-course medieval slabs
+ * so wide plazas & training yards read as genuine hand-laid stonework instead of flat grey brick rows!
  */
 function buildStoneSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  // Quiet, low-contrast warm sandstone palette (eliminates chainmail/brick visual fatigue!)
-  const mortar = hexToPacked('#6b6359');
+  // Warm weathered sandstone-granite palette locked to worldPalette.WEATHERED_STONE!
+  const mortar = hexToPacked('#5b5349');
+  const mortarDeep = hexToPacked('#4c453c');
   const tones = [
-    hexToPacked('#877f73'),
-    hexToPacked('#81796e'),
-    hexToPacked('#8d8579'),
-    hexToPacked('#7c7469'),
-    hexToPacked('#898074')
+    hexToPacked('#8c8274'),
+    hexToPacked('#82796c'),
+    hexToPacked('#948a7b'),
+    hexToPacked('#7a7165'),
+    hexToPacked('#877e71')
   ];
-  const hiTone = hexToPacked('#999185');
-  const sideHi = hexToPacked('#91897d');
-  const shTone = hexToPacked('#736b61');
-  const wearDark = hexToPacked('#776f65');
-  const mossDark = hexToPacked('#4c752d');
-  const mossLit = hexToPacked('#6da342');
+  const hiTone = hexToPacked('#a89e8f');
+  const sideHi = hexToPacked('#9a9082');
+  const shTone = hexToPacked('#6c6459');
+  const wearDark = hexToPacked('#726a5f');
+  const mossDeep = hexToPacked('#365c21');
+  const mossLit = hexToPacked('#5e9438');
 
   buf.fill(mortar);
 
-  // Varied course heights summing cleanly to 128px (breaks rigid uniform brick-row rhythm!)
-  const courseHeights = [10, 8, 11, 9, 8, 10, 9, 11, 8, 10, 9, 8, 9, 8]; // sum = 128
+  // Subtle weathered earth variation inside mortar channels
+  for (let y = 0; y < SHEET_SIZE; y += 2) {
+    for (let x = 0; x < SHEET_SIZE; x += 2) {
+      if ((hash2d(x, y, 509) & 3) === 0) setSheetPx(buf, x, y, mortarDeep);
+    }
+  }
+
+  const paintFlagstone = (sx: number, sy: number, sw: number, sh: number, seedA: number, seedB: number) => {
+    const bodyW = Math.max(5, sw - 1);
+    const bodyH = Math.max(5, sh - 1);
+    const tone = tones[(hash2d(seedA, seedB, 563) + seedB) % tones.length];
+
+    // Chamfered sandstone flagstone body
+    fillSheetRect(buf, sx + 1, sy, Math.max(3, bodyW - 2), bodyH, tone);
+    fillSheetRect(buf, sx, sy + 1, bodyW, Math.max(3, bodyH - 2), tone);
+    // Warm sunlit top-left bevel matching top-left world sunlight
+    fillSheetRect(buf, sx + 1, sy, Math.max(2, bodyW - 2), 1, hiTone);
+    fillSheetRect(buf, sx, sy + 1, 1, Math.max(2, bodyH - 3), sideHi);
+    // Grounded lower-right stone bevel shade
+    fillSheetRect(buf, sx + 1, sy + bodyH - 1, Math.max(2, bodyW - 2), 1, shTone);
+    fillSheetRect(buf, sx + bodyW - 1, sy + 1, 1, Math.max(2, bodyH - 2), shTone);
+    // Crisp dark corner crevice dot in mortar intersection
+    setSheetPx(buf, sx + bodyW, sy + bodyH, mortarDeep);
+
+    // Subtle pitted stone weathering or hairline crack on broad slabs
+    if (bodyW >= 9 && bodyH >= 8) {
+      const wearRoll = hash2d(seedA, seedB, 577) % 7;
+      if (wearRoll === 0) {
+        const wx = sx + 3 + (hash2d(seedA, seedB, 581) % Math.max(2, bodyW - 6));
+        const wy = sy + 2 + (hash2d(seedA, seedB, 587) % Math.max(2, bodyH - 5));
+        setSheetPx(buf, wx, wy, wearDark);
+        setSheetPx(buf, wx + 1, wy, wearDark);
+        setSheetPx(buf, wx + 1, wy + 1, sideHi);
+      } else if (wearRoll === 1 && bodyW >= 12) {
+        const cx = sx + 4 + (hash2d(seedA, seedB, 599) % Math.max(2, bodyW - 8));
+        const cy = sy + 2;
+        setSheetPx(buf, cx, cy, mortar);
+        setSheetPx(buf, cx + 1, cy + 1, mortar);
+        setSheetPx(buf, cx + 1, cy + 2, wearDark);
+      }
+    }
+    // Restrained warm moss pockets tucked into occasional weathered mortar joints
+    if ((hash2d(seedA, seedB, 593) % 15) === 0) {
+      setSheetPx(buf, sx, sy + bodyH, mossDeep);
+      setSheetPx(buf, sx + 1, sy + bodyH, mossDeep);
+      setSheetPx(buf, sx + 2, sy + bodyH, mossDeep);
+      setSheetPx(buf, sx + 1, sy + bodyH - 1, mossLit);
+    }
+  };
+
+  // Varied course heights summing cleanly to 128px, with non-adjacent broad 2-course interlocking slabs
+  // that break up horizontal brick-wall stripes without creating clustered tall-domino repeats!
+  const courseHeights = [11, 9, 12, 10, 9, 11, 10, 12, 9, 11, 12, 12]; // sum = 128
+  const occupied = new Uint8Array(courseHeights.length * SHEET_SIZE);
   let y0 = 0;
+
   for (let rowIdx = 0; rowIdx < courseHeights.length; rowIdx++) {
     const courseH = courseHeights[rowIdx];
+    const xOffset = hash2d(rowIdx, 11, 523) % 15;
     let x = 0;
     let stoneIdx = 0;
-    const xOffset = (hash2d(rowIdx, 11, 523) % 13);
+    let prevWasTall = false;
+
     while (x < SHEET_SIZE) {
-      const remaining = SHEET_SIZE - x;
-      let sw = remaining <= 15 ? remaining : 8 + (hash2d(stoneIdx, rowIdx, 541) % 7); // 8..14px varied slabs
-      if (remaining - sw > 0 && remaining - sw < 7) {
-        sw = Math.floor(remaining / 2);
-      }
       const sx = (x + xOffset) & SHEET_MASK;
-      const bodyW = Math.max(5, sw - 1);
-      const bodyH = Math.max(5, courseH - 1);
-      const tone = tones[(hash2d(stoneIdx, rowIdx, 563) + rowIdx) % tones.length];
-
-      // Chamfered sandstone flagstone body
-      fillSheetRect(buf, sx + 1, y0, Math.max(3, bodyW - 2), bodyH, tone);
-      fillSheetRect(buf, sx, y0 + 1, bodyW, Math.max(3, bodyH - 2), tone);
-      // Whisper-soft sunlit top-left bevel
-      fillSheetRect(buf, sx + 1, y0, Math.max(2, bodyW - 2), 1, hiTone);
-      fillSheetRect(buf, sx, y0 + 1, 1, Math.max(2, bodyH - 3), sideHi);
-      // Gentle grounded lower-right edge shade
-      fillSheetRect(buf, sx + 1, y0 + bodyH - 1, Math.max(2, bodyW - 2), 1, shTone);
-      fillSheetRect(buf, sx + bodyW - 1, y0 + 1, 1, Math.max(2, bodyH - 2), shTone);
-
-      // Occasional subtle weathered flagstone speck
-      if (bodyW >= 9 && (hash2d(stoneIdx, rowIdx, 577) & 3) === 0) {
-        setSheetPx(buf, sx + 3, y0 + 3, wearDark);
-        setSheetPx(buf, sx + 4, y0 + 3, sideHi);
-      }
-      // Rare tiny mortar moss pocket tucked into seams
-      if ((hash2d(stoneIdx, rowIdx, 593) % 21) === 0) {
-        setSheetPx(buf, sx, y0 + bodyH, mossDark);
-        setSheetPx(buf, sx + 1, y0 + bodyH, mossDark);
-        setSheetPx(buf, sx, y0 + bodyH - 1, mossLit);
+      if (occupied[rowIdx * SHEET_SIZE + sx]) {
+        x++;
+        prevWasTall = false;
+        continue;
       }
 
+      // Measure free horizontal run before next occupied cell or row wrap
+      let maxRun = SHEET_SIZE - x;
+      for (let k = 1; k < maxRun; k++) {
+        if (occupied[rowIdx * SHEET_SIZE + ((sx + k) & SHEET_MASK)]) {
+          maxRun = k;
+          break;
+        }
+      }
+
+      let sw = maxRun <= 16 ? maxRun : 9 + (hash2d(stoneIdx, rowIdx, 541) % 8); // 9..16px varied flagstones
+      if (maxRun - sw > 0 && maxRun - sw < 7) {
+        sw = Math.floor(maxRun / 2);
+      }
+      if (sw < 6) sw = maxRun;
+
+      // Broad non-adjacent interlocking 2-course flagstones break horizontal brick seams organically
+      let sh = courseH;
+      const canSpanTwo =
+        !prevWasTall &&
+        rowIdx + 1 < courseHeights.length &&
+        sw >= 12 &&
+        sw <= 16 &&
+        (hash2d(stoneIdx, rowIdx, 613) % 6) === 0;
+      if (canSpanTwo) {
+        let nextFree = true;
+        for (let k = 0; k < sw; k++) {
+          if (occupied[(rowIdx + 1) * SHEET_SIZE + ((sx + k) & SHEET_MASK)]) {
+            nextFree = false;
+            break;
+          }
+        }
+        if (nextFree) {
+          sh = courseH + courseHeights[rowIdx + 1];
+          for (let k = 0; k < sw; k++) {
+            occupied[(rowIdx + 1) * SHEET_SIZE + ((sx + k) & SHEET_MASK)] = 1;
+          }
+          prevWasTall = true;
+        }
+      } else {
+        prevWasTall = false;
+      }
+
+      paintFlagstone(sx, y0, sw, sh, stoneIdx, rowIdx);
       x += sw;
       stoneIdx++;
     }
@@ -562,39 +680,39 @@ export function buildOrganicTerrainImageData(
     return biomeGrid[cy * width + cx];
   };
 
-  // Pre-packed crisp directional 16-bit ledge & coastal rim colors (ZERO noisy spray-paint!)
-  const colShallowSand = isCaldera ? packRgba(234, 88, 12, 114) : packRgba(68, 182, 218, 96);
-  const colShallowBank = isCaldera ? packRgba(194, 65, 12, 104) : packRgba(48, 152, 186, 88);
-  const colShallowStone = isCaldera ? packRgba(180, 56, 14, 96) : packRgba(46, 140, 174, 86);
-  const colFoamCrest = isCaldera ? hexToPacked('#fef08a') : hexToPacked('#dff7ff');
-  const colFoamBand = isCaldera ? hexToPacked('#fb923c') : hexToPacked('#94dcf2');
-  const colFoamBank = isCaldera ? hexToPacked('#ea580c') : hexToPacked('#76c8e3');
+  // Pre-packed crisp directional 16-bit ledge & coastal rim colors aligned with worldPalette!
+  const colShallowSand = isCaldera ? packRgba(234, 88, 12, 114) : packRgba(68, 182, 218, 102);
+  const colShallowBank = isCaldera ? packRgba(194, 65, 12, 104) : packRgba(48, 152, 186, 92);
+  const colShallowStone = isCaldera ? packRgba(180, 56, 14, 96) : packRgba(46, 140, 174, 88);
+  const colFoamCrest = isCaldera ? hexToPacked('#fef08a') : hexToPacked('#eafaff');
+  const colFoamBand = isCaldera ? hexToPacked('#fb923c') : hexToPacked('#8fdaf0');
+  const colFoamBank = isCaldera ? hexToPacked('#ea580c') : hexToPacked('#72c6e0');
 
-  const colWetSandOuter = hexToPacked('#c7a770');
-  const colWetSandInner = hexToPacked('#b5935d');
-  const colBankEarth = isCaldera ? hexToPacked('#3b2c26') : hexToPacked('#806142');
-  const colBankLip = isCaldera ? hexToPacked('#241a17') : hexToPacked('#5e452d');
-  const colDampStone = isCaldera ? hexToPacked('#38302c') : hexToPacked('#665f56');
+  const colWetSandOuter = hexToPacked('#bf9c63');
+  const colWetSandInner = hexToPacked('#a37f4b');
+  const colBankEarth = isCaldera ? hexToPacked('#3b2c26') : hexToPacked('#78583a');
+  const colBankLip = isCaldera ? hexToPacked('#241a17') : hexToPacked('#523a24');
+  const colDampStone = isCaldera ? hexToPacked('#38302c') : hexToPacked('#5c544b');
 
-  // Crisp directional turf ledge tones (sunlit upper rim vs grounded overhanging lip + drop shadow!)
-  const colGrassSunRim = hexToPacked('#679e3d');
-  const colGrassLip = hexToPacked('#3f6b24');
-  const colGrassDeepLip = hexToPacked('#33591d');
-  const colGrassSandSage = hexToPacked('#7c9449');
+  // Crisp directional 16-bit turf ledges (sunlit top-left brow vs grounded deep overhanging lip!)
+  const colGrassSunRim = hexToPacked('#6ea641');
+  const colGrassLip = hexToPacked('#365e20');
+  const colGrassDeepLip = hexToPacked('#284717');
+  const colGrassSandSage = hexToPacked('#738f44');
 
-  // Clean grounded shadows & warm verge tones on lower biomes (sand / path / stone)
-  const colSandShadow = hexToPacked('#bfa16b');
-  const colSandSoftVerge = hexToPacked('#cfb27c');
-  const colPathShadow = hexToPacked('#876542');
-  const colPathSoftVerge = hexToPacked('#96734d');
-  const colSandPathWarm = hexToPacked('#cbb07c');
-  const colSandPathMid = hexToPacked('#b99765');
+  // Grounded cast shadows & warm verge tones on lower biomes (sand / path / stone)
+  const colSandShadow = hexToPacked('#ad8c57');
+  const colSandSoftVerge = hexToPacked('#c4a36c');
+  const colPathShadow = hexToPacked('#735232');
+  const colPathSoftVerge = hexToPacked('#8a6642');
+  const colSandPathWarm = hexToPacked('#c4a36d');
+  const colSandPathMid = hexToPacked('#b08c59');
 
-  // Clean fitted medieval stone curb tones
-  const colStoneCurbLit = hexToPacked('#9c9488');
+  // Fitted weathered sandstone plaza curb tones (matching worldPalette.WEATHERED_STONE!)
+  const colStoneCurbLit = hexToPacked('#aba192');
   const colStoneCurbMid = hexToPacked('#756d63');
-  const colStoneCurbDark = hexToPacked('#5c554c');
-  const colStoneMossCrease = hexToPacked('#467028');
+  const colStoneCurbDark = hexToPacked('#4f4840');
+  const colStoneMossCrease = hexToPacked('#33571e');
 
   const colSnowRim = hexToPacked('#f2f9fe');
   const colSnowFrost = hexToPacked('#bdd4e6');

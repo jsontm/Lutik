@@ -1,8 +1,9 @@
 import type { TileType } from '@lutik/shared';
 import { applyPixelOutline, fillPixelEllipse, hash2d, makeCanvas, px } from './pixelArt';
+import { MOSS_GREEN, OAK_WOOD, WEATHERED_STONE, WORLD_INK, WROUGHT_IRON } from './worldPalette';
 
 /** Shared warm espresso-charcoal ink matching Heroes, NPCs, Cottages, and Fences. */
-const WORLD_OUTLINE = '#1c140f';
+const WORLD_OUTLINE = WORLD_INK.primary;
 
 export interface EdgeOverlaySet {
   n: HTMLCanvasElement;
@@ -392,30 +393,30 @@ function buildBridgeVariants(): HTMLCanvasElement[] {
   for (let v = 0; v < 2; v++) {
     variants.push(
       makeCanvas(32, 32, (ctx) => {
-        // Warm weathered oak timber deck planks (seamless vertically & horizontally across multi-tile bridges/piers!)
-        px(ctx, 0, 0, '#6e4523', 32, 32);
+        // Warm weathered oak timber deck planks (shared OAK_WOOD & WROUGHT_IRON matching barrels, fences & Watchhouse!)
+        px(ctx, 0, 0, OAK_WOOD.dark, 32, 32);
         for (let x = 0; x < 32; x += 6) {
           const w = Math.min(5, 32 - x);
           const tone = (Math.floor(x / 6) + v) % 3;
-          const fill = tone === 0 ? '#8c5a30' : tone === 1 ? '#805029' : '#966337';
+          const fill = tone === 0 ? OAK_WOOD.mid : tone === 1 ? '#784821' : OAK_WOOD.lit;
           px(ctx, x, 0, fill, w, 32);
-          // Warm sunlit plank edge & subtle weathered wood grain
-          px(ctx, x, 0, '#b57e4c', 1, 32);
-          px(ctx, x + w - 1, 0, '#59361a', 1, 32);
+          // Warm sunlit plank bevel & subtle weathered wood grain
+          px(ctx, x, 0, OAK_WOOD.hi, 1, 32);
+          px(ctx, x + w - 1, 0, OAK_WOOD.dark, 1, 32);
           const knotY = ((x * 7 + v * 11) % 20) + 4;
-          px(ctx, x + 2, knotY, '#663d1d', 1, 5);
+          px(ctx, x + 2, knotY, OAK_WOOD.deep, 1, 5);
           // Forged iron deck nails near cross-stringers
-          px(ctx, x + 1, 4, '#2b221b', 1, 1);
-          px(ctx, x + 3, 4, '#8c857d', 1, 1);
-          px(ctx, x + 1, 27, '#2b221b', 1, 1);
-          px(ctx, x + 3, 27, '#8c857d', 1, 1);
+          px(ctx, x + 1, 4, WROUGHT_IRON.deep, 1, 1);
+          px(ctx, x + 3, 4, WROUGHT_IRON.lit, 1, 1);
+          px(ctx, x + 1, 27, WROUGHT_IRON.deep, 1, 1);
+          px(ctx, x + 3, 27, WROUGHT_IRON.lit, 1, 1);
         }
-        // Subtle recessed timber cross-beam shadow bands (no harsh black cut line!)
+        // Subtle recessed timber cross-beam shadow bands
         px(ctx, 0, 2, 'rgba(38, 22, 10, 0.28)', 32, 1);
         px(ctx, 0, 29, 'rgba(38, 22, 10, 0.28)', 32, 1);
-        // Subtle left & right plank curb bevel
-        px(ctx, 0, 0, '#543218', 1, 32);
-        px(ctx, 31, 0, '#543218', 1, 32);
+        // Grounded left & right plank curb bevel
+        px(ctx, 0, 0, OAK_WOOD.deep, 1, 32);
+        px(ctx, 31, 0, OAK_WOOD.deep, 1, 32);
       })
     );
   }
@@ -429,11 +430,11 @@ function buildFountainFrames(): HTMLCanvasElement[] {
       makeCanvas(32, 32, (ctx) => {
         // Soft grounded shadow onto courtyard flagstones
         fillPixelEllipse(ctx, 16, 19, 14, 11, 'rgba(28,20,15,0.42)');
-        // Warm ink rim & carved Valenhold sandstone-slate basin
+        // Warm ink rim & carved WEATHERED_STONE basin matching plaza pavers
         fillPixelEllipse(ctx, 16, 17, 14, 11, WORLD_OUTLINE);
-        fillPixelEllipse(ctx, 16, 17, 13, 10, '#968f83');
-        fillPixelEllipse(ctx, 16, 18, 12, 9, '#756e64');
-        fillPixelEllipse(ctx, 15, 16, 12, 9, '#aba396');
+        fillPixelEllipse(ctx, 16, 17, 13, 10, WEATHERED_STONE.lit);
+        fillPixelEllipse(ctx, 16, 18, 12, 9, WEATHERED_STONE.mid);
+        fillPixelEllipse(ctx, 15, 16, 12, 9, WEATHERED_STONE.hi);
         // Crystal sanctuary pool
         fillPixelEllipse(ctx, 16, 17, 10, 7, '#266d9e');
         fillPixelEllipse(ctx, 16, 16, 9, 6, '#3b90c7');
@@ -442,8 +443,8 @@ function buildFountainFrames(): HTMLCanvasElement[] {
         fillPixelEllipse(ctx, 16, 16, f === 0 ? 4 : 5, f === 0 ? 2 : 3, '#3b90c7');
         // Carved center pedestal with dark outline trim
         px(ctx, 12, 13, WORLD_OUTLINE, 8, 7);
-        px(ctx, 13, 13, '#736c62', 6, 6);
-        px(ctx, 14, 12, '#b3aba0', 4, 4);
+        px(ctx, 13, 13, WEATHERED_STONE.mid, 6, 6);
+        px(ctx, 14, 12, WEATHERED_STONE.hi, 4, 4);
         // Animated sparkling water plume
         const plumeY = f === 0 ? 6 : 5;
         px(ctx, 15, plumeY, '#8de4ff', 2, 8);
@@ -488,8 +489,8 @@ function buildDungeonWallVariants(): HTMLCanvasElement[] {
           px(ctx, 19, 15, WORLD_OUTLINE, 1, 4);
           px(ctx, 20, 18, WORLD_OUTLINE, 2, 1);
         } else if (v === 2) {
-          px(ctx, 4, 12, '#3d6625', 4, 2);
-          px(ctx, 5, 11, '#5d9137', 2, 1);
+          px(ctx, 4, 12, MOSS_GREEN.dark, 4, 2);
+          px(ctx, 5, 11, MOSS_GREEN.mid, 2, 1);
         }
       })
     );
@@ -502,25 +503,25 @@ function buildCliffVariants(): HTMLCanvasElement[] {
   for (let v = 0; v < 4; v++) {
     variants.push(
       makeCanvas(32, 32, (ctx) => {
-        // Deep earthy shadow crevices behind sculpted rock strata
-        px(ctx, 0, 0, '#261f19', 32, 32);
-        // Lush highland grassy plateau rim capping the cliff top
-        px(ctx, 0, 0, '#4e7d2e', 32, 9);
-        px(ctx, 0, 0, '#6aa340', 32, 3);
-        px(ctx, 0, 7, '#35591d', 32, 2);
+        // Deep earthy shadow crevices behind sculpted WEATHERED_STONE strata
+        px(ctx, 0, 0, WEATHERED_STONE.deep, 32, 32);
+        // Lush highland grassy plateau rim capping the cliff top (harmonized with organicTerrain grass!)
+        px(ctx, 0, 0, '#4d7d30', 32, 9);
+        px(ctx, 0, 0, '#6aa33e', 32, 3);
+        px(ctx, 0, 7, '#2f541d', 32, 2);
         // Organic hanging mossy turf tongues draping over rock brow
         const overhangs = v % 2 === 0 ? [1, 8, 16, 24] : [3, 11, 19, 26];
         for (const ox of overhangs) {
-          px(ctx, ox, 8, '#4e7d2e', 5, 3);
-          px(ctx, ox + 1, 11, '#2e4f19', 3, 2);
+          px(ctx, ox, 8, '#4d7d30', 5, 3);
+          px(ctx, ox + 1, 11, '#2b4d19', 3, 2);
         }
-        // Multi-tiered stratified limestone & boulder cliff face with strong sunlit top planes
+        // Multi-tiered stratified sandstone-granite cliff face matching WEATHERED_STONE boulders & pavers!
         const ledges: Array<[number, number, number, number, string, string, string]> = [
-          [1, 11, 14, 9, '#7d6e5c', '#a3927d', '#4a4035'],
-          [16, 11, 15, 10, '#6e6050', '#91806c', '#40372e'],
-          [1, 21, 10, 9, '#615446', '#827260', '#383028'],
-          [12, 22, 12, 8, '#756655', '#998773', '#453b31'],
-          [25, 22, 6, 8, '#594d40', '#786857', '#332b24']
+          [1, 11, 14, 9, '#857b6e', WEATHERED_STONE.lit, WEATHERED_STONE.dark],
+          [16, 11, 15, 10, WEATHERED_STONE.mid, '#948b7e', '#474139'],
+          [1, 21, 10, 9, '#696157', '#877d70', WEATHERED_STONE.deep],
+          [12, 22, 12, 8, '#7d7468', WEATHERED_STONE.lit, '#4a433b'],
+          [25, 22, 6, 8, '#5e574e', '#7d7468', WEATHERED_STONE.deep]
         ];
         for (const [bx, by, bw, bh, body, hi, sh] of ledges) {
           px(ctx, bx, by, body, bw, bh);
@@ -531,23 +532,23 @@ function buildCliffVariants(): HTMLCanvasElement[] {
         // Natural rock fissures, hanging mossy vines & highland flora
         if (v === 0) {
           px(ctx, 6, 3, '#facc15', 2, 2);
-          px(ctx, 21, 15, '#2b241d', 1, 5);
-          px(ctx, 22, 19, '#2b241d', 2, 1);
+          px(ctx, 21, 15, WEATHERED_STONE.deep, 1, 5);
+          px(ctx, 22, 19, WEATHERED_STONE.deep, 2, 1);
         } else if (v === 1) {
-          px(ctx, 13, 12, '#3d7024', 5, 3);
-          px(ctx, 14, 15, '#2d541a', 3, 3);
+          px(ctx, 13, 12, MOSS_GREEN.dark, 5, 3);
+          px(ctx, 14, 15, MOSS_GREEN.deep, 3, 3);
           px(ctx, 24, 3, '#f1f5f9', 2, 2);
         } else if (v === 2) {
-          px(ctx, 3, 17, '#3d7024', 4, 3);
-          px(ctx, 4, 20, '#5a9938', 2, 2);
-          px(ctx, 18, 25, '#2b241d', 3, 1);
+          px(ctx, 3, 17, MOSS_GREEN.dark, 4, 3);
+          px(ctx, 4, 20, MOSS_GREEN.mid, 2, 2);
+          px(ctx, 18, 25, WEATHERED_STONE.deep, 3, 1);
           px(ctx, 9, 4, '#fb7185', 2, 1);
         } else {
-          px(ctx, 26, 13, '#4e7d2e', 3, 3);
-          px(ctx, 7, 14, '#b5a38d', 4, 1);
+          px(ctx, 26, 13, MOSS_GREEN.mid, 3, 3);
+          px(ctx, 7, 14, WEATHERED_STONE.hi, 4, 1);
         }
         // Dark grounded rock foot rim
-        px(ctx, 0, 30, '#261f19', 32, 2);
+        px(ctx, 0, 30, WEATHERED_STONE.deep, 32, 2);
       })
     );
   }
@@ -559,8 +560,8 @@ function buildVerticalCliffVariants(side: 'west' | 'east'): HTMLCanvasElement[] 
   for (let v = 0; v < 4; v++) {
     variants.push(
       makeCanvas(32, 32, (ctx) => {
-        // Continuous weathered limestone bedrock face spanning top-to-bottom seamlessly
-        px(ctx, 0, 0, '#2c241d', 32, 32);
+        // Continuous weathered sandstone-granite bedrock face matching WEATHERED_STONE
+        px(ctx, 0, 0, WEATHERED_STONE.deep, 32, 32);
         const isWest = side === 'west';
         const grassX = isWest ? 0 : 21;
         const grassEdgeX = isWest ? 9 : 21;
@@ -569,45 +570,45 @@ function buildVerticalCliffVariants(side: 'west' | 'east'): HTMLCanvasElement[] 
         const rockW = 20;
 
         // Lush highland meadow shoulder running vertically along the outer map edge
-        px(ctx, grassX, 0, '#4e7d2e', 11, 32);
-        px(ctx, isWest ? 0 : 28, 0, '#62963b', 4, 32);
-        px(ctx, grassEdgeX, 0, '#3b6321', 2, 32);
+        px(ctx, grassX, 0, '#4d7d30', 11, 32);
+        px(ctx, isWest ? 0 : 28, 0, '#62993d', 4, 32);
+        px(ctx, grassEdgeX, 0, '#2f541d', 2, 32);
         const tufts = v % 2 === 0 ? [3, 13, 24] : [6, 17, 27];
         for (const ty of tufts) {
-          px(ctx, overhangX, ty, '#4e7d2e', 3, 4);
-          px(ctx, isWest ? overhangX + 2 : overhangX - 1, ty + 1, '#365b1e', 1, 2);
+          px(ctx, overhangX, ty, '#4d7d30', 3, 4);
+          px(ctx, isWest ? overhangX + 2 : overhangX - 1, ty + 1, '#2b4d19', 1, 2);
         }
 
         // Continuous stratified limestone face running cleanly downward with zero horizontal stripes
         const blocks: Array<[number, number, number, number, string, string]> = [
-          [rockStartX, 1, 10, 14, '#7a6c5b', '#938370'],
-          [rockStartX + 10, 1, rockW - 10, 10, '#6b5e4f', '#857563'],
-          [rockStartX, 16, 8, 15, '#625648', '#796a5a'],
-          [rockStartX + 9, 12, rockW - 9, 19, '#736555', '#8c7c69']
+          [rockStartX, 1, 10, 14, '#82786c', WEATHERED_STONE.lit],
+          [rockStartX + 10, 1, rockW - 10, 10, WEATHERED_STONE.mid, '#8f8578'],
+          [rockStartX, 16, 8, 15, '#6b6359', '#857b6e'],
+          [rockStartX + 9, 12, rockW - 9, 19, '#7a7165', WEATHERED_STONE.lit]
         ];
         for (const [bx, by, bw, bh, body, hi] of blocks) {
           px(ctx, bx, by, body, bw, bh);
           px(ctx, bx, by, hi, bw, 1);
-          px(ctx, bx + bw - 1, by, '#3b322a', 1, bh);
+          px(ctx, bx + bw - 1, by, WEATHERED_STONE.deep, 1, bh);
         }
 
         // Subtle wildflowers & rock moss accents
         if (v === 0) {
           px(ctx, isWest ? 3 : 26, 8, '#facc15', 2, 2);
-          px(ctx, rockStartX + 4, 19, '#4a7a2c', 3, 2);
+          px(ctx, rockStartX + 4, 19, MOSS_GREEN.dark, 3, 2);
         } else if (v === 1) {
           px(ctx, isWest ? 4 : 25, 22, '#e2e8f0', 2, 2);
-          px(ctx, rockStartX + 12, 6, '#3b322a', 1, 4);
+          px(ctx, rockStartX + 12, 6, WEATHERED_STONE.deep, 1, 4);
         } else if (v === 2) {
           px(ctx, isWest ? 2 : 27, 15, '#fb7185', 2, 2);
-          px(ctx, rockStartX + 11, 24, '#4a7a2c', 3, 2);
+          px(ctx, rockStartX + 11, 24, MOSS_GREEN.dark, 3, 2);
         } else {
-          px(ctx, rockStartX + 3, 7, '#9e8e7a', 3, 1);
-          px(ctx, rockStartX + 14, 17, '#4e7d2e', 2, 3);
+          px(ctx, rockStartX + 3, 7, WEATHERED_STONE.hi, 3, 1);
+          px(ctx, rockStartX + 14, 17, MOSS_GREEN.mid, 2, 3);
         }
 
         // Crisp dark ground shadow kissing the inner meadow grass edge
-        px(ctx, isWest ? 30 : 0, 0, '#2e261f', 2, 32);
+        px(ctx, isWest ? 30 : 0, 0, WEATHERED_STONE.deep, 2, 32);
       })
     );
   }

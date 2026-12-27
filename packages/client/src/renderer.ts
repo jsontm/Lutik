@@ -18915,13 +18915,13 @@ export class WorldRenderer {
       ];
       for (const [sx, sy, sw, sh] of slabs) {
         // Warm mossy earth bed around each stepping stone
-        cctx.fillStyle = '#5c4b37';
+        cctx.fillStyle = '#474037';
         cctx.fillRect(sx - 1, sy, sw + 2, sh + 1);
-        cctx.fillStyle = '#857c6f';
+        cctx.fillStyle = '#8c8274';
         cctx.fillRect(sx, sy, sw, sh);
-        cctx.fillStyle = '#a69d8f';
+        cctx.fillStyle = '#aca293';
         cctx.fillRect(sx + 1, sy, sw - 2, 1);
-        cctx.fillStyle = '#635b51';
+        cctx.fillStyle = '#665e53';
         cctx.fillRect(sx, sy + sh - 1, sw, 1);
       }
       // Flanking tiny lawn tufts kissing the stepping stones
