@@ -1,39 +1,73 @@
 import type { PropKind } from '@lutik/shared';
 import { applyPixelOutline, fillPixelEllipse, makeCanvas, px } from './pixelArt';
+import {
+  CANVAS_CLOTH,
+  LANTERN_GLOW,
+  OAK_WOOD,
+  WARM_BRASS,
+  WEATHERED_STONE,
+  WORLD_INK,
+  WROUGHT_IRON
+} from './worldPalette';
 
-const O = '#1c140f';
+const O = WORLD_INK.primary;
 
 /**
  * Registers 11 high-craft town & wilderness storytelling props + richer wildflower patches
  * into the SceneryAtlas props map (pixel-locked to Lutik's 32px/tile ground grid).
  */
 export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement>): void {
-  // 1. Wrought-Iron Valenhold Street Lamp (32x52 — tall elegant civic lantern post!)
+  // 1. Wrought-Iron Civic Street Lamp (32x52 — 3/4 octagonal carved stone plinth, fluted iron pole, scroll bracket & faceted lantern!)
   props.set(
     'street_lamp',
     applyPixelOutline(
       makeCanvas(32, 52, (ctx) => {
-        // Carved stone plinth base
-        px(ctx, 11, 44, '#59534c', 10, 6);
-        px(ctx, 12, 44, '#8a8278', 5, 3);
-        px(ctx, 13, 41, '#3d3936', 6, 4);
-        // Tall tapered wrought-iron lamppost shaft
-        px(ctx, 15, 16, '#2b2826', 3, 26);
-        px(ctx, 15, 17, '#595450', 1, 24);
-        // Ornamental wrought-iron collar & curved scroll bracket
-        px(ctx, 13, 19, '#3d3835', 7, 2);
-        px(ctx, 14, 15, '#3d3835', 5, 2);
-        // Hexagonal brass & glass lantern cage glowing warm amber!
-        px(ctx, 11, 6, '#3b3532', 11, 10);
-        px(ctx, 12, 7, '#f59e0b', 9, 8);
-        px(ctx, 13, 8, '#fde047', 7, 6);
-        px(ctx, 14, 9, '#fffbeb', 4, 3);
-        // Iron mullion bars across glass
-        px(ctx, 16, 7, '#292421', 1, 8);
-        // Pointed lantern cap & brass finial
-        px(ctx, 10, 5, '#2b2826', 13, 2);
-        px(ctx, 12, 3, '#47423e', 9, 2);
-        px(ctx, 15, 1, '#eab308', 3, 2);
+        // Grounded 3/4 stepped octagonal stone plinth base (matches Watchhouse masonry & cobblestones)
+        px(ctx, 9, 45, WEATHERED_STONE.deep, 14, 5);
+        px(ctx, 10, 44, WEATHERED_STONE.dark, 12, 5);
+        px(ctx, 10, 44, WEATHERED_STONE.mid, 8, 4);
+        px(ctx, 11, 43, WEATHERED_STONE.lit, 10, 2); // 3/4 sunlit top ledge
+        px(ctx, 11, 43, WEATHERED_STONE.hi, 6, 1);
+        px(ctx, 15, 45, WEATHERED_STONE.deep, 1, 4); // stone block facet bevel
+        // Forged iron base collar bolted into plinth
+        px(ctx, 12, 40, WROUGHT_IRON.deep, 8, 4);
+        px(ctx, 13, 40, WROUGHT_IRON.mid, 5, 3);
+        px(ctx, 13, 40, WROUGHT_IRON.lit, 2, 2);
+        // Tapered fluted wrought-iron lamppost shaft (sunlit left highlight, deep right shade)
+        px(ctx, 14, 17, WROUGHT_IRON.deep, 4, 24);
+        px(ctx, 14, 17, WROUGHT_IRON.dark, 3, 24);
+        px(ctx, 15, 18, WROUGHT_IRON.lit, 1, 22);
+        // Mid-shaft decorative iron ring band
+        px(ctx, 13, 29, WROUGHT_IRON.dark, 6, 2);
+        px(ctx, 13, 29, WROUGHT_IRON.lit, 3, 1);
+        // Twin curved wrought-iron scroll brackets cradling the lantern gallery
+        px(ctx, 11, 17, WROUGHT_IRON.deep, 10, 2);
+        px(ctx, 11, 17, WROUGHT_IRON.mid, 6, 1);
+        px(ctx, 9, 15, WROUGHT_IRON.dark, 3, 2);
+        px(ctx, 9, 15, WROUGHT_IRON.lit, 2, 1);
+        px(ctx, 20, 15, WROUGHT_IRON.deep, 3, 2);
+        px(ctx, 12, 19, WROUGHT_IRON.dark, 2, 2);
+        px(ctx, 18, 19, WROUGHT_IRON.deep, 2, 2);
+        // Brass lantern base tray
+        px(ctx, 11, 15, WARM_BRASS.dark, 10, 2);
+        px(ctx, 12, 15, WARM_BRASS.lit, 5, 1);
+        // Faceted 3/4 glass-and-iron lantern cage (tapers gently wider at top!)
+        px(ctx, 10, 6, WROUGHT_IRON.deep, 12, 9);
+        px(ctx, 11, 7, LANTERN_GLOW.warm, 10, 8);
+        px(ctx, 12, 7, LANTERN_GLOW.bright, 7, 7);
+        px(ctx, 13, 9, LANTERN_GLOW.core, 4, 4);
+        // 3/4 vertical front iron mullions dividing 3 glass panes
+        px(ctx, 13, 7, WROUGHT_IRON.dark, 1, 8);
+        px(ctx, 18, 7, WROUGHT_IRON.deep, 1, 8);
+        // Top eaves shadow inside lantern glass
+        px(ctx, 11, 7, LANTERN_GLOW.ember, 10, 1);
+        // Stepped 3/4 hipped iron lantern roof cap + brass spike finial
+        px(ctx, 9, 5, WROUGHT_IRON.deep, 14, 2);
+        px(ctx, 10, 5, WROUGHT_IRON.mid, 9, 1);
+        px(ctx, 11, 3, WROUGHT_IRON.dark, 10, 2);
+        px(ctx, 12, 3, WROUGHT_IRON.lit, 5, 1);
+        px(ctx, 14, 1, WARM_BRASS.mid, 4, 2);
+        px(ctx, 15, 1, WARM_BRASS.hi, 2, 1);
       }),
       O
     )
@@ -138,30 +172,59 @@ export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement
     )
   );
 
-  // 4. Town Plaza Bench (42x32 — carved oak & wrought-iron park bench!)
+  // 4. Town Plaza Bench (42x32 — true 3/4 top-down carved oak & wrought-iron scroll park bench!)
   props.set(
     'town_bench',
     applyPixelOutline(
       makeCanvas(42, 32, (ctx) => {
-        // Wrought-iron legs & curved armrests
-        px(ctx, 7, 17, '#33302e', 3, 12);
-        px(ctx, 32, 17, '#33302e', 3, 12);
-        px(ctx, 6, 18, '#544f4b', 4, 2);
-        px(ctx, 32, 18, '#544f4b', 4, 2);
-        // Backrest slatted oak planks
-        px(ctx, 6, 10, '#784824', 30, 4);
-        px(ctx, 6, 10, '#a66b3c', 30, 1);
-        px(ctx, 6, 15, '#704220', 30, 4);
-        px(ctx, 6, 15, '#996034', 30, 1);
-        // Seat planks
-        px(ctx, 5, 21, '#8c552b', 32, 4);
-        px(ctx, 5, 21, '#bd7e48', 32, 1);
-        px(ctx, 5, 24, '#593317', 32, 2);
-        // Iron rivets
-        px(ctx, 8, 12, '#9ca3af', 1, 1);
-        px(ctx, 33, 12, '#9ca3af', 1, 1);
-        px(ctx, 8, 22, '#9ca3af', 1, 1);
-        px(ctx, 33, 22, '#9ca3af', 1, 1);
+        // Rear support posts & curved wrought-iron end-frame legs (visible 3/4 depth!)
+        px(ctx, 6, 13, WROUGHT_IRON.deep, 3, 16);
+        px(ctx, 7, 13, WROUGHT_IRON.mid, 1, 14);
+        px(ctx, 33, 13, WROUGHT_IRON.deep, 3, 16);
+        px(ctx, 34, 13, WROUGHT_IRON.mid, 1, 14);
+        // Splayed iron foot pads gripping the cobblestone
+        px(ctx, 5, 27, WROUGHT_IRON.deep, 5, 2);
+        px(ctx, 32, 27, WROUGHT_IRON.deep, 5, 2);
+        // Curved iron armrests & decorative back brackets
+        px(ctx, 4, 17, WROUGHT_IRON.dark, 5, 2);
+        px(ctx, 5, 17, WROUGHT_IRON.lit, 3, 1);
+        px(ctx, 33, 17, WROUGHT_IRON.dark, 5, 2);
+        px(ctx, 34, 17, WROUGHT_IRON.lit, 3, 1);
+        px(ctx, 13, 12, WROUGHT_IRON.deep, 2, 9);
+        px(ctx, 27, 12, WROUGHT_IRON.deep, 2, 9);
+
+        // Sloped 3/4 Oak Backrest Planks (upper & lower slats with sunlit top bevels & wood grain!)
+        px(ctx, 7, 9, OAK_WOOD.dark, 28, 5);
+        px(ctx, 8, 9, OAK_WOOD.hi, 26, 1);
+        px(ctx, 8, 10, OAK_WOOD.lit, 25, 2);
+        px(ctx, 8, 12, OAK_WOOD.mid, 25, 1);
+        px(ctx, 8, 13, OAK_WOOD.deep, 26, 1);
+        px(ctx, 18, 10, OAK_WOOD.dark, 1, 3); // vertical board seam
+        px(ctx, 28, 10, OAK_WOOD.dark, 1, 3);
+
+        px(ctx, 7, 15, OAK_WOOD.dark, 28, 4);
+        px(ctx, 8, 15, OAK_WOOD.lit, 26, 1);
+        px(ctx, 8, 16, OAK_WOOD.mid, 25, 2);
+        px(ctx, 8, 18, OAK_WOOD.deep, 26, 1);
+
+        // Deep 3/4 Top-Down Oak Seat Deck (visible sunlit seat top plane + shaded front thickness lip!)
+        px(ctx, 4, 19, OAK_WOOD.dark, 34, 7);
+        px(ctx, 5, 19, OAK_WOOD.glint, 32, 1); // rear sunlit catchlight edge
+        px(ctx, 5, 20, OAK_WOOD.hi, 32, 2); // sunlit top seat plank 1
+        px(ctx, 5, 22, OAK_WOOD.dark, 32, 1); // plank slat groove
+        px(ctx, 5, 23, OAK_WOOD.lit, 32, 1); // sunlit top seat plank 2
+        px(ctx, 5, 24, OAK_WOOD.mid, 32, 1); // curved front seat lip
+        px(ctx, 5, 25, OAK_WOOD.deep, 32, 2); // shaded front apron & underside
+        // Subtle vertical seat plank joints
+        px(ctx, 14, 20, OAK_WOOD.dark, 1, 4);
+        px(ctx, 27, 20, OAK_WOOD.dark, 1, 4);
+
+        // Under-seat iron stretcher crossbar & warm brass carriage bolts
+        px(ctx, 9, 27, WROUGHT_IRON.deep, 24, 1);
+        px(ctx, 8, 11, WARM_BRASS.lit, 1, 1);
+        px(ctx, 33, 11, WARM_BRASS.lit, 1, 1);
+        px(ctx, 8, 21, WARM_BRASS.lit, 1, 1);
+        px(ctx, 33, 21, WARM_BRASS.lit, 1, 1);
       }),
       O
     )
@@ -437,36 +500,67 @@ export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement
     )
   );
 
-  // 10. Adventurer's Canvas Hunter Tent (54x42 — frontier ranger & logging camp vignette!)
+  // 10. Adventurer's Canvas Hunter Tent (54x42 — 3/4 frontier ranger ridge tent with tied flaps, guy-lines & bedroll!)
   props.set(
     'hunter_tent',
     applyPixelOutline(
       makeCanvas(54, 42, (ctx) => {
-        // Grounded canvas A-frame ridge tent pitched on timber poles!
+        // Grounded 3/4 canvas A-frame ridge tent pitched on oak timber poles!
         for (let r = 0; r < 27; r++) {
           const y = 11 + r;
-          const left = Math.round(23 - r * 0.72);
-          const right = Math.round(35 + r * 0.56);
+          const left = Math.round(22 - r * 0.72);
+          const right = Math.round(36 + r * 0.54);
           const w = right - left;
-          // Sunlit tan-ochre left canvas slope + shaded olive-brown right side
-          px(ctx, left, y, '#c7b085', w, 1);
-          px(ctx, left, y, '#e3d1a8', Math.max(3, Math.round(w * 0.45)), 1);
-          px(ctx, Math.round(left + w * 0.62), y, '#967d54', Math.max(3, Math.round(w * 0.38)), 1);
-          if (r % 6 === 0 && r > 4) px(ctx, left + 2, y, '#876f48', w - 4, 1);
+          // Sunlit left canvas slope + shaded right side slope using unified CANVAS_CLOTH ramp
+          px(ctx, left, y, CANVAS_CLOTH.mid, w, 1);
+          px(ctx, left, y, CANVAS_CLOTH.lit, Math.max(3, Math.round(w * 0.44)), 1);
+          px(ctx, left + 1, y, CANVAS_CLOTH.hi, Math.max(2, Math.round(w * 0.16)), 1);
+          px(ctx, Math.round(left + w * 0.62), y, CANVAS_CLOTH.dark, Math.max(3, Math.round(w * 0.38)), 1);
+          px(ctx, Math.round(left + w * 0.84), y, CANVAS_CLOTH.deep, Math.max(2, Math.round(w * 0.16)), 1);
+          // Horizontal stitched canvas panel seams & subtle fabric drape folds
+          if (r === 8 || r === 17) px(ctx, left + 2, y, CANVAS_CLOTH.deep, w - 4, 1);
+          if (r > 6 && r < 25) {
+            px(ctx, Math.round(left + w * 0.62), y, CANVAS_CLOTH.deep, 1, 1);
+          }
         }
-        // Dark triangular tent doorway flap + cozy rolled crimson bedroll inside!
+        // Bottom weathered mud-skirt trim hugging the ground
+        px(ctx, 4, 36, CANVAS_CLOTH.deep, 46, 2);
+
+        // Dark shadowed tent doorway + rolled-back tied canvas entrance flaps + crimson bedroll & warm glow!
         for (let r = 0; r < 18; r++) {
           const hw = Math.round(1 + r * 0.48);
-          px(ctx, 24 - hw, 20 + r, '#241912', hw * 2, 1);
+          px(ctx, 23 - hw, 20 + r, '#1d140f', hw * 2, 1);
         }
-        px(ctx, 19, 34, '#991b1b', 10, 4);
-        px(ctx, 20, 34, '#dc2626', 8, 2);
-        // Timber ridgepole & guy-line pegs
-        px(ctx, 22, 8, '#5c381c', 4, 5);
-        px(ctx, 35, 9, '#5c381c', 3, 4);
-        px(ctx, 23, 9, '#7a4b25', 14, 3);
-        px(ctx, 2, 36, '#5c381c', 3, 4);
-        px(ctx, 49, 36, '#5c381c', 3, 4);
+        // Folded canvas doorway trim catching warm light
+        px(ctx, 21, 20, CANVAS_CLOTH.hi, 2, 5);
+        px(ctx, 18, 25, CANVAS_CLOTH.lit, 2, 6);
+        px(ctx, 15, 31, CANVAS_CLOTH.mid, 2, 6);
+        px(ctx, 24, 20, CANVAS_CLOTH.mid, 2, 5);
+        px(ctx, 27, 25, CANVAS_CLOTH.dark, 2, 6);
+        px(ctx, 30, 31, CANVAS_CLOTH.deep, 2, 6);
+        // Cozy rolled crimson camp bedroll & tiny glowing amber lantern inside doorway
+        px(ctx, 17, 34, '#7f1d1d', 10, 4);
+        px(ctx, 18, 34, '#dc2626', 8, 2);
+        px(ctx, 19, 34, '#f87171', 5, 1);
+        px(ctx, 27, 34, WARM_BRASS.dark, 3, 4);
+        px(ctx, 28, 35, LANTERN_GLOW.bright, 1, 2);
+
+        // Oak timber ridgepole with crossed X-end stakes (unified OAK_WOOD ramp)
+        px(ctx, 21, 7, OAK_WOOD.dark, 4, 6);
+        px(ctx, 22, 7, OAK_WOOD.hi, 2, 4);
+        px(ctx, 35, 8, OAK_WOOD.dark, 4, 5);
+        px(ctx, 36, 8, OAK_WOOD.lit, 2, 3);
+        px(ctx, 22, 9, OAK_WOOD.mid, 15, 3);
+        px(ctx, 23, 9, OAK_WOOD.hi, 13, 1);
+        px(ctx, 22, 11, OAK_WOOD.deep, 15, 1);
+
+        // Taut hemp guy-lines & driven oak corner pegs
+        px(ctx, 4, 34, CANVAS_CLOTH.dark, 2, 2);
+        px(ctx, 2, 36, OAK_WOOD.dark, 3, 4);
+        px(ctx, 3, 36, OAK_WOOD.lit, 1, 2);
+        px(ctx, 49, 34, CANVAS_CLOTH.dark, 2, 2);
+        px(ctx, 50, 36, OAK_WOOD.dark, 3, 4);
+        px(ctx, 51, 36, OAK_WOOD.lit, 1, 2);
       }),
       O
     )

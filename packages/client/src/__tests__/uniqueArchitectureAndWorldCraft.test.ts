@@ -361,5 +361,25 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
       expect(list!.length, `${kind} variant count`).toBeGreaterThanOrEqual(minCount);
       expect(uniqueSignatures(list!), `${kind} must have strictly unique variants`).toBe(list!.length);
     }
+
+    // All 7 micro-lair entrances are handcrafted 56x48 (32px/tile) pixel-art sprites (zero vector polygons)
+    const expectedLairs = [
+      'lair_slime_crack',
+      'lair_mill_cellar',
+      'lair_whisper_hollow',
+      'lair_prospector_shaft',
+      'lair_goblin_hut',
+      'lair_spider_hollow',
+      'lair_blight_burrow'
+    ];
+    const lairCanvases: HTMLCanvasElement[] = [];
+    for (const lairId of expectedLairs) {
+      const sprite = sceneryAtlas.lairEntrances.get(lairId);
+      expect(sprite, `Missing pixel-art lair sprite for ${lairId}`).toBeDefined();
+      expect(sprite!.width).toBe(56);
+      expect(sprite!.height).toBe(48);
+      lairCanvases.push(sprite!);
+    }
+    expect(uniqueSignatures(lairCanvases)).toBe(expectedLairs.length);
   });
 });

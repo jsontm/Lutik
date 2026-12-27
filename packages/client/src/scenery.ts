@@ -8,6 +8,18 @@ import { applyPixelOutline, fillPixelEllipse, hash2d, makeCanvas, px } from './p
 import { buildUniqueBuildings } from './buildingSprites';
 import { registerStorytellingProps } from './storytellingPropSprites';
 import { buildPropVariants } from './propVariants';
+import { buildLairEntranceSprites } from './lairSprites';
+import {
+  CANVAS_CLOTH,
+  FORGED_STEEL,
+  LANTERN_GLOW,
+  MOSS_GREEN,
+  OAK_WOOD,
+  WARM_BRASS,
+  WEATHERED_STONE,
+  WORLD_INK,
+  WROUGHT_IRON
+} from './worldPalette';
 
 export { INTERIOR_PROPS, VALENHOLD_PROPS, type PropKind, type WorldPropPlacement };
 
@@ -45,6 +57,7 @@ export interface SceneryAtlas {
   brazierFrames: HTMLCanvasElement[];
   props: Map<PropKind, HTMLCanvasElement>;
   propVariants: Map<PropKind, HTMLCanvasElement[]>;
+  lairEntrances: Map<string, HTMLCanvasElement>;
   meadowRocks: HTMLCanvasElement[];
   coastalRocks: HTMLCanvasElement[];
   boatHull: HTMLCanvasElement;
@@ -1167,47 +1180,50 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
 
 function buildBrazierFrames(): HTMLCanvasElement[] {
   const frames: HTMLCanvasElement[] = [];
-  const O = '#1c140f';
+  const O = WORLD_INK.primary;
   const tipShifts = [0, 1, 0, -1];
   const flameHeights = [0, 1, 2, 1];
   for (let f = 0; f < 4; f++) {
     const c = makeCanvas(32, 32, (ctx) => {
-      // Sculpted octagonal stone pedestal with sunlit bevel & ashlar seam
-      px(ctx, 10, 24, O, 12, 7);
-      px(ctx, 11, 25, '#665e56', 10, 5);
-      px(ctx, 11, 25, '#8c8379', 5, 2);
-      px(ctx, 17, 26, '#4a433d', 4, 4);
-      px(ctx, 12, 18, O, 8, 7);
-      px(ctx, 13, 19, '#736a61', 6, 5);
-      px(ctx, 13, 19, '#998f84', 2, 4);
-      px(ctx, 17, 19, '#4f4841', 2, 5);
+      // Sculpted 3/4 octagonal weathered-stone pedestal (shared WEATHERED_STONE ramp)
+      px(ctx, 9, 24, O, 14, 7);
+      px(ctx, 10, 25, WEATHERED_STONE.dark, 12, 5);
+      px(ctx, 10, 25, WEATHERED_STONE.lit, 6, 2);
+      px(ctx, 11, 25, WEATHERED_STONE.hi, 3, 1);
+      px(ctx, 16, 26, WEATHERED_STONE.deep, 6, 4);
+      px(ctx, 11, 18, O, 10, 7);
+      px(ctx, 12, 19, WEATHERED_STONE.mid, 8, 5);
+      px(ctx, 12, 19, WEATHERED_STONE.lit, 3, 4);
+      px(ctx, 17, 19, WEATHERED_STONE.dark, 3, 5);
 
-      // Flared dark wrought-iron fire bowl with warm bronze rivets
-      px(ctx, 9, 14, O, 14, 6);
-      px(ctx, 10, 15, '#3b3532', 12, 4);
-      px(ctx, 10, 15, '#5e5550', 11, 1);
-      px(ctx, 12, 17, '#d49b28', 1, 1);
-      px(ctx, 16, 17, '#d49b28', 1, 1);
-      px(ctx, 19, 17, '#d49b28', 1, 1);
+      // Flared dark wrought-iron fire basket with curved cage bars & warm brass studs
+      px(ctx, 8, 13, O, 16, 7);
+      px(ctx, 9, 14, WROUGHT_IRON.dark, 14, 5);
+      px(ctx, 9, 14, WROUGHT_IRON.lit, 12, 1);
+      px(ctx, 10, 18, WROUGHT_IRON.deep, 12, 1);
+      px(ctx, 11, 16, WARM_BRASS.lit, 1, 1);
+      px(ctx, 15, 16, WARM_BRASS.hi, 2, 1);
+      px(ctx, 20, 16, WARM_BRASS.mid, 1, 1);
 
       // Glowing ember coal bed inside the bowl
-      px(ctx, 11, 14, '#b82914', 10, 2);
-      px(ctx, 12, 14, '#f97316', 8, 1);
+      px(ctx, 10, 13, LANTERN_GLOW.deep, 12, 2);
+      px(ctx, 11, 13, LANTERN_GLOW.ember, 10, 1);
+      px(ctx, 13, 13, LANTERN_GLOW.warm, 6, 1);
 
       // Smooth 4-frame crisp 1px pixel flame + floating spark ember!
       const ts = tipShifts[f];
       const fh = flameHeights[f];
-      px(ctx, 11, 11, O, 10, 5);
-      px(ctx, 12, 8 - Math.floor(fh / 2), O, 8, 6);
-      px(ctx, 14 + ts, 5 - fh, O, 4, 5 + fh);
-      px(ctx, 12, 11, '#d94816', 8, 4);
-      px(ctx, 13, 9 - Math.floor(fh / 2), '#f27c1f', 6, 6);
-      px(ctx, 14 + ts, 6 - fh, '#f59e0b', 3, 4 + fh);
-      px(ctx, 14, 10, '#ffd447', 4, 5);
-      px(ctx, 15 + ts, 8 - Math.floor(fh / 2), '#fef08a', 2, 3);
-      px(ctx, 15, 12, '#fffbe0', 2, 3);
+      px(ctx, 11, 10, O, 10, 5);
+      px(ctx, 12, 7 - Math.floor(fh / 2), O, 8, 6);
+      px(ctx, 14 + ts, 4 - fh, O, 4, 5 + fh);
+      px(ctx, 12, 10, LANTERN_GLOW.ember, 8, 4);
+      px(ctx, 13, 8 - Math.floor(fh / 2), LANTERN_GLOW.warm, 6, 6);
+      px(ctx, 14 + ts, 5 - fh, LANTERN_GLOW.warm, 3, 4 + fh);
+      px(ctx, 14, 9, LANTERN_GLOW.bright, 4, 5);
+      px(ctx, 15 + ts, 7 - Math.floor(fh / 2), LANTERN_GLOW.bright, 2, 3);
+      px(ctx, 15, 11, LANTERN_GLOW.core, 2, 3);
       // Rising single-pixel fire spark
-      px(ctx, 14 + (f % 2 === 0 ? 3 : -2), 4 - f, f % 2 === 0 ? '#fde047' : '#fb923c', 1, 1);
+      px(ctx, 14 + (f % 2 === 0 ? 3 : -2), 3 - f, f % 2 === 0 ? LANTERN_GLOW.bright : LANTERN_GLOW.warm, 1, 1);
     });
     frames.push(c);
   }
@@ -1216,71 +1232,72 @@ function buildBrazierFrames(): HTMLCanvasElement[] {
 
 function buildProps(): Map<PropKind, HTMLCanvasElement> {
   const props = new Map<PropKind, HTMLCanvasElement>();
-  const O = '#1c140f';
+  const O = WORLD_INK.primary;
 
-  // Horizontal wooden post-and-rail oak fence (seamless across adjacent tiles, warm cottage-oak palette)
+  // Horizontal wooden post-and-rail oak fence (seamless 3/4 oak timbering matching barrels, crates & Watchhouse!)
   props.set(
     'fence_h',
     makeCanvas(32, 32, (ctx) => {
-      // Soft grounded contact shadow under both posts & subtle rail shadow
+      // Crisp grounded pixel contact shadow under both posts & subtle rail shadow
       px(ctx, 2, 28, 'rgba(28, 20, 15, 0.34)', 9, 2);
       px(ctx, 21, 28, 'rgba(28, 20, 15, 0.34)', 9, 2);
       px(ctx, 0, 28, 'rgba(28, 20, 15, 0.14)', 32, 1);
 
-      // Upper split-rail oak crossbeam (open left/right edges so adjacent fence_h tiles join seamlessly!)
+      // Upper 3/4 split-rail oak crossbeam (open left/right edges so adjacent fence_h tiles join seamlessly!)
       px(ctx, 0, 13, O, 32, 1);
-      px(ctx, 0, 14, '#b37d4b', 32, 1);
-      px(ctx, 0, 15, '#8a572e', 32, 2);
-      px(ctx, 11, 16, '#6e4220', 9, 1);
-      px(ctx, 0, 17, '#5c371b', 32, 1);
+      px(ctx, 0, 14, OAK_WOOD.hi, 32, 1); // sunlit top plane
+      px(ctx, 0, 15, OAK_WOOD.lit, 32, 1);
+      px(ctx, 0, 16, OAK_WOOD.mid, 32, 1);
+      px(ctx, 11, 16, OAK_WOOD.dark, 9, 1); // organic wood-grain knot shade
+      px(ctx, 0, 17, OAK_WOOD.dark, 32, 1);
       px(ctx, 0, 18, O, 32, 1);
 
-      // Lower split-rail oak crossbeam
+      // Lower 3/4 split-rail oak crossbeam
       px(ctx, 0, 20, O, 32, 1);
-      px(ctx, 0, 21, '#a67242', 32, 1);
-      px(ctx, 0, 22, '#7d4e28', 32, 2);
-      px(ctx, 12, 23, '#633b1c', 8, 1);
-      px(ctx, 0, 24, '#543218', 32, 1);
+      px(ctx, 0, 21, OAK_WOOD.hi, 32, 1);
+      px(ctx, 0, 22, OAK_WOOD.mid, 32, 2);
+      px(ctx, 12, 23, OAK_WOOD.dark, 8, 1);
+      px(ctx, 0, 24, OAK_WOOD.deep, 32, 1);
       px(ctx, 0, 25, O, 32, 1);
 
-      // Left & right sturdy chamfered oak posts with explicit interior + exterior #1c140f outlines
+      // Left & right sturdy chamfered 3/4 oak posts with shared OAK_WOOD & WROUGHT_IRON nails
       for (const bx of [3, 22]) {
-        // Dark join shadow where rails slot behind/into each post
-        px(ctx, bx - 1, 14, '#452711', 1, 4);
-        px(ctx, bx + 7, 14, '#452711', 1, 4);
-        px(ctx, bx - 1, 21, '#3d220e', 1, 4);
-        px(ctx, bx + 7, 21, '#3d220e', 1, 4);
+        // Dark mortise shadow where rails slot into each post
+        px(ctx, bx - 1, 14, OAK_WOOD.deep, 1, 4);
+        px(ctx, bx + 7, 14, OAK_WOOD.deep, 1, 4);
+        px(ctx, bx - 1, 21, OAK_WOOD.deep, 1, 4);
+        px(ctx, bx + 7, 21, OAK_WOOD.deep, 1, 4);
 
-        // Post silhouette outline with chamfered bevel cap
-        px(ctx, bx + 1, 8, O, 5, 1);
-        px(ctx, bx, 9, O, 7, 20);
+        // Post silhouette outline with chamfered 3/4 top cap
+        px(ctx, bx + 1, 7, O, 5, 1);
+        px(ctx, bx, 8, O, 7, 21);
 
-        // Sunlit beveled post head
-        px(ctx, bx + 1, 9, '#c48f5c', 5, 1);
-        px(ctx, bx + 1, 10, '#a67141', 4, 1);
-        px(ctx, bx + 5, 10, '#784a24', 1, 1);
-        px(ctx, bx + 1, 11, '#4f2e15', 5, 1);
+        // Sunlit 3/4 beveled end-grain post cap
+        px(ctx, bx + 1, 8, OAK_WOOD.glint, 5, 1);
+        px(ctx, bx + 1, 9, OAK_WOOD.hi, 4, 1);
+        px(ctx, bx + 5, 9, OAK_WOOD.mid, 1, 1);
+        px(ctx, bx + 1, 10, OAK_WOOD.dark, 5, 1);
 
-        // Vertical post shaft (matches Valenhold cottage timbering)
-        px(ctx, bx + 1, 12, '#9e693c', 2, 16);
-        px(ctx, bx + 3, 12, '#7d4e28', 2, 16);
-        px(ctx, bx + 5, 12, '#59351a', 1, 16);
-        // Subtle 1px vertical wood-grain fissure
-        px(ctx, bx + 3, 13, '#5e381b', 1, 6);
-        px(ctx, bx + 4, 20, '#543218', 1, 7);
+        // Vertical 3/4 oak post shaft matching barrels & Watchhouse beams
+        px(ctx, bx + 1, 11, OAK_WOOD.lit, 2, 17);
+        px(ctx, bx + 3, 11, OAK_WOOD.mid, 2, 17);
+        px(ctx, bx + 5, 11, OAK_WOOD.dark, 1, 17);
+        // Vertical bark/wood-grain fissures
+        px(ctx, bx + 3, 13, OAK_WOOD.deep, 1, 6);
+        px(ctx, bx + 4, 20, OAK_WOOD.deep, 1, 7);
 
-        // Forged iron nail studs fastening rails to post
-        px(ctx, bx + 2, 15, O, 2, 2);
-        px(ctx, bx + 2, 15, '#a8a29e', 1, 1);
-        px(ctx, bx + 2, 22, O, 2, 2);
-        px(ctx, bx + 2, 22, '#a8a29e', 1, 1);
+        // Forged iron strap nails fastening rails to post
+        px(ctx, bx + 2, 15, WROUGHT_IRON.deep, 2, 2);
+        px(ctx, bx + 2, 15, WROUGHT_IRON.hi, 1, 1);
+        px(ctx, bx + 2, 22, WROUGHT_IRON.deep, 2, 2);
+        px(ctx, bx + 2, 22, WROUGHT_IRON.hi, 1, 1);
 
         // Grounding meadow grass tufts hugging the foot of each post
-        px(ctx, bx - 1, 27, '#386120', 2, 2);
-        px(ctx, bx, 26, '#6ca33b', 1, 2);
-        px(ctx, bx + 6, 27, '#386120', 2, 2);
-        px(ctx, bx + 6, 26, '#5c9436', 1, 2);
-        px(ctx, bx + 2, 28, '#4a7a28', 3, 1);
+        px(ctx, bx - 1, 27, MOSS_GREEN.dark, 2, 2);
+        px(ctx, bx, 26, MOSS_GREEN.lit, 1, 2);
+        px(ctx, bx + 6, 27, MOSS_GREEN.dark, 2, 2);
+        px(ctx, bx + 6, 26, MOSS_GREEN.mid, 1, 2);
+        px(ctx, bx + 2, 28, MOSS_GREEN.mid, 3, 1);
       }
     })
   );
@@ -1505,24 +1522,65 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
     )
   );
 
-  // Blacksmith & Guild Hall steel weapon rack
+  // 3/4 Oak Armory Stand with Shaded Steel Broadsword, Bearded Battle-Axe & Arming Blade
   props.set(
     'weapon_rack',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 5, 8, '#78350f', 3, 20);
-        px(ctx, 24, 8, '#78350f', 3, 20);
-        px(ctx, 5, 11, '#a16207', 22, 3);
-        px(ctx, 5, 22, '#a16207', 22, 3);
-        // Three gleaming forged swords upright on rack
-        for (const sx of [10, 15, 20]) {
-          px(ctx, sx, 4, '#e2e8f0', 2, 16);
-          px(ctx, sx, 4, '#ffffff', 1, 14);
-          px(ctx, sx - 1, 19, '#f59e0b', 4, 2);
-          px(ctx, sx, 21, '#573216', 2, 4);
+        // Heavy 3/4 slatted oak floor trestle base (visible sunlit top shelf + shaded front apron)
+        px(ctx, 4, 23, OAK_WOOD.deep, 24, 6);
+        px(ctx, 5, 22, OAK_WOOD.mid, 22, 6);
+        px(ctx, 5, 22, OAK_WOOD.hi, 22, 2); // sunlit top shelf deck
+        px(ctx, 5, 27, OAK_WOOD.deep, 22, 2);
+        // Sturdy 3/4 chamfered oak side posts with top caps & iron corner straps
+        for (const ux of [4, 24]) {
+          px(ctx, ux, 8, OAK_WOOD.dark, 4, 19);
+          px(ctx, ux, 8, OAK_WOOD.glint, 4, 1);
+          px(ctx, ux + 1, 9, OAK_WOOD.lit, 1, 17);
+          px(ctx, ux + 2, 9, OAK_WOOD.mid, 1, 17);
+          px(ctx, ux + 3, 9, OAK_WOOD.deep, 1, 17);
         }
+        // Upper notched oak support beam + dark mortise slot shadows
+        px(ctx, 6, 11, OAK_WOOD.dark, 20, 4);
+        px(ctx, 6, 11, OAK_WOOD.hi, 20, 1);
+        px(ctx, 6, 12, OAK_WOOD.lit, 20, 1);
+        px(ctx, 6, 14, OAK_WOOD.deep, 20, 1);
+        px(ctx, 5, 23, WROUGHT_IRON.dark, 2, 3);
+        px(ctx, 5, 23, WROUGHT_IRON.lit, 1, 1);
+        px(ctx, 25, 23, WROUGHT_IRON.dark, 2, 3);
+        px(ctx, 25, 23, WROUGHT_IRON.lit, 1, 1);
+
+        // Weapon 1 (Left): Forged Steel Broadsword (tapered tip, central shaded fuller, brass guard, leather hilt)
+        px(ctx, 10, 4, FORGED_STEEL.hi, 1, 1);
+        px(ctx, 9, 5, FORGED_STEEL.deep, 3, 13);
+        px(ctx, 9, 5, FORGED_STEEL.lit, 2, 13);
+        px(ctx, 9, 5, FORGED_STEEL.hi, 1, 8);
+        px(ctx, 10, 7, FORGED_STEEL.dark, 1, 9); // steel fuller groove
+        px(ctx, 8, 17, WARM_BRASS.dark, 5, 2);
+        px(ctx, 8, 17, WARM_BRASS.hi, 3, 1);
+        px(ctx, 10, 19, OAK_WOOD.deep, 1, 4);
+        px(ctx, 9, 22, WARM_BRASS.mid, 3, 2);
+
+        // Weapon 2 (Center): Bearded Steel Battle-Axe on oak haft
+        px(ctx, 15, 5, OAK_WOOD.dark, 2, 19);
+        px(ctx, 15, 6, OAK_WOOD.lit, 1, 17);
+        // Curved bearded axe head facing right
+        px(ctx, 16, 6, FORGED_STEEL.deep, 4, 6);
+        px(ctx, 17, 6, FORGED_STEEL.lit, 3, 5);
+        px(ctx, 19, 6, FORGED_STEEL.hi, 1, 6); // honed cutting edge glint
+        px(ctx, 14, 7, WROUGHT_IRON.dark, 2, 3);
+
+        // Weapon 3 (Right): Knight's Arming Sword
+        px(ctx, 21, 5, FORGED_STEEL.hi, 1, 1);
+        px(ctx, 20, 6, FORGED_STEEL.deep, 3, 12);
+        px(ctx, 20, 6, FORGED_STEEL.mid, 2, 12);
+        px(ctx, 20, 6, FORGED_STEEL.hi, 1, 6);
+        px(ctx, 19, 17, WARM_BRASS.dark, 5, 2);
+        px(ctx, 19, 17, WARM_BRASS.lit, 3, 1);
+        px(ctx, 21, 19, '#7f1d1d', 1, 4); // crimson wrapped grip
+        px(ctx, 20, 22, WARM_BRASS.mid, 3, 2);
       }),
-      '#1a120c'
+      O
     )
   );
 
@@ -1822,56 +1880,106 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
     )
   );
 
-  // Classic Medieval Straw Bullseye Archery Target on Wooden Tripod
+  // Classic 3/4 Woven Straw Bullseye Archery Target on Oak Tripod Easel
   props.set(
     'archery_target',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Wooden A-frame easel tripod legs
-        px(ctx, 15, 4, '#6b3e1f', 2, 24);
-        px(ctx, 8, 22, '#6b3e1f', 3, 7);
-        px(ctx, 21, 22, '#6b3e1f', 3, 7);
-        px(ctx, 9, 24, '#8c5527', 14, 2);
-        // Round straw target bale + concentric white/blue/red/gold bullseye rings!
-        fillPixelEllipse(ctx, 16, 15, 10, 10, '#d9a441');
-        fillPixelEllipse(ctx, 16, 15, 8, 8, '#f8fafc');
-        fillPixelEllipse(ctx, 16, 15, 6, 6, '#2563eb');
-        fillPixelEllipse(ctx, 16, 15, 4, 4, '#dc2626');
-        fillPixelEllipse(ctx, 16, 15, 2, 2, '#fde047');
-        // Two feathered arrows stuck proudly into the bullseye!
-        px(ctx, 17, 13, '#78350f', 4, 1);
-        px(ctx, 20, 12, '#78350f', 3, 1);
-        px(ctx, 22, 11, '#ef4444', 3, 2);
-        px(ctx, 16, 16, '#78350f', 5, 1);
-        px(ctx, 21, 16, '#22c55e', 3, 2);
+        // Rear & splayed front 3/4 OAK_WOOD tripod easel legs + mortised crossbar
+        px(ctx, 14, 3, OAK_WOOD.dark, 4, 24);
+        px(ctx, 15, 3, OAK_WOOD.lit, 2, 22);
+        px(ctx, 7, 21, OAK_WOOD.dark, 4, 8);
+        px(ctx, 8, 21, OAK_WOOD.lit, 2, 7);
+        px(ctx, 21, 21, OAK_WOOD.deep, 4, 8);
+        px(ctx, 21, 21, OAK_WOOD.mid, 2, 7);
+        px(ctx, 8, 24, OAK_WOOD.mid, 16, 3);
+        px(ctx, 9, 24, OAK_WOOD.hi, 14, 1);
+        px(ctx, 8, 26, OAK_WOOD.deep, 16, 1);
+
+        // Thick 3/4 golden coiled-straw bale cylinder rim (gives real 3D drum thickness on right & bottom!)
+        fillPixelEllipse(ctx, 17, 15, 10, 10, '#8f6224');
+        fillPixelEllipse(ctx, 16, 14, 10, 10, '#c28b34');
+        fillPixelEllipse(ctx, 15, 13, 9, 9, '#e0b153');
+        // Hemp rope lashings wrapping around the outer straw edge
+        px(ctx, 24, 12, OAK_WOOD.dark, 2, 2);
+        px(ctx, 24, 17, OAK_WOOD.dark, 2, 2);
+        px(ctx, 14, 23, OAK_WOOD.dark, 2, 2);
+
+        // Concentric muted-classic target cloth rings (warm parchment cream, slate blue, heraldic crimson, brass gold)
+        fillPixelEllipse(ctx, 15, 14, 8, 8, CANVAS_CLOTH.hi);
+        fillPixelEllipse(ctx, 15, 14, 6, 6, '#35608f');
+        fillPixelEllipse(ctx, 15, 14, 4, 4, '#b83232');
+        fillPixelEllipse(ctx, 15, 14, 2, 2, WARM_BRASS.lit);
+        px(ctx, 14, 13, WARM_BRASS.hi, 1, 1);
+        // Top-left sunlight shading across upper-left target rim + subtle lower shade
+        px(ctx, 11, 8, '#ffffff', 4, 1);
+        px(ctx, 11, 20, CANVAS_CLOTH.dark, 7, 1);
+
+        // Two angled oak-shaft arrows with fletched feathers embedded in the bullseye!
+        px(ctx, 16, 13, OAK_WOOD.deep, 5, 1);
+        px(ctx, 19, 12, OAK_WOOD.lit, 4, 1);
+        px(ctx, 22, 10, '#dc2626', 3, 2);
+        px(ctx, 23, 10, '#fca5a5', 1, 1);
+
+        px(ctx, 14, 16, OAK_WOOD.deep, 6, 1);
+        px(ctx, 18, 17, OAK_WOOD.lit, 4, 1);
+        px(ctx, 21, 17, MOSS_GREEN.mid, 3, 2);
+        px(ctx, 22, 17, MOSS_GREEN.hi, 1, 1);
       }),
-      '#1f150c'
+      O
     )
   );
 
-  // Ranger Ashwood Bow & Arrow Quiver Rack
+  // 3/4 Oak Ranger Bow Stand & Stitched Leather Arrow Quiver Rack
   props.set(
     'bow_rack',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Timber ranger stand frame
-        px(ctx, 5, 7, '#6b3e1f', 3, 21);
-        px(ctx, 24, 7, '#6b3e1f', 3, 21);
-        px(ctx, 5, 11, '#8c5527', 22, 2);
-        px(ctx, 5, 22, '#8c5527', 22, 3);
-        // Two strung ashwood recurve bows
-        for (const bx of [10, 16]) {
-          px(ctx, bx, 6, '#b45309', 2, 16);
-          px(ctx, bx + 2, 7, '#d97706', 1, 2);
-          px(ctx, bx + 2, 19, '#d97706', 1, 2);
-          px(ctx, bx + 2, 9, '#f1f5f9', 1, 10);
+        // 3/4 A-frame oak trestle stand matching barrel & Watchhouse timber
+        px(ctx, 4, 24, OAK_WOOD.deep, 24, 5);
+        px(ctx, 5, 23, OAK_WOOD.mid, 22, 5);
+        px(ctx, 5, 23, OAK_WOOD.hi, 22, 1); // sunlit bottom tray top plane
+        px(ctx, 5, 27, OAK_WOOD.deep, 22, 2);
+        // Side upright notched oak uprights with visible 3/4 end caps
+        for (const ux of [4, 24]) {
+          px(ctx, ux, 8, OAK_WOOD.dark, 4, 19);
+          px(ctx, ux, 8, OAK_WOOD.glint, 4, 1);
+          px(ctx, ux + 1, 9, OAK_WOOD.lit, 1, 17);
+          px(ctx, ux + 2, 9, OAK_WOOD.mid, 1, 17);
+          px(ctx, ux + 3, 9, OAK_WOOD.deep, 1, 17);
         }
-        // Leather quiver bristling with emerald-fletched arrows on right
-        px(ctx, 20, 13, '#78350f', 4, 10);
-        px(ctx, 20, 8, '#22c55e', 2, 5);
-        px(ctx, 22, 9, '#fde047', 2, 4);
+        // Upper notched rack bar & iron corner brackets
+        px(ctx, 6, 11, OAK_WOOD.dark, 20, 3);
+        px(ctx, 6, 11, OAK_WOOD.hi, 20, 1);
+        px(ctx, 5, 24, WROUGHT_IRON.mid, 2, 2);
+        px(ctx, 25, 24, WROUGHT_IRON.mid, 2, 2);
+
+        // Two sculpted curved yew/ash recurve bows with taut strings & leather grips!
+        for (const bx of [9, 15]) {
+          // Curved bow limbs (not straight sticks!)
+          px(ctx, bx + 1, 6, OAK_WOOD.dark, 2, 2);
+          px(ctx, bx, 8, OAK_WOOD.lit, 2, 5);
+          px(ctx, bx, 13, OAK_WOOD.deep, 2, 4); // leather center grip wrap
+          px(ctx, bx, 17, OAK_WOOD.lit, 2, 5);
+          px(ctx, bx + 1, 22, OAK_WOOD.dark, 2, 2);
+          px(ctx, bx, 9, OAK_WOOD.glint, 1, 3); // sunlit upper limb highlight
+          // Taut linen bowstring
+          px(ctx, bx + 3, 7, CANVAS_CLOTH.hi, 1, 16);
+        }
+
+        // Stitched leather quiver leaning on right side bristling with crimson & emerald fletching
+        px(ctx, 20, 13, '#4f2912', 5, 11);
+        px(ctx, 21, 13, '#7d4420', 3, 10);
+        px(ctx, 21, 14, WARM_BRASS.mid, 3, 1); // brass quiver collar band
+        px(ctx, 21, 20, WARM_BRASS.dark, 3, 1);
+        // Arrow shafts & colorful fletching feathers
+        px(ctx, 20, 8, MOSS_GREEN.mid, 2, 5);
+        px(ctx, 20, 8, MOSS_GREEN.hi, 1, 2);
+        px(ctx, 22, 7, '#dc2626', 2, 6);
+        px(ctx, 22, 7, '#fca5a5', 1, 2);
+        px(ctx, 24, 9, WARM_BRASS.lit, 1, 4);
       }),
-      '#1a120a'
+      O
     )
   );
 
@@ -2456,6 +2564,7 @@ function buildBiomeRockVariants(coastal: boolean): HTMLCanvasElement[] {
 export function buildSceneryAtlas(): SceneryAtlas {
   const props = buildProps();
   const propVariants = buildPropVariants(props);
+  const lairEntrances = buildLairEntranceSprites();
   const meadowRocks = buildBiomeRockVariants(false);
   const coastalRocks = buildBiomeRockVariants(true);
   return {
@@ -2463,6 +2572,7 @@ export function buildSceneryAtlas(): SceneryAtlas {
     brazierFrames: buildBrazierFrames(),
     props,
     propVariants,
+    lairEntrances,
     meadowRocks,
     coastalRocks,
     boatHull: buildBoatHull(),

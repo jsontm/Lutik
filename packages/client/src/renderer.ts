@@ -16118,368 +16118,101 @@ export class WorldRenderer {
     isHovered: boolean
   ): void {
     const cx = Math.round(((rect.minX + rect.maxX) * 0.5) * ts);
-    const baseY = Math.round((rect.maxY - 0.12) * ts);
-    const w = Math.max(Math.round(ts * 1.48), Math.round((rect.maxX - rect.minX) * ts * 0.96));
-    const halfW = Math.round(w * 0.5);
+    const baseY = Math.round((rect.maxY - 0.08) * ts);
     const pulse = 0.72 + 0.28 * Math.sin(now * 0.004 + portal.x * 1.7);
     const tid = portal.targetZoneId;
+    const sceneryAtlas = this.atlas.sceneryAtlas;
+    const sprite =
+      sceneryAtlas.lairEntrances.get(tid) ?? sceneryAtlas.lairEntrances.get('lair_blight_burrow');
+    if (!sprite) return;
+
+    // Exact 32px/tile texel-locked scale (56x48 native pixels -> 1.75 x 1.5 world tiles)
+    const drawW = Math.round((sprite.width / 32) * ts);
+    const drawH = Math.round((sprite.height / 32) * ts);
+    const metrics = getSpriteGroundMetrics(sprite);
+    const drawX = Math.round(cx - drawW * 0.5);
+    const drawY = Math.round(baseY - metrics.bottomFrac * drawH);
+    const baseHalfW = Math.max(Math.round(ts * 0.52), Math.round(drawW * metrics.baseHalfWFrac));
+    const pxU = Math.max(1, Math.round(ts / 32));
 
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
 
-    // Grounded contact shadow anchoring the structure to the earth (never floating)
-    ctx.fillStyle = 'rgba(10, 14, 18, 0.42)';
-    ctx.beginPath();
-    ctx.ellipse(cx, baseY + 2, halfW * 1.04, Math.max(5, Math.round(ts * 0.24)), 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Crisp grounded directional pixel contact shadow (zero blurry vector oval!)
+    this.drawGroundedContactShadow(ctx, cx, baseY, baseHalfW);
 
     if (isHovered) {
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(cx, baseY + 1, halfW * 1.06, Math.max(6, Math.round(ts * 0.26)), 0, 0, Math.PI * 2);
-      ctx.stroke();
+      // Crisp pixel hover underline bracket under threshold
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+      ctx.fillRect(drawX + pxU * 4, baseY, drawW - pxU * 8, pxU * 2);
     }
 
+    ctx.drawImage(sprite, drawX, drawY, drawW, drawH);
+
+    // Subtle crisp native-pixel animated touches matching each lair's theme
     if (tid === 'lair_slime_crack') {
-      // Crisp 16-bit pixel-art craggy mossy boulder outcrop split by a glowing emerald fissure
-      const u = Math.max(2, Math.round(ts / 16));
-      const p = (dx: number, dy: number, pw: number, ph: number, col: string) => {
-        ctx.fillStyle = col;
-        ctx.fillRect(cx + Math.round(dx * u), baseY + Math.round(dy * u), Math.round(pw * u), Math.round(ph * u));
-      };
-      // Chunky dark pixel outline of stepped craggy rock mound
-      p(-12, -5, 24, 5, '#1c140f');
-      p(-11, -11, 22, 6, '#1c140f');
-      p(-9, -15, 18, 4, '#1c140f');
-      p(-6, -17, 12, 2, '#1c140f');
-      // Layered weathered granite strata
-      p(-11, -5, 22, 4, '#4b5563');
-      p(-10, -10, 20, 5, '#5b6778');
-      p(-8, -14, 16, 4, '#6b788a');
-      p(-5, -16, 10, 2, '#7d8a9c');
-      // Sunlit rock facets & stone block crevices
-      p(-9, -9, 6, 3, '#7d8a9c');
-      p(4, -9, 5, 3, '#7d8a9c');
-      p(-10, -4, 5, 2, '#64748b');
-      p(5, -4, 5, 2, '#64748b');
-      p(-7, -11, 1, 5, '#334155');
-      p(6, -10, 1, 4, '#334155');
-      // Lush overhanging highland moss cap + hanging tufts
-      p(-8, -15, 16, 2, '#3d6e29');
-      p(-6, -16, 12, 2, '#548c35');
-      p(-4, -16, 7, 1, '#70ad47');
-      p(-7, -13, 3, 2, '#3d6e29');
-      p(5, -13, 3, 2, '#3d6e29');
-      // Jagged dark emerald cave fissure right through the heart of the outcrop
-      p(-4, -11, 8, 11, '#08140d');
-      p(-3, -13, 6, 2, '#08140d');
-      p(-5, -5, 10, 5, '#08140d');
-      // Glowing emerald slime ooze pool & sparkling crystal flecks
-      const crackH = Math.round(13 * u);
-      const glow = ctx.createRadialGradient(cx, baseY - crackH * 0.35, 2, cx, baseY - crackH * 0.35, Math.round(7.5 * u));
-      glow.addColorStop(0, `rgba(74, 222, 128, ${(0.75 * pulse).toFixed(3)})`);
-      glow.addColorStop(0.55, `rgba(34, 197, 94, ${(0.28 * pulse).toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(34, 197, 94, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(cx - Math.round(7 * u), baseY - crackH, Math.round(14 * u), crackH);
-      p(-4, -2, 8, 2, '#22c55e');
-      p(-3, -2, 6, 1, '#86efac');
-      // Tiny emerald crystal shards flanking the fissure mouth
-      p(-6, -3, 2, 3, '#16a34a');
-      p(-6, -3, 1, 2, '#86efac');
-      p(5, -2, 2, 2, '#16a34a');
-      p(5, -2, 1, 1, '#86efac');
       for (let i = 0; i < 3; i++) {
         const ph = (now * 0.0009 + i * 0.33) % 1;
-        const bx = cx + (i - 1) * 4 + Math.sin(now * 0.005 + i) * 1.5;
-        const by = baseY - 4 - ph * crackH * 0.72;
+        const bx = Math.round(cx + (i - 1) * pxU * 3 + Math.sin(now * 0.005 + i) * pxU);
+        const by = Math.round(baseY - pxU * 3 - ph * drawH * 0.45);
         ctx.fillStyle = `rgba(187, 247, 208, ${(Math.sin(ph * Math.PI) * 0.92).toFixed(3)})`;
-        ctx.fillRect(Math.round(bx), Math.round(by), 2.5, 2.5);
+        ctx.fillRect(bx, by, pxU * 2, pxU * 2);
       }
     } else if (tid === 'lair_mill_cellar') {
-      // Slanted oak cellar bulkhead doors braced with forged iron & stone sill + warm lantern
-      const boxW = Math.round(w * 0.88);
-      const boxH = Math.round(ts * 0.96);
-      const left = cx - Math.round(boxW * 0.5);
-      const top = baseY - boxH;
-      // Stone cellar wall collar
-      ctx.fillStyle = '#6b7280';
-      ctx.fillRect(left - 2, top + 4, boxW + 4, boxH - 4);
-      ctx.strokeStyle = '#1f2937';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(left - 2, top + 4, boxW + 4, boxH - 4);
-      // Warm timber angled bulkhead doors
-      ctx.fillStyle = '#7c4a26';
-      ctx.fillRect(left + 2, top, boxW - 4, boxH - 5);
-      ctx.fillStyle = '#9a6035';
-      ctx.fillRect(left + 3, top + 1, Math.round((boxW - 8) * 0.48), boxH - 8);
-      ctx.fillRect(cx + 1, top + 1, Math.round((boxW - 8) * 0.48), boxH - 8);
-      // Center seam + dark stairwell crack glowing faintly amber
-      ctx.fillStyle = '#1b1109';
-      ctx.fillRect(cx - 1, top + 1, 3, boxH - 6);
-      ctx.fillStyle = `rgba(251, 191, 36, ${(0.58 * pulse).toFixed(3)})`;
-      ctx.fillRect(cx, top + 4, 1.5, boxH - 12);
-      // Iron hinge straps & pull rings
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(left + 3, top + Math.round(boxH * 0.28), boxW - 6, 2.5);
-      ctx.fillRect(left + 3, top + Math.round(boxH * 0.62), boxW - 6, 2.5);
-      // Stone descending threshold steps
-      ctx.fillStyle = '#9ca3af';
-      ctx.fillRect(left + 4, baseY - 5, boxW - 8, 5);
-      ctx.fillStyle = '#374151';
-      ctx.fillRect(left + 6, baseY - 3, boxW - 12, 2);
-      // Hanging warm cellar post lantern on right corner
-      ctx.fillStyle = '#292524';
-      ctx.fillRect(left + boxW + 1, top - 2, 3, boxH);
-      ctx.fillStyle = `rgba(253, 224, 71, ${(0.9 * pulse).toFixed(3)})`;
-      ctx.fillRect(left + boxW, top + 1, 5, 5);
+      // Warm cellar hearth crack flicker & lantern catchlight
+      ctx.fillStyle = `rgba(251, 191, 36, ${(0.55 * pulse).toFixed(3)})`;
+      ctx.fillRect(drawX + Math.round(25 * (drawW / 56)), drawY + Math.round(18 * (drawH / 48)), pxU * 2, Math.round(17 * (drawH / 48)));
+      if (pulse > 0.78) {
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.9)';
+        ctx.fillRect(drawX + Math.round(47 * (drawW / 56)), drawY + Math.round(18 * (drawH / 48)), pxU * 2, pxU * 2);
+      }
     } else if (tid === 'lair_whisper_hollow') {
-      // Ancient gnarled great-oak base with mossy roots framing a warm glowing root doorway
-      const trunkW = Math.round(w * 0.94);
-      const trunkH = Math.round(ts * 1.32);
-      const left = cx - Math.round(trunkW * 0.5);
-      // Gnarled buttress roots & broad trunk
-      ctx.fillStyle = '#4e331f';
-      ctx.beginPath();
-      ctx.moveTo(cx - halfW, baseY);
-      ctx.lineTo(left + 4, baseY - trunkH * 0.55);
-      ctx.lineTo(left + 6, baseY - trunkH);
-      ctx.lineTo(left + trunkW - 6, baseY - trunkH);
-      ctx.lineTo(left + trunkW - 4, baseY - trunkH * 0.55);
-      ctx.lineTo(cx + halfW, baseY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#23140b';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      // Bark highlights & leafy moss crown
-      ctx.fillStyle = '#6b462b';
-      ctx.fillRect(left + 9, baseY - trunkH + 4, 4, trunkH - 12);
-      ctx.fillRect(left + trunkW - 13, baseY - trunkH + 4, 4, trunkH - 12);
-      ctx.fillStyle = '#2f6b35';
-      ctx.beginPath();
-      ctx.ellipse(cx, baseY - trunkH, halfW * 0.96, Math.round(ts * 0.34), 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#4d9a4a';
-      ctx.beginPath();
-      ctx.ellipse(cx - 4, baseY - trunkH - 3, halfW * 0.64, Math.round(ts * 0.22), 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Hollow arched wooden doorway glowing warm amber inside
-      const doorW = Math.round(trunkW * 0.44);
-      const doorH = Math.round(trunkH * 0.58);
-      ctx.fillStyle = '#120b06';
-      ctx.beginPath();
-      ctx.arc(cx, baseY - doorH + Math.round(doorW * 0.5), doorW * 0.5, Math.PI, 0);
-      ctx.lineTo(cx + doorW * 0.5, baseY);
-      ctx.lineTo(cx - doorW * 0.5, baseY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = `rgba(251, 191, 36, ${(0.36 * pulse).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(cx, baseY - doorH * 0.45, doorW * 0.38, 0, Math.PI * 2);
-      ctx.fill();
-      // Tiny red forest toadstools at the root base
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(cx - halfW + 4, baseY - 4, 2, 4);
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(cx - halfW + 2, baseY - 6, 6, 3);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(cx + halfW - 7, baseY - 3, 2, 3);
-      ctx.fillStyle = '#fb923c';
-      ctx.fillRect(cx + halfW - 9, baseY - 5, 5, 2.5);
+      // Warm golden firefly gleam peeking from inside the hollow oak doorway
+      ctx.fillStyle = `rgba(251, 191, 36, ${(0.42 * pulse).toFixed(3)})`;
+      ctx.fillRect(cx - pxU * 3, baseY - pxU * 10, pxU * 6, pxU * 6);
+      ctx.fillStyle = `rgba(254, 240, 138, ${(0.72 * pulse).toFixed(3)})`;
+      ctx.fillRect(cx - pxU, baseY - pxU * 8, pxU * 2, pxU * 2);
     } else if (tid === 'lair_prospector_shaft') {
-      // Heavy timber-framed mine shaft entrance set into quarry rock with hanging lantern
-      const frameW = Math.round(w * 0.9);
-      const frameH = Math.round(ts * 1.24);
-      const left = cx - Math.round(frameW * 0.5);
-      const top = baseY - frameH;
-      // Quarry stone backing hill
-      ctx.fillStyle = '#4b5563';
-      ctx.beginPath();
-      ctx.moveTo(cx - halfW, baseY);
-      ctx.lineTo(cx - halfW * 0.85, top + 6);
-      ctx.lineTo(cx, top - 6);
-      ctx.lineTo(cx + halfW * 0.85, top + 6);
-      ctx.lineTo(cx + halfW, baseY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#1f2937';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      // Deep dark mine tunnel opening
-      const mouthW = Math.round(frameW * 0.62);
-      const mouthH = Math.round(frameH * 0.72);
-      ctx.fillStyle = '#090b10';
-      ctx.fillRect(cx - Math.round(mouthW * 0.5), baseY - mouthH, mouthW, mouthH);
-      // Heavy timber A-frame posts + lintel crossbeam
-      ctx.fillStyle = '#784421';
-      ctx.fillRect(cx - Math.round(mouthW * 0.5) - 5, baseY - mouthH - 4, 6, mouthH + 4);
-      ctx.fillRect(cx + Math.round(mouthW * 0.5) - 1, baseY - mouthH - 4, 6, mouthH + 4);
-      ctx.fillRect(cx - Math.round(mouthW * 0.5) - 7, baseY - mouthH - 7, mouthW + 14, 7);
-      ctx.strokeStyle = '#291509';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(cx - Math.round(mouthW * 0.5) - 7, baseY - mouthH - 7, mouthW + 14, 7);
-      // Rusty minecart rail stub emerging from shaft
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(cx - 5, baseY - 7, 2, 9);
-      ctx.fillRect(cx + 3, baseY - 7, 2, 9);
-      // Warm swaying oil lantern hung from the top beam
-      const swing = Math.sin(now * 0.0032) * 1.4;
-      const lx = cx + Math.round(mouthW * 0.24) + swing;
-      const ly = baseY - mouthH + 3;
-      ctx.fillStyle = `rgba(251, 191, 36, ${(0.32 * pulse).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(lx, ly + 2, 9, 0, Math.PI * 2);
-      ctx.fill();
+      // Gentle swaying oil lantern hanging from the top timber lintel
+      const swingPx = Math.round(Math.sin(now * 0.0032) * pxU);
+      const lx = drawX + Math.round(33 * (drawW / 56)) + swingPx;
+      const ly = drawY + Math.round(20 * (drawH / 48));
+      ctx.fillStyle = '#291509';
+      ctx.fillRect(lx, ly - pxU * 2, pxU, pxU * 2);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(lx - pxU, ly, pxU * 3, pxU * 4);
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(Math.round(lx - 2), Math.round(ly), 4, 5);
+      ctx.fillRect(lx, ly + pxU, pxU, pxU * 2);
     } else if (tid === 'lair_goblin_hut') {
-      // Crooked timber-and-thatch Goblin Raider Hut with glowing open doorway & chimney smoke
-      const hutW = Math.round(w * 0.94);
-      const wallH = Math.round(ts * 0.72);
-      const roofH = Math.round(ts * 0.64);
-      const left = cx - Math.round(hutW * 0.5);
-      const wallTop = baseY - wallH;
-      // Smoky stovepipe chimney on right roof slope
-      const chimX = cx + Math.round(hutW * 0.24);
-      const chimY = wallTop - roofH + 5;
-      ctx.fillStyle = '#374151';
-      ctx.fillRect(chimX, chimY, 6, 14);
+      // Cozy firelit doorway flicker & rising crisp pixel chimney smoke puffs
+      ctx.fillStyle = `rgba(251, 146, 60, ${(0.52 * pulse).toFixed(3)})`;
+      ctx.fillRect(drawX + Math.round(23 * (drawW / 56)), drawY + Math.round(33 * (drawH / 48)), Math.round(10 * (drawW / 56)), Math.round(11 * (drawH / 48)));
+      const chimX = drawX + Math.round(40 * (drawW / 56));
+      const chimY = drawY + Math.round(4 * (drawH / 48));
       for (let i = 0; i < 3; i++) {
         const ph = (now * 0.00055 + i * 0.33) % 1;
-        const sx = chimX + 3 + Math.sin(now * 0.002 + i * 2) * 4 + ph * 6;
-        const sy = chimY - 2 - ph * 18;
-        ctx.fillStyle = `rgba(203, 213, 225, ${(Math.sin(ph * Math.PI) * 0.45).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 3 + ph * 3.5, 0, Math.PI * 2);
-        ctx.fill();
+        const sx = Math.round(chimX + Math.sin(now * 0.002 + i * 2) * pxU * 2 + ph * pxU * 4);
+        const sy = Math.round(chimY - ph * pxU * 11);
+        const puff = pxU * (ph > 0.5 ? 3 : 2);
+        ctx.fillStyle = `rgba(214, 211, 209, ${(Math.sin(ph * Math.PI) * 0.45).toFixed(3)})`;
+        ctx.fillRect(sx, sy, puff, puff);
       }
-      // Patchwork plank walls
-      ctx.fillStyle = '#6b4226';
-      ctx.fillRect(left + 3, wallTop, hutW - 6, wallH);
-      ctx.strokeStyle = '#24140a';
-      ctx.lineWidth = 1.4;
-      ctx.strokeRect(left + 3, wallTop, hutW - 6, wallH);
-      // Crooked thatched raider roof
-      ctx.fillStyle = '#92400e';
-      ctx.beginPath();
-      ctx.moveTo(left - 4, wallTop + 3);
-      ctx.lineTo(cx - 2, wallTop - roofH);
-      ctx.lineTo(left + hutW + 5, wallTop + 1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#b45309';
-      ctx.beginPath();
-      ctx.moveTo(left + 1, wallTop + 1);
-      ctx.lineTo(cx - 2, wallTop - roofH + 3);
-      ctx.lineTo(cx + Math.round(hutW * 0.26), wallTop + 1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#2c1507';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(left - 4, wallTop + 3);
-      ctx.lineTo(cx - 2, wallTop - roofH);
-      ctx.lineTo(left + hutW + 5, wallTop + 1);
-      ctx.closePath();
-      ctx.stroke();
-      // Glowing firelit hut doorway + tiny wooden goblin shield emblem
-      const dW = Math.round(hutW * 0.34);
-      const dH = Math.round(wallH * 0.78);
-      ctx.fillStyle = '#180d07';
-      ctx.fillRect(cx - Math.round(dW * 0.5), baseY - dH, dW, dH);
-      ctx.fillStyle = `rgba(251, 146, 60, ${(0.55 * pulse).toFixed(3)})`;
-      ctx.fillRect(cx - Math.round(dW * 0.32), baseY - dH + 4, Math.round(dW * 0.64), dH - 5);
-      // Crimson goblin war banner tag beside door
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(left + 7, wallTop + 5, 5, 9);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(left + 8.5, wallTop + 7, 2, 2);
     } else if (tid === 'lair_spider_hollow') {
-      // Dark woodland rock cavern arch draped in silvery silk cobwebs
-      const archH = Math.round(ts * 1.24);
-      ctx.fillStyle = '#334155';
-      ctx.beginPath();
-      ctx.moveTo(cx - halfW, baseY);
-      ctx.lineTo(cx - halfW * 0.8, baseY - archH * 0.78);
-      ctx.lineTo(cx, baseY - archH);
-      ctx.lineTo(cx + halfW * 0.8, baseY - archH * 0.78);
-      ctx.lineTo(cx + halfW, baseY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      // Shadowed cavern opening
-      const caveW = Math.round(w * 0.52);
-      const caveH = Math.round(archH * 0.72);
-      ctx.fillStyle = '#070910';
-      ctx.beginPath();
-      ctx.arc(cx, baseY - caveH + caveW * 0.45, caveW * 0.5, Math.PI, 0);
-      ctx.lineTo(cx + caveW * 0.5, baseY);
-      ctx.lineTo(cx - caveW * 0.5, baseY);
-      ctx.closePath();
-      ctx.fill();
-      // Silvery spider-silk strands criss-crossing the upper cavern mouth
-      ctx.strokeStyle = `rgba(226, 232, 240, ${(0.62 + 0.18 * pulse).toFixed(3)})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(cx - caveW * 0.48, baseY - caveH * 0.75);
-      ctx.lineTo(cx + caveW * 0.46, baseY - caveH * 0.45);
-      ctx.moveTo(cx + caveW * 0.48, baseY - caveH * 0.8);
-      ctx.lineTo(cx - caveW * 0.42, baseY - caveH * 0.38);
-      ctx.moveTo(cx - caveW * 0.25, baseY - caveH * 0.94);
-      ctx.lineTo(cx + caveW * 0.3, baseY - caveH * 0.7);
-      ctx.stroke();
-      // Twin faint crimson spider eyes glinting in the dark
+      // Twin crisp pixel crimson spider eyes glinting inside the shadowed cavern mouth
       ctx.fillStyle = `rgba(248, 113, 113, ${(0.55 + 0.45 * pulse).toFixed(3)})`;
-      ctx.fillRect(cx - 4, baseY - Math.round(caveH * 0.4), 2, 2);
-      ctx.fillRect(cx + 2, baseY - Math.round(caveH * 0.4), 2, 2);
+      ctx.fillRect(cx - pxU * 3, baseY - pxU * 10, pxU * 2, pxU * 2);
+      ctx.fillRect(cx + pxU, baseY - pxU * 10, pxU * 2, pxU * 2);
     } else {
-      // Blighted Root Cavern (and default atmospheric ancient root/stone archway)
-      const archH = Math.round(ts * 1.28);
-      ctx.fillStyle = '#2e2438';
-      ctx.beginPath();
-      ctx.moveTo(cx - halfW, baseY);
-      ctx.lineTo(cx - halfW * 0.82, baseY - archH * 0.78);
-      ctx.lineTo(cx, baseY - archH);
-      ctx.lineTo(cx + halfW * 0.82, baseY - archH * 0.78);
-      ctx.lineTo(cx + halfW, baseY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#140f1c';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      // Bioluminescent root cavern opening
-      const caveW = Math.round(w * 0.52);
-      const caveH = Math.round(archH * 0.72);
-      ctx.fillStyle = '#090612';
-      ctx.beginPath();
-      ctx.arc(cx, baseY - caveH + caveW * 0.45, caveW * 0.5, Math.PI, 0);
-      ctx.lineTo(cx + caveW * 0.5, baseY);
-      ctx.lineTo(cx - caveW * 0.5, baseY);
-      ctx.closePath();
-      ctx.fill();
-      const sporeGlow = ctx.createRadialGradient(cx, baseY - caveH * 0.45, 2, cx, baseY - caveH * 0.45, caveW * 0.85);
-      sporeGlow.addColorStop(0, `rgba(192, 132, 252, ${(0.65 * pulse).toFixed(3)})`);
-      sporeGlow.addColorStop(0.55, `rgba(52, 211, 153, ${(0.25 * pulse).toFixed(3)})`);
-      sporeGlow.addColorStop(1, 'rgba(52, 211, 153, 0)');
-      ctx.fillStyle = sporeGlow;
-      ctx.fillRect(cx - caveW, baseY - caveH, caveW * 2, caveH);
-      // Glowing fungal caps along the roots
-      ctx.fillStyle = '#c084fc';
-      ctx.fillRect(cx - halfW + 4, baseY - 7, 6, 3);
-      ctx.fillStyle = '#34d399';
-      ctx.fillRect(cx + halfW - 10, baseY - 6, 6, 3);
+      // Bioluminescent rising pixel spore motes drifting out of the root cavern
       for (let i = 0; i < 3; i++) {
         const ph = (now * 0.00075 + i * 0.33) % 1;
-        const sx = cx + (i - 1) * 5 + Math.sin(now * 0.004 + i) * 2;
-        const sy = baseY - 5 - ph * caveH * 0.85;
+        const sx = Math.round(cx + (i - 1) * pxU * 4 + Math.sin(now * 0.004 + i) * pxU * 2);
+        const sy = Math.round(baseY - pxU * 4 - ph * drawH * 0.5);
         ctx.fillStyle =
           i % 2 === 0
             ? `rgba(216, 180, 254, ${(Math.sin(ph * Math.PI) * 0.9).toFixed(3)})`
             : `rgba(110, 231, 183, ${(Math.sin(ph * Math.PI) * 0.9).toFixed(3)})`;
-        ctx.fillRect(Math.round(sx), Math.round(sy), 2.5, 2.5);
+        ctx.fillRect(sx, sy, pxU * 2, pxU * 2);
       }
     }
 
