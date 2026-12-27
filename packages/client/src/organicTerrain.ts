@@ -2,27 +2,28 @@ import type { TileType } from '@lutik/shared';
 import { hash2d } from './pixelArt';
 
 /**
- * Continuous Sub-Tile 16-Bit Organic Terrain Baker
+ * Continuous Sub-Tile 16-Bit Organic Terrain Baker (Handcrafted Pixel-Art Craft Edition)
  *
- * Breaks the visible 32x32 tile grid completely while keeping 100% crisp integer-pixel
- * 16-bit art (zero blurry filters or alpha-splatted gradients):
- *   1. Pre-bakes seamless 128x128 (4x4 tile!) handcrafted pixel-art texture sheets for
- *      meadow grass, coastal sand, worn loam dirt, fine medieval flagstones, alpine snow,
- *      and glacial ice so large fields never show a 32px wallpaper beat.
- *   2. Evaluates domain-warped multi-octave value noise + bilinear tile-center biome weights
- *      per native pixel so coastlines, sandy beaches, country trails, ponds, and plazas curve
- *      organically across tile boundaries with sweeping 16–24px natural bends instead of 32px blocks.
- *   3. Quantizes transitions into crisp hand-crafted 16-bit pixel skirts (wet tide-sand,
- *      sparkling seafoam, turquoise shallows, coastal dune-sage, mossy earth shoulders,
- *      and scattered stepping-edge cobbles) and cuts clean transparent water windows so
- *      live animated rippling ocean/pond water shines straight through curved shorelines.
+ * Breaks the visible 32x32 tile grid completely while keeping 100% calm, authentic
+ * 16-bit pixel art (zero procedural camo blobs, zero spray-paint orphan pixels, zero brick-grid fatigue):
+ *   1. Pre-bakes seamless 128x128 (4x4 tile!) calm handcrafted pixel-art sheets:
+ *        - Meadow Grass: serene sunlit base with subtle broad warmth & hand-pixeled 3-blade grass tufts
+ *        - Coastal Sand: silky warm beach base with delicate sparse curved wind-ripple arcs & shells
+ *        - Packed Loam Dirt: calm sun-baked country lane earth with gentle compacted streaks & pebbles
+ *        - Medieval Flagstones: quiet, varied-height irregular European sandstone pavers (soft mortar)
+ *        - Alpine Snow & Glacial Ice
+ *   2. Evaluates smooth multi-octave domain-warped bilinear biome contours per native pixel so roads,
+ *      beaches, coastlines, lagoons, and plazas sweep diagonally & organically in any direction.
+ *   3. Renders clean, cohesive, directionally-lit 16-bit pixel ledges (sunlit north/west rims,
+ *      grounded south/east lip drop-shadows, smooth curved seafoam ribbons & wet tide-sand)
+ *      with ZERO 1px random salt-and-pepper noise, cutting transparent curved water windows so
+ *      live animated rippling water shines straight through coastlines & ponds.
  */
 
 const SHEET_SIZE = 128;
 const SHEET_MASK = SHEET_SIZE - 1;
 const TILE_PX = 32;
 
-// Biome enum indices for ultra-fast stack-allocated scoring (zero GC per pixel!)
 const B_GRASS = 0;
 const B_SAND = 1;
 const B_PATH = 2;
@@ -64,31 +65,6 @@ function valueNoise2D(x: number, y: number, seed: number): number {
   return nx0 + (nx1 - nx0) * v;
 }
 
-/** Seamless toroidal 2D value noise in [-1, 1] over period P (power of two) for 128x128 tile sheets. */
-function periodicNoise2D(x: number, y: number, period: number, seed: number): number {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const xf = x - xi;
-  const yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const mask = period - 1;
-
-  const x0 = xi & mask;
-  const x1 = (xi + 1) & mask;
-  const y0 = yi & mask;
-  const y1 = (yi + 1) & mask;
-
-  const n00 = (hash2d(x0, y0, seed) & 1023) / 511.5 - 1;
-  const n10 = (hash2d(x1, y0, seed) & 1023) / 511.5 - 1;
-  const n01 = (hash2d(x0, y1, seed) & 1023) / 511.5 - 1;
-  const n11 = (hash2d(x1, y1, seed) & 1023) / 511.5 - 1;
-
-  const nx0 = n00 + (n10 - n00) * u;
-  const nx1 = n01 + (n11 - n01) * u;
-  return nx0 + (nx1 - nx0) * v;
-}
-
 function setSheetPx(buf: Uint32Array, x: number, y: number, col: number): void {
   buf[((y & SHEET_MASK) << 7) | (x & SHEET_MASK)] = col;
 }
@@ -113,157 +89,240 @@ interface BiomeTextureSheets {
 
 let cachedSheets: BiomeTextureSheets | null = null;
 
+/**
+ * Calm, serene storybook meadow turf (128x128):
+ * Pure matte 16-bit meadow base (ZERO algorithmic noise rings or blobs!) brought to life
+ * by naturally grouped clusters of hand-pixeled grass tufts, subtle sunlit turf patches,
+ * clover clusters, and rare tiny wildflowers (just like Minish Cap / Stardew Valley).
+ */
 function buildGrassSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const cDeep = hexToPacked('#48732a');
-  const cMid = hexToPacked('#507e30');
-  const cLit = hexToPacked('#588836');
-  const cSun = hexToPacked('#60923b');
-  const cRoot = hexToPacked('#3b6322');
-  const cBladeMid = hexToPacked('#629639');
-  const cBladeTip = hexToPacked('#7db549');
-  const cButtercup = hexToPacked('#e8b748');
-  const cButterHi = hexToPacked('#fff2a6');
-  const cClover = hexToPacked('#dcebc2');
+  const cBase = hexToPacked('#548333');
+  const cPatchLit = hexToPacked('#5b8c38');
+  const cPatchShade = hexToPacked('#4d7a2e');
+  const cRoot = hexToPacked('#3f6924');
+  const cBladeMid = hexToPacked('#63983b');
+  const cBladeTip = hexToPacked('#79b348');
+  const cCloverDark = hexToPacked('#447027');
+  const cCloverLit = hexToPacked('#68a13f');
+  const cButtercup = hexToPacked('#ebd067');
+  const cDaisy = hexToPacked('#f2f5df');
 
-  // 1. Broad seamless rolling meadow sunlight & shade contours spanning 4x4 tiles
-  for (let y = 0; y < SHEET_SIZE; y++) {
-    const row = y << 7;
-    for (let x = 0; x < SHEET_SIZE; x++) {
-      const broad =
-        periodicNoise2D(x / 32, y / 32, 4, 101) * 0.65 +
-        periodicNoise2D(x / 16, y / 16, 8, 137) * 0.35;
-      const grain = (hash2d(x, y, 173) & 31);
-      let col = cMid;
-      if (broad > 0.34) col = cSun;
-      else if (broad > 0.08) col = cLit;
-      else if (broad < -0.22) col = cDeep;
-      if (grain === 0) col = cLit;
-      else if (grain === 1) col = cDeep;
-      buf[row | x] = col;
-    }
+  buf.fill(cBase);
+
+  // 1. Hand-placed soft irregular micro-patches of sunlit/shaded grass (organic pixel shapes, zero rings!)
+  const turfPatches: Array<[number, number, number, number, boolean]> = [
+    [14, 18, 9, 4, true],
+    [52, 12, 11, 5, false],
+    [94, 24, 10, 4, true],
+    [28, 56, 12, 5, false],
+    [76, 48, 10, 4, true],
+    [112, 64, 9, 5, false],
+    [18, 96, 11, 4, true],
+    [64, 90, 10, 5, true],
+    [104, 108, 11, 4, false]
+  ];
+  for (const [px0, py0, pw, ph, lit] of turfPatches) {
+    const col = lit ? cPatchLit : cPatchShade;
+    fillSheetRect(buf, px0 + 1, py0, pw - 2, ph, col);
+    fillSheetRect(buf, px0, py0 + 1, pw, Math.max(1, ph - 2), col);
   }
 
-  // 2. Non-periodic delicate 1px grass wisps scattered organically across 128x128
-  for (let i = 0; i < 42; i++) {
-    const tx = hash2d(i, 1, 211) & SHEET_MASK;
-    const ty = hash2d(i, 2, 223) & SHEET_MASK;
-    const compact = i % 3 !== 0;
-    setSheetPx(buf, tx, ty + 2, cRoot);
-    setSheetPx(buf, tx + 1, ty + 2, cRoot);
-    setSheetPx(buf, tx, ty + 1, cBladeMid);
-    setSheetPx(buf, tx + 1, ty + 1, cBladeMid);
-    setSheetPx(buf, tx - 1, ty, cBladeTip);
-    if (!compact) {
+  // 2. Organically clustered 16-bit grass tufts (natural groups of 2-3 tufts with serene open lawn between!)
+  const tuftClusters: Array<[number, number]> = [
+    [12, 14], [19, 17],
+    [46, 22], [53, 25], [49, 30],
+    [88, 14], [96, 18],
+    [114, 34],
+    [22, 48], [29, 52],
+    [68, 44], [75, 47], [71, 53],
+    [106, 58], [113, 62],
+    [14, 82], [21, 86], [17, 91],
+    [54, 78], [62, 82],
+    [92, 86], [99, 90], [95, 96],
+    [36, 110], [43, 114],
+    [78, 112], [85, 116],
+    [116, 106]
+  ];
+  for (let i = 0; i < tuftClusters.length; i++) {
+    const [tx, ty] = tuftClusters[i];
+    const style = hash2d(i, 3, 229) % 3;
+    if (style === 0) {
+      // Classic 3-blade curved 16-bit meadow tuft
+      setSheetPx(buf, tx, ty + 2, cRoot);
+      setSheetPx(buf, tx + 1, ty + 2, cRoot);
       setSheetPx(buf, tx + 2, ty + 2, cRoot);
+      setSheetPx(buf, tx, ty + 1, cBladeMid);
+      setSheetPx(buf, tx + 1, ty + 1, cBladeTip);
       setSheetPx(buf, tx + 2, ty + 1, cBladeMid);
+      setSheetPx(buf, tx - 1, ty, cBladeTip);
+      setSheetPx(buf, tx + 3, ty, cBladeMid);
+    } else if (style === 1) {
+      // Compact 2-blade wisp
+      setSheetPx(buf, tx, ty + 2, cRoot);
+      setSheetPx(buf, tx + 1, ty + 2, cRoot);
+      setSheetPx(buf, tx, ty + 1, cBladeMid);
+      setSheetPx(buf, tx + 1, ty + 1, cBladeMid);
+      setSheetPx(buf, tx - 1, ty, cBladeMid);
       setSheetPx(buf, tx + 2, ty, cBladeTip);
     } else {
-      setSheetPx(buf, tx + 2, ty, cBladeMid);
+      // Cozy tiny 3-leaf ground clover cluster
+      setSheetPx(buf, tx, ty + 1, cCloverDark);
+      setSheetPx(buf, tx + 1, ty + 1, cCloverDark);
+      setSheetPx(buf, tx + 2, ty + 1, cCloverDark);
+      setSheetPx(buf, tx, ty, cCloverLit);
+      setSheetPx(buf, tx + 2, ty, cCloverLit);
+      setSheetPx(buf, tx + 1, ty - 1, cBladeTip);
     }
   }
 
-  // 3. Rare subtle wildflower / clover specks (never repetitive)
-  for (let i = 0; i < 5; i++) {
-    const fx = hash2d(i, 7, 251) & SHEET_MASK;
-    const fy = hash2d(i, 9, 269) & SHEET_MASK;
-    if (i < 3) {
-      setSheetPx(buf, fx, fy + 1, cRoot);
-      setSheetPx(buf, fx + 1, fy + 1, cRoot);
-      setSheetPx(buf, fx, fy, cClover);
-      setSheetPx(buf, fx + 2, fy + 1, cClover);
-    } else {
-      setSheetPx(buf, fx, fy + 1, cRoot);
-      setSheetPx(buf, fx + 1, fy + 1, cRoot);
-      setSheetPx(buf, fx, fy, cButtercup);
-      setSheetPx(buf, fx + 1, fy, cButterHi);
-    }
+  // 3. Rare delicate meadow flower accents tucked beside grass clusters
+  const blossoms: Array<[number, number, boolean]> = [
+    [24, 15, true],
+    [74, 51, false],
+    [98, 88, true],
+    [40, 113, false]
+  ];
+  for (const [fx, fy, isDaisy] of blossoms) {
+    setSheetPx(buf, fx, fy + 1, cRoot);
+    setSheetPx(buf, fx + 1, fy + 1, cRoot);
+    setSheetPx(buf, fx, fy, isDaisy ? cDaisy : cButtercup);
+    setSheetPx(buf, fx + 1, fy, cCloverLit);
   }
   return buf;
 }
 
+/**
+ * Calm golden coastal beach sand (128x128):
+ * Pure silky warm sand base (ZERO stripes or 128px vertical bands!) accented with sparse,
+ * delicate hand-pixeled curved wind-ripple arcs, smooth beach pebbles, and rare tiny shells.
+ */
 function buildSandSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const cHollow = hexToPacked('#ceb076');
-  const cBase = hexToPacked('#d8b980');
-  const cWarm = hexToPacked('#e0c38b');
-  const cCrest = hexToPacked('#e8ce9a');
-  const cSparkle = hexToPacked('#f2deb2');
-  const cGrainDark = hexToPacked('#c4a46b');
-  const cPebDark = hexToPacked('#997c4d');
-  const cPebMid = hexToPacked('#bfa16f');
-  const cShell = hexToPacked('#f4e8d2');
+  const cBase = hexToPacked('#ddc089');
+  const cSoftLit = hexToPacked('#e3c792');
+  const cSoftSh = hexToPacked('#d6b881');
+  const cArcHi = hexToPacked('#ebd5a6');
+  const cArcSh = hexToPacked('#cca972');
+  const cPebDark = hexToPacked('#a38657');
+  const cPebMid = hexToPacked('#c4a876');
+  const cShell = hexToPacked('#f4ead6');
+  const cShellHi = hexToPacked('#fffaf0');
 
-  // Sweeping diagonal wind-carved beach ripples spanning 4x4 tiles continuously
-  for (let y = 0; y < SHEET_SIZE; y++) {
-    const row = y << 7;
-    for (let x = 0; x < SHEET_SIZE; x++) {
-      const swell =
-        periodicNoise2D(x / 32, y / 32, 4, 307) * 0.65 +
-        periodicNoise2D(x / 16, y / 16, 8, 331) * 0.35;
-      // Gentle wind-ripple phase tilted slightly across the beach (periodic on 128px!)
-      const rippleWave = Math.sin(((x + y * 3) * Math.PI * 2) / 64 + swell * 2.1);
-      const val = swell * 0.65 + rippleWave * 0.35;
-      const g = hash2d(x, y, 353) & 31;
-      let col = cBase;
-      if (val > 0.42) col = cCrest;
-      else if (val > 0.12) col = cWarm;
-      else if (val < -0.26) col = cHollow;
-      if (g === 0) col = cSparkle;
-      else if (g === 1) col = cGrainDark;
-      buf[row | x] = col;
+  buf.fill(cBase);
+
+  // Subtle hand-placed elongated wind-sculpted dune cushions (irregular, low-contrast, zero stripes!)
+  const duneCushions: Array<[number, number, number, number, boolean]> = [
+    [12, 16, 14, 4, true],
+    [68, 22, 16, 4, false],
+    [104, 44, 13, 3, true],
+    [26, 62, 15, 4, false],
+    [78, 72, 14, 4, true],
+    [16, 102, 15, 4, true],
+    [88, 108, 16, 4, false]
+  ];
+  for (const [dx, dy, dw, dh, lit] of duneCushions) {
+    const col = lit ? cSoftLit : cSoftSh;
+    fillSheetRect(buf, dx + 2, dy, dw - 4, dh, col);
+    fillSheetRect(buf, dx, dy + 1, dw, Math.max(1, dh - 2), col);
+  }
+
+  // Sparse, delicate hand-pixeled curved wind-ripple wisps (asymmetric & natural!)
+  const ripples: Array<[number, number, number]> = [
+    [14, 14, 8], [58, 10, 7], [96, 26, 9],
+    [34, 42, 7], [82, 48, 8], [114, 62, 7],
+    [18, 76, 9], [64, 84, 7], [102, 92, 8],
+    [42, 114, 8], [86, 118, 7]
+  ];
+  for (const [rx, ry, len] of ripples) {
+    for (let k = 0; k < len; k++) {
+      const arch = k >= 2 && k <= len - 3 ? -1 : 0;
+      setSheetPx(buf, rx + k, ry + arch, cArcHi);
+      if (k >= 1 && k <= len - 2) {
+        setSheetPx(buf, rx + k, ry + arch + 1, cArcSh);
+      }
     }
   }
 
-  // Sparse smooth coastal pebbles & rare tiny pearlescent shells
-  for (let i = 0; i < 10; i++) {
-    const px0 = hash2d(i, 3, 379) & SHEET_MASK;
-    const py0 = hash2d(i, 5, 397) & SHEET_MASK;
-    if (i < 7) {
+  // Sparse smooth beach pebbles & rare pearlescent coastal shells
+  const scatter: Array<[number, number, boolean]> = [
+    [26, 28, false], [74, 34, true], [110, 18, false],
+    [48, 66, false], [92, 74, true], [22, 94, false],
+    [66, 104, false], [112, 112, true]
+  ];
+  for (const [px0, py0, isShell] of scatter) {
+    if (!isShell) {
       fillSheetRect(buf, px0, py0 + 1, 2, 1, cPebDark);
       fillSheetRect(buf, px0, py0, 2, 1, cPebMid);
-      setSheetPx(buf, px0, py0, cCrest);
+      setSheetPx(buf, px0, py0, cArcHi);
     } else {
       fillSheetRect(buf, px0, py0 + 1, 3, 1, cPebDark);
       fillSheetRect(buf, px0, py0, 2, 1, cShell);
-      setSheetPx(buf, px0 + 1, py0, cSparkle);
+      setSheetPx(buf, px0 + 1, py0, cShellHi);
     }
   }
   return buf;
 }
 
+/**
+ * Calm sun-baked packed-earth country trail (128x128):
+ * Pure serene matte sandy-loam clay (ZERO brown bullseye rings or camo blobs!) with
+ * subtle compacted-soil grain patches, delicate footpath streaks, and sparse warm pebbles.
+ */
 function buildPathSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const cShade = hexToPacked('#8d6943');
-  const cBase = hexToPacked('#9a754c');
-  const cWarm = hexToPacked('#a57f55');
-  const cDust = hexToPacked('#b28c61');
-  const cPebShade = hexToPacked('#705132');
-  const cPebBody = hexToPacked('#b8936a');
-  const cPebHi = hexToPacked('#d1b38c');
+  const cBase = hexToPacked('#a37e55');
+  const cSoftLit = hexToPacked('#aa855c');
+  const cSoftSh = hexToPacked('#9b764e');
+  const cStreakHi = hexToPacked('#b28e65');
+  const cStreakSh = hexToPacked('#906c46');
+  const cPebShade = hexToPacked('#7a5b3b');
+  const cPebBody = hexToPacked('#bc986f');
+  const cPebHi = hexToPacked('#d4b68f');
 
-  for (let y = 0; y < SHEET_SIZE; y++) {
-    const row = y << 7;
-    for (let x = 0; x < SHEET_SIZE; x++) {
-      const n =
-        periodicNoise2D(x / 32, y / 32, 4, 419) * 0.62 +
-        periodicNoise2D(x / 16, y / 16, 8, 443) * 0.38;
-      const g = hash2d(x, y, 461) & 23;
-      let col = cBase;
-      if (n > 0.34) col = cDust;
-      else if (n > 0.08) col = cWarm;
-      else if (n < -0.22) col = cShade;
-      if (g === 0) col = cDust;
-      else if (g === 1) col = cShade;
-      buf[row | x] = col;
-    }
+  buf.fill(cBase);
+
+  // Subtle irregular hand-placed compacted-earth patches (zero circular noise rings!)
+  const earthPatches: Array<[number, number, number, number, boolean]> = [
+    [10, 14, 12, 4, true],
+    [56, 20, 14, 4, false],
+    [98, 12, 11, 4, true],
+    [28, 52, 13, 4, false],
+    [74, 58, 12, 4, true],
+    [110, 76, 11, 4, false],
+    [18, 92, 14, 4, true],
+    [66, 102, 13, 4, false]
+  ];
+  for (const [ex, ey, ew, eh, lit] of earthPatches) {
+    const col = lit ? cSoftLit : cSoftSh;
+    fillSheetRect(buf, ex + 2, ey, ew - 4, eh, col);
+    fillSheetRect(buf, ex, ey + 1, ew, Math.max(1, eh - 2), col);
   }
 
-  // Asymmetric small sun-baked trail pebbles (never grid-stamped!)
-  for (let i = 0; i < 16; i++) {
-    const px0 = hash2d(i, 4, 487) & SHEET_MASK;
-    const py0 = hash2d(i, 8, 503) & SHEET_MASK;
-    const pw = i % 3 === 0 ? 3 : 2;
+  // Delicate hand-pixeled packed-earth streaks
+  const streaks: Array<[number, number, number, boolean]> = [
+    [16, 16, 6, true], [44, 12, 5, false], [86, 24, 7, true],
+    [22, 38, 5, false], [64, 42, 6, true], [104, 46, 5, false],
+    [14, 68, 6, true], [52, 72, 7, false], [92, 78, 5, true],
+    [32, 98, 6, false], [76, 108, 7, true], [112, 114, 5, false]
+  ];
+  for (const [sx, sy, len, bright] of streaks) {
+    fillSheetRect(buf, sx, sy, len, 1, bright ? cStreakHi : cStreakSh);
+  }
+
+  // Sparse hand-sculpted warm trail pebbles (organically clustered, never grid-stamped!)
+  const pebbles: Array<[number, number, number]> = [
+    [24, 24, 2], [29, 27, 2],
+    [72, 18, 3],
+    [106, 34, 2],
+    [40, 56, 2], [46, 59, 3],
+    [86, 62, 2],
+    [18, 84, 3],
+    [64, 88, 2], [70, 91, 2],
+    [102, 102, 2],
+    [34, 118, 2]
+  ];
+  for (const [px0, py0, pw] of pebbles) {
     fillSheetRect(buf, px0, py0 + 1, pw, 1, cPebShade);
     fillSheetRect(buf, px0, py0, pw, 1, cPebBody);
     setSheetPx(buf, px0, py0, cPebHi);
@@ -272,65 +331,67 @@ function buildPathSheet(): Uint32Array {
 }
 
 /**
- * Builds a seamless 128x128 fine-scale hand-laid medieval cobblestone courtyard sheet!
- * Stones are 5–10px wide x 5–7px tall (2x finer masonry scale than chunky 19px blocks),
- * with warm sandstone-slate variation, sunlit top-left bevels, and subtle mortar moss.
+ * Quiet, sunlit medieval sandstone-flagstone courtyard sheet (128x128):
+ * Mixed-height irregular flagstones (7..14px wide x 7..11px tall — neither chunky 19px blocks
+ * nor busy uniform 8px brick rows!) with soft warm mortar & calm bevel contrast so characters,
+ * buildings, and market stalls pop cleanly against the ground!
  */
 function buildStoneSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const mortar = hexToPacked('#595248');
+  // Quiet, low-contrast warm sandstone palette (eliminates chainmail/brick visual fatigue!)
+  const mortar = hexToPacked('#6b6359');
   const tones = [
-    hexToPacked('#867d70'),
-    hexToPacked('#7d7467'),
-    hexToPacked('#8e8577'),
-    hexToPacked('#766e62'),
-    hexToPacked('#8a8071')
+    hexToPacked('#877f73'),
+    hexToPacked('#81796e'),
+    hexToPacked('#8d8579'),
+    hexToPacked('#7c7469'),
+    hexToPacked('#898074')
   ];
-  const hiTone = hexToPacked('#a39a8c');
-  const sideHi = hexToPacked('#948b7e');
-  const shTone = hexToPacked('#665e54');
-  const wearDark = hexToPacked('#6c6459');
-  const mossDark = hexToPacked('#466e28');
-  const mossLit = hexToPacked('#6aa13e');
+  const hiTone = hexToPacked('#999185');
+  const sideHi = hexToPacked('#91897d');
+  const shTone = hexToPacked('#736b61');
+  const wearDark = hexToPacked('#776f65');
+  const mossDark = hexToPacked('#4c752d');
+  const mossLit = hexToPacked('#6da342');
 
   buf.fill(mortar);
 
-  // Lay varied courses summing seamlessly to 128px vertically (16 courses of 8px each)
-  const courseH = 8;
-  for (let rowIdx = 0; rowIdx < SHEET_SIZE / courseH; rowIdx++) {
-    const y0 = rowIdx * courseH;
-    // Generate stone widths along this course summing cleanly to 128px
+  // Varied course heights summing cleanly to 128px (breaks rigid uniform brick-row rhythm!)
+  const courseHeights = [10, 8, 11, 9, 8, 10, 9, 11, 8, 10, 9, 8, 9, 8]; // sum = 128
+  let y0 = 0;
+  for (let rowIdx = 0; rowIdx < courseHeights.length; rowIdx++) {
+    const courseH = courseHeights[rowIdx];
     let x = 0;
     let stoneIdx = 0;
-    const xOffset = (rowIdx % 2 === 0 ? 0 : 5) + ((rowIdx * 3) % 4);
+    const xOffset = (hash2d(rowIdx, 11, 523) % 13);
     while (x < SHEET_SIZE) {
       const remaining = SHEET_SIZE - x;
-      let sw = remaining <= 12 ? remaining : 7 + (hash2d(stoneIdx, rowIdx, 541) % 6);
-      if (remaining - sw > 0 && remaining - sw < 6) {
+      let sw = remaining <= 15 ? remaining : 8 + (hash2d(stoneIdx, rowIdx, 541) % 7); // 8..14px varied slabs
+      if (remaining - sw > 0 && remaining - sw < 7) {
         sw = Math.floor(remaining / 2);
       }
       const sx = (x + xOffset) & SHEET_MASK;
-      const bodyW = Math.max(4, sw - 1);
-      const bodyH = courseH - 1;
+      const bodyW = Math.max(5, sw - 1);
+      const bodyH = Math.max(5, courseH - 1);
       const tone = tones[(hash2d(stoneIdx, rowIdx, 563) + rowIdx) % tones.length];
 
-      // Chamfered sandstone paver body (rounded 1px corners via mortar peek)
-      fillSheetRect(buf, sx + 1, y0, Math.max(2, bodyW - 2), bodyH, tone);
-      fillSheetRect(buf, sx, y0 + 1, bodyW, Math.max(2, bodyH - 2), tone);
-      // Warm sunlit top-left bevel
-      fillSheetRect(buf, sx + 1, y0, Math.max(1, bodyW - 2), 1, hiTone);
-      fillSheetRect(buf, sx, y0 + 1, 1, Math.max(1, bodyH - 3), sideHi);
-      // Grounded warm lower-right shadow bevel
-      fillSheetRect(buf, sx + 1, y0 + bodyH - 1, Math.max(1, bodyW - 2), 1, shTone);
-      fillSheetRect(buf, sx + bodyW - 1, y0 + 1, 1, Math.max(1, bodyH - 2), shTone);
+      // Chamfered sandstone flagstone body
+      fillSheetRect(buf, sx + 1, y0, Math.max(3, bodyW - 2), bodyH, tone);
+      fillSheetRect(buf, sx, y0 + 1, bodyW, Math.max(3, bodyH - 2), tone);
+      // Whisper-soft sunlit top-left bevel
+      fillSheetRect(buf, sx + 1, y0, Math.max(2, bodyW - 2), 1, hiTone);
+      fillSheetRect(buf, sx, y0 + 1, 1, Math.max(2, bodyH - 3), sideHi);
+      // Gentle grounded lower-right edge shade
+      fillSheetRect(buf, sx + 1, y0 + bodyH - 1, Math.max(2, bodyW - 2), 1, shTone);
+      fillSheetRect(buf, sx + bodyW - 1, y0 + 1, 1, Math.max(2, bodyH - 2), shTone);
 
-      // Subtle pitted sandstone grain on occasional larger pavers
-      if (bodyW >= 8 && (hash2d(stoneIdx, rowIdx, 577) & 3) === 0) {
+      // Occasional subtle weathered flagstone speck
+      if (bodyW >= 9 && (hash2d(stoneIdx, rowIdx, 577) & 3) === 0) {
         setSheetPx(buf, sx + 3, y0 + 3, wearDark);
         setSheetPx(buf, sx + 4, y0 + 3, sideHi);
       }
-      // Subtle mortar moss sprig tucked into occasional joints
-      if ((hash2d(stoneIdx, rowIdx, 593) % 19) === 0) {
+      // Rare tiny mortar moss pocket tucked into seams
+      if ((hash2d(stoneIdx, rowIdx, 593) % 21) === 0) {
         setSheetPx(buf, sx, y0 + bodyH, mossDark);
         setSheetPx(buf, sx + 1, y0 + bodyH, mossDark);
         setSheetPx(buf, sx, y0 + bodyH - 1, mossLit);
@@ -339,56 +400,64 @@ function buildStoneSheet(): Uint32Array {
       x += sw;
       stoneIdx++;
     }
+    y0 += courseH;
   }
   return buf;
 }
 
 function buildSnowSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const cShade = hexToPacked('#c8deef');
-  const cBase = hexToPacked('#ddecf7');
-  const cBright = hexToPacked('#edf6fd');
+  const cShade = hexToPacked('#d2e4f2');
+  const cBase = hexToPacked('#e1eff9');
+  const cBright = hexToPacked('#eff7fe');
   const cWhite = hexToPacked('#ffffff');
-  const cGlint = hexToPacked('#9fd7f5');
+  const cGlint = hexToPacked('#a8dcf7');
 
-  for (let y = 0; y < SHEET_SIZE; y++) {
-    const row = y << 7;
-    for (let x = 0; x < SHEET_SIZE; x++) {
-      const n =
-        periodicNoise2D(x / 32, y / 32, 4, 613) * 0.65 +
-        periodicNoise2D(x / 16, y / 16, 8, 631) * 0.35;
-      const g = hash2d(x, y, 647) & 63;
-      let col = cBase;
-      if (n > 0.36) col = cWhite;
-      else if (n > 0.08) col = cBright;
-      else if (n < -0.24) col = cShade;
-      if (g === 0) col = cWhite;
-      else if (g === 1) col = cGlint;
-      buf[row | x] = col;
-    }
+  buf.fill(cBase);
+  const drifts: Array<[number, number, number, number, boolean]> = [
+    [12, 16, 15, 4, true], [68, 26, 14, 4, false],
+    [32, 66, 16, 4, true], [92, 74, 14, 4, false],
+    [18, 108, 15, 4, true], [82, 114, 15, 4, false]
+  ];
+  for (const [dx, dy, dw, dh, lit] of drifts) {
+    const col = lit ? cBright : cShade;
+    fillSheetRect(buf, dx + 2, dy, dw - 4, dh, col);
+    fillSheetRect(buf, dx, dy + 1, dw, Math.max(1, dh - 2), col);
+  }
+  for (let i = 0; i < 12; i++) {
+    const rx = hash2d(i, 1, 631) & SHEET_MASK;
+    const ry = hash2d(i, 2, 647) & SHEET_MASK;
+    fillSheetRect(buf, rx, ry, 7, 1, cWhite);
+    fillSheetRect(buf, rx + 1, ry + 1, 5, 1, cShade);
+    setSheetPx(buf, (rx + 9) & SHEET_MASK, (ry + 5) & SHEET_MASK, cGlint);
   }
   return buf;
 }
 
 function buildIceSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
-  const cDeep = hexToPacked('#5aa2c7');
-  const cBase = hexToPacked('#6fb8dc');
-  const cLit = hexToPacked('#86cbe9');
-  const cSheen = hexToPacked('#c9eefc');
-  const cSpark = hexToPacked('#eaf9ff');
+  const cDeep = hexToPacked('#66afd3');
+  const cBase = hexToPacked('#74bce0');
+  const cLit = hexToPacked('#86ccea');
+  const cSheen = hexToPacked('#cdeffc');
+  const cSpark = hexToPacked('#edfaff');
 
-  for (let y = 0; y < SHEET_SIZE; y++) {
-    const row = y << 7;
-    for (let x = 0; x < SHEET_SIZE; x++) {
-      const n = periodicNoise2D(x / 32, y / 32, 4, 673);
-      const streak = Math.sin(((x - y) * Math.PI * 2) / 32 + n * 1.4);
-      let col = cBase;
-      if (streak > 0.86) col = cSheen;
-      else if (n > 0.18) col = cLit;
-      else if (n < -0.25) col = cDeep;
-      if ((hash2d(x, y, 691) & 63) === 0) col = cSpark;
-      buf[row | x] = col;
+  buf.fill(cBase);
+  const bands: Array<[number, number, number, number, boolean]> = [
+    [14, 20, 14, 4, true], [74, 34, 15, 4, false],
+    [28, 72, 14, 4, false], [88, 86, 16, 4, true]
+  ];
+  for (const [ix, iy, iw, ih, lit] of bands) {
+    const col = lit ? cLit : cDeep;
+    fillSheetRect(buf, ix + 2, iy, iw - 4, ih, col);
+    fillSheetRect(buf, ix, iy + 1, iw, Math.max(1, ih - 2), col);
+  }
+  for (let i = 0; i < 10; i++) {
+    const sx = hash2d(i, 1, 683) & SHEET_MASK;
+    const sy = hash2d(i, 2, 691) & SHEET_MASK;
+    for (let k = 0; k < 7; k++) {
+      setSheetPx(buf, sx + k, sy + k, cSheen);
+      if (k === 3) setSheetPx(buf, sx + k + 1, sy + k, cSpark);
     }
   }
   return buf;
@@ -457,7 +526,7 @@ export interface OrganicTerrainBakeInput {
 
 /**
  * Generates a crisp native 32px/tile pixel buffer (`width*32` x `height*32`) of continuous,
- * domain-warped 16-bit organic terrain with transparent curved water cutouts.
+ * domain-warped 16-bit organic terrain with clean directionally-lit pixel ledges and transparent curved water cutouts.
  */
 export function buildOrganicTerrainImageData(
   ctx: CanvasRenderingContext2D,
@@ -474,12 +543,11 @@ export function buildOrganicTerrainImageData(
     sheets.sand,
     sheets.path,
     sheets.stone,
-    sheets.sand, // water uses alpha=0 cutout; fallback unused
+    sheets.sand,
     sheets.snow,
     sheets.ice
   ];
 
-  // Pre-build flat Uint8Array biome grid for ultra-fast inner-loop indexing
   const biomeGrid = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     const rowOff = y * width;
@@ -494,48 +562,50 @@ export function buildOrganicTerrainImageData(
     return biomeGrid[cy * width + cx];
   };
 
-  // Pre-packed crisp 16-bit transition skirt colors (warm coastal-storybook palette)
-  const colShallowSand = isCaldera ? packRgba(234, 88, 12, 118) : packRgba(62, 174, 212, 108);
-  const colShallowBank = isCaldera ? packRgba(194, 65, 12, 108) : packRgba(44, 146, 180, 96);
-  const colShallowStone = isCaldera ? packRgba(180, 56, 14, 100) : packRgba(42, 134, 168, 92);
-  const colFoamMain = isCaldera ? hexToPacked('#fb923c') : hexToPacked('#9be0f5');
-  const colFoamSpark = isCaldera ? hexToPacked('#fef08a') : hexToPacked('#e8fbff');
-  const colFoamBank = isCaldera ? hexToPacked('#ea580c') : hexToPacked('#6dc2de');
+  // Pre-packed crisp directional 16-bit ledge & coastal rim colors (ZERO noisy spray-paint!)
+  const colShallowSand = isCaldera ? packRgba(234, 88, 12, 114) : packRgba(68, 182, 218, 96);
+  const colShallowBank = isCaldera ? packRgba(194, 65, 12, 104) : packRgba(48, 152, 186, 88);
+  const colShallowStone = isCaldera ? packRgba(180, 56, 14, 96) : packRgba(46, 140, 174, 86);
+  const colFoamCrest = isCaldera ? hexToPacked('#fef08a') : hexToPacked('#dff7ff');
+  const colFoamBand = isCaldera ? hexToPacked('#fb923c') : hexToPacked('#94dcf2');
+  const colFoamBank = isCaldera ? hexToPacked('#ea580c') : hexToPacked('#76c8e3');
 
-  const colWetSandOuter = hexToPacked('#bd9960');
-  const colWetSandInner = hexToPacked('#aa864f');
-  const colBankEarth = isCaldera ? hexToPacked('#3b2c26') : hexToPacked('#7a5b3d');
-  const colBankLip = isCaldera ? hexToPacked('#241a17') : hexToPacked('#594029');
-  const colDampStone = isCaldera ? hexToPacked('#38302c') : hexToPacked('#5e574e');
+  const colWetSandOuter = hexToPacked('#c7a770');
+  const colWetSandInner = hexToPacked('#b5935d');
+  const colBankEarth = isCaldera ? hexToPacked('#3b2c26') : hexToPacked('#806142');
+  const colBankLip = isCaldera ? hexToPacked('#241a17') : hexToPacked('#5e452d');
+  const colDampStone = isCaldera ? hexToPacked('#38302c') : hexToPacked('#665f56');
 
-  const colGrassEdge = hexToPacked('#467329');
-  const colGrassSandSage = hexToPacked('#7e944a');
-  const colGrassSandGold = hexToPacked('#b29e68');
-  const colSandGrassShade = hexToPacked('#c5a770');
+  // Crisp directional turf ledge tones (sunlit upper rim vs grounded overhanging lip + drop shadow!)
+  const colGrassSunRim = hexToPacked('#679e3d');
+  const colGrassLip = hexToPacked('#3f6b24');
+  const colGrassDeepLip = hexToPacked('#33591d');
+  const colGrassSandSage = hexToPacked('#7c9449');
 
-  const colGrassPathMoss = hexToPacked('#697c3e');
-  const colPathGrassShade = hexToPacked('#896743');
-  const colSandPathBlend = hexToPacked('#bfa06c');
-  const colSandPathWarm = hexToPacked('#cbad79');
+  // Clean grounded shadows & warm verge tones on lower biomes (sand / path / stone)
+  const colSandShadow = hexToPacked('#bfa16b');
+  const colSandSoftVerge = hexToPacked('#cfb27c');
+  const colPathShadow = hexToPacked('#876542');
+  const colPathSoftVerge = hexToPacked('#96734d');
+  const colSandPathWarm = hexToPacked('#cbb07c');
+  const colSandPathMid = hexToPacked('#b99765');
 
-  const colStoneMossEdge = hexToPacked('#61783c');
-  const colStoneCurbShade = hexToPacked('#665f55');
-  const colStoneCurbLit = hexToPacked('#999083');
-  const colStoneSandDust = hexToPacked('#b9a47d');
-  const colStonePathDust = hexToPacked('#8c7459');
+  // Clean fitted medieval stone curb tones
+  const colStoneCurbLit = hexToPacked('#9c9488');
+  const colStoneCurbMid = hexToPacked('#756d63');
+  const colStoneCurbDark = hexToPacked('#5c554c');
+  const colStoneMossCrease = hexToPacked('#467028');
 
-  const colSnowRim = hexToPacked('#eef7fd');
-  const colSnowFrost = hexToPacked('#b8cfe0');
+  const colSnowRim = hexToPacked('#f2f9fe');
+  const colSnowFrost = hexToPacked('#bdd4e6');
 
-  // Reusable small weight buffer (zero heap allocation inside pixel loop!)
   const weights = new Float32Array(BIOME_COUNT);
 
-  // Tile-by-tile iteration lets us fast-path uniform interior tiles (~65% of every map!)
   for (let ty = 0; ty < height; ty++) {
     for (let tx = 0; tx < width; tx++) {
       const centerBiome = biomeGrid[ty * width + tx];
 
-      // Check 3x3 neighborhood: if completely uniform, no domain-warped border can enter this tile!
+      // Fast-path uniform 3x3 interior tiles (~65% of every map!)
       let uniform = true;
       for (let ny = ty - 1; ny <= ty + 1 && uniform; ny++) {
         for (let nx = tx - 1; nx <= tx + 1; nx++) {
@@ -550,10 +620,7 @@ export function buildOrganicTerrainImageData(
       const pyStart = ty * TILE_PX;
 
       if (uniform) {
-        if (centerBiome === B_WATER) {
-          // Leave fully transparent (alpha = 0) so live animated water underlay shines through!
-          continue;
-        }
+        if (centerBiome === B_WATER) continue;
         const sheet = sheetByBiome[centerBiome];
         for (let ly = 0; ly < TILE_PX; ly++) {
           const py = pyStart + ly;
@@ -567,9 +634,6 @@ export function buildOrganicTerrainImageData(
         continue;
       }
 
-      // Check if water or stone participates in this 3x3 block so we tune warp amplitude cleanly:
-      // - Open natural land (sand/grass/path) gets sweeping organic meandering (±8.5px)
-      // - Water coasts & stone plazas get graceful controlled curving (±5.5px) matching collision truth!
       let hasWater = false;
       let hasStone = false;
       for (let ny = ty - 1; ny <= ty + 1; ny++) {
@@ -579,11 +643,8 @@ export function buildOrganicTerrainImageData(
           else if (nb === B_STONE) hasStone = true;
         }
       }
-      // Tune organic sweep amplitude cleanly (always clamped <= 0.46 tiles to stay strictly inside 3x3 bounds!):
-      // - Open natural land (sand/grass/path) gets lush sweeping painterly bends (±6–11px)
-      // - Water coastlines & rural plazas get graceful natural coves (±4–7px) faithful to collisions
-      // - Valenhold city plazas stay tidy with gentle hand-laid stone curves (±3–4px)
-      const warpAmp = hasWater ? 0.30 : hasStone ? (isValenhold ? 0.17 : 0.28) : 0.44;
+      // Smooth painterly domain-warp amplitudes (always <= 0.44 tiles, safely inside 3x3 bounds!)
+      const warpAmp = hasWater ? 0.28 : hasStone ? (isValenhold ? 0.14 : 0.24) : 0.42;
 
       for (let ly = 0; ly < TILE_PX; ly++) {
         const py = pyStart + ly;
@@ -594,15 +655,13 @@ export function buildOrganicTerrainImageData(
           const px = pxStart + lx;
           const sheetIdx = sheetRow | (px & SHEET_MASK);
 
-          // Multi-octave continuous domain warp (broad sweeping coves/bends + crisp organic pixel edge ripple)
+          // Smooth 2-octave painterly domain warp (clean sweeping coves & gentle organic scallops — NO high-freq static!)
           const rawWx =
-            valueNoise2D(px * 0.013, py * 0.013, 701) * 1.1 +
-            valueNoise2D(px * 0.042, py * 0.042, 733) * 0.42 +
-            valueNoise2D(px * 0.13, py * 0.13, 761) * 0.16;
+            valueNoise2D(px * 0.013, py * 0.013, 701) * 1.12 +
+            valueNoise2D(px * 0.045, py * 0.045, 733) * 0.36;
           const rawWy =
-            valueNoise2D(px * 0.013, py * 0.013, 809) * 1.1 +
-            valueNoise2D(px * 0.042, py * 0.042, 829) * 0.42 +
-            valueNoise2D(px * 0.13, py * 0.13, 857) * 0.16;
+            valueNoise2D(px * 0.013, py * 0.013, 809) * 1.12 +
+            valueNoise2D(px * 0.045, py * 0.045, 829) * 0.36;
           const wx = rawWx < -0.96 ? -0.96 : rawWx > 0.96 ? 0.96 : rawWx;
           const wy = rawWy < -0.96 ? -0.96 : rawWy > 0.96 ? 0.96 : rawWy;
 
@@ -612,14 +671,18 @@ export function buildOrganicTerrainImageData(
           const y0 = Math.floor(fy);
           const u = fx - x0;
           const v = fy - y0;
-          // Gentle blended smoothstep keeps sweeping diagonal curves round & natural
-          const su = u * 0.5 + u * u * (3 - 2 * u) * 0.5;
-          const sv = v * 0.5 + v * v * (3 - 2 * v) * 0.5;
+          const su = u * 0.45 + u * u * (3 - 2 * u) * 0.55;
+          const sv = v * 0.45 + v * v * (3 - 2 * v) * 0.55;
 
           const w00 = (1 - su) * (1 - sv);
           const w10 = su * (1 - sv);
           const w01 = (1 - su) * sv;
           const w11 = su * sv;
+
+          const b00 = sampleGrid(x0, y0);
+          const b10 = sampleGrid(x0 + 1, y0);
+          const b01 = sampleGrid(x0, y0 + 1);
+          const b11 = sampleGrid(x0 + 1, y0 + 1);
 
           weights[0] = 0;
           weights[1] = 0;
@@ -629,15 +692,17 @@ export function buildOrganicTerrainImageData(
           weights[5] = 0;
           weights[6] = 0;
 
-          weights[sampleGrid(x0, y0)] += w00;
-          weights[sampleGrid(x0 + 1, y0)] += w10;
-          weights[sampleGrid(x0, y0 + 1)] += w01;
-          weights[sampleGrid(x0 + 1, y0 + 1)] += w11;
+          weights[b00] += w00;
+          weights[b10] += w10;
+          weights[b01] += w01;
+          weights[b11] += w11;
 
-          // ── Special 1: Curved Water Shoreline (transparent deep water + shallow turquoise + seafoam + wet bank!) ──
+          // Smooth low-frequency organic scallop (±0.032) so turf/shore edges have classic 16-bit curved tufts
+          const scallop = valueNoise2D(px * 0.16, py * 0.16, 919) * 0.032;
+
+          // ── 1. Clean Curved Water Shoreline (smooth turquoise shallows + cohesive seafoam ribbon + wet sand) ──
           const waterW = weights[B_WATER];
-          if (waterW > 0.36) {
-            // Determine dominant adjacent land biome for biome-matched shore (sand vs stone vs meadow bank)
+          if (waterW > 0.37) {
             let landBiome = B_GRASS;
             let landMax = -1;
             for (let b = 0; b < BIOME_COUNT; b++) {
@@ -648,17 +713,12 @@ export function buildOrganicTerrainImageData(
               }
             }
 
-            // Crisp micro-organic surf ripple jitter (±0.015) so foam breaks like hand-pixeled waves
-            const foamJitter = ((hash2d(px >> 1, py >> 1, 911) & 15) / 15 - 0.5) * 0.025;
-            const adjWater = waterW + foamJitter;
-
-            if (adjWater > 0.57) {
-              // Deep/mid animated water shines straight through!
+            const adjWater = waterW + scallop * 0.65;
+            if (adjWater > 0.565) {
               pixels[dstRow + lx] = 0;
               continue;
             }
-            if (adjWater > 0.505) {
-              // Translucent coastal shallow turquoise shelf over live animated water!
+            if (adjWater > 0.506) {
               pixels[dstRow + lx] =
                 landBiome === B_SAND
                   ? colShallowSand
@@ -667,41 +727,32 @@ export function buildOrganicTerrainImageData(
                     : colShallowBank;
               continue;
             }
-            if (adjWater > 0.478) {
-              // Crisp 1-2px hand-pixeled seafoam wave kiss!
-              const spark = (hash2d(px, py, 947) & 7) < 2;
+            if (adjWater > 0.482) {
+              // Cohesive curved seafoam ribbon (clean bright crest on calm swells, ZERO 1px noise!)
+              const waveCrest = valueNoise2D(px * 0.08, py * 0.08, 947) > -0.05;
               pixels[dstRow + lx] =
                 landBiome === B_SAND
-                  ? spark
-                    ? colFoamSpark
-                    : colFoamMain
+                  ? waveCrest
+                    ? colFoamCrest
+                    : colFoamBand
                   : landBiome === B_STONE
-                    ? spark
-                      ? colFoamMain
-                      : colFoamBank
+                    ? colFoamBand
                     : colFoamBank;
               continue;
             }
-            if (adjWater > 0.41) {
-              // Damp wet tide-sand / earthy mossy bank / dark seawall right along the water's edge!
+            if (adjWater > 0.415) {
               if (landBiome === B_SAND) {
-                pixels[dstRow + lx] = adjWater > 0.448 ? colWetSandInner : colWetSandOuter;
+                pixels[dstRow + lx] = adjWater > 0.454 ? colWetSandInner : colWetSandOuter;
               } else if (landBiome === B_STONE) {
                 pixels[dstRow + lx] = colDampStone;
               } else {
-                pixels[dstRow + lx] = adjWater > 0.452 ? colBankLip : colBankEarth;
+                pixels[dstRow + lx] = adjWater > 0.455 ? colBankLip : colBankEarth;
               }
-              continue;
-            }
-            // Gently darken dry sand approaching wet tide band (0.36..0.41)
-            if (landBiome === B_SAND && (hash2d(px, py, 967) & 3) === 0) {
-              pixels[dstRow + lx] = colWetSandOuter;
               continue;
             }
           }
 
-          // ── Special 2: Crisp Organic Land-to-Land Pixel Contours ──
-          // Find top-1 and top-2 non-water land biomes
+          // ── 2. Clean Directionally-Lit Land-to-Land 16-Bit Pixel Ledges ──
           let top1 = B_GRASS;
           let score1 = -1;
           let top2 = B_GRASS;
@@ -720,58 +771,37 @@ export function buildOrganicTerrainImageData(
             }
           }
 
-          const margin = score1 - score2;
           const baseCol = sheetByBiome[top1][sheetIdx];
+          const margin = score1 - score2 + scallop;
 
-          // Well inside a single biome -> pure seamless 128x128 handcrafted pixel sheet!
-          if (score2 <= 0.01 || margin > 0.16) {
+          if (score2 <= 0.01 || margin > 0.12) {
             pixels[dstRow + lx] = baseCol;
             continue;
           }
 
-          // Organic 2x2 clustered pixel jitter for crisp hand-pixeled foliage/sand/cobble edge feathering
-          const cluster = (hash2d(px >> 1, py >> 1, 991) & 15) / 15;
-          const fine = (hash2d(px, py, 997) & 15) / 15;
+          // Exact local gradient of top1 tells us top-left sunlight vs overhanging south/east cast shadow!
+          const top1North = (b00 === top1 ? 1 : 0) + (b10 === top1 ? 1 : 0);
+          const top1South = (b01 === top1 ? 1 : 0) + (b11 === top1 ? 1 : 0);
+          const top1West = (b00 === top1 ? 1 : 0) + (b01 === top1 ? 1 : 0);
+          const top1East = (b10 === top1 ? 1 : 0) + (b11 === top1 ? 1 : 0);
+          // True when top1 sits NORTH or WEST of top2 (overhanging downward/rightward away from top-left sun!)
+          const castsOverhang = top1North > top1South || (top1North === top1South && top1West > top1East);
+          // True when top2 sits NORTH or WEST of top1 (so top2 casts a 1px grounded lip shadow onto top1!)
+          const receivesShadow = !castsOverhang;
 
-          // Pair-specific crisp 16-bit transitional skirts (zero muddy blending!)
-          if ((top1 === B_GRASS && top2 === B_SAND) || (top1 === B_SAND && top2 === B_GRASS)) {
-            if (top1 === B_GRASS) {
-              if (margin < 0.035) {
-                pixels[dstRow + lx] = cluster > 0.45 ? colGrassSandGold : colGrassSandSage;
-              } else if (margin < 0.095) {
-                pixels[dstRow + lx] = fine > 0.6 ? colGrassEdge : colGrassSandSage;
-              } else if (margin < 0.135 && fine > 0.65) {
-                pixels[dstRow + lx] = colGrassEdge;
-              } else {
-                pixels[dstRow + lx] = baseCol;
-              }
-            } else {
-              // Sand side kissing grass: warm dune shadow + occasional tiny 1px grass tuft speck!
-              if (margin < 0.028 && cluster > 0.55) {
-                pixels[dstRow + lx] = colGrassSandSage;
-              } else if (margin < 0.065 && fine > 0.35) {
-                pixels[dstRow + lx] = colSandGrassShade;
-              } else {
-                pixels[dstRow + lx] = baseCol;
-              }
-            }
-            continue;
-          }
-
+          // A. Grass <-> Dirt: crisp 16-bit overhanging meadow turf lip + grounded shadow onto packed clay!
           if ((top1 === B_GRASS && top2 === B_PATH) || (top1 === B_PATH && top2 === B_GRASS)) {
             if (top1 === B_GRASS) {
-              if (margin < 0.04) {
-                pixels[dstRow + lx] = cluster > 0.4 ? colGrassPathMoss : colGrassEdge;
-              } else if (margin < 0.095 && fine > 0.4) {
-                pixels[dstRow + lx] = colGrassEdge;
+              if (margin < 0.042) {
+                pixels[dstRow + lx] = castsOverhang ? colGrassDeepLip : colGrassLip;
+              } else if (margin < 0.085) {
+                pixels[dstRow + lx] = castsOverhang ? colGrassLip : colGrassSunRim;
               } else {
                 pixels[dstRow + lx] = baseCol;
               }
             } else {
-              if (margin < 0.035 && cluster > 0.5) {
-                pixels[dstRow + lx] = colGrassPathMoss;
-              } else if (margin < 0.075) {
-                pixels[dstRow + lx] = colPathGrassShade;
+              if (margin < 0.042) {
+                pixels[dstRow + lx] = receivesShadow ? colPathShadow : colPathSoftVerge;
               } else {
                 pixels[dstRow + lx] = baseCol;
               }
@@ -779,47 +809,57 @@ export function buildOrganicTerrainImageData(
             continue;
           }
 
+          // B. Grass <-> Sand: clean sunlit coastal meadow turf skirt + soft dune shadow (ZERO spray-paint!)
+          if ((top1 === B_GRASS && top2 === B_SAND) || (top1 === B_SAND && top2 === B_GRASS)) {
+            if (top1 === B_GRASS) {
+              if (margin < 0.036) {
+                pixels[dstRow + lx] = castsOverhang ? colGrassLip : colGrassSandSage;
+              } else if (margin < 0.082) {
+                pixels[dstRow + lx] = castsOverhang ? colGrassSandSage : colGrassSunRim;
+              } else {
+                pixels[dstRow + lx] = baseCol;
+              }
+            } else {
+              if (margin < 0.045) {
+                pixels[dstRow + lx] = receivesShadow ? colSandShadow : colSandSoftVerge;
+              } else {
+                pixels[dstRow + lx] = baseCol;
+              }
+            }
+            continue;
+          }
+
+          // C. Sand <-> Dirt: smooth, clean 2-step warm sandy-loam drift ribbon (ZERO salt-and-pepper noise!)
           if ((top1 === B_SAND && top2 === B_PATH) || (top1 === B_PATH && top2 === B_SAND)) {
-            // Wind-drifted coastal sand naturally feathering across packed loam trails!
-            if (margin < 0.045) {
-              pixels[dstRow + lx] = cluster > 0.5 ? colSandPathWarm : colSandPathBlend;
-            } else if (margin < 0.11) {
-              pixels[dstRow + lx] =
-                top1 === B_SAND
-                  ? cluster > 0.68
-                    ? colSandPathWarm
-                    : baseCol
-                  : cluster > 0.58
-                    ? colSandPathBlend
-                    : baseCol;
+            if (margin < 0.048) {
+              pixels[dstRow + lx] = top1 === B_SAND ? colSandPathWarm : colSandPathMid;
+            } else if (margin < 0.095) {
+              pixels[dstRow + lx] = top1 === B_SAND ? colSandSoftVerge : colPathSoftVerge;
             } else {
               pixels[dstRow + lx] = baseCol;
             }
             continue;
           }
 
+          // D. Stone <-> Grass / Dirt / Sand: clean fitted medieval sandstone curb with directional sunlight bevel!
           if (top1 === B_STONE || top2 === B_STONE) {
             const other = top1 === B_STONE ? top2 : top1;
             if (top1 === B_STONE) {
-              // Hand-fitted mossy/dusty medieval stone curb along curved plaza edge!
-              if (margin < 0.032) {
-                pixels[dstRow + lx] =
-                  other === B_GRASS
-                    ? colStoneMossEdge
-                    : other === B_SAND
-                      ? colStoneSandDust
-                      : colStonePathDust;
-              } else if (margin < 0.072) {
-                pixels[dstRow + lx] = fine > 0.52 ? colStoneCurbLit : colStoneCurbShade;
+              if (margin < 0.036) {
+                pixels[dstRow + lx] = castsOverhang ? colStoneCurbDark : colStoneCurbMid;
+              } else if (margin < 0.075) {
+                pixels[dstRow + lx] = castsOverhang ? colStoneCurbMid : colStoneCurbLit;
               } else {
                 pixels[dstRow + lx] = baseCol;
               }
             } else {
-              // Occasional scattered individual edge cobble peeking out into adjacent grass/loam!
-              if (margin < 0.045 && cluster > 0.68) {
-                pixels[dstRow + lx] = fine > 0.55 ? colStoneCurbLit : colStoneCurbShade;
-              } else if (margin < 0.055 && other === B_GRASS && fine > 0.5) {
-                pixels[dstRow + lx] = colGrassEdge;
+              if (margin < 0.036) {
+                pixels[dstRow + lx] =
+                  other === B_GRASS
+                    ? colStoneMossCrease
+                    : other === B_SAND
+                      ? colSandShadow
+                      : colPathShadow;
               } else {
                 pixels[dstRow + lx] = baseCol;
               }
@@ -827,10 +867,11 @@ export function buildOrganicTerrainImageData(
             continue;
           }
 
+          // E. Snow transitions
           if (top1 === B_SNOW || top2 === B_SNOW) {
             if (top1 === B_SNOW) {
-              pixels[dstRow + lx] = margin < 0.05 ? colSnowFrost : margin < 0.1 ? colSnowRim : baseCol;
-            } else if (margin < 0.045 && cluster > 0.55) {
+              pixels[dstRow + lx] = margin < 0.045 ? colSnowFrost : margin < 0.09 ? colSnowRim : baseCol;
+            } else if (margin < 0.04) {
               pixels[dstRow + lx] = colSnowFrost;
             } else {
               pixels[dstRow + lx] = baseCol;

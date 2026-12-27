@@ -361,26 +361,25 @@ function buildWaterFrames(): HTMLCanvasElement[] {
   for (let f = 0; f < 4; f++) {
     frames.push(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 0, 0, '#26618a', 32, 32);
-        // Smooth low-contrast undulating coastal current swells
-        const swellShift = f * 4;
-        fillPixelEllipse(ctx, (10 + swellShift) % 24 + 4, 10, 9, 4, '#2c6d99');
-        fillPixelEllipse(ctx, (22 - swellShift + 24) % 24 + 4, 23, 8, 4, '#21567a');
-        fillPixelEllipse(ctx, (16 + swellShift) % 22 + 5, 17, 7, 3, '#2a6994');
-
-        // Gentle staggered aqua wave crests (calm & painterly, no harsh repeating white ladder!)
+        // Serene, luminous coastal cerulean water (no spotty dark ovals or blocky repeating pills!)
+        px(ctx, 0, 0, '#2b6f99', 32, 32);
+        // Ultra-subtle broad gentle current tint
         const shift = f * 4;
-        const ripples: Array<[number, number, number, boolean]> = [
-          [(3 + shift) % 23, 7 + (f % 2), 6, true],
-          [(18 + shift) % 22, 16, 7, false],
-          [(8 + shift) % 23, 25 - (f % 2), 5, f % 2 === 0]
-        ];
-        for (const [rx, ry, rw, hasGlint] of ripples) {
-          px(ctx, rx, ry + 1, '#1e4e70', rw, 1);
-          px(ctx, rx, ry, '#4d98c7', rw, 1);
-          if (hasGlint) {
-            px(ctx, rx + 2, ry, '#9edcf5', Math.max(2, rw - 4), 1);
-          }
+        px(ctx, (2 + shift) % 24, 5, '#3077a3', 10, 2);
+        px(ctx, (14 + shift) % 22, 18, '#26658d', 11, 2);
+        px(ctx, (6 + shift) % 24, 27, '#3077a3', 9, 1);
+
+        // Two delicate, calm 1px sunlit wave wisps drifting smoothly across frames
+        const rx1 = (4 + shift * 2) % 24;
+        const ry1 = 9 + (f % 2);
+        px(ctx, rx1, ry1, '#6bb8de', 6, 1);
+        px(ctx, rx1 + 2, ry1, '#b5e8fc', 2, 1);
+
+        const rx2 = (17 + shift * 2) % 24;
+        const ry2 = 22 - (f % 2);
+        px(ctx, rx2, ry2, '#5caad1', 5, 1);
+        if (f % 2 === 0) {
+          px(ctx, rx2 + 1, ry2, '#a3dff7', 2, 1);
         }
       })
     );
