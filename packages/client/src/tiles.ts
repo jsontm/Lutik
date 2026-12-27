@@ -359,28 +359,56 @@ function buildStoneVariants(): HTMLCanvasElement[] {
 
 function buildWaterFrames(): HTMLCanvasElement[] {
   const frames: HTMLCanvasElement[] = [];
-  for (let f = 0; f < 4; f++) {
+  for (let f = 0; f < 6; f++) {
     frames.push(
       makeCanvas(32, 32, (ctx) => {
-        // Serene, luminous coastal cerulean water (no spotty dark ovals or blocky repeating pills!)
-        px(ctx, 0, 0, '#2b6f99', 32, 32);
-        // Ultra-subtle broad gentle current tint
-        const shift = f * 4;
-        px(ctx, (2 + shift) % 24, 5, '#3077a3', 10, 2);
-        px(ctx, (14 + shift) % 22, 18, '#26658d', 11, 2);
-        px(ctx, (6 + shift) % 24, 27, '#3077a3', 9, 1);
+        // Serene, luminous coastal cerulean water with gentle drifting current swells (seamless 32x32)
+        px(ctx, 0, 0, '#296d98', 32, 32);
 
-        // Two delicate, calm 1px sunlit wave wisps drifting smoothly across frames
-        const rx1 = (4 + shift * 2) % 24;
-        const ry1 = 9 + (f % 2);
-        px(ctx, rx1, ry1, '#6bb8de', 6, 1);
-        px(ctx, rx1 + 2, ry1, '#b5e8fc', 2, 1);
+        const wrapPx = (x: number, y: number, col: string, w: number, h = 1) => {
+          const wx = ((x % 32) + 32) % 32;
+          const wy = ((y % 32) + 32) % 32;
+          if (wx + w <= 32) {
+            px(ctx, wx, wy, col, w, h);
+          } else {
+            const first = 32 - wx;
+            px(ctx, wx, wy, col, first, h);
+            px(ctx, 0, wy, col, w - first, h);
+          }
+        };
 
-        const rx2 = (17 + shift * 2) % 24;
-        const ry2 = 22 - (f % 2);
-        px(ctx, rx2, ry2, '#5caad1', 5, 1);
-        if (f % 2 === 0) {
-          px(ctx, rx2 + 1, ry2, '#a3dff7', 2, 1);
+        const drift = Math.round((f / 6) * 32);
+        const bob = f === 1 || f === 2 ? 1 : f === 4 || f === 5 ? -1 : 0;
+
+        // Soft undulating current bands (sub-surface depth swells)
+        wrapPx(2 + drift, 4, '#2f78a6', 12, 2);
+        wrapPx(18 + drift, 12, '#24628a', 13, 2);
+        wrapPx(8 + drift, 20, '#307ba8', 11, 2);
+        wrapPx(22 + drift, 28, '#235e85', 12, 2);
+
+        // Subtle curved sunlit caustic weave lines
+        wrapPx(5 + drift, 6, '#3989b8', 6, 1);
+        wrapPx(10 + drift, 7, '#3989b8', 4, 1);
+        wrapPx(20 + drift, 22, '#3989b8', 5, 1);
+        wrapPx(24 + drift, 23, '#3989b8', 4, 1);
+
+        // Two graceful curved 16-bit sunlit wave wisps gliding across the 6-frame loop
+        const rx1 = 3 + drift;
+        const ry1 = 9 + (bob > 0 ? 1 : 0);
+        wrapPx(rx1, ry1, '#68b9e0', 7, 1);
+        wrapPx(rx1 + 1, ry1 - 1, '#58abd4', 3, 1);
+        wrapPx(rx1 + 2, ry1, '#bceeff', 3, 1);
+        if (f === 1 || f === 4) {
+          wrapPx(rx1 + 3, ry1, '#eefbff', 1, 1);
+        }
+
+        const rx2 = 18 + drift;
+        const ry2 = 24 - (bob > 0 ? 1 : 0);
+        wrapPx(rx2, ry2, '#5caad1', 6, 1);
+        wrapPx(rx2 + 2, ry2 + 1, '#4d9bc4', 3, 1);
+        wrapPx(rx2 + 1, ry2, '#a8e3fa', 2, 1);
+        if (f === 2 || f === 5) {
+          wrapPx(rx2 + 2, ry2, '#e6f9ff', 1, 1);
         }
       })
     );
@@ -688,8 +716,8 @@ function buildLavaVariants(): HTMLCanvasElement[] {
 }
 
 /**
- * Helper: paints a gnarled cottage-oak tree trunk & splayed twisting roots with deep canopy
- * cast shadow, 1px vertical bark fissures, root moss, and meadow grass blades hugging the roots.
+ * Helper: paints a tapered, gnarled cottage-oak tree trunk & curved buttress roots
+ * with shared OAK_WOOD bark shading, curved canopy shadow, mossy root hollows, and grass blades.
  */
 function drawGnarledTrunk44(
   ctx: CanvasRenderingContext2D,
@@ -698,50 +726,66 @@ function drawGnarledTrunk44(
   barkHi: string,
   rootY = 51
 ): void {
-  // Core trunk column (x=17..26, y=33..rootY)
-  px(ctx, 17, 33, barkDark, 10, rootY - 32);
-  px(ctx, 18, 33, barkMid, 7, rootY - 32);
-  px(ctx, 19, 34, barkHi, 3, rootY - 34);
+  // Tapered organic trunk silhouette (narrower under canopy, flaring into root collar)
+  const topY = 33;
+  const h = rootY - topY;
+  for (let i = 0; i <= h; i++) {
+    const t = i / Math.max(1, h);
+    const flare = t > 0.65 ? Math.round((t - 0.65) * 10) : 0;
+    const w = 9 + flare;
+    const lx = 22 - Math.floor(w / 2);
+    const y = topY + i;
+    px(ctx, lx, y, barkDark, w, 1);
+    px(ctx, lx + 1, y, barkMid, Math.max(3, w - 3), 1);
+    px(ctx, lx + 1, y, barkHi, Math.max(2, Math.floor(w * 0.3)), 1);
+    // Warm shaded right-side bark rim
+    px(ctx, lx + w - 2, y, OAK_WOOD.deep, 2, 1);
+  }
 
-  // Splayed organic left, center & right root claws hugging the meadow turf
+  // Curved organic buttress root claws gripping the meadow turf (left, center, right)
   px(ctx, 12, rootY - 3, barkDark, 6, 4);
   px(ctx, 13, rootY - 3, barkMid, 4, 2);
-  px(ctx, 14, rootY - 3, barkHi, 2, 1);
-  px(ctx, 10, rootY - 1, barkDark, 4, 3);
-  px(ctx, 11, rootY - 1, barkMid, 2, 1);
+  px(ctx, 13, rootY - 3, barkHi, 2, 1);
+  px(ctx, 9, rootY - 1, barkDark, 5, 3);
+  px(ctx, 10, rootY - 1, barkMid, 3, 1);
 
   px(ctx, 26, rootY - 3, barkDark, 6, 4);
   px(ctx, 26, rootY - 3, barkMid, 3, 2);
-  px(ctx, 30, rootY - 1, barkDark, 4, 3);
+  px(ctx, 30, rootY - 1, OAK_WOOD.deep, 5, 3);
+  px(ctx, 30, rootY - 1, barkDark, 3, 1);
 
   px(ctx, 19, rootY - 1, barkMid, 6, 4);
-  px(ctx, 20, rootY - 1, barkHi, 3, 2);
+  px(ctx, 19, rootY - 1, barkHi, 3, 2);
   px(ctx, 23, rootY, barkDark, 2, 3);
 
-  // Crisp 1px vertical bark fissures & root knot crevices
-  px(ctx, 21, 37, WORLD_OUTLINE, 1, 9);
-  px(ctx, 24, 39, '#331c0d', 1, 8);
-  px(ctx, 18, 43, '#331c0d', 1, 5);
-  px(ctx, 15, rootY - 1, '#331c0d', 2, 1);
-  px(ctx, 27, rootY - 1, '#331c0d', 2, 1);
+  // Crisp 1px vertical bark fissures & sunlit bark-ridge flecks
+  px(ctx, 21, 37, OAK_WOOD.deep, 1, 10);
+  px(ctx, 20, 38, barkHi, 1, 5);
+  px(ctx, 24, 39, OAK_WOOD.deep, 1, 9);
+  px(ctx, 18, 42, OAK_WOOD.deep, 1, 6);
+  px(ctx, 14, rootY - 1, OAK_WOOD.deep, 2, 1);
+  px(ctx, 28, rootY - 1, OAK_WOOD.deep, 2, 1);
 
-  // Deep cool canopy shadow directly under the lower foliage skirt
-  px(ctx, 17, 33, '#2b190d', 10, 4);
-  px(ctx, 18, 37, '#3d2312', 8, 2);
+  // Curved deep canopy cast shadow across upper trunk beneath the lower foliage skirt
+  px(ctx, 17, 33, '#26150a', 10, 4);
+  px(ctx, 18, 37, '#381e0c', 8, 2);
+  px(ctx, 20, 39, '#472811', 5, 1);
 
-  // Subtle moss tucked into root hollow + delicate grass blades anchoring roots to the ground
-  px(ctx, 16, rootY - 2, '#3d6923', 2, 2);
-  px(ctx, 16, rootY - 2, '#629937', 1, 1);
-  px(ctx, 11, rootY + 1, '#3d6923', 2, 2);
-  px(ctx, 12, rootY, '#6ea63c', 1, 2);
-  px(ctx, 29, rootY + 1, '#3d6923', 2, 2);
-  px(ctx, 30, rootY, '#629937', 1, 2);
-  px(ctx, 22, rootY + 2, '#4a7a28', 2, 1);
+  // Mossy root collar & meadow grass blades anchoring roots firmly to the ground
+  px(ctx, 16, rootY - 2, MOSS_GREEN.dark, 3, 2);
+  px(ctx, 16, rootY - 2, MOSS_GREEN.lit, 2, 1);
+  px(ctx, 26, rootY - 2, MOSS_GREEN.deep, 2, 2);
+  px(ctx, 10, rootY + 1, MOSS_GREEN.dark, 3, 2);
+  px(ctx, 11, rootY, MOSS_GREEN.lit, 1, 2);
+  px(ctx, 30, rootY + 1, MOSS_GREEN.dark, 3, 2);
+  px(ctx, 31, rootY, MOSS_GREEN.mid, 1, 2);
+  px(ctx, 21, rootY + 2, MOSS_GREEN.mid, 3, 1);
 }
 
 /**
- * Helper: paints a lush sculpted leafy bough cluster with deep underside shadow, mid woodland
- * volume, sunlit top-left crown, and crisp dark interior bough crevice for true 16-bit depth.
+ * Helper: paints a painterly multi-cluster 16-bit leafy bough with scalloped leaf-tooth
+ * undersides, directional top-left sunlit leaf tufts, dappled dark pockets, and crisp tips
+ * (breaks up smooth concentric ovals into genuine SNES/GBA painterly pixel foliage!).
  */
 function drawSculptedBough(
   ctx: CanvasRenderingContext2D,
@@ -755,21 +799,58 @@ function drawSculptedBough(
   hi: string,
   bright?: string
 ): void {
+  // 1. Shaded underside volume + scalloped hanging leaf teeth along bottom rim
   fillPixelEllipse(ctx, cx, cy + 1, rx, ry, deep);
+  if (rx >= 5) {
+    const step = rx >= 8 ? 4 : 3;
+    for (let dx = -rx + 2; dx <= rx - 3; dx += step) {
+      const drop = ((Math.abs(dx) + cx) & 1) === 0 ? 1 : 0;
+      px(ctx, cx + dx, cy + ry - 1 + drop, deep, 2, 2);
+    }
+  }
+
+  // 2. Main asymmetric foliage mass (slightly lifted toward top-left daylight)
   fillPixelEllipse(ctx, cx, cy, rx, Math.max(2, ry - 1), dark);
-  fillPixelEllipse(ctx, cx - 1, cy - 1, Math.max(2, rx - 1), Math.max(2, ry - 2), mid);
-  fillPixelEllipse(ctx, cx - 1, cy - 2, Math.max(2, rx - 3), Math.max(1, ry - 3), hi);
+  // Broken mid-tone leaf sub-clusters instead of one concentric oval
+  const subRx = Math.max(2, Math.floor(rx * 0.62));
+  const subRy = Math.max(2, Math.floor(ry * 0.62));
+  fillPixelEllipse(ctx, cx - Math.floor(rx * 0.25), cy - 1, subRx, subRy, mid);
+  fillPixelEllipse(ctx, cx + Math.floor(rx * 0.22), cy - 1, Math.max(2, subRx - 1), Math.max(2, subRy - 1), mid);
+  fillPixelEllipse(ctx, cx - 1, cy - Math.floor(ry * 0.3), Math.max(2, rx - 2), Math.max(2, ry - 2), mid);
+
+  // 3. Sunlit top-left leaf tuft crown + organic cluster highlights
+  fillPixelEllipse(
+    ctx,
+    cx - Math.max(1, Math.floor(rx * 0.22)),
+    cy - Math.max(1, Math.floor(ry * 0.34)),
+    Math.max(2, rx - 3),
+    Math.max(1, ry - 3),
+    hi
+  );
+  if (rx >= 5 && ry >= 4) {
+    // Secondary sunlit leaf cluster breaking the smooth curve
+    px(ctx, cx - Math.floor(rx * 0.55), cy - Math.floor(ry * 0.25), hi, 3, 2);
+    px(ctx, cx + Math.floor(rx * 0.08), cy - Math.floor(ry * 0.48), hi, 3, 2);
+    // Warm shaded leaf pocket tucked into bottom-right underside of each bough
+    px(ctx, cx + Math.floor(rx * 0.2), cy + Math.floor(ry * 0.35), deep, Math.max(2, Math.floor(rx * 0.38)), 2);
+    px(ctx, cx - Math.floor(rx * 0.15), cy + Math.floor(ry * 0.5), deep, 3, 1);
+  }
+
+  // 4. Crisp top-left golden sunlit leaf-tip flecks
   if (bright && rx >= 5 && ry >= 4) {
-    px(ctx, cx - Math.floor(rx * 0.45), cy - Math.floor(ry * 0.55), bright, Math.max(2, rx - 4), 1);
-    px(ctx, cx - Math.floor(rx * 0.3), cy - Math.floor(ry * 0.55) + 1, bright, Math.max(1, rx - 5), 1);
+    const bx = cx - Math.floor(rx * 0.48);
+    const by = cy - Math.floor(ry * 0.58);
+    px(ctx, bx, by, bright, Math.max(2, Math.floor(rx * 0.45)), 1);
+    px(ctx, bx + 1, by + 1, bright, Math.max(1, Math.floor(rx * 0.35)), 1);
+    px(ctx, cx + Math.floor(rx * 0.06), by + 1, bright, 2, 1);
   }
 }
 
 /**
- * Builds 8 genuinely distinct 44x56 sculpted 16-bit RPG tree species & silhouettes
+ * Builds 8 genuinely distinct 44x56 painterly 16-bit RPG tree species & silhouettes
  * (Grand Oak, Silver Birch, Tiered Pine, Orchard Blossom Oak, Windswept Coastal Cedar,
  * Forked Coppice Maple, Slender Blue-Fir, Ancient Mossy Hollow Willow-Oak) so forests
- * never look copy-pasted.
+ * feel handcrafted, sunlit, and never copy-pasted.
  */
 function buildTreeCanopies(): HTMLCanvasElement[] {
   const trees: HTMLCanvasElement[] = [];
@@ -778,40 +859,43 @@ function buildTreeCanopies(): HTMLCanvasElement[] {
     const c = makeCanvas(44, 56, (ctx) => {
       // ── Variant 1: Tall Slender Silver Birch (papery cream bark + airy golden-lime crown!) ──
       if (v === 1) {
-        // Slender birch trunk with dark horizontal lenticel bark dashes & subtle root flare
+        // Slender tapered birch trunk with dark horizontal lenticel bark dashes & splayed roots
         px(ctx, 19, 31, '#9c9689', 6, 22);
         px(ctx, 20, 31, '#ded9cc', 4, 21);
         px(ctx, 20, 32, '#f7f4ec', 2, 19);
-        // Splayed pale roots
         px(ctx, 15, 50, '#9c9689', 5, 3);
         px(ctx, 16, 50, '#ded9cc', 3, 2);
         px(ctx, 24, 50, '#857f74', 5, 3);
         px(ctx, 20, 51, '#ded9cc', 4, 3);
+        px(ctx, 19, 31, '#787268', 6, 3); // canopy shade on upper birch trunk
         // Signature dark horizontal birch lenticel bark marks
         px(ctx, 20, 36, '#36312c', 3, 1);
         px(ctx, 22, 40, '#36312c', 3, 1);
         px(ctx, 19, 44, '#36312c', 3, 1);
         px(ctx, 21, 48, '#36312c', 3, 1);
-        // Slender upper side fork peeking into airy foliage
+        // Slender upper side fork peeking into airy foliage + root grass
         px(ctx, 17, 29, '#ded9cc', 2, 5);
         px(ctx, 25, 30, '#bdb7aa', 2, 4);
+        px(ctx, 14, 51, MOSS_GREEN.dark, 2, 2);
+        px(ctx, 28, 51, MOSS_GREEN.dark, 2, 2);
 
-        // Airy, tall, slightly asymmetric sunlit birch crown (noticeably taller & lighter than oak!)
+        // Airy, tall, asymmetric sunlit golden-lime birch leaf clusters
         drawSculptedBough(ctx, 15, 27, 7, 6, '#234a1e', '#346b26', '#4f9131', '#77b842');
         drawSculptedBough(ctx, 29, 25, 7, 6, '#234a1e', '#346b26', '#4f9131', '#77b842');
         drawSculptedBough(ctx, 22, 23, 8, 7, '#234a1e', '#346b26', '#569c35', '#82c449', '#b0e05e');
         drawSculptedBough(ctx, 18, 14, 7, 6, '#2d5c22', '#47852d', '#6fb03e', '#98d152', '#c3eb73');
         drawSculptedBough(ctx, 26, 15, 6, 5, '#2d5c22', '#47852d', '#6fb03e', '#98d152', '#c3eb73');
         drawSculptedBough(ctx, 21, 8, 6, 5, '#346b26', '#569c35', '#82c449', '#b0e05e', '#d6f589');
-        px(ctx, 10, 23, '#346b26', 2, 3);
+        px(ctx, 9, 24, '#346b26', 2, 3);
         px(ctx, 33, 21, '#346b26', 2, 3);
-        px(ctx, 19, 3, '#98d152', 4, 2);
+        px(ctx, 18, 3, '#98d152', 4, 2);
+        px(ctx, 19, 2, '#d6f589', 2, 1);
         return;
       }
 
       // ── Variant 2: Towering Sculpted Woodland Pine / Conifer with 4 tiered jagged needle boughs ──
       if (v === 2) {
-        drawGnarledTrunk44(ctx, '#4a2614', '#6b3a1f', '#8c502d', 52);
+        drawGnarledTrunk44(ctx, OAK_WOOD.dark, OAK_WOOD.mid, OAK_WOOD.lit, 52);
 
         const tiers: Array<[number, number, number]> = [
           [35, 16, 6],
@@ -821,39 +905,44 @@ function buildTreeCanopies(): HTMLCanvasElement[] {
         ];
         for (let t = 0; t < tiers.length; t++) {
           const [cy, rx, ry] = tiers[t];
-          fillPixelEllipse(ctx, 22, cy + 2, rx, ry, '#173822');
-          fillPixelEllipse(ctx, 22, cy, rx - 1, ry - 1, '#24542f');
-          for (let bx = 22 - rx + 2; bx <= 22 + rx - 3; bx += 4) {
-            px(ctx, bx, cy + ry - 1, '#173822', 2, 3);
-            px(ctx, bx, cy + ry - 2, '#2d6636', 2, 2);
+          fillPixelEllipse(ctx, 22, cy + 2, rx, ry, '#163621');
+          fillPixelEllipse(ctx, 22, cy, rx - 1, ry - 1, '#23522e');
+          // Jagged drooping pine-needle tufts along the skirt of every tier
+          for (let bx = 22 - rx + 2; bx <= 22 + rx - 3; bx += 3) {
+            const drop = ((bx + t) & 1) === 0 ? 1 : 0;
+            px(ctx, bx, cy + ry - 1 + drop, '#163621', 2, 3);
+            px(ctx, bx, cy + ry - 2 + drop, '#2e6937', 2, 2);
+            if (bx < 22) {
+              px(ctx, bx, cy + ry - 2 + drop, '#4b8f48', 1, 1);
+            }
           }
-          fillPixelEllipse(ctx, 21, cy - 1, Math.max(3, rx - 3), Math.max(2, ry - 2), '#3b7d3e');
-          fillPixelEllipse(ctx, 20, cy - 2, Math.max(2, rx - 5), Math.max(1, ry - 3), '#5da14a');
-          px(ctx, 20 - Math.max(1, Math.floor(rx * 0.35)), cy - ry + 2, '#82c45e', Math.max(2, rx - 4), 1);
+          // Sunlit left-facing needle clusters
+          fillPixelEllipse(ctx, 20, cy - 1, Math.max(3, rx - 3), Math.max(2, ry - 2), '#3b7d3e');
+          fillPixelEllipse(ctx, 19, cy - 2, Math.max(2, rx - 5), Math.max(1, ry - 3), '#62a84d');
+          px(ctx, 19 - Math.max(1, Math.floor(rx * 0.35)), cy - ry + 2, '#8cd164', Math.max(2, rx - 4), 1);
           if (t < tiers.length - 1) {
-            px(ctx, 22 - rx + 5, cy - ry + 1, '#13291a', (rx - 5) * 2, 1);
+            px(ctx, 22 - rx + 5, cy - ry + 1, '#122918', (rx - 5) * 2, 1);
           }
         }
         px(ctx, 21, 3, '#3b7d3e', 2, 3);
-        px(ctx, 21, 2, '#82c45e', 1, 2);
+        px(ctx, 21, 2, '#8cd164', 1, 2);
         return;
       }
 
       // ── Variant 4: Windswept Coastal Cedar / Cypress (curving trunk + asymmetric windswept layered shelves!) ──
       if (v === 4) {
-        // Curved wind-bent trunk leaning gently eastward from grounded roots
         for (let row = 0; row < 24; row++) {
           const y = 29 + row;
           const leanX = Math.round(23 - row * 0.22);
           const w = row > 17 ? 9 : 7;
           px(ctx, leanX, y, '#4a321f', w, 1);
           px(ctx, leanX + 1, y, '#6e4e33', Math.max(2, w - 3), 1);
-          px(ctx, leanX + 1, y, '#8f6b4a', 2, 1);
+          px(ctx, leanX + 1, y, '#96704c', 2, 1);
         }
-        // Splayed coastal roots
         px(ctx, 13, 50, '#4a321f', 6, 3);
         px(ctx, 24, 50, '#3d2818', 7, 3);
         px(ctx, 19, 51, '#6e4e33', 6, 3);
+        px(ctx, 12, 51, MOSS_GREEN.dark, 2, 2);
         // Sculpted windswept layered cedar pads (skewed right like ocean breeze!)
         drawSculptedBough(ctx, 15, 31, 9, 4, '#153626', '#1f4f35', '#317045', '#4c9455');
         drawSculptedBough(ctx, 30, 29, 10, 5, '#153626', '#1f4f35', '#317045', '#4c9455', '#6eb868');
@@ -861,7 +950,6 @@ function buildTreeCanopies(): HTMLCanvasElement[] {
         drawSculptedBough(ctx, 28, 16, 10, 5, '#1a422d', '#296340', '#428c53', '#67b065', '#8cd480');
         drawSculptedBough(ctx, 18, 15, 7, 4, '#1a422d', '#296340', '#428c53', '#67b065');
         drawSculptedBough(ctx, 25, 9, 8, 4, '#215438', '#387d4b', '#58a15c', '#7bc472', '#a3e394');
-        // Sweeping wind-frayed foliage tips on leeward right side
         px(ctx, 37, 27, '#296340', 3, 2);
         px(ctx, 36, 15, '#387d4b', 4, 2);
         px(ctx, 32, 8, '#58a15c', 3, 2);
@@ -870,20 +958,18 @@ function buildTreeCanopies(): HTMLCanvasElement[] {
 
       // ── Variant 5: Twin-Trunk Forked Coppice Maple (warm sunlit olive-gold canopy contrast!) ──
       if (v === 5) {
-        // Broad base splitting into two distinct forked oak/maple trunks!
-        px(ctx, 16, 42, '#4a2915', 12, 11);
-        px(ctx, 17, 42, '#704222', 8, 10);
-        px(ctx, 18, 43, '#965c32', 3, 8);
-        // Left & right forked stems rising into twin crowns
+        px(ctx, 16, 42, OAK_WOOD.dark, 12, 11);
+        px(ctx, 17, 42, OAK_WOOD.mid, 8, 10);
+        px(ctx, 18, 43, OAK_WOOD.lit, 3, 8);
         for (let i = 0; i < 12; i++) {
-          px(ctx, 17 - Math.round(i * 0.25), 42 - i, '#59331a', 5, 1);
-          px(ctx, 18 - Math.round(i * 0.25), 42 - i, '#8c552b', 2, 1);
-          px(ctx, 23 + Math.round(i * 0.28), 42 - i, '#4a2915', 5, 1);
-          px(ctx, 24 + Math.round(i * 0.28), 42 - i, '#784824', 2, 1);
+          px(ctx, 17 - Math.round(i * 0.25), 42 - i, OAK_WOOD.dark, 5, 1);
+          px(ctx, 18 - Math.round(i * 0.25), 42 - i, OAK_WOOD.lit, 2, 1);
+          px(ctx, 23 + Math.round(i * 0.28), 42 - i, OAK_WOOD.dark, 5, 1);
+          px(ctx, 24 + Math.round(i * 0.28), 42 - i, OAK_WOOD.mid, 2, 1);
         }
-        px(ctx, 11, 50, '#4a2915', 6, 3);
-        px(ctx, 27, 50, '#3b200f', 6, 3);
-        // Warm sunlit olive-gold twin canopies (higher left crown, sweeping lower right crown!)
+        px(ctx, 11, 50, OAK_WOOD.dark, 6, 3);
+        px(ctx, 27, 50, OAK_WOOD.deep, 6, 3);
+        px(ctx, 12, 51, MOSS_GREEN.dark, 2, 2);
         drawSculptedBough(ctx, 13, 28, 8, 6, '#234517', '#35661f', '#4e8a29', '#73b036');
         drawSculptedBough(ctx, 31, 29, 9, 6, '#234517', '#35661f', '#4e8a29', '#73b036');
         drawSculptedBough(ctx, 15, 18, 9, 7, '#234517', '#386e20', '#58962c', '#82bd3c', '#b3db56');
@@ -897,12 +983,11 @@ function buildTreeCanopies(): HTMLCanvasElement[] {
 
       // ── Variant 6: Tall Narrow Alpine Blue-Fir (dramatic slender spire silhouette!) ──
       if (v === 6) {
-        // Straight slender conifer trunk
-        px(ctx, 19, 36, '#3d2212', 6, 17);
-        px(ctx, 20, 36, '#61381d', 3, 16);
-        px(ctx, 16, 50, '#3d2212', 4, 3);
-        px(ctx, 24, 50, '#2e180c', 4, 3);
-        // 5 narrow tightly stacked deep blue-spruce needle tiers reaching tall!
+        px(ctx, 19, 36, OAK_WOOD.deep, 6, 17);
+        px(ctx, 20, 36, OAK_WOOD.dark, 3, 16);
+        px(ctx, 20, 38, OAK_WOOD.mid, 1, 12);
+        px(ctx, 16, 50, OAK_WOOD.deep, 4, 3);
+        px(ctx, 24, 50, '#291509', 4, 3);
         const firTiers: Array<[number, number, number]> = [
           [40, 11, 5],
           [32, 10, 5],
@@ -914,27 +999,25 @@ function buildTreeCanopies(): HTMLCanvasElement[] {
           const [cy, rx, ry] = firTiers[t];
           fillPixelEllipse(ctx, 22, cy + 1, rx, ry, '#122e28');
           fillPixelEllipse(ctx, 22, cy, Math.max(2, rx - 1), Math.max(2, ry - 1), '#1e4a3e');
-          fillPixelEllipse(ctx, 21, cy - 1, Math.max(2, rx - 3), Math.max(1, ry - 2), '#2f6e58');
-          px(ctx, 20 - Math.max(1, Math.floor(rx * 0.3)), cy - ry + 2, '#539977', Math.max(2, rx - 3), 1);
+          fillPixelEllipse(ctx, 20, cy - 1, Math.max(2, rx - 3), Math.max(1, ry - 2), '#33755d');
+          px(ctx, 19 - Math.max(1, Math.floor(rx * 0.3)), cy - ry + 2, '#5ca883', Math.max(2, rx - 3), 1);
           for (let bx = 22 - rx + 2; bx <= 22 + rx - 3; bx += 3) {
             px(ctx, bx, cy + ry - 1, '#122e28', 2, 2);
           }
         }
-        px(ctx, 21, 2, '#2f6e58', 2, 4);
-        px(ctx, 21, 1, '#68b58c', 1, 2);
+        px(ctx, 21, 2, '#33755d', 2, 4);
+        px(ctx, 21, 1, '#75c49b', 1, 2);
         return;
       }
 
-      // ── Variant 7: Ancient Mossy Hollow-Trunk Willow-Oak (owl hollow + cascading willow boughs!) ──
+      // ── Variant 7: Ancient Mossy Hollow-Trunk Willow-Oak (owl hollow + organically tapered draping fronds!) ──
       if (v === 7) {
-        drawGnarledTrunk44(ctx, '#422815', '#663e22', '#875734', 52);
-        // Dark owl-hollow knot in trunk & extra trunk moss
+        drawGnarledTrunk44(ctx, OAK_WOOD.dark, OAK_WOOD.mid, OAK_WOOD.lit, 52);
         fillPixelEllipse(ctx, 22, 43, 2, 3, '#1a0f08');
-        px(ctx, 20, 42, '#875734', 1, 3);
-        px(ctx, 17, 39, '#346624', 3, 3);
-        px(ctx, 18, 39, '#5da33e', 2, 1);
+        px(ctx, 20, 42, OAK_WOOD.lit, 1, 3);
+        px(ctx, 17, 39, MOSS_GREEN.dark, 3, 3);
+        px(ctx, 18, 39, MOSS_GREEN.lit, 2, 1);
 
-        // Wide lush cascading canopy with hanging leafy tendrils draping low on both flanks!
         fillPixelEllipse(ctx, 22, 26, 18, 12, '#1a3d1f');
         drawSculptedBough(ctx, 10, 29, 7, 7, '#15331a', '#214f26', '#337330', '#4d963b');
         drawSculptedBough(ctx, 34, 29, 7, 7, '#15331a', '#214f26', '#337330', '#4d963b');
@@ -942,22 +1025,27 @@ function buildTreeCanopies(): HTMLCanvasElement[] {
         drawSculptedBough(ctx, 15, 16, 8, 6, '#1f4a23', '#306e2d', '#499438', '#6fb847', '#96db60');
         drawSculptedBough(ctx, 29, 17, 8, 6, '#1f4a23', '#306e2d', '#499438', '#6fb847', '#96db60');
         drawSculptedBough(ctx, 22, 10, 8, 5, '#265c29', '#3b8233', '#5ba840', '#83cc54', '#a8e670');
-        // Cascading willow-like draped leaf curtains hanging down flanks
-        for (const [wx, wy, wh] of [
-          [6, 33, 8],
-          [10, 35, 7],
-          [32, 35, 7],
-          [36, 33, 8]
+        // Tapered, gently swaying willow fronds draping down flanks (organic leaf clusters, not stiff bars!)
+        for (const [wx, wy, wh, bend] of [
+          [6, 32, 9, -1],
+          [10, 34, 8, 0],
+          [32, 34, 8, 0],
+          [36, 32, 9, 1]
         ]) {
-          px(ctx, wx, wy, '#1a3d1f', 3, wh);
-          px(ctx, wx + 1, wy, '#3b8233', 1, wh - 2);
-          px(ctx, wx + 1, wy, '#6fb847', 1, 2);
+          for (let dy = 0; dy < wh; dy++) {
+            const sway = dy > wh * 0.55 ? bend : 0;
+            const w = dy < wh - 2 ? 2 : 1;
+            px(ctx, wx + sway, wy + dy, dy < 3 ? '#3b8233' : dy < wh - 2 ? '#214f26' : '#15331a', w, 1);
+            if (dy % 3 === 0 && dy < wh - 2) {
+              px(ctx, wx + sway, wy + dy, '#76bf4b', 1, 1);
+            }
+          }
         }
         return;
       }
 
       // ── Variants 0 & 3: Classic Grand Meadow Oak & Sunlit Orchard Blossom Oak ──
-      drawGnarledTrunk44(ctx, '#4d2c15', '#734522', '#996034', 52);
+      drawGnarledTrunk44(ctx, OAK_WOOD.dark, OAK_WOOD.mid, OAK_WOOD.lit, 52);
 
       const deep = v === 3 ? '#1c4021' : '#1b3e1f';
       const dark = v === 3 ? '#285e2a' : '#265927';
@@ -988,24 +1076,27 @@ function buildTreeCanopies(): HTMLCanvasElement[] {
       drawSculptedBough(ctx, 27 + sx, 13, 7, 5, dark, mid, hi, bright, crownTip);
       drawSculptedBough(ctx, 22 + sx, 9, 8, 5, dark, mid, hi, bright, crownTip);
 
+      // Painterly interior shadow pockets separating foreground & background leaf clusters
       px(ctx, 11, 25, deep, 4, 1);
       px(ctx, 15, 26, deep, 3, 1);
       px(ctx, 27, 26, deep, 5, 1);
-      px(ctx, 18, 17, '#1e4721', 4, 1);
-      px(ctx, 25, 18, '#1e4721', 4, 1);
+      px(ctx, 18, 17, '#1d4520', 4, 1);
+      px(ctx, 25, 18, '#1d4520', 4, 1);
       px(ctx, 15, 34, WORLD_OUTLINE, 3, 1);
       px(ctx, 26, 34, WORLD_OUTLINE, 3, 1);
 
-      px(ctx, 5, 25, dark, 2, 3);
-      px(ctx, 6, 23, mid, 2, 2);
-      px(ctx, 37, 25, dark, 2, 3);
+      // Organic silhouette-breaking stray leaf tufts around canopy perimeter
+      px(ctx, 4, 26, dark, 2, 3);
+      px(ctx, 5, 23, mid, 2, 2);
+      px(ctx, 38, 25, dark, 2, 3);
       px(ctx, 36, 22, mid, 2, 2);
-      px(ctx, 14 + sx, 6, hi, 3, 2);
+      px(ctx, 13 + sx, 6, hi, 3, 2);
       px(ctx, 27 + sx, 7, mid, 3, 2);
       px(ctx, 20 + sx, 4, bright, 4, 2);
       px(ctx, 19 + sx, 5, crownTip, 3, 1);
 
-      px(ctx, 11, 18, bright, 2, 1);
+      // Warm sunlit leaf-dapple flecks
+      px(ctx, 10, 18, bright, 2, 1);
       px(ctx, 28, 15, bright, 2, 1);
       px(ctx, 20, 20, bright, 2, 1);
       px(ctx, 9, 27, hi, 2, 1);

@@ -3772,109 +3772,142 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('field_kitchen_1', makeFieldKitchen(1));
   obj.set('field_kitchen_2', makeFieldKitchen(2));
 
-  // Harvestable Tree Species (44x56 towering sculpted trees, 5 distinct silhouettes per species!)
+  // Harvestable Tree Species (44x56 towering painterly sculpted trees, 5 distinct silhouettes per species!)
   const makeHarvestTree = (
     species: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen',
     variant: 0 | 1 | 2 | 3 | 4 = 0
   ) =>
     applyPixelOutline(
       makeCanvas(44, 56, (ctx) => {
-        const O = '#1c140f';
+        const O = WORLD_INK.primary;
+        const trunkDeep =
+          species === 'birch'
+            ? '#7d776c'
+            : species === 'willow'
+              ? '#2c3322'
+              : species === 'elderwood'
+                ? '#1f132b'
+                : species === 'ashen'
+                  ? '#141110'
+                  : OAK_WOOD.deep;
         const trunkDark =
           species === 'birch'
             ? '#aba396'
             : species === 'willow'
-              ? '#434c36'
+              ? '#454f37'
               : species === 'elderwood'
-                ? '#2c1c3d'
+                ? '#311e42'
                 : species === 'ashen'
-                  ? '#1f1b1a'
-                  : '#4d2c15';
+                  ? '#211c1a'
+                  : OAK_WOOD.dark;
         const trunkMid =
           species === 'birch'
             ? '#dedad0'
             : species === 'willow'
-              ? '#64734f'
+              ? '#677550'
               : species === 'elderwood'
-                ? '#4a3166'
+                ? '#4f356b'
                 : species === 'ashen'
-                  ? '#332c2a'
-                  : '#734522';
+                  ? '#362e2b'
+                  : OAK_WOOD.mid;
         const trunkHi =
           species === 'birch'
             ? '#f5f2eb'
             : species === 'willow'
-              ? '#839668'
+              ? '#899c6b'
               : species === 'elderwood'
-                ? '#6f4c94'
+                ? '#76529c'
                 : species === 'ashen'
-                  ? '#594e4a'
-                  : '#996034';
+                  ? '#5c504b'
+                  : OAK_WOOD.lit;
 
-        // Gnarled fissured trunk & splayed roots hugging the ground (y=33..52), shaped by variant!
-        const tw =
+        // Tapered gnarled fissured trunk & flared buttress roots hugging the ground (y=32..52)
+        const baseTw =
           species === 'birch'
             ? variant === 1 || variant === 3
-              ? 7
-              : 8
+              ? 6
+              : 7
             : variant === 2
-              ? 12
+              ? 10
               : variant === 1 || variant === 3
-                ? 8
+                ? 7
                 : variant === 4
-                  ? 11
-                  : 10;
+                  ? 9
+                  : 8;
         const trunkOffset = variant === 1 ? -1 : variant === 2 ? 1 : variant === 3 ? -2 : variant === 4 ? 2 : 0;
-        const tx = Math.floor(22 - tw / 2) + trunkOffset;
-        px(ctx, tx, 32, trunkDark, tw, 20);
-        px(ctx, tx + 1, 32, trunkMid, tw - 3, 20);
-        px(ctx, tx + 2, 33, trunkHi, Math.max(2, tw - 7), 18);
+        const centerX = 22 + trunkOffset;
+        const topY = 32;
+        const rootY = 51;
+        for (let i = 0; i <= rootY - topY; i++) {
+          const t = i / (rootY - topY);
+          const flare = t > 0.62 ? Math.round((t - 0.62) * 10) : 0;
+          const w = baseTw + flare;
+          const lx = centerX - Math.floor(w / 2);
+          const y = topY + i;
+          px(ctx, lx, y, trunkDark, w, 1);
+          px(ctx, lx + 1, y, trunkMid, Math.max(2, w - 3), 1);
+          px(ctx, lx + 1, y, trunkHi, Math.max(1, Math.floor(w * 0.28)), 1);
+          px(ctx, lx + w - 2, y, trunkDeep, 2, 1);
+        }
+        const tx = centerX - Math.floor(baseTw / 2);
 
         if (variant === 1) {
           // Tall leaning forked upper branch reaching right-upward
-          px(ctx, tx + tw - 3, 28, trunkDark, 6, 7);
-          px(ctx, tx + tw - 2, 29, trunkMid, 4, 5);
+          px(ctx, tx + baseTw - 2, 28, trunkDark, 6, 7);
+          px(ctx, tx + baseTw - 1, 29, trunkMid, 4, 5);
+          px(ctx, tx + baseTw - 1, 29, trunkHi, 1, 3);
           px(ctx, tx - 3, 30, trunkDark, 4, 6);
           px(ctx, tx - 2, 31, trunkMid, 2, 4);
         } else if (variant === 2) {
           // Ancient gnarled low limb + dark bark owl-hollow
           px(ctx, tx - 5, 34, trunkDark, 7, 4);
           px(ctx, tx - 4, 34, trunkMid, 5, 2);
-          px(ctx, tx + 4, 41, '#1c120b', 3, 4);
-          px(ctx, tx + 5, 42, '#0f0a06', 2, 2);
+          px(ctx, tx - 4, 34, trunkHi, 2, 1);
+          px(ctx, tx + 3, 41, '#1c120b', 3, 4);
+          px(ctx, tx + 4, 42, '#0f0a06', 2, 2);
         } else if (variant === 3) {
           // Graceful sweeping wind-curved trunk leaning right into an airy crown
-          px(ctx, tx + 2, 27, trunkDark, tw - 1, 9);
-          px(ctx, tx + 3, 28, trunkMid, Math.max(2, tw - 4), 8);
+          px(ctx, tx + 2, 27, trunkDark, baseTw, 9);
+          px(ctx, tx + 3, 28, trunkMid, Math.max(2, baseTw - 3), 8);
+          px(ctx, tx + 3, 28, trunkHi, 1, 5);
           px(ctx, tx + 5, 23, trunkDark, 5, 7);
           px(ctx, tx + 6, 24, trunkMid, 3, 5);
         } else if (variant === 4) {
           // Twin Y-forked coppice trunk with strong spreading left bough
           px(ctx, tx - 5, 28, trunkDark, 7, 8);
           px(ctx, tx - 4, 29, trunkMid, 5, 6);
-          px(ctx, tx + tw - 3, 27, trunkDark, 5, 8);
-          px(ctx, tx + tw - 2, 28, trunkMid, 3, 6);
+          px(ctx, tx - 4, 29, trunkHi, 1, 4);
+          px(ctx, tx + baseTw - 2, 27, trunkDark, 5, 8);
+          px(ctx, tx + baseTw - 1, 28, trunkMid, 3, 6);
         }
 
-        // Splayed organic left, center & right root claws
-        px(ctx, 12 + trunkOffset, 49, trunkDark, 6, 4);
-        px(ctx, 13 + trunkOffset, 49, trunkMid, 4, 2);
-        px(ctx, 10 + trunkOffset, 51, trunkDark, 4, 2);
-        px(ctx, 26 + trunkOffset, 49, trunkDark, 6, 4);
-        px(ctx, 26 + trunkOffset, 49, trunkMid, 3, 2);
-        px(ctx, 30 + trunkOffset, 51, trunkDark, 4, 2);
-        px(ctx, 19 + trunkOffset, 50, trunkMid, 6, 3);
-        px(ctx, 20 + trunkOffset, 50, trunkHi, 3, 2);
+        // Splayed organic curved buttress roots gripping the turf (left, center, right)
+        px(ctx, 12 + trunkOffset, 48, trunkDark, 6, 4);
+        px(ctx, 13 + trunkOffset, 48, trunkMid, 4, 2);
+        px(ctx, 13 + trunkOffset, 48, trunkHi, 2, 1);
+        px(ctx, 9 + trunkOffset, 50, trunkDark, 5, 3);
+        px(ctx, 10 + trunkOffset, 50, trunkMid, 3, 1);
 
-        // Deep canopy cast-shadow across upper trunk
-        px(ctx, tx, 32, species === 'birch' ? '#7a746a' : '#26170d', tw, 4);
+        px(ctx, 26 + trunkOffset, 48, trunkDark, 6, 4);
+        px(ctx, 26 + trunkOffset, 48, trunkMid, 3, 2);
+        px(ctx, 30 + trunkOffset, 50, trunkDeep, 5, 3);
+        px(ctx, 30 + trunkOffset, 50, trunkDark, 3, 1);
+
+        px(ctx, 19 + trunkOffset, 50, trunkMid, 6, 3);
+        px(ctx, 19 + trunkOffset, 50, trunkHi, 3, 2);
+        px(ctx, 23 + trunkOffset, 51, trunkDark, 2, 2);
+
+        // Curved deep canopy cast-shadow across upper trunk
+        const canopyShadow = species === 'birch' ? '#7a746a' : '#26150a';
+        px(ctx, tx, 32, canopyShadow, baseTw, 4);
+        px(ctx, tx + 1, 36, trunkDeep, Math.max(2, baseTw - 2), 2);
 
         // Species-specific trunk texture
         if (species === 'birch') {
           px(ctx, tx + 1, 38, '#38332e', 4, 1);
           px(ctx, tx + 3, 42, '#38332e', 3, 1);
           px(ctx, tx + 1, 46, '#38332e', 4, 1);
-          px(ctx, tx + 4, 49, '#38332e', 3, 1);
+          px(ctx, tx + 3, 49, '#38332e', 3, 1);
         } else if (species === 'elderwood') {
           px(ctx, 21 + trunkOffset, 38, '#f59e0b', 2, 7);
           px(ctx, 21 + trunkOffset, 39, '#fef08a', 1, 4);
@@ -3885,25 +3918,30 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
           px(ctx, 23 + trunkOffset, 43, '#f97316', 1, 5);
           px(ctx, 18 + trunkOffset, 45, '#dc2626', 2, 3);
         } else {
-          px(ctx, 21 + trunkOffset, 37, O, 1, 9);
-          px(ctx, 24 + trunkOffset, 39, '#331c0d', 1, 8);
-          px(ctx, 18 + trunkOffset, 43, '#331c0d', 1, 5);
+          px(ctx, 21 + trunkOffset, 37, trunkDeep, 1, 10);
+          px(ctx, 20 + trunkOffset, 38, trunkHi, 1, 5);
+          px(ctx, 24 + trunkOffset, 39, trunkDeep, 1, 8);
+          px(ctx, 18 + trunkOffset, 43, trunkDeep, 1, 5);
+          px(ctx, 14 + trunkOffset, 50, trunkDeep, 2, 1);
         }
 
-        // Grounding meadow grass tufts at root tips (except volcanic ashen trees)
+        // Grounding moss collar & meadow grass blades at root hollows (except volcanic ashen)
         if (species !== 'ashen') {
-          px(ctx, 11 + trunkOffset, 51, '#3b6621', 2, 2);
-          px(ctx, 12 + trunkOffset, 50, '#6aa13a', 1, 2);
-          px(ctx, 29 + trunkOffset, 51, '#3b6621', 2, 2);
-          px(ctx, 30 + trunkOffset, 50, '#5c9134', 1, 2);
+          px(ctx, 16 + trunkOffset, 49, MOSS_GREEN.dark, 3, 2);
+          px(ctx, 16 + trunkOffset, 49, MOSS_GREEN.lit, 2, 1);
+          px(ctx, 26 + trunkOffset, 49, MOSS_GREEN.deep, 2, 2);
+          px(ctx, 10 + trunkOffset, 51, MOSS_GREEN.dark, 3, 2);
+          px(ctx, 11 + trunkOffset, 50, MOSS_GREEN.lit, 1, 2);
+          px(ctx, 30 + trunkOffset, 51, MOSS_GREEN.dark, 3, 2);
+          px(ctx, 31 + trunkOffset, 50, MOSS_GREEN.mid, 1, 2);
         }
 
-        // Species canopy palettes (5-tone sculpted lighting ramp)
+        // Species canopy palettes (5-tone sunlit storybook lighting ramp)
         const cDeep =
           species === 'birch'
-            ? '#3c611b'
+            ? '#385c1b'
             : species === 'willow'
-              ? '#183d2e'
+              ? '#1b4032'
               : species === 'elderwood'
                 ? '#25153d'
                 : species === 'ashen'
@@ -3911,57 +3949,90 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
                   : '#1b3e1f';
         const cDark =
           species === 'birch'
-            ? '#548524'
+            ? '#528024'
             : species === 'willow'
-              ? '#235941'
+              ? '#295e47'
               : species === 'elderwood'
                 ? '#3b2161'
                 : species === 'ashen'
                   ? '#362a26'
-                  : '#275c28';
+                  : '#2a5f2a';
         const cMid =
           species === 'birch'
             ? '#84b833'
             : species === 'willow'
-              ? '#398560'
+              ? '#438c67'
               : species === 'elderwood'
                 ? '#603999'
                 : species === 'ashen'
                   ? '#573d34'
-                  : '#3c8030';
+                  : '#418533';
         const cHi =
           species === 'birch'
-            ? '#c9e048'
+            ? '#c6de47'
             : species === 'willow'
-              ? '#6ac28e'
+              ? '#72c493'
               : species === 'elderwood'
                 ? '#9866e0'
                 : species === 'ashen'
                   ? '#c2410c'
-                  : '#5ea83c';
+                  : '#6cb342';
         const cBright =
           species === 'birch'
             ? '#e9f781'
             : species === 'willow'
-              ? '#a2e6bc'
+              ? '#b0ebc5'
               : species === 'elderwood'
                 ? '#c49eff'
                 : species === 'ashen'
                   ? '#f97316'
-                  : '#8bd152';
+                  : '#a2db60';
 
+        // Painterly multi-cluster leafy bough helper (matching scenic drawSculptedBough)
         const drawBough = (cx: number, cy: number, rx: number, ry: number, topBright = false) => {
+          // 1. Shaded underside mass + scalloped hanging leaf teeth along bottom rim
           fillPixelEllipse(ctx, cx, cy + 1, rx, ry, cDeep);
+          if (rx >= 5) {
+            const step = rx >= 8 ? 4 : 3;
+            for (let dx = -rx + 2; dx <= rx - 3; dx += step) {
+              const drop = ((Math.abs(dx) + cx) & 1) === 0 ? 1 : 0;
+              px(ctx, cx + dx, cy + ry - 1 + drop, cDeep, 2, 2);
+            }
+          }
+          // 2. Dark volume + broken mid-tone leaf sub-clusters
           fillPixelEllipse(ctx, cx, cy, rx, Math.max(2, ry - 1), cDark);
-          fillPixelEllipse(ctx, cx - 1, cy - 1, Math.max(2, rx - 1), Math.max(2, ry - 2), cMid);
-          fillPixelEllipse(ctx, cx - 1, cy - 2, Math.max(2, rx - 3), Math.max(1, ry - 3), cHi);
-          if (topBright && rx >= 5) {
-            px(ctx, cx - Math.floor(rx * 0.4), cy - Math.floor(ry * 0.55), cBright, Math.max(2, rx - 4), 1);
+          const subRx = Math.max(2, Math.floor(rx * 0.62));
+          const subRy = Math.max(2, Math.floor(ry * 0.62));
+          fillPixelEllipse(ctx, cx - Math.floor(rx * 0.25), cy - 1, subRx, subRy, cMid);
+          fillPixelEllipse(ctx, cx + Math.floor(rx * 0.22), cy - 1, Math.max(2, subRx - 1), Math.max(2, subRy - 1), cMid);
+          fillPixelEllipse(ctx, cx - 1, cy - Math.floor(ry * 0.3), Math.max(2, rx - 2), Math.max(2, ry - 2), cMid);
+          // 3. Sunlit top-left leaf tuft crown + organic cluster flecks + bottom-right shadow pocket
+          fillPixelEllipse(
+            ctx,
+            cx - Math.max(1, Math.floor(rx * 0.22)),
+            cy - Math.max(1, Math.floor(ry * 0.34)),
+            Math.max(2, rx - 3),
+            Math.max(1, ry - 3),
+            cHi
+          );
+          if (rx >= 5 && ry >= 4) {
+            px(ctx, cx - Math.floor(rx * 0.55), cy - Math.floor(ry * 0.25), cHi, 3, 2);
+            px(ctx, cx + Math.floor(rx * 0.08), cy - Math.floor(ry * 0.48), cHi, 3, 2);
+            px(ctx, cx + Math.floor(rx * 0.2), cy + Math.floor(ry * 0.35), cDeep, Math.max(2, Math.floor(rx * 0.38)), 2);
+            px(ctx, cx - Math.floor(rx * 0.15), cy + Math.floor(ry * 0.5), cDeep, 3, 1);
+          }
+          // 4. Crisp top-left golden sunlit leaf-tip flecks
+          if (topBright && rx >= 5 && ry >= 4) {
+            const bx = cx - Math.floor(rx * 0.48);
+            const by = cy - Math.floor(ry * 0.58);
+            px(ctx, bx, by, cBright, Math.max(2, Math.floor(rx * 0.45)), 1);
+            px(ctx, bx + 1, by + 1, cBright, Math.max(1, Math.floor(rx * 0.35)), 1);
+            px(ctx, cx + Math.floor(rx * 0.06), by + 1, cBright, 2, 1);
           }
         };
 
         if (variant === 0) {
-          // Variant 0: Classic balanced dome crown
+          // Variant 0: Classic balanced painterly dome crown
           fillPixelEllipse(ctx, 22, 31, 16, 9, cDeep);
           fillPixelEllipse(ctx, 11, 31, 8, 6, cDeep);
           fillPixelEllipse(ctx, 33, 31, 8, 6, cDeep);
@@ -3985,7 +4056,7 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
           px(ctx, 25, 17, cDeep, 4, 1);
           px(ctx, 5, 24, cDark, 2, 3);
           px(ctx, 37, 24, cDark, 2, 3);
-          px(ctx, 20, 3, cBright, 4, 2);
+          px(ctx, 18, 4, cBright, 4, 2);
         } else if (variant === 1) {
           // Variant 1: Tall windswept asymmetric forked crown (slender high pinnacle + side sub-bough)
           fillPixelEllipse(ctx, 21, 29, 13, 8, cDeep);
@@ -4066,36 +4137,58 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
         }
 
         if (species === 'willow') {
-          const vines: Array<[number, number, number]> =
+          // Organic tapered, gently swaying weeping-willow leaf fronds (never stiff straight bars!)
+          // Tuple: [x, startY, length, bendDir (-1 left, 1 right)]
+          const fronds: Array<[number, number, number, number]> =
             variant === 1 || variant === 3
               ? [
-                  [8, 28, 15],
-                  [13, 30, 13],
-                  [20, 31, 11],
-                  [28, 29, 14],
-                  [35, 27, 15]
+                  [7, 27, 15, -1],
+                  [12, 29, 13, -1],
+                  [18, 31, 9, -1],
+                  [28, 29, 13, 1],
+                  [34, 26, 15, 1]
                 ]
               : variant === 2 || variant === 4
                 ? [
-                    [5, 29, 15],
-                    [10, 31, 14],
-                    [16, 32, 11],
-                    [26, 32, 12],
-                    [32, 30, 14],
-                    [38, 28, 14]
+                    [5, 28, 15, -1],
+                    [9, 30, 14, -1],
+                    [15, 32, 10, -1],
+                    [27, 32, 10, 1],
+                    [33, 29, 14, 1],
+                    [37, 27, 13, 1]
                   ]
                 : [
-                    [7, 30, 14],
-                    [11, 32, 13],
-                    [15, 33, 10],
-                    [28, 33, 10],
-                    [32, 32, 13],
-                    [36, 30, 14]
+                    [6, 29, 15, -1],
+                    [10, 31, 13, -1],
+                    [15, 32, 9, -1],
+                    [28, 32, 9, 1],
+                    [32, 31, 13, 1],
+                    [36, 29, 14, 1]
                   ];
-          for (const [vx, vy, vh] of vines) {
-            px(ctx, vx, vy, cDeep, 2, vh);
-            px(ctx, vx, vy, cMid, 2, Math.max(4, vh - 3));
-            px(ctx, vx, vy + 1, cHi, 1, Math.max(3, vh - 5));
+          for (const [fx, fy, flen, bend] of fronds) {
+            const isSunlit = fx < 22;
+            const upperHalf = Math.floor(flen * 0.52);
+            const lowerHalf = flen - upperHalf;
+            // Upper leafy tassel attached under bough
+            px(ctx, fx, fy, cDeep, 2, upperHalf);
+            px(ctx, fx, fy, isSunlit ? cMid : cDark, 2, Math.max(3, upperHalf - 1));
+            if (isSunlit) {
+              px(ctx, fx, fy + 1, cHi, 1, Math.max(2, upperHalf - 2));
+              px(ctx, fx, fy + 2, cBright, 1, 2);
+            } else {
+              px(ctx, fx, fy + 1, cMid, 1, Math.max(2, upperHalf - 2));
+            }
+            // Gently curved lower tapered wisp with organic 1px leaf clusters
+            const mx = fx + bend;
+            const my = fy + upperHalf - 1;
+            px(ctx, mx, my, cDeep, 1, Math.max(2, lowerHalf));
+            px(ctx, mx, my, isSunlit ? cMid : cDark, 1, Math.max(2, lowerHalf - 2));
+            if (lowerHalf >= 4) {
+              // Tiny leafy side bead midway down the draping wisp
+              px(ctx, mx - bend, my + 2, isSunlit ? cHi : cMid, 1, 2);
+            }
+            // Delicate drooping leaf tip
+            px(ctx, mx, my + lowerHalf - 1, cDeep, 1, 1);
           }
         } else if (species === 'elderwood') {
           const blossoms: Array<[number, number]> =
@@ -4134,7 +4227,7 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
           }
         }
       }),
-      '#1c140f'
+      WORLD_INK.primary
     );
 
   const harvestSpecies = ['oak', 'birch', 'willow', 'elderwood', 'ashen'] as const;
@@ -4157,23 +4250,28 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     'tree_stump',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 9, 20, '#4d2c15', 14, 9);
-        px(ctx, 5, 25, '#4a2912', 6, 5);
-        px(ctx, 21, 25, '#422410', 6, 5);
-        px(ctx, 8, 28, '#3b200e', 16, 2);
-        px(ctx, 10, 21, '#734522', 12, 8);
-        px(ctx, 11, 21, '#996034', 4, 7);
-        px(ctx, 15, 22, '#3d220e', 1, 6);
+        px(ctx, 9, 20, OAK_WOOD.dark, 14, 9);
+        px(ctx, 5, 25, OAK_WOOD.dark, 6, 5);
+        px(ctx, 6, 25, OAK_WOOD.mid, 4, 2);
+        px(ctx, 21, 25, OAK_WOOD.deep, 6, 5);
+        px(ctx, 21, 25, OAK_WOOD.dark, 4, 2);
+        px(ctx, 8, 28, OAK_WOOD.deep, 16, 2);
+        px(ctx, 10, 21, OAK_WOOD.mid, 12, 8);
+        px(ctx, 11, 21, OAK_WOOD.lit, 4, 7);
+        px(ctx, 15, 22, OAK_WOOD.deep, 1, 6);
+        px(ctx, 19, 23, OAK_WOOD.deep, 1, 5);
         // Fresh pale cut heartwood rings with dark bark collar
-        fillPixelEllipse(ctx, 16, 19, 7, 3, '#4a2912');
+        fillPixelEllipse(ctx, 16, 19, 7, 3, OAK_WOOD.dark);
         fillPixelEllipse(ctx, 16, 19, 6, 2, '#d4a36a');
         px(ctx, 12, 19, '#ebd09b', 8, 1);
         px(ctx, 14, 19, '#9e6b3b', 4, 1);
         // Grounded moss & grass root wisps hugging the flat bottom seam
-        px(ctx, 5, 29, '#3b6621', 3, 1);
-        px(ctx, 24, 29, '#4a7a28', 3, 1);
+        px(ctx, 5, 29, MOSS_GREEN.dark, 3, 2);
+        px(ctx, 6, 28, MOSS_GREEN.lit, 1, 2);
+        px(ctx, 24, 29, MOSS_GREEN.dark, 3, 2);
+        px(ctx, 25, 28, MOSS_GREEN.mid, 1, 2);
       }),
-      '#1c140f'
+      WORLD_INK.primary
     )
   );
 
@@ -4576,54 +4674,99 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     blossomDark: string,
     blossomMid: string,
     blossomHi: string,
-    leafDark = '#166534',
-    leafMid = '#22c55e',
-    leafHi = '#86efac'
+    leafDeep = '#1a3f1e',
+    leafDark = '#2d6329',
+    leafMid = '#4f9136',
+    leafHi = '#8cc752'
   ) =>
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Warm grounded soil & woody stem base flush to row 29 (outline 30!)
-        px(ctx, 6, 27, '#4a301c', 20, 3);
-        px(ctx, 8, 25, '#5c3c24', 16, 4);
-        px(ctx, 14, 22, '#6b4423', 4, 5);
-        // Layered sculpted leafy herb bush clusters
-        fillPixelEllipse(ctx, 11, 22, 6, 5, leafDark);
-        fillPixelEllipse(ctx, 21, 22, 6, 5, leafDark);
-        fillPixelEllipse(ctx, 16, 19, 8, 6, leafDark);
-        fillPixelEllipse(ctx, 11, 20, 5, 4, leafMid);
-        fillPixelEllipse(ctx, 20, 20, 5, 4, leafMid);
-        fillPixelEllipse(ctx, 16, 17, 6, 5, leafMid);
-        px(ctx, 12, 14, leafHi, 4, 2);
-        px(ctx, 19, 17, leafHi, 3, 2);
-        // Crisp distinct colored herb blossoms + dew sparkle
-        for (const [bx, by] of [[9, 16], [15, 11], [21, 15], [14, 20]]) {
-          px(ctx, bx, by, blossomDark, 4, 3);
-          px(ctx, bx + 1, by, blossomMid, 3, 2);
-          px(ctx, bx + 1, by, blossomHi, 1, 1);
-        }
-        px(ctx, 16, 11, '#ffffff', 1, 1);
+        // Warm grounded humus mound & woody herb stems flush to row 29 (outline 30!)
+        px(ctx, 7, 27, OAK_WOOD.deep, 18, 3);
+        px(ctx, 9, 26, OAK_WOOD.dark, 14, 3);
+        px(ctx, 11, 25, OAK_WOOD.mid, 10, 2);
+        px(ctx, 14, 22, OAK_WOOD.dark, 4, 5);
+        px(ctx, 15, 22, OAK_WOOD.mid, 2, 4);
+
+        // Deep shadowed lower foliage base with scalloped leaf tips
+        px(ctx, 6, 22, leafDeep, 8, 5);
+        px(ctx, 18, 22, leafDeep, 8, 5);
+        px(ctx, 10, 20, leafDeep, 12, 7);
+        // Radiating arched pointed botanical fronds (left, right, upper-left, upper-right, crown)
+        // Left sweeping frond
+        px(ctx, 5, 21, leafDark, 6, 4);
+        px(ctx, 4, 22, leafMid, 3, 2);
+        px(ctx, 6, 20, leafMid, 5, 3);
+        px(ctx, 7, 19, leafHi, 3, 1);
+        // Right sweeping frond
+        px(ctx, 21, 21, leafDark, 6, 4);
+        px(ctx, 25, 22, leafDark, 3, 2);
+        px(ctx, 20, 20, leafMid, 5, 3);
+        px(ctx, 21, 19, leafHi, 2, 1);
+        // Mid-left & mid-right arched botanical rosettes
+        px(ctx, 8, 15, leafDark, 7, 7);
+        px(ctx, 9, 14, leafMid, 5, 6);
+        px(ctx, 9, 13, leafHi, 3, 2);
+        px(ctx, 17, 15, leafDark, 7, 7);
+        px(ctx, 18, 14, leafMid, 5, 6);
+        px(ctx, 19, 14, leafHi, 3, 2);
+        // Tall central herb plume & curled sunlit leaf tips
+        px(ctx, 12, 12, leafDark, 8, 11);
+        px(ctx, 13, 11, leafMid, 6, 9);
+        px(ctx, 13, 10, leafHi, 4, 3);
+        px(ctx, 15, 9, leafHi, 2, 2);
+        // Organic shaded leaf crevices so the clump reads as distinct fronds (not a smooth blob!)
+        px(ctx, 11, 20, leafDeep, 2, 3);
+        px(ctx, 19, 20, leafDeep, 2, 3);
+        px(ctx, 15, 17, leafDeep, 2, 2);
+        px(ctx, 13, 24, leafDark, 6, 2);
+
+        // Sculpted cross-petal herb blossoms at varied organic heights
+        const drawPetalStar = (bx: number, by: number, large: boolean) => {
+          if (large) {
+            px(ctx, bx - 1, by, blossomDark, 5, 2);
+            px(ctx, bx, by - 1, blossomMid, 3, 3);
+            px(ctx, bx - 1, by, blossomMid, 1, 1);
+            px(ctx, bx, by - 1, blossomHi, 2, 1);
+            px(ctx, bx + 1, by, '#fffef0', 1, 1);
+          } else {
+            px(ctx, bx, by, blossomDark, 3, 2);
+            px(ctx, bx, by - 1, blossomMid, 3, 2);
+            px(ctx, bx, by - 1, blossomHi, 1, 1);
+            px(ctx, bx + 1, by, '#fffef0', 1, 1);
+          }
+        };
+        drawPetalStar(15, 11, true);
+        drawPetalStar(9, 16, false);
+        drawPetalStar(21, 15, false);
+        drawPetalStar(13, 20, false);
+        drawPetalStar(20, 21, false);
       }),
-      '#1c140f'
+      WORLD_INK.primary
     );
 
-  obj.set('herb_sunleaf', makeHerbBush('#15803d', '#86efac', '#fef9c3'));
-  obj.set('herb_moonpetal', makeHerbBush('#0284c7', '#7dd3fc', '#f0f9ff', '#1e4e5f', '#2d8a8a', '#99f6e4'));
-  obj.set('herb_emberroot', makeHerbBush('#c2410c', '#fb923c', '#fef08a', '#3f4a1c', '#65a30d', '#bef264'));
-  obj.set('herb_saffron', makeHerbBush('#ca8a04', '#facc15', '#fefce8', '#3f6212', '#65a30d', '#d9f99d'));
-  obj.set('herb_frostbloom', makeHerbBush('#0891b2', '#67e8f9', '#ffffff', '#164e63', '#0e7490', '#a5f3fc'));
-  obj.set('herb_emberbloom', makeHerbBush('#dc2626', '#f97316', '#fef08a', '#451a03', '#92400e', '#fbbf24'));
+  obj.set('herb_sunleaf', makeHerbBush('#659418', '#c8eb49', '#fefce8', '#1a3f1e', '#2d6329', '#4f9136', '#8cc752'));
+  obj.set('herb_moonpetal', makeHerbBush('#1b6fa3', '#7dd3fc', '#f0f9ff', '#143842', '#215961', '#3d8a87', '#8ce3d5'));
+  obj.set('herb_emberroot', makeHerbBush('#b83e12', '#fb923c', '#fef08a', '#2b3614', '#47611d', '#73962c', '#bce05a'));
+  obj.set('herb_saffron', makeHerbBush('#b0720c', '#facc15', '#fefce8', '#234214', '#3c6b20', '#679c32', '#b0d95f'));
+  obj.set('herb_frostbloom', makeHerbBush('#157594', '#67e8f9', '#ffffff', '#133747', '#1f5a73', '#3f8da8', '#9ee4f5'));
+  obj.set('herb_emberbloom', makeHerbBush('#b91c1c', '#f97316', '#fef08a', '#36190c', '#632f15', '#9c4e1f', '#e09234'));
   obj.set(
     'herb_depleted',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 7, 27, '#4a301c', 18, 3);
-        px(ctx, 9, 26, '#734a2b', 14, 2);
-        // Fresh tiny 2-leaf regrowing green shoot
-        px(ctx, 15, 22, '#166534', 2, 5);
-        px(ctx, 12, 20, '#22c55e', 3, 2);
-        px(ctx, 17, 20, '#4ade80', 3, 2);
+        px(ctx, 7, 27, OAK_WOOD.deep, 18, 3);
+        px(ctx, 9, 26, OAK_WOOD.dark, 14, 2);
+        px(ctx, 11, 26, OAK_WOOD.mid, 8, 1);
+        // Fresh tiny regrowing 2-leaf botanical sprout
+        px(ctx, 15, 22, MOSS_GREEN.deep, 2, 5);
+        px(ctx, 15, 22, MOSS_GREEN.dark, 1, 4);
+        px(ctx, 11, 20, MOSS_GREEN.dark, 4, 2);
+        px(ctx, 12, 19, MOSS_GREEN.lit, 2, 2);
+        px(ctx, 17, 20, MOSS_GREEN.dark, 4, 2);
+        px(ctx, 18, 19, MOSS_GREEN.mid, 2, 2);
       }),
-      '#1c140f'
+      WORLD_INK.primary
     )
   );
 

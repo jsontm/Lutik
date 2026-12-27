@@ -2715,12 +2715,19 @@ export class WorldRenderer {
     const sceneryAtlas = this.atlas.sceneryAtlas;
     const isValenhold = this.map.id === 'valenhold';
     const isCaldera = this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core';
-    const waterFrame = Math.floor(now / 420) % tileAtlas.waterFrames.length;
+    const waterFrame = Math.floor(now / 340) % tileAtlas.waterFrames.length;
     const fountainFrame = Math.floor(now / 320) % tileAtlas.fountainFrames.length;
     const brazierFrame = Math.floor(now / 180) % sceneryAtlas.brazierFrames.length;
 
     // 1A. Clipped live animated water / caldera magma underlay shining straight through curved shoreline cutouts!
     if (!this.map.isInterior && this.terrainWaterUnderlayTiles.length > 0) {
+      const tileAtUnder = (gx: number, gy: number): TileType | null => {
+        if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
+        return this.map.tiles[gy][gx];
+      };
+      const isShoreLandUnder = (t: TileType | null): boolean =>
+        t !== null && t !== 'water' && t !== 'bridge' && t !== 'cliff' && t !== 'fountain';
+
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, this.map.width * ts, this.map.height * ts);
@@ -2746,15 +2753,50 @@ export class WorldRenderer {
         } else {
           const tileWaterFrame = (waterFrame + hash2d(x, y, 41)) % tileAtlas.waterFrames.length;
           ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
-          const phase = now / 900 + x * 0.73 + y * 1.19;
-          const glintAlpha = 0.1 + 0.08 * Math.sin(phase);
+          const dx = x * ts;
+          const dy = y * ts;
+          const pxU = Math.max(2, Math.round(ts / 24));
+          const phase = now / 860 + x * 0.73 + y * 1.19;
+          const swell = Math.sin(phase);
+          const glintAlpha = 0.11 + 0.09 * swell;
           if (glintAlpha > 0.08) {
-            const dx = x * ts;
-            const dy = y * ts;
             const shiftX = Math.round(Math.sin(phase * 0.8) * 3);
-            ctx.fillStyle = `rgba(224, 242, 254, ${glintAlpha.toFixed(2)})`;
-            ctx.fillRect(dx + 7 + shiftX, dy + Math.round(ts * 0.28), Math.round(ts * 0.26), 2);
-            ctx.fillRect(dx + Math.round(ts * 0.46) - shiftX, dy + Math.round(ts * 0.66), Math.round(ts * 0.2), 2);
+            // Luminous drifting aqua caustic wisps
+            ctx.fillStyle = `rgba(208, 244, 255, ${glintAlpha.toFixed(2)})`;
+            ctx.fillRect(dx + 7 + shiftX, dy + Math.round(ts * 0.28), Math.round(ts * 0.26), pxU);
+            ctx.fillRect(dx + Math.round(ts * 0.46) - shiftX, dy + Math.round(ts * 0.66), Math.round(ts * 0.2), pxU);
+            // Occasional warm sunlit star-glint peak on bright wave crests
+            if (swell > 0.62 && (hash2d(x, y, 89) & 1) === 0) {
+              const starAlpha = ((swell - 0.62) / 0.38) * 0.48;
+              ctx.fillStyle = `rgba(255, 252, 232, ${starAlpha.toFixed(2)})`;
+              ctx.fillRect(dx + 9 + shiftX, dy + Math.round(ts * 0.28), pxU * 2, pxU);
+            }
+          }
+
+          // Gentle horizontal shallow-water surf wavelets rendered UNDER the baked organic terrain mask,
+          // so curved beaches, river bends, and tidepools shimmer organically with ZERO straight tile-grid bars!
+          const nLand = isShoreLandUnder(tileAtUnder(x, y - 1));
+          const sLand = isShoreLandUnder(tileAtUnder(x, y + 1));
+          const wLand = isShoreLandUnder(tileAtUnder(x - 1, y));
+          const eLand = isShoreLandUnder(tileAtUnder(x + 1, y));
+          if (nLand || sLand || wLand || eLand) {
+            const surfWave = Math.sin(now / 740 + x * 0.64 + y * 0.52);
+            if (surfWave > -0.15) {
+              const norm = (surfWave + 0.15) / 1.15;
+              const foamAlpha = (0.12 + 0.24 * Math.sin(norm * Math.PI)).toFixed(2);
+              const bobX = Math.round(Math.sin(now / 920 + x * 0.9 + y * 0.7) * 2);
+              const lapY = Math.round((1 - norm) * pxU);
+              const hSeed = hash2d(x, y, 617);
+              const w1 = Math.round(ts * (0.24 + (hSeed % 3) * 0.05));
+              const w2 = Math.round(ts * (0.18 + ((hSeed >> 2) % 3) * 0.04));
+              const x1 = dx + Math.round(ts * 0.14) + (hSeed % 5) + bobX;
+              const x2 = dx + Math.round(ts * 0.48) - ((hSeed >> 3) % 4) - bobX;
+              const y1 = dy + Math.round(ts * (nLand ? 0.28 : sLand ? 0.68 : 0.36)) + (nLand ? lapY : -lapY);
+              const y2 = dy + Math.round(ts * (sLand ? 0.56 : 0.64)) + (sLand ? -lapY : lapY);
+              ctx.fillStyle = `rgba(226, 250, 255, ${foamAlpha})`;
+              ctx.fillRect(x1, y1, w1, pxU);
+              ctx.fillRect(x2, y2, w2, pxU);
+            }
           }
         }
       }
@@ -2786,7 +2828,7 @@ export class WorldRenderer {
           ctx.fillRect(tx + 7, mapH + wy, 4, 5);
           ctx.fillRect(tx + terrainBakeTs - 12, mapH + ((wy + 6) % (colH + tipH + 6)), 3, 4);
         }
-        ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+        ctx.fillStyle = 'rgba(224, 247, 254, 0.55)';
         ctx.beginPath();
         ctx.ellipse(tx + terrainBakeTs * 0.5, mapH + colH + tipH + 8, terrainBakeTs * 0.42, 6, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -2810,8 +2852,13 @@ export class WorldRenderer {
             ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
           }
 
+          const nTile = tileAt(x, y - 1);
+          const sTile = tileAt(x, y + 1);
+          const wTile = tileAt(x - 1, y);
+          const eTile = tileAt(x + 1, y);
+
           // Automatic animated cliff-face waterfall cascade whenever a cliff shelf sits immediately north of water!
-          if (y > 0 && tileAt(x, y - 1) === 'cliff') {
+          if (y > 0 && nTile === 'cliff') {
             const dx = Math.round(x * ts);
             const cliffTopY = Math.round((y - 1) * ts + ts * 0.26);
             const fallH = Math.round(ts * 0.92);
@@ -2834,10 +2881,7 @@ export class WorldRenderer {
           } else if (
             !this.map.isInterior &&
             hash2d(x, y, 733) % 7 === 0 &&
-            (tileAt(x - 1, y) === 'grass' ||
-              tileAt(x + 1, y) === 'grass' ||
-              tileAt(x, y - 1) === 'grass' ||
-              tileAt(x, y + 1) === 'grass')
+            (wTile === 'grass' || eTile === 'grass' || nTile === 'grass' || sTile === 'grass')
           ) {
             const lilyPool = sceneryAtlas.propVariants.get('lily_pads');
             const lilyImg =
@@ -4213,15 +4257,7 @@ export class WorldRenderer {
               const drawX = Math.round((x + 0.5) * ts - drawW / 2);
               const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
               const baseHalfW = Math.max(ts * 0.22, Math.round(drawW * metrics.baseHalfWFrac));
-              // Crisp subtle pixel-stepped forest canopy ground shade cast southeast (no blurry oval!)
-              const shU = Math.max(2, Math.round(ts / 24));
-              const shW = Math.round(drawW * 0.72);
-              const shX = Math.round((x + 0.56) * ts - shW / 2);
-              ctx.save();
-              ctx.fillStyle = 'rgba(14, 28, 16, 0.14)';
-              ctx.fillRect(shX + shU, groundY - shU * 2, shW - shU * 2, shU * 4);
-              ctx.fillRect(shX, groundY - shU, shW, shU * 2);
-              ctx.restore();
+              this.drawDappledCanopyShade(ctx, (x + 0.5) * ts, groundY, drawW, x * 11 + y * 7);
               this.drawGroundedContactShadow(ctx, (x + 0.5) * ts, groundY, baseHalfW);
               if (flipTree) {
                 ctx.save();
@@ -6175,6 +6211,9 @@ export class WorldRenderer {
           draw: () => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
+            if (!isDepleted) {
+              this.drawDappledCanopyShade(ctx, cx, groundY, treeDrawW, node.x * 13 + node.y * 7);
+            }
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (isDepleted) {
               if (stumpImg) {
@@ -15511,6 +15550,40 @@ export class WorldRenderer {
     // Whisper-soft outer south-east cast shadow lip (zero drooping oval under the middle!)
     ctx.fillStyle = 'rgba(16, 12, 9, 0.10)';
     ctx.fillRect(xLeft + pxU * 2, y0 + pxU, Math.max(pxU * 3, mainW - pxU), tailH);
+    ctx.restore();
+  }
+
+  /**
+   * Painterly pixel-stepped dappled forest canopy shade cast slightly southeast beneath
+   * scenic and harvestable trees, with subtle sunlit leaf-gap flecks on the turf.
+   */
+  private drawDappledCanopyShade(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    groundY: number,
+    canopyW: number,
+    seed: number
+  ): void {
+    const shU = Math.max(2, Math.round(this.tileSize / 24));
+    const shW = Math.round(canopyW * 0.76);
+    const shX = Math.round(cx + shU * 1.4 - shW / 2);
+    const innerW = Math.round(shW * 0.68);
+    const innerX = Math.round(shX + (shW - innerW) / 2);
+    ctx.save();
+    // Outer soft forest canopy pool (stepped pixel silhouette, zero blurry ovals)
+    ctx.fillStyle = 'rgba(14, 30, 18, 0.12)';
+    ctx.fillRect(shX + shU * 2, groundY - shU * 2, Math.max(shU * 3, shW - shU * 4), shU * 4);
+    ctx.fillRect(shX + shU, groundY - shU * 1.5, Math.max(shU * 4, shW - shU * 2), shU * 3);
+    ctx.fillRect(shX, groundY - shU, shW, shU * 2);
+    // Slightly richer under-crown core
+    ctx.fillStyle = 'rgba(12, 26, 15, 0.08)';
+    ctx.fillRect(innerX, groundY - shU, innerW, shU * 2);
+    // Warm sunlit leaf-chink flecks filtering through the boughs
+    const shiftA = ((seed * 17) & 3) - 1;
+    const shiftB = ((seed * 31) & 3) - 1;
+    ctx.fillStyle = 'rgba(240, 245, 185, 0.10)';
+    ctx.fillRect(shX + Math.round(shW * 0.28) + shiftA * shU, groundY - shU, shU * 2, shU);
+    ctx.fillRect(shX + Math.round(shW * 0.62) + shiftB * shU, groundY, shU * 2, shU);
     ctx.restore();
   }
 

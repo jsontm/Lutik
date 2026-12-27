@@ -570,25 +570,39 @@ export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement
   props.set(
     'lily_pads',
     makeCanvas(32, 32, (ctx) => {
-      // Soft underwater shadow & two notched emerald lily pads with lotus bloom
-      fillPixelEllipse(ctx, 11, 18, 6, 4, 'rgba(12, 38, 46, 0.32)');
-      fillPixelEllipse(ctx, 11, 17, 5, 3, '#226634');
-      fillPixelEllipse(ctx, 10, 16, 4, 2, '#48a84f');
-      px(ctx, 14, 17, 'rgba(42, 128, 172, 0.9)', 2, 1); // classic lily notch
+      // Subtle translucent pond ripple ring & deep underwater pad shadows
+      fillPixelEllipse(ctx, 11, 18, 7, 4, 'rgba(186, 238, 255, 0.24)');
+      fillPixelEllipse(ctx, 11, 18, 6, 4, 'rgba(12, 38, 46, 0.30)');
+      fillPixelEllipse(ctx, 11, 17, 5, 3, '#1d572c');
+      fillPixelEllipse(ctx, 10, 16, 4, 2, '#3d8f44');
+      px(ctx, 8, 15, '#6ec45e', 3, 1);
+      px(ctx, 10, 17, '#276e35', 2, 1); // center leaf vein
+      px(ctx, 14, 17, 'rgba(42, 128, 172, 0.92)', 2, 1); // classic lily notch
 
-      fillPixelEllipse(ctx, 22, 22, 5, 3, 'rgba(12, 38, 46, 0.32)');
-      fillPixelEllipse(ctx, 22, 21, 4, 2, '#1f5c30');
-      fillPixelEllipse(ctx, 21, 20, 3, 1, '#5ec25c');
-      // Pale pink water-lily blossom
+      fillPixelEllipse(ctx, 22, 22, 6, 3, 'rgba(186, 238, 255, 0.22)');
+      fillPixelEllipse(ctx, 22, 22, 5, 3, 'rgba(12, 38, 46, 0.30)');
+      fillPixelEllipse(ctx, 22, 21, 4, 2, '#1a4f28');
+      fillPixelEllipse(ctx, 21, 20, 3, 1, '#52b052');
+      px(ctx, 20, 20, '#85d672', 2, 1);
+      px(ctx, 25, 21, 'rgba(42, 128, 172, 0.9)', 1, 1);
+
+      // Layered pink-and-cream floating water-lily lotus blossom
+      px(ctx, 9, 15, '#db5495', 5, 1);
       px(ctx, 10, 14, '#f472b6', 3, 2);
       px(ctx, 11, 13, '#fdf2f8', 2, 2);
       px(ctx, 11, 15, '#fde047', 1, 1);
 
-      // Swaying green shoreline cattail reeds in upper-right corner
-      px(ctx, 22, 6, '#265c29', 2, 11);
-      px(ctx, 25, 8, '#388537', 2, 10);
-      px(ctx, 22, 6, '#78421d', 2, 4); // cattail head
-      px(ctx, 25, 8, '#78421d', 2, 3);
+      // Gently curved shoreline cattail reeds & slender leaves in upper-right
+      px(ctx, 22, 10, '#225225', 2, 9);
+      px(ctx, 21, 6, '#265c29', 2, 5);
+      px(ctx, 21, 6, '#6e3b19', 2, 4); // velvety cattail head
+      px(ctx, 21, 6, '#945326', 1, 3);
+      px(ctx, 25, 11, '#317331', 2, 9);
+      px(ctx, 26, 8, '#388537', 2, 4);
+      px(ctx, 26, 8, '#6e3b19', 2, 3);
+      px(ctx, 26, 8, '#945326', 1, 2);
+      px(ctx, 20, 14, '#4c9944', 1, 5);
+      px(ctx, 27, 15, '#4c9944', 1, 5);
     })
   );
 

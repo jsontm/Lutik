@@ -1374,59 +1374,78 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
   const defaultRocks = buildBiomeRockVariants(false);
   props.set('rock', defaultRocks[0]);
 
-  // Delicate arched woodland fern with frond veins & calm meadow greens
+  // Delicate feathered woodland fern with curved serrated frond tips & sunlit meadow greens
   props.set(
     'fern',
     makeCanvas(32, 32, (ctx) => {
-      // Soft grounded dappled shadow under a graceful coastal-meadow fern cluster (no rigid cross lines!)
-      fillPixelEllipse(ctx, 16, 22, 7, 3, 'rgba(24, 42, 16, 0.22)');
-      // Lower sweeping outward fronds (left, right & forward)
-      px(ctx, 8, 19, '#326322', 6, 3);
-      px(ctx, 7, 20, '#46822d', 4, 2);
-      px(ctx, 9, 18, '#66a33c', 3, 1);
-      px(ctx, 18, 19, '#326322', 6, 3);
-      px(ctx, 21, 20, '#46822d', 4, 2);
-      px(ctx, 20, 18, '#66a33c', 3, 1);
-      // Soft arched upper-left & upper-right leafy plumes
-      px(ctx, 10, 14, '#3b7326', 5, 5);
-      px(ctx, 11, 13, '#589434', 4, 3);
-      px(ctx, 11, 12, '#7ab848', 2, 1);
-      px(ctx, 17, 15, '#3b7326', 5, 4);
-      px(ctx, 18, 14, '#589434', 3, 3);
-      px(ctx, 19, 13, '#7ab848', 2, 1);
-      // Gentle tucked center leaves & tiny sunlit clover dew glint
-      px(ctx, 13, 16, '#48822e', 6, 5);
-      px(ctx, 14, 15, '#6aa63e', 4, 3);
-      px(ctx, 15, 14, '#88c452', 2, 1);
-      px(ctx, 14, 21, '#3b7326', 4, 2);
-      px(ctx, 15, 21, '#589434', 2, 1);
+      // Soft grounded dappled shadow under a graceful coastal-meadow fern cluster
+      fillPixelEllipse(ctx, 16, 23, 7, 3, 'rgba(20, 38, 15, 0.22)');
+      // Lower sweeping feathered left & right fronds with pointed tips
+      px(ctx, 7, 20, '#27521d', 7, 3);
+      px(ctx, 5, 21, '#3a7328', 4, 2);
+      px(ctx, 4, 22, '#5a9938', 2, 1);
+      px(ctx, 8, 19, '#5a9938', 4, 2);
+      px(ctx, 9, 18, '#85c44e', 2, 1);
+
+      px(ctx, 18, 20, '#27521d', 7, 3);
+      px(ctx, 23, 21, '#3a7328', 4, 2);
+      px(ctx, 26, 22, '#4e8a32', 2, 1);
+      px(ctx, 20, 19, '#5a9938', 4, 2);
+      px(ctx, 21, 18, '#7ab846', 2, 1);
+
+      // Arched upper-left & upper-right serrated leafy plumes
+      px(ctx, 9, 14, '#2d5c20', 6, 5);
+      px(ctx, 8, 13, '#44822e', 5, 4);
+      px(ctx, 10, 12, '#6ead3e', 3, 2);
+      px(ctx, 9, 11, '#94d15a', 2, 1);
+
+      px(ctx, 17, 15, '#2d5c20', 6, 4);
+      px(ctx, 18, 14, '#44822e', 5, 3);
+      px(ctx, 19, 13, '#6ead3e', 3, 2);
+      px(ctx, 21, 12, '#8ac750', 2, 1);
+
+      // Shaded frond center rib & central curled fiddlehead crown
+      px(ctx, 13, 16, '#234a1a', 6, 6);
+      px(ctx, 14, 15, '#4c8a30', 4, 5);
+      px(ctx, 14, 13, '#73b342', 3, 3);
+      px(ctx, 15, 12, '#9ed964', 2, 1);
+      // Tiny foreground frond tips grounding the base
+      px(ctx, 12, 22, '#2d5c20', 3, 2);
+      px(ctx, 17, 22, '#2d5c20', 3, 2);
+      px(ctx, 14, 21, '#589434', 3, 2);
     })
   );
 
-  // Delicate hand-outlined meadow wildflower sprays matching cottage flowerboxes
+  // Delicate handcrafted meadow wildflower sprays with organic leaf rosettes & sunlit cross-petals
   const makeFlowerPatch = (petalDark: string, petal: string, hi: string, center: string) =>
     makeCanvas(32, 32, (ctx) => {
-      const spots: Array<[number, number]> = [
-        [8, 15],
-        [18, 12],
-        [13, 21],
-        [23, 20]
+      const spots: Array<[number, number, boolean]> = [
+        [8, 15, false],
+        [18, 12, false],
+        [13, 21, true],
+        [23, 20, false]
       ];
-      for (const [fx, fy] of spots) {
-        // Subtle dark base & leafy rosette
-        px(ctx, fx - 1, fy + 2, '#234215', 5, 2);
-        px(ctx, fx, fy + 1, '#3d6e22', 3, 2);
-        px(ctx, fx + 1, fy + 2, '#5c9635', 1, 1);
-        // Soft warm-ink shadow rim under blossom so flowers read crisply without looking heavy
-        px(ctx, fx - 1, fy + 1, '#2b1e16', 5, 1);
-        px(ctx, fx, fy + 2, '#2b1e16', 3, 1);
-        // Sculpted 3x3 pixel blossom with shaded lower petals & sunlit top-left petal
-        px(ctx, fx - 1, fy, petalDark, 5, 1);
-        px(ctx, fx, fy - 1, petal, 3, 3);
-        px(ctx, fx - 1, fy, petal, 1, 1);
-        px(ctx, fx + 3, fy, petalDark, 1, 1);
-        px(ctx, fx, fy - 1, hi, 2, 1);
-        px(ctx, fx + 1, fy, center, 1, 1);
+      for (const [fx, fy, small] of spots) {
+        // Subtle shaded grass shadow & asymmetric leaf rosette
+        px(ctx, fx - 1, fy + 2, '#1d3b14', small ? 4 : 5, 2);
+        px(ctx, fx - 2, fy + 2, '#2f5e1e', 2, 1);
+        px(ctx, fx, fy + 1, '#3f7827', 3, 2);
+        px(ctx, fx + 3, fy + 2, '#356921', 2, 1);
+        px(ctx, fx + 1, fy + 2, '#67a63c', 1, 1);
+        if (small) {
+          px(ctx, fx, fy, petalDark, 3, 2);
+          px(ctx, fx, fy - 1, petal, 3, 2);
+          px(ctx, fx, fy - 1, hi, 1, 1);
+          px(ctx, fx + 1, fy, center, 1, 1);
+        } else {
+          // Sculpted cross-petal blossom with sunlit upper-left petal & bright pollen dot
+          px(ctx, fx - 1, fy, petalDark, 5, 1);
+          px(ctx, fx, fy + 1, petalDark, 3, 1);
+          px(ctx, fx, fy - 1, petal, 3, 2);
+          px(ctx, fx - 1, fy, petal, 2, 1);
+          px(ctx, fx, fy - 1, hi, 2, 1);
+          px(ctx, fx + 1, fy, center, 1, 1);
+        }
       }
     });
 

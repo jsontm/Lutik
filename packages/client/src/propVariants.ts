@@ -76,10 +76,9 @@ function buildFlowerVariants(
   center: string
 ): HTMLCanvasElement[] {
   const drawBloom = (ctx: CanvasRenderingContext2D, fx: number, fy: number, small = false) => {
-    px(ctx, fx - 1, fy + 2, '#234215', small ? 4 : 5, 2);
-    px(ctx, fx, fy + 1, '#3d6e22', 3, 2);
-    px(ctx, fx + 1, fy + 2, '#5c9635', 1, 1);
-    px(ctx, fx - 1, fy + 1, '#2b1e16', small ? 4 : 5, 1);
+    px(ctx, fx - 1, fy + 2, '#1d3b14', small ? 4 : 5, 2);
+    px(ctx, fx, fy + 1, '#3f7827', 3, 2);
+    px(ctx, fx + 1, fy + 2, '#67a63c', 1, 1);
     if (small) {
       px(ctx, fx, fy, petalDark, 3, 2);
       px(ctx, fx, fy - 1, petal, 3, 2);
@@ -87,11 +86,12 @@ function buildFlowerVariants(
       px(ctx, fx + 1, fy, center, 1, 1);
       return;
     }
-    px(ctx, fx, fy + 2, '#2b1e16', 3, 1);
+    px(ctx, fx - 2, fy + 2, '#2f5e1e', 2, 1);
+    px(ctx, fx + 3, fy + 2, '#2f5e1e', 2, 1);
     px(ctx, fx - 1, fy, petalDark, 5, 1);
-    px(ctx, fx, fy - 1, petal, 3, 3);
-    px(ctx, fx - 1, fy, petal, 1, 1);
-    px(ctx, fx + 3, fy, petalDark, 1, 1);
+    px(ctx, fx, fy + 1, petalDark, 3, 1);
+    px(ctx, fx, fy - 1, petal, 3, 2);
+    px(ctx, fx - 1, fy, petal, 2, 1);
     px(ctx, fx, fy - 1, hi, 2, 1);
     px(ctx, fx + 1, fy, center, 1, 1);
   };
@@ -395,60 +395,73 @@ export function buildPropVariants(
   // ── 4. FERNS, SEDGES & WOODLAND GROUND FOLIAGE (4 distinct sprays!) ──
   const baseFern = getBase('fern');
   if (baseFern) {
-    // Variant 1: Broad wild woodland hosta / bracken leaves with dew highlights
+    // Variant 1: Broad scalloped woodland hosta / bracken leaves with center veins & dew highlights
     const fernBroad = makeCanvas(32, 32, (ctx) => {
-      fillPixelEllipse(ctx, 16, 22, 7, 3, 'rgba(24, 42, 16, 0.20)');
-      fillPixelEllipse(ctx, 11, 18, 5, 4, '#2a5920');
-      fillPixelEllipse(ctx, 11, 17, 4, 3, '#44822e');
-      px(ctx, 9, 16, '#6eb043', 3, 1);
-      fillPixelEllipse(ctx, 21, 19, 5, 4, '#2a5920');
-      fillPixelEllipse(ctx, 21, 18, 4, 3, '#44822e');
+      fillPixelEllipse(ctx, 16, 23, 7, 3, 'rgba(20, 38, 15, 0.20)');
+      // Left scalloped hosta leaf + pointed tip
+      fillPixelEllipse(ctx, 11, 19, 5, 3, '#234d1b');
+      fillPixelEllipse(ctx, 11, 18, 4, 2, '#3d7a29');
+      px(ctx, 5, 19, '#3d7a29', 2, 1);
+      px(ctx, 9, 17, '#6eb043', 3, 1);
+      px(ctx, 10, 19, '#2b5e20', 3, 1);
+      // Right scalloped hosta leaf + pointed tip
+      fillPixelEllipse(ctx, 21, 19, 5, 3, '#234d1b');
+      fillPixelEllipse(ctx, 21, 18, 4, 2, '#3d7a29');
+      px(ctx, 25, 19, '#3d7a29', 2, 1);
       px(ctx, 20, 17, '#6eb043', 3, 1);
-      fillPixelEllipse(ctx, 16, 14, 5, 4, '#346b26');
-      fillPixelEllipse(ctx, 16, 13, 4, 3, '#589938');
-      px(ctx, 15, 12, '#82c450', 2, 1);
+      px(ctx, 19, 19, '#2b5e20', 3, 1);
+      // Upright center hosta plume
+      fillPixelEllipse(ctx, 16, 14, 5, 4, '#2d5e22');
+      fillPixelEllipse(ctx, 16, 13, 4, 3, '#539434');
+      px(ctx, 15, 11, '#85c752', 2, 2);
+      px(ctx, 15, 15, '#2d5e22', 2, 2);
     });
 
     // Variant 2: Upright wispy meadow sedge / wild grass plume clump with golden seed tips
     const fernSedge = makeCanvas(32, 32, (ctx) => {
-      fillPixelEllipse(ctx, 16, 23, 6, 2, 'rgba(24, 42, 16, 0.18)');
+      fillPixelEllipse(ctx, 16, 23, 6, 2, 'rgba(20, 38, 15, 0.18)');
       const blades: Array<[number, number, number, number]> = [
-        [10, 14, -2, 9],
+        [10, 14, -3, 9],
         [13, 12, -1, 11],
         [16, 11, 0, 12],
         [19, 13, 1, 10],
-        [22, 15, 2, 8]
+        [22, 15, 3, 8]
       ];
       for (const [bx, topY, lean, h] of blades) {
         for (let i = 0; i < h; i++) {
-          const x = bx + Math.round((1 - i / h) * lean);
+          const frac = 1 - i / h;
+          const x = bx + Math.round(frac * frac * lean);
           const y = topY + i;
-          px(ctx, x, y, i < 3 ? '#6ea83f' : i < 6 ? '#46822d' : '#2d5c1e', 2, 1);
+          const w = i < 2 ? 1 : 2;
+          px(ctx, x, y, i < 3 ? '#74b342' : i < 6 ? '#46822d' : '#26521b', w, 1);
         }
-        // Tiny sunlit golden-oat seed tip on taller stalks
+        // Tiny sunlit golden-oat seed tassel on taller stalks
         if (h >= 11) {
-          px(ctx, bx + lean, topY - 1, '#d4b86a', 2, 2);
-          px(ctx, bx + lean, topY - 1, '#f0dc98', 1, 1);
+          px(ctx, bx + lean, topY - 1, '#c9a959', 2, 2);
+          px(ctx, bx + lean, topY - 1, '#f5e4a4', 1, 1);
         }
       }
     });
 
     // Variant 3: Spreading woodland clover & twin mossy sprouts
     const fernClover = makeCanvas(32, 32, (ctx) => {
-      fillPixelEllipse(ctx, 15, 21, 7, 3, 'rgba(24, 42, 16, 0.18)');
+      fillPixelEllipse(ctx, 15, 22, 7, 3, 'rgba(20, 38, 15, 0.18)');
       for (const [cx, cy] of [
-        [10, 19],
-        [17, 16],
-        [22, 21],
-        [13, 23]
+        [9, 19],
+        [16, 15],
+        [22, 20],
+        [13, 22]
       ]) {
-        px(ctx, cx, cy, '#2d5e22', 4, 3);
-        px(ctx, cx, cy - 1, '#4f8c32', 3, 2);
-        px(ctx, cx + 1, cy - 1, '#7ab848', 2, 1);
+        // 3-leaf clover rosette silhouette
+        px(ctx, cx, cy, '#244f1c', 5, 3);
+        px(ctx, cx + 1, cy - 1, '#4b8a2f', 3, 3);
+        px(ctx, cx, cy, '#4b8a2f', 2, 2);
+        px(ctx, cx + 3, cy, '#3d7325', 2, 2);
+        px(ctx, cx + 1, cy - 1, '#7fc24c', 2, 1);
       }
-      // Subtle tiny pale clover dew-buds
-      px(ctx, 18, 15, '#e6f5cc', 1, 1);
-      px(ctx, 11, 18, '#e6f5cc', 1, 1);
+      // Subtle tiny pale clover blossoms
+      px(ctx, 18, 14, '#e6f5cc', 2, 1);
+      px(ctx, 10, 18, '#f0fad9', 1, 1);
     });
 
     variants.set('fern', [baseFern, fernBroad, fernSedge, fernClover]);
@@ -580,21 +593,29 @@ export function buildPropVariants(
   if (baseLily) {
     // Variant 1: Open-pond trio of 3 varied notched lily pads + white lotus blossom
     const lilyTrio = makeCanvas(32, 32, (ctx) => {
+      fillPixelEllipse(ctx, 10, 14, 6, 3, 'rgba(186, 238, 255, 0.22)');
       fillPixelEllipse(ctx, 10, 14, 5, 3, 'rgba(12, 38, 46, 0.28)');
-      fillPixelEllipse(ctx, 10, 13, 4, 3, '#226634');
-      fillPixelEllipse(ctx, 9, 12, 3, 2, '#4ba852');
-      px(ctx, 13, 13, 'rgba(42, 128, 172, 0.9)', 2, 1);
+      fillPixelEllipse(ctx, 10, 13, 4, 3, '#1d572c');
+      fillPixelEllipse(ctx, 9, 12, 3, 2, '#419648');
+      px(ctx, 8, 11, '#75cc64', 2, 1);
+      px(ctx, 13, 13, 'rgba(42, 128, 172, 0.92)', 2, 1);
 
+      fillPixelEllipse(ctx, 21, 17, 7, 4, 'rgba(186, 238, 255, 0.24)');
       fillPixelEllipse(ctx, 21, 17, 6, 4, 'rgba(12, 38, 46, 0.28)');
-      fillPixelEllipse(ctx, 21, 16, 5, 3, '#1f5c30');
-      fillPixelEllipse(ctx, 20, 15, 4, 2, '#5ac25a');
-      px(ctx, 17, 16, 'rgba(42, 128, 172, 0.9)', 2, 1);
+      fillPixelEllipse(ctx, 21, 16, 5, 3, '#1a4f28');
+      fillPixelEllipse(ctx, 20, 15, 4, 2, '#4eb350');
+      px(ctx, 19, 14, '#85d672', 3, 1);
+      px(ctx, 21, 16, '#276e35', 2, 1);
+      px(ctx, 17, 16, 'rgba(42, 128, 172, 0.92)', 2, 1);
 
+      fillPixelEllipse(ctx, 13, 24, 5, 3, 'rgba(186, 238, 255, 0.20)');
       fillPixelEllipse(ctx, 13, 24, 4, 3, 'rgba(12, 38, 46, 0.28)');
-      fillPixelEllipse(ctx, 13, 23, 4, 2, '#226634');
-      fillPixelEllipse(ctx, 12, 22, 3, 1, '#48a84f');
+      fillPixelEllipse(ctx, 13, 23, 4, 2, '#1d572c');
+      fillPixelEllipse(ctx, 12, 22, 3, 1, '#419648');
+      px(ctx, 11, 22, '#6ec45e', 2, 1);
 
       // White-and-gold floating lotus bloom on largest pad
+      px(ctx, 19, 15, '#cbd5e1', 5, 1);
       px(ctx, 20, 14, '#e2e8f0', 4, 2);
       px(ctx, 21, 13, '#ffffff', 2, 2);
       px(ctx, 21, 14, '#fde047', 2, 1);
@@ -602,18 +623,31 @@ export function buildPropVariants(
 
     // Variant 2: Shoreline cattail reed tuft + single small lily pad
     const lilyReeds = makeCanvas(32, 32, (ctx) => {
+      fillPixelEllipse(ctx, 11, 22, 6, 3, 'rgba(186, 238, 255, 0.22)');
       fillPixelEllipse(ctx, 11, 22, 5, 3, 'rgba(12, 38, 46, 0.28)');
-      fillPixelEllipse(ctx, 11, 21, 4, 2, '#226634');
-      fillPixelEllipse(ctx, 10, 20, 3, 1, '#4ca850');
-      // 3 swaying cattail reed stalks
-      px(ctx, 18, 8, '#265c29', 2, 15);
-      px(ctx, 21, 5, '#357a35', 2, 18);
-      px(ctx, 25, 10, '#265c29', 2, 13);
-      px(ctx, 18, 8, '#78421d', 2, 4);
-      px(ctx, 21, 5, '#8c5026', 2, 5);
-      px(ctx, 25, 10, '#78421d', 2, 3);
-      px(ctx, 16, 17, '#4ca850', 2, 5);
-      px(ctx, 27, 16, '#4ca850', 2, 6);
+      fillPixelEllipse(ctx, 11, 21, 4, 2, '#1d572c');
+      fillPixelEllipse(ctx, 10, 20, 3, 1, '#459e4b');
+      px(ctx, 9, 20, '#78cf67', 2, 1);
+      // 3 gently leaning cattail reed stalks with shaded velvety heads
+      px(ctx, 18, 12, '#225225', 2, 11);
+      px(ctx, 17, 8, '#265c29', 2, 5);
+      px(ctx, 17, 8, '#6e3b19', 2, 4);
+      px(ctx, 17, 8, '#945326', 1, 3);
+
+      px(ctx, 21, 5, '#317331', 2, 18);
+      px(ctx, 21, 5, '#7a421e', 2, 5);
+      px(ctx, 21, 5, '#a35d2c', 1, 4);
+
+      px(ctx, 25, 13, '#225225', 2, 10);
+      px(ctx, 26, 10, '#265c29', 2, 4);
+      px(ctx, 26, 10, '#6e3b19', 2, 3);
+      px(ctx, 26, 10, '#945326', 1, 2);
+
+      // Tapered curved marsh reed leaves flanking stalks
+      px(ctx, 16, 17, '#459e4b', 2, 5);
+      px(ctx, 15, 15, '#6ec45e', 1, 3);
+      px(ctx, 27, 16, '#459e4b', 2, 6);
+      px(ctx, 28, 14, '#6ec45e', 1, 3);
     });
 
     variants.set('lily_pads', [baseLily, lilyTrio, lilyReeds]);

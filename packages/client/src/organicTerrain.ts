@@ -680,13 +680,16 @@ export function buildOrganicTerrainImageData(
     return biomeGrid[cy * width + cx];
   };
 
-  // Pre-packed crisp directional 16-bit ledge & coastal rim colors aligned with worldPalette!
-  const colShallowSand = isCaldera ? packRgba(234, 88, 12, 114) : packRgba(68, 182, 218, 102);
-  const colShallowBank = isCaldera ? packRgba(194, 65, 12, 104) : packRgba(48, 152, 186, 92);
-  const colShallowStone = isCaldera ? packRgba(180, 56, 14, 96) : packRgba(46, 140, 174, 88);
-  const colFoamCrest = isCaldera ? hexToPacked('#fef08a') : hexToPacked('#eafaff');
-  const colFoamBand = isCaldera ? hexToPacked('#fb923c') : hexToPacked('#8fdaf0');
-  const colFoamBank = isCaldera ? hexToPacked('#ea580c') : hexToPacked('#72c6e0');
+  // Pre-packed crisp directional 16-bit ledge & coastal depth-shelf colors aligned with worldPalette!
+  const colShallowSand = isCaldera ? packRgba(234, 88, 12, 122) : packRgba(78, 194, 224, 118);
+  const colShallowBank = isCaldera ? packRgba(194, 65, 12, 110) : packRgba(52, 162, 194, 102);
+  const colShallowStone = isCaldera ? packRgba(180, 56, 14, 102) : packRgba(50, 148, 182, 96);
+  const colMidDepthSand = isCaldera ? packRgba(194, 65, 12, 68) : packRgba(44, 152, 192, 62);
+  const colMidDepthBank = isCaldera ? packRgba(154, 48, 12, 60) : packRgba(34, 126, 166, 56);
+  const colMidDepthStone = isCaldera ? packRgba(140, 42, 14, 56) : packRgba(34, 118, 158, 52);
+  const colFoamCrest = isCaldera ? hexToPacked('#fef08a') : hexToPacked('#effcff');
+  const colFoamBand = isCaldera ? hexToPacked('#fb923c') : hexToPacked('#94def2');
+  const colFoamBank = isCaldera ? hexToPacked('#ea580c') : hexToPacked('#78cce4');
 
   const colWetSandOuter = hexToPacked('#bf9c63');
   const colWetSandInner = hexToPacked('#a37f4b');
@@ -832,8 +835,17 @@ export function buildOrganicTerrainImageData(
             }
 
             const adjWater = waterW + scallop * 0.65;
-            if (adjWater > 0.565) {
+            if (adjWater > 0.675) {
               pixels[dstRow + lx] = 0;
+              continue;
+            }
+            if (adjWater > 0.568) {
+              pixels[dstRow + lx] =
+                landBiome === B_SAND
+                  ? colMidDepthSand
+                  : landBiome === B_STONE
+                    ? colMidDepthStone
+                    : colMidDepthBank;
               continue;
             }
             if (adjWater > 0.506) {
