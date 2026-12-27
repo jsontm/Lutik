@@ -1086,7 +1086,14 @@ export class WorldRenderer {
   private terrainCachePadX = 0;
   private terrainCachePadTop = 0;
   private terrainAnimatedTiles: Array<{ x: number; y: number; tile: TileType }> = [];
-  private terrainWaterUnderlayTiles: Array<{ x: number; y: number }> = [];
+  private terrainWaterUnderlayTiles: Array<{
+    x: number;
+    y: number;
+    hasShore: boolean;
+    nLand: boolean;
+    sLand: boolean;
+    hSeed: number;
+  }> = [];
   private terrainWaterfalls: Array<{ tx: number; mapH: number; colH: number; tipH: number }> = [];
 
   // Per-frame performance caches (eliminates forced layout/style reads & per-frame gradient/tile allocations)
@@ -1100,6 +1107,16 @@ export class WorldRenderer {
   private minimapCacheKey = '';
   private lastMinimapBounds: { x: number; y: number; w: number; h: number } | null = null;
   private glowSpriteCache = new Map<string, HTMLCanvasElement>();
+  private sunbeamSpriteCache = new Map<string, HTMLCanvasElement>();
+  private atmosphereOverlayCanvas: HTMLCanvasElement | null = null;
+  private atmosphereOverlayKey = '';
+  private deferredAdditiveHalos: Array<{
+    sprite: HTMLCanvasElement;
+    wx: number;
+    wy: number;
+    radius: number;
+    alpha: number;
+  }> = [];
   private labelWidthCache = new Map<string, number>();
   private frameLabelRects: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
   private backdropCacheCanvas: HTMLCanvasElement | null = null;
@@ -1113,7 +1130,7 @@ export class WorldRenderer {
     private readonly canvas: HTMLCanvasElement,
     private readonly atlas: SpriteAtlas
   ) {
-    this.ctx = canvas.getContext('2d')!;
+    this.ctx = (canvas.getContext('2d', { alpha: false }) ?? canvas.getContext('2d'))!;
     this.resize();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => this.scheduleOrientationResize());
@@ -1719,6 +1736,38 @@ export class WorldRenderer {
       gctx.fillRect(0, 0, size, size);
     }
     this.glowSpriteCache.set(key, c);
+    return c;
+  }
+
+  private getSunbeamSprite(isForest: boolean): HTMLCanvasElement {
+    const key = isForest ? 'forest' : 'heartland';
+    const existing = this.sunbeamSpriteCache.get(key);
+    if (existing) return existing;
+    const w = 64;
+    const h = 128;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const bctx = c.getContext('2d');
+    if (bctx) {
+      // Soft vertical fade from top sunlight to transparent floor
+      const vGrad = bctx.createLinearGradient(0, 0, 0, h);
+      vGrad.addColorStop(0, 'rgba(255, 248, 200, 1)');
+      vGrad.addColorStop(0.62, isForest ? 'rgba(217, 249, 157, 0.44)' : 'rgba(255, 236, 178, 0.38)');
+      vGrad.addColorStop(1, 'rgba(255, 236, 178, 0)');
+      bctx.fillStyle = vGrad;
+      bctx.fillRect(0, 0, w, h);
+      // Soft horizontal feather so beam edges dissolve naturally without hard polygon borders
+      bctx.globalCompositeOperation = 'destination-in';
+      const hGrad = bctx.createLinearGradient(0, 0, w, 0);
+      hGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      hGrad.addColorStop(0.24, 'rgba(255, 255, 255, 1)');
+      hGrad.addColorStop(0.76, 'rgba(255, 255, 255, 1)');
+      hGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      bctx.fillStyle = hGrad;
+      bctx.fillRect(0, 0, w, h);
+    }
+    this.sunbeamSpriteCache.set(key, c);
     return c;
   }
 
@@ -2695,6 +2744,7 @@ export class WorldRenderer {
     this.lastOffsetX = offsetX;
     this.lastOffsetY = offsetY;
     this.hasRenderTransform = true;
+    this.deferredAdditiveHalos.length = 0;
 
     ctx.save();
     ctx.translate(offsetX, offsetY);
@@ -2702,7 +2752,7 @@ export class WorldRenderer {
 
     // 1. Continuous Organic 16-Bit Terrain + Curved Water Underlay + Floating-Island Rim
     //    Baked once per zone at fixed native 32px tile resolution (cuts iOS Safari GPU backing memory ~85%
-    //    and eliminates zoom re-bake hitches), then blitted crisp with nearest-neighbor scaling.
+    //    and eliminates zoom re-bake hitches), then viewport-cropped and blitted crisp with nearest-neighbor scaling.
     const terrainBakeTs = this.ensureTerrainCache();
     const terrainScale = ts / terrainBakeTs;
 
@@ -2721,18 +2771,18 @@ export class WorldRenderer {
 
     // 1A. Clipped live animated water / caldera magma underlay shining straight through curved shoreline cutouts!
     if (!this.map.isInterior && this.terrainWaterUnderlayTiles.length > 0) {
-      const tileAtUnder = (gx: number, gy: number): TileType | null => {
-        if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
-        return this.map.tiles[gy][gx];
-      };
-      const isShoreLandUnder = (t: TileType | null): boolean =>
-        t !== null && t !== 'water' && t !== 'bridge' && t !== 'cliff' && t !== 'fountain';
-
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, this.map.width * ts, this.map.height * ts);
       ctx.clip();
-      for (const entry of this.terrainWaterUnderlayTiles) {
+      const pxU = Math.max(2, Math.round(ts / 24));
+      const wGlint1 = Math.round(ts * 0.26);
+      const wGlint2 = Math.round(ts * 0.2);
+      const yOffGlint1 = Math.round(ts * 0.28);
+      const yOffGlint2 = Math.round(ts * 0.66);
+      const xOffGlint2 = Math.round(ts * 0.46);
+      for (let i = 0; i < this.terrainWaterUnderlayTiles.length; i++) {
+        const entry = this.terrainWaterUnderlayTiles[i];
         const { x, y } = entry;
         if (x < minTileX || x > maxTileX || y < minTileY || y > maxTileY) continue;
         if (isCaldera) {
@@ -2752,48 +2802,45 @@ export class WorldRenderer {
           ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
         } else {
           const tileWaterFrame = (waterFrame + hash2d(x, y, 41)) % tileAtlas.waterFrames.length;
+          ctx.globalAlpha = 1;
           ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
           const dx = x * ts;
           const dy = y * ts;
-          const pxU = Math.max(2, Math.round(ts / 24));
           const phase = now / 860 + x * 0.73 + y * 1.19;
           const swell = Math.sin(phase);
           const glintAlpha = 0.11 + 0.09 * swell;
           if (glintAlpha > 0.08) {
             const shiftX = Math.round(Math.sin(phase * 0.8) * 3);
-            // Luminous drifting aqua caustic wisps
-            ctx.fillStyle = `rgba(208, 244, 255, ${glintAlpha.toFixed(2)})`;
-            ctx.fillRect(dx + 7 + shiftX, dy + Math.round(ts * 0.28), Math.round(ts * 0.26), pxU);
-            ctx.fillRect(dx + Math.round(ts * 0.46) - shiftX, dy + Math.round(ts * 0.66), Math.round(ts * 0.2), pxU);
+            // Luminous drifting aqua caustic wisps (constant hex + globalAlpha — zero string allocations!)
+            ctx.fillStyle = '#d0f4ff';
+            ctx.globalAlpha = glintAlpha;
+            ctx.fillRect(dx + 7 + shiftX, dy + yOffGlint1, wGlint1, pxU);
+            ctx.fillRect(dx + xOffGlint2 - shiftX, dy + yOffGlint2, wGlint2, pxU);
             // Occasional warm sunlit star-glint peak on bright wave crests
             if (swell > 0.62 && (hash2d(x, y, 89) & 1) === 0) {
-              const starAlpha = ((swell - 0.62) / 0.38) * 0.48;
-              ctx.fillStyle = `rgba(255, 252, 232, ${starAlpha.toFixed(2)})`;
-              ctx.fillRect(dx + 9 + shiftX, dy + Math.round(ts * 0.28), pxU * 2, pxU);
+              ctx.fillStyle = '#fffce8';
+              ctx.globalAlpha = ((swell - 0.62) / 0.38) * 0.48;
+              ctx.fillRect(dx + 9 + shiftX, dy + yOffGlint1, pxU * 2, pxU);
             }
           }
 
           // Gentle horizontal shallow-water surf wavelets rendered UNDER the baked organic terrain mask,
-          // so curved beaches, river bends, and tidepools shimmer organically with ZERO straight tile-grid bars!
-          const nLand = isShoreLandUnder(tileAtUnder(x, y - 1));
-          const sLand = isShoreLandUnder(tileAtUnder(x, y + 1));
-          const wLand = isShoreLandUnder(tileAtUnder(x - 1, y));
-          const eLand = isShoreLandUnder(tileAtUnder(x + 1, y));
-          if (nLand || sLand || wLand || eLand) {
+          // using pre-computed shoreline flags & constant hex fill (zero neighbor lookups or CSS strings!).
+          if (entry.hasShore) {
             const surfWave = Math.sin(now / 740 + x * 0.64 + y * 0.52);
             if (surfWave > -0.15) {
               const norm = (surfWave + 0.15) / 1.15;
-              const foamAlpha = (0.12 + 0.24 * Math.sin(norm * Math.PI)).toFixed(2);
               const bobX = Math.round(Math.sin(now / 920 + x * 0.9 + y * 0.7) * 2);
               const lapY = Math.round((1 - norm) * pxU);
-              const hSeed = hash2d(x, y, 617);
+              const hSeed = entry.hSeed;
               const w1 = Math.round(ts * (0.24 + (hSeed % 3) * 0.05));
               const w2 = Math.round(ts * (0.18 + ((hSeed >> 2) % 3) * 0.04));
               const x1 = dx + Math.round(ts * 0.14) + (hSeed % 5) + bobX;
               const x2 = dx + Math.round(ts * 0.48) - ((hSeed >> 3) % 4) - bobX;
-              const y1 = dy + Math.round(ts * (nLand ? 0.28 : sLand ? 0.68 : 0.36)) + (nLand ? lapY : -lapY);
-              const y2 = dy + Math.round(ts * (sLand ? 0.56 : 0.64)) + (sLand ? -lapY : lapY);
-              ctx.fillStyle = `rgba(226, 250, 255, ${foamAlpha})`;
+              const y1 = dy + Math.round(ts * (entry.nLand ? 0.28 : entry.sLand ? 0.68 : 0.36)) + (entry.nLand ? lapY : -lapY);
+              const y2 = dy + Math.round(ts * (entry.sLand ? 0.56 : 0.64)) + (entry.sLand ? -lapY : lapY);
+              ctx.fillStyle = '#e2faff';
+              ctx.globalAlpha = 0.12 + 0.24 * Math.sin(norm * Math.PI);
               ctx.fillRect(x1, y1, w1, pxU);
               ctx.fillRect(x2, y2, w2, pxU);
             }
@@ -2803,15 +2850,34 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // 1B. Blit baked organic terrain + curved shallow/seafoam shorelines + architectural overlays + ground props ON TOP
+    // 1B. Viewport-cropped blit of baked organic terrain + curved shorelines + ground props ON TOP
+    //     (Samples ONLY the on-screen sub-rectangle instead of the entire 2000-3000px zone texture!)
     if (this.terrainCacheCanvas) {
-      ctx.drawImage(
-        this.terrainCacheCanvas,
-        -this.terrainCachePadX * terrainScale,
-        -this.terrainCachePadTop * terrainScale,
-        this.terrainCacheCanvas.width * terrainScale,
-        this.terrainCacheCanvas.height * terrainScale
-      );
+      const cacheW = this.terrainCacheCanvas.width;
+      const cacheH = this.terrainCacheCanvas.height;
+      const originX = -this.terrainCachePadX * terrainScale;
+      const originY = -this.terrainCachePadTop * terrainScale;
+      const worldLeft = -offsetX;
+      const worldTop = -offsetY;
+      const sx = Math.max(0, Math.floor((worldLeft - originX) / terrainScale) - 2);
+      const sy = Math.max(0, Math.floor((worldTop - originY) / terrainScale) - 2);
+      const sx2 = Math.min(cacheW, Math.ceil((worldLeft + viewW - originX) / terrainScale) + 2);
+      const sy2 = Math.min(cacheH, Math.ceil((worldTop + viewH - originY) / terrainScale) + 2);
+      const sw = sx2 - sx;
+      const sh = sy2 - sy;
+      if (sw > 0 && sh > 0) {
+        ctx.drawImage(
+          this.terrainCacheCanvas,
+          sx,
+          sy,
+          sw,
+          sh,
+          originX + sx * terrainScale,
+          originY + sy * terrainScale,
+          sw * terrainScale,
+          sh * terrainScale
+        );
+      }
     }
 
     // Animated rim waterfalls (collected during static terrain bake at terrainBakeTs coordinates)
@@ -2906,11 +2972,14 @@ export class WorldRenderer {
           const dx = x * ts;
           const dy = y * ts;
           const pulse = 0.45 + 0.55 * Math.sin(now / 430 + x * 1.3 + y * 0.85);
-          ctx.fillStyle = `rgba(251, 146, 60, ${(0.22 + pulse * 0.34).toFixed(2)})`;
+          ctx.fillStyle = '#fb923c';
+          ctx.globalAlpha = 0.22 + pulse * 0.34;
           ctx.fillRect(dx + Math.round(ts * 0.22), dy + Math.round(ts * 0.36), Math.round(ts * 0.54), 3);
           ctx.fillRect(dx + Math.round(ts * 0.44), dy + Math.round(ts * 0.2), 3, Math.round(ts * 0.58));
-          ctx.fillStyle = `rgba(254, 240, 138, ${(0.18 + pulse * 0.42).toFixed(2)})`;
+          ctx.fillStyle = '#fef08a';
+          ctx.globalAlpha = 0.18 + pulse * 0.42;
           ctx.fillRect(dx + Math.round(ts * 0.34), dy + Math.round(ts * 0.42), Math.round(ts * 0.3), 2);
+          ctx.globalAlpha = 1;
         }
       }
     }
@@ -2984,10 +3053,8 @@ export class WorldRenderer {
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
-          ctx.save();
           ctx.globalAlpha = fireDayAlpha;
           ctx.drawImage(brazierGlow, cx - radius, cy - radius, radius * 2, radius * 2);
-          ctx.restore();
         } else if (prop.kind === 'street_lamp' && lampGroundAlpha > 0.02) {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.84) * ts;
@@ -2997,10 +3064,8 @@ export class WorldRenderer {
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
-          ctx.save();
           ctx.globalAlpha = lampGroundAlpha;
           ctx.drawImage(lampGroundGlow, cx - radius, cy - radius, radius * 2, radius * 2);
-          ctx.restore();
         } else if (prop.kind === 'arcane_crystal') {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.6) * ts;
@@ -3009,12 +3074,11 @@ export class WorldRenderer {
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
-          ctx.save();
           ctx.globalAlpha = fireDayAlpha;
           ctx.drawImage(crystalGlow, cx - radius, cy - radius, radius * 2, radius * 2);
-          ctx.restore();
         }
       }
+      ctx.globalAlpha = 1;
     }
 
     // Moored Valenhold Sailboat Hull & Boarding Deck (Starfall Harbor East Pier + Valenhold Haven West Harbor Dock!)
@@ -3049,12 +3113,19 @@ export class WorldRenderer {
     }
 
     // Seamless Rectangular Path Transition Zones, Moored Boat Deck & Enterable Building Doorways
+    const portalVisMinX = this.camX - viewW / 2 - ts * 2;
+    const portalVisMaxX = this.camX + viewW / 2 + ts * 2;
+    const portalVisMinY = this.camY - viewH / 2 - ts * 2;
+    const portalVisMaxY = this.camY + viewH / 2 + ts * 2;
     for (const portal of this.snapshot.portals) {
       const r = getPortalRect(portal);
       const rx = r.minX * ts;
       const ry = r.minY * ts;
       const rw = (r.maxX - r.minX) * ts;
       const rh = (r.maxY - r.minY) * ts;
+      if (rx + rw < portalVisMinX || rx > portalVisMaxX || ry + rh < portalVisMinY || ry > portalVisMaxY) {
+        continue;
+      }
       const dist = distanceToPortal(selfPos.x, selfPos.y, portal);
       const pulse = 0.8 + 0.2 * Math.sin(now / 280 + portal.x * 0.7);
 
@@ -3128,11 +3199,12 @@ export class WorldRenderer {
         }
 
         // Gentle floating golden hearth motes over doorway thresholds
+        ctx.fillStyle = '#fef3c7';
         for (let i = 0; i < 4; i++) {
           const ph = (now * 0.0007 + i * 0.25 + portal.x * 0.13) % 1;
           const mx = rx + rw * (0.2 + i * 0.2) + Math.sin(now * 0.003 + i * 2) * 3;
           const my = isInteriorExit ? ry + rh * (1 - ph * 0.85) : ry + rh * 0.7 - ph * ts * 0.45;
-          ctx.fillStyle = `rgba(254, 243, 199, ${(Math.sin(ph * Math.PI) * prox * 0.8).toFixed(3)})`;
+          ctx.globalAlpha = Math.sin(ph * Math.PI) * prox * 0.8;
           ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
         }
         ctx.restore();
@@ -3151,11 +3223,12 @@ export class WorldRenderer {
           sunGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
           ctx.fillStyle = sunGrad;
           ctx.fillRect(rx - 3, ry - ts * 0.9, rw + 6, rh + ts * 0.9);
+          ctx.fillStyle = '#f0f9ff';
           for (let i = 0; i < 4; i++) {
             const ph = (now * 0.00065 + i * 0.25 + portal.x * 0.11) % 1;
             const mx = rx + rw * (0.18 + i * 0.21) + Math.sin(now * 0.0028 + i * 2) * 3;
             const my = ry + rh * (1 - ph * 0.9);
-            ctx.fillStyle = `rgba(240, 249, 255, ${(Math.sin(ph * Math.PI) * prox * 0.82).toFixed(3)})`;
+            ctx.globalAlpha = Math.sin(ph * Math.PI) * prox * 0.82;
             ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
           }
         } else {
@@ -4184,21 +4257,23 @@ export class WorldRenderer {
     }
 
     // Render subtle footstep dust puffs & Wizard levitation sparkles beneath characters
-    for (let i = this.trails.length - 1; i >= 0; i--) {
-      const pt = this.trails[i];
-      const elapsed = now - pt.createdAt;
-      if (elapsed >= pt.durationMs) {
-        this.trails.splice(i, 1);
-        continue;
-      }
-      const t = elapsed / pt.durationMs;
-      const x = (pt.x + pt.vx * t) * ts;
-      const y = (pt.y + pt.vy * t) * ts;
-      const sz = Math.max(1.5, pt.size * (1 - t * 0.35));
+    if (this.trails.length > 0) {
       ctx.save();
-      ctx.globalAlpha = (1 - t) * 0.72;
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(Math.round(x - sz), Math.round(y - sz), Math.round(sz * 2), Math.round(sz * 2));
+      for (let i = this.trails.length - 1; i >= 0; i--) {
+        const pt = this.trails[i];
+        const elapsed = now - pt.createdAt;
+        if (elapsed >= pt.durationMs) {
+          this.trails.splice(i, 1);
+          continue;
+        }
+        const t = elapsed / pt.durationMs;
+        const x = (pt.x + pt.vx * t) * ts;
+        const y = (pt.y + pt.vy * t) * ts;
+        const sz = Math.max(1.5, pt.size * (1 - t * 0.35));
+        ctx.globalAlpha = (1 - t) * 0.72;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.round(x - sz), Math.round(y - sz), Math.round(sz * 2), Math.round(sz * 2));
+      }
       ctx.restore();
     }
 
@@ -4295,19 +4370,28 @@ export class WorldRenderer {
             ? STARFALL_HARBOR_BUILDINGS
             : [];
     if (zoneBuildings.length > 0) {
+      const eavePadTiles = BUILDING_EAVE_PAD_TILES;
       for (const b of zoneBuildings) {
         const img = sceneryAtlas.buildings.get(b.kind);
         if (!img) continue;
+        const visualTilesW = b.w + eavePadTiles * 2;
+        const tileUnit = img.width / visualTilesW;
+        const visualTilesH = img.height / tileUnit;
+        const basePadTiles = BUILDING_BASE_PAD_PX / tileUnit;
+        const overhangTiles = Math.max(0.5, visualTilesH - basePadTiles - b.h);
+        // Viewport-cull buildings completely outside visible camera bounds (including roof overhang & east shadow)
+        if (
+          b.x + b.w + eavePadTiles + 1 < minTileX ||
+          b.x - eavePadTiles > maxTileX ||
+          b.y + b.h + 1 < minTileY ||
+          b.y - overhangTiles - 1.5 > maxTileY
+        ) {
+          continue;
+        }
         yItems.push({
           sortY: (b.y + b.h) * ts,
           draw: () => {
-            const eavePadTiles = BUILDING_EAVE_PAD_TILES;
-            const visualTilesW = b.w + eavePadTiles * 2;
-            const tileUnit = img.width / visualTilesW;
-            const visualTilesH = img.height / tileUnit;
             // Seat each building's actual foundation plinth flush onto (b.y + b.h) * ts (zero floating gap!)
-            const basePadTiles = BUILDING_BASE_PAD_PX / tileUnit;
-            const overhangTiles = Math.max(0.5, visualTilesH - basePadTiles - b.h);
             const drawX = Math.round((b.x - eavePadTiles) * ts);
             const drawY = Math.round((b.y - overhangTiles) * ts);
             const drawW = Math.round(visualTilesW * ts);
@@ -4322,7 +4406,6 @@ export class WorldRenderer {
             const eastShadowW = Math.max(pxU * 3, Math.round(ts * 0.28));
             const eastTopY = Math.round((b.y + Math.max(0.25, b.h - 1.55)) * ts);
             const eastH = Math.max(pxU * 4, plinthY - eastTopY);
-            ctx.save();
             // Stepped east wall cast shadow tapering diagonally near roofline
             ctx.fillStyle = 'rgba(16, 13, 10, 0.14)';
             ctx.fillRect(footRight - pxU, eastTopY + pxU * 2, eastShadowW + pxU, Math.max(pxU * 2, eastH - pxU * 2));
@@ -4332,7 +4415,6 @@ export class WorldRenderer {
             ctx.fillRect(footX + pxU, plinthY - pxU, footW + Math.round(eastShadowW * 0.55) - pxU, pxU * 2);
             ctx.fillStyle = 'rgba(16, 12, 9, 0.10)';
             ctx.fillRect(footX + pxU * 2, plinthY + pxU, footW + Math.round(eastShadowW * 0.75) - pxU * 2, pxU);
-            ctx.restore();
 
             ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
@@ -4347,7 +4429,6 @@ export class WorldRenderer {
                   [0.45, 'rgba(251, 146, 60, 0.22)'],
                   [1, 'rgba(234, 88, 12, 0)']
                 ]);
-                ctx.save();
                 ctx.globalAlpha = hearthFlick;
                 ctx.fillStyle = '#fb923c';
                 ctx.fillRect(
@@ -4364,14 +4445,14 @@ export class WorldRenderer {
                   Math.round(drawW * 0.10),
                   Math.round(drawH * 0.07)
                 );
-                // Soft warm molten amber spill kissing the forge arch & apron stones
-                const hCx = Math.round(drawX + drawW * 0.79);
-                const hCy = Math.round(drawY + drawH * 0.73);
-                const hR = Math.round(ts * 1.15 * (0.94 + hearthFlick * 0.15));
-                ctx.globalCompositeOperation = 'lighter';
-                ctx.globalAlpha = 0.42 + hearthFlick * 0.35;
-                ctx.drawImage(forgeHearthHalo, hCx - hR, hCy - hR, hR * 2, hR * 2);
-                ctx.restore();
+                // Defer warm molten amber spill into batched additive glow pass (zero mid-Y-sort GPU blend flush!)
+                this.deferredAdditiveHalos.push({
+                  sprite: forgeHearthHalo,
+                  wx: Math.round(drawX + drawW * 0.79),
+                  wy: Math.round(drawY + drawH * 0.73),
+                  radius: Math.round(ts * 1.15 * (0.94 + hearthFlick * 0.15)),
+                  alpha: 0.42 + hearthFlick * 0.35
+                });
               }
               const puffCount = isForgeBldg ? 4 : 3;
               const chimneyFracX =
@@ -4385,12 +4466,11 @@ export class WorldRenderer {
                 const sx = drawX + drawW * chimneyFracX + Math.sin(cycle * Math.PI * 2 + s) * 4 + cycle * 6;
                 const sy = drawY + ts * 0.1 - cycle * ts * 0.92;
                 const r = (3 + cycle * 4) * (ts / 48);
-                ctx.save();
                 ctx.globalAlpha = (1 - cycle) * (isForgeBldg ? 0.52 : 0.42);
                 ctx.fillStyle = isForgeBldg && s % 2 === 0 && cycle < 0.42 ? '#fb923c' : '#e8e4dc';
                 ctx.fillRect(Math.round(sx - r / 2), Math.round(sy - r / 2), Math.round(r), Math.round(r));
-                ctx.restore();
               }
+              ctx.globalAlpha = 1;
             }
 
             // Floating arcane starlight motes orbiting Archmage Selene's Magical Tower spire!
@@ -4729,11 +4809,13 @@ export class WorldRenderer {
                 const ly = drawY + drawH * 0.21;
                 const flick = 0.94 + 0.06 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
                 const haloR = ts * (isLitNight ? 0.64 : 0.42) * flick;
-                ctx.save();
-                ctx.globalCompositeOperation = 'lighter';
-                ctx.globalAlpha = lampGlowStrength;
-                ctx.drawImage(headHalo, lx - haloR, ly - haloR, haloR * 2, haloR * 2);
-                ctx.restore();
+                this.deferredAdditiveHalos.push({
+                  sprite: headHalo,
+                  wx: lx,
+                  wy: ly,
+                  radius: haloR,
+                  alpha: lampGlowStrength
+                });
                 // Subtle crisp 16-bit glass catchlight twinkle on the lantern pane
                 const twinkle = Math.sin(now / 520 + prop.x * 2.1 + prop.y) > 0.25;
                 if (twinkle) {
@@ -5133,14 +5215,13 @@ export class WorldRenderer {
             const groundY = Math.round(cy + ts * 0.36);
             this.drawGroundedContactShadow(ctx, cx, groundY, ts * 0.24);
             if (lit) {
-              const glow = ctx.createRadialGradient(cx, cy - ts * 0.15, 2, cx, cy - ts * 0.15, ts * 1.15);
-              glow.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
-              glow.addColorStop(0.5, 'rgba(251, 146, 60, 0.22)');
-              glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
-              ctx.fillStyle = glow;
-              ctx.beginPath();
-              ctx.arc(cx, cy - ts * 0.15, ts * 1.15, 0, Math.PI * 2);
-              ctx.fill();
+              const glowR = ts * 1.15;
+              const glowSprite = this.getGlowSprite('lantern_lit_brazier', [
+                [0, 'rgba(254, 240, 138, 0.55)'],
+                [0.5, 'rgba(251, 146, 60, 0.22)'],
+                [1, 'rgba(251, 146, 60, 0)']
+              ]);
+              ctx.drawImage(glowSprite, cx - glowR, cy - ts * 0.15 - glowR, glowR * 2, glowR * 2);
             } else {
               const pulse = 0.4 + 0.35 * Math.sin(now / 280 + ob.x);
               ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(3)})`;
@@ -14716,8 +14797,8 @@ export class WorldRenderer {
       this.map.id === 'sanctum';
     const isDaytimeAccent = nightW < 0.08 && !isCozyInterior;
 
-    const camOffsetX = Math.round(viewW / 2 - this.camX);
-    const camOffsetY = Math.round(viewH / 2 - this.camY);
+    const camOffsetX = this.hasRenderTransform ? this.lastOffsetX : Math.round(viewW / 2 - this.camX);
+    const camOffsetY = this.hasRenderTransform ? this.lastOffsetY : Math.round(viewH / 2 - this.camY);
     const strength = isCozyInterior
       ? 0.42
       : isDarkCave
@@ -14744,6 +14825,20 @@ export class WorldRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
+    // 0. Batched Y-sorted additive halos (street lamp lantern heads & forge hearths — zero mid-Y-sort GPU blend switches!)
+    if (this.deferredAdditiveHalos.length > 0) {
+      for (let i = 0; i < this.deferredAdditiveHalos.length; i++) {
+        const h = this.deferredAdditiveHalos[i];
+        const sx = h.wx + camOffsetX;
+        const sy = h.wy + camOffsetY;
+        const r = h.radius;
+        if (sx + r < 0 || sx - r > viewW || sy + r < 0 || sy - r > viewH) continue;
+        ctx.globalAlpha = Math.min(0.95, h.alpha);
+        ctx.drawImage(h.sprite, sx - r, sy - r, r * 2, r * 2);
+      }
+      this.deferredAdditiveHalos.length = 0;
+    }
+
     const drawPool = (wx: number, wy: number, radiusPx: number, sprite: HTMLCanvasElement, alpha: number) => {
       const sx = wx * ts + camOffsetX;
       const sy = wy * ts + camOffsetY;
@@ -14752,7 +14847,7 @@ export class WorldRenderer {
       ctx.drawImage(sprite, sx - radiusPx, sy - radiusPx, radiusPx * 2, radiusPx * 2);
     };
 
-    // 1. Braziers, wrought-iron street lamps & arcane crystals (crisp warm accent by day, cozy bloom at dusk/night/indoors!)
+    // 1. Braziers, street lamps (dusk/night/interior bloom — daytime head halos already batched above!) & arcane crystals
     const props = this.getMapProps();
     const radiusScale = isDaytimeAccent && !isDarkCave ? 0.68 : 1;
     if (props) {
@@ -14760,11 +14855,9 @@ export class WorldRenderer {
         if (prop.kind === 'brazier') {
           const flick = 0.92 + 0.08 * Math.sin(now / 150 + prop.x * 2.1 + prop.y);
           drawPool(prop.x + 0.5, prop.y + 0.42, ts * 2.05 * radiusScale * flick, warmGlow, strength * 0.85);
-        } else if (prop.kind === 'street_lamp') {
+        } else if (prop.kind === 'street_lamp' && (!isDaytimeAccent || isDarkCave)) {
           const flick = 0.95 + 0.05 * Math.sin(now / 210 + prop.x * 1.9 + prop.y);
-          const lampRad = isDaytimeAccent && !isDarkCave ? ts * 0.95 * flick : ts * 2.15 * radiusScale * flick;
-          const lampAlpha = isDaytimeAccent && !isDarkCave ? strength * 0.74 : strength * 0.80;
-          drawPool(prop.x + 0.5, prop.y + 0.22, lampRad, warmGlow, lampAlpha);
+          drawPool(prop.x + 0.5, prop.y + 0.22, ts * 2.15 * radiusScale * flick, warmGlow, strength * 0.80);
         } else if (prop.kind === 'arcane_crystal') {
           const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x);
           drawPool(prop.x + 0.5, prop.y + 0.4, ts * 1.95 * radiusScale * pulse, crystalNightGlow, strength * 0.76);
@@ -14788,7 +14881,8 @@ export class WorldRenderer {
       }
     }
 
-    // 3. Warm Valenhold, Mirrorlake & Starfall building window & hearth halos (cozy daytime warmth + golden dusk/night glow)
+    // 3. Warm Valenhold, Mirrorlake & Starfall building window & hearth halos
+    //    (In bright daytime, highlight the forge, wizard tower & sanctuary; full town window glow blooms at dusk/night!)
     if (
       this.map.id === 'valenhold' ||
       this.map.id === 'mirrorlake' ||
@@ -14807,6 +14901,8 @@ export class WorldRenderer {
       for (const b of litBuildings) {
         const isForge = b.kind === 'cottage_forge';
         const isWizardTower = b.kind === 'tower_wizard';
+        const isSanctuary = b.kind === 'cottage_sanctuary';
+        if (isDaytimeAccent && !isForge && !isWizardTower && !isSanctuary) continue;
         const effectiveAlpha = isForge
           ? Math.max(0.26, bldgAlpha * 1.35)
           : isWizardTower
@@ -14815,7 +14911,7 @@ export class WorldRenderer {
         if (effectiveAlpha <= 0.01) continue;
         const glowSprite = isWizardTower
           ? crystalNightGlow
-          : b.kind === 'cottage_sanctuary'
+          : isSanctuary
             ? emeraldGlow
             : warmGlow;
         const flick = isForge
@@ -14842,9 +14938,9 @@ export class WorldRenderer {
   }
 
   /**
-   * Subtle, crisp biome-matched daylight atmosphere: warm upper-left sunlight lift,
-   * slow-drifting golden sunbeams in wooded & heartland biomes, cozy interior hearth wash,
-   * and whisper-soft corner depth framing. Native pixel art stays razor sharp and vivid.
+   * Subtle, crisp biome-matched daylight atmosphere: pre-baked warm upper-left sunlight lift +
+   * edge depth vignette (1 fast cached drawImage — zero per-frame full-screen radial gradients!)
+   * plus cached soft-feathered diagonal sunbeams in wooded & heartland biomes.
    */
   private drawSubtleDaylightAtmosphere(
     ctx: CanvasRenderingContext2D,
@@ -14869,91 +14965,106 @@ export class WorldRenderer {
     const isDungeon =
       id.startsWith('crypt') || id.startsWith('pq_') || id.startsWith('rift_') || id === 'sanctum';
 
-    ctx.save();
-
-    // 1. Gentle sunlit directional warmth from upper-left (gives storybook depth without washing pixels)
-    if (!this.map.isInterior && !isDungeon && !isVolcanic) {
-      const sunR = Math.max(viewW, viewH) * 0.74;
-      const sunGrad = ctx.createRadialGradient(viewW * 0.12, viewH * 0.08, 0, viewW * 0.12, viewH * 0.08, sunR);
-      if (isWaterSide) {
-        sunGrad.addColorStop(0, `rgba(232, 248, 255, ${(0.088 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(0.5, `rgba(254, 246, 204, ${(0.038 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      } else if (isForest) {
-        sunGrad.addColorStop(0, `rgba(254, 243, 180, ${(0.075 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(0.55, `rgba(187, 247, 208, ${(0.03 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      } else {
-        sunGrad.addColorStop(0, `rgba(255, 244, 204, ${(0.088 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(0.55, `rgba(255, 228, 170, ${(0.034 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    // 1. Pre-baked smooth low-res (256x160) sun-lift + vignette overlay (rebuilt only on zone/time change!)
+    const qDay = Math.round(dayFactor * 20) / 20;
+    const biomeTag = isVolcanic
+      ? 'volc'
+      : isDungeon
+        ? 'dung'
+        : this.map.isInterior
+          ? 'int'
+          : isForest
+            ? 'for'
+            : isWaterSide
+              ? 'wat'
+              : 'sun';
+    const overlayKey = `${biomeTag}|${qDay}`;
+    if (!this.atmosphereOverlayCanvas || this.atmosphereOverlayKey !== overlayKey) {
+      const ow = 256;
+      const oh = 160;
+      const oc = this.atmosphereOverlayCanvas ?? document.createElement('canvas');
+      if (oc.width !== ow || oc.height !== oh) {
+        oc.width = ow;
+        oc.height = oh;
       }
-      ctx.fillStyle = sunGrad;
-      ctx.fillRect(0, 0, viewW, viewH);
-    } else if (isVolcanic) {
-      const heatGrad = ctx.createLinearGradient(0, viewH, 0, viewH * 0.32);
-      heatGrad.addColorStop(0, `rgba(234, 88, 12, ${(0.095 * dayFactor).toFixed(3)})`);
-      heatGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
-      ctx.fillStyle = heatGrad;
-      ctx.fillRect(0, 0, viewW, viewH);
-    } else if (this.map.isInterior && !isDungeon) {
-      // Cozy warm amber candlelight & hearth bounce inside town buildings
-      const hearthR = Math.max(viewW, viewH) * 0.62;
-      const hearthGrad = ctx.createRadialGradient(viewW * 0.5, viewH * 0.36, 0, viewW * 0.5, viewH * 0.36, hearthR);
-      hearthGrad.addColorStop(0, 'rgba(255, 222, 154, 0.072)');
-      hearthGrad.addColorStop(0.6, 'rgba(245, 172, 82, 0.028)');
-      hearthGrad.addColorStop(1, 'rgba(245, 172, 82, 0)');
-      ctx.fillStyle = hearthGrad;
-      ctx.fillRect(0, 0, viewW, viewH);
+      const octx = oc.getContext('2d');
+      if (octx) {
+        octx.clearRect(0, 0, ow, oh);
+        if (!this.map.isInterior && !isDungeon && !isVolcanic) {
+          const sunR = ow * 0.74;
+          const sunGrad = octx.createRadialGradient(ow * 0.12, oh * 0.08, 0, ow * 0.12, oh * 0.08, sunR);
+          if (isWaterSide) {
+            sunGrad.addColorStop(0, `rgba(232, 248, 255, ${(0.088 * qDay).toFixed(3)})`);
+            sunGrad.addColorStop(0.5, `rgba(254, 246, 204, ${(0.038 * qDay).toFixed(3)})`);
+            sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          } else if (isForest) {
+            sunGrad.addColorStop(0, `rgba(254, 243, 180, ${(0.075 * qDay).toFixed(3)})`);
+            sunGrad.addColorStop(0.55, `rgba(187, 247, 208, ${(0.03 * qDay).toFixed(3)})`);
+            sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          } else {
+            sunGrad.addColorStop(0, `rgba(255, 244, 204, ${(0.088 * qDay).toFixed(3)})`);
+            sunGrad.addColorStop(0.55, `rgba(255, 228, 170, ${(0.034 * qDay).toFixed(3)})`);
+            sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          }
+          octx.fillStyle = sunGrad;
+          octx.fillRect(0, 0, ow, oh);
+        } else if (isVolcanic) {
+          const heatGrad = octx.createLinearGradient(0, oh, 0, oh * 0.32);
+          heatGrad.addColorStop(0, `rgba(234, 88, 12, ${(0.095 * qDay).toFixed(3)})`);
+          heatGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
+          octx.fillStyle = heatGrad;
+          octx.fillRect(0, 0, ow, oh);
+        } else if (this.map.isInterior && !isDungeon) {
+          const hearthR = ow * 0.62;
+          const hearthGrad = octx.createRadialGradient(ow * 0.5, oh * 0.36, 0, ow * 0.5, oh * 0.36, hearthR);
+          hearthGrad.addColorStop(0, 'rgba(255, 222, 154, 0.072)');
+          hearthGrad.addColorStop(0.6, 'rgba(245, 172, 82, 0.028)');
+          hearthGrad.addColorStop(1, 'rgba(245, 172, 82, 0)');
+          octx.fillStyle = hearthGrad;
+          octx.fillRect(0, 0, ow, oh);
+        }
+
+        const vigR = Math.hypot(ow, oh) * 0.56;
+        const vig = octx.createRadialGradient(ow * 0.5, oh * 0.5, vigR * 0.58, ow * 0.5, oh * 0.5, vigR);
+        vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        if (isForest) {
+          vig.addColorStop(1, `rgba(8, 26, 16, ${(0.12 * qDay).toFixed(3)})`);
+        } else if (isDungeon || isVolcanic) {
+          vig.addColorStop(1, `rgba(10, 8, 20, ${(0.14 * qDay).toFixed(3)})`);
+        } else if (this.map.isInterior) {
+          vig.addColorStop(1, `rgba(20, 12, 6, ${(0.12 * qDay).toFixed(3)})`);
+        } else {
+          vig.addColorStop(1, `rgba(15, 23, 42, ${(0.075 * qDay).toFixed(3)})`);
+        }
+        octx.fillStyle = vig;
+        octx.fillRect(0, 0, ow, oh);
+      }
+      this.atmosphereOverlayCanvas = oc;
+      this.atmosphereOverlayKey = overlayKey;
     }
 
-    // 2. Soft drifting diagonal sunlight shafts (richer in dense forest canopies, whisper-soft across sunlit towns & meadows!)
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.atmosphereOverlayCanvas, 0, 0, viewW, viewH);
+
+    // 2. Soft drifting diagonal sunlight shafts using cached sunbeam sprites (zero per-frame gradient/path fills!)
     if ((isForest || isSunlitHeartland) && !this.map.isInterior) {
-      ctx.globalCompositeOperation = 'lighter';
+      const beamSprite = this.getSunbeamSprite(isForest);
       const beamCount = isForest ? 3 : 2;
+      const slantSkew = 0.42;
+      ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < beamCount; i++) {
         const sway = Math.sin(now / 3600 + i * 2.1) * viewW * 0.032;
         const baseX = viewW * (isForest ? 0.16 + i * 0.31 : 0.18 + i * 0.44) + sway;
-        const beamW = viewW * (isForest ? 0.075 + (i % 2) * 0.025 : 0.085);
-        const slant = viewH * 0.42;
-        const beamGrad = ctx.createLinearGradient(baseX, 0, baseX + slant, viewH);
-        const baseAlpha = isForest ? 0.052 : 0.032;
-        const alpha = (baseAlpha + 0.012 * Math.sin(now / 2400 + i * 1.7)) * dayFactor;
-        beamGrad.addColorStop(0, `rgba(255, 248, 200, ${alpha.toFixed(3)})`);
-        beamGrad.addColorStop(
-          0.62,
-          isForest
-            ? `rgba(217, 249, 157, ${(alpha * 0.44).toFixed(3)})`
-            : `rgba(255, 236, 178, ${(alpha * 0.38).toFixed(3)})`
-        );
-        beamGrad.addColorStop(1, 'rgba(255, 236, 178, 0)');
-        ctx.fillStyle = beamGrad;
-        ctx.beginPath();
-        ctx.moveTo(baseX, 0);
-        ctx.lineTo(baseX + beamW, 0);
-        ctx.lineTo(baseX + beamW + slant, viewH);
-        ctx.lineTo(baseX + slant, viewH);
-        ctx.closePath();
-        ctx.fill();
+        const beamW = viewW * (isForest ? 0.088 + (i % 2) * 0.025 : 0.095);
+        const baseAlpha = isForest ? 0.056 : 0.034;
+        ctx.save();
+        ctx.globalAlpha = (baseAlpha + 0.012 * Math.sin(now / 2400 + i * 1.7)) * dayFactor;
+        ctx.transform(1, 0, slantSkew, 1, baseX, 0);
+        ctx.drawImage(beamSprite, 0, 0, beamW, viewH);
+        ctx.restore();
       }
-      ctx.globalCompositeOperation = 'source-over';
     }
-
-    // 3. Whisper-soft edge depth vignette (frames the world cleanly without darkening gameplay center)
-    const vigR = Math.hypot(viewW, viewH) * 0.56;
-    const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, vigR * 0.58, viewW * 0.5, viewH * 0.5, vigR);
-    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    if (isForest) {
-      vig.addColorStop(1, `rgba(8, 26, 16, ${(0.12 * dayFactor).toFixed(3)})`);
-    } else if (isDungeon || isVolcanic) {
-      vig.addColorStop(1, `rgba(10, 8, 20, ${(0.14 * dayFactor).toFixed(3)})`);
-    } else if (this.map.isInterior) {
-      vig.addColorStop(1, `rgba(20, 12, 6, ${(0.12 * dayFactor).toFixed(3)})`);
-    } else {
-      vig.addColorStop(1, `rgba(15, 23, 42, ${(0.075 * dayFactor).toFixed(3)})`);
-    }
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, viewW, viewH);
 
     ctx.restore();
   }
@@ -15585,7 +15696,6 @@ export class WorldRenderer {
     const fullW = halfW * 2;
     const x0 = Math.round(cx - halfW + pxU * 0.5);
     const y0 = Math.round(cy - pxU);
-    ctx.save();
     // Soft outer stepped pixel ellipse
     ctx.fillStyle = 'rgba(14, 12, 9, 0.16)';
     ctx.fillRect(x0 + pxU, y0, Math.max(pxU * 2, fullW - pxU * 2), pxU * 3);
@@ -15595,7 +15705,6 @@ export class WorldRenderer {
     const coreX = Math.round(cx - coreW / 2 + pxU * 0.35);
     ctx.fillStyle = 'rgba(12, 10, 8, 0.30)';
     ctx.fillRect(coreX, y0 + pxU, coreW, pxU);
-    ctx.restore();
   }
 
   /**
@@ -15619,7 +15728,6 @@ export class WorldRenderer {
     const lowerW = Math.max(pxU * 3, mainW - inset);
     const tailH = Math.max(1, Math.round(pxU * (softSpread > 1.05 ? 1.0 : 0.85)));
 
-    ctx.save();
     // 1. Soft tapered outer penumbra stepping gently east-southeast
     ctx.fillStyle = 'rgba(16, 13, 10, 0.12)';
     ctx.fillRect(xLeft + pxU, y0 - Math.max(1, Math.round(pxU * 0.5)), Math.max(pxU * 2, mainW - pxU * 2), pxU);
@@ -15631,7 +15739,6 @@ export class WorldRenderer {
     // 3. Tight dark ambient-occlusion contact crease right where feet/base touch the earth
     ctx.fillStyle = 'rgba(16, 11, 8, 0.34)';
     ctx.fillRect(xLeft + inset, y0, coreW, Math.max(2, Math.round(pxU * 0.85)));
-    ctx.restore();
   }
 
   /**
@@ -15650,7 +15757,6 @@ export class WorldRenderer {
     const shX = Math.round(cx + shU * 1.4 - shW / 2);
     const innerW = Math.round(shW * 0.68);
     const innerX = Math.round(shX + (shW - innerW) / 2);
-    ctx.save();
     // Outer soft forest canopy pool (stepped pixel silhouette, zero blurry ovals)
     ctx.fillStyle = 'rgba(14, 30, 18, 0.12)';
     ctx.fillRect(shX + shU * 2, groundY - shU * 2, Math.max(shU * 3, shW - shU * 4), shU * 4);
@@ -15665,7 +15771,6 @@ export class WorldRenderer {
     ctx.fillStyle = 'rgba(240, 245, 185, 0.10)';
     ctx.fillRect(shX + Math.round(shW * 0.28) + shiftA * shU, groundY - shU, shU * 2, shU);
     ctx.fillRect(shX + Math.round(shW * 0.62) + shiftB * shU, groundY, shU * 2, shU);
-    ctx.restore();
   }
 
   /**
@@ -15687,34 +15792,40 @@ export class WorldRenderer {
     }
     const pxU = Math.max(2, Math.round(this.tileSize / 22));
     const spread = Math.max(4, Math.round(halfW * 0.86));
-    const pal =
-      tile === 'path'
-        ? { dark: '#4d3622', hi: '#785738' }
-        : tile === 'sand'
-          ? { dark: '#9c7c42', hi: '#d9bc7a' }
-          : tile === 'snow' || tile === 'ice'
-            ? { dark: '#94a3b8', hi: '#e2e8f0' }
-            : tile === 'floor_crypt' || tile === 'floor_sanctum'
-              ? { dark: '#272530', hi: '#454154' }
-              : { dark: '#3f3a36', hi: '#6e6862' }; // stone / quarry flagstones
-    ctx.save();
+    let darkColor: string;
+    let hiColor: string;
+    if (tile === 'path') {
+      darkColor = '#4d3622';
+      hiColor = '#785738';
+    } else if (tile === 'sand') {
+      darkColor = '#9c7c42';
+      hiColor = '#d9bc7a';
+    } else if (tile === 'snow' || tile === 'ice') {
+      darkColor = '#94a3b8';
+      hiColor = '#e2e8f0';
+    } else if (tile === 'floor_crypt' || tile === 'floor_sanctum') {
+      darkColor = '#272530';
+      hiColor = '#454154';
+    } else {
+      // stone / quarry flagstones
+      darkColor = '#3f3a36';
+      hiColor = '#6e6862';
+    }
     // Left & right embedded earth/gravel rim flecks overlapping the bottom corner pixels
     const lx = Math.round(cx - spread);
     const rx0 = Math.round(cx + spread - pxU);
     const by = Math.round(groundY - pxU * 0.7);
-    ctx.fillStyle = pal.dark;
+    ctx.fillStyle = darkColor;
     ctx.fillRect(lx, by, pxU * 2, pxU);
     ctx.fillRect(rx0 - pxU, by + 0.5, pxU * 2, pxU);
-    ctx.fillStyle = pal.hi;
+    ctx.fillStyle = hiColor;
     ctx.fillRect(lx + 1, by - 1, pxU, Math.max(1, pxU - 1));
     ctx.fillRect(rx0, by - 0.5, pxU, Math.max(1, pxU - 1));
     // Optional tiny center grit fleck seeded deterministically per tile
     if (Math.abs(Math.sin(seed * 3.7)) > 0.35) {
       const mx = Math.round(cx + Math.sin(seed * 1.9) * spread * 0.45);
-      ctx.fillStyle = pal.hi;
       ctx.fillRect(mx, Math.round(groundY - pxU * 0.4), pxU, Math.max(1, pxU - 1));
     }
-    ctx.restore();
   }
 
   /**
@@ -15730,18 +15841,25 @@ export class WorldRenderer {
   ): void {
     const pxU = Math.max(1.5, Math.round(this.tileSize / 24));
     const spread = Math.round(this.tileSize * 0.24 * widthScale);
-    const offsets = [-spread, Math.round(((Math.sin(seed * 2.1) * 0.5) * spread)), spread];
-    ctx.save();
-    for (let i = 0; i < offsets.length; i++) {
-      const bx = Math.round(cx + offsets[i]);
-      const by = Math.round(groundY - pxU * 0.5 + (i === 1 ? pxU * 0.5 : 0));
-      const h = i === 1 ? pxU * 2.5 : pxU * 2;
-      ctx.fillStyle = '#255c24';
-      ctx.fillRect(bx, by - h, pxU, h);
-      ctx.fillStyle = '#4e9e42';
-      ctx.fillRect(bx + (i === 0 ? -pxU * 0.5 : pxU * 0.5), by - h - pxU * 0.5, pxU, pxU * 1.4);
-    }
-    ctx.restore();
+    const midOff = Math.round(Math.sin(seed * 2.1) * 0.5 * spread);
+    const bx0 = Math.round(cx - spread);
+    const by0 = Math.round(groundY - pxU * 0.5);
+    const bx1 = Math.round(cx + midOff);
+    const by1 = Math.round(groundY);
+    const bx2 = Math.round(cx + spread);
+    const hSide = pxU * 2;
+    const hMid = pxU * 2.5;
+    const tipH = pxU * 1.4;
+    const halfPx = pxU * 0.5;
+    // Batch all 3 dark stems, then all 3 sunlit tips (2 fillStyle assignments total instead of 6!)
+    ctx.fillStyle = '#255c24';
+    ctx.fillRect(bx0, by0 - hSide, pxU, hSide);
+    ctx.fillRect(bx1, by1 - hMid, pxU, hMid);
+    ctx.fillRect(bx2, by0 - hSide, pxU, hSide);
+    ctx.fillStyle = '#4e9e42';
+    ctx.fillRect(bx0 - halfPx, by0 - hSide - halfPx, pxU, tipH);
+    ctx.fillRect(bx1 + halfPx, by1 - hMid - halfPx, pxU, tipH);
+    ctx.fillRect(bx2 + halfPx, by0 - hSide - halfPx, pxU, tipH);
   }
 
   /**
@@ -17689,13 +17807,12 @@ export class WorldRenderer {
     const lanX = roofX + roofW - Math.round(1.5 * u);
     const lanY = roofY + roofH + Math.round(0.5 * u);
     const flicker = 0.88 + 0.12 * Math.sin(now / 180 + npc.y);
-    const glowGrad = ctx.createRadialGradient(lanX, lanY + Math.round(2.5 * u), 1, lanX, lanY + Math.round(2.5 * u), Math.round(10 * u * flicker));
-    glowGrad.addColorStop(0, pal.glow);
-    glowGrad.addColorStop(1, 'rgba(255, 190, 80, 0)');
-    ctx.fillStyle = glowGrad;
-    ctx.beginPath();
-    ctx.arc(lanX, lanY + Math.round(2.5 * u), Math.round(10 * u * flicker), 0, Math.PI * 2);
-    ctx.fill();
+    const lanR = Math.round(10 * u * flicker);
+    const lanGlow = this.getGlowSprite(`quest_board_lantern:${pal.glow}`, [
+      [0, pal.glow],
+      [1, 'rgba(255, 190, 80, 0)']
+    ]);
+    ctx.drawImage(lanGlow, lanX - lanR, lanY + Math.round(2.5 * u) - lanR, lanR * 2, lanR * 2);
 
     // Lantern bracket & glowing amber pane
     ctx.fillStyle = '#292524';
@@ -18594,14 +18711,16 @@ export class WorldRenderer {
 
     // 2. Subtle twilight stars / high-altitude aurora curtains where biome fits
     if (theme.stars) {
+      ctx.fillStyle = '#f0f8ff';
       for (let i = 0; i < 36; i++) {
         const sx = ((hash2d(i, 11, 73) % 1000) / 1000) * viewW;
         const sy = ((hash2d(i, 29, 97) % 720) / 1000) * viewH;
         const twinkle = 0.35 + 0.55 * Math.abs(Math.sin(now * 0.0016 + i * 1.9));
-        ctx.fillStyle = `rgba(240, 248, 255, ${twinkle.toFixed(3)})`;
+        ctx.globalAlpha = twinkle;
         const sz = i % 5 === 0 ? 2 : 1.5;
         ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
       }
+      ctx.globalAlpha = 1;
     }
     if (theme.aurora) {
       ctx.save();
@@ -18845,7 +18964,22 @@ export class WorldRenderer {
             }
           }
           if (needsWaterUnderlay) {
-            this.terrainWaterUnderlayTiles.push({ x, y });
+            const isShoreLandAt = (gx: number, gy: number): boolean => {
+              if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return false;
+              const t = this.map.tiles[gy][gx];
+              return t !== 'water' && t !== 'bridge' && t !== 'cliff' && t !== 'fountain';
+            };
+            const nLand = isShoreLandAt(x, y - 1);
+            const sLand = isShoreLandAt(x, y + 1);
+            const hasShore = nLand || sLand || isShoreLandAt(x - 1, y) || isShoreLandAt(x + 1, y);
+            this.terrainWaterUnderlayTiles.push({
+              x,
+              y,
+              hasShore,
+              nLand,
+              sLand,
+              hSeed: hash2d(x, y, 617)
+            });
           }
 
           if (groundTile === 'water') {
