@@ -15,7 +15,6 @@ import {
   getActiveSpellMutatorId,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
-  getDefaultMovementSlots,
   getEffectiveBasicAttack,
   getEffectiveMainSpell,
   getMonsterAggroBadge,
@@ -2632,7 +2631,6 @@ let menuDockCustomPos: { x: number; y: number } | null = null;
 let selectedForgeItemId: string | null = null;
 let selectedActionBarIdx = 0;
 let selectedActionSlotIdx = 0;
-let selectedMovementSlotIdx: number | null = null;
 let selectedQuestId: string | null = null;
 let questsTab: 'quests' | 'bounties' = 'quests';
 let questFilter: QuestFilterMode = 'all';
@@ -2692,7 +2690,6 @@ const buffMaxDurationMs = new Map<string, number>();
 let lastInviteBannerSig = '';
 let lastModalRenderSig = '';
 let lastSpellBarSig = '';
-let lastMovementSlotsSig = '';
 let lastRenderedBarIdx = -1;
 
 function getNpcSpriteUrl(spriteKey: string): string | null {
@@ -2712,7 +2709,6 @@ type RadialSlotRef = {
   wasOnCooldown: boolean;
 };
 const spellSlotRefs: RadialSlotRef[] = [];
-const movementSlotRefs: RadialSlotRef[] = [];
 
 const IS_LOCAL_PLAYTEST_MODE = import.meta.env.VITE_PLAYTEST_MODE === '1';
 type LocalPlaytestModule = typeof import('./localPlaytest');
@@ -3264,11 +3260,9 @@ async function returnToCharacterSelect(): Promise<void> {
   currentMap = null;
   currentSnapshot = null;
   lastSpellBarSig = '';
-  lastMovementSlotsSig = '';
   lastRenderedBarIdx = -1;
   selectedActionBarIdx = 0;
   selectedActionSlotIdx = 0;
-  selectedMovementSlotIdx = null;
 
   gameScreen.hidden = true;
   authScreen.hidden = false;
@@ -4897,25 +4891,15 @@ window.addEventListener('keydown', (ev) => {
     startButtonAttack();
     return;
   }
-  if (key === '1' || key === '2' || key === '3') {
+  if (key === '1' || key === '2' || key === '3' || key === '4' || key === '5' || key === 'shift') {
     if (hasBlockingModal()) return;
-    const slotIdx = Number(key) - 1;
+    if ((key === 'shift' || key === '4' || key === '5') && ev.repeat) return;
+    const slotIdx = key === 'shift' ? 3 : Number(key) - 1;
     const bars = getPlayerActionBars(selfPlayer);
     const activeIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
     const entryId = bars[activeIdx]?.[slotIdx] ?? '';
     if (entryId) {
       flashButtonUse(spellSlotRefs[slotIdx]?.btn);
-      triggerActionEntry(entryId);
-    }
-    return;
-  }
-  if (key === '4' || key === 'shift' || key === '5') {
-    if (ev.repeat || hasBlockingModal()) return;
-    const moveIdx = key === '5' ? 1 : 0;
-    const moveSlots = getPlayerMovementSlots(selfPlayer);
-    const entryId = moveSlots[moveIdx] ?? '';
-    if (entryId) {
-      flashButtonUse(movementSlotRefs[moveIdx]?.btn);
       triggerActionEntry(entryId);
     }
     return;
@@ -5608,13 +5592,6 @@ if (dockMountBtn) {
 }
 
 const ABILITY_STICK_DEADZONE_PX = 11;
-
-function getPlayerMovementSlots(player: PlayerState): [string, string] {
-  if (Array.isArray(player.movementSlots)) {
-    return [player.movementSlots[0] ?? '', player.movementSlots[1] ?? ''];
-  }
-  return getDefaultMovementSlots(player.classId, player.level, player.subClass, getPlayerJobTier(player));
-}
 
 function getAbilityStickMaxRadius(isMovement = false): number {
   const isCompactPhone = window.innerWidth < 768 || window.innerHeight <= 500;
@@ -7038,11 +7015,10 @@ function refreshOpenModalIfChanged(): void {
   if (has('talents') || has('spells') || has('jobs')) {
     const bs = selfPlayer.baseStats;
     parts.push(
-      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${Math.round(selfPlayer.shieldHp ?? 0)}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}:${selectedMovementSlotIdx ?? -1}`
+      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${Math.round(selfPlayer.shieldHp ?? 0)}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}`
     );
     parts.push('sr:' + Object.entries(selfPlayer.skillRanks ?? {}).map(([k, v]) => `${k}=${v}`).join(','));
     parts.push('bars:' + (selfPlayer.actionBars ?? []).map((b) => b.join(',')).join('/'));
-    parts.push('mv:' + getPlayerMovementSlots(selfPlayer).join(','));
     parts.push('bn:' + actionBarNames.join(','));
   }
   if (has('skills') || has('cooking') || has('smithing') || has('herblore') || has('runecrafting') || has('codex')) {
@@ -7131,7 +7107,6 @@ function buildModalContext(winId: ModalId): ModalContext {
     selectedForgeItemId,
     selectedActionBarIdx,
     selectedActionSlotIdx,
-    selectedMovementSlotIdx,
     selectedQuestId,
     questsTab,
     questFilter,
@@ -7192,13 +7167,8 @@ function buildModalContext(winId: ModalId): ModalContext {
       }
     },
     onSelectActionSlot: (barIdx: number, slotIdx: number) => {
-      selectedMovementSlotIdx = null;
       selectedActionBarIdx = barIdx;
       selectedActionSlotIdx = slotIdx;
-      renderGameWindow('spells');
-    },
-    onSelectMovementSlot: (slotIdx: number | null) => {
-      selectedMovementSlotIdx = slotIdx;
       renderGameWindow('spells');
     },
     onRenameActionBar: (barIdx: number, name: string) => {
@@ -8631,7 +8601,7 @@ function updateHud(): void {
             objText = `Strike Practice Dummies`;
             break;
           case 'use_move_ability':
-            objText = `Use Step Dodge (Slot 1)`;
+            objText = `Use Step Dodge`;
             break;
           case 'hit_combat_ability':
             objText = `Hit with Combat Ability`;
@@ -9477,7 +9447,7 @@ function updateHud(): void {
 
   const bars = getPlayerActionBars(selfPlayer);
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
-  const activeBar = bars[activeBarIdx] ?? ['', '', ''];
+  const activeBar = bars[activeBarIdx] ?? ['', '', '', '', ''];
 
   btnBarSwap.hidden = bars.length <= 1;
   const activeBarCustomName = actionBarNames[activeBarIdx]?.trim() || '';
@@ -9615,7 +9585,10 @@ function updateHud(): void {
 
   const spellSig = `${activeBarIdx}|${activeBar.join(',')}`;
   if (spellSig !== lastSpellBarSig) {
-    if (activeAbilityAim && spellSlotsContainer.contains(activeAbilityAim.btn)) {
+    if (
+      activeAbilityAim &&
+      (spellSlotsContainer.contains(activeAbilityAim.btn) || movementSlotsContainer.contains(activeAbilityAim.btn))
+    ) {
       cancelActiveAbilityAim();
     }
     const didBarChange = lastRenderedBarIdx !== -1 && lastRenderedBarIdx !== activeBarIdx;
@@ -9623,14 +9596,19 @@ function updateHud(): void {
     lastRenderedBarIdx = activeBarIdx;
     spellSlotRefs.length = 0;
     spellSlotsContainer.innerHTML = '';
+    movementSlotsContainer.innerHTML = '';
 
-    for (let idx = 0; idx < 3; idx++) {
+    for (let idx = 0; idx < 5; idx++) {
       const entryId = activeBar[idx] ?? '';
       const capturedBar = activeBarIdx;
       const capturedSlot = idx;
+      const isRightSide = idx >= 3;
+      const rightIdx = idx - 3;
       const ref = createRadialSlotButton({
         entryId,
-        className: `radial-ability-btn radial-slot-${idx}${didBarChange ? ' bar-swap-pop' : ''}`,
+        className: isRightSide
+          ? `radial-ability-btn movement-slot-btn movement-slot-${rightIdx}${didBarChange ? ' bar-swap-pop' : ''}`
+          : `radial-ability-btn radial-slot-${idx}${didBarChange ? ' bar-swap-pop' : ''}`,
         keyHint: String(idx + 1),
         slotDataAttr: ['data-slot-index', String(idx)],
         emptyTitle: `Action Bar ${activeBarIdx + 1} · Slot ${idx + 1} (Tap to Bind)`,
@@ -9638,46 +9616,17 @@ function updateHud(): void {
         flashPop: didBarChange,
         onEmptyTap: () => {
           hapticTap(false);
-          selectedMovementSlotIdx = null;
           selectedActionBarIdx = capturedBar;
           selectedActionSlotIdx = capturedSlot;
           openGameModal('spells');
         }
       });
-      spellSlotsContainer.appendChild(ref.btn);
+      if (isRightSide) {
+        movementSlotsContainer.appendChild(ref.btn);
+      } else {
+        spellSlotsContainer.appendChild(ref.btn);
+      }
       spellSlotRefs.push(ref);
-    }
-  }
-
-  // Dedicated Right-Side Movement Slots (movement abilities only, rock-steady across Action Bar swaps!)
-  const movementSlots = getPlayerMovementSlots(activeSelf);
-  const movementSig = movementSlots.join(',');
-  if (movementSig !== lastMovementSlotsSig) {
-    if (activeAbilityAim && movementSlotsContainer.contains(activeAbilityAim.btn)) {
-      cancelActiveAbilityAim();
-    }
-    lastMovementSlotsSig = movementSig;
-    movementSlotRefs.length = 0;
-    movementSlotsContainer.innerHTML = '';
-
-    for (let mIdx = 0; mIdx < 2; mIdx++) {
-      const entryId = movementSlots[mIdx] ?? '';
-      const capturedMoveIdx = mIdx;
-      const ref = createRadialSlotButton({
-        entryId,
-        className: `radial-ability-btn movement-slot-btn movement-slot-${mIdx}`,
-        keyHint: mIdx === 0 ? 'SHF' : '5',
-        slotDataAttr: ['data-movement-slot', String(mIdx)],
-        emptyTitle: `Movement Slot ${mIdx + 1} — Movement abilities only (Tap to Bind)`,
-        emptyLabel: 'Move',
-        onEmptyTap: () => {
-          hapticTap(false);
-          selectedMovementSlotIdx = capturedMoveIdx;
-          openGameModal('spells');
-        }
-      });
-      movementSlotsContainer.appendChild(ref.btn);
-      movementSlotRefs.push(ref);
     }
   }
 
@@ -9725,7 +9674,6 @@ function updateHud(): void {
     }
   };
   updateSlotRefs(spellSlotRefs);
-  updateSlotRefs(movementSlotRefs);
 }
 
 const MAX_VISIBLE_TOASTS = 2;

@@ -118,12 +118,12 @@ import {
 import { getMonsterWalkSpeed, MONSTER_IDLE_WALK_SPEED, MONSTER_TEMPLATES } from './monsters.js';
 import { findPath, type GridPoint } from './pathfinding.js';
 import {
+  ACTION_BAR_SLOTS,
   createNewPlayer,
   generateId,
   getDefaultMovementSlots,
   isSpellBoundOnAnyBar,
   isValidActionBarSlot,
-  isValidMovementSlot,
   MAX_ACTION_BARS,
   normalizeActionBars,
   sanitizeName,
@@ -6688,14 +6688,18 @@ export class GameWorld {
       }
     }
 
-    // Upgrade Bar 1 to the newly unlocked 1st Job core abilities & tuck any extra Lv.10 1st Job abilities (e.g. Taunt) onto Bar 2
+    // Upgrade Bar 1 to the newly unlocked 1st Job core abilities (placing class dodge in bottom-right Slot 4)
+    // and tuck extra Lv.10 1st Job / non-duplicate Starter abilities onto Bar 2
     const bars = normalizeActionBars(sp.state);
-    const coreFirstJob = cls.starterSpells.filter((id) => {
+    const prevBar1 = [...(bars[0] ?? Array(ACTION_BAR_SLOTS).fill(''))];
+    const [defaultRight0] = getDefaultMovementSlots(cls.id, sp.state.level, sp.state.subClass, 1);
+    const leftSlots = [0, 1, 2].map((i) => {
+      const id = cls.starterSpells[i] ?? '';
+      if (!id || id === defaultRight0) return '';
       const spell = SPELLS[id];
-      return Boolean(spell && isSpellUnlockedForPlayer(sp.state, spell));
+      return spell && isSpellUnlockedForPlayer(sp.state, spell) ? id : '';
     });
-    const prevBar1 = [...(bars[0] ?? ['', '', ''])];
-    bars[0] = [coreFirstJob[0] ?? '', coreFirstJob[1] ?? '', coreFirstJob[2] ?? ''];
+    bars[0] = [leftSlots[0], leftSlots[1], leftSlots[2], defaultRight0, ''];
 
     const extraFirstJob = getFirstJobSpellsForClass(cls.id)
       .filter((s) => isSpellUnlockedForPlayer(sp.state, s) && !bars[0].includes(s.id))
@@ -6705,15 +6709,11 @@ export class GameWorld {
       ...prevBar1.filter((e) => Boolean(e) && !bars[0].includes(e) && !extraFirstJob.includes(e))
     ];
     if (bars.length < 2) {
-      bars.push(['', '', '']);
+      bars.push(Array(ACTION_BAR_SLOTS).fill(''));
     }
-    bars[1] = [bar2Candidates[0] ?? '', bar2Candidates[1] ?? '', bar2Candidates[2] ?? ''];
+    bars[1] = Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => bar2Candidates[i] ?? '');
     sp.state.actionBars = bars;
     sp.state.activeActionBar = 0;
-    const prevMove = sp.state.movementSlots;
-    if (!prevMove || (!prevMove[1] && (!prevMove[0] || prevMove[0] === 'beginner_nimble_step'))) {
-      sp.state.movementSlots = getDefaultMovementSlots(cls.id, sp.state.level, sp.state.subClass, 1);
-    }
     syncEquippedFromActiveBar(sp.state);
 
     this.recomputeVitals(sp.state, nowMs);
@@ -6806,7 +6806,7 @@ export class GameWorld {
         }
       }
       if (!placed && bars.length < MAX_ACTION_BARS) {
-        bars.push([js.id, '', '']);
+        bars.push([js.id, '', '', '', '']);
       }
     }
     sp.state.actionBars = bars;
@@ -9662,7 +9662,7 @@ export class GameWorld {
     const jobTier = getPlayerJobTier(sp.state);
     const sanitized = rawBars.slice(0, MAX_ACTION_BARS).map((bar) => {
       const arr = Array.isArray(bar) ? bar : [];
-      return [0, 1, 2].map((slotIdx) => {
+      return Array.from({ length: ACTION_BAR_SLOTS }, (_, slotIdx) => {
         const entry = arr[slotIdx];
         return isValidActionBarSlot(entry, sp.state.classId, sp.state.level, sp.state.subClass, jobTier) ? entry : '';
       });
@@ -9691,14 +9691,19 @@ export class GameWorld {
 
   private handleSetMovementSlots(sp: ServerPlayer, rawSlots: [string, string]): void {
     if (!Array.isArray(rawSlots)) return;
+    const bars = normalizeActionBars(sp.state);
+    const activeIdx = Math.max(0, Math.min(bars.length - 1, Math.floor(sp.state.activeActionBar ?? 0)));
     const jobTier = getPlayerJobTier(sp.state);
-    const s0 = isValidMovementSlot(rawSlots[0], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
+    const s0 = isValidActionBarSlot(rawSlots[0], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
       ? rawSlots[0]
       : '';
-    const s1 = isValidMovementSlot(rawSlots[1], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
+    const s1 = isValidActionBarSlot(rawSlots[1], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
       ? rawSlots[1]
       : '';
-    sp.state.movementSlots = [s0, s1];
+    bars[activeIdx][3] = s0;
+    bars[activeIdx][4] = s1;
+    sp.state.actionBars = bars;
+    syncEquippedFromActiveBar(sp.state);
     sp.dirtySave = true;
     this.sendZoneSnapshotToPlayer(sp, Date.now());
   }
@@ -22614,7 +22619,7 @@ export class GameWorld {
         Math.min(sp.state.actionBars.length - 1, preset.activeActionBar ?? 0)
       );
       sp.state.activeActionBar = nextBarIdx;
-      sp.state.equippedSpells = sp.state.actionBars[nextBarIdx].filter((e) => e && !e.startsWith('item:'));
+      normalizeActionBars(sp.state);
     }
     if (preset.quickConsumables) {
       sp.state.quickConsumables = [...preset.quickConsumables] as [string, string];

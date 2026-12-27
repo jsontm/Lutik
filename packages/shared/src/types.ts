@@ -760,9 +760,9 @@ export interface PlayerState {
   questItems?: QuestPouchItem[]; // dedicated Quest Item Pouch (never clogs backpack)
   equippedSpells: string[]; // active bar spell IDs (synced with actionBars[activeActionBar])
   basicAttackId?: string; // equipped Main Attack (auto-attack) ability ID (Starter -> 1st Job -> 2nd Job)
-  actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:<templateId>', or '')
+  actionBars?: string[][]; // configurable 5-slot action bars (slots 0-2 left/top arc, slots 3-4 right side; any ability or item)
   activeActionBar?: number; // 0-based active index into actionBars
-  movementSlots?: [string, string]; // 2 dedicated right-side Movement/Dodge slots (stay fixed across action bar swaps!)
+  movementSlots?: [string, string]; // legacy mirror of active bar right-side slots [3, 4] for backwards compatibility
   quickConsumables?: [string, string]; // [Q slot templateId, E slot templateId], defaults to ['health_potion', 'mana_potion']
   quests?: Record<string, QuestProgressRecord>; // compact per-quest progress map (unstarted quests omitted -> 0 bytes)
   pinnedQuestId?: string | null; // active quest pinned to the HUD mini-tracker
