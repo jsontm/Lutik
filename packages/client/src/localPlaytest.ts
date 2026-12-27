@@ -222,6 +222,7 @@ function buildShowcaseHero(config: {
     player.highestRiftTier = 5;
     player.ownedMounts = MOUNT_LIST.map((m) => m.id);
     player.ownedPets = PET_LIST.map((p) => p.id);
+    player.activePetId = 'valen_pup';
     player.quests = player.quests ?? {};
     for (const qid of ENDGAME_UNLOCK_QUEST_IDS) {
       const def = QUEST_DEFINITIONS[qid];

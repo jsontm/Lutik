@@ -5,10 +5,13 @@ import { buildTileAtlas, type TileAtlas } from './tiles';
 import {
   AGED_WOOD,
   CANVAS_CLOTH,
+  DARK_SLATE_STONE,
   FORGED_STEEL,
   LANTERN_GLOW,
+  MOSS_GREEN,
   OAK_WOOD,
   WARM_BRASS,
+  WEATHERED_STONE,
   WORLD_INK,
   WROUGHT_IRON
 } from './worldPalette';
@@ -1491,56 +1494,72 @@ export function renderNpcSprite48(role: NpcSpriteRole, pose: NpcPose = 'idle0'):
 
 function buildMonsters32(): Map<string, HTMLCanvasElement> {
   const m = new Map<string, HTMLCanvasElement>();
+  const INK = WORLD_INK.primary;
 
-  // Training Dummy: Straw-stuffed burlap dummy with red/white bullseye & sturdy timber stand
+  // Training Dummy: Sculpted oak timber post, pleated sunlit burlap sack, twine lashings, crisp bullseye & straw wisps!
   m.set(
     'dummy',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Timber cross-base
-        px(ctx, 9, 27, '#6b4728', 14, 3);
-        px(ctx, 10, 27, '#8f6239', 10, 1);
-        px(ctx, 14, 10, '#78502e', 4, 18);
-        px(ctx, 15, 10, '#9e6d42', 1, 17);
-        // Crossbar arms with straw wisps
-        px(ctx, 5, 13, '#8a5d34', 22, 3);
-        px(ctx, 6, 13, '#b37d4b', 18, 1);
-        px(ctx, 3, 13, '#e8c45a', 2, 3);
-        px(ctx, 27, 13, '#e8c45a', 2, 3);
-        // Stuffed burlap torso & painted bullseye target
-        px(ctx, 10, 12, '#cfb891', 12, 11);
-        px(ctx, 11, 13, '#e3cfa8', 8, 8);
-        fillPixelEllipse(ctx, 16, 17, 4, 4, '#c9382e');
+        // Beveled OAK_WOOD cross-base & grain-shaded central post
+        px(ctx, 8, 27, OAK_WOOD.dark, 16, 3);
+        px(ctx, 9, 27, OAK_WOOD.lit, 9, 1);
+        px(ctx, 21, 27, OAK_WOOD.deep, 3, 3);
+        px(ctx, 14, 11, OAK_WOOD.mid, 4, 17);
+        px(ctx, 14, 11, OAK_WOOD.lit, 1, 16);
+        px(ctx, 17, 11, OAK_WOOD.deep, 1, 17);
+        // Crossbar timber arms with warm twine lashings & sunlit straw tufts
+        px(ctx, 5, 13, OAK_WOOD.mid, 22, 3);
+        px(ctx, 6, 13, OAK_WOOD.hi, 12, 1);
+        px(ctx, 5, 15, OAK_WOOD.deep, 22, 1);
+        px(ctx, 3, 12, '#d4a33d', 3, 4);
+        px(ctx, 3, 12, '#f5d77f', 2, 2);
+        px(ctx, 26, 12, '#d4a33d', 3, 4);
+        px(ctx, 26, 12, '#f5d77f', 2, 2);
+        // Tapered stuffed burlap torso with sunlit top-left pleats, twine waist belt & hanging straw wisps
+        px(ctx, 10, 12, CANVAS_CLOTH.mid, 12, 10);
+        px(ctx, 11, 12, CANVAS_CLOTH.hi, 6, 6);
+        px(ctx, 19, 13, CANVAS_CLOTH.dark, 3, 9);
+        px(ctx, 11, 21, OAK_WOOD.dark, 10, 2); // knotted rope waist cinch
+        px(ctx, 11, 21, OAK_WOOD.lit, 5, 1);
+        px(ctx, 11, 23, '#d4a33d', 2, 2);
+        px(ctx, 18, 23, '#b88628', 2, 2);
+        // Crisp painted crimson & ivory bullseye target
+        fillPixelEllipse(ctx, 16, 17, 4, 3, '#b83228');
+        fillPixelEllipse(ctx, 15, 16, 3, 2, '#d94538');
         fillPixelEllipse(ctx, 16, 17, 2, 2, '#f5efe6');
-        px(ctx, 15, 16, '#c9382e', 2, 2);
-        // Burlap head sack & straw tuft
-        fillPixelEllipse(ctx, 16, 7, 5, 5, '#cfb891');
-        fillPixelEllipse(ctx, 15, 6, 3, 3, '#e8d6b3');
+        px(ctx, 15, 16, '#b83228', 2, 2);
+        // Rounded stitched burlap head sack, twine neck tie & straw crown tuft
+        px(ctx, 13, 10, OAK_WOOD.dark, 6, 2);
+        fillPixelEllipse(ctx, 16, 6, 5, 4, CANVAS_CLOTH.mid);
+        fillPixelEllipse(ctx, 15, 5, 3, 3, CANVAS_CLOTH.hi);
+        px(ctx, 19, 6, CANVAS_CLOTH.dark, 2, 3);
         px(ctx, 14, 1, '#e8c45a', 4, 2);
-        px(ctx, 14, 7, '#3d2e22', 1, 1);
-        px(ctx, 18, 7, '#3d2e22', 1, 1);
+        px(ctx, 15, 1, '#fff3b8', 2, 1);
+        // Subtle stitched button eyes
+        px(ctx, 14, 6, OAK_WOOD.deep, 1, 2);
+        px(ctx, 18, 6, OAK_WOOD.deep, 1, 2);
       }),
-      '#21160e'
+      INK
     )
   );
 
-  // Helper: softens the harsh black outline on the bottom contact row (y=30..31) into a grounded wet-emerald contact edge
-  // so slimes physically melt onto grass & dirt instead of looking like dark-rimmed stickers floating above a shadow!
+  // Helper: wraps slimes in warm forest-ink (#172916) while softening the bottom contact row (y=30..31)
+  // into a translucent wet-emerald meniscus so slimes physically hug grass & sand!
   const makeGroundedSlimeFrame = (drawFn: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement => {
-    const outlined = applyPixelOutline(makeCanvas(32, 32, drawFn), '#112917');
+    const outlined = applyPixelOutline(makeCanvas(32, 32, drawFn), '#172916');
     const octx = outlined.getContext('2d');
-    if (octx) {
+    if (octx && typeof octx.getImageData === 'function') {
       const img = octx.getImageData(0, 0, 32, 32);
       const d = img.data;
-      // Soften dark outline pixels on the very bottom belly contact rows (y=30..31)
       for (let y = 30; y < 32; y++) {
         for (let x = 0; x < 32; x++) {
           const idx = (y * 32 + x) * 4;
-          if (d[idx + 3] > 0 && d[idx] === 17 && d[idx + 1] === 41 && d[idx + 2] === 23) {
-            d[idx] = 16;
-            d[idx + 1] = 56;
-            d[idx + 2] = 28;
-            d[idx + 3] = y === 31 ? 135 : 195;
+          if (d[idx + 3] > 0 && d[idx] === 23 && d[idx + 1] === 41 && d[idx + 2] === 22) {
+            d[idx] = 20;
+            d[idx + 1] = 62;
+            d[idx + 2] = 30;
+            d[idx + 3] = y === 31 ? 130 : 195;
           }
         }
       }
@@ -1549,575 +1568,589 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     return outlined;
   };
 
-  // Emerald Slime (7 expressive 32x32 frames with flat squished wet-goo belly skirts flush on rows 28-30!)
+  // Crisp non-buggy glossy dark-emerald slime eye helper (clean 2x2 oval-feel with subtle upper gleam, no giant staring bricks!)
+  const drawSlimeEye = (ctx: CanvasRenderingContext2D, x: number, y: number, fierce = false, glow?: string) => {
+    if (fierce) {
+      px(ctx, x - 1, y - 1, '#184a26', 3, 1);
+    }
+    px(ctx, x, y, '#142416', 2, 2);
+    px(ctx, x + 1, y + 1, '#274d2c', 1, 1);
+    px(ctx, x, y, glow ?? '#d9ffe0', 1, 1);
+  };
+
+  // Emerald Slime (7 expressive 32x32 frames with sunlit jelly domes, right-flank shade & wet suction bellies!)
   m.set(
     'slime',
     makeGroundedSlimeFrame((ctx) => {
-      // Wide flat sticky wet belly skirt pressed squarely onto the earth (rows 27..30)
-      px(ctx, 4, 28, '#154d26', 24, 3);
-      px(ctx, 2, 29, '#1c6332', 28, 2); // clinging side suction meniscus lips!
-      px(ctx, 6, 29, '#24783d', 20, 1);
-      // Heavy grounded jelly body
+      px(ctx, 4, 28, '#174f26', 24, 3);
+      px(ctx, 2, 29, '#1f6632', 28, 2);
+      px(ctx, 6, 29, '#2b8242', 20, 1);
       fillPixelEllipse(ctx, 16, 25, 12, 5, '#1f6635');
-      fillPixelEllipse(ctx, 16, 22, 11, 7, '#318c48');
-      fillPixelEllipse(ctx, 15, 20, 9, 6, '#4fc463');
-      fillPixelEllipse(ctx, 14, 18, 5, 3, '#7be888');
-      // Subtle translucent underside wet-ground reflection along belly rim
-      px(ctx, 7, 30, '#2e8a47', 5, 1);
-      px(ctx, 19, 30, '#2e8a47', 6, 1);
-      // Glossy wet specular gleam
-      px(ctx, 11, 16, '#d9ffe0', 4, 2);
-      px(ctx, 10, 18, '#ffffff', 2, 1);
-      // Calm watchful eyes facing slightly right
-      px(ctx, 13, 22, '#122416', 2, 3);
-      px(ctx, 20, 22, '#122416', 2, 3);
-      px(ctx, 13, 22, '#ffffff', 1, 1);
-      px(ctx, 20, 22, '#ffffff', 1, 1);
-      // Suspended inner jelly bubbles
+      fillPixelEllipse(ctx, 16, 22, 11, 7, '#318f48');
+      fillPixelEllipse(ctx, 14, 20, 9, 6, '#50c764');
+      fillPixelEllipse(ctx, 13, 18, 5, 3, '#82eb8c');
+      px(ctx, 23, 21, '#206333', 3, 6); // right-flank depth shade
+      px(ctx, 7, 30, '#369950', 6, 1);
+      px(ctx, 18, 30, '#2e8747', 6, 1);
+      // Curved sunlit specular jelly gleam on top-left dome
+      px(ctx, 10, 16, '#e2ffe6', 4, 2);
+      px(ctx, 9, 18, '#ffffff', 2, 1);
+      drawSlimeEye(ctx, 13, 22);
+      drawSlimeEye(ctx, 20, 22);
       px(ctx, 22, 26, '#8ff29d', 2, 2);
       px(ctx, 9, 26, '#73d982', 2, 1);
     })
   );
 
-  // Gooey Roll Frame 0: Rear Swell Rising — rear jelly mass lifts up-left with bubbles & glossy crest rising up the back curve!
+  // Gooey Roll Frame 0: Rear Swell Rising
   m.set(
     'slime_crawl_0',
     makeGroundedSlimeFrame((ctx) => {
-      // Continuously flat wet belly pressed flush onto the earth (x=2..29)
-      px(ctx, 4, 28, '#154d26', 24, 3);
-      px(ctx, 2, 29, '#1c6332', 28, 2);
-      px(ctx, 6, 29, '#267f40', 20, 1);
-      // Heavy rear wave swelling upward behind center
+      px(ctx, 4, 28, '#174f26', 24, 3);
+      px(ctx, 2, 29, '#1f6632', 28, 2);
+      px(ctx, 6, 29, '#2b8242', 20, 1);
       fillPixelEllipse(ctx, 14, 25, 11, 5, '#1f6635');
-      fillPixelEllipse(ctx, 13, 21, 10, 7, '#318c48');
-      fillPixelEllipse(ctx, 13, 19, 8, 5, '#4fc463');
-      fillPixelEllipse(ctx, 12, 17, 4, 3, '#7be888');
-      // Glossy highlight crest climbing the back slope!
-      px(ctx, 9, 15, '#d9ffe0', 4, 2);
+      fillPixelEllipse(ctx, 13, 21, 10, 7, '#318f48');
+      fillPixelEllipse(ctx, 12, 19, 8, 5, '#50c764');
+      fillPixelEllipse(ctx, 11, 17, 4, 3, '#82eb8c');
+      px(ctx, 21, 22, '#206333', 3, 5);
+      px(ctx, 9, 15, '#e2ffe6', 4, 2);
       px(ctx, 8, 17, '#ffffff', 2, 1);
-      // Watchful eyes gliding forward smoothly
-      px(ctx, 14, 22, '#122416', 2, 3);
-      px(ctx, 20, 22, '#122416', 2, 3);
-      px(ctx, 15, 22, '#ffffff', 1, 1);
-      px(ctx, 21, 22, '#ffffff', 1, 1);
-      // Internal jelly bubbles rolling up the rear wall!
+      drawSlimeEye(ctx, 14, 22);
+      drawSlimeEye(ctx, 20, 22);
       px(ctx, 8, 24, '#8ff29d', 2, 2);
       px(ctx, 10, 20, '#73d982', 2, 1);
       px(ctx, 22, 27, '#7be888', 2, 1);
     })
   );
 
-  // Gooey Roll Frame 1: Top Crest Rolling Over — jelly dome crests tall across the top while shine & bubbles ride over the crown!
+  // Gooey Roll Frame 1: Top Crest Rolling Over
   m.set(
     'slime_crawl_1',
     makeGroundedSlimeFrame((ctx) => {
-      px(ctx, 4, 28, '#154d26', 24, 3);
-      px(ctx, 2, 29, '#1c6332', 28, 2);
-      px(ctx, 7, 29, '#267f40', 19, 1);
+      px(ctx, 4, 28, '#174f26', 24, 3);
+      px(ctx, 2, 29, '#1f6632', 28, 2);
+      px(ctx, 7, 29, '#2b8242', 19, 1);
       fillPixelEllipse(ctx, 16, 25, 11, 5, '#1f6635');
-      fillPixelEllipse(ctx, 17, 20, 10, 8, '#318c48');
-      fillPixelEllipse(ctx, 17, 17, 8, 6, '#4fc463');
-      fillPixelEllipse(ctx, 17, 15, 5, 3, '#7be888');
-      // Specular highlight gliding cleanly over the top crown!
-      px(ctx, 15, 13, '#d9ffe0', 5, 2);
-      px(ctx, 18, 14, '#ffffff', 2, 1);
-      // Eyes perched smoothly on the rolling crest
-      px(ctx, 15, 21, '#122416', 2, 3);
-      px(ctx, 21, 21, '#122416', 2, 3);
-      px(ctx, 16, 21, '#ffffff', 1, 1);
-      px(ctx, 22, 21, '#ffffff', 1, 1);
-      // Bubbles tumbling across the upper dome!
+      fillPixelEllipse(ctx, 17, 20, 10, 8, '#318f48');
+      fillPixelEllipse(ctx, 16, 17, 8, 6, '#50c764');
+      fillPixelEllipse(ctx, 16, 15, 5, 3, '#82eb8c');
+      px(ctx, 24, 20, '#206333', 3, 6);
+      px(ctx, 14, 13, '#e2ffe6', 5, 2);
+      px(ctx, 16, 14, '#ffffff', 2, 1);
+      drawSlimeEye(ctx, 15, 21);
+      drawSlimeEye(ctx, 21, 21);
       px(ctx, 12, 19, '#8ff29d', 2, 2);
       px(ctx, 19, 25, '#73d982', 2, 2);
       px(ctx, 9, 27, '#7be888', 2, 1);
     })
   );
 
-  // Gooey Roll Frame 2: Leading Nose Spilling Forward — top wave tumbles down the front face like heavy liquid honey!
+  // Gooey Roll Frame 2: Leading Nose Spilling Forward
   m.set(
     'slime_crawl_2',
     makeGroundedSlimeFrame((ctx) => {
-      px(ctx, 5, 28, '#154d26', 24, 3);
-      px(ctx, 3, 29, '#1c6332', 28, 2);
-      px(ctx, 8, 29, '#288242', 20, 1);
+      px(ctx, 5, 28, '#174f26', 24, 3);
+      px(ctx, 3, 29, '#1f6632', 28, 2);
+      px(ctx, 8, 29, '#2b8242', 20, 1);
       fillPixelEllipse(ctx, 18, 25, 11, 5, '#1f6635');
-      fillPixelEllipse(ctx, 19, 22, 10, 6, '#318c48');
-      fillPixelEllipse(ctx, 20, 20, 8, 5, '#4fc463');
-      fillPixelEllipse(ctx, 21, 18, 4, 3, '#7be888');
-      // Rounded thick jelly nose spilling smoothly onto the earth ahead
-      px(ctx, 26, 25, '#318c48', 4, 4);
-      px(ctx, 27, 26, '#4fc463', 2, 2);
-      // Specular gleam tumbling down the leading front brow!
-      px(ctx, 20, 16, '#d9ffe0', 4, 2);
-      px(ctx, 23, 18, '#ffffff', 2, 2);
-      // Eyes leaning gently into the forward roll
-      px(ctx, 17, 21, '#122416', 2, 3);
-      px(ctx, 23, 21, '#122416', 2, 3);
-      px(ctx, 18, 21, '#ffffff', 1, 1);
-      px(ctx, 24, 21, '#ffffff', 1, 1);
-      // Bubbles rolling down the leading front!
+      fillPixelEllipse(ctx, 19, 22, 10, 6, '#318f48');
+      fillPixelEllipse(ctx, 19, 20, 8, 5, '#50c764');
+      fillPixelEllipse(ctx, 20, 18, 4, 3, '#82eb8c');
+      px(ctx, 26, 25, '#318f48', 4, 4);
+      px(ctx, 27, 26, '#50c764', 2, 2);
+      px(ctx, 19, 16, '#e2ffe6', 4, 2);
+      px(ctx, 22, 18, '#ffffff', 2, 2);
+      drawSlimeEye(ctx, 17, 21);
+      drawSlimeEye(ctx, 23, 21);
       px(ctx, 21, 25, '#8ff29d', 2, 2);
       px(ctx, 13, 24, '#73d982', 2, 1);
     })
   );
 
-  // Gooey Roll Frame 3: Ground Absorption & Wet Spread — front nose melts into the flat wet rim as rear gathers for the next roll!
+  // Gooey Roll Frame 3: Ground Absorption & Wet Spread
   m.set(
     'slime_crawl_3',
     makeGroundedSlimeFrame((ctx) => {
-      px(ctx, 3, 28, '#154d26', 26, 3);
-      px(ctx, 1, 29, '#1c6332', 30, 2);
-      px(ctx, 6, 29, '#288242', 22, 1);
+      px(ctx, 3, 28, '#174f26', 26, 3);
+      px(ctx, 1, 29, '#1f6632', 30, 2);
+      px(ctx, 6, 29, '#2b8242', 22, 1);
       fillPixelEllipse(ctx, 16, 26, 12, 4, '#1f6635');
-      fillPixelEllipse(ctx, 16, 23, 11, 5, '#318c48');
-      fillPixelEllipse(ctx, 16, 21, 9, 4, '#4fc463');
-      fillPixelEllipse(ctx, 15, 20, 5, 2, '#7be888');
-      // Subtle low rolling shine reforming across the low belly dome
-      px(ctx, 11, 19, '#d9ffe0', 4, 1);
+      fillPixelEllipse(ctx, 16, 23, 11, 5, '#318f48');
+      fillPixelEllipse(ctx, 15, 21, 9, 4, '#50c764');
+      fillPixelEllipse(ctx, 14, 20, 5, 2, '#82eb8c');
+      px(ctx, 11, 19, '#e2ffe6', 4, 1);
       px(ctx, 23, 22, '#d9ffe0', 3, 1);
       px(ctx, 10, 20, '#ffffff', 2, 1);
-      // Low rolling eyes hugging forward
-      px(ctx, 15, 23, '#122416', 2, 2);
-      px(ctx, 21, 23, '#122416', 2, 2);
-      px(ctx, 16, 23, '#ffffff', 1, 1);
-      px(ctx, 22, 23, '#ffffff', 1, 1);
-      // Bubbles passing along the bottom & starting to climb the rear again!
+      drawSlimeEye(ctx, 15, 23);
+      drawSlimeEye(ctx, 21, 23);
       px(ctx, 11, 26, '#8ff29d', 2, 2);
       px(ctx, 25, 26, '#73d982', 2, 1);
     })
   );
 
-  // Battle Stance: Planted ultra-wide & flat-bellied onto the dirt, focused narrowed brows ready to trade blows!
+  // Battle Stance: Planted ultra-wide & flat-bellied onto the dirt, focused narrowed brows
   m.set(
     'slime_stance',
     makeGroundedSlimeFrame((ctx) => {
-      px(ctx, 3, 28, '#154d26', 26, 3);
-      px(ctx, 1, 29, '#1c6332', 30, 2);
-      px(ctx, 6, 29, '#288242', 20, 1);
+      px(ctx, 3, 28, '#174f26', 26, 3);
+      px(ctx, 1, 29, '#1f6632', 30, 2);
+      px(ctx, 6, 29, '#2b8242', 20, 1);
       fillPixelEllipse(ctx, 16, 25, 12, 5, '#1f6635');
-      fillPixelEllipse(ctx, 17, 23, 11, 6, '#318c48');
-      fillPixelEllipse(ctx, 17, 21, 9, 5, '#4fc463');
-      fillPixelEllipse(ctx, 16, 19, 5, 3, '#7be888');
-      px(ctx, 13, 17, '#d9ffe0', 4, 2);
-      px(ctx, 12, 19, '#ffffff', 2, 1);
-      // Focused angled battle eyes facing right
-      px(ctx, 15, 22, '#122416', 2, 2);
-      px(ctx, 21, 22, '#122416', 2, 2);
-      px(ctx, 14, 21, '#194d29', 3, 1);
-      px(ctx, 20, 21, '#194d29', 3, 1);
-      px(ctx, 16, 22, '#ffffff', 1, 1);
-      px(ctx, 22, 22, '#ffffff', 1, 1);
-      // Active bubbling core
+      fillPixelEllipse(ctx, 17, 23, 11, 6, '#318f48');
+      fillPixelEllipse(ctx, 16, 21, 9, 5, '#50c764');
+      fillPixelEllipse(ctx, 15, 19, 5, 3, '#82eb8c');
+      px(ctx, 12, 17, '#e2ffe6', 4, 2);
+      px(ctx, 11, 19, '#ffffff', 2, 1);
+      drawSlimeEye(ctx, 15, 22, true);
+      drawSlimeEye(ctx, 21, 22, true);
       px(ctx, 11, 26, '#a7f3d0', 2, 2);
       px(ctx, 23, 26, '#8ff29d', 2, 1);
     })
   );
 
-  // Coil-Back Windup: Mass drawn back left, squished flat against the floor with bright lime-gold tension gleam!
+  // Coil-Back Windup: Mass drawn back left with lime-gold tension gleam!
   m.set(
     'slime_windup',
     makeGroundedSlimeFrame((ctx) => {
-      px(ctx, 2, 28, '#154d26', 24, 3);
-      px(ctx, 1, 29, '#1c6332', 27, 2);
+      px(ctx, 2, 28, '#174f26', 24, 3);
+      px(ctx, 1, 29, '#1f6632', 27, 2);
       fillPixelEllipse(ctx, 13, 25, 11, 5, '#1f6635');
-      fillPixelEllipse(ctx, 12, 23, 10, 5, '#318c48');
+      fillPixelEllipse(ctx, 12, 23, 10, 5, '#318f48');
       fillPixelEllipse(ctx, 12, 22, 8, 4, '#65d96e');
       fillPixelEllipse(ctx, 12, 21, 5, 2, '#bef264');
-      // Tense lime-gold telegraph core gleam
       px(ctx, 10, 20, '#fef08a', 4, 2);
       px(ctx, 9, 21, '#ffffff', 2, 1);
-      // Narrowed eyes locked tightly onto the player!
-      px(ctx, 14, 23, '#122416', 2, 2);
-      px(ctx, 19, 23, '#122416', 2, 2);
-      px(ctx, 15, 23, '#fef08a', 1, 1);
-      px(ctx, 20, 23, '#fef08a', 1, 1);
+      drawSlimeEye(ctx, 14, 23, true, '#fef08a');
+      drawSlimeEye(ctx, 19, 23, true, '#fef08a');
     })
   );
 
-  // Grounded Goo Lunge Strike: Heavy forward-ramming gelatinous stretch scraping low along the ground!
+  // Grounded Goo Lunge Strike: Heavy forward-ramming gelatinous stretch!
   m.set(
     'slime_attack',
     makeGroundedSlimeFrame((ctx) => {
-      // Trailing wet goo suction tail gripping ground behind left
-      px(ctx, 2, 28, '#154d26', 27, 3);
-      px(ctx, 1, 29, '#1c6332', 30, 2);
+      px(ctx, 2, 28, '#174f26', 27, 3);
+      px(ctx, 1, 29, '#1f6632', 30, 2);
       px(ctx, 4, 27, '#1f6635', 7, 3);
-      px(ctx, 6, 26, '#318c48', 5, 2);
-      // Heavy forward ramming mass on right
+      px(ctx, 6, 26, '#318f48', 5, 2);
       fillPixelEllipse(ctx, 19, 26, 11, 4, '#1f6635');
-      fillPixelEllipse(ctx, 20, 23, 10, 6, '#318c48');
-      fillPixelEllipse(ctx, 21, 21, 8, 5, '#4fc463');
-      fillPixelEllipse(ctx, 22, 19, 5, 3, '#a7f3d0');
-      px(ctx, 21, 18, '#ffffff', 3, 1);
-      // Fierce lunging eyes
-      px(ctx, 21, 22, '#122416', 2, 3);
-      px(ctx, 26, 22, '#122416', 2, 3);
-      px(ctx, 22, 22, '#ffffff', 1, 1);
-      px(ctx, 27, 22, '#ffffff', 1, 1);
+      fillPixelEllipse(ctx, 20, 23, 10, 6, '#318f48');
+      fillPixelEllipse(ctx, 20, 21, 8, 5, '#50c764');
+      fillPixelEllipse(ctx, 21, 19, 5, 3, '#a7f3d0');
+      px(ctx, 20, 18, '#ffffff', 3, 1);
+      drawSlimeEye(ctx, 21, 22, true);
+      drawSlimeEye(ctx, 26, 22, true);
     })
   );
 
-  // Briar Spider: 8 articulated dark legs, mossy-charcoal body, glowing ruby eyes
+  // Briar Spider: 8 articulated dark arachnid legs, glossy obsidian-moss abdomen, crimson briar chevron & sharp ruby eyes!
   m.set(
     'spider',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // 8 jointed spider legs
-        const legPairs: Array<[number, number, number]> = [
-          [7, 10, 4],
-          [11, 14, 2],
-          [16, 18, 2],
-          [21, 24, 5]
+        const legPairs: Array<[number, number]> = [
+          [8, 4],
+          [12, 2],
+          [16, 2],
+          [20, 4]
         ];
-        for (const [y0, y1, xOut] of legPairs) {
-          px(ctx, xOut, y0, '#2e262b', 6, 2);
-          px(ctx, xOut, y0, '#4f434a', 4, 1);
-          px(ctx, xOut - 1, y0 + 2, '#241e22', 2, 3);
-          px(ctx, 26 - xOut, y0, '#2e262b', 6, 2);
-          px(ctx, 28 - xOut, y0, '#4f434a', 4, 1);
-          px(ctx, 31 - xOut, y0 + 2, '#241e22', 2, 3);
-          void y1;
+        for (const [y0, xOut] of legPairs) {
+          // Left jointed leg (sunlit top ridge, grounded tarsus)
+          px(ctx, xOut, y0, '#362d33', 6, 2);
+          px(ctx, xOut + 1, y0, '#5e5059', 4, 1);
+          px(ctx, xOut - 1, y0 + 2, '#241e22', 2, 4);
+          px(ctx, xOut - 1, y0 + 2, '#473c43', 1, 2);
+          // Right jointed leg
+          px(ctx, 26 - xOut, y0, '#2c2429', 6, 2);
+          px(ctx, 27 - xOut, y0, '#4f434a', 4, 1);
+          px(ctx, 31 - xOut, y0 + 2, '#1f191d', 2, 4);
         }
-        // Bulbous abdomen & head
-        fillPixelEllipse(ctx, 16, 14, 7, 7, '#332a30');
-        fillPixelEllipse(ctx, 15, 12, 5, 5, '#4d4048');
-        px(ctx, 14, 10, '#6e5e68', 3, 2);
-        fillPixelEllipse(ctx, 16, 21, 5, 4, '#3d3238');
-        // Glowing ruby cluster eyes
-        px(ctx, 13, 21, '#ff4d4d', 2, 2);
-        px(ctx, 17, 21, '#ff4d4d', 2, 2);
+        // Sculpted glossy abdomen with briar-moss flank tint & warning crimson hourglass
+        fillPixelEllipse(ctx, 16, 13, 7, 7, '#2c242a');
+        fillPixelEllipse(ctx, 15, 12, 6, 5, '#473b44');
+        fillPixelEllipse(ctx, 14, 10, 4, 3, '#6b5b66');
+        px(ctx, 12, 9, '#917f8b', 3, 1); // glossy chitin gleam
+        px(ctx, 15, 13, '#b83228', 2, 3); // crimson woodland warning stripe
+        px(ctx, 14, 14, '#e0483a', 4, 1);
+        px(ctx, 19, 15, MOSS_GREEN.dark, 2, 2); // mossy briar fleck
+        // Cephalothorax, curved venomous fangs & crisp ruby eye cluster
+        fillPixelEllipse(ctx, 16, 21, 5, 4, '#362d33');
+        px(ctx, 13, 19, '#574952', 4, 2);
+        px(ctx, 13, 24, '#d9cfc0', 1, 2); // left fang
+        px(ctx, 18, 24, '#d9cfc0', 1, 2); // right fang
+        px(ctx, 13, 21, '#ef4444', 2, 1);
+        px(ctx, 17, 21, '#ef4444', 2, 1);
         px(ctx, 15, 20, '#ff8a80', 2, 1);
+        px(ctx, 13, 21, '#fecaca', 1, 1);
+        px(ctx, 18, 21, '#fecaca', 1, 1);
       }),
-      '#141013'
+      INK
     )
   );
 
-  // Goblin Scout: Pointed ears, fierce eyes, stitched leather tunic, jagged steel dagger
+  // Goblin Scout: Sculpted woodland goblin, tapered stitched oak-leather tunic, pointed creased ears & beveled dagger!
   m.set(
     'goblin',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Legs & ragged boots
-        px(ctx, 11, 23, '#528739', 3, 4);
-        px(ctx, 18, 23, '#528739', 3, 4);
-        px(ctx, 10, 27, '#473120', 4, 3);
-        px(ctx, 18, 27, '#473120', 4, 3);
-        // Patched leather armor & belt
-        px(ctx, 10, 15, '#6e492b', 12, 9);
-        px(ctx, 11, 15, '#8c603b', 7, 5);
-        px(ctx, 10, 20, '#3d2716', 12, 2);
-        px(ctx, 15, 20, '#e5b94c', 2, 2);
-        // Green arms & jagged dagger
-        px(ctx, 7, 16, '#5c9640', 3, 6);
-        px(ctx, 22, 16, '#5c9640', 3, 5);
-        px(ctx, 25, 11, '#cdd6e0', 2, 8);
-        px(ctx, 25, 11, '#ffffff', 1, 6);
-        px(ctx, 24, 18, '#6e492b', 4, 2);
-        // Pointed goblin ears & head
-        px(ctx, 5, 9, '#4c8034', 5, 3);
-        px(ctx, 22, 9, '#4c8034', 5, 3);
-        fillPixelEllipse(ctx, 16, 10, 6, 5, '#5c9640');
-        fillPixelEllipse(ctx, 15, 9, 4, 3, '#78b856');
-        px(ctx, 12, 10, '#ff5947', 2, 2);
-        px(ctx, 18, 10, '#ff5947', 2, 2);
-        px(ctx, 14, 13, '#f0e8d8', 4, 1);
+        // Legs & laced leather boots
+        px(ctx, 11, 23, '#4c8034', 3, 4);
+        px(ctx, 11, 23, '#6ca84c', 1, 3);
+        px(ctx, 18, 23, '#3f6e2b', 3, 4);
+        px(ctx, 10, 27, OAK_WOOD.dark, 4, 3);
+        px(ctx, 10, 27, OAK_WOOD.mid, 2, 1);
+        px(ctx, 18, 27, OAK_WOOD.dark, 4, 3);
+        px(ctx, 18, 27, OAK_WOOD.mid, 2, 1);
+        // Tapered stitched leather jerkin & brass-buckled belt
+        px(ctx, 10, 15, OAK_WOOD.mid, 12, 5);
+        px(ctx, 11, 20, OAK_WOOD.dark, 10, 4);
+        px(ctx, 11, 15, OAK_WOOD.lit, 6, 4);
+        px(ctx, 19, 16, OAK_WOOD.deep, 3, 4);
+        px(ctx, 11, 20, OAK_WOOD.deep, 10, 2);
+        px(ctx, 15, 20, WARM_BRASS.lit, 2, 2);
+        px(ctx, 15, 20, WARM_BRASS.hi, 1, 1);
+        // Sleek arms & beveled FORGED_STEEL dagger
+        px(ctx, 7, 16, '#568f3c', 3, 6);
+        px(ctx, 7, 16, '#76b856', 1, 4);
+        px(ctx, 22, 16, '#487a31', 3, 5);
+        px(ctx, 25, 11, FORGED_STEEL.lit, 2, 8);
+        px(ctx, 25, 11, FORGED_STEEL.hi, 1, 6);
+        px(ctx, 24, 18, OAK_WOOD.dark, 4, 2);
+        // Sculpted swept pointed ears & sunlit goblin head with slanted eyes
+        px(ctx, 4, 9, '#467530', 6, 3);
+        px(ctx, 6, 10, '#70ad50', 3, 1);
+        px(ctx, 22, 9, '#3d6929', 6, 3);
+        px(ctx, 23, 10, '#5a943e', 3, 1);
+        fillPixelEllipse(ctx, 16, 10, 6, 5, '#568f3c');
+        fillPixelEllipse(ctx, 14, 8, 4, 3, '#7cc259');
+        px(ctx, 12, 9, '#2e521e', 3, 1); // furrowed brow
+        px(ctx, 17, 9, '#2e521e', 3, 1);
+        px(ctx, 13, 10, '#ff5947', 1, 2);
+        px(ctx, 18, 10, '#ff5947', 1, 2);
+        px(ctx, 13, 10, '#fef08a', 1, 1);
+        px(ctx, 18, 10, '#fef08a', 1, 1);
+        px(ctx, 14, 13, '#efe6d5', 4, 1);
       }),
-      '#172112'
+      INK
     )
   );
 
-  // Crypt Skeleton: Bleached skull, ribcage, tattered midnight cape, rusted sword
+  // Crypt Skeleton: Sculpted cranium, curved ribcage, draped tattered cloak & beveled notched sword!
   m.set(
     'skeleton',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Tattered cape behind bones
-        px(ctx, 10, 14, '#2d2836', 12, 13);
-        // Bone legs
-        px(ctx, 12, 22, '#e3ddd1', 2, 8);
-        px(ctx, 18, 22, '#e3ddd1', 2, 8);
+        // Draped tattered midnight cape with top-left fold highlight
+        px(ctx, 10, 14, '#292433', 12, 13);
+        px(ctx, 11, 14, '#413a52', 4, 11);
+        px(ctx, 10, 26, '#1c1824', 3, 2);
+        px(ctx, 19, 26, '#1c1824', 3, 2);
+        // Sculpted bone legs & ankles
+        px(ctx, 12, 22, '#e3ddd1', 2, 7);
+        px(ctx, 12, 22, '#ffffff', 1, 5);
+        px(ctx, 18, 22, '#d4cdc0', 2, 7);
         px(ctx, 11, 28, '#bfb7a8', 3, 2);
         px(ctx, 18, 28, '#bfb7a8', 3, 2);
-        // Spine & ribcage
-        px(ctx, 15, 13, '#e3ddd1', 2, 9);
+        // Shaded spine & arched ivory ribcage
+        px(ctx, 15, 13, '#cfc8ba', 2, 9);
         for (const ry of [14, 17, 20]) {
           px(ctx, 11, ry, '#e8e2d5', 10, 2);
-          px(ctx, 12, ry, '#ffffff', 6, 1);
+          px(ctx, 12, ry, '#ffffff', 5, 1);
+          px(ctx, 19, ry + 1, '#b5ada0', 2, 1);
         }
-        // Skeletal arms & notched sword
-        px(ctx, 8, 14, '#d9d2c5', 3, 7);
-        px(ctx, 21, 14, '#d9d2c5', 3, 7);
-        px(ctx, 25, 9, '#9aa6b5', 2, 11);
-        px(ctx, 25, 9, '#dde6f0', 1, 9);
-        px(ctx, 23, 19, '#7a5a3a', 6, 2);
-        // Bleached skull
+        // Skeletal arms & beveled steel blade
+        px(ctx, 8, 14, '#e3ddd1', 3, 7);
+        px(ctx, 8, 14, '#ffffff', 1, 5);
+        px(ctx, 21, 14, '#cfc8ba', 3, 7);
+        px(ctx, 25, 9, FORGED_STEEL.mid, 2, 11);
+        px(ctx, 25, 9, FORGED_STEEL.hi, 1, 9);
+        px(ctx, 23, 19, OAK_WOOD.mid, 6, 2);
+        // Sculpted cranium with shaded sockets, cheekbone & jaw
         fillPixelEllipse(ctx, 16, 8, 6, 5, '#e8e2d5');
-        px(ctx, 13, 4, '#ffffff', 5, 2);
-        px(ctx, 12, 8, '#1e1a18', 3, 2);
-        px(ctx, 17, 8, '#1e1a18', 3, 2);
+        px(ctx, 12, 4, '#ffffff', 5, 2);
+        px(ctx, 19, 6, '#bfb7a8', 2, 4);
+        px(ctx, 12, 8, INK, 3, 2);
+        px(ctx, 17, 8, INK, 3, 2);
         px(ctx, 13, 12, '#cfc8ba', 6, 2);
+        px(ctx, 14, 12, '#f5f0e6', 1, 2);
+        px(ctx, 16, 12, '#f5f0e6', 1, 2);
       }),
-      '#181617'
+      INK
     )
   );
 
-  // Ember Imp: Curved horns, bat wings, blazing magma chest core
+  // Ember Imp: Sculpted crimson-charcoal demonling, ribbed bat wings, curved obsidian horns & molten chest core!
   m.set(
     'imp',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Bat wings
         px(ctx, 3, 11, '#5c1a14', 8, 9);
-        px(ctx, 4, 12, '#8c281f', 6, 5);
-        px(ctx, 21, 11, '#5c1a14', 8, 9);
-        px(ctx, 22, 12, '#8c281f', 6, 5);
-        // Legs & cloven hooves
+        px(ctx, 4, 12, '#992c22', 5, 5);
+        px(ctx, 21, 11, '#4a140f', 8, 9);
+        px(ctx, 22, 12, '#7d231b', 5, 5);
         px(ctx, 12, 23, '#b83525', 3, 5);
-        px(ctx, 17, 23, '#b83525', 3, 5);
+        px(ctx, 12, 23, '#de523e', 1, 4);
+        px(ctx, 17, 23, '#96291c', 3, 5);
         px(ctx, 11, 28, '#2e1612', 4, 2);
         px(ctx, 17, 28, '#2e1612', 4, 2);
-        // Body & blazing ember core
         fillPixelEllipse(ctx, 16, 19, 6, 6, '#c73a28');
+        fillPixelEllipse(ctx, 14, 18, 4, 4, '#e6553e');
         fillPixelEllipse(ctx, 16, 19, 3, 3, '#ff982b');
-        px(ctx, 15, 18, '#ffea70', 2, 2);
-        // Head & curved obsidian horns
+        px(ctx, 15, 18, '#fff29c', 2, 2);
         px(ctx, 9, 3, '#381915', 3, 5);
+        px(ctx, 10, 3, '#5c2c24', 1, 3);
         px(ctx, 20, 3, '#381915', 3, 5);
         fillPixelEllipse(ctx, 16, 10, 6, 5, '#cf3e2b');
-        fillPixelEllipse(ctx, 15, 8, 4, 3, '#eb5b3f');
-        px(ctx, 12, 10, '#ffe45e', 2, 2);
-        px(ctx, 18, 10, '#ffe45e', 2, 2);
+        fillPixelEllipse(ctx, 14, 8, 4, 3, '#f06448');
+        px(ctx, 13, 10, '#ffe45e', 1, 2);
+        px(ctx, 18, 10, '#ffe45e', 1, 2);
+        px(ctx, 13, 10, '#ffffff', 1, 1);
+        px(ctx, 18, 10, '#ffffff', 1, 1);
       }),
-      '#1f0c09'
+      INK
     )
   );
 
-  // Iron/Granite Golem: Massive mossy stone blocks & molten amber rune core
+  // Iron/Granite Golem: Chiseled WEATHERED_STONE & DARK_SLATE_STONE slabs, lush MOSS_GREEN shoulders & incandescent amber rune core!
   m.set(
     'golem',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Heavy stone legs
-        px(ctx, 8, 22, '#57524e', 6, 8);
-        px(ctx, 18, 22, '#57524e', 6, 8);
-        px(ctx, 9, 22, '#756f6a', 3, 6);
-        px(ctx, 19, 22, '#756f6a', 3, 6);
-        // Massive boulder torso & giant fists
-        px(ctx, 6, 10, '#69625d', 20, 13);
-        px(ctx, 7, 10, '#8a827b', 14, 4);
-        px(ctx, 2, 13, '#5c5652', 5, 12);
-        px(ctx, 25, 13, '#5c5652', 5, 12);
-        px(ctx, 3, 13, '#7d7670', 3, 8);
-        px(ctx, 26, 13, '#7d7670', 3, 8);
-        // Glowing amber molten rune core
+        // Heavy chiseled stone pillar legs with top-left bevels & dark right crevices
+        px(ctx, 8, 22, WEATHERED_STONE.dark, 6, 8);
+        px(ctx, 8, 22, WEATHERED_STONE.lit, 3, 6);
+        px(ctx, 13, 23, WEATHERED_STONE.deep, 1, 7);
+        px(ctx, 18, 22, WEATHERED_STONE.dark, 6, 8);
+        px(ctx, 18, 22, WEATHERED_STONE.mid, 3, 6);
+        px(ctx, 23, 23, WEATHERED_STONE.deep, 1, 7);
+        // Massive craggy boulder torso & colossal fists
+        px(ctx, 6, 10, WEATHERED_STONE.mid, 20, 12);
+        px(ctx, 8, 21, WEATHERED_STONE.dark, 16, 2);
+        px(ctx, 7, 10, WEATHERED_STONE.hi, 12, 3);
+        px(ctx, 6, 11, WEATHERED_STONE.lit, 4, 8);
+        px(ctx, 23, 12, WEATHERED_STONE.deep, 3, 10);
+        px(ctx, 2, 13, WEATHERED_STONE.dark, 5, 12);
+        px(ctx, 2, 13, WEATHERED_STONE.lit, 3, 7);
+        px(ctx, 25, 13, WEATHERED_STONE.dark, 5, 12);
+        px(ctx, 25, 13, WEATHERED_STONE.mid, 2, 7);
+        px(ctx, 29, 14, WEATHERED_STONE.deep, 1, 11);
+        // Carved fissure crack + glowing incandescent amber rune core
+        px(ctx, 11, 14, WEATHERED_STONE.deep, 10, 6);
         px(ctx, 12, 14, '#e67e22', 8, 5);
         px(ctx, 14, 15, '#ffd447', 4, 3);
-        // Chiseled stone head & glowing eyes
-        px(ctx, 10, 3, '#736c66', 12, 8);
-        px(ctx, 11, 3, '#968f88', 8, 2);
+        px(ctx, 15, 16, '#fffbeb', 2, 1);
+        // Chiseled brow-shaded stone head & recessed glowing eyes
+        px(ctx, 10, 3, WEATHERED_STONE.mid, 12, 8);
+        px(ctx, 11, 3, WEATHERED_STONE.hi, 7, 2);
+        px(ctx, 20, 4, WEATHERED_STONE.deep, 2, 7);
+        px(ctx, 11, 6, WEATHERED_STONE.deep, 10, 2);
         px(ctx, 12, 6, '#ffaa33', 3, 2);
         px(ctx, 17, 6, '#ffaa33', 3, 2);
-        // Ancient moss shoulder accent
-        px(ctx, 6, 10, '#467d29', 4, 2);
-        px(ctx, 22, 10, '#467d29', 4, 2);
+        px(ctx, 13, 6, '#fffbeb', 1, 1);
+        px(ctx, 18, 6, '#fffbeb', 1, 1);
+        // Layered MOSS_GREEN shoulder overgrowth
+        px(ctx, 6, 10, MOSS_GREEN.mid, 5, 2);
+        px(ctx, 6, 10, MOSS_GREEN.hi, 3, 1);
+        px(ctx, 21, 10, MOSS_GREEN.dark, 5, 2);
+        px(ctx, 22, 10, MOSS_GREEN.mid, 3, 1);
       }),
-      '#1a1715'
+      INK
     )
   );
 
-  // Boss 1: Crypt Warden — Crowned heavy gilded dread-plate & crimson cape
+  // Boss 1: Crypt Warden — Crowned heavy gilded dread-plate, sculpted crimson warcape & gleaming greatsword!
   m.set(
     'boss_warden',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Flowing crimson warcape
-        px(ctx, 6, 12, '#8a1f1c', 20, 17);
-        px(ctx, 7, 13, '#b52e28', 4, 14);
-        // Heavy armored greaves
-        px(ctx, 9, 22, '#3d3942', 5, 8);
-        px(ctx, 18, 22, '#3d3942', 5, 8);
-        px(ctx, 9, 25, '#e5b94c', 5, 2);
-        px(ctx, 18, 25, '#e5b94c', 5, 2);
-        // Broad gilded dread-plate torso & horned pauldrons
-        px(ctx, 8, 12, '#36323b', 16, 11);
-        px(ctx, 10, 13, '#504a57', 10, 6);
-        px(ctx, 13, 14, '#f2ca5c', 6, 6);
+        px(ctx, 6, 12, '#7d1c19', 20, 17);
+        px(ctx, 7, 13, '#b83228', 5, 14);
+        px(ctx, 22, 13, '#54110f', 4, 15);
+        px(ctx, 9, 22, DARK_SLATE_STONE.dark, 5, 8);
+        px(ctx, 9, 22, DARK_SLATE_STONE.lit, 2, 6);
+        px(ctx, 18, 22, DARK_SLATE_STONE.dark, 5, 8);
+        px(ctx, 18, 22, DARK_SLATE_STONE.mid, 2, 6);
+        px(ctx, 9, 25, WARM_BRASS.lit, 5, 2);
+        px(ctx, 18, 25, WARM_BRASS.lit, 5, 2);
+        px(ctx, 8, 12, DARK_SLATE_STONE.deep, 16, 11);
+        px(ctx, 9, 12, DARK_SLATE_STONE.mid, 11, 7);
+        px(ctx, 13, 14, WARM_BRASS.hi, 6, 6);
         px(ctx, 14, 15, '#c9382e', 4, 4);
-        px(ctx, 4, 11, '#e5b94c', 5, 5);
-        px(ctx, 23, 11, '#e5b94c', 5, 5);
-        // Massive boss greatsword
-        px(ctx, 27, 2, '#d6dee8', 3, 18);
-        px(ctx, 27, 2, '#ffffff', 1, 16);
-        px(ctx, 25, 19, '#f2ca5c', 6, 2);
-        // Crowned dread-helm & blazing ruby visor
-        px(ctx, 10, 2, '#f5d269', 2, 4);
-        px(ctx, 15, 1, '#f5d269', 2, 5);
-        px(ctx, 20, 2, '#f5d269', 2, 4);
-        px(ctx, 10, 4, '#e5b94c', 12, 2);
-        px(ctx, 9, 6, '#36323b', 14, 7);
+        px(ctx, 4, 11, WARM_BRASS.mid, 5, 5);
+        px(ctx, 4, 11, WARM_BRASS.hi, 3, 2);
+        px(ctx, 23, 11, WARM_BRASS.mid, 5, 5);
+        px(ctx, 23, 11, WARM_BRASS.lit, 3, 2);
+        px(ctx, 27, 2, FORGED_STEEL.lit, 3, 18);
+        px(ctx, 27, 2, FORGED_STEEL.hi, 1, 16);
+        px(ctx, 25, 19, WARM_BRASS.hi, 6, 2);
+        px(ctx, 10, 2, WARM_BRASS.hi, 2, 4);
+        px(ctx, 15, 1, '#fffbeb', 2, 5);
+        px(ctx, 20, 2, WARM_BRASS.hi, 2, 4);
+        px(ctx, 10, 4, WARM_BRASS.lit, 12, 2);
+        px(ctx, 9, 6, DARK_SLATE_STONE.deep, 14, 7);
+        px(ctx, 10, 6, DARK_SLATE_STONE.mid, 7, 2);
         px(ctx, 11, 8, '#ff4d4d', 3, 2);
         px(ctx, 18, 8, '#ff4d4d', 3, 2);
+        px(ctx, 12, 8, '#fecaca', 1, 1);
+        px(ctx, 19, 8, '#fecaca', 1, 1);
       }),
-      '#141017'
+      INK
     )
   );
 
-  // Boss 2: Abyssal Archlich — Floating crowned lich with glowing frost-arcane aura
+  // Boss 2: Abyssal Archlich — Floating crowned lich with layered frost-arcane vestments & orbital crystals!
   m.set(
     'boss_lich',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Floating tattered midnight robes
-        px(ctx, 8, 13, '#1f2e42', 16, 13);
-        px(ctx, 10, 14, '#2d4563', 10, 9);
+        px(ctx, 8, 13, '#1c2b40', 16, 13);
+        px(ctx, 9, 13, '#314f75', 8, 10);
+        px(ctx, 21, 14, '#121d2b', 3, 11);
         px(ctx, 9, 26, '#2d4563', 3, 3);
         px(ctx, 15, 26, '#5ec8f2', 2, 4);
-        px(ctx, 20, 26, '#2d4563', 3, 3);
-        // Gilded arcane ribs & frost chest core
-        px(ctx, 12, 15, '#e8bc4f', 8, 6);
+        px(ctx, 20, 26, '#1f334a', 3, 3);
+        px(ctx, 12, 15, WARM_BRASS.lit, 8, 6);
         px(ctx, 14, 16, '#6fe6ff', 4, 4);
         px(ctx, 15, 17, '#ffffff', 2, 2);
-        // Orbiting frost-cyan crystals
         px(ctx, 3, 13, '#6fe6ff', 4, 5);
         px(ctx, 4, 14, '#ffffff', 2, 2);
         px(ctx, 25, 13, '#6fe6ff', 4, 5);
         px(ctx, 26, 14, '#ffffff', 2, 2);
-        // Jagged gold lich crown & skull face
-        px(ctx, 9, 2, '#ffd54f', 2, 4);
-        px(ctx, 14, 1, '#ffd54f', 4, 5);
-        px(ctx, 21, 2, '#ffd54f', 2, 4);
-        px(ctx, 9, 4, '#e5b94c', 14, 2);
+        px(ctx, 9, 2, WARM_BRASS.hi, 2, 4);
+        px(ctx, 14, 1, '#fffbeb', 4, 5);
+        px(ctx, 21, 2, WARM_BRASS.hi, 2, 4);
+        px(ctx, 9, 4, WARM_BRASS.mid, 14, 2);
         fillPixelEllipse(ctx, 16, 9, 6, 5, '#e8e2d5');
+        px(ctx, 12, 6, '#ffffff', 4, 2);
         px(ctx, 12, 8, '#4dd2ff', 3, 2);
         px(ctx, 17, 8, '#4dd2ff', 3, 2);
-        px(ctx, 14, 11, '#1a1a1f', 4, 2);
+        px(ctx, 13, 8, '#ffffff', 1, 1);
+        px(ctx, 18, 8, '#ffffff', 1, 1);
+        px(ctx, 14, 11, INK, 4, 2);
       }),
-      '#0f1521'
+      INK
     )
   );
 
-  // Wild Boar (facing right): Muscular russet hide, bristled dorsal mane, curved ivory tusks, fierce eyes
+  // Wild Boar (facing right): Sculpted sunlit russet hide, jagged dorsal bristles, curved ivory tusks & narrow fierce eye!
   m.set(
     'boar',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Curled little tail on left rump
-        px(ctx, 3, 15, '#472417', 2, 2);
-        px(ctx, 2, 13, '#5c3120', 2, 2);
-        // Sturdy trotting legs & obsidian hooves
-        px(ctx, 7, 22, '#472417', 3, 5);
+        px(ctx, 3, 15, OAK_WOOD.dark, 2, 2);
+        px(ctx, 2, 13, OAK_WOOD.mid, 2, 2);
+        // Shaded muscular legs & dark cloven hooves
+        px(ctx, 7, 22, '#572d1d', 3, 5);
+        px(ctx, 7, 22, '#7d452e', 1, 4);
         px(ctx, 7, 27, '#241712', 3, 3);
-        px(ctx, 11, 23, '#3b1d12', 3, 4);
+        px(ctx, 11, 23, '#3d1e12', 3, 4);
         px(ctx, 11, 27, '#241712', 3, 3);
-        px(ctx, 19, 22, '#472417', 3, 5);
+        px(ctx, 19, 22, '#572d1d', 3, 5);
+        px(ctx, 19, 22, '#7d452e', 1, 4);
         px(ctx, 19, 27, '#241712', 3, 3);
-        px(ctx, 22, 23, '#3b1d12', 3, 4);
+        px(ctx, 22, 23, '#3d1e12', 3, 4);
         px(ctx, 22, 27, '#241712', 3, 3);
-        // Barrel-chested boar body
+        // Sculpted barrel-chested boar body (sunlit back curve, shadowed belly flank)
         fillPixelEllipse(ctx, 14, 18, 9, 6, '#5c3120');
-        fillPixelEllipse(ctx, 15, 16, 7, 4, '#7a442d');
-        px(ctx, 10, 14, '#96583c', 8, 2);
-        // Bristling dark spine mane along arched back
+        fillPixelEllipse(ctx, 14, 16, 7, 4, '#80472e');
+        px(ctx, 9, 13, '#a66344', 9, 2);
+        px(ctx, 9, 22, '#3d1e12', 11, 2);
+        // Jagged dark bristling spine mane
         px(ctx, 9, 10, '#361c12', 11, 3);
-        px(ctx, 11, 9, '#4a2618', 7, 2);
+        px(ctx, 11, 9, '#4f2a1b', 7, 2);
         px(ctx, 13, 8, '#2b150d', 3, 1);
-        // Heavy boar head & pointed ear
-        px(ctx, 18, 10, '#4a2618', 3, 3);
-        px(ctx, 19, 11, '#8c5345', 1, 2);
-        fillPixelEllipse(ctx, 22, 17, 5, 5, '#6b3a26');
-        fillPixelEllipse(ctx, 23, 16, 3, 3, '#854b33');
-        // Snout & nostrils
-        px(ctx, 26, 17, '#a86452', 4, 4);
-        px(ctx, 27, 17, '#c47d6a', 2, 2);
+        // Heavy boar head, ear & sculpted snout
+        px(ctx, 18, 10, '#4f2a1b', 3, 3);
+        px(ctx, 19, 11, '#9c5f50', 1, 2);
+        fillPixelEllipse(ctx, 22, 17, 5, 5, '#6e3c27');
+        fillPixelEllipse(ctx, 22, 15, 3, 3, '#945539');
+        px(ctx, 26, 17, '#ab6654', 4, 4);
+        px(ctx, 26, 17, '#cc8470', 2, 2);
         px(ctx, 28, 18, '#381a14', 1, 2);
-        // Fierce glowing crimson-amber eye & furrowed brow
+        // Narrow fierce brow eye
         px(ctx, 21, 14, '#2b150d', 4, 1);
-        px(ctx, 22, 15, '#ff4f38', 2, 2);
-        px(ctx, 23, 15, '#ffe066', 1, 1);
-        // Gleaming curved ivory tusks jutting upward from jaw!
-        px(ctx, 24, 20, '#d9ccb4', 3, 2);
+        px(ctx, 22, 15, '#ff4f38', 2, 1);
+        px(ctx, 23, 15, '#fef08a', 1, 1);
+        // Curved ivory tusks with dark root shading
+        px(ctx, 24, 20, '#c7b99f', 3, 2);
         px(ctx, 26, 18, '#fff8e6', 2, 3);
         px(ctx, 27, 15, '#ffffff', 2, 3);
         px(ctx, 28, 14, '#fff8e6', 1, 2);
       }),
-      '#1a0f0a'
+      INK
     )
   );
 
-  // Wild Boar Charge Pose: Head lowered low, tusks aimed straight ahead, splayed galloping hooves!
+  // Wild Boar Charge Pose: Head lowered low, tusks aimed ahead, splayed galloping hooves!
   m.set(
     'boar_charge',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Streaming tail & splayed galloping legs
         px(ctx, 1, 14, '#472417', 3, 2);
         px(ctx, 4, 22, '#3b1d12', 4, 4);
         px(ctx, 2, 26, '#241712', 4, 3);
-        px(ctx, 9, 23, '#472417', 3, 4);
+        px(ctx, 9, 23, '#572d1d', 3, 4);
         px(ctx, 8, 27, '#241712', 3, 3);
-        px(ctx, 20, 22, '#472417', 4, 4);
+        px(ctx, 20, 22, '#572d1d', 4, 4);
         px(ctx, 22, 26, '#241712', 4, 3);
-        // Lunging horizontal muscular torso
         fillPixelEllipse(ctx, 13, 18, 9, 5, '#5c3120');
-        fillPixelEllipse(ctx, 14, 16, 7, 4, '#7a442d');
+        fillPixelEllipse(ctx, 13, 16, 7, 4, '#80472e');
+        px(ctx, 9, 14, '#a66344', 7, 2);
         px(ctx, 7, 12, '#361c12', 12, 3);
-        px(ctx, 10, 11, '#4a2618', 7, 2);
-        // Lowered battering-ram head
-        px(ctx, 18, 13, '#4a2618', 3, 2);
-        fillPixelEllipse(ctx, 22, 19, 5, 4, '#6b3a26');
+        px(ctx, 10, 11, '#4f2a1b', 7, 2);
+        px(ctx, 18, 13, '#4f2a1b', 3, 2);
+        fillPixelEllipse(ctx, 22, 19, 5, 4, '#6e3c27');
         px(ctx, 25, 19, '#b56d59', 4, 4);
-        // Blazing enraged eye
-        px(ctx, 21, 17, '#ff3b30', 3, 2);
-        px(ctx, 23, 17, '#fff3a1', 1, 1);
-        // Tusks thrust forward like spears!
-        px(ctx, 25, 21, '#d9ccb4', 3, 2);
+        px(ctx, 21, 17, '#ff3b30', 2, 1);
+        px(ctx, 22, 17, '#fff3a1', 1, 1);
+        px(ctx, 25, 21, '#c7b99f', 3, 2);
         px(ctx, 27, 19, '#fff8e6', 4, 2);
         px(ctx, 29, 17, '#ffffff', 2, 2);
       }),
-      '#1a0f0a'
+      INK
     )
   );
 
-  // Timber Wolf (facing right): Sleek silver-ash coat, pointed ears, bushy tail, glowing amber eyes
+  // Timber Wolf (facing right): Sleek sunlit silver-slate coat, plush cream ruff, sweeping plume tail & keen amber eye!
   m.set(
     'wolf',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Bushy swept tail
-        px(ctx, 2, 15, '#565e6b', 6, 3);
-        px(ctx, 3, 14, '#737d8c', 5, 2);
-        px(ctx, 2, 16, '#cfd7e3', 2, 2);
-        // Athletic legs & dark paws
-        px(ctx, 8, 21, '#565e6b', 3, 6);
+        px(ctx, 2, 15, '#545c69', 6, 3);
+        px(ctx, 3, 14, '#7d8899', 5, 2);
+        px(ctx, 2, 16, '#dce3ed', 2, 2);
+        px(ctx, 8, 21, '#545c69', 3, 6);
+        px(ctx, 8, 21, '#7d8899', 1, 5);
         px(ctx, 8, 27, '#2d333d', 3, 3);
-        px(ctx, 12, 22, '#434a54', 3, 5);
+        px(ctx, 12, 22, '#3f4652', 3, 5);
         px(ctx, 12, 27, '#2d333d', 3, 3);
-        px(ctx, 18, 21, '#565e6b', 3, 6);
+        px(ctx, 18, 21, '#545c69', 3, 6);
+        px(ctx, 18, 21, '#7d8899', 1, 5);
         px(ctx, 18, 27, '#2d333d', 3, 3);
-        px(ctx, 21, 22, '#434a54', 3, 5);
+        px(ctx, 21, 22, '#3f4652', 3, 5);
         px(ctx, 21, 27, '#2d333d', 3, 3);
-        // Lean grey body & cream chest ruff
-        fillPixelEllipse(ctx, 14, 18, 8, 5, '#646e7d');
-        fillPixelEllipse(ctx, 14, 16, 7, 3, '#838fa1');
-        px(ctx, 10, 21, '#cfd7e3', 9, 2);
-        px(ctx, 18, 15, '#d8dfe8', 5, 5);
-        // Pointed wolf ears & sharp head
-        px(ctx, 18, 6, '#565e6b', 2, 5);
+        fillPixelEllipse(ctx, 14, 18, 8, 5, '#606a78');
+        fillPixelEllipse(ctx, 13, 16, 7, 3, '#8996a8');
+        px(ctx, 10, 14, '#a6b3c4', 6, 1);
+        px(ctx, 10, 21, '#d6dde8', 9, 2);
+        px(ctx, 18, 15, '#e3e8f0', 5, 5);
+        px(ctx, 18, 6, '#545c69', 2, 5);
         px(ctx, 21, 7, '#646e7d', 2, 4);
-        px(ctx, 19, 8, '#a88c8c', 1, 2);
+        px(ctx, 19, 8, '#b59491', 1, 2);
         fillPixelEllipse(ctx, 22, 13, 5, 4, '#737d8c');
-        px(ctx, 20, 10, '#9aa5b5', 5, 2);
-        // Snout, black nose & gleaming white fangs
+        px(ctx, 19, 10, '#a3aebf', 5, 2);
         px(ctx, 25, 13, '#8c97a8', 5, 3);
-        px(ctx, 28, 13, '#1e2229', 2, 2);
-        px(ctx, 25, 16, '#ffffff', 4, 1);
+        px(ctx, 28, 13, INK, 2, 2);
+        px(ctx, 25, 16, '#f8fafc', 4, 1);
         px(ctx, 26, 17, '#ffffff', 1, 1);
         px(ctx, 28, 17, '#ffffff', 1, 1);
-        // Fierce amber predator eye
-        px(ctx, 22, 11, '#ffbe3b', 2, 2);
-        px(ctx, 23, 11, '#fff6c2', 1, 1);
+        // Keen narrow amber predator eye
+        px(ctx, 22, 11, '#2b241d', 2, 1);
+        px(ctx, 22, 12, '#ffbe3b', 2, 1);
+        px(ctx, 23, 12, '#fff6c2', 1, 1);
       }),
-      '#151820'
+      INK
     )
   );
 
@@ -2126,112 +2159,100 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     'wolf_attack',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Streaming tail & outstretched leaping paws
-        px(ctx, 1, 16, '#565e6b', 6, 3);
-        px(ctx, 1, 17, '#cfd7e3', 2, 2);
-        px(ctx, 4, 23, '#434a54', 5, 3);
+        px(ctx, 1, 16, '#545c69', 6, 3);
+        px(ctx, 1, 17, '#dce3ed', 2, 2);
+        px(ctx, 4, 23, '#3f4652', 5, 3);
         px(ctx, 2, 25, '#2d333d', 3, 3);
         px(ctx, 21, 21, '#646e7d', 6, 3);
         px(ctx, 25, 23, '#2d333d', 4, 3);
-        // Lunging torso
-        fillPixelEllipse(ctx, 13, 18, 8, 4, '#646e7d');
-        fillPixelEllipse(ctx, 14, 16, 7, 3, '#838fa1');
-        px(ctx, 16, 16, '#d8dfe8', 5, 4);
-        // Laid-back ears & snapping open jaws!
-        px(ctx, 17, 9, '#565e6b', 4, 2);
+        fillPixelEllipse(ctx, 13, 18, 8, 4, '#606a78');
+        fillPixelEllipse(ctx, 13, 16, 7, 3, '#8996a8');
+        px(ctx, 16, 16, '#e3e8f0', 5, 4);
+        px(ctx, 17, 9, '#545c69', 4, 2);
         fillPixelEllipse(ctx, 22, 14, 5, 4, '#737d8c');
-        px(ctx, 25, 11, '#9aa5b5', 5, 3);
-        px(ctx, 28, 11, '#1e2229', 2, 2);
+        px(ctx, 25, 11, '#a3aebf', 5, 3);
+        px(ctx, 28, 11, INK, 2, 2);
         px(ctx, 25, 16, '#737d8c', 5, 2);
         px(ctx, 25, 14, '#7d1e2b', 4, 2);
         px(ctx, 26, 13, '#ffffff', 1, 2);
         px(ctx, 28, 13, '#ffffff', 1, 2);
         px(ctx, 27, 16, '#ffffff', 2, 1);
-        // Glowing amber eye
-        px(ctx, 22, 12, '#ffbe3b', 2, 2);
+        px(ctx, 22, 12, '#ffbe3b', 2, 1);
         px(ctx, 23, 12, '#ffffff', 1, 1);
       }),
-      '#151820'
+      INK
     )
   );
 
-  // Crypt Skeleton Sword Slash Pose: Notched bone-iron sword swept horizontally forward!
+  // Crypt Skeleton Sword Slash Pose
   m.set(
     'skeleton_attack',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 8, 14, '#2d2836', 12, 13);
+        px(ctx, 8, 14, '#292433', 12, 13);
+        px(ctx, 9, 14, '#413a52', 4, 10);
         px(ctx, 10, 22, '#e3ddd1', 2, 8);
-        px(ctx, 18, 22, '#e3ddd1', 2, 8);
+        px(ctx, 18, 22, '#d4cdc0', 2, 8);
         px(ctx, 9, 28, '#bfb7a8', 3, 2);
         px(ctx, 18, 28, '#bfb7a8', 3, 2);
-        px(ctx, 14, 13, '#e3ddd1', 2, 9);
+        px(ctx, 14, 13, '#cfc8ba', 2, 9);
         for (const ry of [14, 17, 20]) {
           px(ctx, 10, ry, '#e8e2d5', 10, 2);
           px(ctx, 11, ry, '#ffffff', 6, 1);
         }
-        // Lunging skeletal arm + horizontally extended sword + slash glint!
         px(ctx, 7, 15, '#d9d2c5', 3, 6);
         px(ctx, 20, 15, '#e8e2d5', 5, 3);
-        px(ctx, 23, 13, '#7a5a3a', 2, 7);
-        px(ctx, 25, 15, '#ffffff', 6, 2);
-        px(ctx, 25, 17, '#b8c4d4', 5, 2);
+        px(ctx, 23, 13, OAK_WOOD.mid, 2, 7);
+        px(ctx, 25, 15, FORGED_STEEL.hi, 6, 2);
+        px(ctx, 25, 17, FORGED_STEEL.mid, 5, 2);
         px(ctx, 24, 12, '#e8f1ff', 5, 1);
-        // Bleached skull leaning forward
         fillPixelEllipse(ctx, 16, 8, 6, 5, '#e8e2d5');
         px(ctx, 13, 4, '#ffffff', 5, 2);
-        px(ctx, 13, 8, '#1e1a18', 3, 2);
-        px(ctx, 18, 8, '#ff5947', 2, 2);
+        px(ctx, 13, 8, INK, 3, 2);
+        px(ctx, 18, 8, '#ff5947', 2, 1);
         px(ctx, 13, 12, '#cfc8ba', 6, 2);
       }),
-      '#181617'
+      INK
     )
   );
 
-  // Bone Archer (facing right): Hooded amethyst cowl over bleached skull, quiver & drawn bone longbow!
+  // Bone Archer (facing right): Hooded amethyst cowl, quiver & drawn bone longbow!
   m.set(
     'skeleton_archer',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Quiver of violet-fletched bone arrows on back
-        px(ctx, 6, 9, '#5e4028', 3, 8);
+        px(ctx, 6, 9, OAK_WOOD.dark, 3, 8);
         px(ctx, 5, 7, '#c47dff', 2, 3);
         px(ctx, 7, 6, '#e0b3ff', 2, 3);
-        // Tattered amethyst ranger cloak
         px(ctx, 9, 13, '#3b2257', 12, 14);
-        px(ctx, 10, 14, '#593482', 6, 11);
-        // Bony legs
+        px(ctx, 10, 14, '#5e3887', 5, 11);
         px(ctx, 11, 22, '#e3ddd1', 2, 8);
-        px(ctx, 17, 22, '#e3ddd1', 2, 8);
+        px(ctx, 17, 22, '#d4cdc0', 2, 8);
         px(ctx, 10, 28, '#bfb7a8', 3, 2);
         px(ctx, 17, 28, '#bfb7a8', 3, 2);
-        // Exposed ribcage beneath cloak
         for (const ry of [15, 18, 20]) {
           px(ctx, 12, ry, '#e8e2d5', 7, 2);
           px(ctx, 13, ry, '#ffffff', 4, 1);
         }
-        // Hooded amethyst cowl framing skull with glowing violet eyes
         px(ctx, 10, 3, '#4a2d6b', 11, 3);
         px(ctx, 9, 5, '#5e3887', 13, 8);
-        px(ctx, 11, 4, '#7d4eb0', 6, 2);
+        px(ctx, 11, 4, '#8757bd', 6, 2);
         fillPixelEllipse(ctx, 16, 9, 4, 4, '#e8e2d5');
-        px(ctx, 14, 8, '#c47dff', 2, 2);
-        px(ctx, 18, 8, '#c47dff', 2, 2);
+        px(ctx, 14, 8, '#c47dff', 2, 1);
+        px(ctx, 18, 8, '#c47dff', 2, 1);
         px(ctx, 18, 8, '#ffffff', 1, 1);
-        // Skeletal bow arm & curved ivory bone longbow with cursed arrow nocked!
         px(ctx, 19, 16, '#e3ddd1', 6, 2);
         px(ctx, 24, 9, '#d9cfc0', 2, 3);
         px(ctx, 26, 11, '#efe8d8', 2, 4);
         px(ctx, 27, 15, '#ffffff', 2, 5);
         px(ctx, 26, 20, '#efe8d8', 2, 4);
         px(ctx, 24, 23, '#d9cfc0', 2, 3);
-        // Bowstring & glowing violet-tipped bone arrow
         px(ctx, 23, 11, '#cfc8d9', 1, 12);
         px(ctx, 21, 17, '#f2ead8', 9, 1);
         px(ctx, 28, 16, '#c47dff', 3, 3);
         px(ctx, 30, 17, '#ffffff', 1, 1);
       }),
-      '#16101f'
+      INK
     )
   );
 
@@ -2240,31 +2261,28 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     'golem_slam',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Planted heavy legs
-        px(ctx, 8, 22, '#57524e', 6, 8);
-        px(ctx, 18, 22, '#57524e', 6, 8);
-        px(ctx, 9, 22, '#756f6a', 3, 6);
-        px(ctx, 19, 22, '#756f6a', 3, 6);
-        // Massive torso with blazing magma cracks
-        px(ctx, 6, 11, '#69625d', 20, 12);
-        px(ctx, 7, 11, '#8a827b', 14, 4);
+        px(ctx, 8, 22, WEATHERED_STONE.dark, 6, 8);
+        px(ctx, 8, 22, WEATHERED_STONE.lit, 3, 6);
+        px(ctx, 18, 22, WEATHERED_STONE.dark, 6, 8);
+        px(ctx, 18, 22, WEATHERED_STONE.mid, 3, 6);
+        px(ctx, 6, 11, WEATHERED_STONE.mid, 20, 12);
+        px(ctx, 7, 11, WEATHERED_STONE.hi, 12, 3);
+        px(ctx, 23, 12, WEATHERED_STONE.deep, 3, 10);
         px(ctx, 11, 14, '#ff6d1f', 10, 6);
         px(ctx, 13, 15, '#ffe066', 6, 4);
         px(ctx, 15, 16, '#ffffff', 2, 2);
-        // Both huge boulder fists hoisted overhead ready to smash!
-        px(ctx, 1, 3, '#5c5652', 7, 11);
-        px(ctx, 2, 3, '#8a827b', 4, 7);
+        px(ctx, 1, 3, WEATHERED_STONE.dark, 7, 11);
+        px(ctx, 2, 3, WEATHERED_STONE.hi, 4, 7);
         px(ctx, 3, 5, '#ffaa33', 3, 3);
-        px(ctx, 24, 3, '#5c5652', 7, 11);
-        px(ctx, 25, 3, '#8a827b', 4, 7);
+        px(ctx, 24, 3, WEATHERED_STONE.dark, 7, 11);
+        px(ctx, 25, 3, WEATHERED_STONE.lit, 4, 7);
         px(ctx, 26, 5, '#ffaa33', 3, 3);
-        // Head glowing bright molten gold
-        px(ctx, 10, 4, '#736c66', 12, 8);
-        px(ctx, 11, 4, '#968f88', 8, 2);
+        px(ctx, 10, 4, WEATHERED_STONE.mid, 12, 8);
+        px(ctx, 11, 4, WEATHERED_STONE.hi, 8, 2);
         px(ctx, 12, 7, '#ffe066', 3, 2);
         px(ctx, 17, 7, '#ffe066', 3, 2);
       }),
-      '#1a1715'
+      INK
     )
   );
 
@@ -2294,7 +2312,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         // Glowing eyes
         px(ctx, 10, 18, '#fef08a', 2, 2);
       }),
-      '#1c120a'
+      INK
     )
   );
 
@@ -2324,7 +2342,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 13, 9, '#fef08a', 2, 2);
         px(ctx, 17, 9, '#fef08a', 2, 2);
       }),
-      '#16141a'
+      INK
     )
   );
 
@@ -2352,7 +2370,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 5, 13, '#fef08a', 2, 2);
         px(ctx, 9, 13, '#fef08a', 2, 2);
       }),
-      '#1a130b'
+      INK
     )
   );
 
@@ -2384,7 +2402,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 12, 7, '#ffffff', 1, 1);
         px(ctx, 19, 7, '#ffffff', 1, 1);
       }),
-      '#141c29'
+      INK
     )
   );
 
@@ -2411,7 +2429,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 18, 7, '#fef08a', 2, 2);
         px(ctx, 14, 10, '#e0f2fe', 4, 2);
       }),
-      '#0f1926'
+      INK
     )
   );
 
@@ -2439,11 +2457,11 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 11, 2, '#7dd3fc', 2, 3);
         px(ctx, 15, 1, '#e0f2fe', 2, 4);
         px(ctx, 19, 2, '#7dd3fc', 2, 3);
-        px(ctx, 11, 8, '#0f172a', 10, 3);
+        px(ctx, 11, 8, INK, 10, 3);
         px(ctx, 12, 9, '#38bdf8', 3, 2);
         px(ctx, 17, 9, '#38bdf8', 3, 2);
       }),
-      '#0e1624'
+      INK
     )
   );
 
@@ -2475,7 +2493,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 11, 10, '#4ade80', 3, 2);
         px(ctx, 18, 10, '#4ade80', 3, 2);
       }),
-      '#131f12'
+      INK
     )
   );
 
@@ -2510,7 +2528,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 12, 6, '#fde047', 3, 2);
         px(ctx, 17, 6, '#fde047', 3, 2);
       }),
-      '#1a0b06'
+      INK
     )
   );
 
@@ -2542,7 +2560,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 12, 8, '#fef08a', 3, 2);
         px(ctx, 17, 8, '#fef08a', 3, 2);
       }),
-      '#241405'
+      INK
     )
   );
 
@@ -2571,7 +2589,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 12, 8, '#fef08a', 3, 2);
         px(ctx, 17, 8, '#fef08a', 3, 2);
       }),
-      '#081526'
+      INK
     )
   );
 
@@ -2597,7 +2615,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 25, 12, '#fef08a', 2, 2);
         px(ctx, 26, 15, '#ef4444', 4, 2);
       }),
-      '#1a0b08'
+      INK
     )
   );
 
@@ -2623,7 +2641,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 25, 4, '#fef08a', 1, 14);
         px(ctx, 22, 19, '#f59e0b', 7, 2);
       }),
-      '#140909'
+      INK
     )
   );
 
@@ -2638,7 +2656,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         // Pointed crimson cult hood
         px(ctx, 12, 3, '#7f1d1d', 8, 4);
         px(ctx, 9, 6, '#450a0a', 14, 7);
-        px(ctx, 11, 8, '#18181b', 10, 5);
+        px(ctx, 11, 8, INK, 10, 5);
         px(ctx, 13, 10, '#fde047', 2, 2);
         px(ctx, 17, 10, '#fde047', 2, 2);
         // Floating magma spell orb & charred staff
@@ -2646,7 +2664,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 22, 6, '#f97316', 6, 6);
         px(ctx, 23, 7, '#fef08a', 4, 4);
       }),
-      '#1a0808'
+      INK
     )
   );
 
@@ -2674,7 +2692,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 13, 7, '#fef08a', 2, 2);
         px(ctx, 17, 7, '#fef08a', 2, 2);
       }),
-      '#170707'
+      INK
     )
   );
 
@@ -2703,688 +2721,734 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
         px(ctx, 12, 8, '#fef08a', 3, 2);
         px(ctx, 17, 8, '#fef08a', 3, 2);
       }),
-      '#1c0606'
+      INK
     )
   );
 
-  // Skeleton Swordsman (Meadows): Classic bleached skeleton holding steel sword & cracked wooden buckler!
+  // Skeleton Swordsman (Meadows): Sculpted bleached skeleton with steel broadsword & cracked oak buckler
   m.set(
     'skeleton_sword',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Bone legs & rusted shin wraps
-        px(ctx, 11, 22, '#e8e2d5', 3, 7);
-        px(ctx, 18, 22, '#e8e2d5', 3, 7);
-        px(ctx, 10, 28, '#bfb7a8', 4, 2);
-        px(ctx, 18, 28, '#bfb7a8', 4, 2);
-        // Spine & ivory ribcage with worn leather belt
-        px(ctx, 15, 13, '#e8e2d5', 2, 9);
+        // Tapered bone legs & worn boots
+        px(ctx, 11, 22, '#e5dccb', 3, 6);
+        px(ctx, 11, 22, '#f6efe2', 1, 5);
+        px(ctx, 18, 22, '#d1c5b0', 3, 6);
+        px(ctx, 18, 22, '#e5dccb', 1, 5);
+        px(ctx, 10, 27, OAK_WOOD.dark, 4, 3);
+        px(ctx, 10, 27, OAK_WOOD.mid, 2, 1);
+        px(ctx, 18, 27, OAK_WOOD.deep, 4, 3);
+        px(ctx, 18, 27, OAK_WOOD.dark, 2, 1);
+        // Spine & shaded ivory ribcage with leather belt
+        px(ctx, 15, 13, '#d1c5b0', 2, 9);
         for (const ry of [14, 17, 20]) {
-          px(ctx, 11, ry, '#f2ece1', 10, 2);
-          px(ctx, 12, ry, '#ffffff', 6, 1);
+          px(ctx, 11, ry, '#e5dccb', 10, 2);
+          px(ctx, 11, ry, '#f6efe2', 6, 1);
+          px(ctx, 19, ry, '#bcae99', 2, 2);
         }
-        px(ctx, 11, 21, '#6e4a2a', 10, 2);
-        px(ctx, 15, 21, '#d9b452', 2, 2);
-        // Left arm with cracked wooden round buckler
-        px(ctx, 8, 15, '#d9d2c5', 3, 6);
-        fillPixelEllipse(ctx, 6, 19, 4, 5, '#6e4726');
-        fillPixelEllipse(ctx, 6, 19, 3, 4, '#8f6036');
-        px(ctx, 5, 18, '#b8c4d4', 2, 2);
-        px(ctx, 4, 16, '#422914', 1, 5); // crack
-        // Right bone arm hoisting a gleaming iron broadsword!
-        px(ctx, 21, 15, '#d9d2c5', 3, 6);
-        px(ctx, 25, 6, '#dbe5f0', 2, 13);
-        px(ctx, 25, 6, '#ffffff', 1, 11);
-        px(ctx, 27, 8, '#8d9cb0', 1, 11);
-        px(ctx, 23, 18, '#c9973e', 6, 2);
-        px(ctx, 25, 20, '#5c3c22', 2, 3);
-        // Grinning skull with glowing ember pinpricks
-        fillPixelEllipse(ctx, 16, 8, 6, 5, '#f2ece1');
-        px(ctx, 13, 4, '#ffffff', 6, 2);
-        px(ctx, 12, 8, '#1a1614', 3, 2);
-        px(ctx, 17, 8, '#1a1614', 3, 2);
-        px(ctx, 13, 8, '#ff784f', 1, 1);
-        px(ctx, 18, 8, '#ff784f', 1, 1);
-        px(ctx, 13, 12, '#cfc8ba', 6, 2);
+        px(ctx, 11, 21, OAK_WOOD.dark, 10, 2);
+        px(ctx, 15, 21, WARM_BRASS.lit, 2, 2);
+        // Left arm with cracked oak round buckler
+        px(ctx, 8, 15, '#d1c5b0', 3, 5);
+        fillPixelEllipse(ctx, 6, 19, 4, 5, OAK_WOOD.dark);
+        fillPixelEllipse(ctx, 6, 19, 3, 4, OAK_WOOD.mid);
+        px(ctx, 4, 16, OAK_WOOD.hi, 3, 2);
+        px(ctx, 5, 18, FORGED_STEEL.lit, 2, 2);
+        px(ctx, 7, 17, OAK_WOOD.deep, 1, 5); // weathered crack
+        // Right bone arm hoisting a beveled forged-steel broadsword
+        px(ctx, 21, 15, '#d1c5b0', 3, 5);
+        px(ctx, 25, 6, FORGED_STEEL.mid, 3, 13);
+        px(ctx, 25, 6, FORGED_STEEL.hi, 1, 11);
+        px(ctx, 26, 6, FORGED_STEEL.lit, 1, 12);
+        px(ctx, 27, 8, FORGED_STEEL.dark, 1, 11);
+        px(ctx, 23, 18, WARM_BRASS.mid, 6, 2);
+        px(ctx, 23, 18, WARM_BRASS.hi, 3, 1);
+        px(ctx, 25, 20, OAK_WOOD.dark, 2, 3);
+        // Sculpted skull with top-left sunlit crown & recessed ember eye sockets
+        fillPixelEllipse(ctx, 16, 8, 6, 5, '#e5dccb');
+        fillPixelEllipse(ctx, 15, 7, 4, 3, '#f6efe2');
+        px(ctx, 13, 4, '#fffaf0', 5, 2);
+        px(ctx, 19, 6, '#bcae99', 3, 5);
+        px(ctx, 12, 8, INK, 3, 2);
+        px(ctx, 17, 8, INK, 3, 2);
+        px(ctx, 13, 8, '#ff8a4c', 1, 1);
+        px(ctx, 18, 8, '#ff8a4c', 1, 1);
+        px(ctx, 15, 10, '#8f8270', 2, 1); // nasal bridge
+        px(ctx, 13, 12, '#cfc3ae', 6, 2);
+        px(ctx, 14, 12, '#8f8270', 1, 2);
+        px(ctx, 17, 12, '#8f8270', 1, 2);
       }),
-      '#181617'
+      INK
     )
   );
   m.set(
     'skeleton_sword_attack',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Lunging bone stance
-        px(ctx, 9, 22, '#e8e2d5', 3, 7);
-        px(ctx, 19, 22, '#e8e2d5', 3, 7);
-        px(ctx, 8, 28, '#bfb7a8', 4, 2);
-        px(ctx, 19, 28, '#bfb7a8', 4, 2);
-        px(ctx, 14, 13, '#e8e2d5', 2, 9);
+        px(ctx, 9, 22, '#e5dccb', 3, 6);
+        px(ctx, 9, 22, '#f6efe2', 1, 5);
+        px(ctx, 19, 22, '#d1c5b0', 3, 6);
+        px(ctx, 8, 27, OAK_WOOD.dark, 4, 3);
+        px(ctx, 19, 27, OAK_WOOD.deep, 4, 3);
+        px(ctx, 14, 13, '#d1c5b0', 2, 9);
         for (const ry of [14, 17, 20]) {
-          px(ctx, 10, ry, '#f2ece1', 10, 2);
+          px(ctx, 10, ry, '#e5dccb', 10, 2);
+          px(ctx, 10, ry, '#f6efe2', 5, 1);
         }
-        fillPixelEllipse(ctx, 6, 18, 4, 5, '#8f6036');
-        px(ctx, 5, 17, '#b8c4d4', 2, 2);
-        // Skull tilted forward
-        fillPixelEllipse(ctx, 16, 8, 6, 5, '#f2ece1');
-        px(ctx, 13, 8, '#ff784f', 2, 2);
-        px(ctx, 18, 8, '#ff784f', 2, 2);
-        // Forward horizontal sword slash!
-        px(ctx, 20, 16, '#d9d2c5', 4, 3);
-        px(ctx, 22, 13, '#c9973e', 2, 8);
-        px(ctx, 24, 15, '#ffffff', 7, 2);
-        px(ctx, 24, 17, '#9aa8ba', 7, 1);
+        fillPixelEllipse(ctx, 6, 18, 4, 5, OAK_WOOD.dark);
+        fillPixelEllipse(ctx, 6, 18, 3, 4, OAK_WOOD.mid);
+        px(ctx, 5, 17, FORGED_STEEL.lit, 2, 2);
+        fillPixelEllipse(ctx, 16, 8, 6, 5, '#e5dccb');
+        fillPixelEllipse(ctx, 15, 7, 4, 3, '#f6efe2');
+        px(ctx, 12, 8, INK, 3, 2);
+        px(ctx, 17, 8, INK, 3, 2);
+        px(ctx, 13, 8, '#ff7847', 2, 1);
+        px(ctx, 18, 8, '#ff7847', 2, 1);
+        px(ctx, 13, 12, '#cfc3ae', 6, 2);
+        // Forward horizontal forged-steel slash
+        px(ctx, 20, 16, '#e5dccb', 4, 3);
+        px(ctx, 22, 13, WARM_BRASS.lit, 2, 8);
+        px(ctx, 24, 15, FORGED_STEEL.hi, 7, 2);
+        px(ctx, 24, 17, FORGED_STEEL.dark, 7, 1);
       }),
-      '#181617'
+      INK
     )
   );
 
-  // Goblin Footman (Meadows Melee): Spiked iron cap, round shield, heavy notched cleaver!
+  // Goblin Footman (Meadows Melee): Spiked iron cap, round shield & heavy notched cleaver
   m.set(
     'goblin_melee',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 11, 23, '#4f8536', 3, 4);
-        px(ctx, 18, 23, '#4f8536', 3, 4);
-        px(ctx, 10, 27, '#422c1b', 4, 3);
-        px(ctx, 18, 27, '#422c1b', 4, 3);
+        px(ctx, 11, 23, '#52803a', 3, 4);
+        px(ctx, 11, 23, '#72a352', 1, 3);
+        px(ctx, 18, 23, '#41692d', 3, 4);
+        px(ctx, 10, 27, OAK_WOOD.dark, 4, 3);
+        px(ctx, 10, 27, OAK_WOOD.mid, 2, 1);
+        px(ctx, 18, 27, OAK_WOOD.deep, 4, 3);
         // Studded leather jerkin
-        px(ctx, 10, 15, '#593b22', 12, 9);
-        px(ctx, 11, 15, '#7a5230', 8, 5);
-        px(ctx, 10, 20, '#362112', 12, 2);
-        px(ctx, 15, 20, '#e5b94c', 2, 2);
+        px(ctx, 10, 15, OAK_WOOD.dark, 12, 9);
+        px(ctx, 11, 15, OAK_WOOD.mid, 8, 6);
+        px(ctx, 11, 15, OAK_WOOD.lit, 4, 2);
+        px(ctx, 19, 16, OAK_WOOD.deep, 3, 7);
+        px(ctx, 10, 20, OAK_WOOD.deep, 12, 2);
+        px(ctx, 15, 20, WARM_BRASS.lit, 2, 2);
         // Round spiked iron shield on left
-        fillPixelEllipse(ctx, 7, 19, 4, 5, '#5b6470');
-        fillPixelEllipse(ctx, 7, 19, 3, 4, '#7d8896');
-        px(ctx, 6, 18, '#e2e8f0', 2, 2);
-        // Wide notched cleaver sword on right
-        px(ctx, 22, 16, '#5c9640', 3, 5);
-        px(ctx, 25, 9, '#b8c4d1', 4, 10);
-        px(ctx, 25, 9, '#ffffff', 1, 9);
-        px(ctx, 28, 12, '#3d444d', 1, 2); // blade notch
-        px(ctx, 24, 18, '#6e492b', 4, 2);
+        fillPixelEllipse(ctx, 7, 19, 4, 5, FORGED_STEEL.dark);
+        fillPixelEllipse(ctx, 7, 19, 3, 4, FORGED_STEEL.mid);
+        px(ctx, 5, 16, FORGED_STEEL.hi, 3, 2);
+        px(ctx, 6, 18, FORGED_STEEL.hi, 2, 2);
+        // Wide notched iron cleaver on right
+        px(ctx, 22, 16, '#5c9140', 3, 5);
+        px(ctx, 25, 9, FORGED_STEEL.mid, 4, 10);
+        px(ctx, 25, 9, FORGED_STEEL.hi, 1, 9);
+        px(ctx, 28, 12, FORGED_STEEL.deep, 1, 2); // blade notch
+        px(ctx, 24, 18, OAK_WOOD.mid, 4, 2);
         // Pointed ears + spiked iron cap
-        px(ctx, 5, 10, '#4c8034', 5, 3);
-        px(ctx, 22, 10, '#4c8034', 5, 3);
-        fillPixelEllipse(ctx, 16, 11, 6, 5, '#5c9640');
-        px(ctx, 10, 5, '#5b6470', 12, 4);
-        px(ctx, 11, 5, '#94a3b8', 8, 2);
-        px(ctx, 15, 2, '#cbd5e1', 2, 4); // helmet spike
-        px(ctx, 12, 11, '#facc15', 2, 2);
-        px(ctx, 18, 11, '#facc15', 2, 2);
+        px(ctx, 5, 10, '#52803a', 5, 3);
+        px(ctx, 6, 10, '#72a352', 3, 1);
+        px(ctx, 22, 10, '#41692d', 5, 3);
+        fillPixelEllipse(ctx, 16, 11, 6, 5, '#5c9140');
+        fillPixelEllipse(ctx, 14, 10, 4, 3, '#7cb359');
+        px(ctx, 19, 9, '#41692d', 3, 5);
+        px(ctx, 10, 5, FORGED_STEEL.dark, 12, 4);
+        px(ctx, 11, 5, FORGED_STEEL.lit, 7, 2);
+        px(ctx, 11, 5, FORGED_STEEL.hi, 4, 1);
+        px(ctx, 15, 2, FORGED_STEEL.hi, 2, 4); // helmet spike
+        // Clean dark-rimmed goblin eyes (1x2 amber iris + ink brow)
+        px(ctx, 12, 10, INK, 3, 1);
+        px(ctx, 17, 10, INK, 3, 1);
+        px(ctx, 12, 11, INK, 2, 2);
+        px(ctx, 18, 11, INK, 2, 2);
+        px(ctx, 13, 11, '#f2c744', 1, 2);
+        px(ctx, 18, 11, '#f2c744', 1, 2);
       }),
-      '#172112'
+      INK
     )
   );
   m.set(
     'goblin_melee_attack',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 10, 23, '#4f8536', 3, 4);
-        px(ctx, 19, 23, '#4f8536', 3, 4);
-        px(ctx, 9, 27, '#422c1b', 4, 3);
-        px(ctx, 19, 27, '#422c1b', 4, 3);
-        px(ctx, 10, 15, '#7a5230', 12, 9);
-        fillPixelEllipse(ctx, 7, 18, 4, 5, '#7d8896');
-        px(ctx, 5, 10, '#4c8034', 5, 3);
-        fillPixelEllipse(ctx, 16, 11, 6, 5, '#5c9640');
-        px(ctx, 10, 5, '#5b6470', 12, 4);
-        px(ctx, 15, 2, '#cbd5e1', 2, 4);
-        px(ctx, 13, 11, '#ff5947', 2, 2);
-        px(ctx, 19, 11, '#ff5947', 2, 2);
-        // Lunging forward cleaver chop!
-        px(ctx, 21, 15, '#5c9640', 4, 3);
-        px(ctx, 24, 13, '#ffffff', 7, 4);
-        px(ctx, 24, 16, '#8d9cb0', 7, 2);
+        px(ctx, 10, 23, '#52803a', 3, 4);
+        px(ctx, 19, 23, '#41692d', 3, 4);
+        px(ctx, 9, 27, OAK_WOOD.dark, 4, 3);
+        px(ctx, 19, 27, OAK_WOOD.deep, 4, 3);
+        px(ctx, 10, 15, OAK_WOOD.mid, 12, 9);
+        px(ctx, 11, 15, OAK_WOOD.lit, 5, 3);
+        fillPixelEllipse(ctx, 7, 18, 4, 5, FORGED_STEEL.mid);
+        px(ctx, 5, 16, FORGED_STEEL.hi, 2, 2);
+        px(ctx, 5, 10, '#52803a', 5, 3);
+        fillPixelEllipse(ctx, 16, 11, 6, 5, '#5c9140');
+        fillPixelEllipse(ctx, 14, 10, 4, 3, '#7cb359');
+        px(ctx, 10, 5, FORGED_STEEL.dark, 12, 4);
+        px(ctx, 11, 5, FORGED_STEEL.lit, 7, 2);
+        px(ctx, 15, 2, FORGED_STEEL.hi, 2, 4);
+        px(ctx, 12, 11, INK, 2, 2);
+        px(ctx, 18, 11, INK, 2, 2);
+        px(ctx, 13, 11, '#ff684a', 1, 2);
+        px(ctx, 18, 11, '#ff684a', 1, 2);
+        // Lunging forward cleaver chop
+        px(ctx, 21, 15, '#5c9140', 4, 3);
+        px(ctx, 24, 13, FORGED_STEEL.hi, 7, 3);
+        px(ctx, 24, 16, FORGED_STEEL.dark, 7, 2);
       }),
-      '#172112'
+      INK
     )
   );
 
-  // Briar Brute (Meadows Heavy Melee): Broad mossy woodland troll wielding a spiked oak club!
+  // Briar Brute (Meadows Heavy Melee): Broad mossy woodland troll wielding a spiked oak club
   m.set(
     'briar_brute',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
         // Thick mossy legs
-        px(ctx, 8, 22, '#3c6134', 6, 8);
-        px(ctx, 18, 22, '#3c6134', 6, 8);
-        px(ctx, 7, 27, '#2a4524', 7, 3);
-        px(ctx, 18, 27, '#2a4524', 7, 3);
-        // Hulking bark-and-moss torso
-        fillPixelEllipse(ctx, 16, 17, 9, 8, '#46733b');
-        fillPixelEllipse(ctx, 15, 15, 7, 5, '#5d944c');
-        px(ctx, 9, 10, '#74b856', 14, 3); // mossy shoulder tufts
-        px(ctx, 10, 21, '#5c3c20', 12, 3); // vine belt
-        // Heavy head & glowing amber eyes + tusks
-        fillPixelEllipse(ctx, 16, 9, 6, 5, '#4c7a40');
-        px(ctx, 12, 8, '#fbbf24', 2, 2);
-        px(ctx, 18, 8, '#fbbf24', 2, 2);
-        px(ctx, 13, 12, '#f5eedc', 2, 2);
-        px(ctx, 17, 12, '#f5eedc', 2, 2);
-        // Massive thorny oak warclub!
-        px(ctx, 23, 14, '#4c7a40', 4, 7);
-        px(ctx, 25, 4, '#6b4222', 5, 16);
-        px(ctx, 26, 5, '#966136', 2, 13);
-        px(ctx, 24, 6, '#e2e8f0', 2, 2); // thorn spike
-        px(ctx, 29, 9, '#e2e8f0', 2, 2);
+        px(ctx, 8, 22, MOSS_GREEN.dark, 6, 8);
+        px(ctx, 8, 22, MOSS_GREEN.mid, 3, 5);
+        px(ctx, 18, 22, MOSS_GREEN.deep, 6, 8);
+        px(ctx, 18, 22, MOSS_GREEN.dark, 3, 5);
+        px(ctx, 7, 27, MOSS_GREEN.deep, 7, 3);
+        px(ctx, 18, 27, MOSS_GREEN.deep, 7, 3);
+        // Hulking bark-and-moss torso with top-left sunlit shoulder moss
+        fillPixelEllipse(ctx, 16, 17, 9, 8, MOSS_GREEN.dark);
+        fillPixelEllipse(ctx, 15, 15, 7, 5, MOSS_GREEN.mid);
+        px(ctx, 9, 10, MOSS_GREEN.lit, 12, 3);
+        px(ctx, 10, 10, MOSS_GREEN.hi, 6, 2);
+        px(ctx, 10, 21, OAK_WOOD.dark, 12, 3); // twisted vine belt
+        px(ctx, 11, 21, OAK_WOOD.mid, 7, 1);
+        // Heavy head with furrowed brow, compact amber eyes & ivory tusks
+        fillPixelEllipse(ctx, 16, 9, 6, 5, MOSS_GREEN.mid);
+        fillPixelEllipse(ctx, 14, 7, 4, 2, MOSS_GREEN.lit);
+        px(ctx, 11, 7, MOSS_GREEN.deep, 10, 1); // heavy brow ridge
+        px(ctx, 12, 8, INK, 2, 2);
+        px(ctx, 18, 8, INK, 2, 2);
+        px(ctx, 13, 8, '#f5c242', 1, 2);
+        px(ctx, 18, 8, '#f5c242', 1, 2);
+        px(ctx, 12, 12, '#f5eedc', 2, 2);
+        px(ctx, 18, 12, '#e5dccb', 2, 2);
+        // Massive thorny oak warclub
+        px(ctx, 23, 14, MOSS_GREEN.dark, 4, 7);
+        px(ctx, 25, 4, OAK_WOOD.dark, 5, 16);
+        px(ctx, 25, 4, OAK_WOOD.lit, 2, 14);
+        px(ctx, 29, 6, OAK_WOOD.deep, 1, 13);
+        px(ctx, 24, 6, FORGED_STEEL.hi, 2, 2); // iron thorn spikes
+        px(ctx, 29, 9, FORGED_STEEL.lit, 2, 2);
       }),
-      '#142111'
+      INK
     )
   );
 
-  // Ashen Orc Marauder (Ruins Melee): Crimson-plated tusked orc warrior with heavy crescent battleaxe!
+  // Ashen Orc Marauder (Ruins Melee): Crimson-plated tusked orc warrior with crescent battleaxe
   m.set(
     'orc_marauder',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 10, 22, '#3b2c2a', 5, 8);
-        px(ctx, 17, 22, '#3b2c2a', 5, 8);
-        px(ctx, 9, 27, '#261c1a', 6, 3);
-        px(ctx, 17, 27, '#261c1a', 6, 3);
+        px(ctx, 10, 22, OAK_WOOD.deep, 5, 8);
+        px(ctx, 10, 22, OAK_WOOD.dark, 2, 5);
+        px(ctx, 17, 22, OAK_WOOD.deep, 5, 8);
+        px(ctx, 9, 27, '#291c16', 6, 3);
+        px(ctx, 17, 27, '#291c16', 6, 3);
         // Iron & crimson warplate torso
         px(ctx, 8, 13, '#6e2323', 16, 10);
-        px(ctx, 10, 14, '#993232', 12, 6);
-        px(ctx, 6, 12, '#4b5563', 5, 4); // spiked pauldrons
-        px(ctx, 21, 12, '#4b5563', 5, 4);
-        px(ctx, 8, 20, '#362319', 16, 2);
-        px(ctx, 14, 20, '#f59e0b', 4, 2);
+        px(ctx, 9, 13, '#9e3535', 11, 6);
+        px(ctx, 10, 14, '#c4524a', 5, 2);
+        px(ctx, 6, 12, FORGED_STEEL.dark, 5, 4); // spiked steel pauldrons
+        px(ctx, 6, 12, FORGED_STEEL.lit, 3, 2);
+        px(ctx, 21, 12, FORGED_STEEL.dark, 5, 4);
+        px(ctx, 21, 12, FORGED_STEEL.mid, 3, 2);
+        px(ctx, 8, 20, OAK_WOOD.deep, 16, 2);
+        px(ctx, 14, 20, WARM_BRASS.lit, 4, 2);
         // Tusked dark-green orc head
         fillPixelEllipse(ctx, 16, 8, 6, 5, '#476e38');
-        fillPixelEllipse(ctx, 15, 7, 4, 3, '#5d8f49');
-        px(ctx, 12, 8, '#ef4444', 2, 2);
-        px(ctx, 18, 8, '#ef4444', 2, 2);
-        px(ctx, 12, 11, '#f8fafc', 2, 2); // upturned tusks
-        px(ctx, 18, 11, '#f8fafc', 2, 2);
-        // Crescent war battleaxe held upright!
-        px(ctx, 24, 6, '#5c3c22', 2, 18);
-        px(ctx, 26, 6, '#cbd5e1', 5, 8);
-        px(ctx, 29, 7, '#ffffff', 2, 6);
-        px(ctx, 26, 8, '#94a3b8', 3, 4);
+        fillPixelEllipse(ctx, 14, 7, 4, 3, '#64944e');
+        px(ctx, 12, 8, INK, 2, 2);
+        px(ctx, 18, 8, INK, 2, 2);
+        px(ctx, 13, 8, '#f05248', 1, 2);
+        px(ctx, 18, 8, '#f05248', 1, 2);
+        px(ctx, 12, 11, '#f6efe2', 2, 2); // upturned tusks
+        px(ctx, 18, 11, '#e5dccb', 2, 2);
+        // Crescent war battleaxe held upright
+        px(ctx, 24, 6, OAK_WOOD.dark, 2, 18);
+        px(ctx, 24, 6, OAK_WOOD.mid, 1, 16);
+        px(ctx, 26, 6, FORGED_STEEL.mid, 5, 8);
+        px(ctx, 29, 7, FORGED_STEEL.hi, 2, 6);
+        px(ctx, 26, 8, FORGED_STEEL.dark, 2, 4);
       }),
-      '#1a1111'
+      INK
     )
   );
   m.set(
     'orc_marauder_attack',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 9, 22, '#3b2c2a', 5, 8);
-        px(ctx, 18, 22, '#3b2c2a', 5, 8);
-        px(ctx, 8, 13, '#993232', 15, 10);
-        px(ctx, 6, 12, '#4b5563', 5, 4);
+        px(ctx, 9, 22, OAK_WOOD.deep, 5, 8);
+        px(ctx, 18, 22, OAK_WOOD.deep, 5, 8);
+        px(ctx, 8, 13, '#8f2d2d', 15, 10);
+        px(ctx, 9, 13, '#bd4842', 7, 4);
+        px(ctx, 6, 12, FORGED_STEEL.mid, 5, 4);
         fillPixelEllipse(ctx, 16, 8, 6, 5, '#476e38');
-        px(ctx, 13, 8, '#ef4444', 2, 2);
-        px(ctx, 19, 8, '#ef4444', 2, 2);
-        px(ctx, 13, 11, '#f8fafc', 2, 2);
-        px(ctx, 19, 11, '#f8fafc', 2, 2);
-        // Sweeping battleaxe cleave forward!
-        px(ctx, 21, 15, '#5c3c22', 6, 2);
-        px(ctx, 25, 10, '#cbd5e1', 6, 10);
-        px(ctx, 29, 11, '#ffffff', 2, 8);
+        fillPixelEllipse(ctx, 14, 7, 4, 3, '#64944e');
+        px(ctx, 13, 8, INK, 2, 2);
+        px(ctx, 19, 8, INK, 2, 2);
+        px(ctx, 14, 8, '#ff5947', 1, 2);
+        px(ctx, 19, 8, '#ff5947', 1, 2);
+        px(ctx, 13, 11, '#f6efe2', 2, 2);
+        px(ctx, 19, 11, '#e5dccb', 2, 2);
+        // Sweeping battleaxe cleave forward
+        px(ctx, 21, 15, OAK_WOOD.mid, 6, 2);
+        px(ctx, 25, 10, FORGED_STEEL.mid, 6, 10);
+        px(ctx, 29, 11, FORGED_STEEL.hi, 2, 8);
       }),
-      '#1a1111'
+      INK
     )
   );
 
-  // Crypt Dreadblade (Ruins Heavy Melee): Horned obsidian undead knight with glowing violet greatsword!
+  // Crypt Dreadblade (Ruins Heavy Melee): Horned obsidian undead knight with glowing violet greatsword
   m.set(
     'dread_knight',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Dark tattered cloak & obsidian greaves
         px(ctx, 9, 14, '#241830', 14, 14);
-        px(ctx, 10, 22, '#3b4252', 4, 8);
-        px(ctx, 18, 22, '#3b4252', 4, 8);
+        px(ctx, 10, 22, DARK_SLATE_STONE.dark, 4, 8);
+        px(ctx, 10, 22, DARK_SLATE_STONE.mid, 2, 6);
+        px(ctx, 18, 22, DARK_SLATE_STONE.deep, 4, 8);
         // Runic dark steel chestplate
-        px(ctx, 9, 13, '#2e3440', 14, 10);
-        px(ctx, 10, 14, '#4c566a', 10, 6);
+        px(ctx, 9, 13, DARK_SLATE_STONE.deep, 14, 10);
+        px(ctx, 10, 14, DARK_SLATE_STONE.mid, 10, 6);
+        px(ctx, 10, 14, FORGED_STEEL.lit, 5, 2);
         px(ctx, 14, 15, '#c084fc', 4, 4); // cursed chest sigil
-        px(ctx, 7, 12, '#4c566a', 4, 4);
-        px(ctx, 21, 12, '#4c566a', 4, 4);
+        px(ctx, 15, 16, '#f3e8ff', 2, 2);
+        px(ctx, 7, 12, FORGED_STEEL.dark, 4, 4);
+        px(ctx, 7, 12, FORGED_STEEL.lit, 2, 2);
+        px(ctx, 21, 12, FORGED_STEEL.dark, 4, 4);
         // Horned obsidian helm + violet visor glow
-        px(ctx, 8, 2, '#94a3b8', 3, 5);
-        px(ctx, 21, 2, '#94a3b8', 3, 5);
-        px(ctx, 10, 4, '#2e3440', 12, 9);
-        px(ctx, 11, 5, '#4c566a', 8, 4);
-        px(ctx, 11, 8, '#110c17', 10, 2);
-        px(ctx, 12, 8, '#d8b4fe', 2, 2);
-        px(ctx, 18, 8, '#d8b4fe', 2, 2);
-        // Tall cursed rune greatsword!
-        px(ctx, 26, 2, '#a855f7', 3, 18);
+        px(ctx, 8, 2, FORGED_STEEL.lit, 3, 5);
+        px(ctx, 8, 2, FORGED_STEEL.hi, 1, 3);
+        px(ctx, 21, 2, FORGED_STEEL.mid, 3, 5);
+        px(ctx, 10, 4, DARK_SLATE_STONE.dark, 12, 9);
+        px(ctx, 11, 5, FORGED_STEEL.mid, 7, 3);
+        px(ctx, 11, 8, INK, 10, 2);
+        px(ctx, 12, 8, '#d8b4fe', 2, 1);
+        px(ctx, 18, 8, '#d8b4fe', 2, 1);
+        // Tall cursed rune greatsword
+        px(ctx, 26, 2, '#9333ea', 3, 18);
         px(ctx, 27, 3, '#f3e8ff', 1, 16);
-        px(ctx, 23, 19, '#94a3b8', 8, 2);
+        px(ctx, 23, 19, FORGED_STEEL.lit, 8, 2);
       }),
-      '#120c1c'
+      INK
     )
   );
 
-  // Sunblade Marauder (Sunscorched Dunes Melee): Desert duelist with crimson turban & golden scimitar!
+  // Sunblade Marauder (Sunscorched Dunes Melee): Desert duelist with crimson turban & golden scimitar
   m.set(
     'desert_raider',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
         px(ctx, 11, 22, '#a16207', 4, 7);
-        px(ctx, 17, 22, '#a16207', 4, 7);
-        px(ctx, 10, 28, '#5c3416', 5, 2);
-        px(ctx, 17, 28, '#5c3416', 5, 2);
-        // Desert silk vest & gilded sash
+        px(ctx, 17, 22, '#854d0e', 4, 7);
+        px(ctx, 10, 28, OAK_WOOD.dark, 5, 2);
+        px(ctx, 17, 28, OAK_WOOD.deep, 5, 2);
         px(ctx, 9, 13, '#b45309', 14, 10);
-        px(ctx, 11, 14, '#f59e0b', 10, 6);
+        px(ctx, 10, 14, '#e69b28', 10, 5);
         px(ctx, 9, 19, '#991b1b', 14, 3);
-        px(ctx, 14, 19, '#fde047', 4, 3);
-        // Wrapped turban & veiled fierce eyes
-        fillPixelEllipse(ctx, 16, 7, 7, 5, '#dc2626');
-        px(ctx, 11, 4, '#f87171', 8, 2);
-        px(ctx, 15, 5, '#fde047', 2, 2); // gold turban jewel
+        px(ctx, 14, 19, WARM_BRASS.hi, 4, 3);
+        fillPixelEllipse(ctx, 16, 7, 7, 5, '#c22929');
+        px(ctx, 11, 4, '#f06a5b', 8, 2);
+        px(ctx, 15, 5, WARM_BRASS.hi, 2, 2);
         px(ctx, 11, 9, '#d9a473', 10, 4);
-        px(ctx, 12, 10, '#1c1917', 2, 2);
-        px(ctx, 18, 10, '#1c1917', 2, 2);
-        px(ctx, 10, 12, '#7c2d12', 12, 2); // face veil
-        // Gleaming curved sun-scimitar!
+        px(ctx, 13, 10, INK, 1, 2);
+        px(ctx, 18, 10, INK, 1, 2);
+        px(ctx, 10, 12, '#7c2d12', 12, 2);
         px(ctx, 23, 15, '#d9a473', 3, 5);
-        px(ctx, 25, 6, '#fde68a', 3, 11);
-        px(ctx, 27, 4, '#ffffff', 3, 7);
-        px(ctx, 24, 17, '#f59e0b', 5, 2);
+        px(ctx, 25, 6, WARM_BRASS.hi, 3, 11);
+        px(ctx, 27, 4, '#fff9e6', 3, 7);
+        px(ctx, 24, 17, WARM_BRASS.mid, 5, 2);
       }),
-      '#24140a'
+      INK
     )
   );
 
-  // Frostfang Berserker (Frostpeak Summit Melee): Fur-mantled ice barbarian dual-wielding twin frost axes!
+  // Frostfang Berserker (Frostpeak Summit Melee): Fur-mantled ice barbarian dual-wielding twin frost axes
   m.set(
     'frost_berserker',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 10, 22, '#334155', 4, 7);
-        px(ctx, 18, 22, '#334155', 4, 7);
-        px(ctx, 9, 27, '#475569', 5, 3);
-        px(ctx, 18, 27, '#475569', 5, 3);
-        // Frost-fur mantle & leather harness
+        px(ctx, 10, 22, DARK_SLATE_STONE.dark, 4, 7);
+        px(ctx, 18, 22, DARK_SLATE_STONE.deep, 4, 7);
+        px(ctx, 9, 27, FORGED_STEEL.dark, 5, 3);
+        px(ctx, 18, 27, FORGED_STEEL.deep, 5, 3);
         px(ctx, 8, 12, '#cbd5e1', 16, 4);
-        px(ctx, 9, 12, '#f8fafc', 12, 2);
+        px(ctx, 9, 12, '#f8fafc', 11, 2);
         px(ctx, 10, 15, '#1e3a5f', 12, 8);
-        px(ctx, 11, 16, '#38bdf8', 10, 2); // warpaint stripe
-        px(ctx, 10, 20, '#473120', 12, 2);
-        // Horned frost-iron helm & icy beard
+        px(ctx, 11, 16, '#38bdf8', 10, 2);
+        px(ctx, 10, 20, OAK_WOOD.dark, 12, 2);
         px(ctx, 8, 3, '#e2e8f0', 3, 4);
-        px(ctx, 21, 3, '#e2e8f0', 3, 4);
-        px(ctx, 11, 4, '#475569', 10, 5);
+        px(ctx, 21, 3, '#cbd5e1', 3, 4);
+        px(ctx, 11, 4, FORGED_STEEL.dark, 10, 5);
+        px(ctx, 11, 4, FORGED_STEEL.lit, 6, 2);
         px(ctx, 11, 8, '#e2b89b', 10, 4);
-        px(ctx, 12, 9, '#38bdf8', 2, 2);
-        px(ctx, 18, 9, '#38bdf8', 2, 2);
-        px(ctx, 11, 11, '#94a3b8', 10, 3); // braided frost beard
-        // Twin frost-edged handaxes (left + right!)
-        px(ctx, 4, 10, '#5c3c22', 2, 12);
+        px(ctx, 13, 9, INK, 1, 2);
+        px(ctx, 18, 9, INK, 1, 2);
+        px(ctx, 11, 11, '#94a3b8', 10, 3);
+        px(ctx, 4, 10, OAK_WOOD.dark, 2, 12);
         px(ctx, 1, 9, '#7dd3fc', 4, 6);
         px(ctx, 1, 10, '#ffffff', 1, 4);
-        px(ctx, 26, 10, '#5c3c22', 2, 12);
+        px(ctx, 26, 10, OAK_WOOD.dark, 2, 12);
         px(ctx, 27, 9, '#7dd3fc', 4, 6);
         px(ctx, 30, 10, '#ffffff', 1, 4);
       }),
-      '#0b1626'
+      INK
     )
   );
 
-  // Starfall Landing — Sand Crab (grounded coral beach crab with snapping pincers & eye stalks)
+  // Starfall Landing — Sand Crab (sculpted coral beach crab with curved pincers, grounded legs & delicate eye stalks)
   m.set(
     'sand_crab',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Grounded legs resting cleanly on the sand (y=24..28)
-        px(ctx, 5, 22, '#b84222', 3, 2);
-        px(ctx, 4, 24, '#8f2d14', 2, 4);
-        px(ctx, 8, 24, '#b84222', 2, 4);
-        px(ctx, 11, 25, '#8f2d14', 2, 3);
-        px(ctx, 24, 22, '#b84222', 3, 2);
-        px(ctx, 26, 24, '#8f2d14', 2, 4);
-        px(ctx, 22, 24, '#b84222', 2, 4);
-        px(ctx, 19, 25, '#8f2d14', 2, 3);
-        // Rounded coral carapace with sunlit top ridge & warm belly rim
-        px(ctx, 9, 16, '#e85d35', 14, 9);
-        px(ctx, 7, 18, '#d44824', 18, 6);
-        px(ctx, 10, 15, '#f97d4b', 12, 3);
-        px(ctx, 12, 16, '#ffb284', 6, 2);
-        px(ctx, 10, 23, '#f6c89f', 12, 2);
-        // Raised snipping pincers left & right
-        px(ctx, 4, 15, '#d44824', 4, 4);
-        px(ctx, 2, 11, '#f97d4b', 5, 5);
-        px(ctx, 4, 11, '#1a0c08', 1, 2); // claw notch
-        px(ctx, 24, 15, '#d44824', 4, 4);
-        px(ctx, 25, 11, '#f97d4b', 5, 5);
-        px(ctx, 27, 11, '#1a0c08', 1, 2);
-        // Twin eye stalks + dark beady eyes with white glint
-        px(ctx, 11, 12, '#d44824', 2, 3);
-        px(ctx, 19, 12, '#d44824', 2, 3);
-        px(ctx, 10, 10, '#18181b', 3, 3);
-        px(ctx, 19, 10, '#18181b', 3, 3);
-        px(ctx, 11, 10, '#ffffff', 1, 1);
-        px(ctx, 20, 10, '#ffffff', 1, 1);
+        // Articulated grounded legs angled down onto the sand (y=21..28)
+        px(ctx, 5, 22, '#c44b29', 3, 2);
+        px(ctx, 4, 24, '#9c361a', 2, 4);
+        px(ctx, 8, 24, '#c44b29', 2, 4);
+        px(ctx, 11, 25, '#9c361a', 2, 3);
+        px(ctx, 24, 22, '#a33b1d', 3, 2);
+        px(ctx, 26, 24, '#7d2a13', 2, 4);
+        px(ctx, 22, 24, '#a33b1d', 2, 4);
+        px(ctx, 19, 25, '#7d2a13', 2, 3);
+        // Sculpted domed coral carapace with top-left sunlight & warm shaded belly rim
+        fillPixelEllipse(ctx, 16, 20, 9, 5, '#cf4d29');
+        fillPixelEllipse(ctx, 15, 19, 7, 4, '#e6673c');
+        px(ctx, 10, 16, '#f79563', 9, 2);
+        px(ctx, 11, 16, '#ffc099', 5, 1);
+        px(ctx, 19, 20, '#9c361a', 5, 3); // warm bottom-right carapace shade
+        px(ctx, 10, 23, '#f0cca0', 12, 2); // sandy underside rim
+        px(ctx, 18, 23, '#cfa374', 4, 2);
+        // Sculpted curved snipping pincers left & right
+        px(ctx, 4, 16, '#c44b29', 4, 4);
+        fillPixelEllipse(ctx, 5, 13, 3, 3, '#e6673c');
+        px(ctx, 3, 11, '#f79563', 3, 2);
+        px(ctx, 5, 10, INK, 1, 2); // crisp claw notch
+        px(ctx, 24, 16, '#a33b1d', 4, 4);
+        fillPixelEllipse(ctx, 27, 13, 3, 3, '#cf4d29');
+        px(ctx, 26, 11, '#e6673c', 2, 2);
+        px(ctx, 27, 10, INK, 1, 2);
+        // Delicate coral eye stalks + compact warm-ink eyes (no giant staring black blocks!)
+        px(ctx, 12, 13, '#cf4d29', 2, 3);
+        px(ctx, 18, 13, '#b54020', 2, 3);
+        px(ctx, 11, 11, '#e6673c', 3, 2);
+        px(ctx, 18, 11, '#cf4d29', 3, 2);
+        px(ctx, 12, 11, INK, 2, 2);
+        px(ctx, 18, 11, INK, 2, 2);
+        px(ctx, 12, 11, '#fff3db', 1, 1);
+        px(ctx, 18, 11, '#fff3db', 1, 1);
       }),
-      '#240b06'
+      INK
     )
   );
 
-  // Starfall Harbor Mini-Boss — King Pinch (heavy armored crimson crab wearing a gleaming golden crown!)
+  // Starfall Harbor Mini-Boss — King Pinch (heavy armored crimson crab wearing a burnished brass crown)
   m.set(
     'king_crab',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
         // Heavy armored walking legs planted firmly on the beach
-        px(ctx, 3, 21, '#7f1d1d', 4, 3);
-        px(ctx, 2, 24, '#5c1111', 3, 5);
-        px(ctx, 7, 24, '#991b1b', 3, 5);
-        px(ctx, 11, 26, '#7f1d1d', 2, 3);
-        px(ctx, 25, 21, '#7f1d1d', 4, 3);
-        px(ctx, 27, 24, '#5c1111', 3, 5);
-        px(ctx, 22, 24, '#991b1b', 3, 5);
-        px(ctx, 19, 26, '#7f1d1d', 2, 3);
-        // Broad spiked royal shell + pale ridged underbelly
-        px(ctx, 7, 14, '#b91c1c', 18, 12);
-        px(ctx, 5, 16, '#991b1b', 22, 8);
-        px(ctx, 9, 13, '#dc2626', 14, 4);
-        px(ctx, 10, 14, '#fb7185', 8, 2);
-        px(ctx, 8, 23, '#fde68a', 16, 3);
-        px(ctx, 10, 24, '#d97706', 12, 1);
+        px(ctx, 3, 21, '#852222', 4, 3);
+        px(ctx, 2, 24, '#5e1414', 3, 5);
+        px(ctx, 7, 24, '#9c2828', 3, 5);
+        px(ctx, 11, 26, '#7a1c1c', 2, 3);
+        px(ctx, 25, 21, '#731b1b', 4, 3);
+        px(ctx, 27, 24, '#521010', 3, 5);
+        px(ctx, 22, 24, '#852222', 3, 5);
+        px(ctx, 19, 26, '#631515', 2, 3);
+        // Broad domed royal crimson carapace + ridged cream underbelly
+        fillPixelEllipse(ctx, 16, 19, 11, 6, '#9c2424');
+        fillPixelEllipse(ctx, 15, 18, 9, 5, '#c93434');
+        px(ctx, 9, 14, '#e6554e', 11, 2);
+        px(ctx, 10, 14, '#ff9482', 6, 1);
+        px(ctx, 21, 18, '#731b1b', 5, 5);
+        px(ctx, 8, 23, '#f2d99b', 16, 3);
+        px(ctx, 10, 24, WARM_BRASS.mid, 12, 1);
         // Massive serrated crusher pincers raised high
-        px(ctx, 2, 12, '#991b1b', 5, 5);
-        px(ctx, 1, 7, '#ef4444', 7, 6);
-        px(ctx, 2, 8, '#fca5a5', 3, 2);
-        px(ctx, 4, 7, '#1a0707', 1, 3); // pincer gap
-        px(ctx, 25, 12, '#991b1b', 5, 5);
-        px(ctx, 24, 7, '#ef4444', 7, 6);
-        px(ctx, 27, 8, '#fca5a5', 3, 2);
-        px(ctx, 27, 7, '#1a0707', 1, 3);
-        // Fierce glowing amber eyes beneath the royal brow
-        px(ctx, 10, 17, '#18181b', 4, 3);
-        px(ctx, 18, 17, '#18181b', 4, 3);
-        px(ctx, 11, 18, '#facc15', 2, 2);
-        px(ctx, 19, 18, '#facc15', 2, 2);
-        px(ctx, 12, 18, '#ffffff', 1, 1);
-        px(ctx, 20, 18, '#ffffff', 1, 1);
-        // Gleaming Golden Jeweled Crown perched proudly atop the carapace!
-        px(ctx, 11, 9, '#d97706', 10, 4);
-        px(ctx, 11, 6, '#facc15', 2, 4);
-        px(ctx, 15, 5, '#fde047', 2, 5);
-        px(ctx, 19, 6, '#facc15', 2, 4);
-        px(ctx, 12, 10, '#fef08a', 8, 2);
-        px(ctx, 15, 10, '#38bdf8', 2, 2); // sapphire center gem
-        px(ctx, 12, 10, '#ef4444', 1, 1); // ruby gem
-        px(ctx, 19, 10, '#ef4444', 1, 1);
+        px(ctx, 2, 13, '#8f2222', 5, 5);
+        fillPixelEllipse(ctx, 4, 10, 4, 4, '#c93434');
+        px(ctx, 2, 8, '#f07167', 3, 2);
+        px(ctx, 4, 6, INK, 1, 3); // pincer notch
+        px(ctx, 25, 13, '#731b1b', 5, 5);
+        fillPixelEllipse(ctx, 28, 10, 4, 4, '#ad2929');
+        px(ctx, 27, 8, '#e6554e', 2, 2);
+        px(ctx, 27, 6, INK, 1, 3);
+        // Fierce sculpted brow + compact amber-gold eyes (no oversized 4x3 black boxes)
+        px(ctx, 10, 16, '#5e1414', 12, 1);
+        px(ctx, 11, 17, INK, 3, 2);
+        px(ctx, 18, 17, INK, 3, 2);
+        px(ctx, 12, 17, WARM_BRASS.hi, 2, 2);
+        px(ctx, 18, 17, WARM_BRASS.hi, 2, 2);
+        px(ctx, 12, 17, '#fff9db', 1, 1);
+        px(ctx, 18, 17, '#fff9db', 1, 1);
+        // Burnished brass jeweled crown perched proudly atop the carapace
+        px(ctx, 11, 9, WARM_BRASS.dark, 10, 4);
+        px(ctx, 11, 6, WARM_BRASS.lit, 2, 4);
+        px(ctx, 15, 5, WARM_BRASS.hi, 2, 5);
+        px(ctx, 19, 6, WARM_BRASS.mid, 2, 4);
+        px(ctx, 12, 10, WARM_BRASS.hi, 8, 2);
+        px(ctx, 15, 10, '#4bb8e8', 2, 2); // sapphire center gem
+        px(ctx, 12, 10, '#e64949', 1, 1); // ruby gem
+        px(ctx, 19, 10, '#e64949', 1, 1);
       }),
-      '#1e0707'
+      INK
     )
   );
 
-  // Starfall Ruin Glade — Starfall Beetle (grounded bronze-amber armored carapace beetle with mandibles)
+  // Starfall Ruin Glade — Starfall Beetle (sculpted iridescent bronze-emerald carapace beetle)
   m.set(
     'beetle',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Six planted dark-bronze legs resting solidly on the ground (y=23..28)
-        px(ctx, 6, 20, '#451a03', 3, 2);
-        px(ctx, 4, 22, '#78350f', 2, 5);
-        px(ctx, 8, 24, '#451a03', 2, 4);
-        px(ctx, 12, 25, '#78350f', 2, 3);
-        px(ctx, 23, 20, '#451a03', 3, 2);
-        px(ctx, 26, 22, '#78350f', 2, 5);
-        px(ctx, 22, 24, '#451a03', 2, 4);
-        px(ctx, 18, 25, '#78350f', 2, 3);
-        // Domed iridescent bronze-emerald wing shell with center seam & metallic sheen
-        px(ctx, 8, 12, '#92400e', 16, 13);
-        px(ctx, 7, 14, '#78350f', 18, 9);
-        px(ctx, 10, 11, '#b45309', 12, 4);
-        px(ctx, 11, 13, '#f59e0b', 5, 3);
-        px(ctx, 12, 13, '#fde68a', 3, 1); // sunlit carapace highlight
-        px(ctx, 16, 12, '#451a03', 1, 12); // elytra seam
-        px(ctx, 18, 15, '#34d399', 4, 3); // mossy emerald glint on shell
-        // Armored head plate, glowing amber eyes & curved pincer mandibles
-        px(ctx, 10, 20, '#451a03', 12, 5);
-        px(ctx, 12, 21, '#facc15', 2, 2);
-        px(ctx, 18, 21, '#facc15', 2, 2);
-        px(ctx, 9, 25, '#d97706', 3, 3);
-        px(ctx, 20, 25, '#d97706', 3, 3);
+        // Six planted dark-bronze legs resting solidly on the ground (y=21..28)
+        px(ctx, 6, 20, OAK_WOOD.deep, 3, 2);
+        px(ctx, 4, 22, OAK_WOOD.dark, 2, 5);
+        px(ctx, 8, 24, OAK_WOOD.deep, 2, 4);
+        px(ctx, 12, 25, OAK_WOOD.dark, 2, 3);
+        px(ctx, 23, 20, OAK_WOOD.deep, 3, 2);
+        px(ctx, 26, 22, OAK_WOOD.dark, 2, 5);
+        px(ctx, 22, 24, OAK_WOOD.deep, 2, 4);
+        px(ctx, 18, 25, OAK_WOOD.dark, 2, 3);
+        // Domed iridescent bronze-amber wing shell with center elytra seam & sunlit sheen
+        fillPixelEllipse(ctx, 16, 17, 9, 7, '#7d4418');
+        fillPixelEllipse(ctx, 15, 16, 7, 5, '#a86022');
+        px(ctx, 10, 12, WARM_BRASS.lit, 6, 3);
+        px(ctx, 11, 12, WARM_BRASS.hi, 3, 2); // sunlit carapace gleam
+        px(ctx, 16, 11, OAK_WOOD.deep, 1, 12); // elytra center seam
+        px(ctx, 18, 15, '#4eb87a', 4, 3); // mossy emerald iridescent glint
+        px(ctx, 19, 15, '#8ee0ad', 2, 1);
+        // Armored head plate, compact warm eyes & curved mandibles
+        fillPixelEllipse(ctx, 16, 23, 6, 3, '#4a2610');
+        px(ctx, 12, 22, INK, 2, 2);
+        px(ctx, 18, 22, INK, 2, 2);
+        px(ctx, 12, 22, WARM_BRASS.hi, 1, 2);
+        px(ctx, 18, 22, WARM_BRASS.hi, 1, 2);
+        px(ctx, 9, 25, WARM_BRASS.mid, 3, 3);
+        px(ctx, 10, 25, WARM_BRASS.lit, 1, 2);
+        px(ctx, 20, 25, WARM_BRASS.dark, 3, 3);
         // Twin curled antennae
-        px(ctx, 11, 8, '#92400e', 2, 3);
-        px(ctx, 9, 7, '#d97706', 2, 2);
-        px(ctx, 19, 8, '#92400e', 2, 3);
-        px(ctx, 21, 7, '#d97706', 2, 2);
+        px(ctx, 11, 8, OAK_WOOD.mid, 2, 3);
+        px(ctx, 9, 7, WARM_BRASS.lit, 2, 2);
+        px(ctx, 19, 8, OAK_WOOD.dark, 2, 3);
+        px(ctx, 21, 7, WARM_BRASS.mid, 2, 2);
       }),
-      '#1c0a00'
+      INK
     )
   );
 
-  // Starfall Ruin Glade — Moss Wisp (floating arcane forest-spirit orb with emerald-cyan core & firefly motes)
+  // Starfall Ruin Glade — Moss Wisp (sculpted luminous forest-spirit teardrop with leafy crown & gentle jade eyes)
   m.set(
     'slime_crystal',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Outer luminous emerald-teal aura halo (hovering spirit — naturally floats!)
-        px(ctx, 10, 7, '#0f766e', 12, 14);
-        px(ctx, 8, 9, '#0d9488', 16, 10);
-        px(ctx, 11, 6, '#14b8a6', 10, 3);
-        // Radiant mint-cyan core & curling leafy crown
-        px(ctx, 11, 9, '#2dd4bf', 10, 10);
-        px(ctx, 13, 10, '#99f6e4', 6, 7);
-        px(ctx, 14, 11, '#ecfeff', 4, 4);
-        px(ctx, 12, 5, '#4ade80', 3, 3);
-        px(ctx, 17, 4, '#22c55e', 4, 3);
-        // Expressive dark-jade spirit eyes with bright glint
-        px(ctx, 12, 13, '#042f2e', 2, 3);
-        px(ctx, 18, 13, '#042f2e', 2, 3);
-        px(ctx, 12, 13, '#ffffff', 1, 1);
-        px(ctx, 18, 13, '#ffffff', 1, 1);
-        // Wispy trailing spirit tail & orbiting firefly motes
-        px(ctx, 12, 21, '#14b8a6', 8, 3);
-        px(ctx, 14, 24, '#2dd4bf', 4, 3);
-        px(ctx, 15, 27, '#5eead4', 2, 2);
-        px(ctx, 5, 11, '#fde047', 2, 2);
-        px(ctx, 25, 13, '#a7f3d0', 2, 2);
-        px(ctx, 7, 21, '#5eead4', 2, 2);
+        // Soft sculpted emerald-teal teardrop spirit orb
+        fillPixelEllipse(ctx, 16, 14, 8, 7, '#1a7a6e');
+        fillPixelEllipse(ctx, 15, 13, 6, 5, '#34b59e');
+        fillPixelEllipse(ctx, 14, 12, 4, 3, '#88edd8');
+        px(ctx, 13, 10, '#dcfcf4', 3, 2); // sunlit top-left spirit glow
+        // Sculpted mossy leaf crown
+        px(ctx, 12, 5, MOSS_GREEN.mid, 3, 3);
+        px(ctx, 12, 5, MOSS_GREEN.hi, 2, 1);
+        px(ctx, 16, 4, MOSS_GREEN.lit, 4, 3);
+        px(ctx, 17, 4, MOSS_GREEN.hi, 2, 1);
+        // Gentle compact 1x2 deep-jade spirit eyes (soft mint highlight, zero glaring white bug dots!)
+        px(ctx, 13, 13, '#0b3833', 2, 2);
+        px(ctx, 18, 13, '#0b3833', 2, 2);
+        px(ctx, 13, 13, '#bdf7ea', 1, 1);
+        px(ctx, 18, 13, '#bdf7ea', 1, 1);
+        // Smooth tapered spirit tail & warm firefly motes
+        px(ctx, 12, 20, '#1a7a6e', 8, 3);
+        px(ctx, 13, 22, '#34b59e', 6, 2);
+        px(ctx, 14, 24, '#5ed6be', 4, 2);
+        px(ctx, 15, 26, '#88edd8', 2, 2);
+        px(ctx, 5, 11, '#f7df79', 2, 2);
+        px(ctx, 25, 13, '#9cf0be', 2, 2);
+        px(ctx, 7, 21, '#6fe3cb', 2, 2);
       }),
-      '#042f2e'
+      '#142923'
     )
   );
 
-  // Fractured Belfry PQ — Clockwork Rat (bronze wind-up rodent with brass gear back, ruby eye & coiled key tail)
+  // Fractured Belfry PQ — Clockwork Rat (riveted bronze rodent with brass wind-up key & ruby eye)
   m.set(
     'clockwork_rat',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Brass wind-up key & spinning dorsal cog
-        px(ctx, 11, 10, '#f59e0b', 6, 3);
-        px(ctx, 13, 12, '#b45309', 2, 4);
-        px(ctx, 12, 11, '#fde68a', 2, 1);
-        // Rounded riveted bronze body
-        fillPixelEllipse(ctx, 15, 20, 8, 5, '#92400e');
-        fillPixelEllipse(ctx, 15, 19, 7, 4, '#b45309');
-        px(ctx, 11, 17, '#d97706', 7, 2);
-        px(ctx, 12, 18, '#fbbf24', 2, 2);
-        // Snout, whiskers & glowing ruby eye (facing right)
-        px(ctx, 21, 17, '#b45309', 6, 4);
-        px(ctx, 26, 18, '#78350f', 2, 2);
-        px(ctx, 22, 15, '#d97706', 3, 3);
-        px(ctx, 23, 16, '#fbbf24', 1, 1);
-        px(ctx, 23, 18, '#ef4444', 2, 2);
-        px(ctx, 24, 18, '#fecaca', 1, 1);
-        // Scuttling brass claws & coiled spring tail
-        px(ctx, 10, 24, '#78350f', 3, 3);
-        px(ctx, 19, 24, '#78350f', 3, 3);
-        px(ctx, 5, 18, '#d97706', 3, 2);
-        px(ctx, 3, 16, '#fbbf24', 3, 2);
-        px(ctx, 4, 14, '#fde68a', 2, 2);
+        px(ctx, 11, 10, WARM_BRASS.lit, 6, 3);
+        px(ctx, 13, 12, WARM_BRASS.dark, 2, 4);
+        px(ctx, 12, 11, WARM_BRASS.hi, 3, 1);
+        fillPixelEllipse(ctx, 15, 20, 8, 5, WARM_BRASS.dark);
+        fillPixelEllipse(ctx, 15, 19, 7, 4, WARM_BRASS.mid);
+        px(ctx, 10, 17, WARM_BRASS.lit, 7, 2);
+        px(ctx, 12, 18, WARM_BRASS.hi, 2, 1);
+        px(ctx, 21, 17, WARM_BRASS.mid, 6, 4);
+        px(ctx, 26, 18, OAK_WOOD.dark, 2, 2);
+        px(ctx, 22, 15, WARM_BRASS.lit, 3, 3);
+        px(ctx, 23, 16, WARM_BRASS.hi, 1, 1);
+        px(ctx, 23, 18, INK, 2, 2);
+        px(ctx, 24, 18, '#f05248', 1, 2);
+        px(ctx, 10, 24, OAK_WOOD.dark, 3, 3);
+        px(ctx, 19, 24, OAK_WOOD.deep, 3, 3);
+        px(ctx, 5, 18, WARM_BRASS.mid, 3, 2);
+        px(ctx, 3, 16, WARM_BRASS.lit, 3, 2);
+        px(ctx, 4, 14, WARM_BRASS.hi, 2, 2);
       }),
-      '#1c1108'
+      INK
     )
   );
 
-  // Fractured Belfry PQ — Belfry Gargoyle (weathered slate stone sentry with folded bat-wings & glowing amber eyes)
+  // Fractured Belfry PQ — Belfry Gargoyle (weathered slate stone sentry with folded bat-wings & amber eyes)
   m.set(
     'belfry_gargoyle',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Jagged stone bat-wings flared behind shoulders
-        px(ctx, 3, 9, '#475569', 7, 9);
-        px(ctx, 4, 7, '#64748b', 5, 4);
-        px(ctx, 22, 9, '#475569', 7, 9);
-        px(ctx, 23, 7, '#64748b', 5, 4);
-        px(ctx, 5, 11, '#94a3b8', 3, 2);
-        px(ctx, 24, 11, '#94a3b8', 3, 2);
-        // Muscular crouched stone torso & brass collar
-        px(ctx, 10, 12, '#64748b', 12, 11);
-        px(ctx, 12, 13, '#94a3b8', 8, 5);
-        px(ctx, 11, 22, '#475569', 4, 5);
-        px(ctx, 17, 22, '#475569', 4, 5);
-        px(ctx, 10, 26, '#cbd5e1', 4, 2);
-        px(ctx, 18, 26, '#cbd5e1', 4, 2);
-        // Horned stone head & molten amber eyes
-        px(ctx, 10, 4, '#94a3b8', 2, 4);
-        px(ctx, 20, 4, '#94a3b8', 2, 4);
-        px(ctx, 11, 6, '#64748b', 10, 7);
-        px(ctx, 12, 7, '#94a3b8', 8, 3);
-        px(ctx, 12, 9, '#f59e0b', 3, 2);
-        px(ctx, 17, 9, '#f59e0b', 3, 2);
-        px(ctx, 13, 9, '#fef08a', 1, 1);
-        px(ctx, 18, 9, '#fef08a', 1, 1);
+        px(ctx, 3, 9, DARK_SLATE_STONE.dark, 7, 9);
+        px(ctx, 4, 7, DARK_SLATE_STONE.lit, 5, 4);
+        px(ctx, 22, 9, DARK_SLATE_STONE.deep, 7, 9);
+        px(ctx, 23, 7, DARK_SLATE_STONE.mid, 5, 4);
+        px(ctx, 5, 11, WEATHERED_STONE.hi, 3, 2);
+        px(ctx, 24, 11, WEATHERED_STONE.lit, 3, 2);
+        px(ctx, 10, 12, DARK_SLATE_STONE.mid, 12, 11);
+        px(ctx, 11, 13, WEATHERED_STONE.lit, 7, 5);
+        px(ctx, 11, 22, DARK_SLATE_STONE.dark, 4, 5);
+        px(ctx, 17, 22, DARK_SLATE_STONE.deep, 4, 5);
+        px(ctx, 10, 26, WEATHERED_STONE.hi, 4, 2);
+        px(ctx, 18, 26, WEATHERED_STONE.mid, 4, 2);
+        px(ctx, 10, 4, WEATHERED_STONE.hi, 2, 4);
+        px(ctx, 20, 4, WEATHERED_STONE.lit, 2, 4);
+        px(ctx, 11, 6, DARK_SLATE_STONE.mid, 10, 7);
+        px(ctx, 12, 7, WEATHERED_STONE.hi, 6, 3);
+        px(ctx, 12, 9, INK, 3, 2);
+        px(ctx, 17, 9, INK, 3, 2);
+        px(ctx, 13, 9, WARM_BRASS.hi, 2, 1);
+        px(ctx, 17, 9, WARM_BRASS.hi, 2, 1);
       }),
-      '#131720'
+      INK
     )
   );
 
-  // Fractured Belfry PQ — Brass Automaton Captain (Miniboss #1: gilded clockwork colossus with cyan core & halberd)
+  // Fractured Belfry PQ — Brass Automaton Captain (gilded clockwork colossus with cyan core & halberd)
   m.set(
     'brass_automaton',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Heavy iron-and-brass legs
-        px(ctx, 9, 21, '#78350f', 5, 8);
-        px(ctx, 18, 21, '#78350f', 5, 8);
-        px(ctx, 10, 22, '#b45309', 3, 5);
-        px(ctx, 19, 22, '#b45309', 3, 5);
-        // Broad gilded pauldrons & armored chest with cyan Aegis core
-        px(ctx, 4, 9, '#d97706', 6, 7);
-        px(ctx, 5, 10, '#fde047', 4, 3);
-        px(ctx, 22, 9, '#d97706', 6, 7);
-        px(ctx, 23, 10, '#fde047', 4, 3);
-        px(ctx, 9, 10, '#b45309', 14, 12);
-        px(ctx, 11, 11, '#f59e0b', 10, 8);
-        px(ctx, 13, 13, '#0ea5e9', 6, 5);
-        px(ctx, 14, 14, '#bae6fd', 4, 3);
+        px(ctx, 9, 21, WARM_BRASS.deep, 5, 8);
+        px(ctx, 18, 21, WARM_BRASS.deep, 5, 8);
+        px(ctx, 10, 22, WARM_BRASS.mid, 3, 5);
+        px(ctx, 19, 22, WARM_BRASS.dark, 3, 5);
+        px(ctx, 4, 9, WARM_BRASS.mid, 6, 7);
+        px(ctx, 5, 10, WARM_BRASS.hi, 4, 3);
+        px(ctx, 22, 9, WARM_BRASS.dark, 6, 7);
+        px(ctx, 23, 10, WARM_BRASS.lit, 4, 3);
+        px(ctx, 9, 10, WARM_BRASS.dark, 14, 12);
+        px(ctx, 11, 11, WARM_BRASS.lit, 10, 8);
+        px(ctx, 13, 13, '#1e88c9', 6, 5);
+        px(ctx, 14, 14, '#a6e4ff', 4, 3);
         px(ctx, 15, 14, '#ffffff', 2, 2);
-        // Crested brass automaton helm & glowing cyan visor slit
-        px(ctx, 14, 2, '#facc15', 4, 3);
-        px(ctx, 11, 4, '#b45309', 10, 7);
-        px(ctx, 12, 5, '#fbbf24', 8, 2);
+        px(ctx, 14, 2, WARM_BRASS.hi, 4, 3);
+        px(ctx, 11, 4, WARM_BRASS.dark, 10, 7);
+        px(ctx, 12, 5, WARM_BRASS.hi, 7, 2);
         px(ctx, 12, 7, '#38bdf8', 8, 2);
         px(ctx, 14, 7, '#ffffff', 4, 1);
-        // Brass tower halberd on right side
-        px(ctx, 27, 2, '#94a3b8', 2, 26);
-        px(ctx, 25, 3, '#e2e8f0', 5, 6);
-        px(ctx, 26, 4, '#fef08a', 3, 3);
+        px(ctx, 27, 2, FORGED_STEEL.mid, 2, 26);
+        px(ctx, 25, 3, FORGED_STEEL.hi, 5, 6);
+        px(ctx, 26, 4, WARM_BRASS.hi, 3, 3);
       }),
-      '#1a1107'
+      INK
     )
   );
 
-  // Fractured Belfry PQ — Shadow Lurker (Stage 4 Dark Chamber wraith with piercing violet-white eyes)
+  // Fractured Belfry PQ — Shadow Lurker (Stage 4 Dark Chamber wraith with piercing spectral eyes)
   m.set(
     'shadow_lurker',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Billowing smoky shadow cloak
-        px(ctx, 9, 11, '#1e1b4b', 14, 13);
-        px(ctx, 7, 15, '#312e81', 18, 9);
-        px(ctx, 8, 24, '#1e1b4b', 4, 4);
-        px(ctx, 14, 24, '#312e81', 4, 5);
-        px(ctx, 20, 24, '#1e1b4b', 4, 4);
-        // Clawed wisps reaching forward
-        px(ctx, 4, 14, '#4c1d95', 4, 3);
-        px(ctx, 24, 14, '#4c1d95', 4, 3);
-        px(ctx, 26, 15, '#a855f7', 2, 2);
-        // Hooded shadow head & luminous twin spectral eyes
-        fillPixelEllipse(ctx, 16, 10, 6, 5, '#0f0c29');
-        px(ctx, 12, 6, '#312e81', 8, 2);
-        px(ctx, 12, 9, '#e879f9', 3, 2);
-        px(ctx, 17, 9, '#e879f9', 3, 2);
+        px(ctx, 9, 11, '#221c47', 14, 13);
+        px(ctx, 7, 15, '#352e75', 18, 9);
+        px(ctx, 8, 24, '#221c47', 4, 4);
+        px(ctx, 14, 24, '#352e75', 4, 5);
+        px(ctx, 20, 24, '#221c47', 4, 4);
+        px(ctx, 4, 14, '#512491', 4, 3);
+        px(ctx, 24, 14, '#512491', 4, 3);
+        px(ctx, 26, 15, '#b066f0', 2, 2);
+        fillPixelEllipse(ctx, 16, 10, 6, 5, '#130e26');
+        px(ctx, 12, 6, '#3e3682', 8, 2);
+        px(ctx, 12, 9, '#e879f9', 2, 2);
+        px(ctx, 18, 9, '#e879f9', 2, 2);
         px(ctx, 13, 9, '#ffffff', 1, 1);
         px(ctx, 18, 9, '#ffffff', 1, 1);
-        // Faint violet ember motes
         px(ctx, 6, 8, '#c084fc', 2, 2);
         px(ctx, 25, 9, '#c084fc', 2, 2);
       }),
-      '#090714'
+      INK
     )
   );
 
-  // Fractured Belfry PQ — Belfry Chronomancer (Miniboss #2: royal-indigo & gold bell-ringer with orbital brass rings)
+  // Fractured Belfry PQ — Belfry Chronomancer (royal-indigo & brass bell-ringer with astrolabe rings)
   m.set(
     'belfry_chronomancer',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Golden astrolabe halo behind shoulders
-        px(ctx, 6, 7, '#f59e0b', 20, 2);
-        px(ctx, 5, 9, '#fde047', 2, 10);
-        px(ctx, 25, 9, '#fde047', 2, 10);
-        // Floating indigo & gold chronomancer vestments
-        px(ctx, 9, 12, '#1e3a8a', 14, 14);
-        px(ctx, 11, 13, '#3b82f6', 10, 10);
-        px(ctx, 14, 13, '#f59e0b', 4, 12);
-        px(ctx, 15, 14, '#fef08a', 2, 9);
-        px(ctx, 10, 26, '#1d4ed8', 4, 3);
-        px(ctx, 18, 26, '#1d4ed8', 4, 3);
-        // Hooded time-seer crown & starlit cyan eyes
-        px(ctx, 11, 3, '#1e3a8a', 10, 9);
-        px(ctx, 12, 4, '#f59e0b', 8, 2);
-        px(ctx, 12, 6, '#0f172a', 8, 5);
-        px(ctx, 13, 7, '#38bdf8', 2, 2);
-        px(ctx, 17, 7, '#38bdf8', 2, 2);
+        px(ctx, 6, 7, WARM_BRASS.lit, 20, 2);
+        px(ctx, 5, 9, WARM_BRASS.hi, 2, 10);
+        px(ctx, 25, 9, WARM_BRASS.mid, 2, 10);
+        px(ctx, 9, 12, '#1e387a', 14, 14);
+        px(ctx, 11, 13, '#3b74d6', 10, 10);
+        px(ctx, 14, 13, WARM_BRASS.lit, 4, 12);
+        px(ctx, 15, 14, WARM_BRASS.hi, 2, 9);
+        px(ctx, 10, 26, '#1d49b8', 4, 3);
+        px(ctx, 18, 26, '#1d49b8', 4, 3);
+        px(ctx, 11, 3, '#1e387a', 10, 9);
+        px(ctx, 12, 4, WARM_BRASS.lit, 8, 2);
+        px(ctx, 12, 6, INK, 8, 5);
+        px(ctx, 13, 7, '#58c7f3', 2, 2);
+        px(ctx, 17, 7, '#58c7f3', 2, 2);
         px(ctx, 13, 7, '#ffffff', 1, 1);
         px(ctx, 17, 7, '#ffffff', 1, 1);
-        // Bronze Bell-Staff
-        px(ctx, 26, 4, '#b45309', 2, 22);
-        px(ctx, 24, 3, '#fbbf24', 6, 4);
-        px(ctx, 25, 4, '#fef9c3', 3, 2);
+        px(ctx, 26, 4, WARM_BRASS.dark, 2, 22);
+        px(ctx, 24, 3, WARM_BRASS.lit, 6, 4);
+        px(ctx, 25, 4, WARM_BRASS.hi, 3, 2);
       }),
-      '#0b1124'
+      INK
     )
   );
 
-  // Fractured Belfry PQ — Horologium, Sovereign of the Fracture (Final Boss: gilded astrolabe titan with fractured hourglass core)
+  // Fractured Belfry PQ — Horologium, Sovereign of the Fracture (Final Boss: gilded astrolabe titan)
   m.set(
     'boss_horologium',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Sweeping brass astrolabe wing-gears
-        px(ctx, 1, 7, '#b45309', 7, 13);
-        px(ctx, 2, 9, '#fbbf24', 5, 9);
-        px(ctx, 3, 11, '#fef08a', 2, 5);
-        px(ctx, 24, 7, '#b45309', 7, 13);
-        px(ctx, 25, 9, '#fbbf24', 5, 9);
-        px(ctx, 27, 11, '#fef08a', 2, 5);
-        // Regal midnight-bronze sovereign armor & floating pendulum lower robe
+        px(ctx, 1, 7, WARM_BRASS.dark, 7, 13);
+        px(ctx, 2, 9, WARM_BRASS.lit, 5, 9);
+        px(ctx, 3, 11, WARM_BRASS.hi, 2, 5);
+        px(ctx, 24, 7, WARM_BRASS.dark, 7, 13);
+        px(ctx, 25, 9, WARM_BRASS.mid, 5, 9);
+        px(ctx, 27, 11, WARM_BRASS.lit, 2, 5);
         px(ctx, 8, 11, '#1e1b4b', 16, 15);
-        px(ctx, 10, 12, '#312e81', 12, 12);
-        px(ctx, 14, 26, '#f59e0b', 4, 4);
-        px(ctx, 15, 27, '#fef08a', 2, 2);
-        // Fractured Hourglass Starlight Core in chest
-        px(ctx, 12, 13, '#f59e0b', 8, 9);
+        px(ctx, 10, 12, '#343082', 12, 12);
+        px(ctx, 14, 26, WARM_BRASS.lit, 4, 4);
+        px(ctx, 15, 27, WARM_BRASS.hi, 2, 2);
+        px(ctx, 12, 13, WARM_BRASS.lit, 8, 9);
         px(ctx, 13, 14, '#0284c7', 6, 3);
         px(ctx, 15, 17, '#ffffff', 2, 2);
         px(ctx, 13, 19, '#38bdf8', 6, 2);
         px(ctx, 14, 14, '#e0f2fe', 3, 2);
-        // Radiant Sun-Dial Crown & Sovereign Mask
-        px(ctx, 10, 1, '#fde047', 2, 4);
-        px(ctx, 15, 0, '#fef9c3', 2, 5);
-        px(ctx, 20, 1, '#fde047', 2, 4);
-        px(ctx, 9, 4, '#f59e0b', 14, 2);
-        px(ctx, 10, 6, '#334155', 12, 6);
-        px(ctx, 11, 7, '#fbbf24', 10, 4);
-        px(ctx, 12, 8, '#38bdf8', 3, 2);
-        px(ctx, 17, 8, '#38bdf8', 3, 2);
+        px(ctx, 10, 1, WARM_BRASS.hi, 2, 4);
+        px(ctx, 15, 0, '#fff9db', 2, 5);
+        px(ctx, 20, 1, WARM_BRASS.lit, 2, 4);
+        px(ctx, 9, 4, WARM_BRASS.lit, 14, 2);
+        px(ctx, 10, 6, DARK_SLATE_STONE.mid, 12, 6);
+        px(ctx, 11, 7, WARM_BRASS.lit, 10, 4);
+        px(ctx, 12, 8, '#38bdf8', 2, 2);
+        px(ctx, 18, 8, '#38bdf8', 2, 2);
         px(ctx, 13, 8, '#ffffff', 1, 1);
         px(ctx, 18, 8, '#ffffff', 1, 1);
       }),
-      '#0e0b1a'
+      INK
     )
   );
 

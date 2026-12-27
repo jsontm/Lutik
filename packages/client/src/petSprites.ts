@@ -6,6 +6,7 @@ import {
   type SpriteView5
 } from './directionalFacing';
 import { applyPixelOutline, bakeSprite, type Palette } from './pixelArt';
+import { WEATHERED_STONE, WORLD_INK } from './worldPalette';
 import { buildAllPetDiagonalFrames, type DiagonalPetFrames } from './petDiagonalSprites';
 import { buildAllPetDirectionalFrames, type DirectionalPetFrames } from './petDirectionalSprites';
 
@@ -1551,9 +1552,9 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
       G: '#d48d30',
       d: '#8c5519',
       c: '#fff2cc',
-      r: '#e0483e',
-      p: '#fb7185',
-      k: '#1c1510',
+      r: '#d9483b',
+      p: '#f27988',
+      k: WORLD_INK.primary,
       n: '#2b1d14'
     },
     frames: {
@@ -1576,9 +1577,9 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
       h: '#d8b474',
       s: '#b0884a',
       d: '#86622e',
-      k: '#1e1612',
-      g: '#22c55e',
-      p: '#fb7185'
+      k: WORLD_INK.primary,
+      g: '#38a154',
+      p: '#f27988'
     },
     frames: {
       idle0: quadFrame(WHEATEN_HEAD_IDLE0, makeQuadLegs('idle', 'w', 'h', 'c')),
@@ -1599,9 +1600,9 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
       m: '#e5d4b8',
       b: '#73503b',
       d: '#493022',
-      e: '#38bdf8',
-      E: '#1e40af',
-      k: '#1c1512'
+      e: '#4bb8e8',
+      E: '#1e4e8c',
+      k: WORLD_INK.primary
     },
     frames: {
       idle0: quadFrame(BALINESE_HEAD_IDLE0, makeQuadLegs('idle', 'c', 'm', 'd')),
@@ -1623,8 +1624,8 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
       s: '#a6470c',
       w: '#fff3dc',
       p: '#f4a3a8',
-      g: '#84cc16',
-      k: '#1c140e'
+      g: '#7ec437',
+      k: WORLD_INK.primary
     },
     frames: {
       idle0: quadFrame(ORANGE_HEAD_IDLE0, makeQuadLegs('idle', 'o', 'O', 'w')),
@@ -1641,13 +1642,13 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
   cornish_rex: {
     locomotion: 'quadruped',
     palette: {
-      B: '#161416',
-      b: '#2c282b',
-      h: '#4e484d',
+      B: '#211b19',
+      b: '#362e2c',
+      h: '#574d4a',
       a: '#b68d58',
       p: '#8c663c',
       y: '#c8da52',
-      k: '#0c0b0c',
+      k: WORLD_INK.primary,
       w: '#faf7f2',
       c: '#dfd9cf'
     },
@@ -1666,13 +1667,13 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
   silver_heron: {
     locomotion: 'bird_wade',
     palette: {
-      w: '#f1f5f9',
-      s: '#cbd5e1',
-      b: '#38bdf8',
-      B: '#0284c7',
-      y: '#facc15',
-      o: '#ea580c',
-      k: '#0f172a'
+      w: '#f4f2ec',
+      s: '#cbd1d6',
+      b: '#4ab0de',
+      B: '#1e78a8',
+      y: '#f2c744',
+      o: '#d96226',
+      k: WORLD_INK.primary
     },
     frames: {
       idle0: HERON_IDLE0,
@@ -1693,9 +1694,9 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
       B: '#6e3c19',
       d: '#47250e',
       t: '#d6a465',
-      w: '#ffffff',
-      k: '#1c140e',
-      g: '#4ade80'
+      w: '#faf4e6',
+      k: WORLD_INK.primary,
+      g: '#58b868'
     },
     frames: {
       idle0: quadFrame(BEAVER_HEAD_IDLE0, makeQuadLegs('idle', 'b', 'B', 'd')),
@@ -1712,12 +1713,12 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
   quarry_golem: {
     locomotion: 'biped',
     palette: {
-      s: '#94a3b8',
-      S: '#64748b',
-      d: '#334155',
-      o: '#fb923c',
-      y: '#fde047',
-      k: '#0f172a'
+      s: WEATHERED_STONE.hi,
+      S: WEATHERED_STONE.mid,
+      d: WEATHERED_STONE.deep,
+      o: '#f28c38',
+      y: '#ffe066',
+      k: WORLD_INK.primary
     },
     frames: {
       idle0: GOLEM_IDLE0,
@@ -1734,11 +1735,11 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
   hearth_fox: {
     locomotion: 'quadruped',
     palette: {
-      o: '#ff7043',
-      O: '#d84315',
-      y: '#fde047',
-      w: '#fff7ed',
-      k: '#1c1410'
+      o: '#f57342',
+      O: '#c9451c',
+      y: '#fce056',
+      w: '#fff6e6',
+      k: WORLD_INK.primary
     },
     frames: {
       idle0: quadFrame(FOX_HEAD_IDLE0, makeQuadLegs('idle', 'o', 'O', 'k')),
@@ -1758,9 +1759,9 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
       p: '#c084fc',
       P: '#7e22ce',
       d: '#3b0764',
-      c: '#38bdf8',
-      w: '#ffffff',
-      y: '#fde047'
+      c: '#4bb8e8',
+      w: '#fcfaff',
+      y: '#fce056'
     },
     frames: {
       idle0: RIFT_FRAME_A,
@@ -1777,12 +1778,12 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
   slayer_imp: {
     locomotion: 'float',
     palette: {
-      r: '#f43f5e',
-      R: '#9f1239',
-      d: '#18181b',
-      w: '#e7e5e4',
-      y: '#fde047',
-      k: '#09090b'
+      r: '#e6495c',
+      R: '#9c1c36',
+      d: '#2b1c1f',
+      w: '#efe8db',
+      y: '#fce056',
+      k: WORLD_INK.primary
     },
     frames: {
       idle0: IMP_FRAME_B,
@@ -1801,9 +1802,9 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
     palette: {
       y: '#fef08a',
       o: '#fb923c',
-      r: '#ea580c',
+      r: '#e35519',
       d: '#7c2d12',
-      k: '#1c100a'
+      k: WORLD_INK.primary
     },
     frames: {
       idle0: SPRITE_FRAME_A,
@@ -1820,13 +1821,13 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
   dewdrop_frog: {
     locomotion: 'hop',
     palette: {
-      g: '#4ade80',
-      G: '#16a34a',
-      d: '#14532d',
-      c: '#dcfce7',
-      y: '#fde047',
-      k: '#0f172a',
-      p: '#f472b6'
+      g: '#58c973',
+      G: '#25914a',
+      d: '#18542f',
+      c: '#e2f7e5',
+      y: '#f7dc5c',
+      k: WORLD_INK.primary,
+      p: '#f07aa6'
     },
     frames: {
       idle0: FROG_IDLE0,
@@ -1846,10 +1847,10 @@ export const PET_SPRITE_SPECS: Record<PetId, PetAnimatedSpriteSpec> = {
       p: '#a78bfa',
       P: '#6d28d9',
       d: '#3b0764',
-      c: '#38bdf8',
-      w: '#e0e7ff',
-      y: '#facc15',
-      k: '#0f172a'
+      c: '#4bb8e8',
+      w: '#e8ecff',
+      y: '#f2c744',
+      k: WORLD_INK.primary
     },
     frames: {
       idle0: OWL_IDLE0,
@@ -1892,6 +1893,71 @@ export function getPetFrameRows(
   return viewFrames[pose] ?? viewFrames.idle0;
 }
 
+/**
+ * Applies warm top-left daylight rim lifting and warm bottom-right form shade across
+ * every baked companion pet sprite so fur, feathers, stone, and wings share the exact
+ * sunlit 16-bit volume of heroes, NPCs, and monsters while keeping dark eyes/noses crisp.
+ */
+function shadePetCanvasTopLeft(canvas: HTMLCanvasElement): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx || typeof ctx.getImageData !== 'function') return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const alphaMask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    alphaMask[i] = d[i * 4 + 3] > 20 ? 1 : 0;
+  }
+  const isOpaque = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < w && y < h && alphaMask[y * w + x] === 1;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!isOpaque(x, y)) continue;
+      const idx = (y * w + x) * 4;
+      const r = d[idx];
+      const g = d[idx + 1];
+      const b = d[idx + 2];
+      // Preserve crisp dark eyes, noses, and dark markings untouched
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (luma < 56) continue;
+
+      const topExposed = !isOpaque(x, y - 1);
+      const leftExposed = !isOpaque(x - 1, y);
+      const botExposed = !isOpaque(x, y + 1);
+      const rightExposed = !isOpaque(x + 1, y);
+
+      let lift = 0;
+      let shade = 0;
+      if (topExposed && !botExposed) {
+        lift = 0.17;
+      } else if (leftExposed && !rightExposed && !botExposed) {
+        lift = 0.09;
+      }
+      if (botExposed && !topExposed) {
+        shade = 0.18;
+      } else if (rightExposed && !leftExposed && !topExposed) {
+        shade = 0.08;
+      } else if (!botExposed && !isOpaque(x, y + 2) && y > h * 0.55) {
+        // Gentle underside curve shadow just above the belly/paw base
+        shade = 0.07;
+      }
+
+      if (lift > 0) {
+        d[idx] = Math.min(255, Math.round(r + (255 - r) * lift));
+        d[idx + 1] = Math.min(255, Math.round(g + (245 - g) * lift));
+        d[idx + 2] = Math.min(255, Math.round(b + (223 - b) * lift));
+      } else if (shade > 0) {
+        d[idx] = Math.max(0, Math.round(r + (43 - r) * shade));
+        d[idx + 1] = Math.max(0, Math.round(g + (29 - g) * shade));
+        d[idx + 2] = Math.max(0, Math.round(b + (20 - b) * shade));
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 const petCanvasCache = new Map<string, HTMLCanvasElement>();
 const petUrlCache = new Map<PetId, string>();
 
@@ -1909,7 +1975,8 @@ export function getPetSpriteCanvas(
     // Guarantee exact 24-char row cleanliness
     const cleanRows = rawRows.map((r) => (r.length === 24 ? r : r.padEnd(24, '.').slice(0, 24)));
     cached = bakeSprite(cleanRows, spec.palette);
-    applyPixelOutline(cached, '#140f0c');
+    shadePetCanvasTopLeft(cached);
+    applyPixelOutline(cached, WORLD_INK.primary);
     petCanvasCache.set(key, cached);
   }
   return cached;

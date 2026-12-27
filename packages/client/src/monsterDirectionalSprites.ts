@@ -1,5 +1,16 @@
 import type { SpriteView5 } from './directionalFacing';
 import { applyPixelOutline, fillPixelEllipse, makeCanvas, px } from './pixelArt';
+import {
+  DARK_SLATE_STONE,
+  FORGED_STEEL,
+  MOSS_GREEN,
+  OAK_WOOD,
+  WARM_BRASS,
+  WEATHERED_STONE,
+  WORLD_INK
+} from './worldPalette';
+
+const INK = WORLD_INK.primary;
 
 export type MonsterWalkFrame = 0 | 1 | 2 | 3;
 
@@ -26,18 +37,18 @@ function lruSet(cache: Map<string, HTMLCanvasElement>, key: string, value: HTMLC
 
 /** Softens the bottom contact outline on slimes so they glue seamlessly onto grass & dirt. */
 function makeGroundedSlime(drawFn: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  const outlined = applyPixelOutline(makeCanvas(32, 32, drawFn), '#112917');
+  const outlined = applyPixelOutline(makeCanvas(32, 32, drawFn), '#172916');
   const octx = outlined.getContext('2d');
-  if (octx) {
+  if (octx && typeof octx.getImageData === 'function') {
     const img = octx.getImageData(0, 0, 32, 32);
     const d = img.data;
     for (let y = 30; y < 32; y++) {
       for (let x = 0; x < 32; x++) {
         const idx = (y * 32 + x) * 4;
-        if (d[idx + 3] > 0 && d[idx] === 17 && d[idx + 1] === 41 && d[idx + 2] === 23) {
-          d[idx] = 16;
-          d[idx + 1] = 56;
-          d[idx + 2] = 28;
+        if (d[idx + 3] > 0 && d[idx] === 23 && d[idx + 1] === 41 && d[idx + 2] === 22) {
+          d[idx] = 20;
+          d[idx + 1] = 54;
+          d[idx + 2] = 26;
           d[idx + 3] = y === 31 ? 135 : 195;
         }
       }
@@ -45,6 +56,12 @@ function makeGroundedSlime(drawFn: (ctx: CanvasRenderingContext2D) => void): HTM
     octx.putImageData(img, 0, 0);
   }
   return outlined;
+}
+
+/** Clean compact 2x2 dark-pine slime eye with a soft mint sheen (zero stark white bug dots). */
+function drawSlimeEye(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  px(ctx, x, y, '#142615', 2, 2);
+  px(ctx, x, y, '#d8f5dc', 1, 1);
 }
 
 // ====================================================================================================
@@ -55,61 +72,53 @@ function drawSlimeDirectional(view: SpriteView5, frame: MonsterWalkFrame, isMovi
   const shift = isMoving ? (frame === 0 ? -1 : frame === 2 ? 1 : 0) : 0;
   return makeGroundedSlime((ctx) => {
     // Wide wet sticky belly glued flush on rows 28..30
-    px(ctx, 4, 28, '#154d26', 24, 3);
-    px(ctx, 2, 29, '#1c6332', 28, 2);
-    px(ctx, 6, 29, '#24783d', 20, 1);
+    px(ctx, 4, 28, '#1a4f25', 24, 3);
+    px(ctx, 2, 29, '#22632e', 28, 2);
+    px(ctx, 6, 29, '#2d7a3a', 20, 1);
 
     const cx = view === 'down' || view === 'up' ? 16 : 16 + shift;
     const domeY = 22 + pulse;
-    fillPixelEllipse(ctx, cx, 25, 12, 5, '#1f6635');
-    fillPixelEllipse(ctx, cx, domeY, 11, 7 - pulse, '#318c48');
-    fillPixelEllipse(ctx, cx - (view === 'up' ? 0 : 1), domeY - 2, 9, 6 - pulse, '#4fc463');
-    fillPixelEllipse(ctx, cx - 2, domeY - 4, 5, 3, '#7be888');
-    px(ctx, 7, 30, '#2e8a47', 5, 1);
-    px(ctx, 19, 30, '#2e8a47', 6, 1);
+    fillPixelEllipse(ctx, cx, 25, 12, 5, '#256932');
+    fillPixelEllipse(ctx, cx, domeY, 11, 7 - pulse, '#398f46');
+    fillPixelEllipse(ctx, cx - (view === 'up' ? 0 : 1), domeY - 2, 9, 6 - pulse, '#58bd60');
+    fillPixelEllipse(ctx, cx - 2, domeY - 4, 5, 3, '#88e388');
+    // Subtle warm bottom-right internal shadow crescent
+    px(ctx, cx + 6, domeY + 2, '#246630', 4, 3);
+    px(ctx, 7, 30, '#368744', 5, 1);
+    px(ctx, 19, 30, '#2e783b', 6, 1);
 
-    // Glossy specular gleam
+    // Warm sunlit top-left specular gleam
     const gx = view === 'up' ? 13 : view === 'up_diag' ? 12 : 11;
-    px(ctx, gx, 16 + pulse, '#d9ffe0', 4, 2);
-    px(ctx, gx - 1, 18 + pulse, '#ffffff', 2, 1);
+    px(ctx, gx, 16 + pulse, '#d4f7d4', 4, 2);
+    px(ctx, gx - 1, 18 + pulse, '#f2fff0', 2, 1);
 
     if (view === 'down') {
-      // Symmetrical front eyes facing straight South
-      px(ctx, 11, 22 + pulse, '#122416', 2, 3);
-      px(ctx, 19, 22 + pulse, '#122416', 2, 3);
-      px(ctx, 11, 22 + pulse, '#ffffff', 1, 1);
-      px(ctx, 19, 22 + pulse, '#ffffff', 1, 1);
-      px(ctx, 23, 26, '#8ff29d', 2, 2);
-      px(ctx, 7, 26, '#73d982', 2, 1);
+      drawSlimeEye(ctx, 11, 22 + pulse);
+      drawSlimeEye(ctx, 19, 22 + pulse);
+      px(ctx, 23, 26, '#92e895', 2, 2);
+      px(ctx, 7, 26, '#75cf7b', 2, 1);
     } else if (view === 'down_diag') {
-      // 3/4 front SE/SW eyes shifted slightly forward-right
-      px(ctx, 13 + shift, 22 + pulse, '#122416', 2, 3);
-      px(ctx, 20 + shift, 22 + pulse, '#122416', 2, 3);
-      px(ctx, 14 + shift, 22 + pulse, '#ffffff', 1, 1);
-      px(ctx, 21 + shift, 22 + pulse, '#ffffff', 1, 1);
-      px(ctx, 8, 25, '#8ff29d', 2, 2);
-      px(ctx, 11, 27, '#73d982', 2, 1);
+      drawSlimeEye(ctx, 13 + shift, 22 + pulse);
+      drawSlimeEye(ctx, 20 + shift, 22 + pulse);
+      px(ctx, 8, 25, '#92e895', 2, 2);
+      px(ctx, 11, 27, '#75cf7b', 2, 1);
     } else if (view === 'side') {
-      // Side profile eyes looking forward-right
-      px(ctx, 16 + shift, 22 + pulse, '#122416', 2, 3);
-      px(ctx, 22 + shift, 22 + pulse, '#122416', 2, 3);
-      px(ctx, 17 + shift, 22 + pulse, '#ffffff', 1, 1);
-      px(ctx, 23 + shift, 22 + pulse, '#ffffff', 1, 1);
-      px(ctx, 8, 25, '#8ff29d', 2, 2);
-      px(ctx, 10, 21, '#73d982', 2, 1);
+      drawSlimeEye(ctx, 16 + shift, 22 + pulse);
+      drawSlimeEye(ctx, 22 + shift, 22 + pulse);
+      px(ctx, 8, 25, '#92e895', 2, 2);
+      px(ctx, 10, 21, '#75cf7b', 2, 1);
     } else if (view === 'up_diag') {
-      // 3/4 Back NE/NW: glossy rear jelly mass with inner bubbles & 1 tiny eye peeking on leading right!
-      px(ctx, 23 + shift, 21 + pulse, '#122416', 2, 2);
-      px(ctx, 24 + shift, 21 + pulse, '#ffffff', 1, 1);
-      px(ctx, 9, 24, '#8ff29d', 3, 2);
-      px(ctx, 14, 21, '#a7f3d0', 2, 2);
-      px(ctx, 18, 26, '#73d982', 2, 1);
+      px(ctx, 23 + shift, 21 + pulse, '#142615', 2, 2);
+      px(ctx, 23 + shift, 21 + pulse, '#d8f5dc', 1, 1);
+      px(ctx, 9, 24, '#92e895', 3, 2);
+      px(ctx, 14, 21, '#b6f0bd', 2, 2);
+      px(ctx, 18, 26, '#75cf7b', 2, 1);
     } else {
-      // Pure North Back: translucent rear dome with floating bubbles & ZERO eyes staring back!
-      px(ctx, 10, 23, '#8ff29d', 3, 2);
-      px(ctx, 18, 21, '#a7f3d0', 2, 2);
-      px(ctx, 14, 26, '#73d982', 3, 1);
-      px(ctx, 21, 25, '#8ff29d', 2, 2);
+      // Pure North Back: translucent rear dome with floating bubbles & zero eyes staring back
+      px(ctx, 10, 23, '#92e895', 3, 2);
+      px(ctx, 18, 21, '#b6f0bd', 2, 2);
+      px(ctx, 14, 26, '#75cf7b', 3, 1);
+      px(ctx, 21, 25, '#92e895', 2, 2);
     }
   });
 }
@@ -125,167 +134,159 @@ function drawBoarDirectional(view: SpriteView5, frame: MonsterWalkFrame, isMovin
   return applyPixelOutline(
     makeCanvas(32, 32, (ctx) => {
       if (view === 'down') {
-        // Head-on charging boar: wide russet shoulders, twin upturned ivory tusks, fierce eyes, alternating front hooves!
         const lLift = stepA ? -2 : 0;
         const rLift = stepB ? -2 : 0;
-        // Hind hooves tucked outside
-        px(ctx, 6, 22, '#3b1d12', 3, 5);
+        px(ctx, 6, 22, '#3d1f14', 3, 5);
         px(ctx, 6, 27, '#241712', 3, 2);
-        px(ctx, 23, 22, '#3b1d12', 3, 5);
+        px(ctx, 23, 22, '#30170e', 3, 5);
         px(ctx, 23, 27, '#241712', 3, 2);
-        // Front articulated hooves locked flush to y=29
-        px(ctx, 9, 22 + lLift, '#472417', 4, 5);
+        px(ctx, 9, 22 + lLift, '#4f291a', 4, 5);
         px(ctx, 9, 27 + lLift, '#241712', 4, 3);
-        px(ctx, 19, 22 + rLift, '#472417', 4, 5);
+        px(ctx, 19, 22 + rLift, '#422014', 4, 5);
         px(ctx, 19, 27 + rLift, '#241712', 4, 3);
-        // Muscular barrel shoulders & bristled crest
+        // Muscular barrel shoulders with top-left sunlit fur highlight & bristled crest
         fillPixelEllipse(ctx, 16, 17 + dip, 9, 7, '#5c3120');
-        fillPixelEllipse(ctx, 16, 15 + dip, 7, 5, '#7a442d');
+        fillPixelEllipse(ctx, 15, 15 + dip, 7, 5, '#7e4730');
+        px(ctx, 10, 12 + dip, '#9c5d40', 6, 2);
         px(ctx, 13, 8 + dip, '#361c12', 6, 4);
-        px(ctx, 14, 7 + dip, '#4a2618', 4, 2);
+        px(ctx, 14, 7 + dip, '#542d1d', 4, 2);
         // Pointed ears
-        px(ctx, 8, 10 + dip, '#4a2618', 3, 4);
-        px(ctx, 21, 10 + dip, '#4a2618', 3, 4);
-        // Broad front boar head & snout
-        fillPixelEllipse(ctx, 16, 17 + dip, 6, 5, '#6b3a26');
+        px(ctx, 8, 10 + dip, '#542d1d', 3, 4);
+        px(ctx, 21, 10 + dip, '#422014', 3, 4);
+        // Broad front boar head & sculpted snout
+        fillPixelEllipse(ctx, 16, 17 + dip, 6, 5, '#6e3c27');
         px(ctx, 12, 19 + dip, '#a86452', 8, 4);
-        px(ctx, 13, 19 + dip, '#c47d6a', 6, 2);
-        px(ctx, 14, 20 + dip, '#381a14', 1, 2);
-        px(ctx, 17, 20 + dip, '#381a14', 1, 2);
-        // Fierce furrowed crimson eyes
-        px(ctx, 10, 15 + dip, '#2b150d', 4, 1);
-        px(ctx, 18, 15 + dip, '#2b150d', 4, 1);
-        px(ctx, 11, 16 + dip, '#ff4f38', 2, 2);
-        px(ctx, 19, 16 + dip, '#ff4f38', 2, 2);
-        px(ctx, 12, 16 + dip, '#ffe066', 1, 1);
-        px(ctx, 20, 16 + dip, '#ffe066', 1, 1);
-        // Twin curved ivory tusks!
-        px(ctx, 8, 19 + dip, '#fff8e6', 3, 3);
-        px(ctx, 7, 17 + dip, '#ffffff', 2, 3);
-        px(ctx, 21, 19 + dip, '#fff8e6', 3, 3);
-        px(ctx, 23, 17 + dip, '#ffffff', 2, 3);
+        px(ctx, 13, 19 + dip, '#cc8672', 5, 2);
+        px(ctx, 14, 20 + dip, INK, 1, 2);
+        px(ctx, 17, 20 + dip, INK, 1, 2);
+        // Fierce furrowed dark-rimmed crimson eyes
+        px(ctx, 10, 15 + dip, INK, 4, 1);
+        px(ctx, 18, 15 + dip, INK, 4, 1);
+        px(ctx, 11, 16 + dip, INK, 2, 2);
+        px(ctx, 19, 16 + dip, INK, 2, 2);
+        px(ctx, 12, 16 + dip, '#f26444', 1, 2);
+        px(ctx, 19, 16 + dip, '#f26444', 1, 2);
+        // Twin curved ivory tusks
+        px(ctx, 8, 19 + dip, '#f5ebcf', 3, 3);
+        px(ctx, 7, 17 + dip, '#fffdf5', 2, 3);
+        px(ctx, 21, 19 + dip, '#e5d8b8', 3, 3);
+        px(ctx, 23, 17 + dip, '#f5ebcf', 2, 3);
         return;
       }
 
       if (view === 'up') {
-        // Rear rump facing North: curled tail, dark dorsal bristle spine, ears peeking top, alternating hind hooves!
         const lLift = stepA ? -2 : 0;
         const rLift = stepB ? -2 : 0;
-        px(ctx, 9, 22 + lLift, '#472417', 4, 5);
+        px(ctx, 9, 22 + lLift, '#4f291a', 4, 5);
         px(ctx, 9, 27 + lLift, '#241712', 4, 3);
-        px(ctx, 19, 22 + rLift, '#472417', 4, 5);
+        px(ctx, 19, 22 + rLift, '#422014', 4, 5);
         px(ctx, 19, 27 + rLift, '#241712', 4, 3);
-        // Ears peeking over shoulder
-        px(ctx, 8, 9 + dip, '#4a2618', 3, 3);
-        px(ctx, 21, 9 + dip, '#4a2618', 3, 3);
-        // Broad rear rump & dorsal spine mane
+        px(ctx, 8, 9 + dip, '#542d1d', 3, 3);
+        px(ctx, 21, 9 + dip, '#422014', 3, 3);
         fillPixelEllipse(ctx, 16, 17 + dip, 9, 7, '#5c3120');
-        fillPixelEllipse(ctx, 16, 15 + dip, 7, 5, '#7a442d');
+        fillPixelEllipse(ctx, 15, 15 + dip, 7, 5, '#7e4730');
+        px(ctx, 10, 12 + dip, '#9c5d40', 5, 2);
         px(ctx, 14, 8 + dip, '#361c12', 4, 9);
-        px(ctx, 15, 7 + dip, '#4a2618', 2, 7);
-        // Curled corkscrew tail on rump!
+        px(ctx, 15, 7 + dip, '#542d1d', 2, 7);
         const tailW = stepA ? -1 : stepB ? 1 : 0;
         px(ctx, 15 + tailW, 18 + dip, '#361c12', 2, 3);
-        px(ctx, 16 + tailW, 17 + dip, '#7a442d', 2, 2);
+        px(ctx, 16 + tailW, 17 + dip, '#7e4730', 2, 2);
         return;
       }
 
       if (view === 'down_diag') {
-        // 3/4 Front SE/SW: angled shoulders, both tusks visible, staggered 4-hoof diagonal trot!
         const fShift = stepA ? 2 : stepB ? -1 : 0;
         const bShift = stepA ? -2 : stepB ? 2 : 0;
-        px(ctx, 3, 15 + dip, '#472417', 2, 2);
-        px(ctx, 6 + bShift, 22, '#3b1d12', 3, 5);
+        px(ctx, 3, 15 + dip, '#4f291a', 2, 2);
+        px(ctx, 6 + bShift, 22, '#3d1f14', 3, 5);
         px(ctx, 6 + bShift, 27, '#241712', 3, 2);
-        px(ctx, 10 - bShift, 23, '#472417', 3, 4);
+        px(ctx, 10 - bShift, 23, '#4f291a', 3, 4);
         px(ctx, 10 - bShift, 27, '#241712', 3, 3);
-        px(ctx, 17 - fShift, 22, '#3b1d12', 3, 5);
+        px(ctx, 17 - fShift, 22, '#3d1f14', 3, 5);
         px(ctx, 17 - fShift, 27, '#241712', 3, 3);
-        px(ctx, 21 + fShift, 22, '#472417', 3, 5);
+        px(ctx, 21 + fShift, 22, '#4f291a', 3, 5);
         px(ctx, 21 + fShift, 27, '#241712', 3, 3);
         fillPixelEllipse(ctx, 14, 18 + dip, 8, 6, '#5c3120');
-        fillPixelEllipse(ctx, 15, 16 + dip, 6, 4, '#7a442d');
+        fillPixelEllipse(ctx, 14, 16 + dip, 6, 4, '#7e4730');
+        px(ctx, 9, 13 + dip, '#9c5d40', 6, 2);
         px(ctx, 10, 10 + dip, '#361c12', 9, 3);
-        px(ctx, 12, 9 + dip, '#4a2618', 6, 2);
-        // 3/4 front head + ears + snout + twin visible tusks
-        px(ctx, 16, 10 + dip, '#4a2618', 3, 3);
-        px(ctx, 22, 11 + dip, '#4a2618', 3, 3);
-        fillPixelEllipse(ctx, 20, 17 + dip, 6, 5, '#6b3a26');
-        fillPixelEllipse(ctx, 21, 16 + dip, 4, 3, '#854b33');
+        px(ctx, 12, 9 + dip, '#542d1d', 6, 2);
+        px(ctx, 16, 10 + dip, '#542d1d', 3, 3);
+        px(ctx, 22, 11 + dip, '#422014', 3, 3);
+        fillPixelEllipse(ctx, 20, 17 + dip, 6, 5, '#6e3c27');
+        fillPixelEllipse(ctx, 20, 16 + dip, 4, 3, '#8c5138');
         px(ctx, 21, 19 + dip, '#a86452', 7, 4);
-        px(ctx, 22, 19 + dip, '#c47d6a', 5, 2);
-        px(ctx, 23, 20 + dip, '#381a14', 1, 2);
-        px(ctx, 26, 20 + dip, '#381a14', 1, 2);
-        px(ctx, 18, 15 + dip, '#ff4f38', 2, 2);
-        px(ctx, 23, 15 + dip, '#ff4f38', 2, 2);
-        px(ctx, 19, 15 + dip, '#ffe066', 1, 1);
-        px(ctx, 24, 15 + dip, '#ffe066', 1, 1);
-        px(ctx, 18, 20 + dip, '#fff8e6', 2, 3);
-        px(ctx, 26, 18 + dip, '#fff8e6', 2, 3);
-        px(ctx, 27, 16 + dip, '#ffffff', 2, 3);
+        px(ctx, 22, 19 + dip, '#cc8672', 5, 2);
+        px(ctx, 23, 20 + dip, INK, 1, 2);
+        px(ctx, 26, 20 + dip, INK, 1, 2);
+        px(ctx, 18, 15 + dip, INK, 2, 2);
+        px(ctx, 23, 15 + dip, INK, 2, 2);
+        px(ctx, 19, 15 + dip, '#f26444', 1, 2);
+        px(ctx, 24, 15 + dip, '#f26444', 1, 2);
+        px(ctx, 18, 20 + dip, '#f5ebcf', 2, 3);
+        px(ctx, 26, 18 + dip, '#f5ebcf', 2, 3);
+        px(ctx, 27, 16 + dip, '#fffdf5', 2, 3);
         return;
       }
 
       if (view === 'up_diag') {
-        // 3/4 Back NE/NW: hind haunches & curled tail prominent rear-left, bristled mane leading up-right, subtle snout/tusk peek!
         const fShift = stepA ? 2 : stepB ? -1 : 0;
         const bShift = stepA ? -2 : stepB ? 2 : 0;
-        px(ctx, 7 + bShift, 22, '#472417', 3, 5);
+        px(ctx, 7 + bShift, 22, '#4f291a', 3, 5);
         px(ctx, 7 + bShift, 27, '#241712', 3, 3);
-        px(ctx, 12 - bShift, 22, '#3b1d12', 3, 5);
+        px(ctx, 12 - bShift, 22, '#3d1f14', 3, 5);
         px(ctx, 12 - bShift, 27, '#241712', 3, 3);
-        px(ctx, 20 + fShift, 21, '#3b1d12', 3, 5);
+        px(ctx, 20 + fShift, 21, '#3d1f14', 3, 5);
         px(ctx, 20 + fShift, 26, '#241712', 3, 2);
         fillPixelEllipse(ctx, 14, 18 + dip, 8, 6, '#5c3120');
-        fillPixelEllipse(ctx, 14, 16 + dip, 6, 4, '#7a442d');
+        fillPixelEllipse(ctx, 13, 16 + dip, 6, 4, '#7e4730');
+        px(ctx, 9, 13 + dip, '#9c5d40', 5, 2);
         px(ctx, 10, 10 + dip, '#361c12', 10, 4);
-        px(ctx, 13, 9 + dip, '#4a2618', 7, 2);
-        // Head receding up-right + rear of ears + subtle tusk/snout edge
-        px(ctx, 17, 9 + dip, '#4a2618', 3, 3);
-        px(ctx, 22, 10 + dip, '#4a2618', 3, 3);
-        fillPixelEllipse(ctx, 21, 15 + dip, 5, 4, '#6b3a26');
+        px(ctx, 13, 9 + dip, '#542d1d', 7, 2);
+        px(ctx, 17, 9 + dip, '#542d1d', 3, 3);
+        px(ctx, 22, 10 + dip, '#422014', 3, 3);
+        fillPixelEllipse(ctx, 21, 15 + dip, 5, 4, '#6e3c27');
         px(ctx, 25, 16 + dip, '#a86452', 3, 3);
-        px(ctx, 26, 14 + dip, '#fff8e6', 2, 2);
-        // Curled tail on rear-left rump
+        px(ctx, 26, 14 + dip, '#f5ebcf', 2, 2);
         px(ctx, 5, 17 + dip, '#361c12', 3, 2);
-        px(ctx, 4, 15 + dip, '#7a442d', 2, 2);
+        px(ctx, 4, 15 + dip, '#7e4730', 2, 2);
         return;
       }
 
-      // Side profile with real 4-frame articulated hooves!
+      // Side profile with 4 articulated hooves & sunlit shoulder ridge
       const fA = stepA ? 2 : stepB ? -2 : 0;
       const bA = stepA ? -2 : stepB ? 2 : 0;
-      px(ctx, 3, 15 + dip, '#472417', 2, 2);
+      px(ctx, 3, 15 + dip, '#4f291a', 2, 2);
       px(ctx, 2, 13 + dip, '#5c3120', 2, 2);
-      px(ctx, 7 + bA, 22, '#472417', 3, 5);
+      px(ctx, 7 + bA, 22, '#4f291a', 3, 5);
       px(ctx, 7 + bA, 27, '#241712', 3, 3);
-      px(ctx, 11 - bA, 23, '#3b1d12', 3, 4);
+      px(ctx, 11 - bA, 23, '#3d1f14', 3, 4);
       px(ctx, 11 - bA, 27, '#241712', 3, 3);
-      px(ctx, 19 + fA, 22, '#472417', 3, 5);
+      px(ctx, 19 + fA, 22, '#4f291a', 3, 5);
       px(ctx, 19 + fA, 27, '#241712', 3, 3);
-      px(ctx, 22 - fA, 23, '#3b1d12', 3, 4);
+      px(ctx, 22 - fA, 23, '#3d1f14', 3, 4);
       px(ctx, 22 - fA, 27, '#241712', 3, 3);
       fillPixelEllipse(ctx, 14, 18 + dip, 9, 6, '#5c3120');
-      fillPixelEllipse(ctx, 15, 16 + dip, 7, 4, '#7a442d');
-      px(ctx, 10, 14 + dip, '#96583c', 8, 2);
+      fillPixelEllipse(ctx, 14, 16 + dip, 7, 4, '#7e4730');
+      px(ctx, 9, 13 + dip, '#a36243', 8, 2);
       px(ctx, 9, 10 + dip, '#361c12', 11, 3);
-      px(ctx, 11, 9 + dip, '#4a2618', 7, 2);
-      px(ctx, 18, 10 + dip, '#4a2618', 3, 3);
+      px(ctx, 11, 9 + dip, '#542d1d', 7, 2);
+      px(ctx, 18, 10 + dip, '#542d1d', 3, 3);
       px(ctx, 19, 11 + dip, '#8c5345', 1, 2);
-      fillPixelEllipse(ctx, 22, 17 + dip, 5, 5, '#6b3a26');
-      fillPixelEllipse(ctx, 23, 16 + dip, 3, 3, '#854b33');
+      fillPixelEllipse(ctx, 22, 17 + dip, 5, 5, '#6e3c27');
+      fillPixelEllipse(ctx, 22, 16 + dip, 3, 3, '#8c5138');
       px(ctx, 26, 17 + dip, '#a86452', 4, 4);
-      px(ctx, 27, 17 + dip, '#c47d6a', 2, 2);
-      px(ctx, 28, 18 + dip, '#381a14', 1, 2);
-      px(ctx, 21, 14 + dip, '#2b150d', 4, 1);
-      px(ctx, 22, 15 + dip, '#ff4f38', 2, 2);
-      px(ctx, 23, 15 + dip, '#ffe066', 1, 1);
+      px(ctx, 27, 17 + dip, '#cc8672', 2, 2);
+      px(ctx, 28, 18 + dip, INK, 1, 2);
+      px(ctx, 21, 14 + dip, INK, 4, 1);
+      px(ctx, 22, 15 + dip, INK, 2, 2);
+      px(ctx, 23, 15 + dip, '#f26444', 1, 2);
       px(ctx, 24, 20 + dip, '#d9ccb4', 3, 2);
-      px(ctx, 26, 18 + dip, '#fff8e6', 2, 3);
-      px(ctx, 27, 15 + dip, '#ffffff', 2, 3);
-      px(ctx, 28, 14 + dip, '#fff8e6', 1, 2);
+      px(ctx, 26, 18 + dip, '#f5ebcf', 2, 3);
+      px(ctx, 27, 15 + dip, '#fffdf5', 2, 3);
+      px(ctx, 28, 14 + dip, '#f5ebcf', 1, 2);
     }),
-    '#1a0f0a'
+    INK
   );
 }
 
@@ -302,138 +303,132 @@ function drawWolfDirectional(view: SpriteView5, frame: MonsterWalkFrame, isMovin
       if (view === 'down') {
         const lLift = stepA ? -2 : 0;
         const rLift = stepB ? -2 : 0;
-        // Bushy tail peeking high behind shoulder
-        px(ctx, 21, 14 + dip, '#565e6b', 4, 3);
-        px(ctx, 23, 13 + dip, '#cfd7e3', 2, 2);
-        // Legs
-        px(ctx, 10, 21 + lLift, '#565e6b', 3, 6);
-        px(ctx, 10, 27 + lLift, '#2d333d', 3, 3);
-        px(ctx, 19, 21 + rLift, '#565e6b', 3, 6);
-        px(ctx, 19, 27 + rLift, '#2d333d', 3, 3);
-        // Lean chest & cream ruff
-        fillPixelEllipse(ctx, 16, 18 + dip, 6, 5, '#646e7d');
-        px(ctx, 12, 17 + dip, '#d8dfe8', 8, 5);
-        // Pointed ears & wolf face
-        px(ctx, 9, 5 + dip, '#565e6b', 3, 5);
-        px(ctx, 20, 5 + dip, '#565e6b', 3, 5);
-        px(ctx, 10, 7 + dip, '#a88c8c', 1, 2);
-        px(ctx, 21, 7 + dip, '#a88c8c', 1, 2);
-        fillPixelEllipse(ctx, 16, 12 + dip, 6, 5, '#737d8c');
-        px(ctx, 13, 13 + dip, '#9aa5b5', 6, 4);
-        px(ctx, 14, 15 + dip, '#1e2229', 4, 2);
-        px(ctx, 12, 11 + dip, '#ffbe3b', 2, 2);
-        px(ctx, 18, 11 + dip, '#ffbe3b', 2, 2);
-        px(ctx, 13, 11 + dip, '#fff6c2', 1, 1);
-        px(ctx, 19, 11 + dip, '#fff6c2', 1, 1);
-        px(ctx, 13, 17 + dip, '#ffffff', 1, 1);
-        px(ctx, 18, 17 + dip, '#ffffff', 1, 1);
+        px(ctx, 21, 14 + dip, '#595f6b', 4, 3);
+        px(ctx, 23, 13 + dip, '#ded8cc', 2, 2);
+        px(ctx, 10, 21 + lLift, '#595f6b', 3, 6);
+        px(ctx, 10, 27 + lLift, '#2e3138', 3, 3);
+        px(ctx, 19, 21 + rLift, '#494e59', 3, 6);
+        px(ctx, 19, 27 + rLift, '#2e3138', 3, 3);
+        fillPixelEllipse(ctx, 16, 18 + dip, 6, 5, '#686f7d');
+        px(ctx, 12, 17 + dip, '#e3ddd0', 8, 5);
+        px(ctx, 9, 5 + dip, '#595f6b', 3, 5);
+        px(ctx, 20, 5 + dip, '#494e59', 3, 5);
+        px(ctx, 10, 7 + dip, '#b38d89', 1, 2);
+        px(ctx, 21, 7 + dip, '#9c7874', 1, 2);
+        fillPixelEllipse(ctx, 16, 12 + dip, 6, 5, '#767e8c');
+        px(ctx, 12, 8 + dip, '#9ea7b5', 6, 2);
+        px(ctx, 13, 13 + dip, '#a3abb8', 6, 4);
+        px(ctx, 14, 15 + dip, INK, 4, 2);
+        px(ctx, 12, 11 + dip, INK, 2, 2);
+        px(ctx, 18, 11 + dip, INK, 2, 2);
+        px(ctx, 13, 11 + dip, '#f5c242', 1, 2);
+        px(ctx, 18, 11 + dip, '#f5c242', 1, 2);
+        px(ctx, 13, 17 + dip, '#f6efe2', 1, 1);
+        px(ctx, 18, 17 + dip, '#f6efe2', 1, 1);
         return;
       }
 
       if (view === 'up') {
         const lLift = stepA ? -2 : 0;
         const rLift = stepB ? -2 : 0;
-        px(ctx, 10, 21 + lLift, '#565e6b', 3, 6);
-        px(ctx, 10, 27 + lLift, '#2d333d', 3, 3);
-        px(ctx, 19, 21 + rLift, '#565e6b', 3, 6);
-        px(ctx, 19, 27 + rLift, '#2d333d', 3, 3);
-        // Pointed ear backs & skull crown
-        px(ctx, 10, 5 + dip, '#565e6b', 3, 5);
-        px(ctx, 19, 5 + dip, '#565e6b', 3, 5);
-        fillPixelEllipse(ctx, 16, 11 + dip, 5, 4, '#737d8c');
-        // Silver-ash back & haunches
-        fillPixelEllipse(ctx, 16, 18 + dip, 6, 6, '#646e7d');
-        px(ctx, 13, 14 + dip, '#838fa1', 6, 4);
-        // Bushy swept wolf tail waving cleanly
+        px(ctx, 10, 21 + lLift, '#595f6b', 3, 6);
+        px(ctx, 10, 27 + lLift, '#2e3138', 3, 3);
+        px(ctx, 19, 21 + rLift, '#494e59', 3, 6);
+        px(ctx, 19, 27 + rLift, '#2e3138', 3, 3);
+        px(ctx, 10, 5 + dip, '#595f6b', 3, 5);
+        px(ctx, 19, 5 + dip, '#494e59', 3, 5);
+        fillPixelEllipse(ctx, 16, 11 + dip, 5, 4, '#767e8c');
+        px(ctx, 13, 8 + dip, '#9ea7b5', 5, 2);
+        fillPixelEllipse(ctx, 16, 18 + dip, 6, 6, '#686f7d');
+        px(ctx, 12, 14 + dip, '#8e97a6', 6, 4);
         const wag = stepA ? -2 : stepB ? 2 : 0;
-        px(ctx, 14 + wag, 19 + dip, '#565e6b', 4, 5);
-        px(ctx, 15 + wag, 23 + dip, '#cfd7e3', 3, 3);
+        px(ctx, 14 + wag, 19 + dip, '#595f6b', 4, 5);
+        px(ctx, 15 + wag, 23 + dip, '#ded8cc', 3, 3);
         return;
       }
 
       if (view === 'down_diag') {
         const fA = stepA ? 2 : stepB ? -2 : 0;
         const bA = stepA ? -2 : stepB ? 2 : 0;
-        px(ctx, 3, 15 + dip, '#565e6b', 5, 3);
-        px(ctx, 3, 16 + dip, '#cfd7e3', 2, 2);
-        px(ctx, 7 + bA, 21, '#565e6b', 3, 6);
-        px(ctx, 7 + bA, 27, '#2d333d', 3, 3);
-        px(ctx, 11 - bA, 22, '#434a54', 3, 5);
-        px(ctx, 11 - bA, 27, '#2d333d', 3, 3);
-        px(ctx, 17 - fA, 21, '#434a54', 3, 6);
-        px(ctx, 17 - fA, 27, '#2d333d', 3, 3);
-        px(ctx, 20 + fA, 21, '#565e6b', 3, 6);
-        px(ctx, 20 + fA, 27, '#2d333d', 3, 3);
-        fillPixelEllipse(ctx, 14, 18 + dip, 7, 5, '#646e7d');
-        fillPixelEllipse(ctx, 14, 16 + dip, 6, 3, '#838fa1');
-        px(ctx, 16, 16 + dip, '#d8dfe8', 6, 5);
-        // 3/4 Front lupine head with both glowing amber eyes!
-        px(ctx, 15, 6 + dip, '#565e6b', 2, 4);
-        px(ctx, 21, 6 + dip, '#646e7d', 2, 4);
-        fillPixelEllipse(ctx, 20, 12 + dip, 5, 4, '#737d8c');
-        px(ctx, 21, 13 + dip, '#9aa5b5', 6, 3);
-        px(ctx, 25, 14 + dip, '#1e2229', 2, 2);
-        px(ctx, 17, 11 + dip, '#ffbe3b', 2, 2);
-        px(ctx, 22, 11 + dip, '#ffbe3b', 2, 2);
-        px(ctx, 18, 11 + dip, '#fff6c2', 1, 1);
-        px(ctx, 23, 11 + dip, '#fff6c2', 1, 1);
-        px(ctx, 22, 16 + dip, '#ffffff', 4, 1);
+        px(ctx, 3, 15 + dip, '#595f6b', 5, 3);
+        px(ctx, 3, 16 + dip, '#ded8cc', 2, 2);
+        px(ctx, 7 + bA, 21, '#595f6b', 3, 6);
+        px(ctx, 7 + bA, 27, '#2e3138', 3, 3);
+        px(ctx, 11 - bA, 22, '#434852', 3, 5);
+        px(ctx, 11 - bA, 27, '#2e3138', 3, 3);
+        px(ctx, 17 - fA, 21, '#434852', 3, 6);
+        px(ctx, 17 - fA, 27, '#2e3138', 3, 3);
+        px(ctx, 20 + fA, 21, '#595f6b', 3, 6);
+        px(ctx, 20 + fA, 27, '#2e3138', 3, 3);
+        fillPixelEllipse(ctx, 14, 18 + dip, 7, 5, '#686f7d');
+        fillPixelEllipse(ctx, 13, 16 + dip, 6, 3, '#8e97a6');
+        px(ctx, 16, 16 + dip, '#e3ddd0', 6, 5);
+        px(ctx, 15, 6 + dip, '#595f6b', 2, 4);
+        px(ctx, 21, 6 + dip, '#686f7d', 2, 4);
+        fillPixelEllipse(ctx, 20, 12 + dip, 5, 4, '#767e8c');
+        px(ctx, 17, 9 + dip, '#9ea7b5', 5, 2);
+        px(ctx, 21, 13 + dip, '#a3abb8', 6, 3);
+        px(ctx, 25, 14 + dip, INK, 2, 2);
+        px(ctx, 17, 11 + dip, INK, 2, 2);
+        px(ctx, 22, 11 + dip, INK, 2, 2);
+        px(ctx, 18, 11 + dip, '#f5c242', 1, 2);
+        px(ctx, 23, 11 + dip, '#f5c242', 1, 2);
+        px(ctx, 22, 16 + dip, '#f6efe2', 4, 1);
         return;
       }
 
       if (view === 'up_diag') {
         const fA = stepA ? 2 : stepB ? -2 : 0;
         const bA = stepA ? -2 : stepB ? 2 : 0;
-        px(ctx, 7 + bA, 21, '#565e6b', 3, 6);
-        px(ctx, 7 + bA, 27, '#2d333d', 3, 3);
-        px(ctx, 12 - bA, 22, '#434a54', 3, 5);
-        px(ctx, 12 - bA, 27, '#2d333d', 3, 3);
-        px(ctx, 19 + fA, 20, '#434a54', 3, 6);
-        px(ctx, 19 + fA, 26, '#2d333d', 3, 2);
-        fillPixelEllipse(ctx, 14, 18 + dip, 7, 5, '#646e7d');
-        fillPixelEllipse(ctx, 14, 16 + dip, 6, 3, '#838fa1');
-        // Head receding NE + pointed ear backs + tiny nose edge
-        px(ctx, 17, 6 + dip, '#565e6b', 2, 4);
-        px(ctx, 21, 6 + dip, '#646e7d', 2, 4);
-        fillPixelEllipse(ctx, 20, 12 + dip, 5, 4, '#737d8c');
-        px(ctx, 24, 12 + dip, '#9aa5b5', 3, 2);
-        px(ctx, 26, 12 + dip, '#1e2229', 2, 2);
-        // Bushy tail streaming rear-left
-        px(ctx, 3, 17 + dip, '#565e6b', 6, 3);
-        px(ctx, 2, 18 + dip, '#cfd7e3', 3, 2);
+        px(ctx, 7 + bA, 21, '#595f6b', 3, 6);
+        px(ctx, 7 + bA, 27, '#2e3138', 3, 3);
+        px(ctx, 12 - bA, 22, '#434852', 3, 5);
+        px(ctx, 12 - bA, 27, '#2e3138', 3, 3);
+        px(ctx, 19 + fA, 20, '#434852', 3, 6);
+        px(ctx, 19 + fA, 26, '#2e3138', 3, 2);
+        fillPixelEllipse(ctx, 14, 18 + dip, 7, 5, '#686f7d');
+        fillPixelEllipse(ctx, 13, 16 + dip, 6, 3, '#8e97a6');
+        px(ctx, 17, 6 + dip, '#595f6b', 2, 4);
+        px(ctx, 21, 6 + dip, '#686f7d', 2, 4);
+        fillPixelEllipse(ctx, 20, 12 + dip, 5, 4, '#767e8c');
+        px(ctx, 24, 12 + dip, '#a3abb8', 3, 2);
+        px(ctx, 26, 12 + dip, INK, 2, 2);
+        px(ctx, 3, 17 + dip, '#595f6b', 6, 3);
+        px(ctx, 2, 18 + dip, '#ded8cc', 3, 2);
         return;
       }
 
-      // Side profile with 4 articulated legs!
+      // Side profile with 4 articulated legs
       const fA = stepA ? 2 : stepB ? -2 : 0;
       const bA = stepA ? -2 : stepB ? 2 : 0;
-      px(ctx, 2, 15 + dip, '#565e6b', 6, 3);
-      px(ctx, 3, 14 + dip, '#737d8c', 5, 2);
-      px(ctx, 2, 16 + dip, '#cfd7e3', 2, 2);
-      px(ctx, 8 + bA, 21, '#565e6b', 3, 6);
-      px(ctx, 8 + bA, 27, '#2d333d', 3, 3);
-      px(ctx, 12 - bA, 22, '#434a54', 3, 5);
-      px(ctx, 12 - bA, 27, '#2d333d', 3, 3);
-      px(ctx, 18 + fA, 21, '#565e6b', 3, 6);
-      px(ctx, 18 + fA, 27, '#2d333d', 3, 3);
-      px(ctx, 21 - fA, 22, '#434a54', 3, 5);
-      px(ctx, 21 - fA, 27, '#2d333d', 3, 3);
-      fillPixelEllipse(ctx, 14, 18 + dip, 8, 5, '#646e7d');
-      fillPixelEllipse(ctx, 14, 16 + dip, 7, 3, '#838fa1');
-      px(ctx, 10, 21 + dip, '#cfd7e3', 9, 2);
-      px(ctx, 18, 15 + dip, '#d8dfe8', 5, 5);
-      px(ctx, 18, 6 + dip, '#565e6b', 2, 5);
-      px(ctx, 21, 7 + dip, '#646e7d', 2, 4);
-      px(ctx, 19, 8 + dip, '#a88c8c', 1, 2);
-      fillPixelEllipse(ctx, 22, 13 + dip, 5, 4, '#737d8c');
-      px(ctx, 20, 10 + dip, '#9aa5b5', 5, 2);
-      px(ctx, 25, 13 + dip, '#8c97a8', 5, 3);
-      px(ctx, 28, 13 + dip, '#1e2229', 2, 2);
-      px(ctx, 25, 16 + dip, '#ffffff', 4, 1);
-      px(ctx, 22, 11 + dip, '#ffbe3b', 2, 2);
-      px(ctx, 23, 11 + dip, '#fff6c2', 1, 1);
+      px(ctx, 2, 15 + dip, '#595f6b', 6, 3);
+      px(ctx, 3, 14 + dip, '#767e8c', 5, 2);
+      px(ctx, 2, 16 + dip, '#ded8cc', 2, 2);
+      px(ctx, 8 + bA, 21, '#595f6b', 3, 6);
+      px(ctx, 8 + bA, 27, '#2e3138', 3, 3);
+      px(ctx, 12 - bA, 22, '#434852', 3, 5);
+      px(ctx, 12 - bA, 27, '#2e3138', 3, 3);
+      px(ctx, 18 + fA, 21, '#595f6b', 3, 6);
+      px(ctx, 18 + fA, 27, '#2e3138', 3, 3);
+      px(ctx, 21 - fA, 22, '#434852', 3, 5);
+      px(ctx, 21 - fA, 27, '#2e3138', 3, 3);
+      fillPixelEllipse(ctx, 14, 18 + dip, 8, 5, '#686f7d');
+      fillPixelEllipse(ctx, 13, 16 + dip, 7, 3, '#8e97a6');
+      px(ctx, 9, 14 + dip, '#adb6c4', 6, 2);
+      px(ctx, 10, 21 + dip, '#ded8cc', 9, 2);
+      px(ctx, 18, 15 + dip, '#e3ddd0', 5, 5);
+      px(ctx, 18, 6 + dip, '#595f6b', 2, 5);
+      px(ctx, 21, 7 + dip, '#686f7d', 2, 4);
+      px(ctx, 19, 8 + dip, '#b38d89', 1, 2);
+      fillPixelEllipse(ctx, 22, 13 + dip, 5, 4, '#767e8c');
+      px(ctx, 20, 10 + dip, '#a3abb8', 5, 2);
+      px(ctx, 25, 13 + dip, '#8e97a6', 5, 3);
+      px(ctx, 28, 13 + dip, INK, 2, 2);
+      px(ctx, 25, 16 + dip, '#f6efe2', 4, 1);
+      px(ctx, 22, 11 + dip, INK, 2, 2);
+      px(ctx, 23, 11 + dip, '#f5c242', 1, 2);
     }),
-    '#151820'
+    INK
   );
 }
 
@@ -445,27 +440,26 @@ function drawSpiderDirectional(view: SpriteView5, frame: MonsterWalkFrame, isMov
   return applyPixelOutline(
     makeCanvas(32, 32, (ctx) => {
       if (view === 'side') {
-        // Side-crawling spider facing right: bulbous abdomen rear-left, cephalothorax & ruby eyes right, 4 visible pairs scurrying!
         const xs = [6, 11, 16, 21];
         xs.forEach((lx, i) => {
           const dy = i % 2 === 0 ? scurry : -scurry;
-          px(ctx, lx, 19, '#2e262b', 2, 5);
-          px(ctx, lx + (i < 2 ? -2 : 1), 23 + dy, '#241e22', 2, 5);
-          px(ctx, lx, 19, '#4f434a', 1, 3);
+          px(ctx, lx, 19, '#362a30', 2, 5);
+          px(ctx, lx + (i < 2 ? -2 : 1), 23 + dy, '#241c20', 2, 5);
+          px(ctx, lx, 19, '#5e4c56', 1, 3);
         });
-        fillPixelEllipse(ctx, 11, 16, 7, 6, '#332a30');
-        fillPixelEllipse(ctx, 10, 14, 5, 4, '#4d4048');
-        px(ctx, 9, 13, '#6e5e68', 3, 2);
-        fillPixelEllipse(ctx, 21, 19, 5, 4, '#3d3238');
-        px(ctx, 23, 18, '#ff4d4d', 2, 2);
-        px(ctx, 25, 19, '#ff8a80', 1, 1);
-        px(ctx, 24, 22, '#6e5e68', 2, 2);
+        fillPixelEllipse(ctx, 11, 16, 7, 6, '#362b33');
+        fillPixelEllipse(ctx, 10, 14, 5, 4, '#54434f');
+        px(ctx, 8, 12, '#7d6876', 4, 2);
+        px(ctx, 10, 16, '#b83d3d', 2, 2); // woodland spider marking
+        fillPixelEllipse(ctx, 21, 19, 5, 4, '#42343d');
+        px(ctx, 23, 18, '#f05248', 2, 2);
+        px(ctx, 25, 19, '#ff9c8a', 1, 1);
+        px(ctx, 24, 22, '#7d6876', 2, 2);
         return;
       }
 
       if (view === 'down_diag' || view === 'up_diag') {
         const isBack = view === 'up_diag';
-        // Angled 8 legs alternating cleanly
         const pairs: Array<[number, number]> = [
           [9, 4],
           [13, 2],
@@ -474,28 +468,28 @@ function drawSpiderDirectional(view: SpriteView5, frame: MonsterWalkFrame, isMov
         ];
         pairs.forEach(([y0, xOut], i) => {
           const d = i % 2 === 0 ? scurry : -scurry;
-          px(ctx, xOut, y0 + d, '#2e262b', 6, 2);
-          px(ctx, xOut - 1, y0 + 2 + d, '#241e22', 2, 3);
-          px(ctx, 26 - xOut, y0 - d, '#2e262b', 6, 2);
-          px(ctx, 31 - xOut, y0 + 2 - d, '#241e22', 2, 3);
+          px(ctx, xOut, y0 + d, '#362a30', 6, 2);
+          px(ctx, xOut - 1, y0 + 2 + d, '#241c20', 2, 3);
+          px(ctx, 26 - xOut, y0 - d, '#362a30', 6, 2);
+          px(ctx, 31 - xOut, y0 + 2 - d, '#241c20', 2, 3);
         });
         if (!isBack) {
-          fillPixelEllipse(ctx, 13, 13, 7, 6, '#332a30');
-          fillPixelEllipse(ctx, 12, 11, 5, 4, '#4d4048');
-          fillPixelEllipse(ctx, 19, 20, 5, 4, '#3d3238');
-          px(ctx, 18, 20, '#ff4d4d', 2, 2);
-          px(ctx, 21, 20, '#ff4d4d', 2, 2);
-          px(ctx, 20, 19, '#ff8a80', 1, 1);
+          fillPixelEllipse(ctx, 13, 13, 7, 6, '#362b33');
+          fillPixelEllipse(ctx, 12, 11, 5, 4, '#54434f');
+          px(ctx, 10, 9, '#7d6876', 3, 2);
+          fillPixelEllipse(ctx, 19, 20, 5, 4, '#42343d');
+          px(ctx, 18, 20, '#f05248', 2, 2);
+          px(ctx, 21, 20, '#f05248', 2, 2);
+          px(ctx, 20, 19, '#ff9c8a', 1, 1);
         } else {
-          fillPixelEllipse(ctx, 19, 13, 5, 4, '#3d3238');
-          fillPixelEllipse(ctx, 13, 19, 7, 6, '#332a30');
-          fillPixelEllipse(ctx, 12, 17, 5, 4, '#4d4048');
-          px(ctx, 11, 16, '#6e5e68', 3, 2);
+          fillPixelEllipse(ctx, 19, 13, 5, 4, '#42343d');
+          fillPixelEllipse(ctx, 13, 19, 7, 6, '#362b33');
+          fillPixelEllipse(ctx, 12, 17, 5, 4, '#54434f');
+          px(ctx, 11, 16, '#7d6876', 3, 2);
         }
         return;
       }
 
-      // Straight South (down) or straight North (up) with 8 scurrying legs!
       const legPairs: Array<[number, number]> = [
         [7, 4],
         [11, 2],
@@ -504,30 +498,30 @@ function drawSpiderDirectional(view: SpriteView5, frame: MonsterWalkFrame, isMov
       ];
       legPairs.forEach(([y0, xOut], i) => {
         const d = i % 2 === 0 ? scurry : -scurry;
-        px(ctx, xOut, y0 + d, '#2e262b', 6, 2);
-        px(ctx, xOut, y0 + d, '#4f434a', 4, 1);
-        px(ctx, xOut - 1, y0 + 2 + d, '#241e22', 2, 3);
-        px(ctx, 26 - xOut, y0 - d, '#2e262b', 6, 2);
-        px(ctx, 28 - xOut, y0 - d, '#4f434a', 4, 1);
-        px(ctx, 31 - xOut, y0 + 2 - d, '#241e22', 2, 3);
+        px(ctx, xOut, y0 + d, '#362a30', 6, 2);
+        px(ctx, xOut, y0 + d, '#5e4c56', 4, 1);
+        px(ctx, xOut - 1, y0 + 2 + d, '#241c20', 2, 3);
+        px(ctx, 26 - xOut, y0 - d, '#362a30', 6, 2);
+        px(ctx, 28 - xOut, y0 - d, '#5e4c56', 4, 1);
+        px(ctx, 31 - xOut, y0 + 2 - d, '#241c20', 2, 3);
       });
       if (view === 'down') {
-        fillPixelEllipse(ctx, 16, 14, 7, 7, '#332a30');
-        fillPixelEllipse(ctx, 15, 12, 5, 5, '#4d4048');
-        px(ctx, 14, 10, '#6e5e68', 3, 2);
-        fillPixelEllipse(ctx, 16, 21, 5, 4, '#3d3238');
-        px(ctx, 13, 21, '#ff4d4d', 2, 2);
-        px(ctx, 17, 21, '#ff4d4d', 2, 2);
-        px(ctx, 15, 20, '#ff8a80', 2, 1);
+        fillPixelEllipse(ctx, 16, 14, 7, 7, '#362b33');
+        fillPixelEllipse(ctx, 15, 12, 5, 5, '#54434f');
+        px(ctx, 14, 10, '#7d6876', 3, 2);
+        px(ctx, 15, 14, '#b83d3d', 2, 2);
+        fillPixelEllipse(ctx, 16, 21, 5, 4, '#42343d');
+        px(ctx, 13, 21, '#f05248', 2, 2);
+        px(ctx, 17, 21, '#f05248', 2, 2);
+        px(ctx, 15, 20, '#ff9c8a', 2, 1);
       } else {
-        // Walking North: head receding up top, bulbous glossy abdomen foreground!
-        fillPixelEllipse(ctx, 16, 10, 5, 4, '#3d3238');
-        fillPixelEllipse(ctx, 16, 18, 7, 7, '#332a30');
-        fillPixelEllipse(ctx, 15, 16, 5, 5, '#4d4048');
-        px(ctx, 14, 15, '#6e5e68', 3, 2);
+        fillPixelEllipse(ctx, 16, 10, 5, 4, '#42343d');
+        fillPixelEllipse(ctx, 16, 18, 7, 7, '#362b33');
+        fillPixelEllipse(ctx, 15, 16, 5, 5, '#54434f');
+        px(ctx, 14, 15, '#7d6876', 3, 2);
       }
     }),
-    '#141013'
+    INK
   );
 }
 
@@ -541,22 +535,29 @@ function drawCrabDirectional(
   isMoving: boolean
 ): HTMLCanvasElement {
   const sc = isMoving ? (frame === 0 ? -1 : frame === 2 ? 1 : 0) : 0;
-  const shell = isKing ? '#b91c1c' : '#e85d35';
-  const shellD = isKing ? '#991b1b' : '#d44824';
-  const shellHi = isKing ? '#dc2626' : '#f97d4b';
-  const shine = isKing ? '#fb7185' : '#ffb284';
-  const legA = isKing ? '#7f1d1d' : '#b84222';
-  const legB = isKing ? '#5c1111' : '#8f2d14';
-  const belly = isKing ? '#fde68a' : '#f6c89f';
-  const outline = isKing ? '#1e0707' : '#240b06';
+  const shell = isKing ? '#bd2a2a' : '#df5d36';
+  const shellD = isKing ? '#8f1f1f' : '#b83e1f';
+  const shellHi = isKing ? '#e6554e' : '#f79563';
+  const shine = isKing ? '#ff9c8a' : '#ffc49c';
+  const legA = isKing ? '#852222' : '#c44b29';
+  const legB = isKing ? '#5e1414' : '#943217';
+  const belly = isKing ? '#f2d99b' : '#f0cca0';
+  const bellyD = isKing ? '#cfa963' : '#cfa374';
+
+  const drawCrabEye = (ctx: CanvasRenderingContext2D, x: number, y: number): void => {
+    px(ctx, x, y, INK, 2, 2);
+    px(ctx, x, y, isKing ? WARM_BRASS.hi : '#fff3db', 1, 1);
+  };
 
   return applyPixelOutline(
     makeCanvas(32, 32, (ctx) => {
-      // Grounded scuttling legs (y=22..28)
-      px(ctx, 4, 23 + sc, legB, 2, 5);
+      // Grounded scuttling legs angled naturally onto the sand (y=21..28)
+      px(ctx, 5, 22 + sc, legA, 3, 2);
+      px(ctx, 4, 24 + sc, legB, 2, 4);
       px(ctx, 8, 24 - sc, legA, 2, 4);
       px(ctx, 11, 25 + sc, legB, 2, 3);
-      px(ctx, 26, 23 - sc, legB, 2, 5);
+      px(ctx, 24, 22 - sc, legB, 3, 2);
+      px(ctx, 26, 24 - sc, legB, 2, 4);
       px(ctx, 22, 24 + sc, legA, 2, 4);
       px(ctx, 19, 25 - sc, legB, 2, 3);
 
@@ -564,80 +565,89 @@ function drawCrabDirectional(
       const isSide = view === 'side';
       const sx = view === 'down_diag' ? 1 : isSide ? 2 : view === 'up_diag' ? -1 : 0;
 
-      // Carapace
-      px(ctx, 8, 15, shell, 16, 10);
-      px(ctx, 6, 17, shellD, 20, 6);
-      px(ctx, 9, 14, shellHi, 14, 3);
-      px(ctx, 11 + sx, 15, shine, 6, 2);
+      // Sculpted domed carapace (smooth ellipse with sunlit top-left ridge & warm bottom-right shade)
+      const rx = isKing ? 10 : 9;
+      const ry = isKing ? 6 : 5;
+      fillPixelEllipse(ctx, 16, 20, rx, ry, shellD);
+      fillPixelEllipse(ctx, 15, 19, rx - 2, ry - 1, shell);
+      px(ctx, 10 + Math.min(sx, 1), 15, shellHi, isKing ? 10 : 8, 2);
+      px(ctx, 11 + Math.min(sx, 1), 15, shine, 5, 1);
+      px(ctx, 20, 20, legB, 4, 3);
       if (!isBack) {
-        px(ctx, 9, 23, belly, 14, 2);
+        px(ctx, 10, 23, belly, 12, 2);
+        px(ctx, 18, 23, bellyD, 4, 2);
       }
 
-      // Pincers positioned per direction
+      // Sculpted curved pincers positioned per direction
       if (isSide) {
-        px(ctx, 22, 15, shellD, 5, 4);
-        px(ctx, 24, 10 + sc, shellHi, 6, 6);
-        px(ctx, 27, 10 + sc, '#1a0c08', 1, 2);
-        px(ctx, 19, 12 - sc, shellD, 4, 4);
+        px(ctx, 22, 16, shellD, 4, 4);
+        fillPixelEllipse(ctx, 26, 13 + sc, 3, 3, shell);
+        px(ctx, 24, 11 + sc, shellHi, 3, 2);
+        px(ctx, 27, 10 + sc, INK, 1, 2);
+        fillPixelEllipse(ctx, 21, 13 - sc, 2, 2, shellD);
       } else if (view === 'down_diag') {
-        px(ctx, 5, 15, shellD, 4, 4);
-        px(ctx, 4, 12 - sc, shellHi, 4, 4);
-        px(ctx, 24, 14, shellD, 4, 4);
-        px(ctx, 24, 10 + sc, shellHi, 6, 5);
-        px(ctx, 27, 10 + sc, '#1a0c08', 1, 2);
+        px(ctx, 5, 16, shellD, 3, 3);
+        fillPixelEllipse(ctx, 6, 13 - sc, 2, 2, shell);
+        px(ctx, 23, 15, shellD, 4, 4);
+        fillPixelEllipse(ctx, 26, 12 + sc, 3, 3, shell);
+        px(ctx, 25, 10 + sc, shellHi, 3, 2);
+        px(ctx, 27, 10 + sc, INK, 1, 2);
       } else if (view === 'up_diag') {
-        px(ctx, 24, 13, shellD, 4, 4);
-        px(ctx, 25, 10 + sc, shellHi, 4, 4);
+        px(ctx, 23, 14, shellD, 3, 3);
+        fillPixelEllipse(ctx, 26, 12 + sc, 2, 2, shell);
       } else if (view === 'down') {
-        px(ctx, 4, 15, shellD, 4, 4);
-        px(ctx, 2, 11 + sc, shellHi, 5, 5);
-        px(ctx, 4, 11 + sc, '#1a0c08', 1, 2);
-        px(ctx, 24, 15, shellD, 4, 4);
-        px(ctx, 25, 11 - sc, shellHi, 5, 5);
-        px(ctx, 27, 11 - sc, '#1a0c08', 1, 2);
+        px(ctx, 4, 16, shellD, 4, 3);
+        fillPixelEllipse(ctx, 5, 13 + sc, 3, 3, shell);
+        px(ctx, 3, 11 + sc, shellHi, 3, 2);
+        px(ctx, 5, 10 + sc, INK, 1, 2);
+        px(ctx, 24, 16, shellD, 4, 3);
+        fillPixelEllipse(ctx, 27, 13 - sc, 3, 3, shellD);
+        px(ctx, 26, 11 - sc, shell, 2, 2);
+        px(ctx, 27, 10 - sc, INK, 1, 2);
       } else {
-        // North back: trailing pincer tips visible outside front carapace
-        px(ctx, 4, 13 + sc, shellD, 4, 4);
-        px(ctx, 24, 13 - sc, shellD, 4, 4);
+        // North back: rounded pincer shoulders visible outside rear carapace
+        fillPixelEllipse(ctx, 6, 15 + sc, 2, 2, shellD);
+        fillPixelEllipse(ctx, 26, 15 - sc, 2, 2, shellD);
       }
 
-      // Eyes (hidden on straight up, peeking on up_diag!)
+      // Delicate coral eye stalks + compact 2x2 warm-ink eyes (no giant 3x3 black boxes!)
       if (view === 'down') {
-        px(ctx, 11, 11, shellD, 2, 3);
-        px(ctx, 19, 11, shellD, 2, 3);
-        px(ctx, 10, 9, '#18181b', 3, 3);
-        px(ctx, 19, 9, '#18181b', 3, 3);
-        px(ctx, 11, 9, isKing ? '#facc15' : '#ffffff', 1, 1);
-        px(ctx, 20, 9, isKing ? '#facc15' : '#ffffff', 1, 1);
+        px(ctx, 12, 13, shellD, 2, 3);
+        px(ctx, 18, 13, shellD, 2, 3);
+        px(ctx, 11, 11, shell, 3, 2);
+        px(ctx, 18, 11, shellD, 3, 2);
+        drawCrabEye(ctx, 12, 11);
+        drawCrabEye(ctx, 18, 11);
       } else if (view === 'down_diag') {
-        px(ctx, 13, 11, shellD, 2, 3);
-        px(ctx, 21, 11, shellD, 2, 3);
-        px(ctx, 12, 9, '#18181b', 3, 3);
-        px(ctx, 20, 9, '#18181b', 3, 3);
-        px(ctx, 13, 9, isKing ? '#facc15' : '#ffffff', 1, 1);
-        px(ctx, 21, 9, isKing ? '#facc15' : '#ffffff', 1, 1);
+        px(ctx, 13, 13, shellD, 2, 3);
+        px(ctx, 19, 13, shellD, 2, 3);
+        px(ctx, 12, 11, shell, 3, 2);
+        px(ctx, 19, 11, shellD, 3, 2);
+        drawCrabEye(ctx, 13, 11);
+        drawCrabEye(ctx, 20, 11);
       } else if (view === 'side') {
-        px(ctx, 18, 11, shellD, 2, 3);
-        px(ctx, 22, 11, shellD, 2, 3);
-        px(ctx, 18, 9, '#18181b', 3, 3);
-        px(ctx, 22, 9, '#18181b', 2, 3);
-        px(ctx, 19, 9, isKing ? '#facc15' : '#ffffff', 1, 1);
-      } else if (view === 'up_diag') {
+        px(ctx, 17, 13, shellD, 2, 3);
+        px(ctx, 21, 13, shellD, 2, 3);
+        px(ctx, 17, 11, shell, 2, 2);
         px(ctx, 21, 11, shellD, 2, 2);
-        px(ctx, 21, 10, '#18181b', 2, 2);
+        drawCrabEye(ctx, 18, 11);
+        drawCrabEye(ctx, 21, 11);
+      } else if (view === 'up_diag') {
+        px(ctx, 20, 13, shellD, 2, 2);
+        px(ctx, 20, 11, INK, 2, 2);
       }
 
-      // Royal Golden Crown for King Pinch!
+      // Burnished brass jeweled crown for King Pinch
       if (isKing) {
-        px(ctx, 11 + sx, 9, '#d97706', 10, 4);
-        px(ctx, 11 + sx, 6, '#facc15', 2, 4);
-        px(ctx, 15 + sx, 5, '#fde047', 2, 5);
-        px(ctx, 19 + sx, 6, '#facc15', 2, 4);
-        px(ctx, 12 + sx, 10, '#fef08a', 8, 2);
-        if (!isBack) px(ctx, 15 + sx, 10, '#38bdf8', 2, 2);
+        px(ctx, 11 + sx, 9, WARM_BRASS.dark, 10, 4);
+        px(ctx, 11 + sx, 6, WARM_BRASS.lit, 2, 4);
+        px(ctx, 15 + sx, 5, WARM_BRASS.hi, 2, 5);
+        px(ctx, 19 + sx, 6, WARM_BRASS.mid, 2, 4);
+        px(ctx, 12 + sx, 10, WARM_BRASS.hi, 8, 2);
+        if (!isBack) px(ctx, 15 + sx, 10, '#4bb8e8', 2, 2);
       }
     }),
-    outline
+    INK
   );
 }
 
@@ -649,109 +659,109 @@ function drawBeetleDirectional(view: SpriteView5, frame: MonsterWalkFrame, isMov
   return applyPixelOutline(
     makeCanvas(32, 32, (ctx) => {
       if (view === 'side') {
-        // Side-profile armored beetle facing right
         for (const [lx, i] of [
           [7, 0],
           [13, 1],
           [19, 2]
         ] as const) {
           const dy = i % 2 === 0 ? sc : -sc;
-          px(ctx, lx, 22, '#451a03', 2, 4);
-          px(ctx, lx + (i === 0 ? -1 : 1), 25 + dy, '#78350f', 2, 3);
+          px(ctx, lx, 22, OAK_WOOD.deep, 2, 4);
+          px(ctx, lx + (i === 0 ? -1 : 1), 25 + dy, OAK_WOOD.dark, 2, 3);
         }
-        fillPixelEllipse(ctx, 13, 17, 9, 6, '#92400e');
-        fillPixelEllipse(ctx, 12, 15, 7, 4, '#b45309');
-        px(ctx, 9, 13, '#f59e0b', 5, 2);
-        px(ctx, 10, 13, '#fde68a', 3, 1);
-        px(ctx, 14, 16, '#34d399', 4, 3);
-        // Head + amber eye + forward pincer horn
-        px(ctx, 21, 16, '#451a03', 6, 7);
-        px(ctx, 23, 18, '#facc15', 2, 2);
-        px(ctx, 27, 19, '#d97706', 3, 3);
-        px(ctx, 28, 17, '#f59e0b', 2, 2);
-        px(ctx, 23, 13, '#d97706', 2, 3);
+        fillPixelEllipse(ctx, 13, 17, 9, 6, '#7d4418');
+        fillPixelEllipse(ctx, 12, 15, 7, 4, '#a86022');
+        px(ctx, 8, 12, WARM_BRASS.lit, 6, 2);
+        px(ctx, 9, 12, WARM_BRASS.hi, 3, 1);
+        px(ctx, 14, 16, '#4eb87a', 4, 3);
+        px(ctx, 15, 16, '#8ee0ad', 2, 1);
+        fillPixelEllipse(ctx, 23, 19, 4, 4, '#4a2610');
+        px(ctx, 23, 18, INK, 2, 2);
+        px(ctx, 24, 18, WARM_BRASS.hi, 1, 2);
+        px(ctx, 27, 19, WARM_BRASS.mid, 3, 3);
+        px(ctx, 28, 17, WARM_BRASS.lit, 2, 2);
+        px(ctx, 23, 13, WARM_BRASS.mid, 2, 3);
         return;
       }
 
       // Grounded 6-leg scuttle
-      px(ctx, 5, 22 + sc, '#78350f', 2, 5);
-      px(ctx, 8, 24 - sc, '#451a03', 2, 4);
-      px(ctx, 12, 25 + sc, '#78350f', 2, 3);
-      px(ctx, 25, 22 - sc, '#78350f', 2, 5);
-      px(ctx, 22, 24 + sc, '#451a03', 2, 4);
-      px(ctx, 18, 25 - sc, '#78350f', 2, 3);
+      px(ctx, 5, 22 + sc, OAK_WOOD.dark, 2, 5);
+      px(ctx, 8, 24 - sc, OAK_WOOD.deep, 2, 4);
+      px(ctx, 12, 25 + sc, OAK_WOOD.dark, 2, 3);
+      px(ctx, 25, 22 - sc, OAK_WOOD.dark, 2, 5);
+      px(ctx, 22, 24 + sc, OAK_WOOD.deep, 2, 4);
+      px(ctx, 18, 25 - sc, OAK_WOOD.dark, 2, 3);
 
       const isBack = view === 'up' || view === 'up_diag';
       const sx = view === 'down_diag' ? 1 : view === 'up_diag' ? -1 : 0;
-      px(ctx, 8, 12, '#92400e', 16, 13);
-      px(ctx, 7, 14, '#78350f', 18, 9);
-      px(ctx, 10, 11, '#b45309', 12, 4);
-      px(ctx, 11 + sx, 13, '#f59e0b', 5, 3);
-      px(ctx, 12 + sx, 13, '#fde68a', 3, 1);
-      px(ctx, 16 + sx, 12, '#451a03', 1, 12);
-      px(ctx, 18, 15, '#34d399', 4, 3);
+      fillPixelEllipse(ctx, 16, 17, 9, 7, '#7d4418');
+      fillPixelEllipse(ctx, 15, 16, 7, 5, '#a86022');
+      px(ctx, 10 + sx, 12, WARM_BRASS.lit, 6, 3);
+      px(ctx, 11 + sx, 12, WARM_BRASS.hi, 3, 1);
+      px(ctx, 16 + sx, 11, OAK_WOOD.deep, 1, 12);
+      px(ctx, 18, 15, '#4eb87a', 4, 3);
+      px(ctx, 19, 15, '#8ee0ad', 2, 1);
 
       if (!isBack) {
         const hx = view === 'down_diag' ? 12 : 10;
-        px(ctx, hx, 20, '#451a03', 12, 5);
-        px(ctx, hx + 2, 21, '#facc15', 2, 2);
-        px(ctx, hx + 8, 21, '#facc15', 2, 2);
-        px(ctx, hx - 1, 25, '#d97706', 3, 3);
-        px(ctx, hx + 10, 25, '#d97706', 3, 3);
-        px(ctx, hx + 1, 8, '#92400e', 2, 3);
-        px(ctx, hx + 9, 8, '#92400e', 2, 3);
+        fillPixelEllipse(ctx, hx + 6, 23, 6, 3, '#4a2610');
+        px(ctx, hx + 2, 22, INK, 2, 2);
+        px(ctx, hx + 8, 22, INK, 2, 2);
+        px(ctx, hx + 2, 22, WARM_BRASS.hi, 1, 2);
+        px(ctx, hx + 8, 22, WARM_BRASS.hi, 1, 2);
+        px(ctx, hx - 1, 25, WARM_BRASS.mid, 3, 3);
+        px(ctx, hx + 10, 25, WARM_BRASS.dark, 3, 3);
+        px(ctx, hx + 1, 8, OAK_WOOD.mid, 2, 3);
+        px(ctx, hx + 9, 8, OAK_WOOD.dark, 2, 3);
       } else {
-        // North / NE back: curved antennae peeking above top shell, smooth rear elytra!
-        px(ctx, 11 + (view === 'up_diag' ? 2 : 0), 8, '#92400e', 2, 3);
-        px(ctx, 19 + (view === 'up_diag' ? 1 : 0), 8, '#92400e', 2, 3);
+        px(ctx, 11 + (view === 'up_diag' ? 2 : 0), 8, OAK_WOOD.mid, 2, 3);
+        px(ctx, 19 + (view === 'up_diag' ? 1 : 0), 8, OAK_WOOD.dark, 2, 3);
       }
     }),
-    '#1c0a00'
+    INK
   );
 }
 
 // ====================================================================================================
-// 7. MOSS WISP (slime_crystal) — 5 views of hovering spirit orb!
+// 7. MOSS WISP (slime_crystal) — 5 views of sculpted hovering spirit teardrop!
 // ====================================================================================================
 function drawMossWispDirectional(view: SpriteView5, frame: MonsterWalkFrame): HTMLCanvasElement {
   const pulse = frame === 1 ? -1 : frame === 3 ? 1 : 0;
   const isBack = view === 'up' || view === 'up_diag';
+  const drawWispEye = (ctx: CanvasRenderingContext2D, x: number, y: number): void => {
+    px(ctx, x, y, '#0b3833', 2, 2);
+    px(ctx, x, y, '#bdf7ea', 1, 1);
+  };
   return applyPixelOutline(
     makeCanvas(32, 32, (ctx) => {
-      px(ctx, 10, 7, '#0f766e', 12, 14);
-      px(ctx, 8, 9, '#0d9488', 16, 10);
-      px(ctx, 11, 6, '#14b8a6', 10, 3);
-      px(ctx, 11, 9, '#2dd4bf', 10, 10);
-      px(ctx, 13, 10, '#99f6e4', 6, 7);
-      px(ctx, 14, 11, '#ecfeff', 4, 4);
-      px(ctx, 12, 5 + pulse, '#4ade80', 3, 3);
-      px(ctx, 17, 4 - pulse, '#22c55e', 4, 3);
+      fillPixelEllipse(ctx, 16, 14, 8, 7, '#1a7a6e');
+      fillPixelEllipse(ctx, 15, 13, 6, 5, '#34b59e');
+      fillPixelEllipse(ctx, 14, 12, 4, 3, '#88edd8');
+      px(ctx, 13, 10, '#dcfcf4', 3, 2);
+      px(ctx, 12, 5 + pulse, MOSS_GREEN.mid, 3, 3);
+      px(ctx, 12, 5 + pulse, MOSS_GREEN.hi, 2, 1);
+      px(ctx, 16, 4 - pulse, MOSS_GREEN.lit, 4, 3);
+      px(ctx, 17, 4 - pulse, MOSS_GREEN.hi, 2, 1);
       if (view === 'down') {
-        px(ctx, 12, 13, '#042f2e', 2, 3);
-        px(ctx, 18, 13, '#042f2e', 2, 3);
-        px(ctx, 12, 13, '#ffffff', 1, 1);
-        px(ctx, 18, 13, '#ffffff', 1, 1);
+        drawWispEye(ctx, 13, 13);
+        drawWispEye(ctx, 18, 13);
       } else if (view === 'down_diag') {
-        px(ctx, 14, 13, '#042f2e', 2, 3);
-        px(ctx, 19, 13, '#042f2e', 2, 3);
-        px(ctx, 14, 13, '#ffffff', 1, 1);
-        px(ctx, 19, 13, '#ffffff', 1, 1);
+        drawWispEye(ctx, 14, 13);
+        drawWispEye(ctx, 19, 13);
       } else if (view === 'side') {
-        px(ctx, 17, 13, '#042f2e', 2, 3);
-        px(ctx, 21, 13, '#042f2e', 2, 3);
-        px(ctx, 18, 13, '#ffffff', 1, 1);
+        drawWispEye(ctx, 17, 13);
+        drawWispEye(ctx, 21, 13);
       } else if (view === 'up_diag') {
-        px(ctx, 21, 13, '#042f2e', 1, 2);
+        px(ctx, 21, 13, '#0b3833', 1, 2);
       }
-      // Trailing spirit wisp tail & orbiting motes
       const tx = view === 'side' ? -2 : view === 'down_diag' || view === 'up_diag' ? -1 : 0;
-      px(ctx, 12 + tx, 21, '#14b8a6', 8, 3);
-      px(ctx, 14 + tx, 24, '#2dd4bf', 4, 3);
-      px(ctx, 15 + tx, 27, '#5eead4', 2, 2);
-      px(ctx, 5 + (isBack ? 2 : 0), 11 + pulse, '#fde047', 2, 2);
-      px(ctx, 25 - (isBack ? 2 : 0), 13 - pulse, '#a7f3d0', 2, 2);
+      px(ctx, 12 + tx, 20, '#1a7a6e', 8, 3);
+      px(ctx, 13 + tx, 22, '#34b59e', 6, 2);
+      px(ctx, 14 + tx, 24, '#5ed6be', 4, 2);
+      px(ctx, 15 + tx, 26, '#88edd8', 2, 2);
+      px(ctx, 5 + (isBack ? 2 : 0), 11 + pulse, '#f7df79', 2, 2);
+      px(ctx, 25 - (isBack ? 2 : 0), 13 - pulse, '#9cf0be', 2, 2);
     }),
-    '#042f2e'
+    '#142923'
   );
 }
 
@@ -762,8 +772,10 @@ function drawMossWispDirectional(view: SpriteView5, frame: MonsterWalkFrame): HT
 interface BipedMonsterPalette {
   skin: string;
   skinHi: string;
+  skinShade: string;
   body: string;
   bodyHi: string;
+  bodyShade: string;
   belt: string;
   buckle: string;
   leg: string;
@@ -783,158 +795,178 @@ interface BipedMonsterPalette {
 
 const BIPED_MONSTER_PALETTES: Record<string, BipedMonsterPalette> = {
   goblin: {
-    skin: '#5c9640',
-    skinHi: '#78b856',
-    body: '#6e492b',
-    bodyHi: '#8c603b',
-    belt: '#3d2716',
-    buckle: '#e5b94c',
-    leg: '#528739',
-    boot: '#473120',
-    eye: '#ff5947',
-    weaponBlade: '#cdd6e0',
-    weaponHilt: '#6e492b',
+    skin: '#5c9140',
+    skinHi: '#7cb359',
+    skinShade: '#41692d',
+    body: OAK_WOOD.dark,
+    bodyHi: OAK_WOOD.lit,
+    bodyShade: OAK_WOOD.deep,
+    belt: OAK_WOOD.deep,
+    buckle: WARM_BRASS.lit,
+    leg: '#52803a',
+    boot: OAK_WOOD.dark,
+    eye: '#f2c744',
+    weaponBlade: FORGED_STEEL.lit,
+    weaponHilt: OAK_WOOD.mid,
     ears: true,
-    outline: '#172112'
+    outline: INK
   },
   goblin_melee: {
-    skin: '#5c9640',
-    skinHi: '#78b856',
-    body: '#7c2d12',
-    bodyHi: '#b45309',
-    belt: '#3d2716',
-    buckle: '#facc15',
-    leg: '#528739',
-    boot: '#473120',
-    eye: '#ff5947',
-    weaponBlade: '#e2e8f0',
-    weaponHilt: '#78350f',
+    skin: '#5c9140',
+    skinHi: '#7cb359',
+    skinShade: '#41692d',
+    body: '#7a3319',
+    bodyHi: '#a84f2b',
+    bodyShade: '#4f1e0e',
+    belt: OAK_WOOD.deep,
+    buckle: WARM_BRASS.hi,
+    leg: '#52803a',
+    boot: OAK_WOOD.dark,
+    eye: '#f2c744',
+    weaponBlade: FORGED_STEEL.hi,
+    weaponHilt: OAK_WOOD.mid,
     ears: true,
-    outline: '#172112'
+    outline: INK
   },
   skeleton: {
-    skin: '#e8e2d5',
-    skinHi: '#ffffff',
-    body: '#e3ddd1',
-    bodyHi: '#ffffff',
+    skin: '#e5dccb',
+    skinHi: '#f6efe2',
+    skinShade: '#bcae99',
+    body: '#e5dccb',
+    bodyHi: '#f6efe2',
+    bodyShade: '#bcae99',
     belt: '#2d2836',
-    buckle: '#9aa6b5',
-    leg: '#e3ddd1',
-    boot: '#bfb7a8',
-    eye: '#1e1a18',
-    weaponBlade: '#9aa6b5',
-    weaponHilt: '#7a5a3a',
+    buckle: FORGED_STEEL.mid,
+    leg: '#d9cfbd',
+    boot: OAK_WOOD.dark,
+    eye: '#ff8a4c',
+    weaponBlade: FORGED_STEEL.mid,
+    weaponHilt: OAK_WOOD.dark,
     cape: '#2d2836',
     isSkeleton: true,
-    outline: '#181617'
+    outline: INK
   },
   skeleton_sword: {
-    skin: '#e8e2d5',
-    skinHi: '#ffffff',
-    body: '#e3ddd1',
-    bodyHi: '#ffffff',
-    belt: '#334155',
-    buckle: '#cbd5e1',
-    leg: '#e3ddd1',
-    boot: '#bfb7a8',
-    eye: '#38bdf8',
-    weaponBlade: '#cbd5e1',
-    weaponHilt: '#b45309',
-    cape: '#1e293b',
+    skin: '#e5dccb',
+    skinHi: '#f6efe2',
+    skinShade: '#bcae99',
+    body: '#e5dccb',
+    bodyHi: '#f6efe2',
+    bodyShade: '#bcae99',
+    belt: OAK_WOOD.dark,
+    buckle: WARM_BRASS.lit,
+    leg: '#d9cfbd',
+    boot: OAK_WOOD.dark,
+    eye: '#ff8a4c',
+    weaponBlade: FORGED_STEEL.hi,
+    weaponHilt: WARM_BRASS.mid,
+    cape: DARK_SLATE_STONE.deep,
     isSkeleton: true,
-    outline: '#181617'
+    outline: INK
   },
   skeleton_archer: {
-    skin: '#e8e2d5',
-    skinHi: '#ffffff',
-    body: '#e3ddd1',
-    bodyHi: '#ffffff',
-    belt: '#3f2e21',
-    buckle: '#d97706',
-    leg: '#e3ddd1',
-    boot: '#bfb7a8',
-    eye: '#4ade80',
-    weaponBlade: '#a16207',
-    weaponHilt: '#fef3c7',
-    cape: '#1f3326',
+    skin: '#e5dccb',
+    skinHi: '#f6efe2',
+    skinShade: '#bcae99',
+    body: '#e5dccb',
+    bodyHi: '#f6efe2',
+    bodyShade: '#bcae99',
+    belt: OAK_WOOD.dark,
+    buckle: WARM_BRASS.mid,
+    leg: '#d9cfbd',
+    boot: OAK_WOOD.dark,
+    eye: '#6fe08b',
+    weaponBlade: OAK_WOOD.lit,
+    weaponHilt: '#f6efe2',
+    cape: '#203624',
     isSkeleton: true,
     isArcher: true,
-    outline: '#181617'
+    outline: INK
   },
   briar_brute: {
-    skin: '#4d6b38',
-    skinHi: '#6b8f4d',
-    body: '#5c4028',
-    bodyHi: '#7a5638',
-    belt: '#2d1e12',
-    buckle: '#a3e635',
-    leg: '#4a3520',
-    boot: '#2b1c10',
-    eye: '#facc15',
-    weaponBlade: '#78350f',
-    weaponHilt: '#451a03',
-    outline: '#141a0f'
+    skin: MOSS_GREEN.mid,
+    skinHi: MOSS_GREEN.lit,
+    skinShade: MOSS_GREEN.dark,
+    body: MOSS_GREEN.dark,
+    bodyHi: MOSS_GREEN.lit,
+    bodyShade: MOSS_GREEN.deep,
+    belt: OAK_WOOD.dark,
+    buckle: MOSS_GREEN.hi,
+    leg: MOSS_GREEN.dark,
+    boot: MOSS_GREEN.deep,
+    eye: '#f5c242',
+    weaponBlade: OAK_WOOD.lit,
+    weaponHilt: OAK_WOOD.dark,
+    outline: INK
   },
   orc_marauder: {
     skin: '#476e38',
-    skinHi: '#5d8f49',
-    body: '#993232',
-    bodyHi: '#b93c3c',
-    belt: '#362319',
-    buckle: '#f59e0b',
-    leg: '#3b2c2a',
-    boot: '#261c1a',
-    eye: '#ef4444',
-    weaponBlade: '#cbd5e1',
-    weaponHilt: '#5c3c22',
-    outline: '#1a1111'
+    skinHi: '#64944e',
+    skinShade: '#324f26',
+    body: '#8a2b2b',
+    bodyHi: '#b8423e',
+    bodyShade: '#5c1a1a',
+    belt: OAK_WOOD.deep,
+    buckle: WARM_BRASS.lit,
+    leg: OAK_WOOD.deep,
+    boot: '#291c16',
+    eye: '#f05248',
+    weaponBlade: FORGED_STEEL.hi,
+    weaponHilt: OAK_WOOD.dark,
+    outline: INK
   },
   dread_knight: {
-    skin: '#2e3440',
-    skinHi: '#4c566a',
-    body: '#2e3440',
-    bodyHi: '#4c566a',
+    skin: DARK_SLATE_STONE.dark,
+    skinHi: FORGED_STEEL.mid,
+    skinShade: DARK_SLATE_STONE.deep,
+    body: DARK_SLATE_STONE.dark,
+    bodyHi: FORGED_STEEL.mid,
+    bodyShade: DARK_SLATE_STONE.deep,
     belt: '#1c1926',
     buckle: '#c084fc',
-    leg: '#3b4252',
-    boot: '#1e222b',
+    leg: DARK_SLATE_STONE.dark,
+    boot: DARK_SLATE_STONE.deep,
     eye: '#d8b4fe',
     weaponBlade: '#a855f7',
-    weaponHilt: '#94a3b8',
+    weaponHilt: FORGED_STEEL.lit,
     cape: '#241830',
-    horns: '#94a3b8',
-    outline: '#120c1c'
+    horns: FORGED_STEEL.lit,
+    outline: INK
   },
   golem: {
-    skin: '#736c66',
-    skinHi: '#968f88',
-    body: '#69625d',
-    bodyHi: '#8a827b',
-    belt: '#57524e',
-    buckle: '#ffd447',
-    leg: '#57524e',
-    boot: '#423e3b',
+    skin: WEATHERED_STONE.mid,
+    skinHi: WEATHERED_STONE.hi,
+    skinShade: WEATHERED_STONE.dark,
+    body: WEATHERED_STONE.mid,
+    bodyHi: WEATHERED_STONE.hi,
+    bodyShade: WEATHERED_STONE.dark,
+    belt: WEATHERED_STONE.dark,
+    buckle: '#ffe066',
+    leg: WEATHERED_STONE.dark,
+    boot: WEATHERED_STONE.deep,
     eye: '#ffaa33',
-    weaponBlade: '#7d7670',
-    weaponHilt: '#5c5652',
+    weaponBlade: WEATHERED_STONE.lit,
+    weaponHilt: WEATHERED_STONE.dark,
     isGolem: true,
-    outline: '#1a1715'
+    outline: INK
   },
   imp: {
-    skin: '#cf3e2b',
-    skinHi: '#eb5b3f',
-    body: '#c73a28',
-    bodyHi: '#ff982b',
-    belt: '#8c281f',
-    buckle: '#ffea70',
-    leg: '#b83525',
-    boot: '#2e1612',
+    skin: '#c73c2a',
+    skinHi: '#eb6547',
+    skinShade: '#8c2419',
+    body: '#b83525',
+    bodyHi: '#f59233',
+    bodyShade: '#7d2117',
+    belt: '#7d2117',
+    buckle: WARM_BRASS.hi,
+    leg: '#a62e20',
+    boot: '#301712',
     eye: '#ffe45e',
-    weaponBlade: '#ff982b',
+    weaponBlade: '#f59233',
     weaponHilt: '#5c1a14',
-    horns: '#381915',
+    horns: '#3b1b16',
     wings: '#5c1a14',
-    outline: '#1f0c09'
+    outline: INK
   }
 };
 
@@ -952,6 +984,17 @@ function drawBipedMonsterDirectional(
   const stepR = isMoving && frame === 2;
   const dip = isMoving && (frame === 1 || frame === 3) ? 1 : 0;
 
+  /** Renders a crisp dark-rimmed 1x2 eye so biped monsters never have flat neon box eyes. */
+  const drawBipedEye = (ctx: CanvasRenderingContext2D, x: number, y: number): void => {
+    if (pal.isSkeleton) {
+      px(ctx, x, y, INK, 2, 2);
+      px(ctx, x + 1, y, pal.eye, 1, 1);
+    } else {
+      px(ctx, x, y, INK, 2, 2);
+      px(ctx, x + 1, y, pal.eye, 1, 2);
+    }
+  };
+
   return applyPixelOutline(
     makeCanvas(32, 32, (ctx) => {
       // Optional wings (imp) or cape behind body on front/side views
@@ -959,6 +1002,7 @@ function drawBipedMonsterDirectional(
         const flap = frame === 0 || frame === 2 ? -1 : 1;
         if (isSide) {
           px(ctx, 4, 10 + flap, pal.wings, 9, 9);
+          px(ctx, 5, 11 + flap, pal.bodyShade, 6, 4);
         } else {
           px(ctx, 3, 11 + flap, pal.wings, 8, 8);
           px(ctx, 21, 11 + flap, pal.wings, 8, 8);
@@ -973,9 +1017,10 @@ function drawBipedMonsterDirectional(
       if (isSide) {
         const fX = stepL ? 19 : stepR ? 11 : 15;
         const bX = stepL ? 11 : stepR ? 19 : 14;
-        px(ctx, bX, 22, pal.leg, legW, 5);
+        px(ctx, bX, 22, pal.bodyShade, legW, 5);
         px(ctx, bX - 1, 27, pal.boot, legW + 1, 3);
         px(ctx, fX, 22, pal.leg, legW, 5);
+        px(ctx, fX, 22, pal.skinHi, 1, 4);
         px(ctx, fX, 27, pal.boot, legW + 1, 3);
       } else if (isFrontDiag || isBackDiag) {
         const lX = stepL ? 10 : stepR ? 13 : 11;
@@ -983,6 +1028,7 @@ function drawBipedMonsterDirectional(
         const lY = stepL ? 27 : stepR ? 26 : 27;
         const rY = stepR ? 27 : stepL ? 26 : 27;
         px(ctx, lX, 22, pal.leg, legW, 5);
+        px(ctx, lX, 22, pal.skinHi, 1, 4);
         px(ctx, lX, lY, pal.boot, legW + 1, 3);
         px(ctx, rX, 22, pal.leg, legW, 5);
         px(ctx, rX, rY, pal.boot, legW + 1, 3);
@@ -992,23 +1038,26 @@ function drawBipedMonsterDirectional(
         const lx = pal.isGolem ? 9 : 11;
         const rx = pal.isGolem ? 18 : 18;
         px(ctx, lx, 22 + lLift, pal.leg, legW, 5);
+        px(ctx, lx, 22 + lLift, pal.skinHi, 1, 4);
         px(ctx, lx - 1, 27 + lLift, pal.boot, legW + 1, 3);
         px(ctx, rx, 22 + rLift, pal.leg, legW, 5);
         px(ctx, rx, 27 + rLift, pal.boot, legW + 1, 3);
       }
 
-      // === 2. TORSO ===
+      // === 2. TORSO (with top-left sunlit highlight & subtle bottom-right form shade) ===
       const tx = pal.isGolem ? 7 : isSide ? 11 : 10;
       const tw = pal.isGolem ? 18 : isSide ? 10 : 12;
       if (pal.isSkeleton) {
-        px(ctx, 15, 13 + dip, pal.body, 2, 9);
+        px(ctx, 15, 13 + dip, pal.bodyShade, 2, 9);
         for (const ry of [14, 17, 20]) {
           px(ctx, isSide ? 12 : 11, ry + dip, pal.body, isSide ? 8 : 10, 2);
-          px(ctx, isSide ? 13 : 12, ry + dip, pal.bodyHi, isSide ? 5 : 6, 1);
+          px(ctx, isSide ? 12 : 11, ry + dip, pal.bodyHi, isSide ? 5 : 6, 1);
+          px(ctx, isSide ? 18 : 19, ry + dip, pal.bodyShade, 2, 2);
         }
       } else {
         px(ctx, tx, 14 + dip, pal.body, tw, 9);
-        px(ctx, tx + 1, 14 + dip, pal.bodyHi, Math.max(4, tw - 4), 5);
+        px(ctx, tx + 1, 14 + dip, pal.bodyHi, Math.max(4, tw - 5), 4);
+        px(ctx, tx + tw - 3, 15 + dip, pal.bodyShade, 3, 7);
         px(ctx, tx, 20 + dip, pal.belt, tw, 2);
         if (!isBack && !isBackDiag) {
           const bx = isSide ? tx + 6 : isFrontDiag ? 16 : 15;
@@ -1020,13 +1069,16 @@ function drawBipedMonsterDirectional(
       const armSw = stepL ? 2 : stepR ? -2 : 0;
       if (pal.isGolem) {
         px(ctx, 3, 14 + dip + armSw, pal.body, 4, 11);
-        px(ctx, 25, 14 + dip - armSw, pal.bodyHi, 4, 11);
+        px(ctx, 3, 14 + dip + armSw, pal.bodyHi, 2, 7);
+        px(ctx, 25, 14 + dip - armSw, pal.bodyShade, 4, 11);
+        px(ctx, 25, 14 + dip - armSw, pal.body, 2, 7);
       } else {
         if (!isSide) {
           px(ctx, 7, 15 + dip + (stepL ? 1 : 0), pal.skin, 3, 6);
+          px(ctx, 7, 15 + dip + (stepL ? 1 : 0), pal.skinHi, 1, 4);
         }
-        const wepX = isSide ? 21 + armSw : isBack ? 22 : 22;
-        px(ctx, wepX, 15 + dip - (stepL ? 1 : 0), pal.skin, 3, 5);
+        const wepX = isSide ? 21 + armSw : 22;
+        px(ctx, wepX, 15 + dip - (stepL ? 1 : 0), pal.skinShade, 3, 5);
         if (pal.isArcher) {
           px(ctx, wepX + 2, 10 + dip, pal.weaponBlade, 2, 12);
           px(ctx, wepX + 4, 12 + dip, pal.weaponHilt, 1, 8);
@@ -1037,13 +1089,15 @@ function drawBipedMonsterDirectional(
         }
       }
 
-      // === 4. HEAD (Distinct 5-view face/ears/horns/skull!) ===
+      // === 4. HEAD (Distinct 5-view face/ears/horns/skull + sunlit crown!) ===
       if (pal.ears) {
         if (isSide) {
           px(ctx, 8, 8 + dip, pal.skin, 4, 3);
+          px(ctx, 8, 8 + dip, pal.skinHi, 3, 1);
         } else {
           px(ctx, 5, 8 + dip, pal.skin, 5, 3);
-          px(ctx, 22, 8 + dip, pal.skin, 5, 3);
+          px(ctx, 6, 8 + dip, pal.skinHi, 3, 1);
+          px(ctx, 22, 8 + dip, pal.skinShade, 5, 3);
         }
       }
       if (pal.horns) {
@@ -1052,26 +1106,30 @@ function drawBipedMonsterDirectional(
       }
       if (pal.isGolem) {
         px(ctx, 10, 4 + dip, pal.skin, 12, 8);
-        px(ctx, 11, 4 + dip, pal.skinHi, 8, 2);
+        px(ctx, 11, 4 + dip, pal.skinHi, 7, 2);
+        px(ctx, 19, 5 + dip, pal.skinShade, 3, 6);
       } else {
         fillPixelEllipse(ctx, 16, 9 + dip, 6, 5, pal.skin);
-        fillPixelEllipse(ctx, 15, 8 + dip, 4, 3, pal.skinHi);
+        fillPixelEllipse(ctx, 14, 8 + dip, 4, 3, pal.skinHi);
+        px(ctx, 19, 7 + dip, pal.skinShade, 3, 5);
+        if (pal.isSkeleton && !isBack) {
+          px(ctx, 13, 12 + dip, pal.skinShade, 6, 2);
+        }
       }
 
       if (view === 'down') {
-        px(ctx, 12, 9 + dip, pal.eye, 2, 2);
-        px(ctx, 18, 9 + dip, pal.eye, 2, 2);
+        drawBipedEye(ctx, 12, 9 + dip);
+        drawBipedEye(ctx, 18, 9 + dip);
       } else if (view === 'down_diag') {
-        px(ctx, 14, 9 + dip, pal.eye, 2, 2);
-        px(ctx, 19, 9 + dip, pal.eye, 2, 2);
+        drawBipedEye(ctx, 14, 9 + dip);
+        drawBipedEye(ctx, 19, 9 + dip);
       } else if (view === 'side') {
-        px(ctx, 18, 9 + dip, pal.eye, 2, 2);
+        drawBipedEye(ctx, 18, 9 + dip);
       } else if (view === 'up_diag') {
-        // 3/4 Back: tiny side-glint edge on right, rear skull/helm fills left!
         px(ctx, 21, 9 + dip, pal.eye, 1, 2);
       }
 
-      // Back cape & wings layered cleanly OVER back torso on North & NE/NW!
+      // Back cape & wings layered cleanly OVER back torso on North & NE/NW
       if (pal.cape && (isBack || isBackDiag)) {
         px(ctx, isBackDiag ? 8 : 9, 13 + dip, pal.cape, isBackDiag ? 12 : 14, 14);
       }
