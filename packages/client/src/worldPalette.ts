@@ -112,3 +112,49 @@ export const MOSS_GREEN = {
   lit: '#73b349',
   hi: '#9ad463'
 } as const;
+
+/** Sun-warmed wattle-and-daub plaster ramp (Watchhouse, Provisioner Shop, Guild Hall). */
+export const WARM_STUCCO = {
+  deep: '#8f7d63',
+  dark: '#b8a486',
+  mid: '#dfd1b8',
+  lit: '#ede2cc',
+  hi: '#f7f0df'
+} as const;
+
+/** Dressed civic limestone ramp (Royal Bank, Sanctuary Chapel, Salon quoins, Library trim). */
+export const ROYAL_LIMESTONE = {
+  deep: '#877b69',
+  dark: '#b3a58e',
+  mid: '#dad0bc',
+  lit: '#ebe3d3',
+  hi: '#f7f2e6'
+} as const;
+
+/** Coastal sea-weathered slate shingle ramp (Starfall Watchhouse, Boathouse). */
+export const SEA_SLATE_ROOF = {
+  deep: '#1a3340',
+  dark: '#284c5e',
+  mid: '#3b6a80',
+  lit: '#5b8fa6',
+  hi: '#82b6cc'
+} as const;
+
+/** Warm kiln-baked village terracotta & cedar shingle ramp (Provisioner Shop, Pet Barn). */
+export const TERRACOTTA_ROOF = {
+  deep: '#612316',
+  dark: '#8a3522',
+  mid: '#b34c32',
+  lit: '#d46b4c',
+  hi: '#e89474'
+} as const;
+
+/** Woven sunlit straw & thatch ramp (Adventurers' Guild Hall, Pet Barn hay & shelter). */
+export const GOLDEN_THATCH = {
+  deep: '#734f14',
+  dark: '#9c7020',
+  mid: '#cca03c',
+  lit: '#e8c45f',
+  hi: '#f7df8d'
+} as const;
+

@@ -7,7 +7,8 @@ import {
   isBoxWalkable,
   type PropKind
 } from '@lutik/shared';
-import { buildUniqueBuildings } from '../buildingSprites';
+import { BUILDING_EAVE_PAD_TILES, buildUniqueBuildings } from '../buildingSprites';
+import { WORLD_TEXEL_PER_TILE } from '../worldPalette';
 import { registerStorytellingProps } from '../storytellingPropSprites';
 import { STARFALL_LANDING_BUILDINGS, buildSceneryAtlas, type BuildingKind } from '../scenery';
 import { buildTileAtlas, type EdgeOverlaySet } from '../tiles';
@@ -129,7 +130,7 @@ afterEach(() => {
 });
 
 describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 World Craft', () => {
-  it('builds all 13 bespoke non-clone buildings at 48px/tile density with distinct silhouettes and draw signatures', () => {
+  it('builds all 13 bespoke non-clone buildings locked to 32px/tile world texel density with distinct silhouettes and draw signatures', () => {
     restoreDocument = installRecordingCanvasStub();
     const buildings = buildUniqueBuildings();
 
@@ -156,8 +157,10 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
     for (const kind of expectedKinds) {
       const canvas = buildings.get(kind) as unknown as RecordedCanvas;
       expect(canvas, `Missing building ${kind}`).toBeDefined();
-      expect(canvas.width, `${kind} width must be >= 144px (48px/tile)`).toBeGreaterThanOrEqual(144);
-      expect(canvas.height, `${kind} height must be >= 148px`).toBeGreaterThanOrEqual(148);
+      const footprintTilesW = kind === 'cottage_bank' ? 5 : kind === 'fortress_knight' ? 4 : 3;
+      const expectedPxW = Math.round((footprintTilesW + BUILDING_EAVE_PAD_TILES * 2) * WORLD_TEXEL_PER_TILE);
+      expect(canvas.width, `${kind} width must lock to exact 32px/tile (${expectedPxW}px)`).toBe(expectedPxW);
+      expect(canvas.height, `${kind} height must be >= 116px at 32px/tile`).toBeGreaterThanOrEqual(116);
       expect(canvas.ops.length, `${kind} must render rich multi-part pixel architecture`).toBeGreaterThanOrEqual(40);
       signatures.add(`${canvas.width}x${canvas.height}:${canvas.ops.join('|')}`);
     }
@@ -165,9 +168,10 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
     // Zero clones: all 13 architectural sprites must be strictly unique
     expect(signatures.size).toBe(expectedKinds.length);
 
-    // Verify iconic hero silhouettes
-    expect(buildings.get('cottage_bank')!.width).toBe(240);
-    expect(buildings.get('fortress_knight')!.width).toBe(192);
+    // Verify iconic hero silhouettes locked at 32px/tile (5.5*32=176, 4.5*32=144, 3.5*32=112)
+    expect(buildings.get('cottage_bank')!.width).toBe(176);
+    expect(buildings.get('fortress_knight')!.width).toBe(144);
+    expect(buildings.get('cottage_watchhouse')!.width).toBe(112);
     expect(buildings.get('tower_wizard')!.height).toBeGreaterThan(buildings.get('cottage_shop')!.height);
     expect(buildings.get('tower_archery')!.height).toBeGreaterThan(buildings.get('cottage_pet_sanctuary')!.height);
   });

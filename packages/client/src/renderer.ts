@@ -137,6 +137,7 @@ import {
   type PetFacingDir,
   type PetTrailState
 } from './petSprites';
+import { BUILDING_BASE_PAD_PX, BUILDING_EAVE_PAD_TILES } from './buildingSprites';
 import { buildOrganicTerrainImageData, isArchitecturalOverlayTile } from './organicTerrain';
 import { hash2d } from './pixelArt';
 import {
@@ -4263,20 +4264,12 @@ export class WorldRenderer {
         yItems.push({
           sortY: (b.y + b.h) * ts,
           draw: () => {
-            const eavePadTiles = 0.28;
+            const eavePadTiles = BUILDING_EAVE_PAD_TILES;
             const visualTilesW = b.w + eavePadTiles * 2;
             const tileUnit = img.width / visualTilesW;
             const visualTilesH = img.height / tileUnit;
             // Seat each building's actual foundation plinth flush onto (b.y + b.h) * ts (zero floating gap!)
-            const basePadPx =
-              b.kind === 'cottage_watchhouse'
-                ? 4
-                : b.kind === 'cottage_boathouse'
-                  ? 5
-                  : b.kind === 'cottage_bank'
-                    ? 6
-                    : 8;
-            const basePadTiles = basePadPx / tileUnit;
+            const basePadTiles = BUILDING_BASE_PAD_PX / tileUnit;
             const overhangTiles = Math.max(0.5, visualTilesH - basePadTiles - b.h);
             const drawX = Math.round((b.x - eavePadTiles) * ts);
             const drawY = Math.round((b.y - overhangTiles) * ts);
