@@ -4877,6 +4877,83 @@ function drawSculptedTorsoShell(
   px(ctx, x + Math.floor(w / 2) - 2, y, dark, 4, 1);
 }
 
+/**
+ * Paints twin tapered armored fauld/tasset plates over the hips with a tinted seam,
+ * top-left bevel gleam, and center split instead of a harsh black rectangle cutting the waist.
+ */
+function drawSculptedSplitTassets(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  mid: string,
+  hi: string,
+  dark: string,
+  isSideProfile: boolean
+): void {
+  const seam = shadeHex(dark, 0.72);
+  const spec = shadeHex(hi, 1.12);
+  // Subtle belt-overlap top bevel + full mid plate body + chamfered lower corners
+  px(ctx, x, y, mid, w, 2);
+  px(ctx, x + 1, y + 2, mid, Math.max(4, w - 2), 1);
+  // Top-left sunlit metal rim on left tasset and upper edge of right tasset
+  px(ctx, x, y, hi, Math.max(2, Math.floor(w * 0.45)), 1);
+  px(ctx, x, y, spec, 2, 1);
+  px(ctx, x, y + 1, hi, 1, 1);
+  // Shaded right flank & lower rim bevel
+  px(ctx, x + w - 2, y, dark, 2, 2);
+  px(ctx, x + 1, y + 2, dark, Math.max(4, w - 2), 1);
+  px(ctx, x + 2, y + 2, seam, Math.max(2, w - 4), 1);
+  if (!isSideProfile) {
+    // Crisp 1px vertical tasset split seam + secondary specular glint on right hip plate
+    const splitX = x + Math.floor(w / 2);
+    px(ctx, splitX, y, seam, 1, 3);
+    if (splitX + 1 < x + w - 2) {
+      px(ctx, splitX + 1, y, hi, Math.min(2, x + w - splitX - 2), 1);
+    }
+  }
+}
+
+/**
+ * Paints a sculpted tailored collar mantle or tunic skirt hem with tapered corners
+ * and tinted drapery shade so collars/hems flow organically into the armor silhouette.
+ */
+function drawSculptedClothTrim(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  mid: string,
+  hi: string,
+  dark: string,
+  kind: 'collar' | 'hem',
+  isSideProfile: boolean
+): void {
+  const seam = shadeHex(dark, 0.72);
+  if (kind === 'collar') {
+    // Draped shoulder mantle hugging neck & upper collarbone
+    px(ctx, x + 1, y, mid, Math.max(4, w - 2), 1);
+    px(ctx, x, y + 1, mid, w, 1);
+    px(ctx, x + 1, y + 2, dark, Math.max(4, w - 2), 1);
+    px(ctx, x + 1, y, hi, Math.max(2, Math.floor((w - 2) * 0.5)), 1);
+    px(ctx, x, y + 1, hi, Math.max(2, Math.floor(w * 0.35)), 1);
+    px(ctx, x + w - 2, y + 1, dark, 2, 1);
+    px(ctx, x + 2, y + 2, seam, Math.max(2, w - 4), 1);
+  } else {
+    // Tapered hip tunic skirt / apron hem with soft fabric fold and subtle center split
+    px(ctx, x, y, mid, w, 2);
+    px(ctx, x + 1, y + 2, dark, Math.max(4, w - 2), 1);
+    px(ctx, x, y, hi, Math.max(2, Math.floor(w * 0.45)), 1);
+    px(ctx, x + 1, y + 1, hi, Math.max(1, Math.floor(w * 0.25)), 1);
+    px(ctx, x + w - 2, y, dark, 2, 2);
+    px(ctx, x + 1, y + 2, seam, Math.max(2, w - 2), 1);
+    if (!isSideProfile) {
+      const splitX = x + Math.floor(w / 2);
+      px(ctx, splitX, y + 1, seam, 1, 2);
+    }
+  }
+}
+
 function drawTorso(
   ctx: CanvasRenderingContext2D,
   classId: ClassId,
@@ -4885,7 +4962,7 @@ function drawTorso(
   cy: number,
   armor: string | undefined,
   amulet: string | undefined,
-  outline: string,
+  _outline: string,
   aimDeg: number | null = null
 ): void {
   const pm = getPoseMetrics(pose, aimDeg);
@@ -4907,6 +4984,9 @@ function drawTorso(
     if (classId === 'wizard') {
       // Volcanic Obsidian Archmage Robe with ember-gold stole & molten heart gem!
       drawSculptedTorsoShell(ctx, tx0, cy, twFull, 11, '#33253b', '#63466e', '#1a1121');
+      // Sculpted ember-trimmed mantle lapels along upper collar
+      px(ctx, tx0 + 1, cy, '#7c2d12', twIn, 1);
+      px(ctx, tx0 + 2, cy, '#fb923c', Math.min(4, twIn - 2), 1);
       if (!isBackFacing) {
         px(ctx, cx - 1 + tw, cy + 1, '#c2410c', isSideProfile ? 2 : 3, 9);
         px(ctx, cx + tw, cy + 1, '#fde047', 1, 9);
@@ -4914,6 +4994,7 @@ function drawTorso(
         px(ctx, cx + 3, cy + 1, '#4c3657', 2, 8);
       }
       px(ctx, tx0 + 1, cy + 7, '#b45309', twIn, 2);
+      px(ctx, tx0 + 1, cy + 7, '#f59e0b', Math.max(2, Math.floor(twIn * 0.4)), 1);
       if (!isBackFacing) {
         px(ctx, cx - 1 + tw, cy + 6, '#fb923c', isSideProfile ? 2 : 3, 3);
         px(ctx, cx + tw, cy + 7, '#ffffff', 1, 1);
@@ -4926,66 +5007,92 @@ function drawTorso(
       if (!isBackFacing) {
         pxLine(ctx, rx0 + 1, cy + 1, rx0 + rw - 2, cy + 8, '#7c2d12');
         px(ctx, cx - 1 + tw, cy + 4, '#fde047', 2, 2);
+        px(ctx, cx - 1 + tw, cy + 4, '#ffffff', 1, 1);
       }
-      px(ctx, rx0, cy + 9, '#431407', rw, 2);
-      if (!isBackFacing) px(ctx, cx - 1 + tw, cy + 9, '#fb923c', isSideProfile ? 2 : 3, 2);
-      box(ctx, rx0, cy + 11, rw, 3, '#7c2d12', '#fb923c', '#431407', outline);
-      box(ctx, tx0, cy - 1, twFull, 3, '#7c2d12', '#fb923c', '#431407', outline);
+      px(ctx, rx0 + 1, cy + 9, '#431407', rw - 2, 2);
+      if (!isBackFacing) {
+        px(ctx, cx - 1 + tw, cy + 9, '#fb923c', isSideProfile ? 2 : 3, 2);
+        px(ctx, cx - 1 + tw, cy + 9, '#fef08a', 1, 1);
+      }
+      drawSculptedClothTrim(ctx, rx0, cy + 11, rw, '#7c2d12', '#fb923c', '#431407', 'hem', isSideProfile);
+      drawSculptedClothTrim(ctx, tx0, cy - 1, twFull, '#7c2d12', '#fb923c', '#431407', 'collar', isSideProfile);
       if (!isBackFacing) px(ctx, cx + 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy, '#fde047', 2, 2);
     } else {
-      // Volcanic Caldera Obsidian Plate with molten gold yoke, blazing chest sigil & armored tassets!
+      // Volcanic Caldera Obsidian Plate with molten gold yoke, blazing chest sigil & sculpted tassets!
       drawSculptedTorsoShell(ctx, tx0, cy, twFull, 12, '#262330', '#4d485e', '#17151f');
       px(ctx, tx0 + 1, cy + 1, '#b45309', twIn, 2);
       px(ctx, tx0 + 2, cy + 1, '#fde047', Math.min(6, twIn - 2), 1);
+      px(ctx, tx0 + 1, cy + 3, '#17151f', twIn, 1);
       if (!isBackFacing) {
         px(ctx, cx - 2 + tw, cy + 4, '#ea580c', isSideProfile ? 3 : 5, 1);
         px(ctx, cx + tw, cy + 3, '#fb923c', 1, 5);
         px(ctx, cx - 1 + tw, cy + 5, '#fef08a', isSideProfile ? 2 : 3, 2);
+        px(ctx, cx + tw, cy + 5, '#ffffff', 1, 1);
       } else if (pm.isBackDiag) {
         px(ctx, cx + 3, cy + 3, '#474357', 2, 6);
       }
       px(ctx, tx0 + 1, cy + 9, '#7c2d12', twIn, 2);
-      if (!isBackFacing) px(ctx, cx - 1 + tw, cy + 9, '#fde047', isSideProfile ? 2 : 3, 2);
-      const halfT = Math.floor(twFull / 2);
-      box(ctx, tx0, cy + 11, halfT, 3, '#2d2b38', '#fb923c', '#17151f', outline);
-      box(ctx, tx0 + halfT, cy + 11, twFull - halfT, 3, '#2d2b38', '#fb923c', '#17151f', outline);
+      px(ctx, tx0 + 1, cy + 9, '#c2410c', Math.max(2, Math.floor(twIn * 0.4)), 1);
+      if (!isBackFacing) {
+        px(ctx, cx - 1 + tw, cy + 9, '#fde047', isSideProfile ? 2 : 3, 2);
+        px(ctx, cx - 1 + tw, cy + 9, '#ffffff', 1, 1);
+      }
+      drawSculptedSplitTassets(ctx, tx0, cy + 11, twFull, '#2d2b38', '#fb923c', '#17151f', isSideProfile);
     }
   } else if (armor === 'squire_hauberk') {
     // Sculpted Knight steel breastplate yoke, royal-blue tabard, gold heraldic cross & segmented tassets!
     drawSculptedTorsoShell(ctx, tx0, cy, twFull, 12, '#3b5c8c', '#5e8ac7', '#233a5c');
     px(ctx, tx0 + 1, cy + 1, FORGED_STEEL.lit, twIn, 3);
     px(ctx, tx0 + 2, cy + 1, FORGED_STEEL.hi, Math.min(6, twIn - 2), 1);
+    px(ctx, tx0 + 2, cy + 1, '#ffffff', 2, 1);
     px(ctx, tx0 + 1, cy + 3, FORGED_STEEL.dark, twIn, 1);
     if (!isBackFacing) {
       px(ctx, cx - 2 + tw, cy + 5, WARM_BRASS.hi, isSideProfile ? 3 : 5, 1);
       px(ctx, cx + tw, cy + 4, WARM_BRASS.lit, 1, 4);
+      px(ctx, cx + tw, cy + 5, '#fffbeb', 1, 1);
     } else if (pm.isBackDiag) {
       px(ctx, cx + 3, cy + 4, '#5e8ac7', 2, 5);
     }
     px(ctx, tx0 + 1, cy + 9, OAK_WOOD.dark, twIn, 2);
-    if (!isBackFacing) px(ctx, cx - 1 + tw, cy + 9, WARM_BRASS.lit, isSideProfile ? 2 : 3, 2);
-    const halfT = Math.floor(twFull / 2);
-    box(ctx, tx0, cy + 11, halfT, 3, FORGED_STEEL.lit, FORGED_STEEL.hi, FORGED_STEEL.dark, outline);
-    box(ctx, tx0 + halfT, cy + 11, twFull - halfT, 3, FORGED_STEEL.lit, FORGED_STEEL.hi, FORGED_STEEL.dark, outline);
+    px(ctx, tx0 + 1, cy + 9, OAK_WOOD.mid, Math.max(2, Math.floor(twIn * 0.4)), 1);
+    if (!isBackFacing) {
+      px(ctx, cx - 1 + tw, cy + 9, WARM_BRASS.lit, isSideProfile ? 2 : 3, 2);
+      px(ctx, cx - 1 + tw, cy + 9, WARM_BRASS.hi, 1, 1);
+    }
+    drawSculptedSplitTassets(
+      ctx,
+      tx0,
+      cy + 11,
+      twFull,
+      FORGED_STEEL.lit,
+      FORGED_STEEL.hi,
+      FORGED_STEEL.dark,
+      isSideProfile
+    );
   } else if (armor === 'warden_plate') {
     // Obsidian dark-steel layered breastplate with glowing ember core & burnished gold tassets!
     drawSculptedTorsoShell(ctx, tx0, cy, twFull, 12, '#2b2e3d', '#505875', '#191b26');
     px(ctx, tx0 + 1, cy + 1, WARM_BRASS.mid, twIn, 2);
     px(ctx, tx0 + 2, cy + 1, WARM_BRASS.hi, Math.min(6, twIn - 2), 1);
+    px(ctx, tx0 + 1, cy + 3, '#191b26', twIn, 1);
     if (!isBackFacing) {
       px(ctx, cx - 2 + tw, cy + 4, '#ea580c', isSideProfile ? 3 : 4, 4);
       px(ctx, cx - 1 + tw, cy + 5, '#fde047', 2, 2);
+      px(ctx, cx - 1 + tw, cy + 5, '#ffffff', 1, 1);
     } else if (pm.isBackDiag) {
       px(ctx, cx + 3, cy + 3, '#505875', 2, 6);
     }
     px(ctx, tx0 + 1, cy + 9, WARM_BRASS.dark, twIn, 2);
-    if (!isBackFacing) px(ctx, cx - 1 + tw, cy + 9, WARM_BRASS.hi, isSideProfile ? 2 : 3, 2);
-    const halfT = Math.floor(twFull / 2);
-    box(ctx, tx0, cy + 11, halfT, 3, '#34384a', WARM_BRASS.lit, '#1d202b', outline);
-    box(ctx, tx0 + halfT, cy + 11, twFull - halfT, 3, '#34384a', WARM_BRASS.lit, '#1d202b', outline);
+    if (!isBackFacing) {
+      px(ctx, cx - 1 + tw, cy + 9, WARM_BRASS.hi, isSideProfile ? 2 : 3, 2);
+      px(ctx, cx - 1 + tw, cy + 9, '#fffbeb', 1, 1);
+    }
+    drawSculptedSplitTassets(ctx, tx0, cy + 11, twFull, '#34384a', WARM_BRASS.lit, '#1d202b', isSideProfile);
   } else if (armor === 'initiate_robe') {
     // Layered Astral Robe with gold vertical stole, sapphire belt clasp & mantle collar!
     drawSculptedTorsoShell(ctx, tx0, cy, twFull, 11, '#2d62a3', '#5a9be8', '#1b3d69');
+    px(ctx, tx0 + 1, cy, '#1b3d69', twIn, 1);
+    px(ctx, tx0 + 2, cy, WARM_BRASS.lit, Math.min(4, twIn - 2), 1);
     if (!isBackFacing) {
       px(ctx, cx - 1 + tw, cy + 1, WARM_BRASS.lit, isSideProfile ? 2 : 3, 9);
       px(ctx, cx + tw, cy + 1, '#fffbeb', 1, 9);
@@ -4993,6 +5100,7 @@ function drawTorso(
       px(ctx, cx + 3, cy + 1, '#5a9be8', 2, 6);
     }
     px(ctx, tx0 + 1, cy + 7, WARM_BRASS.dark, twIn, 2);
+    px(ctx, tx0 + 1, cy + 7, WARM_BRASS.mid, Math.max(2, Math.floor(twIn * 0.4)), 1);
     if (!isBackFacing) {
       px(ctx, cx - 1 + tw, cy + 6, '#38bdf8', isSideProfile ? 2 : 3, 3);
       px(ctx, cx + tw, cy + 7, '#ffffff', 1, 1);
@@ -5007,11 +5115,14 @@ function drawTorso(
       pxLine(ctx, rx0 + 1, cy + 2, rx0 + rw - 2, cy + 9, shadeHex(OAK_WOOD.deep, 0.72));
       px(ctx, cx - 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy + 4, WARM_BRASS.hi, 2, 2);
     }
-    px(ctx, rx0, cy + 9, OAK_WOOD.deep, rw, 2);
-    if (!isBackFacing) px(ctx, cx - 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy + 9, WARM_BRASS.lit, isSideProfile ? 2 : 3, 2);
-    box(ctx, rx0, cy + 11, rw, 3, '#2d7540', '#4da864', '#1b4a28', outline);
+    px(ctx, rx0 + 1, cy + 9, OAK_WOOD.deep, rw - 2, 2);
+    if (!isBackFacing) {
+      px(ctx, cx - 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy + 9, WARM_BRASS.lit, isSideProfile ? 2 : 3, 2);
+      px(ctx, cx - 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy + 9, WARM_BRASS.hi, 1, 1);
+    }
+    drawSculptedClothTrim(ctx, rx0, cy + 11, rw, '#2d7540', '#4da864', '#1b4a28', 'hem', isSideProfile);
     // Emerald mantle collar & gold clasp
-    box(ctx, tx0, cy - 1, twFull, 3, '#2d7540', '#4da864', '#1b4a28', outline);
+    drawSculptedClothTrim(ctx, tx0, cy - 1, twFull, '#2d7540', '#4da864', '#1b4a28', 'collar', isSideProfile);
     if (!isBackFacing) px(ctx, cx + 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy, WARM_BRASS.hi, 2, 2);
   } else if (armor && ARMOR_VISUAL_SPECS[armor]) {
     const spec = ARMOR_VISUAL_SPECS[armor];
@@ -5027,18 +5138,20 @@ function drawTorso(
       } else if (pm.isBackDiag) {
         px(ctx, cx + 2, cy + 3, spec.bodyH, 2, 5);
       }
-      px(ctx, rx0, cy + 9, spec.beltM, rw, 2);
+      px(ctx, rx0 + 1, cy + 9, spec.beltM, rw - 2, 2);
       if (!isBackFacing) {
         px(ctx, cx - 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy + 9, spec.buckle, isSideProfile ? 2 : 3, 2);
       }
-      box(ctx, rx0, cy + 11, rw, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
-      box(ctx, tx0, cy - 1, twFull, 3, spec.yokeM, spec.yokeH, spec.bodyD, outline);
+      drawSculptedClothTrim(ctx, rx0, cy + 11, rw, spec.skirtM, spec.skirtH, spec.skirtD, 'hem', isSideProfile);
+      drawSculptedClothTrim(ctx, tx0, cy - 1, twFull, spec.yokeM, spec.yokeH, spec.bodyD, 'collar', isSideProfile);
       if (!isBackFacing && spec.emblemB) {
         px(ctx, cx + 1 + (pm.isFrontDiag || isSideProfile ? 1 : 0), cy, spec.emblemB, 2, 2);
       }
     } else if (spec.silhouette === 'robe') {
       // Layered archmage vestments with vertical embroidered stole & glowing belt gem
       drawSculptedTorsoShell(ctx, tx0, cy, twFull, 11, spec.bodyM, spec.bodyH, spec.bodyD);
+      px(ctx, tx0 + 1, cy, spec.bodyD, twIn, 1);
+      px(ctx, tx0 + 2, cy, spec.yokeH, Math.min(4, twIn - 2), 1);
       if (!isBackFacing && spec.emblemA && spec.emblemB) {
         px(ctx, cx - 1 + tw, cy + 1, spec.emblemA, isSideProfile ? 2 : 3, 9);
         px(ctx, cx + tw, cy + 1, spec.emblemB, 1, 9);
@@ -5065,12 +5178,14 @@ function drawTorso(
       if (!isBackFacing) {
         px(ctx, cx - 1 + tw, cy + 9, spec.buckle, isSideProfile ? 2 : 3, 2);
       }
-      box(ctx, tx0 + 1, cy + 11, twIn, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
+      drawSculptedClothTrim(ctx, tx0 + 1, cy + 11, twIn, spec.skirtM, spec.skirtH, spec.skirtD, 'hem', isSideProfile);
     } else {
-      // Sculpted Plate Cuirass or Forged Mail Hauberk with yoke, chest heraldry, belt & segmented tassets!
+      // Sculpted Plate Cuirass or Forged Mail Hauberk with yoke, chest heraldry, belt & sculpted tassets!
       drawSculptedTorsoShell(ctx, tx0, cy, twFull, 12, spec.bodyM, spec.bodyH, spec.bodyD);
-      px(ctx, tx0 + 1, cy + 1, spec.yokeM, twIn, spec.silhouette === 'hauberk' ? 3 : 2);
+      const yokeH = spec.silhouette === 'hauberk' ? 3 : 2;
+      px(ctx, tx0 + 1, cy + 1, spec.yokeM, twIn, yokeH);
       px(ctx, tx0 + 2, cy + 1, spec.yokeH, Math.min(6, twIn - 2), 1);
+      px(ctx, tx0 + 1, cy + 1 + yokeH, spec.bodyD, twIn, 1);
       if (!isBackFacing && spec.emblemA && spec.emblemB) {
         if (spec.emblemShape === 'cross') {
           px(ctx, cx - 2 + tw, cy + 5, spec.emblemA, isSideProfile ? 3 : 5, 1);
@@ -5102,10 +5217,9 @@ function drawTorso(
       px(ctx, tx0 + 1, cy + 9, spec.beltM, twIn, 2);
       if (!isBackFacing) {
         px(ctx, cx - 1 + tw, cy + 9, spec.buckle, isSideProfile ? 2 : 3, 2);
+        px(ctx, cx - 1 + tw, cy + 9, '#fffbeb', 1, 1);
       }
-      const halfT = Math.floor(twFull / 2);
-      box(ctx, tx0, cy + 11, halfT, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
-      box(ctx, tx0 + halfT, cy + 11, twFull - halfT, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
+      drawSculptedSplitTassets(ctx, tx0, cy + 11, twFull, spec.skirtM, spec.skirtH, spec.skirtD, isSideProfile);
     }
   } else {
     // Authentic unarmored Lv.1 traveler outfit: sunlit cream-linen V-neck tunic, warm leather travel belt & split hip hem!
@@ -5190,108 +5304,174 @@ function drawHeadAndHelm(
 
   // 0. Caldera Obsidian Helm — class-adapted endgame silhouette!
   if (helm && (helm.includes('caldera') || helm.includes('obsidian')) && !customStyle) {
+    const isPureSideCaldera = !isFront && !isFrontDiag && !isBack && !isBackDiag;
     if (classId === 'wizard') {
-      // Pointed Volcanic Archmage Hat with molten gold band & glowing ember eyes!
+      // Sculpted Pointed Volcanic Archmage Hat with curved tip, molten gold band & crisp 1x2 ember eyes!
       const sway = isFront || isBack ? 0 : pose === 'float1' || pose === 'mage_cast_r' || pose === 'mage_burst_cast' ? 1 : pose === 'mage_cast_l' ? -1 : 0;
-      px(ctx, hx + 4 + sway, hy - 5, outline, 4, 4);
-      px(ctx, hx + 5 + sway, hy - 4, '#33253b', 2, 3);
-      px(ctx, hx + 2, hy - 2, outline, 8, 5);
-      px(ctx, hx + 3, hy - 1, '#33253b', 6, 4);
-      px(ctx, hx + 4, hy - 1, '#63466e', 3, 3);
-      px(ctx, hx + 1, hy + 2, '#fb923c', 10, 2);
-      if (!isBack && !isBackDiag) px(ctx, hx + (isFront ? 4 : isFrontDiag ? 5 : 6), hy + 1, '#fef08a', 3, 3);
-      px(ctx, hx - 2, hy + 4, outline, 16, 3);
-      px(ctx, hx - 1, hy + 5, '#c2410c', 14, 1);
+      const hatSeam = '#170f1f';
+      // Organic curved witch/archmage spire (2px curved tip -> 4px -> 6px -> 8px crown)
+      px(ctx, hx + 5 + sway, hy - 6, hatSeam, 3, 2);
+      px(ctx, hx + 6 + sway, hy - 5, '#4c3657', 2, 1);
+      px(ctx, hx + 4 + sway, hy - 4, hatSeam, 4, 2);
+      px(ctx, hx + 5 + sway, hy - 4, '#33253b', 2, 2);
+      px(ctx, hx + 3, hy - 2, hatSeam, 6, 4);
+      px(ctx, hx + 2, hy, hatSeam, 8, 3);
+      px(ctx, hx + 3, hy - 1, '#33253b', 6, 3);
+      px(ctx, hx + 4, hy - 1, '#63466e', 3, 2);
+      px(ctx, hx + 4, hy - 2, '#7d5b8a', 2, 1);
+      // Molten gold hatband + glowing solar clasp
+      px(ctx, hx + 1, hy + 2, '#c2410c', 10, 2);
+      px(ctx, hx + 2, hy + 2, '#fb923c', 7, 1);
+      if (!isBack && !isBackDiag) {
+        const bx = hx + (isFront ? 5 : isFrontDiag ? 6 : 7);
+        px(ctx, bx - 1, hy + 1, '#ea580c', 3, 3);
+        px(ctx, bx, hy + 1, '#fef08a', 1, 2);
+        px(ctx, bx, hy + 1, '#ffffff', 1, 1);
+      }
+      // Sculpted curved brim with upturned outer tips & sunlit highlight edge
+      px(ctx, hx - 2, hy + 4, hatSeam, 16, 2);
+      px(ctx, hx - 1, hy + 3, hatSeam, 2, 1);
+      px(ctx, hx + 11, hy + 3, hatSeam, 2, 1);
+      px(ctx, hx - 1, hy + 4, '#c2410c', 14, 1);
+      px(ctx, hx, hy + 4, '#fb923c', 7, 1);
       if (isBack) {
-        px(ctx, hx + 2, hy + 7, '#473652', 8, 4);
+        px(ctx, hx + 2, hy + 6, '#473652', 8, 4);
+        px(ctx, hx + 4, hy + 10, '#c28c63', 4, 1);
       } else if (isBackDiag) {
-        // 3/4 Back: rear robe-collar hair & subtle cheek edge on leading right
-        px(ctx, hx + 2, hy + 7, '#473652', 7, 4);
-        px(ctx, hx + 9, hy + 7, '#c4926c', 2, 3);
-        px(ctx, hx + 9, hy + 10, '#cbd5e1', 2, 1);
+        px(ctx, hx + 2, hy + 6, '#473652', 7, 4);
+        px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 3);
+        px(ctx, hx + 8, hy + 9, '#cbd5e1', 2, 1);
+      } else if (isPureSideCaldera) {
+        // True side profile: clean 1x2 glowing ember eye + silver wizard beard
+        px(ctx, hx + 2, hy + 6, '#473652', 3, 3);
+        px(ctx, hx + 5, hy + 6, '#c28c63', 5, 3);
+        px(ctx, hx + 6, hy + 6, '#f2cca8', 4, 3);
+        px(ctx, hx + 8, hy + 6, '#c2410c', 1, 1);
+        px(ctx, hx + 8, hy + 7, '#fde047', 1, 1);
+        px(ctx, hx + 5, hy + 9, '#cbd5e1', 5, 2);
+        px(ctx, hx + 6, hy + 10, '#f8fafc', 3, 1);
       } else {
-        const fx = isFront ? hx + 2 : isFrontDiag ? hx + 2 : hx + 3;
-        const fw = isFront ? 8 : isFrontDiag ? 8 : 7;
-        px(ctx, fx, hy + 6, '#c4926c', fw, 5);
-        px(ctx, fx + 1, hy + 7, '#f2cca8', fw - 2, 3);
-        const eL = isFront ? hx + 3 : isFrontDiag ? hx + 4 : hx + 5;
-        const eR = isFront ? hx + 7 : isFrontDiag ? hx + 8 : hx + 8;
-        px(ctx, eL, hy + 7, '#fb923c', 2, 2);
-        px(ctx, eR, hy + 7, '#fb923c', 2, 2);
-        px(ctx, eL, hy + 7, '#fffbeb', 1, 1);
-        px(ctx, eR, hy + 7, '#fffbeb', 1, 1);
-        px(ctx, isFront ? hx + 3 : isFrontDiag ? hx + 4 : hx + 5, hy + 10, '#cbd5e1', 6, 2);
+        const fx = isFront ? hx + 2 : hx + 3;
+        const fw = isFront ? 8 : 7;
+        px(ctx, fx, hy + 6, '#c28c63', fw, 3);
+        px(ctx, fx, hy + 6, '#f2cca8', fw, 3);
+        px(ctx, fx + 1, hy + 6, '#ffe5cc', fw - 2, 2);
+        const eL = isFront ? hx + 4 : hx + 5;
+        const eR = isFront ? hx + 7 : hx + 8;
+        px(ctx, eL, hy + 6, '#c2410c', 1, 1);
+        px(ctx, eL, hy + 7, '#fde047', 1, 1);
+        px(ctx, eR, hy + 6, '#c2410c', 1, 1);
+        px(ctx, eR, hy + 7, '#fde047', 1, 1);
+        px(ctx, isFront ? hx + 3 : hx + 4, hy + 9, '#cbd5e1', 6, 2);
+        px(ctx, isFront ? hx + 4 : hx + 5, hy + 10, '#f8fafc', 4, 1);
       }
       return;
     }
     if (classId === 'ranger') {
-      // Volcanic Shadow Cowl with crimson-gold trim & focused amber hunter eyes!
+      // Sculpted Volcanic Shadow Cowl with rounded dome, crimson-gold trim & crisp 1x2 hunter eyes!
+      const cowlSeam = '#170f12';
       if (!isFront && !isBack) {
-        px(ctx, hx - (isFrontDiag ? 2 : 3), hy + 3, outline, isFrontDiag ? 3 : 4, 5);
-        px(ctx, hx - (isFrontDiag ? 1 : 2), hy + 4, '#431407', isFrontDiag ? 2 : 3, 3);
+        const tailW = isFrontDiag ? 3 : 4;
+        px(ctx, hx - (tailW - 1), hy + 3, cowlSeam, tailW, 5);
+        px(ctx, hx - (tailW - 2), hy + 4, '#431407', tailW - 1, 3);
+        px(ctx, hx - (tailW - 2), hy + 4, '#7c2d12', Math.max(1, tailW - 2), 1);
       }
-      px(ctx, hx + 1, hy, outline, 10, 11);
-      px(ctx, hx, hy + 2, outline, 12, 8);
-      px(ctx, hx + 1, hy + 1, '#3b2e33', 10, 9);
-      px(ctx, hx + 2, hy + 1, '#7c2d12', 8, 2);
-      px(ctx, hx + 3, hy + 1, '#fb923c', 4, 1);
+      px(ctx, hx + 2, hy, cowlSeam, 8, 10);
+      px(ctx, hx + 1, hy + 1, cowlSeam, 10, 8);
+      px(ctx, hx + 1, hy + 1, '#3b2e33', 10, 8);
+      px(ctx, hx + 2, hy + 1, '#6b535c', 6, 2);
+      px(ctx, hx + 2, hy + 2, '#9a3412', 8, 1);
+      px(ctx, hx + 3, hy + 2, '#fb923c', 4, 1);
       if (isBack) {
         px(ctx, hx + 2, hy + 6, '#1f171a', 8, 4);
-        px(ctx, hx + 4, hy + 6, '#431407', 4, 5);
+        px(ctx, hx + 4, hy + 6, '#431407', 4, 4);
+        px(ctx, hx + 5, hy + 6, '#c2410c', 2, 3);
       } else if (isBackDiag) {
         px(ctx, hx + 2, hy + 5, '#1f171a', 7, 5);
         px(ctx, hx + 3, hy + 6, '#431407', 4, 4);
-        px(ctx, hx + 9, hy + 5, '#c4926c', 2, 4);
+        px(ctx, hx + 9, hy + 5, '#c28c63', 1, 3);
+      } else if (isPureSideCaldera) {
+        // True side profile cowl opening with crisp 1x2 hunter eye & tapered chin
+        px(ctx, hx + 5, hy + 3, '#1f171a', 5, 6);
+        px(ctx, hx + 6, hy + 4, '#c28c63', 4, 5);
+        px(ctx, hx + 7, hy + 5, '#f2cca8', 3, 3);
+        px(ctx, hx + 4, hy + 9, '#c28c63', 3, 2);
+        const eyeTop = pose === 'focus_stance' ? '#0f766e' : '#9a3412';
+        const eyeBot = pose === 'focus_stance' ? '#2dd4bf' : '#fbbf24';
+        px(ctx, hx + 8, hy + 5, eyeTop, 1, 1);
+        px(ctx, hx + 8, hy + 6, eyeBot, 1, 1);
       } else {
-        const fx = isFront ? hx + 2 : isFrontDiag ? hx + 2 : hx + 3;
-        px(ctx, fx, hy + 3, '#261d21', 8, 6);
-        px(ctx, isFront ? hx + 2 : isFrontDiag ? hx + 3 : hx + 4, hy + 4, '#f2cca8', isFront ? 8 : 7, 4);
-        const eyeCol = pose === 'focus_stance' ? '#2dd4bf' : '#f59e0b';
-        const eL = isFront ? hx + 3 : isFrontDiag ? hx + 4 : hx + 5;
-        const eR = isFront ? hx + 7 : isFrontDiag ? hx + 8 : hx + 9;
-        px(ctx, eL, hy + 5, eyeCol, 2, 2);
-        px(ctx, eR, hy + 5, eyeCol, 2, 2);
-        px(ctx, eL, hy + 5, '#ffffff', 1, 1);
-        px(ctx, eR, hy + 5, '#ffffff', 1, 1);
+        const fx = isFront ? hx + 2 : hx + 3;
+        const fw = isFront ? 8 : 7;
+        px(ctx, fx, hy + 4, '#c28c63', fw, 5);
+        px(ctx, fx, hy + 5, '#f2cca8', fw, 3);
+        px(ctx, fx + 1, hy + 5, '#ffe5cc', fw - 2, 2);
+        px(ctx, fx + 1, hy + 8, '#e0b189', fw - 2, 1);
+        px(ctx, hx + 4, hy + 9, '#c28c63', 4, 2);
+        const eyeTop = pose === 'focus_stance' ? '#0f766e' : '#9a3412';
+        const eyeBot = pose === 'focus_stance' ? '#2dd4bf' : '#fbbf24';
+        const eL = isFront ? hx + 4 : hx + 5;
+        const eR = isFront ? hx + 7 : hx + 8;
+        px(ctx, eL, hy + 5, eyeTop, 1, 1);
+        px(ctx, eL, hy + 6, eyeBot, 1, 1);
+        px(ctx, eR, hy + 5, eyeTop, 1, 1);
+        px(ctx, eR, hy + 6, eyeBot, 1, 1);
       }
       return;
     }
-    // Horned Volcanic Paladin Greathelm with glowing magma-gold crest & amber visor!
-    px(ctx, hx - 1, hy - 3, outline, 4, 4);
-    px(ctx, hx, hy - 2, '#fb923c', 2, 3);
-    px(ctx, hx + 9, hy - 3, outline, 4, 4);
-    px(ctx, hx + 10, hy - 2, '#fde047', 2, 3);
+    // Sculpted Horned Volcanic Paladin Greathelm with curved magma-gold horns, rounded dome & glowing visor!
+    const calderaSeam = '#12101a';
+    // Outward-sweeping tapered curved horns (base 2px -> curved mid -> 1px sharp tip)
+    px(ctx, hx - 1, hy - 1, calderaSeam, 3, 3);
+    px(ctx, hx - 2, hy - 3, calderaSeam, 3, 3);
+    px(ctx, hx - 1, hy - 3, '#fde047', 1, 2);
+    px(ctx, hx, hy - 1, '#fb923c', 2, 2);
+    px(ctx, hx + 10, hy - 1, calderaSeam, 3, 3);
+    px(ctx, hx + 11, hy - 3, calderaSeam, 3, 3);
+    px(ctx, hx + 12, hy - 3, '#fef08a', 1, 2);
+    px(ctx, hx + 10, hy - 1, '#fb923c', 2, 2);
+    // Tapered central magma crest plume
+    px(ctx, hx + 4, hy - 3, '#9a3412', 4, 2);
     px(ctx, hx + 3, hy - 2, '#ea580c', 6, 2);
     px(ctx, hx + 4, hy - 2, '#fef08a', 3, 1);
-    px(ctx, hx + 1, hy, outline, 10, 11);
-    px(ctx, hx, hy + 2, outline, 12, 8);
-    px(ctx, hx + 1, hy + 1, '#2d2b38', 10, 9);
-    px(ctx, hx + 2, hy + 1, '#545066', 5, 3);
-    px(ctx, hx + 8, hy + 3, '#17151f', 3, 6);
+    // Rounded sculpted obsidian steel dome (chamfered crown & tapered gorget chin)
+    px(ctx, hx + 2, hy, calderaSeam, 8, 11);
+    px(ctx, hx + 1, hy + 1, calderaSeam, 10, 9);
+    px(ctx, hx + 1, hy + 1, '#2d2b38', 10, 8);
+    px(ctx, hx + 2, hy + 9, '#17151f', 8, 1);
+    px(ctx, hx + 2, hy + 1, '#58536b', 5, 3);
+    px(ctx, hx + 3, hy + 1, '#847d9c', 2, 1);
+    px(ctx, hx + 8, hy + 2, '#17151f', 3, 7);
+    px(ctx, hx + 1, hy + 2, '#c2410c', 10, 1);
+    px(ctx, hx + 2, hy + 2, '#fb923c', 5, 1);
     if (isBack) {
       px(ctx, hx + 5, hy + 1, '#fb923c', 2, 8);
-      px(ctx, hx + 1, hy + 8, '#17151f', 10, 2);
+      px(ctx, hx + 5, hy + 1, '#fef08a', 1, 4);
+      px(ctx, hx + 2, hy + 8, '#17151f', 8, 2);
     } else if (isBackDiag) {
-      // 3/4 Back: magma spine shifted slightly left + tiny visor glint peeking on leading right!
       px(ctx, hx + 4, hy + 1, '#fb923c', 2, 8);
-      px(ctx, hx + 1, hy + 8, '#17151f', 9, 2);
-      px(ctx, hx + 9, hy + 4, outline, 2, 2);
+      px(ctx, hx + 2, hy + 8, '#17151f', 8, 2);
+      px(ctx, hx + 9, hy + 4, calderaSeam, 2, 2);
       px(ctx, hx + 10, hy + 4, '#fde047', 1, 1);
     } else if (isFront) {
-      px(ctx, hx + 2, hy + 4, outline, 8, 2);
-      px(ctx, hx + 5, hy + 4, '#fb923c', 2, 3);
+      px(ctx, hx + 2, hy + 4, calderaSeam, 8, 2);
+      px(ctx, hx + 5, hy + 3, '#fb923c', 2, 4);
+      px(ctx, hx + 5, hy + 3, '#fef08a', 1, 2);
       px(ctx, hx + 3, hy + 4, '#fde047', 2, 1);
       px(ctx, hx + 7, hy + 4, '#fde047', 2, 1);
+      px(ctx, hx + 4, hy + 7, '#474357', 4, 2);
     } else if (isFrontDiag) {
-      px(ctx, hx + 2, hy + 4, outline, 9, 2);
-      px(ctx, hx + 6, hy + 4, '#fb923c', 2, 3);
+      px(ctx, hx + 2, hy + 4, calderaSeam, 9, 2);
+      px(ctx, hx + 6, hy + 3, '#fb923c', 2, 4);
+      px(ctx, hx + 6, hy + 3, '#fef08a', 1, 2);
       px(ctx, hx + 3, hy + 4, '#fde047', 2, 1);
       px(ctx, hx + 8, hy + 4, '#fde047', 2, 1);
+      px(ctx, hx + 5, hy + 7, '#474357', 4, 2);
     } else {
-      px(ctx, hx + 3, hy + 4, outline, 8, 2);
-      px(ctx, hx + 6, hy + 4, '#fb923c', 2, 3);
-      px(ctx, hx + 4, hy + 4, '#fde047', 2, 1);
-      px(ctx, hx + 9, hy + 4, '#fde047', 1, 1);
+      px(ctx, hx + 4, hy + 4, calderaSeam, 7, 2);
+      px(ctx, hx + 6, hy + 3, '#fb923c', 2, 4);
+      px(ctx, hx + 8, hy + 4, '#fde047', 2, 1);
+      px(ctx, hx + 6, hy + 7, '#474357', 3, 2);
     }
     return;
   }
@@ -5383,48 +5563,55 @@ function drawHeadAndHelm(
     const eyeHi = isObsidian ? '#fef08a' : isImbued ? '#f3e8ff' : '#fecaca';
     const hornM = isObsidian ? '#ea580c' : isImbued ? '#9333ea' : '#d6cfc2';
     const hornH = isObsidian ? '#fde047' : isImbued ? '#e9d5ff' : '#ffffff';
-    // Twin curved warhelm horns
-    px(ctx, hx - 1, hy - 3, outline, 4, 4);
-    px(ctx, hx, hy - 2, hornM, 2, 3);
-    px(ctx, hx, hy - 2, hornH, 1, 1);
-    px(ctx, hx + 9, hy - 3, outline, 4, 4);
-    px(ctx, hx + 10, hy - 2, hornM, 2, 3);
-    px(ctx, hx + 10, hy - 2, hornH, 1, 1);
-    // Dark charcoal skull-plate shell
-    px(ctx, hx + 1, hy, outline, 10, 11);
-    px(ctx, hx, hy + 2, outline, 12, 8);
-    px(ctx, hx + 1, hy + 1, '#222029', 10, 9);
-    px(ctx, hx + 2, hy + 1, '#444052', 5, 3);
-    px(ctx, hx + 8, hy + 3, '#141218', 3, 6);
+    const slayerSeam = '#121017';
+    // Twin curved sweeping warhelm horns tapering to sharp 1px tips
+    px(ctx, hx - 1, hy - 1, slayerSeam, 3, 3);
+    px(ctx, hx - 2, hy - 3, slayerSeam, 3, 3);
+    px(ctx, hx - 1, hy - 3, hornH, 1, 2);
+    px(ctx, hx, hy - 1, hornM, 2, 2);
+    px(ctx, hx + 10, hy - 1, slayerSeam, 3, 3);
+    px(ctx, hx + 11, hy - 3, slayerSeam, 3, 3);
+    px(ctx, hx + 12, hy - 3, hornH, 1, 2);
+    px(ctx, hx + 10, hy - 1, hornM, 2, 2);
+    // Rounded dark charcoal skull-plate dome with beveled top-left specular gleam
+    px(ctx, hx + 2, hy, slayerSeam, 8, 11);
+    px(ctx, hx + 1, hy + 1, slayerSeam, 10, 9);
+    px(ctx, hx + 1, hy + 1, '#222029', 10, 8);
+    px(ctx, hx + 2, hy + 9, '#141218', 8, 1);
+    px(ctx, hx + 2, hy + 1, '#494559', 5, 3);
+    px(ctx, hx + 3, hy + 1, '#6b6680', 2, 1);
+    px(ctx, hx + 8, hy + 2, '#141218', 3, 7);
     if (isBack) {
       px(ctx, hx + 5, hy + 1, eyeCol, 2, 7);
-      px(ctx, hx + 1, hy + 8, '#141218', 10, 2);
+      px(ctx, hx + 5, hy + 1, eyeHi, 1, 3);
+      px(ctx, hx + 2, hy + 8, '#141218', 8, 2);
     } else if (isBackDiag) {
       px(ctx, hx + 4, hy + 1, eyeCol, 2, 7);
-      px(ctx, hx + 1, hy + 8, '#141218', 9, 2);
+      px(ctx, hx + 2, hy + 8, '#141218', 8, 2);
       px(ctx, hx + 9, hy + 4, eyeCol, 2, 1);
     } else {
-      // Sculpted breather grille + glowing slayer eyes
+      // Sculpted breather jaw grille + fierce glowing predator eye slits
       const gx = isFront ? hx + 3 : isFrontDiag ? hx + 4 : hx + 6;
       const gw = isPureSideHelm ? 4 : 6;
-      px(ctx, gx, hy + 7, '#575366', gw, 3);
+      px(ctx, gx, hy + 7, '#575366', gw, 2);
+      px(ctx, gx + 1, hy + 7, '#76718a', Math.max(2, gw - 2), 1);
       px(ctx, gx + 1, hy + 8, '#141218', Math.max(2, gw - 2), 1);
       if (isFront) {
-        px(ctx, hx + 2, hy + 4, outline, 8, 2);
-        px(ctx, hx + 3, hy + 4, eyeCol, 2, 2);
-        px(ctx, hx + 7, hy + 4, eyeCol, 2, 2);
-        px(ctx, hx + 3, hy + 4, eyeHi, 1, 1);
+        px(ctx, hx + 2, hy + 4, slayerSeam, 8, 2);
+        px(ctx, hx + 3, hy + 4, eyeCol, 2, 1);
+        px(ctx, hx + 7, hy + 4, eyeCol, 2, 1);
+        px(ctx, hx + 4, hy + 4, eyeHi, 1, 1);
         px(ctx, hx + 7, hy + 4, eyeHi, 1, 1);
       } else if (isFrontDiag) {
-        px(ctx, hx + 2, hy + 4, outline, 9, 2);
-        px(ctx, hx + 4, hy + 4, eyeCol, 2, 2);
-        px(ctx, hx + 8, hy + 4, eyeCol, 2, 2);
-        px(ctx, hx + 4, hy + 4, eyeHi, 1, 1);
+        px(ctx, hx + 2, hy + 4, slayerSeam, 9, 2);
+        px(ctx, hx + 4, hy + 4, eyeCol, 2, 1);
+        px(ctx, hx + 8, hy + 4, eyeCol, 2, 1);
+        px(ctx, hx + 5, hy + 4, eyeHi, 1, 1);
         px(ctx, hx + 8, hy + 4, eyeHi, 1, 1);
       } else {
-        px(ctx, hx + 5, hy + 4, outline, 6, 2);
-        px(ctx, hx + 7, hy + 4, eyeCol, 2, 2);
-        px(ctx, hx + 7, hy + 4, eyeHi, 1, 1);
+        px(ctx, hx + 5, hy + 4, slayerSeam, 6, 2);
+        px(ctx, hx + 7, hy + 4, eyeCol, 2, 1);
+        px(ctx, hx + 8, hy + 4, eyeHi, 1, 1);
       }
     }
     return;
@@ -5507,54 +5694,68 @@ function drawHeadAndHelm(
     const domeD = isDune ? '#9c6e18' : isFrost ? '#35607d' : isAshen ? '#1c181a' : '#8c9bb0';
     const trimCol = isDune ? '#f8fafc' : isFrost ? '#22d3ee' : isAshen ? '#fb923c' : '#eab308';
     const eyeCol = isDune ? '#fef08a' : isFrost ? '#67e8f9' : isAshen ? '#fb923c' : '#34d399';
+    const helmSeam = shadeHex(domeD, 0.62);
     if (isFrost || isAshen) {
-      // Swept frost/iron horns
-      px(ctx, hx - 1, hy - 3, outline, 4, 4);
-      px(ctx, hx, hy - 2, isFrost ? '#e0f7ff' : '#a8a29e', 2, 3);
-      px(ctx, hx + 9, hy - 3, outline, 4, 4);
-      px(ctx, hx + 10, hy - 2, isFrost ? '#ffffff' : '#d6d3d1', 2, 3);
+      // Swept curved frost-crystal / forged-iron horns tapering to sharp tips
+      const hMid = isFrost ? '#bae6fd' : '#a8a29e';
+      const hTip = isFrost ? '#ffffff' : '#e7e5e4';
+      px(ctx, hx - 1, hy - 1, helmSeam, 3, 3);
+      px(ctx, hx - 2, hy - 3, helmSeam, 3, 3);
+      px(ctx, hx - 1, hy - 3, hTip, 1, 2);
+      px(ctx, hx, hy - 1, hMid, 2, 2);
+      px(ctx, hx + 10, hy - 1, helmSeam, 3, 3);
+      px(ctx, hx + 11, hy - 3, helmSeam, 3, 3);
+      px(ctx, hx + 12, hy - 3, hTip, 1, 2);
+      px(ctx, hx + 10, hy - 1, hMid, 2, 2);
     } else if (isDune) {
-      // Sunburst crown spike & billowing white desert keffiyeh neck-cloth
-      px(ctx, hx + 4, hy - 3, outline, 4, 4);
-      px(ctx, hx + 5, hy - 2, '#fef08a', 2, 3);
-      px(ctx, hx - 1, hy + 6, outline, 3, 5);
-      px(ctx, hx, hy + 7, '#f8fafc', 2, 3);
+      // Sculpted sunburst spire & flowing desert keffiyeh neck-drape
+      px(ctx, hx + 5, hy - 4, helmSeam, 2, 2);
+      px(ctx, hx + 4, hy - 2, helmSeam, 4, 3);
+      px(ctx, hx + 5, hy - 3, '#fef08a', 2, 3);
+      px(ctx, hx + 5, hy - 3, '#ffffff', 1, 1);
+      px(ctx, hx - 1, hy + 6, '#94a3b8', 3, 5);
+      px(ctx, hx, hy + 6, '#f8fafc', 2, 4);
     } else {
-      // Sanctuary gilded crown wings & emerald crest jewel
-      px(ctx, hx + 3, hy - 3, outline, 6, 4);
-      px(ctx, hx + 4, hy - 2, '#eab308', 4, 3);
+      // Sanctuary gilded crown crest & swept feathered cheek-wings
+      px(ctx, hx + 4, hy - 3, '#854d0e', 4, 2);
+      px(ctx, hx + 3, hy - 2, '#854d0e', 6, 3);
+      px(ctx, hx + 4, hy - 2, '#eab308', 4, 2);
       px(ctx, hx + 5, hy - 2, '#34d399', 2, 2);
-      px(ctx, hx - 1, hy + 1, outline, 2, 4);
-      px(ctx, hx + 11, hy + 1, outline, 2, 4);
-      px(ctx, hx, hy + 2, '#fef08a', 1, 2);
-      px(ctx, hx + 11, hy + 2, '#fef08a', 1, 2);
+      px(ctx, hx + 5, hy - 2, '#a7f3d0', 1, 1);
+      px(ctx, hx - 1, hy, '#854d0e', 2, 4);
+      px(ctx, hx - 1, hy + 1, '#fef08a', 1, 2);
+      px(ctx, hx + 11, hy, '#854d0e', 2, 4);
+      px(ctx, hx + 11, hy + 1, '#fef08a', 1, 2);
     }
-    px(ctx, hx + 1, hy, outline, 10, 11);
-    px(ctx, hx, hy + 2, outline, 12, 8);
-    px(ctx, hx + 1, hy + 1, domeM, 10, 9);
+    // Rounded sculpted dome with top-left glint & tapered chin bevel
+    px(ctx, hx + 2, hy, helmSeam, 8, 11);
+    px(ctx, hx + 1, hy + 1, helmSeam, 10, 9);
+    px(ctx, hx + 1, hy + 1, domeM, 10, 8);
+    px(ctx, hx + 2, hy + 9, domeD, 8, 1);
     px(ctx, hx + 2, hy + 1, domeH, 5, 3);
-    px(ctx, hx + 8, hy + 3, domeD, 3, 6);
+    px(ctx, hx + 3, hy + 1, '#ffffff', 2, 1);
+    px(ctx, hx + 8, hy + 2, domeD, 3, 7);
     px(ctx, hx + 1, hy + 2, trimCol, 10, 1);
     if (isBack) {
       px(ctx, hx + 5, hy + 1, trimCol, 2, 8);
-      px(ctx, hx + 1, hy + 8, isDune ? '#f8fafc' : domeD, 10, 2);
+      px(ctx, hx + 2, hy + 8, isDune ? '#f8fafc' : domeD, 8, 2);
     } else if (isBackDiag) {
       px(ctx, hx + 4, hy + 1, trimCol, 2, 8);
-      px(ctx, hx + 1, hy + 8, isDune ? '#f8fafc' : domeD, 9, 2);
+      px(ctx, hx + 2, hy + 8, isDune ? '#f8fafc' : domeD, 8, 2);
       px(ctx, hx + 9, hy + 4, eyeCol, 2, 1);
     } else if (isFront) {
-      px(ctx, hx + 2, hy + 4, outline, 8, 2);
-      px(ctx, hx + 5, hy + 4, trimCol, 2, 3);
+      px(ctx, hx + 2, hy + 4, helmSeam, 8, 2);
+      px(ctx, hx + 5, hy + 3, trimCol, 2, 4);
       px(ctx, hx + 3, hy + 4, eyeCol, 2, 1);
       px(ctx, hx + 7, hy + 4, eyeCol, 2, 1);
     } else if (isFrontDiag) {
-      px(ctx, hx + 2, hy + 4, outline, 9, 2);
-      px(ctx, hx + 6, hy + 4, trimCol, 2, 3);
+      px(ctx, hx + 2, hy + 4, helmSeam, 9, 2);
+      px(ctx, hx + 6, hy + 3, trimCol, 2, 4);
       px(ctx, hx + 3, hy + 4, eyeCol, 2, 1);
       px(ctx, hx + 8, hy + 4, eyeCol, 2, 1);
     } else {
-      px(ctx, hx + 4, hy + 4, outline, 7, 2);
-      px(ctx, hx + 6, hy + 4, trimCol, 2, 3);
+      px(ctx, hx + 4, hy + 4, helmSeam, 7, 2);
+      px(ctx, hx + 6, hy + 3, trimCol, 2, 4);
       px(ctx, hx + 8, hy + 4, eyeCol, 2, 1);
     }
     return;
@@ -5666,15 +5867,32 @@ function drawHeadAndHelm(
   if (!helm && !customStyle && !customColor && classId === 'wizard' && armor === 'initiate_robe') {
     const sway = isFront || isBack ? 0 : pose === 'float1' || pose === 'mage_cast_r' || pose === 'mage_burst_cast' ? 1 : pose === 'mage_cast_l' ? -1 : 0;
     const hatSeam = '#162d4f';
-    px(ctx, hx + 4 + sway, hy - 5, hatSeam, 4, 4);
-    px(ctx, hx + 5 + sway, hy - 4, '#2d62a3', 2, 3);
-    px(ctx, hx + 2, hy - 2, hatSeam, 8, 5);
-    px(ctx, hx + 3, hy - 1, '#2d62a3', 6, 4);
-    px(ctx, hx + 4, hy - 1, '#5596e6', 3, 3);
-    px(ctx, hx + 1, hy + 2, '#eab844', 10, 2);
-    if (!isBack && !isBackDiag) px(ctx, hx + (isFront ? 4 : isFrontDiag ? 5 : 6), hy + 1, '#fffbeb', 3, 3);
+    // Organic curved pointed wizard spire (tapered tip curling slightly with cast/float sway)
+    px(ctx, hx + 5 + sway, hy - 6, hatSeam, 3, 2);
+    px(ctx, hx + 6 + sway, hy - 5, '#5596e6', 2, 1);
+    px(ctx, hx + 4 + sway, hy - 4, hatSeam, 4, 2);
+    px(ctx, hx + 5 + sway, hy - 4, '#2d62a3', 2, 2);
+    px(ctx, hx + 3, hy - 2, hatSeam, 6, 4);
+    px(ctx, hx + 2, hy, hatSeam, 8, 3);
+    px(ctx, hx + 3, hy - 1, '#2d62a3', 6, 3);
+    px(ctx, hx + 4, hy - 1, '#5596e6', 3, 2);
+    px(ctx, hx + 4, hy - 2, '#93c5fd', 2, 1);
+    // Warm gold hatband & gleaming sapphire-gold buckle
+    px(ctx, hx + 1, hy + 2, '#c79228', 10, 2);
+    px(ctx, hx + 2, hy + 2, '#eab844', 7, 1);
+    if (!isBack && !isBackDiag) {
+      const bx = hx + (isFront ? 5 : isFrontDiag ? 6 : 7);
+      px(ctx, bx - 1, hy + 1, '#eab844', 3, 3);
+      px(ctx, bx, hy + 1, '#fffbeb', 1, 2);
+      px(ctx, bx, hy + 1, '#ffffff', 1, 1);
+    }
+    // Sculpted curved brim with upturned wing tips & sunlit ridge
     px(ctx, hx - 2, hy + 4, hatSeam, 16, 2);
-    px(ctx, hx - 1, hy + 4, '#5596e6', 14, 1);
+    px(ctx, hx - 1, hy + 3, hatSeam, 2, 1);
+    px(ctx, hx + 11, hy + 3, hatSeam, 2, 1);
+    px(ctx, hx - 1, hy + 4, '#2d62a3', 14, 1);
+    px(ctx, hx, hy + 4, '#5596e6', 8, 1);
+    px(ctx, hx + 1, hy + 4, '#93c5fd', 4, 1);
     if (isBack) {
       px(ctx, hx + 2, hy + 6, '#cbd5e1', 8, 4);
       px(ctx, hx + 4, hy + 10, '#c7936c', 4, 1);
@@ -5948,47 +6166,67 @@ function drawHeadAndHelm(
     const isStarlight = helm === 'starlight_sovereign_helm';
     const isEmberglass = helm === 'emberglass_diadem';
     const bandM = isStarlight ? '#94a8d9' : isEmberglass ? '#d97706' : '#f5c94c';
+    const bandSeam = isStarlight ? '#364573' : isEmberglass ? '#78350f' : '#854d0e';
     const spikeM = isStarlight ? '#e0f2fe' : isEmberglass ? '#fbbf24' : '#e5b94c';
     const gemCol = isStarlight ? '#7dd3fc' : isEmberglass ? '#f97316' : '#ef4444';
     const gemHi = isStarlight ? '#ffffff' : '#fef08a';
-    px(ctx, hx + (isPureSide ? 1 : 0), hy + 2, outline, isPureSide ? 10 : 12, 3);
-    px(ctx, hx + (isPureSide ? 2 : 1), hy + 3, bandM, isPureSide ? 8 : 10, 1);
-    px(ctx, hx + (isPureSide ? 2 : 1), hy + 1, spikeM, 2, 3);
-    px(ctx, hx + (isPureSide ? 8 : 9), hy + 1, spikeM, 2, 3);
+    const cw = isPureSide ? 10 : 12;
+    const cx0 = hx + (isPureSide ? 1 : 0);
+    // Delicate filigree crown band hugging the brow with tapered side spikes
+    px(ctx, cx0 + 1, hy + 2, bandSeam, cw - 2, 2);
+    px(ctx, cx0, hy + 3, bandSeam, cw, 1);
+    px(ctx, cx0 + 1, hy + 2, bandM, cw - 2, 1);
+    px(ctx, cx0 + 1, hy + 2, spikeM, Math.max(3, Math.floor((cw - 2) * 0.45)), 1);
+    px(ctx, cx0 + 1, hy + 1, spikeM, 1, 2);
+    px(ctx, cx0 + cw - 2, hy + 1, spikeM, 1, 2);
     if (isStarlight) {
-      // Taller 3-point celestial sovereign crest prongs
-      px(ctx, hx + (isPureSide ? 4 : 5), hy - 2, outline, 2, 4);
-      px(ctx, hx + (isPureSide ? 4 : 5), hy - 1, '#fde047', 2, 3);
+      // Tapered 3-point celestial sovereign spire
+      px(ctx, hx + (isPureSide ? 4 : 5), hy - 2, bandSeam, 2, 4);
+      px(ctx, hx + (isPureSide ? 4 : 5), hy - 2, '#fde047', 1, 3);
+      px(ctx, hx + (isPureSide ? 5 : 6), hy - 1, '#fef08a', 1, 2);
     }
     if (!isBack && !isBackDiag) {
       const gx = isFront ? 5 : isFrontDiag ? 6 : 7;
-      px(ctx, hx + gx - 1, hy, isStarlight ? '#bae6fd' : '#fde68a', 3, 4);
+      px(ctx, hx + gx - 1, hy + 1, bandSeam, 3, 3);
+      px(ctx, hx + gx - 1, hy, isStarlight ? '#bae6fd' : '#fde68a', 3, 2);
       px(ctx, hx + gx, hy + 1, gemCol, 1, 2);
       px(ctx, hx + gx, hy + 1, gemHi, 1, 1);
     }
   } else if (helm === 'cutthroat_bandana') {
-    // Roguish crimson cloth bandana wrapped tight across brow with knotted tail trailing behind!
-    px(ctx, hx + (isPureSide ? 1 : 0), hy + 1, outline, isPureSide ? 10 : 12, 4);
-    px(ctx, hx + (isPureSide ? 2 : 1), hy + 2, '#b91c1c', isPureSide ? 8 : 10, 2);
-    px(ctx, hx + (isPureSide ? 2 : 1), hy + 2, '#ef4444', isPureSide ? 5 : 6, 1);
+    // Roguish crimson cloth bandana wrapped tight across brow with tapered fluttering knot tails!
+    const bandSeam = '#5c0e0e';
+    const cw = isPureSide ? 10 : 12;
+    const cx0 = hx + (isPureSide ? 1 : 0);
+    px(ctx, cx0 + 1, hy + 1, bandSeam, cw - 2, 3);
+    px(ctx, cx0, hy + 2, bandSeam, cw, 2);
+    px(ctx, cx0 + 1, hy + 2, '#b91c1c', cw - 2, 2);
+    px(ctx, cx0 + 1, hy + 2, '#ef4444', Math.max(4, Math.floor((cw - 2) * 0.55)), 1);
     if (isBack || isBackDiag) {
       px(ctx, hx + (isBack ? 5 : 3), hy + 3, '#fde047', 2, 2);
       px(ctx, hx + (isBack ? 4 : 2), hy + 5, '#991b1b', 2, 4);
       px(ctx, hx + (isBack ? 6 : 4), hy + 5, '#dc2626', 2, 3);
+      px(ctx, hx + (isBack ? 4 : 2), hy + 8, '#5c0e0e', 1, 1);
     } else if (!isFront) {
-      // Fluttering bandana knot tails trailing behind rear of head on side/front-diag
-      px(ctx, hx - 2, hy + 3, outline, 3, 4);
-      px(ctx, hx - 1, hy + 4, '#dc2626', 2, 3);
+      // Tapered dual bandana tails fluttering behind rear of head
+      px(ctx, hx - 2, hy + 3, bandSeam, 3, 3);
+      px(ctx, hx - 1, hy + 3, '#dc2626', 2, 2);
+      px(ctx, hx - 3, hy + 5, '#991b1b', 2, 2);
     }
   } else if (helm === 'pq_ribbon_cap') {
-    // Jaunty royal-indigo Vault adventurer beret with gold ribbon pin & trailing ribbon tail!
-    px(ctx, hx, hy - 2, outline, isPureSide ? 10 : 12, 6);
-    px(ctx, hx + 1, hy - 1, '#3b4ca8', isPureSide ? 8 : 10, 4);
-    px(ctx, hx + 2, hy - 1, '#6378e0', isPureSide ? 5 : 6, 2);
-    px(ctx, hx + 1, hy + 2, '#eab308', isPureSide ? 8 : 10, 1);
+    // Jaunty tilted royal-indigo Vault adventurer beret with rounded crown, gold band & flowing ribbon!
+    const capSeam = '#1e2759';
+    const bw = isPureSide ? 10 : 12;
+    px(ctx, hx + 2, hy - 2, capSeam, bw - 4, 2);
+    px(ctx, hx + 1, hy - 1, capSeam, bw - 2, 4);
+    px(ctx, hx, hy, capSeam, bw, 3);
+    px(ctx, hx + 2, hy - 1, '#6378e0', bw - 5, 2);
+    px(ctx, hx + 3, hy - 1, '#93a5f5', Math.max(2, bw - 8), 1);
+    px(ctx, hx + 1, hy, '#3b4ca8', bw - 2, 2);
+    px(ctx, hx + 1, hy + 2, '#eab308', bw - 2, 1);
+    px(ctx, hx + 2, hy + 2, '#fef08a', Math.max(2, Math.floor((bw - 2) * 0.4)), 1);
     if (!isFront) {
-      px(ctx, hx - 2, hy + 1, outline, 3, 5);
-      px(ctx, hx - 1, hy + 2, '#fde047', 2, 3);
+      px(ctx, hx - 2, hy + 2, '#a16207', 2, 4);
+      px(ctx, hx - 1, hy + 2, '#fde047', 1, 3);
     }
   }
 }
@@ -6060,7 +6298,7 @@ function drawOffhandShield(
   cx: number,
   cy: number,
   offhand: string | undefined,
-  outline: string,
+  _outline: string,
   backPass: boolean,
   aimDeg: number | null = null,
   weaponsSheathed = false
@@ -6082,16 +6320,32 @@ function drawOffhandShield(
     const gx = cx - 12 + (pose === 'mage_cast_l' || pose === 'mage_burst_cast' ? 3 : 0);
     const gy = cy + (isCasting ? -2 : 4) + (pose === 'float1' ? -1 : 0);
     const coverCol = offhand.includes('obsidian') ? '#2d2336' : '#3b2566';
+    const coverSeam = shadeHex(coverCol, 0.55);
     const runeCol = offhand.includes('obsidian') ? '#fb923c' : '#38bdf8';
-    px(ctx, gx - 1, gy - 1, outline, 8, 8);
-    px(ctx, gx, gy, coverCol, 6, 6);
-    px(ctx, gx + 1, gy + 1, '#fef3c7', 4, 4);
-    px(ctx, gx + 3, gy + 1, '#b45309', 1, 4);
+    const runeHi = offhand.includes('obsidian') ? '#fef08a' : '#e0f2fe';
+    // Chamfered open leather-bound tome with arched parchment pages & gold corner clasps
+    px(ctx, gx, gy - 1, coverSeam, 8, 8);
+    px(ctx, gx - 1, gy, coverSeam, 10, 6);
+    px(ctx, gx, gy, coverCol, 8, 6);
+    px(ctx, gx, gy, '#eab844', 1, 1);
+    px(ctx, gx + 7, gy, '#eab844', 1, 1);
+    px(ctx, gx, gy + 5, '#b45309', 1, 1);
+    px(ctx, gx + 7, gy + 5, '#b45309', 1, 1);
+    // Twin open cream parchment pages curving gently down to the spine
+    px(ctx, gx + 1, gy + 1, '#fef3c7', 2, 4);
+    px(ctx, gx + 1, gy + 1, '#ffffff', 1, 2);
+    px(ctx, gx + 5, gy + 1, '#f5e1b8', 2, 4);
+    px(ctx, gx + 3, gy + 1, '#92400e', 2, 4);
+    px(ctx, gx + 4, gy + 1, '#b45309', 1, 4);
+    // Glowing arcane glyphs inscribed on the pages
     px(ctx, gx + 1, gy + 2, runeCol, 2, 1);
-    px(ctx, gx + 4, gy + 3, runeCol, 1, 1);
+    px(ctx, gx + 5, gy + 3, runeCol, 2, 1);
     if (isCasting) {
-      px(ctx, gx + 1, gy - 3, runeCol, 4, 2);
-      px(ctx, gx + 2, gy - 2, '#ffffff', 2, 1);
+      // Rising diamond spell flare above the open grimoire
+      px(ctx, gx + 3, gy - 4, runeCol, 2, 1);
+      px(ctx, gx + 2, gy - 3, runeCol, 4, 2);
+      px(ctx, gx + 3, gy - 3, runeHi, 2, 1);
+      px(ctx, gx + 3, gy - 2, '#ffffff', 2, 1);
     }
     return;
   }
@@ -6106,7 +6360,10 @@ function drawOffhandShield(
     const isBronzeBuckler = offhand === 'bronze_traveler_buckler';
     const isOak = offhand === 'oak_buckler';
     const isPotLid = offhand === 'pot_lid_buckler';
+    const isRoundBuckler = isOak || isPotLid || isBronzeBuckler;
     const rimCol = isCalderaShield ? '#fb923c' : isBronzeBuckler ? '#f59e0b' : isPotLid ? '#94a3b8' : '#eab844';
+    const rimHi = isCalderaShield ? '#fef08a' : isBronzeBuckler ? '#fde68a' : isPotLid ? '#e2e8f0' : '#fef08a';
+    const rimDark = shadeHex(rimCol, 0.52);
     const faceCol = isCalderaShield
       ? '#262330'
       : isBronzeBuckler
@@ -6132,51 +6389,72 @@ function drawOffhandShield(
         : isPotLid
           ? '#f1f5f9'
           : '#fde68a';
+    const shieldSeam = shadeHex(faceCol, 0.48);
 
     if (pm.isBackView || pm.isBackDiag) {
-      // Full iconic heraldic shield strapped across back (centered on North, 3/4 angled left-back on NE/NW!)
       const bw = pm.isBackDiag ? 8 : 10;
       const bx = pm.isBackDiag ? cx - 6 : cx - 5;
       const by = cy;
-      px(ctx, bx, by, outline, bw, 11);
-      px(ctx, bx + 1, by + 11, outline, bw - 2, 2);
-      px(ctx, bx + 2, by + 13, outline, bw - 4, 1);
+      if (isRoundBuckler) {
+        // True circular chamfered buckler strapped across the back!
+        px(ctx, bx + 2, by + 1, shieldSeam, bw - 4, 10);
+        px(ctx, bx + 1, by + 2, shieldSeam, bw - 2, 8);
+        px(ctx, bx, by + 3, shieldSeam, bw, 6);
+        px(ctx, bx + 2, by + 2, rimCol, bw - 4, 8);
+        px(ctx, bx + 1, by + 3, rimCol, bw - 2, 6);
+        px(ctx, bx + 2, by + 2, rimHi, Math.max(2, Math.floor((bw - 4) * 0.55)), 1);
+        px(ctx, bx + 2, by + 9, rimDark, bw - 4, 1);
+        px(ctx, bx + 2, by + 3, faceCol, bw - 4, 6);
+        px(ctx, bx + 2, by + 3, hiCol, Math.max(2, Math.floor((bw - 4) * 0.5)), 3);
+        const emCx = bx + Math.floor(bw / 2);
+        px(ctx, emCx - 2, by + 5, emblemCol, Math.min(4, bw - 4), 2);
+        px(ctx, emCx - 1, by + 5, '#ffffff', 1, 1);
+        px(ctx, bx + 1, by, '#5a3a22', 2, 1);
+        return;
+      }
+      // Sculpted arched-top heraldic Kite / Bulwark shield strapped across back
+      px(ctx, bx + 1, by, shieldSeam, bw - 2, 1);
+      px(ctx, bx, by + 1, shieldSeam, bw, 10);
+      px(ctx, bx + 1, by + 11, shieldSeam, bw - 2, 2);
+      px(ctx, bx + 2, by + 13, shieldSeam, bw - 4, 1);
       px(ctx, bx + 1, by + 1, rimCol, bw - 2, 9);
-      px(ctx, bx + 2, by + 10, shadeHex(rimCol, 0.8), bw - 4, 2);
+      px(ctx, bx + 1, by + 1, rimHi, Math.max(2, Math.floor((bw - 2) * 0.5)), 1);
+      px(ctx, bx + 1, by + 2, rimHi, 1, 5);
+      px(ctx, bx + 2, by + 10, rimDark, bw - 4, 2);
       px(ctx, bx + 2, by + 2, faceCol, bw - 4, 7);
       px(ctx, bx + 2, by + 2, hiCol, 2, 3);
       const emCx = bx + Math.floor(bw / 2);
-      if (isOak || isPotLid || isBronzeBuckler) {
-        px(ctx, emCx - 2, by + 4, emblemCol, Math.min(4, bw - 4), 2);
-        px(ctx, emCx - 1, by + 4, '#ffffff', 1, 1);
-      } else {
-        // Bold vertical & horizontal heraldic cross on back-slung Kite / Bulwark shield!
-        px(ctx, emCx - 1, by + 3, emblemCol, 2, 6);
-        px(ctx, emCx - 2, by + 5, emblemCol, Math.min(4, bw - 4), 1);
-        px(ctx, emCx - 1, by + 5, '#ffffff', 1, 1);
-      }
+      px(ctx, emCx - 1, by + 3, emblemCol, 2, 6);
+      px(ctx, emCx - 2, by + 5, emblemCol, Math.min(4, bw - 4), 1);
+      px(ctx, emCx - 1, by + 5, '#ffffff', 1, 1);
       px(ctx, bx + 1, by - 1, '#5a3a22', 2, 1);
       return;
     }
 
     if (pm.isFrontView || pm.isFrontDiag) {
-      // Neat shield edge peeking behind left shoulder when facing South or SE/SW!
+      // Sculpted shield rim peeking behind left shoulder when facing South or SE/SW!
       const bx = cx - 10;
       const by = cy + 1;
-      px(ctx, bx, by, outline, 5, 11);
+      px(ctx, bx + 1, by, shieldSeam, 4, 1);
+      px(ctx, bx, by + 1, shieldSeam, 5, 9);
+      px(ctx, bx + 1, by + 10, shieldSeam, 4, 1);
       px(ctx, bx + 1, by + 1, rimCol, 3, 9);
+      px(ctx, bx + 1, by + 1, rimHi, 1, 4);
       px(ctx, bx + 2, by + 2, faceCol, 2, 7);
       px(ctx, bx + 1, by + 4, emblemCol, 1, 2);
       return;
     }
 
-    // East / West 3/4 side profile: bold shield silhouette strapped neatly along the hero's back!
+    // East / West 3/4 side profile: sculpted shield curve strapped neatly along the hero's back!
     const bx = cx - 10;
     const by = cy;
-    px(ctx, bx, by, outline, 6, 12);
-    px(ctx, bx + 1, by + 12, outline, 4, 2);
+    px(ctx, bx + 1, by, shieldSeam, 4, 1);
+    px(ctx, bx, by + 1, shieldSeam, 6, 10);
+    px(ctx, bx + 1, by + 11, shieldSeam, 4, 2);
+    px(ctx, bx + 2, by + 13, shieldSeam, 2, 1);
     px(ctx, bx + 1, by + 1, rimCol, 4, 10);
-    px(ctx, bx + 2, by + 11, shadeHex(rimCol, 0.8), 2, 1);
+    px(ctx, bx + 1, by + 1, rimHi, 2, 2);
+    px(ctx, bx + 2, by + 11, rimDark, 2, 1);
     px(ctx, bx + 2, by + 2, faceCol, 2, 8);
     px(ctx, bx + 2, by + 2, hiCol, 1, 3);
     px(ctx, bx + 2, by + 5, emblemCol, 2, 2);
@@ -6215,7 +6493,8 @@ function drawOffhandShield(
   if (pose === 'purify_lift') {
     const ox = cx;
     const oy = cy - 14;
-    px(ctx, ox - 8, oy - 3, outline, 16, 6);
+    px(ctx, ox - 7, oy - 3, '#713f12', 14, 6);
+    px(ctx, ox - 8, oy - 2, '#713f12', 16, 4);
     px(ctx, ox - 7, oy - 2, '#facc15', 14, 4);
     px(ctx, ox - 5, oy - 1, '#fef9c3', 10, 2);
     px(ctx, ox - 3, oy - 1, '#ffffff', 6, 2);
@@ -6243,58 +6522,85 @@ function drawOffhandShield(
     sy = cy + 4;
   }
 
-  if (offhand === 'pot_lid_buckler') {
+  const drawRoundBuckler = (
+    rimM: string,
+    rimH: string,
+    rimD: string,
+    faceM: string,
+    faceH: string,
+    bossM: string,
+    hasIronBand = false
+  ): void => {
     const w = isFront ? 10 : 8;
-    px(ctx, sx - w / 2, sy - 5, outline, w, 10);
-    px(ctx, sx - w / 2 + 1, sy - 4, '#9a6738', w - 2, 8);
-    px(ctx, sx - w / 2 + 2, sy - 3, '#c28b52', w - 4, 6);
-    px(ctx, sx - 1, sy - 4, '#94a3b8', 2, 8);
-    px(ctx, sx - 2, sy - 1, '#f1f5f9', 4, 2);
+    const lx = Math.round(sx - w / 2);
+    const seam = shadeHex(faceM, 0.42);
+    // Chamfered 16-bit circular silhouette (inset 2px at top/bottom, 1px at shoulders)
+    px(ctx, lx + 2, sy - 5, seam, w - 4, 10);
+    px(ctx, lx + 1, sy - 4, seam, w - 2, 8);
+    px(ctx, lx, sy - 3, seam, w, 6);
+    // Beveled circular rim with bright top-left specular arc & warm lower shadow
+    px(ctx, lx + 2, sy - 4, rimM, w - 4, 8);
+    px(ctx, lx + 1, sy - 3, rimM, w - 2, 6);
+    px(ctx, lx + 2, sy - 4, rimH, Math.max(2, Math.floor((w - 4) * 0.65)), 1);
+    px(ctx, lx + 1, sy - 3, rimH, 1, 3);
+    px(ctx, lx + 2, sy + 3, rimD, w - 4, 1);
+    px(ctx, lx + w - 2, sy, rimD, 1, 3);
+    // Inner face wood/bronze planks with directional top-left sheen
+    px(ctx, lx + 2, sy - 3, faceM, w - 4, 6);
+    px(ctx, lx + 2, sy - 3, faceH, Math.max(2, Math.floor((w - 4) * 0.55)), 3);
+    if (hasIronBand) {
+      px(ctx, Math.round(sx) - 1, sy - 3, '#94a3b8', 2, 6);
+      px(ctx, Math.round(sx) - 1, sy - 3, '#cbd5e1', 1, 3);
+    }
+    // Domed central metal boss with crisp specular pinpoint
+    px(ctx, Math.round(sx) - 2, sy - 1, bossM, 4, 3);
+    px(ctx, Math.round(sx) - 1, sy - 1, '#ffffff', 2, 1);
+    px(ctx, Math.round(sx) - 1, sy + 1, rimD, 3, 1);
+  };
+
+  if (offhand === 'pot_lid_buckler') {
+    drawRoundBuckler('#94a3b8', '#e2e8f0', '#475569', '#9a6738', '#c28b52', '#f1f5f9', true);
   } else if (offhand === 'bronze_traveler_buckler') {
     // Round hammered-bronze buckler with warm oak-backed face, bright bronze rim & gleaming central boss!
-    const w = isFront ? 10 : 8;
-    const lx = Math.round(sx - w / 2);
-    px(ctx, lx, sy - 5, outline, w, 10);
-    px(ctx, lx + 1, sy - 4, '#f59e0b', w - 2, 8);
-    px(ctx, lx + 1, sy + 3, '#b45309', w - 2, 1);
-    px(ctx, lx + 2, sy - 3, '#92400e', w - 4, 6);
-    px(ctx, lx + 2, sy - 3, '#d97706', Math.max(2, Math.floor((w - 4) / 2)), 3);
-    px(ctx, Math.round(sx) - 2, sy - 1, '#fde68a', 4, 3);
-    px(ctx, Math.round(sx) - 1, sy - 1, '#ffffff', 2, 1);
+    drawRoundBuckler('#f59e0b', '#fef08a', '#92400e', '#92400e', '#d97706', '#fde68a', false);
   } else if (offhand === 'oak_buckler') {
-    const w = isFront ? 10 : 8;
-    px(ctx, sx - w / 2, sy - 5, outline, w, 10);
-    px(ctx, sx - w / 2 + 1, sy - 4, '#eab844', w - 2, 8);
-    px(ctx, sx - w / 2 + 2, sy - 3, '#8a5930', w - 4, 6);
-    px(ctx, sx - 2, sy - 1, '#fde68a', 4, 2);
-    px(ctx, sx - 1, sy - 1, '#ffffff', 1, 1);
+    drawRoundBuckler('#eab844', '#fef08a', '#926018', '#8a5930', '#b87c49', '#fde68a', false);
   } else if (offhand.includes('caldera') || offhand.includes('bulwark') || offhand.includes('obsidian')) {
-    // Molten Obsidian Bulwark tower shield with blazing ember cross!
+    // Sculpted Molten Obsidian Bulwark tower shield with arched brow, glowing beveled rim & blazing cross!
     const w = isFront ? 10 : 8;
     const lx = Math.round(sx - w / 2);
-    px(ctx, lx, sy - 6, outline, w, 12);
-    px(ctx, lx + 1, sy + 6, outline, w - 2, 2);
-    px(ctx, lx + 2, sy + 8, outline, Math.max(2, w - 4), 2);
+    const seam = '#14121c';
+    px(ctx, lx + 1, sy - 6, seam, w - 2, 1);
+    px(ctx, lx, sy - 5, seam, w, 11);
+    px(ctx, lx + 1, sy + 6, seam, w - 2, 2);
+    px(ctx, lx + 2, sy + 8, seam, Math.max(2, w - 4), 2);
     px(ctx, lx + 1, sy - 5, '#fb923c', w - 2, 10);
+    px(ctx, lx + 1, sy - 5, '#fef08a', Math.max(2, Math.floor((w - 2) * 0.55)), 1);
+    px(ctx, lx + 1, sy - 4, '#fed7aa', 1, 5);
     px(ctx, lx + 2, sy + 5, '#c2410c', w - 4, 2);
     px(ctx, lx + 2, sy - 4, '#262330', w - 4, 8);
-    px(ctx, lx + 2, sy - 4, '#474357', Math.max(1, Math.floor((w - 4) / 2)), 3);
+    px(ctx, lx + 2, sy - 4, '#4c475e', Math.max(2, Math.floor((w - 4) * 0.55)), 3);
     px(ctx, Math.round(sx) - 1, sy - 3, '#fde047', 2, 6);
     px(ctx, Math.round(sx) - 2, sy - 1, '#fb923c', 4, 1);
     px(ctx, Math.round(sx) - 1, sy - 1, '#ffffff', 2, 1);
   } else {
-    // Tall gold-rimmed crimson Aegis Kite Shield with bold heraldic cross!
+    // Sculpted gold-rimmed crimson Aegis Kite Shield with arched brow & beveled heraldic cross!
     const w = isFront ? 10 : 8;
     const lx = Math.round(sx - w / 2);
-    px(ctx, lx, sy - 6, outline, w, 11);
-    px(ctx, lx + 1, sy + 5, outline, w - 2, 2);
-    px(ctx, lx + 2, sy + 7, outline, Math.max(2, w - 4), 2);
+    const seam = '#4f1210';
+    px(ctx, lx + 1, sy - 6, seam, w - 2, 1);
+    px(ctx, lx, sy - 5, seam, w, 10);
+    px(ctx, lx + 1, sy + 5, seam, w - 2, 2);
+    px(ctx, lx + 2, sy + 7, seam, Math.max(2, w - 4), 2);
     px(ctx, lx + 1, sy - 5, '#eab844', w - 2, 9);
-    px(ctx, lx + 2, sy + 4, '#c79228', w - 4, 2);
+    px(ctx, lx + 1, sy - 5, '#fef08a', Math.max(2, Math.floor((w - 2) * 0.55)), 1);
+    px(ctx, lx + 1, sy - 4, '#fef08a', 1, 5);
+    px(ctx, lx + 2, sy + 4, '#b8831f', w - 4, 2);
     px(ctx, lx + 2, sy - 4, '#c9382e', w - 4, 7);
-    px(ctx, lx + 2, sy - 4, '#e65549', Math.max(1, Math.floor((w - 4) / 2)), 3);
+    px(ctx, lx + 2, sy - 4, '#eb6357', Math.max(2, Math.floor((w - 4) * 0.55)), 3);
     px(ctx, Math.round(sx) - 1, sy - 3, '#fde68a', 2, 5);
     px(ctx, Math.round(sx) - 2, sy - 1, '#fde68a', 4, 1);
+    px(ctx, Math.round(sx) - 1, sy - 1, '#ffffff', 1, 1);
   }
 }
 
@@ -6313,43 +6619,78 @@ function drawSwordBlade(
   const sin = Math.sin(rad);
   const perpX = -sin;
   const perpY = cos;
+  const isBroad = bladeLen >= 18;
+  const guardSpan = isBroad ? 3.5 : 3;
 
-  // Crisp 1px dark outline pass around blade + hilt
+  // Crisp 1px dark outline pass around blade + swept crossguard + hilt
   for (const [ox, oy] of [
     [-1, 0],
     [1, 0],
     [0, -1],
     [0, 1]
   ]) {
-    pxLine(ctx, hx - cos * 3 + ox, hy - sin * 3 + oy, hx + cos * bladeLen + ox, hy + sin * bladeLen + oy, outline);
+    pxLine(ctx, hx - cos * 3.5 + ox, hy - sin * 3.5 + oy, hx + cos * bladeLen + ox, hy + sin * bladeLen + oy, outline);
+    pxLine(
+      ctx,
+      hx + cos * 0.5 - perpX * guardSpan + ox,
+      hy + sin * 0.5 - perpY * guardSpan + oy,
+      hx + cos * 0.5 + perpX * guardSpan + ox,
+      hy + sin * 0.5 + perpY * guardSpan + oy,
+      outline
+    );
   }
-  // Leather grip & pommel
+  // Wrapped leather grip & faceted gem pommel with crisp glint
   pxLine(ctx, hx - cos * 4, hy - sin * 4, hx, hy, '#4a301e');
-  px(ctx, Math.round(hx - cos * 4.5) - 1, Math.round(hy - sin * 4.5) - 1, pal.pommel, 2, 2);
-  // Sculpted crossguard
-  pxLine(ctx, hx - perpX * 3, hy - perpY * 3, hx + perpX * 3, hy + perpY * 3, pal.guardDark);
-  pxLine(ctx, hx + cos - perpX * 3, hy + sin - perpY * 3, hx + cos + perpX * 3, hy + sin + perpY * 3, pal.guard);
-  // Three-tone beveled pixel blade (dark back, steel core, gleaming edge)
+  px(ctx, Math.round(hx - cos * 2), Math.round(hy - sin * 2), '#6b462c', 1, 1);
+  const pmX = Math.round(hx - cos * 4.5);
+  const pmY = Math.round(hy - sin * 4.5);
+  px(ctx, pmX - 1, pmY - 1, pal.pommel, 2, 2);
+  px(ctx, pmX - 1, pmY - 1, '#ffffff', 1, 1);
+  // Sculpted beveled crossguard with gently swept forward wing tips
+  pxLine(ctx, hx - perpX * guardSpan, hy - perpY * guardSpan, hx + perpX * guardSpan, hy + perpY * guardSpan, pal.guardDark);
   pxLine(
     ctx,
-    hx + cos * 2 + perpX * 0.85,
-    hy + sin * 2 + perpY * 0.85,
-    hx + cos * (bladeLen - 1) + perpX * 0.85,
-    hy + sin * (bladeLen - 1) + perpY * 0.85,
+    hx + cos - perpX * guardSpan,
+    hy + sin - perpY * guardSpan,
+    hx + cos + perpX * guardSpan,
+    hy + sin + perpY * guardSpan,
+    pal.guard
+  );
+  px(ctx, Math.round(hx + cos * 1.4 - perpX * guardSpan), Math.round(hy + sin * 1.4 - perpY * guardSpan), '#ffffff', 1, 1);
+  px(ctx, Math.round(hx + cos * 1.4 + perpX * guardSpan), Math.round(hy + sin * 1.4 + perpY * guardSpan), pal.guard, 1, 1);
+  // Three-tone beveled pixel blade (dark back, forged steel core, gleaming razor edge)
+  pxLine(
+    ctx,
+    hx + cos * 2 + perpX * 0.9,
+    hy + sin * 2 + perpY * 0.9,
+    hx + cos * (bladeLen - 1.5) + perpX * 0.9,
+    hy + sin * (bladeLen - 1.5) + perpY * 0.9,
     pal.dark
   );
+  if (isBroad) {
+    // Broad greatsword fuller spine near hilt tapering cleanly toward point
+    pxLine(
+      ctx,
+      hx + cos * 2.5 + perpX * 1.4,
+      hy + sin * 2.5 + perpY * 1.4,
+      hx + cos * (bladeLen - 6) + perpX * 1.1,
+      hy + sin * (bladeLen - 6) + perpY * 1.1,
+      pal.dark
+    );
+  }
   pxLine(ctx, hx + cos * 2, hy + sin * 2, hx + cos * bladeLen, hy + sin * bladeLen, pal.mid);
   pxLine(
     ctx,
-    hx + cos * 2 - perpX * 0.85,
-    hy + sin * 2 - perpY * 0.85,
-    hx + cos * (bladeLen - 1) - perpX * 0.85,
-    hy + sin * (bladeLen - 1) - perpY * 0.85,
+    hx + cos * 2 - perpX * 0.9,
+    hy + sin * 2 - perpY * 0.9,
+    hx + cos * (bladeLen - 1) - perpX * 0.9,
+    hy + sin * (bladeLen - 1) - perpY * 0.9,
     pal.edge
   );
-  // Subtle runic fuller glint
-  px(ctx, Math.round(hx + cos * 6), Math.round(hy + sin * 6), pal.rune, 1, 1);
-  px(ctx, Math.round(hx + cos * 10), Math.round(hy + sin * 10), '#ffffff', 1, 1);
+  // Engraved fuller rune glow & polished tip sheen
+  px(ctx, Math.round(hx + cos * 5.5), Math.round(hy + sin * 5.5), pal.rune, 1, 1);
+  px(ctx, Math.round(hx + cos * 9.5), Math.round(hy + sin * 9.5), pal.edge, 1, 1);
+  px(ctx, Math.round(hx + cos * (bladeLen - 3)), Math.round(hy + sin * (bladeLen - 3)), '#ffffff', 1, 1);
 
   if (glint) {
     const tx = Math.round(hx + cos * bladeLen);
@@ -6390,6 +6731,7 @@ function drawRecurveBow(
   const topY = clampPx(by - uy * (2 + flex) - perpY * halfSpan);
   const botX = clampPx(bx - ux * (2 + flex) + perpX * halfSpan);
   const botY = clampPx(by - uy * (2 + flex) + perpY * halfSpan);
+  const limbDark = shadeHex(pal.limb, 0.7);
 
   // Dark outline pass so bow limbs NEVER blend into backgrounds!
   for (const [ox, oy] of [
@@ -6402,17 +6744,22 @@ function drawRecurveBow(
     pxLine(ctx, gripTopX + ox, gripTopY + oy, gripBotX + ox, gripBotY + oy, outline);
     pxLine(ctx, gripBotX + ox, gripBotY + oy, botX + ox, botY + oy, outline);
   }
-  // Sculpted bow limbs + gold grip wrap + ivory horn tips!
+  // Sculpted beveled recurve limbs + leather/gold grip wrap + gleaming horn nocks!
   const hiOffX = Math.round(ux);
   const hiOffY = Math.round(uy);
+  pxLine(ctx, topX - hiOffX, topY - hiOffY, gripTopX - hiOffX, gripTopY - hiOffY, limbDark);
   pxLine(ctx, topX, topY, gripTopX, gripTopY, pal.limb);
   pxLine(ctx, topX + hiOffX, topY + hiOffY, gripTopX + hiOffX, gripTopY + hiOffY, pal.hi);
   pxLine(ctx, gripTopX, gripTopY, gripBotX, gripBotY, '#4a301e');
   px(ctx, gripX - 1, gripY - 1, '#eab844', 3, 3);
+  px(ctx, gripX - 1, gripY - 1, '#fef08a', 1, 1);
+  pxLine(ctx, gripBotX - hiOffX, gripBotY - hiOffY, botX - hiOffX, botY - hiOffY, limbDark);
   pxLine(ctx, gripBotX, gripBotY, botX, botY, pal.limb);
   pxLine(ctx, gripBotX + hiOffX, gripBotY + hiOffY, botX + hiOffX, botY + hiOffY, pal.hi);
   px(ctx, topX - 1, topY - 1, pal.tip, 2, 2);
+  px(ctx, topX, topY - 1, '#ffffff', 1, 1);
   px(ctx, botX - 1, botY - 1, pal.tip, 2, 2);
+  px(ctx, botX, botY - 1, '#ffffff', 1, 1);
 
   // Crisp bright bowstring flexing into a readable `<` triangle along the aim axis!
   const pullDist = 2 + drawAmt * 9;
@@ -6445,6 +6792,138 @@ function drawRecurveBow(
       px(ctx, fx - 1, fy - 1, '#ffffff', 3, 3);
     }
   }
+}
+
+/**
+ * Draws a sculpted chamfered warhammer head oriented cleanly across the haft
+ * with forged striking faces, top crown spike, and central runic jewel.
+ */
+function drawSculptedWarhammerHead(
+  ctx: CanvasRenderingContext2D,
+  headX: number,
+  headY: number,
+  cos: number,
+  sin: number,
+  perpX: number,
+  perpY: number,
+  pal: { head: string; hi: string; dark: string; gem: string },
+  outline: string
+): void {
+  const seam = shadeHex(pal.dark, 0.52);
+  // Wide striking block spanning perpendicular to the haft
+  const lX = headX - perpX * 3.8;
+  const lY = headY - perpY * 3.8;
+  const rX = headX + perpX * 3.8;
+  const rY = headY + perpY * 3.8;
+  for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    pxLine(ctx, lX - cos * 1.4 + ox, lY - sin * 1.4 + oy, rX - cos * 1.4 + ox, rY - sin * 1.4 + oy, seam);
+    pxLine(ctx, lX + cos * 1.4 + ox, lY + sin * 1.4 + oy, rX + cos * 1.4 + ox, rY + sin * 1.4 + oy, seam);
+    pxLine(ctx, lX + ox, lY + oy, rX + ox, rY + oy, outline);
+  }
+  // Shaded rear bevel, warm golden core, and bright sunlit striking brow
+  pxLine(ctx, lX - cos * 1.3, lY - sin * 1.3, rX - cos * 1.3, rY - sin * 1.3, pal.dark);
+  pxLine(ctx, lX, lY, rX, rY, pal.head);
+  pxLine(ctx, lX + cos * 1.1, lY + sin * 1.1, rX + cos * 1.1, rY + sin * 1.1, pal.hi);
+  // Chamfered flared hammer-face endcaps
+  px(ctx, Math.round(lX) - 1, Math.round(lY) - 1, pal.hi, 2, 2);
+  px(ctx, Math.round(rX) - 1, Math.round(rY) - 1, pal.dark, 2, 2);
+  // Top crown spike extending past the head along the haft
+  const tipX = Math.round(headX + cos * 2.8);
+  const tipY = Math.round(headY + sin * 2.8);
+  px(ctx, tipX - 1, tipY - 1, seam, 2, 2);
+  px(ctx, tipX, tipY, pal.hi, 1, 1);
+  // Inset central jewel socket
+  px(ctx, headX - 1, headY - 1, pal.dark, 3, 3);
+  px(ctx, headX, headY, pal.gem, 2, 2);
+  px(ctx, headX, headY, '#ffffff', 1, 1);
+}
+
+/**
+ * Draws a twin-bladed crescent greataxe head flaring organically from the haft
+ * with curved honed blades and a central gilded collar.
+ */
+function drawSculptedGreataxeHead(
+  ctx: CanvasRenderingContext2D,
+  headX: number,
+  headY: number,
+  cos: number,
+  sin: number,
+  perpX: number,
+  perpY: number,
+  pal: { head: string; hi: string; dark: string; gem: string },
+  outline: string
+): void {
+  const seam = shadeHex(pal.dark, 0.5);
+  for (const side of [-1, 1]) {
+    const innerX = headX + perpX * side * 1.4;
+    const innerY = headY + perpY * side * 1.4;
+    const midX = headX + perpX * side * 3.6;
+    const midY = headY + perpY * side * 3.6;
+    const foreX = headX + perpX * side * 4.5 + cos * 2.4;
+    const foreY = headY + perpY * side * 4.5 + sin * 2.4;
+    const backX = headX + perpX * side * 4.2 - cos * 2.4;
+    const backY = headY + perpY * side * 4.2 - sin * 2.4;
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      pxLine(ctx, foreX + ox, foreY + oy, midX + ox, midY + oy, outline);
+      pxLine(ctx, midX + ox, midY + oy, backX + ox, backY + oy, outline);
+      pxLine(ctx, innerX + ox, innerY + oy, midX + ox, midY + oy, seam);
+    }
+    // Swept dark blade belly -> rich crimson core -> gleaming crescent cutting edge
+    pxLine(ctx, innerX - cos * 0.9, innerY - sin * 0.9, backX, backY, pal.dark);
+    pxLine(ctx, innerX, innerY, midX, midY, pal.head);
+    pxLine(ctx, innerX + cos * 0.9, innerY + sin * 0.9, foreX, foreY, pal.head);
+    pxLine(ctx, foreX, foreY, midX + perpX * side * 0.8, midY + perpY * side * 0.8, pal.hi);
+    pxLine(ctx, midX + perpX * side * 0.8, midY + perpY * side * 0.8, backX, backY, pal.hi);
+    px(ctx, Math.round(foreX), Math.round(foreY), '#ffffff', 1, 1);
+  }
+  // Central gilded axe socket & spear-point finial
+  px(ctx, headX - 1, headY - 1, seam, 3, 3);
+  px(ctx, headX - 1, headY - 1, pal.gem, 2, 2);
+  px(ctx, headX, headY, '#ffffff', 1, 1);
+  px(ctx, Math.round(headX + cos * 2.6), Math.round(headY + sin * 2.6), pal.hi, 1, 1);
+}
+
+/**
+ * Draws a faceted octagonal/diamond crystal staff finial cradled in twin metallic prongs.
+ */
+function drawSculptedStaffHead(
+  ctx: CanvasRenderingContext2D,
+  tipX: number,
+  tipY: number,
+  cos: number,
+  sin: number,
+  perpX: number,
+  perpY: number,
+  pal: { metal: string; orb: string; orbHi: string; orbDark: string }
+): void {
+  const orbSeam = shadeHex(pal.orbDark, 0.52);
+  const metalDark = shadeHex(pal.metal, 0.6);
+  // Sculpted metallic collar & twin curved cradling prongs hugging the crystal base
+  const collarX = Math.round(tipX - cos * 3.2);
+  const collarY = Math.round(tipY - sin * 3.2);
+  px(ctx, collarX - 1, collarY - 1, metalDark, 3, 3);
+  px(ctx, collarX - 1, collarY - 1, pal.metal, 2, 2);
+  for (const side of [-1, 1]) {
+    const pBaseX = tipX - cos * 2.5 + perpX * side * 2.1;
+    const pBaseY = tipY - sin * 2.5 + perpY * side * 2.1;
+    const pTipX = tipX + cos * 0.8 + perpX * side * 2.8;
+    const pTipY = tipY + sin * 0.8 + perpY * side * 2.8;
+    pxLine(ctx, pBaseX, pBaseY, pTipX, pTipY, metalDark);
+    px(ctx, Math.round(pTipX), Math.round(pTipY), pal.metal, 1, 1);
+  }
+  // Faceted chamfered crystal orb (octagonal silhouette — no blocky square corners!)
+  px(ctx, tipX - 1, tipY - 3, orbSeam, 3, 7);
+  px(ctx, tipX - 3, tipY - 1, orbSeam, 7, 3);
+  px(ctx, tipX - 2, tipY - 2, orbSeam, 5, 5);
+  px(ctx, tipX - 1, tipY - 2, pal.orb, 3, 5);
+  px(ctx, tipX - 2, tipY - 1, pal.orb, 5, 3);
+  // Lower-right crystalline shadow facet + upper-left luminous facet + white pinpoint
+  px(ctx, tipX, tipY + 1, pal.orbDark, 2, 1);
+  px(ctx, tipX + 1, tipY, pal.orbDark, 1, 2);
+  px(ctx, tipX - 1, tipY - 2, pal.orbHi, 2, 2);
+  px(ctx, tipX - 2, tipY - 1, pal.orbHi, 2, 1);
+  px(ctx, tipX - 1, tipY - 1, '#ffffff', 2, 1);
+  px(ctx, tipX - 1, tipY - 2, '#ffffff', 1, 1);
 }
 
 function drawWeapon(
@@ -6786,17 +7265,9 @@ function drawWeapon(
     const headX = Math.round(baseHx + cos * (len - 2));
     const headY = Math.round(baseHy + sin * (len - 2));
     if (isHammer) {
-      box(ctx, headX - 3, headY - 3, 7, 7, pal.head, pal.hi, pal.dark, outline);
-      px(ctx, headX, headY, pal.gem, 2, 2);
-      px(ctx, headX, headY, '#ffffff', 1, 1);
+      drawSculptedWarhammerHead(ctx, headX, headY, cos, sin, perpX, perpY, pal, outline);
     } else {
-      // Twin-bladed crimson greataxe head
-      for (const side of [-1, 1]) {
-        const bx = Math.round(headX + perpX * side * 3);
-        const by = Math.round(headY + perpY * side * 3);
-        box(ctx, bx - 2, by - 2, 5, 5, pal.head, pal.hi, pal.dark, outline);
-      }
-      px(ctx, headX - 1, headY - 1, pal.gem, 2, 2);
+      drawSculptedGreataxeHead(ctx, headX, headY, cos, sin, perpX, perpY, pal, outline);
     }
     if (pose === 'slash_mid_fore' || pose === 'slash_mid_back') {
       const trailSide = pose === 'slash_mid_fore' ? -1 : 1;
@@ -6879,12 +7350,8 @@ function drawWeapon(
       Math.round(tipY - perpY * 0.8),
       pal.shaftHi
     );
-    // Metallic collar + glowing crystalline orb at the staff head!
-    const collarX = Math.round(tipX - cos * 3);
-    const collarY = Math.round(tipY - sin * 3);
-    px(ctx, collarX - 1, collarY - 1, pal.metal, 3, 3);
-    box(ctx, tipX - 3, tipY - 3, 6, 6, pal.orb, pal.orbHi, pal.orbDark, outline);
-    px(ctx, tipX - 1, tipY - 1, '#ffffff', 2, 2);
+    // Metallic collar, cradling prongs & faceted glowing crystal orb at the staff head!
+    drawSculptedStaffHead(ctx, tipX, tipY, cos, sin, perpX, perpY, pal);
 
     if (
       pose === 'mage_channel' ||
@@ -7619,7 +8086,7 @@ function drawCapeAndQuiverBehind(
   armor: string | undefined,
   weapon: string | undefined,
   cloakTint: string | null | undefined,
-  outline: string,
+  _outline: string,
   backPass: boolean,
   aimDeg: number | null = null
 ): void {
@@ -7642,22 +8109,39 @@ function drawCapeAndQuiverBehind(
             hi: '#f05d54',
             trim: '#eab844'
           };
+    const seam = shadeHex(pal.dark, 0.58);
+    const hi2 = shadeHex(pal.hi, 1.15);
+    const trimHi = shadeHex(pal.trim, 1.18);
 
     if (pm.isBackView) {
-      // Tapered dramatic cloak draped smoothly between the shoulders so BOTH arms stay clearly readable!
-      px(ctx, cx - 6, cy, outline, 12, 4);
-      px(ctx, cx - 7, cy + 3, outline, 14, 12);
+      // Sculpted draped cloak with tapered shoulders, vertical cloth pleat folds & beveled hem trim!
+      px(ctx, cx - 5, cy, seam, 10, 1);
+      px(ctx, cx - 6, cy + 1, seam, 12, 3);
+      px(ctx, cx - 7, cy + 4, seam, 14, 10);
+      px(ctx, cx - 6, cy + 14, seam, 12, 1);
       px(ctx, cx - 5, cy + 1, pal.mid, 10, 4);
       px(ctx, cx - 6, cy + 4, pal.mid, 12, 10);
-      px(ctx, cx - 4, cy + 2, pal.hi, 4, 10);
-      px(ctx, cx + 2, cy + 4, pal.dark, 3, 9);
+      // Sculpted vertical cloth drapery folds (lit ridges + recessed shadow pleats)
+      px(ctx, cx - 5, cy + 2, pal.hi, 3, 11);
+      px(ctx, cx - 4, cy + 2, hi2, 1, 7);
+      px(ctx, cx - 2, cy + 4, pal.dark, 1, 9);
+      px(ctx, cx, cy + 3, pal.hi, 2, 10);
+      px(ctx, cx + 2, cy + 4, pal.dark, 1, 9);
+      px(ctx, cx + 4, cy + 3, pal.dark, 2, 10);
+      // Hem border with sunlit left shine
       px(ctx, cx - 6, cy + 13, pal.trim, 12, 1);
+      px(ctx, cx - 5, cy + 13, trimHi, 5, 1);
       if (pal.accent === 'fur') {
         px(ctx, cx - 5, cy + 1, pal.trim, 10, 2);
+        px(ctx, cx - 4, cy + 1, '#ffffff', 4, 1);
+        px(ctx, cx - 3, cy + 3, pal.trim, 2, 1);
+        px(ctx, cx + 1, cy + 3, pal.trim, 2, 1);
       } else if (pal.accent === 'herald') {
         px(ctx, cx - 1, cy + 3, pal.trim, 2, 9);
+        px(ctx, cx - 1, cy + 3, trimHi, 1, 5);
       } else if (pal.accent === 'wings') {
         px(ctx, cx - 5, cy + 5, '#e0f2fe', 2, 5);
+        px(ctx, cx - 5, cy + 5, '#ffffff', 1, 3);
         px(ctx, cx + 3, cy + 5, '#e0f2fe', 2, 5);
       } else if (pal.accent === 'stars') {
         px(ctx, cx - 3, cy + 5, '#ffffff', 1, 1);
@@ -7668,18 +8152,27 @@ function drawCapeAndQuiverBehind(
         px(ctx, cx + 2, cy + 10, '#fde047', 1, 1);
       }
     } else if (pm.isBackDiag) {
-      // Graceful tapered 3/4-back cloak flowing rear-left while leaving leading right shoulder & arm fully clear!
+      // Graceful tapered 3/4-back cloak flowing rear-left with sculpted fabric pleats!
       const dFl = Math.min(2, fl);
-      px(ctx, cx - 7, cy, outline, 10, 4);
-      px(ctx, cx - 8 - dFl, cy + 4, outline, 10 + dFl, 11);
+      px(ctx, cx - 6, cy, seam, 8, 1);
+      px(ctx, cx - 7, cy + 1, seam, 10, 3);
+      px(ctx, cx - 8 - dFl, cy + 4, seam, 10 + dFl, 10);
+      px(ctx, cx - 7 - dFl, cy + 14, seam, 8 + dFl, 1);
       px(ctx, cx - 6, cy + 1, pal.mid, 8, 4);
       px(ctx, cx - 7 - dFl, cy + 4, pal.mid, 8 + dFl, 10);
-      px(ctx, cx - 5 - Math.floor(dFl / 2), cy + 2, pal.hi, 3, 10);
+      // Vertical drapery ridges & shadow crease
+      px(ctx, cx - 6 - Math.floor(dFl / 2), cy + 2, pal.hi, 3, 11);
+      px(ctx, cx - 5 - Math.floor(dFl / 2), cy + 2, hi2, 1, 6);
+      px(ctx, cx - 3, cy + 4, pal.dark, 1, 9);
+      px(ctx, cx - 1, cy + 3, pal.dark, 2, 10);
       px(ctx, cx - 7 - dFl, cy + 13, pal.trim, 8 + dFl, 1);
+      px(ctx, cx - 6 - dFl, cy + 13, trimHi, 4, 1);
       if (pal.accent === 'fur') {
         px(ctx, cx - 6, cy + 1, pal.trim, 8, 2);
+        px(ctx, cx - 5, cy + 1, '#ffffff', 3, 1);
       } else if (pal.accent === 'herald') {
         px(ctx, cx - 4 - Math.floor(dFl / 2), cy + 4, pal.trim, 2, 8);
+        px(ctx, cx - 4 - Math.floor(dFl / 2), cy + 4, trimHi, 1, 4);
       } else if (pal.accent === 'stars') {
         px(ctx, cx - 5 - dFl, cy + 6, '#ffffff', 1, 1);
         px(ctx, cx - 2, cy + 9, '#fef08a', 1, 1);
@@ -7687,33 +8180,52 @@ function drawCapeAndQuiverBehind(
         px(ctx, cx - 5 - dFl, cy + 9, '#fb923c', 1, 1);
       }
     } else if (pm.isFrontView) {
-      // Symmetrical cape peeking neatly behind both shoulders when facing South!
-      px(ctx, cx - 7, cy + 2, pal.dark, 14, 13);
+      // Symmetrical draped cape peeking neatly behind both shoulders & flanks when facing South!
+      px(ctx, cx - 6, cy + 1, seam, 12, 1);
+      px(ctx, cx - 7, cy + 2, seam, 14, 12);
+      px(ctx, cx - 6, cy + 14, seam, 12, 1);
       px(ctx, cx - 6, cy + 3, pal.mid, 12, 11);
-      px(ctx, cx - 6, cy + 14, pal.trim, 12, 1);
+      px(ctx, cx - 6, cy + 3, pal.hi, 2, 9);
+      px(ctx, cx + 4, cy + 4, pal.dark, 2, 10);
+      px(ctx, cx - 6, cy + 13, pal.trim, 12, 1);
+      px(ctx, cx - 6, cy + 13, trimHi, 4, 1);
       if (pal.accent === 'fur') {
         px(ctx, cx - 7, cy + 1, pal.trim, 14, 2);
+        px(ctx, cx - 6, cy + 1, '#ffffff', 5, 1);
       }
     } else if (pm.isFrontDiag) {
-      // 3/4 Front cape flowing neatly behind back-left shoulder
+      // 3/4 Front cape flowing behind back-left shoulder with soft cloth fold & hem glint
       const dFl = Math.min(2, fl);
-      px(ctx, cx - 8 - dFl, cy + 2, pal.dark, 12 + dFl, 13);
+      px(ctx, cx - 7 - dFl, cy + 1, seam, 10 + dFl, 1);
+      px(ctx, cx - 8 - dFl, cy + 2, seam, 12 + dFl, 12);
+      px(ctx, cx - 7 - dFl, cy + 14, seam, 10 + dFl, 1);
       px(ctx, cx - 7 - dFl, cy + 3, pal.mid, 10 + dFl, 11);
-      px(ctx, cx - 6 - Math.floor(dFl / 2), cy + 3, pal.hi, 2, 9);
-      px(ctx, cx - 7 - dFl, cy + 14, pal.trim, 10 + dFl, 1);
+      px(ctx, cx - 6 - Math.floor(dFl / 2), cy + 3, pal.hi, 2, 10);
+      px(ctx, cx - 6 - Math.floor(dFl / 2), cy + 3, hi2, 1, 5);
+      px(ctx, cx - 4 - Math.floor(dFl / 2), cy + 5, pal.dark, 1, 8);
+      px(ctx, cx - 7 - dFl, cy + 13, pal.trim, 10 + dFl, 1);
+      px(ctx, cx - 7 - dFl, cy + 13, trimHi, 4, 1);
       if (pal.accent === 'fur') {
         px(ctx, cx - 7, cy + 1, pal.trim, 10, 2);
+        px(ctx, cx - 6, cy + 1, '#ffffff', 4, 1);
       }
     } else {
-      // Flowing tapered side-profile cloak trailing cleanly off the back shoulder
+      // Flowing tapered side-profile cloak billowing smoothly off the back shoulder
       const sFl = Math.min(3, fl);
-      px(ctx, cx - 7 - sFl, cy + 1, pal.dark, 5 + sFl, 14);
-      px(ctx, cx - 9 - sFl, cy + 5, pal.dark, 5 + sFl, 10);
+      px(ctx, cx - 6 - sFl, cy + 1, seam, 4 + sFl, 2);
+      px(ctx, cx - 7 - sFl, cy + 2, seam, 5 + sFl, 12);
+      px(ctx, cx - 9 - sFl, cy + 5, seam, 5 + sFl, 9);
+      px(ctx, cx - 8 - sFl, cy + 14, seam, 6 + sFl, 1);
       px(ctx, cx - 6 - sFl, cy + 2, pal.mid, 4 + sFl, 12);
+      px(ctx, cx - 8 - sFl, cy + 6, pal.mid, 3, 8);
       px(ctx, cx - 5 - Math.floor(sFl / 2), cy + 2, pal.hi, 2, 10);
-      px(ctx, cx - 8 - sFl, cy + 14, pal.trim, 6 + sFl, 1);
+      px(ctx, cx - 5 - Math.floor(sFl / 2), cy + 2, hi2, 1, 5);
+      px(ctx, cx - 7 - sFl, cy + 6, pal.dark, 1, 8);
+      px(ctx, cx - 8 - sFl, cy + 13, pal.trim, 6 + sFl, 1);
+      px(ctx, cx - 7 - sFl, cy + 13, trimHi, 3, 1);
       if (pal.accent === 'fur') {
         px(ctx, cx - 7 - sFl, cy + 1, pal.trim, 5, 2);
+        px(ctx, cx - 6 - sFl, cy + 1, '#ffffff', 3, 1);
       } else if (pal.accent === 'stars') {
         px(ctx, cx - 6 - sFl, cy + 6, '#ffffff', 1, 1);
         px(ctx, cx - 4 - sFl, cy + 10, '#fef08a', 1, 1);
@@ -7722,11 +8234,12 @@ function drawCapeAndQuiverBehind(
         px(ctx, cx - 4 - sFl, cy + 11, '#fde047', 1, 1);
       } else if (pal.accent === 'wings') {
         px(ctx, cx - 7 - sFl, cy + 5, '#e0f2fe', 2, 5);
+        px(ctx, cx - 7 - sFl, cy + 5, '#ffffff', 1, 3);
       }
     }
   }
 
-  // Angled leather arrow quiver with crimson-fletched arrows (on side shoulder OR strapped across back on North/NE/NW!)
+  // Angled leather arrow quiver with brass collar & crisp fletched arrows (side shoulder OR back-slung!)
   const isSlingshot = weapon === 'slingshot' || weapon === 'oak_slingshot' || weapon === 'catacomb_slingshot';
   const hasBow = Boolean(weapon && (weapon.includes('bow') || weapon.includes('recurve')));
   if (hasBow || (classId === 'ranger' && !isSlingshot)) {
@@ -7736,20 +8249,25 @@ function drawCapeAndQuiverBehind(
         : weapon === 'eclipse_warbow' || weapon?.includes('caldera')
           ? '#fb7185'
           : '#ef4444';
+    const quiverSeam = '#361f0e';
     if (!backPass && !isRearCapeLayer) {
       const qx = pm.isFrontView || pm.isFrontDiag ? cx - 8 : cx - 9;
-      px(ctx, qx, cy - 5, outline, 5, 10);
+      px(ctx, qx, cy - 5, quiverSeam, 5, 10);
       px(ctx, qx + 1, cy - 4, '#855834', 3, 8);
-      px(ctx, qx + 1, cy - 4, '#b37d4f', 1, 7);
+      px(ctx, qx + 1, cy - 4, '#b88251', 1, 7);
+      px(ctx, qx + 1, cy - 4, '#eab844', 3, 1);
       px(ctx, qx, cy - 7, '#f8fafc', 2, 3);
-      px(ctx, qx + 2, cy - 7, fletchCol, 2, 3);
+      px(ctx, qx + 2, cy - 8, fletchCol, 2, 3);
+      px(ctx, qx + 2, cy - 8, '#ffffff', 1, 1);
     } else if (backPass && isRearCapeLayer) {
       const qx = pm.isBackDiag ? cx - 6 : cx - 4;
-      px(ctx, qx, cy + 1, outline, 5, 10);
+      px(ctx, qx, cy + 1, quiverSeam, 5, 10);
       px(ctx, qx + 1, cy + 2, '#855834', 3, 8);
-      px(ctx, qx + 1, cy + 2, '#b37d4f', 1, 7);
+      px(ctx, qx + 1, cy + 2, '#b88251', 1, 7);
+      px(ctx, qx + 1, cy + 2, '#eab844', 3, 1);
       px(ctx, qx, cy - 1, '#f8fafc', 2, 2);
-      px(ctx, qx + 2, cy - 1, fletchCol, 2, 2);
+      px(ctx, qx + 2, cy - 2, fletchCol, 2, 3);
+      px(ctx, qx + 2, cy - 2, '#ffffff', 1, 1);
     }
   }
 }
@@ -7831,11 +8349,14 @@ function drawSheathedBackWeapon(
     // Wrapped leather scabbard + metallic tip chape
     pxLine(ctx, midX, midY, botX, botY, pal.scabbard);
     pxLine(ctx, midX - perpX * 0.8, midY - perpY * 0.8, botX - perpX * 0.8, botY - perpY * 0.8, pal.scabbardHi);
+    px(ctx, Math.round(midX + ux * 1.4) - 1, Math.round(midY + uy * 1.4) - 1, pal.trim, 2, 2);
     px(ctx, Math.round(botX) - 1, Math.round(botY) - 1, pal.trim, 3, 2);
+    px(ctx, Math.round(botX) - 1, Math.round(botY) - 1, '#ffffff', 1, 1);
     // Leather grip + gleaming gem pommel + sculpted gold crossguard peeking over shoulder!
     pxLine(ctx, topX, topY, midX, midY, '#4a301e');
-    pxLine(ctx, midX - perpX * 3, midY - perpY * 3, midX + perpX * 3, midY + perpY * 3, pal.guardDark);
-    pxLine(ctx, midX - ux - perpX * 3, midY - uy - perpY * 3, midX - ux + perpX * 3, midY - uy + perpY * 3, pal.guard);
+    pxLine(ctx, midX - perpX * 3.2, midY - perpY * 3.2, midX + perpX * 3.2, midY + perpY * 3.2, pal.guardDark);
+    pxLine(ctx, midX - ux - perpX * 3.2, midY - uy - perpY * 3.2, midX - ux + perpX * 3.2, midY - uy + perpY * 3.2, pal.guard);
+    px(ctx, Math.round(midX - ux - perpX * 3.2), Math.round(midY - uy - perpY * 3.2), '#ffffff', 1, 1);
     px(ctx, Math.round(topX) - 1, Math.round(topY) - 1, pal.pommel, 2, 2);
     px(ctx, Math.round(topX), Math.round(topY) - 1, '#ffffff', 1, 1);
     drawHiltGlint(midX, midY);
@@ -7855,15 +8376,9 @@ function drawSheathedBackWeapon(
     const hx0 = Math.round(topX + ux * 2);
     const hy0 = Math.round(topY + uy * 2);
     if (isHammer) {
-      box(ctx, hx0 - 3, hy0 - 3, 7, 6, pal.head, pal.hi, pal.dark, outline);
-      px(ctx, hx0, hy0 - 1, pal.gem, 2, 2);
+      drawSculptedWarhammerHead(ctx, hx0, hy0, -ux, -uy, perpX, perpY, pal, outline);
     } else {
-      for (const side of [-1, 1]) {
-        const bx = Math.round(hx0 + perpX * side * 3);
-        const by = Math.round(hy0 + perpY * side * 3);
-        box(ctx, bx - 2, by - 2, 5, 5, pal.head, pal.hi, pal.dark, outline);
-      }
-      px(ctx, hx0 - 1, hy0 - 1, pal.gem, 2, 2);
+      drawSculptedGreataxeHead(ctx, hx0, hy0, -ux, -uy, perpX, perpY, pal, outline);
     }
     drawHiltGlint(hx0, hy0);
     return;
@@ -7924,24 +8439,24 @@ function drawSheathedBackWeapon(
   if (isStaff) {
     const pal =
       weapon === 'archlich_scepter' || weapon.includes('lich') || weapon.includes('void')
-        ? { shaft: '#433054', orb: '#c084fc', orbHi: '#fae8ff', orbDark: '#6b21a8' }
+        ? { shaft: '#433054', metal: '#f5c94c', orb: '#c084fc', orbHi: '#fae8ff', orbDark: '#6b21a8' }
         : weapon === 'starfall_bronze_staff'
-          ? { shaft: '#7c4d24', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
+          ? { shaft: '#7c4d24', metal: '#d97706', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
           : weapon === 'sunleaf_channeler_staff'
-            ? { shaft: '#624b26', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
+            ? { shaft: '#624b26', metal: '#eab308', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
             : weapon === 'heartwood_runestaff'
-              ? { shaft: '#3f2e1f', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
+              ? { shaft: '#3f2e1f', metal: '#fbbf24', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
               : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
-                ? { shaft: '#6c8aa8', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
+                ? { shaft: '#6c8aa8', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
                 : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
-                  ? { shaft: '#522619', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
-                  : { shaft: '#784c27', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
+                  ? { shaft: '#522619', metal: '#facc15', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
+                  : { shaft: '#784c27', metal: '#eab844', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       pxLine(ctx, topX + ox, topY + oy, botX + ox, botY + oy, outline);
     }
     pxLine(ctx, topX, topY, botX, botY, pal.shaft);
-    box(ctx, Math.round(topX) - 3, Math.round(topY) - 3, 6, 6, pal.orb, pal.orbHi, pal.orbDark, outline);
-    px(ctx, Math.round(topX) - 1, Math.round(topY) - 1, '#ffffff', 2, 2);
+    pxLine(ctx, topX - perpX * 0.7, topY - perpY * 0.7, botX - perpX * 0.7, botY - perpY * 0.7, shadeHex(pal.shaft, 1.35));
+    drawSculptedStaffHead(ctx, Math.round(topX), Math.round(topY), -ux, -uy, perpX, perpY, pal);
     drawHiltGlint(topX, topY);
     return;
   }
@@ -7971,8 +8486,11 @@ function drawSheathedBackWeapon(
     pxLine(ctx, topX, topY, curveX, curveY, pal.limb);
     pxLine(ctx, curveX, curveY, botX, botY, pal.limb);
     pxLine(ctx, topX - perpX, topY - perpY, curveX - perpX, curveY - perpY, pal.hi);
+    pxLine(ctx, curveX - perpX, curveY - perpY, botX - perpX, botY - perpY, pal.hi);
+    px(ctx, curveX - 1, curveY - 1, '#eab844', 3, 2);
     pxLine(ctx, topX, topY, botX, botY, pal.str);
     px(ctx, Math.round(topX) - 1, Math.round(topY) - 1, pal.tip, 2, 2);
+    px(ctx, Math.round(topX), Math.round(topY) - 1, '#ffffff', 1, 1);
     px(ctx, Math.round(botX) - 1, Math.round(botY) - 1, pal.tip, 2, 2);
     drawHiltGlint(topX, topY);
     return;

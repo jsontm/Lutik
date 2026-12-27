@@ -739,10 +739,10 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
 
   const raw = makeCanvas(48, 48, (ctx) => {
     if (role === 'stylist') {
-      // Mira the Royal Stylist: Sculpted royal mulberry-plum gown, gilded corset sash, rose coiffure & gleaming silver shears!
-      px(ctx, cx - 7, cy - 7, '#a8326a', 14, 9);
-      px(ctx, cx - 6, cy - 6, '#cc4b88', 4, 7);
-      px(ctx, cx + 4, cy - 6, '#751f49', 3, 8);
+      // Mira the Royal Stylist: Sculpted royal mulberry-plum gown, gilded corset sash, bouffant rose coiffure & gleaming angled shears!
+      px(ctx, cx - 6, cy - 7, '#992b60', 13, 7);
+      px(ctx, cx - 7, cy - 4, '#7a1f4b', 15, 4);
+      px(ctx, cx - 6, cy - 6, '#c94985', 4, 5);
 
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'gown',
@@ -767,22 +767,30 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'hip'
       });
-      // Gleaming silver stylist shears held cleanly in right hand
-      px(ctx, cx + 13, cy - 2, FORGED_STEEL.lit, 1, 7);
-      px(ctx, cx + 15, cy - 1, FORGED_STEEL.mid, 1, 6);
-      px(ctx, cx + 13, cy - 2, FORGED_STEEL.hi, 1, 4);
-      px(ctx, cx + 13, cy + 5, WARM_BRASS.lit, 3, 2);
+      // Gleaming silver angled stylist shears held cleanly in right hand
+      px(ctx, tx + 12, ty - 3, FORGED_STEEL.hi, 1, 5);
+      px(ctx, tx + 13, ty - 1, FORGED_STEEL.lit, 1, 6);
+      px(ctx, tx + 15, ty - 2, FORGED_STEEL.mid, 1, 7);
+      px(ctx, tx + 14, ty + 2, FORGED_STEEL.dark, 1, 3);
+      px(ctx, tx + 12, ty + 5, WARM_BRASS.lit, 2, 2);
+      px(ctx, tx + 15, ty + 5, WARM_BRASS.mid, 2, 2);
 
       drawNpcFace(ctx, cx, cy, { blush: true });
+      // Sculpted rounded rose-berry bouffant crown + swept bangs & jeweled floral pin
+      px(ctx, cx - 3, cy - 14, '#b83772', 7, 1);
+      px(ctx, cx - 2, cy - 14, '#e667a1', 4, 1);
+      px(ctx, cx - 4, cy - 13, '#b83772', 9, 3);
       px(ctx, cx - 5, cy - 11, '#c93e7c', 11, 3);
-      px(ctx, cx - 4, cy - 11, '#eb71a7', 5, 2);
-      px(ctx, cx - 6, cy - 8, '#a8326a', 2, 5);
-      px(ctx, cx + 5, cy - 8, '#872453', 2, 5);
-      px(ctx, cx + 3, cy - 10, WARM_BRASS.hi, 2, 2);
-      px(ctx, cx + 4, cy - 10, '#ffffff', 1, 1);
+      px(ctx, cx - 4, cy - 12, '#eb71a7', 5, 2);
+      px(ctx, cx + 3, cy - 11, '#872453', 3, 3);
+      px(ctx, cx - 5, cy - 8, '#a8326a', 1, 4);
+      px(ctx, cx + 5, cy - 8, '#7a1f4b', 1, 4);
+      px(ctx, cx + 2, cy - 11, WARM_BRASS.hi, 3, 2);
+      px(ctx, cx + 3, cy - 11, '#ffffff', 1, 1);
     } else if (role === 'exchange') {
-      // Clerk Aurelia: Tailored burgundy Grand Exchange coat, antique gold guild sash, merchant beret & golden balance scales!
-      px(ctx, cx - 6, cy - 6, '#3d2217', 12, 7);
+      // Clerk Aurelia: Tailored burgundy Grand Exchange coat, antique gold guild sash, tilted velvet beret & golden balance scales!
+      px(ctx, cx - 6, cy - 6, '#3d2217', 13, 6);
+      px(ctx, cx - 7, cy - 4, '#2b160e', 14, 3);
       px(ctx, cx - 5, cy - 6, '#5c3524', 4, 5);
 
       drawNpcLegs(ctx, cx, cy + 12, {
@@ -809,22 +817,31 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
-      // Ornate golden Grand Exchange balance scales held in right hand
+      // Ornate golden Grand Exchange balance scales held cleanly in right hand
       px(ctx, cx + 14, cy - 3, WARM_BRASS.mid, 1, 12);
       px(ctx, cx + 10, cy - 2, WARM_BRASS.hi, 9, 1);
       px(ctx, cx + 10, cy - 1, WARM_BRASS.dark, 1, 4);
       px(ctx, cx + 18, cy - 1, WARM_BRASS.dark, 1, 4);
-      npcBox(ctx, cx + 8, cy + 2, 5, 3, WARM_BRASS.mid, WARM_BRASS.hi, WARM_BRASS.deep, O);
-      npcBox(ctx, cx + 16, cy + 2, 5, 3, WARM_BRASS.mid, WARM_BRASS.hi, WARM_BRASS.deep, O);
+      px(ctx, cx + 8, cy + 3, WARM_BRASS.mid, 5, 2);
+      px(ctx, cx + 9, cy + 4, WARM_BRASS.dark, 3, 1);
+      px(ctx, cx + 9, cy + 3, WARM_BRASS.hi, 2, 1);
+      px(ctx, cx + 16, cy + 3, WARM_BRASS.mid, 5, 2);
+      px(ctx, cx + 17, cy + 4, WARM_BRASS.dark, 3, 1);
+      px(ctx, cx + 17, cy + 3, WARM_BRASS.hi, 2, 1);
 
       drawNpcFace(ctx, cx, cy, { blush: true });
-      px(ctx, cx - 6, cy - 12, '#8f2424', 12, 4);
-      px(ctx, cx - 4, cy - 12, '#c23a3a', 6, 2);
-      px(ctx, cx + 3, cy - 11, WARM_BRASS.hi, 3, 2);
-      px(ctx, cx - 6, cy - 8, '#3d2217', 2, 5);
-      px(ctx, cx + 5, cy - 8, '#3d2217', 2, 5);
+      // Sculpted jaunty tilted burgundy velvet beret + cascading walnut side locks
+      px(ctx, cx - 5, cy - 14, '#8f2424', 8, 1);
+      px(ctx, cx - 4, cy - 14, '#c73e3e', 5, 1);
+      px(ctx, cx - 7, cy - 13, '#8f2424', 12, 3);
+      px(ctx, cx - 6, cy - 13, '#c73e3e', 6, 2);
+      px(ctx, cx - 5, cy - 10, '#591515', 11, 2);
+      px(ctx, cx + 2, cy - 11, WARM_BRASS.hi, 3, 2);
+      px(ctx, cx + 3, cy - 11, '#ffffff', 1, 1);
+      px(ctx, cx - 5, cy - 8, '#3d2217', 1, 4);
+      px(ctx, cx + 5, cy - 8, '#3d2217', 1, 4);
     } else if (role === 'merchant') {
-      // Bram the Quartermaster: Russet leather merchant vest, linen shirt, traveler pack strap, feathered hat & plump coin pouch!
+      // Bram the Quartermaster: Russet leather merchant vest, linen shirt, traveler pack strap, feathered curved hat & plump coin pouch!
       npcBox(ctx, cx - 10, cy + 1, 5, 11, OAK_WOOD.mid, OAK_WOOD.lit, OAK_WOOD.dark, O);
 
       drawNpcLegs(ctx, cx, cy + 12, {
@@ -852,21 +869,34 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
-      // Plump golden merchant coin pouch held in right hand
-      npcBox(ctx, cx + 10, cy + 6, 7, 7, WARM_BRASS.mid, WARM_BRASS.hi, WARM_BRASS.deep, O);
+      // Sculpted rounded golden merchant coin pouch held in right hand
+      px(ctx, cx + 11, cy + 6, WARM_BRASS.dark, 5, 1);
+      px(ctx, cx + 10, cy + 7, WARM_BRASS.mid, 7, 5);
+      px(ctx, cx + 11, cy + 12, WARM_BRASS.deep, 5, 1);
+      px(ctx, cx + 11, cy + 7, WARM_BRASS.hi, 3, 3);
       px(ctx, cx + 12, cy + 5, OAK_WOOD.dark, 3, 2);
-      px(ctx, cx + 12, cy + 8, '#fef9c3', 2, 2);
+      px(ctx, cx + 12, cy + 8, '#fef9c3', 2, 1);
 
       drawNpcFace(ctx, cx, cy, { beardColor: OAK_WOOD.dark, beardHi: OAK_WOOD.mid });
-      // Wide-brimmed feathered traveler's hat with crimson plume
-      px(ctx, cx - 9, cy - 8, OAK_WOOD.dark, 19, 2);
-      px(ctx, cx - 8, cy - 8, OAK_WOOD.lit, 11, 1);
-      npcBox(ctx, cx - 6, cy - 14, 13, 6, OAK_WOOD.mid, OAK_WOOD.lit, OAK_WOOD.dark, O);
+      // Sculpted curved wide-brimmed traveler's hat with tapered crown & sweeping crimson feather plume
+      px(ctx, cx - 9, cy - 9, OAK_WOOD.dark, 2, 1);
+      px(ctx, cx + 8, cy - 9, OAK_WOOD.deep, 2, 1);
+      px(ctx, cx - 8, cy - 8, OAK_WOOD.dark, 17, 2);
+      px(ctx, cx - 7, cy - 8, OAK_WOOD.lit, 10, 1);
+      px(ctx, cx - 3, cy - 14, OAK_WOOD.mid, 7, 1);
+      px(ctx, cx - 2, cy - 14, OAK_WOOD.lit, 4, 1);
+      px(ctx, cx - 4, cy - 13, OAK_WOOD.mid, 9, 2);
+      px(ctx, cx - 5, cy - 11, OAK_WOOD.mid, 11, 3);
+      px(ctx, cx - 4, cy - 13, OAK_WOOD.lit, 4, 3);
+      px(ctx, cx + 3, cy - 12, OAK_WOOD.dark, 3, 3);
       px(ctx, cx - 5, cy - 10, OAK_WOOD.deep, 11, 1);
-      px(ctx, cx + 6, cy - 15, '#d9382e', 2, 5);
-      px(ctx, cx + 6, cy - 15, '#ff7369', 1, 2);
+      px(ctx, cx - 2, cy - 10, WARM_BRASS.hi, 2, 1);
+      // Sweeping curved crimson hat feather
+      px(ctx, cx + 5, cy - 13, '#b91c1c', 2, 3);
+      px(ctx, cx + 6, cy - 15, '#dc2626', 2, 3);
+      px(ctx, cx + 7, cy - 16, '#ff7369', 2, 2);
     } else if (role === 'blacksmith') {
-      // Blacksmith Orin: Crimson wool tunic, heavy riveted forge apron, muscular arms, braided auburn beard & iron forge hammer!
+      // Blacksmith Orin: Crimson wool tunic, heavy riveted forge apron, muscular arms, sculpted tousled auburn hair & beveled iron forge hammer!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: '#47423e',
@@ -877,10 +907,15 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         bootD: '#1c140f'
       });
       npcBox(ctx, cx - 6, cy, 12, 13, '#a63429', '#cc493d', '#6e1f18', O);
-      npcBox(ctx, cx - 4, cy + 2, 8, 12, AGED_WOOD.dark, AGED_WOOD.mid, AGED_WOOD.deep, O);
-      px(ctx, cx - 3, cy + 4, WARM_BRASS.lit, 1, 1);
-      px(ctx, cx + 2, cy + 4, WARM_BRASS.lit, 1, 1);
-      px(ctx, cx - 3, cy + 10, WARM_BRASS.lit, 6, 1);
+      // Stitched heavy leather forge apron with shoulder straps & brass rivets
+      px(ctx, cx - 4, cy, AGED_WOOD.dark, 2, 3);
+      px(ctx, cx + 2, cy, AGED_WOOD.dark, 2, 3);
+      px(ctx, cx - 4, cy + 2, AGED_WOOD.dark, 8, 11);
+      px(ctx, cx - 4, cy + 2, AGED_WOOD.mid, 4, 9);
+      px(ctx, cx + 2, cy + 3, AGED_WOOD.deep, 2, 10);
+      px(ctx, cx - 3, cy + 3, WARM_BRASS.lit, 1, 1);
+      px(ctx, cx + 2, cy + 3, WARM_BRASS.lit, 1, 1);
+      px(ctx, cx - 3, cy + 9, WARM_BRASS.lit, 6, 1);
 
       drawNpcArms(ctx, cx, cy, {
         sleeveM: '#e3b48c',
@@ -892,14 +927,26 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         pauldronM: '#a63429',
         pauldronH: '#cc493d'
       });
-      // Heavy forged steel blacksmith hammer (hefts high on work0, strikes down on work1!)
+      // Beveled forged-steel blacksmith hammer (hefts high on work0, strikes down on work1!)
       px(ctx, tx + 12, ty - 5, OAK_WOOD.mid, 2, 15);
       px(ctx, tx + 12, ty - 5, OAK_WOOD.lit, 1, 13);
-      npcBox(ctx, tx + 8, ty - 10, 10, 6, FORGED_STEEL.dark, FORGED_STEEL.lit, WROUGHT_IRON.dark, O);
+      px(ctx, tx + 9, ty - 10, FORGED_STEEL.dark, 8, 1);
+      px(ctx, tx + 8, ty - 9, FORGED_STEEL.mid, 10, 4);
+      px(ctx, tx + 9, ty - 5, WROUGHT_IRON.dark, 8, 1);
+      px(ctx, tx + 9, ty - 9, FORGED_STEEL.hi, 5, 2);
+      px(ctx, tx + 15, ty - 8, WROUGHT_IRON.dark, 3, 3);
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#753f20', beardHi: '#9e5932' });
-      px(ctx, cx - 5, cy - 12, '#6e3a1d', 11, 4);
+      // Sculpted rounded tousled auburn smith hair (zero flat brick top!)
+      px(ctx, cx - 3, cy - 13, '#6e3a1d', 7, 1);
+      px(ctx, cx - 2, cy - 13, '#99542e', 4, 1);
+      px(ctx, cx - 4, cy - 12, '#6e3a1d', 9, 3);
+      px(ctx, cx - 5, cy - 11, '#6e3a1d', 11, 3);
       px(ctx, cx - 4, cy - 12, '#99542e', 5, 2);
+      px(ctx, cx + 3, cy - 11, '#4d2611', 3, 3);
+      px(ctx, cx - 5, cy - 8, '#5c2f16', 1, 3);
+      px(ctx, cx + 5, cy - 8, '#4d2611', 1, 3);
+      px(ctx, cx - 1, cy - 9, '#99542e', 2, 1); // swept forelock
     } else if (role === 'pq') {
       // Elder Lyra / Lyra the Gatekeeper: Cerulean commander breastplate, gilded pauldrons, flowing azure tabard, circlet & tall Valenhold halberd!
       // Soft cascading auburn shoulder hair framing neck & shoulders (tapered organic silhouette)
@@ -936,8 +983,11 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       // Tall gleaming Valenhold guard halberd planted beside right boot
       px(ctx, cx + 13, cy - 13, OAK_WOOD.mid, 2, 34);
       px(ctx, cx + 13, cy - 13, OAK_WOOD.lit, 1, 32);
-      npcBox(ctx, cx + 10, cy - 18, 8, 8, FORGED_STEEL.lit, FORGED_STEEL.hi, FORGED_STEEL.dark, O);
-      px(ctx, cx + 11, cy - 10, WARM_BRASS.lit, 6, 2);
+      px(ctx, cx + 13, cy - 19, FORGED_STEEL.hi, 2, 4);
+      px(ctx, cx + 11, cy - 16, FORGED_STEEL.lit, 6, 5);
+      px(ctx, cx + 10, cy - 15, FORGED_STEEL.hi, 2, 4);
+      px(ctx, cx + 15, cy - 15, FORGED_STEEL.dark, 3, 4);
+      px(ctx, cx + 11, cy - 11, WARM_BRASS.lit, 5, 2);
 
       drawNpcFace(ctx, cx, cy, { blush: true });
       // Rounded organic auburn hair crown with parted bangs & soft temple locks
@@ -954,7 +1004,7 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 1, cy - 11, '#38bdf8', 3, 2);
       px(ctx, cx, cy - 11, '#ffffff', 1, 1);
     } else if (role === 'healer') {
-      // Sister Elara: Ivory & emerald sanctuary vestments, gentle hooded veil & glowing emerald healing chalice!
+      // Sister Elara: Ivory & emerald sanctuary vestments, graceful rounded veiled hood & glowing emerald healing chalice!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'gown',
         main: CANVAS_CLOTH.lit,
@@ -978,19 +1028,29 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
-      npcBox(ctx, tx + 10, ty + 2, 7, 7, '#2f8a4e', '#86efac', '#16592d', O);
+      // Sculpted emerald-and-gold healing chalice radiating soft light
+      px(ctx, tx + 11, ty + 2, '#2f8a4e', 5, 4);
+      px(ctx, tx + 10, ty + 3, '#3b9c5c', 7, 2);
+      px(ctx, tx + 11, ty + 2, '#86efac', 3, 2);
+      px(ctx, tx + 12, ty + 6, WARM_BRASS.lit, 3, 2);
+      px(ctx, tx + 11, ty + 8, WARM_BRASS.mid, 5, 1);
       px(ctx, tx + 12, ty, '#4ade80', 3, 2);
       px(ctx, tx + 13, ty + 1, '#ffffff', 1, 1);
 
-      px(ctx, cx - 6, cy - 11, '#e6dfd3', 13, 11);
+      // Gracefully rounded draped sanctuary veil/wimple (tapered crown, zero boxy corners!)
+      px(ctx, cx - 3, cy - 13, '#e6dfd3', 7, 1);
+      px(ctx, cx - 2, cy - 13, '#ffffff', 4, 1);
+      px(ctx, cx - 5, cy - 12, '#e6dfd3', 11, 3);
+      px(ctx, cx - 6, cy - 9, '#e6dfd3', 13, 8);
       px(ctx, cx - 5, cy - 11, '#ffffff', 5, 4);
-      px(ctx, cx + 5, cy - 10, '#c2b9a8', 2, 10);
+      px(ctx, cx + 4, cy - 10, '#c2b9a8', 3, 9);
       drawNpcFace(ctx, cx, cy, { blush: true });
-      px(ctx, cx - 6, cy - 11, '#e6dfd3', 13, 3);
-      px(ctx, cx - 5, cy - 11, '#ffffff', 6, 1);
+      px(ctx, cx - 4, cy - 11, '#e6dfd3', 9, 2);
+      px(ctx, cx - 4, cy - 11, '#ffffff', 5, 1);
+      px(ctx, cx - 4, cy - 9, '#3b9c5c', 9, 1);
       px(ctx, cx - 5, cy - 1, '#3b9c5c', 11, 1);
     } else if (role === 'angler') {
-      // Old Barnaby the Angler: Forest-teal vest, wicker creel, straw sunhat with crimson band, white beard & driftwood rod!
+      // Old Barnaby the Angler: Forest-teal vest, wicker creel, domed woven straw sunhat with crimson band, white beard & driftwood rod!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: AGED_WOOD.dark,
@@ -1012,20 +1072,30 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
-      // Driftwood fishing pole with line & red bobber
+      // Driftwood fishing pole with line & rounded red-and-white bobber
       px(ctx, tx + 13, ty - 13, AGED_WOOD.lit, 1, 26);
       px(ctx, tx + 14, ty - 13, AGED_WOOD.dark, 1, 26);
       px(ctx, tx + 16, ty - 12, '#bae6fd', 1, 13);
-      npcBox(ctx, tx + 14, ty + 1, 4, 4, '#dc2626', '#fca5a5', '#7f1d1d', O);
+      px(ctx, tx + 15, ty + 1, '#dc2626', 3, 2);
+      px(ctx, tx + 15, ty + 1, '#fca5a5', 1, 1);
+      px(ctx, tx + 15, ty + 3, '#f8fafc', 3, 1);
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#e2ded5', beardHi: '#ffffff' });
-      // Wide-brimmed woven straw sunhat with crimson band
-      px(ctx, cx - 9, cy - 8, '#d4aa50', 19, 2);
-      px(ctx, cx - 8, cy - 8, '#f5d57a', 12, 1);
-      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#e0b85e', '#fae18e', '#a88132', O);
+      // Domed woven straw sunhat with softly curved brim & crimson band
+      px(ctx, cx - 9, cy - 9, '#d4aa50', 2, 1);
+      px(ctx, cx + 8, cy - 9, '#a88132', 2, 1);
+      px(ctx, cx - 8, cy - 8, '#d4aa50', 17, 2);
+      px(ctx, cx - 7, cy - 8, '#f5d57a', 11, 1);
+      px(ctx, cx - 3, cy - 14, '#e0b85e', 7, 1);
+      px(ctx, cx - 2, cy - 14, '#fae18e', 4, 1);
+      px(ctx, cx - 4, cy - 13, '#e0b85e', 9, 2);
+      px(ctx, cx - 5, cy - 11, '#e0b85e', 11, 3);
+      px(ctx, cx - 4, cy - 13, '#fae18e', 4, 3);
+      px(ctx, cx + 3, cy - 12, '#a88132', 3, 3);
       px(ctx, cx - 5, cy - 10, '#c43b31', 11, 1);
+      px(ctx, cx - 4, cy - 10, '#e85d54', 4, 1);
     } else if (role === 'woodsman') {
-      // Forester Rowan: Rugged crimson flannel sleeves, stitched leather lumberjack vest, coiled timber rope, feathered forest cap & gleaming IRON FELLING AXE!
+      // Forester Rowan: Rugged crimson flannel sleeves, stitched leather lumberjack vest, coiled timber rope, rounded forest cap & curved IRON FELLING AXE!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: AGED_WOOD.dark,
@@ -1050,22 +1120,31 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
-      // Gleaming heavy forged-steel felling axe (oak haft + curved honed steel blade)
+      // Sculpted curved bearded iron felling axe (tapered arched blade edge!)
       px(ctx, tx + 12, ty - 10, OAK_WOOD.mid, 2, 22);
       px(ctx, tx + 12, ty - 10, OAK_WOOD.lit, 1, 20);
-      px(ctx, tx + 14, ty - 10, FORGED_STEEL.dark, 6, 7);
-      px(ctx, tx + 15, ty - 10, FORGED_STEEL.lit, 5, 6);
-      px(ctx, tx + 19, ty - 10, FORGED_STEEL.hi, 2, 7);
       px(ctx, tx + 10, ty - 8, FORGED_STEEL.dark, 2, 3);
+      px(ctx, tx + 14, ty - 9, FORGED_STEEL.dark, 3, 5);
+      px(ctx, tx + 16, ty - 10, FORGED_STEEL.lit, 3, 7);
+      px(ctx, tx + 19, ty - 11, FORGED_STEEL.hi, 2, 9);
+      px(ctx, tx + 20, ty - 10, '#ffffff', 1, 5);
 
       drawNpcFace(ctx, cx, cy, { beardColor: OAK_WOOD.dark, beardHi: OAK_WOOD.lit });
-      px(ctx, cx - 7, cy - 8, '#14532d', 15, 2);
-      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#166534', '#22c55e', '#0f3d20', O);
+      // Harmonized rounded forest-hunter cap (MOSS_GREEN tones) + sweeping curved gold feather
+      px(ctx, cx - 7, cy - 8, MOSS_GREEN.deep, 15, 2);
+      px(ctx, cx - 6, cy - 8, MOSS_GREEN.dark, 9, 1);
+      px(ctx, cx - 3, cy - 14, MOSS_GREEN.dark, 7, 1);
+      px(ctx, cx - 2, cy - 14, MOSS_GREEN.mid, 4, 1);
+      px(ctx, cx - 4, cy - 13, MOSS_GREEN.dark, 9, 2);
+      px(ctx, cx - 5, cy - 11, MOSS_GREEN.dark, 11, 3);
+      px(ctx, cx - 4, cy - 13, MOSS_GREEN.lit, 4, 2);
+      px(ctx, cx + 3, cy - 12, MOSS_GREEN.deep, 3, 3);
       px(ctx, cx - 5, cy - 10, OAK_WOOD.dark, 11, 1);
-      px(ctx, cx + 6, cy - 16, LANTERN_GLOW.warm, 2, 5);
-      px(ctx, cx + 6, cy - 16, LANTERN_GLOW.bright, 1, 3);
+      px(ctx, cx + 5, cy - 13, WARM_BRASS.mid, 2, 3);
+      px(ctx, cx + 6, cy - 15, LANTERN_GLOW.warm, 2, 3);
+      px(ctx, cx + 7, cy - 16, LANTERN_GLOW.bright, 1, 2);
     } else if (role === 'banker') {
-      // Royal Vaultkeeper: Navy tailcoat, gold waistcoat buttons, crisp cravat, velvet top hat, gold monocle & ornate vault key!
+      // Royal Vaultkeeper: Navy tailcoat, gold waistcoat buttons, crisp cravat, sculpted flared velvet top hat, gold monocle & ornate vault key!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: '#1d2b45',
@@ -1087,17 +1166,31 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
-      npcBox(ctx, tx + 11, ty - 1, 5, 5, WARM_BRASS.mid, WARM_BRASS.hi, WARM_BRASS.deep, O);
+      // Ornate scalloped golden Royal Vault key held in right hand
+      px(ctx, tx + 12, ty - 1, WARM_BRASS.mid, 3, 1);
+      px(ctx, tx + 11, ty, WARM_BRASS.mid, 5, 3);
+      px(ctx, tx + 12, ty + 3, WARM_BRASS.dark, 3, 1);
+      px(ctx, tx + 12, ty + 1, '#1d3761', 3, 1); // key bow cutout
+      px(ctx, tx + 12, ty, WARM_BRASS.hi, 2, 1);
       px(ctx, tx + 13, ty + 4, WARM_BRASS.lit, 1, 8);
-      px(ctx, tx + 14, ty + 9, WARM_BRASS.hi, 3, 2);
+      px(ctx, tx + 14, ty + 8, WARM_BRASS.hi, 3, 1);
+      px(ctx, tx + 14, ty + 10, WARM_BRASS.hi, 2, 1);
 
       drawNpcFace(ctx, cx, cy, { glasses: 'monocle' });
-      px(ctx, cx - 8, cy - 8, '#1f2937', 17, 2);
-      npcBox(ctx, cx - 6, cy - 17, 13, 9, '#1f2937', '#475569', '#0f172a', O);
-      px(ctx, cx - 5, cy - 11, WARM_BRASS.lit, 11, 2);
-      px(ctx, cx - 4, cy - 11, WARM_BRASS.hi, 5, 1);
+      // Sculpted Victorian velvet top hat with gently curved brim & flared silk crown
+      px(ctx, cx - 8, cy - 9, '#1f2937', 2, 1);
+      px(ctx, cx + 7, cy - 9, '#0f172a', 2, 1);
+      px(ctx, cx - 7, cy - 8, '#1f2937', 15, 2);
+      px(ctx, cx - 6, cy - 8, '#475569', 8, 1);
+      px(ctx, cx - 5, cy - 16, '#1f2937', 11, 2);
+      px(ctx, cx - 4, cy - 14, '#1f2937', 9, 5);
+      px(ctx, cx - 4, cy - 16, '#475569', 3, 6);
+      px(ctx, cx - 3, cy - 16, '#64748b', 1, 4);
+      px(ctx, cx + 3, cy - 15, '#0f172a', 2, 6);
+      px(ctx, cx - 4, cy - 11, WARM_BRASS.lit, 9, 2);
+      px(ctx, cx - 3, cy - 11, WARM_BRASS.hi, 4, 1);
     } else if (role === 'miner') {
-      // Quarry Miner: Earth-brown work vest, brass belt, iron headlamp helmet, stout beard & steel shoulder pickaxe!
+      // Quarry Miner: Earth-brown work vest, brass belt, domed iron headlamp helmet, stout beard & curved twin-pointed pickaxe!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: AGED_WOOD.dark,
@@ -1118,16 +1211,29 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
+      // Curved twin-pointed miner's pickaxe held cleanly over shoulder
       px(ctx, tx + 13, ty - 6, OAK_WOOD.mid, 2, 17);
       px(ctx, tx + 13, ty - 6, OAK_WOOD.lit, 1, 15);
-      npcBox(ctx, tx + 8, ty - 10, 11, 4, FORGED_STEEL.mid, FORGED_STEEL.hi, FORGED_STEEL.deep, O);
+      px(ctx, tx + 11, ty - 9, FORGED_STEEL.mid, 6, 2);
+      px(ctx, tx + 9, ty - 8, FORGED_STEEL.lit, 3, 2);
+      px(ctx, tx + 8, ty - 7, FORGED_STEEL.hi, 2, 1);
+      px(ctx, tx + 16, ty - 8, FORGED_STEEL.dark, 3, 2);
+      px(ctx, tx + 18, ty - 7, FORGED_STEEL.mid, 2, 1);
 
       drawNpcFace(ctx, cx, cy, { beardColor: OAK_WOOD.dark, beardHi: OAK_WOOD.mid });
-      npcBox(ctx, cx - 7, cy - 14, 15, 6, FORGED_STEEL.dark, FORGED_STEEL.mid, FORGED_STEEL.deep, O);
+      // Domed iron miner's helmet with rounded crown, curved brim & faceted glowing brass headlamp!
+      px(ctx, cx - 3, cy - 14, FORGED_STEEL.dark, 7, 1);
+      px(ctx, cx - 2, cy - 14, FORGED_STEEL.lit, 4, 1);
+      px(ctx, cx - 5, cy - 13, FORGED_STEEL.dark, 11, 2);
+      px(ctx, cx - 6, cy - 11, FORGED_STEEL.dark, 13, 3);
+      px(ctx, cx - 5, cy - 13, FORGED_STEEL.mid, 5, 3);
+      px(ctx, cx + 3, cy - 12, FORGED_STEEL.deep, 3, 3);
       px(ctx, cx - 7, cy - 9, FORGED_STEEL.deep, 15, 1);
-      npcBox(ctx, cx - 2, cy - 14, 5, 4, LANTERN_GLOW.bright, LANTERN_GLOW.core, WARM_BRASS.dark, O);
+      px(ctx, cx - 2, cy - 13, WARM_BRASS.dark, 5, 4);
+      px(ctx, cx - 1, cy - 13, LANTERN_GLOW.bright, 3, 3);
+      px(ctx, cx, cy - 12, LANTERN_GLOW.core, 1, 1);
     } else if (role === 'slayer') {
-      // Vex the Slayer Master: Obsidian-crimson layered cloak, sculpted bone skull pauldron, horned hood, glowing crimson eyes & runed blade!
+      // Vex the Slayer Master: Obsidian-crimson layered cloak, sculpted skull pauldron, peaked horned hood, glowing crimson eyes & tapered runed blade!
       px(ctx, cx - 8, cy + 2, '#1f171d', 16, 17);
       px(ctx, cx - 7, cy + 17, '#7f1d1d', 14, 2);
 
@@ -1154,24 +1260,38 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
-      // Bone skull pauldron on left shoulder (dark eye sockets kept crisp!)
-      npcBox(ctx, cx - 11, cy - 1, 6, 6, '#e7e5e4', '#ffffff', '#a8a29e', O);
+      // Sculpted rounded bone skull pauldron with jaw taper on left shoulder
+      px(ctx, cx - 10, cy - 1, '#e7e5e4', 5, 4);
+      px(ctx, cx - 10, cy - 1, '#ffffff', 3, 2);
+      px(ctx, cx - 9, cy + 3, '#d6d3d1', 3, 2);
       px(ctx, cx - 10, cy + 1, O, 1, 2);
       px(ctx, cx - 7, cy + 1, O, 1, 2);
 
-      // Curved crimson-runed slayer blade held upright in right hand
-      px(ctx, cx + 12, cy - 11, FORGED_STEEL.lit, 3, 17);
-      px(ctx, cx + 13, cy - 11, FORGED_STEEL.hi, 1, 13);
+      // Tapered crimson-runed slayer blade held upright in right hand
+      px(ctx, cx + 13, cy - 13, FORGED_STEEL.hi, 1, 3);
+      px(ctx, cx + 12, cy - 10, FORGED_STEEL.lit, 3, 16);
+      px(ctx, cx + 13, cy - 10, FORGED_STEEL.hi, 1, 13);
       px(ctx, cx + 12, cy - 6, '#f43f5e', 2, 4);
-      npcBox(ctx, cx + 9, cy + 5, 8, 3, WARM_BRASS.mid, WARM_BRASS.hi, WARM_BRASS.deep, O);
+      px(ctx, cx + 10, cy + 5, WARM_BRASS.mid, 7, 2);
+      px(ctx, cx + 11, cy + 5, WARM_BRASS.hi, 3, 1);
 
       drawNpcFace(ctx, cx, cy, { shadowFace: true, eyeColor: '#fb7185' });
-      npcBox(ctx, cx - 7, cy - 14, 15, 6, '#1c161c', '#473645', '#0f0b0f', O);
-      px(ctx, cx - 5, cy - 13, '#991b1b', 11, 2);
-      px(ctx, cx - 8, cy - 15, '#e7e5e4', 2, 3);
-      px(ctx, cx + 7, cy - 15, '#e7e5e4', 2, 3);
+      // Peaked shadowed slayer cowl + curving ivory-bone horns
+      px(ctx, cx - 2, cy - 15, '#1c161c', 5, 1);
+      px(ctx, cx - 4, cy - 14, '#1c161c', 9, 2);
+      px(ctx, cx - 6, cy - 12, '#1c161c', 13, 4);
+      px(ctx, cx - 4, cy - 13, '#473645', 4, 2);
+      px(ctx, cx - 5, cy - 10, '#991b1b', 11, 2);
+      px(ctx, cx - 4, cy - 10, '#dc2626', 4, 1);
+      // Curved sweeping ivory horns
+      px(ctx, cx - 7, cy - 13, '#d6d3d1', 2, 2);
+      px(ctx, cx - 8, cy - 15, '#f5f5f4', 2, 2);
+      px(ctx, cx - 8, cy - 16, '#ffffff', 1, 1);
+      px(ctx, cx + 6, cy - 13, '#a8a29e', 2, 2);
+      px(ctx, cx + 7, cy - 15, '#e7e5e4', 2, 2);
+      px(ctx, cx + 8, cy - 16, '#ffffff', 1, 1);
     } else if (role === 'zahra') {
-      // Nomad Sage Zahra: Deep teal & saffron desert silk robes, jeweled sun-gold veil & solar compass staff!
+      // Nomad Sage Zahra: Deep teal & saffron desert silk robes, wrapped layered sun-gold turban veil & crescent solar staff!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'gown',
         main: '#0f766e',
@@ -1198,17 +1318,29 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
+      // Sculpted crescent solar compass staff
       px(ctx, cx + 13, cy - 9, WARM_BRASS.dark, 2, 30);
       px(ctx, cx + 13, cy - 9, WARM_BRASS.mid, 1, 28);
-      npcBox(ctx, cx + 10, cy - 16, 8, 7, WARM_BRASS.mid, WARM_BRASS.hi, WARM_BRASS.deep, O);
+      px(ctx, cx + 11, cy - 15, WARM_BRASS.mid, 6, 5);
+      px(ctx, cx + 12, cy - 16, WARM_BRASS.hi, 4, 1);
+      px(ctx, cx + 12, cy - 14, '#0f766e', 4, 3);
       px(ctx, cx + 13, cy - 14, '#38bdf8', 2, 3);
+      px(ctx, cx + 13, cy - 14, '#ffffff', 1, 1);
 
-      px(ctx, cx - 6, cy - 10, WARM_BRASS.dark, 13, 10);
+      px(ctx, cx - 6, cy - 9, WARM_BRASS.dark, 13, 9);
+      px(ctx, cx - 6, cy - 9, WARM_BRASS.mid, 3, 7);
       drawNpcFace(ctx, cx, cy, { skinM: '#d9a477', skinH: '#edc098', skinD: '#a8764d' });
-      npcBox(ctx, cx - 6, cy - 13, 13, 5, WARM_BRASS.mid, WARM_BRASS.hi, WARM_BRASS.dark, O);
-      px(ctx, cx - 1, cy - 11, '#38bdf8', 3, 2);
+      // Sculpted rounded wrapped saffron-gold desert turban with sapphire sun-brooch
+      px(ctx, cx - 3, cy - 14, WARM_BRASS.mid, 7, 1);
+      px(ctx, cx - 2, cy - 14, WARM_BRASS.hi, 4, 1);
+      px(ctx, cx - 5, cy - 13, WARM_BRASS.mid, 11, 2);
+      px(ctx, cx - 6, cy - 11, WARM_BRASS.mid, 13, 3);
+      px(ctx, cx - 5, cy - 13, WARM_BRASS.hi, 5, 2);
+      px(ctx, cx - 4, cy - 10, WARM_BRASS.dark, 9, 1);
+      px(ctx, cx - 1, cy - 12, '#38bdf8', 3, 2);
+      px(ctx, cx, cy - 12, '#ffffff', 1, 1);
     } else if (role === 'eirik') {
-      // Frostwarden Eirik: Snow-white fur mantle, glacier-steel plate, braided beard, horned helm & frost halberd!
+      // Frostwarden Eirik: Scalloped snow-white fur mantle, glacier-steel plate, braided beard, domed horned helm & frost halberd!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: '#2a4566',
@@ -1219,7 +1351,13 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         bootD: '#211f1c'
       });
       npcBox(ctx, cx - 6, cy, 12, 13, '#25527d', '#38bdf8', '#16314d', O);
-      npcBox(ctx, cx - 8, cy - 1, 16, 5, FORGED_STEEL.lit, '#ffffff', FORGED_STEEL.mid, O);
+      // Tufted shaggy snow-wolf fur shoulder mantle (organic scalloped lower edge!)
+      px(ctx, cx - 7, cy - 1, '#e2e8f0', 15, 4);
+      px(ctx, cx - 6, cy - 1, '#ffffff', 8, 2);
+      px(ctx, cx - 8, cy, '#cbd5e1', 17, 3);
+      px(ctx, cx - 6, cy + 3, '#cbd5e1', 3, 1);
+      px(ctx, cx - 1, cy + 3, '#e2e8f0', 3, 1);
+      px(ctx, cx + 4, cy + 3, '#94a3b8', 3, 1);
       px(ctx, cx - 5, cy + 9, '#1e293b', 10, 2);
       px(ctx, cx - 2, cy + 9, '#bae6fd', 4, 2);
 
@@ -1231,16 +1369,30 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
+      // Sculpted crescent glacier-frost halberd
       px(ctx, cx + 13, cy - 13, FORGED_STEEL.dark, 2, 34);
       px(ctx, cx + 13, cy - 13, FORGED_STEEL.mid, 1, 32);
-      npcBox(ctx, cx + 10, cy - 18, 8, 8, '#38bdf8', '#ffffff', '#0369a1', O);
+      px(ctx, cx + 13, cy - 19, '#e0f2fe', 2, 4);
+      px(ctx, cx + 10, cy - 16, '#38bdf8', 7, 5);
+      px(ctx, cx + 10, cy - 15, '#ffffff', 2, 3);
+      px(ctx, cx + 15, cy - 15, '#0369a1', 3, 4);
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#cbd5e1', beardHi: '#f8fafc' });
-      npcBox(ctx, cx - 6, cy - 14, 13, 6, FORGED_STEEL.dark, FORGED_STEEL.lit, FORGED_STEEL.deep, O);
-      px(ctx, cx - 8, cy - 15, '#f1f5f9', 2, 3);
-      px(ctx, cx + 7, cy - 15, '#f1f5f9', 2, 3);
+      // Rounded domed northern glacier-steel helm + sweeping curved ivory horns
+      px(ctx, cx - 3, cy - 14, FORGED_STEEL.dark, 7, 1);
+      px(ctx, cx - 2, cy - 14, FORGED_STEEL.hi, 4, 1);
+      px(ctx, cx - 5, cy - 13, FORGED_STEEL.dark, 11, 2);
+      px(ctx, cx - 6, cy - 11, FORGED_STEEL.dark, 13, 3);
+      px(ctx, cx - 5, cy - 13, FORGED_STEEL.lit, 5, 3);
+      px(ctx, cx - 5, cy - 9, '#38bdf8', 11, 1);
+      px(ctx, cx - 7, cy - 13, '#e2e8f0', 2, 2);
+      px(ctx, cx - 8, cy - 15, '#f8fafc', 2, 2);
+      px(ctx, cx - 8, cy - 16, '#ffffff', 1, 1);
+      px(ctx, cx + 6, cy - 13, '#cbd5e1', 2, 2);
+      px(ctx, cx + 7, cy - 15, '#f1f5f9', 2, 2);
+      px(ctx, cx + 8, cy - 16, '#ffffff', 1, 1);
     } else if (role === 'instructor_knight') {
-      // Sir Gareth: Polished silver-gold Vanguard plate, crimson commander cloak, plumed helm & ceremonial greatsword!
+      // Sir Gareth: Polished silver-gold Vanguard plate, crimson commander cloak, rounded plumed helm & ceremonial greatsword!
       px(ctx, cx - 8, cy + 2, '#991b1b', 16, 17);
       px(ctx, cx - 7, cy + 2, '#c9382e', 5, 15);
 
@@ -1268,19 +1420,34 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         pauldronM: WARM_BRASS.mid,
         pauldronH: WARM_BRASS.hi
       });
-      // Ceremonial greatsword planted beside right boot
-      px(ctx, cx + 13, cy - 12, FORGED_STEEL.lit, 3, 22);
-      px(ctx, cx + 14, cy - 12, FORGED_STEEL.hi, 1, 20);
-      npcBox(ctx, cx + 9, cy + 8, 11, 3, WARM_BRASS.mid, WARM_BRASS.hi, WARM_BRASS.deep, O);
-      px(ctx, cx + 13, cy + 11, OAK_WOOD.dark, 3, 5);
+      // Tapered ceremonial greatsword planted beside right boot
+      px(ctx, cx + 14, cy - 14, FORGED_STEEL.hi, 1, 2);
+      px(ctx, cx + 13, cy - 12, FORGED_STEEL.lit, 3, 20);
+      px(ctx, cx + 14, cy - 12, FORGED_STEEL.hi, 1, 19);
+      px(ctx, cx + 10, cy + 8, WARM_BRASS.mid, 9, 2);
+      px(ctx, cx + 11, cy + 8, WARM_BRASS.hi, 4, 1);
+      px(ctx, cx + 13, cy + 10, OAK_WOOD.dark, 3, 5);
+      px(ctx, cx + 13, cy + 15, WARM_BRASS.hi, 3, 2);
 
       drawNpcFace(ctx, cx, cy);
-      npcBox(ctx, cx - 6, cy - 14, 13, 6, FORGED_STEEL.mid, FORGED_STEEL.hi, FORGED_STEEL.deep, O);
-      npcBox(ctx, cx - 2, cy - 18, 5, 5, '#dc2626', '#ff7369', '#7f1d1d', O);
+      // Rounded Vanguard steel helm + sweeping arched crimson horsehair plume
+      px(ctx, cx - 3, cy - 14, FORGED_STEEL.mid, 7, 1);
+      px(ctx, cx - 2, cy - 14, FORGED_STEEL.hi, 4, 1);
+      px(ctx, cx - 5, cy - 13, FORGED_STEEL.mid, 11, 2);
+      px(ctx, cx - 6, cy - 11, FORGED_STEEL.mid, 13, 3);
+      px(ctx, cx - 5, cy - 13, FORGED_STEEL.hi, 5, 3);
+      px(ctx, cx + 3, cy - 12, FORGED_STEEL.deep, 3, 3);
+      px(ctx, cx - 5, cy - 9, WARM_BRASS.lit, 11, 1);
+      // Flowing tapered crimson horsehair crest
+      px(ctx, cx - 1, cy - 18, '#dc2626', 3, 1);
+      px(ctx, cx - 2, cy - 17, '#dc2626', 5, 3);
+      px(ctx, cx - 1, cy - 17, '#ff7369', 2, 2);
+      px(ctx, cx + 2, cy - 16, '#991b1b', 2, 2);
     } else if (role === 'instructor_wizard') {
-      // Archmage Selene: Deep astral-sapphire robes, silver starlight stole, pointed archmage hat & crystal orb staff!
-      px(ctx, cx - 7, cy - 6, '#cbd5e1', 14, 9);
-      px(ctx, cx - 6, cy - 6, '#f1f5f9', 5, 6);
+      // Archmage Selene: Deep astral-sapphire robes, silver starlight stole, curving pointed archmage hat & faceted crystal orb staff!
+      px(ctx, cx - 6, cy - 6, '#cbd5e1', 13, 7);
+      px(ctx, cx - 7, cy - 4, '#94a3b8', 14, 4);
+      px(ctx, cx - 6, cy - 6, '#f1f5f9', 5, 5);
 
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'robe',
@@ -1304,22 +1471,33 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         rightPose: 'hold',
         leftPose: 'down'
       });
+      // Sculpted crystal orb staff cradled in golden prongs
       px(ctx, cx + 13, cy - 9, FORGED_STEEL.deep, 2, 30);
       px(ctx, cx + 13, cy - 9, FORGED_STEEL.mid, 1, 28);
-      npcBox(ctx, cx + 10, cy - 17, 8, 8, '#2563eb', '#e0f2fe', '#1e3a8a', O);
+      px(ctx, cx + 11, cy - 11, WARM_BRASS.lit, 6, 2);
+      px(ctx, cx + 11, cy - 15, '#2563eb', 6, 5);
+      px(ctx, cx + 12, cy - 16, '#60a5fa', 4, 7);
       px(ctx, cx + 12, cy - 15, '#7dd3fc', 4, 4);
       px(ctx, cx + 13, cy - 15, '#ffffff', 2, 2);
 
       drawNpcFace(ctx, cx, cy, { blush: true });
+      // Soft silver locks flanking face + gracefully curved bent pointed Archmage hat!
+      px(ctx, cx - 5, cy - 8, '#cbd5e1', 1, 4);
+      px(ctx, cx + 5, cy - 8, '#94a3b8', 1, 4);
       px(ctx, cx - 9, cy - 8, '#1e3a8a', 19, 2);
-      px(ctx, cx - 8, cy - 8, '#3b82f6', 10, 1);
-      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#1d4ed8', '#60a5fa', '#1e3a8a', O);
-      npcBox(ctx, cx - 3, cy - 18, 7, 5, '#1d4ed8', '#60a5fa', '#1e3a8a', O);
+      px(ctx, cx - 8, cy - 8, '#3b82f6', 11, 1);
+      px(ctx, cx - 5, cy - 11, '#1d4ed8', 11, 3);
+      px(ctx, cx - 4, cy - 14, '#1d4ed8', 8, 3);
+      px(ctx, cx - 2, cy - 16, '#1d4ed8', 5, 2);
+      px(ctx, cx + 1, cy - 18, '#1e3a8a', 4, 2); // jaunty bent tip!
+      px(ctx, cx - 4, cy - 13, '#60a5fa', 3, 4);
+      px(ctx, cx - 1, cy - 16, '#60a5fa', 2, 2);
       px(ctx, cx - 5, cy - 10, WARM_BRASS.hi, 11, 1);
+      px(ctx, cx, cy - 11, '#fef08a', 2, 2);
     } else if (role === 'instructor_ranger') {
-      // Huntmaster Cael: Deep emerald forest cloak, leather brigandine, feathered ranger hood & carved recurve bow!
-      px(ctx, cx - 8, cy + 2, '#14532d', 16, 17);
-      px(ctx, cx - 7, cy + 2, '#166534', 5, 15);
+      // Huntmaster Cael: Deep emerald forest cloak, leather brigandine, tapered feathered ranger hood & carved recurve bow!
+      px(ctx, cx - 8, cy + 2, '#144225', 16, 17);
+      px(ctx, cx - 7, cy + 2, '#1f5e34', 5, 15);
 
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
@@ -1335,9 +1513,9 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 2, cy + 9, WARM_BRASS.lit, 4, 2);
 
       drawNpcArms(ctx, cx, cy, {
-        sleeveM: '#166534',
-        sleeveH: '#22c55e',
-        sleeveD: '#114223',
+        sleeveM: MOSS_GREEN.dark,
+        sleeveH: MOSS_GREEN.lit,
+        sleeveD: MOSS_GREEN.deep,
         cuff: OAK_WOOD.dark,
         rightPose: 'hold',
         leftPose: 'down'
@@ -1348,16 +1526,22 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx + 12, cy + 7, OAK_WOOD.lit, 2, 4);
       px(ctx, cx + 11, cy - 9, CANVAS_CLOTH.hi, 1, 19);
 
-      px(ctx, cx - 6, cy - 11, '#166534', 13, 11);
+      // Tapered woodland ranger hood framing face cleanly (harmonized MOSS_GREEN palette!)
+      px(ctx, cx - 2, cy - 14, MOSS_GREEN.dark, 5, 1);
+      px(ctx, cx - 4, cy - 13, MOSS_GREEN.dark, 9, 2);
+      px(ctx, cx - 6, cy - 11, MOSS_GREEN.dark, 13, 10);
+      px(ctx, cx - 4, cy - 13, MOSS_GREEN.lit, 4, 3);
       drawNpcFace(ctx, cx, cy);
-      px(ctx, cx - 6, cy - 12, '#15803d', 13, 4);
-      px(ctx, cx - 5, cy - 12, '#22c55e', 5, 2);
-      px(ctx, cx + 6, cy - 15, WARM_BRASS.lit, 2, 4);
-      px(ctx, cx + 6, cy - 15, WARM_BRASS.hi, 1, 2);
+      px(ctx, cx - 5, cy - 11, MOSS_GREEN.mid, 11, 2);
+      px(ctx, cx - 4, cy - 11, MOSS_GREEN.lit, 5, 1);
+      px(ctx, cx - 5, cy - 9, MOSS_GREEN.deep, 11, 1);
+      // Curved golden pheasant feather tucked into hood brow
+      px(ctx, cx + 5, cy - 13, WARM_BRASS.lit, 2, 3);
+      px(ctx, cx + 6, cy - 15, WARM_BRASS.hi, 2, 2);
     } else if (role === 'pet_keeper') {
-      // Keeper Willow: Woodland-emerald sanctuary cloak, fawn tunic, golden paw clasp, chestnut braid & glowing shepherd's lantern-crook!
-      px(ctx, cx - 8, cy + 2, '#166534', 16, 17);
-      px(ctx, cx - 7, cy + 2, '#1e7a41', 5, 15);
+      // Keeper Willow: Woodland-emerald sanctuary cloak, fawn tunic, golden paw clasp, sculpted chestnut waves, floral leaf circlet & glowing lantern-crook!
+      px(ctx, cx - 8, cy + 2, MOSS_GREEN.deep, 16, 17);
+      px(ctx, cx - 7, cy + 2, MOSS_GREEN.dark, 5, 15);
 
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
@@ -1374,26 +1558,41 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 2, cy + 9, WARM_BRASS.lit, 4, 2);
 
       drawNpcArms(ctx, cx, cy, {
-        sleeveM: '#166534',
-        sleeveH: '#22c55e',
-        sleeveD: '#0f4222',
+        sleeveM: MOSS_GREEN.dark,
+        sleeveH: MOSS_GREEN.lit,
+        sleeveD: MOSS_GREEN.deep,
         rightPose: 'hold',
         leftPose: 'down'
       });
+      // Curved shepherd's lantern-crook with glowing amber glass lamp
       px(ctx, cx + 12, cy - 10, OAK_WOOD.dark, 2, 30);
       px(ctx, cx + 12, cy - 10, OAK_WOOD.mid, 1, 28);
-      px(ctx, cx + 12, cy - 12, OAK_WOOD.mid, 6, 3);
-      npcBox(ctx, cx + 14, cy - 9, 6, 7, LANTERN_GLOW.warm, LANTERN_GLOW.bright, WARM_BRASS.deep, O);
-      px(ctx, cx + 16, cy - 7, LANTERN_GLOW.core, 2, 3);
+      px(ctx, cx + 13, cy - 12, OAK_WOOD.mid, 4, 2);
+      px(ctx, cx + 16, cy - 11, OAK_WOOD.dark, 2, 3);
+      px(ctx, cx + 15, cy - 8, WARM_BRASS.dark, 4, 1);
+      px(ctx, cx + 14, cy - 7, LANTERN_GLOW.warm, 6, 5);
+      px(ctx, cx + 15, cy - 6, LANTERN_GLOW.bright, 4, 3);
+      px(ctx, cx + 16, cy - 6, LANTERN_GLOW.core, 2, 2);
+      px(ctx, cx + 15, cy - 2, WARM_BRASS.deep, 4, 1);
 
-      px(ctx, cx - 7, cy - 7, '#7c2d12', 14, 9);
-      px(ctx, cx - 6, cy - 7, '#a33e1c', 5, 6);
+      px(ctx, cx - 6, cy - 6, '#7c2d12', 13, 6);
+      px(ctx, cx - 7, cy - 4, '#5c1f0c', 15, 4);
+      px(ctx, cx - 6, cy - 6, '#a33e1c', 4, 5);
       drawNpcFace(ctx, cx, cy, { blush: true });
-      px(ctx, cx - 5, cy - 12, '#8c3718', 11, 3);
-      px(ctx, cx - 5, cy - 11, '#22c55e', 11, 2);
-      px(ctx, cx + 4, cy - 13, '#4ade80', 3, 2);
+      // Sculpted rounded chestnut hair waves + woven mossy-leaf & blossom circlet
+      px(ctx, cx - 3, cy - 13, '#8c3718', 7, 1);
+      px(ctx, cx - 2, cy - 13, '#b84f28', 4, 1);
+      px(ctx, cx - 4, cy - 12, '#8c3718', 9, 3);
+      px(ctx, cx - 5, cy - 11, '#8c3718', 11, 3);
+      px(ctx, cx - 4, cy - 12, '#b84f28', 4, 2);
+      px(ctx, cx - 5, cy - 8, '#7c2d12', 1, 4);
+      px(ctx, cx + 5, cy - 8, '#5c1f0c', 1, 4);
+      px(ctx, cx - 5, cy - 10, MOSS_GREEN.mid, 11, 1);
+      px(ctx, cx - 3, cy - 11, MOSS_GREEN.lit, 3, 1);
+      px(ctx, cx + 3, cy - 12, MOSS_GREEN.lit, 3, 2);
+      px(ctx, cx + 4, cy - 12, '#fef08a', 2, 1); // tiny golden meadow flower
     } else if (role === 'sea_captain') {
-      // Captain Marlowe of the Dawnrunner: Weathered Valenhold-navy captain's coat, twin brass buttons, cream kerchief, salt-grey beard, peaked navy cap & gleaming brass spyglass!
+      // Captain Marlowe of the Dawnrunner: Weathered Valenhold-navy captain's coat, brass buttons, cream kerchief, salt-grey beard, peaked naval cap & tapered brass spyglass!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: '#24344d',
@@ -1423,19 +1622,26 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         pauldronM: WARM_BRASS.mid,
         pauldronH: WARM_BRASS.hi
       });
-      px(ctx, tx + 12, ty - 1, WARM_BRASS.mid, 2, 10);
+      // Tapered gleaming brass spyglass held in right hand
+      px(ctx, tx + 12, ty, WARM_BRASS.mid, 2, 9);
       px(ctx, tx + 12, ty, WARM_BRASS.hi, 1, 8);
-      px(ctx, tx + 11, ty - 3, '#38bdf8', 4, 2);
+      px(ctx, tx + 11, ty - 2, WARM_BRASS.dark, 4, 2);
+      px(ctx, tx + 11, ty - 3, '#38bdf8', 4, 1);
       px(ctx, tx + 12, ty - 3, '#ffffff', 1, 1);
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#cbd5e1', beardHi: '#f8fafc' });
-      px(ctx, cx - 7, cy - 8, '#172554', 15, 2);
-      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#1e3a5f', '#2f5a8f', '#0f172a', O);
+      // Crisp flared peaked naval officer cap with curved glossy bill & gold anchor badge
+      px(ctx, cx - 6, cy - 8, '#0f172a', 13, 2);
+      px(ctx, cx - 5, cy - 8, '#334155', 7, 1);
+      px(ctx, cx - 6, cy - 14, '#1e3a5f', 13, 2);
+      px(ctx, cx - 5, cy - 14, '#3b6ea8', 6, 1);
+      px(ctx, cx - 5, cy - 12, '#1e3a5f', 11, 3);
+      px(ctx, cx - 4, cy - 12, '#2f5a8f', 5, 2);
       px(ctx, cx - 5, cy - 10, WARM_BRASS.lit, 11, 1);
       px(ctx, cx - 1, cy - 13, WARM_BRASS.hi, 3, 2);
       px(ctx, cx, cy - 13, '#ffffff', 1, 1);
     } else {
-      // Archivist Aldous ('librarian'): Royal indigo scholar robes, gilded stole, silver hair & beard, brass spectacles & open illuminated Bestiary tome!
+      // Archivist Aldous ('librarian'): Royal indigo scholar robes, gilded stole, rounded silver locks & beard, brass spectacles, domed scholar cap & illuminated Bestiary!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'robe',
         main: '#1e3a8a',
@@ -1467,11 +1673,17 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx + 11, cy + 6, OAK_WOOD.dark, 2, 1);
       px(ctx, cx + 16, cy + 6, OAK_WOOD.dark, 2, 1);
 
-      px(ctx, cx - 6, cy - 7, '#cbd5e1', 13, 7);
-      px(ctx, cx - 5, cy - 7, '#f1f5f9', 5, 5);
+      px(ctx, cx - 6, cy - 7, '#cbd5e1', 13, 6);
+      px(ctx, cx - 5, cy - 7, '#f1f5f9', 5, 4);
       drawNpcFace(ctx, cx, cy, { glasses: 'spectacles', beardColor: '#cbd5e1', beardHi: '#f8fafc' });
-      npcBox(ctx, cx - 6, cy - 14, 13, 6, '#312e81', '#4f46e5', '#1e1b4b', O);
+      // Soft domed indigo velvet scholar's cap with gilded rim & golden tassel
+      px(ctx, cx - 3, cy - 14, '#312e81', 7, 1);
+      px(ctx, cx - 2, cy - 14, '#6366f1', 4, 1);
+      px(ctx, cx - 5, cy - 13, '#312e81', 11, 2);
+      px(ctx, cx - 6, cy - 11, '#312e81', 13, 2);
+      px(ctx, cx - 5, cy - 13, '#4f46e5', 5, 2);
       px(ctx, cx - 5, cy - 10, WARM_BRASS.hi, 11, 1);
+      px(ctx, cx + 5, cy - 10, WARM_BRASS.lit, 2, 3); // scholar cap tassel
     }
   });
 
