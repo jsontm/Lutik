@@ -9,7 +9,7 @@ import {
 } from '@lutik/shared';
 import { buildUniqueBuildings } from '../buildingSprites';
 import { registerStorytellingProps } from '../storytellingPropSprites';
-import { STARFALL_LANDING_BUILDINGS, type BuildingKind } from '../scenery';
+import { STARFALL_LANDING_BUILDINGS, buildSceneryAtlas, type BuildingKind } from '../scenery';
 import { buildTileAtlas, type EdgeOverlaySet } from '../tiles';
 
 interface RecordedCanvas {
@@ -313,5 +313,53 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
     // Walkable ruin archway into Meadows Watchtower Ruins keeps the approach completely unobstructed
     expect(isBoxWalkable(meadows, 31, 18)).toBe(true);
     expect(isBoxWalkable(meadows, 31, 16)).toBe(true);
+  });
+
+  it('provides strictly unique multi-variant sprites across trees, rocks, logs, stumps, driftwood, foliage, and cargo props', () => {
+    restoreDocument = installRecordingCanvasStub();
+    const tileAtlas = buildTileAtlas();
+    const sceneryAtlas = buildSceneryAtlas();
+
+    const uniqueSignatures = (canvases: HTMLCanvasElement[]): number => {
+      const sigs = new Set<string>();
+      for (const c of canvases) {
+        const rec = c as unknown as RecordedCanvas;
+        sigs.add(`${rec.width}x${rec.height}:${rec.ops.join('|')}`);
+      }
+      return sigs.size;
+    };
+
+    // 8 distinct tree species & silhouettes
+    expect(tileAtlas.treeCanopies.length).toBe(8);
+    expect(uniqueSignatures(tileAtlas.treeCanopies)).toBe(8);
+
+    // 6 distinct boulder/pebble formations for both meadow granite and coastal limestone
+    expect(sceneryAtlas.meadowRocks.length).toBe(6);
+    expect(sceneryAtlas.coastalRocks.length).toBe(6);
+    expect(uniqueSignatures(sceneryAtlas.meadowRocks)).toBe(6);
+    expect(uniqueSignatures(sceneryAtlas.coastalRocks)).toBe(6);
+
+    // Every repeating natural & world prop ships strictly distinct variants
+    const expectedMinCounts: Array<[PropKind, number]> = [
+      ['fallen_log', 4],
+      ['stump', 4],
+      ['wreck_debris', 4],
+      ['fern', 4],
+      ['flowers_gold', 4],
+      ['flowers_blue', 4],
+      ['flowers_red', 4],
+      ['barrel_cluster', 3],
+      ['supply_crates', 3],
+      ['lily_pads', 3],
+      ['ruin_pillar', 3],
+      ['waymarker', 2],
+      ['flower_planter', 3]
+    ];
+    for (const [kind, minCount] of expectedMinCounts) {
+      const list = sceneryAtlas.propVariants.get(kind);
+      expect(list, `Missing propVariants for ${kind}`).toBeDefined();
+      expect(list!.length, `${kind} variant count`).toBeGreaterThanOrEqual(minCount);
+      expect(uniqueSignatures(list!), `${kind} must have strictly unique variants`).toBe(list!.length);
+    }
   });
 });

@@ -2838,10 +2838,23 @@ export class WorldRenderer {
               tileAt(x, y - 1) === 'grass' ||
               tileAt(x, y + 1) === 'grass')
           ) {
-            const lilyImg = sceneryAtlas.props.get('lily_pads');
+            const lilyPool = sceneryAtlas.propVariants.get('lily_pads');
+            const lilyImg =
+              lilyPool && lilyPool.length > 0
+                ? lilyPool[hash2d(x, y, 743) % lilyPool.length]
+                : sceneryAtlas.props.get('lily_pads');
             if (lilyImg) {
               const bobY = Math.round(Math.sin(now / 720 + x * 1.4 + y * 2.1) * 1);
-              ctx.drawImage(lilyImg, x * ts, y * ts + bobY, ts, ts);
+              const flipLily = (hash2d(x, y, 751) & 1) === 1;
+              if (flipLily) {
+                ctx.save();
+                ctx.translate((x + 1) * ts, y * ts + bobY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(lilyImg, 0, 0, ts, ts);
+                ctx.restore();
+              } else {
+                ctx.drawImage(lilyImg, x * ts, y * ts + bobY, ts, ts);
+              }
             }
           }
         } else if (tile === 'lava_crack') {
@@ -4187,25 +4200,37 @@ export class WorldRenderer {
         const tile = row[x];
         if (tile === 'tree') {
           const treeImg = tileAtlas.treeCanopies[hash2d(x, y, 313) % tileAtlas.treeCanopies.length];
+          const flipTree = (hash2d(x, y, 409) & 1) === 1;
+          const sizeScale = 0.94 + (hash2d(x, y, 521) % 13) * 0.01;
           yItems.push({
             sortY: (y + 0.96) * ts,
             draw: () => {
-              const drawW = Math.round(ts * (treeImg.width / 32));
-              const drawH = Math.round(ts * (treeImg.height / 32));
+              const drawW = Math.round(ts * (treeImg.width / 32) * sizeScale);
+              const drawH = Math.round(ts * (treeImg.height / 32) * sizeScale);
               const metrics = getSpriteGroundMetrics(treeImg);
               const groundY = Math.round((y + 0.96) * ts);
               const drawX = Math.round((x + 0.5) * ts - drawW / 2);
               const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
               const baseHalfW = Math.max(ts * 0.22, Math.round(drawW * metrics.baseHalfWFrac));
-              // Subtle dappled forest canopy shade cast slightly southeast on turf
+              // Crisp subtle pixel-stepped forest canopy ground shade cast southeast (no blurry oval!)
+              const shU = Math.max(2, Math.round(ts / 24));
+              const shW = Math.round(drawW * 0.72);
+              const shX = Math.round((x + 0.56) * ts - shW / 2);
               ctx.save();
-              ctx.fillStyle = 'rgba(14, 28, 16, 0.16)';
-              ctx.beginPath();
-              ctx.ellipse((x + 0.58) * ts, groundY + ts * 0.04, drawW * 0.44, ts * 0.24, 0, 0, Math.PI * 2);
-              ctx.fill();
+              ctx.fillStyle = 'rgba(14, 28, 16, 0.14)';
+              ctx.fillRect(shX + shU, groundY - shU * 2, shW - shU * 2, shU * 4);
+              ctx.fillRect(shX, groundY - shU, shW, shU * 2);
               ctx.restore();
               this.drawGroundedContactShadow(ctx, (x + 0.5) * ts, groundY, baseHalfW);
-              ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
+              if (flipTree) {
+                ctx.save();
+                ctx.translate(drawX + drawW, drawY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(treeImg, 0, 0, drawW, drawH);
+                ctx.restore();
+              } else {
+                ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
+              }
               this.drawGroundEmbeddingDetail(ctx, (x + 0.5) * ts, groundY, baseHalfW, 'grass', x * 11 + y * 7);
             }
           });
@@ -4471,16 +4496,36 @@ export class WorldRenderer {
 
     const standingProps = this.getMapProps();
     if (standingProps) {
+      const standingKindCount = new Map<string, number>();
+      const standingMapSeed = this.map.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 17);
       for (const prop of standingProps) {
         if (prop.groundLayer) continue;
+        const standingKindIdx = standingKindCount.get(prop.kind) ?? 0;
+        standingKindCount.set(prop.kind, standingKindIdx + 1);
         if (prop.x < minTileX - 3 || prop.x > maxTileX + 3 || prop.y < minTileY - 2 || prop.y > maxTileY + 2) {
           continue;
         }
+        const seedX = Math.round(prop.x * 13);
+        const seedY = Math.round(prop.y * 17);
+        const variantPool = prop.kind === 'brazier' ? undefined : sceneryAtlas.propVariants.get(prop.kind);
+        const kindOffset = hash2d(standingMapSeed, prop.kind.length * 19 + prop.kind.charCodeAt(0), 73);
         const img =
           prop.kind === 'brazier'
             ? sceneryAtlas.brazierFrames[brazierFrame]
-            : sceneryAtlas.props.get(prop.kind);
+            : variantPool && variantPool.length > 0
+              ? variantPool[(kindOffset + standingKindIdx) % variantPool.length]
+              : sceneryAtlas.props.get(prop.kind);
         if (!img) continue;
+        const canMirrorProp =
+          prop.kind === 'fallen_log' ||
+          prop.kind === 'stump' ||
+          prop.kind === 'rock' ||
+          prop.kind === 'barrel_cluster' ||
+          prop.kind === 'supply_crates' ||
+          prop.kind === 'ruin_pillar' ||
+          prop.kind === 'waymarker' ||
+          prop.kind === 'flower_planter';
+        const flipProp = canMirrorProp && ((hash2d(seedX, seedY, 97) + standingKindIdx) & 1) === 1;
         const isVault = prop.kind === 'vault_door';
         const isCounter = prop.kind === 'bank_counter';
         const isProportionalProp =
@@ -4584,7 +4629,15 @@ export class WorldRenderer {
               } else if (prop.kind !== 'shipwreck_hull') {
                 this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW);
               }
-              ctx.drawImage(img, drawX, drawY, drawW, drawH);
+              if (flipProp) {
+                ctx.save();
+                ctx.translate(drawX + drawW, drawY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(img, 0, 0, drawW, drawH);
+                ctx.restore();
+              } else {
+                ctx.drawImage(img, drawX, drawY, drawW, drawH);
+              }
               if (prop.kind === 'waymarker' || prop.kind === 'fallen_log') {
                 const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
                 this.drawGroundEmbeddingDetail(
@@ -4630,22 +4683,18 @@ export class WorldRenderer {
             } else if (isGroundedProp) {
               const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
               let resolvedImg = img;
-              let flipRock = false;
               if (prop.kind === 'rock') {
                 const rockPool = underTile === 'sand' ? sceneryAtlas.coastalRocks : sceneryAtlas.meadowRocks;
-                const seedX = Math.round(prop.x * 13);
-                const seedY = Math.round(prop.y * 17);
                 if (rockPool && rockPool.length > 0) {
-                  resolvedImg = rockPool[hash2d(seedX, seedY, 73) % rockPool.length];
+                  resolvedImg = rockPool[(kindOffset + standingKindIdx) % rockPool.length];
                 }
-                flipRock = (hash2d(seedX, seedY, 97) & 1) === 1;
               }
               const metrics = getSpriteGroundMetrics(resolvedImg);
               const groundY = Math.round((prop.y + 0.94) * ts);
               propDrawY = Math.round(groundY - metrics.bottomFrac * ts);
               const baseHalfW = Math.round(ts * metrics.baseHalfWFrac);
               this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW);
-              if (flipRock) {
+              if (flipProp) {
                 ctx.save();
                 ctx.translate(propDrawX + ts, propDrawY);
                 ctx.scale(-1, 1);
@@ -5492,7 +5541,12 @@ export class WorldRenderer {
       hasSelfFishingVisual: this.selfFishingVisual !== null,
       selfFishingSessionActive: this.selfFishingSessionActive
     });
+    const resourceTierCount = new Map<string, number>();
+    const resourceMapSeed = this.map.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 29);
     for (const node of this.snapshot.resourceNodes ?? []) {
+      const tierBucket = `${node.kind}:${node.tierId}`;
+      const resourceTierIdx = resourceTierCount.get(tierBucket) ?? 0;
+      resourceTierCount.set(tierBucket, resourceTierIdx + 1);
       if (node.x < minTileX - 2 || node.x > maxTileX + 2 || node.y < minTileY - 2 || node.y > maxTileY + 2) {
         continue;
       }
@@ -6073,7 +6127,11 @@ export class WorldRenderer {
                 : node.tierId === 'elderwood_tree'
                   ? 'tree_elderwood'
                   : 'tree_oak';
-        const fullTreeImg = this.atlas.objects.get(speciesKey);
+        const treeVariantIdx = (hash2d(resourceMapSeed, speciesKey.length * 17, 353) + resourceTierIdx) % 5;
+        const flipTree = ((hash2d(Math.round(node.x * 13), Math.round(node.y * 17), 359) + resourceTierIdx) & 1) === 1;
+        const treeScale = 0.94 + (hash2d(Math.round(node.x * 11), Math.round(node.y * 19), 367) % 13) * 0.01;
+        const fullTreeImg =
+          this.atlas.objects.get(`${speciesKey}_v${treeVariantIdx}`) ?? this.atlas.objects.get(speciesKey);
         const stumpImg = this.atlas.objects.get('tree_stump');
         const labelColor =
           node.tierId === 'ashen_tree'
@@ -6095,8 +6153,8 @@ export class WorldRenderer {
                 : '#4ade80';
 
         const groundY = Math.round((node.y + 0.96) * ts);
-        const treeDrawW = fullTreeImg ? Math.round(ts * (fullTreeImg.width / 32)) : ts;
-        const treeDrawH = fullTreeImg ? Math.round(ts * (fullTreeImg.height / 32)) : ts;
+        const treeDrawW = fullTreeImg ? Math.round(ts * (fullTreeImg.width / 32) * treeScale) : ts;
+        const treeDrawH = fullTreeImg ? Math.round(ts * (fullTreeImg.height / 32) * treeScale) : ts;
         const treeMetrics = fullTreeImg ? getSpriteGroundMetrics(fullTreeImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.24 };
         const stumpMetrics = stumpImg ? getSpriteGroundMetrics(stumpImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.34 };
         const canopyTopY = isDepleted
@@ -6132,7 +6190,10 @@ export class WorldRenderer {
               this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 7 + node.y * 13);
               // Gravity-accelerated 90-degree timber felling fall into the stump!
               if (activeFell && fellElapsed < 780) {
-                const fellSprite = this.atlas.objects.get(activeFell.speciesKey) ?? fullTreeImg;
+                const fellSprite =
+                  this.atlas.objects.get(`${activeFell.speciesKey}_v${treeVariantIdx}`) ??
+                  this.atlas.objects.get(activeFell.speciesKey) ??
+                  fullTreeImg;
                 if (fellSprite) {
                   const fellMetrics = getSpriteGroundMetrics(fellSprite);
                   const fellTopY = Math.round(groundY - fellMetrics.bottomFrac * treeDrawH);
@@ -6147,6 +6208,7 @@ export class WorldRenderer {
                   ctx.globalAlpha = fadeAlpha;
                   ctx.translate(cx, pivotY);
                   ctx.rotate(angle);
+                  if (flipTree) ctx.scale(-1, 1);
                   ctx.drawImage(fellSprite, Math.round(-treeDrawW / 2), Math.round(fellTopY - pivotY), treeDrawW, treeDrawH);
                   ctx.restore();
 
@@ -6177,7 +6239,14 @@ export class WorldRenderer {
               ctx.save();
               ctx.translate(cx + shakeX, pivotY);
               if (shakeRot !== 0) ctx.rotate(shakeRot);
-              ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+              if (flipTree) {
+                ctx.save();
+                ctx.scale(-1, 1);
+                ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+                ctx.restore();
+              } else {
+                ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+              }
 
               // Progressive axe chop-notch carved visibly into the lower trunk!
               if (node.hp < node.maxHp) {
@@ -6243,7 +6312,7 @@ export class WorldRenderer {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
         const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
         const veinCol = oreDef.veinColor;
-        const oreKey = isDepleted
+        const oreBaseKey = isDepleted
           ? 'ore_depleted'
           : node.tierId === 'obsidian_vein' || node.tierId === 'magma_vein'
             ? 'ore_obsidian'
@@ -6254,7 +6323,11 @@ export class WorldRenderer {
                 : node.tierId === 'iron_vein'
                   ? 'ore_iron'
                   : 'ore_copper';
-        const oreImg = this.atlas.objects.get(oreKey);
+        const oreVariantIdx = (hash2d(resourceMapSeed, oreBaseKey.length * 13, 307) + resourceTierIdx) % 3;
+        const flipOre = ((hash2d(Math.round(node.x * 13), Math.round(node.y * 17), 311) + resourceTierIdx) & 1) === 1;
+        const oreImg = isDepleted
+          ? this.atlas.objects.get('ore_depleted')
+          : this.atlas.objects.get(`${oreBaseKey}_v${oreVariantIdx}`) ?? this.atlas.objects.get(oreBaseKey);
         const drawW = oreImg ? Math.round(ts * (oreImg.width / 32)) : ts;
         const drawH = oreImg ? Math.round(ts * (oreImg.height / 32)) : ts;
         const groundY = Math.round((node.y + 0.95) * ts);
@@ -6278,7 +6351,16 @@ export class WorldRenderer {
             const isShaking = !isDepleted && activeHit && hitElapsed >= 0 && hitElapsed < 240;
             const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 17) * Math.exp(-hitElapsed / 90) * 3.2 * activeHit.dir) : 0;
             if (oreImg) {
-              ctx.drawImage(oreImg, Math.round(cx - drawW / 2) + shakeX, topY, drawW, drawH);
+              const ox = Math.round(cx - drawW / 2) + shakeX;
+              if (flipOre) {
+                ctx.save();
+                ctx.translate(ox + drawW, topY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(oreImg, 0, 0, drawW, drawH);
+                ctx.restore();
+              } else {
+                ctx.drawImage(oreImg, ox, topY, drawW, drawH);
+              }
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 13 + node.y * 7);
             if (!isDepleted) {
@@ -6744,8 +6826,18 @@ export class WorldRenderer {
             ctx.imageSmoothingEnabled = false;
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW, 0.85);
             const sway = isDepleted ? 0 : Math.round(Math.sin(now / 520 + node.x * 1.4 + node.y) * 1.0);
+            const flipHerb = (hash2d(Math.round(node.x * 11), Math.round(node.y * 13), 211) & 1) === 1;
             if (herbImg) {
-              ctx.drawImage(herbImg, Math.round(cx - drawW / 2) + sway + herbShakeX, topY, drawW, drawH);
+              const hx = Math.round(cx - drawW / 2) + sway + herbShakeX;
+              if (flipHerb) {
+                ctx.save();
+                ctx.translate(hx + drawW, topY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(herbImg, 0, 0, drawW, drawH);
+                ctx.restore();
+              } else {
+                ctx.drawImage(herbImg, hx, topY, drawW, drawH);
+              }
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 3 + node.y * 19);
             if (!isDepleted && herbHitFlash > 0.1) {
@@ -18886,20 +18978,48 @@ export class WorldRenderer {
           if (isMeadows && groundTile === 'grass') {
             const decoRoll = hash2d(x, y, 919) % 100;
             if (decoRoll < 3) {
-              const fern = sceneryAtlas.props.get('fern');
+              const fernPool = sceneryAtlas.propVariants.get('fern');
+              const fern =
+                fernPool && fernPool.length > 0
+                  ? fernPool[hash2d(x, y, 911) % fernPool.length]
+                  : sceneryAtlas.props.get('fern');
               if (fern) {
                 const jx = (hash2d(x, y, 929) % 9) - 4;
                 const jy = (hash2d(x, y, 937) % 9) - 4;
-                cctx.drawImage(fern, x * ts + jx, y * ts + jy, ts, ts);
+                const dx = Math.round(x * ts + jx);
+                const dy = Math.round(y * ts + jy);
+                if ((hash2d(x, y, 953) & 1) === 1) {
+                  cctx.save();
+                  cctx.translate(dx + ts, dy);
+                  cctx.scale(-1, 1);
+                  cctx.drawImage(fern, 0, 0, ts, ts);
+                  cctx.restore();
+                } else {
+                  cctx.drawImage(fern, dx, dy, ts, ts);
+                }
               }
             } else if (decoRoll === 5) {
-              const flw = sceneryAtlas.props.get(
-                hash2d(x, y, 331) % 2 === 0 ? 'flowers_gold' : 'flowers_blue'
-              );
+              const flwRoll = hash2d(x, y, 331) % 5;
+              const flwKind = flwRoll === 0 ? 'flowers_red' : flwRoll % 2 === 1 ? 'flowers_gold' : 'flowers_blue';
+              const flwPool = sceneryAtlas.propVariants.get(flwKind);
+              const flw =
+                flwPool && flwPool.length > 0
+                  ? flwPool[hash2d(x, y, 967) % flwPool.length]
+                  : sceneryAtlas.props.get(flwKind);
               if (flw) {
                 const jx = (hash2d(x, y, 941) % 9) - 4;
                 const jy = (hash2d(x, y, 947) % 9) - 4;
-                cctx.drawImage(flw, x * ts + jx, y * ts + jy, ts, ts);
+                const dx = Math.round(x * ts + jx);
+                const dy = Math.round(y * ts + jy);
+                if ((hash2d(x, y, 971) & 1) === 1) {
+                  cctx.save();
+                  cctx.translate(dx + ts, dy);
+                  cctx.scale(-1, 1);
+                  cctx.drawImage(flw, 0, 0, ts, ts);
+                  cctx.restore();
+                } else {
+                  cctx.drawImage(flw, dx, dy, ts, ts);
+                }
               }
             }
           }
@@ -19102,27 +19222,60 @@ export class WorldRenderer {
       }
     }
 
-    // Bake static groundLayer props (wildflower patches, arcane floor circles, courtyard carpets)
+    // Bake static groundLayer props (wildflower patches, ferns, shipwreck debris, arcane floor circles, courtyard carpets)
     const groundProps = this.getMapProps();
     if (groundProps) {
+      const groundKindCount = new Map<string, number>();
+      const mapHashSeed = this.map.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 17);
       for (const prop of groundProps) {
         if (!prop.groundLayer) continue;
-        const img = sceneryAtlas.props.get(prop.kind);
+        const kindIdx = groundKindCount.get(prop.kind) ?? 0;
+        groundKindCount.set(prop.kind, kindIdx + 1);
+        const seedX = Math.round(prop.x * 13);
+        const seedY = Math.round(prop.y * 17);
+        const variantPool = sceneryAtlas.propVariants.get(prop.kind);
+        const kindOffset = hash2d(mapHashSeed, prop.kind.length * 19 + prop.kind.charCodeAt(0), 73);
+        const img =
+          variantPool && variantPool.length > 0
+            ? variantPool[(kindOffset + kindIdx) % variantPool.length]
+            : sceneryAtlas.props.get(prop.kind);
         if (img) {
+          const canMirrorGround =
+            prop.kind === 'wreck_debris' ||
+            prop.kind === 'fern' ||
+            prop.kind === 'flowers_gold' ||
+            prop.kind === 'flowers_blue' ||
+            prop.kind === 'flowers_red' ||
+            prop.kind === 'lily_pads';
+          const flipGround = canMirrorGround && (hash2d(seedX, seedY, 97) & 1) === 1;
           if (prop.kind === 'wreck_debris') {
             const mult = prop.scaleTiles ?? 1;
             const drawW = Math.round((img.width / 32) * ts * mult);
             const drawH = Math.round((img.height / 32) * ts * mult);
-            cctx.drawImage(
-              img,
-              Math.round((prop.x + 0.5) * ts - drawW / 2),
-              Math.round((prop.y + 0.5) * ts - drawH / 2),
-              drawW,
-              drawH
-            );
+            const dx = Math.round((prop.x + 0.5) * ts - drawW / 2);
+            const dy = Math.round((prop.y + 0.5) * ts - drawH / 2);
+            if (flipGround) {
+              cctx.save();
+              cctx.translate(dx + drawW, dy);
+              cctx.scale(-1, 1);
+              cctx.drawImage(img, 0, 0, drawW, drawH);
+              cctx.restore();
+            } else {
+              cctx.drawImage(img, dx, dy, drawW, drawH);
+            }
           } else {
             const span = (prop.scaleTiles ?? 1) * ts;
-            cctx.drawImage(img, prop.x * ts, prop.y * ts, span, span);
+            const dx = Math.round(prop.x * ts);
+            const dy = Math.round(prop.y * ts);
+            if (flipGround) {
+              cctx.save();
+              cctx.translate(dx + span, dy);
+              cctx.scale(-1, 1);
+              cctx.drawImage(img, 0, 0, span, span);
+              cctx.restore();
+            } else {
+              cctx.drawImage(img, dx, dy, span, span);
+            }
           }
         }
       }

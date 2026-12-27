@@ -7,6 +7,7 @@ import {
 import { applyPixelOutline, fillPixelEllipse, hash2d, makeCanvas, px } from './pixelArt';
 import { buildUniqueBuildings } from './buildingSprites';
 import { registerStorytellingProps } from './storytellingPropSprites';
+import { buildPropVariants } from './propVariants';
 
 export { INTERIOR_PROPS, VALENHOLD_PROPS, type PropKind, type WorldPropPlacement };
 
@@ -43,6 +44,7 @@ export interface SceneryAtlas {
   buildings: Map<BuildingKind, HTMLCanvasElement>;
   brazierFrames: HTMLCanvasElement[];
   props: Map<PropKind, HTMLCanvasElement>;
+  propVariants: Map<PropKind, HTMLCanvasElement[]>;
   meadowRocks: HTMLCanvasElement[];
   coastalRocks: HTMLCanvasElement[];
   boatHull: HTMLCanvasElement;
@@ -2370,38 +2372,97 @@ function buildBiomeRockVariants(coastal: boolean): HTMLCanvasElement[] {
     O
   );
 
-  // Variant 3: Twin nested weathered beach/meadow stones
+  // Variant 3: Twin nested weathered beach/meadow boulders with organic stepped crowns
   const v3 = applyPixelOutline(
     makeCanvas(32, 32, (ctx) => {
-      // Left broad weathered stone
-      px(ctx, 5, 22, pal.deep, 15, 6);
-      px(ctx, 5, 17, pal.shade, 15, 8);
-      px(ctx, 6, 15, pal.mid, 12, 7);
-      px(ctx, 7, 15, pal.lit, 7, 3);
-      px(ctx, 8, 15, pal.hi, 4, 1);
-      // Right nested medium boulder overlapping cleanly
-      px(ctx, 16, 22, pal.deep, 11, 6);
-      px(ctx, 16, 18, pal.shade, 11, 7);
-      px(ctx, 17, 17, pal.mid, 9, 5);
-      px(ctx, 18, 17, pal.lit, 5, 2);
-      px(ctx, 19, 17, pal.hi, 2, 1);
-      // Crevice dividing the two stones
-      px(ctx, 16, 19, pal.deep, 1, 8);
-      paintMoss(ctx, 11, 16, 5, 3);
+      // Left broad domed crag stone (stepped natural peak, never flat-sided)
+      px(ctx, 4, 24, pal.deep, 15, 4);
+      px(ctx, 5, 20, pal.shade, 14, 7);
+      px(ctx, 6, 17, pal.mid, 11, 8);
+      px(ctx, 8, 14, pal.lit, 7, 5);
+      px(ctx, 9, 13, pal.hi, 4, 2);
+      px(ctx, 6, 18, pal.lit, 4, 3);
+      // Right nested smaller angled boulder overlapping cleanly
+      px(ctx, 16, 24, pal.deep, 12, 4);
+      px(ctx, 17, 21, pal.shade, 11, 6);
+      px(ctx, 18, 18, pal.mid, 8, 7);
+      px(ctx, 20, 17, pal.lit, 4, 3);
+      px(ctx, 21, 17, pal.hi, 2, 1);
+      // Natural angled shadow crease between the two stones
+      px(ctx, 16, 20, pal.deep, 1, 7);
+      px(ctx, 17, 23, pal.deep, 2, 1);
+      paintMoss(ctx, 11, 16, 5, 2);
     }),
     O
   );
 
-  return [v0, v1, v2, v3];
+  // Variant 4: Scattered low weathered cobble & pebble cluster (breaks up large single-boulder rhythm!)
+  const v4 = applyPixelOutline(
+    makeCanvas(32, 32, (ctx) => {
+      // Rear-left flat stepping stone
+      px(ctx, 5, 20, pal.shade, 11, 6);
+      px(ctx, 6, 19, pal.mid, 9, 4);
+      px(ctx, 7, 19, pal.lit, 5, 2);
+      px(ctx, 5, 24, pal.deep, 11, 2);
+      // Center-right chunky cobble stone
+      px(ctx, 15, 21, pal.shade, 12, 7);
+      px(ctx, 16, 18, pal.mid, 10, 7);
+      px(ctx, 17, 18, pal.lit, 6, 3);
+      px(ctx, 18, 18, pal.hi, 3, 1);
+      px(ctx, 15, 26, pal.deep, 12, 2);
+      paintMoss(ctx, 20, 19, 4, 2);
+      // Small front-left nestled pebble
+      px(ctx, 8, 25, pal.mid, 6, 3);
+      px(ctx, 9, 25, pal.hi, 3, 1);
+      px(ctx, 8, 27, pal.deep, 6, 1);
+    }),
+    O
+  );
+
+  // Variant 5: Asymmetric jagged crag boulder with sloping right shoulder & foreground stone
+  const v5 = applyPixelOutline(
+    makeCanvas(32, 32, (ctx) => {
+      // Broad uneven lower rock base hugging the ground
+      px(ctx, 4, 22, pal.deep, 23, 6);
+      px(ctx, 4, 19, pal.shade, 22, 7);
+      // Tall left-of-center asymmetric jagged peak
+      px(ctx, 6, 15, pal.mid, 14, 9);
+      px(ctx, 8, 12, pal.lit, 9, 6);
+      px(ctx, 10, 10, pal.lit, 5, 3);
+      px(ctx, 11, 10, pal.hi, 3, 2);
+      px(ctx, 7, 15, pal.lit, 5, 4);
+      // Diagonal fracture plane cutting down-right into the lower shelf
+      px(ctx, 15, 14, pal.shade, 4, 9);
+      px(ctx, 14, 16, pal.deep, 2, 1);
+      px(ctx, 16, 17, pal.deep, 1, 5);
+      px(ctx, 17, 21, pal.deep, 4, 1);
+      // Sloping low weathered stone ledge trailing off to the right
+      px(ctx, 19, 20, pal.mid, 7, 6);
+      px(ctx, 20, 20, pal.lit, 4, 2);
+      px(ctx, 25, 23, pal.shade, 4, 5);
+      px(ctx, 25, 26, pal.deep, 4, 2);
+      // Tiny nestled pebble tucked in front-left
+      px(ctx, 7, 25, pal.mid, 5, 3);
+      px(ctx, 8, 25, pal.hi, 2, 1);
+      px(ctx, 7, 27, pal.deep, 5, 1);
+      paintMoss(ctx, 13, 13, 5, 2);
+    }),
+    O
+  );
+
+  return [v0, v1, v2, v3, v4, v5];
 }
 
 export function buildSceneryAtlas(): SceneryAtlas {
+  const props = buildProps();
+  const propVariants = buildPropVariants(props);
   const meadowRocks = buildBiomeRockVariants(false);
   const coastalRocks = buildBiomeRockVariants(true);
   return {
     buildings: buildUniqueBuildings(),
     brazierFrames: buildBrazierFrames(),
-    props: buildProps(),
+    props,
+    propVariants,
     meadowRocks,
     coastalRocks,
     boatHull: buildBoatHull(),

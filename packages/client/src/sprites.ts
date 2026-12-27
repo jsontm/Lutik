@@ -3684,8 +3684,11 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('field_kitchen_1', makeFieldKitchen(1));
   obj.set('field_kitchen_2', makeFieldKitchen(2));
 
-  // Harvestable Tree Species (44x56 towering sculpted trees matching buildTreeCanopies 1:1 pixel ratio!)
-  const makeHarvestTree = (species: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen') =>
+  // Harvestable Tree Species (44x56 towering sculpted trees, 5 distinct silhouettes per species!)
+  const makeHarvestTree = (
+    species: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen',
+    variant: 0 | 1 | 2 | 3 | 4 = 0
+  ) =>
     applyPixelOutline(
       makeCanvas(44, 56, (ctx) => {
         const O = '#1c140f';
@@ -3720,25 +3723,63 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
                   ? '#594e4a'
                   : '#996034';
 
-        // Gnarled fissured trunk & splayed roots hugging the ground (y=33..52)
-        const tw = species === 'birch' ? 8 : 10;
-        const tx = Math.floor(22 - tw / 2);
-        px(ctx, tx, 33, trunkDark, tw, 19);
-        px(ctx, tx + 1, 33, trunkMid, tw - 3, 19);
-        px(ctx, tx + 2, 34, trunkHi, Math.max(2, tw - 7), 17);
+        // Gnarled fissured trunk & splayed roots hugging the ground (y=33..52), shaped by variant!
+        const tw =
+          species === 'birch'
+            ? variant === 1 || variant === 3
+              ? 7
+              : 8
+            : variant === 2
+              ? 12
+              : variant === 1 || variant === 3
+                ? 8
+                : variant === 4
+                  ? 11
+                  : 10;
+        const trunkOffset = variant === 1 ? -1 : variant === 2 ? 1 : variant === 3 ? -2 : variant === 4 ? 2 : 0;
+        const tx = Math.floor(22 - tw / 2) + trunkOffset;
+        px(ctx, tx, 32, trunkDark, tw, 20);
+        px(ctx, tx + 1, 32, trunkMid, tw - 3, 20);
+        px(ctx, tx + 2, 33, trunkHi, Math.max(2, tw - 7), 18);
+
+        if (variant === 1) {
+          // Tall leaning forked upper branch reaching right-upward
+          px(ctx, tx + tw - 3, 28, trunkDark, 6, 7);
+          px(ctx, tx + tw - 2, 29, trunkMid, 4, 5);
+          px(ctx, tx - 3, 30, trunkDark, 4, 6);
+          px(ctx, tx - 2, 31, trunkMid, 2, 4);
+        } else if (variant === 2) {
+          // Ancient gnarled low limb + dark bark owl-hollow
+          px(ctx, tx - 5, 34, trunkDark, 7, 4);
+          px(ctx, tx - 4, 34, trunkMid, 5, 2);
+          px(ctx, tx + 4, 41, '#1c120b', 3, 4);
+          px(ctx, tx + 5, 42, '#0f0a06', 2, 2);
+        } else if (variant === 3) {
+          // Graceful sweeping wind-curved trunk leaning right into an airy crown
+          px(ctx, tx + 2, 27, trunkDark, tw - 1, 9);
+          px(ctx, tx + 3, 28, trunkMid, Math.max(2, tw - 4), 8);
+          px(ctx, tx + 5, 23, trunkDark, 5, 7);
+          px(ctx, tx + 6, 24, trunkMid, 3, 5);
+        } else if (variant === 4) {
+          // Twin Y-forked coppice trunk with strong spreading left bough
+          px(ctx, tx - 5, 28, trunkDark, 7, 8);
+          px(ctx, tx - 4, 29, trunkMid, 5, 6);
+          px(ctx, tx + tw - 3, 27, trunkDark, 5, 8);
+          px(ctx, tx + tw - 2, 28, trunkMid, 3, 6);
+        }
 
         // Splayed organic left, center & right root claws
-        px(ctx, 12, 49, trunkDark, 6, 4);
-        px(ctx, 13, 49, trunkMid, 4, 2);
-        px(ctx, 10, 51, trunkDark, 4, 2);
-        px(ctx, 26, 49, trunkDark, 6, 4);
-        px(ctx, 26, 49, trunkMid, 3, 2);
-        px(ctx, 30, 51, trunkDark, 4, 2);
-        px(ctx, 19, 50, trunkMid, 6, 3);
-        px(ctx, 20, 50, trunkHi, 3, 2);
+        px(ctx, 12 + trunkOffset, 49, trunkDark, 6, 4);
+        px(ctx, 13 + trunkOffset, 49, trunkMid, 4, 2);
+        px(ctx, 10 + trunkOffset, 51, trunkDark, 4, 2);
+        px(ctx, 26 + trunkOffset, 49, trunkDark, 6, 4);
+        px(ctx, 26 + trunkOffset, 49, trunkMid, 3, 2);
+        px(ctx, 30 + trunkOffset, 51, trunkDark, 4, 2);
+        px(ctx, 19 + trunkOffset, 50, trunkMid, 6, 3);
+        px(ctx, 20 + trunkOffset, 50, trunkHi, 3, 2);
 
         // Deep canopy cast-shadow across upper trunk
-        px(ctx, tx, 33, species === 'birch' ? '#7a746a' : '#26170d', tw, 4);
+        px(ctx, tx, 32, species === 'birch' ? '#7a746a' : '#26170d', tw, 4);
 
         // Species-specific trunk texture
         if (species === 'birch') {
@@ -3747,29 +3788,26 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
           px(ctx, tx + 1, 46, '#38332e', 4, 1);
           px(ctx, tx + 4, 49, '#38332e', 3, 1);
         } else if (species === 'elderwood') {
-          // Luminous amber spirit-sap vein
-          px(ctx, 21, 38, '#f59e0b', 2, 7);
-          px(ctx, 21, 39, '#fef08a', 1, 4);
-          px(ctx, 19, 44, '#d97706', 2, 2);
+          px(ctx, 21 + trunkOffset, 38, '#f59e0b', 2, 7);
+          px(ctx, 21 + trunkOffset, 39, '#fef08a', 1, 4);
+          px(ctx, 19 + trunkOffset, 44, '#d97706', 2, 2);
         } else if (species === 'ashen') {
-          // Glowing molten magma cracks splitting charred basalt bark
-          px(ctx, 20, 37, '#ea580c', 2, 9);
-          px(ctx, 21, 39, '#fde047', 1, 5);
-          px(ctx, 23, 43, '#f97316', 1, 5);
-          px(ctx, 18, 45, '#dc2626', 2, 3);
+          px(ctx, 20 + trunkOffset, 37, '#ea580c', 2, 9);
+          px(ctx, 21 + trunkOffset, 39, '#fde047', 1, 5);
+          px(ctx, 23 + trunkOffset, 43, '#f97316', 1, 5);
+          px(ctx, 18 + trunkOffset, 45, '#dc2626', 2, 3);
         } else {
-          // Classic dark oak / willow bark fissures
-          px(ctx, 21, 37, O, 1, 9);
-          px(ctx, 24, 39, '#331c0d', 1, 8);
-          px(ctx, 18, 43, '#331c0d', 1, 5);
+          px(ctx, 21 + trunkOffset, 37, O, 1, 9);
+          px(ctx, 24 + trunkOffset, 39, '#331c0d', 1, 8);
+          px(ctx, 18 + trunkOffset, 43, '#331c0d', 1, 5);
         }
 
         // Grounding meadow grass tufts at root tips (except volcanic ashen trees)
         if (species !== 'ashen') {
-          px(ctx, 11, 51, '#3b6621', 2, 2);
-          px(ctx, 12, 50, '#6aa13a', 1, 2);
-          px(ctx, 29, 51, '#3b6621', 2, 2);
-          px(ctx, 30, 50, '#5c9134', 1, 2);
+          px(ctx, 11 + trunkOffset, 51, '#3b6621', 2, 2);
+          px(ctx, 12 + trunkOffset, 50, '#6aa13a', 1, 2);
+          px(ctx, 29 + trunkOffset, 51, '#3b6621', 2, 2);
+          px(ctx, 30 + trunkOffset, 50, '#5c9134', 1, 2);
         }
 
         // Species canopy palettes (5-tone sculpted lighting ramp)
@@ -3834,66 +3872,166 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
           }
         };
 
-        // Deep lower canopy skirt + full organic crown volume
-        fillPixelEllipse(ctx, 22, 31, 16, 9, cDeep);
-        fillPixelEllipse(ctx, 11, 31, 8, 6, cDeep);
-        fillPixelEllipse(ctx, 33, 31, 8, 6, cDeep);
-        fillPixelEllipse(ctx, 22, 23, 17, 13, cDark);
-        fillPixelEllipse(ctx, 10, 25, 8, 7, cDark);
-        fillPixelEllipse(ctx, 34, 25, 8, 7, cDark);
-        fillPixelEllipse(ctx, 22, 13, 13, 9, cDark);
+        if (variant === 0) {
+          // Variant 0: Classic balanced dome crown
+          fillPixelEllipse(ctx, 22, 31, 16, 9, cDeep);
+          fillPixelEllipse(ctx, 11, 31, 8, 6, cDeep);
+          fillPixelEllipse(ctx, 33, 31, 8, 6, cDeep);
+          fillPixelEllipse(ctx, 22, 23, 17, 13, cDark);
+          fillPixelEllipse(ctx, 10, 25, 8, 7, cDark);
+          fillPixelEllipse(ctx, 34, 25, 8, 7, cDark);
+          fillPixelEllipse(ctx, 22, 13, 13, 9, cDark);
 
-        // Multi-tiered sculpted leafy boughs
-        drawBough(11, 27, 7, 5);
-        drawBough(33, 27, 7, 5);
-        drawBough(22, 29, 8, 5);
-        drawBough(14, 19, 8, 6, true);
-        drawBough(30, 20, 8, 6, true);
-        drawBough(22, 21, 9, 6, true);
-        drawBough(17, 11, 7, 5, true);
-        drawBough(27, 12, 7, 5, true);
-        drawBough(22, 8, 8, 5, true);
+          drawBough(11, 27, 7, 5);
+          drawBough(33, 27, 7, 5);
+          drawBough(22, 29, 8, 5);
+          drawBough(14, 19, 8, 6, true);
+          drawBough(30, 20, 8, 6, true);
+          drawBough(22, 21, 9, 6, true);
+          drawBough(17, 11, 7, 5, true);
+          drawBough(27, 12, 7, 5, true);
+          drawBough(22, 8, 8, 5, true);
+          px(ctx, 11, 24, cDeep, 4, 1);
+          px(ctx, 27, 25, cDeep, 5, 1);
+          px(ctx, 18, 16, cDeep, 4, 1);
+          px(ctx, 25, 17, cDeep, 4, 1);
+          px(ctx, 5, 24, cDark, 2, 3);
+          px(ctx, 37, 24, cDark, 2, 3);
+          px(ctx, 20, 3, cBright, 4, 2);
+        } else if (variant === 1) {
+          // Variant 1: Tall windswept asymmetric forked crown (slender high pinnacle + side sub-bough)
+          fillPixelEllipse(ctx, 21, 29, 13, 8, cDeep);
+          fillPixelEllipse(ctx, 31, 25, 9, 7, cDeep);
+          fillPixelEllipse(ctx, 13, 24, 9, 7, cDark);
+          fillPixelEllipse(ctx, 23, 18, 13, 12, cDark);
+          fillPixelEllipse(ctx, 20, 9, 10, 7, cDark);
 
-        // Crisp dark interior bough-crevice arcs + outer leafy puffs
-        px(ctx, 11, 24, cDeep, 4, 1);
-        px(ctx, 27, 25, cDeep, 5, 1);
-        px(ctx, 18, 16, cDeep, 4, 1);
-        px(ctx, 25, 17, cDeep, 4, 1);
-        px(ctx, 5, 24, cDark, 2, 3);
-        px(ctx, 37, 24, cDark, 2, 3);
-        px(ctx, 20, 3, cBright, 4, 2);
+          drawBough(12, 26, 7, 5);
+          drawBough(32, 25, 7, 5);
+          drawBough(22, 27, 7, 5);
+          drawBough(15, 17, 7, 6, true);
+          drawBough(29, 18, 7, 5, true);
+          drawBough(22, 13, 8, 6, true);
+          drawBough(19, 7, 6, 4, true);
+          drawBough(25, 8, 5, 4, true);
+          px(ctx, 15, 22, cDeep, 4, 1);
+          px(ctx, 26, 21, cDeep, 4, 1);
+          px(ctx, 17, 3, cBright, 4, 2);
+        } else if (variant === 2) {
+          // Variant 2: Broad ancient spreading twin-lobe crown (wide dramatic boughs & deep fork shadow)
+          fillPixelEllipse(ctx, 13, 29, 11, 8, cDeep);
+          fillPixelEllipse(ctx, 31, 28, 11, 8, cDeep);
+          fillPixelEllipse(ctx, 22, 31, 13, 7, cDeep);
+          fillPixelEllipse(ctx, 14, 21, 12, 10, cDark);
+          fillPixelEllipse(ctx, 30, 20, 12, 10, cDark);
+          fillPixelEllipse(ctx, 22, 16, 12, 9, cDark);
+
+          drawBough(9, 27, 7, 5);
+          drawBough(35, 26, 7, 5);
+          drawBough(22, 28, 8, 5);
+          drawBough(13, 18, 8, 6, true);
+          drawBough(31, 17, 8, 6, true);
+          drawBough(22, 19, 7, 5, true);
+          drawBough(14, 11, 6, 4, true);
+          drawBough(29, 10, 7, 5, true);
+          px(ctx, 19, 14, cDeep, 5, 2);
+          px(ctx, 10, 23, cDeep, 4, 1);
+          px(ctx, 29, 23, cDeep, 5, 1);
+          px(ctx, 27, 6, cBright, 4, 2);
+        } else if (variant === 3) {
+          // Variant 3: Windswept coastal crown leaning dramatically right with layered stepped shelves
+          fillPixelEllipse(ctx, 24, 27, 13, 7, cDeep);
+          fillPixelEllipse(ctx, 32, 21, 10, 6, cDeep);
+          fillPixelEllipse(ctx, 15, 22, 9, 6, cDark);
+          fillPixelEllipse(ctx, 26, 16, 13, 9, cDark);
+          fillPixelEllipse(ctx, 29, 9, 9, 6, cDark);
+
+          drawBough(13, 23, 7, 4);
+          drawBough(24, 26, 8, 4);
+          drawBough(34, 22, 7, 5);
+          drawBough(20, 17, 8, 5, true);
+          drawBough(31, 15, 8, 5, true);
+          drawBough(26, 10, 7, 5, true);
+          drawBough(31, 8, 5, 4, true);
+          px(ctx, 18, 21, cDeep, 5, 1);
+          px(ctx, 27, 18, cDeep, 5, 1);
+          px(ctx, 28, 4, cBright, 4, 2);
+        } else {
+          // Variant 4: Tiered forked coppice woodland crown (low sweeping left shelf + high twin domes)
+          fillPixelEllipse(ctx, 12, 28, 10, 7, cDeep);
+          fillPixelEllipse(ctx, 28, 26, 11, 7, cDeep);
+          fillPixelEllipse(ctx, 15, 18, 10, 8, cDark);
+          fillPixelEllipse(ctx, 29, 16, 10, 9, cDark);
+          fillPixelEllipse(ctx, 22, 10, 11, 7, cDark);
+
+          drawBough(9, 27, 7, 5);
+          drawBough(21, 29, 7, 4);
+          drawBough(32, 25, 7, 5);
+          drawBough(13, 18, 7, 5, true);
+          drawBough(29, 16, 8, 6, true);
+          drawBough(18, 11, 7, 5, true);
+          drawBough(27, 9, 6, 4, true);
+          px(ctx, 19, 17, cDeep, 4, 2);
+          px(ctx, 11, 24, cDeep, 4, 1);
+          px(ctx, 25, 22, cDeep, 4, 1);
+          px(ctx, 24, 5, cBright, 4, 2);
+        }
 
         if (species === 'willow') {
-          // Graceful sweeping weeping willow vine curtains draping past the lower crown
-          const vines: Array<[number, number, number]> = [
-            [7, 30, 14],
-            [11, 32, 13],
-            [15, 33, 10],
-            [28, 33, 10],
-            [32, 32, 13],
-            [36, 30, 14]
-          ];
+          const vines: Array<[number, number, number]> =
+            variant === 1 || variant === 3
+              ? [
+                  [8, 28, 15],
+                  [13, 30, 13],
+                  [20, 31, 11],
+                  [28, 29, 14],
+                  [35, 27, 15]
+                ]
+              : variant === 2 || variant === 4
+                ? [
+                    [5, 29, 15],
+                    [10, 31, 14],
+                    [16, 32, 11],
+                    [26, 32, 12],
+                    [32, 30, 14],
+                    [38, 28, 14]
+                  ]
+                : [
+                    [7, 30, 14],
+                    [11, 32, 13],
+                    [15, 33, 10],
+                    [28, 33, 10],
+                    [32, 32, 13],
+                    [36, 30, 14]
+                  ];
           for (const [vx, vy, vh] of vines) {
             px(ctx, vx, vy, cDeep, 2, vh);
             px(ctx, vx, vy, cMid, 2, Math.max(4, vh - 3));
             px(ctx, vx, vy + 1, cHi, 1, Math.max(3, vh - 5));
           }
         } else if (species === 'elderwood') {
-          // Twinkling golden-amber spirit blossoms nestled among twilight boughs
-          const blossoms: Array<[number, number]> = [
-            [13, 14],
-            [27, 11],
-            [20, 20],
-            [31, 22],
-            [11, 26],
-            [24, 27]
-          ];
+          const blossoms: Array<[number, number]> =
+            variant === 1 || variant === 3
+              ? [
+                  [15, 11],
+                  [24, 9],
+                  [18, 18],
+                  [29, 19],
+                  [11, 25]
+                ]
+              : [
+                  [13, 14],
+                  [27, 11],
+                  [20, 20],
+                  [31, 22],
+                  [11, 26],
+                  [24, 27]
+                ];
           for (const [bx, by] of blossoms) {
             px(ctx, bx, by, '#f59e0b', 2, 2);
             px(ctx, bx, by, '#fef08a', 1, 1);
           }
         } else if (species === 'ashen') {
-          // Smoldering ember sparks & glowing fiery ash needles
           const embers: Array<[number, number, string]> = [
             [13, 13, '#fb923c'],
             [26, 11, '#fde047'],
@@ -3911,11 +4049,20 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
       '#1c140f'
     );
 
-  obj.set('tree_oak', makeHarvestTree('oak'));
-  obj.set('tree_birch', makeHarvestTree('birch'));
-  obj.set('tree_willow', makeHarvestTree('willow'));
-  obj.set('tree_elderwood', makeHarvestTree('elderwood'));
-  obj.set('tree_ashen', makeHarvestTree('ashen'));
+  const harvestSpecies = ['oak', 'birch', 'willow', 'elderwood', 'ashen'] as const;
+  for (const sp of harvestSpecies) {
+    const v0 = makeHarvestTree(sp, 0);
+    const v1 = makeHarvestTree(sp, 1);
+    const v2 = makeHarvestTree(sp, 2);
+    const v3 = makeHarvestTree(sp, 3);
+    const v4 = makeHarvestTree(sp, 4);
+    obj.set(`tree_${sp}`, v0);
+    obj.set(`tree_${sp}_v0`, v0);
+    obj.set(`tree_${sp}_v1`, v1);
+    obj.set(`tree_${sp}_v2`, v2);
+    obj.set(`tree_${sp}_v3`, v3);
+    obj.set(`tree_${sp}_v4`, v4);
+  }
 
   // Freshly Chopped Tree Stump (shown while a harvestable tree regrows)
   obj.set(
@@ -3942,12 +4089,13 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     )
   );
 
-  // === SCULPTED 16-BIT ORE VEIN BOULDERS (36x36 — heavy flat-seated bedrock rising OUT of the quarry floor!) ===
+  // === SCULPTED 16-BIT ORE VEIN BOULDERS (36x36 — 3 distinct quarry silhouettes per ore tier!) ===
   const makeOreVein = (
     tier: 'copper' | 'iron' | 'mithril' | 'starlight' | 'obsidian',
     veinDark: string,
     veinMid: string,
-    veinHi: string
+    veinHi: string,
+    variant: 0 | 1 | 2 = 0
   ) =>
     applyPixelOutline(
       makeCanvas(36, 36, (ctx) => {
@@ -3959,36 +4107,83 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
         const rMid = isObs ? '#3f384f' : isStar ? '#5e5378' : '#6e665d';
         const rHi = isObs ? '#59506b' : isStar ? '#82769e' : '#948b80';
 
-        // Broad, flat-seated bedrock foundation planted directly into the ground (row 33 -> outline row 34, zero hover gap!)
-        px(ctx, 4, 29, rBase, 28, 5);
-        px(ctx, 6, 25, rDeep, 24, 9);
-        px(ctx, 3, 31, rBase, 30, 3); // grounded flared rubble skirt flush on floor!
+        let seams: Array<[number, number, number, number]>;
+        if (variant === 0) {
+          // Variant 0: Classic towering domed bedrock outcrop
+          px(ctx, 4, 29, rBase, 28, 5);
+          px(ctx, 6, 25, rDeep, 24, 9);
+          px(ctx, 3, 31, rBase, 30, 3);
+          fillPixelEllipse(ctx, 17, 22, 12, 10, rDark);
+          fillPixelEllipse(ctx, 15, 18, 9, 8, rMid);
+          fillPixelEllipse(ctx, 13, 14, 5, 4, rHi);
+          px(ctx, 22, 20, rDark, 9, 13);
+          px(ctx, 23, 19, rMid, 6, 7);
+          px(ctx, 29, 25, rDeep, 3, 9);
+          px(ctx, 5, 23, rDeep, 6, 11);
+          px(ctx, 6, 22, rDark, 5, 7);
+          px(ctx, 4, 32, rBase, 28, 2);
+          px(ctx, 15, 19, '#1c140f', 1, 9);
+          px(ctx, 16, 24, '#1c140f', 5, 1);
+          px(ctx, 23, 18, '#1c140f', 1, 8);
+          px(ctx, 9, 26, '#1c140f', 4, 1);
+          seams = [
+            [9, 18, 5, 4],
+            [18, 13, 6, 5],
+            [24, 22, 5, 4],
+            [13, 27, 6, 3]
+          ];
+          px(ctx, 2, 32, rDark, 3, 2);
+          px(ctx, 31, 32, rDark, 3, 2);
+        } else if (variant === 1) {
+          // Variant 1: Jagged twin-spire crystal ridge jutting steeply out of quarry rubble
+          px(ctx, 3, 30, rBase, 30, 4);
+          px(ctx, 5, 27, rDeep, 26, 7);
+          // Tall left-center jagged crag
+          px(ctx, 7, 17, rDark, 12, 15);
+          px(ctx, 9, 11, rMid, 8, 18);
+          px(ctx, 11, 8, rHi, 4, 9);
+          px(ctx, 15, 13, rDeep, 4, 17);
+          // Secondary right angled peak separated by a deep cleft
+          px(ctx, 20, 20, rDark, 11, 13);
+          px(ctx, 22, 15, rMid, 7, 14);
+          px(ctx, 24, 13, rHi, 3, 6);
+          px(ctx, 28, 22, rDeep, 4, 11);
+          // Deep cleft shadow & diagonal fault lines
+          px(ctx, 19, 19, '#1c140f', 1, 12);
+          px(ctx, 11, 23, '#1c140f', 5, 1);
+          px(ctx, 23, 26, '#1c140f', 5, 1);
+          px(ctx, 4, 32, rBase, 28, 2);
+          seams = [
+            [10, 14, 5, 5],
+            [23, 17, 5, 4],
+            [7, 25, 5, 4],
+            [17, 27, 6, 3]
+          ];
+          px(ctx, 2, 31, rMid, 3, 3);
+        } else {
+          // Variant 2: Broad stepped flat-slab mineral shelf with rich horizontal ore veins
+          px(ctx, 3, 29, rBase, 30, 5);
+          px(ctx, 4, 23, rDeep, 28, 10);
+          px(ctx, 5, 20, rDark, 26, 11);
+          px(ctx, 7, 17, rMid, 21, 9);
+          px(ctx, 9, 15, rHi, 14, 4);
+          // Stepped flat stone shoulder on right + chunky rubble rock on left
+          px(ctx, 24, 21, rMid, 7, 5);
+          px(ctx, 26, 21, rHi, 4, 2);
+          px(ctx, 4, 26, rDark, 6, 7);
+          px(ctx, 14, 19, '#1c140f', 1, 10);
+          px(ctx, 8, 24, '#1c140f', 16, 1);
+          px(ctx, 25, 24, '#1c140f', 1, 7);
+          px(ctx, 3, 32, rBase, 30, 2);
+          seams = [
+            [11, 17, 7, 4],
+            [22, 22, 6, 4],
+            [7, 26, 6, 3],
+            [17, 27, 5, 4]
+          ];
+          px(ctx, 31, 31, rDark, 3, 3);
+        }
 
-        // Main angular faceted granite/basalt boulder rising solidly out of the base
-        fillPixelEllipse(ctx, 17, 22, 12, 10, rDark);
-        fillPixelEllipse(ctx, 15, 18, 9, 8, rMid);
-        fillPixelEllipse(ctx, 13, 14, 5, 4, rHi);
-        // Heavy connected right rocky buttress anchored straight down to the floor
-        px(ctx, 22, 20, rDark, 9, 13);
-        px(ctx, 23, 19, rMid, 6, 7);
-        px(ctx, 29, 25, rDeep, 3, 9);
-        // Connected left shoulder buttress anchored straight down to the floor
-        px(ctx, 5, 23, rDeep, 6, 11);
-        px(ctx, 6, 22, rDark, 5, 7);
-        // Ground-contact dark ambient bevel right along the flat underside
-        px(ctx, 4, 32, rBase, 28, 2);
-        // Chiseled 1px dark rock fissures
-        px(ctx, 15, 19, '#1c140f', 1, 9);
-        px(ctx, 16, 24, '#1c140f', 5, 1);
-        px(ctx, 23, 18, '#1c140f', 1, 8);
-        px(ctx, 9, 26, '#1c140f', 4, 1);
-        // Protruding gleaming mineral seams & crystal nuggets!
-        const seams: Array<[number, number, number, number]> = [
-          [9, 18, 5, 4],
-          [18, 13, 6, 5],
-          [24, 22, 5, 4],
-          [13, 27, 6, 3]
-        ];
         for (const [sx, sy, sw, sh] of seams) {
           px(ctx, sx, sy, veinDark, sw, sh);
           px(ctx, sx + 1, sy, veinMid, Math.max(2, sw - 2), Math.max(2, sh - 1));
@@ -3999,20 +4194,28 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
           }
         }
         // Bright specular mineral glints
-        px(ctx, 19, 13, '#ffffff', 1, 1);
-        px(ctx, 10, 18, '#ffffff', 1, 1);
-        // Connected grounded side pebbles nestled into the base seam
-        px(ctx, 2, 32, rDark, 3, 2);
-        px(ctx, 31, 32, rDark, 3, 2);
+        px(ctx, seams[0][0] + 1, seams[0][1], '#ffffff', 1, 1);
+        px(ctx, seams[1][0] + 1, seams[1][1], '#ffffff', 1, 1);
       }),
       '#1c140f'
     );
 
-  obj.set('ore_copper', makeOreVein('copper', '#92400e', '#d97706', '#fde68a'));
-  obj.set('ore_iron', makeOreVein('iron', '#475569', '#94a3b8', '#f1f5f9'));
-  obj.set('ore_mithril', makeOreVein('mithril', '#0369a1', '#38bdf8', '#e0f2fe'));
-  obj.set('ore_starlight', makeOreVein('starlight', '#6d28d9', '#c084fc', '#fae8ff'));
-  obj.set('ore_obsidian', makeOreVein('obsidian', '#9a3412', '#f97316', '#fef08a'));
+  const oreSpecs: Array<['copper' | 'iron' | 'mithril' | 'starlight' | 'obsidian', string, string, string]> = [
+    ['copper', '#92400e', '#d97706', '#fde68a'],
+    ['iron', '#475569', '#94a3b8', '#f1f5f9'],
+    ['mithril', '#0369a1', '#38bdf8', '#e0f2fe'],
+    ['starlight', '#6d28d9', '#c084fc', '#fae8ff'],
+    ['obsidian', '#9a3412', '#f97316', '#fef08a']
+  ];
+  for (const [tier, vd, vm, vh] of oreSpecs) {
+    const v0 = makeOreVein(tier, vd, vm, vh, 0);
+    const v1 = makeOreVein(tier, vd, vm, vh, 1);
+    const v2 = makeOreVein(tier, vd, vm, vh, 2);
+    obj.set(`ore_${tier}`, v0);
+    obj.set(`ore_${tier}_v0`, v0);
+    obj.set(`ore_${tier}_v1`, v1);
+    obj.set(`ore_${tier}_v2`, v2);
+  }
   obj.set(
     'ore_depleted',
     applyPixelOutline(
