@@ -1525,22 +1525,59 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
   );
 
   // Stacked merchant supply crates & potion barrels
+  // 3/4 Top-Down Framed Oak Supply Crates with diagonal timber bracing & coiled hemp rope
   props.set(
     'supply_crates',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 4, 14, '#854d0e', 13, 14);
-        px(ctx, 5, 15, '#b45309', 11, 12);
-        px(ctx, 5, 20, '#78350f', 11, 2);
-        px(ctx, 16, 12, '#7c2d12', 12, 16);
-        px(ctx, 17, 13, '#9a3412', 10, 14);
-        px(ctx, 16, 16, '#94a3b8', 12, 2);
-        px(ctx, 16, 23, '#94a3b8', 12, 2);
-        // Tiny red potion bottle perched on top
-        px(ctx, 8, 9, '#ef4444', 4, 5);
-        px(ctx, 9, 8, '#e2e8f0', 2, 1);
+        // Larger rear-right stout cargo crate (x=12..28, y=7..27)
+        // Sunlit 3/4 plank top lid
+        px(ctx, 12, 7, '#a86e3b', 16, 6);
+        px(ctx, 13, 8, '#c98f55', 14, 4);
+        px(ctx, 13, 10, '#7a4b24', 14, 1); // lid plank seam
+        px(ctx, 12, 7, '#deb078', 16, 1); // sunlit upper rim
+        // Shaded front crate face with outer timber frame, horizontal slats & diagonal Z-brace
+        px(ctx, 12, 13, '#6b3e1b', 16, 14);
+        px(ctx, 14, 15, '#8c5529', 12, 10);
+        px(ctx, 14, 18, '#5c3416', 12, 1);
+        px(ctx, 14, 21, '#5c3416', 12, 1);
+        // Diagonal timber cross-brace across front panel
+        for (let d = 0; d < 9; d++) {
+          px(ctx, 15 + d, 23 - d, '#a36836', 2, 2);
+          px(ctx, 15 + d, 24 - d, '#593215', 2, 1);
+        }
+        // Shaded right edge & iron corner nails
+        px(ctx, 26, 13, '#472710', 2, 14);
+        px(ctx, 13, 14, '#94a3b8', 1, 1);
+        px(ctx, 26, 14, '#64748b', 1, 1);
+        px(ctx, 13, 25, '#94a3b8', 1, 1);
+        px(ctx, 26, 25, '#64748b', 1, 1);
+
+        // Smaller front-left cedar supply crate (x=4..18, y=15..29) overlapping rear crate cleanly
+        px(ctx, 18, 16, '#2e190a', 1, 11); // cast shadow onto rear crate
+        // Top lid
+        px(ctx, 4, 15, '#9e6534', 14, 5);
+        px(ctx, 5, 16, '#bf854d', 12, 3);
+        px(ctx, 5, 17, '#754621', 12, 1);
+        px(ctx, 4, 15, '#d6a36b', 14, 1);
+        // Front framed face + diagonal strut
+        px(ctx, 4, 20, '#5e3617', 14, 9);
+        px(ctx, 6, 21, '#824e24', 10, 7);
+        px(ctx, 6, 24, '#4d2b12', 10, 1);
+        for (let d = 0; d < 6; d++) {
+          px(ctx, 7 + d, 26 - d, '#9e6534', 2, 1);
+        }
+        px(ctx, 16, 20, '#3d210d', 2, 9);
+        px(ctx, 5, 21, '#94a3b8', 1, 1);
+        px(ctx, 16, 21, '#64748b', 1, 1);
+
+        // Coiled hemp shipping rope resting neatly on top of front crate lid
+        px(ctx, 7, 13, '#8f7245', 7, 4);
+        px(ctx, 8, 13, '#c9ab73', 5, 3);
+        px(ctx, 9, 14, '#6e5632', 3, 1);
+        px(ctx, 8, 13, '#e3ca96', 3, 1);
       }),
-      '#1e120a'
+      '#1c140f'
     )
   );
 

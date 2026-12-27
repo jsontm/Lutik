@@ -167,28 +167,82 @@ export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement
     )
   );
 
-  // 5. Iron-Banded Oak Barrel Cluster (34x32 — lively merchant & harbor barrels!)
+  // 5. Handcrafted Iron-Banded Oak Barrel Cluster (38x32 — authentic curved-stave medieval barrels & resting keg!)
   props.set(
     'barrel_cluster',
     applyPixelOutline(
-      makeCanvas(34, 32, (ctx) => {
-        // Back-right tall barrel
-        px(ctx, 16, 8, '#6e4220', 13, 18);
-        px(ctx, 17, 9, '#945d31', 5, 16);
-        fillPixelEllipse(ctx, 22, 9, 6, 3, '#b87d4b');
-        px(ctx, 16, 13, '#333840', 13, 2);
-        px(ctx, 16, 21, '#333840', 13, 2);
-        // Front-left main barrel
-        px(ctx, 5, 12, '#7c4b24', 14, 17);
-        px(ctx, 6, 13, '#a86b3a', 6, 15);
-        fillPixelEllipse(ctx, 12, 13, 7, 3, '#c78c56');
-        px(ctx, 5, 17, '#333840', 14, 2);
-        px(ctx, 5, 24, '#333840', 14, 2);
-        px(ctx, 9, 17, '#94a3b8', 2, 1);
-        // Small resting cider keg in front right
-        px(ctx, 20, 21, '#5e371a', 9, 8);
-        px(ctx, 21, 22, '#855129', 4, 6);
-        px(ctx, 20, 24, '#333840', 9, 1);
+      makeCanvas(38, 32, (ctx) => {
+        const drawOakBarrel = (cx: number, topY: number, bellyW: number, h: number, shadeShift = false) => {
+          const woodHi = shadeShift ? '#a86f3c' : '#c2854c';
+          const woodLit = shadeShift ? '#8f592c' : '#a66b38';
+          const woodMid = shadeShift ? '#6e421f' : '#824f26';
+          const woodShade = shadeShift ? '#4f2d14' : '#5c3517';
+          const woodDark = '#381e0c';
+
+          // Bulging curved oak stave body (narrower at top/bottom, swelling naturally at middle belly!)
+          for (let r = 0; r < h; r++) {
+            const t = h <= 1 ? 0.5 : r / (h - 1);
+            const bulge = Math.sin(t * Math.PI);
+            const rowW = Math.round(bellyW - 2 + bulge * 2);
+            const x0 = Math.round(cx - rowW / 2);
+            const y = topY + r;
+            px(ctx, x0, y, woodMid, rowW, 1);
+            // Cylindrical 3D oak lighting (sunlit left stave -> warm mid -> deep right curve)
+            px(ctx, x0, y, woodLit, Math.max(2, Math.round(rowW * 0.44)), 1);
+            px(ctx, x0 + 1, y, woodHi, Math.max(1, Math.round(rowW * 0.2)), 1);
+            px(ctx, x0 + Math.round(rowW * 0.68), y, woodShade, Math.max(2, Math.ceil(rowW * 0.32)), 1);
+            px(ctx, x0 + rowW - 1, y, woodDark, 1, 1);
+
+            // Subtle vertical curved oak stave seams
+            const s1 = x0 + Math.round(rowW * 0.28);
+            const s2 = x0 + Math.round(rowW * 0.54);
+            const s3 = x0 + Math.round(rowW * 0.78);
+            px(ctx, s1, y, woodShade, 1, 1);
+            px(ctx, s2, y, woodShade, 1, 1);
+            px(ctx, s3, y, woodDark, 1, 1);
+          }
+
+          // Curved forged wrought-iron hoops following cylindrical perspective (dipping 1px in center!)
+          for (const hoopFrac of [0.27, 0.72]) {
+            const hy = topY + Math.round(h * hoopFrac);
+            const t = hoopFrac;
+            const rowW = Math.round(bellyW - 2 + Math.sin(t * Math.PI) * 2);
+            const x0 = Math.round(cx - rowW / 2);
+            px(ctx, x0, hy, '#2a2e36', rowW, 2);
+            px(ctx, x0 + 2, hy + 1, '#23272e', Math.max(2, rowW - 4), 2);
+            // Sunlit brushed-iron specular highlight & rivet on left belly
+            px(ctx, x0 + 1, hy, '#687382', Math.max(2, Math.round(rowW * 0.28)), 1);
+            px(ctx, x0 + 3, hy + 1, '#94a3b8', 1, 1);
+          }
+
+          // Recessed circular oak barrel top with dark bevel lip & planked lid
+          const rimRx = Math.max(4, Math.floor((bellyW - 2) / 2));
+          fillPixelEllipse(ctx, cx, topY + 1, rimRx, 3, '#3b210e');
+          fillPixelEllipse(ctx, cx, topY + 1, rimRx - 1, 2, '#c99059');
+          fillPixelEllipse(ctx, cx, topY + 1, Math.max(2, rimRx - 2), 1, '#8c582b');
+          // Subtle recessed shadow along top back inside rim + lid plank seam
+          px(ctx, cx - rimRx + 2, topY, '#4d2b13', Math.max(2, (rimRx - 2) * 2), 1);
+          px(ctx, cx - rimRx + 3, topY + 1, '#5e3618', Math.max(2, (rimRx - 3) * 2), 1);
+        };
+
+        // 1. Rear-right standing oak cask (slightly darker/recessed in back)
+        drawOakBarrel(22, 8, 13, 17, true);
+        // 2. Front-left main harbor oak barrel overlapping cleanly in foreground
+        drawOakBarrel(11, 12, 14, 17, false);
+        // 3. Resting horizontal oak cider keg nestled at bottom-right showing recessed circular end-head!
+        px(ctx, 21, 20, '#6e421f', 12, 9);
+        px(ctx, 22, 20, '#9c6434', 10, 3);
+        px(ctx, 22, 21, '#ba7e47', 8, 1);
+        px(ctx, 21, 26, '#3d220e', 12, 3);
+        // Vertical iron bands wrapping the resting keg
+        px(ctx, 24, 20, '#2a2e36', 2, 9);
+        px(ctx, 24, 21, '#687382', 1, 2);
+        px(ctx, 29, 20, '#2a2e36', 2, 9);
+        // Circular wooden barrel head on right face with recessed rim & cork bung
+        fillPixelEllipse(ctx, 32, 24, 3, 4, '#3b210e');
+        fillPixelEllipse(ctx, 32, 24, 2, 3, '#b87d48');
+        px(ctx, 31, 24, '#593317', 3, 1);
+        px(ctx, 32, 23, '#3b210e', 1, 1);
       }),
       O
     )
@@ -444,95 +498,222 @@ export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement
     })
   );
 
-  // 12. Shipwrecked Sloop Hull — The Dawnrunner (96x62 — unmistakable beached wooden sloop on wet sand!)
-  props.set(
-    'shipwreck_hull',
-    applyPixelOutline(
-      makeCanvas(96, 62, (ctx) => {
-        // Soft wet sand trough & foaming surf line where the hull plowed ashore (no wheel-like symmetrical rocks!)
-        fillPixelEllipse(ctx, 48, 53, 38, 6, 'rgba(138, 114, 72, 0.45)');
-        px(ctx, 14, 54, '#bae6fd', 18, 2);
-        px(ctx, 46, 55, '#e0f2fe', 24, 2);
-        px(ctx, 28, 52, '#2d6a3e', 11, 2); // tangled wet seaweed
+  // 12. Destroyed Shipwreck — The Dawnrunner (112x70 — dramatically heeled, broken-in-two wooden hull with exposed curved oak ribs, snapped mast, tattered collapsed sail & seamless buried beach sand drifts!)
+  {
+    const wreckCanvas = applyPixelOutline(
+      makeCanvas(112, 70, (ctx) => {
+        // ── A. Tilted, Split-In-Half Rear/Stern Hull (Right half: x=54..102, heeled up toward stern!) ──
+        for (let sx = 0; sx < 46; sx++) {
+          const x = 56 + sx;
+          // Stern tilts upward ~12px toward the right transom, tapering sharply into the keel below
+          const deckY = Math.round(35 - sx * 0.25);
+          const keelCurve = sx > 34 ? Math.round((sx - 34) * 0.95) : 0;
+          const keelY = Math.round(59 - sx * 0.16 - keelCurve);
+          // Jagged torn break edge on the left side of the stern half (sx 0..8)
+          const jaggedMin = sx < 7 ? (sx % 3 === 0 ? 5 : sx % 2 === 0 ? 2 : 0) : 0;
+          const topY = deckY + jaggedMin;
+          const h = keelY - topY;
+          if (h <= 2) continue;
 
-        // Curved wooden sloop hull — pointed upturned bow prow on left, raised transom stern on right
-        for (let r = 0; r < 23; r++) {
-          const y = 30 + r;
-          // Sharp tapering ship prow on the left (curving inward toward the keel) + slightly tapered stern on the right
-          const bowInset = r < 6 ? Math.round((6 - r) * 1.1) : Math.round((r - 5) * 1.35);
-          const sternInset = r < 14 ? 0 : Math.round((r - 13) * 1.4);
-          const left = 8 + bowInset;
-          const right = 86 - sternInset;
-          const w = Math.max(8, right - left);
-          const col =
-            r < 3 ? '#b87a42' : r < 8 ? '#8f582c' : r < 14 ? '#6e411f' : r < 19 ? '#522f16' : '#3a200f';
-          px(ctx, left, y, col, w, 1);
-          if (r % 4 === 0 && r > 2) px(ctx, left + 2, y, '#381f0f', Math.max(4, w - 4), 1); // hull planking seams
-        }
-        // Upturned curved ship bowsprit jutting out front-left
-        for (let i = 0; i < 14; i++) {
-          px(ctx, 14 - i, 30 - Math.round(i * 0.48), '#7d4a23', 4, 3);
-          px(ctx, 14 - i, 30 - Math.round(i * 0.48), '#b87a42', 2, 1);
-        }
-        // Highlighted gunwale trim & raised stern cabin deck on right
-        px(ctx, 13, 29, '#c7894c', 73, 2);
-        px(ctx, 64, 22, '#7d4a23', 22, 8);
-        px(ctx, 65, 21, '#b87a42', 20, 2);
-        px(ctx, 68, 24, '#241811', 14, 4); // stern deck recess
-        px(ctx, 72, 25, '#fbbf24', 3, 2); // tiny cabin porthole glint
-
-        // Single jagged dark reef rock jutting up into the mid-hull breach!
-        px(ctx, 37, 45, '#475569', 14, 9);
-        px(ctx, 39, 41, '#64748b', 10, 8);
-        px(ctx, 41, 39, '#94a3b8', 5, 3);
-        // Jagged splintered hull breach exposing dark hold & broken oak ribs
-        px(ctx, 34, 33, '#1a110b', 17, 13);
-        px(ctx, 36, 33, '#9c6030', 2, 11);
-        px(ctx, 42, 34, '#875126', 2, 10);
-        px(ctx, 47, 34, '#9c6030', 2, 11);
-        // Subtle violet lightning scorch along the torn planking (story clue for the violet squall!)
-        px(ctx, 32, 37, '#5b21b6', 3, 4);
-        px(ctx, 49, 36, '#6d28d9', 3, 3);
-        px(ctx, 33, 38, '#c4b5fd', 1, 2);
-
-        // Tall snapped mainmast standing amidships + broken top spar fallen across the bow
-        px(ctx, 48, 8, '#6b3e1d', 5, 23);
-        px(ctx, 49, 8, '#a66a38', 2, 22);
-        px(ctx, 48, 6, '#c7894c', 2, 3); // jagged splintered mast crown
-        px(ctx, 51, 7, '#8f582c', 2, 2);
-        // Broken upper yardarm leaning down-left from the mast toward the bow
-        for (let i = 0; i < 30; i++) {
-          const mx = 47 - i;
-          const my = 12 + Math.round(i * 0.56);
-          px(ctx, mx, my, '#7d4a23', 4, 3);
-          px(ctx, mx, my, '#b87a42', 2, 1);
-        }
-
-        // Large billowing torn Valenhold sailcloth (cream canvas + royal blue maritime stripe) hanging from mast
-        for (let r = 0; r < 24; r++) {
-          const sy = 14 + r;
-          const sx = 28 - Math.round(r * 0.36) + Math.round(Math.sin(r * 0.35) * 2);
-          const sw = 23 - Math.round(r * 0.12);
-          px(ctx, sx, sy, r % 7 < 2 ? '#cbd5e1' : '#f5ecd9', Math.max(8, sw), 1);
-          if (r >= 6 && r <= 12) {
-            px(ctx, sx + 4, sy, '#2563eb', Math.max(5, Math.round(sw * 0.42)), 1);
-          }
-          if (r >= 18) {
-            px(ctx, sx + 9, sy, '#1c140f', 3, 1); // storm-ripped notch at sail hem
+          for (let r = 0; r < h; r++) {
+            const y = topY + r;
+            const frac = r / Math.max(1, h - 1);
+            let col = '#6e401e';
+            if (r < 2) col = '#bf834b'; // sunlit upper gunwale rail
+            else if (frac < 0.34) col = '#8c552a';
+            else if (frac < 0.68) col = '#693d1c';
+            else col = '#472710';
+            if (r > 3 && r % 4 === 0) col = '#331b0b'; // horizontal hull strake plank seams
+            px(ctx, x, y, col, 1, 1);
           }
         }
-        // Draped rope stays connecting snapped mast to stern
-        for (let i = 0; i < 24; i++) {
-          px(ctx, 53 + i, 12 + Math.round(i * 0.42), '#c7a46c', 1, 1);
+        // Raised quarterdeck stern transom rim & broken wooden railing posts on right!
+        px(ctx, 78, 20, '#855027', 24, 6);
+        px(ctx, 79, 19, '#bd814a', 22, 2);
+        px(ctx, 81, 22, '#24160e', 17, 4); // shadowed broken deck recess
+        // Uneven snapped railing balusters (some standing, one snapped low!)
+        px(ctx, 80, 14, '#734420', 2, 6);
+        px(ctx, 86, 15, '#734420', 2, 5);
+        px(ctx, 92, 17, '#734420', 2, 3); // snapped short post
+        px(ctx, 98, 12, '#734420', 3, 8);
+        px(ctx, 99, 12, '#b87c45', 1, 7);
+        px(ctx, 79, 14, '#a86e3b', 10, 2); // remaining broken rail beam
+        // Tilted broken wooden ship's steering wheel peeking above quarterdeck!
+        fillPixelEllipse(ctx, 90, 16, 4, 4, '#593418');
+        fillPixelEllipse(ctx, 90, 16, 2, 2, '#24160e');
+        px(ctx, 89, 11, '#b87c45', 2, 10);
+        px(ctx, 85, 15, '#b87c45', 10, 2);
+        px(ctx, 89, 15, '#eab308', 2, 2); // brass wheel hub
+        // Small darkened round hull porthole in the stern side planking
+        fillPixelEllipse(ctx, 84, 34, 3, 3, '#3b210e');
+        fillPixelEllipse(ctx, 84, 34, 2, 2, '#17100c');
+        px(ctx, 83, 33, '#85582e', 1, 1);
+
+        // ── B. Gaping Crushed Midship Breach & Iconic Exposed Curved Oak Ribcage (x=34..60) ──
+        // Dark hollow shadowed interior hold visible inside the smashed ship carcass!
+        for (let bx = 35; bx <= 60; bx++) {
+          const topGap = Math.round(37 - (bx - 35) * 0.12);
+          const botGap = 59;
+          px(ctx, bx, topGap, '#21140d', 1, botGap - topGap);
+          if (bx > 39 && bx < 57) {
+            px(ctx, bx, topGap + 4, '#140c07', 1, Math.max(4, botGap - topGap - 8));
+          }
         }
-        // Warm amber brass stern lantern hanging off the transom
-        px(ctx, 85, 22, '#5c381c', 4, 2);
-        px(ctx, 86, 24, '#b45309', 4, 5);
-        px(ctx, 87, 25, '#fde047', 2, 3);
+        // 5 Iconic Curved Exposed Oak Ship Ribs arching up out of the broken carcass!
+        const ribSpecs: Array<[number, number, number]> = [
+          [38, 30, 56],
+          [43, 27, 57],
+          [48, 25, 57],
+          [53, 26, 57],
+          [58, 29, 56]
+        ];
+        for (const [rx, topY, botY] of ribSpecs) {
+          const span = botY - topY;
+          for (let i = 0; i < span; i++) {
+            const t = i / Math.max(1, span - 1);
+            // Graceful outward whale-rib arch curving slightly left as it rises from keel!
+            const curveX = rx - Math.round(Math.sin(t * Math.PI) * 3.2);
+            const y = topY + i;
+            px(ctx, curveX, y, '#734520', 3, 1);
+            px(ctx, curveX, y, '#bd814a', 1, 1); // sunlit inner rib edge
+            px(ctx, curveX + 2, y, '#3d210d', 1, 1);
+          }
+          // Jagged splintered rib tip
+          px(ctx, rx - 1, topY - 1, '#d19860', 2, 2);
+        }
+        // Uneven jagged splintered hull planks poking inward from both broken halves across the breach!
+        px(ctx, 34, 41, '#8c552a', 8, 3);
+        px(ctx, 35, 48, '#6e401e', 11, 3);
+        px(ctx, 51, 39, '#996032', 8, 3);
+        px(ctx, 53, 46, '#70421e', 7, 3);
+
+        // Jagged dark coastal reef rock jutting up through the smashed midship keel!
+        px(ctx, 43, 46, '#475059', 14, 13);
+        px(ctx, 45, 42, '#64707c', 10, 11);
+        px(ctx, 47, 40, '#8d99a6', 5, 5);
+        px(ctx, 48, 40, '#b5c0cc', 2, 2);
+        px(ctx, 51, 45, '#333b42', 5, 9);
+
+        // ── C. Shattered Forward Bow / Prow Half (Left: x=10..38, pitched nose-down into beach sand!) ──
+        for (let sx = 0; sx < 28; sx++) {
+          const x = 10 + sx;
+          // Bow curves up sharply to a pointed ship prow at left, plunging nose-down into sand!
+          const prowLift = sx < 8 ? Math.round((8 - sx) * 0.9) : 0;
+          const deckY = Math.round(38 - prowLift + sx * 0.08);
+          const bowBottomLift = sx < 10 ? Math.round((10 - sx) * 1.45) : 0;
+          const keelY = Math.min(60, 58 - bowBottomLift);
+          // Splintered torn right edge of the broken bow half
+          const tearCut = sx > 22 ? (sx % 2 === 0 ? 4 : 1) : 0;
+          const topY = deckY + tearCut;
+          const h = keelY - topY;
+          if (h <= 2) continue;
+
+          for (let r = 0; r < h; r++) {
+            const y = topY + r;
+            const frac = r / Math.max(1, h - 1);
+            let col = '#6e401e';
+            if (r < 2) col = '#c2864d';
+            else if (frac < 0.38) col = '#91592d';
+            else if (frac < 0.72) col = '#6b3e1b';
+            else col = '#452610';
+            if (r > 3 && r % 4 === 0) col = '#331b0b';
+            px(ctx, x, y, col, 1, 1);
+          }
+        }
+        // Cracked upturned bowsprit spar jutting diagonally up-left with dangling frayed rope!
+        for (let i = 0; i < 13; i++) {
+          const bx = 13 - i;
+          const by = 32 - Math.round(i * 0.52);
+          px(ctx, bx, by, '#6e401e', 4, 3);
+          px(ctx, bx, by, '#b87d48', 2, 1);
+        }
+        // Dangling tattered hemp rope hanging off snapped bowsprit tip
+        px(ctx, 4, 29, '#c7a76f', 1, 6);
+        px(ctx, 5, 34, '#a68753', 1, 5);
+        px(ctx, 6, 38, '#c7a76f', 1, 4);
+
+        // ── D. Snapped Mainmast Stump + Collapsed Upper Mast & Tattered Sail on the Beach! ──
+        // Jagged splintered mainmast stump leaning slightly left on the tilted aft deck
+        for (let i = 0; i < 20; i++) {
+          const mx = 66 - Math.round(i * 0.14);
+          const my = 33 - i;
+          px(ctx, mx, my, '#633919', 5, 1);
+          px(ctx, mx + 1, my, '#a86e3b', 2, 1);
+        }
+        // Jagged splintered snap-points at top of mast stump
+        px(ctx, 63, 11, '#c98e55', 2, 3);
+        px(ctx, 66, 12, '#8c5529', 2, 2);
+
+        // Collapsed snapped upper mast lying diagonally down across the shattered bow onto the sand!
+        for (let i = 0; i < 40; i++) {
+          const sx = 63 - i;
+          const sy = 15 + Math.round(i * 0.96);
+          px(ctx, sx, sy, '#5e3618', 4, 3);
+          px(ctx, sx, sy, '#a66c3a', 2, 1);
+        }
+        // Broken horizontal yardarm spar angled beside the collapsed mast tip on the sand
+        for (let i = 0; i < 18; i++) {
+          const yx = 18 + i;
+          const yy = 47 + Math.round(i * 0.35);
+          px(ctx, yx, yy, '#6e401e', 3, 2);
+          px(ctx, yx, yy, '#b57b47', 2, 1);
+        }
+
+        // Storm-tattered Valenhold sailcloth draped diagonally from the fallen spar onto the beach sand (ragged triangular fold — never a flat bar, leaves ribcage 100% visible!)
+        for (let r = 0; r < 17; r++) {
+          const sy = 42 + r;
+          // Follows the collapsed mast slope diagonally down-left, billowing outward across the sand at bottom
+          const leftEdge = Math.max(8, Math.round(35 - r * 1.45 + Math.sin(r * 0.55) * 1.6));
+          const rightEdge = Math.min(41, Math.round(39 + Math.sin(r * 0.35) * 2 - (r > 12 ? (r - 12) * 3 : 0)));
+          const sw = rightEdge - leftEdge;
+          if (sw <= 3) continue;
+          // Rumpled cloth light-and-shadow diagonal pleats
+          const foldDark = (r + Math.floor(leftEdge / 3)) % 5 === 0;
+          const baseCloth = foldDark ? '#c4b69b' : r < 4 ? '#f2ead6' : '#e3d8be';
+          px(ctx, leftEdge, sy, baseCloth, sw, 1);
+          // Faded navy maritime heraldry stripe running across the tattered canvas
+          if (r >= 6 && r <= 10 && sw > 8) {
+            const stripeX = leftEdge + Math.round(sw * 0.28);
+            const stripeW = Math.max(4, Math.round(sw * 0.36));
+            px(ctx, stripeX, sy, '#265082', stripeW, 1);
+            px(ctx, stripeX + 1, sy, '#3a6da8', Math.max(2, stripeW - 3), 1);
+          }
+          // Ragged storm-shredded V-tears along the trailing lower sail edge
+          if (r >= 13 && sw > 9) {
+            px(ctx, leftEdge + Math.round(sw * 0.38), sy, '#d9bf86', 3, 1);
+            px(ctx, leftEdge + Math.round(sw * 0.72), sy, '#c7a76c', 2, 1);
+          }
+        }
+        // Frayed broken rigging stay dangling from mast stump toward stern rail
+        for (let i = 0; i < 20; i++) {
+          px(ctx, 68 + i, 15 + Math.round(i * 0.45 + Math.sin(i * 0.25) * 1.5), '#bfa06b', 1, 1);
+        }
       }),
       O
-    )
-  );
+    );
+
+    // Paint seamless coastal sand drifts & wet-sand impact shadow AFTER outline so the buried hull melts straight into the beach (ZERO black ring around sand!)
+    const wctx = wreckCanvas.getContext('2d');
+    if (wctx) {
+      // Soft warm wet-sand shadow hugging the buried keel & stern
+      fillPixelEllipse(wctx, 58, 60, 40, 5, 'rgba(116, 90, 50, 0.28)');
+      fillPixelEllipse(wctx, 64, 62, 34, 4, 'rgba(116, 90, 50, 0.14)');
+      // Sculpted golden coastal sand mounds plowed UP over the buried lower prow & aft keel
+      fillPixelEllipse(wctx, 22, 60, 12, 3, '#c7a76c');
+      fillPixelEllipse(wctx, 21, 59, 9, 2, '#d9bf86');
+      fillPixelEllipse(wctx, 73, 57, 17, 5, '#bfa065');
+      fillPixelEllipse(wctx, 72, 56, 13, 3, '#d9bf86');
+      // Tangled dark emerald sea kelp & two loose splintered deck planks resting on the sand
+      px(wctx, 40, 60, '#2a5e32', 8, 2);
+      px(wctx, 42, 59, '#498c44', 4, 2);
+      px(wctx, 56, 62, '#6e401e', 9, 2);
+      px(wctx, 57, 62, '#a36836', 6, 1);
+      px(wctx, 84, 59, '#2a5e32', 6, 2);
+      px(wctx, 86, 58, '#498c44', 3, 1);
+    }
+
+    props.set('shipwreck_hull', wreckCanvas);
+  }
 
   // 13. Washed-Up Wreckage Debris (44x30 — walkable splintered planks, broken oar & rope on wet sand)
   props.set(
