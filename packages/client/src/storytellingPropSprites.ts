@@ -274,64 +274,110 @@ export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement
     )
   );
 
-  // 8. Carved Stone Trail Waymarker (32x40 — weathered milepost guiding travelers at crossroads!)
+  // 8. Carved Stone Trail Milestone Cairn (36x42 — grounded weathered granite stele with nested base boulders & carved compass star!)
   props.set(
     'waymarker',
     applyPixelOutline(
-      makeCanvas(32, 40, (ctx) => {
-        // Planted fieldstone collar & mossy ground rocks
-        px(ctx, 9, 32, '#5c574f', 14, 5);
-        px(ctx, 10, 32, '#857f75', 8, 2);
-        // Weathered upright stone stele with carved directional arrow & rune!
-        px(ctx, 11, 10, '#78736a', 10, 23);
-        px(ctx, 11, 11, '#a6a094', 4, 21);
-        px(ctx, 18, 11, '#4f4c45', 3, 21);
-        // Tapered cap
-        px(ctx, 12, 8, '#a6a094', 8, 3);
-        px(ctx, 14, 6, '#c4beb2', 4, 2);
-        // Carved glowing trail chevron symbol
-        px(ctx, 14, 15, '#3b3732', 4, 2);
-        px(ctx, 15, 17, '#3b3732', 2, 5);
-        px(ctx, 15, 16, '#fde047', 2, 1);
-        // Mossy cap & hugging grass
-        px(ctx, 12, 9, '#3d7832', 5, 3);
-        px(ctx, 13, 9, '#67b34c', 3, 1);
-        px(ctx, 9, 34, '#3d7832', 4, 3);
+      makeCanvas(36, 42, (ctx) => {
+        // Broad irregular foundation plinth & nested flank stones anchoring the stele deeply into sand, grass, or dirt!
+        px(ctx, 7, 33, '#575148', 22, 6);
+        px(ctx, 8, 32, '#7d7569', 20, 4);
+        px(ctx, 9, 32, '#9e9587', 11, 2);
+        px(ctx, 7, 37, '#3d3832', 22, 2);
+        // Nested left & right anchor fieldstones gripping the ground organically
+        px(ctx, 4, 34, '#6b6459', 6, 5);
+        px(ctx, 5, 34, '#948b7e', 4, 2);
+        px(ctx, 4, 37, '#423d36', 6, 2);
+        px(ctx, 26, 35, '#5c554c', 6, 4);
+        px(ctx, 27, 35, '#827a6e', 3, 2);
+        px(ctx, 26, 37, '#3d3832', 6, 2);
+
+        // Chiseled tapered stone obelisk body (broader sturdy silhouette — NOT a skinny floating stick!)
+        for (let row = 0; row < 25; row++) {
+          const y = 9 + row;
+          const halfW = Math.round(5 + (row / 24) * 3.2);
+          const x0 = 18 - halfW;
+          const w = halfW * 2;
+          // Sunlit warm top-left stone face -> weathered slate midtone -> shaded right bevel
+          px(ctx, x0, y, '#7d766b', w, 1);
+          px(ctx, x0, y, '#a69e90', Math.max(2, Math.floor(w * 0.42)), 1);
+          px(ctx, x0, y, '#bfb7a8', 1, 1);
+          px(ctx, x0 + Math.floor(w * 0.7), y, '#544e46', Math.max(2, Math.ceil(w * 0.3)), 1);
+        }
+        // Weathered chamfered stone cap with subtle sunlit chisel ridge
+        px(ctx, 14, 7, '#a69e90', 8, 3);
+        px(ctx, 15, 6, '#c7bfb0', 6, 2);
+        px(ctx, 16, 6, '#ded7ca', 3, 1);
+        // Subtle mason's stone seam & chipped corner wear
+        px(ctx, 12, 27, '#4d4740', 12, 1);
+        px(ctx, 13, 28, '#948c7f', 6, 1);
+        px(ctx, 19, 13, '#4d4740', 3, 1);
+
+        // Recessed carved trail crest tablet with warm weathered-bronze compass star
+        px(ctx, 14, 15, '#47423b', 8, 9);
+        px(ctx, 15, 16, '#36322c', 6, 7);
+        px(ctx, 17, 17, '#d9a441', 2, 5);
+        px(ctx, 16, 19, '#d9a441', 4, 1);
+        px(ctx, 17, 18, '#fef08a', 1, 2);
       }),
       O
     )
   );
 
-  // 9. Mossy Fallen Hollow Log with Forest Mushrooms (46x32 — rich woodland & boar-thicket storytelling!)
+  // 9. Gnarled Weathered Fallen Oak Log (48x32 — organic tapered trunk with splayed root butt, bark grain, moss & bracket fungi!)
   props.set(
     'fallen_log',
     applyPixelOutline(
-      makeCanvas(46, 32, (ctx) => {
-        // Cylindrical horizontal mossy oak trunk
-        px(ctx, 6, 15, '#5e381a', 34, 12);
-        px(ctx, 7, 15, '#8a552b', 32, 5);
-        px(ctx, 8, 16, '#ab6e3d', 28, 2);
-        px(ctx, 6, 23, '#3d220e', 34, 4);
-        // Bark ridges & knots
+      makeCanvas(48, 32, (ctx) => {
+        // Splayed broken root flare on the left gripping the earth organically
+        px(ctx, 3, 22, '#4a2b13', 7, 5);
+        px(ctx, 4, 22, '#734522', 4, 2);
+        px(ctx, 5, 14, '#5c3619', 5, 4);
+        px(ctx, 6, 14, '#87542b', 3, 2);
+
+        // Organic gently-tapered weathered oak trunk (thicker left root-butt -> slender splintered right end)
+        for (let sx = 0; sx < 34; sx++) {
+          const x = 7 + sx;
+          const taperTop = sx < 10 ? 0 : sx < 24 ? 1 : 2;
+          const taperBot = sx < 26 ? 0 : 1;
+          const yTop = 15 + taperTop;
+          const yBot = 27 - taperBot;
+          const h = yBot - yTop;
+          px(ctx, x, yTop, '#5e381b', 1, h);
+          px(ctx, x, yTop, '#8c582e', 1, Math.max(2, Math.floor(h * 0.42)));
+          px(ctx, x, yTop + 1, '#ad7240', 1, 2);
+          px(ctx, x, yBot - 3, '#3b210e', 1, 3);
+        }
+        // Horizontal bark furrows & weathered grain knots
         px(ctx, 14, 19, '#3d220e', 8, 1);
-        px(ctx, 26, 21, '#3d220e', 9, 1);
-        // Hollow dark cut end on left
-        fillPixelEllipse(ctx, 7, 21, 4, 6, '#7a4b25');
-        fillPixelEllipse(ctx, 7, 21, 2, 4, '#24140a');
-        // Split branch stub on right
-        px(ctx, 38, 14, '#704320', 5, 5);
-        px(ctx, 39, 14, '#c4905a', 3, 2);
-        // Lush emerald moss drape across log top
-        px(ctx, 15, 14, '#2c5e25', 14, 4);
-        px(ctx, 17, 13, '#529c3f', 10, 3);
-        px(ctx, 19, 13, '#78c456', 5, 1);
-        // Cute spotted red-cap woodland mushrooms growing off the log!
-        px(ctx, 21, 10, '#f5ecd9', 2, 4);
-        px(ctx, 19, 8, '#dc2626', 6, 3);
-        px(ctx, 20, 8, '#fef3c7', 1, 1);
-        px(ctx, 23, 9, '#fef3c7', 1, 1);
-        px(ctx, 27, 11, '#f5ecd9', 2, 3);
-        px(ctx, 26, 9, '#ea580c', 4, 2);
+        px(ctx, 24, 22, '#3d220e', 9, 1);
+        px(ctx, 17, 23, '#472811', 5, 1);
+        // Dark hollow knot cavity in trunk face
+        px(ctx, 29, 19, '#261409', 4, 3);
+        px(ctx, 30, 20, '#170c05', 2, 2);
+
+        // Aged warm heartwood cut/split grain on left end
+        fillPixelEllipse(ctx, 8, 21, 3, 5, '#6e4220');
+        fillPixelEllipse(ctx, 8, 21, 2, 3, '#2b170b');
+
+        // Splintered weathered upper branch stub forking off right end
+        px(ctx, 39, 14, '#6b401e', 5, 5);
+        px(ctx, 40, 14, '#9c6638', 3, 2);
+        px(ctx, 41, 18, '#543016', 4, 4);
+        px(ctx, 42, 18, '#b5814e', 2, 2);
+
+        // Natural dappled woodland moss cushion draping across upper bark
+        px(ctx, 15, 15, '#2d5c24', 13, 4);
+        px(ctx, 17, 14, '#4c8734', 9, 3);
+        px(ctx, 19, 14, '#6fad49', 5, 1);
+        px(ctx, 32, 17, '#35692a', 5, 2);
+
+        // Subtle warm-ochre & cream woodland shelf/bracket fungi hugging the mossy bark (authentic fantasy forest detail!)
+        px(ctx, 19, 12, '#a1622a', 5, 2);
+        px(ctx, 20, 11, '#e8cfa0', 4, 2);
+        px(ctx, 21, 11, '#f7ebd2', 2, 1);
+        px(ctx, 24, 13, '#8f5220', 4, 2);
+        px(ctx, 25, 12, '#dec08e', 3, 1);
       }),
       O
     )
@@ -492,8 +538,8 @@ export function registerStorytellingProps(props: Map<PropKind, HTMLCanvasElement
   props.set(
     'wreck_debris',
     makeCanvas(44, 30, (ctx) => {
-      // Soft wet sand shadow beneath debris
-      fillPixelEllipse(ctx, 22, 22, 16, 5, 'rgba(30, 26, 18, 0.24)');
+      // Subtle warm coastal sand shade beneath debris (no muddy grey smudge!)
+      fillPixelEllipse(ctx, 23, 22, 15, 4, 'rgba(135, 108, 66, 0.24)');
       // Splintered cedar hull planks scattered diagonally
       for (let i = 0; i < 18; i++) {
         px(ctx, 6 + i, 18 - Math.round(i * 0.25), '#7a4822', 3, 3);

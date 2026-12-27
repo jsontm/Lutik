@@ -2897,50 +2897,63 @@ export class WorldRenderer {
       const viewMinY = this.camY - viewH / 2;
       const viewMaxY = this.camY + viewH / 2;
       const brazierGlow = this.getGlowSprite(this.map.isInterior ? 'brazier_in' : 'brazier_out', [
-        [0, this.map.isInterior ? 'rgba(255, 210, 108, 0.44)' : 'rgba(255, 206, 98, 0.38)'],
-        [0.5, 'rgba(235, 130, 38, 0.16)'],
+        [0, this.map.isInterior ? 'rgba(255, 206, 108, 0.36)' : 'rgba(255, 198, 92, 0.24)'],
+        [0.5, 'rgba(235, 130, 38, 0.10)'],
         [1, 'rgba(235, 130, 38, 0)']
       ]);
       const crystalGlow = this.getGlowSprite('crystal', [
-        [0, 'rgba(125, 211, 252, 0.38)'],
-        [0.5, 'rgba(139, 92, 246, 0.18)'],
+        [0, 'rgba(125, 211, 252, 0.28)'],
+        [0.5, 'rgba(139, 92, 246, 0.12)'],
         [1, 'rgba(139, 92, 246, 0)']
       ]);
       const lampGroundGlow = this.getGlowSprite('street_lamp_ground', [
-        [0, 'rgba(255, 224, 140, 0.34)'],
-        [0.48, 'rgba(245, 166, 62, 0.13)'],
-        [1, 'rgba(245, 166, 62, 0)']
+        [0, 'rgba(255, 214, 128, 0.26)'],
+        [0.48, 'rgba(238, 152, 54, 0.10)'],
+        [1, 'rgba(238, 152, 54, 0)']
       ]);
       const nightRadiusBoost = 1 + dayNightNightWeight * 0.35;
+      const lampGroundAlpha = this.map.isInterior
+        ? 0.85
+        : Math.max(0, Math.min(1, (dayNightNightWeight - 0.12) * 1.35));
+      const fireDayAlpha = this.map.isInterior ? 1 : 0.42 + dayNightNightWeight * 0.58;
       for (const prop of groundProps) {
         if (prop.groundLayer) continue;
         if (prop.kind === 'brazier') {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.72) * ts;
           const flicker = 0.92 + 0.08 * Math.sin(now / 110 + prop.x * 3);
-          const radius = ts * (this.map.isInterior ? 1.55 : 1.25) * flicker * nightRadiusBoost;
+          const radius = ts * (this.map.isInterior ? 1.35 : 0.85) * flicker * nightRadiusBoost;
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
+          ctx.save();
+          ctx.globalAlpha = fireDayAlpha;
           ctx.drawImage(brazierGlow, cx - radius, cy - radius, radius * 2, radius * 2);
-        } else if (prop.kind === 'street_lamp') {
+          ctx.restore();
+        } else if (prop.kind === 'street_lamp' && lampGroundAlpha > 0.02) {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.82) * ts;
           const flicker = 0.95 + 0.05 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
-          const radius = ts * 1.18 * flicker * nightRadiusBoost;
+          const radius = ts * 1.05 * flicker * nightRadiusBoost;
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
+          ctx.save();
+          ctx.globalAlpha = lampGroundAlpha;
           ctx.drawImage(lampGroundGlow, cx - radius, cy - radius, radius * 2, radius * 2);
+          ctx.restore();
         } else if (prop.kind === 'arcane_crystal') {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.6) * ts;
           const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x * 2);
-          const radius = ts * (this.map.isInterior ? 1.65 : 1.25) * pulse * nightRadiusBoost;
+          const radius = ts * (this.map.isInterior ? 1.45 : 0.95) * pulse * nightRadiusBoost;
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
+          ctx.save();
+          ctx.globalAlpha = fireDayAlpha;
           ctx.drawImage(crystalGlow, cx - radius, cy - radius, radius * 2, radius * 2);
+          ctx.restore();
         }
       }
     }
@@ -4568,36 +4581,80 @@ export class WorldRenderer {
                 // Separate twin pillar shadows so the open archway center stays clean & inviting!
                 this.drawGroundedContactShadow(ctx, drawX + drawW * 0.2, groundY, ts * 0.24);
                 this.drawGroundedContactShadow(ctx, drawX + drawW * 0.8, groundY, ts * 0.24);
-              } else {
+              } else if (prop.kind !== 'shipwreck_hull') {
                 this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW);
               }
               ctx.drawImage(img, drawX, drawY, drawW, drawH);
-              // Soft layered warm lantern halo on wrought-iron Valenhold & lakeside street lamps!
+              if (prop.kind === 'waymarker' || prop.kind === 'fallen_log') {
+                const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
+                this.drawGroundEmbeddingDetail(
+                  ctx,
+                  (prop.x + 0.5) * ts,
+                  groundY,
+                  baseHalfW,
+                  underTile,
+                  prop.x * 11 + prop.y * 19
+                );
+              }
+              // Crisp warm lantern glint in daytime; soft golden dusk/night halo after sunset!
               if (prop.kind === 'street_lamp') {
-                const flick = 0.88 + 0.12 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
+                const lampGlowStrength = this.map?.isInterior
+                  ? 0.55
+                  : Math.max(0, Math.min(1, (dayNightNightWeight - 0.1) * 1.35));
                 const headHalo = this.getGlowSprite('street_lamp_head', [
-                  [0, 'rgba(255, 250, 205, 0.54)'],
-                  [0.36, 'rgba(253, 224, 71, 0.24)'],
-                  [0.72, 'rgba(251, 146, 60, 0.08)'],
-                  [1, 'rgba(251, 146, 60, 0)']
+                  [0, 'rgba(255, 240, 186, 0.42)'],
+                  [0.42, 'rgba(249, 178, 72, 0.18)'],
+                  [0.78, 'rgba(235, 136, 44, 0.05)'],
+                  [1, 'rgba(235, 136, 44, 0)']
                 ]);
-                const haloR = ts * 0.68 * flick;
                 const lx = (prop.x + 0.5) * ts;
                 const ly = drawY + drawH * 0.21;
-                ctx.save();
-                ctx.globalCompositeOperation = 'lighter';
-                ctx.drawImage(headHalo, lx - haloR, ly - haloR, haloR * 2, haloR * 2);
-                ctx.restore();
+                if (lampGlowStrength > 0.02) {
+                  const flick = 0.92 + 0.08 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
+                  const haloR = ts * 0.56 * flick;
+                  ctx.save();
+                  ctx.globalCompositeOperation = 'lighter';
+                  ctx.globalAlpha = lampGlowStrength;
+                  ctx.drawImage(headHalo, lx - haloR, ly - haloR, haloR * 2, haloR * 2);
+                  ctx.restore();
+                } else {
+                  // Subtle crisp 16-bit glass catchlight twinkle on sunny daytime lanterns (zero hazy fog circle!)
+                  const twinkle = Math.sin(now / 520 + prop.x * 2.1 + prop.y) > 0.35;
+                  if (twinkle) {
+                    const pxU = Math.max(1, Math.round(ts / 32));
+                    ctx.fillStyle = 'rgba(255, 253, 232, 0.65)';
+                    ctx.fillRect(Math.round(lx - pxU * 1.5), Math.round(ly - pxU), pxU, pxU);
+                  }
+                }
               }
             } else if (isGroundedProp) {
-              const metrics = getSpriteGroundMetrics(img);
+              const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
+              let resolvedImg = img;
+              let flipRock = false;
+              if (prop.kind === 'rock') {
+                const rockPool = underTile === 'sand' ? sceneryAtlas.coastalRocks : sceneryAtlas.meadowRocks;
+                const seedX = Math.round(prop.x * 13);
+                const seedY = Math.round(prop.y * 17);
+                if (rockPool && rockPool.length > 0) {
+                  resolvedImg = rockPool[hash2d(seedX, seedY, 73) % rockPool.length];
+                }
+                flipRock = (hash2d(seedX, seedY, 97) & 1) === 1;
+              }
+              const metrics = getSpriteGroundMetrics(resolvedImg);
               const groundY = Math.round((prop.y + 0.94) * ts);
               propDrawY = Math.round(groundY - metrics.bottomFrac * ts);
               const baseHalfW = Math.round(ts * metrics.baseHalfWFrac);
               this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW);
-              ctx.drawImage(img, propDrawX, propDrawY, ts, ts);
+              if (flipRock) {
+                ctx.save();
+                ctx.translate(propDrawX + ts, propDrawY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(resolvedImg, 0, 0, ts, ts);
+                ctx.restore();
+              } else {
+                ctx.drawImage(resolvedImg, propDrawX, propDrawY, ts, ts);
+              }
               if (prop.kind === 'rock' || prop.kind === 'stump' || prop.kind === 'brazier') {
-                const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
                 this.drawGroundEmbeddingDetail(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW, underTile, prop.x * 9 + prop.y * 17);
               }
               if (prop.kind === 'brazier') {
@@ -14501,25 +14558,25 @@ export class WorldRenderer {
     const camOffsetX = Math.round(viewW / 2 - this.camX);
     const camOffsetY = Math.round(viewH / 2 - this.camY);
     const strength = isCozyInterior
-      ? 0.38
+      ? 0.34
       : isDarkCave
-        ? 0.42
+        ? 0.40
         : isDaytimeAccent
-          ? 0.22
-          : Math.max(0.22, nightW * 0.72);
+          ? 0.09
+          : Math.max(0.12, nightW * 0.65);
     const warmGlow = this.getGlowSprite('night_warm_pool', [
-      [0, 'rgba(255, 214, 128, 0.55)'],
-      [0.45, 'rgba(249, 145, 52, 0.22)'],
-      [1, 'rgba(249, 145, 52, 0)']
+      [0, 'rgba(255, 206, 118, 0.48)'],
+      [0.45, 'rgba(244, 140, 48, 0.18)'],
+      [1, 'rgba(244, 140, 48, 0)']
     ]);
     const emeraldGlow = this.getGlowSprite('day_emerald_pool', [
-      [0, 'rgba(134, 239, 172, 0.46)'],
-      [0.48, 'rgba(52, 211, 153, 0.18)'],
+      [0, 'rgba(134, 239, 172, 0.42)'],
+      [0.48, 'rgba(52, 211, 153, 0.15)'],
       [1, 'rgba(52, 211, 153, 0)']
     ]);
     const crystalNightGlow = this.getGlowSprite('night_crystal_pool', [
-      [0, 'rgba(125, 211, 252, 0.5)'],
-      [0.5, 'rgba(139, 92, 246, 0.2)'],
+      [0, 'rgba(125, 211, 252, 0.46)'],
+      [0.5, 'rgba(139, 92, 246, 0.18)'],
       [1, 'rgba(139, 92, 246, 0)']
     ]);
 
@@ -14530,24 +14587,25 @@ export class WorldRenderer {
       const sx = wx * ts + camOffsetX;
       const sy = wy * ts + camOffsetY;
       if (sx + radiusPx < 0 || sx - radiusPx > viewW || sy + radiusPx < 0 || sy - radiusPx > viewH) return;
-      ctx.globalAlpha = Math.min(0.85, alpha);
+      ctx.globalAlpha = Math.min(0.82, alpha);
       ctx.drawImage(sprite, sx - radiusPx, sy - radiusPx, radiusPx * 2, radiusPx * 2);
     };
 
-    // 1. Braziers, wrought-iron street lamps & arcane crystals (gentle daytime warmth -> rich dusk/night glow)
+    // 1. Braziers, wrought-iron street lamps & arcane crystals (clean sunny daytime — warm amber bloom after sunset!)
     const props = this.getMapProps();
-    const radiusScale = isDaytimeAccent && !isDarkCave ? 0.78 : 1;
+    const radiusScale = isDaytimeAccent && !isDarkCave ? 0.56 : 1;
     if (props) {
       for (const prop of props) {
         if (prop.kind === 'brazier') {
           const flick = 0.92 + 0.08 * Math.sin(now / 150 + prop.x * 2.1 + prop.y);
-          drawPool(prop.x + 0.5, prop.y + 0.42, ts * 2.25 * radiusScale * flick, warmGlow, strength * 0.84);
+          drawPool(prop.x + 0.5, prop.y + 0.42, ts * 2.0 * radiusScale * flick, warmGlow, strength * 0.78);
         } else if (prop.kind === 'street_lamp') {
+          if (isDaytimeAccent && !isDarkCave) continue;
           const flick = 0.95 + 0.05 * Math.sin(now / 210 + prop.x * 1.9 + prop.y);
-          drawPool(prop.x + 0.5, prop.y + 0.14, ts * 2.35 * radiusScale * flick, warmGlow, strength * 0.82);
+          drawPool(prop.x + 0.5, prop.y + 0.14, ts * 2.15 * radiusScale * flick, warmGlow, strength * 0.74);
         } else if (prop.kind === 'arcane_crystal') {
           const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x);
-          drawPool(prop.x + 0.5, prop.y + 0.4, ts * 2.15 * radiusScale * pulse, crystalNightGlow, strength * 0.8);
+          drawPool(prop.x + 0.5, prop.y + 0.4, ts * 1.9 * radiusScale * pulse, crystalNightGlow, strength * 0.72);
         }
       }
     }
@@ -14556,13 +14614,13 @@ export class WorldRenderer {
     for (const node of this.snapshot.resourceNodes ?? []) {
       if (node.kind === 'campfire') {
         const flick = 0.9 + 0.1 * Math.sin(now / 130 + node.x * 1.7);
-        drawPool(node.x + 0.5, node.y + 0.5, ts * 2.45 * radiusScale * flick, warmGlow, strength * 0.9);
+        drawPool(node.x + 0.5, node.y + 0.5, ts * 2.1 * radiusScale * flick, warmGlow, strength * 0.85);
       } else if (node.kind === 'rune_altar') {
-        drawPool(node.x + 0.5, node.y + 0.45, ts * 2.0 * radiusScale, crystalNightGlow, strength * 0.72);
+        drawPool(node.x + 0.5, node.y + 0.45, ts * 1.8 * radiusScale, crystalNightGlow, strength * 0.65);
       }
     }
 
-    // 3. Warm Valenhold, Mirrorlake & Starfall building window & hearth glow (subtle in daylight, cozy at dusk/night)
+    // 3. Warm Valenhold, Mirrorlake & Starfall building window & hearth glow (dusk/night + roaring forge furnace)
     if (
       this.map.id === 'valenhold' ||
       this.map.id === 'mirrorlake' ||
@@ -14577,8 +14635,11 @@ export class WorldRenderer {
             : this.map.id === 'tutorial_island'
               ? STARFALL_LANDING_BUILDINGS
               : STARFALL_HARBOR_BUILDINGS;
-      const bldgAlpha = Math.max(0.16, nightW * 0.48);
+      const bldgAlpha = isDaytimeAccent ? 0 : Math.max(0.08, nightW * 0.42);
       for (const b of litBuildings) {
+        const isForge = b.kind === 'cottage_forge';
+        const effectiveAlpha = isForge ? Math.max(0.10, bldgAlpha * 1.2) : bldgAlpha;
+        if (effectiveAlpha <= 0.01) continue;
         const glowSprite =
           b.kind === 'tower_wizard'
             ? crystalNightGlow
@@ -14586,13 +14647,13 @@ export class WorldRenderer {
               ? emeraldGlow
               : warmGlow;
         const flick =
-          b.kind === 'cottage_forge'
+          isForge
             ? 0.9 + 0.1 * Math.sin(now / 135 + b.x)
             : 0.96 + 0.04 * Math.sin(now / 380 + b.x * 1.3);
-        const radMult = b.kind === 'cottage_forge' ? 0.78 : isDaytimeAccent ? 0.58 : 0.72;
-        const gx = b.kind === 'cottage_forge' ? b.x + b.w * 0.76 : b.kind === 'cottage_boathouse' ? b.x + b.w * 0.84 : b.x + b.w * 0.5;
-        const gy = b.kind === 'cottage_forge' ? b.y + b.h * 0.55 : b.y + b.h * 0.62;
-        drawPool(gx, gy, ts * b.w * radMult * flick, glowSprite, b.kind === 'cottage_forge' ? bldgAlpha * 1.25 : bldgAlpha);
+        const radMult = isForge ? 0.64 : 0.68;
+        const gx = isForge ? b.x + b.w * 0.76 : b.kind === 'cottage_boathouse' ? b.x + b.w * 0.84 : b.x + b.w * 0.5;
+        const gy = isForge ? b.y + b.h * 0.55 : b.y + b.h * 0.62;
+        drawPool(gx, gy, ts * b.w * radMult * flick, glowSprite, effectiveAlpha);
       }
     }
 
@@ -15342,8 +15403,8 @@ export class WorldRenderer {
   }
 
   /**
-   * Razor-tight flat ground-contact ambient occlusion for solid structures (rocks, monoliths, furnaces,
-   * trees, props) and grounded monsters. Hugs the EXACT bottom rim instead of creating a puffy hover-oval!
+   * Crisp native-pixel directional ground shadow for solid props, rocks, monoliths & grounded entities.
+   * Casts softly east-southeast matching our top-left sunlight — ZERO blurry vector ovals or heavy dark bars!
    */
   private drawGroundedContactShadow(
     ctx: CanvasRenderingContext2D,
@@ -15352,17 +15413,19 @@ export class WorldRenderer {
     halfW: number,
     softSpread = 1
   ): void {
-    const rx = Math.max(5, halfW);
-    const ry = Math.max(1.6, Math.min(4.2, rx * 0.14 * softSpread));
+    const pxU = Math.max(2, Math.round(this.tileSize / 24));
+    const rx = Math.max(pxU * 2, Math.round(halfW));
+    const y0 = Math.round(groundY - pxU * 0.5);
+    const xLeft = Math.round(cx - rx * 0.86);
+    const mainW = Math.max(pxU * 4, Math.round(rx * 1.84));
+    const tailH = Math.max(1, Math.round(pxU * (softSpread > 1.05 ? 1.0 : 0.75)));
     ctx.save();
-    // Subtle flat ambient ground darkening tucked flush under the base (only ~1.5-2px visible below rim!)
-    ctx.fillStyle = 'rgba(14, 10, 7, 0.30)';
-    ctx.beginPath();
-    ctx.ellipse(cx, groundY + 0.4, rx * 1.05, ry * 1.15, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Crisp dark contact crease directly where rock/masonry/feet meet the floor
-    ctx.fillStyle = 'rgba(10, 8, 5, 0.52)';
-    ctx.fillRect(Math.round(cx - rx * 0.92), Math.round(groundY - 1), Math.round(rx * 1.84), 2);
+    // Tight flush contact shade hugging the bottom edge & stepping slightly right (east)
+    ctx.fillStyle = 'rgba(16, 12, 9, 0.22)';
+    ctx.fillRect(xLeft + pxU, y0, mainW, pxU);
+    // Whisper-soft outer south-east cast shadow lip (zero drooping oval under the middle!)
+    ctx.fillStyle = 'rgba(16, 12, 9, 0.10)';
+    ctx.fillRect(xLeft + pxU * 2, y0 + pxU, Math.max(pxU * 3, mainW - pxU), tailH);
     ctx.restore();
   }
 

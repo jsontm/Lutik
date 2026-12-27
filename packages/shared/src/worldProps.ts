@@ -794,7 +794,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fern', x: 9.2, y: 7.0, groundLayer: true },
     { kind: 'flowers_blue', x: 13.2, y: 7.4, groundLayer: true },
     // Coastal woods fallen timber, weathered boulders, woodcut stump & dune wildflowers
-    { kind: 'fallen_log', x: 6.4, y: 6.2 },
+    { kind: 'fallen_log', x: 7.0, y: 6.4 },
     { kind: 'rock', x: 2.6, y: 6.2 },
     { kind: 'rock', x: 7.6, y: 5.4 },
     { kind: 'stump', x: 14.4, y: 6.4 },
