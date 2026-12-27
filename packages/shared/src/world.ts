@@ -6207,10 +6207,96 @@ export class GameWorld {
     });
   }
 
+  private isPqObjectiveLoot(zone: ZoneRuntime, loot: GroundLoot): boolean {
+    if (!loot.item || !zone.pq) return false;
+    if (loot.item.templateId === 'belfry_pass' && zone.pq.isMultiZone) return true;
+    if (loot.item.templateId === 'pq_coupon') return true;
+    return false;
+  }
+
+  private tryConsumePqObjectiveLoot(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    loot: GroundLoot,
+    nowMs = Date.now()
+  ): boolean {
+    if (!loot.item || !zone.pq) return false;
+
+    if (loot.item.templateId === 'belfry_pass' && zone.pq.isMultiZone) {
+      zone.loot.delete(loot.id);
+      if (
+        typeof zone.pqStageIdx === 'number' &&
+        zone.pq.stageRuntimes &&
+        !zone.pq.completed &&
+        !zone.pq.failed
+      ) {
+        const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
+        const stage = zone.pq.def.stages[zone.pqStageIdx];
+        if (sr && stage?.kind === 'pass_collect' && !sr.cleared) {
+          sr.progress = Math.min(stage.goal, sr.progress + Math.max(1, loot.item.quantity));
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: loot.x,
+            fromY: loot.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: `GEAR PASS (${sr.progress}/${stage.goal})`,
+            color: '#fbbf24',
+            timestamp: nowMs
+          });
+          this.broadcastZoneToast(
+            zone.id,
+            `${sp.state.name} recovered a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
+            'success'
+          );
+          if (sr.progress >= stage.goal) {
+            this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
+          }
+        }
+      }
+      return true;
+    }
+
+    if (loot.item.templateId === 'pq_coupon') {
+      zone.loot.delete(loot.id);
+      if (!zone.pq.completed && !zone.pq.failed) {
+        const stage = zone.pq.def.stages[zone.pq.stageIndex];
+        if (stage?.kind === 'coupon_collect') {
+          zone.pq.progress = Math.min(stage.goal, zone.pq.progress + Math.max(1, loot.item.quantity));
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: loot.x,
+            fromY: loot.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: `COUPON (${zone.pq.progress}/${stage.goal})`,
+            color: '#6ee787',
+            timestamp: nowMs
+          });
+          this.broadcastZoneToast(
+            zone.id,
+            `${sp.state.name} collected a Vault PQ Coupon (${zone.pq.progress}/${stage.goal})!`,
+            'success'
+          );
+          if (zone.pq.progress >= stage.goal) {
+            this.advancePqStage(zone, nowMs);
+          }
+        }
+      }
+      return true;
+    }
+
+    return false;
+  }
+
   private tryAutoPickupAdjacent(sp: ServerPlayer, zone: ZoneRuntime, nowMs = Date.now()): void {
     for (const loot of zone.loot.values()) {
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 1) {
-        if (loot.item && !meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity)) {
+        if (
+          loot.item &&
+          !this.isPqObjectiveLoot(zone, loot) &&
+          !meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity)
+        ) {
           continue;
         }
         this.collectLoot(sp, zone, loot, nowMs, false);
@@ -6226,7 +6312,7 @@ export class GameWorld {
       this.clearTarget(sp);
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
         this.collectLoot(sp, zone, loot, nowMs, true);
-      } else if (loot.item && !canFitItemInInventory(sp.state, loot.item)) {
+      } else if (loot.item && !this.isPqObjectiveLoot(zone, loot) && !canFitItemInInventory(sp.state, loot.item)) {
         // Immediate feedback when tapping a distant item while bag is already full
         this.notifyInventoryFull(sp, loot.item.name, nowMs, true);
       } else {
@@ -6238,7 +6324,11 @@ export class GameWorld {
 
     for (const loot of zone.loot.values()) {
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
-        if (loot.item && !meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity)) {
+        if (
+          loot.item &&
+          !this.isPqObjectiveLoot(zone, loot) &&
+          !meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity)
+        ) {
           continue;
         }
         this.collectLoot(sp, zone, loot, nowMs, true);
@@ -6273,71 +6363,8 @@ export class GameWorld {
     }
 
     if (loot.item) {
-      if (
-        loot.item.templateId === 'belfry_pass' &&
-        zone.pq?.isMultiZone &&
-        typeof zone.pqStageIdx === 'number' &&
-        zone.pq.stageRuntimes &&
-        !zone.pq.completed &&
-        !zone.pq.failed
-      ) {
-        const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
-        const stage = zone.pq.def.stages[zone.pqStageIdx];
-        if (sr && stage?.kind === 'pass_collect' && !sr.cleared) {
-          zone.loot.delete(loot.id);
-          sr.progress = Math.min(stage.goal, sr.progress + Math.max(1, loot.item.quantity));
-          this.emitEffect(zone.id, {
-            kind: 'loot',
-            fromX: loot.x,
-            fromY: loot.y,
-            toX: sp.state.x,
-            toY: sp.state.y,
-            text: `GEAR PASS (${sr.progress}/${stage.goal})`,
-            color: '#fbbf24',
-            timestamp: nowMs
-          });
-          this.broadcastZoneToast(
-            zone.id,
-            `${sp.state.name} recovered a Belfry Gear Pass (${sr.progress}/${stage.goal})!`,
-            'success'
-          );
-          if (sr.progress >= stage.goal) {
-            this.completeMultiZonePqStage(zone, zone.pqStageIdx, nowMs);
-          }
-          return;
-        }
-      }
-
-      if (
-        loot.item.templateId === 'pq_coupon' &&
-        zone.pq &&
-        !zone.pq.completed &&
-        !zone.pq.failed
-      ) {
-        const stage = zone.pq.def.stages[zone.pq.stageIndex];
-        if (stage?.kind === 'coupon_collect') {
-          zone.loot.delete(loot.id);
-          zone.pq.progress = Math.min(stage.goal, zone.pq.progress + Math.max(1, loot.item.quantity));
-          this.emitEffect(zone.id, {
-            kind: 'loot',
-            fromX: loot.x,
-            fromY: loot.y,
-            toX: sp.state.x,
-            toY: sp.state.y,
-            text: `COUPON (${zone.pq.progress}/${stage.goal})`,
-            color: '#6ee787',
-            timestamp: nowMs
-          });
-          this.broadcastZoneToast(
-            zone.id,
-            `${sp.state.name} collected a Vault PQ Coupon (${zone.pq.progress}/${stage.goal})!`,
-            'success'
-          );
-          if (zone.pq.progress >= stage.goal) {
-            this.advancePqStage(zone, nowMs);
-          }
-          return;
-        }
+      if (this.tryConsumePqObjectiveLoot(sp, zone, loot, nowMs)) {
+        return;
       }
 
       const added = this.addItemToInventory(sp.state, loot.item);
@@ -8212,7 +8239,7 @@ export class GameWorld {
   private tickCompanionPet(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
     if (!sp.state.activePetId) return;
 
-    // 1. MapleStory-style Companion Auto-Loot (silently sweeps gold & fittable drops within PET_AUTO_LOOT_RADIUS)
+    // 1. Companion Auto-Loot (sweeps gold, PQ objective items, & fittable drops within PET_AUTO_LOOT_RADIUS)
     if (sp.state.petAutoLoot !== false && zone.loot.size > 0) {
       for (const loot of Array.from(zone.loot.values())) {
         if (Math.hypot(loot.x - sp.state.x, loot.y - sp.state.y) > PET_AUTO_LOOT_RADIUS) continue;
@@ -8230,6 +8257,8 @@ export class GameWorld {
             color: '#f5cc62',
             timestamp: nowMs
           });
+        } else if (loot.item && this.tryConsumePqObjectiveLoot(sp, zone, loot, nowMs)) {
+          continue;
         } else if (
           loot.item &&
           meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity) &&
