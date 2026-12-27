@@ -137,6 +137,7 @@ import {
   type PetFacingDir,
   type PetTrailState
 } from './petSprites';
+import { buildOrganicTerrainImageData, isArchitecturalOverlayTile } from './organicTerrain';
 import { hash2d } from './pixelArt';
 import {
   INTERIOR_PROPS,
@@ -1084,6 +1085,7 @@ export class WorldRenderer {
   private terrainCachePadX = 0;
   private terrainCachePadTop = 0;
   private terrainAnimatedTiles: Array<{ x: number; y: number; tile: TileType }> = [];
+  private terrainWaterUnderlayTiles: Array<{ x: number; y: number }> = [];
   private terrainWaterfalls: Array<{ tx: number; mapH: number; colH: number; tipH: number }> = [];
 
   // Per-frame performance caches (eliminates forced layout/style reads & per-frame gradient/tile allocations)
@@ -2697,20 +2699,11 @@ export class WorldRenderer {
     ctx.translate(offsetX, offsetY);
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Static Floating-Island Rim + Ground Tiles + Autotile Edges + Ground Props
+    // 1. Continuous Organic 16-Bit Terrain + Curved Water Underlay + Floating-Island Rim
     //    Baked once per zone at fixed native 32px tile resolution (cuts iOS Safari GPU backing memory ~85%
     //    and eliminates zoom re-bake hitches), then blitted crisp with nearest-neighbor scaling.
     const terrainBakeTs = this.ensureTerrainCache();
     const terrainScale = ts / terrainBakeTs;
-    if (this.terrainCacheCanvas) {
-      ctx.drawImage(
-        this.terrainCacheCanvas,
-        -this.terrainCachePadX * terrainScale,
-        -this.terrainCachePadTop * terrainScale,
-        this.terrainCacheCanvas.width * terrainScale,
-        this.terrainCacheCanvas.height * terrainScale
-      );
-    }
 
     const minTileX = Math.max(0, Math.floor((this.camX - viewW / 2) / ts) - 2);
     const maxTileX = Math.min(this.map.width - 1, Math.ceil((this.camX + viewW / 2) / ts) + 2);
@@ -2724,6 +2717,59 @@ export class WorldRenderer {
     const waterFrame = Math.floor(now / 420) % tileAtlas.waterFrames.length;
     const fountainFrame = Math.floor(now / 320) % tileAtlas.fountainFrames.length;
     const brazierFrame = Math.floor(now / 180) % sceneryAtlas.brazierFrames.length;
+
+    // 1A. Clipped live animated water / caldera magma underlay shining straight through curved shoreline cutouts!
+    if (!this.map.isInterior && this.terrainWaterUnderlayTiles.length > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, this.map.width * ts, this.map.height * ts);
+      ctx.clip();
+      for (const entry of this.terrainWaterUnderlayTiles) {
+        const { x, y } = entry;
+        if (x < minTileX || x > maxTileX || y < minTileY || y > maxTileY) continue;
+        if (isCaldera) {
+          const dx = x * ts;
+          const dy = y * ts;
+          const pulse = 0.5 + 0.5 * Math.sin(now / 520 + (x * 1.1 + y * 0.9));
+          ctx.fillStyle = '#7c2d12';
+          ctx.fillRect(dx, dy, ts + 0.5, ts + 0.5);
+          ctx.fillStyle = '#c2410c';
+          ctx.fillRect(dx + 2, dy + 2, ts - 4, ts - 4);
+          ctx.fillStyle = pulse > 0.5 ? '#f97316' : '#ea580c';
+          const waveY = dy + Math.round(6 + ((now / 140 + x * 5 + y * 3) % (ts - 14)));
+          ctx.fillRect(dx + 4, waveY, ts - 8, 5);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(dx + 7 + ((x * 7 + y * 5) % 10), waveY + 1, 7, 2);
+          ctx.fillStyle = '#291a16';
+          ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
+        } else {
+          const tileWaterFrame = (waterFrame + hash2d(x, y, 41)) % tileAtlas.waterFrames.length;
+          ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
+          const phase = now / 900 + x * 0.73 + y * 1.19;
+          const glintAlpha = 0.1 + 0.08 * Math.sin(phase);
+          if (glintAlpha > 0.08) {
+            const dx = x * ts;
+            const dy = y * ts;
+            const shiftX = Math.round(Math.sin(phase * 0.8) * 3);
+            ctx.fillStyle = `rgba(224, 242, 254, ${glintAlpha.toFixed(2)})`;
+            ctx.fillRect(dx + 7 + shiftX, dy + Math.round(ts * 0.28), Math.round(ts * 0.26), 2);
+            ctx.fillRect(dx + Math.round(ts * 0.46) - shiftX, dy + Math.round(ts * 0.66), Math.round(ts * 0.2), 2);
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // 1B. Blit baked organic terrain + curved shallow/seafoam shorelines + architectural overlays + ground props ON TOP
+    if (this.terrainCacheCanvas) {
+      ctx.drawImage(
+        this.terrainCacheCanvas,
+        -this.terrainCachePadX * terrainScale,
+        -this.terrainCachePadTop * terrainScale,
+        this.terrainCacheCanvas.width * terrainScale,
+        this.terrainCacheCanvas.height * terrainScale
+      );
+    }
 
     // Animated rim waterfalls (collected during static terrain bake at terrainBakeTs coordinates)
     if (this.terrainWaterfalls.length > 0) {
@@ -2747,134 +2793,21 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // Animated water / caldera magma / fountain tiles only (typically a small fraction of the map)
+    // 1C. Animated cliff-face waterfalls, floating shoreline lily pads, lava cracks & interior water fallback
     if (this.terrainAnimatedTiles.length > 0) {
       const tileAt = (gx: number, gy: number): TileType | null => {
         if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
         return this.map.tiles[gy][gx];
       };
-      const drawWaterEdgeSet = (
-        x: number,
-        y: number,
-        overlays: EdgeOverlaySet,
-        matches: (t: TileType | null) => boolean
-      ): boolean => {
-        const n = matches(tileAt(x, y - 1));
-        const s = matches(tileAt(x, y + 1));
-        const w = matches(tileAt(x - 1, y));
-        const e = matches(tileAt(x + 1, y));
-        const dx = x * ts;
-        const dy = y * ts;
-        const dw = ts + 0.5;
-        let drew = false;
-        if (n) {
-          ctx.drawImage(overlays.n, dx, dy, dw, dw);
-          drew = true;
-        }
-        if (s) {
-          ctx.drawImage(overlays.s, dx, dy, dw, dw);
-          drew = true;
-        }
-        if (w) {
-          ctx.drawImage(overlays.w, dx, dy, dw, dw);
-          drew = true;
-        }
-        if (e) {
-          ctx.drawImage(overlays.e, dx, dy, dw, dw);
-          drew = true;
-        }
-        // Round concave inner corners where two land edges meet
-        if (n && w) ctx.drawImage(overlays.inNW, dx, dy, dw, dw);
-        if (n && e) ctx.drawImage(overlays.inNE, dx, dy, dw, dw);
-        if (s && w) ctx.drawImage(overlays.inSW, dx, dy, dw, dw);
-        if (s && e) ctx.drawImage(overlays.inSE, dx, dy, dw, dw);
-        // Round outer diagonal corners
-        if (!n && !w && matches(tileAt(x - 1, y - 1))) {
-          ctx.drawImage(overlays.nw, dx, dy, dw, dw);
-          drew = true;
-        }
-        if (!n && !e && matches(tileAt(x + 1, y - 1))) {
-          ctx.drawImage(overlays.ne, dx, dy, dw, dw);
-          drew = true;
-        }
-        if (!s && !w && matches(tileAt(x - 1, y + 1))) {
-          ctx.drawImage(overlays.sw, dx, dy, dw, dw);
-          drew = true;
-        }
-        if (!s && !e && matches(tileAt(x + 1, y + 1))) {
-          ctx.drawImage(overlays.se, dx, dy, dw, dw);
-          drew = true;
-        }
-        return drew;
-      };
-      const isSandShore = (t: TileType | null): boolean => t === 'sand';
-      const isStoneShore = (t: TileType | null): boolean => t === 'stone' || t === 'cliff' || t === 'wall';
-      const isBankShore = (t: TileType | null): boolean =>
-        t !== null && t !== 'water' && t !== 'bridge' && !isSandShore(t) && !isStoneShore(t);
-      const drawWaterBankEdge = (x: number, y: number): void => {
-        const hasSand = drawWaterEdgeSet(x, y, tileAtlas.sandOverWater, isSandShore);
-        drawWaterEdgeSet(x, y, tileAtlas.stoneOverWater, isStoneShore);
-        drawWaterEdgeSet(x, y, tileAtlas.bankOverWater, isBankShore);
-        // Gentle animated white-foam lapping pulse along coastal sandy shorelines
-        if (hasSand) {
-          const wavePulse = Math.sin(now / 680 + x * 0.85 + y * 0.72);
-          if (wavePulse > -0.1) {
-            const alpha = (0.18 + 0.24 * ((wavePulse + 0.1) / 1.1)).toFixed(2);
-            const drift = Math.round(wavePulse * 1.5);
-            const dx = Math.round(x * ts);
-            const dy = Math.round(y * ts);
-            const pxUnit = Math.max(1, Math.round(ts / 32));
-            ctx.fillStyle = `rgba(232, 249, 255, ${alpha})`;
-            if (isSandShore(tileAt(x + 1, y))) {
-              ctx.fillRect(dx + ts - Math.round(ts * 0.26) - drift, dy + Math.round(ts * 0.2), pxUnit * 2, Math.round(ts * 0.28));
-              ctx.fillRect(dx + ts - Math.round(ts * 0.22) - drift, dy + Math.round(ts * 0.62), pxUnit * 2, Math.round(ts * 0.24));
-            }
-            if (isSandShore(tileAt(x - 1, y))) {
-              ctx.fillRect(dx + Math.round(ts * 0.2) + drift, dy + Math.round(ts * 0.24), pxUnit * 2, Math.round(ts * 0.26));
-            }
-            if (isSandShore(tileAt(x, y + 1))) {
-              ctx.fillRect(dx + Math.round(ts * 0.22), dy + ts - Math.round(ts * 0.25) - drift, Math.round(ts * 0.28), pxUnit * 2);
-            }
-            if (isSandShore(tileAt(x, y - 1))) {
-              ctx.fillRect(dx + Math.round(ts * 0.26), dy + Math.round(ts * 0.2) + drift, Math.round(ts * 0.28), pxUnit * 2);
-            }
-          }
-        }
-      };
 
       for (const entry of this.terrainAnimatedTiles) {
         const { x, y, tile } = entry;
         if (x < minTileX || x > maxTileX || y < minTileY || y > maxTileY) continue;
-        if (tile === 'water' && isCaldera) {
-          const dx = x * ts;
-          const dy = y * ts;
-          const pulse = 0.5 + 0.5 * Math.sin(now / 520 + (x * 1.1 + y * 0.9));
-          ctx.fillStyle = '#7c2d12';
-          ctx.fillRect(dx, dy, ts + 0.5, ts + 0.5);
-          ctx.fillStyle = '#c2410c';
-          ctx.fillRect(dx + 2, dy + 2, ts - 4, ts - 4);
-          ctx.fillStyle = pulse > 0.5 ? '#f97316' : '#ea580c';
-          const waveY = dy + Math.round(6 + ((now / 140 + x * 5 + y * 3) % (ts - 14)));
-          ctx.fillRect(dx + 4, waveY, ts - 8, 5);
-          ctx.fillStyle = '#fde047';
-          ctx.fillRect(dx + 7 + ((x * 7 + y * 5) % 10), waveY + 1, 7, 2);
-          ctx.fillStyle = '#291a16';
-          ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
-        } else if (tile === 'water') {
-          const tileWaterFrame = (waterFrame + hash2d(x, y, 41)) % tileAtlas.waterFrames.length;
-          ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
-          // Subtle animated sunlight / moonlight reflection glint ripples
-          const phase = now / 900 + x * 0.73 + y * 1.19;
-          const glintAlpha = 0.12 + 0.1 * Math.sin(phase);
-          if (glintAlpha > 0.08) {
-            const dx = x * ts;
-            const dy = y * ts;
-            const shiftX = Math.round(Math.sin(phase * 0.8) * 3);
-            ctx.fillStyle = `rgba(224, 242, 254, ${glintAlpha.toFixed(2)})`;
-            ctx.fillRect(dx + 7 + shiftX, dy + Math.round(ts * 0.28), Math.round(ts * 0.28), 2);
-            ctx.fillRect(dx + Math.round(ts * 0.45) - shiftX, dy + Math.round(ts * 0.66), Math.round(ts * 0.22), 2);
+        if (tile === 'water' && !isCaldera) {
+          if (this.map.isInterior) {
+            const tileWaterFrame = (waterFrame + hash2d(x, y, 41)) % tileAtlas.waterFrames.length;
+            ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
           }
-          drawWaterBankEdge(x, y);
 
           // Automatic animated cliff-face waterfall cascade whenever a cliff shelf sits immediately north of water!
           if (y > 0 && tileAt(x, y - 1) === 'cliff') {
@@ -2882,18 +2815,15 @@ export class WorldRenderer {
             const cliffTopY = Math.round((y - 1) * ts + ts * 0.26);
             const fallH = Math.round(ts * 0.92);
             const wfShift = Math.floor((now / 85 + x * 3) % 10);
-            // Deep waterfall core & bright aerated turquoise curtain
             ctx.fillStyle = '#2473a8';
             ctx.fillRect(dx + Math.round(ts * 0.14), cliffTopY, Math.round(ts * 0.72), fallH);
             ctx.fillStyle = '#4cb4e6';
             ctx.fillRect(dx + Math.round(ts * 0.2), cliffTopY + 1, Math.round(ts * 0.6), fallH - 2);
-            // Animated downward pixel whitewater streaks
             ctx.fillStyle = '#e0f7ff';
             for (let sy = wfShift; sy < fallH - 4; sy += 10) {
               ctx.fillRect(dx + Math.round(ts * 0.26), cliffTopY + sy, Math.max(2, Math.round(ts * 0.11)), 5);
               ctx.fillRect(dx + Math.round(ts * 0.56), cliffTopY + ((sy + 5) % Math.max(6, fallH - 4)), Math.max(2, Math.round(ts * 0.12)), 4);
             }
-            // Frothy bubbling plunge-pool foam apron at base of cascade
             const foamY = Math.round(y * ts + ts * 0.14);
             const foamPulse = Math.round(Math.sin(now / 190 + x * 1.7) * 2);
             ctx.fillStyle = 'rgba(224, 247, 255, 0.85)';
@@ -2908,7 +2838,6 @@ export class WorldRenderer {
               tileAt(x, y - 1) === 'grass' ||
               tileAt(x, y + 1) === 'grass')
           ) {
-            // Natural floating lily pads & reeds tucked along calm mossy waterbanks
             const lilyImg = sceneryAtlas.props.get('lily_pads');
             if (lilyImg) {
               const bobY = Math.round(Math.sin(now / 720 + x * 1.4 + y * 2.1) * 1);
@@ -18717,6 +18646,7 @@ export class WorldRenderer {
     cctx.imageSmoothingEnabled = false;
 
     this.terrainAnimatedTiles = [];
+    this.terrainWaterUnderlayTiles = [];
     this.terrainWaterfalls = [];
 
     // Bake static floating-island rim / interior cutaway frame (deferring animated waterfalls)
@@ -18725,6 +18655,7 @@ export class WorldRenderer {
     const tileAtlas = this.atlas.tileAtlas;
     const sceneryAtlas = this.atlas.sceneryAtlas;
     const isValenhold = this.map.id === 'valenhold';
+    const isCaldera = this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core';
     const isMeadows =
       this.map.id === 'meadows' ||
       this.map.id === 'sunbrook_crossing' ||
@@ -18798,121 +18729,192 @@ export class WorldRenderer {
     const isDirtGround = (t: TileType | null): boolean => t === 'path';
     const isSandGround = (t: TileType | null): boolean => t === 'sand';
     const isSnowGround = (t: TileType | null): boolean => t === 'snow';
+    const isWaterOrBridge = (t: TileType | null): boolean => t === 'water' || t === 'bridge';
 
-    const drawAutoEdge = (
-      x: number,
-      y: number,
-      overlays: EdgeOverlaySet,
-      matches: (neighbor: TileType | null) => boolean,
-      cornerAlsoMatches?: (neighbor: TileType | null) => boolean
-    ): void => {
-      const nt = effectiveGroundAt(x, y - 1);
-      const st = effectiveGroundAt(x, y + 1);
-      const wt = effectiveGroundAt(x - 1, y);
-      const et = effectiveGroundAt(x + 1, y);
-      const n = matches(nt);
-      const s = matches(st);
-      const w = matches(wt);
-      const e = matches(et);
-      const nc = n || Boolean(cornerAlsoMatches?.(nt));
-      const sc = s || Boolean(cornerAlsoMatches?.(st));
-      const wc = w || Boolean(cornerAlsoMatches?.(wt));
-      const ec = e || Boolean(cornerAlsoMatches?.(et));
-      const dx = x * ts;
-      const dy = y * ts;
-      const dw = ts + 0.5;
-      if (n) cctx.drawImage(overlays.n, dx, dy, dw, dw);
-      if (s) cctx.drawImage(overlays.s, dx, dy, dw, dw);
-      if (w) cctx.drawImage(overlays.w, dx, dy, dw, dw);
-      if (e) cctx.drawImage(overlays.e, dx, dy, dw, dw);
-      // Round concave inner corners smoothly wherever two cardinal edges meet (including mixed biome junctions!)
-      if ((n && wc) || (w && nc)) cctx.drawImage(overlays.inNW, dx, dy, dw, dw);
-      if ((n && ec) || (e && nc)) cctx.drawImage(overlays.inNE, dx, dy, dw, dw);
-      if ((s && wc) || (w && sc)) cctx.drawImage(overlays.inSW, dx, dy, dw, dw);
-      if ((s && ec) || (e && sc)) cctx.drawImage(overlays.inSE, dx, dy, dw, dw);
-      // Round outer convex diagonal corners
-      if (!n && !w && matches(effectiveGroundAt(x - 1, y - 1))) cctx.drawImage(overlays.nw, dx, dy, dw, dw);
-      if (!n && !e && matches(effectiveGroundAt(x + 1, y - 1))) cctx.drawImage(overlays.ne, dx, dy, dw, dw);
-      if (!s && !w && matches(effectiveGroundAt(x - 1, y + 1))) cctx.drawImage(overlays.sw, dx, dy, dw, dw);
-      if (!s && !e && matches(effectiveGroundAt(x + 1, y + 1))) cctx.drawImage(overlays.se, dx, dy, dw, dw);
-    };
+    if (!this.map.isInterior) {
+      // 1A. Continuous domain-warped 16-bit organic pixel-art ground with 128x128 seamless sheets
+      //     and transparent curved water cutouts so animated water shines right through curved shores!
+      const organicImg = buildOrganicTerrainImageData(cctx, {
+        width: this.map.width,
+        height: this.map.height,
+        isValenhold,
+        isCaldera,
+        effectiveGroundAt
+      });
+      cctx.putImageData(organicImg, padX, padTop);
 
-    for (let y = 0; y < this.map.height; y++) {
-      for (let x = 0; x < this.map.width; x++) {
-        const groundTile = effectiveGroundAt(x, y);
-        if (!groundTile) continue;
+      // 1B. Record animated water underlay tiles (+ 1-tile shore ring for curved cutouts) & draw crisp architectural tiles on top
+      for (let y = 0; y < this.map.height; y++) {
+        for (let x = 0; x < this.map.width; x++) {
+          const groundTile = effectiveGroundAt(x, y);
+          if (!groundTile) continue;
 
-        if (groundTile === 'fountain') {
-          const stoneVars = tileAtlas.variants.get('stone');
-          if (stoneVars && stoneVars.length > 0) {
-            cctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
+          // Any tile touching water/bridge needs animated water drawn behind the curved shoreline cutout
+          let needsWaterUnderlay = isWaterOrBridge(groundTile);
+          if (!needsWaterUnderlay) {
+            for (let dy = -1; dy <= 1 && !needsWaterUnderlay; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                if (isWaterOrBridge(effectiveGroundAt(x + dx, y + dy))) {
+                  needsWaterUnderlay = true;
+                  break;
+                }
+              }
+            }
           }
-        } else if (groundTile === 'water') {
-          this.terrainAnimatedTiles.push({ x, y, tile: 'water' });
-        } else if (groundTile === 'cliff' && y > 0 && y < this.map.height - 1 && (x === 0 || x === this.map.width - 1)) {
-          const sideVars = x === 0 ? tileAtlas.cliffWest : tileAtlas.cliffEast;
-          const tileImg = sideVars[hash2d(x, y, 17) % sideVars.length];
-          cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
-        } else {
-          const variants = tileAtlas.variants.get(groundTile);
-          if (variants && variants.length > 0) {
-            const tileImg = variants[hash2d(x, y, 17) % variants.length];
-            cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+          if (needsWaterUnderlay) {
+            this.terrainWaterUnderlayTiles.push({ x, y });
           }
-          if (groundTile === 'lava_crack') {
+
+          if (groundTile === 'water') {
+            this.terrainAnimatedTiles.push({ x, y, tile: 'water' });
+          } else if (groundTile === 'lava_crack') {
             this.terrainAnimatedTiles.push({ x, y, tile: 'lava_crack' });
           }
-        }
 
-        // Layered organic biome edge blending (sand drifts smoothly onto dirt trails, grass drapes over sand & dirt & stone)
-        if (groundTile === 'sand') {
-          drawAutoEdge(x, y, tileAtlas.grassOverSand, isGrassGround);
-          drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
-        } else if (groundTile === 'path') {
-          drawAutoEdge(x, y, tileAtlas.sandOverDirt, isSandGround, isGrassGround);
-          drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
-          drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
-        } else if (groundTile === 'stone') {
-          drawAutoEdge(x, y, tileAtlas.sandOverStone, isSandGround);
-          drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround, isGrassGround);
-          drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
-          drawAutoEdge(x, y, tileAtlas.snowOverStone, isSnowGround);
-        } else if (groundTile === 'grass' || groundTile === 'tree') {
-          drawAutoEdge(x, y, tileAtlas.snowOverGrass, isSnowGround);
-        } else if (groundTile === 'ice') {
-          drawAutoEdge(x, y, tileAtlas.snowOverIce, isSnowGround);
-        }
+          if (isArchitecturalOverlayTile(groundTile)) {
+            if (groundTile === 'fountain') {
+              // Keep our fine-scale 128x128 cobblestone ground beneath the animated fountain!
+            } else if (groundTile === 'bridge') {
+              // Subtle grounded dock shadow on water below wooden piers & bridges
+              cctx.fillStyle = 'rgba(12, 32, 48, 0.34)';
+              cctx.fillRect(x * ts + 1, y * ts + ts - 1, ts - 1, 4);
+              const variants = tileAtlas.variants.get('bridge');
+              if (variants && variants.length > 0) {
+                const tileImg = variants[hash2d(x, y, 17) % variants.length];
+                cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+              }
+            } else if (groundTile === 'cliff' && y > 0 && y < this.map.height - 1 && (x === 0 || x === this.map.width - 1)) {
+              const sideVars = x === 0 ? tileAtlas.cliffWest : tileAtlas.cliffEast;
+              const tileImg = sideVars[hash2d(x, y, 17) % sideVars.length];
+              cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+            } else {
+              const variants = tileAtlas.variants.get(groundTile);
+              if (variants && variants.length > 0) {
+                const tileImg = variants[hash2d(x, y, 17) % variants.length];
+                cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+              }
+            }
+          }
 
-        // Subtle grounded south-facing elevation cast shadows below cliffs & stone walls (baked once — zero runtime cost!)
-        if (y > 0 && groundTile !== 'cliff' && groundTile !== 'wall' && groundTile !== 'water') {
-          const northRaw = this.map.tiles[y - 1]?.[x];
-          if (northRaw === 'cliff') {
-            cctx.fillStyle = 'rgba(18, 14, 10, 0.24)';
-            cctx.fillRect(x * ts, y * ts, ts + 0.5, Math.round(ts * 0.16));
-            cctx.fillStyle = 'rgba(18, 14, 10, 0.11)';
-            cctx.fillRect(x * ts, y * ts + Math.round(ts * 0.16), ts + 0.5, Math.round(ts * 0.14));
-          } else if (northRaw === 'wall' && !isValenhold && !buildingBaseSet.has(`${x},${y - 1}`)) {
-            cctx.fillStyle = 'rgba(18, 14, 10, 0.18)';
-            cctx.fillRect(x * ts, y * ts, ts + 0.5, Math.round(ts * 0.14));
+          // Subtle grounded south-facing elevation cast shadows below cliffs & stone walls
+          if (y > 0 && groundTile !== 'cliff' && groundTile !== 'wall' && groundTile !== 'water') {
+            const northRaw = this.map.tiles[y - 1]?.[x];
+            if (northRaw === 'cliff') {
+              cctx.fillStyle = 'rgba(18, 14, 10, 0.24)';
+              cctx.fillRect(x * ts, y * ts, ts + 0.5, Math.round(ts * 0.16));
+              cctx.fillStyle = 'rgba(18, 14, 10, 0.11)';
+              cctx.fillRect(x * ts, y * ts + Math.round(ts * 0.16), ts + 0.5, Math.round(ts * 0.14));
+            } else if (northRaw === 'wall' && !isValenhold && !buildingBaseSet.has(`${x},${y - 1}`)) {
+              cctx.fillStyle = 'rgba(18, 14, 10, 0.18)';
+              cctx.fillRect(x * ts, y * ts, ts + 0.5, Math.round(ts * 0.14));
+            }
+          }
+
+          if (isMeadows && groundTile === 'grass') {
+            const decoRoll = hash2d(x, y, 919) % 100;
+            if (decoRoll < 3) {
+              const fern = sceneryAtlas.props.get('fern');
+              if (fern) {
+                const jx = (hash2d(x, y, 929) % 9) - 4;
+                const jy = (hash2d(x, y, 937) % 9) - 4;
+                cctx.drawImage(fern, x * ts + jx, y * ts + jy, ts, ts);
+              }
+            } else if (decoRoll === 5) {
+              const flw = sceneryAtlas.props.get(
+                hash2d(x, y, 331) % 2 === 0 ? 'flowers_gold' : 'flowers_blue'
+              );
+              if (flw) {
+                const jx = (hash2d(x, y, 941) % 9) - 4;
+                const jy = (hash2d(x, y, 947) % 9) - 4;
+                cctx.drawImage(flw, x * ts + jx, y * ts + jy, ts, ts);
+              }
+            }
           }
         }
+      }
+    } else {
+      // Building interiors stay crisp rectangular architectural rooms
+      const drawAutoEdge = (
+        x: number,
+        y: number,
+        overlays: EdgeOverlaySet,
+        matches: (neighbor: TileType | null) => boolean,
+        cornerAlsoMatches?: (neighbor: TileType | null) => boolean
+      ): void => {
+        const nt = effectiveGroundAt(x, y - 1);
+        const st = effectiveGroundAt(x, y + 1);
+        const wt = effectiveGroundAt(x - 1, y);
+        const et = effectiveGroundAt(x + 1, y);
+        const n = matches(nt);
+        const s = matches(st);
+        const w = matches(wt);
+        const e = matches(et);
+        const nc = n || Boolean(cornerAlsoMatches?.(nt));
+        const sc = s || Boolean(cornerAlsoMatches?.(st));
+        const wc = w || Boolean(cornerAlsoMatches?.(wt));
+        const ec = e || Boolean(cornerAlsoMatches?.(et));
+        const dx = x * ts;
+        const dy = y * ts;
+        const dw = ts + 0.5;
+        if (n) cctx.drawImage(overlays.n, dx, dy, dw, dw);
+        if (s) cctx.drawImage(overlays.s, dx, dy, dw, dw);
+        if (w) cctx.drawImage(overlays.w, dx, dy, dw, dw);
+        if (e) cctx.drawImage(overlays.e, dx, dy, dw, dw);
+        if ((n && wc) || (w && nc)) cctx.drawImage(overlays.inNW, dx, dy, dw, dw);
+        if ((n && ec) || (e && nc)) cctx.drawImage(overlays.inNE, dx, dy, dw, dw);
+        if ((s && wc) || (w && sc)) cctx.drawImage(overlays.inSW, dx, dy, dw, dw);
+        if ((s && ec) || (e && sc)) cctx.drawImage(overlays.inSE, dx, dy, dw, dw);
+        if (!n && !w && matches(effectiveGroundAt(x - 1, y - 1))) cctx.drawImage(overlays.nw, dx, dy, dw, dw);
+        if (!n && !e && matches(effectiveGroundAt(x + 1, y - 1))) cctx.drawImage(overlays.ne, dx, dy, dw, dw);
+        if (!s && !w && matches(effectiveGroundAt(x - 1, y + 1))) cctx.drawImage(overlays.sw, dx, dy, dw, dw);
+        if (!s && !e && matches(effectiveGroundAt(x + 1, y + 1))) cctx.drawImage(overlays.se, dx, dy, dw, dw);
+      };
 
-        if (isMeadows && groundTile === 'grass') {
-          const decoRoll = hash2d(x, y, 919) % 100;
-          if (decoRoll < 4) {
-            const fern = sceneryAtlas.props.get('fern');
-            if (fern) cctx.drawImage(fern, x * ts, y * ts, ts, ts);
-          } else if (decoRoll === 5) {
-            const flw = sceneryAtlas.props.get(
-              hash2d(x, y, 331) % 2 === 0 ? 'flowers_gold' : 'flowers_blue'
-            );
-            if (flw) cctx.drawImage(flw, x * ts, y * ts, ts, ts);
+      for (let y = 0; y < this.map.height; y++) {
+        for (let x = 0; x < this.map.width; x++) {
+          const groundTile = effectiveGroundAt(x, y);
+          if (!groundTile) continue;
+
+          if (groundTile === 'fountain') {
+            const stoneVars = tileAtlas.variants.get('stone');
+            if (stoneVars && stoneVars.length > 0) {
+              cctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
+            }
+          } else if (groundTile === 'water') {
+            this.terrainAnimatedTiles.push({ x, y, tile: 'water' });
+          } else {
+            const variants = tileAtlas.variants.get(groundTile);
+            if (variants && variants.length > 0) {
+              const tileImg = variants[hash2d(x, y, 17) % variants.length];
+              cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+            }
+            if (groundTile === 'lava_crack') {
+              this.terrainAnimatedTiles.push({ x, y, tile: 'lava_crack' });
+            }
+          }
+
+          if (groundTile === 'sand') {
+            drawAutoEdge(x, y, tileAtlas.grassOverSand, isGrassGround);
+            drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
+          } else if (groundTile === 'path') {
+            drawAutoEdge(x, y, tileAtlas.sandOverDirt, isSandGround, isGrassGround);
+            drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
+            drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
+          } else if (groundTile === 'stone') {
+            drawAutoEdge(x, y, tileAtlas.sandOverStone, isSandGround);
+            drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround, isGrassGround);
+            drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
+            drawAutoEdge(x, y, tileAtlas.snowOverStone, isSnowGround);
+          } else if (groundTile === 'grass' || groundTile === 'tree') {
+            drawAutoEdge(x, y, tileAtlas.snowOverGrass, isSnowGround);
+          } else if (groundTile === 'ice') {
+            drawAutoEdge(x, y, tileAtlas.snowOverIce, isSnowGround);
           }
         }
       }
     }
 
-    // Zero-cost baked multi-tile sunlit macro-dapple & organic biome-seam micro-details (breaks 32px grid feel!)
+    // Subtle organic coastal sea-oats, tide shells & meadow tufts scattered organically (zero grid alignment!)
     const drawPixelSeamTuft = (px0: number, py0: number, coastal: boolean): void => {
       cctx.fillStyle = coastal ? '#446e29' : '#3a6121';
       cctx.fillRect(px0, py0 + 3, 4, 1);
@@ -18928,56 +18930,22 @@ export class WorldRenderer {
       }
     };
 
-    for (let y = 1; y < this.map.height - 1; y++) {
-      for (let x = 1; x < this.map.width - 1; x++) {
-        const g = effectiveGroundAt(x, y);
-        if (!g || g === 'water' || g === 'cliff' || g === 'wall') continue;
-
-        // 1. Subtle multi-tile pixel sunlight/breeze contour patches straddling tile boundaries
-        if (x % 2 === 1 && y % 2 === 1 && (g === 'grass' || g === 'sand')) {
-          const samePatch =
-            effectiveGroundAt(x + 1, y) === g &&
-            effectiveGroundAt(x, y + 1) === g &&
-            effectiveGroundAt(x + 1, y + 1) === g;
-          const macroRoll = hash2d(x, y, 607) % 10;
-          if (samePatch && macroRoll < 4) {
-            const warm = macroRoll % 2 === 0;
-            const ox = x * ts + 14 + (hash2d(x, y, 613) % 14);
-            const oy = y * ts + 14 + (hash2d(x, y, 619) % 14);
-            cctx.fillStyle =
-              g === 'sand'
-                ? warm
-                  ? 'rgba(255, 244, 206, 0.06)'
-                  : 'rgba(148, 108, 54, 0.045)'
-                : warm
-                  ? 'rgba(245, 242, 180, 0.048)'
-                  : 'rgba(22, 48, 16, 0.045)';
-            cctx.fillRect(ox, oy + 2, 24, 10);
-            cctx.fillRect(ox + 3, oy, 18, 14);
-          }
-        }
-
-        // 2. Coastal dune-grass / sea-oats tufts & shore pebbles softening sand <-> grass boundaries
-        if (g === 'sand') {
-          const nGrass = isGrassGround(effectiveGroundAt(x, y - 1));
-          const sGrass = isGrassGround(effectiveGroundAt(x, y + 1));
-          const wGrass = isGrassGround(effectiveGroundAt(x - 1, y));
-          const eGrass = isGrassGround(effectiveGroundAt(x + 1, y));
-          const edgeRoll = hash2d(x, y, 733) % 10;
-          if (nGrass && edgeRoll < 5) {
-            drawPixelSeamTuft(x * ts + 6 + (hash2d(x, y, 739) % 18), y * ts + 2, true);
-          }
-          if (eGrass && edgeRoll >= 2 && edgeRoll < 7) {
-            drawPixelSeamTuft(x * ts + ts - 8, y * ts + 6 + (hash2d(x, y, 743) % 18), true);
-          }
-          if (wGrass && edgeRoll >= 3 && edgeRoll < 8) {
-            drawPixelSeamTuft(x * ts + 4, y * ts + 6 + (hash2d(x, y, 751) % 18), true);
-          }
-          if (sGrass && edgeRoll < 5) {
-            drawPixelSeamTuft(x * ts + 6 + (hash2d(x, y, 757) % 18), y * ts + ts - 7, true);
+    if (!this.map.isInterior) {
+      for (let y = 1; y < this.map.height - 1; y++) {
+        for (let x = 1; x < this.map.width - 1; x++) {
+          const g = effectiveGroundAt(x, y);
+          if (g !== 'sand') continue;
+          const nearGrass =
+            isGrassGround(effectiveGroundAt(x, y - 1)) ||
+            isGrassGround(effectiveGroundAt(x, y + 1)) ||
+            isGrassGround(effectiveGroundAt(x - 1, y)) ||
+            isGrassGround(effectiveGroundAt(x + 1, y));
+          if (nearGrass && hash2d(x, y, 733) % 3 === 0) {
+            const ox = x * ts + 5 + (hash2d(x, y, 739) % 20);
+            const oy = y * ts + 5 + (hash2d(x, y, 743) % 20);
+            drawPixelSeamTuft(ox, oy, true);
           }
 
-          // Scattered tiny shells & wet smooth shore pebbles near the ocean tide line
           const nearWater =
             effectiveGroundAt(x - 1, y) === 'water' ||
             effectiveGroundAt(x + 1, y) === 'water' ||
@@ -18985,10 +18953,9 @@ export class WorldRenderer {
             effectiveGroundAt(x, y + 1) === 'water';
           if (nearWater) {
             const shellRoll = hash2d(x, y, 787) % 10;
-            const sx = x * ts + 6 + (hash2d(x, y, 797) % 18);
-            const sy = y * ts + 6 + (hash2d(x, y, 809) % 18);
+            const sx = x * ts + 8 + (hash2d(x, y, 797) % 16);
+            const sy = y * ts + 8 + (hash2d(x, y, 809) % 16);
             if (shellRoll < 2) {
-              // Pearlescent coastal clam shell
               cctx.fillStyle = '#a88958';
               cctx.fillRect(sx, sy + 2, 4, 1);
               cctx.fillStyle = '#f2e6cf';
@@ -18996,34 +18963,14 @@ export class WorldRenderer {
               cctx.fillRect(sx + 1, sy, 2, 1);
               cctx.fillStyle = '#fff9ed';
               cctx.fillRect(sx + 1, sy, 1, 1);
-            } else if (shellRoll === 3 || shellRoll === 4) {
-              // Smooth tide-tumbled shore pebbles
+            } else if (shellRoll === 3) {
               cctx.fillStyle = '#8f744c';
               cctx.fillRect(sx, sy + 2, 3, 1);
               cctx.fillStyle = '#bfa375';
               cctx.fillRect(sx, sy + 1, 3, 1);
               cctx.fillStyle = '#e0caa0';
               cctx.fillRect(sx, sy + 1, 1, 1);
-              cctx.fillStyle = '#997d54';
-              cctx.fillRect(sx + 4, sy + 2, 2, 1);
             }
-          }
-        } else if (g === 'path' || g === 'stone') {
-          // Subtle moss / clover tufts hugging the rim where paths or cobblestone plazas meet meadow grass
-          const nearGrass =
-            isGrassGround(effectiveGroundAt(x, y - 1)) ||
-            isGrassGround(effectiveGroundAt(x, y + 1)) ||
-            isGrassGround(effectiveGroundAt(x - 1, y)) ||
-            isGrassGround(effectiveGroundAt(x + 1, y));
-          if (nearGrass && hash2d(x, y, 821) % 6 === 0) {
-            const tx = x * ts + 5 + (hash2d(x, y, 827) % 20);
-            const ty =
-              isGrassGround(effectiveGroundAt(x, y - 1))
-                ? y * ts + 2
-                : isGrassGround(effectiveGroundAt(x, y + 1))
-                  ? y * ts + ts - 6
-                  : y * ts + 6 + (hash2d(x, y, 829) % 18);
-            drawPixelSeamTuft(tx, ty, false);
           }
         }
       }
