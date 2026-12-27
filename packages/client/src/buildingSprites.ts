@@ -27,83 +27,609 @@ export const BUILDING_EAVE_PAD_TILES = 0.25;
 /** Unified bottom contact-shadow padding below every building's flush foundation plinth (4px at 32px/tile). */
 export const BUILDING_BASE_PAD_PX = 4;
 
-/**
- * Crisp open-counter 3x5 / 4x5 / 5x5 architectural pixel font tuned natively for 32px/tile plaques.
- * Every letter uses clean integer 1px strokes so plaques stay razor-sharp with zero sub-pixel distortion.
- */
-const MINI_GLYPHS: Record<string, string[]> = {
-  A: ['0110', '1001', '1111', '1001', '1001'],
-  B: ['1110', '1001', '1110', '1001', '1110'],
-  C: ['0111', '1000', '1000', '1000', '0111'],
-  D: ['1110', '1001', '1001', '1001', '1110'],
-  E: ['1111', '1000', '1110', '1000', '1111'],
-  F: ['1111', '1000', '1110', '1000', '1000'],
-  G: ['0111', '1000', '1011', '1001', '0111'],
-  H: ['1001', '1001', '1111', '1001', '1001'],
-  I: ['111', '010', '010', '010', '111'],
-  K: ['1001', '1010', '1100', '1010', '1001'],
-  L: ['1000', '1000', '1000', '1000', '1111'],
-  M: ['10001', '11011', '10101', '10001', '10001'],
-  N: ['1001', '1101', '1011', '1001', '1001'],
-  O: ['0110', '1001', '1001', '1001', '0110'],
-  P: ['1110', '1001', '1110', '1000', '1000'],
-  R: ['1110', '1001', '1110', '1010', '1001'],
-  S: ['0111', '1000', '0110', '0001', '1110'],
-  T: ['111', '010', '010', '010', '010'],
-  U: ['1001', '1001', '1001', '1001', '0110'],
-  V: ['1001', '1001', '1001', '0110', '0110'],
-  W: ['10001', '10001', '10101', '11011', '10001'],
-  ' ': ['00', '00', '00', '00', '00']
+export type BuildingEmblemKind =
+  | 'bank_vault'
+  | 'forge_anvil'
+  | 'shop_pouch'
+  | 'mage_hat'
+  | 'pet_paw'
+  | 'guild_crest'
+  | 'sanctuary_potion'
+  | 'salon_scissors'
+  | 'library_book'
+  | 'knight_helm'
+  | 'archery_bow'
+  | 'boathouse_fish'
+  | 'watchhouse_compass';
+
+type EmblemFrameShape = 'plaque' | 'shield' | 'medallion';
+
+interface EmblemFramePalette {
+  bg: string;
+  bgInner?: string;
+  trim: string;
+  trimHi?: string;
+  rivet?: string;
+}
+
+interface EmblemSpec {
+  shape: EmblemFrameShape;
+  padX: number;
+  padTop: number;
+  padBottom: number;
+  frame: EmblemFramePalette;
+  rows: string[];
+  palette: Record<string, string>;
+}
+
+export const BUILDING_EMBLEM_BY_KIND: Record<BuildingKind, BuildingEmblemKind> = {
+  cottage_bank: 'bank_vault',
+  cottage_forge: 'forge_anvil',
+  cottage_shop: 'shop_pouch',
+  tower_wizard: 'mage_hat',
+  cottage_pet_sanctuary: 'pet_paw',
+  cottage_thatch: 'guild_crest',
+  cottage_sanctuary: 'sanctuary_potion',
+  cottage_salon: 'salon_scissors',
+  cottage_library: 'library_book',
+  fortress_knight: 'knight_helm',
+  tower_archery: 'archery_bow',
+  cottage_boathouse: 'boathouse_fish',
+  cottage_watchhouse: 'watchhouse_compass'
 };
 
-/** Carved 32px/tile fascia signboard with crisp 1px world ink, metallic bevel trim, and open-counter pixel text. */
-function drawPlaque(
-  ctx: CanvasRenderingContext2D,
-  centerX: number,
-  topY: number,
-  label: string,
-  pal: { bg: string; trim: string; text: string; rivet?: string }
-): void {
-  const letters = label.toUpperCase().split('');
-  let textW = 0;
-  for (let i = 0; i < letters.length; i++) {
-    const g = MINI_GLYPHS[letters[i]] ?? MINI_GLYPHS[' '];
-    textW += g[0].length + (i < letters.length - 1 ? 1 : 0);
+export const BUILDING_EMBLEMS: Record<BuildingEmblemKind, EmblemSpec> = {
+  // Valenhold Royal Bank: stacked gleaming gold coins & ornate golden treasury vault key
+  bank_vault: {
+    shape: 'plaque',
+    padX: 3,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#18294a',
+      bgInner: '#1f3661',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi,
+      rivet: WARM_BRASS.hi
+    },
+    rows: [
+      '..YYYY.....YYYY.....',
+      '.YyyyyY...Y....Y....',
+      '.dYYYYd...Y.yy.YYYYY',
+      '.YyyyyY...Y....Y.Y.Y',
+      '.dYYYYd....YYYY..Y.Y',
+      '.dmmmmd.............',
+      '..dddd..............'
+    ],
+    palette: {
+      y: WARM_BRASS.hi,
+      Y: WARM_BRASS.lit,
+      m: WARM_BRASS.mid,
+      d: WARM_BRASS.deep
+    }
+  },
+
+  // Ironhearth Forge: forged steel blacksmith anvil & poised smithing hammer with ember sparks
+  forge_anvil: {
+    shape: 'plaque',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#231612',
+      bgInner: '#301d17',
+      trim: WARM_BRASS.mid,
+      trimHi: WARM_BRASS.lit,
+      rivet: LANTERN_GLOW.ember
+    },
+    rows: [
+      '.......HHHHH......',
+      '.......HSSShww....',
+      '.....e.hhhhh.ww...',
+      '...E..........ww..',
+      '..HHHHHHHHHHH.....',
+      'hHSSSSSSSSSSSH....',
+      '..ddddSSSSSSd.....',
+      '.....dSSSSd.......',
+      '....ddSSSSdd......',
+      '...dSSSSSSSSd.....',
+      '..dddddddddddd....'
+    ],
+    palette: {
+      H: FORGED_STEEL.hi,
+      S: FORGED_STEEL.lit,
+      h: FORGED_STEEL.mid,
+      d: FORGED_STEEL.deep,
+      w: OAK_WOOD.lit,
+      e: LANTERN_GLOW.ember,
+      E: LANTERN_GLOW.bright
+    }
+  },
+
+  // Bram's Provisioner Shop: tied leather merchant coin pouch & stacked trade coins
+  shop_pouch: {
+    shape: 'plaque',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#591614',
+      bgInner: '#731e1b',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi,
+      rivet: WARM_BRASS.hi
+    },
+    rows: [
+      '.....kllk.........',
+      '....klLLlk........',
+      '.....rrrr.........',
+      '....kLLLLk........',
+      '...kLLYYLLk.......',
+      '..kLLYyyYLLk......',
+      '..kLLYYYYLLk.YYYY.',
+      '..kLLlYYlLLkYyyyyY',
+      '...kLLLLLLk.dYYYYd',
+      '....kmmmmk..YyyyyY',
+      '.....kkkk....dddd.'
+    ],
+    palette: {
+      k: OAK_WOOD.deep,
+      m: OAK_WOOD.mid,
+      l: OAK_WOOD.lit,
+      L: OAK_WOOD.glint,
+      r: '#dc2626',
+      y: WARM_BRASS.hi,
+      Y: WARM_BRASS.lit,
+      d: WARM_BRASS.deep
+    }
+  },
+
+  // Arcane Wizard Spire: pointed starry indigo wizard hat & sparkling cyan arcane star
+  mage_hat: {
+    shape: 'shield',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#19143b',
+      bgInner: '#241e54',
+      trim: '#7dd3fc',
+      trimHi: '#e0f2fe',
+      rivet: WARM_BRASS.hi
+    },
+    rows: [
+      '........bbb.....',
+      '.......bBBbb....',
+      '..c...bBBBBb....',
+      '.cCc..bBBhBb....',
+      '..c..bBBBBb.....',
+      '.....bBBBBb.....',
+      '....bBBBBBBb....',
+      '....bYYYYYYb....',
+      '...bBYYyyYYBb...',
+      '..bBBBBBBBBBBb..',
+      '.bBBBBBBBBBBBBb.',
+      '..bbbbbbbbbbbb..'
+    ],
+    palette: {
+      b: '#243063',
+      B: '#4f65c4',
+      h: '#818cf8',
+      Y: WARM_BRASS.lit,
+      y: WARM_BRASS.hi,
+      c: '#38bdf8',
+      C: '#e0f2fe'
+    }
+  },
+
+  // Valenhold Pet Sanctuary Barn: carved golden animal paw print medallion
+  pet_paw: {
+    shape: 'medallion',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#174024',
+      bgInner: '#215732',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi
+    },
+    rows: [
+      '.....YY..YY.....',
+      '....YyyYYyyY....',
+      '..YY.YY..YY.YY..',
+      '.YyyY......YyyY.',
+      '..YY..YYYY..YY..',
+      '.....YyyyyY.....',
+      '....YyyyyyyY....',
+      '....YyyYYyyY....',
+      '....YYd..dYY....',
+      '.....d....d.....'
+    ],
+    palette: {
+      y: WARM_BRASS.hi,
+      Y: WARM_BRASS.lit,
+      d: WARM_BRASS.dark
+    }
+  },
+
+  // Adventurers' Guild Hall: crossed steel broadswords & golden guild star crest
+  guild_crest: {
+    shape: 'shield',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#52110f',
+      bgInner: '#6e1916',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi
+    },
+    rows: [
+      '.HH..........HH.',
+      '.HSS........SSH.',
+      '..HSS......SSH..',
+      '...HSS.yy.SSH...',
+      '....SSYyyYSS....',
+      '.....SYYYYYS....',
+      '....SSYyyYSS....',
+      '...YSS.yy.SSY...',
+      '..YYwY....YwYY..',
+      '.Y.w........w.Y.',
+      '..Y..........Y..'
+    ],
+    palette: {
+      H: FORGED_STEEL.hi,
+      S: FORGED_STEEL.mid,
+      Y: WARM_BRASS.lit,
+      y: WARM_BRASS.hi,
+      w: OAK_WOOD.mid
+    }
+  },
+
+  // Sanctuary Chapel & Apothecary: corked glowing emerald healing potion flask
+  sanctuary_potion: {
+    shape: 'medallion',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#0f3623',
+      bgInner: '#174d32',
+      trim: '#4ade80',
+      trimHi: '#bbf7d0'
+    },
+    rows: [
+      '......cccc......',
+      '.....gwwwwg.....',
+      '......g..g......',
+      '.....gg..gg.....',
+      '....gGGGGGGg....',
+      '...gGllGGwGGg...',
+      '...gGlGGwwwGg...',
+      '...gGGGGGwGGg...',
+      '...gGeeeeeeGg...',
+      '....gGeeeeGg....',
+      '.....gggggg.....'
+    ],
+    palette: {
+      c: OAK_WOOD.lit,
+      w: '#f0fdf4',
+      g: '#bbf7d0',
+      l: '#a7f3d0',
+      G: '#34d399',
+      e: '#059669'
+    }
+  },
+
+  // Mira's Royal Salon & Boutique: open gleaming steel & gold salon scissors with pink sparkle
+  salon_scissors: {
+    shape: 'medallion',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#42143a',
+      bgInner: '#591c4f',
+      trim: '#f9a8d4',
+      trimHi: '#fff1f7'
+    },
+    rows: [
+      '..H....p.....H..',
+      '..HS..pWp...SH..',
+      '...HS..p...SH...',
+      '....HS....SH....',
+      '.....HS..SH.....',
+      '......HYYH......',
+      '.....dY..Yd.....',
+      '...YYd....dYY...',
+      '..Y..Y....Y..Y..',
+      '..Y..Y....Y..Y..',
+      '...YY......YY...'
+    ],
+    palette: {
+      H: FORGED_STEEL.hi,
+      S: FORGED_STEEL.mid,
+      Y: WARM_BRASS.lit,
+      d: WARM_BRASS.dark,
+      p: '#f472b6',
+      W: '#ffffff'
+    }
+  },
+
+  // Valenhold Grand Library: open illuminated hardcover tome with ribbon bookmark
+  library_book: {
+    shape: 'plaque',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#16323d',
+      bgInner: '#1f4554',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi,
+      rivet: WARM_BRASS.hi
+    },
+    rows: [
+      '..pppppp....pppppp..',
+      '.rPpppppP..PpppppPr.',
+      '.rPpiiipP..PpiiipPr.',
+      '.rPpppppP..PpppppPr.',
+      '.rPpiippP..PpiippPr.',
+      '.rPpppppP..PpppppPr.',
+      '.rPpiiipP..PpiiipPr.',
+      '.rPppppppddppppppPr.',
+      '.rrrrrrrrddrrrrrrrr.',
+      '..dddddddrrydddddd..',
+      '.........rr.........'
+    ],
+    palette: {
+      P: WARM_STUCCO.hi,
+      p: WARM_STUCCO.lit,
+      i: '#7c6548',
+      d: '#4f3a24',
+      r: '#b91c1c',
+      y: WARM_BRASS.hi
+    }
+  },
+
+  // Knights' Vanguard Bastion: polished steel visored knight's greathelm with crimson plume
+  knight_helm: {
+    shape: 'shield',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#1b2638',
+      bgInner: '#25354f',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi
+    },
+    rows: [
+      '.......rrrr.......',
+      '......rRRRRr......',
+      '.....rRRrrRRr.....',
+      '......YYYYYY......',
+      '....HHSSSSSSdd....',
+      '...HHSSSSSSSSdd...',
+      '...HSSYYYYYYSSd...',
+      '...HS.kkkkkk.Sd...',
+      '...HSSSYkkYSSSd...',
+      '...HSS.SkkS.SSd...',
+      '....HSSSkkSSSd....',
+      '.....HSSSSSSd.....',
+      '......dddddd......'
+    ],
+    palette: {
+      r: '#991b1b',
+      R: '#ef4444',
+      Y: WARM_BRASS.lit,
+      H: FORGED_STEEL.hi,
+      S: FORGED_STEEL.lit,
+      d: FORGED_STEEL.dark,
+      k: '#0f172a'
+    }
+  },
+
+  // Rangers' Archery Watchtower: curved sunlit oak recurve bow & nocked emerald-fletched arrow
+  archery_bow: {
+    shape: 'shield',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#13361f',
+      bgInner: '#1b4a2b',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi
+    },
+    rows: [
+      '.......WWW........',
+      '......s..WW.......',
+      '......s...WW......',
+      '......s....WW..S..',
+      '..GG..s....WW.HSS.',
+      '.gggwwwwwwwwwwHSSS',
+      '..GG..s....WW.HSS.',
+      '......s....WW..S..',
+      '......s...WW......',
+      '......s..WW.......',
+      '.......WWW........'
+    ],
+    palette: {
+      W: OAK_WOOD.hi,
+      w: OAK_WOOD.lit,
+      s: CANVAS_CLOTH.hi,
+      G: '#4ade80',
+      g: '#22c55e',
+      H: FORGED_STEEL.hi,
+      S: FORGED_STEEL.mid
+    }
+  },
+
+  // Barnaby's Lakeside Boathouse: leaping silver-teal fish with dorsal fin & forked tail
+  boathouse_fish: {
+    shape: 'plaque',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#12324a',
+      bgInner: '#1a4563',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi,
+      rivet: '#7dd3fc'
+    },
+    rows: [
+      '........ttt.......',
+      '.tt...ttTTTtt.....',
+      '.tTt.tTTSSSSSt....',
+      '..tTttTSSSSkSSt...',
+      '..tTTTTSSSSSSStt..',
+      '..tTttTTSSSSSSt...',
+      '.tTt.tTTtSSSSt....',
+      '.tt...tt..ttt.....',
+      '..........tt......'
+    ],
+    palette: {
+      t: '#0284c7',
+      T: '#38bdf8',
+      S: '#e0f2fe',
+      k: '#0f172a'
+    }
+  },
+
+  // Starfall Coastal Watchhouse: radiant golden Starfall compass rose beacon star
+  watchhouse_compass: {
+    shape: 'medallion',
+    padX: 2,
+    padTop: 2,
+    padBottom: 2,
+    frame: {
+      bg: '#10273d',
+      bgInner: '#173857',
+      trim: WARM_BRASS.lit,
+      trimHi: WARM_BRASS.hi
+    },
+    rows: [
+      '.......yy.......',
+      '.......YY.......',
+      '...c..yYYy..c...',
+      '....ccYYYYcc....',
+      '.....cYwwYc.....',
+      '.yyYYYYwwYYYYyy.',
+      '.yyYYYYwwYYYYyy.',
+      '.....cYwwYc.....',
+      '....ccYYYYcc....',
+      '...c..yYYy..c...',
+      '.......YY.......',
+      '.......yy.......'
+    ],
+    palette: {
+      w: LANTERN_GLOW.core,
+      y: WARM_BRASS.hi,
+      Y: WARM_BRASS.lit,
+      c: '#7dd3fc'
+    }
   }
-  const boardW = textW + 10;
-  const boardH = 11;
+};
+
+function drawPixelIcon(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  rows: string[],
+  palette: Record<string, string>
+): void {
+  for (let ry = 0; ry < rows.length; ry++) {
+    const row = rows[ry];
+    for (let rx = 0; rx < row.length; rx++) {
+      const ch = row[rx];
+      if (ch === '.' || ch === ' ') continue;
+      const col = palette[ch];
+      if (col) px(ctx, x0 + rx, y0 + ry, col, 1, 1);
+    }
+  }
+}
+
+/**
+ * Renders a sculpted 32px/tile architectural logo emblem (plaque, heraldic shield, or medallion)
+ * with crisp 1px world ink, beveled trim, and a handcrafted pixel-art themed icon — zero text banners.
+ */
+function drawThemedLogo(ctx: CanvasRenderingContext2D, centerX: number, topY: number, kind: BuildingEmblemKind): void {
+  const spec = BUILDING_EMBLEMS[kind];
+  const iconH = spec.rows.length;
+  const iconW = spec.rows[0]?.length ?? 12;
+  const boardW = iconW + spec.padX * 2;
+  const boardH = iconH + spec.padTop + spec.padBottom;
   const bx = Math.round(centerX - boardW / 2);
   const by = Math.round(topY);
+  const { frame } = spec;
+  const trimHi = frame.trimHi ?? frame.trim;
 
-  // Subtle under-board drop shadow + crisp 1px world ink silhouette
-  px(ctx, bx, by + boardH + 1, 'rgba(18, 13, 10, 0.34)', boardW + 1, 1);
-  px(ctx, bx - 1, by, O, boardW + 2, boardH);
-  px(ctx, bx, by - 1, O, boardW, boardH + 2);
-  px(ctx, bx, by, pal.trim, boardW, boardH);
-  px(ctx, bx + 1, by + 1, pal.bg, boardW - 2, boardH - 2);
-  // Subtle sunlit upper trim glint & inner recessed top cavity shadow
-  px(ctx, bx + 1, by, 'rgba(255, 250, 224, 0.32)', boardW - 2, 1);
-  px(ctx, bx + 1, by + 1, 'rgba(10, 8, 6, 0.30)', boardW - 2, 1);
-
-  const rv = pal.rivet ?? pal.trim;
-  px(ctx, bx + 2, by + 2, rv, 1, 1);
-  px(ctx, bx + boardW - 3, by + 2, rv, 1, 1);
-  px(ctx, bx + 2, by + boardH - 3, rv, 1, 1);
-  px(ctx, bx + boardW - 3, by + boardH - 3, rv, 1, 1);
-
-  let cx = bx + 5;
-  const ty = by + 3;
-  for (const ch of letters) {
-    const g = MINI_GLYPHS[ch] ?? MINI_GLYPHS[' '];
-    for (let ry = 0; ry < g.length; ry++) {
-      for (let rx = 0; rx < g[ry].length; rx++) {
-        if (g[ry][rx] === '1') {
-          px(ctx, cx + rx, ty + ry, pal.text, 1, 1);
-        }
+  if (spec.shape === 'shield') {
+    // Heraldic crest shield with straight crest crown and gently tapered lower point
+    const taperRows = 4;
+    for (let r = 0; r < boardH; r++) {
+      const distFromBottom = boardH - 1 - r;
+      const inset = distFromBottom < taperRows ? taperRows - distFromBottom : 0;
+      const rx = bx + inset;
+      const rw = boardW - inset * 2;
+      const y = by + r;
+      px(ctx, rx - 1, y, O, rw + 2, 1);
+      if (r === 0) px(ctx, rx, y - 1, O, rw, 1);
+      if (r === boardH - 1) {
+        px(ctx, rx, y + 1, O, rw, 1);
+        px(ctx, rx, y + 2, 'rgba(18, 13, 10, 0.30)', rw, 1);
+      }
+      px(ctx, rx, y, frame.trim, rw, 1);
+      if (r === 0) px(ctx, rx + 1, y, trimHi, Math.max(1, rw - 2), 1);
+      if (r > 0 && r < boardH - 1 && rw > 2) {
+        px(ctx, rx + 1, y, r < Math.floor(boardH * 0.5) && frame.bgInner ? frame.bgInner : frame.bg, rw - 2, 1);
       }
     }
-    cx += g[0].length + 1;
+    px(ctx, bx + 1, by + 1, 'rgba(10, 8, 6, 0.28)', boardW - 2, 1);
+  } else if (spec.shape === 'medallion') {
+    // Rounded architectural medallion with chamfered 2px corners & recessed jewel well
+    for (let r = 0; r < boardH; r++) {
+      const inset =
+        r === 0 || r === boardH - 1 ? 3 : r === 1 || r === boardH - 2 ? 1 : 0;
+      const rx = bx + inset;
+      const rw = boardW - inset * 2;
+      const y = by + r;
+      px(ctx, rx - 1, y, O, rw + 2, 1);
+      if (r === 0) px(ctx, rx, y - 1, O, rw, 1);
+      if (r === boardH - 1) {
+        px(ctx, rx, y + 1, O, rw, 1);
+        px(ctx, rx, y + 2, 'rgba(18, 13, 10, 0.30)', rw, 1);
+      }
+      px(ctx, rx, y, frame.trim, rw, 1);
+      if (r === 0) px(ctx, rx + 1, y, trimHi, Math.max(1, rw - 2), 1);
+      if (r > 0 && r < boardH - 1 && rw > 2) {
+        px(ctx, rx + 1, y, r < Math.floor(boardH * 0.45) && frame.bgInner ? frame.bgInner : frame.bg, rw - 2, 1);
+      }
+    }
+    px(ctx, bx + 2, by + 1, 'rgba(10, 8, 6, 0.25)', boardW - 4, 1);
+  } else {
+    // Chamfered riveted fascia plaque (matches forged iron / oak / marble storefronts)
+    px(ctx, bx, by + boardH + 1, 'rgba(18, 13, 10, 0.34)', boardW + 1, 1);
+    px(ctx, bx - 1, by, O, boardW + 2, boardH);
+    px(ctx, bx, by - 1, O, boardW, boardH + 2);
+    px(ctx, bx, by, frame.trim, boardW, boardH);
+    px(ctx, bx + 1, by + 1, frame.bg, boardW - 2, boardH - 2);
+    if (frame.bgInner) {
+      px(ctx, bx + 1, by + 2, frame.bgInner, boardW - 2, Math.max(1, Math.floor((boardH - 4) * 0.5)));
+    }
+    px(ctx, bx + 1, by, trimHi, boardW - 2, 1);
+    px(ctx, bx + 1, by + 1, 'rgba(10, 8, 6, 0.28)', boardW - 2, 1);
+    const rv = frame.rivet ?? frame.trim;
+    px(ctx, bx + 1, by + 1, rv, 1, 1);
+    px(ctx, bx + boardW - 2, by + 1, rv, 1, 1);
+    px(ctx, bx + 1, by + boardH - 2, rv, 1, 1);
+    px(ctx, bx + boardW - 2, by + boardH - 2, rv, 1, 1);
   }
+
+  drawPixelIcon(ctx, bx + spec.padX, by + spec.padTop, spec.rows, spec.palette);
 }
 
 /**
@@ -519,19 +1045,32 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
           px(ctx, 88 - inner, y, '#243a61', inner * 2, 1);
         }
       }
-      fillPixelEllipse(ctx, 88, 47, 6, 6, O);
-      fillPixelEllipse(ctx, 88, 47, 5, 5, WARM_BRASS.mid);
-      fillPixelEllipse(ctx, 87, 46, 3, 3, WARM_BRASS.hi);
-      px(ctx, 87, 45, WARM_BRASS.deep, 2, 4);
+      // Royal Golden Crown ornament inside the classical pediment
+      drawPixelIcon(
+        ctx,
+        83,
+        43,
+        [
+          '..y..y..y..',
+          '.yY.yYy.Yy.',
+          '.YYYYYYYYY.',
+          '.YYrYYYRY..',
+          '.YyyyyyyyY.',
+          '..ddddddd..'
+        ],
+        {
+          y: WARM_BRASS.hi,
+          Y: WARM_BRASS.lit,
+          d: WARM_BRASS.deep,
+          r: '#ef4444',
+          R: '#38bdf8'
+        }
+      );
 
-      // Entablature frieze beam reading BANK
+      // Entablature frieze beam bearing stacked gold coins & vault key emblem
       px(ctx, 47, 53, O, 82, 11);
       px(ctx, 48, 54, ROYAL_LIMESTONE.lit, 80, 9);
-      drawPlaque(ctx, 88, 53, 'BANK', {
-        bg: '#1c2f52',
-        trim: WARM_BRASS.lit,
-        text: WARM_BRASS.hi
-      });
+      drawThemedLogo(ctx, 88, 53, 'bank_vault');
 
       // Recessed shadowy portico porch + ornate double bronze-oak vault doors
       px(ctx, 55, 64, '#362e27', 66, 44);
@@ -759,12 +1298,8 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         frame: WROUGHT_IRON.deep
       });
 
-      drawPlaque(ctx, 45, 50, 'FORGE', {
-        bg: '#261712',
-        trim: WARM_BRASS.mid,
-        text: LANTERN_GLOW.bright,
-        rivet: LANTERN_GLOW.ember
-      });
+      // Riveted wrought-iron anvil & smithing hammer logo centered above the forge entrance
+      drawThemedLogo(ctx, 51, 57, 'forge_anvil');
     })
   );
 
@@ -910,17 +1445,13 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         metal: WARM_BRASS.lit
       });
 
-      // Wrought-iron hanging signboard on right eave + central SHOP plaque
+      // Wrought-iron hanging signboard on right eave + central merchant coin-pouch emblem
       px(ctx, 99, 69, O, 10, 2);
       px(ctx, 102, 71, O, 7, 8);
       px(ctx, 103, 72, OAK_WOOD.mid, 5, 6);
       px(ctx, 104, 74, WARM_BRASS.lit, 3, 2);
 
-      drawPlaque(ctx, 56, 60, 'SHOP', {
-        bg: '#6e1d1b',
-        trim: WARM_BRASS.lit,
-        text: WARM_BRASS.hi
-      });
+      drawThemedLogo(ctx, 56, 54, 'shop_pouch');
     })
   );
 
@@ -1021,7 +1552,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 55, 2, WARM_BRASS.hi, 2, 11);
       px(ctx, 55, 6, '#7dd3fc', 2, 2);
 
-      // Arched Oak-and-Rune Tower Door + MAGE plaque
+      // Arched Oak-and-Rune Tower Door & Starry Wizard Hat Crest
       drawEntranceDoor(ctx, 44, 103, 24, 37, {
         frame: '#4f4b63',
         wood: '#3a2a54',
@@ -1029,12 +1560,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         woodDark: '#231836',
         metal: '#7dd3fc'
       });
-      drawPlaque(ctx, 56, 65, 'MAGE', {
-        bg: '#1c1842',
-        trim: '#7dd3fc',
-        text: '#e0f2fe',
-        rivet: WARM_BRASS.hi
-      });
+      drawThemedLogo(ctx, 56, 69, 'mage_hat');
     })
   );
 
@@ -1130,24 +1656,14 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         px(ctx, 49 + d, 84 + d, OAK_WOOD.deep, 1, 2);
         px(ctx, 60 - d, 84 + d, OAK_WOOD.deep, 1, 2);
       }
-      // Golden paw medallion above barn doors
-      fillPixelEllipse(ctx, 47, 67, 7, 6, O);
-      fillPixelEllipse(ctx, 47, 67, 6, 5, OAK_WOOD.dark);
-      px(ctx, 45, 67, WARM_BRASS.hi, 4, 3);
-      px(ctx, 44, 65, WARM_BRASS.hi, 1, 2);
-      px(ctx, 46, 64, WARM_BRASS.hi, 2, 2);
-      px(ctx, 49, 65, WARM_BRASS.hi, 1, 2);
+      // Carved Golden Paw Print Medallion centered cleanly above the double barn doors
+      drawThemedLogo(ctx, 47, 59, 'pet_paw');
 
-      // Cozy barn window & PETS plaque
+      // Cozy barn window
       drawDetailWindow(ctx, 14, 78, 12, 12, {
         glass: '#4ade80',
         glow: '#dcfce7',
         frame: OAK_WOOD.deep
-      });
-      drawPlaque(ctx, 47, 49, 'PETS', {
-        bg: '#1c4a2a',
-        trim: WARM_BRASS.lit,
-        text: WARM_BRASS.hi
       });
     })
   );
@@ -1260,7 +1776,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         px(ctx, bx + 2, 89, '#991b1b', 3, 2);
       }
 
-      // Grand Double Guild Doors & GUILD Plaque
+      // Grand Double Guild Doors & Crossed-Swords Guild Crest
       drawEntranceDoor(
         ctx,
         44,
@@ -1276,11 +1792,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         },
         true
       );
-      drawPlaque(ctx, 56, 56, 'GUILD', {
-        bg: '#5c1412',
-        trim: WARM_BRASS.lit,
-        text: WARM_BRASS.hi
-      });
+      drawThemedLogo(ctx, 56, 59, 'guild_crest');
     })
   );
 
@@ -1376,7 +1888,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         }
       }
 
-      // Sanctuary Arched Door & HEAL Plaque
+      // Sanctuary Arched Door & Glowing Emerald Potion Emblem
       drawEntranceDoor(ctx, 44, 86, 24, 38, {
         frame: WEATHERED_STONE.dark,
         wood: '#335c45',
@@ -1384,12 +1896,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         woodDark: '#1e3a2b',
         metal: WARM_BRASS.lit
       });
-      drawPlaque(ctx, 56, 65, 'HEAL', {
-        bg: '#123d28',
-        trim: '#4ade80',
-        text: '#ecfdf5',
-        rivet: WARM_BRASS.hi
-      });
+      drawThemedLogo(ctx, 56, 66, 'sanctuary_potion');
       drawClusteredShrub(ctx, 13, baseY, '#f9a8d4', '#a7f3d0');
       drawClusteredShrub(ctx, 99, baseY, '#a7f3d0', '#f9a8d4');
     })
@@ -1455,7 +1962,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         flowers: ['#fb7185', '#f43f5e', LANTERN_GLOW.bright]
       });
 
-      // Elegant Arched Boutique Entrance & SALON Plaque
+      // Elegant Arched Boutique Entrance & Open Salon Scissors Emblem
       drawEntranceDoor(ctx, 44, 82, 24, 34, {
         frame: WARM_BRASS.deep,
         wood: '#702459',
@@ -1463,12 +1970,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         woodDark: '#471538',
         metal: WARM_BRASS.hi
       });
-      drawPlaque(ctx, 56, 56, 'SALON', {
-        bg: '#4a1842',
-        trim: '#f9a8d4',
-        text: '#fff1f7',
-        rivet: WARM_BRASS.hi
-      });
+      drawThemedLogo(ctx, 56, 52, 'salon_scissors');
     })
   );
 
@@ -1539,7 +2041,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       drawArchedWindow(ctx, 18, 74, 16, 27, [WARM_BRASS.dark, LANTERN_GLOW.bright, LANTERN_GLOW.core], '#6e5c42');
       drawArchedWindow(ctx, 78, 74, 16, 27, [WARM_BRASS.dark, LANTERN_GLOW.bright, LANTERN_GLOW.core], '#6e5c42');
 
-      // Carved Mahogany Double Library Doors & TOME Plaque
+      // Carved Mahogany Double Library Doors & Open Tome Emblem
       drawEntranceDoor(
         ctx,
         43,
@@ -1555,11 +2057,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         },
         true
       );
-      drawPlaque(ctx, 56, 61, 'TOME', {
-        bg: '#1c3b47',
-        trim: WARM_BRASS.lit,
-        text: WARM_BRASS.hi
-      });
+      drawThemedLogo(ctx, 56, 62, 'library_book');
     })
   );
 
@@ -1675,11 +2173,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       }
       px(ctx, 57, 81, WROUGHT_IRON.dark, 30, 2);
 
-      drawPlaque(ctx, 72, 51, 'KEEP', {
-        bg: '#1e293b',
-        trim: WARM_BRASS.lit,
-        text: '#f8fafc'
-      });
+      drawThemedLogo(ctx, 72, 51, 'knight_helm');
     })
   );
 
@@ -1763,7 +2257,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 49, 1, WARM_BRASS.hi, 2, 3);
       px(ctx, 61, 1, WARM_BRASS.hi, 2, 3);
 
-      // Arched Ranger Lodge Door, BOWS Plaque & Grounded Woodland Shrubs
+      // Arched Ranger Lodge Door, Bow & Arrow Emblem & Grounded Woodland Shrubs
       drawEntranceDoor(ctx, 44, 95, 24, 37, {
         frame: OAK_WOOD.deep,
         wood: OAK_WOOD.dark,
@@ -1771,11 +2265,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         woodDark: OAK_WOOD.deep,
         metal: '#4ade80'
       });
-      drawPlaque(ctx, 56, 75, 'BOWS', {
-        bg: '#163d24',
-        trim: WARM_BRASS.lit,
-        text: '#dcfce7'
-      });
+      drawThemedLogo(ctx, 56, 76, 'archery_bow');
       drawClusteredShrub(ctx, 21, baseY, LANTERN_GLOW.bright);
       drawClusteredShrub(ctx, 91, baseY, '#93c5fd');
     })
@@ -1876,7 +2366,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 76, 77, '#dc2626', 2, 3);
       fillPixelEllipse(ctx, 73, 78, 2, 2, '#6d7b85');
 
-      // Boathouse Arched Cedar Door & BAIT Plaque
+      // Boathouse Arched Cedar Door & Leaping Fish Emblem
       drawEntranceDoor(ctx, 37, 68, 24, 33, {
         frame: AGED_WOOD.deep,
         wood: OAK_WOOD.mid,
@@ -1884,12 +2374,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         woodDark: OAK_WOOD.dark,
         metal: '#7dd3fc'
       });
-      drawPlaque(ctx, 49, 52, 'BAIT', {
-        bg: '#153a54',
-        trim: WARM_BRASS.lit,
-        text: WARM_BRASS.hi,
-        rivet: '#7dd3fc'
-      });
+      drawThemedLogo(ctx, 49, 52, 'boathouse_fish');
     })
   );
 
@@ -2068,13 +2553,8 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         true
       );
 
-      // Crisp Open-Counter Carved Navy-and-Gold WATCH Signboard on central eave header
-      drawPlaque(ctx, 56, 61, 'WATCH', {
-        bg: '#132d45',
-        trim: WARM_BRASS.lit,
-        text: WARM_STUCCO.hi,
-        rivet: '#7dd3fc'
-      });
+      // Golden Starfall compass rose medallion centered on the central eave header
+      drawThemedLogo(ctx, 56, 62, 'watchhouse_compass');
 
       // Hand-clustered coastal garden shrubs hugging left & right stone plinth corners into meadow turf
       drawClusteredShrub(ctx, 11, baseY, LANTERN_GLOW.bright, '#93c5fd');
