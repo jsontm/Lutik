@@ -138,7 +138,7 @@ import {
   type PetTrailState
 } from './petSprites';
 import { BUILDING_BASE_PAD_PX, BUILDING_EAVE_PAD_TILES } from './buildingSprites';
-import { buildOrganicTerrainImageData, isArchitecturalOverlayTile } from './organicTerrain';
+import { buildOrganicTerrainImageData, isArchitecturalOverlayTile, type OrganicStoneStyle } from './organicTerrain';
 import { hash2d } from './pixelArt';
 import {
   INTERIOR_PROPS,
@@ -18893,16 +18893,16 @@ export class WorldRenderer {
         }
       }
       // Step-out doorway connector: Valenhold buildings join cobblestone plazas; rural/coastal cottages either
-      // bridge cleanly via stepping stones to an adjacent stone square or open onto a single cozy trail tile!
+      // bridge cleanly via stepping stones to an adjacent stone square/dirt road or open onto a cozy trail tile!
       const doorTileX = b.x + Math.floor(b.w / 2);
       if (isValenhold) {
         buildingApronSet.add(`${doorTileX},${b.y + b.h + 1}`);
       } else {
         const southTile = this.map.tiles[b.y + b.h + 1]?.[doorTileX];
         const apronRaw = this.map.tiles[b.y + b.h]?.[doorTileX];
-        if (apronRaw === 'grass' && southTile === 'stone') {
+        if (apronRaw === 'grass' && (southTile === 'stone' || southTile === 'path')) {
           steppingStoneWalkBuildings.push(b);
-        } else {
+        } else if (apronRaw === 'grass') {
           buildingApronSet.add(`${doorTileX},${b.y + b.h}`);
           buildingApronSet.add(`${doorTileX},${b.y + b.h + 1}`);
         }
@@ -18934,6 +18934,24 @@ export class WorldRenderer {
     const isWaterOrBridge = (t: TileType | null): boolean => t === 'water' || t === 'bridge';
 
     if (!this.map.isInterior) {
+      // Choose authentic surface masonry per location type:
+      // - civic: fitted medieval flagstones for walled towns & stone harbor quays
+      // - quarry: rough-hewn fractured granite bedrock for mountain/cliff ore outcrops
+      // - ruin: weathered, cracked, moss-creviced ancient stonework for sanctuaries & ruins
+      const mid = this.map.id;
+      const stoneStyle: OrganicStoneStyle =
+        isValenhold || mid === 'tutorial_harbor'
+          ? 'civic'
+          : mid === 'tutorial_grove' ||
+              mid === 'meadows' ||
+              mid === 'sunbrook_crossing' ||
+              mid === 'ironpeak' ||
+              mid === 'ironpeak_depths' ||
+              mid === 'frostpeak_summit' ||
+              mid === 'glacier_ridge'
+            ? 'quarry'
+            : 'ruin';
+
       // 1A. Continuous domain-warped 16-bit organic pixel-art ground with 128x128 seamless sheets
       //     and transparent curved water cutouts so animated water shines right through curved shores!
       const organicImg = buildOrganicTerrainImageData(cctx, {
@@ -18941,6 +18959,7 @@ export class WorldRenderer {
         height: this.map.height,
         isValenhold,
         isCaldera,
+        stoneStyle,
         effectiveGroundAt
       });
       cctx.putImageData(organicImg, padX, padTop);

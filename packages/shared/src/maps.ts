@@ -232,29 +232,26 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 29, 9, 30, 14, 'stone');
   paintRect(tiles, 28, 4, 30, 5, 'wall');
 
-  // 5. NE Arcane Spire (Archmage Selene's Magical Tower — 3x2) & Slayer Watchpost (Vex)
-  paintRect(tiles, 36, 5, 40, 6, 'stone');
+  // 5. NE Arcane Spire (Archmage Selene's Magical Tower — 3x2) & Slayer Watchpost (Vex) connected cleanly
+  paintRect(tiles, 35, 5, 40, 10, 'stone');
   paintRect(tiles, 37, 3, 39, 4, 'wall');
-  paintRect(tiles, 35, 8, 40, 10, 'stone');
 
-  // 6. SW Sparring Yard, Valenhold Pet Sanctuary (3x2), Mira's Royal Boutique (3x2) & Valenhold Harbor Cove
-  paintRect(tiles, 11, 17, 16, 19, 'stone');
-  // Valenhold Pet & Mount Sanctuary (SW Lakeside Courtyard — 3x2 timber lodge + stone lane north to West Avenue)
-  paintRect(tiles, 4, 21, 8, 22, 'stone');
+  // 6. SW Sparring Yard (flush with Central Plaza), Pet Sanctuary (3x2), Mira's Boutique (3x2) & Valenhold Harbor Quay
+  paintRect(tiles, 11, 17, 17, 19, 'stone');
+  // Valenhold Pet & Mount Sanctuary (SW Courtyard — connected north to West Ave AND east to Harbor & Boutique!)
+  paintRect(tiles, 4, 21, 11, 22, 'stone');
   paintRect(tiles, 6, 17, 7, 18, 'stone');
   paintRect(tiles, 5, 19, 7, 20, 'wall');
-  // Mira's Royal Boutique Plaza + stone promenade east to Grand Exchange
-  paintRect(tiles, 12, 23, 20, 25, 'stone');
+  // Mira's Royal Boutique Plaza + continuous stone promenade connecting Harbor Quay -> Boutique -> Grand Exchange
+  paintRect(tiles, 10, 23, 20, 25, 'stone');
   paintRect(tiles, 13, 21, 15, 22, 'wall');
-  // Southwest Harbor Cove opening to the western sea + Fishing Jetty + Starfall Arrival Harbor Dock
+  // Southwest Harbor Cove opening to the western sea + Fishing Jetty + Solid Stone Harbor Seawall Quay
   paintRect(tiles, 0, 24, 9, 31, 'water');
-  tiles[30][10] = 'sand';
-  tiles[31][10] = 'sand';
   // Northern fishing jetty (Village Pond Lv.1 spot sits in water at x=8, y=25 right off the jetty!)
   tiles[25][9] = 'bridge';
-  // Valenhold Harbor Dock (wooden pier at x=5..10, y=28..29) + stone quay promenade up to Boutique & Plaza
+  // Valenhold Harbor Dock (wooden pier at x=5..10, y=28..29) bolted directly onto the stone seawall quay
   paintRect(tiles, 5, 28, 10, 29, 'bridge');
-  paintRect(tiles, 10, 24, 11, 29, 'stone');
+  paintRect(tiles, 10, 24, 11, 30, 'stone');
 
   // 7. South-Central Brick Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
   paintRect(tiles, 17, 19, 20, 22, 'stone');
@@ -265,9 +262,10 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 28, 17, 29, 18, 'stone');
   paintRect(tiles, 22, 22, 26, 22, 'stone');
   paintRect(tiles, 27, 19, 29, 20, 'wall');
-  // Valenhold Grand Library (SE Scholar Square — 3x2 library hall + marble courtyard + north stone walk)
+  // Valenhold Grand Library (SE Scholar Square — 2-tile north walk to Shop + south link to Grand Exchange!)
   paintRect(tiles, 27, 28, 31, 29, 'stone');
-  paintRect(tiles, 29, 25, 29, 25, 'stone');
+  paintRect(tiles, 23, 28, 27, 29, 'stone');
+  paintRect(tiles, 28, 25, 29, 25, 'stone');
   paintRect(tiles, 28, 26, 30, 27, 'wall');
 
   // 9. SE Martial Precinct — Knight's Tiny Fortress (4x2) & Bowman's Archery Tower (3x2)
@@ -670,23 +668,31 @@ function buildMeadows(): ZoneBlueprint {
   paintRect(tiles, 58, 45, 66, 45, 'water');
 
   // ── 1. Carved Hidden Copper Quarry Cove (NW Cliff Amphitheater) & NE Acorn Ridge Bluff ──
-  // NW Cliff Amphitheater framing a recessed stone quarry floor (x=3..9, y=2..5)
+  // NW Cliff Amphitheater framing a rugged fractured stone quarry floor (x=3..9, y=2..5)
   paintRect(tiles, 1, 1, 11, 1, 'cliff');
   paintRect(tiles, 1, 2, 2, 5, 'cliff');
   paintRect(tiles, 10, 2, 11, 3, 'cliff');
   paintRect(tiles, 3, 2, 9, 5, 'stone');
-  paintRect(tiles, 5, 6, 8, 7, 'path');
+  tiles[5][3] = 'grass';
+  tiles[5][9] = 'grass';
+  paintWindingPath(tiles, [
+    [6, 6],
+    [7, 8]
+  ], 1, 'path');
 
-  // NE Acorn Ridge Rocky Highland Bluff overlooking the birch & boar woods
+  // NE Acorn Ridge Rocky Highland Bluff overlooking the untamed birch & boar woods
   paintRect(tiles, 61, 1, 66, 2, 'cliff');
   paintRect(tiles, 64, 3, 66, 4, 'cliff');
   paintRect(tiles, 59, 3, 63, 5, 'stone');
+  tiles[5][59] = 'grass';
+  tiles[3][59] = 'grass';
 
   // Scenic corner shoreline bends
   paintRect(tiles, 1, 43, 3, 44, 'water');
   paintRect(tiles, 63, 44, 66, 44, 'water');
 
-  // ── 2. Organic Winding King's Road & Branching Adventure Trails (no 90° box grids!) ──
+  // ── 2. One True Winding King's Road & Two Regional Forks (wild open meadow off-road!) ──
+  // Main Valenhold -> Old Mill Crossroads -> Sunlit Brook Bridge -> Briarwood Thicket trade road
   paintWindingPath(tiles, [
     [1, 22],
     [10, 21],
@@ -694,46 +700,36 @@ function buildMeadows(): ZoneBlueprint {
     [26, 22],
     [34, 22],
     [43, 22],
-    [51, 24],
+    [51, 23],
     [59, 21],
     [66, 22]
   ], 2, 'path');
 
-  // Winding NW Quarry & Northern Waterfall Loop
+  // North Regional Fork climbing from Old Mill Crossroads past Watchtower Ruins toward Sunbrook Crossing
   paintWindingPath(tiles, [
-    [15, 21],
-    [15, 14],
-    [9, 8],
-    [7, 6]
-  ], 2, 'path');
-  paintWindingPath(tiles, [
-    [15, 11],
-    [23, 10],
-    [32, 10],
-    [37, 10],
-    [45, 11],
-    [54, 9],
-    [56, 15],
-    [55, 22]
+    [31, 20],
+    [31, 13],
+    [30, 6],
+    [31, 0]
   ], 2, 'path');
 
-  // Winding Southern Slime Lagoon & Tuskroot Orchard Loop
+  // Southeast Frontier Trail branching softly off the King's Road toward Blightwood Glade
   paintWindingPath(tiles, [
-    [18, 23],
-    [20, 29],
-    [20, 34],
-    [28, 36],
-    [37, 35],
-    [46, 36],
-    [54, 35],
-    [55, 28],
-    [55, 23]
-  ], 2, 'path');
+    [49, 24],
+    [53, 30],
+    [55, 37],
+    [55, 44]
+  ], 1, 'path');
 
-  // ── 3. Central Landmark: Rounded Old Mill Cobblestone Plaza & Ancient Watchtower Ruins ──
-  paintOrganicEllipse(tiles, 31.5, 22.5, 4.2, 3.0, 'stone');
-  // Weathered Watchtower Stone Ruins just north of the crossroads (open walkable interior)
-  paintRect(tiles, 29, 14, 34, 18, 'stone');
+  // Subtle short worn footpath touches beside off-road bridges & Angler's Jetty (wild grass everywhere else!)
+  paintRect(tiles, 35, 10, 39, 10, 'path');
+  paintRect(tiles, 37, 35, 40, 35, 'path');
+
+  // ── 3. Central Landmark: Old Mill Country Dirt Crossroads & Ancient Watchtower Ruins ──
+  // Warm beaten-earth crossroads clearing (zero random city-brick island in the meadow!)
+  paintOrganicEllipse(tiles, 31.5, 22.5, 4.0, 2.8, 'path');
+  // Weathered Watchtower Stone Ruins just north of the crossroads (crumbling stone walls + rocky floor)
+  paintOrganicEllipse(tiles, 31.5, 16.0, 3.0, 2.2, 'stone');
   tiles[14][29] = 'wall';
   tiles[14][30] = 'wall';
   tiles[14][33] = 'wall';
@@ -742,18 +738,16 @@ function buildMeadows(): ZoneBlueprint {
   tiles[15][34] = 'wall';
   tiles[17][29] = 'wall';
   tiles[17][34] = 'wall';
-  // Flagstone walk ascending from crossroads through the ancient ruin archway
-  paintRect(tiles, 31, 18, 32, 20, 'stone');
 
   // ── 4. Organic Southwest Slime Lagoon, Sandy Cove & Angler's Jetty (Lv.1–2) ──
   paintOrganicEllipse(tiles, 13.5, 34.5, 5.1, 4.3, 'sand');
   paintOrganicEllipse(tiles, 13.5, 34.5, 4.1, 3.5, 'water');
   // Keep Slime Crack lair entry at (12, 29) & north Sunleaf bank crisp on grassy turf
   paintRect(tiles, 8, 28, 16, 30, 'grass');
-  // Wooden angler's jetty jutting into Slime Lagoon from the east shore
+  // Wooden angler's jetty jutting into Slime Lagoon from the east shore + short bank approach
   tiles[34][17] = 'bridge';
   tiles[34][18] = 'bridge';
-  paintRect(tiles, 19, 34, 21, 35, 'path');
+  tiles[34][19] = 'path';
 
   // ── 5. Northern Waterfall Cliff & Meandering Sunlit Brook (Natural Divide: Slimes W vs Boars E) ──
   // Northern rocky cliff shelf immediately north of the plunge pool -> triggers live animated waterfall!
@@ -774,27 +768,22 @@ function buildMeadows(): ZoneBlueprint {
   paintRect(tiles, 39, 22, 40, 23, 'bridge'); // King's Road Main Bridge
   paintRect(tiles, 38, 35, 39, 36, 'bridge'); // South Fisherman's Crossing (Slime Pond <-> Tuskroot Orchard)
 
-  // Mossy old orchard boundary wall ruins in Southeast Tuskroot Orchard (Moonpetal shade sanctuary)
+  // Mossy old orchard boundary wall ruins in Southeast Tuskroot Orchard (shady wild turf, no brick slab!)
   tiles[31][56] = 'wall';
   tiles[31][57] = 'wall';
   tiles[32][57] = 'wall';
-  paintRect(tiles, 55, 38, 59, 41, 'stone');
 
   // ── 6. Open West (Valenhold), East (Briarwood), North (Sunbrook Crossing) & Southeast (Blightwood Glade) Road Mouths ──
   tiles[22][0] = 'path';
   tiles[23][0] = 'path';
   tiles[22][67] = 'path';
   tiles[23][67] = 'path';
-  // North Crossing Trail ascending from Clover/Watchtower loop toward Sunbrook Crossing
-  paintWindingPath(tiles, [
-    [31, 10],
-    [30, 5],
-    [31, 0]
-  ], 2, 'path');
   tiles[0][31] = 'path';
   tiles[0][32] = 'path';
-  // Southeast Orchard Trail descending from Tuskroot Orchard toward Blightwood Glade
-  paintRect(tiles, 55, 36, 56, 45, 'path');
+  tiles[45][55] = 'path';
+  tiles[45][56] = 'path';
+  tiles[44][55] = 'path';
+  tiles[44][56] = 'path';
 
   return {
     map: {
@@ -1337,27 +1326,47 @@ function buildMirrorlake(): ZoneBlueprint {
   paintRect(tiles, 0, 1, 0, 21, 'water');
   paintRect(tiles, 0, 21, 25, 21, 'water');
 
-  // Intimate crescent alpine lake with sandy cove beach & grassy fishing points
+  // Intimate organic crescent alpine lake with sandy cove beach & grassy willow headlands
   paintRect(tiles, 3, 4, 21, 17, 'water');
   paintRect(tiles, 3, 4, 5, 5, 'grass');
+  tiles[6][3] = 'grass';
   paintRect(tiles, 19, 4, 21, 5, 'grass');
+  tiles[6][21] = 'grass';
   paintRect(tiles, 3, 16, 6, 17, 'sand');
+  tiles[15][3] = 'sand';
   paintRect(tiles, 7, 17, 12, 18, 'sand');
   paintRect(tiles, 19, 16, 21, 17, 'grass');
+  tiles[15][21] = 'grass';
   paintRect(tiles, 11, 4, 14, 5, 'grass');
 
-  // Scenic dirt trails encircling the cove from Valenhold West Gate (x=31, y=10..11)
-  paintRect(tiles, 22, 10, 31, 11, 'path');
-  paintRect(tiles, 22, 2, 23, 19, 'path');
-  paintRect(tiles, 6, 2, 23, 3, 'path');
-  paintRect(tiles, 5, 18, 23, 19, 'path');
-  paintRect(tiles, 1, 6, 2, 16, 'path');
-  paintRect(tiles, 2, 5, 7, 6, 'path');
+  // Natural gently winding lakeside walking trail from Valenhold Gate to Barnaby's Boathouse,
+  // East Pier, and curving smoothly around the cove (zero rigid 90° box-grid!)
+  paintWindingPath(tiles, [
+    [31, 10],
+    [27, 10],
+    [23, 10]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [23, 9],
+    [23, 4],
+    [18, 2],
+    [12, 3]
+  ], 1, 'path');
+  paintWindingPath(tiles, [
+    [23, 12],
+    [23, 18],
+    [15, 19],
+    [9, 18]
+  ], 1, 'path');
 
-  // Cozy terracotta-brick culinary terrace south of the East Pier
-  paintRect(tiles, 25, 13, 29, 16, 'stone');
+  // Cozy packed-earth lakeside hearth clearing seamlessly connected to East Pier (no random brick slab!)
+  paintOrganicEllipse(tiles, 27.0, 14.5, 2.7, 2.2, 'path');
+  paintWindingPath(tiles, [
+    [23, 12],
+    [26, 14]
+  ], 2, 'path');
 
-  // Barnaby's Boathouse (solid 3x2 lakeside cabin tucked right behind Old Barnaby) + porch
+  // Barnaby's Boathouse (solid 3x2 lakeside cabin tucked right behind Old Barnaby) + cozy earthen porch
   paintRect(tiles, 24, 5, 26, 6, 'wall');
   paintRect(tiles, 23, 7, 27, 8, 'path');
 
@@ -1366,6 +1375,8 @@ function buildMirrorlake(): ZoneBlueprint {
   paintRect(tiles, 12, 5, 13, 7, 'bridge'); // North Cove Pier (Fly Eddy & Harpoon Deep)
   paintRect(tiles, 8, 15, 9, 17, 'bridge'); // South Lilypad & Starlight Pier
   paintRect(tiles, 3, 10, 5, 11, 'bridge'); // West Marsh Pier (Spear Dropoff)
+  tiles[10][2] = 'path';
+  tiles[11][2] = 'path';
 
   // Open East portal gap returning to Valenhold Haven
   tiles[10][31] = 'path';
@@ -1588,43 +1599,28 @@ function buildWhisperwood(): ZoneBlueprint {
   // Expansive sunlit woodland forest with mossy cliffs, waterfall silver stream & timber camp!
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // Organic winding woodland logging trails connecting Valenhold (S), Ironpeak Deep Shafts (W), & Sunbrook Crossing (E)
+  // Winding woodland logging road connecting Valenhold (S) -> Rowan's Camp -> Ironpeak Shafts (W) & Sunbrook (E)
+  // Deep timberlands remain untamed mossy forest floor instead of an artificial loop highway!
   paintWindingPath(tiles, [
     [26, 31],
     [25, 24],
-    [26, 17],
-    [26, 10],
-    [27, 6]
+    [26, 16]
   ], 2, 'path');
   paintWindingPath(tiles, [
     [0, 10],
     [9, 11],
-    [18, 10],
-    [26, 11]
+    [18, 12],
+    [25, 15]
   ], 2, 'path');
   paintWindingPath(tiles, [
-    [11, 16],
-    [21, 16],
-    [33, 16],
+    [26, 16],
+    [34, 16],
     [43, 17],
     [53, 16]
   ], 2, 'path');
-  paintWindingPath(tiles, [
-    [11, 10],
-    [10, 18],
-    [12, 24],
-    [23, 25],
-    [33, 24],
-    [42, 24],
-    [41, 15],
-    [42, 6],
-    [33, 6],
-    [27, 6]
-  ], 2, 'path');
 
-  // Central Woodcutter Camp & Brick Hearth Terrace (organic clearing)
-  paintOrganicEllipse(tiles, 26, 15.5, 4.6, 3.0, 'path');
-  paintRect(tiles, 23, 14, 25, 16, 'stone');
+  // Central Woodcutter Camp packed-earth clearing around Forester Rowan & Hearth (zero random city bricks!)
+  paintOrganicEllipse(tiles, 25.5, 15.6, 4.6, 3.0, 'path');
 
   // Tranquil NW cliff-fed woodland spring lagoon & northern waterfall pouring into Silver Stream!
   paintRect(tiles, 1, 1, 7, 1, 'cliff');
@@ -1635,7 +1631,9 @@ function buildWhisperwood(): ZoneBlueprint {
   paintRect(tiles, 33, 2, 34, 14, 'water');
   paintRect(tiles, 34, 14, 35, 18, 'water');
   paintRect(tiles, 33, 18, 34, 31, 'water');
-  // Three wooden footbridges across Whisperwood Stream
+  // Three wooden footbridges across Whisperwood Stream (+ tiny worn bank landings on off-road footbridges)
+  paintRect(tiles, 32, 6, 35, 6, 'path');
+  paintRect(tiles, 32, 24, 35, 24, 'path');
   paintRect(tiles, 33, 6, 34, 7, 'bridge');
   paintRect(tiles, 33, 16, 35, 17, 'bridge');
   paintRect(tiles, 33, 24, 34, 25, 'bridge');
@@ -1824,20 +1822,24 @@ function buildStarlightCove(): ZoneBlueprint {
   const h = 16;
   const tiles = makeGrid(w, h, 'water', 'water');
 
-  // Lush central crescent island surrounded by moonlit waters
-  paintRect(tiles, 4, 3, 19, 12, 'grass');
-  // Trim outer island corners for organic cove silhouette
-  tiles[3][4] = 'water';
-  tiles[3][5] = 'water';
-  tiles[3][18] = 'water';
-  tiles[3][19] = 'water';
-  tiles[12][4] = 'water';
-  tiles[12][19] = 'water';
+  // Lush organic crescent sanctuary island surrounded by moonlit waters
+  paintOrganicEllipse(tiles, 11.5, 7.5, 8.2, 5.2, 'grass');
+  paintRect(tiles, 5, 4, 18, 11, 'grass');
 
-  // Cobblestone Starlight Shrine & warm dirt boardwalks
-  paintRect(tiles, 10, 6, 13, 8, 'stone');
-  paintRect(tiles, 11, 8, 12, 13, 'path');
-  paintRect(tiles, 6, 7, 17, 7, 'path');
+  // Weathered mossy Starlight Shrine dais & gentle curving garden footpaths to piers
+  paintOrganicEllipse(tiles, 11.5, 7.0, 2.3, 1.8, 'stone');
+  paintWindingPath(tiles, [
+    [11, 13],
+    [11, 9]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [5, 7],
+    [9, 7]
+  ], 1, 'path');
+  paintWindingPath(tiles, [
+    [14, 7],
+    [18, 7]
+  ], 1, 'path');
 
   // Arrival South Pier + West & East Deep-Water Fishing Piers + West Shoals Crossing Pier
   paintRect(tiles, 11, 13, 12, 14, 'bridge');
@@ -2503,17 +2505,20 @@ function buildSunscorchedDunes(): ZoneBlueprint {
   const h = 20;
   const tiles = makeGrid(w, h, 'sand', 'wall');
 
-  // Golden desert caravan road
-  paintRect(tiles, 1, 8, 25, 10, 'path');
+  // Subtle meandering desert caravan track (open sweeping wind-rippled golden dunes everywhere else!)
+  paintWindingPath(tiles, [
+    [1, 9],
+    [8, 9],
+    [15, 9],
+    [22, 10],
+    [26, 9]
+  ], 1, 'path');
 
-  // Nomad Oasis Sanctuary stone terrace
-  paintRect(tiles, 10, 6, 16, 9, 'stone');
+  // Weathered ancient Nomad Oasis Sanctuary sandstone dais (organic ruin stone ellipse)
+  paintOrganicEllipse(tiles, 13.0, 7.5, 3.2, 2.0, 'stone');
 
-  // Turquoise Mirage Oasis pool + wooden fishing dock
-  paintRect(tiles, 9, 11, 16, 15, 'water');
-  tiles[11][9] = 'sand';
-  tiles[15][9] = 'sand';
-  tiles[15][16] = 'sand';
+  // Organic curved turquoise Mirage Oasis lagoon + wooden fishing dock (fish_dunes_oasis at 12, 12 stays in water!)
+  paintOrganicEllipse(tiles, 12.5, 13.0, 3.8, 2.4, 'water');
   paintRect(tiles, 12, 10, 13, 11, 'bridge');
 
   // Sandstone obelisks & desert mesa ruins for tactical kiting
@@ -2715,19 +2720,14 @@ function buildFrostpeakSummit(): ZoneBlueprint {
   const h = 20;
   const tiles = makeGrid(w, h, 'snow', 'wall');
 
-  // Walkable frozen alpine glacier lake in the center basin
-  paintRect(tiles, 10, 8, 17, 13, 'ice');
-  tiles[8][10] = 'snow';
-  tiles[8][17] = 'snow';
-  tiles[13][10] = 'snow';
-  tiles[13][17] = 'snow';
+  // Walkable organic frozen alpine glacier basin in the center
+  paintOrganicEllipse(tiles, 13.5, 10.5, 4.2, 2.8, 'ice');
 
-  // Summit Watch Stone Terrace (North Sanctuary overlook)
-  paintRect(tiles, 11, 3, 16, 6, 'stone');
+  // Summit Watch rugged alpine rock overlook (quarry bedrock sheet, organic cliff-hugging shelf)
+  paintOrganicEllipse(tiles, 13.5, 4.5, 3.0, 1.9, 'stone');
 
-  // Snow-dusted stone trail ascending from Ironpeak Quarry (South)
-  paintRect(tiles, 5, 14, 7, 18, 'stone');
-  paintRect(tiles, 7, 14, 21, 15, 'snow');
+  // Natural rocky mountain pass landing ascending from Ironpeak Quarry (South)
+  paintOrganicEllipse(tiles, 6.0, 17.0, 1.6, 1.8, 'stone');
 
   // Alpine crags framing the battlefield
   tiles[6][8] = 'wall';
@@ -3131,55 +3131,35 @@ function buildBriarwoodThicket(): ZoneBlueprint {
   paintRect(tiles, 52, 1, 54, 2, 'cliff');
   paintRect(tiles, 52, 34, 54, 36, 'cliff');
 
-  // Organic winding woodland trails linking 4 exits:
-  // West (Meadows y=20..21), NW (Sunbrook y=8..9), SW-West (Blightwood Glade y=31..32), SE (Goblin Outpost x=36..37)
+  // Narrow, rugged wilderness ranger tracks linking ONLY the 4 regional exits through Kaelen's Camp
+  // (Spider Hollow, Woodland Spring, Wolf Ridge & deep briar groves stay wild untamed forest floor!)
   paintWindingPath(tiles, [
     [0, 20],
-    [10, 21],
-    [19, 20],
-    [25, 20],
-    [34, 19],
-    [43, 20]
-  ], 2, 'path'); // Main West-East Thicket Road
+    [9, 21],
+    [18, 20],
+    [25, 20]
+  ], 2, 'path'); // West Meadows Trail -> Ranger Kaelen's Frontier Camp
   paintWindingPath(tiles, [
     [0, 8],
-    [11, 9],
-    [20, 8],
-    [29, 9],
-    [37, 8],
-    [43, 8]
-  ], 2, 'path'); // North Spider Hollow & Wolf Ridge Trail
+    [10, 10],
+    [18, 13],
+    [24, 19]
+  ], 1, 'path'); // Narrow NW Sunbrook Ranger Track
   paintWindingPath(tiles, [
-    [12, 8],
-    [13, 15],
-    [12, 21],
-    [11, 27],
-    [12, 31],
-    [0, 31]
-  ], 2, 'path'); // Western Hollow Road (Sunbrook -> Meadows -> Blightwood Glade)
+    [0, 31],
+    [9, 30],
+    [17, 26],
+    [24, 21]
+  ], 1, 'path'); // Narrow SW Blightwood Hollow Footpath
   paintWindingPath(tiles, [
-    [36, 8],
-    [37, 16],
-    [36, 23],
-    [37, 29],
+    [26, 21],
+    [32, 24],
+    [35, 30],
     [36, 37]
-  ], 2, 'path'); // Eastern Frontier Trail (Wolf Ridge -> Troll Stronghold -> Goblin Outpost)
-  paintWindingPath(tiles, [
-    [24, 13],
-    [25, 20],
-    [24, 28]
-  ], 2, 'path'); // Central Briar Cut-Through
-  paintWindingPath(tiles, [
-    [12, 28],
-    [22, 29],
-    [31, 28],
-    [38, 29],
-    [43, 29]
-  ], 2, 'path'); // Southern Troll Stronghold Loop
+  ], 1, 'path'); // Rugged SE Frontier Track descending toward Goblin Outpost
 
-  // Ranger Kaelen's Frontier Outpost clearing
-  paintOrganicEllipse(tiles, 25, 20, 3.4, 2.5, 'path');
-  paintRect(tiles, 24, 19, 26, 21, 'stone');
+  // Ranger Kaelen's rustic beaten-earth frontier camp clearing (no random brick square!)
+  paintOrganicEllipse(tiles, 25.0, 20.0, 3.3, 2.4, 'path');
 
   // Waterfall-fed Shaded Woodland Spring (west-central tranquil pool crossed by wooden footbridge)
   // Mossy rock ledge north of the plunge pool triggers live animated woodland waterfall!
@@ -3194,9 +3174,8 @@ function buildBriarwoodThicket(): ZoneBlueprint {
   tiles[17][21] = 'grass';
   paintRect(tiles, 18, 17, 19, 19, 'bridge'); // Short angler's footbridge on south bank
 
-  // Mossy Ancient Troll Stronghold stone clearing (southeast)
-  paintOrganicEllipse(tiles, 42.5, 27.5, 4.6, 4.2, 'stone');
-  paintRect(tiles, 39, 24, 46, 31, 'stone');
+  // Mossy Ancient Troll Stronghold overgrown stone ruin clearing (organic broken ellipse, ruin stone style!)
+  paintOrganicEllipse(tiles, 42.5, 27.5, 4.6, 3.8, 'stone');
   tiles[24][41] = 'wall';
   tiles[24][42] = 'wall';
   tiles[24][45] = 'wall';
@@ -3204,9 +3183,8 @@ function buildBriarwoodThicket(): ZoneBlueprint {
   tiles[30][40] = 'wall';
   tiles[31][40] = 'wall';
 
-  // Carved Rocky Timber Wolf Ridge Highland Quarry (northeast — Mithril & Iron seams beneath granite bluff!)
-  paintOrganicEllipse(tiles, 44.5, 8.5, 5.1, 4.7, 'stone');
-  paintRect(tiles, 40, 4, 48, 13, 'stone');
+  // Carved Rocky Timber Wolf Ridge Highland Outcrop (jagged cliff-hugging rocky ledge — zero box slab!)
+  paintOrganicEllipse(tiles, 44.5, 8.2, 4.8, 4.2, 'stone');
   paintRect(tiles, 40, 3, 49, 3, 'cliff');
   paintRect(tiles, 49, 4, 49, 7, 'cliff');
 
@@ -3682,36 +3660,26 @@ function buildSunbrookCrossing(): ZoneBlueprint {
   // Natural valley cliffs & Sunbrook River flowing cleanly into the north/south borders
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // Organic winding orchard & river-crossing trails connecting Whisperwood (W), Meadows (S), & Briarwood (E)
+  // Natural River Crossing Road coming north from Meadows -> Scout Mara's Camp -> West (Whisperwood) & East (Briarwood)
+  // West Bank orchards stay lush wild open meadowland instead of a manicured highway loop!
+  paintWindingPath(tiles, [
+    [26, 33],
+    [26, 24],
+    [27, 16]
+  ], 2, 'path'); // South Meadow River Road -> Scout Mara's Crossing Camp
   paintWindingPath(tiles, [
     [0, 10],
     [10, 11],
-    [16, 10],
     [21, 10],
     [27, 11],
-    [36, 10],
-    [43, 11]
-  ], 2, 'path'); // North Orchard & Whisperwood Road
-  paintWindingPath(tiles, [
-    [26, 33],
-    [26, 25],
-    [27, 17],
-    [27, 11]
-  ], 2, 'path'); // South Meadow River Road -> Whispering Meadows
+    [27, 15]
+  ], 2, 'path'); // West Whisperwood Road across North Bridge
   paintWindingPath(tiles, [
     [27, 16],
     [35, 17],
     [44, 16],
     [53, 16]
-  ], 2, 'path'); // East Ridge Trail -> Briarwood Thicket
-  paintWindingPath(tiles, [
-    [10, 11],
-    [11, 17],
-    [10, 24],
-    [15, 25],
-    [20, 24],
-    [26, 25]
-  ], 2, 'path'); // West Farmstead Loop & South River Flats Bridge Lane
+  ], 1, 'path'); // Rugged East Ridge Trail -> Briarwood Thicket
 
   // Northern Waterfall Cliff pouring into S-curving Sunbrook River (triggers live animated waterfall!)
   tiles[1][21] = 'cliff';
@@ -3722,17 +3690,24 @@ function buildSunbrookCrossing(): ZoneBlueprint {
   paintRect(tiles, 20, 21, 23, 23, 'water');
   paintRect(tiles, 19, 23, 20, 33, 'water');
 
-  // Two handcrafted bridges spanning Sunbrook River
+  // Two handcrafted bridges spanning Sunbrook River (+ tiny worn bank approaches on South Footbridge)
+  paintRect(tiles, 18, 24, 21, 24, 'path');
   paintRect(tiles, 21, 10, 22, 11, 'bridge'); // North Stone-and-Timber Crossing
   paintRect(tiles, 19, 24, 20, 25, 'bridge'); // South Orchard Footbridge
 
-  // Central Riverside Crossing Campfire Plaza
-  paintOrganicEllipse(tiles, 28.0, 15.5, 3.1, 2.8, 'stone');
-  paintRect(tiles, 26, 13, 30, 18, 'stone');
+  // Central Riverside Crossing beaten-earth camp clearing around Scout Mara & Hearth (no city brick!)
+  paintOrganicEllipse(tiles, 27.6, 15.6, 3.1, 2.6, 'path');
 
-  // Carved Cliffside Copper & Iron Bluff Quarry Amphitheater (northeast rockface + stone terrace + quarry ramp)
+  // Carved Cliffside Copper & Iron Bluff Quarry Amphitheater (rugged fractured quarry bedrock + beveled edges)
   paintRect(tiles, 30, 3, 44, 8, 'stone');
-  paintRect(tiles, 35, 8, 38, 10, 'stone');
+  tiles[8][30] = 'grass';
+  tiles[8][31] = 'grass';
+  tiles[8][44] = 'grass';
+  tiles[7][44] = 'grass';
+  paintWindingPath(tiles, [
+    [36, 9],
+    [35, 14]
+  ], 1, 'path');
   paintRect(tiles, 29, 2, 45, 2, 'cliff');
   paintRect(tiles, 29, 3, 29, 6, 'cliff');
   paintRect(tiles, 45, 3, 45, 7, 'cliff');
@@ -3974,28 +3949,31 @@ function buildBlightwoodGlade(): ZoneBlueprint {
   paintRect(tiles, 0, 20, 1, 27, 'water');
   paintRect(tiles, 0, 27, 25, 27, 'water');
 
-  // Atmospheric outer ring trail around the Ancient Moat
-  paintRect(tiles, 5, 4, 32, 5, 'path');
-  paintRect(tiles, 5, 22, 32, 23, 'path');
-  paintRect(tiles, 5, 4, 6, 23, 'path');
-  paintRect(tiles, 31, 4, 32, 23, 'path');
-  // North approach from Whispering Meadows & East approach from Briarwood Thicket
-  paintRect(tiles, 18, 0, 19, 8, 'path');
-  paintRect(tiles, 28, 14, 37, 15, 'path');
+  // Rugged worn footpaths leading straight from North Meadows & East Briarwood gates to the moat bridges
+  // (Outer forest stays untamed overgrown fen grass — zero artificial race-track box!)
+  paintWindingPath(tiles, [
+    [18, 0],
+    [18, 7]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [28, 14],
+    [33, 15],
+    [37, 14]
+  ], 2, 'path');
 
-  // Dark Crescent Moat encircling the Ancient Stone Ring
-  paintRect(tiles, 10, 8, 27, 19, 'water');
-  // Central mossy Stone Sanctum Island inside the moat
-  paintRect(tiles, 13, 10, 24, 17, 'stone');
-  // Two narrow timber bridges crossing the moat (North & East)
-  paintRect(tiles, 18, 8, 19, 10, 'bridge');
-  paintRect(tiles, 24, 14, 27, 15, 'bridge');
+  // Organic Dark Fen Moat encircling the Ancient Mossy Stone Ring
+  paintOrganicEllipse(tiles, 18.5, 13.5, 9.2, 5.8, 'water');
+  // Central weathered Ancient Stone Sanctum Island inside the moat (ruin stone style!)
+  paintOrganicEllipse(tiles, 18.5, 13.5, 6.5, 4.0, 'stone');
+  // Two sturdy timber bridges crossing the curved moat (North & East)
+  paintRect(tiles, 18, 7, 19, 10, 'bridge');
+  paintRect(tiles, 24, 14, 28, 15, 'bridge');
 
-  // Ruined moss-covered standing stones framing the Ancient Ring
-  tiles[10][13] = 'wall';
-  tiles[10][24] = 'wall';
-  tiles[17][13] = 'wall';
-  tiles[17][24] = 'wall';
+  // Ruined moss-covered standing stones framing the Ancient Ring rim
+  tiles[11][13] = 'wall';
+  tiles[11][24] = 'wall';
+  tiles[16][13] = 'wall';
+  tiles[16][24] = 'wall';
 
   // Open North (Meadows) & East (Briarwood Thicket) road mouths
   tiles[0][18] = 'path';
@@ -4199,11 +4177,16 @@ function buildGoblinOutpost(): ZoneBlueprint {
   const h = 20;
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // Beaten raider stockade dirt clearing
-  paintRect(tiles, 6, 4, 22, 15, 'path');
-  paintRect(tiles, 13, 1, 14, 15, 'path');
-  paintRect(tiles, 1, 9, 22, 10, 'path');
-  paintRect(tiles, 12, 8, 16, 11, 'stone'); // Central raider firepit plaza
+  // Organic beaten-earth raider stockade clearing & rugged woodland tracks (no random brick slab!)
+  paintOrganicEllipse(tiles, 14.0, 9.8, 7.6, 5.2, 'path');
+  paintWindingPath(tiles, [
+    [13, 0],
+    [13, 6]
+  ], 2, 'path');
+  paintWindingPath(tiles, [
+    [0, 9],
+    [7, 9]
+  ], 2, 'path');
 
   // Palisade timber barricades
   tiles[5][9] = 'wall';
@@ -4546,9 +4529,14 @@ function buildMirageCanyon(): ZoneBlueprint {
   const h = 20;
   const tiles = makeGrid(w, h, 'sand', 'wall');
 
-  paintRect(tiles, 1, 9, 24, 10, 'path');
-  paintRect(tiles, 13, 3, 14, 16, 'path');
-  paintRect(tiles, 4, 13, 7, 15, 'water'); // Desert mirage spring
+  // Subtle meandering red-sand canyon trail & organic mirage desert spring (open badlands dunes!)
+  paintWindingPath(tiles, [
+    [1, 9],
+    [8, 10],
+    [15, 9],
+    [22, 10]
+  ], 1, 'path');
+  paintOrganicEllipse(tiles, 5.5, 14.0, 2.1, 1.5, 'water'); // Desert mirage spring
 
   // Sandstone spires
   tiles[5][8] = 'wall';
@@ -4645,12 +4633,10 @@ function buildGlacierRidge(): ZoneBlueprint {
   const h = 20;
   const tiles = makeGrid(w, h, 'snow', 'wall');
 
-  paintRect(tiles, 1, 9, 26, 10, 'stone');
-  paintRect(tiles, 9, 6, 18, 13, 'ice');
-  tiles[6][9] = 'snow';
-  tiles[6][18] = 'snow';
-  tiles[13][9] = 'snow';
-  tiles[13][18] = 'snow';
+  // Sweeping alpine snowfield around an organic central frozen glacier basin (no city-brick highway!)
+  paintOrganicEllipse(tiles, 13.5, 9.5, 5.2, 3.6, 'ice');
+  // Rugged fractured mountain rock threshold at the eastern pass into Obsidian Caldera
+  paintOrganicEllipse(tiles, 25.0, 9.5, 2.2, 2.0, 'stone');
 
   // Frozen spire cover
   tiles[4][7] = 'wall';
@@ -4882,7 +4868,7 @@ function buildTutorialIsland(): ZoneBlueprint {
   paintRect(tiles, 1, 1, 34, 2, 'sand');
   paintRect(tiles, 1, 21, 34, 22, 'sand');
   paintRect(tiles, 1, 1, 4, 22, 'sand');
-  paintOrganicEllipse(tiles, 4.2, 11.8, 3.4, 6.4, 'sand');
+  paintOrganicEllipse(tiles, 4.4, 11.8, 3.2, 6.2, 'sand');
   // Curve the western shoreline subtly at the NW & SW capes so the coast reads as a natural crescent cove
   for (let y = 1; y <= 4; y++) tiles[y][1] = 'water';
   tiles[1][2] = 'water';
@@ -4894,34 +4880,42 @@ function buildTutorialIsland(): ZoneBlueprint {
     tiles[y][w - 2] = 'path';
   }
 
-  // Organic winding coastal village trail starting at the dune waymarker east through Starfall Village to Starfall Grove
+  // One continuous rustic packed-earth village trail flowing cleanly from the sandy dune edge
+  // past Elder Lyra & Starfall Watchhouse, south of the fenced sparring paddock, east to Starfall Grove!
+  // (Zero random city-brick slabs breaking up the coastal island trail!)
   paintWindingPath(tiles, [
-    [6, 12],
-    [11, 12],
-    [19, 12],
+    [6, 11],
+    [11, 11],
+    [19, 11],
     [26, 11],
-    [34, 12]
+    [34, 11]
   ], 2, 'path');
   paintRect(tiles, 34, 10, 35, 13, 'path');
 
-  // Rounded Starfall Village Welcome Plaza around Elder Lyra + Starfall Watchhouse (10..12, 7..8)
-  paintOrganicEllipse(tiles, 11.5, 12.0, 3.4, 2.6, 'stone');
-  paintRect(tiles, 10, 10, 13, 14, 'stone');
-  paintRect(tiles, 9, 11, 14, 13, 'stone');
+  // Cozy rounded dirt crossroads clearing right below Starfall Watchhouse's stepping-stone garden walk
+  paintOrganicEllipse(tiles, 11.5, 11.8, 2.8, 1.9, 'path');
+  // Starfall Watchhouse cottage footprint (10..12, 7..8) nestled on lush coastal grass
   paintRect(tiles, 10, 7, 12, 8, 'wall');
+  // Keep row y=9 grassy beneath the front door so stepping stones bridge cleanly onto the dirt crossroads!
+  paintRect(tiles, 9, 9, 13, 9, 'grass');
 
-  // North Cobblestone Sparring Yard with softly beveled outer corners & entry lane
-  paintRect(tiles, 16, 4, 29, 9, 'stone');
+  // North Militia Sparring Paddock: trodden dirt training ring framed by wooden split-rail fences
+  // and opening cleanly south onto the main coastal road (authentic island outpost, not city marble!)
+  paintRect(tiles, 16, 4, 29, 9, 'path');
   tiles[4][16] = 'grass';
   tiles[4][29] = 'grass';
   tiles[9][16] = 'grass';
   tiles[9][29] = 'grass';
-  paintRect(tiles, 21, 9, 23, 11, 'path');
+  paintRect(tiles, 21, 9, 22, 11, 'path');
 
   // South Tidepool Cove (sweeping curved sandy beach & natural oval coastal tidepool!)
   paintOrganicEllipse(tiles, 22.5, 18.8, 9.6, 3.6, 'sand');
   paintRect(tiles, 15, 17, 30, 21, 'sand');
-  paintRect(tiles, 19, 14, 21, 16, 'path');
+  // Natural winding footpath descending from the main trail to the southern beach cove
+  paintWindingPath(tiles, [
+    [19, 13],
+    [20, 16]
+  ], 2, 'path');
   // Natural curved coastal tidepool lagoon (clean rounded oval/kidney shape with no cross arms!)
   paintRect(tiles, 26, 18, 28, 19, 'water');
   tiles[19][29] = 'water';
@@ -5015,26 +5009,35 @@ function buildTutorialGrove(): ZoneBlueprint {
     tiles[y][w - 1] = 'path';
   }
 
-  // Waterfall-Fed South-West Turquoise Fishing Pond, Pier & Rounded Brick Hearthside Kitchen Terrace
+  // Waterfall-Fed South-West Turquoise Fishing Pond, Pier & Rustic Packed-Earth Lakeside Camp Clearing
   paintOrganicEllipse(tiles, 9.5, 18.5, 4.5, 2.8, 'water');
   // Mossy rock cliff directly north of pond water -> triggers live animated waterfall!
   tiles[15][8] = 'cliff';
   tiles[15][9] = 'cliff';
   paintRect(tiles, 12, 17, 15, 19, 'bridge');
-  paintRect(tiles, 14, 13, 16, 17, 'path');
-  paintOrganicEllipse(tiles, 20.5, 18.0, 3.3, 2.5, 'stone');
-  paintRect(tiles, 19, 16, 22, 20, 'stone');
-  paintRect(tiles, 18, 17, 23, 19, 'stone');
-  paintRect(tiles, 16, 17, 18, 18, 'path');
+  // Continuous beaten-earth path from the grove trail to Pip's pier & hearth camp (no random city bricks!)
+  paintWindingPath(tiles, [
+    [15, 13],
+    [15, 16],
+    [19, 18]
+  ], 2, 'path');
+  paintOrganicEllipse(tiles, 20.0, 18.0, 3.2, 2.2, 'path');
 
-  // Carved North-East Copper Bluff Cliff Quarry & Training Foundry Terrace
+  // Carved North-East Copper Bluff Cliff Quarry (rugged quarry bedrock via quarry stone style + soft edges)
   paintRect(tiles, 16, 3, 31, 8, 'stone');
+  tiles[8][16] = 'grass';
+  tiles[8][17] = 'grass';
+  tiles[8][31] = 'grass';
+  tiles[7][31] = 'grass';
   paintRect(tiles, 16, 2, 31, 2, 'cliff');
   tiles[3][15] = 'cliff';
   tiles[4][15] = 'cliff';
   tiles[3][32] = 'cliff';
   tiles[4][32] = 'cliff';
-  paintRect(tiles, 19, 8, 21, 11, 'path');
+  paintWindingPath(tiles, [
+    [20, 8],
+    [19, 11]
+  ], 2, 'path');
 
   return {
     map: {
@@ -5261,7 +5264,7 @@ function buildTutorialRuins(): ZoneBlueprint {
   // Natural mossy glade cliffs encircling Starfall Ruin Glade
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // Organic winding path from Starfall Grove (W) to Starfall Harbor (E)
+  // Organic winding dirt trail from Starfall Grove (W) to Starfall Harbor (E)
   paintWindingPath(tiles, [
     [0, 11],
     [9, 10],
@@ -5274,15 +5277,19 @@ function buildTutorialRuins(): ZoneBlueprint {
     tiles[y][w - 1] = 'path';
   }
 
-  // South Sunlit Arcane Stone Sanctuary (Cauldron + Runic Altar)
-  paintOrganicEllipse(tiles, 16.0, 16.5, 8.6, 3.0, 'stone');
-  paintRect(tiles, 8, 14, 24, 19, 'stone');
-  paintRect(tiles, 15, 12, 17, 14, 'path');
+  // South Overgrown Ancient Temple Sanctuary Ring (organic mossy ruin stone ellipse — zero boxy slab!)
+  paintOrganicEllipse(tiles, 16.0, 16.6, 6.8, 3.1, 'stone');
+  paintWindingPath(tiles, [
+    [16, 12],
+    [16, 14]
+  ], 2, 'path');
 
-  // North Ancient Mossy Ruins Yard (Lv.2 Wild Training Field)
-  paintOrganicEllipse(tiles, 16.5, 5.5, 5.4, 2.3, 'stone');
-  paintRect(tiles, 12, 4, 21, 7, 'stone');
-  paintRect(tiles, 15, 7, 17, 10, 'path');
+  // North Weathered Ancient Ruin Dais (compact broken temple floor surrounded by untamed wild glade grass)
+  paintOrganicEllipse(tiles, 16.5, 5.8, 3.9, 1.9, 'stone');
+  paintWindingPath(tiles, [
+    [16, 8],
+    [16, 10]
+  ], 1, 'path');
 
   return {
     map: {
@@ -5473,12 +5480,11 @@ function buildTutorialHarbor(): ZoneBlueprint {
   // Natural coastal cliffs along the landward edge opening into the Sapphire Strait
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // West road from Starfall Ruin Glade
+  // West road from Starfall Ruin Glade flowing cleanly into the stone Harbor Quay
   paintWindingPath(tiles, [
     [0, 13],
     [8, 12],
-    [16, 13],
-    [25, 13]
+    [15, 13]
   ], 2, 'path');
   for (let y = 11; y <= 14; y++) {
     tiles[y][0] = 'path';
@@ -5489,16 +5495,21 @@ function buildTutorialHarbor(): ZoneBlueprint {
   paintRect(tiles, 25, 1, 26, 21, 'sand');
   paintRect(tiles, 1, 21, 26, 21, 'sand');
 
-  // Main Harbor Cobblestone Square + Voss's Coastal Boathouse (22..24, 8..9)
-  paintRect(tiles, 15, 11, 24, 16, 'stone');
+  // Formal Civic Stone Harbor Quay extending FLUSH to the seawall & joining directly into the wooden pier!
+  // Also connects cleanly north to Voss's Coastal Boathouse (22..24, 8..9) with zero loose sand gap!
+  paintRect(tiles, 15, 11, 26, 16, 'stone');
+  paintRect(tiles, 21, 10, 26, 17, 'stone');
   paintRect(tiles, 22, 8, 24, 9, 'wall');
 
-  // North Pinch Cove curved golden beach arena (King Pinch Lv.4 Mini-Boss!)
-  paintOrganicEllipse(tiles, 13.5, 5.5, 7.6, 3.1, 'sand');
-  paintRect(tiles, 7, 3, 20, 8, 'sand');
-  paintRect(tiles, 12, 8, 15, 12, 'path');
+  // North Pinch Cove: natural organic crescent golden beach arena (King Pinch Lv.4 Mini-Boss!)
+  paintOrganicEllipse(tiles, 13.5, 5.5, 7.2, 3.2, 'sand');
+  // Narrow rugged coastal footpath winding north off the harbor road onto Pinch Cove dunes
+  paintWindingPath(tiles, [
+    [12, 12],
+    [13, 9]
+  ], 1, 'path');
 
-  // Grand East Harbor Pier (x=27..30) + Moored Valenhold Sailboat Deck (x=31..33)
+  // Grand East Harbor Pier (x=27..30) bolted straight onto the stone quay + Moored Valenhold Sailboat Deck (x=31..33)
   paintRect(tiles, 27, 12, 33, 14, 'bridge');
 
   return {

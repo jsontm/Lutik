@@ -146,16 +146,26 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'archery_target', x: 36.6, y: 27.0 },
   { kind: 'brazier', x: 40.9, y: 27.0 },
   { kind: 'brazier', x: 36.1, y: 8.1 },
-  // Valenhold Southwest Harbor Quay warm street lamp, cargo barrels & dockside crates
+  // Valenhold Southwest Harbor Quay warm street lamp, mooring posts, cargo barrels & dockside crates
   { kind: 'street_lamp', x: 10.2, y: 26.8 },
+  { kind: 'fence_post', x: 10.1, y: 27.4 },
+  { kind: 'fence_post', x: 10.1, y: 30.0 },
   { kind: 'barrel_cluster', x: 10.6, y: 24.4 },
   { kind: 'supply_crates', x: 10.5, y: 29.3 },
 
-  // Rustic wooden fences framing parks, sparring ring, and gardens
+  // Civic park railings framing manicured town lawns, sparring ring, harbor park & gardens
   { kind: 'fence_h', x: 6.0, y: 8.4 },
   { kind: 'fence_h', x: 7.0, y: 8.4 },
+  { kind: 'fence_h', x: 16.0, y: 11.2 },
+  { kind: 'fence_h', x: 17.0, y: 11.2 },
+  { kind: 'fence_h', x: 26.0, y: 11.2 },
+  { kind: 'fence_h', x: 27.0, y: 11.2 },
   { kind: 'fence_h', x: 11.0, y: 20.0 },
   { kind: 'fence_h', x: 12.0, y: 20.0 },
+  { kind: 'fence_h', x: 12.0, y: 25.8 },
+  { kind: 'fence_h', x: 13.0, y: 25.8 },
+  { kind: 'fence_h', x: 18.0, y: 25.8 },
+  { kind: 'fence_h', x: 19.0, y: 25.8 },
   { kind: 'fence_h', x: 3.0, y: 23.0 },
   { kind: 'fence_h', x: 4.0, y: 23.0 },
   { kind: 'fence_h', x: 32.0, y: 13.6 },
@@ -163,11 +173,11 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'fence_h', x: 37.0, y: 13.6 },
   { kind: 'fence_h', x: 38.0, y: 13.6 },
 
-  // Ancient tree stumps & mossy garden boulders
+  // Ancient tree stumps & mossy garden boulders (all cleanly tucked inside grassy lawns)
   { kind: 'stump', x: 3.1, y: 7.4 },
   { kind: 'stump', x: 18.2, y: 9.2 },
   { kind: 'stump', x: 32.4, y: 25.4 },
-  { kind: 'stump', x: 10.6, y: 22.4 },
+  { kind: 'stump', x: 9.2, y: 19.6 },
   { kind: 'rock', x: 6.1, y: 4.2 },
   { kind: 'rock', x: 9.2, y: 6.3 },
   { kind: 'rock', x: 2.2, y: 16.5 },
@@ -782,14 +792,16 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'wreck_debris', x: 5.2, y: 10.6, groundLayer: true },
     { kind: 'barrel_cluster', x: 5.4, y: 14.2 },
     { kind: 'supply_crates', x: 2.6, y: 14.4 },
-    { kind: 'waymarker', x: 6.4, y: 10.2 },
-    // Starfall Watchhouse & Village Square civic lighting, planters, bench, garden greenery & hearth barrels
+    { kind: 'waymarker', x: 6.4, y: 10.0 },
+    // Starfall Watchhouse cottage garden lawn, rustic wooden yard rails, planters, bench & trail lamps
     { kind: 'street_lamp', x: 8.2, y: 10.2 },
     { kind: 'street_lamp', x: 14.2, y: 10.2 },
-    { kind: 'flower_planter', x: 9.2, y: 9.4 },
-    { kind: 'flower_planter', x: 13.4, y: 9.4 },
-    { kind: 'town_bench', x: 9.2, y: 14.4 },
-    { kind: 'barrel_cluster', x: 13.6, y: 8.6 },
+    { kind: 'fence_h', x: 7.4, y: 8.6 },
+    { kind: 'fence_h', x: 8.4, y: 8.6 },
+    { kind: 'flower_planter', x: 9.4, y: 9.2 },
+    { kind: 'flower_planter', x: 13.2, y: 9.2 },
+    { kind: 'town_bench', x: 9.6, y: 13.8 },
+    { kind: 'barrel_cluster', x: 13.6, y: 8.4 },
     { kind: 'flowers_gold', x: 9.0, y: 8.1, groundLayer: true },
     { kind: 'fern', x: 9.2, y: 7.0, groundLayer: true },
     { kind: 'flowers_blue', x: 13.2, y: 7.4, groundLayer: true },
@@ -804,10 +816,14 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'flowers_gold', x: 7.5, y: 14.2, groundLayer: true },
     { kind: 'flowers_blue', x: 12.6, y: 14.6, groundLayer: true },
     { kind: 'fern', x: 14.4, y: 8.2, groundLayer: true },
-    // Training Yard fences, weapon racks, archery target, scout tent & torches
+    // Militia Sparring Paddock: continuous wooden split-rail fence framing the dirt ring & open brazier gate!
     { kind: 'fence_h', x: 16.0, y: 9.0 },
     { kind: 'fence_h', x: 17.0, y: 9.0 },
+    { kind: 'fence_h', x: 18.0, y: 9.0 },
     { kind: 'fence_h', x: 19.0, y: 9.0 },
+    { kind: 'brazier', x: 20.1, y: 9.1 },
+    { kind: 'brazier', x: 23.1, y: 9.1 },
+    { kind: 'fence_h', x: 24.0, y: 9.0 },
     { kind: 'fence_h', x: 25.0, y: 9.0 },
     { kind: 'fence_h', x: 26.0, y: 9.0 },
     { kind: 'fence_h', x: 27.0, y: 9.0 },
@@ -815,8 +831,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'bow_rack', x: 28.0, y: 4.0 },
     { kind: 'archery_target', x: 29.0, y: 6.0 },
     { kind: 'hunter_tent', x: 30.4, y: 7.4 },
-    { kind: 'brazier', x: 20.0, y: 9.2 },
-    { kind: 'brazier', x: 24.0, y: 9.2 },
     // East road archway lamps
     { kind: 'street_lamp', x: 33.0, y: 10.0 },
     { kind: 'street_lamp', x: 33.0, y: 14.0 }
@@ -828,7 +842,12 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'street_lamp', x: 32.0, y: 10.0 },
     { kind: 'brazier', x: 32.0, y: 14.0 },
     { kind: 'waymarker', x: 17.4, y: 10.2 },
-    // Pip's Hearthside Pond camp — hunter tent, barrels, angler's bench, banquet table & fallen logs
+    // Pip's Hearthside Pond camp — rustic wooden bank rails, hunter tent, barrels, angler's bench & banquet table
+    { kind: 'fence_h', x: 18.0, y: 15.2 },
+    { kind: 'fence_h', x: 19.0, y: 15.2 },
+    { kind: 'fence_h', x: 21.0, y: 15.2 },
+    { kind: 'fence_h', x: 22.0, y: 15.2 },
+    { kind: 'fence_post', x: 14.4, y: 16.0 },
     { kind: 'hunter_tent', x: 23.4, y: 17.6 },
     { kind: 'barrel_cluster', x: 17.0, y: 19.6 },
     { kind: 'town_bench', x: 15.4, y: 19.6 },
@@ -851,10 +870,10 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   tutorial_ruins: [
     // Illuminated arcane floor circle in Talia's southern sanctuary (ground layer — walkable!)
     { kind: 'arcane_circle', x: 15.0, y: 16.0, groundLayer: true, scaleTiles: 3 },
-    { kind: 'ruin_pillar', x: 8.4, y: 14.2 },
-    { kind: 'ruin_pillar', x: 23.6, y: 14.2 },
-    { kind: 'arcane_crystal', x: 9.6, y: 14.6 },
-    { kind: 'arcane_crystal', x: 22.4, y: 14.6 },
+    { kind: 'ruin_pillar', x: 9.4, y: 14.4 },
+    { kind: 'ruin_pillar', x: 22.6, y: 14.4 },
+    { kind: 'arcane_crystal', x: 10.6, y: 14.8 },
+    { kind: 'arcane_crystal', x: 21.4, y: 14.8 },
     { kind: 'herb_shelf', x: 14.2, y: 13.8 },
     { kind: 'spell_pedestal', x: 18.2, y: 13.8 },
     { kind: 'waymarker', x: 13.6, y: 12.6 },
@@ -877,20 +896,26 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 30.5, y: 13.0 }
   ],
   tutorial_harbor: [
-    // Starfall Harbor Square lamps, dockside provision stall, resting bench, cargo barrels & banners
+    // Starfall Stone Harbor Quay railings, dockside lamps, provision stall, mooring posts & pier banners
+    { kind: 'fence_h', x: 16.0, y: 10.2 },
+    { kind: 'fence_h', x: 17.0, y: 10.2 },
+    { kind: 'fence_h', x: 18.0, y: 10.2 },
+    { kind: 'fence_h', x: 19.0, y: 10.2 },
     { kind: 'street_lamp', x: 15.2, y: 11.2 },
-    { kind: 'street_lamp', x: 24.4, y: 11.2 },
-    { kind: 'street_lamp', x: 24.4, y: 15.6 },
+    { kind: 'street_lamp', x: 25.4, y: 10.6 },
+    { kind: 'street_lamp', x: 25.4, y: 15.8 },
+    { kind: 'fence_post', x: 26.2, y: 10.8 },
+    { kind: 'fence_post', x: 26.2, y: 15.6 },
     { kind: 'market_stall', x: 17.6, y: 16.2 },
     { kind: 'town_bench', x: 19.6, y: 16.2 },
-    { kind: 'barrel_cluster', x: 22.0, y: 16.2 },
-    { kind: 'barrel_cluster', x: 20.6, y: 10.6 },
+    { kind: 'barrel_cluster', x: 22.2, y: 16.4 },
+    { kind: 'barrel_cluster', x: 20.6, y: 10.4 },
     { kind: 'waymarker', x: 11.2, y: 11.2 },
-    { kind: 'shield_banner', x: 24.8, y: 11.4 },
-    { kind: 'shield_banner', x: 24.8, y: 15.0 },
+    { kind: 'shield_banner', x: 25.8, y: 11.4 },
+    { kind: 'shield_banner', x: 25.8, y: 15.0 },
     // Pinch Cove coastal boulders, warning braziers & drifted timber
     { kind: 'brazier', x: 11.2, y: 9.2 },
-    { kind: 'brazier', x: 16.2, y: 9.2 },
+    { kind: 'brazier', x: 15.4, y: 9.2 },
     { kind: 'rock', x: 6.2, y: 3.2 },
     { kind: 'rock', x: 21.4, y: 3.4 },
     { kind: 'fallen_log', x: 6.4, y: 15.6 },

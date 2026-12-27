@@ -78,11 +78,15 @@ function fillSheetRect(buf: Uint32Array, x: number, y: number, w: number, h: num
   }
 }
 
+export type OrganicStoneStyle = 'civic' | 'quarry' | 'ruin';
+
 interface BiomeTextureSheets {
   grass: Uint32Array;
   sand: Uint32Array;
   path: Uint32Array;
   stone: Uint32Array;
+  stoneQuarry: Uint32Array;
+  stoneRuin: Uint32Array;
   snow: Uint32Array;
   ice: Uint32Array;
 }
@@ -523,6 +527,179 @@ function buildStoneSheet(): Uint32Array {
   return buf;
 }
 
+/**
+ * Natural rough-hewn rocky quarry bedrock & exposed granite shale (128x128):
+ * Used in mountain/cliff quarries (Copper Bluff, Ironpeak, Meadows NW Quarry, Sunbrook Bluff, Frostpeak)
+ * so mining outcrops read as fractured natural rock strata instead of city sidewalk bricks!
+ */
+function buildQuarryRockSheet(): Uint32Array {
+  const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
+  const cBase = hexToPacked('#787168');
+  const cWarm = hexToPacked('#847b70');
+  const cCrest = hexToPacked('#948a7e');
+  const cShade = hexToPacked('#666058');
+  const cDeep = hexToPacked('#534d47');
+  const cCrack = hexToPacked('#403a35');
+  const cGrit = hexToPacked('#a3988a');
+  const cSlate = hexToPacked('#6f6d6c');
+
+  buf.fill(cBase);
+
+  // 1. Broad irregular exposed bedrock shelves & stratified granite slabs (zero brick rows!)
+  const strata: Array<[number, number, number, number, number]> = [
+    [6, 10, 28, 12, 1],
+    [52, 6, 30, 14, -1],
+    [94, 16, 26, 11, 1],
+    [18, 38, 32, 13, -1],
+    [68, 36, 28, 12, 1],
+    [104, 52, 22, 12, -1],
+    [8, 68, 28, 13, 1],
+    [48, 64, 34, 14, -1],
+    [90, 78, 28, 12, 1],
+    [20, 98, 30, 12, -1],
+    [66, 96, 32, 13, 1],
+    [106, 110, 20, 10, -1],
+    [34, 22, 22, 9, 0],
+    [82, 54, 20, 9, 0],
+    [42, 86, 22, 9, 0]
+  ];
+  for (const [sx, sy, sw, sh, kind] of strata) {
+    const col = kind > 0 ? cWarm : kind < 0 ? cShade : cSlate;
+    fillSheetRect(buf, sx + 3, sy, sw - 6, sh, col);
+    fillSheetRect(buf, sx + 1, sy + 1, sw - 2, Math.max(2, sh - 2), col);
+    fillSheetRect(buf, sx, sy + 2, sw, Math.max(2, sh - 4), col);
+    if (kind > 0) {
+      // Sunlit top-left beveled rock ridge
+      fillSheetRect(buf, sx + 4, sy, Math.max(4, sw - 10), 1, cCrest);
+      fillSheetRect(buf, sx + 2, sy + 1, Math.max(3, sw - 8), 1, cWarm);
+      // Lower-right ledge drop shadow
+      fillSheetRect(buf, sx + 3, sy + sh - 1, Math.max(4, sw - 7), 1, cDeep);
+    } else if (kind < 0) {
+      fillSheetRect(buf, sx + 4, sy + sh - 1, Math.max(4, sw - 9), 1, cDeep);
+    }
+  }
+
+  // 2. Jagged natural rock fissures & strata cleavage cracks
+  const fissures: Array<[number, number, number, number]> = [
+    [14, 18, 12, 1], [62, 16, 14, -1], [102, 28, 10, 1],
+    [28, 48, 15, -1], [76, 46, 11, 1], [16, 78, 13, 1],
+    [56, 74, 14, -1], [98, 88, 11, 1], [32, 108, 13, -1],
+    [78, 106, 12, 1]
+  ];
+  for (const [fx, fy, len, slope] of fissures) {
+    let cy = fy;
+    for (let k = 0; k < len; k++) {
+      if (k > 0 && k % 4 === 0) cy += slope;
+      setSheetPx(buf, fx + k, cy, cCrack);
+      if ((k & 1) === 0) setSheetPx(buf, fx + k, cy - 1, cCrest);
+      else setSheetPx(buf, fx + k, cy + 1, cDeep);
+    }
+  }
+
+  // 3. Loose quarried gravel chips & mineral-flecked rock scree
+  for (let i = 0; i < 34; i++) {
+    const gx = hash2d(i, 19, 751) & SHEET_MASK;
+    const gy = hash2d(i, 29, 769) & SHEET_MASK;
+    const w = (i % 3 === 0) ? 3 : 2;
+    fillSheetRect(buf, gx, gy + 1, w, 1, cDeep);
+    fillSheetRect(buf, gx, gy, w, 1, i % 4 === 0 ? cGrit : cWarm);
+    setSheetPx(buf, gx, gy, cCrest);
+  }
+  return buf;
+}
+
+/**
+ * Weathered ancient temple & moss-creviced ruin stonework (128x128):
+ * Used in ancient overgrown ruins (Starfall Ruin Glade, Briarwood Troll Stronghold,
+ * Blightwood Sanctum, Starlight Cove, Ashen Ruins/Citadel, Sunscorched Oasis) so ruins
+ * feel genuinely ancient, cracked, and reclaimed by time rather than fresh city sidewalks!
+ */
+function buildRuinStoneSheet(): Uint32Array {
+  const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
+  const mortar = hexToPacked('#46413b');
+  const mortarDeep = hexToPacked('#35312c');
+  const tones = [
+    hexToPacked('#7e776c'),
+    hexToPacked('#746e64'),
+    hexToPacked('#867f73'),
+    hexToPacked('#6c665d'),
+    hexToPacked('#787268')
+  ];
+  const hiTone = hexToPacked('#999184');
+  const shTone = hexToPacked('#5c564e');
+  const mossDeep = hexToPacked('#2e521c');
+  const mossMid = hexToPacked('#477829');
+  const mossLit = hexToPacked('#6aa140');
+
+  buf.fill(mortar);
+  for (let y = 0; y < SHEET_SIZE; y += 2) {
+    for (let x = 0; x < SHEET_SIZE; x += 2) {
+      if ((hash2d(x, y, 811) & 1) === 0) setSheetPx(buf, x, y, mortarDeep);
+    }
+  }
+
+  // Larger, more weathered ancient temple slabs (16px courses) with chipped corners, cracks & moss seams
+  const courseHeights = [16, 15, 17, 16, 16, 15, 17, 16]; // sum = 128
+  let y0 = 0;
+  for (let rowIdx = 0; rowIdx < courseHeights.length; rowIdx++) {
+    const ch = courseHeights[rowIdx];
+    const xOff = hash2d(rowIdx, 7, 823) % 19;
+    let x = 0;
+    let idx = 0;
+    while (x < SHEET_SIZE) {
+      const rem = SHEET_SIZE - x;
+      let sw = rem <= 22 ? rem : 14 + (hash2d(idx, rowIdx, 839) % 10); // 14..23px broad ancient slabs
+      if (rem - sw > 0 && rem - sw < 11) sw = Math.floor(rem / 2);
+      const sx = (x + xOff) & SHEET_MASK;
+      const bw = Math.max(8, sw - 2);
+      const bh = Math.max(8, ch - 2);
+      const tone = tones[hash2d(idx, rowIdx, 853) % tones.length];
+
+      // Chipped irregular ancient slab body
+      fillSheetRect(buf, sx + 2, syClamp(y0), Math.max(4, bw - 4), bh, tone);
+      fillSheetRect(buf, sx + 1, syClamp(y0 + 1), Math.max(6, bw - 2), Math.max(4, bh - 2), tone);
+      fillSheetRect(buf, sx, syClamp(y0 + 2), bw, Math.max(4, bh - 4), tone);
+      // Weathered top-left sun rim & deep shadow base
+      fillSheetRect(buf, sx + 2, syClamp(y0), Math.max(3, bw - 5), 1, hiTone);
+      fillSheetRect(buf, sx + 1, syClamp(y0 + bh - 1), Math.max(4, bw - 3), 1, shTone);
+      fillSheetRect(buf, sx + bw - 1, syClamp(y0 + 2), 1, Math.max(3, bh - 4), shTone);
+
+      // Frequent weathered diagonal cracks across ancient slabs
+      const crackRoll = hash2d(idx, rowIdx, 863) % 3;
+      if (crackRoll === 0 && bw >= 11) {
+        const cx = sx + 3 + (hash2d(idx, rowIdx, 877) % Math.max(2, bw - 6));
+        const cy = y0 + 2;
+        for (let k = 0; k < Math.min(6, bh - 3); k++) {
+          setSheetPx(buf, cx + (k >> 1), cy + k, mortarDeep);
+          if (k % 2 === 1) setSheetPx(buf, cx + (k >> 1) + 1, cy + k, shTone);
+        }
+      }
+      // Rich mossy joints reclaiming ancient seams
+      const mossRoll = hash2d(idx, rowIdx, 887) % 4;
+      if (mossRoll <= 1) {
+        const mx = sx + 1 + (hash2d(idx, rowIdx, 907) % Math.max(2, bw - 4));
+        const my = y0 + bh;
+        setSheetPx(buf, mx, my, mossDeep);
+        setSheetPx(buf, mx + 1, my, mossMid);
+        setSheetPx(buf, mx + 2, my, mossDeep);
+        setSheetPx(buf, mx + 1, my - 1, mossLit);
+        if (mossRoll === 0) {
+          setSheetPx(buf, mx + 3, my, mossMid);
+          setSheetPx(buf, mx + 2, my - 1, mossMid);
+        }
+      }
+      x += sw;
+      idx++;
+    }
+    y0 += ch;
+  }
+  return buf;
+}
+
+function syClamp(y: number): number {
+  return y & SHEET_MASK;
+}
+
 function buildSnowSheet(): Uint32Array {
   const buf = new Uint32Array(SHEET_SIZE * SHEET_SIZE);
   const cShade = hexToPacked('#d2e4f2');
@@ -588,6 +765,8 @@ function getBiomeSheets(): BiomeTextureSheets {
       sand: buildSandSheet(),
       path: buildPathSheet(),
       stone: buildStoneSheet(),
+      stoneQuarry: buildQuarryRockSheet(),
+      stoneRuin: buildRuinStoneSheet(),
       snow: buildSnowSheet(),
       ice: buildIceSheet()
     };
@@ -639,6 +818,7 @@ export interface OrganicTerrainBakeInput {
   height: number;
   isValenhold: boolean;
   isCaldera: boolean;
+  stoneStyle?: OrganicStoneStyle;
   effectiveGroundAt: (gx: number, gy: number) => TileType | null;
 }
 
@@ -650,17 +830,19 @@ export function buildOrganicTerrainImageData(
   ctx: CanvasRenderingContext2D,
   input: OrganicTerrainBakeInput
 ): ImageData {
-  const { width, height, isValenhold, isCaldera, effectiveGroundAt } = input;
+  const { width, height, isValenhold, isCaldera, stoneStyle = 'civic', effectiveGroundAt } = input;
   const imgW = width * TILE_PX;
   const imgH = height * TILE_PX;
   const imgData = ctx.createImageData(imgW, imgH);
   const pixels = new Uint32Array(imgData.data.buffer);
   const sheets = getBiomeSheets();
+  const activeStoneSheet =
+    stoneStyle === 'quarry' ? sheets.stoneQuarry : stoneStyle === 'ruin' ? sheets.stoneRuin : sheets.stone;
   const sheetByBiome: Uint32Array[] = [
     sheets.grass,
     sheets.sand,
     sheets.path,
-    sheets.stone,
+    activeStoneSheet,
     sheets.sand,
     sheets.snow,
     sheets.ice
@@ -764,8 +946,19 @@ export function buildOrganicTerrainImageData(
           else if (nb === B_STONE) hasStone = true;
         }
       }
-      // Smooth painterly domain-warp amplitudes (always <= 0.44 tiles, safely inside 3x3 bounds!)
-      const warpAmp = hasWater ? 0.28 : hasStone ? (isValenhold ? 0.14 : 0.24) : 0.42;
+      // Smooth painterly domain-warp amplitudes: crisp masonry curbs for civic stone towns/quays,
+      // organic broken rock contours for wilderness quarries & overgrown ancient ruins!
+      const warpAmp = hasWater
+        ? hasStone && stoneStyle === 'civic'
+          ? 0.08
+          : 0.28
+        : hasStone
+          ? isValenhold
+            ? 0.08
+            : stoneStyle === 'civic'
+              ? 0.11
+              : 0.30
+          : 0.42;
 
       for (let ly = 0; ly < TILE_PX; ly++) {
         const py = pyStart + ly;
