@@ -98,7 +98,8 @@ export function applyPixelOutline(
 ): HTMLCanvasElement {
   const w = canvas.width;
   const h = canvas.height;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d');
+  if (!ctx || typeof ctx.getImageData !== 'function') return canvas;
   const img = ctx.getImageData(0, 0, w, h);
   const data = img.data;
   const isOpaque = (x: number, y: number): boolean => {
