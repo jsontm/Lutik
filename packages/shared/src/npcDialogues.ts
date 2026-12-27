@@ -4134,13 +4134,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "HA! Good—that ache in your knuckles is the best teacher on Starfall Isle! Slip on these Starfall Training Gloves I kept aside for you, then take the east path into Starfall Grove. Pip will put hot perch in your belly, and Bramwell up on Copper Bluff will trade that stick for real forged bronze!",
+      text: "HA! Good—that ache in your knuckles is the best teacher on Starfall Isle! You've earned real protection off the watchhouse rack: take your first proper Starter Armor and these Starfall Training Gloves, slip them on from your Bag, then take the east path into Starfall Grove. Pip will put hot perch in your belly, and Bramwell up on Copper Bluff will trade that stick for real forged bronze!",
       replies: [
         {
           id: 'tut2_done_grove',
-          label: "Real forged bronze sounds great—east to Starfall Grove!",
-          playerLine: "Thanks for the gloves and the drills, Captain! Heading east to meet Pip and Bramwell.",
-          npcReaction: "Eat Pip's hot perch before you pick a bigger fight, {playerName}—good steel and a full belly win half the battle!"
+          label: "My first armor and real bronze next—east to Starfall Grove!",
+          playerLine: "Thanks for the armor, gloves, and drills, Captain! I'll put them on and head east to meet Pip and Bramwell.",
+          npcReaction: "Eat Pip's hot perch before you pick a bigger fight, {playerName}—proper armor, good steel, and a full belly win half the battle!"
         }
       ]
     }

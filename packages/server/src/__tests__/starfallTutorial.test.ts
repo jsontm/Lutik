@@ -119,6 +119,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     // ==================== CHAPTER 1: Waking on the Shore (Starfall Landing) ====================
     expect(hero.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(hero.level).toBe(1);
+    expect(hero.equipment.armor).toBeUndefined();
     expect(hero.tutorial?.completed).toBe(false);
     expect(getQuestStatus(hero, STARFALL_FIRST_QUEST_ID)).toBe('in_progress');
     expect(hero.pinnedQuestId).toBe(STARFALL_FIRST_QUEST_ID);
@@ -206,12 +207,13 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     }
     expect(hero.quests?.['quest_tut_02_training_yard']?.stage).toBe(6);
 
-    // Stage 7: Report back to Captain Garrick -> receives Starfall Training Gloves
+    // Stage 7: Report back to Captain Garrick -> receives Starter Chest Armor + Starfall Training Gloves
     hero.x = garrick.x;
     hero.y = garrick.y + 1;
     talkAndAdvance(garrick.id, 'quest_tut_02_training_yard', 'advance_quest');
     expect(getQuestStatus(hero, 'quest_tut_02_training_yard')).toBe('completed');
     expect(hero.inventory.some((i) => i.templateId === 'starfall_training_gloves')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'squire_hauberk')).toBe(true);
 
     // ==================== PORTAL 1 -> 2: Starfall Landing -> Starfall Grove ====================
     const toGrove = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_landing_to_grove')!;

@@ -404,14 +404,29 @@ function npcBox(
   const rw = Math.round(w);
   const rh = Math.round(h);
   if (rw <= 0 || rh <= 0) return;
-  const seam = dark ? shadeNpcHex(dark, 0.70) : shadeNpcHex(fill, 0.56);
-  // Soften upper-corner shoulder chamfers on torso-sized blocks so shoulders curve naturally
+  const seam = dark ? shadeNpcHex(dark, 0.72) : shadeNpcHex(fill, 0.58);
+  // Hero-matched sloped shoulders & subtle waist taper on torso-sized blocks (no stiff rectangular bricks!)
   if (rw >= 10 && rh >= 10) {
-    px(ctx, rx + 1, ry, seam, rw - 2, rh);
-    px(ctx, rx, ry + 1, seam, rw, rh - 1);
-  } else {
-    px(ctx, rx, ry, seam, rw, rh);
+    const chestH = Math.min(6, Math.max(4, Math.floor(rh * 0.5)));
+    const waistH = Math.max(2, rh - chestH);
+    px(ctx, rx + 1, ry, fill, rw - 2, 1);
+    px(ctx, rx, ry + 1, fill, rw, chestH - 1);
+    px(ctx, rx + 1, ry + chestH, fill, rw - 2, waistH);
+    if (hi) {
+      px(ctx, rx + 1, ry, hi, Math.max(2, Math.floor((rw - 2) * 0.48)), 1);
+      px(ctx, rx, ry + 1, hi, Math.max(2, Math.floor(rw * 0.36)), Math.max(2, chestH - 1));
+      px(ctx, rx + 1, ry + chestH, hi, Math.max(1, Math.floor((rw - 2) * 0.28)), Math.max(1, waistH - 1));
+    }
+    if (dark) {
+      px(ctx, rx + rw - 2, ry + 1, dark, 2, chestH - 1);
+      px(ctx, rx + rw - 3, ry + chestH, dark, 2, waistH);
+      px(ctx, rx + 1, ry + rh - 1, dark, rw - 2, 1);
+      // Subtle under-chin neck cast shadow anchoring head onto collarbone
+      px(ctx, rx + Math.floor(rw / 2) - 2, ry, dark, 4, 1);
+    }
+    return;
   }
+  px(ctx, rx, ry, seam, rw, rh);
   if (rw > 2 && rh > 2) {
     px(ctx, rx + 1, ry + 1, fill, rw - 2, rh - 2);
     if (hi && rw > 3) {
@@ -425,10 +440,6 @@ function npcBox(
     }
     if (dark && rw > 3) {
       px(ctx, rx + rw - 2, ry + 2, dark, 1, Math.max(1, rh - 3));
-    }
-    // Subtle chin-to-collar cast shadow on torso boxes
-    if (dark && rw >= 10 && rh >= 10) {
-      px(ctx, rx + Math.floor(rw / 2) - 2, ry + 1, dark, 4, 1);
     }
   }
 }
@@ -451,7 +462,6 @@ function renderNpcLegs(
   },
   stride: -1 | 0 | 1 = 0
 ): void {
-  const O = WORLD_INK.primary;
   const bM = opts.bootM ?? OAK_WOOD.dark;
   const bH = opts.bootH ?? OAK_WOOD.mid;
   const bD = opts.bootD ?? OAK_WOOD.deep;
@@ -461,40 +471,49 @@ function renderNpcLegs(
     const lDy = stride === -1 ? -1 : 0;
     const rDx = stride === 1 ? 2 : stride === -1 ? -1 : 0;
     const rDy = stride === 1 ? -1 : 0;
-    // Articulated hero-matched left & right legs with top-left world sunlight + grounded boots
-    npcBox(ctx, cx - 6 + Math.round(lDx * 0.5), hipY, 5, 8, opts.main, opts.hi, opts.dark, O);
-    npcBox(ctx, cx + 1 + Math.round(rDx * 0.5), hipY, 5, 8, opts.main, opts.hi, opts.dark, O);
-    npcBox(ctx, cx - 7 + lDx, 40 + lDy, 6, 4, bM, bH, bD, O);
-    px(ctx, cx - 2 + lDx, 41 + lDy, bM, 1, 2);
-    px(ctx, cx - 6 + lDx, 43 + lDy, bD, 5, 1);
-    npcBox(ctx, cx + 1 + rDx, 40 + rDy, 6, 4, bM, bH, bD, O);
-    px(ctx, cx + 6 + rDx, 41 + rDy, bM, 2, 3);
-    px(ctx, cx + 6 + rDx, 41 + rDy, bH, 1, 1);
-    px(ctx, cx + 2 + rDx, 43 + rDy, bD, 6, 1);
+    // Hero-matched sleek 4px thighs tapering cleanly into fitted 4x3 boots flush on row 43
+    const lx = cx - 5 + Math.round(lDx * 0.5);
+    const rx = cx + 1 + Math.round(rDx * 0.5);
+    px(ctx, lx, hipY, opts.main, 4, 8);
+    px(ctx, lx, hipY, opts.hi, 1, 7);
+    px(ctx, lx + 3, hipY, opts.dark, 1, 8);
+    px(ctx, rx, hipY, opts.main, 4, 8);
+    px(ctx, rx, hipY, opts.hi, 1, 7);
+    px(ctx, rx + 3, hipY, opts.dark, 1, 8);
+    // Left fitted boot
+    px(ctx, cx - 5 + lDx, 41 + lDy, bM, 4, 3);
+    px(ctx, cx - 5 + lDx, 41 + lDy, bH, 2, 1);
+    px(ctx, cx - 5 + lDx, 43 + lDy, bD, 4, 1);
+    // Right fitted boot
+    px(ctx, cx + 1 + rDx, 41 + rDy, bM, 4, 3);
+    px(ctx, cx + 1 + rDx, 41 + rDy, bH, 2, 1);
+    px(ctx, cx + 5 + rDx, 42 + rDy, bM, 1, 2);
+    px(ctx, cx + 1 + rDx, 43 + rDy, bD, 5, 1);
   } else {
     const hemShift = stride;
-    const seam = shadeNpcHex(opts.dark, 0.72);
-    // Sculpted layered gown / robe skirt with tinted fabric seam & 3-tone vertical drapery folds
-    px(ctx, cx - 6, hipY - 1, seam, 12, 10);
-    px(ctx, cx - 7 + hemShift, hipY + 3, seam, 14, 7);
-    px(ctx, cx - 6, hipY, opts.main, 12, 8);
-    px(ctx, cx - 7 + hemShift, hipY + 3, opts.main, 14, 6);
+    // Sculpted layered gown / robe skirt with smooth waist-to-hem flare & 3-tone vertical drapery folds
+    px(ctx, cx - 5, hipY - 1, opts.main, 10, 4);
+    px(ctx, cx - 6 + hemShift, hipY + 3, opts.main, 12, 6);
     // Top-left sunlit drapery pleats & shadowed right drapery fold
-    px(ctx, cx - 5, hipY, opts.hi, 3, 8);
-    px(ctx, cx - 6 + hemShift, hipY + 4, opts.hi, 2, 4);
-    px(ctx, cx - 1, hipY + 1, opts.hi, 1, 6);
-    px(ctx, cx + 3, hipY, opts.dark, 3, 8);
-    px(ctx, cx + 4 + hemShift, hipY + 3, opts.dark, 3, 6);
+    px(ctx, cx - 5, hipY, opts.hi, 3, 4);
+    px(ctx, cx - 6 + hemShift, hipY + 3, opts.hi, 3, 5);
+    px(ctx, cx - 1, hipY + 1, opts.hi, 1, 7);
+    px(ctx, cx + 3, hipY, opts.dark, 2, 4);
+    px(ctx, cx + 3 + hemShift, hipY + 3, opts.dark, 3, 6);
     px(ctx, cx, hipY + 1, opts.dark, 1, 7);
     if (opts.trim) {
-      px(ctx, cx - 7 + hemShift, hipY + 8, opts.trim, 14, 1);
-      px(ctx, cx - 6 + hemShift, hipY + 8, shadeNpcHex(opts.trim, 1.18), 5, 1);
+      px(ctx, cx - 6 + hemShift, hipY + 8, opts.trim, 12, 1);
+      px(ctx, cx - 5 + hemShift, hipY + 8, shadeNpcHex(opts.trim, 1.18), 4, 1);
     }
     // Neat grounded slippers/boots locked flush onto row 43
     const lDy = stride === -1 ? -1 : 0;
     const rDy = stride === 1 ? -1 : 0;
-    npcBox(ctx, cx - 6 + (stride === -1 ? -1 : 0), 40 + lDy, 5, 4, bM, bH, bD, O);
-    npcBox(ctx, cx + 1 + (stride === 1 ? 1 : 0), 40 + rDy, 5, 4, bM, bH, bD, O);
+    px(ctx, cx - 5 + (stride === -1 ? -1 : 0), 41 + lDy, bM, 4, 3);
+    px(ctx, cx - 5 + (stride === -1 ? -1 : 0), 41 + lDy, bH, 2, 1);
+    px(ctx, cx - 5 + (stride === -1 ? -1 : 0), 43 + lDy, bD, 4, 1);
+    px(ctx, cx + 1 + (stride === 1 ? 1 : 0), 41 + rDy, bM, 4, 3);
+    px(ctx, cx + 1 + (stride === 1 ? 1 : 0), 41 + rDy, bH, 2, 1);
+    px(ctx, cx + 1 + (stride === 1 ? 1 : 0), 43 + rDy, bD, 4, 1);
   }
 }
 
@@ -517,10 +536,9 @@ function renderNpcArms(
   },
   pose: NpcPose = 'idle0'
 ): void {
-  const O = WORLD_INK.primary;
-  const handM = opts.skinM ?? '#f0c49e';
-  const handH = opts.skinH ?? '#ffe5c8';
-  const handD = opts.skinD ?? '#c4916a';
+  const handM = opts.skinM ?? '#f2caa4';
+  const handH = opts.skinH ?? '#ffe7ce';
+  const handD = opts.skinD ?? '#c28c63';
   const shY = cy + 1;
   const effLeftPose = pose === 'walkL' ? 'hip' : pose === 'work0' ? 'hip' : (opts.leftPose ?? 'down');
   const effRightPose =
@@ -530,40 +548,56 @@ function renderNpcArms(
         ? 'hold'
         : (opts.rightPose ?? 'down');
 
-  // Left arm (sunlit top-left side matching unified world daylight!)
+  const drawSleeve = (x: number, y: number, w: number, h: number) => {
+    px(ctx, x, y, opts.sleeveM, w, h);
+    px(ctx, x, y, opts.sleeveH, 1, Math.max(1, h - 1));
+    px(ctx, x + w - 1, y, opts.sleeveD, 1, h);
+    px(ctx, x, y + h - 1, opts.sleeveD, w, 1);
+  };
+  const drawHand = (x: number, y: number) => {
+    px(ctx, x, y, handM, 3, 3);
+    px(ctx, x, y, handH, 1, 2);
+    px(ctx, x + 2, y + 1, handD, 1, 2);
+  };
+
+  // Left arm (sunlit top-left side matching unified hero arm proportions!)
   if (effLeftPose === 'hip') {
-    npcBox(ctx, cx - 9, shY, 4, 6, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    npcBox(ctx, cx - 8, shY + 5, 4, 3, handM, handH, handD, O);
+    drawSleeve(cx - 8, shY, 3, 5);
+    drawHand(cx - 7, shY + 5);
   } else {
     const lSwing = pose === 'walkR' ? -1 : 0;
-    npcBox(ctx, cx - 9 + lSwing, shY, 4, 7, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    if (opts.cuff) px(ctx, cx - 8 + lSwing, shY + 5, opts.cuff, 2, 1);
-    npcBox(ctx, cx - 9 + lSwing, shY + 6, 4, 3, handM, handH, handD, O);
+    drawSleeve(cx - 8 + lSwing, shY, 3, 6);
+    if (opts.cuff) px(ctx, cx - 8 + lSwing, shY + 5, opts.cuff, 3, 1);
+    drawHand(cx - 8 + lSwing, shY + 6);
   }
   if (opts.pauldronM) {
-    npcBox(ctx, cx - 10, shY - 1, 5, 4, opts.pauldronM, opts.pauldronH ?? null, opts.sleeveD, O);
+    px(ctx, cx - 9, shY - 1, opts.pauldronM, 4, 3);
+    px(ctx, cx - 9, shY - 1, opts.pauldronH ?? opts.sleeveH, 2, 1);
+    px(ctx, cx - 9, shY + 1, opts.sleeveD, 4, 1);
   }
 
-  // Right arm (prop-holding side, warm 3/4 shaded)
+  // Right arm (prop-holding side, hero-matched sleek proportions)
   if (effRightPose === 'raised') {
-    npcBox(ctx, cx + 5, shY - 1, 5, 4, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    npcBox(ctx, cx + 8, shY - 3, 4, 5, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    if (opts.cuff) px(ctx, cx + 9, shY - 2, opts.cuff, 2, 1);
-    npcBox(ctx, cx + 8, shY - 4, 4, 3, handM, handH, handD, O);
+    drawSleeve(cx + 5, shY - 1, 4, 3);
+    drawSleeve(cx + 8, shY - 3, 3, 5);
+    if (opts.cuff) px(ctx, cx + 8, shY - 3, opts.cuff, 3, 1);
+    drawHand(cx + 8, shY - 5);
   } else if (effRightPose === 'hold') {
     const thrustX = pose === 'work1' ? 1 : 0;
     const thrustY = pose === 'work1' ? 1 : 0;
-    npcBox(ctx, cx + 5, shY, 4, 6, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    npcBox(ctx, cx + 7 + thrustX, shY + 3 + thrustY, 5, 4, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    if (opts.cuff) px(ctx, cx + 9 + thrustX, shY + 4 + thrustY, opts.cuff, 1, 2);
-    npcBox(ctx, cx + 10 + thrustX, shY + 3 + thrustY, 4, 3, handM, handH, handD, O);
+    drawSleeve(cx + 5, shY, 3, 5);
+    drawSleeve(cx + 7 + thrustX, shY + 3 + thrustY, 4, 3);
+    if (opts.cuff) px(ctx, cx + 9 + thrustX, shY + 3 + thrustY, opts.cuff, 1, 3);
+    drawHand(cx + 10 + thrustX, shY + 3 + thrustY);
   } else {
-    npcBox(ctx, cx + 5, shY, 4, 7, opts.sleeveM, opts.sleeveH, opts.sleeveD, O);
-    if (opts.cuff) px(ctx, cx + 6, shY + 5, opts.cuff, 2, 1);
-    npcBox(ctx, cx + 5, shY + 6, 4, 3, handM, handH, handD, O);
+    drawSleeve(cx + 5, shY, 3, 6);
+    if (opts.cuff) px(ctx, cx + 5, shY + 5, opts.cuff, 3, 1);
+    drawHand(cx + 5, shY + 6);
   }
   if (opts.pauldronM) {
-    npcBox(ctx, cx + 5, shY - 1, 5, 4, opts.pauldronM, opts.pauldronH ?? null, opts.sleeveD, O);
+    px(ctx, cx + 5, shY - 1, opts.pauldronM, 4, 3);
+    px(ctx, cx + 5, shY - 1, opts.pauldronH ?? opts.sleeveH, 2, 1);
+    px(ctx, cx + 5, shY + 1, opts.sleeveD, 4, 1);
   }
 }
 
@@ -588,72 +622,64 @@ function renderNpcFace(
   const hx = cx - 5;
   const hy = cy - 11;
   const sM = opts.shadowFace ? '#2a1f26' : (opts.skinM ?? '#f2caa4');
-  const sH = opts.shadowFace ? '#3d2c36' : (opts.skinH ?? '#ffe6cc');
-  const sD = opts.shadowFace ? '#171115' : (opts.skinD ?? '#c7936c');
-  const seam = shadeNpcHex(sD, 0.68);
+  const sH = opts.shadowFace ? '#3d2c36' : (opts.skinH ?? '#ffe7ce');
+  const sMidD = opts.shadowFace ? '#1f161c' : '#e0b189';
+  const sD = opts.shadowFace ? '#171115' : (opts.skinD ?? '#c28c63');
+  const neckD = opts.shadowFace ? '#120d10' : '#aa7650';
 
-  // Hero-matched rounded 11x11 head silhouette with tapered chin & warm tinted seam
-  px(ctx, hx + 1, hy, seam, 9, 10);
-  px(ctx, hx, hy + 2, seam, 11, 7);
-  px(ctx, hx + 2, hy + 10, seam, 7, 1);
-  // Warm 4-tone sunlit skin fill (top-left brow/cheek lit, right temple & chin shaded)
-  px(ctx, hx + 1, hy + 1, sM, 9, 8);
-  px(ctx, hx + 2, hy + 9, sM, 7, 1);
-  px(ctx, hx + 1, hy + 1, sD, 9, 2); // subtle under-hair/hat forehead shadow
-  px(ctx, hx + 1, hy + 3, sH, 5, 4);
-  px(ctx, hx + 9, hy + 3, sD, 1, 6);
-  px(ctx, hx + 2, hy + 9, sD, 7, 1);
+  // Hero-matched sculpted head with brow shadow, soft cheeks, tapered 6px jawline & visible 4px neck!
+  px(ctx, hx + 1, hy + 1, sD, 9, 3);
+  px(ctx, hx + 1, hy + 4, sM, 9, 4);
+  px(ctx, hx + 1, hy + 4, sH, 5, 3); // top-left sunlit brow & cheek
+  px(ctx, hx + 9, hy + 4, sMidD, 1, 4); // right temple contour
+  // Tapered rounded chin (7px wide at hy+8) + visible slender 4px neck at hy+9..hy+10!
+  px(ctx, hx + 2, hy + 8, sMidD, 7, 1);
+  px(ctx, hx + 3, hy + 8, sM, 4, 1);
+  px(ctx, hx + 3, hy + 9, neckD, 4, 1);
+  px(ctx, hx + 3, hy + 10, sD, 4, 1);
+  px(ctx, hx + 4, hy + 10, sM, 2, 1);
 
-  // Expressive hero-matched 2x2 eyes with crisp top-left catchlight (or warm closed blink!)
-  const eyeCol = opts.eyeColor ?? O;
-  const eyeDepth = opts.shadowFace ? eyeCol : '#3a2c24';
+  // Clean 1x2 non-buggy 16-bit eyes matching hero faces (ZERO glaring white sclera blobs!)
+  const eyeTop = opts.shadowFace ? (opts.eyeColor ?? '#fb7185') : O;
+  const eyeIris = opts.shadowFace ? (opts.eyeColor ?? '#f43f5e') : (opts.eyeColor ?? '#4a3326');
   if (opts.blink && !opts.shadowFace) {
-    px(ctx, hx + 2, hy + 6, O, 2, 1);
-    px(ctx, hx + 7, hy + 6, O, 2, 1);
+    px(ctx, hx + 3, hy + 6, O, 1, 1);
+    px(ctx, hx + 7, hy + 6, O, 1, 1);
     if (opts.blush) {
-      px(ctx, hx + 1, hy + 7, '#e69f8a', 2, 1);
-      px(ctx, hx + 8, hy + 7, '#e69f8a', 2, 1);
-    }
-  } else if (!opts.shadowFace) {
-    px(ctx, hx + 2, hy + 5, eyeCol, 2, 2);
-    px(ctx, hx + 7, hy + 5, eyeCol, 2, 2);
-    px(ctx, hx + 2, hy + 5, '#ffffff', 1, 1);
-    px(ctx, hx + 7, hy + 5, '#ffffff', 1, 1);
-    px(ctx, hx + 3, hy + 6, eyeDepth, 1, 1);
-    px(ctx, hx + 8, hy + 6, eyeDepth, 1, 1);
-    if (opts.blush) {
-      px(ctx, hx + 1, hy + 7, '#e69f8a', 2, 1);
-      px(ctx, hx + 8, hy + 7, '#e69f8a', 2, 1);
+      px(ctx, hx + 1, hy + 7, '#e8a892', 1, 1);
+      px(ctx, hx + 9, hy + 7, '#e8a892', 1, 1);
     }
   } else {
-    px(ctx, hx + 2, hy + 5, eyeCol, 2, 2);
-    px(ctx, hx + 7, hy + 5, eyeCol, 2, 2);
-    px(ctx, hx + 2, hy + 5, '#ffe4e6', 1, 1);
-    px(ctx, hx + 7, hy + 5, '#ffe4e6', 1, 1);
+    px(ctx, hx + 3, hy + 5, eyeTop, 1, 1);
+    px(ctx, hx + 3, hy + 6, eyeIris, 1, 1);
+    px(ctx, hx + 7, hy + 5, eyeTop, 1, 1);
+    px(ctx, hx + 7, hy + 6, eyeIris, 1, 1);
+    if (opts.blush && !opts.shadowFace) {
+      px(ctx, hx + 1, hy + 7, '#e8a892', 1, 1);
+      px(ctx, hx + 9, hy + 7, '#e8a892', 1, 1);
+    }
   }
 
   if (opts.glasses === 'spectacles') {
-    px(ctx, hx + 1, hy + 4, WARM_BRASS.lit, 4, 3);
-    px(ctx, hx + 6, hy + 4, WARM_BRASS.lit, 4, 3);
+    px(ctx, hx + 2, hy + 4, WARM_BRASS.lit, 3, 3);
+    px(ctx, hx + 6, hy + 4, WARM_BRASS.lit, 3, 3);
     px(ctx, hx + 5, hy + 5, WARM_BRASS.mid, 1, 1);
-    px(ctx, hx + 2, hy + 5, O, 2, 1);
-    px(ctx, hx + 7, hy + 5, O, 2, 1);
-    px(ctx, hx + 2, hy + 5, '#ffffff', 1, 1);
-    px(ctx, hx + 7, hy + 5, '#ffffff', 1, 1);
+    px(ctx, hx + 3, hy + 5, O, 1, 2);
+    px(ctx, hx + 7, hy + 5, O, 1, 2);
   } else if (opts.glasses === 'monocle') {
-    px(ctx, hx + 6, hy + 4, WARM_BRASS.lit, 4, 3);
-    px(ctx, hx + 7, hy + 5, '#fef9c3', 2, 1);
-    px(ctx, hx + 8, hy + 6, O, 1, 1);
+    px(ctx, hx + 6, hy + 4, WARM_BRASS.lit, 3, 3);
+    px(ctx, hx + 7, hy + 5, '#fef9c3', 1, 1);
+    px(ctx, hx + 7, hy + 6, O, 1, 1);
   }
 
   if (opts.beardColor) {
-    const bSeam = shadeNpcHex(opts.beardColor, 0.65);
-    px(ctx, hx + 1, hy + 8, bSeam, 9, 3);
-    px(ctx, hx + 2, hy + 10, bSeam, 7, 2);
-    px(ctx, hx + 2, hy + 8, opts.beardColor, 7, 3);
-    px(ctx, hx + 3, hy + 11, opts.beardColor, 5, 1);
+    const bSeam = shadeNpcHex(opts.beardColor, 0.68);
+    px(ctx, hx + 2, hy + 7, bSeam, 7, 3);
+    px(ctx, hx + 3, hy + 10, bSeam, 5, 1);
+    px(ctx, hx + 2, hy + 7, opts.beardColor, 7, 2);
+    px(ctx, hx + 3, hy + 9, opts.beardColor, 5, 2);
     if (opts.beardHi) {
-      px(ctx, hx + 3, hy + 8, opts.beardHi, 4, 2);
+      px(ctx, hx + 3, hy + 7, opts.beardHi, 3, 2);
     }
   }
 }
@@ -873,8 +899,10 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 4, cy - 12, '#99542e', 5, 2);
     } else if (role === 'pq') {
       // Elder Lyra / Lyra the Gatekeeper: Cerulean commander breastplate, gilded pauldrons, flowing azure tabard, circlet & tall Valenhold halberd!
-      px(ctx, cx - 7, cy - 6, '#8c3d22', 14, 8);
-      px(ctx, cx - 6, cy - 6, '#b05331', 5, 6);
+      // Soft cascading auburn shoulder hair framing neck & shoulders (tapered organic silhouette)
+      px(ctx, cx - 6, cy - 6, '#8c3d22', 13, 6);
+      px(ctx, cx - 7, cy - 4, '#702e17', 15, 4);
+      px(ctx, cx - 6, cy - 5, '#b05331', 4, 4);
 
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'robe',
@@ -909,10 +937,17 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx + 11, cy - 10, WARM_BRASS.lit, 6, 2);
 
       drawNpcFace(ctx, cx, cy, { blush: true });
-      px(ctx, cx - 5, cy - 12, '#8f4024', 11, 4);
-      px(ctx, cx - 4, cy - 12, '#b85a37', 5, 2);
-      // Golden sapphire commander circlet
-      px(ctx, cx - 5, cy - 10, WARM_BRASS.lit, 11, 2);
+      // Rounded organic auburn hair crown with parted bangs & soft temple locks
+      px(ctx, cx - 3, cy - 13, '#8f4024', 7, 1);
+      px(ctx, cx - 2, cy - 13, '#b85a37', 4, 1);
+      px(ctx, cx - 4, cy - 12, '#8f4024', 9, 4);
+      px(ctx, cx - 5, cy - 11, '#8f4024', 11, 3);
+      px(ctx, cx - 4, cy - 12, '#b85a37', 4, 2);
+      px(ctx, cx + 3, cy - 11, '#6b2c16', 3, 3);
+      px(ctx, cx - 5, cy - 8, '#7d351b', 1, 4);
+      px(ctx, cx + 5, cy - 8, '#6b2c16', 1, 4);
+      // Golden sapphire commander circlet nestled into the crown
+      px(ctx, cx - 4, cy - 10, WARM_BRASS.lit, 9, 1);
       px(ctx, cx - 1, cy - 11, '#38bdf8', 3, 2);
       px(ctx, cx, cy - 11, '#ffffff', 1, 1);
     } else if (role === 'healer') {

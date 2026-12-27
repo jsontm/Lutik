@@ -646,11 +646,11 @@ export function createNewPlayer(
   const startOnTutorial = Boolean(options?.startOnTutorial && !options?.skipTutorial);
   const startMap = startOnTutorial ? TUTORIAL_ISLAND_BLUEPRINT.map : OVERWORLD_BLUEPRINTS.valenhold.map;
 
-  // Every hero starts Lv.1–9 as a weak Beginner with a training weapon (Wooden Stick, Toy Wand, or Slingshot).
-  // Real weapons & Knight shields unlock upon advancing to 1st Job at Level 10!
+  // Every hero starts Lv.1–9 as an unarmored Beginner with only a training weapon (Wooden Stick, Toy Wand, or Slingshot).
+  // First cape, gloves, and real chest armor are earned early on Starfall Isle (or bought/forged in Valenhold),
+  // and real 1st Job weapons & Knight shields unlock upon advancing at Level 10!
   const equipment: EquipmentMap = {
-    weapon: createItemInstance(cls.beginnerWeaponId, { id: generateId(), rarity: 'common' }),
-    armor: createItemInstance(cls.starterArmorId, { id: generateId(), rarity: 'common' })
+    weapon: createItemInstance(cls.beginnerWeaponId, { id: generateId(), rarity: 'common' })
   };
 
   // First Fishing Pole, Woodcutting Axe & Pickaxe are earned through quests

@@ -2,7 +2,7 @@ import type { CharacterCosmetics, ClassId, EquipmentMap, EquippedAppearance } fr
 import { aimDegToView5, type SpriteView5 } from './directionalFacing';
 import { getFishingToolPalette } from './fishingAnimation';
 import { applyPixelOutline, makeCanvas, px } from './pixelArt';
-import { CANVAS_CLOTH, FORGED_STEEL, OAK_WOOD, WARM_BRASS, WORLD_INK } from './worldPalette';
+import { FORGED_STEEL, OAK_WOOD, WARM_BRASS, WORLD_INK } from './worldPalette';
 
 export type CharacterPose =
   | 'idle'
@@ -3433,14 +3433,14 @@ function getArmorStyle(
     };
   }
   return {
-    armM: CANVAS_CLOTH.mid,
-    armH: CANVAS_CLOTH.hi,
-    armD: CANVAS_CLOTH.deep,
-    armBack: CANVAS_CLOTH.dark,
-    cuff: customCuff ?? OAK_WOOD.lit,
-    handM: '#efc49c',
-    handH: '#ffe5c8',
-    handD: '#b8865f',
+    armM: '#ded4c0',
+    armH: '#f5efe2',
+    armD: '#b0a088',
+    armBack: '#c7bba3',
+    cuff: customCuff ?? '#b0a088',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
     outline
   };
 }
@@ -3473,7 +3473,7 @@ function drawPauldron(
 }
 
 /**
- * Draws a sturdy, smoothly shaded 2-segment pixel-art leg (5px thigh -> knee -> 5px shin -> grounded 6px boot)
+ * Draws an athletic, smoothly shaded 2-segment pixel-art leg (4px thigh -> knee -> tapered 3px shin -> fitted boot)
  * whose sole locks flush to `soleY` (grounded baseline = row 43 inside the 48x48 sprite) with top-left world
  * daylight shading and crisp continuous silhouettes during both walking and wide combat stances!
  */
@@ -3503,11 +3503,9 @@ function drawArticulatedLeg(
   const fill = isNear ? pal.legM : pal.legBack;
   const hi = isNear ? pal.legH : null;
   const dark = pal.legD;
-  const seam = shadeHex(dark, 0.72);
-  const o = pal.outline;
-  const ankleY = soleY - 3;
+  const ankleY = soleY - 2;
 
-  // Continuous row-by-row interpolated leg column (hip -> knee -> ankle) so angled strides never chop into bricks!
+  // Continuous row-by-row interpolated leg column (4px thigh tapering gently to 3px ankle — outer 1px ink handled by applyPixelOutline!)
   const yStart = Math.round(hipY);
   const yEnd = Math.max(yStart + 2, Math.round(ankleY));
   const yKnee = Math.max(yStart + 1, Math.min(yEnd - 1, Math.round(kneeY)));
@@ -3520,72 +3518,76 @@ function drawArticulatedLeg(
       const t = (y - yKnee) / Math.max(1, yEnd - yKnee);
       lx = Math.round(kneeX + (bootX - kneeX) * t);
     }
-    // Tinted outer seam + 3px cylindrical shading aligned with top-left world sunlight
-    px(ctx, lx, y, seam, 5, 1);
-    px(ctx, lx + 1, y, fill, 3, 1);
+    const isLowerShin = y > yKnee + 1;
+    const legW = isLowerShin ? 3 : 4;
+    const drawX = isLowerShin ? lx + 1 : lx;
+    px(ctx, drawX, y, fill, legW, 1);
     if (hi && bootMode !== 'back') {
-      px(ctx, lx + 1, y, hi, 1, 1);
-      px(ctx, lx + 3, y, dark, 1, 1);
-    } else {
-      px(ctx, lx + 3, y, dark, 1, 1);
+      px(ctx, drawX, y, hi, 1, 1);
     }
+    px(ctx, drawX + legW - 1, y, dark, 1, 1);
     // Subtle knee-fold crease just below knee joint on front/side legs
     if (y === yKnee + 1 && bootMode !== 'back') {
-      px(ctx, lx + 2, y, dark, 2, 1);
+      px(ctx, drawX + 1, y, dark, Math.max(1, legW - 2), 1);
     }
   }
 
   // Crisp metallic/leather knee guard highlight on near leg (front/side views only)
   if (isNear && pal.kneeTrim && bootMode !== 'back') {
-    px(ctx, Math.round(kneeX) + 1, yKnee, pal.kneeTrim, 3, 2);
-    px(ctx, Math.round(kneeX) + 1, yKnee, shadeHex(pal.kneeTrim, 1.18), 2, 1);
+    px(ctx, Math.round(kneeX), yKnee, pal.kneeTrim, 3, 2);
+    px(ctx, Math.round(kneeX), yKnee, shadeHex(pal.kneeTrim, 1.18), 2, 1);
   }
 
-  // Solid grounded boot anchored cleanly at soleY (bottom pixel = soleY)
+  // Fitted grounded boot anchored cleanly at soleY (bottom pixel = soleY; sleek silhouette instead of oversized clown shoes!)
   const bFill = isNear ? pal.bootM : shadeHex(pal.bootM, 0.78);
-  const bHi = isNear ? pal.bootH : shadeHex(pal.bootH, 0.72);
+  const bHi = isNear ? pal.bootH : shadeHex(pal.bootH, 0.74);
   const bDark = pal.bootD;
-  const bootTopY = soleY - 3;
+  const bootTopY = soleY - 2;
 
   if (bootMode === 'front') {
-    // Symmetrical South-facing front boot with centered toe cap & grounded flat sole!
-    box(ctx, bootX, bootTopY, 6, 4, bFill, bHi, bDark, o);
-    px(ctx, bootX + 2, bootTopY + 1, bHi, 2, 1);
-    px(ctx, bootX + 1, soleY, bDark, 4, 1);
+    // Symmetrical South-facing fitted boot with sunlit toe cap & crisp grounded sole
+    px(ctx, bootX, bootTopY, bFill, 4, 3);
+    px(ctx, bootX, bootTopY, bHi, 2, 1);
+    px(ctx, bootX + 3, bootTopY, bDark, 1, 3);
+    px(ctx, bootX, soleY, bDark, 4, 1);
     if (pal.bootCuff) {
-      px(ctx, bootX + 1, bootTopY, pal.bootCuff, 4, 1);
+      px(ctx, bootX, bootTopY, pal.bootCuff, 4, 1);
     }
   } else if (bootMode === 'back') {
-    // Symmetrical North-facing rear boot with dark heel & grounded sole!
-    box(ctx, bootX, bootTopY, 6, 4, bFill, null, bDark, o);
-    px(ctx, bootX + 1, soleY - 1, bDark, 4, 2);
+    // Symmetrical North-facing rear heel & grounded sole
+    px(ctx, bootX, bootTopY, bFill, 4, 3);
+    px(ctx, bootX + 3, bootTopY, bDark, 1, 3);
+    px(ctx, bootX, soleY - 1, bDark, 4, 2);
     if (pal.bootCuff) {
-      px(ctx, bootX + 1, bootTopY, pal.bootCuff, 4, 1);
+      px(ctx, bootX, bootTopY, pal.bootCuff, 4, 1);
     }
   } else if (bootMode === 'pushoff') {
-    // Trailing push-off boot: heel lifts 1px at back while front toe presses firmly down at soleY!
-    box(ctx, bootX, bootTopY - 1, 6, 4, bFill, bHi, bDark, o);
-    px(ctx, bootX + 4, soleY - 1, bFill, 3, 2);
-    px(ctx, bootX + 4, soleY, bDark, 3, 1);
+    // Trailing push-off boot: heel lifts 1px while front toe presses firmly down onto soleY
+    px(ctx, bootX, bootTopY - 1, bFill, 4, 3);
+    px(ctx, bootX, bootTopY - 1, bHi, 2, 1);
+    px(ctx, bootX + 3, soleY - 1, bFill, 2, 2);
+    px(ctx, bootX + 2, soleY, bDark, 3, 1);
     if (isNear && pal.bootCuff) {
-      px(ctx, bootX + 1, bootTopY, pal.bootCuff, 4, 1);
+      px(ctx, bootX, bootTopY - 1, pal.bootCuff, 3, 1);
     }
   } else if (bootMode === 'lifted') {
-    // Mid-swing lifted boot: hangs cleanly beneath the bent shin with toe angled gently forward-down and clear air below!
-    box(ctx, bootX, bootTopY, 6, 3, bFill, bHi, bDark, o);
-    px(ctx, bootX + 4, bootTopY + 1, bFill, 3, 2);
-    px(ctx, bootX + 4, soleY, bDark, 3, 1);
+    // Mid-swing lifted boot with sleek forward toe & clean air underneath
+    px(ctx, bootX, bootTopY, bFill, 4, 2);
+    px(ctx, bootX, bootTopY, bHi, 2, 1);
+    px(ctx, bootX + 3, bootTopY + 1, bFill, 2, 2);
+    px(ctx, bootX + 2, soleY, bDark, 3, 1);
     if (isNear && pal.bootCuff) {
-      px(ctx, bootX + 1, bootTopY + 1, pal.bootCuff, 4, 1);
+      px(ctx, bootX, bootTopY, pal.bootCuff, 3, 1);
     }
   } else {
-    // Flat planted heroic boot with crisp forward toe & dark sole locked flush onto soleY!
-    box(ctx, bootX, bootTopY, 6, 4, bFill, bHi, bDark, o);
-    px(ctx, bootX + 5, bootTopY + 1, bFill, 2, 3);
-    px(ctx, bootX + 5, bootTopY + 1, bHi, 1, 1);
-    px(ctx, bootX + 1, soleY, bDark, 6, 1);
+    // Flat planted heroic boot with sleek 1px tapered forward toe locked flush onto soleY
+    px(ctx, bootX, bootTopY, bFill, 4, 3);
+    px(ctx, bootX + 4, bootTopY + 1, bFill, 1, 2);
+    px(ctx, bootX, bootTopY, bHi, 2, 1);
+    px(ctx, bootX + 4, bootTopY + 1, bHi, 1, 1);
+    px(ctx, bootX, soleY, bDark, 5, 1);
     if (isNear && pal.bootCuff) {
-      px(ctx, bootX + 1, bootTopY + 1, pal.bootCuff, 4, 1);
+      px(ctx, bootX, bootTopY, pal.bootCuff, 4, 1);
     }
   }
 }
@@ -3649,11 +3651,11 @@ function drawLegsAndBoots(
     return;
   }
 
-  // Leg palette follows equipped chest armor across all 19 armor tiers
-  let legM = '#756453';
-  let legH = '#96826d';
-  let legD = '#4a3f34';
-  let legBack = '#5c4e40';
+  // Leg palette follows equipped chest armor across all 19 armor tiers (defaults to deep slate-indigo traveler trousers!)
+  let legM = '#4e5b70';
+  let legH = '#6f809c';
+  let legD = '#313a4a';
+  let legBack = '#3d4759';
   let kneeTrim: string | null = null;
   if (isCalderaArmor(armor)) {
     legM = '#2d2b38';
@@ -3692,10 +3694,10 @@ function drawLegsAndBoots(
     kneeTrim = spec.kneeTrim ?? null;
   }
 
-  // Dedicated palettes for all 12 boot tiers
-  let bootM = '#573b26';
-  let bootH = '#80593c';
-  let bootD = '#301f13';
+  // Dedicated palettes for all 12 boot tiers (defaults to warm dark-oak traveler leather boots!)
+  let bootM: string = OAK_WOOD.dark;
+  let bootH: string = OAK_WOOD.mid;
+  let bootD: string = OAK_WOOD.deep;
   let bootCuff: string | null = armor === 'scout_jerkin' ? '#eab844' : null;
   switch (boots) {
     case 'caldera_magma_greaves':
@@ -3786,38 +3788,38 @@ function drawLegsAndBoots(
   if (pm.isFrontView || pm.isBackView) {
     const fbBoot: 'front' | 'back' = pm.isBackView ? 'back' : 'front';
     if (pm.isLeap) {
-      drawArticulatedLeg(ctx, cx - 6, hipY - 1, cx - 7, hipY + 2, cx - 7, hipY + 6, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY - 1, cx - 6, hipY + 2, cx - 6, hipY + 6, true, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY - 2, cx + 2, hipY + 1, cx + 2, hipY + 5, true, fbBoot, legPal);
     } else if (pm.isKneel || pm.isDeepPoke || pm.isWideLunge || pm.isCrouch || pose === 'windup_fore') {
       const stagger = pm.isDeepPoke || pm.isWideLunge ? 1 : 0;
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 7, hipY + 3, cx - 7, GROUND_SOLE_Y - stagger, !pm.isBackView, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y - stagger, !pm.isBackView, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 2, hipY + 3, cx + 2, GROUND_SOLE_Y, true, fbBoot, legPal);
     } else if (pose === 'strideL') {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, GROUND_SOLE_Y, true, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y - 1, false, fbBoot, legPal);
     } else if (pose === 'downL') {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, GROUND_SOLE_Y, true, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 2, cx + 1, GROUND_SOLE_Y - 2, false, fbBoot, legPal);
     } else if (pose === 'passL' || pose === 'pass') {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, GROUND_SOLE_Y, true, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y - 1, false, fbBoot, legPal);
     } else if (pose === 'highL') {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y - 1, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, GROUND_SOLE_Y - 1, true, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, fbBoot, legPal);
     } else if (pose === 'strideR') {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y - 1, false, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, GROUND_SOLE_Y - 1, false, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, fbBoot, legPal);
     } else if (pose === 'downR') {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 2, cx - 6, GROUND_SOLE_Y - 2, false, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 2, cx - 5, GROUND_SOLE_Y - 2, false, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, fbBoot, legPal);
     } else if (pose === 'passR') {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y - 1, false, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, GROUND_SOLE_Y - 1, false, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, fbBoot, legPal);
     } else if (pose === 'highR') {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, GROUND_SOLE_Y, true, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y - 1, true, fbBoot, legPal);
     } else {
-      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, GROUND_SOLE_Y, true, fbBoot, legPal);
       drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, fbBoot, legPal);
     }
     return;
@@ -4215,9 +4217,13 @@ function drawBackArm(
         : pose === 'strideR' || pose === 'downR'
           ? -1
           : 0;
-    box(ctx, shBX - 3, shY + 1 + walkDy, 4, 6, style.armM, style.armH, style.armD, o);
-    px(ctx, shBX - 2, shY + 5 + walkDy, style.cuff, 2, 1);
-    box(ctx, shBX - 3, shY + 6 + walkDy, 4, 4, style.handM, style.handH, style.handD, o);
+    px(ctx, shBX - 2, shY + 1 + walkDy, style.armM, 3, 5);
+    px(ctx, shBX - 2, shY + 1 + walkDy, style.armH, 1, 4);
+    px(ctx, shBX, shY + 1 + walkDy, style.armD, 1, 5);
+    px(ctx, shBX - 2, shY + 5 + walkDy, style.cuff, 3, 1);
+    px(ctx, shBX - 2, shY + 6 + walkDy, style.handM, 3, 3);
+    px(ctx, shBX - 2, shY + 6 + walkDy, style.handH, 1, 2);
+    px(ctx, shBX, shY + 7 + walkDy, style.handD, 1, 2);
     return;
   }
 
@@ -4234,8 +4240,11 @@ function drawBackArm(
             : 0;
   const upperDx = Math.round(walkBackShift * 0.35);
   const handLift = Math.abs(walkBackShift) >= 2 ? -1 : 0;
-  box(ctx, shBX - 2 + upperDx, shY + 1, 4, 6, style.armBack, null, style.armD, o);
-  box(ctx, shBX - 2 + walkBackShift, shY + 6 + handLift, 4, 4, style.handM, style.handH, style.handD, o);
+  px(ctx, shBX - 1 + upperDx, shY + 1, style.armBack, 3, 5);
+  px(ctx, shBX + 1 + upperDx, shY + 1, style.armD, 1, 5);
+  px(ctx, shBX - 1 + walkBackShift, shY + 6 + handLift, style.handM, 3, 3);
+  px(ctx, shBX - 1 + walkBackShift, shY + 6 + handLift, style.handH, 1, 1);
+  px(ctx, shBX + 1 + walkBackShift, shY + 7 + handLift, style.handD, 1, 2);
 }
 
 function drawFrontWeaponArm(
@@ -4337,10 +4346,14 @@ function drawFrontWeaponArm(
         : pose === 'strideR' || pose === 'downR'
           ? 1
           : 0;
-    box(ctx, shFX, shY + 1 + walkDy, 4, 6, style.armM, style.armH, style.armD, o);
-    px(ctx, shFX + 1, shY + 5 + walkDy, style.cuff, 2, 1);
-    box(ctx, shFX, shY + 6 + walkDy, 4, 4, style.handM, style.handH, style.handD, o);
-    return { hx: shFX + 2, hy: shY + 7 + walkDy };
+    px(ctx, shFX, shY + 1 + walkDy, style.armM, 3, 5);
+    px(ctx, shFX, shY + 1 + walkDy, style.armH, 1, 4);
+    px(ctx, shFX + 2, shY + 1 + walkDy, style.armD, 1, 5);
+    px(ctx, shFX, shY + 5 + walkDy, style.cuff, 3, 1);
+    px(ctx, shFX, shY + 6 + walkDy, style.handM, 3, 3);
+    px(ctx, shFX, shY + 6 + walkDy, style.handH, 1, 2);
+    px(ctx, shFX + 2, shY + 7 + walkDy, style.handD, 1, 2);
+    return { hx: shFX + 1, hy: shY + 7 + walkDy };
   }
 
   // Relaxed East/West/Diagonal free-hand 8-frame anchored pendulum arm swing while weapons are stowed!
@@ -4357,9 +4370,16 @@ function drawFrontWeaponArm(
               : 0;
     const armLift = Math.abs(swingX) >= 2 ? -1 : 0;
     const upperDx = Math.round(swingX * 0.35);
-    box(ctx, shFX - 2 + upperDx, shY + 1, 4, 6, style.armM, style.armH, style.armD, o);
-    px(ctx, shFX - 1 + Math.round(swingX * 0.7), shY + 5 + armLift, style.cuff, 2, 1);
-    box(ctx, shFX - 2 + swingX, shY + 6 + armLift, 4, 4, style.handM, style.handH, style.handD, o);
+    const armSeam = shadeHex(style.armD, 0.72);
+    // Subtle dark-tinted sleeve edge separates arm cleanly from chest on side profile
+    px(ctx, shFX - 2 + upperDx, shY + 1, armSeam, 1, 5);
+    px(ctx, shFX - 1 + upperDx, shY + 1, style.armM, 3, 5);
+    px(ctx, shFX - 1 + upperDx, shY + 1, style.armH, 1, 4);
+    px(ctx, shFX + 1 + upperDx, shY + 1, style.armD, 1, 5);
+    px(ctx, shFX - 1 + Math.round(swingX * 0.7), shY + 5 + armLift, style.cuff, 3, 1);
+    px(ctx, shFX - 1 + swingX, shY + 6 + armLift, style.handM, 3, 3);
+    px(ctx, shFX - 1 + swingX, shY + 6 + armLift, style.handH, 1, 2);
+    px(ctx, shFX + 1 + swingX, shY + 7 + armLift, style.handD, 1, 2);
     return { hx: shFX + swingX, hy: shY + 8 + armLift };
   }
 
@@ -4751,7 +4771,7 @@ function drawFrontWeaponArm(
     return { hx: shFX + 9, hy: shY + 3 + diagDy };
   }
 
-  // Contralateral 8-frame heroic walk swing on front weapon arm
+  // Contralateral 8-frame heroic walk swing on front weapon arm (sleek 3px sleeve + compact 3x3 hand!)
   const swingX =
     pose === 'downL'
       ? 3
@@ -4763,10 +4783,16 @@ function drawFrontWeaponArm(
             ? -2
             : 0;
   const elbowX = shFX - 1 + Math.round(swingX * 0.5);
-  box(ctx, elbowX, shY + 1, 4, 6, style.armM, style.armH, style.armD, o);
-  box(ctx, shFX + 1 + swingX, shY + 4 + swordBob, 6, 4, style.armM, style.armH, style.armD, o);
-  px(ctx, shFX + 4 + swingX, shY + 5 + swordBob, style.cuff, 1, 2);
-  box(ctx, shFX + 5 + swingX, shY + 4 + swordBob, 4, 4, style.handM, style.handH, style.handD, o);
+  px(ctx, elbowX, shY + 1, style.armM, 3, 5);
+  px(ctx, elbowX, shY + 1, style.armH, 1, 4);
+  px(ctx, elbowX + 2, shY + 1, style.armD, 1, 5);
+  px(ctx, shFX + 1 + swingX, shY + 4 + swordBob, style.armM, 5, 3);
+  px(ctx, shFX + 1 + swingX, shY + 4 + swordBob, style.armH, 4, 1);
+  px(ctx, shFX + 1 + swingX, shY + 6 + swordBob, style.armD, 5, 1);
+  px(ctx, shFX + 4 + swingX, shY + 4 + swordBob, style.cuff, 1, 3);
+  px(ctx, shFX + 5 + swingX, shY + 4 + swordBob, style.handM, 3, 3);
+  px(ctx, shFX + 5 + swingX, shY + 4 + swordBob, style.handH, 2, 1);
+  px(ctx, shFX + 7 + swingX, shY + 5 + swordBob, style.handD, 1, 2);
   return { hx: shFX + 7 + swingX, hy: shY + 5 + swordBob };
 }
 
@@ -4817,9 +4843,9 @@ function drawBowDrawingArmForeground(
 }
 
 /**
- * Paints a sculpted 3/4 pixel-art torso shell with rounded upper shoulders,
- * warm material-tinted internal seam (instead of harsh black interior chest boxes),
- * directional top-left daylight volume, right-flank form shade, and subtle under-chin collar shadow.
+ * Paints an athletic sculpted 3/4 pixel-art torso shell with sloped shoulders,
+ * a natural shoulder-to-waist taper, directional top-left daylight volume,
+ * right-flank form shade, and subtle under-chin collar shadow.
  */
 function drawSculptedTorsoShell(
   ctx: CanvasRenderingContext2D,
@@ -4831,22 +4857,24 @@ function drawSculptedTorsoShell(
   hi: string,
   dark: string
 ): void {
-  const seam = shadeHex(dark, 0.68);
-  // Softened rounded-shoulder outer seam (1px chamfered upper corners)
-  px(ctx, x + 1, y, seam, w - 2, h);
-  px(ctx, x, y + 1, seam, w, h - 1);
-  // Core 3/4 lit torso interior
-  const iw = w - 2;
-  const ih = h - 2;
-  px(ctx, x + 1, y + 1, mid, iw, ih);
+  const chestH = Math.min(6, Math.max(4, Math.floor(h * 0.52)));
+  const waistH = Math.max(2, h - chestH);
+  // Sloped upper shoulders (1px inward on top row, full width across chest)
+  px(ctx, x + 1, y, mid, w - 2, 1);
+  px(ctx, x, y + 1, mid, w, chestH - 1);
+  // Athletic waist taper (narrows 1px inward on both flanks below chest so torso isn't a brick!)
+  px(ctx, x + 1, y + chestH, mid, Math.max(4, w - 2), waistH);
   // Top-left sunlight sweep across upper-left chest & shoulder
-  px(ctx, x + 1, y + 1, hi, Math.max(2, Math.floor(iw * 0.48)), Math.max(3, Math.floor(ih * 0.65)));
-  px(ctx, x + 2, y + 2, shadeHex(hi, 1.08), Math.max(1, Math.floor(iw * 0.25)), Math.max(2, Math.floor(ih * 0.35)));
-  // Warm cool-shaded right flank + subtle lower waist bounce shade
-  px(ctx, x + w - 3, y + 1, dark, 2, ih);
-  px(ctx, x + 1, y + h - 2, dark, iw, 1);
-  // Subtle under-chin neck cast shadow anchoring the head cleanly over the torso
-  px(ctx, x + Math.floor(w / 2) - 2, y + 1, dark, 4, 1);
+  px(ctx, x + 1, y, hi, Math.max(2, Math.floor((w - 2) * 0.5)), 1);
+  px(ctx, x, y + 1, hi, Math.max(2, Math.floor(w * 0.42)), Math.max(3, chestH - 1));
+  px(ctx, x + 1, y + 1, shadeHex(hi, 1.08), Math.max(1, Math.floor(w * 0.22)), 2);
+  px(ctx, x + 1, y + chestH, hi, Math.max(1, Math.floor((w - 2) * 0.3)), Math.max(1, waistH - 1));
+  // Warm shaded right flank following the shoulder-to-waist taper
+  px(ctx, x + w - 2, y + 1, dark, 2, chestH - 1);
+  px(ctx, x + w - 3, y + chestH, dark, 2, waistH);
+  px(ctx, x + 1, y + h - 1, dark, Math.max(4, w - 2), 1);
+  // Subtle under-chin neck cast shadow anchoring the sculpted neck into the collar
+  px(ctx, x + Math.floor(w / 2) - 2, y, dark, 4, 1);
 }
 
 function drawTorso(
@@ -5080,23 +5108,37 @@ function drawTorso(
       box(ctx, tx0 + halfT, cy + 11, twFull - halfT, 3, spec.skirtM, spec.skirtH, spec.skirtD, outline);
     }
   } else {
-    // World-harmonized frontier starter adventurer tunic (woven CANVAS_CLOTH + stitched OAK_WOOD collar/belt + WARM_BRASS buckle!)
-    drawSculptedTorsoShell(ctx, tx0, cy, twFull, 12, CANVAS_CLOTH.mid, CANVAS_CLOTH.hi, CANVAS_CLOTH.deep);
+    // Authentic unarmored Lv.1 traveler outfit: sunlit cream-linen V-neck tunic, warm leather travel belt & split hip hem!
+    drawSculptedTorsoShell(ctx, tx0, cy, twFull, 11, '#ded4c0', '#f5efe2', '#b0a088');
     if (!isBackFacing) {
-      // Stitched oak-leather collar V-trim & cream tunic lacing
-      px(ctx, cx - 2 + tw, cy + 1, OAK_WOOD.dark, isSideProfile ? 3 : 4, 2);
-      px(ctx, cx - 1 + tw, cy + 2, CANVAS_CLOTH.hi, 2, 2);
-      px(ctx, cx + tw, cy + 4, CANVAS_CLOTH.dark, 1, 4);
+      // Open V-neck collarbone revealing warm throat skin beneath the sculpted neck + rolled linen lapels
+      const neckX = cx - 1 + Math.min(1, tw);
+      px(ctx, neckX - 1, cy, '#c28c63', isSideProfile ? 2 : 3, 1);
+      px(ctx, neckX, cy + 1, '#f2caa4', isSideProfile ? 1 : 2, 1);
+      px(ctx, neckX - 2, cy + 1, '#f5efe2', 1, 2);
+      if (!isSideProfile) px(ctx, neckX + 2, cy + 1, '#b0a088', 1, 2);
+      // Subtle linen placket & stitched chest fold
+      px(ctx, cx + tw, cy + 3, '#b0a088', 1, 5);
     } else if (pm.isBackDiag) {
-      px(ctx, cx + 3, cy + 2, CANVAS_CLOTH.lit, 2, 6);
+      px(ctx, cx + 3, cy + 2, '#f5efe2', 2, 5);
     }
-    px(ctx, tx0 + 1, cy + 9, OAK_WOOD.dark, twIn, 2);
-    px(ctx, tx0 + 1, cy + 9, OAK_WOOD.mid, Math.max(2, Math.floor(twIn * 0.45)), 1);
+    // Worn chestnut leather travel belt cinched cleanly around the tapered waist
+    px(ctx, tx0 + 1, cy + 8, OAK_WOOD.dark, twIn, 2);
+    px(ctx, tx0 + 1, cy + 8, OAK_WOOD.mid, Math.max(2, Math.floor(twIn * 0.45)), 1);
     if (!isBackFacing) {
-      px(ctx, cx - 1 + tw, cy + 9, WARM_BRASS.lit, isSideProfile ? 2 : 3, 2);
-      px(ctx, cx - 1 + tw, cy + 9, WARM_BRASS.hi, 1, 1);
+      px(ctx, cx - 1 + tw, cy + 8, WARM_BRASS.lit, isSideProfile ? 2 : 3, 2);
+      px(ctx, cx - 1 + tw, cy + 8, WARM_BRASS.hi, 1, 1);
     }
-    box(ctx, tx0 + 1, cy + 11, twIn, 3, CANVAS_CLOTH.dark, CANVAS_CLOTH.lit, CANVAS_CLOTH.deep, outline);
+    // Tailored split tunic hem flaring softly over the hips so dark slate trousers emerge cleanly
+    const hemY = cy + 10;
+    const hemW = twIn;
+    px(ctx, tx0 + 1, hemY, '#c9bda6', hemW, 2);
+    px(ctx, tx0 + 1, hemY, '#e8e0cf', Math.max(2, Math.floor(hemW * 0.45)), 1);
+    px(ctx, tx0 + hemW - 1, hemY, '#998971', 2, 2);
+    if (!isSideProfile) {
+      // Clean 1px center split seam between left & right tunic tails
+      px(ctx, cx, hemY + 1, '#786956', 1, 1);
+    }
   }
 
   // Amulet pendant resting cleanly at the collar
@@ -5399,45 +5441,52 @@ function drawHeadAndHelm(
     const hCol = isHeartland ? '#edf4fc' : isBulwark ? '#ffe0a8' : '#ebb06c';
     const dCol = isHeartland ? '#5a6473' : '#703e14';
     const bandCol = isHeartland ? '#1f633a' : isBulwark ? '#b91c1c' : '#854d1b';
+    const helmSeam = shadeHex(dCol, 0.65);
     if (isBulwark) {
-      px(ctx, hx + 4, hy - 2, outline, 4, 3);
+      px(ctx, hx + 4, hy - 2, helmSeam, 4, 3);
       px(ctx, hx + 5, hy - 1, '#dc2626', 2, 2);
     }
-    px(ctx, hx + 1, hy, outline, isPureSideHelm ? 9 : 10, 11);
-    px(ctx, hx + (isPureSideHelm ? 1 : 0), hy + 2, outline, isPureSideHelm ? 10 : 12, 8);
-    px(ctx, hx + 1, hy + 1, mCol, isPureSideHelm ? 9 : 10, 9);
-    px(ctx, hx + 2, hy + 1, hCol, isPureSideHelm ? 5 : 6, 3);
+    px(ctx, hx + 2, hy, helmSeam, isPureSideHelm ? 7 : 8, 10);
+    px(ctx, hx + 1, hy + 1, helmSeam, isPureSideHelm ? 9 : 10, 8);
+    px(ctx, hx + 1, hy + 1, mCol, isPureSideHelm ? 9 : 10, 8);
+    px(ctx, hx + 2, hy + 1, hCol, isPureSideHelm ? 5 : 6, 2);
     px(ctx, hx + 1, hy + 3, bandCol, isPureSideHelm ? 9 : 10, 1);
     if (isBack) {
-      px(ctx, hx + 1, hy + 7, dCol, 10, 3);
+      px(ctx, hx + 1, hy + 7, dCol, 10, 2);
       px(ctx, hx + 5, hy + 1, hCol, 2, 6);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
     } else if (isBackDiag) {
-      px(ctx, hx + 1, hy + 7, dCol, 9, 3);
+      px(ctx, hx + 1, hy + 7, dCol, 9, 2);
       px(ctx, hx + 4, hy + 1, hCol, 2, 6);
-      px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 3);
+      px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 2);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
     } else if (isPureSideHelm) {
-      // Clean side profile face tucked under nasal helm brow
-      px(ctx, hx + 5, hy + 4, '#c4926c', 5, 6);
-      px(ctx, hx + 6, hy + 5, '#f2cca8', 4, 5);
-      px(ctx, hx + 7, hy + 6, '#18141c', 2, 2);
-      px(ctx, hx + 7, hy + 6, '#ffffff', 1, 1);
-      px(ctx, hx + 1, hy + 4, mCol, 4, 6);
-      px(ctx, hx + 1, hy + 7, dCol, 4, 3);
+      // Clean side profile face tucked under nasal helm brow with crisp 1x2 eye & neck
+      px(ctx, hx + 5, hy + 4, '#c7936c', 5, 5);
+      px(ctx, hx + 6, hy + 5, '#f2caa4', 4, 3);
+      px(ctx, hx + 6, hy + 8, '#e3b58e', 3, 1);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 3, 2);
+      px(ctx, hx + 8, hy + 5, WORLD_INK.primary, 1, 1);
+      px(ctx, hx + 8, hy + 6, '#4a3326', 1, 1);
+      px(ctx, hx + 1, hy + 4, mCol, 4, 5);
+      px(ctx, hx + 1, hy + 7, dCol, 4, 2);
     } else {
       const fx = isFront ? hx + 2 : hx + 3;
       const fw = isFront ? 8 : 7;
-      px(ctx, fx, hy + 4, '#c4926c', fw, 6);
-      px(ctx, fx, hy + 5, '#f2cca8', fw, 5);
-      const eL = isFront ? hx + 3 : hx + 4;
+      px(ctx, fx, hy + 4, '#c7936c', fw, 5);
+      px(ctx, fx, hy + 5, '#f2caa4', fw, 3);
+      px(ctx, fx + 1, hy + 8, '#e3b58e', fw - 2, 1);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
+      const eL = isFront ? hx + 4 : hx + 5;
       const eR = isFront ? hx + 7 : hx + 8;
-      px(ctx, eL, hy + 6, '#18141c', 2, 2);
-      px(ctx, eR, hy + 6, '#18141c', 2, 2);
-      px(ctx, eL, hy + 6, '#ffffff', 1, 1);
-      px(ctx, eR, hy + 6, '#ffffff', 1, 1);
+      px(ctx, eL, hy + 5, WORLD_INK.primary, 1, 1);
+      px(ctx, eL, hy + 6, '#4a3326', 1, 1);
+      px(ctx, eR, hy + 5, WORLD_INK.primary, 1, 1);
+      px(ctx, eR, hy + 6, '#4a3326', 1, 1);
       // Forged nasal guard bar down bridge of nose
-      px(ctx, isFront ? hx + 5 : hx + 6, hy + 4, hCol, 2, 4);
-      px(ctx, isFront ? hx + 1 : hx + 1, hy + 4, dCol, 1, 6);
-      if (isFront) px(ctx, hx + 10, hy + 4, dCol, 1, 6);
+      px(ctx, isFront ? hx + 5 : hx + 6, hy + 4, hCol, 2, 3);
+      px(ctx, hx + 1, hy + 4, dCol, 1, 5);
+      if (isFront) px(ctx, hx + 10, hy + 4, dCol, 1, 5);
     }
     return;
   }
@@ -5519,14 +5568,15 @@ function drawHeadAndHelm(
     const hoodH = isOak ? '#8c5f3a' : isHerbalist ? '#62a878' : '#3d6e48';
     const hoodD = isOak ? '#362212' : isHerbalist ? '#21422c' : '#142618';
     const trimCol = isOak ? '#4ade80' : isHerbalist ? '#fde047' : '#eab308';
+    const hoodSeam = shadeHex(hoodD, 0.72);
     if (!isFront && !isBack) {
       const tailW = isFrontDiag ? 3 : 4;
-      px(ctx, hx - (tailW - 1), hy + 3, outline, tailW, 5);
+      px(ctx, hx - (tailW - 1), hy + 3, hoodSeam, tailW, 5);
       px(ctx, hx - (tailW - 2), hy + 4, hoodD, tailW - 1, 3);
     }
-    px(ctx, hx + 1, hy, outline, 10, 11);
-    px(ctx, hx, hy + 2, outline, 12, 8);
-    px(ctx, hx + 1, hy + 1, hoodM, 10, 9);
+    px(ctx, hx + 2, hy, hoodSeam, 8, 10);
+    px(ctx, hx + 1, hy + 1, hoodSeam, 10, 8);
+    px(ctx, hx + 1, hy + 1, hoodM, 10, 8);
     px(ctx, hx + 2, hy + 1, hoodH, 6, 3);
     px(ctx, hx + 2, hy + 2, trimCol, 8, 1);
     if (isHerbalist) {
@@ -5539,64 +5589,75 @@ function drawHeadAndHelm(
       px(ctx, hx + 5, hy + 6, trimCol, 2, 3);
     } else if (isBackDiag) {
       px(ctx, hx + 2, hy + 5, hoodD, 7, 5);
-      px(ctx, hx + 9, hy + 5, '#c4926c', 1, 3);
+      px(ctx, hx + 9, hy + 5, '#c7936c', 1, 3);
     } else if (isPureSideHelm) {
-      px(ctx, hx + 5, hy + 3, hoodD, 5, 7);
-      px(ctx, hx + 6, hy + 4, '#c4926c', 4, 6);
-      px(ctx, hx + 7, hy + 4, '#f2cca8', 3, 5);
-      px(ctx, hx + 7, hy + 5, isOak ? '#34d399' : '#18141c', 2, 2);
-      px(ctx, hx + 7, hy + 5, '#ffffff', 1, 1);
+      px(ctx, hx + 5, hy + 3, hoodD, 5, 6);
+      px(ctx, hx + 6, hy + 4, '#c7936c', 4, 5);
+      px(ctx, hx + 7, hy + 5, '#f2caa4', 3, 3);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 3, 2);
+      px(ctx, hx + 8, hy + 5, isOak ? '#166534' : WORLD_INK.primary, 1, 1);
+      px(ctx, hx + 8, hy + 6, isOak ? '#34d399' : '#4a3326', 1, 1);
     } else {
-      px(ctx, hx + 2, hy + 3, '#c4926c', 8, 6);
-      px(ctx, isFront ? hx + 2 : hx + 3, hy + 4, '#f2cca8', isFront ? 8 : 7, 5);
+      const fx = isFront ? hx + 2 : hx + 3;
+      const fw = isFront ? 8 : 7;
+      px(ctx, fx, hy + 4, '#c7936c', fw, 5);
+      px(ctx, fx, hy + 5, '#f2caa4', fw, 3);
+      px(ctx, fx + 1, hy + 8, '#e3b58e', fw - 2, 1);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
       if (isOak) px(ctx, isFront ? hx + 5 : hx + 6, hy + 2, '#86efac', 2, 2);
-      const eyeCol = isOak ? '#34d399' : '#18141c';
-      const eL = isFront ? hx + 3 : hx + 4;
+      const eyeTop = isOak ? '#166534' : WORLD_INK.primary;
+      const eyeBot = isOak ? '#34d399' : '#4a3326';
+      const eL = isFront ? hx + 4 : hx + 5;
       const eR = isFront ? hx + 7 : hx + 8;
-      px(ctx, eL, hy + 5, eyeCol, 2, 2);
-      px(ctx, eR, hy + 5, eyeCol, 2, 2);
-      px(ctx, eL, hy + 5, '#ffffff', 1, 1);
-      px(ctx, eR, hy + 5, '#ffffff', 1, 1);
+      px(ctx, eL, hy + 5, eyeTop, 1, 1);
+      px(ctx, eL, hy + 6, eyeBot, 1, 1);
+      px(ctx, eR, hy + 5, eyeTop, 1, 1);
+      px(ctx, eR, hy + 6, eyeBot, 1, 1);
     }
     return;
   }
 
   // 1f. Prospector's Miner Helm (brushed brass-iron dome with glowing headlamp crystal!)
   if (helm === 'prospector_helm' && !customStyle) {
-    px(ctx, hx + 1, hy, outline, isPureSideHelm ? 9 : 10, 11);
-    px(ctx, hx + (isPureSideHelm ? 1 : 0), hy + 2, outline, isPureSideHelm ? 10 : 12, 8);
-    px(ctx, hx + 1, hy + 1, '#a17335', isPureSideHelm ? 9 : 10, 4);
+    const minerSeam = '#4a3014';
+    px(ctx, hx + 2, hy, minerSeam, isPureSideHelm ? 7 : 8, 5);
+    px(ctx, hx + 1, hy + 1, minerSeam, isPureSideHelm ? 9 : 10, 4);
+    px(ctx, hx + 1, hy + 1, '#a17335', isPureSideHelm ? 9 : 10, 3);
     px(ctx, hx + 2, hy + 1, '#e0b35e', isPureSideHelm ? 5 : 6, 2);
     px(ctx, hx + (isPureSideHelm ? 1 : 0), hy + 4, '#6b4719', isPureSideHelm ? 10 : 12, 1);
     if (!isBack && !isBackDiag) {
       // Glowing warm lantern headlamp mounted on the miner's brow
-      const lx = isFront ? hx + 4 : isFrontDiag ? hx + 5 : hx + 8;
-      px(ctx, lx, hy + 1, outline, 4, 3);
+      const lx = isFront ? hx + 4 : isFrontDiag ? hx + 5 : hx + 7;
+      px(ctx, lx, hy + 1, minerSeam, 4, 3);
       px(ctx, lx + 1, hy + 1, '#fde047', 2, 2);
       px(ctx, lx + 1, hy + 1, '#ffffff', 1, 1);
     }
     if (isBack) {
-      px(ctx, hx + 1, hy + 5, '#593818', 10, 5);
-      px(ctx, hx + 4, hy + 10, '#c4926c', 4, 1);
+      px(ctx, hx + 1, hy + 5, '#593818', 10, 4);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
     } else if (isBackDiag) {
-      px(ctx, hx + 1, hy + 5, '#593818', 8, 5);
-      px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 3);
+      px(ctx, hx + 1, hy + 5, '#593818', 8, 4);
+      px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 2);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
     } else if (isPureSideHelm) {
-      px(ctx, hx + 1, hy + 5, '#593818', 4, 5);
-      px(ctx, hx + 5, hy + 5, '#c4926c', 5, 5);
-      px(ctx, hx + 6, hy + 5, '#f2cca8', 4, 5);
-      px(ctx, hx + 7, hy + 6, '#18141c', 2, 2);
-      px(ctx, hx + 7, hy + 6, '#ffffff', 1, 1);
+      px(ctx, hx + 1, hy + 5, '#593818', 4, 4);
+      px(ctx, hx + 5, hy + 5, '#c7936c', 5, 4);
+      px(ctx, hx + 6, hy + 5, '#f2caa4', 4, 3);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 3, 2);
+      px(ctx, hx + 8, hy + 5, WORLD_INK.primary, 1, 1);
+      px(ctx, hx + 8, hy + 6, '#4a3326', 1, 1);
     } else {
       const fx = isFront ? hx + 2 : hx + 3;
       const fw = isFront ? 8 : 7;
-      px(ctx, fx, hy + 5, '#f2cca8', fw, 5);
-      const eL = isFront ? hx + 3 : hx + 4;
+      px(ctx, fx, hy + 5, '#f2caa4', fw, 3);
+      px(ctx, fx + 1, hy + 8, '#e3b58e', fw - 2, 1);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
+      const eL = isFront ? hx + 4 : hx + 5;
       const eR = isFront ? hx + 7 : hx + 8;
-      px(ctx, eL, hy + 6, '#18141c', 2, 2);
-      px(ctx, eR, hy + 6, '#18141c', 2, 2);
-      px(ctx, eL, hy + 6, '#ffffff', 1, 1);
-      px(ctx, eR, hy + 6, '#ffffff', 1, 1);
+      px(ctx, eL, hy + 5, WORLD_INK.primary, 1, 1);
+      px(ctx, eL, hy + 6, '#4a3326', 1, 1);
+      px(ctx, eR, hy + 5, WORLD_INK.primary, 1, 1);
+      px(ctx, eR, hy + 6, '#4a3326', 1, 1);
     }
     return;
   }
@@ -5604,44 +5665,45 @@ function drawHeadAndHelm(
   // 2. Wizard Iconic Pointed Sapphire Hat (Initiate Robe + no helm/custom hair override)
   if (!helm && !customStyle && !customColor && classId === 'wizard' && armor === 'initiate_robe') {
     const sway = isFront || isBack ? 0 : pose === 'float1' || pose === 'mage_cast_r' || pose === 'mage_burst_cast' ? 1 : pose === 'mage_cast_l' ? -1 : 0;
-    px(ctx, hx + 4 + sway, hy - 5, outline, 4, 4);
+    const hatSeam = '#162d4f';
+    px(ctx, hx + 4 + sway, hy - 5, hatSeam, 4, 4);
     px(ctx, hx + 5 + sway, hy - 4, '#2d62a3', 2, 3);
-    px(ctx, hx + 2, hy - 2, outline, 8, 5);
+    px(ctx, hx + 2, hy - 2, hatSeam, 8, 5);
     px(ctx, hx + 3, hy - 1, '#2d62a3', 6, 4);
     px(ctx, hx + 4, hy - 1, '#5596e6', 3, 3);
     px(ctx, hx + 1, hy + 2, '#eab844', 10, 2);
     if (!isBack && !isBackDiag) px(ctx, hx + (isFront ? 4 : isFrontDiag ? 5 : 6), hy + 1, '#fffbeb', 3, 3);
-    px(ctx, hx - 2, hy + 4, outline, 16, 3);
-    px(ctx, hx - 1, hy + 5, '#5596e6', 14, 1);
+    px(ctx, hx - 2, hy + 4, hatSeam, 16, 2);
+    px(ctx, hx - 1, hy + 4, '#5596e6', 14, 1);
     if (isBack) {
-      px(ctx, hx + 2, hy + 7, '#cbd5e1', 8, 4);
+      px(ctx, hx + 2, hy + 6, '#cbd5e1', 8, 4);
+      px(ctx, hx + 4, hy + 10, '#c7936c', 4, 1);
     } else if (isBackDiag) {
-      // Subtle 3/4-back hair & soft 1px ear/cheek curve (no boxy tan stripe!)
-      px(ctx, hx + 2, hy + 7, '#cbd5e1', 7, 4);
-      px(ctx, hx + 9, hy + 7, '#d9aa82', 1, 3);
-      px(ctx, hx + 8, hy + 10, '#e2e8f0', 2, 1);
+      px(ctx, hx + 2, hy + 6, '#cbd5e1', 7, 4);
+      px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 3);
+      px(ctx, hx + 8, hy + 9, '#e2e8f0', 2, 1);
     } else if (!isFront && !isFrontDiag) {
-      // Clean side profile face beneath Wizard brim (1 crisp profile eye + flowing beard!)
-      px(ctx, hx + 2, hy + 6, '#94a3b8', 3, 4);
-      px(ctx, hx + 5, hy + 6, '#c4926c', 5, 4);
-      px(ctx, hx + 6, hy + 7, '#f2cca8', 4, 3);
-      px(ctx, hx + 7, hy + 7, '#38bdf8', 2, 2);
-      px(ctx, hx + 7, hy + 7, '#ffffff', 1, 1);
-      px(ctx, hx + 5, hy + 10, '#e2e8f0', 5, 2);
-      px(ctx, hx + 6, hy + 11, '#ffffff', 3, 1);
+      // Clean side profile face beneath Wizard brim (1 crisp 1x2 arcane eye + beard!)
+      px(ctx, hx + 2, hy + 6, '#94a3b8', 3, 3);
+      px(ctx, hx + 5, hy + 6, '#c7936c', 5, 3);
+      px(ctx, hx + 6, hy + 6, '#f2caa4', 4, 3);
+      px(ctx, hx + 8, hy + 6, '#1e4a7a', 1, 1);
+      px(ctx, hx + 8, hy + 7, '#38bdf8', 1, 1);
+      px(ctx, hx + 5, hy + 9, '#e2e8f0', 5, 2);
+      px(ctx, hx + 6, hy + 10, '#ffffff', 3, 1);
     } else {
-      const fx = hx + 2;
-      const fw = 8;
-      px(ctx, fx, hy + 6, '#c4926c', fw, 5);
-      px(ctx, fx + 1, hy + 7, '#f2cca8', fw - 2, 3);
-      const eL = isFront ? hx + 3 : hx + 4;
+      const fx = isFront ? hx + 2 : hx + 3;
+      const fw = isFront ? 8 : 7;
+      px(ctx, fx, hy + 6, '#c7936c', fw, 3);
+      px(ctx, fx, hy + 6, '#f2caa4', fw, 3);
+      const eL = isFront ? hx + 4 : hx + 5;
       const eR = isFront ? hx + 7 : hx + 8;
-      px(ctx, eL, hy + 7, '#38bdf8', 2, 2);
-      px(ctx, eR, hy + 7, '#38bdf8', 2, 2);
-      px(ctx, eL, hy + 7, '#ffffff', 1, 1);
-      px(ctx, eR, hy + 7, '#ffffff', 1, 1);
-      px(ctx, isFront ? hx + 3 : hx + 4, hy + 10, '#e2e8f0', 6, 2);
-      px(ctx, isFront ? hx + 4 : hx + 5, hy + 11, '#ffffff', 4, 1);
+      px(ctx, eL, hy + 6, '#1e4a7a', 1, 1);
+      px(ctx, eL, hy + 7, '#38bdf8', 1, 1);
+      px(ctx, eR, hy + 6, '#1e4a7a', 1, 1);
+      px(ctx, eR, hy + 7, '#38bdf8', 1, 1);
+      px(ctx, isFront ? hx + 3 : hx + 4, hy + 9, '#e2e8f0', 6, 2);
+      px(ctx, isFront ? hx + 4 : hx + 5, hy + 10, '#ffffff', 4, 1);
     }
     return;
   }
@@ -5655,54 +5717,57 @@ function drawHeadAndHelm(
     const hoodH = shadeHex(hoodM, 1.32);
     const hoodW = shadeHex(hoodM, 1.55);
     const hoodD = shadeHex(hoodM, 0.68);
-    // Pointed hood tail behind neck (full on side, compact 3/4 on diagonals!)
+    const hoodSeam = shadeHex(hoodD, 0.72);
     if (!isFront && !isBack) {
       const tailW = isFrontDiag ? 3 : 4;
-      px(ctx, hx - (tailW - 1), hy + 3, outline, tailW, 5);
+      px(ctx, hx - (tailW - 1), hy + 3, hoodSeam, tailW, 5);
       px(ctx, hx - (tailW - 2), hy + 4, hoodD, tailW - 1, 3);
     }
-    // Sculpted hood dome
-    px(ctx, hx + 1, hy, outline, 10, 11);
-    px(ctx, hx, hy + 2, outline, 12, 8);
-    px(ctx, hx + 1, hy + 1, hoodM, 10, 9);
+    // Sculpted rounded hood dome
+    px(ctx, hx + 2, hy, hoodSeam, 8, 10);
+    px(ctx, hx + 1, hy + 1, hoodSeam, 10, 8);
+    px(ctx, hx + 1, hy + 1, hoodM, 10, 8);
     px(ctx, hx + 2, hy + 1, hoodH, 6, 3);
     px(ctx, hx + 3, hy + 1, hoodW, 3, 1);
     if (isBack) {
       px(ctx, hx + 2, hy + 6, hoodD, 8, 4);
-      px(ctx, hx + 4, hy + 6, outline, 4, 5);
-      px(ctx, hx + 5, hy + 6, hoodD, 2, 4);
+      px(ctx, hx + 4, hy + 6, hoodSeam, 4, 4);
+      px(ctx, hx + 5, hy + 6, hoodD, 2, 3);
     } else if (isBackDiag) {
-      // 3/4 Back: natural hood folds sweeping rear-left + subtle 1px cheek tuck
       px(ctx, hx + 2, hy + 5, hoodD, 7, 5);
-      px(ctx, hx + 3, hy + 6, outline, 3, 4);
+      px(ctx, hx + 3, hy + 6, hoodSeam, 3, 4);
       px(ctx, hx + 4, hy + 6, hoodD, 2, 3);
-      px(ctx, hx + 9, hy + 5, '#c4926c', 1, 3);
+      px(ctx, hx + 9, hy + 5, '#c7936c', 1, 3);
     } else if (!isFront && !isFrontDiag) {
-      // True Side Profile hood opening: shadowed cowl rim + clean 1-eye profile face!
-      px(ctx, hx + 5, hy + 3, hoodD, 5, 7);
-      px(ctx, hx + 6, hy + 4, '#c4926c', 4, 6);
-      px(ctx, hx + 7, hy + 4, '#f2cca8', 3, 5);
-      px(ctx, hx + 8, hy + 5, '#ffe5cc', 2, 3);
-      const eyeCol = pose === 'focus_stance' ? '#2dd4bf' : '#18141c';
-      px(ctx, hx + 7, hy + 5, eyeCol, 2, 2);
-      px(ctx, hx + 7, hy + 5, '#ffffff', 1, 1);
+      // True Side Profile hood opening: shadowed cowl rim + clean 1x2 profile eye!
+      px(ctx, hx + 5, hy + 3, hoodD, 5, 6);
+      px(ctx, hx + 6, hy + 4, '#c7936c', 4, 5);
+      px(ctx, hx + 7, hy + 5, '#f2caa4', 3, 3);
+      px(ctx, hx + 7, hy + 5, '#ffe5cc', 2, 2);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 3, 2);
+      px(ctx, hx + 8, hy + 5, pose === 'focus_stance' ? '#0f766e' : WORLD_INK.primary, 1, 1);
+      px(ctx, hx + 8, hy + 6, pose === 'focus_stance' ? '#2dd4bf' : '#4a3326', 1, 1);
     } else {
-      const fx = hx + 2;
-      px(ctx, fx, hy + 3, '#c4926c', 8, 6);
-      px(ctx, isFront ? hx + 2 : hx + 3, hy + 4, '#f2cca8', isFront ? 8 : 7, 5);
-      px(ctx, isFront ? hx + 3 : hx + 4, hy + 4, '#ffe5cc', isFront ? 6 : 5, 3);
-      const eyeCol = pose === 'focus_stance' ? '#2dd4bf' : '#18141c';
-      const eL = isFront ? hx + 3 : hx + 4;
+      const fx = isFront ? hx + 2 : hx + 3;
+      const fw = isFront ? 8 : 7;
+      px(ctx, fx, hy + 4, '#c7936c', fw, 5);
+      px(ctx, fx, hy + 5, '#f2caa4', fw, 3);
+      px(ctx, fx + 1, hy + 5, '#ffe5cc', fw - 2, 2);
+      px(ctx, fx + 1, hy + 8, '#e3b58e', fw - 2, 1);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
+      const eyeTop = pose === 'focus_stance' ? '#0f766e' : WORLD_INK.primary;
+      const eyeBot = pose === 'focus_stance' ? '#2dd4bf' : '#4a3326';
+      const eL = isFront ? hx + 4 : hx + 5;
       const eR = isFront ? hx + 7 : hx + 8;
-      px(ctx, eL, hy + 5, eyeCol, 2, 2);
-      px(ctx, eR, hy + 5, eyeCol, 2, 2);
-      px(ctx, eL, hy + 5, '#ffffff', 1, 1);
-      px(ctx, eR, hy + 5, '#ffffff', 1, 1);
+      px(ctx, eL, hy + 5, eyeTop, 1, 1);
+      px(ctx, eL, hy + 6, eyeBot, 1, 1);
+      px(ctx, eR, hy + 5, eyeTop, 1, 1);
+      px(ctx, eR, hy + 6, eyeBot, 1, 1);
     }
     return;
   }
 
-  // 4. Bare Head with Defined Hair Styles (classic | spiky | long) + Optional Crown of Embers!
+  // 4. Sculpted Bare Head — Organic Hair Crown, Tapered Jawline, Visible Neck & Clean 1x2 16-bit Eyes!
   const hair = customColor
     ? { base: customColor, hi: shadeHex(customColor, 1.28), dark: shadeHex(customColor, 0.68) }
     : classId === 'wizard'
@@ -5712,135 +5777,169 @@ function drawHeadAndHelm(
         : { base: OAK_WOOD.mid, hi: OAK_WOOD.hi, dark: OAK_WOOD.dark };
 
   const isPureSide = !isFront && !isFrontDiag && !isBack && !isBackDiag;
-  const hairSeam = shadeHex(hair.dark, 0.68);
-  const skinSeam = '#9e6c4b';
-  const skinH = '#ffe6cc';
+  const hairSeam = shadeHex(hair.dark, 0.72);
+  const hairHi2 = shadeHex(hair.hi, 1.12);
+  const skinH = '#ffe7ce';
   const skinM = '#f2caa4';
-  const skinD = '#c7936c';
-  const blush = '#e69f8a';
-  const eyeCol = classId === 'wizard' ? '#38bdf8' : WORLD_INK.primary;
-  const eyeDepth = classId === 'wizard' ? '#0284c7' : '#3a2c24';
+  const skinMidD = '#e0b189';
+  const skinD = '#c28c63';
+  const neckD = '#aa7650';
+  const cheekWarm = '#e8a892';
+  const eyeTop = classId === 'wizard' ? '#1e4a7a' : WORLD_INK.primary;
+  const eyeIris = classId === 'wizard' ? '#38bdf8' : '#4a3326';
 
-  // Sculpted rounded head shell using warm material-tinted seams (applyPixelOutline wraps the 1px outer ink!)
+  // Organic rounded hair silhouette (soft lofted crown at hy-1 so head never reads as a flat square Lego brick!)
   if (isPureSide) {
-    px(ctx, hx + 2, hy, hairSeam, 7, 5);
-    px(ctx, hx + 1, hy + 1, hairSeam, 9, 4);
-    px(ctx, hx + 1, hy + 5, skinSeam, 9, 4);
-    px(ctx, hx + 2, hy + 9, skinSeam, 7, 2);
+    px(ctx, hx + 3, hy - 1, hair.base, 5, 1);
+    px(ctx, hx + 4, hy - 1, hair.hi, 3, 1);
+    px(ctx, hx + 2, hy, hair.base, 7, 4);
+    px(ctx, hx + 1, hy + 1, hair.base, 8, 4);
+    px(ctx, hx + 2, hy, hair.hi, 4, 2);
+    px(ctx, hx + 3, hy, hairHi2, 2, 1);
+    px(ctx, hx + 1, hy + 3, hair.dark, 4, 3);
   } else {
-    px(ctx, hx + 2, hy, hairSeam, 8, 5);
-    px(ctx, hx + 1, hy + 1, hairSeam, 10, 4);
-    px(ctx, hx + 1, hy + 5, skinSeam, 10, 4);
-    px(ctx, hx + 2, hy + 9, skinSeam, 8, 2);
+    px(ctx, hx + 3, hy - 1, hair.base, 6, 1);
+    px(ctx, hx + 4, hy - 1, hair.hi, 3, 1);
+    px(ctx, hx + 2, hy, hair.base, 8, 4);
+    px(ctx, hx + 1, hy + 1, hair.base, 10, 4);
+    px(ctx, hx + 2, hy, hair.hi, 4, 2);
+    px(ctx, hx + 3, hy, hairHi2, 2, 1);
+    px(ctx, hx + 8, hy + 1, hair.dark, 3, 3);
+    px(ctx, hx + 6, hy + 1, hair.dark, 1, 2); // subtle natural hair part crease
   }
+
+  // Optional cosmetic hair styles layered organically onto the rounded crown
   if (customStyle === 'spiky') {
-    px(ctx, hx + 1, hy - 2, hairSeam, 3, 4);
-    px(ctx, hx + 5, hy - 3, hairSeam, 3, 5);
-    px(ctx, hx + 8, hy - 2, hairSeam, 3, 4);
-    px(ctx, hx + 2, hy - 1, hair.hi, 2, 3);
-    px(ctx, hx + 6, hy - 2, hair.hi, 2, 4);
-    px(ctx, hx + 9, hy - 1, hair.base, 2, 3);
+    px(ctx, hx + 1, hy - 2, hair.base, 3, 3);
+    px(ctx, hx + 5, hy - 3, hair.hi, 3, 4);
+    px(ctx, hx + 8, hy - 2, hair.dark, 3, 3);
+    px(ctx, hx + 2, hy - 2, hair.hi, 2, 2);
+    px(ctx, hx + 6, hy - 3, hairHi2, 1, 2);
   } else if (customStyle === 'long') {
-    px(ctx, hx - 1, hy + 4, hairSeam, 3, 9);
-    px(ctx, hx, hy + 5, hair.dark, 2, 7);
-    px(ctx, hx, hy + 5, hair.base, 1, 5);
+    px(ctx, hx, hy + 4, hairSeam, 2, 7);
+    px(ctx, hx, hy + 4, hair.dark, 2, 6);
+    px(ctx, hx, hy + 4, hair.base, 1, 4);
     if (!isPureSide) {
-      px(ctx, hx + 10, hy + 4, hairSeam, 3, 9);
-      px(ctx, hx + 10, hy + 5, hair.dark, 2, 7);
+      px(ctx, hx + 10, hy + 4, hairSeam, 2, 7);
+      px(ctx, hx + 10, hy + 4, hair.dark, 2, 6);
     }
-  }
-  // Sunlit top-left hair crown with layered strand depth
-  px(ctx, hx + 1, hy + 1, hair.base, isPureSide ? 9 : 10, 4);
-  px(ctx, hx + 2, hy + 1, hair.hi, isPureSide ? 5 : 6, 2);
-  px(ctx, hx + 3, hy + 1, shadeHex(hair.hi, 1.12), 2, 1);
-  if (!isPureSide) {
-    px(ctx, hx + 9, hy + 2, hair.dark, 2, 4);
-  } else {
-    px(ctx, hx + 8, hy + 2, hair.dark, 2, 3);
   }
 
   if (isBack) {
-    // Full rounded back-of-head hair with crown highlight, nape taper & neck skin peek
-    px(ctx, hx + 1, hy + 4, hair.base, 10, 5);
+    // Rounded back-of-head hair tapering naturally into the nape & shaded neck
+    px(ctx, hx + 1, hy + 4, hair.base, 10, 4);
     px(ctx, hx + 2, hy + 4, hair.hi, 4, 2);
-    px(ctx, hx + 8, hy + 4, hair.dark, 3, 5);
-    px(ctx, hx + 2, hy + 8, hair.dark, 8, 2);
+    px(ctx, hx + 8, hy + 4, hair.dark, 3, 4);
+    px(ctx, hx + 2, hy + 7, hair.dark, 8, 2);
+    px(ctx, hx + 3, hy + 8, hairSeam, 6, 1);
+    // Slender shaded nape & neck bridging cleanly to collar
+    px(ctx, hx + 4, hy + 9, neckD, 4, 1);
     px(ctx, hx + 4, hy + 10, skinD, 4, 1);
   } else if (isBackDiag) {
-    // 3/4 Back: natural rounded back hair crown + subtle 1px ear/jaw tuck
-    px(ctx, hx + 1, hy + 4, hair.base, 8, 5);
+    // 3/4 Back: layered rear hair curving smoothly into nape + subtle 1px ear/jaw peek & neck
+    px(ctx, hx + 1, hy + 4, hair.base, 8, 4);
     px(ctx, hx + 2, hy + 4, hair.hi, 3, 2);
-    px(ctx, hx + 1, hy + 8, hair.dark, 8, 2);
-    px(ctx, hx + 9, hy + 6, skinM, 1, 3);
-    px(ctx, hx + 9, hy + 5, hair.dark, 1, 1);
+    px(ctx, hx + 2, hy + 7, hair.dark, 7, 2);
+    px(ctx, hx + 9, hy + 5, skinM, 1, 3);
+    px(ctx, hx + 9, hy + 4, hair.dark, 1, 1);
+    px(ctx, hx + 4, hy + 9, neckD, 4, 1);
+    px(ctx, hx + 4, hy + 10, skinD, 4, 1);
     if (classId === 'wizard' && !customStyle) {
-      px(ctx, hx + 8, hy + 9, '#e2e8f0', 2, 1);
+      px(ctx, hx + 8, hy + 8, '#e2e8f0', 2, 1);
     }
   } else if (isFront) {
-    // Warm 4-tone rounded front face with hair-over-forehead shadow & tapered chin
-    px(ctx, hx + 2, hy + 4, skinD, 8, 6);
-    px(ctx, hx + 2, hy + 5, skinM, 8, 4);
-    px(ctx, hx + 3, hy + 9, skinM, 6, 1);
-    px(ctx, hx + 2, hy + 5, skinH, 5, 3);
-    px(ctx, hx + 9, hy + 5, skinD, 1, 4);
-    // Subtle parted front hair bangs & temple locks casting shade over brow
-    px(ctx, hx + 2, hy + 4, hair.base, 8, 1);
-    px(ctx, hx + 3, hy + 4, hair.hi, 3, 1);
-    px(ctx, hx + 6, hy + 5, hair.dark, 1, 1);
-    px(ctx, hx + 1, hy + 4, hair.dark, 1, 4);
-    px(ctx, hx + 10, hy + 4, hair.dark, 1, 4);
-    // Expressive front eyes + gentle cheek warmth
-    px(ctx, hx + 3, hy + 6, eyeCol, 2, 2);
-    px(ctx, hx + 7, hy + 6, eyeCol, 2, 2);
-    px(ctx, hx + 3, hy + 6, '#ffffff', 1, 1);
-    px(ctx, hx + 7, hy + 6, '#ffffff', 1, 1);
-    px(ctx, hx + 4, hy + 7, eyeDepth, 1, 1);
-    px(ctx, hx + 8, hy + 7, eyeDepth, 1, 1);
-    px(ctx, hx + 2, hy + 8, blush, 1, 1);
-    px(ctx, hx + 9, hy + 8, blush, 1, 1);
+    // Sculpted Front Face: brow shadow -> clean 1x2 eyes -> warm sunlit cheeks -> tapered 6px chin -> 4px neck!
+    px(ctx, hx + 2, hy + 4, skinD, 8, 4);
+    px(ctx, hx + 2, hy + 5, skinM, 8, 3);
+    px(ctx, hx + 2, hy + 5, skinH, 5, 2); // top-left sunlit cheek & nose bridge
+    px(ctx, hx + 9, hy + 5, skinMidD, 1, 3); // subtle right contour shade
+    // Tapered rounded jawline/chin (6px wide instead of flat 10px brick!)
+    px(ctx, hx + 3, hy + 8, skinMidD, 6, 1);
+    px(ctx, hx + 4, hy + 8, skinM, 3, 1);
+    // Visible slender neck connecting jaw cleanly into V-collar
+    px(ctx, hx + 4, hy + 9, neckD, 4, 1);
+    px(ctx, hx + 4, hy + 10, skinD, 4, 1);
+    px(ctx, hx + 5, hy + 10, skinM, 2, 1);
+    // Natural parted bangs & soft temple locks framing the cheeks
+    px(ctx, hx + 1, hy + 3, hair.base, 10, 1);
+    px(ctx, hx + 2, hy + 3, hair.hi, 3, 1);
+    px(ctx, hx + 6, hy + 3, skinD, 1, 1); // subtle hair part peek
+    px(ctx, hx + 2, hy + 4, hair.dark, 1, 1);
+    px(ctx, hx + 5, hy + 4, hair.base, 1, 1); // parted bang strand
+    px(ctx, hx + 9, hy + 4, hair.dark, 1, 1);
+    px(ctx, hx + 1, hy + 4, hair.dark, 1, 3);
+    px(ctx, hx + 10, hy + 4, hair.dark, 1, 3);
+    // Crisp 1x2 non-buggy 16-bit eyes (2px sunlit bridge between them, 2px warm cheeks outside!)
+    px(ctx, hx + 4, hy + 5, eyeTop, 1, 1);
+    px(ctx, hx + 4, hy + 6, eyeIris, 1, 1);
+    px(ctx, hx + 7, hy + 5, eyeTop, 1, 1);
+    px(ctx, hx + 7, hy + 6, eyeIris, 1, 1);
+    // Soft cheek warmth
+    px(ctx, hx + 2, hy + 7, cheekWarm, 1, 1);
+    px(ctx, hx + 9, hy + 7, cheekWarm, 1, 1);
     if (classId === 'wizard' && !customStyle) {
-      px(ctx, hx + 3, hy + 9, '#e2e8f0', 6, 2);
-      px(ctx, hx + 4, hy + 9, '#ffffff', 3, 1);
+      px(ctx, hx + 3, hy + 8, '#e2e8f0', 6, 2);
+      px(ctx, hx + 4, hy + 8, '#ffffff', 3, 1);
     }
   } else if (isFrontDiag) {
-    // 3/4 Front: rounded warm face angled SE/SW with cleanly inset near & far eyes!
-    px(ctx, hx + 2, hy + 4, skinD, 8, 6);
-    px(ctx, hx + 3, hy + 5, skinM, 7, 4);
-    px(ctx, hx + 4, hy + 9, skinM, 5, 1);
-    px(ctx, hx + 3, hy + 5, skinH, 5, 3);
-    px(ctx, hx + 2, hy + 4, hair.base, 8, 1);
-    px(ctx, hx + 3, hy + 4, hair.hi, 3, 1);
-    px(ctx, hx + 1, hy + 4, hair.dark, 2, 4);
-    px(ctx, hx + 4, hy + 6, eyeCol, 2, 2);
-    px(ctx, hx + 8, hy + 6, eyeCol, 2, 2);
-    px(ctx, hx + 4, hy + 6, '#ffffff', 1, 1);
-    px(ctx, hx + 8, hy + 6, '#ffffff', 1, 1);
-    px(ctx, hx + 5, hy + 7, eyeDepth, 1, 1);
-    px(ctx, hx + 9, hy + 7, eyeDepth, 1, 1);
-    px(ctx, hx + 3, hy + 8, blush, 1, 1);
+    // Sculpted 3/4 Front Face: rounded near cheek, crisp 1x2 inset eyes, tapered chin & neck!
+    px(ctx, hx + 3, hy + 4, skinD, 7, 4);
+    px(ctx, hx + 3, hy + 5, skinM, 7, 3);
+    px(ctx, hx + 3, hy + 5, skinH, 4, 2);
+    px(ctx, hx + 9, hy + 5, skinMidD, 1, 3);
+    // Tapered 3/4 jawline + visible neck
+    px(ctx, hx + 4, hy + 8, skinMidD, 5, 1);
+    px(ctx, hx + 5, hy + 8, skinM, 3, 1);
+    px(ctx, hx + 4, hy + 9, neckD, 4, 1);
+    px(ctx, hx + 4, hy + 10, skinD, 4, 1);
+    px(ctx, hx + 5, hy + 10, skinM, 2, 1);
+    // Swept 3/4 hair fringe + rear temple hair & subtle ear peek
+    px(ctx, hx + 1, hy + 3, hair.base, 9, 1);
+    px(ctx, hx + 2, hy + 3, hair.hi, 4, 1);
+    px(ctx, hx + 1, hy + 4, hair.dark, 2, 3);
+    px(ctx, hx + 2, hy + 6, skinM, 1, 1); // subtle ear peek
+    px(ctx, hx + 6, hy + 4, hair.base, 1, 1); // swept forelock
+    px(ctx, hx + 9, hy + 4, hair.dark, 1, 1);
+    // Clean 1x2 inset eyes (near eye at hx+5, far eye at hx+8)
+    px(ctx, hx + 5, hy + 5, eyeTop, 1, 1);
+    px(ctx, hx + 5, hy + 6, eyeIris, 1, 1);
+    px(ctx, hx + 8, hy + 5, eyeTop, 1, 1);
+    px(ctx, hx + 8, hy + 6, eyeIris, 1, 1);
+    px(ctx, hx + 3, hy + 7, cheekWarm, 1, 1);
     if (classId === 'wizard' && !customStyle) {
-      px(ctx, hx + 4, hy + 9, '#e2e8f0', 6, 2);
-      px(ctx, hx + 5, hy + 9, '#ffffff', 3, 1);
+      px(ctx, hx + 4, hy + 8, '#e2e8f0', 5, 2);
+      px(ctx, hx + 5, hy + 8, '#ffffff', 3, 1);
     }
   } else {
-    // True Side Profile: full rear hair + ear + clean brow/cheek + ONE expressive profile eye!
-    px(ctx, hx + 1, hy + 4, hair.base, 4, 5);
-    px(ctx, hx + 2, hy + 4, hair.hi, 2, 2);
-    px(ctx, hx + 1, hy + 7, hair.dark, 4, 2);
-    px(ctx, hx + 5, hy + 4, skinD, 5, 6);
-    px(ctx, hx + 6, hy + 5, skinM, 4, 4);
-    px(ctx, hx + 6, hy + 9, skinM, 3, 1);
-    px(ctx, hx + 6, hy + 5, skinH, 3, 3);
-    px(ctx, hx + 4, hy + 6, '#e2b48d', 2, 2);
-    px(ctx, hx + 5, hy + 4, hair.base, 5, 1);
-    px(ctx, hx + 4, hy + 4, hair.dark, 2, 2);
-    px(ctx, hx + 7, hy + 6, eyeCol, 2, 2);
-    px(ctx, hx + 7, hy + 6, '#ffffff', 1, 1);
-    px(ctx, hx + 8, hy + 7, eyeDepth, 1, 1);
-    px(ctx, hx + 6, hy + 8, blush, 1, 1);
+    // True Side Profile: rounded cranium curving smoothly into nape, sculpted ear, nose contour, ONE crisp 1x2 eye & slender neck!
+    // Organic back-of-head hair curve (tapers inward at nape instead of flat brown brick!)
+    px(ctx, hx + 1, hy + 3, hair.base, 5, 3);
+    px(ctx, hx + 2, hy + 3, hair.hi, 2, 2);
+    px(ctx, hx + 2, hy + 6, hair.dark, 3, 2);
+    px(ctx, hx + 3, hy + 7, hairSeam, 2, 1);
+    // Swept forward forelock over brow
+    px(ctx, hx + 6, hy + 3, hair.base, 4, 1);
+    px(ctx, hx + 7, hy + 3, hair.hi, 2, 1);
+    px(ctx, hx + 5, hy + 4, hair.dark, 1, 2); // temple sideburn
+    // Profile face with gentle sunlit cheek, brow shade, subtle 1px nose silhouette & tapered chin
+    px(ctx, hx + 6, hy + 4, skinD, 4, 4);
+    px(ctx, hx + 6, hy + 5, skinM, 4, 3);
+    px(ctx, hx + 6, hy + 5, skinH, 3, 2);
+    px(ctx, hx + 10, hy + 6, skinH, 1, 1); // subtle human nose profile contour!
+    px(ctx, hx + 5, hy + 6, skinMidD, 1, 2); // sculpted ear tucked behind sideburn
+    px(ctx, hx + 6, hy + 8, skinMidD, 3, 1); // tapered profile chin
+    px(ctx, hx + 7, hy + 8, skinM, 2, 1);
+    // Visible slender shaded neck connecting jaw cleanly onto collarbone
+    px(ctx, hx + 4, hy + 9, neckD, 3, 1);
+    px(ctx, hx + 4, hy + 10, skinD, 3, 1);
+    px(ctx, hx + 5, hy + 10, skinM, 2, 1);
+    // ONE crisp 1x2 expressive profile eye + soft cheek warmth
+    px(ctx, hx + 8, hy + 5, eyeTop, 1, 1);
+    px(ctx, hx + 8, hy + 6, eyeIris, 1, 1);
+    px(ctx, hx + 7, hy + 7, cheekWarm, 1, 1);
     if (classId === 'wizard' && !customStyle) {
-      px(ctx, hx + 6, hy + 9, '#e2e8f0', 4, 2);
-      px(ctx, hx + 7, hy + 9, '#ffffff', 2, 1);
+      px(ctx, hx + 6, hy + 8, '#e2e8f0', 4, 2);
+      px(ctx, hx + 7, hy + 8, '#ffffff', 2, 1);
     }
   }
 
@@ -5911,7 +6010,7 @@ function drawEyewearOverlay(
   const isPureSide = !isFront && !pm.isFrontDiag;
   const exLeft = isFront ? hx + 3 : hx + 4;
   const exRight = isPureSide ? hx + 7 : isFront ? hx + 7 : hx + 8;
-  const ey = hy + 6;
+  const ey = hy + 5;
 
   if (eyewear === 'belfry_apprentice_monocle') {
     // Single right-eye gilded brass monocle with sapphire glint & tiny chain
@@ -5929,7 +6028,7 @@ function drawEyewearOverlay(
   const rightLens = isGilded ? '#c084fc' : '#38bdf8';
 
   if (isPureSide) {
-    px(ctx, hx + 4, ey, rimShadow, 3, 1);
+    px(ctx, hx + 5, ey, rimShadow, 2, 1);
     px(ctx, exRight - 1, ey - 1, rimShadow, 4, 4);
     px(ctx, exRight, ey - 1, rim, 2, 1);
     px(ctx, exRight, ey, rightLens, 2, 2);
@@ -8182,7 +8281,7 @@ export function getFullCharacterSprite(
     isPropSkilling ||
     (isFishing && !isHoldingFishingPoleInSlot) ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v30|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.eyewear ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v31|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.eyewear ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) {
     // True LRU promotion so hot directional walk frames stay resident on mobile RAM budgets
@@ -8431,7 +8530,7 @@ export function getCharacterSprite(
   const eq = equipped ?? getShowcaseAppearance(classId);
   const effAimDeg: number | null = aimDeg !== null && !isNonDirectionalSpecialPose(pose) ? aimDeg : null;
   const effAiming = effAimDeg !== null ? isAimingWeapon : false;
-  const key = `v19c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${weaponsSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v20c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${weaponsSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterPortraitCache.get(key);
   if (cached) {
     characterPortraitCache.delete(key);

@@ -10170,19 +10170,21 @@ export class GameWorld {
     }
 
     const grantedItems: Array<{ templateId: string; name: string; quantity: number }> = [];
-    if (rw.items) {
-      for (const entry of rw.items) {
-        const qty = entry.quantity ?? 1;
-        const tpl = ITEM_TEMPLATES[entry.templateId];
-        if (!tpl) continue;
-        const inst = createItemInstance(entry.templateId, { id: generateId(), quantity: qty, rng: this.rng });
-        const added = this.addItemToInventory(sp.state, inst);
-        if (!added) {
-          this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: inst, rarity: inst.rarity, label: inst.name }, nowMs);
-          this.notifyInventoryFull(sp, inst.name, nowMs, true);
-        }
-        grantedItems.push({ templateId: tpl.id, name: tpl.name, quantity: qty });
+    const rewardItems = [
+      ...(rw.items ?? []),
+      ...(rw.classItems?.[sp.state.classId] ?? [])
+    ];
+    for (const entry of rewardItems) {
+      const qty = entry.quantity ?? 1;
+      const tpl = ITEM_TEMPLATES[entry.templateId];
+      if (!tpl) continue;
+      const inst = createItemInstance(entry.templateId, { id: generateId(), quantity: qty, rng: this.rng });
+      const added = this.addItemToInventory(sp.state, inst);
+      if (!added) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: inst, rarity: inst.rarity, label: inst.name }, nowMs);
+        this.notifyInventoryFull(sp, inst.name, nowMs, true);
       }
+      grantedItems.push({ templateId: tpl.id, name: tpl.name, quantity: qty });
     }
 
     const unlockLabels = (rw.unlocks ?? []).map((id) => getQuestUnlockLabel(id));

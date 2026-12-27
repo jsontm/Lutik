@@ -223,6 +223,7 @@ export interface QuestRewards {
   xp?: number;
   skillXp?: Partial<Record<SkillKey, number>>;
   items?: Array<{ templateId: string; quantity?: number }>;
+  classItems?: Partial<Record<ClassId, Array<{ templateId: string; quantity?: number }>>>;
   unlocks?: QuestUnlockId[];
   rewardMountId?: MountId;
   summaryLines: string[];
@@ -4024,7 +4025,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_captain',
           buttonLabel: 'Report Tidepool Cove cleared',
           npcReply:
-            'Not bad at all for a driftwood start! Take these Starfall Training Gloves—then head east into Starfall Grove to learn living off the land with Pip and hammering real bronze with Bramwell.'
+            'Not bad at all for a driftwood start! Take your first proper Starter Armor and these Starfall Training Gloves from my rack—put them on from your Bag, then head east into Starfall Grove to learn living off the land with Pip and hammering real bronze with Bramwell.'
         }
       }
     ],
@@ -4036,9 +4037,20 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         { templateId: 'starfall_training_gloves', quantity: 1 },
         { templateId: 'health_potion', quantity: 2 }
       ],
-      summaryLines: ['Starfall Training Gloves (+2 ATK/MAG, +1 DEF)', '2× Health Potion, 40 Gold & 260 Hero XP', 'Road East → Starfall Grove']
+      classItems: {
+        knight: [{ templateId: 'squire_hauberk', quantity: 1 }],
+        wizard: [{ templateId: 'initiate_robe', quantity: 1 }],
+        ranger: [{ templateId: 'scout_jerkin', quantity: 1 }]
+      },
+      summaryLines: [
+        'Your First Starter Chest Armor (Squire Hauberk / Initiate Robe / Scout Jerkin)',
+        'Starfall Training Gloves (+2 ATK/MAG, +1 DEF)',
+        '2× Health Potion, 40 Gold & 260 Hero XP',
+        'Road East → Starfall Grove'
+      ]
     },
-    completionSummary: 'You survived Tidepool Cove with your starter weapon and earned Captain Garrick’s Training Gloves!'
+    completionSummary:
+      'You survived Tidepool Cove with your starter weapon and earned your first real Chest Armor and Training Gloves from Captain Garrick!'
   },
 
   quest_tut_03_grove_survival: {

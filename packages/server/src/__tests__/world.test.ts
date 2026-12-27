@@ -948,7 +948,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(1000);
     const pubSelf = getSnap()!.players.find((p) => p.id === knight.id);
     expect(pubSelf?.equipped?.weapon).toBe('wooden_stick');
-    expect(pubSelf?.equipped?.armor).toBe('squire_hauberk');
+    expect(pubSelf?.equipped?.armor).toBeUndefined();
     expect(pubSelf?.equipped?.offhand).toBeUndefined();
 
     world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1000);

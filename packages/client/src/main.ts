@@ -3335,10 +3335,9 @@ function buildClassPicker(): void {
     card.setAttribute('role', 'radio');
     card.setAttribute('aria-checked', String(cls.id === selectedClass));
 
-    // Render Beginner preview actually holding their Lv.1 training weapon (Wooden Stick / Toy Wand / Slingshot)
+    // Render fresh Lv.1 Beginner preview in unarmored traveler tunic holding their training weapon
     const sprite = getCharacterSprite(cls.id, 'idle', {
-      weapon: cls.beginnerWeaponId,
-      armor: cls.starterArmorId
+      weapon: cls.beginnerWeaponId
     });
     const preview = document.createElement('canvas');
     preview.width = sprite.width;
