@@ -7,7 +7,12 @@ import {
   isBoxWalkable,
   type PropKind
 } from '@lutik/shared';
-import { BUILDING_EAVE_PAD_TILES, buildUniqueBuildings } from '../buildingSprites';
+import {
+  BUILDING_EAVE_PAD_TILES,
+  BUILDING_EMBLEMS,
+  BUILDING_EMBLEM_BY_KIND,
+  buildUniqueBuildings
+} from '../buildingSprites';
 import { WORLD_TEXEL_PER_TILE } from '../worldPalette';
 import { registerStorytellingProps } from '../storytellingPropSprites';
 import { STARFALL_LANDING_BUILDINGS, buildSceneryAtlas, type BuildingKind } from '../scenery';
@@ -385,5 +390,38 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
       lairCanvases.push(sprite!);
     }
     expect(uniqueSignatures(lairCanvases)).toBe(expectedLairs.length);
+  });
+
+  it('replaces building text banners with 13 distinct, well-formed pixel-art themed logo emblems', () => {
+    const buildingKinds = Object.keys(BUILDING_EMBLEM_BY_KIND) as BuildingKind[];
+    expect(buildingKinds.length).toBe(13);
+
+    const emblemKinds = new Set(Object.values(BUILDING_EMBLEM_BY_KIND));
+    expect(emblemKinds.size).toBe(13);
+    expect(BUILDING_EMBLEM_BY_KIND.cottage_forge).toBe('forge_anvil');
+
+    const iconSignatures = new Set<string>();
+    for (const kind of buildingKinds) {
+      const emblemKind = BUILDING_EMBLEM_BY_KIND[kind];
+      const spec = BUILDING_EMBLEMS[emblemKind];
+      expect(spec, `Missing emblem spec for ${kind} (${emblemKind})`).toBeDefined();
+      expect(spec.rows.length, `${emblemKind} must have >= 7 pixel rows`).toBeGreaterThanOrEqual(7);
+      const width = spec.rows[0]!.length;
+      expect(width, `${emblemKind} must have >= 16 pixel cols`).toBeGreaterThanOrEqual(16);
+
+      let litPixels = 0;
+      for (const row of spec.rows) {
+        expect(row.length, `${emblemKind} row width mismatch`).toBe(width);
+        for (const ch of row) {
+          if (ch === '.' || ch === ' ') continue;
+          expect(spec.palette[ch], `${emblemKind} missing palette color for '${ch}'`).toBeDefined();
+          litPixels++;
+        }
+      }
+      expect(litPixels, `${emblemKind} must paint a readable multi-pixel silhouette`).toBeGreaterThanOrEqual(45);
+      iconSignatures.add(`${spec.shape}:${spec.rows.join('|')}`);
+    }
+
+    expect(iconSignatures.size).toBe(13);
   });
 });
