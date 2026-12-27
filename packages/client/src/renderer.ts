@@ -2955,32 +2955,32 @@ export class WorldRenderer {
       const viewMinY = this.camY - viewH / 2;
       const viewMaxY = this.camY + viewH / 2;
       const brazierGlow = this.getGlowSprite(this.map.isInterior ? 'brazier_in' : 'brazier_out', [
-        [0, this.map.isInterior ? 'rgba(255, 206, 108, 0.36)' : 'rgba(255, 198, 92, 0.24)'],
-        [0.5, 'rgba(235, 130, 38, 0.10)'],
-        [1, 'rgba(235, 130, 38, 0)']
+        [0, this.map.isInterior ? 'rgba(255, 212, 118, 0.44)' : 'rgba(255, 204, 102, 0.30)'],
+        [0.48, 'rgba(238, 134, 40, 0.14)'],
+        [1, 'rgba(238, 134, 40, 0)']
       ]);
       const crystalGlow = this.getGlowSprite('crystal', [
-        [0, 'rgba(125, 211, 252, 0.28)'],
-        [0.5, 'rgba(139, 92, 246, 0.12)'],
+        [0, 'rgba(125, 211, 252, 0.32)'],
+        [0.5, 'rgba(139, 92, 246, 0.14)'],
         [1, 'rgba(139, 92, 246, 0)']
       ]);
       const lampGroundGlow = this.getGlowSprite('street_lamp_ground', [
-        [0, 'rgba(255, 214, 128, 0.26)'],
-        [0.48, 'rgba(238, 152, 54, 0.10)'],
-        [1, 'rgba(238, 152, 54, 0)']
+        [0, 'rgba(255, 218, 134, 0.32)'],
+        [0.48, 'rgba(242, 158, 58, 0.13)'],
+        [1, 'rgba(242, 158, 58, 0)']
       ]);
-      const nightRadiusBoost = 1 + dayNightNightWeight * 0.35;
+      const nightRadiusBoost = 1 + dayNightNightWeight * 0.38;
       const lampGroundAlpha = this.map.isInterior
-        ? 0.85
-        : Math.max(0, Math.min(1, (dayNightNightWeight - 0.12) * 1.35));
-      const fireDayAlpha = this.map.isInterior ? 1 : 0.42 + dayNightNightWeight * 0.58;
+        ? 0.88
+        : Math.min(1, 0.24 + Math.max(0, dayNightNightWeight - 0.06) * 0.82);
+      const fireDayAlpha = this.map.isInterior ? 1 : 0.62 + dayNightNightWeight * 0.38;
       for (const prop of groundProps) {
         if (prop.groundLayer) continue;
         if (prop.kind === 'brazier') {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.72) * ts;
           const flicker = 0.92 + 0.08 * Math.sin(now / 110 + prop.x * 3);
-          const radius = ts * (this.map.isInterior ? 1.35 : 0.85) * flicker * nightRadiusBoost;
+          const radius = ts * (this.map.isInterior ? 1.48 : 1.04) * flicker * nightRadiusBoost;
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
@@ -2990,9 +2990,10 @@ export class WorldRenderer {
           ctx.restore();
         } else if (prop.kind === 'street_lamp' && lampGroundAlpha > 0.02) {
           const cx = (prop.x + 0.5) * ts;
-          const cy = (prop.y + 0.82) * ts;
-          const flicker = 0.95 + 0.05 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
-          const radius = ts * 1.05 * flicker * nightRadiusBoost;
+          const cy = (prop.y + 0.84) * ts;
+          const flicker = 0.96 + 0.04 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
+          const dayRadScale = this.map.isInterior ? 1.15 : 0.76 + dayNightNightWeight * 0.42;
+          const radius = ts * dayRadScale * flicker * nightRadiusBoost;
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
@@ -3004,7 +3005,7 @@ export class WorldRenderer {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.6) * ts;
           const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x * 2);
-          const radius = ts * (this.map.isInterior ? 1.45 : 0.95) * pulse * nightRadiusBoost;
+          const radius = ts * (this.map.isInterior ? 1.55 : 1.08) * pulse * nightRadiusBoost;
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
@@ -4311,14 +4312,41 @@ export class WorldRenderer {
             const drawY = Math.round((b.y - overhangTiles) * ts);
             const drawW = Math.round(visualTilesW * ts);
             const drawH = Math.round(visualTilesH * ts);
+
+            // Grounded directional east-wall & flush foundation plinth cast shadow (matching top-left sunlight, zero floating gap!)
+            const pxU = Math.max(2, Math.round(ts / 24));
+            const footX = Math.round(b.x * ts);
+            const footRight = Math.round((b.x + b.w) * ts);
+            const footW = footRight - footX;
+            const plinthY = Math.round((b.y + b.h) * ts);
+            const eastShadowW = Math.max(pxU * 3, Math.round(ts * 0.28));
+            const eastTopY = Math.round((b.y + Math.max(0.25, b.h - 1.55)) * ts);
+            const eastH = Math.max(pxU * 4, plinthY - eastTopY);
+            ctx.save();
+            // Stepped east wall cast shadow tapering diagonally near roofline
+            ctx.fillStyle = 'rgba(16, 13, 10, 0.14)';
+            ctx.fillRect(footRight - pxU, eastTopY + pxU * 2, eastShadowW + pxU, Math.max(pxU * 2, eastH - pxU * 2));
+            ctx.fillRect(footRight - pxU, eastTopY, Math.round(eastShadowW * 0.62) + pxU, pxU * 2);
+            // Tight flush plinth contact lip hugging the foundation stones
+            ctx.fillStyle = 'rgba(16, 12, 9, 0.24)';
+            ctx.fillRect(footX + pxU, plinthY - pxU, footW + Math.round(eastShadowW * 0.55) - pxU, pxU * 2);
+            ctx.fillStyle = 'rgba(16, 12, 9, 0.10)';
+            ctx.fillRect(footX + pxU * 2, plinthY + pxU, footW + Math.round(eastShadowW * 0.75) - pxU * 2, pxU);
+            ctx.restore();
+
             ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-            // Cozy rising pixel chimney smoke (+ glowing orange embers on Orin's Forge!)
+            // Cozy rising pixel chimney smoke (+ glowing orange embers & warm hearth spill on Orin's Forge!)
             if (b.hasChimneySmoke) {
               const isForgeBldg = b.kind === 'cottage_forge';
               if (isForgeBldg) {
                 // Flickering molten hearth glow pulsing from the right-side open lean-to brick furnace arch!
-                const hearthFlick = 0.24 + 0.14 * Math.sin(now / 115) + 0.08 * Math.cos(now / 67);
+                const hearthFlick = 0.28 + 0.14 * Math.sin(now / 115) + 0.08 * Math.cos(now / 67);
+                const forgeHearthHalo = this.getGlowSprite('forge_hearth_halo', [
+                  [0, 'rgba(255, 224, 138, 0.52)'],
+                  [0.45, 'rgba(251, 146, 60, 0.22)'],
+                  [1, 'rgba(234, 88, 12, 0)']
+                ]);
                 ctx.save();
                 ctx.globalAlpha = hearthFlick;
                 ctx.fillStyle = '#fb923c';
@@ -4336,6 +4364,13 @@ export class WorldRenderer {
                   Math.round(drawW * 0.10),
                   Math.round(drawH * 0.07)
                 );
+                // Soft warm molten amber spill kissing the forge arch & apron stones
+                const hCx = Math.round(drawX + drawW * 0.79);
+                const hCy = Math.round(drawY + drawH * 0.73);
+                const hR = Math.round(ts * 1.15 * (0.94 + hearthFlick * 0.15));
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = 0.42 + hearthFlick * 0.35;
+                ctx.drawImage(forgeHearthHalo, hCx - hR, hCy - hR, hR * 2, hR * 2);
                 ctx.restore();
               }
               const puffCount = isForgeBldg ? 4 : 3;
@@ -4678,35 +4713,33 @@ export class WorldRenderer {
                   prop.x * 11 + prop.y * 19
                 );
               }
-              // Crisp warm lantern glint in daytime; soft golden dusk/night halo after sunset!
+              // Crisp compact golden lantern-glass halo in daytime; lush warm amber bloom after sunset & indoors!
               if (prop.kind === 'street_lamp') {
+                const isLitNight = this.map?.isInterior || dayNightNightWeight > 0.1;
                 const lampGlowStrength = this.map?.isInterior
-                  ? 0.55
-                  : Math.max(0, Math.min(1, (dayNightNightWeight - 0.1) * 1.35));
+                  ? 0.68
+                  : Math.min(0.95, 0.34 + Math.max(0, dayNightNightWeight - 0.08) * 0.72);
                 const headHalo = this.getGlowSprite('street_lamp_head', [
-                  [0, 'rgba(255, 240, 186, 0.42)'],
-                  [0.42, 'rgba(249, 178, 72, 0.18)'],
+                  [0, 'rgba(255, 244, 196, 0.48)'],
+                  [0.42, 'rgba(249, 178, 72, 0.20)'],
                   [0.78, 'rgba(235, 136, 44, 0.05)'],
                   [1, 'rgba(235, 136, 44, 0)']
                 ]);
                 const lx = (prop.x + 0.5) * ts;
                 const ly = drawY + drawH * 0.21;
-                if (lampGlowStrength > 0.02) {
-                  const flick = 0.92 + 0.08 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
-                  const haloR = ts * 0.56 * flick;
-                  ctx.save();
-                  ctx.globalCompositeOperation = 'lighter';
-                  ctx.globalAlpha = lampGlowStrength;
-                  ctx.drawImage(headHalo, lx - haloR, ly - haloR, haloR * 2, haloR * 2);
-                  ctx.restore();
-                } else {
-                  // Subtle crisp 16-bit glass catchlight twinkle on sunny daytime lanterns (zero hazy fog circle!)
-                  const twinkle = Math.sin(now / 520 + prop.x * 2.1 + prop.y) > 0.35;
-                  if (twinkle) {
-                    const pxU = Math.max(1, Math.round(ts / 32));
-                    ctx.fillStyle = 'rgba(255, 253, 232, 0.65)';
-                    ctx.fillRect(Math.round(lx - pxU * 1.5), Math.round(ly - pxU), pxU, pxU);
-                  }
+                const flick = 0.94 + 0.06 * Math.sin(now / 240 + prop.x * 2.3 + prop.y);
+                const haloR = ts * (isLitNight ? 0.64 : 0.42) * flick;
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = lampGlowStrength;
+                ctx.drawImage(headHalo, lx - haloR, ly - haloR, haloR * 2, haloR * 2);
+                ctx.restore();
+                // Subtle crisp 16-bit glass catchlight twinkle on the lantern pane
+                const twinkle = Math.sin(now / 520 + prop.x * 2.1 + prop.y) > 0.25;
+                if (twinkle) {
+                  const pxU = Math.max(1, Math.round(ts / 32));
+                  ctx.fillStyle = 'rgba(255, 253, 232, 0.72)';
+                  ctx.fillRect(Math.round(lx - pxU * 1.5), Math.round(ly - pxU), pxU, pxU);
                 }
               }
             } else if (isGroundedProp) {
@@ -9076,7 +9109,11 @@ export class WorldRenderer {
         yItems.push({
           sortY: petGroundY,
           draw: () => {
-            this.drawShadow(ctx, petCenterX, petGroundY, ts * shadowBase * poseRes.shadowScale);
+            if (poseRes.liftPx < 1.5) {
+              this.drawGroundedContactShadow(ctx, petCenterX, Math.round(petGroundY), ts * shadowBase * poseRes.shadowScale, 0.9);
+            } else {
+              this.drawShadow(ctx, petCenterX, petGroundY, ts * shadowBase * poseRes.shadowScale);
+            }
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             if (flipHorizontal) {
@@ -14682,16 +14719,16 @@ export class WorldRenderer {
     const camOffsetX = Math.round(viewW / 2 - this.camX);
     const camOffsetY = Math.round(viewH / 2 - this.camY);
     const strength = isCozyInterior
-      ? 0.34
+      ? 0.42
       : isDarkCave
-        ? 0.40
+        ? 0.44
         : isDaytimeAccent
-          ? 0.09
-          : Math.max(0.12, nightW * 0.65);
+          ? 0.19
+          : Math.max(0.22, nightW * 0.68);
     const warmGlow = this.getGlowSprite('night_warm_pool', [
-      [0, 'rgba(255, 206, 118, 0.48)'],
-      [0.45, 'rgba(244, 140, 48, 0.18)'],
-      [1, 'rgba(244, 140, 48, 0)']
+      [0, 'rgba(255, 212, 126, 0.50)'],
+      [0.45, 'rgba(244, 142, 48, 0.20)'],
+      [1, 'rgba(244, 142, 48, 0)']
     ]);
     const emeraldGlow = this.getGlowSprite('day_emerald_pool', [
       [0, 'rgba(134, 239, 172, 0.42)'],
@@ -14711,40 +14748,47 @@ export class WorldRenderer {
       const sx = wx * ts + camOffsetX;
       const sy = wy * ts + camOffsetY;
       if (sx + radiusPx < 0 || sx - radiusPx > viewW || sy + radiusPx < 0 || sy - radiusPx > viewH) return;
-      ctx.globalAlpha = Math.min(0.82, alpha);
+      ctx.globalAlpha = Math.min(0.84, alpha);
       ctx.drawImage(sprite, sx - radiusPx, sy - radiusPx, radiusPx * 2, radiusPx * 2);
     };
 
-    // 1. Braziers, wrought-iron street lamps & arcane crystals (clean sunny daytime — warm amber bloom after sunset!)
+    // 1. Braziers, wrought-iron street lamps & arcane crystals (crisp warm accent by day, cozy bloom at dusk/night/indoors!)
     const props = this.getMapProps();
-    const radiusScale = isDaytimeAccent && !isDarkCave ? 0.56 : 1;
+    const radiusScale = isDaytimeAccent && !isDarkCave ? 0.68 : 1;
     if (props) {
       for (const prop of props) {
         if (prop.kind === 'brazier') {
           const flick = 0.92 + 0.08 * Math.sin(now / 150 + prop.x * 2.1 + prop.y);
-          drawPool(prop.x + 0.5, prop.y + 0.42, ts * 2.0 * radiusScale * flick, warmGlow, strength * 0.78);
+          drawPool(prop.x + 0.5, prop.y + 0.42, ts * 2.05 * radiusScale * flick, warmGlow, strength * 0.85);
         } else if (prop.kind === 'street_lamp') {
-          if (isDaytimeAccent && !isDarkCave) continue;
           const flick = 0.95 + 0.05 * Math.sin(now / 210 + prop.x * 1.9 + prop.y);
-          drawPool(prop.x + 0.5, prop.y + 0.14, ts * 2.15 * radiusScale * flick, warmGlow, strength * 0.74);
+          const lampRad = isDaytimeAccent && !isDarkCave ? ts * 0.95 * flick : ts * 2.15 * radiusScale * flick;
+          const lampAlpha = isDaytimeAccent && !isDarkCave ? strength * 0.74 : strength * 0.80;
+          drawPool(prop.x + 0.5, prop.y + 0.22, lampRad, warmGlow, lampAlpha);
         } else if (prop.kind === 'arcane_crystal') {
           const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x);
-          drawPool(prop.x + 0.5, prop.y + 0.4, ts * 1.9 * radiusScale * pulse, crystalNightGlow, strength * 0.72);
+          drawPool(prop.x + 0.5, prop.y + 0.4, ts * 1.95 * radiusScale * pulse, crystalNightGlow, strength * 0.76);
         }
       }
     }
 
-    // 2. Campfires & Runic Altars
+    // 2. Campfires, Forges/Smelters, Alchemy Cauldrons & Runic Altars
     for (const node of this.snapshot.resourceNodes ?? []) {
       if (node.kind === 'campfire') {
         const flick = 0.9 + 0.1 * Math.sin(now / 130 + node.x * 1.7);
-        drawPool(node.x + 0.5, node.y + 0.5, ts * 2.1 * radiusScale * flick, warmGlow, strength * 0.85);
+        drawPool(node.x + 0.5, node.y + 0.5, ts * 2.15 * radiusScale * flick, warmGlow, strength * 0.9);
+      } else if (node.kind === 'anvil') {
+        const flick = 0.91 + 0.09 * Math.sin(now / 115 + node.x * 2.3);
+        drawPool(node.x + 0.5, node.y + 0.55, ts * 2.0 * radiusScale * flick, warmGlow, strength * 0.94);
+      } else if (node.kind === 'cauldron') {
+        const pulse = 0.92 + 0.08 * Math.sin(now / 220 + node.x * 1.9);
+        drawPool(node.x + 0.5, node.y + 0.5, ts * 1.65 * radiusScale * pulse, emeraldGlow, strength * 0.72);
       } else if (node.kind === 'rune_altar') {
-        drawPool(node.x + 0.5, node.y + 0.45, ts * 1.8 * radiusScale, crystalNightGlow, strength * 0.65);
+        drawPool(node.x + 0.5, node.y + 0.45, ts * 1.85 * radiusScale, crystalNightGlow, strength * 0.72);
       }
     }
 
-    // 3. Warm Valenhold, Mirrorlake & Starfall building window & hearth glow (dusk/night + roaring forge furnace)
+    // 3. Warm Valenhold, Mirrorlake & Starfall building window & hearth halos (cozy daytime warmth + golden dusk/night glow)
     if (
       this.map.id === 'valenhold' ||
       this.map.id === 'mirrorlake' ||
@@ -14759,24 +14803,27 @@ export class WorldRenderer {
             : this.map.id === 'tutorial_island'
               ? STARFALL_LANDING_BUILDINGS
               : STARFALL_HARBOR_BUILDINGS;
-      const bldgAlpha = isDaytimeAccent ? 0 : Math.max(0.08, nightW * 0.42);
+      const bldgAlpha = isDaytimeAccent ? 0.14 : Math.max(0.20, nightW * 0.48);
       for (const b of litBuildings) {
         const isForge = b.kind === 'cottage_forge';
-        const effectiveAlpha = isForge ? Math.max(0.10, bldgAlpha * 1.2) : bldgAlpha;
+        const isWizardTower = b.kind === 'tower_wizard';
+        const effectiveAlpha = isForge
+          ? Math.max(0.26, bldgAlpha * 1.35)
+          : isWizardTower
+            ? Math.max(0.18, bldgAlpha * 1.15)
+            : bldgAlpha;
         if (effectiveAlpha <= 0.01) continue;
-        const glowSprite =
-          b.kind === 'tower_wizard'
-            ? crystalNightGlow
-            : b.kind === 'cottage_sanctuary'
-              ? emeraldGlow
-              : warmGlow;
-        const flick =
-          isForge
-            ? 0.9 + 0.1 * Math.sin(now / 135 + b.x)
-            : 0.96 + 0.04 * Math.sin(now / 380 + b.x * 1.3);
-        const radMult = isForge ? 0.64 : 0.68;
+        const glowSprite = isWizardTower
+          ? crystalNightGlow
+          : b.kind === 'cottage_sanctuary'
+            ? emeraldGlow
+            : warmGlow;
+        const flick = isForge
+          ? 0.9 + 0.1 * Math.sin(now / 135 + b.x)
+          : 0.96 + 0.04 * Math.sin(now / 380 + b.x * 1.3);
+        const radMult = (isForge ? 0.64 : 0.62) * (isDaytimeAccent ? 0.78 : 1.0);
         const gx = isForge ? b.x + b.w * 0.76 : b.kind === 'cottage_boathouse' ? b.x + b.w * 0.84 : b.x + b.w * 0.5;
-        const gy = isForge ? b.y + b.h * 0.55 : b.y + b.h * 0.62;
+        const gy = isForge ? b.y + b.h * 0.58 : b.y + b.h * 0.64;
         drawPool(gx, gy, ts * b.w * radMult * flick, glowSprite, effectiveAlpha);
       }
     }
@@ -14795,9 +14842,9 @@ export class WorldRenderer {
   }
 
   /**
-   * Subtle, crisp biome-matched daylight atmosphere: gentle upper-left sunlight lift,
-   * slow-drifting canopy sunbeams in wooded biomes, and whisper-soft corner depth framing.
-   * Deliberately restrained so native 32px/48px pixel art stays clean and vivid.
+   * Subtle, crisp biome-matched daylight atmosphere: warm upper-left sunlight lift,
+   * slow-drifting golden sunbeams in wooded & heartland biomes, cozy interior hearth wash,
+   * and whisper-soft corner depth framing. Native pixel art stays razor sharp and vivid.
    */
   private drawSubtleDaylightAtmosphere(
     ctx: CanvasRenderingContext2D,
@@ -14813,6 +14860,8 @@ export class WorldRenderer {
     const id = this.map.id;
     const isForest =
       id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade';
+    const isSunlitHeartland =
+      id === 'valenhold' || id === 'meadows' || id === 'sunbrook_crossing' || id === 'tutorial_island' || id === 'tutorial_grove';
     const isWaterSide =
       id === 'mirrorlake' || id === 'starlight_cove' || id === 'starlight_shoals' || isTutorialZoneId(id);
     const isVolcanic =
@@ -14822,46 +14871,62 @@ export class WorldRenderer {
 
     ctx.save();
 
-    // 1. Gentle sunlit directional warmth from upper-left (gives 3D storybook depth without washing pixels)
+    // 1. Gentle sunlit directional warmth from upper-left (gives storybook depth without washing pixels)
     if (!this.map.isInterior && !isDungeon && !isVolcanic) {
-      const sunR = Math.max(viewW, viewH) * 0.72;
+      const sunR = Math.max(viewW, viewH) * 0.74;
       const sunGrad = ctx.createRadialGradient(viewW * 0.12, viewH * 0.08, 0, viewW * 0.12, viewH * 0.08, sunR);
       if (isWaterSide) {
-        sunGrad.addColorStop(0, `rgba(224, 245, 255, ${(0.075 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(0.5, `rgba(254, 249, 210, ${(0.032 * dayFactor).toFixed(3)})`);
+        sunGrad.addColorStop(0, `rgba(232, 248, 255, ${(0.088 * dayFactor).toFixed(3)})`);
+        sunGrad.addColorStop(0.5, `rgba(254, 246, 204, ${(0.038 * dayFactor).toFixed(3)})`);
         sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       } else if (isForest) {
-        sunGrad.addColorStop(0, `rgba(254, 243, 180, ${(0.065 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(0.55, `rgba(187, 247, 208, ${(0.025 * dayFactor).toFixed(3)})`);
+        sunGrad.addColorStop(0, `rgba(254, 243, 180, ${(0.075 * dayFactor).toFixed(3)})`);
+        sunGrad.addColorStop(0.55, `rgba(187, 247, 208, ${(0.03 * dayFactor).toFixed(3)})`);
         sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       } else {
-        sunGrad.addColorStop(0, `rgba(255, 246, 214, ${(0.07 * dayFactor).toFixed(3)})`);
-        sunGrad.addColorStop(0.55, `rgba(255, 232, 178, ${(0.026 * dayFactor).toFixed(3)})`);
+        sunGrad.addColorStop(0, `rgba(255, 244, 204, ${(0.088 * dayFactor).toFixed(3)})`);
+        sunGrad.addColorStop(0.55, `rgba(255, 228, 170, ${(0.034 * dayFactor).toFixed(3)})`);
         sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       }
       ctx.fillStyle = sunGrad;
       ctx.fillRect(0, 0, viewW, viewH);
     } else if (isVolcanic) {
-      const heatGrad = ctx.createLinearGradient(0, viewH, 0, viewH * 0.35);
-      heatGrad.addColorStop(0, `rgba(234, 88, 12, ${(0.085 * dayFactor).toFixed(3)})`);
+      const heatGrad = ctx.createLinearGradient(0, viewH, 0, viewH * 0.32);
+      heatGrad.addColorStop(0, `rgba(234, 88, 12, ${(0.095 * dayFactor).toFixed(3)})`);
       heatGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
       ctx.fillStyle = heatGrad;
       ctx.fillRect(0, 0, viewW, viewH);
+    } else if (this.map.isInterior && !isDungeon) {
+      // Cozy warm amber candlelight & hearth bounce inside town buildings
+      const hearthR = Math.max(viewW, viewH) * 0.62;
+      const hearthGrad = ctx.createRadialGradient(viewW * 0.5, viewH * 0.36, 0, viewW * 0.5, viewH * 0.36, hearthR);
+      hearthGrad.addColorStop(0, 'rgba(255, 222, 154, 0.072)');
+      hearthGrad.addColorStop(0.6, 'rgba(245, 172, 82, 0.028)');
+      hearthGrad.addColorStop(1, 'rgba(245, 172, 82, 0)');
+      ctx.fillStyle = hearthGrad;
+      ctx.fillRect(0, 0, viewW, viewH);
     }
 
-    // 2. Soft drifting diagonal forest canopy light shafts (Briarwood, Whisperwood, Blightwood)
-    if (isForest && !this.map.isInterior) {
+    // 2. Soft drifting diagonal sunlight shafts (richer in dense forest canopies, whisper-soft across sunlit towns & meadows!)
+    if ((isForest || isSunlitHeartland) && !this.map.isInterior) {
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 3; i++) {
-        const sway = Math.sin(now / 3400 + i * 2.1) * viewW * 0.035;
-        const baseX = viewW * (0.16 + i * 0.31) + sway;
-        const beamW = viewW * (0.075 + (i % 2) * 0.025);
+      const beamCount = isForest ? 3 : 2;
+      for (let i = 0; i < beamCount; i++) {
+        const sway = Math.sin(now / 3600 + i * 2.1) * viewW * 0.032;
+        const baseX = viewW * (isForest ? 0.16 + i * 0.31 : 0.18 + i * 0.44) + sway;
+        const beamW = viewW * (isForest ? 0.075 + (i % 2) * 0.025 : 0.085);
         const slant = viewH * 0.42;
         const beamGrad = ctx.createLinearGradient(baseX, 0, baseX + slant, viewH);
-        const alpha = (0.048 + 0.015 * Math.sin(now / 2200 + i * 1.7)) * dayFactor;
-        beamGrad.addColorStop(0, `rgba(254, 249, 195, ${alpha.toFixed(3)})`);
-        beamGrad.addColorStop(0.65, `rgba(217, 249, 157, ${(alpha * 0.42).toFixed(3)})`);
-        beamGrad.addColorStop(1, 'rgba(217, 249, 157, 0)');
+        const baseAlpha = isForest ? 0.052 : 0.032;
+        const alpha = (baseAlpha + 0.012 * Math.sin(now / 2400 + i * 1.7)) * dayFactor;
+        beamGrad.addColorStop(0, `rgba(255, 248, 200, ${alpha.toFixed(3)})`);
+        beamGrad.addColorStop(
+          0.62,
+          isForest
+            ? `rgba(217, 249, 157, ${(alpha * 0.44).toFixed(3)})`
+            : `rgba(255, 236, 178, ${(alpha * 0.38).toFixed(3)})`
+        );
+        beamGrad.addColorStop(1, 'rgba(255, 236, 178, 0)');
         ctx.fillStyle = beamGrad;
         ctx.beginPath();
         ctx.moveTo(baseX, 0);
@@ -14883,7 +14948,7 @@ export class WorldRenderer {
     } else if (isDungeon || isVolcanic) {
       vig.addColorStop(1, `rgba(10, 8, 20, ${(0.14 * dayFactor).toFixed(3)})`);
     } else if (this.map.isInterior) {
-      vig.addColorStop(1, `rgba(20, 12, 6, ${(0.11 * dayFactor).toFixed(3)})`);
+      vig.addColorStop(1, `rgba(20, 12, 6, ${(0.12 * dayFactor).toFixed(3)})`);
     } else {
       vig.addColorStop(1, `rgba(15, 23, 42, ${(0.075 * dayFactor).toFixed(3)})`);
     }
@@ -15514,21 +15579,28 @@ export class WorldRenderer {
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number): void {
-    // Soft airborne/hover drop shadow (used for flying monsters, floating robes, mounts & jumping entities)
-    ctx.fillStyle = 'rgba(12, 16, 10, 0.24)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * 1.08, rx * 0.36, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(10, 14, 8, 0.40)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - 0.5, rx * 0.74, rx * 0.24, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Crisp 16-bit pixel-stepped drop shadow for airborne/hovering monsters, wizards, mounts & leaps
+    const pxU = Math.max(2, Math.round(this.tileSize / 24));
+    const halfW = Math.max(pxU * 2, Math.round(rx * 0.96));
+    const fullW = halfW * 2;
+    const x0 = Math.round(cx - halfW + pxU * 0.5);
+    const y0 = Math.round(cy - pxU);
+    ctx.save();
+    // Soft outer stepped pixel ellipse
+    ctx.fillStyle = 'rgba(14, 12, 9, 0.16)';
+    ctx.fillRect(x0 + pxU, y0, Math.max(pxU * 2, fullW - pxU * 2), pxU * 3);
+    ctx.fillRect(x0, y0 + pxU, fullW, pxU);
+    // Darker inner core directly beneath hovering body
+    const coreW = Math.max(pxU * 2, Math.round(fullW * 0.68));
+    const coreX = Math.round(cx - coreW / 2 + pxU * 0.35);
+    ctx.fillStyle = 'rgba(12, 10, 8, 0.30)';
+    ctx.fillRect(coreX, y0 + pxU, coreW, pxU);
+    ctx.restore();
   }
 
   /**
-   * Crisp native-pixel directional ground shadow for solid props, rocks, monoliths & grounded entities.
-   * Casts softly east-southeast matching our top-left sunlight — ZERO blurry vector ovals or heavy dark bars!
+   * Crisp native-pixel 3-tier tapered elliptical contact shadow for heroes, NPCs, pets, monsters,
+   * trees & solid props. Anchors soles/bases flush to ground with warm southeast daylight falloff.
    */
   private drawGroundedContactShadow(
     ctx: CanvasRenderingContext2D,
@@ -15539,17 +15611,26 @@ export class WorldRenderer {
   ): void {
     const pxU = Math.max(2, Math.round(this.tileSize / 24));
     const rx = Math.max(pxU * 2, Math.round(halfW));
-    const y0 = Math.round(groundY - pxU * 0.5);
-    const xLeft = Math.round(cx - rx * 0.86);
-    const mainW = Math.max(pxU * 4, Math.round(rx * 1.84));
-    const tailH = Math.max(1, Math.round(pxU * (softSpread > 1.05 ? 1.0 : 0.75)));
+    const y0 = Math.round(groundY - pxU * 0.6);
+    const mainW = Math.max(pxU * 4, Math.round(rx * 1.92));
+    const xLeft = Math.round(cx - mainW * 0.46);
+    const inset = Math.min(pxU * 2, Math.max(pxU, Math.round(mainW * 0.16)));
+    const coreW = Math.max(pxU * 2, mainW - inset * 2);
+    const lowerW = Math.max(pxU * 3, mainW - inset);
+    const tailH = Math.max(1, Math.round(pxU * (softSpread > 1.05 ? 1.0 : 0.85)));
+
     ctx.save();
-    // Tight flush contact shade hugging the bottom edge & stepping slightly right (east)
-    ctx.fillStyle = 'rgba(16, 12, 9, 0.22)';
-    ctx.fillRect(xLeft + pxU, y0, mainW, pxU);
-    // Whisper-soft outer south-east cast shadow lip (zero drooping oval under the middle!)
-    ctx.fillStyle = 'rgba(16, 12, 9, 0.10)';
-    ctx.fillRect(xLeft + pxU * 2, y0 + pxU, Math.max(pxU * 3, mainW - pxU), tailH);
+    // 1. Soft tapered outer penumbra stepping gently east-southeast
+    ctx.fillStyle = 'rgba(16, 13, 10, 0.12)';
+    ctx.fillRect(xLeft + pxU, y0 - Math.max(1, Math.round(pxU * 0.5)), Math.max(pxU * 2, mainW - pxU * 2), pxU);
+    ctx.fillRect(xLeft + pxU, y0 + pxU, lowerW, tailH);
+    // 2. Main directional contact shadow body with rounded pixel ends
+    ctx.fillStyle = 'rgba(18, 14, 10, 0.22)';
+    ctx.fillRect(xLeft, y0, mainW, pxU);
+    ctx.fillRect(xLeft + Math.round(inset * 0.5) + pxU, y0 + pxU, Math.max(pxU * 2, coreW), Math.max(1, Math.round(pxU * 0.65)));
+    // 3. Tight dark ambient-occlusion contact crease right where feet/base touch the earth
+    ctx.fillStyle = 'rgba(16, 11, 8, 0.34)';
+    ctx.fillRect(xLeft + inset, y0, coreW, Math.max(2, Math.round(pxU * 0.85)));
     ctx.restore();
   }
 
@@ -17197,27 +17278,31 @@ export class WorldRenderer {
     const zoneId = this.map?.id ?? '';
     if (!zoneId) return;
 
-    type WeatherShape = 'flake' | 'wisp' | 'ember' | 'sparkle' | 'petal';
+    type WeatherShape = 'flake' | 'wisp' | 'ember' | 'sparkle' | 'petal' | 'mote' | 'pollen';
+    const isInterior = Boolean(this.map?.isInterior);
     const getPaletteForZone = (
       id: string
     ): { colors: string[]; vx: number; vy: number; count: number; glow: boolean; shape: WeatherShape } => {
+      if (id === 'valenhold_forge' || id === 'ironpeak' || id === 'ironpeak_depths') {
+        return { colors: ['#fb923c', '#fde047', '#f87171'], vx: 12, vy: -24, count: 24, glow: true, shape: 'ember' };
+      }
+      if (isInterior) {
+        return { colors: ['#fef3c7', '#fde68a', '#fffbeb'], vx: 4, vy: -3, count: 14, glow: true, shape: 'mote' };
+      }
       if (id === 'valenhold') {
-        return { colors: ['#fbcfe8', '#fde68a', '#f9a8d4'], vx: 14, vy: 16, count: 22, glow: false, shape: 'petal' };
+        return { colors: ['#fbcfe8', '#fef08a', '#f9a8d4', '#fffbeb'], vx: 13, vy: 14, count: 22, glow: true, shape: 'petal' };
       }
       if (isTutorialZoneId(id)) {
-        return { colors: ['#fef08a', '#bae6fd', '#fbcfe8'], vx: 16, vy: 12, count: 24, glow: true, shape: 'petal' };
+        return { colors: ['#fef08a', '#e0f2fe', '#fbcfe8'], vx: 15, vy: 10, count: 22, glow: true, shape: 'petal' };
       }
       if (id === 'meadows' || id === 'sunbrook_crossing' || id === 'goblin_outpost') {
-        return { colors: ['#fef08a', '#dcfce7', '#86efac'], vx: 18, vy: 10, count: 24, glow: false, shape: 'petal' };
+        return { colors: ['#fef08a', '#fffbeb', '#bbf7d0'], vx: 16, vy: 8, count: 24, glow: true, shape: 'pollen' };
       }
       if (id === 'mirrorlake' || id === 'starlight_cove' || id === 'starlight_shoals') {
         return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 7, vy: -9, count: 24, glow: true, shape: 'sparkle' };
       }
       if (id === 'whisperwood' || id === 'briarwood_thicket' || id === 'blightwood_glade') {
-        return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'petal' };
-      }
-      if (id === 'ironpeak' || id === 'ironpeak_depths' || id === 'valenhold_forge') {
-        return { colors: ['#fb923c', '#fde047', '#f87171'], vx: 12, vy: -24, count: 24, glow: true, shape: 'ember' };
+        return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'mote' };
       }
       if (id === 'obsidian_caldera' || id === 'caldera_core') {
         return { colors: ['#ef4444', '#f97316', '#fde047'], vx: 14, vy: -36, count: 38, glow: true, shape: 'ember' };
@@ -17246,7 +17331,8 @@ export class WorldRenderer {
     }
 
     ctx.save();
-    for (const pt of this.ambientParticles) {
+    for (let idx = 0; idx < this.ambientParticles.length; idx++) {
+      const pt = this.ambientParticles[idx];
       pt.x += (pt.vx + Math.sin(now / 900 + pt.phase) * 9) * dtSec;
       pt.y += (pt.vy + Math.cos(now / 1100 + pt.phase) * 5) * dtSec;
       if (pt.x > viewW + 14) pt.x = -10;
@@ -17255,8 +17341,8 @@ export class WorldRenderer {
       if (pt.y < -14) pt.y = viewH + 10;
 
       const twinkle = cfg.glow
-        ? 0.34 + 0.48 * (0.5 + 0.5 * Math.sin(now / 360 + pt.phase * 2.1))
-        : 0.42 + 0.28 * (0.5 + 0.5 * Math.sin(now / 620 + pt.phase));
+        ? 0.30 + 0.44 * (0.5 + 0.5 * Math.sin(now / 420 + pt.phase * 2.1))
+        : 0.40 + 0.28 * (0.5 + 0.5 * Math.sin(now / 620 + pt.phase));
       const rx = Math.round(pt.x);
       const ry = Math.round(pt.y);
       const sz = Math.round(pt.size);
@@ -17283,9 +17369,42 @@ export class WorldRenderer {
         ctx.globalAlpha = twinkle * 0.55;
         ctx.fillRect(rx - 2, ry + Math.floor(sz / 2), sz + 4, 1);
         ctx.fillRect(rx + Math.floor(sz / 2), ry - 2, 1, sz + 4);
+      } else if (cfg.shape === 'mote') {
+        // Soft sunlit dust mote / forest spore with delicate glowing halo
+        ctx.globalAlpha = twinkle * 0.28;
+        ctx.fillRect(rx - 1, ry - 1, sz + 2, sz + 2);
+        ctx.globalAlpha = twinkle * 0.92;
+        ctx.fillRect(rx, ry, Math.max(1, sz - 1), Math.max(1, sz - 1));
+      } else if (cfg.shape === 'pollen') {
+        if (idx < 3) {
+          // Tiny storybook pixel meadow butterfly gently fluttering over wildflowers!
+          const wingOpen = Math.sin(now / 110 + pt.phase * 3) > 0;
+          ctx.globalAlpha = 0.86;
+          ctx.fillStyle = idx === 0 ? '#fde047' : idx === 1 ? '#fffbeb' : '#fed7aa';
+          if (wingOpen) {
+            ctx.fillRect(rx - 2, ry - 1, 2, 2);
+            ctx.fillRect(rx + 1, ry - 1, 2, 2);
+          } else {
+            ctx.fillRect(rx - 1, ry - 2, 1, 2);
+            ctx.fillRect(rx + 1, ry - 2, 1, 2);
+          }
+          ctx.fillStyle = '#5c4028';
+          ctx.fillRect(rx, ry - 1, 1, 2);
+        } else {
+          // Drifting sunlit dandelion fluff / golden meadow pollen mote
+          ctx.globalAlpha = twinkle * 0.3;
+          ctx.fillRect(rx - 1, ry, sz + 1, 1);
+          ctx.fillRect(rx, ry - 1, 1, sz + 1);
+          ctx.globalAlpha = twinkle * 0.88;
+          ctx.fillRect(rx, ry, 2, 2);
+        }
       } else {
-        // Gentle fluttering petal / leaf / firefly
-        ctx.fillRect(rx, ry, sz + 1, Math.max(2, sz - 1));
+        // Gentle fluttering 2-frame tumbling blossom petal with sunlit tip
+        const flip = Math.sin(now / 260 + pt.phase * 2) > 0;
+        ctx.fillRect(rx, ry, flip ? sz + 1 : sz, flip ? 2 : sz);
+        ctx.globalAlpha = twinkle * 0.85;
+        ctx.fillStyle = '#fffef5';
+        ctx.fillRect(rx, ry, 1, 1);
       }
     }
     ctx.restore();
