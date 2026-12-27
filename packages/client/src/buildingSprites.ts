@@ -3,30 +3,30 @@ import { fillPixelEllipse, hash2d, makeCanvas, px } from './pixelArt';
 
 const O = '#1c140f';
 
-/** Crisp 3x5 pixel micro-font for architectural storefront fascia plaques (at 48px/tile). */
+/** Crisp open-counter 4x6 / 5x6 architectural pixel font for unmistakably readable building plaques. */
 const MINI_GLYPHS: Record<string, string[]> = {
-  A: ['010', '101', '111', '101', '101'],
-  B: ['110', '101', '110', '101', '110'],
-  C: ['011', '100', '100', '100', '011'],
-  D: ['110', '101', '101', '101', '110'],
-  E: ['111', '100', '110', '100', '111'],
-  F: ['111', '100', '110', '100', '100'],
-  G: ['011', '100', '101', '101', '011'],
-  H: ['101', '101', '111', '101', '101'],
-  I: ['111', '010', '010', '010', '111'],
-  K: ['101', '101', '110', '101', '101'],
-  L: ['100', '100', '100', '100', '111'],
-  M: ['101', '111', '111', '101', '101'],
-  N: ['101', '111', '111', '111', '101'],
-  O: ['010', '101', '101', '101', '010'],
-  P: ['110', '101', '110', '100', '100'],
-  R: ['110', '101', '110', '101', '101'],
-  S: ['011', '100', '010', '001', '110'],
-  T: ['111', '010', '010', '010', '010'],
-  U: ['101', '101', '101', '101', '111'],
-  V: ['101', '101', '101', '101', '010'],
-  W: ['101', '101', '111', '111', '101'],
-  ' ': ['00', '00', '00', '00', '00']
+  A: ['0110', '1001', '1001', '1111', '1001', '1001'],
+  B: ['1110', '1001', '1110', '1001', '1001', '1110'],
+  C: ['0111', '1000', '1000', '1000', '1000', '0111'],
+  D: ['1110', '1001', '1001', '1001', '1001', '1110'],
+  E: ['1111', '1000', '1110', '1000', '1000', '1111'],
+  F: ['1111', '1000', '1110', '1000', '1000', '1000'],
+  G: ['0111', '1000', '1000', '1011', '1001', '0111'],
+  H: ['1001', '1001', '1111', '1001', '1001', '1001'],
+  I: ['111', '010', '010', '010', '010', '111'],
+  K: ['1001', '1010', '1100', '1010', '1001', '1001'],
+  L: ['1000', '1000', '1000', '1000', '1000', '1111'],
+  M: ['10001', '11011', '10101', '10001', '10001', '10001'],
+  N: ['1001', '1101', '1101', '1011', '1011', '1001'],
+  O: ['0110', '1001', '1001', '1001', '1001', '0110'],
+  P: ['1110', '1001', '1001', '1110', '1000', '1000'],
+  R: ['1110', '1001', '1001', '1110', '1010', '1001'],
+  S: ['0111', '1000', '0110', '0001', '0001', '1110'],
+  T: ['11111', '00100', '00100', '00100', '00100', '00100'],
+  U: ['1001', '1001', '1001', '1001', '1001', '0110'],
+  V: ['1001', '1001', '1001', '1001', '0110', '0110'],
+  W: ['10001', '10001', '10101', '10101', '11011', '10001'],
+  ' ': ['00', '00', '00', '00', '00', '00']
 };
 
 function drawPlaque(
@@ -42,28 +42,33 @@ function drawPlaque(
     const g = MINI_GLYPHS[letters[i]] ?? MINI_GLYPHS[' '];
     textW += g[0].length + (i < letters.length - 1 ? 1 : 0);
   }
-  const boardW = textW + 10;
-  const boardH = 11;
+  const boardW = textW + 12;
+  const boardH = 14;
   const bx = Math.round(centerX - boardW / 2);
   const by = Math.round(topY);
 
-  px(ctx, bx - 1, by - 1, O, boardW + 2, boardH + 2);
+  // Crisp 2px outer signboard drop-bevel & carved fascia frame (no muddy dark drop-shadow inside tiny letters!)
+  px(ctx, bx - 1, by + boardH + 1, 'rgba(18, 13, 10, 0.34)', boardW + 3, 2);
+  px(ctx, bx - 2, by - 1, O, boardW + 4, boardH + 2);
+  px(ctx, bx - 1, by - 2, O, boardW + 2, boardH + 4);
   px(ctx, bx, by, pal.trim, boardW, boardH);
   px(ctx, bx + 1, by + 1, pal.bg, boardW - 2, boardH - 2);
+  // Subtle recessed inner dark frame line along top of signboard cavity
+  px(ctx, bx + 1, by + 1, 'rgba(10, 8, 6, 0.28)', boardW - 2, 1);
+
   const rv = pal.rivet ?? pal.trim;
   px(ctx, bx + 2, by + 2, rv, 1, 1);
   px(ctx, bx + boardW - 3, by + 2, rv, 1, 1);
   px(ctx, bx + 2, by + boardH - 3, rv, 1, 1);
   px(ctx, bx + boardW - 3, by + boardH - 3, rv, 1, 1);
 
-  let cx = bx + 5;
-  const ty = by + 3;
+  let cx = bx + 6;
+  const ty = by + 4;
   for (const ch of letters) {
     const g = MINI_GLYPHS[ch] ?? MINI_GLYPHS[' '];
     for (let ry = 0; ry < g.length; ry++) {
       for (let rx = 0; rx < g[ry].length; rx++) {
         if (g[ry][rx] === '1') {
-          px(ctx, cx + rx, ty + ry + 1, '#120d0a', 1, 1);
           px(ctx, cx + rx, ty + ry, pal.text, 1, 1);
         }
       }
@@ -72,10 +77,18 @@ function drawPlaque(
   }
 }
 
-/** Draw subtle grounded cast shadow beneath a building footprint so structures sit solidly on flagstones. */
-function drawBaseShadow(ctx: CanvasRenderingContext2D, cx: number, y: number, rx: number, ry = 6): void {
-  fillPixelEllipse(ctx, cx + 3, y + 1, rx + 2, ry + 1, 'rgba(18, 13, 10, 0.22)');
-  fillPixelEllipse(ctx, cx, y, rx, ry, 'rgba(18, 13, 10, 0.36)');
+/**
+ * Draw a tight, flat grounded architectural contact shadow + subtle directional bottom-right cast shadow
+ * hugging straight along a building's foundation base (NEVER a hovering oval drooping below corners!).
+ */
+function drawBaseShadow(ctx: CanvasRenderingContext2D, cx: number, y: number, rx: number, _ry = 6): void {
+  const left = Math.round(cx - rx + 2);
+  const w = Math.max(8, Math.round(rx * 2 - 4));
+  // Tight 2px foundation contact ambient-occlusion seam directly touching the stone plinth
+  px(ctx, left, y - 2, 'rgba(18, 13, 10, 0.34)', w, 2);
+  // Subtle directional top-left sunlight cast shadow stepping slightly south-east (flat straight edge!)
+  px(ctx, left + 3, y, 'rgba(18, 13, 10, 0.20)', w, 2);
+  px(ctx, left + 6, y + 2, 'rgba(18, 13, 10, 0.10)', w - 2, 1);
 }
 
 /** Paint ashlar stone courses with subtle bevel highlights and staggered mortar lines. */
@@ -90,7 +103,10 @@ function fillAshlarWall(
   blockW = 14
 ): void {
   px(ctx, x, y, pal.base, w, h);
-  px(ctx, x, y, pal.dark, w, 4); // top eave contact shadow
+  px(ctx, x, y, pal.dark, w, 5); // top eave contact shadow
+  // Subtle top-left sunlight warmth on left third & cool architectural shade on right quarter
+  px(ctx, x, y + 5, 'rgba(255, 248, 232, 0.08)', Math.floor(w * 0.32), Math.max(0, h - 5));
+  px(ctx, x + Math.floor(w * 0.78), y + 5, 'rgba(18, 13, 10, 0.12)', Math.ceil(w * 0.22), Math.max(0, h - 5));
   for (let cy = y + courseH; cy < y + h; cy += courseH) {
     px(ctx, x, cy, pal.mortar, w, 1);
     const rowIdx = Math.floor((cy - y) / courseH);
@@ -116,11 +132,15 @@ function drawDetailWindow(
   h: number,
   pal: { glass: string; glow: string; frame: string; shutter?: string; flowers?: string[] }
 ): void {
+  // Subtle cast shadow beneath window & sill
+  px(ctx, wx, wy + h + 2, 'rgba(18, 13, 10, 0.22)', w + 2, 2);
   if (pal.shutter) {
-    px(ctx, wx - 4, wy + 1, O, 4, h - 2);
-    px(ctx, wx - 3, wy + 2, pal.shutter, 2, h - 4);
-    px(ctx, wx + w, wy + 1, O, 4, h - 2);
-    px(ctx, wx + w + 1, wy + 2, pal.shutter, 2, h - 4);
+    px(ctx, wx - 5, wy + 1, O, 5, h - 2);
+    px(ctx, wx - 4, wy + 2, pal.shutter, 3, h - 4);
+    px(ctx, wx - 4, wy + 2, 'rgba(255,255,255,0.14)', 1, h - 4);
+    px(ctx, wx + w, wy + 1, O, 5, h - 2);
+    px(ctx, wx + w + 1, wy + 2, pal.shutter, 3, h - 4);
+    px(ctx, wx + w + 3, wy + 2, 'rgba(12,10,8,0.22)', 1, h - 4);
   }
   px(ctx, wx, wy, O, w, h);
   px(ctx, wx + 1, wy + 1, pal.frame, w - 2, h - 2);
@@ -170,7 +190,7 @@ function drawArchedWindow(
   px(ctx, wx, wy + h, '#9e9589', w, 1);
 }
 
-/** Draw a sturdy arched medieval wooden/bronze entrance door with iron bands. */
+/** Draw a sturdy arched medieval wooden/bronze entrance door with recessed porch depth & iron bands. */
 function drawEntranceDoor(
   ctx: CanvasRenderingContext2D,
   dx: number,
@@ -184,14 +204,18 @@ function drawEntranceDoor(
   px(ctx, dx + 1, dy + 1, O, w - 2, 3);
   px(ctx, dx, dy + 3, O, w, h - 3);
   px(ctx, dx + 2, dy + 2, pal.frame, w - 4, h - 3);
-  px(ctx, dx + 4, dy + 4, pal.wood, w - 8, h - 5);
-  px(ctx, dx + 4, dy + 4, pal.woodLit, 3, h - 6);
+  // Recessed inner porch arch shadow for real architectural depth
+  px(ctx, dx + 3, dy + 3, '#17100b', w - 6, 3);
+  px(ctx, dx + 4, dy + 5, pal.wood, w - 8, h - 6);
+  px(ctx, dx + 4, dy + 5, pal.woodLit, 3, h - 7);
+  // Subtle top recess shadow cast onto upper door planks
+  px(ctx, dx + 4, dy + 5, 'rgba(14, 10, 7, 0.28)', w - 8, 3);
   // Vertical plank grooves
   for (let gx = dx + 7; gx < dx + w - 5; gx += 4) {
-    px(ctx, gx, dy + 4, pal.woodDark, 1, h - 5);
+    px(ctx, gx, dy + 5, pal.woodDark, 1, h - 6);
   }
   if (doubleDoor) {
-    px(ctx, dx + Math.floor(w / 2), dy + 4, O, 1, h - 5);
+    px(ctx, dx + Math.floor(w / 2), dy + 5, O, 1, h - 6);
     px(ctx, dx + Math.floor(w / 2) - 3, dy + Math.floor(h * 0.58), pal.metal, 2, 3);
     px(ctx, dx + Math.floor(w / 2) + 2, dy + Math.floor(h * 0.58), pal.metal, 2, 3);
   } else {
@@ -204,12 +228,13 @@ function drawEntranceDoor(
     px(ctx, dx + w - 9, dy + Math.floor(h * 0.34), pal.metal, 5, 2);
     px(ctx, dx + w - 9, dy + Math.floor(h * 0.72), pal.metal, 5, 2);
   }
-  // Stone threshold step
-  px(ctx, dx - 2, dy + h - 1, O, w + 4, 3);
-  px(ctx, dx - 1, dy + h, '#a89f92', w + 2, 1);
+  // Grounded cut-stone threshold step flush with foundation base
+  px(ctx, dx - 3, dy + h - 2, O, w + 6, 4);
+  px(ctx, dx - 2, dy + h - 1, '#b5ac9e', w + 4, 1);
+  px(ctx, dx - 2, dy + h, '#877f73', w + 4, 1);
 }
 
-/** Paint a sculpted sloped shingle/slate roof trapezoid with overlapping tile rows & ridge beam. */
+/** Paint a sculpted sloped shingle/slate roof trapezoid with bold 2px outline, sunlit volume & deep eave shadow. */
 function drawSlopedRoof(
   ctx: CanvasRenderingContext2D,
   x0: number,
@@ -219,16 +244,24 @@ function drawSlopedRoof(
   taper: number,
   pal: { base: string; lit: string; dark: string; ridge: string; eave: string }
 ): void {
+  // Deep under-eave cast shadow falling down onto the facade wall beneath the roof overhang
+  px(ctx, x0 + 4, y0 + h + 1, 'rgba(18, 13, 10, 0.34)', Math.max(4, w - 8), 4);
+  px(ctx, x0 + 6, y0 + h + 5, 'rgba(18, 13, 10, 0.15)', Math.max(4, w - 12), 2);
+
   for (let row = 0; row < h; row++) {
     const frac = 1 - row / Math.max(1, h - 1);
     const inset = Math.round(taper * frac);
     const rx = x0 + inset;
     const rw = w - inset * 2;
     const ry = y0 + row;
-    px(ctx, rx - 1, ry, O, rw + 2, 1);
+    // Bold 2px dark outer roof outline matching Lutik's 32px/tile world ink weight!
+    px(ctx, rx - 2, ry, O, rw + 4, 1);
     if (row === 0 || row === h - 1) continue;
-    const baseCol = row < 5 ? pal.lit : row > h - 6 ? pal.dark : pal.base;
+    const baseCol = row < 6 ? pal.lit : row > h - 6 ? pal.dark : pal.base;
     px(ctx, rx, ry, baseCol, rw, 1);
+    // Directional top-left sunlight bevel on left 35% & cool overhang shade on right 25%
+    px(ctx, rx, ry, 'rgba(255, 250, 232, 0.10)', Math.max(2, Math.floor(rw * 0.34)), 1);
+    px(ctx, rx + Math.floor(rw * 0.74), ry, 'rgba(14, 18, 26, 0.16)', Math.max(2, Math.ceil(rw * 0.26)), 1);
     // Shingle scalloped courses every 5px
     if (row % 5 === 0 && row > 3 && row < h - 3) {
       px(ctx, rx + 1, ry, pal.dark, rw - 2, 1);
@@ -239,12 +272,13 @@ function drawSlopedRoof(
       }
     }
   }
-  // Ridge cap & eave trim
+  // Bold ridge cap & overhanging timber eave fascia
   const topW = w - taper * 2;
-  px(ctx, x0 + taper - 2, y0 - 1, O, topW + 4, 4);
+  px(ctx, x0 + taper - 3, y0 - 2, O, topW + 6, 5);
   px(ctx, x0 + taper - 1, y0, pal.ridge, topW + 2, 2);
-  px(ctx, x0 - 1, y0 + h - 2, O, w + 2, 4);
+  px(ctx, x0 - 2, y0 + h - 2, O, w + 4, 5);
   px(ctx, x0, y0 + h - 1, pal.eave, w, 2);
+  px(ctx, x0, y0 + h - 1, 'rgba(255, 248, 224, 0.18)', w, 1);
 }
 
 /** Draw a striped cloth market awning with scalloped valance. */
@@ -894,7 +928,7 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         glow: '#dcfce7',
         frame: '#4a2a12'
       });
-      drawPlaque(ctx, 60, 68, 'PETS', {
+      drawPlaque(ctx, 60, 63, 'PETS', {
         bg: '#1c4a2a',
         trim: '#eab308',
         text: '#fef08a'
@@ -1540,167 +1574,188 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
 
   // ═══════════════════════════════════════════════════════════════════════
   // 13. STARFALL COASTAL WATCHHOUSE (144x158, 3x2 footprint)
-  //     Weathered Seaside Outpost Lodge: sea-slate shingled roof topped with
-  //     a glowing harbor beacon cupola, warm cream plaster & driftwood oak
-  //     half-timber walls, mossy fieldstone foundation hugging the coastal
-  //     turf, azure-and-gold Starfall Watch pennants, coastal windowboxes,
-  //     coiled ship rope & unmistakable WATCH plaque!
+  //     True 3/4 Top-Down Seaside Outpost Lodge: generous steeply-pitched
+  //     sea-slate shingled roof overhanging warm sunlit-left/shaded-right
+  //     stucco & driftwood half-timber walls, glowing harbor beacon cupola,
+  //     mossy fieldstone foundation planted FLUSH into the meadow turf,
+  //     crisp WATCH signboard, Starfall pennants & blooming windowboxes!
   // ═══════════════════════════════════════════════════════════════════════
   map.set(
     'cottage_watchhouse',
     makeCanvas(144, 158, (ctx) => {
-      drawBaseShadow(ctx, 72, 150, 65, 6);
+      // Tight flush contact shadow hugging straight along foundation base (y=154) — zero floating oval!
+      drawBaseShadow(ctx, 72, 154, 62);
 
-      // Sun-Warmed Coastal Plaster & Driftwood Timber Facade
-      px(ctx, 12, 76, O, 120, 72);
-      px(ctx, 14, 78, '#ede2cc', 116, 68);
-      px(ctx, 14, 78, '#cfc1a7', 116, 5);
+      // Bold 2px-outlined Sun-Warmed Coastal Stucco & Driftwood Timber Facade (y=86..154, flush to base!)
+      px(ctx, 11, 84, O, 122, 70);
+      px(ctx, 13, 86, '#e6d8be', 118, 66);
+      // Directional top-left sunlight across plaster (warm lit left, softly shaded cool-warm right!)
+      px(ctx, 13, 86, '#f0e4cc', 40, 44);
+      px(ctx, 96, 86, '#d4c3a3', 35, 44);
+      // Subtle aged plaster warmth patches so the wall feels tactile instead of flat
+      px(ctx, 20, 120, '#dacbb0', 10, 4);
+      px(ctx, 48, 122, '#f4ebd8', 7, 3);
+      px(ctx, 100, 119, '#c7b595', 14, 5);
+      // Deep under-eave cast shadow band grounding the overhanging roof onto the wall
+      px(ctx, 13, 86, '#b5a284', 118, 7);
+      px(ctx, 13, 86, '#968469', 118, 3);
 
-      // Rugged Mossy Fieldstone Foundation Skirt
+      // Rugged Mossy Coastal Fieldstone Foundation Plinth (y=131..152 — sits flush at y=154!)
       fillAshlarWall(
         ctx,
-        14,
-        125,
-        116,
+        13,
+        131,
+        118,
         21,
         {
-          base: '#7f776b',
+          base: '#7e7669',
           lit: '#9e9587',
-          dark: '#5b554c',
-          mortar: '#3c3731'
+          dark: '#575148',
+          mortar: '#38332d'
         },
-        6,
-        14
+        7,
+        15
       );
-      // Natural coastal moss tucked into the stone plinth seams
-      px(ctx, 17, 141, '#47732a', 8, 4);
-      px(ctx, 19, 140, '#699e3d', 4, 2);
-      px(ctx, 118, 141, '#47732a', 9, 4);
-      px(ctx, 121, 140, '#699e3d', 4, 2);
-      px(ctx, 38, 129, '#4f7d2f', 5, 2);
-      px(ctx, 102, 134, '#4f7d2f', 5, 2);
+      // Subtle grounded bottom foundation shadow row right above the grass seam
+      px(ctx, 13, 149, 'rgba(20, 16, 12, 0.28)', 118, 3);
+      // Natural coastal moss tucked into stone plinth seams
+      px(ctx, 16, 145, '#3e6b25', 9, 5);
+      px(ctx, 18, 144, '#63993a', 5, 2);
+      px(ctx, 118, 145, '#3e6b25', 10, 5);
+      px(ctx, 120, 144, '#63993a', 5, 2);
+      px(ctx, 37, 135, '#4b782c', 6, 2);
+      px(ctx, 102, 139, '#4b782c', 5, 2);
 
-      // Weathered Driftwood Timber Corner & Bay Framing
-      for (const tx of [14, 42, 98, 126]) {
-        px(ctx, tx, 78, '#543922', 4, 68);
-        px(ctx, tx + 1, 78, '#735032', 1, 66);
+      // Stout 5px Weathered Driftwood Half-Timber Corner & Bay Posts (world-matched chunky weight!)
+      for (const tx of [13, 43, 96, 126]) {
+        // Subtle 1px drop shadow cast to the right of each timber post
+        if (tx < 120) px(ctx, tx + 5, 88, 'rgba(28, 20, 15, 0.22)', 1, 42);
+        px(ctx, tx, 86, '#4a311c', 5, 66);
+        px(ctx, tx + 1, 87, '#6e4a2b', 2, 64);
+        px(ctx, tx + 1, 87, '#875c38', 1, 64);
       }
-      // Horizontal timber belt beam separating plaster & stonework
-      px(ctx, 14, 123, '#3f2a18', 116, 3);
-      px(ctx, 14, 123, '#7d5737', 116, 1);
+      // Chunky horizontal driftwood belt beam separating stucco & stone plinth
+      px(ctx, 13, 128, O, 118, 5);
+      px(ctx, 13, 129, '#634226', 118, 3);
+      px(ctx, 13, 129, '#8c613b', 118, 1);
 
-      // Sea-Weathered Teal-Slate Shingled Roof
-      drawSlopedRoof(ctx, 6, 34, 132, 46, 18, {
+      // Generous 3/4 Top-Down Sea-Weathered Teal-Slate Shingled Roof (y=30..86 — 56px deep pitch!)
+      drawSlopedRoof(ctx, 4, 30, 136, 56, 20, {
         base: '#365e70',
-        lit: '#548599',
-        dark: '#22404f',
-        ridge: '#8c6742',
-        eave: '#593c23'
+        lit: '#56889c',
+        dark: '#213f4d',
+        ridge: '#8f6942',
+        eave: '#5e3f24'
       });
-      // Sculpted layered slate shingle texture & sunlit salt-spray highlights
-      for (let sy = 44; sy <= 70; sy += 7) {
-        const shift = ((sy - 44) / 7) % 2 === 0 ? 0 : 6;
-        for (let sx = 14 + shift; sx < 126; sx += 12) {
-          px(ctx, sx, sy, '#234252', 1, 5);
-          px(ctx, sx + 2, sy + 1, '#689bb0', 4, 1);
+      // Handcrafted staggered sea-slate shingle accents & sunlit salt-spray edges
+      for (let sy = 40; sy <= 76; sy += 7) {
+        const shift = ((sy - 40) / 7) % 2 === 0 ? 0 : 6;
+        const inset = Math.round(20 * (1 - (sy - 30) / 55));
+        for (let sx = 10 + inset + shift; sx < 130 - inset; sx += 12) {
+          px(ctx, sx, sy, '#203c4a', 1, 5);
+          px(ctx, sx + 2, sy + 1, sx < 70 ? '#6ca0b5' : '#4a7a8f', 5, 1);
         }
+      }
+      // Subtle timber corbel brackets supporting the overhanging eaves
+      for (const cx of [18, 44, 96, 122]) {
+        px(ctx, cx, 86, O, 5, 5);
+        px(ctx, cx + 1, 86, '#5c3d22', 3, 4);
       }
 
       // Stout Fieldstone Hearth Chimney on right roof (matches chimneyFracX = 0.84)
-      px(ctx, 112, 16, O, 18, 36);
+      px(ctx, 110, 14, O, 20, 38);
       fillAshlarWall(
         ctx,
-        114,
-        18,
-        14,
-        32,
+        112,
+        16,
+        16,
+        34,
         {
           base: '#7a7268',
-          lit: '#9c9387',
-          dark: '#544e47',
-          mortar: '#332f2b'
+          lit: '#9e9589',
+          dark: '#524c45',
+          mortar: '#302c28'
         },
         6,
         8
       );
-      px(ctx, 110, 14, O, 22, 5);
-      px(ctx, 112, 15, '#9e9588', 18, 3);
+      px(ctx, 108, 12, O, 24, 6);
+      px(ctx, 110, 13, '#9e9589', 20, 3);
+      px(ctx, 110, 13, '#bab2a6', 10, 1);
 
-      // Glowing Harbor Beacon Watch Cupola perched on central roof peak!
-      // Timber cupola base & glowing amber coastal beacon glass
-      px(ctx, 57, 16, O, 30, 24);
-      px(ctx, 59, 18, '#6e4a2b', 26, 20);
-      px(ctx, 61, 20, '#f59e0b', 22, 14);
-      px(ctx, 63, 21, '#fde047', 18, 11);
-      px(ctx, 66, 22, '#fef9c3', 10, 7);
-      // Cupola muntin bars framing the warm beacon light
-      px(ctx, 67, 19, '#3d2614', 2, 16);
-      px(ctx, 75, 19, '#3d2614', 2, 16);
-      px(ctx, 60, 26, '#3d2614', 24, 2);
-      // Weathered copper mini hip roof + brass compass spire finial
+      // Glowing Harbor Beacon Watch Cupola nestled into the central roof ridge!
+      px(ctx, 56, 17, O, 32, 23);
+      px(ctx, 58, 19, '#634226', 28, 19);
+      px(ctx, 60, 21, '#f59e0b', 24, 14);
+      px(ctx, 62, 22, '#fde047', 20, 11);
+      px(ctx, 65, 23, '#fef9c3', 11, 7);
+      // Cupola muntin mullions framing the warm harbor beacon
+      px(ctx, 67, 20, '#382212', 2, 16);
+      px(ctx, 75, 20, '#382212', 2, 16);
+      px(ctx, 59, 27, '#382212', 26, 2);
+      // Weathered verdigris-copper mini hip roof + brass compass spire finial
       for (let ry = 0; ry < 11; ry++) {
-        const hw = Math.round(4 + ry * 1.45);
-        px(ctx, 72 - hw - 1, 6 + ry, O, hw * 2 + 2, 1);
-        px(ctx, 72 - hw, 6 + ry, ry < 3 ? '#5ba39b' : ry < 7 ? '#3d7d78' : '#295c59', hw * 2, 1);
+        const hw = Math.round(4 + ry * 1.5);
+        px(ctx, 72 - hw - 2, 7 + ry, O, hw * 2 + 4, 1);
+        px(ctx, 72 - hw, 7 + ry, ry < 3 ? '#5fa89f' : ry < 7 ? '#3d7d78' : '#265956', hw * 2, 1);
+        px(ctx, 72 - hw, 7 + ry, 'rgba(255,255,255,0.14)', Math.max(2, Math.floor(hw * 0.6)), 1);
       }
-      px(ctx, 71, 2, O, 2, 5);
-      px(ctx, 71, 2, '#fde047', 2, 2);
+      px(ctx, 71, 2, O, 2, 6);
+      px(ctx, 71, 2, '#fde047', 2, 3);
 
       // Warm Amber Watchhouse Windows with Sea-Blue Shutters & Blooming Coastal Windowboxes
-      drawDetailWindow(ctx, 21, 90, 17, 18, {
+      drawDetailWindow(ctx, 23, 98, 15, 16, {
         glass: '#f5b942',
         glow: '#fef3c7',
         frame: '#4a2f1a',
         shutter: '#285269'
       });
-      drawDetailWindow(ctx, 106, 90, 17, 18, {
+      drawDetailWindow(ctx, 106, 98, 15, 16, {
         glass: '#f5b942',
         glow: '#fef3c7',
         frame: '#4a2f1a',
         shutter: '#285269'
       });
       // Lush blooming coastal windowboxes below both windows
-      for (const wx of [19, 104]) {
-        px(ctx, wx, 108, O, 21, 7);
-        px(ctx, wx + 1, 109, '#6e4524', 19, 5);
-        px(ctx, wx + 1, 109, '#915f36', 19, 1);
-        px(ctx, wx + 2, 106, '#366e2a', 17, 4);
-        px(ctx, wx + 4, 105, '#facc15', 3, 2);
-        px(ctx, wx + 10, 105, '#7dd3fc', 3, 2);
-        px(ctx, wx + 15, 106, '#fef08a', 2, 2);
+      for (const wx of [21, 104]) {
+        px(ctx, wx, 114, O, 19, 7);
+        px(ctx, wx + 1, 115, '#6e4524', 17, 5);
+        px(ctx, wx + 1, 115, '#915f36', 17, 1);
+        px(ctx, wx + 2, 112, '#356b29', 15, 4);
+        px(ctx, wx + 4, 111, '#facc15', 3, 2);
+        px(ctx, wx + 8, 111, '#7dd3fc', 3, 2);
+        px(ctx, wx + 13, 112, '#fef08a', 2, 2);
       }
 
       // Twin Azure-and-Gold Starfall Watch Pennants flanking the arched doorway
       for (const bx of [47, 89]) {
-        px(ctx, bx, 88, O, 9, 27);
-        px(ctx, bx + 1, 89, '#1d4e78', 7, 23);
-        px(ctx, bx + 2, 90, '#2c6da3', 5, 18);
-        // Golden Starfall compass star emblem on pennant
-        px(ctx, bx + 4, 93, '#fde047', 1, 7);
-        px(ctx, bx + 2, 96, '#fde047', 5, 1);
-        px(ctx, bx + 3, 95, '#fef9c3', 3, 3);
-        px(ctx, bx + 2, 111, '#1d4e78', 5, 3);
+        px(ctx, bx, 96, O, 8, 25);
+        px(ctx, bx + 1, 97, '#1b4970', 6, 21);
+        px(ctx, bx + 2, 98, '#2b6b9e', 4, 16);
+        px(ctx, bx + 3, 101, '#fde047', 2, 6);
+        px(ctx, bx + 2, 103, '#fde047', 4, 2);
+        px(ctx, bx + 2, 117, '#1b4970', 4, 3);
       }
 
-      // Coiled nautical mooring rope leaning beside the left watchhouse foundation
-      px(ctx, 28, 134, O, 12, 10);
-      px(ctx, 29, 135, '#bfa06b', 10, 8);
-      px(ctx, 30, 136, '#dec28c', 8, 2);
-      px(ctx, 30, 139, '#8f7245', 8, 1);
-      px(ctx, 30, 141, '#dec28c', 8, 1);
+      // Coiled nautical mooring rope resting on the ground against the left stone plinth
+      px(ctx, 27, 141, O, 13, 11);
+      px(ctx, 28, 142, '#bfa06b', 11, 9);
+      px(ctx, 29, 143, '#dec28c', 9, 2);
+      px(ctx, 29, 146, '#8f7245', 9, 1);
+      px(ctx, 29, 148, '#dec28c', 9, 2);
 
-      // Glowing wall lantern bracket beside the right entrance frame
-      px(ctx, 92, 118, O, 6, 8);
-      px(ctx, 93, 119, '#facc15', 4, 5);
-      px(ctx, 94, 120, '#fef9c3', 2, 3);
+      // Glowing brass entrance lantern bracket beside the right door frame
+      px(ctx, 91, 124, O, 6, 9);
+      px(ctx, 92, 125, '#facc15', 4, 6);
+      px(ctx, 93, 126, '#fef9c3', 2, 3);
 
-      // Sturdy Arched Oak Watchhouse Double Doors & Crisp WATCH Plaque!
+      // Sturdy Arched Oak Watchhouse Double Doors sitting flush on the ground plinth (y=106..152!)
       drawEntranceDoor(
         ctx,
         56,
-        98,
+        106,
         32,
-        48,
+        46,
         {
           frame: '#422915',
           wood: '#6e4524',
@@ -1710,21 +1765,24 @@ export function buildUniqueBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         },
         true
       );
-      drawPlaque(ctx, 72, 70, 'WATCH', {
-        bg: '#16354d',
-        trim: '#e0a938',
-        text: '#fef3c7',
+
+      // Crisp, Unmistakable Carved Navy-and-Gold WATCH Signboard mounted cleanly on the central eave header!
+      drawPlaque(ctx, 72, 78, 'WATCH', {
+        bg: '#132d45',
+        trim: '#e5b03e',
+        text: '#fff9e2',
         rivet: '#7dd3fc'
       });
 
-      // Soft coastal garden shrubs anchoring the left & right foundation corners into the meadow turf
+      // Lush coastal garden shrubs hugging the left & right stone foundation corners straight into the grass!
       for (const [sx, sy] of [
-        [14, 143],
-        [130, 143]
+        [13, 150],
+        [131, 150]
       ] as const) {
-        fillPixelEllipse(ctx, sx, sy, 8, 5, '#264a1c');
-        fillPixelEllipse(ctx, sx, sy - 1, 7, 4, '#3d6e28');
-        fillPixelEllipse(ctx, sx - 1, sy - 2, 5, 2, '#5c9138');
+        fillPixelEllipse(ctx, sx, sy + 1, 9, 5, '#1c140f');
+        fillPixelEllipse(ctx, sx, sy, 8, 4, '#2d5720');
+        fillPixelEllipse(ctx, sx, sy - 1, 7, 3, '#447a2d');
+        fillPixelEllipse(ctx, sx - 1, sy - 2, 5, 2, '#649e3d');
         px(ctx, sx - 2, sy - 2, '#fde047', 2, 1);
         px(ctx, sx + 2, sy - 1, '#93c5fd', 2, 1);
       }

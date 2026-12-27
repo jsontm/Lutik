@@ -4229,7 +4229,17 @@ export class WorldRenderer {
             const visualTilesW = b.w + eavePadTiles * 2;
             const tileUnit = img.width / visualTilesW;
             const visualTilesH = img.height / tileUnit;
-            const overhangTiles = Math.max(0.5, visualTilesH - b.h);
+            // Seat each building's actual foundation plinth flush onto (b.y + b.h) * ts (zero floating gap!)
+            const basePadPx =
+              b.kind === 'cottage_watchhouse'
+                ? 4
+                : b.kind === 'cottage_boathouse'
+                  ? 5
+                  : b.kind === 'cottage_bank'
+                    ? 6
+                    : 8;
+            const basePadTiles = basePadPx / tileUnit;
+            const overhangTiles = Math.max(0.5, visualTilesH - basePadTiles - b.h);
             const drawX = Math.round((b.x - eavePadTiles) * ts);
             const drawY = Math.round((b.y - overhangTiles) * ts);
             const drawW = Math.round(visualTilesW * ts);
@@ -18982,8 +18992,8 @@ export class WorldRenderer {
       const walkX = doorTileX * ts;
       const walkY = (b.y + b.h) * ts;
       const slabs: Array<[number, number, number, number]> = [
-        [walkX + 8, walkY + 5, 16, 7],
-        [walkX + 5, walkY + 14, 13, 6],
+        [walkX + 8, walkY + 3, 16, 7],
+        [walkX + 5, walkY + 13, 13, 6],
         [walkX + 14, walkY + 17, 13, 6],
         [walkX + 7, walkY + 24, 18, 7]
       ];
@@ -18999,76 +19009,32 @@ export class WorldRenderer {
         cctx.fillRect(sx, sy + sh - 1, sw, 1);
       }
       // Flanking tiny lawn tufts kissing the stepping stones
-      drawPixelSeamTuft(walkX + 2, walkY + 11, false);
-      drawPixelSeamTuft(walkX + 26, walkY + 9, false);
-      drawPixelSeamTuft(walkX + 2, walkY + 23, false);
+      drawPixelSeamTuft(walkX + 2, walkY + 10, false);
+      drawPixelSeamTuft(walkX + 26, walkY + 8, false);
+      drawPixelSeamTuft(walkX + 2, walkY + 22, false);
     }
 
-    // Crisp native integer-pixel foundation drop shadows, cozy base foliage & aligned doorway threshold curbs
+    // Subtle directional eastward cast shadow + grounded base foliage hugging building foundations (zero floating oval or detached step!)
     if (zoneBuildings.length > 0) {
-      const eavePadTiles = 0.28;
       for (const b of zoneBuildings) {
         const baseY = (b.y + b.h) * ts;
-        const visualX = (b.x - eavePadTiles) * ts;
-        const visualW = (b.w + eavePadTiles * 2) * ts;
-        const shX = Math.round((b.x - 0.16) * ts);
-        const shW = Math.round((b.w + 0.32) * ts);
+        const leftWallX = Math.round(b.x * ts);
+        const rightWallX = Math.round((b.x + b.w) * ts);
+        const castTopY = Math.round((b.y + 0.65) * ts);
+        const castH = Math.max(8, baseY - castTopY + 1);
 
-        // Stepped integer-pixel foundation cast shadow (matches Lutik's crisp native pixel aesthetic)
-        cctx.fillStyle = 'rgba(16, 12, 9, 0.38)';
-        cctx.fillRect(shX + 2, baseY - 2, shW - 4, 3);
-        cctx.fillStyle = 'rgba(16, 12, 9, 0.20)';
-        cctx.fillRect(shX + 4, baseY + 1, shW - 8, 3);
-        cctx.fillStyle = 'rgba(16, 12, 9, 0.09)';
-        cctx.fillRect(shX + 7, baseY + 4, shW - 14, 2);
+        // Directional top-left sunlight ground cast shadow hugging right wall (never floating underneath the center!)
+        cctx.fillStyle = 'rgba(16, 12, 9, 0.16)';
+        cctx.fillRect(rightWallX - 1, castTopY, 5, castH);
+        cctx.fillStyle = 'rgba(16, 12, 9, 0.08)';
+        cctx.fillRect(rightWallX + 4, castTopY + 3, 3, Math.max(4, castH - 2));
 
-        // Grounded base grass & flower tufts hugging the corners of non-Valenhold rural/coastal buildings
+        // Grounded corner grass & meadow tufts kissing the stone foundation of rural/coastal buildings
         if (!isValenhold) {
-          drawPixelSeamTuft(shX + 3, baseY - 1, false);
-          drawPixelSeamTuft(shX + 11, baseY + 1, false);
-          drawPixelSeamTuft(shX + shW - 15, baseY + 1, false);
-          drawPixelSeamTuft(shX + shW - 7, baseY - 1, false);
-        }
-
-        // Aligned pixel-art doorway threshold step (timber slab for wooden cottages/boathouses, stone curb in Valenhold)
-        const doorFracX =
-          b.kind === 'cottage_boathouse'
-            ? 0.438
-            : b.kind === 'cottage_forge'
-              ? 0.451
-              : b.kind === 'cottage_shop'
-                ? 0.521
-                : 0.5;
-        const doorCx = Math.round(visualX + visualW * doorFracX);
-        const isTimberStep = !isValenhold || b.kind === 'cottage_boathouse' || b.kind === 'cottage_pet_sanctuary';
-        if (isTimberStep) {
-          const sw = 22;
-          const sx = doorCx - Math.floor(sw / 2);
-          const sy = baseY - 1;
-          cctx.fillStyle = '#1c140f';
-          cctx.fillRect(sx, sy, sw, 6);
-          cctx.fillStyle = '#7c4c27';
-          cctx.fillRect(sx + 1, sy + 1, sw - 2, 4);
-          cctx.fillStyle = '#a36d3e';
-          cctx.fillRect(sx + 1, sy + 1, sw - 2, 1);
-          cctx.fillStyle = '#5c3518';
-          cctx.fillRect(sx + 1, sy + 4, sw - 2, 1);
-          cctx.fillRect(sx + 7, sy + 1, 1, 4);
-          cctx.fillRect(sx + 14, sy + 1, 1, 4);
-        } else {
-          const sw = 24;
-          const sx = doorCx - Math.floor(sw / 2);
-          const sy = baseY - 1;
-          cctx.fillStyle = '#26211c';
-          cctx.fillRect(sx, sy, sw, 6);
-          cctx.fillStyle = '#999082';
-          cctx.fillRect(sx + 1, sy + 1, sw - 2, 4);
-          cctx.fillStyle = '#bfb7aa';
-          cctx.fillRect(sx + 1, sy + 1, sw - 2, 1);
-          cctx.fillStyle = '#6e665c';
-          cctx.fillRect(sx + 1, sy + 4, sw - 2, 1);
-          cctx.fillRect(sx + 8, sy + 1, 1, 4);
-          cctx.fillRect(sx + 16, sy + 1, 1, 4);
+          drawPixelSeamTuft(leftWallX - 2, baseY - 2, false);
+          drawPixelSeamTuft(leftWallX + 8, baseY, false);
+          drawPixelSeamTuft(rightWallX - 12, baseY, false);
+          drawPixelSeamTuft(rightWallX - 2, baseY - 2, false);
         }
       }
     }
