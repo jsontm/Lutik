@@ -1102,30 +1102,6 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     summary: 'Bind a Wizard Apprentice Grimoire (+10 MAG, +40 MP, +4% Crit).'
   },
   {
-    id: 'woodcraft_citadel_recurve',
-    category: 'forge',
-    outputTemplateId: 'citadel_recurve',
-    reqLevel: 18,
-    xp: 122,
-    ingredients: [
-      { templateId: 'birch_log', quantity: 4 },
-      { templateId: 'iron_bar', quantity: 2 }
-    ],
-    summary: 'Fletch a Citadel Recurve Bow (+36 ATK, +11% Crit, +10 SPD).'
-  },
-  {
-    id: 'woodcraft_citadel_spellstaff',
-    category: 'forge',
-    outputTemplateId: 'citadel_spellstaff',
-    reqLevel: 18,
-    xp: 122,
-    ingredients: [
-      { templateId: 'birch_log', quantity: 4 },
-      { templateId: 'iron_bar', quantity: 2 }
-    ],
-    summary: 'Carve a Citadel Runic Staff (+39 MAG, +85 MP, +9% Crit).'
-  },
-  {
     id: 'woodcraft_sunsteel_quiver',
     category: 'forge',
     outputTemplateId: 'sunsteel_quiver',

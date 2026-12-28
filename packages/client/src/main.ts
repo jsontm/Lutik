@@ -1049,6 +1049,8 @@ const realmEventPopover = document.getElementById('realm-event-popover')!;
 const deathRecapOverlay = document.getElementById('death-recap-overlay')!;
 const deathRecapSub = document.getElementById('death-recap-sub')!;
 const deathRecapHits = document.getElementById('death-recap-hits')!;
+const deathRecapGraceNote = document.getElementById('death-recap-grace-note')!;
+const btnDeathRevivePq = document.getElementById('btn-death-revive-pq') as HTMLButtonElement;
 const btnDeathRevive = document.getElementById('btn-death-revive') as HTMLButtonElement;
 
 const partySidebar = document.getElementById('party-sidebar')!;
@@ -2584,11 +2586,26 @@ function updateDeathRecapOverlay(): void {
   }
   cancelAutoApproach(false);
   bufferedSpell = null;
-  const sig = `${recap.diedAt}|${recap.killerName}|${recap.recentHits.length}`;
+  const sig = `${recap.diedAt}|${recap.killerName}|${recap.recentHits.length}|${recap.canRespawnInInstance ? 1 : 0}`;
   if (deathRecapOverlay.hidden || sig !== lastDeathRecapSig) {
     lastDeathRecapSig = sig;
     deathRecapOverlay.hidden = false;
     deathRecapSub.textContent = `Slain by ${recap.killerName} in ${recap.zoneName}`;
+    if (recap.canRespawnInInstance) {
+      deathRecapGraceNote.textContent =
+        'Respawn at the chamber entrance with full HP/MP and 5s of Sanctuary Grace to keep your Party Quest run alive!';
+      btnDeathRevivePq.hidden = false;
+      btnDeathRevive.textContent = 'Leave PQ & Revive in Valenhold';
+      btnDeathRevive.classList.remove('btn-primary');
+      btnDeathRevive.classList.add('btn-secondary');
+    } else {
+      deathRecapGraceNote.textContent =
+        'Reviving restores full HP/MP and grants 5s of Sanctuary Grace protection.';
+      btnDeathRevivePq.hidden = true;
+      btnDeathRevive.textContent = 'Revive in Valenhold Sanctuary';
+      btnDeathRevive.classList.remove('btn-secondary');
+      btnDeathRevive.classList.add('btn-primary');
+    }
     if (recap.recentHits.length === 0) {
       deathRecapHits.innerHTML =
         '<div class="death-recap-hit-row"><span class="death-recap-hit-src">Overwhelming blow</span><span class="death-recap-hit-dmg">FATAL</span></div>';
@@ -2605,6 +2622,12 @@ function updateDeathRecapOverlay(): void {
     }
   }
 }
+
+btnDeathRevivePq.addEventListener('click', () => {
+  if (!selfPlayer?.deathRecap?.canRespawnInInstance) return;
+  hapticTap(true);
+  network.send({ type: 'revive_in_pq' });
+});
 
 btnDeathRevive.addEventListener('click', () => {
   if (!selfPlayer?.deathRecap) return;
@@ -4310,6 +4333,7 @@ const joystick = new DynamicJoystick({
       case 'obelisk':
         if (
           selfPlayer &&
+          hit.obelisk.kind !== 'arbiter' &&
           Math.hypot(selfPlayer.x - hit.obelisk.x, selfPlayer.y - hit.obelisk.y) > 2.1 &&
           startAutoApproach(hit.obelisk.x, hit.obelisk.y, 1.9, () => {
             network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
@@ -4933,7 +4957,9 @@ window.addEventListener('keydown', (ev) => {
   if (selfPlayer.deathRecap) {
     if ((key === 'enter' || key === ' ') && !ev.repeat) {
       ev.preventDefault();
-      network.send({ type: 'revive_in_town' });
+      network.send({
+        type: selfPlayer.deathRecap.canRespawnInInstance ? 'revive_in_pq' : 'revive_in_town'
+      });
     }
     return;
   }

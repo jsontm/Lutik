@@ -116,6 +116,7 @@ export type QuestStageObjective =
       recipeId?: string;
       recipeIds?: string[];
       outputTemplateId?: string;
+      matchPlayerClass?: boolean;
       count: number;
       targetName: string;
     }
@@ -161,6 +162,7 @@ export type QuestStageObjective =
       itemTemplateId?: string;
       itemTemplateIds?: string[];
       requireToolBelt?: boolean;
+      matchPlayerClass?: boolean;
       targetName: string;
     }
   | {
@@ -593,13 +595,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_woodsman',
           buttonLabel: '[Ch. 2] Show your fresh Oak Logs to Forester Rowan',
           npcReply:
-            'Solid golden heartwood—Valenhold’s East Gate will hold! Keep that Field Hatchet, and head west along the ravine trail to Master Miner Torin in Ironpeak Quarry. His shafts run right beneath the northern headwaters!'
+            'Solid golden heartwood—Valenhold’s East Gate will hold! Keep that Field Hatchet, head south back through Valenhold, and take the Northwest Gate up to Master Miner Torin in Ironpeak Quarry. Avoid the west ravine here—that drops straight into the dangerous Deep Shafts!'
         }
       },
       {
         id: 'meet_torin',
         journalEntry:
-          'Forester Rowan confirmed the southern oaks are strong, but the northern creek roots are brittle and gray. He sent me west to Ironpeak Quarry to ask Master Miner Torin if the bedrock beneath the valley is trembling.',
+          'Forester Rowan confirmed the southern oaks are strong, but the northern creek roots are brittle and gray. He sent me back south through Valenhold and out the Northwest Gate to Ironpeak Quarry to ask Master Miner Torin if the bedrock beneath the valley is trembling.',
         objectiveLabel: 'Speak with Master Miner Torin in Ironpeak Quarry',
         objective: {
           kind: 'talk_npc',
@@ -4342,7 +4344,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         id: 'forge_bronze_weapon',
         journalEntry:
           'Two glowing Bronze Bars cooled and ready! Forge my class’s first real Bronze Weapon (Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff) and retire this shipwreck driftwood.',
-        objectiveLabel: 'Forge your Bronze Weapon at Forge',
+        objectiveLabel: 'Forge your class Bronze Weapon at Forge',
         objective: {
           kind: 'smith_recipe',
           recipeIds: [
@@ -4350,6 +4352,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
             'smith_starfall_oak_shortbow',
             'smith_starfall_bronze_staff'
           ],
+          matchPlayerClass: true,
           count: 1,
           targetName: 'Bronze Starter Weapon'
         }
@@ -4358,7 +4361,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         id: 'equip_bronze_weapon',
         journalEntry:
           'My own forged Bronze Weapon—still warm off Bramwell’s anvil! Open Bag (I) and equip it in place of that salt-soaked starter stick.',
-        objectiveLabel: 'Open Bag (I) & equip Bronze Weapon',
+        objectiveLabel: 'Open Bag (I) & equip your Bronze Weapon',
         objective: {
           kind: 'equip_item',
           itemTemplateIds: [
@@ -4366,6 +4369,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
             'starfall_oak_shortbow',
             'starfall_bronze_staff'
           ],
+          matchPlayerClass: true,
           targetName: 'Bronze Starter Weapon'
         }
       },
@@ -5549,7 +5553,9 @@ export function applyQuestEvent(
       const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
       const anyRecOk = !obj.recipeIds || obj.recipeIds.includes(event.recipeId);
       const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
-      if (recOk && anyRecOk && outOk) {
+      const outClass = event.outputTemplateId ? ITEM_TEMPLATES[event.outputTemplateId]?.classRestriction : undefined;
+      const classOk = !obj.matchPlayerClass || !outClass || outClass === player.classId;
+      if (recOk && anyRecOk && outOk && classOk) {
         matched = true;
         targetCount = obj.count;
         targetLabel = obj.targetName;
@@ -5599,7 +5605,9 @@ export function applyQuestEvent(
       const singleOk = !obj.itemTemplateId || obj.itemTemplateId === event.itemTemplateId;
       const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(event.itemTemplateId);
       const beltOk = !obj.requireToolBelt || Boolean(event.viaToolBelt);
-      if (singleOk && multiOk && beltOk) {
+      const eqClass = ITEM_TEMPLATES[event.itemTemplateId]?.classRestriction;
+      const classOk = !obj.matchPlayerClass || !eqClass || eqClass === player.classId;
+      if (singleOk && multiOk && beltOk && classOk) {
         matched = true;
         targetCount = 1;
         targetLabel = obj.targetName;

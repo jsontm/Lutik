@@ -1128,8 +1128,8 @@ export class SkillingMiniGameController {
           audio.playBagStow();
         }
         if (outro.done) {
-          if (f.bagFull || f.bagUsed >= f.bagMax || f.spotMoved) {
-            // Bag is full or the shoal shifted elsewhere in the pond! Cleanly end continuous auto-fishing!
+          if (f.bagFull || f.spotMoved) {
+            // Both Angler's Creel & Backpack are full or the shoal shifted elsewhere in the pond! Cleanly end continuous auto-fishing!
             this.hideFishing();
           } else {
             // Keep chill auto-fishing continuously! Brief cozy breath before next cast!

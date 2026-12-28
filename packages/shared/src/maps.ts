@@ -515,7 +515,9 @@ function buildValenhold(): ZoneBlueprint {
           targetY: 2,
           rect: { minX: 20.9, maxX: 23.1, minY: 31.1, maxY: 32 },
           edge: 'south',
-          style: 'path'
+          style: 'path',
+          minLevel: 35,
+          lockedHint: 'Ashen Ruins (Lv.41–50) requires Level 35! Train across the Heartland and Goblin Outpost first.'
         },
         // 11 Enterable Building Doorways (Bank, Forge, Pet Sanctuary, Grand Library, Civic Houses & 3 Class Master Halls!)
         {
@@ -1948,7 +1950,9 @@ function buildStarlightCove(): ZoneBlueprint {
           targetY: 9,
           rect: { minX: 0.9, maxX: 1.8, minY: 8.8, maxY: 11.0 },
           edge: 'west',
-          style: 'path'
+          style: 'path',
+          minLevel: 90,
+          lockedHint: 'Starlight Shoals (Lv.101–120) requires Level 90! Master earlier realms before sailing west.'
         }
       ]
     },
@@ -2469,7 +2473,9 @@ function buildIronpeak(): ZoneBlueprint {
           targetY: 17,
           rect: { minX: 11.9, maxX: 14.1, minY: 0, maxY: 0.9 },
           edge: 'north',
-          style: 'path'
+          style: 'path',
+          minLevel: 70,
+          lockedHint: 'Frostpeak Summit (Lv.81–90) requires Level 70! Brave the outer frontiers before climbing the summit.'
         },
         {
           id: 'portal_ironpeak_depths',

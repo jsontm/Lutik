@@ -2139,13 +2139,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: 'So the chill is coming from even further upriver?',
           playerLine: "If the southern glade is clean, the cold ash has to be welling up from the headwaters beneath the northern ridge.",
           npcReaction: "Dead right—and Master Miner Torin's shafts in Ironpeak Quarry cut straight underneath those headwaters! Keep that Field Hatchet clipped to your belt (and ask me about The Woodsman's Edge anytime for guild axes).",
-          npcFollowUp: "Follow the ravine trail west out of Whisperwood straight into Ironpeak Quarry and ask Torin if the bedrock itself is shaking!"
+          npcFollowUp: "Head back south through Valenhold and out the Northwest Gate straight into Ironpeak Quarry—steer clear of the west ravine out of Whisperwood, because that drops into the monster-filled Deep Shafts! Ask Torin if the bedrock itself is shaking."
         },
         {
           id: 'msq2_rowan_torin',
-          label: "I'll head west to Ironpeak Quarry and check with Torin.",
-          playerLine: "Sounds like Master Miner Torin is closest to whatever's pulsing underground—I'll head to Ironpeak right now.",
-          npcReaction: "Take that Field Hatchet with my blessing—and swing back for The Woodsman's Edge whenever you want heavier axes for Silver Birch and Ancient Elderwood. Tell Torin I said watch his ceiling beams!"
+          label: "I'll loop through Valenhold's NW Gate to Ironpeak Quarry.",
+          playerLine: "Sounds like Master Miner Torin is closest to whatever's pulsing underground—I'll head back through Valenhold's Northwest Gate to Ironpeak Quarry right now.",
+          npcReaction: "Smart route—avoid the west ravine into the Deep Shafts until you're seasoned! Take that Field Hatchet with my blessing, and swing back for The Woodsman's Edge whenever you want heavier axes for Silver Birch and Ancient Elderwood. Tell Torin I said watch his ceiling beams!"
         }
       ]
     }

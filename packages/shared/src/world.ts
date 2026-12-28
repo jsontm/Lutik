@@ -38,6 +38,7 @@ import {
   generateProceduralRift,
   getRiftTierConfig,
   MAX_RIFT_TIER,
+  RIFT_MIN_LEVEL,
   type RiftTierConfig
 } from './dungeonGen.js';
 import {
@@ -71,6 +72,7 @@ import {
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
   getDefaultScrollSlots,
+  getEffectiveItemStats,
   getEquipmentSalvageYield,
   getItemRequiredJobTier,
   getSharedVaultTransferFee,
@@ -346,6 +348,7 @@ import {
   TRIAL_GLACIER_MILESTONE_WAVE,
   TRIAL_INFERNAL_MILESTONE_WAVE,
   TRIAL_INTERMISSION_MS,
+  TRIAL_MIN_LEVEL,
   TRIAL_MOUNT_UNLOCK_WAVE,
   TRIAL_SHOP_STOCK,
   TRIAL_SKIN_UNLOCK_WAVE,
@@ -516,6 +519,8 @@ interface ServerMonster extends MonsterState {
 }
 
 const SUBCLASS_RESPEC_GOLD_COST = 1500;
+export const CONSUMABLE_RECOVERY_COOLDOWN_MS = 1500;
+const INSTANCE_EMPTY_GRACE_MS = 75_000;
 
 const FRONTIER_EXPEDITION_ZONES = new Set<string>([
   'sunscorched_dunes',
@@ -653,6 +658,8 @@ interface PqRuntime {
   stageZoneIds?: string[];
   highestUnlockedStage?: number;
   stageRuntimes?: PqStageRuntime[];
+  /** Timestamp when all players left this PQ instance (null while occupied) */
+  emptySinceAt?: number | null;
 }
 
 interface RiftRuntime {
@@ -671,6 +678,8 @@ interface RiftRuntime {
   completed: boolean;
   failed: boolean;
   returnAt: number | null;
+  /** Timestamp when all players left this Rift instance (null while occupied) */
+  emptySinceAt?: number | null;
 }
 
 interface TrialRuntime {
@@ -814,6 +823,7 @@ interface ServerPlayer {
   lastTeleportAt: number;
   lastRegenAt: number;
   lastCombatAt: number;
+  lastConsumableUseAt?: number;
   lastPetAutoFeedAt?: number;
   pendingInteraction: PendingInteraction | null;
   fishingSession: ServerFishingSession | null;
@@ -1641,8 +1651,17 @@ export class GameWorld {
       oldDisplaced?.();
 
       const resumeNow = Date.now();
-      const zone = this.zones.get(sameCharSession.state.zoneId) ?? this.zones.get('valenhold')!;
-      sameCharSession.state.zoneId = zone.id;
+      const existingResumeZone = this.zones.get(sameCharSession.state.zoneId);
+      const zone = existingResumeZone ?? this.zones.get('valenhold')!;
+      if (!existingResumeZone) {
+        sameCharSession.state.zoneId = zone.id;
+        sameCharSession.state.x = zone.map.spawnX;
+        sameCharSession.state.y = zone.map.spawnY;
+      } else {
+        sameCharSession.state.zoneId = zone.id;
+        if (zone.pq) zone.pq.emptySinceAt = null;
+        if (zone.rift) zone.rift.emptySinceAt = null;
+      }
       this.syncPlayerGuildInfo(sameCharSession.state, true);
       this.recomputeVitals(sameCharSession.state, resumeNow);
 
@@ -1751,8 +1770,28 @@ export class GameWorld {
     this.players.set(state.id, sp);
     this.registerKnownCharacterName(state.name);
 
-    const zone = this.zones.get(state.zoneId) ?? this.zones.get('valenhold')!;
-    state.zoneId = zone.id;
+    const existingZone = this.zones.get(state.zoneId);
+    const zone = existingZone ?? this.zones.get('valenhold')!;
+    if (!existingZone) {
+      state.zoneId = zone.id;
+      state.x = zone.map.spawnX;
+      state.y = zone.map.spawnY;
+    } else {
+      state.zoneId = zone.id;
+      if (zone.pq) {
+        zone.pq.emptySinceAt = null;
+        if (!state.partyId && zone.pq.partyId) {
+          const liveParty = this.parties.get(zone.pq.partyId);
+          if (liveParty && liveParty.members.length < MAX_PARTY_SIZE && !liveParty.members.some((m) => m.id === state.id)) {
+            state.partyId = liveParty.id;
+            liveParty.members.push(this.toPartySummary(state));
+          }
+        }
+      }
+      if (zone.rift) {
+        zone.rift.emptySinceAt = null;
+      }
+    }
 
     send({
       type: 'welcome',
@@ -1900,6 +1939,10 @@ export class GameWorld {
         this.handleReviveInTown(sp, nowMs);
         return;
       }
+      if (msg.type === 'revive_in_pq') {
+        this.handleReviveInPq(sp, nowMs);
+        return;
+      }
       if (msg.type === 'chat') {
         this.handleChat(sp, msg.channel, msg.text, nowMs);
         return;
@@ -1926,6 +1969,9 @@ export class GameWorld {
         return;
       case 'revive_in_town':
         this.handleReviveInTown(sp, nowMs);
+        return;
+      case 'revive_in_pq':
+        this.handleReviveInPq(sp, nowMs);
         return;
       case 'move_to':
         this.handleMoveTo(sp, msg.x, msg.y);
@@ -7064,14 +7110,35 @@ export class GameWorld {
     sp.state.basicAttackId = firstJobBasicId;
     const firstJobBasicName = BASIC_ATTACKS[firstJobBasicId]?.name ?? 'Main Attack';
 
-    // Award real 1st Job starter weapon (and Oak Buckler for Knight) — auto-equipping if still holding any Beginner weapon/lid!
+    // Award real 1st Job starter weapon (and Oak Buckler for Knight) — promoting untempered Beginner toys
+    // (sticks/toy wands/slingshots/lids) to real 1st Job gear while never downgrading stronger forged/tempered gear!
+    const BEGINNER_TOY_WEAPON_IDS = new Set([
+      'wooden_stick',
+      'gnarled_oak_branch',
+      'ironbark_stick',
+      'toy_wand',
+      'sparkler_toy_wand',
+      'moonbeam_toy_wand',
+      'slingshot',
+      'oak_slingshot',
+      'catacomb_slingshot'
+    ]);
+    const scoreOffense = (it: ItemInstance) => {
+      const s = getEffectiveItemStats(it);
+      return cls.id === 'wizard' ? (s.magic ?? 0) : (s.attack ?? 0);
+    };
+    const scoreDefense = (it: ItemInstance) => getEffectiveItemStats(it).defense ?? 0;
     const firstWeapon = createItemInstance(cls.starterWeaponId, { id: generateId(), rarity: 'common' });
     const heldWeapon = sp.state.equipment.weapon;
     const isHoldingBeginnerWep = Boolean(
       heldWeapon &&
         (heldWeapon.templateId === cls.beginnerWeaponId || ITEM_TEMPLATES[heldWeapon.templateId]?.isBeginnerWeapon)
     );
-    if (!heldWeapon || isHoldingBeginnerWep) {
+    const isUntemperedToyWep = Boolean(
+      heldWeapon && BEGINNER_TOY_WEAPON_IDS.has(heldWeapon.templateId) && (heldWeapon.upgradeLevel ?? 0) === 0
+    );
+    const firstWeaponIsUpgrade = !heldWeapon || scoreOffense(firstWeapon) >= scoreOffense(heldWeapon);
+    if (!heldWeapon || isUntemperedToyWep || (isHoldingBeginnerWep && firstWeaponIsUpgrade)) {
       if (heldWeapon && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
         sp.state.inventory.push(heldWeapon);
       }
@@ -7083,7 +7150,11 @@ export class GameWorld {
     if (cls.starterOffhandId) {
       const firstOffhand = createItemInstance(cls.starterOffhandId, { id: generateId(), rarity: 'common' });
       const heldOffhand = sp.state.equipment.offhand;
-      if (!heldOffhand || heldOffhand.templateId === 'pot_lid_buckler') {
+      const isUntemperedToyLid = Boolean(
+        heldOffhand && heldOffhand.templateId === 'pot_lid_buckler' && (heldOffhand.upgradeLevel ?? 0) === 0
+      );
+      const firstOffhandIsUpgrade = !heldOffhand || scoreDefense(firstOffhand) >= scoreDefense(heldOffhand);
+      if (!heldOffhand || isUntemperedToyLid || (heldOffhand.templateId === 'pot_lid_buckler' && firstOffhandIsUpgrade)) {
         if (heldOffhand && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
           sp.state.inventory.push(heldOffhand);
         }
@@ -7483,6 +7554,21 @@ export class GameWorld {
       });
       sp.send({ type: 'toast', text: `Ability Tree Reset! ${refunded} Ability Points refunded.`, tone: 'success' });
       return;
+    }
+
+    const isRecoveryConsumable = Boolean(tpl.healHp || tpl.healMp || tpl.cleanseDebuffs);
+    if (isRecoveryConsumable) {
+      const lastUse = sp.lastConsumableUseAt ?? 0;
+      if (lastUse > 0 && nowMs - lastUse < CONSUMABLE_RECOVERY_COOLDOWN_MS) {
+        const remainSec = Math.max(0.1, (CONSUMABLE_RECOVERY_COOLDOWN_MS - (nowMs - lastUse)) / 1000).toFixed(1);
+        sp.send({
+          type: 'toast',
+          text: `Consumable recharging (${remainSec}s).`,
+          tone: 'info'
+        });
+        return;
+      }
+      sp.lastConsumableUseAt = nowMs;
     }
 
     if (tpl.cleanseDebuffs) {
@@ -9364,7 +9450,7 @@ export class GameWorld {
       : 1;
 
     if (!tpl?.stackable && bankStacked) {
-      // Non-stackable raw material (e.g. raw fish): unpack into individual backpack slots
+      // Non-stackable raw material (e.g. raw fish/ore/logs): unpack 1-per-slot into Backpack so withdrawn items appear cleanly in the Bag pane
       const freeSlots = Math.max(0, MAX_INVENTORY_SIZE - sp.state.inventory.length);
       const countToMove = Math.min(requestedQty, freeSlots);
       if (countToMove <= 0) {
@@ -9372,7 +9458,11 @@ export class GameWorld {
         return;
       }
       for (let k = 0; k < countToMove; k++) {
-        this.addItemToInventory(sp.state, { ...structuredClone(item), id: generateId(), quantity: 1 }, false);
+        this.addItemToInventory(
+          sp.state,
+          { ...structuredClone(item), id: k === 0 && item.quantity === 1 ? item.id : generateId(), quantity: 1 },
+          false
+        );
       }
       item.quantity -= countToMove;
       if (item.quantity <= 0) {
@@ -9704,6 +9794,29 @@ export class GameWorld {
     for (const item of sp.state.bank) {
       if (!idSet.has(item.id)) {
         remaining.push(item);
+        continue;
+      }
+      const tpl = ITEM_TEMPLATES[item.templateId];
+      const bankStacked = Boolean(tpl?.stackable || tpl?.kind === 'material');
+      if (!tpl?.stackable && bankStacked && item.quantity > 0) {
+        const freeSlots = Math.max(0, MAX_INVENTORY_SIZE - sp.state.inventory.length);
+        const bagAdded = Math.min(item.quantity, freeSlots);
+        for (let k = 0; k < bagAdded; k++) {
+          this.addItemToInventory(
+            sp.state,
+            { ...structuredClone(item), id: k === 0 && item.quantity === 1 ? item.id : generateId(), quantity: 1 },
+            false
+          );
+        }
+        if (bagAdded > 0) {
+          movedStacks += 1;
+          movedUnits += bagAdded;
+        }
+        if (bagAdded < item.quantity) {
+          bagFull = true;
+          item.quantity -= bagAdded;
+          remaining.push(item);
+        }
         continue;
       }
       if (this.addItemToInventory(sp.state, item, false)) {
@@ -10209,8 +10322,25 @@ export class GameWorld {
       remaining.push(item);
     }
     sp.state.inventory = remaining;
+
+    if (sp.state.resourcePouches) {
+      for (const pouchKind of RESOURCE_POUCH_KINDS) {
+        const bucket = sp.state.resourcePouches[pouchKind];
+        if (!bucket) continue;
+        for (const [tplId, qty] of Object.entries(bucket)) {
+          if (!qty || qty <= 0 || !existingBankTemplates.has(tplId)) continue;
+          const bankItem = createItemInstance(tplId, { id: generateId(), quantity: qty, rng: this.rng });
+          if (this.addItemToBank(sp.state, bankItem)) {
+            delete bucket[tplId];
+            movedStacks += 1;
+            movedUnits += qty;
+          }
+        }
+      }
+    }
+
     if (movedStacks === 0) {
-      sp.send({ type: 'toast', text: 'No unlocked Bag items matched existing Bank stacks.', tone: 'info' });
+      sp.send({ type: 'toast', text: 'No unlocked Bag or Pouch items matched existing Bank stacks.', tone: 'info' });
       return;
     }
     sp.dirtySave = true;
@@ -11348,16 +11478,20 @@ export class GameWorld {
             if (hasPlayer || hasWeight) activeSet.add(i);
           }
           if (activeSet.size !== 3) {
+            const neededWeights = Math.max(0, 3 - roomPlayers.length);
             const cwTip =
-              roomPlayers.length < 3
-                ? ` (Tip: tap up to ${3 - roomPlayers.length} plates to drop Brass Counterweights!)`
+              neededWeights > 0
+                ? ` (Tip: tap up to ${neededWeights} plate${neededWeights === 1 ? '' : 's'} to drop Brass Counterweight${neededWeights === 1 ? '' : 's'}!)`
                 : '';
             this.broadcastZoneToast(
               zone.id,
               `⚖ Exactly 3 of the 5 Brass Plates must be weighted before checking (currently ${activeSet.size}/3)!${cwTip}`,
               'warning'
             );
-            sr.hint = `Weighted: ${activeSet.size}/3 plates — stand on 3 plates and tap Arbiter!`;
+            sr.hint =
+              neededWeights > 0
+                ? `Weighted: ${activeSet.size}/3 — tap up to ${neededWeights} plate${neededWeights === 1 ? '' : 's'} for Counterweights, stand on a plate, then tap Arbiter!`
+                : `Weighted: ${activeSet.size}/3 plates — stand on 3 plates and tap Arbiter!`;
             return;
           }
           const sol = sr.weightSolution ?? [0, 2, 4];
@@ -13345,6 +13479,32 @@ export class GameWorld {
     const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
     if (!outTpl) return;
 
+    // Prevent Starfall Ch.4 soft-trap: while forging their first Bronze Weapon on Starfall,
+    // guide heroes to forge their own class weapon instead of spending their bars on an un-equippable weapon.
+    const isStarfallStarterWeapon =
+      recipe.id === 'smith_starfall_bronze_sword' ||
+      recipe.id === 'smith_starfall_oak_shortbow' ||
+      recipe.id === 'smith_starfall_bronze_staff';
+    if (
+      isStarfallStarterWeapon &&
+      isTutorialZoneId(zone.id) &&
+      outTpl.classRestriction &&
+      outTpl.classRestriction !== sp.state.classId
+    ) {
+      const ownWeaponName =
+        sp.state.classId === 'ranger'
+          ? 'Cured Oak Shortbow'
+          : sp.state.classId === 'wizard'
+            ? 'Runed Bronze Staff'
+            : 'Bronze Shortsword';
+      sp.send({
+        type: 'toast',
+        text: `Forge your class weapon (${ownWeaponName}) so you can equip it!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
     const desired = Math.max(
       1,
       Math.min(outTpl.stackable ? MAX_STATION_CRAFT_BATCH : 5, Math.floor(Number(rawCount) || 1))
@@ -14684,6 +14844,17 @@ export class GameWorld {
       }
       return true;
     }
+    if (portal.minLevel && sp.state.level < portal.minLevel) {
+      const cooldown = isManual ? 350 : 3000;
+      if (sp.lastLockedPortalNoticeAt === 0 || nowMs - sp.lastLockedPortalNoticeAt >= cooldown) {
+        sp.lastLockedPortalNoticeAt = nowMs;
+        const hint =
+          portal.lockedHint ??
+          `${portal.label} requires Level ${portal.minLevel} (you are Level ${sp.state.level}).`;
+        sp.send({ type: 'toast', text: hint, tone: 'warning' });
+      }
+      return false;
+    }
     if (portal.requiredQuestUnlock && !hasQuestUnlock(sp.state, portal.requiredQuestUnlock)) {
       const cooldown = isManual ? 350 : 3000;
       if (sp.lastLockedPortalNoticeAt === 0 || nowMs - sp.lastLockedPortalNoticeAt >= cooldown) {
@@ -15532,7 +15703,11 @@ export class GameWorld {
           sr.weightSolution = indices.slice(0, 3).sort((a, b) => a - b);
           sr.weightLocked = [false, false, false, false, false];
           sr.weightChecks = 0;
-          sr.hint = 'Stand on 3 of the 5 Brass Plates (I–V) and tap the Astrolabe Arbiter!';
+          const initWeights = Math.max(0, 3 - participants.length);
+          sr.hint =
+            initWeights > 0
+              ? `Tap up to ${initWeights} Brass Plate${initWeights === 1 ? '' : 's'} to place Counterweight${initWeights === 1 ? '' : 's'}, stand on another plate (3 total), then tap the Astrolabe Arbiter!`
+              : 'Stand on 3 of the 5 Brass Plates (I–V) and tap the Astrolabe Arbiter!';
         } else if (st.kind === 'star_sequence') {
           sr.starSafeCols = Array.from({ length: 5 }, () => Math.floor(this.rng() * 3));
           sr.starRowCleared = [false, false, false, false, false];
@@ -16040,6 +16215,14 @@ export class GameWorld {
   }
 
   private handleRiftEnter(sp: ServerPlayer, rawTier: number, nowMs: number): void {
+    if (sp.state.level < RIFT_MIN_LEVEL) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Level ${RIFT_MIN_LEVEL} to enter Procedural Arcane Rifts!`,
+        tone: 'warning'
+      });
+      return;
+    }
     const tier = Math.max(1, Math.min(MAX_RIFT_TIER, Math.floor(rawTier || 1)));
     const maxUnlocked = Math.min(MAX_RIFT_TIER, (sp.state.highestRiftTier ?? 0) + 1);
     if (tier > maxUnlocked) {
@@ -20344,12 +20527,13 @@ export class GameWorld {
 
     if (zone.pq) {
       if (zone.pq.isMultiZone && zone.pq.stageZoneIds) {
-        // Live Stage 5 Brass Floor Plate occupancy visual feedback
+        // Live Stage 5 Brass Floor Plate occupancy visual feedback + dynamic solo/duo hint
         if (typeof zone.pqStageIdx === 'number' && zone.pq.stageRuntimes) {
           const sr = zone.pq.stageRuntimes[zone.pqStageIdx];
           const stageDef = zone.pq.def.stages[zone.pqStageIdx];
           if (sr && stageDef?.kind === 'weight_plates' && !sr.cleared) {
             const plates = zone.obelisks.filter((o) => o.kind === 'weight_plate');
+            const liveRoomPlayers = zonePlayers.filter((rp) => !rp.state.deathRecap).length;
             for (let i = 0; i < plates.length; i++) {
               const pl = plates[i]!;
               const hasPlayer = zonePlayers.some(
@@ -20357,6 +20541,13 @@ export class GameWorld {
               );
               const hasWeight = Boolean(sr.weightLocked?.[i]);
               pl.stateTag = hasPlayer ? 'occupied' : hasWeight ? 'locked_weight' : 'idle';
+            }
+            if ((sr.weightChecks ?? 0) === 0 && liveRoomPlayers > 0) {
+              const neededWeights = Math.max(0, 3 - liveRoomPlayers);
+              sr.hint =
+                neededWeights > 0
+                  ? `Tap up to ${neededWeights} Brass Plate${neededWeights === 1 ? '' : 's'} to place Counterweight${neededWeights === 1 ? '' : 's'}, stand on another plate (3 total), then tap the Astrolabe Arbiter!`
+                  : 'Stand on 3 of the 5 Brass Plates (I–V) and tap the Astrolabe Arbiter!';
             }
           }
         }
@@ -20388,11 +20579,18 @@ export class GameWorld {
           for (const sp of this.players.values()) {
             if (runZoneSet.has(sp.state.zoneId)) totalRunPlayers += 1;
           }
-          if (totalRunPlayers === 0 && nowMs - (zone.pq.expiresAt - zone.pq.def.durationMs) > 20_000) {
-            for (const zId of runZoneIds) {
-              this.zones.delete(zId);
+          if (totalRunPlayers > 0) {
+            zone.pq.emptySinceAt = null;
+          } else {
+            if (!zone.pq.emptySinceAt) {
+              zone.pq.emptySinceAt = nowMs;
             }
-            return;
+            if (nowMs - zone.pq.emptySinceAt > INSTANCE_EMPTY_GRACE_MS) {
+              for (const zId of runZoneIds) {
+                this.zones.delete(zId);
+              }
+              return;
+            }
           }
         }
       } else {
@@ -20409,9 +20607,16 @@ export class GameWorld {
           this.zones.delete(zone.id);
           return;
         }
-        if (zonePlayers.length === 0 && nowMs - (zone.pq.expiresAt - zone.pq.def.durationMs) > 20_000) {
-          this.zones.delete(zone.id);
-          return;
+        if (zonePlayers.length > 0) {
+          zone.pq.emptySinceAt = null;
+        } else {
+          if (!zone.pq.emptySinceAt) {
+            zone.pq.emptySinceAt = nowMs;
+          }
+          if (nowMs - zone.pq.emptySinceAt > INSTANCE_EMPTY_GRACE_MS) {
+            this.zones.delete(zone.id);
+            return;
+          }
         }
       }
     }
@@ -20430,9 +20635,16 @@ export class GameWorld {
         this.zones.delete(zone.id);
         return;
       }
-      if (zonePlayers.length === 0 && nowMs - zone.rift.startedAt > 20_000) {
-        this.zones.delete(zone.id);
-        return;
+      if (zonePlayers.length > 0) {
+        zone.rift.emptySinceAt = null;
+      } else {
+        if (!zone.rift.emptySinceAt) {
+          zone.rift.emptySinceAt = nowMs;
+        }
+        if (nowMs - zone.rift.emptySinceAt > INSTANCE_EMPTY_GRACE_MS) {
+          this.zones.delete(zone.id);
+          return;
+        }
       }
     }
 
@@ -21494,19 +21706,73 @@ export class GameWorld {
       }
     }
 
+    const canRespawnInInstance = Boolean(zone.pq && !zone.pq.failed);
     const recentHits = sp.recentDamageHits.slice(-3).reverse();
     sp.state.deathRecap = {
       killerName,
       zoneName: zone.map.name,
       recentHits,
       diedAt: nowMs,
-      reviveAvailableAt: nowMs + 800
+      reviveAvailableAt: nowMs + 800,
+      canRespawnInInstance
     };
     sp.dirtySave = true;
     sp.send({
       type: 'toast',
-      text: `Defeated by ${killerName} in ${zone.map.name}. Review Death Recap or revive in Valenhold.`,
+      text: canRespawnInInstance
+        ? `Defeated by ${killerName} in ${zone.map.name}. Respawn at the chamber entrance or return to Valenhold.`
+        : `Defeated by ${killerName} in ${zone.map.name}. Review Death Recap or revive in Valenhold.`,
       tone: 'danger'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleReviveInPq(sp: ServerPlayer, nowMs: number): void {
+    if (!sp.state.deathRecap && sp.state.hp > 0) return;
+    const zone = this.zones.get(sp.state.zoneId);
+    if (!zone?.pq || zone.pq.failed) {
+      this.handleReviveInTown(sp, nowMs);
+      return;
+    }
+    sp.state.deathRecap = null;
+    sp.recentDamageHits = [];
+    sp.path = [];
+    sp.stickVx = 0;
+    sp.stickVy = 0;
+    sp.lastMoveStepMs = 0;
+    sp.state.hp = sp.state.maxHp;
+    sp.state.mp = sp.state.maxMp;
+    sp.state.shieldHp = 0;
+    sp.state.blockUntil = 0;
+    sp.state.invulnUntil = nowMs + 5000;
+    sp.state.x = zone.map.spawnX;
+    sp.state.y = zone.map.spawnY;
+    sp.state.buffs = sp.state.buffs.filter((b) => b.kind !== 'debuff' && b.id !== 'sanctuary_grace');
+    sp.state.buffs.push({
+      id: 'sanctuary_grace',
+      name: 'Sanctuary Grace',
+      kind: 'buff',
+      expiresAt: nowMs + 5000,
+      damageReductionPct: 1,
+      iconKey: 'shield',
+      description: 'Brief chamber respawn protection (immune to damage for 5s).',
+      sourceName: zone.pq.def.name
+    });
+    this.emitEffect(zone.id, {
+      kind: 'heal',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: 'CHAMBER RESPAWN!',
+      color: '#7dd3fc',
+      timestamp: nowMs
+    });
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: 'Respawned at the chamber entrance with full HP/MP and 5s of Sanctuary Grace!',
+      tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -23886,6 +24152,14 @@ export class GameWorld {
   // =========================================================================
 
   private handleTrialEnter(sp: ServerPlayer, nowMs: number): void {
+    if (sp.state.level < TRIAL_MIN_LEVEL) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Level ${TRIAL_MIN_LEVEL} to enter Endless Trial Arena!`,
+        tone: 'warning'
+      });
+      return;
+    }
     if (!this.canStartNewInstance(sp, nowMs)) return;
     const participants: ServerPlayer[] = [];
     if (sp.state.partyId) {
