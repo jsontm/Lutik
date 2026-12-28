@@ -3,28 +3,96 @@ import {
   LAIR_PARENT_ZONE,
   QUEST_DEFINITIONS,
   SLAYER_POOL_BY_MONSTER,
+  STARFALL_CHAPTER_BY_QUEST_ID,
+  STARFALL_FINAL_QUEST_ID,
   TUTORIAL_TOWN_STOP_BY_STEP,
+  TUTORIAL_ZONE_IDS,
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   ZONE_METADATA,
   getEquippedSkillingTool,
   getJobInstructorNpcId,
+  getNextTutorialQuest,
   getParentOverworldZone,
   getQuestProgress,
+  getQuestStatus,
   isInteriorZone,
+  isTutorialZoneId,
   isValenholdTutorialStep,
   type PlayerState,
   type ZoneMapData,
   type ZoneSnapshot
 } from '@lutik/shared';
 
+export type NavigationBeaconTargetKind =
+  | 'npc'
+  | 'monster'
+  | 'fishing_spot'
+  | 'tree'
+  | 'campfire'
+  | 'ore_vein'
+  | 'anvil'
+  | 'herb_patch'
+  | 'cauldron'
+  | 'rune_essence_rock'
+  | 'rune_altar'
+  | 'portal';
+
 export interface NavigationBeacon {
   x: number;
   y: number;
   label: string;
+  /** Concise overhead action callout shown on Tutorial Island (e.g. "Fish Here", "Chop Oak", "Cook Here"). */
+  actionTag?: string;
   color: string;
   source: 'tutorial' | 'waypoint' | 'quest' | 'slayer';
   targetZoneId?: string;
+  targetKind?: NavigationBeaconTargetKind;
+  /** Clearance in tiles above target anchor so overhead arrows float cleanly above trees, roofs & NPCs. */
+  verticalOffsetTiles?: number;
+  /** Exact resource node ID when targeting a gather/station node. */
+  nodeId?: string;
+  /** Additional standing nodes of the same active tutorial gather objective (shown with subtle mini-beacons). */
+  secondaryTargets?: Array<{ x: number; y: number; nodeId?: string }>;
+}
+
+const STARFALL_ZONE_SHORT_NAMES: Record<string, string> = {
+  tutorial_island: 'Starfall Landing',
+  tutorial_grove: 'Starfall Grove',
+  tutorial_ruins: 'Ruin Glade',
+  tutorial_harbor: 'Starfall Harbor'
+};
+
+/**
+ * Returns the vertical clearance (in tiles above anchor `y`) so overhead guidance arrows
+ * always float cleanly ABOVE tree canopies, station roofs/chimneys, NPC nameplates, and water ripples.
+ */
+export function getBeaconVerticalOffsetTiles(targetKind?: NavigationBeaconTargetKind): number {
+  switch (targetKind) {
+    case 'campfire':
+    case 'anvil':
+      return 2.35;
+    case 'tree':
+      return 2.25;
+    case 'rune_altar':
+      return 2.25;
+    case 'npc':
+      return 2.15;
+    case 'cauldron':
+      return 2.05;
+    case 'monster':
+      return 1.75;
+    case 'portal':
+      return 1.55;
+    case 'ore_vein':
+    case 'herb_patch':
+    case 'rune_essence_rock':
+      return 1.45;
+    case 'fishing_spot':
+      return 1.25;
+    default:
+      return 1.55;
+  }
 }
 
 const ADJACENCY: Map<string, string[]> = (() => {
@@ -103,7 +171,7 @@ function routeToZonePortal(
   if (map.isInterior) {
     const exit = snapshot.portals.find((p) => p.targetZoneId === 'valenhold') ?? map.portals[0];
     if (exit) {
-      return { x: exit.x, y: exit.y, label: `Exit → ${label}`, color, source, targetZoneId };
+      return { x: exit.x, y: exit.y, label: `Exit → ${label}`, color, source, targetZoneId, targetKind: 'portal' };
     }
     return null;
   }
@@ -111,11 +179,231 @@ function routeToZonePortal(
   if (!nextHop) return null;
   const portalPos = findPortalToZone(map, snapshot, nextHop);
   if (!portalPos) return null;
-  return { x: portalPos.x, y: portalPos.y, label, color, source, targetZoneId };
+  return { x: portalPos.x, y: portalPos.y, label, color, source, targetZoneId, targetKind: 'portal' };
+}
+
+/**
+ * Resolves the active Starfall Archipelago Tutorial Island world guidance beacon across all 4
+ * tutorial zones (`tutorial_island`, `tutorial_grove`, `tutorial_ruins`, `tutorial_harbor`).
+ * Covers every NPC handoff, fishing spot, oak tree, cooking kitchen, copper seam, quarry forge,
+ * herb patch, cauldron, rune monolith, runic altar, monster/boss target, road crossing, and sailboat.
+ * Returns `null` during pure UI-menu steps so the pulsing UI coach arrows have undivided focus.
+ */
+export function resolveStarfallTutorialBeacon(
+  player: PlayerState,
+  map: ZoneMapData,
+  snapshot: ZoneSnapshot
+): NavigationBeacon | null {
+  if (!isTutorialZoneId(map.id)) return null;
+  const serverNow = snapshot.serverTime ?? Date.now();
+  const nextQuest = getNextTutorialQuest(player);
+  const charterDone =
+    !nextQuest ||
+    getQuestStatus(player, STARFALL_FINAL_QUEST_ID) === 'completed' ||
+    player.tutorial?.step === 'depart';
+
+  const makeBeacon = (
+    x: number,
+    y: number,
+    label: string,
+    actionTag: string,
+    color: string,
+    targetKind: NavigationBeaconTargetKind,
+    extra?: Partial<NavigationBeacon>
+  ): NavigationBeacon => ({
+    x,
+    y,
+    label,
+    actionTag,
+    color,
+    source: 'tutorial',
+    targetKind,
+    verticalOffsetTiles: getBeaconVerticalOffsetTiles(targetKind),
+    ...extra
+  });
+
+  if (charterDone) {
+    if (map.id === 'tutorial_harbor') {
+      const boat =
+        snapshot.portals.find((p) => p.id === 'portal_tutorial_to_valenhold') ??
+        map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold');
+      if (boat) {
+        return makeBeacon(
+          boat.x + 0.5,
+          boat.y + 0.45,
+          'Valenhold Sailboat',
+          'Board Sailboat',
+          '#fde047',
+          'portal'
+        );
+      }
+    }
+    const eastPortal =
+      snapshot.portals.find((p) => p.edge === 'east') ?? map.portals.find((p) => p.edge === 'east');
+    if (eastPortal) {
+      return makeBeacon(eastPortal.x, eastPortal.y, 'Starfall Harbor', 'East → Sailboat', '#fde047', 'portal');
+    }
+    return null;
+  }
+
+  if (!nextQuest) return null;
+  const meta = STARFALL_CHAPTER_BY_QUEST_ID[nextQuest.id];
+  const targetZoneId = meta?.zoneId ?? nextQuest.startZoneId;
+  if (targetZoneId !== map.id) {
+    const zoneOrder = Array.from(TUTORIAL_ZONE_IDS);
+    const curIdx = zoneOrder.indexOf(map.id);
+    const targetIdx = zoneOrder.indexOf(targetZoneId);
+    const wantEdge = targetIdx > curIdx ? 'east' : 'west';
+    const roadPortal =
+      snapshot.portals.find((p) => p.edge === wantEdge) ?? map.portals.find((p) => p.edge === wantEdge);
+    if (roadPortal) {
+      const destName = STARFALL_ZONE_SHORT_NAMES[targetZoneId] ?? 'Next Area';
+      const dirArrow = wantEdge === 'east' ? 'East →' : '← West';
+      return makeBeacon(roadPortal.x, roadPortal.y, destName, `${dirArrow} ${destName}`, '#fde047', 'portal', {
+        targetZoneId
+      });
+    }
+    return null;
+  }
+
+  const findNpc = (npcId: string) =>
+    snapshot.npcs.find((n) => n.id === npcId) ?? map.npcs.find((n) => n.id === npcId) ?? null;
+
+  const findNearestNode = (
+    kind: NavigationBeaconTargetKind,
+    label: string,
+    actionTag: string,
+    color: string
+  ): NavigationBeacon | null => {
+    const nodes = snapshot.resourceNodes.length > 0 ? snapshot.resourceNodes : (map.resourceNodes ?? []);
+    const ready: Array<(typeof nodes)[number]> = [];
+    let earliestRegrow: (typeof nodes)[number] | null = null;
+    for (const node of nodes) {
+      if (node.kind !== kind) continue;
+      const isDepleted = kind !== 'fishing_spot' && (node.depletedUntil > serverNow || node.hp <= 0);
+      if (isDepleted) {
+        if (!earliestRegrow || node.depletedUntil < earliestRegrow.depletedUntil) {
+          earliestRegrow = node;
+        }
+        continue;
+      }
+      ready.push(node);
+    }
+    if (ready.length > 0) {
+      ready.sort(
+        (a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y)
+      );
+      const best = ready[0];
+      const secondaryTargets =
+        ready.length > 1
+          ? ready.slice(1, 5).map((n) => ({ x: n.x, y: n.y, nodeId: n.id }))
+          : undefined;
+      return makeBeacon(best.x, best.y, label, actionTag, color, kind, {
+        nodeId: best.id,
+        secondaryTargets
+      });
+    }
+    if (earliestRegrow) {
+      return makeBeacon(earliestRegrow.x, earliestRegrow.y, label, 'Regrowing...', color, kind, {
+        nodeId: earliestRegrow.id
+      });
+    }
+    return null;
+  };
+
+  const findNearestMonster = (
+    filter: (m: ZoneSnapshot['monsters'][number]) => boolean,
+    label: string,
+    actionTag: string,
+    color: string
+  ): NavigationBeacon | null => {
+    let best: ZoneSnapshot['monsters'][number] | null = null;
+    let bestDist = Infinity;
+    for (const m of snapshot.monsters) {
+      if (m.hp <= 0 || !filter(m)) continue;
+      const d = Math.hypot(m.x - player.x, m.y - player.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = m;
+      }
+    }
+    if (!best) return null;
+    return makeBeacon(best.x, best.y, label, actionTag, color, 'monster');
+  };
+
+  const rec = getQuestProgress(player, nextQuest.id);
+  if (rec.status === 'not_started') {
+    const npc = findNpc(nextQuest.startNpcId);
+    if (npc) {
+      const shortName = npc.name.split(' ')[0] === 'Captain' || npc.name.split(' ')[0] === 'Elder' || npc.name.split(' ')[0] === 'Mystic' || npc.name.split(' ')[0] === 'Apprentice' || npc.name.split(' ')[0] === 'Harbormaster'
+        ? npc.name.split(' ')[1] ?? npc.name
+        : npc.name.split(' ')[0];
+      return makeBeacon(npc.x, npc.y, npc.name, `Talk to ${shortName}`, '#fde047', 'npc');
+    }
+    return null;
+  }
+
+  if (rec.status !== 'in_progress') return null;
+  const stage = nextQuest.stages[rec.stage];
+  const obj = stage?.objective;
+  if (!obj) return null;
+
+  switch (obj.kind) {
+    case 'talk_npc':
+    case 'deliver_item': {
+      const npc = findNpc(obj.npcId);
+      if (!npc) return null;
+      const shortName = npc.name.split(' ')[0] === 'Captain' || npc.name.split(' ')[0] === 'Elder' || npc.name.split(' ')[0] === 'Mystic' || npc.name.split(' ')[0] === 'Apprentice' || npc.name.split(' ')[0] === 'Harbormaster'
+        ? npc.name.split(' ')[1] ?? npc.name
+        : npc.name.split(' ')[0];
+      return makeBeacon(npc.x, npc.y, npc.name, `Talk to ${shortName}`, '#fde047', 'npc');
+    }
+    case 'attack_dummy':
+      return findNearestMonster((m) => Boolean(m.isTrainingDummy), 'Practice Dummy', 'Strike Dummy', '#fde047');
+    case 'hit_combat_ability':
+      return findNearestMonster(() => true, 'Practice Dummy', 'Aim & Cast Pebble', '#38bdf8');
+    case 'kill_monster': {
+      const isBoss = obj.monsterTemplateId === 'tutorial_crab_boss';
+      return findNearestMonster(
+        (m) => !m.isTrainingDummy && (!obj.monsterTemplateId || m.templateId === obj.monsterTemplateId),
+        obj.targetName,
+        isBoss ? 'Defeat King Pinch' : 'Fight Here',
+        '#f87171'
+      );
+    }
+    case 'gather_fish':
+      return findNearestNode('fishing_spot', 'Fishing Spot', 'Fish Here', '#38bdf8');
+    case 'chop_tree':
+      return findNearestNode('tree', 'Oak Tree', 'Chop Oak', '#4ade80');
+    case 'cook_recipe':
+      return findNearestNode('campfire', 'Cooking Station', 'Cook Here', '#fb923c');
+    case 'mine_ore':
+      return findNearestNode('ore_vein', 'Copper Vein', 'Mine Copper', '#fbbf24');
+    case 'smith_recipe':
+      return findNearestNode(
+        'anvil',
+        'Quarry Forge',
+        stage.id === 'smelt_bronze_bars' ? 'Smelt Bars' : 'Forge Weapon',
+        '#fb923c'
+      );
+    case 'gather_herb':
+      return findNearestNode('herb_patch', 'Sunleaf Herb', 'Forage Herb', '#4ade80');
+    case 'brew_elixir':
+      return findNearestNode('cauldron', 'Alchemy Cauldron', 'Brew Elixir', '#c084fc');
+    case 'gather_essence':
+      return findNearestNode('rune_essence_rock', 'Rune Monolith', 'Gather Essence', '#38bdf8');
+    case 'craft_rune':
+      return findNearestNode('rune_altar', 'Runic Altar', 'Attune Runes', '#60a5fa');
+    default:
+      // Pure UI-menu / button stages (equip_item, open_pouch_tab, bind_quick_consumable, spend_sp/ap,
+      // open_skill_guide, use_item, open_world_map, use_move_ability) are guided by tutorialCoach UI arrows!
+      return null;
+  }
 }
 
 /**
  * Universal navigation beacon resolver with strict priority:
+ * 0. Starfall Archipelago Tutorial Island guidance (NPCs, Fishing, Logs, Cooking, Ore, Forge, Herbs, Runes, Boss, Sailboat)
  * 1. Valenhold Tutorial Town Tour
  * 2. Manual World Map Waypoint
  * 3. Pinned Quest objective (NPC / zone / monster / resource)
@@ -129,32 +417,74 @@ export function resolveActiveNavigationBeacon(
 ): NavigationBeacon | null {
   if (!player || !map || !snapshot) return null;
 
+  // 0. Starfall Archipelago Tutorial Island — explicit world guidance arrows & compass beacons!
+  if (isTutorialZoneId(map.id)) {
+    return resolveStarfallTutorialBeacon(player, map, snapshot);
+  }
+
   // 1. Valenhold Tutorial Town Tour (highest priority while active)
   if (player.tutorial && !player.tutorial.completed && isValenholdTutorialStep(player.tutorial.step)) {
     const stop = TUTORIAL_TOWN_STOP_BY_STEP[player.tutorial.step];
     if (stop) {
       if (map.id === stop.interiorZoneId) {
         const npc = snapshot.npcs.find((n) => n.id === stop.npcId) ?? map.npcs.find((n) => n.id === stop.npcId);
-        if (npc) return { x: npc.x, y: npc.y, label: stop.npcName, color: stop.accentColor, source: 'tutorial' };
+        if (npc) {
+          return {
+            x: npc.x,
+            y: npc.y,
+            label: stop.npcName,
+            color: stop.accentColor,
+            source: 'tutorial',
+            targetKind: 'npc',
+            verticalOffsetTiles: getBeaconVerticalOffsetTiles('npc')
+          };
+        }
       } else if (map.id === 'valenhold') {
         const portal =
           snapshot.portals.find((p) => p.id === stop.portalId) ?? map.portals.find((p) => p.id === stop.portalId);
-        if (portal) return { x: portal.x, y: portal.y, label: stop.shortLabel, color: stop.accentColor, source: 'tutorial' };
+        if (portal) {
+          return {
+            x: portal.x,
+            y: portal.y,
+            label: stop.shortLabel,
+            color: stop.accentColor,
+            source: 'tutorial',
+            targetKind: 'portal',
+            verticalOffsetTiles: getBeaconVerticalOffsetTiles('portal')
+          };
+        }
       } else if (map.isInterior) {
         const exit = snapshot.portals.find((p) => p.targetZoneId === 'valenhold') ?? map.portals[0];
-        if (exit) return { x: exit.x, y: exit.y, label: 'Exit to Valenhold', color: '#fde047', source: 'tutorial' };
+        if (exit) {
+          return {
+            x: exit.x,
+            y: exit.y,
+            label: 'Exit to Valenhold',
+            color: '#fde047',
+            source: 'tutorial',
+            targetKind: 'portal',
+            verticalOffsetTiles: getBeaconVerticalOffsetTiles('portal')
+          };
+        }
       } else {
         const townPortal = findPortalToZone(map, snapshot, 'valenhold');
         if (townPortal) {
-          return { x: townPortal.x, y: townPortal.y, label: 'Valenhold Haven', color: '#fde047', source: 'tutorial' };
+          return {
+            x: townPortal.x,
+            y: townPortal.y,
+            label: 'Valenhold Haven',
+            color: '#fde047',
+            source: 'tutorial',
+            targetKind: 'portal',
+            verticalOffsetTiles: getBeaconVerticalOffsetTiles('portal')
+          };
         }
       }
     }
   }
 
-  // Skip overworld navigation beacons inside instanced dungeons / trials / Starfall Archipelago
+  // Skip overworld navigation beacons inside instanced dungeons / trials
   if (
-    map.id.startsWith('tutorial_') ||
     map.id.startsWith('pq_') ||
     map.id.startsWith('rift_') ||
     map.id.startsWith('trial_')
@@ -179,7 +509,15 @@ export function resolveActiveNavigationBeacon(
         const targetNpcId = resolveNpcId(rawNpcId);
         const localNpc = snapshot.npcs.find((n) => n.id === targetNpcId) ?? map.npcs.find((n) => n.id === targetNpcId);
         if (localNpc) {
-          return { x: localNpc.x, y: localNpc.y, label: localNpc.name, color, source: 'quest' };
+          return {
+            x: localNpc.x,
+            y: localNpc.y,
+            label: localNpc.name,
+            color,
+            source: 'quest',
+            targetKind: 'npc',
+            verticalOffsetTiles: getBeaconVerticalOffsetTiles('npc')
+          };
         }
         const npcZone = findNpcZoneId(targetNpcId) ?? fallbackZoneId;
         if (npcZone && npcZone !== map.id) {
@@ -220,9 +558,19 @@ export function resolveActiveNavigationBeacon(
                     bestMon = m;
                   }
                 }
-                if (bestMon) return { x: bestMon.x, y: bestMon.y, label: obj.targetName, color: '#facc15', source: 'quest' };
+                if (bestMon) {
+                  return {
+                    x: bestMon.x,
+                    y: bestMon.y,
+                    label: obj.targetName,
+                    color: '#facc15',
+                    source: 'quest',
+                    targetKind: 'monster',
+                    verticalOffsetTiles: getBeaconVerticalOffsetTiles('monster')
+                  };
+                }
               }
-              const gatherKind =
+              const gatherKind: NavigationBeaconTargetKind | null =
                 obj.kind === 'gather_fish'
                   ? 'fishing_spot'
                   : obj.kind === 'chop_tree'
@@ -235,7 +583,7 @@ export function resolveActiveNavigationBeacon(
                           ? 'rune_essence_rock'
                           : null;
               if (gatherKind) {
-                let bestNode: { x: number; y: number } | null = null;
+                let bestNode: { x: number; y: number; id?: string } | null = null;
                 let bestDist = Infinity;
                 const nowMs = snapshot.serverTime ?? Date.now();
                 for (const node of snapshot.resourceNodes) {
@@ -258,7 +606,18 @@ export function resolveActiveNavigationBeacon(
                   }
                 }
                 const gatherLabel = 'targetName' in obj ? obj.targetName : quest.name;
-                if (bestNode) return { x: bestNode.x, y: bestNode.y, label: gatherLabel, color: '#38bdf8', source: 'quest' };
+                if (bestNode) {
+                  return {
+                    x: bestNode.x,
+                    y: bestNode.y,
+                    label: gatherLabel,
+                    color: '#38bdf8',
+                    source: 'quest',
+                    targetKind: gatherKind,
+                    verticalOffsetTiles: getBeaconVerticalOffsetTiles(gatherKind),
+                    nodeId: bestNode.id
+                  };
+                }
               }
             } else {
               const zName = WORLD_MAP_ZONE_MAP[targetZone]?.name ?? targetZone;
@@ -294,7 +653,9 @@ export function resolveActiveNavigationBeacon(
             y: closest.y,
             label: `Slayer: ${task.monsterName} (${task.killed}/${task.required})`,
             color: '#f43f5e',
-            source: 'slayer'
+            source: 'slayer',
+            targetKind: 'monster',
+            verticalOffsetTiles: getBeaconVerticalOffsetTiles('monster')
           };
         }
       } else {

@@ -11,13 +11,10 @@ import {
   getCookingStationTier,
   getEquippedSkillingTool,
   getFishingToolStyle,
-  getNextTutorialQuest,
   getNpcQuestMarkerDetail,
   getPlayerJobTier,
   getPortalRect,
   getPortalSignpostPos,
-  getQuestProgress,
-  getQuestStatus,
   getSkillRank,
   getSmithingStationMeta,
   getTownBoardReadyCount,
@@ -28,10 +25,7 @@ import {
   isIndoorCookingStation,
   isTutorialZoneId,
   ITEM_TEMPLATES,
-  STARFALL_CHAPTER_BY_QUEST_ID,
-  STARFALL_FINAL_QUEST_ID,
   TOWN_QUEST_BOARDS,
-  TUTORIAL_ZONE_IDS,
   ZONE_METADATA,
   isBoxWalkable,
   meetsLootRarityFilter,
@@ -145,7 +139,11 @@ import {
   getMountSpriteCanvas,
   type MountStrideFrame
 } from './mountSprites';
-import { resolveActiveNavigationBeacon, type NavigationBeacon } from './navigation';
+import {
+  getBeaconVerticalOffsetTiles,
+  resolveActiveNavigationBeacon,
+  type NavigationBeacon
+} from './navigation';
 import {
   getPetSpriteCanvas,
   resolvePetRenderState,
@@ -3471,143 +3469,112 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // Universal World Navigation & Starfall Archipelago Beacons — Pulsing ground rings + bobbing chevron
+    // Universal World Navigation & Starfall Archipelago Ground Rings + Hero Directional Guide Trail
+    // (Overhead bobbing arrows & action tags render in drawWorldGuidanceForeground ABOVE canopies & roofs!)
     {
-      const beacons: Array<{ x: number; y: number; color: string }> = [];
-      if (this.self && this.snapshot && isTutorialZoneId(this.map.id)) {
-        const snap = this.snapshot;
-        const nextQuest = getNextTutorialQuest(this.self);
-        const charterDone =
-          !nextQuest ||
-          getQuestStatus(this.self, STARFALL_FINAL_QUEST_ID) === 'completed' ||
-          this.self.tutorial?.step === 'depart';
-
-        const pushNearestNode = (kind: string, color: string): void => {
-          let best = null as (typeof snap.resourceNodes)[number] | null;
-          let bestDist = Infinity;
-          for (const node of snap.resourceNodes) {
-            if (node.kind !== kind) continue;
-            if (node.depletedUntil > snap.serverTime) continue;
-            const d = Math.hypot(node.x - selfPos.x, node.y - selfPos.y);
-            if (d < bestDist) {
-              bestDist = d;
-              best = node;
-            }
-          }
-          if (best) beacons.push({ x: best.x, y: best.y, color });
-        };
-
-        const pushNearestMonster = (filter: (m: (typeof snap.monsters)[number]) => boolean, color: string): void => {
-          let best = null as (typeof snap.monsters)[number] | null;
-          let bestDist = Infinity;
-          for (const m of snap.monsters) {
-            if (m.hp <= 0 || !filter(m)) continue;
-            const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
-            if (d < bestDist) {
-              bestDist = d;
-              best = m;
-            }
-          }
-          if (best) beacons.push({ x: best.x, y: best.y, color });
-        };
-
-        if (charterDone) {
-          if (this.map.id === 'tutorial_harbor') {
-            const boat = snap.portals.find((p) => p.id === 'portal_tutorial_to_valenhold');
-            if (boat) beacons.push({ x: boat.x + 0.5, y: boat.y + 0.45, color: '#fde047' });
-          } else {
-            const eastPortal = snap.portals.find((p) => p.edge === 'east');
-            if (eastPortal) beacons.push({ x: eastPortal.x, y: eastPortal.y, color: '#fde047' });
-          }
-        } else if (nextQuest) {
-          const meta = STARFALL_CHAPTER_BY_QUEST_ID[nextQuest.id];
-          const targetZoneId = meta?.zoneId ?? nextQuest.startZoneId;
-          if (targetZoneId !== this.map.id) {
-            const zoneOrder = Array.from(TUTORIAL_ZONE_IDS);
-            const curIdx = zoneOrder.indexOf(this.map.id);
-            const targetIdx = zoneOrder.indexOf(targetZoneId);
-            const wantEdge = targetIdx > curIdx ? 'east' : 'west';
-            const roadPortal = snap.portals.find((p) => p.edge === wantEdge);
-            if (roadPortal) beacons.push({ x: roadPortal.x, y: roadPortal.y, color: '#fde047' });
-          } else {
-            const rec = getQuestProgress(this.self, nextQuest.id);
-            if (rec.status === 'not_started') {
-              const npc = this.snapshot.npcs.find((n) => n.id === nextQuest.startNpcId);
-              if (npc) beacons.push({ x: npc.x, y: npc.y, color: '#fde047' });
-            } else if (rec.status === 'in_progress') {
-              const stage = nextQuest.stages[rec.stage];
-              const obj = stage?.objective;
-              if (obj?.kind === 'talk_npc' || obj?.kind === 'deliver_item') {
-                const npc = this.snapshot.npcs.find((n) => n.id === obj.npcId);
-                if (npc) beacons.push({ x: npc.x, y: npc.y, color: '#fde047' });
-              } else if (obj?.kind === 'attack_dummy') {
-                pushNearestMonster((m) => Boolean(m.isTrainingDummy), '#fde047');
-              } else if (obj?.kind === 'hit_combat_ability') {
-                pushNearestMonster(() => true, '#38bdf8');
-              } else if (obj?.kind === 'kill_monster') {
-                pushNearestMonster(
-                  (m) => !m.isTrainingDummy && (!obj.monsterTemplateId || m.templateId === obj.monsterTemplateId),
-                  '#f87171'
-                );
-              } else if (obj?.kind === 'gather_fish') {
-                pushNearestNode('fishing_spot', '#38bdf8');
-              } else if (obj?.kind === 'chop_tree') {
-                pushNearestNode('tree', '#4ade80');
-              } else if (obj?.kind === 'cook_recipe') {
-                pushNearestNode('campfire', '#fb923c');
-              } else if (obj?.kind === 'mine_ore') {
-                pushNearestNode('ore_vein', '#fbbf24');
-              } else if (obj?.kind === 'smith_recipe') {
-                pushNearestNode('anvil', '#fb923c');
-              } else if (obj?.kind === 'gather_herb') {
-                pushNearestNode('herb_patch', '#4ade80');
-              } else if (obj?.kind === 'brew_elixir') {
-                pushNearestNode('cauldron', '#a855f7');
-              } else if (obj?.kind === 'gather_essence') {
-                pushNearestNode('rune_essence_rock', '#38bdf8');
-              } else if (obj?.kind === 'craft_rune') {
-                pushNearestNode('rune_altar', '#60a5fa');
-              }
-            }
-          }
-        }
-      }
-
-      if (beacons.length === 0) {
-        const activeNav = this.getActiveNavigationBeacon();
-        if (activeNav) {
-          beacons.push({ x: activeNav.x, y: activeNav.y, color: activeNav.color });
-        }
-      }
-
-      if (beacons.length > 0) {
+      const activeBeacon = this.getActiveNavigationBeacon();
+      if (activeBeacon && this.self) {
+        const doingSkill = this.isActivelyDoingBeaconSkill(activeBeacon);
         const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-        const bob = Math.sin(now / 240) * 4;
         ctx.save();
-        for (const b of beacons) {
-          const bx = (b.x + 0.5) * ts;
-          const by = (b.y + 0.55) * ts;
-          const ringR = ts * (0.48 + pulse * 0.16);
-          ctx.strokeStyle = b.color;
-          ctx.globalAlpha = 0.45 + pulse * 0.4;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.ellipse(bx, by + ts * 0.18, ringR, ringR * 0.52, 0, 0, Math.PI * 2);
-          ctx.stroke();
 
-          // Bobbing downward chevron above the objective
-          const ay = by - ts * 0.85 + bob;
-          ctx.globalAlpha = 0.92;
-          ctx.fillStyle = b.color;
-          ctx.strokeStyle = 'rgba(15, 11, 8, 0.85)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(bx, ay + 7);
-          ctx.lineTo(bx - 6, ay - 2);
-          ctx.lineTo(bx + 6, ay - 2);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+        // Subtle secondary pulsing ground rings on alternate standing tutorial gather nodes
+        if (!doingSkill && activeBeacon.secondaryTargets && activeBeacon.secondaryTargets.length > 0) {
+          for (const sec of activeBeacon.secondaryTargets) {
+            const sx = (sec.x + 0.5) * ts;
+            const sy = (sec.y + 0.55) * ts;
+            const sr = ts * (0.42 + pulse * 0.1);
+            ctx.strokeStyle = activeBeacon.color;
+            ctx.globalAlpha = 0.28 + pulse * 0.22;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + ts * 0.18, sr, sr * 0.52, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // Primary pulsing ground target ring
+        const bx = (activeBeacon.x + 0.5) * ts;
+        const by = (activeBeacon.y + 0.55) * ts;
+        const ringR = ts * (0.5 + pulse * 0.16);
+        ctx.strokeStyle = activeBeacon.color;
+        ctx.globalAlpha = doingSkill ? 0.22 : 0.48 + pulse * 0.4;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(bx, by + ts * 0.18, ringR, ringR * 0.52, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Starfall Tutorial Island: orbiting directional pointer at hero's feet + marching breadcrumb chevrons
+        // leading visibly toward Fishing Spots, Oak Trees, Cooking Stations, Copper Veins, Forge & NPCs!
+        if (isTutorialZoneId(this.map.id) && !doingSkill) {
+          const hx = (selfPos.x + 0.5) * ts;
+          const hy = (selfPos.y + 0.62) * ts;
+          const dx = bx - hx;
+          const dy = by - hy;
+          const distPx = Math.hypot(dx, dy);
+          const distTiles = distPx / ts;
+          if (distTiles > 2.1) {
+            const angle = Math.atan2(dy, dx);
+            const ux = Math.cos(angle);
+            const uy = Math.sin(angle);
+
+            // 1. Orbiting directional chevron right beside your hero's feet
+            const footDist = ts * (1.02 + pulse * 0.12);
+            const fx = hx + ux * footDist;
+            const fy = hy + uy * footDist;
+            ctx.save();
+            ctx.translate(fx, fy);
+            ctx.rotate(angle);
+            ctx.globalAlpha = 0.88;
+            ctx.fillStyle = activeBeacon.color;
+            ctx.strokeStyle = 'rgba(14, 10, 6, 0.9)';
+            ctx.lineWidth = 1.8;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(8, 0);
+            ctx.lineTo(-4.5, -5.8);
+            ctx.lineTo(-1.8, 0);
+            ctx.lineTo(-4.5, 5.8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // 2. Animated marching ground breadcrumb chevrons (› › ›) sweeping out toward the objective
+            const maxTrailTiles = Math.min(distTiles - 1.15, 6.8);
+            const stepTiles = 1.55;
+            const trailPhase = (now / 420) % 1;
+            let idx = 0;
+            for (let t = 2.0 + trailPhase * stepTiles; t < maxTrailTiles; t += stepTiles) {
+              const cx = hx + ux * (t * ts);
+              const cy = hy + uy * (t * ts);
+              const fade = Math.max(0.18, 1 - t / Math.max(2.5, maxTrailTiles + 0.8));
+              const wave = 0.55 + 0.45 * Math.sin(now / 180 - idx * 1.1);
+              ctx.save();
+              ctx.translate(cx, cy);
+              ctx.rotate(angle);
+              ctx.globalAlpha = fade * wave * 0.78;
+              ctx.strokeStyle = 'rgba(14, 10, 6, 0.8)';
+              ctx.lineWidth = 4.2;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.moveTo(-4, -5);
+              ctx.lineTo(3.5, 0);
+              ctx.lineTo(-4, 5);
+              ctx.stroke();
+
+              ctx.strokeStyle = activeBeacon.color;
+              ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.moveTo(-4, -5);
+              ctx.lineTo(3.5, 0);
+              ctx.lineTo(-4, 5);
+              ctx.stroke();
+              ctx.restore();
+              idx++;
+            }
+          }
         }
         ctx.restore();
       }
@@ -5789,12 +5756,23 @@ export class WorldRenderer {
       const nodeDist = Math.hypot(selfPos.x - node.x, selfPos.y - node.y);
       const nodeIsInteracting =
         this.nodeHitShake.has(node.id) || this.selfFishingVisual?.nodeId === node.id;
-      const nodeLabelAlpha = computeResourceLabelAlpha({
+      const baseLabelAlpha = computeResourceLabelAlpha({
         distTiles: nodeDist,
         isHovered: this.hoveredResourceNodeId === node.id,
         isInteracting: nodeIsInteracting,
         isHidden: node.kind === 'fishing_spot' && !showFishingSpotLabels
       });
+      const isTutorialStation =
+        isTutorialZoneId(this.map.id) &&
+        (node.kind === 'campfire' ||
+          node.kind === 'anvil' ||
+          node.kind === 'cauldron' ||
+          node.kind === 'rune_altar');
+      const stationTutorialAlpha =
+        isTutorialStation && nodeDist <= 9.5
+          ? Math.max(0, Math.min(0.86, 1 - Math.max(0, nodeDist - 5.5) / 4))
+          : 0;
+      const nodeLabelAlpha = Math.max(baseLabelAlpha, stationTutorialAlpha);
       const pushNodeLabel = (drawLabel: () => void) => {
         if (nodeLabelAlpha <= 0.02) return;
         const alpha = nodeLabelAlpha;
@@ -14147,6 +14125,7 @@ export class WorldRenderer {
     }
 
     this.drawSkillingItemPops(ctx, ts, now);
+    this.drawWorldGuidanceForeground(ctx, viewW, viewH, ts, now);
 
     ctx.restore();
 
@@ -15112,6 +15091,164 @@ export class WorldRenderer {
       this.manualWaypointZoneId = null;
     }
     return resolveActiveNavigationBeacon(this.self, this.map, this.snapshot, this.manualWaypointZoneId);
+  }
+
+  private isActivelyDoingBeaconSkill(beacon: NavigationBeacon | null): boolean {
+    if (!beacon || !this.self) return false;
+    const active = this.self.activeSkill;
+    if (beacon.targetKind === 'fishing_spot') {
+      return active === 'fishing' || this.selfFishingSessionActive || this.selfFishingVisual !== null;
+    }
+    if (!active) return false;
+    switch (beacon.targetKind) {
+      case 'tree':
+        return active === 'woodcutting';
+      case 'ore_vein':
+        return active === 'mining';
+      case 'herb_patch':
+      case 'cauldron':
+        return active === 'herblore';
+      case 'rune_essence_rock':
+      case 'rune_altar':
+        return active === 'runecrafting';
+      case 'campfire':
+        return active === 'cooking';
+      case 'anvil':
+        return active === 'smithing';
+      default:
+        return false;
+    }
+  }
+
+  /**
+   * Draws foreground pulsing overhead guidance arrows + concise Starfall action tags
+   * strictly AFTER all trees, canopies, buildings, stations, NPCs, and monsters are painted
+   * so guidance arrows are NEVER occluded behind foliage or rooftops.
+   */
+  private drawWorldGuidanceForeground(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    ts: number,
+    now: number
+  ): void {
+    const beacon = this.getActiveNavigationBeacon();
+    if (!beacon || !this.self || this.isActivelyDoingBeaconSkill(beacon)) return;
+
+    const pulse = 0.5 + 0.5 * Math.sin(now / 240);
+    const bob = Math.sin(now / 210) * 4.5;
+    const liftTiles = beacon.verticalOffsetTiles ?? getBeaconVerticalOffsetTiles(beacon.targetKind);
+
+    const drawOverheadArrow = (
+      ax: number,
+      ay: number,
+      color: string,
+      scale: number,
+      alpha: number
+    ): void => {
+      ctx.save();
+      ctx.translate(Math.round(ax), Math.round(ay));
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+
+      // Soft outer glow halo behind the arrow for crisp contrast against grass, water & stone
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha * (0.2 + pulse * 0.14);
+      ctx.beginPath();
+      ctx.arc(0, -1, 11.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bold downward arrow silhouette (shaft + wide arrowhead matching UI coach arrows)
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.strokeStyle = 'rgba(14, 10, 6, 0.94)';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 9);
+      ctx.lineTo(-8, -0.5);
+      ctx.lineTo(-3.4, -0.5);
+      ctx.lineTo(-3.4, -9.5);
+      ctx.lineTo(3.4, -9.5);
+      ctx.lineTo(3.4, -0.5);
+      ctx.lineTo(8, -0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp inner highlight ridge
+      ctx.fillStyle = 'rgba(255, 252, 232, 0.62)';
+      ctx.beginPath();
+      ctx.moveTo(0, 5.4);
+      ctx.lineTo(-4.2, 0.6);
+      ctx.lineTo(-1.5, 0.6);
+      ctx.lineTo(-1.5, -7);
+      ctx.lineTo(1.5, -7);
+      ctx.lineTo(1.5, 0.6);
+      ctx.lineTo(4.2, 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    // Subtle secondary overhead mini-arrows over alternate standing tutorial gather spots
+    if (beacon.secondaryTargets && beacon.secondaryTargets.length > 0) {
+      for (let i = 0; i < beacon.secondaryTargets.length; i++) {
+        const sec = beacon.secondaryTargets[i];
+        const sx = (sec.x + 0.5) * ts;
+        const sy = (sec.y + 0.55) * ts - liftTiles * ts + Math.sin(now / 260 + i * 1.1) * 3;
+        drawOverheadArrow(sx, sy, beacon.color, 0.68, 0.66);
+      }
+    }
+
+    // Check whether the edge-clamped off-screen compass pill is currently active for this beacon:
+    // if so, yield the primary overhead tag pill so the two pills never collide at the viewport border!
+    const bx = (beacon.x + 0.5) * ts;
+    const edgeCompassActive = Boolean(
+      computeOffscreenCompassPointer({
+        worldX: bx,
+        worldY: (beacon.y + 0.5) * ts,
+        camX: this.camX,
+        camY: this.camY,
+        viewW,
+        viewH,
+        pillW: 120,
+        pillH: 24,
+        pulse
+      })
+    );
+
+    // Primary objective bold overhead pulsing arrow
+    const arrowY = (beacon.y + 0.55) * ts - liftTiles * ts + bob;
+    const isTutorial = beacon.source === 'tutorial';
+    drawOverheadArrow(bx, arrowY, beacon.color, isTutorial ? 1.08 + pulse * 0.08 : 0.92, 0.96);
+
+    // Compact semi-transparent action callout tag right above the arrow on Tutorial Island
+    // (only when target is comfortably on-screen so it never overlaps the edge compass pill!)
+    if (isTutorial && beacon.actionTag && !edgeCompassActive) {
+      ctx.save();
+      ctx.font = '700 10.5px Inter, system-ui, sans-serif';
+      const label = beacon.actionTag;
+      const textW = Math.ceil(ctx.measureText(label).width);
+      const pillW = textW + 14;
+      const pillH = 19;
+      const pillX = Math.round(bx - pillW * 0.5);
+      const pillY = Math.round(arrowY - 14 - pillH);
+
+      ctx.fillStyle = 'rgba(16, 12, 8, 0.84)';
+      ctx.strokeStyle = beacon.color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 9.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef9c3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, bx, pillY + pillH * 0.5 + 0.5);
+      ctx.restore();
+    }
   }
 
   private drawValenholdTourCompassPointer(

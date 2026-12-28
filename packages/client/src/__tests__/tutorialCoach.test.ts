@@ -1,7 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { QUEST_DEFINITIONS, type PlayerState } from '@lutik/shared';
+import {
+  QUEST_DEFINITIONS,
+  TUTORIAL_GROVE_BLUEPRINT,
+  TUTORIAL_HARBOR_BLUEPRINT,
+  TUTORIAL_ISLAND_BLUEPRINT,
+  TUTORIAL_RUINS_BLUEPRINT,
+  type PlayerState,
+  type ZoneMapData,
+  type ZoneSnapshot
+} from '@lutik/shared';
+import {
+  getBeaconVerticalOffsetTiles,
+  resolveActiveNavigationBeacon
+} from '../navigation';
 import {
   computeCoachPopoverLayout,
   renderStarfallCoachOverlay,
@@ -1123,5 +1136,191 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     const desktopDrink = resolveStarfallCoachTarget(mkCtx(elixirPlayer, 'tutorial_ruins', 'inventory', desktopBagWin));
     expect(desktopDrink?.element).toBe(inlineUseElixir);
     expect(desktopDrink?.arrowTag).toBe('Drink');
+  });
+
+  it('guides players on Starfall Tutorial Island with explicit world arrows to fishing spots, oak trees, cooking station, copper, forge, herbs, runes, road crossings & sailboat', () => {
+    const mkSnap = (map: ZoneMapData, serverTime = 5000): ZoneSnapshot => ({
+      zoneId: map.id,
+      zoneName: map.name,
+      zoneSubtitle: map.subtitle,
+      isSafeZone: map.isSafeZone,
+      pq: null,
+      serverTime,
+      players: [],
+      monsters: [],
+      npcs: map.npcs.map((n) => ({ ...n })),
+      loot: [],
+      projectiles: [],
+      groundAuras: [],
+      portals: map.portals.map((p) => ({ ...p })),
+      obelisks: [],
+      shrines: [],
+      resourceNodes: (map.resourceNodes ?? []).map((n) => ({ ...n }))
+    });
+
+    const groveMap = TUTORIAL_GROVE_BLUEPRINT.map;
+    const ruinsMap = TUTORIAL_RUINS_BLUEPRINT.map;
+    const harborMap = TUTORIAL_HARBOR_BLUEPRINT.map;
+    const landingMap = TUTORIAL_ISLAND_BLUEPRINT.map;
+
+    const groveStages = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages;
+    const forgeStages = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil.stages;
+    const ruinStages = QUEST_DEFINITIONS.quest_tut_05_herbs_and_runes.stages;
+    const harborStages = QUEST_DEFINITIONS.quest_tut_06_harbor_trial.stages;
+
+    const baseQuestsCh3 = {
+      quest_tut_01_awakening: { status: 'completed' as const, stage: 2 },
+      quest_tut_02_training_yard: { status: 'completed' as const, stage: 6 }
+    };
+
+    // 1. After Ch.2 on Starfall Landing -> points straight to East Road into Starfall Grove!
+    const leavingLanding = makeTutorialPlayer({
+      zoneId: 'tutorial_island',
+      x: 20,
+      y: 12,
+      quests: baseQuestsCh3
+    });
+    const roadToGrove = resolveActiveNavigationBeacon(leavingLanding, landingMap, mkSnap(landingMap), 'valenhold');
+    expect(roadToGrove?.source).toBe('tutorial');
+    expect(roadToGrove?.targetKind).toBe('portal');
+    expect(roadToGrove?.actionTag).toContain('Starfall Grove');
+
+    // 2. Arriving in Starfall Grove before accepting Ch.3 -> points to Pip the Camp Cook
+    const meetPip = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 6,
+      y: 12,
+      quests: baseQuestsCh3
+    });
+    const pipBeacon = resolveActiveNavigationBeacon(meetPip, groveMap, mkSnap(groveMap), null);
+    expect(pipBeacon?.targetKind).toBe('npc');
+    expect(pipBeacon?.actionTag).toBe('Talk to Pip');
+    expect(pipBeacon?.verticalOffsetTiles).toBe(getBeaconVerticalOffsetTiles('npc'));
+
+    // 3. Pure UI menu stage (equip_pip_net) suppresses world arrow so UI Tool Belt arrow gets full focus
+    const equipNetIdx = groveStages.findIndex((s) => s.id === 'equip_pip_net');
+    const onEquipNet = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 16,
+      y: 17,
+      quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: equipNetIdx } }
+    });
+    expect(resolveActiveNavigationBeacon(onEquipNet, groveMap, mkSnap(groveMap), null)).toBeNull();
+
+    // 4. catch_grove_fish -> points directly to nearest Net Shoal + marks alternate shoals!
+    const fishIdx = groveStages.findIndex((s) => s.id === 'catch_grove_fish');
+    const onFish = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 15,
+      y: 17,
+      quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: fishIdx } }
+    });
+    const fishBeacon = resolveActiveNavigationBeacon(onFish, groveMap, mkSnap(groveMap), null);
+    expect(fishBeacon?.targetKind).toBe('fishing_spot');
+    expect(fishBeacon?.actionTag).toBe('Fish Here');
+    expect((fishBeacon?.secondaryTargets?.length ?? 0)).toBeGreaterThanOrEqual(2);
+
+    // 5. chop_grove_oak -> skips depleted/regrowing stump and snaps onto next standing Oak Tree with canopy clearance!
+    const chopIdx = groveStages.findIndex((s) => s.id === 'chop_grove_oak');
+    const groveSnapChop = mkSnap(groveMap, 5000);
+    const closestOak = groveSnapChop.resourceNodes.find((n) => n.id === 'tut_grove_oak_4')!;
+    closestOak.hp = 0;
+    closestOak.depletedUntil = 19_000;
+    const onChop = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: closestOak.x - 1,
+      y: closestOak.y,
+      quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: chopIdx } }
+    });
+    const chopBeacon = resolveActiveNavigationBeacon(onChop, groveMap, groveSnapChop, null);
+    expect(chopBeacon?.targetKind).toBe('tree');
+    expect(chopBeacon?.actionTag).toBe('Chop Oak');
+    expect(chopBeacon?.nodeId).not.toBe('tut_grove_oak_4');
+    expect(chopBeacon?.verticalOffsetTiles).toBeGreaterThanOrEqual(2.2);
+    expect((chopBeacon?.secondaryTargets?.length ?? 0)).toBeGreaterThanOrEqual(3);
+
+    // 6. cook_hearth_meal -> points straight to Starfall Hearthside Kitchen with roof/label clearance!
+    const cookIdx = groveStages.findIndex((s) => s.id === 'cook_hearth_meal');
+    const onCook = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 28,
+      y: 17,
+      quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: cookIdx } }
+    });
+    const cookBeacon = resolveActiveNavigationBeacon(onCook, groveMap, mkSnap(groveMap), null);
+    expect(cookBeacon?.targetKind).toBe('campfire');
+    expect(cookBeacon?.actionTag).toBe('Cook Here');
+    expect(cookBeacon?.nodeId).toBe('campfire_tutorial_grove');
+    expect(cookBeacon?.verticalOffsetTiles).toBeGreaterThanOrEqual(2.2);
+
+    // 7. Ch.4 Copper Vein & Quarry Forge (Smelt + Forge)
+    const baseQuestsCh4 = {
+      ...baseQuestsCh3,
+      quest_tut_03_grove_survival: { status: 'completed' as const, stage: 7 }
+    };
+    const mineIdx = forgeStages.findIndex((s) => s.id === 'mine_copper');
+    const smeltIdx = forgeStages.findIndex((s) => s.id === 'smelt_bronze_bars');
+    const forgeIdx = forgeStages.findIndex((s) => s.id === 'forge_bronze_weapon');
+    const onMine = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 20,
+      y: 6,
+      quests: { ...baseQuestsCh4, quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: mineIdx } }
+    });
+    expect(resolveActiveNavigationBeacon(onMine, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Mine Copper');
+
+    const onSmelt = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 20,
+      y: 6,
+      quests: { ...baseQuestsCh4, quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: smeltIdx } }
+    });
+    expect(resolveActiveNavigationBeacon(onSmelt, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Smelt Bars');
+
+    const onForge = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 20,
+      y: 6,
+      quests: { ...baseQuestsCh4, quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: forgeIdx } }
+    });
+    expect(resolveActiveNavigationBeacon(onForge, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Forge Weapon');
+
+    // 8. Ch.5 Herbs, Alchemy Cauldron, Rune Monoliths, Runic Altar
+    const baseQuestsCh5 = {
+      ...baseQuestsCh4,
+      quest_tut_04_copper_and_anvil: { status: 'completed' as const, stage: 6 }
+    };
+    const ruinStageExpectations: Array<[string, string]> = [
+      ['forage_sunleaf', 'Forage Herb'],
+      ['brew_first_elixir', 'Brew Elixir'],
+      ['harvest_essence', 'Gather Essence'],
+      ['craft_first_rune', 'Attune Runes']
+    ];
+    for (const [sid, expectedTag] of ruinStageExpectations) {
+      const idx = ruinStages.findIndex((s) => s.id === sid);
+      const p = makeTutorialPlayer({
+        zoneId: 'tutorial_ruins',
+        x: 15,
+        y: 12,
+        quests: { ...baseQuestsCh5, quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: idx } }
+      });
+      const b = resolveActiveNavigationBeacon(p, ruinsMap, mkSnap(ruinsMap), null);
+      expect(b?.actionTag).toBe(expectedTag);
+    }
+
+    // 9. Ch.6 Charter complete -> points directly to Valenhold Sailboat on Starfall Harbor pier!
+    const readyToSail = makeTutorialPlayer({
+      zoneId: 'tutorial_harbor',
+      x: 10,
+      y: 12,
+      quests: {
+        ...baseQuestsCh5,
+        quest_tut_05_herbs_and_runes: { status: 'completed', stage: 6 },
+        quest_tut_06_harbor_trial: { status: 'completed', stage: harborStages.length - 1 }
+      }
+    });
+    const boatBeacon = resolveActiveNavigationBeacon(readyToSail, harborMap, mkSnap(harborMap), null);
+    expect(boatBeacon?.targetKind).toBe('portal');
+    expect(boatBeacon?.actionTag).toBe('Board Sailboat');
   });
 });
