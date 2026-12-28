@@ -1,0 +1,445 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { QUEST_DEFINITIONS, type PlayerState } from '@lutik/shared';
+import {
+  computeCoachPopoverLayout,
+  resolveStarfallCoachTarget,
+  STARFALL_MENU_TOURS,
+  type StarfallCoachContext
+} from '../ui/tutorialCoach';
+
+interface StubEl {
+  id?: string;
+  hidden: boolean;
+  textContent: string;
+  dataset: Record<string, string>;
+  classList: {
+    contains: (cls: string) => boolean;
+    add: (cls: string) => void;
+    remove: (cls: string) => void;
+  };
+  getBoundingClientRect: () => {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    width: number;
+    height: number;
+  };
+  querySelector: (sel: string) => StubEl | null;
+  querySelectorAll: (sel: string) => StubEl[];
+}
+
+function makeStubEl(opts: {
+  id?: string;
+  rect?: { left: number; top: number; width: number; height: number };
+  classes?: string[];
+  dataset?: Record<string, string>;
+  textContent?: string;
+  hidden?: boolean;
+  childrenBySelector?: Record<string, StubEl[]>;
+} = {}): StubEl {
+  const clsSet = new Set(opts.classes ?? []);
+  const r = opts.rect ?? { left: 100, top: 100, width: 44, height: 44 };
+  const map = opts.childrenBySelector ?? {};
+  return {
+    id: opts.id,
+    hidden: opts.hidden ?? false,
+    textContent: opts.textContent ?? '',
+    dataset: opts.dataset ?? {},
+    classList: {
+      contains: (c) => clsSet.has(c),
+      add: (c) => {
+        clsSet.add(c);
+      },
+      remove: (c) => {
+        clsSet.delete(c);
+      }
+    },
+    getBoundingClientRect: () => ({
+      left: r.left,
+      top: r.top,
+      right: r.left + r.width,
+      bottom: r.top + r.height,
+      width: r.width,
+      height: r.height
+    }),
+    querySelector: (sel) => map[sel]?.[0] ?? null,
+    querySelectorAll: (sel) => map[sel] ?? []
+  };
+}
+
+function installFakeDom(opts: {
+  byId?: Record<string, StubEl>;
+  bySelector?: Record<string, StubEl[]>;
+}): void {
+  const byId = opts.byId ?? {};
+  const bySel = opts.bySelector ?? {};
+  (globalThis as unknown as { document: unknown }).document = {
+    getElementById: (id: string) => byId[id] ?? null,
+    querySelector: (sel: string) => bySel[sel]?.[0] ?? null,
+    querySelectorAll: (sel: string) => bySel[sel] ?? []
+  };
+  (globalThis as unknown as { window: unknown }).window = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' })
+  };
+}
+
+function makeTutorialPlayer(overrides: Partial<PlayerState> = {}): PlayerState {
+  return {
+    id: 'p_starfall',
+    name: 'Tester',
+    classId: 'knight',
+    zoneId: 'tutorial_island',
+    level: 1,
+    hp: 100,
+    maxHp: 100,
+    mp: 50,
+    maxMp: 50,
+    inventory: [],
+    quests: {},
+    tutorial: {
+      active: true,
+      completed: false,
+      skipped: false,
+      step: 'move',
+      moveDirs: [],
+      attackCount: 0,
+      combatAbilityCount: 0,
+      craftedBronzeCount: 0,
+      talkedNpcs: [],
+      visitedMenus: []
+    },
+    ...overrides
+  } as unknown as PlayerState;
+}
+
+afterEach(() => {
+  delete (globalThis as unknown as { document?: unknown }).document;
+  delete (globalThis as unknown as { window?: unknown }).window;
+});
+
+describe('Starfall tutorial coach geometry & tours', () => {
+  it('places the pointing tooltip on preferred side with 34px arrow clearance when it fits', () => {
+    const layout = computeCoachPopoverLayout(
+      { left: 500, top: 200, right: 544, bottom: 244, width: 44, height: 44 },
+      240,
+      90,
+      1280,
+      800,
+      'bottom',
+      true
+    );
+    expect(layout.side).toBe('bottom');
+    expect(layout.arrowDir).toBe('up');
+    expect(layout.popoverTop).toBe(244 + 34);
+    expect(layout.arrowTop).toBe(244 + 4);
+  });
+
+  it('flips side and clamps strictly inside narrow mobile viewports (375x667)', () => {
+    // Target sitting at the very bottom-right corner where bottom & right do not fit
+    const layout = computeCoachPopoverLayout(
+      { left: 325, top: 615, right: 369, bottom: 659, width: 44, height: 44 },
+      248,
+      96,
+      375,
+      667,
+      'bottom',
+      true
+    );
+    expect(layout.side).toBe('top');
+    expect(layout.arrowDir).toBe('down');
+    expect(layout.popoverLeft).toBeGreaterThanOrEqual(8);
+    expect(layout.popoverLeft + 248).toBeLessThanOrEqual(375 - 8);
+    expect(layout.popoverTop).toBeGreaterThanOrEqual(8);
+    expect(layout.popoverTop + 96).toBeLessThanOrEqual(667 - 8);
+  });
+
+  it('floats tooltips cleanly outside popoverAvoidRect (e.g. Dialogue card or Menu Dock) while keeping pulsing arrow on target button', () => {
+    const dlgCard = { left: 260, top: 650, right: 1020, bottom: 790, width: 760, height: 140 };
+    const choiceBtn = { left: 360, top: 745, right: 500, bottom: 775, width: 140, height: 30 };
+    const layout = computeCoachPopoverLayout(
+      choiceBtn,
+      244,
+      82,
+      1280,
+      800,
+      'top',
+      true,
+      dlgCard,
+      'left'
+    );
+    expect(layout.side).toBe('top');
+    // Popover sits completely above the dialogue card so zero dialogue text is covered
+    expect(layout.popoverTop + 82).toBeLessThanOrEqual(dlgCard.top - 12);
+    // Pulsing arrow stays attached directly to the left edge of the dialogue button, never clipped at viewport bottom
+    expect(layout.arrowDir).toBe('right');
+    expect(layout.arrowLeft).toBe(choiceBtn.left - 4);
+    expect(layout.arrowTop).toBe(760);
+  });
+
+  it('defines concise pointing-tooltip tours for all core menus', () => {
+    for (const menuId of ['inventory', 'character', 'spells', 'talents', 'skills', 'world_map', 'quests']) {
+      const steps = STARFALL_MENU_TOURS[menuId];
+      expect(steps?.length ?? 0).toBeGreaterThan(0);
+      for (const s of steps) {
+        expect(s.selector.length).toBeGreaterThan(0);
+        expect(s.title.length).toBeGreaterThan(0);
+        expect(s.body.length).toBeGreaterThan(10);
+      }
+    }
+  });
+});
+
+describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
+  it('guides equip_novice_cape step-by-step: Menu toggle → Dock Bag → Cape tile → Equip button', () => {
+    const equipCapeStageIdx = QUEST_DEFINITIONS.quest_tut_01_awakening.stages.findIndex(
+      (s) => s.id === 'equip_novice_cape'
+    );
+    expect(equipCapeStageIdx).toBeGreaterThanOrEqual(0);
+    const player = makeTutorialPlayer({
+      inventory: [
+        {
+          id: 'cape_1',
+          templateId: 'starfall_novice_cape',
+          name: 'Starfall Novice Cape',
+          quantity: 1
+        } as unknown as PlayerState['inventory'][number]
+      ],
+      quests: {
+        quest_tut_01_awakening: {
+          status: 'in_progress',
+          stage: equipCapeStageIdx
+        }
+      }
+    });
+
+    const menuToggle = makeStubEl({ id: 'btn-menu-toggle', rect: { left: 1210, top: 8, width: 40, height: 34 } });
+    const dockBag = makeStubEl({ rect: { left: 900, top: 64, width: 64, height: 48 } });
+    const backpackTab = makeStubEl({ classes: ['active'] });
+    const capeTile = makeStubEl({ rect: { left: 820, top: 200, width: 44, height: 44 } });
+    const equipBtn = makeStubEl({ rect: { left: 560, top: 260, width: 88, height: 28 } });
+    const bagWin = makeStubEl({
+      rect: { left: 780, top: 110, width: 340, height: 420 },
+      childrenBySelector: {
+        '[data-bag-subtab="backpack"]': [backpackTab],
+        '[data-inspect-bag="cape_1"]': [capeTile]
+      }
+    });
+
+    const baseCtx: StarfallCoachContext = {
+      player,
+      currentZoneId: 'tutorial_island',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    };
+
+    // Step A: Menu closed → points pulsing arrow at Menu (☰)
+    installFakeDom({ byId: { 'btn-menu-toggle': menuToggle } });
+    const tToggle = resolveStarfallCoachTarget(baseCtx);
+    expect(tToggle?.mode).toBe('quest');
+    expect(tToggle?.element).toBe(menuToggle);
+
+    // Step B: Menu Dock open → points pulsing arrow at Bag button inside Dock
+    installFakeDom({
+      byId: { 'btn-menu-toggle': menuToggle },
+      bySelector: { '#menu-dock .dock-btn[data-modal="inventory"]': [dockBag] }
+    });
+    const tDock = resolveStarfallCoachTarget({ ...baseCtx, isMenuDockOpen: true });
+    expect(tDock?.mode).toBe('quest');
+    expect(tDock?.element).toBe(dockBag);
+
+    // Step C: Bag window open → points pulsing arrow straight at Novice Cape tile
+    installFakeDom({ byId: { 'btn-menu-toggle': menuToggle } });
+    const tTile = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowId: 'inventory',
+      topOpenWindowEl: bagWin as unknown as HTMLElement,
+      openWindowIds: new Set(['inventory']),
+      getWindowEl: (id) => (id === 'inventory' ? (bagWin as unknown as HTMLElement) : null)
+    });
+    expect(tTile?.mode).toBe('quest');
+    expect(tTile?.element).toBe(capeTile);
+
+    // Step D: Cape inspect popover open → points pulsing arrow straight at Equip button
+    installFakeDom({
+      bySelector: { '.equip-stat-tooltip [data-equip="cape_1"]': [equipBtn] }
+    });
+    const tEquip = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowId: 'inventory',
+      topOpenWindowEl: bagWin as unknown as HTMLElement,
+      openWindowIds: new Set(['inventory']),
+      getWindowEl: (id) => (id === 'inventory' ? (bagWin as unknown as HTMLElement) : null)
+    });
+    expect(tEquip?.mode).toBe('quest');
+    expect(tEquip?.element).toBe(equipBtn);
+  });
+
+  it('guides spend_ability_point through Ability Tree tab → Node → +1 Rank', () => {
+    const spendSpStageIdx = QUEST_DEFINITIONS.quest_tut_02_training_yard.stages.findIndex(
+      (s) => s.id === 'spend_ability_point'
+    );
+    expect(spendSpStageIdx).toBeGreaterThanOrEqual(0);
+    const player = makeTutorialPlayer({
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 2 },
+        quest_tut_02_training_yard: { status: 'in_progress', stage: spendSpStageIdx }
+      }
+    });
+
+    const treeTabInactive = makeStubEl({ classes: [] });
+    const treeTabActive = makeStubEl({ classes: ['active'] });
+    const treeNode = makeStubEl({ dataset: { treeNode: 'knight_vanguard_1' } });
+    const allocSpBtn = makeStubEl({ rect: { left: 420, top: 320, width: 96, height: 28 } });
+
+    const spellsWinBars = makeStubEl({
+      childrenBySelector: { '#tab-abilities-tree': [treeTabInactive] }
+    });
+    const spellsWinTree = makeStubEl({
+      childrenBySelector: {
+        '#tab-abilities-tree': [treeTabActive],
+        '[data-tree-node]:not(.is-locked):not(.is-maxed):not([disabled])': [treeNode]
+      }
+    });
+
+    const baseCtx: StarfallCoachContext = {
+      player,
+      currentZoneId: 'tutorial_island',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'spells',
+      topOpenWindowEl: spellsWinBars as unknown as HTMLElement,
+      openWindowIds: new Set(['spells']),
+      getWindowEl: (id) => (id === 'spells' ? (spellsWinBars as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    };
+
+    installFakeDom({});
+    const tTab = resolveStarfallCoachTarget(baseCtx);
+    expect(tTab?.mode).toBe('quest');
+    expect(tTab?.element).toBe(treeTabInactive);
+
+    const tNode = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowEl: spellsWinTree as unknown as HTMLElement,
+      getWindowEl: (id) => (id === 'spells' ? (spellsWinTree as unknown as HTMLElement) : null)
+    });
+    expect(tNode?.mode).toBe('quest');
+    expect(tNode?.element).toBe(treeNode);
+
+    installFakeDom({
+      bySelector: { '.equip-stat-tooltip [data-alloc-sp]:not([disabled])': [allocSpBtn] }
+    });
+    const tAlloc = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowEl: spellsWinTree as unknown as HTMLElement,
+      getWindowEl: (id) => (id === 'spells' ? (spellsWinTree as unknown as HTMLElement) : null)
+    });
+    expect(tAlloc?.mode).toBe('quest');
+    expect(tAlloc?.element).toBe(allocSpBtn);
+  });
+
+  it('shows pointing-tooltip menu tour on open Character window, yields to inspect popup, and hides when dismissed', () => {
+    const player = makeTutorialPlayer();
+    const paperdoll = makeStubEl({ rect: { left: 820, top: 140, width: 220, height: 220 } });
+    const beltTab = makeStubEl({ rect: { left: 910, top: 100, width: 72, height: 26 } });
+    const charWin = makeStubEl({
+      childrenBySelector: {
+        '.paperdoll-stage, .paperdoll-layout, .paperdoll-layout-compact': [paperdoll],
+        '[data-char-subtab="belt"]': [beltTab]
+      }
+    });
+
+    const baseCtx: StarfallCoachContext = {
+      player,
+      currentZoneId: 'tutorial_island',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'character',
+      topOpenWindowEl: charWin as unknown as HTMLElement,
+      openWindowIds: new Set(['character']),
+      getWindowEl: (id) => (id === 'character' ? (charWin as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    };
+
+    installFakeDom({});
+    const step0 = resolveStarfallCoachTarget(baseCtx);
+    expect(step0?.mode).toBe('tour');
+    expect(step0?.element).toBe(paperdoll);
+    expect(step0?.tourMeta).toEqual({ menuId: 'character', stepIndex: 0, stepCount: 3 });
+
+    const step1 = resolveStarfallCoachTarget({
+      ...baseCtx,
+      menuTourSteps: new Map([['character', 1]])
+    });
+    expect(step1?.mode).toBe('tour');
+    expect(step1?.element).toBe(beltTab);
+    expect(step1?.tourMeta?.stepIndex).toBe(1);
+
+    // Yields cleanly while an inspect tooltip (#equip-stat-tooltip) is open
+    const inspectPopup = makeStubEl({ id: 'equip-stat-tooltip', rect: { left: 500, top: 200, width: 230, height: 180 } });
+    installFakeDom({ byId: { 'equip-stat-tooltip': inspectPopup } });
+    expect(resolveStarfallCoachTarget(baseCtx)).toBeNull();
+
+    // Hidden once dismissed
+    installFakeDom({});
+    expect(
+      resolveStarfallCoachTarget({
+        ...baseCtx,
+        dismissedMenuTours: new Set(['character'])
+      })
+    ).toBeNull();
+  });
+
+  it('points at quest dialogue buttons with Priority 1 and retires top-of-window guide banners in main.ts', () => {
+    const player = makeTutorialPlayer();
+    const questChoice = makeStubEl({ textContent: 'Accept Quest' });
+    const dlgOverlay = makeStubEl({
+      id: 'rpg-dialogue-overlay',
+      childrenBySelector: {
+        '.rpg-dlg-choice-btn.tone-quest:not([disabled])': [questChoice]
+      }
+    });
+    installFakeDom({ byId: { 'rpg-dialogue-overlay': dlgOverlay } });
+
+    const target = resolveStarfallCoachTarget({
+      player,
+      currentZoneId: 'tutorial_island',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: true,
+      isCutsceneActive: false
+    });
+    expect(target?.mode).toBe('quest');
+    expect(target?.element).toBe(questChoice);
+
+    // Guardrail: legacy top-of-window Starfall guide banner markup must never return in main.ts
+    const mainSrc = readFileSync(resolve(__dirname, '../main.ts'), 'utf8');
+    expect(mainSrc).not.toContain('tutorial-win-guide-list');
+    expect(mainSrc).not.toContain('★ Starfall Menu Tip:');
+  });
+});

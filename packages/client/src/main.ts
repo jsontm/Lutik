@@ -160,6 +160,11 @@ import {
 import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
 import { getNpcRoleIconKey, getPixelIconDataUrl, pixelIconHtml, type PixelIconKey } from './ui/pixelIcons';
 import {
+  renderStarfallCoachOverlay,
+  resolveStarfallCoachTarget,
+  STARFALL_MENU_TOURS
+} from './ui/tutorialCoach';
+import {
   clearBankMultiSelection,
   DEFAULT_KEYBINDS,
   dismissEquipTooltip,
@@ -1208,29 +1213,88 @@ function resetTutorialTrackerPosition(): void {
   }
 }
 
-function clearTutorialInWinTargets(): void {
-  document.querySelectorAll('.tutorial-inwin-target').forEach((el) => {
-    el.classList.remove('tutorial-inwin-target');
-  });
-}
-
-let tutorialArrowsCleared = false;
+const dismissedStarfallMenuTours = new Set<string>();
+const starfallMenuTourSteps = new Map<string, number>();
+let tutorialArrowRafId: number | null = null;
+let tutorialArrowFollowupTimer: number | null = null;
 
 function renderTutorialGuideArrows(): void {
-  if (tutorialArrowsCleared && tutorialArrowLayer.hidden && !tutorialArrowLayer.innerHTML) {
+  if (!isOnActiveTutorial() || !isOnTutorialIsland() || !selfPlayer?.tutorial) {
+    renderStarfallCoachOverlay(tutorialArrowLayer, null);
     return;
   }
-  clearTutorialInWinTargets();
-  if (!tutorialArrowLayer.hidden || tutorialArrowLayer.innerHTML) {
-    tutorialArrowLayer.hidden = true;
-    tutorialArrowLayer.innerHTML = '';
-  }
-  tutorialArrowsCleared = true;
+  const topOpenWindowId = getTopmostWindowId();
+  const topOpenWindowEl = topOpenWindowId ? openWindows.get(topOpenWindowId)?.el ?? null : null;
+  const target = resolveStarfallCoachTarget({
+    player: selfPlayer,
+    currentZoneId: currentMap?.id ?? selfPlayer.zoneId,
+    isMenuDockOpen,
+    hoveredDockEntry: hoveredDockTutorialEntry,
+    topOpenWindowId,
+    topOpenWindowEl,
+    openWindowIds: new Set(openWindows.keys()),
+    getWindowEl: (id) => openWindows.get(id as ModalId)?.el ?? null,
+    dismissedMenuTours: dismissedStarfallMenuTours,
+    menuTourSteps: starfallMenuTourSteps,
+    isDialogueOpen: !rpgDialogueOverlay.hidden,
+    isCutsceneActive: starfallIntro.isActive() || starfallSailCutscene.isActive()
+  });
+  renderStarfallCoachOverlay(tutorialArrowLayer, target);
 }
 
-function scheduleTutorialArrowSync(_withPopFollowup = false): void {
-  renderTutorialGuideArrows();
+function scheduleTutorialArrowSync(withPopFollowup = false): void {
+  if (tutorialArrowRafId !== null) {
+    window.cancelAnimationFrame(tutorialArrowRafId);
+  }
+  tutorialArrowRafId = window.requestAnimationFrame(() => {
+    tutorialArrowRafId = null;
+    renderTutorialGuideArrows();
+  });
+  if (withPopFollowup) {
+    if (tutorialArrowFollowupTimer !== null) {
+      window.clearTimeout(tutorialArrowFollowupTimer);
+    }
+    tutorialArrowFollowupTimer = window.setTimeout(() => {
+      tutorialArrowFollowupTimer = null;
+      renderTutorialGuideArrows();
+    }, 110);
+  }
 }
+
+tutorialArrowLayer.addEventListener('click', (ev) => {
+  const target = ev.target as HTMLElement | null;
+  if (!target) return;
+  const nextBtn = target.closest<HTMLElement>('[data-coach-next]');
+  if (nextBtn?.dataset.coachNext) {
+    ev.stopPropagation();
+    const menuId = nextBtn.dataset.coachNext;
+    const steps = STARFALL_MENU_TOURS[menuId];
+    const cur = starfallMenuTourSteps.get(menuId) ?? 0;
+    if (steps && cur + 1 < steps.length) {
+      starfallMenuTourSteps.set(menuId, cur + 1);
+    } else {
+      dismissedStarfallMenuTours.add(menuId);
+    }
+    hapticTap(false);
+    renderTutorialGuideArrows();
+    return;
+  }
+  const dismissBtn = target.closest<HTMLElement>('[data-coach-dismiss]');
+  if (dismissBtn?.dataset.coachDismiss) {
+    ev.stopPropagation();
+    dismissedStarfallMenuTours.add(dismissBtn.dataset.coachDismiss);
+    hapticTap(false);
+    renderTutorialGuideArrows();
+  }
+});
+
+// Keep pulsing arrows & pointing tooltips synced with dynamic HUD pills (#btn-npc-nearby, #btn-skill-nearby),
+// dialogue reply beats, and item/ability inspect popovers while on Starfall Island.
+window.setInterval(() => {
+  if (isOnActiveTutorial() && isOnTutorialIsland() && selfPlayer?.tutorial) {
+    renderTutorialGuideArrows();
+  }
+}, 240);
 
 tutorialTracker.addEventListener(
   'scroll',
@@ -1344,8 +1408,6 @@ tutorialTracker.addEventListener('click', (ev) => {
   }
 });
 
-const STARFALL_GUIDE_MENUS = new Set<string>(['inventory', 'character', 'spells', 'talents', 'skills', 'world_map']);
-
 function getActiveStarfallSpotlightMenus(): Set<string> {
   const out = new Set<string>();
   if (!isOnActiveTutorial() || !selfPlayer) return out;
@@ -1363,31 +1425,14 @@ function getActiveStarfallSpotlightMenus(): Set<string> {
 }
 
 function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
-  if (!isOnActiveTutorial() || !selfPlayer?.tutorial || !STARFALL_GUIDE_MENUS.has(entry.id) || !isValidTutorialMenuId(entry.id)) {
-    if (!entry.tutorialGuideEl.hidden) {
-      entry.tutorialGuideEl.hidden = true;
-      entry.tutorialGuideEl.innerHTML = '';
-    }
-    return;
+  // Always keep the legacy top-of-window banner slot hidden so 100% of the real menu is visible!
+  // Contextual explanations now float as pointing tooltips anchored directly to controls inside the menu.
+  if (!entry.tutorialGuideEl.hidden || entry.tutorialGuideEl.innerHTML) {
+    entry.tutorialGuideEl.hidden = true;
+    entry.tutorialGuideEl.innerHTML = '';
   }
-
-  const guide = TUTORIAL_MENU_GUIDES[entry.id];
-  const bulletsHtml = guide.bullets.map((b) => `<li>${escapeHudHtml(b)}</li>`).join('');
-  const hotkeyBadge = guide.hotkey ? `<span class="tutorial-win-hotkey">${escapeHudHtml(guide.hotkey)}</span>` : '';
-
-  entry.tutorialGuideEl.hidden = false;
-  entry.tutorialGuideEl.classList.toggle('is-collapsed', entry.tutorialGuideCollapsed);
-  entry.tutorialGuideEl.innerHTML = `
-    <div class="tutorial-win-guide-head">
-      <div class="tutorial-win-guide-title">
-        <span class="tutorial-step-pill">★ Starfall Guide</span>
-        <strong>${escapeHudHtml(guide.label)}</strong>
-        ${hotkeyBadge}
-      </div>
-      <button type="button" class="tutorial-collapse-btn" data-win-tut-toggle aria-label="Toggle Guide" title="${entry.tutorialGuideCollapsed ? 'Expand guide' : 'Minimize guide'}">${entry.tutorialGuideCollapsed ? '▸' : '▾'}</button>
-    </div>
-    ${entry.tutorialGuideCollapsed ? '' : `<ul class="tutorial-win-guide-list">${bulletsHtml}</ul>`}
-  `;
+  const hasTour = Boolean(STARFALL_MENU_TOURS[entry.id]);
+  entry.tutorialHelpBtn.hidden = !(isOnActiveTutorial() && isOnTutorialIsland() && Boolean(selfPlayer?.tutorial) && hasTour);
 }
 
 function refreshAllTutorialWindowGuides(): void {
@@ -1423,25 +1468,12 @@ function syncTutorialMenuDockUi(force = false): void {
     heroesBtn.classList.remove('tutorial-dock-target');
   }
 
-  if (!active) {
+  // Always keep the old top-of-dock tip bar hidden — dock previews now float as pointing tooltips.
+  if (!dockTutorialTip.hidden || dockTutorialTip.innerHTML) {
     dockTutorialTip.hidden = true;
     dockTutorialTip.innerHTML = '';
-    renderTutorialGuideArrows();
-    return;
   }
-
-  const tipEntryId: TutorialDockEntryId | null =
-    hoveredDockTutorialEntry ?? (spotlightSet.size > 0 ? (Array.from(spotlightSet)[0] as TutorialDockEntryId) : null);
-  dockTutorialTip.hidden = false;
-  if (tipEntryId && TUTORIAL_MENU_GUIDES[tipEntryId]) {
-    const g = TUTORIAL_MENU_GUIDES[tipEntryId];
-    const hk = g.hotkey ? ` (${g.hotkey})` : '';
-    dockTutorialTip.innerHTML = `<strong>★ ${escapeHudHtml(g.label)}${escapeHudHtml(hk)}:</strong> ${escapeHudHtml(g.tagline)}`;
-  } else {
-    dockTutorialTip.innerHTML =
-      '<strong>★ Starfall Menu Tip:</strong> Hover any menu button to preview what it does.';
-  }
-  renderTutorialGuideArrows();
+  scheduleTutorialArrowSync();
 }
 
 function updateTutorialTracker(): void {
@@ -2182,6 +2214,7 @@ interface FloatingWindowEntry {
   scrollEl: HTMLElement;
   tutorialGuideEl: HTMLElement;
   tutorialGuideCollapsed: boolean;
+  tutorialHelpBtn: HTMLButtonElement;
   bodyEl: HTMLElement;
   companionBtn: HTMLButtonElement;
   zIndex: number;
@@ -3297,9 +3330,9 @@ async function returnToCharacterSelect(): Promise<void> {
   hoveredDockTutorialEntry = null;
   pinnedTutorialArrowMenu = null;
   tutorialAbilitiesInspected = false;
-  clearTutorialInWinTargets();
-  tutorialArrowLayer.hidden = true;
-  tutorialArrowLayer.innerHTML = '';
+  dismissedStarfallMenuTours.clear();
+  starfallMenuTourSteps.clear();
+  renderStarfallCoachOverlay(tutorialArrowLayer, null);
   syncTutorialMenuDockUi(true);
   music.setZone('lobby');
   syncMusicUi();
@@ -6572,6 +6605,14 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     companionBtn.hidden = true;
   }
 
+  const helpBtn = document.createElement('button');
+  helpBtn.type = 'button';
+  helpBtn.className = 'window-help-btn';
+  helpBtn.setAttribute('aria-label', `Show ${getModalTitle(id)} menu tips`);
+  helpBtn.title = 'Show pointing menu tips';
+  helpBtn.textContent = '?';
+  helpBtn.hidden = true;
+
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'window-x-btn';
@@ -6579,7 +6620,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   closeBtn.title = 'Close Window';
   closeBtn.textContent = '✕';
 
-  actionsEl.append(companionBtn, closeBtn);
+  actionsEl.append(companionBtn, helpBtn, closeBtn);
   headerEl.append(titleGroup, actionsEl);
 
   const scrollEl = document.createElement('div');
@@ -6624,6 +6665,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     scrollEl,
     tutorialGuideEl,
     tutorialGuideCollapsed: false,
+    tutorialHelpBtn: helpBtn,
     bodyEl,
     companionBtn,
     zIndex: ++topWindowZ,
@@ -6633,31 +6675,20 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     customMoved: false
   };
 
-  tutorialGuideEl.addEventListener('click', (ev) => {
-    const target = ev.target as HTMLElement | null;
-    if (!target) return;
-    if (target.closest('[data-win-tut-toggle]')) {
-      entry.tutorialGuideCollapsed = !entry.tutorialGuideCollapsed;
-      hapticTap(false);
-      renderTutorialWindowGuide(entry);
-      scheduleTutorialArrowSync();
-    }
-  });
-
   if (id === 'skills') {
     bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
       const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-open-skill-guide]');
       if (btn?.dataset.openSkillGuide) {
         network.send({ type: 'tutorial_skill_guide_opened' });
-        scheduleTutorialArrowSync();
+        scheduleTutorialArrowSync(true);
       }
     });
   } else if (id === 'spells') {
     bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
       const target = ev.target as HTMLElement | null;
-      if (target?.closest('[data-tree-node]')) {
+      if (target?.closest('[data-tree-node], [data-abilities-tab]')) {
         scheduleTutorialArrowSync(true);
       }
       if (!tutorialAbilitiesInspected) {
@@ -6668,6 +6699,22 @@ function openGameModal(id: ModalId, fromNpc = false): void {
         }
       }
     });
+  } else if (id === 'inventory') {
+    bodyEl.addEventListener('click', (ev) => {
+      if (!isOnActiveTutorial()) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('[data-inspect-bag], [data-bag-subtab], [data-equip]')) {
+        scheduleTutorialArrowSync(true);
+      }
+    });
+  } else if (id === 'character' || id === 'talents') {
+    bodyEl.addEventListener('click', (ev) => {
+      if (!isOnActiveTutorial()) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('[data-char-subtab], [data-alloc-ap]')) {
+        scheduleTutorialArrowSync(true);
+      }
+    });
   }
 
   el.style.zIndex = String(entry.zIndex);
@@ -6676,7 +6723,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   el.addEventListener(
     'pointerdown',
     (ev) => {
-      if ((ev.target as HTMLElement | null)?.closest('.window-x-btn, .rpg-window-menu-back')) return;
+      if ((ev.target as HTMLElement | null)?.closest('.window-x-btn, .window-help-btn, .rpg-window-menu-back')) return;
       if (activeSurface !== id) {
         focusWindow(id);
       }
@@ -6699,6 +6746,15 @@ function openGameModal(id: ModalId, fromNpc = false): void {
       closeGameWindow(openId, true);
     }
     setMenuDockOpen(true);
+  });
+
+  onInstantTap(helpBtn, () => {
+    hapticTap(false);
+    focusWindow(id);
+    dismissEquipTooltip(id);
+    dismissedStarfallMenuTours.delete(id);
+    starfallMenuTourSteps.set(id, 0);
+    scheduleTutorialArrowSync();
   });
 
   onInstantTap(closeBtn, () => {
