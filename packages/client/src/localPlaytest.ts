@@ -902,13 +902,67 @@ class LocalPlaytestStore implements CharacterStore {
               });
             }
           }
-          if (this.entries.size > 0) return;
+          if (this.entries.size > 0) {
+            this.applyUrlPlaytestPreset();
+            return;
+          }
         }
       }
     } catch {
       // Ignore storage parsing errors and fall back to fresh showcase heroes
     }
     this.seedDefaults();
+    this.applyUrlPlaytestPreset();
+  }
+
+  private applyUrlPlaytestPreset(): void {
+    try {
+      if (typeof window === 'undefined') return;
+      const preset = new URLSearchParams(window.location.search).get('ptPreset');
+      if (preset !== 'harbor_ch6') return;
+      const entry = this.entries.get('pt_starfall_brew');
+      if (!entry) return;
+      const p = entry.state;
+      p.level = 6;
+      p.xpToNext = xpForNextLevel(6);
+      p.zoneId = 'tutorial_harbor';
+      p.x = 15;
+      p.y = 15;
+      p.dir = 'left';
+      p.aimX = -1;
+      p.aimY = 0;
+      p.gold = 10;
+      p.equipment = {
+        weapon: makeItem('starfall_bronze_sword'),
+        armor: makeItem('squire_hauberk'),
+        cape: makeItem('starfall_novice_cape'),
+        gloves: makeItem('starfall_training_gloves'),
+        ring: makeItem('starfall_bronze_ring')
+      };
+      p.inventory = [
+        makeItem('grilled_perch', 5),
+        makeItem('mana_potion', 3),
+        makeItem('elixir_might', 1)
+      ];
+      p.quickConsumables = ['grilled_perch', 'mana_potion'];
+      p.metNpcIds = (p.metNpcIds ?? []).filter((id) => id !== 'npc_tut_merchant');
+      p.quests = {
+        quest_tut_01_awakening: { status: 'completed', stage: 3, completedAt: Date.now() },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6, completedAt: Date.now() },
+        quest_tut_03_grove_survival: { status: 'completed', stage: 9, completedAt: Date.now() },
+        quest_tut_04_copper_and_anvil: { status: 'completed', stage: 7, completedAt: Date.now() },
+        quest_tut_05_herbs_and_runes: { status: 'completed', stage: 8, completedAt: Date.now() },
+        quest_tut_06_harbor_trial: { status: 'in_progress', stage: 1, counters: {}, startedAt: Date.now() }
+      };
+      p.pinnedQuestId = 'quest_tut_06_harbor_trial';
+      const st = computePlayerStats(p);
+      p.maxHp = st.maxHp;
+      p.hp = st.maxHp;
+      p.maxMp = st.maxMp;
+      p.mp = st.maxMp;
+    } catch {
+      // Ignore URL parsing issues in non-browser test environments
+    }
   }
 
   private persist(): void {

@@ -92,7 +92,9 @@ export const STARFALL_LANDING_BUILDINGS: WorldBuildingPlacement[] = [
 ];
 
 export const STARFALL_HARBOR_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_boathouse', x: 22, y: 8, w: 3, h: 2, hasChimneySmoke: true }
+  { kind: 'cottage_boathouse', x: 22, y: 8, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_shop', x: 7, y: 15, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_thatch', x: 19, y: 16, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
 function drawCottageWindow(

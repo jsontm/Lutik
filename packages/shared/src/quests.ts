@@ -222,6 +222,16 @@ export type QuestStageObjective =
       zoneId?: string;
       count: number;
       targetName: string;
+    }
+  | {
+      kind: 'sell_item_shop';
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'buy_item_shop';
+      count: number;
+      targetName: string;
     };
 
 export interface QuestStageDef {
@@ -4540,7 +4550,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
   quest_tut_06_harbor_trial: {
     id: 'quest_tut_06_harbor_trial',
     order: 906,
-    name: 'Starfall Ch. 6: Charting for Valenhold',
+    name: 'Starfall Ch. 6: Harbor Town & Pinch Cove',
     difficulty: 'novice',
     category: 'combat',
     storyLine: 'main',
@@ -4548,19 +4558,22 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     isTutorialQuest: true,
     questPoints: 0,
     shortSummary:
-      'With Talia’s wards clearing the harbor fog, sight the Valenhold crossing on your World Map (M), topple hawser-snapping King Pinch in Pinch Cove to recover Voss’s stolen brass sextant, and sail for Valenhold Haven!',
+      'Chart Valenhold on your World Map (M), visit Shopkeeper Maren in Starfall Harbor Town Square to learn selling loot & buying supplies, topple King Pinch in Pinch Cove to recover Voss’s stolen brass sextant, and sail for Valenhold Haven!',
     startNpcId: 'npc_tut_harbormaster',
     startNpcName: 'Harbormaster Voss',
     startZoneId: 'tutorial_harbor',
-    startLocationHint: 'Starfall Harbor • East Pier Square',
+    startLocationHint: 'Starfall Harbor • East Pier & Town Square',
     startHint: 'Head east from Starfall Ruin Glade into Starfall Harbor and talk to Harbormaster Voss by the pier.',
     requirements: { completedQuests: ['quest_tut_05_herbs_and_runes'] },
+    onStageItems: {
+      visit_harbor_merchant: [{ templateId: 'starfall_salvage_goblet', quantity: 1 }]
+    },
     acceptDialogue: {
       greeting:
-        'Talia’s wards burned the fog clean off the breakwater and the east wind’s rising—only the storm surge dragged King Pinch into Pinch Cove! He snapped two mooring hawsers, treed my deckhands, and bolted off with my brass storm-sextant!',
+        'Talia’s wards burned the fog clean off the breakwater and the east wind’s rising—only the storm surge dragged King Pinch into Pinch Cove! Before you march up there, chart Valenhold on your map and stop by Shopkeeper Maren in our Harbor Town Square to trade in salvage and stock supplies.',
       acceptLabel: 'Accept the Harbor Trial',
       acceptedReply:
-        'Sight the crossing to Valenhold Haven on your World Map (M) first, then march north to Pinch Cove and pry my brass sextant straight out of King Pinch’s claws!'
+        'Sight the Valenhold crossing on your World Map (M) first—then walk across Starfall Harbor Town Square to Shopkeeper Maren’s shop before challenging King Pinch!'
     },
     stages: [
       {
@@ -4573,9 +4586,44 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
+        id: 'visit_harbor_merchant',
+        journalEntry:
+          'Valenhold charted! Walk across Starfall Harbor Town Square and speak with Shopkeeper Maren outside her Provisioner Shop to learn how town shops work.',
+        objectiveLabel: 'Visit Shopkeeper Maren (Harbor Town Square)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_merchant',
+          buttonLabel: 'Meet Shopkeeper Maren at her Harbor Shop',
+          npcReply:
+            'Welcome to Starfall Harbor Town Square! Voss’s crew pulled this Reef-Washed Silver Goblet from the Dawnrunner’s cabin—I tucked it in your Bag. Open my Shop, switch to the Sell tab to trade it for 35 Gold, then pick up a supply from Shop Stock!'
+        }
+      },
+      {
+        id: 'sell_at_harbor_shop',
+        journalEntry:
+          'In Lutik, loot is sold at Town Shops (or Valenhold’s Grand Exchange)—never from the middle of the wilds. Open Shopkeeper Maren’s Shop, switch to the Sell tab, and sell the Reef-Washed Silver Goblet (or any item) for Gold!',
+        objectiveLabel: 'Sell an item at Maren’s Harbor Shop (Sell tab)',
+        objective: {
+          kind: 'sell_item_shop',
+          count: 1,
+          targetName: 'Item Sold at Town Shop'
+        }
+      },
+      {
+        id: 'buy_at_harbor_shop',
+        journalEntry:
+          'Easy gold—and anything sold by mistake stays safe in Buyback! Now switch to Maren’s Shop Stock tab and buy a useful supply (like a Town Return Scroll or potion) for the road.',
+        objectiveLabel: 'Buy a supply from Maren’s Shop (Shop Stock tab)',
+        objective: {
+          kind: 'buy_item_shop',
+          count: 1,
+          targetName: 'Supply Bought at Town Shop'
+        }
+      },
+      {
         id: 'defeat_king_pinch',
         journalEntry:
-          'Valenhold charted! March north into Pinch Cove, topple King Pinch (Lv.4 Mini-Boss), and recover Voss’s stolen brass storm-sextant — Step clear of his red Tidal Claw Slam ring, eat Grilled Perch (Q), and sip Mana Potions (E)!',
+          'Pockets stocked from Harbor Town Square! March north through the Pier Arch into Pinch Cove, topple King Pinch (Lv.4 Mini-Boss) and his Reef Hatchlings, and recover Voss’s stolen brass storm-sextant — Step clear of his red Tidal Claw Slam ring, eat Grilled Perch (Q), and sip Mana Potions (E)!',
         objectiveLabel: 'Defeat King Pinch & recover Voss’s Sextant',
         objective: {
           kind: 'kill_monster',
@@ -4608,7 +4656,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Grilled Perch', '140 Gold & 380 Hero XP']
     },
-    completionSummary: 'You recovered Harbormaster Voss’s brass sextant from King Pinch and earned your Valenhold Passage Charter!'
+    completionSummary: 'You traded in Starfall Harbor Town Square, recovered Harbormaster Voss’s brass sextant from King Pinch, and earned your Valenhold Passage Charter!'
   },
 
   // ==================== OPTIONAL VALENHOLD LANDMARKS SIDE QUEST ====================
@@ -5367,7 +5415,7 @@ export function buildNpcDialogue(
         .split('(')[0]
         .split(/\s+the\s+/i)[0]
         .replace(
-          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster|Dockhand|Prospector)\s+/i,
+          /^(Sister|Brother|Vaultkeeper|Clerk|Sir|Dame|Lady|Lord|Archmage|Huntmaster|Slayer\s+Master|Master|Captain|Keeper|Stylist|Librarian|Angler|Woodsman|Forester|Miner|Quartermaster|Blacksmith|Elder|Old|Apprentice|Mystic|Harbormaster|Dockhand|Prospector|Shopkeeper)\s+/i,
           ''
         )
         .trim()
@@ -5424,7 +5472,9 @@ export type QuestWorldEvent =
   | { kind: 'quest_journal_opened' }
   | { kind: 'quick_consumable_bound'; itemTemplateId: string }
   | { kind: 'item_used'; itemTemplateId: string }
-  | { kind: 'essence_gathered'; essenceTemplateId: string; zoneId: string };
+  | { kind: 'essence_gathered'; essenceTemplateId: string; zoneId: string }
+  | { kind: 'item_sold'; itemTemplateId: string; goldEarned: number }
+  | { kind: 'item_bought'; itemTemplateId: string; goldSpent: number };
 
 /**
  * Pure event-driven progression hook designed to scale cleanly to 100+ quests:
@@ -5614,6 +5664,14 @@ export function applyQuestEvent(
         targetCount = obj.count;
         targetLabel = obj.targetName;
       }
+    } else if (event.kind === 'item_sold' && obj.kind === 'sell_item_shop') {
+      matched = true;
+      targetCount = obj.count;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'item_bought' && obj.kind === 'buy_item_shop') {
+      matched = true;
+      targetCount = obj.count;
+      targetLabel = obj.targetName;
     }
 
     if (!matched) continue;

@@ -1097,11 +1097,15 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawCape24('starlight');
     case 'starlight_sovereign_ring':
       return drawRing24();
+    case 'starfall_salvage_goblet':
+      return drawSalvageGoblet24();
   }
 
   // Fallback by template icon category
   const icon = ITEM_TEMPLATES[templateId]?.icon ?? templateId;
   switch (icon) {
+    case 'goblet':
+      return drawSalvageGoblet24();
     case 'herb':
     case 'sunleaf_herb':
       return drawHerb24('#4ade80', '#bbf7d0', '#fde047');
@@ -2478,6 +2482,37 @@ function drawRelicCrystal24(variant: 'mirage' | 'glacier'): HTMLCanvasElement {
       px(ctx, 4, 8, '#bae6fd', 2, 2);
       px(ctx, 18, 12, '#e0f2fe', 2, 2);
     }
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawSalvageGoblet24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Gleaming tarnished-silver chalice with burnished gold rim & sapphire gem medallion
+    // Cup rim (warm gold filigree lip)
+    px(ctx, 6, 4, '#eab308', 12, 2);
+    px(ctx, 7, 4, '#fef08a', 5, 1);
+    // Silver chalice bowl
+    px(ctx, 7, 6, '#94a3b8', 10, 6);
+    px(ctx, 8, 6, '#cbd5e1', 5, 5);
+    px(ctx, 9, 7, '#f8fafc', 2, 3);
+    px(ctx, 14, 7, '#64748b', 2, 4);
+    // Tapered lower cup & gold band
+    px(ctx, 8, 12, '#64748b', 8, 2);
+    px(ctx, 9, 12, '#eab308', 6, 1);
+    // Blue sea-jewel inset on cup belly
+    px(ctx, 11, 8, '#0284c7', 2, 2);
+    px(ctx, 11, 8, '#7dd3fc', 1, 1);
+    // Slender fluted stem & collar knot
+    px(ctx, 10, 14, '#94a3b8', 4, 2);
+    px(ctx, 11, 15, '#cbd5e1', 2, 3);
+    px(ctx, 10, 16, '#eab308', 4, 1);
+    // Flared base pedestal
+    px(ctx, 7, 18, '#64748b', 10, 2);
+    px(ctx, 8, 18, '#cbd5e1', 5, 1);
+    px(ctx, 6, 20, '#475569', 12, 1);
+    // Crisp specular gleam
+    px(ctx, 17, 5, '#fef08a', 2, 2);
   });
   return applyPixelOutline(c, '#141926');
 }

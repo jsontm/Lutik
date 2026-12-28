@@ -11,9 +11,11 @@ import {
   isBoxWalkable,
   isTutorialZoneId,
   MemoryCharacterStore,
+  MONSTER_TEMPLATES,
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
   QUEST_DEFINITIONS,
+  resolveBossPhase2AddSpec,
   STARFALL_FINAL_QUEST_ID,
   STARFALL_FIRST_QUEST_ID,
   STARFALL_PRACTICE_TOOL_IDS,
@@ -99,7 +101,22 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     const hero = await world.addPlayer('StarfallHero', 'knight', (m) => msgs.push(m), { startOnTutorial: true });
 
     type InternalZone = {
-      monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number; maxHp: number; alive: boolean }>;
+      monsters: Map<
+        string,
+        {
+          id: string;
+          templateId: string;
+          name: string;
+          level: number;
+          x: number;
+          y: number;
+          hp: number;
+          maxHp: number;
+          alive: boolean;
+          bossPhase?: number;
+          eliteShieldHp?: number;
+        }
+      >;
     };
     const getZone = (zoneId: string): InternalZone =>
       (world as unknown as { zones: Map<string, InternalZone> }).zones.get(zoneId)!;
@@ -558,19 +575,43 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'use_portal', portalId: sailboat.id }, t);
     expect(hero.zoneId).toBe(TUTORIAL_HARBOR_ZONE_ID);
 
-    // ==================== CHAPTER 6: Charting for Valenhold (Starfall Harbor) ====================
+    // ==================== CHAPTER 6: Harbor Town & Pinch Cove (Starfall Harbor) ====================
     const voss = TUTORIAL_HARBOR_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_harbormaster')!;
+    const maren = TUTORIAL_HARBOR_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_merchant')!;
+    expect(maren).toBeTruthy();
+    expect(maren.role).toBe('merchant');
     hero.x = voss.x;
     hero.y = voss.y + 1;
     talkAndAdvance(voss.id, STARFALL_FINAL_QUEST_ID, 'accept_quest');
     expect(getQuestStatus(hero, STARFALL_FINAL_QUEST_ID)).toBe('in_progress');
 
-    // Stage 1: Open the World Map to chart Valenhold
+    // Stage 0 -> 1: Open the World Map to chart Valenhold
     t += 100;
     world.handleMessage(hero.id, { type: 'tutorial_visit_menu', menuId: 'world_map' }, t);
     expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(1);
 
-    // Stage 2: Battle King Pinch (Lv.4 Mini-Boss) — verify non-lethal 20% HP floor protects player, then defeat him!
+    // Stage 1 -> 2: Visit Shopkeeper Maren in Harbor Town Square -> grants Reef-Washed Silver Goblet
+    hero.x = maren.x;
+    hero.y = maren.y + 1;
+    talkAndAdvance(maren.id, STARFALL_FINAL_QUEST_ID, 'advance_quest');
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(2);
+    const salvageGoblet = hero.inventory.find((i) => i.templateId === 'starfall_salvage_goblet');
+    expect(salvageGoblet).toBeTruthy();
+
+    // Stage 2 -> 3: Sell the Salvage Goblet at Maren's Town Shop for 35g
+    const goldBeforeSell = hero.gold;
+    t += 200;
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: salvageGoblet!.id }, t);
+    expect(hero.gold).toBeGreaterThanOrEqual(goldBeforeSell + 35);
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(3);
+
+    // Stage 3 -> 4: Buy a Town Return Scroll (35g) from Shopkeeper Maren
+    t += 200;
+    world.handleMessage(hero.id, { type: 'buy_item', templateId: 'town_return_scroll' }, t);
+    expect(hero.inventory.some((i) => i.templateId === 'town_return_scroll')).toBe(true);
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(4);
+
+    // Stage 4 -> 5: Battle King Pinch (Lv.4 Mini-Boss) — verify non-lethal 20% HP floor, Phase 2 Reef Hatchling adds (NO wolves!), then defeat him!
     const harborZone = getZone(TUTORIAL_HARBOR_ZONE_ID);
     const kingPinch = Array.from(harborZone.monsters.values()).find((m) => m.templateId === 'tutorial_crab_boss')!;
     expect(kingPinch).toBeTruthy();
@@ -584,15 +625,35 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     );
     expect(hero.hp).toBeGreaterThanOrEqual(Math.ceil(hero.maxHp * 0.2));
 
-    kingPinch.hp = 1;
+    // Trigger Phase 2 (< 50% HP) with a real attack -> verify scaled Lv.1 Reef Hatchling adds (NEVER Lv.12 Timber Wolves!)
+    kingPinch.hp = Math.floor(kingPinch.maxHp * 0.5) + 2;
     hero.x = kingPinch.x - 1.1;
     hero.y = kingPinch.y;
     t += 1400;
     world.handleMessage(hero.id, { type: 'target', monsterId: kingPinch.id, hold: false }, t);
     tickFor(6, 50);
-    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(2);
+    expect(kingPinch.bossPhase).toBe(2);
+    const harborMonstersAfterP2 = Array.from(harborZone.monsters.values());
+    expect(harborMonstersAfterP2.some((m) => m.templateId === 'timber_wolf')).toBe(false);
+    const hatchlings = harborMonstersAfterP2.filter(
+      (m) => m.templateId === 'tutorial_crab' && m.name === 'Reef Hatchling'
+    );
+    expect(hatchlings.length).toBeGreaterThanOrEqual(1);
+    for (const add of hatchlings) {
+      expect(add.level).toBe(1);
+      expect(add.maxHp).toBeLessThanOrEqual(Math.round(kingPinch.maxHp * 0.25) + 5);
+      expect(add.maxHp).toBeLessThan(100);
+    }
 
-    // Stage 3: Report back to Harbormaster Voss -> Passage Charter stamped & Sailboat unlocked!
+    // Finish off King Pinch -> advances to Stage 5 (stamp_passage_charter)
+    kingPinch.eliteShieldHp = 0;
+    kingPinch.hp = 1;
+    t += 1400;
+    world.handleMessage(hero.id, { type: 'target', monsterId: kingPinch.id, hold: false }, t);
+    tickFor(6, 50);
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(5);
+
+    // Stage 5 -> completed: Report back to Harbormaster Voss -> Passage Charter stamped & Sailboat unlocked!
     hero.x = voss.x;
     hero.y = voss.y + 1;
     talkAndAdvance(voss.id, STARFALL_FINAL_QUEST_ID, 'advance_quest');
@@ -930,6 +991,50 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(forgedSword).toBeTruthy();
     world2.handleMessage(skipper.id, { type: 'equip_item', itemId: forgedSword!.id }, skipT + 200);
     expect(skipper.equipment.weapon?.templateId).toBe('starfall_bronze_sword');
+  });
+
+  it('scales Phase 2 summoned adds appropriately below every boss template across Lutik', () => {
+    const bossTemplates = Object.values(MONSTER_TEMPLATES).filter((m) => m.isBoss || m.id.startsWith('wb_'));
+    expect(bossTemplates.length).toBeGreaterThan(0);
+
+    for (const boss of bossTemplates) {
+      const spec = resolveBossPhase2AddSpec({
+        templateId: boss.id,
+        level: boss.level,
+        maxHp: boss.maxHp,
+        attack: boss.attack
+      });
+      const addTpl = MONSTER_TEMPLATES[spec.templateId];
+      expect(addTpl, `Boss ${boss.id} Phase 2 add template ${spec.templateId} must exist`).toBeTruthy();
+
+      // Add level must stay strictly below the boss level (except Lv.1 floor)
+      expect(spec.level, `Boss ${boss.id} add level`).toBeLessThanOrEqual(Math.max(1, boss.level - 1));
+      expect(spec.level, `Boss ${boss.id} add level >= 1`).toBeGreaterThanOrEqual(1);
+
+      // Scaled add HP must stay strictly capped well below the boss's own maxHp
+      const scaledAddHp = Math.max(20, Math.round(addTpl.maxHp * spec.hpScale));
+      expect(scaledAddHp, `Boss ${boss.id} scaled add HP (${scaledAddHp} vs boss ${boss.maxHp})`).toBeLessThanOrEqual(
+        Math.max(30, Math.round(boss.maxHp * 0.28))
+      );
+
+      // Scaled add ATK must stay strictly below boss ATK
+      const scaledAddAtk = Math.max(2, Math.round(addTpl.attack * spec.atkScale));
+      expect(scaledAddAtk, `Boss ${boss.id} scaled add ATK (${scaledAddAtk} vs boss ${boss.attack})`).toBeLessThanOrEqual(
+        Math.max(4, Math.round(boss.attack * 0.7))
+      );
+    }
+
+    // Specific guardrail: King Pinch summons Reef Hatchling Sand Crabs, never Timber Wolves
+    const pinchBoss = MONSTER_TEMPLATES.tutorial_crab_boss;
+    const pinchAdd = resolveBossPhase2AddSpec({
+      templateId: pinchBoss.id,
+      level: pinchBoss.level,
+      maxHp: pinchBoss.maxHp,
+      attack: pinchBoss.attack
+    });
+    expect(pinchAdd.templateId).toBe('tutorial_crab');
+    expect(pinchAdd.customName).toBe('Reef Hatchling');
+    expect(pinchAdd.level).toBe(1);
   });
 });
 

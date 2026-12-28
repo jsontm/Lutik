@@ -634,12 +634,12 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
   {
     chapter: 6,
     questId: 'quest_tut_06_harbor_trial',
-    shortTitle: 'Charting for Valenhold',
+    shortTitle: 'Harbor Town & Pinch Cove',
     zoneId: 'tutorial_harbor',
     zoneName: 'Starfall Harbor',
     npcId: 'npc_tut_harbormaster',
     npcName: 'Harbormaster Voss',
-    controlTip: 'Step out of red boss slams • Eat Food (Q) for HP • Sip MP (E) • Board the East Pier Sailboat!',
+    controlTip: 'Sell & buy at Maren’s Town Shop • Step out of King Pinch’s red ring • Eat Q / MP E • Board Sailboat!',
     stageMenuSpotlights: {
       chart_world_map: ['world_map']
     }

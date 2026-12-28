@@ -1633,6 +1633,48 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
     ]
   },
 
+  npc_tut_merchant: {
+    afterIntroGreeting: "Shelves are stocked and the scales are balanced, {playerName}! Anything to sell or buy before you march up to Pinch Cove?",
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Step right up to the counter, {playerName}—mind the crates, we're still sorting half the Dawnrunner's dry goods! I'm Shopkeeper Maren. I keep Starfall Harbor Town Square supplied for ferry travelers and buy up salvaged reef-goods and spare gear for honest gold.",
+        replies: [
+          {
+            id: 'maren_intro_sell',
+            topic: 'sell',
+            label: "Wait—can I only sell unwanted loot at town shops like yours?",
+            playerLine: "I noticed I can't just vendor items out on the trail—do I always need to visit a town shop?",
+            npcReaction: "Right you are! Out in the wilds you can drop clutter, yet real coin only changes hands at a Town Shop like mine—or up on Valenhold's Grand Exchange where players trade rare drops! Open my Sell tab anytime to turn spare gear or Resource Pouch hauls into Gold, and tap Lock on anything you never want to sell by accident."
+          },
+          {
+            id: 'maren_intro_shop',
+            topic: 'shop',
+            label: "What kinds of supplies should an adventurer stock up on before sailing?",
+            playerLine: "Besides selling extra loot, what do you keep on the shelves for folks heading into Valenhold?",
+            npcReaction: "Town Return Scrolls to warp straight back to safety in a pinch, Starlight Stones for Master Orin's upgrade anvil, emergency flasks, and sturdy starter boots or coifs! Even better—if you ever sell something by mistake, my Buyback tab refunds it at the exact gold you got for it."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Once Voss drops you at Valenhold's docks, look up Quartermaster Bram at Bram's Provisioner Store—he runs the biggest supply counter in the Heartland, {playerName}, and Clerk Aurelia across the plaza runs the player Grand Exchange!",
+        replies: [
+          {
+            id: 'maren_chat_buyback',
+            label: "What if I accidentally sell a piece of gear I meant to keep?",
+            playerLine: "If my finger slips in the Sell tab, is that item gone forever?",
+            npcReaction: "Never! Just tap the Buyback tab right inside any shop—your last 10 sold items wait right there for the exact coin you received, and locking favorites in your Bag keeps them safe from Sell All!"
+          }
+        ]
+      }
+    ]
+  },
+
   npc_dren: {
     firstMeeting: [
       {
@@ -4467,24 +4509,50 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Starfall Ch. 6: Charting for Valenhold ===
+  // === Starfall Ch. 6: Harbor Town & Pinch Cove ===
   'accept:quest_tut_06_harbor_trial': [
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Ahoy, {playerName}! Saw the reef-fog burn clean off the breakwater the minute Talia's wards steadied—that was YOUR doing, wasn't it? My Valenhold sloop is rigged and aching to sail, save for one barnacle-crowned bully up in Pinch Cove: the storm surge washed King Pinch ashore, he snapped two hawser lines, chased my deckhands up the watch-tower, and bolted off with my brass storm-sextant! Sight the strait on your World Map (M), then pry my sextant back out of his claws!",
+      text: "Ahoy, {playerName}! Saw the reef-fog burn clean off the breakwater the minute Talia's wards steadied—that was YOUR doing, wasn't it? My Valenhold sloop is rigged and aching to sail, save for one barnacle-crowned bully up in Pinch Cove: King Pinch snapped two hawser lines and bolted off with my brass storm-sextant! First sight Valenhold on your World Map (M), then visit Shopkeeper Maren across Harbor Town Square to trade in Dawnrunner salvage and stock supplies before marching north!",
       replies: [
         {
           id: 'tut6_acc_boss',
-          label: "Chart the crossing and get your sextant back—count me in!",
-          playerLine: "After everything this island's been through today, one oversized crab isn't stopping our crossing! I'll check the World Map and clear Pinch Cove!",
-          npcReaction: "THAT'S the fire I waited all morning to hear! Lay eyes on the Valenhold strait on your World Map (M) first, then march north into Pinch Cove—Step clean out of King Pinch's red Tidal Claw Slam ring, lean on Pip's Grilled Perch (Q) and Talia's Sapphire Potions (E), and bring my brass sextant home!"
+          label: "Chart Valenhold, visit Maren's shop, and crack King Pinch's shell!",
+          playerLine: "Sounds like a plan, Harbormaster! I'll sight the strait on my World Map, stop by Maren's Town Shop, and pry your sextant back from King Pinch!",
+          npcReaction: "THAT'S the grit! Check your World Map (M) first, then stroll across Harbor Town Square to Maren's Provisioner Shop—my deckhands dropped a salvaged silver goblet from the Dawnrunner with her so you can trade it in for coin and supplies before tackling Pinch Cove!"
         },
         {
           id: 'tut6_acc_prep',
-          label: "Any weak spot on King Pinch before I march up to the cove?",
-          playerLine: "He snapped two ferry mooring ropes? Tell me how to fight him smart, Harbormaster.",
-          npcReaction: "Aye—he telegraphs his big Tidal Claw Slam with a wide red warning ring in the sand! Step sideways the instant you see it flash, punish him with your forged bronze while his claw's stuck, and keep Grilled Perch (Q) and Sapphire Potions (E) ready. Sight the World Map first!"
+          label: "Why stop at Maren's shop before fighting King Pinch?",
+          playerLine: "Should I check in with Shopkeeper Maren before heading north to Pinch Cove?",
+          npcReaction: "Aye—out in Lutik you can't sell loot on the trail! Maren will show you how Town Shops handle Selling, Buyback, and Stocking up on Town Return Scrolls or potions—plus you'll want a full kit when King Pinch calls his Reef Hatchlings at half health!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_06_harbor_trial:visit_harbor_merchant': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Hi Maren! Harbormaster Voss sent me across Harbor Town Square—he said your shop is the place to trade in salvage and stock supplies before Pinch Cove."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Welcome to Starfall Harbor Town Square, {playerName}! Voss's deckhands fished this tarnished Reef-Washed Silver Goblet straight out of the Dawnrunner's splintered cabin—I tucked it into your Bag with your name on it. Open my shop counter, switch to the Sell tab to turn it into 35 honest Gold, then pick up a road supply from Shop Stock!",
+      replies: [
+        {
+          id: 'tut6_maren_sell',
+          label: "I'll open your Shop, sell the goblet, and grab a supply!",
+          playerLine: "Awesome—so I use the Sell tab to turn loot into Gold and Shop Stock to gear up?",
+          npcReaction: "You've got it! And remember: if you ever sell something by mistake, my Buyback tab refunds it at exact price—and you can Lock favorite gear in your Bag so Sell All never touches it!"
+        },
+        {
+          id: 'tut6_maren_scroll',
+          label: "What's the best thing to buy first from Shop Stock?",
+          playerLine: "With my gold and the 35g from the goblet, what should I grab from your shelves?",
+          npcReaction: "A Town Return Scroll (35g) is a lifesaver on the mainland when your pack fills up—or grab a spare potion or Starlight Stone! Sell the goblet in my Sell tab first, then pick whatever suits your {classTitle}!"
         }
       ]
     }
@@ -4493,7 +4561,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Pinch Cove is clear and your hawser beach is safe, Harbormaster—here's your brass storm-sextant back, glass still shining!"
+      text: "Pinch Cove is clear—King Pinch and his Reef Hatchlings are back in the surf, and here's your brass storm-sextant, glass still shining!"
     },
     {
       speaker: 'npc',
@@ -4503,7 +4571,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
         {
           id: 'tut6_done_sail',
           label: "Set sail for Valenhold Haven!",
-          playerLine: "Thanks for everything, Harbormaster Voss—and tell Elder Lyra and the whole island I won't forget Starfall!",
+          playerLine: "Thanks for everything, Harbormaster Voss—and tell Elder Lyra, Maren, and the whole island I won't forget Starfall!",
           npcReaction: "Fair winds and sharp steel, {playerName}! Step down the east pier onto the Valenhold Sailboat whenever you're ready to cross the strait!"
         }
       ]
@@ -4710,7 +4778,9 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'accept:quest_tut_05_herbs_and_runes':
     "No time to lose then, {playerName}—those Starfall Beetles are already inching toward my outer rows! Rush out to the green Sunleaf patches flanking my sanctuary and rescue 4 ripe Sunleaf Herbs first, then bring them right back to my Starfall Alchemy Cauldron so we can brew Sapphire Mana Potions (E) and an Elixir of Might before marching north!",
   'accept:quest_tut_06_harbor_trial':
-    "Let's get my brass sextant back and cast off this sloop, {playerName}! Sight the Valenhold strait on your World Map (M) first, then march north into Pinch Cove and crack King Pinch's shell!"
+    "Let's get my brass sextant back and cast off this sloop, {playerName}! Sight Valenhold on your World Map (M), visit Shopkeeper Maren across Harbor Town Square to trade in Dawnrunner salvage and stock supplies, then march north into Pinch Cove!",
+  'stage:quest_tut_06_harbor_trial:visit_harbor_merchant':
+    "Harbormaster Voss sent me across Harbor Town Square, Maren—he said you've got a salvaged silver goblet from the Dawnrunner for me to trade in at your shop!"
 };
 
 /**
@@ -4790,8 +4860,12 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     mainland: "Let's fire up my Starfall Alchemy Cauldron right away then, {playerName}! First rescue 4 ripe Sunleaf Herbs from the beds flanking my sanctuary—we'll brew Sapphire Mana Potions for your MP Quickslot (E) and an Elixir of Might to drink from your Bag before taking on the beetles and wisps!"
   },
   'accept:quest_tut_06_harbor_trial': {
-    sail: "To get this sloop untied and sailing for Valenhold Haven, {playerName}, sight the strait on your World Map (M) first, then march north into Pinch Cove and pry my brass sextant back from King Pinch!",
-    pinch: "Ready to settle scores with the hawser-snapping tyrant we just talked about, {playerName}? Check your World Map (M) first, then march north into Pinch Cove and crack King Pinch's shell!"
+    sail: "To get this sloop untied and sailing for Valenhold Haven, {playerName}, sight Valenhold on your World Map (M), stop by Shopkeeper Maren across Harbor Town Square to gear up, then march north into Pinch Cove and pry my brass sextant back from King Pinch!",
+    pinch: "Ready to settle scores with King Pinch, {playerName}? Check your World Map (M) and swing by Maren's shop across Harbor Town Square to trade in Dawnrunner salvage first—then crack King Pinch's shell!"
+  },
+  'stage:quest_tut_06_harbor_trial:visit_harbor_merchant': {
+    sell: "Glad you mentioned the Sell tab, Maren—Voss sent me across Harbor Town Square to trade in that salvaged Dawnrunner silver goblet and stock up before Pinch Cove!",
+    shop: "Town Return Scrolls and supplies sound perfect, Maren—Voss sent me across Harbor Town Square to trade in that Dawnrunner salvage goblet and learn the counter!"
   }
 };
 

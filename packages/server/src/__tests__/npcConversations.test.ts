@@ -510,11 +510,15 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(ch5Report).toContain('violet chill');
     expect(ch5Report).not.toContain('Four armored Beetles and three Moss Wisps cleared');
 
-    // Ch. 6 Voss ties into Talia's cleared fog & stolen storm-sextant with Q/E separated cleanly
+    // Ch. 6 Voss ties into Talia's cleared fog, Harbor Town Square / Maren's Town Shop, Reef Hatchlings & stolen storm-sextant
     const ch6Accept = flattenScript('accept:quest_tut_06_harbor_trial');
     expect(ch6Accept).toContain('sextant');
-    expect(ch6Accept).toContain('Grilled Perch (Q)');
-    expect(ch6Accept).toContain('Sapphire Potions (E)');
+    expect(ch6Accept).toContain('Shopkeeper Maren');
+    expect(ch6Accept).toContain('Reef Hatchlings');
+    const ch6Maren = flattenScript('stage:quest_tut_06_harbor_trial:visit_harbor_merchant');
+    expect(ch6Maren).toContain('Reef-Washed Silver Goblet');
+    expect(ch6Maren).toContain('Sell tab');
+    expect(ch6Maren).toContain('Buyback');
   });
 });
 

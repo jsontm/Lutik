@@ -2796,3 +2796,72 @@ export const ELITE_AFFIX_META: Record<
   mortar: { label: 'MORTAR', color: '#facc15', description: 'Lobs fiery mortar slams at ranged foes' }
 };
 
+export interface BossPhase2AddSpec {
+  templateId: string;
+  customName?: string;
+  level: number;
+  hpScale: number;
+  atkScale: number;
+}
+
+/**
+ * Selects a biome-appropriate, dynamically level-scaled Phase 2 summoned add for any boss.
+ * Guarantees that summoned helpers match the boss's theme (e.g. Reef Hatchlings for King Pinch,
+ * Crypt Skeletons for Crypt Warden) and NEVER out-level or overpower their boss.
+ */
+export function resolveBossPhase2AddSpec(boss: {
+  templateId: string;
+  level: number;
+  maxHp: number;
+  attack: number;
+}): BossPhase2AddSpec {
+  const byTemplate: Record<string, { templateId: string; customName?: string; hpFrac?: number; atkFrac?: number }> = {
+    tutorial_crab_boss: { templateId: 'tutorial_crab', customName: 'Reef Hatchling', hpFrac: 0.18, atkFrac: 0.45 },
+    horologium_boss: { templateId: 'rift_shade' },
+    belfry_chronomancer: { templateId: 'belfry_specter' },
+    brass_automaton_captain: { templateId: 'clockwork_mite' },
+    crypt_warden_boss: { templateId: 'crypt_skeleton' },
+    abyssal_archlich_boss: { templateId: 'crypt_skeleton' },
+    wb_blightwood_elder: { templateId: 'briar_spider' },
+    wb_starlight_serpent: { templateId: 'tidal_stalker' }
+  };
+
+  const mapped = byTemplate[boss.templateId];
+  const fallbackTemplateId =
+    boss.level >= 120
+      ? 'caldera_magma_hound'
+      : boss.level >= 80
+        ? 'frost_berserker'
+        : boss.level >= 60
+          ? 'desert_raider'
+          : boss.level >= 40
+            ? 'orc_marauder'
+            : boss.level >= 25
+              ? 'crypt_skeleton'
+              : boss.level >= 14
+                ? 'timber_wolf'
+                : boss.level >= 8
+                  ? 'wild_boar'
+                  : 'emerald_slime';
+
+  const templateId =
+    mapped && MONSTER_TEMPLATES[mapped.templateId] ? mapped.templateId : fallbackTemplateId;
+  const addTpl = MONSTER_TEMPLATES[templateId] ?? MONSTER_TEMPLATES.tutorial_crab;
+
+  const cappedLevel = Math.max(1, Math.min(addTpl.level, Math.max(1, boss.level - 1)));
+  const maxAllowedHp = Math.max(24, Math.round(boss.maxHp * (mapped?.hpFrac ?? 0.24)));
+  const maxAllowedAtk = Math.max(3, Math.round(boss.attack * (mapped?.atkFrac ?? 0.65)));
+
+  const hpScale = Math.max(0.25, Math.min(0.72, maxAllowedHp / Math.max(1, addTpl.maxHp)));
+  const atkScale = Math.max(0.35, Math.min(0.85, maxAllowedAtk / Math.max(1, addTpl.attack)));
+
+  return {
+    templateId,
+    customName: mapped?.customName,
+    level: cappedLevel,
+    hpScale,
+    atkScale
+  };
+}
+
+

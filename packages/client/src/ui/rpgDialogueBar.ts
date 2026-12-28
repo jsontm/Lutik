@@ -597,6 +597,7 @@ export class RpgDialogueBar {
                   type="button"
                   class="rpg-dlg-choice-btn ${toneCls}"
                   data-rpg-choice-idx="${idx}"
+                  data-choice-action="${esc(ch.action)}"
                   ${ch.disabled ? 'disabled' : ''}
                   ${showHint && ch.hint ? `title="${esc(ch.hint)}"` : ''}
                 >

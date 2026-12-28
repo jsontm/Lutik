@@ -333,7 +333,17 @@ export function resolveStarfallTutorialBeacon(
 
   const formatNpcShortName = (name: string): string => {
     const parts = name.split(' ');
-    const titleWords = new Set(['Old', 'Forester', 'Prospector', 'Captain', 'Elder', 'Mystic', 'Apprentice', 'Harbormaster']);
+    const titleWords = new Set([
+      'Old',
+      'Forester',
+      'Prospector',
+      'Captain',
+      'Elder',
+      'Mystic',
+      'Apprentice',
+      'Harbormaster',
+      'Shopkeeper'
+    ]);
     return titleWords.has(parts[0]) ? (parts[1] ?? name) : parts[0];
   };
 
@@ -357,6 +367,16 @@ export function resolveStarfallTutorialBeacon(
       const npc = findNpc(obj.npcId);
       if (!npc) return null;
       return makeBeacon(npc.x, npc.y, npc.name, `Talk to ${formatNpcShortName(npc.name)}`, '#fde047', 'npc');
+    }
+    case 'sell_item_shop': {
+      const npc = findNpc('npc_tut_merchant');
+      if (!npc) return null;
+      return makeBeacon(npc.x, npc.y, npc.name, 'Shop: Sell', '#fde047', 'npc');
+    }
+    case 'buy_item_shop': {
+      const npc = findNpc('npc_tut_merchant');
+      if (!npc) return null;
+      return makeBeacon(npc.x, npc.y, npc.name, 'Shop: Buy', '#fde047', 'npc');
     }
     case 'attack_dummy':
       return findNearestMonster((m) => Boolean(m.isTrainingDummy), 'Practice Dummy', 'Strike Dummy', '#fde047');

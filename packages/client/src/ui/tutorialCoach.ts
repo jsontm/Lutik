@@ -224,6 +224,29 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
       preferredSide: 'left'
     }
   ],
+  merchant: [
+    {
+      selector: '[data-merchant-tab="sell"]',
+      fallbackSelector: '.rpg-window-body',
+      title: 'Sell Loot at Town Shops',
+      body: 'Loot can only be sold at Town Shops or Valenhold’s Grand Exchange — switch to Sell to cash in bag & pouch items.',
+      preferredSide: 'left'
+    },
+    {
+      selector: '[data-merchant-tab="stock"]',
+      fallbackSelector: '.rpg-window-body',
+      title: 'Stock Up for the Road',
+      body: 'Buy Town Return Scrolls, potions, starter tools, and early gear directly from town shopkeepers.',
+      preferredSide: 'left'
+    },
+    {
+      selector: '[data-merchant-tab="buyback"]',
+      fallbackSelector: '.rpg-window-body',
+      title: 'Buyback Safety Net',
+      body: 'Accidentally sold something precious? Reclaim recent sales at exact cost in Buyback, or Lock gear in Sell.',
+      preferredSide: 'left'
+    }
+  ],
   settings: [
     {
       selector: '.rpg-window-body',
@@ -554,7 +577,9 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
       ? (nextQuest?.startNpcId ?? null)
       : activeStage?.objective.kind === 'talk_npc'
         ? activeStage.objective.npcId
-        : null;
+        : activeStage?.objective.kind === 'sell_item_shop' || activeStage?.objective.kind === 'buy_item_shop'
+          ? 'npc_tut_merchant'
+          : null;
 
   // Priority 1: Active NPC dialogue overlay — point cleanly at the primary quest accept / turn-in button,
   // ONLY when speaking with the exact required Starfall quest NPC (never on wrong NPCs!),
@@ -566,21 +591,27 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         : Boolean(requiredNpcId && ctx.activeDialogueNpcId === requiredNpcId);
     const dlgOverlay = dialogueMatchesQuestNpc ? document.getElementById('rpg-dialogue-overlay') : null;
     if (dlgOverlay && isVisibleElement(dlgOverlay)) {
+      const isShopStage =
+        activeStage?.objective.kind === 'sell_item_shop' || activeStage?.objective.kind === 'buy_item_shop';
       const choiceBtn = findFirstVisible(dlgOverlay, [
         '.rpg-dlg-choice-btn.tone-turnin:not([disabled])',
         '.rpg-dlg-choice-btn.tone-quest:not([disabled])',
         '.rpg-dlg-reply-btn.tone-turnin:not([disabled])',
-        '.rpg-dlg-reply-btn.tone-quest:not([disabled])'
+        '.rpg-dlg-reply-btn.tone-quest:not([disabled])',
+        ...(isShopStage ? ['.rpg-dlg-choice-btn[data-choice-action="open_service"]:not([disabled])'] : [])
       ]);
       if (choiceBtn) {
         const dlgCard =
           findFirstVisible(dlgOverlay, ['.rpg-dlg-card', '#rpg-dlg-card', '.rpg-dlg-stage']) ?? dlgOverlay;
+        const isServiceBtn = choiceBtn.dataset.choiceAction === 'open_service';
         return {
           key: `dialogue:${ctx.activeDialogueNpcId ?? 'npc'}:${choiceBtn.textContent?.trim() ?? 'choice'}`,
           element: choiceBtn,
-          title: 'Quest Conversation',
-          body: 'Tap the highlighted option to continue.',
-          arrowTag: 'Tap',
+          title: isServiceBtn ? 'Open Town Shop' : 'Quest Conversation',
+          body: isServiceBtn
+            ? 'Tap to open Shopkeeper Maren’s Provisioner Store.'
+            : 'Tap the highlighted option to continue.',
+          arrowTag: isServiceBtn ? 'Shop' : 'Tap',
           mode: 'quest',
           preferredSide: 'top',
           popoverAvoidEl: dlgCard,
@@ -1142,6 +1173,109 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
       }
     }
 
+    if (sid === 'sell_at_harbor_shop') {
+      const shopWin = ctx.getWindowEl('merchant');
+      if (shopWin && isVisibleElement(shopWin)) {
+        const sellTab = shopWin.querySelector<HTMLElement>('[data-merchant-tab="sell"]');
+        if (sellTab && isVisibleElement(sellTab) && !sellTab.classList.contains('active')) {
+          return {
+            key: `quest:${sid}:sell_tab`,
+            element: sellTab,
+            title: 'Switch to the Sell Tab',
+            body: 'Loot can only be sold at Town Shops or Valenhold’s Grand Exchange — open Sell to turn salvage into gold.',
+            arrowTag: 'Sell Tab',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: shopWin,
+            arrowSideOverride: 'bottom',
+            highlightTarget: true
+          };
+        }
+        const sellBtn = findFirstVisible(shopWin, [
+          '[data-shop-sell-tpl="starfall_salvage_goblet"]:not([disabled])',
+          '[data-shop-sell]:not([disabled])',
+          '[data-pouch-sell]:not([disabled])'
+        ]);
+        if (sellBtn) {
+          const isGoblet = sellBtn.dataset.shopSellTpl === 'starfall_salvage_goblet';
+          return {
+            key: `quest:${sid}:sell_btn:${sellBtn.dataset.shopSell ?? sellBtn.dataset.pouchSell ?? 'item'}`,
+            element: sellBtn,
+            title: isGoblet ? 'Sell the Salvage Goblet (35g)' : 'Sell an Item to Maren',
+            body: isGoblet
+              ? 'Tap Sell for 35g! You can Lock prized gear from selling, and any mistake stays reclaimable in Buyback.'
+              : 'Tap Sell to convert unwanted loot into gold. Mistakes stay safe in the Buyback tab!',
+            arrowTag: 'Sell',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: shopWin,
+            highlightTarget: true
+          };
+        }
+      }
+    }
+
+    if (sid === 'buy_at_harbor_shop') {
+      const shopWin = ctx.getWindowEl('merchant');
+      if (shopWin && isVisibleElement(shopWin)) {
+        const ttBuyBtn = findFirstVisible(document, [
+          '#equip-stat-tooltip [data-tt-buy="town_return_scroll"]:not([disabled])',
+          '#equip-stat-tooltip [data-tt-buy]:not([disabled])'
+        ]);
+        if (ttBuyBtn) {
+          return {
+            key: `quest:${sid}:tt_buy:${ttBuyBtn.dataset.ttBuy ?? 'item'}`,
+            element: ttBuyBtn,
+            title: 'Buy Road Supply',
+            body: 'Confirm your purchase to stock up before marching into Pinch Cove!',
+            arrowTag: 'Buy',
+            mode: 'quest',
+            preferredSide: 'top',
+            highlightTarget: true
+          };
+        }
+        const stockTab = shopWin.querySelector<HTMLElement>('[data-merchant-tab="stock"]');
+        if (stockTab && isVisibleElement(stockTab) && !stockTab.classList.contains('active')) {
+          return {
+            key: `quest:${sid}:stock_tab`,
+            element: stockTab,
+            title: 'Switch to Shop Stock',
+            body: 'Now switch back to Shop Stock to spend your gold on road supplies!',
+            arrowTag: 'Shop Stock',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: shopWin,
+            arrowSideOverride: 'bottom',
+            highlightTarget: true
+          };
+        }
+        const buyTarget = findFirstVisible(shopWin, [
+          '[data-buy="town_return_scroll"]:not([disabled])',
+          '[data-inspect-shop="town_return_scroll"]',
+          '[data-buy="mana_potion"]:not([disabled])',
+          '[data-buy="health_potion"]:not([disabled])',
+          '[data-buy]:not([disabled])',
+          '[data-inspect-shop]'
+        ]);
+        if (buyTarget) {
+          const isInspectTile = Boolean(buyTarget.dataset.inspectShop);
+          return {
+            key: `quest:${sid}:buy:${buyTarget.dataset.buy ?? buyTarget.dataset.inspectShop ?? 'item'}`,
+            element: buyTarget,
+            title: isInspectTile ? 'Inspect a Road Supply' : 'Buy a Road Supply',
+            body: isInspectTile
+              ? 'Tap Town Return Scroll (35g) or any supply you can afford, then hit Buy!'
+              : 'Grab a Town Return Scroll (35g) or supply from Maren’s shelf for the road ahead.',
+            arrowTag: isInspectTile ? 'Tap Item' : 'Buy',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: shopWin,
+            highlightTarget: true
+          };
+        }
+      }
+    }
+
     // Crafting modal quest arrows (Cooking, Smithing, Herblore, Runecrafting)
     if (sid === 'cook_hearth_meal') {
       const cookWin = ctx.getWindowEl('cooking');
@@ -1490,12 +1624,16 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
       if (isVisibleElement(npcBtn)) {
         const targetNpcName =
           STARFALL_NPC_NAME_BY_ID.get(requiredNpcId) ?? meta?.npcName ?? nextQuest?.startNpcName ?? 'NPC';
+        const isShopObj =
+          activeStage?.objective.kind === 'sell_item_shop' || activeStage?.objective.kind === 'buy_item_shop';
         return {
           key: `hud:npc:${nextQuest?.id ?? 'npc'}:${activeStage?.id ?? 'start'}:${requiredNpcId}`,
           element: npcBtn,
-          title: `Speak with ${targetNpcName}`,
-          body: 'Tap here (or T) to talk.',
-          arrowTag: 'Talk',
+          title: isShopObj ? `Open ${targetNpcName}’s Shop` : `Speak with ${targetNpcName}`,
+          body: isShopObj
+            ? 'Tap here (or T) to open her Town Shop and trade.'
+            : 'Tap here (or T) to talk.',
+          arrowTag: isShopObj ? 'Shop' : 'Talk',
           mode: 'quest',
           preferredSide: 'top',
           highlightTarget: true

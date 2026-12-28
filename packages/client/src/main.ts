@@ -6765,6 +6765,14 @@ function openGameModal(id: ModalId, fromNpc = false): void {
         scheduleTutorialArrowSync(true);
       }
     });
+  } else if (id === 'merchant') {
+    bodyEl.addEventListener('click', (ev) => {
+      if (!isOnActiveTutorial()) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('[data-merchant-tab], [data-inspect-shop], [data-shop-sell], [data-buy], [data-shop-buyback]')) {
+        scheduleTutorialArrowSync(true);
+      }
+    });
   }
 
   el.style.zIndex = String(entry.zIndex);
@@ -8954,11 +8962,12 @@ function updateHud(): void {
         ? bestNpc.name.replace(/\s+(Quest|Pier|Camp|Quarry|Watch)\s+Board$/i, ' Board')
         : bestNpc.name
             .replace(
-              /^(Old |Master Miner |Master |Vaultkeeper |Keeper |Archivist |Forester |Prospector |Apprentice |Warden |Mystic |Harbormaster |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i,
+              /^(Old |Master Miner |Master |Vaultkeeper |Keeper |Archivist |Forester |Prospector |Apprentice |Warden |Mystic |Harbormaster |Shopkeeper |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i,
               ''
             )
             .split(/\s+the\s+|\s+/i)[0];
-    const isStarfallMentorTalkOnly = bestNpc.id.startsWith('npc_tut_') && bestNpc.role !== 'healer';
+    const isStarfallMentorTalkOnly =
+      bestNpc.id.startsWith('npc_tut_') && bestNpc.role !== 'healer' && bestNpc.role !== 'merchant';
     const roleVerb =
       bestNpc.role === 'quest_board'
         ? questMarker === 'turnin'

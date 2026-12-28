@@ -5555,11 +5555,10 @@ function buildTutorialHarbor(): ZoneBlueprint {
   // Natural coastal cliffs along the landward edge opening into the Sapphire Strait
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // West road from Starfall Ruin Glade flowing cleanly into the stone Harbor Quay
+  // West road from Starfall Ruin Glade flowing cleanly into Starfall Harbor Town Square
   paintWindingPath(tiles, [
     [0, 13],
-    [8, 12],
-    [15, 13]
+    [6, 13]
   ], 2, 'path');
   for (let y = 11; y <= 14; y++) {
     tiles[y][0] = 'path';
@@ -5570,17 +5569,19 @@ function buildTutorialHarbor(): ZoneBlueprint {
   paintRect(tiles, 25, 1, 26, 21, 'sand');
   paintRect(tiles, 1, 21, 26, 21, 'sand');
 
-  // Formal Civic Stone Harbor Quay extending FLUSH to the seawall & joining directly into the wooden pier!
-  // Also connects cleanly north to Voss's Coastal Boathouse (22..24, 8..9) with zero loose sand gap!
-  paintRect(tiles, 15, 11, 26, 16, 'stone');
-  paintRect(tiles, 21, 10, 26, 17, 'stone');
+  // Formal Civic Stone Harbor Town Square & Quay extending FLUSH to the seawall & Valenhold Pier!
+  // Frames Maren's Provisioner Shop (7..9, 15..16), Harbor Watch Cottage (19..21, 16..17), & Voss's Boathouse (22..24, 8..9)
+  paintRect(tiles, 6, 11, 26, 19, 'stone');
+  paintRect(tiles, 21, 10, 26, 19, 'stone');
   paintRect(tiles, 22, 8, 24, 9, 'wall');
+  paintRect(tiles, 7, 15, 9, 16, 'wall');
+  paintRect(tiles, 19, 16, 21, 17, 'wall');
 
   // North Pinch Cove: natural organic crescent golden beach arena (King Pinch Lv.4 Mini-Boss!)
   paintOrganicEllipse(tiles, 13.5, 5.5, 7.2, 3.2, 'sand');
-  // Narrow rugged coastal footpath winding north off the harbor road onto Pinch Cove dunes
+  // Narrow rugged coastal footpath winding north off the harbor town square onto Pinch Cove dunes
   paintWindingPath(tiles, [
-    [12, 12],
+    [12, 11],
     [13, 9]
   ], 1, 'path');
 
@@ -5591,7 +5592,7 @@ function buildTutorialHarbor(): ZoneBlueprint {
     map: {
       id: TUTORIAL_HARBOR_ZONE_ID,
       name: 'Starfall Harbor',
-      subtitle: 'Starfall Isle (4/4) • Pinch Cove Trial, Harbor Boathouse & Valenhold Pier',
+      subtitle: 'Starfall Isle (4/4) • Harbor Town Square, Maren’s Shop, Pinch Cove & Valenhold Pier',
       width: w,
       height: h,
       isSafeZone: false,
@@ -5607,7 +5608,17 @@ function buildTutorialHarbor(): ZoneBlueprint {
           y: 12,
           sprite: 'npc_pq',
           dialogue:
-            'Ahoy, adventurer! The Valenhold Sailboat sits moored right down the pier — chart Valenhold on your World Map and topple King Pinch up in Pinch Cove to earn your Passage Charter!'
+            'Ahoy, adventurer! Visit Shopkeeper Maren across Harbor Town Square to learn trading, chart Valenhold on your World Map, and topple King Pinch up in Pinch Cove to earn your Passage Charter!'
+        },
+        {
+          id: 'npc_tut_merchant',
+          name: 'Shopkeeper Maren',
+          role: 'merchant',
+          x: 11,
+          y: 16,
+          sprite: 'npc_merchant',
+          dialogue:
+            'Welcome to Starfall Harbor Town Square! Bring salvaged loot and spare gear to town shops like mine—sell items for Gold, protect favorites with Lock, and stock up on road supplies before sailing!'
         }
       ],
       resourceNodes: [
@@ -5624,8 +5635,8 @@ function buildTutorialHarbor(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 0
         },
-        makeTreeNode('tut_harbor_oak_1', 'oak_tree', 5, 18, 'Coastal Oak (Lv.1)'),
-        makeTreeNode('tut_harbor_oak_2', 'oak_tree', 9, 19, 'Coastal Oak (Lv.1)')
+        makeTreeNode('tut_harbor_oak_1', 'oak_tree', 3, 17, 'Coastal Oak (Lv.1)'),
+        makeTreeNode('tut_harbor_oak_2', 'oak_tree', 4, 19, 'Coastal Oak (Lv.1)')
       ],
       portals: [
         {

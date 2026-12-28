@@ -115,7 +115,12 @@ import {
   VALENHOLD_HARBOR_SPAWN,
   type ZoneBlueprint
 } from './maps.js';
-import { getMonsterWalkSpeed, MONSTER_IDLE_WALK_SPEED, MONSTER_TEMPLATES } from './monsters.js';
+import {
+  getMonsterWalkSpeed,
+  MONSTER_IDLE_WALK_SPEED,
+  MONSTER_TEMPLATES,
+  resolveBossPhase2AddSpec
+} from './monsters.js';
 import { computeFishingSpotMoveCandidates, findPath, type GridPoint } from './pathfinding.js';
 import {
   ACTION_BAR_SLOTS,
@@ -1269,6 +1274,7 @@ export class GameWorld {
       isTreasureGoblin?: boolean;
       hpScale?: number;
       atkScale?: number;
+      levelOverride?: number;
     }
   ): ServerMonster | null {
     const tpl = MONSTER_TEMPLATES[templateId];
@@ -1297,6 +1303,14 @@ export class GameWorld {
                 ? `Rift Guardian ${tpl.name}`
                 : tpl.name;
 
+    const baseLevel =
+      typeof opts?.levelOverride === 'number'
+        ? Math.max(1, Math.round(opts.levelOverride))
+        : tpl.level +
+          (isSuperior ? 2 : 0) +
+          (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0) +
+          (zone.trial ? Math.max(0, zone.trial.wave - 1) : 0);
+
     const mon: ServerMonster = {
       id,
       templateId: tpl.id,
@@ -1308,11 +1322,7 @@ export class GameWorld {
       dir: 'down',
       hp: maxHp,
       maxHp,
-      level:
-        tpl.level +
-        (isSuperior ? 2 : 0) +
-        (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0) +
-        (zone.trial ? Math.max(0, zone.trial.wave - 1) : 0),
+      level: baseLevel,
       isBoss,
       isWorldBoss: isWorldBoss || undefined,
       isTrainingDummy: Boolean(tpl.isTrainingDummy),
@@ -4818,7 +4828,7 @@ export class GameWorld {
       mon.hp <= mon.maxHp * 0.5
     ) {
       mon.bossPhase = 2;
-      const wardAmount = Math.max(40, Math.round(mon.maxHp * 0.14));
+      const wardAmount = Math.max(30, Math.round(mon.maxHp * 0.14));
       mon.eliteShieldHp = (mon.eliteShieldHp ?? 0) + wardAmount;
       this.emitEffect(zone.id, {
         kind: 'warning',
@@ -4836,25 +4846,14 @@ export class GameWorld {
         if (other.hp > 0) liveCount += 1;
       }
       if (liveCount < 20) {
-        const addTemplateId =
-          mon.templateId === 'horologium_boss'
-            ? 'rift_shade'
-            : mon.templateId === 'belfry_chronomancer'
-              ? 'belfry_specter'
-              : mon.templateId === 'brass_automaton_captain'
-                ? 'clockwork_mite'
-                : mon.level >= 120
-                  ? 'caldera_magma_hound'
-                  : mon.level >= 80
-                    ? 'frost_berserker'
-                    : mon.level >= 60
-                      ? 'desert_raider'
-                      : mon.level >= 40
-                        ? 'orc_marauder'
-                        : mon.level >= 25
-                          ? 'crypt_skeleton'
-                          : 'timber_wolf';
-        if (MONSTER_TEMPLATES[addTemplateId]) {
+        const bossTpl = MONSTER_TEMPLATES[mon.templateId];
+        const addSpec = resolveBossPhase2AddSpec({
+          templateId: mon.templateId,
+          level: mon.level,
+          maxHp: mon.maxHp,
+          attack: Math.max(4, Math.round((bossTpl?.attack ?? 12) * (mon.atkScale ?? 1)))
+        });
+        if (MONSTER_TEMPLATES[addSpec.templateId]) {
           for (const offset of [
             [-1.6, 0.8],
             [1.6, -0.8]
@@ -4862,7 +4861,12 @@ export class GameWorld {
             const ax = Math.max(2, Math.min(zone.map.width - 3, Math.round(mon.x + offset[0])));
             const ay = Math.max(2, Math.min(zone.map.height - 3, Math.round(mon.y + offset[1])));
             if (isTileWalkable(zone.map, ax, ay)) {
-              const spawnedAdd = this.spawnMonsterInZone(zone, addTemplateId, ax, ay, { hpScale: 0.72, atkScale: 0.85 });
+              const spawnedAdd = this.spawnMonsterInZone(zone, addSpec.templateId, ax, ay, {
+                customName: addSpec.customName,
+                hpScale: addSpec.hpScale,
+                atkScale: addSpec.atkScale,
+                levelOverride: addSpec.level
+              });
               if (spawnedAdd) {
                 spawnedAdd.respawnAt = null;
                 this.addMonsterThreat(spawnedAdd, sp, 40, nowMs, zone);
@@ -7739,6 +7743,13 @@ export class GameWorld {
       text: `Sold ${item.name} for ${value}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'info'
     });
+    const sellZone = this.getZoneForPlayer(sp);
+    this.dispatchQuestEvent(
+      sp,
+      sellZone,
+      { kind: 'item_sold', itemTemplateId: item.templateId, goldEarned: value },
+      nowMs
+    );
   }
 
   private handleDropItem(
@@ -7950,6 +7961,13 @@ export class GameWorld {
       text: `Sold ${summary.count} Common gear item${summary.count === 1 ? '' : 's'} for ${summary.totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'success'
     });
+    const junkZone = this.getZoneForPlayer(sp);
+    this.dispatchQuestEvent(
+      sp,
+      junkZone,
+      { kind: 'item_sold', itemTemplateId: toSell[0]?.templateId ?? 'junk', goldEarned: summary.totalGold },
+      nowMs
+    );
   }
 
   private handleSellAllBag(sp: ServerPlayer, nowMs = Date.now()): void {
@@ -7977,6 +7995,13 @@ export class GameWorld {
       text: `Sold ${summary.count} item${summary.count === 1 ? '' : 's'} for ${summary.totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'success'
     });
+    const bagZone = this.getZoneForPlayer(sp);
+    this.dispatchQuestEvent(
+      sp,
+      bagZone,
+      { kind: 'item_sold', itemTemplateId: toSell[0]?.templateId ?? 'bag_item', goldEarned: summary.totalGold },
+      nowMs
+    );
   }
 
   private handlePinQuest(sp: ServerPlayer, questId: string | null): void {
@@ -8820,6 +8845,13 @@ export class GameWorld {
     sp.state.gold -= offer.price;
     sp.dirtySave = true;
     sp.send({ type: 'toast', text: `Bought ${inst.name} for ${offer.price}g.`, tone: 'success' });
+    const buyZone = this.getZoneForPlayer(sp);
+    this.dispatchQuestEvent(
+      sp,
+      buyZone,
+      { kind: 'item_bought', itemTemplateId: templateId, goldSpent: offer.price },
+      nowMs
+    );
   }
 
   private findItemAnywhere(player: PlayerState, itemId: string): ItemInstance | null {
@@ -9957,6 +9989,13 @@ export class GameWorld {
       text: `Sold ${sellQty > 1 ? `${sellQty}× ` : ''}${tpl.name} from ${meta.shortName} for ${totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'info'
     });
+    const pouchSellZone = this.getZoneForPlayer(sp);
+    this.dispatchQuestEvent(
+      sp,
+      pouchSellZone,
+      { kind: 'item_sold', itemTemplateId: templateId, goldEarned: totalGold },
+      nowMs
+    );
   }
 
   private handlePouchDropItem(
@@ -10352,7 +10391,7 @@ export class GameWorld {
     if (dialogue) {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
     } else if (
-      (npc.id.startsWith('npc_tut_') && npc.role !== 'healer') ||
+      (npc.id.startsWith('npc_tut_') && npc.role !== 'healer' && npc.role !== 'merchant') ||
       npc.id === 'npc_finn_boathouse'
     ) {
       const firstMeeting = buildServiceFirstMeetingDialogue(sp.state, npc);

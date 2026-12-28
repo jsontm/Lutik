@@ -5269,6 +5269,19 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     stackable: false,
     defaultRarity: 'uncommon'
   },
+  starfall_salvage_goblet: {
+    id: 'starfall_salvage_goblet',
+    name: 'Reef-Washed Silver Goblet',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'goblet',
+    description:
+      'A tarnished silver cabin goblet fished from the Dawnrunner wreckage. Sell it at Shopkeeper Maren’s Harbor Shop (or any town shop) for 35 Gold!',
+    sellValue: 35,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
 
   // === Lv.3 Craftable Bronze Pioneer Armor Set & Lv.4 Buckler (Wear Once, Craft Extras to Sell!) ===
   bronze_traveler_helm: {

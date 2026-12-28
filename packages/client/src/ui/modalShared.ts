@@ -1778,7 +1778,7 @@ export function renderShopSellTab(
                   </div>
                   <div class="item-stats-line">${statLine}</div>
                   <div class="item-actions">
-                    <button type="button" class="btn-danger btn-xs" data-shop-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>${sellLabel}</button>
+                    <button type="button" class="btn-danger btn-xs" data-shop-sell="${item.id}" data-shop-sell-tpl="${esc(item.templateId)}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>${sellLabel}</button>
                     <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-shop-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
                   </div>
                 </div>

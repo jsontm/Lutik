@@ -947,20 +947,31 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 30.5, y: 13.0 }
   ],
   tutorial_harbor: [
-    // Starfall Stone Harbor Quay nautical pier gateway, railings, dockside lamps, provision stall & mooring posts
+    // Starfall Harbor Town Square & Quay: Pinch Cove pier gateway, railings, dockside lamps, Maren's shop stall & benches
     { kind: 'harbor_pier_arch', x: 13.2, y: 9.4, spanTiles: 3.4 },
+    { kind: 'fence_h', x: 6.5, y: 10.2 },
+    { kind: 'fence_h', x: 7.5, y: 10.2 },
+    { kind: 'fence_h', x: 8.5, y: 10.2 },
+    { kind: 'fence_h', x: 9.5, y: 10.2 },
     { kind: 'fence_h', x: 16.0, y: 10.2 },
     { kind: 'fence_h', x: 17.0, y: 10.2 },
     { kind: 'fence_h', x: 18.0, y: 10.2 },
     { kind: 'fence_h', x: 19.0, y: 10.2 },
+    { kind: 'street_lamp', x: 6.2, y: 11.2 },
     { kind: 'street_lamp', x: 15.2, y: 11.2 },
     { kind: 'street_lamp', x: 25.4, y: 10.6 },
     { kind: 'street_lamp', x: 25.4, y: 15.8 },
+    { kind: 'street_lamp', x: 11.8, y: 18.8 },
     { kind: 'fence_post', x: 26.2, y: 10.8 },
     { kind: 'fence_post', x: 26.2, y: 15.6 },
-    { kind: 'market_stall', x: 17.6, y: 16.2 },
-    { kind: 'town_bench', x: 19.6, y: 16.2 },
-    { kind: 'barrel_cluster', x: 22.2, y: 16.4 },
+    // Maren's Provisioner Shopfront & Town Market Plaza accents
+    { kind: 'market_stall', x: 12.8, y: 15.6 },
+    { kind: 'supply_crates', x: 6.2, y: 17.6 },
+    { kind: 'flower_planter', x: 6.2, y: 15.6 },
+    { kind: 'flower_planter', x: 14.0, y: 18.8 },
+    { kind: 'town_bench', x: 15.8, y: 18.8 },
+    { kind: 'town_bench', x: 23.4, y: 18.6 },
+    { kind: 'barrel_cluster', x: 22.8, y: 16.6 },
     { kind: 'barrel_cluster', x: 20.6, y: 10.4 },
     { kind: 'waymarker', x: 11.2, y: 11.2 },
     { kind: 'shield_banner', x: 25.8, y: 11.4 },
@@ -970,11 +981,11 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 15.4, y: 9.8 },
     { kind: 'rock', x: 6.2, y: 3.2 },
     { kind: 'rock', x: 21.4, y: 3.4 },
-    { kind: 'fallen_log', x: 6.4, y: 15.6 },
-    { kind: 'flowers_gold', x: 7.4, y: 15.4, groundLayer: true },
-    { kind: 'flowers_red', x: 10.6, y: 16.8, groundLayer: true },
+    { kind: 'fallen_log', x: 2.6, y: 15.4 },
+    { kind: 'flowers_gold', x: 4.8, y: 15.6, groundLayer: true },
+    { kind: 'flowers_red', x: 5.2, y: 18.2, groundLayer: true },
     { kind: 'street_lamp', x: 3.0, y: 11.0 },
-    { kind: 'brazier', x: 3.0, y: 15.0 }
+    { kind: 'brazier', x: 3.0, y: 14.8 }
   ],
 
   // === Era 2–7 Frontier & Endgame World Dressing (all 11 overworld zones) ===

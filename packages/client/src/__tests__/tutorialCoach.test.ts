@@ -1478,4 +1478,198 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(step4?.key).toBe('quest:inspect_quest_journal:back_to_list');
     expect(step4?.arrowTag).toBe('All Quests');
   });
+
+  it('guides Starfall Ch. 6 Harbor Town Square shop beacons and pulsing Sell/Buy coach arrows with Shopkeeper Maren', () => {
+    const ch6Stages = QUEST_DEFINITIONS.quest_tut_06_harbor_trial.stages;
+    const visitMarenIdx = ch6Stages.findIndex((s) => s.id === 'visit_harbor_merchant');
+    const sellIdx = ch6Stages.findIndex((s) => s.id === 'sell_at_harbor_shop');
+    const buyIdx = ch6Stages.findIndex((s) => s.id === 'buy_at_harbor_shop');
+    expect(visitMarenIdx).toBeGreaterThanOrEqual(0);
+    expect(sellIdx).toBe(visitMarenIdx + 1);
+    expect(buyIdx).toBe(sellIdx + 1);
+
+    const makeCh6Player = (stage: number) =>
+      makeTutorialPlayer({
+        zoneId: 'tutorial_harbor',
+        x: 11,
+        y: 17,
+        gold: stage >= buyIdx ? 35 : 0,
+        quests: {
+          quest_tut_01_awakening: { status: 'completed', stage: 2 },
+          quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+          quest_tut_03_grove_survival: { status: 'completed', stage: 12 },
+          quest_tut_04_copper_and_anvil: { status: 'completed', stage: 9 },
+          quest_tut_05_herbs_and_runes: { status: 'completed', stage: 8 },
+          quest_tut_06_harbor_trial: { status: 'in_progress', stage }
+        }
+      });
+
+    const harborMap = TUTORIAL_HARBOR_BLUEPRINT.map;
+    const marenNpc = harborMap.npcs.find((n) => n.id === 'npc_tut_merchant')!;
+    expect(marenNpc).toBeTruthy();
+    expect(marenNpc.role).toBe('merchant');
+
+    const snapshot = {
+      zoneId: harborMap.id,
+      zoneName: harborMap.name,
+      zoneSubtitle: harborMap.subtitle,
+      isSafeZone: harborMap.isSafeZone,
+      serverTime: 1000,
+      npcs: harborMap.npcs,
+      players: [],
+      monsters: [],
+      projectiles: [],
+      groundLoot: [],
+      effects: [],
+      resourceNodes: []
+    } as unknown as ZoneSnapshot;
+
+    // 1. World beacons point cleanly to Shopkeeper Maren across all 3 Town Square shop stages
+    const visitBeacon = resolveActiveNavigationBeacon(makeCh6Player(visitMarenIdx), harborMap, snapshot, null);
+    expect(visitBeacon?.targetKind).toBe('npc');
+    expect(visitBeacon?.actionTag).toBe('Talk to Maren');
+    expect(visitBeacon?.x).toBe(marenNpc.x);
+
+    const sellBeacon = resolveActiveNavigationBeacon(makeCh6Player(sellIdx), harborMap, snapshot, null);
+    expect(sellBeacon?.targetKind).toBe('npc');
+    expect(sellBeacon?.actionTag).toBe('Shop: Sell');
+    expect(sellBeacon?.x).toBe(marenNpc.x);
+
+    const buyBeacon = resolveActiveNavigationBeacon(makeCh6Player(buyIdx), harborMap, snapshot, null);
+    expect(buyBeacon?.targetKind).toBe('npc');
+    expect(buyBeacon?.actionTag).toBe('Shop: Buy');
+    expect(buyBeacon?.x).toBe(marenNpc.x);
+
+    // 2. Standing beside Maren with shop closed during sell stage highlights #btn-npc-nearby with "Shop"
+    const npcPill = makeStubEl({ id: 'btn-npc-nearby', textContent: 'Shop: Maren' });
+    installFakeDom({ byId: { 'btn-npc-nearby': npcPill } });
+    const pillTarget = resolveStarfallCoachTarget({
+      player: makeCh6Player(sellIdx),
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'npc_tut_merchant',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(pillTarget?.element).toBe(npcPill);
+    expect(pillTarget?.arrowTag).toBe('Shop');
+
+    // 3. Inside open Merchant Shop during sell stage: Stock tab active -> points at Sell tab
+    const stockTabActive = makeStubEl({ classes: ['talents-tab-btn', 'active'] });
+    const sellTabInactive = makeStubEl({ classes: ['talents-tab-btn'] });
+    const shopWinOnStock = makeStubEl({
+      rect: { left: 740, top: 90, width: 380, height: 420 },
+      childrenBySelector: {
+        '[data-merchant-tab="stock"]': [stockTabActive],
+        '[data-merchant-tab="sell"]': [sellTabInactive]
+      }
+    });
+    installFakeDom({});
+    const sellTabStep = resolveStarfallCoachTarget({
+      player: makeCh6Player(sellIdx),
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'npc_tut_merchant',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'merchant',
+      topOpenWindowEl: shopWinOnStock as unknown as HTMLElement,
+      openWindowIds: new Set(['merchant']),
+      getWindowEl: (id) => (id === 'merchant' ? (shopWinOnStock as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(sellTabStep?.key).toBe('quest:sell_at_harbor_shop:sell_tab');
+    expect(sellTabStep?.element).toBe(sellTabInactive);
+    expect(sellTabStep?.arrowTag).toBe('Sell Tab');
+
+    // 4. Inside Sell tab -> spotlights Reef-Washed Silver Goblet Sell button directly
+    const sellTabActive = makeStubEl({ classes: ['talents-tab-btn', 'active'] });
+    const stockTabInactive = makeStubEl({ classes: ['talents-tab-btn'] });
+    const gobletSellBtn = makeStubEl({
+      dataset: { shopSell: 'goblet_1', shopSellTpl: 'starfall_salvage_goblet' },
+      textContent: 'Sell (35g)'
+    });
+    const shopWinOnSell = makeStubEl({
+      rect: { left: 740, top: 90, width: 380, height: 420 },
+      childrenBySelector: {
+        '[data-merchant-tab="sell"]': [sellTabActive],
+        '[data-merchant-tab="stock"]': [stockTabInactive],
+        '[data-shop-sell-tpl="starfall_salvage_goblet"]:not([disabled])': [gobletSellBtn]
+      }
+    });
+    const sellGobletStep = resolveStarfallCoachTarget({
+      player: makeCh6Player(sellIdx),
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'npc_tut_merchant',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'merchant',
+      topOpenWindowEl: shopWinOnSell as unknown as HTMLElement,
+      openWindowIds: new Set(['merchant']),
+      getWindowEl: (id) => (id === 'merchant' ? (shopWinOnSell as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(sellGobletStep?.element).toBe(gobletSellBtn);
+    expect(sellGobletStep?.arrowTag).toBe('Sell');
+    expect(sellGobletStep?.title).toContain('Salvage Goblet');
+
+    // 5. After selling -> buy stage while still on Sell tab points back to Shop Stock tab
+    const backToStockStep = resolveStarfallCoachTarget({
+      player: makeCh6Player(buyIdx),
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'npc_tut_merchant',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'merchant',
+      topOpenWindowEl: shopWinOnSell as unknown as HTMLElement,
+      openWindowIds: new Set(['merchant']),
+      getWindowEl: (id) => (id === 'merchant' ? (shopWinOnSell as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(backToStockStep?.key).toBe('quest:buy_at_harbor_shop:stock_tab');
+    expect(backToStockStep?.element).toBe(stockTabInactive);
+    expect(backToStockStep?.arrowTag).toBe('Shop Stock');
+
+    // 6. On Shop Stock tab -> points directly at Town Return Scroll buy button
+    const buyScrollBtn = makeStubEl({ dataset: { buy: 'town_return_scroll' }, textContent: 'Buy 35g' });
+    const shopWinBuyReady = makeStubEl({
+      rect: { left: 740, top: 90, width: 380, height: 420 },
+      childrenBySelector: {
+        '[data-merchant-tab="stock"]': [stockTabActive],
+        '[data-buy="town_return_scroll"]:not([disabled])': [buyScrollBtn]
+      }
+    });
+    const buySupplyStep = resolveStarfallCoachTarget({
+      player: makeCh6Player(buyIdx),
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'npc_tut_merchant',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'merchant',
+      topOpenWindowEl: shopWinBuyReady as unknown as HTMLElement,
+      openWindowIds: new Set(['merchant']),
+      getWindowEl: (id) => (id === 'merchant' ? (shopWinBuyReady as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(buySupplyStep?.element).toBe(buyScrollBtn);
+    expect(buySupplyStep?.arrowTag).toBe('Buy');
+  });
 });
