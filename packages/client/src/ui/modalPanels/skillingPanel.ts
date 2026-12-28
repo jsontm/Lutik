@@ -237,6 +237,7 @@ import {
   renderLegendaryAspectCallout,
   renderSellAllSafetyBannerHtml,
   renderSellJunkBtnHtml,
+  renderShopSellTab,
   replaceEmojisWithPixelIcons,
   SHORT_SLOT_TAGS,
   SLOT_LABELS,
@@ -1647,21 +1648,49 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
   });
 }
 
+let skillingVendorTab: 'stock' | 'sell' = 'stock';
+
 export function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
   const { player, compactPhone } = ctx;
+  const sellableCount = player.inventory.filter((it) => it.kind !== 'quest').length;
+  const tabsHtml = `
+    <div class="talents-tabs" style="margin-bottom:6px;">
+      <button type="button" class="talents-tab-btn${skillingVendorTab === 'stock' ? ' active' : ''}" data-skilling-shop-tab="stock">Shop Stock</button>
+      <button type="button" class="talents-tab-btn${skillingVendorTab === 'sell' ? ' active' : ''}" data-skilling-shop-tab="sell">Sell (${sellableCount})</button>
+    </div>`;
+
+  const bindVendorTabs = () => {
+    container.querySelectorAll<HTMLButtonElement>('[data-skilling-shop-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next: 'stock' | 'sell' = btn.dataset.skillingShopTab === 'sell' ? 'sell' : 'stock';
+        if (next !== skillingVendorTab) {
+          skillingVendorTab = next;
+          dismissEquipTooltip('skilling_vendor');
+          renderSkillingVendor(container, ctx);
+        }
+      });
+    });
+  };
+
+  if (skillingVendorTab === 'sell') {
+    renderShopSellTab(container, ctx, tabsHtml, bindVendorTabs, () => renderSkillingVendor(container, ctx));
+    return;
+  }
+
   if (compactPhone) {
     renderCompactShopGrid(
       container,
       ctx,
       'skilling_vendor',
       SKILLING_VENDOR_STOCK,
-      `<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:0.74rem; color:var(--ink-muted);">
+      `${tabsHtml}<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:0.74rem; color:var(--ink-muted);">
         <span>Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
         <span>Fish ${player.skills.fishing.level} • WC ${player.skills.woodcutting.level} • Mine ${player.skills.mining.level}</span>
       </div>`,
       () => renderSkillingVendor(container, ctx),
       true
     );
+    bindVendorTabs();
     return;
   }
 
@@ -1707,6 +1736,7 @@ export function renderSkillingVendor(container: HTMLElement, ctx: ModalContext):
   }).join('');
 
   container.innerHTML = `
+    ${tabsHtml}
     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.8rem; color:var(--ink-muted);">
       <span>Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
       <span>Fishing Lv.${player.skills.fishing.level} • Woodcutting Lv.${player.skills.woodcutting.level} • Mining Lv.${player.skills.mining.level}</span>
@@ -1714,6 +1744,7 @@ export function renderSkillingVendor(container: HTMLElement, ctx: ModalContext):
     <div class="shop-grid">${rows}</div>
   `;
 
+  bindVendorTabs();
   container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'buy_item', templateId: btn.dataset.buy! }));
   });

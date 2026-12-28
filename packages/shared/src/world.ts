@@ -7299,7 +7299,27 @@ export class GameWorld {
     }
   }
 
+  private requireNearShopNpc(sp: ServerPlayer, maxDist = 4.5): boolean {
+    if (sp.state.zoneId === 'valenhold_shop') return true;
+    const zone = this.getZoneForPlayer(sp);
+    const near = zone.map.npcs.some(
+      (n) =>
+        (n.role === 'merchant' || n.role === 'skilling_vendor' || n.role === 'miner') &&
+        chebyshevDistance(sp.state.x, sp.state.y, n.x, n.y) <= maxDist
+    );
+    if (!near) {
+      sp.send({
+        type: 'toast',
+        text: "Visit a town shop (like Bram's Provisioner Store) or the Grand Exchange to sell items.",
+        tone: 'warning'
+      });
+      return false;
+    }
+    return true;
+  }
+
   private handleSellItem(sp: ServerPlayer, itemId: string, nowMs = Date.now()): void {
+    if (!this.requireNearShopNpc(sp)) return;
     if (this.isQuestInventoryItemId(sp.state, itemId)) {
       sp.send({
         type: 'toast',
@@ -7347,7 +7367,12 @@ export class GameWorld {
   }
 
   private handleBuybackItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
-    if (!this.requireNearNpcRole(sp, 'merchant', "Bram the Provisioner inside Bram's General Store")) return;
+    if (
+      sp.state.zoneId !== 'valenhold_shop' &&
+      !this.requireNearNpcRole(sp, 'merchant', "Bram the Quartermaster at Bram's Provisioner Store")
+    ) {
+      return;
+    }
     if (!sp.state.buybackItems || sp.state.buybackItems.length === 0) {
       sp.send({ type: 'toast', text: 'No recently sold items available for buyback.', tone: 'info' });
       return;
@@ -7440,6 +7465,7 @@ export class GameWorld {
   }
 
   private handleSellAllJunk(sp: ServerPlayer, nowMs = Date.now()): void {
+    if (!this.requireNearShopNpc(sp)) return;
     const summary = getJunkSellSummary(sp.state);
     if (summary.count <= 0) {
       sp.send({
@@ -7466,6 +7492,7 @@ export class GameWorld {
   }
 
   private handleSellAllBag(sp: ServerPlayer, nowMs = Date.now()): void {
+    if (!this.requireNearShopNpc(sp)) return;
     const summary = getBagSellAllSummary(sp.state);
     if (summary.count <= 0) {
       sp.send({
@@ -9424,6 +9451,7 @@ export class GameWorld {
     quantity: number | undefined,
     nowMs: number
   ): void {
+    if (!this.requireNearShopNpc(sp)) return;
     const meta = RESOURCE_POUCH_META[pouch];
     const tpl = ITEM_TEMPLATES[templateId];
     if (!meta || !tpl) return;
@@ -13036,7 +13064,7 @@ export class GameWorld {
       menu_stats: `Open the Stats menu (K) next! Spend Stat Points on STR, DEX, INT, or VIT and check your derived combat power. Visit Valenhold's Class Masters later for Lv.10 1st Job & Lv.30 2nd Job paths.`,
       gather: `Head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes! On the mainland, Fishing Poles, Hatchets & Pickaxes unlock via quests and equip directly in your weapon slot.`,
       menu_skills: `Open the Skills menu to explore all 12 Combat & Life Skills! Click any skill card (try Fishing!) to open its Level Unlock Guide showing rods, areas, and recipes — plus Collection Log, Zone Diaries & Hiscores.`,
-      menu_gear_bag: `Open BOTH Character (C) and Bag (I / B)! Learn how Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, Sell All, and Q/E Quick Flasks work together.`,
+      menu_gear_bag: `Open BOTH Character (C) and Bag (I / B)! Learn how Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, and Q/E Quick Flasks work together.`,
       menu_adventure: `Open ALL three Adventure menus — World (N), Quests (J), and Slayer — to learn the 17-zone Realm Atlas & Waystone Fast Travel, Story/Tool-unlock Quests & Daily Bounties, and Slayer Master Vex's contracts!`,
       menu_town_codex: `When you arrive in Valenhold Haven, visit the Royal Bank (Vaultkeeper Cedric), Orin's Smithy (Forge), Pet Sanctuary (Keeper Willow), and Grand Library (Archivist Aldous) in person!`,
       menu_social: `Explore all three Social & Guilds menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Realm Perks), and Friends (Inspect, Safe Trade & 1v1 Duels)!`,

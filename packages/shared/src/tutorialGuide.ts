@@ -251,12 +251,12 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     label: 'Bag',
     hotkey: 'I / B',
     lessonStep: 'menu_gear_bag',
-    shortTip: 'Backpack, Pouches, flasks & Sell All',
-    tagline: 'Manage your 32-slot Backpack, inspect Resource Pouches, bind Q/E flasks, Auto-Sort, Lock & Sell loot.',
+    shortTip: 'Backpack, Pouches, Sort & Flasks',
+    tagline: 'Manage your 32-slot Backpack, inspect Resource Pouches, bind Q/E flasks, Auto-Sort & Lock valuables.',
     bullets: [
       'Automatic Tool Belt: Fishing nets/poles, Woodcutting axes & Mining pickaxes clip straight to your Character Tool Belt so your weapon stays equipped.',
       'Resource Pouches & Quick Flasks: Fish, logs, ores, herbs & rune essence tuck into your Pouches tab while potions & cooked food bind cleanly to Q / E quick slots.',
-      'Smart Organization: Click Auto-Sort to tidy stacks, Lock valuables before using Sell All, or open Quests from the bottom button.'
+      'Smart Organization: Auto-Sort stacks, Lock valuables to keep them safe, and sell spare loot at town shops or on the Grand Exchange.'
     ]
   },
   world_map: {

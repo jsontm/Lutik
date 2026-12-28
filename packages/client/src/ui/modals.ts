@@ -257,6 +257,7 @@ import type * as atlasPanelMod from './modalPanels/atlasPanel';
 
 import {
   bindBagSellButtons,
+  bindBagSortButton,
   bindEquipTooltipScrollDismiss,
   clearBankMultiSelection,
   DEFAULT_KEYBINDS,
@@ -281,6 +282,7 @@ import {
   mountAnchoredTooltip,
   mountEquipTooltip,
   paperDollState,
+  renderBagSortToolbarHtml,
   renderCompactShopGrid,
   renderEquipCompareHtml,
   renderEquipSlotCard,
@@ -290,6 +292,7 @@ import {
   renderLegendaryAspectCallout,
   renderSellAllSafetyBannerHtml,
   renderSellJunkBtnHtml,
+  renderShopSellTab,
   replaceEmojisWithPixelIcons,
   resetWorldMapViewOnClose,
   RIGHT_EQUIP_SLOTS,
@@ -381,7 +384,7 @@ const QUEST_DIFF_LABEL: Record<string, string> = {
   master: 'Master'
 };
 
-let merchantTab: 'stock' | 'buyback' = 'stock';
+let merchantTab: 'stock' | 'sell' | 'buyback' = 'stock';
 let forgeSalvageConfirmItemId: string | null = null;
 let treeTierTab: JobTier | 'paragon' | null = null;
 let lastTreePlayerId: string | null = null;
@@ -1412,8 +1415,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       : `
           <button type="button" class="btn-primary btn-xs" data-pouch-tt-withdraw="${kind}:${tplId}:1" ${bagFullNow ? 'disabled title="Backpack is full"' : ''}>To Bag ×1</button>
           ${qty > 1 ? `<button type="button" class="btn-secondary btn-xs" data-pouch-tt-withdraw="${kind}:${tplId}:${qty}" ${bagFullNow ? 'disabled title="Backpack is full"' : ''}>To Bag All</button>` : ''}
-          <button type="button" class="btn-danger btn-xs" data-pouch-tt-sell="${kind}:${tplId}:1">Sell ×1 (${unitSell}g)</button>
-          ${qty > 1 ? `<button type="button" class="btn-danger btn-xs" data-pouch-tt-sell="${kind}:${tplId}:${qty}">Sell All (${totalSell}g)</button>` : ''}
         `;
 
     const html = `
@@ -1431,7 +1432,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
       <div class="equip-tooltip-stats">${esc(tpl.description)}</div>
-      <div class="pouch-tt-meta">Value: <strong>${unitSell}g</strong> each${qty > 1 ? ` · Stack: <strong>${totalSell}g</strong>` : ''}</div>
+      <div class="pouch-tt-meta">Shop Value: <strong>${unitSell}g</strong> each${qty > 1 ? ` · Stack: <strong>${totalSell}g</strong>` : ''}</div>
       <div class="equip-tooltip-actions">${actionsHtml}</div>
     `;
 
@@ -1454,12 +1455,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           b.addEventListener('click', () => {
             const [p, t, qStr] = b.dataset.pouchTtWithdraw!.split(':');
             ctx.send({ type: 'pouch_withdraw_item', pouch: p as ResourcePouchKind, templateId: t, quantity: Number(qStr) || 1 });
-          });
-        });
-        tooltipEl.querySelectorAll<HTMLButtonElement>('[data-pouch-tt-sell]').forEach((b) => {
-          b.addEventListener('click', () => {
-            const [p, t, qStr] = b.dataset.pouchTtSell!.split(':');
-            ctx.send({ type: 'pouch_sell_item', pouch: p as ResourcePouchKind, templateId: t, quantity: Number(qStr) || 1 });
           });
         });
         tooltipEl.querySelectorAll<HTMLButtonElement>('[data-pouch-tt-deposit]').forEach((b) => {
@@ -1697,7 +1692,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                </div>
              </div>`
           : `<div class="bag-toolbar-row">
-               ${renderSellJunkBtnHtml(player, compactPhone, bagQuestBtnHtml)}
+               ${renderBagSortToolbarHtml(player, bagQuestBtnHtml)}
                <div class="bag-toolbar-right">
                  <span class="gold-pill">${player.gold}g</span>
                  <button
@@ -1728,7 +1723,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
              </div>`
           : ''
       }
-      ${renderSellAllSafetyBannerHtml(player)}
       ${buildPouchDockAndDrawerHtml()}
     `;
 
@@ -1736,7 +1730,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     bindPouchDockEvents();
     bindEquipTooltipScrollDismiss(container, 'inventory');
     if (!isBankOpen) {
-      bindBagSellButtons(container, ctx, () => renderBag(container, ctx));
+      bindBagSortButton(container, ctx);
     }
 
     container.querySelector<HTMLButtonElement>('#btn-bag-search-toggle')?.addEventListener('click', () => {
@@ -1870,13 +1864,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                <div class="bag-toolbar-right">${bagQuestBtnHtml}</div>
              </div>`
           : `<div class="bag-toolbar-row">
-               ${renderSellJunkBtnHtml(player, compactPhone, bagQuestBtnHtml)}
+               ${renderBagSortToolbarHtml(player, bagQuestBtnHtml)}
                <div class="bag-toolbar-right">
                  <span class="gold-pill">${player.gold}g</span>
                </div>
              </div>`
       }
-      ${renderSellAllSafetyBannerHtml(player)}
       ${
         isBankOpen
           ? `<div class="quest-inv-nonbank-banner" role="status">
@@ -1894,7 +1887,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     bindBagSubTabButtons();
     bindEquipTooltipScrollDismiss(container, 'inventory');
     if (!isBankOpen) {
-      bindBagSellButtons(container, ctx, () => renderBag(container, ctx));
+      bindBagSortButton(container, ctx);
     }
 
     container.querySelectorAll<HTMLButtonElement>('[data-inspect-qp]').forEach((btn) => {
@@ -2338,7 +2331,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               : ''
           }
           <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling or trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
-          <button type="button" class="btn-danger btn-xs" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
         </div>
       `;
 
@@ -2391,10 +2383,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-toggle-lock]')?.addEventListener('click', () => {
             ctx.send({ type: 'toggle_lock_item', itemId: item.id });
-          });
-          tooltipEl.querySelector<HTMLButtonElement>('[data-sell]')?.addEventListener('click', () => {
-            dismissEquipTooltip('inventory');
-            ctx.send({ type: 'sell_item', itemId: item.id });
           });
         }
       });
@@ -2478,7 +2466,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     container.innerHTML = `
       ${bagInventoryTabsHtml}
       <div class="bag-toolbar-row">
-        ${renderSellJunkBtnHtml(player, true, bagQuestBtnHtml)}
+        ${renderBagSortToolbarHtml(player, bagQuestBtnHtml)}
         <div class="bag-toolbar-right">
           <span class="gold-pill">${player.gold}g</span>
           <button
@@ -2494,7 +2482,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
       ${bagFilterBarHtml}
-      ${renderSellAllSafetyBannerHtml(player)}
       ${bagTilesHtml}
     `;
 
@@ -2623,8 +2610,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                             ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                             : ''
                         }
-                        <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling & trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
-                        <button type="button" class="btn-danger" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
+                        <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling & trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
                       </div>
                     </div>
                   </div>`;
@@ -2634,7 +2620,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     container.innerHTML = `
       ${bagInventoryTabsHtml}
       <div class="bag-toolbar-row">
-        ${renderSellJunkBtnHtml(player, false, bagQuestBtnHtml)}
+        ${renderBagSortToolbarHtml(player, bagQuestBtnHtml)}
         <div class="bag-toolbar-right">
           <span class="gold-pill">${player.gold}g</span>
           <button
@@ -2650,7 +2636,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
       ${bagFilterBarHtml}
-      ${renderSellAllSafetyBannerHtml(player)}
       <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
     `;
     bindEquipTooltipScrollDismiss(container, 'inventory');
@@ -2700,7 +2685,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     });
   });
 
-  bindBagSellButtons(container, ctx, () => renderBag(container, ctx));
+  bindBagSortButton(container, ctx);
   container.querySelectorAll<HTMLButtonElement>('[data-pack-bag-item]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [pKind, id] = btn.dataset.packBagItem!.split(':');
@@ -2740,9 +2725,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         ctx.send({ type: 'set_quick_consumables', slots: next });
       }
     });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((btn) => {
-    btn.addEventListener('click', () => ctx.send({ type: 'sell_item', itemId: btn.dataset.sell! }));
   });
 }
 
@@ -4769,16 +4751,19 @@ const LFG_ACTIVITY_META: Array<{ id: LfgActivityKey; label: string }> = [
 function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
   const { player, compactPhone } = ctx;
   const buybackList = player.buybackItems ?? [];
+  const sellableCount = player.inventory.filter((it) => it.kind !== 'quest').length;
   const tabsHtml = `
     <div class="talents-tabs" style="margin-bottom:6px;">
       <button type="button" class="talents-tab-btn${merchantTab === 'stock' ? ' active' : ''}" data-merchant-tab="stock">Shop Stock</button>
+      <button type="button" class="talents-tab-btn${merchantTab === 'sell' ? ' active' : ''}" data-merchant-tab="sell">Sell (${sellableCount})</button>
       <button type="button" class="talents-tab-btn${merchantTab === 'buyback' ? ' active' : ''}" data-merchant-tab="buyback">Buyback (${buybackList.length})</button>
     </div>`;
 
   const bindMerchantTabs = () => {
     container.querySelectorAll<HTMLButtonElement>('[data-merchant-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const next = btn.dataset.merchantTab === 'buyback' ? 'buyback' : 'stock';
+        const raw = btn.dataset.merchantTab;
+        const next: 'stock' | 'sell' | 'buyback' = raw === 'sell' ? 'sell' : raw === 'buyback' ? 'buyback' : 'stock';
         if (next !== merchantTab) {
           merchantTab = next;
           dismissEquipTooltip('merchant');
@@ -4787,6 +4772,11 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
       });
     });
   };
+
+  if (merchantTab === 'sell') {
+    renderShopSellTab(container, ctx, tabsHtml, bindMerchantTabs, () => renderMerchant(container, ctx));
+    return;
+  }
 
   if (merchantTab === 'buyback') {
     const bbRows =

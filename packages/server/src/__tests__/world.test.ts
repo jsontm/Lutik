@@ -2851,7 +2851,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.some((i) => i.templateId === 'valenhold_diary_cape')).toBe(true);
     expect(hero.collectionLog?.valenhold_diary_cape).toBe(1);
 
-    // Verify +15% sell bonus on a single 290g item -> yields Math.round(290 * 1.15) = 334g!
+    // Verify +15% sell bonus on a single 290g item at a town shop -> yields Math.round(290 * 1.15) = 334g!
+    hero.zoneId = 'valenhold';
+    hero.x = 30;
+    hero.y = 22;
     const sellTestItem = createItemInstance('mithril_warblade', { id: 'sell_test_blade', rarity: 'common' });
     hero.inventory.push(sellTestItem);
     const goldBeforeSell = hero.gold;
@@ -3349,6 +3352,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(isJunkSellableItem(upgradedCommon)).toBe(false);
     expect(isJunkSellableItem(rareArmor)).toBe(false);
 
+    hero.zoneId = 'valenhold';
+    hero.x = 30;
+    hero.y = 22;
     const goldBeforeLockedSell = hero.gold;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'sell_item', itemId: junkLocked.id }, 1050);
@@ -5398,6 +5404,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(allSummary.count).toBe(6);
     expect(allSummary.totalGold).toBeGreaterThan(junkSummary.totalGold);
 
+    hero.zoneId = 'valenhold';
+    hero.x = 30;
+    hero.y = 22;
     const goldBefore = hero.gold;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'sell_all_bag' }, 1000);
@@ -6540,7 +6549,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(afterLock.toolCount).toBe(0);
     expect(afterLock.rareOrHigherCount).toBe(0);
 
-    // Selling all now sells only unlocked items while keeping locked Iron Hatchet & Rare Valenhold Longsword safe!
+    // Selling all at a town shop now sells only unlocked items while keeping locked Iron Hatchet & Rare Valenhold Longsword safe!
+    hero.zoneId = 'valenhold';
+    hero.x = 30;
+    hero.y = 22;
     world.handleMessage(hero.id, { type: 'sell_all_bag' }, 1400);
     expect(hero.inventory.map((i) => i.id).sort()).toEqual(['axe_1', 'rare_sw']);
   });
@@ -9464,6 +9476,9 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'guild_bank_deposit', itemId: strayQuest.id }, 1080);
 
     // 4) Vendor Sell & Grand Exchange listing blocked
+    hero.zoneId = 'valenhold';
+    hero.x = 30;
+    hero.y = 22;
     world.handleMessage(hero.id, { type: 'sell_item', itemId: questId }, 1090);
     world.handleMessage(hero.id, { type: 'sell_item', itemId: strayQuest.id }, 1100);
     world.handleMessage(hero.id, { type: 'market_list_item', itemId: questId, priceGold: 50 }, 1110);

@@ -67,8 +67,8 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
     },
     {
       selector: '.bag-toolbar-row',
-      title: 'Sort, Filter & Quick Sell',
-      body: 'Use Auto-Sort to tidy stacks, search by rarity, or clear unwanted drops in one tap.',
+      title: 'Sort, Filter & Search',
+      body: 'Auto-Sort stacks, search by rarity, and visit town shops or the Grand Exchange whenever you want to sell loot.',
       preferredSide: 'left'
     }
   ],

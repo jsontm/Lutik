@@ -34,7 +34,10 @@ describe('Interactive Skill Pouch Actions (Withdraw, Sell, Pack from Bag, Bank D
     expect(getResourcePouchItemQty(hero.resourcePouches, 'raw_perch')).toBe(2);
     expect(hero.inventory.filter((i) => i.templateId === 'raw_perch').length).toBe(1);
 
-    // 2. Sell 1 Raw Golden Carp straight from Creel (awards gold + buyback)
+    // 2. Sell 1 Raw Golden Carp straight from Creel at a town shop (awards gold + buyback)
+    hero.zoneId = 'valenhold';
+    hero.x = 30;
+    hero.y = 22;
     const goldBeforeSell = hero.gold;
     world.handleMessage(
       hero.id,

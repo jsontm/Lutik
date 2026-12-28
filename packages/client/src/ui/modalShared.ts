@@ -117,6 +117,8 @@ import {
   QUEST_UNLOCK_METADATA,
   RARITY_ORDER,
   RARITY_TABLE,
+  RESOURCE_POUCH_KINDS,
+  RESOURCE_POUCH_META,
   RIFT_TIERS,
   RUNECRAFTING_RECIPES,
   SCROLL_TEMPLATE_IDS,
@@ -658,6 +660,20 @@ function clearSellAllConfirmTimer(): void {
   }
 }
 
+export function renderBagSortToolbarHtml(player: PlayerState, extraRightBtnHtml = ''): string {
+  return `
+    <div class="bag-sell-btns">
+      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag by category & class and compact stacks">⇅ Sort</button>
+      ${extraRightBtnHtml}
+    </div>`;
+}
+
+export function bindBagSortButton(container: HTMLElement, ctx: ModalContext): void {
+  container.querySelector<HTMLButtonElement>('#btn-sort-bag')?.addEventListener('click', () => {
+    ctx.send({ type: 'sort_inventory' });
+  });
+}
+
 export function renderSellJunkBtnHtml(player: PlayerState, compact = false, extraRightBtnHtml = ''): string {
   const summary = getJunkSellSummary(player);
   const allSummary = getBagSellAllSummary(player);
@@ -677,13 +693,12 @@ export function renderSellJunkBtnHtml(player: PlayerState, compact = false, extr
   const showJunkBtn = !compact || summary.count > 0;
   return `
     <div class="bag-sell-btns">
-      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag by category & class and compact stacks">⇅ Sort</button>
       ${
         showJunkBtn
           ? `<button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>`
           : ''
       }
-      <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked items are always kept safe.">${allLabel}</button>
+      <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag to this shopkeeper (gear, materials, potions, tools). Locked items are always kept safe.">${allLabel}</button>
       ${extraRightBtnHtml}
     </div>`;
 }
@@ -1670,6 +1685,143 @@ export function renderCompactShopGrid(
       dismissEquipTooltip(owner);
     }
   }
+}
+
+/**
+ * Shared "Sell" tab renderer for town shops (General Store / Merchant & Skilling Vendors).
+ * Lets players sell individual Backpack items, bulk Sell Junk / Sell All, and Resource Pouch stacks
+ * directly to the shopkeeper while keeping locked items safe.
+ */
+export function renderShopSellTab(
+  container: HTMLElement,
+  ctx: ModalContext,
+  tabsHtml: string,
+  bindTabs: () => void,
+  rerender: () => void
+): void {
+  const { player, compactPhone } = ctx;
+  const diaryMult = hasDiaryPerk(player, 'valenhold_sell_bonus') ? 1.15 : 1;
+  const sellableBagItems = player.inventory.filter((it) => it.kind !== 'quest');
+
+  const bagRowsHtml =
+    sellableBagItems.length === 0
+      ? `<div class="panel-card" style="padding:12px; text-align:center; color:var(--ink-muted); font-size:0.78rem;">
+           No items in your Backpack to sell. Bring loot back from the wilds or withdraw items from your Bank!
+         </div>`
+      : sellableBagItems
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
+            const unitPrice = Math.max(1, Math.round(baseVal * diaryMult));
+            const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
+            const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
+            const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+            const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
+            const sellLabel = item.quantity > 1 ? `Sell ×1 (${unitPrice}g)` : `Sell (${unitPrice}g)`;
+            return `
+              <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+                <div class="item-card-content">
+                  <div class="item-card-top">
+                    <span class="item-name" style="color:${r.color};">${esc(item.name)}${upgSuffix}${qtySuffix}</span>
+                    <span class="item-card-pills">
+                      ${renderItemClassBadge(item, player)}
+                      <span class="gold-pill">${unitPrice}g</span>
+                    </span>
+                  </div>
+                  <div class="item-stats-line">${statLine}</div>
+                  <div class="item-actions">
+                    <button type="button" class="btn-danger btn-xs" data-shop-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>${sellLabel}</button>
+                    <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-shop-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+                  </div>
+                </div>
+              </div>`;
+          })
+          .join('');
+
+  const pouchEntries: Array<{ kind: ResourcePouchKind; tplId: string; qty: number }> = [];
+  for (const kind of RESOURCE_POUCH_KINDS) {
+    const bucket = player.resourcePouches?.[kind];
+    if (!bucket) continue;
+    for (const [tplId, qty] of Object.entries(bucket)) {
+      if (qty > 0 && ITEM_TEMPLATES[tplId]) {
+        pouchEntries.push({ kind, tplId, qty });
+      }
+    }
+  }
+
+  const pouchSectionHtml =
+    pouchEntries.length === 0
+      ? ''
+      : `
+        <div class="bag-section-bar" style="margin-top:8px;">
+          <strong style="font-size:0.78rem; color:var(--gold-bright);">Resource Pouches (${pouchEntries.length})</strong>
+          <span style="font-size:0.72rem; color:var(--ink-muted);">Sell gathered resources straight from pouches</span>
+        </div>
+        <div class="shop-grid">
+          ${pouchEntries
+            .map(({ kind, tplId, qty }) => {
+              const meta = RESOURCE_POUCH_META[kind];
+              const tpl = ITEM_TEMPLATES[tplId];
+              const rarity = tpl.defaultRarity ?? 'common';
+              const r = RARITY_TABLE[rarity];
+              const unitSell = Math.max(1, Math.round(Math.max(1, tpl.sellValue) * diaryMult));
+              const totalSell = unitSell * qty;
+              return `
+                <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
+                  ${renderItemIconTile(tplId, rarity, { quantity: qty, compact: true, viewerClassId: player.classId })}
+                  <div class="item-card-content">
+                    <div class="item-card-top">
+                      <span class="item-name" style="color:${r.color};">${esc(tpl.name)} ×${qty}</span>
+                      <span class="item-card-pills">
+                        <span class="item-rarity-pill" style="color:${meta.color}; border-color:${meta.color}55;">${esc(meta.shortName)}</span>
+                        <span class="gold-pill">${unitSell}g ea</span>
+                      </span>
+                    </div>
+                    <div class="item-stats-line">${esc(tpl.description)}</div>
+                    <div class="item-actions">
+                      <button type="button" class="btn-danger btn-xs" data-shop-pouch-sell="${kind}:${tplId}:1">Sell ×1 (${unitSell}g)</button>
+                      ${qty > 1 ? `<button type="button" class="btn-danger btn-xs" data-shop-pouch-sell="${kind}:${tplId}:${qty}">Sell All (${totalSell}g)</button>` : ''}
+                    </div>
+                  </div>
+                </div>`;
+            })
+            .join('')}
+        </div>`;
+
+  container.innerHTML = `
+    ${tabsHtml}
+    <div class="bag-section-bar">
+      <div style="font-size:0.78rem; color:var(--ink-muted);">
+        Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong>${diaryMult > 1 ? ' • <span style="color:#86efac;">+15% Diary Bonus</span>' : ''}
+      </div>
+      ${renderSellJunkBtnHtml(player, compactPhone)}
+    </div>
+    ${renderSellAllSafetyBannerHtml(player)}
+    <div class="shop-grid">${bagRowsHtml}</div>
+    ${pouchSectionHtml}
+  `;
+
+  bindTabs();
+  bindBagSellButtons(container, ctx, rerender);
+  container.querySelectorAll<HTMLButtonElement>('[data-shop-sell]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.shopSell;
+      if (id) ctx.send({ type: 'sell_item', itemId: id });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-shop-lock]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.shopLock;
+      if (id) ctx.send({ type: 'toggle_lock_item', itemId: id });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-shop-pouch-sell]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [p, t, qStr] = btn.dataset.shopPouchSell!.split(':');
+      ctx.send({ type: 'pouch_sell_item', pouch: p as ResourcePouchKind, templateId: t, quantity: Number(qStr) || 1 });
+    });
+  });
 }
 
 
