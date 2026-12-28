@@ -591,16 +591,17 @@ export class RpgDialogueBar {
                     : ch.tone === 'primary'
                       ? 'tone-primary'
                       : 'tone-secondary';
+              const showHint = ch.action !== 'accept_quest' && Boolean(ch.hint);
               return `
                 <button
                   type="button"
                   class="rpg-dlg-choice-btn ${toneCls}"
                   data-rpg-choice-idx="${idx}"
                   ${ch.disabled ? 'disabled' : ''}
-                  ${ch.hint ? `title="${esc(ch.hint)}"` : ''}
+                  ${showHint && ch.hint ? `title="${esc(ch.hint)}"` : ''}
                 >
                   <span class="rpg-dlg-choice-label">${esc(ch.label)}</span>
-                  ${ch.hint ? `<span class="rpg-dlg-choice-hint">${esc(ch.hint)}</span>` : ''}
+                  ${showHint && ch.hint ? `<span class="rpg-dlg-choice-hint">${esc(ch.hint)}</span>` : ''}
                 </button>`;
             })
             .join('')}

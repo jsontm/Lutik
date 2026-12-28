@@ -10,6 +10,7 @@ import {
   NPC_CHARACTER_SCRIPTS,
   OVERWORLD_BLUEPRINTS,
   INTERIOR_BLUEPRINTS,
+  TUTORIAL_ISLAND_BLUEPRINT,
   isBoxWalkable,
   QUEST_CONVERSATION_SCRIPTS,
   QUEST_LIST,
@@ -464,5 +465,20 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     const pickAfterCh2 = buildNpcDialogue(ch2Hero, torin)!.choices.find((c) => c.id === 'acc_quest_pick_and_spark')!;
     expect(pickAfterCh2.conversation?.[0]?.text).toContain('Prospector Pick');
   });
+
+  it('keeps NPC quest-accept dialogue choices concise without text reward walls in choice.hint', () => {
+    const hero = createNewPlayer('GarrickRecruit', 'knight', { startOnTutorial: true });
+    hero.quests = {
+      quest_tut_01_awakening: { status: 'completed', stage: 2 }
+    };
+    const garrick = TUTORIAL_ISLAND_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_captain')!;
+    const dlg = buildNpcDialogue(hero, garrick);
+    expect(dlg).not.toBeNull();
+    const acceptChoice = dlg!.choices.find((c) => c.action === 'accept_quest');
+    expect(acceptChoice).toBeDefined();
+    expect(acceptChoice!.label).toBe('Begin Combat Training');
+    expect(acceptChoice!.hint).toBeUndefined();
+  });
 });
+
 

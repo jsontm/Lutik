@@ -5061,7 +5061,6 @@ export function buildNpcDialogue(
       tone: 'quest',
       badge,
       disabled: false,
-      hint: `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}`,
       conversation,
       continuationConversation,
       topicContinuations

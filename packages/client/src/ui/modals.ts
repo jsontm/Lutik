@@ -5779,16 +5779,34 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
             .join('')
         : '<span class="quest-req-chip met">✓ None — ready to begin</span>';
 
-    const rewardItemsHtml = (q.rewards.items ?? [])
-      .map((entry) => {
+    const allRewardItems = [
+      ...(q.rewards.classItems?.[player.classId] ?? []),
+      ...(q.rewards.items ?? [])
+    ];
+    const rewardItemsHtml = allRewardItems
+      .map((entry, idx) => {
         const tpl = ITEM_TEMPLATES[entry.templateId];
         if (!tpl) return '';
         const qty = entry.quantity ?? 1;
+        const rarity: Rarity = tpl.defaultRarity ?? 'common';
+        const r = RARITY_TABLE[rarity];
         return `
-          <span class="quest-reward-item">
-            <img src="${getItemSpriteDataUrl(tpl.id)}" alt="" class="cook-ing-icon" draggable="false" />
-            ${qty > 1 ? `${qty}× ` : ''}${esc(tpl.name)}
-          </span>`;
+          <button
+            type="button"
+            class="quest-reward-tile"
+            data-inspect-quest-reward="${esc(tpl.id)}"
+            data-reward-qty="${qty}"
+            data-reward-idx="${idx}"
+            data-tt-anchor="1"
+            data-tt-owner="quests"
+            data-base-border-color="${r.color}"
+            style="border-color:${r.color};"
+            title="${esc(tpl.name)}${qty > 1 ? ` ×${qty}` : ''} — Tap to inspect"
+            aria-label="${esc(tpl.name)}"
+          >
+            <img src="${getItemSpriteDataUrl(tpl.id)}" alt="" class="item-sprite-img" draggable="false" />
+            ${qty > 1 ? `<span class="quest-reward-qty">×${qty}</span>` : ''}
+          </button>`;
       })
       .join('');
 
@@ -5808,6 +5826,19 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         : q.isGrindHunt
           ? `<span class="quest-hunt-tag">HUNT BOUNTY</span>`
           : '';
+
+    const rewardMetaPills: string[] = [];
+    if (q.rewards.gold && q.rewards.gold > 0) rewardMetaPills.push(`${q.rewards.gold}g`);
+    if (q.rewards.xp && q.rewards.xp > 0) rewardMetaPills.push(`${q.rewards.xp} Hero XP`);
+    if (q.rewards.skillXp) {
+      for (const [skillId, amount] of Object.entries(q.rewards.skillXp)) {
+        if (amount && amount > 0) {
+          const skillName = skillId.charAt(0).toUpperCase() + skillId.slice(1);
+          rewardMetaPills.push(`+${amount} ${skillName} XP`);
+        }
+      }
+    }
+    if (q.rewards.questPoints > 0) rewardMetaPills.push(`${q.rewards.questPoints} QP`);
 
     container.innerHTML = `
       <div class="quest-detail-nav">
@@ -5845,15 +5876,79 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
       <div class="quest-section-box">
         <div class="section-heading">Rewards &amp; Unlocks</div>
-        <ul class="quest-reward-list">
-          ${q.rewards.summaryLines.map((line) => `<li>${esc(line)}</li>`).join('')}
-        </ul>
-        ${rewardItemsHtml ? `<div class="quest-reward-items-row">${rewardItemsHtml}</div>` : ''}
+        ${
+          rewardItemsHtml
+            ? `<div class="quest-reward-items-row" aria-label="Reward Loot Items">${rewardItemsHtml}</div>`
+            : ''
+        }
+        ${
+          rewardMetaPills.length > 0
+            ? `<div class="quest-reward-meta-row">${rewardMetaPills.map((p) => `<span class="quest-reward-meta-pill">${esc(p)}</span>`).join('')}</div>`
+            : ''
+        }
+        ${
+          !rewardItemsHtml && rewardMetaPills.length === 0
+            ? `<ul class="quest-reward-list">${q.rewards.summaryLines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`
+            : ''
+        }
         ${unlocksHtml ? `<div class="quest-unlocks-col">${unlocksHtml}</div>` : ''}
       </div>
     `;
 
+    bindEquipTooltipScrollDismiss(container, 'quests');
+    container.querySelectorAll<HTMLButtonElement>('[data-inspect-quest-reward]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tid = btn.dataset.inspectQuestReward!;
+        const qty = Number(btn.dataset.rewardQty ?? '1');
+        const idx = btn.dataset.rewardIdx ?? '0';
+        const tpl = ITEM_TEMPLATES[tid];
+        if (!tpl) return;
+        const ttKey = `qreward:${q.id}:${idx}:${tid}`;
+        if (modalUiState.activeEquipTooltipOwner === 'quests' && modalUiState.activeEquipTooltipKey === ttKey) {
+          dismissEquipTooltip('quests');
+          return;
+        }
+        const rarity: Rarity = tpl.defaultRarity ?? 'common';
+        const r = RARITY_TABLE[rarity];
+        const compareHtml =
+          tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
+            ? renderEquipCompareHtml(player, tpl.baseStats, tpl.slot, true)
+            : '';
+        const html = `
+          <div class="equip-tooltip-head">
+            ${renderItemIconTile(tpl.id, rarity, { compact: true, viewerClassId: player.classId })}
+            <div class="equip-tooltip-title-col">
+              <div class="equip-tooltip-title-row">
+                <strong style="color:${r.color}">${esc(tpl.name)}${qty > 1 ? ` ×${qty}` : ''}</strong>
+                <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+              </div>
+              <div class="equip-tooltip-badges">
+                ${renderItemClassBadge(tpl, player)}
+                <span class="item-rarity-pill" style="color:${r.color};">${esc(r.label)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="equip-tooltip-stats">${esc(tpl.description)}</div>
+          ${compareHtml}`;
+        mountAnchoredTooltip({
+          owner: 'quests',
+          key: ttKey,
+          anchorEl: btn,
+          html,
+          borderColor: r.color,
+          preferredSide: 'left',
+          ariaLabel: tpl.name,
+          bindEvents: (tooltipEl) => {
+            tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+              dismissEquipTooltip('quests');
+            });
+          }
+        });
+      });
+    });
+
     container.querySelector<HTMLButtonElement>('#btn-quest-back')?.addEventListener('click', () => {
+      dismissEquipTooltip('quests');
       ctx.onSelectQuest(null);
     });
     container.querySelector<HTMLButtonElement>('[data-pin-quest]')?.addEventListener('click', (ev) => {
