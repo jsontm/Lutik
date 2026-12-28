@@ -13409,6 +13409,13 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, true);
     this.clearTarget(sp);
+    // Gently align hero onto the front cauldron work lane so the Mortar -> Cauldron -> Vial Rack choreography starts cleanly!
+    const brewAlignX = Math.max(nearStation.x - 0.65, Math.min(nearStation.x + 0.65, sp.state.x));
+    const brewAlignY = nearStation.y + 1.12;
+    if (isBoxWalkable(zone.map, brewAlignX, brewAlignY)) {
+      sp.state.x = brewAlignX;
+      sp.state.y = brewAlignY;
+    }
     this.setPlayerAim(sp, nearStation.x - sp.state.x, nearStation.y - sp.state.y);
 
     const brewStats = computePlayerStats(sp.state, nowMs);
@@ -13499,6 +13506,13 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, true);
     this.clearTarget(sp);
+    // Gently align hero onto the front altar terrace so the 6-act Runic Attunement ritual starts cleanly!
+    const runeAlignX = Math.max(nearAltar.x - 0.65, Math.min(nearAltar.x + 0.65, sp.state.x));
+    const runeAlignY = nearAltar.y + 1.12;
+    if (isBoxWalkable(zone.map, runeAlignX, runeAlignY)) {
+      sp.state.x = runeAlignX;
+      sp.state.y = runeAlignY;
+    }
     this.setPlayerAim(sp, nearAltar.x - sp.state.x, nearAltar.y - sp.state.y);
 
     const rcStats = computePlayerStats(sp.state, nowMs);

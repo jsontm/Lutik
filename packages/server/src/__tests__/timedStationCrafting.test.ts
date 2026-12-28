@@ -24,24 +24,32 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
     const skilledPerch = computeStationCraftDurationMs(perchBase, 11, 1);
     const masterPerch = computeStationCraftDurationMs(perchBase, 25, 1);
 
-    expect(perchBase).toBeGreaterThanOrEqual(6000);
+    expect(perchBase).toBeGreaterThanOrEqual(7200);
     expect(novicePerch).toBeGreaterThan(skilledPerch);
     expect(skilledPerch).toBeGreaterThan(masterPerch);
-    expect(novicePerch).toBeGreaterThanOrEqual(7800);
-    expect(masterPerch).toBeGreaterThanOrEqual(6000);
+    expect(novicePerch).toBeGreaterThanOrEqual(9000);
+    expect(masterPerch).toBeGreaterThanOrEqual(7000);
 
     const bronzeRecipe = SMITHING_RECIPES.find((r) => r.id === 'smelt_bronze_bar')!;
     const bronzeBase = getSmithingRecipeDurationMs(bronzeRecipe);
-    expect(computeStationCraftDurationMs(bronzeBase, 1, 1)).toBeGreaterThanOrEqual(10_000);
-    expect(computeStationCraftDurationMs(bronzeBase, 40, 1)).toBeGreaterThanOrEqual(7800);
+    expect(computeStationCraftDurationMs(bronzeBase, 1, 1)).toBeGreaterThanOrEqual(12_000);
+    expect(computeStationCraftDurationMs(bronzeBase, 40, 1)).toBeGreaterThanOrEqual(9000);
+
+    // Forged weapons & armor take slightly longer to hammer/quench/grind and grant markedly higher leveling XP than bar smelting!
+    const bronzeSword = SMITHING_RECIPES.find((r) => r.id === 'smith_starfall_bronze_sword')!;
+    const mithrilBar = SMITHING_RECIPES.find((r) => r.id === 'smelt_mithril_bar')!;
+    const mithrilBlade = SMITHING_RECIPES.find((r) => r.id === 'smith_mithril_warblade')!;
+    expect(getSmithingRecipeDurationMs(bronzeSword)).toBeGreaterThan(bronzeBase);
+    expect(bronzeSword.xp).toBeGreaterThanOrEqual(Math.round(bronzeRecipe.xp * 2));
+    expect(mithrilBlade.xp).toBeGreaterThanOrEqual(Math.round(mithrilBar.xp * 1.7));
 
     const brewRecipe = HERBLORE_RECIPES.find((r) => r.id === 'brew_elixir_might')!;
     const brewBase = getHerbloreRecipeDurationMs(brewRecipe);
-    expect(computeStationCraftDurationMs(brewBase, 1, 1)).toBeGreaterThanOrEqual(7500);
+    expect(computeStationCraftDurationMs(brewBase, 1, 1)).toBeGreaterThanOrEqual(10_000);
 
     const runeRecipe = RUNECRAFTING_RECIPES.find((r) => r.id === 'craft_waystone_rune')!;
     const runeBase = getRunecraftingRecipeDurationMs(runeRecipe);
-    expect(computeStationCraftDurationMs(runeBase, 1, 1)).toBeGreaterThanOrEqual(7200);
+    expect(computeStationCraftDurationMs(runeBase, 1, 1)).toBeGreaterThanOrEqual(9800);
 
     expect(MAX_STATION_CRAFT_BATCH).toBeGreaterThanOrEqual(40);
   });

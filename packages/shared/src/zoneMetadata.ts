@@ -698,11 +698,11 @@ export function getResourceNodeColliders(
           { minX: nx + 1.58, maxX: nx + 2.3, minY: ny + 0.44, maxY: ny + 0.94 }
         ];
       }
-      // Outdoor Quarry Forge & Anvil + West Quench Barrel + East Sandstone Grindstone
+      // Outdoor Quarry Forge & Anvil + West Quench Barrel + Cast-Iron Mold Bench + Armor Stake + East Sandstone Grindstone
       return [
-        { minX: nx - 1.1, maxX: nx - 0.38, minY: ny + 0.44, maxY: ny + 0.94 },
-        { minX: nx - 0.2, maxX: nx + 1.2, minY: ny + 0.16, maxY: ny + 0.92 },
-        { minX: nx + 1.38, maxX: nx + 2.14, minY: ny + 0.44, maxY: ny + 0.94 }
+        { minX: nx - 1.48, maxX: nx - 0.62, minY: ny + 0.42, maxY: ny + 0.94 },
+        { minX: nx - 0.24, maxX: nx + 1.24, minY: ny + 0.16, maxY: ny + 0.92 },
+        { minX: nx + 1.32, maxX: nx + 2.42, minY: ny + 0.42, maxY: ny + 0.94 }
       ];
     }
     case 'fishing_spot':

@@ -64,14 +64,23 @@ import {
 } from '@lutik/shared';
 import { drawArchwayOverhead, drawArchwayPillars } from './archwayRenderer';
 import {
+  drawAnvilWorkpieceOverlay,
+  drawCampfirePrepBlock,
   drawCauldronGroundAndProps,
+  drawCompactKitchenServingShelf,
   drawForgeArchitecture,
   drawForgeGround,
   drawKitchenArchitecture,
   drawKitchenGround,
+  drawMoltenMoldGlowOverlay,
+  drawQuarryArmorStake,
+  drawQuarryIngotMoldBench,
   drawRuneAltarGroundAndProps,
+  getCauldronStationAnchors,
   getForgeLabelLiftPx,
+  getForgeStationAnchors,
   getKitchenLabelLiftPx,
+  getRuneAltarStationAnchors,
   resolveCauldronStationTheme,
   resolveForgeStationTheme,
   resolveKitchenStationTheme,
@@ -108,6 +117,14 @@ import {
   resolveSmithingSpectacle,
   type SmithingSpectacleFrame
 } from './smithingSpectacle';
+import {
+  resolveHerbloreSpectacle,
+  type HerbloreSpectacleFrame
+} from './herbloreSpectacle';
+import {
+  resolveRunecraftingSpectacle,
+  type RunecraftingSpectacleFrame
+} from './runecraftingSpectacle';
 import {
   getFishingToolPalette,
   getFishSpeciesProfile,
@@ -940,6 +957,16 @@ export class WorldRenderer {
   >();
   private readonly lastSmithBeatKey = new Map<string, string>();
   private readonly playerSmithWalkPos = new Map<
+    string,
+    { x: number; y: number; dist: number; stepCount: number; lastMs: number }
+  >();
+  private readonly lastHerbBeatKey = new Map<string, string>();
+  private readonly playerHerbWalkPos = new Map<
+    string,
+    { x: number; y: number; dist: number; stepCount: number; lastMs: number }
+  >();
+  private readonly lastRuneBeatKey = new Map<string, string>();
+  private readonly playerRuneWalkPos = new Map<
     string,
     { x: number; y: number; dist: number; stepCount: number; lastMs: number }
   >();
@@ -1851,6 +1878,10 @@ export class WorldRenderer {
     this.playerCookWalkPos.clear();
     this.lastSmithBeatKey.clear();
     this.playerSmithWalkPos.clear();
+    this.lastHerbBeatKey.clear();
+    this.playerHerbWalkPos.clear();
+    this.lastRuneBeatKey.clear();
+    this.playerRuneWalkPos.clear();
     this.locomotion.clear();
     this.exploredRiftLastPx = -999;
     this.exploredRiftLastPy = -999;
@@ -5866,11 +5897,17 @@ export class WorldRenderer {
       const nodeDist = Math.hypot(selfPos.x - node.x, selfPos.y - node.y);
       const nodeIsInteracting =
         this.nodeHitShake.has(node.id) || this.selfFishingVisual?.nodeId === node.id;
+      const isSelfCraftingAtStation =
+        Boolean(this.self?.activeSkill && this.self.skillNodeId === node.id) &&
+        (node.kind === 'campfire' ||
+          node.kind === 'anvil' ||
+          node.kind === 'cauldron' ||
+          node.kind === 'rune_altar');
       const baseLabelAlpha = computeResourceLabelAlpha({
         distTiles: nodeDist,
         isHovered: this.hoveredResourceNodeId === node.id,
         isInteracting: nodeIsInteracting,
-        isHidden: node.kind === 'fishing_spot' && !showFishingSpotLabels
+        isHidden: (node.kind === 'fishing_spot' && !showFishingSpotLabels) || isSelfCraftingAtStation
       });
       const isTutorialStation =
         isTutorialZoneId(this.map.id) &&
@@ -5879,10 +5916,10 @@ export class WorldRenderer {
           node.kind === 'cauldron' ||
           node.kind === 'rune_altar');
       const stationTutorialAlpha =
-        isTutorialStation && nodeDist <= 9.5
+        !isSelfCraftingAtStation && isTutorialStation && nodeDist <= 9.5
           ? Math.max(0, Math.min(0.86, 1 - Math.max(0, nodeDist - 5.5) / 4))
           : 0;
-      const nodeLabelAlpha = Math.max(baseLabelAlpha, stationTutorialAlpha);
+      const nodeLabelAlpha = isSelfCraftingAtStation ? 0 : Math.max(baseLabelAlpha, stationTutorialAlpha);
       const pushNodeLabel = (drawLabel: () => void) => {
         if (nodeLabelAlpha <= 0.02) return;
         const alpha = nodeLabelAlpha;
@@ -6030,7 +6067,7 @@ export class WorldRenderer {
         const ovenY = stationTier === 1 ? fireDrawY + drawH * 0.6 : fireDrawY + drawH * (isGrand ? 0.67 : 0.68);
         const boardX =
           stationTier === 1
-            ? cx - ts * 0.22
+            ? cx - ts * 0.62
             : isIndoor
               ? cx - ts * 1.72
               : isGrand
@@ -6038,7 +6075,7 @@ export class WorldRenderer {
                 : drawX + drawW * (12.5 / 54);
         const boardY =
           stationTier === 1
-            ? groundY - ts * 0.26
+            ? groundY - ts * 0.34
             : isIndoor
               ? groundY - ts * 0.78
               : isGrand
@@ -6066,6 +6103,23 @@ export class WorldRenderer {
             );
           }
         });
+
+        // Dedicated visible prep stump on Tier 1 wilderness campfires & side serving shelf on compact Field Kitchens!
+        if (stationTier === 1) {
+          yItems.push({
+            sortY: (node.y + 0.92) * ts,
+            draw: () => {
+              drawCampfirePrepBlock(ctx, cx - ts * 0.62, groundY, ts, kitchenTheme);
+            }
+          });
+        } else if (!isIndoor && !isGrand) {
+          yItems.push({
+            sortY: (node.y + 0.92) * ts,
+            draw: () => {
+              drawCompactKitchenServingShelf(ctx, cx + ts * 0.94, groundY, ts);
+            }
+          });
+        }
 
         // For Indoor Grand Tavern / Master Kitchens, render separate flanking Butcher Prep Island (West) & Copper Cauldron Range (East)!
         if (isIndoor) {
@@ -6679,6 +6733,7 @@ export class WorldRenderer {
 
         // Check if any hero is currently performing a multi-stage Smithing Spectacle at this foundry/smelter!
         let activeSmithSpec: SmithingSpectacleFrame | null = null;
+        let activeSmithArrived = false;
         for (const pl of this.snapshot.players) {
           const isPlSelf = pl.id === this.self?.id;
           const plSkill = isPlSelf ? (this.self.activeSkill ?? pl.activeSkill) : pl.activeSkill;
@@ -6703,11 +6758,19 @@ export class WorldRenderer {
               plNodeId ?? node.id,
               node.tierId
             );
+            const sw = this.playerSmithWalkPos.get(pl.id);
+            const curX = sw ? sw.x : pl.x;
+            const curY = sw ? sw.y : pl.y;
+            activeSmithArrived =
+              Math.hypot(node.x + activeSmithSpec.stationOffsetX - curX, node.y + activeSmithSpec.stationOffsetY - curY) <=
+              0.2;
             break;
           }
         }
+        const liveSmithSpec = activeSmithArrived ? activeSmithSpec : null;
 
         const forgeTheme = resolveForgeStationTheme(this.map.id, node.id, isIndoorFoundry, isSmelterStation);
+        const forgeAnchors = getForgeStationAnchors(forgeTheme);
 
         // 1. Biome-Integrated Organic Foundry/Quarry Ground (replaces pasted firebrick rectangles!)
         drawForgeGround(ctx, forgeTheme, cx, node.x, node.y, ts, now, Boolean(activeSmithSpec));
@@ -6730,15 +6793,15 @@ export class WorldRenderer {
         const smelterWingImg =
           this.atlas.objects.get(`smelter_${anvilFrame}`) ?? this.atlas.objects.get('smelter_0');
 
-        // 2. Render Dedicated Flanking Foundry Workstations so the hero walks to REAL visible stations!
+        // 2. Render Dedicated Flanking Foundry Workstations anchored directly from `getForgeStationAnchors`!
         if (isIndoorFoundry) {
           // Indoor Grand Master Foundry:
-          // Far-West Blast Smelter + Ingot Mold Table | Center Horned Anvil | East Armor Mandrel Bench | Far-East Grindstone & Quench Barrel!
+          // Far-West Blast Smelter + Ingot Mold Table | Center Horned Anvil | East Armor Mandrel Bench | Far-East Grindstone & Front-East Quench Barrel!
           yItems.push({
             sortY: (node.y + 0.94) * ts,
             draw: () => {
               ctx.save();
-              // West Blast Smelter Kiln + Animated Pumping Leather Bellows (centered at cx - 1.65*ts)
+              // West Blast Smelter Kiln + Animated Pumping Leather Bellows (centered at cx - 1.68*ts)
               if (smelterWingImg) {
                 const sw = ts * (smelterWingImg.width / 32);
                 const sh = ts * (smelterWingImg.height / 32);
@@ -6748,6 +6811,18 @@ export class WorldRenderer {
                 ctx.drawImage(anvilGlow, cx - ts * 1.75 - glR, cy - glR, glR * 2, glR * 2);
                 this.drawGroundedContactShadow(ctx, cx - ts * 1.68, groundY, sw * 0.46);
                 ctx.drawImage(this.sharp(smelterWingImg), sx, sy, sw, sh);
+                // Live glowing molten ingot fill inside the smelter's cast-iron mold table during smelt_pour!
+                if (liveSmithSpec?.stage === 'smelt_pour') {
+                  drawMoltenMoldGlowOverlay(
+                    ctx,
+                    cx + forgeAnchors.mold.x * ts,
+                    groundY - forgeAnchors.mold.yAbove * ts,
+                    ts,
+                    liveSmithSpec.moltenColors,
+                    liveSmithSpec.stageProgress,
+                    now
+                  );
+                }
                 // Living pumping double-board leather bellows feeding air & sparks into the Blast Smelter!
                 this.drawForgeBellowsMotion(
                   ctx,
@@ -6777,7 +6852,7 @@ export class WorldRenderer {
               ctx.fillStyle = '#b8763e';
               ctx.fillRect(bx + 1, by + Math.round(bh * 0.14), bw - 2, Math.max(2, Math.round(bh * 0.08)));
               // Curved steel breastplate blank + brass rivets + iron shaping stake on bench top!
-              const plateCol = activeSmithSpec?.stage === 'armor_rivet' ? activeSmithSpec.sheenColor : '#94a3b8';
+              const plateCol = liveSmithSpec?.stage === 'armor_rivet' ? liveSmithSpec.sheenColor : '#94a3b8';
               ctx.fillStyle = '#1e293b';
               ctx.fillRect(bx + 5, by + Math.round(bh * 0.04), Math.round(bw * 0.42), Math.round(bh * 0.24));
               ctx.fillStyle = plateCol;
@@ -6793,9 +6868,9 @@ export class WorldRenderer {
               // Far-East Pedaled Sandstone Grindstone Wheel with continuous spinning wheel & sparks!
               if (grindPropImg) {
                 const grindGroundY = (node.y + 0.78) * ts;
-                const gx = cx + ts * 2.26 - ts * 0.52;
+                const gx = cx + forgeAnchors.grindstone.x * ts - ts * 0.52;
                 const gy = grindGroundY - ts * 0.96;
-                this.drawGroundedContactShadow(ctx, cx + ts * 2.26, grindGroundY, ts * 0.36);
+                this.drawGroundedContactShadow(ctx, cx + forgeAnchors.grindstone.x * ts, grindGroundY, ts * 0.36);
                 ctx.drawImage(this.sharp(grindPropImg), gx, gy, ts, ts);
                 this.drawGrindstoneMotion(
                   ctx,
@@ -6804,7 +6879,7 @@ export class WorldRenderer {
                   ts,
                   now,
                   node.x,
-                  activeSmithSpec?.stage === 'forge_grind'
+                  liveSmithSpec?.stage === 'forge_grind'
                 );
               }
               ctx.restore();
@@ -6812,13 +6887,13 @@ export class WorldRenderer {
           });
           // Front-East Oak Quench Barrel cleanly seated on lower-east foundry apron with rising steam wisps!
           if (quenchPropImg) {
-            const qy = (node.y + 1.68) * ts;
+            const qy = groundY + (forgeAnchors.quench.groundDy ?? 0.72) * ts;
             yItems.push({
-              sortY: (node.y + 1.68) * ts,
+              sortY: qy,
               draw: () => {
                 ctx.save();
-                const qx = cx + ts * 2.42 - ts * 0.5;
-                this.drawGroundedContactShadow(ctx, cx + ts * 2.42, qy, ts * 0.34);
+                const qx = cx + forgeAnchors.quench.x * ts - ts * 0.5;
+                this.drawGroundedContactShadow(ctx, cx + forgeAnchors.quench.x * ts, qy, ts * 0.34);
                 ctx.drawImage(this.sharp(quenchPropImg), qx, qy - ts * 0.94, ts, ts);
                 this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, qy - ts * 0.66, ts, now, node.x + 1.1);
                 ctx.restore();
@@ -6841,8 +6916,8 @@ export class WorldRenderer {
                 1
               );
               if (quenchPropImg) {
-                const qx = cx + ts * 1.44 - ts * 0.5;
-                this.drawGroundedContactShadow(ctx, cx + ts * 1.44, groundY, ts * 0.34);
+                const qx = cx + forgeAnchors.quench.x * ts - ts * 0.5;
+                this.drawGroundedContactShadow(ctx, cx + forgeAnchors.quench.x * ts, groundY, ts * 0.34);
                 ctx.drawImage(this.sharp(quenchPropImg), qx, groundY - ts * 0.94, ts, ts);
                 this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, groundY - ts * 0.66, ts, now, node.x + 2.5);
               }
@@ -6850,39 +6925,68 @@ export class WorldRenderer {
             }
           });
         } else {
-          // Outdoor Quarry Forge & Anvil: Pumping Bellows + Steaming Quench Barrel + Spinning Grindstone!
+          // Outdoor Quarry Forge & Anvil (Starfall Quarry & Ironpeak Forge):
+          // West Quench Barrel (-1.56t) | Cast-Iron Ingot Mold Bench (-0.96t) | Rear-Left Bellows
+          // | Center Furnace & Horned Anvil | Compact Armor Riveting Stake (+0.96t) | East Sandstone Grindstone (+1.56t)!
           yItems.push({
-            sortY: (node.y + 0.95) * ts,
+            sortY: (node.y + 0.93) * ts,
             draw: () => {
               ctx.save();
+              // Rear-left pumping quarry bellows tucked neatly into furnace side tuyere
               this.drawForgeBellowsMotion(
                 ctx,
-                cx - ts * 0.88,
-                groundY - ts * 0.54,
-                ts * 0.85,
+                cx - ts * 0.84,
+                groundY - ts * 0.62,
+                ts * 0.8,
                 now,
                 Boolean(activeSmithSpec),
                 1
               );
               if (quenchPropImg) {
-                const qx = cx - ts * 1.24 - ts * 0.5;
-                this.drawGroundedContactShadow(ctx, cx - ts * 1.24, groundY, ts * 0.34);
+                const qx = cx + forgeAnchors.quench.x * ts - ts * 0.5;
+                this.drawGroundedContactShadow(ctx, cx + forgeAnchors.quench.x * ts, groundY, ts * 0.34);
                 ctx.drawImage(this.sharp(quenchPropImg), qx, groundY - ts * 0.94, ts, ts);
                 this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, groundY - ts * 0.66, ts, now, node.x);
               }
+              // Dedicated Cast-Iron Ingot Mold Bench — recessed bar molds dynamically fill during smelt_pour!
+              drawQuarryIngotMoldBench(
+                ctx,
+                cx + forgeAnchors.mold.x * ts,
+                groundY,
+                ts,
+                liveSmithSpec?.stage === 'smelt_pour' ? liveSmithSpec.moltenColors : null,
+                liveSmithSpec?.stage === 'smelt_pour' ? liveSmithSpec.stageProgress : 0,
+                now
+              );
+              // Compact Armorer's Iron Riveting Stake — curved metal plate appears during armor_rivet!
+              drawQuarryArmorStake(
+                ctx,
+                cx + forgeAnchors.armorBench.x * ts,
+                groundY,
+                ts,
+                liveSmithSpec?.stage === 'armor_rivet' ? liveSmithSpec.sheenColor : null
+              );
               if (grindPropImg) {
-                const gx = cx + ts * 1.26 - ts * 0.5;
+                const gx = cx + forgeAnchors.grindstone.x * ts - ts * 0.5;
                 const gy = groundY - ts * 0.94;
-                this.drawGroundedContactShadow(ctx, cx + ts * 1.26, groundY, ts * 0.36);
+                this.drawGroundedContactShadow(ctx, cx + forgeAnchors.grindstone.x * ts, groundY, ts * 0.36);
                 ctx.drawImage(this.sharp(grindPropImg), gx, gy, ts, ts);
-                this.drawGrindstoneMotion(ctx, gx + ts * 0.5, gy + ts * 0.42, ts, now, node.x + 4, false);
+                this.drawGrindstoneMotion(
+                  ctx,
+                  gx + ts * 0.5,
+                  gy + ts * 0.42,
+                  ts,
+                  now,
+                  node.x + 4,
+                  liveSmithSpec?.stage === 'forge_grind'
+                );
               }
               ctx.restore();
             }
           });
         }
 
-        // 3. Central Station Sprite (Blast Smelter Kiln OR Furnace & Horned Anvil) + Roaring Chimney Sparks!
+        // 3. Central Station Sprite (Blast Smelter Kiln OR Furnace & Horned Anvil) + Live Workpiece & Chimney Sparks!
         yItems.push({
           sortY: (node.y + 0.96) * ts,
           draw: () => {
@@ -6902,6 +7006,37 @@ export class WorldRenderer {
               ctx.drawImage(this.sharp(anvilImg), cx - drawW / 2, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 17 + node.y * 5);
+
+            // Live glowing molten mold fill directly inside outdoor Blast Smelter's Cast-Iron Mold Table!
+            if (isSmelterStation && liveSmithSpec?.stage === 'smelt_pour') {
+              drawMoltenMoldGlowOverlay(
+                ctx,
+                cx + forgeAnchors.mold.x * ts,
+                groundY - forgeAnchors.mold.yAbove * ts,
+                ts,
+                liveSmithSpec.moltenColors,
+                liveSmithSpec.stageProgress,
+                now
+              );
+            }
+            // Live discipline-shaped glowing workpiece resting squarely ON TOP of the horned anvil face!
+            if (
+              !isSmelterStation &&
+              liveSmithSpec &&
+              (liveSmithSpec.stage === 'forge_hammer' || liveSmithSpec.stage === 'armor_shape')
+            ) {
+              drawAnvilWorkpieceOverlay(
+                ctx,
+                cx + forgeAnchors.anvil.x * ts,
+                groundY - forgeAnchors.anvil.yAbove * ts,
+                ts,
+                liveSmithSpec.discipline,
+                liveSmithSpec.moltenColors,
+                liveSmithSpec.sheenColor,
+                liveSmithSpec.pose === 'skill_smith_strike',
+                now
+              );
+            }
 
             // Crisp rising pixel chimney embers & soot plumes (boosted in metal color during active smithing!)
             const emberCount = isHeating ? 6 : isSmelterStation ? 5 : 3;
@@ -7052,13 +7187,66 @@ export class WorldRenderer {
         const baseHalfW = drawW * cauldronMetrics.baseHalfWFrac;
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
         const cauldronTheme = resolveCauldronStationTheme(this.map.id, node.id);
-        drawCauldronGroundAndProps(ctx, cauldronTheme, cx, groundY, ts, now);
+
+        // Detect live multi-stage Herblore Alchemy Spectacle at this cauldron!
+        let activeHerbSpec: HerbloreSpectacleFrame | null = null;
+        let activeBrewerArrived = false;
+        for (const pl of this.snapshot.players) {
+          const isPlSelf = pl.id === this.self?.id;
+          const plSkill = isPlSelf ? (this.self.activeSkill ?? pl.activeSkill) : pl.activeSkill;
+          const plUntil = isPlSelf ? (this.self.skillAnimUntil ?? pl.skillAnimUntil) : pl.skillAnimUntil;
+          const plStart = isPlSelf ? (this.self.skillAnimStartedAt ?? pl.skillAnimStartedAt) : pl.skillAnimStartedAt;
+          const plTx = isPlSelf ? (this.self.skillTargetX ?? pl.skillTargetX) : pl.skillTargetX;
+          const plTy = isPlSelf ? (this.self.skillTargetY ?? pl.skillTargetY) : pl.skillTargetY;
+          const plItemId = isPlSelf ? (this.self.skillActivityIcon ?? pl.skillActivityIcon) : pl.skillActivityIcon;
+          const plVariant = isPlSelf ? (this.self.skillAnimVariant ?? pl.skillAnimVariant) : pl.skillAnimVariant;
+          if (
+            plSkill === 'herblore' &&
+            plVariant === 'brew' &&
+            plTx === node.x &&
+            plTy === node.y &&
+            (!plUntil || plUntil > serverNowForNodes)
+          ) {
+            activeHerbSpec = resolveHerbloreSpectacle(
+              serverNowForNodes,
+              plStart,
+              plUntil,
+              isPlSelf ? this.self.skillActivityLabel : null,
+              plItemId
+            );
+            const hw = this.playerHerbWalkPos.get(pl.id);
+            const curX = hw ? hw.x : pl.x;
+            const curY = hw ? hw.y : pl.y;
+            activeBrewerArrived =
+              Math.hypot(node.x + activeHerbSpec.stationOffsetX - curX, node.y + activeHerbSpec.stationOffsetY - curY) <=
+              0.2;
+            break;
+          }
+        }
+        const liveHerbSpec = activeBrewerArrived ? activeHerbSpec : null;
+        drawCauldronGroundAndProps(
+          ctx,
+          cauldronTheme,
+          cx,
+          groundY,
+          ts,
+          now,
+          liveHerbSpec
+            ? {
+                stage: liveHerbSpec.stage,
+                stageProgress: liveHerbSpec.stageProgress,
+                brewColor: liveHerbSpec.brewColor,
+                brewHi: liveHerbSpec.brewHi,
+                herbColor: liveHerbSpec.herbColor
+              }
+            : null
+        );
 
         yItems.push({
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
-            const pulse = 0.85 + 0.15 * Math.sin(now / 180 + node.x);
+            const pulse = (liveHerbSpec ? 1.05 : 0.85) + 0.15 * Math.sin(now / (liveHerbSpec ? 120 : 180) + node.x);
             const r = ts * 1.02 * pulse;
             ctx.drawImage(cauldronGlow, cx - r, cy - r, r * 2, r * 2);
 
@@ -7067,14 +7255,39 @@ export class WorldRenderer {
               ctx.drawImage(this.sharp(cauldronImg), cx - drawW / 2, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 23 + node.y * 5);
-            // Rising crisp pixel alchemy bubbles
-            for (let b = 0; b < 3; b++) {
-              const ph = (now / 1150 + b * 0.33) % 1;
-              const bx = cx + Math.sin(ph * 5 + b * 2) * 5;
-              const by = topY + ts * 0.2 - ph * ts * 0.55;
-              ctx.globalAlpha = (1 - ph) * 0.84;
-              ctx.fillStyle = b === 0 ? '#86efac' : b === 1 ? '#bbf7d0' : '#fde047';
-              ctx.fillRect(Math.round(bx), Math.round(by), b === 1 ? 2 : 3, b === 1 ? 2 : 3);
+
+            // Live potion-tinted simmering liquid surface inside the cauldron rim during active brewing!
+            const cauldronAnchors = getCauldronStationAnchors();
+            const rimY = groundY - cauldronAnchors.cauldronRim.yAbove * ts;
+            if (liveHerbSpec && liveHerbSpec.stage !== 'herb_grind') {
+              ctx.fillStyle = liveHerbSpec.brewColor;
+              ctx.beginPath();
+              ctx.ellipse(cx, rimY, ts * 0.21, ts * 0.065, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = liveHerbSpec.brewHi;
+              const swirlX = Math.sin(now / 150) * ts * 0.08;
+              ctx.fillRect(Math.round(cx + swirlX - 3), Math.round(rimY - 1), 6, 2);
+            }
+
+            // Rising crisp pixel alchemy bubbles (tinted to the exact brewed potion color!)
+            const bubCount = liveHerbSpec?.stage === 'cauldron_stir' || liveHerbSpec?.stage === 'cauldron_infuse' ? 6 : 3;
+            for (let b = 0; b < bubCount; b++) {
+              const ph = (now / (liveHerbSpec ? 820 : 1150) + b / bubCount) % 1;
+              const bx = cx + Math.sin(ph * 5 + b * 2) * (liveHerbSpec ? 6 : 5);
+              const by = rimY - ph * ts * (liveHerbSpec ? 0.64 : 0.52);
+              ctx.globalAlpha = (1 - ph) * 0.88;
+              ctx.fillStyle = liveHerbSpec
+                ? b % 3 === 0
+                  ? liveHerbSpec.brewColor
+                  : b % 3 === 1
+                    ? liveHerbSpec.brewHi
+                    : '#ffffff'
+                : b === 0
+                  ? '#86efac'
+                  : b === 1
+                    ? '#bbf7d0'
+                    : '#fde047';
+              ctx.fillRect(Math.round(bx), Math.round(by), b % 2 === 1 ? 2 : 3, b % 2 === 1 ? 2 : 3);
             }
             ctx.restore();
           }
@@ -7183,13 +7396,66 @@ export class WorldRenderer {
         const baseHalfW = drawW * altarMetrics.baseHalfWFrac;
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
         const altarTheme = resolveRuneAltarStationTheme(this.map.id, node.id);
-        drawRuneAltarGroundAndProps(ctx, altarTheme, cx, groundY, ts, now);
+
+        // Detect live multi-stage Runecrafting Attunement Spectacle at this altar!
+        let activeRuneSpec: RunecraftingSpectacleFrame | null = null;
+        let activeRuneArrived = false;
+        for (const pl of this.snapshot.players) {
+          const isPlSelf = pl.id === this.self?.id;
+          const plSkill = isPlSelf ? (this.self.activeSkill ?? pl.activeSkill) : pl.activeSkill;
+          const plUntil = isPlSelf ? (this.self.skillAnimUntil ?? pl.skillAnimUntil) : pl.skillAnimUntil;
+          const plStart = isPlSelf ? (this.self.skillAnimStartedAt ?? pl.skillAnimStartedAt) : pl.skillAnimStartedAt;
+          const plTx = isPlSelf ? (this.self.skillTargetX ?? pl.skillTargetX) : pl.skillTargetX;
+          const plTy = isPlSelf ? (this.self.skillTargetY ?? pl.skillTargetY) : pl.skillTargetY;
+          const plItemId = isPlSelf ? (this.self.skillActivityIcon ?? pl.skillActivityIcon) : pl.skillActivityIcon;
+          const plVariant = isPlSelf ? (this.self.skillAnimVariant ?? pl.skillAnimVariant) : pl.skillAnimVariant;
+          if (
+            plSkill === 'runecrafting' &&
+            plVariant === 'imbue' &&
+            plTx === node.x &&
+            plTy === node.y &&
+            (!plUntil || plUntil > serverNowForNodes)
+          ) {
+            activeRuneSpec = resolveRunecraftingSpectacle(
+              serverNowForNodes,
+              plStart,
+              plUntil,
+              isPlSelf ? this.self.skillActivityLabel : null,
+              plItemId
+            );
+            const rw = this.playerRuneWalkPos.get(pl.id);
+            const curX = rw ? rw.x : pl.x;
+            const curY = rw ? rw.y : pl.y;
+            activeRuneArrived =
+              Math.hypot(node.x + activeRuneSpec.stationOffsetX - curX, node.y + activeRuneSpec.stationOffsetY - curY) <=
+              0.2;
+            break;
+          }
+        }
+        const liveRuneSpec = activeRuneArrived ? activeRuneSpec : null;
+        drawRuneAltarGroundAndProps(
+          ctx,
+          altarTheme,
+          cx,
+          groundY,
+          ts,
+          now,
+          liveRuneSpec
+            ? {
+                stage: liveRuneSpec.stage,
+                stageProgress: liveRuneSpec.stageProgress,
+                primaryColor: liveRuneSpec.primaryColor,
+                glowColor: liveRuneSpec.glowColor,
+                coreColor: liveRuneSpec.coreColor
+              }
+            : null
+        );
 
         yItems.push({
           sortY: (node.y + 0.96) * ts,
           draw: () => {
             ctx.save();
-            const pulse = 0.86 + 0.14 * Math.sin(now / 240 + node.x);
+            const pulse = (liveRuneSpec ? 1.08 : 0.86) + 0.14 * Math.sin(now / (liveRuneSpec ? 130 : 240) + node.x);
             const r = ts * 1.15 * pulse;
             ctx.drawImage(altarGlow, cx - r, cy - r, r * 2, r * 2);
 
@@ -7198,13 +7464,68 @@ export class WorldRenderer {
               ctx.drawImage(this.sharp(altarImg), cx - drawW / 2, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 29 + node.y * 3);
-            // Orbiting sanctuary rune sparks around the levitating crystal
-            for (let rIdx = 0; rIdx < 2; rIdx++) {
-              const ang = now / 520 + rIdx * Math.PI;
-              const rx = cx + Math.cos(ang) * (ts * 0.3);
-              const ry = topY + ts * 0.24 + Math.sin(ang) * (ts * 0.1);
-              ctx.fillStyle = rIdx === 0 ? '#e9d5ff' : '#7dd3fc';
-              ctx.fillRect(Math.round(rx), Math.round(ry), 2, 2);
+
+            const altarAnchors = getRuneAltarStationAnchors();
+            const daisY = groundY - altarAnchors.dais.yAbove * ts;
+            const crystalY = groundY - altarAnchors.crystal.yAbove * ts;
+
+            // Glowing raw essence shard placed visibly ON the carved altar dais & illuminated elemental runestones!
+            if (liveRuneSpec) {
+              const pCol = liveRuneSpec.primaryColor;
+              const cCol = liveRuneSpec.coreColor;
+              // Elemental light on the altar's West & East corner runestones as they get inscribed!
+              const westLit = liveRuneSpec.stage !== 'place_essence';
+              const eastLit =
+                liveRuneSpec.stage === 'inscribe_east' ||
+                liveRuneSpec.stage === 'channel_surge' ||
+                liveRuneSpec.stage === 'bind_rune' ||
+                liveRuneSpec.stage === 'rune_reveal';
+              if (westLit) {
+                const wx = Math.round(cx + altarAnchors.westPillar.x * ts);
+                const wy = Math.round(groundY - altarAnchors.westPillar.yAbove * ts);
+                ctx.fillStyle = pCol;
+                ctx.fillRect(wx - 2, wy - 2, 4, 4);
+                ctx.fillStyle = cCol;
+                ctx.fillRect(wx - 1, wy - 1, 2, 2);
+              }
+              if (eastLit) {
+                const ex = Math.round(cx + altarAnchors.eastPillar.x * ts);
+                const ey = Math.round(groundY - altarAnchors.eastPillar.yAbove * ts);
+                ctx.fillStyle = pCol;
+                ctx.fillRect(ex - 2, ey - 2, 4, 4);
+                ctx.fillStyle = cCol;
+                ctx.fillRect(ex - 1, ey - 1, 2, 2);
+              }
+              // Placed essence crystal shimmering squarely on top of the altar dais before final reveal!
+              if (liveRuneSpec.stage !== 'rune_reveal') {
+                const hover =
+                  liveRuneSpec.stage === 'channel_surge' || liveRuneSpec.stage === 'bind_rune'
+                    ? 3 + Math.sin(now / 110) * 2
+                    : 0;
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(Math.round(cx - 4), Math.round(daisY - 6 - hover), 8, 7);
+                ctx.fillStyle = pCol;
+                ctx.fillRect(Math.round(cx - 3), Math.round(daisY - 5 - hover), 6, 5);
+                ctx.fillStyle = cCol;
+                ctx.fillRect(Math.round(cx - 1), Math.round(daisY - 4 - hover), 2, 3);
+              }
+            }
+
+            // Orbiting sanctuary rune sparks around the levitating crystal (accelerating & element-colored while attuning!)
+            const orbCount = liveRuneSpec ? 4 : 2;
+            const orbSpeed = liveRuneSpec?.stage === 'channel_surge' || liveRuneSpec?.stage === 'bind_rune' ? 210 : 520;
+            for (let rIdx = 0; rIdx < orbCount; rIdx++) {
+              const ang = now / orbSpeed + (rIdx * Math.PI * 2) / orbCount;
+              const rx = cx + Math.cos(ang) * (ts * (liveRuneSpec ? 0.34 : 0.3));
+              const ry = crystalY + Math.sin(ang) * (ts * 0.12);
+              ctx.fillStyle = liveRuneSpec
+                ? rIdx % 2 === 0
+                  ? liveRuneSpec.primaryColor
+                  : liveRuneSpec.coreColor
+                : rIdx === 0
+                  ? '#e9d5ff'
+                  : '#7dd3fc';
+              ctx.fillRect(Math.round(rx), Math.round(ry), liveRuneSpec ? 3 : 2, liveRuneSpec ? 3 : 2);
             }
             ctx.restore();
           }
@@ -8757,8 +9078,7 @@ export class WorldRenderer {
         } else {
           cw.x = workTargetX;
           cw.y = workTargetY;
-          // Face cleanly toward the active workstation (right-facing reads clearest for cleaver, logs, peel, cauldron & platter!)
-          facingLeft = false;
+          facingLeft = cookSpec.facingLeft;
         }
         cookWalkTile = { x: cw.x, y: cw.y };
 
@@ -8851,7 +9171,7 @@ export class WorldRenderer {
         } else {
           sw.x = workTargetX;
           sw.y = workTargetY;
-          facingLeft = false;
+          facingLeft = smithSpec.facingLeft;
         }
         smithWalkTile = { x: sw.x, y: sw.y };
 
@@ -8889,6 +9209,152 @@ export class WorldRenderer {
         this.playerSmithWalkPos.delete(p.id);
       }
 
+      // Resolve live 5-Stage Multi-Station Herblore Alchemy Spectacle (Mortar -> Infuse -> Cauldron Stir -> Vial Rack -> Reveal)!
+      let herbSpec: HerbloreSpectacleFrame | null = null;
+      let herbWalkTile: { x: number; y: number } | null = null;
+      let isHerbWalking = false;
+      let herbWalkFrameIdx = 0;
+      const herbAnimVariant = isSelf ? (this.self.skillAnimVariant ?? p.skillAnimVariant) : p.skillAnimVariant;
+      if (
+        activeNonFishSkill === 'herblore' &&
+        herbAnimVariant === 'brew' &&
+        typeof p.skillTargetX === 'number' &&
+        typeof p.skillTargetY === 'number'
+      ) {
+        const herbStart = isSelf ? (this.self.skillAnimStartedAt ?? p.skillAnimStartedAt) : p.skillAnimStartedAt;
+        const herbUntil = isSelf ? (this.self.skillAnimUntil ?? p.skillAnimUntil) : p.skillAnimUntil;
+        const herbLabel = isSelf ? this.self.skillActivityLabel : null;
+        const herbItemId = isSelf ? (this.self.skillActivityIcon ?? p.skillActivityIcon) : p.skillActivityIcon;
+        herbSpec = resolveHerbloreSpectacle(serverNow, herbStart, herbUntil, herbLabel, herbItemId);
+
+        const workTargetX = p.skillTargetX + herbSpec.stationOffsetX;
+        const workTargetY = p.skillTargetY + herbSpec.stationOffsetY;
+        let hw = this.playerHerbWalkPos.get(p.id);
+        if (!hw || now - hw.lastMs > 1200) {
+          hw = { x: vp.x, y: vp.y, dist: 0, stepCount: 0, lastMs: now };
+          this.playerHerbWalkPos.set(p.id, hw);
+        }
+        const hwDt = Math.min(0.1, Math.max(0.001, (now - hw.lastMs) / 1000));
+        hw.lastMs = now;
+        const dxH = workTargetX - hw.x;
+        const dyH = workTargetY - hw.y;
+        const distH = Math.hypot(dxH, dyH);
+        if (distH > 0.08) {
+          isHerbWalking = true;
+          const step = Math.min(distH, 3.6 * hwDt);
+          const prevPhase = Math.floor(hw.dist * 3.5);
+          hw.x += (dxH / distH) * step;
+          hw.y += (dyH / distH) * step;
+          hw.dist += step;
+          const nextPhase = Math.floor(hw.dist * 3.5);
+          herbWalkFrameIdx = nextPhase % 4;
+          if (isSelf && nextPhase > prevPhase && nextPhase % 2 === 0) {
+            hw.stepCount += 1;
+            audio.playFootstep('stone', hw.stepCount);
+          }
+          if (Math.abs(dxH) > 0.02) {
+            facingLeft = dxH < 0;
+          }
+        } else {
+          hw.x = workTargetX;
+          hw.y = workTargetY;
+          facingLeft = herbSpec.facingLeft;
+        }
+        herbWalkTile = { x: hw.x, y: hw.y };
+
+        if (isSelf && !isHerbWalking) {
+          const beatKey = `${herbStart ?? 0}:${herbSpec.stage}:${herbSpec.beatIndex}`;
+          if (this.lastHerbBeatKey.get(p.id) !== beatKey) {
+            this.lastHerbBeatKey.set(p.id, beatKey);
+            if (herbSpec.stage === 'herb_grind' && herbSpec.pose === 'skill_brew_grind_b') {
+              audio.playCookChop();
+            } else if (herbSpec.stage === 'cauldron_infuse') {
+              audio.playCookSpice();
+            } else if (herbSpec.stage === 'cauldron_stir' && herbSpec.pose === 'skill_brew_stir_a') {
+              audio.playCookStew();
+            } else if (herbSpec.stage === 'vial_bottle') {
+              audio.playAlchemyBrew();
+            } else if (herbSpec.stage === 'brew_reveal') {
+              audio.playCookServe();
+            }
+          }
+        }
+      } else {
+        this.lastHerbBeatKey.delete(p.id);
+        this.playerHerbWalkPos.delete(p.id);
+      }
+
+      // Resolve live 6-Act Multi-Station Runecrafting Altar Spectacle (Place Essence -> Inscribe West/East -> Channel -> Bind -> Reveal)!
+      let runeSpec: RunecraftingSpectacleFrame | null = null;
+      let runeWalkTile: { x: number; y: number } | null = null;
+      let isRuneWalking = false;
+      let runeWalkFrameIdx = 0;
+      const runeAnimVariant = isSelf ? (this.self.skillAnimVariant ?? p.skillAnimVariant) : p.skillAnimVariant;
+      if (
+        activeNonFishSkill === 'runecrafting' &&
+        runeAnimVariant === 'imbue' &&
+        typeof p.skillTargetX === 'number' &&
+        typeof p.skillTargetY === 'number'
+      ) {
+        const runeStart = isSelf ? (this.self.skillAnimStartedAt ?? p.skillAnimStartedAt) : p.skillAnimStartedAt;
+        const runeUntil = isSelf ? (this.self.skillAnimUntil ?? p.skillAnimUntil) : p.skillAnimUntil;
+        const runeLabel = isSelf ? this.self.skillActivityLabel : null;
+        const runeItemId = isSelf ? (this.self.skillActivityIcon ?? p.skillActivityIcon) : p.skillActivityIcon;
+        runeSpec = resolveRunecraftingSpectacle(serverNow, runeStart, runeUntil, runeLabel, runeItemId);
+
+        const workTargetX = p.skillTargetX + runeSpec.stationOffsetX;
+        const workTargetY = p.skillTargetY + runeSpec.stationOffsetY;
+        let rw = this.playerRuneWalkPos.get(p.id);
+        if (!rw || now - rw.lastMs > 1200) {
+          rw = { x: vp.x, y: vp.y, dist: 0, stepCount: 0, lastMs: now };
+          this.playerRuneWalkPos.set(p.id, rw);
+        }
+        const rwDt = Math.min(0.1, Math.max(0.001, (now - rw.lastMs) / 1000));
+        rw.lastMs = now;
+        const dxR = workTargetX - rw.x;
+        const dyR = workTargetY - rw.y;
+        const distR = Math.hypot(dxR, dyR);
+        if (distR > 0.08) {
+          isRuneWalking = true;
+          const step = Math.min(distR, 3.8 * rwDt);
+          const prevPhase = Math.floor(rw.dist * 3.5);
+          rw.x += (dxR / distR) * step;
+          rw.y += (dyR / distR) * step;
+          rw.dist += step;
+          const nextPhase = Math.floor(rw.dist * 3.5);
+          runeWalkFrameIdx = nextPhase % 4;
+          if (isSelf && nextPhase > prevPhase && nextPhase % 2 === 0) {
+            rw.stepCount += 1;
+            audio.playFootstep('stone', rw.stepCount);
+          }
+          if (Math.abs(dxR) > 0.02) {
+            facingLeft = dxR < 0;
+          }
+        } else {
+          rw.x = workTargetX;
+          rw.y = workTargetY;
+          facingLeft = runeSpec.facingLeft;
+        }
+        runeWalkTile = { x: rw.x, y: rw.y };
+
+        if (isSelf && !isRuneWalking) {
+          const beatKey = `${runeStart ?? 0}:${runeSpec.stage}:${runeSpec.beatIndex}`;
+          if (this.lastRuneBeatKey.get(p.id) !== beatKey) {
+            this.lastRuneBeatKey.set(p.id, beatKey);
+            if (runeSpec.stage === 'inscribe_west' || runeSpec.stage === 'inscribe_east') {
+              if (runeSpec.pose === 'skill_rune_inscribe_b') audio.playRuneSiphon(false);
+            } else if (runeSpec.stage === 'channel_surge' && runeSpec.pose === 'skill_rune_pulse') {
+              audio.playRuneSiphon(true);
+            } else if (runeSpec.stage === 'bind_rune' || runeSpec.stage === 'rune_reveal') {
+              audio.playRuneAttune();
+            }
+          }
+        }
+      } else {
+        this.lastRuneBeatKey.delete(p.id);
+        this.playerRuneWalkPos.delete(p.id);
+      }
+
       if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number') {
         if (Math.abs(fishTargetTileX - vp.x) > 0.14) {
           facingLeft = fishTargetTileX < vp.x;
@@ -8897,6 +9363,8 @@ export class WorldRenderer {
         activeNonFishSkill &&
         activeNonFishSkill !== 'cooking' &&
         activeNonFishSkill !== 'smithing' &&
+        !herbSpec &&
+        !runeSpec &&
         typeof p.skillTargetX === 'number'
       ) {
         if (Math.abs(p.skillTargetX - vp.x) > 0.14) {
@@ -8968,6 +9436,8 @@ export class WorldRenderer {
         pose = isSmithWalking ? walkPoses[(smithWalkFrameIdx * 2) % walkPoses.length] : smithSpec.pose;
       } else if (activeNonFishSkill === 'smithing') {
         pose = Math.floor(now / 320) % 2 === 0 ? 'skill_smith_raise' : 'skill_smith_strike';
+      } else if (activeNonFishSkill === 'herblore' && herbSpec) {
+        pose = isHerbWalking ? walkPoses[(herbWalkFrameIdx * 2) % walkPoses.length] : herbSpec.pose;
       } else if (activeNonFishSkill === 'herblore') {
         pose =
           p.skillAnimVariant === 'brew'
@@ -8977,6 +9447,8 @@ export class WorldRenderer {
             : isAttackAnim
               ? 'skill_forage_snip'
               : 'skill_forage_kneel';
+      } else if (activeNonFishSkill === 'runecrafting' && runeSpec) {
+        pose = isRuneWalking ? walkPoses[(runeWalkFrameIdx * 2) % walkPoses.length] : runeSpec.pose;
       } else if (activeNonFishSkill === 'runecrafting') {
         pose =
           isAttackAnim || (p.skillAnimVariant === 'imbue' && Math.floor(now / 360) % 2 === 1)
@@ -9135,7 +9607,7 @@ export class WorldRenderer {
         weaponsSheathed
       );
 
-      const craftWalkTile = cookWalkTile ?? smithWalkTile;
+      const craftWalkTile = cookWalkTile ?? smithWalkTile ?? herbWalkTile ?? runeWalkTile;
       const heroBaseX = craftWalkTile ? craftWalkTile.x * ts : px;
       const heroBaseY = craftWalkTile ? craftWalkTile.y * ts : py;
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
@@ -11829,7 +12301,8 @@ export class WorldRenderer {
             ctx.save();
             const drawCallout = (text: string, x: number, y: number, color: string, alpha: number) => {
               if (alpha <= 0.05) return;
-              const safeY = Math.min(y, heroSpriteTopY - 14);
+              const nameplateClearY = Math.min(heroSpriteTopY - 26, heroBaseY - ts * 0.45 - 22);
+              const safeY = Math.min(y, nameplateClearY);
               ctx.save();
               ctx.globalAlpha = Math.min(0.88, alpha);
               ctx.font = '800 9px "JetBrains Mono", monospace';
@@ -12129,138 +12602,165 @@ export class WorldRenderer {
               const dirSign = facingLeft ? -1 : 1;
               const [mOut, mMid, mIn, mCore] = smithSpec.moltenColors;
               const sp = smithSpec.stageProgress;
-              const workX = handPt.x + dirSign * 7;
-              const workY = handPt.y;
+              const smithNodeId = isSelf ? (this.self?.skillNodeId ?? p.skillNodeId) : p.skillNodeId;
+              const smithTheme = resolveForgeStationTheme(
+                this.map?.id ?? '',
+                smithNodeId ?? '',
+                smithSpec.isIndoorFoundry,
+                smithSpec.stationRole === 'smelter'
+              );
+              const smithAnchors = getForgeStationAnchors(smithTheme);
+              const stationGroundY = (p.skillTargetY + 0.96) * ts;
+              const anchorPt = (pt: { x: number; yAbove: number; groundDy?: number }) => ({
+                x: targetCx + pt.x * ts,
+                y: stationGroundY + (pt.groundDy ?? 0) * ts - pt.yAbove * ts
+              });
+              const furnacePt = anchorPt(smithAnchors.furnace);
+              const moldPt = anchorPt(smithAnchors.mold);
+              const anvilPt = anchorPt(smithAnchors.anvil);
+              const armorPt = anchorPt(smithAnchors.armorBench);
+              const grindPt = anchorPt(smithAnchors.grindstone);
+              const quenchPt = anchorPt(smithAnchors.quench);
 
               if (smithSpec.stage === 'smelt_load') {
-                // Tumbling raw ore chunks & anthracite coal arcing into the roaring blast furnace!
+                // Tumbling raw ore chunks & anthracite coal arcing from shovel directly into the furnace firebox!
                 const isTip = smithSpec.pose === 'skill_smith_load_b';
                 const bp = (now % 320) / 320;
+                const srcX = handPt.x + dirSign * 6;
+                const srcY = handPt.y;
                 for (let k = 0; k < 5; k++) {
                   const arcT = (bp + k * 0.2) % 1;
-                  const ox = workX + dirSign * (4 + arcT * 14) + (k - 2) * 2;
-                  const oy = workY - 3 - Math.sin(arcT * Math.PI) * 10 + arcT * 6;
-                  ctx.globalAlpha = Math.max(0.15, 1 - arcT * 0.7);
+                  const ox = srcX + (furnacePt.x - srcX) * arcT + (k - 2) * 1.5;
+                  const oy = srcY + (furnacePt.y - srcY) * arcT - Math.sin(arcT * Math.PI) * 8;
+                  ctx.globalAlpha = Math.max(0.15, 1 - arcT * 0.65);
                   ctx.fillStyle = k % 2 === 0 ? '#1c1917' : k === 1 ? smithSpec.sheenColor : mMid;
                   ctx.fillRect(Math.round(ox), Math.round(oy), pxSz, pxSz);
                 }
                 if (isTip) {
-                  drawCallout(smithSpec.beatCallout, workX + dirSign * 6, workY - 18 - bp * 6, smithSpec.accentColor, 0.95);
+                  drawCallout(smithSpec.beatCallout, furnacePt.x, furnacePt.y - 22 - bp * 5, smithSpec.accentColor, 0.95);
                 }
               } else if (smithSpec.stage === 'smelt_bellows' || smithSpec.stage === 'forge_heat') {
-                // Forced-air bellows wind streaks + surging white-hot metal-colored furnace blast!
+                // Forced-air bellows wind streaks shooting directly from bellows nozzle into the furnace firebox!
                 const isBlast = smithSpec.pose === 'skill_smith_bellows_b';
                 const bp = (now % 280) / 280;
+                const nozX = handPt.x + dirSign * 6;
+                const nozY = handPt.y + 1;
                 for (let w = 0; w < 6; w++) {
                   const wp = (bp + w * 0.16) % 1;
-                  const wx = workX + dirSign * (5 + wp * ts * 0.45);
-                  const wy = workY - 2 + (w - 2.5) * 3 - wp * 8;
+                  const wx = nozX + (furnacePt.x - nozX) * wp;
+                  const wy = nozY + (furnacePt.y - nozY) * wp + (w - 2.5) * 2.2 - wp * 6;
                   ctx.globalAlpha = (1 - wp) * (isBlast ? 0.95 : 0.65);
                   ctx.fillStyle = w % 3 === 0 ? mCore : w % 3 === 1 ? mIn : mMid;
                   ctx.fillRect(Math.round(wx), Math.round(wy), pxSz + 1, pxSz);
                 }
                 if (isBlast) {
-                  drawCallout(smithSpec.beatCallout, workX + dirSign * 4, workY - 20 - bp * 7, smithSpec.accentColor, 0.96);
+                  drawCallout(smithSpec.beatCallout, furnacePt.x, furnacePt.y - 24 - bp * 6, smithSpec.accentColor, 0.96);
                 }
               } else if (smithSpec.stage === 'smelt_pour') {
-                // Glowing liquid molten metal ribbon streaming straight down into the cast-iron ingot mold + splash sparks!
-                const pourX = workX + dirSign * 6;
-                const pourTopY = workY - 2;
-                const pourH = Math.round(ts * 0.44);
-                ctx.globalAlpha = 0.95;
-                ctx.fillStyle = mOut;
-                ctx.fillRect(Math.round(pourX - 2), Math.round(pourTopY), 5, pourH);
-                ctx.fillStyle = mMid;
-                ctx.fillRect(Math.round(pourX - 1), Math.round(pourTopY), 3, pourH);
-                ctx.fillStyle = mCore;
-                ctx.fillRect(Math.round(pourX), Math.round(pourTopY), 1, pourH);
-                // Glowing molten splash droplets bouncing off cast-iron bar mold
+                // Liquid molten metal ribbon streaming directly from the tilted crucible spout INTO the cast-iron ingot mold cavities!
+                const spoutPt = mapSkPt(skAnchor.mainHx + 7.5, skAnchor.mainHy - 0.5);
+                const topX = spoutPt.x;
+                const topY = spoutPt.y;
+                const dstX = moldPt.x;
+                const dstY = moldPt.y + 1;
+                const segs = 8;
+                ctx.globalAlpha = 0.96;
+                for (let i = 0; i <= segs; i++) {
+                  const t = i / segs;
+                  const sx = topX + (dstX - topX) * t;
+                  const sy = topY + (dstY - topY) * t;
+                  ctx.fillStyle = mOut;
+                  ctx.fillRect(Math.round(sx - 2), Math.round(sy - 1), 5, 3);
+                  ctx.fillStyle = mMid;
+                  ctx.fillRect(Math.round(sx - 1), Math.round(sy - 1), 3, 3);
+                  ctx.fillStyle = i % 2 === 0 ? mCore : mIn;
+                  ctx.fillRect(Math.round(sx), Math.round(sy - 1), 1, 3);
+                }
+                // Glowing molten splash droplets bouncing cleanly off the cast-iron ingot mold rim!
                 for (let d = 0; d < 6; d++) {
                   const dp = (now / 360 + d * 0.17) % 1;
                   const ang = -Math.PI * 0.85 + (d / 5) * Math.PI * 0.7;
-                  const dx = Math.cos(ang) * dp * 14;
-                  const dy = Math.sin(ang) * dp * 11 + dp * dp * 9;
+                  const dx = Math.cos(ang) * dp * 12;
+                  const dy = Math.sin(ang) * dp * 9 + dp * dp * 7;
                   ctx.globalAlpha = 1 - dp;
                   ctx.fillStyle = d % 2 === 0 ? mCore : mIn;
-                  ctx.fillRect(Math.round(pourX + dx), Math.round(pourTopY + pourH - 1 + dy), pxSz, pxSz);
+                  ctx.fillRect(Math.round(dstX + dx), Math.round(dstY + dy), pxSz, pxSz);
                 }
-                drawCallout(smithSpec.beatCallout, pourX, pourTopY - 14 - Math.sin(sp * Math.PI) * 6, smithSpec.accentColor, 0.98);
+                drawCallout(smithSpec.beatCallout, dstX, topY - 16 - Math.sin(sp * Math.PI) * 5, smithSpec.accentColor, 0.98);
               } else if (smithSpec.stage === 'forge_hammer' || smithSpec.stage === 'armor_shape') {
-                // Heavy blacksmith hammer impact: expanding molten shockwave ring + blazing directional spark fountain!
+                // Heavy blacksmith hammer impact locked DEAD-CENTER ON TOP of the horned anvil steel face!
                 const isHit = smithSpec.pose === 'skill_smith_strike';
                 const bp = (now % 310) / 310;
-                const hitX = offHandPt.x + dirSign * 9;
-                const hitY = offHandPt.y + 1;
+                const hitX = anvilPt.x;
+                const hitY = anvilPt.y - 2;
                 if (isHit) {
-                  // Crisp impact shockwave flash ring
+                  // Crisp impact shockwave flash ring centered right on top of the anvil workpiece
                   ctx.globalAlpha = Math.max(0, 0.88 - bp * 0.75);
                   ctx.strokeStyle = mCore;
                   ctx.lineWidth = 1.6;
                   ctx.beginPath();
-                  ctx.ellipse(hitX, hitY, 4 + bp * 15, 2 + bp * 7, 0, 0, Math.PI * 2);
+                  ctx.ellipse(hitX, hitY, 4 + bp * 14, 2 + bp * 6, 0, 0, Math.PI * 2);
                   ctx.stroke();
-                  // Blazing spark burst in exact forged metal palette!
+                  // Blazing spark fountain erupting straight off the hammered steel on the anvil!
                   for (let k = 0; k < 9; k++) {
                     const ang = -Math.PI * 0.95 + (k / 8) * Math.PI * 0.9;
-                    const dist = 4 + bp * ts * 0.62;
+                    const dist = 3 + bp * ts * 0.56;
                     const sx = hitX + Math.cos(ang) * dist;
-                    const sy = hitY - 2 + Math.sin(ang) * dist + bp * bp * 12;
+                    const sy = hitY - 1 + Math.sin(ang) * dist + bp * bp * 11;
                     ctx.globalAlpha = Math.max(0, 1 - bp);
                     ctx.fillStyle = k % 3 === 0 ? mCore : k % 3 === 1 ? mIn : mMid;
                     ctx.fillRect(Math.round(sx), Math.round(sy), k % 2 === 0 ? pxSz : Math.max(2, pxSz - 1), pxSz);
                   }
-                  drawCallout(smithSpec.beatCallout, hitX, hitY - 20 - bp * 7, smithSpec.accentColor, 1.0);
+                  drawCallout(smithSpec.beatCallout, hitX, hitY - 20 - bp * 6, smithSpec.accentColor, 1.0);
                 }
               } else if (smithSpec.stage === 'armor_rivet') {
-                // Precision armor chasing & riveting: crisp silver/gold star glints popping off breastplate seams!
+                // Precision armor chasing & riveting locked right onto the Armor Bench / Quarry Armor Stake!
                 const isTap = smithSpec.pose === 'skill_smith_rivet_b';
                 const bp = (now % 220) / 220;
-                const rivX = offHandPt.x + dirSign * 7;
-                const rivY = offHandPt.y - 2;
+                const rivX = armorPt.x;
+                const rivY = armorPt.y - 2;
                 if (isTap) {
                   ctx.globalAlpha = Math.max(0, 1 - bp * 0.85);
-                  // Crisp 4-point pixel star gleam on rivet strike!
                   ctx.fillStyle = '#ffffff';
                   ctx.fillRect(Math.round(rivX - 5), Math.round(rivY), 11, 1);
                   ctx.fillRect(Math.round(rivX), Math.round(rivY - 5), 1, 11);
                   for (let k = 0; k < 5; k++) {
                     const ang = -Math.PI + (k / 4) * Math.PI;
-                    const sx = rivX + Math.cos(ang) * (3 + bp * 11);
-                    const sy = rivY + Math.sin(ang) * (3 + bp * 9) + bp * bp * 5;
+                    const sx = rivX + Math.cos(ang) * (3 + bp * 10);
+                    const sy = rivY + Math.sin(ang) * (3 + bp * 8) + bp * bp * 5;
                     ctx.fillStyle = k % 2 === 0 ? smithSpec.sheenColor : '#fde047';
                     ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
                   }
                 }
                 drawCallout(smithSpec.beatCallout, rivX, rivY - 18 - Math.sin(sp * Math.PI) * 5, smithSpec.accentColor, 0.94);
               } else if (smithSpec.stage === 'forge_quench') {
-                // Massive billowing white-cyan steam plume bursting straight up from the quench water barrel!
-                const qx = handPt.x + dirSign * 7;
-                const qy = handPt.y + 4;
+                // Massive billowing white-cyan steam plume & water splashes bursting straight from the Quench Barrel water rim!
+                const qx = quenchPt.x;
+                const qy = quenchPt.y;
                 for (let sm = 0; sm < 9; sm++) {
                   const ph = (now / 620 + sm * 0.11) % 1;
-                  const sx = qx + Math.sin(ph * 7 + sm * 1.9) * (6 + ph * 8);
+                  const sx = qx + Math.sin(ph * 7 + sm * 1.9) * (5 + ph * 8);
                   const sy = qy - ph * ts * 0.95;
                   const sz = Math.round(pxSz * (1.2 + ph * 1.3));
                   ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.82;
                   ctx.fillStyle = sm % 3 === 0 ? '#ffffff' : sm % 3 === 1 ? '#e0f2fe' : smithSpec.steamColor;
                   ctx.fillRect(Math.round(sx - sz / 2), Math.round(sy - sz / 2), sz, sz);
                 }
-                // Cool cyan water splash droplets at barrel rim
                 for (let d = 0; d < 4; d++) {
                   const dp = (now / 420 + d * 0.25) % 1;
                   ctx.globalAlpha = 1 - dp;
                   ctx.fillStyle = '#38bdf8';
                   ctx.fillRect(Math.round(qx + (d - 1.5) * 6 * dp), Math.round(qy - Math.sin(dp * Math.PI) * 8), 2, 2);
                 }
-                drawCallout(smithSpec.beatCallout, qx, qy - 24 - sp * 9, '#7dd3fc', Math.sin(sp * Math.PI) * 1.35);
+                drawCallout(smithSpec.beatCallout, qx, qy - 24 - sp * 8, '#7dd3fc', Math.sin(sp * Math.PI) * 1.35);
               } else if (smithSpec.stage === 'forge_grind') {
-                // Fierce golden-white rooster-tail spark stream flying off the spinning sandstone grindwheel!
-                const gx = handPt.x + dirSign * 11;
-                const gy = handPt.y;
+                // Fierce golden-white rooster-tail spark stream flying straight off the spinning Sandstone Grindwheel rim!
+                const gx = grindPt.x;
+                const gy = grindPt.y;
                 for (let s = 0; s < 10; s++) {
                   const fp = (now / 260 + s * 0.1) % 1;
-                  const sx = gx - dirSign * (fp * ts * 0.72) + Math.sin(s * 2.1) * 2;
-                  const sy = gy - 4 - fp * 11 + fp * fp * 14 + (s % 3 - 1) * 2;
+                  const sx = gx - dirSign * (fp * ts * 0.68) + Math.sin(s * 2.1) * 2;
+                  const sy = gy - 3 - fp * 10 + fp * fp * 13 + ((s % 3) - 1) * 2;
                   ctx.globalAlpha = 1 - fp;
                   ctx.fillStyle = s % 3 === 0 ? '#ffffff' : s % 3 === 1 ? '#fde047' : mMid;
                   ctx.fillRect(Math.round(sx), Math.round(sy), s % 2 === 0 ? pxSz + 1 : pxSz, Math.max(2, pxSz - 1));
@@ -12288,7 +12788,6 @@ export class WorldRenderer {
                     ctx.restore();
                   }
                 }
-                // Orbiting metallic masterwork star-sparkles around the presented piece!
                 for (let st = 0; st < 5; st++) {
                   const ang = now / 320 + (st * Math.PI * 2) / 5;
                   const rad = ts * (0.32 + Math.sin(sp * Math.PI) * 0.14);
@@ -12302,7 +12801,7 @@ export class WorldRenderer {
                 drawCallout(
                   smithSpec.beatCallout,
                   revX,
-                  Math.round(revY - 20 - liftBob - sp * 9),
+                  Math.round(revY - 22 - liftBob - sp * 7),
                   smithSpec.accentColor,
                   Math.sin(sp * Math.PI) * 1.4
                 );
@@ -12322,31 +12821,245 @@ export class WorldRenderer {
                   ctx.fillRect(Math.round(sx), Math.round(sy), k % 2 === 0 ? pxSz : Math.max(2, pxSz - 1), pxSz);
                 }
               }
+            } else if (activeNonFishSkill === 'herblore' && herbSpec && !isHerbWalking) {
+              // 5-Stage Multi-Station Alchemy Cauldron VFX locked to Mortar, Cauldron Rim & East Vial Rack!
+              const dirSign = facingLeft ? -1 : 1;
+              const sp = herbSpec.stageProgress;
+              const cauldronAnchors = getCauldronStationAnchors();
+              const stGroundY = (p.skillTargetY + 0.95) * ts;
+              const mortarX = targetCx + cauldronAnchors.mortar.x * ts;
+              const mortarY = stGroundY - cauldronAnchors.mortar.yAbove * ts - 2;
+              const rimX = targetCx + cauldronAnchors.cauldronRim.x * ts;
+              const rimY = stGroundY - cauldronAnchors.cauldronRim.yAbove * ts;
+              const vialX = targetCx + cauldronAnchors.vialRack.x * ts;
+              const vialY = stGroundY - cauldronAnchors.vialRack.yAbove * ts - 2;
+
+              if (herbSpec.stage === 'herb_grind') {
+                // Crushed herb powder & botanical leaf flecks puffing directly out of the West Stone Mortar!
+                const isCrush = herbSpec.pose === 'skill_brew_grind_b';
+                const bp = (now % 280) / 280;
+                for (let k = 0; k < 5; k++) {
+                  const ang = -Math.PI * 0.9 + (k / 4) * Math.PI * 0.8;
+                  const dist = 2 + bp * (isCrush ? 13 : 8);
+                  const fx = mortarX + Math.cos(ang) * dist;
+                  const fy = mortarY - 2 + Math.sin(ang) * dist + bp * bp * 6;
+                  ctx.globalAlpha = Math.max(0, 1 - bp * 0.85);
+                  ctx.fillStyle = k % 2 === 0 ? herbSpec.herbColor : '#fef08a';
+                  ctx.fillRect(Math.round(fx), Math.round(fy), pxSz, pxSz);
+                }
+                if (isCrush) {
+                  drawCallout(herbSpec.beatCallout, mortarX, mortarY - 18 - bp * 5, herbSpec.accentColor, 0.95);
+                }
+              } else if (herbSpec.stage === 'cauldron_infuse') {
+                // Shimmering crushed herb particles raining straight down into the cauldron rim + alchemical flash!
+                for (let k = 0; k < 7; k++) {
+                  const dp = (now / 420 + k / 7) % 1;
+                  const sx = rimX + (k - 3) * 2.2;
+                  const sy = handPt.y + (rimY - handPt.y) * dp;
+                  ctx.globalAlpha = Math.sin(dp * Math.PI) * 0.95;
+                  ctx.fillStyle = k % 2 === 0 ? herbSpec.herbColor : herbSpec.brewHi;
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+                }
+                ctx.globalAlpha = 0.45 * Math.sin(sp * Math.PI);
+                ctx.fillStyle = herbSpec.brewColor;
+                ctx.beginPath();
+                ctx.ellipse(rimX, rimY, ts * 0.28, ts * 0.1, 0, 0, Math.PI * 2);
+                ctx.fill();
+                drawCallout(herbSpec.beatCallout, rimX, rimY - 20 - sp * 6, herbSpec.accentColor, Math.sin(sp * Math.PI) * 1.25);
+              } else if (herbSpec.stage === 'cauldron_stir') {
+                // Swirling potion-colored effervescent bubbles & curling alchemical aroma ribbons!
+                for (let b = 0; b < 6; b++) {
+                  const bp = (now / 620 + b / 6) % 1;
+                  const bx = rimX + Math.cos(bp * Math.PI * 2 + b * 1.2) * 6;
+                  const by = rimY - bp * ts * 0.62;
+                  ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.92;
+                  ctx.fillStyle = b % 3 === 0 ? herbSpec.brewColor : b % 3 === 1 ? herbSpec.brewHi : '#ffffff';
+                  ctx.fillRect(Math.round(bx), Math.round(by), b % 2 === 0 ? pxSz + 1 : pxSz, pxSz);
+                }
+                drawCallout(herbSpec.beatCallout, rimX, rimY - 22 - Math.sin(sp * Math.PI) * 5, herbSpec.accentColor, 0.92);
+              } else if (herbSpec.stage === 'vial_bottle') {
+                // Glowing liquid potion stream pouring into the glass crystal flask on the East Vial Rack!
+                const streamTopY = handPt.y + 1;
+                const streamH = Math.max(4, Math.round(vialY - streamTopY));
+                ctx.globalAlpha = 0.94;
+                ctx.fillStyle = herbSpec.brewColor;
+                ctx.fillRect(Math.round(vialX - 1), Math.round(streamTopY), 3, streamH);
+                ctx.fillStyle = herbSpec.brewHi;
+                ctx.fillRect(Math.round(vialX), Math.round(streamTopY), 1, streamH);
+                for (let s = 0; s < 4; s++) {
+                  const sp2 = (now / 380 + s * 0.25) % 1;
+                  ctx.globalAlpha = 1 - sp2;
+                  ctx.fillStyle = s % 2 === 0 ? '#ffffff' : herbSpec.brewHi;
+                  ctx.fillRect(Math.round(vialX + (s - 1.5) * 4 * sp2), Math.round(vialY - sp2 * 10), 2, 2);
+                }
+                drawCallout(herbSpec.beatCallout, vialX, vialY - 18 - sp * 6, herbSpec.accentColor, 0.96);
+              } else if (herbSpec.stage === 'brew_reveal') {
+                // Grand Potion Reveal: hoist the ACTUAL brewed elixir/potion sprite aloft with alchemy sparkles!
+                const revX = Math.round((handPt.x + offHandPt.x) * 0.5 + dirSign * 3);
+                const revY = Math.round(Math.min(handPt.y, offHandPt.y) - 6);
+                const liftBob = Math.sin(sp * Math.PI) * 4;
+                if (herbSpec.itemId) {
+                  const potionSprite = getItemSpriteCanvas(herbSpec.itemId);
+                  if (potionSprite) {
+                    const iconSz = Math.round(ts * 0.6);
+                    ctx.save();
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.globalAlpha = 0.98;
+                    ctx.drawImage(
+                      potionSprite,
+                      Math.round(revX - iconSz / 2),
+                      Math.round(revY - iconSz * 0.78 - liftBob),
+                      iconSz,
+                      iconSz
+                    );
+                    ctx.restore();
+                  }
+                }
+                for (let st = 0; st < 4; st++) {
+                  const ang = now / 300 + (st * Math.PI) / 2;
+                  const rad = ts * (0.28 + Math.sin(sp * Math.PI) * 0.12);
+                  const sx = Math.round(revX + Math.cos(ang) * rad);
+                  const sy = Math.round(revY - 7 - liftBob + Math.sin(ang) * rad * 0.55);
+                  ctx.globalAlpha = 0.75 + 0.25 * Math.sin(now / 90 + st * 1.5);
+                  ctx.fillStyle = st % 2 === 0 ? herbSpec.brewHi : '#ffffff';
+                  ctx.fillRect(sx - 3, sy, 7, 1);
+                  ctx.fillRect(sx, sy - 3, 1, 7);
+                }
+                drawCallout(herbSpec.beatCallout, revX, revY - 22 - liftBob - sp * 6, herbSpec.accentColor, Math.sin(sp * Math.PI) * 1.4);
+              }
             } else if (activeNonFishSkill === 'herblore') {
-              const isBrew = p.skillAnimVariant === 'brew';
-              for (let h = 0; h < 4; h++) {
-                const ph = (now / 1000 + h * 0.25) % 1;
-                const hx = targetCx + Math.sin(ph * 6.5 + h * 1.9) * (ts * 0.2);
-                const hy = targetCy - (isBrew ? ts * 0.14 : ts * 0.04) - ph * ts * 0.48;
-                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
-                ctx.fillStyle = isBrew
-                  ? h % 2 === 0
-                    ? '#4ade80'
-                    : '#fde047'
-                  : h % 2 === 0
-                    ? '#86efac'
-                    : '#fef08a';
+              // Crisp Herb Patch Foraging shears snip petals & dew sparkle right over the herb bush!
+              const isSnip = pose === 'skill_forage_snip';
+              const bp = (now % 260) / 260;
+              if (isSnip) {
+                ctx.globalAlpha = Math.max(0, 0.9 - bp * 0.8);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(targetCx - 4), Math.round(targetCy + 2), 9, 1);
+                ctx.fillRect(Math.round(targetCx), Math.round(targetCy - 2), 1, 9);
+              }
+              for (let h = 0; h < 5; h++) {
+                const ph = (now / 880 + h * 0.2) % 1;
+                const hx = targetCx + Math.sin(ph * 6.5 + h * 1.9) * (ts * 0.24);
+                const hy = targetCy + ts * 0.04 - ph * ts * 0.44;
+                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.92;
+                ctx.fillStyle = h % 3 === 0 ? '#4ade80' : h % 3 === 1 ? '#fef08a' : '#86efac';
                 ctx.fillRect(Math.round(hx), Math.round(hy), pxSz, pxSz);
               }
+            } else if (activeNonFishSkill === 'runecrafting' && runeSpec && !isRuneWalking) {
+              // 6-Act Elemental Runic Altar Attunement VFX locked to Altar Dais, Runestone Pillars & Crystal!
+              const dirSign = facingLeft ? -1 : 1;
+              const sp = runeSpec.stageProgress;
+              const altarAnchors = getRuneAltarStationAnchors();
+              const stGroundY = (p.skillTargetY + 0.96) * ts;
+              const daisX = targetCx + altarAnchors.dais.x * ts;
+              const daisY = stGroundY - altarAnchors.dais.yAbove * ts;
+              const crystalX = targetCx + altarAnchors.crystal.x * ts;
+              const crystalY = stGroundY - altarAnchors.crystal.yAbove * ts;
+              const westX = targetCx + altarAnchors.westPillar.x * ts;
+              const westY = stGroundY - altarAnchors.westPillar.yAbove * ts;
+              const eastX = targetCx + altarAnchors.eastPillar.x * ts;
+              const eastY = stGroundY - altarAnchors.eastPillar.yAbove * ts;
+              const pCol = runeSpec.primaryColor;
+              const gCol = runeSpec.glowColor;
+              const cCol = runeSpec.coreColor;
+
+              if (runeSpec.stage === 'place_essence') {
+                // Soft elemental pulse radiating from the raw essence crystal placed onto the carved dais!
+                ctx.globalAlpha = Math.sin(sp * Math.PI) * 0.85;
+                ctx.strokeStyle = pCol;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.ellipse(daisX, daisY - 2, 5 + sp * 12, 3 + sp * 6, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                drawCallout(runeSpec.beatCallout, daisX, daisY - 22 - sp * 5, runeSpec.accentColor, Math.sin(sp * Math.PI) * 1.2);
+              } else if (runeSpec.stage === 'inscribe_west' || runeSpec.stage === 'inscribe_east') {
+                // Tracing glowing elemental runes directly onto the West or East standing runestone pillar!
+                const px0 = runeSpec.stage === 'inscribe_west' ? westX : eastX;
+                const py0 = runeSpec.stage === 'inscribe_west' ? westY : eastY;
+                const bp = (now % 280) / 280;
+                ctx.globalAlpha = 0.92;
+                // Luminous glyph trace cross/diamond drawn on the runestone face
+                ctx.fillStyle = pCol;
+                ctx.fillRect(Math.round(px0 - 4), Math.round(py0 - 1), 9, 2);
+                ctx.fillRect(Math.round(px0 - 1), Math.round(py0 - 5), 2, 10);
+                ctx.fillStyle = cCol;
+                ctx.fillRect(Math.round(px0 - 1), Math.round(py0 - 2), 2, 4);
+                for (let k = 0; k < 5; k++) {
+                  const kp = (bp + k * 0.2) % 1;
+                  const ang = kp * Math.PI * 2 + k;
+                  ctx.globalAlpha = (1 - kp) * 0.92;
+                  ctx.fillStyle = k % 2 === 0 ? cCol : gCol;
+                  ctx.fillRect(Math.round(px0 + Math.cos(ang) * (3 + kp * 10)), Math.round(py0 + Math.sin(ang) * (3 + kp * 9)), pxSz, pxSz);
+                }
+                drawCallout(runeSpec.beatCallout, px0, py0 - 20 - bp * 5, runeSpec.accentColor, 0.94);
+              } else if (runeSpec.stage === 'channel_surge' || runeSpec.stage === 'bind_rune') {
+                // Twin stepped elemental ley-beams streaming from hero palms STRAIGHT into the levitating altar crystal!
+                const isBind = runeSpec.stage === 'bind_rune';
+                const srcX = (handPt.x + offHandPt.x) * 0.5;
+                const srcY = (handPt.y + offHandPt.y) * 0.5 - 2;
+                const steps = 10;
+                for (let i = 0; i <= steps; i++) {
+                  const frac = i / steps;
+                  const wave = Math.sin(frac * Math.PI * 2 - now / (isBind ? 75 : 105)) * (isBind ? 4.2 : 3.0) * Math.sin(frac * Math.PI);
+                  const bx = srcX + (crystalX - srcX) * frac;
+                  const by = srcY + (crystalY - srcY) * frac + wave;
+                  ctx.fillStyle = i % 3 === 0 ? cCol : i % 3 === 1 ? pCol : gCol;
+                  ctx.globalAlpha = 0.78 + 0.22 * Math.sin(now / 70 + i);
+                  ctx.fillRect(Math.round(bx - pxSz * 0.5), Math.round(by - pxSz * 0.5), isBind ? pxSz + 1 : pxSz, isBind ? pxSz + 1 : pxSz);
+                }
+                // Converging elemental condensation ring during bind_rune!
+                if (isBind) {
+                  const rad = Math.max(3, (1 - sp) * ts * 0.55);
+                  ctx.globalAlpha = 0.85;
+                  ctx.strokeStyle = cCol;
+                  ctx.lineWidth = 2;
+                  ctx.beginPath();
+                  ctx.arc(daisX, daisY - 4, rad, 0, Math.PI * 2);
+                  ctx.stroke();
+                }
+                drawCallout(runeSpec.beatCallout, crystalX, crystalY - 14 - Math.sin(sp * Math.PI) * 5, runeSpec.accentColor, 0.96);
+              } else if (runeSpec.stage === 'rune_reveal') {
+                // Grand Rune Reveal: hoist the ACTUAL freshly attuned rune sprite gleaming aloft!
+                const revX = Math.round((handPt.x + offHandPt.x) * 0.5 + dirSign * 3);
+                const revY = Math.round(Math.min(handPt.y, offHandPt.y) - 6);
+                const liftBob = Math.sin(sp * Math.PI) * 5;
+                if (runeSpec.itemId) {
+                  const runeSprite = getItemSpriteCanvas(runeSpec.itemId);
+                  if (runeSprite) {
+                    const iconSz = Math.round(ts * 0.62);
+                    ctx.save();
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.globalAlpha = 0.98;
+                    ctx.drawImage(
+                      runeSprite,
+                      Math.round(revX - iconSz / 2),
+                      Math.round(revY - iconSz * 0.78 - liftBob),
+                      iconSz,
+                      iconSz
+                    );
+                    ctx.restore();
+                  }
+                }
+                for (let st = 0; st < 5; st++) {
+                  const ang = now / 280 + (st * Math.PI * 2) / 5;
+                  const rad = ts * (0.3 + Math.sin(sp * Math.PI) * 0.14);
+                  const sx = Math.round(revX + Math.cos(ang) * rad);
+                  const sy = Math.round(revY - 7 - liftBob + Math.sin(ang) * rad * 0.55);
+                  ctx.globalAlpha = 0.76 + 0.24 * Math.sin(now / 80 + st * 1.5);
+                  ctx.fillStyle = st % 2 === 0 ? pCol : cCol;
+                  ctx.fillRect(sx - 3, sy, 7, 1);
+                  ctx.fillRect(sx, sy - 3, 1, 7);
+                }
+                drawCallout(runeSpec.beatCallout, revX, revY - 22 - liftBob - sp * 7, runeSpec.accentColor, Math.sin(sp * Math.PI) * 1.4);
+              }
             } else if (activeNonFishSkill === 'runecrafting') {
-              // Crisp pixel-stepped arcane tether beam + orbiting rune motes between hero palms & monolith/altar!
-              const isImbue = p.skillAnimVariant === 'imbue';
-              const primCol = isImbue ? '#c084fc' : '#38bdf8';
-              const hiCol = isImbue ? '#f3e8ff' : '#e0f2fe';
+              // Crisp pixel-stepped arcane tether beam + orbiting rune motes siphoning from Essence Monolith!
+              const primCol = '#38bdf8';
+              const hiCol = '#e0f2fe';
               const srcX = (handPt.x + offHandPt.x) * 0.5;
               const srcY = (handPt.y + offHandPt.y) * 0.5 - 2;
               const dstX = targetCx;
-              const dstY = targetCy - ts * 0.18;
+              const dstY = targetCy - ts * 0.2;
               const steps = 9;
               for (let i = 0; i <= steps; i++) {
                 const frac = i / steps;
@@ -12357,14 +13070,46 @@ export class WorldRenderer {
                 ctx.globalAlpha = 0.72 + 0.28 * Math.sin(now / 90 + i);
                 ctx.fillRect(Math.round(bx - pxSz * 0.5), Math.round(by - pxSz * 0.5), pxSz, pxSz);
               }
-              // Orbiting glowing pixel rune sigils around the station
               ctx.globalAlpha = 0.95;
               for (let r = 0; r < 3; r++) {
                 const ang = now / 340 + (r * Math.PI * 2) / 3;
-                const rx = dstX + Math.cos(ang) * (ts * 0.34);
-                const ry = dstY + Math.sin(ang) * (ts * 0.16);
+                const rx = dstX + Math.cos(ang) * (ts * 0.32);
+                const ry = dstY + Math.sin(ang) * (ts * 0.14);
                 ctx.fillStyle = r === 0 ? '#ffffff' : primCol;
                 ctx.fillRect(Math.round(rx), Math.round(ry), pxSz, pxSz);
+              }
+            } else if (activeNonFishSkill === 'woodcutting' && pose === 'skill_chop_hit') {
+              // Crisp metallic axe-bite impact glint & bark splinters right at the tree trunk chop notch!
+              const dirSign = facingLeft ? -1 : 1;
+              const notchX = targetCx - dirSign * ts * 0.1;
+              const notchY = targetCy + ts * 0.18;
+              const bp = (now % 220) / 220;
+              ctx.globalAlpha = Math.max(0, 0.92 - bp * 0.8);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(notchX - 2), Math.round(notchY - 5), 2, 10);
+              ctx.fillStyle = '#f3d5a5';
+              for (let c = 0; c < 4; c++) {
+                const ang = -Math.PI * 0.85 + (c / 3) * Math.PI * 0.7;
+                const sx = notchX + Math.cos(ang) * (3 + bp * 12);
+                const sy = notchY + Math.sin(ang) * (3 + bp * 9) + bp * bp * 6;
+                ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+              }
+            } else if (activeNonFishSkill === 'mining' && pose === 'skill_mine_strike') {
+              // Sharp pickaxe steel impact star-spark right against the ore vein rock face!
+              const dirSign = facingLeft ? -1 : 1;
+              const strikeX = targetCx - dirSign * ts * 0.1;
+              const strikeY = targetCy + ts * 0.04;
+              const bp = (now % 220) / 220;
+              ctx.globalAlpha = Math.max(0, 0.94 - bp * 0.82);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(strikeX - 5), Math.round(strikeY), 11, 1);
+              ctx.fillRect(Math.round(strikeX), Math.round(strikeY - 5), 1, 11);
+              for (let s = 0; s < 5; s++) {
+                const ang = -Math.PI * 0.95 + (s / 4) * Math.PI * 0.9;
+                const sx = strikeX + Math.cos(ang) * (3 + bp * 13);
+                const sy = strikeY + Math.sin(ang) * (3 + bp * 10) + bp * bp * 7;
+                ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#fb923c';
+                ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
               }
             }
             ctx.restore();

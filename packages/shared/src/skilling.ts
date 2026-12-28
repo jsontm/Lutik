@@ -410,7 +410,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
   }
 };
 
-export const COOKING_RECIPES: CookingRecipeDef[] = [
+const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
   {
     id: 'cook_grilled_perch',
     outputTemplateId: 'grilled_perch',
@@ -575,6 +575,12 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
   }
 ];
 
+export const COOKING_RECIPES: CookingRecipeDef[] = RAW_COOKING_RECIPES.map((recipe) => ({
+  ...recipe,
+  cookDurationMs: Math.round((recipe.cookDurationMs * 1.18) / 100) * 100,
+  xp: Math.round(recipe.xp * 1.2)
+}));
+
 export interface MiningOreTierDef {
   tierId: string;
   name: string;
@@ -690,26 +696,26 @@ export function getSmithingRecipeDurationMs(recipe: SmithingRecipeDef): number {
   const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
   switch (discipline) {
     case 'smelt':
-      return 8200 + Math.min(2200, eraStep * 280);
+      return 9800 + Math.min(2400, eraStep * 300);
     case 'utility':
-      return 8800 + Math.min(1400, eraStep * 200);
+      return 10200 + Math.min(1800, eraStep * 220);
     case 'bow_staff':
-      return 9600 + Math.min(1800, eraStep * 220);
+      return 11000 + Math.min(2000, eraStep * 240);
     case 'blade':
-      return 10800 + Math.min(1600, eraStep * 220);
+      return 12200 + Math.min(2000, eraStep * 240);
     case 'armor':
-      return 11200 + Math.min(1600, eraStep * 240);
+      return 12600 + Math.min(2200, eraStep * 260);
   }
 }
 
 export function getHerbloreRecipeDurationMs(recipe: Pick<HerbloreRecipeDef, 'reqLevel'>): number {
   const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
-  return 6400 + Math.min(2800, eraStep * 340);
+  return 8200 + Math.min(2800, eraStep * 340);
 }
 
 export function getRunecraftingRecipeDurationMs(recipe: Pick<RunecraftingRecipeDef, 'reqLevel'>): number {
   const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
-  return 6200 + Math.min(2800, eraStep * 340);
+  return 8000 + Math.min(2800, eraStep * 340);
 }
 
 /**
@@ -873,7 +879,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
   }
 };
 
-export const SMITHING_RECIPES: SmithingRecipeDef[] = [
+const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
   {
     id: 'smelt_bronze_bar',
     category: 'smelt',
@@ -2075,6 +2081,20 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
   }
 ];
 
+/**
+ * Slower, tactile foundry craft times are paired with generous Smithing XP —
+ * especially when forging actual weapons, armor, bows, staves & tools (1.65×)
+ * so smithing real gear is a genuinely rewarding leveling loop!
+ */
+export const SMITHING_RECIPES: SmithingRecipeDef[] = RAW_SMITHING_RECIPES.map((recipe) => {
+  if (recipe.category === 'smelt') {
+    return { ...recipe, xp: Math.round(recipe.xp * 1.25) };
+  }
+  const discipline = getSmithingCraftDiscipline(recipe.outputTemplateId, recipe.category);
+  const mult = discipline === 'utility' ? 1.45 : 1.65;
+  return { ...recipe, xp: Math.round(recipe.xp * mult) };
+});
+
 export interface HerbPatchTierDef {
   tierId: string;
   name: string;
@@ -2174,7 +2194,7 @@ export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
   }
 };
 
-export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
+const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
   {
     id: 'brew_elixir_might',
     outputTemplateId: 'elixir_might',
@@ -2343,6 +2363,11 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
   }
 ];
 
+export const HERBLORE_RECIPES: HerbloreRecipeDef[] = RAW_HERBLORE_RECIPES.map((recipe) => ({
+  ...recipe,
+  xp: Math.round(recipe.xp * 1.25)
+}));
+
 export const RUNE_ESSENCE_TIERS: Record<string, RuneEssenceTierDef> = {
   rune_essence_rock: {
     tierId: 'rune_essence_rock',
@@ -2379,7 +2404,7 @@ export const RUNE_ESSENCE_TIERS: Record<string, RuneEssenceTierDef> = {
   }
 };
 
-export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
+const RAW_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
   {
     id: 'craft_waystone_rune',
     outputTemplateId: 'waystone_rune',
@@ -2475,6 +2500,11 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     summary: 'Attune 4 Obsidian Wrath Runes simultaneously for Lv.165–200 Runecrafting mastery.'
   }
 ];
+
+export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = RAW_RUNECRAFTING_RECIPES.map((recipe) => ({
+  ...recipe,
+  xp: Math.round(recipe.xp * 1.25)
+}));
 
 export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'small_cast_net', price: 35 },

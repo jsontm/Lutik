@@ -111,10 +111,19 @@ export type CharacterPose =
   | 'skill_smith_reveal'
   | 'skill_forage_kneel'
   | 'skill_forage_snip'
+  | 'skill_brew_grind_a'
+  | 'skill_brew_grind_b'
+  | 'skill_brew_infuse'
   | 'skill_brew_stir_a'
   | 'skill_brew_stir_b'
+  | 'skill_brew_bottle'
+  | 'skill_brew_reveal'
+  | 'skill_rune_place'
+  | 'skill_rune_inscribe_a'
+  | 'skill_rune_inscribe_b'
   | 'skill_rune_channel'
-  | 'skill_rune_pulse';
+  | 'skill_rune_pulse'
+  | 'skill_rune_reveal';
 
 export function isFishingPose(pose: CharacterPose): boolean {
   return pose.startsWith('fish_');
@@ -124,17 +133,15 @@ export function isSkillingPose(pose: CharacterPose): boolean {
   return pose.startsWith('skill_');
 }
 
-/** True for skilling poses where the hero holds a dedicated craft/harvest prop (skillet, cleaver, fillet knife, bellows, basting spoon, spice mortar, cauldron ladle, oven peel, platter, smithing shovel/crucible/tongs/hammer/rivet punch, shears, runes) instead of their combat weapon. */
+/** True for skilling poses where the hero holds a dedicated craft/harvest prop (skillet, cleaver, fillet knife, bellows, basting spoon, spice mortar, cauldron ladle, oven peel, platter, smithing shovel/crucible/tongs/hammer/rivet punch, shears, pestle, vial, runes) instead of their combat weapon. */
 export function isPropSkillingPose(pose: CharacterPose): boolean {
   return (
     pose.startsWith('skill_cook_') ||
     pose.startsWith('skill_smith_') ||
+    pose.startsWith('skill_brew_') ||
+    pose.startsWith('skill_rune_') ||
     pose === 'skill_forage_kneel' ||
-    pose === 'skill_forage_snip' ||
-    pose === 'skill_brew_stir_a' ||
-    pose === 'skill_brew_stir_b' ||
-    pose === 'skill_rune_channel' ||
-    pose === 'skill_rune_pulse'
+    pose === 'skill_forage_snip'
   );
 }
 
@@ -235,35 +242,35 @@ export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
       // Compressing heavy forge bellows tight — blasting superheated air into furnace coals!
       return { mainHx: shFX + 7, mainHy: shY + 1, offHx: shFX + 5, offHy: shY + 2 };
     case 'skill_smith_pour_a':
-      // Gripping glowing white-hot crucible steadily in long iron foundry tongs
-      return { mainHx: shFX + 7, mainHy: shY - 1, offHx: shFX + 2, offHy: shY + 2 };
+      // Gripping glowing crucible steadily right above the cast-iron ingot mold channels
+      return { mainHx: shFX + 4, mainHy: shY - 3, offHx: shFX, offHy: shY };
     case 'skill_smith_pour_b':
-      // Tilting crucible forward to pour a bright molten metal stream into cast-iron ingot mold!
-      return { mainHx: shFX + 9, mainHy: shY + 1, offHx: shFX + 3, offHy: shY + 3 };
+      // Tilting crucible cleanly forward directly above the cast-iron mold cavity (by=18.5 -> 5px above mold!)
+      return { mainHx: shFX + 5, mainHy: shY - 4, offHx: shFX + 1, offHy: shY - 1 };
     case 'skill_smith_raise':
-      // Raising blacksmith hammer high while offhand braces steel bar on anvil
-      return { mainHx: cx + 2, mainHy: shY - 9, offHx: shFX + 5, offHy: shY + 3 };
+      // Raising blacksmith hammer poised cleanly above the anvil while offhand tongs hold workpiece flat on anvil face (by=19)
+      return { mainHx: shFX + 2, mainHy: shY - 8, offHx: shFX + 2, offHy: shY - 3 };
     case 'skill_smith_strike':
-      // Driving blacksmith hammer crisp down onto glowing anvil steel
-      return { mainHx: shFX + 7, mainHy: shY + 1, offHx: shFX + 3, offHy: shY + 3 };
+      // Driving blacksmith hammer crisp onto glowing workpiece right on TOP of the anvil steel face (by=18.5..19.5!)
+      return { mainHx: shFX + 4, mainHy: shY - 3, offHx: shFX + 2, offHy: shY - 4 };
     case 'skill_smith_rivet_a':
-      // Lifting chasing hammer above curved armor plate steadied on iron mandrel!
-      return { mainHx: shFX + 5, mainHy: shY - 4, offHx: shFX + 2, offHy: shY + 3 };
+      // Lifting chasing hammer above curved armor plate steadied on iron mandrel stake!
+      return { mainHx: shFX + 4, mainHy: shY - 7, offHx: shFX + 2, offHy: shY - 2 };
     case 'skill_smith_rivet_b':
-      // Crisp armor-planishing & rivet-punch strike onto breastplate/helm seam!
-      return { mainHx: shFX + 7, mainHy: shY + 2, offHx: shFX + 2, offHy: shY + 3 };
+      // Crisp armor-planishing & rivet-punch strike straight onto breastplate on armor stake!
+      return { mainHx: shFX + 5, mainHy: shY - 3, offHx: shFX + 2, offHy: shY - 2 };
     case 'skill_smith_quench_a':
-      // Hoisting glowing orange steel with long blacksmith tongs above the quench barrel
-      return { mainHx: shFX + 6, mainHy: shY - 3, offHx: shFX + 2, offHy: shY + 1 };
+      // Hoisting glowing steel with long blacksmith tongs cleanly above the quench barrel rim
+      return { mainHx: shFX + 5, mainHy: shY - 5, offHx: shFX + 1, offHy: shY - 1 };
     case 'skill_smith_quench_b':
-      // Plunging hot steel straight down into cool quench water — huge steam hiss!
-      return { mainHx: shFX + 8, mainHy: shY + 5, offHx: shFX + 3, offHy: shY + 4 };
+      // Plunging hot steel cleanly INTO the quench barrel water rim — huge steam hiss!
+      return { mainHx: shFX + 6, mainHy: shY - 2, offHx: shFX + 2, offHy: shY };
     case 'skill_smith_grind_a':
-      // Pressing forged steel edge steadily against the spinning sandstone grindwheel
-      return { mainHx: shFX + 8, mainHy: shY + 2, offHx: shFX + 3, offHy: shY + 3 };
+      // Pressing forged steel edge steadily against the spinning sandstone grindwheel rim
+      return { mainHx: shFX + 6, mainHy: shY - 2, offHx: shFX + 2, offHy: shY - 1 };
     case 'skill_smith_grind_b':
       // Drawing blade smoothly across the grindwheel stone as sparks stream off!
-      return { mainHx: shFX + 9, mainHy: shY + 1, offHx: shFX + 4, offHy: shY + 2 };
+      return { mainHx: shFX + 7, mainHy: shY - 3, offHx: shFX + 3, offHy: shY - 2 };
     case 'skill_smith_reveal':
       // Proudly hoisting the freshly forged gleaming bar, sword, or plate armor!
       return { mainHx: shFX + 6, mainHy: shY - 4, offHx: shFX + 1, offHy: shY - 3 };
@@ -273,14 +280,41 @@ export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
     case 'skill_forage_snip':
       // Snapping steel shears shut while offhand lifts a freshly snipped herb sprig!
       return { mainHx: shFX + 8, mainHy: shY + 4, offHx: shFX + 4, offHy: shY + 1 };
+    case 'skill_brew_grind_a':
+      // Lifting carved stone pestle briskly above the apothecary mortar bowl
+      return { mainHx: shFX + 5, mainHy: shY - 3, offHx: shFX + 2, offHy: shY + 3 };
+    case 'skill_brew_grind_b':
+      // Crushing fragrant herbs firmly down inside the stone mortar bowl!
+      return { mainHx: shFX + 6, mainHy: shY + 3, offHx: shFX + 2, offHy: shY + 3 };
+    case 'skill_brew_infuse':
+      // Pinching & dropping crushed botanical herbs cleanly into the simmering cauldron rim
+      return { mainHx: shFX + 7, mainHy: shY - 4, offHx: shFX + 2, offHy: shY + 1 };
     case 'skill_brew_stir_a':
-      // Leaning over cauldron sweeping wooden stirring ladle forward
-      return { mainHx: shFX + 7, mainHy: shY + 1, offHx: shFX + 1, offHy: shY + 3 };
+      // Leaning over cauldron sweeping long oak stirring ladle forward across brew rim
+      return { mainHx: shFX + 7, mainHy: shY - 2, offHx: shFX + 2, offHy: shY + 1 };
     case 'skill_brew_stir_b':
-      // Sweeping stirring ladle back in circular cauldron stir motion
-      return { mainHx: shFX + 4, mainHy: shY + 4, offHx: cx + 2, offHy: shY + 2 };
+      // Swirling oak ladle smoothly back through bubbling cauldron elixir
+      return { mainHx: shFX + 4, mainHy: shY, offHx: cx + 2, offHy: shY + 1 };
+    case 'skill_brew_bottle':
+      // Ladling glowing finished elixir into a corked crystal flask on the East Vial Rack!
+      return { mainHx: shFX + 6, mainHy: shY - 2, offHx: shFX + 2, offHy: shY + 1 };
+    case 'skill_brew_reveal':
+      // Proudly hoisting the sparkling freshly bottled potion/elixir aloft!
+      return { mainHx: shFX + 6, mainHy: shY - 5, offHx: shFX + 1, offHy: shY - 3 };
+    case 'skill_rune_place':
+      // Setting raw luminous Rune Essence crystal onto the carved temple altar dais!
+      return { mainHx: shFX + 7, mainHy: shY, offHx: shFX + 2, offHy: shY + 1 };
+    case 'skill_rune_inscribe_a':
+      // Tracing glowing elemental sigil high across the altar runestone pillar!
+      return { mainHx: shFX + 7, mainHy: shY - 6, offHx: shFX + 2, offHy: shY - 1 };
+    case 'skill_rune_inscribe_b':
+      // Sweeping glowing runic stroke down-forward across the standing runestone!
+      return { mainHx: shFX + 8, mainHy: shY - 1, offHx: shFX + 3, offHy: shY - 2 };
+    case 'skill_rune_reveal':
+      // Proudly lifting the newly attuned gleaming rune tablet overhead!
+      return { mainHx: shFX + 6, mainHy: shY - 5, offHx: shFX + 1, offHy: shY - 4 };
     case 'skill_rune_pulse':
-      // Hands surging wide forward as bright violet-cyan arcane essence pulls into palms
+      // Hands surging wide forward as bright arcane essence locks into altar crystal
       return { mainHx: shFX + 8, mainHy: shY - 6, offHx: shFX + 5, offHy: shY - 3 };
     case 'skill_rune_channel':
     default:
@@ -1952,7 +1986,7 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
       };
     case 'skill_smith_pour_a':
       return {
-        dip: 1,
+        dip: 0,
         shiftX: 1,
         twist: 0,
         capeFlare: 0,
@@ -1971,9 +2005,9 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
       };
     case 'skill_smith_pour_b':
       return {
-        dip: 2,
+        dip: 1,
         shiftX: 2,
-        twist: 2,
+        twist: 1,
         capeFlare: 1,
         isAttackPose: true,
         isWideLunge: false,
@@ -1985,13 +2019,13 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: true,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: 24,
+        weaponAngleDeg: 20,
         weaponGlint: true
       };
     case 'skill_smith_raise':
       return {
         dip: 0,
-        shiftX: 0,
+        shiftX: 1,
         twist: -1,
         capeFlare: 1,
         isAttackPose: true,
@@ -2004,12 +2038,12 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: false,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: -110,
+        weaponAngleDeg: -68,
         weaponGlint: false
       };
     case 'skill_smith_strike':
       return {
-        dip: 2,
+        dip: 1,
         shiftX: 2,
         twist: 2,
         capeFlare: 2,
@@ -2023,12 +2057,12 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: false,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: 28,
+        weaponAngleDeg: -8,
         weaponGlint: true
       };
     case 'skill_smith_rivet_a':
       return {
-        dip: 1,
+        dip: 0,
         shiftX: 1,
         twist: 0,
         capeFlare: 0,
@@ -2047,7 +2081,7 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
       };
     case 'skill_smith_rivet_b':
       return {
-        dip: 2,
+        dip: 1,
         shiftX: 2,
         twist: 1,
         capeFlare: 1,
@@ -2061,7 +2095,7 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: false,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: 18,
+        weaponAngleDeg: -6,
         weaponGlint: true
       };
     case 'skill_smith_quench_a':
@@ -2085,7 +2119,7 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
       };
     case 'skill_smith_quench_b':
       return {
-        dip: 3,
+        dip: 1,
         shiftX: 2,
         twist: 1,
         capeFlare: 2,
@@ -2099,12 +2133,12 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: true,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: 40,
+        weaponAngleDeg: 32,
         weaponGlint: true
       };
     case 'skill_smith_grind_a':
       return {
-        dip: 2,
+        dip: 1,
         shiftX: 1,
         twist: 1,
         capeFlare: 0,
@@ -2123,7 +2157,7 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
       };
     case 'skill_smith_grind_b':
       return {
-        dip: 2,
+        dip: 1,
         shiftX: 2,
         twist: 2,
         capeFlare: 1,
@@ -2137,7 +2171,7 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: true,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: 6,
+        weaponAngleDeg: 4,
         weaponGlint: true
       };
     case 'skill_smith_reveal':
@@ -2197,16 +2231,73 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         weaponAngleDeg: 8,
         weaponGlint: true
       };
-    case 'skill_brew_stir_a':
+    case 'skill_brew_grind_a':
+      return {
+        dip: 1,
+        shiftX: 1,
+        twist: 0,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -32,
+        weaponGlint: false
+      };
+    case 'skill_brew_grind_b':
       return {
         dip: 2,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 1,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 24,
+        weaponGlint: true
+      };
+    case 'skill_brew_infuse':
+      return {
+        dip: 0,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -15,
+        weaponGlint: true
+      };
+    case 'skill_brew_stir_a':
+      return {
+        dip: 1,
         shiftX: 1,
         twist: 1,
         capeFlare: 0,
         isAttackPose: false,
         isWideLunge: false,
         isDeepPoke: false,
-        isCrouch: true,
+        isCrouch: false,
         isKneel: false,
         isLeap: false,
         isBackView: false,
@@ -2218,22 +2309,117 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
       };
     case 'skill_brew_stir_b':
       return {
-        dip: 2,
+        dip: 1,
         shiftX: 0,
         twist: -1,
         capeFlare: 0,
         isAttackPose: false,
         isWideLunge: false,
         isDeepPoke: false,
-        isCrouch: true,
+        isCrouch: false,
         isKneel: false,
         isLeap: false,
         isBackView: false,
         isTwoHand: true,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: 40,
+        weaponAngleDeg: 36,
         weaponGlint: false
+      };
+    case 'skill_brew_bottle':
+      return {
+        dip: 1,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 12,
+        weaponGlint: true
+      };
+    case 'skill_brew_reveal':
+      return {
+        dip: -1,
+        shiftX: 1,
+        twist: 0,
+        capeFlare: 2,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: true
+      };
+    case 'skill_rune_place':
+      return {
+        dip: 1,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 10,
+        weaponGlint: true
+      };
+    case 'skill_rune_inscribe_a':
+      return {
+        dip: 0,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 2,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -38,
+        weaponGlint: true
+      };
+    case 'skill_rune_inscribe_b':
+      return {
+        dip: 1,
+        shiftX: 2,
+        twist: 2,
+        capeFlare: 3,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 12,
+        weaponGlint: true
       };
     case 'skill_rune_channel':
       return {
@@ -2271,6 +2457,25 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         armBehind: false,
         shieldPos: 'back',
         weaponAngleDeg: -55,
+        weaponGlint: true
+      };
+    case 'skill_rune_reveal':
+      return {
+        dip: -1,
+        shiftX: 1,
+        twist: 0,
+        capeFlare: 4,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
         weaponGlint: true
       };
     case 'attack':
@@ -8052,38 +8257,37 @@ function drawSkillingProp(
   }
 
   if (pose === 'skill_smith_pour_a' || pose === 'skill_smith_pour_b') {
-    // Long forged iron crucible tongs cradling a white-hot graphite smelting crucible!
+    // Long forged iron crucible tongs cradling a glowing graphite smelting crucible directly above the mold!
     const pouring = pose === 'skill_smith_pour_b';
-    pxLine(ctx, offHx, offHy, hx + 4, hy + (pouring ? 1 : 0), '#475569');
-    pxLine(ctx, offHx, offHy + 1, hx + 4, hy + (pouring ? 2 : 1), '#94a3b8');
-    // Glowing clay-iron crucible pot
-    const cx0 = hx + 4;
+    pxLine(ctx, offHx, offHy, hx + 2, hy + (pouring ? 1 : 0), '#475569');
+    pxLine(ctx, offHx, offHy + 1, hx + 2, hy + (pouring ? 2 : 1), '#94a3b8');
+    // Glowing clay-iron crucible pot (spout lip at hx + 8 -> bx=44, by=18.5; renderer pours liquid stream straight into mold!)
+    const cx0 = hx + 2;
     const cy0 = hy - 2;
     px(ctx, cx0, cy0, '#334155', 6, 6);
     px(ctx, cx0 + 1, cy0 + 1, '#64748b', 4, 4);
     px(ctx, cx0 + 1, cy0, '#f97316', 4, 2);
     px(ctx, cx0 + 2, cy0, '#fef08a', 2, 1);
     if (pouring) {
-      // Bright liquid molten metal ribbon streaming straight down into ingot mold!
-      px(ctx, cx0 + 5, cy0 + 1, '#f97316', 2, 8);
-      px(ctx, cx0 + 5, cy0 + 1, '#fef08a', 1, 7);
-      px(ctx, cx0 + 4, cy0 + 8, '#fde047', 4, 2);
+      // Tilted glowing crucible pouring lip (exact metal-colored stream drawn from lip straight into mold cavity by renderer!)
+      px(ctx, cx0 + 5, cy0 + 1, '#fb923c', 2, 2);
+      px(ctx, cx0 + 6, cy0 + 1, '#fef9c3', 1, 2);
     }
     return;
   }
 
   if (pose === 'skill_smith_raise' || pose === 'skill_smith_strike') {
-    // Offhand forged iron tongs gripping hot glowing bar!
-    px(ctx, offHx + 1, offHy - 1, '#475569', 6, 2);
-    px(ctx, offHx + 6, offHy - 1, '#f97316', 4, 2);
-    px(ctx, offHx + 7, offHy - 1, '#fef08a', 2, 1);
-    // Main hand heavy blacksmith forging hammer!
-    const rad = ((pose === 'skill_smith_raise' ? -115 : 22) * Math.PI) / 180;
+    // Offhand forged iron tongs gripping workpiece squarely on TOP of the horned anvil face!
+    px(ctx, offHx + 1, offHy - 1, '#475569', 7, 2);
+    px(ctx, offHx + 2, offHy - 1, '#94a3b8', 5, 1);
+    px(ctx, offHx + 7, offHy - 1, '#f97316', 2, 2);
+    // Main hand heavy blacksmith forging hammer (-68 deg poised cleanly above anvil; -8 deg slamming flat onto anvil face!)
+    const rad = ((pose === 'skill_smith_raise' ? -68 : -8) * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
     const perpX = -sin;
     const perpY = cos;
-    const len = 10;
+    const len = 8.5;
     pxLine(ctx, hx - cos * 2, hy - sin * 2, hx + cos * len, hy + sin * len, '#6b4222');
     const tx = hx + cos * len;
     const ty = hy + sin * len;
@@ -8096,13 +8300,13 @@ function drawSkillingProp(
   if (pose === 'skill_smith_rivet_a' || pose === 'skill_smith_rivet_b') {
     // Armor-crafting technique: Offhand holds curved steel breastplate/pauldron panel over iron stake,
     // while main hand taps rivets & curves plates with a fine ball-peen armorer's chasing hammer!
-    px(ctx, offHx + 1, offHy - 3, '#334155', 8, 6);
-    px(ctx, offHx + 2, offHy - 2, '#94a3b8', 6, 4);
+    px(ctx, offHx + 1, offHy - 3, '#334155', 8, 5);
+    px(ctx, offHx + 2, offHy - 2, '#94a3b8', 6, 3);
     px(ctx, offHx + 3, offHy - 2, '#e2e8f0', 4, 1);
-    px(ctx, offHx + 4, offHy, '#fde047', 1, 1); // brass rivet stud
-    px(ctx, offHx + 7, offHy, '#fde047', 1, 1);
+    px(ctx, offHx + 4, offHy - 1, '#fde047', 1, 1); // brass rivet stud
+    px(ctx, offHx + 7, offHy - 1, '#fde047', 1, 1);
     const strike = pose === 'skill_smith_rivet_b';
-    const rad = ((strike ? 24 : -58) * Math.PI) / 180;
+    const rad = ((strike ? -6 : -48) * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
     const perpX = -sin;
@@ -8117,12 +8321,12 @@ function drawSkillingProp(
   }
 
   if (pose === 'skill_smith_quench_a' || pose === 'skill_smith_quench_b') {
-    // Long blacksmith quenching tongs dipping glowing steel blade/ingot into water trough!
+    // Long blacksmith quenching tongs dipping glowing steel blade/ingot cleanly into the quench water barrel!
     const dipped = pose === 'skill_smith_quench_b';
-    const tipX = hx + (dipped ? 5 : 7);
-    const tipY = hy + (dipped ? 8 : 1);
-    pxLine(ctx, offHx, offHy, tipX, tipY - 2, '#334155');
-    pxLine(ctx, hx, hy, tipX, tipY - 2, '#64748b');
+    const tipX = hx + (dipped ? 6 : 7);
+    const tipY = hy + (dipped ? 4 : -1);
+    pxLine(ctx, offHx, offHy, tipX, tipY - 1, '#334155');
+    pxLine(ctx, hx, hy, tipX, tipY - 1, '#64748b');
     // Glowing steel billet / blade at the tip of the tongs
     px(ctx, tipX - 1, tipY - 1, dipped ? '#fb923c' : '#f97316', 3, 5);
     px(ctx, tipX, tipY, dipped ? '#e0f2fe' : '#fef08a', 1, 4);
@@ -8130,7 +8334,7 @@ function drawSkillingProp(
   }
 
   if (pose === 'skill_smith_grind_a' || pose === 'skill_smith_grind_b') {
-    // Holding freshly forged steel blade flat against spinning sandstone grindstone wheel!
+    // Holding freshly forged steel blade flat against spinning sandstone grindstone wheel rim!
     const push = pose === 'skill_smith_grind_b' ? 2 : 0;
     px(ctx, offHx + 1, offHy - 1, '#6b4222', 4, 2); // leather grip
     px(ctx, offHx + 4, offHy - 2, '#f59e0b', 2, 4); // brass crossguard
@@ -8168,16 +8372,78 @@ function drawSkillingProp(
     return;
   }
 
+  if (pose === 'skill_brew_grind_a' || pose === 'skill_brew_grind_b') {
+    // Carved granite apothecary pestle crushing fresh herbs inside the stone mortar bowl!
+    const down = pose === 'skill_brew_grind_b';
+    pxLine(ctx, hx, hy - 1, hx + (down ? 4 : 3), hy + (down ? 5 : 2), '#64748b');
+    pxLine(ctx, hx + 1, hy - 1, hx + (down ? 5 : 4), hy + (down ? 4 : 1), '#cbd5e1');
+    px(ctx, hx + (down ? 3 : 2), hy + (down ? 4 : 1), '#94a3b8', 3, 2);
+    // Offhand steadying fresh green herbs beside the mortar rim
+    px(ctx, offHx + 1, offHy - 1, '#22c55e', 3, 2);
+    px(ctx, offHx + 2, offHy - 2, '#86efac', 2, 1);
+    return;
+  }
+
+  if (pose === 'skill_brew_infuse') {
+    // Pinching & dropping shimmering botanical herb dust cleanly over the cauldron rim!
+    px(ctx, offHx, offHy - 1, '#64748b', 5, 3); // small herb dish
+    px(ctx, offHx + 1, offHy - 1, '#4ade80', 3, 1);
+    px(ctx, hx + 1, hy, '#86efac', 3, 2);
+    px(ctx, hx + 2, hy + 2, '#fef08a', 2, 2);
+    return;
+  }
+
   if (pose === 'skill_brew_stir_a' || pose === 'skill_brew_stir_b') {
-    // Long carved oak stirring ladle dipping down into the cauldron brew!
+    // Long carved oak stirring ladle dipping cleanly down into the cauldron brew!
     const tipX = pose === 'skill_brew_stir_a' ? hx + 6 : hx + 3;
-    const tipY = pose === 'skill_brew_stir_a' ? hy + 7 : hy + 8;
+    const tipY = pose === 'skill_brew_stir_a' ? hy + 5 : hy + 6;
     pxLine(ctx, hx - 2, hy - 3, tipX, tipY, '#7a4b26');
     pxLine(ctx, hx - 1, hy - 3, tipX + 1, tipY - 1, '#b8824a');
-    px(ctx, tipX - 1, tipY - 1, '#22c55e', 4, 3);
-    px(ctx, tipX, tipY - 1, '#bbf7d0', 2, 1);
-    // Offhand pinching glowing green herb powder over cauldron!
-    px(ctx, offHx + 1, offHy - 1, '#4ade80', 2, 2);
+    px(ctx, tipX - 1, tipY - 1, '#4ade80', 4, 2);
+    px(ctx, tipX, tipY - 1, '#fef9c3', 2, 1);
+    return;
+  }
+
+  if (pose === 'skill_brew_bottle') {
+    // Brass alchemy funnel & crystal glass flask filling at the East Vial Rack!
+    pxLine(ctx, hx - 1, hy - 2, hx + 5, hy + 1, '#b45309');
+    px(ctx, hx + 4, hy, '#f59e0b', 3, 2);
+    px(ctx, offHx + 3, offHy - 1, '#e0f2fe', 3, 5);
+    px(ctx, offHx + 3, offHy + 1, '#4ade80', 3, 3);
+    px(ctx, offHx + 4, offHy - 2, '#b8864d', 1, 1);
+    return;
+  }
+
+  if (pose === 'skill_brew_reveal') {
+    // Proud apothecary presentation cradle (renderer draws the real brewed potion/elixir sprite aloft!)
+    px(ctx, offHx, offHy - 1, '#78350f', 9, 2);
+    px(ctx, offHx + 1, offHy - 1, '#b45309', 7, 1);
+    px(ctx, offHx + 4, offHy - 4, '#ffffff', 1, 2);
+    return;
+  }
+
+  if (pose === 'skill_rune_place') {
+    // Setting a glowing raw crystalline Rune Essence shard onto the carved altar dais!
+    px(ctx, hx + 1, hy - 2, '#6d28d9', 5, 5);
+    px(ctx, hx + 2, hy - 1, '#c084fc', 3, 3);
+    px(ctx, hx + 3, hy, '#ffffff', 1, 1);
+    return;
+  }
+
+  if (pose === 'skill_rune_inscribe_a' || pose === 'skill_rune_inscribe_b') {
+    // Glowing arcane stylus / luminous fingertip tracing elemental sigils on the standing runestone!
+    const low = pose === 'skill_rune_inscribe_b';
+    px(ctx, hx, hy - 1, '#7e22ce', 4, 4);
+    px(ctx, hx + 1, hy, '#e879f9', 2, 2);
+    px(ctx, hx + 2, hy + (low ? 1 : -1), '#ffffff', 2, 2);
+    px(ctx, offHx, offHy, '#38bdf8', 3, 2);
+    return;
+  }
+
+  if (pose === 'skill_rune_reveal') {
+    // Twin radiant palms cradling the freshly bound rune tablet overhead!
+    px(ctx, offHx + 1, offHy - 1, '#c084fc', 7, 2);
+    px(ctx, offHx + 3, offHy - 3, '#ffffff', 3, 2);
     return;
   }
 
@@ -9051,12 +9317,10 @@ export function getFullCharacterSprite(
       pose === 'skill_mine_strike' ||
       pose.startsWith('skill_cook_') ||
       pose.startsWith('skill_smith_') ||
+      pose.startsWith('skill_brew_') ||
+      pose.startsWith('skill_rune_') ||
       pose === 'skill_forage_kneel' ||
-      pose === 'skill_forage_snip' ||
-      pose === 'skill_brew_stir_a' ||
-      pose === 'skill_brew_stir_b' ||
-      pose === 'skill_rune_channel' ||
-      pose === 'skill_rune_pulse');
+      pose === 'skill_forage_snip');
 
   const canvas = makeCanvas(CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE, (ctx) => {
     ctx.save();

@@ -64,6 +64,8 @@ export interface CookingSpectacleFrame {
   /** Target workstation position relative to station tile (node.x, node.y) in tiles! */
   stationOffsetX: number;
   stationOffsetY: number;
+  /** Which horizontal direction the chef faces at this sub-station */
+  facingLeft: boolean;
   /** Dynamic act-specific status text for the slim bottom pill */
   pillText: string;
   /** Compact act badge for the slim bottom pill */
@@ -79,80 +81,79 @@ export interface CookingSpectacleFrame {
   accentColor: string;
 }
 
-const DEFAULT_COOK_SPECTACLE_MS = 5200;
+const DEFAULT_COOK_SPECTACLE_MS = 7600;
 
 export { isGrandKitchenNode };
 
 /**
  * Maps a semantic culinary workstation ('prep' | 'hearth' | 'range' | 'plate') to crisp
  * tile-space offsets relative to the cooking station (node.x, node.y), standing cleanly
- * ON the front brick apron or walk-around indoor tavern kitchen aisle (zero overlapping!).
+ * ON the front hearth apron or walk-around indoor tavern kitchen aisle (zero overlapping!).
  */
 export function getKitchenWorkstationOffset(
   station: KitchenWorkstationSlot,
   nodeId?: string | null,
   tierId?: string | null
-): { x: number; y: number } {
+): { x: number; y: number; facingLeft: boolean } {
   const tier = getCookingStationTier(nodeId, tierId);
   const indoor = isIndoorCookingStation(nodeId, tierId);
 
   if (indoor) {
     // Indoor Grand Tavern / Guild Master Kitchen:
-    // Hero stands TOE-TO-TOE against each counter skirt (y=+0.08..+0.14 -> sortY > 0.94, boots ~3-5px south of base,
-    // outstretched right-facing hands (+0.44t) land dead-center on every physical station without hiding the counter!):
     // West Butcher Island board (-1.72t) -> Central Brick Firebox (+0.41t) -> East Copper Cauldron (+1.54t) -> Plating Ledge (+0.91t)!
     switch (station) {
       case 'prep':
-        return { x: -2.14, y: 0.08 };
+        return { x: -2.18, y: 0.08, facingLeft: false };
       case 'hearth':
-        return { x: -0.06, y: 0.1 };
+        return { x: -0.09, y: 0.1, facingLeft: false };
       case 'range':
-        return { x: 1.08, y: 0.08 };
+        return { x: 1.06, y: 0.08, facingLeft: false };
       case 'plate':
-        return { x: 0.46, y: 0.14 };
+        return { x: 0.42, y: 0.14, facingLeft: false };
     }
   }
 
   if (tier === 1) {
-    // Tier 1 Wilderness Campfire Pit: standing flush beside the glowing stone hearth ring (center at 0.0)
+    // Tier 1 Wilderness Campfire Pit:
+    // Dedicated Campfire Chopping Block (-0.62t) -> Roaring Fire Ring (0.0t) -> Front Camp Reveal!
     switch (station) {
       case 'prep':
-        return { x: -0.58, y: 0.08 };
+        return { x: -1.06, y: 0.1, facingLeft: false };
       case 'hearth':
-        return { x: -0.46, y: 0.08 };
+        return { x: -0.48, y: 0.1, facingLeft: false };
       case 'range':
-        return { x: -0.44, y: 0.1 };
+        return { x: -0.46, y: 0.1, facingLeft: false };
       case 'plate':
-        return { x: -0.34, y: 0.14 };
+        return { x: -0.26, y: 0.16, facingLeft: false };
     }
   }
 
   if (tier === 4) {
-    // Tier 4 Starlight Master Kitchen (72x48): flush against Left Maple Cutting Board (-0.53t), Brick Firebox (+0.41t), and Plating Ledge (+0.91t)
+    // Tier 4 Starlight Master Kitchen (72x48): flush against Left Maple Cutting Board (-0.55t), Brick Firebox (+0.41t), and Plating Ledge (+0.91t)
     switch (station) {
       case 'prep':
-        return { x: -0.96, y: 0.08 };
+        return { x: -1.02, y: 0.08, facingLeft: false };
       case 'hearth':
-        return { x: -0.06, y: 0.1 };
+        return { x: -0.09, y: 0.1, facingLeft: false };
       case 'range':
-        return { x: -0.02, y: 0.14 };
+        return { x: -0.05, y: 0.12, facingLeft: false };
       case 'plate':
-        return { x: 0.46, y: 0.14 };
+        return { x: 0.42, y: 0.14, facingLeft: false };
     }
   }
 
-  // Tier 2 Outdoor Brick Hearth Kitchen (72x48 Grand or 54x44 Compact Field):
-  // Left Maple Cutting Board -> Brick Oven Firebox -> Hearth Sill Range -> Plating Ledge, standing flush at y=+0.08..0.16!
+  // Tier 2 Outdoor Brick Hearth Kitchen (72x48 Grand or 54x44 Compact Field with Side Serving Shelf at +0.94t):
+  // Left Maple Cutting Board -> Brick Oven Firebox -> Hearth Sill Range -> Plating Ledge!
   const compact = Boolean(nodeId && !isGrandKitchenNode(nodeId));
   switch (station) {
     case 'prep':
-      return { x: compact ? -0.88 : -0.96, y: 0.08 };
+      return { x: compact ? -0.94 : -1.02, y: 0.08, facingLeft: false };
     case 'hearth':
-      return { x: compact ? -0.1 : -0.06, y: 0.1 };
+      return { x: compact ? -0.14 : -0.09, y: 0.1, facingLeft: false };
     case 'range':
-      return { x: compact ? -0.06 : -0.02, y: 0.14 };
+      return { x: compact ? -0.1 : -0.05, y: 0.12, facingLeft: false };
     case 'plate':
-      return { x: compact ? 0.2 : 0.46, y: compact ? 0.16 : 0.14 };
+      return { x: compact ? 0.44 : 0.42, y: 0.14, facingLeft: false };
   }
 }
 
@@ -594,6 +595,7 @@ export function resolveCookingSpectacle(
     pose,
     stationOffsetX: workPos.x,
     stationOffsetY: workPos.y,
+    facingLeft: workPos.facingLeft,
     pillText: act.pillTemplate.replace('{dish}', dishShort),
     badgeLabel: act.badgeLabel,
     beatCallout: act.callout,

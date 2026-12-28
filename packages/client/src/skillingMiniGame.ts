@@ -10,6 +10,8 @@ import {
 } from '@lutik/shared';
 import { audio } from './audio';
 import { resolveCookingSpectacle } from './cookingSpectacle';
+import { resolveHerbloreSpectacle } from './herbloreSpectacle';
+import { resolveRunecraftingSpectacle } from './runecraftingSpectacle';
 import { resolveSmithingSpectacle } from './smithingSpectacle';
 import {
   computeAutoReelDurationMs,
@@ -778,6 +780,24 @@ export class SkillingMiniGameController {
           player.skillNodeId
         )
       : null;
+    const herbSpec = isHerblore
+      ? resolveHerbloreSpectacle(
+          serverNow,
+          player.skillAnimStartedAt,
+          player.skillAnimUntil,
+          player.skillActivityLabel,
+          player.skillActivityIcon
+        )
+      : null;
+    const runeSpec = isRunecrafting
+      ? resolveRunecraftingSpectacle(
+          serverNow,
+          player.skillAnimStartedAt,
+          player.skillAnimUntil,
+          player.skillActivityLabel,
+          player.skillActivityIcon
+        )
+      : null;
 
     if (this.wcToolBadge) {
       this.wcToolBadge.textContent = isCooking
@@ -785,15 +805,19 @@ export class SkillingMiniGameController {
         : isSmithing
           ? smithSpec?.badgeLabel ?? 'Foundry'
           : isHerblore
-            ? 'Brewing'
-            : 'Altar';
+            ? herbSpec?.badgeLabel ?? 'Brewing'
+            : runeSpec?.badgeLabel ?? 'Altar';
     }
     if (this.wcTitle) {
       this.wcTitle.textContent = cookSpec
         ? cookSpec.pillText
         : smithSpec
           ? smithSpec.pillText
-          : player.skillActivityLabel;
+          : herbSpec
+            ? herbSpec.pillText
+            : runeSpec
+              ? runeSpec.pillText
+              : player.skillActivityLabel;
       this.wcTitle.classList.remove('is-glance');
       this.wcTitle.classList.toggle(
         'is-heavy',
@@ -810,7 +834,16 @@ export class SkillingMiniGameController {
                 smithSpec.stage === 'armor_rivet' ||
                 smithSpec.stage === 'forge_quench' ||
                 smithSpec.stage === 'forge_grind' ||
-                smithSpec.stage === 'smith_reveal'))
+                smithSpec.stage === 'smith_reveal')) ||
+            (herbSpec &&
+              (herbSpec.stage === 'cauldron_infuse' ||
+                herbSpec.stage === 'cauldron_stir' ||
+                herbSpec.stage === 'vial_bottle' ||
+                herbSpec.stage === 'brew_reveal')) ||
+            (runeSpec &&
+              (runeSpec.stage === 'channel_surge' ||
+                runeSpec.stage === 'bind_rune' ||
+                runeSpec.stage === 'rune_reveal'))
         )
       );
     }

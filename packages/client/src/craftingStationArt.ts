@@ -92,6 +92,109 @@ export function resolveRuneAltarStationTheme(zoneId: string, nodeId: string): Ru
   return 'starfall_altar';
 }
 
+export interface StationPointOffset {
+  /** Horizontal offset in tiles relative to station center cx = (node.x + 0.5) * ts */
+  x: number;
+  /** Height in tiles ABOVE station groundY (positive = upward from base) */
+  yAbove: number;
+  /** Optional vertical ground offset in tiles (positive = south of node groundY, e.g., indoor front quench barrel) */
+  groundDy?: number;
+}
+
+export interface ForgeStationAnchors {
+  furnace: StationPointOffset;
+  mold: StationPointOffset;
+  anvil: StationPointOffset;
+  armorBench: StationPointOffset;
+  grindstone: StationPointOffset;
+  quench: StationPointOffset;
+  hasSeparateMoldBench: boolean;
+  hasCompactArmorStake: boolean;
+}
+
+/**
+ * Exact 1:1 shared-scale prop anchor coordinates for ALL 5 Forge & Smelter themes.
+ * Both station rendering AND hero/tool VFX read from this single source of truth so
+ * crucible pours land inside mold cavities, hammers strike dead-center on the anvil steel face,
+ * quenches plunge into the water barrel, and grindstones spark off the wheel rim!
+ */
+export function getForgeStationAnchors(theme: ForgeStationTheme): ForgeStationAnchors {
+  if (theme === 'valenhold_foundry' || theme === 'guild_foundry') {
+    // Indoor Grand Master Foundry:
+    // West Blast Smelter (-1.68t -> firebox -1.77t, mold table -1.09t)
+    // Center Furnace & Horned Anvil (anvil steel face +0.31t, 23px above ground)
+    // East Armorer's Mandrel Bench (+1.18t, 22px above ground)
+    // Far-East Grindstone (+2.26t, wheel rim 24px above ground)
+    // Front-East Oak Quench Barrel (+2.42t, groundDy +0.72t, water rim 21px above barrel base)
+    return {
+      furnace: { x: -1.77, yAbove: 11 / 32 },
+      mold: { x: -1.09, yAbove: 17 / 32 },
+      anvil: { x: 10 / 32, yAbove: 23 / 32 },
+      armorBench: { x: 1.16, yAbove: 22 / 32 },
+      grindstone: { x: 2.26, yAbove: 24 / 32 },
+      quench: { x: 2.42, yAbove: 21 / 32, groundDy: 0.72 },
+      hasSeparateMoldBench: false,
+      hasCompactArmorStake: false
+    };
+  }
+  if (theme === 'ironpeak_smelter') {
+    // Outdoor Blast Smelter (64x48 smelter_0 centered at cx + East Quench Barrel at +1.44t)
+    return {
+      furnace: { x: -3 / 32, yAbove: 12 / 32 },
+      mold: { x: 19 / 32, yAbove: 17 / 32 },
+      anvil: { x: 19 / 32, yAbove: 17 / 32 },
+      armorBench: { x: 19 / 32, yAbove: 17 / 32 },
+      grindstone: { x: 1.44, yAbove: 21 / 32 },
+      quench: { x: 1.44, yAbove: 21 / 32 },
+      hasSeparateMoldBench: false,
+      hasCompactArmorStake: false
+    };
+  }
+  // Outdoor Quarry Forge & Anvil (starfall_quarry & ironpeak_forge):
+  // West Quench Barrel (-1.56t) | Cast-Iron Ingot Mold Bench (-0.96t) | Center Furnace (-0.31t) & Horned Anvil (+0.31t)
+  // | Compact Armor Riveting Stake (+0.96t) | East Sandstone Grindstone (+1.56t)
+  return {
+    furnace: { x: -10 / 32, yAbove: 11 / 32 },
+    mold: { x: -0.96, yAbove: 17 / 32 },
+    anvil: { x: 10 / 32, yAbove: 23 / 32 },
+    armorBench: { x: 0.96, yAbove: 20 / 32 },
+    grindstone: { x: 1.56, yAbove: 20 / 32 },
+    quench: { x: -1.56, yAbove: 21 / 32 },
+    hasSeparateMoldBench: true,
+    hasCompactArmorStake: true
+  };
+}
+
+export interface CauldronStationAnchors {
+  mortar: StationPointOffset;
+  cauldronRim: StationPointOffset;
+  vialRack: StationPointOffset;
+}
+
+export function getCauldronStationAnchors(): CauldronStationAnchors {
+  return {
+    mortar: { x: -0.88, yAbove: 14 / 32 },
+    cauldronRim: { x: 0, yAbove: 22 / 32 },
+    vialRack: { x: 0.88, yAbove: 16 / 32 }
+  };
+}
+
+export interface RuneAltarStationAnchors {
+  dais: StationPointOffset;
+  crystal: StationPointOffset;
+  westPillar: StationPointOffset;
+  eastPillar: StationPointOffset;
+}
+
+export function getRuneAltarStationAnchors(): RuneAltarStationAnchors {
+  return {
+    dais: { x: 0, yAbove: 16 / 32 },
+    crystal: { x: 0, yAbove: 28 / 32 },
+    westPillar: { x: -0.44, yAbove: 18 / 32 },
+    eastPillar: { x: 0.44, yAbove: 18 / 32 }
+  };
+}
+
 export function getForgeLabelLiftPx(theme: ForgeStationTheme, ts: number): number {
   switch (theme) {
     case 'starfall_quarry':
@@ -429,8 +532,8 @@ export function drawForgeArchitecture(
   if (theme === 'starfall_quarry') {
     // Coastal Cliff Quarry Driftwood Lean-To Forge Canopy + Hanging Tongs & Swaying Quarry Lantern!
     const postW = Math.max(5, Math.round(ts * 0.18));
-    const leftPostX = Math.round(cx - ts * 1.72);
-    const rightPostX = Math.round(cx + ts * 1.56);
+    const leftPostX = Math.round(cx - ts * 1.96);
+    const rightPostX = Math.round(cx + ts * 1.82);
     const roofY = Math.round(topY - ts * 0.44);
     const postBaseY = Math.round(groundY - ts * 0.24);
     const postH = Math.max(12, postBaseY - roofY + 4);
@@ -508,8 +611,8 @@ export function drawForgeArchitecture(
   } else if (theme === 'ironpeak_forge') {
     // Highland Iron A-Frame Overhead Crucible Hoist Crane!
     const postW = Math.max(5, Math.round(ts * 0.18));
-    const leftX = Math.round(cx - ts * 1.75);
-    const rightX = Math.round(cx + ts * 1.6);
+    const leftX = Math.round(cx - ts * 1.98);
+    const rightX = Math.round(cx + ts * 1.84);
     const beamY = Math.round(topY - ts * 0.48);
     const baseY = Math.round(groundY - ts * 0.24);
     const h = Math.max(14, baseY - beamY);
@@ -1258,8 +1361,25 @@ export function drawKitchenArchitecture(
   ctx.restore();
 }
 
+export interface ActiveCauldronOverlayState {
+  stage: 'herb_grind' | 'cauldron_infuse' | 'cauldron_stir' | 'vial_bottle' | 'brew_reveal';
+  stageProgress: number;
+  brewColor: string;
+  brewHi: string;
+  herbColor: string;
+}
+
+export interface ActiveRuneAltarOverlayState {
+  stage: 'place_essence' | 'inscribe_west' | 'inscribe_east' | 'channel_surge' | 'bind_rune' | 'rune_reveal';
+  stageProgress: number;
+  primaryColor: string;
+  glowColor: string;
+  coreColor: string;
+}
+
 /**
- * Biome-integrated ground medallion & bespoke side prop details for every Alchemy Cauldron!
+ * Biome-integrated ground medallion & unified 3-workstation side props
+ * (West Stone Mortar & Pestle + Center Cauldron + East Glass Vial Rack) for EVERY Alchemy Cauldron!
  */
 export function drawCauldronGroundAndProps(
   ctx: CanvasRenderingContext2D,
@@ -1267,23 +1387,25 @@ export function drawCauldronGroundAndProps(
   cx: number,
   groundY: number,
   ts: number,
-  now: number
+  now: number,
+  activeBrew?: ActiveCauldronOverlayState | null
 ): void {
   ctx.save();
-  const pulse = 0.55 + 0.25 * Math.sin(now / 420);
+  const pulse = (activeBrew ? 0.82 : 0.55) + 0.25 * Math.sin(now / (activeBrew ? 240 : 420));
+  const ringCol = activeBrew ? activeBrew.brewColor : '#4ade80';
 
   if (theme === 'starfall_cauldron') {
-    // Mossy stone glade clearing + Sunleaf herb drying tripod beside the cauldron
+    // Mossy stone glade clearing
     ctx.fillStyle = 'rgba(42, 54, 34, 0.36)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.88, ts * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.18, ts * 0.46, 0, 0, Math.PI * 2);
     ctx.fill();
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2 + 0.4;
       drawSteppedSlab(
         ctx,
-        cx + Math.cos(ang) * ts * 0.66 - 4,
-        groundY - 4 + Math.sin(ang) * ts * 0.28,
+        cx + Math.cos(ang) * ts * 0.88 - 4,
+        groundY - 4 + Math.sin(ang) * ts * 0.32,
         8,
         5,
         i % 2 === 0 ? '#6b7265' : '#78716c',
@@ -1291,95 +1413,146 @@ export function drawCauldronGroundAndProps(
         '#3a3f36'
       );
     }
-    // Small Sunleaf mortar & pestle pebble dish to the left
-    const mx = Math.round(cx - ts * 0.72);
-    const my = Math.round(groundY - 5);
-    ctx.fillStyle = INK;
-    ctx.fillRect(mx - 1, my - 1, 8, 6);
-    ctx.fillStyle = '#78716c';
-    ctx.fillRect(mx, my, 6, 4);
-    ctx.fillStyle = '#4ade80';
-    ctx.fillRect(mx + 1, my, 4, 2);
   } else if (theme === 'valenhold_cauldron') {
-    // Flush Valenhold carved limestone apothecary rosette + miniature potion phial rack
+    // Flush Valenhold carved limestone apothecary rosette
     ctx.fillStyle = 'rgba(28, 32, 28, 0.25)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.92, ts * 0.44, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.2, ts * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#9e978b';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.82, ts * 0.38, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.08, ts * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(74, 222, 128, ${(0.55 * pulse).toFixed(2)})`;
+    ctx.strokeStyle = ringCol;
+    ctx.globalAlpha = 0.58 * pulse;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.68, ts * 0.3, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.9, ts * 0.34, 0, 0, Math.PI * 2);
     ctx.stroke();
-
-    // Small wooden apothecary vial stand to the right
-    const rx = Math.round(cx + ts * 0.56);
-    const ry = Math.round(groundY - 12);
-    ctx.fillStyle = INK;
-    ctx.fillRect(rx - 1, ry - 1, 12, 12);
-    ctx.fillStyle = '#6b4226';
-    ctx.fillRect(rx, ry, 10, 10);
-    ctx.fillStyle = '#22c55e';
-    ctx.fillRect(rx + 1, ry + 2, 3, 4);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(rx + 6, ry + 2, 3, 4);
+    ctx.globalAlpha = 1;
   } else if (theme === 'dunes_cauldron') {
-    // Nomad oasis saffron woven rug border, fringe tassels & brass incense censer!
+    // Nomad oasis saffron woven rug border & fringe tassels
     ctx.fillStyle = 'rgba(120, 62, 24, 0.38)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.92, ts * 0.44, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.2, ts * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
-    const rx = Math.round(cx - ts * 0.72);
-    const ry = Math.round(groundY - ts * 0.22);
-    const rw = Math.round(ts * 1.44);
-    const rh = Math.round(ts * 0.42);
+    const rx = Math.round(cx - ts * 1.06);
+    const ry = Math.round(groundY - ts * 0.24);
+    const rw = Math.round(ts * 2.12);
+    const rh = Math.round(ts * 0.44);
     ctx.fillStyle = '#b45309';
     ctx.fillRect(rx, ry, rw, rh);
     ctx.fillStyle = '#f59e0b';
     ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
     ctx.fillStyle = '#991b1b';
     ctx.fillRect(rx + 5, ry + 4, rw - 10, Math.max(4, rh - 8));
-    // Woven cream fringe tassels along both rug ends
     ctx.fillStyle = '#fef3c7';
     for (let f = 1; f < rh - 1; f += 3) {
       ctx.fillRect(rx - 2, ry + f, 2, 1);
       ctx.fillRect(rx + rw, ry + f, 2, 1);
     }
-    // Brass nomad incense censer beside the oasis cauldron
-    const bx = Math.round(cx + ts * 0.64);
-    const by = Math.round(groundY - 7);
-    ctx.fillStyle = INK;
-    ctx.fillRect(bx - 1, by - 1, 7, 7);
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(bx, by, 5, 5);
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(bx + 1, by + 1, 3, 2);
   } else {
     // Guild Hall gilded emerald alchemical circle inlay
     ctx.fillStyle = 'rgba(20, 32, 28, 0.46)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.92, ts * 0.44, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.2, ts * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#eab308';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.84, ts * 0.39, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.1, ts * 0.42, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = `rgba(74, 222, 128, ${(0.72 * pulse).toFixed(2)})`;
+    ctx.strokeStyle = ringCol;
+    ctx.globalAlpha = 0.72 * pulse;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.64, ts * 0.29, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.86, ts * 0.33, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Unified West Stone Mortar & Pestle Pedestal (x = cx - 0.88*ts, top surface at groundY - 14/32*ts)
+  const anchors = getCauldronStationAnchors();
+  const mx = Math.round(cx + anchors.mortar.x * ts);
+  const mTopY = Math.round(groundY - anchors.mortar.yAbove * ts);
+  const pedW = Math.max(10, Math.round(ts * 0.42));
+  const pedH = Math.max(8, Math.round(groundY - mTopY));
+  const pedFill = theme === 'dunes_cauldron' ? '#b45309' : theme === 'guild_cauldron' ? '#3b4252' : '#5c3a21';
+  const pedHi = theme === 'dunes_cauldron' ? '#f59e0b' : theme === 'guild_cauldron' ? '#64748b' : '#8a5a32';
+  // Contact shadow
+  ctx.fillStyle = 'rgba(18, 14, 10, 0.32)';
+  ctx.fillRect(mx - Math.round(pedW / 2) - 1, Math.round(groundY - 2), pedW + 2, 4);
+  // Stump / apothecary pedestal
+  ctx.fillStyle = INK;
+  ctx.fillRect(mx - Math.round(pedW / 2) - 1, mTopY + 1, pedW + 2, pedH);
+  ctx.fillStyle = pedFill;
+  ctx.fillRect(mx - Math.round(pedW / 2), mTopY + 2, pedW, Math.max(4, pedH - 2));
+  ctx.fillStyle = pedHi;
+  ctx.fillRect(mx - Math.round(pedW / 2), mTopY + 2, pedW, 2);
+  // Carved granite mortar bowl seated flush on top!
+  ctx.fillStyle = INK;
+  ctx.fillRect(mx - 6, mTopY - 4, 12, 7);
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(mx - 5, mTopY - 3, 10, 5);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(mx - 4, mTopY - 3, 8, 2);
+  // Crushed herbs inside mortar bowl (brightens & shifts to active herb color during herb_grind!)
+  const herbCol = activeBrew ? activeBrew.herbColor : '#4ade80';
+  ctx.fillStyle = herbCol;
+  ctx.fillRect(mx - 3, mTopY - 3, 6, 2);
+  if (activeBrew?.stage === 'herb_grind') {
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(mx - 2, mTopY - 4, 4, 1);
+  } else {
+    // Resting stone pestle angled out when idle
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(mx + 2, mTopY - 7, 2, 4);
+  }
+
+  // Unified East Apothecary Potion Vial Rack (x = cx + 0.88*ts, top surface at groundY - 16/32*ts)
+  const vx = Math.round(cx + anchors.vialRack.x * ts);
+  const vTopY = Math.round(groundY - anchors.vialRack.yAbove * ts);
+  const rackW = Math.max(12, Math.round(ts * 0.46));
+  const rackH = Math.max(10, Math.round(groundY - vTopY));
+  const rackFill = theme === 'dunes_cauldron' ? '#92400e' : theme === 'guild_cauldron' ? '#334155' : '#6b4226';
+  const rackTrim = theme === 'guild_cauldron' || theme === 'dunes_cauldron' ? '#eab308' : '#a66b38';
+  ctx.fillStyle = 'rgba(18, 14, 10, 0.32)';
+  ctx.fillRect(vx - Math.round(rackW / 2) - 1, Math.round(groundY - 2), rackW + 2, 4);
+  ctx.fillStyle = INK;
+  ctx.fillRect(vx - Math.round(rackW / 2) - 1, vTopY - 1, rackW + 2, rackH + 2);
+  ctx.fillStyle = rackFill;
+  ctx.fillRect(vx - Math.round(rackW / 2), vTopY, rackW, rackH);
+  ctx.fillStyle = rackTrim;
+  ctx.fillRect(vx - Math.round(rackW / 2), vTopY, rackW, 2);
+  ctx.fillRect(vx - Math.round(rackW / 2) + 1, vTopY + Math.round(rackH * 0.55), rackW - 2, 2);
+  // Three glass potion phials seated on the rack (center flask visibly fills during vial_bottle!)
+  const isBottling = activeBrew?.stage === 'vial_bottle';
+  const fillCol = activeBrew ? activeBrew.brewColor : '#22c55e';
+  const hiCol = activeBrew ? activeBrew.brewHi : '#bbf7d0';
+  const phialCols = [
+    isBottling ? fillCol : '#ef4444',
+    isBottling ? fillCol : '#38bdf8',
+    isBottling ? hiCol : '#22c55e'
+  ];
+  for (let p = 0; p < 3; p++) {
+    const px0 = vx - 5 + p * 4;
+    const py0 = vTopY - 4;
+    ctx.fillStyle = INK;
+    ctx.fillRect(px0 - 1, py0 - 1, 4, 6);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(px0, py0, 2, 4);
+    const fillH = isBottling && p === 1 ? Math.max(1, Math.round(4 * activeBrew!.stageProgress)) : 3;
+    ctx.fillStyle = phialCols[p];
+    ctx.fillRect(px0, py0 + (4 - fillH), 2, fillH);
+    ctx.fillStyle = '#b8864d';
+    ctx.fillRect(px0, py0 - 1, 2, 1); // cork
   }
 
   ctx.restore();
 }
 
 /**
- * Biome-integrated ground rune ring & sanctuary stones for every Runic Altar!
+ * Biome-integrated ground rune ring & sanctuary stones for every Runic Altar,
+ * dynamically illuminating in the active rune's elemental palette while attuning!
  */
 export function drawRuneAltarGroundAndProps(
   ctx: CanvasRenderingContext2D,
@@ -1387,83 +1560,94 @@ export function drawRuneAltarGroundAndProps(
   cx: number,
   groundY: number,
   ts: number,
-  now: number
+  now: number,
+  activeRune?: ActiveRuneAltarOverlayState | null
 ): void {
   ctx.save();
-  const pulse = 0.52 + 0.32 * Math.sin(now / 380);
+  const pulse = (activeRune ? 0.78 : 0.52) + 0.24 * Math.sin(now / (activeRune ? 200 : 380));
+  const ringCol = activeRune ? activeRune.primaryColor : null;
 
   if (theme === 'starfall_altar') {
     // Ancient mossy standing-stone rune slabs embedded into the forest glade
     ctx.fillStyle = 'rgba(30, 27, 46, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.96, ts * 0.46, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.04, ts * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(192, 132, 252, ${pulse.toFixed(2)})`;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = ringCol ?? '#c084fc';
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = activeRune ? 2.0 : 1.5;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.78, ts * 0.35, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.84, ts * 0.38, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.globalAlpha = 1;
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2;
-      const sx = cx + Math.cos(ang) * ts * 0.82 - 4;
-      const sy = groundY - 4 + Math.sin(ang) * ts * 0.36;
+      const sx = cx + Math.cos(ang) * ts * 0.86 - 4;
+      const sy = groundY - 4 + Math.sin(ang) * ts * 0.38;
       drawSteppedSlab(ctx, sx, sy, 8, 5, '#6b6878', '#a5a0b8', '#33303d');
-      ctx.fillStyle = `rgba(192, 132, 252, ${pulse.toFixed(2)})`;
+      ctx.fillStyle = ringCol ?? '#c084fc';
+      ctx.globalAlpha = pulse;
       ctx.fillRect(Math.round(sx + 3), Math.round(sy + 1), 2, 2);
+      ctx.globalAlpha = 1;
     }
   } else if (theme === 'valenhold_altar') {
     // Flush Valenhold marble & sapphire arcane compass-rose inlay with brass meridian ticks!
     ctx.fillStyle = 'rgba(28, 32, 46, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.98, ts * 0.48, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.04, ts * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#c4bfb4';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.88, ts * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.92, ts * 0.44, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(96, 165, 250, ${pulse.toFixed(2)})`;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = ringCol ?? '#60a5fa';
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = activeRune ? 2.0 : 1.5;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.72, ts * 0.34, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.76, ts * 0.36, 0, 0, Math.PI * 2);
     ctx.stroke();
-    // Brass cardinal compass ticks
+    ctx.globalAlpha = 1;
     ctx.fillStyle = '#d97706';
-    ctx.fillRect(Math.round(cx - ts * 0.84), Math.round(groundY - 3), 5, 2);
-    ctx.fillRect(Math.round(cx + ts * 0.84 - 5), Math.round(groundY - 3), 5, 2);
-    ctx.fillRect(Math.round(cx - 1), Math.round(groundY - ts * 0.4), 2, 4);
-    ctx.fillRect(Math.round(cx - 1), Math.round(groundY + ts * 0.32), 2, 4);
+    ctx.fillRect(Math.round(cx - ts * 0.88), Math.round(groundY - 3), 5, 2);
+    ctx.fillRect(Math.round(cx + ts * 0.88 - 5), Math.round(groundY - 3), 5, 2);
+    ctx.fillRect(Math.round(cx - 1), Math.round(groundY - ts * 0.42), 2, 4);
+    ctx.fillRect(Math.round(cx - 1), Math.round(groundY + ts * 0.34), 2, 4);
   } else if (theme === 'dunes_altar') {
     // Sun-carved sandstone solar dial & golden sunfire glyph ring
     ctx.fillStyle = 'rgba(120, 74, 24, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.96, ts * 0.46, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.04, ts * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#d4a362';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.84, ts * 0.39, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.88, ts * 0.41, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(2)})`;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = ringCol ?? '#facc15';
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = activeRune ? 2.0 : 1.5;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.68, ts * 0.31, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.72, ts * 0.33, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   } else if (theme === 'frostpeak_altar') {
     // Glacial azure ice-crystal rune circle & frosted crystal shards
     ctx.fillStyle = 'rgba(24, 48, 72, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.96, ts * 0.46, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.04, ts * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(103, 232, 249, ${pulse.toFixed(2)})`;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = ringCol ?? '#67e8f9';
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = activeRune ? 2.0 : 1.5;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.78, ts * 0.36, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.82, ts * 0.38, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.globalAlpha = 1;
     for (const side of [-1, 1]) {
-      const ix = Math.round(cx + side * ts * 0.72);
+      const ix = Math.round(cx + side * ts * 0.76);
       const iy = Math.round(groundY - 11);
       ctx.fillStyle = INK;
       ctx.fillRect(ix - 2, iy - 1, 6, 11);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = ringCol ?? '#38bdf8';
       ctx.fillRect(ix - 1, iy, 4, 9);
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(ix, iy + 1, 2, 5);
@@ -1472,18 +1656,382 @@ export function drawRuneAltarGroundAndProps(
     // Guild Hall royal obsidian-and-gold master sigil ring
     ctx.fillStyle = 'rgba(24, 20, 38, 0.5)';
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.96, ts * 0.46, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 1.04, ts * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#eab308';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.86, ts * 0.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.9, ts * 0.42, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = `rgba(167, 139, 250, ${pulse.toFixed(2)})`;
+    ctx.strokeStyle = ringCol ?? '#a78bfa';
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = activeRune ? 2.0 : 1.5;
     ctx.beginPath();
-    ctx.ellipse(cx, groundY - 2, ts * 0.66, ts * 0.3, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, groundY - 2, ts * 0.7, ts * 0.32, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Active elemental resonance expansion ring pulsing across the ground sigil during attunement!
+  if (activeRune) {
+    const wave = (now / 750) % 1;
+    ctx.strokeStyle = activeRune.glowColor;
+    ctx.globalAlpha = (1 - wave) * 0.65;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY - 2, ts * (0.42 + wave * 0.56), ts * (0.2 + wave * 0.24), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   ctx.restore();
 }
+
+/**
+ * Cast-Iron Ingot Mold Bench for Outdoor Quarry Forges (`starfall_quarry`, `ironpeak_forge`):
+ * Heavy iron-bound oak casting stand with dual recessed cast-iron ingot channels seated at
+ * exact height `groundY - 17/32 * ts` so molten crucible pours land directly INSIDE the molds!
+ */
+export function drawQuarryIngotMoldBench(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  groundY: number,
+  ts: number,
+  moltenColors: [string, string, string, string] | null,
+  fillFrac: number,
+  now: number
+): void {
+  ctx.save();
+  const topY = Math.round(groundY - (17 / 32) * ts);
+  const benchW = Math.max(18, Math.round(ts * 0.66));
+  const benchH = Math.max(12, Math.round(groundY - topY));
+  const bx = Math.round(centerX - benchW / 2);
+
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(18, 14, 10, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(centerX, groundY, benchW * 0.56, Math.max(3, ts * 0.12), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dark ink frame + iron-banded oak support legs & lower cooling shelf
+  ctx.fillStyle = INK;
+  ctx.fillRect(bx - 1, topY - 1, benchW + 2, benchH + 2);
+  ctx.fillStyle = '#4a2b16';
+  ctx.fillRect(bx + 1, topY + 4, benchW - 2, Math.max(4, benchH - 4));
+  ctx.fillStyle = '#6e4223';
+  ctx.fillRect(bx + 2, topY + 5, 3, Math.max(3, benchH - 6));
+  ctx.fillRect(bx + benchW - 5, topY + 5, 3, Math.max(3, benchH - 6));
+  // Recessed interior shadow + cooled bronze bar resting on lower shelf
+  ctx.fillStyle = '#29170b';
+  ctx.fillRect(bx + 5, topY + 6, Math.max(4, benchW - 10), Math.max(3, benchH - 9));
+  ctx.fillStyle = '#cd7f32';
+  ctx.fillRect(bx + 6, groundY - 4, Math.max(4, Math.round(benchW * 0.34)), 2);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(bx + 6, groundY - 4, Math.max(3, Math.round(benchW * 0.24)), 1);
+
+  // Heavy cast-iron casting slab top
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(bx, topY, benchW, 5);
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(bx + 1, topY, benchW - 2, 2);
+
+  // Twin recessed cast-iron ingot mold channels
+  const slotW = Math.max(5, Math.round((benchW - 7) / 2));
+  const leftSlotX = bx + 2;
+  const rightSlotX = bx + benchW - 2 - slotW;
+  for (let s = 0; s < 2; s++) {
+    const sx = s === 0 ? leftSlotX : rightSlotX;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(sx, topY + 1, slotW, 3);
+    if (moltenColors && fillFrac > 0.02) {
+      const slotFill = s === 0 ? Math.min(1, fillFrac * 1.35) : Math.max(0, Math.min(1, (fillFrac - 0.28) * 1.45));
+      if (slotFill > 0.04) {
+        const fw = Math.max(2, Math.round((slotW - 2) * slotFill));
+        ctx.fillStyle = moltenColors[1];
+        ctx.fillRect(sx + 1, topY + 1, fw, 2);
+        ctx.fillStyle = Math.floor(now / 120 + s) % 2 === 0 ? moltenColors[3] : moltenColors[2];
+        ctx.fillRect(sx + 1, topY + 1, Math.max(1, fw - 1), 1);
+      }
+    } else {
+      // Subtle residual warm ember tint in resting iron channel
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(sx + 1, topY + 2, slotW - 2, 1);
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Live molten liquid fill & radiant shimmer overlay drawn directly inside any station's
+ * cast-iron ingot mold cavities during `smelt_pour` (Blast Smelter & Indoor Grand Foundry).
+ */
+export function drawMoltenMoldGlowOverlay(
+  ctx: CanvasRenderingContext2D,
+  moldX: number,
+  moldY: number,
+  ts: number,
+  moltenColors: [string, string, string, string],
+  fillFrac: number,
+  now: number
+): void {
+  if (fillFrac <= 0.02) return;
+  ctx.save();
+  const [mOut, mMid, mIn, mCore] = moltenColors;
+  const w = Math.max(12, Math.round(ts * 0.44));
+  const h = Math.max(3, Math.round(ts * 0.11));
+  const pulse = 0.72 + 0.28 * Math.sin(now / 95);
+
+  // Radiant pool halo right around the mold channels
+  ctx.globalAlpha = 0.34 * Math.min(1, fillFrac * 1.4) * pulse;
+  ctx.fillStyle = mMid;
+  ctx.beginPath();
+  ctx.ellipse(moldX, moldY, w * 0.75, h * 1.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Two bright glowing liquid ingot channels filling left-to-right!
+  ctx.globalAlpha = 0.96;
+  const slotW = Math.max(4, Math.round((w - 4) / 2));
+  const fw1 = Math.max(2, Math.round(slotW * Math.min(1, fillFrac * 1.3)));
+  const fw2 = Math.max(0, Math.round(slotW * Math.max(0, Math.min(1, (fillFrac - 0.3) * 1.45))));
+  const lx = Math.round(moldX - w / 2 + 1);
+  const rx = Math.round(moldX + 1);
+  const sy = Math.round(moldY - h / 2);
+
+  ctx.fillStyle = mOut;
+  ctx.fillRect(lx, sy, fw1, h);
+  ctx.fillStyle = mIn;
+  ctx.fillRect(lx, sy, Math.max(1, fw1 - 1), Math.max(2, h - 1));
+  ctx.fillStyle = mCore;
+  ctx.fillRect(lx + 1, sy, Math.max(1, fw1 - 2), 1);
+
+  if (fw2 > 0) {
+    ctx.fillStyle = mOut;
+    ctx.fillRect(rx, sy, fw2, h);
+    ctx.fillStyle = mIn;
+    ctx.fillRect(rx, sy, Math.max(1, fw2 - 1), Math.max(2, h - 1));
+    ctx.fillStyle = mCore;
+    ctx.fillRect(rx + 1, sy, Math.max(1, fw2 - 2), 1);
+  }
+  ctx.restore();
+}
+
+/**
+ * Compact Armorer's Iron Riveting Stake / Mandrel Post for Outdoor Quarry Forges
+ * (`starfall_quarry`, `ironpeak_forge`) seated at `cx + 0.96*ts`, top at `groundY - 20/32*ts`.
+ */
+export function drawQuarryArmorStake(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  groundY: number,
+  ts: number,
+  activePlateColor: string | null
+): void {
+  ctx.save();
+  const topY = Math.round(groundY - (20 / 32) * ts);
+  const stumpW = Math.max(10, Math.round(ts * 0.36));
+  const stumpTopY = Math.round(groundY - (12 / 32) * ts);
+  const stumpH = Math.max(8, Math.round(groundY - stumpTopY));
+  const sx = Math.round(centerX - stumpW / 2);
+
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(18, 14, 10, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(centerX, groundY, stumpW * 0.62, Math.max(3, ts * 0.11), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Oak mandrel stump with forged iron hoop
+  ctx.fillStyle = INK;
+  ctx.fillRect(sx - 1, stumpTopY - 1, stumpW + 2, stumpH + 2);
+  ctx.fillStyle = '#5c3419';
+  ctx.fillRect(sx, stumpTopY, stumpW, stumpH);
+  ctx.fillStyle = '#85542d';
+  ctx.fillRect(sx + 1, stumpTopY + 1, Math.max(3, Math.round(stumpW * 0.55)), stumpH - 2);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(sx, stumpTopY + Math.round(stumpH * 0.45), stumpW, 2);
+
+  // Forged iron T-shaped armorer's horn stake rising from center of stump
+  const stemH = Math.max(4, stumpTopY - topY);
+  ctx.fillStyle = INK;
+  ctx.fillRect(Math.round(centerX - 3), topY + 2, 6, stemH);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(Math.round(centerX - 2), topY + 2, 4, stemH);
+  // Curved steel stake arms
+  ctx.fillStyle = INK;
+  ctx.fillRect(Math.round(centerX - 8), topY - 1, 16, 5);
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(Math.round(centerX - 7), topY, 14, 3);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(Math.round(centerX - 6), topY, 12, 1);
+
+  // Curved metal armor plate draped on the mandrel when actively riveting!
+  if (activePlateColor) {
+    ctx.fillStyle = INK;
+    ctx.fillRect(Math.round(centerX - 7), topY - 4, 14, 6);
+    ctx.fillStyle = activePlateColor;
+    ctx.fillRect(Math.round(centerX - 6), topY - 3, 12, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(centerX - 4), topY - 3, 6, 1);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(Math.round(centerX - 4), topY - 1, 2, 1);
+    ctx.fillRect(Math.round(centerX + 2), topY - 1, 2, 1);
+  }
+  ctx.restore();
+}
+
+/**
+ * Live Discipline-Shaped Glowing Workpiece drawn squarely ON TOP OF the horned anvil steel face
+ * (`anvilX, anvilFaceY`) during `forge_hammer` / `armor_shape`, glowing white-hot on every strike!
+ */
+export function drawAnvilWorkpieceOverlay(
+  ctx: CanvasRenderingContext2D,
+  anvilX: number,
+  anvilFaceY: number,
+  ts: number,
+  discipline: 'smelt' | 'blade' | 'armor' | 'bow_staff' | 'utility',
+  moltenColors: [string, string, string, string],
+  sheenColor: string,
+  isStrike: boolean,
+  now: number
+): void {
+  ctx.save();
+  const [mOut, mMid, mIn, mCore] = moltenColors;
+  const flicker = isStrike || Math.floor(now / 140) % 2 === 0;
+  const ax = Math.round(anvilX);
+  const ay = Math.round(anvilFaceY);
+
+  // Soft radiant heat glow hugging the anvil top face
+  ctx.globalAlpha = isStrike ? 0.52 : 0.3;
+  ctx.fillStyle = mMid;
+  ctx.beginPath();
+  ctx.ellipse(ax, ay - 1, ts * 0.28, ts * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  if (discipline === 'blade') {
+    // Tapered glowing forged blade blank resting horizontally across the anvil face
+    ctx.fillStyle = INK;
+    ctx.fillRect(ax - 8, ay - 4, 16, 5);
+    ctx.fillStyle = mOut;
+    ctx.fillRect(ax - 7, ay - 3, 14, 3);
+    ctx.fillStyle = flicker ? mIn : mMid;
+    ctx.fillRect(ax - 6, ay - 3, 11, 2);
+    ctx.fillStyle = isStrike ? '#ffffff' : mCore;
+    ctx.fillRect(ax - 4, ay - 3, 7, 1);
+    // Pointed tip gleam on right edge
+    ctx.fillStyle = sheenColor;
+    ctx.fillRect(ax + 5, ay - 2, 2, 1);
+  } else if (discipline === 'armor') {
+    // Broad arched glowing breastplate / helm plate dished across the anvil face
+    ctx.fillStyle = INK;
+    ctx.fillRect(ax - 7, ay - 6, 14, 7);
+    ctx.fillStyle = mOut;
+    ctx.fillRect(ax - 6, ay - 5, 12, 5);
+    ctx.fillStyle = flicker ? mIn : mMid;
+    ctx.fillRect(ax - 5, ay - 5, 10, 3);
+    ctx.fillStyle = isStrike ? '#ffffff' : mCore;
+    ctx.fillRect(ax - 3, ay - 5, 6, 1);
+  } else if (discipline === 'bow_staff') {
+    // Long slender filigree metallic stave/limb band
+    ctx.fillStyle = INK;
+    ctx.fillRect(ax - 8, ay - 3, 16, 4);
+    ctx.fillStyle = sheenColor;
+    ctx.fillRect(ax - 7, ay - 2, 14, 2);
+    ctx.fillStyle = flicker ? mCore : mIn;
+    ctx.fillRect(ax - 5, ay - 2, 10, 1);
+  } else {
+    // Glowing beveled whetstone / rune charm / ingot billet
+    ctx.fillStyle = INK;
+    ctx.fillRect(ax - 6, ay - 5, 12, 6);
+    ctx.fillStyle = mOut;
+    ctx.fillRect(ax - 5, ay - 4, 10, 4);
+    ctx.fillStyle = flicker ? mIn : mMid;
+    ctx.fillRect(ax - 4, ay - 4, 8, 2);
+    ctx.fillStyle = isStrike ? '#ffffff' : mCore;
+    ctx.fillRect(ax - 2, ay - 4, 4, 1);
+  }
+  ctx.restore();
+}
+
+/**
+ * Campfire Chopping Block / Prep Stump seated neatly beside every Tier 1 Wilderness Campfire
+ * (`cx - 0.62*ts`) so raw fish prep, chopping, and slicing happen on real wood — never empty dirt!
+ */
+export function drawCampfirePrepBlock(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  groundY: number,
+  ts: number,
+  theme: KitchenStationTheme
+): void {
+  ctx.save();
+  const w = Math.max(12, Math.round(ts * 0.44));
+  const h = Math.max(8, Math.round(ts * 0.34));
+  const bx = Math.round(centerX - w / 2);
+  const by = Math.round(groundY - h);
+  const barkDark = theme === 'wild_frostpeak' ? '#475569' : theme === 'wild_caldera' ? '#292524' : '#543218';
+  const barkMid = theme === 'wild_frostpeak' ? '#64748b' : theme === 'wild_caldera' ? '#44403c' : '#7a4b26';
+  const cutTop = theme === 'wild_frostpeak' ? '#cbd5e1' : theme === 'wild_caldera' ? '#78716c' : '#e6c38d';
+
+  ctx.fillStyle = 'rgba(18, 14, 10, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(centerX, groundY, w * 0.56, Math.max(2, ts * 0.1), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = INK;
+  ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
+  ctx.fillStyle = barkDark;
+  ctx.fillRect(bx, by + 3, w, h - 3);
+  ctx.fillStyle = barkMid;
+  ctx.fillRect(bx + 1, by + 3, Math.max(3, Math.round(w * 0.55)), h - 4);
+  // Smooth pale chopped top surface
+  ctx.fillStyle = cutTop;
+  ctx.fillRect(bx, by, w, 4);
+  ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = 0.28;
+  ctx.fillRect(bx + 1, by, w - 2, 1);
+  ctx.restore();
+}
+
+/**
+ * Compact Side Serving Shelf attached to the right flank (`cx + 0.94*ts`) of compact Field Kitchens
+ * (`field_kitchen`) so final plating reveals rest cleanly over real oak & ceramic platter!
+ */
+export function drawCompactKitchenServingShelf(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  groundY: number,
+  ts: number
+): void {
+  ctx.save();
+  const topY = Math.round(groundY - (18 / 32) * ts);
+  const w = Math.max(12, Math.round(ts * 0.42));
+  const h = Math.max(12, Math.round(groundY - topY));
+  const sx = Math.round(centerX - w / 2);
+
+  ctx.fillStyle = 'rgba(18, 14, 10, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(centerX, groundY, w * 0.56, Math.max(2, ts * 0.1), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = INK;
+  ctx.fillRect(sx - 1, topY - 1, w + 2, h + 2);
+  ctx.fillStyle = '#5c361a';
+  ctx.fillRect(sx, topY + 4, w, Math.max(4, h - 4));
+  ctx.fillStyle = '#7a4b26';
+  ctx.fillRect(sx + 1, topY + 5, w - 2, Math.max(3, h - 7));
+  // Oak serving ledge top
+  ctx.fillStyle = '#c99254';
+  ctx.fillRect(sx, topY, w, 4);
+  ctx.fillStyle = '#e2b67d';
+  ctx.fillRect(sx + 1, topY, w - 2, 1);
+  // Clean ceramic serving platter + tiny brass service bell
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(sx + 2, topY - 2, Math.max(4, w - 6), 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(sx + 3, topY - 2, Math.max(2, w - 8), 1);
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(sx + w - 3, topY - 3, 2, 3);
+  ctx.restore();
+}
+

@@ -78,6 +78,8 @@ export interface SmithingSpectacleFrame {
   /** Target workstation position relative to station tile (node.x, node.y) in tiles */
   stationOffsetX: number;
   stationOffsetY: number;
+  /** Which horizontal direction the smith faces when working at this sub-station */
+  facingLeft: boolean;
   pillText: string;
   badgeLabel: string;
   beatCallout: string;
@@ -88,39 +90,39 @@ export interface SmithingSpectacleFrame {
   accentColor: string;
 }
 
-const DEFAULT_SMITH_SPECTACLE_MS = 9600;
+const DEFAULT_SMITH_SPECTACLE_MS = 11200;
 
 /**
  * Maps each foundry workstation ('furnace' | 'mold' | 'anvil' | 'armor_bench' | 'quench' | 'grindstone' | 'bench')
- * to clean tile-space offsets standing squarely on the front brick/slate apron (zero overlapping with structures!).
+ * to exact 1:1 pixel-aligned tile-space stand positions & facing directions derived from `getForgeStationAnchors`.
+ * Every tool tip (shovel, bellows, crucible spout, hammer head, chasing hammer, blade edge, quench tongs)
+ * lands dead-center on its physical sub-prop across all 5 forge themes!
  */
 export function getFoundryWorkstationOffset(
   station: FoundryWorkstationSlot,
   nodeId?: string | null,
   tierId?: string | null
-): { x: number; y: number } {
+): { x: number; y: number; facingLeft: boolean } {
   const meta = getSmithingStationMeta(nodeId, tierId);
 
   if (meta.isIndoor) {
     // Indoor Grand Master Foundry (Orin's Grand Smithy & Guild Master Foundry):
-    // Toe-to-toe flush against every physical station (y=+0.10..+0.14 -> boots ~4-5px south of station plinth,
-    // outstretched right-facing hands (+0.44t) land dead-center on each forge/anvil/bench without hiding it!):
-    // West Blast Furnace (-1.77t) -> Mold Table (-1.09t) -> Horned Anvil (+0.31t) -> Armor Bench (+1.12t) -> Grindstone (+2.26t) -> Quench Barrel (+2.32t, y=1.24)!
+    // Furnace (-1.77t) | Mold Table (-1.09t) | Horned Anvil (+0.31t) | Armor Bench (+1.16t) | Grindstone (+2.26t) | Front-East Quench Barrel (+2.42t, groundDy +0.72t)
     switch (station) {
       case 'furnace':
-        return { x: -2.22, y: 0.14 };
+        return { x: -2.42, y: 0.12, facingLeft: false };
       case 'mold':
-        return { x: -1.54, y: 0.1 };
+        return { x: -1.71, y: 0.08, facingLeft: false };
       case 'anvil':
-        return { x: -0.14, y: 0.1 };
+        return { x: -0.29, y: 0.08, facingLeft: false };
       case 'armor_bench':
-        return { x: 0.68, y: 0.1 };
+        return { x: 0.62, y: 0.1, facingLeft: false };
       case 'grindstone':
-        return { x: 1.82, y: 0.12 };
+        return { x: 1.64, y: 0.06, facingLeft: false };
       case 'quench':
-        return { x: 1.88, y: 0.42 };
+        return { x: 1.84, y: 0.76, facingLeft: false };
       case 'bench':
-        return { x: 0.02, y: 0.22 };
+        return { x: 0.04, y: 0.24, facingLeft: false };
     }
   }
 
@@ -129,39 +131,41 @@ export function getFoundryWorkstationOffset(
     // Blast Furnace Mouth (-0.09t) -> Cast-Iron Mold Table (+0.59t) -> East Oak Quench Barrel (+1.44t)
     switch (station) {
       case 'furnace':
-        return { x: -0.54, y: 0.14 };
+        return { x: -0.74, y: 0.12, facingLeft: false };
       case 'mold':
-        return { x: 0.14, y: 0.1 };
+        return { x: -0.03, y: 0.08, facingLeft: false };
       case 'quench':
-        return { x: 1.0, y: 0.14 };
+        return { x: 0.86, y: 0.12, facingLeft: false };
       case 'bench':
-        return { x: 0.12, y: 0.2 };
+        return { x: 0.2, y: 0.22, facingLeft: false };
       case 'anvil':
-        return { x: -0.02, y: 0.12 };
+        return { x: -0.03, y: 0.1, facingLeft: false };
       case 'armor_bench':
-        return { x: 0.14, y: 0.14 };
+        return { x: -0.03, y: 0.12, facingLeft: false };
       case 'grindstone':
-        return { x: 0.84, y: 0.14 };
+        return { x: 0.86, y: 0.12, facingLeft: false };
     }
   }
 
-  // Tier 2 Outdoor Quarry Forge & Anvil (46x42 forge/anvil + West Quench Barrel + East Grindstone):
-  // Left Furnace (-0.31t) -> Center-Right Horned Anvil (+0.31t) -> East Grindstone (+1.26t) -> West Quench Barrel (-1.24t)!
+  // Tier 2 Outdoor Quarry Forge & Anvil (Starfall Quarry & Ironpeak Quarry Forge):
+  // West Quench Barrel (-1.56t) | Cast-Iron Ingot Mold Bench (-0.96t) | Center Furnace (-0.31t) & Horned Anvil (+0.31t)
+  // | Compact Armor Riveting Stake (+0.96t) | East Sandstone Grindstone (+1.56t)
+  // Using facingLeft = true for Mold Bench & West Quench Barrel keeps hero solidly ON the stone quarry pad!
   switch (station) {
     case 'furnace':
-      return { x: -0.76, y: 0.12 };
+      return { x: -0.94, y: 0.14, facingLeft: false };
     case 'mold':
-      return { x: -0.46, y: 0.14 };
+      return { x: -0.34, y: 0.1, facingLeft: true };
     case 'anvil':
-      return { x: -0.14, y: 0.1 };
+      return { x: -0.29, y: 0.08, facingLeft: false };
     case 'armor_bench':
-      return { x: -0.02, y: 0.14 };
+      return { x: 0.42, y: 0.1, facingLeft: false };
     case 'grindstone':
-      return { x: 0.82, y: 0.12 };
+      return { x: 0.94, y: 0.1, facingLeft: false };
     case 'quench':
-      return { x: -1.68, y: 0.14 };
+      return { x: -0.98, y: 0.12, facingLeft: true };
     case 'bench':
-      return { x: 0.08, y: 0.2 };
+      return { x: 0.02, y: 0.22, facingLeft: false };
   }
 }
 
@@ -595,6 +599,7 @@ export function resolveSmithingSpectacle(
     pose,
     stationOffsetX: workPos.x,
     stationOffsetY: workPos.y,
+    facingLeft: workPos.facingLeft,
     pillText: act.pillTemplate.replace('{item}', itemShort),
     badgeLabel: act.badgeLabel,
     beatCallout: act.callout,
