@@ -8872,8 +8872,12 @@ function updateHud(): void {
       bestNpc.role === 'quest_board'
         ? bestNpc.name.replace(/\s+(Quest|Pier|Camp|Quarry|Watch)\s+Board$/i, ' Board')
         : bestNpc.name
-            .replace(/^(Old |Master Miner |Master |Vaultkeeper |Keeper |Archivist |Forester |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i, '')
+            .replace(
+              /^(Old |Master Miner |Master |Vaultkeeper |Keeper |Archivist |Forester |Prospector |Apprentice |Warden |Mystic |Harbormaster |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i,
+              ''
+            )
             .split(/\s+the\s+|\s+/i)[0];
+    const isStarfallMentorTalkOnly = bestNpc.id.startsWith('npc_tut_') && bestNpc.role !== 'healer';
     const roleVerb =
       bestNpc.role === 'quest_board'
         ? questMarker === 'turnin'
@@ -8883,29 +8887,31 @@ function updateHud(): void {
           ? 'Turn In'
           : questMarker === 'available'
             ? 'Quest'
-            : bestNpc.role === 'healer'
-              ? 'Heal'
-              : bestNpc.role === 'blacksmith'
-                ? 'Forge'
-                : bestNpc.role === 'banker'
-                  ? 'Bank'
-                  : bestNpc.role === 'pet_keeper'
-                    ? 'Pets'
-                    : bestNpc.role === 'librarian'
-                      ? 'Codex'
-                      : bestNpc.role === 'exchange_clerk'
-                        ? 'Exchange'
-                        : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
-                          ? 'Shop'
-                          : bestNpc.role === 'pq_guide'
-                            ? 'PQ'
-                            : bestNpc.role === 'slayer_master'
-                              ? 'Slayer'
-                              : bestNpc.role === 'apothecary'
-                                ? 'Brew'
-                                : bestNpc.role === 'explorer'
-                                  ? 'Altar'
-                                  : 'Talk';
+            : isStarfallMentorTalkOnly
+              ? 'Talk'
+              : bestNpc.role === 'healer'
+                ? 'Heal'
+                : bestNpc.role === 'blacksmith'
+                  ? 'Forge'
+                  : bestNpc.role === 'banker'
+                    ? 'Bank'
+                    : bestNpc.role === 'pet_keeper'
+                      ? 'Pets'
+                      : bestNpc.role === 'librarian'
+                        ? 'Codex'
+                        : bestNpc.role === 'exchange_clerk'
+                          ? 'Exchange'
+                          : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
+                            ? 'Shop'
+                            : bestNpc.role === 'pq_guide'
+                              ? 'PQ'
+                              : bestNpc.role === 'slayer_master'
+                                ? 'Slayer'
+                                : bestNpc.role === 'apothecary'
+                                  ? 'Brew'
+                                  : bestNpc.role === 'explorer'
+                                    ? 'Altar'
+                                    : 'Talk';
     const badgeKey = questMarker === 'turnin' ? 'turnin' : questMarker === 'available' ? 'available' : bestNpc.role;
     if (npcNearbyBadge.dataset.badgeKey !== badgeKey) {
       npcNearbyBadge.dataset.badgeKey = badgeKey;

@@ -1339,27 +1339,27 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
     ]
   },
 
-  npc_tut_pip: {
-    afterIntroGreeting: "Skillet's still hot, {playerName}! Ready to kit out your Tool Belt and put dinner over the coals?",
+  npc_tut_angler: {
+    afterIntroGreeting: "Water's calm and the silver perch are schooling, {playerName}. Ready to try a cast off the pier?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Whoa—mind the sizzling grease! Welcome down to Starfall Grove, {playerName}! I'm Pip. Garrick's loud enough to scare the perch clean across the pond, so I keep a hearth burning and a rack of gathering tools ready for everyone who survives his yard.",
+        text: "Easy on the planks, {playerName}—don't spook the shoals! I'm Old Reed. Garrick sends every shipwreck survivor down to my waterfall pond once they've got their feet back under them.",
         replies: [
           {
-            id: 'pip_intro_food',
-            topic: 'food',
-            label: "Smells way better than bitter health potions.",
-            playerLine: "Whew, that brick oven smells incredible, Pip—does real food hold up in a fight?",
-            npcReaction: "Hold up? A crisp Grilled Perch mends nearly a hundred health in one bite—bind it straight to your Q or E quickslot so you can munch mid-swing without ever opening your Bag!"
+            id: 'reed_intro_belt',
+            topic: 'belt',
+            label: "How do fishing tools work while I'm carrying a weapon?",
+            playerLine: "Wait—if I start fishing off the pier, do I have to unequip my weapon every time?",
+            npcReaction: "Never! Open your Character menu (C) and look at the Belt tab—you've got 7 dedicated Tool Belt slots! Five just for Fishing—Cast Nets, Rods, Fly Rods, Spears, and Whaler Harpoons—plus your Axe and Pickaxe. Your weapon never leaves your hand!"
           },
           {
-            id: 'pip_intro_tools',
-            topic: 'tools',
-            label: "How do gathering tools work while I'm carrying a weapon?",
-            playerLine: "Wait—if I start fishing or cutting oak, do I have to swap out my weapon every time?",
-            npcReaction: "Never! Open your Character menu (C) and peek at the Belt tab—you've got 7 dedicated Tool Belt slots! Five just for Fishing—Cast Nets for shallow piers, Fishing Rods for calm lakes, Fly Rods for trout streams, Spears for clear springs, and Whaler Harpoons for deep-water monsters—plus a Woodcutting Axe and Mining Pickaxe slot!"
+            id: 'reed_intro_fish',
+            topic: 'fish',
+            label: "I saw fish rippling across the pond—do the spots move?",
+            playerLine: "Those ripples in the water look lively—do the shoals stay put or swim around?",
+            npcReaction: "Smart eye! Shoals drift along the shoreline after a few good hauls, and green hands miss a snag or two before their rhythm sharpens. The higher your Fishing climbs, the cleaner and steadier your hauls feel."
           }
         ]
       }
@@ -1368,13 +1368,139 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Once you cross to Valenhold, watch for specialist outfitters and river anglers, {playerName}—every better Net, Rod, Fly Rod, Spear, Harpoon, Axe, or Pickaxe swaps straight into your Character (C) → Belt tab so your weapon never leaves your hand!",
+        text: "Once you reach Mirrorlake Shores on the mainland, look up Old Barnaby—he stocks proper Ash Rods, Fly Rods, Spears, and Whaler Harpoons for deeper waters, {playerName}.",
+        replies: [
+          {
+            id: 'reed_chat_pouch',
+            label: "Where do all the raw fish go once I haul them in?",
+            playerLine: "Do raw perch pile up in my regular Backpack slots?",
+            npcReaction: "Not while your Angler's Creel pouch has room! Open Bag (I) → Pouches anytime to see raw catches stacked neat and ready for Pip's hearth."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tut_woodsman: {
+    afterIntroGreeting: "Oaks are tall and dry in the breeze, {playerName}. Ready to swing a hatchet?",
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Watch for falling branches, {playerName}! I'm Forester Callum—this Whispering Copse keeps Pip's kitchen stoked and Bramwell's forge supplied with straight oak handles.",
+        replies: [
+          {
+            id: 'callum_intro_wood',
+            topic: 'wood',
+            label: "Do I have to fell a whole oak just to get one log?",
+            playerLine: "How does woodcutting work out here—do trees drop logs as I chop?",
+            npcReaction: "Aye! Every sturdy swing splits a clean Oak Log straight into your pack before the trunk ever topples, so you can settle into a steady rhythm while chopping."
+          },
+          {
+            id: 'callum_intro_pouch',
+            topic: 'pouch',
+            label: "Will logs and fish crowd my 32 Backpack slots?",
+            playerLine: "If I'm hauling fish AND timber, won't my Backpack fill right up?",
+            npcReaction: "That's the beauty of your Resource Pouches! Open Bag (I) → Pouches—raw fish, logs, and ores auto-pack there out of the way, and kitchens and forges pull straight out of your Pouches when you craft."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Over in Whisperwood on the mainland, Forester Rowan keeps the big timber trail—Birch, Willow, and Elderwood trunks await once your Woodcutting climbs, {playerName}.",
+        replies: [
+          {
+            id: 'callum_chat_handles',
+            label: "What else are logs used for besides cooking fires?",
+            playerLine: "Are Oak Logs only for cooking, or do smiths use them too?",
+            npcReaction: "Both! Pip needs oak to roast fish, and Bramwell shapes seasoned oak into sword hilts, shortbows, and wizard staves—good timber backs up half the realm."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tut_pip: {
+    afterIntroGreeting: "Coals are glowing and my skillet's hot, {playerName}! Smell something tasty?",
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Whoa—mind the sizzling butter! Welcome to my Lakeside Hearth Camp, {playerName}! I'm Pip. Reed hauls the perch, Callum splits the oak, and I turn both into hot meals that'll keep you standing through a boss fight!",
+        replies: [
+          {
+            id: 'pip_intro_food',
+            topic: 'food',
+            label: "Does cooked food really beat drinking potions mid-fight?",
+            playerLine: "Whew, that brick oven smells incredible, Pip—does real food hold up in combat?",
+            npcReaction: "Hold up? One crisp Grilled Silver Perch restores nearly a hundred HP in a single bite—bind it straight to Quickslot Q or E in your Bag so you can munch mid-fight with one tap!"
+          },
+          {
+            id: 'pip_intro_hearth',
+            topic: 'hearth',
+            label: "Do I have to click one fish at a time at the kitchen?",
+            playerLine: "If I haul in a whole pouch of fish, can I cook a batch at once?",
+            npcReaction: "Of course! Pick Cook 1, ×5, or All at my Hearthside Kitchen—your hero will prep, stoke the fire, and roast each dish steadily one by one while you kick back, and if you ever walk off mid-batch your leftover raw fish stay safe!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Never cook on a hurry and never fight on an empty stomach, {playerName}—higher-tier hearths on the mainland unlock whole feasts with stat buffs on top of big heals!",
         replies: [
           {
             id: 'pip_chat_kitchen',
-            label: 'Where do all my raw fish and oak logs end up?',
-            playerLine: "Wait—when I gather fish or chop oak, do they fill up my 32 Backpack slots?",
-            npcReaction: "Nope! Raw fish, logs, ores, herbs, and runes auto-pack into your Bag's Resource Pouches tab—and kitchens, forges, cauldrons, and altars pull straight out of those Pouches when you craft!"
+            label: "How do I keep from burning tougher fish later on?",
+            playerLine: "I noticed my Grilled Perch cooked clean here—can food burn on the mainland?",
+            npcReaction: "Aye, fresh cooks scorch a fillet now and then on mainland campfires, but every Cooking level drops your burn risk until you master each recipe completely!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tut_miner: {
+    afterIntroGreeting: "Seams are humming and the quarry air's crisp, {playerName}. Ready to swing a pick?",
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'proud',
+        text: "Mind your boots on the loose shale, {playerName}! I'm Prospector Taggart. I cut open these copper seams so recruits can mine their own metal before stepping over to Bramwell's forge.",
+        replies: [
+          {
+            id: 'taggart_intro_ore',
+            topic: 'ore',
+            label: "How much Copper Ore does it take to forge a real weapon?",
+            playerLine: "Are these copper seams rich enough to make my first real Bronze weapon?",
+            npcReaction: "Rich as butter! Two chunks of Copper Ore smelt into one clean Bronze Bar, and two Bronze Bars plus oak timber give Bramwell everything he needs to hammer your class's Bronze Weapon."
+          },
+          {
+            id: 'taggart_intro_pick',
+            topic: 'pick',
+            label: "Does a Mining Pickaxe clip onto my Tool Belt too?",
+            playerLine: "Will your pickaxe go right into that same 7-slot Tool Belt?",
+            npcReaction: "Right into the Pickaxe slot! Once you reach Ironpeak Quarry on the mainland, Master Miner Torin will set you up with permanent Bronze, Iron, and Mithril picks that swap straight into the exact same slot."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Listen for the clean ring when your pick hits solid copper, {playerName}—Ironpeak Quarry over on the mainland has Iron, Mithril, and Starlight veins waiting once your Mining climbs.",
+        replies: [
+          {
+            id: 'taggart_chat_ridge',
+            label: "Bramwell's forge is just east along the ridge, right?",
+            playerLine: "Once my pouch is full of Copper Ore, I just follow the quarry ridge east?",
+            npcReaction: "Straight east along the cliff shelf—you'll hear Bramwell's hammer ringing before you even round the bend!"
           }
         ]
       }
@@ -1382,7 +1508,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_smith: {
-    afterIntroGreeting: "Bellows are stoked and the anvil's warm, {playerName}. Ready to clip a pickaxe and swing a hammer?",
+    afterIntroGreeting: "Bellows are stoked and the anvil's warm, {playerName}. Ready to pour bronze and swing a hammer?",
     firstMeeting: [
       {
         speaker: 'npc',
@@ -1394,14 +1520,14 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             topic: 'weapon',
             label: "Can I really forge my own weapon right here?",
             playerLine: "You mean I don't have to keep fighting with this starter stick all the way to Valenhold?",
-            npcReaction: "Not if I have anything to say about it! Clip a pickaxe into your Tool Belt's Pickaxe slot, crack copper off this bluff, pour clean Bronze Bars in the furnace, and pair 'em with Pip's oak—you'll carry a real Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff forged by your own hands."
+            npcReaction: "Not if I have anything to say about it! Pour clean Bronze Bars from Taggart's copper in my furnace, pair 'em with seasoned oak, and you'll walk off this terrace carrying a real Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff forged by your own hands."
           },
           {
             id: 'bramwell_intro_rocks',
             topic: 'armor',
-            label: "What about armor and better pickaxes later on?",
-            playerLine: "Once I've got a weapon, can Smithing craft armor and stronger tools too?",
-            npcReaction: "You bet! By Smithing Lv. 2 you can hammer a full Bronze Pioneer set right here, and on the mainland you'll upgrade from Practice picks to Bronze, Iron, Mithril, and Runite—all swapping cleanly into that same Tool Belt slot!"
+            label: "What about armor and better upgrades later on?",
+            playerLine: "Once I've got a weapon, can Smithing craft armor too?",
+            npcReaction: "You bet! By Smithing Lv. 2 you can hammer a full Bronze Pioneer armor set right here—and once you meet Master Orin in Valenhold, he'll show you how Starlight Stones temper forged gear past +1!"
           }
         ]
       }
@@ -1410,13 +1536,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Take a peek inside your Skills guide whenever you hit a new tier, {playerName}—seeing the next alloy or armor set right ahead of you makes every swing of the pickaxe feel twice as sweet.",
+        text: "Take a peek inside your Skills Unlock Guide whenever you level a craft, {playerName}—seeing the next alloy or armor set right ahead makes every trip to the quarry twice as rewarding.",
         replies: [
           {
             id: 'bramwell_chat_orin',
             label: "I'll tell Master Orin you're keeping the bluff busy.",
             playerLine: "When I land in Valenhold, I'll be sure to tell Master Orin you broke me in right.",
-            npcReaction: "Hah—tell him I haven't cracked his spare anvil yet, and watch him light up when he shows you how Starlight Stones temper bronze and iron past +1!"
+            npcReaction: "Hah—tell him I haven't cracked his spare anvil yet, and watch him grin when you show him the blade you hammered yourself!"
           }
         ]
       }
@@ -1424,26 +1550,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_mystic: {
-    afterIntroGreeting: "The stones are calm, {playerName}. Ready to steep some herbs and wake a rune?",
+    afterIntroGreeting: "The mossy stones are humming, {playerName}. Ready to test that fresh forged bronze in the northern arches?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Ah—I heard the ring of Bramwell's hammer all the way down the ridge, {playerName}. Fresh forged bronze suits you! I'm Talia. I tend the mossy arches and old monoliths here in Ruin Glade.",
+        text: "Ah—I heard the ring of Bramwell's hammer all the way down the ridge, {playerName}. Fresh forged bronze suits you! I'm Talia. I watch over the ancient arches here in Ruin Glade.",
         replies: [
-          {
-            id: 'talia_intro_arts',
-            topic: 'arts',
-            label: "How do herbs and runes pair with real forged steel?",
-            playerLine: "Nice to meet you, Talia! Now that I've got real bronze in hand, what do Herblore and Runecrafting add?",
-            npcReaction: "A clean edge wins a duel; a steeped elixir and a pocket of attuned runes win the whole campaign. Elixirs stack right alongside Pip's hot food, and Waystone Runes keep you moving across the mainland without sore boots."
-          },
           {
             id: 'talia_intro_ruins',
             topic: 'ruins',
             label: "Those beetles and wisps up in the arches look livelier than crabs.",
             playerLine: "I noticed armored beetles and glowing wisps floating around the north ruins—will they put up a real fight?",
-            npcReaction: "Much livelier than Tidepool slimes! The Starfall Beetles have sturdy shells and the Moss Wisps lob slow arcane bolts—the perfect place to feel how much harder your new bronze hits."
+            npcReaction: "Much livelier than Tidepool slimes! The Starfall Beetles have sturdy shells and the Moss Wisps lob bright arcane bolts—the perfect proving ground for your forged bronze and Pip's hot Grilled Perch."
+          },
+          {
+            id: 'talia_intro_mainland',
+            topic: 'mainland',
+            label: "What are these ancient glowing stones around your glade?",
+            playerLine: "These mossy stones feel older than the rest of Starfall Isle—what's the story behind them?",
+            npcReaction: "Echoes of the mainland's deeper arts! Here on Starfall we keep your hands focused on steel, food, and footwork—once you sail to Valenhold and Ironpeak, wild herbs for Herblore and live Runic Altars for Runecrafting will open up whole new crafts to explore."
           }
         ]
       }
@@ -1452,13 +1578,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Wild Sunleaf grows wherever sunlight touches old stone, {playerName}—you never even need a tool to pick it. Keep your eyes open along the Valenhold roads once you cross.",
+        text: "Keep Pip's Grilled Perch on Q/E and save your Step dodge for enemy spells or red rings, {playerName}—that rhythm will carry you clean across the mainland.",
         replies: [
           {
             id: 'talia_chat_runes',
-            label: 'Are there Runic Altars over on the mainland too?',
-            playerLine: "Will I find Runic Altars like yours once I reach Valenhold?",
-            npcReaction: "Right in Valenhold's square and tucked beside ancient stones in Blightwood and Frostpeak! Every time a new monster drops strange gel or spores, bring it to a cauldron—you'll be surprised what brews."
+            label: "Where do I learn Herblore and Runecrafting once I reach Valenhold?",
+            playerLine: "Once I cross to Valenhold, who should I look for to learn alchemy and runes?",
+            npcReaction: "Golden Sunleaf blooms right outside Valenhold's walls beside the Sanctuary Cauldron, and Ironpeak Quarry's glowing monoliths feed the Runic Altar in town—plenty of fresh crafts waiting after you settle in!"
           }
         ]
       }
@@ -1471,7 +1597,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "AHOY, {playerName}! Stand still a second—fresh cloak, gloves, bronze weapon shining off the glare... Bramwell and Talia really did right by you! I'm Harbormaster Voss. That sloop bobbing on the east pier runs straight to Valenhold Haven.",
+        text: "AHOY, {playerName}! Stand still a second—fresh cloak, gloves, bronze weapon shining off the glare... the Grove craftmasters and Talia really did right by you! I'm Harbormaster Voss. That sloop bobbing on the east pier runs straight to Valenhold Haven.",
         replies: [
           {
             id: 'voss_intro_sail',
@@ -1500,7 +1626,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             id: 'voss_chat_tools',
             label: "Do I keep everything I forged when I sail?",
             playerLine: "When I board for Valenhold, what stays on the island and what comes with me?",
-            npcReaction: "Every weapon, ring, cloak, meal, potion, and gold piece you earned comes straight aboard! My dockhands only rack Pip and Bramwell's loaned practice tools for the next castaway—Barnaby, Rowan, and Torin on the mainland will outfit you with permanent guild tools."
+            npcReaction: "Every weapon, ring, cloak, meal, potion, and gold piece you earned comes straight aboard! My dockhands only rack Reed, Callum, and Taggart's loaned practice tools for the next castaway—Barnaby, Rowan, and Torin on the mainland will outfit you with permanent guild tools."
           }
         ]
       }
@@ -4134,36 +4260,76 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "HA! Good—that ache in your knuckles is the best teacher on Starfall Isle! You've earned real protection off the watchhouse rack: take your first proper Starter Armor and these Starfall Training Gloves, slip them on from your Bag, then take the east path into Starfall Grove. Pip will put hot perch in your belly, and Bramwell up on Copper Bluff will trade that stick for real forged bronze!",
+      text: "HA! Good—that ache in your knuckles is the best teacher on Starfall Isle! Take your first proper Starter Armor and these Starfall Training Gloves off my rack, slip them on from your Bag, then take the east road into Starfall Grove. Old Reed down by the waterfall pond will start you learning the island crafts, and Bramwell up on Copper Bluff will trade that stick for real forged bronze!",
       replies: [
         {
           id: 'tut2_done_grove',
           label: "My first armor and real bronze next—east to Starfall Grove!",
-          playerLine: "Thanks for the armor, gloves, and drills, Captain! I'll put them on and head east to meet Pip and Bramwell.",
-          npcReaction: "Eat Pip's hot perch before you pick a bigger fight, {playerName}—proper armor, good steel, and a full belly win half the battle!"
+          playerLine: "Thanks for the armor, gloves, and drills, Captain! I'll put them on and head east to meet Old Reed and the grove craftmasters.",
+          npcReaction: "Don't rush past Pip's hearth on the way through, {playerName}—proper armor, good steel, and hot food win half the battle!"
         }
       ]
     }
   ],
 
-  // === Starfall Ch. 3: Net, Axe & Hearth ===
+  // === Starfall Ch. 3: Shore, Timber & Hearth (Old Reed -> Forester Callum -> Pip) ===
   'accept:quest_tut_03_grove_survival': [
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Welcome down to Starfall Grove, {playerName}! Garrick works recruits half to starving, so I'm handing you my spare Starfall Net and Hatchet right into your Backpack. Before you head for the pier, open Character (C) → Belt and clip them onto your 7-slot Tool Belt yourself!",
+      text: "Welcome down to Starfall Pond, {playerName}! Garrick's loud enough to scare half the perch under the pier, so take a breath and listen to the waterfall. I dropped my loaned Starfall Practice Net into your Backpack—open Character (C) → Belt and clip it onto your 7-slot Tool Belt yourself!",
       replies: [
         {
           id: 'tut3_acc_borrow',
           label: "Wait—seven slots on a Tool Belt? What else goes on there?",
           playerLine: "Seven whole Tool Belt slots?! What kinds of tools am I going to find out in Lutik?",
-          npcReaction: "Five just for Fishing alone—Cast Nets for shallow piers, Fishing Rods for lakes, Fly Rods for brisk trout streams, Spears for clear springs, and Whaler Harpoons for deep-water monsters—plus your Woodcutting Axe and Mining Pickaxe! Open Character (C) → Belt, clip my Net and Hatchet on, then haul 4 fish and 4 oak logs!"
+          npcReaction: "Five just for Fishing alone—Cast Nets for shallow piers, Fishing Rods for calm lakes, Fly Rods for brisk trout streams, Spears for clear springs, and Whaler Harpoons for deep-water monsters—plus your Woodcutting Axe and Mining Pickaxe! Clip my Net into Character (C) → Belt and haul 4 fish off my pier!"
         },
         {
           id: 'tut3_acc_pouch',
-          label: "Got 'em in my bag—I'll open Character → Belt and clip them on!",
-          playerLine: "Got both in my Backpack! I'll open Character → Belt, clip on the Net and Hatchet, and bring back perch and oak.",
-          npcReaction: "That's the spirit! Once they're belted, your weapon never leaves your hand—they auto-draw at shoals and trees, and every fish and oak log packs neatly into your Bag's Resource Pouches ready for cooking and Bramwell's forge!"
+          label: "Got your net—I'll clip it onto Character → Belt and hit the pier!",
+          playerLine: "Got the Practice Net in my Backpack! I'll open Character → Belt, clip it on, and haul in 4 fresh fish.",
+          npcReaction: "That's the rhythm! Watch the shoals closely—they drift gently around the pond now and then, so follow the ripples and pull in 4 fish!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_03_grove_survival:meet_woodsman_callum': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Old Reed sent me up from the waterfall pond with a fresh catch—he said you're the one to ask about an axe and oak firewood."
+    },
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Heh—Reed catches 'em and I keep Pip's hearth burning! Good to meet you, {playerName}. I tucked my loaned Starfall Practice Hatchet straight into your Backpack. Open Character (C) → Belt, clip it into your Woodcutting Axe slot, split 4 Oak Logs from my copse, then peek inside Bag (I) → Pouches!",
+      replies: [
+        {
+          id: 'tut3_callum_axe',
+          label: "I'll clip your hatchet on and start chopping!",
+          playerLine: "Thanks, Callum! I'll belt your hatchet and split 4 fresh Oak Logs from these trees.",
+          npcReaction: "Take your time with each trunk—you'll split several clean logs before a tree ever falls, and every log packs straight into your Resource Pouches so your Backpack stays clear!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_03_grove_survival:meet_cook_pip': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Hey Pip! I hauled silver perch at Old Reed's pond, chopped oak with Forester Callum, and checked my Resource Pouches—ready to learn the hearth!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "OH HO—now THAT'S proper ingredients, {playerName}! Fresh perch and seasoned oak sitting neatly in your Resource Pouches! Step right up to my Hearthside Kitchen behind me, queue up 2 Grilled Silver Perch, watch 'em roast golden, and bind one straight to Quickslot Q or E!",
+      replies: [
+        {
+          id: 'tut3_pip_cook',
+          label: "Smells amazing—firing up the Hearthside Kitchen!",
+          playerLine: "Let's cook! I'll grill 2 Silver Perch and bind them to my Quickslot so I can heal mid-fight.",
+          npcReaction: "No rush at the stove—proper cooking takes a few steady seconds per dish, and you can queue a whole batch at once while your hero works the hearth!"
         }
       ]
     }
@@ -4172,41 +4338,67 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Net and Hatchet belted, fish and oak packed cleanly in my Pouches, and crisp Grilled Perch bound straight to my quickslot—smell that!"
+      text: "Crisp Grilled Perch straight off your hearth and bound to my quickslot—smells incredible, Pip!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "WHOA—golden skin, quickslot ready, and not a single scorched fin! Tuck two extra Grilled Perch into your pack, {playerName}. Now carry those leftover Oak Logs north up the stone path to Copper Bluff—Apprentice Bramwell's anvil is waiting to put a real Bronze weapon in your hands!",
+      text: "WHOA—golden skin, quickslot ready, and not a single scorched fin! Tuck two extra Grilled Perch into your pack, {playerName}. Now follow the central trail north through the timber mine archway to Copper Cut Quarry—Prospector Taggart and Apprentice Bramwell are waiting to put real forged bronze in your hands!",
       replies: [
         {
           id: 'tut3_done_bluff',
-          label: "Oak's in my pouch—heading north to Copper Bluff!",
-          playerLine: "Thanks, Pip! Going to see Bramwell and finally trade this stick for forged bronze.",
-          npcReaction: "Tap Q whenever anything hits hard up in the ruins—and watch for better rods, fly rods, and spears once you reach Valenhold!"
+          label: "Full pack and hot food—north to Copper Cut Quarry!",
+          playerLine: "Thanks, Pip! Heading north to meet Prospector Taggart and finally trade this stick for forged bronze.",
+          npcReaction: "Tap Q whenever anything hits hard up in the ruins—and enjoy every bite on the road!"
         }
       ]
     }
   ],
 
-  // === Starfall Ch. 4: Bronze & First Weapon ===
+  // === Starfall Ch. 4: Quarry & Bronze Anvil (Prospector Taggart -> Apprentice Bramwell) ===
   'accept:quest_tut_04_copper_and_anvil': [
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Pip sent you up with fresh oak timber, {playerName}? Perfect timing—nobody leaves my bluff still swinging a starter stick! I dropped my loaned Starfall Pickaxe into your Backpack—clip it into your Tool Belt's Pickaxe slot, crack 6 Copper Ore off this terrace, pour 2 Bronze Bars, and hammer your first real Bronze weapon!",
+      text: "Pip sent you up the mine road smelling like roast perch, {playerName}? Perfect—you can't swing a pickaxe on an empty stomach! I dropped my loaned Starfall Practice Pickaxe into your Backpack. Clip it into your Tool Belt's Pickaxe slot and crack 6 Copper Ore right off these seams!",
       replies: [
         {
           id: 'tut4_acc_mine',
           label: "Got the pickaxe—I'll clip it to my Tool Belt and start mining!",
-          playerLine: "Finally leaving this starter stick behind! I'll clip your pickaxe into Character → Belt and get cracking on those copper veins!",
-          npcReaction: "That's how a real smith moves! Later on you'll swap Bronze, Iron, Mithril, and Runite picks straight into that same Belt slot. Mine 6 Copper Ore up on the terrace and bring 'em right back to my Quarry Forge!"
+          playerLine: "Finally leaving this starter stick behind! I'll clip your pickaxe into Character → Belt and crack 6 Copper Ore.",
+          npcReaction: "That's the grit! Later on the mainland you'll swap Bronze, Iron, Mithril, and Runite picks straight into that same Belt slot. Once you've got 6 Copper Ore, haul 'em east across the ridge to Bramwell's forge!"
         },
         {
-          id: 'tut4_acc_which',
-          label: "Which Bronze weapon should a {classTitle} forge?",
-          playerLine: "Which of those three Bronze weapons fits a {classTitle} best?",
-          npcReaction: "Knights swing the Bronze Shortsword, Bowmen draw the Cured Oak Shortbow, and Wizards channel through the Runed Bronze Staff—all three hit WAY harder than beach driftwood! Clip my Pickaxe onto your Belt, mine 6 Copper Ore, and let's light the smelter!"
+          id: 'tut4_acc_veins',
+          label: "Where do I take the Copper Ore once I mine it?",
+          playerLine: "Once my pouch has 6 Copper Ore, where's the forge?",
+          npcReaction: "Just east along the quarry ridge! Apprentice Bramwell keeps the furnace roaring over on Copper Bluff Terrace—he'll teach you to smelt Bronze Bars and hammer a proper weapon for a {classTitle}."
+        }
+      ]
+    }
+  ],
+  'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Prospector Taggart sent me east along the ridge with 6 chunks of fresh Starfall Copper Ore—ready to trade this starter stick for real bronze!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "CLANG! Look at the sheen on that copper—Taggart always knows the richest seams! I tossed two seasoned oak hilt blanks into your pouch, {playerName}. Step over to my Quarry Forge & Anvil beside me, smelt 2 Bronze Bars, forge your class's real Bronze Weapon, equip it, and peek inside the Skills Unlock Guide!",
+      replies: [
+        {
+          id: 'tut4_bramwell_which',
+          label: "Which Bronze weapon fits a {classTitle} best?",
+          playerLine: "Which of those three Bronze weapons should a {classTitle} hammer first?",
+          npcReaction: "Knights swing the Bronze Shortsword, Bowmen draw the Cured Oak Shortbow, and Wizards channel through the Runed Bronze Staff—all three hit WAY harder than beach driftwood! Light the furnace and pour 2 Bronze Bars first!"
+        },
+        {
+          id: 'tut4_bramwell_forge',
+          label: "Firing up the forge—time for real bronze!",
+          playerLine: "Smelt 2 Bronze Bars, hammer my weapon, and equip it—on it, Bramwell!",
+          npcReaction: "Give the furnace its full heat and watch the metal glow—you'll feel the jump in combat power the second you equip it!"
         }
       ]
     }
@@ -4215,16 +4407,16 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Take a look, Bramwell—belted the pickaxe, mined the copper, poured the Bronze Bars, forged my Bronze weapon, and slipped it straight into my grip!"
+      text: "Take a look, Bramwell—mined Taggart's copper, poured the Bronze Bars, forged my own Bronze weapon, and slipped it straight into my grip!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "HOLD STILL—look at the grain and sheen on that piece! Master Orin back in Valenhold is going to laugh out loud when he sees you didn't show up empty-handed. Take this Starfall Bronze Ring I hammered this morning, and hey—your Smithing's Lv. 2 now, so feel free to hammer a Bronze Pioneer piece if you want extra armor before heading east to Mystic Talia!",
+      text: "HOLD STILL—look at the balance and sheen on that piece! Master Orin back in Valenhold is going to laugh out loud when he sees you didn't show up empty-handed. Take this Starfall Bronze Ring I hammered this morning, and hey—your Smithing's Lv. 2 now, so feel free to hammer a Bronze Pioneer armor piece before heading east to Starfall Ruin Glade!",
       replies: [
         {
           id: 'tut4_done_ruins',
-          label: "Feels incredible—can't wait to test this in the ruins!",
+          label: "Feels incredible—can't wait to test this in Ruin Glade!",
           playerLine: "Night and day next to that wooden stick! Thanks for the Bronze Ring, Bramwell—heading east to Mystic Talia!",
           npcReaction: "Go give those northern beetles a taste of real forged bronze, {playerName}—and tell Orin I haven't cracked his spare anvil!"
         }
@@ -4232,24 +4424,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Starfall Ch. 5: Potions, Runes & Ruins ===
+  // === Starfall Ch. 5: Trial of Forged Bronze (Pure Bronze-Weapon Combat Proving Ground) ===
   'accept:quest_tut_05_herbs_and_runes': [
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Fresh forged bronze at your side—now you look ready for Ruin Glade, {playerName}. Let's pair that weapon with steeped herbs and steady runes: gather 3 Sunleaf Herbs, brew an Elixir of Might at my cauldron, chip 3 Rune Essence, attune Waystone Runes, sip your Elixir for its buff, then test your full kit on 6 Beetles or Moss Wisps!",
+      text: "Fresh forged bronze catching the glade light—now you look ready for a real skirmish, {playerName}! The armored Starfall Beetles and spell-slinging Moss Wisps up in the northern arches hit far harder than beach slimes. March north, crack 4 Beetles and 3 Wisps, and feel how much stronger your forged weapon and Pip's Grilled Perch make you!",
       replies: [
         {
           id: 'tut5_acc_learn',
-          label: "Teach me Herblore and Runecrafting, Talia!",
-          playerLine: "I'm ready, Talia—show me how elixirs and runes power up a fight.",
-          npcReaction: "Begin with 3 golden Sunleaf Herbs blooming right around my glade—no tool needed, just steady hands. Steep them at my cauldron once your pouch has them!"
+          label: "Time to put my new Bronze weapon to a real field test!",
+          playerLine: "I'm ready, Talia—let's see what my new Bronze weapon does to those Beetles and Moss Wisps!",
+          npcReaction: "Take down 4 armored Starfall Beetles first to test your heavy hits, then clear 3 Moss Wisps—Step clean past their bolts and tap Q/E for Pip's Grilled Perch whenever your HP dips."
         },
         {
           id: 'tut5_acc_test',
-          label: "I'm itching to test my new Bronze weapon on those ruins too.",
-          playerLine: "Elixirs, runes, AND a real fight against those Beetles and Moss Wisps? Sign me up!",
-          npcReaction: "You'll feel the difference immediately—drinking an Elixir of Might grants a long combat buff that stacks right alongside your Q/E Grilled Perch! Start by picking 3 Sunleaf Herbs nearby."
+          label: "Any trick to fighting Moss Wisps compared to Beetles?",
+          playerLine: "Beetles look sturdy up close—how do the Moss Wisps fight?",
+          npcReaction: "Wisps hang back and lob bright moss bolts—Step sideways out of their line of fire, close the gap or trade shots, and let your forged bronze finish them fast!"
         }
       ]
     }
@@ -4258,18 +4450,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Elixir brewed, Waystone Runes humming in my pouch, and my new Bronze weapon tore straight through 6 ruin foes!"
+      text: "Four armored Beetles and three Moss Wisps cleared—my forged Bronze weapon tore straight through them!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Hear how quiet the arches fell? Gathering, cooking, smithing, herblore, runecrafting, and real bronze in your grip—you've lived the whole rhythm of Lutik on one island, {playerName}. Take these Mana Potions and follow the east road to Starfall Harbor; Harbormaster Voss has one final test before Valenhold.",
+      text: "Hear how quiet the arches fell? Fishing, timber, cooking, mining, smithing, and real bronze proven in combat—you've mastered the foundations of Lutik, {playerName}. And there's still more waiting across the strait: wild herbs for Herblore and ancient Runic Altars for Runecrafting will open up once you reach Valenhold and Ironpeak! Take these potions and follow the east road to Harbormaster Voss.",
       replies: [
         {
           id: 'tut5_done_harbor',
           label: "Thank you, Talia—onward to Starfall Harbor!",
-          playerLine: "Thank you for everything, Talia! Next stop: Starfall Harbor and the Valenhold sailboat!",
-          npcReaction: "May the Waystones always carry you safely home, {playerName}."
+          playerLine: "Good to know there's still whole arts like Herblore and Runecrafting to discover on the mainland! Next stop: Starfall Harbor!",
+          npcReaction: "Fair winds past the eastern cliffs, {playerName}—and keep your eyes peeled for golden Sunleaf once you set foot in Valenhold."
         }
       ]
     }
@@ -4292,7 +4484,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'tut6_acc_prep',
           label: "Any last advice before fighting a Lv. 4 crowned crab?",
           playerLine: "King Pinch looks a whole size bigger than those Tidepool crabs—anything I should watch for?",
-          npcReaction: "Aye—he hits like a falling mast if you stand still in his red warning ring! Sip Talia's Elixir of Might, Step sideways when he winds up, and let your forged bronze do the talking. Check your World Map first!"
+          npcReaction: "Aye—he hits like a falling mast if you stand still in his red warning ring! Keep Pip's Grilled Perch bound on Q/E, Step sideways when he winds up, and let your forged bronze do the talking. Check your World Map first!"
         }
       ]
     }
@@ -4306,7 +4498,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "BY THE TIDES, MY SEXTANT—AND NOT EVEN A DENT IN THE GLASS! Your Passage Charter is stamped, {playerName}! Keep your forged Bronze weapon, ring, gloves, cloak, food, and gold—my crew will only rack Pip and Bramwell's loaned island tools for the next castaway. Walk down the east pier onto the Valenhold Sailboat whenever you're ready!",
+      text: "BY THE TIDES, MY SEXTANT—AND NOT EVEN A DENT IN THE GLASS! Your Passage Charter is stamped, {playerName}! Keep your forged Bronze weapon, ring, gloves, cloak, food, and gold—my crew will only rack Reed, Callum, and Taggart's loaned island tools for the next castaway. Walk down the east pier onto the Valenhold Sailboat whenever you're ready!",
       replies: [
         {
           id: 'tut6_done_sail',
@@ -4506,11 +4698,17 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'accept:quest_tut_02_training_yard':
     "Alright, enough talk—let's put that starter stick to work! Four crisp strikes on my straw dummies, a clean Step dodge, aimed ability hits, your Level 2 points invested, and 6 Tidepool critters cleared off the south beach.",
   'accept:quest_tut_03_grove_survival':
-    "Let's put words into fire then, {playerName}! I tucked my spare Starfall Net and Hatchet into your Backpack—open Character (C) → Belt to clip them onto your 7-slot Tool Belt, haul in 4 fish and 4 oak logs, cook Grilled Perch, and bind food straight to Q/E!",
+    "Let's get that net wet then, {playerName}! I tucked my loaned Starfall Practice Net into your Backpack—open Character (C) → Belt to clip it onto your Tool Belt, haul 4 fish off my pier, then hike north to Forester Callum for an axe and firewood!",
+  'stage:quest_tut_03_grove_survival:meet_woodsman_callum':
+    "Speaking of good timber, {playerName}—if you've got fresh perch from Reed's pond, you'll need dry oak fuel for Pip's hearth! Take my loaned Practice Hatchet, clip it onto your Tool Belt, and split 4 Oak Logs right here in the copse.",
+  'stage:quest_tut_03_grove_survival:meet_cook_pip':
+    "Look at that pouch packed with fresh silver perch and dry oak—just what my hearth was craving, {playerName}! Step up to my Hearthside Kitchen behind me, roast 2 Grilled Perch, and bind hot food straight to Quickslot Q or E!",
   'accept:quest_tut_04_copper_and_anvil':
-    "Good—I dropped my loaned Starfall Pickaxe into your Backpack! Clip it onto your Tool Belt's Pickaxe slot, crack 6 Copper Ore off this terrace, pour 2 Bronze Bars, and let's hammer your first real Bronze weapon right here on my anvil!",
+    "Good—I dropped my loaned Starfall Practice Pickaxe into your Backpack! Clip it onto your Tool Belt's Pickaxe slot, crack 6 Copper Ore off these seams, then haul 'em east across the ridge to Bramwell's forge!",
+  'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell':
+    "Now THAT'S clean Starfall copper from Taggart's cut, {playerName}! I tossed two seasoned oak hilt blanks into your pouch—step over to my Quarry Forge & Anvil, smelt 2 Bronze Bars, and hammer your first real Bronze weapon!",
   'accept:quest_tut_05_herbs_and_runes':
-    "Let's try both with your own hands then, {playerName}: gather 3 Sunleaf Herbs, brew an Elixir of Might, chip 3 Rune Essence, attune Waystone Runes, drink your Elixir for its combat buff, and test your new Bronze weapon on 6 foes up in the northern arches.",
+    "Let's see how that fresh bronze holds up under real pressure, {playerName}! Head through the northern arch, crack 4 armored Starfall Beetles, then clear 3 Moss Wisps while Stepping past their bolts and eating Pip's Grilled Perch!",
   'accept:quest_tut_06_harbor_trial':
     "Let's get that Passage Charter stamped then, {playerName}! Open your World Map (M) to sight the strait to Valenhold Haven, then march north into Pinch Cove and settle my score with King Pinch!"
 };
@@ -4568,16 +4766,28 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     stronger: "Good—let's put that fresh Level 2 spark straight into action, {playerName}! Run my dummy drills, Step dodge, aimed abilities, spend those points, and clear 6 Tidepool critters off the south beach."
   },
   'accept:quest_tut_03_grove_survival': {
-    food: "Since that sizzling perch already has your mouth watering, {playerName}, I tucked my Net and Hatchet into your Backpack—open Character (C) → Belt to clip them on, haul 4 fish and 4 oak logs, grill 2 perch, and bind one straight to Q!",
-    tools: "Let's put that 7-slot Tool Belt to work right now, {playerName}! I dropped my spare Net and Hatchet into your Backpack—open Character (C) → Belt, clip both on yourself, then net 4 fish and split 4 oak logs!"
+    fish: "Since you're eager to test those shifting pond shoals, {playerName}, I dropped my loaned Starfall Practice Net into your Backpack—open Character (C) → Belt, clip it on, and haul 4 fresh fish off my wooden pier!",
+    belt: "Let's put that 7-slot Tool Belt we were just talking about straight to work, {playerName}! Open Character (C) → Belt, clip my Practice Net into the Cast Net slot, and net 4 fish off the pier!"
+  },
+  'stage:quest_tut_03_grove_survival:meet_woodsman_callum': {
+    wood: "Since you're keen to hear oak split clean, {playerName}, I dropped my Practice Hatchet into your Backpack—clip it into your Tool Belt's Axe slot and chop 4 Oak Logs right here in my copse!",
+    pouch: "Ready to watch those Resource Pouches keep your pack tidy? Clip my Practice Hatchet onto your Tool Belt, split 4 Oak Logs from these oaks, then pop open Bag (I) → Pouches!"
+  },
+  'stage:quest_tut_03_grove_survival:meet_cook_pip': {
+    food: "Since that sizzling perch already has your mouth watering, {playerName}, step up to my Hearthside Kitchen behind me, roast 2 Grilled Perch from your Pouches, and bind one straight to Quickslot Q!",
+    hearth: "Let's put my brick hearth to work then, {playerName}! Walk right up to the kitchen behind me—it pulls your raw fish and oak straight from your Pouches—cook 2 Grilled Perch and bind food to Q/E!"
   },
   'accept:quest_tut_04_copper_and_anvil': {
-    weapon: "Let's trade that beach stick for real forged bronze right now, {playerName}! I dropped my Starfall Pickaxe into your Backpack—clip it onto your Tool Belt, mine 6 Copper Ore, pour 2 Bronze Bars, and hammer your class's Bronze Weapon!",
-    armor: "Before we hammer a whole Bronze Pioneer set, {playerName}, let's forge your class's Bronze Weapon first—clip the Pickaxe from your Backpack onto your Tool Belt, crack 6 Copper Ore, and smelt 2 Bronze Bars right here!"
+    ore: "Since you've got an eye for rich copper seams, {playerName}, I dropped my loaned Practice Pickaxe into your Backpack—clip it onto your Tool Belt's Pickaxe slot and crack 6 Copper Ore right off this quarry wall!",
+    pick: "Let's snap that Pickaxe into your Tool Belt right now, {playerName}! Open Character (C) → Belt, clip my loaned pick on, mine 6 Copper Ore up here, then haul 'em east to Bramwell's forge!"
+  },
+  'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell': {
+    weapon: "Let's trade that beach stick for real forged bronze right now, {playerName}! I tossed two oak hilt blanks into your pouch—step to my Quarry Forge, pour 2 Bronze Bars, and hammer your class's Bronze Weapon!",
+    armor: "Before we hammer a whole Bronze Pioneer set, {playerName}, let's forge your class's Bronze Weapon first—pour 2 Bronze Bars from Taggart's copper at my forge right beside me!"
   },
   'accept:quest_tut_05_herbs_and_runes': {
-    arts: "Let's steep your first elixir and attune your first rune right now, {playerName}—forage 3 Sunleaf Herbs, brew at my cauldron, chip 3 Rune Essence, attune Waystone Runes, sip your Elixir, then test the pair on 6 ruin foes!",
-    ruins: "Before you march into those arches to test your bronze on the beetles and wisps, {playerName}, let's forage 3 Sunleaf Herbs, brew and drink an Elixir of Might, and attune Waystone Runes so you step in prepared!"
+    ruins: "Ready to feel how much harder forged bronze hits those armored shells and wisps, {playerName}? March north through the mossy arch—crack 4 Starfall Beetles first, then clear 3 Moss Wisps!",
+    mainland: "You'll discover wild herbs and Runic Altars soon enough over in Valenhold, {playerName}—first let's field-test your new Bronze weapon and Pip's Grilled Perch against 4 Starfall Beetles and 3 Moss Wisps!"
   },
   'accept:quest_tut_06_harbor_trial': {
     sail: "To cast off that sloop for Valenhold Haven, {playerName}, sight the strait on your World Map (M), march north to Pinch Cove, and pry my brass sextant back from King Pinch!",

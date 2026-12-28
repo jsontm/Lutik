@@ -828,15 +828,15 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(arrowStyle.left).toBe('87px');
   });
 
-  it('guides Ch. 3 Tool Belt equipping through Character (C) → Belt tab → Equip Net button (with Bag fallback)', () => {
+  it('guides Ch. 3 Tool Belt equipping through Character (C) → Belt tab → Equip Net & Hatchet buttons (with Bag fallback)', () => {
     const equipNetIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
-      (s) => s.id === 'equip_pip_net'
+      (s) => s.id === 'equip_reed_net'
     );
     const equipHatchetIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
-      (s) => s.id === 'equip_pip_hatchet'
+      (s) => s.id === 'equip_callum_hatchet'
     );
     expect(equipNetIdx).toBe(0);
-    expect(equipHatchetIdx).toBe(1);
+    expect(equipHatchetIdx).toBeGreaterThan(equipNetIdx);
 
     const player = makeTutorialPlayer({
       zoneId: 'tutorial_grove',
@@ -932,7 +932,7 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(tEquipNet?.element).toBe(equipNetBtn);
     expect(tEquipNet?.arrowTag).toBe('Equip');
 
-    // 5. Next stage (equip_pip_hatchet) immediately shifts arrow to Equip Hatchet right in the open Belt tab!
+    // 5. Forester Callum's hatchet stage (equip_callum_hatchet) shifts arrow straight to Equip Hatchet in the Belt tab!
     const hatchetPlayer = makeTutorialPlayer({
       ...player,
       quests: {
@@ -960,7 +960,7 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(tStowFallback?.arrowTag).toBe('To Belt');
   });
 
-  it('guides Resource Pouches inspection, Q/E Quickslot food binding, Pickaxe belting, and Elixir drinking', () => {
+  it('guides Resource Pouches inspection, Q/E Quickslot food binding, and Taggart Pickaxe belting', () => {
     const pouchIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
       (s) => s.id === 'inspect_resource_pouches'
     );
@@ -968,22 +968,16 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       (s) => s.id === 'bind_food_quickslot'
     );
     const pickIdx = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil.stages.findIndex(
-      (s) => s.id === 'equip_bramwell_pickaxe'
-    );
-    const elixirIdx = QUEST_DEFINITIONS.quest_tut_05_herbs_and_runes.stages.findIndex(
-      (s) => s.id === 'drink_first_elixir'
+      (s) => s.id === 'equip_taggart_pickaxe'
     );
     expect(pouchIdx).toBeGreaterThan(0);
     expect(bindIdx).toBeGreaterThan(pouchIdx);
     expect(pickIdx).toBe(0);
-    expect(elixirIdx).toBeGreaterThan(0);
 
     const pouchesTab = makeStubEl({ rect: { left: 920, top: 120, width: 120, height: 28 } });
     const backpackTab = makeStubEl({ classes: ['active'] });
     const perchTile = makeStubEl({ rect: { left: 820, top: 200, width: 44, height: 44 } });
-    const elixirTile = makeStubEl({ rect: { left: 868, top: 200, width: 44, height: 44 } });
     const bindQBtn = makeStubEl({ rect: { left: 560, top: 280, width: 72, height: 26 } });
-    const useElixirBtn = makeStubEl({ rect: { left: 560, top: 280, width: 64, height: 26 } });
     const equipPickBtn = makeStubEl({ rect: { left: 840, top: 180, width: 88, height: 26 } });
     const beltTabActive = makeStubEl({ classes: ['active'] });
 
@@ -992,8 +986,7 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       childrenBySelector: {
         '[data-bag-subtab="pouches"]': [pouchesTab],
         '[data-bag-subtab="backpack"]': [backpackTab],
-        '[data-inspect-bag="perch_1"]': [perchTile],
-        '[data-inspect-bag="elixir_1"]': [elixirTile]
+        '[data-inspect-bag="perch_1"]': [perchTile]
       }
     });
     const charWinBelt = makeStubEl({
@@ -1066,7 +1059,7 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(bindBtnTarget?.element).toBe(bindQBtn);
     expect(bindBtnTarget?.arrowTag).toBe('Bind Q');
 
-    // 3. equip_bramwell_pickaxe → highlights Equip Pickaxe in Character → Belt
+    // 3. equip_taggart_pickaxe → highlights Equip Pickaxe in Character → Belt
     installFakeDom({});
     const pickTarget = resolveStarfallCoachTarget(
       mkCtx(
@@ -1083,7 +1076,7 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
           quests: {
             quest_tut_01_awakening: { status: 'completed', stage: 2 },
             quest_tut_02_training_yard: { status: 'completed', stage: 6 },
-            quest_tut_03_grove_survival: { status: 'completed', stage: 7 },
+            quest_tut_03_grove_survival: { status: 'completed', stage: 9 },
             quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: pickIdx }
           }
         }),
@@ -1094,52 +1087,23 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     );
     expect(pickTarget?.element).toBe(equipPickBtn);
 
-    // 4. drink_first_elixir → highlights Elixir tile then Use button
-    const elixirPlayer = makeTutorialPlayer({
-      zoneId: 'tutorial_ruins',
-      inventory: [
-        { id: 'elixir_1', templateId: 'elixir_might', name: 'Elixir of Might', quantity: 1 } as unknown as PlayerState['inventory'][number]
-      ],
-      quests: {
-        quest_tut_01_awakening: { status: 'completed', stage: 2 },
-        quest_tut_02_training_yard: { status: 'completed', stage: 6 },
-        quest_tut_03_grove_survival: { status: 'completed', stage: 7 },
-        quest_tut_04_copper_and_anvil: { status: 'completed', stage: 6 },
-        quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: elixirIdx }
-      }
-    });
-    expect(resolveStarfallCoachTarget(mkCtx(elixirPlayer, 'tutorial_ruins', 'inventory', bagWin))?.element).toBe(
-      elixirTile
-    );
-    installFakeDom({
-      bySelector: { '.equip-stat-tooltip [data-use="elixir_1"]': [useElixirBtn] }
-    });
-    const useElixirTarget = resolveStarfallCoachTarget(mkCtx(elixirPlayer, 'tutorial_ruins', 'inventory', bagWin));
-    expect(useElixirTarget?.element).toBe(useElixirBtn);
-    expect(useElixirTarget?.arrowTag).toBe('Drink');
-
-    // 5. Desktop Bag list-view inline Bind Q & Use buttons (when no .equip-stat-tooltip popup exists!)
+    // 4. Desktop Bag list-view inline Bind Q button (when no .equip-stat-tooltip popup exists!)
     const inlineBindQ = makeStubEl({ rect: { left: 880, top: 220, width: 64, height: 26 } });
-    const inlineUseElixir = makeStubEl({ rect: { left: 820, top: 220, width: 54, height: 26 } });
     const desktopBagWin = makeStubEl({
       rect: { left: 780, top: 100, width: 360, height: 460 },
       childrenBySelector: {
         '[data-bag-subtab="backpack"]': [backpackTab],
-        '[data-bind-quick="0:grilled_perch"]': [inlineBindQ],
-        '[data-use="elixir_1"]': [inlineUseElixir]
+        '[data-bind-quick="0:grilled_perch"]': [inlineBindQ]
       }
     });
     installFakeDom({});
     const desktopBind = resolveStarfallCoachTarget(mkCtx(bindPlayer, 'tutorial_grove', 'inventory', desktopBagWin));
     expect(desktopBind?.element).toBe(inlineBindQ);
     expect(desktopBind?.arrowTag).toBe('Bind Q');
-    const desktopDrink = resolveStarfallCoachTarget(mkCtx(elixirPlayer, 'tutorial_ruins', 'inventory', desktopBagWin));
-    expect(desktopDrink?.element).toBe(inlineUseElixir);
-    expect(desktopDrink?.arrowTag).toBe('Drink');
   });
 
-  it('guides players on Starfall Tutorial Island with explicit world arrows to fishing spots, oak trees, cooking station, copper, forge, herbs, runes, road crossings & sailboat', () => {
-    const mkSnap = (map: ZoneMapData, serverTime = 5000): ZoneSnapshot => ({
+  it('guides players on Starfall Tutorial Island with explicit world arrows across all 5 Grove specialists, Ruin Glade combat trial, road crossings & sailboat', () => {
+    const mkSnap = (map: ZoneMapData, serverTime = 5000, monsters: ZoneSnapshot['monsters'] = []): ZoneSnapshot => ({
       zoneId: map.id,
       zoneName: map.name,
       zoneSubtitle: map.subtitle,
@@ -1147,7 +1111,7 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       pq: null,
       serverTime,
       players: [],
-      monsters: [],
+      monsters,
       npcs: map.npcs.map((n) => ({ ...n })),
       loot: [],
       projectiles: [],
@@ -1185,24 +1149,24 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(roadToGrove?.targetKind).toBe('portal');
     expect(roadToGrove?.actionTag).toContain('Starfall Grove');
 
-    // 2. Arriving in Starfall Grove before accepting Ch.3 -> points to Pip the Camp Cook
-    const meetPip = makeTutorialPlayer({
+    // 2. Arriving in Starfall Grove before accepting Ch.3 -> points to Old Reed the Angler!
+    const meetReed = makeTutorialPlayer({
       zoneId: 'tutorial_grove',
       x: 6,
-      y: 12,
+      y: 18,
       quests: baseQuestsCh3
     });
-    const pipBeacon = resolveActiveNavigationBeacon(meetPip, groveMap, mkSnap(groveMap), null);
-    expect(pipBeacon?.targetKind).toBe('npc');
-    expect(pipBeacon?.actionTag).toBe('Talk to Pip');
-    expect(pipBeacon?.verticalOffsetTiles).toBe(getBeaconVerticalOffsetTiles('npc'));
+    const reedBeacon = resolveActiveNavigationBeacon(meetReed, groveMap, mkSnap(groveMap), null);
+    expect(reedBeacon?.targetKind).toBe('npc');
+    expect(reedBeacon?.actionTag).toBe('Talk to Reed');
+    expect(reedBeacon?.verticalOffsetTiles).toBe(getBeaconVerticalOffsetTiles('npc'));
 
-    // 3. Pure UI menu stage (equip_pip_net) suppresses world arrow so UI Tool Belt arrow gets full focus
-    const equipNetIdx = groveStages.findIndex((s) => s.id === 'equip_pip_net');
+    // 3. Pure UI menu stage (equip_reed_net) suppresses world arrow so UI Tool Belt arrow gets full focus
+    const equipNetIdx = groveStages.findIndex((s) => s.id === 'equip_reed_net');
     const onEquipNet = makeTutorialPlayer({
       zoneId: 'tutorial_grove',
-      x: 16,
-      y: 17,
+      x: 20,
+      y: 26,
       quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: equipNetIdx } }
     });
     expect(resolveActiveNavigationBeacon(onEquipNet, groveMap, mkSnap(groveMap), null)).toBeNull();
@@ -1211,8 +1175,8 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     const fishIdx = groveStages.findIndex((s) => s.id === 'catch_grove_fish');
     const onFish = makeTutorialPlayer({
       zoneId: 'tutorial_grove',
-      x: 15,
-      y: 17,
+      x: 16,
+      y: 27,
       quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: fishIdx } }
     });
     const fishBeacon = resolveActiveNavigationBeacon(onFish, groveMap, mkSnap(groveMap), null);
@@ -1220,7 +1184,17 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(fishBeacon?.actionTag).toBe('Fish Here');
     expect((fishBeacon?.secondaryTargets?.length ?? 0)).toBeGreaterThanOrEqual(2);
 
-    // 5. chop_grove_oak -> skips depleted/regrowing stump and snaps onto next standing Oak Tree with canopy clearance!
+    // 5. Handoff to Forester Callum -> points north to Whispering Timber Copse!
+    const callumIdx = groveStages.findIndex((s) => s.id === 'meet_woodsman_callum');
+    const onCallum = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 16,
+      y: 24,
+      quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: callumIdx } }
+    });
+    expect(resolveActiveNavigationBeacon(onCallum, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Talk to Callum');
+
+    // 6. chop_grove_oak -> skips depleted/regrowing stump and snaps onto next standing Oak Tree with canopy clearance!
     const chopIdx = groveStages.findIndex((s) => s.id === 'chop_grove_oak');
     const groveSnapChop = mkSnap(groveMap, 5000);
     const closestOak = groveSnapChop.resourceNodes.find((n) => n.id === 'tut_grove_oak_4')!;
@@ -1239,12 +1213,21 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(chopBeacon?.verticalOffsetTiles).toBeGreaterThanOrEqual(2.2);
     expect((chopBeacon?.secondaryTargets?.length ?? 0)).toBeGreaterThanOrEqual(3);
 
-    // 6. cook_hearth_meal -> points straight to Starfall Hearthside Kitchen with roof/label clearance!
+    // 7. Handoff to Pip the Camp Cook -> points southeast to Lakeside Hearth Camp, then straight to Kitchen!
+    const meetPipIdx = groveStages.findIndex((s) => s.id === 'meet_cook_pip');
+    const onMeetPip = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 20,
+      y: 18,
+      quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: meetPipIdx } }
+    });
+    expect(resolveActiveNavigationBeacon(onMeetPip, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Talk to Pip');
+
     const cookIdx = groveStages.findIndex((s) => s.id === 'cook_hearth_meal');
     const onCook = makeTutorialPlayer({
       zoneId: 'tutorial_grove',
-      x: 28,
-      y: 17,
+      x: 36,
+      y: 26,
       quests: { ...baseQuestsCh3, quest_tut_03_grove_survival: { status: 'in_progress', stage: cookIdx } }
     });
     const cookBeacon = resolveActiveNavigationBeacon(onCook, groveMap, mkSnap(groveMap), null);
@@ -1253,50 +1236,65 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(cookBeacon?.nodeId).toBe('campfire_tutorial_grove');
     expect(cookBeacon?.verticalOffsetTiles).toBeGreaterThanOrEqual(2.2);
 
-    // 7. Ch.4 Copper Vein & Quarry Forge (Smelt + Forge)
+    // 8. Ch.4 Prospector Taggart -> Copper Vein -> Apprentice Bramwell -> Quarry Forge (Smelt + Forge)
     const baseQuestsCh4 = {
       ...baseQuestsCh3,
-      quest_tut_03_grove_survival: { status: 'completed' as const, stage: 7 }
+      quest_tut_03_grove_survival: { status: 'completed' as const, stage: 9 }
     };
+    const meetTaggart = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 30,
+      y: 18,
+      quests: baseQuestsCh4
+    });
+    expect(resolveActiveNavigationBeacon(meetTaggart, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Talk to Taggart');
+
     const mineIdx = forgeStages.findIndex((s) => s.id === 'mine_copper');
+    const meetBramwellIdx = forgeStages.findIndex((s) => s.id === 'meet_smith_bramwell');
     const smeltIdx = forgeStages.findIndex((s) => s.id === 'smelt_bronze_bars');
     const forgeIdx = forgeStages.findIndex((s) => s.id === 'forge_bronze_weapon');
     const onMine = makeTutorialPlayer({
       zoneId: 'tutorial_grove',
-      x: 20,
-      y: 6,
+      x: 27,
+      y: 8,
       quests: { ...baseQuestsCh4, quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: mineIdx } }
     });
     expect(resolveActiveNavigationBeacon(onMine, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Mine Copper');
 
+    const onMeetBramwell = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      x: 32,
+      y: 7,
+      quests: { ...baseQuestsCh4, quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: meetBramwellIdx } }
+    });
+    expect(resolveActiveNavigationBeacon(onMeetBramwell, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Talk to Bramwell');
+
     const onSmelt = makeTutorialPlayer({
       zoneId: 'tutorial_grove',
-      x: 20,
-      y: 6,
+      x: 40,
+      y: 8,
       quests: { ...baseQuestsCh4, quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: smeltIdx } }
     });
     expect(resolveActiveNavigationBeacon(onSmelt, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Smelt Bars');
 
     const onForge = makeTutorialPlayer({
       zoneId: 'tutorial_grove',
-      x: 20,
-      y: 6,
+      x: 40,
+      y: 8,
       quests: { ...baseQuestsCh4, quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: forgeIdx } }
     });
     expect(resolveActiveNavigationBeacon(onForge, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Forge Weapon');
 
-    // 8. Ch.5 Herbs, Alchemy Cauldron, Rune Monoliths, Runic Altar
+    // 9. Ch.5 Starfall Ruin Glade -> Combat trial beacons pointing to Starfall Beetles & Moss Wisps!
     const baseQuestsCh5 = {
       ...baseQuestsCh4,
-      quest_tut_04_copper_and_anvil: { status: 'completed' as const, stage: 6 }
+      quest_tut_04_copper_and_anvil: { status: 'completed' as const, stage: 7 }
     };
-    const ruinStageExpectations: Array<[string, string]> = [
-      ['forage_sunleaf', 'Forage Herb'],
-      ['brew_first_elixir', 'Brew Elixir'],
-      ['harvest_essence', 'Gather Essence'],
-      ['craft_first_rune', 'Attune Runes']
+    const ruinMonsters: ZoneSnapshot['monsters'] = [
+      { id: 'm_b1', templateId: 'tutorial_beetle', name: 'Starfall Beetle', x: 14, y: 4, hp: 30, maxHp: 30 } as ZoneSnapshot['monsters'][number],
+      { id: 'm_w1', templateId: 'tutorial_wisp', name: 'Moss Wisp', x: 18, y: 5, hp: 25, maxHp: 25 } as ZoneSnapshot['monsters'][number]
     ];
-    for (const [sid, expectedTag] of ruinStageExpectations) {
+    for (const sid of ['defeat_ruin_beetles', 'defeat_ruin_wisps']) {
       const idx = ruinStages.findIndex((s) => s.id === sid);
       const p = makeTutorialPlayer({
         zoneId: 'tutorial_ruins',
@@ -1304,18 +1302,19 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
         y: 12,
         quests: { ...baseQuestsCh5, quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: idx } }
       });
-      const b = resolveActiveNavigationBeacon(p, ruinsMap, mkSnap(ruinsMap), null);
-      expect(b?.actionTag).toBe(expectedTag);
+      const b = resolveActiveNavigationBeacon(p, ruinsMap, mkSnap(ruinsMap, 5000, ruinMonsters), null);
+      expect(b?.targetKind).toBe('monster');
+      expect(b?.actionTag).toBe('Fight Here');
     }
 
-    // 9. Ch.6 Charter complete -> points directly to Valenhold Sailboat on Starfall Harbor pier!
+    // 10. Ch.6 Charter complete -> points directly to Valenhold Sailboat on Starfall Harbor pier!
     const readyToSail = makeTutorialPlayer({
       zoneId: 'tutorial_harbor',
       x: 10,
       y: 12,
       quests: {
         ...baseQuestsCh5,
-        quest_tut_05_herbs_and_runes: { status: 'completed', stage: 6 },
+        quest_tut_05_herbs_and_runes: { status: 'completed', stage: 2 },
         quest_tut_06_harbor_trial: { status: 'completed', stage: harborStages.length - 1 }
       }
     });

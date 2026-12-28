@@ -4969,7 +4969,7 @@ function buildTutorialIsland(): ZoneBlueprint {
           label: 'Starfall Grove (Skilling)',
           targetZoneId: TUTORIAL_GROVE_ZONE_ID,
           targetX: 2,
-          targetY: 12,
+          targetY: 18,
           rect: { minX: 34.4, maxX: 36, minY: 10.1, maxY: 13.9 },
           edge: 'east',
           style: 'path'
@@ -4991,96 +4991,194 @@ function buildTutorialIsland(): ZoneBlueprint {
 }
 
 function buildTutorialGrove(): ZoneBlueprint {
-  const w = 36;
-  const h = 24;
-  // Natural mossy coastal cliffs framing Starfall Grove instead of artificial brick walls
+  const w = 52;
+  const h = 36;
+  // Natural mossy coastal cliffs framing the expanded Starfall Grove valley
   const tiles = makeGrid(w, h, 'grass', 'cliff');
 
-  // Open west road (Starfall Landing) & east road (Starfall Ruin Glade)
-  paintWindingPath(tiles, [
-    [0, 12],
-    [9, 11],
-    [18, 12],
-    [27, 11],
-    [35, 12]
-  ], 2, 'path');
-  for (let y = 10; y <= 13; y++) {
+  // Main central east-west highway from Starfall Landing (W) to Starfall Ruin Glade (E)
+  paintWindingPath(
+    tiles,
+    [
+      [0, 18],
+      [12, 17],
+      [25, 18],
+      [38, 17],
+      [51, 18]
+    ],
+    2,
+    'path'
+  );
+  for (let y = 16; y <= 19; y++) {
     tiles[y][0] = 'path';
     tiles[y][w - 1] = 'path';
   }
 
-  // Waterfall-Fed South-West Turquoise Fishing Pond, Pier & Rustic Packed-Earth Lakeside Camp Clearing
-  paintOrganicEllipse(tiles, 9.5, 18.5, 4.5, 2.8, 'water');
-  // Mossy rock cliff directly north of pond water -> triggers live animated waterfall!
-  tiles[15][8] = 'cliff';
-  tiles[15][9] = 'cliff';
-  paintRect(tiles, 12, 17, 15, 19, 'bridge');
-  // Continuous beaten-earth path from the grove trail to Pip's pier & hearth camp (no random city bricks!)
-  paintWindingPath(tiles, [
-    [15, 13],
-    [15, 16],
-    [19, 18]
-  ], 2, 'path');
-  paintOrganicEllipse(tiles, 20.0, 18.0, 3.2, 2.2, 'path');
+  // === POCKET 1 (SOUTH-WEST): Waterfall Pond & Old Reed's Angler Pier ===
+  paintOrganicEllipse(tiles, 10.5, 28.5, 5.8, 3.6, 'water');
+  // Mossy waterfall cliffs along north pond bank pouring cleanly into water tiles
+  tiles[24][8] = 'cliff';
+  tiles[24][9] = 'cliff';
+  tiles[24][10] = 'cliff';
+  tiles[25][8] = 'water';
+  tiles[25][9] = 'water';
+  tiles[25][10] = 'water';
+  paintRect(tiles, 14, 27, 18, 29, 'bridge');
+  paintWindingPath(
+    tiles,
+    [
+      [10, 18],
+      [15, 22],
+      [19, 26]
+    ],
+    2,
+    'path'
+  );
+  paintOrganicEllipse(tiles, 20.0, 27.5, 2.8, 2.2, 'path');
 
-  // Carved North-East Copper Bluff Cliff Quarry (rugged quarry bedrock via quarry stone style + soft edges)
-  paintRect(tiles, 16, 3, 31, 8, 'stone');
-  tiles[8][16] = 'grass';
-  tiles[8][17] = 'grass';
-  tiles[8][31] = 'grass';
-  tiles[7][31] = 'grass';
-  paintRect(tiles, 16, 2, 31, 2, 'cliff');
-  tiles[3][15] = 'cliff';
-  tiles[4][15] = 'cliff';
-  tiles[3][32] = 'cliff';
-  tiles[4][32] = 'cliff';
-  paintWindingPath(tiles, [
-    [20, 8],
-    [19, 11]
-  ], 2, 'path');
+  // === POCKET 2 (NORTH-WEST): Forester Callum's Whispering Timber Copse ===
+  paintWindingPath(
+    tiles,
+    [
+      [11, 17],
+      [11, 13],
+      [11, 9]
+    ],
+    2,
+    'path'
+  );
+  paintOrganicEllipse(tiles, 11.5, 9.0, 3.0, 2.0, 'path');
+
+  // === POCKET 3 (SOUTH-EAST): Pip's Lakeside Hearth & Camp Kitchen ===
+  paintWindingPath(
+    tiles,
+    [
+      [34, 18],
+      [36, 22],
+      [38, 26]
+    ],
+    2,
+    'path'
+  );
+  paintOrganicEllipse(tiles, 39.5, 27.5, 5.4, 3.4, 'path');
+
+  // === POCKET 4 (NORTH-CENTRAL): Prospector Taggart's Copper Cut Quarry Pit ===
+  paintRect(tiles, 23, 3, 35, 10, 'stone');
+  tiles[10][23] = 'grass';
+  tiles[10][35] = 'grass';
+  paintRect(tiles, 23, 2, 48, 2, 'cliff');
+  tiles[3][22] = 'cliff';
+  tiles[4][22] = 'cliff';
+  paintWindingPath(
+    tiles,
+    [
+      [27, 17],
+      [27, 13],
+      [27, 10]
+    ],
+    2,
+    'path'
+  );
+
+  // === POCKET 5 (NORTH-EAST): Apprentice Bramwell's Copper Bluff Forge Terrace ===
+  paintRect(tiles, 38, 3, 48, 10, 'stone');
+  tiles[10][38] = 'grass';
+  tiles[10][48] = 'grass';
+  tiles[3][49] = 'cliff';
+  tiles[4][49] = 'cliff';
+  // Quarry haul ridge linking Taggart's Copper Cut directly east to Bramwell's Forge Terrace
+  paintWindingPath(
+    tiles,
+    [
+      [34, 7],
+      [39, 7]
+    ],
+    2,
+    'path'
+  );
+  // South forge descent linking straight onto the east road toward Starfall Ruin Glade
+  paintWindingPath(
+    tiles,
+    [
+      [42, 10],
+      [42, 17]
+    ],
+    2,
+    'path'
+  );
 
   return {
     map: {
       id: TUTORIAL_GROVE_ZONE_ID,
       name: 'Starfall Grove',
-      subtitle: 'Starfall Isle (2/4) • Waterfall Pond, Hearthside Kitchen & Copper Bluff Quarry',
+      subtitle: 'Starfall Isle (2/4) • Pond Pier, Timber Copse, Hearth Camp, Copper Quarry & Forge',
       width: w,
       height: h,
       isSafeZone: true,
       spawnX: 2,
-      spawnY: 12,
+      spawnY: 18,
       tiles,
       npcs: [
         {
-          id: 'npc_tut_pip',
-          name: 'Pip the Camp Cook',
+          id: 'npc_tut_angler',
+          name: 'Old Reed the Angler',
           role: 'skilling_vendor',
-          x: 16,
-          y: 16,
+          x: 20,
+          y: 26,
           sprite: 'npc_angler',
           dialogue:
-            'Smell that sea-breeze hearth? Open Character (C) → Belt to clip my loaned Net and Hatchet onto your 7-slot Tool Belt, haul fresh fish off the pier, split oak fuel, and grill a hot meal at the brick kitchen!'
+            'Nothing wakes up sea-legs like hauling silver perch off a calm pond! Clip my loaned Practice Net onto your Tool Belt (Character → Belt) and cast right off the wooden pier.'
+        },
+        {
+          id: 'npc_tut_woodsman',
+          name: 'Forester Callum',
+          role: 'woodsman',
+          x: 11,
+          y: 9,
+          sprite: 'npc_woodsman',
+          dialogue:
+            'Solid oaks up in this copse! Clip my loaned Practice Hatchet into your Tool Belt’s Axe slot, split four fresh Oak Logs, and check Bag (I) → Pouches to see how your raw hauls stay neat.'
+        },
+        {
+          id: 'npc_tut_pip',
+          name: 'Pip the Camp Cook',
+          role: 'cook',
+          x: 36,
+          y: 26,
+          sprite: 'npc_cook',
+          dialogue:
+            'Step right into the warmth, chef! My Hearthside Kitchen pulls raw fish and oak firewood straight out of your Resource Pouches — grill up two hot Silver Perch and bind them to Quickslot Q or E!'
+        },
+        {
+          id: 'npc_tut_miner',
+          name: 'Prospector Taggart',
+          role: 'miner',
+          x: 27,
+          y: 7,
+          sprite: 'npc_miner',
+          dialogue:
+            'Rich copper veins all along this cliff cut! Clip my loaned Practice Pickaxe onto your Tool Belt, crack six Copper Ore off these seams, then haul ’em east to Bramwell’s forge.'
         },
         {
           id: 'npc_tut_smith',
           name: 'Apprentice Bramwell',
-          role: 'miner',
-          x: 19,
-          y: 7,
-          sprite: 'npc_miner',
+          role: 'blacksmith',
+          x: 40,
+          y: 8,
+          sprite: 'npc_blacksmith',
           dialogue:
-            'Welcome up to Copper Bluff! Clip my loaned Pickaxe into your Tool Belt’s Pickaxe slot, crack open six copper seams, pour Bronze Bars, and forge your first real Bronze weapon right at my quarry forge!'
+            'Bellows are hot and the anvil’s ringing! Pour two Bronze Bars from Taggart’s copper and hammer your first real Bronze weapon right here — nobody sails for Valenhold waving driftwood!'
         }
       ],
       resourceNodes: [
-        // Fishing Net Shoals right beside the wooden pond pier
+        // Fishing Net Shoals right beside Old Reed's wooden pond pier
         {
           id: 'tut_fish_net_1',
           kind: 'fishing_spot',
           tierId: 'net_fish',
           name: 'Starfall Net Shoal (Lv.1 • Net)',
-          x: 11,
-          y: 17,
+          x: 13,
+          y: 27,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -5092,8 +5190,8 @@ function buildTutorialGrove(): ZoneBlueprint {
           kind: 'fishing_spot',
           tierId: 'net_fish',
           name: 'Starfall Net Shoal (Lv.1 • Net)',
-          x: 11,
-          y: 19,
+          x: 13,
+          y: 29,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -5105,42 +5203,44 @@ function buildTutorialGrove(): ZoneBlueprint {
           kind: 'fishing_spot',
           tierId: 'net_fish',
           name: 'Shallow Reed Shoal (Lv.1 • Net)',
-          x: 10,
-          y: 16,
+          x: 12,
+          y: 26,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
         },
-        // Hearthside Brick Cooking Kitchen (Tier 2 — showcases full prep & cooking animation!)
+        // Pip's Hearthside Brick Cooking Kitchen (Tier 2 — South-East Camp Clearing!)
         {
           id: 'campfire_tutorial_grove',
           kind: 'campfire',
           tierId: 'campfire_t2',
           name: 'Starfall Hearthside Kitchen (Tier 2)',
-          x: 20,
-          y: 18,
+          x: 41,
+          y: 27,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
         },
-        // Choppable Oak Trees
-        makeTreeNode('tut_grove_oak_1', 'oak_tree', 5, 5, 'Grove Oak (Lv.1)'),
-        makeTreeNode('tut_grove_oak_2', 'oak_tree', 8, 7, 'Grove Oak (Lv.1)'),
-        makeTreeNode('tut_grove_oak_3', 'oak_tree', 11, 4, 'Grove Oak (Lv.1)'),
-        makeTreeNode('tut_grove_oak_4', 'oak_tree', 26, 17, 'Hearth Oak (Lv.1)'),
-        makeTreeNode('tut_grove_oak_5', 'oak_tree', 30, 16, 'Hearth Oak (Lv.1)'),
-        makeTreeNode('tut_grove_oak_6', 'oak_tree', 29, 20, 'Hearth Oak (Lv.1)'),
-        // Copper Ore Veins & Outdoor Quarry Forge (smelts Bronze Bars + forges Starfall Bronze Weapons & Pioneer Armor!)
+        // Forester Callum's Whispering Timber Copse Oaks (North-West) + Camp Firewood Oaks (South-East)
+        makeTreeNode('tut_grove_oak_1', 'oak_tree', 5, 5, 'Copse Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_2', 'oak_tree', 9, 4, 'Copse Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_3', 'oak_tree', 15, 5, 'Copse Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_4', 'oak_tree', 5, 11, 'Copse Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_5', 'oak_tree', 17, 9, 'Copse Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_6', 'oak_tree', 16, 13, 'Copse Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_7', 'oak_tree', 47, 25, 'Hearth Oak (Lv.1)'),
+        makeTreeNode('tut_grove_oak_8', 'oak_tree', 46, 30, 'Hearth Oak (Lv.1)'),
+        // Prospector Taggart's Copper Cut Quarry Veins (North-Central)
         {
           id: 'tut_copper_1',
           kind: 'ore_vein',
           tierId: 'copper_vein',
           name: 'Copper Ore Vein (Lv.1)',
-          x: 17,
+          x: 24,
           y: 4,
           reqLevel: 1,
           hp: 2,
@@ -5153,7 +5253,7 @@ function buildTutorialGrove(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'copper_vein',
           name: 'Copper Ore Vein (Lv.1)',
-          x: 21,
+          x: 28,
           y: 3,
           reqLevel: 1,
           hp: 2,
@@ -5166,7 +5266,7 @@ function buildTutorialGrove(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'copper_vein',
           name: 'Copper Ore Vein (Lv.1)',
-          x: 29,
+          x: 32,
           y: 4,
           reqLevel: 1,
           hp: 2,
@@ -5179,7 +5279,7 @@ function buildTutorialGrove(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'copper_vein',
           name: 'Copper Ore Vein (Lv.1)',
-          x: 30,
+          x: 24,
           y: 7,
           reqLevel: 1,
           hp: 2,
@@ -5192,8 +5292,8 @@ function buildTutorialGrove(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'copper_vein',
           name: 'Copper Ore Vein (Lv.1)',
-          x: 24,
-          y: 3,
+          x: 33,
+          y: 8,
           reqLevel: 1,
           hp: 2,
           maxHp: 2,
@@ -5205,21 +5305,22 @@ function buildTutorialGrove(): ZoneBlueprint {
           kind: 'ore_vein',
           tierId: 'copper_vein',
           name: 'Copper Ore Vein (Lv.1)',
-          x: 27,
-          y: 7,
+          x: 30,
+          y: 6,
           reqLevel: 1,
           hp: 2,
           maxHp: 2,
           depletedUntil: 0,
           respawnMs: 8_000
         },
+        // Apprentice Bramwell's Copper Bluff Quarry Forge & Anvil (North-East)
         {
           id: 'anvil_tutorial_grove',
           kind: 'anvil',
           tierId: 'anvil_t2',
           name: 'Starfall Quarry Forge & Anvil',
-          x: 25,
-          y: 5,
+          x: 45,
+          y: 6,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -5231,24 +5332,24 @@ function buildTutorialGrove(): ZoneBlueprint {
         {
           id: 'portal_tut_grove_to_landing',
           x: 1,
-          y: 12,
+          y: 18,
           label: 'Starfall Landing',
           targetZoneId: TUTORIAL_ISLAND_ZONE_ID,
           targetX: 33,
           targetY: 12,
-          rect: { minX: 0, maxX: 1.6, minY: 10.1, maxY: 13.9 },
+          rect: { minX: 0, maxX: 1.6, minY: 16.1, maxY: 19.9 },
           edge: 'west',
           style: 'path'
         },
         {
           id: 'portal_tut_grove_to_ruins',
-          x: 34,
-          y: 12,
+          x: 50,
+          y: 18,
           label: 'Starfall Ruin Glade',
           targetZoneId: TUTORIAL_RUINS_ZONE_ID,
           targetX: 2,
           targetY: 11,
-          rect: { minX: 34.4, maxX: 36, minY: 10.1, maxY: 13.9 },
+          rect: { minX: 50.4, maxX: 52, minY: 16.1, maxY: 19.9 },
           edge: 'east',
           style: 'path'
         }
@@ -5295,7 +5396,7 @@ function buildTutorialRuins(): ZoneBlueprint {
     map: {
       id: TUTORIAL_RUINS_ZONE_ID,
       name: 'Starfall Ruin Glade',
-      subtitle: 'Starfall Isle (3/4) • Herbs, Alchemy, Runes & Ancient Arches (Lv. 2)',
+      subtitle: 'Starfall Isle (3/4) • Ancient Arches & Forged Bronze Proving Ground (Lv. 2)',
       width: w,
       height: h,
       isSafeZone: false,
@@ -5306,20 +5407,20 @@ function buildTutorialRuins(): ZoneBlueprint {
         {
           id: 'npc_tut_mystic',
           name: 'Mystic Talia',
-          role: 'apothecary',
+          role: 'explorer',
           x: 16,
           y: 15,
           sprite: 'npc_zahra',
           dialogue:
-            'Peace upon your path! Forage Sunleaf Herbs for my alchemy cauldron, chip Rune Essence for the Runic Altar, and test your buffs against the Beetles and Moss Wisps roaming the northern ruins.'
+            'Fresh forged bronze suits you well! Test your new weapon and quickslot food against the Starfall Beetles and Moss Wisps in the northern arches — once you reach Valenhold on the mainland, wild herbs and ancient Runic Altars will be waiting for you too.'
         }
       ],
       resourceNodes: [
         {
-          id: 'tut_cauldron_1',
-          kind: 'cauldron',
-          tierId: 'cauldron',
-          name: 'Starfall Alchemy Cauldron',
+          id: 'campfire_tutorial_ruins',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Glade Watch Campfire',
           x: 12,
           y: 16,
           reqLevel: 1,
@@ -5327,110 +5428,6 @@ function buildTutorialRuins(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
-        },
-        {
-          id: 'tut_altar_1',
-          kind: 'rune_altar',
-          tierId: 'rune_altar',
-          name: 'Starfall Runic Altar',
-          x: 20,
-          y: 16,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'tut_herb_1',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 6,
-          y: 15,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 7_000
-        },
-        {
-          id: 'tut_herb_2',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 7,
-          y: 18,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 7_000
-        },
-        {
-          id: 'tut_herb_3',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 26,
-          y: 15,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 7_000
-        },
-        {
-          id: 'tut_herb_4',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 27,
-          y: 18,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 7_000
-        },
-        {
-          id: 'tut_essence_1',
-          kind: 'rune_essence_rock',
-          tierId: 'rune_essence_rock',
-          name: 'Starfall Rune Monolith (Lv.1)',
-          x: 11,
-          y: 19,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 7_000
-        },
-        {
-          id: 'tut_essence_2',
-          kind: 'rune_essence_rock',
-          tierId: 'rune_essence_rock',
-          name: 'Starfall Rune Monolith (Lv.1)',
-          x: 16,
-          y: 19,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 7_000
-        },
-        {
-          id: 'tut_essence_3',
-          kind: 'rune_essence_rock',
-          tierId: 'rune_essence_rock',
-          name: 'Starfall Rune Monolith (Lv.1)',
-          x: 22,
-          y: 19,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 7_000
         },
         makeTreeNode('tut_ruins_oak_1', 'oak_tree', 4, 4, 'Ruin Glade Oak (Lv.1)'),
         makeTreeNode('tut_ruins_oak_2', 'oak_tree', 29, 4, 'Ruin Glade Oak (Lv.1)')
@@ -5442,8 +5439,8 @@ function buildTutorialRuins(): ZoneBlueprint {
           y: 11,
           label: 'Starfall Grove',
           targetZoneId: TUTORIAL_GROVE_ZONE_ID,
-          targetX: 33,
-          targetY: 12,
+          targetX: 49,
+          targetY: 18,
           rect: { minX: 0, maxX: 1.6, minY: 9.1, maxY: 12.9 },
           edge: 'west',
           style: 'path'

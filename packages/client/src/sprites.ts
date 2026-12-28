@@ -982,6 +982,7 @@ export type NpcSpriteRole =
   | 'merchant'
   | 'angler'
   | 'woodsman'
+  | 'cook'
   | 'banker'
   | 'miner'
   | 'slayer'
@@ -2024,6 +2025,71 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy - 10, WARM_BRASS.lit, 11, 1);
       px(ctx, cx - 1, cy - 13, WARM_BRASS.hi, 3, 2);
       px(ctx, cx, cy - 13, '#ffffff', 1, 1);
+    } else if (role === 'cook') {
+      // Pip the Camp Cook: Warm terracotta kitchen tunic, crisp pleated white chef's apron, crimson neckerchief, billowing pleated chef's toque & oak-handled brass tasting ladle!
+      drawNpcLegs(ctx, cx, cy + 12, {
+        kind: 'trousers',
+        main: AGED_WOOD.dark,
+        hi: AGED_WOOD.mid,
+        dark: AGED_WOOD.deep,
+        bootM: OAK_WOOD.dark,
+        bootH: OAK_WOOD.mid,
+        bootD: OAK_WOOD.deep
+      });
+      // Warm terracotta kitchen tunic base
+      npcBox(ctx, cx - 6, cy, 12, 13, '#b4532a', '#d97142', '#7c3214', O);
+      // Crisp pleated white chef's apron with shoulder straps, front waist tie & pocket crease
+      px(ctx, cx - 4, cy, '#cbd5e1', 2, 3);
+      px(ctx, cx + 2, cy, '#cbd5e1', 2, 3);
+      px(ctx, cx - 4, cy + 2, '#f1f5f9', 8, 11);
+      px(ctx, cx - 4, cy + 2, '#ffffff', 4, 9);
+      px(ctx, cx + 2, cy + 3, '#cbd5e1', 2, 10);
+      px(ctx, cx - 5, cy + 8, '#cbd5e1', 10, 2); // apron waist sash
+      px(ctx, cx - 2, cy + 8, '#ffffff', 4, 1);
+      px(ctx, cx - 3, cy + 10, '#e2e8f0', 6, 2); // apron pocket
+      // Crimson chef's neckerchief knotted cleanly at the collar
+      px(ctx, cx - 4, cy, '#b91c1c', 8, 2);
+      px(ctx, cx - 2, cy + 1, '#dc2626', 4, 2);
+      px(ctx, cx - 1, cy + 2, '#ef4444', 2, 2);
+
+      const grip = drawNpcArms(ctx, cx, cy, {
+        sleeveM: '#b4532a',
+        sleeveH: '#d97142',
+        sleeveD: '#7c3214',
+        cuff: '#f1f5f9',
+        rightPose: 'hold',
+        leftPose: 'hip',
+        workStyle: 'lift'
+      });
+      // Seasoned oak-handled copper/brass kitchen tasting ladle gripped squarely inside right hand (lifts & stirs on work0/work1!)
+      const stirDx = pose === 'work0' ? 1 : pose === 'work1' ? 3 : 2;
+      const bowlX = grip.hx + stirDx;
+      const bowlY = grip.hy - (pose === 'work0' ? 9 : pose === 'work1' ? 7 : 8);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 4, bowlX, bowlY + 1, OAK_WOOD.mid, 2);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 3, bowlX, bowlY + 1, OAK_WOOD.lit, 1);
+      // Rounded copper/brass ladle bowl mounted flush atop the oak handle
+      px(ctx, bowlX - 2, bowlY - 2, WARM_BRASS.dark, 6, 3);
+      px(ctx, bowlX - 1, bowlY - 3, WARM_BRASS.mid, 4, 4);
+      px(ctx, bowlX - 1, bowlY - 2, WARM_BRASS.hi, 3, 2);
+      px(ctx, bowlX, bowlY - 2, '#fef08a', 2, 1);
+      grip.drawFingersOverGrip();
+
+      // Warm chestnut side hair peeking cleanly beneath the chef's toque band + friendly rosy face
+      px(ctx, cx - 5, cy - 8, '#78350f', 1, 4);
+      px(ctx, cx + 5, cy - 8, '#59250a', 1, 4);
+      drawNpcFace(ctx, cx, cy, { blush: true });
+      // Sculpted billowing pleated white chef's toque (tall puffed crown with linen pleats & crisp headband!)
+      px(ctx, cx - 5, cy - 10, '#cbd5e1', 11, 2);
+      px(ctx, cx - 4, cy - 10, '#f8fafc', 7, 1);
+      px(ctx, cx - 6, cy - 13, '#e2e8f0', 13, 3);
+      px(ctx, cx - 5, cy - 15, '#f1f5f9', 11, 3);
+      px(ctx, cx - 3, cy - 16, '#f8fafc', 7, 2);
+      // Soft sunlit crown puff & vertical toque pleat shadows
+      px(ctx, cx - 5, cy - 14, '#ffffff', 5, 3);
+      px(ctx, cx - 2, cy - 16, '#ffffff', 3, 2);
+      px(ctx, cx - 2, cy - 13, '#cbd5e1', 1, 3);
+      px(ctx, cx + 2, cy - 13, '#cbd5e1', 1, 3);
+      px(ctx, cx + 4, cy - 13, '#94a3b8', 2, 3);
     } else {
       // Archivist Aldous ('librarian'): Royal indigo scholar robes, gilded stole, rounded silver locks & beard, brass spectacles, domed scholar cap & illuminated Bestiary!
       drawNpcLegs(ctx, cx, cy + 12, {
@@ -5723,6 +5789,7 @@ export class SpriteAtlas {
       'merchant',
       'angler',
       'woodsman',
+      'cook',
       'banker',
       'miner',
       'slayer',

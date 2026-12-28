@@ -1132,6 +1132,8 @@ export interface NpcState {
     | 'pq_guide'
     | 'merchant'
     | 'skilling_vendor'
+    | 'cook'
+    | 'woodsman'
     | 'banker'
     | 'miner'
     | 'slayer_master'

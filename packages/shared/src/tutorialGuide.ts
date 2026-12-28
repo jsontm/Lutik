@@ -588,15 +588,15 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
   {
     chapter: 3,
     questId: 'quest_tut_03_grove_survival',
-    shortTitle: 'Net, Axe & Hearth',
+    shortTitle: 'Shore, Timber & Hearth',
     zoneId: 'tutorial_grove',
     zoneName: 'Starfall Grove',
-    npcId: 'npc_tut_pip',
-    npcName: 'Pip the Camp Cook',
-    controlTip: 'Equip tools in Character (C) → Belt • Check Bag → Pouches • Bind cooked food to Q/E!',
+    npcId: 'npc_tut_angler',
+    npcName: 'Old Reed the Angler',
+    controlTip: 'Meet Reed (Fish), Callum (Logs) & Pip (Cook) • Belt tools in Character → Belt • Bind food to Q/E!',
     stageMenuSpotlights: {
-      equip_pip_net: ['character', 'inventory'],
-      equip_pip_hatchet: ['character', 'inventory'],
+      equip_reed_net: ['character', 'inventory'],
+      equip_callum_hatchet: ['character', 'inventory'],
       inspect_resource_pouches: ['inventory'],
       bind_food_quickslot: ['inventory']
     }
@@ -604,14 +604,14 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
   {
     chapter: 4,
     questId: 'quest_tut_04_copper_and_anvil',
-    shortTitle: 'Bronze & First Weapon',
+    shortTitle: 'Quarry & Bronze Anvil',
     zoneId: 'tutorial_grove',
     zoneName: 'Starfall Grove',
-    npcId: 'npc_tut_smith',
-    npcName: 'Apprentice Bramwell',
-    controlTip: 'Clip your Pickaxe onto your Tool Belt • Mine Copper, Smelt Bronze & forge your first real Weapon!',
+    npcId: 'npc_tut_miner',
+    npcName: 'Prospector Taggart',
+    controlTip: 'Mine Copper with Taggart • Smelt Bronze & forge your first real Weapon with Bramwell!',
     stageMenuSpotlights: {
-      equip_bramwell_pickaxe: ['character', 'inventory'],
+      equip_taggart_pickaxe: ['character', 'inventory'],
       equip_bronze_weapon: ['inventory', 'character'],
       inspect_skills_guide: ['skills']
     }
@@ -619,15 +619,13 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
   {
     chapter: 5,
     questId: 'quest_tut_05_herbs_and_runes',
-    shortTitle: 'Potions, Runes & Ruins',
+    shortTitle: 'Trial of Forged Bronze',
     zoneId: 'tutorial_ruins',
     zoneName: 'Starfall Ruin Glade',
     npcId: 'npc_tut_mystic',
     npcName: 'Mystic Talia',
-    controlTip: 'Herbs need no tool • Brew & drink buff Elixirs • Attune Runes at the Altar & test your Bronze weapon!',
-    stageMenuSpotlights: {
-      drink_first_elixir: ['inventory']
-    }
+    controlTip: 'Test your new Bronze weapon on Beetles & Moss Wisps • Step past bolts & eat Grilled Perch (Q/E)!',
+    stageMenuSpotlights: {}
   },
   {
     chapter: 6,

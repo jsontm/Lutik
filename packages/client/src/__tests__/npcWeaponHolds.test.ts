@@ -8,6 +8,7 @@ const ALL_NPC_ROLES: NpcSpriteRole[] = [
   'merchant',
   'angler',
   'woodsman',
+  'cook',
   'banker',
   'miner',
   'slayer',

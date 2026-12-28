@@ -8,6 +8,8 @@ export type PixelIconKey =
   | 'npc_healer'
   | 'npc_merchant'
   | 'npc_skilling_vendor'
+  | 'npc_cook'
+  | 'npc_woodsman'
   | 'npc_banker'
   | 'npc_miner'
   | 'npc_slayer_master'
@@ -304,6 +306,22 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 4, 12, '#78350f', 8, 2);
         break;
       }
+      case 'npc_cook': {
+        // Pleated white chef's toque with crimson neckerchief accent
+        px(ctx, 4, 2, '#f8fafc', 8, 2);
+        px(ctx, 3, 4, '#f1f5f9', 10, 4);
+        px(ctx, 5, 2, '#ffffff', 5, 2);
+        px(ctx, 6, 4, '#cbd5e1', 1, 3);
+        px(ctx, 9, 4, '#cbd5e1', 1, 3);
+        px(ctx, 4, 8, '#e2e8f0', 8, 3);
+        px(ctx, 4, 10, '#dc2626', 8, 2);
+        px(ctx, 6, 10, '#fca5a5', 4, 1);
+        // Tiny warm hearth spark beside toque
+        px(ctx, 12, 11, '#f97316', 2, 2);
+        px(ctx, 12, 11, '#fde047', 1, 1);
+        break;
+      }
+      case 'npc_woodsman':
       case 'node_axe': {
         // Woodcutting timber hatchet
         px(ctx, 3, 11, '#78350f', 2, 3);
@@ -775,6 +793,10 @@ export function getNpcRoleIconKey(role: NpcState['role']): PixelIconKey {
       return 'npc_merchant';
     case 'skilling_vendor':
       return 'npc_skilling_vendor';
+    case 'cook':
+      return 'npc_cook';
+    case 'woodsman':
+      return 'npc_woodsman';
     case 'banker':
       return 'npc_banker';
     case 'miner':

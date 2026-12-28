@@ -10271,9 +10271,7 @@ export class GameWorld {
     if (dialogue) {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
     } else if (
-      npc.id === 'npc_tut_captain' ||
-      npc.id === 'npc_tut_pip' ||
-      npc.id === 'npc_tut_smith' ||
+      (npc.id.startsWith('npc_tut_') && npc.role !== 'healer') ||
       npc.id === 'npc_finn_boathouse'
     ) {
       const firstMeeting = buildServiceFirstMeetingDialogue(sp.state, npc);
@@ -12441,6 +12439,7 @@ export class GameWorld {
       { kind: 'fish_caught', fishTemplateId: session.fishTemplateId, zoneId: zone.id },
       nowMs
     );
+    this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
   }
 
   private handleWoodcutSweetSpot(sp: ServerPlayer, nodeId: string, nowMs: number): void {
@@ -12641,6 +12640,7 @@ export class GameWorld {
             nowMs
           );
         }
+        this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
         return { overflowQty: stored.overflowQty, qty, logName, xpGain };
       };
 
@@ -13008,6 +13008,7 @@ export class GameWorld {
           { kind: 'ore_mined', oreTemplateId: oreDef.oreTemplateId, zoneId: zone.id },
           nowMs
         );
+        this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
         continue;
       }
     }
@@ -14290,7 +14291,7 @@ export class GameWorld {
           ability_combat: `✓ Step mastered! Next: aim Pebble (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} hits on a Training Dummy or Slime.`,
           menu_abilities: '✓ Aimed combat ability mastered! Next: open Abilities to learn Action Bars & the Ability Tree.',
           menu_stats: '✓ Abilities & Tree mastered! Next: open Stats (K) to allocate Core Stats & inspect Combat Power.',
-          gather: '✓ Stats mastered! Next: head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes.',
+          gather: '✓ Stats mastered! Next: head east to Starfall Grove and practice Fishing, Woodcutting, or Mining.',
           menu_skills: '✓ Gathering learned! Next: open Skills and inspect a Level Unlock Guide.',
           menu_gear_bag: '✓ Skills mastered! Next: open BOTH Character (C) and Bag (I/B) to learn gear, tools & quick slots.',
           menu_adventure: '✓ Gear & Bag mastered! Next: explore World Map (N), Quests (J) & Slayer.',

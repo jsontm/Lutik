@@ -2,10 +2,15 @@ import {
   getNextTutorialQuest,
   getQuestProgress,
   STARFALL_CHAPTER_BY_QUEST_ID,
+  TUTORIAL_BLUEPRINTS,
   TUTORIAL_MENU_GUIDES,
   type PlayerState,
   type TutorialDockEntryId
 } from '@lutik/shared';
+
+const STARFALL_NPC_NAME_BY_ID = new Map<string, string>(
+  Object.values(TUTORIAL_BLUEPRINTS).flatMap((bp) => bp.map.npcs.map((npc) => [npc.id, npc.name] as const))
+);
 
 export type CoachPlacement = 'top' | 'bottom' | 'left' | 'right';
 
@@ -558,25 +563,25 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
       if (target) return target;
     }
 
-    if (sid === 'equip_pip_net') {
+    if (sid === 'equip_reed_net' || sid === 'equip_pip_net') {
       const target = resolveToolBeltEquipTarget(
         sid,
         'starfall_practice_net',
         'fish_net',
         'Starfall Practice Net',
-        'Clip your Net here — 7 Belt slots hold Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes while your weapon stays ready.',
+        'Clip Old Reed’s Net here — 7 Belt slots hold Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes while your weapon stays ready.',
         ctx
       );
       if (target) return target;
     }
 
-    if (sid === 'equip_pip_hatchet') {
+    if (sid === 'equip_callum_hatchet' || sid === 'equip_pip_hatchet') {
       const target = resolveToolBeltEquipTarget(
         sid,
         'starfall_practice_hatchet',
         'axe',
         'Starfall Practice Hatchet',
-        'Snap your Hatchet into the Axe slot — belted tools auto-draw whenever you tap shoals, trees, or ore veins.',
+        'Snap Callum’s Hatchet into the Axe slot — belted tools auto-draw whenever you tap shoals, trees, or ore veins.',
         ctx
       );
       if (target) return target;
@@ -692,13 +697,13 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
       }
     }
 
-    if (sid === 'equip_bramwell_pickaxe') {
+    if (sid === 'equip_taggart_pickaxe' || sid === 'equip_bramwell_pickaxe') {
       const target = resolveToolBeltEquipTarget(
         sid,
         'starfall_practice_pickaxe',
         'pickaxe',
         'Starfall Practice Pickaxe',
-        'Clip Bramwell’s Pickaxe into your Pickaxe slot — mainland Bronze, Iron, Mithril & Runite picks swap in right here.',
+        'Clip Taggart’s Pickaxe into your Pickaxe slot — mainland Bronze, Iron, Mithril & Runite picks swap in right here.',
         ctx
       );
       if (target) return target;
@@ -1099,10 +1104,12 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     if (requiredNpcId && ctx.nearestNpcId === requiredNpcId) {
       const npcBtn = document.getElementById('btn-npc-nearby');
       if (isVisibleElement(npcBtn)) {
+        const targetNpcName =
+          STARFALL_NPC_NAME_BY_ID.get(requiredNpcId) ?? meta?.npcName ?? nextQuest?.startNpcName ?? 'NPC';
         return {
           key: `hud:npc:${nextQuest?.id ?? 'npc'}:${activeStage?.id ?? 'start'}:${requiredNpcId}`,
           element: npcBtn,
-          title: `Speak with ${meta?.npcName ?? nextQuest?.startNpcName ?? 'NPC'}`,
+          title: `Speak with ${targetNpcName}`,
           body: 'Tap here (or T) to talk.',
           arrowTag: 'Talk',
           mode: 'quest',

@@ -331,14 +331,17 @@ export function resolveStarfallTutorialBeacon(
     return makeBeacon(best.x, best.y, label, actionTag, color, 'monster');
   };
 
+  const formatNpcShortName = (name: string): string => {
+    const parts = name.split(' ');
+    const titleWords = new Set(['Old', 'Forester', 'Prospector', 'Captain', 'Elder', 'Mystic', 'Apprentice', 'Harbormaster']);
+    return titleWords.has(parts[0]) ? (parts[1] ?? name) : parts[0];
+  };
+
   const rec = getQuestProgress(player, nextQuest.id);
   if (rec.status === 'not_started') {
     const npc = findNpc(nextQuest.startNpcId);
     if (npc) {
-      const shortName = npc.name.split(' ')[0] === 'Captain' || npc.name.split(' ')[0] === 'Elder' || npc.name.split(' ')[0] === 'Mystic' || npc.name.split(' ')[0] === 'Apprentice' || npc.name.split(' ')[0] === 'Harbormaster'
-        ? npc.name.split(' ')[1] ?? npc.name
-        : npc.name.split(' ')[0];
-      return makeBeacon(npc.x, npc.y, npc.name, `Talk to ${shortName}`, '#fde047', 'npc');
+      return makeBeacon(npc.x, npc.y, npc.name, `Talk to ${formatNpcShortName(npc.name)}`, '#fde047', 'npc');
     }
     return null;
   }
@@ -353,10 +356,7 @@ export function resolveStarfallTutorialBeacon(
     case 'deliver_item': {
       const npc = findNpc(obj.npcId);
       if (!npc) return null;
-      const shortName = npc.name.split(' ')[0] === 'Captain' || npc.name.split(' ')[0] === 'Elder' || npc.name.split(' ')[0] === 'Mystic' || npc.name.split(' ')[0] === 'Apprentice' || npc.name.split(' ')[0] === 'Harbormaster'
-        ? npc.name.split(' ')[1] ?? npc.name
-        : npc.name.split(' ')[0];
-      return makeBeacon(npc.x, npc.y, npc.name, `Talk to ${shortName}`, '#fde047', 'npc');
+      return makeBeacon(npc.x, npc.y, npc.name, `Talk to ${formatNpcShortName(npc.name)}`, '#fde047', 'npc');
     }
     case 'attack_dummy':
       return findNearestMonster((m) => Boolean(m.isTrainingDummy), 'Practice Dummy', 'Strike Dummy', '#fde047');

@@ -223,33 +223,44 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'use_portal', portalId: toGrove.id }, t);
     expect(hero.zoneId).toBe(TUTORIAL_GROVE_ZONE_ID);
 
-    // ==================== CHAPTER 3: Net, Axe & Hearth (Starfall Grove) ====================
+    // ==================== CHAPTER 3: Shore, Timber & Hearth (Expanded 52x36 Starfall Grove) ====================
+    expect(TUTORIAL_GROVE_BLUEPRINT.map.width).toBeGreaterThanOrEqual(52);
+    expect(TUTORIAL_GROVE_BLUEPRINT.map.height).toBeGreaterThanOrEqual(36);
+    const reed = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_angler')!;
+    const callum = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_woodsman')!;
     const pip = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_pip')!;
-    hero.x = pip.x;
-    hero.y = pip.y + 1;
-    talkAndAdvance(pip.id, 'quest_tut_03_grove_survival', 'accept_quest');
-    expect(getQuestStatus(hero, 'quest_tut_03_grove_survival')).toBe('in_progress');
-    // Loaned Practice Net & Hatchet arrive in Backpack (NOT auto-belted) so player equips them hands-on!
-    expect(hero.toolBelt?.fish_net).toBeUndefined();
-    expect(hero.toolBelt?.axe).toBeUndefined();
-    const pipNet = hero.inventory.find((i) => i.templateId === 'starfall_practice_net');
-    const pipHatchet = hero.inventory.find((i) => i.templateId === 'starfall_practice_hatchet');
-    expect(pipNet).toBeTruthy();
-    expect(pipHatchet).toBeTruthy();
+    const taggart = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_miner')!;
+    const bramwell = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_smith')!;
+    expect(reed.sprite).toBe('npc_angler');
+    expect(callum.sprite).toBe('npc_woodsman');
+    expect(callum.role).toBe('woodsman');
+    expect(pip.sprite).toBe('npc_cook');
+    expect(pip.role).toBe('cook');
+    expect(taggart.sprite).toBe('npc_miner');
+    expect(bramwell.sprite).toBe('npc_blacksmith');
+    expect(bramwell.role).toBe('blacksmith');
+    // Confirm specialists are generously spread across distinct biome pockets!
+    expect(Math.hypot(reed.x - pip.x, reed.y - pip.y)).toBeGreaterThanOrEqual(12);
+    expect(Math.hypot(reed.x - callum.x, reed.y - callum.y)).toBeGreaterThanOrEqual(14);
+    expect(Math.hypot(taggart.x - bramwell.x, taggart.y - bramwell.y)).toBeGreaterThanOrEqual(12);
 
-    // Stage 1: Clip Starfall Practice Net onto the Tool Belt (Cast Net slot)
+    // 3a. Meet Old Reed at Waterfall Pond Pier -> receives ONLY loaned Practice Net (not Hatchet!)
+    hero.x = reed.x;
+    hero.y = reed.y + 1;
+    talkAndAdvance(reed.id, 'quest_tut_03_grove_survival', 'accept_quest');
+    expect(getQuestStatus(hero, 'quest_tut_03_grove_survival')).toBe('in_progress');
+    expect(hero.toolBelt?.fish_net).toBeUndefined();
+    const reedNet = hero.inventory.find((i) => i.templateId === 'starfall_practice_net');
+    expect(reedNet).toBeTruthy();
+    expect(hero.inventory.some((i) => i.templateId === 'starfall_practice_hatchet')).toBe(false);
+
+    // Stage 0 -> 1: Clip Old Reed's Practice Net onto the Tool Belt (Cast Net slot)
     t += 100;
-    world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: pipNet!.id }, t);
+    world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: reedNet!.id }, t);
     expect(hero.toolBelt?.fish_net?.templateId).toBe('starfall_practice_net');
     expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(1);
 
-    // Stage 2: Clip Starfall Practice Hatchet onto the Tool Belt (Woodcutting Axe slot)
-    t += 100;
-    world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: pipHatchet!.id }, t);
-    expect(hero.toolBelt?.axe?.templateId).toBe('starfall_practice_hatchet');
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(2);
-
-    // Stage 3: Catch 4 fish off the Starfall Pond Pier
+    // Stage 1 -> 2: Catch 4 fish off Old Reed's Waterfall Pond Pier
     const fishNode = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_fish_net_1')!;
     hero.x = fishNode.x + 1;
     hero.y = fishNode.y;
@@ -267,9 +278,23 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       );
       tickFor(3, 50);
     }
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(3);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(2);
 
-    // Stage 4: Chop 4 Oak Trees in Starfall Grove (fuel for hearth + timber for first Bronze weapon!)
+    // Stage 2 -> 3: Hike north to Whispering Timber Copse & speak with Forester Callum -> receives Practice Hatchet!
+    hero.x = callum.x;
+    hero.y = callum.y + 1;
+    talkAndAdvance(callum.id, 'quest_tut_03_grove_survival', 'advance_quest');
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(3);
+    const callumHatchet = hero.inventory.find((i) => i.templateId === 'starfall_practice_hatchet');
+    expect(callumHatchet).toBeTruthy();
+
+    // Stage 3 -> 4: Clip Callum's Practice Hatchet onto the Tool Belt (Woodcutting Axe slot)
+    t += 100;
+    world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: callumHatchet!.id }, t);
+    expect(hero.toolBelt?.axe?.templateId).toBe('starfall_practice_hatchet');
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(4);
+
+    // Stage 4 -> 5: Chop 4 Oak Logs in Forester Callum's Whispering Timber Copse
     const groveOaks = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'tree').slice(0, 4);
     expect(groveOaks.length).toBe(4);
     for (const oak of groveOaks) {
@@ -282,14 +307,20 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
         world.tick(t);
       }
     }
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(4);
-
-    // Stage 5: Open Bag → Pouches to inspect auto-packed Fish & Oak Logs
-    t += 100;
-    world.handleMessage(hero.id, { type: 'tutorial_pouch_tab_opened' }, t);
     expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(5);
 
-    // Stage 6: Cook 2 Grilled Perch at the Hearthside Kitchen (timed AFK batch!)
+    // Stage 5 -> 6: Open Bag → Pouches to inspect auto-packed Fish & Oak Logs
+    t += 100;
+    world.handleMessage(hero.id, { type: 'tutorial_pouch_tab_opened' }, t);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(6);
+
+    // Stage 6 -> 7: Cross southeast to Pip's Lakeside Hearth Camp & speak with Pip the Camp Cook
+    hero.x = pip.x;
+    hero.y = pip.y + 1;
+    talkAndAdvance(pip.id, 'quest_tut_03_grove_survival', 'advance_quest');
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(7);
+
+    // Stage 7 -> 8: Cook 2 Grilled Perch at Pip's Hearthside Kitchen (timed AFK batch!)
     const hearth = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'campfire_tutorial_grove')!;
     hero.x = hearth.x;
     hero.y = hearth.y + 1;
@@ -301,37 +332,36 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       t = hero.skillAnimUntil + 20;
       world.tick(t);
     }
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(6);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(8);
 
-    // Stage 7: Bind Grilled Perch to Quickslot Q for 1-tap combat healing
+    // Stage 8 -> 9: Bind Grilled Perch to Quickslot Q for 1-tap combat healing
     t += 100;
     world.handleMessage(hero.id, { type: 'set_quick_consumables', slots: ['grilled_perch', 'mana_potion'] }, t);
     expect(hero.quickConsumables?.[0]).toBe('grilled_perch');
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(7);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(9);
 
-    // Stage 8: Report back to Pip
+    // Stage 9 -> complete: Report back to Pip
     hero.x = pip.x;
     hero.y = pip.y + 1;
     talkAndAdvance(pip.id, 'quest_tut_03_grove_survival', 'advance_quest');
     expect(getQuestStatus(hero, 'quest_tut_03_grove_survival')).toBe('completed');
 
-    // ==================== CHAPTER 4: Bronze & First Weapon (Starfall Grove) ====================
-    const bramwell = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_smith')!;
-    hero.x = bramwell.x;
-    hero.y = bramwell.y + 1;
-    talkAndAdvance(bramwell.id, 'quest_tut_04_copper_and_anvil', 'accept_quest');
+    // ==================== CHAPTER 4: Quarry & Bronze Anvil (Taggart -> Bramwell) ====================
+    hero.x = taggart.x;
+    hero.y = taggart.y + 1;
+    talkAndAdvance(taggart.id, 'quest_tut_04_copper_and_anvil', 'accept_quest');
     expect(getQuestStatus(hero, 'quest_tut_04_copper_and_anvil')).toBe('in_progress');
     expect(hero.toolBelt?.pickaxe).toBeUndefined();
-    const bramPick = hero.inventory.find((i) => i.templateId === 'starfall_practice_pickaxe');
-    expect(bramPick).toBeTruthy();
+    const taggartPick = hero.inventory.find((i) => i.templateId === 'starfall_practice_pickaxe');
+    expect(taggartPick).toBeTruthy();
 
-    // Stage 1: Clip Bramwell's Pickaxe onto the Tool Belt
+    // Stage 0 -> 1: Clip Taggart's Pickaxe onto the Tool Belt
     t += 100;
-    world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: bramPick!.id }, t);
+    world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: taggartPick!.id }, t);
     expect(hero.toolBelt?.pickaxe?.templateId).toBe('starfall_practice_pickaxe');
     expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(1);
 
-    // Stage 2: Mine 6 Copper Ore on Copper Bluff (4 veins x 2 hp = 8 ore without waiting!)
+    // Stage 1 -> 2: Mine 6 Copper Ore in Copper Cut Quarry
     const copperNodes = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'ore_vein');
     for (let idx = 0; idx < copperNodes.length && (hero.quests?.['quest_tut_04_copper_and_anvil']?.stage ?? 0) < 2; idx++) {
       const ore = copperNodes[idx];
@@ -346,7 +376,13 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     }
     expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(2);
 
-    // Stage 3: Smelt 2 Bronze Bars at Quarry Forge (timed AFK batch!)
+    // Stage 2 -> 3: Carry mined copper east along the quarry ridge to Apprentice Bramwell
+    hero.x = bramwell.x;
+    hero.y = bramwell.y + 1;
+    talkAndAdvance(bramwell.id, 'quest_tut_04_copper_and_anvil', 'advance_quest');
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(3);
+
+    // Stage 3 -> 4: Smelt 2 Bronze Bars at Copper Bluff Quarry Forge (timed AFK batch!)
     const forge = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'anvil_tutorial_grove')!;
     hero.x = forge.x;
     hero.y = forge.y + 1;
@@ -356,31 +392,31 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       t = hero.skillAnimUntil + 20;
       world.tick(t);
     }
-    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(3);
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(4);
 
-    // Stage 4: Forge your real Bronze Starter Weapon (Bronze Shortsword for Knight!)
+    // Stage 4 -> 5: Forge your real Bronze Starter Weapon (Bronze Shortsword for Knight!)
     t += 200;
     world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_starfall_bronze_sword', count: 1 }, t);
     for (let step = 0; step < 10 && hero.activeSkill === 'smithing' && typeof hero.skillAnimUntil === 'number'; step++) {
       t = hero.skillAnimUntil + 20;
       world.tick(t);
     }
-    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(4);
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(5);
     const bronzeSword = hero.inventory.find((i) => i.templateId === 'starfall_bronze_sword');
     expect(bronzeSword).toBeTruthy();
 
-    // Stage 5: Equip the newly forged Bronze Shortsword
+    // Stage 5 -> 6: Equip the newly forged Bronze Shortsword
     t += 150;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: bronzeSword!.id }, t);
     expect(hero.equipment.weapon?.templateId).toBe('starfall_bronze_sword');
-    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(5);
-
-    // Stage 6: Open Skills Unlock Guide
-    t += 100;
-    world.handleMessage(hero.id, { type: 'tutorial_skill_guide_opened' }, t);
     expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(6);
 
-    // Stage 7: Report back to Apprentice Bramwell -> receives Starfall Bronze Ring + Smithing Lv.2+ (unlocking Bronze Pioneer armor!)
+    // Stage 6 -> 7: Open Skills Unlock Guide
+    t += 100;
+    world.handleMessage(hero.id, { type: 'tutorial_skill_guide_opened' }, t);
+    expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(7);
+
+    // Stage 7 -> complete: Report back to Apprentice Bramwell -> receives Starfall Bronze Ring + Smithing Lv.2+
     hero.x = bramwell.x;
     hero.y = bramwell.y + 1;
     talkAndAdvance(bramwell.id, 'quest_tut_04_copper_and_anvil', 'advance_quest');
@@ -396,82 +432,21 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'use_portal', portalId: toRuins.id }, t);
     expect(hero.zoneId).toBe(TUTORIAL_RUINS_ZONE_ID);
 
-    // ==================== CHAPTER 5: Potions, Runes & Ruins (Starfall Ruin Glade) ====================
+    // ==================== CHAPTER 5: Trial of Forged Bronze (Pure Combat Proving Ground) ====================
+    // Herblore & Runecrafting are intentionally reserved as fresh mainland discoveries!
+    expect(TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.some((n) => n.kind === 'cauldron' || n.kind === 'rune_altar')).toBe(false);
     const talia = TUTORIAL_RUINS_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_mystic')!;
     hero.x = talia.x;
     hero.y = talia.y + 1;
     talkAndAdvance(talia.id, 'quest_tut_05_herbs_and_runes', 'accept_quest');
     expect(getQuestStatus(hero, 'quest_tut_05_herbs_and_runes')).toBe('in_progress');
 
-    // Stage 1: Forage 3 Sunleaf Herbs
-    const herbs = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'herb_patch').slice(0, 3);
-    expect(herbs.length).toBe(3);
-    for (const herb of herbs) {
-      hero.x = herb.x;
-      hero.y = herb.y - 1;
-      t += 200;
-      world.handleMessage(hero.id, { type: 'interact_node', nodeId: herb.id }, t);
-      for (let step = 0; step < 20 && hero.activeSkill === 'herblore'; step++) {
-        t += 500;
-        world.tick(t);
-      }
-    }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(1);
-
-    // Stage 2: Brew Elixir of Might at Talia's Alchemy Cauldron
-    const cauldron = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_cauldron_1')!;
-    hero.x = cauldron.x;
-    hero.y = cauldron.y + 1;
-    t += 200;
-    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, t);
-    for (let step = 0; step < 10 && hero.activeSkill === 'herblore' && typeof hero.skillAnimUntil === 'number'; step++) {
-      t = hero.skillAnimUntil + 20;
-      world.tick(t);
-    }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(2);
-
-    // Stage 3: Harvest 3 Rune Essence from Starfall Rune Monoliths
-    const monoliths = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'rune_essence_rock').slice(0, 3);
-    expect(monoliths.length).toBe(3);
-    for (const rock of monoliths) {
-      hero.x = rock.x;
-      hero.y = rock.y - 1;
-      t += 200;
-      world.handleMessage(hero.id, { type: 'interact_node', nodeId: rock.id }, t);
-      for (let step = 0; step < 20 && hero.activeSkill === 'runecrafting'; step++) {
-        t += 500;
-        world.tick(t);
-      }
-    }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(3);
-
-    // Stage 4: Attune Waystone Runes at the Starfall Runic Altar
-    const altar = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_altar_1')!;
-    hero.x = altar.x;
-    hero.y = altar.y + 1;
-    t += 200;
-    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, t);
-    for (let step = 0; step < 10 && hero.activeSkill === 'runecrafting' && typeof hero.skillAnimUntil === 'number'; step++) {
-      t = hero.skillAnimUntil + 20;
-      world.tick(t);
-    }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(4);
-
-    // Stage 5: Drink brewed Elixir of Might before stepping into the northern ruin arches
-    const elixir = hero.inventory.find((i) => i.templateId === 'elixir_might');
-    expect(elixir).toBeTruthy();
-    t += 100;
-    world.handleMessage(hero.id, { type: 'use_item', itemId: elixir!.id }, t);
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(5);
-
-    // Stage 6: Defeat 6 Starfall Beetles or Moss Wisps in the northern ruins with your forged Bronze weapon!
+    // Stage 0 -> 1: Defeat 4 armored Starfall Beetles with newly forged Bronze weapon
     const ruinsZone = getZone(TUTORIAL_RUINS_ZONE_ID);
-    const ruinMobs = Array.from(ruinsZone.monsters.values()).filter(
-      (m) => m.templateId === 'tutorial_beetle' || m.templateId === 'tutorial_wisp'
-    );
-    expect(ruinMobs.length).toBeGreaterThanOrEqual(6);
-    for (let i = 0; i < 6; i++) {
-      const mob = ruinMobs[i];
+    const beetles = Array.from(ruinsZone.monsters.values()).filter((m) => m.templateId === 'tutorial_beetle');
+    expect(beetles.length).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < 4; i++) {
+      const mob = beetles[i];
       mob.hp = 1;
       hero.x = mob.x - 1.1;
       hero.y = mob.y;
@@ -479,9 +454,23 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       world.handleMessage(hero.id, { type: 'target', monsterId: mob.id, hold: false }, t);
       tickFor(6, 50);
     }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(6);
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(1);
 
-    // Stage 7: Report back to Mystic Talia
+    // Stage 1 -> 2: Defeat 3 Moss Wisps in the northern arches
+    const wisps = Array.from(ruinsZone.monsters.values()).filter((m) => m.templateId === 'tutorial_wisp');
+    expect(wisps.length).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < 3; i++) {
+      const mob = wisps[i];
+      mob.hp = 1;
+      hero.x = mob.x - 1.1;
+      hero.y = mob.y;
+      t += 1400;
+      world.handleMessage(hero.id, { type: 'target', monsterId: mob.id, hold: false }, t);
+      tickFor(6, 50);
+    }
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(2);
+
+    // Stage 2 -> complete: Report back to Mystic Talia
     hero.x = talia.x;
     hero.y = talia.y + 1;
     talkAndAdvance(talia.id, 'quest_tut_05_herbs_and_runes', 'advance_quest');
@@ -648,22 +637,22 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'use_portal', portalId: toGrove.id }, t);
     expect(hero.zoneId).toBe(TUTORIAL_GROVE_ZONE_ID);
 
-    const pip = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_pip')!;
-    hero.x = pip.x;
-    hero.y = pip.y + 1;
+    const reed = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_angler')!;
+    hero.x = reed.x;
+    hero.y = reed.y + 1;
     t += 200;
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: pip.id, action: 'accept_quest', questId: 'quest_tut_03_grove_survival' },
+      { type: 'quest_dialogue_action', npcId: reed.id, action: 'accept_quest', questId: 'quest_tut_03_grove_survival' },
       t
     );
     const netItem = hero.inventory.find((i) => i.templateId === 'starfall_practice_net');
     expect(netItem).toBeTruthy();
-    expect(hero.inventory.some((i) => i.templateId === 'starfall_practice_hatchet')).toBe(true);
-    // Belt the net while leaving the hatchet in Backpack so skip verifies BOTH are stripped!
+    // Belt the net while also stashing a loaned hatchet in Backpack so skip verifies BOTH are stripped!
     t += 100;
     world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: netItem!.id }, t);
     expect(hero.toolBelt?.fish_net?.templateId).toBe('starfall_practice_net');
+    hero.inventory.push(createItemInstance('starfall_practice_hatchet', { id: 'skip_hatchet' }));
 
     // Tap Skip to Valenhold -> immediate full control, loaned tools removed, Main Story Ch. 1 active & pinned
     t += 200;
@@ -687,12 +676,12 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       quest_tut_01_awakening: { status: 'completed', stage: 3 },
       quest_tut_02_training_yard: { status: 'completed', stage: 7 }
     };
-    const pip = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_pip')!;
-    hero.x = pip.x;
-    hero.y = pip.y + 1;
+    const reed = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_angler')!;
+    hero.x = reed.x;
+    hero.y = reed.y + 1;
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: pip.id, action: 'accept_quest', questId: 'quest_tut_03_grove_survival' },
+      { type: 'quest_dialogue_action', npcId: reed.id, action: 'accept_quest', questId: 'quest_tut_03_grove_survival' },
       1000
     );
     const net = hero.inventory.find((i) => i.templateId === 'starfall_practice_net')!;
@@ -779,7 +768,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
   });
 
   it('prevents Starfall Ch. 4 oak soft-traps, lets Lv. 1 skippers forge & equip Orin starter bronze gear, and emits zero stale Skip prompts', async () => {
-    // 1. Even with 0 oak logs left after cooking all Ch. 3 fish, accepting Ch. 4 grants 2 seasoned Oak Logs alongside the pickaxe
+    // 1. Even with 0 oak logs left after cooking all Ch. 3 fish, Prospector Taggart loans the Pickaxe and Apprentice Bramwell grants 2 seasoned Oak Logs at the forge handoff!
     const store1 = new MemoryCharacterStore();
     const world1 = new GameWorld(store1, () => 0.5);
     const msgs1: ServerMessage[] = [];
@@ -788,18 +777,32 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     tutHero.quests = {
       quest_tut_01_awakening: { status: 'completed', stage: 3 },
       quest_tut_02_training_yard: { status: 'completed', stage: 7 },
-      quest_tut_03_grove_survival: { status: 'completed', stage: 8 }
+      quest_tut_03_grove_survival: { status: 'completed', stage: 10 }
     };
     tutHero.resourcePouches = { fish: {}, log: {}, ore: {} };
+    const taggart = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_miner')!;
+    tutHero.x = taggart.x;
+    tutHero.y = taggart.y + 1;
+    world1.handleMessage(
+      tutHero.id,
+      { type: 'quest_dialogue_action', npcId: taggart.id, action: 'accept_quest', questId: 'quest_tut_04_copper_and_anvil' },
+      1000
+    );
+    expect(tutHero.inventory.some((i) => i.templateId === 'starfall_practice_pickaxe')).toBe(true);
+
+    // Advance to Bramwell's forge handoff stage and verify he drops 2 seasoned Oak Logs into the pouch!
+    const meetBramwellIdx = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil.stages.findIndex(
+      (s) => s.id === 'meet_smith_bramwell'
+    );
+    tutHero.quests.quest_tut_04_copper_and_anvil.stage = meetBramwellIdx;
     const bramwell = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_smith')!;
     tutHero.x = bramwell.x;
     tutHero.y = bramwell.y + 1;
     world1.handleMessage(
       tutHero.id,
-      { type: 'quest_dialogue_action', npcId: bramwell.id, action: 'accept_quest', questId: 'quest_tut_04_copper_and_anvil' },
-      1000
+      { type: 'quest_dialogue_action', npcId: bramwell.id, action: 'advance_quest', questId: 'quest_tut_04_copper_and_anvil' },
+      1100
     );
-    expect(tutHero.inventory.some((i) => i.templateId === 'starfall_practice_pickaxe')).toBe(true);
     const oakOwned =
       (tutHero.resourcePouches?.log?.oak_log ?? 0) +
       tutHero.inventory.filter((i) => i.templateId === 'oak_log').reduce((sum, i) => sum + i.quantity, 0);

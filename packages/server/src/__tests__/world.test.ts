@@ -7615,25 +7615,29 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'use_portal', portalId: toGrove.id }, t);
     expect(ranger.zoneId).toBe(TUTORIAL_GROVE_ZONE_ID);
 
+    // Step 6/13 (gather): Chop an Oak Tree in Starfall Grove's Whispering Timber Copse -> advances to 'menu_skills'
+    ranger.toolBelt = {
+      ...(ranger.toolBelt ?? {}),
+      axe: createItemInstance('starfall_practice_hatchet', { id: 'test_tut_axe_1', quantity: 1 })
+    };
+    const oakNode = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_grove_oak_1')!;
+    ranger.x = oakNode.x;
+    ranger.y = oakNode.y + 1;
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'interact_node', nodeId: oakNode.id }, t);
+    expect(ranger.activeSkill).toBe('woodcutting');
+    for (let step = 0; step < 120 && ranger.tutorial?.step === 'gather'; step++) {
+      t += 500;
+      world.tick(t);
+    }
+    expect(ranger.tutorial?.step).toBe('menu_skills');
+
     const toRuins = TUTORIAL_GROVE_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_grove_to_ruins')!;
     ranger.x = toRuins.x;
     ranger.y = toRuins.y;
     t += 900;
     world.handleMessage(ranger.id, { type: 'use_portal', portalId: toRuins.id }, t);
     expect(ranger.zoneId).toBe(TUTORIAL_RUINS_ZONE_ID);
-
-    // Step 6/13 (gather): Forage Sunleaf Herbs in Starfall Ruin Glade (multi-step snip session) -> advances to 'menu_skills'
-    const herbNode = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_herb_1')!;
-    ranger.x = herbNode.x;
-    ranger.y = herbNode.y - 1;
-    t += 200;
-    world.handleMessage(ranger.id, { type: 'interact_node', nodeId: herbNode.id }, t);
-    expect(ranger.activeSkill).toBe('herblore');
-    for (let step = 0; step < 40 && ranger.activeSkill === 'herblore'; step++) {
-      t += 500;
-      world.tick(t);
-    }
-    expect(ranger.tutorial?.step).toBe('menu_skills');
 
     // Step 7/13 (menu_skills): Must open Skills AND inspect a Skill Unlock Guide before advancing to 'menu_gear_bag'
     t += 150;

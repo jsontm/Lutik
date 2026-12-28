@@ -4042,7 +4042,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_captain',
           buttonLabel: 'Report Tidepool Cove cleared',
           npcReply:
-            'Not bad at all for a driftwood start! Take your first proper Starter Armor and these Starfall Training Gloves from my rack—put them on from your Bag, then head east into Starfall Grove to learn living off the land with Pip and hammering real bronze with Bramwell.'
+            'Not bad at all for a driftwood start! Take your first proper Starter Armor and these Starfall Training Gloves from my rack—put them on from your Bag, then head east into Starfall Grove. Old Reed down by the waterfall pond will get you started living off the land!'
         }
       }
     ],
@@ -4073,7 +4073,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
   quest_tut_03_grove_survival: {
     id: 'quest_tut_03_grove_survival',
     order: 903,
-    name: 'Starfall Ch. 3: Net, Axe & Hearth',
+    name: 'Starfall Ch. 3: Shore, Timber & Hearth',
     difficulty: 'novice',
     category: 'skilling',
     storyLine: 'main',
@@ -4082,29 +4082,29 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_04_copper_and_anvil',
     questPoints: 0,
     shortSummary:
-      'Open Character (C) → Belt to clip Pip’s Net & Hatchet onto your 7-slot Tool Belt, fish & chop oak, inspect your Resource Pouches, cook 2 Grilled Perch, and bind food to Quickslot Q/E.',
-    startNpcId: 'npc_tut_pip',
-    startNpcName: 'Pip the Camp Cook',
+      'Learn Fishing from Old Reed at the Waterfall Pond, Woodcutting & Resource Pouches from Forester Callum in the Timber Copse, and Cooking & Quickslot Food from Pip at the Lakeside Hearth.',
+    startNpcId: 'npc_tut_angler',
+    startNpcName: 'Old Reed the Angler',
     startZoneId: 'tutorial_grove',
-    startLocationHint: 'Starfall Grove • Hearthside Pond Pier (South-West)',
-    startHint: 'Take the east road from Starfall Landing into Starfall Grove and speak with Pip by the pond.',
+    startLocationHint: 'Starfall Grove • Waterfall Pond Pier (South-West)',
+    startHint: 'Take the east road from Starfall Landing into Starfall Grove and follow the south fork to Old Reed by the waterfall pond.',
     requirements: { completedQuests: ['quest_tut_02_training_yard'] },
-    onAcceptItems: [
-      { templateId: 'starfall_practice_net', quantity: 1 },
-      { templateId: 'starfall_practice_hatchet', quantity: 1 }
-    ],
+    onAcceptItems: [{ templateId: 'starfall_practice_net', quantity: 1 }],
+    onStageItems: {
+      meet_woodsman_callum: [{ templateId: 'starfall_practice_hatchet', quantity: 1 }]
+    },
     acceptDialogue: {
       greeting:
-        'Garrick sent another hungry recruit down the hill? Good—potions patch cuts, but hot fish keeps your legs moving all afternoon. I put my spare Net and Hatchet into your Backpack—let’s open your Character (C) → Belt menu and clip them onto your 7-slot Tool Belt!',
-      acceptLabel: 'Take Pip’s Net & Hatchet',
+        'Garrick sent another fresh pair of sea-legs down the hill? Welcome to Starfall Pond! I dropped my loaned Starfall Practice Net into your Backpack—let’s open Character (C) → Belt so you see how the 7-slot Tool Belt works before you cast off my pier.',
+      acceptLabel: 'Take Old Reed’s Practice Net',
       acceptedReply:
-        'Both tools are in your Backpack! Open Character (C) → Belt to see all 7 Tool Belt slots—Nets, Rods, Fly Rods, Spears, Harpoons, Axes, and Pickaxes—and clip my Net and Hatchet right on.'
+        'My Net is in your Backpack! Open Character (C) → Belt to see all 7 Tool Belt slots—five just for Fishing plus your Axe and Pickaxe—clip the Net on, and haul 4 fish off the wooden pier.'
     },
     stages: [
       {
-        id: 'equip_pip_net',
+        id: 'equip_reed_net',
         journalEntry:
-          'Pip tucked his Starfall Practice Net and Hatchet into my Backpack! I should open Character (C) → Belt to inspect my 7-slot Tool Belt and clip the Net into the Cast Net slot.',
+          'Old Reed tucked his Starfall Practice Net into my Backpack! Open Character (C) → Belt to inspect my 7-slot Tool Belt and clip the Net into the Cast Net slot.',
         objectiveLabel: 'Equip Net in Character (C) → Belt',
         objective: {
           kind: 'equip_item',
@@ -4114,9 +4114,34 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
-        id: 'equip_pip_hatchet',
+        id: 'catch_grove_fish',
         journalEntry:
-          'Net’s clipped onto my Tool Belt! Now clip Pip’s Starfall Practice Hatchet into the Woodcutting Axe slot right beside it.',
+          'My Practice Net is clipped cleanly onto my Tool Belt while my weapon stays ready! Step onto the wooden pier and net 4 fish from the pond shoals.',
+        objectiveLabel: 'Net 4 fish from Waterfall Pond Pier',
+        objective: {
+          kind: 'gather_fish',
+          zoneId: 'tutorial_grove',
+          count: 4,
+          targetName: 'Starfall Fish'
+        }
+      },
+      {
+        id: 'meet_woodsman_callum',
+        journalEntry:
+          'Fresh fish hauled! Now hike north across the central trail into the Whispering Timber Copse and speak with Forester Callum about firewood and axes.',
+        objectiveLabel: 'Speak with Forester Callum (NW Copse)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_woodsman',
+          buttonLabel: 'Ask Callum for a woodcutting hatchet',
+          npcReply:
+            'Look at that fresh pond catch! You’ll need dry oak fuel before Pip can roast a single fin—I tucked my Starfall Practice Hatchet into your Backpack. Clip it into your Tool Belt’s Axe slot and split 4 Oak Logs from my copse!'
+        }
+      },
+      {
+        id: 'equip_callum_hatchet',
+        journalEntry:
+          'Forester Callum handed me his Starfall Practice Hatchet! Open Character (C) → Belt and clip it into my Woodcutting Axe slot.',
         objectiveLabel: 'Equip Hatchet in Character → Belt',
         objective: {
           kind: 'equip_item',
@@ -4126,22 +4151,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
-        id: 'catch_grove_fish',
-        journalEntry:
-          'Both tools are clipped onto my Tool Belt while my weapon stays ready! Step onto the wooden pier and net 4 fish from the shoals.',
-        objectiveLabel: 'Net 4 fish from the Pond Pier',
-        objective: {
-          kind: 'gather_fish',
-          zoneId: 'tutorial_grove',
-          count: 4,
-          targetName: 'Starfall Fish'
-        }
-      },
-      {
         id: 'chop_grove_oak',
         journalEntry:
-          'Fresh fish caught! Now chop 4 Oak Logs from the trees in Starfall Grove — each clean swing splits a fresh log before the tree finally falls.',
-        objectiveLabel: 'Chop 4 Oak Logs in Starfall Grove',
+          'Hatchet belted! Chop 4 Oak Logs from the sunlit trees in Whispering Timber Copse — each clean swing splits a log while you work.',
+        objectiveLabel: 'Chop 4 Oak Logs in Timber Copse',
         objective: {
           kind: 'chop_tree',
           zoneId: 'tutorial_grove',
@@ -4160,9 +4173,23 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
+        id: 'meet_cook_pip',
+        journalEntry:
+          'Fish and firewood packed neatly in my Resource Pouches! Head southeast across the meadow to the Lakeside Hearth Camp and speak with Pip the Camp Cook.',
+        objectiveLabel: 'Speak with Pip the Camp Cook (SE Camp)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_pip',
+          buttonLabel: 'Bring Pip my fresh fish & oak logs',
+          npcReply:
+            'NOW you’re talking—silver perch from Reed’s pond and dry oak from Callum’s copse! Step right up to my Hearthside Kitchen behind me and cook 2 Grilled Silver Perch—stations pull straight from your Pouches!'
+        }
+      },
+      {
         id: 'cook_hearth_meal',
-        journalEntry: 'Walk over to the Hearthside Kitchen east of the pond and cook 2 Grilled Perch—stations pull straight from Resource Pouches!',
-        objectiveLabel: 'Cook 2 Grilled Perch at the Hearth',
+        journalEntry:
+          'Step up to Pip’s Starfall Hearthside Kitchen and cook 2 Grilled Silver Perch — you can queue multiple dishes at once while your hero cooks over the coals!',
+        objectiveLabel: 'Cook 2 Grilled Perch at Pip’s Kitchen',
         objective: {
           kind: 'cook_recipe',
           count: 2,
@@ -4182,14 +4209,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_pip',
-        journalEntry: 'Tools belted, pouches checked, Grilled Perch cooked and bound to my quickslot! Bring word back to Pip.',
+        journalEntry: 'Grilled Perch cooked and bound straight to my quickslot! Show Pip before heading north to the Copper Quarry.',
         objectiveLabel: 'Speak with Pip the Camp Cook',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_pip',
           buttonLabel: 'Show Pip my Grilled Perch',
           npcReply:
-            'Golden skin, quickslot bound, and spare Oak Logs tucked cleanly in your Pouch! Carry that oak north up to Copper Bluff and let Apprentice Bramwell show you how to trade that stick for real forged bronze.'
+            'Golden skin, quickslot bound, and spare Oak Logs tucked cleanly in your Pouch! Follow the central road north through the timber mine arch to Copper Cut Quarry—Prospector Taggart and Apprentice Bramwell will trade that stick for real forged bronze.'
         }
       }
     ],
@@ -4199,15 +4226,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       xp: 220,
       skillXp: { fishing: 60, woodcutting: 60, cooking: 65 },
       items: [{ templateId: 'grilled_perch', quantity: 2 }],
-      summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 50 Gold', 'North Trail → Copper Bluff Forge']
+      summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 50 Gold', 'North Quarry Arch → Prospector Taggart']
     },
-    completionSummary: 'You mastered your 7-slot Tool Belt, Resource Pouches, Fishing, Woodcutting, Cooking, and Q/E Quickslots in Starfall Grove!'
+    completionSummary:
+      'You met Old Reed, Forester Callum, and Pip the Camp Cook across Starfall Grove—mastering your Tool Belt, Fishing, Woodcutting, Resource Pouches, Hearth Cooking, and Q/E Quickslots!'
   },
 
   quest_tut_04_copper_and_anvil: {
     id: 'quest_tut_04_copper_and_anvil',
     order: 904,
-    name: 'Starfall Ch. 4: Bronze & First Weapon',
+    name: 'Starfall Ch. 4: Quarry & Bronze Anvil',
     difficulty: 'novice',
     category: 'skilling',
     storyLine: 'main',
@@ -4216,28 +4244,29 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_05_herbs_and_runes',
     questPoints: 0,
     shortSummary:
-      'Clip Bramwell’s Pickaxe onto your Tool Belt, mine 6 Copper Ore, smelt 2 Bronze Bars, forge and equip your class’s real Bronze Weapon, and inspect the Skills Unlock Guide.',
-    startNpcId: 'npc_tut_smith',
-    startNpcName: 'Apprentice Bramwell',
+      'Clip Prospector Taggart’s Pickaxe onto your Tool Belt, mine 6 Copper Ore in Copper Cut Quarry, then visit Apprentice Bramwell at the NE Forge Terrace to smelt Bronze Bars and forge your first real Bronze Weapon.',
+    startNpcId: 'npc_tut_miner',
+    startNpcName: 'Prospector Taggart',
     startZoneId: 'tutorial_grove',
-    startLocationHint: 'Starfall Grove • North-East Copper Bluff Terrace',
-    startHint: 'Walk north from the Grove path up onto the stone Copper Bluff terrace and talk to Apprentice Bramwell.',
+    startLocationHint: 'Starfall Grove • Copper Cut Quarry (North-Central)',
+    startHint: 'Walk north from the Grove central crossroads through the timber mine arch and speak with Prospector Taggart.',
     requirements: { completedQuests: ['quest_tut_03_grove_survival'] },
-    onAcceptItems: [
-      { templateId: 'starfall_practice_pickaxe', quantity: 1 },
-      { templateId: 'oak_log', quantity: 2 }
-    ],
+    onAcceptItems: [{ templateId: 'starfall_practice_pickaxe', quantity: 1 }],
+    onStageItems: {
+      meet_smith_bramwell: [{ templateId: 'oak_log', quantity: 2 }]
+    },
     acceptDialogue: {
       greeting:
-        'Pip sent you up from the grove? Good—because nobody leaves my bluff still swinging a starter stick! I put my spare Pickaxe in your Backpack and two seasoned oak hilt blanks in your pouch—clip the Pickaxe onto your Tool Belt and let’s hammer real Bronze!',
-      acceptLabel: 'Take Bramwell’s Pickaxe & Forge My Weapon',
-      acceptedReply: 'Pickaxe is in your Backpack and 2 seasoned Oak Logs are in your Pouch! Open Character (C) → Belt (or Bag → To Tool Belt) to clip your Pickaxe on, then mine 6 Copper Ore from the seams up here.'
+        'Pip sent you up the mine road smelling like roast perch? Good timing—every strong blade starts as raw stone! I dropped my loaned Starfall Practice Pickaxe into your Backpack. Clip it into your Tool Belt’s Pickaxe slot and crack 6 Copper Ore from these seams!',
+      acceptLabel: 'Take Taggart’s Pickaxe & Mine Copper',
+      acceptedReply:
+        'Pickaxe is in your Backpack! Open Character (C) → Belt (or Bag → To Tool Belt) to clip your Pickaxe on, then chip 6 Copper Ore off my quarry seams.'
     },
     stages: [
       {
-        id: 'equip_bramwell_pickaxe',
+        id: 'equip_taggart_pickaxe',
         journalEntry:
-          'Apprentice Bramwell handed me his Starfall Practice Pickaxe! Open Character (C) → Belt (or tap it in Bag) and clip it into my Pickaxe slot.',
+          'Prospector Taggart handed me his Starfall Practice Pickaxe! Open Character (C) → Belt (or tap it in Bag) and clip it into my Pickaxe slot.',
         objectiveLabel: 'Equip Pickaxe in Character → Belt',
         objective: {
           kind: 'equip_item',
@@ -4248,8 +4277,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'mine_copper',
-        journalEntry: 'Pickaxe is belted and ready! Mine 6 Copper Ore from the seams on Copper Bluff.',
-        objectiveLabel: 'Mine 6 Copper Ore on Copper Bluff',
+        journalEntry: 'Pickaxe is belted and ready! Mine 6 Copper Ore from the seams in Prospector Taggart’s Copper Cut Quarry.',
+        objectiveLabel: 'Mine 6 Copper Ore in Copper Cut Quarry',
         objective: {
           kind: 'mine_ore',
           zoneId: 'tutorial_grove',
@@ -4258,9 +4287,22 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
+        id: 'meet_smith_bramwell',
+        journalEntry:
+          'Six fresh chunks of Copper Ore in my Pouch! Carry them east along the quarry ridge to Copper Bluff Forge Terrace and speak with Apprentice Bramwell.',
+        objectiveLabel: 'Carry ore east to Apprentice Bramwell',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_tut_smith',
+          buttonLabel: 'Show Bramwell my mined Copper Ore',
+          npcReply:
+            'Now THAT’S clean Starfall copper! I tossed two seasoned oak hilt blanks into your Pouch just in case—step over to my Quarry Forge & Anvil, smelt 2 Bronze Bars, and hammer your first real Bronze weapon!'
+        }
+      },
+      {
         id: 'smelt_bronze_bars',
         journalEntry:
-          'I have raw Copper Ore! Step over to the Starfall Quarry Forge & Anvil and smelt 2 Bronze Bars.',
+          'Step over to Apprentice Bramwell’s Starfall Quarry Forge & Anvil and smelt 2 Bronze Bars from my mined Copper Ore.',
         objectiveLabel: 'Smelt 2 Bronze Bars at the Forge',
         objective: {
           kind: 'smith_recipe',
@@ -4312,14 +4354,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_bramwell',
-        journalEntry: 'My newly forged Bronze Weapon feels incredible in hand! Let me show Apprentice Bramwell.',
+        journalEntry: 'My newly forged Bronze Weapon feels incredible in hand! Show Apprentice Bramwell before heading east to Starfall Ruin Glade.',
         objectiveLabel: 'Show your Bronze Weapon to Bramwell',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_smith',
           buttonLabel: 'Show Bramwell my forged Bronze Weapon',
           npcReply:
-            'Look at the balance on that piece—Master Orin back in Valenhold would grin ear to ear! Take this Starfall Bronze Ring I hammered this morning (and feel free to hammer a Bronze Pioneer Helm or Brigandine before heading east to Mystic Talia!).'
+            'Look at the balance on that piece—Master Orin back in Valenhold would grin ear to ear! Take this Starfall Bronze Ring I hammered this morning (and feel free to forge a Bronze Pioneer piece before heading east to test that blade in Ruin Glade!).'
         }
       }
     ],
@@ -4329,113 +4371,79 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       xp: 280,
       skillXp: { mining: 90, smithing: 120 },
       items: [{ templateId: 'starfall_bronze_ring', quantity: 1 }],
-      summaryLines: ['Your Own Forged Bronze Weapon Equipped!', 'Starfall Bronze Ring (+2 DEF, +14 HP, +2% Crit)', 'Mining & Smithing Lv.2+ (Unlocks Bronze Pioneer Armor!) + 60 Gold']
+      summaryLines: [
+        'Your Own Forged Bronze Weapon Equipped!',
+        'Starfall Bronze Ring (+2 DEF, +14 HP, +2% Crit)',
+        'Mining & Smithing Lv.2+ (Unlocks Bronze Pioneer Armor!) + 60 Gold'
+      ]
     },
-    completionSummary: 'You clipped your Pickaxe, mined Copper Ore, smelted Bronze Bars, forged and equipped your first real Bronze Weapon, and earned Bramwell’s Bronze Ring!'
+    completionSummary:
+      'You mined Copper Ore with Prospector Taggart, smelted Bronze Bars and forged your first real Bronze Weapon with Apprentice Bramwell, and earned his Starfall Bronze Ring!'
   },
 
   quest_tut_05_herbs_and_runes: {
     id: 'quest_tut_05_herbs_and_runes',
     order: 905,
-    name: 'Starfall Ch. 5: Potions, Runes & Ruins',
+    name: 'Starfall Ch. 5: Trial of Forged Bronze',
     difficulty: 'novice',
-    category: 'skilling',
+    category: 'combat',
     storyLine: 'main',
     chapterLabel: 'Starfall 5/6',
     isTutorialQuest: true,
     nextQuestId: 'quest_tut_06_harbor_trial',
     questPoints: 0,
     shortSummary:
-      'Forage 3 Sunleaf Herbs, brew an Elixir of Might, harvest 3 Rune Essence, attune Waystone Runes, drink your Elixir for a combat buff, and defeat 6 northern ruin creatures.',
+      'Put your newly forged Bronze Weapon and Quickslot Grilled Perch to a real field test in Starfall Ruin Glade by clearing 4 armored Starfall Beetles and 3 ranged Moss Wisps.',
     startNpcId: 'npc_tut_mystic',
     startNpcName: 'Mystic Talia',
     startZoneId: 'tutorial_ruins',
-    startLocationHint: 'Starfall Ruin Glade • Alchemy & Runic Sanctuary',
-    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and speak with Mystic Talia by her cauldron.',
+    startLocationHint: 'Starfall Ruin Glade • Southern Sanctuary Arch',
+    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and speak with Mystic Talia by the sanctuary ring.',
     requirements: { completedQuests: ['quest_tut_04_copper_and_anvil'] },
     acceptDialogue: {
       greeting:
-        'Ah—fresh forged bronze humming at your hip! Steel carries half a fight; the other half lives in steeped herbs and steady runes. Care to try both before putting that new weapon to work in the northern arches?',
-      acceptLabel: 'Learn Herblore & Runecrafting',
+        'Ah—fresh forged bronze catching the glade light! The beetles and wisps in the northern arches hit far harder than beach slimes, making this the ideal proving ground for your new weapon and Pip’s grilled perch before you face the harbor boss.',
+      acceptLabel: 'Test My Forged Bronze in the Ruins',
       acceptedReply:
-        'Start by gathering 3 golden Sunleaf Herbs blooming around the stones here—no tool needed, just steady fingers.'
+        'Head north through the stone arch and crack 4 armored Starfall Beetles first—then clear 3 Moss Wisps while using Step to sidestep their bolts and Q/E food whenever your HP dips!'
     },
     stages: [
       {
-        id: 'forage_sunleaf',
-        journalEntry: 'Mystic Talia asked me to forage 3 Sunleaf Herbs from the blooming patches in Starfall Ruin Glade.',
-        objectiveLabel: 'Forage 3 Sunleaf Herbs in Glade',
-        objective: {
-          kind: 'gather_herb',
-          zoneId: 'tutorial_ruins',
-          count: 3,
-          targetName: 'Sunleaf Herbs'
-        }
-      },
-      {
-        id: 'brew_first_elixir',
-        journalEntry: 'Step up to Talia’s Alchemy Cauldron and brew an Elixir of Might from my Sunleaf Herbs!',
-        objectiveLabel: 'Brew an Elixir at Talia’s Cauldron',
-        objective: {
-          kind: 'brew_elixir',
-          count: 1,
-          targetName: 'Brewed Elixir'
-        }
-      },
-      {
-        id: 'harvest_essence',
-        journalEntry: 'Now chip 3 Rune Essence from the glowing Starfall Rune Monoliths south of the altar.',
-        objectiveLabel: 'Gather 3 Rune Essence at Monoliths',
-        objective: {
-          kind: 'gather_essence',
-          zoneId: 'tutorial_ruins',
-          count: 3,
-          targetName: 'Rune Essence'
-        }
-      },
-      {
-        id: 'craft_first_rune',
-        journalEntry: 'Bring my Rune Essence to the Starfall Runic Altar and attune Waystone Runes!',
-        objectiveLabel: 'Attune Runes at the Runic Altar',
-        objective: {
-          kind: 'craft_rune',
-          count: 1,
-          targetName: 'Attuned Runes'
-        }
-      },
-      {
-        id: 'drink_first_elixir',
+        id: 'defeat_ruin_beetles',
         journalEntry:
-          'Before stepping into the northern arches, open Bag (I) and drink my Elixir of Might—Elixirs grant multi-minute combat buffs alongside Quickslot food!',
-        objectiveLabel: 'Drink Elixir of Might from Bag (I)',
-        objective: {
-          kind: 'use_item',
-          itemTemplateIds: ['elixir_might', 'elixir_focus', 'elixir_ironbark', 'elixir_harvest', 'elixir_haste'],
-          targetName: 'Elixir of Might'
-        }
-      },
-      {
-        id: 'clear_ruin_glade',
-        journalEntry:
-          'Time to feel the jump from my forged Bronze Weapon + Elixir! Head north into the mossy ruin arches and defeat 6 Starfall Beetles or Moss Wisps.',
-        objectiveLabel: 'Defeat 6 Starfall Beetles or Moss Wisps',
+          'Time to feel how much harder my forged Bronze Weapon hits! Head north through the mossy arch and defeat 4 armored Starfall Beetles.',
+        objectiveLabel: 'Defeat 4 Starfall Beetles (North Ruins)',
         objective: {
           kind: 'kill_monster',
+          monsterTemplateId: 'tutorial_beetle',
           zoneId: 'tutorial_ruins',
-          count: 6,
-          targetName: 'Ruin Glade Foes'
+          count: 4,
+          targetName: 'Starfall Beetles'
+        }
+      },
+      {
+        id: 'defeat_ruin_wisps',
+        journalEntry:
+          'Those beetle shells cracked right open! Now clear 3 Moss Wisps in the northern ruins — Step sideways past their arcane bolts and tap Quickslot Q/E if HP dips.',
+        objectiveLabel: 'Defeat 3 Moss Wisps (North Ruins)',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'tutorial_wisp',
+          zoneId: 'tutorial_ruins',
+          count: 3,
+          targetName: 'Moss Wisps'
         }
       },
       {
         id: 'report_talia',
-        journalEntry: 'My Bronze weapon and Elixir tore right through the northern ruins! Return to Mystic Talia.',
+        journalEntry: 'My forged Bronze weapon and hot perch made quick work of the northern ruins! Return to Mystic Talia.',
         objectiveLabel: 'Speak with Mystic Talia',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_mystic',
           buttonLabel: 'Report the northern ruins cleared',
           npcReply:
-            'Hear how quiet the stones fell? Every pillar of survival now answers to your hands. Take these Mana Potions and follow the east trail to Starfall Harbor—Harbormaster Voss has one last test waiting by the pier.'
+            'Hear how quiet the arches fell? You’re battle-ready for the crossing—and once you reach Valenhold on the mainland, wild herbs for Herblore and ancient Runic Altars for Runecrafting will open whole new arts to learn. Take these potions and head east to Harbormaster Voss!'
         }
       }
     ],
@@ -4443,11 +4451,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       questPoints: 0,
       gold: 65,
       xp: 310,
-      skillXp: { herblore: 75, runecrafting: 75 },
-      items: [{ templateId: 'mana_potion', quantity: 2 }],
-      summaryLines: ['Herblore & Runecrafting XP Boost', '2× Mana Potion, 65 Gold & 310 Hero XP', 'Road East → Starfall Harbor']
+      items: [
+        { templateId: 'mana_potion', quantity: 2 },
+        { templateId: 'health_potion', quantity: 2 }
+      ],
+      summaryLines: ['2× Mana Potion & 2× Health Potion', '65 Gold & 310 Hero XP', 'Road East → Starfall Harbor']
     },
-    completionSummary: 'You mastered Herblore, Buff Elixirs, Runecrafting, and proved your forged Bronze weapon in Starfall Ruin Glade!'
+    completionSummary:
+      'You proved your forged Bronze Weapon and combat sustain against the Starfall Beetles and Moss Wisps in Starfall Ruin Glade!'
   },
 
   quest_tut_06_harbor_trial: {
@@ -4961,8 +4972,12 @@ export function getNpcQuestMarker(
 
 const STARFALL_MENTOR_NO_SERVICE_IDS = new Set([
   'npc_tut_captain',
+  'npc_tut_angler',
+  'npc_tut_woodsman',
   'npc_tut_pip',
+  'npc_tut_miner',
   'npc_tut_smith',
+  'npc_tut_mystic',
   'npc_finn_boathouse'
 ]);
 
@@ -4974,6 +4989,10 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Browse General Store';
     case 'skilling_vendor':
       return 'Browse Outfitter Tools';
+    case 'cook':
+      return 'Chat with Camp Cook';
+    case 'woodsman':
+      return 'Chat with Forester';
     case 'miner':
       return 'Browse Quarry Pickaxes & Outfitter';
     case 'pq_guide':
