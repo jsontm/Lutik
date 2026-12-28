@@ -276,7 +276,7 @@ function makeOpenMenuTarget(
       key: `quest:${stageKey}:toggle:${menuId}`,
       element: toggleBtn,
       title: `Open Menu → ${label}`,
-      body: `Tap ☰ to open ${label}${hk} — ${actionDesc}`,
+      body: `Tap ☰ to open ${label}${hk}.`,
       arrowTag: 'Menu',
       mode: 'quest',
       preferredSide: 'bottom',
@@ -891,10 +891,17 @@ export interface ComputedCoachLayout {
   arrowDir: 'up' | 'down' | 'left' | 'right';
 }
 
+export interface CoachSafeMargins {
+  left?: number;
+  right?: number;
+  top?: number;
+  bottom?: number;
+}
+
 /**
  * Pure geometry solver that places the pointing tooltip + pulsing arrow cleanly beside
  * `targetRect` (and outside `popoverAvoidRect`, such as the dialogue card or Menu Dock, when provided)
- * without covering the clickable target and strictly clamped inside the viewport.
+ * without covering the clickable target and strictly clamped inside the safe viewport bounds.
  */
 export function computeCoachPopoverLayout(
   targetRect: RectLike,
@@ -905,18 +912,22 @@ export function computeCoachPopoverLayout(
   preferredSide: CoachPlacement = 'bottom',
   showArrow = true,
   popoverAvoidRect?: RectLike | null,
-  arrowSideOverride?: CoachPlacement
+  arrowSideOverride?: CoachPlacement,
+  safeMargins?: CoachSafeMargins
 ): ComputedCoachLayout {
-  const margin = 8;
+  const mLeft = Math.max(8, safeMargins?.left ?? 8);
+  const mRight = Math.max(8, safeMargins?.right ?? 8);
+  const mTop = Math.max(8, safeMargins?.top ?? 8);
+  const mBottom = Math.max(8, safeMargins?.bottom ?? 8);
   const order: CoachPlacement[] = [preferredSide, 'bottom', 'top', 'left', 'right'].filter(
     (s, idx, arr) => arr.indexOf(s) === idx
   ) as CoachPlacement[];
 
   const spacesFor = (rect: RectLike): Record<CoachPlacement, number> => ({
-    bottom: viewportHeight - rect.bottom - margin,
-    top: rect.top - margin,
-    left: rect.left - margin,
-    right: viewportWidth - rect.right - margin
+    bottom: viewportHeight - rect.bottom - mBottom,
+    top: rect.top - mTop,
+    left: rect.left - mLeft,
+    right: viewportWidth - rect.right - mRight
   });
 
   const fitsIn = (spacesMap: Record<CoachPlacement, number>, side: CoachPlacement, g: number): boolean =>
@@ -971,8 +982,10 @@ export function computeCoachPopoverLayout(
     popoverTop = cy - popoverHeight / 2;
   }
 
-  popoverLeft = Math.round(Math.max(margin, Math.min(viewportWidth - popoverWidth - margin, popoverLeft)));
-  popoverTop = Math.round(Math.max(margin, Math.min(viewportHeight - popoverHeight - margin, popoverTop)));
+  const maxLeft = Math.max(mLeft, viewportWidth - popoverWidth - mRight);
+  const maxTop = Math.max(mTop, viewportHeight - popoverHeight - mBottom);
+  popoverLeft = Math.round(Math.max(mLeft, Math.min(maxLeft, popoverLeft)));
+  popoverTop = Math.round(Math.max(mTop, Math.min(maxTop, popoverTop)));
 
   const caretOffsetPx =
     chosen === 'top' || chosen === 'bottom'
@@ -1012,6 +1025,44 @@ export function computeCoachPopoverLayout(
     arrowTop: Math.round(Math.max(12, Math.min(viewportHeight - 12, arrowTop))),
     arrowDir
   };
+}
+
+function readCoachSafeMargins(layerEl: HTMLElement, targetEl: HTMLElement, targetRect: RectLike): CoachSafeMargins {
+  let safeLeft = 0;
+  let safeRight = 0;
+  let safeTop = 0;
+  let safeBottom = 0;
+
+  if (typeof window.getComputedStyle === 'function') {
+    if (!layerEl.hidden) {
+      const cs = window.getComputedStyle(layerEl);
+      safeLeft = Math.max(safeLeft, parseFloat(cs.paddingLeft) || 0);
+      safeRight = Math.max(safeRight, parseFloat(cs.paddingRight) || 0);
+      safeTop = Math.max(safeTop, parseFloat(cs.paddingTop) || 0);
+      safeBottom = Math.max(safeBottom, parseFloat(cs.paddingBottom) || 0);
+    }
+    const hudTop = document.querySelector<HTMLElement>('.hud-top');
+    if (hudTop) {
+      const hcs = window.getComputedStyle(hudTop);
+      safeLeft = Math.max(safeLeft, Math.max(0, (parseFloat(hcs.paddingLeft) || 0) - 10));
+      safeRight = Math.max(safeRight, Math.max(0, (parseFloat(hcs.paddingRight) || 0) - 10));
+      safeTop = Math.max(safeTop, Math.max(0, (parseFloat(hcs.paddingTop) || 0) - 8));
+    }
+  }
+
+  const isPhoneLandscape = window.innerWidth <= 960 && window.innerHeight <= 500;
+  const baseSide = isPhoneLandscape ? 20 : 8;
+  let left = Math.round(safeLeft > 0 ? Math.max(baseSide, safeLeft + 16) : baseSide);
+  const right = Math.round(safeRight > 0 ? Math.max(baseSide, safeRight + 16) : baseSide);
+  const top = Math.round(safeTop > 0 ? Math.max(8, safeTop + 6) : 8);
+  const bottom = Math.round(safeBottom > 0 ? Math.max(8, safeBottom + 6) : 8);
+
+  // Never let the top-left Menu tooltip jut left past the ☰ button itself (keeps it clear of earpieces/Dynamic Islands)
+  if (targetEl.id === 'btn-menu-toggle' && targetRect.left > left) {
+    left = Math.round(targetRect.left);
+  }
+
+  return { left, right, top, bottom };
 }
 
 function escapeCoachHtml(s: string): string {
@@ -1130,6 +1181,7 @@ export function renderStarfallCoachOverlay(
   const popRect = popoverEl.getBoundingClientRect();
   const popW = Math.max(168, Math.min(220, popRect.width || 200));
   const popH = Math.max(40, popRect.height || 58);
+  const safeMargins = readCoachSafeMargins(layerEl, target.element, targetRect);
 
   const layout = computeCoachPopoverLayout(
     targetRect,
@@ -1140,7 +1192,8 @@ export function renderStarfallCoachOverlay(
     target.preferredSide ?? 'bottom',
     showArrow,
     avoidRect,
-    target.arrowSideOverride
+    target.arrowSideOverride,
+    safeMargins
   );
 
   popoverEl.style.left = `${layout.popoverLeft}px`;

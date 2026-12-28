@@ -17986,6 +17986,7 @@ button {
 .tutorial-arrow-layer {
   position: fixed;
   inset: 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   pointer-events: none;
   z-index: 138;
   overflow: visible;
@@ -18086,7 +18087,7 @@ button {
 .tutorial-coach-popover {
   --coach-border: rgba(204, 170, 96, 0.5);
   position: fixed;
-  width: min(204px, calc(100vw - 16px));
+  width: min(204px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
   padding: 5px 8px;
   border-radius: 5px;
   border: 1px solid var(--coach-border);
@@ -18107,7 +18108,7 @@ button {
 
 .is-phone-compact .tutorial-coach-popover,
 #game-screen.is-phone-landscape .tutorial-coach-popover {
-  width: min(182px, calc(100vw - 16px));
+  width: min(182px, calc(100vw - 28px - var(--safe-left) - var(--safe-right)));
   padding: 4px 7px;
 }
 

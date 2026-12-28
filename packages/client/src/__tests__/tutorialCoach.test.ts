@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { QUEST_DEFINITIONS, type PlayerState } from '@lutik/shared';
 import {
   computeCoachPopoverLayout,
+  renderStarfallCoachOverlay,
   resolveStarfallCoachTarget,
   STARFALL_MENU_TOURS,
   type StarfallCoachContext
@@ -706,5 +707,111 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       bySelector: { '#spell-slots button[data-spell-id="beginner_pebble_toss"]': [pebbleBtn] }
     });
     expect(resolveStarfallCoachTarget(baseCtx(pebbleIdx))?.element).toBe(pebbleBtn);
+  });
+
+  it('keeps Starfall coach popovers clear of left and right phone earpiece / Dynamic Island safe margins', () => {
+    // Simulated iPhone landscape (852x393) with 59px safe-area-inset + 16px cushion = 75px side safe margin
+    const safeMargins = { left: 75, right: 75, top: 8, bottom: 27 };
+    const menuBtnRect = { left: 67, top: 6, right: 107, bottom: 46, width: 40, height: 40 };
+
+    const leftLayout = computeCoachPopoverLayout(
+      menuBtnRect,
+      182,
+      54,
+      852,
+      393,
+      'bottom',
+      true,
+      null,
+      undefined,
+      safeMargins
+    );
+    expect(leftLayout.side).toBe('bottom');
+    expect(leftLayout.popoverLeft).toBeGreaterThanOrEqual(75);
+    expect(leftLayout.popoverLeft + 182).toBeLessThanOrEqual(852 - 75);
+    expect(leftLayout.arrowLeft).toBe(87);
+    expect(leftLayout.arrowDir).toBe('up');
+
+    // Rotated phone with earpiece on the right edge
+    const rightBtnRect = { left: 745, top: 180, right: 785, bottom: 220, width: 40, height: 40 };
+    const rightLayout = computeCoachPopoverLayout(
+      rightBtnRect,
+      182,
+      54,
+      852,
+      393,
+      'bottom',
+      true,
+      null,
+      undefined,
+      safeMargins
+    );
+    expect(rightLayout.popoverLeft + 182).toBeLessThanOrEqual(852 - 75);
+    expect(rightLayout.popoverLeft).toBeGreaterThanOrEqual(75);
+  });
+
+  it('reads resolved safe-area padding in renderStarfallCoachOverlay so Open Menu tooltip clears the iPhone earpiece', () => {
+    const popoverStyle: Record<string, string> = {};
+    const arrowStyle: Record<string, string> = {};
+    const popoverEl = {
+      ...makeStubEl({ rect: { left: 0, top: 0, width: 182, height: 42 } }),
+      style: popoverStyle
+    };
+    const arrowEl = {
+      ...makeStubEl({ rect: { left: 0, top: 0, width: 18, height: 18 } }),
+      style: arrowStyle
+    };
+    const layerEl = {
+      ...makeStubEl({
+        id: 'tutorial-arrow-layer',
+        rect: { left: 0, top: 0, width: 852, height: 393 },
+        childrenBySelector: {
+          '[data-coach-popover]': [popoverEl],
+          '[data-coach-arrow]': [arrowEl]
+        }
+      }),
+      innerHTML: ''
+    };
+    const menuBtn = makeStubEl({
+      id: 'btn-menu-toggle',
+      rect: { left: 67, top: 6, width: 40, height: 40 }
+    });
+
+    (globalThis as unknown as { document: unknown }).document = {
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+    (globalThis as unknown as { window: unknown }).window = {
+      innerWidth: 852,
+      innerHeight: 393,
+      getComputedStyle: (el: unknown) =>
+        el === layerEl
+          ? {
+              display: 'block',
+              visibility: 'visible',
+              opacity: '1',
+              paddingLeft: '59px',
+              paddingRight: '59px',
+              paddingTop: '0px',
+              paddingBottom: '21px'
+            }
+          : { display: 'block', visibility: 'visible', opacity: '1' }
+    };
+
+    renderStarfallCoachOverlay(layerEl as unknown as HTMLElement, {
+      key: 'quest:spend_sp:toggle:spells',
+      element: menuBtn as unknown as HTMLElement,
+      title: 'Open Menu → Abilities',
+      body: 'Tap ☰ to open Abilities (K).',
+      arrowTag: 'Menu',
+      mode: 'quest',
+      preferredSide: 'bottom',
+      highlightTarget: true
+    });
+
+    expect(parseFloat(popoverStyle.left)).toBeGreaterThanOrEqual(75);
+    expect(popoverStyle.left).toBe('75px');
+    expect(arrowStyle.left).toBe('87px');
   });
 });

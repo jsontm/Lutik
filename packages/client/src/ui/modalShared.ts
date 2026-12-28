@@ -1356,12 +1356,41 @@ function positionEquipTooltip(
   const rect = anchorEl.getBoundingClientRect();
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const pad = 8;
+  const basePad = 8;
   const gap = 8;
   const ownerWin = anchorEl.closest<HTMLElement>('.rpg-window');
 
+  // Respect mobile safe-area insets (iPhone Dynamic Island / earpiece on left or right in landscape)
+  let safeLeft = 0;
+  let safeRight = 0;
+  let safeTop = 0;
+  let safeBottom = 0;
+  if (typeof window.getComputedStyle === 'function') {
+    const layerEl = document.getElementById('tutorial-arrow-layer');
+    if (layerEl && !layerEl.hidden) {
+      const cs = window.getComputedStyle(layerEl);
+      safeLeft = Math.max(safeLeft, parseFloat(cs.paddingLeft) || 0);
+      safeRight = Math.max(safeRight, parseFloat(cs.paddingRight) || 0);
+      safeTop = Math.max(safeTop, parseFloat(cs.paddingTop) || 0);
+      safeBottom = Math.max(safeBottom, parseFloat(cs.paddingBottom) || 0);
+    }
+    const hudTop = document.querySelector<HTMLElement>('.hud-top');
+    if (hudTop) {
+      const hcs = window.getComputedStyle(hudTop);
+      safeLeft = Math.max(safeLeft, Math.max(0, (parseFloat(hcs.paddingLeft) || 0) - 10));
+      safeRight = Math.max(safeRight, Math.max(0, (parseFloat(hcs.paddingRight) || 0) - 10));
+      safeTop = Math.max(safeTop, Math.max(0, (parseFloat(hcs.paddingTop) || 0) - 8));
+    }
+  }
+  const isPhoneLandscape = vw <= 960 && vh <= 500;
+  const sideBase = isPhoneLandscape ? 18 : basePad;
+  const padLeft = Math.round(safeLeft > 0 ? Math.max(sideBase, safeLeft + 14) : sideBase);
+  const padRight = Math.round(safeRight > 0 ? Math.max(sideBase, safeRight + 14) : sideBase);
+  const padTop = Math.round(basePad + safeTop);
+  const padBottom = Math.round(basePad + safeBottom);
+
   // Collect protected top navigation bars inside the owner window so tooltips never block tab switching
-  let protectedBottom = pad;
+  let protectedBottom = padTop;
   if (ownerWin) {
     const protectedEls = ownerWin.querySelectorAll<HTMLElement>(
       '.rpg-window-titlebar, .talents-tabs, .ability-tree-tier-tabs'
@@ -1374,7 +1403,7 @@ function positionEquipTooltip(
     });
   }
 
-  const maxH = Math.max(160, vh - pad * 2);
+  const maxH = Math.max(160, vh - padTop - padBottom);
   tooltipEl.style.maxHeight = `${maxH}px`;
   tooltipEl.classList.toggle('is-scrollable', tooltipEl.scrollHeight > maxH + 2);
   const tw = tooltipEl.offsetWidth;
@@ -1382,8 +1411,8 @@ function positionEquipTooltip(
 
   tooltipEl.classList.remove('arrow-left', 'arrow-right', 'arrow-top', 'arrow-bottom');
 
-  const canRight = rect.right + gap + tw <= vw - pad;
-  const canLeft = rect.left - gap - tw >= pad;
+  const canRight = rect.right + gap + tw <= vw - padRight;
+  const canLeft = rect.left - gap - tw >= padLeft;
 
   // On compact landscape screens, if right-side overlaps protected tabs inside the same window
   // while left-side sits cleanly outside or away from the tabs, prefer left!
@@ -1392,7 +1421,7 @@ function positionEquipTooltip(
   if (preferredSide === 'right') {
     const rightInsideWin = ownerRect ? rect.right + gap < ownerRect.right - 8 : false;
     const leftOutsideWin = ownerRect ? rect.left - gap - tw <= ownerRect.left + 8 : false;
-    const wouldOverlapProtected = protectedBottom > pad + 20 && rect.top - 4 < protectedBottom;
+    const wouldOverlapProtected = protectedBottom > padTop + 20 && rect.top - 4 < protectedBottom;
     if (canLeft && wouldOverlapProtected && rightInsideWin && leftOutsideWin) {
       chosenMode = 'left';
     } else {
@@ -1402,28 +1431,28 @@ function positionEquipTooltip(
     chosenMode = canLeft ? 'left' : canRight ? 'right' : 'vertical';
   }
 
-  let left = pad;
-  let top = pad;
+  let left = padLeft;
+  let top = padTop;
 
   if (chosenMode === 'right' || chosenMode === 'left') {
     left = chosenMode === 'right' ? rect.right + gap : rect.left - gap - tw;
-    left = Math.max(pad, Math.min(vw - tw - pad, left));
+    left = Math.max(padLeft, Math.min(vw - tw - padRight, left));
     const overlapsOwnerHoriz =
       ownerRect ? left < ownerRect.right - 4 && left + tw > ownerRect.left + 4 : false;
     const safeMinTop =
-      overlapsOwnerHoriz && vh - th - pad >= protectedBottom ? protectedBottom : pad;
-    top = Math.max(safeMinTop, Math.min(vh - th - pad, rect.top - 4));
+      overlapsOwnerHoriz && vh - th - padBottom >= protectedBottom ? protectedBottom : padTop;
+    top = Math.max(safeMinTop, Math.min(vh - th - padBottom, rect.top - 4));
     const arrowY = Math.max(14, Math.min(th - 14, rect.top + rect.height / 2 - top));
     tooltipEl.classList.add(chosenMode === 'right' ? 'arrow-left' : 'arrow-right');
     tooltipEl.style.setProperty('--arrow-pos', `${Math.round(arrowY)}px`);
   } else {
-    const canBelow = rect.bottom + gap + th <= vh - pad;
+    const canBelow = rect.bottom + gap + th <= vh - padBottom;
     const canAbove = rect.top - gap - th >= protectedBottom;
     const placeBelow = canBelow || !canAbove;
     top = placeBelow ? rect.bottom + gap : rect.top - gap - th;
-    const safeMinTop = vh - th - pad >= protectedBottom ? protectedBottom : pad;
-    top = Math.max(safeMinTop, Math.min(vh - th - pad, top));
-    left = Math.max(pad, Math.min(vw - tw - pad, rect.left + rect.width / 2 - tw / 2));
+    const safeMinTop = vh - th - padBottom >= protectedBottom ? protectedBottom : padTop;
+    top = Math.max(safeMinTop, Math.min(vh - th - padBottom, top));
+    left = Math.max(padLeft, Math.min(vw - tw - padRight, rect.left + rect.width / 2 - tw / 2));
     const arrowX = Math.max(14, Math.min(tw - 14, rect.left + rect.width / 2 - left));
     tooltipEl.classList.add(placeBelow ? 'arrow-top' : 'arrow-bottom');
     tooltipEl.style.setProperty('--arrow-pos', `${Math.round(arrowX)}px`);
