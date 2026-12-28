@@ -7743,8 +7743,8 @@ describe('Lutik MMORPG Core Systems', () => {
     // Step 13/13 (depart): Physically walk east off Starfall Harbor Pier onto the moored boat deck -> immediate full control in Valenhold!
     const goldBefore = ranger.gold;
     const xpBefore = ranger.xp;
-    ranger.x = 29.8;
-    ranger.y = 13.0;
+    ranger.x = 28.0;
+    ranger.y = 14.2;
     t += 850;
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, t);
     for (let i = 0; i < 30 && ranger.zoneId === TUTORIAL_HARBOR_ZONE_ID; i++) {

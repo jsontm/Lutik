@@ -1049,26 +1049,52 @@
           </div>
         </div>
 
-        <!-- Starfall Isle → Valenhold Haven Harbor Sailing Cutscene Overlay -->
+        <!-- Starfall Isle → Valenhold Haven Interactive Voyage Cutscene Overlay -->
         <div
           id="starfall-sail-overlay"
           class="starfall-sail-overlay"
           role="dialog"
           aria-modal="true"
-          aria-label="Sailing to Valenhold Haven"
+          aria-label="Voyage to Valenhold Haven"
           hidden
         >
           <canvas id="starfall-sail-canvas" class="starfall-intro-canvas"></canvas>
+
+          <div id="starfall-sail-scene-badge" class="starfall-intro-scene-badge is-dawn" aria-live="polite">
+            <span class="starfall-intro-scene-dot" aria-hidden="true"></span>
+            <span class="starfall-intro-scene-text">Act I • Casting Off from Starfall Isle</span>
+          </div>
+
           <button id="btn-starfall-sail-skip" class="starfall-intro-skip" type="button">Skip ›</button>
-          <div class="starfall-sail-banner-wrap">
-            <div class="starfall-sail-banner">
-              <div class="starfall-intro-kicker">
-                <span class="starfall-intro-rule" aria-hidden="true"></span>
-                <span id="starfall-sail-kicker">✦ Setting Sail from Starfall Isle ✦</span>
-                <span class="starfall-intro-rule" aria-hidden="true"></span>
+
+          <div class="starfall-intro-card-wrap">
+            <div id="starfall-sail-card" class="starfall-intro-card">
+              <div class="starfall-intro-portrait-frame" aria-hidden="true">
+                <canvas
+                  id="starfall-sail-portrait"
+                  class="starfall-intro-portrait"
+                  width="56"
+                  height="56"
+                ></canvas>
               </div>
-              <h2 id="starfall-sail-title" class="starfall-sail-title">Voyage to Valenhold Haven</h2>
-              <p id="starfall-sail-sub" class="starfall-sail-sub"></p>
+              <div class="starfall-intro-copy">
+                <div class="starfall-intro-header">
+                  <div class="starfall-intro-speaker-group">
+                    <h2 id="starfall-sail-title" class="starfall-intro-title">Harbormaster Voss</h2>
+                    <span id="starfall-sail-kicker" class="starfall-intro-kicker-text">Master of the Valenhold Sloop</span>
+                  </div>
+                  <span id="starfall-sail-step" class="starfall-intro-step" aria-hidden="true">1 / 3</span>
+                </div>
+                <p id="starfall-sail-sub" class="starfall-intro-flavor"></p>
+                <div class="starfall-intro-footer">
+                  <div id="starfall-sail-choices" class="starfall-intro-choices" hidden></div>
+                  <div class="starfall-intro-actions">
+                    <button id="btn-starfall-sail-next" class="btn-primary starfall-intro-begin" type="button">
+                      Continue →
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

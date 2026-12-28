@@ -919,19 +919,20 @@ class LocalPlaytestStore implements CharacterStore {
     try {
       if (typeof window === 'undefined') return;
       const preset = new URLSearchParams(window.location.search).get('ptPreset');
-      if (preset !== 'harbor_ch6') return;
+      if (preset !== 'harbor_ch6' && preset !== 'harbor_depart') return;
       const entry = this.entries.get('pt_starfall_brew');
       if (!entry) return;
       const p = entry.state;
       p.level = 6;
       p.xpToNext = xpForNextLevel(6);
       p.zoneId = 'tutorial_harbor';
-      p.x = 15;
-      p.y = 15;
-      p.dir = 'left';
-      p.aimX = -1;
+      const isDepart = preset === 'harbor_depart';
+      p.x = isDepart ? 25.6 : 15;
+      p.y = isDepart ? 14.2 : 15;
+      p.dir = isDepart ? 'right' : 'left';
+      p.aimX = isDepart ? 1 : -1;
       p.aimY = 0;
-      p.gold = 10;
+      p.gold = isDepart ? 75 : 10;
       p.equipment = {
         weapon: makeItem('starfall_bronze_sword'),
         armor: makeItem('squire_hauberk'),
@@ -942,19 +943,27 @@ class LocalPlaytestStore implements CharacterStore {
       p.inventory = [
         makeItem('grilled_perch', 5),
         makeItem('mana_potion', 3),
-        makeItem('elixir_might', 1)
+        makeItem('elixir_might', 1),
+        ...(isDepart ? [makeItem('town_return_scroll', 1)] : [])
       ];
       p.quickConsumables = ['grilled_perch', 'mana_potion'];
-      p.metNpcIds = (p.metNpcIds ?? []).filter((id) => id !== 'npc_tut_merchant');
+      p.metNpcIds = isDepart
+        ? Array.from(new Set([...(p.metNpcIds ?? []), 'npc_tut_harbormaster', 'npc_tut_merchant']))
+        : (p.metNpcIds ?? []).filter((id) => id !== 'npc_tut_merchant');
       p.quests = {
         quest_tut_01_awakening: { status: 'completed', stage: 3, completedAt: Date.now() },
         quest_tut_02_training_yard: { status: 'completed', stage: 6, completedAt: Date.now() },
         quest_tut_03_grove_survival: { status: 'completed', stage: 9, completedAt: Date.now() },
         quest_tut_04_copper_and_anvil: { status: 'completed', stage: 7, completedAt: Date.now() },
         quest_tut_05_herbs_and_runes: { status: 'completed', stage: 8, completedAt: Date.now() },
-        quest_tut_06_harbor_trial: { status: 'in_progress', stage: 1, counters: {}, startedAt: Date.now() }
+        quest_tut_06_harbor_trial: isDepart
+          ? { status: 'completed', stage: 5, counters: {}, completedAt: Date.now() }
+          : { status: 'in_progress', stage: 1, counters: {}, startedAt: Date.now() }
       };
-      p.pinnedQuestId = 'quest_tut_06_harbor_trial';
+      if (isDepart && p.tutorial) {
+        p.tutorial = { ...p.tutorial, step: 'depart', completed: false, skipped: false };
+      }
+      p.pinnedQuestId = isDepart ? undefined : 'quest_tut_06_harbor_trial';
       const st = computePlayerStats(p);
       p.maxHp = st.maxHp;
       p.hp = st.maxHp;

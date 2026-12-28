@@ -1,17 +1,40 @@
 import type { PlayerState } from '@lutik/shared';
+import { audio } from './audio';
 import { equipmentMapToAppearance, getCharacterSprite } from './characterSprites';
+import { renderNpcSprite48 } from './sprites';
+
+export type SailSceneMode = 'depart' | 'strait' | 'arrive';
+export type SailBeatId = 'act1_cast_off' | 'act2_sapphire_strait' | 'act3_valenhold_dock';
+export type SailReplyId = 'eager' | 'grateful';
+
+export interface SailChoiceDef {
+  id: SailReplyId;
+  hotkey: '1' | '2';
+  label: string;
+}
+
+export interface SailBeatView {
+  id: SailBeatId;
+  sceneMode: SailSceneMode;
+  sceneBadge: string;
+  speakerName: string;
+  speakerRole: string;
+  stepLabel: string;
+  body: string;
+  choices?: SailChoiceDef[];
+  buttonLabel?: string;
+}
 
 export interface StarfallSailCutsceneElements {
   overlay: HTMLElement;
   canvas: HTMLCanvasElement;
+  card: HTMLElement;
   kickerEl: HTMLElement;
   titleEl: HTMLElement;
   subEl: HTMLElement;
+  nextBtn: HTMLButtonElement;
   skipBtn: HTMLButtonElement;
 }
-
-const DEPART_DURATION_S = 2.05;
-const TOTAL_DURATION_S = 4.15;
 
 interface Seabird {
   baseX: number;
@@ -20,35 +43,128 @@ interface Seabird {
   phase: number;
 }
 
-const SEABIRDS: Seabird[] = [
-  { baseX: 0.28, yFrac: 0.21, speed: 0.045, phase: 0.4 },
-  { baseX: 0.44, yFrac: 0.16, speed: 0.038, phase: 1.9 },
-  { baseX: 0.66, yFrac: 0.24, speed: 0.052, phase: 3.1 },
-  { baseX: 0.82, yFrac: 0.18, speed: 0.041, phase: 4.8 }
-];
-
-function easeInOutCubic(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+interface CloudSpec {
+  baseX: number;
+  yFrac: number;
+  w: number;
+  h: number;
+  speed: number;
 }
 
-function easeOutCubic(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return 1 - Math.pow(1 - c, 3);
+const SEABIRDS: Seabird[] = [
+  { baseX: 0.24, yFrac: 0.16, speed: 0.036, phase: 0.4 },
+  { baseX: 0.45, yFrac: 0.12, speed: 0.031, phase: 1.9 },
+  { baseX: 0.68, yFrac: 0.20, speed: 0.044, phase: 3.1 },
+  { baseX: 0.84, yFrac: 0.14, speed: 0.035, phase: 4.8 },
+  { baseX: 0.56, yFrac: 0.25, speed: 0.028, phase: 2.4 }
+];
+
+const DAWN_CLOUDS: CloudSpec[] = [
+  { baseX: 0.08, yFrac: 0.13, w: 68, h: 14, speed: 4.2 },
+  { baseX: 0.44, yFrac: 0.09, w: 84, h: 17, speed: 3.1 },
+  { baseX: 0.76, yFrac: 0.18, w: 62, h: 13, speed: 5.0 },
+  { baseX: 0.28, yFrac: 0.24, w: 48, h: 11, speed: 6.2 }
+];
+
+function getClassDestinationLine(classId: PlayerState['classId']): string {
+  if (classId === 'wizard') {
+    return "Archmage Selene's Sapphire Spire is lit bright—looks like she's expecting a promising mage.";
+  }
+  if (classId === 'ranger') {
+    return "Watch Captain's archers on the eastern tower will spot a sharp-eyed Ranger before we even tie off.";
+  }
+  return "The Knight's Fortress banners are flying high—Valenhold's Guild halls are ready for a fresh blade.";
+}
+
+/**
+ * Pure dialogue builder for every beat in the interactive Starfall Isle → Valenhold Haven voyage sequence.
+ * Exported so unit tests can verify class tailoring, branching continuity, and step progression directly.
+ */
+export function buildStarfallSailBeat(
+  beatId: SailBeatId,
+  player: Pick<PlayerState, 'name' | 'classId'>,
+  replyChoice: SailReplyId
+): SailBeatView {
+  const heroName = player.name?.trim() || 'Adventurer';
+
+  switch (beatId) {
+    case 'act1_cast_off':
+      return {
+        id: 'act1_cast_off',
+        sceneMode: 'depart',
+        sceneBadge: 'Act I • Casting Off from Starfall Isle',
+        speakerName: 'Harbormaster Voss',
+        speakerRole: 'Master of the Valenhold Caravel',
+        stepLabel: '1 / 3',
+        body: `Lines cast, ${heroName}! Take one last look at Starfall Isle—days ago you washed up on that beach with salt in your boots and nothing to your name. Now look at you: forged weapon at your side, pack stocked, and King Pinch's shell cracked wide open!`,
+        choices: [
+          {
+            id: 'eager',
+            hotkey: '1',
+            label: "Starfall gave me my footing—I'm ready to see what Valenhold Haven holds."
+          },
+          {
+            id: 'grateful',
+            hotkey: '2',
+            label: "Couldn't have made it without Lyra, Maren, and the island crew. Thanks, Voss."
+          }
+        ]
+      };
+
+    case 'act2_sapphire_strait':
+      return {
+        id: 'act2_sapphire_strait',
+        sceneMode: 'strait',
+        sceneBadge: 'Act II • Crossing the Sapphire Strait',
+        speakerName: 'Harbormaster Voss',
+        speakerRole: 'Master of the Valenhold Caravel',
+        stepLabel: '2 / 3',
+        body:
+          replyChoice === 'grateful'
+            ? `Hah—good heart on you, ${heroName}! I'll pass your thanks back to Lyra and Maren next tide. Look east through the mist: Valenhold Haven, capital of the Heartland Valleys! ${getClassDestinationLine(player.classId)}`
+            : `That's the fire! Look east past the lighthouse beacon: Valenhold Haven, crown of the Heartland Valleys! ${getClassDestinationLine(player.classId)}`,
+        buttonLabel: 'Approach Valenhold Harbor →'
+      };
+
+    case 'act3_valenhold_dock':
+      return {
+        id: 'act3_valenhold_dock',
+        sceneMode: 'arrive',
+        sceneBadge: 'Act III • Valenhold Harbor Dock',
+        speakerName: 'Harbormaster Voss',
+        speakerRole: 'Master of the Valenhold Caravel',
+        stepLabel: '3 / 3',
+        body: `Easy on the rudder... mooring lines fast to the harbor bollards! Past the Harbor Quay Arch you'll find the Royal Bank, Grand Exchange, Orin's Forge, and Quartermaster Bram waiting to sign your mainland charter. Step ashore, ${heroName}—Lutik is yours!`,
+        buttonLabel: 'Step Ashore in Valenhold →'
+      };
+  }
 }
 
 export class StarfallSailCutsceneOverlay {
   private readonly els: StarfallSailCutsceneElements;
   private readonly onComplete?: () => void;
 
+  private readonly sceneBadgeEl: HTMLElement | null;
+  private readonly sceneTextEl: HTMLElement | null;
+  private readonly stepEl: HTMLElement | null;
+  private readonly choicesEl: HTMLElement | null;
+  private readonly actionsEl: HTMLElement | null;
+  private readonly portraitCanvas: HTMLCanvasElement | null;
+
   private active = false;
   private dismissing = false;
-  private phase: 'depart' | 'arrive' = 'depart';
+  private playerRef: PlayerState | null = null;
+  private currentBeatId: SailBeatId = 'act1_cast_off';
+  private sceneMode: SailSceneMode = 'depart';
+  private replyChoice: SailReplyId = 'eager';
+  private sceneEnteredAtMs = 0;
   private startMs = 0;
   private rafId: number | null = null;
   private dismissTimer: ReturnType<typeof setTimeout> | null = null;
-  private heroSprite: HTMLCanvasElement | null = null;
-  private heroName = 'Adventurer';
+
+  private heroDeckSprite: HTMLCanvasElement | null = null;
+  private vossIdle0: HTMLCanvasElement | null = null;
+  private vossIdle1: HTMLCanvasElement | null = null;
   private resizeHandler: (() => void) | null = null;
   private keyHandler: ((ev: KeyboardEvent) => void) | null = null;
 
@@ -56,8 +172,20 @@ export class StarfallSailCutsceneOverlay {
     this.els = els;
     this.onComplete = onComplete;
 
+    this.sceneBadgeEl = els.overlay.querySelector<HTMLElement>('#starfall-sail-scene-badge');
+    this.sceneTextEl = els.overlay.querySelector<HTMLElement>('#starfall-sail-scene-badge .starfall-intro-scene-text');
+    this.stepEl = els.overlay.querySelector<HTMLElement>('#starfall-sail-step');
+    this.choicesEl = els.overlay.querySelector<HTMLElement>('#starfall-sail-choices');
+    this.actionsEl = els.overlay.querySelector<HTMLElement>('.starfall-intro-actions');
+    this.portraitCanvas = els.overlay.querySelector<HTMLCanvasElement>('#starfall-sail-portrait');
+
     this.els.overlay.addEventListener('pointerdown', (ev) => {
       ev.stopPropagation();
+    });
+
+    this.els.nextBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.advance();
     });
 
     this.els.skipBtn.addEventListener('click', (ev) => {
@@ -70,44 +198,111 @@ export class StarfallSailCutsceneOverlay {
     return this.active;
   }
 
+  public getCurrentBeatId(): SailBeatId {
+    return this.currentBeatId;
+  }
+
   public show(player: PlayerState): void {
     this.hideImmediate();
 
-    this.heroName = player.name || 'Adventurer';
-    const appearance = equipmentMapToAppearance(player.equipment);
-    this.heroSprite = getCharacterSprite(player.classId, 'idle', appearance, player.cosmetics);
+    this.playerRef = player;
+    this.replyChoice = 'eager';
+    this.prepareSprites(player);
 
     this.active = true;
     this.dismissing = false;
-    this.phase = 'depart';
     this.startMs = 0;
+    this.sceneEnteredAtMs = performance.now();
 
-    this.applyPhaseCopy('depart');
     this.els.overlay.classList.remove('is-fading-out');
-    this.els.overlay.dataset.phase = 'depart';
     this.els.overlay.hidden = false;
+    this.els.card.classList.add('is-visible');
 
+    this.applyBeat('act1_cast_off');
     this.syncCanvasSize();
-    this.drawScene(0);
+    this.drawScene(0, 0);
 
     this.resizeHandler = () => this.syncCanvasSize();
     window.addEventListener('resize', this.resizeHandler);
 
     this.keyHandler = (ev: KeyboardEvent) => {
-      if (!this.active) return;
-      if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') {
+      if (!this.active || this.dismissing) return;
+      if (ev.key === 'Escape') {
         ev.preventDefault();
         this.dismiss();
+        return;
+      }
+      if (this.currentBeatId === 'act1_cast_off') {
+        if (ev.key === '1') {
+          ev.preventDefault();
+          this.selectChoice('eager');
+          return;
+        }
+        if (ev.key === '2') {
+          ev.preventDefault();
+          this.selectChoice('grateful');
+          return;
+        }
+      }
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        if (this.currentBeatId === 'act1_cast_off') {
+          this.selectChoice('eager');
+        } else {
+          this.advance();
+        }
       }
     };
     window.addEventListener('keydown', this.keyHandler);
 
+    try {
+      audio.playSplash();
+    } catch {
+      // ignore audio errors in headless environments
+    }
+
     this.rafId = requestAnimationFrame((ts) => this.renderLoop(ts));
+  }
+
+  public selectChoice(choiceId: SailReplyId): void {
+    if (!this.active || this.dismissing || this.currentBeatId !== 'act1_cast_off') return;
+    this.replyChoice = choiceId;
+    try {
+      audio.playDialogueBlip(520);
+    } catch {
+      // ignore audio context errors
+    }
+    this.applyBeat('act2_sapphire_strait');
+  }
+
+  public advance(): void {
+    if (!this.active || this.dismissing) return;
+    if (this.currentBeatId === 'act1_cast_off') {
+      this.selectChoice('eager');
+      return;
+    }
+    if (this.currentBeatId === 'act2_sapphire_strait') {
+      try {
+        audio.playDialogueBlip(580);
+        audio.playSplash();
+      } catch {
+        // ignore audio errors
+      }
+      this.applyBeat('act3_valenhold_dock');
+      return;
+    }
+    try {
+      audio.playLevelUp();
+    } catch {
+      // ignore audio errors
+    }
+    this.dismiss();
   }
 
   public dismiss(): void {
     if (!this.active || this.dismissing) return;
     this.dismissing = true;
+    this.els.card.classList.remove('is-visible');
     this.els.overlay.classList.add('is-fading-out');
     this.detachListeners();
 
@@ -129,22 +324,114 @@ export class StarfallSailCutsceneOverlay {
       this.dismissTimer = null;
     }
     this.detachListeners();
+    this.els.card.classList.remove('is-visible');
     this.els.overlay.hidden = true;
     this.els.overlay.classList.remove('is-fading-out');
     delete this.els.overlay.dataset.phase;
+    delete this.els.overlay.dataset.scene;
   }
 
-  private applyPhaseCopy(phase: 'depart' | 'arrive'): void {
-    this.phase = phase;
-    this.els.overlay.dataset.phase = phase;
-    if (phase === 'depart') {
-      this.els.kickerEl.textContent = '✦ Setting Sail from Starfall Isle ✦';
-      this.els.titleEl.textContent = 'Voyage to Valenhold Haven';
-      this.els.subEl.textContent = `${this.heroName} casts off across the Sapphire Strait...`;
+  private prepareSprites(player: PlayerState): void {
+    try {
+      const appearance = equipmentMapToAppearance(player.equipment);
+      this.heroDeckSprite = getCharacterSprite(
+        player.classId,
+        'idle',
+        appearance,
+        player.cosmetics,
+        14,
+        false,
+        true
+      );
+    } catch {
+      this.heroDeckSprite = null;
+    }
+
+    try {
+      this.vossIdle0 = renderNpcSprite48('pq', 'idle0');
+      this.vossIdle1 = renderNpcSprite48('pq', 'idle1');
+    } catch {
+      this.vossIdle0 = null;
+      this.vossIdle1 = null;
+    }
+  }
+
+  private applyBeat(beatId: SailBeatId): void {
+    if (!this.playerRef) return;
+    this.currentBeatId = beatId;
+    const view = buildStarfallSailBeat(beatId, this.playerRef, this.replyChoice);
+    this.sceneMode = view.sceneMode;
+    this.sceneEnteredAtMs = performance.now();
+
+    this.els.overlay.dataset.phase = view.sceneMode;
+    this.els.overlay.dataset.scene = view.sceneMode;
+    if (this.sceneTextEl) this.sceneTextEl.textContent = view.sceneBadge;
+    if (this.sceneBadgeEl) this.sceneBadgeEl.classList.add('is-dawn');
+
+    this.els.titleEl.textContent = view.speakerName;
+    this.els.kickerEl.textContent = view.speakerRole;
+    if (this.stepEl) this.stepEl.textContent = view.stepLabel;
+    this.els.subEl.textContent = view.body;
+    this.els.card.classList.add('is-visible');
+
+    this.renderPortrait();
+
+    if (view.choices && view.choices.length > 0 && this.choicesEl) {
+      this.choicesEl.replaceChildren();
+      for (const choice of view.choices) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'starfall-intro-choice-btn';
+        btn.dataset.choiceId = choice.id;
+
+        const keySpan = document.createElement('span');
+        keySpan.className = 'starfall-intro-choice-key';
+        keySpan.textContent = choice.hotkey;
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'starfall-intro-choice-label';
+        textSpan.textContent = choice.label;
+
+        btn.append(keySpan, textSpan);
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          this.selectChoice(choice.id);
+        });
+        this.choicesEl.appendChild(btn);
+      }
+      this.choicesEl.hidden = false;
+      if (this.actionsEl) this.actionsEl.hidden = true;
     } else {
-      this.els.kickerEl.textContent = '✦ Valenhold Harbor Dock ✦';
-      this.els.titleEl.textContent = 'Arriving in Valenhold Haven';
-      this.els.subEl.textContent = 'Mooring smoothly at the capital harbor pier...';
+      if (this.choicesEl) {
+        this.choicesEl.replaceChildren();
+        this.choicesEl.hidden = true;
+      }
+      if (this.actionsEl) this.actionsEl.hidden = false;
+      this.els.nextBtn.textContent = view.buttonLabel ?? 'Continue →';
+    }
+  }
+
+  private renderPortrait(): void {
+    const canvas = this.portraitCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, w, h);
+
+    // Warm sunlit harbor sky backdrop inside Voss's portrait frame
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#225388');
+    bg.addColorStop(0.55, '#599cd0');
+    bg.addColorStop(1, '#f4cf8e');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    if (this.vossIdle0) {
+      ctx.drawImage(this.vossIdle0, 4, 4, w - 8, h - 8);
     }
   }
 
@@ -162,9 +449,9 @@ export class StarfallSailCutsceneOverlay {
   private syncCanvasSize(): void {
     const vw = Math.max(320, window.innerWidth || 800);
     const vh = Math.max(220, window.innerHeight || 480);
-    const scale = vw >= 900 ? 2 : 1.75;
-    const logicalW = Math.max(260, Math.min(640, Math.round(vw / scale)));
-    const logicalH = Math.max(180, Math.min(420, Math.round(vh / scale)));
+    const scale = vw >= 900 ? 2.1 : 1.8;
+    const logicalW = Math.max(300, Math.min(620, Math.round(vw / scale)));
+    const logicalH = Math.max(190, Math.min(390, Math.round(vh / scale)));
     if (this.els.canvas.width !== logicalW || this.els.canvas.height !== logicalH) {
       this.els.canvas.width = logicalW;
       this.els.canvas.height = logicalH;
@@ -175,22 +462,13 @@ export class StarfallSailCutsceneOverlay {
     if (!this.active) return;
     if (!this.startMs) this.startMs = ts;
     const elapsed = Math.max(0, (ts - this.startMs) / 1000);
+    const sceneElapsed = Math.max(0, (performance.now() - this.sceneEnteredAtMs) / 1000);
 
-    if (elapsed >= DEPART_DURATION_S && this.phase === 'depart') {
-      this.applyPhaseCopy('arrive');
-    }
-
-    this.drawScene(elapsed);
-
-    if (elapsed >= TOTAL_DURATION_S && !this.dismissing) {
-      this.dismiss();
-      return;
-    }
-
+    this.drawScene(elapsed, sceneElapsed);
     this.rafId = requestAnimationFrame((nextTs) => this.renderLoop(nextTs));
   }
 
-  private drawScene(elapsed: number): void {
+  private drawScene(t: number, sceneT: number): void {
     const ctx = this.els.canvas.getContext('2d');
     if (!ctx) return;
 
@@ -198,412 +476,568 @@ export class StarfallSailCutsceneOverlay {
     const H = this.els.canvas.height;
     ctx.imageSmoothingEnabled = false;
 
-    const horizonY = Math.round(H * 0.48);
-    const isArrive = elapsed >= DEPART_DURATION_S;
+    const horizonY = Math.round(H * 0.44);
+    const mode = this.sceneMode;
 
-    // 1. Sunlit Maritime Sky
-    const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 8);
-    if (!isArrive) {
-      sky.addColorStop(0, '#1d4d82');
-      sky.addColorStop(0.58, '#4a8ec2');
-      sky.addColorStop(1, '#f4d19b');
+    // 1. Smooth Painterly Dawn / Morning Maritime Sky Gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 4);
+    if (mode === 'depart') {
+      skyGrad.addColorStop(0, '#163561');
+      skyGrad.addColorStop(0.38, '#2d689e');
+      skyGrad.addColorStop(0.72, '#86b8d8');
+      skyGrad.addColorStop(0.90, '#e8be8c');
+      skyGrad.addColorStop(1, '#f8dca2');
+    } else if (mode === 'strait') {
+      skyGrad.addColorStop(0, '#154378');
+      skyGrad.addColorStop(0.42, '#347eb8');
+      skyGrad.addColorStop(0.78, '#8ec9e8');
+      skyGrad.addColorStop(1, '#fce6b0');
     } else {
-      sky.addColorStop(0, '#23598f');
-      sky.addColorStop(0.55, '#66a9d6');
-      sky.addColorStop(1, '#fde3a7');
+      skyGrad.addColorStop(0, '#1a4c82');
+      skyGrad.addColorStop(0.42, '#418bc7');
+      skyGrad.addColorStop(0.78, '#a4d5ef');
+      skyGrad.addColorStop(1, '#fde8b4');
     }
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, horizonY + 8);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, horizonY + 4);
 
-    // Sun & soft golden glow
-    const sunX = Math.round(W * (isArrive ? 0.34 : 0.72));
-    const sunY = Math.round(horizonY - Math.min(34, H * 0.16));
-    const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, Math.round(Math.min(W, H) * 0.36));
-    glow.addColorStop(0, 'rgba(254, 249, 195, 0.92)');
-    glow.addColorStop(0.4, 'rgba(253, 224, 71, 0.28)');
-    glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    // Sun & layered warm golden crepuscular aura
+    const sunX = Math.round(W * (mode === 'depart' ? 0.72 : mode === 'strait' ? 0.64 : 0.34));
+    const sunY = Math.round(horizonY - Math.min(34, H * (mode === 'depart' ? 0.14 : 0.21)));
+    const glowR = Math.round(Math.min(W, H) * 0.42);
+    const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, glowR);
+    glow.addColorStop(0, 'rgba(255, 251, 224, 0.94)');
+    glow.addColorStop(0.32, 'rgba(253, 224, 71, 0.34)');
+    glow.addColorStop(0.7, 'rgba(251, 146, 60, 0.10)');
+    glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, horizonY + 18);
+    ctx.fillRect(0, 0, W, horizonY + 12);
 
-    ctx.fillStyle = '#fef3c7';
+    ctx.fillStyle = '#fffbeb';
     ctx.beginPath();
-    ctx.arc(sunX, sunY, Math.max(9, Math.round(H * 0.05)), 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, Math.max(9, Math.round(H * 0.052)), 0, Math.PI * 2);
     ctx.fill();
 
-    // Drifting pixel clouds
-    ctx.fillStyle = 'rgba(255, 250, 235, 0.42)';
-    const cloudShift = (elapsed * 7) % (W + 90);
-    const drawCloud = (cx: number, cy: number, cw: number) => {
-      const rx = ((cx + cloudShift) % (W + 90)) - 45;
-      ctx.fillRect(Math.round(rx), Math.round(cy), cw, 5);
-      ctx.fillRect(Math.round(rx + 6), Math.round(cy - 4), Math.max(10, cw - 12), 4);
-    };
-    drawCloud(W * 0.1, H * 0.14, 46);
-    drawCloud(W * 0.52, H * 0.11, 56);
-    drawCloud(W * 0.78, H * 0.21, 38);
+    // 2. Volumetric Sunlit 16-bit Pixel Clouds (cream crown, warm body, soft rose/slate underside!)
+    for (const cloud of DAWN_CLOUDS) {
+      const cx =
+        ((((cloud.baseX * W + t * cloud.speed) % (W + cloud.w + 40)) + (W + cloud.w + 40)) % (W + cloud.w + 40)) -
+        cloud.w -
+        10;
+      const cy = Math.round(cloud.yFrac * H);
+      const cw = cloud.w;
+      const ch = cloud.h;
+      const rx = Math.round(cx);
+      ctx.fillStyle = mode === 'depart' ? 'rgba(181, 137, 134, 0.48)' : 'rgba(148, 179, 208, 0.42)';
+      ctx.fillRect(rx + 4, cy + ch - 4, cw - 8, 4);
+      ctx.fillRect(rx, cy + ch - 6, cw, 3);
+      ctx.fillStyle = mode === 'depart' ? '#f7e5cf' : '#f5f0e4';
+      ctx.fillRect(rx + 2, cy + ch - 8, cw - 4, 5);
+      ctx.fillRect(rx + Math.round(cw * 0.16), cy + 2, Math.round(cw * 0.38), ch - 6);
+      ctx.fillRect(rx + Math.round(cw * 0.46), cy, Math.round(cw * 0.34), ch - 4);
+      ctx.fillStyle = '#fffdf7';
+      ctx.fillRect(rx + Math.round(cw * 0.18), cy + 2, Math.round(cw * 0.3), 3);
+      ctx.fillRect(rx + Math.round(cw * 0.48), cy, Math.round(cw * 0.28), 3);
+    }
 
-    // Gliding pixel seabirds
-    ctx.fillStyle = '#fef9c3';
+    // 3. Wheeling Coastal Seabirds
     for (const bird of SEABIRDS) {
-      const bx = Math.round((((bird.baseX + elapsed * bird.speed) % 1.15) - 0.08) * W);
-      const by = Math.round(bird.yFrac * H + Math.sin(elapsed * 3.8 + bird.phase) * 3);
-      const wingUp = Math.sin(elapsed * 8.5 + bird.phase) > 0;
+      const bx = Math.round((((bird.baseX + t * bird.speed) % 1.18) - 0.09) * W);
+      const by = Math.round(bird.yFrac * H + Math.sin(t * 3.4 + bird.phase) * 3);
+      const wingUp = Math.sin(t * 7.8 + bird.phase) > 0;
+      ctx.fillStyle = '#334155';
       ctx.fillRect(bx, by, 2, 1);
+      ctx.fillStyle = '#fffbeb';
       ctx.fillRect(bx - 3, wingUp ? by - 2 : by + 1, 3, 1);
       ctx.fillRect(bx + 2, wingUp ? by - 2 : by + 1, 3, 1);
     }
 
-    // 2. Sapphire Ocean & Animated Shimmering Wave Bands
-    const seaGrad = ctx.createLinearGradient(0, horizonY, 0, H);
-    seaGrad.addColorStop(0, '#1e6694');
-    seaGrad.addColorStop(0.55, '#154d75');
-    seaGrad.addColorStop(1, '#0f3654');
+    // 4. Distant Horizon Landmarks (Starfall Isle receding OR Grand Valenhold Haven Capital rising!)
+    if (mode === 'depart') {
+      const recedeX = -Math.min(28, Math.round(sceneT * 4.5));
+      this.drawStarfallHorizon(ctx, W, horizonY, recedeX, t);
+      // Faint silhouette of Valenhold's distant harbor & lighthouse beacon far east on horizon
+      const farX = Math.round(W * 0.78);
+      ctx.fillStyle = 'rgba(42, 74, 108, 0.40)';
+      ctx.fillRect(farX, horizonY - 8, 52, 8);
+      ctx.fillRect(farX + 12, horizonY - 15, 11, 8);
+      ctx.fillRect(farX + 30, horizonY - 19, 6, 12);
+      const beaconOn = Math.sin(t * 4.2) > -0.2;
+      if (beaconOn) {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(farX + 32, horizonY - 20, 2, 2);
+      }
+    } else if (mode === 'strait') {
+      const approachScale = Math.min(1.04, 0.90 + sceneT * 0.03);
+      this.drawValenholdCapitalSkyline(ctx, W, horizonY, approachScale, t, false);
+    } else {
+      this.drawValenholdCapitalSkyline(ctx, W, horizonY, 1.1, t, true);
+    }
+
+    // 5. Shimmering Sapphire Strait Ocean Swells + Golden Sun Reflection Path
+    const railYBase = Math.round(H * 0.64);
+    const seaGrad = ctx.createLinearGradient(0, horizonY, 0, railYBase + 16);
+    seaGrad.addColorStop(0, '#186396');
+    seaGrad.addColorStop(0.55, '#134f7a');
+    seaGrad.addColorStop(1, '#0d395a');
     ctx.fillStyle = seaGrad;
     ctx.fillRect(0, horizonY, W, H - horizonY);
 
-    // Sun reflection ribbon
-    for (let i = 0; i < 12; i++) {
-      const sy = horizonY + 4 + i * Math.max(3, Math.round((H - horizonY) / 14));
-      const sway = Math.round(Math.sin(elapsed * 2.8 + i * 0.9) * 6);
-      const sw = Math.max(10, Math.round(W * 0.12) - i * 1.6);
-      ctx.fillStyle = i < 5 ? 'rgba(254, 243, 199, 0.36)' : 'rgba(125, 211, 252, 0.18)';
+    // Sparkling golden sun-path across the water
+    for (let i = 0; i < 11; i++) {
+      const sy = horizonY + 3 + i * 5;
+      if (sy > railYBase + 8) break;
+      const sway = Math.round(Math.sin(t * 3.1 + i * 1.1) * 4);
+      const sw = Math.max(8, Math.round(W * 0.11) - i * 1.3);
+      ctx.fillStyle = i < 4 ? 'rgba(254, 243, 199, 0.52)' : 'rgba(253, 224, 71, 0.24)';
       ctx.fillRect(Math.round(sunX - sw / 2 + sway), sy, Math.round(sw), 2);
     }
 
-    // Rolling foam wavelets across sea
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
-    for (let row = 0; row < 5; row++) {
-      const wy = horizonY + 12 + row * Math.round((H - horizonY) * 0.16);
-      const dir = isArrive ? -1 : 1;
-      for (let col = 0; col < 6; col++) {
-        const wx =
-          (((col * (W / 5) - dir * elapsed * (18 + row * 4) + row * 29) % (W + 40)) + (W + 40)) %
-            (W + 40) -
-          20;
-        ctx.fillRect(Math.round(wx), wy, 14 + (row % 2) * 6, 2);
+    // Animated rolling wave crests (slows smoothly to gentle harbor ripples in Act III!)
+    const waveSpeed = mode === 'arrive' ? Math.max(4, 16 - sceneT * 5) : mode === 'strait' ? 28 : 20;
+    for (let row = 0; row < 8; row++) {
+      const wy = horizonY + 5 + row * 7;
+      if (wy > railYBase + 8) break;
+      const waveLen = 14 + row * 3;
+      const gap = 38 + row * 8;
+      const offset = Math.round((t * waveSpeed * (0.75 + row * 0.14) + row * 23) % gap);
+      ctx.fillStyle = row < 2 ? 'rgba(186, 230, 253, 0.42)' : 'rgba(224, 242, 254, 0.54)';
+      for (let wx = -gap; wx < W + gap; wx += gap) {
+        ctx.fillRect(wx - offset, wy, waveLen, row > 4 ? 2 : 1);
       }
     }
 
-    const waterlineY = Math.round(H * 0.69);
+    // In Act III, Valenhold's Wooden Harbor Pier & Seawall sweep cleanly into view right behind the ship's rail!
+    if (mode === 'arrive') {
+      const dockSlide = Math.min(1, sceneT / 1.45);
+      const easeDock = 1 - Math.pow(1 - dockSlide, 3);
+      this.drawValenholdHarborPierBackdrop(ctx, W, horizonY, railYBase, easeDock, t);
+    }
 
-    if (!isArrive) {
-      // === BEAT 1: DEPARTING STARFALL ISLE EAST PIER ===
-      const t = Math.min(1, elapsed / DEPART_DURATION_S);
-      const parallax = Math.round(easeInOutCubic(t) * W * 0.14);
+    // 6. FOREGROUND SHIP DECK — ABOARD THE VALENHOLD CARAVEL (Bookends Dawnrunner Intro!)
+    const bobAmp = mode === 'arrive' ? 0.8 : mode === 'strait' ? 2.0 : 1.5;
+    const shipBobY = Math.round(Math.sin(t * 2.4) * bobAmp);
+    const railY = railYBase + shipBobY;
+    const deckY = railY + 13;
+    const mastX = Math.round(W * 0.12);
 
-      // Distant Valenhold silhouette on right horizon
-      const valX = Math.round(W * 0.78 - parallax * 0.2);
-      ctx.fillStyle = 'rgba(34, 62, 92, 0.5)';
-      ctx.fillRect(valX, horizonY - 10, 44, 10);
-      ctx.fillRect(valX + 8, horizonY - 19, 10, 9);
-      ctx.fillRect(valX + 26, horizonY - 23, 8, 13);
-
-      // Starfall Isle cliff & pier on the left receding slightly as boat accelerates
-      this.drawStarfallPier(ctx, W, H, waterlineY, -parallax);
-
-      // Sailboat glides smoothly from Starfall pier (W*0.24) out past right edge (W*0.92)
-      const moveT = easeInOutCubic(t);
-      const boatX = Math.round(W * (0.24 + moveT * 0.68));
-      const bobY = Math.round(Math.sin(elapsed * 5.2) * 2.5);
-      const speedFactor = 0.4 + Math.sin(moveT * Math.PI) * 0.85;
-
-      this.drawBoatWake(ctx, boatX - 24, waterlineY + 3 + bobY, speedFactor, elapsed);
-      this.drawSailboatWithHero(ctx, boatX, waterlineY + bobY, elapsed, 1, speedFactor);
-    } else {
-      // === BEAT 2: ARRIVING AT VALENHOLD HARBOR DOCK ===
-      const arriveElapsed = elapsed - DEPART_DURATION_S;
-      const arriveDur = Math.max(0.1, TOTAL_DURATION_S - DEPART_DURATION_S);
-      const dockT = easeOutCubic(Math.min(1, arriveElapsed / (arriveDur * 0.78)));
-
-      // Valenhold capital skyline + stone walls + harbor dock on the right
-      const dockTipX = Math.round(W * 0.56);
-      this.drawValenholdHarbor(ctx, W, H, horizonY, waterlineY, dockTipX, elapsed);
-
-      // Sailboat glides cleanly from left (W*0.04) right up to Valenhold Harbor Dock tip!
-      const stopBoatX = dockTipX - 30;
-      const startBoatX = Math.round(W * 0.04);
-      const boatX = Math.round(startBoatX + (stopBoatX - startBoatX) * dockT);
-      const speedFactor = Math.max(0.12, 1 - dockT);
-      const bobY = Math.round(Math.sin(elapsed * 4.4) * (1.4 + speedFactor * 1.2));
-
-      this.drawBoatWake(ctx, boatX - 24, waterlineY + 3 + bobY, speedFactor, elapsed);
-      this.drawSailboatWithHero(ctx, boatX, waterlineY + bobY, elapsed, 1, speedFactor);
-
-      // Soft mooring ripple once the boat settles beside the pier
-      if (dockT > 0.88) {
-        const rippleP = ((arriveElapsed * 1.4) % 1);
-        ctx.strokeStyle = `rgba(224, 242, 254, ${(0.55 * (1 - rippleP)).toFixed(2)})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(
-          boatX + 4,
-          waterlineY + 7,
-          24 + rippleP * 14,
-          3 + rippleP * 2.5,
-          0,
-          0,
-          Math.PI * 2
-        );
-        ctx.stroke();
+    // 6a. Ratline Shroud Ladders descending cleanly to the oak gunwale
+    ctx.fillStyle = '#5c3e24';
+    for (let step = 0; step < 18; step++) {
+      const frac = step / 17;
+      const sx1 = Math.round(mastX + 1 - frac * 22);
+      const sx2 = Math.round(mastX + 4 - frac * 10);
+      const sy = Math.round(4 + frac * (railY - 2));
+      ctx.fillRect(sx1, sy, 1, 4);
+      ctx.fillRect(sx2, sy, 1, 4);
+      if (step % 2 === 1) {
+        ctx.fillStyle = '#8a643e';
+        ctx.fillRect(sx1, sy + 1, Math.max(2, sx2 - sx1 + 1), 1);
+        ctx.fillStyle = '#5c3e24';
       }
     }
 
-    // 3. Smooth Golden Sea-Mist Cross-Cut between Beat 1 & Beat 2
-    const cutStart = DEPART_DURATION_S - 0.24;
-    const cutEnd = DEPART_DURATION_S + 0.24;
-    if (elapsed >= cutStart && elapsed <= cutEnd) {
-      const cutFrac = (elapsed - cutStart) / (cutEnd - cutStart);
-      const mistAlpha = Math.sin(cutFrac * Math.PI);
-      ctx.fillStyle = `rgba(250, 240, 214, ${(mistAlpha * 0.94).toFixed(3)})`;
+    // 6b. Sturdy Weathered Pine Mast & Iron Mast Bands
+    for (let my = 0; my < deckY + 14; my += 4) {
+      ctx.fillStyle = '#1c140f';
+      ctx.fillRect(mastX - 4, my, 9, 5);
+      ctx.fillStyle = '#6b4226';
+      ctx.fillRect(mastX - 3, my, 7, 5);
+      ctx.fillStyle = '#99653c';
+      ctx.fillRect(mastX - 2, my, 2, 5);
+      ctx.fillStyle = '#472a15';
+      ctx.fillRect(mastX + 2, my, 2, 5);
+    }
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(mastX - 4, railY - 22, 9, 2);
+    ctx.fillRect(mastX - 4, railY + 2, 9, 2);
+
+    // 6c. Cross Yardarm & Billowing Cream-and-Royal-Blue Valenhold Mainsail (raised cleanly above rail!)
+    const yardY = Math.max(12, Math.round(H * 0.08)) + shipBobY;
+    const reefFrac = mode === 'arrive' ? Math.min(0.45, sceneT * 0.25) : 0;
+    const sailW = Math.round(W * 0.18);
+    const sailH = Math.max(22, Math.round((railY - yardY - 32) * (1 - reefFrac)));
+    const puff = Math.round(Math.sin(t * 2.8) * (mode === 'arrive' ? 0.8 : 2.0));
+
+    // Yardarm timber spar
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(mastX - 14, yardY - 2, sailW + 22, 5);
+    ctx.fillStyle = '#784c2c';
+    ctx.fillRect(mastX - 13, yardY - 1, sailW + 20, 3);
+    ctx.fillStyle = '#b37a4c';
+    ctx.fillRect(mastX - 12, yardY - 1, sailW + 18, 1);
+
+    const stripCount = 12;
+    for (let s = 0; s < stripCount; s++) {
+      const frac = s / (stripCount - 1);
+      const sy = yardY + 3 + Math.round(frac * sailH);
+      const sh = Math.ceil(sailH / stripCount) + 1;
+      const belly = Math.round(Math.sin(frac * Math.PI) * (7 + puff) * (1 - reefFrac * 0.7));
+      const sx = mastX - 8 + belly;
+      const sw = Math.max(18, sailW + Math.round(belly * 0.5));
+      const isBlueStripe = s === 2 || s === 9;
+
+      ctx.fillStyle = '#1c140f';
+      ctx.fillRect(sx - 1, sy, sw + 2, sh);
+      ctx.fillStyle = isBlueStripe ? '#1f4f8a' : '#efe3c8';
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.fillStyle = isBlueStripe ? '#3570b8' : '#fffaf0';
+      ctx.fillRect(sx + 2, sy, Math.max(4, Math.round(sw * 0.34)), sh);
+      ctx.fillStyle = isBlueStripe ? '#14335c' : '#c7b48e';
+      ctx.fillRect(sx + sw - 6, sy, 5, sh);
+    }
+    // Lower wooden sail boom + golden Valenhold emblem at sail center
+    const boomY = yardY + 3 + sailH;
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(mastX - 10, boomY, sailW + 18, 4);
+    ctx.fillStyle = '#784c2c';
+    ctx.fillRect(mastX - 9, boomY + 1, sailW + 16, 2);
+    if (sailH >= 36) {
+      const ex = mastX + Math.round(sailW * 0.52) + 4;
+      const ey = yardY + Math.round(sailH * 0.52);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(ex - 1, ey - 5, 2, 10);
+      ctx.fillRect(ex - 5, ey - 1, 10, 2);
+      ctx.fillRect(ex - 3, ey - 3, 6, 6);
+    }
+
+    // 6d. Swaying Brass Deck Lantern with Warm Amber Halo
+    const lanternSway = Math.round(Math.sin(t * 2.3) * 1.3);
+    const lanternX = mastX + 16 + lanternSway;
+    const lanternY = railY - 14;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(mastX + 4, railY - 21, 13, 2);
+    ctx.fillRect(mastX + 15, railY - 21, 2, 7);
+    const flicker = 0.86 + 0.14 * Math.sin(t * 13);
+    const lGlow = ctx.createRadialGradient(lanternX + 2, lanternY + 3, 2, lanternX + 2, lanternY + 3, 30);
+    lGlow.addColorStop(0, `rgba(253, 224, 71, ${(0.34 * flicker).toFixed(2)})`);
+    lGlow.addColorStop(0.55, `rgba(245, 158, 11, ${(0.12 * flicker).toFixed(2)})`);
+    lGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = lGlow;
+    ctx.fillRect(lanternX - 28, lanternY - 26, 60, 60);
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(lanternX - 1, lanternY - 1, 8, 10);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(lanternX, lanternY, 6, 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(lanternX, lanternY + 2, 6, 5);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(lanternX + 1, lanternY + 3, 4, 3);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(lanternX, lanternY + 7, 6, 1);
+
+    // 6e. Oak Timber Gunwale Rail & Stanchion Posts
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(0, railY - 2, W, 16);
+    ctx.fillStyle = '#8f582c';
+    ctx.fillRect(0, railY - 1, W, 4);
+    ctx.fillStyle = '#c4864b';
+    ctx.fillRect(0, railY - 1, W, 1);
+    ctx.fillStyle = '#5c3417';
+    ctx.fillRect(0, railY + 3, W, 10);
+    for (let rx = 8; rx < W; rx += 18) {
+      ctx.fillStyle = '#144b73';
+      ctx.fillRect(rx + 4, railY + 4, 10, 7);
+      ctx.fillStyle = '#7a4722';
+      ctx.fillRect(rx, railY + 3, 4, 10);
+      ctx.fillStyle = '#a86a38';
+      ctx.fillRect(rx, railY + 3, 1, 9);
+    }
+
+    // 6f. Warm Planked Caravel Deck Floor (deckY .. H)
+    ctx.fillStyle = '#7a4923';
+    ctx.fillRect(0, deckY, W, H - deckY);
+    for (let dy = deckY; dy < H; dy += 6) {
+      ctx.fillStyle = ((dy - deckY) / 6) % 2 === 0 ? '#9c6232' : '#8d5529';
+      ctx.fillRect(0, dy, W, 5);
+      ctx.fillStyle = '#4f2c13';
+      ctx.fillRect(0, dy + 5, W, 1);
+    }
+    const chestX = Math.round(W * 0.22);
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(chestX, deckY + 2, 18, 12);
+    ctx.fillStyle = '#6e401d';
+    ctx.fillRect(chestX + 1, deckY + 3, 16, 10);
+    ctx.fillStyle = '#c98d4a';
+    ctx.fillRect(chestX + 1, deckY + 3, 16, 3);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(chestX + 7, deckY + 6, 4, 4);
+
+    // 6g. Harbormaster Voss at the Aft Helm & YOUR Equipped Hero Standing Proudly at the Bow Rail!
+    const vossSprite = Math.floor(t * 2) % 2 === 0 ? this.vossIdle0 : this.vossIdle1 ?? this.vossIdle0;
+    const vossX = Math.round(W * 0.36);
+    const vossY = railY - 22;
+    // Wooden Ship's Helm Wheel right beside Voss
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(vossX - 9, railY - 6, 10, 16);
+    ctx.fillStyle = '#784421';
+    ctx.fillRect(vossX - 8, railY - 5, 8, 14);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(vossX - 5, railY + 1, 2, 2);
+
+    if (vossSprite) {
+      ctx.drawImage(vossSprite, vossX, vossY, 40, 40);
+    }
+
+    if (this.heroDeckSprite) {
+      const heroX = Math.round(W * 0.56);
+      const heroY = railY - 23;
+      ctx.drawImage(this.heroDeckSprite, heroX, heroY, 42, 42);
+    }
+
+    // 6h. Gentle Golden Sea-Mist Vignette fade-in when switching acts
+    if (sceneT < 0.32) {
+      const fade = (1 - sceneT / 0.32) * 0.55;
+      ctx.fillStyle = `rgba(254, 243, 199, ${fade.toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
     }
   }
 
-  private drawStarfallPier(
+  private drawStarfallHorizon(
     ctx: CanvasRenderingContext2D,
     W: number,
-    H: number,
-    waterlineY: number,
-    offsetX: number
-  ): void {
-    const cliffW = Math.round(W * 0.16);
-    const pierStartX = offsetX + cliffW - 6;
-    const pierLen = Math.round(W * 0.14);
-    const pierY = waterlineY - 8;
-
-    // Rocky brown cliff base
-    ctx.fillStyle = '#5c4330';
-    ctx.fillRect(offsetX - 8, waterlineY - 34, cliffW + 10, H - (waterlineY - 34));
-    ctx.fillStyle = '#473223';
-    ctx.fillRect(offsetX - 8, waterlineY + 2, cliffW + 10, 8);
-
-    // Emerald grass cap
-    ctx.fillStyle = '#3f7d28';
-    ctx.fillRect(offsetX - 8, waterlineY - 40, cliffW + 12, 10);
-    ctx.fillStyle = '#56a135';
-    ctx.fillRect(offsetX - 8, waterlineY - 42, cliffW + 8, 5);
-
-    // Small pixel pine & Academy beacon on Starfall shore
-    const treeX = offsetX + Math.round(cliffW * 0.42);
-    ctx.fillStyle = '#5c3a21';
-    ctx.fillRect(treeX, waterlineY - 52, 4, 12);
-    ctx.fillStyle = '#255c22';
-    ctx.fillRect(treeX - 7, waterlineY - 62, 18, 12);
-    ctx.fillStyle = '#3a7d32';
-    ctx.fillRect(treeX - 5, waterlineY - 69, 14, 9);
-    ctx.fillRect(treeX - 2, waterlineY - 74, 8, 6);
-
-    // Wooden East Pier pilings & plank deck
-    ctx.fillStyle = '#4a2f1b';
-    for (let px = pierStartX + 6; px < pierStartX + pierLen; px += 12) {
-      ctx.fillRect(px, pierY + 4, 3, 18);
-    }
-    ctx.fillStyle = '#8b5e34';
-    ctx.fillRect(pierStartX, pierY, pierLen, 5);
-    ctx.fillStyle = '#a97745';
-    ctx.fillRect(pierStartX, pierY, pierLen, 2);
-    // Mooring bollard at pier tip
-    ctx.fillStyle = '#6b4222';
-    ctx.fillRect(pierStartX + pierLen - 6, pierY - 5, 4, 5);
-  }
-
-  private drawValenholdHarbor(
-    ctx: CanvasRenderingContext2D,
-    W: number,
-    H: number,
     horizonY: number,
-    waterlineY: number,
-    dockTipX: number,
-    elapsed: number
+    offsetX: number,
+    t: number
   ): void {
-    const shoreX = Math.round(W * 0.72);
-    const pierY = waterlineY - 8;
-
-    // Capital stone walls & castle towers rising behind Valenhold shore
-    ctx.fillStyle = '#5c6678';
-    ctx.fillRect(shoreX + 8, horizonY - 22, W - shoreX, 30);
-    // Battlements
-    ctx.fillStyle = '#7b879c';
-    for (let bx = shoreX + 10; bx < W; bx += 10) {
-      ctx.fillRect(bx, horizonY - 26, 5, 4);
+    // Positioned cleanly right of the ship sail so Starfall Isle's cliffs, pines, boathouse & pier are clearly visible!
+    const baseX = Math.round(W * 0.32) + offsetX;
+    // Layered coastal island headland & cliffs
+    ctx.fillStyle = '#33594a';
+    ctx.fillRect(baseX, horizonY - 14, 96, 15);
+    ctx.fillRect(baseX + 10, horizonY - 24, 68, 12);
+    ctx.fillRect(baseX + 24, horizonY - 30, 36, 8);
+    // Warm sunlit cliff face & sandy cove
+    ctx.fillStyle = '#6b4f39';
+    ctx.fillRect(baseX + 6, horizonY - 8, 86, 8);
+    ctx.fillStyle = '#c9a673';
+    ctx.fillRect(baseX + 66, horizonY - 3, 28, 3);
+    // Pine ridge & Harbor Boathouse silhouette
+    ctx.fillStyle = '#1f452d';
+    for (let px = baseX + 14; px < baseX + 68; px += 9) {
+      ctx.fillRect(px, horizonY - 28, 6, 8);
+      ctx.fillRect(px + 1, horizonY - 32, 4, 5);
     }
-    // Grand Bank gilded tower & Wizard Spire
-    ctx.fillStyle = '#6d798f';
-    ctx.fillRect(shoreX + 18, horizonY - 46, 18, 28);
-    ctx.fillStyle = '#c9933b';
-    ctx.fillRect(shoreX + 16, horizonY - 50, 22, 5);
-    ctx.fillRect(shoreX + 20, horizonY - 54, 14, 4);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(shoreX + 26, horizonY - 59, 2, 5);
-
-    // Secondary tower with fluttering azure banner
-    const t2X = shoreX + 46;
-    if (t2X < W - 8) {
-      ctx.fillStyle = '#626d82';
-      ctx.fillRect(t2X, horizonY - 38, 14, 22);
-      ctx.fillStyle = '#991b1b';
-      ctx.fillRect(t2X - 2, horizonY - 42, 18, 5);
-      ctx.fillRect(t2X + 1, horizonY - 46, 12, 4);
-      // Fluttering pennant
-      const flap = Math.round(Math.sin(elapsed * 7) * 1.5);
-      ctx.fillStyle = '#3b82f6';
-      ctx.fillRect(t2X + 7, horizonY - 53, 1, 8);
-      ctx.fillRect(t2X + 8, horizonY - 53, 6, 3);
-      ctx.fillRect(t2X + 14, horizonY - 53 + flap, 3, 2);
+    // Blue-roofed Boathouse & wooden East Pier with glowing amber dock lamp
+    ctx.fillStyle = '#255282';
+    ctx.fillRect(baseX + 74, horizonY - 16, 14, 5);
+    ctx.fillStyle = '#d6c6a9';
+    ctx.fillRect(baseX + 75, horizonY - 11, 12, 7);
+    ctx.fillStyle = '#784c2c';
+    ctx.fillRect(baseX + 86, horizonY - 5, 34, 3);
+    for (let pl = baseX + 90; pl < baseX + 118; pl += 7) {
+      ctx.fillStyle = '#472a15';
+      ctx.fillRect(pl, horizonY - 2, 2, 4);
     }
-
-    // Lush green Valenhold parkland embankment & sandy harbor cove
-    ctx.fillStyle = '#4e8a34';
-    ctx.fillRect(shoreX, waterlineY - 28, W - shoreX + 4, 26);
-    ctx.fillStyle = '#3b6d26';
-    ctx.fillRect(shoreX, waterlineY - 12, W - shoreX + 4, 10);
-    ctx.fillStyle = '#d4b47c';
-    ctx.fillRect(shoreX - 4, waterlineY - 4, W - shoreX + 8, H - (waterlineY - 4));
-    ctx.fillStyle = '#b6925c';
-    ctx.fillRect(shoreX - 4, waterlineY + 4, W - shoreX + 8, H - (waterlineY + 4));
-
-    // Valenhold wooden Harbor Dock extending left from shore to dockTipX
-    const dockLen = shoreX - dockTipX + 10;
-    ctx.fillStyle = '#4a2f1b';
-    for (let px = dockTipX + 4; px < dockTipX + dockLen; px += 12) {
-      ctx.fillRect(px, pierY + 4, 3, 20);
-    }
-    ctx.fillStyle = '#8b5e34';
-    ctx.fillRect(dockTipX, pierY, dockLen, 6);
-    ctx.fillStyle = '#b4804b';
-    ctx.fillRect(dockTipX, pierY, dockLen, 2);
-
-    // Mooring post + warm glowing harbor lantern brazier + supply crates on the dock!
-    ctx.fillStyle = '#5e391d';
-    ctx.fillRect(dockTipX + 2, pierY - 6, 4, 6);
-
-    const lanternX = shoreX - 10;
-    ctx.fillStyle = '#3f3f46';
-    ctx.fillRect(lanternX, pierY - 14, 3, 14);
-    ctx.fillRect(lanternX - 3, pierY - 15, 9, 2);
-    const flicker = 0.78 + 0.22 * Math.sin(elapsed * 14);
-    ctx.fillStyle = `rgba(251, 191, 36, ${(0.35 * flicker).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(lanternX + 1, pierY - 17, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(lanternX, pierY - 19, 3, 4);
-
-    // Harbor supply crates
-    ctx.fillStyle = '#7c4d25';
-    ctx.fillRect(shoreX + 2, pierY - 8, 9, 8);
-    ctx.fillStyle = '#a16834';
-    ctx.fillRect(shoreX + 3, pierY - 7, 7, 6);
-    ctx.fillStyle = '#5c3618';
-    ctx.fillRect(shoreX + 6, pierY - 7, 1, 6);
+    // Blinking warm Starfall Harbor pier beacon
+    const flick = 0.78 + 0.22 * Math.sin(t * 9);
+    ctx.fillStyle = `rgba(253, 224, 71, ${(0.5 * flick).toFixed(2)})`;
+    ctx.fillRect(baseX + 114, horizonY - 11, 6, 6);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(baseX + 116, horizonY - 9, 2, 2);
   }
 
-  private drawBoatWake(
+  private drawValenholdCapitalSkyline(
     ctx: CanvasRenderingContext2D,
-    tailX: number,
-    y: number,
-    speedFactor: number,
-    elapsed: number
+    W: number,
+    horizonY: number,
+    scale: number,
+    t: number,
+    closeView: boolean
   ): void {
-    const wakeLen = Math.round(18 + speedFactor * 34);
-    for (let i = 0; i < 6; i++) {
-      const frac = i / 6;
-      const wx = Math.round(tailX - frac * wakeLen - ((elapsed * 22) % 6));
-      const wy = Math.round(y + Math.sin(elapsed * 6 + i) * 1.5);
-      const alpha = (1 - frac) * 0.55 * Math.min(1, speedFactor + 0.25);
-      ctx.fillStyle = `rgba(224, 242, 254, ${alpha.toFixed(2)})`;
-      ctx.fillRect(wx, wy, Math.max(3, Math.round(8 * (1 - frac))), 2);
-      if (i % 2 === 0) {
-        ctx.fillRect(wx - 2, wy + 3, Math.max(2, Math.round(5 * (1 - frac))), 1);
-      }
+    const baseX = Math.round(W * (closeView ? 0.40 : 0.48));
+    const s = (v: number) => Math.round(v * scale);
+
+    // Distant emerald Heartland Valley rolling hills
+    ctx.fillStyle = '#3b6d4c';
+    ctx.fillRect(baseX - s(16), horizonY - s(14), W - baseX + s(24), s(15));
+    ctx.fillStyle = '#2d593d';
+    ctx.fillRect(baseX + s(12), horizonY - s(22), s(96), s(10));
+
+    // Valenhold Stone Capital Walls & Crenellated Battlements
+    const wallY = horizonY - s(24);
+    ctx.fillStyle = '#5f6b7e';
+    ctx.fillRect(baseX + s(14), wallY, W - baseX, s(25));
+    ctx.fillStyle = '#7f8da3';
+    ctx.fillRect(baseX + s(14), wallY, W - baseX, s(3));
+    for (let bx = baseX + s(16); bx < W; bx += s(9)) {
+      ctx.fillStyle = '#8b99b0';
+      ctx.fillRect(bx, wallY - s(4), s(5), s(4));
+    }
+
+    // 1. Valenhold Stone Harbor Lighthouse (left headland breakwater)
+    const lhX = baseX + s(2);
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(lhX - 1, horizonY - s(44) - 1, s(12) + 2, s(45));
+    ctx.fillStyle = '#d6cfc2';
+    ctx.fillRect(lhX, horizonY - s(44), s(12), s(44));
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(lhX, horizonY - s(36), s(12), s(6));
+    ctx.fillRect(lhX, horizonY - s(22), s(12), s(6));
+    // Glowing brass lighthouse lantern crown & rotating sunbeam
+    ctx.fillStyle = '#2d3748';
+    ctx.fillRect(lhX - s(1), horizonY - s(49), s(14), s(5));
+    const beamPulse = 0.65 + 0.35 * Math.sin(t * 4.5);
+    ctx.fillStyle = `rgba(254, 240, 138, ${(0.45 * beamPulse).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(lhX + s(6), horizonY - s(46), s(12), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(lhX + s(3), horizonY - s(48), s(6), s(4));
+
+    // 2. Royal Bank Gilded Dome Tower
+    const bankX = baseX + s(30);
+    ctx.fillStyle = '#6c798f';
+    ctx.fillRect(bankX, horizonY - s(48), s(24), s(28));
+    ctx.fillStyle = '#9aa8bd';
+    ctx.fillRect(bankX + s(2), horizonY - s(46), s(6), s(24));
+    ctx.fillStyle = '#c88d2c';
+    ctx.fillRect(bankX - s(2), horizonY - s(54), s(28), s(6));
+    ctx.fillRect(bankX + s(2), horizonY - s(59), s(20), s(5));
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(bankX + s(6), horizonY - s(63), s(12), s(4));
+    ctx.fillRect(bankX + s(11), horizonY - s(68), s(2), s(6));
+    // Warm sunlit arched bank windows
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(bankX + s(5), horizonY - s(40), s(4), s(6));
+    ctx.fillRect(bankX + s(15), horizonY - s(40), s(4), s(6));
+
+    // 3. Red-Tiled Town Roofs & Knight's Fortress Keep
+    const townX = baseX + s(60);
+    ctx.fillStyle = '#8f2920';
+    ctx.fillRect(townX, horizonY - s(36), s(22), s(9));
+    ctx.fillStyle = '#b9382c';
+    ctx.fillRect(townX + s(2), horizonY - s(40), s(18), s(5));
+    ctx.fillStyle = '#d6c6a9';
+    ctx.fillRect(townX + s(2), horizonY - s(27), s(18), s(10));
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(townX + s(6), horizonY - s(24), s(3), s(3));
+    ctx.fillRect(townX + s(13), horizonY - s(24), s(3), s(3));
+
+    // Knight's Keep with fluttering crimson banner
+    const keepX = baseX + s(86);
+    if (keepX < W - 8) {
+      ctx.fillStyle = '#5c6678';
+      ctx.fillRect(keepX, horizonY - s(46), s(20), s(26));
+      ctx.fillStyle = '#808da3';
+      ctx.fillRect(keepX, horizonY - s(50), s(5), s(4));
+      ctx.fillRect(keepX + s(8), horizonY - s(50), s(5), s(4));
+      ctx.fillRect(keepX + s(15), horizonY - s(50), s(5), s(4));
+      const flap = Math.round(Math.sin(t * 7.5) * 1.5);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(keepX + s(10), horizonY - s(61), 1, s(12));
+      ctx.fillRect(keepX + s(11), horizonY - s(61), s(8), s(4));
+      ctx.fillRect(keepX + s(19), horizonY - s(61) + flap, s(4), s(2));
+    }
+
+    // 4. Archmage Selene's Tall Sapphire Arcane Spire (far right skyline!)
+    const spireX = baseX + s(114);
+    if (spireX < W - 6) {
+      ctx.fillStyle = '#4e5b78';
+      ctx.fillRect(spireX, horizonY - s(58), s(14), s(38));
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(spireX - s(2), horizonY - s(63), s(18), s(6));
+      ctx.fillRect(spireX + s(1), horizonY - s(69), s(12), s(6));
+      ctx.fillRect(spireX + s(4), horizonY - s(75), s(6), s(6));
+      // Pulsing arcane crystal orb atop spire
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(spireX + s(5), horizonY - s(80), s(4), s(5));
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(spireX + s(6), horizonY - s(79), s(2), s(2));
     }
   }
 
-  private drawSailboatWithHero(
+  private drawValenholdHarborPierBackdrop(
     ctx: CanvasRenderingContext2D,
-    cx: number,
-    waterlineY: number,
-    elapsed: number,
-    facing: 1 | -1,
-    speedFactor: number
+    W: number,
+    horizonY: number,
+    railYBase: number,
+    easeDock: number,
+    t: number
   ): void {
-    ctx.save();
-    ctx.translate(cx, waterlineY);
-    ctx.scale(facing, 1);
+    // Stone seawall quay & timber pier sweep smoothly in from the right during Act III!
+    const pierLeftX = Math.round(W - easeDock * W * 0.44);
+    const pierY = Math.round(horizonY + (railYBase - horizonY) * 0.46);
+    const pierW = W - pierLeftX + 12;
 
-    // Water shadow under hull
-    ctx.fillStyle = 'rgba(7, 24, 40, 0.45)';
-    ctx.fillRect(-24, 5, 50, 3);
+    // Stone seawall behind pier
+    ctx.fillStyle = '#5c6675';
+    ctx.fillRect(pierLeftX + 34, horizonY - 2, pierW, pierY - horizonY + 8);
+    ctx.fillStyle = '#7c8799';
+    ctx.fillRect(pierLeftX + 34, horizonY - 2, pierW, 4);
 
-    // Wooden Mast
-    ctx.fillStyle = '#5c381c';
-    ctx.fillRect(-3, -38, 3, 36);
-    ctx.fillStyle = '#7c4c26';
-    ctx.fillRect(-2, -38, 1, 36);
-
-    // Billowing Cream Mainsail (puffs out with wind/speed)
-    const puff = Math.round(3 + speedFactor * 4 + Math.sin(elapsed * 5.4) * 1);
-    ctx.fillStyle = '#f5ebd6';
-    ctx.beginPath();
-    ctx.moveTo(0, -35);
-    ctx.quadraticCurveTo(15 + puff, -22, 16 + Math.round(puff * 0.6), -9);
-    ctx.lineTo(0, -10);
-    ctx.closePath();
-    ctx.fill();
-
-    // Soft sail shading fold + golden Lutik star emblem
-    ctx.fillStyle = '#e5d4b3';
-    ctx.fillRect(1, -13, 14, 3);
-    ctx.fillStyle = '#d99b26';
-    ctx.fillRect(6, -24, 3, 5);
-    ctx.fillRect(5, -23, 5, 3);
-
-    // Forward jib sail
-    ctx.fillStyle = '#faf3e3';
-    ctx.beginPath();
-    ctx.moveTo(1, -33);
-    ctx.lineTo(24, -10);
-    ctx.lineTo(14, -10);
-    ctx.closePath();
-    ctx.fill();
-
-    // Fluttering crimson pennant atop mast
-    const flap = Math.round(Math.sin(elapsed * 9) * 1.5);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(-1, -40, 8, 3);
-    ctx.fillRect(7, -40 + flap, 4, 2);
-
-    // Player's actual hero sprite standing proudly on the deck!
-    if (this.heroSprite) {
-      const spriteSize = 24;
-      ctx.drawImage(this.heroSprite, -17, -23, spriteSize, spriteSize);
+    // Timber harbor pilings plunging into blue water with lapping white foam rings
+    for (let px = pierLeftX + 8; px < W; px += 16) {
+      ctx.fillStyle = '#3a2211';
+      ctx.fillRect(px, pierY + 5, 4, 24);
+      ctx.fillStyle = '#5c381c';
+      ctx.fillRect(px + 1, pierY + 5, 2, 22);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+      ctx.fillRect(px - 2, pierY + 22, 8, 2);
     }
 
-    // Wooden Boat Hull & Gold Trim Gunwale (drawn over hero's boots so hero stands inside deck)
-    ctx.fillStyle = '#6b3e1f';
+    // Broad oak plank pier deck
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(pierLeftX - 1, pierY - 1, pierW + 2, 9);
+    ctx.fillStyle = '#8b5a2e';
+    ctx.fillRect(pierLeftX, pierY, pierW, 7);
+    ctx.fillStyle = '#b87d45';
+    ctx.fillRect(pierLeftX, pierY, pierW, 2);
+
+    // Heavy wooden mooring bollards wrapped in rope at the pier edge
+    for (const bx of [pierLeftX + 6, pierLeftX + 42]) {
+      ctx.fillStyle = '#1c140f';
+      ctx.fillRect(bx, pierY - 7, 6, 8);
+      ctx.fillStyle = '#6e401d';
+      ctx.fillRect(bx + 1, pierY - 6, 4, 6);
+      ctx.fillStyle = '#d9b578';
+      ctx.fillRect(bx, pierY - 3, 6, 2);
+    }
+
+    // Warm Glowing Wrought-Iron Harbor Street Lamp + Crimson Valenhold Welcome Banner + Trade Crates
+    const lampX = pierLeftX + 24;
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(lampX, pierY - 22, 3, 22);
+    ctx.fillRect(lampX - 3, pierY - 23, 9, 2);
+    const lFlick = 0.8 + 0.2 * Math.sin(t * 12);
+    ctx.fillStyle = `rgba(253, 224, 71, ${(0.35 * lFlick).toFixed(2)})`;
     ctx.beginPath();
-    ctx.moveTo(-25, -4);
-    ctx.lineTo(27, -4);
-    ctx.lineTo(20, 6);
-    ctx.lineTo(-19, 6);
-    ctx.closePath();
+    ctx.arc(lampX + 1, pierY - 25, 11, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(lampX, pierY - 27, 3, 4);
 
-    // Darker lower keel plank
-    ctx.fillStyle = '#4c2a13';
-    ctx.fillRect(-19, 2, 39, 4);
+    // Stacked cargo crates & oak barrels waiting on Valenhold Harbor Quay
+    const crateX = pierLeftX + 56;
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(crateX, pierY - 10, 12, 10);
+    ctx.fillStyle = '#9c6232';
+    ctx.fillRect(crateX + 1, pierY - 9, 10, 8);
+    ctx.fillStyle = '#5c3518';
+    ctx.fillRect(crateX + 5, pierY - 9, 2, 8);
 
-    // Warm golden gunwale trim & bowsprit
-    ctx.fillStyle = '#eab308';
-    ctx.fillRect(-25, -5, 52, 2);
-    ctx.fillStyle = '#8b5e34';
-    ctx.fillRect(24, -7, 10, 2);
+    ctx.fillStyle = '#1c140f';
+    ctx.fillRect(crateX + 14, pierY - 9, 9, 9);
+    ctx.fillStyle = '#7a4722';
+    ctx.fillRect(crateX + 15, pierY - 8, 7, 7);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(crateX + 15, pierY - 6, 7, 1);
+    ctx.fillRect(crateX + 15, pierY - 3, 7, 1);
 
-    // Foam splash lapping at bow
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
-    ctx.fillRect(21, 4, 6, 2);
-    ctx.fillRect(25, 2, 3, 2);
-
-    ctx.restore();
+    // Fluttering red-and-gold Valenhold harbor welcome banner
+    const banX = pierLeftX + 82;
+    if (banX < W - 8) {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(banX, pierY - 24, 2, 24);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(banX + 2, pierY - 23, 9, 14);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(banX + 5, pierY - 19, 3, 6);
+      ctx.fillRect(banX + 4, pierY - 17, 5, 2);
+    }
   }
 }

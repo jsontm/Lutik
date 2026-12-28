@@ -62,6 +62,8 @@ export interface SceneryAtlas {
   coastalRocks: HTMLCanvasElement[];
   boatHull: HTMLCanvasElement;
   boatSail: HTMLCanvasElement;
+  boatHullWest: HTMLCanvasElement;
+  boatSailWest: HTMLCanvasElement;
   rowboat: HTMLCanvasElement;
 }
 
@@ -2190,134 +2192,442 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
 }
 
 /**
- * Ground-layer moored Valenhold Caravel / Sailboat hull, wooden boarding gangplank & open walkable plank deck.
- * Anchored in Starfall Isle's East Harbor (x=23.4..27.4, y=8.35..11.35) so heroes walk straight from the pier onto the deck!
+ * Ground-layer moored Valenhold Coastal Caravel hull (192x124, facing east; mirrored for Valenhold west berth).
+ * Floats cleanly in open harbor water immediately NORTH of the wooden pier, with sculpted 3/4 planked hull sides,
+ * brass portholes, raised stern quarterdeck & helm wheel, tapered prow & gilded bowsprit, iron anchor, cargo crates,
+ * a recessed iron-banded mast socket at (86, 44), twin hemp mooring lines tied to pier bollards, and a slatted boarding gangplank!
  */
+function mirrorCanvasX(src: HTMLCanvasElement): HTMLCanvasElement {
+  return makeCanvas(src.width, src.height, (ctx) => {
+    ctx.save();
+    ctx.translate(src.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(src, 0, 0);
+    ctx.restore();
+  });
+}
+
+function drawPixelLine(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  color: string,
+  thickness = 1
+): void {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  ctx.fillStyle = color;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = Math.round(x0 + (x1 - x0) * t);
+    const y = Math.round(y0 + (y1 - y0) * t);
+    ctx.fillRect(x, y, thickness, thickness);
+  }
+}
+
 function buildBoatHull(): HTMLCanvasElement {
-  return makeCanvas(128, 96, (ctx) => {
-    // Shimmering white-cyan sea foam & water wake lapping beneath the wooden hull
-    fillPixelEllipse(ctx, 68, 56, 52, 34, 'rgba(186, 230, 253, 0.28)');
-    fillPixelEllipse(ctx, 68, 54, 46, 28, 'rgba(224, 242, 254, 0.22)');
+  return makeCanvas(192, 124, (ctx) => {
+    const O = '#1c140f';
+    const deckCy = 44;
 
-    // Sturdy dark-outlined oak ship hull silhouette pointing east (left stern x=18, right tapered prow x=116)
-    // Outer dark ink hull border
-    fillPixelEllipse(ctx, 64, 52, 48, 28, '#1f1209');
-    // Tapered eastern bow prow & bowsprit beam extending right
-    px(ctx, 96, 44, '#1f1209', 20, 16);
-    px(ctx, 110, 47, '#1f1209', 16, 8);
-    // Rich dark cedar outer hull sides
-    fillPixelEllipse(ctx, 64, 51, 45, 25, '#6b3a19');
-    fillPixelEllipse(ctx, 64, 49, 44, 23, '#854a21');
-    // Highlighted top oak gunwale rim & golden trim stripe
-    fillPixelEllipse(ctx, 64, 48, 42, 21, '#a86532');
-    // Inner recessed walkable honey-oak planked ship deck (right where the player walks!)
-    fillPixelEllipse(ctx, 62, 48, 37, 17, '#c78c52');
-    fillPixelEllipse(ctx, 62, 48, 35, 15, '#d69d62');
-    // Horizontal plank seams across the walkable deck
-    for (let py = 36; py <= 60; py += 4) {
-      px(ctx, 29, py, '#9c6734', 66, 1);
+    // True medieval caravel beam curve (squared transom stern at x=18 -> full midship waist -> tapered pointed prow at x=156)
+    const halfBeam = (x: number): number => {
+      if (x < 18 || x > 156) return 0;
+      if (x < 40) {
+        const t = (x - 18) / 22;
+        return Math.round(16 + Math.sin(t * Math.PI * 0.5) * 7);
+      }
+      if (x <= 108) {
+        return 23;
+      }
+      const t = (x - 108) / 48;
+      return Math.max(2, Math.round(23 * Math.pow(1 - t, 1.45)));
+    };
+
+    const freeboardDepth = (x: number): number => {
+      if (x < 44) return 18; // Tall stern quarterdeck freeboard
+      if (x <= 116) return 15;
+      const t = (x - 116) / 40;
+      return Math.max(8, Math.round(15 - t * 5));
+    };
+
+    // 1. Soft dark ocean reflection + shimmering coastal seafoam hugging the hull waterline
+    for (let x = 14; x <= 162; x++) {
+      const hb = halfBeam(Math.max(18, Math.min(156, x)));
+      const fb = freeboardDepth(Math.max(18, Math.min(156, x)));
+      const waterY = deckCy + hb + fb;
+      const topW = deckCy - hb;
+      // Subtle northern waterline ripple halo
+      if (x >= 18 && x <= 156) {
+        px(ctx, x, topW - 3, 'rgba(186, 230, 253, 0.28)', 1, 2);
+      }
+      // Deep hull reflection shadow in blue harbor water beneath keel
+      px(ctx, x, waterY + 1, 'rgba(8, 26, 46, 0.44)', 1, 5);
+      px(ctx, x, waterY + 6, 'rgba(8, 26, 46, 0.22)', 1, 3);
+      // Crisp broken seafoam flecks hugging waterline edge
+      if (((x + 3) % 7) < 4) {
+        px(ctx, x, waterY + 1, 'rgba(224, 242, 254, 0.62)', 1, 2);
+      } else if (((x + 1) % 5) === 0) {
+        px(ctx, x, waterY + 3, 'rgba(125, 211, 252, 0.42)', 1, 1);
+      }
     }
-    // Vertical deck plank joints & nail dots
-    for (let px0 = 36; px0 <= 86; px0 += 12) {
-      px(ctx, px0, 36, '#9c6734', 1, 24);
+
+    // 2. Sculpted outer hull outline, curved 3/4 wooden freeboard side wall & recessed main deck!
+    for (let x = 18; x <= 156; x++) {
+      const hb = halfBeam(x);
+      const fb = freeboardDepth(x);
+      const topY = deckCy - hb;
+      const botY = deckCy + hb;
+      const waterY = botY + fb;
+
+      // Dark ink hull border (top gunwale to bottom waterline)
+      px(ctx, x, topY - 2, O, 1, waterY - topY + 4);
+
+      // Visible 3/4 South Wooden Freeboard Wall (planked cedar hull strakes + rub-rail + waterline)
+      for (let fy = 0; fy < fb; fy++) {
+        const py = botY + fy;
+        let col = '#663819';
+        if (fy === 0) col = '#c98d4a'; // Sunlit upper oak wale trim
+        else if (fy === 1) col = '#a1622d';
+        else if (fy === 2) col = '#3b1f0d'; // Shadow seam under rub-rail
+        else if (fy === 6 || fy === 10) col = '#3d200e'; // Horizontal cedar strake plank seams
+        else if (fy >= fb - 3) col = '#331b0c'; // Wet darkened waterline planks
+        else if (fy < 6) col = '#7a4521';
+        else col = '#5d3216';
+        // Subtle stern shadow & sunlit bow side lighting
+        if (x < 30 && fy > 2 && fy < fb - 2) col = '#4a2610';
+        px(ctx, x, py, col, 1, 1);
+      }
+
+      // Vertical hull rib timber rivets along freeboard
+      if (x > 24 && x < 142 && x % 14 === 0) {
+        px(ctx, x, botY + 3, '#301809', 1, Math.max(4, fb - 6));
+        px(ctx, x, botY + 1, '#e8be74', 1, 1);
+      }
+
+      // Outer thick oak gunwale rail (north & south)
+      px(ctx, x, topY, '#995d2d', 1, 4);
+      px(ctx, x, topY, '#c78a4b', 1, 1);
+      px(ctx, x, topY + 3, '#472711', 1, 1);
+
+      px(ctx, x, botY - 3, '#8c5327', 1, 3);
+      px(ctx, x, botY - 3, '#c78a4b', 1, 1);
+
+      // Recessed honey-oak planked ship deck inside gunwales
+      const innerTop = topY + 4;
+      const innerBot = botY - 4;
+      if (innerBot > innerTop) {
+        for (let py = innerTop; py <= innerBot; py++) {
+          const isPlankSeam = (py - deckCy) % 4 === 0;
+          const isRaisedQuarterdeck = x <= 46;
+          const isRaisedForecastle = x >= 122;
+          let deckCol = isRaisedQuarterdeck ? '#c99055' : isRaisedForecastle ? '#c2884d' : '#b87e45';
+          if (!isPlankSeam && ((py - deckCy + 40) % 8) < 4) {
+            deckCol = isRaisedQuarterdeck ? '#d49d62' : isRaisedForecastle ? '#cc9459' : '#c48b51';
+          }
+          if (isPlankSeam) deckCol = '#7d4d25';
+          // Subtle inner wall shadow beneath north gunwale
+          if (py <= innerTop + 1) deckCol = '#6e421d';
+          px(ctx, x, py, deckCol, 1, 1);
+        }
+        // Staggered vertical deck plank butt joints & wooden pegs
+        if (x > 22 && x < 148 && x % 13 === 0) {
+          for (let py = innerTop + 2; py < innerBot; py += 8) {
+            px(ctx, x, py, '#754620', 1, 4);
+          }
+        }
+      }
     }
-    // Raised gilded bowsprit timber & golden figurehead star at far right prow
-    px(ctx, 102, 48, '#784421', 21, 5);
-    px(ctx, 103, 48, '#b3743b', 19, 2);
-    px(ctx, 121, 47, '#f59e0b', 4, 6);
-    px(ctx, 122, 48, '#fef08a', 2, 3);
 
-    // Warm stern captain's rail & glowing golden harbor lantern at left-rear corner
-    px(ctx, 18, 33, '#4a2811', 6, 30);
-    px(ctx, 19, 34, '#8c5326', 4, 28);
-    px(ctx, 16, 31, '#f59e0b', 5, 6);
-    px(ctx, 17, 32, '#fef08a', 3, 4);
+    // Crisp dark vertical borders at squared stern transom & pointed bow stempost
+    px(ctx, 16, deckCy - 17, O, 2, 54);
+    px(ctx, 156, deckCy - 3, O, 3, 18);
 
-    // Broad timber Boarding Gangplank bridging seamlessly from the East Harbor Pier (x=0..28) right onto the deck!
-    px(ctx, 0, 38, '#1f1209', 30, 22);
-    px(ctx, 1, 40, '#8f592c', 28, 18);
-    px(ctx, 1, 40, '#c2834a', 28, 3);
-    px(ctx, 1, 55, '#663c1b', 28, 3);
-    for (let gx = 4; gx < 28; gx += 5) {
-      px(ctx, gx, 41, '#573215', 1, 16);
+    // 3. Three Recessed Brass Hull Portholes along the south freeboard wall!
+    for (const portX of [56, 86, 114]) {
+      const portY = deckCy + halfBeam(portX) + 7;
+      px(ctx, portX - 3, portY - 3, O, 7, 7);
+      px(ctx, portX - 2, portY - 2, '#c89128', 5, 5);
+      px(ctx, portX - 1, portY - 1, '#13263d', 3, 3);
+      px(ctx, portX - 1, portY - 1, '#60a5fa', 1, 1);
+      px(ctx, portX - 2, portY - 2, '#fde047', 2, 1);
     }
-    // Twin mooring ropes & brass bollards tying gangplank to deck
-    px(ctx, 24, 36, '#fde047', 3, 3);
-    px(ctx, 24, 59, '#fde047', 3, 3);
-    px(ctx, 4, 37, '#d4b483', 20, 2);
-    px(ctx, 4, 59, '#d4b483', 20, 2);
 
-    // Coiled golden hemp rope on front starboard deck
-    fillPixelEllipse(ctx, 88, 54, 5, 4, '#d9a441');
-    fillPixelEllipse(ctx, 88, 54, 3, 2, '#9c6734');
+    // 4. Raised Aft Captain's Quarterdeck (x=18..48): timber rail, steps, helm wheel, brass lantern & red-gold ensign
+    // Quarterdeck step bulkhead & twin companionway stairs
+    px(ctx, 46, deckCy - 19, O, 3, 38);
+    px(ctx, 47, deckCy - 18, '#6e401d', 2, 36);
+    for (const stairY of [deckCy - 12, deckCy + 6]) {
+      px(ctx, 48, stairY, O, 7, 8);
+      px(ctx, 49, stairY + 1, '#a66c38', 5, 6);
+      px(ctx, 51, stairY + 1, '#5e3618', 1, 6);
+      px(ctx, 53, stairY + 1, '#5e3618', 1, 6);
+    }
+    // Carved aft balustrade & corner posts
+    for (const ry of [deckCy - 15, deckCy - 5, deckCy + 5, deckCy + 14]) {
+      px(ctx, 18, ry, O, 4, 4);
+      px(ctx, 19, ry + 1, '#d99e38', 2, 2);
+    }
+    // Spoked Wooden Ship's Helm Wheel & Compass Binnacle (x=32, y=44)
+    px(ctx, 30, deckCy - 7, O, 6, 14);
+    px(ctx, 31, deckCy - 6, '#5c3417', 4, 12);
+    px(ctx, 32, deckCy - 5, '#b87639', 2, 10);
+    px(ctx, 32, deckCy - 1, '#fde047', 2, 2); // Brass hub
+    px(ctx, 37, deckCy - 4, O, 5, 8);
+    px(ctx, 38, deckCy - 3, '#6e401d', 3, 6);
+    px(ctx, 39, deckCy - 1, '#38bdf8', 1, 2); // Glowing compass dial
+    // Warm Glowing Brass Stern Cabin Lantern hanging off stern rail (left rear)
+    px(ctx, 10, deckCy - 12, O, 8, 9);
+    px(ctx, 11, deckCy - 11, '#854d1b', 6, 2);
+    px(ctx, 11, deckCy - 9, '#f59e0b', 6, 4);
+    px(ctx, 12, deckCy - 8, '#fef9c3', 4, 2);
+    px(ctx, 11, deckCy - 5, '#5c3417', 6, 1);
+    // Stern mini crimson-and-gold ensign flag
+    px(ctx, 14, deckCy + 4, O, 3, 12);
+    px(ctx, 4, deckCy + 6, O, 11, 7);
+    px(ctx, 5, deckCy + 7, '#b91c1c', 9, 5);
+    px(ctx, 5, deckCy + 8, '#ef4444', 8, 2);
+    px(ctx, 7, deckCy + 9, '#fde047', 4, 1);
+
+    // 5. Midship Deck Details: Iron-Banded Mast Socket at (86, 44), Cargo Hatch, Trade Crates & Coiled Rope!
+    // Heavy timber mast partners & iron-bolted mast collar right at (86, 44) — exact lock point for buildBoatSail()!
+    px(ctx, 78, deckCy - 7, O, 16, 14);
+    px(ctx, 79, deckCy - 6, '#6e401d', 14, 12);
+    px(ctx, 80, deckCy - 5, '#8f592c', 12, 10);
+    px(ctx, 81, deckCy - 4, O, 10, 8);
+    px(ctx, 82, deckCy - 3, '#475569', 8, 6); // Iron mast collar ring
+    px(ctx, 83, deckCy - 2, '#1f1209', 6, 4); // Socket opening
+
+    // Slatted Cargo Hold Grate Hatch (x=98..116, y=38..50)
+    px(ctx, 98, deckCy - 7, O, 18, 14);
+    px(ctx, 99, deckCy - 6, '#7a4923', 16, 12);
+    px(ctx, 101, deckCy - 4, '#24140a', 12, 8);
+    for (let hx = 103; hx <= 111; hx += 3) {
+      px(ctx, hx, deckCy - 4, '#8c562b', 1, 8);
+    }
+    px(ctx, 101, deckCy - 1, '#8c562b', 12, 1);
+
+    // Strapped Trade Crates & Sea Barrel on North Midship Deck
+    px(ctx, 54, deckCy - 16, O, 11, 10);
+    px(ctx, 55, deckCy - 15, '#9c6332', 9, 8);
+    px(ctx, 55, deckCy - 15, '#c78c52', 9, 2);
+    px(ctx, 59, deckCy - 15, '#593316', 1, 8);
+    px(ctx, 66, deckCy - 15, O, 9, 9);
+    px(ctx, 67, deckCy - 14, '#7d4922', 7, 7);
+    px(ctx, 67, deckCy - 12, '#475569', 7, 1);
+    px(ctx, 67, deckCy - 9, '#475569', 7, 1);
+
+    // Coiled Golden Hemp Rope on Fore-Starboard Deck
+    fillPixelEllipse(ctx, 115, deckCy + 11, 5, 4, O);
+    fillPixelEllipse(ctx, 115, deckCy + 11, 4, 3, '#d9a441');
+    fillPixelEllipse(ctx, 115, deckCy + 11, 2, 1, '#8f5b22');
+
+    // 6. Raised Forecastle, Hanging Iron Anchor & Angled Gilded Bowsprit Prow (x=122..188)!
+    px(ctx, 122, deckCy - 16, O, 2, 32);
+    // Capstan windlass on foredeck
+    px(ctx, 128, deckCy - 4, O, 8, 8);
+    px(ctx, 129, deckCy - 3, '#8c562b', 6, 6);
+    px(ctx, 130, deckCy - 2, '#d49a5a', 4, 2);
+    // Heavy iron anchor hanging over the south bow cathead
+    px(ctx, 134, deckCy + 15, O, 4, 12);
+    px(ctx, 135, deckCy + 16, '#64748b', 2, 10);
+    px(ctx, 132, deckCy + 23, O, 8, 4);
+    px(ctx, 133, deckCy + 24, '#94a3b8', 6, 2);
+    px(ctx, 134, deckCy + 14, '#cbd5e1', 4, 2);
+    // Sturdy Angled Oak Bowsprit Timber + Golden Valenhold Star Figurehead extending east over water
+    drawPixelLine(ctx, 145, deckCy, 185, deckCy - 6, O, 7);
+    drawPixelLine(ctx, 146, deckCy + 1, 184, deckCy - 5, '#784421', 5);
+    drawPixelLine(ctx, 147, deckCy + 1, 184, deckCy - 5, '#b8763e', 2);
+    // Iron bowsprit collars
+    px(ctx, 158, deckCy - 2, '#475569', 2, 6);
+    px(ctx, 171, deckCy - 4, '#475569', 2, 6);
+    // Golden figurehead prow crest
+    px(ctx, 182, deckCy - 8, O, 7, 7);
+    px(ctx, 183, deckCy - 7, '#f59e0b', 5, 5);
+    px(ctx, 184, deckCy - 6, '#fef08a', 3, 3);
+
+    // 7. South Dockside Waist Boarding Cutout + Slatted Oak Boarding Gangplank bridging across water onto the pier!
+    // Cut open the south gunwale rim at x=68..90 so the gangplank connects cleanly onto the deck!
+    px(ctx, 68, deckCy + 20, '#b87e45', 22, 4);
+    px(ctx, 68, deckCy + 21, '#7d4d25', 22, 1);
+
+    // Dark plank shadow cast onto the harbor water beneath the gangplank
+    px(ctx, 70, 84, 'rgba(7, 22, 38, 0.38)', 22, 24);
+
+    // Wide Slatted Timber Boarding Gangplank (x=66..92, y=64..116)
+    px(ctx, 66, 64, O, 26, 52);
+    px(ctx, 68, 65, '#8c562b', 22, 50);
+    // Left & right raised oak edge stringers
+    px(ctx, 68, 65, '#b8783e', 3, 50);
+    px(ctx, 87, 65, '#6b3e1c', 3, 50);
+    // Individual horizontal cross-slats with sunlit bevels
+    for (let gy = 68; gy <= 111; gy += 5) {
+      px(ctx, 71, gy, '#4f2c13', 16, 1);
+      px(ctx, 71, gy + 1, '#c78c52', 16, 2);
+      px(ctx, 71, gy + 3, '#a66b38', 16, 2);
+    }
+    // 4 Vertical Stanchion Posts & Twin Hemp Hand-Ropes flanking the gangplank
+    for (const sx of [66, 90]) {
+      drawPixelLine(ctx, sx, 64, sx, 111, '#d9bc86', 2);
+      for (const sy of [64, 86, 108]) {
+        px(ctx, sx - 1, sy - 3, O, 4, 7);
+        px(ctx, sx, sy - 2, '#7d4922', 2, 5);
+        px(ctx, sx, sy - 2, '#eab308', 2, 1);
+      }
+    }
+
+    // 8. Twin Heavy Timber Pier Mooring Bollards + Taut Braided Hemp Mooring Lines tying Bow & Stern to the Pier!
+    // Left (Aft) Mooring Line: ship aft cleat (36, 67) -> pier bollard (28, 108)
+    drawPixelLine(ctx, 36, 68, 28, 109, O, 4);
+    drawPixelLine(ctx, 36, 68, 28, 108, '#d4b078', 2);
+    drawPixelLine(ctx, 37, 69, 29, 109, '#9c7844', 1);
+    // Right (Fore) Mooring Line: ship fore cleat (124, 65) -> pier bollard (134, 108)
+    drawPixelLine(ctx, 124, 66, 134, 109, O, 4);
+    drawPixelLine(ctx, 124, 66, 134, 108, '#d4b078', 2);
+    drawPixelLine(ctx, 125, 67, 135, 109, '#9c7844', 1);
+
+    // Brass shipboard mooring cleats
+    for (const [cx, cy] of [
+      [34, 64],
+      [122, 62]
+    ] as const) {
+      px(ctx, cx, cy, O, 6, 4);
+      px(ctx, cx + 1, cy + 1, '#fde047', 4, 2);
+    }
+
+    // Heavy Timber Pier Mooring Bollards wrapped in coiled hemp rope (planted right on the pier edge!)
+    for (const [bx, by] of [
+      [23, 104],
+      [129, 104]
+    ] as const) {
+      px(ctx, bx - 1, by + 9, 'rgba(15, 10, 6, 0.45)', 12, 4);
+      px(ctx, bx, by, O, 10, 12);
+      px(ctx, bx + 1, by + 1, '#5c3518', 8, 10);
+      px(ctx, bx + 2, by + 1, '#8c562b', 4, 9);
+      // Rounded iron cap atop bollard
+      px(ctx, bx + 1, by, '#a16b3b', 8, 2);
+      // Coiled rope wraps around bollard waist
+      px(ctx, bx, by + 5, O, 10, 5);
+      px(ctx, bx + 1, by + 6, '#d9b578', 8, 3);
+      px(ctx, bx + 1, by + 7, '#a88248', 8, 1);
+    }
   });
 }
 
 /**
- * Foreground mast, billowing cream canvas sail with Valenhold golden crest & fluttering pennant.
- * Y-sorted above the northern gunwale so the player stands clearly visible on deck in front of the mast!
+ * Grounded foreground caravel mast, crow's nest, ratline shrouds, stays & billowing Valenhold-crested mainsail (192x136).
+ * Pixel (86, 128) aligns EXACTLY with the iron-banded mast collar at (86, 44) on buildBoatHull() — zero floating gap!
  */
 function buildBoatSail(): HTMLCanvasElement {
-  return makeCanvas(128, 112, (ctx) => {
-    // Tall sturdy central oak mast rising from the northern midship deck (x=64, y=14..102)
-    px(ctx, 60, 12, '#1f1209', 8, 92);
-    px(ctx, 62, 13, '#784421', 4, 90);
-    px(ctx, 62, 13, '#a66533', 2, 88);
+  return makeCanvas(192, 136, (ctx) => {
+    const O = '#1c140f';
+    const mastX = 86;
 
-    // Rigging shrouds & stays anchoring mast to bow & stern
-    ctx.strokeStyle = 'rgba(218, 198, 160, 0.72)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(64, 18);
-    ctx.lineTo(116, 98);
-    ctx.moveTo(64, 22);
-    ctx.lineTo(24, 96);
-    ctx.stroke();
+    // 1. Anchored Fore-Stay (masthead -> bowsprit tip), Back-Stay (masthead -> stern rail) & Ratline Shrouds (mast -> gunwales!)
+    drawPixelLine(ctx, mastX + 1, 18, 178, 122, 'rgba(42, 28, 16, 0.72)', 2);
+    drawPixelLine(ctx, mastX + 1, 18, 178, 121, 'rgba(220, 198, 158, 0.78)', 1);
+    drawPixelLine(ctx, mastX - 1, 20, 24, 114, 'rgba(42, 28, 16, 0.72)', 2);
+    drawPixelLine(ctx, mastX - 1, 20, 24, 113, 'rgba(220, 198, 158, 0.78)', 1);
 
-    // Wooden upper & lower yardarms
-    px(ctx, 30, 24, '#1f1209', 68, 6);
-    px(ctx, 31, 25, '#8c5527', 66, 4);
-    px(ctx, 31, 25, '#b8763e', 66, 1);
+    // Port & Starboard Ratline Shroud Ladders descending from crow's nest right onto the deck gunwales!
+    drawPixelLine(ctx, mastX - 5, 32, 54, 124, '#3b2414', 2);
+    drawPixelLine(ctx, mastX - 2, 32, 66, 124, '#5e3c22', 1);
+    drawPixelLine(ctx, mastX + 5, 32, 118, 124, '#3b2414', 2);
+    drawPixelLine(ctx, mastX + 2, 32, 106, 124, '#5e3c22', 1);
+    for (let rung = 0; rung < 9; rung++) {
+      const t = (rung + 1) / 10;
+      const ry = Math.round(34 + t * 86);
+      const lx1 = Math.round(mastX - 5 + (54 - (mastX - 5)) * t);
+      const lx2 = Math.round(mastX - 2 + (66 - (mastX - 2)) * t);
+      px(ctx, lx1, ry, '#8f6942', Math.max(2, lx2 - lx1 + 1), 1);
+      const rx1 = Math.round(mastX + 2 + (106 - (mastX + 2)) * t);
+      const rx2 = Math.round(mastX + 5 + (118 - (mastX + 5)) * t);
+      px(ctx, rx1, ry, '#8f6942', Math.max(2, rx2 - rx1 + 1), 1);
+    }
 
-    // Billowing cream canvas mainsail curving eastward in the ocean breeze!
-    for (let row = 0; row < 54; row++) {
-      const t = row / 53;
-      const curve = Math.sin(t * Math.PI) * 14;
-      const y = 29 + row;
-      const left = Math.round(34 + curve * 0.45);
-      const right = Math.round(96 + curve);
+    // 2. Sturdy Central Weathered Pine Mast seated FIRMLY down into pixel (86, 128)!
+    px(ctx, mastX - 4, 10, O, 9, 120);
+    px(ctx, mastX - 3, 11, '#6e401d', 7, 118);
+    px(ctx, mastX - 2, 11, '#9c6234', 3, 117);
+    px(ctx, mastX + 2, 11, '#4a2811', 2, 117);
+    // Iron mast bands & belaying collar near deck
+    for (const bandY of [40, 96, 114, 123]) {
+      px(ctx, mastX - 4, bandY, '#1f2937', 9, 3);
+      px(ctx, mastX - 3, bandY + 1, '#64748b', 7, 1);
+    }
+
+    // 3. Wooden Upper Yardarm Spar (y=34) & Lookout Crow's Nest Basket (y=24..32)
+    px(ctx, 42, 34, O, 88, 6);
+    px(ctx, 43, 35, '#784421', 86, 4);
+    px(ctx, 43, 35, '#b8763e', 86, 1);
+    // Yardarm iron end-caps
+    px(ctx, 42, 34, '#475569', 3, 6);
+    px(ctx, 127, 34, '#475569', 3, 6);
+
+    // Crow's Nest Basket
+    px(ctx, mastX - 10, 24, O, 21, 9);
+    px(ctx, mastX - 9, 25, '#8c562b', 19, 7);
+    px(ctx, mastX - 9, 25, '#c78c52', 19, 2);
+    px(ctx, mastX - 8, 29, '#593316', 17, 2);
+    for (let cx = mastX - 6; cx <= mastX + 6; cx += 4) {
+      px(ctx, cx, 26, '#4a2811', 1, 5);
+    }
+
+    // 4. Billowing Stitched Cream & Royal-Blue Valenhold Mainsail (y=39..96, softly puffing east)
+    const sailRows = 56;
+    for (let row = 0; row < sailRows; row++) {
+      const t = row / (sailRows - 1);
+      const belly = Math.sin(t * Math.PI) * 14;
+      const y = 39 + row;
+      const left = Math.round(46 + belly * 0.35);
+      const right = Math.round(124 + belly);
       const w = right - left;
-      px(ctx, left - 2, y, '#241a12', w + 4, 1);
-      px(ctx, left, y, '#f5ecd4', w, 1);
-      // Warm sunlit belly highlight & shaded left edge fold
-      px(ctx, left, y, '#d4c39e', Math.max(4, Math.round(w * 0.22)), 1);
-      px(ctx, left + Math.round(w * 0.45), y, '#fffbf0', Math.max(6, Math.round(w * 0.3)), 1);
-      // Subtle horizontal stitched sail panels
-      if (row === 18 || row === 36) {
-        px(ctx, left + 1, y, '#c4b189', w - 2, 1);
+
+      // Crisp dark outline around sail cloth
+      px(ctx, left - 2, y, O, w + 4, 1);
+      // Royal blue maritime stripes near top & bottom borders (matching Dawnrunner & Valenhold heraldry!)
+      const isBlueBand = (row >= 5 && row <= 9) || (row >= 46 && row <= 50);
+      const baseCol = isBlueBand ? '#1e4b85' : '#efe3c6';
+      const shadeCol = isBlueBand ? '#15345e' : '#c9b68e';
+      const hiCol = isBlueBand ? '#2f6bb5' : '#fffaf0';
+      px(ctx, left, y, baseCol, w, 1);
+      px(ctx, left, y, shadeCol, Math.max(5, Math.round(w * 0.2)), 1);
+      px(ctx, left + Math.round(w * 0.44), y, hiCol, Math.max(8, Math.round(w * 0.3)), 1);
+
+      // Subtle horizontal canvas seam stitches
+      if (row === 19 || row === 37) {
+        px(ctx, left + 1, y, '#bda982', w - 2, 1);
       }
     }
-    // Lower wooden boom holding the foot of the sail
-    px(ctx, 33, 82, '#1f1209', 66, 5);
-    px(ctx, 34, 83, '#784421', 64, 3);
 
-    // Proud Valenhold Golden Star & Royal Blue Emblem painted on the billowing sail!
-    const ex = 72;
-    const ey = 54;
-    fillPixelEllipse(ctx, ex, ey, 11, 11, '#1e3a8a');
-    fillPixelEllipse(ctx, ex, ey, 9, 9, '#2563eb');
+    // Lower wooden boom holding the sail foot + clew sheet ropes tied down toward midship deck!
+    px(ctx, 45, 95, O, 82, 5);
+    px(ctx, 46, 96, '#784421', 80, 3);
+    px(ctx, 46, 96, '#a66836', 80, 1);
+    drawPixelLine(ctx, 49, 99, 64, 121, '#c9ad78', 1);
+    drawPixelLine(ctx, 123, 99, 108, 121, '#c9ad78', 1);
+
+    // 5. Crisp Royal Blue & Golden Valenhold Sun-Star Crest painted on the center of the mainsail!
+    const ex = 94;
+    const ey = 66;
+    fillPixelEllipse(ctx, ex, ey, 12, 12, O);
+    fillPixelEllipse(ctx, ex, ey, 10, 10, '#1e3a8a');
+    fillPixelEllipse(ctx, ex, ey, 8, 8, '#2563eb');
     px(ctx, ex - 2, ey - 7, '#fde047', 4, 14);
     px(ctx, ex - 7, ey - 2, '#fde047', 14, 4);
     px(ctx, ex - 4, ey - 4, '#f59e0b', 8, 8);
     px(ctx, ex - 2, ey - 2, '#fef9c3', 4, 4);
 
-    // Crow's nest wooden basket & fluttering crimson-gold Valenhold masthead pennant!
-    px(ctx, 56, 19, '#1f1209', 16, 6);
-    px(ctx, 57, 20, '#9c6234', 14, 4);
-    px(ctx, 64, 5, '#1f1209', 24, 9);
-    px(ctx, 65, 6, '#b91c1c', 21, 7);
-    px(ctx, 65, 7, '#ef4444', 18, 3);
-    px(ctx, 68, 8, '#fde047', 10, 2);
+    // 6. Fluttering Crimson-and-Gold Valenhold Masthead Pennant atop the mast!
+    px(ctx, mastX - 2, 6, O, 5, 5);
+    px(ctx, mastX - 1, 7, '#fde047', 3, 3);
+    px(ctx, mastX + 3, 7, O, 28, 9);
+    px(ctx, mastX + 4, 8, '#b91c1c', 25, 7);
+    px(ctx, mastX + 4, 9, '#ef4444', 22, 3);
+    px(ctx, mastX + 8, 10, '#fde047', 12, 2);
+    // Swallow-tail pennant tip notch
+    ctx.clearRect(mastX + 27, 10, 4, 3);
   });
 }
 
@@ -2588,6 +2898,8 @@ export function buildSceneryAtlas(): SceneryAtlas {
   const lairEntrances = buildLairEntranceSprites();
   const meadowRocks = buildBiomeRockVariants(false);
   const coastalRocks = buildBiomeRockVariants(true);
+  const boatHull = buildBoatHull();
+  const boatSail = buildBoatSail();
   return {
     buildings: buildUniqueBuildings(),
     brazierFrames: buildBrazierFrames(),
@@ -2596,8 +2908,10 @@ export function buildSceneryAtlas(): SceneryAtlas {
     lairEntrances,
     meadowRocks,
     coastalRocks,
-    boatHull: buildBoatHull(),
-    boatSail: buildBoatSail(),
+    boatHull,
+    boatSail,
+    boatHullWest: mirrorCanvasX(boatHull),
+    boatSailWest: mirrorCanvasX(boatSail),
     rowboat: buildRowboat()
   };
 }

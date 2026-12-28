@@ -144,7 +144,7 @@ import { WorldRenderer } from './renderer';
 import { SkillingMiniGameController } from './skillingMiniGame';
 import { SpriteAtlas } from './sprites';
 import type { StarfallIntroOverlay } from './starfallIntro';
-import type { StarfallSailCutsceneOverlay } from './starfallSailCutscene';
+import { StarfallSailCutsceneOverlay } from './starfallSailCutscene';
 import {
   getAbilityVisual,
   getBasicAttackVisual,
@@ -1104,32 +1104,32 @@ const starfallIntro = {
 };
 
 let starfallSailInstance: StarfallSailCutsceneOverlay | null = null;
-let starfallSailLoadSeq = 0;
 const starfallSailCutscene = {
   show(player: PlayerState): void {
-    const seq = ++starfallSailLoadSeq;
-    if (starfallSailInstance) {
-      starfallSailInstance.show(player);
-      return;
-    }
-    void import('./starfallSailCutscene').then(({ StarfallSailCutsceneOverlay }) => {
-      if (!starfallSailInstance) {
-        starfallSailInstance = new StarfallSailCutsceneOverlay({
+    if (!starfallSailInstance) {
+      starfallSailInstance = new StarfallSailCutsceneOverlay(
+        {
           overlay: document.getElementById('starfall-sail-overlay')!,
           canvas: document.getElementById('starfall-sail-canvas') as HTMLCanvasElement,
+          card: document.getElementById('starfall-sail-card')!,
           kickerEl: document.getElementById('starfall-sail-kicker')!,
           titleEl: document.getElementById('starfall-sail-title')!,
           subEl: document.getElementById('starfall-sail-sub')!,
+          nextBtn: document.getElementById('btn-starfall-sail-next') as HTMLButtonElement,
           skipBtn: document.getElementById('btn-starfall-sail-skip') as HTMLButtonElement
-        });
-      }
-      if (seq === starfallSailLoadSeq) {
-        starfallSailInstance.show(player);
-      }
-    });
+        },
+        () => {
+          if (currentMap?.id === 'valenhold') {
+            triggerZoneTransition(currentMap.name, currentMap.subtitle, currentMap.id);
+            showToast('Welcome ashore at Valenhold Haven Harbor!', 'success');
+          }
+          scheduleTutorialArrowSync();
+        }
+      );
+    }
+    starfallSailInstance.show(player);
   },
   hideImmediate(): void {
-    starfallSailLoadSeq++;
     starfallSailInstance?.hideImmediate();
   },
   isActive(): boolean {
@@ -3644,10 +3644,9 @@ network.subscribe((msg: ServerMessage) => {
       syncMusicUi();
       updateHud();
       updateDeathRecapOverlay();
-      showToast(
-        sailedFromTutorial ? 'Arrived at Valenhold Haven Harbor!' : `Entered ${msg.map.name}`,
-        'info'
-      );
+      if (!sailedFromTutorial) {
+        showToast(`Entered ${msg.map.name}`, 'info');
+      }
       break;
     }
 

@@ -3236,23 +3236,23 @@ export class WorldRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Moored Valenhold Sailboat Hull & Boarding Deck (Starfall Harbor East Pier + Valenhold Haven West Harbor Dock!)
-    const boatBobPx = Math.sin(now / 650) * 1.6;
+    // Moored Valenhold Caravel Hull, Mooring Lines & Gangplank (floating in open harbor water north of each wooden pier!)
+    const boatBobPx = Math.sin(now / 680) * 1.4;
     if (this.map.id === 'tutorial_harbor') {
       ctx.drawImage(
         this.sharp(sceneryAtlas.boatHull),
-        29.85 * ts,
-        11.45 * ts + boatBobPx,
-        4.0 * ts,
-        3.0 * ts
+        27.6 * ts,
+        10.75 * ts + boatBobPx,
+        5.4 * ts,
+        3.4875 * ts
       );
     } else if (isValenhold) {
       ctx.drawImage(
-        this.sharp(sceneryAtlas.boatHull),
-        1.45 * ts,
-        27.45 * ts + boatBobPx,
-        4.0 * ts,
-        3.0 * ts
+        this.sharp(sceneryAtlas.boatHullWest),
+        2.0 * ts,
+        24.75 * ts + boatBobPx,
+        5.4 * ts,
+        3.4875 * ts
       );
     }
 
@@ -4742,30 +4742,30 @@ export class WorldRenderer {
       }
     }
 
-    // Moored Sailboat Foreground Mast & Billowing Sail (Starfall Harbor East Pier + Valenhold Haven West Harbor Dock!)
+    // Moored Caravel Foreground Mast, Shrouds & Billowing Sail (seated directly into deck mast collar at y=shipY+1.2375*ts!)
     if (this.map.id === 'tutorial_harbor') {
       yItems.push({
-        sortY: 11.92 * ts,
+        sortY: 12.35 * ts,
         draw: () => {
           ctx.drawImage(
             this.sharp(sceneryAtlas.boatSail),
-            29.85 * ts,
-            8.8 * ts + boatBobPx,
-            4.0 * ts,
-            3.5 * ts
+            27.6 * ts,
+            (10.75 - 2.3625) * ts + boatBobPx,
+            5.4 * ts,
+            3.825 * ts
           );
         }
       });
     } else if (isValenhold) {
       yItems.push({
-        sortY: 27.92 * ts,
+        sortY: 26.35 * ts,
         draw: () => {
           ctx.drawImage(
-            this.sharp(sceneryAtlas.boatSail),
-            1.45 * ts,
-            24.8 * ts + boatBobPx,
-            4.0 * ts,
-            3.5 * ts
+            this.sharp(sceneryAtlas.boatSailWest),
+            2.0 * ts,
+            (24.75 - 2.3625) * ts + boatBobPx,
+            5.4 * ts,
+            3.825 * ts
           );
         }
       });
@@ -5086,35 +5086,17 @@ export class WorldRenderer {
     const signpostTheme = getZoneSignpostTheme(this.map);
     const doorEnterIcon = getPixelIconCanvas('door_enter');
     const boatSailIcon = getPixelIconCanvas('sail');
-    if (isValenhold) {
-      const harborDist = Math.hypot(selfPos.x - 6.5, selfPos.y - 28.5);
-      if (harborDist <= 14) {
-        labelDraws.push(() => {
-          ctx.save();
-          ctx.globalAlpha = harborDist <= 8 ? 0.92 : 0.65;
-          this.drawWorldLabel(
-            ctx,
-            'Valenhold Harbor Dock',
-            4.25 * ts,
-            24.65 * ts + boatBobPx,
-            '#e9d9b4',
-            boatSailIcon
-          );
-          ctx.restore();
-        });
-      }
-    }
     for (const portal of this.snapshot.portals) {
       if (portal.style === 'boat') {
         const readyToSail = !this.self?.tutorial || this.self.tutorial.step === 'depart' || this.self.tutorial.completed;
-        const cx = 31.35 * ts;
-        const labelY = 15.15 * ts + boatBobPx;
+        const cx = 30.25 * ts;
+        const labelY = 16.35 * ts;
         labelDraws.push(() => {
           ctx.save();
           ctx.globalAlpha = readyToSail ? 0.98 : 0.78;
           this.drawWorldLabel(
             ctx,
-            readyToSail ? 'Board Boat → Valenhold' : 'Valenhold Sailboat',
+            readyToSail ? 'Board Ship → Valenhold' : 'Valenhold Caravel',
             cx,
             labelY,
             readyToSail ? '#fde047' : '#e2d7be',

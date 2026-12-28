@@ -245,13 +245,14 @@ function buildValenhold(): ZoneBlueprint {
   // Mira's Royal Boutique Plaza + continuous stone promenade connecting Harbor Quay -> Boutique -> Grand Exchange
   paintRect(tiles, 10, 23, 20, 25, 'stone');
   paintRect(tiles, 13, 21, 15, 22, 'wall');
-  // Southwest Harbor Cove opening to the western sea + Fishing Jetty + Solid Stone Harbor Seawall Quay
+  // Southwest Harbor Cove opening to the western sea + Fishing Jetty + Grand Stone Harbor Seawall Quay
   paintRect(tiles, 0, 24, 9, 31, 'water');
   // Northern fishing jetty (Village Pond Lv.1 spot sits in water at x=8, y=25 right off the jetty!)
   tiles[25][9] = 'bridge';
-  // Valenhold Harbor Dock (wooden pier at x=5..10, y=28..29) bolted directly onto the stone seawall quay
-  paintRect(tiles, 5, 28, 10, 29, 'bridge');
-  paintRect(tiles, 10, 24, 11, 30, 'stone');
+  // Valenhold Harbor Pier (x=3..10, y=28..29) bolted onto the stone seawall quay; Valenhold Caravel floats broadside north of pier in open water!
+  paintRect(tiles, 3, 28, 10, 29, 'bridge');
+  paintRect(tiles, 10, 24, 12, 30, 'stone');
+  paintRect(tiles, 12, 26, 13, 29, 'stone');
 
   // 7. South-Central Brick Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
   paintRect(tiles, 17, 19, 20, 22, 'stone');
@@ -452,7 +453,7 @@ function buildValenhold(): ZoneBlueprint {
         makeTreeNode('tree_valenhold_oak_4', 'oak_tree', 17, 2, 'North Terrace Oak (Lv.1)'),
         makeTreeNode('tree_valenhold_oak_5', 'oak_tree', 41, 2, 'East Garden Oak (Lv.1)'),
         makeTreeNode('tree_valenhold_oak_6', 'oak_tree', 41, 12, 'East Road Oak (Lv.1)'),
-        makeTreeNode('tree_valenhold_oak_7', 'oak_tree', 13, 29, 'Harbor Park Oak (Lv.1)'),
+        makeTreeNode('tree_valenhold_oak_7', 'oak_tree', 15, 29, 'Harbor Park Oak (Lv.1)'),
         makeTreeNode('tree_valenhold_oak_8', 'oak_tree', 42, 23, 'Barracks Oak (Lv.1)')
       ],
       portals: [
@@ -5585,8 +5586,8 @@ function buildTutorialHarbor(): ZoneBlueprint {
     [13, 9]
   ], 1, 'path');
 
-  // Grand East Harbor Pier (x=27..30) bolted straight onto the stone quay + Moored Valenhold Sailboat Deck (x=31..33)
-  paintRect(tiles, 27, 12, 33, 14, 'bridge');
+  // Grand East Harbor Timber Pier (x=27..32, y=14..15); Valenhold Caravel floats broadside in open water north of the pier (y=11..13) with gangplank landing at (30, 14)!
+  paintRect(tiles, 27, 14, 32, 15, 'bridge');
 
   return {
     map: {
@@ -5653,13 +5654,13 @@ function buildTutorialHarbor(): ZoneBlueprint {
         },
         {
           id: 'portal_tutorial_to_valenhold',
-          x: 31,
-          y: 13,
-          label: 'Valenhold Sailboat',
+          x: 30,
+          y: 14,
+          label: 'Valenhold Caravel',
           targetZoneId: 'valenhold',
           targetX: VALENHOLD_HARBOR_SPAWN.x,
           targetY: VALENHOLD_HARBOR_SPAWN.y,
-          rect: { minX: 30.8, maxX: 33.8, minY: 11.8, maxY: 14.8 },
+          rect: { minX: 28.9, maxX: 31.8, minY: 13.6, maxY: 15.2 },
           edge: 'east',
           style: 'boat'
         }
