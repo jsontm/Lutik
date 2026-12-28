@@ -3954,7 +3954,9 @@ network.subscribe((msg: ServerMessage) => {
       if (openWindows.size > 0) closeGameModal();
       activeToolSwapPrompt = null;
       updateToolSwapPill();
-      const fishNode = renderer.map?.resourceNodes?.find((n) => n.id === msg.session.nodeId);
+      const fishNode =
+        renderer.snapshot?.resourceNodes?.find((n) => n.id === msg.session.nodeId) ??
+        renderer.map?.resourceNodes?.find((n) => n.id === msg.session.nodeId);
       const targetPos = fishNode
         ? { x: fishNode.x, y: fishNode.y }
         : typeof selfPlayer?.skillTargetX === 'number' && typeof selfPlayer?.skillTargetY === 'number'
@@ -3981,9 +3983,10 @@ network.subscribe((msg: ServerMessage) => {
       skillingUi.endFishing(msg.reason, msg.fishName, msg.xp, {
         bagFull: msg.bagFull,
         bagUsed: msg.bagUsed,
-        bagMax: msg.bagMax
+        bagMax: msg.bagMax,
+        spotMoved: msg.spotMoved
       });
-      if (msg.reason === 'canceled') {
+      if (msg.reason === 'canceled' || msg.reason === 'moved' || msg.spotMoved) {
         skillingUi.scheduleHaulAutoHide(2600);
       }
       scheduleSkillingBarAutoHide();

@@ -1,5 +1,6 @@
-import { isBoxWalkable } from './maps.js';
+import { findBestResourceGatherSpot, getPortalRect, isBoxWalkable } from './zoneMetadata.js';
 import type { ZoneMapData } from './types.js';
+import { getWorldPropColliders, getZoneWorldProps } from './worldProps.js';
 
 export interface GridPoint {
   x: number;
@@ -150,3 +151,158 @@ export function findPath(
   path.reverse();
   return path;
 }
+
+/**
+ * Computes all valid shoreline liquid tiles within the same connected pond, river, or cove
+ * that a fishing spot may relocate to around its home tile `(originX, originY)`.
+ *
+ * Guarantees:
+ * - Every candidate stays strictly on the same liquid tile type (`'water'` or `'lava_crack'`),
+ *   while allowing the school to swim beneath wooden `'bridge'` piers in the same body of water.
+ * - Every candidate has an adjacent walkable shoreline/pier tile that is actually reachable on foot
+ *   from the spot's original shoreline (never stranding fish on land, deep water, or fenced-off islands).
+ * - Excludes map borders, portal zones, buildings, and solid water props (boats, boulders, pillars).
+ */
+export function computeFishingSpotMoveCandidates(
+  map: ZoneMapData,
+  originX: number,
+  originY: number,
+  maxRadius = 7
+): GridPoint[] {
+  const ox = Math.round(originX);
+  const oy = Math.round(originY);
+  const originTile = map.tiles[oy]?.[ox];
+  if (originTile !== 'water' && originTile !== 'lava_crack') {
+    return [{ x: ox, y: oy }];
+  }
+
+  const width = map.width;
+  const height = map.height;
+  const total = width * height;
+  if (total <= 0) return [{ x: ox, y: oy }];
+
+  // 1. Flood-fill walkable shoreline/pier tiles connected to the fishing spot's original gather spot
+  // so every relocated candidate is guaranteed reachable on foot from the same bank/dock.
+  const homeShore = findBestResourceGatherSpot(map, { kind: 'fishing_spot', x: ox, y: oy }, ox, oy);
+  const reachableLand = new Uint8Array(total);
+  if (homeShore) {
+    const sx = Math.round(homeShore.x);
+    const sy = Math.round(homeShore.y);
+    const maxShoreSteps = Math.max(24, Math.ceil(maxRadius * 5));
+    const maxShoreRadius = maxRadius + 8;
+    const landQueueX: number[] = [];
+    const landQueueY: number[] = [];
+    const landQueueDist: number[] = [];
+    if (sx >= 0 && sy >= 0 && sx < width && sy < height) {
+      reachableLand[sy * width + sx] = 1;
+      landQueueX.push(sx);
+      landQueueY.push(sy);
+      landQueueDist.push(0);
+    }
+    for (let head = 0; head < landQueueX.length; head++) {
+      const cx = landQueueX[head]!;
+      const cy = landQueueY[head]!;
+      const dist = landQueueDist[head]!;
+      if (dist >= maxShoreSteps) continue;
+      for (const d of DIRS) {
+        const nx = cx + d.x;
+        const ny = cy + d.y;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const nk = ny * width + nx;
+        if (reachableLand[nk]) continue;
+        if (Math.hypot(nx - ox, ny - oy) > maxShoreRadius) continue;
+        if (!isBoxWalkable(map, nx, ny)) continue;
+        reachableLand[nk] = 1;
+        landQueueX.push(nx);
+        landQueueY.push(ny);
+        landQueueDist.push(dist + 1);
+      }
+    }
+  }
+
+  const portalRects = (map.portals ?? []).map((p) => getPortalRect(p));
+  const props = getZoneWorldProps(map.id) ?? [];
+  const solidPropBoxes: Array<{ minX: number; maxX: number; minY: number; maxY: number }> = [];
+  for (const prop of props) {
+    if (prop.groundLayer) continue;
+    for (const box of getWorldPropColliders(prop)) {
+      solidPropBoxes.push(box);
+    }
+  }
+  const fixedNodes = (map.resourceNodes ?? []).filter((n) => n.kind !== 'fishing_spot');
+
+  const overlapsStaticObstacle = (x: number, y: number): boolean => {
+    for (const r of portalRects) {
+      if (x >= r.minX - 0.35 && x <= r.maxX + 0.35 && y >= r.minY - 0.35 && y <= r.maxY + 0.35) {
+        return true;
+      }
+    }
+    for (const box of solidPropBoxes) {
+      if (x >= box.minX - 0.25 && x <= box.maxX + 0.25 && y >= box.minY - 0.25 && y <= box.maxY + 0.25) {
+        return true;
+      }
+    }
+    for (const n of fixedNodes) {
+      if (Math.hypot(n.x - x, n.y - y) < 1.1) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const hasReachableShoreNeighbor = (cx: number, cy: number): boolean => {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        if (homeShore) {
+          if (reachableLand[ny * width + nx]) return true;
+        } else if (isBoxWalkable(map, nx, ny)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  // 2. Flood-fill connected liquid tiles (allowing traversal beneath wooden bridges on water)
+  const visited = new Uint8Array(total);
+  const qx: number[] = [ox];
+  const qy: number[] = [oy];
+  visited[oy * width + ox] = 1;
+  const candidates: GridPoint[] = [];
+
+  for (let head = 0; head < qx.length; head++) {
+    const cx = qx[head]!;
+    const cy = qy[head]!;
+    const isOrigin = cx === ox && cy === oy;
+    const tile = map.tiles[cy]?.[cx];
+
+    if (tile === originTile) {
+      const insideFrame = cx > 0 && cy > 0 && cx < width - 1 && cy < height - 1;
+      if (isOrigin || (insideFrame && !overlapsStaticObstacle(cx, cy) && hasReachableShoreNeighbor(cx, cy))) {
+        candidates.push({ x: cx, y: cy });
+      }
+    }
+
+    for (const d of DIRS) {
+      const nx = cx + d.x;
+      const ny = cy + d.y;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      const nk = ny * width + nx;
+      if (visited[nk]) continue;
+      if (Math.hypot(nx - ox, ny - oy) > maxRadius) continue;
+      const nTile = map.tiles[ny]?.[nx];
+      const canSwimThrough = nTile === originTile || (originTile === 'water' && nTile === 'bridge');
+      if (!canSwimThrough) continue;
+      visited[nk] = 1;
+      qx.push(nx);
+      qy.push(ny);
+    }
+  }
+
+  return candidates.length > 0 ? candidates : [{ x: ox, y: oy }];
+}
+

@@ -116,7 +116,7 @@ import {
   type ZoneBlueprint
 } from './maps.js';
 import { getMonsterWalkSpeed, MONSTER_IDLE_WALK_SPEED, MONSTER_TEMPLATES } from './monsters.js';
-import { findPath, type GridPoint } from './pathfinding.js';
+import { computeFishingSpotMoveCandidates, findPath, type GridPoint } from './pathfinding.js';
 import {
   createNewPlayer,
   generateId,
@@ -185,6 +185,7 @@ import {
   computeGatherSwingIntervalMs,
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
+  FISHING_SPOT_ROAM_RADIUS,
   FISHING_SPOT_TIERS,
   getBestAvailableFishingToolForStyle,
   getBestAvailableTool,
@@ -207,6 +208,8 @@ import {
   RESOURCE_POUCH_KINDS,
   RESOURCE_POUCH_META,
   rollFishForSpot,
+  rollFishingSpotCatchBudget,
+  rollFishingSpotMoveDelayMs,
   rollGatherIntervalJitter,
   rollGatherStrikeOutcome,
   rollNodeToughness,
@@ -681,6 +684,15 @@ interface ServerGroundAura extends GroundAuraState {
   buffSpec: SpellBuffSpec;
 }
 
+interface FishingSpotRuntimeState {
+  homeX: number;
+  homeY: number;
+  candidates: GridPoint[];
+  /** Armed lazily on first active zone tick or fishing resolution with real nowMs (0 = unarmed). */
+  movesAt: number;
+  catchesRemaining: number;
+}
+
 interface ZoneRuntime {
   id: string;
   map: ZoneMapData;
@@ -692,6 +704,7 @@ interface ZoneRuntime {
   pqBonusChests: PqBonusChestState[];
   groundAuras: ServerGroundAura[];
   resourceNodes: ResourceNodeState[];
+  fishingSpotStates?: Map<string, FishingSpotRuntimeState>;
   pq: PqRuntime | null;
   /** 0-based chamber index when this zone is one connected room of a multi-zone PQ */
   pqStageIdx?: number;
@@ -1036,11 +1049,165 @@ export class GameWorld {
       for (const node of runtime.resourceNodes) {
         this.rollInitialNodeHp(node);
       }
+      this.initZoneFishingSpots(runtime, true);
       for (const sp of bp.spawns) {
         this.spawnMonsterInZone(runtime, sp.templateId, sp.x, sp.y);
       }
       this.zones.set(zoneId, runtime);
     }
+  }
+
+  private static readonly fishingSpotCandidateCache = new Map<string, GridPoint[]>();
+
+  private initZoneFishingSpots(zone: ZoneRuntime, useStaticCache = false): void {
+    const spots = zone.resourceNodes.filter((n) => n.kind === 'fishing_spot');
+    if (spots.length === 0) return;
+    const states = new Map<string, FishingSpotRuntimeState>();
+    for (const node of spots) {
+      const cacheKey = `${zone.id}:${Math.round(node.x)},${Math.round(node.y)}:${FISHING_SPOT_ROAM_RADIUS}`;
+      let candidates = useStaticCache ? GameWorld.fishingSpotCandidateCache.get(cacheKey) : undefined;
+      if (!candidates) {
+        candidates = computeFishingSpotMoveCandidates(zone.map, node.x, node.y, FISHING_SPOT_ROAM_RADIUS);
+        if (useStaticCache) {
+          GameWorld.fishingSpotCandidateCache.set(cacheKey, candidates);
+        }
+      }
+      states.set(node.id, {
+        homeX: node.x,
+        homeY: node.y,
+        candidates,
+        movesAt: 0,
+        catchesRemaining: rollFishingSpotCatchBudget(this.rng)
+      });
+    }
+    zone.fishingSpotStates = states;
+  }
+
+  private describeDirectionHint(dx: number, dy: number): string {
+    if (Math.hypot(dx, dy) < 0.5) return 'nearby';
+    const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (deg >= -22.5 && deg < 22.5) return 'east';
+    if (deg >= 22.5 && deg < 67.5) return 'southeast';
+    if (deg >= 67.5 && deg < 112.5) return 'south';
+    if (deg >= 112.5 && deg < 157.5) return 'southwest';
+    if (deg >= 157.5 || deg < -157.5) return 'west';
+    if (deg >= -157.5 && deg < -112.5) return 'northwest';
+    if (deg >= -112.5 && deg < -67.5) return 'north';
+    return 'northeast';
+  }
+
+  private relocateFishingSpot(
+    zone: ZoneRuntime,
+    node: ResourceNodeState,
+    nowMs: number,
+    zonePlayers?: ServerPlayer[],
+    excludeCaughtPlayerId?: string
+  ): boolean {
+    const spotState = zone.fishingSpotStates?.get(node.id);
+    if (!spotState) return false;
+
+    spotState.movesAt = nowMs + rollFishingSpotMoveDelayMs(this.rng);
+    spotState.catchesRemaining = rollFishingSpotCatchBudget(this.rng);
+
+    if (spotState.candidates.length < 2) return false;
+
+    const oldX = node.x;
+    const oldY = node.y;
+    const otherNodes = zone.resourceNodes.filter((n) => n.id !== node.id);
+    const otherFishingSpots = otherNodes.filter((n) => n.kind === 'fishing_spot');
+
+    const unoccupied = spotState.candidates.filter(
+      (c) =>
+        !(c.x === oldX && c.y === oldY) &&
+        !otherNodes.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 1.1)
+    );
+    if (unoccupied.length === 0) return false;
+
+    // Prefer visibly distinct shoreline shifts well-spaced from neighboring shoals
+    const wellSpaced = unoccupied.filter(
+      (c) =>
+        Math.hypot(c.x - oldX, c.y - oldY) >= 1.5 &&
+        !otherFishingSpots.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 1.8)
+    );
+    const spacedFromPeers =
+      wellSpaced.length > 0
+        ? wellSpaced
+        : unoccupied.filter((c) => !otherFishingSpots.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 1.8));
+    const pool = spacedFromPeers.length > 0 ? spacedFromPeers : unoccupied;
+    const next = pool[Math.floor(this.rng() * pool.length)]!;
+
+    node.x = next.x;
+    node.y = next.y;
+
+    this.emitEffect(zone.id, {
+      kind: 'splash',
+      fromX: oldX,
+      fromY: oldY,
+      toX: oldX,
+      toY: oldY,
+      text: 'SHOAL MOVED!',
+      color: '#7dd3fc',
+      timestamp: nowMs
+    });
+    this.emitEffect(zone.id, {
+      kind: 'splash',
+      fromX: oldX,
+      fromY: oldY,
+      toX: next.x,
+      toY: next.y,
+      text: '',
+      color: '#bae6fd',
+      timestamp: nowMs
+    });
+
+    const spotLabel = node.name.replace(/\s*\([^)]*\)\s*$/, '').trim() || 'fishing spot';
+    const dirHint = this.describeDirectionHint(next.x - oldX, next.y - oldY);
+    const playersInZone =
+      zonePlayers ?? Array.from(this.players.values()).filter((p) => p.state.zoneId === zone.id);
+
+    for (const sp of playersInZone) {
+      if (excludeCaughtPlayerId && sp.state.id === excludeCaughtPlayerId) {
+        sp.send({
+          type: 'toast',
+          text: `The ${spotLabel} shifted ${dirHint} along the water!`,
+          tone: 'info'
+        });
+        continue;
+      }
+      if (
+        sp.fishingSession?.nodeId === node.id ||
+        (sp.state.activeSkill === 'fishing' && sp.state.skillNodeId === node.id)
+      ) {
+        this.cancelActiveSkilling(sp, false);
+        sp.send({ type: 'fishing_end', reason: 'moved' });
+        sp.send({
+          type: 'toast',
+          text: `The ${spotLabel} shifted ${dirHint} along the water!`,
+          tone: 'info'
+        });
+        continue;
+      }
+      if (sp.pendingInteraction?.kind === 'node' && sp.pendingInteraction.id === node.id) {
+        const dest =
+          findBestResourceGatherSpot(zone.map, node, sp.state.x, sp.state.y) ??
+          this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y);
+        const path = dest ? findPath(zone.map, sp.state.x, sp.state.y, dest.x, dest.y) : [];
+        if (dest && (path.length > 0 || Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= getResourceNodeInteractRange(node.kind))) {
+          sp.pendingInteraction = { kind: 'node', id: node.id, destX: dest.x, destY: dest.y };
+          sp.path = path;
+          sp.send({
+            type: 'toast',
+            text: `The ${spotLabel} shifted ${dirHint} — heading to its new spot!`,
+            tone: 'info'
+          });
+        } else {
+          sp.pendingInteraction = null;
+          sp.path = [];
+        }
+      }
+    }
+
+    return true;
   }
 
   private rollInitialNodeHp(node: ResourceNodeState): void {
@@ -12187,15 +12354,6 @@ export class GameWorld {
     });
 
     sp.send({
-      type: 'fishing_end',
-      reason: 'caught',
-      fishName: fishTpl.name,
-      xp: xpGain,
-      bagFull,
-      bagUsed,
-      bagMax
-    });
-    sp.send({
       type: 'skill_haul',
       haul: {
         skill: 'fishing',
@@ -12224,6 +12382,31 @@ export class GameWorld {
         ? `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name} (+${xpGain} XP) — Creel & Bag full!`
         : `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}${destHint}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
       tone: bagFull ? 'warning' : 'success'
+    });
+
+    let spotMoved = false;
+    if (node && node.kind === 'fishing_spot') {
+      const spotState = zone.fishingSpotStates?.get(node.id);
+      if (spotState) {
+        if (spotState.movesAt === 0) {
+          spotState.movesAt = nowMs + rollFishingSpotMoveDelayMs(this.rng);
+        }
+        spotState.catchesRemaining -= 1;
+        if (spotState.catchesRemaining <= 0) {
+          spotMoved = this.relocateFishingSpot(zone, node, nowMs, undefined, sp.state.id);
+        }
+      }
+    }
+
+    sp.send({
+      type: 'fishing_end',
+      reason: 'caught',
+      fishName: fishTpl.name,
+      xp: xpGain,
+      bagFull,
+      bagUsed,
+      bagMax,
+      ...(spotMoved ? { spotMoved: true } : {})
     });
     this.dispatchQuestEvent(
       sp,
@@ -16430,6 +16613,7 @@ export class GameWorld {
         rift: null,
         trial: null
       };
+      this.initZoneFishingSpots(hallZone, false);
       for (const spawn of bp.spawns) {
         this.spawnMonsterInZone(hallZone, spawn.templateId, spawn.x, spawn.y);
       }
@@ -19666,6 +19850,20 @@ export class GameWorld {
       }
     }
 
+    // Periodically shift fishing shoals along connected shoreline tiles so spots never stay static forever
+    if (zonePlayers.length > 0 && zone.fishingSpotStates && zone.fishingSpotStates.size > 0) {
+      for (const node of zone.resourceNodes) {
+        if (node.kind !== 'fishing_spot') continue;
+        const spotState = zone.fishingSpotStates.get(node.id);
+        if (!spotState || spotState.candidates.length < 2) continue;
+        if (spotState.movesAt === 0) {
+          spotState.movesAt = nowMs + rollFishingSpotMoveDelayMs(this.rng);
+        } else if (nowMs >= spotState.movesAt) {
+          this.relocateFishingSpot(zone, node, nowMs, zonePlayers);
+        }
+      }
+    }
+
     if (zone.pq) {
       if (zone.pq.isMultiZone && zone.pq.stageZoneIds) {
         // Live Stage 5 Brass Floor Plate occupancy visual feedback
@@ -21431,7 +21629,7 @@ export class GameWorld {
       portals: zone.map.portals,
       obelisks: zone.obelisks,
       shrines: zone.shrines,
-      resourceNodes: zone.resourceNodes,
+      resourceNodes: zone.resourceNodes.map((n) => ({ ...n })),
       pqBonusChests: zone.pqBonusChests,
       groundAuras,
       pq,
@@ -21587,7 +21785,7 @@ export class GameWorld {
     const activeTrade = this.buildTradeSessionViewForPlayer(sp.state.id);
 
     const resourceNodesSig = snapshot.resourceNodes
-      .map((n) => `${n.id}:${n.hp}:${n.maxHp}:${n.depletedUntil > 0 ? 1 : 0}`)
+      .map((n) => `${n.id}:${n.x}:${n.y}:${n.hp}:${n.maxHp}:${n.depletedUntil > 0 ? 1 : 0}`)
       .join(',');
     const worldBossSig = snapshot.worldBoss
       ? `${snapshot.worldBoss.state}:${snapshot.worldBoss.bossTemplateId}:${snapshot.worldBoss.hp}:${snapshot.worldBoss.maxHp}:${snapshot.worldBoss.startsAt}:${snapshot.worldBoss.expiresAt}:${snapshot.worldBoss.zoneId}:${snapshot.worldBoss.contributorCount}:${snapshot.worldBoss.myDamage}`

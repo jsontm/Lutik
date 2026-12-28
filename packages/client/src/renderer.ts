@@ -13967,6 +13967,16 @@ export class WorldRenderer {
           const sz = isGlance ? 3 : isMineHit || isRuneHit ? (pIdx % 2 === 0 ? 3 : 4) : 4;
           ctx.fillRect(Math.round(px0 - sz * 0.5), Math.round(py0 - sz * 0.5), sz, sz);
         }
+        if (fx.kind === 'splash' && (fx.color === '#7dd3fc' || fx.color === '#bae6fd')) {
+          const rx = ts * (0.18 + t * 0.56);
+          const ry = rx * 0.52;
+          ctx.strokeStyle = fx.color;
+          ctx.lineWidth = 2.1;
+          ctx.globalAlpha = (1 - t) * 0.85;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + ts * 0.04, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
         const suppressedByPop =
           this.skillingItemPops.length > 0 &&

@@ -2244,12 +2244,13 @@ export type ServerMessage =
     }
   | {
       type: 'fishing_end';
-      reason: 'caught' | 'escaped' | 'missed' | 'canceled';
+      reason: 'caught' | 'escaped' | 'missed' | 'moved' | 'canceled';
       fishName?: string;
       xp?: number;
       bagFull?: boolean;
       bagUsed?: number;
       bagMax?: number;
+      spotMoved?: boolean;
     }
   | {
       type: 'woodcut_state';

@@ -43,6 +43,7 @@ interface FishingRuntime {
   outroFishName?: string;
   outroXp?: number;
   bagFull: boolean;
+  spotMoved: boolean;
   bagUsed: number;
   bagMax: number;
   lastIntroStage: 'draw_rod' | 'bait' | 'cast_back' | 'cast_fwd' | 'wait';
@@ -477,6 +478,7 @@ export class SkillingMiniGameController {
       outroStartedAt: 0,
       recastAt: 0,
       bagFull: false,
+      spotMoved: false,
       bagUsed: bagInfo?.used ?? 0,
       bagMax: bagInfo?.max ?? MAX_INVENTORY_SIZE,
       lastIntroStage: 'draw_rod',
@@ -528,12 +530,17 @@ export class SkillingMiniGameController {
   }
 
   endFishing(
-    reason: 'caught' | 'escaped' | 'missed' | 'canceled',
+    reason: 'caught' | 'escaped' | 'missed' | 'moved' | 'canceled',
     fishName?: string,
     xp?: number,
-    bagInfo?: { bagFull?: boolean; bagUsed?: number; bagMax?: number }
+    bagInfo?: { bagFull?: boolean; bagUsed?: number; bagMax?: number; spotMoved?: boolean }
   ): void {
     if (reason === 'canceled') {
+      this.hideFishing();
+      return;
+    }
+    if (reason === 'moved') {
+      audio.playSplash();
       this.hideFishing();
       return;
     }
@@ -547,6 +554,7 @@ export class SkillingMiniGameController {
     f.bagStowSfxPlayed = false;
     f.breachStartedAt = 0;
     if (typeof bagInfo?.bagFull === 'boolean') f.bagFull = bagInfo.bagFull;
+    if (typeof bagInfo?.spotMoved === 'boolean') f.spotMoved = bagInfo.spotMoved;
     if (typeof bagInfo?.bagUsed === 'number') f.bagUsed = bagInfo.bagUsed;
     if (typeof bagInfo?.bagMax === 'number') f.bagMax = bagInfo.bagMax;
     this.updatePillBag(f.bagUsed, f.bagMax);
@@ -1070,8 +1078,8 @@ export class SkillingMiniGameController {
           audio.playBagStow();
         }
         if (outro.done) {
-          if (f.bagFull || f.bagUsed >= f.bagMax) {
-            // Bag is full! Cleanly end continuous auto-fishing!
+          if (f.bagFull || f.bagUsed >= f.bagMax || f.spotMoved) {
+            // Bag is full or the shoal shifted elsewhere in the pond! Cleanly end continuous auto-fishing!
             this.hideFishing();
           } else {
             // Keep chill auto-fishing continuously! Brief cozy breath before next cast!

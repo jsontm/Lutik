@@ -132,6 +132,20 @@ export interface CookingRecipeDef {
   summary: string;
 }
 
+export const FISHING_SPOT_MOVE_MIN_MS = 55_000;
+export const FISHING_SPOT_MOVE_SPREAD_MS = 45_000;
+export const FISHING_SPOT_MIN_CATCHES = 4;
+export const FISHING_SPOT_EXTRA_CATCHES = 4;
+export const FISHING_SPOT_ROAM_RADIUS = 7;
+
+export function rollFishingSpotMoveDelayMs(rng: () => number = Math.random): number {
+  return FISHING_SPOT_MOVE_MIN_MS + Math.floor(rng() * FISHING_SPOT_MOVE_SPREAD_MS);
+}
+
+export function rollFishingSpotCatchBudget(rng: () => number = Math.random): number {
+  return FISHING_SPOT_MIN_CATCHES + Math.floor(rng() * FISHING_SPOT_EXTRA_CATCHES);
+}
+
 export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   shallow_fish: {
     tierId: 'shallow_fish',
