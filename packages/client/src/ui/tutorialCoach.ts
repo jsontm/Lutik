@@ -204,6 +204,12 @@ export interface StarfallCoachContext {
   menuTourSteps: Map<string, number>;
   isDialogueOpen: boolean;
   isCutsceneActive: boolean;
+  /** Exact ID of the NPC currently open in #rpg-dialogue-overlay (prevents highlighting choices on wrong NPCs). */
+  activeDialogueNpcId?: string | null;
+  /** Exact ID of the NPC currently bound to #btn-npc-nearby (prevents highlighting wrong NPCs like Heal: Lyra when Garrick is needed). */
+  nearestNpcId?: string | null;
+  /** Exact kind of the resource/station node currently bound to #btn-skill-nearby (prevents highlighting wrong gather/craft nodes). */
+  nearestSkillNodeKind?: string | null;
 }
 
 function isVisibleElement(el: Element | null | undefined): el is HTMLElement {
@@ -364,10 +370,28 @@ function resolveBagEquipTarget(
 export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallCoachTarget | null {
   if (ctx.isCutsceneActive) return null;
 
+  const nextQuest = getNextTutorialQuest(ctx.player);
+  const rec = nextQuest ? getQuestProgress(ctx.player, nextQuest.id) : null;
+  const meta = nextQuest ? STARFALL_CHAPTER_BY_QUEST_ID[nextQuest.id] : null;
+  const activeStage = nextQuest && rec && rec.status === 'in_progress' ? nextQuest.stages[rec.stage] : null;
+  const inQuestZone = Boolean(meta && ctx.currentZoneId === meta.zoneId);
+  const requiredNpcId: string | null = !inQuestZone
+    ? null
+    : rec?.status === 'not_started'
+      ? (nextQuest?.startNpcId ?? null)
+      : activeStage?.objective.kind === 'talk_npc'
+        ? activeStage.objective.npcId
+        : null;
+
   // Priority 1: Active NPC dialogue overlay — point cleanly at the primary quest accept / turn-in button,
+  // ONLY when speaking with the exact required Starfall quest NPC (never on wrong NPCs!),
   // while floating the tooltip cleanly ABOVE the dialogue card so zero story text is covered!
   if (ctx.isDialogueOpen) {
-    const dlgOverlay = document.getElementById('rpg-dialogue-overlay');
+    const dialogueMatchesQuestNpc =
+      ctx.activeDialogueNpcId === undefined
+        ? true
+        : Boolean(requiredNpcId && ctx.activeDialogueNpcId === requiredNpcId);
+    const dlgOverlay = dialogueMatchesQuestNpc ? document.getElementById('rpg-dialogue-overlay') : null;
     if (dlgOverlay && isVisibleElement(dlgOverlay)) {
       const choiceBtn = findFirstVisible(dlgOverlay, [
         '.rpg-dlg-choice-btn.tone-turnin:not([disabled])',
@@ -379,10 +403,10 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         const dlgCard =
           findFirstVisible(dlgOverlay, ['.rpg-dlg-card', '#rpg-dlg-card', '.rpg-dlg-stage']) ?? dlgOverlay;
         return {
-          key: `dialogue:${choiceBtn.textContent?.trim() ?? 'choice'}`,
+          key: `dialogue:${ctx.activeDialogueNpcId ?? 'npc'}:${choiceBtn.textContent?.trim() ?? 'choice'}`,
           element: choiceBtn,
           title: 'Quest Conversation',
-          body: 'Tap the highlighted dialogue option to continue your Starfall quest.',
+          body: 'Tap the highlighted option to continue.',
           arrowTag: 'Tap',
           mode: 'quest',
           preferredSide: 'top',
@@ -394,12 +418,6 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     }
     return null;
   }
-
-  const nextQuest = getNextTutorialQuest(ctx.player);
-  const rec = nextQuest ? getQuestProgress(ctx.player, nextQuest.id) : null;
-  const meta = nextQuest ? STARFALL_CHAPTER_BY_QUEST_ID[nextQuest.id] : null;
-  const activeStage = nextQuest && rec && rec.status === 'in_progress' ? nextQuest.stages[rec.stage] : null;
-  const inQuestZone = Boolean(meta && ctx.currentZoneId === meta.zoneId);
 
   // Priority 2: Active Quest-Driven Menu & Crafting Actions
   if (activeStage && nextQuest) {
@@ -572,13 +590,13 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     if (sid === 'smelt_bronze_bars') {
       const smithWin = ctx.getWindowEl('smithing');
       if (smithWin && isVisibleElement(smithWin)) {
-        const smeltBtn = findFirstVisible(smithWin, ['[data-smith^="smelt_bronze_bar:"]:not([disabled])', '[data-smith]:not([disabled])']);
+        const smeltBtn = findFirstVisible(smithWin, ['[data-smith^="smelt_bronze_bar:"]:not([disabled])']);
         if (smeltBtn) {
           return {
             key: `quest:${sid}:smelt`,
             element: smeltBtn,
             title: 'Smelt Bronze Bars',
-            body: 'Tap Smelt to pour your Copper Ore into Bronze Bars for forging weapons.',
+            body: 'Tap Smelt to pour your Copper Ore into Bronze Bars.',
             arrowTag: 'Smelt',
             mode: 'quest',
             preferredSide: 'left',
@@ -591,18 +609,28 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     if (sid === 'forge_bronze_weapon') {
       const smithWin = ctx.getWindowEl('smithing');
       if (smithWin && isVisibleElement(smithWin)) {
-        const forgeBtn = findFirstVisible(smithWin, [
-          '[data-smith^="smith_starfall_bronze_sword:"]:not([disabled])',
-          '[data-smith^="smith_starfall_oak_shortbow:"]:not([disabled])',
-          '[data-smith^="smith_starfall_bronze_staff:"]:not([disabled])',
-          '[data-smith]:not([disabled])'
-        ]);
+        const classWeaponRecipe =
+          ctx.player.classId === 'ranger'
+            ? 'smith_starfall_oak_shortbow'
+            : ctx.player.classId === 'wizard'
+              ? 'smith_starfall_bronze_staff'
+              : 'smith_starfall_bronze_sword';
+        const orderedRecipes = [
+          classWeaponRecipe,
+          'smith_starfall_bronze_sword',
+          'smith_starfall_oak_shortbow',
+          'smith_starfall_bronze_staff'
+        ].filter((id, idx, arr) => arr.indexOf(id) === idx);
+        const forgeBtn = findFirstVisible(
+          smithWin,
+          orderedRecipes.map((id) => `[data-smith^="${id}:"]:not([disabled])`)
+        );
         if (forgeBtn) {
           return {
             key: `quest:${sid}:forge`,
             element: forgeBtn,
-            title: 'Forge Your First Bronze Weapon',
-            body: 'Tap Forge to craft a real Bronze weapon and leave the starter stick behind!',
+            title: 'Forge Bronze Weapon',
+            body: 'Tap Forge to craft your first real Bronze weapon.',
             arrowTag: 'Forge',
             mode: 'quest',
             preferredSide: 'left',
@@ -718,18 +746,15 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
 
   // Priority 5: Live World Action HUD Arrows (only when no floating windows or menu dock obscure the canvas!)
   if (!ctx.isMenuDockOpen && ctx.openWindowIds.size === 0) {
-    // 5A. Contextual NPC Interact pill when player stands near their Starfall quest NPC!
-    const needsNpcTalk =
-      inQuestZone &&
-      (rec?.status === 'not_started' || activeStage?.objective.kind === 'talk_npc');
-    if (needsNpcTalk) {
+    // 5A. Contextual NPC Interact pill — ONLY when player stands beside the EXACT Starfall quest NPC!
+    if (requiredNpcId && ctx.nearestNpcId === requiredNpcId) {
       const npcBtn = document.getElementById('btn-npc-nearby');
       if (isVisibleElement(npcBtn)) {
         return {
-          key: `hud:npc:${nextQuest?.id ?? 'npc'}:${activeStage?.id ?? 'start'}`,
+          key: `hud:npc:${nextQuest?.id ?? 'npc'}:${activeStage?.id ?? 'start'}:${requiredNpcId}`,
           element: npcBtn,
-          title: `Speak with ${meta?.npcName ?? 'NPC'}`,
-          body: 'Tap here (or press T) to talk and advance your Starfall quest.',
+          title: `Speak with ${meta?.npcName ?? nextQuest?.startNpcName ?? 'NPC'}`,
+          body: 'Tap here (or T) to talk.',
           arrowTag: 'Talk',
           mode: 'quest',
           preferredSide: 'top',
@@ -748,7 +773,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             key: `hud:${sid}:atk`,
             element: atkBtn,
             title: 'Basic Attack (Space)',
-            body: 'Walk beside a Straw Dummy and tap ATK (or hold & drag to aim 360°).',
+            body: 'Walk beside a Dummy and tap ATK (or hold & drag).',
             arrowTag: 'Attack',
             mode: 'quest',
             preferredSide: 'left',
@@ -757,13 +782,17 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         }
       }
       if (sid === 'cast_step') {
-        const stepBtn = findFirstVisible(document, ['#movement-slots button']);
+        const stepBtn = findFirstVisible(document, [
+          '#movement-slots button[data-spell-id="beginner_nimble_step"]',
+          '#movement-slots button[data-spell-id]:not(.radial-empty)',
+          '#spell-slots button[data-spell-id="beginner_nimble_step"]'
+        ]);
         if (stepBtn) {
           return {
             key: `hud:${sid}:step`,
             element: stepBtn,
             title: 'Step Dodge (Shift)',
-            body: 'Tap Step to dash cleanly out of red enemy telegraphs and reposition fast.',
+            body: 'Tap Step to dash cleanly out of danger.',
             arrowTag: 'Step',
             mode: 'quest',
             preferredSide: 'left',
@@ -772,13 +801,16 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         }
       }
       if (sid === 'cast_combat_ability') {
-        const slot1Btn = findFirstVisible(document, ['#spell-slots button']);
+        const slot1Btn = findFirstVisible(document, [
+          '#spell-slots button[data-spell-id="beginner_pebble_toss"]',
+          '#spell-slots button[data-spell-id]:not([data-spell-id="beginner_nimble_step"]):not([data-spell-id="beginner_quick_patch"]):not(.radial-empty)'
+        ]);
         if (slot1Btn) {
           return {
             key: `hud:${sid}:slot1`,
             element: slot1Btn,
-            title: 'Combat Ability (Slot 1)',
-            body: 'Tap or hold-and-drag Slot 1 to aim and land 3 Pebble hits!',
+            title: 'Pebble Toss (Slot 1)',
+            body: 'Tap or drag Pebble to land 3 hits.',
             arrowTag: 'Cast',
             mode: 'quest',
             preferredSide: 'top',
@@ -787,26 +819,28 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         }
       }
 
-      // 5C. Contextual Gather / Station pill (Fish, Chop, Mine, Cook, Smith, Brew, Attune)
-      const isSkillActionStage =
-        activeStage.objective.kind === 'gather_fish' ||
-        activeStage.objective.kind === 'chop_tree' ||
-        activeStage.objective.kind === 'mine_ore' ||
-        activeStage.objective.kind === 'gather_herb' ||
-        activeStage.objective.kind === 'gather_essence' ||
-        activeStage.objective.kind === 'cook_recipe' ||
-        activeStage.objective.kind === 'smith_recipe' ||
-        activeStage.objective.kind === 'brew_elixir' ||
-        activeStage.objective.kind === 'craft_rune';
-      if (isSkillActionStage) {
+      // 5C. Contextual Gather / Station pill — ONLY when standing beside the EXACT required node or station kind!
+      const requiredNodeKindByObjective: Partial<Record<string, string>> = {
+        gather_fish: 'fishing_spot',
+        chop_tree: 'tree',
+        mine_ore: 'ore_vein',
+        gather_herb: 'herb_patch',
+        gather_essence: 'rune_essence_rock',
+        cook_recipe: 'campfire',
+        smith_recipe: 'anvil',
+        brew_elixir: 'cauldron',
+        craft_rune: 'rune_altar'
+      };
+      const requiredNodeKind = requiredNodeKindByObjective[activeStage.objective.kind] ?? null;
+      if (requiredNodeKind && ctx.nearestSkillNodeKind === requiredNodeKind) {
         const skillBtn = document.getElementById('btn-skill-nearby');
         if (isVisibleElement(skillBtn)) {
           const actionLabel = skillBtn.querySelector('#skill-nearby-label')?.textContent?.trim() || 'Interact';
           return {
-            key: `hud:skill:${sid}:${actionLabel}`,
+            key: `hud:skill:${sid}:${requiredNodeKind}:${actionLabel}`,
             element: skillBtn,
             title: `${actionLabel} (G)`,
-            body: 'Tap here (or press G) — your Tool Belt equips the right tool automatically!',
+            body: 'Tap here (or G) to interact.',
             arrowTag: actionLabel,
             mode: 'quest',
             preferredSide: 'top',
@@ -824,7 +858,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             key: 'hud:king_pinch:heal',
             element: hpBtn,
             title: 'Heal Mid-Fight (Q)',
-            body: 'Tap Quick Slot Q to eat Grilled Perch or drink a Health Potion!',
+            body: 'Tap Q to eat Grilled Perch or drink a potion.',
             arrowTag: 'Heal',
             mode: 'quest',
             preferredSide: 'left',
@@ -891,16 +925,16 @@ export function computeCoachPopoverLayout(
       : spacesMap[side] >= popoverWidth + g;
 
   let popAnchor: RectLike = targetRect;
-  let gap = showArrow ? 34 : 10;
+  let gap = showArrow ? 26 : 9;
   let spaces = spacesFor(targetRect);
   let chosen: CoachPlacement = preferredSide;
 
   const avoidSpaces = popoverAvoidRect ? spacesFor(popoverAvoidRect) : null;
-  const avoidFit = avoidSpaces ? order.find((s) => fitsIn(avoidSpaces, s, 12)) : undefined;
+  const avoidFit = avoidSpaces ? order.find((s) => fitsIn(avoidSpaces, s, 10)) : undefined;
 
   if (popoverAvoidRect && avoidSpaces && avoidFit) {
     popAnchor = popoverAvoidRect;
-    gap = 12;
+    gap = 10;
     spaces = avoidSpaces;
     chosen = avoidFit;
   } else {
@@ -942,8 +976,8 @@ export function computeCoachPopoverLayout(
 
   const caretOffsetPx =
     chosen === 'top' || chosen === 'bottom'
-      ? Math.round(Math.max(14, Math.min(popoverWidth - 14, cx - popoverLeft)))
-      : Math.round(Math.max(14, Math.min(popoverHeight - 14, cy - popoverTop)));
+      ? Math.round(Math.max(12, Math.min(popoverWidth - 12, cx - popoverLeft)))
+      : Math.round(Math.max(12, Math.min(popoverHeight - 12, cy - popoverTop)));
 
   // Always attach the pulsing arrow directly to the clickable target element!
   const arrowSide: CoachPlacement = arrowSideOverride ?? chosen;
@@ -953,18 +987,18 @@ export function computeCoachPopoverLayout(
 
   if (arrowSide === 'bottom') {
     arrowLeft = cx;
-    arrowTop = targetRect.bottom + 4;
+    arrowTop = targetRect.bottom + 3;
     arrowDir = 'up';
   } else if (arrowSide === 'top') {
     arrowLeft = cx;
-    arrowTop = targetRect.top - 4;
+    arrowTop = targetRect.top - 3;
     arrowDir = 'down';
   } else if (arrowSide === 'left') {
-    arrowLeft = targetRect.left - 4;
+    arrowLeft = targetRect.left - 3;
     arrowTop = cy;
     arrowDir = 'right';
   } else {
-    arrowLeft = targetRect.right + 4;
+    arrowLeft = targetRect.right + 3;
     arrowTop = cy;
     arrowDir = 'left';
   }
@@ -974,8 +1008,8 @@ export function computeCoachPopoverLayout(
     popoverLeft,
     popoverTop,
     caretOffsetPx,
-    arrowLeft: Math.round(Math.max(14, Math.min(viewportWidth - 14, arrowLeft))),
-    arrowTop: Math.round(Math.max(14, Math.min(viewportHeight - 14, arrowTop))),
+    arrowLeft: Math.round(Math.max(12, Math.min(viewportWidth - 12, arrowLeft))),
+    arrowTop: Math.round(Math.max(12, Math.min(viewportHeight - 12, arrowTop))),
     arrowDir
   };
 }
@@ -990,9 +1024,9 @@ function escapeCoachHtml(s: string): string {
 
 function buildArrowSvg(dir: 'up' | 'down' | 'left' | 'right'): string {
   const rot = dir === 'up' ? 0 : dir === 'right' ? 90 : dir === 'down' ? 180 : 270;
-  return `<svg class="tutorial-coach-arrow-svg" viewBox="0 0 24 24" width="24" height="24" style="transform:rotate(${rot}deg)" aria-hidden="true">
-    <path d="M12 1.8 L21.4 11.8 H15.8 V22.2 H8.2 V11.8 H2.6 Z" fill="#fde047" stroke="#1c1206" stroke-width="2.2" stroke-linejoin="round"/>
-    <path d="M12 5.2 L17.6 11 H13.8 V19.6 H10.2 V11 H6.4 Z" fill="#fef9c3" opacity="0.72"/>
+  return `<svg class="tutorial-coach-arrow-svg" viewBox="0 0 24 24" width="18" height="18" style="transform:rotate(${rot}deg)" aria-hidden="true">
+    <path d="M12 2.2 L20.8 11.6 H15.5 V21.8 H8.5 V11.6 H3.2 Z" fill="#ebd07c" stroke="#1e1509" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 5.4 L17 10.8 H13.6 V19.2 H10.4 V10.8 H7 Z" fill="#fef3c7" opacity="0.48"/>
   </svg>`;
 }
 
@@ -1060,9 +1094,6 @@ export function renderStarfallCoachOverlay(
         </div>`
       : '';
 
-  const badgeLabel =
-    target.mode === 'quest' ? '★ Click Here' : target.mode === 'tour' ? '★ Menu Tip' : '★ Menu Preview';
-
   // Rebuild DOM only when the logical target key changes so CSS animations stay buttery-smooth!
   if (layerEl.dataset.coachKey !== target.key || layerEl.hidden) {
     layerEl.hidden = false;
@@ -1078,7 +1109,7 @@ export function renderStarfallCoachOverlay(
       <div class="tutorial-coach-popover is-mode-${target.mode}" data-coach-popover aria-label="Starfall Guide Tip">
         ${showCaret ? '<span class="tutorial-coach-caret" data-coach-caret aria-hidden="true"></span>' : ''}
         <div class="tutorial-coach-head">
-          <span class="tutorial-coach-pill">${badgeLabel}</span>
+          <span class="tutorial-coach-star" aria-hidden="true">★</span>
           <strong class="tutorial-coach-title">${escapeCoachHtml(target.title)}</strong>
         </div>
         <p class="tutorial-coach-body" aria-live="polite">${escapeCoachHtml(target.body)}</p>
@@ -1097,8 +1128,8 @@ export function renderStarfallCoachOverlay(
     ? target.popoverAvoidEl.getBoundingClientRect()
     : null;
   const popRect = popoverEl.getBoundingClientRect();
-  const popW = Math.max(190, Math.min(262, popRect.width || 236));
-  const popH = Math.max(54, popRect.height || 82);
+  const popW = Math.max(168, Math.min(220, popRect.width || 200));
+  const popH = Math.max(40, popRect.height || 58);
 
   const layout = computeCoachPopoverLayout(
     targetRect,

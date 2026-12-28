@@ -123,11 +123,11 @@ afterEach(() => {
 });
 
 describe('Starfall tutorial coach geometry & tours', () => {
-  it('places the pointing tooltip on preferred side with 34px arrow clearance when it fits', () => {
+  it('places the pointing tooltip on preferred side with 26px arrow clearance when it fits', () => {
     const layout = computeCoachPopoverLayout(
       { left: 500, top: 200, right: 544, bottom: 244, width: 44, height: 44 },
-      240,
-      90,
+      204,
+      64,
       1280,
       800,
       'bottom',
@@ -135,16 +135,16 @@ describe('Starfall tutorial coach geometry & tours', () => {
     );
     expect(layout.side).toBe('bottom');
     expect(layout.arrowDir).toBe('up');
-    expect(layout.popoverTop).toBe(244 + 34);
-    expect(layout.arrowTop).toBe(244 + 4);
+    expect(layout.popoverTop).toBe(244 + 26);
+    expect(layout.arrowTop).toBe(244 + 3);
   });
 
   it('flips side and clamps strictly inside narrow mobile viewports (375x667)', () => {
     // Target sitting at the very bottom-right corner where bottom & right do not fit
     const layout = computeCoachPopoverLayout(
       { left: 325, top: 615, right: 369, bottom: 659, width: 44, height: 44 },
-      248,
-      96,
+      186,
+      64,
       375,
       667,
       'bottom',
@@ -153,9 +153,9 @@ describe('Starfall tutorial coach geometry & tours', () => {
     expect(layout.side).toBe('top');
     expect(layout.arrowDir).toBe('down');
     expect(layout.popoverLeft).toBeGreaterThanOrEqual(8);
-    expect(layout.popoverLeft + 248).toBeLessThanOrEqual(375 - 8);
+    expect(layout.popoverLeft + 186).toBeLessThanOrEqual(375 - 8);
     expect(layout.popoverTop).toBeGreaterThanOrEqual(8);
-    expect(layout.popoverTop + 96).toBeLessThanOrEqual(667 - 8);
+    expect(layout.popoverTop + 64).toBeLessThanOrEqual(667 - 8);
   });
 
   it('floats tooltips cleanly outside popoverAvoidRect (e.g. Dialogue card or Menu Dock) while keeping pulsing arrow on target button', () => {
@@ -163,8 +163,8 @@ describe('Starfall tutorial coach geometry & tours', () => {
     const choiceBtn = { left: 360, top: 745, right: 500, bottom: 775, width: 140, height: 30 };
     const layout = computeCoachPopoverLayout(
       choiceBtn,
-      244,
-      82,
+      204,
+      64,
       1280,
       800,
       'top',
@@ -174,10 +174,10 @@ describe('Starfall tutorial coach geometry & tours', () => {
     );
     expect(layout.side).toBe('top');
     // Popover sits completely above the dialogue card so zero dialogue text is covered
-    expect(layout.popoverTop + 82).toBeLessThanOrEqual(dlgCard.top - 12);
+    expect(layout.popoverTop + 64).toBeLessThanOrEqual(dlgCard.top - 10);
     // Pulsing arrow stays attached directly to the left edge of the dialogue button, never clipped at viewport bottom
     expect(layout.arrowDir).toBe('right');
-    expect(layout.arrowLeft).toBe(choiceBtn.left - 4);
+    expect(layout.arrowLeft).toBe(choiceBtn.left - 3);
     expect(layout.arrowTop).toBe(760);
   });
 
@@ -441,5 +441,270 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     const mainSrc = readFileSync(resolve(__dirname, '../main.ts'), 'utf8');
     expect(mainSrc).not.toContain('tutorial-win-guide-list');
     expect(mainSrc).not.toContain('★ Starfall Menu Tip:');
+  });
+
+  it('never highlights Heal: Lyra (#btn-npc-nearby) when Captain Garrick is required for Ch. 2', () => {
+    const player = makeTutorialPlayer({
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 2 }
+      }
+    });
+    const npcPill = makeStubEl({
+      id: 'btn-npc-nearby',
+      textContent: 'Heal: Lyra',
+      rect: { left: 500, top: 260, width: 118, height: 42 }
+    });
+    installFakeDom({ byId: { 'btn-npc-nearby': npcPill } });
+
+    const baseCtx: StarfallCoachContext = {
+      player,
+      currentZoneId: 'tutorial_island',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    };
+
+    // Standing beside Elder Lyra while Ch. 2 expects Captain Garrick → must NOT highlight!
+    expect(
+      resolveStarfallCoachTarget({
+        ...baseCtx,
+        nearestNpcId: 'npc_tutorial_guide'
+      })
+    ).toBeNull();
+
+    // Missing nearestNpcId must also never highlight blindly
+    expect(resolveStarfallCoachTarget(baseCtx)).toBeNull();
+
+    // Walking beside Captain Garrick → highlights #btn-npc-nearby cleanly
+    const garrickTarget = resolveStarfallCoachTarget({
+      ...baseCtx,
+      nearestNpcId: 'npc_tut_captain'
+    });
+    expect(garrickTarget?.mode).toBe('quest');
+    expect(garrickTarget?.element).toBe(npcPill);
+    expect(garrickTarget?.title).toBe('Speak with Captain Garrick');
+  });
+
+  it('guards talk_npc turn-in stages and open dialogue overlays by exact Starfall NPC ID', () => {
+    const reportPipIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
+      (s) => s.id === 'report_pip'
+    );
+    expect(reportPipIdx).toBeGreaterThanOrEqual(0);
+    const player = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 2 },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+        quest_tut_03_grove_survival: { status: 'in_progress', stage: reportPipIdx }
+      }
+    });
+
+    const npcPill = makeStubEl({ id: 'btn-npc-nearby', rect: { left: 500, top: 260, width: 120, height: 40 } });
+    const questChoice = makeStubEl({ textContent: 'Show Pip my Grilled Perch' });
+    const dlgOverlay = makeStubEl({
+      id: 'rpg-dialogue-overlay',
+      childrenBySelector: {
+        '.rpg-dlg-choice-btn.tone-turnin:not([disabled])': [questChoice]
+      }
+    });
+    installFakeDom({
+      byId: {
+        'btn-npc-nearby': npcPill,
+        'rpg-dialogue-overlay': dlgOverlay
+      }
+    });
+
+    const baseCtx: StarfallCoachContext = {
+      player,
+      currentZoneId: 'tutorial_grove',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    };
+
+    // Standing beside Apprentice Bramwell in Starfall Grove while Pip turn-in is active → null
+    expect(resolveStarfallCoachTarget({ ...baseCtx, nearestNpcId: 'npc_tut_smith' })).toBeNull();
+
+    // Standing beside Pip → matches
+    const pipTarget = resolveStarfallCoachTarget({ ...baseCtx, nearestNpcId: 'npc_tut_pip' });
+    expect(pipTarget?.element).toBe(npcPill);
+    expect(pipTarget?.title).toBe('Speak with Pip the Camp Cook');
+
+    // Dialogue open with Bramwell → must NOT highlight dialogue choice
+    expect(
+      resolveStarfallCoachTarget({
+        ...baseCtx,
+        isDialogueOpen: true,
+        activeDialogueNpcId: 'npc_tut_smith'
+      })
+    ).toBeNull();
+
+    // Dialogue open with Pip → highlights turn-in choice
+    const pipDlgTarget = resolveStarfallCoachTarget({
+      ...baseCtx,
+      isDialogueOpen: true,
+      activeDialogueNpcId: 'npc_tut_pip'
+    });
+    expect(pipDlgTarget?.element).toBe(questChoice);
+  });
+
+  it('only highlights #btn-skill-nearby for the exact required gather/station node kind and exact smithing recipe', () => {
+    const mineIdx = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil.stages.findIndex(
+      (s) => s.id === 'mine_copper'
+    );
+    const forgeIdx = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil.stages.findIndex(
+      (s) => s.id === 'forge_bronze_weapon'
+    );
+    expect(mineIdx).toBeGreaterThanOrEqual(0);
+    expect(forgeIdx).toBeGreaterThanOrEqual(0);
+
+    const minePlayer = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 2 },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+        quest_tut_03_grove_survival: { status: 'completed', stage: 3 },
+        quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: mineIdx }
+      }
+    });
+
+    const skillLabel = makeStubEl({ id: 'skill-nearby-label', textContent: 'Mine Copper Vein' });
+    const skillPill = makeStubEl({
+      id: 'btn-skill-nearby',
+      rect: { left: 480, top: 260, width: 140, height: 40 },
+      childrenBySelector: { '#skill-nearby-label': [skillLabel] }
+    });
+    installFakeDom({ byId: { 'btn-skill-nearby': skillPill } });
+
+    const mineCtx: StarfallCoachContext = {
+      player: minePlayer,
+      currentZoneId: 'tutorial_grove',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    };
+
+    // Standing by a tree or campfire while Ch. 4 asks to mine copper ore → must NOT highlight!
+    expect(resolveStarfallCoachTarget({ ...mineCtx, nearestSkillNodeKind: 'tree' })).toBeNull();
+    expect(resolveStarfallCoachTarget({ ...mineCtx, nearestSkillNodeKind: 'campfire' })).toBeNull();
+
+    // Standing by an ore_vein → highlights #btn-skill-nearby
+    const oreTarget = resolveStarfallCoachTarget({ ...mineCtx, nearestSkillNodeKind: 'ore_vein' });
+    expect(oreTarget?.element).toBe(skillPill);
+    expect(oreTarget?.title).toBe('Mine Copper Vein (G)');
+
+    // During forge_bronze_weapon, smithing window with only smelt_bronze_bar enabled must NOT highlight wrong recipe!
+    const forgePlayer = makeTutorialPlayer({
+      classId: 'knight',
+      zoneId: 'tutorial_grove',
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 2 },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+        quest_tut_03_grove_survival: { status: 'completed', stage: 3 },
+        quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: forgeIdx }
+      }
+    });
+    const wrongSmeltBtn = makeStubEl({ rect: { left: 400, top: 200, width: 90, height: 28 } });
+    const swordBtn = makeStubEl({ rect: { left: 400, top: 260, width: 90, height: 28 } });
+    const smithWinOnlySmelt = makeStubEl({
+      childrenBySelector: {
+        '[data-smith]:not([disabled])': [wrongSmeltBtn],
+        '[data-smith^="smelt_bronze_bar:"]:not([disabled])': [wrongSmeltBtn]
+      }
+    });
+    const smithWinWithSword = makeStubEl({
+      childrenBySelector: {
+        '[data-smith^="smith_starfall_bronze_sword:"]:not([disabled])': [swordBtn]
+      }
+    });
+    installFakeDom({});
+    expect(
+      resolveStarfallCoachTarget({
+        ...mineCtx,
+        player: forgePlayer,
+        topOpenWindowId: 'smithing',
+        topOpenWindowEl: smithWinOnlySmelt as unknown as HTMLElement,
+        openWindowIds: new Set(['smithing']),
+        getWindowEl: (id) => (id === 'smithing' ? (smithWinOnlySmelt as unknown as HTMLElement) : null)
+      })
+    ).toBeNull();
+
+    const swordTarget = resolveStarfallCoachTarget({
+      ...mineCtx,
+      player: forgePlayer,
+      topOpenWindowId: 'smithing',
+      topOpenWindowEl: smithWinWithSword as unknown as HTMLElement,
+      openWindowIds: new Set(['smithing']),
+      getWindowEl: (id) => (id === 'smithing' ? (smithWinWithSword as unknown as HTMLElement) : null)
+    });
+    expect(swordTarget?.element).toBe(swordBtn);
+  });
+
+  it('targets exact Step and Pebble spell buttons rather than empty or unrelated radial slots', () => {
+    const stepIdx = QUEST_DEFINITIONS.quest_tut_02_training_yard.stages.findIndex((s) => s.id === 'cast_step');
+    const pebbleIdx = QUEST_DEFINITIONS.quest_tut_02_training_yard.stages.findIndex(
+      (s) => s.id === 'cast_combat_ability'
+    );
+    const stepBtn = makeStubEl({ rect: { left: 720, top: 320, width: 48, height: 48 } });
+    const pebbleBtn = makeStubEl({ rect: { left: 620, top: 320, width: 48, height: 48 } });
+
+    const baseCtx = (stageIdx: number): StarfallCoachContext => ({
+      player: makeTutorialPlayer({
+        quests: {
+          quest_tut_01_awakening: { status: 'completed', stage: 2 },
+          quest_tut_02_training_yard: { status: 'in_progress', stage: stageIdx }
+        }
+      }),
+      currentZoneId: 'tutorial_island',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+
+    // Empty movement slot must NOT be targeted during cast_step
+    installFakeDom({
+      bySelector: { '#movement-slots button': [makeStubEl({ classes: ['radial-empty'] })] }
+    });
+    expect(resolveStarfallCoachTarget(baseCtx(stepIdx))).toBeNull();
+
+    // Exact beginner_nimble_step matches
+    installFakeDom({
+      bySelector: { '#movement-slots button[data-spell-id="beginner_nimble_step"]': [stepBtn] }
+    });
+    expect(resolveStarfallCoachTarget(baseCtx(stepIdx))?.element).toBe(stepBtn);
+
+    // Exact beginner_pebble_toss matches during cast_combat_ability
+    installFakeDom({
+      bySelector: { '#spell-slots button[data-spell-id="beginner_pebble_toss"]': [pebbleBtn] }
+    });
+    expect(resolveStarfallCoachTarget(baseCtx(pebbleIdx))?.element).toBe(pebbleBtn);
   });
 });

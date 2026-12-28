@@ -1237,7 +1237,10 @@ function renderTutorialGuideArrows(): void {
     dismissedMenuTours: dismissedStarfallMenuTours,
     menuTourSteps: starfallMenuTourSteps,
     isDialogueOpen: !rpgDialogueOverlay.hidden,
-    isCutsceneActive: starfallIntro.isActive() || starfallSailCutscene.isActive()
+    activeDialogueNpcId: rpgDialogueBar.getActiveWorldSpeaker()?.npcId ?? null,
+    isCutsceneActive: starfallIntro.isActive() || starfallSailCutscene.isActive(),
+    nearestNpcId: nearestNpc?.id ?? null,
+    nearestSkillNodeKind: nearestSkillNode?.kind ?? null
   });
   renderStarfallCoachOverlay(tutorialArrowLayer, target);
 }
@@ -8797,9 +8800,18 @@ function updateHud(): void {
       bestNodeDist = d;
     }
   }
+  const prevNearestSkillNodeId = nearestSkillNode?.id ?? null;
+  const prevSkillPillHidden = btnSkillNearby.hidden;
   nearestSkillNode = bestNode;
   const hideSkillPill = !bestNode || skillingUi.isFishingActive() || skillingUi.isWoodcuttingActive();
   btnSkillNearby.hidden = hideSkillPill;
+  if (
+    isOnActiveTutorial() &&
+    isOnTutorialIsland() &&
+    ((bestNode?.id ?? null) !== prevNearestSkillNodeId || hideSkillPill !== prevSkillPillHidden)
+  ) {
+    scheduleTutorialArrowSync();
+  }
   if (bestNode && !hideSkillPill) {
     const fishToolStyle =
       bestNode.kind === 'fishing_spot' ? FISHING_SPOT_TIERS[bestNode.tierId]?.requiredToolStyle : undefined;
@@ -8847,6 +8859,8 @@ function updateHud(): void {
       bestNpcDist = d;
     }
   }
+  const prevNearestNpcId = nearestNpc?.id ?? null;
+  const prevNpcPillHidden = btnNpcNearby.hidden;
   nearestNpc = bestNpc;
   const hideNpcPill =
     !bestNpc ||
@@ -8854,6 +8868,13 @@ function updateHud(): void {
     skillingUi.isWoodcuttingActive() ||
     openWindows.has('dialogue');
   btnNpcNearby.hidden = hideNpcPill;
+  if (
+    isOnActiveTutorial() &&
+    isOnTutorialIsland() &&
+    ((bestNpc?.id ?? null) !== prevNearestNpcId || hideNpcPill !== prevNpcPillHidden)
+  ) {
+    scheduleTutorialArrowSync();
+  }
   if (bestNpc && !hideNpcPill) {
     let questMarker = getNpcQuestMarker(selfPlayer, bestNpc.id);
     if (bestNpc.role === 'quest_board') {
