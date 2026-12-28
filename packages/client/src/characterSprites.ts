@@ -2730,8 +2730,9 @@ export function getPoseMetrics(pose: CharacterPose, aimDeg: number | null = null
   } else if (isAimingWeapon) {
     weaponAngleDeg = aimDeg;
   } else if (isBackNorth || isFrontSouth) {
-    // Relaxed carried melee angle when walking/standing North or South (resting naturally down-right beside the hip!)
-    weaponAngleDeg = isBackNorth ? 74 : 78;
+    // Heroic upright-outward carried melee angle when standing/walking North or South — matches East/West/Diagonal
+    // silhouettes seamlessly so blades rise cleanly beside the shoulder instead of hanging down into the boots!
+    weaponAngleDeg = base.weaponAngleDeg + (isBackNorth ? -4 : 6);
   } else if (isFrontDiag) {
     weaponAngleDeg = base.weaponAngleDeg + 14;
   } else if (isBackDiag) {
@@ -4546,7 +4547,10 @@ function drawFrontWeaponArm(
     return { hx: bowX, hy: bowY };
   }
 
-  // Relaxed North/South walking & idle right arm (100% mirror-symmetrical with left arm outside right hip!)
+  // Relaxed North/South walking & idle right arm:
+  // - When weapons are sheathed: hangs mirror-symmetrically outside the right hip.
+  // - When a weapon is drawn: bends slightly outward at waist level so the hilt, crossguard & upright blade
+  //   sit cleanly clear of the torso, shoulder, and boots!
   if (
     (weaponsSheathed || !isAimingWeapon) &&
     aimDeg !== null &&
@@ -4559,6 +4563,17 @@ function drawFrontWeaponArm(
         : pose === 'strideR' || pose === 'downR'
           ? 1
           : 0;
+    if (!weaponsSheathed) {
+      px(ctx, shFX, shY + 1 + walkDy, style.armM, 3, 4);
+      px(ctx, shFX, shY + 1 + walkDy, style.armH, 1, 3);
+      px(ctx, shFX + 2, shY + 1 + walkDy, style.armD, 1, 4);
+      px(ctx, shFX + 1, shY + 4 + walkDy, style.armM, 3, 2);
+      px(ctx, shFX + 1, shY + 5 + walkDy, style.cuff, 3, 1);
+      px(ctx, shFX + 2, shY + 4 + walkDy, style.handM, 3, 3);
+      px(ctx, shFX + 2, shY + 4 + walkDy, style.handH, 1, 2);
+      px(ctx, shFX + 4, shY + 5 + walkDy, style.handD, 1, 2);
+      return { hx: shFX + 3, hy: shY + 5 + walkDy };
+    }
     px(ctx, shFX, shY + 1 + walkDy, style.armM, 3, 5);
     px(ctx, shFX, shY + 1 + walkDy, style.armH, 1, 4);
     px(ctx, shFX + 2, shY + 1 + walkDy, style.armD, 1, 5);

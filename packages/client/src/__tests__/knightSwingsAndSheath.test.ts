@@ -63,4 +63,27 @@ describe('Knight melee swings, directional abilities, and back-sheath pose metri
     expect(reach.isAttackPose).toBe(false);
     expect(reach.weaponGlint).toBe(true);
   });
+
+  it('holds drawn swords upright and angled outward when facing South or North without flipping downward into boots', () => {
+    const southIdle = getPoseMetrics('idle', 90, false);
+    const northIdle = getPoseMetrics('idle', -90, false);
+    const seIdle = getPoseMetrics('idle', 45, false);
+    const eastIdle = getPoseMetrics('idle', 0, false);
+
+    // Every standing carried direction holds the blade upright (-85..-35 deg), never downward (+70..+90 deg)
+    expect(southIdle.weaponAngleDeg).toBeLessThan(-35);
+    expect(southIdle.weaponAngleDeg).toBeGreaterThan(-85);
+    expect(northIdle.weaponAngleDeg).toBeLessThan(-35);
+    expect(northIdle.weaponAngleDeg).toBeGreaterThan(-85);
+    // Smooth continuity between East, SE, and South (no jarring >25 deg snap)
+    expect(Math.abs(southIdle.weaponAngleDeg - seIdle.weaponAngleDeg)).toBeLessThanOrEqual(20);
+    expect(Math.abs(southIdle.weaponAngleDeg - eastIdle.weaponAngleDeg)).toBeLessThanOrEqual(20);
+
+    // Walking South retains gentle natural weapon sway while staying upright
+    const southL = getPoseMetrics('downL', 90, false);
+    const southR = getPoseMetrics('downR', 90, false);
+    expect(southL.weaponAngleDeg).not.toBe(southR.weaponAngleDeg);
+    expect(southL.weaponAngleDeg).toBeLessThan(-35);
+    expect(southR.weaponAngleDeg).toBeLessThan(-35);
+  });
 });

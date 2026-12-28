@@ -10639,11 +10639,6 @@ export class WorldRenderer {
           }
           ctx.restore();
 
-          // Foreground grass blade overlap so grounded heroes stand physically IN meadow grass!
-          if (!activeMount && !isWizard && !craftWalkTile && tileUnderfoot === 'grass' && actionVisual?.pose !== 'bonk_leap') {
-            this.drawGrassFootTufts(ctx, heroBaseX + ts / 2, heroBaseY + ts - 1, Math.floor(vp.x * 3 + vp.y * 5), 0.95);
-          }
-
           // Hero-attached choreography overlays for Circle, Focus, and Mage Channel!
           if (actionVisual?.overlay) {
             const hcx = px + ts / 2;
