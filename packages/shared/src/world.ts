@@ -811,7 +811,8 @@ interface ServerPlayer {
 }
 
 const MOVE_INTERVAL_MS = 360;
-const LOOT_TTL_MS = 90_000;
+export const GROUND_LOOT_TTL_MS = 60_000;
+const LOOT_TTL_MS = GROUND_LOOT_TTL_MS;
 const AUTO_INVENTORY_FULL_COOLDOWN_MS = 3000;
 const MANUAL_INVENTORY_FULL_COOLDOWN_MS = 350;
 const MAX_ACTIVE_INSTANCES = 48;
@@ -1754,6 +1755,9 @@ export class GameWorld {
       case 'sell_item':
         this.handleSellItem(sp, msg.itemId, nowMs);
         return;
+      case 'drop_item':
+        this.handleDropItem(sp, msg.itemId, msg.quantity, nowMs);
+        return;
       case 'buyback_item':
         this.handleBuybackItem(sp, msg.itemId, nowMs);
         return;
@@ -1882,6 +1886,9 @@ export class GameWorld {
         return;
       case 'pouch_sell_item':
         this.handlePouchSellItem(sp, msg.pouch, msg.templateId, msg.quantity, nowMs);
+        return;
+      case 'pouch_drop_item':
+        this.handlePouchDropItem(sp, msg.pouch, msg.templateId, msg.quantity, nowMs);
         return;
       case 'pouch_pack_from_bag':
         this.handlePouchPackFromBag(sp, msg.pouch, msg.itemId, nowMs);
@@ -6155,11 +6162,12 @@ export class GameWorld {
     zone: ZoneRuntime,
     x: number,
     y: number,
-    payload: { item?: ItemInstance; gold?: number; rarity: GroundLoot['rarity']; label: string },
-    nowMs: number
-  ): void {
+    payload: { item?: ItemInstance; gold?: number; rarity: GroundLoot['rarity']; label: string; droppedById?: string },
+    nowMs: number,
+    ttlMs = LOOT_TTL_MS
+  ): GroundLoot {
     const id = `loot_${generateId().slice(0, 8)}`;
-    zone.loot.set(id, {
+    const entry: GroundLoot = {
       id,
       x,
       y,
@@ -6167,8 +6175,40 @@ export class GameWorld {
       gold: payload.gold,
       rarity: payload.rarity,
       label: payload.label,
-      expiresAt: nowMs + LOOT_TTL_MS
-    });
+      expiresAt: nowMs + ttlMs,
+      ...(payload.droppedById ? { droppedById: payload.droppedById } : {})
+    };
+    zone.loot.set(id, entry);
+    return entry;
+  }
+
+  private findDropGroundPosition(zone: ZoneRuntime, originX: number, originY: number): { x: number; y: number } {
+    const offsets: Array<[number, number]> = [
+      [0, 0],
+      [0.34, 0.14],
+      [-0.34, 0.14],
+      [0, -0.32],
+      [0.32, -0.24],
+      [-0.32, -0.24],
+      [0, 0.34],
+      [0.44, 0],
+      [-0.44, 0]
+    ];
+    for (const [ox, oy] of offsets) {
+      const cx = Math.max(0.5, Math.min(zone.map.width - 1.5, originX + ox));
+      const cy = Math.max(0.5, Math.min(zone.map.height - 1.5, originY + oy));
+      let occupied = false;
+      for (const existing of zone.loot.values()) {
+        if (Math.hypot(existing.x - cx, existing.y - cy) < 0.25) {
+          occupied = true;
+          break;
+        }
+      }
+      if (!occupied) {
+        return { x: Number(cx.toFixed(2)), y: Number(cy.toFixed(2)) };
+      }
+    }
+    return { x: originX, y: originY };
   }
 
   private notifyInventoryFull(
@@ -6185,8 +6225,8 @@ export class GameWorld {
 
     const bagCount = `${sp.state.inventory.length}/${MAX_INVENTORY_SIZE}`;
     const text = itemName
-      ? `Inventory full (${bagCount})! Couldn't pick up ${itemName} — sell or use items in your Bag.`
-      : `Inventory full (${bagCount})! Sell or use items in your Bag first.`;
+      ? `Inventory full (${bagCount})! Couldn't pick up ${itemName} — drop, use, or bank items in your Bag.`
+      : `Inventory full (${bagCount})! Drop, use, or bank items in your Bag first.`;
 
     sp.send({ type: 'toast', text, tone: 'warning' });
     sp.send({
@@ -6291,6 +6331,8 @@ export class GameWorld {
 
   private tryAutoPickupAdjacent(sp: ServerPlayer, zone: ZoneRuntime, nowMs = Date.now()): void {
     for (const loot of zone.loot.values()) {
+      // Never auto-pickup items intentionally dropped on the ground by a player
+      if (loot.droppedById) continue;
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 1) {
         if (
           loot.item &&
@@ -6322,17 +6364,34 @@ export class GameWorld {
       return;
     }
 
-    for (const loot of zone.loot.values()) {
-      if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
-        if (
-          loot.item &&
-          !this.isPqObjectiveLoot(zone, loot) &&
-          !meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity)
-        ) {
-          continue;
-        }
-        this.collectLoot(sp, zone, loot, nowMs, true);
+    const nearby = Array.from(zone.loot.values()).filter(
+      (loot) => chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2
+    );
+    // Pass 1: collect world / monster drops first so dropping junk to make room never re-grabs your junk before monster loot
+    let collectedWorldLoot = false;
+    for (const loot of nearby) {
+      if (loot.droppedById) continue;
+      if (
+        loot.item &&
+        !this.isPqObjectiveLoot(zone, loot) &&
+        !meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity)
+      ) {
+        continue;
       }
+      const before = zone.loot.has(loot.id);
+      this.collectLoot(sp, zone, loot, nowMs, true);
+      if (before && !zone.loot.has(loot.id)) {
+        collectedWorldLoot = true;
+      }
+    }
+    if (collectedWorldLoot) return;
+
+    // Pass 2: if no monster/world loot was grabbed, allow manual Grab Loot to pick up nearby player-dropped items (others' drops first)
+    const droppedNearby = nearby
+      .filter((loot) => Boolean(loot.droppedById))
+      .sort((a, b) => Number(a.droppedById === sp.state.id) - Number(b.droppedById === sp.state.id));
+    for (const loot of droppedNearby) {
+      this.collectLoot(sp, zone, loot, nowMs, true);
     }
   }
 
@@ -6367,7 +6426,42 @@ export class GameWorld {
         return;
       }
 
-      const added = this.addItemToInventory(sp.state, loot.item);
+      const tpl = ITEM_TEMPLATES[loot.item.templateId];
+      const pKind = getResourcePouchKindForTemplate(loot.item.templateId);
+      if (pKind && loot.item.quantity > 1 && !tpl?.stackable) {
+        const storedInPouch = addToResourcePouch(sp.state, loot.item.templateId, loot.item.quantity);
+        const rem = loot.item.quantity - storedInPouch;
+        let storedInBag = 0;
+        while (storedInBag < rem && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+          sp.state.inventory.push(createItemInstance(loot.item.templateId, { id: generateId(), quantity: 1, rng: this.rng }));
+          storedInBag += 1;
+        }
+        const totalPicked = storedInPouch + storedInBag;
+        if (totalPicked <= 0) {
+          this.notifyInventoryFull(sp, loot.item.name, nowMs, isManual);
+          return;
+        }
+        if (totalPicked >= loot.item.quantity) {
+          zone.loot.delete(loot.id);
+        } else {
+          loot.item.quantity -= totalPicked;
+          loot.label = loot.item.quantity > 1 ? `${loot.item.name} ×${loot.item.quantity}` : loot.item.name;
+        }
+        sp.dirtySave = true;
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: loot.x,
+          fromY: loot.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          text: totalPicked > 1 ? `${loot.item.name} ×${totalPicked}` : loot.item.name,
+          color: RARITY_TABLE[loot.item.rarity].color,
+          timestamp: nowMs
+        });
+        return;
+      }
+
+      const added = this.addItemToInventory(sp.state, loot.item, !loot.droppedById);
       if (!added) {
         this.notifyInventoryFull(sp, loot.item.name, nowMs, isManual);
         return;
@@ -6381,11 +6475,11 @@ export class GameWorld {
         fromY: loot.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: loot.item.name,
+        text: loot.item.quantity > 1 ? `${loot.item.name} ×${loot.item.quantity}` : loot.item.name,
         color,
         timestamp: nowMs
       });
-      if (loot.item.rarity === 'rare' || loot.item.rarity === 'epic' || loot.item.rarity === 'mythic') {
+      if (!loot.droppedById && (loot.item.rarity === 'rare' || loot.item.rarity === 'epic' || loot.item.rarity === 'mythic')) {
         sp.send({
           type: 'toast',
           text: `Looted ${RARITY_TABLE[loot.item.rarity].label} ${loot.item.name}!`,
@@ -7366,6 +7460,92 @@ export class GameWorld {
     });
   }
 
+  private handleDropItem(
+    sp: ServerPlayer,
+    itemId: string,
+    rawQty: number | undefined,
+    nowMs = Date.now()
+  ): void {
+    if (this.isQuestInventoryItemId(sp.state, itemId)) {
+      sp.send({
+        type: 'toast',
+        text: 'Quest items cannot be dropped.',
+        tone: 'warning'
+      });
+      return;
+    }
+    const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
+    if (idx === -1) return;
+    const item = sp.state.inventory[idx];
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (item.kind === 'quest' || tpl?.kind === 'quest') {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is a quest item and cannot be dropped.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (item.locked) {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is locked! Unlock it first before dropping.`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const qty =
+      item.quantity > 1
+        ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
+        : 1;
+
+    let droppedItem: ItemInstance;
+    if (qty < item.quantity) {
+      item.quantity -= qty;
+      droppedItem = { ...structuredClone(item), id: generateId(), quantity: qty };
+    } else {
+      droppedItem = item;
+      sp.state.inventory.splice(idx, 1);
+    }
+
+    const zone = this.getZoneForPlayer(sp);
+    const pos = this.findDropGroundPosition(zone, sp.state.x, sp.state.y);
+    const label = droppedItem.quantity > 1 ? `${droppedItem.name} ×${droppedItem.quantity}` : droppedItem.name;
+    this.spawnGroundLoot(
+      zone,
+      pos.x,
+      pos.y,
+      {
+        item: droppedItem,
+        rarity: droppedItem.rarity,
+        label,
+        droppedById: sp.state.id
+      },
+      nowMs,
+      GROUND_LOOT_TTL_MS
+    );
+
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    this.emitEffect(zone.id, {
+      kind: 'loot',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: pos.x,
+      toY: pos.y,
+      text: `Dropped ${label}`,
+      color: '#cbd5e1',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Dropped ${label} (disappears in 1 min).`,
+      tone: 'info'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   private handleBuybackItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
     if (
       sp.state.zoneId !== 'valenhold_shop' &&
@@ -7419,7 +7599,7 @@ export class GameWorld {
     sp.dirtySave = true;
     sp.send({
       type: 'toast',
-      text: item.locked ? `Locked ${item.name} (protected from selling & trading).` : `Unlocked ${item.name}.`,
+      text: item.locked ? `Locked ${item.name} (protected from selling, trading & dropping).` : `Unlocked ${item.name}.`,
       tone: 'info'
     });
   }
@@ -8269,6 +8449,7 @@ export class GameWorld {
     // 1. Companion Auto-Loot (sweeps gold, PQ objective items, & fittable drops within PET_AUTO_LOOT_RADIUS)
     if (sp.state.petAutoLoot !== false && zone.loot.size > 0) {
       for (const loot of Array.from(zone.loot.values())) {
+        if (loot.droppedById) continue;
         if (Math.hypot(loot.x - sp.state.x, loot.y - sp.state.y) > PET_AUTO_LOOT_RADIUS) continue;
         if (loot.gold && loot.gold > 0) {
           sp.state.gold += loot.gold;
@@ -9479,6 +9660,69 @@ export class GameWorld {
       text: `Sold ${sellQty > 1 ? `${sellQty}× ` : ''}${tpl.name} from ${meta.shortName} for ${totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'info'
     });
+  }
+
+  private handlePouchDropItem(
+    sp: ServerPlayer,
+    pouch: ResourcePouchKind,
+    templateId: string,
+    quantity: number | undefined,
+    nowMs: number
+  ): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    const tpl = ITEM_TEMPLATES[templateId];
+    if (!meta || !tpl) return;
+    if (tpl.kind === 'quest') {
+      sp.send({ type: 'toast', text: `${tpl.name} is a quest item and cannot be dropped.`, tone: 'warning' });
+      return;
+    }
+    const bucket = sp.state.resourcePouches?.[pouch];
+    const have = bucket?.[templateId] ?? 0;
+    if (!bucket || have <= 0) {
+      sp.send({ type: 'toast', text: `None left in ${meta.name}.`, tone: 'info' });
+      return;
+    }
+    const dropQty = quantity !== undefined ? Math.max(1, Math.min(have, Math.floor(quantity))) : 1;
+    const left = have - dropQty;
+    if (left <= 0) delete bucket[templateId];
+    else bucket[templateId] = left;
+
+    const droppedItem = createItemInstance(templateId, { id: generateId(), quantity: dropQty, rng: this.rng });
+    const zone = this.getZoneForPlayer(sp);
+    const pos = this.findDropGroundPosition(zone, sp.state.x, sp.state.y);
+    const label = dropQty > 1 ? `${tpl.name} ×${dropQty}` : tpl.name;
+    this.spawnGroundLoot(
+      zone,
+      pos.x,
+      pos.y,
+      {
+        item: droppedItem,
+        rarity: droppedItem.rarity,
+        label,
+        droppedById: sp.state.id
+      },
+      nowMs,
+      GROUND_LOOT_TTL_MS
+    );
+
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    this.emitEffect(zone.id, {
+      kind: 'loot',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: pos.x,
+      toY: pos.y,
+      text: `Dropped ${label}`,
+      color: '#cbd5e1',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Dropped ${label} from ${meta.shortName} (disappears in 1 min).`,
+      tone: 'info'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handlePouchPackFromBag(

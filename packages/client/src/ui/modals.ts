@@ -1404,6 +1404,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     const freeBagSlots = Math.max(0, MAX_INVENTORY_SIZE - player.inventory.length);
     const bagFullNow = freeBagSlots <= 0;
 
+    const canDropPouch = !isBankOpen && tpl.kind !== 'quest';
     const actionsHtml = isBankOpen
       ? `
           <button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pouch-tt-deposit="${kind}:${tplId}:${qty}">
@@ -1415,6 +1416,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       : `
           <button type="button" class="btn-primary btn-xs" data-pouch-tt-withdraw="${kind}:${tplId}:1" ${bagFullNow ? 'disabled title="Backpack is full"' : ''}>To Bag ×1</button>
           ${qty > 1 ? `<button type="button" class="btn-secondary btn-xs" data-pouch-tt-withdraw="${kind}:${tplId}:${qty}" ${bagFullNow ? 'disabled title="Backpack is full"' : ''}>To Bag All</button>` : ''}
+          ${canDropPouch ? `<button type="button" class="btn-secondary btn-xs btn-drop-item" data-pouch-tt-drop="${kind}:${tplId}:1" title="Drop onto the ground (disappears in 1 min)">${qty > 1 ? 'Drop ×1' : 'Drop'}</button>` : ''}
+          ${canDropPouch && qty > 1 ? `<button type="button" class="btn-secondary btn-xs btn-drop-item" data-pouch-tt-drop="${kind}:${tplId}:${qty}" title="Drop entire stack onto the ground (disappears in 1 min)">Drop All</button>` : ''}
         `;
 
     const html = `
@@ -1461,6 +1464,16 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           b.addEventListener('click', () => {
             const [p, t, qStr] = b.dataset.pouchTtDeposit!.split(':');
             ctx.send({ type: 'pouch_deposit_item', pouch: p as ResourcePouchKind, templateId: t, quantity: Number(qStr) || 1 });
+          });
+        });
+        tooltipEl.querySelectorAll<HTMLButtonElement>('[data-pouch-tt-drop]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const [p, t, qStr] = b.dataset.pouchTtDrop!.split(':');
+            const dropQty = Number(qStr) || 1;
+            if (dropQty >= qty) {
+              dismissEquipTooltip('inventory');
+            }
+            ctx.send({ type: 'pouch_drop_item', pouch: p as ResourcePouchKind, templateId: t, quantity: dropQty });
           });
         });
       }
@@ -1781,7 +1794,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             </div>
             <div class="equip-tooltip-badges">
               <span class="item-rarity-pill" style="color:#fde68a;">Quest Item</span>
-              <span class="item-rarity-pill" style="color:#fca5a5;">Cannot Be Banked</span>
+              <span class="item-rarity-pill" style="color:#fca5a5;">Cannot Be Dropped</span>
             </div>
           </div>
         </div>
@@ -1878,7 +1891,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
              </div>`
           : `<div class="quest-inv-header">
                <h3 class="section-heading" style="margin:0;">Quest Items</h3>
-               <span class="quest-inv-note">Separate from Bag • Cannot be banked, sold, or traded</span>
+               <span class="quest-inv-note">Separate from Bag • Cannot be banked, sold, traded, or dropped</span>
              </div>`
       }
       ${questItemsBodyHtml}
@@ -2291,6 +2304,19 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
       const isEquippable = equipCheck.isEquippable;
 
+      const isQuestItem = item.kind === 'quest' || tpl?.kind === 'quest';
+      const needsDropConfirm =
+        item.rarity === 'rare' || item.rarity === 'epic' || item.rarity === 'mythic' || item.upgradeLevel > 0;
+      const dropLockTitle = item.locked
+        ? 'Locked — unlock item before dropping'
+        : 'Drop onto the ground (disappears in 1 min)';
+      const dropButtonsHtml = isQuestItem
+        ? ''
+        : item.quantity > 1
+          ? `<button type="button" class="btn-secondary btn-xs btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${dropLockTitle}">Drop ×1</button>
+             <button type="button" class="btn-secondary btn-xs btn-drop-item" data-drop-item="${item.id}:${item.quantity}"${item.locked ? ' disabled' : ''} title="${dropLockTitle}">Drop All</button>`
+          : `<button type="button" class="btn-secondary btn-xs btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${dropLockTitle}">Drop</button>`;
+
       const html = `
         <div class="equip-tooltip-head">
           ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
@@ -2330,7 +2356,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
               : ''
           }
-          <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling or trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+          <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling, trading, or dropping'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+          ${dropButtonsHtml}
         </div>
       `;
 
@@ -2383,6 +2410,31 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-toggle-lock]')?.addEventListener('click', () => {
             ctx.send({ type: 'toggle_lock_item', itemId: item.id });
+          });
+          tooltipEl.querySelectorAll<HTMLButtonElement>('[data-drop-item]').forEach((b) => {
+            let confirmTimer: number | null = null;
+            const origLabel = b.textContent ?? 'Drop';
+            b.addEventListener('click', () => {
+              const [id, qStr] = b.dataset.dropItem!.split(':');
+              const dropQty = Number(qStr) || 1;
+              if (needsDropConfirm && b.dataset.dropConfirmed !== '1') {
+                b.dataset.dropConfirmed = '1';
+                b.classList.add('is-confirming');
+                b.textContent = 'Confirm?';
+                if (confirmTimer !== null) window.clearTimeout(confirmTimer);
+                confirmTimer = window.setTimeout(() => {
+                  delete b.dataset.dropConfirmed;
+                  b.classList.remove('is-confirming');
+                  b.textContent = origLabel;
+                }, 3500);
+                return;
+              }
+              if (confirmTimer !== null) window.clearTimeout(confirmTimer);
+              if (dropQty >= item.quantity) {
+                dismissEquipTooltip('inventory');
+              }
+              ctx.send({ type: 'drop_item', itemId: id, quantity: dropQty });
+            });
           });
         }
       });
@@ -2610,7 +2662,19 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                             ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                             : ''
                         }
-                        <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling & trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+                        <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling, trading & dropping'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+                        ${(() => {
+                          const isQuest = item.kind === 'quest' || tpl?.kind === 'quest';
+                          if (isQuest) return '';
+                          const title = item.locked
+                            ? 'Locked — unlock item before dropping'
+                            : 'Drop onto the ground (disappears in 1 min)';
+                          if (item.quantity > 1) {
+                            return `<button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${title}">Drop ×1</button>
+                              <button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:${item.quantity}"${item.locked ? ' disabled' : ''} title="${title}">Drop All</button>`;
+                          }
+                          return `<button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${title}">Drop</button>`;
+                        })()}
                       </div>
                     </div>
                   </div>`;
@@ -2697,6 +2761,35 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   });
   container.querySelectorAll<HTMLButtonElement>('[data-toggle-lock]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'toggle_lock_item', itemId: btn.dataset.toggleLock! }));
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-drop-item]').forEach((btn) => {
+    let confirmTimer: number | null = null;
+    const origLabel = btn.textContent ?? 'Drop';
+    btn.addEventListener('click', () => {
+      const [id, qStr] = btn.dataset.dropItem!.split(':');
+      const dropQty = Number(qStr) || 1;
+      const targetItem = player.inventory.find((i) => i.id === id);
+      const needsConfirm =
+        targetItem &&
+        (targetItem.rarity === 'rare' ||
+          targetItem.rarity === 'epic' ||
+          targetItem.rarity === 'mythic' ||
+          targetItem.upgradeLevel > 0);
+      if (needsConfirm && btn.dataset.dropConfirmed !== '1') {
+        btn.dataset.dropConfirmed = '1';
+        btn.classList.add('is-confirming');
+        btn.textContent = 'Confirm?';
+        if (confirmTimer !== null) window.clearTimeout(confirmTimer);
+        confirmTimer = window.setTimeout(() => {
+          delete btn.dataset.dropConfirmed;
+          btn.classList.remove('is-confirming');
+          btn.textContent = origLabel;
+        }, 3500);
+        return;
+      }
+      if (confirmTimer !== null) window.clearTimeout(confirmTimer);
+      ctx.send({ type: 'drop_item', itemId: id, quantity: dropQty });
+    });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((btn) => {
     btn.addEventListener('click', () => {

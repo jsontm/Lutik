@@ -1254,7 +1254,7 @@ export class WorldRenderer {
       const currentIds = new Set<string>();
       for (const l of snapshot.loot) {
         currentIds.add(l.id);
-        if (!this.seenLootIds.has(l.id) && l.item && (l.rarity === 'rare' || l.rarity === 'epic' || l.rarity === 'mythic')) {
+        if (!this.seenLootIds.has(l.id) && l.item && !l.droppedById && (l.rarity === 'rare' || l.rarity === 'epic' || l.rarity === 'mythic')) {
           if (!bestNewRarity || rank[l.rarity] > rank[bestNewRarity]) {
             bestNewRarity = l.rarity;
           }
@@ -4068,16 +4068,19 @@ export class WorldRenderer {
       icon: HTMLCanvasElement | null;
       priority: number;
     }> = [];
+    const serverNow = this.snapshot.serverTime ?? Date.now();
     for (const loot of this.snapshot.loot) {
       if (loot.x < minTileX - 2 || loot.x > maxTileX + 2 || loot.y < minTileY - 2 || loot.y > maxTileY + 2) {
         continue;
       }
-      if (loot.item && !meetsLootRarityFilter(loot.item.rarity, minLootRarity)) {
+      if (loot.item && !loot.droppedById && !meetsLootRarityFilter(loot.item.rarity, minLootRarity)) {
         continue;
       }
       const cx = (loot.x + 0.5) * ts;
       const cy = (loot.y + 0.5) * ts;
       const color = loot.gold ? '#ffd54f' : RARITY_TABLE[loot.rarity].color;
+      const remainingMs = loot.expiresAt - serverNow;
+      const despawnBlink = remainingMs > 0 && remainingMs <= 10_000 ? 0.36 + 0.64 * Math.abs(Math.sin(now / 155)) : 1;
 
       if (loot.item && loot.rarity !== 'common') {
         const isMythic = loot.rarity === 'mythic';
@@ -4086,7 +4089,7 @@ export class WorldRenderer {
         const beamH = isMythic ? ts * 3.5 : isEpic ? ts * 2.65 : isRare ? ts * 1.9 : ts * 1.05;
         const outerW = isMythic ? 22 : isEpic ? 16 : isRare ? 12 : 9;
         const coreW = isMythic ? 6 : isEpic ? 4 : isRare ? 3 : 0;
-        const shimmer = 0.78 + 0.22 * Math.sin(now / 155 + loot.x * 2.3);
+        const shimmer = (0.78 + 0.22 * Math.sin(now / 155 + loot.x * 2.3)) * despawnBlink;
 
         ctx.save();
         // Outer colored light pillar
@@ -4116,7 +4119,7 @@ export class WorldRenderer {
             const phase = ((now / (isMythic ? 1150 : 1450) + m / moteCount + (loot.x * 0.17) % 1) % 1);
             const mx = cx + Math.sin(phase * Math.PI * 3 + m * 1.9) * (outerW * 0.44);
             const my = cy + ts * 0.1 - phase * beamH * 0.88;
-            const mAlpha = Math.sin(phase * Math.PI) * (isMythic ? 0.95 : 0.78);
+            const mAlpha = Math.sin(phase * Math.PI) * (isMythic ? 0.95 : 0.78) * despawnBlink;
             ctx.globalAlpha = mAlpha;
             ctx.fillStyle = m % 2 === 0 ? '#ffffff' : color;
             const sz = isMythic && m % 2 === 0 ? 3 : 2;
@@ -4127,7 +4130,7 @@ export class WorldRenderer {
         // Expanding pulsing beacon ring on the ground for Mythic / Epic drops
         if (isMythic || isEpic) {
           const ringT = (now / 1200 + loot.x * 0.3) % 1;
-          ctx.globalAlpha = (1 - ringT) * (isMythic ? 0.82 : 0.6);
+          ctx.globalAlpha = (1 - ringT) * (isMythic ? 0.82 : 0.6) * despawnBlink;
           ctx.strokeStyle = isMythic ? '#fff3b0' : color;
           ctx.lineWidth = isMythic ? 2.2 : 1.6;
           ctx.beginPath();
@@ -4142,7 +4145,7 @@ export class WorldRenderer {
           flareGrad.addColorStop(0, 'rgba(255, 245, 196, 0)');
           flareGrad.addColorStop(0.5, 'rgba(255, 248, 210, 0.92)');
           flareGrad.addColorStop(1, 'rgba(255, 245, 196, 0)');
-          ctx.globalAlpha = 0.85;
+          ctx.globalAlpha = 0.85 * despawnBlink;
           ctx.fillStyle = flareGrad;
           ctx.fillRect(cx - flareW, cy + ts * 0.14, flareW * 2, 3);
         }
@@ -4151,6 +4154,8 @@ export class WorldRenderer {
 
       const bob = Math.sin(now / 260 + loot.x * 1.7 + loot.y) * 2.2;
       // Ground shadow + subtle rarity halo ring underneath the dropped item
+      ctx.save();
+      ctx.globalAlpha = despawnBlink;
       ctx.fillStyle = 'rgba(0,0,0,0.46)';
       ctx.beginPath();
       ctx.ellipse(cx, cy + ts * 0.24, ts * 0.24, ts * 0.1, 0, 0, Math.PI * 2);
@@ -4159,7 +4164,7 @@ export class WorldRenderer {
       if (loot.item) {
         ctx.save();
         ctx.strokeStyle = color;
-        ctx.globalAlpha = loot.rarity === 'common' ? 0.35 : 0.72 + 0.18 * Math.sin(now / 200);
+        ctx.globalAlpha = (loot.rarity === 'common' ? 0.35 : 0.72 + 0.18 * Math.sin(now / 200)) * despawnBlink;
         ctx.lineWidth = loot.rarity === 'common' ? 1.2 : 1.8;
         ctx.beginPath();
         ctx.ellipse(cx, cy + ts * 0.22, ts * 0.25, ts * 0.11, 0, 0, Math.PI * 2);
@@ -4177,8 +4182,9 @@ export class WorldRenderer {
         drawSize,
         drawSize
       );
+      ctx.restore();
 
-      if (loot.item && (loot.rarity !== 'common' || loot.item.kind === 'equipment')) {
+      if (loot.item && (loot.rarity !== 'common' || loot.item.kind === 'equipment' || loot.droppedById)) {
         const rarityIcon =
           loot.rarity === 'mythic'
             ? getPixelIconCanvas('star')
@@ -4195,8 +4201,10 @@ export class WorldRenderer {
                 : loot.rarity === 'uncommon'
                   ? 2
                   : 1;
+        const upgTxt = loot.item.upgradeLevel > 0 ? ` +${loot.item.upgradeLevel}` : '';
+        const qtyTxt = loot.item.quantity > 1 ? ` ×${loot.item.quantity}` : '';
         lootLabels.push({
-          text: loot.item.name,
+          text: `${loot.item.name}${upgTxt}${qtyTxt}`,
           x: cx,
           y: cy - drawSize * 0.58 - 4 + bob * 0.4,
           color,

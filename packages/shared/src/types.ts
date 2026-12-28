@@ -1115,6 +1115,8 @@ export interface GroundLoot {
   rarity: Rarity;
   label: string;
   expiresAt: number;
+  /** Set when a player intentionally drops an item (exempt from auto-pickup & pet vacuum). */
+  droppedById?: string;
 }
 
 export interface NpcState {
@@ -1961,6 +1963,7 @@ export type ClientMessage =
   | { type: 'equip_item'; itemId: string }
   | { type: 'unequip_slot'; slot: EquipSlot }
   | { type: 'sell_item'; itemId: string }
+  | { type: 'drop_item'; itemId: string; quantity?: number }
   | { type: 'buy_item'; templateId: string }
   | { type: 'pickup_loot'; lootId?: string }
   | { type: 'upgrade_item'; itemId: string; useSafeCharm: boolean }
@@ -1977,6 +1980,7 @@ export type ClientMessage =
   | { type: 'pouch_deposit_bank'; pouch: ResourcePouchKind }
   | { type: 'pouch_withdraw_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
   | { type: 'pouch_sell_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
+  | { type: 'pouch_drop_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
   | { type: 'pouch_pack_from_bag'; pouch: ResourcePouchKind; itemId?: string }
   | { type: 'pouch_deposit_item'; pouch: ResourcePouchKind; templateId: string; quantity?: number }
   | { type: 'market_query' }
