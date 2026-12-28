@@ -1,12 +1,33 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  ARCHWAY_PROP_KINDS,
   OVERWORLD_BLUEPRINTS,
+  getArchwayGeometry,
   getWorldPropCollider,
+  getWorldPropColliders,
   getZoneSubAreaName,
   getZoneWorldProps,
   isBoxWalkable,
+  type ArchwayPropKind,
   type PropKind
 } from '@lutik/shared';
+import { drawArchwayOverhead, drawArchwayPillars } from '../archwayRenderer';
+import {
+  drawCauldronGroundAndProps,
+  drawForgeArchitecture,
+  drawForgeGround,
+  drawKitchenArchitecture,
+  drawKitchenGround,
+  drawRuneAltarGroundAndProps,
+  resolveCauldronStationTheme,
+  resolveForgeStationTheme,
+  resolveKitchenStationTheme,
+  resolveRuneAltarStationTheme,
+  type CauldronStationTheme,
+  type ForgeStationTheme,
+  type KitchenStationTheme,
+  type RuneAltarStationTheme
+} from '../craftingStationArt';
 import {
   BUILDING_EAVE_PAD_TILES,
   BUILDING_EMBLEMS,
@@ -423,5 +444,130 @@ describe('Unique Architectural Buildings, High-Craft Storytelling Props & Era 1 
     }
 
     expect(iconSignatures.size).toBe(13);
+  });
+
+  it('renders all 9 grand walk-under entryway archways with twin solid pillars and distinct overhead silhouettes', () => {
+    restoreDocument = installRecordingCanvasStub();
+    const kinds = Array.from(ARCHWAY_PROP_KINDS) as ArchwayPropKind[];
+    expect(kinds.length).toBe(9);
+
+    const pillarSigs = new Set<string>();
+    const overheadSigs = new Set<string>();
+    for (const kind of kinds) {
+      const prop = { kind, x: 10.5, y: 8.6, spanTiles: 3.4 };
+      const geom = getArchwayGeometry(prop);
+      expect(getWorldPropColliders(prop).length).toBe(2);
+
+      const pCanvas = document.createElement('canvas') as unknown as RecordedCanvas;
+      const pCtx = pCanvas.getContext() as unknown as CanvasRenderingContext2D;
+      drawArchwayPillars(pCtx, prop, geom, 32, 'valenhold', {
+        drawContactShadow: () => undefined,
+        drawGroundEmbedding: () => undefined,
+        getTileAt: () => 'stone'
+      });
+      expect(pCanvas.ops.length, `${kind} pillars should paint detailed pixel geometry`).toBeGreaterThan(20);
+      pillarSigs.add(pCanvas.ops.join('|'));
+
+      const oCanvas = document.createElement('canvas') as unknown as RecordedCanvas;
+      const oCtx = oCanvas.getContext() as unknown as CanvasRenderingContext2D;
+      const glows = drawArchwayOverhead(oCtx, prop, geom, 32, 1200, 'valenhold');
+      expect(oCanvas.ops.length, `${kind} overhead lintel should paint detailed pixel geometry`).toBeGreaterThan(20);
+      expect(Array.isArray(glows)).toBe(true);
+      overheadSigs.add(oCanvas.ops.join('|'));
+    }
+
+    expect(pillarSigs.size).toBe(kinds.length);
+    expect(overheadSigs.size).toBe(kinds.length);
+  });
+
+  it('assigns distinct biome-integrated themes and unique art to every forge, kitchen, cauldron, and runic altar', () => {
+    restoreDocument = installRecordingCanvasStub();
+
+    // 1. All 5 Forge themes are distinct and paint unique organic quarry/foundry grounds + bespoke workshop canopies
+    const forgeCases: Array<[string, string, boolean, boolean, ForgeStationTheme]> = [
+      ['tutorial_grove', 'anvil_tutorial_grove', false, false, 'starfall_quarry'],
+      ['ironpeak', 'anvil_ironpeak', false, false, 'ironpeak_forge'],
+      ['ironpeak', 'smelter_ironpeak', false, true, 'ironpeak_smelter'],
+      ['valenhold_forge', 'anvil_valenhold_forge', true, false, 'valenhold_foundry'],
+      ['guild_hall_demo', 'guild_hall_demo_anvil', true, false, 'guild_foundry']
+    ];
+    const forgeSigs = new Set<string>();
+    for (const [zoneId, nodeId, isIndoor, isSmelter, expected] of forgeCases) {
+      const theme = resolveForgeStationTheme(zoneId, nodeId, isIndoor, isSmelter);
+      expect(theme).toBe(expected);
+      const canvas = document.createElement('canvas') as unknown as RecordedCanvas;
+      const ctx = canvas.getContext() as unknown as CanvasRenderingContext2D;
+      drawForgeGround(ctx, theme, 320, 10, 5, 32, 1000, false);
+      drawForgeArchitecture(ctx, theme, 320, 190, 140, 32, 1000, false);
+      expect(canvas.ops.length).toBeGreaterThan(25);
+      forgeSigs.add(canvas.ops.join('|'));
+    }
+    expect(forgeSigs.size).toBe(forgeCases.length);
+
+    // 2. All 12 Kitchen & Wilderness Hearth themes resolve cleanly and paint distinct biome art
+    const kitchenCases: Array<[string, string, number, boolean, KitchenStationTheme]> = [
+      ['tutorial_grove', 'campfire_tutorial_grove', 2, false, 'starfall_hearth'],
+      ['valenhold', 'campfire_valenhold', 2, false, 'valenhold_plaza'],
+      ['valenhold_hall', 'kitchen_valenhold_tavern', 3, true, 'valenhold_tavern'],
+      ['mirrorlake', 'campfire_mirrorlake', 2, false, 'mirrorlake_smokehouse'],
+      ['whisperwood', 'campfire_whisperwood', 2, false, 'whisperwood_camp'],
+      ['starlight_cove', 'campfire_starlight_cove', 4, false, 'starlight_pavilion'],
+      ['guild_hall_demo', 'guild_hall_demo_hearth', 4, true, 'guild_kitchen'],
+      ['frostpeak_summit', 'campfire_frostpeak', 1, false, 'wild_frostpeak'],
+      ['obsidian_caldera', 'campfire_caldera', 1, false, 'wild_caldera'],
+      ['goblin_outpost', 'campfire_goblin_outpost', 1, false, 'wild_raider'],
+      ['tutorial_harbor', 'campfire_tutorial_harbor', 1, false, 'wild_harbor'],
+      ['meadows', 'campfire_meadow_crossroads', 1, false, 'wild_wayfarer']
+    ];
+    const kitchenSigs = new Set<string>();
+    for (const [zoneId, nodeId, tier, isIndoor, expected] of kitchenCases) {
+      const theme = resolveKitchenStationTheme(zoneId, nodeId, tier, isIndoor);
+      expect(theme).toBe(expected);
+      const canvas = document.createElement('canvas') as unknown as RecordedCanvas;
+      const ctx = canvas.getContext() as unknown as CanvasRenderingContext2D;
+      drawKitchenGround(ctx, theme, 320, 10, 5, 190, 32, 1000);
+      drawKitchenArchitecture(ctx, theme, 320, 190, 140, 32, 1000, false);
+      expect(canvas.ops.length).toBeGreaterThan(8);
+      kitchenSigs.add(canvas.ops.join('|'));
+    }
+    expect(kitchenSigs.size).toBe(kitchenCases.length);
+
+    // 3. All 4 Cauldron themes & all 5 Runic Altar themes resolve uniquely and paint bespoke biome details
+    const cauldronCases: Array<[string, string, CauldronStationTheme]> = [
+      ['tutorial_ruins', 'tut_cauldron_1', 'starfall_cauldron'],
+      ['valenhold', 'cauldron_valenhold', 'valenhold_cauldron'],
+      ['sunscorched_dunes', 'cauldron_dunes', 'dunes_cauldron'],
+      ['guild_hall_demo', 'guild_hall_demo_cauldron', 'guild_cauldron']
+    ];
+    const cauldronSigs = new Set<string>();
+    for (const [zoneId, nodeId, expected] of cauldronCases) {
+      const theme = resolveCauldronStationTheme(zoneId, nodeId);
+      expect(theme).toBe(expected);
+      const canvas = document.createElement('canvas') as unknown as RecordedCanvas;
+      const ctx = canvas.getContext() as unknown as CanvasRenderingContext2D;
+      drawCauldronGroundAndProps(ctx, theme, 320, 190, 32, 1000);
+      expect(canvas.ops.length).toBeGreaterThan(10);
+      cauldronSigs.add(canvas.ops.join('|'));
+    }
+    expect(cauldronSigs.size).toBe(cauldronCases.length);
+
+    const altarCases: Array<[string, string, RuneAltarStationTheme]> = [
+      ['tutorial_ruins', 'tut_altar_1', 'starfall_altar'],
+      ['valenhold', 'altar_valenhold', 'valenhold_altar'],
+      ['sunscorched_dunes', 'altar_dunes', 'dunes_altar'],
+      ['frostpeak_summit', 'altar_frostpeak', 'frostpeak_altar'],
+      ['guild_hall_demo', 'guild_hall_demo_altar', 'guild_altar']
+    ];
+    const altarSigs = new Set<string>();
+    for (const [zoneId, nodeId, expected] of altarCases) {
+      const theme = resolveRuneAltarStationTheme(zoneId, nodeId);
+      expect(theme).toBe(expected);
+      const canvas = document.createElement('canvas') as unknown as RecordedCanvas;
+      const ctx = canvas.getContext() as unknown as CanvasRenderingContext2D;
+      drawRuneAltarGroundAndProps(ctx, theme, 320, 190, 32, 1000);
+      expect(canvas.ops.length).toBeGreaterThan(10);
+      altarSigs.add(canvas.ops.join('|'));
+    }
+    expect(altarSigs.size).toBe(altarCases.length);
   });
 });

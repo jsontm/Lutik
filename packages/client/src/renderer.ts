@@ -63,9 +63,26 @@ import {
   type ShrineState,
   type SignpostTheme,
   type TileType,
+  getArchwayGeometry,
+  isArchwayPropKind,
   type ZoneMapData,
   type ZoneSnapshot
 } from '@lutik/shared';
+import { drawArchwayOverhead, drawArchwayPillars } from './archwayRenderer';
+import {
+  drawCauldronGroundAndProps,
+  drawForgeArchitecture,
+  drawForgeGround,
+  drawKitchenArchitecture,
+  drawKitchenGround,
+  drawRuneAltarGroundAndProps,
+  getForgeLabelLiftPx,
+  getKitchenLabelLiftPx,
+  resolveCauldronStationTheme,
+  resolveForgeStationTheme,
+  resolveKitchenStationTheme,
+  resolveRuneAltarStationTheme
+} from './craftingStationArt';
 import { audio } from './audio';
 import { CombatActionPredictor, MovementReconciler } from './prediction';
 import {
@@ -4654,6 +4671,73 @@ export class WorldRenderer {
         if (prop.groundLayer) continue;
         const standingKindIdx = standingKindCount.get(prop.kind) ?? 0;
         standingKindCount.set(prop.kind, standingKindIdx + 1);
+        if (isArchwayPropKind(prop.kind)) {
+          if (prop.x < minTileX - 5 || prop.x > maxTileX + 5 || prop.y < minTileY - 3 || prop.y > maxTileY + 3) {
+            continue;
+          }
+          const archGeom = getArchwayGeometry(prop);
+          const archZoneId = this.map.id;
+          const archHelpers = {
+            drawContactShadow: (shadowCx: number, shadowGroundY: number, halfW: number) =>
+              this.drawGroundedContactShadow(ctx, shadowCx, shadowGroundY, halfW),
+            drawGroundEmbedding: (
+              embCx: number,
+              embGroundY: number,
+              halfW: number,
+              tile: TileType | undefined,
+              seed: number
+            ) => this.drawGroundEmbeddingDetail(ctx, embCx, embGroundY, halfW, tile ?? 'stone', seed),
+            getTileAt: (tx: number, ty: number) => this.getTileAt(tx, ty)
+          };
+          // Pass 1: Solid flanking pillars grounded at road curbs (Y-sorted with heroes!)
+          yItems.push({
+            sortY: (prop.y + 0.96) * ts,
+            draw: () => {
+              drawArchwayPillars(ctx, prop, archGeom, ts, archZoneId, archHelpers);
+            }
+          });
+          // Pass 2: Overhead lintel / stone vault / banners / swaying lanterns (draws ABOVE heroes walking under!)
+          yItems.push({
+            sortY: (prop.y + 1.28) * ts,
+            draw: () => {
+              const glows = drawArchwayOverhead(ctx, prop, archGeom, ts, now, archZoneId);
+              if (glows.length > 0) {
+                const haloAlpha = this.map?.isInterior
+                  ? 0.64
+                  : Math.min(0.92, 0.30 + Math.max(0, dayNightNightWeight - 0.08) * 0.72);
+                for (const g of glows) {
+                  const sprite =
+                    g.colorKind === 'arcane'
+                      ? this.getGlowSprite('arch_arcane_glow', [
+                          [0, 'rgba(186, 230, 253, 0.48)'],
+                          [0.45, 'rgba(56, 189, 248, 0.20)'],
+                          [1, 'rgba(56, 189, 248, 0)']
+                        ])
+                      : g.colorKind === 'ember'
+                        ? this.getGlowSprite('arch_ember_glow', [
+                            [0, 'rgba(254, 240, 138, 0.52)'],
+                            [0.45, 'rgba(249, 115, 22, 0.24)'],
+                            [1, 'rgba(234, 88, 12, 0)']
+                          ])
+                        : this.getGlowSprite('arch_warm_glow', [
+                            [0, 'rgba(255, 244, 196, 0.48)'],
+                            [0.45, 'rgba(249, 178, 72, 0.20)'],
+                            [1, 'rgba(235, 136, 44, 0)']
+                          ]);
+                  const flick = 0.93 + 0.07 * Math.sin(now / 220 + g.wx * 0.05);
+                  this.deferredAdditiveHalos.push({
+                    sprite,
+                    wx: g.wx,
+                    wy: g.wy,
+                    radius: g.radius * flick,
+                    alpha: haloAlpha
+                  });
+                }
+              }
+            }
+          });
+          continue;
+        }
         if (prop.x < minTileX - 3 || prop.x > maxTileX + 3 || prop.y < minTileY - 2 || prop.y > maxTileY + 2) {
           continue;
         }
@@ -4686,7 +4770,6 @@ export class WorldRenderer {
           prop.kind === 'flower_planter' ||
           prop.kind === 'town_bench' ||
           prop.kind === 'barrel_cluster' ||
-          prop.kind === 'ruin_arch' ||
           prop.kind === 'ruin_pillar' ||
           prop.kind === 'waymarker' ||
           prop.kind === 'fallen_log' ||
@@ -4713,7 +4796,7 @@ export class WorldRenderer {
           prop.kind === 'ore_minecart' ||
           prop.kind === 'weapon_rack';
         yItems.push({
-          sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : prop.kind === 'ruin_arch' ? 0.96 : 0.92)) * ts,
+          sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : 0.92)) * ts,
           draw: () => {
             const propDrawX = Math.round(prop.x * ts);
             let propDrawY = Math.round(prop.y * ts);
@@ -5811,99 +5894,10 @@ export class WorldRenderer {
         const fireBaseHalfW = Math.round(drawW * fireMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
-        // 1. Ground-Layer Handcrafted Warm Terracotta Brick Culinary Terrace (Tier 2..4) or Rustic Hearth Patch (Tier 1)!
-        if (stationTier >= 2) {
-          const apronTilesW = isIndoor ? 5.6 : stationTier === 4 ? 3.85 : isGrand ? 3.55 : 2.95;
-          const apronTilesH = isIndoor ? 1.88 : stationTier === 4 ? 1.78 : isGrand ? 1.72 : 1.64;
-          const apronW = Math.round(ts * apronTilesW);
-          const apronH = Math.round(ts * apronTilesH);
-          const apronX = Math.round(cx - apronW / 2);
-          const apronY = Math.round((node.y - 0.12) * ts);
-          const curb = Math.max(3, Math.round(ts * 0.11));
-          const brickW = Math.max(6, Math.round(ts * 0.28));
-          const brickH = Math.max(4, Math.round(ts * 0.16));
+        const kitchenTheme = resolveKitchenStationTheme(this.map.id, node.id, stationTier, isIndoor);
 
-          ctx.save();
-          // Outer dark outline & warm ground bevel shadow
-          ctx.fillStyle = 'rgba(20, 14, 10, 0.42)';
-          ctx.fillRect(apronX - 1, apronY + 2, apronW + 2, apronH + 2);
-          ctx.fillStyle = '#1c140f';
-          ctx.fillRect(apronX - 1, apronY - 1, apronW + 2, apronH + 2);
-
-          // Outer pale limestone (or gilded master-kitchen) curb border!
-          ctx.fillStyle = stationTier === 4 ? '#9c8653' : '#787169';
-          ctx.fillRect(apronX, apronY, apronW, apronH);
-          ctx.fillStyle = stationTier === 4 ? '#d9bd73' : '#a8a095';
-          ctx.fillRect(apronX, apronY, apronW, Math.max(2, curb - 1));
-          ctx.fillRect(apronX, apronY, Math.max(2, curb - 1), apronH);
-          ctx.fillStyle = stationTier === 4 ? '#594823' : '#4a453f';
-          ctx.fillRect(apronX, apronY + apronH - Math.max(2, curb - 1), apronW, Math.max(2, curb - 1));
-
-          // Mortar bed inside the curb
-          const inX = apronX + curb;
-          const inY = apronY + curb;
-          const inW = apronW - curb * 2;
-          const inH = apronH - curb * 2;
-          ctx.fillStyle = isIndoor ? '#2d2520' : '#3a271f';
-          ctx.fillRect(inX, inY, inW, inH);
-
-          // Running-bond warm terracotta clay bricks (or indoor checkered slate & terracotta tiles!)
-          const rows = Math.ceil(inH / brickH);
-          const cols = Math.ceil(inW / brickW) + 1;
-          const brickPal = isIndoor
-            ? ['#8f4d34', '#57524d', '#9e583d', '#494541']
-            : stationTier === 4
-              ? ['#994d34', '#a8593c', '#823f2a', '#b56a47']
-              : ['#8c4a32', '#9e553b', '#7a3e28', '#a85f42'];
-          for (let r = 0; r < rows; r++) {
-            const stagger = isIndoor ? 0 : (r % 2) * Math.floor(brickW / 2);
-            const by = inY + r * brickH;
-            const bh = Math.min(brickH - 1, inY + inH - by);
-            if (bh <= 0) continue;
-            for (let c = -1; c < cols; c++) {
-              const rawBx = inX + c * brickW + stagger;
-              const bx = Math.max(inX, rawBx);
-              const bw = Math.min(rawBx + brickW - 1, inX + inW) - bx;
-              if (bw <= 1) continue;
-              const tone = isIndoor
-                ? (r + c) % 2 === 0
-                  ? brickPal[0]
-                  : brickPal[1]
-                : brickPal[(Math.abs(r * 7 + c * 13 + node.x * 3) % brickPal.length)];
-              ctx.fillStyle = tone;
-              ctx.fillRect(bx, by, bw, bh);
-              // Crisp sunlit top highlight edge on every brick
-              ctx.fillStyle = 'rgba(255, 224, 186, 0.16)';
-              ctx.fillRect(bx, by, bw, 1);
-            }
-          }
-
-          // Carved corner stone curb posts (with warm golden brass lantern pips on Tier 3/4!)
-          const postSz = Math.max(4, curb + 2);
-          const corners = [
-            [apronX - 1, apronY - 1],
-            [apronX + apronW - postSz + 1, apronY - 1],
-            [apronX - 1, apronY + apronH - postSz + 1],
-            [apronX + apronW - postSz + 1, apronY + apronH - postSz + 1]
-          ];
-          for (const [pxC, pyC] of corners) {
-            ctx.fillStyle = '#1c140f';
-            ctx.fillRect(pxC - 1, pyC - 1, postSz + 2, postSz + 2);
-            ctx.fillStyle = stationTier >= 3 ? '#c29b45' : '#8c857d';
-            ctx.fillRect(pxC, pyC, postSz, postSz);
-            ctx.fillStyle = stationTier >= 3 ? '#fef08a' : '#c7c1b8';
-            ctx.fillRect(pxC + 1, pyC + 1, Math.max(2, postSz - 3), Math.max(2, postSz - 3));
-          }
-          ctx.restore();
-        } else {
-          // Tier 1 Wilderness Campfire Pit: cozy tamped earth & soot ring
-          ctx.save();
-          ctx.fillStyle = 'rgba(38, 27, 18, 0.45)';
-          ctx.beginPath();
-          ctx.ellipse(cx, groundY - 2, ts * 0.62, ts * 0.32, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
+        // 1. Biome-Integrated Organic Culinary Ground (replaces generic terracotta brick rectangles!)
+        drawKitchenGround(ctx, kitchenTheme, cx, node.x, node.y, groundY, ts, now);
 
         // Check if any hero is currently performing a dish-specific Cooking Spectacle at this kitchen!
         let activeCookSpec: CookingSpectacleFrame | null = null;
@@ -5967,6 +5961,23 @@ export class WorldRenderer {
         const bellX = drawX + drawW * 0.9;
         const bellY = fireDrawY + drawH * 0.5;
         const pxUnit = Math.max(2, Math.round(ts / 16));
+
+        // Unique biome-specific culinary pergola / awning / hanging copper rack cleanly behind the cooking range!
+        yItems.push({
+          sortY: (node.y + 0.28) * ts,
+          draw: () => {
+            drawKitchenArchitecture(
+              ctx,
+              kitchenTheme,
+              cx,
+              groundY,
+              fireDrawY,
+              ts,
+              now,
+              Boolean(activeCookSpec)
+            );
+          }
+        });
 
         // For Indoor Grand Tavern / Master Kitchens, render separate flanking Butcher Prep Island (West) & Copper Cauldron Range (East)!
         if (isIndoor) {
@@ -6263,8 +6274,9 @@ export class WorldRenderer {
           }
         });
         const labelCol = stationTier === 4 ? '#d8b4fe' : stationTier === 3 ? '#7dd3fc' : '#ffbe6b';
+        const kitchenLabelY = fireDrawY - 4 - getKitchenLabelLiftPx(kitchenTheme, ts);
         pushNodeLabel(() => {
-          this.drawWorldLabel(ctx, node.name, cx, fireDrawY - 4, labelCol, getPixelIconCanvas('node_fire'));
+          this.drawWorldLabel(ctx, node.name, cx, kitchenLabelY, labelCol, getPixelIconCanvas('node_fire'));
         });
       } else if (node.kind === 'tree') {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
@@ -6577,109 +6589,6 @@ export class WorldRenderer {
         const baseHalfW = Math.round(drawW * anvilMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
-        // 1. Ground-Layer Handcrafted Dark Firebrick & Iron-Curbed Foundry Terrace (cleanly beneath boots & stations!)
-        {
-          const apronTilesW = isIndoorFoundry ? 6.3 : isSmelterStation ? 4.4 : 4.5;
-          const apronTilesH = isIndoorFoundry ? 1.98 : 1.76;
-          const apronW = Math.round(ts * apronTilesW);
-          const apronH = Math.round(ts * apronTilesH);
-          const apronX = Math.round(cx - apronW / 2);
-          const apronY = Math.round((node.y - 0.14) * ts);
-          const curb = Math.max(3, Math.round(ts * 0.11));
-          const brickW = Math.max(6, Math.round(ts * 0.28));
-          const brickH = Math.max(4, Math.round(ts * 0.16));
-
-          ctx.save();
-          // Ground bevel drop shadow + crisp dark pixel outline
-          ctx.fillStyle = 'rgba(14, 10, 8, 0.48)';
-          ctx.fillRect(apronX - 1, apronY + 2, apronW + 2, apronH + 2);
-          ctx.fillStyle = '#181412';
-          ctx.fillRect(apronX - 1, apronY - 1, apronW + 2, apronH + 2);
-
-          // Heavy riveted iron-slate outer curb border
-          ctx.fillStyle = isIndoorFoundry ? '#475569' : '#57534e';
-          ctx.fillRect(apronX, apronY, apronW, apronH);
-          ctx.fillStyle = isIndoorFoundry ? '#94a3b8' : '#78716c';
-          ctx.fillRect(apronX, apronY, apronW, Math.max(2, curb - 1));
-          ctx.fillRect(apronX, apronY, Math.max(2, curb - 1), apronH);
-          ctx.fillStyle = '#292524';
-          ctx.fillRect(apronX, apronY + apronH - Math.max(2, curb - 1), apronW, Math.max(2, curb - 1));
-
-          // Soot-dark mortar bed inside curb
-          const inX = apronX + curb;
-          const inY = apronY + curb;
-          const inW = apronW - curb * 2;
-          const inH = apronH - curb * 2;
-          ctx.fillStyle = '#201c1a';
-          ctx.fillRect(inX, inY, inW, inH);
-
-          // Running-bond kiln firebricks (outdoor smelter/forge) or checkered cast-iron & soot-firebrick (indoor Master Foundry!)
-          const rows = Math.ceil(inH / brickH);
-          const cols = Math.ceil(inW / brickW) + 1;
-          const brickPal = isIndoorFoundry
-            ? ['#523930', '#383d46', '#614438', '#2f343d']
-            : isSmelterStation
-              ? ['#5c3b2e', '#4c3228', '#6b4435', '#423a36']
-              : ['#5c4033', '#4f4640', '#69493b', '#443c37'];
-          for (let r = 0; r < rows; r++) {
-            const stagger = isIndoorFoundry ? 0 : (r % 2) * Math.floor(brickW / 2);
-            const by = inY + r * brickH;
-            const bh = Math.min(brickH - 1, inY + inH - by);
-            if (bh <= 0) continue;
-            for (let c = -1; c < cols; c++) {
-              const rawBx = inX + c * brickW + stagger;
-              const bx = Math.max(inX, rawBx);
-              const bw = Math.min(rawBx + brickW - 1, inX + inW) - bx;
-              if (bw <= 1) continue;
-              const tone = isIndoorFoundry
-                ? (r + c) % 2 === 0
-                  ? brickPal[0]
-                  : brickPal[1]
-                : brickPal[Math.abs(r * 7 + c * 11 + node.x * 3) % brickPal.length];
-              ctx.fillStyle = tone;
-              ctx.fillRect(bx, by, bw, bh);
-              ctx.fillStyle = 'rgba(255, 200, 150, 0.09)';
-              ctx.fillRect(bx, by, bw, 1);
-            }
-          }
-
-          // Recessed glowing iron floor heat-grates beneath furnace / smelting yard
-          const grateOffsets = isIndoorFoundry ? [-1.95, 0.0] : [isSmelterStation ? -0.25 : -0.42];
-          const gratePulse = 0.65 + 0.35 * Math.sin(now / 260 + node.x);
-          for (const gOff of grateOffsets) {
-            const gx = Math.round(cx + gOff * ts - ts * 0.28);
-            const gy = Math.round((node.y + 0.94) * ts);
-            const gw = Math.round(ts * 0.56);
-            const gh = Math.max(4, Math.round(ts * 0.16));
-            ctx.fillStyle = '#181412';
-            ctx.fillRect(gx - 1, gy - 1, gw + 2, gh + 2);
-            ctx.fillStyle = `rgba(249, 115, 22, ${(0.55 * gratePulse).toFixed(2)})`;
-            ctx.fillRect(gx, gy, gw, gh);
-            ctx.fillStyle = '#27272a';
-            for (let bar = 2; bar < gw - 1; bar += 4) {
-              ctx.fillRect(gx + bar, gy, 2, gh);
-            }
-          }
-
-          // Heavy corner iron bollards (brass-capped ember lanterns on Indoor Tier 3 Master Foundry!)
-          const postSz = Math.max(4, curb + 2);
-          const corners = [
-            [apronX - 1, apronY - 1],
-            [apronX + apronW - postSz + 1, apronY - 1],
-            [apronX - 1, apronY + apronH - postSz + 1],
-            [apronX + apronW - postSz + 1, apronY + apronH - postSz + 1]
-          ];
-          for (const [pxC, pyC] of corners) {
-            ctx.fillStyle = '#14110f';
-            ctx.fillRect(pxC - 1, pyC - 1, postSz + 2, postSz + 2);
-            ctx.fillStyle = isIndoorFoundry ? '#d97706' : '#64748b';
-            ctx.fillRect(pxC, pyC, postSz, postSz);
-            ctx.fillStyle = isIndoorFoundry ? '#fde047' : '#cbd5e1';
-            ctx.fillRect(pxC + 1, pyC + 1, Math.max(2, postSz - 3), Math.max(2, postSz - 3));
-          }
-          ctx.restore();
-        }
-
         // Check if any hero is currently performing a multi-stage Smithing Spectacle at this foundry/smelter!
         let activeSmithSpec: SmithingSpectacleFrame | null = null;
         for (const pl of this.snapshot.players) {
@@ -6709,6 +6618,19 @@ export class WorldRenderer {
             break;
           }
         }
+
+        const forgeTheme = resolveForgeStationTheme(this.map.id, node.id, isIndoorFoundry, isSmelterStation);
+
+        // 1. Biome-Integrated Organic Foundry/Quarry Ground (replaces pasted firebrick rectangles!)
+        drawForgeGround(ctx, forgeTheme, cx, node.x, node.y, ts, now, Boolean(activeSmithSpec));
+
+        // Unique biome-matched rear smithy architecture (quarry lean-to canopy, iron crucible hoist, exhaust hood, royal armory beam!)
+        yItems.push({
+          sortY: (node.y + 0.30) * ts,
+          draw: () => {
+            drawForgeArchitecture(ctx, forgeTheme, cx, groundY, topY, ts, now, Boolean(activeSmithSpec));
+          }
+        });
 
         const anvilGlow = this.getGlowSprite('anvil_glow', [
           [0, 'rgba(251, 146, 60, 0.42)'],
@@ -6913,12 +6835,13 @@ export class WorldRenderer {
             ctx.restore();
           }
         });
+        const forgeLabelY = topY - 4 - getForgeLabelLiftPx(forgeTheme, ts);
         pushNodeLabel(() => {
           this.drawWorldLabel(
             ctx,
             node.name,
             cx,
-            topY - 4,
+            forgeLabelY,
             smithMeta.color,
             getPixelIconCanvas('node_anvil')
           );
@@ -7045,6 +6968,8 @@ export class WorldRenderer {
         const topY = Math.round(groundY - cauldronMetrics.bottomFrac * drawH);
         const baseHalfW = Math.round(drawW * cauldronMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
+        const cauldronTheme = resolveCauldronStationTheme(this.map.id, node.id);
+        drawCauldronGroundAndProps(ctx, cauldronTheme, cx, groundY, ts, now);
 
         yItems.push({
           sortY: (node.y + 0.95) * ts,
@@ -7176,6 +7101,8 @@ export class WorldRenderer {
         const topY = Math.round(groundY - altarMetrics.bottomFrac * drawH);
         const baseHalfW = Math.round(drawW * altarMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
+        const altarTheme = resolveRuneAltarStationTheme(this.map.id, node.id);
+        drawRuneAltarGroundAndProps(ctx, altarTheme, cx, groundY, ts, now);
 
         yItems.push({
           sortY: (node.y + 0.96) * ts,

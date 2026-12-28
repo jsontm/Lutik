@@ -5,7 +5,7 @@ import {
   isIndoorCookingStation
 } from './skilling.js';
 import type { NpcState, PortalRect, PortalState, ResourceNodeState, TileType, ZoneMapData } from './types.js';
-import { getWorldPropCollider, getZoneWorldProps } from './worldProps.js';
+import { getWorldPropColliders, getZoneWorldProps } from './worldProps.js';
 
 export interface ZoneNpcMetadata {
   id: string;
@@ -780,19 +780,21 @@ export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
     }
   }
 
-  // Physical world & interior props (fences, tree stumps, boulders, braziers, counters, tables, crates, shelves, racks, minecarts)
+  // Physical world & interior props (fences, tree stumps, boulders, braziers, counters, tables, crates, shelves, racks, minecarts, and solid archway pillars!)
   const props = getZoneWorldProps(map.id);
   if (props && props.length > 0) {
     for (let i = 0; i < props.length; i++) {
       const prop = props[i];
       if (prop.groundLayer) continue;
-      if (prop.x + 1.2 < foot.minX || prop.x - 0.2 > foot.maxX || prop.y + 1.2 < foot.minY || prop.y > foot.maxY) {
+      if (prop.x + 3.4 < foot.minX || prop.x - 2.4 > foot.maxX || prop.y + 1.2 < foot.minY || prop.y > foot.maxY) {
         continue;
       }
-      const solid = getWorldPropCollider(prop);
-      if (!solid) continue;
-      if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
-        return false;
+      const solids = getWorldPropColliders(prop);
+      for (let s = 0; s < solids.length; s++) {
+        const solid = solids[s];
+        if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
+          return false;
+        }
       }
     }
   }

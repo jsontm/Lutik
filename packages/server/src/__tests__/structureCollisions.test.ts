@@ -3,14 +3,18 @@ import {
   createNewPlayer,
   findNearestWalkablePos,
   findPath,
+  getArchwayGeometry,
   getResourceNodeColliders,
   getWorldPropCollider,
+  getWorldPropColliders,
   getZoneWorldProps,
   INTERIOR_BLUEPRINTS,
+  isArchwayPropKind,
   isBoxWalkable,
   moveContinuous,
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
+  TUTORIAL_BLUEPRINTS,
   TUTORIAL_ISLAND_BLUEPRINT
 } from '@lutik/shared';
 
@@ -165,5 +169,50 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
 
     const direct = findNearestWalkablePos(mirrorlake, kitchen.x, kitchen.y - 0.1);
     expect(isBoxWalkable(mirrorlake, direct.x, direct.y)).toBe(true);
+  });
+
+  it('enforces solid flanking pillars and wide walkable central lanes on outdoor and interior entryway archways', () => {
+    const checkArchwayInMap = (zoneId: string, map: typeof OVERWORLD_BLUEPRINTS.valenhold.map) => {
+      const arches = (getZoneWorldProps(zoneId) ?? []).filter((p) => isArchwayPropKind(p.kind));
+      expect(arches.length, `Expected at least one archway in ${zoneId}`).toBeGreaterThan(0);
+      for (const arch of arches) {
+        const colliders = getWorldPropColliders(arch);
+        expect(colliders.length, `${zoneId} ${arch.kind} must expose 2 solid pillar colliders`).toBe(2);
+        const geom = getArchwayGeometry(arch);
+        const openCenterWidth = geom.rightMinX - geom.leftMaxX;
+        expect(openCenterWidth, `${zoneId} ${arch.kind} open road lane must be >= 1.9 tiles`).toBeGreaterThanOrEqual(1.9);
+
+        // Both left & right flanking pillars solidly block a hero attempting to walk through them!
+        for (const pillar of colliders) {
+          const px = (pillar.minX + pillar.maxX) * 0.5 - 0.5;
+          const py = (pillar.minY + pillar.maxY) * 0.5 - 0.81;
+          expect(
+            isBoxWalkable(map, px, py),
+            `Hero walked through solid pillar of ${arch.kind} in ${zoneId} at (${px.toFixed(2)}, ${py.toFixed(2)})`
+          ).toBe(false);
+        }
+
+        // Open central pathway directly under the overhead beam remains 100% walkable!
+        const centerFootX = geom.centerX - 0.5;
+        const centerFootY = (geom.minY + geom.maxY) * 0.5 - 0.81;
+        expect(
+          isBoxWalkable(map, centerFootX, centerFootY),
+          `Central lane blocked under ${arch.kind} in ${zoneId}`
+        ).toBe(true);
+      }
+    };
+
+    // Copper Bluff Quarry archway (IMG_2187.png), Pip's Camp arbor, Sparring Paddock, Ancient Ruins & Harbor Quay
+    checkArchwayInMap('tutorial_island', TUTORIAL_BLUEPRINTS.tutorial_island.map);
+    checkArchwayInMap('tutorial_grove', TUTORIAL_BLUEPRINTS.tutorial_grove.map);
+    checkArchwayInMap('tutorial_ruins', TUTORIAL_BLUEPRINTS.tutorial_ruins.map);
+    checkArchwayInMap('tutorial_harbor', TUTORIAL_BLUEPRINTS.tutorial_harbor.map);
+    // Valenhold Haven outdoor stone avenues & indoor building entryways
+    checkArchwayInMap('valenhold', OVERWORLD_BLUEPRINTS.valenhold.map);
+    checkArchwayInMap('valenhold_forge', INTERIOR_BLUEPRINTS.valenhold_forge.map);
+    checkArchwayInMap('valenhold_bank', INTERIOR_BLUEPRINTS.valenhold_bank.map);
+    checkArchwayInMap('valenhold_hall', INTERIOR_BLUEPRINTS.valenhold_hall.map);
+    // Whispering Meadows Watchtower ruin archway
+    checkArchwayInMap('meadows', OVERWORLD_BLUEPRINTS.meadows.map);
   });
 });

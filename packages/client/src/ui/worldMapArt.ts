@@ -1387,10 +1387,29 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
           ctx.stroke();
           break;
         case 'mine_timber_arch':
-          ctx.strokeStyle = '#78350f';
+        case 'ruin_arch':
+        case 'town_stone_arch':
+        case 'grove_arbor_arch':
+        case 'harbor_pier_arch':
+        case 'interior_beam_arch':
+        case 'desert_sandstone_arch':
+        case 'frost_timber_arch':
+        case 'obsidian_gate_arch': {
+          const spanPx = Math.max(tilePx * 1.4, (p.spanTiles ?? 3.4) * tilePx * 0.72);
+          ctx.strokeStyle =
+            p.kind === 'ruin_arch' || p.kind === 'town_stone_arch'
+              ? '#64748b'
+              : p.kind === 'obsidian_gate_arch'
+                ? '#c2410c'
+                : p.kind === 'desert_sandstone_arch'
+                  ? '#b45309'
+                  : p.kind === 'grove_arbor_arch'
+                    ? '#2f6b2f'
+                    : '#78350f';
           ctx.lineWidth = Math.max(2, tilePx * 0.14);
-          ctx.strokeRect(px - tilePx * 0.32, py - tilePx * 0.24, tilePx * 0.64, tilePx * 0.48);
+          ctx.strokeRect(px - spanPx * 0.5, py - tilePx * 0.22, spanPx, tilePx * 0.44);
           break;
+        }
         case 'mine_rail_h':
           ctx.strokeStyle = '#524944';
           ctx.lineWidth = 1.2;
