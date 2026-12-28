@@ -143,7 +143,8 @@ import {
   clampCameraPosition,
   computeFixedMinimapBox,
   computeOffscreenCompassPointer,
-  computeResourceLabelAlpha
+  computeResourceLabelAlpha,
+  type HudAvoidRect
 } from './layoutMode';
 import {
   getDirectionalMonsterHitFlash,
@@ -1056,6 +1057,9 @@ export class WorldRenderer {
     durationMs: number;
   }> = [];
   private activeDialogueSpeaker: { npcId: string; speaker: 'npc' | 'player' } | null = null;
+  private compassHudAvoidRects: HudAvoidRect[] = [];
+  private compassHudAvoidStamp = -1;
+  private compassHudAvoidViewportKey = '';
   private waterFishEco: WaterFishEcosystem | null = null;
   private lastFishEcoStepMs = 0;
   private readonly nodePrevHp = new Map<string, { hp: number; depleted: boolean; speciesKey: string }>();
@@ -14987,13 +14991,16 @@ export class WorldRenderer {
     this.drawNightLightPools(ctx, viewW, viewH, ts, now);
     this.drawDarkChamberOverlay(ctx, viewW, viewH, ts, now);
     this.drawAmbientBiomeParticles(ctx, viewW, viewH, now, dtSec);
-    this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
 
     const introActive = typeof document !== 'undefined' && document.body.classList.contains('starfall-intro-active');
     if (this.showMinimap && !introActive) {
       this.renderMinimap(ctx, viewW, viewH);
     } else {
       this.lastMinimapBounds = null;
+    }
+
+    if (!introActive) {
+      this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
     }
   }
 
@@ -15958,6 +15965,8 @@ export class WorldRenderer {
     ts: number,
     now: number
   ): void {
+    // Keep the scene clean while actively conversing with an NPC in the RPG Dialogue Bar
+    if (this.activeDialogueSpeaker) return;
     const beacon = this.getActiveNavigationBeacon();
     if (!beacon || !this.self || this.isActivelyDoingBeaconSkill(beacon)) return;
 
@@ -16077,6 +16086,83 @@ export class WorldRenderer {
     }
   }
 
+  private getOffscreenCompassAvoidRects(now: number, viewW: number, viewH: number): HudAvoidRect[] {
+    const rects: HudAvoidRect[] = [];
+    if (this.lastMinimapBounds && this.lastMinimapBounds.w > 0 && this.lastMinimapBounds.h > 0) {
+      rects.push(this.lastMinimapBounds);
+    }
+
+    const vpKey = `${Math.round(viewW)}x${Math.round(viewH)}`;
+    if (
+      typeof document !== 'undefined' &&
+      (this.compassHudAvoidViewportKey !== vpKey || now - this.compassHudAvoidStamp > 350)
+    ) {
+      this.compassHudAvoidViewportKey = vpKey;
+      this.compassHudAvoidStamp = now;
+      const domRects: HudAvoidRect[] = [];
+      const canvasRect = this.canvas.getBoundingClientRect();
+
+      const toLocalRect = (el: Element | null): HudAvoidRect | null => {
+        if (!el || (el as HTMLElement).hidden) return null;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return null;
+        return {
+          x: r.left - canvasRect.left,
+          y: r.top - canvasRect.top,
+          w: r.width,
+          h: r.height
+        };
+      };
+
+      const mergeRects = (items: HudAvoidRect[]): HudAvoidRect | null => {
+        if (items.length === 0) return null;
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const r of items) {
+          if (r.x < minX) minX = r.x;
+          if (r.y < minY) minY = r.y;
+          if (r.x + r.w > maxX) maxX = r.x + r.w;
+          if (r.y + r.h > maxY) maxY = r.y + r.h;
+        }
+        return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+      };
+
+      // Top-center Starfall tutorial guide bar
+      const tutRect = toLocalRect(document.getElementById('tutorial-tracker'));
+      if (tutRect) domRects.push(tutRect);
+
+      // Right-edge MP / Food quickslot stack (kept separate from radial combat arc so open space to its left stays usable)
+      const flaskRects: HudAvoidRect[] = [];
+      for (const id of ['btn-mp-pot', 'btn-hp-pot']) {
+        const r = toLocalRect(document.getElementById(id));
+        if (r) flaskRects.push(r);
+      }
+      const mergedFlasks = mergeRects(flaskRects);
+      if (mergedFlasks) domRects.push(mergedFlasks);
+
+      // Bottom-right radial combat skill arc, attack orb, movement slot & bar-swap toggle
+      const clusterElements = document.querySelectorAll(
+        '#spell-slots > *, #movement-slots > *, #btn-auto-attack, #btn-bar-swap'
+      );
+      const clusterRects: HudAvoidRect[] = [];
+      clusterElements.forEach((el) => {
+        const r = toLocalRect(el);
+        if (r) clusterRects.push(r);
+      });
+      const mergedCluster = mergeRects(clusterRects);
+      if (mergedCluster) domRects.push(mergedCluster);
+
+      this.compassHudAvoidRects = domRects;
+    }
+
+    for (const r of this.compassHudAvoidRects) {
+      rects.push(r);
+    }
+    return rects;
+  }
+
   private drawValenholdTourCompassPointer(
     ctx: CanvasRenderingContext2D,
     viewW: number,
@@ -16085,6 +16171,7 @@ export class WorldRenderer {
     now: number,
     selfPos: VisualPos
   ): void {
+    if (this.activeDialogueSpeaker) return;
     const beacon = this.getActiveNavigationBeacon();
     if (!beacon || !this.self) return;
 
@@ -16117,7 +16204,8 @@ export class WorldRenderer {
       viewH,
       pillW,
       pillH,
-      pulse
+      pulse,
+      avoidRects: this.getOffscreenCompassAvoidRects(now, viewW, viewH)
     });
     if (!layout) {
       ctx.restore();

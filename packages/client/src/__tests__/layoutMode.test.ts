@@ -279,6 +279,40 @@ describe('Responsive iPad & Touch Tablet Layout Detection', () => {
     expect(toWest!.pillCx).toBeLessThan(1280 * 0.2);
     expect(toWest!.tipX).toBeLessThan(toWest!.pillCx - 60);
     expect(Math.abs(Math.abs(toWest!.angle) - Math.PI)).toBeLessThan(0.05);
+
+    // 7. Phone landscape (852x393) pointing ENE toward Starfall Harbor with top-right Minimap, right-edge MP/Food flasks,
+    //    AND the bottom-right radial combat skill cluster: pill + arrowhead MUST clear ALL three cleanly!
+    const minimapRect = { x: 716, y: 6, w: 130, h: 104 };
+    const flaskRailRect = { x: 804, y: 151, w: 44, h: 94 };
+    const combatClusterRect = { x: 595, y: 238, w: 253, h: 150 };
+    const pillW = 164;
+    const pillH = 24;
+    const toHarborAvoid = computeOffscreenCompassPointer({
+      worldX: (36 + 0.5) * ts,
+      worldY: (12 + 0.5) * ts,
+      camX: (18 + 0.5) * ts,
+      camY: (17 + 0.5) * ts,
+      viewW,
+      viewH,
+      pillW,
+      pillH,
+      avoidRects: [minimapRect, flaskRailRect, combatClusterRect]
+    });
+    expect(toHarborAvoid).not.toBeNull();
+    const pillLeft = toHarborAvoid!.pillCx - pillW * 0.5;
+    const pillRight = toHarborAvoid!.pillCx + pillW * 0.5;
+    const pillTop = toHarborAvoid!.pillCy - pillH * 0.5;
+    const pillBottom = toHarborAvoid!.pillCy + pillH * 0.5;
+    for (const rect of [minimapRect, flaskRailRect, combatClusterRect]) {
+      const overlaps =
+        pillRight > rect.x &&
+        pillLeft < rect.x + rect.w &&
+        pillBottom > rect.y &&
+        pillTop < rect.y + rect.h;
+      expect(overlaps).toBe(false);
+    }
+    // Arrow still aims EAST toward Starfall Harbor!
+    expect(Math.cos(toHarborAvoid!.angle)).toBeGreaterThan(0.8);
   });
 
   it('computes exact XP gain deltas across normal gains, single level-ups, and multi-level-ups', () => {

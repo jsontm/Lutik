@@ -479,6 +479,43 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(acceptChoice!.label).toBe('Begin Combat Training');
     expect(acceptChoice!.hint).toBeUndefined();
   });
+
+  it('gives Starfall Ch. 1–6 grounded storm-recovery & crop-protection stories with zero stale potion/quickslot copy', () => {
+    const flattenScript = (key: string) =>
+      (QUEST_CONVERSATION_SCRIPTS[key] ?? [])
+        .flatMap((b) => [b.text, ...(b.replies?.flatMap((r) => [r.label, r.playerLine, r.npcReaction, r.npcFollowUp ?? '']) ?? [])])
+        .join(' ');
+
+    // Ch. 1 Lyra no longer references removed Crimson Potions
+    expect(flattenScript('stage:quest_tut_01_awakening:report_lyra_gear')).not.toContain('Crimson Potions');
+
+    // Ch. 2 Garrick grounds Tidepool Cove in the Dawnrunner's stranded supply casks
+    expect(flattenScript('accept:quest_tut_02_training_yard').toLowerCase()).toContain('supply casks');
+
+    // Ch. 3 Pip teaches Food Quickslot (Q) — never stale "Q or E"
+    expect(flattenScript('stage:quest_tut_03_grove_survival:meet_cook_pip')).toContain('Quickslot (Q)');
+    expect(flattenScript('stage:quest_tut_03_grove_survival:meet_cook_pip')).not.toContain('Q or E');
+
+    // Ch. 5 Mystic Talia has real crop-protection & cracked ward-stone stakes plus Herblore/MP(E)/Elixir(Bag)
+    const ch5Accept = flattenScript('accept:quest_tut_05_herbs_and_runes');
+    expect(ch5Accept).toContain('Sunleaf');
+    expect(ch5Accept).toContain('ward-stones');
+    expect(ch5Accept).toContain('Sapphire Mana Potions');
+    expect(ch5Accept).toContain('Elixir of Might');
+    expect(ch5Accept).not.toContain('Trial of Forged Bronze');
+
+    const ch5Report = flattenScript('stage:quest_tut_05_herbs_and_runes:report_talia');
+    expect(ch5Report).toContain('Sunleaf');
+    expect(ch5Report).toContain('reef-fog');
+    expect(ch5Report).toContain('violet chill');
+    expect(ch5Report).not.toContain('Four armored Beetles and three Moss Wisps cleared');
+
+    // Ch. 6 Voss ties into Talia's cleared fog & stolen storm-sextant with Q/E separated cleanly
+    const ch6Accept = flattenScript('accept:quest_tut_06_harbor_trial');
+    expect(ch6Accept).toContain('sextant');
+    expect(ch6Accept).toContain('Grilled Perch (Q)');
+    expect(ch6Accept).toContain('Sapphire Potions (E)');
+  });
 });
 
 

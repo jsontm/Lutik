@@ -148,11 +148,20 @@ export interface OffscreenCompassLayout {
   angle: number;
 }
 
+export interface HudAvoidRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /**
  * Projects a world-space beacon into screen coordinates using the renderer's camera-centered
  * transform (`sx = viewW / 2 + worldX - camX`, `sy = viewH / 2 + worldY - camY`).
  * Returns `null` when the beacon is already clearly visible on screen, or the clamped screen-edge
  * pill + outward directional arrow coordinates pointing directly toward the off-screen target.
+ * When `avoidRects` are supplied (e.g. the top-right Minimap or right-edge quickslots), the
+ * clamped pill slides cleanly clear of every HUD rectangle so it is never clipped underneath.
  */
 export function computeOffscreenCompassPointer(params: {
   worldX: number;
@@ -164,8 +173,9 @@ export function computeOffscreenCompassPointer(params: {
   pillW: number;
   pillH: number;
   pulse?: number;
+  avoidRects?: ReadonlyArray<HudAvoidRect>;
 }): OffscreenCompassLayout | null {
-  const { worldX, worldY, camX, camY, viewW, viewH, pillW, pillH } = params;
+  const { worldX, worldY, camX, camY, viewW, viewH, pillW, pillH, avoidRects } = params;
   const pulse = Math.max(0, Math.min(1, params.pulse ?? 0));
 
   const cx = viewW * 0.5;
@@ -204,8 +214,98 @@ export function computeOffscreenCompassPointer(params: {
   const ty = Math.abs(sin) > 1e-4 ? (sin > 0 ? (maxY - cy) / sin : (minY - cy) / sin) : Infinity;
   const tEdge = Math.max(0, Math.min(tx, ty));
 
-  const pillCx = Math.round(Math.max(minX, Math.min(maxX, cx + cos * tEdge)));
-  const pillCy = Math.round(Math.max(minY, Math.min(maxY, cy + sin * tEdge)));
+  let pillCx = Math.round(Math.max(minX, Math.min(maxX, cx + cos * tEdge)));
+  let pillCy = Math.round(Math.max(minY, Math.min(maxY, cy + sin * tEdge)));
+
+  // Keep the pill + directional arrowhead clear of HUD panels like the top-right Minimap & quickslots
+  if (avoidRects && avoidRects.length > 0) {
+    const activeRects = avoidRects.filter((r) => r.w > 0 && r.h > 0);
+    if (activeRects.length > 0) {
+      const arrowMargin = 16;
+      const footW = hw + arrowMargin;
+      const footH = hh + arrowMargin;
+
+      const overlapArea = (px: number, py: number): number => {
+        let area = 0;
+        const l = px - footW;
+        const r = px + footW;
+        const t = py - footH;
+        const b = py + footH;
+        for (const rect of activeRects) {
+          const ox = Math.min(r, rect.x + rect.w) - Math.max(l, rect.x);
+          const oy = Math.min(b, rect.y + rect.h) - Math.max(t, rect.y);
+          if (ox > 0 && oy > 0) area += ox * oy;
+        }
+        return area;
+      };
+
+      if (overlapArea(pillCx, pillCy) > 0) {
+        const origX = pillCx;
+        const origY = pillCy;
+        const clampX = (v: number) => Math.round(Math.max(minX, Math.min(maxX, v)));
+        const clampY = (v: number) => Math.round(Math.max(minY, Math.min(maxY, v)));
+        const candidates: Array<{ x: number; y: number }> = [];
+        const addCand = (x: number, y: number) => {
+          candidates.push({ x: clampX(x), y: clampY(y) });
+        };
+
+        for (const r of activeRects) {
+          const leftX = r.x - footW;
+          const rightX = r.x + r.w + footW;
+          const aboveY = r.y - footH;
+          const belowY = r.y + r.h + footH;
+          addCand(origX, belowY);
+          addCand(leftX, origY);
+          addCand(origX, aboveY);
+          addCand(rightX, origY);
+          addCand(leftX, belowY);
+          addCand(rightX, belowY);
+          addCand(leftX, aboveY);
+          addCand(rightX, aboveY);
+        }
+        // Pairwise corner candidates (e.g. slide below Minimap AND left of right-side quickslot flasks)
+        for (let i = 0; i < activeRects.length; i++) {
+          for (let j = i + 1; j < activeRects.length; j++) {
+            const a = activeRects[i];
+            const b = activeRects[j];
+            const xs = [a.x - footW, a.x + a.w + footW, b.x - footW, b.x + b.w + footW];
+            const ys = [a.y - footH, a.y + a.h + footH, b.y - footH, b.y + b.h + footH];
+            for (const x of xs) {
+              for (const y of ys) {
+                addCand(x, y);
+              }
+            }
+          }
+        }
+
+        let bestFree: { x: number; y: number; distSq: number } | null = null;
+        let bestFallback: { x: number; y: number; area: number; distSq: number } | null = null;
+        for (const cand of candidates) {
+          const area = overlapArea(cand.x, cand.y);
+          const distSq = (cand.x - origX) ** 2 + (cand.y - origY) ** 2;
+          if (area === 0) {
+            if (!bestFree || distSq < bestFree.distSq) {
+              bestFree = { x: cand.x, y: cand.y, distSq };
+            }
+          } else if (
+            !bestFallback ||
+            area < bestFallback.area ||
+            (area === bestFallback.area && distSq < bestFallback.distSq)
+          ) {
+            bestFallback = { x: cand.x, y: cand.y, area, distSq };
+          }
+        }
+
+        if (bestFree) {
+          pillCx = bestFree.x;
+          pillCy = bestFree.y;
+        } else if (bestFallback && bestFallback.area < overlapArea(origX, origY)) {
+          pillCx = bestFallback.x;
+          pillCy = bestFallback.y;
+        }
+      }
+    }
+  }
 
   // Aim the arrow straight from the clamped pill center toward the true screen-space target
   const angle = Math.atan2(sy - pillCy, sx - pillCx);

@@ -1254,28 +1254,28 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
 
   // ==================== STARFALL ARCHIPELAGO INSTRUCTORS ====================
   npc_tutorial_guide: {
-    afterIntroGreeting: "Warming up by the watchhouse, {playerName}? Ready to get dry gear on your back?",
+    afterIntroGreeting: "Hands warming up by the hearth, {playerName}? The whole east road is still digging out from that squall.",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "There you are—closer to the hearth, {playerName}, you're soaked clear through! I'm Elder Lyra. We watched the Dawnrunner's mast snap when that strange violet squall struck before dawn—I've been keeping watch down the shingle ever since.",
+        text: "Easy—closer to the hearth, {playerName}, you're shivering clear to the bone! I'm Elder Lyra. We heard the Dawnrunner's mainmast crack when that freak violet squall hit the reef before dawn—my watch-boys and I have been combing the shingle for survivors ever since.",
         replies: [
           {
             id: 'lyra_tut_intro_ready',
             topic: 'stranded',
-            label: "That storm came out of nowhere—what is this island?",
-            playerLine: "Glad you spotted me, Elder Lyra. That violet lightning tore our sails in half—where did the tide throw us?",
-            npcReaction: "Starfall Landing—a wreck-watch waystation half a day's sail west of Valenhold Haven. I haven't seen stormlight turn violet over the strait in forty years, and I don't like what it means for the mainland.",
-            npcFollowUp: "Rest easy for now. Harbormaster Voss runs the supply sloop back to Valenhold from our eastern pier—we'll get you dry clothes, proper food, and a real bronze weapon before you sail."
+            label: "That violet lightning came out of a clear sky—where are we?",
+            playerLine: "Thank goodness you spotted me, Elder Lyra. That storm turned the clouds purple in seconds—where did the surf throw us?",
+            npcReaction: "Starfall Landing—an old wreck-watch island half a day's sail west of Valenhold Haven. I haven't seen lightning burn violet over this strait in forty years, and it rattled half the island loose before it blew east toward the mainland.",
+            npcFollowUp: "Catch your breath for now. Harbormaster Voss's ferry sloop is moored on our eastern pier—once the islanders dig out from this storm and the cove is safe to clear, we'll see you across to Valenhold properly outfitted."
           },
           {
             id: 'lyra_tut_intro_valenhold',
             topic: 'valenhold',
-            label: "I lost my pack in the hull—can I still reach Valenhold?",
-            playerLine: "My sea chest went straight to the bottom with the Dawnrunner. Is there any boat heading back across to Valenhold?",
-            npcReaction: "Voss's ferry makes the crossing from Starfall Harbor on the east side of the island—on clear mornings you can even spot the smoke from Orin's smithy over the waves, and my granddaughter Lyra keeps watch at the town gatehouse.",
-            npcFollowUp: "Nobody leaves Starfall empty-handed, {playerName}. First let's get a dry cloak over your shoulders before the sea breeze chills you through."
+            label: "My pack went down with the Dawnrunner—how do I reach Valenhold?",
+            playerLine: "Everything I owned sank with the ferry hull. Is there still a boat sailing for Valenhold Haven?",
+            npcReaction: "Voss's sloop makes the crossing from Starfall Harbor on our eastern shore—on clear mornings you can spot the chimney smoke from Master Orin's smithy over the waves, and my granddaughter Lyra keeps watch at the Valenhold gatehouse.",
+            npcFollowUp: "Only the storm left every camp along the road scrambling—salvage pinned down on the beach, firewood soaked, and Mystic Talia's harbor wards flickering. Help our neighbors get back on their feet along the way, {playerName}, and you'll leave here far stronger than when you boarded the Dawnrunner."
           }
         ]
       }
@@ -1284,13 +1284,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Smell that salt breeze mixed with Pip's woodsmoke, {playerName}? Stand near me a breath whenever your scrapes need mending—island air does the rest.",
+        text: "That violet squall blew straight east toward Valenhold after it broke over our reef, {playerName}. Stand by my watchhouse brazier whenever you're bruised—warm broth and dry salt air mend quick.",
         replies: [
           {
             id: 'lyra_tut_chat_island',
-            label: 'Who else lives out along the Starfall trail?',
-            playerLine: "Besides your watchhouse here, who am I going to meet heading east toward the harbor?",
-            npcReaction: "Captain Garrick drilling recruits up by the yard, Pip keeping a skillet hot by the waterfall pond, young Bramwell hammering away at Copper Bluff quarry, Mystic Talia out in the old ruins, and stubborn old Voss down at the harbor."
+            label: 'Who along the east road got hit hardest by the storm?',
+            playerLine: "Who am I going to run into heading east toward Starfall Harbor?",
+            npcReaction: "Captain Garrick trying to salvage the Dawnrunner's supply casks down by Tidepool Cove, Old Reed, Callum, and Pip scrambling to restock Starfall Grove's larder, Taggart and Bramwell digging out Copper Cut Quarry, Mystic Talia fighting to save her herb beds in the ruins, and Voss dealing with a reef monster at the harbor."
           }
         ]
       }
@@ -1298,26 +1298,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_captain: {
-    afterIntroGreeting: "Alright, {playerName}—feet planted, eyes up. Ready to run the yard?",
+    afterIntroGreeting: "Feet planted and chin up, {playerName}. Those supply casks down in Tidepool Cove aren't going to haul themselves.",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "So you're the survivor who dragged off the Dawnrunner! Don't look ashamed of that salt-soaked spar in your hand, {playerName}—half the Valenhold watch started out with worse after a rough crossing. I'm Captain Garrick.",
+        text: "So you're the castaway Lyra pulled off the shingle! Don't look down at that broken spar in your hand, {playerName}—I've seen Valenhold watchmen hold a bridge with a splintered oar. I'm Captain Garrick. Your ferry's salt-beef casks washed right into Tidepool Cove, and now half the reef's slimes and sand crabs are swarming the wreckage!",
         replies: [
           {
             id: 'garrick_intro_fight',
             topic: 'fight',
-            label: "It's all I pulled from the wreck—show me how to hold my own.",
-            playerLine: "My real gear went down with the ferry, Captain—show me how to stay alive with this until I can forge proper steel.",
-            npcReaction: "THAT'S the right head on your shoulders! Footwork beats fancy steel every single morning. You learn to read a wind-up and Step out of trouble now, and when Bramwell puts real bronze in your hands at the quarry, you'll be dangerous."
+            label: "I want to help clear the cove—show me how to fight with this.",
+            playerLine: "If the Dawnrunner's supplies are down there, I'll help push those critters back—just show me how to handle myself first.",
+            npcReaction: "THAT'S the spine I like to hear! I won't send a half-drowned survivor straight into snapping claws without checking your footwork first. Run my yard drills so you can Step clean past a lunge, then we'll clear Tidepool Cove together."
           },
           {
             id: 'garrick_intro_stats',
             topic: 'stronger',
-            label: "I already feel steadier since getting off the shingle.",
-            playerLine: "Shaking off the chill up at Lyra's watchhouse helped—I already feel sharper than when I woke on the beach.",
-            npcReaction: "Surviving a reef wreck wakes your blood right up! Put those fresh Stat and Ability Points to work while we drill—a recruit who trains smart outlasts a brute twice their size."
+            label: "Dry clothes helped—I feel a lot steadier than on the beach.",
+            playerLine: "Warming up by Lyra's watchhouse brought the feeling back into my hands—I feel sharper already.",
+            npcReaction: "Nothing wakes a fighter's instincts faster than surviving a reef wreck! Put that fresh Level 2 grit into your Abilities and Stats before we step onto the sand—brains win twice as many scraps as brute strength."
           }
         ]
       }
@@ -1326,13 +1326,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "Never plant your heels in a red telegraph ring, {playerName}! Even King Pinch up at the harbor telegraphs his big claw slam—Step clean out of it and punish him while his arm's stuck in the sand.",
+        text: "Never plant your boots inside a red warning ring, {playerName}! Even that barnacle-backed tyrant King Pinch over at the harbor telegraphs his claw slam—Step clean out and punish him while he's off balance.",
         replies: [
           {
             id: 'garrick_chat_aim',
-            label: 'How do I keep from missing fast targets?',
-            playerLine: "Those Tidepool crabs skitter sideways fast—any trick to landing aimed skills?",
-            npcReaction: "Tap for a quick snap-shot when they're close, or hold and lead slightly ahead of their stride when they're scurrying across the beach."
+            label: 'Any trick to tagging those skittering Sand Crabs?',
+            playerLine: "Those Tidepool crabs scuttle sideways fast—how do I keep from whiffing aimed skills?",
+            npcReaction: "Tap for a quick snap-shot when they're breathing down your neck, or hold and lead a half-pace ahead of their sideways scuttle."
           }
         ]
       }
@@ -1340,26 +1340,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_angler: {
-    afterIntroGreeting: "Water's calm and the silver perch are schooling, {playerName}. Ready to try a cast off the pier?",
+    afterIntroGreeting: "Bad knee's still barking from that gale, {playerName}, and the silver perch are right off the planks. Ready to cast?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Easy on the planks, {playerName}—don't spook the shoals! I'm Old Reed. Garrick sends every shipwreck survivor down to my waterfall pond once they've got their feet back under them.",
+        text: "Easy on the wet boards, {playerName}—I'm Old Reed. Twisting my knee hauling creels out of that violet surge left me limping on shore just when the camp larder hit bottom! With Voss's ferry crew stuck on land, Pip's got twice as many mouths to feed and not a single fresh perch in the icebox.",
         replies: [
           {
             id: 'reed_intro_belt',
             topic: 'belt',
-            label: "How do fishing tools work while I'm carrying a weapon?",
-            playerLine: "Wait—if I start fishing off the pier, do I have to unequip my weapon every time?",
-            npcReaction: "Never! Open your Character menu (C) and look at the Belt tab—you've got 7 dedicated Tool Belt slots! Five just for Fishing—Cast Nets, Rods, Fly Rods, Spears, and Whaler Harpoons—plus your Axe and Pickaxe. Your weapon never leaves your hand!"
+            label: "I can haul a catch—do I have to put my weapon away to fish?",
+            playerLine: "Sorry about your knee, Reed—I'll pull the catch for Pip's kettle. Do I have to stow my weapon to use a net?",
+            npcReaction: "Not a chance! Your Character menu (C) has a 7-slot Tool Belt right under the Belt tab—five slots for Fishing gear from shallow Nets up to deep-water Whaler Harpoons, plus your Axe and Pickaxe. Clip my net on there and your weapon stays in your fist!"
           },
           {
             id: 'reed_intro_fish',
             topic: 'fish',
-            label: "I saw fish rippling across the pond—do the spots move?",
-            playerLine: "Those ripples in the water look lively—do the shoals stay put or swim around?",
-            npcReaction: "Smart eye! Shoals drift along the shoreline after a few good hauls, and green hands miss a snag or two before their rhythm sharpens. The higher your Fishing climbs, the cleaner and steadier your hauls feel."
+            label: "I saw silver flashes moving around the pond—do the shoals shift?",
+            playerLine: "The pond looks lively after the rain—do the silver perch stay by one piling or roam around?",
+            npcReaction: "Sharp eyes! After a few hauls the shoals drift along the lily banks, and green hands lose a snag or two before they feel the tug. Stick with the ripples—every level in Fishing makes your hands steadier and your hauls cleaner."
           }
         ]
       }
@@ -1368,13 +1368,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Once you reach Mirrorlake Shores on the mainland, look up Old Barnaby—he stocks proper Ash Rods, Fly Rods, Spears, and Whaler Harpoons for deeper waters, {playerName}.",
+        text: "Once you sail across to Mirrorlake Shores on the mainland, look up Old Barnaby, {playerName}—he builds proper Ash Rods, Fly Rods, and deep-water Harpoons for fish twice the size of our pond perch.",
         replies: [
           {
             id: 'reed_chat_pouch',
-            label: "Where do all the raw fish go once I haul them in?",
-            playerLine: "Do raw perch pile up in my regular Backpack slots?",
-            npcReaction: "Not while your Angler's Creel pouch has room! Open Bag (I) → Pouches anytime to see raw catches stacked neat and ready for Pip's hearth."
+            label: "Where do wet fish go so they don't soak my Backpack?",
+            playerLine: "Wait—if I haul a bunch of perch, do they fill up all my regular Backpack slots?",
+            npcReaction: "Never! Your Angler's Creel inside Bag (I) → Pouches keeps every raw catch packed cool and separate, and Pip's kitchen pulls straight from your Pouches when you cook."
           }
         ]
       }
@@ -1382,26 +1382,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_woodsman: {
-    afterIntroGreeting: "Oaks are tall and dry in the breeze, {playerName}. Ready to swing a hatchet?",
+    afterIntroGreeting: "Still clearing windfall off my crushed shed roof, {playerName}. Got a strong swing for dry oak?",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Watch for falling branches, {playerName}! I'm Forester Callum—this Whispering Copse keeps Pip's kitchen stoked and Bramwell's forge supplied with straight oak handles.",
+        text: "Watch the mud by that fallen bough, {playerName}! I'm Forester Callum. That freak squall dropped a heavy limb straight through my woodshed roof and soaked every split cord I'd stacked for the week—Pip's embers will be stone-cold before dusk if we don't split fresh heartwood fast.",
         replies: [
           {
             id: 'callum_intro_wood',
             topic: 'wood',
-            label: "Do I have to fell a whole oak just to get one log?",
-            playerLine: "How does woodcutting work out here—do trees drop logs as I chop?",
-            npcReaction: "Aye! Every sturdy swing splits a clean Oak Log straight into your pack before the trunk ever topples, so you can settle into a steady rhythm while chopping."
+            label: "Do I need to fell a whole oak just to get firewood?",
+            playerLine: "Rough storm for your shed, Callum—how fast can we split dry logs out of these oaks?",
+            npcReaction: "You don't have to bring a whole trunk down for every billet! Each solid swing splits a clean Oak Log right off the grain before the tree ever topples, so you can settle into a steady rhythm and haul plenty for Pip's hearth."
           },
           {
             id: 'callum_intro_pouch',
             topic: 'pouch',
-            label: "Will logs and fish crowd my 32 Backpack slots?",
-            playerLine: "If I'm hauling fish AND timber, won't my Backpack fill right up?",
-            npcReaction: "That's the beauty of your Resource Pouches! Open Bag (I) → Pouches—raw fish, logs, and ores auto-pack there out of the way, and kitchens and forges pull straight out of your Pouches when you craft."
+            label: "If I carry fish and oak logs, won't my Backpack jam up?",
+            playerLine: "I'm already hauling Reed's perch—won't oak logs eat up every slot in my Backpack?",
+            npcReaction: "That's what your Resource Pouches are built for! Pop open Bag (I) → Pouches anytime—raw fish, oak timber, and quarry ore tuck neatly inside their own pouches, leaving all 32 Backpack slots wide open for gear, herbs, and cooked meals."
           }
         ]
       }
@@ -1410,13 +1410,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Over in Whisperwood on the mainland, Forester Rowan keeps the big timber trail—Birch, Willow, and Elderwood trunks await once your Woodcutting climbs, {playerName}.",
+        text: "When you reach Whisperwood over on the mainland, {playerName}, tell Forester Rowan his cousin Callum says hi—Birch, Willow, and towering Elderwoods wait out along his timber trail.",
         replies: [
           {
             id: 'callum_chat_handles',
-            label: "What else are logs used for besides cooking fires?",
-            playerLine: "Are Oak Logs only for cooking, or do smiths use them too?",
-            npcReaction: "Both! Pip needs oak to roast fish, and Bramwell shapes seasoned oak into sword hilts, shortbows, and wizard staves—good timber backs up half the realm."
+            label: "Besides Pip's hearth, who else on the island needs oak?",
+            playerLine: "Does Bramwell up at the quarry forge use this oak timber too?",
+            npcReaction: "Every single day! Pip needs dry oak to roast fish, and Bramwell carves straight-grain oak into sword hilts, shortbows, and wizard staves."
           }
         ]
       }
@@ -1424,26 +1424,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_pip: {
-    afterIntroGreeting: "Coals are glowing and my skillet's hot, {playerName}! Smell something tasty?",
+    afterIntroGreeting: "Skillet's wiped clean and the coals are nearly out, {playerName}—please tell me you brought fish and dry oak!",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "Whoa—mind the sizzling butter! Welcome to my Lakeside Hearth Camp, {playerName}! I'm Pip. Reed hauls the perch, Callum splits the oak, and I turn both into hot meals that'll keep you standing through a boss fight!",
+        text: "Oh, thank the stars—someone with dry boots! I'm Pip. Between the Dawnrunner wreck and Voss's ferry crew stuck on shore, my pantry got cleaned down to salt and onions, and Callum's woodshed took a tree through the roof! If we don't get hot perch sizzling over fresh oak soon, half the harbor's going to mutiny on empty stomachs.",
         replies: [
           {
             id: 'pip_intro_food',
             topic: 'food',
-            label: "Does cooked food really beat drinking potions mid-fight?",
-            playerLine: "Whew, that brick oven smells incredible, Pip—does real food hold up in combat?",
-            npcReaction: "Hold up? One crisp Grilled Silver Perch restores nearly a hundred HP in a single bite—bind it straight to Quickslot Q or E in your Bag so you can munch mid-fight with one tap!"
+            label: "Is cooked food really what keeps adventurers alive in combat?",
+            playerLine: "Smells like you know your way around a brick hearth, Pip—does cooked food actually heal better than potions?",
+            npcReaction: "You bet your boots it does! On Starfall and across Valenhold, hot cooked food is your lifeline for HP—bind Grilled Silver Perch straight to your Food Quickslot (Q) so you can heal mid-fight with one tap, and save your alchemy flasks for Mana (E) and stat buffs!"
           },
           {
             id: 'pip_intro_hearth',
             topic: 'hearth',
-            label: "Do I have to click one fish at a time at the kitchen?",
-            playerLine: "If I haul in a whole pouch of fish, can I cook a batch at once?",
-            npcReaction: "Of course! Pick Cook 1, ×5, or All at my Hearthside Kitchen—your hero will prep, stoke the fire, and roast each dish steadily one by one while you kick back, and if you ever walk off mid-batch your leftover raw fish stay safe!"
+            label: "Can I roast a whole stack of perch at once on your hearth?",
+            playerLine: "If I bring a creel full of silver perch, do I have to cook them one click at a time?",
+            npcReaction: "Not on my hearth! Pick Cook 1, ×5, or All at my Hearthside Kitchen—your hero will season, tend the fire, and roast each fillet golden one by one, and if you ever step away mid-batch every leftover fish stays safe in your pouch!"
           }
         ]
       }
@@ -1452,13 +1452,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Never cook on a hurry and never fight on an empty stomach, {playerName}—higher-tier hearths on the mainland unlock whole feasts with stat buffs on top of big heals!",
+        text: "Never rush a good roast and never pick a fight on an empty stomach, {playerName}—remember, Food on Q keeps your HP topped off while Mystic Talia's brews handle Mana (E) and battle buffs!",
         replies: [
           {
             id: 'pip_chat_kitchen',
-            label: "How do I keep from burning tougher fish later on?",
-            playerLine: "I noticed my Grilled Perch cooked clean here—can food burn on the mainland?",
-            npcReaction: "Aye, fresh cooks scorch a fillet now and then on mainland campfires, but every Cooking level drops your burn risk until you master each recipe completely!"
+            label: "Do tougher mainland fish ever burn if I cook them too early?",
+            playerLine: "My perch roasted clean here—can food scorch on mainland campfires later?",
+            npcReaction: "Aye, bigger trout and wild boar haunches can char when your Cooking is green, but every level cuts your burn risk until you turn out golden feasts every single time!"
           }
         ]
       }
@@ -1466,26 +1466,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_miner: {
-    afterIntroGreeting: "Seams are humming and the quarry air's crisp, {playerName}. Ready to swing a pick?",
+    afterIntroGreeting: "Still wedging a splinted pin into this busted ore-cart axle, {playerName}. That fresh copper vein is wide open if you're game!",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "Mind your boots on the loose shale, {playerName}! I'm Prospector Taggart. I cut open these copper seams so recruits can mine their own metal before stepping over to Bramwell's forge.",
+        text: "Mind the fresh scree, {playerName}—that storm rattled half the quarry wall loose! I'm Prospector Taggart. Dropped a boulder square onto my ore-cart axle, curse the luck, YET look what it cracked open behind me: the cleanest ribbon of virgin Starfall Copper I've laid eyes on in ten winters! If rain washes mud back over that shelf before we chip it free, Bramwell's forge goes right back to hammering boat nails.",
         replies: [
           {
             id: 'taggart_intro_ore',
             topic: 'ore',
-            label: "How much Copper Ore does it take to forge a real weapon?",
-            playerLine: "Are these copper seams rich enough to make my first real Bronze weapon?",
-            npcReaction: "Rich as butter! Two chunks of Copper Ore smelt into one clean Bronze Bar, and two Bronze Bars plus oak timber give Bramwell everything he needs to hammer your class's Bronze Weapon."
+            label: "Is that vein rich enough to forge a real Bronze weapon?",
+            playerLine: "That copper's practically glowing in the cliff face—how much does Bramwell need for a real weapon?",
+            npcReaction: "Six clean chunks will do it and leave spare sparks! Two chunks smelt into one gleaming Bronze Bar, and two bars plus seasoned oak give Bramwell everything he needs to hammer a real weapon and retire that beach stick."
           },
           {
             id: 'taggart_intro_pick',
             topic: 'pick',
-            label: "Does a Mining Pickaxe clip onto my Tool Belt too?",
-            playerLine: "Will your pickaxe go right into that same 7-slot Tool Belt?",
-            npcReaction: "Right into the Pickaxe slot! Once you reach Ironpeak Quarry on the mainland, Master Miner Torin will set you up with permanent Bronze, Iron, and Mithril picks that swap straight into the exact same slot."
+            label: "Does a Mining Pickaxe clip right onto my Tool Belt too?",
+            playerLine: "If I borrow your spare pick while you fix the cart, does it slot into my Tool Belt like Reed's net?",
+            npcReaction: "Snaps straight into the Pickaxe slot! And once you reach Ironpeak Quarry on the mainland, Master Miner Torin will outfit you with permanent Bronze, Iron, and Mithril picks that click right into the exact same slot."
           }
         ]
       }
@@ -1494,13 +1494,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Listen for the clean ring when your pick hits solid copper, {playerName}—Ironpeak Quarry over on the mainland has Iron, Mithril, and Starlight veins waiting once your Mining climbs.",
+        text: "Hear that bright ring when iron hits solid copper, {playerName}? Keep that ear sharp—Ironpeak Quarry across the strait holds Iron, Mithril, and gleaming Starlight veins once your Mining climbs.",
         replies: [
           {
             id: 'taggart_chat_ridge',
-            label: "Bramwell's forge is just east along the ridge, right?",
-            playerLine: "Once my pouch is full of Copper Ore, I just follow the quarry ridge east?",
-            npcReaction: "Straight east along the cliff shelf—you'll hear Bramwell's hammer ringing before you even round the bend!"
+            label: "Bramwell's forge terrace is just east along the bluff?",
+            playerLine: "Once I chip the copper free, I just carry it east along this quarry shelf?",
+            npcReaction: "Straight east along the ridge! You'll smell coal smoke and hear young Bramwell singing over his bellows before you round the corner."
           }
         ]
       }
@@ -1508,26 +1508,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_smith: {
-    afterIntroGreeting: "Bellows are stoked and the anvil's warm, {playerName}. Ready to pour bronze and swing a hammer?",
+    afterIntroGreeting: "Furnace is roaring hot and I'm sick of mending hinges, {playerName}—tell me Taggart's new vein panned out!",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "CLANG! Heh—sorry about the sparks, {playerName}! I'm Bramwell. Master Orin in Valenhold sent me out to Copper Bluff so castaways stop showing up at his smithy waving wet beach sticks.",
+        text: "CLANG! Oh—mind the sparks, {playerName}! I'm Bramwell. Master Orin back in Valenhold posted me out to Copper Bluff to earn my journeyman's mark, only our old vein ran dry weeks ago and I've been reduced to hammering roof brackets and iron nails! Word came down the bluff that the storm split open a fresh copper seam—if you haul clean ore over here, we can finally pour real bronze and forge you a true adventurer's weapon!",
         replies: [
           {
             id: 'bramwell_intro_smith',
             topic: 'weapon',
-            label: "Can I really forge my own weapon right here?",
-            playerLine: "You mean I don't have to keep fighting with this starter stick all the way to Valenhold?",
-            npcReaction: "Not if I have anything to say about it! Pour clean Bronze Bars from Taggart's copper in my furnace, pair 'em with seasoned oak, and you'll walk off this terrace carrying a real Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff forged by your own hands."
+            label: "I'm ready to retire this driftwood stick for real bronze!",
+            playerLine: "Trust me, my knuckles are begging for something heavier than shipwreck wood—what can we forge here?",
+            npcReaction: "Pour two clean Bronze Bars from Taggart's fresh seam, pair 'em with my seasoned oak blanks, and you'll walk off this bluff gripping a real Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff forged by your own hands!"
           },
           {
             id: 'bramwell_intro_rocks',
             topic: 'armor',
-            label: "What about armor and better upgrades later on?",
-            playerLine: "Once I've got a weapon, can Smithing craft armor too?",
-            npcReaction: "You bet! By Smithing Lv. 2 you can hammer a full Bronze Pioneer armor set right here—and once you meet Master Orin in Valenhold, he'll show you how Starlight Stones temper forged gear past +1!"
+            label: "Can Smithing hammer real armor and upgrades down the road too?",
+            playerLine: "Once I have a bronze weapon, can I forge my own armor sets as well?",
+            npcReaction: "You bet! The moment your Smithing hits Lv. 2 right here, you can hammer Bronze Pioneer armor—and once you meet Master Orin in Valenhold, he'll show you how Starlight Stones temper forged steel past +1!"
           }
         ]
       }
@@ -1536,13 +1536,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Take a peek inside your Skills Unlock Guide whenever you level a craft, {playerName}—seeing the next alloy or armor set right ahead makes every trip to the quarry twice as rewarding.",
+        text: "Strange thing during that squall, {playerName}—right as the lightning hit the eastern ridge, Mystic Talia's sanctuary lanterns over in Ruin Glade flared violet and nearly went dark. Glad you'll be carrying real bronze when you check on her.",
         replies: [
           {
             id: 'bramwell_chat_orin',
-            label: "I'll tell Master Orin you're keeping the bluff busy.",
-            playerLine: "When I land in Valenhold, I'll be sure to tell Master Orin you broke me in right.",
-            npcReaction: "Hah—tell him I haven't cracked his spare anvil yet, and watch him grin when you show him the blade you hammered yourself!"
+            label: "I'll tell Master Orin you're ready for your journeyman's stamp.",
+            playerLine: "When Voss sails me to Valenhold, I'll show Master Orin the blade we hammered up here.",
+            npcReaction: "Hah—wait till he sees the fuller and balance on it! Tell him I haven't cracked his spare anvil once!"
           }
         ]
       }
@@ -1550,26 +1550,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_mystic: {
-    afterIntroGreeting: "The mossy stones are humming, {playerName}. Ready to test that fresh forged bronze in the northern arches?",
+    afterIntroGreeting: "The ward-stones are still trembling and those beetles are creeping closer to my herb beds, {playerName}—please tell me you have a moment!",
     firstMeeting: [
       {
         speaker: 'npc',
-        mood: 'warm',
-        text: "Ah—I heard the ring of Bramwell's hammer all the way down the ridge, {playerName}. Fresh forged bronze suits you! I'm Talia. I watch over the ancient arches here in Ruin Glade.",
+        mood: 'warn',
+        text: "Oh—thank the tides, someone carrying real bronze! I'm Mystic Talia. I tend Starfall's Sunleaf herb beds—the island's only winter medicine crop—and keep the old sanctuary wards lit so blinding reef-fog stays off Starfall Harbor. Before dawn, a jagged violet bolt from that storm cracked our northern ward-stones clean down the center!",
         replies: [
           {
             id: 'talia_intro_ruins',
             topic: 'ruins',
-            label: "Those beetles and wisps up in the arches look livelier than crabs.",
-            playerLine: "I noticed armored beetles and glowing wisps floating around the north ruins—will they put up a real fight?",
-            npcReaction: "Much livelier than Tidepool slimes! The Starfall Beetles have sturdy shells and the Moss Wisps lob bright arcane bolts—the perfect proving ground for your forged bronze and Pip's hot Grilled Perch."
+            label: "What's threatening your herb crop up by the arches?",
+            playerLine: "I can hear stone humming and chittering north of your cauldron—are the creatures coming after your herb beds?",
+            npcReaction: "Yes! The tremor drove armored Starfall Beetles straight out of the northern root-tunnels, and they're chewing south toward my Sunleaf rows—if they strip the roots we'll lose the entire island's winter harvest! Worse, rogue Moss Wisps leaked from the cracked stones and are draining the harbor wards dry."
           },
           {
             id: 'talia_intro_mainland',
             topic: 'mainland',
-            label: "What are these ancient glowing stones around your glade?",
-            playerLine: "These mossy stones feel older than the rest of Starfall Isle—what's the story behind them?",
-            npcReaction: "Echoes of the mainland's deeper arts! Here on Starfall we keep your hands focused on steel, food, and footwork—once you sail to Valenhold and Ironpeak, wild herbs for Herblore and live Runic Altars for Runecrafting will open up whole new crafts to explore."
+            label: "Can your cauldron brew something to help push them back?",
+            playerLine: "Those beetles look thick-shelled and the wisps are crackling with mana—can we brew potions at your cauldron before I march north?",
+            npcReaction: "Exactly what I hoped you'd ask! If you help me rescue four ripe Sunleaf Herbs before the beetles reach the outer beds, I'll teach you to steep Sapphire Mana Potions for your MP Quickslot (E) and my grandmother's Elixir of Might—drunk straight from your Bag—so your bronze cuts through their shells like butter!"
           }
         ]
       }
@@ -1578,13 +1578,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Keep Pip's Grilled Perch on Q/E and save your Step dodge for enemy spells or red rings, {playerName}—that rhythm will carry you clean across the mainland.",
+        text: "Keep Pip's hot food bound to Q for wounds, my brewed Sapphire Potions on E for Mana, and drink Elixirs straight from your Bag before a hard fight, {playerName}—that rhythm will keep you breathing from Valenhold to the deep crypts.",
         replies: [
           {
             id: 'talia_chat_runes',
-            label: "Where do I learn Herblore and Runecrafting once I reach Valenhold?",
-            playerLine: "Once I cross to Valenhold, who should I look for to learn alchemy and runes?",
-            npcReaction: "Golden Sunleaf blooms right outside Valenhold's walls beside the Sanctuary Cauldron, and Ironpeak Quarry's glowing monoliths feed the Runic Altar in town—plenty of fresh crafts waiting after you settle in!"
+            label: "That violet lightning—was it really just a sea storm?",
+            playerLine: "You looked uneasy checking those cracked stones earlier, Talia. Was that really ordinary lightning?",
+            npcReaction: "No ordinary squall leaves ward-stones feeling cold as grave-ash, {playerName}. Whatever shook our ruins came from across the strait—when you land in Valenhold, keep an ear open for Sister Elara at the Sanctuary, and watch for rarer mainland herbs and ancient Runic Altars."
           }
         ]
       }
@@ -1592,26 +1592,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_harbormaster: {
-    afterIntroGreeting: "East wind's still freshening, {playerName}. Ready to settle up with Pinch Cove and sail?",
+    afterIntroGreeting: "Reef fog finally lifted and the east wind's singing, {playerName}—only King Pinch is still squatting up in Pinch Cove with my brass sextant!",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "AHOY, {playerName}! Stand still a second—fresh cloak, gloves, bronze weapon shining off the glare... the Grove craftmasters and Talia really did right by you! I'm Harbormaster Voss. That sloop bobbing on the east pier runs straight to Valenhold Haven.",
+        text: "AHOY, {playerName}! Stand still a blink—dry cloak, watch-armor, fresh forged bronze, and Talia's herb-smoke still clinging to your collar... the whole island's been talking about you! I'm Harbormaster Voss. Talia's restored wards finally burned the fog off our outer rocks, and my Valenhold sloop is straining at her lines—save for one ten-foot problem up on the north beach!",
         replies: [
           {
             id: 'voss_intro_sail',
             topic: 'sail',
-            label: "What's keeping the boat tied to the pier?",
-            playerLine: "Good to meet you, Harbormaster! She looks ready to cast off—what do I need to do to earn passage?",
-            npcReaction: "One sea chart and one giant nuisance up on the north beach! Big crowned crab we call King Pinch stole my brass sextant out of the bait shack last Tuesday—settle his shell and I'll stamp your charter myself."
+            label: "What's keeping your sloop pinned at the pier?",
+            playerLine: "The wind looks clean for Valenhold—what's holding up the crossing, Harbormaster?",
+            npcReaction: "That storm surge washed a barnacle-crowned reef tyrant we call King Pinch straight into Pinch Cove! Snapped two mooring hawsers, chased my deckhands up the watch-tower, and scuttled off with my brass storm-sextant straight out of the bait shack! I won't risk a sloop through the reef without my sextant—crack his shell and I'll stamp your charter myself."
           },
           {
             id: 'voss_intro_boss',
             topic: 'pinch',
-            label: "How tough is this King Pinch crab?",
-            playerLine: "A giant crab wearing a crown? Sounds like a real test for my new bronze weapon!",
-            npcReaction: "Tough enough to crack a wooden stick in two—which is why I'm glad you forged proper bronze! Watch his red Tidal Claw Slam ring, Step clean out of it, and eat one of Pip's Grilled Perch if he clips your ribs."
+            label: "How mean is this King Pinch crab?",
+            playerLine: "Snapped mooring lines and stole a brass sextant? Sounds like a serious fight—what should I watch for?",
+            npcReaction: "Mean enough to splinter oak planking! When he rears up and paints a red Tidal Claw Slam ring in the sand, Step clean out of it! Keep Pip's Grilled Perch on Q for HP, Talia's Sapphire Potions on E for Mana, and your forged bronze will pry my sextant right out of his claws."
           }
         ]
       }
@@ -1620,13 +1620,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Catch your breath on the pier anytime, {playerName}—my bandages are free, and once your charter's stamped that sloop sails for Valenhold on your say-so.",
+        text: "Catch your breath on the pier anytime, {playerName}—my bandages are free, and the moment your charter's stamped that sloop sails for Valenhold on your word.",
         replies: [
           {
             id: 'voss_chat_tools',
-            label: "Do I keep everything I forged when I sail?",
-            playerLine: "When I board for Valenhold, what stays on the island and what comes with me?",
-            npcReaction: "Every weapon, ring, cloak, meal, potion, and gold piece you earned comes straight aboard! My dockhands only rack Reed, Callum, and Taggart's loaned practice tools for the next castaway—Barnaby, Rowan, and Torin on the mainland will outfit you with permanent guild tools."
+            label: "Do I keep everything I forged and brewed when we sail?",
+            playerLine: "When I board for Valenhold, what stays on Starfall and what sails with me?",
+            npcReaction: "Every weapon, armor piece, ring, cloak, meal, potion, herb, and coin you earned comes straight aboard! My dockhands only rack Reed, Callum, and Taggart's loaned practice tools for the next castaway—Barnaby, Rowan, and Torin on the mainland will set you up with permanent guild tools."
           }
         ]
       }
@@ -4177,13 +4177,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Easy there, {playerName}—don't rush off the shingle in wet sleeves! Come up into Starfall Village and let me find you a dry traveler's cloak before the sea wind cuts through you.",
+      text: "Easy there, {playerName}—your fingers are blue from the surf! That violet squall snapped the Dawnrunner's mast on our outer rocks before dawn. Step up into Starfall Watchhouse Square by the brazier and let me wrap a dry cloak around your shoulders.",
       replies: [
         {
           id: 'tut1_acc_yes',
-          label: "Gladly—my shoulders are still soaked.",
-          playerLine: "Appreciate it, Elder Lyra—a dry cloak sounds wonderful after that tide.",
-          npcReaction: "Good! Come stand by the square hearth whenever you're ready and I'll press a Starfall Novice Cape straight into your hands."
+          label: "Gladly—I can barely feel my shoulders after that swim.",
+          playerLine: "Thank you, Elder Lyra—a warm fire and a dry cloak sound like heaven right now.",
+          npcReaction: "Come stand by the watchhouse hearth whenever you're steady—I pulled a fresh Starfall Novice Cape straight out of the cedar chest for you."
         }
       ]
     }
@@ -4192,18 +4192,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Made it up from the beach, Elder Lyra—still shaking sand out of my boots."
+      text: "Made it up from the wreckage, Elder Lyra—still shaking reef sand out of my boots."
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Bless you, {playerName}—look how pale you still are from the surf. Here, I tucked a wool Starfall Novice Cape straight into your Bag. Slip it over your shoulders and let me see if it fits.",
+      text: "Bless you, {playerName}—you took the worst of that squall and still walked up under your own steam. I tucked a wool Starfall Novice Cape into your Bag and jotted down every islander who sent word for help after the storm in my watchhouse ledger. Slip that cloak on first before the wind catches you!",
       replies: [
         {
           id: 'tut1_meet_bag',
           label: "I'll slip the cloak on right now.",
-          playerLine: "Thank you, Elder Lyra—let me open my Bag and throw this on.",
-          npcReaction: "Sturdy wool lined with salt-cured leather—it'll add +2 Defense and +12 Max HP the moment it rests on your shoulders!"
+          playerLine: "Thank you, Elder Lyra—let me pull this cloak out of my Bag and get warm.",
+          npcReaction: "Salt-cured leather trim over heavy island wool—it'll keep the chill off and add +2 Defense and +12 Max HP the second you fasten the clasp!"
         }
       ]
     }
@@ -4212,18 +4212,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Fits like it was stitched for me, Elder Lyra—already feels warmer out here in the breeze."
+      text: "Warm already—and I looked over the Watchhouse Ledger in my Quests journal so I can see everyone along the east road who needs a hand."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Now look at you—color back in your cheeks and standing straight as a mast! Take these Crimson Potions and a little coin for the trail. Captain Garrick's been pacing up in the Training Yard north-east of here—go let him show you how to handle that starter stick before you wander toward the tidepools.",
+      text: "Now look at you—color back in your cheeks and eyes sharp as a gull's! Take these coins for the road, {playerName}. Captain Garrick just sent a runner from the Training Yard north-east of here: the Dawnrunner's salt-beef casks washed into Tidepool Cove, and reef critters have his salvage crew pinned off the sand.",
       replies: [
         {
           id: 'tut1_done_garrick',
-          label: "I'll walk up to Captain Garrick's yard next.",
-          playerLine: "Thanks for getting me back on my feet, Elder Lyra—I'll head north-east to see Captain Garrick.",
-          npcReaction: "Don't let his bark fool you, {playerName}—he's proud as a father hen whenever one of his recruits sails for Valenhold."
+          label: "If our ferry's supplies are down there, I'll go see Captain Garrick.",
+          playerLine: "Appreciate everything, Elder Lyra—I'll head north-east and see how I can help Captain Garrick clear the cove.",
+          npcReaction: "Don't let his bark fool you, {playerName}—he'll drill your stance raw before he lets you near snapping crabs, and he's proud as a father hen whenever one of his recruits sails for Valenhold."
         }
       ]
     }
@@ -4234,19 +4234,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Alright, {playerName}—let's see what you've got with that starter stick before anything on this island bites back. Four solid swings on my straw dummies, one clean Step dodge, aimed ability hits, put your fresh Level 2 points to work, and clear 6 Tidepool critters off the south beach.",
+      text: "Glad Lyra sent you up, {playerName}—we've got a mess down on the south shore. Half the Dawnrunner's supply casks washed into Tidepool Cove, and the smell pulled Tidepool Slimes and Sand Crabs straight onto the beach! Before I let you wade in with that splintered spar, show me your balance on my straw dummies so you don't end up crab bait.",
       replies: [
         {
           id: 'tut2_acc_go',
-          label: "Point me at the straw dummies—let's train!",
-          playerLine: "Sounds fair, Captain—better to learn footwork here than against mainland wolves.",
-          npcReaction: "HA! Now that's a recruit who listens! Step up to the Straw Practice Dummies right behind me and give 'em four honest strikes!"
+          label: "Point me at the dummies—then let's take the beach back!",
+          playerLine: "Fair enough, Captain—check my stance first, then I'll help push those critters off the wreckage.",
+          npcReaction: "HA! Now THAT'S a survivor with grit! Step over to my Straw Practice Dummies behind me and give 'em four honest strikes—I'll call out your dodge, ability aim, and points from there!"
         },
         {
           id: 'tut2_acc_controls',
-          label: "One drill at a time, Captain—where do I start?",
-          playerLine: "I'm game, Captain—just keep the orders coming one at a time while I get my footing.",
-          npcReaction: "One step at a time, recruit! Four basic strikes on my straw dummies first—I'll call out Step, abilities, points, and the south beach as you clear each one."
+          label: "Are those crabs and slimes really holding up the whole salvage?",
+          playerLine: "A handful of crabs and slimes pinned your salvage boys off the cove?",
+          npcReaction: "Two of my youngest runners got their ankles clipped trying to drag a salt-beef barrel out! Once you show me you can Step past a claw and land a clean shot, you'll drive six of 'em off the sand and save our winter rations."
         }
       ]
     }
@@ -4255,18 +4255,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Six Tidepool critters down, Captain—though I can sure tell why folks don't fight with driftwood forever!"
+      text: "Tidepool Cove is clear, Captain—your salvage crew can haul those casks off the sand now! Though my knuckles can sure tell this driftwood wasn't built for real fighting."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "HA! Good—that ache in your knuckles is the best teacher on Starfall Isle! Take your first proper Starter Armor and these Starfall Training Gloves off my rack, slip them on from your Bag, then take the east road into Starfall Grove. Old Reed down by the waterfall pond will start you learning the island crafts, and Bramwell up on Copper Bluff will trade that stick for real forged bronze!",
+      text: "HA! Look down the shingle—my boys are already rolling the dry barrels up to high ground! You earned every stitch of this, {playerName}: take proper Starter Armor and my spare Starfall Training Gloves off the rack. Slip 'em on, then follow the east road to Starfall Grove—Old Reed twisted his knee in the gale and Pip's camp kitchen is down to scraping barrels.",
       replies: [
         {
           id: 'tut2_done_grove',
-          label: "My first armor and real bronze next—east to Starfall Grove!",
-          playerLine: "Thanks for the armor, gloves, and drills, Captain! I'll put them on and head east to meet Old Reed and the grove craftmasters.",
-          npcReaction: "Don't rush past Pip's hearth on the way through, {playerName}—proper armor, good steel, and hot food win half the battle!"
+          label: "Real armor at last—I'll head east to help Starfall Grove!",
+          playerLine: "Thanks for the armor, gloves, and the drill, Captain! I'll put these on and head east to find Old Reed and Pip.",
+          npcReaction: "Once you've got hot food in your pack, climb up to Copper Bluff too—young Bramwell will trade that wet driftwood for real forged bronze!"
         }
       ]
     }
@@ -4277,19 +4277,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Welcome down to Starfall Pond, {playerName}! Garrick's loud enough to scare half the perch under the pier, so take a breath and listen to the waterfall. I dropped my loaned Starfall Practice Net into your Backpack—open Character (C) → Belt and clip it onto your 7-slot Tool Belt yourself!",
+      text: "Thank the tides—Garrick told me he was sending a strong pair of hands! I'm Old Reed. Twisted my knee bad hauling creels out of that violet surge, and with Voss's ferry crew stranded on shore, Pip's hearth larder hit empty! I tucked my lucky Practice Net into your Backpack—clip it onto your Tool Belt (Character → Belt) and haul 4 Silver Perch off my pier so the camp eats tonight!",
       replies: [
         {
           id: 'tut3_acc_borrow',
-          label: "Wait—seven slots on a Tool Belt? What else goes on there?",
-          playerLine: "Seven whole Tool Belt slots?! What kinds of tools am I going to find out in Lutik?",
-          npcReaction: "Five just for Fishing alone—Cast Nets for shallow piers, Fishing Rods for calm lakes, Fly Rods for brisk trout streams, Spears for clear springs, and Whaler Harpoons for deep-water monsters—plus your Woodcutting Axe and Mining Pickaxe! Clip my Net into Character (C) → Belt and haul 4 fish off my pier!"
+          label: "Wait—I can wear a fishing net without unequipping my weapon?",
+          playerLine: "Happy to help stock Pip's kettle, Reed! Wait—how does your net fit alongside my weapon?",
+          npcReaction: "Through your 7-slot Tool Belt! Open Character (C) → Belt—five slots for Fishing gear (Cast Nets, Rods, Fly Rods, Spears, and Whaler Harpoons) plus your Axe and Pickaxe. Clip my Net on, step onto the pier, and haul 4 fresh perch!"
         },
         {
           id: 'tut3_acc_pouch',
-          label: "Got your net—I'll clip it onto Character → Belt and hit the pier!",
-          playerLine: "Got the Practice Net in my Backpack! I'll open Character → Belt, clip it on, and haul in 4 fresh fish.",
-          npcReaction: "That's the rhythm! Watch the shoals closely—they drift gently around the pond now and then, so follow the ripples and pull in 4 fish!"
+          label: "Rest that knee—I'll clip your net on and pull the catch!",
+          playerLine: "Stay off that knee, Reed! I'll clip your Practice Net onto Character → Belt and haul 4 fresh perch for Pip.",
+          npcReaction: "Bless you, {playerName}! Watch the ripples along the bank—shoals drift gently around the pond after a few hauls, so follow the splashes!"
         }
       ]
     }
@@ -4298,18 +4298,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Old Reed sent me up from the waterfall pond with a fresh catch—he said you're the one to ask about an axe and oak firewood."
+      text: "Hey Callum—Old Reed's knee is still banged up from the storm, so I pulled a fresh creel of silver perch for Pip. Word is your woodshed took a hit too?"
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Heh—Reed catches 'em and I keep Pip's hearth burning! Good to meet you, {playerName}. I tucked my loaned Starfall Practice Hatchet straight into your Backpack. Open Character (C) → Belt, clip it into your Woodcutting Axe slot, split 4 Oak Logs from my copse, then peek inside Bag (I) → Pouches!",
+      text: "Hit? A whole oak limb came right through the roof and soaked every split cord I stacked for the week! Good timing, {playerName}—Pip's coals won't last till supper without dry heartwood. I slipped my Practice Hatchet into your Backpack: clip it into your Tool Belt's Axe slot, split 4 dry Oak Logs right here in my copse, then peek inside Bag (I) → Pouches!",
       replies: [
         {
           id: 'tut3_callum_axe',
-          label: "I'll clip your hatchet on and start chopping!",
-          playerLine: "Thanks, Callum! I'll belt your hatchet and split 4 fresh Oak Logs from these trees.",
-          npcReaction: "Take your time with each trunk—you'll split several clean logs before a tree ever falls, and every log packs straight into your Resource Pouches so your Backpack stays clear!"
+          label: "I'll clip your hatchet on and split dry oak for Pip's hearth!",
+          playerLine: "Say no more, Callum—I'll belt your hatchet and get Pip four dry Oak Logs before the coals go cold.",
+          npcReaction: "Take a steady rhythm on each trunk—you'll split several clean billets before a tree ever falls, and every log packs neatly into your Resource Pouches so your Backpack stays light!"
         }
       ]
     }
@@ -4318,18 +4318,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'greet',
-      text: "Hey Pip! I hauled silver perch at Old Reed's pond, chopped oak with Forester Callum, and checked my Resource Pouches—ready to learn the hearth!"
+      text: "Brought reinforcements, Pip! Fresh silver perch off Reed's pier and dry oak logs from Callum's copse—all tucked cleanly in my Resource Pouches!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "OH HO—now THAT'S proper ingredients, {playerName}! Fresh perch and seasoned oak sitting neatly in your Resource Pouches! Step right up to my Hearthside Kitchen behind me, queue up 2 Grilled Silver Perch, watch 'em roast golden, and bind one straight to Quickslot Q or E!",
+      text: "OH, BLESS YOUR BOOTS, {playerName}! Look at that silver sheen and bone-dry heartwood—now the stranded ferry crew won't chew through my apron! Step right up to my Hearthside Kitchen behind me, roast 2 Grilled Silver Perch, and bind hot food straight to your Food Quickslot (Q) so you're fed and ready for the road!",
       replies: [
         {
           id: 'tut3_pip_cook',
-          label: "Smells amazing—firing up the Hearthside Kitchen!",
-          playerLine: "Let's cook! I'll grill 2 Silver Perch and bind them to my Quickslot so I can heal mid-fight.",
-          npcReaction: "No rush at the stove—proper cooking takes a few steady seconds per dish, and you can queue a whole batch at once while your hero works the hearth!"
+          label: "Let's get those coals roaring and roast some perch!",
+          playerLine: "Let's cook, Pip! I'll grill 2 Silver Perch and bind them to Quickslot Q for HP healing.",
+          npcReaction: "Let the embers do their honest work—good cooking takes a few steady seconds per dish, and you can queue a whole batch at once while the butter crackles!"
         }
       ]
     }
@@ -4338,18 +4338,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Crisp Grilled Perch straight off your hearth and bound to my quickslot—smells incredible, Pip!"
+      text: "Smell that—two golden Grilled Silver Perch straight off the grate, and my Food Quickslot (Q) is packed and ready!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "WHOA—golden skin, quickslot ready, and not a single scorched fin! Tuck two extra Grilled Perch into your pack, {playerName}. Now follow the central trail north through the timber mine archway to Copper Cut Quarry—Prospector Taggart and Apprentice Bramwell are waiting to put real forged bronze in your hands!",
+      text: "CRISP SKIN AND NOT A SINGLE SCORCHED FIN! The ferry deckhands are already grinning down by the benches, {playerName}—tuck two extra Grilled Perch into your pack on the house. Whenever you're ready to ditch that driftwood stick, take the north mine arch to Copper Cut Quarry: the storm cracked open a fresh copper vein right behind Prospector Taggart's busted cart!",
       replies: [
         {
           id: 'tut3_done_bluff',
-          label: "Full pack and hot food—north to Copper Cut Quarry!",
-          playerLine: "Thanks, Pip! Heading north to meet Prospector Taggart and finally trade this stick for forged bronze.",
-          npcReaction: "Tap Q whenever anything hits hard up in the ruins—and enjoy every bite on the road!"
+          label: "Hot food on Q and real copper ahead—north to the quarry!",
+          playerLine: "Thanks, Pip! Heading north to help Prospector Taggart and finally forge a real Bronze weapon with Bramwell.",
+          npcReaction: "Tap Q whenever anything hits hard up ahead—and don't let Taggart talk your ear off about his broken axle!"
         }
       ]
     }
@@ -4360,19 +4360,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Pip sent you up the mine road smelling like roast perch, {playerName}? Perfect—you can't swing a pickaxe on an empty stomach! I dropped my loaned Starfall Practice Pickaxe into your Backpack. Clip it into your Tool Belt's Pickaxe slot and crack 6 Copper Ore right off these seams!",
+      text: "Pip sent you up smelling like buttered perch, {playerName}? Just the rescue I needed! That storm shook loose shale right down onto my ore-cart axle—snapped it clean—YET look at the cliff face behind me: it split open the richest virgin vein of Starfall Copper we've seen in ten years! Take my Practice Pickaxe, clip it onto your Tool Belt, and chip 6 Copper Ore free before rain washes mud back over the seam!",
       replies: [
         {
           id: 'tut4_acc_mine',
-          label: "Got the pickaxe—I'll clip it to my Tool Belt and start mining!",
-          playerLine: "Finally leaving this starter stick behind! I'll clip your pickaxe into Character → Belt and crack 6 Copper Ore.",
-          npcReaction: "That's the grit! Later on the mainland you'll swap Bronze, Iron, Mithril, and Runite picks straight into that same Belt slot. Once you've got 6 Copper Ore, haul 'em east across the ridge to Bramwell's forge!"
+          label: "I'll clip your pickaxe on and clear that copper vein!",
+          playerLine: "I'll save that seam before the scree covers it—clipping your pickaxe onto Character → Belt now!",
+          npcReaction: "That's the spirit! Every swing rings bright when you hit true ore—once you've pulled 6 chunks into your Pouch, haul 'em east across the ridge to Bramwell's forge!"
         },
         {
           id: 'tut4_acc_veins',
-          label: "Where do I take the Copper Ore once I mine it?",
-          playerLine: "Once my pouch has 6 Copper Ore, where's the forge?",
-          npcReaction: "Just east along the quarry ridge! Apprentice Bramwell keeps the furnace roaring over on Copper Bluff Terrace—he'll teach you to smelt Bronze Bars and hammer a proper weapon for a {classTitle}."
+          label: "Who's waiting east along the bluff with the furnace?",
+          playerLine: "Once I pull 6 chunks of Copper Ore free, who's running the forge east of here?",
+          npcReaction: "Apprentice Bramwell! Master Orin sent him out from Valenhold to earn his journeyman's mark, and the poor lad's been stuck hammering boat-nails since the old seam died. Bring him fresh copper and he'll forge a proper Bronze weapon for a {classTitle}!"
         }
       ]
     }
@@ -4381,24 +4381,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Prospector Taggart sent me east along the ridge with 6 chunks of fresh Starfall Copper Ore—ready to trade this starter stick for real bronze!"
+      text: "Brought good news from Taggart's cut, Bramwell—six clean chunks of fresh storm-split Starfall Copper, ready to retire this shipwreck stick!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "CLANG! Look at the sheen on that copper—Taggart always knows the richest seams! I tossed two seasoned oak hilt blanks into your pouch, {playerName}. Step over to my Quarry Forge & Anvil beside me, smelt 2 Bronze Bars, forge your class's real Bronze Weapon, equip it, and peek inside the Skills Unlock Guide!",
+      text: "BY ORIN'S BEARD—LOOK AT THE FIRE IN THAT ORE! Not a fleck of slag in it! I've been hammering roof brackets for three weeks praying Taggart would hit a fresh ribbon, {playerName}! I tossed two seasoned oak hilt blanks into your Pouch—step to my Quarry Forge & Anvil, pour 2 Bronze Bars, hammer your own Bronze Weapon, equip it, and peek inside the Skills Unlock Guide!",
       replies: [
         {
           id: 'tut4_bramwell_which',
-          label: "Which Bronze weapon fits a {classTitle} best?",
-          playerLine: "Which of those three Bronze weapons should a {classTitle} hammer first?",
-          npcReaction: "Knights swing the Bronze Shortsword, Bowmen draw the Cured Oak Shortbow, and Wizards channel through the Runed Bronze Staff—all three hit WAY harder than beach driftwood! Light the furnace and pour 2 Bronze Bars first!"
+          label: "Which Bronze weapon should a {classTitle} forge first?",
+          playerLine: "Between the sword, shortbow, and staff, which Bronze weapon suits a {classTitle} best?",
+          npcReaction: "Knights swing the Bronze Shortsword, Bowmen draw the Cured Oak Shortbow, and Wizards channel through the Runed Bronze Staff—any one of 'em puts beach driftwood to shame! Pour 2 clean Bronze Bars at the furnace first!"
         },
         {
           id: 'tut4_bramwell_forge',
-          label: "Firing up the forge—time for real bronze!",
-          playerLine: "Smelt 2 Bronze Bars, hammer my weapon, and equip it—on it, Bramwell!",
-          npcReaction: "Give the furnace its full heat and watch the metal glow—you'll feel the jump in combat power the second you equip it!"
+          label: "Let's light the furnace and hammer real bronze!",
+          playerLine: "Time to earn your journeyman's mark and my first real weapon—firing up the furnace, Bramwell!",
+          npcReaction: "Give the crucible its full pour and watch the bronze glow—the moment you grip that weapon, you'll feel the jump!"
         }
       ]
     }
@@ -4407,41 +4407,41 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Take a look, Bramwell—mined Taggart's copper, poured the Bronze Bars, forged my own Bronze weapon, and slipped it straight into my grip!"
+      text: "Feel the balance on this, Bramwell—mined Taggart's copper, poured the Bronze Bars, and forged my own Bronze weapon clean off your anvil!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "HOLD STILL—look at the balance and sheen on that piece! Master Orin back in Valenhold is going to laugh out loud when he sees you didn't show up empty-handed. Take this Starfall Bronze Ring I hammered this morning, and hey—your Smithing's Lv. 2 now, so feel free to hammer a Bronze Pioneer armor piece before heading east to Starfall Ruin Glade!",
+      text: "HOLD STILL—look at that edge and temper! Master Orin is going to laugh straight through his beard when you walk into his Valenhold smithy carrying work like that! Take this Starfall Bronze Ring I hammered at sunrise—and hey, take that new blade east to Starfall Ruin Glade right away. Mystic Talia's sanctuary lanterns flickered violet during the squall and she hasn't sent word since dawn.",
       replies: [
         {
           id: 'tut4_done_ruins',
-          label: "Feels incredible—can't wait to test this in Ruin Glade!",
-          playerLine: "Night and day next to that wooden stick! Thanks for the Bronze Ring, Bramwell—heading east to Mystic Talia!",
-          npcReaction: "Go give those northern beetles a taste of real forged bronze, {playerName}—and tell Orin I haven't cracked his spare anvil!"
+          label: "If Mystic Talia's in trouble in the ruins, I'm heading east now!",
+          playerLine: "Thank you for the Bronze Ring and the forgework, Bramwell—I'll carry this blade straight east to check on Mystic Talia!",
+          npcReaction: "Watch your step past the mossy arch, {playerName}—if that violet storm rattled her stones the way it shook our quarry, she'll be glad to see real bronze coming down the road!"
         }
       ]
     }
   ],
 
-  // === Starfall Ch. 5: Trial of Forged Bronze (Pure Bronze-Weapon Combat Proving Ground) ===
+  // === Starfall Ch. 5: Herbs, Potions & Ruin Trial (Save Talia's Sunleaf Crop & Cracked Harbor Wards!) ===
   'accept:quest_tut_05_herbs_and_runes': [
     {
       speaker: 'npc',
-      mood: 'warm',
-      text: "Fresh forged bronze catching the glade light—now you look ready for a real skirmish, {playerName}! The armored Starfall Beetles and spell-slinging Moss Wisps up in the northern arches hit far harder than beach slimes. March north, crack 4 Beetles and 3 Wisps, and feel how much stronger your forged weapon and Pip's Grilled Perch make you!",
+      mood: 'warn',
+      text: "Thank the stars Bramwell sent someone armed with real bronze, {playerName}—my sanctuary is in real trouble! Before dawn, a cold violet bolt from that storm cracked our northern ward-stones clean through. Now armored Starfall Beetles driven out of the cliff roots are swarming south to devour my Sunleaf herb beds—the island's ONLY winter medicine crop—while rogue Moss Wisps leaked from the cracked stones and are draining the wards that keep reef-fog off Starfall Harbor!",
       replies: [
         {
           id: 'tut5_acc_learn',
-          label: "Time to put my new Bronze weapon to a real field test!",
-          playerLine: "I'm ready, Talia—let's see what my new Bronze weapon does to those Beetles and Moss Wisps!",
-          npcReaction: "Take down 4 armored Starfall Beetles first to test your heavy hits, then clear 3 Moss Wisps—Step clean past their bolts and tap Q/E for Pip's Grilled Perch whenever your HP dips."
+          label: "We'll save your herb harvest and steady the wards—where do we start?",
+          playerLine: "If the beetles shred your winter crop and fog traps Voss's boat, the whole island suffers. Tell me what you need first, Talia!",
+          npcReaction: "First, run out to the green Sunleaf beds flanking my sanctuary and rescue 4 ripe Sunleaf Herbs before the beetles chew the outer rows down to dirt! Bring them straight to my Starfall Alchemy Cauldron—we'll brew Sapphire Mana Potions for your E quickslot and an Elixir of Might to crack their shells!"
         },
         {
           id: 'tut5_acc_test',
-          label: "Any trick to fighting Moss Wisps compared to Beetles?",
-          playerLine: "Beetles look sturdy up close—how do the Moss Wisps fight?",
-          npcReaction: "Wisps hang back and lob bright moss bolts—Step sideways out of their line of fire, close the gap or trade shots, and let your forged bronze finish them fast!"
+          label: "Why do we need potions before marching through the northern arch?",
+          playerLine: "I've got my forged Bronze weapon and Pip's Grilled Perch on Q—how will your cauldron help against the beetles and wisps?",
+          npcReaction: "Pip's hot food on Q mends wounds, {playerName}, yet Moss Wisps sap your reserves while Starfall Beetles shrug off bare steel! Rescue 4 Sunleaf Herbs from my outer beds first—at my cauldron we'll steep Sapphire Mana Potions for your MP Quickslot (E) and my grandmother's Elixir of Might (drunk straight from Bag) so you smash straight through them!"
         }
       ]
     }
@@ -4450,18 +4450,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Four armored Beetles and three Moss Wisps cleared—my forged Bronze weapon tore straight through them!"
+      text: "Your Sunleaf beds are safe, Talia! I drove four beetles back off the herb rows and dispersed three Moss Wisps around the cracked ward-stones—and that Elixir of Might plus Sapphire Potions on E kept me swinging nonstop!"
     },
     {
       speaker: 'npc',
-      mood: 'proud',
-      text: "Hear how quiet the arches fell? Fishing, timber, cooking, mining, smithing, and real bronze proven in combat—you've mastered the foundations of Lutik, {playerName}. And there's still more waiting across the strait: wild herbs for Herblore and ancient Runic Altars for Runecrafting will open up once you reach Valenhold and Ironpeak! Take these potions and follow the east road to Harbormaster Voss.",
+      mood: 'warm',
+      text: "Listen... the trembling in the stones just stopped, and look east—the white reef-fog is already lifting off Starfall Harbor! You saved our whole winter herb harvest AND opened the sea-lane for Voss's sloop, {playerName}. Take two spare Sunleaf bundles for the crossing... though promise me one thing when you reach Valenhold: keep your guard up. The violet chill inside those wisps felt far colder and older than any sea squall.",
       replies: [
         {
           id: 'tut5_done_harbor',
-          label: "Thank you, Talia—onward to Starfall Harbor!",
-          playerLine: "Good to know there's still whole arts like Herblore and Runecrafting to discover on the mainland! Next stop: Starfall Harbor!",
-          npcReaction: "Fair winds past the eastern cliffs, {playerName}—and keep your eyes peeled for golden Sunleaf once you set foot in Valenhold."
+          label: "I'll remember that warning—now on to Harbormaster Voss!",
+          playerLine: "Glad your crop and wards held, Talia! I'll keep an eye out for whatever sent that violet chill once I land in Valenhold—off to Starfall Harbor!",
+          npcReaction: "Fair winds past the eastern cliffs, {playerName}—keep hot food on Q, brewed Mana Potions on E, and battle Elixirs tucked in your Bag, and look for rarer herbs and ancient Runic Altars across the strait!"
         }
       ]
     }
@@ -4472,19 +4472,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Ahoy, {playerName}! That bronze weapon you forged on Copper Bluff is catching half the harbor sun—good, because you'll need it! Open your World Map (M) so you know the strait to Valenhold Haven, then march north into Pinch Cove and settle my score with King Pinch!",
+      text: "Ahoy, {playerName}! Saw the reef-fog burn clean off the breakwater the minute Talia's wards steadied—that was YOUR doing, wasn't it? My Valenhold sloop is rigged and aching to sail, save for one barnacle-crowned bully up in Pinch Cove: the storm surge washed King Pinch ashore, he snapped two hawser lines, chased my deckhands up the watch-tower, and bolted off with my brass storm-sextant! Sight the strait on your World Map (M), then pry my sextant back out of his claws!",
       replies: [
         {
           id: 'tut6_acc_boss',
-          label: "Chart the strait and crack King Pinch's shell—I'm in!",
-          playerLine: "I've trained across the whole island for this, Harbormaster! Let's chart Valenhold and take on King Pinch!",
-          npcReaction: "THAT'S the fire! Lay eyes on the World Map first, then hike north to Pinch Cove—Step clean out of King Pinch's red Tidal Claw Slam ring, eat Pip's Grilled Perch if he clips you, and bring back my peace of mind!"
+          label: "Chart the crossing and get your sextant back—count me in!",
+          playerLine: "After everything this island's been through today, one oversized crab isn't stopping our crossing! I'll check the World Map and clear Pinch Cove!",
+          npcReaction: "THAT'S the fire I waited all morning to hear! Lay eyes on the Valenhold strait on your World Map (M) first, then march north into Pinch Cove—Step clean out of King Pinch's red Tidal Claw Slam ring, lean on Pip's Grilled Perch (Q) and Talia's Sapphire Potions (E), and bring my brass sextant home!"
         },
         {
           id: 'tut6_acc_prep',
-          label: "Any last advice before fighting a Lv. 4 crowned crab?",
-          playerLine: "King Pinch looks a whole size bigger than those Tidepool crabs—anything I should watch for?",
-          npcReaction: "Aye—he hits like a falling mast if you stand still in his red warning ring! Keep Pip's Grilled Perch bound on Q/E, Step sideways when he winds up, and let your forged bronze do the talking. Check your World Map first!"
+          label: "Any weak spot on King Pinch before I march up to the cove?",
+          playerLine: "He snapped two ferry mooring ropes? Tell me how to fight him smart, Harbormaster.",
+          npcReaction: "Aye—he telegraphs his big Tidal Claw Slam with a wide red warning ring in the sand! Step sideways the instant you see it flash, punish him with your forged bronze while his claw's stuck, and keep Grilled Perch (Q) and Sapphire Potions (E) ready. Sight the World Map first!"
         }
       ]
     }
@@ -4493,18 +4493,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "King Pinch is flat on his back in the sand—and here's your brass sextant back, Harbormaster!"
+      text: "Pinch Cove is clear and your hawser beach is safe, Harbormaster—here's your brass storm-sextant back, glass still shining!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "BY THE TIDES, MY SEXTANT—AND NOT EVEN A DENT IN THE GLASS! Your Passage Charter is stamped, {playerName}! Keep your forged Bronze weapon, ring, gloves, cloak, food, and gold—my crew will only rack Reed, Callum, and Taggart's loaned island tools for the next castaway. Walk down the east pier onto the Valenhold Sailboat whenever you're ready!",
+      text: "BY THE TIDES, MY SEXTANT—NOT EVEN A SCRATCH ON THE BRASS! Look down the pier, my deckhands are already cheering and throwing off the fenders! Your Passage Charter is stamped, {playerName}, and I packed three extra Grilled Perch and two Starlight Stones for your landing. Every weapon, ring, cloak, herb, potion, and coin you earned sails with you—my crew only racks the loaned island tools for the next poor soul the reef throws ashore!",
       replies: [
         {
           id: 'tut6_done_sail',
           label: "Set sail for Valenhold Haven!",
-          playerLine: "Thanks for everything, Harbormaster Voss—I'll tell Bram in Valenhold you sent me!",
-          npcReaction: "Fair winds and high loot, {playerName}! Valenhold's cobblestones are waiting just past the waves!"
+          playerLine: "Thanks for everything, Harbormaster Voss—and tell Elder Lyra and the whole island I won't forget Starfall!",
+          npcReaction: "Fair winds and sharp steel, {playerName}! Step down the east pier onto the Valenhold Sailboat whenever you're ready to cross the strait!"
         }
       ]
     }
@@ -4692,25 +4692,25 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
 
   // Starfall Archipelago Ch. 1–6
   'accept:quest_tut_01_awakening':
-    "First things first, {playerName}—let's get you out of those damp sleeves and into a dry Starfall Novice Cape before the sea breeze settles in your bones.",
+    "First things first, {playerName}—before we worry about the rest of the island, let's get you out of those salt-soaked sleeves and into a dry Starfall Novice Cape by the watchhouse hearth.",
   'stage:quest_tut_01_awakening:meet_lyra':
-    "I'm still shivering a bit from that surf—did you mention a dry cloak, Elder Lyra?",
+    "Still shivering from that reef crossing, Elder Lyra—did you say you had a dry cloak and a list of who needs help along the road?",
   'accept:quest_tut_02_training_yard':
-    "Alright, enough talk—let's put that starter stick to work! Four crisp strikes on my straw dummies, a clean Step dodge, aimed ability hits, your Level 2 points invested, and 6 Tidepool critters cleared off the south beach.",
+    "Good—now let's make sure you can hold your ground before wading after the Dawnrunner's supply casks in Tidepool Cove! Step up to my straw dummies first so I can test your footing, then we'll clear the beach.",
   'accept:quest_tut_03_grove_survival':
-    "Let's get that net wet then, {playerName}! I tucked my loaned Starfall Practice Net into your Backpack—open Character (C) → Belt to clip it onto your Tool Belt, haul 4 fish off my pier, then hike north to Forester Callum for an axe and firewood!",
+    "Bless you for sparing my bad knee, {playerName}! I tucked my lucky Practice Net into your Backpack—clip it onto your Tool Belt (Character → Belt) and haul 4 Silver Perch off my pier so Pip's camp kettle doesn't run dry!",
   'stage:quest_tut_03_grove_survival:meet_woodsman_callum':
-    "Speaking of good timber, {playerName}—if you've got fresh perch from Reed's pond, you'll need dry oak fuel for Pip's hearth! Take my loaned Practice Hatchet, clip it onto your Tool Belt, and split 4 Oak Logs right here in the copse.",
+    "If you brought fresh perch off Reed's pier, {playerName}, Pip's going to need dry heartwood fast—that windfall soaked every log in my shed! Take my Practice Hatchet, clip it onto your Tool Belt, and split 4 dry Oak Logs right here in my copse.",
   'stage:quest_tut_03_grove_survival:meet_cook_pip':
-    "Look at that pouch packed with fresh silver perch and dry oak—just what my hearth was craving, {playerName}! Step up to my Hearthside Kitchen behind me, roast 2 Grilled Perch, and bind hot food straight to Quickslot Q or E!",
+    "Look at those fresh silver perch and bone-dry oak billets—you just saved supper for half the island, {playerName}! Step right up to my Hearthside Kitchen, roast 2 Grilled Perch, and bind hot food straight to your Food Quickslot (Q)!",
   'accept:quest_tut_04_copper_and_anvil':
-    "Good—I dropped my loaned Starfall Practice Pickaxe into your Backpack! Clip it onto your Tool Belt's Pickaxe slot, crack 6 Copper Ore off these seams, then haul 'em east across the ridge to Bramwell's forge!",
+    "Appreciate the rescue while I patch this snapped axle, {playerName}! I tucked my Practice Pickaxe into your Backpack—clip it onto your Tool Belt's Pickaxe slot and chip 6 Copper Ore free from that storm-split seam before rain washes mud back over it!",
   'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell':
-    "Now THAT'S clean Starfall copper from Taggart's cut, {playerName}! I tossed two seasoned oak hilt blanks into your pouch—step over to my Quarry Forge & Anvil, smelt 2 Bronze Bars, and hammer your first real Bronze weapon!",
+    "Now THAT'S pure Starfall vein copper from Taggart's cut, {playerName}—no more hammering roof brackets for me! I tossed two seasoned oak hilt blanks into your Pouch—step to my Quarry Forge & Anvil, smelt 2 Bronze Bars, and forge your first real Bronze Weapon!",
   'accept:quest_tut_05_herbs_and_runes':
-    "Let's see how that fresh bronze holds up under real pressure, {playerName}! Head through the northern arch, crack 4 armored Starfall Beetles, then clear 3 Moss Wisps while Stepping past their bolts and eating Pip's Grilled Perch!",
+    "No time to lose then, {playerName}—those Starfall Beetles are already inching toward my outer rows! Rush out to the green Sunleaf patches flanking my sanctuary and rescue 4 ripe Sunleaf Herbs first, then bring them right back to my Starfall Alchemy Cauldron so we can brew Sapphire Mana Potions (E) and an Elixir of Might before marching north!",
   'accept:quest_tut_06_harbor_trial':
-    "Let's get that Passage Charter stamped then, {playerName}! Open your World Map (M) to sight the strait to Valenhold Haven, then march north into Pinch Cove and settle my score with King Pinch!"
+    "Let's get my brass sextant back and cast off this sloop, {playerName}! Sight the Valenhold strait on your World Map (M) first, then march north into Pinch Cove and crack King Pinch's shell!"
 };
 
 /**
@@ -4758,40 +4758,40 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     veins: "Since you're ready to work those lower Copper seams we were just talking about, {playerName}, let's get a real Bronze Pickaxe onto your Tool Belt—Orin casts the heavy heads down in Valenhold."
   },
   'accept:quest_tut_01_awakening': {
-    stranded: "First step to shaking off that shipwreck, {playerName}, is trading wet sleeves for a warm Starfall Novice Cape—come stand by the square hearth.",
-    valenhold: "Before you ever step onto Valenhold's cobblestones, {playerName}, let's get a dry Starfall Novice Cape over your shoulders and start your island trail."
+    stranded: "First step to shaking off that violet squall, {playerName}, is trading damp sleeves for a warm Starfall Novice Cape—come stand by the watchhouse hearth.",
+    valenhold: "Before we get Voss's sloop bound for Valenhold Haven, {playerName}, let's wrap a dry Starfall Novice Cape over your shoulders and check the watchhouse ledger."
   },
   'accept:quest_tut_02_training_yard': {
-    fight: "Let's put that footwork we just talked about straight onto the dirt, {playerName}! Four swings on my straw dummies, a clean Step dodge, aimed ability hits, points spent, and 6 Tidepool critters off the south beach.",
-    stronger: "Good—let's put that fresh Level 2 spark straight into action, {playerName}! Run my dummy drills, Step dodge, aimed abilities, spend those points, and clear 6 Tidepool critters off the south beach."
+    fight: "Let's put that grit we just talked about onto the dirt before heading for the Dawnrunner's supply casks, {playerName}! Give my straw dummies four honest strikes first, then we'll clear Tidepool Cove.",
+    stronger: "Good—let's put that fresh Level 2 edge to work before wading into Tidepool Cove, {playerName}! Run my dummy and dodge drills first so those crabs don't clip your heels around the wreckage."
   },
   'accept:quest_tut_03_grove_survival': {
-    fish: "Since you're eager to test those shifting pond shoals, {playerName}, I dropped my loaned Starfall Practice Net into your Backpack—open Character (C) → Belt, clip it on, and haul 4 fresh fish off my wooden pier!",
-    belt: "Let's put that 7-slot Tool Belt we were just talking about straight to work, {playerName}! Open Character (C) → Belt, clip my Practice Net into the Cast Net slot, and net 4 fish off the pier!"
+    fish: "Since you've already got an eye on those drifting pond shoals, {playerName}, I tucked my lucky Practice Net into your Backpack—clip it onto Character (C) → Belt and haul 4 fresh perch off the pier for Pip's kettle!",
+    belt: "Let's put that 7-slot Tool Belt we just talked about to work and rest my bad knee, {playerName}! Open Character (C) → Belt, clip my Practice Net on, and haul 4 Silver Perch off my pier!"
   },
   'stage:quest_tut_03_grove_survival:meet_woodsman_callum': {
-    wood: "Since you're keen to hear oak split clean, {playerName}, I dropped my Practice Hatchet into your Backpack—clip it into your Tool Belt's Axe slot and chop 4 Oak Logs right here in my copse!",
-    pouch: "Ready to watch those Resource Pouches keep your pack tidy? Clip my Practice Hatchet onto your Tool Belt, split 4 Oak Logs from these oaks, then pop open Bag (I) → Pouches!"
+    wood: "Since you're ready to split dry heartwood for Pip's hearth, {playerName}, I tucked my Practice Hatchet into your Backpack—clip it into your Tool Belt's Axe slot and chop 4 dry Oak Logs right here in my copse!",
+    pouch: "Ready to see those Resource Pouches keep fish and timber tidy? Clip my Practice Hatchet onto your Tool Belt, split 4 dry Oak Logs from these trees, then pop open Bag (I) → Pouches!"
   },
   'stage:quest_tut_03_grove_survival:meet_cook_pip': {
-    food: "Since that sizzling perch already has your mouth watering, {playerName}, step up to my Hearthside Kitchen behind me, roast 2 Grilled Perch from your Pouches, and bind one straight to Quickslot Q!",
-    hearth: "Let's put my brick hearth to work then, {playerName}! Walk right up to the kitchen behind me—it pulls your raw fish and oak straight from your Pouches—cook 2 Grilled Perch and bind food to Q/E!"
+    food: "Ready to see why hot cooked food rules your HP bar, {playerName}? Step up to my Hearthside Kitchen behind me, roast 2 Grilled Silver Perch for the crew, and bind hot food straight to Quickslot Q!",
+    hearth: "Let's wake up these dying coals then, {playerName}! Step up to my brick hearth—it pulls your raw perch and dry oak straight from your Pouches—roast 2 Grilled Perch and bind them to Quickslot Q!"
   },
   'accept:quest_tut_04_copper_and_anvil': {
-    ore: "Since you've got an eye for rich copper seams, {playerName}, I dropped my loaned Practice Pickaxe into your Backpack—clip it onto your Tool Belt's Pickaxe slot and crack 6 Copper Ore right off this quarry wall!",
-    pick: "Let's snap that Pickaxe into your Tool Belt right now, {playerName}! Open Character (C) → Belt, clip my loaned pick on, mine 6 Copper Ore up here, then haul 'em east to Bramwell's forge!"
+    ore: "Since you've got an eye on that storm-split copper vein, {playerName}, take my Practice Pickaxe—clip it onto your Tool Belt's Pickaxe slot and chip 6 Copper Ore free before rain washes mud back over it!",
+    pick: "Let's clip that Practice Pickaxe straight into your Tool Belt while I brace my busted cart, {playerName}! Open Character (C) → Belt, snap it on, chip 6 Copper Ore free, and haul 'em east to Bramwell!"
   },
   'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell': {
-    weapon: "Let's trade that beach stick for real forged bronze right now, {playerName}! I tossed two oak hilt blanks into your pouch—step to my Quarry Forge, pour 2 Bronze Bars, and hammer your class's Bronze Weapon!",
-    armor: "Before we hammer a whole Bronze Pioneer set, {playerName}, let's forge your class's Bronze Weapon first—pour 2 Bronze Bars from Taggart's copper at my forge right beside me!"
+    weapon: "Let's retire that wet beach stick and put Taggart's fresh copper to proper use, {playerName}! I tossed two seasoned oak blanks into your Pouch—pour 2 Bronze Bars at my forge and hammer your first real Bronze Weapon!",
+    armor: "Before we hammer a full Bronze Pioneer set, {playerName}, let's forge your class's Bronze Weapon from Taggart's new vein first—pour 2 clean Bronze Bars at my forge right beside me!"
   },
   'accept:quest_tut_05_herbs_and_runes': {
-    ruins: "Ready to feel how much harder forged bronze hits those armored shells and wisps, {playerName}? March north through the mossy arch—crack 4 Starfall Beetles first, then clear 3 Moss Wisps!",
-    mainland: "You'll discover wild herbs and Runic Altars soon enough over in Valenhold, {playerName}—first let's field-test your new Bronze weapon and Pip's Grilled Perch against 4 Starfall Beetles and 3 Moss Wisps!"
+    ruins: "If you're ready to save my winter Sunleaf crop and quiet those cracked ward-stones, {playerName}, rush out to the green herb beds flanking my sanctuary first and rescue 4 ripe Sunleaf Herbs before the beetles shred them!",
+    mainland: "Let's fire up my Starfall Alchemy Cauldron right away then, {playerName}! First rescue 4 ripe Sunleaf Herbs from the beds flanking my sanctuary—we'll brew Sapphire Mana Potions for your MP Quickslot (E) and an Elixir of Might to drink from your Bag before taking on the beetles and wisps!"
   },
   'accept:quest_tut_06_harbor_trial': {
-    sail: "To cast off that sloop for Valenhold Haven, {playerName}, sight the strait on your World Map (M), march north to Pinch Cove, and pry my brass sextant back from King Pinch!",
-    pinch: "Ready to test that forged bronze on the crowned crab we were just talking about, {playerName}? Check your World Map (M) first, then march north into Pinch Cove and topple King Pinch!"
+    sail: "To get this sloop untied and sailing for Valenhold Haven, {playerName}, sight the strait on your World Map (M) first, then march north into Pinch Cove and pry my brass sextant back from King Pinch!",
+    pinch: "Ready to settle scores with the hawser-snapping tyrant we just talked about, {playerName}? Check your World Map (M) first, then march north into Pinch Cove and crack King Pinch's shell!"
   }
 };
 

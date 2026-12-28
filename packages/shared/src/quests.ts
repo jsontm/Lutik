@@ -3883,7 +3883,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     isTutorialQuest: true,
     nextQuestId: 'quest_tut_02_training_yard',
     questPoints: 0,
-    shortSummary: 'Leave the wreck of the Dawnrunner behind, meet Elder Lyra at Starfall Watchhouse, slip on a dry cloak, and check your Quest Journal (J).',
+    shortSummary: 'Leave the storm-broken Dawnrunner behind, dry off with Elder Lyra at Starfall Watchhouse, and check her Watchhouse Ledger in Quests (J) to see who along the east road needs help.',
     startNpcId: 'npc_tutorial_guide',
     startNpcName: 'Elder Lyra',
     startZoneId: 'tutorial_island',
@@ -3895,27 +3895,27 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Easy there—catch your breath before your legs give out! We watched the Dawnrunner break on the reef in that violet squall before dawn. Come up to the watchhouse square and let’s get something dry over your shoulders.',
+        'Easy there—your fingers are blue from the surf! That freak violet squall broke the Dawnrunner on our reef before dawn. Step up to the watchhouse hearth and let’s wrap something dry over your shoulders.',
       acceptLabel: 'Speak with Elder Lyra',
-      acceptedReply: 'Here, take this Starfall Novice Cape out of my cedar chest. Slip it on from your Bag and let me see if you can stand straight in the breeze.'
+      acceptedReply: 'I pulled a fresh wool Starfall Novice Cape out of the cedar chest for you—slip it on from your Bag before the sea breeze chills you through.'
     },
     stages: [
       {
         id: 'meet_lyra',
-        journalEntry: 'A violet squall drove the Valenhold ferry Dawnrunner onto Starfall’s reef. Elder Lyra is waving from the watchhouse square just east of the wreckage.',
+        journalEntry: 'A freak violet squall broke the Valenhold ferry Dawnrunner on Starfall’s reef before dawn. Elder Lyra is waving from the warm brazier in Watchhouse Square just east of the wreckage.',
         objectiveLabel: 'Head east from the wreck & speak with Elder Lyra',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tutorial_guide',
           buttonLabel: 'Speak with Elder Lyra',
           npcReply:
-            'Still got saltwater in your hair after that reef crossing—here, slip this dry Starfall Novice Cape on from your Bag before the sea breeze chills you through.'
+            'You took the worst of that squall and still walked up under your own steam. Slip this dry wool Starfall Novice Cape on from your Bag—and I’ve jotted down every neighbor who needs help after the storm in my watchhouse ledger.'
         }
       },
       {
         id: 'equip_novice_cape',
         journalEntry:
-          'Elder Lyra handed me a warm Starfall Novice Cape! I should open my Bag (I) and put it on.',
+          'Elder Lyra tucked a warm Starfall Novice Cape into my Bag! I should open Bag (I) and fasten it on before the reef wind cuts through me.',
         objectiveLabel: 'Open Bag (I) & equip Starfall Novice Cape',
         objective: {
           kind: 'equip_item',
@@ -3926,7 +3926,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'inspect_quest_journal',
         journalEntry:
-          'My dry cape fits cleanly! Before checking back with Elder Lyra, open your Quests menu (J) — or tap your top-left Quest Tracker — and click any quest to see its Start NPC, location, steps, and HUD Pin.',
+          'Dry wool feels a world better! Elder Lyra noted everyone along the east road digging out from the storm—open Quests (J) or tap the top-left Quest Tracker and inspect a quest to see its Start NPC, location, and HUD Pin.',
         objectiveLabel: 'Open Quests (J) & inspect a quest',
         objective: {
           kind: 'open_quest_journal',
@@ -3935,14 +3935,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_lyra_gear',
-        journalEntry: 'I checked my Quest Journal so I can always see active quests, upcoming Start NPCs, and HUD pins. Let me check back in with Elder Lyra.',
+        journalEntry: 'I’ve got the Watchhouse Ledger straight in my Quests journal. Let me check back with Elder Lyra to see who needs a hand first.',
         objectiveLabel: 'Speak with Elder Lyra again',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tutorial_guide',
           buttonLabel: 'Show Elder Lyra the cape fits',
           npcReply:
-            'Much better—and now you know how to open your Quest Journal (J) or tap your top-left tracker anytime you want to see where a quest starts! Captain Garrick is waiting up in the Training Yard north-east of here whenever you’re ready to test your footing.'
+            'Color back in your cheeks at last! Captain Garrick just sent word from the Training Yard north-east of here—the Dawnrunner’s salt-beef casks washed into Tidepool Cove, and reef critters have his salvage boys pinned off the beach.'
         }
       }
     ],
@@ -3952,7 +3952,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       xp: 320,
       summaryLines: ['Level Up to Lv. 2 (+5 Stat Points & +1 Ability Point)', '35 Gold', 'Unlocks Captain Garrick’s Training Yard']
     },
-    completionSummary: 'You recovered from the Dawnrunner wreck at Starfall Watchhouse and earned your first level up!'
+    completionSummary: 'You dried off at Starfall Watchhouse, studied Elder Lyra’s storm-relief ledger, and earned your first level up!'
   },
 
   quest_tut_02_training_yard: {
@@ -3967,7 +3967,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_03_grove_survival',
     questPoints: 0,
     shortSummary:
-      'Learn fighting basics with your starter stick, practice Step dodging and aimed abilities, invest Ability/Stat Points, and clear 6 Tidepool Cove critters for Captain Garrick.',
+      'Prove your stance and Step footwork on Captain Garrick’s training dummies, invest your fresh Level 2 points, and drive 6 reef critters off the Dawnrunner’s stranded supply casks in Tidepool Cove.',
     startNpcId: 'npc_tut_captain',
     startNpcName: 'Captain Garrick',
     startZoneId: 'tutorial_island',
@@ -3976,14 +3976,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: { completedQuests: ['quest_tut_01_awakening'] },
     acceptDialogue: {
       greeting:
-        'Look at that driftwood weapon in your grip—every hero in Valenhold started with worse, trust me. Before you go foraging across the island, let’s get your stance honest on my straw dummies and clear the Tidepool beach.',
+        'Half the Dawnrunner’s supply casks washed into Tidepool Cove, and now Tidepool Slimes and Sand Crabs have my salvage crew pinned off the sand! Before I let you wade in waving driftwood, prove your footing on my straw dummies.',
       acceptLabel: 'Begin Combat Training',
-      acceptedReply: 'Good! Give those straw dummies four solid strikes first so I can see how you balance your weight.'
+      acceptedReply: 'Good spine! Give those straw dummies four honest strikes first so I can see how you keep your weight.'
     },
     stages: [
       {
         id: 'hit_dummies',
-        journalEntry: 'Captain Garrick wants me to practice 4 basic strikes on the Straw Practice Dummies with my starter weapon.',
+        journalEntry: 'Captain Garrick refuses to send me toward Tidepool Cove’s snapping claws unprepared—land 4 solid strikes on his Straw Practice Dummies first.',
         objectiveLabel: 'Land 4 attacks on Straw Practice Dummies',
         objective: {
           kind: 'attack_dummy',
@@ -3993,7 +3993,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'cast_step',
-        journalEntry: 'Now Captain Garrick wants me to test my Step dodge (Shift / Step button) so I can get clear of heavy hits.',
+        journalEntry: 'Garrick wants to see me dodge clean past a crab lunge—test my Step dodge (Shift / Step button).',
         objectiveLabel: 'Use your Step dodge ability (Shift / Step)',
         objective: {
           kind: 'use_move_ability',
@@ -4004,7 +4004,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'cast_combat_ability',
         journalEntry:
-          'Next up: aim and land 3 hits with Pebble (Slot 1 — tap or hold-and-aim the ability button).',
+          'Next drill: aim and land 3 hits with Pebble (Slot 1 — tap or hold-and-aim the ability button) so I can pick off skittering crabs.',
         objectiveLabel: 'Hit targets 3 times with Pebble (Slot 1)',
         objective: {
           kind: 'hit_combat_ability',
@@ -4015,7 +4015,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'spend_ability_point',
         journalEntry:
-          'Time to grow stronger: open Abilities and spend an Ability Point in my Ability Tree.',
+          'Surviving the wreck sharpened my instincts—open Abilities and invest my Ability Point before hitting the sand.',
         objectiveLabel: 'Open Abilities & spend 1 Ability Point',
         objective: {
           kind: 'spend_sp',
@@ -4026,7 +4026,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'spend_stat_point',
         journalEntry:
-          'I earned Stat Points from hitting Level 2! Open Stats / Character and invest them into my attributes.',
+          'Put my fresh Level 2 Stat Points to work too—open Stats / Character and build up my attributes.',
         objectiveLabel: 'Open Stats & spend Stat Points',
         objective: {
           kind: 'spend_ap',
@@ -4037,8 +4037,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'clear_tidepool_cove',
         journalEntry:
-          'Time to survive real wild critters with my starter weapon! Head south to Tidepool Cove and defeat 6 Tidepool Slimes or Sand Crabs.',
-        objectiveLabel: 'Defeat 6 Tidepool Slimes or Sand Crabs',
+          'Stance checked and points spent! Head south to Tidepool Cove and drive 6 Tidepool Slimes or Sand Crabs away from the Dawnrunner’s stranded supply casks.',
+        objectiveLabel: 'Clear 6 critters from Tidepool Cove',
         objective: {
           kind: 'kill_monster',
           zoneId: 'tutorial_island',
@@ -4048,14 +4048,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_garrick',
-        journalEntry: 'Tidepool Cove is clear—though I can definitely feel why I’ll want a real forged weapon soon! Report back to Captain Garrick.',
+        journalEntry: 'The supply casks in Tidepool Cove are clear for Garrick’s salvage crew—though my bruised knuckles are begging for a forged weapon! Report back to Captain Garrick.',
         objectiveLabel: 'Report back to Captain Garrick',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_captain',
           buttonLabel: 'Report Tidepool Cove cleared',
           npcReply:
-            'Not bad at all for a driftwood start! Take your first proper Starter Armor and these Starfall Training Gloves from my rack—put them on from your Bag, then head east into Starfall Grove. Old Reed down by the waterfall pond will teach you how to catch and cook food for real HP healing!'
+            'Look down the shingle—my salvage crew is already rolling those salt-beef barrels to high ground! Take proper Starter Armor and my spare Starfall Training Gloves off the rack, then head east to Starfall Grove—Old Reed twisted his knee in the gale and Pip’s camp larder is running bare.'
         }
       }
     ],
@@ -4077,7 +4077,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ]
     },
     completionSummary:
-      'You survived Tidepool Cove with your starter weapon and earned your first real Chest Armor and Training Gloves from Captain Garrick!'
+      'You cleared the Dawnrunner’s supply casks in Tidepool Cove and earned your first Chest Armor and Training Gloves from Captain Garrick!'
   },
 
   quest_tut_03_grove_survival: {
@@ -4092,7 +4092,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_04_copper_and_anvil',
     questPoints: 0,
     shortSummary:
-      'Learn Fishing from Old Reed at the Waterfall Pond, Woodcutting & Resource Pouches from Forester Callum in the Timber Copse, and Cooking & Food Quickslot (Q) HP healing from Pip at the Lakeside Hearth.',
+      'Help restock Starfall Grove’s storm-emptied camp larder—borrow injured Old Reed’s Net for fresh perch, split dry oak after Callum’s woodshed collapsed, and roast Grilled Silver Perch with Pip for your Food Quickslot (Q).',
     startNpcId: 'npc_tut_angler',
     startNpcName: 'Old Reed the Angler',
     startZoneId: 'tutorial_grove',
@@ -4105,16 +4105,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Garrick sent another fresh pair of sea-legs down the hill? Welcome to Starfall Pond! I dropped my loaned Starfall Practice Net into your Backpack—let’s open Character (C) → Belt so you see how the 7-slot Tool Belt works before you cast off my pier.',
+        'Twisted my knee hauling creels out of that violet surge, and with Voss’s ferry crew stuck on shore Pip’s camp kettle is bone dry! I tucked my lucky Practice Net into your Backpack—clip it onto Character (C) → Belt so you can haul fresh perch without stowing your weapon.',
       acceptLabel: 'Take Old Reed’s Practice Net',
       acceptedReply:
-        'My Net is in your Backpack! Open Character (C) → Belt to see all 7 Tool Belt slots—five just for Fishing plus your Axe and Pickaxe—clip the Net on, and haul 4 fish off the wooden pier.'
+        'My Net is in your Backpack! Open Character (C) → Belt to see your 7 Tool Belt slots, clip the Net on, and haul 4 fresh fish off my pier for tonight’s supper.'
     },
     stages: [
       {
         id: 'equip_reed_net',
         journalEntry:
-          'Old Reed tucked his Starfall Practice Net into my Backpack! Open Character (C) → Belt to inspect my 7-slot Tool Belt and clip the Net into the Cast Net slot.',
+          'Old Reed wrenched his knee in the gale and loaned me his Starfall Practice Net so Pip’s camp kitchen gets fresh perch. Open Character (C) → Belt and clip it into the Cast Net slot.',
         objectiveLabel: 'Equip Net in Character (C) → Belt',
         objective: {
           kind: 'equip_item',
@@ -4126,7 +4126,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'catch_grove_fish',
         journalEntry:
-          'My Practice Net is clipped cleanly onto my Tool Belt while my weapon stays ready! Step onto the wooden pier and net 4 fish from the pond shoals.',
+          'Reed’s Practice Net is clipped cleanly to my Tool Belt while my weapon stays ready! Step onto Waterfall Pond Pier and haul 4 fresh fish for the stranded crew.',
         objectiveLabel: 'Net 4 fish from Waterfall Pond Pier',
         objective: {
           kind: 'gather_fish',
@@ -4138,20 +4138,20 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'meet_woodsman_callum',
         journalEntry:
-          'Fresh fish hauled! Now hike north across the central trail into the Whispering Timber Copse and speak with Forester Callum about firewood and axes.',
+          'Fresh perch hauled for Pip’s kettle! Word is the storm dropped a branch through Forester Callum’s woodshed—hike north into Whispering Timber Copse and see if he needs help splitting dry oak.',
         objectiveLabel: 'Speak with Forester Callum (NW Copse)',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_woodsman',
-          buttonLabel: 'Ask Callum for a woodcutting hatchet',
+          buttonLabel: 'Offer Callum a hand with dry oak',
           npcReply:
-            'Look at that fresh pond catch! You’ll need dry oak fuel before Pip can roast a single fin—I tucked my Starfall Practice Hatchet into your Backpack. Clip it into your Tool Belt’s Axe slot and split 4 Oak Logs from my copse!'
+            'A wind-snapped oak bough punched right through my woodshed and soaked every split cord inside! I tucked my Practice Hatchet into your Backpack—clip it onto your Tool Belt’s Axe slot and split 4 dry Oak Logs before Pip’s coals die!'
         }
       },
       {
         id: 'equip_callum_hatchet',
         journalEntry:
-          'Forester Callum handed me his Starfall Practice Hatchet! Open Character (C) → Belt and clip it into my Woodcutting Axe slot.',
+          'Forester Callum loaned me his Starfall Practice Hatchet so we can replace his soaked cordwood! Open Character (C) → Belt and clip it into my Woodcutting Axe slot.',
         objectiveLabel: 'Equip Hatchet in Character → Belt',
         objective: {
           kind: 'equip_item',
@@ -4163,7 +4163,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'chop_grove_oak',
         journalEntry:
-          'Hatchet belted! Chop 4 Oak Logs from the sunlit trees in Whispering Timber Copse — each clean swing splits a log while you work.',
+          'Hatchet belted! Split 4 dry Oak Logs from the sunlit oaks in Whispering Timber Copse so Pip’s hearth burns hot through supper.',
         objectiveLabel: 'Chop 4 Oak Logs in Timber Copse',
         objective: {
           kind: 'chop_tree',
@@ -4175,7 +4175,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'inspect_resource_pouches',
         journalEntry:
-          'Notice my raw fish and oak logs didn’t clog my 32-slot Backpack! Open Bag (I) → Pouches to see how Resource Pouches hold raw materials for crafting.',
+          'Notice all that wet perch and split oak didn’t jam up my 32-slot Backpack! Open Bag (I) → Pouches to see how Resource Pouches hold raw catches, timber, and ore neatly for crafting.',
         objectiveLabel: 'Open Bag (I) → Pouches tab',
         objective: {
           kind: 'open_pouch_tab',
@@ -4185,20 +4185,20 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'meet_cook_pip',
         journalEntry:
-          'Fish and firewood packed neatly in my Resource Pouches! Head southeast across the meadow to the Lakeside Hearth Camp and speak with Pip the Camp Cook.',
+          'Fresh silver perch and dry heartwood packed neatly in my Resource Pouches! Carry them southeast across the meadow to Pip the Camp Cook before the ferry crew riots.',
         objectiveLabel: 'Speak with Pip the Camp Cook (SE Camp)',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_pip',
-          buttonLabel: 'Bring Pip my fresh fish & oak logs',
+          buttonLabel: 'Bring Pip fresh perch & dry oak',
           npcReply:
-            'NOW you’re talking—silver perch from Reed’s pond and dry oak from Callum’s copse! Cooked food is your true lifeline for HP healing in Lutik. Step up to my Hearthside Kitchen behind me and cook 2 Grilled Silver Perch—stations pull straight from your Pouches!'
+            'Bless your boots—silver perch and dry heartwood just before the coals gave out! Hot cooked food is what keeps a real adventurer alive in battle—step up to my Hearthside Kitchen behind me and roast 2 Grilled Silver Perch!'
         }
       },
       {
         id: 'cook_hearth_meal',
         journalEntry:
-          'Step up to Pip’s Starfall Hearthside Kitchen and cook 2 Grilled Silver Perch — cooked food is my primary HP healer in combat!',
+          'Step up to Pip’s Starfall Hearthside Kitchen and roast 2 Grilled Silver Perch — hot cooked food is my lifeline for HP healing in battle!',
         objectiveLabel: 'Cook 2 Grilled Perch at Pip’s Kitchen',
         objective: {
           kind: 'cook_recipe',
@@ -4209,7 +4209,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'bind_food_quickslot',
         journalEntry:
-          'Two sizzling Grilled Perch ready in my Backpack! Open Bag (I), tap Grilled Silver Perch, and bind it to my Food Quickslot (Q) for instant 1-tap HP healing in combat.',
+          'Two sizzling Grilled Perch fresh off the grate! Open Bag (I), tap Grilled Silver Perch, and bind it to my Food Quickslot (Q) for 1-tap HP healing mid-fight.',
         objectiveLabel: 'Bind Grilled Perch to Food Quickslot (Q)',
         objective: {
           kind: 'bind_quick_consumable',
@@ -4226,14 +4226,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_pip',
-        journalEntry: 'Grilled Perch cooked and bound straight to my Food Quickslot (Q)! Show Pip before heading north to the Copper Quarry.',
+        journalEntry: 'Supper is roaring on the hearth and Grilled Perch is loaded into my Food Quickslot (Q)! Check back with Pip before heading up to Copper Cut Quarry.',
         objectiveLabel: 'Speak with Pip the Camp Cook',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_pip',
           buttonLabel: 'Show Pip my Food Quickslot (Q)',
           npcReply:
-            'Golden skin, Food Quickslot (Q) loaded for instant HP healing, and spare Oak Logs tucked cleanly in your Pouch! Follow the central road north through the timber mine arch to Copper Cut Quarry—Prospector Taggart and Apprentice Bramwell will trade that stick for real forged bronze.'
+            'Golden skin and the ferry deckhands are grinning again! Tuck two extra Grilled Perch in your pack—then take the north mine arch to Copper Cut Quarry. The storm snapped Taggart’s ore-cart axle, yet cracked open a gleaming new copper vein right behind him!'
         }
       }
     ],
@@ -4246,7 +4246,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 50 Gold', 'North Quarry Arch → Prospector Taggart']
     },
     completionSummary:
-      'You met Old Reed, Forester Callum, and Pip the Camp Cook across Starfall Grove—mastering your Tool Belt, Fishing, Woodcutting, Resource Pouches, Hearth Cooking, and Food Quickslot (Q)!'
+      'You restocked Starfall Grove’s storm-emptied camp larder with Old Reed, Forester Callum, and Pip—mastering your Tool Belt, Resource Pouches, Hearth Cooking, and Food Quickslot (Q)!'
   },
 
   quest_tut_04_copper_and_anvil: {
@@ -4261,7 +4261,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_05_herbs_and_runes',
     questPoints: 0,
     shortSummary:
-      'Clip Prospector Taggart’s Pickaxe onto your Tool Belt, mine 6 Copper Ore in Copper Cut Quarry, then visit Apprentice Bramwell at the NE Forge Terrace to smelt Bronze Bars and forge your first real Bronze Weapon.',
+      'Help Prospector Taggart mine a fresh storm-split copper vein while he patches his broken cart axle, then carry the ore to Apprentice Bramwell to pour Bronze Bars and forge your first real Bronze Weapon.',
     startNpcId: 'npc_tut_miner',
     startNpcName: 'Prospector Taggart',
     startZoneId: 'tutorial_grove',
@@ -4274,16 +4274,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Pip sent you up the mine road smelling like roast perch? Good timing—every strong blade starts as raw stone! I dropped my loaned Starfall Practice Pickaxe into your Backpack. Clip it into your Tool Belt’s Pickaxe slot and crack 6 Copper Ore from these seams!',
+        'Storm dropped loose shale square onto my ore-cart axle—YET look what it split open in the cliff face: the purest ribbon of Starfall Copper in ten winters! Clip my spare Practice Pickaxe onto your Tool Belt and chip 6 Copper Ore free before rain washes mud back over it!',
       acceptLabel: 'Take Taggart’s Pickaxe & Mine Copper',
       acceptedReply:
-        'Pickaxe is in your Backpack! Open Character (C) → Belt (or Bag → To Tool Belt) to clip your Pickaxe on, then chip 6 Copper Ore off my quarry seams.'
+        'Pickaxe is in your Backpack! Clip it onto Character (C) → Belt, then chip 6 chunks of virgin Copper Ore off that fresh quarry wall.'
     },
     stages: [
       {
         id: 'equip_taggart_pickaxe',
         journalEntry:
-          'Prospector Taggart handed me his Starfall Practice Pickaxe! Open Character (C) → Belt (or tap it in Bag) and clip it into my Pickaxe slot.',
+          'Prospector Taggart is stuck splinting his broken cart axle and loaned me his Practice Pickaxe so the newly exposed copper vein doesn’t get buried. Open Character (C) → Belt and clip it into my Pickaxe slot.',
         objectiveLabel: 'Equip Pickaxe in Character → Belt',
         objective: {
           kind: 'equip_item',
@@ -4294,7 +4294,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'mine_copper',
-        journalEntry: 'Pickaxe is belted and ready! Mine 6 Copper Ore from the seams in Prospector Taggart’s Copper Cut Quarry.',
+        journalEntry: 'Pickaxe belted! Chip 6 chunks of virgin Copper Ore off Taggart’s storm-split cliff seam before loose scree covers it.',
         objectiveLabel: 'Mine 6 Copper Ore in Copper Cut Quarry',
         objective: {
           kind: 'mine_ore',
@@ -4306,20 +4306,20 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'meet_smith_bramwell',
         journalEntry:
-          'Six fresh chunks of Copper Ore in my Pouch! Carry them east along the quarry ridge to Copper Bluff Forge Terrace and speak with Apprentice Bramwell.',
+          'Six gleaming chunks of pure Starfall Copper in my Pouch! Carry them east along the quarry ridge to Apprentice Bramwell—he’s been itching to forge a real weapon instead of iron nails.',
         objectiveLabel: 'Carry ore east to Apprentice Bramwell',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_smith',
-          buttonLabel: 'Show Bramwell my mined Copper Ore',
+          buttonLabel: 'Bring Bramwell fresh vein copper',
           npcReply:
-            'Now THAT’S clean Starfall copper! I tossed two seasoned oak hilt blanks into your Pouch just in case—step over to my Quarry Forge & Anvil, smelt 2 Bronze Bars, and hammer your first real Bronze weapon!'
+            'Look at the fire in that ore—no more hammering boat brackets! I tossed two seasoned oak hilt blanks into your Pouch; step to my Quarry Forge & Anvil, smelt 2 Bronze Bars, and hammer your first real Bronze weapon!'
         }
       },
       {
         id: 'smelt_bronze_bars',
         journalEntry:
-          'Step over to Apprentice Bramwell’s Starfall Quarry Forge & Anvil and smelt 2 Bronze Bars from my mined Copper Ore.',
+          'Bramwell’s bellows are roaring! Step to the Starfall Quarry Forge & Anvil and smelt 2 clean Bronze Bars from Taggart’s fresh Copper Ore.',
         objectiveLabel: 'Smelt 2 Bronze Bars at the Forge',
         objective: {
           kind: 'smith_recipe',
@@ -4331,7 +4331,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'forge_bronze_weapon',
         journalEntry:
-          'Time to leave my starter stick behind! At the Starfall Quarry Forge, craft my class’s Bronze Starter Weapon (Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff).',
+          'Two glowing Bronze Bars cooled and ready! Forge my class’s first real Bronze Weapon (Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff) and retire this shipwreck driftwood.',
         objectiveLabel: 'Forge your Bronze Weapon at Forge',
         objective: {
           kind: 'smith_recipe',
@@ -4347,7 +4347,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'equip_bronze_weapon',
         journalEntry:
-          'My first forged Bronze Weapon is warm off the anvil! Open my Bag (I) and equip it to feel the jump in combat power.',
+          'My own forged Bronze Weapon—still warm off Bramwell’s anvil! Open Bag (I) and equip it in place of that salt-soaked starter stick.',
         objectiveLabel: 'Open Bag (I) & equip Bronze Weapon',
         objective: {
           kind: 'equip_item',
@@ -4362,7 +4362,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'inspect_skills_guide',
         journalEntry:
-          'Bramwell suggested checking the Skills menu to see what armor sets, tools, and alloys unlock as my skills climb—open Skills and tap any skill card.',
+          'Bramwell mentioned that higher craft ranks unlock whole armor sets and alloys—open Skills (K) and tap any skill card to preview upcoming unlocks.',
         objectiveLabel: 'Open Skills (K) & tap Unlock Guide',
         objective: {
           kind: 'open_skill_guide',
@@ -4371,14 +4371,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_bramwell',
-        journalEntry: 'My newly forged Bronze Weapon feels incredible in hand! Show Apprentice Bramwell before heading east to Starfall Ruin Glade.',
+        journalEntry: 'My newly forged Bronze Weapon feels incredible in hand! Show Apprentice Bramwell before checking on Mystic Talia in Starfall Ruin Glade.',
         objectiveLabel: 'Show your Bronze Weapon to Bramwell',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_smith',
           buttonLabel: 'Show Bramwell my forged Bronze Weapon',
           npcReply:
-            'Look at the balance on that piece—Master Orin back in Valenhold would grin ear to ear! Take this Starfall Bronze Ring I hammered this morning, then head east to Starfall Ruin Glade—Mystic Talia will teach you how to brew Mana Potions and combat Elixirs before you test your blade!'
+            'Master Orin back in Valenhold would grin ear to ear seeing work like that! Take this Starfall Bronze Ring I hammered at sunrise, and hurry east to Starfall Ruin Glade—Mystic Talia’s ward-lanterns flickered violet during the squall and she hasn’t sent word since dawn.'
         }
       }
     ],
@@ -4395,7 +4395,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ]
     },
     completionSummary:
-      'You mined Copper Ore with Prospector Taggart, smelted Bronze Bars and forged your first real Bronze Weapon with Apprentice Bramwell, and earned his Starfall Bronze Ring!'
+      'You rescued Taggart’s storm-split copper seam, forged your first real Bronze Weapon with Apprentice Bramwell, and earned his Starfall Bronze Ring!'
   },
 
   quest_tut_05_herbs_and_runes: {
@@ -4410,26 +4410,26 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_06_harbor_trial',
     questPoints: 0,
     shortSummary:
-      'Forage Sunleaf Herbs in Starfall Ruin Glade, brew Sapphire Mana Potions for your MP Quickslot (E) and an Elixir of Might to drink straight from your Bag, then put your full combat kit to the test!',
+      'Rescue Mystic Talia’s winter Sunleaf herb crop before storm-driven Starfall Beetles shred the beds, steep Sapphire Mana Potions (E) and an Elixir of Might at her cauldron, and drive the beetles and ward-draining Moss Wisps out of the cracked northern ruins.',
     startNpcId: 'npc_tut_mystic',
     startNpcName: 'Mystic Talia',
     startZoneId: 'tutorial_ruins',
     startLocationHint: 'Starfall Ruin Glade • Southern Sanctuary Ring',
-    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and speak with Mystic Talia by her Alchemy Cauldron.',
+    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and check on Mystic Talia by her Alchemy Cauldron.',
     requirements: { completedQuests: ['quest_tut_04_copper_and_anvil'] },
     acceptDialogue: {
       greeting:
-        'Fresh forged bronze AND grilled perch ready on your Food Quickslot (Q)! Now let’s complete your adventuring kit: in Lutik, Food heals HP (Q), crafted Mana Potions refill MP (E), and Alchemical Elixirs grant lasting stat buffs drunk straight from your Bag.',
-      acceptLabel: 'Learn Herblore & Brew Potions',
+        'A cold violet bolt from that storm cracked our northern ward-stones! Armored Starfall Beetles driven out of the roots are marching south to devour my winter Sunleaf herb crop, while rogue Moss Wisps are draining the wards that keep reef-fog off Starfall Harbor!',
+      acceptLabel: 'Save Talia’s Crop & Wards',
       acceptedReply:
-        'Start by foraging 4 wild Sunleaf Herbs from the green herb patches flanking my sanctuary—no tool needed! Bring them right back to my Starfall Alchemy Cauldron.'
+        'First, rush out to the green Sunleaf beds flanking my sanctuary and rescue 4 ripe Sunleaf Herbs before the beetles chew the outer rows down to dirt—then bring them straight to my Starfall Alchemy Cauldron!'
     },
     stages: [
       {
         id: 'forage_sunleaf_herbs',
         journalEntry:
-          'Mystic Talia wants me to forage 4 wild Sunleaf Herbs from the herb patches around the southern sanctuary — no tool required, and they stack cleanly in my Backpack!',
-        objectiveLabel: 'Forage 4 Sunleaf Herbs around Sanctuary',
+          'Starfall Beetles are closing in on Mystic Talia’s winter herb beds! Forage 4 ripe Sunleaf Herbs from the green patches flanking her sanctuary before the beetles shred them.',
+        objectiveLabel: 'Rescue 4 Sunleaf Herbs around Sanctuary',
         objective: {
           kind: 'gather_herb',
           herbTemplateId: 'sunleaf_herb',
@@ -4441,7 +4441,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'brew_first_mana_potion',
         journalEntry:
-          'Four fresh Sunleaf Herbs stacked in my Backpack! Step up to Mystic Talia’s Starfall Alchemy Cauldron and brew Sapphire Mana Potions (×2) to fuel my abilities.',
+          'Four bundles of Sunleaf rescued! Talia offered to share the harvest—step to her Starfall Alchemy Cauldron and steep Sapphire Mana Potions (×2) so the Moss Wisps can’t run my mana dry.',
         objectiveLabel: 'Brew Sapphire Potions at Alchemy Cauldron',
         objective: {
           kind: 'brew_elixir',
@@ -4465,7 +4465,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'brew_first_elixir',
         journalEntry:
-          'MP Quickslot (E) is loaded! Now brew a stat-buff Elixir of Might (+12 ATK & +6% Crit) at Mystic Talia’s Starfall Alchemy Cauldron using my remaining Sunleaf Herbs.',
+          'MP Quickslot (E) is ready! Starfall Beetle shells are thick as oak knots—steep Talia’s grandmother’s Elixir of Might (+12 ATK & +6% Crit) at the Alchemy Cauldron with my remaining rescued Sunleaf.',
         objectiveLabel: 'Brew Elixir of Might at Alchemy Cauldron',
         objective: {
           kind: 'brew_elixir',
@@ -4478,7 +4478,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'drink_first_elixir',
         journalEntry:
-          'Unlike Food (Q) and Mana Potions (E), stat-buff Elixirs don’t take quickslots — open Bag (I) and drink Elixir of Might straight from my inventory before battle!',
+          'Unlike Food (Q) and Mana Potions (E), lasting stat-buff Elixirs are drunk straight from my Bag before battle—open Bag (I) and drink Elixir of Might before marching through the arch!',
         objectiveLabel: 'Drink Elixir of Might from Bag (I)',
         objective: {
           kind: 'use_item',
@@ -4489,8 +4489,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'defeat_ruin_beetles',
         journalEntry:
-          'Elixir surging, Grilled Perch on Q, Sapphire Potions on E, and forged Bronze in hand! Head north through the mossy arch and defeat 4 armored Starfall Beetles.',
-        objectiveLabel: 'Defeat 4 Starfall Beetles (North Ruins)',
+          'Elixir surging, Grilled Perch on Q, Sapphire Potions on E, and forged Bronze in hand! March through the northern arch and drive back 4 armored Starfall Beetles before they trample Talia’s herb rows.',
+        objectiveLabel: 'Drive off 4 Starfall Beetles (North Ruins)',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'tutorial_beetle',
@@ -4502,8 +4502,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'defeat_ruin_wisps',
         journalEntry:
-          'Those beetle shells cracked right open! Now clear 3 Moss Wisps in the northern ruins — Step past their bolts, eat Food (Q) for HP, and sip MP (E) to keep casting!',
-        objectiveLabel: 'Defeat 3 Moss Wisps (North Ruins)',
+          'Talia’s herb beds are safe from the beetles! Now disperse 3 rogue Moss Wisps siphoning the cracked northern ward-stones so the reef-fog lifts off Starfall Harbor.',
+        objectiveLabel: 'Disperse 3 Moss Wisps (North Ruins)',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'tutorial_wisp',
@@ -4514,14 +4514,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_talia',
-        journalEntry: 'My forged Bronze weapon, Elixir buff, Food (Q), and crafted MP Potions (E) made quick work of the northern ruins! Return to Mystic Talia.',
+        journalEntry: 'The trembling in the cracked ward-stones has quieted and the beetles are driven off Talia’s herb crop! Return to Mystic Talia.',
         objectiveLabel: 'Speak with Mystic Talia',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_mystic',
-          buttonLabel: 'Report the northern ruins cleared',
+          buttonLabel: 'Report the herb crop & wards safe',
           npcReply:
-            'Look at how cleanly every piece worked together—Food on Q for HP, brewed Mana Potions on E for MP, and Elixirs straight from your Bag for lasting power! Once you reach Valenhold on the mainland, rarer herbs and ancient Runic Altars await. Head east to Harbormaster Voss!'
+            'Look east—the white reef-fog is already lifting off Starfall Harbor, and our winter Sunleaf crop is saved! Take two spare Sunleaf bundles... and stay sharp in Valenhold, because the violet chill inside those wisps felt colder and older than any sea storm.'
         }
       }
     ],
@@ -4534,7 +4534,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['Herblore XP Boost & 2× Sunleaf Herbs', '65 Gold & 310 Hero XP', 'Road East → Starfall Harbor']
     },
     completionSummary:
-      'You mastered Starfall Herblore—brewing Sapphire Mana Potions (E) and stat-buff Elixirs (Bag)—and cleared the Starfall Beetles and Moss Wisps in Starfall Ruin Glade!'
+      'You saved Mystic Talia’s winter Sunleaf harvest, mastered Herblore potions (MP on E & Elixirs from Bag), and steadied the cracked northern ward-stones to clear Starfall Harbor’s reef-fog!'
   },
 
   quest_tut_06_harbor_trial: {
@@ -4548,7 +4548,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     isTutorialQuest: true,
     questPoints: 0,
     shortSummary:
-      'Chart Valenhold on your World Map, defeat King Pinch up in Pinch Cove with your forged Bronze weapon, Food (Q), and crafted potions, and earn your Valenhold Sailboat Charter!',
+      'With Talia’s wards clearing the harbor fog, sight the Valenhold crossing on your World Map (M), topple hawser-snapping King Pinch in Pinch Cove to recover Voss’s stolen brass sextant, and sail for Valenhold Haven!',
     startNpcId: 'npc_tut_harbormaster',
     startNpcName: 'Harbormaster Voss',
     startZoneId: 'tutorial_harbor',
@@ -4557,15 +4557,15 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     requirements: { completedQuests: ['quest_tut_05_herbs_and_runes'] },
     acceptDialogue: {
       greeting:
-        'Look at that fresh bronze gear catching the sea glare! The Valenhold ferry is rigged and straining at her lines—chart the crossing on your map, settle my old score with King Pinch up in Pinch Cove, and you’re bound for the mainland.',
+        'Talia’s wards burned the fog clean off the breakwater and the east wind’s rising—only the storm surge dragged King Pinch into Pinch Cove! He snapped two mooring hawsers, treed my deckhands, and bolted off with my brass storm-sextant!',
       acceptLabel: 'Accept the Harbor Trial',
       acceptedReply:
-        'Check your World Map (M) so you know the strait to Valenhold Haven, then march north to Pinch Cove and show King Pinch what forged bronze and hot perch feel like!'
+        'Sight the crossing to Valenhold Haven on your World Map (M) first, then march north to Pinch Cove and pry my brass sextant straight out of King Pinch’s claws!'
     },
     stages: [
       {
         id: 'chart_world_map',
-        journalEntry: 'Harbormaster Voss wants me to open the World Map (M) and chart our crossing to Valenhold Haven.',
+        journalEntry: 'Before casting off across the reef, Harbormaster Voss wants me to open the World Map (M) and sight our crossing to Valenhold Haven.',
         objectiveLabel: 'Open the World Map (M) to inspect Valenhold',
         objective: {
           kind: 'open_world_map',
@@ -4575,8 +4575,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'defeat_king_pinch',
         journalEntry:
-          'Time for my graduation fight! March north into Pinch Cove and defeat King Pinch (Lv.4 Mini-Boss) — Step clear of his red Tidal Claw Slam ring, eat Grilled Perch (Q) for HP, and sip Mana Potions (E) as needed!',
-        objectiveLabel: 'Defeat King Pinch in Pinch Cove (North Beach)',
+          'Valenhold charted! March north into Pinch Cove, topple King Pinch (Lv.4 Mini-Boss), and recover Voss’s stolen brass storm-sextant — Step clear of his red Tidal Claw Slam ring, eat Grilled Perch (Q), and sip Mana Potions (E)!',
+        objectiveLabel: 'Defeat King Pinch & recover Voss’s Sextant',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'tutorial_crab_boss',
@@ -4587,14 +4587,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'stamp_passage_charter',
-        journalEntry: 'King Pinch is defeated! Return to Harbormaster Voss to stamp my Passage Charter and unlock the Valenhold Sailboat!',
-        objectiveLabel: 'Speak with Harbormaster Voss to unlock the Sailboat',
+        journalEntry: 'King Pinch is down and Harbormaster Voss’s brass storm-sextant is safe in hand! Return to the East Pier to stamp my Passage Charter and board the Valenhold Sailboat!',
+        objectiveLabel: 'Return Voss’s Sextant to unlock the Sailboat',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_harbormaster',
-          buttonLabel: 'Claim my Valenhold Passage Charter',
+          buttonLabel: 'Return Voss’s Sextant & Claim Charter',
           npcReply:
-            'BY THE TIDES, YOU CRACKED HIS SHELL CLEAN! Keep your forged Bronze weapon, ring, gloves, cloak, cooked food, and brewed potions—my crew will rack the island practice tools for the next castaway. Step aboard the Valenhold Sailboat whenever you’re ready!'
+            'MY SEXTANT—NOT EVEN A SCRATCH ON THE GLASS! Look down the pier, my crew’s cheering and throwing off the fenders! Keep your forged Bronze weapon, ring, gloves, cloak, meals, and brews—walk onto the Valenhold Sailboat whenever you’re ready to cross!'
         }
       }
     ],
@@ -4608,7 +4608,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Grilled Perch', '140 Gold & 380 Hero XP']
     },
-    completionSummary: 'You conquered King Pinch with your own forged Bronze weapon and earned full Passage to Valenhold Haven!'
+    completionSummary: 'You recovered Harbormaster Voss’s brass sextant from King Pinch and earned your Valenhold Passage Charter!'
   },
 
   // ==================== OPTIONAL VALENHOLD LANDMARKS SIDE QUEST ====================
