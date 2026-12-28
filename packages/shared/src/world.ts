@@ -793,6 +793,7 @@ interface ServerPlayer {
   stickVx: number;
   stickVy: number;
   lastMoveSeq: number;
+  lastMoveStepMs: number;
   zoneEpoch: number;
   dashVx: number;
   dashVy: number;
@@ -1608,6 +1609,7 @@ export class GameWorld {
       sameCharSession.stickVx = 0;
       sameCharSession.stickVy = 0;
       sameCharSession.lastMoveSeq = 0;
+      sameCharSession.lastMoveStepMs = 0;
       sameCharSession.zoneEpoch = (sameCharSession.zoneEpoch || 0) + 1;
       sameCharSession.pendingInteraction = null;
       this.cancelActiveSkilling(sameCharSession, false);
@@ -1696,6 +1698,7 @@ export class GameWorld {
       stickVx: 0,
       stickVy: 0,
       lastMoveSeq: 0,
+      lastMoveStepMs: 0,
       zoneEpoch: 1,
       dashVx: 0,
       dashVy: 0,
@@ -2573,6 +2576,65 @@ export class GameWorld {
     sp.path = findPath(zone.map, sp.state.x, sp.state.y, tx, ty);
   }
 
+  /**
+   * Advances a player's previous stick velocity from their last movement integration timestamp
+   * up to `nowMs` before replacing `(stickVx, stickVy)`. Eliminates ±50ms server-tick phase
+   * quantization errors on starts, turns, and stops so client prediction and server authority agree.
+   */
+  private stepPlayerStickSubTick(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    if (sp.state.hp <= 0 || sp.state.deathRecap) return;
+    const isDashing = nowMs < sp.dashUntil && sp.dashSpeed > 0;
+    if (isDashing) return;
+
+    if (sp.lastMoveStepMs <= 0) {
+      if (this.lastTickMs > 0 && nowMs >= this.lastTickMs && nowMs - this.lastTickMs <= 250) {
+        sp.lastMoveStepMs = nowMs;
+      }
+      return;
+    }
+
+    const elapsedMs = nowMs - sp.lastMoveStepMs;
+    if (elapsedMs <= 0 || elapsedMs > 250) {
+      if (this.lastTickMs > 0 && nowMs >= this.lastTickMs && nowMs - this.lastTickMs <= 250) {
+        sp.lastMoveStepMs = nowMs;
+      }
+      return;
+    }
+
+    const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
+    if (stickActive) {
+      const effectiveMoveSpeed = PLAYER_SPEED_TILES_PER_SEC * getPlayerMoveSpeedMultiplier(sp.state, nowMs);
+      if (effectiveMoveSpeed > 0.001) {
+        const prevX = sp.state.x;
+        const prevY = sp.state.y;
+        const moved = moveContinuous(
+          zone.map,
+          sp.state.x,
+          sp.state.y,
+          sp.stickVx,
+          sp.stickVy,
+          elapsedMs / 1000,
+          effectiveMoveSpeed
+        );
+        sp.state.x = moved.x;
+        sp.state.y = moved.y;
+        sp.lastMoveAt = nowMs;
+        sp.lastManualMoveAt = nowMs;
+        this.tryAutoPickupAdjacent(sp, zone, nowMs);
+        this.checkPortalStep(sp, zone, nowMs);
+        if (isTutorialZoneId(sp.state.zoneId)) {
+          const moveDx = sp.state.x - prevX;
+          const moveDy = sp.state.y - prevY;
+          const stepDist = Math.hypot(moveDx, moveDy);
+          if (stepDist > 0.01) {
+            this.advanceTutorialProgress(sp, zone, { kind: 'move', tiles: stepDist, dx: moveDx, dy: moveDy }, nowMs);
+          }
+        }
+      }
+    }
+    sp.lastMoveStepMs = nowMs;
+  }
+
   private handleMoveStick(
     sp: ServerPlayer,
     rawVx: number,
@@ -2584,6 +2646,11 @@ export class GameWorld {
     // Discard stale in-flight movement inputs from a prior zone/teleport epoch so they cannot
     // push the hero around inside the newly entered zone while `zone_change` is in flight.
     if (typeof zoneEpoch === 'number' && Number.isFinite(zoneEpoch) && Math.floor(zoneEpoch) !== sp.zoneEpoch) {
+      return;
+    }
+    const zoneBefore = this.getZoneForPlayer(sp);
+    this.stepPlayerStickSubTick(sp, zoneBefore, nowMs);
+    if (sp.state.zoneId !== zoneBefore.id) {
       return;
     }
     if (typeof seq === 'number' && Number.isFinite(seq)) {
@@ -14614,6 +14681,7 @@ export class GameWorld {
     sp.path = [];
     sp.stickVx = 0;
     sp.stickVy = 0;
+    sp.lastMoveStepMs = 0;
     sp.zoneEpoch = (sp.zoneEpoch || 0) + 1;
     sp.dashUntil = 0;
     sp.lastTeleportAt = nowMs;
@@ -18851,17 +18919,23 @@ export class GameWorld {
         this.triggerFrostWake(sp, zone, sp.state.x, sp.state.y, nowMs);
       }
       if (stickActive && effectiveMoveSpeed > 0.001) {
-        const moved = moveContinuous(
-          zone.map,
-          sp.state.x,
-          sp.state.y,
-          sp.stickVx,
-          sp.stickVy,
-          dtSec,
-          effectiveMoveSpeed
-        );
-        sp.state.x = moved.x;
-        sp.state.y = moved.y;
+        const stickDtSec =
+          sp.lastMoveStepMs > 0 && nowMs >= sp.lastMoveStepMs && nowMs - sp.lastMoveStepMs < dtSec * 1000
+            ? (nowMs - sp.lastMoveStepMs) / 1000
+            : dtSec;
+        if (stickDtSec > 0) {
+          const moved = moveContinuous(
+            zone.map,
+            sp.state.x,
+            sp.state.y,
+            sp.stickVx,
+            sp.stickVy,
+            stickDtSec,
+            effectiveMoveSpeed
+          );
+          sp.state.x = moved.x;
+          sp.state.y = moved.y;
+        }
         sp.lastMoveAt = nowMs;
         sp.lastManualMoveAt = nowMs;
         this.tryAutoPickupAdjacent(sp, zone, nowMs);
@@ -18898,6 +18972,9 @@ export class GameWorld {
           this.checkPortalStep(sp, zone, nowMs);
         }
       }
+    }
+    if (sp.state.zoneId === zone.id) {
+      sp.lastMoveStepMs = nowMs;
     }
 
     if (isTutorialZoneId(sp.state.zoneId)) {
@@ -21298,6 +21375,7 @@ export class GameWorld {
     sp.path = [];
     sp.stickVx = 0;
     sp.stickVy = 0;
+    sp.lastMoveStepMs = 0;
     sp.attackHeld = false;
     sp.pendingAttack = false;
     sp.pendingInteraction = null;

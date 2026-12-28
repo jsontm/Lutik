@@ -2318,6 +2318,8 @@ interface AutoApproachGoal {
 }
 let autoApproach: AutoApproachGoal | null = null;
 let autoApproachMoving = false;
+let autoApproachLastVx = 0;
+let autoApproachLastVy = 0;
 let currentZoneEpoch = 0;
 
 function sendMoveStick(vx: number, vy: number): void {
@@ -2354,6 +2356,8 @@ function tryPredictAttackAgainstMonster(mon: { x: number; y: number; hp: number 
 function cancelAutoApproach(sendZero = true): void {
   if (!autoApproach && !autoApproachMoving) return;
   autoApproach = null;
+  autoApproachLastVx = 0;
+  autoApproachLastVy = 0;
   if (autoApproachMoving) {
     autoApproachMoving = false;
     if (sendZero) {
@@ -2505,8 +2509,10 @@ function stepAutoApproachAndBuffer(): void {
     return;
   }
 
-  const distToTarget = Math.hypot(selfPlayer.x - autoApproach.targetX, selfPlayer.y - autoApproach.targetY);
-  if (distToTarget <= autoApproach.interactRange) {
+  const pos = renderer.getSelfRenderPos() ?? { x: selfPlayer.x, y: selfPlayer.y };
+  const distToTarget = Math.hypot(pos.x - autoApproach.targetX, pos.y - autoApproach.targetY);
+  const authDistToTarget = Math.hypot(selfPlayer.x - autoApproach.targetX, selfPlayer.y - autoApproach.targetY);
+  if (distToTarget <= autoApproach.interactRange && authDistToTarget <= autoApproach.interactRange + 0.55) {
     const arriveCb = autoApproach.onArrive;
     cancelAutoApproach(true);
     arriveCb?.();
@@ -2515,14 +2521,14 @@ function stepAutoApproachAndBuffer(): void {
 
   while (
     autoApproach.path.length > 0 &&
-    Math.hypot(autoApproach.path[0].x - selfPlayer.x, autoApproach.path[0].y - selfPlayer.y) <= 0.34
+    Math.hypot(autoApproach.path[0].x - pos.x, autoApproach.path[0].y - pos.y) <= 0.36
   ) {
     autoApproach.path.shift();
   }
 
   const nextWp = autoApproach.path[0] ?? { x: autoApproach.targetX, y: autoApproach.targetY };
-  const dx = nextWp.x - selfPlayer.x;
-  const dy = nextWp.y - selfPlayer.y;
+  const dx = nextWp.x - pos.x;
+  const dy = nextWp.y - pos.y;
   const len = Math.hypot(dx, dy);
   if (len <= 0.16) {
     const arriveCb = autoApproach.onArrive;
@@ -2532,8 +2538,16 @@ function stepAutoApproachAndBuffer(): void {
   }
   const vx = dx / len;
   const vy = dy / len;
+  const vectorChanged =
+    !autoApproachMoving || Math.hypot(vx - autoApproachLastVx, vy - autoApproachLastVy) >= 0.04;
   autoApproachMoving = true;
-  sendMoveStick(vx, vy);
+  if (vectorChanged) {
+    autoApproachLastVx = vx;
+    autoApproachLastVy = vy;
+    sendMoveStick(vx, vy);
+  } else {
+    renderer.setLocalStick(vx, vy);
+  }
 }
 
 window.setInterval(stepAutoApproachAndBuffer, 50);
@@ -3673,6 +3687,9 @@ network.subscribe((msg: ServerMessage) => {
       currentSnapshot = mergedSnapshot;
       if (msg.snapshot.portals && currentMap && currentMap.id === mergedSnapshot.zoneId) {
         currentMap.portals = msg.snapshot.portals;
+      }
+      if (msg.snapshot.resourceNodes && currentMap && currentMap.id === mergedSnapshot.zoneId) {
+        currentMap.resourceNodes = msg.snapshot.resourceNodes;
       }
       if (msg.parties !== undefined) currentParties = msg.parties;
       if (msg.guild !== undefined) currentGuild = msg.guild;

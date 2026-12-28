@@ -535,4 +535,73 @@ describe('CombatActionPredictor (Client-Side Swings, Spells, Dodge Roll & Blink)
       predictor.predictSpellCast(oomWizard, map, 10, 10, 'wizard_blink', 1, 0, 1, 1000, 240, 50_000)
     ).toBeNull();
   });
+
+  it('stays rock-solid without backward rubber-band jumps across 90ms Wi-Fi jitter spikes and bursty snapshots', () => {
+    const map = makeOpenMap();
+    const reconciler = new MovementReconciler();
+    const speed = PLAYER_SPEED_TILES_PER_SEC;
+    const baseRttMs = 100; // 50ms up, 50ms down baseline
+
+    // Start walking East at local t = 0 (server receives at server t = 50_050)
+    const seq1 = reconciler.recordStickInput(1, 0, 0, 1);
+    reconciler.onServerAck(seq1);
+
+    // Baseline snapshot at serverTime = 50_200 arrives on time at local t = 250 (150ms of server walk)
+    const snap1 = reconciler.computeReconciliationTarget({
+      map,
+      curX: 10 + 0.25 * speed,
+      curY: 10,
+      authX: 10 + 0.15 * speed,
+      authY: 10,
+      liveStickVx: 1,
+      liveStickVy: 0,
+      baseSpeedMult: 1,
+      nowMs: 250,
+      snapshotReceivedAtMs: 250,
+      snapshotServerTimeMs: 50_200,
+      rttMs: baseRttMs,
+      isServerDashingOrBlink: false
+    });
+    expect(snap1.targetX).toBeCloseTo(10 + 0.25 * speed, 2);
+
+    // Next snapshot (serverTime = 50_250, walked 200ms) is delayed +90ms by mobile Wi-Fi jitter!
+    // Arrives at local t = 390 instead of 300. Client is already at 10 + 0.39 * speed.
+    // Without server-clock anchoring, raw snapshotReceivedAtMs = 390 would replay only 100ms
+    // instead of 190ms and yank the player backward by 90ms * speed!
+    const snap2 = reconciler.computeReconciliationTarget({
+      map,
+      curX: 10 + 0.39 * speed,
+      curY: 10,
+      authX: 10 + 0.20 * speed,
+      authY: 10,
+      liveStickVx: 1,
+      liveStickVy: 0,
+      baseSpeedMult: 1,
+      nowMs: 390,
+      snapshotReceivedAtMs: 390,
+      snapshotServerTimeMs: 50_250,
+      rttMs: baseRttMs,
+      isServerDashingOrBlink: false
+    });
+    expect(Math.abs(snap2.targetX - (10 + 0.39 * speed))).toBeLessThan(0.03);
+
+    // Coalesced burst snapshot (serverTime = 50_300, walked 250ms) arrives 10ms later at local t = 400!
+    const snap3 = reconciler.computeReconciliationTarget({
+      map,
+      curX: 10 + 0.40 * speed,
+      curY: 10,
+      authX: 10 + 0.25 * speed,
+      authY: 10,
+      liveStickVx: 1,
+      liveStickVy: 0,
+      baseSpeedMult: 1,
+      nowMs: 400,
+      snapshotReceivedAtMs: 400,
+      snapshotServerTimeMs: 50_300,
+      rttMs: baseRttMs,
+      isServerDashingOrBlink: false
+    });
+    expect(Math.abs(snap3.targetX - (10 + 0.40 * speed))).toBeLessThan(0.03);
+  });
 });
+

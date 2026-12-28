@@ -25,7 +25,7 @@ export interface LocalNetworkTransport {
   stop(): void;
 }
 
-const PING_INTERVAL_MS = 5000;
+const PING_INTERVAL_MS = 2500;
 const WATCHDOG_INTERVAL_MS = 1500;
 const STALE_PROBE_MS = 4500;
 const STALE_RECONNECT_MS = 9500;
@@ -303,10 +303,15 @@ export class GameNetwork {
             const sample = Math.max(1, Date.now() - msg.clientTime);
             this.latencyMs = sample;
             const clampedSample = Math.min(1200, sample);
-            this.smoothedLatencyMs =
-              this.smoothedLatencyMs <= 0
-                ? clampedSample
-                : Math.round(this.smoothedLatencyMs * 0.65 + clampedSample * 0.35);
+            if (this.smoothedLatencyMs <= 0) {
+              this.smoothedLatencyMs = clampedSample;
+            } else {
+              const isSpike = clampedSample > this.smoothedLatencyMs * 1.8 && clampedSample - this.smoothedLatencyMs > 80;
+              const weight = isSpike ? 0.15 : 0.35;
+              this.smoothedLatencyMs = Math.round(
+                this.smoothedLatencyMs * (1 - weight) + clampedSample * weight
+              );
+            }
           }
 
           if (!settled) {

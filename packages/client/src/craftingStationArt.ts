@@ -193,7 +193,6 @@ export function drawForgeGround(
   activeSmithing: boolean
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
   const pulse = (activeSmithing ? 0.85 : 0.62) + 0.28 * Math.sin(now / (activeSmithing ? 140 : 260) + nodeX);
   const cy = Math.round((nodeY + 0.78) * ts);
 
@@ -426,7 +425,6 @@ export function drawForgeArchitecture(
   activeSmithing: boolean
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
 
   if (theme === 'starfall_quarry') {
     // Coastal Cliff Quarry Driftwood Lean-To Forge Canopy + Hanging Tongs & Swaying Quarry Lantern!
@@ -652,7 +650,6 @@ export function drawKitchenGround(
   now: number
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
   const cy = Math.round((nodeY + 0.72) * ts);
 
   if (theme === 'starfall_hearth') {
@@ -949,7 +946,6 @@ export function drawKitchenArchitecture(
   isActive: boolean
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
 
   if (theme === 'starfall_hearth') {
     // Coastal Driftwood Camp Pergola hung with drying smoked fish, Sunleaf herbs & warm brass camp lantern!
@@ -1274,7 +1270,6 @@ export function drawCauldronGroundAndProps(
   now: number
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
   const pulse = 0.55 + 0.25 * Math.sin(now / 420);
 
   if (theme === 'starfall_cauldron') {
@@ -1395,7 +1390,6 @@ export function drawRuneAltarGroundAndProps(
   now: number
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
   const pulse = 0.52 + 0.32 * Math.sin(now / 380);
 
   if (theme === 'starfall_altar') {

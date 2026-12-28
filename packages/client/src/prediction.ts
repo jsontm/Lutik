@@ -59,6 +59,8 @@ export interface ReconciliationInput {
   baseSpeedMult: number;
   nowMs: number;
   snapshotReceivedAtMs: number;
+  /** Optional authoritative server timestamp (snapshot.serverTime) for jitter-free replay anchoring */
+  snapshotServerTimeMs?: number;
   rttMs: number;
   isServerDashingOrBlink: boolean;
 }
@@ -80,8 +82,8 @@ const MAX_ACTION_WINDOWS = 16;
 const MAX_STEP_IMPULSES = 16;
 const HISTORY_RETENTION_MS = 2600;
 const MAX_EST_RTT_MS = 480;
-const MAX_SNAPSHOT_AGE_MS = 180;
-const MAX_REPLAY_WINDOW_MS = 540;
+const MAX_SNAPSHOT_AGE_MS = 280;
+const MAX_REPLAY_WINDOW_MS = 580;
 
 /**
  * Latency-aware local movement reconciler.
@@ -96,6 +98,8 @@ export class MovementReconciler {
   private lastAckSeq = 0;
   private lastStopAtMs = 0;
   private wasMoving = false;
+  private serverToLocalOffsetMs: number | null = null;
+  private lastOffsetSnapServerMs = -1;
   private history: StickInputEntry[] = [];
   private actionWindows: ActionSpeedWindow[] = [];
   private stepImpulses: PredictedStepImpulse[] = [];
@@ -174,9 +178,40 @@ export class MovementReconciler {
     return this.lastSentSeq > this.lastAckSeq;
   }
 
+  private resolveEffectiveSnapshotTime(
+    nowMs: number,
+    snapshotReceivedAtMs: number,
+    snapshotServerTimeMs: number | undefined
+  ): number {
+    if (typeof snapshotServerTimeMs === 'number' && Number.isFinite(snapshotServerTimeMs) && snapshotServerTimeMs > 0) {
+      const rawOffset = snapshotReceivedAtMs - snapshotServerTimeMs;
+      if (
+        this.serverToLocalOffsetMs === null ||
+        Math.abs(rawOffset - this.serverToLocalOffsetMs) > 1200
+      ) {
+        this.serverToLocalOffsetMs = rawOffset;
+        this.lastOffsetSnapServerMs = snapshotServerTimeMs;
+      } else if (snapshotServerTimeMs !== this.lastOffsetSnapServerMs) {
+        // Track the minimum-jitter baseline offset: adapt rapidly downward when fast packets arrive,
+        // and very slowly upward so transient Wi-Fi/5G delay spikes never yank recon.target backward!
+        this.lastOffsetSnapServerMs = snapshotServerTimeMs;
+        const delta = rawOffset - this.serverToLocalOffsetMs;
+        const alpha = delta < 0 ? 0.55 : 0.04;
+        this.serverToLocalOffsetMs += delta * alpha;
+      }
+      const anchored = snapshotServerTimeMs + this.serverToLocalOffsetMs;
+      const clampedAnchored = Math.min(snapshotReceivedAtMs, Math.max(snapshotReceivedAtMs - 340, anchored));
+      return Math.max(nowMs - MAX_SNAPSHOT_AGE_MS, clampedAnchored);
+    }
+    const snapshotAge = Math.min(MAX_SNAPSHOT_AGE_MS, Math.max(0, nowMs - snapshotReceivedAtMs));
+    return nowMs - snapshotAge;
+  }
+
   computeReconciliationTarget(input: ReconciliationInput): ReconciliationResult {
     const {
       map,
+      curX,
+      curY,
       authX,
       authY,
       liveStickVx,
@@ -184,6 +219,7 @@ export class MovementReconciler {
       baseSpeedMult,
       nowMs,
       snapshotReceivedAtMs,
+      snapshotServerTimeMs,
       rttMs,
       isServerDashingOrBlink
     } = input;
@@ -204,8 +240,11 @@ export class MovementReconciler {
     const stickMag = Math.hypot(liveStickVx, liveStickVy);
     const hasUnacked = this.hasUnackedInputs();
     const estRtt = Math.min(MAX_EST_RTT_MS, Math.max(0, Number.isFinite(rttMs) ? rttMs : 0));
-    const snapshotAge = Math.min(MAX_SNAPSHOT_AGE_MS, Math.max(0, nowMs - snapshotReceivedAtMs));
-    const effSnapReceivedAt = nowMs - snapshotAge;
+    const effSnapReceivedAt = this.resolveEffectiveSnapshotTime(
+      nowMs,
+      snapshotReceivedAtMs,
+      snapshotServerTimeMs
+    );
 
     // 1. Player just stopped and the stop packet hasn't been ACKed by the server yet.
     // Hold steady instead of pulling backward toward an in-progress authoritative position.
@@ -213,7 +252,7 @@ export class MovementReconciler {
       stickMag < 0.05 &&
       hasUnacked &&
       this.lastStopAtMs > 0 &&
-      nowMs - this.lastStopAtMs < Math.max(500, estRtt + 240)
+      nowMs - this.lastStopAtMs < Math.max(520, estRtt + 260)
     ) {
       const replayed = this.replayFromAuthoritative(
         map,
@@ -230,8 +269,8 @@ export class MovementReconciler {
         targetX: replayed.x,
         targetY: replayed.y,
         pullRate: 0,
-        snapThreshold: 2.8,
-        deadzone: 0.04,
+        snapThreshold: 3.0,
+        deadzone: 0.05,
         mode: 'unacked_stop_hold'
       };
     }
@@ -250,25 +289,31 @@ export class MovementReconciler {
         liveStickVy,
         baseSpeedMult
       );
+      const replayErr = Math.hypot(replayed.x - curX, replayed.y - curY);
+      const basePull = hasUnacked ? 1.5 : 2.6;
+      const pullRate =
+        replayErr > 0.65
+          ? Math.min(5.5, basePull + (replayErr - 0.65) * 3.0)
+          : basePull;
       return {
         targetX: replayed.x,
         targetY: replayed.y,
-        pullRate: hasUnacked ? 2.0 : 3.8,
-        snapThreshold: 2.8,
-        deadzone: 0.05,
+        pullRate,
+        snapThreshold: 3.0,
+        deadzone: 0.12,
         mode: 'replayed'
       };
     }
 
     // 3. Stopped and all stick inputs ACKed: settle gently onto the server's final stopping tile
     // right after a stop, or glide smoothly for server-driven pathing (e.g. click-to-approach).
-    if (this.lastStopAtMs > 0 && nowMs - this.lastStopAtMs < estRtt + 260) {
+    if (this.lastStopAtMs > 0 && nowMs - this.lastStopAtMs < estRtt + 280) {
       return {
         targetX: authX,
         targetY: authY,
-        pullRate: 6.5,
-        snapThreshold: 2.4,
-        deadzone: 0.04,
+        pullRate: 5.0,
+        snapThreshold: 2.6,
+        deadzone: 0.06,
         mode: 'settled_stop'
       };
     }
@@ -277,7 +322,7 @@ export class MovementReconciler {
       targetX: authX,
       targetY: authY,
       pullRate: 16,
-      snapThreshold: 2.2,
+      snapThreshold: 2.4,
       deadzone: 0.02,
       mode: 'server_driven'
     };
@@ -287,6 +332,8 @@ export class MovementReconciler {
     this.lastAckSeq = this.lastSentSeq;
     this.lastStopAtMs = 0;
     this.wasMoving = false;
+    this.serverToLocalOffsetMs = null;
+    this.lastOffsetSnapServerMs = -1;
     this.history.length = 0;
     if (typeof nowMs === 'number' && Number.isFinite(nowMs)) {
       // Seed an explicit stopped baseline at zone entry so replay never projects phantom

@@ -5,6 +5,7 @@ import {
   GameWorld,
   getPlayerMoveSpeedMultiplier,
   MemoryCharacterStore,
+  PLAYER_SPEED_TILES_PER_SEC,
   type ServerMessage
 } from '@lutik/shared';
 
@@ -1083,6 +1084,38 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     const states = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
     expect(states[states.length - 1].ackMoveSeq).toBe(11);
   });
+
+  it('integrates mid-tick move_stick starts, turns, and stops to exact millisecond duration without 50ms tick quantization', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const hero = await world.addPlayer('SubTickHero', 'knight', () => {});
+    hero.x = 22;
+    hero.y = 17;
+
+    // Establish baseline tick at t = 1000ms
+    world.tick(1000);
+    const startX = hero.x;
+    const startY = hero.y;
+
+    // Start walking East mid-tick at t = 1040ms (only 10ms before the 1050ms tick!)
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 1, vy: 0, seq: 1 }, 1040);
+    world.tick(1050); // 10ms East
+    world.tick(1100); // +50ms East (60ms total)
+
+    // Turn South mid-tick at t = 1140ms (+40ms East = exact 100ms East!)
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 0, vy: 1, seq: 2 }, 1140);
+    world.tick(1150); // 10ms South
+    world.tick(1200); // +50ms South (60ms total)
+
+    // Stop mid-tick at t = 1240ms (+40ms South = exact 100ms South!)
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 0, vy: 0, seq: 3 }, 1240);
+    world.tick(1250); // 0ms
+
+    const expectedDelta = PLAYER_SPEED_TILES_PER_SEC * 0.1;
+    expect(hero.x - startX).toBeCloseTo(expectedDelta, 3);
+    expect(hero.y - startY).toBeCloseTo(expectedDelta, 3);
+  });
 });
+
 
 

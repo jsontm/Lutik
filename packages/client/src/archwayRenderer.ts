@@ -247,7 +247,6 @@ export function drawArchwayPillars(
   helpers.drawContactShadow(rightX + pillarW * 0.5, groundY, pillarW * 0.62);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
 
   const drawSinglePillar = (px: number, side: 'left' | 'right') => {
     const plinthH = Math.max(5, Math.round(ts * 0.28));
@@ -387,7 +386,6 @@ export function drawArchwayOverhead(
   const glows: ArchwayGlowPoint[] = [];
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
 
   const innerLeft = leftX + pillarW;
   const innerRight = rightX;

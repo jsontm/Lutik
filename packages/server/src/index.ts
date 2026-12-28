@@ -576,8 +576,8 @@ export function createLutikServer(options?: CreateServerOptions) {
         msgWindowCount = 0;
       }
       msgWindowCount += 1;
-      if (msgWindowCount > 60) {
-        if (msgWindowCount === 61) {
+      if (msgWindowCount > 120) {
+        if (msgWindowCount === 121) {
           send({ type: 'toast', text: 'Slow down! Sending too many actions per second.', tone: 'warning' });
         }
         return;

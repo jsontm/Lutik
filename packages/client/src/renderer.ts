@@ -134,6 +134,13 @@ import {
   type MonsterWalkFrame
 } from './monsterDirectionalSprites';
 import {
+  computePaddedStageCrop,
+  computeTerrainPreScale,
+  enableSharpSmoothing,
+  getSharp2xSprite,
+  type StageCropRect
+} from './sharpPixel';
+import {
   getEmoteSpriteCanvas,
   getMountSeatLayout,
   getMountSpriteCanvas,
@@ -1100,7 +1107,16 @@ export class WorldRenderer {
   private terrainCacheKey = '';
   private terrainCachePadX = 0;
   private terrainCachePadTop = 0;
+  private terrainStageCanvas: HTMLCanvasElement | null = null;
+  private terrainStageCtx: CanvasRenderingContext2D | null = null;
+  private terrainStageKey = '';
+  private terrainStageRect: StageCropRect | null = null;
+  private sharpSpriteCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
   private terrainAnimatedTiles: Array<{ x: number; y: number; tile: TileType }> = [];
+
+  private sharp(src: HTMLCanvasElement): HTMLCanvasElement {
+    return getSharp2xSprite(src, this.sharpSpriteCache);
+  }
   private terrainWaterUnderlayTiles: Array<{
     x: number;
     y: number;
@@ -2442,6 +2458,7 @@ export class WorldRenderer {
       baseSpeedMult,
       nowMs: now,
       snapshotReceivedAtMs: this.snapshotReceivedAt || now,
+      snapshotServerTimeMs: this.snapshot?.serverTime,
       rttMs: this.estimatedRttMs,
       isServerDashingOrBlink
     });
@@ -2449,10 +2466,15 @@ export class WorldRenderer {
     const dx = recon.targetX - cur.x;
     const dy = recon.targetY - cur.y;
     const err = Math.hypot(dx, dy);
-    if (err > recon.snapThreshold) {
-      // Snap cleanly on server teleport / portal / respawn / severe desync
+    if (rawDrift > 5.5) {
+      // Genuine server teleport / portal / respawn snap
       cur.x = authX;
       cur.y = authY;
+    } else if (err > recon.snapThreshold) {
+      // Severe movement desync: snap to latency-replayed target instead of raw delayed authX
+      // so transient lag spikes never teleport the hero backward by a full RTT
+      cur.x = recon.targetX;
+      cur.y = recon.targetY;
     } else if (recon.pullRate > 0 && err > recon.deadzone) {
       const pull = 1 - Math.exp(-recon.pullRate * dtSec);
       cur.x += dx * pull;
@@ -2763,11 +2785,12 @@ export class WorldRenderer {
 
     ctx.save();
     ctx.translate(offsetX, offsetY);
-    ctx.imageSmoothingEnabled = false;
+    enableSharpSmoothing(ctx);
 
     // 1. Continuous Organic 16-Bit Terrain + Curved Water Underlay + Floating-Island Rim
     //    Baked once per zone at fixed native 32px tile resolution (cuts iOS Safari GPU backing memory ~85%
-    //    and eliminates zoom re-bake hitches), then viewport-cropped and blitted crisp with nearest-neighbor scaling.
+    //    and eliminates zoom re-bake hitches), then viewport-staged at integer 2x/3x and blitted via
+    //    sharp-bilinear filtering for crisp texel interiors with zero scroll shimmer or jagged edges.
     const terrainBakeTs = this.ensureTerrainCache();
     const terrainScale = ts / terrainBakeTs;
 
@@ -2818,7 +2841,7 @@ export class WorldRenderer {
         } else {
           const tileWaterFrame = (waterFrame + hash2d(x, y, 41)) % tileAtlas.waterFrames.length;
           ctx.globalAlpha = 1;
-          ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
+          ctx.drawImage(this.sharp(tileAtlas.waterFrames[tileWaterFrame]), x * ts, y * ts, ts + 0.75, ts + 0.75);
           const dx = x * ts;
           const dy = y * ts;
           const phase = now / 860 + x * 0.73 + y * 1.19;
@@ -2865,8 +2888,10 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // 1B. Viewport-cropped blit of baked organic terrain + curved shorelines + ground props ON TOP
-    //     (Samples ONLY the on-screen sub-rectangle instead of the entire 2000-3000px zone texture!)
+    // 1B. Padded Sharp-Bilinear Viewport Terrain Blit
+    //     Stages ONLY the visible viewport crop at exact integer 2x/3x nearest-neighbor once every
+    //     ~16 source pixels, then draws smoothly onto the viewport with high-quality bilinear filtering.
+    //     Keeps iOS Safari GPU backing memory tiny while eliminating pixel crawl & harsh stairstepping!
     if (this.terrainCacheCanvas) {
       const cacheW = this.terrainCacheCanvas.width;
       const cacheH = this.terrainCacheCanvas.height;
@@ -2874,24 +2899,83 @@ export class WorldRenderer {
       const originY = -this.terrainCachePadTop * terrainScale;
       const worldLeft = -offsetX;
       const worldTop = -offsetY;
-      const sx = Math.max(0, Math.floor((worldLeft - originX) / terrainScale) - 2);
-      const sy = Math.max(0, Math.floor((worldTop - originY) / terrainScale) - 2);
-      const sx2 = Math.min(cacheW, Math.ceil((worldLeft + viewW - originX) / terrainScale) + 2);
-      const sy2 = Math.min(cacheH, Math.ceil((worldTop + viewH - originY) / terrainScale) + 2);
-      const sw = sx2 - sx;
-      const sh = sy2 - sy;
-      if (sw > 0 && sh > 0) {
-        ctx.drawImage(
-          this.terrainCacheCanvas,
-          sx,
-          sy,
-          sw,
-          sh,
-          originX + sx * terrainScale,
-          originY + sy * terrainScale,
-          sw * terrainScale,
-          sh * terrainScale
-        );
+      const preScale = computeTerrainPreScale(terrainScale, dpr);
+      const prevStage = this.terrainStageKey === this.terrainCacheKey ? this.terrainStageRect : null;
+      const stage = computePaddedStageCrop({
+        worldLeft,
+        worldTop,
+        viewW,
+        viewH,
+        originX,
+        originY,
+        terrainScale,
+        cacheW,
+        cacheH,
+        preScale,
+        prev: prevStage
+      });
+      if (stage) {
+        const stageW = stage.sw * stage.preScale;
+        const stageH = stage.sh * stage.preScale;
+        if (!this.terrainStageCanvas) {
+          this.terrainStageCanvas = document.createElement('canvas');
+          this.terrainStageCtx = this.terrainStageCanvas.getContext('2d');
+        }
+        const stageCanvas = this.terrainStageCanvas;
+        const stageCtx = this.terrainStageCtx;
+        if (stageCanvas && stageCtx) {
+          const resized = stageCanvas.width !== stageW || stageCanvas.height !== stageH;
+          if (resized) {
+            stageCanvas.width = stageW;
+            stageCanvas.height = stageH;
+          }
+          if (!stage.reused || resized) {
+            stageCtx.clearRect(0, 0, stageW, stageH);
+            stageCtx.imageSmoothingEnabled = false;
+            stageCtx.drawImage(
+              this.terrainCacheCanvas,
+              stage.sx,
+              stage.sy,
+              stage.sw,
+              stage.sh,
+              0,
+              0,
+              stageW,
+              stageH
+            );
+            this.terrainStageKey = this.terrainCacheKey;
+            this.terrainStageRect = {
+              sx: stage.sx,
+              sy: stage.sy,
+              sw: stage.sw,
+              sh: stage.sh,
+              preScale: stage.preScale
+            };
+          }
+          ctx.drawImage(
+            stageCanvas,
+            0,
+            0,
+            stageW,
+            stageH,
+            originX + stage.sx * terrainScale,
+            originY + stage.sy * terrainScale,
+            stage.sw * terrainScale,
+            stage.sh * terrainScale
+          );
+        } else {
+          ctx.drawImage(
+            this.terrainCacheCanvas,
+            stage.sx,
+            stage.sy,
+            stage.sw,
+            stage.sh,
+            originX + stage.sx * terrainScale,
+            originY + stage.sy * terrainScale,
+            stage.sw * terrainScale,
+            stage.sh * terrainScale
+          );
+        }
       }
     }
 
@@ -2930,7 +3014,7 @@ export class WorldRenderer {
         if (tile === 'water' && !isCaldera) {
           if (this.map.isInterior) {
             const tileWaterFrame = (waterFrame + hash2d(x, y, 41)) % tileAtlas.waterFrames.length;
-            ctx.drawImage(tileAtlas.waterFrames[tileWaterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
+            ctx.drawImage(this.sharp(tileAtlas.waterFrames[tileWaterFrame]), x * ts, y * ts, ts + 0.75, ts + 0.75);
           }
 
           const nTile = tileAt(x, y - 1);
@@ -2970,16 +3054,17 @@ export class WorldRenderer {
                 ? lilyPool[hash2d(x, y, 743) % lilyPool.length]
                 : sceneryAtlas.props.get('lily_pads');
             if (lilyImg) {
-              const bobY = Math.round(Math.sin(now / 720 + x * 1.4 + y * 2.1) * 1);
+              const sharpLily = this.sharp(lilyImg);
+              const bobY = Math.sin(now / 720 + x * 1.4 + y * 2.1) * 1.1;
               const flipLily = (hash2d(x, y, 751) & 1) === 1;
               if (flipLily) {
                 ctx.save();
                 ctx.translate((x + 1) * ts, y * ts + bobY);
                 ctx.scale(-1, 1);
-                ctx.drawImage(lilyImg, 0, 0, ts, ts);
+                ctx.drawImage(sharpLily, 0, 0, ts, ts);
                 ctx.restore();
               } else {
-                ctx.drawImage(lilyImg, x * ts, y * ts + bobY, ts, ts);
+                ctx.drawImage(sharpLily, x * ts, y * ts + bobY, ts, ts);
               }
             }
           }
@@ -3100,7 +3185,7 @@ export class WorldRenderer {
     const boatBobPx = Math.sin(now / 650) * 1.6;
     if (this.map.id === 'tutorial_harbor') {
       ctx.drawImage(
-        sceneryAtlas.boatHull,
+        this.sharp(sceneryAtlas.boatHull),
         29.85 * ts,
         11.45 * ts + boatBobPx,
         4.0 * ts,
@@ -3108,7 +3193,7 @@ export class WorldRenderer {
       );
     } else if (isValenhold) {
       ctx.drawImage(
-        sceneryAtlas.boatHull,
+        this.sharp(sceneryAtlas.boatHull),
         1.45 * ts,
         27.45 * ts + boatBobPx,
         4.0 * ts,
@@ -4318,23 +4403,24 @@ export class WorldRenderer {
           yItems.push({
             sortY: (y + 0.96) * ts,
             draw: () => {
-              const drawW = Math.round(ts * (treeImg.width / 32) * sizeScale);
-              const drawH = Math.round(ts * (treeImg.height / 32) * sizeScale);
+              const drawW = ts * (treeImg.width / 32) * sizeScale;
+              const drawH = ts * (treeImg.height / 32) * sizeScale;
               const metrics = getSpriteGroundMetrics(treeImg);
-              const groundY = Math.round((y + 0.96) * ts);
-              const drawX = Math.round((x + 0.5) * ts - drawW / 2);
-              const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
-              const baseHalfW = Math.max(ts * 0.22, Math.round(drawW * metrics.baseHalfWFrac));
+              const groundY = (y + 0.96) * ts;
+              const drawX = (x + 0.5) * ts - drawW / 2;
+              const drawY = groundY - metrics.bottomFrac * drawH;
+              const baseHalfW = Math.max(ts * 0.22, drawW * metrics.baseHalfWFrac);
+              const sharpTree = this.sharp(treeImg);
               this.drawDappledCanopyShade(ctx, (x + 0.5) * ts, groundY, drawW, x * 11 + y * 7);
               this.drawGroundedContactShadow(ctx, (x + 0.5) * ts, groundY, baseHalfW);
               if (flipTree) {
                 ctx.save();
                 ctx.translate(drawX + drawW, drawY);
                 ctx.scale(-1, 1);
-                ctx.drawImage(treeImg, 0, 0, drawW, drawH);
+                ctx.drawImage(sharpTree, 0, 0, drawW, drawH);
                 ctx.restore();
               } else {
-                ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
+                ctx.drawImage(sharpTree, drawX, drawY, drawW, drawH);
               }
               this.drawGroundEmbeddingDetail(ctx, (x + 0.5) * ts, groundY, baseHalfW, 'grass', x * 11 + y * 7);
             }
@@ -4344,7 +4430,7 @@ export class WorldRenderer {
           yItems.push({
             sortY: (y + 0.72) * ts,
             draw: () => {
-              ctx.drawImage(fountainImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+              ctx.drawImage(this.sharp(fountainImg), x * ts, y * ts, ts + 0.75, ts + 0.75);
             }
           });
         }
@@ -4384,19 +4470,19 @@ export class WorldRenderer {
           sortY: (b.y + b.h) * ts,
           draw: () => {
             // Seat each building's actual foundation plinth flush onto (b.y + b.h) * ts (zero floating gap!)
-            const drawX = Math.round((b.x - eavePadTiles) * ts);
-            const drawY = Math.round((b.y - overhangTiles) * ts);
-            const drawW = Math.round(visualTilesW * ts);
-            const drawH = Math.round(visualTilesH * ts);
+            const drawX = (b.x - eavePadTiles) * ts;
+            const drawY = (b.y - overhangTiles) * ts;
+            const drawW = visualTilesW * ts;
+            const drawH = visualTilesH * ts;
 
             // Grounded directional east-wall & flush foundation plinth cast shadow (matching top-left sunlight, zero floating gap!)
             const pxU = Math.max(2, Math.round(ts / 24));
-            const footX = Math.round(b.x * ts);
-            const footRight = Math.round((b.x + b.w) * ts);
+            const footX = b.x * ts;
+            const footRight = (b.x + b.w) * ts;
             const footW = footRight - footX;
-            const plinthY = Math.round((b.y + b.h) * ts);
+            const plinthY = (b.y + b.h) * ts;
             const eastShadowW = Math.max(pxU * 3, Math.round(ts * 0.28));
-            const eastTopY = Math.round((b.y + Math.max(0.25, b.h - 1.55)) * ts);
+            const eastTopY = (b.y + Math.max(0.25, b.h - 1.55)) * ts;
             const eastH = Math.max(pxU * 4, plinthY - eastTopY);
             // Stepped east wall cast shadow tapering diagonally near roofline
             ctx.fillStyle = 'rgba(16, 13, 10, 0.14)';
@@ -4408,7 +4494,7 @@ export class WorldRenderer {
             ctx.fillStyle = 'rgba(16, 12, 9, 0.10)';
             ctx.fillRect(footX + pxU * 2, plinthY + pxU, footW + Math.round(eastShadowW * 0.75) - pxU * 2, pxU);
 
-            ctx.drawImage(img, drawX, drawY, drawW, drawH);
+            ctx.drawImage(this.sharp(img), drawX, drawY, drawW, drawH);
 
             // Cozy rising pixel chimney smoke (+ glowing orange embers & warm hearth spill on Orin's Forge!)
             if (b.hasChimneySmoke) {
@@ -4493,13 +4579,12 @@ export class WorldRenderer {
         yItems.push({
           sortY: (sk.y + 0.85) * ts,
           draw: () => {
-            const bob = Math.round(Math.sin(now / 620 + sk.phase) * 2);
-            const sx = Math.round(sk.x * ts);
-            const sy = Math.round(sk.y * ts + bob);
-            const bw = Math.round(ts * 1.55);
-            const bh = Math.round(ts * 0.78);
+            const bob = Math.sin(now / 620 + sk.phase) * 2;
+            const sx = sk.x * ts;
+            const sy = sk.y * ts + bob;
+            const bw = ts * 1.55;
+            const bh = ts * 0.78;
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             // Subtle dark hull reflection + shimmering pixel water wake ripples beneath the skiff
             ctx.fillStyle = 'rgba(14, 38, 62, 0.30)';
             ctx.fillRect(sx + Math.round(bw * 0.10), sy + bh - 3, Math.round(bw * 0.80), 4);
@@ -4510,12 +4595,13 @@ export class WorldRenderer {
             ctx.fillRect(sx + 2 + ripShift, sy + bh - 1, bw - 4, 2);
             ctx.fillRect(sx + 10 - ripShift, sy + bh + 3, bw - 20, 2);
             // Crisp native pixel-art clinker lake skiff
+            const sharpBoat = this.sharp(sceneryAtlas.rowboat);
             if (sk.flip) {
               ctx.translate(sx + bw, sy);
               ctx.scale(-1, 1);
-              ctx.drawImage(sceneryAtlas.rowboat, 0, 0, bw, bh);
+              ctx.drawImage(sharpBoat, 0, 0, bw, bh);
             } else {
-              ctx.drawImage(sceneryAtlas.rowboat, sx, sy, bw, bh);
+              ctx.drawImage(sharpBoat, sx, sy, bw, bh);
             }
             ctx.restore();
           }
@@ -4582,18 +4668,18 @@ export class WorldRenderer {
               },
               { cloakTint: patrol.cloak }
             );
-            const guardSize = Math.round(ts * 1.5);
-            const guardX = Math.round(px - (guardSize - ts) / 2);
-            const guardTopY = Math.round(py + ts * 0.975 - guardSize * (43.5 / 48));
-            this.drawGroundedContactShadow(ctx, px + ts * 0.5, Math.round(py + ts * 0.96), ts * 0.28);
+            const guardSize = ts * 1.5;
+            const guardX = px - (guardSize - ts) / 2;
+            const guardTopY = py + ts * 0.975 - guardSize * (43.5 / 48);
+            const sharpGuard = this.sharp(guardSprite);
+            this.drawGroundedContactShadow(ctx, px + ts * 0.5, py + ts * 0.96, ts * 0.28);
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             if (facingLeft) {
               ctx.translate(guardX + guardSize, guardTopY);
               ctx.scale(-1, 1);
-              ctx.drawImage(guardSprite, 0, 0, guardSize, guardSize);
+              ctx.drawImage(sharpGuard, 0, 0, guardSize, guardSize);
             } else {
-              ctx.drawImage(guardSprite, guardX, guardTopY, guardSize, guardSize);
+              ctx.drawImage(sharpGuard, guardX, guardTopY, guardSize, guardSize);
             }
             ctx.restore();
           }
@@ -4607,7 +4693,7 @@ export class WorldRenderer {
         sortY: 11.92 * ts,
         draw: () => {
           ctx.drawImage(
-            sceneryAtlas.boatSail,
+            this.sharp(sceneryAtlas.boatSail),
             29.85 * ts,
             8.8 * ts + boatBobPx,
             4.0 * ts,
@@ -4620,7 +4706,7 @@ export class WorldRenderer {
         sortY: 27.92 * ts,
         draw: () => {
           ctx.drawImage(
-            sceneryAtlas.boatSail,
+            this.sharp(sceneryAtlas.boatSail),
             1.45 * ts,
             24.8 * ts + boatBobPx,
             4.0 * ts,
@@ -4765,38 +4851,40 @@ export class WorldRenderer {
         yItems.push({
           sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : 0.92)) * ts,
           draw: () => {
-            const propDrawX = Math.round(prop.x * ts);
-            let propDrawY = Math.round(prop.y * ts);
+            const propDrawX = prop.x * ts;
+            let propDrawY = prop.y * ts;
             if (isVault) {
               const scale = 1.24;
               const drawW = ts * scale;
               const drawH = ts * scale;
               const drawX = (prop.x + 0.5) * ts - drawW / 2;
               const drawY = (prop.y + 0.5) * ts - drawH * 0.55;
-              ctx.drawImage(img, drawX, drawY, drawW, drawH);
+              ctx.drawImage(this.sharp(img), drawX, drawY, drawW, drawH);
             } else if (prop.kind === 'shield_banner') {
               // Grounded contact shadow under stone pedestal; only the middle cloth band flutters in the breeze
               this.drawGroundedContactShadow(
                 ctx,
                 (prop.x + 0.5) * ts,
-                Math.round((prop.y + 0.94) * ts),
-                Math.round(ts * 0.24)
+                (prop.y + 0.94) * ts,
+                ts * 0.24
               );
-              const sway = Math.round(Math.sin(now / 420 + prop.x * 1.7 + prop.y) * 1.0);
+              const sharpBanner = this.sharp(img);
+              const sScale = sharpBanner.width / Math.max(1, img.width);
+              const sway = Math.sin(now / 420 + prop.x * 1.7 + prop.y) * 1.0;
               const topFrac = 0.20;
               const baseFrac = 0.72;
-              const srcTop = Math.round(img.height * topFrac);
-              const srcBase = Math.round(img.height * baseFrac);
-              const dstTop = Math.round(ts * topFrac);
-              const dstBase = Math.round(ts * baseFrac);
+              const srcTop = Math.round(img.height * topFrac) * sScale;
+              const srcBase = Math.round(img.height * baseFrac) * sScale;
+              const dstTop = ts * topFrac;
+              const dstBase = ts * baseFrac;
               // Rock-solid finial & crossbar (0..0.20)
-              ctx.drawImage(img, 0, 0, img.width, srcTop, propDrawX, propDrawY, ts, dstTop);
+              ctx.drawImage(sharpBanner, 0, 0, sharpBanner.width, srcTop, propDrawX, propDrawY, ts, dstTop);
               // Gentle fluttering crimson cloth (0.20..0.72)
               ctx.drawImage(
-                img,
+                sharpBanner,
                 0,
                 srcTop,
-                img.width,
+                sharpBanner.width,
                 srcBase - srcTop,
                 propDrawX + sway,
                 propDrawY + dstTop,
@@ -4805,11 +4893,11 @@ export class WorldRenderer {
               );
               // Rock-solid carved limestone pedestal (0.72..1.0)
               ctx.drawImage(
-                img,
+                sharpBanner,
                 0,
                 srcBase,
-                img.width,
-                img.height - srcBase,
+                sharpBanner.width,
+                sharpBanner.height - srcBase,
                 propDrawX,
                 propDrawY + dstBase,
                 ts,
@@ -4817,13 +4905,14 @@ export class WorldRenderer {
               );
             } else if (isProportionalProp) {
               const mult = prop.scaleTiles ?? 1;
-              const drawW = Math.round((img.width / 32) * ts * mult);
-              const drawH = Math.round((img.height / 32) * ts * mult);
+              const drawW = (img.width / 32) * ts * mult;
+              const drawH = (img.height / 32) * ts * mult;
               const metrics = getSpriteGroundMetrics(img);
-              const groundY = Math.round((prop.y + 0.94) * ts);
-              const drawX = Math.round((prop.x + 0.5) * ts - drawW / 2);
-              const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
-              const baseHalfW = Math.max(ts * 0.2, Math.round(drawW * metrics.baseHalfWFrac));
+              const groundY = (prop.y + 0.94) * ts;
+              const drawX = (prop.x + 0.5) * ts - drawW / 2;
+              const drawY = groundY - metrics.bottomFrac * drawH;
+              const baseHalfW = Math.max(ts * 0.2, drawW * metrics.baseHalfWFrac);
+              const sharpProp = this.sharp(img);
               if (prop.kind === 'ruin_arch') {
                 // Separate twin pillar shadows so the open archway center stays clean & inviting!
                 this.drawGroundedContactShadow(ctx, drawX + drawW * 0.2, groundY, ts * 0.24);
@@ -4835,10 +4924,10 @@ export class WorldRenderer {
                 ctx.save();
                 ctx.translate(drawX + drawW, drawY);
                 ctx.scale(-1, 1);
-                ctx.drawImage(img, 0, 0, drawW, drawH);
+                ctx.drawImage(sharpProp, 0, 0, drawW, drawH);
                 ctx.restore();
               } else {
-                ctx.drawImage(img, drawX, drawY, drawW, drawH);
+                ctx.drawImage(sharpProp, drawX, drawY, drawW, drawH);
               }
               if (prop.kind === 'waymarker' || prop.kind === 'fallen_log') {
                 const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
@@ -4892,18 +4981,19 @@ export class WorldRenderer {
                 }
               }
               const metrics = getSpriteGroundMetrics(resolvedImg);
-              const groundY = Math.round((prop.y + 0.94) * ts);
-              propDrawY = Math.round(groundY - metrics.bottomFrac * ts);
-              const baseHalfW = Math.round(ts * metrics.baseHalfWFrac);
+              const groundY = (prop.y + 0.94) * ts;
+              propDrawY = groundY - metrics.bottomFrac * ts;
+              const baseHalfW = ts * metrics.baseHalfWFrac;
+              const sharpResolved = this.sharp(resolvedImg);
               this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW);
               if (flipProp) {
                 ctx.save();
                 ctx.translate(propDrawX + ts, propDrawY);
                 ctx.scale(-1, 1);
-                ctx.drawImage(resolvedImg, 0, 0, ts, ts);
+                ctx.drawImage(sharpResolved, 0, 0, ts, ts);
                 ctx.restore();
               } else {
-                ctx.drawImage(resolvedImg, propDrawX, propDrawY, ts, ts);
+                ctx.drawImage(sharpResolved, propDrawX, propDrawY, ts, ts);
               }
               if (prop.kind === 'rock' || prop.kind === 'stump' || prop.kind === 'brazier') {
                 this.drawGroundEmbeddingDetail(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW, underTile, prop.x * 9 + prop.y * 17);
@@ -4923,7 +5013,7 @@ export class WorldRenderer {
                 ctx.restore();
               }
             } else {
-              ctx.drawImage(img, propDrawX, propDrawY, ts, ts);
+              ctx.drawImage(this.sharp(img), propDrawX, propDrawY, ts, ts);
             }
 
             // Living moving machinery overlays on Forge Grindstones & Quench Troughs!
@@ -6031,10 +6121,7 @@ export class WorldRenderer {
 
             this.drawGroundedContactShadow(ctx, cx, groundY, fireBaseHalfW);
             if (fireImg) {
-              ctx.save();
-              ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(fireImg, drawX, fireDrawY, drawW, drawH);
-              ctx.restore();
+              ctx.drawImage(this.sharp(fireImg), drawX, fireDrawY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, fireBaseHalfW, underTile, node.x * 5 + node.y * 11);
 
@@ -6325,14 +6412,13 @@ export class WorldRenderer {
           sortY: (node.y + 0.96) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             if (!isDepleted) {
               this.drawDappledCanopyShade(ctx, cx, groundY, treeDrawW, node.x * 13 + node.y * 7);
             }
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (isDepleted) {
               if (stumpImg) {
-                ctx.drawImage(stumpImg, Math.round(node.x * ts), Math.round(groundY - stumpMetrics.bottomFrac * ts), ts, ts);
+                ctx.drawImage(this.sharp(stumpImg), node.x * ts, groundY - stumpMetrics.bottomFrac * ts, ts, ts);
               }
               this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 7 + node.y * 13);
               // Gravity-accelerated 90-degree timber felling fall into the stump!
@@ -6343,7 +6429,7 @@ export class WorldRenderer {
                   fullTreeImg;
                 if (fellSprite) {
                   const fellMetrics = getSpriteGroundMetrics(fellSprite);
-                  const fellTopY = Math.round(groundY - fellMetrics.bottomFrac * treeDrawH);
+                  const fellTopY = groundY - fellMetrics.bottomFrac * treeDrawH;
                   const t = fellElapsed / 780;
                   const fallFrac = Math.min(1, t / 0.68);
                   const easedFall = fallFrac * fallFrac;
@@ -6356,7 +6442,7 @@ export class WorldRenderer {
                   ctx.translate(cx, pivotY);
                   ctx.rotate(angle);
                   if (flipTree) ctx.scale(-1, 1);
-                  ctx.drawImage(fellSprite, Math.round(-treeDrawW / 2), Math.round(fellTopY - pivotY), treeDrawW, treeDrawH);
+                  ctx.drawImage(this.sharp(fellSprite), -treeDrawW / 2, fellTopY - pivotY, treeDrawW, treeDrawH);
                   ctx.restore();
 
                   // Leaf & dust impact burst where the felled canopy hits the turf
@@ -6380,8 +6466,9 @@ export class WorldRenderer {
             } else if (fullTreeImg) {
               const isShaking = activeHit && hitElapsed >= 0 && hitElapsed < 280;
               const damp = isShaking ? Math.exp(-hitElapsed / 115) : 0;
-              const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 20) * damp * 3.8 * activeHit.dir) : 0;
+              const shakeX = isShaking ? Math.sin(hitElapsed / 20) * damp * 3.8 * activeHit.dir : 0;
               const shakeRot = isShaking ? Math.sin(hitElapsed / 22) * damp * 0.045 * activeHit.dir : 0;
+              const sharpFullTree = this.sharp(fullTreeImg);
 
               ctx.save();
               ctx.translate(cx + shakeX, pivotY);
@@ -6389,10 +6476,10 @@ export class WorldRenderer {
               if (flipTree) {
                 ctx.save();
                 ctx.scale(-1, 1);
-                ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+                ctx.drawImage(sharpFullTree, -treeDrawW / 2, canopyTopY - pivotY, treeDrawW, treeDrawH);
                 ctx.restore();
               } else {
-                ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+                ctx.drawImage(sharpFullTree, -treeDrawW / 2, canopyTopY - pivotY, treeDrawW, treeDrawH);
               }
 
               // Progressive axe chop-notch carved visibly into the lower trunk!
@@ -6475,12 +6562,12 @@ export class WorldRenderer {
         const oreImg = isDepleted
           ? this.atlas.objects.get('ore_depleted')
           : this.atlas.objects.get(`${oreBaseKey}_v${oreVariantIdx}`) ?? this.atlas.objects.get(oreBaseKey);
-        const drawW = oreImg ? Math.round(ts * (oreImg.width / 32)) : ts;
-        const drawH = oreImg ? Math.round(ts * (oreImg.height / 32)) : ts;
-        const groundY = Math.round((node.y + 0.95) * ts);
+        const drawW = oreImg ? ts * (oreImg.width / 32) : ts;
+        const drawH = oreImg ? ts * (oreImg.height / 32) : ts;
+        const groundY = (node.y + 0.95) * ts;
         const oreMetrics = oreImg ? getSpriteGroundMetrics(oreImg) : { bottomFrac: 0.95, baseHalfWFrac: 0.42 };
-        const topY = Math.round(groundY - oreMetrics.bottomFrac * drawH);
-        const baseHalfW = Math.round(drawW * oreMetrics.baseHalfWFrac);
+        const topY = groundY - oreMetrics.bottomFrac * drawH;
+        const baseHalfW = drawW * oreMetrics.baseHalfWFrac;
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         const activeHit = this.nodeHitShake.get(node.id);
@@ -6493,20 +6580,20 @@ export class WorldRenderer {
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             const isShaking = !isDepleted && activeHit && hitElapsed >= 0 && hitElapsed < 240;
-            const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 17) * Math.exp(-hitElapsed / 90) * 3.2 * activeHit.dir) : 0;
+            const shakeX = isShaking ? Math.sin(hitElapsed / 17) * Math.exp(-hitElapsed / 90) * 3.2 * activeHit.dir : 0;
             if (oreImg) {
-              const ox = Math.round(cx - drawW / 2) + shakeX;
+              const sharpOre = this.sharp(oreImg);
+              const ox = cx - drawW / 2 + shakeX;
               if (flipOre) {
                 ctx.save();
                 ctx.translate(ox + drawW, topY);
                 ctx.scale(-1, 1);
-                ctx.drawImage(oreImg, 0, 0, drawW, drawH);
+                ctx.drawImage(sharpOre, 0, 0, drawW, drawH);
                 ctx.restore();
               } else {
-                ctx.drawImage(oreImg, ox, topY, drawW, drawH);
+                ctx.drawImage(sharpOre, ox, topY, drawW, drawH);
               }
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 13 + node.y * 7);
@@ -6631,17 +6718,16 @@ export class WorldRenderer {
             sortY: (node.y + 0.94) * ts,
             draw: () => {
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
               // West Blast Smelter Kiln + Animated Pumping Leather Bellows (centered at cx - 1.65*ts)
               if (smelterWingImg) {
-                const sw = Math.round(ts * (smelterWingImg.width / 32));
-                const sh = Math.round(ts * (smelterWingImg.height / 32));
-                const sx = Math.round(cx - ts * 1.68 - sw / 2);
-                const sy = Math.round(groundY - sh * 0.95);
+                const sw = ts * (smelterWingImg.width / 32);
+                const sh = ts * (smelterWingImg.height / 32);
+                const sx = cx - ts * 1.68 - sw / 2;
+                const sy = groundY - sh * 0.95;
                 const glR = ts * 1.15 * (0.88 + 0.12 * Math.sin(now / 115 + 1));
                 ctx.drawImage(anvilGlow, cx - ts * 1.75 - glR, cy - glR, glR * 2, glR * 2);
                 this.drawGroundedContactShadow(ctx, cx - ts * 1.68, groundY, sw * 0.46);
-                ctx.drawImage(smelterWingImg, sx, sy, sw, sh);
+                ctx.drawImage(this.sharp(smelterWingImg), sx, sy, sw, sh);
                 // Living pumping double-board leather bellows feeding air & sparks into the Blast Smelter!
                 this.drawForgeBellowsMotion(
                   ctx,
@@ -6686,11 +6772,11 @@ export class WorldRenderer {
               ctx.fillRect(bx + Math.round(bw * 0.58), by + Math.round(bh * 0.08), 7, 3);
               // Far-East Pedaled Sandstone Grindstone Wheel with continuous spinning wheel & sparks!
               if (grindPropImg) {
-                const grindGroundY = Math.round((node.y + 0.78) * ts);
-                const gx = Math.round(cx + ts * 2.26 - ts * 0.52);
-                const gy = Math.round(grindGroundY - ts * 0.96);
+                const grindGroundY = (node.y + 0.78) * ts;
+                const gx = cx + ts * 2.26 - ts * 0.52;
+                const gy = grindGroundY - ts * 0.96;
                 this.drawGroundedContactShadow(ctx, cx + ts * 2.26, grindGroundY, ts * 0.36);
-                ctx.drawImage(grindPropImg, gx, gy, ts, ts);
+                ctx.drawImage(this.sharp(grindPropImg), gx, gy, ts, ts);
                 this.drawGrindstoneMotion(
                   ctx,
                   gx + ts * 0.5,
@@ -6706,15 +6792,14 @@ export class WorldRenderer {
           });
           // Front-East Oak Quench Barrel cleanly seated on lower-east foundry apron with rising steam wisps!
           if (quenchPropImg) {
-            const qy = Math.round((node.y + 1.68) * ts);
+            const qy = (node.y + 1.68) * ts;
             yItems.push({
               sortY: (node.y + 1.68) * ts,
               draw: () => {
                 ctx.save();
-                ctx.imageSmoothingEnabled = false;
-                const qx = Math.round(cx + ts * 2.42 - ts * 0.5);
+                const qx = cx + ts * 2.42 - ts * 0.5;
                 this.drawGroundedContactShadow(ctx, cx + ts * 2.42, qy, ts * 0.34);
-                ctx.drawImage(quenchPropImg, qx, Math.round(qy - ts * 0.94), ts, ts);
+                ctx.drawImage(this.sharp(quenchPropImg), qx, qy - ts * 0.94, ts, ts);
                 this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, qy - ts * 0.66, ts, now, node.x + 1.1);
                 ctx.restore();
               }
@@ -6726,7 +6811,6 @@ export class WorldRenderer {
             sortY: (node.y + 0.98) * ts,
             draw: () => {
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
               this.drawForgeBellowsMotion(
                 ctx,
                 cx - ts * 1.18,
@@ -6737,9 +6821,9 @@ export class WorldRenderer {
                 1
               );
               if (quenchPropImg) {
-                const qx = Math.round(cx + ts * 1.44 - ts * 0.5);
+                const qx = cx + ts * 1.44 - ts * 0.5;
                 this.drawGroundedContactShadow(ctx, cx + ts * 1.44, groundY, ts * 0.34);
-                ctx.drawImage(quenchPropImg, qx, Math.round(groundY - ts * 0.94), ts, ts);
+                ctx.drawImage(this.sharp(quenchPropImg), qx, groundY - ts * 0.94, ts, ts);
                 this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, groundY - ts * 0.66, ts, now, node.x + 2.5);
               }
               ctx.restore();
@@ -6751,7 +6835,6 @@ export class WorldRenderer {
             sortY: (node.y + 0.95) * ts,
             draw: () => {
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
               this.drawForgeBellowsMotion(
                 ctx,
                 cx - ts * 0.88,
@@ -6762,16 +6845,16 @@ export class WorldRenderer {
                 1
               );
               if (quenchPropImg) {
-                const qx = Math.round(cx - ts * 1.24 - ts * 0.5);
+                const qx = cx - ts * 1.24 - ts * 0.5;
                 this.drawGroundedContactShadow(ctx, cx - ts * 1.24, groundY, ts * 0.34);
-                ctx.drawImage(quenchPropImg, qx, Math.round(groundY - ts * 0.94), ts, ts);
+                ctx.drawImage(this.sharp(quenchPropImg), qx, groundY - ts * 0.94, ts, ts);
                 this.drawQuenchSteamMotion(ctx, qx + ts * 0.5, groundY - ts * 0.66, ts, now, node.x);
               }
               if (grindPropImg) {
-                const gx = Math.round(cx + ts * 1.26 - ts * 0.5);
-                const gy = Math.round(groundY - ts * 0.94);
+                const gx = cx + ts * 1.26 - ts * 0.5;
+                const gy = groundY - ts * 0.94;
                 this.drawGroundedContactShadow(ctx, cx + ts * 1.26, groundY, ts * 0.36);
-                ctx.drawImage(grindPropImg, gx, gy, ts, ts);
+                ctx.drawImage(this.sharp(grindPropImg), gx, gy, ts, ts);
                 this.drawGrindstoneMotion(ctx, gx + ts * 0.5, gy + ts * 0.42, ts, now, node.x + 4, false);
               }
               ctx.restore();
@@ -6784,7 +6867,6 @@ export class WorldRenderer {
           sortY: (node.y + 0.96) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             const isHeating = Boolean(
               activeSmithSpec &&
                 (activeSmithSpec.stage === 'smelt_bellows' ||
@@ -6797,7 +6879,7 @@ export class WorldRenderer {
 
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (anvilImg) {
-              ctx.drawImage(anvilImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+              ctx.drawImage(this.sharp(anvilImg), cx - drawW / 2, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 17 + node.y * 5);
 
@@ -6881,20 +6963,20 @@ export class WorldRenderer {
           sortY: (node.y + 0.9) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW, 0.85);
-            const sway = isDepleted ? 0 : Math.round(Math.sin(now / 520 + node.x * 1.4 + node.y) * 1.0);
+            const sway = isDepleted ? 0 : Math.sin(now / 520 + node.x * 1.4 + node.y) * 1.0;
             const flipHerb = (hash2d(Math.round(node.x * 11), Math.round(node.y * 13), 211) & 1) === 1;
             if (herbImg) {
-              const hx = Math.round(cx - drawW / 2) + sway + herbShakeX;
+              const sharpHerb = this.sharp(herbImg);
+              const hx = cx - drawW / 2 + sway + herbShakeX;
               if (flipHerb) {
                 ctx.save();
                 ctx.translate(hx + drawW, topY);
                 ctx.scale(-1, 1);
-                ctx.drawImage(herbImg, 0, 0, drawW, drawH);
+                ctx.drawImage(sharpHerb, 0, 0, drawW, drawH);
                 ctx.restore();
               } else {
-                ctx.drawImage(herbImg, hx, topY, drawW, drawH);
+                ctx.drawImage(sharpHerb, hx, topY, drawW, drawH);
               }
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 3 + node.y * 19);
@@ -6942,12 +7024,12 @@ export class WorldRenderer {
         ]);
         const cauldronFrame = Math.floor(now / 300 + node.x) % 2;
         const cauldronImg = this.atlas.objects.get(`cauldron_${cauldronFrame}`) ?? this.atlas.objects.get('cauldron_0');
-        const drawW = cauldronImg ? Math.round(ts * (cauldronImg.width / 32)) : ts;
-        const drawH = cauldronImg ? Math.round(ts * (cauldronImg.height / 32)) : ts;
-        const groundY = Math.round((node.y + 0.95) * ts);
+        const drawW = cauldronImg ? ts * (cauldronImg.width / 32) : ts;
+        const drawH = cauldronImg ? ts * (cauldronImg.height / 32) : ts;
+        const groundY = (node.y + 0.95) * ts;
         const cauldronMetrics = cauldronImg ? getSpriteGroundMetrics(cauldronImg) : { bottomFrac: 0.95, baseHalfWFrac: 0.38 };
-        const topY = Math.round(groundY - cauldronMetrics.bottomFrac * drawH);
-        const baseHalfW = Math.round(drawW * cauldronMetrics.baseHalfWFrac);
+        const topY = groundY - cauldronMetrics.bottomFrac * drawH;
+        const baseHalfW = drawW * cauldronMetrics.baseHalfWFrac;
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
         const cauldronTheme = resolveCauldronStationTheme(this.map.id, node.id);
         drawCauldronGroundAndProps(ctx, cauldronTheme, cx, groundY, ts, now);
@@ -6956,14 +7038,13 @@ export class WorldRenderer {
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             const pulse = 0.85 + 0.15 * Math.sin(now / 180 + node.x);
             const r = ts * 1.02 * pulse;
             ctx.drawImage(cauldronGlow, cx - r, cy - r, r * 2, r * 2);
 
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (cauldronImg) {
-              ctx.drawImage(cauldronImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+              ctx.drawImage(this.sharp(cauldronImg), cx - drawW / 2, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 23 + node.y * 5);
             // Rising crisp pixel alchemy bubbles
@@ -6990,12 +7071,12 @@ export class WorldRenderer {
             ? 'pure_essence'
             : 'rune_essence';
         const spireImg = this.atlas.objects.get(spireKey);
-        const drawW = spireImg ? Math.round(ts * (spireImg.width / 32)) : ts;
-        const drawH = spireImg ? Math.round(ts * (spireImg.height / 32)) : ts;
-        const groundY = Math.round((node.y + 0.95) * ts);
+        const drawW = spireImg ? ts * (spireImg.width / 32) : ts;
+        const drawH = spireImg ? ts * (spireImg.height / 32) : ts;
+        const groundY = (node.y + 0.95) * ts;
         const spireMetrics = spireImg ? getSpriteGroundMetrics(spireImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.38 };
-        const topY = Math.round(groundY - spireMetrics.bottomFrac * drawH);
-        const baseHalfW = Math.round(drawW * spireMetrics.baseHalfWFrac);
+        const topY = groundY - spireMetrics.bottomFrac * drawH;
+        const baseHalfW = drawW * spireMetrics.baseHalfWFrac;
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
         const activeEssHit = this.nodeHitShake.get(node.id);
         let essShakeX = 0;
@@ -7004,7 +7085,7 @@ export class WorldRenderer {
           const hitAge = now - activeEssHit.at;
           if (hitAge < 250) {
             const decay = 1 - hitAge / 250;
-            essShakeX = Math.round(Math.sin(hitAge * 0.09) * 2.2 * decay * activeEssHit.dir);
+            essShakeX = Math.sin(hitAge * 0.09) * 2.2 * decay * activeEssHit.dir;
             essPulseFlash = decay;
           } else {
             this.nodeHitShake.delete(node.id);
@@ -7023,7 +7104,6 @@ export class WorldRenderer {
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             if (essGlow && essPulseFlash > 0.05) {
               const r = ts * (0.72 + essPulseFlash * 0.42);
               ctx.globalAlpha = essPulseFlash * 0.9;
@@ -7032,7 +7112,7 @@ export class WorldRenderer {
             }
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (spireImg) {
-              ctx.drawImage(spireImg, Math.round(cx - drawW / 2) + essShakeX, topY, drawW, drawH);
+              ctx.drawImage(this.sharp(spireImg), cx - drawW / 2 + essShakeX, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 19 + node.y * 7);
             if (!isDepleted) {
@@ -7075,12 +7155,12 @@ export class WorldRenderer {
         ]);
         const altarFrame = Math.floor(now / 360 + node.y) % 2;
         const altarImg = this.atlas.objects.get(`rune_altar_${altarFrame}`) ?? this.atlas.objects.get('rune_altar_0');
-        const drawW = altarImg ? Math.round(ts * (altarImg.width / 32)) : ts;
-        const drawH = altarImg ? Math.round(ts * (altarImg.height / 32)) : ts;
-        const groundY = Math.round((node.y + 0.96) * ts);
+        const drawW = altarImg ? ts * (altarImg.width / 32) : ts;
+        const drawH = altarImg ? ts * (altarImg.height / 32) : ts;
+        const groundY = (node.y + 0.96) * ts;
         const altarMetrics = altarImg ? getSpriteGroundMetrics(altarImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.44 };
-        const topY = Math.round(groundY - altarMetrics.bottomFrac * drawH);
-        const baseHalfW = Math.round(drawW * altarMetrics.baseHalfWFrac);
+        const topY = groundY - altarMetrics.bottomFrac * drawH;
+        const baseHalfW = drawW * altarMetrics.baseHalfWFrac;
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
         const altarTheme = resolveRuneAltarStationTheme(this.map.id, node.id);
         drawRuneAltarGroundAndProps(ctx, altarTheme, cx, groundY, ts, now);
@@ -7089,14 +7169,13 @@ export class WorldRenderer {
           sortY: (node.y + 0.96) * ts,
           draw: () => {
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             const pulse = 0.86 + 0.14 * Math.sin(now / 240 + node.x);
             const r = ts * 1.15 * pulse;
             ctx.drawImage(altarGlow, cx - r, cy - r, r * 2, r * 2);
 
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (altarImg) {
-              ctx.drawImage(altarImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+              ctx.drawImage(this.sharp(altarImg), cx - drawW / 2, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 29 + node.y * 3);
             // Orbiting sanctuary rune sparks around the levitating crystal
@@ -7131,25 +7210,25 @@ export class WorldRenderer {
       const img = isBoard ? undefined : (this.atlas.npcs.get(poseKey) ?? this.atlas.npcs.get(npc.sprite));
       const facingLeft = liveInfo?.facingLeft ?? false;
       const roleIcon = getPixelIconCanvas(getNpcRoleIconKey(npc.role));
-      const npcDrawSize = Math.round(ts * 1.5);
-      const npcDrawX = Math.round(x - (npcDrawSize - ts) / 2);
-      const npcDrawY = Math.round(y + ts * 0.975 - npcDrawSize * (43.5 / 48));
+      const npcDrawSize = ts * 1.5;
+      const npcDrawX = x - (npcDrawSize - ts) / 2;
+      const npcDrawY = y + ts * 0.975 - npcDrawSize * (43.5 / 48);
       yItems.push({
         sortY: (liveY + 0.98) * ts,
         draw: () => {
           if (isBoard) {
             this.drawTownQuestBoard(ctx, npc, ts, now);
           } else {
-            this.drawGroundedContactShadow(ctx, x + ts / 2, Math.round(y + ts * 0.96), ts * 0.28);
+            this.drawGroundedContactShadow(ctx, x + ts / 2, y + ts * 0.96, ts * 0.28);
             if (img) {
+              const sharpNpc = this.sharp(img);
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
               if (facingLeft) {
                 ctx.translate(npcDrawX + npcDrawSize, npcDrawY);
                 ctx.scale(-1, 1);
-                ctx.drawImage(img, 0, 0, npcDrawSize, npcDrawSize);
+                ctx.drawImage(sharpNpc, 0, 0, npcDrawSize, npcDrawSize);
               } else {
-                ctx.drawImage(img, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
+                ctx.drawImage(sharpNpc, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
               }
               ctx.restore();
             }
@@ -7914,10 +7993,10 @@ export class WorldRenderer {
           if (faceLeft) ctx.scale(-1, 1);
           if (skewX !== 0) ctx.transform(1, 0, skewX, 1, 0, 0);
           ctx.scale(scaleX, scaleY);
-          ctx.drawImage(img, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
+          ctx.drawImage(this.sharp(img), -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
           if (hitFlashAlpha > 0.03 && hitFlashImg) {
             ctx.globalAlpha = hitFlashAlpha;
-            ctx.drawImage(hitFlashImg, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
+            ctx.drawImage(this.sharp(hitFlashImg), -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
           }
           ctx.restore();
 
@@ -9094,12 +9173,13 @@ export class WorldRenderer {
           petTrail.faceLeft
         );
         const petCanvas = getPetSpriteCanvas(activePetId, poseRes.pose, petView);
-        const petW = Math.round(ts * 0.8);
-        const petH = Math.round(petW * (20 / 24));
-        const petCenterX = Math.round((petTrail.x + 0.5) * ts);
-        const petDrawX = Math.round(petCenterX - petW / 2);
+        const sharpPet = this.sharp(petCanvas);
+        const petW = ts * 0.8;
+        const petH = petW * (20 / 24);
+        const petCenterX = (petTrail.x + 0.5) * ts;
+        const petDrawX = petCenterX - petW / 2;
         const petGroundY = (petTrail.y + 0.94) * ts;
-        const drawTop = Math.round(petGroundY - petH * 0.94 - poseRes.liftPx);
+        const drawTop = petGroundY - petH * 0.94 - poseRes.liftPx;
         const shadowBase =
           petView === 'side' ? 0.23 : petView === 'down_diag' || petView === 'up_diag' ? 0.21 : 0.19;
         const capturedReaction = reaction;
@@ -9107,18 +9187,17 @@ export class WorldRenderer {
           sortY: petGroundY,
           draw: () => {
             if (poseRes.liftPx < 1.5) {
-              this.drawGroundedContactShadow(ctx, petCenterX, Math.round(petGroundY), ts * shadowBase * poseRes.shadowScale, 0.9);
+              this.drawGroundedContactShadow(ctx, petCenterX, petGroundY, ts * shadowBase * poseRes.shadowScale, 0.9);
             } else {
               this.drawShadow(ctx, petCenterX, petGroundY, ts * shadowBase * poseRes.shadowScale);
             }
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
             if (flipHorizontal) {
               ctx.translate(petDrawX + petW, drawTop);
               ctx.scale(-1, 1);
-              ctx.drawImage(petCanvas, 0, 0, petW, petH);
+              ctx.drawImage(sharpPet, 0, 0, petW, petH);
             } else {
-              ctx.drawImage(petCanvas, petDrawX, drawTop, petW, petH);
+              ctx.drawImage(sharpPet, petDrawX, drawTop, petW, petH);
             }
             ctx.restore();
 
@@ -9942,9 +10021,9 @@ export class WorldRenderer {
 
           // Exact 1.5x draw scale locks our 48x48 hero pixels 1:1 with Lutik's 32x32 world tiles & monsters!
           // Soles sit flush on py + ts * 0.975 directly inside the contact shadow core so boots never look floating!
-          const spriteDrawSize = Math.round(ts * 1.5);
-          const heroCenterY = Math.round(drawY + ts * 0.34);
-          const heroSpriteTopY = Math.round(drawY + ts * 0.975 - spriteDrawSize * (43.5 / 48));
+          const spriteDrawSize = ts * 1.5;
+          const heroCenterY = drawY + ts * 0.34;
+          const heroSpriteTopY = drawY + ts * 0.975 - spriteDrawSize * (43.5 / 48);
 
           if (p.shieldHp > 0) {
             ctx.strokeStyle = 'rgba(115, 179, 255, 0.85)';
@@ -9954,8 +10033,10 @@ export class WorldRenderer {
             ctx.stroke();
           }
 
+          const sharpHeroSprite = this.sharp(sprite);
+          const heroSharpScale = sharpHeroSprite.height / Math.max(1, sprite.height);
+
           ctx.save();
-          ctx.imageSmoothingEnabled = false;
           if (isInvuln) {
             ctx.globalAlpha = 0.62 + 0.2 * Math.sin(now / 35);
           }
@@ -9978,21 +10059,21 @@ export class WorldRenderer {
                   : 0
             ) as MountStrideFrame;
             const mountCanvas = getMountSpriteCanvas(activeMount.id, mountFrame, mountView);
+            const sharpMount = this.sharp(mountCanvas);
             const seat = getMountSeatLayout(activeMount.id, mountView);
-            const mountW = Math.round(ts * seat.scale);
-            const mountH = Math.round(mountW * (mountCanvas.height / Math.max(1, mountCanvas.width)));
-            const mountX = Math.round(px + (ts - mountW) / 2);
-            const mountY = Math.round(py + ts - mountH + 4 - gallopBob);
+            const mountW = ts * seat.scale;
+            const mountH = mountW * (mountCanvas.height / Math.max(1, mountCanvas.width));
+            const mountX = px + (ts - mountW) / 2;
+            const mountY = py + ts - mountH + 4 - gallopBob;
 
-            const riderSize = Math.round(ts * 1.24);
+            const riderSize = ts * 1.24;
             const riderCropFrac = 0.84;
-            const riderDrawH = Math.round(riderSize * riderCropFrac);
-            const seatBackOffset = Math.round(mountW * seat.seatBackFrac);
-            const riderX = Math.round(
-              px + (ts - riderSize) / 2 + (mountFlipX ? seatBackOffset : -seatBackOffset)
-            );
+            const riderDrawH = riderSize * riderCropFrac;
+            const seatBackOffset = mountW * seat.seatBackFrac;
+            const riderX =
+              px + (ts - riderSize) / 2 + (mountFlipX ? seatBackOffset : -seatBackOffset);
             const saddleY = mountY + mountH * seat.seatRowFrac;
-            const riderY = Math.round(saddleY - riderSize * 0.68);
+            const riderY = saddleY - riderSize * 0.68;
 
             // 1. Ground shadow sized cleanly to mount perspective
             const shadowRad = mountView === 'down' || mountView === 'up' ? ts * 0.36 : ts * 0.46;
@@ -10000,35 +10081,33 @@ export class WorldRenderer {
 
             const drawMountSprite = () => {
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
               if (mountFlipX) {
                 ctx.translate(mountX + mountW, mountY);
                 ctx.scale(-1, 1);
-                ctx.drawImage(mountCanvas, 0, 0, mountW, mountH);
+                ctx.drawImage(sharpMount, 0, 0, mountW, mountH);
               } else {
-                ctx.drawImage(mountCanvas, mountX, mountY, mountW, mountH);
+                ctx.drawImage(sharpMount, mountX, mountY, mountW, mountH);
               }
               ctx.restore();
             };
 
             const drawSeatedRider = () => {
-              const riderPadPx = Math.round(riderSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+              const riderPadPx = riderSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE);
               const riderFullW = riderSize + riderPadPx * 2;
-              const riderSrcH = Math.round(CHARACTER_SPRITE_PAD + CHARACTER_SPRITE_BODY_SIZE * riderCropFrac);
+              const riderSrcH = Math.round(CHARACTER_SPRITE_PAD + CHARACTER_SPRITE_BODY_SIZE * riderCropFrac) * heroSharpScale;
               const riderFullH = riderPadPx + riderDrawH;
               const riderFlipX = actionAimDeg === -90 || actionAimDeg === 90 ? false : mountFlipX;
               ctx.save();
-              ctx.imageSmoothingEnabled = false;
               if (riderFlipX) {
                 ctx.translate(riderX + riderSize + riderPadPx, riderY - riderPadPx);
                 ctx.scale(-1, 1);
-                ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, 0, 0, riderFullW, riderFullH);
+                ctx.drawImage(sharpHeroSprite, 0, 0, sharpHeroSprite.width, riderSrcH, 0, 0, riderFullW, riderFullH);
               } else {
                 ctx.drawImage(
-                  sprite,
+                  sharpHeroSprite,
                   0,
                   0,
-                  sprite.width,
+                  sharpHeroSprite.width,
                   riderSrcH,
                   riderX - riderPadPx,
                   riderY - riderPadPx,
@@ -10055,15 +10134,15 @@ export class WorldRenderer {
                   ? !facingLeft
                   : facingLeft;
             const drawPx = heroBaseX + (actionVisual?.offX ?? 0);
-            const spriteX = Math.round(drawPx - (spriteDrawSize - ts) / 2);
-            const padPx = Math.round(spriteDrawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+            const spriteX = drawPx - (spriteDrawSize - ts) / 2;
+            const padPx = spriteDrawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE);
             const fullDrawSize = spriteDrawSize + padPx * 2;
             if (drawFacingLeft) {
               ctx.translate(spriteX + spriteDrawSize + padPx, heroSpriteTopY - padPx);
               ctx.scale(-1, 1);
-              ctx.drawImage(sprite, 0, 0, fullDrawSize, fullDrawSize);
+              ctx.drawImage(sharpHeroSprite, 0, 0, fullDrawSize, fullDrawSize);
             } else {
-              ctx.drawImage(sprite, spriteX - padPx, heroSpriteTopY - padPx, fullDrawSize, fullDrawSize);
+              ctx.drawImage(sharpHeroSprite, spriteX - padPx, heroSpriteTopY - padPx, fullDrawSize, fullDrawSize);
             }
           }
           ctx.restore();
@@ -18888,6 +18967,8 @@ export class WorldRenderer {
     if (!this.map) return ts;
     const key = `${this.map.id}|${this.map.width}|${this.map.height}|${ts}`;
     if (this.terrainCacheCanvas && this.terrainCacheKey === key) return ts;
+    this.terrainStageKey = '';
+    this.terrainStageRect = null;
 
     const mapW = this.map.width * ts;
     const mapH = this.map.height * ts;

@@ -27,7 +27,8 @@ const DEADZONE_PX = 8;
 const DRAG_PROMOTE_PX = 13;
 const CORNER_MONSTER_HOLD_MS = 180;
 const CORNER_GROUND_HOLD_MS = 155;
-const NETWORK_THROTTLE_MS = 32;
+const NETWORK_THROTTLE_MS = 45;
+const SHARP_TURN_FLOOR_MS = 16;
 
 /**
  * Dynamic floating 360-degree analog joystick:
@@ -49,6 +50,7 @@ export class DynamicJoystick {
   private lastSentVx = 0;
   private lastSentVy = 0;
   private lastNetSentAt = 0;
+  private netFlushTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingEntityTap: {
     pointerId: number;
     startX: number;
@@ -342,6 +344,21 @@ export class DynamicJoystick {
     this.opts.onStickActivate?.();
   }
 
+  private clearNetFlushTimer(): void {
+    if (this.netFlushTimer) {
+      clearTimeout(this.netFlushTimer);
+      this.netFlushTimer = null;
+    }
+  }
+
+  private dispatchStickNetwork(vx: number, vy: number, now: number): void {
+    this.clearNetFlushTimer();
+    this.lastSentVx = vx;
+    this.lastSentVy = vy;
+    this.lastNetSentAt = now;
+    this.opts.onStickNetwork({ vx, vy });
+  }
+
   private updateStick(clientX: number, clientY: number): void {
     const rawDx = clientX - this.anchorX;
     const rawDy = clientY - this.anchorY;
@@ -372,15 +389,34 @@ export class DynamicJoystick {
     // Immediate zero-latency update for 60/120 FPS client-side prediction
     this.opts.onStickInput({ vx, vy });
 
-    // Throttled authoritative sync
+    // Authoritative sync: fire immediately on stop, start-from-rest, sharp turn, or steady-state
+    // throttle window — and ALWAYS arm a trailing flush timer so a fast swipe to full tilt or
+    // corner turn that finishes inside the throttle window never leaves the server on an old vector!
     const now = performance.now();
     const delta = Math.hypot(vx - this.lastSentVx, vy - this.lastSentVy);
-    const stopped = vx === 0 && vy === 0 && (this.lastSentVx !== 0 || this.lastSentVy !== 0);
-    if (stopped || (delta >= 0.04 && now - this.lastNetSentAt >= NETWORK_THROTTLE_MS)) {
-      this.lastSentVx = vx;
-      this.lastSentVy = vy;
-      this.lastNetSentAt = now;
-      this.opts.onStickNetwork({ vx, vy });
+    const curMag = Math.hypot(vx, vy);
+    const lastSentMag = Math.hypot(this.lastSentVx, this.lastSentVy);
+    const stopped = curMag < 0.05 && lastSentMag >= 0.05;
+    const started = curMag >= 0.05 && lastSentMag < 0.05;
+    const elapsed = now - this.lastNetSentAt;
+    const sharpTurn = delta >= 0.35 && elapsed >= SHARP_TURN_FLOOR_MS;
+
+    if (stopped || started || sharpTurn || (delta >= 0.03 && elapsed >= NETWORK_THROTTLE_MS)) {
+      this.dispatchStickNetwork(vx, vy, now);
+    } else if (delta >= 0.015 && !this.netFlushTimer) {
+      const targetInterval = delta >= 0.35 ? SHARP_TURN_FLOOR_MS : NETWORK_THROTTLE_MS;
+      const delayMs = Math.max(8, targetInterval - elapsed);
+      this.netFlushTimer = setTimeout(() => {
+        this.netFlushTimer = null;
+        if (this.activePointerId === null || !this.isStickVisible) return;
+        const pendingDelta = Math.hypot(
+          this.currentVx - this.lastSentVx,
+          this.currentVy - this.lastSentVy
+        );
+        if (pendingDelta >= 0.015) {
+          this.dispatchStickNetwork(this.currentVx, this.currentVy, performance.now());
+        }
+      }, delayMs);
     }
   }
 
@@ -390,21 +426,20 @@ export class DynamicJoystick {
    * while `onStickInput` keeps predicting movement in the new zone.
    */
   public resyncAfterZoneChange(): void {
+    this.clearNetFlushTimer();
     this.lastSentVx = 0;
     this.lastSentVy = 0;
     this.lastNetSentAt = 0;
     if (this.activePointerId !== null && this.isStickVisible && Math.hypot(this.currentVx, this.currentVy) >= 0.05) {
       const vx = this.currentVx;
       const vy = this.currentVy;
-      this.lastSentVx = vx;
-      this.lastSentVy = vy;
-      this.lastNetSentAt = performance.now();
       this.opts.onStickInput({ vx, vy });
-      this.opts.onStickNetwork({ vx, vy });
+      this.dispatchStickNetwork(vx, vy, performance.now());
     }
   }
 
   public releaseStick(): void {
+    this.clearNetFlushTimer();
     const wasMoving = this.isStickVisible || this.lastSentVx !== 0 || this.lastSentVy !== 0;
     this.activePointerId = null;
     this.isStickVisible = false;
