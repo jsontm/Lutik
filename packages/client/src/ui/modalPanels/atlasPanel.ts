@@ -77,8 +77,12 @@ import {
   getSubClassSpells,
   getTierMaxPoints,
   getTierPointsSpent,
+  getTrackedQuestIds,
   getUnlockedTitleIds,
   getUpgradeTier,
+  isTrackedObjective,
+  MAX_TRACKED_QUESTS,
+  SLAYER_TRACK_ID,
   GUILD_COLORS,
   GUILD_CREATE_COST,
   GUILD_EMBLEMS,
@@ -1564,6 +1568,8 @@ export function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
   if (task) {
     const taskPct = Math.min(100, Math.round((task.killed / Math.max(1, task.required)) * 100));
     const remaining = Math.max(0, task.required - task.killed);
+    const slayerTracked = isTrackedObjective(player, SLAYER_TRACK_ID);
+    const trackedTotal = getTrackedQuestIds(player).length;
     taskCardHtml = `
       <div class="slayer-task-card is-active">
         <div class="slayer-task-head">
@@ -1585,6 +1591,14 @@ export function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
               : ''
         }
         <div class="item-actions" style="margin-top:6px;">
+          <button
+            type="button"
+            class="btn-secondary btn-xs btn-quest-pin${slayerTracked ? ' is-pinned' : ''}"
+            id="btn-slayer-track"
+            title="${slayerTracked ? 'Remove Slayer Task from HUD Tracker' : `Track Slayer Task on HUD (${trackedTotal}/${MAX_TRACKED_QUESTS})`}"
+          >
+            ${pixelIconHtml('pin', 'px-icon-xs')} ${slayerTracked ? `Tracked ✓` : `Track (${trackedTotal}/${MAX_TRACKED_QUESTS})`}
+          </button>
           <button
             type="button"
             class="btn-secondary btn-xs"
@@ -1731,6 +1745,9 @@ export function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#btn-slayer-assign')?.addEventListener('click', () => {
     ctx.send({ type: 'slayer_assign_task' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-slayer-track')?.addEventListener('click', () => {
+    ctx.send({ type: 'pin_quest', questId: SLAYER_TRACK_ID });
   });
   container.querySelector<HTMLButtonElement>('#btn-slayer-skip')?.addEventListener('click', () => {
     ctx.send({ type: 'slayer_skip_task' });

@@ -1,7 +1,6 @@
 import './style.css';
 import {
   canFitItemInInventory,
-  checkQuestRequirements,
   checkSpellWeaponRequirement,
   chebyshevDistance,
   CLASS_DEFS,
@@ -30,6 +29,7 @@ import {
   getResourceNodeInteractRange,
   getStageProgressCounts,
   getTownBoardReadyCount,
+  getTrackedQuestIds,
   getTutorialTownGuideByModal,
   getZoneSignpostTheme,
   hasQuestUnlock,
@@ -158,6 +158,7 @@ import {
 } from './ui/abilityVisuals';
 import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
 import { getNpcRoleIconKey, getPixelIconDataUrl, pixelIconHtml, type PixelIconKey } from './ui/pixelIcons';
+import { buildTrackedHudEntries, renderTrackedHudHtml } from './ui/questTracker';
 import {
   renderStarfallCoachOverlay,
   resolveStarfallCoachTarget,
@@ -1888,11 +1889,6 @@ const autoAttackIcon = document.getElementById('auto-attack-icon')!;
 const hpPotCount = document.getElementById('hp-pot-count')!;
 const mpPotCount = document.getElementById('mp-pot-count')!;
 const pinnedQuestHud = document.getElementById('pinned-quest-hud')!;
-const btnPinnedQuestOpen = document.getElementById('btn-pinned-quest-open') as HTMLButtonElement;
-const pinnedQuestTitle = document.getElementById('pinned-quest-title')!;
-const pinnedQuestObj = document.getElementById('pinned-quest-obj')!;
-const pinnedQuestCount = document.getElementById('pinned-quest-count')!;
-const btnPinnedQuestUnpin = document.getElementById('btn-pinned-quest-unpin') as HTMLButtonElement;
 const hudChatBox = document.getElementById('hud-chat-box')!;
 const btnHudChatToggle = document.getElementById('btn-hud-chat-toggle') as HTMLButtonElement;
 const btnHudChatPopout = document.getElementById('btn-hud-chat-popout') as HTMLButtonElement;
@@ -1908,7 +1904,16 @@ const btnHudChatEmotes = document.getElementById('btn-hud-chat-emotes') as HTMLB
 const hudChatEmoteIcon = document.getElementById('hud-chat-emote-icon') as HTMLImageElement;
 
 const HUD_CHAT_COLLAPSED_STORAGE_KEY = 'lutik.hud.chatCollapsed';
+const HUD_QUEST_TRACKER_COLLAPSED_STORAGE_KEY = 'lutik.hud.questTrackerCollapsed';
 let lastPinnedQuestSig = '';
+let questTrackerCollapsed = (() => {
+  try {
+    return window.localStorage.getItem(HUD_QUEST_TRACKER_COLLAPSED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+})();
+const lastTrackedProgressCounts = new Map<string, number>();
 let lastDamageSkinSig = '';
 let lastKnownMountId: string | null = null;
 let hudChatCollapsed = (() => {
@@ -2156,16 +2161,78 @@ document.addEventListener('pointerdown', (ev) => {
   setHudChatEmoteOpen(false);
 });
 
-btnPinnedQuestOpen.addEventListener('click', () => {
-  if (!selfPlayer?.pinnedQuestId) return;
-  selectedQuestId = selfPlayer.pinnedQuestId;
-  openGameModal('quests');
-});
+function syncQuestTrackerLayoutOffset(): void {
+  if (pinnedQuestHud.hidden) {
+    gameScreen.style.setProperty('--quest-tracker-h', '0px');
+    gameScreen.classList.remove('has-tall-quest-tracker');
+    return;
+  }
+  const h = Math.ceil(pinnedQuestHud.getBoundingClientRect().height);
+  gameScreen.style.setProperty('--quest-tracker-h', `${h > 0 ? h + 6 : 0}px`);
+  const rowCount = Number(pinnedQuestHud.dataset.count ?? '0');
+  gameScreen.classList.toggle('has-tall-quest-tracker', !questTrackerCollapsed && rowCount >= 2);
+}
 
-btnPinnedQuestUnpin.addEventListener('click', (ev) => {
-  ev.stopPropagation();
-  if (!selfPlayer?.pinnedQuestId) return;
-  network.send({ type: 'pin_quest', questId: null });
+pinnedQuestHud.addEventListener('click', (ev) => {
+  const target = ev.target as HTMLElement | null;
+  if (!target) return;
+
+  const toggleBtn = target.closest<HTMLButtonElement>('[data-pq-toggle-collapse]');
+  if (toggleBtn) {
+    ev.stopPropagation();
+    questTrackerCollapsed = !questTrackerCollapsed;
+    try {
+      window.localStorage.setItem(HUD_QUEST_TRACKER_COLLAPSED_STORAGE_KEY, String(questTrackerCollapsed));
+    } catch {
+      // ignore storage failures
+    }
+    lastPinnedQuestSig = '';
+    if (selfPlayer) {
+      updateHud();
+    }
+    return;
+  }
+
+  const unpinBtn = target.closest<HTMLButtonElement>('[data-pq-unpin]');
+  if (unpinBtn) {
+    ev.stopPropagation();
+    const tid = unpinBtn.dataset.pqUnpin;
+    if (tid) {
+      network.send({ type: 'pin_quest', questId: tid, action: 'unpin' });
+    }
+    return;
+  }
+
+  const focusBtn = target.closest<HTMLButtonElement>('[data-pq-focus]');
+  if (focusBtn) {
+    ev.stopPropagation();
+    const tid = focusBtn.dataset.pqFocus;
+    if (tid) {
+      network.send({ type: 'pin_quest', questId: tid, action: 'focus' });
+    }
+    return;
+  }
+
+  const openBtn = target.closest<HTMLButtonElement>('[data-pq-open-modal]');
+  if (openBtn) {
+    const modal = openBtn.dataset.pqOpenModal;
+    if (modal === 'slayer') {
+      openGameModal('slayer');
+      return;
+    }
+    if (modal === 'quests') {
+      const tab = openBtn.dataset.pqOpenTab;
+      const qid = openBtn.dataset.pqOpenQuest;
+      if (tab === 'bounties') {
+        questsTab = 'bounties';
+        selectedQuestId = null;
+      } else {
+        questsTab = 'quests';
+        selectedQuestId = qid || null;
+      }
+      openGameModal('quests');
+    }
+  }
 });
 
 const windowLayer = document.getElementById('window-layer')!;
@@ -5196,6 +5263,7 @@ function syncCompactPhoneMode(): void {
     if (selfPlayer) {
       updateHud();
     }
+    syncQuestTrackerLayoutOffset();
   }
 }
 
@@ -7133,7 +7201,7 @@ function refreshOpenModalIfChanged(): void {
         ':' +
         (selectedQuestId ?? '') +
         ':' +
-        (selfPlayer.pinnedQuestId ?? '') +
+        getTrackedQuestIds(selfPlayer).join('|') +
         ':' +
         (activeQuestBoardNpc?.id ?? '') +
         ':' +
@@ -7152,7 +7220,7 @@ function refreshOpenModalIfChanged(): void {
   if (has('slayer')) {
     const sl = selfPlayer.slayerTask;
     parts.push(
-      `sl:${sl ? `${sl.monsterTemplateId}:${sl.killed}/${sl.required}:${sl.extended ? 1 : 0}` : 'none'}:${selfPlayer.slayerPoints ?? 0}:${selfPlayer.slayerStreak ?? 0}:${(selfPlayer.slayerBlockedMonsters ?? []).join(',')}:${(selfPlayer.slayerUnlocks ?? []).join(',')}`
+      `sl:${sl ? `${sl.monsterTemplateId}:${sl.killed}/${sl.required}:${sl.extended ? 1 : 0}` : 'none'}:${selfPlayer.slayerPoints ?? 0}:${selfPlayer.slayerStreak ?? 0}:${(selfPlayer.slayerBlockedMonsters ?? []).join(',')}:${(selfPlayer.slayerUnlocks ?? []).join(',')}:${getTrackedQuestIds(selfPlayer).join('|')}`
     );
   }
   if (has('world_map')) {
@@ -8719,154 +8787,59 @@ function updateHud(): void {
   renderInviteBanner();
   updateTutorialTracker();
 
-  // Pinned Quest Tracker (sleek 2-line Quest Name + concise Task & inline Count)
-  const pinnedId = selfPlayer.pinnedQuestId ?? null;
-  const pinnedDef = pinnedId ? QUEST_DEFINITIONS[pinnedId] : undefined;
-  const pinnedRec = pinnedDef ? getQuestProgress(selfPlayer, pinnedDef.id) : null;
-  const showPinnedInProgress = Boolean(pinnedDef && pinnedRec && pinnedRec.status === 'in_progress');
-  const showPinnedNextStory = Boolean(
-    pinnedDef && pinnedRec && pinnedRec.status === 'not_started' && pinnedDef.storyLine === 'main'
-  );
-  if (pinnedDef && pinnedRec && (showPinnedInProgress || showPinnedNextStory)) {
-    const isMainStory = pinnedDef.storyLine === 'main';
-    const titleText = pinnedDef.name.replace(/^(?:Starfall\s+)?Ch\.\s*\d+:\s*/i, '');
-    let objText = pinnedDef.shortSummary;
-    let countText = '';
-    let isCountDone = false;
-
-    if (showPinnedInProgress) {
-      const activeStage = pinnedDef.stages[pinnedRec.stage];
-      const counts = activeStage ? getStageProgressCounts(selfPlayer, pinnedDef, pinnedRec.stage) : null;
-      if (activeStage) {
-        const obj = activeStage.objective;
-        switch (obj.kind) {
-          case 'kill_monster':
-            objText = `Defeat ${obj.targetName}`;
-            break;
-          case 'gather_fish':
-            objText = `Catch ${obj.targetName}`;
-            break;
-          case 'chop_tree':
-            objText = `Chop ${obj.targetName}`;
-            break;
-          case 'cook_recipe':
-            objText = `Cook ${obj.targetName}`;
-            break;
-          case 'mine_ore':
-            objText = `Mine ${obj.targetName}`;
-            break;
-          case 'smith_recipe':
-            objText = `Smith ${obj.targetName}`;
-            break;
-          case 'gather_herb':
-            objText = `Gather ${obj.targetName}`;
-            break;
-          case 'brew_elixir':
-            objText = `Brew ${obj.targetName}`;
-            break;
-          case 'craft_rune':
-            objText = `Craft ${obj.targetName}`;
-            break;
-          case 'gather_essence':
-            objText = `Gather ${obj.targetName}`;
-            break;
-          case 'equip_item':
-            objText = `Equip ${obj.targetName}`;
-            break;
-          case 'attack_dummy':
-            objText = `Strike Practice Dummies`;
-            break;
-          case 'use_move_ability':
-            objText = `Use Step Dodge`;
-            break;
-          case 'hit_combat_ability':
-            objText = `Hit with Combat Ability`;
-            break;
-          case 'spend_sp':
-            objText = `Spend 1 Ability Point`;
-            break;
-          case 'spend_ap':
-            objText = `Spend Stat Points`;
-            break;
-          case 'open_skill_guide':
-            objText = `View Skill Unlock Guide`;
-            break;
-          case 'open_world_map':
-            objText = `Open World Map (M)`;
-            break;
-          case 'open_pouch_tab':
-            objText = `Open Bag → Pouches`;
-            break;
-          case 'open_quest_journal':
-            objText = `Open Quests (J) & inspect a quest`;
-            break;
-          case 'bind_quick_consumable':
-            objText = `Bind ${obj.targetName} to Q/E`;
-            break;
-          case 'use_item':
-            objText = `Drink ${obj.targetName}`;
-            break;
-          case 'upgrade_item':
-            objText = 'Upgrade gear';
-            break;
-          case 'complete_pq':
-            objText = `Clear ${obj.targetName}`;
-            break;
-          case 'visit_zone':
-            objText = `Go to ${obj.zoneName}`;
-            break;
-          case 'deliver_item': {
-            const itemName = ITEM_TEMPLATES[obj.itemTemplateId]?.name ?? 'Quest Items';
-            if (counts && counts.current >= counts.target) {
-              objText = activeStage.objectiveLabel.replace(/\s+(in|at|beside)\s+.+$/i, '').replace(/^Deliver\s+\d+\s+.+?\s+to\s+/i, 'Deliver to ');
-            } else {
-              objText = `Collect ${itemName}`;
-            }
-            break;
-          }
-          case 'talk_npc':
-          default:
-            objText = activeStage.objectiveLabel.replace(/\s+(in|at|beside)\s+.+$/i, '');
-            break;
+  // Multi-Quest & Daily Objective Tracker (up to 4 concurrent quests, daily contracts, bounties & Slayer)
+  const trackedEntries = buildTrackedHudEntries(selfPlayer, serverNow);
+  if (trackedEntries.length > 0) {
+    const bumpedIds = new Set<string>();
+    const activeTrackKeys = new Set<string>();
+    for (const entry of trackedEntries) {
+      activeTrackKeys.add(entry.trackId);
+      if (entry.current !== null) {
+        const prevCount = lastTrackedProgressCounts.get(entry.trackId);
+        if (prevCount !== undefined && entry.current > prevCount) {
+          bumpedIds.add(entry.trackId);
         }
+        lastTrackedProgressCounts.set(entry.trackId, entry.current);
       }
-      if (counts) {
-        isCountDone = counts.current >= counts.target;
-        countText = `${counts.current}/${counts.target}`;
-      }
-    } else {
-      const reqCheck = checkQuestRequirements(selfPlayer, pinnedDef);
-      if (reqCheck.met) {
-        objText = `Talk to ${pinnedDef.startNpcName}`;
-      } else {
-        const unmet = reqCheck.checks
-          .filter((c) => !c.met)
-          .map((c) => c.label)
-          .join(', ');
-        objText = `Requires ${unmet}`;
+    }
+    for (const oldKey of lastTrackedProgressCounts.keys()) {
+      if (!activeTrackKeys.has(oldKey)) {
+        lastTrackedProgressCounts.delete(oldKey);
       }
     }
 
-    const pinSig = `${pinnedDef.id}|${pinnedRec.status}|${pinnedRec.stage}|${titleText}|${objText}|${countText}|${isCountDone ? 1 : 0}`;
+    const pinSig =
+      `${questTrackerCollapsed ? 'C' : 'E'}|` +
+      trackedEntries
+        .map(
+          (e) =>
+            `${e.trackId}:${e.title}:${e.objectiveText}:${e.countText}:${e.progressPct}:${e.isReady ? 1 : 0}:${e.category}:${e.isPrimary ? 1 : 0}`
+        )
+        .join('||');
     if (pinSig !== lastPinnedQuestSig || pinnedQuestHud.hidden) {
       lastPinnedQuestSig = pinSig;
-      pinnedQuestTitle.textContent = titleText;
-      pinnedQuestObj.textContent = objText;
-      if (countText) {
-        pinnedQuestCount.textContent = countText;
-        pinnedQuestCount.classList.toggle('is-done', isCountDone);
-        pinnedQuestCount.hidden = false;
-      } else {
-        pinnedQuestCount.hidden = true;
-      }
-      pinnedQuestHud.classList.toggle('is-main-story', isMainStory);
+      pinnedQuestHud.innerHTML = renderTrackedHudHtml(trackedEntries, {
+        collapsed: questTrackerCollapsed,
+        bumpedIds
+      });
+      pinnedQuestHud.dataset.count = String(trackedEntries.length);
+      pinnedQuestHud.classList.toggle('is-collapsed', questTrackerCollapsed);
+      pinnedQuestHud.classList.toggle('is-multi', trackedEntries.length > 1);
+      pinnedQuestHud.classList.toggle(
+        'is-main-story',
+        trackedEntries.length === 1 && trackedEntries[0].category === 'story'
+      );
       pinnedQuestHud.hidden = false;
+      syncQuestTrackerLayoutOffset();
     }
   } else if (!pinnedQuestHud.hidden) {
     lastPinnedQuestSig = '';
-    pinnedQuestHud.classList.remove('is-main-story');
-    pinnedQuestCount.hidden = true;
+    lastTrackedProgressCounts.clear();
+    pinnedQuestHud.innerHTML = '';
+    delete pinnedQuestHud.dataset.count;
+    pinnedQuestHud.classList.remove('is-collapsed', 'is-multi', 'is-main-story');
     pinnedQuestHud.hidden = true;
+    syncQuestTrackerLayoutOffset();
   }
 
   // Flexible Q & E Quick Consumable Slots (supports any bound Potion or Cooked Food!)

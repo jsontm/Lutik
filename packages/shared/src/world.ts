@@ -185,6 +185,21 @@ import {
   type TownBoardProgressEvent
 } from './questBoard.js';
 import {
+  addTrackedQuest,
+  focusTrackedQuest,
+  getTrackedObjectiveLabel,
+  getTrackedQuestIds,
+  isTrackableObjectiveValid,
+  makeBoardTrackId,
+  makeBountyTrackId,
+  MAX_TRACKED_QUESTS,
+  parseTrackedId,
+  pruneTrackedQuests,
+  removeTrackedQuest,
+  setTrackedQuestIds,
+  SLAYER_TRACK_ID
+} from './questTracking.js';
+import {
   addToResourcePouch,
   canStationCraftSmithingRecipe,
   computeFishingMasteryProfile,
@@ -2031,7 +2046,7 @@ export class GameWorld {
         this.handleSellAllBag(sp, nowMs);
         return;
       case 'pin_quest':
-        this.handlePinQuest(sp, msg.questId);
+        this.handlePinQuest(sp, msg.questId, msg.action, nowMs);
         return;
       case 'set_damage_skin':
         this.handleSetDamageSkin(sp, msg.skinId);
@@ -6446,6 +6461,7 @@ export class GameWorld {
       const pts = Math.max(1, Math.round(basePts * bossMult * petSlayerMult));
       killer.state.slayerPoints = (killer.state.slayerPoints ?? 0) + pts;
       killer.state.slayerTask = null;
+      removeTrackedQuest(killer.state, SLAYER_TRACK_ID);
       this.awardGuildContribution(killer, task.isBossTask ? 45 : 25, nowMs);
       this.progressDailyBounty(killer, 'slayer_tasks', 1, nowMs);
 
@@ -8090,33 +8106,144 @@ export class GameWorld {
     );
   }
 
-  private handlePinQuest(sp: ServerPlayer, questId: string | null): void {
-    if (!questId) {
-      if (sp.state.pinnedQuestId) {
-        sp.state.pinnedQuestId = null;
+  private handlePinQuest(
+    sp: ServerPlayer,
+    questId: string | null,
+    action: 'toggle' | 'pin' | 'unpin' | 'focus' | 'clear' = 'toggle',
+    nowMs = Date.now()
+  ): void {
+    if (action === 'clear' || !questId) {
+      const hadAny = getTrackedQuestIds(sp.state).length > 0 || Boolean(sp.state.pinnedQuestId);
+      if (hadAny) {
+        setTrackedQuestIds(sp.state, []);
         sp.dirtySave = true;
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
       }
       return;
     }
-    const quest = QUEST_DEFINITIONS[questId];
-    if (!quest) return;
-    const status = getQuestStatus(sp.state, quest.id);
-    const canPinNextStory = status === 'not_started' && quest.storyLine === 'main';
-    if (status !== 'in_progress' && !canPinNextStory) {
+
+    const current = pruneTrackedQuests(sp.state, nowMs);
+    const label = getTrackedObjectiveLabel(sp.state, questId, nowMs);
+
+    if (action === 'unpin') {
+      const res = removeTrackedQuest(sp.state, questId);
+      if (res.removed) {
+        sp.dirtySave = true;
+        sp.send({
+          type: 'toast',
+          text: label ? `Removed "${label}" from tracker.` : 'Removed tracked objective.',
+          tone: 'info'
+        });
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
+      }
+      return;
+    }
+
+    if (action === 'focus') {
+      if (current.includes(questId)) {
+        const res = focusTrackedQuest(sp.state, questId);
+        if (res.focused) {
+          sp.dirtySave = true;
+          if (label) {
+            sp.send({
+              type: 'toast',
+              text: `Compass focused on "${label}".`,
+              tone: 'info'
+            });
+          }
+          this.sendZoneSnapshotToPlayer(sp, nowMs);
+        }
+        return;
+      }
+      if (!isTrackableObjectiveValid(sp.state, questId, nowMs)) return;
+      const res = addTrackedQuest(sp.state, questId, { front: true, nowMs });
+      if (res.full) {
+        sp.send({
+          type: 'toast',
+          text: `Tracker full (${MAX_TRACKED_QUESTS}/${MAX_TRACKED_QUESTS}). Unpin an entry first!`,
+          tone: 'warning'
+        });
+        return;
+      }
+      sp.dirtySave = true;
+      if (label) {
+        sp.send({
+          type: 'toast',
+          text: `Tracking "${label}" (${res.ids.length}/${MAX_TRACKED_QUESTS}).`,
+          tone: 'info'
+        });
+      }
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    // Default toggle (or explicit pin)
+    if (current.includes(questId)) {
+      if (action === 'pin') return;
+      removeTrackedQuest(sp.state, questId);
+      sp.dirtySave = true;
       sp.send({
         type: 'toast',
-        text: status === 'completed' ? 'Completed quests cannot be pinned.' : 'Start this quest first to pin it to your HUD.',
+        text: label ? `Removed "${label}" from tracker.` : 'Removed tracked objective.',
+        tone: 'info'
+      });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (!isTrackableObjectiveValid(sp.state, questId, nowMs)) {
+      const parsed = parseTrackedId(questId);
+      if (parsed.kind === 'quest') {
+        const q = QUEST_DEFINITIONS[parsed.questId];
+        if (!q) return;
+        const status = getQuestStatus(sp.state, q.id);
+        sp.send({
+          type: 'toast',
+          text:
+            status === 'completed'
+              ? 'Completed quests cannot be tracked.'
+              : 'Start this quest first to track it on your HUD.',
+          tone: 'warning'
+        });
+      } else if (parsed.kind === 'board') {
+        sp.send({
+          type: 'toast',
+          text: 'Accept this Town Board contract first to track it.',
+          tone: 'warning'
+        });
+      } else if (parsed.kind === 'bounty') {
+        sp.send({
+          type: 'toast',
+          text: 'Claimed Daily Bounties cannot be tracked.',
+          tone: 'warning'
+        });
+      } else if (parsed.kind === 'slayer') {
+        sp.send({
+          type: 'toast',
+          text: 'You have no active Slayer task to track.',
+          tone: 'warning'
+        });
+      }
+      return;
+    }
+
+    const res = addTrackedQuest(sp.state, questId, { nowMs });
+    if (res.full) {
+      sp.send({
+        type: 'toast',
+        text: `Tracker full (${MAX_TRACKED_QUESTS}/${MAX_TRACKED_QUESTS}). Unpin an objective first to track "${label ?? 'this task'}".`,
         tone: 'warning'
       });
       return;
     }
-    sp.state.pinnedQuestId = sp.state.pinnedQuestId === quest.id ? null : quest.id;
+
     sp.dirtySave = true;
     sp.send({
       type: 'toast',
-      text: sp.state.pinnedQuestId ? `Pinned "${quest.name}" to HUD.` : `Unpinned "${quest.name}".`,
+      text: `Tracking "${label ?? questId}" (${res.ids.length}/${MAX_TRACKED_QUESTS}).`,
       tone: 'info'
     });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleSetDamageSkin(sp: ServerPlayer, skinId: DamageSkinId): void {
@@ -8213,6 +8340,7 @@ export class GameWorld {
     const task = rollSlayerTask(sp.state, this.rng);
     task.assignedAt = nowMs;
     sp.state.slayerTask = task;
+    addTrackedQuest(sp.state, SLAYER_TRACK_ID, { nowMs });
     sp.dirtySave = true;
     sp.send({
       type: 'toast',
@@ -8280,6 +8408,7 @@ export class GameWorld {
     sp.state.slayerPoints = pts - SLAYER_BLOCK_COST;
     sp.state.slayerBlockedMonsters.push(current.monsterTemplateId);
     sp.state.slayerTask = null;
+    removeTrackedQuest(sp.state, SLAYER_TRACK_ID);
     sp.dirtySave = true;
     sp.send({
       type: 'toast',
@@ -10731,9 +10860,12 @@ export class GameWorld {
         counters: {},
         startedAt: nowMs
       };
-      if (!sp.state.pinnedQuestId || quest.storyLine === 'main' || quest.isTutorialQuest) {
-        sp.state.pinnedQuestId = quest.id;
-      }
+      const isPriorityStory = quest.storyLine === 'main' || Boolean(quest.isTutorialQuest);
+      addTrackedQuest(sp.state, quest.id, {
+        front: isPriorityStory,
+        replaceIfFull: isPriorityStory,
+        nowMs
+      });
       this.grantQuestSpecItems(sp, zone, quest.onAcceptItems, nowMs);
       if (startStage > 0 && quest.stages[0]?.id) {
         this.grantQuestSpecItems(sp, zone, quest.onStageItems?.[quest.stages[0].id], nowMs);
@@ -10887,12 +11019,19 @@ export class GameWorld {
       startedAt: prev?.startedAt ?? nowMs,
       completedAt: nowMs
     };
-    if (sp.state.pinnedQuestId === quest.id) {
-      sp.state.pinnedQuestId = null;
-    }
-    if (quest.nextQuestId && QUEST_DEFINITIONS[quest.nextQuestId] && getQuestStatus(sp.state, quest.nextQuestId) === 'not_started') {
-      if (!sp.state.pinnedQuestId || quest.storyLine === 'main') {
-        sp.state.pinnedQuestId = quest.nextQuestId;
+    removeTrackedQuest(sp.state, quest.id);
+    if (
+      quest.nextQuestId &&
+      QUEST_DEFINITIONS[quest.nextQuestId] &&
+      getQuestStatus(sp.state, quest.nextQuestId) === 'not_started'
+    ) {
+      const nextIsMain = quest.storyLine === 'main';
+      if (nextIsMain || getTrackedQuestIds(sp.state).length === 0) {
+        addTrackedQuest(sp.state, quest.nextQuestId, {
+          front: nextIsMain,
+          replaceIfFull: nextIsMain,
+          nowMs
+        });
       }
     }
 
@@ -14685,7 +14824,7 @@ export class GameWorld {
       counters: {},
       startedAt: nowMs
     };
-    sp.state.pinnedQuestId = starter.id;
+    addTrackedQuest(sp.state, starter.id, { front: true, replaceIfFull: true, nowMs });
     sp.dirtySave = true;
     if (zone) {
       this.emitEffect(zone.id, {
@@ -14758,9 +14897,10 @@ export class GameWorld {
     }
 
     const returnedTools = this.collectStarfallPracticeTools(sp.state);
-    if (sp.state.pinnedQuestId && QUEST_DEFINITIONS[sp.state.pinnedQuestId]?.isTutorialQuest) {
-      sp.state.pinnedQuestId = null;
-    }
+    const nonTutorialTracked = getTrackedQuestIds(sp.state).filter(
+      (id) => !QUEST_DEFINITIONS[id]?.isTutorialQuest
+    );
+    setTrackedQuestIds(sp.state, nonTutorialTracked);
 
     // Immediate full control on arrival in Valenhold Haven! (Optional "Welcome to Valenhold" tour awaits at Lyra in the plaza.)
     sp.state.tutorial = {
@@ -24578,6 +24718,7 @@ export class GameWorld {
     const scaled = scaleDailyBountyReward(task.rewardGold, task.rewardXp, sp.state.level);
     const awardedXp = this.scaleCharXp(scaled.xp);
     task.claimed = true;
+    removeTrackedQuest(sp.state, makeBountyTrackId(task.id));
     sp.state.gold += scaled.gold;
     const { leveledUp } = grantCharacterXp(sp.state, awardedXp);
     sp.dirtySave = true;
@@ -24744,6 +24885,7 @@ export class GameWorld {
       claimed: false,
       acceptedAt: nowMs
     });
+    const autoTrackRes = addTrackedQuest(sp.state, makeBoardTrackId(key), { nowMs });
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -24758,7 +24900,7 @@ export class GameWorld {
     });
     sp.send({
       type: 'toast',
-      text: `📜 Accepted "${tpl.title}" (${tpl.areaHint}) — 0/${tpl.target}`,
+      text: `📜 Accepted "${tpl.title}" (${tpl.areaHint}) — 0/${tpl.target}${autoTrackRes.added ? ` • Tracked (${autoTrackRes.ids.length}/${MAX_TRACKED_QUESTS})` : ''}`,
       tone: 'info'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -24805,6 +24947,7 @@ export class GameWorld {
     active.claimed = true;
     state.claimedIds.push(active.id);
     state.activeContracts.splice(activeIdx, 1);
+    removeTrackedQuest(sp.state, makeBoardTrackId(active.id));
     state.completedToday = (state.completedToday ?? 0) + 1;
 
     const scaled = scaleTownBoardReward(tpl, sp.state.level);
@@ -24881,6 +25024,7 @@ export class GameWorld {
     );
     if (idx < 0) return;
     const [removed] = state.activeContracts.splice(idx, 1);
+    removeTrackedQuest(sp.state, makeBoardTrackId(removed.id));
     const tpl = TOWN_BOARD_CONTRACT_BY_ID[removed.templateId];
     sp.dirtySave = true;
     sp.send({

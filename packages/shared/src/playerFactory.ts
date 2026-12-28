@@ -523,6 +523,22 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       parsed.pinnedQuestId = STARFALL_FIRST_QUEST_ID;
     }
   }
+  if (!Array.isArray(parsed.pinnedQuestIds)) {
+    parsed.pinnedQuestIds = parsed.pinnedQuestId ? [parsed.pinnedQuestId] : [];
+  } else {
+    const dedupedPins: string[] = [];
+    for (const rawId of parsed.pinnedQuestIds) {
+      if (typeof rawId === 'string' && rawId.length > 0 && !dedupedPins.includes(rawId)) {
+        dedupedPins.push(rawId);
+        if (dedupedPins.length >= 4) break;
+      }
+    }
+    if (parsed.pinnedQuestId && !dedupedPins.includes(parsed.pinnedQuestId) && dedupedPins.length < 4) {
+      dedupedPins.unshift(parsed.pinnedQuestId);
+    }
+    parsed.pinnedQuestIds = dedupedPins;
+    parsed.pinnedQuestId = dedupedPins[0] ?? null;
+  }
   if (!Array.isArray(parsed.bank)) {
     parsed.bank = [];
   }
@@ -865,6 +881,11 @@ export function createNewPlayer(
       : options?.skipTutorial
         ? 'quest_msq_01_valenhold_call'
         : null,
+    pinnedQuestIds: startOnTutorial
+      ? [STARFALL_FIRST_QUEST_ID]
+      : options?.skipTutorial
+        ? ['quest_msq_01_valenhold_call']
+        : [],
     spellCooldowns: {},
     targetId: null,
     partyId: null,

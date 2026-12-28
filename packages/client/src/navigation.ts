@@ -5,11 +5,14 @@ import {
   SLAYER_POOL_BY_MONSTER,
   STARFALL_CHAPTER_BY_QUEST_ID,
   STARFALL_FINAL_QUEST_ID,
+  TOWN_BOARD_CONTRACT_BY_ID,
+  TOWN_QUEST_BOARDS,
   TUTORIAL_TOWN_STOP_BY_STEP,
   TUTORIAL_ZONE_IDS,
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   ZONE_METADATA,
+  findActiveTownBoardContract,
   getEquippedSkillingTool,
   getJobInstructorNpcId,
   getNextTutorialQuest,
@@ -19,6 +22,7 @@ import {
   isInteriorZone,
   isTutorialZoneId,
   isValenholdTutorialStep,
+  parseTrackedId,
   type PlayerState,
   type ZoneMapData,
   type ZoneSnapshot
@@ -524,9 +528,120 @@ export function resolveActiveNavigationBeacon(
     if (routed) return routed;
   }
 
-  // 3. Pinned Quest Objective
+  // 3. Lead Tracked Quest or Town Board Daily Contract
   if (player.pinnedQuestId) {
-    const quest = QUEST_DEFINITIONS[player.pinnedQuestId];
+    const parsedPin = parseTrackedId(player.pinnedQuestId);
+    if (parsedPin.kind === 'board') {
+      const nowMs = snapshot.serverTime ?? Date.now();
+      const active = findActiveTownBoardContract(player, parsedPin.contractId, nowMs);
+      const tpl = active ? TOWN_BOARD_CONTRACT_BY_ID[active.templateId] : undefined;
+      if (active && tpl) {
+        const board = TOWN_QUEST_BOARDS[active.boardId];
+        if (active.progress >= active.target && board) {
+          const localBoard =
+            snapshot.npcs.find((n) => n.id === board.id) ?? map.npcs.find((n) => n.id === board.id);
+          if (localBoard) {
+            return {
+              x: localBoard.x,
+              y: localBoard.y,
+              label: `Claim: ${tpl.title}`,
+              color: '#4ade80',
+              source: 'quest',
+              targetKind: 'npc',
+              verticalOffsetTiles: getBeaconVerticalOffsetTiles('npc')
+            };
+          }
+          if (board.zoneId !== map.id) {
+            const routed = routeToZonePortal(map, snapshot, board.zoneId, `Claim: ${board.name}`, '#4ade80', 'quest');
+            if (routed) return routed;
+          }
+        } else {
+          const allowedZones = tpl.zoneIds ?? [];
+          const inAllowedZone = allowedZones.length === 0 || allowedZones.includes(map.id);
+          if (inAllowedZone) {
+            if (
+              tpl.kind === 'slay_monsters' ||
+              tpl.kind === 'lair_sweep' ||
+              tpl.kind === 'gather_trophy'
+            ) {
+              const allowedMonIds = tpl.monsterTemplateIds ?? [];
+              let bestMon: { x: number; y: number; name: string } | null = null;
+              let bestDist = Infinity;
+              for (const m of snapshot.monsters) {
+                if (m.hp <= 0) continue;
+                if (allowedMonIds.length > 0 && !allowedMonIds.includes(m.templateId)) continue;
+                const d = Math.hypot(m.x - player.x, m.y - player.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestMon = m;
+                }
+              }
+              if (bestMon) {
+                return {
+                  x: bestMon.x,
+                  y: bestMon.y,
+                  label: `${tpl.title} (${active.progress}/${active.target})`,
+                  color: tpl.kind === 'gather_trophy' ? '#fbbf24' : '#f87171',
+                  source: 'quest',
+                  targetKind: 'monster',
+                  verticalOffsetTiles: getBeaconVerticalOffsetTiles('monster')
+                };
+              }
+            }
+            const boardGatherKind: NavigationBeaconTargetKind | null =
+              tpl.kind === 'gather_fish'
+                ? 'fishing_spot'
+                : tpl.kind === 'chop_tree'
+                  ? 'tree'
+                  : tpl.kind === 'mine_ore'
+                    ? 'ore_vein'
+                    : tpl.kind === 'gather_herb'
+                      ? 'herb_patch'
+                      : tpl.kind === 'gather_essence'
+                        ? 'rune_essence_rock'
+                        : null;
+            if (boardGatherKind) {
+              let bestNode: { x: number; y: number; id?: string } | null = null;
+              let bestDist = Infinity;
+              for (const node of snapshot.resourceNodes) {
+                if (node.kind !== boardGatherKind) continue;
+                if (boardGatherKind !== 'fishing_spot' && (node.hp <= 0 || node.depletedUntil > nowMs)) continue;
+                const d = Math.hypot(node.x - player.x, node.y - player.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestNode = node;
+                }
+              }
+              if (bestNode) {
+                return {
+                  x: bestNode.x,
+                  y: bestNode.y,
+                  label: `${tpl.title} (${active.progress}/${active.target})`,
+                  color: '#34d399',
+                  source: 'quest',
+                  targetKind: boardGatherKind,
+                  verticalOffsetTiles: getBeaconVerticalOffsetTiles(boardGatherKind),
+                  nodeId: bestNode.id
+                };
+              }
+            }
+          } else if (allowedZones[0]) {
+            const zName = WORLD_MAP_ZONE_MAP[allowedZones[0]]?.name ?? allowedZones[0];
+            const routed = routeToZonePortal(
+              map,
+              snapshot,
+              allowedZones[0],
+              `${tpl.title} (${zName})`,
+              '#fbbf24',
+              'quest'
+            );
+            if (routed) return routed;
+          }
+        }
+      }
+    }
+
+    const quest = parsedPin.kind === 'quest' ? QUEST_DEFINITIONS[parsedPin.questId] : undefined;
     if (quest) {
       const resolveNpcId = (rawNpcId: string): string =>
         rawNpcId === 'npc_job_instructor' ? getJobInstructorNpcId(player.classId) : rawNpcId;

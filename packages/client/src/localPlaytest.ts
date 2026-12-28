@@ -3,6 +3,7 @@ import {
   computePlayerStats,
   createItemInstance,
   createNewPlayer,
+  ensureTownBoardState,
   GameWorld,
   generateId,
   getToolBeltSlotForTemplate,
@@ -12,13 +13,17 @@ import {
   getTotalSpentSp,
   getZoneBlueprintById,
   ITEM_TEMPLATES,
+  makeBoardTrackId,
+  makeTownBoardContractKey,
   MOUNT_LIST,
   normalizeActionBars,
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
   PET_LIST,
   QUEST_DEFINITIONS,
+  setTrackedQuestIds,
   skillXpForNext,
+  SLAYER_TRACK_ID,
   STARTER_MAIN_STORY_QUEST_ID,
   xpForNextLevel,
   type CharacterSlotSummary,
@@ -345,7 +350,7 @@ function buildShowcaseHero(config: {
         startedAt: Date.now()
       }
     };
-    player.pinnedQuestId = STARTER_MAIN_STORY_QUEST_ID;
+    setTrackedQuestIds(player, [STARTER_MAIN_STORY_QUEST_ID]);
   }
 
   const stats = computePlayerStats(player);
@@ -823,7 +828,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         quest_tut_04_copper_and_anvil: { status: 'completed', stage: 7, completedAt: Date.now() },
         quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: 1, counters: {}, startedAt: Date.now() }
       };
-      p.pinnedQuestId = 'quest_tut_05_herbs_and_runes';
+      setTrackedQuestIds(p, ['quest_tut_05_herbs_and_runes']);
       const st = computePlayerStats(p);
       p.maxHp = st.maxHp;
       p.hp = st.maxHp;
@@ -933,6 +938,65 @@ class LocalPlaytestStore implements CharacterStore {
           knight.updatedAt = Date.now();
         }
       }
+      if (params.get('ptDailies') === '1') {
+        const knight = this.entries.get('pt_vanguard_knight');
+        if (knight) {
+          const nowMs = Date.now();
+          const tb = ensureTownBoardState(knight.state.townBoard, nowMs);
+          const kSlimes = makeTownBoardContractKey(tb.dateKey, 'board_valenhold', 'vh_slay_meadow_slimes');
+          const kTusks = makeTownBoardContractKey(tb.dateKey, 'board_valenhold', 'vh_trophy_boar_tusks');
+          const kCellar = makeTownBoardContractKey(tb.dateKey, 'board_valenhold', 'vh_lair_mill_cellar');
+          tb.activeContracts = [
+            {
+              id: kSlimes,
+              boardId: 'board_valenhold',
+              templateId: 'vh_slay_meadow_slimes',
+              dateKey: tb.dateKey,
+              progress: 4,
+              target: 10,
+              claimed: false,
+              acceptedAt: nowMs - 60_000
+            },
+            {
+              id: kTusks,
+              boardId: 'board_valenhold',
+              templateId: 'vh_trophy_boar_tusks',
+              dateKey: tb.dateKey,
+              progress: 3,
+              target: 5,
+              claimed: false,
+              acceptedAt: nowMs - 50_000
+            },
+            {
+              id: kCellar,
+              boardId: 'board_valenhold',
+              templateId: 'vh_lair_mill_cellar',
+              dateKey: tb.dateKey,
+              progress: 6,
+              target: 6,
+              claimed: false,
+              acceptedAt: nowMs - 40_000
+            }
+          ];
+          knight.state.townBoard = tb;
+          knight.state.slayerTask = {
+            monsterTemplateId: 'wild_boar',
+            monsterName: 'Wild Boar',
+            zoneId: 'meadows',
+            zoneName: 'Whispering Meadows',
+            required: 12,
+            killed: 7,
+            assignedAt: nowMs - 90_000
+          };
+          setTrackedQuestIds(knight.state, [
+            makeBoardTrackId(kSlimes),
+            makeBoardTrackId(kTusks),
+            SLAYER_TRACK_ID,
+            makeBoardTrackId(kCellar)
+          ]);
+          knight.updatedAt = nowMs;
+        }
+      }
       const preset = params.get('ptPreset');
       if (preset !== 'harbor_ch6' && preset !== 'harbor_depart') return;
       const entry = this.entries.get('pt_starfall_brew');
@@ -978,7 +1042,7 @@ class LocalPlaytestStore implements CharacterStore {
       if (isDepart && p.tutorial) {
         p.tutorial = { ...p.tutorial, step: 'depart', completed: false, skipped: false };
       }
-      p.pinnedQuestId = isDepart ? undefined : 'quest_tut_06_harbor_trial';
+      setTrackedQuestIds(p, isDepart ? [] : ['quest_tut_06_harbor_trial']);
       const st = computePlayerStats(p);
       p.maxHp = st.maxHp;
       p.hp = st.maxHp;

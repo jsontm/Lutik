@@ -767,7 +767,8 @@ export interface PlayerState {
   movementSlots?: [string, string]; // legacy mirror of active bar right-side slots [3, 4] for backwards compatibility
   quickConsumables?: [string, string]; // [Q slot templateId, E slot templateId], defaults to ['health_potion', 'mana_potion']
   quests?: Record<string, QuestProgressRecord>; // compact per-quest progress map (unstarted quests omitted -> 0 bytes)
-  pinnedQuestId?: string | null; // active quest pinned to the HUD mini-tracker
+  pinnedQuestId?: string | null; // lead tracked quest/contract ID (synced with pinnedQuestIds[0] for compass & legacy saves)
+  pinnedQuestIds?: string[]; // up to 4 concurrent HUD-tracked quests, Town Board dailies, bounties, or Slayer task
   damageSkin?: DamageSkinId; // MapleStory-style collectible floating combat number skin
   slayerTask?: SlayerTaskState | null; // active OSRS Slayer assignment
   slayerPoints?: number;
@@ -2100,7 +2101,7 @@ export type ClientMessage =
   | { type: 'sort_inventory' }
   | { type: 'sell_all_junk' }
   | { type: 'sell_all_bag' }
-  | { type: 'pin_quest'; questId: string | null }
+  | { type: 'pin_quest'; questId: string | null; action?: 'toggle' | 'pin' | 'unpin' | 'focus' | 'clear' }
   | { type: 'set_damage_skin'; skinId: DamageSkinId }
   | { type: 'set_combat_feel'; tuning: Partial<CombatFeelTuning> }
   | { type: 'slayer_assign_task' }

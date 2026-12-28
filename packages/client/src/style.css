@@ -4875,7 +4875,7 @@ button {
   }
 
   #game-screen:has(#pinned-quest-hud:not([hidden])) .party-sidebar {
-    top: calc(116px + var(--safe-top));
+    top: calc(54px + var(--quest-tracker-h, 36px) + var(--safe-top));
   }
 
   #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
@@ -5101,7 +5101,13 @@ button {
   }
 
   #game-screen:has(#pinned-quest-hud:not([hidden])) .toast-stack {
-    top: calc(116px + var(--safe-top));
+    top: calc(54px + var(--quest-tracker-h, 36px) + var(--safe-top));
+  }
+
+  #game-screen.has-tall-quest-tracker:has(#pinned-quest-hud:not([hidden])) .toast-stack {
+    top: calc(54px + var(--safe-top));
+    left: calc(230px + var(--safe-left));
+    width: min(208px, calc(100vw - 352px));
   }
 }
 
@@ -10699,156 +10705,512 @@ button {
   padding: 7px 8px;
 }
 
-/* ── QoL Polish Wave (Pinned Quest Card, Gear Compare, Item Locking, Sell Junk, Damage Skins) ── */
+/* ── Multi-Quest & Daily Objective HUD Tracker (up to 4 concurrent quests, dailies & Slayer) ── */
 
 .pinned-quest-hud {
   pointer-events: auto;
   align-self: flex-start;
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 5px;
-  width: fit-content;
-  min-width: 138px;
-  max-width: min(232px, calc(100vw - 148px));
-  margin-top: 2px;
-  padding: 4px 5px 4px 7px;
-  border-radius: 5px;
-  background: rgba(14, 12, 10, 0.58);
-  border: 1px solid rgba(214, 168, 76, 0.3);
-  border-left: 2px solid #facc15;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  width: 244px;
+  max-width: min(252px, calc(100vw - 140px));
+  margin-top: 3px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(24, 19, 14, 0.78) 0%, rgba(14, 11, 9, 0.74) 100%);
+  border: 1px solid rgba(214, 168, 76, 0.36);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 232, 175, 0.12);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+  transition: width 0.16s ease, border-color 0.16s ease;
 }
 
 .pinned-quest-hud[hidden] {
   display: none;
 }
 
-.pinned-quest-open {
+.pinned-quest-hud.is-collapsed {
+  width: fit-content;
+  min-width: 122px;
+}
+
+.pq-header {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(180deg, rgba(214, 168, 76, 0.14) 0%, rgba(214, 168, 76, 0.04) 100%);
+  border-bottom: 1px solid rgba(214, 168, 76, 0.2);
+}
+
+.pinned-quest-hud.is-collapsed .pq-header {
+  border-bottom: none;
+}
+
+.pq-header-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 7px;
+  background: transparent;
+  border: none;
+  color: #f3e4be;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+
+.pq-header-toggle:hover,
+.pq-header-toggle:focus-visible {
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.pq-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pq-header-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.pq-header-label {
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #e6c982;
+}
+
+.pq-slot-pill {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1.5px 4.5px;
+  border-radius: 999px;
+  background: rgba(8, 7, 6, 0.52);
+  border: 1px solid rgba(214, 168, 76, 0.34);
+  color: #fde047;
+}
+
+.pq-ready-pill {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.55rem;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1.5px 4.5px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.28);
+  border: 1px solid rgba(74, 222, 128, 0.52);
+  color: #86efac;
+}
+
+.pq-chevron {
+  font-size: 0.62rem;
+  line-height: 1;
+  color: rgba(235, 214, 162, 0.78);
+  flex-shrink: 0;
+}
+
+.pq-list {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
+  gap: 3px;
+  padding: 4px;
+}
+
+.pq-row {
+  --pq-accent: #d6a84c;
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  border-radius: 5px;
+  background: rgba(255, 246, 228, 0.042);
+  border: 1px solid rgba(255, 240, 206, 0.08);
+  border-left: 3px solid var(--pq-accent);
+  overflow: hidden;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.pq-row:hover {
+  background: rgba(250, 204, 21, 0.09);
+  border-color: rgba(214, 168, 76, 0.28);
+}
+
+.pq-row.cat-slay {
+  --pq-accent: #f87171;
+}
+
+.pq-row.cat-slayer {
+  --pq-accent: #fb7185;
+}
+
+.pq-row.cat-drop {
+  --pq-accent: #fbbf24;
+}
+
+.pq-row.cat-gather {
+  --pq-accent: #34d399;
+}
+
+.pq-row.cat-craft {
+  --pq-accent: #fb923c;
+}
+
+.pq-row.cat-story {
+  --pq-accent: #facc15;
+}
+
+.pq-row.cat-quest {
+  --pq-accent: #d6a84c;
+}
+
+.pq-row.is-primary {
+  background: rgba(250, 204, 21, 0.085);
+  border-color: rgba(250, 204, 21, 0.24);
+}
+
+.pq-row.is-ready {
+  --pq-accent: #4ade80;
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.16) 0%, rgba(22, 163, 74, 0.06) 100%);
+  border-color: rgba(74, 222, 128, 0.34);
+}
+
+.pq-row-main {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 0;
-  background: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px 6px 5px;
+  background: transparent;
   border: none;
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.pinned-quest-title {
-  display: block;
-  width: 100%;
-  font-family: var(--font-display);
-  font-size: 0.66rem;
-  font-weight: 700;
-  line-height: 1.18;
-  color: #fde047;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.pq-row-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.72));
 }
 
-.pinned-quest-obj-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
+.pq-row-icon .px-icon {
+  width: 14px;
+  height: 14px;
 }
 
-.pinned-quest-obj {
+.pq-row-body {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.65rem;
-  line-height: 1.2;
-  color: #f3e9d2;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+}
+
+.pq-row-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pq-badge {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.49rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  padding: 1.5px 3.5px;
+  border-radius: 3px;
+  background: rgba(250, 204, 21, 0.15);
+  color: #fde047;
+  border: 1px solid rgba(250, 204, 21, 0.32);
+}
+
+.pq-badge.cat-slay {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.36);
+}
+
+.pq-badge.cat-slayer {
+  background: rgba(251, 113, 133, 0.18);
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.38);
+}
+
+.pq-badge.cat-drop {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.36);
+}
+
+.pq-badge.cat-gather {
+  background: rgba(52, 211, 153, 0.15);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.34);
+}
+
+.pq-badge.cat-craft {
+  background: rgba(251, 146, 60, 0.16);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.34);
+}
+
+.pq-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 0.63rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #f6ead0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.78);
+}
+
+.pq-row.cat-story .pq-title {
+  color: #fde047;
+}
+
+.pq-row.is-ready .pq-title {
+  color: #bbf7d0;
+}
+
+.pq-row-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pq-obj {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.62rem;
+  line-height: 1.18;
+  color: rgba(235, 224, 200, 0.86);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.pinned-quest-count {
+.pq-row.is-ready .pq-obj {
+  color: #86efac;
+  font-weight: 600;
+}
+
+.pq-count {
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.6rem;
   font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  color: #fde047;
+  line-height: 1.1;
+  padding: 1px 4.5px;
+  border-radius: 3px;
+  background: rgba(7, 6, 5, 0.58);
+  border: 1px solid rgba(255, 232, 175, 0.16);
+  color: #fde68a;
   white-space: nowrap;
 }
 
-.pinned-quest-count[hidden] {
-  display: none;
+.pq-count.is-done {
+  background: rgba(22, 163, 74, 0.28);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #86efac;
 }
 
-.pinned-quest-count.is-done {
-  color: #4ade80;
+.pq-count.is-bumped {
+  animation: pqCountBump 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.pinned-quest-unpin {
+@keyframes pqCountBump {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 rgba(250, 204, 21, 0);
+  }
+  35% {
+    transform: scale(1.18);
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.55);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 rgba(250, 204, 21, 0);
+  }
+}
+
+.pq-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px 3px 4px 0;
   flex-shrink: 0;
-  width: 16px;
-  height: 16px;
+}
+
+.pq-action-btn {
+  width: 15px;
+  height: 14px;
   padding: 0;
-  margin-top: -1px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 3px;
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(214, 200, 174, 0.62);
+  color: rgba(230, 216, 188, 0.72);
   font-size: 0.56rem;
+  line-height: 1;
   cursor: pointer;
+  touch-action: manipulation;
+  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 
-.pinned-quest-unpin:hover {
+.pq-focus-btn:hover,
+.pq-focus-btn:focus-visible {
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.15);
+  border-color: rgba(250, 204, 21, 0.36);
+}
+
+.pq-unpin-btn:hover,
+.pq-unpin-btn:focus-visible {
   color: #f87171;
-  background: rgba(248, 113, 113, 0.14);
-  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.36);
+}
+
+.pq-prog-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(6, 5, 4, 0.62);
+  pointer-events: none;
+}
+
+.pq-prog-fill {
+  display: block;
+  height: 100%;
+  background: var(--pq-accent);
+  opacity: 0.92;
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
 }
 
 #game-screen:has(#pinned-quest-hud:not([hidden])) .party-sidebar,
 #game-screen:has(#pinned-quest-hud:not([hidden])) .toast-stack {
-  top: calc(124px + var(--safe-top));
+  top: calc(62px + var(--quest-tracker-h, 44px) + var(--safe-top));
 }
 
 .is-phone-compact .pinned-quest-hud,
 .pinned-quest-hud.is-compact {
-  min-width: 132px;
-  max-width: min(216px, calc(100vw - 148px));
-  padding: 3px 5px 4px 7px;
+  width: 218px;
+  max-width: min(224px, calc(100vw - 140px));
 }
 
 @media (max-width: 520px), (max-height: 500px) {
   .pinned-quest-hud {
-    min-width: 132px;
-    max-width: min(216px, calc(100vw - 148px));
-    padding: 3px 5px 4px 7px;
-    gap: 4px;
+    width: 218px;
+    max-width: min(224px, calc(100vw - 140px));
+    margin-top: 2px;
   }
 
-  .pinned-quest-title {
-    font-size: 0.61rem;
+  .pinned-quest-hud.is-collapsed {
+    width: fit-content;
+    min-width: 112px;
   }
 
-  .pinned-quest-obj {
-    font-size: 0.61rem;
+  .pq-header-toggle {
+    padding: 2px 6px;
   }
 
-  .pinned-quest-count {
-    font-size: 0.61rem;
+  .pq-header-label {
+    font-size: 0.54rem;
+  }
+
+  .pq-list {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .pq-row-main {
+    gap: 5px;
+    padding: 2.5px 2px 4.5px 4px;
+  }
+
+  .pq-row-icon {
+    width: 13px;
+    height: 13px;
+  }
+
+  .pq-row-icon .px-icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  .pq-badge {
+    font-size: 0.45rem;
+    padding: 1px 3px;
+  }
+
+  .pq-title {
+    font-size: 0.57rem;
+  }
+
+  .pq-obj {
+    font-size: 0.56rem;
+  }
+
+  .pq-count {
+    font-size: 0.55rem;
+    padding: 0.5px 3.5px;
+  }
+
+  .pq-action-btn {
+    width: 14px;
+    height: 12px;
+    font-size: 0.5rem;
+  }
+
+  .pq-prog-track {
+    height: 2px;
   }
 
   #game-screen:has(#pinned-quest-hud:not([hidden])) .party-sidebar,
   #game-screen:has(#pinned-quest-hud:not([hidden])) .toast-stack {
-    top: calc(114px + var(--safe-top));
+    top: calc(54px + var(--quest-tracker-h, 36px) + var(--safe-top));
+  }
+
+  #game-screen.has-tall-quest-tracker:has(#pinned-quest-hud:not([hidden])) .toast-stack {
+    top: calc(54px + var(--safe-top));
+    left: calc(230px + var(--safe-left));
+    width: min(208px, calc(100vw - 352px));
   }
 }
 
@@ -15709,7 +16071,7 @@ button {
 
 #game-screen.is-tablet-touch:has(#pinned-quest-hud:not([hidden])) .party-sidebar,
 #game-screen.is-tablet-touch:has(#pinned-quest-hud:not([hidden])) .toast-stack {
-  top: calc(122px + var(--safe-top));
+  top: calc(84px + var(--quest-tracker-h, 40px) + var(--safe-top));
 }
 
 #game-screen.is-tablet-touch:has(#party-sidebar:not([hidden])) .toast-stack {
