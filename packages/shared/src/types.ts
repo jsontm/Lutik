@@ -1190,9 +1190,13 @@ export interface FishingSessionInfo {
   toolMatched?: boolean;
   /** True when the fishing tool was auto-drawn straight from the hero's inventory bag (leaving combat weapon equipped!) */
   fromBag?: boolean;
-  /** Authoritative escape roll & mastery profile from the Relative Mastery Curve */
+  /** Authoritative two-stage snag + escape rolls & mastery profile from the Relative Mastery Curve */
+  noBiteChance?: number;
+  willMissBite?: boolean;
+  snagChancePct?: number;
   escapeChance?: number;
   willEscape?: boolean;
+  reelSuccessPct?: number;
   masteryBand?: SkillingMasteryBand;
   masteryLabel?: string;
   catchChancePct?: number;
@@ -2240,7 +2244,7 @@ export type ServerMessage =
     }
   | {
       type: 'fishing_end';
-      reason: 'caught' | 'escaped' | 'canceled';
+      reason: 'caught' | 'escaped' | 'missed' | 'canceled';
       fishName?: string;
       xp?: number;
       bagFull?: boolean;

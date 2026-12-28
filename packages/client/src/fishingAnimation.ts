@@ -392,9 +392,19 @@ export function resolveFishingIntroPhase(
   const profile = getFishSpeciesProfile(fishTemplateId);
 
   // Species-flavored tease nibbles during longer waits!
-  // Nibblers/jumpers give two quick taps (~36% & ~64%); heavy predators give one deep slow tug (~56%)!
+  // Medium waits (1.4–4.2s): 2 quick taps (~36% & ~64%) or 1 deep tug (~56%).
+  // Long suspenseful Novice waits (4.2s+): 3 tantalizing taps (~28%, ~56%, ~80%) or 2 deep tugs (~40%, ~74%)!
   let teaseNibble = 0;
-  if (waitSpan >= 1400) {
+  if (waitSpan >= 4200) {
+    const centers = profile.nibbleTaps >= 2 ? [0.28, 0.56, 0.8] : [0.4, 0.74];
+    const halfWin = profile.nibbleTaps >= 2 ? 185 : 240;
+    for (const centerFrac of centers) {
+      const dist = Math.abs(waitElapsed - waitSpan * centerFrac);
+      if (dist < halfWin) {
+        teaseNibble = Math.max(teaseNibble, Math.sin((1 - dist / halfWin) * Math.PI * 0.5));
+      }
+    }
+  } else if (waitSpan >= 1400) {
     if (profile.nibbleTaps >= 2) {
       for (const centerFrac of [0.36, 0.64]) {
         const dist = Math.abs(waitElapsed - waitSpan * centerFrac);
@@ -415,8 +425,8 @@ export function resolveFishingIntroPhase(
 /**
  * Computes the natural organic fight / auto-reel duration (ms) for a hooked fish
  * using the Lv.1–200 Relative Mastery Curve:
- * - Novice (Δ = 0): slow, tense tug-of-war (~2.7s–3.9s) while learning the spot.
- * - Master (Δ = 20+): brisk, confident reel (~1.3s–1.8s)!
+ * - Novice (Δ = 0): slow, tense tug-of-war (~3.5s–5.0s) while learning the spot.
+ * - Master (Δ = 21+): brisk, confident reel (~1.4s–2.1s)!
  */
 export function computeAutoReelDurationMs(
   difficulty: number,
@@ -427,9 +437,9 @@ export function computeAutoReelDurationMs(
   const clampedDiff = Math.max(0.2, Math.min(1, difficulty));
   const rawDelta = Math.max(0, fishingLevel - Math.max(1, spotReqLevel));
   const effectiveDelta = rawDelta + Math.max(0, poleTier - 1) * 3.5;
-  const baseReelMs = 2400 + clampedDiff * 1450;
-  const reelScale = Math.max(0.46, 1 - Math.min(20, effectiveDelta) * 0.027);
-  return Math.round(Math.max(1280, baseReelMs * reelScale));
+  const baseReelMs = 3100 + clampedDiff * 1900;
+  const reelScale = Math.max(0.42, 1 - Math.min(21, effectiveDelta) * 0.028);
+  return Math.round(Math.max(1350, baseReelMs * reelScale));
 }
 
 /**
@@ -438,12 +448,13 @@ export function computeAutoReelDurationMs(
  */
 export function resolveFishingOutroPhase(
   outroElapsedMs: number,
-  outcome: 'caught' | 'escaped'
+  outcome: 'caught' | 'escaped' | 'missed'
 ): { phase: 'catch_leap' | 'bag_stow' | 'escaped'; phaseProgress: number; done: boolean } {
   const t = Math.max(0, outroElapsedMs);
-  if (outcome === 'escaped') {
-    const p = Math.min(1, t / Math.max(1, FISHING_TIMING.escapedMs));
-    return { phase: 'escaped', phaseProgress: p, done: t >= FISHING_TIMING.escapedMs };
+  if (outcome === 'escaped' || outcome === 'missed') {
+    const dur = outcome === 'missed' ? Math.round(FISHING_TIMING.escapedMs * 0.85) : FISHING_TIMING.escapedMs;
+    const p = Math.min(1, t / Math.max(1, dur));
+    return { phase: 'escaped', phaseProgress: p, done: t >= dur };
   }
   if (t < FISHING_TIMING.catchLeapMs) {
     return {
@@ -861,6 +872,44 @@ export function getFishingIntroStatusText(
       return 'Casting into water...';
     case 'wait':
       return 'Waiting for a bite...';
+  }
+}
+
+/**
+ * Concise suspense text flashed briefly when a fish teases the bobber/net during waiting.
+ * Kept strictly <= 26 chars so it fits the slim fishing pill cleanly on mobile & desktop.
+ */
+export function getFishingNibbleStatusText(toolStyle: FishingToolStyle = 'rod'): string {
+  switch (toolStyle) {
+    case 'net':
+      return 'Ripples near the net...';
+    case 'fly_rod':
+      return 'Shadow rising to fly...';
+    case 'spear':
+      return 'Fish darting past...';
+    case 'harpoon':
+      return 'Fin breaking the wake...';
+    default:
+      return 'Nibble... hold steady!';
+  }
+}
+
+/**
+ * Concise outcome text when a cast ends without snagging a fish (Stage 1 missed snag).
+ * Kept strictly <= 26 chars so appending "(+N XP)" still fits cleanly on mobile.
+ */
+export function getFishingMissedStatusText(toolStyle: FishingToolStyle = 'rod'): string {
+  switch (toolStyle) {
+    case 'net':
+      return 'Net came up empty!';
+    case 'fly_rod':
+      return 'Refused the dry fly!';
+    case 'spear':
+      return 'Spear thrust missed!';
+    case 'harpoon':
+      return 'Harpoon glanced off!';
+    default:
+      return 'No bite — reel empty!';
   }
 }
 

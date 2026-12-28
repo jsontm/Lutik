@@ -2514,17 +2514,24 @@ export interface FishingMasteryProfile {
   mastery: RelativeMasteryResult;
   minWaitMs: number;
   spreadWaitMs: number;
+  /** Probability that a cast nibbles/circles and fails to snag a hook or slip into the net. */
+  noBiteChance: number;
+  snagChancePct: number;
+  /** Probability that a hooked fish thrashes free / escapes during the reel fight. */
   escapeChance: number;
+  reelSuccessPct: number;
+  /** Combined overall catch probability: (1 - noBiteChance) * (1 - escapeChance), as a percentage. */
   catchChancePct: number;
   reelDurationMs: number;
 }
 
 /**
- * Computes Fishing wait speed, escape/slip chance, and tug-of-war duration from
- * the Relative Mastery Curve (`Δ = fishingLevel − spotReqLevel` + tool tier bonus):
- * - Δ = 0 (Novice): slow waits (~5.4–9.6s), heavy tug-of-war, ~35–44% slip/escape chance.
- * - Δ = 10–17 (Skilled): crisp waits (~2.4–4.5s), ~5–14% escape chance.
- * - Δ = 18–21+ (Master): snappy waits (~1.5–2.8s), 0% escape (100% catch!).
+ * Computes two-stage Fishing anticipation, snag rate, mid-fight escape rate, and tug-of-war duration
+ * from the Lv.1–200 Relative Mastery Curve (`Δ = fishingLevel − spotReqLevel` + tool tier bonus):
+ * - Δ = 0 (Novice): suspenseful waits (~7.0–13.6s), ~31–41% missed-snag/empty casts, ~41–52% mid-fight
+ *   escapes (~35–42% overall catch rate), and tense ~3.5–5.0s fights!
+ * - Δ = 10–15 (Skilled): steady waits (~3.6–6.8s), ~75–92% overall catch rate.
+ * - Δ = 20+ (Master): snappy waits (~1.85–3.3s), 100% snag & 100% land, crisp ~1.4–2.1s reel!
  */
 export function computeFishingMasteryProfile(opts: {
   fishingLevel: number;
@@ -2537,35 +2544,46 @@ export function computeFishingMasteryProfile(opts: {
   const clampedDiff = Math.max(0.2, Math.min(1, opts.fishDifficulty));
   const styleMult =
     opts.toolStyle === 'net'
-      ? 0.92
+      ? 0.94
       : opts.toolStyle === 'spear'
-        ? 0.97
+        ? 0.98
         : opts.toolStyle === 'fly_rod'
-          ? 1.03
+          ? 1.04
           : opts.toolStyle === 'harpoon'
-            ? 1.1
+            ? 1.12
             : 1.0;
 
-  // Wait curve: 1.00x at Δ=0 down to 0.28x at Δ=20+
-  const waitScale = Math.max(0.28, 1 - Math.min(20, mastery.effectiveDelta) * 0.036);
-  const minWaitMs = Math.round(Math.max(1500, 5400 * waitScale * styleMult));
-  const spreadWaitMs = Math.round(Math.max(1050, 4200 * waitScale * styleMult));
+  // Wait curve: 1.00x at Δ=0 (suspenseful 7–13.6s total) down to 0.24x at Δ=21+ (snappy ~1.85–3.3s)
+  const waitScale = Math.max(0.24, 1 - Math.min(21, mastery.effectiveDelta) * 0.0362);
+  const minWaitMs = Math.round(Math.max(1850, 7400 * waitScale * styleMult));
+  const spreadWaitMs = Math.round(Math.max(1150, 6200 * waitScale * styleMult));
 
-  // Escape curve: ~35% (easy) to ~44% (rare) at Δ=0 -> 0% once mastered (~Δ=18..21)
-  const baseEscape = 0.31 + clampedDiff * 0.14;
-  const escapeChance = Number(Math.max(0, Math.min(0.48, baseEscape - mastery.effectiveDelta * 0.021)).toFixed(3));
-  const catchChancePct = Math.round((1 - escapeChance) * 100);
+  // Stage 1 — Snag / Hook curve: ~31% (easy) to ~42% (rare) empty/missed snags at Δ=0 -> 0% once mastered (~Δ=16..21)
+  const baseNoBite = 0.28 + clampedDiff * 0.14;
+  const noBiteChance = Number(Math.max(0, Math.min(0.42, baseNoBite - mastery.effectiveDelta * 0.02)).toFixed(3));
+  const snagChancePct = Math.round((1 - noBiteChance) * 100);
 
-  // Reel tug-of-war duration: slow & tense at Δ=0 (~2.7–3.9s), brisk at Δ=20+ (~1.3–1.8s)
-  const baseReelMs = 2400 + clampedDiff * 1450;
-  const reelScale = Math.max(0.46, 1 - Math.min(20, mastery.effectiveDelta) * 0.027);
-  const reelDurationMs = Math.round(Math.max(1280, baseReelMs * reelScale));
+  // Stage 2 — Fight / Escape curve: ~41% (easy) to ~54% (rare) mid-fight escapes at Δ=0 -> 0% once mastered (~Δ=17..21)
+  const baseEscape = 0.38 + clampedDiff * 0.16;
+  const escapeChance = Number(Math.max(0, Math.min(0.54, baseEscape - mastery.effectiveDelta * 0.025)).toFixed(3));
+  const reelSuccessPct = Math.round((1 - escapeChance) * 100);
+
+  // Combined chance that a cast both snags a fish AND lands it safely
+  const catchChancePct = Math.round((1 - noBiteChance) * (1 - escapeChance) * 100);
+
+  // Reel tug-of-war duration: tense & weighty at Δ=0 (~3.5–5.0s), crisp & confident at Δ=21+ (~1.4–2.1s)
+  const baseReelMs = 3100 + clampedDiff * 1900;
+  const reelScale = Math.max(0.42, 1 - Math.min(21, mastery.effectiveDelta) * 0.028);
+  const reelDurationMs = Math.round(Math.max(1350, baseReelMs * reelScale));
 
   return {
     mastery,
     minWaitMs,
     spreadWaitMs,
+    noBiteChance,
+    snagChancePct,
     escapeChance,
+    reelSuccessPct,
     catchChancePct,
     reelDurationMs
   };
@@ -2573,8 +2591,8 @@ export function computeFishingMasteryProfile(opts: {
 
 /**
  * Computes relative-mastery swing interval (ms) for Woodcutting, Mining, Herblore & Runecrafting:
- * - At Δ = 0 (brand-new tier, Tier 1 tool): 1.30x slower clumsy rookie swings.
- * - Smoothly tightens down to 0.56x buttery fast veteran swings at Δ = 22+.
+ * - At Δ = 0 (brand-new tier, Tier 1 tool): 1.65x slower deliberate rookie swings.
+ * - Smoothly tightens down to 0.52x buttery fast veteran swings at Δ = 22+ (>3× faster!).
  */
 export function computeGatherSwingIntervalMs(
   baseMs: number,
@@ -2583,8 +2601,8 @@ export function computeGatherSwingIntervalMs(
   toolTier = 1
 ): number {
   const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
-  const paceMult = Math.max(0.56, 1.3 - Math.min(22, mastery.effectiveDelta) * 0.034);
-  return Math.max(480, Math.round(baseMs * paceMult));
+  const paceMult = Math.max(0.52, 1.65 - Math.min(22, mastery.effectiveDelta) * 0.052);
+  return Math.max(460, Math.round(baseMs * paceMult));
 }
 
 /**
@@ -3156,9 +3174,9 @@ export interface GatherMasteryProfile {
 
 /**
  * Relative Mastery probabilities for Woodcutting, Mining, Herblore & Runecrafting:
- * - Δ = 0 (Novice): clumsy ~46–54% glancing blows, rare ~5% heavy 2× hits.
- * - Δ = 10–17 (Skilled): glances drop to ~14–22%, frequent ~20–26% heavy 2× hits.
- * - Δ = 20+ (Master): minimal ~6% glances, strong ~32% heavy 2× breakthroughs!
+ * - Δ = 0 (Novice): clumsy ~58–66% glancing blows (34–42% clean strikes), rare ~4% heavy 2× hits.
+ * - Δ = 10–17 (Skilled): glances drop to ~15–33%, frequent ~19–30% heavy 2× hits.
+ * - Δ = 22+ (Master): minimal ~5% glances (95% clean strikes!), thrilling ~36% heavy 2× breakthroughs!
  */
 export function computeGatherMasteryProfile(
   mode: GatherMode,
@@ -3167,9 +3185,9 @@ export function computeGatherMasteryProfile(
   reqLevel: number
 ): GatherMasteryProfile {
   const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
-  const baseGlance = mode === 'mining' ? 0.54 : mode === 'woodcutting' ? 0.5 : 0.46;
-  const glanceChance = Number(Math.max(0.06, Math.min(0.58, baseGlance - mastery.effectiveDelta * 0.023)).toFixed(3));
-  const heavyChance = Number(Math.max(0.05, Math.min(0.32, 0.05 + mastery.effectiveDelta * 0.013)).toFixed(3));
+  const baseGlance = mode === 'mining' ? 0.66 : mode === 'woodcutting' ? 0.62 : 0.58;
+  const glanceChance = Number(Math.max(0.05, Math.min(0.68, baseGlance - mastery.effectiveDelta * 0.029)).toFixed(3));
+  const heavyChance = Number(Math.max(0.04, Math.min(0.36, 0.04 + mastery.effectiveDelta * 0.015)).toFixed(3));
   const cleanHitPct = Math.round((1 - glanceChance) * 100);
   return { mastery, glanceChance, heavyChance, cleanHitPct };
 }

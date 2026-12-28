@@ -369,6 +369,7 @@ import {
   type EliteAffixId,
   type EmoteId,
   type EquipSlot,
+  type FishingToolStyle,
   type FriendStatusEntry,
   type GearLoadoutPreset,
   type GroundAuraState,
@@ -710,10 +711,13 @@ interface ServerFishingSession {
   sessionId: string;
   nodeId: string;
   fishTemplateId: string;
+  toolStyle: FishingToolStyle;
   xp: number;
   startedAt: number;
   biteDelayMs: number;
   spotReqLevel: number;
+  noBiteChance: number;
+  willMissBite: boolean;
   escapeChance: number;
   willEscape: boolean;
 }
@@ -11817,18 +11821,24 @@ export class GameWorld {
         450,
         Math.round((fishMastery.minWaitMs + this.rng() * fishMastery.spreadWaitMs) / gatherSpeedMult)
       );
-      // Anti-frustration cap: never slip more than 2 bites in a row!
-      const prevEscapes = sp.consecutiveFishEscapes ?? 0;
-      const willEscape = prevEscapes < 2 && fishMastery.escapeChance > 0 && this.rng() < fishMastery.escapeChance;
+      // Anti-frustration cap: never miss/slip more than 3 casts in a row so cold streaks stay exciting, never brutal!
+      const prevMisses = sp.consecutiveFishEscapes ?? 0;
+      const canFailCast = prevMisses < 3;
+      const willMissBite = canFailCast && fishMastery.noBiteChance > 0 && this.rng() < fishMastery.noBiteChance;
+      const willEscape =
+        !willMissBite && canFailCast && fishMastery.escapeChance > 0 && this.rng() < fishMastery.escapeChance;
 
       sp.fishingSession = {
         sessionId,
         nodeId: node.id,
         fishTemplateId: rolled.templateId,
+        toolStyle,
         xp: rolled.xp,
         startedAt: nowMs,
         biteDelayMs,
         spotReqLevel,
+        noBiteChance: fishMastery.noBiteChance,
+        willMissBite,
         escapeChance: fishMastery.escapeChance,
         willEscape
       };
@@ -11858,8 +11868,12 @@ export class GameWorld {
           toolName: pole.item.name,
           toolMatched,
           fromBag: pole.fromBag,
+          noBiteChance: fishMastery.noBiteChance,
+          willMissBite,
+          snagChancePct: fishMastery.snagChancePct,
           escapeChance: fishMastery.escapeChance,
           willEscape,
+          reelSuccessPct: fishMastery.reelSuccessPct,
           masteryBand: fishMastery.mastery.band,
           masteryLabel: fishMastery.mastery.label,
           catchChancePct: fishMastery.catchChancePct
@@ -12062,31 +12076,68 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, false);
 
-    // Live auto-fishing resolves via the server's authoritative Relative Mastery escape roll;
+    // Live auto-fishing resolves via the server's authoritative two-stage Relative Mastery roll
+    // (Stage 1: snagging a bite vs coming up empty; Stage 2: landing vs thrashing free mid-fight);
     // explicit legacy client/test calls respect `success` directly for deterministic testing.
-    const landed = autoRoll ? !session.willEscape : success;
+    const missedSnag = autoRoll && session.willMissBite;
+    const landed = autoRoll ? !session.willMissBite && !session.willEscape : success;
 
     if (!landed) {
       sp.consecutiveFishEscapes = (sp.consecutiveFishEscapes ?? 0) + 1;
-      const learningBaseXp = Math.max(2, Math.round(session.xp * 0.15));
+      const learningBaseXp = Math.max(2, Math.round(session.xp * (missedSnag ? 0.1 : 0.18)));
       const learningXp = this.grantLifeSkillXp(sp, zone, 'fishing', learningBaseXp, nowMs);
       sp.dirtySave = true;
-      this.emitEffect(zone.id, {
-        kind: 'splash',
-        fromX: fx,
-        fromY: fy,
-        toX: fx,
-        toY: fy,
-        text: `SLIPPED!`,
-        color: '#ffb74d',
-        timestamp: nowMs
-      });
-      sp.send({ type: 'fishing_end', reason: 'escaped', xp: learningXp });
-      sp.send({
-        type: 'toast',
-        text: `The fish slipped away! (+${learningXp} Learning XP) — higher Fishing or a better tool improves your catch rate.`,
-        tone: 'warning'
-      });
+      if (missedSnag) {
+        const missCallout =
+          session.toolStyle === 'net'
+            ? 'EMPTY NET!'
+            : session.toolStyle === 'spear'
+              ? 'MISSED!'
+              : session.toolStyle === 'harpoon'
+                ? 'GLANCED!'
+                : 'NO BITE!';
+        const missToast =
+          session.toolStyle === 'net'
+            ? `The shoal darted past your net! (+${learningXp} Learning XP) — higher Fishing or a better net tightens your haul.`
+            : session.toolStyle === 'spear'
+              ? `The fish darted past your spear! (+${learningXp} Learning XP) — higher Fishing steadies your strike.`
+              : `Just a cautious nibble — it swam off without biting! (+${learningXp} Learning XP) — higher Fishing or a better rod hooks more bites.`;
+        this.emitEffect(zone.id, {
+          kind: 'splash',
+          fromX: fx,
+          fromY: fy,
+          toX: fx,
+          toY: fy,
+          text: missCallout,
+          color: '#94a3b8',
+          timestamp: nowMs
+        });
+        sp.send({ type: 'fishing_end', reason: 'missed', xp: learningXp });
+        sp.send({ type: 'toast', text: missToast, tone: 'info' });
+      } else {
+        const slipCallout =
+          session.toolStyle === 'net'
+            ? 'SLIPPED OUT!'
+            : session.toolStyle === 'harpoon'
+              ? 'TORE FREE!'
+              : 'SLIPPED FREE!';
+        this.emitEffect(zone.id, {
+          kind: 'splash',
+          fromX: fx,
+          fromY: fy,
+          toX: fx,
+          toY: fy,
+          text: slipCallout,
+          color: '#ffb74d',
+          timestamp: nowMs
+        });
+        sp.send({ type: 'fishing_end', reason: 'escaped', xp: learningXp });
+        sp.send({
+          type: 'toast',
+          text: `Hooked one, but it thrashed free! (+${learningXp} Learning XP) — higher Fishing or a better tool improves your landing rate.`,
+          tone: 'warning'
+        });
+      }
       return;
     }
 
@@ -18345,8 +18396,8 @@ export class GameWorld {
                 ? sp.state.skills.runecrafting.level
                 : sp.state.skills.woodcutting.level;
         let strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, this.rng);
-        if (strike.outcome === 'glance' && sess.consecutiveGlances >= 2) {
-          strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => 0.5);
+        if (strike.outcome === 'glance' && sess.consecutiveGlances >= 3) {
+          strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => 0.75);
         }
         sess.consecutiveGlances = strike.outcome === 'glance' ? sess.consecutiveGlances + 1 : 0;
         sess.nextChopAt = nowMs + rollGatherIntervalJitter(sess.chopIntervalMs, strike.outcome, this.rng);

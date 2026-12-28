@@ -44,6 +44,8 @@ import {
   FISH_SPECIES_PROFILES,
   getFishingActionButtonLabel,
   getFishingIntroStatusText,
+  getFishingMissedStatusText,
+  getFishingNibbleStatusText,
   getFishingToolPalette,
   getFishSpeciesProfile,
   normalizeFishingBiteDelayMs,
@@ -787,7 +789,53 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(shouldShowFishingSpotLabel({ selfActiveSkill: 'fishing', hasSelfFishingVisual: true, selfFishingSessionActive: true })).toBe(false);
     expect(shouldShowFishingSpotLabel({ selfActiveSkill: 'fishing', hasSelfFishingVisual: false, selfFishingSessionActive: false })).toBe(false);
     expect(shouldShowFishingSpotLabel({ selfActiveSkill: null, hasSelfFishingVisual: true, selfFishingSessionActive: true })).toBe(false);
-    // Brief 320ms auto-recast pause between catches: snapshot is null, sessionActive stays true -> zero label flicker!
+    // Brief auto-recast pause between catches: snapshot is null, sessionActive stays true -> zero label flicker!
     expect(shouldShowFishingSpotLabel({ selfActiveSkill: null, hasSelfFishingVisual: false, selfFishingSessionActive: true })).toBe(false);
+  });
+
+  it('adds multi-nibble long-wait suspense, compact tool-specific nibble/missed status copy, missed outro, and strong Novice-to-Master reel progression', () => {
+    // 1. Long Novice wait (biteDelayMs = 9500 -> waitSpan > 4200ms): 3 quick taps for perch, 2 deep tugs for moonfin
+    const longDelayMs = 9500;
+    const waitSpan = longDelayMs - FISHING_INTRO_TOTAL_MS;
+    expect(waitSpan).toBeGreaterThan(4200);
+    for (const frac of [0.28, 0.56, 0.8]) {
+      const res = resolveFishingIntroPhase(FISHING_INTRO_TOTAL_MS + waitSpan * frac, longDelayMs, 'raw_perch');
+      expect(res.phase).toBe('wait');
+      expect(res.teaseNibble).toBeGreaterThan(0.7);
+    }
+    for (const frac of [0.4, 0.74]) {
+      const res = resolveFishingIntroPhase(FISHING_INTRO_TOTAL_MS + waitSpan * frac, longDelayMs, 'raw_moonfin');
+      expect(res.phase).toBe('wait');
+      expect(res.teaseNibble).toBeGreaterThan(0.7);
+    }
+
+    // 2. All 5 fishing tool styles have unique, slim-pill-safe (<= 26 chars) nibble & missed status messages
+    const styles: FishingToolStyle[] = ['net', 'rod', 'fly_rod', 'spear', 'harpoon'];
+    const nibbleSet = new Set<string>();
+    const missedSet = new Set<string>();
+    for (const style of styles) {
+      const nibble = getFishingNibbleStatusText(style);
+      const missed = getFishingMissedStatusText(style);
+      expect(nibble.length).toBeGreaterThan(5);
+      expect(nibble.length).toBeLessThanOrEqual(26);
+      expect(missed.length).toBeGreaterThan(5);
+      expect(missed.length).toBeLessThanOrEqual(26);
+      nibbleSet.add(nibble);
+      missedSet.add(missed);
+    }
+    expect(nibbleSet.size).toBe(5);
+    expect(missedSet.size).toBe(5);
+
+    // 3. Missed-snag outro maps cleanly to the settle visual and finishes slightly brisker than a mid-fight escape
+    const missedMid = resolveFishingOutroPhase(120, 'missed');
+    expect(missedMid.phase).toBe('escaped');
+    expect(missedMid.done).toBe(false);
+    expect(resolveFishingOutroPhase(FISHING_TIMING.escapedMs, 'missed').done).toBe(true);
+
+    // 4. Novice (Lv.1 T1) reel fights feel substantially longer and tenser than Master (Lv.22 T1)
+    const noviceReelMs = computeAutoReelDurationMs(0.35, 1, 1, 1);
+    const masterReelMs = computeAutoReelDurationMs(0.35, 1, 22, 1);
+    expect(noviceReelMs).toBeGreaterThanOrEqual(3500);
+    expect(masterReelMs).toBeLessThan(noviceReelMs * 0.5);
   });
 });

@@ -689,6 +689,13 @@ class RetroAudio {
     this.beepAt(380, 0.09, 'sine', 0.036, 760, 0);
   }
 
+  playFishNibble(): void {
+    if (!this.canPlay('fish_nibble', 400)) return;
+    // Soft bubbly water-bloop tease when a fish bumps the bobber or brushes the net
+    this.beepAt(this.jitter(360, 0.05), 0.055, 'sine', 0.026, 250, 0);
+    this.beepAt(this.jitter(440, 0.04), 0.04, 'sine', 0.018, 520, 0.055);
+  }
+
   playFishBite(): void {
     if (!this.canPlay('fish_bite', 120)) return;
     this.playSplash();

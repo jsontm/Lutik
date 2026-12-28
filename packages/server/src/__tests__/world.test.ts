@@ -1714,7 +1714,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Subsequent auto-chops fell the tree (hp -> 0, depletedUntil > now), awarding oak_log & Woodcutting XP!
     const wcXpBefore = hero.skills.woodcutting.xp;
-    for (let t = 5300; t <= 10_000 && hero.activeSkill === 'woodcutting'; t += 500) {
+    for (let t = 5300; t <= 16_000 && hero.activeSkill === 'woodcutting'; t += 500) {
       world.tick(t);
     }
     const felledOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
@@ -1725,7 +1725,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.skills.woodcutting.xp).toBeGreaterThan(wcXpBefore);
 
     // Advance past Oak Tree's 16s respawn timer -> regrows cleanly to full durability!
-    world.tick(25_000);
+    world.tick(36_000);
     const regrownOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
     expect(regrownOak.depletedUntil).toBe(0);
     expect(regrownOak.hp).toBe(regrownOak.maxHp);
@@ -1734,13 +1734,13 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 24;
     hero.y = 16;
     msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'campfire_whisperwood' }, 22_100);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'campfire_whisperwood' }, 36_100);
     expect(msgs.some((m) => m.type === 'cooking_open')).toBe(true);
 
     // Master Lv.1 Grilled Silver Perch (Lv.19 = 0% burn) so this end-to-end smoke test cooks cleanly despite rng = 0.25
     hero.skills.cooking.level = 19;
     const cookXpBefore = hero.skills.cooking.xp;
-    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 25_200);
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 36_200);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
     expect(getConsumableQuantity(hero, 'raw_perch')).toBe(0);
     expect(hero.skills.cooking.xp).toBeGreaterThan(cookXpBefore);
@@ -7575,7 +7575,7 @@ describe('Lutik MMORPG Core Systems', () => {
     t += 200;
     world.handleMessage(ranger.id, { type: 'interact_node', nodeId: herbNode.id }, t);
     expect(ranger.activeSkill).toBe('herblore');
-    for (let step = 0; step < 12 && ranger.activeSkill === 'herblore'; step++) {
+    for (let step = 0; step < 40 && ranger.activeSkill === 'herblore'; step++) {
       t += 500;
       world.tick(t);
     }
