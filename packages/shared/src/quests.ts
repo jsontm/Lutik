@@ -4139,13 +4139,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'chop_grove_oak',
-        journalEntry: 'Fresh fish caught! Now chop 4 Oak Trees in Starfall Grove for hearth firewood and spare oak timber for forging.',
-        objectiveLabel: 'Chop 4 Oak Trees in Starfall Grove',
+        journalEntry:
+          'Fresh fish caught! Now chop 4 Oak Logs from the trees in Starfall Grove — each clean swing splits a fresh log before the tree finally falls.',
+        objectiveLabel: 'Chop 4 Oak Logs in Starfall Grove',
         objective: {
           kind: 'chop_tree',
           zoneId: 'tutorial_grove',
           count: 4,
-          targetName: 'Oak Trees'
+          targetName: 'Oak Logs'
         }
       },
       {

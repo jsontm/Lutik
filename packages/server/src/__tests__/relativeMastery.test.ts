@@ -218,4 +218,75 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     expect(end.reason).toBe('escaped');
     expect(end.xp ?? 0).toBeGreaterThanOrEqual(4);
   });
+
+  it('harvests logs while trees stay standing, grants Learning XP on glancing blows, and runs a slower chill AFK woodcutting cadence', async () => {
+    const store = new MemoryCharacterStore();
+    // RNG = 0.70 lands clean Woodcutting hits (> 0.62 glanceChance, < 0.96 heavyChance) with no bonus double log!
+    const world = new GameWorld(store, () => 0.7);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('ChillLumberjack', 'knight', (m) => msgs.push(m), {
+      startOnTutorial: true,
+      skipTutorial: true
+    });
+    hero.skills.woodcutting.level = 1;
+    hero.skills.woodcutting.xp = 0;
+    hero.toolBelt = {
+      axe: createItemInstance('iron_hatchet', { id: 'axe_1' })
+    };
+
+    // Stand beside an Oak Tree right in Valenhold Park
+    const oakNode = OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes!.find((n) => n.kind === 'tree')!;
+    hero.x = oakNode.x;
+    hero.y = oakNode.y + 1;
+
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: oakNode.id }, 1000);
+    const initState = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
+    const initialLogs = initState?.session?.maxHp ?? 0;
+    expect(initialLogs).toBeGreaterThanOrEqual(4); // Multi-log standing timber reserve (organic ±1 toughness!)
+    expect(initState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(3000); // Slow chill Novice AFK rhythm!
+
+    // First clean swing (~1.5s): harvests +1 Oak Log while the tree STILL stands at (initialLogs - 1)!
+    msgs.length = 0;
+    world.tick(2000);
+    const afterFirst = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
+    expect(afterFirst?.session?.hp).toBe(initialLogs - 1);
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(hero.resourcePouches?.log?.oak_log ?? 0).toBe(1);
+    expect(hero.skills.woodcutting.xp).toBeGreaterThanOrEqual(20);
+
+    // Staying AFK harvests the remaining logs before finally felling the tree!
+    for (let t = 3000; t <= 35_000 && hero.activeSkill === 'woodcutting'; t += 500) {
+      world.tick(t);
+    }
+    expect(hero.activeSkill).toBeNull();
+    expect(hero.resourcePouches?.log?.oak_log ?? 0).toBe(initialLogs);
+
+    // Separate glancing-blow check: RNG = 0.05 glances off knotty wood, grants Learning XP, and keeps tree intact!
+    const glanceWorld = new GameWorld(new MemoryCharacterStore(), () => 0.05);
+    const gMsgs: ServerMessage[] = [];
+    const rookie = await glanceWorld.addPlayer('KnottyRookie', 'knight', (m) => gMsgs.push(m), {
+      startOnTutorial: true,
+      skipTutorial: true
+    });
+    rookie.skills.woodcutting.level = 1;
+    rookie.skills.woodcutting.xp = 0;
+    rookie.toolBelt = {
+      axe: createItemInstance('iron_hatchet', { id: 'axe_2' })
+    };
+    rookie.x = oakNode.x;
+    rookie.y = oakNode.y + 1;
+    gMsgs.length = 0;
+    glanceWorld.handleMessage(rookie.id, { type: 'interact_node', nodeId: oakNode.id }, 1000);
+    const glanceInit = gMsgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
+    const glanceStartLogs = glanceInit?.session?.maxHp ?? 0;
+    expect(glanceStartLogs).toBeGreaterThanOrEqual(3);
+    gMsgs.length = 0;
+    glanceWorld.tick(2000);
+    const glanceState = gMsgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
+    expect(glanceState?.session?.lastHitOutcome).toBe('glance');
+    expect(glanceState?.session?.hp).toBe(glanceStartLogs);
+    expect(rookie.resourcePouches?.log?.oak_log ?? 0).toBe(0);
+    expect(rookie.skills.woodcutting.xp).toBeGreaterThan(0);
+  });
 });

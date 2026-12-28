@@ -12275,6 +12275,7 @@ export class GameWorld {
     sp.state.attackDirX = sp.state.aimX;
     sp.state.attackDirY = sp.state.aimY;
 
+    const prevHp = node.hp;
     if (damage > 0) {
       node.hp = Math.max(0, node.hp - damage);
     }
@@ -12292,7 +12293,7 @@ export class GameWorld {
             ? 'SURGE! 2×'
             : 'SIPHON!'
           : isCritChop
-            ? 'TIMBER CRIT!'
+            ? 'CLEAN SPLIT! 2×'
             : 'CHOP!';
     const fallbackColor = isMining
       ? isCritChop
@@ -12320,6 +12321,217 @@ export class GameWorld {
       color: strike?.color ?? fallbackColor,
       timestamp: nowMs
     });
+
+    // Multi-Log Chill AFK Woodcutting:
+    // Every clean chop carves fresh log(s) + XP right while the tree stays standing (just like RuneScape)!
+    // Glancing blows still grant small Learning XP so every swing builds mastery, and the tree only falls
+    // into a regrowing stump once its standing timber reserve (`hp`) runs out!
+    const isWoodcutting = !isMining && !isHerblore && !isRunecrafting;
+    if (isWoodcutting) {
+      const activeChoppers: Array<{ sp: ServerPlayer; axeTier: number; sweetSpotHits: number }> = [];
+      for (const other of this.players.values()) {
+        if (other.woodcutSession?.nodeId === node.id) {
+          activeChoppers.push({
+            sp: other,
+            axeTier: other.woodcutSession.axeTier,
+            sweetSpotHits: other.woodcutSession.sweetSpotHits
+          });
+        }
+      }
+      if (!activeChoppers.some((entry) => entry.sp.state.id === sp.state.id)) {
+        activeChoppers.push({ sp, axeTier: sess.axeTier, sweetSpotHits: sess.sweetSpotHits });
+      }
+      const isCoOp = activeChoppers.length >= 2;
+      const coopXpMult = isCoOp ? 1.15 : 1;
+      const coopSuffix = isCoOp ? ' • Co-op +15% XP!' : '';
+
+      const grantLogsToPlayer = (
+        gSp: ServerPlayer,
+        axeTier: number,
+        carvedCount: number,
+        sweetBonus: boolean,
+        felledTree: boolean
+      ): { overflowQty: number; qty: number; logName: string; xpGain: number } => {
+        const gStats = computePlayerStats(gSp.state, nowMs);
+        const wcLvl = gSp.state.skills.woodcutting.level;
+        const diaryDoubleLogs = hasDiaryPerk(gSp.state, 'whisperwood_double_logs') ? 0.15 : 0;
+        const bonusLogChance =
+          (axeTier - 1) * 0.18 +
+          Math.min(0.28, (wcLvl - 1) * 0.025) +
+          gStats.doubleGatherChance +
+          diaryDoubleLogs;
+        const bonusLog = this.rng() < bonusLogChance ? 1 : 0;
+        const qty = Math.max(1, carvedCount + bonusLog);
+        const baseXpGain = Math.round(treeDef.xp * qty * (sweetBonus ? 1.15 : 1));
+        const xpGain = Math.round(baseXpGain * gStats.gatherXpMultiplier * coopXpMult);
+
+        const stored = this.addRawGatheredItem(gSp.state, treeDef.logTemplateId, qty);
+        const logName = stored.firstItem?.name ?? ITEM_TEMPLATES[treeDef.logTemplateId]?.name ?? treeDef.logTemplateId;
+        if (stored.overflowQty > 0) {
+          for (let o = 0; o < stored.overflowQty; o++) {
+            const drop = createItemInstance(treeDef.logTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+            this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: drop, rarity: drop.rarity, label: drop.name }, nowMs);
+          }
+          this.notifyInventoryFull(gSp, logName, nowMs, true);
+        }
+
+        this.grantLifeSkillXp(gSp, zone, 'woodcutting', xpGain, nowMs);
+        this.incrementDiaryStat(gSp.state, 'logsChopped', qty);
+        this.tryRollPetDrop(gSp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
+        gSp.dirtySave = true;
+
+        const harnessCap = getResourcePouchCapacity(gSp.state.skills.woodcutting.level).capacity;
+        const harnessUsed = getResourcePouchUsed(gSp.state.resourcePouches, 'log');
+        const destHint =
+          stored.storedInPouch > 0 && stored.storedInBag === 0
+            ? ` → Timber Harness ${harnessUsed}/${harnessCap}`
+            : '';
+
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: node.x,
+          fromY: node.y,
+          toX: gSp.state.x,
+          toY: gSp.state.y,
+          text: `+${qty} ${logName}`,
+          color: '#a3e670',
+          timestamp: nowMs
+        });
+        gSp.send({
+          type: 'toast',
+          text: felledTree
+            ? `Felled ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})!`
+            : `Split +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})`,
+          tone: 'success'
+        });
+        gSp.send({
+          type: 'skill_haul',
+          haul: {
+            skill: 'woodcutting',
+            mode: 'gather',
+            templateId: treeDef.logTemplateId,
+            itemName: logName,
+            rarity: stored.firstItem?.rarity ?? ITEM_TEMPLATES[treeDef.logTemplateId]?.defaultRarity ?? 'common',
+            quantity: qty,
+            xp: xpGain,
+            pouchKind: 'log',
+            pouchUsed: harnessUsed,
+            pouchCap: harnessCap,
+            storedInPouch: stored.storedInPouch,
+            storedInBag: stored.storedInBag,
+            bagUsed: gSp.state.inventory.length,
+            bagMax: MAX_INVENTORY_SIZE
+          }
+        });
+        for (let i = 0; i < qty; i++) {
+          this.dispatchQuestEvent(
+            gSp,
+            zone,
+            { kind: 'tree_chopped', logTemplateId: treeDef.logTemplateId, zoneId: zone.id },
+            nowMs
+          );
+        }
+        return { overflowQty: stored.overflowQty, qty, logName, xpGain };
+      };
+
+      // 1. Glancing blow on a standing tree: award small Learning XP & keep swinging AFK!
+      if (damage <= 0) {
+        const gStats = computePlayerStats(sp.state, nowMs);
+        const learningBaseXp = Math.max(2, Math.round(treeDef.xp * 0.12));
+        const learningXp = this.grantLifeSkillXp(sp, zone, 'woodcutting', Math.round(learningBaseXp * gStats.gatherXpMultiplier), nowMs);
+        sp.dirtySave = true;
+        const wcLvlNow = sp.state.skills.woodcutting.level;
+        const wcMasteryNow = computeGatherMasteryProfile('woodcutting', wcLvlNow, sess.axeTier, node.reqLevel);
+        sp.send({
+          type: 'woodcut_state',
+          session: {
+            nodeId: node.id,
+            mode,
+            treeName: treeDef.name,
+            reqLevel: node.reqLevel,
+            logTemplateId: treeDef.logTemplateId,
+            toolTemplateId: sess.toolTemplateId,
+            hp: node.hp,
+            maxHp: node.maxHp,
+            axeTier: sess.axeTier,
+            woodcuttingLevel: wcLvlNow,
+            chopIntervalMs: sess.chopIntervalMs,
+            masteryBand: wcMasteryNow.mastery.band,
+            masteryLabel: wcMasteryNow.mastery.label,
+            cleanHitPct: wcMasteryNow.cleanHitPct,
+            lastActionText: `${strike?.statusHint ?? 'Knotty wood'} (+${learningXp} XP)`,
+            lastHitOutcome: 'glance'
+          }
+        });
+        return;
+      }
+
+      // 2. Clean or Heavy strike! Harvest log(s) immediately while tree stands or as it falls!
+      const carvedLogs = Math.max(1, prevHp - node.hp);
+      const felledNow = node.hp <= 0;
+      const harvest = grantLogsToPlayer(sp, sess.axeTier, carvedLogs, isCritChop || sess.sweetSpotHits > 0, felledNow);
+
+      if (!felledNow) {
+        // Stop AFK chopping cleanly if both Timber Harness and Backpack are completely full!
+        const harnessFull =
+          getResourcePouchUsed(sp.state.resourcePouches, 'log') >=
+          getResourcePouchCapacity(sp.state.skills.woodcutting.level).capacity;
+        const bagFull = sp.state.inventory.length >= MAX_INVENTORY_SIZE;
+        if (harvest.overflowQty > 0 || (harnessFull && bagFull)) {
+          this.cancelActiveSkilling(sp, true);
+          this.sendZoneSnapshotToPlayer(sp, nowMs);
+          return;
+        }
+        const wcLvlNow = sp.state.skills.woodcutting.level;
+        const wcMasteryNow = computeGatherMasteryProfile('woodcutting', wcLvlNow, sess.axeTier, node.reqLevel);
+        sp.send({
+          type: 'woodcut_state',
+          session: {
+            nodeId: node.id,
+            mode,
+            treeName: treeDef.name,
+            reqLevel: node.reqLevel,
+            logTemplateId: treeDef.logTemplateId,
+            toolTemplateId: sess.toolTemplateId,
+            hp: node.hp,
+            maxHp: node.maxHp,
+            axeTier: sess.axeTier,
+            woodcuttingLevel: wcLvlNow,
+            chopIntervalMs: sess.chopIntervalMs,
+            masteryBand: wcMasteryNow.mastery.band,
+            masteryLabel: wcMasteryNow.mastery.label,
+            cleanHitPct: wcMasteryNow.cleanHitPct,
+            lastActionText: isCritChop ? `Clean Split! +${harvest.qty} ${harvest.logName}` : `+${harvest.qty} ${harvest.logName} carved!`,
+            lastHitOutcome: isCritChop ? 'heavy' : 'hit'
+          }
+        });
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
+        return;
+      }
+
+      // 3. Final log felled the tree into a regrowing stump!
+      const rawRespawn = node.respawnMs || treeDef.respawnMs || 18_000;
+      node.depletedUntil = nowMs + Math.round(rawRespawn * (isCoOp ? 0.85 : 1));
+      this.emitEffect(zone.id, {
+        kind: 'chop',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: node.x,
+        toY: node.y,
+        text: 'TIMBER!',
+        color: '#fde047',
+        timestamp: nowMs
+      });
+      for (const entry of activeChoppers) {
+        this.cancelActiveSkilling(entry.sp, true);
+        if (entry.sp.state.id !== sp.state.id) {
+          // Friendly co-op parting log for friends actively chopping alongside you when the tree topples
+          grantLogsToPlayer(entry.sp, entry.axeTier, 1, entry.sweetSpotHits > 0, true);
+        }
+        this.sendZoneSnapshotToPlayer(entry.sp, nowMs);
+      }
+      return;
+    }
 
     if (node.hp > 0) {
       const nodeName = isMining
@@ -12364,8 +12576,7 @@ export class GameWorld {
       return;
     }
 
-    // Node depleted — Co-Op Friendly! Every player actively working this rock/tree/herb/essence node receives
-    // their own full harvest + XP (plus a +15% Co-Op Social XP bonus & faster respawn when 2+ heroes gather together!)
+    // Node depleted (Mining / Herblore / Runecrafting) — Co-Op Friendly!
     const participants: Array<{ sp: ServerPlayer; axeTier: number; sweetSpotHits: number }> = [];
     for (const other of this.players.values()) {
       if (other.woodcutSession?.nodeId === node.id) {
@@ -12589,81 +12800,6 @@ export class GameWorld {
         );
         continue;
       }
-
-      // Tree felled!
-      const wcLvl = gSp.state.skills.woodcutting.level;
-      const diaryDoubleLogs = hasDiaryPerk(gSp.state, 'whisperwood_double_logs') ? 0.15 : 0;
-      const bonusLogChance =
-        (entry.axeTier - 1) * 0.22 +
-        Math.min(0.35, (wcLvl - 1) * 0.035) +
-        gStats.doubleGatherChance +
-        diaryDoubleLogs;
-      const qty = this.rng() < bonusLogChance ? 2 : 1;
-      const baseXpGain = entry.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
-      const xpGain = Math.round(baseXpGain * gStats.gatherXpMultiplier * coopXpMult);
-
-      const stored = this.addRawGatheredItem(gSp.state, treeDef.logTemplateId, qty);
-      const logName = stored.firstItem?.name ?? ITEM_TEMPLATES[treeDef.logTemplateId]?.name ?? treeDef.logTemplateId;
-      if (stored.overflowQty > 0) {
-        for (let o = 0; o < stored.overflowQty; o++) {
-          const drop = createItemInstance(treeDef.logTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
-          this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: drop, rarity: drop.rarity, label: drop.name }, nowMs);
-        }
-        this.notifyInventoryFull(gSp, logName, nowMs, true);
-      }
-
-      this.grantLifeSkillXp(gSp, zone, 'woodcutting', xpGain, nowMs);
-      this.incrementDiaryStat(gSp.state, 'logsChopped', qty);
-      this.tryRollPetDrop(gSp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
-      gSp.dirtySave = true;
-
-      const harnessCap = getResourcePouchCapacity(gSp.state.skills.woodcutting.level).capacity;
-      const harnessUsed = getResourcePouchUsed(gSp.state.resourcePouches, 'log');
-      const destHint =
-        stored.storedInPouch > 0 && stored.storedInBag === 0
-          ? ` → Timber Harness ${harnessUsed}/${harnessCap}`
-          : '';
-
-      this.emitEffect(zone.id, {
-        kind: 'loot',
-        fromX: node.x,
-        fromY: node.y,
-        toX: gSp.state.x,
-        toY: gSp.state.y,
-        text: `+${qty} ${logName}`,
-        color: '#a3e670',
-        timestamp: nowMs
-      });
-      gSp.send({
-        type: 'toast',
-        text: `Chopped ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})!`,
-        tone: 'success'
-      });
-      gSp.send({
-        type: 'skill_haul',
-        haul: {
-          skill: 'woodcutting',
-          mode: 'gather',
-          templateId: treeDef.logTemplateId,
-          itemName: logName,
-          rarity: stored.firstItem?.rarity ?? ITEM_TEMPLATES[treeDef.logTemplateId]?.defaultRarity ?? 'common',
-          quantity: qty,
-          xp: xpGain,
-          pouchKind: 'log',
-          pouchUsed: harnessUsed,
-          pouchCap: harnessCap,
-          storedInPouch: stored.storedInPouch,
-          storedInBag: stored.storedInBag,
-          bagUsed: gSp.state.inventory.length,
-          bagMax: MAX_INVENTORY_SIZE
-        }
-      });
-      this.dispatchQuestEvent(
-        gSp,
-        zone,
-        { kind: 'tree_chopped', logTemplateId: treeDef.logTemplateId, zoneId: zone.id },
-        nowMs
-      );
     }
   }
 

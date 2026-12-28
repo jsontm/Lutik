@@ -1706,26 +1706,27 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.activeSkill).toBe('woodcutting');
     expect(msgs.some((m) => m.type === 'woodcut_state')).toBe(true);
 
-    // Sweet-spot hit drops Oak Tree HP from 3 -> 1
+    // Sweet-spot hit drops Oak Tree standing timber reserve from 4 -> 2 AND immediately awards Oak Logs!
+    const wcXpBefore = hero.skills.woodcutting.xp;
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_oak_1' }, 4200);
     world.tick(4250);
     const midOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
-    expect(midOak.hp).toBe(1);
+    expect(midOak.hp).toBe(2);
+    expect(getConsumableQuantity(hero, 'oak_log') + (hero.resourcePouches?.log?.oak_log ?? 0)).toBeGreaterThanOrEqual(2);
+    expect(hero.skills.woodcutting.xp).toBeGreaterThan(wcXpBefore);
 
-    // Subsequent auto-chops fell the tree (hp -> 0, depletedUntil > now), awarding oak_log & Woodcutting XP!
-    const wcXpBefore = hero.skills.woodcutting.xp;
-    for (let t = 5300; t <= 16_000 && hero.activeSkill === 'woodcutting'; t += 500) {
+    // Subsequent chill AFK auto-chops harvest remaining logs and fell the tree (hp -> 0, depletedUntil > now)!
+    for (let t = 5300; t <= 42_000 && hero.activeSkill === 'woodcutting'; t += 500) {
       world.tick(t);
     }
     const felledOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
     expect(felledOak.hp).toBe(0);
     expect(felledOak.depletedUntil).toBeGreaterThan(5300);
     expect(hero.activeSkill).toBeNull();
-    expect(getConsumableQuantity(hero, 'oak_log')).toBeGreaterThanOrEqual(1);
-    expect(hero.skills.woodcutting.xp).toBeGreaterThan(wcXpBefore);
+    expect(getConsumableQuantity(hero, 'oak_log') + (hero.resourcePouches?.log?.oak_log ?? 0)).toBeGreaterThanOrEqual(4);
 
-    // Advance past Oak Tree's 16s respawn timer -> regrows cleanly to full durability!
-    world.tick(36_000);
+    // Advance past Oak Tree's 18s respawn timer -> regrows cleanly to full standing timber reserve!
+    world.tick(65_000);
     const regrownOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
     expect(regrownOak.depletedUntil).toBe(0);
     expect(regrownOak.hp).toBe(regrownOak.maxHp);
@@ -1734,13 +1735,13 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 24;
     hero.y = 16;
     msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'campfire_whisperwood' }, 36_100);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'campfire_whisperwood' }, 65_100);
     expect(msgs.some((m) => m.type === 'cooking_open')).toBe(true);
 
     // Master Lv.1 Grilled Silver Perch (Lv.19 = 0% burn) so this end-to-end smoke test cooks cleanly despite rng = 0.25
     hero.skills.cooking.level = 19;
     const cookXpBefore = hero.skills.cooking.xp;
-    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 36_200);
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 65_200);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
     expect(getConsumableQuantity(hero, 'raw_perch')).toBe(0);
     expect(hero.skills.cooking.xp).toBeGreaterThan(cookXpBefore);

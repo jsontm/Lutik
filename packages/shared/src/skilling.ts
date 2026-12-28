@@ -350,49 +350,49 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     logTemplateId: 'oak_log',
     reqLevel: 1,
     xp: 26,
-    maxHp: 3,
-    respawnMs: 16_000,
-    baseChopMs: 950
+    maxHp: 4,
+    respawnMs: 18_000,
+    baseChopMs: 2050
   },
   birch_tree: {
     tierId: 'birch_tree',
     name: 'Silver Birch',
     logTemplateId: 'birch_log',
     reqLevel: 12,
-    xp: 62,
-    maxHp: 4,
-    respawnMs: 20_000,
-    baseChopMs: 1050
+    xp: 58,
+    maxHp: 5,
+    respawnMs: 22_000,
+    baseChopMs: 2250
   },
   willow_tree: {
     tierId: 'willow_tree',
     name: 'Weeping Willow',
     logTemplateId: 'willow_log',
     reqLevel: 25,
-    xp: 112,
-    maxHp: 4,
-    respawnMs: 24_000,
-    baseChopMs: 1120
+    xp: 104,
+    maxHp: 6,
+    respawnMs: 26_000,
+    baseChopMs: 2400
   },
   elderwood_tree: {
     tierId: 'elderwood_tree',
     name: 'Ancient Elderwood',
     logTemplateId: 'elderwood_log',
     reqLevel: 55,
-    xp: 210,
-    maxHp: 5,
-    respawnMs: 28_000,
-    baseChopMs: 1200
+    xp: 195,
+    maxHp: 7,
+    respawnMs: 30_000,
+    baseChopMs: 2600
   },
   ashen_tree: {
     tierId: 'ashen_tree',
     name: 'Ashen Ironwood',
     logTemplateId: 'ashen_log',
     reqLevel: 105,
-    xp: 385,
-    maxHp: 6,
-    respawnMs: 30_000,
-    baseChopMs: 1260
+    xp: 360,
+    maxHp: 8,
+    respawnMs: 32_000,
+    baseChopMs: 2800
   }
 };
 

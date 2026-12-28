@@ -666,9 +666,12 @@ export class SkillingMiniGameController {
           ? `Siphoning ${session.treeName}`
           : `Chopping ${session.treeName}`;
     const drawBeatMs = isFreshNode && session.fromBag && (session.toolDrawMs ?? 0) > 0 ? session.toolDrawMs! : 0;
+    const isWoodcutting = !isMining && !isHerblore && !isRunecrafting;
     if (this.wcTitle) {
       const showActionHint =
-        (session.lastHitOutcome === 'glance' || session.lastHitOutcome === 'heavy') &&
+        (session.lastHitOutcome === 'glance' ||
+          session.lastHitOutcome === 'heavy' ||
+          (isWoodcutting && session.lastHitOutcome === 'hit')) &&
         Boolean(session.lastActionText);
       if (drawBeatMs > 0) {
         const shortTool = session.toolName ?? (isMining ? 'Pickaxe' : 'Axe');
@@ -685,11 +688,16 @@ export class SkillingMiniGameController {
       } else {
         this.wcTitle.textContent = showActionHint ? session.lastActionText! : baseTitle;
         this.wcTitle.classList.toggle('is-glance', session.lastHitOutcome === 'glance');
-        this.wcTitle.classList.toggle('is-heavy', session.lastHitOutcome === 'heavy');
+        this.wcTitle.classList.toggle(
+          'is-heavy',
+          session.lastHitOutcome === 'heavy' || (isWoodcutting && session.lastHitOutcome === 'hit')
+        );
       }
     }
     if (this.wcHpText) {
-      this.wcHpText.textContent = `${session.hp}/${session.maxHp}`;
+      this.wcHpText.textContent = isWoodcutting
+        ? `${session.hp}/${session.maxHp} logs`
+        : `${session.hp}/${session.maxHp}`;
     }
     if (this.wcRoot) {
       this.wcRoot.classList.toggle('is-mining', isMining);
