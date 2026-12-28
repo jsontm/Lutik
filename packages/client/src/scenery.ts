@@ -1458,87 +1458,444 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
   props.set('flowers_blue', makeFlowerPatch('#356fb0', '#549ce3', '#bae3ff', '#fff4ad'));
 
   // --- Cozy Enterable Interior Furniture Props ---
-  // Massive gilded iron Royal Bank Vault Door
+  // Grand 64x48 Royal Bank Vault Door (fortified arched steel frame, twin iron hinges, spoked gold wheel & stone lintel)
   props.set(
     'vault_door',
     applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        px(ctx, 3, 2, '#475569', 26, 28);
-        px(ctx, 5, 4, '#64748b', 22, 24);
-        px(ctx, 6, 5, '#94a3b8', 20, 2);
-        // Gold circular locking wheel
-        fillPixelEllipse(ctx, 16, 16, 8, 8, '#b45309');
-        fillPixelEllipse(ctx, 16, 16, 6, 6, '#facc15');
-        fillPixelEllipse(ctx, 16, 16, 3, 3, '#475569');
-        px(ctx, 15, 9, '#fef08a', 2, 14);
-        px(ctx, 9, 15, '#fef08a', 14, 2);
-        // Heavy corner bolts
-        for (const [bx, by] of [
-          [7, 7],
-          [23, 7],
-          [7, 23],
-          [23, 23]
-        ]) {
-          px(ctx, bx, by, '#fde047', 2, 2);
+      makeCanvas(64, 48, (ctx) => {
+        // Carved limestone & brass vault arch surround seated flush on the north bank wall
+        px(ctx, 5, 3, '#a89f8f', 54, 43);
+        px(ctx, 7, 5, '#d6ccb8', 50, 39);
+        px(ctx, 7, 5, '#ede6d6', 50, 3);
+        px(ctx, 5, 42, '#7d7567', 54, 4);
+        // Gilded royal treasury crown header crest above vault frame
+        px(ctx, 21, 2, '#92400e', 22, 7);
+        px(ctx, 22, 3, '#d9a441', 20, 5);
+        px(ctx, 24, 4, '#fef08a', 16, 2);
+        px(ctx, 30, 3, '#b91c1c', 4, 4);
+        // Deep recessed vault frame & heavy forged steel door slab
+        px(ctx, 11, 9, '#1c1f26', 42, 35);
+        px(ctx, 13, 11, '#3b4252', 38, 31);
+        px(ctx, 15, 13, '#535d73', 34, 27);
+        px(ctx, 15, 13, '#7c879e', 34, 2); // top specular bevel
+        px(ctx, 15, 15, '#647087', 12, 24); // left sunlit brushed steel sheen
+        px(ctx, 45, 13, '#2d3340', 4, 27); // right deep shade
+        // Heavy twin forged iron hinges on the left jamb
+        for (const hy of [15, 31]) {
+          px(ctx, 10, hy, '#272c36', 8, 6);
+          px(ctx, 11, hy + 1, '#64748b', 6, 4);
+          px(ctx, 11, hy + 1, '#cbd5e1', 5, 1);
+          px(ctx, 15, hy + 2, '#f59e0b', 2, 2);
         }
+        // Horizontal steel locking bolts engaging right jamb
+        for (const by of [17, 25, 33]) {
+          px(ctx, 47, by, '#94a3b8', 5, 3);
+          px(ctx, 48, by, '#e2e8f0', 3, 1);
+        }
+        // Perimeter brass rivets
+        for (let rx = 17; rx <= 45; rx += 7) {
+          px(ctx, rx, 14, '#fde047', 1, 1);
+          px(ctx, rx, 38, '#d97706', 1, 1);
+        }
+        // Massive circular spoked golden vault combination wheel
+        fillPixelEllipse(ctx, 32, 26, 10, 10, '#1c140f');
+        fillPixelEllipse(ctx, 32, 26, 9, 9, '#92400e');
+        fillPixelEllipse(ctx, 32, 26, 8, 8, '#eab308');
+        fillPixelEllipse(ctx, 32, 26, 6, 6, '#3b4252');
+        // 4 gleaming spokes + central brass hub
+        px(ctx, 31, 18, '#fef08a', 2, 16);
+        px(ctx, 24, 25, '#fef08a', 16, 2);
+        px(ctx, 27, 21, '#facc15', 2, 2);
+        px(ctx, 35, 21, '#facc15', 2, 2);
+        px(ctx, 27, 29, '#d97706', 2, 2);
+        px(ctx, 35, 29, '#d97706', 2, 2);
+        fillPixelEllipse(ctx, 32, 26, 3, 3, '#d97706');
+        px(ctx, 31, 25, '#fef9c3', 2, 2);
+        // Marble vault sill step
+        px(ctx, 9, 43, '#e8dfd0', 46, 3);
+        px(ctx, 10, 43, '#faf6ed', 44, 1);
       }),
       '#141218'
     )
   );
 
-  // Polished mahogany bank teller counter with brass bars
+  // Polished mahogany bank teller counter with cream marble ledge & wrought brass security grille
   props.set(
     'bank_counter',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 0, 12, '#6b3e1f', 32, 17);
-        px(ctx, 0, 11, '#a66838', 32, 4);
-        px(ctx, 0, 11, '#cfa06e', 32, 1);
-        px(ctx, 2, 16, '#4a2912', 28, 10);
-        px(ctx, 3, 17, '#7d4a26', 26, 8);
-        // Vertical brass teller grille bars rising above counter
-        for (let bx = 4; bx <= 26; bx += 6) {
-          px(ctx, bx, 4, '#d97706', 2, 8);
-          px(ctx, bx, 4, '#fde047', 1, 7);
+        // Dark mahogany wainscoting body with recessed carved panel & brass kickplate
+        px(ctx, 0, 14, '#4f2a14', 32, 16);
+        px(ctx, 2, 17, '#33190a', 28, 9);
+        px(ctx, 3, 18, '#6e3d1e', 26, 7);
+        px(ctx, 3, 18, '#8c522b', 26, 1);
+        px(ctx, 0, 28, '#b4781c', 32, 2); // brass toe kickplate
+        px(ctx, 0, 28, '#f5d269', 32, 1);
+        // Polished cream marble teller countertop overhang
+        px(ctx, 0, 10, '#a89a82', 32, 5);
+        px(ctx, 0, 10, '#e8dfd0', 32, 3);
+        px(ctx, 0, 10, '#faf6ed', 32, 1);
+        // Brass filigree teller grille rising cleanly above marble countertop
+        px(ctx, 1, 2, '#92400e', 30, 3);
+        px(ctx, 1, 2, '#eab308', 30, 2);
+        px(ctx, 2, 2, '#fef08a', 28, 1);
+        for (let bx = 4; bx <= 26; bx += 5) {
+          px(ctx, bx, 4, '#b45309', 2, 7);
+          px(ctx, bx, 4, '#fde047', 1, 6);
         }
-        px(ctx, 1, 3, '#f59e0b', 30, 2);
+        // Tiny brass ledger/teller nameplate centered on lower grille rail
+        px(ctx, 11, 8, '#78350f', 10, 3);
+        px(ctx, 12, 9, '#fef08a', 8, 1);
       }),
       '#1f130b'
     )
   );
 
-  // Overflowing Royal Gold Coin Chest
+  // Overflowing Royal Gold Coin Chest with iron strapping & velvet lining
   props.set(
     'coin_chest',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 5, 13, '#78350f', 22, 15);
-        px(ctx, 6, 14, '#a16207', 20, 13);
-        px(ctx, 5, 13, '#f59e0b', 22, 2);
-        px(ctx, 5, 25, '#f59e0b', 22, 2);
+        px(ctx, 5, 13, '#5c2b0e', 22, 15);
+        px(ctx, 6, 14, '#8c4b1c', 20, 13);
+        px(ctx, 6, 14, '#ab6229', 9, 12);
+        px(ctx, 5, 13, '#d97706', 22, 2);
+        px(ctx, 5, 25, '#b45309', 22, 2);
+        px(ctx, 9, 14, '#475569', 2, 12);
+        px(ctx, 21, 14, '#475569', 2, 12);
         px(ctx, 14, 15, '#fde047', 4, 5);
-        // Pile of gleaming gold coins peeking from lid
-        px(ctx, 7, 10, '#facc15', 18, 4);
-        px(ctx, 9, 8, '#fde047', 14, 3);
-        px(ctx, 11, 9, '#fef9c3', 4, 2);
+        px(ctx, 15, 17, '#1c140f', 2, 2);
+        // Pile of gleaming gold coins & jewels peeking from open lid
+        px(ctx, 7, 10, '#d97706', 18, 4);
+        px(ctx, 8, 9, '#facc15', 16, 4);
+        px(ctx, 10, 8, '#fde047', 12, 3);
+        px(ctx, 12, 8, '#fef9c3', 4, 2);
+        px(ctx, 19, 10, '#ef4444', 2, 2);
       }),
       '#1f130a'
     )
   );
 
-  // Tall oak library / ledger bookshelf
+  // Stacked Royal Gold Bullion Ingots & Velvet Coin Pouches (Royal Bank Vault)
+  props.set(
+    'gold_bullion_stack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Low mahogany vault pallet beneath the bullion
+        px(ctx, 4, 23, '#4f2a14', 24, 5);
+        px(ctx, 5, 23, '#7d4623', 22, 2);
+        // Bottom row of gleaming tapered gold bullion bars
+        for (const bx of [6, 13, 20]) {
+          px(ctx, bx, 18, '#b45309', 6, 5);
+          px(ctx, bx + 1, 17, '#eab308', 4, 4);
+          px(ctx, bx + 1, 17, '#fef08a', 3, 1);
+        }
+        // Middle pyramid tier
+        for (const bx of [9, 16]) {
+          px(ctx, bx, 13, '#b45309', 6, 5);
+          px(ctx, bx + 1, 12, '#facc15', 4, 4);
+          px(ctx, bx + 1, 12, '#fef9c3', 3, 1);
+        }
+        // Top crowning gold bar + crimson velvet coin pouch beside pallet
+        px(ctx, 13, 9, '#b45309', 6, 4);
+        px(ctx, 14, 8, '#fde047', 4, 3);
+        px(ctx, 14, 8, '#ffffff', 2, 1);
+        // Tied velvet coin bag on front-left
+        px(ctx, 5, 21, '#7f1d1d', 5, 6);
+        px(ctx, 6, 22, '#b91c1c', 3, 4);
+        px(ctx, 6, 20, '#facc15', 3, 1);
+      }),
+      '#1f130a'
+    )
+  );
+
+  // Polished Mahogany Banking / Scribe Ledger Desk with Open Ledger, Feathered Quill & Banker's Lamp
+  props.set(
+    'ledger_desk',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Carved mahogany desk pedestal & drawer fronts
+        px(ctx, 3, 15, '#4a2612', 26, 13);
+        px(ctx, 4, 16, '#6e3b1c', 10, 10);
+        px(ctx, 18, 16, '#6e3b1c', 10, 10);
+        px(ctx, 14, 17, '#261308', 4, 10); // kneehole shadow
+        px(ctx, 8, 19, '#fde047', 2, 1);
+        px(ctx, 8, 23, '#fde047', 2, 1);
+        px(ctx, 22, 19, '#fde047', 2, 1);
+        px(ctx, 22, 23, '#fde047', 2, 1);
+        // Sunlit 3/4 desktop with green felt writing blotter
+        px(ctx, 2, 10, '#5c3116', 28, 6);
+        px(ctx, 3, 10, '#8f522a', 26, 4);
+        px(ctx, 3, 10, '#ba7643', 26, 1);
+        px(ctx, 7, 11, '#1e5631', 14, 3); // classic green banker's felt mat
+        // Open cream parchment ledger book with ink lines
+        px(ctx, 9, 9, '#f5ecd7', 10, 5);
+        px(ctx, 14, 9, '#b8a88a', 1, 5);
+        px(ctx, 10, 10, '#6b5c47', 3, 1);
+        px(ctx, 10, 12, '#6b5c47', 3, 1);
+        px(ctx, 16, 10, '#6b5c47', 2, 1);
+        // Brass inkwell + white goose-quill feather
+        px(ctx, 20, 10, '#1e293b', 2, 2);
+        px(ctx, 21, 6, '#f8fafc', 2, 4);
+        px(ctx, 22, 5, '#fef9c3', 1, 2);
+        // Iconic emerald-glass banker's desk lamp on left corner
+        px(ctx, 4, 8, '#b45309', 3, 4);
+        px(ctx, 3, 6, '#15803d', 5, 3);
+        px(ctx, 4, 6, '#4ade80', 3, 1);
+        px(ctx, 4, 9, '#fef08a', 3, 1);
+      }),
+      '#1b1008'
+    )
+  );
+
+  // Brass Royal Bank Queue Stanchion with Draped Crimson Velvet Rope
+  props.set(
+    'velvet_stanchion',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Weighted circular brass floor base
+        fillPixelEllipse(ctx, 16, 27, 5, 2, '#92400e');
+        fillPixelEllipse(ctx, 16, 26, 4, 2, '#eab308');
+        // Fluted brass post + gleaming ball finial
+        px(ctx, 15, 11, '#b45309', 2, 15);
+        px(ctx, 15, 11, '#fef08a', 1, 14);
+        fillPixelEllipse(ctx, 16, 10, 2, 2, '#facc15');
+        px(ctx, 15, 9, '#ffffff', 1, 1);
+        // Draped crimson velvet ropes sweeping cleanly to both sides
+        for (let dx = -11; dx <= 11; dx++) {
+          if (Math.abs(dx) < 2) continue;
+          const sag = Math.round(Math.sin((Math.abs(dx) / 11) * Math.PI * 0.72) * 5);
+          const ry = 13 + sag;
+          px(ctx, 16 + dx, ry, '#7f1d1d', 1, 3);
+          px(ctx, 16 + dx, ry, '#dc2626', 1, 1);
+        }
+        // Brass rope clasps
+        px(ctx, 13, 13, '#fde047', 2, 2);
+        px(ctx, 17, 13, '#fde047', 2, 2);
+      }),
+      '#1c140f'
+    )
+  );
+
+  // Warm Carved Oak Provisioner Merchant Sales Counter (No Bank Bars — Cloth Runner & Brass Coin Jar)
+  props.set(
+    'shop_counter',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Warm slatted oak counter front with dark shadow bevel
+        px(ctx, 0, 14, '#6b3e1f', 32, 16);
+        px(ctx, 2, 17, '#4f2c14', 28, 10);
+        px(ctx, 3, 18, '#854e24', 26, 8);
+        px(ctx, 10, 18, '#5c3416', 1, 8);
+        px(ctx, 21, 18, '#5c3416', 1, 8);
+        // Sunlit thick honey-oak countertop slab
+        px(ctx, 0, 9, '#8c5527', 32, 6);
+        px(ctx, 0, 9, '#c48a52', 32, 4);
+        px(ctx, 0, 9, '#e0b07a', 32, 1);
+        // Forest-green stitched merchant cloth scarf draped across center + small brass bell
+        px(ctx, 11, 10, '#225938', 10, 8);
+        px(ctx, 12, 10, '#2f7a4d', 8, 7);
+        px(ctx, 11, 17, '#eab308', 10, 1);
+        px(ctx, 4, 8, '#b45309', 4, 3);
+        px(ctx, 5, 7, '#fde047', 2, 2);
+      }),
+      '#1f130b'
+    )
+  );
+
+  // Stocked General Store Wooden Merchandise Display Rack (Potions, Scrolls, Packs & Lanterns)
+  props.set(
+    'shop_display_rack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Warm oak market shelving cabinet
+        px(ctx, 3, 4, '#5c3416', 26, 25);
+        px(ctx, 4, 5, '#854e24', 24, 23);
+        px(ctx, 5, 7, '#2e1a0c', 22, 19);
+        // Top shelf: crimson health potions, sapphire mana vials & brass lantern
+        px(ctx, 7, 8, '#dc2626', 3, 4);
+        px(ctx, 8, 8, '#fca5a5', 1, 2);
+        px(ctx, 11, 8, '#dc2626', 3, 4);
+        px(ctx, 16, 8, '#2563eb', 3, 4);
+        px(ctx, 17, 8, '#93c5fd', 1, 2);
+        px(ctx, 21, 7, '#d97706', 4, 5);
+        px(ctx, 22, 8, '#fef08a', 2, 3);
+        px(ctx, 4, 12, '#a36532', 24, 2);
+        // Middle shelf: rolled parchment scrolls, folded emerald cloak & leather satchel
+        px(ctx, 7, 15, '#e8dcc0', 6, 3);
+        px(ctx, 9, 15, '#b91c1c', 2, 3);
+        px(ctx, 15, 14, '#22663a', 5, 4);
+        px(ctx, 16, 14, '#4ade80', 3, 1);
+        px(ctx, 21, 14, '#784421', 5, 4);
+        px(ctx, 23, 15, '#fde047', 1, 2);
+        px(ctx, 4, 18, '#a36532', 24, 2);
+        // Bottom shelf: bundled adventuring rope, rations & wooden crate
+        px(ctx, 7, 21, '#c9ab73', 6, 4);
+        px(ctx, 8, 22, '#8f7245', 4, 2);
+        px(ctx, 15, 21, '#9c6234', 10, 4);
+        px(ctx, 16, 22, '#6e421e', 8, 1);
+        px(ctx, 4, 25, '#8c5527', 24, 2);
+      }),
+      '#1b1008'
+    )
+  );
+
+  // Quiet Oak Library Study Table with Stacked Leather Tomes, Open Manuscript & Reading Candle
+  props.set(
+    'study_table',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Sturdy walnut library table legs & apron
+        px(ctx, 3, 11, '#543016', 26, 12);
+        px(ctx, 4, 11, '#854e24', 24, 9);
+        px(ctx, 4, 11, '#ad6d3b', 24, 2);
+        px(ctx, 5, 23, '#422410', 3, 6);
+        px(ctx, 24, 23, '#422410', 3, 6);
+        // Open illuminated manuscript scroll centered on the table
+        px(ctx, 11, 12, '#f5ecd7', 10, 6);
+        px(ctx, 16, 12, '#b8a88a', 1, 6);
+        px(ctx, 12, 13, '#5c4b37', 3, 1);
+        px(ctx, 12, 15, '#5c4b37', 3, 1);
+        px(ctx, 18, 13, '#1d4ed8', 2, 2);
+        // Stack of leather-bound books on left end
+        px(ctx, 5, 13, '#7f1d1d', 5, 3);
+        px(ctx, 6, 11, '#1e3a6e', 4, 3);
+        px(ctx, 6, 11, '#d49b28', 4, 1);
+        // Brass candlestick with warm flame on right end
+        px(ctx, 23, 14, '#b45309', 3, 3);
+        px(ctx, 24, 10, '#fef3c7', 1, 4);
+        px(ctx, 24, 8, '#fde047', 2, 2);
+      }),
+      '#1b1008'
+    )
+  );
+
+  // Cozy Woven Wicker Pet Nest Cushion with Bone Toy & Water Bowl (Pet Sanctuary Playpens)
+  props.set(
+    'pet_bed_nest',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Round woven rattan basket rim
+        fillPixelEllipse(ctx, 14, 18, 10, 7, '#784e27');
+        fillPixelEllipse(ctx, 14, 17, 9, 6, '#b07b46');
+        // Plush warm quilted plaid cushion nestled inside
+        fillPixelEllipse(ctx, 14, 17, 7, 4, '#b9483b');
+        fillPixelEllipse(ctx, 14, 16, 5, 3, '#e07a5f');
+        px(ctx, 12, 15, '#fef3c7', 4, 2);
+        // Little wooden treat bone resting beside cushion
+        px(ctx, 21, 22, '#f5ecd7', 5, 2);
+        px(ctx, 20, 21, '#f5ecd7', 2, 4);
+        px(ctx, 25, 21, '#f5ecd7', 2, 4);
+        // Ceramic sky-blue water bowl on upper-right
+        fillPixelEllipse(ctx, 25, 14, 4, 3, '#475569');
+        fillPixelEllipse(ctx, 25, 13, 3, 2, '#38bdf8');
+        px(ctx, 24, 12, '#e0f2fe', 2, 1);
+      }),
+      '#1c140f'
+    )
+  );
+
+  // Companion Grooming & Care Workbench (Brushes, Ribbons, Treat Jar & Hay Basket)
+  props.set(
+    'pet_grooming_table',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 3, 12, '#5c3619', 26, 12);
+        px(ctx, 4, 12, '#966134', 24, 8);
+        px(ctx, 4, 12, '#bf844e', 24, 2);
+        px(ctx, 5, 24, '#472811', 3, 5);
+        px(ctx, 24, 24, '#472811', 3, 5);
+        // Soft sage grooming mat
+        px(ctx, 6, 13, '#3c7a52', 12, 5);
+        px(ctx, 7, 14, '#5fa375', 10, 3);
+        // Wooden brush & scarlet collar ribbon
+        px(ctx, 9, 14, '#6b3e1f', 4, 2);
+        px(ctx, 14, 15, '#dc2626', 3, 2);
+        // Glass jar of golden pet treats on right corner
+        px(ctx, 20, 10, '#bae6fd', 5, 6);
+        px(ctx, 21, 12, '#eab308', 3, 3);
+        px(ctx, 20, 9, '#784421', 5, 2);
+      }),
+      '#1b1008'
+    )
+  );
+
+  // Royal Boutique Tailor Mannequin Displaying Embroidered Cloak & Velvet Trim
+  props.set(
+    'tailor_mannequin',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Turned oak tripod base & upright spindle
+        px(ctx, 11, 27, '#5c3416', 10, 2);
+        px(ctx, 15, 20, '#784621', 2, 8);
+        // Cream linen dressmaker bust + draped royal plum & gold cloak
+        px(ctx, 12, 8, '#e8dcc8', 8, 12);
+        px(ctx, 10, 10, '#6b21a8', 12, 12);
+        px(ctx, 11, 10, '#9333ea', 5, 11);
+        px(ctx, 15, 10, '#facc15', 2, 11); // vertical gold embroidery trim
+        px(ctx, 10, 20, '#eab308', 12, 2);
+        // Brass neck finial & gilded sash brooch
+        px(ctx, 14, 5, '#d97706', 4, 3);
+        px(ctx, 15, 5, '#fef08a', 2, 1);
+        px(ctx, 15, 12, '#fef08a', 2, 2);
+      }),
+      '#1c1026'
+    )
+  );
+
+  // Sanctuary Apothecary Mortar-and-Pestle Compounding Bench with Glass Alembics & Herbs
+  props.set(
+    'apothecary_bench',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Pale marble-topped oak herbalist worktable
+        px(ctx, 3, 12, '#4f331c', 26, 12);
+        px(ctx, 4, 12, '#cfd8cc', 24, 6);
+        px(ctx, 4, 12, '#edf2eb', 24, 2);
+        px(ctx, 5, 24, '#3d2614', 3, 5);
+        px(ctx, 24, 24, '#3d2614', 3, 5);
+        // Stone mortar & pestle grinding fresh emerald leaves
+        px(ctx, 7, 12, '#64748b', 6, 4);
+        px(ctx, 8, 11, '#22c55e', 4, 2);
+        px(ctx, 11, 8, '#cbd5e1', 2, 4);
+        // Bubbling glass alembic flask & twin remedy vials
+        px(ctx, 16, 10, '#7dd3fc', 4, 6);
+        px(ctx, 17, 13, '#4ade80', 2, 3);
+        px(ctx, 17, 8, '#e0f2fe', 2, 2);
+        px(ctx, 22, 11, '#f43f5e', 3, 5);
+        px(ctx, 23, 12, '#fecdd3', 1, 2);
+      }),
+      '#1a1410'
+    )
+  );
+
+  // Tall Carved Oak Library / Archive Bookshelf with Rich Leather-Bound Medieval Volumes
   props.set(
     'bookshelf',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 4, 3, '#6b3f1d', 24, 26);
-        px(ctx, 6, 5, '#2b190d', 20, 21);
-        const bookCols = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#9333ea', '#0284c7'];
-        for (const shelfY of [6, 13, 20]) {
+        // Carved crown molding & walnut timber bookcase frame
+        px(ctx, 3, 2, '#4a2912', 26, 3);
+        px(ctx, 4, 2, '#7d4a26', 24, 1);
+        px(ctx, 4, 4, '#5c3416', 24, 25);
+        px(ctx, 5, 5, '#784622', 22, 23);
+        px(ctx, 6, 6, '#24140a', 20, 20);
+        // Cohesive leather-bound medieval book spines (oxblood, navy, forest, ochre, walnut, plum)
+        const bookCols = ['#8c2328', '#243c6e', '#265938', '#a67526', '#6b4226', '#5c2c6b'];
+        const spineHi = ['#c4454a', '#4a6ba8', '#468a5c', '#d9a441', '#94623e', '#8c4fa3'];
+        for (const shelfY of [7, 14, 21]) {
           for (let bx = 7, i = 0; bx < 24; bx += 3, i++) {
-            px(ctx, bx, shelfY, bookCols[(i + shelfY) % bookCols.length], 2, 5);
+            const idx = (i + shelfY) % bookCols.length;
+            const h = (i + shelfY) % 3 === 0 ? 4 : 5;
+            const yOff = 5 - h;
+            px(ctx, bx, shelfY + yOff, bookCols[idx], 2, h);
+            px(ctx, bx, shelfY + yOff, spineHi[idx], 1, h);
+            if ((i + shelfY) % 2 === 0) {
+              px(ctx, bx, shelfY + yOff + 1, '#e0bd6c', 2, 1); // gold gilt spine band
+            }
           }
           px(ctx, 5, shelfY + 5, '#8c5527', 22, 2);
+          px(ctx, 5, shelfY + 5, '#b5743c', 22, 1);
         }
       }),
       '#1b1008'

@@ -918,7 +918,22 @@ class LocalPlaytestStore implements CharacterStore {
   private applyUrlPlaytestPreset(): void {
     try {
       if (typeof window === 'undefined') return;
-      const preset = new URLSearchParams(window.location.search).get('ptPreset');
+      const params = new URLSearchParams(window.location.search);
+      const ptZone = params.get('ptZone');
+      if (ptZone) {
+        const bp = getZoneBlueprintById(ptZone);
+        const knight = this.entries.get('pt_vanguard_knight');
+        if (bp && knight) {
+          knight.state.zoneId = bp.map.id;
+          knight.state.x = bp.map.spawnX;
+          knight.state.y = bp.map.spawnY;
+          knight.state.dir = 'up';
+          knight.state.aimX = 0;
+          knight.state.aimY = -1;
+          knight.updatedAt = Date.now();
+        }
+      }
+      const preset = params.get('ptPreset');
       if (preset !== 'harbor_ch6' && preset !== 'harbor_depart') return;
       const entry = this.entries.get('pt_starfall_brew');
       if (!entry) return;

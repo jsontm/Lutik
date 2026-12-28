@@ -26,6 +26,17 @@ export type PropKind =
   | 'shield_banner'
   | 'archery_target'
   | 'bow_rack'
+  // Bespoke Interior Profession Furniture (Royal Bank, General Shop, Library, Pet Sanctuary, Salon & Apothecary)
+  | 'gold_bullion_stack'
+  | 'ledger_desk'
+  | 'velvet_stanchion'
+  | 'shop_counter'
+  | 'shop_display_rack'
+  | 'study_table'
+  | 'pet_bed_nest'
+  | 'pet_grooming_table'
+  | 'tailor_mannequin'
+  | 'apothecary_bench'
   // Mining Quarry & Blacksmith Foundry Life Props
   | 'ore_minecart'
   | 'mine_rail_h'
@@ -228,25 +239,33 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   valenhold_bank: [
     // Massive gilded steel bank vault door centered on the north stone wall
     { kind: 'vault_door', x: 7.5, y: 0.9 },
-    // Mahogany teller counters flanking Vaultkeeper Cedric's teller window
+    // Gleaming gold bullion stacks & royal treasury chests guarded behind the teller line
+    { kind: 'coin_chest', x: 2.0, y: 2.0 },
+    { kind: 'coin_chest', x: 3.2, y: 2.0 },
+    { kind: 'gold_bullion_stack', x: 4.5, y: 2.0 },
+    { kind: 'gold_bullion_stack', x: 10.5, y: 2.0 },
+    { kind: 'coin_chest', x: 11.8, y: 2.0 },
+    { kind: 'coin_chest', x: 13.0, y: 2.0 },
+    // Mahogany & brass teller counters flanking Vaultkeeper Cedric's central teller window
     { kind: 'bank_counter', x: 4.0, y: 5.0 },
     { kind: 'bank_counter', x: 5.0, y: 5.0 },
     { kind: 'bank_counter', x: 6.0, y: 5.0 },
     { kind: 'bank_counter', x: 9.0, y: 5.0 },
     { kind: 'bank_counter', x: 10.0, y: 5.0 },
     { kind: 'bank_counter', x: 11.0, y: 5.0 },
-    // Gleaming treasure chests & ledgers behind the counter and along the hall
-    { kind: 'coin_chest', x: 2.2, y: 2.2 },
-    { kind: 'coin_chest', x: 3.4, y: 2.2 },
-    { kind: 'coin_chest', x: 12.4, y: 2.2 },
-    { kind: 'coin_chest', x: 13.6, y: 2.2 },
-    { kind: 'bookshelf', x: 1.4, y: 7.0 },
-    { kind: 'bookshelf', x: 13.6, y: 7.0 },
-    // Warm flickering brass braziers lighting the bank foyer
-    { kind: 'brazier', x: 5.0, y: 2.0 },
-    { kind: 'brazier', x: 10.0, y: 2.0 },
-    { kind: 'brazier', x: 5.2, y: 9.0 },
-    { kind: 'brazier', x: 9.8, y: 9.0 },
+    // Brass & crimson-velvet queue stanchions flanking the teller waiting zone clear of the marble archway
+    { kind: 'velvet_stanchion', x: 3.4, y: 6.05 },
+    { kind: 'velvet_stanchion', x: 11.6, y: 6.05 },
+    // Private client banking ledger desks & waiting benches along the marble lobby
+    { kind: 'ledger_desk', x: 2.1, y: 7.2 },
+    { kind: 'ledger_desk', x: 12.9, y: 7.2 },
+    { kind: 'town_bench', x: 2.2, y: 9.5 },
+    { kind: 'town_bench', x: 12.8, y: 9.5 },
+    // Warm flickering brass braziers flanking the vault & banking foyer
+    { kind: 'brazier', x: 5.8, y: 1.9 },
+    { kind: 'brazier', x: 9.2, y: 1.9 },
+    { kind: 'brazier', x: 4.8, y: 9.4 },
+    { kind: 'brazier', x: 10.2, y: 9.4 },
     { kind: 'interior_beam_arch', x: 7.5, y: 7.4, spanTiles: 3.4 }
   ],
   valenhold_forge: [
@@ -384,33 +403,54 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 10.0, y: 9.0 }
   ],
   valenhold_sanctuary: [
-    { kind: 'herb_shelf', x: 2.2, y: 2.0 },
-    { kind: 'herb_shelf', x: 10.8, y: 2.0 },
-    { kind: 'bookshelf', x: 2.0, y: 6.2 },
-    { kind: 'bookshelf', x: 11.0, y: 6.2 },
-    { kind: 'brazier', x: 4.5, y: 2.2 },
-    { kind: 'brazier', x: 8.5, y: 2.2 }
+    // Botanical apothecary shelves, herbal mortar-and-pestle compounding benches & quiet recovery seating
+    { kind: 'herb_shelf', x: 2.0, y: 1.8 },
+    { kind: 'herb_shelf', x: 11.0, y: 1.8 },
+    { kind: 'apothecary_bench', x: 2.3, y: 4.5 },
+    { kind: 'apothecary_bench', x: 10.7, y: 4.5 },
+    { kind: 'bookshelf', x: 2.0, y: 7.2 },
+    { kind: 'bookshelf', x: 11.0, y: 7.2 },
+    { kind: 'town_bench', x: 4.0, y: 8.6 },
+    { kind: 'town_bench', x: 9.0, y: 8.6 },
+    { kind: 'brazier', x: 4.5, y: 2.0 },
+    { kind: 'brazier', x: 8.5, y: 2.0 }
   ],
   valenhold_shop: [
-    { kind: 'supply_crates', x: 2.2, y: 2.2 },
-    { kind: 'supply_crates', x: 3.4, y: 2.2 },
-    { kind: 'herb_shelf', x: 6.5, y: 1.8 },
-    { kind: 'coin_chest', x: 10.5, y: 2.2 },
-    { kind: 'bank_counter', x: 4.5, y: 4.8 },
-    { kind: 'bank_counter', x: 5.5, y: 4.8 },
-    { kind: 'bank_counter', x: 7.5, y: 4.8 },
-    { kind: 'bank_counter', x: 8.5, y: 4.8 },
-    { kind: 'brazier', x: 2.2, y: 7.8 },
-    { kind: 'brazier', x: 10.8, y: 7.8 }
+    // Stocked supply storeroom crates, potion rack, coin register & bookkeeping ledger behind the shop counter
+    { kind: 'supply_crates', x: 2.0, y: 1.8 },
+    { kind: 'supply_crates', x: 3.2, y: 1.8 },
+    { kind: 'herb_shelf', x: 6.5, y: 1.5 },
+    { kind: 'coin_chest', x: 9.8, y: 1.8 },
+    { kind: 'supply_crates', x: 11.2, y: 1.8 },
+    { kind: 'ledger_desk', x: 10.8, y: 3.6 },
+    // Warm carved oak merchant sales counter with central browsing window (no bank bars!)
+    { kind: 'shop_counter', x: 4.5, y: 4.4 },
+    { kind: 'shop_counter', x: 5.5, y: 4.4 },
+    { kind: 'shop_counter', x: 7.5, y: 4.4 },
+    { kind: 'shop_counter', x: 8.5, y: 4.4 },
+    // Stocked wooden merchandise display racks & supply barrels lining the shopper aisles
+    { kind: 'shop_display_rack', x: 2.2, y: 6.2 },
+    { kind: 'shop_display_rack', x: 3.6, y: 6.2 },
+    { kind: 'shop_display_rack', x: 9.4, y: 6.2 },
+    { kind: 'shop_display_rack', x: 10.8, y: 6.2 },
+    { kind: 'barrel_cluster', x: 2.0, y: 8.5 },
+    { kind: 'barrel_cluster', x: 11.2, y: 8.5 },
+    { kind: 'brazier', x: 4.4, y: 8.4 },
+    { kind: 'brazier', x: 8.6, y: 8.4 }
   ],
   valenhold_salon: [
-    { kind: 'vanity_mirror', x: 6.5, y: 1.8 },
-    { kind: 'vanity_mirror', x: 3.2, y: 2.2 },
-    { kind: 'vanity_mirror', x: 9.8, y: 2.2 },
-    { kind: 'herb_shelf', x: 2.0, y: 6.2 },
-    { kind: 'bookshelf', x: 11.0, y: 6.2 },
-    { kind: 'brazier', x: 4.5, y: 8.0 },
-    { kind: 'brazier', x: 8.5, y: 8.0 }
+    // Gilt royal vanity mirrors, dressmaker cloak mannequins, dye vial rack & boutique lounge benches
+    { kind: 'vanity_mirror', x: 6.5, y: 1.6 },
+    { kind: 'vanity_mirror', x: 3.0, y: 2.0 },
+    { kind: 'vanity_mirror', x: 10.0, y: 2.0 },
+    { kind: 'tailor_mannequin', x: 2.0, y: 5.1 },
+    { kind: 'tailor_mannequin', x: 11.0, y: 5.1 },
+    { kind: 'tailor_mannequin', x: 2.1, y: 7.6 },
+    { kind: 'herb_shelf', x: 11.0, y: 7.5 },
+    { kind: 'town_bench', x: 4.0, y: 8.6 },
+    { kind: 'town_bench', x: 9.0, y: 8.6 },
+    { kind: 'brazier', x: 4.6, y: 2.2 },
+    { kind: 'brazier', x: 8.4, y: 2.2 }
   ],
   valenhold_wizard_tower: [
     // Luminous starlit summoning circle inlaid directly on the sanctum dais (ground layer — walkable!)
@@ -468,24 +508,29 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   valenhold_pet_sanctuary: [
     // Blossoming wooden garden arbor framing the companion sanctuary aisle
     { kind: 'grove_arbor_arch', x: 7.5, y: 7.2, spanTiles: 3.4 },
+    // Cozy woven wicker pet beds & feeding bowls inside both sunlit grass playpens (groundLayer so pets curl right inside!)
+    { kind: 'pet_bed_nest', x: 2.3, y: 3.9, groundLayer: true },
+    { kind: 'pet_bed_nest', x: 3.6, y: 7.3, groundLayer: true },
+    { kind: 'pet_bed_nest', x: 11.5, y: 3.9, groundLayer: true },
+    { kind: 'pet_bed_nest', x: 12.7, y: 7.3, groundLayer: true },
     // Lush companion playpen flowerbeds & cozy wooden pen rails
-    { kind: 'flowers_gold', x: 2.5, y: 4.4, groundLayer: true },
-    { kind: 'flowers_blue', x: 3.8, y: 6.8, groundLayer: true },
-    { kind: 'flowers_red', x: 11.6, y: 4.6, groundLayer: true },
-    { kind: 'flowers_gold', x: 12.8, y: 6.9, groundLayer: true },
+    { kind: 'flowers_gold', x: 2.5, y: 5.5, groundLayer: true },
+    { kind: 'flowers_blue', x: 3.8, y: 5.0, groundLayer: true },
+    { kind: 'flowers_red', x: 11.6, y: 5.4, groundLayer: true },
+    { kind: 'flowers_gold', x: 12.8, y: 5.1, groundLayer: true },
     { kind: 'fence_h', x: 2.0, y: 8.9 },
     { kind: 'fence_h', x: 3.0, y: 8.9 },
     { kind: 'fence_h', x: 4.0, y: 8.9 },
     { kind: 'fence_h', x: 11.0, y: 8.9 },
     { kind: 'fence_h', x: 12.0, y: 8.9 },
     { kind: 'fence_h', x: 13.0, y: 8.9 },
-    // Companion care herbs, royal stable tack & warm sanctuary braziers
+    // Companion grooming stations, treat shelves, royal stable tack & warm sanctuary braziers
+    { kind: 'pet_grooming_table', x: 5.4, y: 3.6 },
+    { kind: 'pet_grooming_table', x: 10.2, y: 3.6 },
     { kind: 'herb_shelf', x: 5.5, y: 1.7 },
     { kind: 'herb_shelf', x: 10.5, y: 1.7 },
-    { kind: 'supply_crates', x: 2.0, y: 2.1 },
-    { kind: 'supply_crates', x: 13.6, y: 2.1 },
-    { kind: 'brazier', x: 5.4, y: 4.2 },
-    { kind: 'brazier', x: 10.6, y: 4.2 },
+    { kind: 'supply_crates', x: 2.0, y: 2.0 },
+    { kind: 'supply_crates', x: 13.6, y: 2.0 },
     { kind: 'brazier', x: 5.6, y: 9.2 },
     { kind: 'brazier', x: 10.4, y: 9.2 }
   ],
@@ -711,12 +756,14 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'bookshelf', x: 1.5, y: 7.4 },
     { kind: 'bookshelf', x: 14.5, y: 4.5 },
     { kind: 'bookshelf', x: 14.5, y: 7.4 },
-    // Illuminated Bestiary codex pedestals flanking Archivist Aldous
+    // Illuminated Bestiary codex pedestals & archive scribe desks flanking Archivist Aldous
     { kind: 'spell_pedestal', x: 5.4, y: 3.8 },
     { kind: 'spell_pedestal', x: 10.6, y: 3.8 },
-    // Quiet oak reading tables in the west & east study alcoves
-    { kind: 'banquet_table', x: 3.8, y: 6.4 },
-    { kind: 'banquet_table', x: 12.2, y: 6.4 },
+    { kind: 'ledger_desk', x: 3.3, y: 3.2 },
+    { kind: 'ledger_desk', x: 12.7, y: 3.2 },
+    // Quiet oak scholar reading tables stocked with open tomes & parchment scrolls
+    { kind: 'study_table', x: 3.6, y: 6.3 },
+    { kind: 'study_table', x: 11.8, y: 6.3 },
     // Warm brass reading braziers lighting the scholar aisle
     { kind: 'brazier', x: 6.0, y: 2.1 },
     { kind: 'brazier', x: 10.0, y: 2.1 },
@@ -1366,15 +1413,21 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
       // Tight pedestal base so heroes cannot walk into open flames while keeping doorway lanes spacious
       return { minX: px + 0.28, maxX: px + 0.72, minY: py + 0.58, maxY: py + 0.94 };
     case 'bank_counter':
-      // Spans full 1.0 tile horizontally so teller counter segments form a continuous wooden barrier
+    case 'shop_counter':
+      // Spans full 1.0 tile horizontally so counter segments form a continuous solid barrier
       return { minX: px + 0.0, maxX: px + 1.0, minY: py + 0.44, maxY: py + 0.94 };
     case 'vault_door':
       return { minX: px + 0.05, maxX: px + 0.95, minY: py + 0.22, maxY: py + 0.88 };
     case 'banquet_table':
     case 'war_table':
+    case 'ledger_desk':
+    case 'study_table':
+    case 'pet_grooming_table':
+    case 'apothecary_bench':
       return { minX: px + 0.08, maxX: px + 0.92, minY: py + 0.44, maxY: py + 0.94 };
     case 'supply_crates':
     case 'coin_chest':
+    case 'gold_bullion_stack':
     case 'coal_bin':
     case 'ingot_stack':
     case 'ore_minecart':
@@ -1383,15 +1436,20 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
       return { minX: px + 0.14, maxX: px + 0.86, minY: py + 0.48, maxY: py + 0.94 };
     case 'bookshelf':
     case 'herb_shelf':
+    case 'shop_display_rack':
     case 'vanity_mirror':
     case 'weapon_rack':
     case 'bow_rack':
       return { minX: px + 0.14, maxX: px + 0.86, minY: py + 0.42, maxY: py + 0.94 };
     case 'knight_armor_stand':
+    case 'tailor_mannequin':
+    case 'velvet_stanchion':
     case 'spell_pedestal':
     case 'arcane_crystal':
     case 'archery_target':
       return { minX: px + 0.22, maxX: px + 0.78, minY: py + 0.52, maxY: py + 0.94 };
+    case 'pet_bed_nest':
+      return null;
     default:
       return null;
   }

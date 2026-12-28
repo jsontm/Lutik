@@ -123,20 +123,21 @@ function getArchPalette(kind: ArchwayPropKind, zoneId: string): ArchStylePalette
       const isForge = zoneId.includes('forge');
       const isWizard = zoneId.includes('wizard');
       const isBank = zoneId.includes('bank');
+      const isLibrary = zoneId.includes('library');
       return {
-        plinthDark: '#383430',
-        plinthMid: '#5e5850',
-        plinthLight: '#8a8277',
-        pillarDark: isForge ? '#2b2c32' : '#3d2210',
-        pillarMid: isForge ? '#4b4f59' : '#693c1e',
-        pillarLight: isForge ? '#737987' : '#945a31',
-        beamDark: isForge ? '#23252b' : '#361d0d',
-        beamMid: isForge ? '#414652' : '#5e3519',
-        beamLight: isForge ? '#676e7d' : '#87512b',
-        trimDark: isWizard ? '#1e3a8a' : isBank ? '#92400e' : '#78350f',
-        trimMid: isWizard ? '#3b82f6' : isBank ? '#d97706' : '#b45309',
-        trimLight: isWizard ? '#93c5fd' : '#fde047',
-        accent: isWizard ? '#38bdf8' : '#f59e0b',
+        plinthDark: isBank ? '#6b6154' : '#383430',
+        plinthMid: isBank ? '#9e917f' : '#5e5850',
+        plinthLight: isBank ? '#d4c9b6' : '#8a8277',
+        pillarDark: isBank ? '#a89c88' : isForge ? '#2b2c32' : '#3d2210',
+        pillarMid: isBank ? '#d9cfbe' : isForge ? '#4b4f59' : '#693c1e',
+        pillarLight: isBank ? '#f5efe2' : isForge ? '#737987' : '#945a31',
+        beamDark: isBank ? '#8f816d' : isForge ? '#23252b' : isLibrary ? '#291a0f' : '#361d0d',
+        beamMid: isBank ? '#cfc4b0' : isForge ? '#414652' : isLibrary ? '#4f2f19' : '#5e3519',
+        beamLight: isBank ? '#f2ebdc' : isForge ? '#676e7d' : isLibrary ? '#754727' : '#87512b',
+        trimDark: isWizard ? '#1e3a8a' : isBank ? '#92400e' : isLibrary ? '#1e3a6e' : '#78350f',
+        trimMid: isWizard ? '#3b82f6' : isBank ? '#d9a441' : isLibrary ? '#d49b28' : '#b45309',
+        trimLight: isWizard ? '#93c5fd' : '#fef08a',
+        accent: isWizard ? '#38bdf8' : isBank ? '#b91c1c' : '#f59e0b',
         accentBright: isWizard ? '#e0f2fe' : '#fef08a'
       };
     }

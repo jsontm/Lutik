@@ -63,6 +63,12 @@ import {
   type ZoneSnapshot
 } from '@lutik/shared';
 import { drawArchwayOverhead, drawArchwayPillars } from './archwayRenderer';
+import { renderBuildingInteriorArchitecture } from './interiorArchitecture';
+import {
+  drawLivingActivityMicroFx,
+  getLivingActorsForZone,
+  getLivingSanctuaryPetsForZone
+} from './livingTownAndInteriors';
 import {
   drawAnvilWorkpieceOverlay,
   drawCampfirePrepBlock,
@@ -892,36 +898,6 @@ export type TapPickResult =
   | { kind: 'tile'; x: number; y: number };
 
 const ZOOM_STEPS = [1.0, 1.25, 0.82];
-
-const VALENHOLD_PATROL_LOOPS: ReadonlyArray<{
-  waypoints: ReadonlyArray<readonly [number, number]>;
-  periodMs: number;
-  phaseOffset: number;
-  cloak: string;
-}> = [
-  {
-    waypoints: [
-      [18.4, 13.4],
-      [25.6, 13.4],
-      [25.6, 18.6],
-      [18.4, 18.6]
-    ],
-    periodMs: 26_000,
-    phaseOffset: 0,
-    cloak: '#b91c1c'
-  },
-  {
-    waypoints: [
-      [6.4, 13.2],
-      [12.8, 13.2],
-      [12.8, 17.6],
-      [6.4, 17.6]
-    ],
-    periodMs: 22_000,
-    phaseOffset: 0.45,
-    cloak: '#1d4ed8'
-  }
-];
 
 interface GroundDecal {
   x: number;
@@ -4684,62 +4660,151 @@ export class WorldRenderer {
           ctx.restore();
         }
       });
+    }
 
-      // Ambient patrolling Valenhold Town Guards walking peaceful loops around Fountain Plaza & Royal Bank Square
-      for (const patrol of VALENHOLD_PATROL_LOOPS) {
-        const pts = patrol.waypoints;
-        const tNorm = ((now / patrol.periodMs + patrol.phaseOffset) % 1) * pts.length;
-        const segIdx = Math.floor(tNorm) % pts.length;
-        const segT = tNorm - Math.floor(tNorm);
-        const p0 = pts[segIdx];
-        const p1 = pts[(segIdx + 1) % pts.length];
-        // Brief 12% pause at each corner before turning
-        const moveT = segT < 0.12 ? 0 : (segT - 0.12) / 0.88;
-        const gx = p0[0] + (p1[0] - p0[0]) * moveT;
-        const gy = p0[1] + (p1[1] - p0[1]) * moveT;
-        if (gx < minTileX - 2 || gx > maxTileX + 2 || gy < minTileY - 2 || gy > maxTileY + 2) {
-          continue;
-        }
-        const isWalking = segT >= 0.12;
-        const facingLeft = p1[0] < p0[0] - 0.05;
+    // Living Town & Interior Life: Road-Following Town Guards (with day/night watch shifts & lanterns),
+    // Bustling Town Civilians, Working Interior Staff (Bank Clerks, Shopkeepers, Scribes, Groomers, Cooks, Apprentices),
+    // Patrons, and Animated Pet Sanctuary Companions!
+    const livingDayPhase = this.dayNightCycle ? ((Date.now() / 1000) % 1440) / 1440 : 0.35;
+    const livingActors = getLivingActorsForZone(this.map.id, now, livingDayPhase, dayNightNightWeight);
+    for (const actor of livingActors) {
+      const gx = actor.x;
+      const gy = actor.y;
+      if (gx >= minTileX - 2 && gx <= maxTileX + 2 && gy >= minTileY - 2 && gy <= maxTileY + 2) {
         yItems.push({
           sortY: (gy + 0.96) * ts,
           draw: () => {
             const px = gx * ts;
             const py = gy * ts;
-            const guardPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
-            const guardPose: CharacterPose = isWalking
-              ? guardPoses[Math.floor((now / 185) + patrol.phaseOffset * 8) % 4]
-              : 'idle';
-            const guardSprite = getCharacterSprite(
-              'knight',
-              guardPose,
-              {
-                weapon: 'iron_runeblade',
-                offhand: 'aegis_kite',
-                armor: 'squire_hauberk',
-                helm: 'iron_coif',
-                cape: 'traveler_cloak'
-              },
-              { cloakTint: patrol.cloak }
+            const actorSprite = getCharacterSprite(
+              actor.spec.classId,
+              actor.pose,
+              actor.spec.equipped,
+              actor.spec.cosmetics,
+              actor.view5.aimDeg,
+              actor.isAimingWeapon,
+              actor.weaponsSheathed
             );
-            const guardSize = ts * 1.5;
-            const guardX = px - (guardSize - ts) / 2;
-            const guardTopY = py + ts * 0.975 - guardSize * (43.5 / 48);
-            const sharpGuard = this.sharp(guardSprite);
+            const actorSize = ts * 1.5;
+            const actorX = px - (actorSize - ts) / 2;
+            const actorTopY = py + ts * 0.975 - actorSize * (43.5 / 48);
+            const sharpActor = this.sharp(actorSprite);
             this.drawGroundedContactShadow(ctx, px + ts * 0.5, py + ts * 0.96, ts * 0.28);
             ctx.save();
-            if (facingLeft) {
-              ctx.translate(guardX + guardSize, guardTopY);
+            if (actor.view5.flipX) {
+              ctx.translate(actorX + actorSize, actorTopY);
               ctx.scale(-1, 1);
-              ctx.drawImage(sharpGuard, 0, 0, guardSize, guardSize);
+              ctx.drawImage(sharpActor, 0, 0, actorSize, actorSize);
             } else {
-              ctx.drawImage(sharpGuard, guardX, guardTopY, guardSize, guardSize);
+              ctx.drawImage(sharpActor, actorX, actorTopY, actorSize, actorSize);
             }
             ctx.restore();
+
+            // Night-watch guards carry a warm handheld brass watch-lantern illuminating the boulevard!
+            if (actor.carriesLantern) {
+              const lanternX = px + ts * (actor.view5.flipX ? 0.24 : 0.76);
+              const lanternY = py + ts * 0.42;
+              ctx.save();
+              ctx.fillStyle = '#1c140f';
+              ctx.fillRect(Math.round(lanternX) - 2, Math.round(lanternY) - 2, 5, 6);
+              ctx.fillStyle = '#f59e0b';
+              ctx.fillRect(Math.round(lanternX) - 1, Math.round(lanternY) - 1, 3, 4);
+              ctx.fillStyle = '#fef9c3';
+              ctx.fillRect(Math.round(lanternX) - 1, Math.round(lanternY), 2, 2);
+              ctx.restore();
+              const lanternHalo = this.getGlowSprite('guard_lantern_glow', [
+                [0, 'rgba(255, 240, 184, 0.52)'],
+                [0.45, 'rgba(245, 166, 62, 0.22)'],
+                [1, 'rgba(245, 166, 62, 0)']
+              ]);
+              this.deferredAdditiveHalos.push({
+                sprite: lanternHalo,
+                wx: lanternX,
+                wy: lanternY,
+                radius: ts * 1.28,
+                alpha: Math.min(0.88, 0.45 + dayNightNightWeight * 0.45)
+              });
+            }
+
+            if (actor.activity) {
+              drawLivingActivityMicroFx(ctx, actor, px + ts * 0.5, actorTopY, ts, now);
+            }
           }
         });
       }
+
+      // Companion pet trotting happily behind town civilians (e.g. Lina & her Valen Pup!)
+      if (actor.companionPetState) {
+        const cp = actor.companionPetState;
+        if (cp.x >= minTileX - 2 && cp.x <= maxTileX + 2 && cp.y >= minTileY - 2 && cp.y <= maxTileY + 2) {
+          const petCanvas = getPetSpriteCanvas(cp.petId, cp.pose, cp.view);
+          const sharpPet = this.sharp(petCanvas);
+          const petW = ts * 0.78;
+          const petH = petW * (20 / 24);
+          const petCenterX = (cp.x + 0.5) * ts;
+          const petDrawX = petCenterX - petW / 2;
+          const petGroundY = (cp.y + 0.94) * ts;
+          const drawTop = petGroundY - petH * 0.94;
+          yItems.push({
+            sortY: petGroundY,
+            draw: () => {
+              this.drawGroundedContactShadow(ctx, petCenterX, petGroundY, ts * 0.2, 0.85);
+              ctx.save();
+              if (cp.flipX) {
+                ctx.translate(petDrawX + petW, drawTop);
+                ctx.scale(-1, 1);
+                ctx.drawImage(sharpPet, 0, 0, petW, petH);
+              } else {
+                ctx.drawImage(sharpPet, petDrawX, drawTop, petW, petH);
+              }
+              ctx.restore();
+            }
+          });
+        }
+      }
+    }
+
+    // Live frolicking & napping companion pets inside Valenhold Pet Sanctuary's grass playpens!
+    const sanctuaryPets = getLivingSanctuaryPetsForZone(this.map.id, now);
+    for (const sp of sanctuaryPets) {
+      if (sp.x < minTileX - 2 || sp.x > maxTileX + 2 || sp.y < minTileY - 2 || sp.y > maxTileY + 2) {
+        continue;
+      }
+      const petCanvas = getPetSpriteCanvas(sp.spec.petId, sp.pose, sp.view);
+      const sharpPet = this.sharp(petCanvas);
+      const petW = ts * 0.82;
+      const petH = petW * (20 / 24);
+      const petCenterX = (sp.x + 0.5) * ts;
+      const petDrawX = petCenterX - petW / 2;
+      const petGroundY = (sp.y + 0.94) * ts;
+      const drawTop = petGroundY - petH * 0.94;
+      yItems.push({
+        sortY: petGroundY,
+        draw: () => {
+          this.drawGroundedContactShadow(ctx, petCenterX, petGroundY, ts * 0.22, 0.85);
+          ctx.save();
+          if (sp.flipX) {
+            ctx.translate(petDrawX + petW, drawTop);
+            ctx.scale(-1, 1);
+            ctx.drawImage(sharpPet, 0, 0, petW, petH);
+          } else {
+            ctx.drawImage(sharpPet, petDrawX, drawTop, petW, petH);
+          }
+          ctx.restore();
+          if (sp.isSleeping) {
+            const zPhase = (now / 1500 + sp.spec.phaseOffsetMs * 0.001) % 1;
+            const zAlpha = Math.sin(zPhase * Math.PI) * 0.78;
+            if (zAlpha > 0.1) {
+              ctx.save();
+              ctx.globalAlpha = zAlpha;
+              ctx.font = 'bold 10px monospace';
+              ctx.fillStyle = '#fef9c3';
+              ctx.fillText('z', Math.round(petCenterX + 4), Math.round(drawTop - zPhase * 9));
+              ctx.restore();
+            }
+          }
+        }
+      });
     }
 
     // Moored Caravel Foreground Mast, Shrouds & Billowing Sail (seated directly into deck mast collar at y=shipY+1.2375*ts!)
@@ -4871,7 +4936,7 @@ export class WorldRenderer {
           prop.kind === 'flower_planter';
         const flipProp = canMirrorProp && ((hash2d(seedX, seedY, 97) + standingKindIdx) & 1) === 1;
         const isVault = prop.kind === 'vault_door';
-        const isCounter = prop.kind === 'bank_counter';
+        const isCounter = prop.kind === 'bank_counter' || prop.kind === 'shop_counter';
         const isProportionalProp =
           prop.kind === 'street_lamp' ||
           prop.kind === 'market_stall' ||
@@ -4889,6 +4954,14 @@ export class WorldRenderer {
           prop.kind === 'stump' ||
           prop.kind === 'rock' ||
           prop.kind === 'coin_chest' ||
+          prop.kind === 'gold_bullion_stack' ||
+          prop.kind === 'ledger_desk' ||
+          prop.kind === 'velvet_stanchion' ||
+          prop.kind === 'shop_display_rack' ||
+          prop.kind === 'study_table' ||
+          prop.kind === 'pet_grooming_table' ||
+          prop.kind === 'tailor_mannequin' ||
+          prop.kind === 'apothecary_bench' ||
           prop.kind === 'supply_crates' ||
           prop.kind === 'banquet_table' ||
           prop.kind === 'arcane_crystal' ||
@@ -4909,11 +4982,11 @@ export class WorldRenderer {
             const propDrawX = prop.x * ts;
             let propDrawY = prop.y * ts;
             if (isVault) {
-              const scale = 1.24;
-              const drawW = ts * scale;
-              const drawH = ts * scale;
+              const drawW = ts * 2.15;
+              const drawH = ts * 1.6;
               const drawX = (prop.x + 0.5) * ts - drawW / 2;
-              const drawY = (prop.y + 0.5) * ts - drawH * 0.55;
+              const drawY = (prop.y + 0.5) * ts - drawH * 0.72;
+              this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, drawY + drawH - 2, drawW * 0.44);
               ctx.drawImage(this.sharp(img), drawX, drawY, drawW, drawH);
             } else if (prop.kind === 'shield_banner') {
               // Grounded contact shadow under stone pedestal; only the middle cloth band flutters in the breeze
@@ -20067,82 +20140,94 @@ export class WorldRenderer {
         }
       }
     } else {
-      // Building interiors stay crisp rectangular architectural rooms
-      const drawAutoEdge = (
-        x: number,
-        y: number,
-        overlays: EdgeOverlaySet,
-        matches: (neighbor: TileType | null) => boolean,
-        cornerAlsoMatches?: (neighbor: TileType | null) => boolean
-      ): void => {
-        const nt = effectiveGroundAt(x, y - 1);
-        const st = effectiveGroundAt(x, y + 1);
-        const wt = effectiveGroundAt(x - 1, y);
-        const et = effectiveGroundAt(x + 1, y);
-        const n = matches(nt);
-        const s = matches(st);
-        const w = matches(wt);
-        const e = matches(et);
-        const nc = n || Boolean(cornerAlsoMatches?.(nt));
-        const sc = s || Boolean(cornerAlsoMatches?.(st));
-        const wc = w || Boolean(cornerAlsoMatches?.(wt));
-        const ec = e || Boolean(cornerAlsoMatches?.(et));
-        const dx = x * ts;
-        const dy = y * ts;
-        const dw = ts + 0.5;
-        if (n) cctx.drawImage(overlays.n, dx, dy, dw, dw);
-        if (s) cctx.drawImage(overlays.s, dx, dy, dw, dw);
-        if (w) cctx.drawImage(overlays.w, dx, dy, dw, dw);
-        if (e) cctx.drawImage(overlays.e, dx, dy, dw, dw);
-        if ((n && wc) || (w && nc)) cctx.drawImage(overlays.inNW, dx, dy, dw, dw);
-        if ((n && ec) || (e && nc)) cctx.drawImage(overlays.inNE, dx, dy, dw, dw);
-        if ((s && wc) || (w && sc)) cctx.drawImage(overlays.inSW, dx, dy, dw, dw);
-        if ((s && ec) || (e && sc)) cctx.drawImage(overlays.inSE, dx, dy, dw, dw);
-        if (!n && !w && matches(effectiveGroundAt(x - 1, y - 1))) cctx.drawImage(overlays.nw, dx, dy, dw, dw);
-        if (!n && !e && matches(effectiveGroundAt(x + 1, y - 1))) cctx.drawImage(overlays.ne, dx, dy, dw, dw);
-        if (!s && !w && matches(effectiveGroundAt(x - 1, y + 1))) cctx.drawImage(overlays.sw, dx, dy, dw, dw);
-        if (!s && !e && matches(effectiveGroundAt(x + 1, y + 1))) cctx.drawImage(overlays.se, dx, dy, dw, dw);
-      };
+      // Bespoke 16-bit architectural floors, woven carpets, wainscoted walls & arched sunlit windows for buildings;
+      // subterranean micro-lairs fall through to the crisp cave/cellar tile renderer below.
+      const bakedBuildingInterior = renderBuildingInteriorArchitecture(
+        cctx,
+        this.map,
+        ts,
+        (ax, ay, tile) => {
+          this.terrainAnimatedTiles.push({ x: ax, y: ay, tile });
+        }
+      );
 
-      for (let y = 0; y < this.map.height; y++) {
-        for (let x = 0; x < this.map.width; x++) {
-          const groundTile = effectiveGroundAt(x, y);
-          if (!groundTile) continue;
+      if (!bakedBuildingInterior) {
+        const drawAutoEdge = (
+          x: number,
+          y: number,
+          overlays: EdgeOverlaySet,
+          matches: (neighbor: TileType | null) => boolean,
+          cornerAlsoMatches?: (neighbor: TileType | null) => boolean
+        ): void => {
+          const nt = effectiveGroundAt(x, y - 1);
+          const st = effectiveGroundAt(x, y + 1);
+          const wt = effectiveGroundAt(x - 1, y);
+          const et = effectiveGroundAt(x + 1, y);
+          const n = matches(nt);
+          const s = matches(st);
+          const w = matches(wt);
+          const e = matches(et);
+          const nc = n || Boolean(cornerAlsoMatches?.(nt));
+          const sc = s || Boolean(cornerAlsoMatches?.(st));
+          const wc = w || Boolean(cornerAlsoMatches?.(wt));
+          const ec = e || Boolean(cornerAlsoMatches?.(et));
+          const dx = x * ts;
+          const dy = y * ts;
+          const dw = ts + 0.5;
+          if (n) cctx.drawImage(overlays.n, dx, dy, dw, dw);
+          if (s) cctx.drawImage(overlays.s, dx, dy, dw, dw);
+          if (w) cctx.drawImage(overlays.w, dx, dy, dw, dw);
+          if (e) cctx.drawImage(overlays.e, dx, dy, dw, dw);
+          if ((n && wc) || (w && nc)) cctx.drawImage(overlays.inNW, dx, dy, dw, dw);
+          if ((n && ec) || (e && nc)) cctx.drawImage(overlays.inNE, dx, dy, dw, dw);
+          if ((s && wc) || (w && sc)) cctx.drawImage(overlays.inSW, dx, dy, dw, dw);
+          if ((s && ec) || (e && sc)) cctx.drawImage(overlays.inSE, dx, dy, dw, dw);
+          if (!n && !w && matches(effectiveGroundAt(x - 1, y - 1))) cctx.drawImage(overlays.nw, dx, dy, dw, dw);
+          if (!n && !e && matches(effectiveGroundAt(x + 1, y - 1))) cctx.drawImage(overlays.ne, dx, dy, dw, dw);
+          if (!s && !w && matches(effectiveGroundAt(x - 1, y + 1))) cctx.drawImage(overlays.sw, dx, dy, dw, dw);
+          if (!s && !e && matches(effectiveGroundAt(x + 1, y + 1))) cctx.drawImage(overlays.se, dx, dy, dw, dw);
+        };
 
-          if (groundTile === 'fountain') {
-            const stoneVars = tileAtlas.variants.get('stone');
-            if (stoneVars && stoneVars.length > 0) {
-              cctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
-            }
-          } else if (groundTile === 'water') {
-            this.terrainAnimatedTiles.push({ x, y, tile: 'water' });
-          } else {
-            const variants = tileAtlas.variants.get(groundTile);
-            if (variants && variants.length > 0) {
-              const tileImg = variants[hash2d(x, y, 17) % variants.length];
-              cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
-            }
-            if (groundTile === 'lava_crack') {
-              this.terrainAnimatedTiles.push({ x, y, tile: 'lava_crack' });
-            }
-          }
+        for (let y = 0; y < this.map.height; y++) {
+          for (let x = 0; x < this.map.width; x++) {
+            const groundTile = effectiveGroundAt(x, y);
+            if (!groundTile) continue;
 
-          if (groundTile === 'sand') {
-            drawAutoEdge(x, y, tileAtlas.grassOverSand, isGrassGround);
-            drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
-          } else if (groundTile === 'path') {
-            drawAutoEdge(x, y, tileAtlas.sandOverDirt, isSandGround, isGrassGround);
-            drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
-            drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
-          } else if (groundTile === 'stone') {
-            drawAutoEdge(x, y, tileAtlas.sandOverStone, isSandGround);
-            drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround, isGrassGround);
-            drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
-            drawAutoEdge(x, y, tileAtlas.snowOverStone, isSnowGround);
-          } else if (groundTile === 'grass' || groundTile === 'tree') {
-            drawAutoEdge(x, y, tileAtlas.snowOverGrass, isSnowGround);
-          } else if (groundTile === 'ice') {
-            drawAutoEdge(x, y, tileAtlas.snowOverIce, isSnowGround);
+            if (groundTile === 'fountain') {
+              const stoneVars = tileAtlas.variants.get('stone');
+              if (stoneVars && stoneVars.length > 0) {
+                cctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
+              }
+            } else if (groundTile === 'water') {
+              this.terrainAnimatedTiles.push({ x, y, tile: 'water' });
+            } else {
+              const variants = tileAtlas.variants.get(groundTile);
+              if (variants && variants.length > 0) {
+                const tileImg = variants[hash2d(x, y, 17) % variants.length];
+                cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+              }
+              if (groundTile === 'lava_crack') {
+                this.terrainAnimatedTiles.push({ x, y, tile: 'lava_crack' });
+              }
+            }
+
+            if (groundTile === 'sand') {
+              drawAutoEdge(x, y, tileAtlas.grassOverSand, isGrassGround);
+              drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
+            } else if (groundTile === 'path') {
+              drawAutoEdge(x, y, tileAtlas.sandOverDirt, isSandGround, isGrassGround);
+              drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
+              drawAutoEdge(x, y, tileAtlas.snowOverDirt, isSnowGround);
+            } else if (groundTile === 'stone') {
+              drawAutoEdge(x, y, tileAtlas.sandOverStone, isSandGround);
+              drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround, isGrassGround);
+              drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
+              drawAutoEdge(x, y, tileAtlas.snowOverStone, isSnowGround);
+            } else if (groundTile === 'grass' || groundTile === 'tree') {
+              drawAutoEdge(x, y, tileAtlas.snowOverGrass, isSnowGround);
+            } else if (groundTile === 'ice') {
+              drawAutoEdge(x, y, tileAtlas.snowOverIce, isSnowGround);
+            }
           }
         }
       }
