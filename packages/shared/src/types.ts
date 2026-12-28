@@ -2182,6 +2182,8 @@ export type ServerMessage =
       selfDelta?: boolean;
       snapshotDelta?: boolean;
       ackMoveSeq?: number;
+      /** Milliseconds the server has integrated since applying ackMoveSeq (enables exact RTT-independent replay) */
+      ackMoveElapsedMs?: number;
       snapshot: ZoneSnapshot;
       parties?: PartyState[];
       guild?: GuildState | null;

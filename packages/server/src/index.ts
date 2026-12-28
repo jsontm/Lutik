@@ -522,6 +522,10 @@ export function createLutikServer(options?: CreateServerOptions) {
     }
   });
 
+  server.on('connection', (socket) => {
+    socket.setNoDelay(true);
+  });
+
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const wsAlive = new WeakMap<WebSocket, boolean>();
   const accountAuthLocks = new Map<string, Promise<void>>();
@@ -543,7 +547,8 @@ export function createLutikServer(options?: CreateServerOptions) {
   }, 20_000);
   heartbeatTimer.unref?.();
 
-  wss.on('connection', (ws: WebSocket) => {
+  wss.on('connection', (ws: WebSocket, req) => {
+    req?.socket?.setNoDelay?.(true);
     let boundPlayerId: string | null = null;
     let socketClosed = false;
     wsAlive.set(ws, true);

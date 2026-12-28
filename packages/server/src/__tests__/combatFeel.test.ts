@@ -1115,7 +1115,51 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     expect(hero.x - startX).toBeCloseTo(expectedDelta, 3);
     expect(hero.y - startY).toBeCloseTo(expectedDelta, 3);
   });
+
+  it('emits exact ackMoveElapsedMs on both 20Hz tick snapshots and mid-tick action snapshots without double-stepping', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('AckElapsedHero', 'knight', (m) => msgs.push(m));
+    hero.x = 22;
+    hero.y = 17;
+
+    world.tick(1000);
+    const startX = hero.x;
+    msgs.length = 0;
+
+    // Player starts walking East at t = 1020ms
+    world.handleMessage(hero.id, { type: 'move_stick', vx: 1, vy: 0, seq: 1 }, 1020);
+
+    // Mid-tick action snapshot at t = 1045ms (25ms after seq=1, BEFORE the 1050ms tick!)
+    // Triggers sendZoneSnapshotToPlayer without tickCache
+    world.handleMessage(hero.id, { type: 'set_combat_feel', tuning: DEFAULT_WEIGHTY_COMBAT_FEEL }, 1045);
+    const midTickStates = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+    expect(midTickStates.length).toBeGreaterThanOrEqual(1);
+    const midSnap = midTickStates[midTickStates.length - 1];
+    expect(midSnap.ackMoveSeq).toBe(1);
+    expect(midSnap.ackMoveElapsedMs).toBe(25);
+    expect(midSnap.self.x - startX).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.025, 3);
+
+    // Next 20Hz tick at t = 1050ms must integrate ONLY the remaining 5ms (30ms total, ZERO double-step!)
+    msgs.length = 0;
+    world.tick(1050);
+    const tickStates = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+    expect(tickStates.length).toBe(1);
+    expect(tickStates[0].ackMoveSeq).toBe(1);
+    expect(tickStates[0].ackMoveElapsedMs).toBe(30);
+    expect(tickStates[0].self.x - startX).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.03, 3);
+
+    // Second tick at t = 1100ms -> 80ms total integrated since seq=1
+    msgs.length = 0;
+    world.tick(1100);
+    const tick2 = msgs.filter((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state')[0];
+    expect(tick2.ackMoveSeq).toBe(1);
+    expect(tick2.ackMoveElapsedMs).toBe(80);
+    expect(tick2.self.x - startX).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.08, 3);
+  });
 });
+
 
 
 

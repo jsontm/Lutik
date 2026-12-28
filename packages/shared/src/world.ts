@@ -793,6 +793,7 @@ interface ServerPlayer {
   stickVx: number;
   stickVy: number;
   lastMoveSeq: number;
+  lastMoveSeqAtMs: number;
   lastMoveStepMs: number;
   zoneEpoch: number;
   dashVx: number;
@@ -1609,6 +1610,7 @@ export class GameWorld {
       sameCharSession.stickVx = 0;
       sameCharSession.stickVy = 0;
       sameCharSession.lastMoveSeq = 0;
+      sameCharSession.lastMoveSeqAtMs = 0;
       sameCharSession.lastMoveStepMs = 0;
       sameCharSession.zoneEpoch = (sameCharSession.zoneEpoch || 0) + 1;
       sameCharSession.pendingInteraction = null;
@@ -1698,6 +1700,7 @@ export class GameWorld {
       stickVx: 0,
       stickVy: 0,
       lastMoveSeq: 0,
+      lastMoveSeqAtMs: 0,
       lastMoveStepMs: 0,
       zoneEpoch: 1,
       dashVx: 0,
@@ -2653,10 +2656,12 @@ export class GameWorld {
     if (sp.state.zoneId !== zoneBefore.id) {
       return;
     }
+    sp.lastMoveStepMs = nowMs;
     if (typeof seq === 'number' && Number.isFinite(seq)) {
       const normalizedSeq = Math.floor(seq);
       if (normalizedSeq > sp.lastMoveSeq) {
         sp.lastMoveSeq = normalizedSeq;
+        sp.lastMoveSeqAtMs = nowMs;
       }
     }
     const vx = Number.isFinite(rawVx) ? Math.max(-1, Math.min(1, rawVx)) : 0;
@@ -14682,6 +14687,7 @@ export class GameWorld {
     sp.stickVx = 0;
     sp.stickVy = 0;
     sp.lastMoveStepMs = 0;
+    sp.lastMoveSeqAtMs = 0;
     sp.zoneEpoch = (sp.zoneEpoch || 0) + 1;
     sp.dashUntil = 0;
     sp.lastTeleportAt = nowMs;
@@ -22125,6 +22131,19 @@ export class GameWorld {
     }
   ): void {
     const zone = this.getZoneForPlayer(sp);
+    if (!tickCache) {
+      // Mid-tick action snapshot: advance any active stick movement right up to `nowMs` before
+      // serializing `self` so `sp.state.x/y`, `ackMoveElapsedMs`, and `snapshot.serverTime` agree.
+      this.stepPlayerStickSubTick(sp, zone, nowMs);
+      if (sp.state.zoneId !== zone.id) {
+        // Portal transition triggered during sub-tick step already sent zone_change + fresh snapshot
+        return;
+      }
+    }
+    const ackMoveElapsedMs =
+      sp.lastMoveSeq > 0 && sp.lastMoveSeqAtMs > 0 && sp.lastMoveStepMs >= sp.lastMoveSeqAtMs
+        ? Math.max(0, Math.round(sp.lastMoveStepMs - sp.lastMoveSeqAtMs))
+        : undefined;
     let snapshot: ZoneSnapshot;
     if (tickCache) {
       let base = tickCache.zoneBaseCache.get(zone.id);
@@ -22191,6 +22210,7 @@ export class GameWorld {
         type: 'state',
         self: sp.state,
         ...(sp.lastMoveSeq > 0 ? { ackMoveSeq: sp.lastMoveSeq } : {}),
+        ...(ackMoveElapsedMs !== undefined ? { ackMoveElapsedMs } : {}),
         snapshot,
         parties: partiesList,
         guild: guildSnap,
@@ -22320,6 +22340,7 @@ export class GameWorld {
       self: selfPayload,
       ...(useSelfDelta ? { selfDelta: true } : {}),
       ...(sp.lastMoveSeq > 0 ? { ackMoveSeq: sp.lastMoveSeq } : {}),
+      ...(ackMoveElapsedMs !== undefined ? { ackMoveElapsedMs } : {}),
       snapshot: snapshotPayload,
       ...(useSnapshotDelta ? { snapshotDelta: true } : {}),
       ...(sendParties ? { parties: partiesList } : {}),

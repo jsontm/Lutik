@@ -27,7 +27,7 @@ const DEADZONE_PX = 8;
 const DRAG_PROMOTE_PX = 13;
 const CORNER_MONSTER_HOLD_MS = 180;
 const CORNER_GROUND_HOLD_MS = 155;
-const NETWORK_THROTTLE_MS = 45;
+const NETWORK_THROTTLE_MS = 28;
 const SHARP_TURN_FLOOR_MS = 16;
 
 /**
@@ -51,6 +51,7 @@ export class DynamicJoystick {
   private lastSentVy = 0;
   private lastNetSentAt = 0;
   private netFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  private netFlushDueAt = 0;
   private pendingEntityTap: {
     pointerId: number;
     startX: number;
@@ -349,6 +350,7 @@ export class DynamicJoystick {
       clearTimeout(this.netFlushTimer);
       this.netFlushTimer = null;
     }
+    this.netFlushDueAt = 0;
   }
 
   private dispatchStickNetwork(vx: number, vy: number, now: number): void {
@@ -386,12 +388,12 @@ export class DynamicJoystick {
     this.currentVx = vx;
     this.currentVy = vy;
 
-    // Immediate zero-latency update for 60/120 FPS client-side prediction
+    // Immediate zero-latency update for visual facing/aim responsiveness
     this.opts.onStickInput({ vx, vy });
 
     // Authoritative sync: fire immediately on stop, start-from-rest, sharp turn, or steady-state
-    // throttle window — and ALWAYS arm a trailing flush timer so a fast swipe to full tilt or
-    // corner turn that finishes inside the throttle window never leaves the server on an old vector!
+    // throttle window — and ALWAYS arm a trailing flush timer (shortening any existing timer
+    // down to SHARP_TURN_FLOOR_MS on rapid flicks) so local prediction and server stay 1:1.
     const now = performance.now();
     const delta = Math.hypot(vx - this.lastSentVx, vy - this.lastSentVy);
     const curMag = Math.hypot(vx, vy);
@@ -403,20 +405,26 @@ export class DynamicJoystick {
 
     if (stopped || started || sharpTurn || (delta >= 0.03 && elapsed >= NETWORK_THROTTLE_MS)) {
       this.dispatchStickNetwork(vx, vy, now);
-    } else if (delta >= 0.015 && !this.netFlushTimer) {
+    } else if (delta >= 0.015) {
       const targetInterval = delta >= 0.35 ? SHARP_TURN_FLOOR_MS : NETWORK_THROTTLE_MS;
-      const delayMs = Math.max(8, targetInterval - elapsed);
-      this.netFlushTimer = setTimeout(() => {
-        this.netFlushTimer = null;
-        if (this.activePointerId === null || !this.isStickVisible) return;
-        const pendingDelta = Math.hypot(
-          this.currentVx - this.lastSentVx,
-          this.currentVy - this.lastSentVy
-        );
-        if (pendingDelta >= 0.015) {
-          this.dispatchStickNetwork(this.currentVx, this.currentVy, performance.now());
-        }
-      }, delayMs);
+      const delayMs = Math.max(6, targetInterval - elapsed);
+      const desiredDueAt = now + delayMs;
+      if (!this.netFlushTimer || desiredDueAt + 2 < this.netFlushDueAt) {
+        this.clearNetFlushTimer();
+        this.netFlushDueAt = desiredDueAt;
+        this.netFlushTimer = setTimeout(() => {
+          this.netFlushTimer = null;
+          this.netFlushDueAt = 0;
+          if (this.activePointerId === null || !this.isStickVisible) return;
+          const pendingDelta = Math.hypot(
+            this.currentVx - this.lastSentVx,
+            this.currentVy - this.lastSentVy
+          );
+          if (pendingDelta >= 0.015) {
+            this.dispatchStickNetwork(this.currentVx, this.currentVy, performance.now());
+          }
+        }, delayMs);
+      }
     }
   }
 

@@ -52,6 +52,7 @@ export class GameNetwork {
   private statusListeners = new Set<NetworkStatusListener>();
   private droppedActionListeners = new Set<DroppedActionListener>();
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private initialPingTimer: ReturnType<typeof setTimeout> | null = null;
   private watchdogTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private probeTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -307,7 +308,7 @@ export class GameNetwork {
               this.smoothedLatencyMs = clampedSample;
             } else {
               const isSpike = clampedSample > this.smoothedLatencyMs * 1.8 && clampedSample - this.smoothedLatencyMs > 80;
-              const weight = isSpike ? 0.15 : 0.35;
+              const weight = isSpike ? 0.12 : clampedSample < this.smoothedLatencyMs ? 0.45 : 0.25;
               this.smoothedLatencyMs = Math.round(
                 this.smoothedLatencyMs * (1 - weight) + clampedSample * weight
               );
@@ -394,8 +395,13 @@ export class GameNetwork {
   private startHeartbeatTimers(ws: WebSocket): void {
     this.clearActiveTimers();
 
-    // Send an immediate ping so latency badge populates right away
+    // Send an immediate ping plus a fast 600ms follow-up so baseline RTT settles past initial auth/TLS burst
     this.send({ type: 'ping', clientTime: Date.now() });
+    this.initialPingTimer = setTimeout(() => {
+      this.initialPingTimer = null;
+      if (this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+      this.send({ type: 'ping', clientTime: Date.now() });
+    }, 600);
 
     this.pingTimer = setInterval(() => {
       if (this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
@@ -497,6 +503,10 @@ export class GameNetwork {
   }
 
   private clearActiveTimers(): void {
+    if (this.initialPingTimer) {
+      clearTimeout(this.initialPingTimer);
+      this.initialPingTimer = null;
+    }
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;

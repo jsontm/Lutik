@@ -8,7 +8,7 @@ import {
   type TileType,
   type ZoneMapData
 } from '@lutik/shared';
-import { CombatActionPredictor, MovementReconciler } from '../prediction';
+import { CombatActionPredictor, MovementReconciler, applySmoothReconciliation } from '../prediction';
 
 function makeOpenMap(width = 30, height = 30, walls: Array<{ x: number; y: number }> = []): ZoneMapData {
   const tiles: TileType[][] = Array.from({ length: height }, () =>
@@ -603,5 +603,156 @@ describe('CombatActionPredictor (Client-Side Swings, Spells, Dodge Roll & Blink)
     });
     expect(Math.abs(snap3.targetX - (10 + 0.40 * speed))).toBeLessThan(0.03);
   });
+
+  it('uses ackMoveElapsedMs to stay exact under asymmetric latency, wildly wrong RTT estimates, and +140ms downlink spikes', () => {
+    const map = makeOpenMap();
+    const reconciler = new MovementReconciler();
+    const speed = PLAYER_SPEED_TILES_PER_SEC;
+
+    // Asymmetric cellular link: 160ms uplink, 30ms downlink (true RTT = 190ms),
+    // while stale ping badge falsely reports 45ms!
+    const seq1 = reconciler.recordStickInput(1, 0, 1000, 1);
+
+    // Server received seq1 at S = 50_160; tick at S = 50_200 -> 40ms integrated.
+    // Arrives at client t = 1230 with stale rttMs = 45 (145ms too low!)
+    reconciler.onServerAck(seq1, 40);
+    const r1 = reconciler.computeReconciliationTarget({
+      map,
+      curX: 10 + 0.23 * speed,
+      curY: 10,
+      authX: 10 + 0.04 * speed,
+      authY: 10,
+      liveStickVx: 1,
+      liveStickVy: 0,
+      baseSpeedMult: 1,
+      nowMs: 1230,
+      snapshotReceivedAtMs: 1230,
+      snapshotServerTimeMs: 50_200,
+      rttMs: 45,
+      isServerDashingOrBlink: false
+    });
+    expect(Math.abs(r1.targetX - (10 + 0.23 * speed))).toBeLessThan(0.001);
+
+    // Next tick at S = 50_250 (90ms integrated) suffers a +140ms downlink spike, arriving at t = 1420,
+    // while stale RTT estimate spikes wildly to 360ms!
+    reconciler.onServerAck(seq1, 90);
+    const r2 = reconciler.computeReconciliationTarget({
+      map,
+      curX: 10 + 0.42 * speed,
+      curY: 10,
+      authX: 10 + 0.09 * speed,
+      authY: 10,
+      liveStickVx: 1,
+      liveStickVy: 0,
+      baseSpeedMult: 1,
+      nowMs: 1420,
+      snapshotReceivedAtMs: 1420,
+      snapshotServerTimeMs: 50_250,
+      rttMs: 360,
+      isServerDashingOrBlink: false
+    });
+    expect(Math.abs(r2.targetX - (10 + 0.42 * speed))).toBeLessThan(0.001);
+  });
+
+  it('stepLocalMovement integrates mid-frame starts, turns, and stops identically to server sub-tick replay', () => {
+    const map = makeOpenMap();
+    const reconciler = new MovementReconciler();
+    const speed = PLAYER_SPEED_TILES_PER_SEC;
+
+    // Frame boundaries every 16.667ms; player inputs occur MID-FRAME!
+    let curX = 10;
+    let curY = 10;
+    reconciler.reset(0);
+
+    // Start East at t = 8ms, turn South at t = 108ms, stop at t = 208ms (exact 100ms East + 100ms South)
+    const seq1 = reconciler.recordStickInput(1, 0, 8, 1);
+    const seq2 = reconciler.recordStickInput(0, 1, 108, 1);
+    const seq3 = reconciler.recordStickInput(0, 0, 208, 1);
+    expect(seq1).toBe(1);
+    expect(seq2).toBe(2);
+    expect(seq3).toBe(3);
+
+    const dtMs = 16.6667;
+    for (let t = 0; t < 250; t += dtMs) {
+      const next = reconciler.stepLocalMovement(map, curX, curY, t, t + dtMs, 1, 1);
+      curX = next.x;
+      curY = next.y;
+    }
+
+    expect(curX - 10).toBeCloseTo(speed * 0.1, 4);
+    expect(curY - 10).toBeCloseTo(speed * 0.1, 4);
+  });
+
+  it('applySmoothReconciliation never pulls backward while walking East even under severe 250ms cellular uplink stall', () => {
+    const map = makeOpenMap();
+    const reconciler = new MovementReconciler();
+    const speed = PLAYER_SPEED_TILES_PER_SEC;
+    reconciler.reset(0);
+
+    // Player starts walking East at t = 0
+    const seq1 = reconciler.recordStickInput(1, 0, 0, 1);
+    let curX = 10;
+    let curY = 10;
+    let prevX = curX;
+
+    // Simulate a harsh discrepancy where server fell 0.65 tiles behind (e.g. severe transient uplink stall)
+    const dtMs = 16.6667;
+    let backwardFrames = 0;
+    for (let f = 0; f < 60; f++) {
+      const t0 = f * dtMs;
+      const t1 = (f + 1) * dtMs;
+      const stepped = reconciler.stepLocalMovement(map, curX, curY, t0, t1, 1, 1);
+      curX = stepped.x;
+      curY = stepped.y;
+
+      // Feed authoritative snapshot that is 0.65 tiles behind true predicted position (still < snapThreshold)
+      const authDelayMs = 150;
+      const elapsedOnServer = Math.max(0, t1 - authDelayMs);
+      reconciler.onServerAck(seq1, elapsedOnServer);
+      const authX = 10 + (elapsedOnServer / 1000) * speed - 0.65;
+
+      const recon = reconciler.computeReconciliationTarget({
+        map,
+        curX,
+        curY,
+        authX,
+        authY: 10,
+        liveStickVx: 1,
+        liveStickVy: 0,
+        baseSpeedMult: 1,
+        nowMs: t1,
+        snapshotReceivedAtMs: t1,
+        rttMs: 150,
+        isServerDashingOrBlink: false
+      });
+
+      const next = applySmoothReconciliation({
+        map,
+        curX,
+        curY,
+        authX,
+        authY: 10,
+        recon,
+        dtSec: dtMs / 1000,
+        stickVx: 1,
+        stickVy: 0,
+        forwardStepDist: stepped.movedDist
+      });
+      curX = next.x;
+      curY = next.y;
+
+      if (curX < prevX - 1e-6) {
+        backwardFrames++;
+      }
+      prevX = curX;
+    }
+
+    // Zero backward frames across a full second of continuous walking!
+    expect(backwardFrames).toBe(0);
+    // And the 0.65-tile lead smoothly converged closer to the server target via gentle forward pace trim
+    const finalTargetX = 10 + ((60 * dtMs) / 1000) * speed - 0.65;
+    expect(Math.abs(curX - finalTargetX)).toBeLessThan(0.28);
+  });
 });
+
 

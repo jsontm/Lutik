@@ -78,7 +78,7 @@ import {
   resolveRuneAltarStationTheme
 } from './craftingStationArt';
 import { audio } from './audio';
-import { CombatActionPredictor, MovementReconciler } from './prediction';
+import { CombatActionPredictor, MovementReconciler, applySmoothReconciliation } from './prediction';
 import {
   CHARACTER_SPRITE_BODY_SIZE,
   CHARACTER_SPRITE_PAD,
@@ -988,6 +988,8 @@ export class WorldRenderer {
   private orientationTimers: number[] = [];
   private localStickVx = 0;
   private localStickVy = 0;
+  private predictedStickVx = 0;
+  private predictedStickVy = 0;
   private localAimX = 1;
   private localAimY = 0;
   private attackAimActive = false;
@@ -1220,8 +1222,8 @@ export class WorldRenderer {
     this.estimatedRttMs = Number.isFinite(rttMs) && rttMs > 0 ? rttMs : 0;
   }
 
-  setServerAckMoveSeq(ackMoveSeq: number | undefined): void {
-    this.moveReconciler.onServerAck(ackMoveSeq);
+  setServerAckMoveSeq(ackMoveSeq: number | undefined, ackMoveElapsedMs?: number): void {
+    this.moveReconciler.onServerAck(ackMoveSeq, ackMoveElapsedMs);
   }
 
   getSelfRenderPos(): { x: number; y: number } | null {
@@ -1384,6 +1386,10 @@ export class WorldRenderer {
     this.localStickVx = vx;
     this.localStickVy = vy;
     const mag = Math.hypot(vx, vy);
+    if (mag < 0.05) {
+      this.predictedStickVx = 0;
+      this.predictedStickVy = 0;
+    }
     if (mag >= 0.08 && !this.attackAimActive) {
       this.localAimX = vx / mag;
       this.localAimY = vy / mag;
@@ -1395,6 +1401,8 @@ export class WorldRenderer {
 
   recordNetworkMoveStick(vx: number, vy: number): number {
     this.setLocalStick(vx, vy);
+    this.predictedStickVx = vx;
+    this.predictedStickVy = vy;
     const now = performance.now();
     const serverNow = this.getEstimatedServerNow(now);
     const baseSpeedMult = this.self
@@ -1850,6 +1858,8 @@ export class WorldRenderer {
     this.trails.length = 0;
     this.localStickVx = 0;
     this.localStickVy = 0;
+    this.predictedStickVx = 0;
+    this.predictedStickVy = 0;
     this.attackAimActive = false;
     this.spellAimPreview = null;
     this.moveReconciler.reset(now);
@@ -2347,7 +2357,14 @@ export class WorldRenderer {
     audio.setFloatingActive(false);
   }
 
-  private updateLocalPosition(id: string, authX: number, authY: number, dtSec: number): VisualPos {
+  private updateLocalPosition(
+    id: string,
+    authX: number,
+    authY: number,
+    dtSec: number,
+    prevFrameNow: number,
+    now: number
+  ): VisualPos {
     let cur = this.smoothPos.get(id);
     if (!cur) {
       cur = { x: authX, y: authY };
@@ -2355,7 +2372,6 @@ export class WorldRenderer {
       return cur;
     }
 
-    const now = performance.now();
     const serverNow = this.getEstimatedServerNow(now);
     const rawDrift = Math.hypot(authX - cur.x, authY - cur.y);
 
@@ -2372,38 +2388,41 @@ export class WorldRenderer {
       return cur;
     }
 
+    const stickVx = this.predictedStickVx;
+    const stickVy = this.predictedStickVy;
+    const stickMag = Math.hypot(stickVx, stickVy);
+    const baseSpeedMult = this.self
+      ? this.combatPredictor.getBaseMoveSpeedMultiplier(this.self, serverNow)
+      : 1;
+    const effMult = this.self
+      ? this.combatPredictor.getEffectiveMoveSpeedMultiplier(this.self, serverNow, now)
+      : 1;
+    const liveActionMult = baseSpeedMult > 0.001 ? Math.max(0, Math.min(1, effMult / baseSpeedMult)) : 1;
+
     // 2. Post-blink / post-dodge confirmation grace: keep allowing forward stick movement
     // without letting stale pre-mobility snapshots yank the hero backward while awaiting server confirmation.
-    const stickMag = Math.hypot(this.localStickVx, this.localStickVy);
     if (this.connected && this.map && this.combatPredictor.isInMobilityGrace(now)) {
       if (rawDrift > 7.5) {
         cur.x = authX;
         cur.y = authY;
         return cur;
       }
-      if (stickMag >= 0.05) {
-        const effMult = this.self
-          ? this.combatPredictor.getEffectiveMoveSpeedMultiplier(this.self, serverNow, now)
-          : 1;
-        const moveSpeed = PLAYER_SPEED_TILES_PER_SEC * effMult;
-        if (moveSpeed > 0.001) {
-          const next = moveContinuous(
-            this.map,
-            cur.x,
-            cur.y,
-            this.localStickVx,
-            this.localStickVy,
-            dtSec,
-            moveSpeed
-          );
-          cur.x = next.x;
-          cur.y = next.y;
-        }
-      }
+      const stepped = this.moveReconciler.stepLocalMovement(
+        this.map,
+        cur.x,
+        cur.y,
+        prevFrameNow,
+        now,
+        baseSpeedMult,
+        liveActionMult
+      );
+      cur.x = stepped.x;
+      cur.y = stepped.y;
       return cur;
     }
 
-    // 3. Local 60/120fps movement prediction using shared collision physics + predicted combatAction speed lock
+    // 3. Sub-frame exact 60/120fps local movement prediction using the exact network-sent stick
+    // history + predicted combatAction speed windows (zero curve or frame-boundary drift).
     const isServerDashingOrBlink = Boolean(
       this.self &&
         this.snapshot &&
@@ -2411,24 +2430,20 @@ export class WorldRenderer {
         !this.combatPredictor.isPredictedInvuln(now) &&
         stickMag < 0.05
     );
-    if (this.connected && stickMag >= 0.05 && this.map && !isServerDashingOrBlink) {
-      const effMult = this.self
-        ? this.combatPredictor.getEffectiveMoveSpeedMultiplier(this.self, serverNow, now)
-        : 1;
-      const moveSpeed = PLAYER_SPEED_TILES_PER_SEC * effMult;
-      if (moveSpeed > 0.001) {
-        const next = moveContinuous(
-          this.map,
-          cur.x,
-          cur.y,
-          this.localStickVx,
-          this.localStickVy,
-          dtSec,
-          moveSpeed
-        );
-        cur.x = next.x;
-        cur.y = next.y;
-      }
+    let forwardStepDist = 0;
+    if (this.connected && this.map && !isServerDashingOrBlink) {
+      const stepped = this.moveReconciler.stepLocalMovement(
+        this.map,
+        cur.x,
+        cur.y,
+        prevFrameNow,
+        now,
+        baseSpeedMult,
+        liveActionMult
+      );
+      cur.x = stepped.x;
+      cur.y = stepped.y;
+      forwardStepDist = stepped.movedDist;
     }
 
     if (!this.map) {
@@ -2443,18 +2458,15 @@ export class WorldRenderer {
       return cur;
     }
 
-    // 4. Latency-aware ACK-bounded reconciliation (eliminates backward pull on stops & corner turns)
-    const baseSpeedMult = this.self
-      ? this.combatPredictor.getBaseMoveSpeedMultiplier(this.self, serverNow)
-      : 1;
+    // 4. Exact server-elapsed ACK-bounded reconciliation with non-backward pace-trim blending
     const recon = this.moveReconciler.computeReconciliationTarget({
       map: this.map,
       curX: cur.x,
       curY: cur.y,
       authX,
       authY,
-      liveStickVx: this.localStickVx,
-      liveStickVy: this.localStickVy,
+      liveStickVx: stickVx,
+      liveStickVy: stickVy,
       baseSpeedMult,
       nowMs: now,
       snapshotReceivedAtMs: this.snapshotReceivedAt || now,
@@ -2463,23 +2475,20 @@ export class WorldRenderer {
       isServerDashingOrBlink
     });
 
-    const dx = recon.targetX - cur.x;
-    const dy = recon.targetY - cur.y;
-    const err = Math.hypot(dx, dy);
-    if (rawDrift > 5.5) {
-      // Genuine server teleport / portal / respawn snap
-      cur.x = authX;
-      cur.y = authY;
-    } else if (err > recon.snapThreshold) {
-      // Severe movement desync: snap to latency-replayed target instead of raw delayed authX
-      // so transient lag spikes never teleport the hero backward by a full RTT
-      cur.x = recon.targetX;
-      cur.y = recon.targetY;
-    } else if (recon.pullRate > 0 && err > recon.deadzone) {
-      const pull = 1 - Math.exp(-recon.pullRate * dtSec);
-      cur.x += dx * pull;
-      cur.y += dy * pull;
-    }
+    const reconciled = applySmoothReconciliation({
+      map: this.map,
+      curX: cur.x,
+      curY: cur.y,
+      authX,
+      authY,
+      recon,
+      dtSec,
+      stickVx,
+      stickVy,
+      forwardStepDist
+    });
+    cur.x = reconciled.x;
+    cur.y = reconciled.y;
 
     return cur;
   }
@@ -2704,10 +2713,14 @@ export class WorldRenderer {
     };
   }
 
-  private render(now: number): void {
-    const dtSec = this.lastFrameTime
-      ? Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000))
-      : 1 / 60;
+  private render(_rafNow: number): void {
+    // Use performance.now() consistently (matching recordNetworkMoveStick & setSnapshot) so
+    // Safari rAF vsync timestamp offsets (±8-16ms) never introduce frame-to-frame prediction jitter.
+    const now = performance.now();
+    const prevFrameNow = this.lastFrameTime > 0 ? this.lastFrameTime : now - 1000 / 60;
+    const rawDtSec = Math.max(0.001, (now - prevFrameNow) / 1000);
+    const dtSec = Math.min(0.05, rawDtSec);
+    const moveDtSec = Math.min(0.12, rawDtSec);
     this.lastFrameTime = now;
 
     const ctx = this.ctx;
@@ -2729,7 +2742,14 @@ export class WorldRenderer {
 
     if (!this.map || !this.snapshot || !this.self) return;
 
-    const selfPos = this.updateLocalPosition(this.self.id, this.self.x, this.self.y, dtSec);
+    const selfPos = this.updateLocalPosition(
+      this.self.id,
+      this.self.x,
+      this.self.y,
+      moveDtSec,
+      prevFrameNow,
+      now
+    );
     const mapPxW = this.map.width * ts;
     const mapPxH = this.map.height * ts;
     const clampedTarget = clampCameraPosition({

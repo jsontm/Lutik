@@ -61,6 +61,8 @@ export interface ReconciliationInput {
   snapshotReceivedAtMs: number;
   /** Optional authoritative server timestamp (snapshot.serverTime) for jitter-free replay anchoring */
   snapshotServerTimeMs?: number;
+  /** Optional exact ms integrated by server since applying ackMoveSeq (overrides RTT guessing) */
+  ackMoveElapsedMs?: number;
   rttMs: number;
   isServerDashingOrBlink: boolean;
 }
@@ -75,6 +77,89 @@ export interface ReconciliationResult {
   /** Ignore tiny sub-pixel residual drift below this deadzone */
   deadzone: number;
   mode: 'unacked_stop_hold' | 'replayed' | 'settled_stop' | 'server_driven';
+}
+
+export interface SmoothReconcileStepParams {
+  map: ZoneMapData;
+  curX: number;
+  curY: number;
+  authX: number;
+  authY: number;
+  recon: ReconciliationResult;
+  dtSec: number;
+  stickVx: number;
+  stickVy: number;
+  forwardStepDist: number;
+}
+
+/**
+ * Applies a single reconciliation frame smoothly with:
+ * - Zero deadzone cliff (smooth excess-only ramp past `deadzone`)
+ * - Monotonic anti-rubber-band clamp while actively moving (never pulls backward or freezes
+ *   against the player's held direction — excess lead dissolves invisibly via a mild pace trim)
+ * - Collision-safe sliding so reconciliation never clips the hero into solid tiles or props.
+ */
+export function applySmoothReconciliation(params: SmoothReconcileStepParams): { x: number; y: number } {
+  const { map, curX, curY, authX, authY, recon, dtSec, stickVx, stickVy, forwardStepDist } = params;
+  const rawDrift = Math.hypot(authX - curX, authY - curY);
+  const dx = recon.targetX - curX;
+  const dy = recon.targetY - curY;
+  const err = Math.hypot(dx, dy);
+
+  if (rawDrift > 5.5) {
+    // Genuine server teleport / portal / respawn snap
+    return { x: authX, y: authY };
+  }
+  if (err > recon.snapThreshold) {
+    // Severe movement desync: snap to latency-replayed target instead of raw delayed authX
+    return { x: recon.targetX, y: recon.targetY };
+  }
+  if (recon.pullRate <= 0 || err <= recon.deadzone || dtSec <= 0) {
+    return { x: curX, y: curY };
+  }
+
+  const excess = err - recon.deadzone;
+  const pull = 1 - Math.exp(-recon.pullRate * dtSec);
+  const stepMag = excess * pull;
+  let stepX = (dx / err) * stepMag;
+  let stepY = (dy / err) * stepMag;
+
+  const stickMag = Math.hypot(stickVx, stickVy);
+  if (recon.mode === 'replayed' && stickMag >= 0.05 && forwardStepDist > 1e-5) {
+    const ux = stickVx / stickMag;
+    const uy = stickVy / stickMag;
+    let along = stepX * ux + stepY * uy;
+    let perpX = stepX - along * ux;
+    let perpY = stepY - along * uy;
+
+    // Never yank backward or stall while walking forward; gently trim/boost forward pace instead
+    const maxBack = forwardStepDist * 0.32;
+    const maxFwd = forwardStepDist * 0.45;
+    if (along < -maxBack) along = -maxBack;
+    else if (along > maxFwd) along = maxFwd;
+
+    const maxPerp = Math.max(forwardStepDist * 0.65, 0.04);
+    const perpMag = Math.hypot(perpX, perpY);
+    if (perpMag > maxPerp) {
+      const s = maxPerp / perpMag;
+      perpX *= s;
+      perpY *= s;
+    }
+
+    stepX = along * ux + perpX;
+    stepY = along * uy + perpY;
+  }
+
+  const candX = curX + stepX;
+  const candY = curY + stepY;
+  if (isBoxWalkable(map, candX, candY)) {
+    return { x: candX, y: candY };
+  }
+  const stepLen = Math.hypot(stepX, stepY);
+  if (stepLen <= 1e-6) {
+    return { x: curX, y: curY };
+  }
+  return moveContinuous(map, curX, curY, stepX / stepLen, stepY / stepLen, 1, stepLen);
 }
 
 const MAX_STICK_HISTORY = 64;
@@ -96,6 +181,7 @@ export class MovementReconciler {
   private nextSeq = 1;
   private lastSentSeq = 0;
   private lastAckSeq = 0;
+  private lastAckMoveElapsedMs: number | null = null;
   private lastStopAtMs = 0;
   private wasMoving = false;
   private serverToLocalOffsetMs: number | null = null;
@@ -159,10 +245,18 @@ export class MovementReconciler {
     }
   }
 
-  onServerAck(ackMoveSeq: number | undefined): void {
+  onServerAck(ackMoveSeq: number | undefined, ackMoveElapsedMs?: number): void {
     if (typeof ackMoveSeq !== 'number' || !Number.isFinite(ackMoveSeq) || ackMoveSeq <= 0) return;
     if (ackMoveSeq > this.lastAckSeq) {
       this.lastAckSeq = ackMoveSeq;
+      this.lastAckMoveElapsedMs =
+        typeof ackMoveElapsedMs === 'number' && Number.isFinite(ackMoveElapsedMs) && ackMoveElapsedMs >= 0
+          ? ackMoveElapsedMs
+          : null;
+    } else if (ackMoveSeq === this.lastAckSeq) {
+      if (typeof ackMoveElapsedMs === 'number' && Number.isFinite(ackMoveElapsedMs) && ackMoveElapsedMs >= 0) {
+        this.lastAckMoveElapsedMs = ackMoveElapsedMs;
+      }
     }
   }
 
@@ -176,6 +270,79 @@ export class MovementReconciler {
 
   hasUnackedInputs(): boolean {
     return this.lastSentSeq > this.lastAckSeq;
+  }
+
+  /**
+   * Integrates local movement across `[fromMs, toMs]` using the exact sub-frame stick & combat-action
+   * history boundaries. Eliminates ±8-16ms frame-quantization drift on mid-frame starts, turns, and
+   * stops so local prediction matches `replayFromAuthoritative` and server sub-tick stepping identically.
+   */
+  stepLocalMovement(
+    map: ZoneMapData,
+    curX: number,
+    curY: number,
+    fromMs: number,
+    toMs: number,
+    fallbackSpeedMult: number,
+    liveActionMult = 1
+  ): { x: number; y: number; movedDist: number } {
+    if (toMs <= fromMs) {
+      return { x: curX, y: curY, movedDist: 0 };
+    }
+    const clampedFromMs = Math.max(fromMs, toMs - 120);
+    const times: number[] = [clampedFromMs, toMs];
+    for (const entry of this.history) {
+      if (entry.atMs > clampedFromMs && entry.atMs < toMs) times.push(entry.atMs);
+    }
+    for (const w of this.actionWindows) {
+      if (w.startMs > clampedFromMs && w.startMs < toMs) times.push(w.startMs);
+      if (w.endMs > clampedFromMs && w.endMs < toMs) times.push(w.endMs);
+    }
+    times.sort((a, b) => a - b);
+
+    const boundaries: number[] = [];
+    for (const t of times) {
+      if (boundaries.length === 0 || t - boundaries[boundaries.length - 1] > 0.05) {
+        boundaries.push(t);
+      }
+    }
+
+    let x = curX;
+    let y = curY;
+    let movedDist = 0;
+
+    for (let i = 0; i < boundaries.length - 1; i++) {
+      const t0 = boundaries[i];
+      const t1 = boundaries[i + 1];
+      const dtSec = (t1 - t0) / 1000;
+      if (dtSec <= 0) continue;
+
+      const mid = (t0 + t1) * 0.5;
+      const stick = this.getStickAt(mid, fallbackSpeedMult);
+      if (Math.hypot(stick.vx, stick.vy) < 0.05) continue;
+
+      let actionMult = 1;
+      let hasWindow = false;
+      for (const w of this.actionWindows) {
+        if (w.startMs <= mid && mid < w.endMs) {
+          actionMult = Math.min(actionMult, w.moveSpeedMult);
+          hasWindow = true;
+        }
+      }
+      if (!hasWindow && liveActionMult < 0.999) {
+        actionMult = Math.max(0, Math.min(1, liveActionMult));
+      }
+
+      const speed = PLAYER_SPEED_TILES_PER_SEC * stick.baseSpeedMult * actionMult;
+      if (speed > 0.001) {
+        const next = moveContinuous(map, x, y, stick.vx, stick.vy, dtSec, speed);
+        movedDist += Math.hypot(next.x - x, next.y - y);
+        x = next.x;
+        y = next.y;
+      }
+    }
+
+    return { x, y, movedDist };
   }
 
   private resolveEffectiveSnapshotTime(
@@ -220,6 +387,7 @@ export class MovementReconciler {
       nowMs,
       snapshotReceivedAtMs,
       snapshotServerTimeMs,
+      ackMoveElapsedMs,
       rttMs,
       isServerDashingOrBlink
     } = input;
@@ -245,6 +413,10 @@ export class MovementReconciler {
       snapshotReceivedAtMs,
       snapshotServerTimeMs
     );
+    const resolvedAckElapsed =
+      typeof ackMoveElapsedMs === 'number' && Number.isFinite(ackMoveElapsedMs) && ackMoveElapsedMs >= 0
+        ? ackMoveElapsedMs
+        : this.lastAckMoveElapsedMs;
 
     // 1. Player just stopped and the stop packet hasn't been ACKed by the server yet.
     // Hold steady instead of pulling backward toward an in-progress authoritative position.
@@ -263,7 +435,8 @@ export class MovementReconciler {
         estRtt,
         liveStickVx,
         liveStickVy,
-        baseSpeedMult
+        baseSpeedMult,
+        resolvedAckElapsed
       );
       return {
         targetX: replayed.x,
@@ -276,7 +449,7 @@ export class MovementReconciler {
     }
 
     // 2. Actively moving (or moving with unacked corner turns in flight):
-    // Replay authoritative position forward across RTT + snapshot age using ACK-bounded history.
+    // Replay authoritative position forward using exact server-integrated elapsed time (or RTT fallback).
     if (stickMag >= 0.05) {
       const replayed = this.replayFromAuthoritative(
         map,
@@ -287,10 +460,11 @@ export class MovementReconciler {
         estRtt,
         liveStickVx,
         liveStickVy,
-        baseSpeedMult
+        baseSpeedMult,
+        resolvedAckElapsed
       );
       const replayErr = Math.hypot(replayed.x - curX, replayed.y - curY);
-      const basePull = hasUnacked ? 1.5 : 2.6;
+      const basePull = hasUnacked ? 1.8 : 2.8;
       const pullRate =
         replayErr > 0.65
           ? Math.min(5.5, basePull + (replayErr - 0.65) * 3.0)
@@ -311,9 +485,9 @@ export class MovementReconciler {
       return {
         targetX: authX,
         targetY: authY,
-        pullRate: 5.0,
+        pullRate: 5.5,
         snapThreshold: 2.6,
-        deadzone: 0.06,
+        deadzone: 0.05,
         mode: 'settled_stop'
       };
     }
@@ -330,6 +504,7 @@ export class MovementReconciler {
 
   reset(nowMs?: number): void {
     this.lastAckSeq = this.lastSentSeq;
+    this.lastAckMoveElapsedMs = null;
     this.lastStopAtMs = 0;
     this.wasMoving = false;
     this.serverToLocalOffsetMs = null;
@@ -381,7 +556,8 @@ export class MovementReconciler {
     estRtt: number,
     _liveStickVx: number,
     _liveStickVy: number,
-    fallbackSpeedMult: number
+    fallbackSpeedMult: number,
+    ackMoveElapsedMs: number | null
   ): { x: number; y: number } {
     let ackedEntry: StickInputEntry | null = null;
     let firstUnacked: StickInputEntry | null = null;
@@ -401,7 +577,21 @@ export class MovementReconciler {
           ? Math.min(300, Math.max(0, nowMs - firstUnacked.atMs))
           : 0;
 
-    let simStart = effSnapReceivedAt - effectiveRtt;
+    let simStart: number;
+    if (
+      ackedEntry &&
+      ackedEntry.seq === this.lastAckSeq &&
+      ackMoveElapsedMs !== null &&
+      ackMoveElapsedMs >= 0
+    ) {
+      // Exact server-integrated timeline anchor: cancels clock offset, asymmetric U/V latency,
+      // ping staleness, and downlink jitter identically! Guard against rare server NTP jumps.
+      const exactStart = ackedEntry.atMs + ackMoveElapsedMs;
+      simStart = exactStart <= nowMs + 200 ? exactStart : effSnapReceivedAt - effectiveRtt;
+    } else {
+      simStart = effSnapReceivedAt - effectiveRtt;
+    }
+
     // Use exact ACK sequence boundaries to eliminate over/under-projection across turns and stops
     if (ackedEntry && simStart < ackedEntry.atMs) {
       simStart = ackedEntry.atMs;

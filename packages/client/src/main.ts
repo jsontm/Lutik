@@ -2545,8 +2545,6 @@ function stepAutoApproachAndBuffer(): void {
     autoApproachLastVx = vx;
     autoApproachLastVy = vy;
     sendMoveStick(vx, vy);
-  } else {
-    renderer.setLocalStick(vx, vy);
   }
 }
 
@@ -3705,7 +3703,7 @@ network.subscribe((msg: ServerMessage) => {
         hidePlayerActionPopover();
       }
       renderer.setEstimatedRttMs(network.getEstimatedRttMs());
-      renderer.setServerAckMoveSeq(msg.ackMoveSeq);
+      renderer.setServerAckMoveSeq(msg.ackMoveSeq, msg.ackMoveElapsedMs);
       renderer.setSnapshot(mergedSelf, mergedSnapshot);
       if (activeSignpostPortal && !mergedSnapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
         hideSignpostPopover();
