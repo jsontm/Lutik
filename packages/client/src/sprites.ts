@@ -520,6 +520,193 @@ function renderNpcLegs(
   }
 }
 
+interface NpcArmGrip {
+  /** Center X of the right hand grip (exact pivot for held handles, hilts & shafts). */
+  hx: number;
+  /** Center Y of the right hand grip. */
+  hy: number;
+  /** Redraws front fingers/knuckles OVER the weapon/tool handle so the NPC visibly grips it. */
+  drawFingersOverGrip: () => void;
+}
+
+function npcPxLine(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  color: string,
+  size = 1
+): void {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    px(ctx, Math.round(x0 + dx * t), Math.round(y0 + dy * t), color, size, size);
+  }
+}
+
+/**
+ * Draws a heroic greatsword/sword strapped diagonally across an NPC's back
+ * (drawn behind cloak/torso so hilt & crossguard peek cleanly over the right shoulder
+ * and leather scabbard tip peeks past the left hip).
+ */
+function drawNpcBackSheathedSword(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  pal: {
+    scabbard: string;
+    scabbardHi: string;
+    trim: string;
+    guard: string;
+    guardHi: string;
+    grip: string;
+    pommel: string;
+    rune?: string;
+  }
+): void {
+  const topX = cx + 11;
+  const topY = cy - 11;
+  const midX = cx + 7;
+  const midY = cy - 6;
+  const botX = cx - 9;
+  const botY = cy + 16;
+  const dx = botX - topX;
+  const dy = botY - topY;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const perpX = -uy;
+  const perpY = ux;
+
+  // Wrapped leather scabbard + metallic tip chape extending behind torso to left hip
+  npcPxLine(ctx, midX, midY, botX, botY, pal.scabbard, 3);
+  npcPxLine(ctx, midX - perpX * 0.9, midY - perpY * 0.9, botX - perpX * 0.9, botY - perpY * 0.9, pal.scabbardHi, 1);
+  // Decorative trim collar & metallic scabbard tip chape
+  px(ctx, Math.round(botX) - 1, Math.round(botY) - 1, pal.trim, 3, 3);
+  px(ctx, Math.round(botX) - 1, Math.round(botY) - 1, '#ffffff', 1, 1);
+
+  // Leather hilt peeking over right shoulder + beveled crossguard + pommel
+  npcPxLine(ctx, topX, topY, midX, midY, pal.grip, 2);
+  npcPxLine(ctx, midX - perpX * 3.5, midY - perpY * 3.5, midX + perpX * 3.5, midY + perpY * 3.5, pal.guard, 2);
+  npcPxLine(
+    ctx,
+    midX - ux - perpX * 3.2,
+    midY - uy - perpY * 3.2,
+    midX - ux + perpX * 3.2,
+    midY - uy + perpY * 3.2,
+    pal.guardHi,
+    1
+  );
+  if (pal.rune) {
+    px(ctx, Math.round(midX), Math.round(midY), pal.rune, 2, 2);
+  }
+  px(ctx, Math.round(topX) - 1, Math.round(topY) - 1, pal.pommel, 3, 2);
+  px(ctx, Math.round(topX) - 1, Math.round(topY) - 1, '#ffffff', 1, 1);
+}
+
+/** Draws a stitched leather arrow quiver with feathered arrows strapped across an NPC's back. */
+function drawNpcBackQuiver(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  // Diagonal leather quiver tube behind left shoulder
+  npcPxLine(ctx, cx - 9, cy - 8, cx - 4, cy + 4, OAK_WOOD.dark, 3);
+  npcPxLine(ctx, cx - 9, cy - 8, cx - 5, cy + 2, OAK_WOOD.lit, 1);
+  px(ctx, cx - 10, cy - 9, WARM_BRASS.mid, 4, 2);
+  // Crisp white & emerald arrow fletchings peeking over shoulder
+  px(ctx, cx - 12, cy - 13, '#f8fafc', 2, 3);
+  px(ctx, cx - 11, cy - 11, '#86efac', 2, 2);
+  px(ctx, cx - 9, cy - 14, '#e2e8f0', 2, 3);
+  px(ctx, cx - 8, cy - 12, '#4ade80', 1, 2);
+  px(ctx, cx - 6, cy - 12, '#f8fafc', 2, 2);
+}
+
+/**
+ * Draws an anatomically faithful held sword centered squarely ON THE LEATHER GRIP at (hx, hy):
+ * pommel sits cleanly behind the hand, leather grip runs through the palm, sculpted crossguard
+ * sits right at the front of the knuckles, and a 3-tone beveled steel blade tapers along angleDeg.
+ */
+function drawNpcHeldSword(
+  ctx: CanvasRenderingContext2D,
+  hx: number,
+  hy: number,
+  angleDeg: number,
+  pal: {
+    edge: string;
+    mid: string;
+    dark: string;
+    guard: string;
+    guardHi: string;
+    grip: string;
+    pommel: string;
+    rune?: string;
+  },
+  bladeLen = 15
+): void {
+  const rad = (angleDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const perpX = -sin;
+  const perpY = cos;
+  const O = WORLD_INK.primary;
+
+  // Leather grip passing squarely through the fist at (hx, hy) + pommel cleanly behind wrist
+  npcPxLine(ctx, hx - cos * 3.2, hy - sin * 3.2, hx + cos * 1.8, hy + sin * 1.8, pal.grip, 2);
+  const pmX = Math.round(hx - cos * 3.8);
+  const pmY = Math.round(hy - sin * 3.8);
+  px(ctx, pmX - 1, pmY - 1, pal.pommel, 2, 2);
+  px(ctx, pmX - 1, pmY - 1, '#ffffff', 1, 1);
+
+  // Subtle internal ink seam right where crossguard meets blade for crisp silhouette readability
+  const gx = hx + cos * 2.4;
+  const gy = hy + sin * 2.4;
+  npcPxLine(ctx, gx - perpX * 3.6, gy - perpY * 3.6, gx + perpX * 3.6, gy + perpY * 3.6, pal.guard, 2);
+  npcPxLine(
+    ctx,
+    gx - cos * 0.6 - perpX * 3.3,
+    gy - sin * 0.6 - perpY * 3.3,
+    gx - cos * 0.6 + perpX * 3.3,
+    gy - sin * 0.6 + perpY * 3.3,
+    pal.guardHi,
+    1
+  );
+
+  // Tapered 3-tone beveled steel blade extending cleanly along angleDeg
+  npcPxLine(
+    ctx,
+    hx + cos * 3.5 + perpX * 1.1,
+    hy + sin * 3.5 + perpY * 1.1,
+    hx + cos * (bladeLen - 2.2) + perpX * 0.9,
+    hy + sin * (bladeLen - 2.2) + perpY * 0.9,
+    pal.dark,
+    1
+  );
+  npcPxLine(
+    ctx,
+    hx + cos * 3.5,
+    hy + sin * 3.5,
+    hx + cos * (bladeLen - 0.8),
+    hy + sin * (bladeLen - 0.8),
+    pal.mid,
+    2
+  );
+  npcPxLine(
+    ctx,
+    hx + cos * 3.5 - perpX * 0.9,
+    hy + sin * 3.5 - perpY * 0.9,
+    hx + cos * (bladeLen - 1.2) - perpX * 0.7,
+    hy + sin * (bladeLen - 1.2) - perpY * 0.7,
+    pal.edge,
+    1
+  );
+  // Crisp sharp blade point & subtle fuller dark crease near guard
+  px(ctx, Math.round(hx + cos * bladeLen), Math.round(hy + sin * bladeLen), '#ffffff', 1, 1);
+  px(ctx, Math.round(hx + cos * 3.4), Math.round(hy + sin * 3.4), O, 1, 1);
+  if (pal.rune) {
+    px(ctx, Math.round(hx + cos * 6.5), Math.round(hy + sin * 6.5), pal.rune, 1, 1);
+  }
+}
+
 function renderNpcArms(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -532,24 +719,20 @@ function renderNpcArms(
     skinM?: string;
     skinH?: string;
     skinD?: string;
-    rightPose?: 'down' | 'hold' | 'raised';
+    rightPose?: 'down' | 'hold' | 'raised' | 'hip' | 'rest_low';
     leftPose?: 'down' | 'hip';
+    workStyle?: 'swing' | 'lift' | 'planted' | 'sword_check' | 'free';
     pauldronM?: string;
     pauldronH?: string;
   },
   pose: NpcPose = 'idle0'
-): void {
+): NpcArmGrip {
   const handM = opts.skinM ?? '#f2caa4';
   const handH = opts.skinH ?? '#ffe7ce';
   const handD = opts.skinD ?? '#c28c63';
   const shY = cy + 1;
-  const effLeftPose = pose === 'walkL' ? 'hip' : pose === 'work0' ? 'hip' : (opts.leftPose ?? 'down');
-  const effRightPose =
-    pose === 'work0'
-      ? 'raised'
-      : pose === 'work1'
-        ? 'hold'
-        : (opts.rightPose ?? 'down');
+  const workStyle = opts.workStyle ?? 'lift';
+  const effLeftPose = pose === 'walkL' ? 'hip' : pose === 'work0' && workStyle === 'swing' ? 'hip' : (opts.leftPose ?? 'down');
 
   const drawSleeve = (x: number, y: number, w: number, h: number) => {
     px(ctx, x, y, opts.sleeveM, w, h);
@@ -566,6 +749,7 @@ function renderNpcArms(
   // Left arm (sunlit top-left side matching unified hero arm proportions!)
   if (effLeftPose === 'hip') {
     drawSleeve(cx - 8, shY, 3, 5);
+    if (opts.cuff) px(ctx, cx - 8, shY + 4, opts.cuff, 3, 1);
     drawHand(cx - 7, shY + 5);
   } else {
     const lSwing = pose === 'walkR' ? -1 : 0;
@@ -579,29 +763,115 @@ function renderNpcArms(
     px(ctx, cx - 9, shY + 1, opts.sleeveD, 4, 1);
   }
 
-  // Right arm (prop-holding side, hero-matched sleek proportions)
-  if (effRightPose === 'raised') {
+  // Right arm (prop-holding side, returning exact grip center so weapons/tools NEVER detach!)
+  let handTopX = cx + 10;
+  let handTopY = shY + 3;
+
+  if (workStyle === 'swing' && pose === 'work0') {
+    // High heft / windup for forge hammers, felling axes & pickaxes
     drawSleeve(cx + 5, shY - 1, 4, 3);
     drawSleeve(cx + 8, shY - 3, 3, 5);
     if (opts.cuff) px(ctx, cx + 8, shY - 3, opts.cuff, 3, 1);
-    drawHand(cx + 8, shY - 5);
-  } else if (effRightPose === 'hold') {
-    const thrustX = pose === 'work1' ? 1 : 0;
-    const thrustY = pose === 'work1' ? 1 : 0;
+    handTopX = cx + 8;
+    handTopY = shY - 5;
+    drawHand(handTopX, handTopY);
+  } else if (workStyle === 'sword_check') {
+    // Relaxed natural swordsman arm at hip (idle/walk/work1) & subtle ready shift on work0
+    const isCheck = pose === 'work0';
+    const rSwing = pose === 'walkL' ? 1 : pose === 'walkR' ? -1 : 0;
+    if (isCheck) {
+      drawSleeve(cx + 5, shY, 3, 5);
+      drawSleeve(cx + 7, shY + 3, 3, 3);
+      if (opts.cuff) px(ctx, cx + 8, shY + 3, opts.cuff, 1, 3);
+      handTopX = cx + 9;
+      handTopY = shY + 3;
+      drawHand(handTopX, handTopY);
+    } else {
+      drawSleeve(cx + 5, shY, 3, 5);
+      drawSleeve(cx + 6 + rSwing, shY + 4, 3, 3);
+      if (opts.cuff) px(ctx, cx + 6 + rSwing, shY + 5, opts.cuff, 3, 1);
+      handTopX = cx + 8 + rSwing;
+      handTopY = shY + 5;
+      drawHand(handTopX, handTopY);
+    }
+  } else if (workStyle === 'planted') {
+    // Grounded polearms/halberds: hand stays firmly locked on shaft across every pose!
+    const liftY = pose === 'work0' ? -1 : 0;
     drawSleeve(cx + 5, shY, 3, 5);
-    drawSleeve(cx + 7 + thrustX, shY + 3 + thrustY, 4, 3);
-    if (opts.cuff) px(ctx, cx + 9 + thrustX, shY + 3 + thrustY, opts.cuff, 1, 3);
-    drawHand(cx + 10 + thrustX, shY + 3 + thrustY);
+    drawSleeve(cx + 7, shY + 2 + liftY, 4, 3);
+    if (opts.cuff) px(ctx, cx + 9, shY + 2 + liftY, opts.cuff, 1, 3);
+    handTopX = cx + 10;
+    handTopY = shY + 2 + liftY;
+    drawHand(handTopX, handTopY);
+  } else if (workStyle === 'free') {
+    // Unarmed / back-carried weapon NPCs: confident hand-on-hip or relaxed conversational gesture
+    if (pose === 'work0') {
+      drawSleeve(cx + 5, shY, 3, 5);
+      drawSleeve(cx + 7, shY + 3, 3, 3);
+      if (opts.cuff) px(ctx, cx + 8, shY + 3, opts.cuff, 1, 3);
+      handTopX = cx + 9;
+      handTopY = shY + 3;
+      drawHand(handTopX, handTopY);
+    } else {
+      const rSwing = pose === 'walkL' ? 1 : 0;
+      drawSleeve(cx + 5 + rSwing, shY, 3, 5);
+      if (opts.cuff) px(ctx, cx + 5 + rSwing, shY + 4, opts.cuff, 3, 1);
+      handTopX = cx + 4 + rSwing;
+      handTopY = shY + 5;
+      drawHand(handTopX, handTopY);
+    }
+  } else if (opts.rightPose === 'rest_low') {
+    // Comfortable lowered hold (bows, low tools) with gentle 2px lift on work0
+    const dy = pose === 'work0' ? -2 : pose === 'work1' ? 1 : 0;
+    const dx = pose === 'work1' ? 1 : 0;
+    drawSleeve(cx + 5, shY, 3, 5);
+    drawSleeve(cx + 7 + dx, shY + 4 + dy, 3, 3);
+    if (opts.cuff) px(ctx, cx + 8 + dx, shY + 4 + dy, opts.cuff, 1, 3);
+    handTopX = cx + 9 + dx;
+    handTopY = shY + 4 + dy;
+    drawHand(handTopX, handTopY);
+  } else if (opts.rightPose === 'hold' || workStyle === 'swing' || workStyle === 'lift') {
+    const liftY = workStyle === 'lift' && pose === 'work0' ? -2 : pose === 'work1' ? 1 : 0;
+    const thrustX = pose === 'work1' ? 1 : 0;
+    drawSleeve(cx + 5, shY, 3, 5);
+    drawSleeve(cx + 7 + thrustX, shY + 3 + liftY, 4, 3);
+    if (opts.cuff) px(ctx, cx + 9 + thrustX, shY + 3 + liftY, opts.cuff, 1, 3);
+    handTopX = cx + 10 + thrustX;
+    handTopY = shY + 3 + liftY;
+    drawHand(handTopX, handTopY);
+  } else if (opts.rightPose === 'raised') {
+    drawSleeve(cx + 5, shY - 1, 4, 3);
+    drawSleeve(cx + 8, shY - 3, 3, 5);
+    if (opts.cuff) px(ctx, cx + 8, shY - 3, opts.cuff, 3, 1);
+    handTopX = cx + 8;
+    handTopY = shY - 5;
+    drawHand(handTopX, handTopY);
   } else {
     drawSleeve(cx + 5, shY, 3, 6);
     if (opts.cuff) px(ctx, cx + 5, shY + 5, opts.cuff, 3, 1);
-    drawHand(cx + 5, shY + 6);
+    handTopX = cx + 5;
+    handTopY = shY + 6;
+    drawHand(handTopX, handTopY);
   }
+
   if (opts.pauldronM) {
     px(ctx, cx + 5, shY - 1, opts.pauldronM, 4, 3);
     px(ctx, cx + 5, shY - 1, opts.pauldronH ?? opts.sleeveH, 2, 1);
     px(ctx, cx + 5, shY + 1, opts.sleeveD, 4, 1);
   }
+
+  const hx = handTopX + 1;
+  const hy = handTopY + 1;
+  return {
+    hx,
+    hy,
+    drawFingersOverGrip: () => {
+      // Crisp 2x2 front finger/knuckle wrap painted OVER the handle so the grip looks 100% solid!
+      px(ctx, hx - 1, hy, handM, 2, 2);
+      px(ctx, hx - 1, hy, handH, 1, 1);
+      px(ctx, hx, hy + 1, handD, 1, 1);
+    }
+  };
 }
 
 function renderNpcFace(
@@ -715,8 +985,6 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
     pose === 'idle1' || pose === 'work1' ? 1 : pose === 'work0' || pose === 'walkL' || pose === 'walkR' ? -1 : 0;
   const cx = 23;
   const cy = 21 + bodyDy;
-  const tx = cx + (pose === 'work0' ? -2 : pose === 'work1' ? 2 : 0);
-  const ty = cy + (pose === 'work0' ? -5 : pose === 'work1' ? 2 : 0);
 
   const drawNpcLegs = (
     c: CanvasRenderingContext2D,
@@ -759,21 +1027,23 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 8, WARM_BRASS.mid, 10, 3);
       px(ctx, cx - 2, cy + 8, WARM_BRASS.hi, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#7e359e',
         sleeveH: '#a65bc7',
         sleeveD: '#4c1d63',
         cuff: WARM_BRASS.lit,
         rightPose: 'hold',
-        leftPose: 'hip'
+        leftPose: 'hip',
+        workStyle: 'lift'
       });
-      // Gleaming silver angled stylist shears held cleanly in right hand
-      px(ctx, tx + 12, ty - 3, FORGED_STEEL.hi, 1, 5);
-      px(ctx, tx + 13, ty - 1, FORGED_STEEL.lit, 1, 6);
-      px(ctx, tx + 15, ty - 2, FORGED_STEEL.mid, 1, 7);
-      px(ctx, tx + 14, ty + 2, FORGED_STEEL.dark, 1, 3);
-      px(ctx, tx + 12, ty + 5, WARM_BRASS.lit, 2, 2);
-      px(ctx, tx + 15, ty + 5, WARM_BRASS.mid, 2, 2);
+      // Gleaming silver stylist shears gripped squarely by brass finger-loops (snips cleanly on work0/work1!)
+      const snip = pose === 'work0' ? 2 : pose === 'work1' ? 0 : 1;
+      px(ctx, grip.hx - 1, grip.hy, WARM_BRASS.lit, 2, 2);
+      px(ctx, grip.hx + 1, grip.hy + 1, WARM_BRASS.mid, 2, 2);
+      npcPxLine(ctx, grip.hx, grip.hy - 1, grip.hx + 2 - snip, grip.hy - 7, FORGED_STEEL.hi, 1);
+      npcPxLine(ctx, grip.hx + 1, grip.hy - 1, grip.hx + 4 + snip, grip.hy - 6, FORGED_STEEL.lit, 1);
+      px(ctx, grip.hx + 1, grip.hy - 2, FORGED_STEEL.dark, 1, 2);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { blush: true });
       // Sculpted rounded rose-berry bouffant crown + swept bangs & jeweled floral pin
@@ -809,25 +1079,28 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 9, '#3d1515', 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.hi, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#8f2424',
         sleeveH: '#b83737',
         sleeveD: '#591515',
         cuff: WARM_BRASS.lit,
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Ornate golden Grand Exchange balance scales held cleanly in right hand
-      px(ctx, cx + 14, cy - 3, WARM_BRASS.mid, 1, 12);
-      px(ctx, cx + 10, cy - 2, WARM_BRASS.hi, 9, 1);
-      px(ctx, cx + 10, cy - 1, WARM_BRASS.dark, 1, 4);
-      px(ctx, cx + 18, cy - 1, WARM_BRASS.dark, 1, 4);
-      px(ctx, cx + 8, cy + 3, WARM_BRASS.mid, 5, 2);
-      px(ctx, cx + 9, cy + 4, WARM_BRASS.dark, 3, 1);
-      px(ctx, cx + 9, cy + 3, WARM_BRASS.hi, 2, 1);
-      px(ctx, cx + 16, cy + 3, WARM_BRASS.mid, 5, 2);
-      px(ctx, cx + 17, cy + 4, WARM_BRASS.dark, 3, 1);
-      px(ctx, cx + 17, cy + 3, WARM_BRASS.hi, 2, 1);
+      // Ornate golden Grand Exchange balance scales held squarely by central brass stem inside right hand
+      const tilt = pose === 'work0' ? -1 : pose === 'work1' ? 1 : 0;
+      const sx = grip.hx + 1;
+      const sy = grip.hy;
+      px(ctx, sx, sy - 6, WARM_BRASS.mid, 1, 9);
+      px(ctx, sx - 4, sy - 6, WARM_BRASS.hi, 9, 1);
+      px(ctx, sx - 4, sy - 5, WARM_BRASS.dark, 1, 4 + tilt);
+      px(ctx, sx + 4, sy - 5, WARM_BRASS.dark, 1, 4 - tilt);
+      px(ctx, sx - 6, sy - 1 + tilt, WARM_BRASS.mid, 5, 2);
+      px(ctx, sx - 5, sy - 1 + tilt, WARM_BRASS.hi, 2, 1);
+      px(ctx, sx + 2, sy - 1 - tilt, WARM_BRASS.mid, 5, 2);
+      px(ctx, sx + 3, sy - 1 - tilt, WARM_BRASS.hi, 2, 1);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { blush: true });
       // Sculpted jaunty tilted burgundy velvet beret + cascading walnut side locks
@@ -861,21 +1134,23 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 9, OAK_WOOD.deep, 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.lit, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: CANVAS_CLOTH.lit,
         sleeveH: CANVAS_CLOTH.hi,
         sleeveD: CANVAS_CLOTH.dark,
         cuff: OAK_WOOD.dark,
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Sculpted rounded golden merchant coin pouch held in right hand
-      px(ctx, cx + 11, cy + 6, WARM_BRASS.dark, 5, 1);
-      px(ctx, cx + 10, cy + 7, WARM_BRASS.mid, 7, 5);
-      px(ctx, cx + 11, cy + 12, WARM_BRASS.deep, 5, 1);
-      px(ctx, cx + 11, cy + 7, WARM_BRASS.hi, 3, 3);
-      px(ctx, cx + 12, cy + 5, OAK_WOOD.dark, 3, 2);
-      px(ctx, cx + 12, cy + 8, '#fef9c3', 2, 1);
+      // Plump golden merchant coin pouch held squarely by its tied drawstring inside right hand
+      px(ctx, grip.hx - 1, grip.hy - 1, OAK_WOOD.dark, 3, 3);
+      px(ctx, grip.hx - 2, grip.hy + 2, WARM_BRASS.dark, 5, 1);
+      px(ctx, grip.hx - 3, grip.hy + 3, WARM_BRASS.mid, 7, 4);
+      px(ctx, grip.hx - 2, grip.hy + 7, WARM_BRASS.deep, 5, 1);
+      px(ctx, grip.hx - 2, grip.hy + 3, WARM_BRASS.hi, 3, 2);
+      px(ctx, grip.hx - 1, grip.hy + 4, '#fef9c3', 2, 1);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { beardColor: OAK_WOOD.dark, beardHi: OAK_WOOD.mid });
       // Sculpted curved wide-brimmed traveler's hat with tapered crown & sweeping crimson feather plume
@@ -917,24 +1192,29 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx + 2, cy + 3, WARM_BRASS.lit, 1, 1);
       px(ctx, cx - 3, cy + 9, WARM_BRASS.lit, 6, 1);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#e3b48c',
         sleeveH: '#f5cfa8',
         sleeveD: '#b5835c',
         cuff: AGED_WOOD.deep,
         rightPose: 'hold',
         leftPose: 'down',
+        workStyle: 'swing',
         pauldronM: '#a63429',
         pauldronH: '#cc493d'
       });
-      // Beveled forged-steel blacksmith hammer (hefts high on work0, strikes down on work1!)
-      px(ctx, tx + 12, ty - 5, OAK_WOOD.mid, 2, 15);
-      px(ctx, tx + 12, ty - 5, OAK_WOOD.lit, 1, 13);
-      px(ctx, tx + 9, ty - 10, FORGED_STEEL.dark, 8, 1);
-      px(ctx, tx + 8, ty - 9, FORGED_STEEL.mid, 10, 4);
-      px(ctx, tx + 9, ty - 5, WROUGHT_IRON.dark, 8, 1);
-      px(ctx, tx + 9, ty - 9, FORGED_STEEL.hi, 5, 2);
-      px(ctx, tx + 15, ty - 8, WROUGHT_IRON.dark, 3, 3);
+      // Beveled forged-steel blacksmith hammer gripped firmly by oak haft (hefts overhead on work0, strikes cleanly on work1!)
+      const leanX = pose === 'work0' ? 1 : pose === 'work1' ? 4 : 1;
+      const headX = grip.hx + leanX;
+      const headY = grip.hy - (pose === 'work1' ? 7 : 8);
+      npcPxLine(ctx, grip.hx - Math.sign(leanX), grip.hy + 3, headX, headY, OAK_WOOD.mid, 2);
+      npcPxLine(ctx, grip.hx - Math.sign(leanX), grip.hy + 2, headX, headY, OAK_WOOD.lit, 1);
+      px(ctx, headX - 3, headY - 3, FORGED_STEEL.dark, 8, 1);
+      px(ctx, headX - 4, headY - 2, FORGED_STEEL.mid, 10, 4);
+      px(ctx, headX - 3, headY + 2, WROUGHT_IRON.dark, 8, 1);
+      px(ctx, headX - 3, headY - 2, FORGED_STEEL.hi, 5, 2);
+      px(ctx, headX + 3, headY - 1, WROUGHT_IRON.dark, 3, 3);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#753f20', beardHi: '#9e5932' });
       // Sculpted rounded tousled auburn smith hair (zero flat brick top!)
@@ -970,24 +1250,29 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 9, OAK_WOOD.dark, 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.hi, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#296385',
         sleeveH: '#448bb5',
         sleeveD: '#194057',
         cuff: WARM_BRASS.lit,
         rightPose: 'hold',
         leftPose: 'down',
+        workStyle: 'planted',
         pauldronM: WARM_BRASS.mid,
         pauldronH: WARM_BRASS.hi
       });
-      // Tall gleaming Valenhold guard halberd planted beside right boot
-      px(ctx, cx + 13, cy - 13, OAK_WOOD.mid, 2, 34);
-      px(ctx, cx + 13, cy - 13, OAK_WOOD.lit, 1, 32);
-      px(ctx, cx + 13, cy - 19, FORGED_STEEL.hi, 2, 4);
-      px(ctx, cx + 11, cy - 16, FORGED_STEEL.lit, 6, 5);
-      px(ctx, cx + 10, cy - 15, FORGED_STEEL.hi, 2, 4);
-      px(ctx, cx + 15, cy - 15, FORGED_STEEL.dark, 3, 4);
-      px(ctx, cx + 11, cy - 11, WARM_BRASS.lit, 5, 2);
+      // Tall gleaming Valenhold guard halberd gripped squarely in hand & planted to boot line
+      const px0 = grip.hx;
+      const topPoleY = grip.hy - 15;
+      const botPoleY = pose === 'work0' ? 42 : 43;
+      px(ctx, px0, topPoleY, OAK_WOOD.mid, 2, Math.max(8, botPoleY - topPoleY + 1));
+      px(ctx, px0, topPoleY, OAK_WOOD.lit, 1, Math.max(8, botPoleY - topPoleY));
+      px(ctx, px0, topPoleY - 6, FORGED_STEEL.hi, 2, 5);
+      px(ctx, px0 - 2, topPoleY - 3, FORGED_STEEL.lit, 6, 5);
+      px(ctx, px0 - 3, topPoleY - 2, FORGED_STEEL.hi, 2, 4);
+      px(ctx, px0 + 2, topPoleY - 2, FORGED_STEEL.dark, 3, 4);
+      px(ctx, px0 - 2, topPoleY + 2, WARM_BRASS.lit, 5, 2);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { blush: true });
       // Rounded organic auburn hair crown with parted bangs & soft temple locks
@@ -1020,22 +1305,24 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 3, cy + 4, '#2f8a4e', 7, 2);
       px(ctx, cx - 1, cy + 4, WARM_BRASS.lit, 3, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#e6dfd3',
         sleeveH: '#faf7f0',
         sleeveD: '#b5ad9e',
         cuff: '#3b9c5c',
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Sculpted emerald-and-gold healing chalice radiating soft light
-      px(ctx, tx + 11, ty + 2, '#2f8a4e', 5, 4);
-      px(ctx, tx + 10, ty + 3, '#3b9c5c', 7, 2);
-      px(ctx, tx + 11, ty + 2, '#86efac', 3, 2);
-      px(ctx, tx + 12, ty + 6, WARM_BRASS.lit, 3, 2);
-      px(ctx, tx + 11, ty + 8, WARM_BRASS.mid, 5, 1);
-      px(ctx, tx + 12, ty, '#4ade80', 3, 2);
-      px(ctx, tx + 13, ty + 1, '#ffffff', 1, 1);
+      // Sculpted emerald-and-gold healing chalice cradled directly IN right hand (stem gripped cleanly in fingers!)
+      px(ctx, grip.hx - 1, grip.hy - 1, WARM_BRASS.lit, 3, 3);
+      px(ctx, grip.hx - 2, grip.hy + 2, WARM_BRASS.mid, 5, 1);
+      px(ctx, grip.hx - 2, grip.hy - 5, '#2f8a4e', 5, 4);
+      px(ctx, grip.hx - 3, grip.hy - 4, '#3b9c5c', 7, 2);
+      px(ctx, grip.hx - 2, grip.hy - 5, '#86efac', 3, 2);
+      px(ctx, grip.hx - 1, grip.hy - 7, '#4ade80', 3, 2);
+      px(ctx, grip.hx, grip.hy - 6, '#ffffff', 1, 1);
+      grip.drawFingersOverGrip();
 
       // Gracefully rounded draped sanctuary veil/wimple (tapered crown, zero boxy corners!)
       px(ctx, cx - 3, cy - 13, '#e6dfd3', 7, 1);
@@ -1050,7 +1337,7 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 4, cy - 9, '#3b9c5c', 9, 1);
       px(ctx, cx - 5, cy - 1, '#3b9c5c', 11, 1);
     } else if (role === 'angler') {
-      // Old Barnaby the Angler: Forest-teal vest, wicker creel, domed woven straw sunhat with crimson band, white beard & driftwood rod!
+      // Old Barnaby the Angler: Forest-teal vest, wicker creel, domed woven straw sunhat with crimson band, white beard & angled driftwood rod!
       drawNpcLegs(ctx, cx, cy + 12, {
         kind: 'trousers',
         main: AGED_WOOD.dark,
@@ -1065,20 +1352,25 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 1, cy + 9, WARM_BRASS.lit, 3, 2);
       npcBox(ctx, cx - 11, cy + 7, 6, 7, OAK_WOOD.lit, OAK_WOOD.glint, OAK_WOOD.dark, O);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#3b7d68',
         sleeveH: '#54a38a',
         sleeveD: '#224f41',
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Driftwood fishing pole with line & rounded red-and-white bobber
-      px(ctx, tx + 13, ty - 13, AGED_WOOD.lit, 1, 26);
-      px(ctx, tx + 14, ty - 13, AGED_WOOD.dark, 1, 26);
-      px(ctx, tx + 16, ty - 12, '#bae6fd', 1, 13);
-      px(ctx, tx + 15, ty + 1, '#dc2626', 3, 2);
-      px(ctx, tx + 15, ty + 1, '#fca5a5', 1, 1);
-      px(ctx, tx + 15, ty + 3, '#f8fafc', 3, 1);
+      // Natural angled driftwood fishing pole gripped cleanly by cork butt handle + hanging line & red-and-white bobber!
+      const tipX = grip.hx + (pose === 'work1' ? 8 : 6);
+      const tipY = grip.hy - (pose === 'work0' ? 16 : 14);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 3, grip.hx + 1, grip.hy - 1, OAK_WOOD.dark, 2); // cork grip
+      npcPxLine(ctx, grip.hx + 1, grip.hy - 1, tipX, tipY, AGED_WOOD.dark, 2);
+      npcPxLine(ctx, grip.hx + 1, grip.hy - 1, tipX, tipY, AGED_WOOD.lit, 1);
+      px(ctx, tipX, tipY + 1, '#bae6fd', 1, 13);
+      px(ctx, tipX - 1, tipY + 14, '#dc2626', 3, 2);
+      px(ctx, tipX - 1, tipY + 14, '#fca5a5', 1, 1);
+      px(ctx, tipX - 1, tipY + 16, '#f8fafc', 3, 1);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#e2ded5', beardHi: '#ffffff' });
       // Domed woven straw sunhat with softly curved brim & crimson band
@@ -1112,22 +1404,28 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 2, cy + 9, WARM_BRASS.lit, 4, 2);
       npcBox(ctx, cx - 11, cy + 7, 5, 6, CANVAS_CLOTH.mid, CANVAS_CLOTH.hi, CANVAS_CLOTH.deep, O);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#991b1b',
         sleeveH: '#dc2626',
         sleeveD: '#5c1010',
         cuff: OAK_WOOD.dark,
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'swing'
       });
-      // Sculpted curved bearded iron felling axe (tapered arched blade edge!)
-      px(ctx, tx + 12, ty - 10, OAK_WOOD.mid, 2, 22);
-      px(ctx, tx + 12, ty - 10, OAK_WOOD.lit, 1, 20);
-      px(ctx, tx + 10, ty - 8, FORGED_STEEL.dark, 2, 3);
-      px(ctx, tx + 14, ty - 9, FORGED_STEEL.dark, 3, 5);
-      px(ctx, tx + 16, ty - 10, FORGED_STEEL.lit, 3, 7);
-      px(ctx, tx + 19, ty - 11, FORGED_STEEL.hi, 2, 9);
-      px(ctx, tx + 20, ty - 10, '#ffffff', 1, 5);
+      // Sculpted curved bearded iron felling axe gripped firmly by oak haft (moves seamlessly with swing!)
+      const axeDx = pose === 'work0' ? 2 : pose === 'work1' ? 5 : 2;
+      const axeTopX = grip.hx + axeDx;
+      const axeTopY = grip.hy - (pose === 'work1' ? 8 : 10);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 5, axeTopX, axeTopY, OAK_WOOD.mid, 2);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 4, axeTopX, axeTopY, OAK_WOOD.lit, 1);
+      // Curved iron axe socket + tapered arched cutting edge mounted directly atop the oak haft
+      px(ctx, axeTopX - 1, axeTopY, FORGED_STEEL.dark, 3, 3);
+      px(ctx, axeTopX + 2, axeTopY - 1, FORGED_STEEL.dark, 2, 5);
+      px(ctx, axeTopX + 4, axeTopY - 2, FORGED_STEEL.lit, 2, 7);
+      px(ctx, axeTopX + 6, axeTopY - 3, FORGED_STEEL.hi, 2, 9);
+      px(ctx, axeTopX + 7, axeTopY - 2, '#ffffff', 1, 5);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { beardColor: OAK_WOOD.dark, beardHi: OAK_WOOD.lit });
       // Harmonized rounded forest-hunter cap (MOSS_GREEN tones) + sweeping curved gold feather
@@ -1158,23 +1456,25 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 2, cy + 1, '#f8fafc', 4, 3);
       px(ctx, cx - 1, cy + 4, WARM_BRASS.lit, 2, 8);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#1d3761',
         sleeveH: '#2f538c',
         sleeveD: '#122340',
         cuff: WARM_BRASS.lit,
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Ornate scalloped golden Royal Vault key held in right hand
-      px(ctx, tx + 12, ty - 1, WARM_BRASS.mid, 3, 1);
-      px(ctx, tx + 11, ty, WARM_BRASS.mid, 5, 3);
-      px(ctx, tx + 12, ty + 3, WARM_BRASS.dark, 3, 1);
-      px(ctx, tx + 12, ty + 1, '#1d3761', 3, 1); // key bow cutout
-      px(ctx, tx + 12, ty, WARM_BRASS.hi, 2, 1);
-      px(ctx, tx + 13, ty + 4, WARM_BRASS.lit, 1, 8);
-      px(ctx, tx + 14, ty + 8, WARM_BRASS.hi, 3, 1);
-      px(ctx, tx + 14, ty + 10, WARM_BRASS.hi, 2, 1);
+      // Ornate scalloped golden Royal Vault key held cleanly by its bow right inside right hand
+      px(ctx, grip.hx - 1, grip.hy - 3, WARM_BRASS.mid, 4, 1);
+      px(ctx, grip.hx - 2, grip.hy - 2, WARM_BRASS.mid, 6, 3);
+      px(ctx, grip.hx - 1, grip.hy + 1, WARM_BRASS.dark, 4, 1);
+      px(ctx, grip.hx - 1, grip.hy - 1, '#1d3761', 3, 1); // bow cutout
+      px(ctx, grip.hx - 1, grip.hy - 2, WARM_BRASS.hi, 2, 1);
+      npcPxLine(ctx, grip.hx + 1, grip.hy + 2, grip.hx + 3, grip.hy + 8, WARM_BRASS.lit, 1);
+      px(ctx, grip.hx + 3, grip.hy + 5, WARM_BRASS.hi, 3, 1);
+      px(ctx, grip.hx + 4, grip.hy + 7, WARM_BRASS.hi, 2, 1);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { glasses: 'monocle' });
       // Sculpted Victorian velvet top hat with gently curved brim & flared silk crown
@@ -1204,21 +1504,26 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 9, WARM_BRASS.dark, 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.hi, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: OAK_WOOD.mid,
         sleeveH: OAK_WOOD.lit,
         sleeveD: OAK_WOOD.dark,
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'swing'
       });
-      // Curved twin-pointed miner's pickaxe held cleanly over shoulder
-      px(ctx, tx + 13, ty - 6, OAK_WOOD.mid, 2, 17);
-      px(ctx, tx + 13, ty - 6, OAK_WOOD.lit, 1, 15);
-      px(ctx, tx + 11, ty - 9, FORGED_STEEL.mid, 6, 2);
-      px(ctx, tx + 9, ty - 8, FORGED_STEEL.lit, 3, 2);
-      px(ctx, tx + 8, ty - 7, FORGED_STEEL.hi, 2, 1);
-      px(ctx, tx + 16, ty - 8, FORGED_STEEL.dark, 3, 2);
-      px(ctx, tx + 18, ty - 7, FORGED_STEEL.mid, 2, 1);
+      // Curved twin-pointed miner's pickaxe gripped firmly by oak haft (swings seamlessly with work0/work1!)
+      const pickDx = pose === 'work0' ? 2 : pose === 'work1' ? 4 : 1;
+      const pickTopX = grip.hx + pickDx;
+      const pickTopY = grip.hy - (pose === 'work1' ? 7 : 9);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 4, pickTopX, pickTopY, OAK_WOOD.mid, 2);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 3, pickTopX, pickTopY, OAK_WOOD.lit, 1);
+      px(ctx, pickTopX - 2, pickTopY - 2, FORGED_STEEL.mid, 6, 2);
+      px(ctx, pickTopX - 4, pickTopY - 1, FORGED_STEEL.lit, 3, 2);
+      px(ctx, pickTopX - 5, pickTopY, FORGED_STEEL.hi, 2, 1);
+      px(ctx, pickTopX + 3, pickTopY - 1, FORGED_STEEL.dark, 3, 2);
+      px(ctx, pickTopX + 5, pickTopY, FORGED_STEEL.mid, 2, 1);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { beardColor: OAK_WOOD.dark, beardHi: OAK_WOOD.mid });
       // Domed iron miner's helmet with rounded crown, curved brim & faceted glowing brass headlamp!
@@ -1233,7 +1538,17 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 1, cy - 13, LANTERN_GLOW.bright, 3, 3);
       px(ctx, cx, cy - 12, LANTERN_GLOW.core, 1, 1);
     } else if (role === 'slayer') {
-      // Vex the Slayer Master: Obsidian-crimson layered cloak, sculpted skull pauldron, peaked horned hood, glowing crimson eyes & tapered runed blade!
+      // Vex the Slayer Master: Crimson-runed Slayer Greatsword strapped diagonally across his back, layered obsidian cloak, skull pauldron & horned cowl!
+      drawNpcBackSheathedSword(ctx, cx, cy, {
+        scabbard: '#291a1f',
+        scabbardHi: '#592935',
+        trim: '#dc2626',
+        guard: WARM_BRASS.mid,
+        guardHi: WARM_BRASS.hi,
+        grip: '#3d1c1c',
+        pommel: '#f43f5e',
+        rune: '#fb7185'
+      });
       px(ctx, cx - 8, cy + 2, '#1f171d', 16, 17);
       px(ctx, cx - 7, cy + 17, '#7f1d1d', 14, 2);
 
@@ -1247,6 +1562,9 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         bootD: '#120c0e'
       });
       npcBox(ctx, cx - 6, cy, 12, 13, '#7f1d1d', '#b91c1c', '#450a0a', O);
+      // Diagonal leather greatsword baldric strap across chest
+      npcPxLine(ctx, cx + 4, cy + 1, cx - 4, cy + 8, '#261b1e', 2);
+      px(ctx, cx, cy + 4, WARM_BRASS.lit, 2, 2);
       px(ctx, cx - 5, cy + 9, '#1c1917', 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.lit, 4, 2);
 
@@ -1257,8 +1575,9 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         skinM: '#3b2d34',
         skinH: '#57434d',
         skinD: '#1c1418',
-        rightPose: 'hold',
-        leftPose: 'down'
+        rightPose: 'hip',
+        leftPose: 'down',
+        workStyle: 'free'
       });
       // Sculpted rounded bone skull pauldron with jaw taper on left shoulder
       px(ctx, cx - 10, cy - 1, '#e7e5e4', 5, 4);
@@ -1266,14 +1585,6 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 9, cy + 3, '#d6d3d1', 3, 2);
       px(ctx, cx - 10, cy + 1, O, 1, 2);
       px(ctx, cx - 7, cy + 1, O, 1, 2);
-
-      // Tapered crimson-runed slayer blade held upright in right hand
-      px(ctx, cx + 13, cy - 13, FORGED_STEEL.hi, 1, 3);
-      px(ctx, cx + 12, cy - 10, FORGED_STEEL.lit, 3, 16);
-      px(ctx, cx + 13, cy - 10, FORGED_STEEL.hi, 1, 13);
-      px(ctx, cx + 12, cy - 6, '#f43f5e', 2, 4);
-      px(ctx, cx + 10, cy + 5, WARM_BRASS.mid, 7, 2);
-      px(ctx, cx + 11, cy + 5, WARM_BRASS.hi, 3, 1);
 
       drawNpcFace(ctx, cx, cy, { shadowFace: true, eyeColor: '#fb7185' });
       // Peaked shadowed slayer cowl + curving ivory-bone horns
@@ -1307,7 +1618,7 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 8, WARM_BRASS.lit, 10, 3);
       px(ctx, cx - 2, cy + 8, WARM_BRASS.hi, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#0f766e',
         sleeveH: '#14b8a6',
         sleeveD: '#0a4f4a',
@@ -1316,16 +1627,21 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         skinH: '#edc098',
         skinD: '#a8764d',
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Sculpted crescent solar compass staff
-      px(ctx, cx + 13, cy - 9, WARM_BRASS.dark, 2, 30);
-      px(ctx, cx + 13, cy - 9, WARM_BRASS.mid, 1, 28);
-      px(ctx, cx + 11, cy - 15, WARM_BRASS.mid, 6, 5);
-      px(ctx, cx + 12, cy - 16, WARM_BRASS.hi, 4, 1);
-      px(ctx, cx + 12, cy - 14, '#0f766e', 4, 3);
-      px(ctx, cx + 13, cy - 14, '#38bdf8', 2, 3);
-      px(ctx, cx + 13, cy - 14, '#ffffff', 1, 1);
+      // Sculpted crescent solar compass staff gripped cleanly in right hand
+      const stX = grip.hx;
+      const stTopY = grip.hy - 13;
+      const stBotY = Math.min(43, grip.hy + 17);
+      px(ctx, stX, stTopY, WARM_BRASS.dark, 2, Math.max(8, stBotY - stTopY + 1));
+      px(ctx, stX, stTopY, WARM_BRASS.mid, 1, Math.max(8, stBotY - stTopY));
+      px(ctx, stX - 2, stTopY - 6, WARM_BRASS.mid, 6, 5);
+      px(ctx, stX - 1, stTopY - 7, WARM_BRASS.hi, 4, 1);
+      px(ctx, stX - 1, stTopY - 5, '#0f766e', 4, 3);
+      px(ctx, stX, stTopY - 5, '#38bdf8', 2, 3);
+      px(ctx, stX, stTopY - 5, '#ffffff', 1, 1);
+      grip.drawFingersOverGrip();
 
       px(ctx, cx - 6, cy - 9, WARM_BRASS.dark, 13, 9);
       px(ctx, cx - 6, cy - 9, WARM_BRASS.mid, 3, 7);
@@ -1361,21 +1677,26 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 9, '#1e293b', 10, 2);
       px(ctx, cx - 2, cy + 9, '#bae6fd', 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#3b648c',
         sleeveH: '#60a5fa',
         sleeveD: '#1e3a5f',
         cuff: '#f1f5f9',
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'planted'
       });
-      // Sculpted crescent glacier-frost halberd
-      px(ctx, cx + 13, cy - 13, FORGED_STEEL.dark, 2, 34);
-      px(ctx, cx + 13, cy - 13, FORGED_STEEL.mid, 1, 32);
-      px(ctx, cx + 13, cy - 19, '#e0f2fe', 2, 4);
-      px(ctx, cx + 10, cy - 16, '#38bdf8', 7, 5);
-      px(ctx, cx + 10, cy - 15, '#ffffff', 2, 3);
-      px(ctx, cx + 15, cy - 15, '#0369a1', 3, 4);
+      // Sculpted crescent glacier-frost halberd gripped cleanly in right hand & grounded to boot line
+      const px0 = grip.hx;
+      const topPoleY = grip.hy - 15;
+      const botPoleY = pose === 'work0' ? 42 : 43;
+      px(ctx, px0, topPoleY, FORGED_STEEL.dark, 2, Math.max(8, botPoleY - topPoleY + 1));
+      px(ctx, px0, topPoleY, FORGED_STEEL.mid, 1, Math.max(8, botPoleY - topPoleY));
+      px(ctx, px0, topPoleY - 6, '#e0f2fe', 2, 5);
+      px(ctx, px0 - 2, topPoleY - 3, '#38bdf8', 7, 5);
+      px(ctx, px0 - 2, topPoleY - 2, '#ffffff', 2, 3);
+      px(ctx, px0 + 3, topPoleY - 2, '#0369a1', 3, 4);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#cbd5e1', beardHi: '#f8fafc' });
       // Rounded domed northern glacier-steel helm + sweeping curved ivory horns
@@ -1392,7 +1713,7 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx + 7, cy - 15, '#f1f5f9', 2, 2);
       px(ctx, cx + 8, cy - 16, '#ffffff', 1, 1);
     } else if (role === 'instructor_knight') {
-      // Sir Gareth: Polished silver-gold Vanguard plate, crimson commander cloak, rounded plumed helm & ceremonial greatsword!
+      // Captain Garrick / Sir Gareth: Polished silver-gold Vanguard plate, crimson commander cloak, plumed helm & broadsword held naturally at hip!
       px(ctx, cx - 8, cy + 2, '#991b1b', 16, 17);
       px(ctx, cx - 7, cy + 2, '#c9382e', 5, 15);
 
@@ -1410,24 +1731,41 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 9, WROUGHT_IRON.dark, 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.hi, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: FORGED_STEEL.lit,
         sleeveH: FORGED_STEEL.hi,
         sleeveD: FORGED_STEEL.dark,
         cuff: WARM_BRASS.lit,
-        rightPose: 'hold',
-        leftPose: 'down',
+        skinM: FORGED_STEEL.mid,
+        skinH: FORGED_STEEL.hi,
+        skinD: FORGED_STEEL.deep,
+        rightPose: 'rest_low',
+        leftPose: 'hip',
+        workStyle: 'sword_check',
         pauldronM: WARM_BRASS.mid,
         pauldronH: WARM_BRASS.hi
       });
-      // Tapered ceremonial greatsword planted beside right boot
-      px(ctx, cx + 14, cy - 14, FORGED_STEEL.hi, 1, 2);
-      px(ctx, cx + 13, cy - 12, FORGED_STEEL.lit, 3, 20);
-      px(ctx, cx + 14, cy - 12, FORGED_STEEL.hi, 1, 19);
-      px(ctx, cx + 10, cy + 8, WARM_BRASS.mid, 9, 2);
-      px(ctx, cx + 11, cy + 8, WARM_BRASS.hi, 4, 1);
-      px(ctx, cx + 13, cy + 10, OAK_WOOD.dark, 3, 5);
-      px(ctx, cx + 13, cy + 15, WARM_BRASS.hi, 3, 2);
+      // Real swordsman grip: gauntleted hand firmly wraps the leather hilt at hip, pommel cleanly above wrist,
+      // wide brass crossguard below knuckles, beveled steel blade angling naturally down-outward beside his boot!
+      const swordAngleDeg = pose === 'work0' ? 46 : 64;
+      drawNpcHeldSword(
+        ctx,
+        grip.hx,
+        grip.hy,
+        swordAngleDeg,
+        {
+          edge: '#ffffff',
+          mid: FORGED_STEEL.lit,
+          dark: FORGED_STEEL.dark,
+          guard: WARM_BRASS.mid,
+          guardHi: WARM_BRASS.hi,
+          grip: OAK_WOOD.dark,
+          pommel: WARM_BRASS.hi,
+          rune: '#fde68a'
+        },
+        15
+      );
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy);
       // Rounded Vanguard steel helm + sweeping arched crimson horsehair plume
@@ -1463,22 +1801,27 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 1, cy + 1, '#93c5fd', 3, 11);
       px(ctx, cx - 1, cy + 4, WARM_BRASS.hi, 3, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#1d4ed8',
         sleeveH: '#60a5fa',
         sleeveD: '#1e3a8a',
         cuff: WARM_BRASS.lit,
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Sculpted crystal orb staff cradled in golden prongs
-      px(ctx, cx + 13, cy - 9, FORGED_STEEL.deep, 2, 30);
-      px(ctx, cx + 13, cy - 9, FORGED_STEEL.mid, 1, 28);
-      px(ctx, cx + 11, cy - 11, WARM_BRASS.lit, 6, 2);
-      px(ctx, cx + 11, cy - 15, '#2563eb', 6, 5);
-      px(ctx, cx + 12, cy - 16, '#60a5fa', 4, 7);
-      px(ctx, cx + 12, cy - 15, '#7dd3fc', 4, 4);
-      px(ctx, cx + 13, cy - 15, '#ffffff', 2, 2);
+      // Sculpted crystal orb staff gripped firmly in right hand
+      const stX = grip.hx;
+      const stTopY = grip.hy - 13;
+      const stBotY = Math.min(43, grip.hy + 17);
+      px(ctx, stX, stTopY, FORGED_STEEL.deep, 2, Math.max(8, stBotY - stTopY + 1));
+      px(ctx, stX, stTopY, FORGED_STEEL.mid, 1, Math.max(8, stBotY - stTopY));
+      px(ctx, stX - 2, stTopY - 2, WARM_BRASS.lit, 6, 2);
+      px(ctx, stX - 2, stTopY - 6, '#2563eb', 6, 5);
+      px(ctx, stX - 1, stTopY - 7, '#60a5fa', 4, 7);
+      px(ctx, stX - 1, stTopY - 6, '#7dd3fc', 4, 4);
+      px(ctx, stX, stTopY - 6, '#ffffff', 2, 2);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { blush: true });
       // Soft silver locks flanking face + gracefully curved bent pointed Archmage hat!
@@ -1495,7 +1838,8 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy - 10, WARM_BRASS.hi, 11, 1);
       px(ctx, cx, cy - 11, '#fef08a', 2, 2);
     } else if (role === 'instructor_ranger') {
-      // Huntmaster Cael: Deep emerald forest cloak, leather brigandine, tapered feathered ranger hood & carved recurve bow!
+      // Huntmaster Cael: Stitched feathered quiver across back, deep emerald forest cloak, leather brigandine & carved recurve bow gripped naturally!
+      drawNpcBackQuiver(ctx, cx, cy);
       px(ctx, cx - 8, cy + 2, '#144225', 16, 17);
       px(ctx, cx - 7, cy + 2, '#1f5e34', 5, 15);
 
@@ -1509,22 +1853,32 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
         bootD: OAK_WOOD.deep
       });
       npcBox(ctx, cx - 6, cy, 12, 13, OAK_WOOD.mid, OAK_WOOD.lit, OAK_WOOD.dark, O);
+      // Quiver chest strap
+      npcPxLine(ctx, cx - 4, cy + 1, cx + 4, cy + 8, OAK_WOOD.deep, 1);
       px(ctx, cx - 5, cy + 9, OAK_WOOD.deep, 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.lit, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: MOSS_GREEN.dark,
         sleeveH: MOSS_GREEN.lit,
         sleeveD: MOSS_GREEN.deep,
         cuff: OAK_WOOD.dark,
-        rightPose: 'hold',
-        leftPose: 'down'
+        rightPose: 'rest_low',
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Tall carved oak recurve bow held cleanly in right hand
-      px(ctx, cx + 12, cy - 10, OAK_WOOD.lit, 2, 4);
-      px(ctx, cx + 14, cy - 6, OAK_WOOD.mid, 2, 13);
-      px(ctx, cx + 12, cy + 7, OAK_WOOD.lit, 2, 4);
-      px(ctx, cx + 11, cy - 9, CANVAS_CLOTH.hi, 1, 19);
+      // Carved oak recurve bow gripped squarely at leather riser (string behind wrist, limbs curving outward!)
+      const bx = grip.hx;
+      const by = grip.hy;
+      px(ctx, bx - 2, by - 9, CANVAS_CLOTH.hi, 1, 19); // taut bowstring cleanly behind hand
+      px(ctx, bx - 2, by - 10, OAK_WOOD.lit, 2, 2);
+      px(ctx, bx, by - 9, OAK_WOOD.lit, 2, 4);
+      px(ctx, bx + 1, by - 5, OAK_WOOD.mid, 2, 11);
+      px(ctx, bx + 1, by - 5, OAK_WOOD.lit, 1, 9);
+      px(ctx, bx, by + 6, OAK_WOOD.lit, 2, 4);
+      px(ctx, bx - 2, by + 9, OAK_WOOD.lit, 2, 2);
+      px(ctx, bx, by - 1, OAK_WOOD.deep, 3, 3); // wrapped leather bow grip
+      grip.drawFingersOverGrip();
 
       // Tapered woodland ranger hood framing face cleanly (harmonized MOSS_GREEN palette!)
       px(ctx, cx - 2, cy - 14, MOSS_GREEN.dark, 5, 1);
@@ -1557,23 +1911,28 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 9, OAK_WOOD.deep, 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.lit, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: MOSS_GREEN.dark,
         sleeveH: MOSS_GREEN.lit,
         sleeveD: MOSS_GREEN.deep,
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      // Curved shepherd's lantern-crook with glowing amber glass lamp
-      px(ctx, cx + 12, cy - 10, OAK_WOOD.dark, 2, 30);
-      px(ctx, cx + 12, cy - 10, OAK_WOOD.mid, 1, 28);
-      px(ctx, cx + 13, cy - 12, OAK_WOOD.mid, 4, 2);
-      px(ctx, cx + 16, cy - 11, OAK_WOOD.dark, 2, 3);
-      px(ctx, cx + 15, cy - 8, WARM_BRASS.dark, 4, 1);
-      px(ctx, cx + 14, cy - 7, LANTERN_GLOW.warm, 6, 5);
-      px(ctx, cx + 15, cy - 6, LANTERN_GLOW.bright, 4, 3);
-      px(ctx, cx + 16, cy - 6, LANTERN_GLOW.core, 2, 2);
-      px(ctx, cx + 15, cy - 2, WARM_BRASS.deep, 4, 1);
+      // Curved shepherd's lantern-crook gripped squarely in right hand
+      const ckX = grip.hx;
+      const ckTopY = grip.hy - 13;
+      const ckBotY = Math.min(43, grip.hy + 17);
+      px(ctx, ckX, ckTopY, OAK_WOOD.dark, 2, Math.max(8, ckBotY - ckTopY + 1));
+      px(ctx, ckX, ckTopY, OAK_WOOD.mid, 1, Math.max(8, ckBotY - ckTopY));
+      px(ctx, ckX + 1, ckTopY - 2, OAK_WOOD.mid, 4, 2);
+      px(ctx, ckX + 4, ckTopY - 1, OAK_WOOD.dark, 2, 3);
+      px(ctx, ckX + 3, ckTopY + 2, WARM_BRASS.dark, 4, 1);
+      px(ctx, ckX + 2, ckTopY + 3, LANTERN_GLOW.warm, 6, 5);
+      px(ctx, ckX + 3, ckTopY + 4, LANTERN_GLOW.bright, 4, 3);
+      px(ctx, ckX + 4, ckTopY + 4, LANTERN_GLOW.core, 2, 2);
+      px(ctx, ckX + 3, ckTopY + 8, WARM_BRASS.deep, 4, 1);
+      grip.drawFingersOverGrip();
 
       px(ctx, cx - 6, cy - 6, '#7c2d12', 13, 6);
       px(ctx, cx - 7, cy - 4, '#5c1f0c', 15, 4);
@@ -1612,22 +1971,26 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 5, cy + 9, OAK_WOOD.deep, 10, 2);
       px(ctx, cx - 2, cy + 9, WARM_BRASS.lit, 4, 2);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#1e3a5f',
         sleeveH: '#2f5a8f',
         sleeveD: '#11223b',
         cuff: WARM_BRASS.lit,
         rightPose: 'hold',
         leftPose: 'hip',
+        workStyle: 'lift',
         pauldronM: WARM_BRASS.mid,
         pauldronH: WARM_BRASS.hi
       });
-      // Tapered gleaming brass spyglass held in right hand
-      px(ctx, tx + 12, ty, WARM_BRASS.mid, 2, 9);
-      px(ctx, tx + 12, ty, WARM_BRASS.hi, 1, 8);
-      px(ctx, tx + 11, ty - 2, WARM_BRASS.dark, 4, 2);
-      px(ctx, tx + 11, ty - 3, '#38bdf8', 4, 1);
-      px(ctx, tx + 12, ty - 3, '#ffffff', 1, 1);
+      // Tapered gleaming brass spyglass held naturally angled forward-up in right hand
+      const spyX = grip.hx + (pose === 'work0' ? 4 : 3);
+      const spyY = grip.hy - (pose === 'work0' ? 7 : 6);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 2, spyX, spyY, WARM_BRASS.mid, 2);
+      npcPxLine(ctx, grip.hx - 1, grip.hy + 1, spyX, spyY, WARM_BRASS.hi, 1);
+      px(ctx, spyX - 1, spyY - 2, WARM_BRASS.dark, 4, 2);
+      px(ctx, spyX - 1, spyY - 3, '#38bdf8', 4, 1);
+      px(ctx, spyX, spyY - 3, '#ffffff', 1, 1);
+      grip.drawFingersOverGrip();
 
       drawNpcFace(ctx, cx, cy, { beardColor: '#cbd5e1', beardHi: '#f8fafc' });
       // Crisp flared peaked naval officer cap with curved glossy bill & gold anchor badge
@@ -1656,22 +2019,27 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, cx - 1, cy + 1, WARM_BRASS.lit, 3, 11);
       px(ctx, cx, cy + 2, WARM_BRASS.hi, 1, 8);
 
-      drawNpcArms(ctx, cx, cy, {
+      const grip = drawNpcArms(ctx, cx, cy, {
         sleeveM: '#1e3a8a',
         sleeveH: '#3154b8',
         sleeveD: '#132459',
         cuff: WARM_BRASS.lit,
         rightPose: 'hold',
-        leftPose: 'down'
+        leftPose: 'down',
+        workStyle: 'lift'
       });
-      npcBox(ctx, cx + 9, cy + 1, 11, 9, OAK_WOOD.dark, OAK_WOOD.lit, OAK_WOOD.deep, O);
-      px(ctx, cx + 10, cy + 2, '#fef9c3', 4, 7);
-      px(ctx, cx + 15, cy + 2, '#fef9c3', 4, 7);
-      px(ctx, cx + 14, cy + 2, WARM_BRASS.dark, 1, 7);
-      px(ctx, cx + 11, cy + 4, '#dc2626', 2, 1);
-      px(ctx, cx + 16, cy + 4, '#2563eb', 2, 1);
-      px(ctx, cx + 11, cy + 6, OAK_WOOD.dark, 2, 1);
-      px(ctx, cx + 16, cy + 6, OAK_WOOD.dark, 2, 1);
+      // Illuminated open Bestiary cradled directly atop right hand
+      const bkX = grip.hx - 3;
+      const bkY = grip.hy - 8;
+      npcBox(ctx, bkX, bkY, 11, 9, OAK_WOOD.dark, OAK_WOOD.lit, OAK_WOOD.deep, O);
+      px(ctx, bkX + 1, bkY + 1, '#fef9c3', 4, 7);
+      px(ctx, bkX + 6, bkY + 1, '#fef9c3', 4, 7);
+      px(ctx, bkX + 5, bkY + 1, WARM_BRASS.dark, 1, 7);
+      px(ctx, bkX + 2, bkY + 3, '#dc2626', 2, 1);
+      px(ctx, bkX + 7, bkY + 3, '#2563eb', 2, 1);
+      px(ctx, bkX + 2, bkY + 5, OAK_WOOD.dark, 2, 1);
+      px(ctx, bkX + 7, bkY + 5, OAK_WOOD.dark, 2, 1);
+      grip.drawFingersOverGrip();
 
       px(ctx, cx - 6, cy - 7, '#cbd5e1', 13, 6);
       px(ctx, cx - 5, cy - 7, '#f1f5f9', 5, 4);
