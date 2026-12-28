@@ -1196,6 +1196,26 @@ export const modalUiState = {
   bestiarySearch: '',
   bestiaryZoneFilter: 'all' as string,
   craftingOnlyCraftable: false,
+  smithingTierTab: 'bronze' as
+    | 'smelt'
+    | 'bronze'
+    | 'iron'
+    | 'mithril'
+    | 'starlight'
+    | 'magma'
+    | 'obsidian'
+    | 'upgrades',
+  smithingSlotFilter: 'all' as 'all' | 'weapon' | 'armor' | 'tool',
+  smithingMyClassOnly: false,
+  smithingSelectedRecipeId: null as string | null,
+  smithingAutoFocusPending: true,
+  cookingSelectedRecipeId: null as string | null,
+  cookingAutoFocusPending: true,
+  herbloreCategoryFilter: 'all' as 'all' | 'combat' | 'skilling' | 'recovery',
+  herbloreSelectedRecipeId: null as string | null,
+  herbloreAutoFocusPending: true,
+  runecraftingSelectedRecipeId: null as string | null,
+  runecraftingAutoFocusPending: true,
   marketSort: 'newest' as 'newest' | 'price_asc' | 'price_desc',
   marketClassOnly: false,
   inspectedMarketListingId: null as string | null,

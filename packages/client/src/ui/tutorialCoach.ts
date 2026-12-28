@@ -925,7 +925,11 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     if (sid === 'cook_hearth_meal') {
       const cookWin = ctx.getWindowEl('cooking');
       if (cookWin && isVisibleElement(cookWin)) {
-        const cookBtn = findFirstVisible(cookWin, ['[data-cook^="grilled_perch:"]:not([disabled])', '[data-cook]:not([disabled])']);
+        const cookBtn = findFirstVisible(cookWin, [
+          '[data-cook^="cook_grilled_perch:"]:not([disabled])',
+          '[data-cook^="grilled_perch:"]:not([disabled])',
+          '[data-cook]:not([disabled])'
+        ]);
         if (cookBtn) {
           return {
             key: `quest:${sid}:cook`,
@@ -935,6 +939,24 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             arrowTag: 'Cook',
             mode: 'quest',
             preferredSide: 'left',
+            popoverAvoidEl: cookWin,
+            highlightTarget: true
+          };
+        }
+        const perchRow = findFirstVisible(cookWin, [
+          '[data-select-recipe="cook_grilled_perch"]',
+          '[data-select-recipe="grilled_perch"]'
+        ]);
+        if (perchRow) {
+          return {
+            key: `quest:${sid}:select_perch`,
+            element: perchRow,
+            title: 'Select Grilled Perch',
+            body: 'Pick Grilled Silver Perch on the left to load it on the hearth.',
+            arrowTag: 'Select',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: cookWin,
             highlightTarget: true
           };
         }
@@ -954,6 +976,35 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             arrowTag: 'Smelt',
             mode: 'quest',
             preferredSide: 'left',
+            popoverAvoidEl: smithWin,
+            highlightTarget: true
+          };
+        }
+        const barRow = findFirstVisible(smithWin, ['[data-select-recipe="smelt_bronze_bar"]']);
+        if (barRow) {
+          return {
+            key: `quest:${sid}:select_bar`,
+            element: barRow,
+            title: 'Select Bronze Bar',
+            body: 'Tap Bronze Bar to view your Copper Ore and start smelting.',
+            arrowTag: 'Select',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: smithWin,
+            highlightTarget: true
+          };
+        }
+        const smeltTab = findFirstVisible(smithWin, ['[data-smith-tier="smelt"]']);
+        if (smeltTab) {
+          return {
+            key: `quest:${sid}:tab_smelt`,
+            element: smeltTab,
+            title: 'Open Smelt Tab',
+            body: 'Switch to Smelt to pour your Copper Ore into Bronze Bars.',
+            arrowTag: 'Smelt',
+            mode: 'quest',
+            preferredSide: 'top',
+            popoverAvoidEl: smithWin,
             highlightTarget: true
           };
         }
@@ -988,6 +1039,38 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             arrowTag: 'Forge',
             mode: 'quest',
             preferredSide: 'left',
+            popoverAvoidEl: smithWin,
+            highlightTarget: true
+          };
+        }
+        const weaponRow = findFirstVisible(
+          smithWin,
+          orderedRecipes.map((id) => `[data-select-recipe="${id}"]`)
+        );
+        if (weaponRow) {
+          return {
+            key: `quest:${sid}:select_weapon`,
+            element: weaponRow,
+            title: 'Select Your Bronze Weapon',
+            body: 'Pick your Bronze weapon on the left to forge it at the anvil.',
+            arrowTag: 'Select',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: smithWin,
+            highlightTarget: true
+          };
+        }
+        const bronzeTab = findFirstVisible(smithWin, ['[data-smith-tier="bronze"]']);
+        if (bronzeTab) {
+          return {
+            key: `quest:${sid}:tab_bronze`,
+            element: bronzeTab,
+            title: 'Open Bronze Tab',
+            body: 'Switch to Bronze to forge your first Bronze weapon.',
+            arrowTag: 'Bronze',
+            mode: 'quest',
+            preferredSide: 'top',
+            popoverAvoidEl: smithWin,
             highlightTarget: true
           };
         }

@@ -4033,6 +4033,7 @@ network.subscribe((msg: ServerMessage) => {
     case 'cooking_open':
       cookingCampfireName = msg.campfireName;
       cookingStationTier = msg.stationTier ?? 2;
+      modalUiState.cookingAutoFocusPending = true;
       openGameModal('cooking');
       break;
 
@@ -4041,16 +4042,20 @@ network.subscribe((msg: ServerMessage) => {
       smithingStationRole = msg.stationRole ?? 'anvil';
       smithingStationTier = msg.stationTier ?? 2;
       smithingStationNodeId = msg.stationNodeId ?? '';
+      modalUiState.smithingAutoFocusPending = true;
+      modalUiState.smithingSlotFilter = 'all';
       openGameModal('smithing');
       break;
 
     case 'herblore_open':
       herbloreCauldronName = msg.cauldronName;
+      modalUiState.herbloreAutoFocusPending = true;
       openGameModal('herblore');
       break;
 
     case 'runecrafting_open':
       runecraftingAltarName = msg.altarName;
+      modalUiState.runecraftingAutoFocusPending = true;
       openGameModal('runecrafting');
       break;
 
@@ -6004,6 +6009,11 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       }
       case 'trade':
         return Math.min(Math.round(portraitBase * 1.24), vw - 24);
+      case 'smithing':
+      case 'cooking':
+      case 'herblore':
+      case 'runecrafting':
+        return Math.min(Math.round(portraitBase * 1.38), Math.floor(vw * 0.68), vw - 24);
       default:
         return Math.min(Math.round(portraitBase * 1.1), vw - 24);
     }
@@ -6029,6 +6039,11 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       case 'trade':
       case 'quest_board':
         return Math.min(540, vw - 24);
+      case 'smithing':
+      case 'cooking':
+      case 'herblore':
+      case 'runecrafting':
+        return Math.min(600, vw - 24);
       case 'spells':
       case 'jobs':
         return Math.min(480, vw - 20);
@@ -6053,6 +6068,11 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     }
     case 'quest_board':
       return Math.min(620, vw - 24);
+    case 'smithing':
+    case 'cooking':
+    case 'herblore':
+    case 'runecrafting':
+      return Math.min(660, vw - 32);
     case 'spells':
     case 'jobs':
     case 'trade':
@@ -6699,6 +6719,14 @@ function openGameModal(id: ModalId, fromNpc = false): void {
       if (!isOnActiveTutorial()) return;
       const target = ev.target as HTMLElement | null;
       if (target?.closest('[data-char-subtab], [data-belt-stow-item], [data-belt-remove], [data-alloc-ap]')) {
+        scheduleTutorialArrowSync(true);
+      }
+    });
+  } else if (id === 'smithing' || id === 'cooking' || id === 'herblore' || id === 'runecrafting') {
+    bodyEl.addEventListener('click', (ev) => {
+      if (!isOnActiveTutorial()) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('[data-smith-tier], [data-smith-slot], [data-select-recipe], [data-herb-cat], #btn-craftable-only, #btn-smith-my-class')) {
         scheduleTutorialArrowSync(true);
       }
     });
