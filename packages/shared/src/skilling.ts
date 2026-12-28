@@ -2751,6 +2751,7 @@ export interface ToolBeltSlotMeta {
   skillName: string;
   placeholderIcon: string;
   color: string;
+  tease: string;
 }
 
 export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
@@ -2760,7 +2761,8 @@ export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
     shortLabel: 'Pickaxe',
     skillName: 'Mining',
     placeholderIcon: 'bronze_pickaxe',
-    color: '#fb923c'
+    color: '#fb923c',
+    tease: 'Cracks Copper, Iron, Mithril & Runite'
   },
   axe: {
     slot: 'axe',
@@ -2768,7 +2770,8 @@ export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
     shortLabel: 'Axe',
     skillName: 'Woodcutting',
     placeholderIcon: 'iron_hatchet',
-    color: '#86efac'
+    color: '#86efac',
+    tease: 'Fells Oak, Birch, Willow & Elderwood'
   },
   fish_rod: {
     slot: 'fish_rod',
@@ -2776,7 +2779,8 @@ export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
     shortLabel: 'Rod',
     skillName: 'Fishing',
     placeholderIcon: 'riverwood_rod',
-    color: '#63d2ff'
+    color: '#63d2ff',
+    tease: 'Casts calm lakes & rivers (Lv.1+)'
   },
   fish_net: {
     slot: 'fish_net',
@@ -2784,7 +2788,8 @@ export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
     shortLabel: 'Net',
     skillName: 'Fishing',
     placeholderIcon: 'small_cast_net',
-    color: '#63d2ff'
+    color: '#63d2ff',
+    tease: 'Nets shallow piers & reed shoals (Lv.1+)'
   },
   fish_fly_rod: {
     slot: 'fish_fly_rod',
@@ -2792,7 +2797,8 @@ export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
     shortLabel: 'Fly Rod',
     skillName: 'Fishing',
     placeholderIcon: 'willow_fly_rod',
-    color: '#63d2ff'
+    color: '#63d2ff',
+    tease: 'Fly-casts brisk streams & trout runs (Lv.10+)'
   },
   fish_spear: {
     slot: 'fish_spear',
@@ -2800,7 +2806,8 @@ export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
     shortLabel: 'Spear',
     skillName: 'Fishing',
     placeholderIcon: 'barbed_fishing_spear',
-    color: '#63d2ff'
+    color: '#63d2ff',
+    tease: 'Spears clear springs & drop-offs (Lv.28+)'
   },
   fish_harpoon: {
     slot: 'fish_harpoon',
@@ -2808,7 +2815,8 @@ export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
     shortLabel: 'Harpoon',
     skillName: 'Fishing',
     placeholderIcon: 'iron_harpoon',
-    color: '#63d2ff'
+    color: '#63d2ff',
+    tease: 'Hunts deep seas & giant catches (Lv.45+)'
   }
 };
 

@@ -199,6 +199,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   spells: {
     id: 'spells',
     label: 'Abilities',
+    hotkey: 'B',
     lessonStep: 'menu_abilities',
     shortTip: 'Action Bars, Main Attack & Ability Tree',
     tagline: 'Customize your Action Bars, swap your Main Attack, and invest Ability Points in the Ability Tree.',
@@ -211,7 +212,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   talents: {
     id: 'talents',
     label: 'Stats',
-    hotkey: 'K',
+    hotkey: 'N',
     lessonStep: 'menu_stats',
     shortTip: 'Core Stats & Derived Combat Power',
     tagline: 'Spend Stat Points on STR, DEX, INT & VIT and inspect your live derived combat stats.',
@@ -224,6 +225,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   skills: {
     id: 'skills',
     label: 'Skills',
+    hotkey: 'K',
     lessonStep: 'menu_skills',
     shortTip: '12 Skills, Unlock Guides & Diaries',
     tagline: 'Track all 12 Combat & Life Skills, open Level Unlock Guides, Collection Log, Diaries & Hiscores.',
@@ -238,23 +240,23 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     label: 'Character',
     hotkey: 'C',
     lessonStep: 'menu_gear_bag',
-    shortTip: 'Worn gear, Cosmetics & Loadouts',
-    tagline: 'Inspect worn equipment, total combat stats, Cosmetics/Titles, and 1-click Gear Loadouts.',
+    shortTip: 'Worn gear, 7-Slot Tool Belt & Style',
+    tagline: 'Inspect worn equipment, equip gathering tools onto your 7-slot Tool Belt, and customize Style & Loadouts.',
     bullets: [
       'Worn Equipment: Manage Weapon, Offhand, Armor, Helm, Eyewear, Gloves, Boots, Cape, Amulet & Ring — hover or tap any slot to compare stats.',
-      'Style & Titles Tab: Equip earned Titles and visit Mira the Royal Stylist in Valenhold for custom hair styles & cloak dyes.',
-      'Gear Loadout Presets: Save Combat vs Skilling gear sets at the bottom of this window to swap outfits in one click outside combat.'
+      '7-Slot Tool Belt: Equip Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes right on the Belt tab so they auto-draw while your weapon stays ready.',
+      'Style & Loadouts: Equip earned Titles, visit Mira the Royal Stylist in Valenhold, and save 1-click Gear Loadouts.'
     ]
   },
   inventory: {
     id: 'inventory',
     label: 'Bag',
-    hotkey: 'I / B',
+    hotkey: 'I',
     lessonStep: 'menu_gear_bag',
     shortTip: 'Backpack, Pouches, Sort & Flasks',
     tagline: 'Manage your 32-slot Backpack, inspect Resource Pouches, bind Q/E flasks, Auto-Sort & Lock valuables.',
     bullets: [
-      'Automatic Tool Belt: Fishing nets/poles, Woodcutting axes & Mining pickaxes clip straight to your Character Tool Belt so your weapon stays equipped.',
+      '7-Slot Tool Belt: Clip Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes via Character (C) → Belt or Bag → To Tool Belt so your weapon stays equipped.',
       'Resource Pouches & Quick Flasks: Fish, logs, ores, herbs & rune essence tuck into your Pouches tab while potions & cooked food bind cleanly to Q / E quick slots.',
       'Smart Organization: Auto-Sort stacks, Lock valuables to keep them safe, and sell spare loot at town shops or on the Grand Exchange.'
     ]
@@ -262,7 +264,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   world_map: {
     id: 'world_map',
     label: 'World',
-    hotkey: 'M / N',
+    hotkey: 'M',
     lessonStep: 'menu_adventure',
     shortTip: 'Interactive Parchment Atlas & Fast Travel',
     tagline: 'Drill into regions across the Parchment Atlas, spot friends & quests, and Waystone Fast Travel.',
@@ -591,7 +593,13 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Grove',
     npcId: 'npc_tut_pip',
     npcName: 'Pip the Camp Cook',
-    controlTip: 'Tools clip automatically onto your Tool Belt • Walk up & tap shoals, trees, or the brick kitchen'
+    controlTip: 'Equip tools in Character (C) → Belt • Check Bag → Pouches • Bind cooked food to Q/E!',
+    stageMenuSpotlights: {
+      equip_pip_net: ['character', 'inventory'],
+      equip_pip_hatchet: ['character', 'inventory'],
+      inspect_resource_pouches: ['inventory'],
+      bind_food_quickslot: ['inventory']
+    }
   },
   {
     chapter: 4,
@@ -601,8 +609,9 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Grove',
     npcId: 'npc_tut_smith',
     npcName: 'Apprentice Bramwell',
-    controlTip: 'Mine Copper on Copper Bluff • Smelt Bronze Bars & forge your first real Bronze Weapon at the Anvil!',
+    controlTip: 'Clip your Pickaxe onto your Tool Belt • Mine Copper, Smelt Bronze & forge your first real Weapon!',
     stageMenuSpotlights: {
+      equip_bramwell_pickaxe: ['character', 'inventory'],
       equip_bronze_weapon: ['inventory', 'character'],
       inspect_skills_guide: ['skills']
     }
@@ -615,7 +624,10 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Ruin Glade',
     npcId: 'npc_tut_mystic',
     npcName: 'Mystic Talia',
-    controlTip: 'Herbs need no tool • Brew elixirs at the Cauldron & attune runes at the Runic Altar'
+    controlTip: 'Herbs need no tool • Brew & drink buff Elixirs • Attune Runes at the Altar & test your Bronze weapon!',
+    stageMenuSpotlights: {
+      drink_first_elixir: ['inventory']
+    }
   },
   {
     chapter: 6,

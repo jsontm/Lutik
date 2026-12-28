@@ -810,23 +810,55 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 
   if (characterSubTab === 'belt') {
     if (modalUiState.activeEquipTooltipOwner === 'character') dismissEquipTooltip('character');
+    const findBestOwnedToolForSlot = (slot: ToolBeltSlot): { item: ItemInstance; inHand: boolean } | null => {
+      const candidates: Array<{ item: ItemInstance; inHand: boolean; tier: number }> = [];
+      for (const it of player.inventory) {
+        if (getToolBeltSlotForTemplate(it.templateId) === slot) {
+          candidates.push({ item: it, inHand: false, tier: ITEM_TEMPLATES[it.templateId]?.toolTier ?? 1 });
+        }
+      }
+      if (player.equipment.weapon && getToolBeltSlotForTemplate(player.equipment.weapon.templateId) === slot) {
+        candidates.push({
+          item: player.equipment.weapon,
+          inHand: true,
+          tier: ITEM_TEMPLATES[player.equipment.weapon.templateId]?.toolTier ?? 1
+        });
+      }
+      if (candidates.length === 0) return null;
+      candidates.sort((a, b) => b.tier - a.tier);
+      return { item: candidates[0].item, inHand: candidates[0].inHand };
+    };
+
     const beltSlotsHtml = TOOL_BELT_SLOTS.map((slot) => {
       const meta = TOOL_BELT_SLOT_META[slot];
       const tool = player.toolBelt?.[slot];
       const r = tool ? RARITY_TABLE[tool.rarity] : null;
       const tier = tool ? (ITEM_TEMPLATES[tool.templateId]?.toolTier ?? 1) : 0;
+      const ownedMatch = findBestOwnedToolForSlot(slot);
+      const ownedMatchTier = ownedMatch ? (ITEM_TEMPLATES[ownedMatch.item.templateId]?.toolTier ?? 1) : 0;
+      const canSwapIn = Boolean(ownedMatch && (!tool || ownedMatchTier > tier));
+      const borderColor = tool
+        ? `${r!.color}66`
+        : canSwapIn
+          ? 'rgba(52, 211, 153, 0.58)'
+          : 'rgba(255,255,255,0.1)';
+      const bgColor = tool
+        ? 'rgba(28,22,16,0.9)'
+        : canSwapIn
+          ? 'rgba(16, 36, 28, 0.72)'
+          : 'rgba(18,14,12,0.52)';
       return `
-        <div class="belt-slot-card" style="border-color:${tool ? `${r!.color}66` : 'rgba(255,255,255,0.1)'}; background:${tool ? 'rgba(28,22,16,0.9)' : 'rgba(18,14,12,0.52)'};">
+        <div class="belt-slot-card" data-belt-slot="${slot}" style="border-color:${borderColor}; background:${bgColor};">
           <div class="belt-slot-top">
-            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${tool ? r!.color : '#475569'}; opacity:${tool ? 1 : 0.42}; flex-shrink:0;">
-              <img src="${getItemSpriteDataUrl(tool ? tool.templateId : meta.placeholderIcon)}" alt="" class="item-sprite-img" draggable="false" />
+            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${tool ? r!.color : canSwapIn ? '#34d399' : '#475569'}; opacity:${tool ? 1 : canSwapIn ? 0.88 : 0.44}; flex-shrink:0;">
+              <img src="${getItemSpriteDataUrl(tool ? tool.templateId : ownedMatch ? ownedMatch.item.templateId : meta.placeholderIcon)}" alt="" class="item-sprite-img" draggable="false" />
             </div>
             <div class="belt-slot-meta">
-              <div class="belt-slot-name" style="color:${tool ? r!.color : 'var(--ink-muted)'};" title="${tool ? esc(tool.name) : esc(meta.shortLabel)}">
-                ${tool ? esc(tool.name) : esc(meta.shortLabel)}
+              <div class="belt-slot-name" style="color:${tool ? r!.color : canSwapIn ? '#a7f3d0' : 'var(--ink-ivory)'};" title="${tool ? esc(tool.name) : esc(meta.label)}">
+                ${tool ? esc(tool.name) : esc(meta.label)}
               </div>
               <div class="belt-slot-sub">
-                ${tool ? `${meta.skillName} · Tier ${tier}` : `Empty ${meta.shortLabel} slot`}
+                ${tool ? `${meta.skillName} · Tier ${tier}` : esc(meta.tease)}
               </div>
             </div>
           </div>
@@ -834,17 +866,25 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
             tool
               ? `<div class="belt-slot-foot">
                    <span style="font-size:0.6rem; color:#86efac; font-weight:700;">Auto-drawn ✓</span>
-                   <button type="button" class="btn-secondary btn-xs" data-belt-remove="${slot}" title="Move back to Backpack">To Bag</button>
+                   <div style="display:flex; gap:4px; align-items:center;">
+                     ${canSwapIn && ownedMatch ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-belt-stow-item="${ownedMatch.item.id}" title="Upgrade to ${esc(ownedMatch.item.name)}">Swap</button>` : ''}
+                     <button type="button" class="btn-secondary btn-xs" data-belt-remove="${slot}" title="Move back to Backpack">To Bag</button>
+                   </div>
                  </div>`
-              : ''
+              : ownedMatch
+                ? `<div class="belt-slot-foot">
+                     <span style="font-size:0.6rem; color:#a7f3d0; font-weight:700;">${ownedMatch.inHand ? 'In Hand' : 'In Bag'}</span>
+                     <button type="button" class="btn-primary btn-xs bank-btn-emerald" data-belt-stow-item="${ownedMatch.item.id}" title="Clip ${esc(ownedMatch.item.name)} onto your Tool Belt">Equip ${esc(meta.shortLabel)}</button>
+                   </div>`
+                : ''
           }
         </div>`;
     }).join('');
 
     container.innerHTML = `
       ${charTabsHtml}
-      <div style="font-size:0.68rem; color:var(--ink-muted); margin-bottom:6px; line-height:1.3;">
-        Equipped gathering tools auto-draw while skilling — your combat weapon stays equipped. Tap any tool in <strong>Bag</strong> → <strong>To Tool Belt</strong>.
+      <div style="font-size:0.68rem; color:var(--ink-muted); margin-bottom:6px; line-height:1.35;">
+        7 dedicated gathering slots — belted tools auto-draw while skilling so your weapon stays ready. Equip tools right here or via <strong>Bag</strong> → <strong>To Tool Belt</strong>.
       </div>
       <div class="belt-slot-grid">${beltSlotsHtml}</div>
     `;
@@ -852,6 +892,12 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
     container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'belt' | 'style');
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-belt-stow-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const itemId = btn.dataset.beltStowItem;
+        if (itemId) ctx.send({ type: 'tool_belt_stow', itemId });
       });
     });
     container.querySelectorAll<HTMLButtonElement>('[data-belt-remove]').forEach((btn) => {
@@ -2343,8 +2389,16 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pack-bag-item="${pKind}:${item.id}">To ${esc(RESOURCE_POUCH_META[pKind].shortName)}</button>`
               : '';
           })()}
-          ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
-          ${isEquippable ? `<button type="button" class="btn-primary btn-xs${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
+          ${(() => {
+            const isBeltTool = Boolean(getToolBeltSlotForTemplate(item.templateId));
+            const beltBtn = isBeltTool
+              ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>`
+              : '';
+            const equipBtn = isEquippable
+              ? `<button type="button" class="${isBeltTool ? 'btn-secondary' : 'btn-primary'} btn-xs${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">${isBeltTool ? 'Hold in Hand' : 'Equip'}</button>`
+              : '';
+            return `${beltBtn}${equipBtn}`;
+          })()}
           ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
           ${
             isQuickBindable
@@ -2395,6 +2449,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             ctx.send({ type: 'equip_item', itemId: item.id });
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-use]')?.addEventListener('click', () => {
+            if (item.quantity <= 1) dismissEquipTooltip('inventory');
             ctx.send({ type: 'use_item', itemId: item.id });
           });
           tooltipEl.querySelectorAll<HTMLButtonElement>('[data-bind-quick]').forEach((b) => {

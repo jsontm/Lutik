@@ -5059,7 +5059,7 @@ function buildTutorialGrove(): ZoneBlueprint {
           y: 16,
           sprite: 'npc_angler',
           dialogue:
-            'Smell that sea-breeze hearth? Grab my loaned Starfall Net and Hatchet onto your Tool Belt, haul fresh fish off the pier, chop some oak fuel, and grill a hot meal at the brick kitchen!'
+            'Smell that sea-breeze hearth? Open Character (C) → Belt to clip my loaned Net and Hatchet onto your 7-slot Tool Belt, haul fresh fish off the pier, split oak fuel, and grill a hot meal at the brick kitchen!'
         },
         {
           id: 'npc_tut_smith',
@@ -5069,7 +5069,7 @@ function buildTutorialGrove(): ZoneBlueprint {
           y: 7,
           sprite: 'npc_miner',
           dialogue:
-            'Welcome up to Copper Bluff! Take my loaned Pickaxe, crack open six copper seams, pour Bronze Bars, and forge your first real Bronze weapon right at my quarry forge!'
+            'Welcome up to Copper Bluff! Clip my loaned Pickaxe into your Tool Belt’s Pickaxe slot, crack open six copper seams, pour Bronze Bars, and forge your first real Bronze weapon right at my quarry forge!'
         }
       ],
       resourceNodes: [

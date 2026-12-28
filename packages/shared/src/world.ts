@@ -2181,6 +2181,12 @@ export class GameWorld {
           this.dispatchQuestEvent(sp, tZone, { kind: 'skill_guide_opened' }, nowMs);
         }
         return;
+      case 'tutorial_pouch_tab_opened':
+        if (isTutorialZoneId(sp.state.zoneId)) {
+          const tZone = this.getZoneForPlayer(sp);
+          this.dispatchQuestEvent(sp, tZone, { kind: 'pouch_tab_opened' }, nowMs);
+        }
+        return;
       case 'tutorial_ack_step':
         if (isTutorialZoneId(sp.state.zoneId) && isValidTutorialStepId(msg.step)) {
           const tZone = this.getZoneForPlayer(sp);
@@ -7323,6 +7329,7 @@ export class GameWorld {
       sp.state.inventory = sp.state.inventory.filter((i) => i.id !== item.id);
     }
     sp.dirtySave = true;
+    this.dispatchQuestEvent(sp, zone, { kind: 'item_used', itemTemplateId: item.templateId }, nowMs);
   }
 
   private handleEquipItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
@@ -9471,9 +9478,16 @@ export class GameWorld {
   }
 
   private handleToolBeltStow(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    let item: ItemInstance | undefined;
+    let fromWeaponSlot = false;
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
-    if (idx < 0) return;
-    const item = sp.state.inventory[idx];
+    if (idx >= 0) {
+      item = sp.state.inventory[idx];
+    } else if (sp.state.equipment.weapon?.id === itemId) {
+      item = sp.state.equipment.weapon;
+      fromWeaponSlot = true;
+    }
+    if (!item) return;
     const slot = getToolBeltSlotForTemplate(item.templateId);
     if (!slot) {
       sp.send({ type: 'toast', text: 'Only gathering tools (Axes, Pickaxes, Fishing Tools) fit on your Tool Belt.', tone: 'warning' });
@@ -9481,7 +9495,11 @@ export class GameWorld {
     }
     if (!sp.state.toolBelt) sp.state.toolBelt = {};
     const previous = sp.state.toolBelt[slot];
-    sp.state.inventory.splice(idx, 1);
+    if (fromWeaponSlot) {
+      delete sp.state.equipment.weapon;
+    } else {
+      sp.state.inventory.splice(idx, 1);
+    }
     if (previous) {
       sp.state.inventory.push(previous);
     }
@@ -9496,7 +9514,12 @@ export class GameWorld {
         : `Belted ${item.name} to your Tool Belt (${meta.shortLabel}) — auto-drawn when skilling!`,
       tone: 'success'
     });
-    this.dispatchQuestEvent(sp, this.getZoneForPlayer(sp), { kind: 'item_equipped', itemTemplateId: item.templateId }, nowMs);
+    this.dispatchQuestEvent(
+      sp,
+      this.getZoneForPlayer(sp),
+      { kind: 'item_equipped', itemTemplateId: item.templateId, viaToolBelt: true },
+      nowMs
+    );
   }
 
   private handleToolBeltRemove(sp: ServerPlayer, slot: ToolBeltSlot, nowMs: number): void {
@@ -10136,8 +10159,9 @@ export class GameWorld {
       }
       const alreadyOwned =
         sp.state.inventory.some((i) => i.templateId === tpl.id) ||
-        Object.values(sp.state.equipment).some((eq) => eq?.templateId === tpl.id);
-      if (tpl.kind === 'equipment' && alreadyOwned) continue;
+        Object.values(sp.state.equipment).some((eq) => eq?.templateId === tpl.id) ||
+        Object.values(sp.state.toolBelt ?? {}).some((tb) => tb?.templateId === tpl.id);
+      if ((tpl.kind === 'equipment' || tpl.kind === 'tool') && alreadyOwned) continue;
       const inst = createItemInstance(tpl.id, { id: generateId(), quantity: qty, rng: this.rng });
       const added = this.addItemToInventory(sp.state, inst);
       if (!added) {
@@ -10618,9 +10642,31 @@ export class GameWorld {
             const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(tplId);
             return singleOk && multiOk;
           };
-          alreadyDone =
-            Object.values(sp.state.equipment).some((eq) => Boolean(eq && matchesEquip(eq.templateId))) ||
-            Object.values(sp.state.toolBelt ?? {}).some((tb) => Boolean(tb && matchesEquip(tb.templateId)));
+          const inBelt = Object.values(sp.state.toolBelt ?? {}).some((tb) => Boolean(tb && matchesEquip(tb.templateId)));
+          const inEquip = Object.values(sp.state.equipment).some((eq) => Boolean(eq && matchesEquip(eq.templateId)));
+          alreadyDone = obj.requireToolBelt ? inBelt : inEquip || inBelt;
+        } else if (obj.kind === 'bind_quick_consumable') {
+          const matchesBind = (tplId: string): boolean => {
+            const singleOk = !obj.itemTemplateId || tplId === obj.itemTemplateId;
+            const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(tplId);
+            return singleOk && multiOk;
+          };
+          alreadyDone = Boolean(
+            sp.state.quickConsumables?.some(
+              (tplId) => tplId !== 'health_potion' && tplId !== 'mana_potion' && matchesBind(tplId)
+            )
+          );
+        } else if (obj.kind === 'use_item') {
+          const targetIds = [
+            ...(obj.itemTemplateId ? [obj.itemTemplateId] : []),
+            ...(obj.itemTemplateIds ?? [])
+          ];
+          const buffIds = new Set(
+            targetIds.map((id) => ITEM_TEMPLATES[id]?.foodBuff?.id).filter((id): id is string => Boolean(id))
+          );
+          if (buffIds.size > 0) {
+            alreadyDone = sp.state.buffs.some((b) => buffIds.has(b.id));
+          }
         } else if (obj.kind === 'spend_sp') {
           const spentSp = Object.values(sp.state.skillRanks ?? {}).reduce((s, r) => s + (r || 0), 0);
           alreadyDone = spentSp > 0 && Math.floor(sp.state.unspentSp ?? 0) <= 0;
@@ -11335,6 +11381,11 @@ export class GameWorld {
     const s1 = typeof slots[1] === 'string' && ITEM_TEMPLATES[slots[1]]?.kind === 'consumable' ? slots[1] : 'mana_potion';
     sp.state.quickConsumables = [s0, s1];
     sp.dirtySave = true;
+    const zone = this.getZoneForPlayer(sp);
+    this.dispatchQuestEvent(sp, zone, { kind: 'quick_consumable_bound', itemTemplateId: s0 }, nowMs);
+    if (s1 !== s0) {
+      this.dispatchQuestEvent(sp, zone, { kind: 'quick_consumable_bound', itemTemplateId: s1 }, nowMs);
+    }
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 

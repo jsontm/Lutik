@@ -814,4 +814,314 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(popoverStyle.left).toBe('75px');
     expect(arrowStyle.left).toBe('87px');
   });
+
+  it('guides Ch. 3 Tool Belt equipping through Character (C) → Belt tab → Equip Net button (with Bag fallback)', () => {
+    const equipNetIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
+      (s) => s.id === 'equip_pip_net'
+    );
+    const equipHatchetIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
+      (s) => s.id === 'equip_pip_hatchet'
+    );
+    expect(equipNetIdx).toBe(0);
+    expect(equipHatchetIdx).toBe(1);
+
+    const player = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      inventory: [
+        {
+          id: 'net_1',
+          templateId: 'starfall_practice_net',
+          name: 'Starfall Practice Net',
+          quantity: 1
+        } as unknown as PlayerState['inventory'][number],
+        {
+          id: 'axe_1',
+          templateId: 'starfall_practice_hatchet',
+          name: 'Starfall Practice Hatchet',
+          quantity: 1
+        } as unknown as PlayerState['inventory'][number]
+      ],
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 2 },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+        quest_tut_03_grove_survival: { status: 'in_progress', stage: equipNetIdx }
+      }
+    });
+
+    const menuToggle = makeStubEl({ id: 'btn-menu-toggle', rect: { left: 1210, top: 8, width: 40, height: 34 } });
+    const dockChar = makeStubEl({ rect: { left: 900, top: 64, width: 64, height: 48 } });
+    const beltTabInactive = makeStubEl({ classes: [] });
+    const beltTabActive = makeStubEl({ classes: ['active'] });
+    const equipNetBtn = makeStubEl({ rect: { left: 840, top: 240, width: 80, height: 26 } });
+    const equipAxeBtn = makeStubEl({ rect: { left: 840, top: 320, width: 80, height: 26 } });
+    const charWinGear = makeStubEl({
+      rect: { left: 780, top: 100, width: 360, height: 440 },
+      childrenBySelector: { '[data-char-subtab="belt"]': [beltTabInactive] }
+    });
+    const charWinBelt = makeStubEl({
+      rect: { left: 780, top: 100, width: 360, height: 440 },
+      childrenBySelector: {
+        '[data-char-subtab="belt"]': [beltTabActive],
+        '[data-belt-stow-item="net_1"]': [equipNetBtn],
+        '[data-belt-stow-item="axe_1"]': [equipAxeBtn]
+      }
+    });
+
+    const baseCtx: StarfallCoachContext = {
+      player,
+      currentZoneId: 'tutorial_grove',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    };
+
+    // 1. Menu closed → points pulsing arrow at Menu (☰) introducing Character (C)
+    installFakeDom({ byId: { 'btn-menu-toggle': menuToggle } });
+    const tMenu = resolveStarfallCoachTarget(baseCtx);
+    expect(tMenu?.element).toBe(menuToggle);
+    expect(tMenu?.title).toContain('Character');
+
+    // 2. Menu Dock open → points at Character button
+    installFakeDom({
+      byId: { 'btn-menu-toggle': menuToggle },
+      bySelector: { '#menu-dock .dock-btn[data-modal="character"]': [dockChar] }
+    });
+    const tDock = resolveStarfallCoachTarget({ ...baseCtx, isMenuDockOpen: true });
+    expect(tDock?.element).toBe(dockChar);
+
+    // 3. Character window open on Gear tab → points at Belt tab
+    installFakeDom({});
+    const tBeltTab = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowId: 'character',
+      topOpenWindowEl: charWinGear as unknown as HTMLElement,
+      openWindowIds: new Set(['character']),
+      getWindowEl: (id) => (id === 'character' ? (charWinGear as unknown as HTMLElement) : null)
+    });
+    expect(tBeltTab?.element).toBe(beltTabInactive);
+    expect(tBeltTab?.arrowTag).toBe('Belt Tab');
+
+    // 4. Character window on Belt tab → points directly at Equip Net button on the Cast Net card!
+    const tEquipNet = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowId: 'character',
+      topOpenWindowEl: charWinBelt as unknown as HTMLElement,
+      openWindowIds: new Set(['character']),
+      getWindowEl: (id) => (id === 'character' ? (charWinBelt as unknown as HTMLElement) : null)
+    });
+    expect(tEquipNet?.element).toBe(equipNetBtn);
+    expect(tEquipNet?.arrowTag).toBe('Equip');
+
+    // 5. Next stage (equip_pip_hatchet) immediately shifts arrow to Equip Hatchet right in the open Belt tab!
+    const hatchetPlayer = makeTutorialPlayer({
+      ...player,
+      quests: {
+        ...player.quests,
+        quest_tut_03_grove_survival: { status: 'in_progress', stage: equipHatchetIdx }
+      }
+    });
+    const tEquipAxe = resolveStarfallCoachTarget({
+      ...baseCtx,
+      player: hatchetPlayer,
+      topOpenWindowId: 'character',
+      topOpenWindowEl: charWinBelt as unknown as HTMLElement,
+      openWindowIds: new Set(['character']),
+      getWindowEl: (id) => (id === 'character' ? (charWinBelt as unknown as HTMLElement) : null)
+    });
+    expect(tEquipAxe?.element).toBe(equipAxeBtn);
+
+    // 6. Smart Bag fallback: if player opened Bag inspect tooltip instead, points straight at To Tool Belt!
+    const stowBtn = makeStubEl({ rect: { left: 520, top: 260, width: 96, height: 28 } });
+    installFakeDom({
+      bySelector: { '.equip-stat-tooltip [data-stow-tool="net_1"]': [stowBtn] }
+    });
+    const tStowFallback = resolveStarfallCoachTarget(baseCtx);
+    expect(tStowFallback?.element).toBe(stowBtn);
+    expect(tStowFallback?.arrowTag).toBe('To Belt');
+  });
+
+  it('guides Resource Pouches inspection, Q/E Quickslot food binding, Pickaxe belting, and Elixir drinking', () => {
+    const pouchIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
+      (s) => s.id === 'inspect_resource_pouches'
+    );
+    const bindIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
+      (s) => s.id === 'bind_food_quickslot'
+    );
+    const pickIdx = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil.stages.findIndex(
+      (s) => s.id === 'equip_bramwell_pickaxe'
+    );
+    const elixirIdx = QUEST_DEFINITIONS.quest_tut_05_herbs_and_runes.stages.findIndex(
+      (s) => s.id === 'drink_first_elixir'
+    );
+    expect(pouchIdx).toBeGreaterThan(0);
+    expect(bindIdx).toBeGreaterThan(pouchIdx);
+    expect(pickIdx).toBe(0);
+    expect(elixirIdx).toBeGreaterThan(0);
+
+    const pouchesTab = makeStubEl({ rect: { left: 920, top: 120, width: 120, height: 28 } });
+    const backpackTab = makeStubEl({ classes: ['active'] });
+    const perchTile = makeStubEl({ rect: { left: 820, top: 200, width: 44, height: 44 } });
+    const elixirTile = makeStubEl({ rect: { left: 868, top: 200, width: 44, height: 44 } });
+    const bindQBtn = makeStubEl({ rect: { left: 560, top: 280, width: 72, height: 26 } });
+    const useElixirBtn = makeStubEl({ rect: { left: 560, top: 280, width: 64, height: 26 } });
+    const equipPickBtn = makeStubEl({ rect: { left: 840, top: 180, width: 88, height: 26 } });
+    const beltTabActive = makeStubEl({ classes: ['active'] });
+
+    const bagWin = makeStubEl({
+      rect: { left: 780, top: 100, width: 340, height: 420 },
+      childrenBySelector: {
+        '[data-bag-subtab="pouches"]': [pouchesTab],
+        '[data-bag-subtab="backpack"]': [backpackTab],
+        '[data-inspect-bag="perch_1"]': [perchTile],
+        '[data-inspect-bag="elixir_1"]': [elixirTile]
+      }
+    });
+    const charWinBelt = makeStubEl({
+      rect: { left: 780, top: 100, width: 360, height: 440 },
+      childrenBySelector: {
+        '[data-char-subtab="belt"]': [beltTabActive],
+        '[data-belt-stow-item="pick_1"]': [equipPickBtn]
+      }
+    });
+
+    const mkCtx = (
+      player: PlayerState,
+      zoneId: string,
+      openId: string | null,
+      openEl: StubEl | null
+    ): StarfallCoachContext => ({
+      player,
+      currentZoneId: zoneId,
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: openId,
+      topOpenWindowEl: openEl as unknown as HTMLElement | null,
+      openWindowIds: openId ? new Set([openId]) : new Set(),
+      getWindowEl: (id) => (id === openId ? (openEl as unknown as HTMLElement | null) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+
+    // 1. inspect_resource_pouches → highlights Bag → Pouches tab
+    installFakeDom({});
+    const pouchTarget = resolveStarfallCoachTarget(
+      mkCtx(
+        makeTutorialPlayer({
+          zoneId: 'tutorial_grove',
+          quests: {
+            quest_tut_01_awakening: { status: 'completed', stage: 2 },
+            quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+            quest_tut_03_grove_survival: { status: 'in_progress', stage: pouchIdx }
+          }
+        }),
+        'tutorial_grove',
+        'inventory',
+        bagWin
+      )
+    );
+    expect(pouchTarget?.element).toBe(pouchesTab);
+    expect(pouchTarget?.arrowTag).toBe('Pouches');
+
+    // 2. bind_food_quickslot → highlights Grilled Perch tile then Bind Q button
+    const bindPlayer = makeTutorialPlayer({
+      zoneId: 'tutorial_grove',
+      inventory: [
+        { id: 'perch_1', templateId: 'grilled_perch', name: 'Grilled Perch', quantity: 2 } as unknown as PlayerState['inventory'][number]
+      ],
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 2 },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+        quest_tut_03_grove_survival: { status: 'in_progress', stage: bindIdx }
+      }
+    });
+    expect(resolveStarfallCoachTarget(mkCtx(bindPlayer, 'tutorial_grove', 'inventory', bagWin))?.element).toBe(
+      perchTile
+    );
+    installFakeDom({
+      bySelector: { '.equip-stat-tooltip [data-bind-quick="0:grilled_perch"]': [bindQBtn] }
+    });
+    const bindBtnTarget = resolveStarfallCoachTarget(mkCtx(bindPlayer, 'tutorial_grove', 'inventory', bagWin));
+    expect(bindBtnTarget?.element).toBe(bindQBtn);
+    expect(bindBtnTarget?.arrowTag).toBe('Bind Q');
+
+    // 3. equip_bramwell_pickaxe → highlights Equip Pickaxe in Character → Belt
+    installFakeDom({});
+    const pickTarget = resolveStarfallCoachTarget(
+      mkCtx(
+        makeTutorialPlayer({
+          zoneId: 'tutorial_grove',
+          inventory: [
+            {
+              id: 'pick_1',
+              templateId: 'starfall_practice_pickaxe',
+              name: 'Starfall Practice Pickaxe',
+              quantity: 1
+            } as unknown as PlayerState['inventory'][number]
+          ],
+          quests: {
+            quest_tut_01_awakening: { status: 'completed', stage: 2 },
+            quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+            quest_tut_03_grove_survival: { status: 'completed', stage: 7 },
+            quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: pickIdx }
+          }
+        }),
+        'tutorial_grove',
+        'character',
+        charWinBelt
+      )
+    );
+    expect(pickTarget?.element).toBe(equipPickBtn);
+
+    // 4. drink_first_elixir → highlights Elixir tile then Use button
+    const elixirPlayer = makeTutorialPlayer({
+      zoneId: 'tutorial_ruins',
+      inventory: [
+        { id: 'elixir_1', templateId: 'elixir_might', name: 'Elixir of Might', quantity: 1 } as unknown as PlayerState['inventory'][number]
+      ],
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 2 },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+        quest_tut_03_grove_survival: { status: 'completed', stage: 7 },
+        quest_tut_04_copper_and_anvil: { status: 'completed', stage: 6 },
+        quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: elixirIdx }
+      }
+    });
+    expect(resolveStarfallCoachTarget(mkCtx(elixirPlayer, 'tutorial_ruins', 'inventory', bagWin))?.element).toBe(
+      elixirTile
+    );
+    installFakeDom({
+      bySelector: { '.equip-stat-tooltip [data-use="elixir_1"]': [useElixirBtn] }
+    });
+    const useElixirTarget = resolveStarfallCoachTarget(mkCtx(elixirPlayer, 'tutorial_ruins', 'inventory', bagWin));
+    expect(useElixirTarget?.element).toBe(useElixirBtn);
+    expect(useElixirTarget?.arrowTag).toBe('Drink');
+
+    // 5. Desktop Bag list-view inline Bind Q & Use buttons (when no .equip-stat-tooltip popup exists!)
+    const inlineBindQ = makeStubEl({ rect: { left: 880, top: 220, width: 64, height: 26 } });
+    const inlineUseElixir = makeStubEl({ rect: { left: 820, top: 220, width: 54, height: 26 } });
+    const desktopBagWin = makeStubEl({
+      rect: { left: 780, top: 100, width: 360, height: 460 },
+      childrenBySelector: {
+        '[data-bag-subtab="backpack"]': [backpackTab],
+        '[data-bind-quick="0:grilled_perch"]': [inlineBindQ],
+        '[data-use="elixir_1"]': [inlineUseElixir]
+      }
+    });
+    installFakeDom({});
+    const desktopBind = resolveStarfallCoachTarget(mkCtx(bindPlayer, 'tutorial_grove', 'inventory', desktopBagWin));
+    expect(desktopBind?.element).toBe(inlineBindQ);
+    expect(desktopBind?.arrowTag).toBe('Bind Q');
+    const desktopDrink = resolveStarfallCoachTarget(mkCtx(elixirPlayer, 'tutorial_ruins', 'inventory', desktopBagWin));
+    expect(desktopDrink?.element).toBe(inlineUseElixir);
+    expect(desktopDrink?.arrowTag).toBe('Drink');
+  });
 });

@@ -21564,9 +21564,11 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
 .belt-slot-sub {
   font-size: 0.6rem;
   color: var(--ink-muted);
-  white-space: nowrap;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .belt-slot-foot {

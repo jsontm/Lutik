@@ -160,6 +160,7 @@ export type QuestStageObjective =
       kind: 'equip_item';
       itemTemplateId?: string;
       itemTemplateIds?: string[];
+      requireToolBelt?: boolean;
       targetName: string;
     }
   | {
@@ -193,6 +194,22 @@ export type QuestStageObjective =
     }
   | {
       kind: 'open_world_map';
+      targetName: string;
+    }
+  | {
+      kind: 'open_pouch_tab';
+      targetName: string;
+    }
+  | {
+      kind: 'bind_quick_consumable';
+      itemTemplateId?: string;
+      itemTemplateIds?: string[];
+      targetName: string;
+    }
+  | {
+      kind: 'use_item';
+      itemTemplateId?: string;
+      itemTemplateIds?: string[];
       targetName: string;
     }
   | {
@@ -3894,8 +3911,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'equip_novice_cape',
         journalEntry:
-          'Elder Lyra handed me a warm Starfall Novice Cape! I should open my Bag (B) and put it on.',
-        objectiveLabel: 'Open Bag & equip Starfall Novice Cape',
+          'Elder Lyra handed me a warm Starfall Novice Cape! I should open my Bag (I) and put it on.',
+        objectiveLabel: 'Open Bag (I) & equip Starfall Novice Cape',
         objective: {
           kind: 'equip_item',
           itemTemplateId: 'starfall_novice_cape',
@@ -4065,7 +4082,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_04_copper_and_anvil',
     questPoints: 0,
     shortSummary:
-      'Borrow Pip’s Starfall Net & Hatchet onto your Tool Belt, net 4 fresh fish, chop 4 oak logs (for cooking fuel and your first weapon!), and cook 2 Grilled Perch.',
+      'Open Character (C) → Belt to clip Pip’s Net & Hatchet onto your 7-slot Tool Belt, fish & chop oak, inspect your Resource Pouches, cook 2 Grilled Perch, and bind food to Quickslot Q/E.',
     startNpcId: 'npc_tut_pip',
     startNpcName: 'Pip the Camp Cook',
     startZoneId: 'tutorial_grove',
@@ -4073,22 +4090,46 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startHint: 'Take the east road from Starfall Landing into Starfall Grove and speak with Pip by the pond.',
     requirements: { completedQuests: ['quest_tut_02_training_yard'] },
     onAcceptItems: [
-      { templateId: 'starfall_practice_net', quantity: 1, slotIntoToolBelt: true },
-      { templateId: 'starfall_practice_hatchet', quantity: 1, slotIntoToolBelt: true }
+      { templateId: 'starfall_practice_net', quantity: 1 },
+      { templateId: 'starfall_practice_hatchet', quantity: 1 }
     ],
     acceptDialogue: {
       greeting:
-        'Garrick sent another hungry recruit down the hill? Good—potions patch cuts, but hot fish keeps your legs moving all afternoon. Take my spare net and hatchet onto your belt and let’s put dinner over the coals.',
-      acceptLabel: 'Borrow Pip’s Net & Hatchet',
+        'Garrick sent another hungry recruit down the hill? Good—potions patch cuts, but hot fish keeps your legs moving all afternoon. I put my spare Net and Hatchet into your Backpack—let’s open your Character (C) → Belt menu and clip them onto your 7-slot Tool Belt!',
+      acceptLabel: 'Take Pip’s Net & Hatchet',
       acceptedReply:
-        'Snapped right onto your belt! Step out on the pier and haul in 4 fish, then fell 4 oaks so we have firewood and spare timber for Bramwell’s forge up north.'
+        'Both tools are in your Backpack! Open Character (C) → Belt to see all 7 Tool Belt slots—Nets, Rods, Fly Rods, Spears, Harpoons, Axes, and Pickaxes—and clip my Net and Hatchet right on.'
     },
     stages: [
       {
+        id: 'equip_pip_net',
+        journalEntry:
+          'Pip tucked his Starfall Practice Net and Hatchet into my Backpack! I should open Character (C) → Belt to inspect my 7-slot Tool Belt and clip the Net into the Cast Net slot.',
+        objectiveLabel: 'Equip Net in Character (C) → Belt',
+        objective: {
+          kind: 'equip_item',
+          itemTemplateId: 'starfall_practice_net',
+          requireToolBelt: true,
+          targetName: 'Starfall Practice Net'
+        }
+      },
+      {
+        id: 'equip_pip_hatchet',
+        journalEntry:
+          'Net’s clipped onto my Tool Belt! Now clip Pip’s Starfall Practice Hatchet into the Woodcutting Axe slot right beside it.',
+        objectiveLabel: 'Equip Hatchet in Character → Belt',
+        objective: {
+          kind: 'equip_item',
+          itemTemplateId: 'starfall_practice_hatchet',
+          requireToolBelt: true,
+          targetName: 'Starfall Practice Hatchet'
+        }
+      },
+      {
         id: 'catch_grove_fish',
         journalEntry:
-          'Pip loaned me a Starfall Practice Net on my Tool Belt. Step onto the wooden pier and net 4 fish from the shoals!',
-        objectiveLabel: 'Net 4 fish from the Starfall Pond Pier',
+          'Both tools are clipped onto my Tool Belt while my weapon stays ready! Step onto the wooden pier and net 4 fish from the shoals.',
+        objectiveLabel: 'Net 4 fish from the Pond Pier',
         objective: {
           kind: 'gather_fish',
           zoneId: 'tutorial_grove',
@@ -4108,9 +4149,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
+        id: 'inspect_resource_pouches',
+        journalEntry:
+          'Notice my raw fish and oak logs didn’t clog my 32-slot Backpack! Open Bag (I) → Pouches to see how Resource Pouches hold raw materials for crafting.',
+        objectiveLabel: 'Open Bag (I) → Pouches tab',
+        objective: {
+          kind: 'open_pouch_tab',
+          targetName: 'Resource Pouches'
+        }
+      },
+      {
         id: 'cook_hearth_meal',
-        journalEntry: 'Walk over to the brick Hearthside Kitchen east of the pond and cook 2 Grilled Perch!',
-        objectiveLabel: 'Cook 2 Grilled Perch at the Brick Kitchen',
+        journalEntry: 'Walk over to the Hearthside Kitchen east of the pond and cook 2 Grilled Perch—stations pull straight from Resource Pouches!',
+        objectiveLabel: 'Cook 2 Grilled Perch at the Hearth',
         objective: {
           kind: 'cook_recipe',
           count: 2,
@@ -4118,15 +4169,26 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
+        id: 'bind_food_quickslot',
+        journalEntry:
+          'Two sizzling Grilled Perch ready in my Backpack! Open Bag (I), find Grilled Perch, and bind it to Quickslot Q (or E) for 1-tap healing in combat.',
+        objectiveLabel: 'Bind Grilled Perch to Q/E in Bag',
+        objective: {
+          kind: 'bind_quick_consumable',
+          itemTemplateIds: ['grilled_perch', 'health_potion', 'cooked_shrimp', 'roasted_trout'],
+          targetName: 'Grilled Perch'
+        }
+      },
+      {
         id: 'report_pip',
-        journalEntry: 'Golden, sizzling Grilled Perch—and extra Oak Logs tucked in my pouch! Bring word back to Pip.',
+        journalEntry: 'Tools belted, pouches checked, Grilled Perch cooked and bound to my quickslot! Bring word back to Pip.',
         objectiveLabel: 'Speak with Pip the Camp Cook',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_pip',
           buttonLabel: 'Show Pip my Grilled Perch',
           npcReply:
-            'Golden skin and not a scorched fin—pack those spare fillets for the ruins! Take your leftover Oak Logs north up to Copper Bluff and let Apprentice Bramwell show you how to trade that stick for real forged bronze.'
+            'Golden skin, quickslot bound, and spare Oak Logs tucked cleanly in your Pouch! Carry that oak north up to Copper Bluff and let Apprentice Bramwell show you how to trade that stick for real forged bronze.'
         }
       }
     ],
@@ -4138,7 +4200,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       items: [{ templateId: 'grilled_perch', quantity: 2 }],
       summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 50 Gold', 'North Trail → Copper Bluff Forge']
     },
-    completionSummary: 'You mastered Fishing, Woodcutting, and Hearthside Cooking in Starfall Grove—with spare oak ready for forging!'
+    completionSummary: 'You mastered your 7-slot Tool Belt, Resource Pouches, Fishing, Woodcutting, Cooking, and Q/E Quickslots in Starfall Grove!'
   },
 
   quest_tut_04_copper_and_anvil: {
@@ -4153,7 +4215,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_05_herbs_and_runes',
     questPoints: 0,
     shortSummary:
-      'Borrow Bramwell’s Pickaxe, mine 6 Copper Ore, smelt 2 Bronze Bars, forge and equip your class’s real Bronze Weapon (Bronze Shortsword / Cured Oak Shortbow / Runed Bronze Staff), and inspect the Skills Unlock Guide.',
+      'Clip Bramwell’s Pickaxe onto your Tool Belt, mine 6 Copper Ore, smelt 2 Bronze Bars, forge and equip your class’s real Bronze Weapon, and inspect the Skills Unlock Guide.',
     startNpcId: 'npc_tut_smith',
     startNpcName: 'Apprentice Bramwell',
     startZoneId: 'tutorial_grove',
@@ -4161,19 +4223,31 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startHint: 'Walk north from the Grove path up onto the stone Copper Bluff terrace and talk to Apprentice Bramwell.',
     requirements: { completedQuests: ['quest_tut_03_grove_survival'] },
     onAcceptItems: [
-      { templateId: 'starfall_practice_pickaxe', quantity: 1, slotIntoToolBelt: true },
+      { templateId: 'starfall_practice_pickaxe', quantity: 1 },
       { templateId: 'oak_log', quantity: 2 }
     ],
     acceptDialogue: {
       greeting:
-        'Pip sent you up from the grove? Good—because nobody leaves my bluff still swinging a starter stick! Take my pickaxe and two seasoned oak hilt blanks, pull real Copper Ore out of the rock, and let’s hammer your first true Bronze weapon.',
-      acceptLabel: 'Borrow Bramwell’s Pickaxe & Forge My Weapon',
-      acceptedReply: 'Pickaxe clipped to your belt and 2 seasoned Oak Logs tucked into your pouch! Mine 6 Copper Ore from the seams up here—enough to pour proper Bronze Bars at my forge.'
+        'Pip sent you up from the grove? Good—because nobody leaves my bluff still swinging a starter stick! I put my spare Pickaxe in your Backpack and two seasoned oak hilt blanks in your pouch—clip the Pickaxe onto your Tool Belt and let’s hammer real Bronze!',
+      acceptLabel: 'Take Bramwell’s Pickaxe & Forge My Weapon',
+      acceptedReply: 'Pickaxe is in your Backpack and 2 seasoned Oak Logs are in your Pouch! Open Character (C) → Belt (or Bag → To Tool Belt) to clip your Pickaxe on, then mine 6 Copper Ore from the seams up here.'
     },
     stages: [
       {
+        id: 'equip_bramwell_pickaxe',
+        journalEntry:
+          'Apprentice Bramwell handed me his Starfall Practice Pickaxe! Open Character (C) → Belt (or tap it in Bag) and clip it into my Pickaxe slot.',
+        objectiveLabel: 'Equip Pickaxe in Character → Belt',
+        objective: {
+          kind: 'equip_item',
+          itemTemplateId: 'starfall_practice_pickaxe',
+          requireToolBelt: true,
+          targetName: 'Starfall Practice Pickaxe'
+        }
+      },
+      {
         id: 'mine_copper',
-        journalEntry: 'Apprentice Bramwell slotted his Practice Pickaxe onto my Tool Belt. Mine 6 Copper Ore from the seams on Copper Bluff.',
+        journalEntry: 'Pickaxe is belted and ready! Mine 6 Copper Ore from the seams on Copper Bluff.',
         objectiveLabel: 'Mine 6 Copper Ore on Copper Bluff',
         objective: {
           kind: 'mine_ore',
@@ -4186,7 +4260,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         id: 'smelt_bronze_bars',
         journalEntry:
           'I have raw Copper Ore! Step over to the Starfall Quarry Forge & Anvil and smelt 2 Bronze Bars.',
-        objectiveLabel: 'Smelt 2 Bronze Bars at the Quarry Forge',
+        objectiveLabel: 'Smelt 2 Bronze Bars at the Forge',
         objective: {
           kind: 'smith_recipe',
           recipeId: 'smelt_bronze_bar',
@@ -4198,7 +4272,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         id: 'forge_bronze_weapon',
         journalEntry:
           'Time to leave my starter stick behind! At the Starfall Quarry Forge, craft my class’s Bronze Starter Weapon (Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff).',
-        objectiveLabel: 'Forge your Bronze Weapon (Sword, Shortbow, or Staff)',
+        objectiveLabel: 'Forge your Bronze Weapon at Forge',
         objective: {
           kind: 'smith_recipe',
           recipeIds: [
@@ -4213,8 +4287,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'equip_bronze_weapon',
         journalEntry:
-          'My first forged Bronze Weapon is warm off the anvil! Open my Bag (B) and equip it to feel the jump in combat power.',
-        objectiveLabel: 'Open Bag & equip your new Bronze Weapon',
+          'My first forged Bronze Weapon is warm off the anvil! Open my Bag (I) and equip it to feel the jump in combat power.',
+        objectiveLabel: 'Open Bag (I) & equip Bronze Weapon',
         objective: {
           kind: 'equip_item',
           itemTemplateIds: [
@@ -4229,7 +4303,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         id: 'inspect_skills_guide',
         journalEntry:
           'Bramwell suggested checking the Skills menu to see what armor sets, tools, and alloys unlock as my skills climb—open Skills and tap any skill card.',
-        objectiveLabel: 'Open Skills & tap any skill’s Unlock Guide',
+        objectiveLabel: 'Open Skills (K) & tap Unlock Guide',
         objective: {
           kind: 'open_skill_guide',
           targetName: 'Skills Unlock Guide'
@@ -4238,7 +4312,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'report_bramwell',
         journalEntry: 'My newly forged Bronze Weapon feels incredible in hand! Let me show Apprentice Bramwell.',
-        objectiveLabel: 'Show your new Bronze Weapon to Bramwell',
+        objectiveLabel: 'Show your Bronze Weapon to Bramwell',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_smith',
@@ -4256,7 +4330,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       items: [{ templateId: 'starfall_bronze_ring', quantity: 1 }],
       summaryLines: ['Your Own Forged Bronze Weapon Equipped!', 'Starfall Bronze Ring (+2 DEF, +14 HP, +2% Crit)', 'Mining & Smithing Lv.2+ (Unlocks Bronze Pioneer Armor!) + 60 Gold']
     },
-    completionSummary: 'You mined Copper Ore, smelted Bronze Bars, forged and equipped your first real Bronze Weapon, and earned Bramwell’s Bronze Ring!'
+    completionSummary: 'You clipped your Pickaxe, mined Copper Ore, smelted Bronze Bars, forged and equipped your first real Bronze Weapon, and earned Bramwell’s Bronze Ring!'
   },
 
   quest_tut_05_herbs_and_runes: {
@@ -4271,7 +4345,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_06_harbor_trial',
     questPoints: 0,
     shortSummary:
-      'Forage 3 Sunleaf Herbs, brew an Elixir of Might, harvest 3 Rune Essence, attune Waystone Runes, and test your newly forged Bronze weapon against 6 northern ruin creatures.',
+      'Forage 3 Sunleaf Herbs, brew an Elixir of Might, harvest 3 Rune Essence, attune Waystone Runes, drink your Elixir for a combat buff, and defeat 6 northern ruin creatures.',
     startNpcId: 'npc_tut_mystic',
     startNpcName: 'Mystic Talia',
     startZoneId: 'tutorial_ruins',
@@ -4289,7 +4363,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'forage_sunleaf',
         journalEntry: 'Mystic Talia asked me to forage 3 Sunleaf Herbs from the blooming patches in Starfall Ruin Glade.',
-        objectiveLabel: 'Forage 3 Sunleaf Herbs in Ruin Glade',
+        objectiveLabel: 'Forage 3 Sunleaf Herbs in Glade',
         objective: {
           kind: 'gather_herb',
           zoneId: 'tutorial_ruins',
@@ -4310,7 +4384,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'harvest_essence',
         journalEntry: 'Now chip 3 Rune Essence from the glowing Starfall Rune Monoliths south of the altar.',
-        objectiveLabel: 'Gather 3 Rune Essence from Starfall Monoliths',
+        objectiveLabel: 'Gather 3 Rune Essence at Monoliths',
         objective: {
           kind: 'gather_essence',
           zoneId: 'tutorial_ruins',
@@ -4321,11 +4395,22 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'craft_first_rune',
         journalEntry: 'Bring my Rune Essence to the Starfall Runic Altar and attune Waystone Runes!',
-        objectiveLabel: 'Attune Runes at the Starfall Runic Altar',
+        objectiveLabel: 'Attune Runes at the Runic Altar',
         objective: {
           kind: 'craft_rune',
           count: 1,
           targetName: 'Attuned Runes'
+        }
+      },
+      {
+        id: 'drink_first_elixir',
+        journalEntry:
+          'Before stepping into the northern arches, open Bag (I) and drink my Elixir of Might—Elixirs grant multi-minute combat buffs alongside Quickslot food!',
+        objectiveLabel: 'Drink Elixir of Might from Bag (I)',
+        objective: {
+          kind: 'use_item',
+          itemTemplateIds: ['elixir_might', 'elixir_focus', 'elixir_ironbark', 'elixir_harvest', 'elixir_haste'],
+          targetName: 'Elixir of Might'
         }
       },
       {
@@ -4361,7 +4446,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       items: [{ templateId: 'mana_potion', quantity: 2 }],
       summaryLines: ['Herblore & Runecrafting XP Boost', '2× Mana Potion, 65 Gold & 310 Hero XP', 'Road East → Starfall Harbor']
     },
-    completionSummary: 'You mastered Herblore, Runecrafting, and proved your forged Bronze weapon in Starfall Ruin Glade!'
+    completionSummary: 'You mastered Herblore, Buff Elixirs, Runecrafting, and proved your forged Bronze weapon in Starfall Ruin Glade!'
   },
 
   quest_tut_06_harbor_trial: {
@@ -5231,7 +5316,7 @@ export type QuestWorldEvent =
   | { kind: 'zone_entered'; zoneId: string }
   | { kind: 'item_upgraded'; itemTemplateId: string; newLevel: number }
   | { kind: 'pq_completed'; pqId: string }
-  | { kind: 'item_equipped'; itemTemplateId: string }
+  | { kind: 'item_equipped'; itemTemplateId: string; viaToolBelt?: boolean }
   | { kind: 'dummy_attacked' }
   | { kind: 'move_ability_used'; spellId?: string }
   | { kind: 'combat_ability_hit'; spellId?: string }
@@ -5239,6 +5324,9 @@ export type QuestWorldEvent =
   | { kind: 'ap_spent' }
   | { kind: 'skill_guide_opened' }
   | { kind: 'world_map_opened' }
+  | { kind: 'pouch_tab_opened' }
+  | { kind: 'quick_consumable_bound'; itemTemplateId: string }
+  | { kind: 'item_used'; itemTemplateId: string }
   | { kind: 'essence_gathered'; essenceTemplateId: string; zoneId: string };
 
 /**
@@ -5363,7 +5451,8 @@ export function applyQuestEvent(
     } else if (event.kind === 'item_equipped' && obj.kind === 'equip_item') {
       const singleOk = !obj.itemTemplateId || obj.itemTemplateId === event.itemTemplateId;
       const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(event.itemTemplateId);
-      if (singleOk && multiOk) {
+      const beltOk = !obj.requireToolBelt || Boolean(event.viaToolBelt);
+      if (singleOk && multiOk && beltOk) {
         matched = true;
         targetCount = 1;
         targetLabel = obj.targetName;
@@ -5396,6 +5485,26 @@ export function applyQuestEvent(
       matched = true;
       targetCount = 1;
       targetLabel = obj.targetName;
+    } else if (event.kind === 'pouch_tab_opened' && obj.kind === 'open_pouch_tab') {
+      matched = true;
+      targetCount = 1;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'quick_consumable_bound' && obj.kind === 'bind_quick_consumable') {
+      const singleOk = !obj.itemTemplateId || obj.itemTemplateId === event.itemTemplateId;
+      const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(event.itemTemplateId);
+      if (singleOk && multiOk) {
+        matched = true;
+        targetCount = 1;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'item_used' && obj.kind === 'use_item') {
+      const singleOk = !obj.itemTemplateId || obj.itemTemplateId === event.itemTemplateId;
+      const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(event.itemTemplateId);
+      if (singleOk && multiOk) {
+        matched = true;
+        targetCount = 1;
+        targetLabel = obj.targetName;
+      }
     } else if (event.kind === 'essence_gathered' && obj.kind === 'gather_essence') {
       const essOk = !obj.essenceTemplateId || obj.essenceTemplateId === event.essenceTemplateId;
       const zoneOk = !obj.zoneId || obj.zoneId === event.zoneId;

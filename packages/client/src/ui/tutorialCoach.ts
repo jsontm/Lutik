@@ -82,8 +82,8 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
     },
     {
       selector: '[data-char-subtab="belt"]',
-      title: 'Automatic Tool Belt',
-      body: 'Fishing nets/poles, hatchets & pickaxes clip straight onto your Belt so your weapon stays in hand.',
+      title: '7-Slot Tool Belt',
+      body: 'Clip Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes right here — they auto-draw while your weapon stays ready.',
       preferredSide: 'left'
     },
     {
@@ -272,6 +272,7 @@ function makeOpenMenuTarget(
   }
   const toggleBtn = getMenuToggleButton();
   if (toggleBtn) {
+    const pinnedHud = document.getElementById('pinned-quest-hud');
     return {
       key: `quest:${stageKey}:toggle:${menuId}`,
       element: toggleBtn,
@@ -280,6 +281,8 @@ function makeOpenMenuTarget(
       arrowTag: 'Menu',
       mode: 'quest',
       preferredSide: 'bottom',
+      popoverAvoidEl: isVisibleElement(pinnedHud) ? pinnedHud : null,
+      arrowSideOverride: 'bottom',
       highlightTarget: true
     };
   }
@@ -322,7 +325,9 @@ function resolveBagEquipTarget(
         body: `Your ${itemDisplayName} is stored in the main Backpack tab.`,
         arrowTag: 'Backpack',
         mode: 'quest',
-        preferredSide: 'top',
+        preferredSide: 'left',
+        popoverAvoidEl: bagWin,
+        arrowSideOverride: 'bottom',
         highlightTarget: true
       };
     }
@@ -336,6 +341,7 @@ function resolveBagEquipTarget(
         arrowTag: 'Tap Item',
         mode: 'quest',
         preferredSide: 'left',
+        popoverAvoidEl: bagWin,
         highlightTarget: true
       };
     }
@@ -349,6 +355,7 @@ function resolveBagEquipTarget(
         arrowTag: 'Equip',
         mode: 'quest',
         preferredSide: 'left',
+        popoverAvoidEl: bagWin,
         highlightTarget: true
       };
     }
@@ -360,6 +367,129 @@ function resolveBagEquipTarget(
     'inventory',
     ctx.isMenuDockOpen,
     `Open Bag to find and equip your ${itemDisplayName}.`
+  );
+}
+
+function resolveToolBeltEquipTarget(
+  stageKey: string,
+  templateId: string,
+  beltSlot: string,
+  toolDisplayName: string,
+  beltTipBody: string,
+  ctx: StarfallCoachContext
+): StarfallCoachTarget | null {
+  const item =
+    ctx.player.inventory.find((it) => it.templateId === templateId) ??
+    (ctx.player.equipment?.weapon?.templateId === templateId ? ctx.player.equipment.weapon : undefined);
+  if (!item) return null;
+
+  // 1. If Bag's inspect tooltip is already open with the emerald "To Tool Belt" button, point straight at it!
+  const stowBtn = document.querySelector<HTMLElement>(`.equip-stat-tooltip [data-stow-tool="${item.id}"]`);
+  if (isVisibleElement(stowBtn)) {
+    return {
+      key: `quest:${stageKey}:stow:${item.id}`,
+      element: stowBtn,
+      title: `Clip ${toolDisplayName}`,
+      body: beltTipBody,
+      arrowTag: 'To Belt',
+      mode: 'quest',
+      preferredSide: 'top',
+      highlightTarget: true
+    };
+  }
+
+  // 2. If Character (C) window is open, guide through Belt tab → direct 1-tap Equip button on the slot card!
+  const charWin = ctx.getWindowEl('character');
+  if (charWin && isVisibleElement(charWin)) {
+    const beltTab = charWin.querySelector<HTMLElement>('[data-char-subtab="belt"]');
+    if (beltTab && isVisibleElement(beltTab) && !beltTab.classList.contains('active')) {
+      return {
+        key: `quest:${stageKey}:belttab`,
+        element: beltTab,
+        title: 'Open Your Tool Belt',
+        body: 'Character (C) shows worn Gear & combat stats here — tap Belt to manage your 7 gathering tool slots.',
+        arrowTag: 'Belt Tab',
+        mode: 'quest',
+        preferredSide: 'left',
+        popoverAvoidEl: charWin,
+        arrowSideOverride: 'bottom',
+        highlightTarget: true
+      };
+    }
+    const slotEquipBtn = findFirstVisible(charWin, [
+      `[data-belt-stow-item="${item.id}"]`,
+      `[data-belt-slot="${beltSlot}"] [data-belt-stow-item]`,
+      `[data-belt-slot="${beltSlot}"]`
+    ]);
+    if (slotEquipBtn) {
+      return {
+        key: `quest:${stageKey}:belt_equip:${item.id}`,
+        element: slotEquipBtn,
+        title: `Equip ${toolDisplayName}`,
+        body: beltTipBody,
+        arrowTag: 'Equip',
+        mode: 'quest',
+        preferredSide: 'left',
+        popoverAvoidEl: charWin,
+        highlightTarget: true
+      };
+    }
+  }
+
+  // 3. Smart fallback: if the player opened Bag (I) instead of Character (C), guide them seamlessly to To Tool Belt!
+  const bagWin = ctx.getWindowEl('inventory');
+  if (bagWin && isVisibleElement(bagWin)) {
+    const backpackTab = bagWin.querySelector<HTMLElement>('[data-bag-subtab="backpack"]');
+    if (backpackTab && isVisibleElement(backpackTab) && !backpackTab.classList.contains('active')) {
+      return {
+        key: `quest:${stageKey}:bagtab`,
+        element: backpackTab,
+        title: 'Switch to Backpack',
+        body: `Your ${toolDisplayName} is waiting in the main Backpack tab.`,
+        arrowTag: 'Backpack',
+        mode: 'quest',
+        preferredSide: 'left',
+        popoverAvoidEl: bagWin,
+        arrowSideOverride: 'bottom',
+        highlightTarget: true
+      };
+    }
+    const inlineStowBtn = bagWin.querySelector<HTMLElement>(`[data-stow-tool="${item.id}"]`);
+    if (isVisibleElement(inlineStowBtn)) {
+      return {
+        key: `quest:${stageKey}:inline_stow:${item.id}`,
+        element: inlineStowBtn,
+        title: `Clip ${toolDisplayName}`,
+        body: beltTipBody,
+        arrowTag: 'To Belt',
+        mode: 'quest',
+        preferredSide: 'left',
+        popoverAvoidEl: bagWin,
+        highlightTarget: true
+      };
+    }
+    const tileBtn = bagWin.querySelector<HTMLElement>(`[data-inspect-bag="${item.id}"]`);
+    if (isVisibleElement(tileBtn)) {
+      return {
+        key: `quest:${stageKey}:tile:${item.id}`,
+        element: tileBtn,
+        title: `Tap ${item.name}`,
+        body: 'Tap this tool and hit To Tool Belt — or open Character (C) → Belt to see all 7 slots.',
+        arrowTag: 'Tap Tool',
+        mode: 'quest',
+        preferredSide: 'left',
+        popoverAvoidEl: bagWin,
+        highlightTarget: true
+      };
+    }
+  }
+
+  // 4. Default entry: introduce Character (C) → Belt!
+  return makeOpenMenuTarget(
+    stageKey,
+    'character',
+    ctx.isMenuDockOpen,
+    `Open Character (C) to see worn Gear and clip ${toolDisplayName} onto your 7-slot Tool Belt.`
   );
 }
 
@@ -428,6 +558,152 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
       if (target) return target;
     }
 
+    if (sid === 'equip_pip_net') {
+      const target = resolveToolBeltEquipTarget(
+        sid,
+        'starfall_practice_net',
+        'fish_net',
+        'Starfall Practice Net',
+        'Clip your Net here — 7 Belt slots hold Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes while your weapon stays ready.',
+        ctx
+      );
+      if (target) return target;
+    }
+
+    if (sid === 'equip_pip_hatchet') {
+      const target = resolveToolBeltEquipTarget(
+        sid,
+        'starfall_practice_hatchet',
+        'axe',
+        'Starfall Practice Hatchet',
+        'Snap your Hatchet into the Axe slot — belted tools auto-draw whenever you tap shoals, trees, or ore veins.',
+        ctx
+      );
+      if (target) return target;
+    }
+
+    if (sid === 'inspect_resource_pouches') {
+      const bagWin = ctx.getWindowEl('inventory');
+      if (bagWin && isVisibleElement(bagWin)) {
+        const pouchesTab = bagWin.querySelector<HTMLElement>('[data-bag-subtab="pouches"]');
+        if (pouchesTab && isVisibleElement(pouchesTab)) {
+          return {
+            key: `quest:${sid}:pouches_tab`,
+            element: pouchesTab,
+            title: 'Inspect Resource Pouches',
+            body: 'Raw fish, logs, ores, herbs & runes auto-pack here — crafting stations pull straight from Pouches!',
+            arrowTag: 'Pouches',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: bagWin,
+            arrowSideOverride: 'bottom',
+            highlightTarget: true
+          };
+        }
+      }
+      const openBag = makeOpenMenuTarget(
+        sid,
+        'inventory',
+        ctx.isMenuDockOpen,
+        'Open Bag (I) to see where your gathered fish and oak logs auto-packed!'
+      );
+      if (openBag) return openBag;
+    }
+
+    if (sid === 'bind_food_quickslot') {
+      const foodPriority = ['grilled_perch', 'cooked_shrimp', 'roasted_trout', 'health_potion'];
+      const foodItem =
+        foodPriority
+          .map((tplId) => ctx.player.inventory.find((it) => it.templateId === tplId))
+          .find((it): it is NonNullable<typeof it> => Boolean(it)) ?? null;
+      if (foodItem) {
+        const bindQBtn = findFirstVisible(document, [
+          `.equip-stat-tooltip [data-bind-quick="0:${foodItem.templateId}"]`,
+          `.equip-stat-tooltip [data-bind-quick="1:${foodItem.templateId}"]`
+        ]);
+        if (bindQBtn) {
+          return {
+            key: `quest:${sid}:bind:${foodItem.templateId}`,
+            element: bindQBtn,
+            title: `Bind ${foodItem.name} to Q`,
+            body: 'Tap Bind Q (or E) for instant 1-tap healing mid-fight without opening your Bag.',
+            arrowTag: 'Bind Q',
+            mode: 'quest',
+            preferredSide: 'top',
+            highlightTarget: true
+          };
+        }
+        const bagWin = ctx.getWindowEl('inventory');
+        if (bagWin && isVisibleElement(bagWin)) {
+          const backpackTab = bagWin.querySelector<HTMLElement>('[data-bag-subtab="backpack"]');
+          if (backpackTab && isVisibleElement(backpackTab) && !backpackTab.classList.contains('active')) {
+            return {
+              key: `quest:${sid}:bagtab`,
+              element: backpackTab,
+              title: 'Switch to Backpack',
+              body: `Your ${foodItem.name} is ready in the Backpack tab.`,
+              arrowTag: 'Backpack',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              arrowSideOverride: 'bottom',
+              highlightTarget: true
+            };
+          }
+          const inlineBindBtn = findFirstVisible(bagWin, [
+            `[data-bind-quick="0:${foodItem.templateId}"]`,
+            `[data-bind-quick="1:${foodItem.templateId}"]`
+          ]);
+          if (inlineBindBtn) {
+            return {
+              key: `quest:${sid}:inline_bind:${foodItem.templateId}`,
+              element: inlineBindBtn,
+              title: `Bind ${foodItem.name} to Q`,
+              body: 'Tap Bind Q (or E) for instant 1-tap healing mid-fight without opening your Bag.',
+              arrowTag: 'Bind Q',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              highlightTarget: true
+            };
+          }
+          const tileBtn = bagWin.querySelector<HTMLElement>(`[data-inspect-bag="${foodItem.id}"]`);
+          if (isVisibleElement(tileBtn)) {
+            return {
+              key: `quest:${sid}:tile:${foodItem.id}`,
+              element: tileBtn,
+              title: `Tap ${foodItem.name}`,
+              body: 'Tap your cooked food to bind it to Quickslot Q or E for combat.',
+              arrowTag: 'Tap Food',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              highlightTarget: true
+            };
+          }
+        }
+        const openBag = makeOpenMenuTarget(
+          sid,
+          'inventory',
+          ctx.isMenuDockOpen,
+          `Open Bag (I) to bind ${foodItem.name} to Quickslot Q or E.`
+        );
+        if (openBag) return openBag;
+      }
+    }
+
+    if (sid === 'equip_bramwell_pickaxe') {
+      const target = resolveToolBeltEquipTarget(
+        sid,
+        'starfall_practice_pickaxe',
+        'pickaxe',
+        'Starfall Practice Pickaxe',
+        'Clip Bramwell’s Pickaxe into your Pickaxe slot — mainland Bronze, Iron, Mithril & Runite picks swap in right here.',
+        ctx
+      );
+      if (target) return target;
+    }
+
     if (sid === 'equip_bronze_weapon') {
       const target = resolveBagEquipTarget(
         sid,
@@ -436,6 +712,79 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         ctx
       );
       if (target) return target;
+    }
+
+    if (sid === 'drink_first_elixir') {
+      const elixirIds = ['elixir_might', 'elixir_focus', 'elixir_ironbark', 'elixir_harvest', 'elixir_haste'];
+      const elixirItem = ctx.player.inventory.find((it) => elixirIds.includes(it.templateId));
+      if (elixirItem) {
+        const useBtn = document.querySelector<HTMLElement>(`.equip-stat-tooltip [data-use="${elixirItem.id}"]`);
+        if (isVisibleElement(useBtn)) {
+          return {
+            key: `quest:${sid}:use:${elixirItem.id}`,
+            element: useBtn,
+            title: `Drink ${elixirItem.name}`,
+            body: 'Elixirs grant multi-minute combat buffs that stack right alongside Quickslot food (Q)!',
+            arrowTag: 'Drink',
+            mode: 'quest',
+            preferredSide: 'top',
+            highlightTarget: true
+          };
+        }
+        const bagWin = ctx.getWindowEl('inventory');
+        if (bagWin && isVisibleElement(bagWin)) {
+          const backpackTab = bagWin.querySelector<HTMLElement>('[data-bag-subtab="backpack"]');
+          if (backpackTab && isVisibleElement(backpackTab) && !backpackTab.classList.contains('active')) {
+            return {
+              key: `quest:${sid}:bagtab`,
+              element: backpackTab,
+              title: 'Switch to Backpack',
+              body: `Your brewed ${elixirItem.name} is waiting in the Backpack tab.`,
+              arrowTag: 'Backpack',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              arrowSideOverride: 'bottom',
+              highlightTarget: true
+            };
+          }
+          const inlineUseBtn = bagWin.querySelector<HTMLElement>(`[data-use="${elixirItem.id}"]`);
+          if (isVisibleElement(inlineUseBtn)) {
+            return {
+              key: `quest:${sid}:inline_use:${elixirItem.id}`,
+              element: inlineUseBtn,
+              title: `Drink ${elixirItem.name}`,
+              body: 'Elixirs grant multi-minute combat buffs that stack right alongside Quickslot food (Q)!',
+              arrowTag: 'Drink',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              highlightTarget: true
+            };
+          }
+          const tileBtn = bagWin.querySelector<HTMLElement>(`[data-inspect-bag="${elixirItem.id}"]`);
+          if (isVisibleElement(tileBtn)) {
+            return {
+              key: `quest:${sid}:tile:${elixirItem.id}`,
+              element: tileBtn,
+              title: `Tap ${elixirItem.name}`,
+              body: 'Tap your brewed Elixir and hit Use to activate its combat buff before entering the ruins.',
+              arrowTag: 'Tap Elixir',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              highlightTarget: true
+            };
+          }
+        }
+        const openBag = makeOpenMenuTarget(
+          sid,
+          'inventory',
+          ctx.isMenuDockOpen,
+          `Open Bag (I) to drink your ${elixirItem.name} before fighting in the ruins.`
+        );
+        if (openBag) return openBag;
+      }
     }
 
     if (sid === 'spend_ability_point') {
@@ -836,11 +1185,22 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         const skillBtn = document.getElementById('btn-skill-nearby');
         if (isVisibleElement(skillBtn)) {
           const actionLabel = skillBtn.querySelector('#skill-nearby-label')?.textContent?.trim() || 'Interact';
+          const skillBodyByKind: Partial<Record<string, string>> = {
+            fishing_spot: 'Your belted Net auto-draws here — tap G to cast!',
+            tree: 'Your belted Hatchet auto-draws here — tap G to chop!',
+            ore_vein: 'Your belted Pickaxe auto-draws here — tap G to mine!',
+            herb_patch: 'Herbs need no tool — tap G to gather!',
+            rune_essence_rock: 'Chip Rune Essence straight into your Rune Pouch (G).',
+            campfire: 'Kitchens pull raw fish & logs straight from your Pouches (G).',
+            anvil: 'Forges pull copper ore & oak straight from your Pouches (G).',
+            cauldron: 'Steep Sunleaf Herbs from your Pouch into buff Elixirs (G).',
+            rune_altar: 'Attune Rune Essence from your Pouch into Waystone Runes (G).'
+          };
           return {
             key: `hud:skill:${sid}:${requiredNodeKind}:${actionLabel}`,
             element: skillBtn,
             title: `${actionLabel} (G)`,
-            body: 'Tap here (or G) to interact.',
+            body: skillBodyByKind[requiredNodeKind] ?? 'Tap here (or G) to interact.',
             arrowTag: actionLabel,
             mode: 'quest',
             preferredSide: 'top',

@@ -6706,7 +6706,11 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
       const target = ev.target as HTMLElement | null;
-      if (target?.closest('[data-inspect-bag], [data-bag-subtab], [data-equip]')) {
+      const subtabBtn = target?.closest<HTMLButtonElement>('[data-bag-subtab]');
+      if (subtabBtn?.dataset.bagSubtab === 'pouches') {
+        network.send({ type: 'tutorial_pouch_tab_opened' });
+        scheduleTutorialArrowSync(true);
+      } else if (target?.closest('[data-inspect-bag], [data-bag-subtab], [data-equip], [data-stow-tool], [data-bind-quick], [data-use]')) {
         scheduleTutorialArrowSync(true);
       }
     });
@@ -6714,7 +6718,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
       const target = ev.target as HTMLElement | null;
-      if (target?.closest('[data-char-subtab], [data-alloc-ap]')) {
+      if (target?.closest('[data-char-subtab], [data-belt-stow-item], [data-belt-remove], [data-alloc-ap]')) {
         scheduleTutorialArrowSync(true);
       }
     });
@@ -8705,6 +8709,15 @@ function updateHud(): void {
             break;
           case 'open_world_map':
             objText = `Open World Map (M)`;
+            break;
+          case 'open_pouch_tab':
+            objText = `Open Bag → Pouches`;
+            break;
+          case 'bind_quick_consumable':
+            objText = `Bind ${obj.targetName} to Q/E`;
+            break;
+          case 'use_item':
+            objText = `Drink ${obj.targetName}`;
             break;
           case 'upgrade_item':
             objText = 'Upgrade gear';
