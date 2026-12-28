@@ -1,4 +1,5 @@
 import { ITEM_TEMPLATES } from '@lutik/shared';
+import { getForgedItemSpriteCanvas } from './forgedItemSprites';
 import { applyPixelOutline, makeCanvas, px } from './pixelArt';
 
 function drawGoldPile24(): HTMLCanvasElement {
@@ -650,6 +651,9 @@ function drawSlingshot24(tier: 'basic' | 'oak' | 'horn' = 'basic'): HTMLCanvasEl
 }
 
 function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
+  const forgedSprite = getForgedItemSpriteCanvas(templateId);
+  if (forgedSprite) return forgedSprite;
+
   switch (templateId) {
     case 'gold':
       return drawGoldPile24();

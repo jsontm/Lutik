@@ -2754,138 +2754,138 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
   },
   bronze_traveler_cuirass: {
     silhouette: 'hauberk',
-    bodyM: '#3b5963',
-    bodyH: '#577e8c',
-    bodyD: '#22363d',
-    yokeM: '#bd7838',
-    yokeH: '#ebad6a',
-    emblemA: '#d99148',
-    emblemB: '#fce1b6',
+    bodyM: '#7d4d27',
+    bodyH: '#a36b3b',
+    bodyD: '#4f2f18',
+    yokeM: '#c96f1d',
+    yokeH: '#f5b041',
+    emblemA: '#d97706',
+    emblemB: '#fde68a',
     emblemShape: 'chevron',
-    beltM: '#54351c',
-    buckle: '#e8a85a',
-    skirtM: '#a8692e',
-    skirtH: '#d99552',
-    skirtD: '#693e18',
-    armM: '#b57235',
-    armH: '#e6a663',
-    armD: '#6e4119',
-    armBack: '#8a5424',
-    defaultCuff: '#e8a85a',
-    handM: '#c98849',
-    handH: '#f5c587',
-    handD: '#6e4119',
-    pauldronM: '#bd7838',
-    pauldronH: '#f0b673',
-    pauldronD: '#6e4119',
-    pauldronW: '#fff0d4',
-    pauldronBack: '#945b26',
-    legM: '#4d5d63',
-    legH: '#6f848c',
-    legD: '#2c373b',
-    legBack: '#3b484d',
-    kneeTrim: '#d99148'
+    beltM: '#4f2f18',
+    buckle: '#f5b041',
+    skirtM: '#a8601c',
+    skirtH: '#e69b3a',
+    skirtD: '#693a10',
+    armM: '#c96f1d',
+    armH: '#f5b041',
+    armD: '#78350f',
+    armBack: '#92400e',
+    defaultCuff: '#f5b041',
+    handM: '#c96f1d',
+    handH: '#fde68a',
+    handD: '#78350f',
+    pauldronM: '#c96f1d',
+    pauldronH: '#f5b041',
+    pauldronD: '#78350f',
+    pauldronW: '#fde68a',
+    pauldronBack: '#92400e',
+    legM: '#5c391e',
+    legH: '#85532c',
+    legD: '#38210f',
+    legBack: '#4a2d17',
+    kneeTrim: '#f5b041'
   },
   bronze_bulwark_plate: {
     silhouette: 'plate',
-    bodyM: '#b87130',
-    bodyH: '#eba860',
-    bodyD: '#6e3f16',
-    yokeM: '#d99145',
-    yokeH: '#ffe0a8',
-    emblemA: '#b91c1c',
-    emblemB: '#fde047',
+    bodyM: '#c96f1d',
+    bodyH: '#f5b041',
+    bodyD: '#78350f',
+    yokeM: '#94a3b8',
+    yokeH: '#e2e8f0',
+    emblemA: '#64748b',
+    emblemB: '#f8fafc',
     emblemShape: 'chevron',
-    beltM: '#7c2d12',
-    buckle: '#fde047',
-    skirtM: '#b87130',
-    skirtH: '#f0b26c',
-    skirtD: '#6e3f16',
-    armM: '#c47c38',
-    armH: '#f2ba74',
-    armD: '#734216',
-    armBack: '#965c26',
-    defaultCuff: '#fde047',
-    handM: '#d99148',
-    handH: '#ffe2ad',
-    handD: '#734216',
-    pauldronM: '#d99145',
-    pauldronH: '#ffe0a8',
-    pauldronD: '#784416',
-    pauldronW: '#ffffff',
-    pauldronBack: '#a8692b',
-    legM: '#a86629',
-    legH: '#db934b',
-    legD: '#633912',
-    legBack: '#824e1e',
-    kneeTrim: '#fde047'
+    beltM: '#475569',
+    buckle: '#e2e8f0',
+    skirtM: '#c96f1d',
+    skirtH: '#f5b041',
+    skirtD: '#78350f',
+    armM: '#c96f1d',
+    armH: '#f5b041',
+    armD: '#78350f',
+    armBack: '#92400e',
+    defaultCuff: '#cbd5e1',
+    handM: '#d97706',
+    handH: '#fde68a',
+    handD: '#78350f',
+    pauldronM: '#c96f1d',
+    pauldronH: '#fde68a',
+    pauldronD: '#475569',
+    pauldronW: '#e2e8f0',
+    pauldronBack: '#92400e',
+    legM: '#b45309',
+    legH: '#f5b041',
+    legD: '#78350f',
+    legBack: '#92400e',
+    kneeTrim: '#cbd5e1'
   },
   heartland_ward_mail: {
     silhouette: 'hauberk',
-    bodyM: '#1f633a',
-    bodyH: '#348c56',
-    bodyD: '#123d23',
-    yokeM: '#aeb8c7',
-    yokeH: '#e6eef7',
-    emblemA: '#d4deeb',
-    emblemB: '#86efac',
+    bodyM: '#7c4422',
+    bodyH: '#b06c3c',
+    bodyD: '#4a2713',
+    yokeM: '#c96f1d',
+    yokeH: '#f5b041',
+    emblemA: '#dbe4ee',
+    emblemB: '#ffffff',
     emblemShape: 'diamond',
-    beltM: '#4a301e',
-    buckle: '#d4deeb',
-    skirtM: '#9aa5b5',
-    skirtH: '#d4deeb',
-    skirtD: '#5a6473',
-    armM: '#9aa5b5',
-    armH: '#d4deeb',
-    armD: '#5a6473',
-    armBack: '#768191',
-    defaultCuff: '#4ade80',
-    handM: '#b8c3d4',
-    handH: '#eef4fc',
-    handD: '#5a6473',
-    pauldronM: '#aeb8c7',
-    pauldronH: '#edf4fc',
-    pauldronD: '#5a6473',
-    pauldronW: '#86efac',
-    pauldronBack: '#818c9c',
-    legM: '#7f8a99',
-    legH: '#aeb8c7',
-    legD: '#49525e',
-    legBack: '#636d7a',
-    kneeTrim: '#4ade80'
+    beltM: '#4a2713',
+    buckle: '#f1f5f9',
+    skirtM: '#b45309',
+    skirtH: '#f5b041',
+    skirtD: '#78350f',
+    armM: '#c96f1d',
+    armH: '#f5b041',
+    armD: '#78350f',
+    armBack: '#92400e',
+    defaultCuff: '#f1f5f9',
+    handM: '#c96f1d',
+    handH: '#fde68a',
+    handD: '#78350f',
+    pauldronM: '#c96f1d',
+    pauldronH: '#fde68a',
+    pauldronD: '#78350f',
+    pauldronW: '#ffffff',
+    pauldronBack: '#92400e',
+    legM: '#6b3a1d',
+    legH: '#9c5a32',
+    legD: '#40210f',
+    legBack: '#542d16',
+    kneeTrim: '#f1f5f9'
   },
   briarstalker_jerkin: {
     silhouette: 'leather',
-    bodyM: '#2d3b2e',
-    bodyH: '#49634b',
-    bodyD: '#19241a',
-    yokeM: '#1f5e36',
-    yokeH: '#3ca360',
-    emblemA: '#172118',
-    emblemB: '#eab308',
+    bodyM: '#475569',
+    bodyH: '#7c8ba1',
+    bodyD: '#252e3b',
+    yokeM: '#737780',
+    yokeH: '#cbd5e1',
+    emblemA: '#1e242e',
+    emblemB: '#f1f5f9',
     emblemShape: 'bandolier',
-    beltM: '#3b2516',
-    buckle: '#facc15',
-    skirtM: '#1f5e36',
-    skirtH: '#3ca360',
-    skirtD: '#11381f',
-    armM: '#2d3b2e',
-    armH: '#49634b',
-    armD: '#19241a',
-    armBack: '#1f5e36',
-    defaultCuff: '#86efac',
-    handM: '#4a3525',
-    handH: '#75563d',
-    handD: '#241810',
-    pauldronM: '#1f5e36',
-    pauldronH: '#4ade80',
-    pauldronD: '#11381f',
-    pauldronW: '#fde047',
-    pauldronBack: '#174728',
-    legM: '#29332a',
-    legH: '#415243',
-    legD: '#151c16',
-    legBack: '#1e261f'
+    beltM: '#334155',
+    buckle: '#f8fafc',
+    skirtM: '#3b3d42',
+    skirtH: '#737780',
+    skirtD: '#1f2126',
+    armM: '#475569',
+    armH: '#94a3b8',
+    armD: '#252e3b',
+    armBack: '#334155',
+    defaultCuff: '#f1f5f9',
+    handM: '#5c6675',
+    handH: '#cbd5e1',
+    handD: '#252e3b',
+    pauldronM: '#737780',
+    pauldronH: '#e2e8f0',
+    pauldronD: '#3b3d42',
+    pauldronW: '#ffffff',
+    pauldronBack: '#52565e',
+    legM: '#333b47',
+    legH: '#576478',
+    legD: '#1c2129',
+    legBack: '#272d36'
   },
   chef_hearth_apron: {
     silhouette: 'apron',
@@ -2917,37 +2917,37 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
   },
   sunsteel_plate: {
     silhouette: 'plate',
-    bodyM: '#d9b14a',
-    bodyH: '#fff3b0',
-    bodyD: '#8a6214',
-    yokeM: '#f5d471',
-    yokeH: '#ffffff',
-    emblemA: '#b91c1c',
-    emblemB: '#fffbeb',
+    bodyM: '#ea580c',
+    bodyH: '#fb923c',
+    bodyD: '#9a3412',
+    yokeM: '#f97316',
+    yokeH: '#fef08a',
+    emblemA: '#f59e0b',
+    emblemB: '#fef08a',
     emblemShape: 'star',
-    beltM: '#991b1b',
+    beltM: '#9a3412',
     buckle: '#fef08a',
-    skirtM: '#e8c566',
-    skirtH: '#fff7cc',
-    skirtD: '#9c7118',
-    armM: '#e8c566',
-    armH: '#fff7cc',
-    armD: '#9c7118',
-    armBack: '#bd973a',
-    defaultCuff: '#dc2626',
-    handM: '#f5d471',
-    handH: '#ffffff',
-    handD: '#9c7118',
-    pauldronM: '#f5d471',
-    pauldronH: '#ffffff',
-    pauldronD: '#991b1b',
-    pauldronW: '#ef4444',
-    pauldronBack: '#c79f34',
-    legM: '#d4ab46',
-    legH: '#fae38c',
-    legD: '#825c12',
-    legBack: '#ab852b',
-    kneeTrim: '#fffbeb'
+    skirtM: '#ea580c',
+    skirtH: '#fb923c',
+    skirtD: '#7c2d12',
+    armM: '#ea580c',
+    armH: '#fb923c',
+    armD: '#9a3412',
+    armBack: '#c2410c',
+    defaultCuff: '#fef08a',
+    handM: '#f97316',
+    handH: '#fef08a',
+    handD: '#9a3412',
+    pauldronM: '#f97316',
+    pauldronH: '#fef08a',
+    pauldronD: '#9a3412',
+    pauldronW: '#ffffff',
+    pauldronBack: '#c2410c',
+    legM: '#c2410c',
+    legH: '#f97316',
+    legD: '#7c2d12',
+    legBack: '#9a3412',
+    kneeTrim: '#fef08a'
   },
   mithril_bastion_plate: {
     silhouette: 'plate',
@@ -2985,37 +2985,37 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
   },
   citadel_breastplate: {
     silhouette: 'plate',
-    bodyM: '#4b5563',
-    bodyH: '#8b96a6',
-    bodyD: '#1f2937',
-    yokeM: '#6b7280',
-    yokeH: '#d1d5db',
-    emblemA: '#dc2626',
-    emblemB: '#facc15',
-    emblemShape: 'cross',
-    beltM: '#7f1d1d',
-    buckle: '#facc15',
-    skirtM: '#4b5563',
-    skirtH: '#9ca3af',
-    skirtD: '#1f2937',
+    bodyM: '#475569',
+    bodyH: '#94a3b8',
+    bodyD: '#1e293b',
+    yokeM: '#64748b',
+    yokeH: '#e2e8f0',
+    emblemA: '#0ea5e9',
+    emblemB: '#e0f2fe',
+    emblemShape: 'chevron',
+    beltM: '#075985',
+    buckle: '#7dd3fc',
+    skirtM: '#475569',
+    skirtH: '#94a3b8',
+    skirtD: '#1e293b',
     armM: '#55606e',
-    armH: '#9ca3af',
-    armD: '#1f2937',
-    armBack: '#3a424d',
-    defaultCuff: '#dc2626',
-    handM: '#6b7280',
-    handH: '#d1d5db',
-    handD: '#1f2937',
-    pauldronM: '#7f1d1d',
-    pauldronH: '#ef4444',
-    pauldronD: '#3b0c0c',
-    pauldronW: '#facc15',
-    pauldronBack: '#5c1414',
-    legM: '#404854',
-    legH: '#717d8c',
-    legD: '#1c222b',
-    legBack: '#2f3640',
-    kneeTrim: '#facc15'
+    armH: '#94a3b8',
+    armD: '#1e293b',
+    armBack: '#334155',
+    defaultCuff: '#38bdf8',
+    handM: '#64748b',
+    handH: '#cbd5e1',
+    handD: '#1e293b',
+    pauldronM: '#0ea5e9',
+    pauldronH: '#7dd3fc',
+    pauldronD: '#075985',
+    pauldronW: '#e0f2fe',
+    pauldronBack: '#0284c7',
+    legM: '#3b4757',
+    legH: '#718299',
+    legD: '#1e293b',
+    legBack: '#2c3542',
+    kneeTrim: '#38bdf8'
   },
   ashen_warplate: {
     silhouette: 'plate',
@@ -3053,38 +3053,38 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
   },
   emberglass_robe: {
     silhouette: 'robe',
-    bodyM: '#5c1d3d',
-    bodyH: '#9e3366',
-    bodyD: '#2e0c1e',
-    yokeM: '#9e3366',
-    yokeH: '#f472b6',
-    emblemA: '#ea580c',
+    bodyM: '#6b21a8',
+    bodyH: '#a855f7',
+    bodyD: '#3b0764',
+    yokeM: '#9333ea',
+    yokeH: '#e9d5ff',
+    emblemA: '#38bdf8',
     emblemB: '#fef08a',
     emblemShape: 'stole',
-    beltM: '#b45309',
+    beltM: '#0284c7',
     buckle: '#fef08a',
-    skirtM: '#5c1d3d',
-    skirtH: '#9e3366',
-    skirtD: '#2e0c1e',
-    armM: '#5c1d3d',
-    armH: '#9e3366',
-    armD: '#2e0c1e',
-    armBack: '#42132b',
-    defaultCuff: '#fb923c',
+    skirtM: '#6b21a8',
+    skirtH: '#a855f7',
+    skirtD: '#3b0764',
+    armM: '#6b21a8',
+    armH: '#a855f7',
+    armD: '#3b0764',
+    armBack: '#581c87',
+    defaultCuff: '#38bdf8',
     handM: '#f2cca8',
     handH: '#ffe5cc',
     handD: '#b88560',
-    pauldronM: '#7a2550',
-    pauldronH: '#fb923c',
-    pauldronD: '#42132b',
+    pauldronM: '#7e22ce',
+    pauldronH: '#c084fc',
+    pauldronD: '#4c1d95',
     pauldronW: '#fef08a',
-    pauldronBack: '#541837',
-    legM: '#5c1d3d',
-    legH: '#9e3366',
-    legD: '#2e0c1e',
-    legBack: '#42132b',
-    robeHemTrim: '#fb923c',
-    robeMoteA: '#fb923c',
+    pauldronBack: '#581c87',
+    legM: '#6b21a8',
+    legH: '#a855f7',
+    legD: '#3b0764',
+    legBack: '#581c87',
+    robeHemTrim: '#38bdf8',
+    robeMoteA: '#7dd3fc',
     robeMoteB: '#fef08a'
   },
   frostguard_cuirass: {
@@ -3110,50 +3110,50 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
     handM: '#a3d5ed',
     handH: '#ffffff',
     handD: '#3c6c8a',
-    pauldronM: '#bfeaff',
-    pauldronH: '#ffffff',
-    pauldronD: '#3c6c8a',
-    pauldronW: '#22d3ee',
-    pauldronBack: '#7db8d6',
+    pauldronM: '#9333ea',
+    pauldronH: '#e9d5ff',
+    pauldronD: '#581c87',
+    pauldronW: '#67e8f9',
+    pauldronBack: '#6b21a8',
     legM: '#5c93b3',
     legH: '#a3d5ed',
     legD: '#2d536b',
     legBack: '#43728f',
-    kneeTrim: '#a5f3fc'
+    kneeTrim: '#c084fc'
   },
   sanctuary_aegis_plate: {
     silhouette: 'plate',
-    bodyM: '#dce5f0',
-    bodyH: '#ffffff',
-    bodyD: '#8494a8',
-    yokeM: '#eab308',
-    yokeH: '#fef08a',
-    emblemA: '#eab308',
-    emblemB: '#34d399',
+    bodyM: '#0ea5e9',
+    bodyH: '#7dd3fc',
+    bodyD: '#075985',
+    yokeM: '#9333ea',
+    yokeH: '#e9d5ff',
+    emblemA: '#f97316',
+    emblemB: '#fef08a',
     emblemShape: 'chalice',
-    beltM: '#ca8a04',
-    buckle: '#34d399',
-    skirtM: '#dce5f0',
-    skirtH: '#ffffff',
-    skirtD: '#8494a8',
-    armM: '#e6edf5',
-    armH: '#ffffff',
-    armD: '#8c9bb0',
-    armBack: '#b8c5d6',
-    defaultCuff: '#eab308',
-    handM: '#f0f5fa',
-    handH: '#ffffff',
-    handD: '#8c9bb0',
-    pauldronM: '#eab308',
-    pauldronH: '#fef9c3',
-    pauldronD: '#854d0e',
-    pauldronW: '#34d399',
-    pauldronBack: '#ca8a04',
-    legM: '#cdd8e6',
-    legH: '#f5f9ff',
-    legD: '#7a8a9e',
-    legBack: '#a2b0c2',
-    kneeTrim: '#eab308'
+    beltM: '#ea580c',
+    buckle: '#fef08a',
+    skirtM: '#0ea5e9',
+    skirtH: '#bae6fd',
+    skirtD: '#075985',
+    armM: '#38bdf8',
+    armH: '#e0f2fe',
+    armD: '#075985',
+    armBack: '#0284c7',
+    defaultCuff: '#f97316',
+    handM: '#7dd3fc',
+    handH: '#f0f9ff',
+    handD: '#075985',
+    pauldronM: '#9333ea',
+    pauldronH: '#f3e8ff',
+    pauldronD: '#581c87',
+    pauldronW: '#fef08a',
+    pauldronBack: '#6b21a8',
+    legM: '#0284c7',
+    legH: '#7dd3fc',
+    legD: '#075985',
+    legBack: '#0369a1',
+    kneeTrim: '#f97316'
   },
   starlight_sovereign_plate: {
     silhouette: 'plate',
@@ -3230,11 +3230,11 @@ function getGloveCuffColor(gloves: string | undefined): string | null {
     case 'leather_bracers':
       return '#854d0e';
     case 'boarhide_bracers':
-      return '#d6c7b2';
+      return '#d97706';
     case 'woodsman_grips':
       return '#6ee787';
     case 'oak_rune_wraps':
-      return '#34d399';
+      return '#c084fc';
     case 'wolf_fang_gloves':
       return '#cbd5e1';
     case 'cutthroat_gloves':
@@ -3254,7 +3254,7 @@ function getGloveCuffColor(gloves: string | undefined): string | null {
     case 'frostguard_gauntlets':
       return '#67e8f9';
     case 'sanctuary_gauntlets':
-      return '#fef08a';
+      return '#38bdf8';
     case 'caldera_cinder_gauntlets':
       return '#fb923c';
     default:
@@ -3719,16 +3719,16 @@ function drawLegsAndBoots(
       bootCuff = '#d99552';
       break;
     case 'bronze_bulwark_greaves':
-      bootM = '#b87130';
-      bootH = '#f2ba74';
-      bootD = '#6e3f16';
-      bootCuff = '#fde047';
+      bootM = '#c96f1d';
+      bootH = '#f5b041';
+      bootD = '#78350f';
+      bootCuff = '#cbd5e1';
       break;
     case 'heartland_ward_greaves':
-      bootM = '#8d98a8';
-      bootH = '#dce6f2';
-      bootD = '#4b5563';
-      bootCuff = '#4ade80';
+      bootM = '#7c4422';
+      bootH = '#f5b041';
+      bootD = '#4a2713';
+      bootCuff = '#f1f5f9';
       break;
     case 'slime_spongy_boots':
       bootM = '#3fa85c';
@@ -5632,14 +5632,17 @@ function drawHeadAndHelm(
   ) {
     const isHeartland = helm === 'heartland_ward_helm';
     const isBulwark = helm === 'bronze_bulwark_helm';
-    const mCol = isHeartland ? '#aeb8c7' : isBulwark ? '#c97e36' : '#b87130';
-    const hCol = isHeartland ? '#edf4fc' : isBulwark ? '#ffe0a8' : '#ebb06c';
-    const dCol = isHeartland ? '#5a6473' : '#703e14';
-    const bandCol = isHeartland ? '#1f633a' : isBulwark ? '#b91c1c' : '#854d1b';
+    const mCol = isHeartland ? '#c96f1d' : isBulwark ? '#c96f1d' : '#c96f1d';
+    const hCol = isHeartland ? '#f5b041' : isBulwark ? '#fde68a' : '#f5b041';
+    const dCol = isHeartland ? '#7c4422' : '#78350f';
+    const bandCol = isHeartland ? '#e2e8f0' : isBulwark ? '#94a3b8' : '#854d1b';
     const helmSeam = shadeHex(dCol, 0.65);
     if (isBulwark) {
       px(ctx, hx + 4, hy - 2, helmSeam, 4, 3);
-      px(ctx, hx + 5, hy - 1, '#dc2626', 2, 2);
+      px(ctx, hx + 5, hy - 1, '#cbd5e1', 2, 2);
+    } else if (isHeartland) {
+      px(ctx, hx + 4, hy - 1, helmSeam, 4, 2);
+      px(ctx, hx + 5, hy - 1, '#f1f5f9', 2, 1);
     }
     px(ctx, hx + 2, hy, helmSeam, isPureSideHelm ? 7 : 8, 10);
     px(ctx, hx + 1, hy + 1, helmSeam, isPureSideHelm ? 9 : 10, 8);
@@ -5697,11 +5700,11 @@ function drawHeadAndHelm(
     const isDune = helm === 'dune_sunhelm';
     const isFrost = helm === 'frostguard_helm';
     const isAshen = helm === 'ashen_warhelm';
-    const domeM = isDune ? '#e5b94c' : isFrost ? '#7db8d6' : isAshen ? '#383336' : '#e6edf5';
-    const domeH = isDune ? '#fff7cc' : isFrost ? '#e0f7ff' : isAshen ? '#6e646a' : '#ffffff';
-    const domeD = isDune ? '#9c6e18' : isFrost ? '#35607d' : isAshen ? '#1c181a' : '#8c9bb0';
-    const trimCol = isDune ? '#f8fafc' : isFrost ? '#22d3ee' : isAshen ? '#fb923c' : '#eab308';
-    const eyeCol = isDune ? '#fef08a' : isFrost ? '#67e8f9' : isAshen ? '#fb923c' : '#34d399';
+    const domeM = isDune ? '#e5b94c' : isFrost ? '#9333ea' : isAshen ? '#383336' : '#0ea5e9';
+    const domeH = isDune ? '#fff7cc' : isFrost ? '#e9d5ff' : isAshen ? '#6e646a' : '#bae6fd';
+    const domeD = isDune ? '#9c6e18' : isFrost ? '#581c87' : isAshen ? '#1c181a' : '#075985';
+    const trimCol = isDune ? '#f8fafc' : isFrost ? '#f97316' : isAshen ? '#fb923c' : '#f97316';
+    const eyeCol = isDune ? '#fef08a' : isFrost ? '#67e8f9' : isAshen ? '#fb923c' : '#f3e8ff';
     const helmSeam = shadeHex(domeD, 0.62);
     if (isFrost || isAshen) {
       // Swept curved frost-crystal / forged-iron horns tapering to sharp tips
@@ -5724,15 +5727,15 @@ function drawHeadAndHelm(
       px(ctx, hx - 1, hy + 6, '#94a3b8', 3, 5);
       px(ctx, hx, hy + 6, '#f8fafc', 2, 4);
     } else {
-      // Sanctuary gilded crown crest & swept feathered cheek-wings
-      px(ctx, hx + 4, hy - 3, '#854d0e', 4, 2);
-      px(ctx, hx + 3, hy - 2, '#854d0e', 6, 3);
-      px(ctx, hx + 4, hy - 2, '#eab308', 4, 2);
-      px(ctx, hx + 5, hy - 2, '#34d399', 2, 2);
-      px(ctx, hx + 5, hy - 2, '#a7f3d0', 1, 1);
-      px(ctx, hx - 1, hy, '#854d0e', 2, 4);
+      // Sanctuary tri-alloy Starlight violet crest & Magma-gold feathered cheek-wings
+      px(ctx, hx + 4, hy - 3, '#581c87', 4, 2);
+      px(ctx, hx + 3, hy - 2, '#581c87', 6, 3);
+      px(ctx, hx + 4, hy - 2, '#a855f7', 4, 2);
+      px(ctx, hx + 5, hy - 2, '#f3e8ff', 2, 2);
+      px(ctx, hx + 5, hy - 2, '#ffffff', 1, 1);
+      px(ctx, hx - 1, hy, '#9a3412', 2, 4);
       px(ctx, hx - 1, hy + 1, '#fef08a', 1, 2);
-      px(ctx, hx + 11, hy, '#854d0e', 2, 4);
+      px(ctx, hx + 11, hy, '#9a3412', 2, 4);
       px(ctx, hx + 11, hy + 1, '#fef08a', 1, 2);
     }
     // Rounded sculpted dome with top-left glint & tapered chin bevel
@@ -5776,7 +5779,7 @@ function drawHeadAndHelm(
     const hoodM = isOak ? '#5c3d24' : isHerbalist ? '#3a6e4c' : '#25422c';
     const hoodH = isOak ? '#8c5f3a' : isHerbalist ? '#62a878' : '#3d6e48';
     const hoodD = isOak ? '#362212' : isHerbalist ? '#21422c' : '#142618';
-    const trimCol = isOak ? '#4ade80' : isHerbalist ? '#fde047' : '#eab308';
+    const trimCol = isOak ? '#c084fc' : isHerbalist ? '#fde047' : '#eab308';
     const hoodSeam = shadeHex(hoodD, 0.72);
     if (!isFront && !isBack) {
       const tailW = isFrontDiag ? 3 : 4;
@@ -6173,10 +6176,10 @@ function drawHeadAndHelm(
   if (helm === 'crown_of_embers' || helm === 'emberglass_diadem' || helm === 'starlight_sovereign_helm') {
     const isStarlight = helm === 'starlight_sovereign_helm';
     const isEmberglass = helm === 'emberglass_diadem';
-    const bandM = isStarlight ? '#94a8d9' : isEmberglass ? '#d97706' : '#f5c94c';
-    const bandSeam = isStarlight ? '#364573' : isEmberglass ? '#78350f' : '#854d0e';
-    const spikeM = isStarlight ? '#e0f2fe' : isEmberglass ? '#fbbf24' : '#e5b94c';
-    const gemCol = isStarlight ? '#7dd3fc' : isEmberglass ? '#f97316' : '#ef4444';
+    const bandM = isStarlight ? '#94a8d9' : isEmberglass ? '#9333ea' : '#f5c94c';
+    const bandSeam = isStarlight ? '#364573' : isEmberglass ? '#4c1d95' : '#854d0e';
+    const spikeM = isStarlight ? '#e0f2fe' : isEmberglass ? '#e9d5ff' : '#e5b94c';
+    const gemCol = isStarlight ? '#7dd3fc' : isEmberglass ? '#38bdf8' : '#ef4444';
     const gemHi = isStarlight ? '#ffffff' : '#fef08a';
     const cw = isPureSide ? 10 : 12;
     const cx0 = hx + (isPureSide ? 1 : 0);
@@ -6364,39 +6367,74 @@ function drawOffhandShield(
 
   if (isSlungBack) {
     // Shield strapped cleanly on the hero's back (out-of-combat sheath, two-handed swings, or North view!)
-    const isCalderaShield = offhand.includes('caldera') || offhand.includes('bulwark') || offhand.includes('obsidian');
+    const isBronzeBulwark = offhand === 'bronze_bulwark_shield';
+    const isGlacialAegis = offhand === 'glacial_aegis';
+    const isCalderaShield =
+      !isBronzeBulwark && (offhand.includes('caldera') || offhand.includes('bulwark') || offhand.includes('obsidian'));
     const isBronzeBuckler = offhand === 'bronze_traveler_buckler';
     const isOak = offhand === 'oak_buckler';
     const isPotLid = offhand === 'pot_lid_buckler';
     const isRoundBuckler = isOak || isPotLid || isBronzeBuckler;
-    const rimCol = isCalderaShield ? '#fb923c' : isBronzeBuckler ? '#f59e0b' : isPotLid ? '#94a3b8' : '#eab844';
-    const rimHi = isCalderaShield ? '#fef08a' : isBronzeBuckler ? '#fde68a' : isPotLid ? '#e2e8f0' : '#fef08a';
+    const rimCol = isBronzeBulwark
+      ? '#94a3b8'
+      : isGlacialAegis
+        ? '#a855f7'
+        : isCalderaShield
+          ? '#fb923c'
+          : isBronzeBuckler
+            ? '#f59e0b'
+            : isPotLid
+              ? '#94a3b8'
+              : '#eab844';
+    const rimHi = isBronzeBulwark
+      ? '#f8fafc'
+      : isGlacialAegis
+        ? '#f3e8ff'
+        : isCalderaShield
+          ? '#fef08a'
+          : isBronzeBuckler
+            ? '#fde68a'
+            : isPotLid
+              ? '#e2e8f0'
+              : '#fef08a';
     const rimDark = shadeHex(rimCol, 0.52);
-    const faceCol = isCalderaShield
-      ? '#262330'
-      : isBronzeBuckler
-        ? '#92400e'
-        : isOak
-          ? '#8a5930'
-          : isPotLid
-            ? '#9a6738'
-            : '#c9382e';
-    const hiCol = isCalderaShield
-      ? '#474357'
-      : isBronzeBuckler
-        ? '#d97706'
-        : isOak
-          ? '#b37a47'
-          : isPotLid
-            ? '#c28b52'
-            : '#e65549';
-    const emblemCol = isCalderaShield
-      ? '#fde047'
-      : isBronzeBuckler
-        ? '#fef3c7'
-        : isPotLid
-          ? '#f1f5f9'
-          : '#fde68a';
+    const faceCol = isBronzeBulwark
+      ? '#c96f1d'
+      : isGlacialAegis
+        ? '#4e3361'
+        : isCalderaShield
+          ? '#262330'
+          : isBronzeBuckler
+            ? '#92400e'
+            : isOak
+              ? '#8a5930'
+              : isPotLid
+                ? '#9a6738'
+                : '#c9382e';
+    const hiCol = isBronzeBulwark
+      ? '#f5b041'
+      : isGlacialAegis
+        ? '#7e5a9b'
+        : isCalderaShield
+          ? '#474357'
+          : isBronzeBuckler
+            ? '#d97706'
+            : isOak
+              ? '#b37a47'
+              : isPotLid
+                ? '#c28b52'
+                : '#e65549';
+    const emblemCol = isBronzeBulwark
+      ? '#e2e8f0'
+      : isGlacialAegis
+        ? '#7dd3fc'
+        : isCalderaShield
+          ? '#fde047'
+          : isBronzeBuckler
+            ? '#fef3c7'
+            : isPotLid
+              ? '#f1f5f9'
+              : '#fde68a';
     const shieldSeam = shadeHex(faceCol, 0.48);
 
     if (pm.isBackView || pm.isBackDiag) {
@@ -6573,6 +6611,37 @@ function drawOffhandShield(
     drawRoundBuckler('#f59e0b', '#fef08a', '#92400e', '#92400e', '#d97706', '#fde68a', false);
   } else if (offhand === 'oak_buckler') {
     drawRoundBuckler('#eab844', '#fef08a', '#926018', '#8a5930', '#b87c49', '#fde68a', false);
+  } else if (offhand === 'bronze_bulwark_shield') {
+    // Hammered Bronze Bulwark Tower Shield framed and cross-braced in riveted Iron!
+    const w = isFront ? 10 : 8;
+    const lx = Math.round(sx - w / 2);
+    const seam = '#3a220c';
+    px(ctx, lx, sy - 6, seam, w, 13);
+    px(ctx, lx + 1, sy - 5, '#94a3b8', w - 2, 11);
+    px(ctx, lx + 1, sy - 5, '#f8fafc', Math.max(2, Math.floor((w - 2) * 0.55)), 1);
+    px(ctx, lx + 1, sy + 5, '#475569', w - 2, 1);
+    px(ctx, lx + 2, sy - 4, '#c96f1d', w - 4, 9);
+    px(ctx, lx + 2, sy - 4, '#f5b041', Math.max(2, Math.floor((w - 4) * 0.55)), 4);
+    px(ctx, Math.round(sx) - 1, sy - 4, '#cbd5e1', 2, 9);
+    px(ctx, lx + 2, sy, '#cbd5e1', w - 4, 1);
+    px(ctx, Math.round(sx) - 1, sy - 1, '#ffffff', 2, 2);
+  } else if (offhand === 'glacial_aegis') {
+    // Glacial Starlight Aegis: Elderwood plum core + Starlight amethyst beveled rim + icy cyan star!
+    const w = isFront ? 10 : 8;
+    const lx = Math.round(sx - w / 2);
+    const seam = '#241436';
+    px(ctx, lx + 1, sy - 6, seam, w - 2, 1);
+    px(ctx, lx, sy - 5, seam, w, 10);
+    px(ctx, lx + 1, sy + 5, seam, w - 2, 2);
+    px(ctx, lx + 2, sy + 7, seam, Math.max(2, w - 4), 2);
+    px(ctx, lx + 1, sy - 5, '#a855f7', w - 2, 9);
+    px(ctx, lx + 1, sy - 5, '#f3e8ff', Math.max(2, Math.floor((w - 2) * 0.55)), 1);
+    px(ctx, lx + 2, sy + 4, '#581c87', w - 4, 2);
+    px(ctx, lx + 2, sy - 4, '#4e3361', w - 4, 7);
+    px(ctx, lx + 2, sy - 4, '#7e5a9b', Math.max(2, Math.floor((w - 4) * 0.55)), 3);
+    px(ctx, Math.round(sx) - 1, sy - 3, '#38bdf8', 2, 5);
+    px(ctx, Math.round(sx) - 2, sy - 1, '#7dd3fc', 4, 1);
+    px(ctx, Math.round(sx) - 1, sy - 1, '#ffffff', 1, 1);
   } else if (offhand.includes('caldera') || offhand.includes('bulwark') || offhand.includes('obsidian')) {
     // Sculpted Molten Obsidian Bulwark tower shield with arched brow, glowing beveled rim & blazing cross!
     const w = isFront ? 10 : 8;
@@ -7112,65 +7181,125 @@ function drawWeapon(
     weapon.includes('halberd');
   if (isSword) {
     const pal =
-      weapon === 'moonlit_claymore' || weapon.includes('moon') || weapon.includes('astral')
+      weapon === 'caldera_sunblade'
         ? {
-            edge: '#faf5ff',
-            mid: '#c084fc',
-            dark: '#6b21a8',
-            guard: '#f3e8ff',
-            guardDark: '#9333ea',
-            pommel: '#fde047',
-            rune: '#ffffff'
+            edge: '#fef08a',
+            mid: '#4c1d95',
+            dark: '#181326',
+            guard: '#f97316',
+            guardDark: '#9a3412',
+            pommel: '#f97316',
+            rune: '#fef08a'
           }
-        : weapon === 'heartwood_greatsword'
+        : weapon === 'sunsteel_longsword'
           ? {
-              edge: '#ecfdf5',
-              mid: '#34d399',
-              dark: '#14532d',
-              guard: '#fbbf24',
-              guardDark: '#92400e',
-              pommel: '#4ade80',
-              rune: '#fef08a'
+              edge: '#fef08a',
+              mid: '#ea580c',
+              dark: '#9a3412',
+              guard: '#f97316',
+              guardDark: '#7c2d12',
+              pommel: '#fef08a',
+              rune: '#ffffff'
             }
-          : weapon === 'starfall_bronze_sword' || weapon === 'forged_bronze_broadsword' || weapon.includes('bronze')
+          : weapon === 'phylactery_greatsword'
             ? {
-                edge: '#fef3c7',
-                mid: weapon === 'forged_bronze_broadsword' ? '#ea8a1a' : '#d97706',
-                dark: '#92400e',
-                guard: '#fbbf24',
-                guardDark: '#78350f',
-                pommel: weapon === 'forged_bronze_broadsword' ? '#dc2626' : '#fde68a',
-                rune: '#fef08a'
+                edge: '#e0f2fe',
+                mid: '#0ea5e9',
+                dark: '#075985',
+                guard: '#7e5a9b',
+                guardDark: '#2e1e38',
+                pommel: '#e879f9',
+                rune: '#f0abfc'
               }
-            : weapon === 'valen_greatsword' || weapon.includes('frost') || weapon.includes('mithril')
+            : weapon === 'ashen_sovereign_blade'
               ? {
-                  edge: '#ffffff',
-                  mid: '#93c5fd',
-                  dark: '#3b6ca8',
-                  guard: '#fde68a',
-                  guardDark: '#b88322',
-                  pommel: '#60a5fa',
-                  rune: '#e0f2fe'
+                  edge: '#fef08a',
+                  mid: '#0ea5e9',
+                  dark: '#075985',
+                  guard: '#a855f7',
+                  guardDark: '#581c87',
+                  pommel: '#fb923c',
+                  rune: '#f97316'
                 }
-              : weapon.includes('ember') || weapon.includes('crimson') || weapon.includes('caldera')
+              : weapon === 'citadel_broadsword'
                 ? {
-                    edge: '#fffbeb',
-                    mid: '#fb923c',
-                    dark: '#9a3412',
-                    guard: '#facc15',
-                    guardDark: '#b45309',
-                    pommel: '#ef4444',
-                    rune: '#fef08a'
+                    edge: '#e0f2fe',
+                    mid: '#94a3b8',
+                    dark: '#475569',
+                    guard: '#38bdf8',
+                    guardDark: '#075985',
+                    pommel: '#38bdf8',
+                    rune: '#7dd3fc'
                   }
-                : {
-                    edge: '#ffffff',
-                    mid: '#cfd9e8',
-                    dark: '#8a99b3',
-                    guard: '#fde68a',
-                    guardDark: '#9c6e18',
-                    pommel: '#eab844',
-                    rune: '#38bdf8'
-                  };
+                : weapon === 'tempered_iron_blade'
+                  ? {
+                      edge: '#f8fafc',
+                      mid: '#94a3b8',
+                      dark: '#475569',
+                      guard: '#cbd5e1',
+                      guardDark: '#475569',
+                      pommel: '#7c4422',
+                      rune: '#e2e8f0'
+                    }
+                  : weapon === 'moonlit_claymore' || weapon.includes('moon') || weapon.includes('astral')
+                    ? {
+                        edge: '#faf5ff',
+                        mid: '#c084fc',
+                        dark: '#6b21a8',
+                        guard: '#f3e8ff',
+                        guardDark: '#9333ea',
+                        pommel: '#fde047',
+                        rune: '#ffffff'
+                      }
+                    : weapon === 'heartwood_greatsword'
+                      ? {
+                          edge: '#ecfdf5',
+                          mid: '#34d399',
+                          dark: '#14532d',
+                          guard: '#fbbf24',
+                          guardDark: '#92400e',
+                          pommel: '#4ade80',
+                          rune: '#fef08a'
+                        }
+                      : weapon === 'starfall_bronze_sword' || weapon === 'forged_bronze_broadsword' || weapon.includes('bronze')
+                        ? {
+                            edge: '#fef3c7',
+                            mid: weapon === 'forged_bronze_broadsword' ? '#ea8a1a' : '#d97706',
+                            dark: '#92400e',
+                            guard: '#fbbf24',
+                            guardDark: '#78350f',
+                            pommel: weapon === 'forged_bronze_broadsword' ? '#7c4422' : '#fde68a',
+                            rune: '#fef08a'
+                          }
+                        : weapon === 'mithril_warblade' || weapon === 'glacier_greatsword' || weapon === 'valen_greatsword' || weapon.includes('frost') || weapon.includes('mithril')
+                          ? {
+                              edge: '#f0f9ff',
+                              mid: '#38bdf8',
+                              dark: '#075985',
+                              guard: weapon === 'glacier_greatsword' ? '#c084fc' : '#7dd3fc',
+                              guardDark: weapon === 'glacier_greatsword' ? '#581c87' : '#075985',
+                              pommel: '#bae6fd',
+                              rune: '#ffffff'
+                            }
+                          : weapon.includes('ember') || weapon.includes('crimson') || weapon.includes('caldera')
+                            ? {
+                                edge: '#fffbeb',
+                                mid: '#fb923c',
+                                dark: '#9a3412',
+                                guard: '#facc15',
+                                guardDark: '#b45309',
+                                pommel: '#ef4444',
+                                rune: '#fef08a'
+                              }
+                            : {
+                                edge: '#ffffff',
+                                mid: '#cfd9e8',
+                                dark: '#8a99b3',
+                                guard: '#fde68a',
+                                guardDark: '#9c6e18',
+                                pommel: '#eab844',
+                                rune: '#38bdf8'
+                              };
 
     if (pose === 'circle_salute') {
       drawSwordBlade(ctx, cx, cy + 5, -90, pal, outline, true, 18);
@@ -7314,19 +7443,35 @@ function drawWeapon(
     weapon.includes('wand');
   if (isStaff) {
     const pal =
-      weapon === 'archlich_scepter' || weapon.includes('lich') || weapon.includes('void')
-        ? { shaft: '#433054', shaftHi: '#785a94', metal: '#f5c94c', orb: '#c084fc', orbHi: '#fae8ff', orbDark: '#6b21a8' }
-        : weapon === 'starfall_bronze_staff'
-          ? { shaft: '#7c4d24', shaftHi: '#b87b42', metal: '#d97706', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
-          : weapon === 'sunleaf_channeler_staff'
-            ? { shaft: '#624b26', shaftHi: '#9a7b42', metal: '#eab308', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
-            : weapon === 'heartwood_runestaff'
-              ? { shaft: '#3f2e1f', shaftHi: '#785a3a', metal: '#fbbf24', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
-              : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
-                ? { shaft: '#6c8aa8', shaftHi: '#c4e1fc', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
-                : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
-                  ? { shaft: '#522619', shaftHi: '#a65126', metal: '#facc15', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
-                  : { shaft: '#784c27', shaftHi: '#b37a47', metal: '#eab844', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
+      weapon === 'caldera_emberstaff'
+        ? { shaft: '#3b3330', shaftHi: '#574c47', metal: '#5b21b6', orb: '#f97316', orbHi: '#fef08a', orbDark: '#9a3412' }
+        : weapon === 'sunsteel_staff'
+          ? { shaft: '#9a3412', shaftHi: '#ea580c', metal: '#f97316', orb: '#fbbf24', orbHi: '#fef08a', orbDark: '#b45309' }
+          : weapon === 'ironbound_arcane_staff'
+            ? { shaft: '#dcd7cc', shaftHi: '#ffffff', metal: '#94a3b8', orb: '#a78bfa', orbHi: '#f5d0fe', orbDark: '#6d28d9' }
+            : weapon === 'starlight_runestaff'
+              ? { shaft: '#075985', shaftHi: '#38bdf8', metal: '#bae6fd', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
+              : weapon === 'citadel_spellstaff'
+                ? { shaft: '#63734f', shaftHi: '#85996c', metal: '#38bdf8', orb: '#38bdf8', orbHi: '#e0f2fe', orbDark: '#075985' }
+                : weapon === 'phylactery_runestaff'
+                  ? { shaft: '#4e3361', shaftHi: '#7e5a9b', metal: '#38bdf8', orb: '#e879f9', orbHi: '#fae8ff', orbDark: '#581c87' }
+                  : weapon === 'ashen_sovereign_staff'
+                    ? { shaft: '#0ea5e9', shaftHi: '#7dd3fc', metal: '#a855f7', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#7f1d1d' }
+                    : weapon === 'glacier_longstaff' || weapon === 'astral_tidestaff'
+                      ? { shaft: '#4e3361', shaftHi: '#7e5a9b', metal: '#c084fc', orb: '#38bdf8', orbHi: '#fef08a', orbDark: '#0284c7' }
+                      : weapon === 'archlich_scepter' || weapon.includes('lich') || weapon.includes('void')
+                        ? { shaft: '#433054', shaftHi: '#785a94', metal: '#f5c94c', orb: '#c084fc', orbHi: '#fae8ff', orbDark: '#6b21a8' }
+                        : weapon === 'starfall_bronze_staff'
+                          ? { shaft: '#7c4d24', shaftHi: '#b87b42', metal: '#d97706', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
+                          : weapon === 'sunleaf_channeler_staff'
+                            ? { shaft: '#624b26', shaftHi: '#9a7b42', metal: '#a78bfa', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
+                            : weapon === 'heartwood_runestaff'
+                              ? { shaft: '#dcd7cc', shaftHi: '#ffffff', metal: '#f59e0b', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
+                              : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
+                                ? { shaft: '#6c8aa8', shaftHi: '#c4e1fc', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
+                                : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
+                                  ? { shaft: '#522619', shaftHi: '#a65126', metal: '#facc15', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
+                                  : { shaft: '#784c27', shaftHi: '#b37a47', metal: '#eab844', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
 
     const staffAngDeg =
       pm.isAttackPose || (isAimingWeapon && aimDeg !== null)
@@ -7385,19 +7530,33 @@ function drawWeapon(
     weapon.includes('recurve');
   if (isBow) {
     const pal =
-      weapon === 'eclipse_warbow' || weapon.includes('eclipse') || weapon.includes('caldera')
-        ? { limb: '#572848', hi: '#e85d70', tip: '#fef08a', str: '#fae8ff', arrow: '#fde047', fletch: '#f87171' }
-        : weapon === 'starfall_oak_shortbow'
-          ? { limb: '#9a5e28', hi: '#d9924a', tip: '#f59e0b', str: '#f1e7d2', arrow: '#fde68a', fletch: '#f59e0b' }
-          : weapon === 'silkstrung_oak_bow'
-            ? { limb: '#6b4423', hi: '#b87b42', tip: '#f8fafc', str: '#ffffff', arrow: '#f8fafc', fletch: '#34d399' }
-            : weapon === 'heartwood_warbow'
-              ? { limb: '#245233', hi: '#4ade80', tip: '#fbbf24', str: '#fef9c3', arrow: '#fde047', fletch: '#10b981' }
-              : weapon === 'windrunner_longbow' || weapon.includes('wind') || weapon.includes('aurora')
-                ? { limb: '#2b6e48', hi: '#6ee7a0', tip: '#f0fdf4', str: '#ecfdf5', arrow: '#bef264', fletch: '#34d399' }
-                : weapon.includes('mithril')
-                  ? { limb: '#334155', hi: '#93c5fd', tip: '#f8fafc', str: '#e0f2fe', arrow: '#bae6fd', fletch: '#38bdf8' }
-                  : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc', arrow: '#ffffff', fletch: '#ef4444' };
+      weapon === 'caldera_ashbow'
+        ? { limb: '#3b2d5e', hi: '#6d28d9', tip: '#fb923c', str: '#fde047', arrow: '#ddd6fe', fletch: '#f97316' }
+        : weapon === 'sunsteel_longbow'
+          ? { limb: '#ea580c', hi: '#f97316', tip: '#fef08a', str: '#fef08a', arrow: '#fef08a', fletch: '#f97316' }
+          : weapon === 'birchwood_hunter_bow'
+            ? { limb: '#dcd7cc', hi: '#ffffff', tip: '#94a3b8', str: '#ffffff', arrow: '#f8fafc', fletch: '#cbd5e1' }
+            : weapon === 'citadel_recurve'
+              ? { limb: '#63734f', hi: '#85996c', tip: '#38bdf8', str: '#e2e8f0', arrow: '#f8fafc', fletch: '#38bdf8' }
+              : weapon === 'phylactery_warbow'
+                ? { limb: '#4e3361', hi: '#7e5a9b', tip: '#38bdf8', str: '#fae8ff', arrow: '#e879f9', fletch: '#a855f7' }
+                : weapon === 'ashen_sovereign_bow'
+                  ? { limb: '#4e3361', hi: '#7e5a9b', tip: '#f97316', str: '#fef08a', arrow: '#fef08a', fletch: '#ef4444' }
+                  : weapon === 'aurora_greatbow' || weapon === 'astral_tidebow'
+                    ? { limb: '#6b21a8', hi: '#c084fc', tip: '#bae6fd', str: '#7dd3fc', arrow: '#fef08a', fletch: '#38bdf8' }
+                    : weapon === 'mithril_recurve_bow' || weapon.includes('mithril')
+                      ? { limb: '#0ea5e9', hi: '#bae6fd', tip: '#f0f9ff', str: '#e0f2fe', arrow: '#ffffff', fletch: '#38bdf8' }
+                      : weapon === 'eclipse_warbow' || weapon.includes('eclipse') || weapon.includes('caldera')
+                        ? { limb: '#572848', hi: '#e85d70', tip: '#fef08a', str: '#fae8ff', arrow: '#fde047', fletch: '#f87171' }
+                        : weapon === 'starfall_oak_shortbow'
+                          ? { limb: '#9a5e28', hi: '#d9924a', tip: '#f59e0b', str: '#f1e7d2', arrow: '#fde68a', fletch: '#f59e0b' }
+                          : weapon === 'silkstrung_oak_bow'
+                            ? { limb: '#6b4423', hi: '#b87b42', tip: '#f8fafc', str: '#ffffff', arrow: '#f8fafc', fletch: '#e2e8f0' }
+                            : weapon === 'heartwood_warbow'
+                              ? { limb: '#dcd7cc', hi: '#4ade80', tip: '#cbd5e1', str: '#bbf7d0', arrow: '#bbf7d0', fletch: '#16a34a' }
+                              : weapon === 'windrunner_longbow' || weapon.includes('wind')
+                                ? { limb: '#2b6e48', hi: '#6ee7a0', tip: '#f0fdf4', str: '#ecfdf5', arrow: '#bef264', fletch: '#34d399' }
+                                : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc', arrow: '#ffffff', fletch: '#ef4444' };
 
     const isBowAction = pose === 'bow_draw' || pose === 'bow_release' || pose === 'focus_stance';
     const isBowAiming = isBowAction || pose === 'attack' || (isAimingWeapon && aimDeg !== null);
@@ -8077,7 +8236,7 @@ const CAPE_VISUAL_PALETTES: Record<string, CapePalette> = {
   frostpeak_diary_cape: { dark: '#1f425e', mid: '#3b7aa6', hi: '#93d5fa', trim: '#e0f2fe', accent: 'fur' },
   starlight_mantle: { dark: '#1c2b59', mid: '#3a5ec4', hi: '#7dd3fc', trim: '#fde047', accent: 'stars' },
   starlight_sovereign_cloak: { dark: '#121940', mid: '#273885', hi: '#7dd3fc', trim: '#fef08a', accent: 'stars' },
-  sanctuary_mantle: { dark: '#8c9bb0', mid: '#dce5f0', hi: '#ffffff', trim: '#eab308', accent: 'herald' },
+  sanctuary_mantle: { dark: '#581c87', mid: '#9333ea', hi: '#d8b4fe', trim: '#f97316', accent: 'herald' },
   heartwood_sovereign_mantle: { dark: '#1b3d24', mid: '#306e3f', hi: '#6ee787', trim: '#fbbf24', accent: 'herald' },
   caldera_ash_mantle: { dark: '#1c1924', mid: '#3a2433', hi: '#7c2d12', trim: '#fb923c', accent: 'embers' },
   caldera_diary_cape: { dark: '#241417', mid: '#592020', hi: '#b91c1c', trim: '#fde047', accent: 'embers' },
@@ -8330,24 +8489,36 @@ function drawSheathedBackWeapon(
     weapon.includes('halberd');
   if (isSword) {
     const pal =
-      weapon === 'moonlit_claymore' || weapon.includes('moon') || weapon.includes('astral')
-        ? { scabbard: '#3b1c5c', scabbardHi: '#6b21a8', trim: '#f3e8ff', guard: '#f3e8ff', guardDark: '#9333ea', pommel: '#fde047' }
-        : weapon === 'heartwood_greatsword'
-          ? { scabbard: '#1c3b28', scabbardHi: '#2f6342', trim: '#fbbf24', guard: '#fbbf24', guardDark: '#92400e', pommel: '#4ade80' }
-          : weapon === 'starfall_bronze_sword' || weapon === 'forged_bronze_broadsword' || weapon.includes('bronze')
-            ? {
-                scabbard: weapon === 'forged_bronze_broadsword' ? '#5c2419' : '#57361d',
-                scabbardHi: weapon === 'forged_bronze_broadsword' ? '#8c3b2b' : '#8c5a32',
-                trim: '#f59e0b',
-                guard: '#fbbf24',
-                guardDark: '#78350f',
-                pommel: weapon === 'forged_bronze_broadsword' ? '#dc2626' : '#fde68a'
-              }
-            : weapon === 'valen_greatsword' || weapon.includes('frost') || weapon.includes('mithril')
-              ? { scabbard: '#273c5e', scabbardHi: '#4a6b9e', trim: '#fde68a', guard: '#fde68a', guardDark: '#b88322', pommel: '#60a5fa' }
-              : weapon.includes('ember') || weapon.includes('crimson') || weapon.includes('caldera')
-                ? { scabbard: '#3d1912', scabbardHi: '#7c2d12', trim: '#facc15', guard: '#facc15', guardDark: '#b45309', pommel: '#ef4444' }
-                : { scabbard: '#4a301e', scabbardHi: '#7a5233', trim: '#eab844', guard: '#fde68a', guardDark: '#9c6e18', pommel: '#eab844' };
+      weapon === 'caldera_sunblade'
+        ? { scabbard: '#181326', scabbardHi: '#4c1d95', trim: '#f97316', guard: '#f97316', guardDark: '#9a3412', pommel: '#fef08a' }
+        : weapon === 'sunsteel_longsword'
+          ? { scabbard: '#7c2d12', scabbardHi: '#ea580c', trim: '#fef08a', guard: '#f97316', guardDark: '#9a3412', pommel: '#fef08a' }
+          : weapon === 'phylactery_greatsword'
+            ? { scabbard: '#2e1e38', scabbardHi: '#4e3361', trim: '#e879f9', guard: '#38bdf8', guardDark: '#075985', pommel: '#e879f9' }
+            : weapon === 'ashen_sovereign_blade'
+              ? { scabbard: '#075985', scabbardHi: '#38bdf8', trim: '#f97316', guard: '#a855f7', guardDark: '#581c87', pommel: '#fb923c' }
+              : weapon === 'citadel_broadsword'
+                ? { scabbard: '#334155', scabbardHi: '#64748b', trim: '#38bdf8', guard: '#38bdf8', guardDark: '#075985', pommel: '#7dd3fc' }
+                : weapon === 'tempered_iron_blade'
+                  ? { scabbard: '#4a2713', scabbardHi: '#7c4422', trim: '#cbd5e1', guard: '#cbd5e1', guardDark: '#475569', pommel: '#7c4422' }
+                  : weapon === 'moonlit_claymore' || weapon.includes('moon') || weapon.includes('astral')
+                    ? { scabbard: '#3b1c5c', scabbardHi: '#6b21a8', trim: '#f3e8ff', guard: '#f3e8ff', guardDark: '#9333ea', pommel: '#fde047' }
+                    : weapon === 'heartwood_greatsword'
+                      ? { scabbard: '#1c3b28', scabbardHi: '#2f6342', trim: '#fbbf24', guard: '#fbbf24', guardDark: '#92400e', pommel: '#4ade80' }
+                      : weapon === 'starfall_bronze_sword' || weapon === 'forged_bronze_broadsword' || weapon.includes('bronze')
+                        ? {
+                            scabbard: weapon === 'forged_bronze_broadsword' ? '#5c3118' : '#57361d',
+                            scabbardHi: weapon === 'forged_bronze_broadsword' ? '#8c522a' : '#8c5a32',
+                            trim: '#f59e0b',
+                            guard: '#fbbf24',
+                            guardDark: '#78350f',
+                            pommel: weapon === 'forged_bronze_broadsword' ? '#7c4422' : '#fde68a'
+                          }
+                        : weapon === 'mithril_warblade' || weapon === 'glacier_greatsword' || weapon === 'valen_greatsword' || weapon.includes('frost') || weapon.includes('mithril')
+                          ? { scabbard: '#075985', scabbardHi: '#0ea5e9', trim: '#bae6fd', guard: weapon === 'glacier_greatsword' ? '#c084fc' : '#7dd3fc', guardDark: '#075985', pommel: '#e0f2fe' }
+                          : weapon.includes('ember') || weapon.includes('crimson') || weapon.includes('caldera')
+                            ? { scabbard: '#3d1912', scabbardHi: '#7c2d12', trim: '#facc15', guard: '#facc15', guardDark: '#b45309', pommel: '#ef4444' }
+                            : { scabbard: '#4a301e', scabbardHi: '#7a5233', trim: '#eab844', guard: '#fde68a', guardDark: '#9c6e18', pommel: '#eab844' };
 
     // Crisp 1px outline around full diagonal scabbard & hilt
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
@@ -8446,19 +8617,35 @@ function drawSheathedBackWeapon(
     weapon.includes('wand');
   if (isStaff) {
     const pal =
-      weapon === 'archlich_scepter' || weapon.includes('lich') || weapon.includes('void')
-        ? { shaft: '#433054', metal: '#f5c94c', orb: '#c084fc', orbHi: '#fae8ff', orbDark: '#6b21a8' }
-        : weapon === 'starfall_bronze_staff'
-          ? { shaft: '#7c4d24', metal: '#d97706', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
-          : weapon === 'sunleaf_channeler_staff'
-            ? { shaft: '#624b26', metal: '#eab308', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
-            : weapon === 'heartwood_runestaff'
-              ? { shaft: '#3f2e1f', metal: '#fbbf24', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
-              : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
-                ? { shaft: '#6c8aa8', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
-                : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
-                  ? { shaft: '#522619', metal: '#facc15', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
-                  : { shaft: '#784c27', metal: '#eab844', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
+      weapon === 'caldera_emberstaff'
+        ? { shaft: '#3b3330', metal: '#5b21b6', orb: '#f97316', orbHi: '#fef08a', orbDark: '#9a3412' }
+        : weapon === 'sunsteel_staff'
+          ? { shaft: '#9a3412', metal: '#f97316', orb: '#fbbf24', orbHi: '#fef08a', orbDark: '#b45309' }
+          : weapon === 'ironbound_arcane_staff'
+            ? { shaft: '#dcd7cc', metal: '#94a3b8', orb: '#a78bfa', orbHi: '#f5d0fe', orbDark: '#6d28d9' }
+            : weapon === 'starlight_runestaff'
+              ? { shaft: '#075985', metal: '#bae6fd', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
+              : weapon === 'citadel_spellstaff'
+                ? { shaft: '#63734f', metal: '#38bdf8', orb: '#38bdf8', orbHi: '#e0f2fe', orbDark: '#075985' }
+                : weapon === 'phylactery_runestaff'
+                  ? { shaft: '#4e3361', metal: '#38bdf8', orb: '#e879f9', orbHi: '#fae8ff', orbDark: '#581c87' }
+                  : weapon === 'ashen_sovereign_staff'
+                    ? { shaft: '#0ea5e9', metal: '#a855f7', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#7f1d1d' }
+                    : weapon === 'glacier_longstaff' || weapon === 'astral_tidestaff'
+                      ? { shaft: '#4e3361', metal: '#c084fc', orb: '#38bdf8', orbHi: '#fef08a', orbDark: '#0284c7' }
+                      : weapon === 'archlich_scepter' || weapon.includes('lich') || weapon.includes('void')
+                        ? { shaft: '#433054', metal: '#f5c94c', orb: '#c084fc', orbHi: '#fae8ff', orbDark: '#6b21a8' }
+                        : weapon === 'starfall_bronze_staff'
+                          ? { shaft: '#7c4d24', metal: '#d97706', orb: '#f59e0b', orbHi: '#fef08a', orbDark: '#b45309' }
+                          : weapon === 'sunleaf_channeler_staff'
+                            ? { shaft: '#624b26', metal: '#a78bfa', orb: '#4ade80', orbHi: '#fef08a', orbDark: '#15803d' }
+                            : weapon === 'heartwood_runestaff'
+                              ? { shaft: '#dcd7cc', metal: '#f59e0b', orb: '#10b981', orbHi: '#ecfdf5', orbDark: '#065f46' }
+                              : weapon === 'frostweave_spire' || weapon.includes('frost') || weapon.includes('glacier') || weapon.includes('permafrost')
+                                ? { shaft: '#6c8aa8', metal: '#e2f1ff', orb: '#38bdf8', orbHi: '#ffffff', orbDark: '#0369a1' }
+                                : weapon.includes('solar') || weapon.includes('ember') || weapon.includes('flame') || weapon.includes('cinder') || weapon.includes('caldera')
+                                  ? { shaft: '#522619', metal: '#facc15', orb: '#fb923c', orbHi: '#fef08a', orbDark: '#c2410c' }
+                                  : { shaft: '#784c27', metal: '#eab844', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       pxLine(ctx, topX + ox, topY + oy, botX + ox, botY + oy, outline);
     }
@@ -8472,19 +8659,33 @@ function drawSheathedBackWeapon(
   // === BOWS ===
   if (weapon.includes('bow') || weapon.includes('recurve')) {
     const pal =
-      weapon === 'eclipse_warbow' || weapon.includes('eclipse') || weapon.includes('caldera')
-        ? { limb: '#572848', hi: '#e85d70', tip: '#fef08a', str: '#fae8ff' }
-        : weapon === 'starfall_oak_shortbow'
-          ? { limb: '#9a5e28', hi: '#d9924a', tip: '#f59e0b', str: '#f1e7d2' }
-          : weapon === 'silkstrung_oak_bow'
-            ? { limb: '#6b4423', hi: '#b87b42', tip: '#f8fafc', str: '#ffffff' }
-            : weapon === 'heartwood_warbow'
-              ? { limb: '#245233', hi: '#4ade80', tip: '#fbbf24', str: '#fef9c3' }
-              : weapon === 'windrunner_longbow' || weapon.includes('wind') || weapon.includes('aurora')
-                ? { limb: '#2b6e48', hi: '#6ee7a0', tip: '#f0fdf4', str: '#ecfdf5' }
-                : weapon.includes('mithril')
-                  ? { limb: '#334155', hi: '#93c5fd', tip: '#f8fafc', str: '#e0f2fe' }
-                  : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc' };
+      weapon === 'caldera_ashbow'
+        ? { limb: '#3b2d5e', hi: '#6d28d9', tip: '#fb923c', str: '#fde047' }
+        : weapon === 'sunsteel_longbow'
+          ? { limb: '#ea580c', hi: '#f97316', tip: '#fef08a', str: '#fef08a' }
+          : weapon === 'birchwood_hunter_bow'
+            ? { limb: '#dcd7cc', hi: '#ffffff', tip: '#94a3b8', str: '#ffffff' }
+            : weapon === 'citadel_recurve'
+              ? { limb: '#63734f', hi: '#85996c', tip: '#38bdf8', str: '#e2e8f0' }
+              : weapon === 'phylactery_warbow'
+                ? { limb: '#4e3361', hi: '#7e5a9b', tip: '#38bdf8', str: '#fae8ff' }
+                : weapon === 'ashen_sovereign_bow'
+                  ? { limb: '#4e3361', hi: '#7e5a9b', tip: '#f97316', str: '#fef08a' }
+                  : weapon === 'aurora_greatbow' || weapon === 'astral_tidebow'
+                    ? { limb: '#6b21a8', hi: '#c084fc', tip: '#bae6fd', str: '#7dd3fc' }
+                    : weapon === 'mithril_recurve_bow' || weapon.includes('mithril')
+                      ? { limb: '#0ea5e9', hi: '#bae6fd', tip: '#f0f9ff', str: '#e0f2fe' }
+                      : weapon === 'eclipse_warbow' || weapon.includes('eclipse') || weapon.includes('caldera')
+                        ? { limb: '#572848', hi: '#e85d70', tip: '#fef08a', str: '#fae8ff' }
+                        : weapon === 'starfall_oak_shortbow'
+                          ? { limb: '#9a5e28', hi: '#d9924a', tip: '#f59e0b', str: '#f1e7d2' }
+                          : weapon === 'silkstrung_oak_bow'
+                            ? { limb: '#6b4423', hi: '#b87b42', tip: '#f8fafc', str: '#ffffff' }
+                            : weapon === 'heartwood_warbow'
+                              ? { limb: '#dcd7cc', hi: '#4ade80', tip: '#cbd5e1', str: '#bbf7d0' }
+                              : weapon === 'windrunner_longbow' || weapon.includes('wind')
+                                ? { limb: '#2b6e48', hi: '#6ee7a0', tip: '#f0fdf4', str: '#ecfdf5' }
+                                : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc' };
     const curveX = Math.round((topX + botX) * 0.5 - perpX * 4);
     const curveY = Math.round((topY + botY) * 0.5 - perpY * 4);
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
