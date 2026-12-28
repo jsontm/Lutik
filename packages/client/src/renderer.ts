@@ -6083,15 +6083,16 @@ export class WorldRenderer {
                   ctx.fillStyle = e % 2 === 0 ? '#fde047' : '#f97316';
                   ctx.fillRect(Math.round(ex), Math.round(ey), pxUnit, pxUnit);
                 }
-                ctx.globalAlpha = Math.min(1, flare * 1.3);
-                ctx.font = '900 10px "JetBrains Mono", monospace';
+                ctx.globalAlpha = Math.min(0.86, flare * 1.05);
+                ctx.font = '800 9px "JetBrains Mono", monospace';
                 ctx.textAlign = 'center';
-                const callY = Math.round(fireDrawY + drawH * 0.25 - sp * 9);
-                ctx.lineWidth = 3;
+                const callX = Math.round(ovenX + ts * 0.48);
+                const callY = Math.round(fireDrawY - 20 - sp * 6);
+                ctx.lineWidth = 2.5;
                 ctx.strokeStyle = '#2a1205';
-                ctx.strokeText(liveCookSpec.beatCallout, ovenX, callY);
+                ctx.strokeText(liveCookSpec.beatCallout, callX, callY);
                 ctx.fillStyle = '#fde047';
-                ctx.fillText(liveCookSpec.beatCallout, ovenX, callY);
+                ctx.fillText(liveCookSpec.beatCallout, callX, callY);
               } else if (
                 liveCookSpec.stage === 'prep_setup' ||
                 liveCookSpec.stage === 'prep_chop' ||
@@ -6151,15 +6152,16 @@ export class WorldRenderer {
                   ctx.fillStyle = fCore;
                   ctx.fillRect(Math.round(ovenX - 3), Math.round(ovenY - 4), 6, 4);
                 }
-                ctx.globalAlpha = Math.min(1, Math.sin(sp * Math.PI) * 1.35);
-                ctx.font = '900 10px "JetBrains Mono", monospace';
+                ctx.globalAlpha = Math.min(0.86, Math.sin(sp * Math.PI) * 1.1);
+                ctx.font = '800 9px "JetBrains Mono", monospace';
                 ctx.textAlign = 'center';
-                const callY = Math.round(fireDrawY + drawH * 0.24 - sp * 10);
-                ctx.lineWidth = 3;
+                const callX = Math.round(ovenX + ts * 0.48);
+                const callY = Math.round(fireDrawY - 20 - sp * 7);
+                ctx.lineWidth = 2.5;
                 ctx.strokeStyle = '#1c140f';
-                ctx.strokeText(liveCookSpec.beatCallout, ovenX, callY);
+                ctx.strokeText(liveCookSpec.beatCallout, callX, callY);
                 ctx.fillStyle = liveCookSpec.accentColor;
-                ctx.fillText(liveCookSpec.beatCallout, ovenX, callY);
+                ctx.fillText(liveCookSpec.beatCallout, callX, callY);
               } else if (liveCookSpec.stage === 'oven_fire') {
                 // DISH-COLORED ROARING BRICK OVEN FLAME ERUPTION (FWOOSH! / ROAST! / SIMMER! / INFERNO!)
                 const sp = liveCookSpec.stageProgress;
@@ -6192,15 +6194,16 @@ export class WorldRenderer {
                   );
                 }
 
-                ctx.globalAlpha = Math.min(1, roar * 1.3);
-                ctx.font = '900 10px "JetBrains Mono", monospace';
+                ctx.globalAlpha = Math.min(0.86, roar * 1.05);
+                ctx.font = '800 9px "JetBrains Mono", monospace';
                 ctx.textAlign = 'center';
-                const callY = Math.round(fireDrawY + drawH * 0.24 - sp * 10);
-                ctx.lineWidth = 3;
+                const callX = Math.round(ovenX + ts * 0.48);
+                const callY = Math.round(fireDrawY - 20 - sp * 7);
+                ctx.lineWidth = 2.5;
                 ctx.strokeStyle = '#2a1205';
-                ctx.strokeText(liveCookSpec.beatCallout, ovenX, callY);
+                ctx.strokeText(liveCookSpec.beatCallout, callX, callY);
                 ctx.fillStyle = liveCookSpec.accentColor;
-                ctx.fillText(liveCookSpec.beatCallout, ovenX, callY);
+                ctx.fillText(liveCookSpec.beatCallout, callX, callY);
               } else if (
                 liveCookSpec.stage === 'flambe_sear' ||
                 liveCookSpec.stage === 'skillet_baste' ||
@@ -11727,15 +11730,16 @@ export class WorldRenderer {
             ctx.save();
             const drawCallout = (text: string, x: number, y: number, color: string, alpha: number) => {
               if (alpha <= 0.05) return;
+              const safeY = Math.min(y, heroSpriteTopY - 14);
               ctx.save();
-              ctx.globalAlpha = Math.min(1, alpha);
-              ctx.font = '900 10px "JetBrains Mono", monospace';
+              ctx.globalAlpha = Math.min(0.88, alpha);
+              ctx.font = '800 9px "JetBrains Mono", monospace';
               ctx.textAlign = 'center';
-              ctx.lineWidth = 3;
+              ctx.lineWidth = 2.5;
               ctx.strokeStyle = '#1c140f';
-              ctx.strokeText(text, x, y);
+              ctx.strokeText(text, x, safeY);
               ctx.fillStyle = color;
-              ctx.fillText(text, x, y);
+              ctx.fillText(text, x, safeY);
               ctx.restore();
             };
             if (activeNonFishSkill === 'cooking' && cookSpec && !isChefWalking) {
@@ -14233,6 +14237,7 @@ export class WorldRenderer {
       mythic: '#facc15'
     };
     const selfPos = this.self ? this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y } : null;
+    const sideSign = this.self?.dir === 'left' ? -1 : 1;
 
     for (let i = this.skillingItemPops.length - 1; i >= 0; i--) {
       const pop = this.skillingItemPops[i];
@@ -14248,63 +14253,59 @@ export class WorldRenderer {
       const accent = isBurntOnly ? '#f87171' : rarityColors[pop.rarity] ?? '#e2e8f0';
       const isHighRarity = !isBurntOnly && (pop.rarity === 'rare' || pop.rarity === 'epic' || pop.rarity === 'mythic');
 
-      // Gentle pop-in spring scale (0.55 -> 1.18 -> 1.0) and smooth upward float above hero head
+      // Gentle pop-in spring scale (0.65 -> 1.12 -> 1.0) off to the hero's open side — never covering hero or station art!
       const popIn = Math.min(1, t / 0.16);
       const scale =
         popIn < 0.65
-          ? 0.55 + (popIn / 0.65) * 0.63
-          : 1.18 - ((popIn - 0.65) / 0.35) * 0.18;
+          ? 0.65 + (popIn / 0.65) * 0.47
+          : 1.12 - ((popIn - 0.65) / 0.35) * 0.12;
       const fadeIn = Math.min(1, t * 7);
-      const fadeOut = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
-      const alpha = fadeIn * fadeOut;
+      const fadeOut = t > 0.68 ? Math.max(0, 1 - (t - 0.68) / 0.32) : 1;
+      const alpha = fadeIn * fadeOut * 0.94;
 
       const anchorX = selfPos ? selfPos.x : pop.worldX;
       const anchorY = selfPos ? selfPos.y : pop.worldY;
-      const cx = (anchorX + 0.5) * ts;
-      const floatUp = Math.pow(t, 0.72) * 32;
-      const cy = anchorY * ts - 18 - floatUp;
+      // Float cleanly a full tile off to the side + rising gently upward so hero sprite & station stay 100% unobstructed
+      const lateralDrift = sideSign * (ts * 1.12 + Math.sin(t * Math.PI * 0.6) * 5);
+      const cx = (anchorX + 0.5) * ts + lateralDrift;
+      const floatUp = Math.pow(t, 0.72) * 30;
+      const cy = anchorY * ts - ts * 0.72 - floatUp;
 
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // Soft rarity halo behind the pixel sprite
-      const haloR = (isHighRarity ? 19 : 15) * scale;
-      const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, haloR);
-      grad.addColorStop(0, isBurntOnly ? 'rgba(248, 113, 113, 0.42)' : isHighRarity ? `${accent}66` : 'rgba(255, 255, 255, 0.26)');
+      // Subtle airy rarity glow behind the compact pixel sprite (no opaque dark disc!)
+      const haloR = (isHighRarity ? 14 : 11) * scale;
+      const grad = ctx.createRadialGradient(cx, cy, 1, cx, cy, haloR);
+      grad.addColorStop(
+        0,
+        isBurntOnly ? 'rgba(248, 113, 113, 0.34)' : isHighRarity ? `${accent}52` : 'rgba(255, 255, 255, 0.2)'
+      );
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Sparkle burst for all catches/crafts (richer 6-point twinkle for Rare/Epic/Legendary!)
-      if (t < 0.62) {
-        const st = t / 0.62;
-        const sparks = isHighRarity ? 6 : 4;
+      // Light airy sparkles
+      if (t < 0.55) {
+        const st = t / 0.55;
+        const sparks = isHighRarity ? 5 : 3;
         ctx.save();
-        ctx.globalAlpha = alpha * (1 - st) * 0.95;
+        ctx.globalAlpha = alpha * (1 - st) * 0.85;
         for (let s = 0; s < sparks; s++) {
-          const ang = (s / sparks) * Math.PI * 2 + st * 0.9;
-          const dist = 10 + st * (isHighRarity ? 16 : 11);
+          const ang = (s / sparks) * Math.PI * 2 + st * 0.85;
+          const dist = 7 + st * (isHighRarity ? 12 : 8);
           const sx = Math.round(cx + Math.cos(ang) * dist);
           const sy = Math.round(cy + Math.sin(ang) * dist * 0.78);
           ctx.fillStyle = s % 2 === 0 ? '#ffffff' : accent;
-          const sz = isHighRarity && s % 2 === 0 ? 3 : 2;
-          ctx.fillRect(sx - 1, sy - 1, sz, sz);
+          ctx.fillRect(sx - 1, sy - 1, 2, 2);
         }
         ctx.restore();
       }
 
-      // Dark circular framing medallion + crisp pixel-art item sprite
-      const drawSize = Math.round(22 * scale);
-      ctx.fillStyle = 'rgba(12, 10, 8, 0.74)';
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = isHighRarity ? 1.8 : 1.3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, drawSize * 0.62, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
+      // Crisp 16px pixel item sprite (full item name + XP live cleanly in the bottom Haul Tray)
+      const drawSize = Math.round(16 * scale);
       const sprite = getItemSpriteCanvas(pop.templateId);
       if (sprite) {
         ctx.imageSmoothingEnabled = false;
@@ -14317,42 +14318,18 @@ export class WorldRenderer {
         );
       }
 
-      // Crisp micro-pill beneath sprite: "+1 Silver Perch" or "+1 Silver Perch • BAG"
-      const mainLabel = isBurntOnly
-        ? `BURNT ×${pop.burntQuantity}`
-        : `+${pop.quantity} ${pop.itemName}`;
-      const bagSuffix = !isBurntOnly && pop.destTag === 'bag' ? ' • BAG' : '';
-      const fullLabel = `${mainLabel}${bagSuffix}`;
-      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.textAlign = 'center';
+      // Ultra-compact outlined count tag right beside the sprite (e.g. "+1" or "BURNT") — zero wide dark banner!
+      const countLabel = isBurntOnly ? 'BURNT' : `+${pop.quantity}`;
+      ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const textW = ctx.measureText(fullLabel).width;
-      const pillW = Math.ceil(textW + 10);
-      const pillH = 14;
-      const pillX = Math.round(cx - pillW * 0.5);
-      const pillY = Math.round(cy + drawSize * 0.62 + 3);
-
-      ctx.fillStyle = 'rgba(12, 10, 8, 0.86)';
-      ctx.strokeStyle = pop.destTag === 'bag' ? 'rgba(251, 191, 36, 0.75)' : `${accent}88`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillW, pillH, 6);
-      ctx.fill();
-      ctx.stroke();
-
-      if (bagSuffix) {
-        const mainW = ctx.measureText(mainLabel).width;
-        const bagW = ctx.measureText(bagSuffix).width;
-        const startX = cx - (mainW + bagW) * 0.5;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = accent;
-        ctx.fillText(mainLabel, startX, pillY + pillH * 0.5 + 0.5);
-        ctx.fillStyle = '#fde047';
-        ctx.fillText(bagSuffix, startX + mainW, pillY + pillH * 0.5 + 0.5);
-      } else {
-        ctx.fillStyle = accent;
-        ctx.fillText(fullLabel, cx, pillY + pillH * 0.5 + 0.5);
-      }
+      const tx = Math.round(cx + drawSize * 0.5 + 3);
+      const ty = Math.round(cy + 1);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(10, 8, 6, 0.9)';
+      ctx.strokeText(countLabel, tx, ty);
+      ctx.fillStyle = pop.destTag === 'bag' && !isBurntOnly ? '#fde047' : accent;
+      ctx.fillText(countLabel, tx, ty);
 
       ctx.restore();
     }

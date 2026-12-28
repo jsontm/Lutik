@@ -11,6 +11,7 @@ import {
   computeEquipmentComparison,
   computeGuildBonuses,
   computePlayerStats,
+  computeStationCraftDurationMs,
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
   CORE_STAT_KEYS,
@@ -22,10 +23,13 @@ import {
   evaluateDiaryProgress,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
+  getHerbloreRecipeDurationMs,
+  getRunecraftingRecipeDurationMs,
   getSmithingCraftDiscipline,
   getSmithingRecipeDurationMs,
   getSmithingRecipeStationReq,
   getSmithingStationMeta,
+  MAX_STATION_CRAFT_BATCH,
   getBagSellAllSummary,
   getBasicAttacksForClass,
   getBeginnerSpells,
@@ -1153,7 +1157,8 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     if (modalUiState.craftingOnlyCraftable && !canCook) return '';
     const isBoundQ = slotQ === rec.outputTemplateId;
     const isBoundE = slotE === rec.outputTemplateId;
-    const cookSec = (rec.cookDurationMs / 1000).toFixed(1).replace(/\.0$/, '');
+    const effCookMs = computeStationCraftDurationMs(rec.cookDurationMs, cookSk.level, rec.reqLevel);
+    const cookSec = (effCookMs / 1000).toFixed(1).replace(/\.0$/, '');
     const stationPill = `<span class="cook-burn-badge${stationMet ? ' safe' : ' risk'}" style="${stationMet ? '' : `border-color:${reqStationMeta.color}88; color:${reqStationMeta.color};`}">${stationMet ? `${reqStationMeta.shortName}+ ✓` : `Needs ${reqStationMeta.shortName}`}</span>`;
     const burnBadge = levelUnlocked
       ? burnPct === 0
@@ -1171,7 +1176,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}</span>
             <span class="item-rarity-pill" style="color:${levelUnlocked ? '#ffb84d' : 'var(--ink-muted)'}">
-              ${levelUnlocked ? `Cook Lv.${rec.reqLevel} • ${cookSec}s • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
+              ${levelUnlocked ? `Cook Lv.${rec.reqLevel} • ${cookSec}s/ea • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
             </span>
           </div>
           <div class="item-stats-line">${esc(rec.summary)} ${stationPill} ${burnBadge}</div>
@@ -1186,7 +1191,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
             }
             ${
               maxCraft > 1
-                ? `<button type="button" class="btn-secondary btn-xs" data-cook="${rec.id}:${Math.min(20, maxCraft)}" ${canCook ? '' : 'disabled'}>All (${Math.min(20, maxCraft)})</button>`
+                ? `<button type="button" class="btn-secondary btn-xs" data-cook="${rec.id}:${Math.min(MAX_STATION_CRAFT_BATCH, maxCraft)}" ${canCook ? '' : 'disabled'}>All (${Math.min(MAX_STATION_CRAFT_BATCH, maxCraft)})</button>`
                 : ''
             }
             ${
@@ -1287,7 +1292,8 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
     const stationCheck = canStationCraftSmithingRecipe(stationMeta, rec);
     const stationReq = getSmithingRecipeStationReq(rec);
     const unlocked = lvlUnlocked && stationCheck.ok;
-    const durSec = (getSmithingRecipeDurationMs(rec) / 1000).toFixed(1);
+    const effSmithMs = computeStationCraftDurationMs(getSmithingRecipeDurationMs(rec), smithSk.level, rec.reqLevel);
+    const durSec = (effSmithMs / 1000).toFixed(1).replace(/\.0$/, '');
     const discipline = getSmithingCraftDiscipline(rec.outputTemplateId, rec.category);
     const discLabel = disciplineLabelMap[discipline] ?? 'Forge';
 
@@ -1313,7 +1319,7 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
     if (modalUiState.craftingOnlyCraftable && !canSmith) return '';
     const verb = rec.category === 'smelt' ? 'Smelt' : 'Forge';
     const qtyLabel = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
-    const batchCap = outTpl?.stackable ? 20 : 5;
+    const batchCap = outTpl?.stackable ? MAX_STATION_CRAFT_BATCH : 5;
 
     return `
       <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
@@ -1324,7 +1330,7 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
             <span class="item-card-pills">
               ${outTpl ? renderItemClassBadge(outTpl, player) : ''}
               <span class="item-rarity-pill" style="color:${stationCheck.ok ? '#86efac' : '#f59e0b'}">
-                ${stationCheck.ok ? `${esc(discLabel)} • ${durSec}s ✓` : `Needs ${esc(stationReq.badge)}`}
+                ${stationCheck.ok ? `${esc(discLabel)} • ${durSec}s/ea ✓` : `Needs ${esc(stationReq.badge)}`}
               </span>
               <span class="item-rarity-pill" style="color:${lvlUnlocked ? '#f472b6' : 'var(--ink-muted)'}">
                 ${lvlUnlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
@@ -1441,6 +1447,8 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
     if (modalUiState.craftingOnlyCraftable && !canBrew) return '';
     const isBoundQ = slotQ === rec.outputTemplateId;
     const isBoundE = slotE === rec.outputTemplateId;
+    const effBrewMs = computeStationCraftDurationMs(getHerbloreRecipeDurationMs(rec), herbSk.level, rec.reqLevel);
+    const brewSec = (effBrewMs / 1000).toFixed(1).replace(/\.0$/, '');
 
     return `
       <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
@@ -1449,7 +1457,7 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}</span>
             <span class="item-rarity-pill" style="color:${unlocked ? '#4ade80' : 'var(--ink-muted)'}">
-              ${unlocked ? `Herblore Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Herblore Lv.${rec.reqLevel}`}
+              ${unlocked ? `Herblore Lv.${rec.reqLevel} • ${brewSec}s/ea • +${rec.xp} XP` : `Unlocks Herblore Lv.${rec.reqLevel}`}
             </span>
           </div>
           <div class="item-stats-line">${esc(rec.summary)}</div>
@@ -1463,7 +1471,7 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
             }
             ${
               maxCraft > 1
-                ? `<button type="button" class="btn-secondary btn-xs" data-brew="${rec.id}:${Math.min(20, maxCraft)}" ${canBrew ? '' : 'disabled'}>All (${Math.min(20, maxCraft)})</button>`
+                ? `<button type="button" class="btn-secondary btn-xs" data-brew="${rec.id}:${Math.min(MAX_STATION_CRAFT_BATCH, maxCraft)}" ${canBrew ? '' : 'disabled'}>All (${Math.min(MAX_STATION_CRAFT_BATCH, maxCraft)})</button>`
                 : ''
             }
             ${
@@ -1561,6 +1569,8 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     const qtyLabel = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
     const isBoundQ = slotQ === rec.outputTemplateId;
     const isBoundE = slotE === rec.outputTemplateId;
+    const effRcMs = computeStationCraftDurationMs(getRunecraftingRecipeDurationMs(rec), rcSk.level, rec.reqLevel);
+    const rcSec = (effRcMs / 1000).toFixed(1).replace(/\.0$/, '');
 
     return `
       <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
@@ -1569,7 +1579,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
             <span class="item-rarity-pill" style="color:${unlocked ? '#c084fc' : 'var(--ink-muted)'}">
-              ${unlocked ? `Runecraft Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Runecraft Lv.${rec.reqLevel}`}
+              ${unlocked ? `Runecraft Lv.${rec.reqLevel} • ${rcSec}s/ea • +${rec.xp} XP` : `Unlocks Runecraft Lv.${rec.reqLevel}`}
             </span>
           </div>
           <div class="item-stats-line">${esc(rec.summary)}</div>
@@ -1583,7 +1593,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
             }
             ${
               maxCraft > 1
-                ? `<button type="button" class="btn-secondary btn-xs" data-craft-rune="${rec.id}:${Math.min(20, maxCraft)}" ${canCraft ? '' : 'disabled'}>All (${Math.min(20, maxCraft)})</button>`
+                ? `<button type="button" class="btn-secondary btn-xs" data-craft-rune="${rec.id}:${Math.min(MAX_STATION_CRAFT_BATCH, maxCraft)}" ${canCraft ? '' : 'disabled'}>All (${Math.min(MAX_STATION_CRAFT_BATCH, maxCraft)})</button>`
                 : ''
             }
             ${

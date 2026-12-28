@@ -535,10 +535,10 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       expect(profile.acts[0].stage).toBe('prep_setup');
       expect(profile.acts[1].stage).toBe('load_logs');
       expect(profile.acts[profile.acts.length - 1].stage).toBe('serve_reveal');
-      if (rec.reqStationTier === 1) expect(rec.cookDurationMs).toBeLessThanOrEqual(5200);
-      if (rec.reqStationTier === 2) expect(rec.cookDurationMs).toBeGreaterThanOrEqual(6400);
-      if (rec.reqStationTier === 3) expect(rec.cookDurationMs).toBeGreaterThanOrEqual(7400);
-      if (rec.reqStationTier === 4) expect(rec.cookDurationMs).toBeGreaterThanOrEqual(8600);
+      if (rec.reqStationTier === 1) expect(rec.cookDurationMs).toBeGreaterThanOrEqual(6400);
+      if (rec.reqStationTier === 2) expect(rec.cookDurationMs).toBeGreaterThanOrEqual(7800);
+      if (rec.reqStationTier === 3) expect(rec.cookDurationMs).toBeGreaterThanOrEqual(8800);
+      if (rec.reqStationTier === 4) expect(rec.cookDurationMs).toBeGreaterThanOrEqual(10200);
     }
     expect(styleIds.size).toBe(COOKING_RECIPES.length);
 

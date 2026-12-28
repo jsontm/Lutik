@@ -416,7 +416,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'grilled_perch',
     reqLevel: 1,
     reqStationTier: 1,
-    cookDurationMs: 4800,
+    cookDurationMs: 6400,
     xp: 28,
     ingredients: [
       { templateId: 'raw_perch', quantity: 1 },
@@ -429,7 +429,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'angler_herb_skewer',
     reqLevel: 5,
     reqStationTier: 1,
-    cookDurationMs: 5200,
+    cookDurationMs: 6800,
     xp: 52,
     ingredients: [
       { templateId: 'raw_perch', quantity: 1 },
@@ -443,7 +443,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'seared_trout',
     reqLevel: 8,
     reqStationTier: 1,
-    cookDurationMs: 5200,
+    cookDurationMs: 6800,
     xp: 58,
     ingredients: [
       { templateId: 'raw_trout', quantity: 1 },
@@ -456,7 +456,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'boar_roast_platter',
     reqLevel: 12,
     reqStationTier: 2,
-    cookDurationMs: 7200,
+    cookDurationMs: 8600,
     xp: 84,
     ingredients: [
       { templateId: 'wild_boar_haunch', quantity: 1 },
@@ -470,7 +470,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'smoked_bass',
     reqLevel: 16,
     reqStationTier: 2,
-    cookDurationMs: 6400,
+    cookDurationMs: 7800,
     xp: 98,
     ingredients: [
       { templateId: 'raw_bass', quantity: 1 },
@@ -483,7 +483,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'golden_carp_feast',
     reqLevel: 20,
     reqStationTier: 2,
-    cookDurationMs: 7000,
+    cookDurationMs: 8400,
     xp: 125,
     ingredients: [
       { templateId: 'raw_golden_carp', quantity: 1 },
@@ -496,7 +496,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'woodsmans_fish_chowder',
     reqLevel: 24,
     reqStationTier: 2,
-    cookDurationMs: 8600,
+    cookDurationMs: 9800,
     xp: 150,
     ingredients: [
       { templateId: 'raw_trout', quantity: 1 },
@@ -511,7 +511,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'heartland_banquet',
     reqLevel: 30,
     reqStationTier: 3,
-    cookDurationMs: 11200,
+    cookDurationMs: 12400,
     xp: 195,
     ingredients: [
       { templateId: 'raw_golden_carp', quantity: 1 },
@@ -526,7 +526,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'moonfin_fillet',
     reqLevel: 38,
     reqStationTier: 3,
-    cookDurationMs: 7400,
+    cookDurationMs: 8800,
     xp: 225,
     ingredients: [
       { templateId: 'raw_moonfin', quantity: 1 },
@@ -539,7 +539,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'starlight_salmon_stew',
     reqLevel: 60,
     reqStationTier: 4,
-    cookDurationMs: 8600,
+    cookDurationMs: 10200,
     xp: 310,
     ingredients: [
       { templateId: 'raw_starlight_salmon', quantity: 1 },
@@ -552,7 +552,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'spiced_oasis_koi',
     reqLevel: 68,
     reqStationTier: 3,
-    cookDurationMs: 7800,
+    cookDurationMs: 9200,
     xp: 345,
     ingredients: [
       { templateId: 'raw_oasis_koi', quantity: 1 },
@@ -565,7 +565,7 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'cinderfish_feast',
     reqLevel: 122,
     reqStationTier: 4,
-    cookDurationMs: 9200,
+    cookDurationMs: 10800,
     xp: 560,
     ingredients: [
       { templateId: 'raw_cinderfish', quantity: 1 },
@@ -683,21 +683,51 @@ export function getSmithingCraftDiscipline(
   return 'utility';
 }
 
+export const MAX_STATION_CRAFT_BATCH = 40;
+
 export function getSmithingRecipeDurationMs(recipe: SmithingRecipeDef): number {
   const discipline = getSmithingCraftDiscipline(recipe.outputTemplateId, recipe.category);
   const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
   switch (discipline) {
     case 'smelt':
-      return 7800 + Math.min(2000, eraStep * 250);
+      return 8200 + Math.min(2200, eraStep * 280);
     case 'utility':
-      return 8400 + Math.min(1200, eraStep * 180);
+      return 8800 + Math.min(1400, eraStep * 200);
     case 'bow_staff':
-      return 9200 + Math.min(1600, eraStep * 200);
+      return 9600 + Math.min(1800, eraStep * 220);
     case 'blade':
-      return 10200 + Math.min(1400, eraStep * 200);
+      return 10800 + Math.min(1600, eraStep * 220);
     case 'armor':
-      return 10600 + Math.min(1400, eraStep * 220);
+      return 11200 + Math.min(1600, eraStep * 240);
   }
+}
+
+export function getHerbloreRecipeDurationMs(recipe: Pick<HerbloreRecipeDef, 'reqLevel'>): number {
+  const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
+  return 6400 + Math.min(2800, eraStep * 340);
+}
+
+export function getRunecraftingRecipeDurationMs(recipe: Pick<RunecraftingRecipeDef, 'reqLevel'>): number {
+  const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
+  return 6200 + Math.min(2800, eraStep * 340);
+}
+
+/**
+ * Computes per-item station crafting duration (Cooking, Smithing, Herblore, Runecrafting):
+ * - At Δ = 0 (brand-new recipe tier): 1.28× slower, unhurried pace so you can sit back
+ *   and enjoy your hero working through the full hearth/foundry/cauldron/altar spectacle.
+ * - Smoothly tightens with mastery down to 0.96× at Δ = 22+, plus gentle gather-speed buff scaling.
+ */
+export function computeStationCraftDurationMs(
+  baseDurationMs: number,
+  skillLevel: number,
+  reqLevel: number,
+  gatherSpeedBonus = 0
+): number {
+  const delta = Math.max(0, skillLevel - reqLevel);
+  const masteryMult = Math.max(0.96, 1.28 - Math.min(22, delta) * 0.015);
+  const speedDiv = 1 + Math.max(0, Math.min(0.45, gatherSpeedBonus));
+  return Math.max(3600, Math.round((baseDurationMs * masteryMult) / speedDiv));
 }
 
 export const BOSS_CORE_TEMPLATE_IDS: ReadonlySet<string> = new Set([

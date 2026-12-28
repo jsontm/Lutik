@@ -183,6 +183,7 @@ import {
   computeFishingMasteryProfile,
   computeGatherMasteryProfile,
   computeGatherSwingIntervalMs,
+  computeStationCraftDurationMs,
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
   FISHING_SPOT_ROAM_RADIUS,
@@ -193,16 +194,19 @@ import {
   getCookingBurnChance,
   getCookingStationTier,
   getFishingToolStyle,
+  getHerbloreRecipeDurationMs,
   getQuickConsumableSlots,
   getRequiredToolHintForStyle,
   getResourcePouchCapacity,
   getResourcePouchKindForTemplate,
   getResourcePouchUsed,
+  getRunecraftingRecipeDurationMs,
   getSmithingRecipeDurationMs,
   getSmithingStationMeta,
   getToolBeltSlotForTemplate,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
+  MAX_STATION_CRAFT_BATCH,
   MINING_ORE_TIERS,
   removeFromResourcePouch,
   RESOURCE_POUCH_KINDS,
@@ -748,6 +752,19 @@ interface ServerWoodcutSession {
   sweetSpotHits: number;
 }
 
+interface ServerStationCraftSession {
+  skill: 'cooking' | 'smithing' | 'herblore' | 'runecrafting';
+  recipeId: string;
+  nodeId: string;
+  stationX: number;
+  stationY: number;
+  stationTier: number;
+  total: number;
+  completed: number;
+  perItemMs: number;
+  nextCompleteAt: number;
+}
+
 interface PendingBowShot {
   zoneId: string;
   fireAt: number;
@@ -793,6 +810,7 @@ interface ServerPlayer {
   fishingSession: ServerFishingSession | null;
   consecutiveFishEscapes?: number;
   woodcutSession: ServerWoodcutSession | null;
+  craftSession: ServerStationCraftSession | null;
   attackHeld: boolean;
   pendingAttack: boolean;
   pendingAttackExpiresAt: number;
@@ -1693,6 +1711,7 @@ export class GameWorld {
       pendingInteraction: null,
       fishingSession: null,
       woodcutSession: null,
+      craftSession: null,
       attackHeld: false,
       pendingAttack: false,
       pendingAttackExpiresAt: 0,
@@ -2519,6 +2538,7 @@ export class GameWorld {
     const hadWoodcut = Boolean(sp.woodcutSession);
     sp.fishingSession = null;
     sp.woodcutSession = null;
+    sp.craftSession = null;
     sp.state.activeSkill = null;
     sp.state.skillNodeId = null;
     sp.state.skillTargetX = undefined;
@@ -2528,6 +2548,8 @@ export class GameWorld {
     sp.state.skillAnimVariant = null;
     sp.state.skillActivityLabel = null;
     sp.state.skillActivityIcon = null;
+    sp.state.skillBatchIndex = null;
+    sp.state.skillBatchTotal = null;
     sp.state.skillToolTemplateId = null;
     sp.state.skillToolDrawUntil = undefined;
     if (notifyClient) {
@@ -12986,6 +13008,33 @@ export class GameWorld {
     }
   }
 
+  private canFitSingleCraftOutput(
+    state: PlayerState,
+    ingredients: Array<{ templateId: string; quantity: number }>,
+    outputTemplateId: string,
+    stackable: boolean
+  ): boolean {
+    if (stackable && canFitItemInInventory(state, { templateId: outputTemplateId })) {
+      return true;
+    }
+    let freedSlots = 0;
+    for (const ing of ingredients) {
+      let need = ing.quantity;
+      for (const item of state.inventory) {
+        if (need <= 0) break;
+        if (item.templateId !== ing.templateId) continue;
+        if (item.quantity <= need) {
+          need -= item.quantity;
+          freedSlots += 1;
+        } else {
+          need = 0;
+        }
+      }
+    }
+    const availableSlots = MAX_INVENTORY_SIZE - state.inventory.length + freedSlots;
+    return availableSlots >= 1;
+  }
+
   private handleCookRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
     const nearFire = zone.resourceNodes.find(
@@ -13021,7 +13070,7 @@ export class GameWorld {
       return;
     }
 
-    const desired = Math.max(1, Math.min(20, Math.floor(Number(rawCount) || 1)));
+    const desired = Math.max(1, Math.min(MAX_STATION_CRAFT_BATCH, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
       const owned = getConsumableQuantity(sp.state, ing.templateId);
@@ -13039,61 +13088,13 @@ export class GameWorld {
     const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
     if (!outTpl) return;
 
-    if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-      // Check if consuming ingredients from Backpack will free at least one slot (including 1-per-slot raw fish & logs!)
-      const willFreeSlot = recipe.ingredients.some((ing) => {
-        const need = ing.quantity * maxCraftable;
-        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-        return Boolean(match && match.quantity <= need);
-      });
-      if (!willFreeSlot) {
-        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
-        return;
-      }
+    if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+      this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+      return;
     }
 
-    for (const ing of recipe.ingredients) {
-      this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
-    }
-
-    // Lv.1–200 Relative Mastery Cooking burn curve (0% burn at Starlight Cove Hearth or +18 effective mastery!)
-    const burnChance = getCookingBurnChance(
-      cookLvl,
-      recipe.reqLevel,
-      zone.id,
-      hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth'),
-      stationTier
-    );
-    let succeeded = 0;
-    let burnt = 0;
-    for (let i = 0; i < maxCraftable; i++) {
-      if (burnChance > 0 && this.rng() < burnChance) {
-        burnt += 1;
-      } else {
-        succeeded += 1;
-      }
-    }
-
-    if (succeeded > 0) {
-      const dish = createItemInstance(recipe.outputTemplateId, {
-        id: generateId(),
-        quantity: succeeded,
-        rng: this.rng
-      });
-      this.addItemToInventory(sp.state, dish);
-    }
-
-    const cookStats = computePlayerStats(sp.state, nowMs);
-    const totalXp = Math.round(
-      (recipe.xp * succeeded + Math.round(recipe.xp * 0.2) * burnt) * cookStats.gatherXpMultiplier
-    );
-    if (totalXp > 0) {
-      this.grantLifeSkillXp(sp, zone, 'cooking', totalXp, nowMs);
-    }
-    this.incrementDiaryStat(sp.state, 'foodsCooked', succeeded);
-    if (succeeded > 0) {
-      this.tryRollPetDrop(sp, zone, 'hearth_fox', PET_DROP_CHANCES.cooking, nowMs);
-    }
+    this.cancelActiveSkilling(sp, true);
+    this.clearTarget(sp);
 
     // Line the hero up cleanly on the front brick/kitchen work lane south of the station if walkable!
     const alignedY = nearFire.y + 1.12;
@@ -13103,70 +13104,40 @@ export class GameWorld {
       sp.state.y = alignedY;
     }
     this.setPlayerAim(sp, nearFire.x - sp.state.x, nearFire.y - sp.state.y);
+
+    const cookStats = computePlayerStats(sp.state, nowMs);
+    const perItemMs = computeStationCraftDurationMs(
+      recipe.cookDurationMs ?? 6400,
+      cookLvl,
+      recipe.reqLevel,
+      cookStats.gatherSpeedBonus
+    );
+
+    sp.craftSession = {
+      skill: 'cooking',
+      recipeId: recipe.id,
+      nodeId: nearFire.id,
+      stationX: nearFire.x,
+      stationY: nearFire.y,
+      stationTier,
+      total: maxCraftable,
+      completed: 0,
+      perItemMs,
+      nextCompleteAt: nowMs + perItemMs
+    };
     sp.state.activeSkill = 'cooking';
     sp.state.skillNodeId = nearFire.id;
     sp.state.skillTargetX = nearFire.x;
     sp.state.skillTargetY = nearFire.y;
     sp.state.skillAnimVariant = 'cook';
     sp.state.skillAnimStartedAt = nowMs;
-    const baseCookMs = recipe.cookDurationMs ?? 4800;
-    sp.state.skillAnimUntil = nowMs + baseCookMs + Math.min(1400, Math.max(0, maxCraftable - 1) * 350);
-    sp.state.skillActivityLabel = `Cooking ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillAnimUntil = nowMs + perItemMs;
+    sp.state.skillBatchIndex = 1;
+    sp.state.skillBatchTotal = maxCraftable;
+    sp.state.skillActivityLabel = `Cooking ${outTpl.name}`;
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
-    this.emitEffect(zone.id, {
-      kind: 'cook',
-      fromX: nearFire.x,
-      fromY: nearFire.y,
-      toX: sp.state.x,
-      toY: sp.state.y,
-      text: succeeded > 0 ? `+${succeeded} ${outTpl.name}` : 'BURNT!',
-      color: succeeded > 0 ? '#ffb84d' : '#ef4444',
-      timestamp: nowMs
-    });
-    if (succeeded === 0) {
-      sp.send({
-        type: 'toast',
-        text: `Oops! Burned ${burnt}× ${outTpl.name} (+${totalXp} Cooking XP). Level Cooking or use Starlight Cove Hearth for 0% burn!`,
-        tone: 'warning'
-      });
-    } else if (burnt > 0) {
-      sp.send({
-        type: 'toast',
-        text: `Cooked ${succeeded}× ${outTpl.name} (${burnt} burnt, +${totalXp} Cooking XP) — Bind to Q/E in your Bag!`,
-        tone: 'success'
-      });
-    } else {
-      sp.send({
-        type: 'toast',
-        text: `Cooked ${succeeded}× ${outTpl.name}! (+${totalXp} Cooking XP) — Bind it to Q or E in your Bag!`,
-        tone: 'success'
-      });
-    }
-    sp.send({
-      type: 'skill_haul',
-      haul: {
-        skill: 'cooking',
-        mode: 'craft',
-        templateId: recipe.outputTemplateId,
-        itemName: outTpl.name,
-        rarity: outTpl.defaultRarity ?? 'common',
-        quantity: succeeded,
-        burntQuantity: burnt,
-        xp: totalXp,
-        bagUsed: sp.state.inventory.length,
-        bagMax: MAX_INVENTORY_SIZE
-      }
-    });
-    for (let i = 0; i < succeeded; i++) {
-      this.dispatchQuestEvent(
-        sp,
-        zone,
-        { kind: 'recipe_cooked', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
-        nowMs
-      );
-    }
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
@@ -13215,7 +13186,10 @@ export class GameWorld {
     const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
     if (!outTpl) return;
 
-    const desired = Math.max(1, Math.min(outTpl.stackable ? 20 : 5, Math.floor(Number(rawCount) || 1)));
+    const desired = Math.max(
+      1,
+      Math.min(outTpl.stackable ? MAX_STATION_CRAFT_BATCH : 5, Math.floor(Number(rawCount) || 1))
+    );
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
       const owned = getConsumableQuantity(sp.state, ing.templateId);
@@ -13230,8 +13204,13 @@ export class GameWorld {
       return;
     }
 
-    const computeFreedBagSlots = (): number => {
-      let freed = 0;
+    if (outTpl.stackable) {
+      if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, true)) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        return;
+      }
+    } else {
+      let freedSlots = 0;
       for (const ing of recipe.ingredients) {
         let need = ing.quantity * maxCraftable;
         for (const item of sp.state.inventory) {
@@ -13239,76 +13218,21 @@ export class GameWorld {
           if (item.templateId !== ing.templateId) continue;
           if (item.quantity <= need) {
             need -= item.quantity;
-            freed += 1;
+            freedSlots += 1;
           } else {
             need = 0;
           }
         }
       }
-      return freed;
-    };
-
-    if (outTpl.stackable) {
-      if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-        if (computeFreedBagSlots() <= 0) {
-          this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
-          return;
-        }
-      }
-    } else {
-      const availableSlots = MAX_INVENTORY_SIZE - sp.state.inventory.length + computeFreedBagSlots();
+      const availableSlots = MAX_INVENTORY_SIZE - sp.state.inventory.length + freedSlots;
       if (availableSlots < maxCraftable) {
         this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
         return;
       }
     }
 
-    for (const ing of recipe.ingredients) {
-      this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
-    }
-
-    const smithStats = computePlayerStats(sp.state, nowMs);
-    const perCraftQty = recipe.outputQuantity ?? 1;
-    let bonusBars = 0;
-    if (recipe.category === 'smelt' && hasDiaryPerk(sp.state, 'ironpeak_double_bars')) {
-      for (let i = 0; i < maxCraftable; i++) {
-        if (this.rng() < 0.2) bonusBars += 1;
-      }
-    }
-    if (outTpl.stackable && smithStats.doubleGatherChance > 0) {
-      for (let i = 0; i < maxCraftable; i++) {
-        if (this.rng() < smithStats.doubleGatherChance) bonusBars += perCraftQty;
-      }
-    }
-    const totalProduced = perCraftQty * maxCraftable + bonusBars;
-
-    let forgedAspectText = '';
-    if (outTpl.stackable) {
-      const inst = createItemInstance(recipe.outputTemplateId, {
-        id: generateId(),
-        quantity: totalProduced,
-        rng: this.rng
-      });
-      this.addItemToInventory(sp.state, inst);
-    } else {
-      for (let i = 0; i < maxCraftable; i++) {
-        const craftedRarity = outTpl.defaultRarity ?? 'rare';
-        const inst = createItemInstance(recipe.outputTemplateId, {
-          id: generateId(),
-          rarity: craftedRarity,
-          rng: this.rng
-        });
-        this.addItemToInventory(sp.state, inst);
-        if (inst.legendaryAspect && !forgedAspectText) {
-          forgedAspectText = ` ★ ${LEGENDARY_ASPECTS[inst.legendaryAspect].shortLabel}`;
-        }
-      }
-    }
-
-    const totalXp = Math.round(recipe.xp * maxCraftable * smithStats.gatherXpMultiplier);
-    this.grantLifeSkillXp(sp, zone, 'smithing', totalXp, nowMs);
-    this.incrementDiaryStat(sp.state, 'barsSmithed', totalProduced);
-    this.tryRollPetDrop(sp, zone, 'forge_sprite', Math.min(0.35, PET_DROP_CHANCES.smithing * maxCraftable), nowMs);
+    this.cancelActiveSkilling(sp, true);
+    this.clearTarget(sp);
 
     // Gently line hero up onto the front foundry brick apron so the walk-around spectacle starts cleanly!
     const alignX = Math.max(nearAnvil.x - 1.0, Math.min(nearAnvil.x + 1.0, sp.state.x));
@@ -13317,58 +13241,41 @@ export class GameWorld {
       sp.state.x = alignX;
       sp.state.y = alignY;
     }
-
     this.setPlayerAim(sp, nearAnvil.x - sp.state.x, nearAnvil.y - sp.state.y);
-    const baseDurationMs = getSmithingRecipeDurationMs(recipe);
+
+    const smithStats = computePlayerStats(sp.state, nowMs);
+    const perItemMs = computeStationCraftDurationMs(
+      getSmithingRecipeDurationMs(recipe),
+      smithLvl,
+      recipe.reqLevel,
+      smithStats.gatherSpeedBonus
+    );
+
+    sp.craftSession = {
+      skill: 'smithing',
+      recipeId: recipe.id,
+      nodeId: nearAnvil.id,
+      stationX: nearAnvil.x,
+      stationY: nearAnvil.y,
+      stationTier: stationMeta.tier,
+      total: maxCraftable,
+      completed: 0,
+      perItemMs,
+      nextCompleteAt: nowMs + perItemMs
+    };
     sp.state.activeSkill = 'smithing';
     sp.state.skillNodeId = nearAnvil.id;
     sp.state.skillTargetX = nearAnvil.x;
     sp.state.skillTargetY = nearAnvil.y;
     sp.state.skillAnimVariant = 'smith';
     sp.state.skillAnimStartedAt = nowMs;
-    sp.state.skillAnimUntil = nowMs + baseDurationMs + Math.min(1800, Math.max(0, maxCraftable - 1) * 450);
-    sp.state.skillActivityLabel = `${recipe.category === 'smelt' ? 'Smelting' : 'Forging'} ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillAnimUntil = nowMs + perItemMs;
+    sp.state.skillBatchIndex = 1;
+    sp.state.skillBatchTotal = maxCraftable;
+    sp.state.skillActivityLabel = `${recipe.category === 'smelt' ? 'Smelting' : 'Forging'} ${outTpl.name}`;
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
-    this.emitEffect(zone.id, {
-      kind: 'cook',
-      fromX: nearAnvil.x,
-      fromY: nearAnvil.y,
-      toX: sp.state.x,
-      toY: sp.state.y,
-      text: `+${totalProduced} ${outTpl.name}`,
-      color: '#f472b6',
-      timestamp: nowMs
-    });
-    const bonusSuffix = bonusBars > 0 ? ` (+${bonusBars} Bonus!)` : '';
-    sp.send({
-      type: 'toast',
-      text: `${recipe.category === 'smelt' ? 'Smelted' : 'Forged'} ${totalProduced}× ${outTpl.name}${forgedAspectText}${bonusSuffix}! (+${totalXp} Smithing XP)`,
-      tone: 'success'
-    });
-    sp.send({
-      type: 'skill_haul',
-      haul: {
-        skill: 'smithing',
-        mode: 'craft',
-        templateId: recipe.outputTemplateId,
-        itemName: outTpl.name,
-        rarity: outTpl.stackable ? outTpl.defaultRarity ?? 'common' : outTpl.defaultRarity ?? 'rare',
-        quantity: totalProduced,
-        xp: totalXp,
-        bagUsed: sp.state.inventory.length,
-        bagMax: MAX_INVENTORY_SIZE
-      }
-    });
-    for (let i = 0; i < maxCraftable; i++) {
-      this.dispatchQuestEvent(
-        sp,
-        zone,
-        { kind: 'item_smithed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
-        nowMs
-      );
-    }
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
@@ -13402,13 +13309,10 @@ export class GameWorld {
     const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
     if (!outTpl) return;
 
-    const desired = Math.max(1, Math.min(20, Math.floor(Number(rawCount) || 1)));
+    const desired = Math.max(1, Math.min(MAX_STATION_CRAFT_BATCH, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
-      const owned = sp.state.inventory.reduce(
-        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
-        0
-      );
+      const owned = getConsumableQuantity(sp.state, ing.templateId);
       maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
     }
 
@@ -13420,93 +13324,48 @@ export class GameWorld {
       return;
     }
 
-    if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-      const willFreeSlot = recipe.ingredients.some((ing) => {
-        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
-      });
-      if (!willFreeSlot) {
-        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
-        return;
-      }
+    if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+      this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+      return;
     }
 
-    for (const ing of recipe.ingredients) {
-      this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
-    }
+    this.cancelActiveSkilling(sp, true);
+    this.clearTarget(sp);
+    this.setPlayerAim(sp, nearStation.x - sp.state.x, nearStation.y - sp.state.y);
 
     const brewStats = computePlayerStats(sp.state, nowMs);
-    const brewPetPerk = getActivePetPerk(sp.state);
-    const petBrewDouble = brewPetPerk?.skillBonusKind === 'herblore' ? (brewPetPerk.skillDoubleYieldChance ?? 0) : 0;
-    const perCraftQty = recipe.outputQuantity ?? 1;
-    let bonusVials = 0;
-    if (brewStats.doubleGatherChance + petBrewDouble > 0) {
-      for (let i = 0; i < maxCraftable; i++) {
-        if (this.rng() < brewStats.doubleGatherChance + petBrewDouble) bonusVials += perCraftQty;
-      }
-    }
-    const totalProduced = perCraftQty * maxCraftable + bonusVials;
-    const inst = createItemInstance(recipe.outputTemplateId, {
-      id: generateId(),
-      quantity: totalProduced,
-      rng: this.rng
-    });
-    this.addItemToInventory(sp.state, inst);
+    const perItemMs = computeStationCraftDurationMs(
+      getHerbloreRecipeDurationMs(recipe),
+      herbLvl,
+      recipe.reqLevel,
+      brewStats.gatherSpeedBonus
+    );
 
-    const dunesHerbBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
-    const hallHerbBonus = zone.id.startsWith('guild_hall_') ? 0.1 : 0;
-    const totalXp = Math.round(recipe.xp * maxCraftable * (brewStats.gatherXpMultiplier + dunesHerbBonus + hallHerbBonus));
-    this.grantLifeSkillXp(sp, zone, 'herblore', totalXp, nowMs);
-    this.incrementDiaryStat(sp.state, 'elixirsBrewed', totalProduced);
-    this.tryRollPetDrop(sp, zone, 'dewdrop_frog', Math.min(0.35, PET_DROP_CHANCES.herblore * maxCraftable), nowMs);
-    this.setPlayerAim(sp, nearStation.x - sp.state.x, nearStation.y - sp.state.y);
+    sp.craftSession = {
+      skill: 'herblore',
+      recipeId: recipe.id,
+      nodeId: nearStation.id,
+      stationX: nearStation.x,
+      stationY: nearStation.y,
+      stationTier: 1,
+      total: maxCraftable,
+      completed: 0,
+      perItemMs,
+      nextCompleteAt: nowMs + perItemMs
+    };
     sp.state.activeSkill = 'herblore';
     sp.state.skillNodeId = nearStation.id;
     sp.state.skillTargetX = nearStation.x;
     sp.state.skillTargetY = nearStation.y;
     sp.state.skillAnimVariant = 'brew';
-    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2350 + Math.max(0, maxCraftable - 1) * 550);
-    sp.state.skillActivityLabel = `Brewing ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillAnimStartedAt = nowMs;
+    sp.state.skillAnimUntil = nowMs + perItemMs;
+    sp.state.skillBatchIndex = 1;
+    sp.state.skillBatchTotal = maxCraftable;
+    sp.state.skillActivityLabel = `Brewing ${outTpl.name}`;
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
-    this.emitEffect(zone.id, {
-      kind: 'cook',
-      fromX: nearStation.x,
-      fromY: nearStation.y,
-      toX: sp.state.x,
-      toY: sp.state.y,
-      text: `+${totalProduced} ${outTpl.name}`,
-      color: '#4ade80',
-      timestamp: nowMs
-    });
-    sp.send({
-      type: 'toast',
-      text: `Brewed ${totalProduced}× ${outTpl.name}! (+${totalXp} Herblore XP) — Bind to Q/E or Action Bar!`,
-      tone: 'success'
-    });
-    sp.send({
-      type: 'skill_haul',
-      haul: {
-        skill: 'herblore',
-        mode: 'craft',
-        templateId: recipe.outputTemplateId,
-        itemName: outTpl.name,
-        rarity: outTpl.defaultRarity ?? 'common',
-        quantity: totalProduced,
-        xp: totalXp,
-        bagUsed: sp.state.inventory.length,
-        bagMax: MAX_INVENTORY_SIZE
-      }
-    });
-    for (let i = 0; i < maxCraftable; i++) {
-      this.dispatchQuestEvent(
-        sp,
-        zone,
-        { kind: 'elixir_brewed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
-        nowMs
-      );
-    }
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
@@ -13540,13 +13399,10 @@ export class GameWorld {
     const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
     if (!outTpl) return;
 
-    const desired = Math.max(1, Math.min(20, Math.floor(Number(rawCount) || 1)));
+    const desired = Math.max(1, Math.min(MAX_STATION_CRAFT_BATCH, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
-      const owned = sp.state.inventory.reduce(
-        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
-        0
-      );
+      const owned = getConsumableQuantity(sp.state, ing.templateId);
       maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
     }
 
@@ -13558,94 +13414,520 @@ export class GameWorld {
       return;
     }
 
-    if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-      const willFreeSlot = recipe.ingredients.some((ing) => {
-        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
-      });
-      if (!willFreeSlot) {
-        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
-        return;
-      }
+    if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+      this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+      return;
     }
 
-    for (const ing of recipe.ingredients) {
-      this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
-    }
+    this.cancelActiveSkilling(sp, true);
+    this.clearTarget(sp);
+    this.setPlayerAim(sp, nearAltar.x - sp.state.x, nearAltar.y - sp.state.y);
 
     const rcStats = computePlayerStats(sp.state, nowMs);
-    const rcPetPerk = getActivePetPerk(sp.state);
-    const petRcDouble = rcPetPerk?.skillBonusKind === 'runecrafting' ? (rcPetPerk.skillDoubleYieldChance ?? 0) : 0;
-    const perCraftQty = recipe.outputQuantity ?? 1;
-    let bonusRunes = 0;
-    if (rcStats.doubleGatherChance + petRcDouble > 0) {
-      for (let i = 0; i < maxCraftable; i++) {
-        if (this.rng() < rcStats.doubleGatherChance + petRcDouble) bonusRunes += perCraftQty;
-      }
-    }
-    const totalProduced = perCraftQty * maxCraftable + bonusRunes;
-    const inst = createItemInstance(recipe.outputTemplateId, {
-      id: generateId(),
-      quantity: totalProduced,
-      rng: this.rng
-    });
-    this.addItemToInventory(sp.state, inst);
+    const perItemMs = computeStationCraftDurationMs(
+      getRunecraftingRecipeDurationMs(recipe),
+      rcLvl,
+      recipe.reqLevel,
+      rcStats.gatherSpeedBonus
+    );
 
-    const dunesRcBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
-    const hallRcBonus = zone.id.startsWith('guild_hall_') ? 0.1 : 0;
-    const totalXp = Math.round(recipe.xp * maxCraftable * (rcStats.gatherXpMultiplier + dunesRcBonus + hallRcBonus));
-    this.grantLifeSkillXp(sp, zone, 'runecrafting', totalXp, nowMs);
-    this.incrementDiaryStat(sp.state, 'runesCrafted', totalProduced);
-    this.tryRollPetDrop(sp, zone, 'rune_owl', Math.min(0.35, PET_DROP_CHANCES.runecrafting * maxCraftable), nowMs);
-    this.setPlayerAim(sp, nearAltar.x - sp.state.x, nearAltar.y - sp.state.y);
+    sp.craftSession = {
+      skill: 'runecrafting',
+      recipeId: recipe.id,
+      nodeId: nearAltar.id,
+      stationX: nearAltar.x,
+      stationY: nearAltar.y,
+      stationTier: 1,
+      total: maxCraftable,
+      completed: 0,
+      perItemMs,
+      nextCompleteAt: nowMs + perItemMs
+    };
     sp.state.activeSkill = 'runecrafting';
     sp.state.skillNodeId = nearAltar.id;
     sp.state.skillTargetX = nearAltar.x;
     sp.state.skillTargetY = nearAltar.y;
     sp.state.skillAnimVariant = 'imbue';
-    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2400 + Math.max(0, maxCraftable - 1) * 550);
-    sp.state.skillActivityLabel = `Attuning ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillAnimStartedAt = nowMs;
+    sp.state.skillAnimUntil = nowMs + perItemMs;
+    sp.state.skillBatchIndex = 1;
+    sp.state.skillBatchTotal = maxCraftable;
+    sp.state.skillActivityLabel = `Attuning ${outTpl.name}`;
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
-    this.emitEffect(zone.id, {
-      kind: 'skillup',
-      fromX: nearAltar.x,
-      fromY: nearAltar.y,
-      toX: sp.state.x,
-      toY: sp.state.y,
-      text: `+${totalProduced} ${outTpl.name}`,
-      color: '#a78bfa',
-      timestamp: nowMs
-    });
-    sp.send({
-      type: 'toast',
-      text: `Attuned ${totalProduced}× ${outTpl.name}! (+${totalXp} Runecrafting XP)`,
-      tone: 'success'
-    });
-    sp.send({
-      type: 'skill_haul',
-      haul: {
-        skill: 'runecrafting',
-        mode: 'craft',
-        templateId: recipe.outputTemplateId,
-        itemName: outTpl.name,
-        rarity: outTpl.defaultRarity ?? 'common',
-        quantity: totalProduced,
-        xp: totalXp,
-        bagUsed: sp.state.inventory.length,
-        bagMax: MAX_INVENTORY_SIZE
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private completeStationCraftStep(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    const sess = sp.craftSession;
+    if (!sess) return;
+
+    const finishSession = () => {
+      sp.craftSession = null;
+      sp.state.activeSkill = null;
+      sp.state.skillNodeId = null;
+      sp.state.skillTargetX = undefined;
+      sp.state.skillTargetY = undefined;
+      sp.state.skillAnimStartedAt = undefined;
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillAnimVariant = null;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
+      sp.state.skillBatchIndex = null;
+      sp.state.skillBatchTotal = null;
+      sp.state.skillToolTemplateId = null;
+      sp.state.skillToolDrawUntil = undefined;
+      sp.dirtySave = true;
+    };
+
+    const advanceOrFinish = (
+      ingredients: Array<{ templateId: string; quantity: number }>,
+      outputTemplateId: string,
+      outName: string,
+      stackable: boolean,
+      baseMs: number,
+      skillLvl: number,
+      reqLevel: number
+    ) => {
+      sess.completed += 1;
+      if (sess.completed >= sess.total) {
+        finishSession();
+        return;
       }
-    });
-    for (let i = 0; i < maxCraftable; i++) {
+      const hasMoreMats = ingredients.every((ing) => getConsumableQuantity(sp.state, ing.templateId) >= ing.quantity);
+      if (!hasMoreMats) {
+        finishSession();
+        return;
+      }
+      if (!this.canFitSingleCraftOutput(sp.state, ingredients, outputTemplateId, stackable)) {
+        this.notifyInventoryFull(sp, outName, nowMs, true);
+        finishSession();
+        return;
+      }
+      const stats = computePlayerStats(sp.state, nowMs);
+      const nextMs = computeStationCraftDurationMs(baseMs, skillLvl, reqLevel, stats.gatherSpeedBonus);
+      sess.perItemMs = nextMs;
+      sess.nextCompleteAt = nowMs + nextMs;
+      sp.state.skillAnimStartedAt = nowMs;
+      sp.state.skillAnimUntil = nowMs + nextMs;
+      sp.state.skillBatchIndex = sess.completed + 1;
+      sp.state.skillBatchTotal = sess.total;
+      sp.dirtySave = true;
+    };
+
+    const stepNum = sess.completed + 1;
+    const batchTag = sess.total > 1 ? ` (${stepNum}/${sess.total})` : '';
+
+    if (sess.skill === 'cooking') {
+      const recipe = COOKING_RECIPES.find((r) => r.id === sess.recipeId);
+      const outTpl = recipe ? ITEM_TEMPLATES[recipe.outputTemplateId] : undefined;
+      if (!recipe || !outTpl) {
+        finishSession();
+        return;
+      }
+      const hasMats = recipe.ingredients.every((ing) => getConsumableQuantity(sp.state, ing.templateId) >= ing.quantity);
+      if (!hasMats) {
+        finishSession();
+        return;
+      }
+      if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        finishSession();
+        return;
+      }
+
+      for (const ing of recipe.ingredients) {
+        this.consumeMaterial(sp.state, ing.templateId, ing.quantity);
+      }
+
+      const cookLvl = sp.state.skills.cooking.level;
+      const burnChance = getCookingBurnChance(
+        cookLvl,
+        recipe.reqLevel,
+        zone.id,
+        hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth'),
+        sess.stationTier
+      );
+      const burnt = burnChance > 0 && this.rng() < burnChance ? 1 : 0;
+      const succeeded = burnt === 0 ? 1 : 0;
+
+      if (succeeded > 0) {
+        const dish = createItemInstance(recipe.outputTemplateId, {
+          id: generateId(),
+          quantity: succeeded,
+          rng: this.rng
+        });
+        this.addItemToInventory(sp.state, dish);
+      }
+
+      const cookStats = computePlayerStats(sp.state, nowMs);
+      const totalXp = Math.round(
+        (recipe.xp * succeeded + Math.round(recipe.xp * 0.2) * burnt) * cookStats.gatherXpMultiplier
+      );
+      if (totalXp > 0) {
+        this.grantLifeSkillXp(sp, zone, 'cooking', totalXp, nowMs);
+      }
+      this.incrementDiaryStat(sp.state, 'foodsCooked', succeeded);
+      if (succeeded > 0) {
+        this.tryRollPetDrop(sp, zone, 'hearth_fox', PET_DROP_CHANCES.cooking, nowMs);
+      }
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'cook',
+        fromX: sess.stationX,
+        fromY: sess.stationY,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: succeeded > 0 ? `+${succeeded} ${outTpl.name}` : 'BURNT!',
+        color: succeeded > 0 ? '#ffb84d' : '#ef4444',
+        timestamp: nowMs
+      });
+      if (succeeded === 0) {
+        sp.send({
+          type: 'toast',
+          text: `Oops! Burned 1× ${outTpl.name}${batchTag} (+${totalXp} Cooking XP). Level Cooking or use Starlight Cove Hearth for 0% burn!`,
+          tone: 'warning'
+        });
+      } else {
+        sp.send({
+          type: 'toast',
+          text: `Cooked 1× ${outTpl.name}${batchTag}! (+${totalXp} Cooking XP) — Bind it to Q or E in your Bag!`,
+          tone: 'success'
+        });
+      }
+      sp.send({
+        type: 'skill_haul',
+        haul: {
+          skill: 'cooking',
+          mode: 'craft',
+          templateId: recipe.outputTemplateId,
+          itemName: outTpl.name,
+          rarity: outTpl.defaultRarity ?? 'common',
+          quantity: succeeded,
+          burntQuantity: burnt,
+          xp: totalXp,
+          bagUsed: sp.state.inventory.length,
+          bagMax: MAX_INVENTORY_SIZE
+        }
+      });
+      if (succeeded > 0) {
+        this.dispatchQuestEvent(
+          sp,
+          zone,
+          { kind: 'recipe_cooked', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
+          nowMs
+        );
+      }
+
+      advanceOrFinish(
+        recipe.ingredients,
+        recipe.outputTemplateId,
+        outTpl.name,
+        Boolean(outTpl.stackable),
+        recipe.cookDurationMs ?? 6400,
+        sp.state.skills.cooking.level,
+        recipe.reqLevel
+      );
+      return;
+    }
+
+    if (sess.skill === 'smithing') {
+      const recipe = SMITHING_RECIPES.find((r) => r.id === sess.recipeId);
+      const outTpl = recipe ? ITEM_TEMPLATES[recipe.outputTemplateId] : undefined;
+      if (!recipe || !outTpl) {
+        finishSession();
+        return;
+      }
+      const hasMats = recipe.ingredients.every((ing) => getConsumableQuantity(sp.state, ing.templateId) >= ing.quantity);
+      if (!hasMats) {
+        finishSession();
+        return;
+      }
+      if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        finishSession();
+        return;
+      }
+
+      for (const ing of recipe.ingredients) {
+        this.consumeMaterial(sp.state, ing.templateId, ing.quantity);
+      }
+
+      const smithStats = computePlayerStats(sp.state, nowMs);
+      const perCraftQty = recipe.outputQuantity ?? 1;
+      let bonusBars = 0;
+      if (recipe.category === 'smelt' && hasDiaryPerk(sp.state, 'ironpeak_double_bars') && this.rng() < 0.2) {
+        bonusBars += 1;
+      }
+      if (outTpl.stackable && smithStats.doubleGatherChance > 0 && this.rng() < smithStats.doubleGatherChance) {
+        bonusBars += perCraftQty;
+      }
+      const totalProduced = perCraftQty + bonusBars;
+
+      let forgedAspectText = '';
+      if (outTpl.stackable) {
+        const inst = createItemInstance(recipe.outputTemplateId, {
+          id: generateId(),
+          quantity: totalProduced,
+          rng: this.rng
+        });
+        this.addItemToInventory(sp.state, inst);
+      } else {
+        const craftedRarity = outTpl.defaultRarity ?? 'rare';
+        const inst = createItemInstance(recipe.outputTemplateId, {
+          id: generateId(),
+          rarity: craftedRarity,
+          rng: this.rng
+        });
+        this.addItemToInventory(sp.state, inst);
+        if (inst.legendaryAspect) {
+          forgedAspectText = ` ★ ${LEGENDARY_ASPECTS[inst.legendaryAspect].shortLabel}`;
+        }
+      }
+
+      const totalXp = Math.round(recipe.xp * smithStats.gatherXpMultiplier);
+      this.grantLifeSkillXp(sp, zone, 'smithing', totalXp, nowMs);
+      this.incrementDiaryStat(sp.state, 'barsSmithed', totalProduced);
+      this.tryRollPetDrop(sp, zone, 'forge_sprite', PET_DROP_CHANCES.smithing, nowMs);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'cook',
+        fromX: sess.stationX,
+        fromY: sess.stationY,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${totalProduced} ${outTpl.name}`,
+        color: '#f472b6',
+        timestamp: nowMs
+      });
+      const bonusSuffix = bonusBars > 0 ? ` (+${bonusBars} Bonus!)` : '';
+      sp.send({
+        type: 'toast',
+        text: `${recipe.category === 'smelt' ? 'Smelted' : 'Forged'} ${totalProduced}× ${outTpl.name}${forgedAspectText}${bonusSuffix}${batchTag}! (+${totalXp} Smithing XP)`,
+        tone: 'success'
+      });
+      sp.send({
+        type: 'skill_haul',
+        haul: {
+          skill: 'smithing',
+          mode: 'craft',
+          templateId: recipe.outputTemplateId,
+          itemName: outTpl.name,
+          rarity: outTpl.stackable ? outTpl.defaultRarity ?? 'common' : outTpl.defaultRarity ?? 'rare',
+          quantity: totalProduced,
+          xp: totalXp,
+          bagUsed: sp.state.inventory.length,
+          bagMax: MAX_INVENTORY_SIZE
+        }
+      });
+      this.dispatchQuestEvent(
+        sp,
+        zone,
+        { kind: 'item_smithed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
+        nowMs
+      );
+
+      advanceOrFinish(
+        recipe.ingredients,
+        recipe.outputTemplateId,
+        outTpl.name,
+        Boolean(outTpl.stackable),
+        getSmithingRecipeDurationMs(recipe),
+        sp.state.skills.smithing.level,
+        recipe.reqLevel
+      );
+      return;
+    }
+
+    if (sess.skill === 'herblore') {
+      const recipe = HERBLORE_RECIPES.find((r) => r.id === sess.recipeId);
+      const outTpl = recipe ? ITEM_TEMPLATES[recipe.outputTemplateId] : undefined;
+      if (!recipe || !outTpl) {
+        finishSession();
+        return;
+      }
+      const hasMats = recipe.ingredients.every((ing) => getConsumableQuantity(sp.state, ing.templateId) >= ing.quantity);
+      if (!hasMats) {
+        finishSession();
+        return;
+      }
+      if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        finishSession();
+        return;
+      }
+
+      for (const ing of recipe.ingredients) {
+        this.consumeMaterial(sp.state, ing.templateId, ing.quantity);
+      }
+
+      const brewStats = computePlayerStats(sp.state, nowMs);
+      const brewPetPerk = getActivePetPerk(sp.state);
+      const petBrewDouble = brewPetPerk?.skillBonusKind === 'herblore' ? (brewPetPerk.skillDoubleYieldChance ?? 0) : 0;
+      const perCraftQty = recipe.outputQuantity ?? 1;
+      const bonusVials =
+        brewStats.doubleGatherChance + petBrewDouble > 0 && this.rng() < brewStats.doubleGatherChance + petBrewDouble
+          ? perCraftQty
+          : 0;
+      const totalProduced = perCraftQty + bonusVials;
+      const inst = createItemInstance(recipe.outputTemplateId, {
+        id: generateId(),
+        quantity: totalProduced,
+        rng: this.rng
+      });
+      this.addItemToInventory(sp.state, inst);
+
+      const dunesHerbBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
+      const hallHerbBonus = zone.id.startsWith('guild_hall_') ? 0.1 : 0;
+      const totalXp = Math.round(recipe.xp * (brewStats.gatherXpMultiplier + dunesHerbBonus + hallHerbBonus));
+      this.grantLifeSkillXp(sp, zone, 'herblore', totalXp, nowMs);
+      this.incrementDiaryStat(sp.state, 'elixirsBrewed', totalProduced);
+      this.tryRollPetDrop(sp, zone, 'dewdrop_frog', PET_DROP_CHANCES.herblore, nowMs);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'cook',
+        fromX: sess.stationX,
+        fromY: sess.stationY,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${totalProduced} ${outTpl.name}`,
+        color: '#4ade80',
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Brewed ${totalProduced}× ${outTpl.name}${batchTag}! (+${totalXp} Herblore XP) — Bind to Q/E or Action Bar!`,
+        tone: 'success'
+      });
+      sp.send({
+        type: 'skill_haul',
+        haul: {
+          skill: 'herblore',
+          mode: 'craft',
+          templateId: recipe.outputTemplateId,
+          itemName: outTpl.name,
+          rarity: outTpl.defaultRarity ?? 'common',
+          quantity: totalProduced,
+          xp: totalXp,
+          bagUsed: sp.state.inventory.length,
+          bagMax: MAX_INVENTORY_SIZE
+        }
+      });
+      this.dispatchQuestEvent(
+        sp,
+        zone,
+        { kind: 'elixir_brewed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
+        nowMs
+      );
+
+      advanceOrFinish(
+        recipe.ingredients,
+        recipe.outputTemplateId,
+        outTpl.name,
+        Boolean(outTpl.stackable),
+        getHerbloreRecipeDurationMs(recipe),
+        sp.state.skills.herblore.level,
+        recipe.reqLevel
+      );
+      return;
+    }
+
+    if (sess.skill === 'runecrafting') {
+      const recipe = RUNECRAFTING_RECIPES.find((r) => r.id === sess.recipeId);
+      const outTpl = recipe ? ITEM_TEMPLATES[recipe.outputTemplateId] : undefined;
+      if (!recipe || !outTpl) {
+        finishSession();
+        return;
+      }
+      const hasMats = recipe.ingredients.every((ing) => getConsumableQuantity(sp.state, ing.templateId) >= ing.quantity);
+      if (!hasMats) {
+        finishSession();
+        return;
+      }
+      if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        finishSession();
+        return;
+      }
+
+      for (const ing of recipe.ingredients) {
+        this.consumeMaterial(sp.state, ing.templateId, ing.quantity);
+      }
+
+      const rcStats = computePlayerStats(sp.state, nowMs);
+      const rcPetPerk = getActivePetPerk(sp.state);
+      const petRcDouble = rcPetPerk?.skillBonusKind === 'runecrafting' ? (rcPetPerk.skillDoubleYieldChance ?? 0) : 0;
+      const perCraftQty = recipe.outputQuantity ?? 1;
+      const bonusRunes =
+        rcStats.doubleGatherChance + petRcDouble > 0 && this.rng() < rcStats.doubleGatherChance + petRcDouble
+          ? perCraftQty
+          : 0;
+      const totalProduced = perCraftQty + bonusRunes;
+      const inst = createItemInstance(recipe.outputTemplateId, {
+        id: generateId(),
+        quantity: totalProduced,
+        rng: this.rng
+      });
+      this.addItemToInventory(sp.state, inst);
+
+      const dunesRcBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
+      const hallRcBonus = zone.id.startsWith('guild_hall_') ? 0.1 : 0;
+      const totalXp = Math.round(recipe.xp * (rcStats.gatherXpMultiplier + dunesRcBonus + hallRcBonus));
+      this.grantLifeSkillXp(sp, zone, 'runecrafting', totalXp, nowMs);
+      this.incrementDiaryStat(sp.state, 'runesCrafted', totalProduced);
+      this.tryRollPetDrop(sp, zone, 'rune_owl', PET_DROP_CHANCES.runecrafting, nowMs);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: sess.stationX,
+        fromY: sess.stationY,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${totalProduced} ${outTpl.name}`,
+        color: '#a78bfa',
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Attuned ${totalProduced}× ${outTpl.name}${batchTag}! (+${totalXp} Runecrafting XP)`,
+        tone: 'success'
+      });
+      sp.send({
+        type: 'skill_haul',
+        haul: {
+          skill: 'runecrafting',
+          mode: 'craft',
+          templateId: recipe.outputTemplateId,
+          itemName: outTpl.name,
+          rarity: outTpl.defaultRarity ?? 'common',
+          quantity: totalProduced,
+          xp: totalXp,
+          bagUsed: sp.state.inventory.length,
+          bagMax: MAX_INVENTORY_SIZE
+        }
+      });
       this.dispatchQuestEvent(
         sp,
         zone,
         { kind: 'rune_crafted', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
         nowMs
       );
+
+      advanceOrFinish(
+        recipe.ingredients,
+        recipe.outputTemplateId,
+        outTpl.name,
+        Boolean(outTpl.stackable),
+        getRunecraftingRecipeDurationMs(recipe),
+        sp.state.skills.runecrafting.level,
+        recipe.reqLevel
+      );
     }
-    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleClaimDiary(sp: ServerPlayer, diaryId: string, nowMs: number): void {
@@ -18725,10 +19007,20 @@ export class GameWorld {
       }
     }
 
+    // Active timed AFK station crafting queues (Cooking, Smithing, Herblore Brew, Runecrafting Imbue)
+    if (sp.craftSession) {
+      if (Math.hypot(sp.state.x - sp.craftSession.stationX, sp.state.y - sp.craftSession.stationY) > 4.6) {
+        this.cancelActiveSkilling(sp, true);
+      } else if (nowMs >= sp.craftSession.nextCompleteAt) {
+        this.completeStationCraftStep(sp, zone, nowMs);
+      }
+    }
+
     // Expire timed skilling animations (Cooking, Smithing, Herblore Brew, Runecrafting Imbue)
     if (
       !sp.fishingSession &&
       !sp.woodcutSession &&
+      !sp.craftSession &&
       typeof sp.state.skillAnimUntil === 'number' &&
       nowMs >= sp.state.skillAnimUntil
     ) {
@@ -18741,6 +19033,8 @@ export class GameWorld {
       sp.state.skillAnimVariant = null;
       sp.state.skillActivityLabel = null;
       sp.state.skillActivityIcon = null;
+      sp.state.skillBatchIndex = null;
+      sp.state.skillBatchTotal = null;
       sp.state.skillToolTemplateId = null;
       sp.state.skillToolDrawUntil = undefined;
     }

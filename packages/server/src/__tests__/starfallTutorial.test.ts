@@ -289,12 +289,18 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     world.handleMessage(hero.id, { type: 'tutorial_pouch_tab_opened' }, t);
     expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(5);
 
-    // Stage 6: Cook 2 Grilled Perch at the Hearthside Kitchen
+    // Stage 6: Cook 2 Grilled Perch at the Hearthside Kitchen (timed AFK batch!)
     const hearth = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'campfire_tutorial_grove')!;
     hero.x = hearth.x;
     hero.y = hearth.y + 1;
     t += 200;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 2 }, t);
+    expect(hero.activeSkill).toBe('cooking');
+    expect(hero.skillBatchTotal).toBe(2);
+    for (let step = 0; step < 10 && hero.activeSkill === 'cooking' && typeof hero.skillAnimUntil === 'number'; step++) {
+      t = hero.skillAnimUntil + 20;
+      world.tick(t);
+    }
     expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(6);
 
     // Stage 7: Bind Grilled Perch to Quickslot Q for 1-tap combat healing
@@ -340,17 +346,25 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     }
     expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(2);
 
-    // Stage 3: Smelt 2 Bronze Bars at Quarry Forge
+    // Stage 3: Smelt 2 Bronze Bars at Quarry Forge (timed AFK batch!)
     const forge = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'anvil_tutorial_grove')!;
     hero.x = forge.x;
     hero.y = forge.y + 1;
     t += 200;
     world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 2 }, t);
+    for (let step = 0; step < 10 && hero.activeSkill === 'smithing' && typeof hero.skillAnimUntil === 'number'; step++) {
+      t = hero.skillAnimUntil + 20;
+      world.tick(t);
+    }
     expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(3);
 
     // Stage 4: Forge your real Bronze Starter Weapon (Bronze Shortsword for Knight!)
     t += 200;
     world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_starfall_bronze_sword', count: 1 }, t);
+    for (let step = 0; step < 10 && hero.activeSkill === 'smithing' && typeof hero.skillAnimUntil === 'number'; step++) {
+      t = hero.skillAnimUntil + 20;
+      world.tick(t);
+    }
     expect(hero.quests?.['quest_tut_04_copper_and_anvil']?.stage).toBe(4);
     const bronzeSword = hero.inventory.find((i) => i.templateId === 'starfall_bronze_sword');
     expect(bronzeSword).toBeTruthy();
@@ -410,6 +424,10 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     hero.y = cauldron.y + 1;
     t += 200;
     world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, t);
+    for (let step = 0; step < 10 && hero.activeSkill === 'herblore' && typeof hero.skillAnimUntil === 'number'; step++) {
+      t = hero.skillAnimUntil + 20;
+      world.tick(t);
+    }
     expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(2);
 
     // Stage 3: Harvest 3 Rune Essence from Starfall Rune Monoliths
@@ -433,6 +451,10 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     hero.y = altar.y + 1;
     t += 200;
     world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, t);
+    for (let step = 0; step < 10 && hero.activeSkill === 'runecrafting' && typeof hero.skillAnimUntil === 'number'; step++) {
+      t = hero.skillAnimUntil + 20;
+      world.tick(t);
+    }
     expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(4);
 
     // Stage 5: Drink brewed Elixir of Might before stepping into the northern ruin arches
@@ -593,11 +615,16 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
         log: { oak_log: 4 }
       };
       world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: c.recipeId, count: 1 }, 1000);
+      let forgeT = 1000;
+      for (let step = 0; step < 10 && hero.activeSkill === 'smithing' && typeof hero.skillAnimUntil === 'number'; step++) {
+        forgeT = hero.skillAnimUntil + 20;
+        world.tick(forgeT);
+      }
       expect(hero.quests.quest_tut_04_copper_and_anvil.stage).toBe(equipStageIdx);
       const forged = hero.inventory.find((i) => i.templateId === c.itemId);
       expect(forged, `${c.classId} should craft ${c.itemId}`).toBeTruthy();
 
-      world.handleMessage(hero.id, { type: 'equip_item', itemId: forged!.id }, 1200);
+      world.handleMessage(hero.id, { type: 'equip_item', itemId: forged!.id }, forgeT + 200);
       expect(hero.equipment.weapon?.templateId).toBe(c.itemId);
       expect(hero.quests.quest_tut_04_copper_and_anvil.stage).toBe(guideStageIdx);
     }
@@ -818,11 +845,21 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     const anvil = INTERIOR_BLUEPRINTS.valenhold_forge.map.resourceNodes!.find((n) => n.kind === 'anvil')!;
     skipper.x = anvil.x;
     skipper.y = anvil.y + 1;
-    world2.handleMessage(skipper.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 2 }, 1400);
-    world2.handleMessage(skipper.id, { type: 'smith_recipe', recipeId: 'smith_starfall_bronze_sword', count: 1 }, 1600);
+    let skipT = 1400;
+    world2.handleMessage(skipper.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 2 }, skipT);
+    for (let step = 0; step < 10 && skipper.activeSkill === 'smithing' && typeof skipper.skillAnimUntil === 'number'; step++) {
+      skipT = skipper.skillAnimUntil + 20;
+      world2.tick(skipT);
+    }
+    skipT += 200;
+    world2.handleMessage(skipper.id, { type: 'smith_recipe', recipeId: 'smith_starfall_bronze_sword', count: 1 }, skipT);
+    for (let step = 0; step < 10 && skipper.activeSkill === 'smithing' && typeof skipper.skillAnimUntil === 'number'; step++) {
+      skipT = skipper.skillAnimUntil + 20;
+      world2.tick(skipT);
+    }
     const forgedSword = skipper.inventory.find((i) => i.templateId === 'starfall_bronze_sword');
     expect(forgedSword).toBeTruthy();
-    world2.handleMessage(skipper.id, { type: 'equip_item', itemId: forgedSword!.id }, 1800);
+    world2.handleMessage(skipper.id, { type: 'equip_item', itemId: forgedSword!.id }, skipT + 200);
     expect(skipper.equipment.weapon?.templateId).toBe('starfall_bronze_sword');
   });
 });

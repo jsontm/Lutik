@@ -824,6 +824,10 @@ export interface PlayerState {
   skillActivityLabel?: string | null;
   /** Item template icon shown on the slim bottom crafting pill */
   skillActivityIcon?: string | null;
+  /** 1-based item index currently being crafted in an AFK station batch queue */
+  skillBatchIndex?: number | null;
+  /** Total items queued in the active AFK station batch */
+  skillBatchTotal?: number | null;
   /** Active skilling tool template visually drawn from bag (or equipped) while gathering — leaves combat weapon equipped! */
   skillToolTemplateId?: string | null;
   /** Timestamp until which the hero visibly pulls their gathering tool out of their bag before the first swing/cast */

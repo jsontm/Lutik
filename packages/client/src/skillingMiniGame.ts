@@ -729,7 +729,11 @@ export class SkillingMiniGameController {
     if (!player.activeSkill || remainingMs <= 0 || !player.skillActivityLabel) {
       if (this.stationCraftActive) {
         this.stationCraftActive = false;
-        if (this.wcRoot) this.wcRoot.hidden = true;
+        if (this.wcRoot) {
+          this.wcRoot.hidden = true;
+          this.wcRoot.classList.remove('has-craft-progress');
+          this.wcRoot.style.removeProperty('--craft-progress');
+        }
         this.syncHaulDockPosition();
         this.scheduleHaulAutoHide();
       }
@@ -810,10 +814,23 @@ export class SkillingMiniGameController {
         )
       );
     }
+    const secLeft = Math.max(1, Math.ceil(remainingMs / 1000));
+    const batchIdx = typeof player.skillBatchIndex === 'number' ? player.skillBatchIndex : 0;
+    const batchTotal = typeof player.skillBatchTotal === 'number' ? player.skillBatchTotal : 0;
     if (this.wcHpText) {
-      this.wcHpText.textContent = `${Math.max(1, Math.ceil(remainingMs / 1000))}s`;
+      this.wcHpText.textContent = batchTotal > 1 && batchIdx > 0 ? `${batchIdx}/${batchTotal} • ${secLeft}s` : `${secLeft}s`;
     }
     if (this.wcRoot) {
+      const totalSpanMs =
+        typeof player.skillAnimStartedAt === 'number' && typeof player.skillAnimUntil === 'number'
+          ? Math.max(1, player.skillAnimUntil - player.skillAnimStartedAt)
+          : 0;
+      const pct =
+        totalSpanMs > 0
+          ? Math.max(0, Math.min(100, Math.round(((serverNow - player.skillAnimStartedAt!) / totalSpanMs) * 100)))
+          : 0;
+      this.wcRoot.style.setProperty('--craft-progress', `${pct}%`);
+      this.wcRoot.classList.toggle('has-craft-progress', totalSpanMs > 0);
       this.wcRoot.classList.toggle('is-mining', isSmithing);
       this.wcRoot.classList.toggle('is-herblore', isHerblore);
       this.wcRoot.classList.toggle('is-runecrafting', isRunecrafting);

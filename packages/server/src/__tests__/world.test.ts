@@ -1742,6 +1742,7 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.cooking.level = 19;
     const cookXpBefore = hero.skills.cooking.xp;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 65_200);
+    world.tick((hero.skillAnimUntil ?? 75_000) + 20);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
     expect(getConsumableQuantity(hero, 'raw_perch')).toBe(0);
     expect(hero.skills.cooking.xp).toBeGreaterThan(cookXpBefore);
@@ -2109,6 +2110,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.cooking.level = 10;
     now += 8600;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, now);
+    now = (hero.skillAnimUntil ?? now + 10_000) + 20;
+    world.tick(now);
     expect(hero.quests?.quest_starlight_cove?.stage).toBe(3);
     expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('turnin');
 
@@ -2766,11 +2769,17 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: anvil.id }, 7000);
     expect(msgs.some((m) => m.type === 'smithing_open')).toBe(true);
 
-    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, 7100);
+    let craftT = 7100;
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, craftT);
+    craftT = (hero.skillAnimUntil ?? craftT + 15_000) + 20;
+    world.tick(craftT);
     expect(hero.inventory.some((i) => i.templateId === 'bronze_bar')).toBe(true);
     expect(hero.collectionLog?.bronze_bar ?? 0).toBeGreaterThanOrEqual(1);
 
-    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_whetstone', count: 1 }, 7200);
+    craftT += 100;
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_whetstone', count: 1 }, craftT);
+    craftT = (hero.skillAnimUntil ?? craftT + 15_000) + 20;
+    world.tick(craftT);
     expect(hero.inventory.some((i) => i.templateId === 'sharpening_whetstone')).toBe(true);
     expect(hero.skills.smithing.xp > 0 || hero.skills.smithing.level > 1).toBe(true);
     expect(hero.diaryStats?.barsSmithed ?? 0).toBeGreaterThanOrEqual(2);
@@ -2791,13 +2800,19 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.inventory.push(createItemInstance('raw_perch', { id: 'p_burn', quantity: 2 }));
     hero.inventory.push(createItemInstance('oak_log', { id: 'l_burn', quantity: 2 }));
     msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7400);
+    craftT += 200;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, craftT);
+    craftT = (hero.skillAnimUntil ?? craftT + 12_000) + 20;
+    world.tick(craftT);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(false);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Burned'))).toBe(true);
 
     // At Cooking Lv.19 (Δ = 18 mastery), burn chance drops to 0% -> cooks cleanly even with rng=0.05!
     hero.skills.cooking.level = 19;
-    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7500);
+    craftT += 200;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, craftT);
+    craftT = (hero.skillAnimUntil ?? craftT + 12_000) + 20;
+    world.tick(craftT);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
 
     // At Starlight Cove Consecrated Hearth, burn chance is ALWAYS 0% even at Cooking Lv.1!
@@ -2809,7 +2824,10 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.inventory.push(createItemInstance('raw_perch', { id: 'p_cove', quantity: 1 }));
     hero.inventory.push(createItemInstance('oak_log', { id: 'l_cove', quantity: 1 }));
     const grilledBefore = hero.inventory.find((i) => i.templateId === 'grilled_perch')?.quantity ?? 0;
-    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7600);
+    craftT += 200;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, craftT);
+    craftT = (hero.skillAnimUntil ?? craftT + 12_000) + 20;
+    world.tick(craftT);
     const grilledAfter = hero.inventory.find((i) => i.templateId === 'grilled_perch')?.quantity ?? 0;
     expect(grilledAfter).toBe(grilledBefore + 1);
   });
@@ -2875,6 +2893,7 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = anvil.y + 1;
     hero.inventory.push(createItemInstance('copper_ore', { id: 'ore_for_double', quantity: 2 }));
     world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, 1300);
+    world.tick((hero.skillAnimUntil ?? 15_000) + 20);
     const bronzeBarStack = hero.inventory.find((i) => i.templateId === 'bronze_bar');
     expect(bronzeBarStack?.quantity).toBe(2);
   });
@@ -3656,18 +3675,20 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.inventory.push(createItemInstance('raw_perch', { id: 'pet_raw_perch', quantity: 1 }));
     hero.inventory.push(createItemInstance('oak_log', { id: 'pet_oak_log', quantity: 1 }));
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 5000);
+    const petCookDone = (hero.skillAnimUntil ?? 15_000) + 20;
+    world.tick(petCookDone);
     expect(hero.ownedPets).toContain('hearth_fox');
 
     // Return to Keeper Willow inside Pet Sanctuary to swap companion & toggle Auto-Loot / Auto-Feed!
     hero.x = 6;
     hero.y = 21;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_pet_sanctuary' }, 5900);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_pet_sanctuary' }, petCookDone + 900);
     expect(hero.zoneId).toBe('valenhold_pet_sanctuary');
     hero.x = 8;
     hero.y = 5;
-    world.handleMessage(hero.id, { type: 'pet_set_active', petId: 'hearth_fox' }, 6000);
+    world.handleMessage(hero.id, { type: 'pet_set_active', petId: 'hearth_fox' }, petCookDone + 1000);
     expect(hero.activePetId).toBe('hearth_fox');
-    world.handleMessage(hero.id, { type: 'pet_set_settings', autoLoot: false, autoFeedThreshold: 50 }, 6050);
+    world.handleMessage(hero.id, { type: 'pet_set_settings', autoLoot: false, autoFeedThreshold: 50 }, petCookDone + 1050);
     expect(hero.petAutoLoot).toBe(false);
     expect(hero.petAutoFeedThreshold).toBe(50);
   });
@@ -3987,6 +4008,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(msgs.some((m) => m.type === 'herblore_open')).toBe(true);
 
     world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, 22_800);
+    const brewDone = (hero.skillAnimUntil ?? 35_000) + 20;
+    world.tick(brewDone);
     expect(hero.inventory.some((i) => i.templateId === 'elixir_might')).toBe(true);
     expect(hero.skills.herblore.level).toBeGreaterThanOrEqual(2);
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(2);
@@ -3997,16 +4020,16 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_herbalist_mortar' },
-      23_000
+      brewDone + 200
     );
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('completed');
     const scholarElixir = hero.inventory.find((i) => i.templateId === 'elixir_scholar');
     expect(scholarElixir?.quantity).toBe(2);
 
     // 5. Drink Elixir of the Scholar -> grants +25% XP multiplier buff
-    expect(getPlayerXpMultiplier(hero, 23_200)).toBe(1);
-    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, 23_200);
-    expect(getPlayerXpMultiplier(hero, 23_300)).toBe(1.25);
+    expect(getPlayerXpMultiplier(hero, brewDone + 400)).toBe(1);
+    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, brewDone + 400);
+    expect(getPlayerXpMultiplier(hero, brewDone + 500)).toBe(1.25);
   });
 
   it('supports Runecrafting Rune Essence harvesting, Runic Altar attunement, Waystone cooldown reset & Aegis Ward shield', async () => {
@@ -4041,18 +4064,23 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 7;
     hero.y = 6;
     msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'altar_valenhold' }, 1600);
+    let rcT = 9000;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'altar_valenhold' }, rcT);
     expect(msgs.some((m) => m.type === 'runecrafting_open')).toBe(true);
 
-    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, 1800);
+    rcT += 200;
+    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, rcT);
+    rcT = (hero.skillAnimUntil ?? rcT + 10_000) + 20;
+    world.tick(rcT);
     const waystoneRune = hero.inventory.find((i) => i.templateId === 'waystone_rune');
     expect(waystoneRune?.quantity).toBe(2);
 
     // Activate Waystone Rune while teleport cooldowns are active -> resets both to 0 & restores MP
-    hero.homeTeleportReadyAt = 99_000;
-    hero.fastTravelReadyAt = 88_000;
+    hero.homeTeleportReadyAt = rcT + 90_000;
+    hero.fastTravelReadyAt = rcT + 80_000;
     hero.mp = 10;
-    world.handleMessage(hero.id, { type: 'use_item', itemId: waystoneRune!.id }, 2000);
+    rcT += 200;
+    world.handleMessage(hero.id, { type: 'use_item', itemId: waystoneRune!.id }, rcT);
     expect(hero.homeTeleportReadyAt).toBe(0);
     expect(hero.fastTravelReadyAt).toBe(0);
     expect(hero.mp).toBeGreaterThan(10);
@@ -4061,10 +4089,14 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.runecrafting.level = 28;
     hero.inventory.push(createItemInstance('rune_essence', { id: 'ess_extra', quantity: 4 }));
     hero.inventory.push(createItemInstance('emberroot', { id: 'emb_extra', quantity: 1 }));
-    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_aegis_ward_rune', count: 1 }, 2200);
+    rcT += 200;
+    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_aegis_ward_rune', count: 1 }, rcT);
+    rcT = (hero.skillAnimUntil ?? rcT + 12_000) + 20;
+    world.tick(rcT);
     const aegisRune = hero.inventory.find((i) => i.templateId === 'aegis_ward_rune');
     expect(aegisRune?.quantity).toBe(2);
-    world.handleMessage(hero.id, { type: 'use_item', itemId: aegisRune!.id }, 2400);
+    rcT += 200;
+    world.handleMessage(hero.id, { type: 'use_item', itemId: aegisRune!.id }, rcT);
     expect(hero.shieldHp).toBeGreaterThanOrEqual(140);
   });
 
@@ -4211,6 +4243,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 15;
     hero.y = 6;
     world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, 2600);
+    const frostRcDone = (hero.skillAnimUntil ?? 15_000) + 20;
+    world.tick(frostRcDone);
     expect(hero.quests?.quest_crown_of_frostpeak?.stage).toBe(4);
 
     // Return to Frostwarden Eirik -> earns Epic Frostcrown Summit Mantle!
@@ -4219,7 +4253,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_eirik', action: 'advance_quest', questId: 'quest_crown_of_frostpeak' },
-      2800
+      frostRcDone + 200
     );
     expect(getQuestStatus(hero, 'quest_crown_of_frostpeak')).toBe('completed');
     expect(hero.inventory.some((i) => i.templateId === 'frostcrown_mantle')).toBe(true);
@@ -10092,17 +10126,22 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 27;
     hero.y = 15; // Next to Mirrorlake Lakeside Hearth (27, 14)
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 2 }, 7000);
+    let cookT = 7000;
+    for (let step = 0; step < 6 && hero.activeSkill === 'cooking' && typeof hero.skillAnimUntil === 'number'; step++) {
+      cookT = hero.skillAnimUntil + 20;
+      world.tick(cookT);
+    }
     expect(hero.inventory.filter((i) => i.templateId === 'raw_perch').length).toBe(1);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch' && i.quantity === 2)).toBe(true);
 
     // 6. Bank Vault stacks OSRS non-stackable raw fish into 1 bank slot & unpacks back to individual bag slots on withdraw!
     hero.x = 30;
     hero.y = 10;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 7200);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, cookT + 200);
     expect(hero.zoneId).toBe('valenhold');
     hero.x = 9;
     hero.y = 12;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_bank' }, 7300);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_bank' }, cookT + 300);
     expect(hero.zoneId).toBe('valenhold_bank');
     hero.x = 8;
     hero.y = 6;
@@ -10110,14 +10149,14 @@ describe('Lutik MMORPG Core Systems', () => {
       createItemInstance('raw_perch', { id: 'bank_p1', quantity: 1 }),
       createItemInstance('raw_perch', { id: 'bank_p2', quantity: 1 })
     ];
-    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: 'bank_p1' }, 7400);
-    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: 'bank_p2' }, 7500);
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: 'bank_p1' }, cookT + 400);
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: 'bank_p2' }, cookT + 500);
     expect(hero.inventory.length).toBe(0);
     expect(hero.bank?.length).toBe(1);
     expect(hero.bank?.[0].templateId).toBe('raw_perch');
     expect(hero.bank?.[0].quantity).toBe(2);
 
-    world.handleMessage(hero.id, { type: 'bank_withdraw', itemId: hero.bank![0].id, quantity: 2 }, 7600);
+    world.handleMessage(hero.id, { type: 'bank_withdraw', itemId: hero.bank![0].id, quantity: 2 }, cookT + 600);
     expect(hero.bank?.length).toBe(0);
     expect(hero.inventory.length).toBe(2);
     expect(hero.inventory.every((i) => i.templateId === 'raw_perch' && i.quantity === 1)).toBe(true);

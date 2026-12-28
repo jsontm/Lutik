@@ -160,6 +160,10 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
 
     // Smelt 1 Bronze Bar using ores straight from Miner's Ore Sack!
     world.handleMessage(player.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, 2000);
+    expect(player.activeSkill).toBe('smithing');
+    expect(player.inventory.some((i) => i.templateId === 'bronze_bar')).toBe(false);
+    const smeltDoneAt = (player.skillAnimUntil ?? 12000) + 10;
+    world.tick(smeltDoneAt);
     expect(player.inventory.some((i) => i.templateId === 'bronze_bar')).toBe(true);
     expect(getResourcePouchUsed(player.resourcePouches, 'ore')).toBeLessThan(4);
 
@@ -167,11 +171,11 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     const toTown = OVERWORLD_BLUEPRINTS.ironpeak.map.portals.find((p) => p.targetZoneId === 'valenhold')!;
     player.x = toTown.x;
     player.y = toTown.y;
-    world.handleMessage(player.id, { type: 'use_portal', portalId: toTown.id }, 2500);
+    world.handleMessage(player.id, { type: 'use_portal', portalId: toTown.id }, smeltDoneAt + 500);
     const toBank = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_enter_valenhold_bank')!;
     player.x = toBank.x;
     player.y = toBank.y;
-    world.handleMessage(player.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_bank' }, 2800);
+    world.handleMessage(player.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_bank' }, smeltDoneAt + 1200);
     expect(player.zoneId).toBe('valenhold_bank');
 
     const banker = INTERIOR_BLUEPRINTS.valenhold_bank.map.npcs.find((n) => n.role === 'banker')!;

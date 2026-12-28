@@ -6287,7 +6287,34 @@ button {
 }
 
 .woodcut-status-pill {
+  position: fixed;
+  overflow: hidden;
+  max-width: min(440px, calc(100vw - 240px));
   border-color: rgba(154, 230, 110, 0.56);
+}
+
+.woodcut-status-pill.has-craft-progress::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2.5px;
+  width: var(--craft-progress, 0%);
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.72), rgba(253, 224, 71, 0.96));
+  transition: width 120ms linear;
+  pointer-events: none;
+}
+
+.woodcut-status-pill.is-mining.has-craft-progress::after {
+  background: linear-gradient(90deg, rgba(244, 114, 182, 0.75), rgba(251, 146, 60, 0.95));
+}
+
+.woodcut-status-pill.is-herblore.has-craft-progress::after {
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.75), rgba(134, 239, 172, 0.95));
+}
+
+.woodcut-status-pill.is-runecrafting.has-craft-progress::after {
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.78), rgba(196, 181, 253, 0.96));
 }
 
 .woodcut-status-pill.is-mining {
