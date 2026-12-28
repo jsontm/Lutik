@@ -700,6 +700,8 @@ export interface DeathRecapState {
   recentHits: DeathRecapHit[];
   diedAt: number;
   reviveAvailableAt: number;
+  /** True when downed inside an active instanced PQ where chamber-entrance respawn is available */
+  canRespawnInInstance?: boolean;
 }
 
 export interface ShopBuybackEntry {
@@ -1301,6 +1303,7 @@ export interface PortalState {
   edge?: 'north' | 'south' | 'east' | 'west';
   style?: 'path' | 'orb' | 'door' | 'boat' | 'lair';
   locked?: boolean;
+  minLevel?: number;
   requiredQuestUnlock?: QuestUnlockId;
   lockedHint?: string;
 }
@@ -2055,6 +2058,7 @@ export type ClientMessage =
   | { type: 'shared_bank_deposit'; itemId: string; quantity?: number }
   | { type: 'shared_bank_withdraw'; itemId: string; quantity?: number }
   | { type: 'revive_in_town' }
+  | { type: 'revive_in_pq' }
   | { type: 'guild_create'; name: string; tag: string; emblem?: GuildEmblem; color?: string }
   | { type: 'guild_invite'; targetName: string }
   | { type: 'guild_respond_invite'; guildId: string; accept: boolean }

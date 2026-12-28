@@ -6,6 +6,8 @@ import type {
   ZoneMapData
 } from './types.js';
 
+export const TRIAL_MIN_LEVEL = 20;
+
 export interface TrialModifierDef {
   id: TrialModifierId;
   name: string;

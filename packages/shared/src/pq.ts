@@ -78,7 +78,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
     name: 'Fractured Belfry PQ',
     minLevel: 10,
     recommendedLevelRange: 'Lv.10–15',
-    recommendedParty: '2–4 Players',
+    recommendedParty: 'Solo / 1–4 Players',
     durationMs: 25 * 60 * 1000,
     mapTemplateId: 'pq_belfry',
     multiZone: true,
@@ -179,7 +179,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
       {
         title: 'Stage 5: Hall of Echoing Weights',
         roomName: 'Hall of Echoing Weights (5/9)',
-        objectiveText: 'Stand on 3 of the 5 Brass Floor Plates (I–V) and tap the Astrolabe Arbiter to test harmony!',
+        objectiveText: 'Weight 3 of the 5 Brass Plates (I–V) — tap plates to drop Brass Counterweights if <3 heroes — then tap the Astrolabe Arbiter!',
         kind: 'weight_plates',
         goal: 3,
         spawns: []

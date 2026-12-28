@@ -962,9 +962,15 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     }
 
     if (sid === 'equip_bronze_weapon') {
+      const classWeaponId =
+        ctx.player.classId === 'ranger'
+          ? 'starfall_oak_shortbow'
+          : ctx.player.classId === 'wizard'
+            ? 'starfall_bronze_staff'
+            : 'starfall_bronze_sword';
       const target = resolveBagEquipTarget(
         sid,
-        ['starfall_bronze_sword', 'starfall_oak_shortbow', 'starfall_bronze_staff'],
+        [classWeaponId],
         'Bronze Weapon',
         ctx
       );
@@ -1375,12 +1381,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             : ctx.player.classId === 'wizard'
               ? 'smith_starfall_bronze_staff'
               : 'smith_starfall_bronze_sword';
-        const orderedRecipes = [
-          classWeaponRecipe,
-          'smith_starfall_bronze_sword',
-          'smith_starfall_oak_shortbow',
-          'smith_starfall_bronze_staff'
-        ].filter((id, idx, arr) => arr.indexOf(id) === idx);
+        const orderedRecipes = [classWeaponRecipe];
         const forgeBtn = findFirstVisible(
           smithWin,
           orderedRecipes.map((id) => `[data-smith^="${id}:"]:not([disabled])`)

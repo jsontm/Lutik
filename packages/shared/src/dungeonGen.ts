@@ -27,6 +27,8 @@ export interface RiftTierConfig {
   mobPool: string[];
 }
 
+export const RIFT_MIN_LEVEL = 12;
+
 export const RIFT_TIERS: RiftTierConfig[] = [
   {
     tier: 1,

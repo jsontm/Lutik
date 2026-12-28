@@ -404,10 +404,15 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       OVERWORLD_BLUEPRINTS[parsed.zoneId] ??
       INTERIOR_BLUEPRINTS[parsed.zoneId] ??
       LAIR_BLUEPRINTS[parsed.zoneId];
+    const isDynamicInstanceZone =
+      typeof parsed.zoneId === 'string' &&
+      (parsed.zoneId.startsWith('pq_') || parsed.zoneId.startsWith('rift_') || parsed.zoneId.startsWith('trial_'));
     if (!zoneBp) {
-      parsed.zoneId = 'valenhold';
-      parsed.x = VALENHOLD_HARBOR_SPAWN.x;
-      parsed.y = VALENHOLD_HARBOR_SPAWN.y;
+      if (!isDynamicInstanceZone) {
+        parsed.zoneId = 'valenhold';
+        parsed.x = VALENHOLD_HARBOR_SPAWN.x;
+        parsed.y = VALENHOLD_HARBOR_SPAWN.y;
+      }
     } else if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y) || !isTileWalkable(zoneBp.map, parsed.x, parsed.y)) {
       parsed.x = zoneBp.map.spawnX;
       parsed.y = zoneBp.map.spawnY;

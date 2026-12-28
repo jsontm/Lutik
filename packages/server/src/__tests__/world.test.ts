@@ -1427,6 +1427,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(knight.hp).toBeLessThan(hpBeforeWolf);
 
     // 5. Enter Ashen Citadel via Briarwood -> Meadows -> Valenhold -> Ruins -> Ashen Citadel: Ashen Golem triggers telegraphed Seismic Slam (zero projectiles!)
+    knight.level = 58;
     knight.x = 1;
     knight.y = 20;
     knight.hp = 400;
@@ -1444,7 +1445,6 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const golem = getSnap()!.monsters.find((m) => m.templateId === 'iron_golem')!;
     expect(golem).toBeTruthy();
-    knight.level = 58;
     knight.maxHp = 8000;
     knight.hp = 8000;
     knight.x = golem.x;
@@ -1836,33 +1836,33 @@ describe('Lutik MMORPG Core Systems', () => {
     const potHealed = knight.hp - 50;
 
     knight.hp = 50;
-    world.handleMessage(knight.id, { type: 'use_item', itemId: perch.id }, 1200);
+    world.handleMessage(knight.id, { type: 'use_item', itemId: perch.id }, 3000);
     const perchHealed = knight.hp - 50;
     expect(perchHealed).toBe(ITEM_TEMPLATES.grilled_perch.healHp! + knight.level * 8);
     expect(perchHealed).toBeGreaterThan(potHealed);
 
     // 3. Starlight Salmon Stew grants Starlight Rush (+18% Move Speed, +18 ATK/MAG, +10 DEF) and boosts live move speed!
-    const statsBeforeStew = computePlayerStats(knight, 1300);
+    const statsBeforeStew = computePlayerStats(knight, 5000);
     knight.hp = 40;
     knight.mp = 10;
-    world.handleMessage(knight.id, { type: 'use_item', itemId: stew.id }, 1300);
+    world.handleMessage(knight.id, { type: 'use_item', itemId: stew.id }, 5000);
     expect(knight.hp).toBeGreaterThan(40 + 220);
     expect(knight.buffs.some((b) => b.name === 'Starlight Rush')).toBe(true);
-    const statsAfterStew = computePlayerStats(knight, 1350);
+    const statsAfterStew = computePlayerStats(knight, 5050);
     expect(statsAfterStew.attackPower).toBe(statsBeforeStew.attackPower + 18);
     expect(statsAfterStew.magicPower).toBe(statsBeforeStew.magicPower + 18);
     expect(statsAfterStew.defense).toBe(statsBeforeStew.defense + 10);
-    expect(getPlayerMoveSpeedMultiplier(knight, 1350)).toBeCloseTo(1.18, 3);
+    expect(getPlayerMoveSpeedMultiplier(knight, 5050)).toBeCloseTo(1.18, 3);
 
     // Verify boosted move speed physically moves knight ~18% faster per 500ms than base 1.12 tiles
     knight.x = 18;
     knight.y = 16;
-    world.tick(2000);
-    world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 2000);
-    for (let t = 2100; t <= 2500; t += 100) {
+    world.tick(5500);
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 5500);
+    for (let t = 5600; t <= 6000; t += 100) {
       world.tick(t);
     }
-    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 2500);
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 6000);
     expect(knight.x - 18).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.5 * 1.18, 1);
 
     // 4. Golden Carp Feast applies Hearty Vigor (+10 HP/2s Regen) that actively heals EVEN during combat outside safe zones!
@@ -2512,7 +2512,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.42);
     const msgs: ServerMessage[] = [];
     const knight = await world.addPlayer('RiftKnight', 'knight', (m) => msgs.push(m));
-    knight.level = 10;
+    knight.level = 12;
     knight.baseStats = { str: 40, dex: 16, int: 8, vit: 24 };
     knight.hp = 900;
     knight.maxHp = 900;
@@ -5130,6 +5130,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('MeleeCheck', 'ranger', (m) => msgs.push(m));
+    hero.level = 40;
     hero.hp = 500;
     hero.maxHp = 500;
     hero.x = 21;
@@ -5179,6 +5180,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const wizard = await world.addPlayer('BlastWizard', 'wizard', (m) => wMsgs.push(m));
     promoteToFirstJob(world, knight);
     promoteToFirstJob(world, wizard);
+    knight.level = 40;
+    wizard.level = 40;
     knight.hp = 500;
     knight.maxHp = 500;
     wizard.hp = 500;
@@ -5695,6 +5698,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const idleWorld = new GameWorld(new MemoryCharacterStore(), idleRng);
     const idleMsgs: ServerMessage[] = [];
     const observer = await idleWorld.addPlayer('CalmWatcher', 'ranger', (m) => idleMsgs.push(m));
+    observer.level = 40;
     observer.x = 22;
     observer.y = 8;
     observer.x = 21;
@@ -5752,6 +5756,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const chaseWorld = new GameWorld(new MemoryCharacterStore(), () => 0.5);
     const chaseMsgs: ServerMessage[] = [];
     const runner = await chaseWorld.addPlayer('SmoothChase', 'knight', (m) => chaseMsgs.push(m));
+    runner.level = 40;
     runner.hp = 500;
     runner.maxHp = 500;
     runner.x = 21;
@@ -5876,6 +5881,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(new MemoryCharacterStore(), () => 0.5);
     const msgs: ServerMessage[] = [];
     const ranger = await world.addPlayer('CarefulPuller', 'ranger', (m) => msgs.push(m));
+    ranger.level = 40;
     ranger.hp = 400;
     ranger.maxHp = 400;
     ranger.x = 21;
@@ -6331,6 +6337,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const runner = await world.addPlayer('KiteRunner', 'ranger', () => {});
     const tank = await world.addPlayer('AggroTank', 'knight', () => {});
     promoteToFirstJob(world, tank);
+    runner.level = 40;
+    tank.level = 40;
     runner.hp = runner.maxHp = 900;
     tank.hp = tank.maxHp = 900;
 
@@ -6544,6 +6552,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgsB: ServerMessage[] = [];
     const alice = await world.addPlayer('RcLeader', 'knight', (m) => msgsA.push(m));
     const bob = await world.addPlayer('RcMate', 'wizard', (m) => msgsB.push(m));
+    alice.level = 20;
+    bob.level = 20;
     alice.gold = 500;
 
     // Guild creation + snapshot exposes guildId for gold guildmate minimap dots
@@ -6636,6 +6646,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const wizard = await world.addPlayer('AggroWiz', 'wizard', (m) => wMsgs.push(m));
     promoteToFirstJob(world, knight);
     promoteToFirstJob(world, wizard);
+    knight.level = 40;
+    wizard.level = 40;
     knight.hp = knight.maxHp = 500;
     wizard.hp = wizard.maxHp = 500;
 
@@ -7311,6 +7323,7 @@ describe('Lutik MMORPG Core Systems', () => {
     }
 
     // Return to Valenhold & traverse the Northern Alpine -> Volcanic Endgame Chain (Lv.22-40)
+    explorer.level = 80;
     world.handleMessage(explorer.id, { type: 'home_teleport' }, t);
     t += 200;
     expect(explorer.zoneId).toBe('valenhold');
@@ -8345,11 +8358,15 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.map((i) => i.id)).toEqual(['b_sword']);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('1 locked kept in Bag'))).toBe(true);
 
-    // 5. Batch withdraw [bow, ore] back into Backpack
+    // 5. Batch withdraw [bow, ore] back into Backpack (non-stackable raw ore x4 unpacks cleanly into 4 individual slots!)
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'bank_withdraw_batch', itemIds: ['b_bow', 'b_ore'] }, 1400);
     expect(hero.bank.map((i) => i.id)).toEqual(['b_logs']);
-    expect(hero.inventory.map((i) => i.id).sort()).toEqual(['b_bow', 'b_ore', 'b_sword']);
+    expect(hero.inventory.some((i) => i.id === 'b_bow')).toBe(true);
+    expect(hero.inventory.some((i) => i.id === 'b_sword')).toBe(true);
+    const withdrawnOres = hero.inventory.filter((i) => i.templateId === 'copper_ore');
+    expect(withdrawnOres).toHaveLength(4);
+    expect(withdrawnOres.every((i) => i.quantity === 1)).toBe(true);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Withdrew 2 stacks'))).toBe(true);
   });
 
@@ -9243,6 +9260,9 @@ describe('Lutik MMORPG Core Systems', () => {
     const soloHero = await world.addPlayer('SoloChamp', 'knight', (m) => msgsA.push(m));
     const duoLeader = await world.addPlayer('DuoLeader', 'knight', (m) => msgsB.push(m));
     const duoMate = await world.addPlayer('DuoMate', 'wizard', () => {});
+    soloHero.level = 20;
+    duoLeader.level = 20;
+    duoMate.level = 20;
 
     // Solo Trial Arena HP vs 2-player Party Trial Arena HP
     world.handleMessage(soloHero.id, { type: 'trial_enter' }, 1000);

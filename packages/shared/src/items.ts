@@ -1257,10 +1257,10 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     classRestriction: 'knight',
     requiredJobTier: 1,
     minLevel: 1,
-    baseStats: { attack: 10, maxHp: 12 },
+    baseStats: { attack: 17, defense: 3, maxHp: 26 },
     icon: 'sword',
     description: 'Balanced 1st Job Knight blade etched with starter runes.',
-    sellValue: 30
+    sellValue: 55
   },
   valen_greatsword: {
     id: 'valen_greatsword',
@@ -1293,11 +1293,12 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'offhand',
     classRestriction: 'knight',
+    requiredJobTier: 1,
     minLevel: 1,
-    baseStats: { defense: 7, maxHp: 15 },
+    baseStats: { defense: 10, maxHp: 32 },
     icon: 'shield',
     description: 'Sturdy wooden shield banded with bronze.',
-    sellValue: 25
+    sellValue: 45
   },
   aegis_kite: {
     id: 'aegis_kite',
@@ -1319,11 +1320,12 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'weapon',
     classRestriction: 'wizard',
+    requiredJobTier: 1,
     minLevel: 1,
-    baseStats: { magic: 11, maxMp: 18 },
+    baseStats: { magic: 18, maxMp: 38, critChance: 3 },
     icon: 'staff',
     description: 'Ash staff tipped with a glowing quartz prism.',
-    sellValue: 30
+    sellValue: 55
   },
   frostweave_spire: {
     id: 'frostweave_spire',
@@ -1359,11 +1361,12 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'weapon',
     classRestriction: 'ranger',
+    requiredJobTier: 1,
     minLevel: 1,
-    baseStats: { attack: 10, critChance: 4 },
+    baseStats: { attack: 17, critChance: 6, speed: 5 },
     icon: 'bow',
     description: 'Nimble recurve bow favored by meadow scouts.',
-    sellValue: 30
+    sellValue: 55
   },
   windrunner_longbow: {
     id: 'windrunner_longbow',
@@ -4772,7 +4775,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'offhand',
     classRestriction: 'knight',
-    requiredJobTier: 0,
+    requiredJobTier: 1,
     minLevel: 13,
     setId: 'bronze_bulwark',
     baseStats: { defense: 29, maxHp: 110, attack: 6 },

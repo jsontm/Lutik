@@ -121,6 +121,7 @@ import {
   QUEST_UNLOCK_METADATA,
   RARITY_ORDER,
   RARITY_TABLE,
+  RIFT_MIN_LEVEL,
   RIFT_TIERS,
   RUNECRAFTING_RECIPES,
   SCROLL_TEMPLATE_IDS,
@@ -136,6 +137,7 @@ import {
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
   TOOL_SKILL_MAP,
+  TRIAL_MIN_LEVEL,
   TRIAL_MODIFIER_LIST,
   TRIAL_MOUNT_UNLOCK_WAVE,
   TRIAL_SHOP_STOCK,
@@ -572,8 +574,10 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
   const isMultiPartyLeader = Boolean(myParty && isLeader && myParty.members.length >= 2);
   const highestRift = player.highestRiftTier ?? 0;
   const maxUnlockedTier = Math.min(MAX_RIFT_TIER, highestRift + 1);
+  const riftLevelLocked = player.level < RIFT_MIN_LEVEL;
   const riftCards = RIFT_TIERS.map((cfg) => {
-    const locked = cfg.tier > maxUnlockedTier;
+    const tierLocked = cfg.tier > maxUnlockedTier;
+    const locked = riftLevelLocked || tierLocked;
     const cleared = cfg.tier <= highestRift;
     const minRarityMeta = RARITY_TABLE[cfg.minRewardRarity];
     return `
@@ -581,7 +585,7 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
         <div class="pq-card-head">
           <strong>${esc(cfg.name)}</strong>
           <span class="item-rarity-pill" style="color:${cleared ? '#6ee787' : locked ? '#94a3b8' : '#f59e0b'}">
-            ${cleared ? 'Cleared ✓' : locked ? `Clear Tier ${cfg.tier - 1}` : `Rec. Lv.${cfg.recommendedLevel}`}
+            ${cleared ? 'Cleared ✓' : riftLevelLocked ? `Requires Lv.${RIFT_MIN_LEVEL}` : tierLocked ? `Clear Tier ${cfg.tier - 1}` : `Rec. Lv.${cfg.recommendedLevel}`}
           </span>
         </div>
         <div class="item-stats-line">
@@ -597,7 +601,7 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
               ? `<button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.78rem;" data-rc-rift="${cfg.tier}" data-rc-label="${esc(cfg.name)}">✓ Ready Check &amp; Enter Tier ${cfg.tier}</button>
                  <button type="button" class="btn-secondary btn-xs" data-enter-rift="${cfg.tier}">Launch Now</button>`
               : `<button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.78rem;" data-enter-rift="${cfg.tier}" ${locked ? 'disabled' : ''}>
-                   ${locked ? `Locked (Clear Tier ${cfg.tier - 1})` : myParty ? `Open Rift Tier ${cfg.tier} with Party` : `Enter Rift Tier ${cfg.tier}`}
+                   ${riftLevelLocked ? `Requires Lv.${RIFT_MIN_LEVEL}` : tierLocked ? `Locked (Clear Tier ${cfg.tier - 1})` : myParty ? `Open Rift Tier ${cfg.tier} with Party` : `Enter Rift Tier ${cfg.tier}`}
                  </button>`
           }
         </div>
@@ -719,6 +723,7 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
 
   const bestWave = player.bestTrialWave ?? 0;
   const arenaTokens = player.arenaTokens ?? 0;
+  const trialLocked = player.level < TRIAL_MIN_LEVEL;
   const skinUnlocked = bestWave >= TRIAL_SKIN_UNLOCK_WAVE;
   const mountUnlocked = (player.ownedMounts ?? []).includes('arena_charger') || bestWave >= TRIAL_MOUNT_UNLOCK_WAVE;
   const trialModChips = TRIAL_MODIFIER_LIST.map(
@@ -751,9 +756,9 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
   }).join('');
 
   const trialCardHtml = `
-    <div class="pq-card trial-arena-card">
+    <div class="pq-card trial-arena-card${trialLocked ? ' is-locked' : ''}">
       <div class="pq-card-head">
-        <strong style="color:#fda4af;">${pixelIconHtml('sword_cross', 'px-icon-sm')} Endless Trial Arena (Wave Challenge)</strong>
+        <strong style="color:#fda4af;">${pixelIconHtml('sword_cross', 'px-icon-sm')} Endless Trial Arena (Lv.${TRIAL_MIN_LEVEL}+ Wave Challenge)</strong>
         <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
           <span class="item-rarity-pill" style="color:#fda4af;">Tokens: <strong>${arenaTokens}</strong></span>
           <span class="item-rarity-pill" style="color:#fde047;">Best Wave: <strong>${bestWave}</strong></span>
@@ -773,10 +778,10 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
       <div class="trial-mod-list">${trialModChips}</div>
       <div class="item-actions" style="margin-top:8px;">
         ${
-          isMultiPartyLeader
+          isMultiPartyLeader && !trialLocked
             ? `<button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-rc-trial">✓ Ready Check &amp; Enter Trial</button>
                <button type="button" class="btn-secondary btn-xs" id="btn-enter-trial">Launch Now</button>`
-            : `<button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-enter-trial">${pixelIconHtml('sword_cross', 'px-icon-xs')} Enter Endless Trial Arena</button>`
+            : `<button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-enter-trial" ${trialLocked ? 'disabled' : ''}>${trialLocked ? `Requires Lv.${TRIAL_MIN_LEVEL}` : `${pixelIconHtml('sword_cross', 'px-icon-xs')} Enter Endless Trial Arena`}</button>`
         }
         <button type="button" class="btn-secondary btn-xs" id="btn-trial-hiscores">${pixelIconHtml('trophy', 'px-icon-xs')} Trials Hiscores</button>
       </div>
@@ -791,23 +796,7 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
       ${partySection}
     </div>
     <div>
-      <h3 class="section-heading">Endless Trial Arena</h3>
-      ${trialCardHtml}
-      <div class="quick-slots-head" style="margin:8px 0 6px;">
-        <h3 class="section-heading" style="margin:0;">Arena Token Reward Shop</h3>
-        <span class="item-rarity-pill" style="color:#fda4af;">Arena Tokens: <strong>${arenaTokens}</strong></span>
-      </div>
-      <div class="shop-grid">${trialShopHtml}</div>
-    </div>
-    <div>
-      <div class="quick-slots-head" style="margin-bottom:6px;">
-        <h3 class="section-heading" style="margin:0;">Procedural Arcane Rifts (Tiers 1–${MAX_RIFT_TIER})</h3>
-        <span class="item-rarity-pill" style="color:#f59e0b;">Highest Cleared: Tier ${highestRift} / ${MAX_RIFT_TIER}</span>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:9px;">${riftCards}</div>
-    </div>
-    <div>
-      <h3 class="section-heading">Instanced Party Quests (Co-op Trials)</h3>
+      <h3 class="section-heading">Instanced Party Quests (Solo or Co-op)</h3>
       <div style="display:flex; flex-direction:column; gap:9px;">${pqCards}</div>
     </div>
     <div>
@@ -816,6 +805,22 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
         <span class="item-rarity-pill" style="color:#38bdf8;">Your PQ Tokens: <strong>${ownedPqTokens}</strong></span>
       </div>
       <div class="shop-grid">${pqShopHtml}</div>
+    </div>
+    <div>
+      <div class="quick-slots-head" style="margin-bottom:6px;">
+        <h3 class="section-heading" style="margin:0;">Procedural Arcane Rifts (Lv.${RIFT_MIN_LEVEL}+ • Tiers 1–${MAX_RIFT_TIER})</h3>
+        <span class="item-rarity-pill" style="color:#f59e0b;">Highest Cleared: Tier ${highestRift} / ${MAX_RIFT_TIER}</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:9px;">${riftCards}</div>
+    </div>
+    <div>
+      <h3 class="section-heading">Endless Trial Arena (Lv.${TRIAL_MIN_LEVEL}+)</h3>
+      ${trialCardHtml}
+      <div class="quick-slots-head" style="margin:8px 0 6px;">
+        <h3 class="section-heading" style="margin:0;">Arena Token Reward Shop</h3>
+        <span class="item-rarity-pill" style="color:#fda4af;">Arena Tokens: <strong>${arenaTokens}</strong></span>
+      </div>
+      <div class="shop-grid">${trialShopHtml}</div>
     </div>
   `;
 
