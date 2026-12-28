@@ -742,12 +742,31 @@ export function getAbilityVisual(entryId: string): AbilityVisual | null {
 }
 
 export function getPlayerActionBars(player: PlayerState): string[][] {
+  const legacyMove = Array.isArray(player.movementSlots)
+    ? [player.movementSlots[0] ?? '', player.movementSlots[1] ?? '']
+    : ['', ''];
   if (Array.isArray(player.actionBars) && player.actionBars.length > 0) {
-    return player.actionBars.map((bar) => [bar[0] ?? '', bar[1] ?? '', bar[2] ?? '']);
+    return player.actionBars.map((bar, barIdx) => {
+      const isLegacy3 = bar.length <= 3;
+      const copyLegacyRight = isLegacy3 && (barIdx === 0 || bar.some((v) => Boolean(v)));
+      return [
+        bar[0] ?? '',
+        bar[1] ?? '',
+        bar[2] ?? '',
+        copyLegacyRight ? legacyMove[0] : (bar[3] ?? ''),
+        copyLegacyRight ? legacyMove[1] : (bar[4] ?? '')
+      ];
+    });
   }
   return [
-    [player.equippedSpells[0] ?? '', player.equippedSpells[1] ?? '', player.equippedSpells[2] ?? ''],
-    ['', '', '']
+    [
+      player.equippedSpells[0] ?? '',
+      player.equippedSpells[1] ?? '',
+      player.equippedSpells[2] ?? '',
+      player.equippedSpells[3] ?? legacyMove[0],
+      player.equippedSpells[4] ?? legacyMove[1]
+    ],
+    ['', '', '', '', '']
   ];
 }
 

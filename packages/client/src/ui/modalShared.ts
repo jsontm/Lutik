@@ -451,7 +451,6 @@ export interface ModalContext {
   selectedForgeItemId: string | null;
   selectedActionBarIdx: number;
   selectedActionSlotIdx: number;
-  selectedMovementSlotIdx?: number | null;
   selectedQuestId: string | null;
   questsTab: 'quests' | 'bounties';
   questFilter: QuestFilterMode;
@@ -505,7 +504,6 @@ export interface ModalContext {
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
-  onSelectMovementSlot?: (slotIdx: number | null) => void;
   onRenameActionBar: (barIdx: number, name: string) => void;
   onSelectQuest: (questId: string | null) => void;
   onSetQuestsTab: (tab: 'quests' | 'bounties') => void;

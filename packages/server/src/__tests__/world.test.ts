@@ -1023,22 +1023,22 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
 
     const wizard = await world.addPlayer('BarMage', 'wizard', (m) => msgs.push(m));
-    // Default 2 bars: Bar 1 has the 3 universal Beginner starter abilities, Bar 2 starts empty ready to customize
+    // Default 2 bars: Bar 1 has Pebble (Slot 1), open Slot 2, Patch (Slot 3), Step (Slot 4 bottom-right), open Slot 5; Bar 2 starts empty (5 open slots)
     expect(wizard.actionBars?.length).toBe(2);
     expect(wizard.activeActionBar).toBe(0);
-    expect(wizard.actionBars?.[0]).toEqual(['beginner_pebble_toss', 'beginner_nimble_step', 'beginner_quick_patch']);
-    expect(wizard.actionBars?.[1]).toEqual(['', '', '']);
+    expect(wizard.actionBars?.[0]).toEqual(['beginner_pebble_toss', '', 'beginner_quick_patch', 'beginner_nimble_step', '']);
+    expect(wizard.actionBars?.[1]).toEqual(['', '', '', '', '']);
 
-    // Advance to 1st Job at Lv.14 to unlock Mana Barrier (Lv.14) and configure 3 Action Bars including optional potion binds + invalid/locked spell filtering
+    // Advance to 1st Job at Lv.14 to unlock Mana Barrier (Lv.14) and configure 3 5-slot Action Bars including non-movement spells/potions in Slots 4 & 5 + invalid/locked filtering
     promoteToFirstJob(world, wizard, 14);
     world.handleMessage(
       wizard.id,
       {
         type: 'set_action_bars',
         actionBars: [
-          ['wizard_arcane_bolt', 'wizard_blink', 'wizard_frost_nova'],
-          ['wizard_mana_barrier', 'item:health_potion', 'item:mana_potion'],
-          ['wizard_starfall', 'knight_shield_block', 'wizard_arcane_bolt'] // starfall is Lv.22 (locked), knight_shield_block is wrong class!
+          ['wizard_arcane_bolt', 'wizard_frost_nova', '', 'wizard_blink', 'beginner_quick_patch'],
+          ['wizard_mana_barrier', 'item:health_potion', 'item:mana_potion', 'wizard_arcane_bolt', ''],
+          ['wizard_starfall', 'knight_shield_block', 'wizard_arcane_bolt', 'wizard_frost_nova', 'knight_shield_block'] // starfall is Lv.22 (locked), knight_shield_block is wrong class!
         ],
         activeActionBar: 1
       },
@@ -1047,19 +1047,31 @@ describe('Lutik MMORPG Core Systems', () => {
 
     expect(wizard.actionBars?.length).toBe(3);
     expect(wizard.activeActionBar).toBe(1);
-    expect(wizard.actionBars?.[1]).toEqual(['wizard_mana_barrier', 'item:health_potion', 'item:mana_potion']);
-    // Locked Lv.4 spell and Knight spell must be stripped cleanly to ''
-    expect(wizard.actionBars?.[2]).toEqual(['', '', 'wizard_arcane_bolt']);
+    expect(wizard.actionBars?.[1]).toEqual([
+      'wizard_mana_barrier',
+      'item:health_potion',
+      'item:mana_potion',
+      'wizard_arcane_bolt',
+      ''
+    ]);
+    // Locked spell and wrong-class spells must be stripped cleanly to '' across all 5 slots
+    expect(wizard.actionBars?.[2]).toEqual(['', '', 'wizard_arcane_bolt', 'wizard_frost_nova', '']);
 
     // Casting Mana Barrier (bound on Bar 2) succeeds and grants shieldHp
     const shieldBefore = wizard.shieldHp;
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_mana_barrier' }, 1100);
     expect(wizard.shieldHp).toBeGreaterThan(shieldBefore);
 
-    // Toggling active bar with set_active_action_bar updates activeActionBar and syncs equippedSpells
+    // Toggling active bar with set_active_action_bar updates activeActionBar and swaps all 5 slots (including right-side Slots 4 & 5)
     world.handleMessage(wizard.id, { type: 'set_active_action_bar', index: 0 }, 1200);
     expect(wizard.activeActionBar).toBe(0);
-    expect(wizard.equippedSpells).toEqual(['wizard_arcane_bolt', 'wizard_blink', 'wizard_frost_nova']);
+    expect(wizard.equippedSpells).toEqual([
+      'wizard_arcane_bolt',
+      'wizard_frost_nova',
+      'wizard_blink',
+      'beginner_quick_patch'
+    ]);
+    expect(wizard.movementSlots).toEqual(['wizard_blink', 'beginner_quick_patch']);
 
     // Casting a spell on Bar 2 still works even when Bar 1 is active
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_mana_barrier' }, 25000);
@@ -1777,20 +1789,26 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(knight.quickConsumables).toEqual(['health_potion', 'starlight_salmon_stew']);
 
-    // Action bar also accepts custom cooked food binds (item:<templateId>)
+    // Action bar also accepts custom cooked food binds (item:<templateId>) in any of the 5 slots
     world.handleMessage(
       knight.id,
       {
         type: 'set_action_bars',
         actionBars: [
-          ['beginner_pebble_toss', 'item:grilled_perch', 'item:starlight_salmon_stew'],
-          ['', '', '']
+          ['beginner_pebble_toss', 'item:grilled_perch', 'item:starlight_salmon_stew', 'beginner_nimble_step', ''],
+          ['', '', '', '', '']
         ],
         activeActionBar: 0
       },
       1100
     );
-    expect(knight.actionBars?.[0]).toEqual(['beginner_pebble_toss', 'item:grilled_perch', 'item:starlight_salmon_stew']);
+    expect(knight.actionBars?.[0]).toEqual([
+      'beginner_pebble_toss',
+      'item:grilled_perch',
+      'item:starlight_salmon_stew',
+      'beginner_nimble_step',
+      ''
+    ]);
 
     // 2. Cooked food heals more than Crimson Health Potion (95 base vs 70 base, plus level scaling)
     expect(ITEM_TEMPLATES.grilled_perch.healHp!).toBeGreaterThan(ITEM_TEMPLATES.health_potion.healHp!);
@@ -4681,12 +4699,12 @@ describe('Lutik MMORPG Core Systems', () => {
       hero.inventory.length + Object.values(hero.equipment).filter(Boolean).length;
     const initialTotalItems = countAllItems();
 
-    // Equip Bossing loadout & customize actionBar + quickConsumables, save to Slot 0
+    // Equip Bossing loadout & customize 5-slot actionBar + quickConsumables, save to Slot 0
     world.handleMessage(hero.id, { type: 'equip_item', itemId: bossSword.id }, 1000);
     world.handleMessage(hero.id, { type: 'equip_item', itemId: bossShield.id }, 1010);
     hero.actionBars = [
-      ['knight_cleave', 'knight_shield_bash', 'knight_war_cry'],
-      ['knight_charge', 'knight_guard', '']
+      ['knight_aegis_strike', 'knight_shield_block', 'knight_sanctuary_mend', 'beginner_nimble_step', 'knight_mystic_taunt'],
+      ['beginner_pebble_toss', 'beginner_quick_patch', '', '', '']
     ];
     hero.activeActionBar = 0;
     world.handleMessage(hero.id, { type: 'save_loadout', slot: 0, name: 'Bossing' }, 1050);
@@ -4698,8 +4716,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'equip_item', itemId: farmSword.id }, 1100);
     world.handleMessage(hero.id, { type: 'unequip_slot', slot: 'offhand' }, 1110);
     hero.actionBars = [
-      ['knight_charge', 'knight_cleave', ''],
-      ['knight_war_cry', '', '']
+      ['knight_mystic_taunt', 'knight_aegis_strike', '', 'beginner_nimble_step', ''],
+      ['knight_sanctuary_mend', '', '', '', '']
     ];
     hero.activeActionBar = 1;
     world.handleMessage(hero.id, { type: 'save_loadout', slot: 1, name: 'Farming' }, 1150);
@@ -4710,7 +4728,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.equipment.offhand?.id).toBe(bossShield.id);
     expect(hero.inventory.some((i) => i.id === farmSword.id)).toBe(true);
     expect(hero.activeActionBar).toBe(0);
-    expect(hero.actionBars?.[0]?.[1]).toBe('knight_shield_bash');
+    expect(hero.actionBars?.[0]?.[1]).toBe('knight_shield_block');
+    expect(hero.actionBars?.[0]?.[4]).toBe('knight_mystic_taunt');
     // Zero item duplication or loss!
     expect(countAllItems()).toBe(initialTotalItems);
 
@@ -6031,8 +6050,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getPlayerJobDisplayName(bowman)).toBe('Beginner');
     expect(bowman.equipment.weapon?.templateId).toBe('slingshot');
 
-    // 2. Universal Beginner starter spells are bound on Bar 1 and castable at Lv.1
-    expect(bowman.actionBars?.[0]).toEqual(['beginner_pebble_toss', 'beginner_nimble_step', 'beginner_quick_patch']);
+    // 2. Universal Beginner starter spells are bound on Bar 1 (Slot 2 open, Step in bottom-right Slot 4) and castable at Lv.1
+    expect(bowman.actionBars?.[0]).toEqual(['beginner_pebble_toss', '', 'beginner_quick_patch', 'beginner_nimble_step', '']);
     const mpBefore = bowman.mp;
     world.handleMessage(bowman.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: 1, aimY: 0 }, 1000);
     expect(bowman.mp).toBeLessThan(mpBefore);
@@ -6064,7 +6083,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getPlayerJobDisplayName(bowman)).toBe('Bowman');
     expect(bowman.unspentSp).toBe(spBefore + 2);
     expect(bowman.equipment.weapon?.templateId).toBe('ashwood_bow');
-    expect(bowman.actionBars?.[0]).toEqual(['ranger_piercing_shot', 'ranger_dodge_roll', 'ranger_volley']);
+    expect(bowman.actionBars?.[0]).toEqual(['ranger_piercing_shot', '', 'ranger_volley', 'ranger_dodge_roll', '']);
     const firstJobStats = computePlayerStats(bowman);
     expect(firstJobStats.attackPower).toBeGreaterThan(beginnerStats.attackPower);
     expect(firstJobStats.attackRange).toBeGreaterThan(beginnerStats.attackRange);

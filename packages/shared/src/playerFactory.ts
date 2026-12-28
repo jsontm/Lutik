@@ -57,7 +57,7 @@ import {
 
 export const MAX_CHARACTER_SLOTS = 5;
 export const MAX_ACTION_BARS = 8;
-export const ACTION_BAR_SLOTS = 3;
+export const ACTION_BAR_SLOTS = 5;
 export const DEFAULT_ACTION_BAR_COUNT = 2;
 export const MOVEMENT_SLOT_COUNT = 2;
 
@@ -115,33 +115,66 @@ export function getDefaultMovementSlots(
   if (tier < 1) {
     raw = ['beginner_nimble_step', ''];
   } else if (classId === 'ranger') {
-    raw = ['ranger_dodge_roll', 'beginner_nimble_step'];
+    raw = ['ranger_dodge_roll', ''];
   } else if (classId === 'wizard') {
-    raw = ['wizard_blink', 'beginner_nimble_step'];
+    raw = ['wizard_blink', ''];
   } else {
     raw = ['beginner_nimble_step', ''];
   }
   return [
-    isValidMovementSlot(raw[0], classId, level, subClass, tier) ? raw[0] : '',
-    isValidMovementSlot(raw[1], classId, level, subClass, tier) ? raw[1] : ''
+    isValidActionBarSlot(raw[0], classId, level, subClass, tier) ? raw[0] : '',
+    isValidActionBarSlot(raw[1], classId, level, subClass, tier) ? raw[1] : ''
   ];
 }
 
 export function normalizeMovementSlots(player: PlayerState): [string, string] {
+  const bars = Array.isArray(player.actionBars) ? player.actionBars : [];
+  const activeIdx = Math.max(0, Math.min(Math.max(0, bars.length - 1), Math.floor(player.activeActionBar ?? 0)));
+  const activeBar = bars[activeIdx];
+  if (activeBar && activeBar.length >= ACTION_BAR_SLOTS) {
+    player.movementSlots = [activeBar[3] ?? '', activeBar[4] ?? ''];
+    return player.movementSlots;
+  }
   const cls = CLASS_DEFS[player.classId] ?? CLASS_DEFS.knight;
   const tier = getPlayerJobTier(player);
   if (!Array.isArray(player.movementSlots)) {
     player.movementSlots = getDefaultMovementSlots(cls.id, player.level, player.subClass, tier);
   } else {
-    const s0 = isValidMovementSlot(player.movementSlots[0], cls.id, player.level, player.subClass, tier)
+    const s0 = isValidActionBarSlot(player.movementSlots[0], cls.id, player.level, player.subClass, tier)
       ? player.movementSlots[0]
       : '';
-    const s1 = isValidMovementSlot(player.movementSlots[1], cls.id, player.level, player.subClass, tier)
+    const s1 = isValidActionBarSlot(player.movementSlots[1], cls.id, player.level, player.subClass, tier)
       ? player.movementSlots[1]
       : '';
     player.movementSlots = [s0, s1];
   }
   return player.movementSlots;
+}
+
+function buildDefaultPrimaryBar(
+  classId: ClassId,
+  level: number,
+  subClass: SubClassId | null | undefined,
+  jobTier: JobTier
+): string[] {
+  const cls = CLASS_DEFS[classId] ?? CLASS_DEFS.knight;
+  const tier: JobTier = subClass ? 2 : jobTier;
+  const valid = (id: string) => (isValidActionBarSlot(id, cls.id, level, subClass, tier) ? id : '');
+
+  if (tier < 1) {
+    // Lv.1-9 Beginner: Pebble on bottom-left (Slot 1), open mid-left (Slot 2), Patch on top (Slot 3),
+    // Step on bottom-right (Slot 4), open upper-right (Slot 5) — zero duplicate Step!
+    return [valid('beginner_pebble_toss'), '', valid('beginner_quick_patch'), valid('beginner_nimble_step'), ''];
+  }
+
+  // 1st / 2nd Job default: place non-movement starters on the left arc and the class dodge skill on bottom-right (Slot 4)
+  const [defaultRight0] = getDefaultMovementSlots(cls.id, level, subClass, tier);
+  const leftSlots = [0, 1, 2].map((i) => {
+    const id = cls.starterSpells[i] ?? '';
+    if (!id || id === defaultRight0) return '';
+    return valid(id);
+  });
+  return [leftSlots[0], leftSlots[1], leftSlots[2], valid(defaultRight0), ''];
 }
 
 export function getDefaultActionBars(
@@ -152,22 +185,33 @@ export function getDefaultActionBars(
   jobTier: JobTier = subClass ? 2 : 0
 ): string[][] {
   const cls = CLASS_DEFS[classId] ?? CLASS_DEFS.knight;
-  const defaultSeed = jobTier >= 1 ? cls.starterSpells : BEGINNER_STARTER_SPELLS;
-  const bar1Seed =
-    Array.isArray(fallbackEquipped) && fallbackEquipped.length > 0 ? fallbackEquipped : defaultSeed;
-  const bar1 = [0, 1, 2].map((i) => {
-    const id = bar1Seed[i] ?? '';
-    return isValidActionBarSlot(id, cls.id, level, subClass, jobTier) ? id : '';
-  });
+  const tier: JobTier = subClass ? 2 : jobTier;
+  const defaultSeed = tier >= 1 ? cls.starterSpells : BEGINNER_STARTER_SPELLS;
+  const matchesDefaultSeed =
+    !Array.isArray(fallbackEquipped) ||
+    fallbackEquipped.length === 0 ||
+    (fallbackEquipped.length === defaultSeed.length &&
+      defaultSeed.every((id, idx) => fallbackEquipped[idx] === id));
+
+  let bar1: string[];
+  if (matchesDefaultSeed) {
+    bar1 = buildDefaultPrimaryBar(cls.id, level, subClass, tier);
+  } else {
+    bar1 = Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => {
+      const id = fallbackEquipped[i] ?? '';
+      return isValidActionBarSlot(id, cls.id, level, subClass, tier) ? id : '';
+    });
+  }
+
   // Bar 2 starts with any additional unlocked abilities, leaving remaining slots ready to bind
   const extraUnlocked = getSpellsForClass(cls.id, subClass)
     .filter(
       (sp) =>
-        isSpellUnlockedForPlayer({ classId: cls.id, level, subClass: subClass ?? null, jobTier }, sp) &&
+        isSpellUnlockedForPlayer({ classId: cls.id, level, subClass: subClass ?? null, jobTier: tier }, sp) &&
         !bar1.includes(sp.id)
     )
     .map((sp) => sp.id);
-  const bar2 = [extraUnlocked[0] ?? '', extraUnlocked[1] ?? '', extraUnlocked[2] ?? ''];
+  const bar2 = Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => extraUnlocked[i] ?? '');
   return [bar1, bar2];
 }
 
@@ -176,28 +220,61 @@ export function syncEquippedFromActiveBar(player: PlayerState): void {
   if (!bars || bars.length === 0) return;
   const idx = Math.max(0, Math.min(bars.length - 1, Math.floor(player.activeActionBar ?? 0)));
   player.activeActionBar = idx;
-  const activeSpells = bars[idx].filter((entry) => Boolean(entry && SPELLS[entry]));
+  const activeBar = bars[idx];
+  player.movementSlots = [activeBar[3] ?? '', activeBar[4] ?? ''];
+  const activeSpells = activeBar.filter((entry) => Boolean(entry && SPELLS[entry]));
   if (activeSpells.length > 0) {
     player.equippedSpells = activeSpells;
   } else {
     const anyBarSpells = bars.flat().filter((entry, i, arr) => Boolean(entry && SPELLS[entry] && arr.indexOf(entry) === i));
-    player.equippedSpells = anyBarSpells.slice(0, 3);
+    player.equippedSpells = anyBarSpells.slice(0, ACTION_BAR_SLOTS);
   }
 }
 
 export function normalizeActionBars(player: PlayerState): string[][] {
   const cls = CLASS_DEFS[player.classId] ?? CLASS_DEFS.knight;
   const tier = getPlayerJobTier(player);
+  const legacyMove: [string, string] = Array.isArray(player.movementSlots)
+    ? [
+        isValidActionBarSlot(player.movementSlots[0], cls.id, player.level, player.subClass, tier)
+          ? player.movementSlots[0]
+          : '',
+        isValidActionBarSlot(player.movementSlots[1], cls.id, player.level, player.subClass, tier)
+          ? player.movementSlots[1]
+          : ''
+      ]
+    : getDefaultMovementSlots(cls.id, player.level, player.subClass, tier);
+
   if (!Array.isArray(player.actionBars) || player.actionBars.length === 0) {
     player.actionBars = getDefaultActionBars(cls.id, player.level, player.equippedSpells, player.subClass, tier);
     player.activeActionBar = 0;
   } else {
-    const cleaned = player.actionBars.slice(0, MAX_ACTION_BARS).map((bar) => {
+    const cleaned = player.actionBars.slice(0, MAX_ACTION_BARS).map((bar, barIdx) => {
       const arr = Array.isArray(bar) ? bar : [];
-      return [0, 1, 2].map((slotIdx) => {
+      const isLegacy3Slot = arr.length <= 3;
+      const hasAnyLeft = arr.some((v) => Boolean(v));
+      const slots = Array.from({ length: ACTION_BAR_SLOTS }, (_, slotIdx) => {
+        if (isLegacy3Slot && slotIdx >= 3) {
+          // Seamless one-time migration from 3-slot bars + fixed movementSlots -> 5-slot bars:
+          // copy legacy movementSlots onto Bar 1 and any populated secondary bar, leaving untouched empty bars open.
+          return barIdx === 0 || hasAnyLeft ? legacyMove[slotIdx - 3] ?? '' : '';
+        }
         const val = arr[slotIdx];
         return isValidActionBarSlot(val, cls.id, player.level, player.subClass, tier) ? val : '';
       });
+      // Deduplicate right-side migrated dodge spells (e.g. legacy Beginner Step in both Slot 2 and Slot 4)
+      if (isLegacy3Slot) {
+        for (const rIdx of [3, 4]) {
+          const rVal = slots[rIdx];
+          if (!rVal) continue;
+          for (let lIdx = 0; lIdx < 3; lIdx++) {
+            if (slots[lIdx] === rVal) {
+              slots[lIdx] = '';
+            }
+          }
+        }
+      }
+      return slots;
     });
     player.actionBars =
       cleaned.length > 0
@@ -208,17 +285,16 @@ export function normalizeActionBars(player: PlayerState): string[][] {
       Math.min(player.actionBars.length - 1, Math.floor(Number(player.activeActionBar ?? 0) || 0))
     );
   }
-  normalizeMovementSlots(player);
   syncEquippedFromActiveBar(player);
   return player.actionBars;
 }
 
 export function isSpellBoundOnAnyBar(player: PlayerState, spellId: string): boolean {
   if (player.basicAttackId === spellId) return true;
-  if (Array.isArray(player.movementSlots) && player.movementSlots.includes(spellId)) return true;
   if (Array.isArray(player.actionBars) && player.actionBars.length > 0) {
     if (player.actionBars.some((bar) => bar.includes(spellId))) return true;
   }
+  if (Array.isArray(player.movementSlots) && player.movementSlots.includes(spellId)) return true;
   return player.equippedSpells.includes(spellId);
 }
 
@@ -754,11 +830,11 @@ export function createNewPlayer(
     inventory,
     bank: [],
     questItems: [],
-    equippedSpells: [...BEGINNER_STARTER_SPELLS],
+    equippedSpells: defaultBars[0].filter((entry) => Boolean(entry && SPELLS[entry])),
     basicAttackId: getDefaultBasicAttackId(cls.id, 0, null),
     actionBars: defaultBars,
     activeActionBar: 0,
-    movementSlots: getDefaultMovementSlots(cls.id, 1, null, 0),
+    movementSlots: [defaultBars[0][3] ?? '', defaultBars[0][4] ?? ''],
     quickConsumables: ['health_potion', 'mana_potion'],
     quests: startOnTutorial
       ? {

@@ -2,45 +2,66 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  ACTION_BAR_SLOTS,
   clampMovementDistanceRatio,
+  createNewPlayer,
+  getDefaultActionBars,
   getDefaultMovementSlots,
-  isMovementSlotSpell,
+  isValidActionBarSlot,
   MOVEMENT_PULL_MIN_RATIO,
-  SPELLS
+  normalizeActionBars
 } from '@lutik/shared';
 
 const clientRoot = resolve(__dirname, '../..');
 
-describe('Dedicated Right-Side Movement Slots & Pull-Distance Aiming', () => {
-  it('assigns sensible class defaults and allows strictly movement abilities in Movement Slots', () => {
+describe('Unified 5-Slot Customizable Action Bars & Pull-Distance Aiming', () => {
+  it('starts Beginners with Step only in bottom-right Slot 4 (left Slot 2 open), allows any ability/item in all 5 slots, and migrates legacy 3-slot saves', () => {
+    expect(ACTION_BAR_SLOTS).toBe(5);
+
+    // Beginner Lv.1 default: Pebble (Slot 1), OPEN (Slot 2), Patch (Slot 3), Step (Slot 4 bottom-right), OPEN (Slot 5)
+    // Bar 2 starts completely open (5 empty slots)
+    const begBars = getDefaultActionBars('ranger', 1, undefined, null, 0);
+    expect(begBars).toEqual([
+      ['beginner_pebble_toss', '', 'beginner_quick_patch', 'beginner_nimble_step', ''],
+      ['', '', '', '', '']
+    ]);
+    // Step appears exactly once across Bar 1 (never duplicated on left + right)
+    expect(begBars[0].filter((id) => id === 'beginner_nimble_step')).toHaveLength(1);
+
+    // Class default bottom-right dodge slot for 1st/2nd jobs leaves upper-right Slot 5 open
     expect(getDefaultMovementSlots('knight', 2, null, 0)).toEqual(['beginner_nimble_step', '']);
     expect(getDefaultMovementSlots('knight', 15, null, 1)).toEqual(['beginner_nimble_step', '']);
-    expect(getDefaultMovementSlots('ranger', 15, null, 1)).toEqual([
-      'ranger_dodge_roll',
-      'beginner_nimble_step'
-    ]);
-    expect(getDefaultMovementSlots('ranger', 35, 'sniper', 2)).toEqual([
-      'ranger_dodge_roll',
-      'beginner_nimble_step'
-    ]);
-    expect(getDefaultMovementSlots('wizard', 15, null, 1)).toEqual([
-      'wizard_blink',
-      'beginner_nimble_step'
-    ]);
+    expect(getDefaultMovementSlots('ranger', 15, null, 1)).toEqual(['ranger_dodge_roll', '']);
+    expect(getDefaultMovementSlots('ranger', 35, 'sniper', 2)).toEqual(['ranger_dodge_roll', '']);
+    expect(getDefaultMovementSlots('wizard', 15, null, 1)).toEqual(['wizard_blink', '']);
 
-    // Strictly movement abilities (Step, Roll, Arcane Blink) qualify
-    expect(isMovementSlotSpell(SPELLS.beginner_nimble_step)).toBe(true);
-    expect(isMovementSlotSpell(SPELLS.ranger_dodge_roll)).toBe(true);
-    expect(isMovementSlotSpell(SPELLS.wizard_blink)).toBe(true);
+    // 1st Job defaults also avoid duplicating class dodge in left arc
+    const wizBars = getDefaultActionBars('wizard', 15, undefined, null, 1);
+    expect(wizBars[0]).toEqual(['wizard_arcane_bolt', '', 'wizard_frost_nova', 'wizard_blink', '']);
+    const bowBars = getDefaultActionBars('ranger', 15, undefined, null, 1);
+    expect(bowBars[0]).toEqual(['ranger_piercing_shot', '', 'ranger_volley', 'ranger_dodge_roll', '']);
 
-    // Defensive, buff, and offensive spells must NOT qualify for Movement Slots
-    expect(isMovementSlotSpell(SPELLS.knight_shield_block)).toBe(false);
-    expect(isMovementSlotSpell(SPELLS.wizard_mana_barrier)).toBe(false);
-    expect(isMovementSlotSpell(SPELLS.ranger_shadowstep)).toBe(false);
-    expect(isMovementSlotSpell(SPELLS.ranger_wind_haste)).toBe(false);
-    expect(isMovementSlotSpell(SPELLS.warden_shadow_veil)).toBe(false);
-    expect(isMovementSlotSpell(SPELLS.knight_radiant_cleave)).toBe(false);
-    expect(isMovementSlotSpell(SPELLS.wizard_arcane_bolt)).toBe(false);
+    // All 5 action bar slots accept ANY unlocked offensive, defensive, utility, movement, or consumable entry
+    expect(isValidActionBarSlot('beginner_nimble_step', 'wizard', 15, null, 1)).toBe(true);
+    expect(isValidActionBarSlot('wizard_blink', 'wizard', 15, null, 1)).toBe(true);
+    expect(isValidActionBarSlot('wizard_arcane_bolt', 'wizard', 15, null, 1)).toBe(true);
+    expect(isValidActionBarSlot('wizard_mana_barrier', 'wizard', 15, null, 1)).toBe(true);
+    expect(isValidActionBarSlot('item:health_potion', 'wizard', 15, null, 1)).toBe(true);
+    expect(isValidActionBarSlot('knight_shield_block', 'knight', 15, null, 1)).toBe(true);
+    expect(isValidActionBarSlot('knight_shield_block', 'wizard', 15, null, 1)).toBe(false);
+
+    // Legacy 3-slot + movementSlots save migrates cleanly to 5-slot bars and deduplicates legacy Beginner Step
+    const legacyBeginner = createNewPlayer('LegacyNewbie', 'knight');
+    legacyBeginner.actionBars = [
+      ['beginner_pebble_toss', 'beginner_nimble_step', 'beginner_quick_patch'],
+      ['', '', '']
+    ];
+    legacyBeginner.movementSlots = ['beginner_nimble_step', ''];
+    normalizeActionBars(legacyBeginner);
+    expect(legacyBeginner.actionBars).toEqual([
+      ['beginner_pebble_toss', '', 'beginner_quick_patch', 'beginner_nimble_step', ''],
+      ['', '', '', '', '']
+    ]);
   });
 
   it('clamps variable movement pull distance ratios safely while defaulting quick-taps to full range', () => {

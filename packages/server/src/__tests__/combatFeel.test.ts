@@ -904,7 +904,7 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     expect(hero.combatAction?.kind).toBe('paladin_cut');
   });
 
-  it('keeps dedicated right-side Movement Slots castable across all bar swaps and scales Blink and Step distance by pull distanceRatio', async () => {
+  it('allows any ability or item in right-side Slots 4 & 5, swaps all 5 slots when toggling Action Bars, and scales Blink and Step distance by pull distanceRatio', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
@@ -916,37 +916,51 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     wiz.maxMp = 200;
     wiz.x = 12;
     wiz.y = 9;
-    // Strip ALL movement spells off Action Bars so only dedicated movementSlots hold them!
-    wiz.actionBars = [
-      ['wizard_arcane_bolt', 'wizard_frost_nova', ''],
-      ['beginner_quick_patch', '', '']
-    ];
-    wiz.equippedSpells = ['wizard_arcane_bolt', 'wizard_frost_nova'];
-    wiz.movementSlots = ['wizard_blink', 'beginner_nimble_step'];
 
-    // set_movement_slots accepts strictly movement abilities and filters out offensive AND defensive non-movement spells
+    // Bind non-movement abilities & items into right-side Slots 4 & 5 on Bar 2, and movement abilities on Bar 1
     world.handleMessage(
       wiz.id,
-      { type: 'set_movement_slots', movementSlots: ['wizard_blink', 'wizard_arcane_bolt'] },
+      {
+        type: 'set_action_bars',
+        actionBars: [
+          ['wizard_arcane_bolt', 'wizard_frost_nova', '', 'wizard_blink', 'beginner_nimble_step'],
+          ['beginner_quick_patch', '', '', 'wizard_mana_barrier', 'item:health_potion']
+        ],
+        activeActionBar: 0
+      },
       1000
     );
-    expect(wiz.movementSlots).toEqual(['wizard_blink', '']);
-
-    world.handleMessage(
-      wiz.id,
-      { type: 'set_movement_slots', movementSlots: ['wizard_blink', 'wizard_mana_barrier'] },
-      1050
-    );
-    expect(wiz.movementSlots).toEqual(['wizard_blink', '']);
-
-    world.handleMessage(
-      wiz.id,
-      { type: 'set_movement_slots', movementSlots: ['wizard_blink', 'beginner_nimble_step'] },
-      1100
-    );
+    expect(wiz.actionBars).toEqual([
+      ['wizard_arcane_bolt', 'wizard_frost_nova', '', 'wizard_blink', 'beginner_nimble_step'],
+      ['beginner_quick_patch', '', '', 'wizard_mana_barrier', 'item:health_potion']
+    ]);
     expect(wiz.movementSlots).toEqual(['wizard_blink', 'beginner_nimble_step']);
 
-    // Short pull (0.4x) Arcane Blink from dedicated Move Slot 1 teleports ~40% distance
+    // Toggling to Bar 2 swaps ALL 5 slots including right-side Slots 4 & 5 (mirrored in movementSlots)
+    world.handleMessage(wiz.id, { type: 'set_active_action_bar', index: 1 }, 1050);
+    expect(wiz.activeActionBar).toBe(1);
+    expect(wiz.movementSlots).toEqual(['wizard_mana_barrier', 'item:health_potion']);
+
+    // Legacy set_movement_slots shim also accepts offensive/defensive abilities into active bar Slots 4 & 5
+    world.handleMessage(
+      wiz.id,
+      { type: 'set_movement_slots', movementSlots: ['wizard_arcane_bolt', 'wizard_mana_barrier'] },
+      1080
+    );
+    expect(wiz.actionBars?.[1]).toEqual([
+      'beginner_quick_patch',
+      '',
+      '',
+      'wizard_arcane_bolt',
+      'wizard_mana_barrier'
+    ]);
+
+    // Toggle back to Bar 1 and verify Slots 4 & 5 restore to Bar 1's bindings
+    world.handleMessage(wiz.id, { type: 'set_active_action_bar', index: 0 }, 1100);
+    expect(wiz.activeActionBar).toBe(0);
+    expect(wiz.movementSlots).toEqual(['wizard_blink', 'beginner_nimble_step']);
+
+    // Short pull (0.4x) Arcane Blink from Slot 4 teleports ~40% distance
     const blinkStartX = wiz.x;
     world.handleMessage(
       wiz.id,
