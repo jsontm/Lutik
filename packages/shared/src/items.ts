@@ -957,7 +957,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'hp_pot',
-    description: 'Restores 70 HP instantly.',
+    description: 'Minor early healing draught (+70 HP). Cooked food heals far more in your Food Quickslot (Q).',
     sellValue: 12,
     stackable: true,
     healHp: 70
@@ -969,7 +969,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'mp_pot',
-    description: 'Restores 60 MP instantly.',
+    description: 'Crafted mana potion (Herblore Lv.1). Restores 60 MP instantly — bind to your MP Quickslot (E).',
     sellValue: 12,
     stackable: true,
     healMp: 60
@@ -2032,7 +2032,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'rare'
   },
 
-  // Cooked Foods (Bindable to Q / E Quick Consumable Slots & Action Bars!)
+  // Cooked Foods (Primary HP healing — bind to Food Quickslot Q!)
   grilled_perch: {
     id: 'grilled_perch',
     name: 'Grilled Silver Perch',
@@ -2040,7 +2040,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'food',
-    description: 'Restores 95 HP instantly (stronger than a Crimson Potion).',
+    description: 'Restores 95 HP instantly (stronger than a Crimson Potion) — bind to your Food Quickslot (Q).',
     sellValue: 22,
     stackable: true,
     healHp: 95,
@@ -2318,7 +2318,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'whetstone',
-    description: 'Hones your weapon for 90s: +14 ATK/MAG & +10% Crit Chance. Bindable to Q/E.',
+    description: 'Hones your weapon for 90s: +14 ATK/MAG & +10% Crit Chance. Use straight from your Bag.',
     sellValue: 45,
     stackable: true,
     foodBuff: {
@@ -2663,7 +2663,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'epic'
   },
 
-  // === Herblore Elixirs (Bindable to Q/E & Action Bars!) ===
+  // === Herblore Stat-Buff Elixirs (Drink straight from Bag/Inventory — no Q/E slots!) ===
   elixir_might: {
     id: 'elixir_might',
     name: 'Elixir of Might',
@@ -2671,7 +2671,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'elixir',
-    description: 'Brewed Sunleaf draught: +12 ATK & +6% Crit Chance for 90s. Bindable to Q/E.',
+    description: 'Brewed Sunleaf stat-buff draught: +12 ATK & +6% Crit Chance for 90s. Drink straight from your Bag.',
     sellValue: 30,
     stackable: true,
     foodBuff: {
@@ -3700,7 +3700,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 10,
     baseStats: {},
     icon: 'potion_mp',
-    description: 'Potent 1st Job arcane vial recovering 165 MP instantly.',
+    description: 'Potent crafted arcane vial recovering 165 MP instantly — bind to your MP Quickslot (E).',
     sellValue: 42,
     stackable: true,
     healMp: 165,
@@ -3713,7 +3713,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 24,
     baseStats: {},
     icon: 'potion_hp',
-    description: 'Masterwork crimson elixir recovering 420 HP instantly for endgame raids and Caldera delves.',
+    description: 'Masterwork crimson draught recovering 420 HP instantly (bindable to Q alongside Food).',
     sellValue: 95,
     stackable: true,
     healHp: 420,
@@ -3726,7 +3726,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 24,
     baseStats: {},
     icon: 'potion_mp',
-    description: 'Masterwork azure elixir recovering 310 MP instantly for prolonged endgame combat.',
+    description: 'Masterwork crafted azure vial recovering 310 MP instantly — bind to your MP Quickslot (E).',
     sellValue: 95,
     stackable: true,
     healMp: 310,

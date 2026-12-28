@@ -389,7 +389,12 @@ export function resolveStarfallTutorialBeacon(
     case 'gather_herb':
       return findNearestNode('herb_patch', 'Sunleaf Herb', 'Forage Herb', '#4ade80');
     case 'brew_elixir':
-      return findNearestNode('cauldron', 'Alchemy Cauldron', 'Brew Elixir', '#c084fc');
+      return findNearestNode(
+        'cauldron',
+        'Alchemy Cauldron',
+        stage.id === 'brew_first_mana_potion' ? 'Brew MP Potion' : 'Brew Elixir',
+        stage.id === 'brew_first_mana_potion' ? '#38bdf8' : '#c084fc'
+      );
     case 'gather_essence':
       return findNearestNode('rune_essence_rock', 'Rune Monolith', 'Gather Essence', '#38bdf8');
     case 'craft_rune':

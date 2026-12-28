@@ -370,7 +370,8 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     }
 
     const session = getLocalPlaytestSession();
-    expect(session.characters.length).toBe(13);
+    expect(session.characters.length).toBe(14);
+    expect(session.characters.some((c) => c.id === 'pt_starfall_brew')).toBe(true);
     expect(session.account.maxCharacterSlots).toBe(15);
     expect(session.account.email).toContain('10× XP');
     const angler = session.characters.find((c) => c.name === 'LakeAngler');

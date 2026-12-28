@@ -1,4 +1,4 @@
-import { BASIC_ATTACKS, ITEM_TEMPLATES, RARITY_TABLE, SPELLS, type ActiveBuff, type ClassId, type PlayerState } from '@lutik/shared';
+import { BASIC_ATTACKS, getConsumableQuickSlotRole, ITEM_TEMPLATES, RARITY_TABLE, SPELLS, type ActiveBuff, type ClassId, type PlayerState } from '@lutik/shared';
 import { getItemSpriteDataUrl } from '../itemSprites';
 
 export interface AbilityVisual {
@@ -625,11 +625,16 @@ export interface ConsumableTheme {
   fg: string;
 }
 
-export function getConsumableTheme(templateId: string): ConsumableTheme {
-  if (templateId === 'health_potion') {
+export function getConsumableTheme(templateId: string, slotHint?: 'hp' | 'mp'): ConsumableTheme {
+  if (!templateId) {
+    return slotHint === 'mp'
+      ? { bg: '#162447', bg2: '#233b72', rim: '#7aa7e6', fg: '#dbeafe' }
+      : { bg: '#3e2716', bg2: '#6b4222', rim: '#dfb473', fg: '#fef3c7' };
+  }
+  if (templateId === 'health_potion' || templateId === 'greater_health_potion' || templateId === 'supreme_health_potion') {
     return { bg: '#7f1d1d', bg2: '#dc2626', rim: '#fca5a5', fg: '#ffe4e6' };
   }
-  if (templateId === 'mana_potion') {
+  if (templateId === 'mana_potion' || templateId === 'greater_mana_potion' || templateId === 'supreme_mana_potion') {
     return { bg: '#1e3a8a', bg2: '#2563eb', rim: '#93c5fd', fg: '#e0f2fe' };
   }
   const tpl = ITEM_TEMPLATES[templateId];
@@ -650,7 +655,8 @@ export function getConsumableTheme(templateId: string): ConsumableTheme {
 export function getAllBindableConsumables(): AbilityVisual[] {
   const list: AbilityVisual[] = [];
   for (const tpl of Object.values(ITEM_TEMPLATES)) {
-    if (tpl.kind !== 'consumable') continue;
+    const role = getConsumableQuickSlotRole(tpl.id);
+    if (role !== 'food_hp' && role !== 'mp_potion') continue;
     const vis = getAbilityVisual(`item:${tpl.id}`);
     if (vis) list.push(vis);
   }

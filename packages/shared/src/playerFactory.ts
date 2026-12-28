@@ -15,7 +15,7 @@ import {
 } from './maps.js';
 import { STARFALL_FIRST_QUEST_ID } from './quests.js';
 import { findNearestWalkablePos, isBoxWalkable, isTileWalkable } from './zoneMetadata.js';
-import { getQuickConsumableSlots } from './skilling.js';
+import { getConsumableQuickSlotRole, getQuickConsumableSlots } from './skilling.js';
 import {
   DEFAULT_CORE_STATS,
   getPlayerCoreStats,
@@ -66,7 +66,8 @@ export const BINDABLE_ACTION_ITEMS = new Set(['item:health_potion', 'item:mana_p
 export function isBindableActionItem(entry: string): boolean {
   if (!entry.startsWith('item:')) return false;
   const tplId = entry.slice('item:'.length);
-  return ITEM_TEMPLATES[tplId]?.kind === 'consumable';
+  const role = getConsumableQuickSlotRole(tplId);
+  return role === 'food_hp' || role === 'mp_potion';
 }
 
 export function isValidActionBarSlot(
@@ -729,10 +730,9 @@ export function createNewPlayer(
     weapon: createItemInstance(cls.beginnerWeaponId, { id: generateId(), rarity: 'common' })
   };
 
-  // First Fishing Pole, Woodcutting Axe & Pickaxe are earned through quests
+  // First Fishing Pole, Woodcutting Axe & Pickaxe are earned through quests.
+  // Cooked Food (HP Quickslot Q), Crafted Mana Potions (MP Quickslot E) & Stat-Buff Elixirs (Bag) are crafted on Starfall Island!
   const inventory = [
-    createItemInstance('health_potion', { id: generateId(), quantity: 4 }),
-    createItemInstance('mana_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('starlight_stone', { id: generateId(), quantity: 3 }),
     createItemInstance('safe_charm', { id: generateId(), quantity: 1 }),
     createItemInstance('town_return_scroll', { id: generateId(), quantity: 1 })
@@ -835,7 +835,7 @@ export function createNewPlayer(
     actionBars: defaultBars,
     activeActionBar: 0,
     movementSlots: [defaultBars[0][3] ?? '', defaultBars[0][4] ?? ''],
-    quickConsumables: ['health_potion', 'mana_potion'],
+    quickConsumables: ['', ''],
     quests: startOnTutorial
       ? {
           [STARFALL_FIRST_QUEST_ID]: {

@@ -72,6 +72,7 @@ import {
   getQuestProgress,
   getQuestStatus,
   getQuestUnlockLabel,
+  getConsumableQuickSlotRole,
   getQuickConsumableSlots,
   getRequiredQuestUnlockForTemplate,
   getSecondJobSpellsForClass,
@@ -1155,7 +1156,7 @@ function renderCraftIngredientChips(
 export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
   const cookSk = player.skills.cooking;
-  const [slotQ, slotE] = getQuickConsumableSlots(player);
+  const [slotQ] = getQuickConsumableSlots(player);
   const hasMirrorlakeDiary = hasDiaryPerk(player, 'mirrorlake_fish_and_hearth');
   const isStarlightHearth = player.zoneId === 'starlight_cove';
   const stationTier = ctx.cookingStationTier ?? 2;
@@ -1262,7 +1263,6 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     const effCookMs = computeStationCraftDurationMs(selectedRec.cookDurationMs, cookSk.level, selectedRec.reqLevel);
     const cookSec = (effCookMs / 1000).toFixed(1).replace(/\.0$/, '');
     const isBoundQ = slotQ === selectedRec.outputTemplateId;
-    const isBoundE = slotE === selectedRec.outputTemplateId;
     const batchMax = Math.min(MAX_STATION_CRAFT_BATCH, maxCraft);
 
     const metaPillsHtml = `
@@ -1295,8 +1295,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
       ${
         ownedOut > 0
           ? `<div class="craft-bind-row">
-               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-cook-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>
-               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-cook-bind="1:${selectedRec.outputTemplateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>
+               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-cook-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Food Q ✓' : 'Bind Food (Q)'}</button>
              </div>`
           : ''
       }
@@ -1778,8 +1777,9 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
     const maxCraft = getRecipeMaxCraftable(player, selectedRec.ingredients);
     const ownedOut = getConsumableQuantity(player, selectedRec.outputTemplateId);
     const canBrew = unlocked && maxCraft >= 1;
-    const isBoundQ = slotQ === selectedRec.outputTemplateId;
-    const isBoundE = slotE === selectedRec.outputTemplateId;
+    const outRole = outTpl?.kind === 'consumable' ? getConsumableQuickSlotRole(selectedRec.outputTemplateId) : null;
+    const isBoundQ = outRole === 'food_hp' && slotQ === selectedRec.outputTemplateId;
+    const isBoundE = outRole === 'mp_potion' && slotE === selectedRec.outputTemplateId;
     const effBrewMs = computeStationCraftDurationMs(getHerbloreRecipeDurationMs(selectedRec), herbSk.level, selectedRec.reqLevel);
     const brewSec = (effBrewMs / 1000).toFixed(1).replace(/\.0$/, '');
     const batchMax = Math.min(MAX_STATION_CRAFT_BATCH, maxCraft);
@@ -1789,7 +1789,25 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
         ${unlocked ? `Lv.${selectedRec.reqLevel}` : `Req Lv.${selectedRec.reqLevel}`}
       </span>
       <span class="craft-meta-pill">${brewSec}s/ea • +${selectedRec.xp} XP</span>
+      ${
+        outRole === 'mp_potion'
+          ? '<span class="craft-meta-pill" style="color:#93c5fd;">MP Quickslot (E)</span>'
+          : outRole === 'food_hp'
+            ? '<span class="craft-meta-pill" style="color:#fca5a5;">HP Quickslot (Q)</span>'
+            : '<span class="craft-meta-pill" style="color:#86efac;">Drink from Bag</span>'
+      }
     `;
+
+    const bindRowHtml =
+      outRole === 'mp_potion' && ownedOut > 0
+        ? `<div class="craft-bind-row">
+             <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-craft-bind="1:${selectedRec.outputTemplateId}">${isBoundE ? 'MP E ✓' : 'Bind MP (E)'}</button>
+           </div>`
+        : outRole === 'food_hp' && ownedOut > 0
+          ? `<div class="craft-bind-row">
+               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-craft-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Food Q ✓' : 'Bind Food/HP (Q)'}</button>
+             </div>`
+          : '';
 
     const actionsHtml = `
       <div class="craft-action-row">
@@ -1805,14 +1823,7 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
             : ''
         }
       </div>
-      ${
-        ownedOut > 0 && outTpl?.kind === 'consumable'
-          ? `<div class="craft-bind-row">
-               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-craft-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>
-               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-craft-bind="1:${selectedRec.outputTemplateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>
-             </div>`
-          : ''
-      }
+      ${bindRowHtml}
     `;
 
     inspectorHtml = renderCraftInspector({
@@ -1901,7 +1912,6 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
 export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
   const rcSk = player.skills.runecrafting ?? { level: 1, xp: 0, xpToNext: 55 };
-  const [slotQ, slotE] = getQuickConsumableSlots(player);
 
   const prevListScroll = container.querySelector<HTMLElement>('.craft-bench-list')?.scrollTop ?? 0;
 
@@ -1976,8 +1986,6 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     const ownedOut = getConsumableQuantity(player, selectedRec.outputTemplateId);
     const canCraft = unlocked && maxCraft >= 1;
     const qtySuffix = selectedRec.outputQuantity && selectedRec.outputQuantity > 1 ? ` ×${selectedRec.outputQuantity}` : '';
-    const isBoundQ = slotQ === selectedRec.outputTemplateId;
-    const isBoundE = slotE === selectedRec.outputTemplateId;
     const effRcMs = computeStationCraftDurationMs(
       getRunecraftingRecipeDurationMs(selectedRec),
       rcSk.level,
@@ -1991,6 +1999,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
         ${unlocked ? `Lv.${selectedRec.reqLevel}` : `Req Lv.${selectedRec.reqLevel}`}
       </span>
       <span class="craft-meta-pill">${rcSec}s/ea • +${selectedRec.xp} XP</span>
+      <span class="craft-meta-pill" style="color:#c4b5fd;">Use from Bag</span>
     `;
 
     const actionsHtml = `
@@ -2007,14 +2016,6 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
             : ''
         }
       </div>
-      ${
-        ownedOut > 0 && outTpl?.kind === 'consumable'
-          ? `<div class="craft-bind-row">
-               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-craft-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>
-               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-craft-bind="1:${selectedRec.outputTemplateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>
-             </div>`
-          : ''
-      }
     `;
 
     inspectorHtml = renderCraftInspector({

@@ -4833,8 +4833,17 @@ function useQuickConsumable(slotIndex: 0 | 1): void {
   if (!selfPlayer) return;
   const slots = getQuickConsumableSlots(selfPlayer);
   const templateId = slots[slotIndex];
-  if (!templateId) return;
   const btn = slotIndex === 0 ? btnHpPot : btnMpPot;
+  if (!templateId) {
+    flashButtonUse(btn, 140);
+    showToast(
+      slotIndex === 0
+        ? 'Food Quickslot (Q) is empty — cook fish and bind Food in your Bag!'
+        : 'MP Quickslot (E) is empty — brew Sapphire Potions at an Alchemy Cauldron and bind in your Bag!',
+      'info'
+    );
+    return;
+  }
   flashButtonUse(btn);
   network.send({ type: 'use_item', itemId: templateId });
 }
@@ -6752,7 +6761,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
       const target = ev.target as HTMLElement | null;
-      if (target?.closest('[data-smith-tier], [data-smith-slot], [data-select-recipe], [data-herb-cat], #btn-craftable-only, #btn-smith-my-class')) {
+      if (target?.closest('[data-smith-tier], [data-smith-slot], [data-select-recipe], [data-herb-cat], [data-craft-bind], [data-cook-bind], #btn-craftable-only, #btn-smith-my-class')) {
         scheduleTutorialArrowSync(true);
       }
     });
@@ -7602,18 +7611,33 @@ function renderOpenModal(force: boolean): void {
 }
 
 function syncQuickSlotButton(btn: HTMLButtonElement, iconEl: HTMLElement, countEl: HTMLElement, keyLabel: string, templateId: string, qty: number): void {
-  const tpl = ITEM_TEMPLATES[templateId];
-  const theme = getConsumableTheme(templateId);
+  const isMpSlot = keyLabel === 'E';
+  const tpl = templateId ? ITEM_TEMPLATES[templateId] : null;
+  const theme = getConsumableTheme(templateId, isMpSlot ? 'mp' : 'hp');
   btn.style.background = `radial-gradient(circle at 30% 25%, ${theme.bg2} 0%, ${theme.bg} 84%)`;
   btn.style.borderColor = theme.rim;
   btn.style.color = theme.fg;
-  btn.title = tpl ? `${tpl.name} (${keyLabel}) — ${tpl.description}` : `Quick Slot ${keyLabel}`;
+  if (!tpl) {
+    btn.title = isMpSlot
+      ? 'MP Quickslot (E) — Empty. Brew Sapphire Potions at an Alchemy Cauldron and bind them in your Bag!'
+      : 'Food Quickslot (Q) — Empty. Cook fish and bind Food in your Bag for 1-tap HP healing!';
+    const emptyKey = `__empty_${keyLabel}`;
+    if (iconEl.dataset.tplId !== emptyKey) {
+      iconEl.dataset.tplId = emptyKey;
+      iconEl.innerHTML = `<span class="flask-empty-tag">${isMpSlot ? 'MP' : 'FOOD'}</span>`;
+    }
+    countEl.textContent = '—';
+    btn.classList.add('empty-flask', 'is-unbound');
+    return;
+  }
+  btn.title = `${tpl.name} (${keyLabel}) — ${tpl.description}`;
   const spriteSrc = getItemSpriteDataUrl(templateId);
   if (iconEl.dataset.tplId !== templateId) {
     iconEl.dataset.tplId = templateId;
     iconEl.innerHTML = `<img src="${spriteSrc}" alt="" class="flask-item-sprite" draggable="false" />`;
   }
   countEl.textContent = String(qty);
+  btn.classList.remove('is-unbound');
   btn.classList.toggle('empty-flask', qty <= 0);
 }
 
@@ -8879,7 +8903,7 @@ function updateHud(): void {
               ? 'Smelt'
               : 'Smith'
             : bestNode.kind === 'cauldron'
-              ? 'Brew Elixirs'
+              ? 'Brew Potions'
               : bestNode.kind === 'rune_altar'
                 ? 'Attune Runes'
                 : bestNode.kind === 'herb_patch'

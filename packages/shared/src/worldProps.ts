@@ -921,10 +921,10 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   tutorial_ruins: [
     // Illuminated arcane floor circle in Talia's southern sanctuary (ground layer — walkable!)
     { kind: 'arcane_circle', x: 15.0, y: 16.0, groundLayer: true, scaleTiles: 3 },
-    { kind: 'ruin_pillar', x: 9.4, y: 14.4 },
-    { kind: 'ruin_pillar', x: 22.6, y: 14.4 },
-    { kind: 'arcane_crystal', x: 10.6, y: 14.8 },
-    { kind: 'arcane_crystal', x: 21.4, y: 14.8 },
+    { kind: 'ruin_pillar', x: 9.2, y: 14.4 },
+    { kind: 'ruin_pillar', x: 23.4, y: 14.4 },
+    { kind: 'arcane_crystal', x: 10.4, y: 14.8 },
+    { kind: 'arcane_crystal', x: 22.2, y: 14.6 },
     { kind: 'herb_shelf', x: 14.2, y: 13.8 },
     { kind: 'spell_pedestal', x: 18.2, y: 13.8 },
     { kind: 'waymarker', x: 13.6, y: 12.6 },

@@ -1502,7 +1502,8 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.x = 10;
     knight.y = 10;
 
-    // Fill backpack to exact MAX_INVENTORY_SIZE (keeping starter health_potion stack in bag)
+    // Seed one health_potion stack, then fill backpack to exact MAX_INVENTORY_SIZE
+    knight.inventory.push(createItemInstance('health_potion', { id: 'seed_hp_pot', quantity: 2 }));
     while (knight.inventory.length < MAX_INVENTORY_SIZE) {
       knight.inventory.push(createItemInstance('iron_coif', { id: `fill_${knight.inventory.length}`, rarity: 'common' }));
     }
@@ -1511,7 +1512,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const coif = createItemInstance('iron_coif', { id: 'drop_coif', rarity: 'rare' });
     const potion = createItemInstance('health_potion', { id: 'drop_pot', quantity: 1 });
     expect(canFitItemInInventory(knight, coif)).toBe(false);
-    expect(canFitItemInInventory(knight, potion)).toBe(true); // stacks onto existing starter health_potion!
+    expect(canFitItemInInventory(knight, potion)).toBe(true); // stacks onto existing health_potion!
 
     const valenZone = (
       world as unknown as {
@@ -1612,13 +1613,14 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('AnglerHero', 'ranger', (m) => msgs.push(m));
 
-    // Starter hero starts with Lv.1 life skills & Q/E potions (first pole & axe are earned via quests)
+    // Starter hero starts with Lv.1 life skills, zero free starter potions & empty Food (Q) / MP (E) quickslots!
     expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(false);
     expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(false);
+    expect(hero.inventory.some((i) => i.templateId === 'health_potion' || i.templateId === 'mana_potion')).toBe(false);
     expect(hero.skills.fishing.level).toBe(1);
     expect(hero.skills.woodcutting.level).toBe(1);
     expect(hero.skills.cooking.level).toBe(1);
-    expect(getQuickConsumableSlots(hero)).toEqual(['health_potion', 'mana_potion']);
+    expect(getQuickConsumableSlots(hero)).toEqual(['', '']);
 
     // Unlock starter skilling tools & quests to test gathering/cooking loop directly
     hero.quests = {
@@ -1772,22 +1774,35 @@ describe('Lutik MMORPG Core Systems', () => {
     const carp = createItemInstance('golden_carp_feast', { id: 'food_carp', quantity: 2 });
     knight.inventory.push(perch, stew, carp);
 
-    // 1. Bind cooked foods to Q & E quick consumable slots (and reject non-consumables cleanly)
+    // 1. Bind cooked food to Food Quickslot (Q) & crafted MP potion to MP Quickslot (E)
+    const mpPot = createItemInstance('mana_potion', { id: 'pot_mp', quantity: 2 });
+    const hpPot = createItemInstance('health_potion', { id: 'pot_hp', quantity: 2 });
+    const mightElixir = createItemInstance('elixir_might', { id: 'elx_might', quantity: 2 });
+    knight.inventory.push(mpPot, hpPot, mightElixir);
+
     world.handleMessage(
       knight.id,
-      { type: 'set_quick_consumables', slots: ['grilled_perch', 'starlight_salmon_stew'] },
+      { type: 'set_quick_consumables', slots: ['grilled_perch', 'mana_potion'] },
       1000
     );
-    expect(knight.quickConsumables).toEqual(['grilled_perch', 'starlight_salmon_stew']);
-    expect(getQuickConsumableSlots(knight)).toEqual(['grilled_perch', 'starlight_salmon_stew']);
+    expect(knight.quickConsumables).toEqual(['grilled_perch', 'mana_potion']);
+    expect(getQuickConsumableSlots(knight)).toEqual(['grilled_perch', 'mana_potion']);
 
-    // Non-consumable template falls back safely to default potion
+    // Non-consumable templates and inventory-only buff elixirs are cleanly rejected without overwriting valid slots!
     world.handleMessage(
       knight.id,
-      { type: 'set_quick_consumables', slots: ['oak_log', 'starlight_salmon_stew'] },
+      { type: 'set_quick_consumables', slots: ['oak_log', 'elixir_might'] },
       1050
     );
-    expect(knight.quickConsumables).toEqual(['health_potion', 'starlight_salmon_stew']);
+    expect(knight.quickConsumables).toEqual(['grilled_perch', 'mana_potion']);
+
+    // Cross-slot binds (MP potion in Q or Food in E) are also rejected cleanly!
+    world.handleMessage(
+      knight.id,
+      { type: 'set_quick_consumables', slots: ['mana_potion', 'grilled_perch'] },
+      1060
+    );
+    expect(knight.quickConsumables).toEqual(['grilled_perch', 'mana_potion']);
 
     // Action bar also accepts custom cooked food binds (item:<templateId>) in any of the 5 slots
     world.handleMessage(
@@ -1795,7 +1810,7 @@ describe('Lutik MMORPG Core Systems', () => {
       {
         type: 'set_action_bars',
         actionBars: [
-          ['beginner_pebble_toss', 'item:grilled_perch', 'item:starlight_salmon_stew', 'beginner_nimble_step', ''],
+          ['beginner_pebble_toss', 'item:grilled_perch', 'item:mana_potion', 'beginner_nimble_step', ''],
           ['', '', '', '', '']
         ],
         activeActionBar: 0
@@ -1805,7 +1820,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(knight.actionBars?.[0]).toEqual([
       'beginner_pebble_toss',
       'item:grilled_perch',
-      'item:starlight_salmon_stew',
+      'item:mana_potion',
       'beginner_nimble_step',
       ''
     ]);
@@ -1816,9 +1831,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const derivedStats = computePlayerStats(knight, 1180);
     knight.maxHp = derivedStats.maxHp;
     knight.maxMp = derivedStats.maxMp;
-    const starterPot = knight.inventory.find((i) => i.templateId === 'health_potion')!;
     knight.hp = 50;
-    world.handleMessage(knight.id, { type: 'use_item', itemId: starterPot.id }, 1180);
+    world.handleMessage(knight.id, { type: 'use_item', itemId: hpPot.id }, 1180);
     const potHealed = knight.hp - 50;
 
     knight.hp = 50;
@@ -3678,12 +3692,14 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.gold).toBe(goldBeforeLoot + 45);
     expect(valenZone.loot.has(lootId)).toBe(false);
 
-    // 6. Companion Auto-Feed automatically uses bound Q-slot Health Potion when HP <= 35%!
+    // 6. Companion Auto-Feed automatically feeds bound Q-slot Food (Grilled Perch) when HP <= 35%!
+    hero.inventory.push(createItemInstance('grilled_perch', { id: 'pet_food_perch', quantity: 3 }));
+    world.handleMessage(hero.id, { type: 'set_quick_consumables', slots: ['grilled_perch', ''] }, 4650);
     hero.hp = Math.floor(hero.maxHp * 0.25);
-    const potsBefore = hero.inventory.find((i) => i.templateId === 'health_potion')!.quantity;
+    const foodBefore = hero.inventory.find((i) => i.templateId === 'grilled_perch')!.quantity;
     world.tick(4700);
     expect(hero.hp).toBeGreaterThan(Math.floor(hero.maxHp * 0.25));
-    expect(hero.inventory.find((i) => i.templateId === 'health_potion')!.quantity).toBe(potsBefore - 1);
+    expect(hero.inventory.find((i) => i.templateId === 'grilled_perch')!.quantity).toBe(foodBefore - 1);
 
     // 7. Rare OSRS Trophy Pet Drop (Ember Hearth Fox while cooking with rng = 0.005 < 0.012!)
     const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;

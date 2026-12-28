@@ -1057,7 +1057,7 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     });
     const bindBtnTarget = resolveStarfallCoachTarget(mkCtx(bindPlayer, 'tutorial_grove', 'inventory', bagWin));
     expect(bindBtnTarget?.element).toBe(bindQBtn);
-    expect(bindBtnTarget?.arrowTag).toBe('Bind Q');
+    expect(bindBtnTarget?.arrowTag).toBe('Bind Food');
 
     // 3. equip_taggart_pickaxe → highlights Equip Pickaxe in Character → Belt
     installFakeDom({});
@@ -1087,7 +1087,7 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     );
     expect(pickTarget?.element).toBe(equipPickBtn);
 
-    // 4. Desktop Bag list-view inline Bind Q button (when no .equip-stat-tooltip popup exists!)
+    // 4. Desktop Bag list-view inline Bind Food (Q) button (when no .equip-stat-tooltip popup exists!)
     const inlineBindQ = makeStubEl({ rect: { left: 880, top: 220, width: 64, height: 26 } });
     const desktopBagWin = makeStubEl({
       rect: { left: 780, top: 100, width: 360, height: 460 },
@@ -1099,7 +1099,34 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     installFakeDom({});
     const desktopBind = resolveStarfallCoachTarget(mkCtx(bindPlayer, 'tutorial_grove', 'inventory', desktopBagWin));
     expect(desktopBind?.element).toBe(inlineBindQ);
-    expect(desktopBind?.arrowTag).toBe('Bind Q');
+    expect(desktopBind?.arrowTag).toBe('Bind Food');
+
+    // 5. Ch. 5 bind_mp_quickslot → highlights Sapphire Potion Bind MP (E) button in Bag
+    const bindMpIdx = QUEST_DEFINITIONS.quest_tut_05_herbs_and_runes.stages.findIndex((s) => s.id === 'bind_mp_quickslot');
+    const mpBindEBtn = makeStubEl({ rect: { left: 880, top: 250, width: 72, height: 26 } });
+    const mpBagWin = makeStubEl({
+      rect: { left: 780, top: 100, width: 360, height: 460 },
+      childrenBySelector: {
+        '[data-bag-subtab="backpack"]': [backpackTab],
+        '[data-bind-quick="1:mana_potion"]': [mpBindEBtn]
+      }
+    });
+    const mpPlayer = makeTutorialPlayer({
+      zoneId: 'tutorial_ruins',
+      inventory: [
+        { id: 'mp_1', templateId: 'mana_potion', name: 'Sapphire Potion', quantity: 2 } as unknown as PlayerState['inventory'][number]
+      ],
+      quests: {
+        quest_tut_01_awakening: { status: 'completed', stage: 3 },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+        quest_tut_03_grove_survival: { status: 'completed', stage: 9 },
+        quest_tut_04_copper_and_anvil: { status: 'completed', stage: 7 },
+        quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: bindMpIdx }
+      }
+    });
+    const mpBindTarget = resolveStarfallCoachTarget(mkCtx(mpPlayer, 'tutorial_ruins', 'inventory', mpBagWin));
+    expect(mpBindTarget?.element).toBe(mpBindEBtn);
+    expect(mpBindTarget?.arrowTag).toBe('Bind MP');
   });
 
   it('guides players on Starfall Tutorial Island with explicit world arrows across all 5 Grove specialists, Ruin Glade combat trial, road crossings & sailboat', () => {
@@ -1294,6 +1321,36 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       { id: 'm_b1', templateId: 'tutorial_beetle', name: 'Starfall Beetle', x: 14, y: 4, hp: 30, maxHp: 30 } as ZoneSnapshot['monsters'][number],
       { id: 'm_w1', templateId: 'tutorial_wisp', name: 'Moss Wisp', x: 18, y: 5, hp: 25, maxHp: 25 } as ZoneSnapshot['monsters'][number]
     ];
+    const herbIdx = ruinStages.findIndex((s) => s.id === 'forage_sunleaf_herbs');
+    const herbBeacon = resolveActiveNavigationBeacon(
+      makeTutorialPlayer({
+        zoneId: 'tutorial_ruins',
+        x: 15,
+        y: 12,
+        quests: { ...baseQuestsCh5, quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: herbIdx } }
+      }),
+      ruinsMap,
+      mkSnap(ruinsMap, 5000, ruinMonsters),
+      null
+    );
+    expect(herbBeacon?.targetKind).toBe('herb_patch');
+    expect(herbBeacon?.actionTag).toBe('Forage Herb');
+
+    const brewMpIdx = ruinStages.findIndex((s) => s.id === 'brew_first_mana_potion');
+    const brewMpBeacon = resolveActiveNavigationBeacon(
+      makeTutorialPlayer({
+        zoneId: 'tutorial_ruins',
+        x: 15,
+        y: 12,
+        quests: { ...baseQuestsCh5, quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: brewMpIdx } }
+      }),
+      ruinsMap,
+      mkSnap(ruinsMap, 5000, ruinMonsters),
+      null
+    );
+    expect(brewMpBeacon?.targetKind).toBe('cauldron');
+    expect(brewMpBeacon?.actionTag).toBe('Brew MP Potion');
+
     for (const sid of ['defeat_ruin_beetles', 'defeat_ruin_wisps']) {
       const idx = ruinStages.findIndex((s) => s.id === sid);
       const p = makeTutorialPlayer({

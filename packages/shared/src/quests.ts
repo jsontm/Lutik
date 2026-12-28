@@ -3948,10 +3948,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 0,
-      gold: 25,
+      gold: 35,
       xp: 320,
-      items: [{ templateId: 'health_potion', quantity: 2 }],
-      summaryLines: ['Level Up to Lv. 2 (+5 Stat Points & +1 Ability Point)', '2× Health Potion & 25 Gold', 'Unlocks Captain Garrick’s Training Yard']
+      summaryLines: ['Level Up to Lv. 2 (+5 Stat Points & +1 Ability Point)', '35 Gold', 'Unlocks Captain Garrick’s Training Yard']
     },
     completionSummary: 'You recovered from the Dawnrunner wreck at Starfall Watchhouse and earned your first level up!'
   },
@@ -4056,18 +4055,15 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_captain',
           buttonLabel: 'Report Tidepool Cove cleared',
           npcReply:
-            'Not bad at all for a driftwood start! Take your first proper Starter Armor and these Starfall Training Gloves from my rack—put them on from your Bag, then head east into Starfall Grove. Old Reed down by the waterfall pond will get you started living off the land!'
+            'Not bad at all for a driftwood start! Take your first proper Starter Armor and these Starfall Training Gloves from my rack—put them on from your Bag, then head east into Starfall Grove. Old Reed down by the waterfall pond will teach you how to catch and cook food for real HP healing!'
         }
       }
     ],
     rewards: {
       questPoints: 0,
-      gold: 40,
+      gold: 50,
       xp: 260,
-      items: [
-        { templateId: 'starfall_training_gloves', quantity: 1 },
-        { templateId: 'health_potion', quantity: 2 }
-      ],
+      items: [{ templateId: 'starfall_training_gloves', quantity: 1 }],
       classItems: {
         knight: [{ templateId: 'squire_hauberk', quantity: 1 }],
         wizard: [{ templateId: 'initiate_robe', quantity: 1 }],
@@ -4076,7 +4072,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: [
         'Your First Starter Chest Armor (Squire Hauberk / Initiate Robe / Scout Jerkin)',
         'Starfall Training Gloves (+2 ATK/MAG, +1 DEF)',
-        '2× Health Potion, 40 Gold & 260 Hero XP',
+        '50 Gold & 260 Hero XP',
         'Road East → Starfall Grove'
       ]
     },
@@ -4096,7 +4092,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     nextQuestId: 'quest_tut_04_copper_and_anvil',
     questPoints: 0,
     shortSummary:
-      'Learn Fishing from Old Reed at the Waterfall Pond, Woodcutting & Resource Pouches from Forester Callum in the Timber Copse, and Cooking & Quickslot Food from Pip at the Lakeside Hearth.',
+      'Learn Fishing from Old Reed at the Waterfall Pond, Woodcutting & Resource Pouches from Forester Callum in the Timber Copse, and Cooking & Food Quickslot (Q) HP healing from Pip at the Lakeside Hearth.',
     startNpcId: 'npc_tut_angler',
     startNpcName: 'Old Reed the Angler',
     startZoneId: 'tutorial_grove',
@@ -4196,13 +4192,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_pip',
           buttonLabel: 'Bring Pip my fresh fish & oak logs',
           npcReply:
-            'NOW you’re talking—silver perch from Reed’s pond and dry oak from Callum’s copse! Step right up to my Hearthside Kitchen behind me and cook 2 Grilled Silver Perch—stations pull straight from your Pouches!'
+            'NOW you’re talking—silver perch from Reed’s pond and dry oak from Callum’s copse! Cooked food is your true lifeline for HP healing in Lutik. Step up to my Hearthside Kitchen behind me and cook 2 Grilled Silver Perch—stations pull straight from your Pouches!'
         }
       },
       {
         id: 'cook_hearth_meal',
         journalEntry:
-          'Step up to Pip’s Starfall Hearthside Kitchen and cook 2 Grilled Silver Perch — you can queue multiple dishes at once while your hero cooks over the coals!',
+          'Step up to Pip’s Starfall Hearthside Kitchen and cook 2 Grilled Silver Perch — cooked food is my primary HP healer in combat!',
         objectiveLabel: 'Cook 2 Grilled Perch at Pip’s Kitchen',
         objective: {
           kind: 'cook_recipe',
@@ -4213,24 +4209,31 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'bind_food_quickslot',
         journalEntry:
-          'Two sizzling Grilled Perch ready in my Backpack! Open Bag (I), find Grilled Perch, and bind it to Quickslot Q (or E) for 1-tap healing in combat.',
-        objectiveLabel: 'Bind Grilled Perch to Q/E in Bag',
+          'Two sizzling Grilled Perch ready in my Backpack! Open Bag (I), tap Grilled Silver Perch, and bind it to my Food Quickslot (Q) for instant 1-tap HP healing in combat.',
+        objectiveLabel: 'Bind Grilled Perch to Food Quickslot (Q)',
         objective: {
           kind: 'bind_quick_consumable',
-          itemTemplateIds: ['grilled_perch', 'health_potion', 'cooked_shrimp', 'roasted_trout'],
+          itemTemplateIds: [
+            'grilled_perch',
+            'seared_trout',
+            'smoked_bass',
+            'golden_carp_feast',
+            'angler_herb_skewer',
+            'boar_roast_platter'
+          ],
           targetName: 'Grilled Perch'
         }
       },
       {
         id: 'report_pip',
-        journalEntry: 'Grilled Perch cooked and bound straight to my quickslot! Show Pip before heading north to the Copper Quarry.',
+        journalEntry: 'Grilled Perch cooked and bound straight to my Food Quickslot (Q)! Show Pip before heading north to the Copper Quarry.',
         objectiveLabel: 'Speak with Pip the Camp Cook',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_pip',
-          buttonLabel: 'Show Pip my Grilled Perch',
+          buttonLabel: 'Show Pip my Food Quickslot (Q)',
           npcReply:
-            'Golden skin, quickslot bound, and spare Oak Logs tucked cleanly in your Pouch! Follow the central road north through the timber mine arch to Copper Cut Quarry—Prospector Taggart and Apprentice Bramwell will trade that stick for real forged bronze.'
+            'Golden skin, Food Quickslot (Q) loaded for instant HP healing, and spare Oak Logs tucked cleanly in your Pouch! Follow the central road north through the timber mine arch to Copper Cut Quarry—Prospector Taggart and Apprentice Bramwell will trade that stick for real forged bronze.'
         }
       }
     ],
@@ -4243,7 +4246,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 50 Gold', 'North Quarry Arch → Prospector Taggart']
     },
     completionSummary:
-      'You met Old Reed, Forester Callum, and Pip the Camp Cook across Starfall Grove—mastering your Tool Belt, Fishing, Woodcutting, Resource Pouches, Hearth Cooking, and Q/E Quickslots!'
+      'You met Old Reed, Forester Callum, and Pip the Camp Cook across Starfall Grove—mastering your Tool Belt, Fishing, Woodcutting, Resource Pouches, Hearth Cooking, and Food Quickslot (Q)!'
   },
 
   quest_tut_04_copper_and_anvil: {
@@ -4375,7 +4378,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_smith',
           buttonLabel: 'Show Bramwell my forged Bronze Weapon',
           npcReply:
-            'Look at the balance on that piece—Master Orin back in Valenhold would grin ear to ear! Take this Starfall Bronze Ring I hammered this morning (and feel free to forge a Bronze Pioneer piece before heading east to test that blade in Ruin Glade!).'
+            'Look at the balance on that piece—Master Orin back in Valenhold would grin ear to ear! Take this Starfall Bronze Ring I hammered this morning, then head east to Starfall Ruin Glade—Mystic Talia will teach you how to brew Mana Potions and combat Elixirs before you test your blade!'
         }
       }
     ],
@@ -4398,34 +4401,95 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
   quest_tut_05_herbs_and_runes: {
     id: 'quest_tut_05_herbs_and_runes',
     order: 905,
-    name: 'Starfall Ch. 5: Trial of Forged Bronze',
+    name: 'Starfall Ch. 5: Herbs, Potions & Ruin Trial',
     difficulty: 'novice',
-    category: 'combat',
+    category: 'skilling',
     storyLine: 'main',
     chapterLabel: 'Starfall 5/6',
     isTutorialQuest: true,
     nextQuestId: 'quest_tut_06_harbor_trial',
     questPoints: 0,
     shortSummary:
-      'Put your newly forged Bronze Weapon and Quickslot Grilled Perch to a real field test in Starfall Ruin Glade by clearing 4 armored Starfall Beetles and 3 ranged Moss Wisps.',
+      'Forage Sunleaf Herbs in Starfall Ruin Glade, brew Sapphire Mana Potions for your MP Quickslot (E) and an Elixir of Might to drink straight from your Bag, then put your full combat kit to the test!',
     startNpcId: 'npc_tut_mystic',
     startNpcName: 'Mystic Talia',
     startZoneId: 'tutorial_ruins',
-    startLocationHint: 'Starfall Ruin Glade • Southern Sanctuary Arch',
-    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and speak with Mystic Talia by the sanctuary ring.',
+    startLocationHint: 'Starfall Ruin Glade • Southern Sanctuary Ring',
+    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and speak with Mystic Talia by her Alchemy Cauldron.',
     requirements: { completedQuests: ['quest_tut_04_copper_and_anvil'] },
     acceptDialogue: {
       greeting:
-        'Ah—fresh forged bronze catching the glade light! The beetles and wisps in the northern arches hit far harder than beach slimes, making this the ideal proving ground for your new weapon and Pip’s grilled perch before you face the harbor boss.',
-      acceptLabel: 'Test My Forged Bronze in the Ruins',
+        'Fresh forged bronze AND grilled perch ready on your Food Quickslot (Q)! Now let’s complete your adventuring kit: in Lutik, Food heals HP (Q), crafted Mana Potions refill MP (E), and Alchemical Elixirs grant lasting stat buffs drunk straight from your Bag.',
+      acceptLabel: 'Learn Herblore & Brew Potions',
       acceptedReply:
-        'Head north through the stone arch and crack 4 armored Starfall Beetles first—then clear 3 Moss Wisps while using Step to sidestep their bolts and Q/E food whenever your HP dips!'
+        'Start by foraging 4 wild Sunleaf Herbs from the green herb patches flanking my sanctuary—no tool needed! Bring them right back to my Starfall Alchemy Cauldron.'
     },
     stages: [
       {
+        id: 'forage_sunleaf_herbs',
+        journalEntry:
+          'Mystic Talia wants me to forage 4 wild Sunleaf Herbs from the herb patches around the southern sanctuary — no tool required, and they stack cleanly in my Backpack!',
+        objectiveLabel: 'Forage 4 Sunleaf Herbs around Sanctuary',
+        objective: {
+          kind: 'gather_herb',
+          herbTemplateId: 'sunleaf_herb',
+          zoneId: 'tutorial_ruins',
+          count: 4,
+          targetName: 'Sunleaf Herbs'
+        }
+      },
+      {
+        id: 'brew_first_mana_potion',
+        journalEntry:
+          'Four fresh Sunleaf Herbs stacked in my Backpack! Step up to Mystic Talia’s Starfall Alchemy Cauldron and brew Sapphire Mana Potions (×2) to fuel my abilities.',
+        objectiveLabel: 'Brew Sapphire Potions at Alchemy Cauldron',
+        objective: {
+          kind: 'brew_elixir',
+          recipeId: 'brew_mana_potion',
+          outputTemplateId: 'mana_potion',
+          count: 1,
+          targetName: 'Sapphire Potions'
+        }
+      },
+      {
+        id: 'bind_mp_quickslot',
+        journalEntry:
+          'Fresh Sapphire Potions are glowing in my Bag! Open Bag (I), tap Sapphire Potion, and bind it to my MP Quickslot (E) so I can refill mana mid-fight with one tap.',
+        objectiveLabel: 'Bind Sapphire Potion to MP Quickslot (E)',
+        objective: {
+          kind: 'bind_quick_consumable',
+          itemTemplateIds: ['mana_potion', 'greater_mana_potion', 'supreme_mana_potion'],
+          targetName: 'Sapphire Potion'
+        }
+      },
+      {
+        id: 'brew_first_elixir',
+        journalEntry:
+          'MP Quickslot (E) is loaded! Now brew a stat-buff Elixir of Might (+12 ATK & +6% Crit) at Mystic Talia’s Starfall Alchemy Cauldron using my remaining Sunleaf Herbs.',
+        objectiveLabel: 'Brew Elixir of Might at Alchemy Cauldron',
+        objective: {
+          kind: 'brew_elixir',
+          recipeId: 'brew_elixir_might',
+          outputTemplateId: 'elixir_might',
+          count: 1,
+          targetName: 'Elixir of Might'
+        }
+      },
+      {
+        id: 'drink_first_elixir',
+        journalEntry:
+          'Unlike Food (Q) and Mana Potions (E), stat-buff Elixirs don’t take quickslots — open Bag (I) and drink Elixir of Might straight from my inventory before battle!',
+        objectiveLabel: 'Drink Elixir of Might from Bag (I)',
+        objective: {
+          kind: 'use_item',
+          itemTemplateIds: ['elixir_might', 'elixir_arcana', 'elixir_ironbark', 'tonic_prospector'],
+          targetName: 'Elixir of Might'
+        }
+      },
+      {
         id: 'defeat_ruin_beetles',
         journalEntry:
-          'Time to feel how much harder my forged Bronze Weapon hits! Head north through the mossy arch and defeat 4 armored Starfall Beetles.',
+          'Elixir surging, Grilled Perch on Q, Sapphire Potions on E, and forged Bronze in hand! Head north through the mossy arch and defeat 4 armored Starfall Beetles.',
         objectiveLabel: 'Defeat 4 Starfall Beetles (North Ruins)',
         objective: {
           kind: 'kill_monster',
@@ -4438,7 +4502,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'defeat_ruin_wisps',
         journalEntry:
-          'Those beetle shells cracked right open! Now clear 3 Moss Wisps in the northern ruins — Step sideways past their arcane bolts and tap Quickslot Q/E if HP dips.',
+          'Those beetle shells cracked right open! Now clear 3 Moss Wisps in the northern ruins — Step past their bolts, eat Food (Q) for HP, and sip MP (E) to keep casting!',
         objectiveLabel: 'Defeat 3 Moss Wisps (North Ruins)',
         objective: {
           kind: 'kill_monster',
@@ -4450,14 +4514,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_talia',
-        journalEntry: 'My forged Bronze weapon and hot perch made quick work of the northern ruins! Return to Mystic Talia.',
+        journalEntry: 'My forged Bronze weapon, Elixir buff, Food (Q), and crafted MP Potions (E) made quick work of the northern ruins! Return to Mystic Talia.',
         objectiveLabel: 'Speak with Mystic Talia',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_mystic',
           buttonLabel: 'Report the northern ruins cleared',
           npcReply:
-            'Hear how quiet the arches fell? You’re battle-ready for the crossing—and once you reach Valenhold on the mainland, wild herbs for Herblore and ancient Runic Altars for Runecrafting will open whole new arts to learn. Take these potions and head east to Harbormaster Voss!'
+            'Look at how cleanly every piece worked together—Food on Q for HP, brewed Mana Potions on E for MP, and Elixirs straight from your Bag for lasting power! Once you reach Valenhold on the mainland, rarer herbs and ancient Runic Altars await. Head east to Harbormaster Voss!'
         }
       }
     ],
@@ -4465,14 +4529,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       questPoints: 0,
       gold: 65,
       xp: 310,
-      items: [
-        { templateId: 'mana_potion', quantity: 2 },
-        { templateId: 'health_potion', quantity: 2 }
-      ],
-      summaryLines: ['2× Mana Potion & 2× Health Potion', '65 Gold & 310 Hero XP', 'Road East → Starfall Harbor']
+      skillXp: { herblore: 75 },
+      items: [{ templateId: 'sunleaf_herb', quantity: 2 }],
+      summaryLines: ['Herblore XP Boost & 2× Sunleaf Herbs', '65 Gold & 310 Hero XP', 'Road East → Starfall Harbor']
     },
     completionSummary:
-      'You proved your forged Bronze Weapon and combat sustain against the Starfall Beetles and Moss Wisps in Starfall Ruin Glade!'
+      'You mastered Starfall Herblore—brewing Sapphire Mana Potions (E) and stat-buff Elixirs (Bag)—and cleared the Starfall Beetles and Moss Wisps in Starfall Ruin Glade!'
   },
 
   quest_tut_06_harbor_trial: {
@@ -4486,7 +4548,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     isTutorialQuest: true,
     questPoints: 0,
     shortSummary:
-      'Chart Valenhold on your World Map, defeat King Pinch up in Pinch Cove with your forged Bronze weapon, and earn your Valenhold Sailboat Charter!',
+      'Chart Valenhold on your World Map, defeat King Pinch up in Pinch Cove with your forged Bronze weapon, Food (Q), and crafted potions, and earn your Valenhold Sailboat Charter!',
     startNpcId: 'npc_tut_harbormaster',
     startNpcName: 'Harbormaster Voss',
     startZoneId: 'tutorial_harbor',
@@ -4498,7 +4560,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         'Look at that fresh bronze gear catching the sea glare! The Valenhold ferry is rigged and straining at her lines—chart the crossing on your map, settle my old score with King Pinch up in Pinch Cove, and you’re bound for the mainland.',
       acceptLabel: 'Accept the Harbor Trial',
       acceptedReply:
-        'Check your World Map (M) so you know the strait to Valenhold Haven, then march north to Pinch Cove and show King Pinch what forged bronze feels like!'
+        'Check your World Map (M) so you know the strait to Valenhold Haven, then march north to Pinch Cove and show King Pinch what forged bronze and hot perch feel like!'
     },
     stages: [
       {
@@ -4513,7 +4575,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'defeat_king_pinch',
         journalEntry:
-          'Time for my graduation fight! March north into Pinch Cove and defeat King Pinch (Lv.4 Mini-Boss) with my Bronze weapon — Step clear of his red Tidal Claw Slam ring and eat Grilled Perch if HP dips!',
+          'Time for my graduation fight! March north into Pinch Cove and defeat King Pinch (Lv.4 Mini-Boss) — Step clear of his red Tidal Claw Slam ring, eat Grilled Perch (Q) for HP, and sip Mana Potions (E) as needed!',
         objectiveLabel: 'Defeat King Pinch in Pinch Cove (North Beach)',
         objective: {
           kind: 'kill_monster',
@@ -4532,7 +4594,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_harbormaster',
           buttonLabel: 'Claim my Valenhold Passage Charter',
           npcReply:
-            'BY THE TIDES, YOU CRACKED HIS SHELL CLEAN! Keep your forged Bronze weapon, ring, gloves, and cloak—my crew will rack the island practice tools for the next castaway. Step aboard the Valenhold Sailboat whenever you’re ready!'
+            'BY THE TIDES, YOU CRACKED HIS SHELL CLEAN! Keep your forged Bronze weapon, ring, gloves, cloak, cooked food, and brewed potions—my crew will rack the island practice tools for the next castaway. Step aboard the Valenhold Sailboat whenever you’re ready!'
         }
       }
     ],
@@ -4542,9 +4604,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       xp: 380,
       items: [
         { templateId: 'starlight_stone', quantity: 2 },
-        { templateId: 'health_potion', quantity: 3 }
+        { templateId: 'grilled_perch', quantity: 3 }
       ],
-      summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Health Potion', '140 Gold & 380 Hero XP']
+      summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Grilled Perch', '140 Gold & 380 Hero XP']
     },
     completionSummary: 'You conquered King Pinch with your own forged Bronze weapon and earned full Passage to Valenhold Haven!'
   },

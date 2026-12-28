@@ -594,7 +594,7 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Grove',
     npcId: 'npc_tut_angler',
     npcName: 'Old Reed the Angler',
-    controlTip: 'Meet Reed (Fish), Callum (Logs) & Pip (Cook) • Belt tools in Character → Belt • Bind food to Q/E!',
+    controlTip: 'Meet Reed (Fish), Callum (Logs) & Pip (Cook) • Belt tools in Character → Belt • Bind Food to Q!',
     stageMenuSpotlights: {
       equip_reed_net: ['character', 'inventory'],
       equip_callum_hatchet: ['character', 'inventory'],
@@ -620,13 +620,16 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
   {
     chapter: 5,
     questId: 'quest_tut_05_herbs_and_runes',
-    shortTitle: 'Trial of Forged Bronze',
+    shortTitle: 'Herbs, Potions & Ruin Trial',
     zoneId: 'tutorial_ruins',
     zoneName: 'Starfall Ruin Glade',
     npcId: 'npc_tut_mystic',
     npcName: 'Mystic Talia',
-    controlTip: 'Test your new Bronze weapon on Beetles & Moss Wisps • Step past bolts & eat Grilled Perch (Q/E)!',
-    stageMenuSpotlights: {}
+    controlTip: 'Forage Sunleaf Herbs • Brew MP Potions (Bind E) & Buff Elixirs (Drink from Bag) • Clear the Ruins!',
+    stageMenuSpotlights: {
+      bind_mp_quickslot: ['inventory'],
+      drink_first_elixir: ['inventory']
+    }
   },
   {
     chapter: 6,
@@ -636,7 +639,7 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Harbor',
     npcId: 'npc_tut_harbormaster',
     npcName: 'Harbormaster Voss',
-    controlTip: 'Step out of red boss slams • Eat Grilled Perch (Q/E) to heal • Board the East Pier Sailboat!',
+    controlTip: 'Step out of red boss slams • Eat Food (Q) for HP • Sip MP (E) • Board the East Pier Sailboat!',
     stageMenuSpotlights: {
       chart_world_map: ['world_map']
     }

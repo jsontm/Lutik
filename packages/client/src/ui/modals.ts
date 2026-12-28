@@ -93,6 +93,7 @@ import {
   getQuestProgress,
   getQuestStatus,
   getQuestUnlockLabel,
+  getConsumableQuickSlotRole,
   getQuickConsumableSlots,
   getRequiredQuestUnlockForTemplate,
   getSecondJobSpellsForClass,
@@ -2328,10 +2329,11 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
       const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : r.label;
       const tpl = ITEM_TEMPLATES[item.templateId];
-      const isQuickBindable =
-        item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
-      const isBoundQ = isQuickBindable && slotQ === item.templateId;
-      const isBoundE = isQuickBindable && slotE === item.templateId;
+      const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
+      const canBindQ = slotRole === 'food_hp';
+      const canBindE = slotRole === 'mp_potion';
+      const isBoundQ = canBindQ && slotQ === item.templateId;
+      const isBoundE = canBindE && slotE === item.templateId;
       const reqStats = item.reqStats ?? tpl?.reqStats;
       const equipCheck = checkItemEquipRequirements(player, item);
       const reqStatMetLine =
@@ -2362,6 +2364,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           ? `<button type="button" class="btn-secondary btn-xs btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${dropLockTitle}">Drop ×1</button>
              <button type="button" class="btn-secondary btn-xs btn-drop-item" data-drop-item="${item.id}:${item.quantity}"${item.locked ? ' disabled' : ''} title="${dropLockTitle}">Drop All</button>`
           : `<button type="button" class="btn-secondary btn-xs btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${dropLockTitle}">Drop</button>`;
+      const consumableUseLabel =
+        tpl?.icon === 'food' ? 'Eat' : tpl?.icon === 'elixir' || slotRole === 'mp_potion' || tpl?.icon === 'hp_pot' || tpl?.icon === 'potion_hp' ? 'Drink' : 'Use';
+      const bagBuffHint =
+        slotRole === 'inventory_only' && (tpl?.icon === 'elixir' || tpl?.foodBuff)
+          ? '<span class="item-rarity-pill" style="color:#86efac;">Bag Buff</span>'
+          : '';
 
       const html = `
         <div class="equip-tooltip-head">
@@ -2374,6 +2382,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             <div class="equip-tooltip-badges">
               ${renderItemClassBadge(item, player)}
               <span class="item-rarity-pill" style="color:${r.color}">${tagLabel}</span>
+              ${bagBuffHint}
             </div>
           </div>
         </div>
@@ -2399,15 +2408,15 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               : '';
             return `${beltBtn}${equipBtn}`;
           })()}
-          ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
+          ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">${consumableUseLabel}</button>` : ''}
           ${
-            isQuickBindable
-              ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>`
+            canBindQ
+              ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Food Q ✓' : 'Bind Food (Q)'}</button>`
               : ''
           }
           ${
-            isQuickBindable
-              ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
+            canBindE
+              ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'MP E ✓' : 'Bind MP (E)'}</button>`
               : ''
           }
           <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling, trading, or dropping'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
@@ -2538,12 +2547,11 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                 const r = RARITY_TABLE[item.rarity];
                 const tpl = ITEM_TEMPLATES[item.templateId];
                 const clsMeta = getItemClassBadgeMeta(item);
-                const isQuickBindable =
-                  item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
+                const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
                 const boundKey =
-                  isQuickBindable && slotQ === item.templateId
+                  slotRole === 'food_hp' && slotQ === item.templateId
                     ? 'Q'
-                    : isQuickBindable && slotE === item.templateId
+                    : slotRole === 'mp_potion' && slotE === item.templateId
                       ? 'E'
                       : '';
                 const equipCheck = checkItemEquipRequirements(player, item);
@@ -2660,10 +2668,21 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                 const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
                 const tagLabel = item.kind === 'tool' ? 'Tool • Belt' : r.label;
                 const tpl = ITEM_TEMPLATES[item.templateId];
-                const isQuickBindable =
-                  item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
-                const isBoundQ = isQuickBindable && slotQ === item.templateId;
-                const isBoundE = isQuickBindable && slotE === item.templateId;
+                const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
+                const canBindQ = slotRole === 'food_hp';
+                const canBindE = slotRole === 'mp_potion';
+                const isBoundQ = canBindQ && slotQ === item.templateId;
+                const isBoundE = canBindE && slotE === item.templateId;
+                const consumableUseLabel =
+                  tpl?.icon === 'food'
+                    ? 'Eat'
+                    : tpl?.icon === 'elixir' || slotRole === 'mp_potion' || tpl?.icon === 'hp_pot' || tpl?.icon === 'potion_hp'
+                      ? 'Drink'
+                      : 'Use';
+                const bagBuffPill =
+                  slotRole === 'inventory_only' && (tpl?.icon === 'elixir' || tpl?.foodBuff)
+                    ? '<span class="item-rarity-pill" style="color:#86efac;">Bag Buff</span>'
+                    : '';
                 const reqStats = item.reqStats ?? tpl?.reqStats;
                 const equipCheck = checkItemEquipRequirements(player, item);
                 const reqStatMetLine =
@@ -2690,6 +2709,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                         <span class="item-card-pills">
                           ${renderItemClassBadge(item, player)}
                           <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
+                          ${bagBuffPill}
                         </span>
                       </div>
                       <div class="item-stats-line">${statLine}</div>
@@ -2706,15 +2726,15 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                         })()}
                         ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
                         ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
-                        ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
+                        ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">${consumableUseLabel}</button>` : ''}
                         ${
-                          isQuickBindable
-                            ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>`
+                          canBindQ
+                            ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Food Q ✓' : 'Bind Food (Q)'}</button>`
                             : ''
                         }
                         ${
-                          isQuickBindable
-                            ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
+                          canBindE
+                            ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'MP E ✓' : 'Bind MP (E)'}</button>`
                             : ''
                         }
                         <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling, trading & dropping'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>

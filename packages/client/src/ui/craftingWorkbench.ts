@@ -277,6 +277,9 @@ export function chooseSmartCookingRecipeId(
 }
 
 export function chooseSmartHerbloreRecipeId(player: PlayerState): string | null {
+  const tutStage = getActiveTutorialStageId(player);
+  if (tutStage === 'brew_first_mana_potion') return 'brew_mana_potion';
+  if (tutStage === 'brew_first_elixir') return 'brew_elixir_might';
   const herbLvl = player.skills.herblore?.level ?? 1;
   const sorted = sortGenericRecipes(
     HERBLORE_RECIPES,

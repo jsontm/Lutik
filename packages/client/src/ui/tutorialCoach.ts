@@ -61,7 +61,7 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
       selector: '.compact-icon-grid, .inventory-list, .item-list',
       fallbackSelector: '.rpg-window-body',
       title: 'Backpack (32 Slots)',
-      body: 'Tap any item to inspect stats, equip gear, lock valuables, or bind potions/food to Q & E.',
+      body: 'Tap any item to equip gear, bind Food to Q, bind Mana Potions to E, or drink Stat-Buff Elixirs straight from your Bag.',
       preferredSide: 'left'
     },
     {
@@ -74,6 +74,22 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
       selector: '.bag-toolbar-row',
       title: 'Sort, Filter & Search',
       body: 'Auto-Sort stacks, search by rarity, and visit town shops or the Grand Exchange whenever you want to sell loot.',
+      preferredSide: 'left'
+    }
+  ],
+  herblore: [
+    {
+      selector: '.craft-bench-list',
+      fallbackSelector: '.rpg-window-body',
+      title: 'MP Potions & Stat-Buff Elixirs',
+      body: 'Brew Sapphire Mana Potions for your MP Quickslot (E) and multi-minute Combat/Skilling Elixirs to drink straight from your Bag.',
+      preferredSide: 'left'
+    },
+    {
+      selector: '.craft-bench-inspector',
+      fallbackSelector: '.rpg-window-body',
+      title: 'Brewing Inspector',
+      body: 'Wild herbs stack cleanly in your Backpack — pick a formula on the left and tap Brew 1 or batch brew right here.',
       preferredSide: 'left'
     }
   ],
@@ -717,23 +733,37 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     }
 
     if (sid === 'bind_food_quickslot') {
-      const foodPriority = ['grilled_perch', 'cooked_shrimp', 'roasted_trout', 'health_potion'];
+      const foodPriority = ['grilled_perch', 'seared_trout', 'smoked_bass', 'golden_carp_feast', 'angler_herb_skewer'];
       const foodItem =
         foodPriority
           .map((tplId) => ctx.player.inventory.find((it) => it.templateId === tplId))
           .find((it): it is NonNullable<typeof it> => Boolean(it)) ?? null;
       if (foodItem) {
-        const bindQBtn = findFirstVisible(document, [
-          `.equip-stat-tooltip [data-bind-quick="0:${foodItem.templateId}"]`,
-          `.equip-stat-tooltip [data-bind-quick="1:${foodItem.templateId}"]`
-        ]);
+        const cookWin = ctx.getWindowEl('cooking');
+        if (cookWin && isVisibleElement(cookWin)) {
+          const cookBindQ = findFirstVisible(cookWin, [`[data-cook-bind="0:${foodItem.templateId}"]`]);
+          if (cookBindQ) {
+            return {
+              key: `quest:${sid}:cook_bind:${foodItem.templateId}`,
+              element: cookBindQ,
+              title: `Bind ${foodItem.name} to Food (Q)`,
+              body: 'Cooked food is your primary HP healer — bind it to Quickslot Q for 1-tap healing in combat!',
+              arrowTag: 'Bind Food',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: cookWin,
+              highlightTarget: true
+            };
+          }
+        }
+        const bindQBtn = findFirstVisible(document, [`.equip-stat-tooltip [data-bind-quick="0:${foodItem.templateId}"]`]);
         if (bindQBtn) {
           return {
             key: `quest:${sid}:bind:${foodItem.templateId}`,
             element: bindQBtn,
-            title: `Bind ${foodItem.name} to Q`,
-            body: 'Tap Bind Q (or E) for instant 1-tap healing mid-fight without opening your Bag.',
-            arrowTag: 'Bind Q',
+            title: `Bind ${foodItem.name} to Food (Q)`,
+            body: 'Cooked food is your primary HP healer — tap Bind Food (Q) for 1-tap healing mid-fight.',
+            arrowTag: 'Bind Food',
             mode: 'quest',
             preferredSide: 'top',
             highlightTarget: true
@@ -756,17 +786,14 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
               highlightTarget: true
             };
           }
-          const inlineBindBtn = findFirstVisible(bagWin, [
-            `[data-bind-quick="0:${foodItem.templateId}"]`,
-            `[data-bind-quick="1:${foodItem.templateId}"]`
-          ]);
+          const inlineBindBtn = findFirstVisible(bagWin, [`[data-bind-quick="0:${foodItem.templateId}"]`]);
           if (inlineBindBtn) {
             return {
               key: `quest:${sid}:inline_bind:${foodItem.templateId}`,
               element: inlineBindBtn,
-              title: `Bind ${foodItem.name} to Q`,
-              body: 'Tap Bind Q (or E) for instant 1-tap healing mid-fight without opening your Bag.',
-              arrowTag: 'Bind Q',
+              title: `Bind ${foodItem.name} to Food (Q)`,
+              body: 'Cooked food is your primary HP healer — tap Bind Food (Q) for 1-tap healing mid-fight.',
+              arrowTag: 'Bind Food',
               mode: 'quest',
               preferredSide: 'left',
               popoverAvoidEl: bagWin,
@@ -779,7 +806,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
               key: `quest:${sid}:tile:${foodItem.id}`,
               element: tileBtn,
               title: `Tap ${foodItem.name}`,
-              body: 'Tap your cooked food to bind it to Quickslot Q or E for combat.',
+              body: 'Tap your cooked food to bind it into your Food Quickslot (Q) for combat.',
               arrowTag: 'Tap Food',
               mode: 'quest',
               preferredSide: 'left',
@@ -792,7 +819,100 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
           sid,
           'inventory',
           ctx.isMenuDockOpen,
-          `Open Bag (I) to bind ${foodItem.name} to Quickslot Q or E.`
+          `Open Bag (I) to bind ${foodItem.name} to your Food Quickslot (Q).`
+        );
+        if (openBag) return openBag;
+      }
+    }
+
+    if (sid === 'bind_mp_quickslot') {
+      const mpPriority = ['mana_potion', 'greater_mana_potion', 'supreme_mana_potion'];
+      const mpItem =
+        mpPriority
+          .map((tplId) => ctx.player.inventory.find((it) => it.templateId === tplId))
+          .find((it): it is NonNullable<typeof it> => Boolean(it)) ?? null;
+      if (mpItem) {
+        const herbWin = ctx.getWindowEl('herblore');
+        if (herbWin && isVisibleElement(herbWin)) {
+          const craftBindE = findFirstVisible(herbWin, [`[data-craft-bind="1:${mpItem.templateId}"]`]);
+          if (craftBindE) {
+            return {
+              key: `quest:${sid}:herb_bind:${mpItem.templateId}`,
+              element: craftBindE,
+              title: `Bind ${mpItem.name} to MP (E)`,
+              body: 'Crafted Mana Potions slot into MP Quickslot (E) for instant mana refills mid-fight!',
+              arrowTag: 'Bind MP',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: herbWin,
+              highlightTarget: true
+            };
+          }
+        }
+        const bindEBtn = findFirstVisible(document, [`.equip-stat-tooltip [data-bind-quick="1:${mpItem.templateId}"]`]);
+        if (bindEBtn) {
+          return {
+            key: `quest:${sid}:bind:${mpItem.templateId}`,
+            element: bindEBtn,
+            title: `Bind ${mpItem.name} to MP (E)`,
+            body: 'Tap Bind MP (E) so you can refill Mana mid-fight with one tap.',
+            arrowTag: 'Bind MP',
+            mode: 'quest',
+            preferredSide: 'top',
+            highlightTarget: true
+          };
+        }
+        const bagWin = ctx.getWindowEl('inventory');
+        if (bagWin && isVisibleElement(bagWin)) {
+          const backpackTab = bagWin.querySelector<HTMLElement>('[data-bag-subtab="backpack"]');
+          if (backpackTab && isVisibleElement(backpackTab) && !backpackTab.classList.contains('active')) {
+            return {
+              key: `quest:${sid}:bagtab`,
+              element: backpackTab,
+              title: 'Switch to Backpack',
+              body: `Your brewed ${mpItem.name} is ready in the Backpack tab.`,
+              arrowTag: 'Backpack',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              arrowSideOverride: 'bottom',
+              highlightTarget: true
+            };
+          }
+          const inlineBindBtn = findFirstVisible(bagWin, [`[data-bind-quick="1:${mpItem.templateId}"]`]);
+          if (inlineBindBtn) {
+            return {
+              key: `quest:${sid}:inline_bind:${mpItem.templateId}`,
+              element: inlineBindBtn,
+              title: `Bind ${mpItem.name} to MP (E)`,
+              body: 'Tap Bind MP (E) so you can refill Mana mid-fight with one tap.',
+              arrowTag: 'Bind MP',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              highlightTarget: true
+            };
+          }
+          const tileBtn = bagWin.querySelector<HTMLElement>(`[data-inspect-bag="${mpItem.id}"]`);
+          if (isVisibleElement(tileBtn)) {
+            return {
+              key: `quest:${sid}:tile:${mpItem.id}`,
+              element: tileBtn,
+              title: `Tap ${mpItem.name}`,
+              body: 'Tap your freshly brewed Mana Potion to bind it into your MP Quickslot (E).',
+              arrowTag: 'Tap MP Pot',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: bagWin,
+              highlightTarget: true
+            };
+          }
+        }
+        const openBag = makeOpenMenuTarget(
+          sid,
+          'inventory',
+          ctx.isMenuDockOpen,
+          `Open Bag (I) to bind ${mpItem.name} to your MP Quickslot (E).`
         );
         if (openBag) return openBag;
       }
@@ -821,7 +941,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     }
 
     if (sid === 'drink_first_elixir') {
-      const elixirIds = ['elixir_might', 'elixir_focus', 'elixir_ironbark', 'elixir_harvest', 'elixir_haste'];
+      const elixirIds = ['elixir_might', 'elixir_arcana', 'elixir_ironbark', 'tonic_prospector'];
       const elixirItem = ctx.player.inventory.find((it) => elixirIds.includes(it.templateId));
       if (elixirItem) {
         const useBtn = document.querySelector<HTMLElement>(`.equip-stat-tooltip [data-use="${elixirItem.id}"]`);
@@ -829,8 +949,8 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
           return {
             key: `quest:${sid}:use:${elixirItem.id}`,
             element: useBtn,
-            title: `Drink ${elixirItem.name}`,
-            body: 'Elixirs grant multi-minute combat buffs that stack right alongside Quickslot food (Q)!',
+            title: `Drink ${elixirItem.name} from Bag`,
+            body: 'Stat-buff Elixirs don’t use quickslots — drink them straight from your Bag for lasting power alongside Food (Q) & MP (E)!',
             arrowTag: 'Drink',
             mode: 'quest',
             preferredSide: 'top',
@@ -859,8 +979,8 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             return {
               key: `quest:${sid}:inline_use:${elixirItem.id}`,
               element: inlineUseBtn,
-              title: `Drink ${elixirItem.name}`,
-              body: 'Elixirs grant multi-minute combat buffs that stack right alongside Quickslot food (Q)!',
+              title: `Drink ${elixirItem.name} from Bag`,
+              body: 'Stat-buff Elixirs don’t use quickslots — drink them straight from your Bag for lasting power alongside Food (Q) & MP (E)!',
               arrowTag: 'Drink',
               mode: 'quest',
               preferredSide: 'left',
@@ -874,7 +994,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
               key: `quest:${sid}:tile:${elixirItem.id}`,
               element: tileBtn,
               title: `Tap ${elixirItem.name}`,
-              body: 'Tap your brewed Elixir and hit Use to activate its combat buff before entering the ruins.',
+              body: 'Tap your brewed Elixir and hit Drink straight from your Bag (no quickslot needed!).',
               arrowTag: 'Tap Elixir',
               mode: 'quest',
               preferredSide: 'left',
@@ -887,7 +1007,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
           sid,
           'inventory',
           ctx.isMenuDockOpen,
-          `Open Bag (I) to drink your ${elixirItem.name} before fighting in the ruins.`
+          `Open Bag (I) to drink your ${elixirItem.name} straight from inventory.`
         );
         if (openBag) return openBag;
       }
@@ -1178,19 +1298,99 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
       }
     }
 
-    if (sid === 'brew_first_elixir') {
+    if (sid === 'brew_first_mana_potion') {
       const herbWin = ctx.getWindowEl('herblore');
       if (herbWin && isVisibleElement(herbWin)) {
-        const brewBtn = findFirstVisible(herbWin, ['[data-brew]:not([disabled])']);
+        const brewBtn = findFirstVisible(herbWin, ['[data-brew^="brew_mana_potion:"]:not([disabled])']);
         if (brewBtn) {
           return {
             key: `quest:${sid}:brew`,
             element: brewBtn,
-            title: 'Brew an Elixir',
-            body: 'Steep your Sunleaf Herbs into an Elixir for bonus combat power.',
+            title: 'Brew Sapphire Potions',
+            body: 'Steep 2 Sunleaf Herbs into 2 Sapphire Mana Potions to bind into your MP Quickslot (E).',
+            arrowTag: 'Brew MP',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: herbWin,
+            highlightTarget: true
+          };
+        }
+        const rowBtn = findFirstVisible(herbWin, ['[data-select-recipe="brew_mana_potion"]']);
+        if (rowBtn) {
+          return {
+            key: `quest:${sid}:select`,
+            element: rowBtn,
+            title: 'Select Sapphire Potion',
+            body: 'Tap Sapphire Potion to brew MP potions for your MP Quickslot (E).',
+            arrowTag: 'Select',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: herbWin,
+            highlightTarget: true
+          };
+        }
+        const allTab = findFirstVisible(herbWin, ['[data-herb-cat="all"]']);
+        if (allTab) {
+          return {
+            key: `quest:${sid}:tab_all`,
+            element: allTab,
+            title: 'Show All Formulas',
+            body: 'Switch to All to select Sapphire Potion.',
+            arrowTag: 'All',
+            mode: 'quest',
+            preferredSide: 'top',
+            popoverAvoidEl: herbWin,
+            highlightTarget: true
+          };
+        }
+      }
+    }
+
+    if (sid === 'brew_first_elixir') {
+      const herbWin = ctx.getWindowEl('herblore');
+      if (herbWin && isVisibleElement(herbWin)) {
+        const brewBtn = findFirstVisible(herbWin, [
+          '[data-brew^="brew_elixir_might:"]:not([disabled])',
+          '[data-brew]:not([disabled])'
+        ]);
+        if (brewBtn) {
+          return {
+            key: `quest:${sid}:brew`,
+            element: brewBtn,
+            title: 'Brew Elixir of Might',
+            body: 'Steep 2 Sunleaf Herbs into a stat-buff Elixir (+12 ATK & +6% Crit) — drunk straight from your Bag.',
             arrowTag: 'Brew',
             mode: 'quest',
             preferredSide: 'left',
+            popoverAvoidEl: herbWin,
+            highlightTarget: true
+          };
+        }
+        const rowBtn = findFirstVisible(herbWin, ['[data-select-recipe="brew_elixir_might"]']);
+        if (rowBtn) {
+          return {
+            key: `quest:${sid}:select`,
+            element: rowBtn,
+            title: 'Select Elixir of Might',
+            body: 'Tap Elixir of Might on the left to steep your first stat-buff Elixir.',
+            arrowTag: 'Select',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: herbWin,
+            highlightTarget: true
+          };
+        }
+        const allTab = findFirstVisible(herbWin, ['[data-herb-cat="all"]']);
+        if (allTab) {
+          return {
+            key: `quest:${sid}:tab_all`,
+            element: allTab,
+            title: 'Show All Formulas',
+            body: 'Switch to All to select Elixir of Might.',
+            arrowTag: 'All',
+            mode: 'quest',
+            preferredSide: 'top',
+            popoverAvoidEl: herbWin,
             highlightTarget: true
           };
         }
@@ -1384,7 +1584,10 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             rune_essence_rock: 'Chip Rune Essence straight into your Rune Pouch (G).',
             campfire: 'Kitchens pull raw fish & logs straight from your Pouches (G).',
             anvil: 'Forges pull copper ore & oak straight from your Pouches (G).',
-            cauldron: 'Steep Sunleaf Herbs from your Pouch into buff Elixirs (G).',
+            cauldron:
+              sid === 'brew_first_mana_potion'
+                ? 'Steep Sunleaf Herbs from your Bag into Sapphire Mana Potions for MP (E) (G).'
+                : 'Steep Sunleaf Herbs from your Bag into stat-buff Elixirs to drink from Bag (G).',
             rune_altar: 'Attune Rune Essence from your Pouch into Waystone Runes (G).'
           };
           return {
@@ -1408,9 +1611,9 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
           return {
             key: 'hud:king_pinch:heal',
             element: hpBtn,
-            title: 'Heal Mid-Fight (Q)',
-            body: 'Tap Q to eat Grilled Perch or drink a potion.',
-            arrowTag: 'Heal',
+            title: 'Eat Food Mid-Fight (Q)',
+            body: 'Tap Q to eat Grilled Perch from your Food Quickslot!',
+            arrowTag: 'Eat Food',
             mode: 'quest',
             preferredSide: 'left',
             highlightTarget: true

@@ -195,6 +195,8 @@ import {
   getCookingStationTier,
   getFishingToolStyle,
   getHerbloreRecipeDurationMs,
+  canBindConsumableToQuickSlot,
+  getConsumableQuickSlotRole,
   getQuickConsumableSlots,
   getRequiredToolHintForStyle,
   getResourcePouchCapacity,
@@ -10922,15 +10924,12 @@ export class GameWorld {
           alreadyDone = obj.requireToolBelt ? inBelt : inEquip || inBelt;
         } else if (obj.kind === 'bind_quick_consumable') {
           const matchesBind = (tplId: string): boolean => {
+            if (!tplId) return false;
             const singleOk = !obj.itemTemplateId || tplId === obj.itemTemplateId;
             const multiOk = !obj.itemTemplateIds || obj.itemTemplateIds.includes(tplId);
             return singleOk && multiOk;
           };
-          alreadyDone = Boolean(
-            sp.state.quickConsumables?.some(
-              (tplId) => tplId !== 'health_potion' && tplId !== 'mana_potion' && matchesBind(tplId)
-            )
-          );
+          alreadyDone = Boolean(sp.state.quickConsumables?.some((tplId) => matchesBind(tplId)));
         } else if (obj.kind === 'use_item') {
           const targetIds = [
             ...(obj.itemTemplateId ? [obj.itemTemplateId] : []),
@@ -11652,14 +11651,50 @@ export class GameWorld {
 
   private handleSetQuickConsumables(sp: ServerPlayer, slots: [string, string], nowMs: number): void {
     if (!Array.isArray(slots) || slots.length < 2) return;
-    const s0 = typeof slots[0] === 'string' && ITEM_TEMPLATES[slots[0]]?.kind === 'consumable' ? slots[0] : 'health_potion';
-    const s1 = typeof slots[1] === 'string' && ITEM_TEMPLATES[slots[1]]?.kind === 'consumable' ? slots[1] : 'mana_potion';
-    sp.state.quickConsumables = [s0, s1];
+    const prev = getQuickConsumableSlots(sp.state);
+
+    const resolveSlot = (raw: unknown, slotIdx: 0 | 1): { value: string; rejectedTplId?: string } => {
+      if (typeof raw !== 'string') return { value: prev[slotIdx] };
+      if (raw === '') return { value: '' };
+      if (canBindConsumableToQuickSlot(raw, slotIdx)) return { value: raw };
+      return { value: prev[slotIdx], rejectedTplId: raw };
+    };
+
+    const r0 = resolveSlot(slots[0], 0);
+    const r1 = resolveSlot(slots[1], 1);
+    const rejectedId = r0.rejectedTplId ?? r1.rejectedTplId;
+    if (rejectedId) {
+      const role = getConsumableQuickSlotRole(rejectedId);
+      const name = ITEM_TEMPLATES[rejectedId]?.name ?? 'That item';
+      if (role === 'inventory_only') {
+        sp.send({
+          type: 'toast',
+          text: `${name} is a Bag buff — drink it straight from your Inventory (no quickslot)!`,
+          tone: 'info'
+        });
+      } else if (role === 'mp_potion') {
+        sp.send({
+          type: 'toast',
+          text: `${name} restores MP — bind it to your MP Quickslot (E)!`,
+          tone: 'info'
+        });
+      } else if (role === 'food_hp') {
+        sp.send({
+          type: 'toast',
+          text: `${name} restores HP — bind Food to your Food Quickslot (Q)!`,
+          tone: 'info'
+        });
+      }
+    }
+
+    sp.state.quickConsumables = [r0.value, r1.value];
     sp.dirtySave = true;
     const zone = this.getZoneForPlayer(sp);
-    this.dispatchQuestEvent(sp, zone, { kind: 'quick_consumable_bound', itemTemplateId: s0 }, nowMs);
-    if (s1 !== s0) {
-      this.dispatchQuestEvent(sp, zone, { kind: 'quick_consumable_bound', itemTemplateId: s1 }, nowMs);
+    if (r0.value) {
+      this.dispatchQuestEvent(sp, zone, { kind: 'quick_consumable_bound', itemTemplateId: r0.value }, nowMs);
+    }
+    if (r1.value && r1.value !== r0.value) {
+      this.dispatchQuestEvent(sp, zone, { kind: 'quick_consumable_bound', itemTemplateId: r1.value }, nowMs);
     }
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }

@@ -2196,12 +2196,21 @@ export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
 
 const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
   {
+    id: 'brew_mana_potion',
+    outputTemplateId: 'mana_potion',
+    outputQuantity: 2,
+    reqLevel: 1,
+    xp: 28,
+    ingredients: [{ templateId: 'sunleaf_herb', quantity: 2 }],
+    summary: 'Brew 2 Sapphire Mana Potions (+60 MP instantly — bind to your MP Quickslot E!).'
+  },
+  {
     id: 'brew_elixir_might',
     outputTemplateId: 'elixir_might',
     reqLevel: 1,
     xp: 32,
     ingredients: [{ templateId: 'sunleaf_herb', quantity: 2 }],
-    summary: '+12 ATK & +6% Crit Chance for 90s.'
+    summary: 'Stat-buff Elixir (+12 ATK & +6% Crit Chance for 90s). Drink straight from your Bag!'
   },
   {
     id: 'brew_tonic_prospector',
@@ -3209,10 +3218,43 @@ export function rollFishForSpot(
   return weighted[weighted.length - 1].catchDef;
 }
 
+export type ConsumableQuickSlotRole = 'food_hp' | 'mp_potion' | 'inventory_only';
+
+/**
+ * Classifies every consumable into Lutik's clear game-wide sustain pillar:
+ * - `food_hp` (Food Quickslot Q / Slot 0): Cooked food (primary HP healing) & early/tiered HP restorative vials.
+ * - `mp_potion` (MP Quickslot E / Slot 1): Crafted/tiered MP restorative potions (Sapphire, Greater Azure, Supreme Astral).
+ * - `inventory_only` (Bag/Inventory only — no quickslots): Stat-buff Elixirs, Tonics, Runes, Whetstones & Scrolls.
+ */
+export function getConsumableQuickSlotRole(templateId: string | undefined | null): ConsumableQuickSlotRole | null {
+  if (!templateId) return null;
+  const tpl = ITEM_TEMPLATES[templateId];
+  if (!tpl || tpl.kind !== 'consumable') return null;
+  if (tpl.icon === 'food' || tpl.icon === 'hp_pot' || tpl.icon === 'potion_hp') {
+    return 'food_hp';
+  }
+  if (tpl.icon === 'mp_pot' || tpl.icon === 'potion_mp') {
+    return 'mp_potion';
+  }
+  return 'inventory_only';
+}
+
+export function canBindConsumableToQuickSlot(
+  templateId: string | undefined | null,
+  slotIndex: 0 | 1
+): boolean {
+  const role = getConsumableQuickSlotRole(templateId);
+  if (slotIndex === 0) return role === 'food_hp';
+  return role === 'mp_potion';
+}
+
 export function getQuickConsumableSlots(player: Pick<PlayerState, 'quickConsumables'>): [string, string] {
   const raw = player.quickConsumables;
-  const q = raw?.[0] && ITEM_TEMPLATES[raw[0]]?.kind === 'consumable' ? raw[0] : 'health_potion';
-  const e = raw?.[1] && ITEM_TEMPLATES[raw[1]]?.kind === 'consumable' ? raw[1] : 'mana_potion';
+  if (!Array.isArray(raw)) {
+    return ['', ''];
+  }
+  const q = typeof raw[0] === 'string' && canBindConsumableToQuickSlot(raw[0], 0) ? raw[0] : '';
+  const e = typeof raw[1] === 'string' && canBindConsumableToQuickSlot(raw[1], 1) ? raw[1] : '';
   return [q, e];
 }
 
@@ -3220,6 +3262,7 @@ export function getConsumableQuantity(
   player: Pick<PlayerState, 'inventory' | 'resourcePouches'>,
   templateId: string
 ): number {
+  if (!templateId) return 0;
   let total = getResourcePouchItemQty(player.resourcePouches, templateId);
   for (const item of player.inventory) {
     if (item.templateId === templateId) {

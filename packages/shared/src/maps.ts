@@ -5378,8 +5378,8 @@ function buildTutorialRuins(): ZoneBlueprint {
     tiles[y][w - 1] = 'path';
   }
 
-  // South Overgrown Ancient Temple Sanctuary Ring (organic mossy ruin stone ellipse — zero boxy slab!)
-  paintOrganicEllipse(tiles, 16.0, 16.6, 6.8, 3.1, 'stone');
+  // South Overgrown Ancient Temple Sanctuary Ring (organic mossy ruin stone ellipse — plenty of room for Campfire & Alchemy Cauldron!)
+  paintOrganicEllipse(tiles, 16.0, 16.6, 7.4, 3.2, 'stone');
   paintWindingPath(tiles, [
     [16, 12],
     [16, 14]
@@ -5396,7 +5396,7 @@ function buildTutorialRuins(): ZoneBlueprint {
     map: {
       id: TUTORIAL_RUINS_ZONE_ID,
       name: 'Starfall Ruin Glade',
-      subtitle: 'Starfall Isle (3/4) • Ancient Arches & Forged Bronze Proving Ground (Lv. 2)',
+      subtitle: 'Starfall Isle (3/4) • Alchemy Sanctuary & Forged Bronze Proving Ground (Lv. 2)',
       width: w,
       height: h,
       isSafeZone: false,
@@ -5412,7 +5412,7 @@ function buildTutorialRuins(): ZoneBlueprint {
           y: 15,
           sprite: 'npc_zahra',
           dialogue:
-            'Fresh forged bronze suits you well! Test your new weapon and quickslot food against the Starfall Beetles and Moss Wisps in the northern arches — once you reach Valenhold on the mainland, wild herbs and ancient Runic Altars will be waiting for you too.'
+            'Fresh forged bronze and Pip’s grilled perch! Before you brave the northern arches, forage Sunleaf Herbs around my sanctuary and brew at my Starfall Alchemy Cauldron — Sapphire Potions slot into MP (E), while stat-buff Elixirs are drunk straight from your Bag!'
         }
       ],
       resourceNodes: [
@@ -5428,6 +5428,84 @@ function buildTutorialRuins(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
+        },
+        {
+          id: 'cauldron_tutorial_ruins',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Starfall Alchemy Cauldron',
+          x: 20,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'tut_herb_sunleaf_1',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 6,
+          y: 15,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'tut_herb_sunleaf_2',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 8,
+          y: 18,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'tut_herb_sunleaf_3',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 25,
+          y: 15,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'tut_herb_sunleaf_4',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 27,
+          y: 18,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'tut_herb_sunleaf_5',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 5,
+          y: 13,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
         },
         makeTreeNode('tut_ruins_oak_1', 'oak_tree', 4, 4, 'Ruin Glade Oak (Lv.1)'),
         makeTreeNode('tut_ruins_oak_2', 'oak_tree', 29, 4, 'Ruin Glade Oak (Lv.1)')

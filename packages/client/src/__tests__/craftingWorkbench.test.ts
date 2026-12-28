@@ -308,13 +308,25 @@ describe('Unified Split Crafting Workbench & Smart Bank-to-Forge Auto-Focus', ()
     expect(container.innerHTML).toContain('craft-bench-split');
     expect(container.innerHTML).toContain('data-cook="cook_grilled_perch:1"');
 
-    // Herblore
+    // Herblore — Lv.1 Sapphire Potion (Bind MP E) vs Elixir of Might (Drink from Bag — no quickslot!)
     expect(chooseSmartHerbloreRecipeId(player)).toBeTruthy();
-    modalUiState.herbloreAutoFocusPending = true;
+    player.inventory.push(
+      createItemInstance('mana_potion', { id: 'mp_crafted', quantity: 2 }),
+      createItemInstance('elixir_might', { id: 'elx_crafted', quantity: 1 })
+    );
+    modalUiState.herbloreSelectedRecipeId = 'brew_mana_potion';
+    modalUiState.herbloreAutoFocusPending = false;
     renderHerblore(container, ctx);
     expect(container.innerHTML).toContain('craft-station-bar');
     expect(container.innerHTML).toContain('data-herb-cat="combat"');
-    expect(container.innerHTML).toContain('data-brew=');
+    expect(container.innerHTML).toContain('data-brew="brew_mana_potion:1"');
+    expect(container.innerHTML).toContain('data-craft-bind="1:mana_potion"');
+    expect(container.innerHTML).not.toContain('data-craft-bind="0:mana_potion"');
+
+    modalUiState.herbloreSelectedRecipeId = 'brew_elixir_might';
+    renderHerblore(container, ctx);
+    expect(container.innerHTML).toContain('Drink from Bag');
+    expect(container.innerHTML).not.toContain('data-craft-bind=');
 
     // Runecrafting
     expect(chooseSmartRunecraftingRecipeId(player)).toBeTruthy();
@@ -322,5 +334,6 @@ describe('Unified Split Crafting Workbench & Smart Bank-to-Forge Auto-Focus', ()
     renderRunecrafting(container, ctx);
     expect(container.innerHTML).toContain('craft-station-bar');
     expect(container.innerHTML).toContain('data-craft-rune=');
+    expect(container.innerHTML).not.toContain('data-craft-bind=');
   });
 });

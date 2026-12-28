@@ -36,7 +36,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v14';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v16';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 15;
 export const PLAYTEST_CHAR_XP_MULT = 10;
 export const PLAYTEST_SKILL_XP_MULT = 4;
@@ -245,8 +245,9 @@ function buildShowcaseHero(config: {
     stowOnBelt('obsidian_axe');
     stowOnBelt('obsidian_pickaxe');
     player.inventory = [
-      makeItem('supreme_health_potion', 30),
+      makeItem('cinderfish_feast', 20),
       makeItem('supreme_mana_potion', 30),
+      makeItem('elixir_caldera', 5),
       makeItem('subclass_respec_scroll', 5),
       makeItem('sp_reset_scroll', 5),
       makeItem('ap_reset_scroll', 5),
@@ -256,6 +257,7 @@ function buildShowcaseHero(config: {
       makeItem('scroll_10_legend', 3),
       ...expandPresetItems(config.extraInventory)
     ];
+    player.quickConsumables = ['cinderfish_feast', 'supreme_mana_potion'];
   } else if (config.level >= 15) {
     // Authentic Lv.15 1st-Job progression kit: unlocked mid-game zones, matching combat skills, & starter mount available
     player.discoveredZones = [...MIDGAME_DISCOVERED_ZONES];
@@ -275,22 +277,26 @@ function buildShowcaseHero(config: {
     }
     stowOnBelt('riverwood_rod');
     player.inventory = [
-      makeItem('health_potion', 25),
+      makeItem('boar_roast_platter', 15),
       makeItem('mana_potion', 25),
+      makeItem('elixir_might', 5),
       makeItem('town_return_scroll', 5),
       makeItem('sp_reset_scroll', 2),
       makeItem('ap_reset_scroll', 2),
       ...expandPresetItems(config.extraInventory)
     ];
+    player.quickConsumables = ['boar_roast_platter', 'mana_potion'];
   } else {
-    // Stock plenty of potions + starter fishing pole on Tool Belt + skilling hub discovery so testers can try every skill freely
+    // Stock cooked food (Q) + crafted MP potions (E) + starter fishing pole on Tool Belt so testers can try every skill freely
     player.discoveredZones = ['valenhold', 'meadows', 'mirrorlake', 'whisperwood', 'ironpeak'];
     stowOnBelt('wooden_fishing_pole');
     player.inventory = [
-      makeItem('health_potion', 20),
-      makeItem('mana_potion', 20),
+      makeItem('grilled_perch', 15),
+      makeItem('mana_potion', 15),
+      makeItem('elixir_might', 3),
       ...expandPresetItems(config.extraInventory)
     ];
+    player.quickConsumables = ['grilled_perch', 'mana_potion'];
   }
 
   for (const toolId of config.toolBelt ?? []) {
@@ -779,7 +785,52 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         ['beginner_wild_swing', 'beginner_quick_patch', 'beginner_pebble_toss'],
         ['', '', '']
       ]
-    })
+    }),
+
+    // === STARFALL RUIN GLADE ALCHEMY TESTER (Lv.2 • Beside Mystic Talia & Starfall Alchemy Cauldron!) ===
+    (() => {
+      const p = createNewPlayer('StarfallBrew', 'knight', { startOnTutorial: true });
+      p.id = 'pt_starfall_brew';
+      p.accountId = PLAYTEST_ACCOUNT_ID;
+      p.level = 2;
+      p.xpToNext = xpForNextLevel(2);
+      p.zoneId = 'tutorial_ruins';
+      p.x = 19.6;
+      p.y = 17.2;
+      p.dir = 'up';
+      p.aimX = 0;
+      p.aimY = -1;
+      p.equipment = {
+        weapon: makeItem('starfall_bronze_sword'),
+        armor: makeItem('squire_hauberk'),
+        cape: makeItem('starfall_novice_cape'),
+        gloves: makeItem('starfall_training_gloves'),
+        ring: makeItem('starfall_bronze_ring')
+      };
+      p.inventory = [
+        makeItem('grilled_perch', 3),
+        makeItem('sunleaf_herb', 6),
+        makeItem('elixir_might', 1),
+        makeItem('starlight_stone', 3),
+        makeItem('town_return_scroll', 1)
+      ];
+      p.resourcePouches = {};
+      p.quickConsumables = ['grilled_perch', ''];
+      p.quests = {
+        quest_tut_01_awakening: { status: 'completed', stage: 3, completedAt: Date.now() },
+        quest_tut_02_training_yard: { status: 'completed', stage: 6, completedAt: Date.now() },
+        quest_tut_03_grove_survival: { status: 'completed', stage: 9, completedAt: Date.now() },
+        quest_tut_04_copper_and_anvil: { status: 'completed', stage: 7, completedAt: Date.now() },
+        quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: 1, counters: {}, startedAt: Date.now() }
+      };
+      p.pinnedQuestId = 'quest_tut_05_herbs_and_runes';
+      const st = computePlayerStats(p);
+      p.maxHp = st.maxHp;
+      p.hp = st.maxHp;
+      p.maxMp = st.maxMp;
+      p.mp = st.maxMp;
+      return { slotIndex: 13, state: p, updatedAt: Date.now() };
+    })()
   ];
 }
 
