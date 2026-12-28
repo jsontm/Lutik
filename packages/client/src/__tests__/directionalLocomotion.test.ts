@@ -156,4 +156,15 @@ describe('8-Directional Facing, Hysteresis, Smooth Turning & 5-View Sprite Archi
       expect(BESPOKE_DIRECTIONAL_MONSTERS).toContain(key);
     }
   });
+
+  it('keeps 3/4 diagonal walk poses compact and upright across all 8 stride frames (no K-slanted leg splay)', () => {
+    // Verify diagonal view pose metrics stay centered with zero horizontal waddle across SE/SW/NE/NW
+    for (const deg of [45, -45]) {
+      for (const pose of PLAYER_WALK_POSES) {
+        const pm = getPoseMetrics(pose, deg, false);
+        expect(pm.shiftX).toBe(0);
+        expect(pm.view).toBe(deg === 45 ? 'down_diag' : 'up_diag');
+      }
+    }
+  });
 });

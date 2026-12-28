@@ -4,6 +4,7 @@ import {
   findNearestWalkablePos,
   findPath,
   getArchwayGeometry,
+  findBestResourceGatherSpot,
   getResourceNodeColliders,
   getWorldPropCollider,
   getWorldPropColliders,
@@ -214,5 +215,43 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
     checkArchwayInMap('valenhold_hall', INTERIOR_BLUEPRINTS.valenhold_hall.map);
     // Whispering Meadows Watchtower ruin archway
     checkArchwayInMap('meadows', OVERWORLD_BLUEPRINTS.meadows.map);
+  });
+
+  it('guarantees every fishing_spot across all zones sits strictly on solid water (never grass/land) with a walkable shore/pier approach', () => {
+    const allBlueprints = [
+      ...Object.values(TUTORIAL_BLUEPRINTS),
+      ...Object.values(OVERWORLD_BLUEPRINTS),
+      ...Object.values(INTERIOR_BLUEPRINTS)
+    ];
+    let totalFishingSpots = 0;
+    const cardinal = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ] as const;
+    for (const bp of allBlueprints) {
+      const { map } = bp;
+      for (const node of map.resourceNodes ?? []) {
+        if (node.kind !== 'fishing_spot') continue;
+        totalFishingSpots++;
+        const tile = map.tiles[node.y]?.[node.x];
+        expect(tile, `Fishing spot ${node.id} in ${map.id} at (${node.x},${node.y}) is on '${tile}', not water!`).toBe(
+          'water'
+        );
+        const waterAdj = cardinal.filter(([dx, dy]) => map.tiles[node.y + dy]?.[node.x + dx] === 'water').length;
+        expect(
+          waterAdj,
+          `Fishing spot ${node.id} in ${map.id} at (${node.x},${node.y}) sits on a thin 1-water corner (waterAdj=${waterAdj}) that organic shore rounding can cover`
+        ).toBeGreaterThanOrEqual(2);
+        const approach = findBestResourceGatherSpot(map, node, map.spawnX, map.spawnY);
+        expect(
+          approach,
+          `Fishing spot ${node.id} in ${map.id} has no walkable adjacent bank/pier tile`
+        ).not.toBeNull();
+        expect(isBoxWalkable(map, approach!.x, approach!.y)).toBe(true);
+      }
+    }
+    expect(totalFishingSpots).toBeGreaterThanOrEqual(20);
   });
 });

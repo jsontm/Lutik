@@ -474,24 +474,39 @@ function renderNpcLegs(
     const lDy = stride === -1 ? -1 : 0;
     const rDx = stride === 1 ? 2 : stride === -1 ? -1 : 0;
     const rDy = stride === 1 ? -1 : 0;
-    // Hero-matched sleek 4px thighs tapering cleanly into fitted 4x3 boots flush on row 43
-    const lx = cx - 5 + Math.round(lDx * 0.5);
+    // Hero-matched pelvic waist bridge + sleek 4px thighs tapering cleanly to 3px ankles & symmetrical fitted 4x3 boots!
+    px(ctx, cx - 4, hipY - 1, opts.dark, 9, 2);
+    px(ctx, cx - 4, hipY - 1, opts.main, 7, 1);
+    px(ctx, cx - 4, hipY - 1, opts.hi, 3, 1);
+    const lx = cx - 4 + Math.round(lDx * 0.5);
     const rx = cx + 1 + Math.round(rDx * 0.5);
-    px(ctx, lx, hipY, opts.main, 4, 8);
-    px(ctx, lx, hipY, opts.hi, 1, 7);
-    px(ctx, lx + 3, hipY, opts.dark, 1, 8);
-    px(ctx, rx, hipY, opts.main, 4, 8);
-    px(ctx, rx, hipY, opts.hi, 1, 7);
-    px(ctx, rx + 3, hipY, opts.dark, 1, 8);
-    // Left fitted boot
-    px(ctx, cx - 5 + lDx, 41 + lDy, bM, 4, 3);
-    px(ctx, cx - 5 + lDx, 41 + lDy, bH, 2, 1);
-    px(ctx, cx - 5 + lDx, 43 + lDy, bD, 4, 1);
-    // Right fitted boot
+    // Upper thighs (4px) + subtle knee fold crease + tapered shins (3px) matching characterSprites.ts!
+    px(ctx, lx, hipY, opts.main, 4, 5);
+    px(ctx, lx, hipY, opts.hi, 1, 5);
+    px(ctx, lx + 3, hipY, opts.dark, 1, 5);
+    px(ctx, lx + 1, hipY + 3, opts.dark, 2, 1); // left knee crease
+    px(ctx, lx + 1, hipY + 5, opts.main, 3, 3);
+    px(ctx, lx + 1, hipY + 5, opts.hi, 1, 2);
+    px(ctx, lx + 3, hipY + 5, opts.dark, 1, 3);
+
+    px(ctx, rx, hipY, opts.main, 4, 5);
+    px(ctx, rx, hipY, opts.hi, 1, 5);
+    px(ctx, rx + 3, hipY, opts.dark, 1, 5);
+    px(ctx, rx + 1, hipY + 3, opts.dark, 2, 1); // right knee crease
+    px(ctx, rx, hipY + 5, opts.main, 3, 3);
+    px(ctx, rx, hipY + 5, opts.hi, 1, 2);
+    px(ctx, rx + 2, hipY + 5, opts.dark, 1, 3);
+
+    // Symmetrical fitted front-view boots flush on row 43 (matches player front boots!)
+    px(ctx, cx - 4 + lDx, 41 + lDy, bM, 4, 3);
+    px(ctx, cx - 4 + lDx, 41 + lDy, bH, 2, 1);
+    px(ctx, cx - 1 + lDx, 41 + lDy, bD, 1, 3);
+    px(ctx, cx - 4 + lDx, 43 + lDy, bD, 4, 1);
+
     px(ctx, cx + 1 + rDx, 41 + rDy, bM, 4, 3);
     px(ctx, cx + 1 + rDx, 41 + rDy, bH, 2, 1);
-    px(ctx, cx + 5 + rDx, 42 + rDy, bM, 1, 2);
-    px(ctx, cx + 1 + rDx, 43 + rDy, bD, 5, 1);
+    px(ctx, cx + 4 + rDx, 41 + rDy, bD, 1, 3);
+    px(ctx, cx + 1 + rDx, 43 + rDy, bD, 4, 1);
   } else {
     const hemShift = stride;
     // Sculpted layered gown / robe skirt with smooth waist-to-hem flare & 3-tone vertical drapery folds
@@ -899,60 +914,63 @@ function renderNpcFace(
   const sMidD = opts.shadowFace ? '#1f161c' : '#e0b189';
   const sD = opts.shadowFace ? '#171115' : (opts.skinD ?? '#c28c63');
   const neckD = opts.shadowFace ? '#120d10' : '#aa7650';
+  const cheekWarm = '#e8a892';
 
-  // Hero-matched sculpted head with brow shadow, soft cheeks, tapered 6px jawline & visible 4px neck!
-  px(ctx, hx + 1, hy + 1, sD, 9, 3);
-  px(ctx, hx + 1, hy + 4, sM, 9, 4);
-  px(ctx, hx + 1, hy + 4, sH, 5, 3); // top-left sunlit brow & cheek
-  px(ctx, hx + 9, hy + 4, sMidD, 1, 4); // right temple contour
-  // Tapered rounded chin (7px wide at hy+8) + visible slender 4px neck at hy+9..hy+10!
-  px(ctx, hx + 2, hy + 8, sMidD, 7, 1);
-  px(ctx, hx + 3, hy + 8, sM, 4, 1);
+  // Exact hero-matched sculpted 8px face: brow shadow -> sunlit cheeks -> tapered 6px chin -> slender 4px neck!
+  px(ctx, hx + 1, hy + 1, sD, 8, 4);
+  px(ctx, hx + 1, hy + 5, sM, 8, 3);
+  px(ctx, hx + 1, hy + 5, sH, 5, 2); // top-left sunlit cheek & nose bridge
+  px(ctx, hx + 8, hy + 5, sMidD, 1, 3); // subtle right temple contour shade
+  // Tapered rounded jawline/chin (6px wide at hy+8) + visible slender 4px neck at hy+9..hy+10!
+  px(ctx, hx + 2, hy + 8, sMidD, 6, 1);
+  px(ctx, hx + 3, hy + 8, sM, 3, 1);
   px(ctx, hx + 3, hy + 9, neckD, 4, 1);
   px(ctx, hx + 3, hy + 10, sD, 4, 1);
   px(ctx, hx + 4, hy + 10, sM, 2, 1);
 
-  // Clean 1x2 non-buggy 16-bit eyes matching hero faces (ZERO glaring white sclera blobs!)
+  // Hero-matched crisp 1x2 16-bit eyes (exact 2px nose bridge between hx+3 & hx+6, zero wide frog-eye gap!)
   const eyeTop = opts.shadowFace ? (opts.eyeColor ?? '#fb7185') : O;
   const eyeIris = opts.shadowFace ? (opts.eyeColor ?? '#f43f5e') : (opts.eyeColor ?? '#4a3326');
   if (opts.blink && !opts.shadowFace) {
     px(ctx, hx + 3, hy + 6, O, 1, 1);
-    px(ctx, hx + 7, hy + 6, O, 1, 1);
-    if (opts.blush) {
-      px(ctx, hx + 1, hy + 7, '#e8a892', 1, 1);
-      px(ctx, hx + 9, hy + 7, '#e8a892', 1, 1);
-    }
+    px(ctx, hx + 6, hy + 6, O, 1, 1);
   } else {
     px(ctx, hx + 3, hy + 5, eyeTop, 1, 1);
     px(ctx, hx + 3, hy + 6, eyeIris, 1, 1);
-    px(ctx, hx + 7, hy + 5, eyeTop, 1, 1);
-    px(ctx, hx + 7, hy + 6, eyeIris, 1, 1);
-    if (opts.blush && !opts.shadowFace) {
-      px(ctx, hx + 1, hy + 7, '#e8a892', 1, 1);
-      px(ctx, hx + 9, hy + 7, '#e8a892', 1, 1);
-    }
+    px(ctx, hx + 6, hy + 5, eyeTop, 1, 1);
+    px(ctx, hx + 6, hy + 6, eyeIris, 1, 1);
+  }
+  // Subtle natural warm cheek life (matching player bare faces)
+  if (!opts.shadowFace) {
+    px(ctx, hx + 1, hy + 7, cheekWarm, 1, 1);
+    px(ctx, hx + 8, hy + 7, opts.blush ? cheekWarm : sMidD, 1, 1);
   }
 
   if (opts.glasses === 'spectacles') {
     px(ctx, hx + 2, hy + 4, WARM_BRASS.lit, 3, 3);
-    px(ctx, hx + 6, hy + 4, WARM_BRASS.lit, 3, 3);
-    px(ctx, hx + 5, hy + 5, WARM_BRASS.mid, 1, 1);
+    px(ctx, hx + 5, hy + 4, WARM_BRASS.lit, 3, 3);
+    px(ctx, hx + 4, hy + 5, WARM_BRASS.mid, 2, 1);
     px(ctx, hx + 3, hy + 5, O, 1, 2);
-    px(ctx, hx + 7, hy + 5, O, 1, 2);
+    px(ctx, hx + 6, hy + 5, O, 1, 2);
   } else if (opts.glasses === 'monocle') {
-    px(ctx, hx + 6, hy + 4, WARM_BRASS.lit, 3, 3);
-    px(ctx, hx + 7, hy + 5, '#fef9c3', 1, 1);
-    px(ctx, hx + 7, hy + 6, O, 1, 1);
+    px(ctx, hx + 5, hy + 4, WARM_BRASS.lit, 3, 3);
+    px(ctx, hx + 6, hy + 5, '#fef9c3', 1, 1);
+    px(ctx, hx + 6, hy + 6, O, 1, 1);
   }
 
   if (opts.beardColor) {
-    const bSeam = shadeNpcHex(opts.beardColor, 0.68);
-    px(ctx, hx + 2, hy + 7, bSeam, 7, 3);
-    px(ctx, hx + 3, hy + 10, bSeam, 5, 1);
-    px(ctx, hx + 2, hy + 7, opts.beardColor, 7, 2);
-    px(ctx, hx + 3, hy + 9, opts.beardColor, 5, 2);
+    // Sculpted jaw-hugging beard + mustache corners (leaves upper cheeks & nose warm skin — NEVER a flat white mask!)
+    const bDeep = shadeNpcHex(opts.beardColor, 0.66);
+    // Tapered chin beard below mouth line (hy+8..hy+10) with shaded jawline contour
+    px(ctx, hx + 2, hy + 8, bDeep, 6, 2);
+    px(ctx, hx + 3, hy + 10, bDeep, 4, 1);
+    px(ctx, hx + 2, hy + 8, opts.beardColor, 5, 2);
+    px(ctx, hx + 3, hy + 9, opts.beardColor, 3, 1);
+    // Subtle mustache wings framing the mouth (center skin stays visible at hx+4..hx+5 on hy+7!)
+    px(ctx, hx + 2, hy + 7, opts.beardColor, 2, 1);
+    px(ctx, hx + 6, hy + 7, bDeep, 2, 1);
     if (opts.beardHi) {
-      px(ctx, hx + 3, hy + 7, opts.beardHi, 3, 2);
+      px(ctx, hx + 3, hy + 8, opts.beardHi, 2, 1);
     }
   }
 }
@@ -1372,7 +1390,10 @@ function drawNpc48(role: NpcSpriteRole, pose: NpcPose = 'idle0'): HTMLCanvasElem
       px(ctx, tipX - 1, tipY + 16, '#f8fafc', 3, 1);
       grip.drawFingersOverGrip();
 
-      drawNpcFace(ctx, cx, cy, { beardColor: '#e2ded5', beardHi: '#ffffff' });
+      drawNpcFace(ctx, cx, cy, { beardColor: '#b5afa2', beardHi: '#dedad0' });
+      // Weathered silver-grey temple sideburns peeking cleanly under the straw hat brim
+      px(ctx, cx - 5, cy - 7, '#8f8a7e', 1, 3);
+      px(ctx, cx + 4, cy - 7, '#757065', 1, 3);
       // Domed woven straw sunhat with softly curved brim & crimson band
       px(ctx, cx - 9, cy - 9, '#d4aa50', 2, 1);
       px(ctx, cx + 8, cy - 9, '#a88132', 2, 1);

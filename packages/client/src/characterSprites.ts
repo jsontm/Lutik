@@ -3826,6 +3826,8 @@ function drawLegsAndBoots(
   }
 
   // Dedicated 3/4 Diagonal (SE/SW down_diag & NE/NW up_diag) grounded 8-frame walking stride!
+  // Keeps left/right hips cleanly separated on the 3/4 pelvis (cx - 4 & cx) with a natural
+  // foreshortened depth stride (+/-1px horizontal, 1-2px vertical foot lift) — zero K-slanted splay!
   if (
     (pm.isFrontDiag || pm.isBackDiag) &&
     !pm.isLeap &&
@@ -3836,37 +3838,43 @@ function drawLegsAndBoots(
     pose !== 'windup_fore'
   ) {
     const isNE = Boolean(pm.isBackDiag);
-    const frontFootStyle: 'flat' | 'front' | 'back' = isNE ? 'back' : 'front';
+    const footStyle: 'front' | 'back' = isNE ? 'back' : 'front';
     const leadY = isNE ? GROUND_SOLE_Y - 1 : GROUND_SOLE_Y;
     const trailY = isNE ? GROUND_SOLE_Y : GROUND_SOLE_Y - 1;
     if (pose === 'strideL') {
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 1, hipY + 3, cx + 2, leadY, false, frontFootStyle, legPal);
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 5, hipY + 3, cx - 6, trailY, true, 'pushoff', legPal);
+      // Far leg steps forward cleanly; near leg trails behind in depth (lifted 1px)
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 3, hipY + 3, cx - 3, leadY, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx, hipY + 3, cx - 1, trailY - 1, true, footStyle, legPal);
     } else if (pose === 'downL') {
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 1, hipY + 3, cx + 1, leadY, false, 'flat', legPal);
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 4, hipY + 3, cx - 5, trailY - 1, true, 'lifted', legPal);
+      // Far leg plants weight firmly; near leg lifts knee passing upright
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 4, hipY + 3, cx - 4, leadY, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx, hipY + 2, cx, GROUND_SOLE_Y - 2, true, footStyle, legPal);
     } else if (pose === 'passL' || pose === 'pass') {
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 3, hipY + 3, cx - 3, GROUND_SOLE_Y, false, frontFootStyle, legPal);
-      drawArticulatedLeg(ctx, cx - 2, hipY, cx - 1, hipY + 2, cx - 2, GROUND_SOLE_Y - 1, true, 'lifted', legPal);
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 4, hipY + 3, cx - 4, GROUND_SOLE_Y, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx, hipY + 2, cx, GROUND_SOLE_Y - 1, true, footStyle, legPal);
     } else if (pose === 'highL') {
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 4, hipY + 3, cx - 5, trailY, false, 'pushoff', legPal);
-      drawArticulatedLeg(ctx, cx - 2, hipY, cx + 1, hipY + 2, cx + 2, leadY - 1, true, frontFootStyle, legPal);
+      // Near leg reaches smoothly forward (+1px); far leg begins push-off (-1px)
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 4, hipY + 3, cx - 5, trailY, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx + 1, hipY + 2, cx + 1, leadY - 1, true, footStyle, legPal);
     } else if (pose === 'strideR') {
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 5, hipY + 3, cx - 6, trailY, false, 'pushoff', legPal);
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 1, hipY + 3, cx + 2, leadY, true, frontFootStyle, legPal);
+      // Near leg plants forward (+1px); far leg trails naturally behind (-1px)
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 4, hipY + 3, cx - 5, trailY - 1, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx + 1, hipY + 3, cx + 1, leadY, true, footStyle, legPal);
     } else if (pose === 'downR') {
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 4, hipY + 3, cx - 5, trailY - 1, false, 'lifted', legPal);
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 1, hipY + 3, cx + 1, leadY, true, 'flat', legPal);
+      // Near leg plants weight firmly; far leg lifts knee passing upright
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 4, hipY + 2, cx - 4, GROUND_SOLE_Y - 2, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx, hipY + 3, cx, leadY, true, footStyle, legPal);
     } else if (pose === 'passR') {
-      drawArticulatedLeg(ctx, cx - 2, hipY, cx - 1, hipY + 2, cx - 2, GROUND_SOLE_Y - 1, false, 'lifted', legPal);
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 3, hipY + 3, cx - 3, GROUND_SOLE_Y, true, frontFootStyle, legPal);
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 4, hipY + 2, cx - 4, GROUND_SOLE_Y - 1, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx, hipY + 3, cx, GROUND_SOLE_Y, true, footStyle, legPal);
     } else if (pose === 'highR') {
-      drawArticulatedLeg(ctx, cx - 2, hipY, cx + 1, hipY + 2, cx + 2, leadY - 1, false, frontFootStyle, legPal);
-      drawArticulatedLeg(ctx, cx - 3, hipY, cx - 4, hipY + 3, cx - 5, trailY, true, 'pushoff', legPal);
+      // Far leg reaches smoothly forward (+1px); near leg begins push-off (-1px)
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 3, hipY + 2, cx - 3, leadY - 1, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx, hipY + 3, cx - 1, trailY, true, footStyle, legPal);
     } else {
-      // Natural 3/4 diagonal standing idle aligned cleanly beneath the pelvis (no hip snap on walk start!)
-      drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 3, cx - 5, trailY, false, frontFootStyle, legPal);
-      drawArticulatedLeg(ctx, cx - 1, hipY, cx - 1, hipY + 3, cx, leadY, true, frontFootStyle, legPal);
+      // Natural upright 3/4 diagonal standing idle aligned directly beneath the pelvis
+      drawArticulatedLeg(ctx, cx - 4, hipY, cx - 4, hipY + 3, cx - 4, trailY, false, footStyle, legPal);
+      drawArticulatedLeg(ctx, cx, hipY, cx, hipY + 3, cx, leadY, true, footStyle, legPal);
     }
     return;
   }
@@ -3892,33 +3900,33 @@ function drawLegsAndBoots(
     drawArticulatedLeg(ctx, cx - 6, hipY, cx - 8, hipY + 3, cx - 9, GROUND_SOLE_Y, false, 'flat', legPal);
     drawArticulatedLeg(ctx, cx + 1, hipY, cx + 4, hipY + 3, cx + 4, GROUND_SOLE_Y, true, 'flat', legPal);
   } else if (pose === 'strideL') {
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx + 1, hipY + 3, cx + 3, GROUND_SOLE_Y, false, 'flat', legPal);
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 4, hipY + 3, cx - 6, GROUND_SOLE_Y, true, 'pushoff', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx, hipY + 3, cx + 2, GROUND_SOLE_Y, false, 'flat', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 4, hipY + 3, cx - 5, GROUND_SOLE_Y, true, 'pushoff', legPal);
   } else if (pose === 'downL') {
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx, hipY + 3, cx + 1, GROUND_SOLE_Y, false, 'flat', legPal);
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 3, hipY + 2, cx - 5, GROUND_SOLE_Y - 1, true, 'lifted', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 1, hipY + 3, cx + 1, GROUND_SOLE_Y, false, 'flat', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 3, hipY + 2, cx - 4, GROUND_SOLE_Y - 1, true, 'lifted', legPal);
   } else if (pose === 'passL' || pose === 'pass') {
     drawArticulatedLeg(ctx, cx - 2, hipY, cx - 2, hipY + 3, cx - 2, GROUND_SOLE_Y, false, 'flat', legPal);
     drawArticulatedLeg(ctx, cx - 2, hipY, cx - 1, hipY + 2, cx - 3, GROUND_SOLE_Y - 2, true, 'lifted', legPal);
   } else if (pose === 'highL') {
     drawArticulatedLeg(ctx, cx - 2, hipY, cx - 3, hipY + 3, cx - 4, GROUND_SOLE_Y, false, 'pushoff', legPal);
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx + 1, hipY + 2, cx + 2, GROUND_SOLE_Y - 1, true, 'lifted', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx, hipY + 2, cx + 1, GROUND_SOLE_Y - 1, true, 'lifted', legPal);
   } else if (pose === 'strideR') {
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 4, hipY + 3, cx - 6, GROUND_SOLE_Y, false, 'pushoff', legPal);
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx + 1, hipY + 3, cx + 3, GROUND_SOLE_Y, true, 'flat', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 4, hipY + 3, cx - 5, GROUND_SOLE_Y, false, 'pushoff', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx, hipY + 3, cx + 2, GROUND_SOLE_Y, true, 'flat', legPal);
   } else if (pose === 'downR') {
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 3, hipY + 2, cx - 5, GROUND_SOLE_Y - 1, false, 'lifted', legPal);
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx, hipY + 3, cx + 1, GROUND_SOLE_Y, true, 'flat', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 3, hipY + 2, cx - 4, GROUND_SOLE_Y - 1, false, 'lifted', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, 'flat', legPal);
   } else if (pose === 'passR') {
     drawArticulatedLeg(ctx, cx - 2, hipY, cx - 1, hipY + 2, cx - 3, GROUND_SOLE_Y - 2, false, 'lifted', legPal);
     drawArticulatedLeg(ctx, cx - 2, hipY, cx - 2, hipY + 3, cx - 2, GROUND_SOLE_Y, true, 'flat', legPal);
   } else if (pose === 'highR') {
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx + 1, hipY + 2, cx + 2, GROUND_SOLE_Y - 1, false, 'lifted', legPal);
+    drawArticulatedLeg(ctx, cx - 2, hipY, cx, hipY + 2, cx + 1, GROUND_SOLE_Y - 1, false, 'lifted', legPal);
     drawArticulatedLeg(ctx, cx - 2, hipY, cx - 3, hipY + 3, cx - 4, GROUND_SOLE_Y, true, 'pushoff', legPal);
   } else {
     // Natural relaxed side-profile standing stance centered directly beneath the profile pelvis!
     drawArticulatedLeg(ctx, cx - 3, hipY, cx - 2, hipY + 3, cx - 1, GROUND_SOLE_Y - 1, false, 'flat', legPal);
-    drawArticulatedLeg(ctx, cx - 3, hipY, cx - 4, hipY + 3, cx - 5, GROUND_SOLE_Y, true, 'flat', legPal);
+    drawArticulatedLeg(ctx, cx - 3, hipY, cx - 4, hipY + 3, cx - 4, GROUND_SOLE_Y, true, 'flat', legPal);
   }
 }
 
