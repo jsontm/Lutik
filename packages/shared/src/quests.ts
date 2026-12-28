@@ -201,6 +201,10 @@ export type QuestStageObjective =
       targetName: string;
     }
   | {
+      kind: 'open_quest_journal';
+      targetName: string;
+    }
+  | {
       kind: 'bind_quick_consumable';
       itemTemplateId?: string;
       itemTemplateIds?: string[];
@@ -3879,7 +3883,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     isTutorialQuest: true,
     nextQuestId: 'quest_tut_02_training_yard',
     questPoints: 0,
-    shortSummary: 'Leave the wreck of the Dawnrunner behind, meet Elder Lyra at Starfall Watchhouse, and slip on a dry traveler’s cloak.',
+    shortSummary: 'Leave the wreck of the Dawnrunner behind, meet Elder Lyra at Starfall Watchhouse, slip on a dry cloak, and check your Quest Journal (J).',
     startNpcId: 'npc_tutorial_guide',
     startNpcName: 'Elder Lyra',
     startZoneId: 'tutorial_island',
@@ -3920,15 +3924,25 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
+        id: 'inspect_quest_journal',
+        journalEntry:
+          'My dry cape fits cleanly! Before checking back with Elder Lyra, open your Quests menu (J) — or tap your top-left Quest Tracker — and click any quest to see its Start NPC, location, steps, and HUD Pin.',
+        objectiveLabel: 'Open Quests (J) & inspect a quest',
+        objective: {
+          kind: 'open_quest_journal',
+          targetName: 'Quest Journal'
+        }
+      },
+      {
         id: 'report_lyra_gear',
-        journalEntry: 'The Starfall Novice Cape fits cleanly! Let me check back in with Elder Lyra.',
+        journalEntry: 'I checked my Quest Journal so I can always see active quests, upcoming Start NPCs, and HUD pins. Let me check back in with Elder Lyra.',
         objectiveLabel: 'Speak with Elder Lyra again',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tutorial_guide',
           buttonLabel: 'Show Elder Lyra the cape fits',
           npcReply:
-            'Much better—now you look ready to cross the island instead of dragged off a reef. Captain Garrick is waiting up in the Training Yard north-east of here whenever you’re ready to test your footing.'
+            'Much better—and now you know how to open your Quest Journal (J) or tap your top-left tracker anytime you want to see where a quest starts! Captain Garrick is waiting up in the Training Yard north-east of here whenever you’re ready to test your footing.'
         }
       }
     ],
@@ -5345,6 +5359,7 @@ export type QuestWorldEvent =
   | { kind: 'skill_guide_opened' }
   | { kind: 'world_map_opened' }
   | { kind: 'pouch_tab_opened' }
+  | { kind: 'quest_journal_opened' }
   | { kind: 'quick_consumable_bound'; itemTemplateId: string }
   | { kind: 'item_used'; itemTemplateId: string }
   | { kind: 'essence_gathered'; essenceTemplateId: string; zoneId: string };
@@ -5506,6 +5521,10 @@ export function applyQuestEvent(
       targetCount = 1;
       targetLabel = obj.targetName;
     } else if (event.kind === 'pouch_tab_opened' && obj.kind === 'open_pouch_tab') {
+      matched = true;
+      targetCount = 1;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'quest_journal_opened' && obj.kind === 'open_quest_journal') {
       matched = true;
       targetCount = 1;
       targetLabel = obj.targetName;

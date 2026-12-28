@@ -6737,6 +6737,17 @@ function openGameModal(id: ModalId, fromNpc = false): void {
         scheduleTutorialArrowSync(true);
       }
     });
+  } else if (id === 'quests') {
+    bodyEl.addEventListener('click', (ev) => {
+      if (!isOnActiveTutorial()) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('[data-quest-id], #btn-quest-back, [data-pin-quest]')) {
+        network.send({ type: 'tutorial_quest_journal_opened' });
+        scheduleTutorialArrowSync(true);
+      } else if (target?.closest('[data-quests-tab], [data-quest-filter], #btn-quest-search-toggle')) {
+        scheduleTutorialArrowSync(true);
+      }
+    });
   } else if (id === 'smithing' || id === 'cooking' || id === 'herblore' || id === 'runecrafting') {
     bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
@@ -8728,6 +8739,9 @@ function updateHud(): void {
             break;
           case 'open_pouch_tab':
             objText = `Open Bag → Pouches`;
+            break;
+          case 'open_quest_journal':
+            objText = `Open Quests (J) & inspect a quest`;
             break;
           case 'bind_quick_consumable':
             objText = `Bind ${obj.targetName} to Q/E`;

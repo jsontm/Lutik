@@ -132,10 +132,16 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     const capeItem = hero.inventory.find((i) => i.templateId === 'starfall_novice_cape');
     expect(capeItem).toBeTruthy();
 
-    // Equip Starfall Novice Cape -> advances stage
+    // Equip Starfall Novice Cape -> advances to inspect_quest_journal
     t += 100;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: capeItem!.id }, t);
     expect(hero.equipment.cape?.templateId).toBe('starfall_novice_cape');
+    expect(hero.quests?.['quest_tut_01_awakening']?.stage).toBe(2);
+
+    // Open Quests (J) & inspect a quest -> advances to report_lyra_gear
+    t += 100;
+    world.handleMessage(hero.id, { type: 'tutorial_quest_journal_opened' }, t);
+    expect(hero.quests?.['quest_tut_01_awakening']?.stage).toBe(3);
 
     // Report back to Elder Lyra -> Ch. 1 complete & instant Level Up to Lv. 2 (+5 Stat Points, +1 Ability Point)!
     talkAndAdvance(lyra.id, 'quest_tut_01_awakening', 'advance_quest');

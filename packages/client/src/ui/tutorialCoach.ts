@@ -148,9 +148,31 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
   ],
   quests: [
     {
-      selector: '.quest-list-item, .rpg-window-body',
-      title: 'Quest Journal & HUD Pin',
-      body: 'Track Story & Side Quests, pin objectives to your HUD, and claim 3 rotating Daily Bounties.',
+      selector: '.quest-meta-line, .quest-row[data-quest-id]',
+      fallbackSelector: '.quest-msq-strip-main',
+      title: 'See Where Every Quest Starts',
+      body: 'Each quest lists its Start NPC and exact zone/landmark. Tap any quest to read its full Journal, requirements & rewards.',
+      preferredSide: 'left'
+    },
+    {
+      selector: '[data-pin-quest]',
+      fallbackSelector: '.quest-msq-strip',
+      title: 'Pin to HUD & Guidance Arrow',
+      body: 'Tap Track on HUD / Pin to display a quest at top-left and aim your golden arrow straight to the next objective.',
+      preferredSide: 'left'
+    },
+    {
+      selector: '.quest-filter-row, #btn-quest-back',
+      fallbackSelector: '.rpg-window-body',
+      title: 'Browse & Filter All Quests',
+      body: 'Switch between Active (yellow), Open to start (red), and Done (green) quests — plus Story & Side tabs on the mainland.',
+      preferredSide: 'left'
+    },
+    {
+      selector: '[data-quests-tab="bounties"], #btn-quest-back',
+      fallbackSelector: '.quest-top-bar',
+      title: 'Daily Bounties & World Events',
+      body: 'Check the Bounties tab on the mainland for Town Board contracts, live World Events, and 3 rotating Daily Bounties.',
       preferredSide: 'left'
     }
   ],
@@ -561,6 +583,85 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     if (sid === 'equip_novice_cape') {
       const target = resolveBagEquipTarget(sid, ['starfall_novice_cape'], 'Starfall Novice Cape', ctx);
       if (target) return target;
+    }
+
+    if (sid === 'inspect_quest_journal') {
+      const questsWin = ctx.getWindowEl('quests');
+      if (questsWin && isVisibleElement(questsWin)) {
+        const backBtn = questsWin.querySelector<HTMLElement>('#btn-quest-back');
+        if (backBtn && isVisibleElement(backBtn)) {
+          return {
+            key: `quest:${sid}:back_to_list`,
+            element: backBtn,
+            title: 'See All Quests & Where They Start',
+            body: 'Start NPC & location sit right below! Tap ← All Quests to browse active & upcoming quests.',
+            arrowTag: 'All Quests',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: questsWin,
+            arrowSideOverride: 'bottom',
+            highlightTarget: true
+          };
+        }
+        const questsTab = questsWin.querySelector<HTMLElement>('[data-quests-tab="quests"]');
+        if (questsTab && isVisibleElement(questsTab) && !questsTab.classList.contains('active')) {
+          return {
+            key: `quest:${sid}:quests_tab`,
+            element: questsTab,
+            title: 'Switch to Quests Tab',
+            body: 'View your active, open, and completed quests here.',
+            arrowTag: 'Quests',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: questsWin,
+            arrowSideOverride: 'bottom',
+            highlightTarget: true
+          };
+        }
+        const inspectRow = findFirstVisible(questsWin, [
+          '.quest-row[data-quest-id="quest_tut_02_training_yard"]',
+          '.quest-row[data-quest-id]',
+          '.quest-msq-strip-main[data-quest-id]'
+        ]);
+        if (inspectRow) {
+          return {
+            key: `quest:${sid}:row:${inspectRow.dataset.questId ?? 'any'}`,
+            element: inspectRow,
+            title: 'Tap a Quest to Inspect',
+            body: 'Each row shows status (Active / Open / Done), Start NPC & location. Tap here to view full steps & HUD Pin!',
+            arrowTag: 'Inspect',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: questsWin,
+            highlightTarget: true
+          };
+        }
+      }
+      if (!ctx.isMenuDockOpen) {
+        const toggleBtn = getMenuToggleButton();
+        if (toggleBtn) {
+          const pinnedHud = document.getElementById('pinned-quest-hud');
+          return {
+            key: `quest:${sid}:toggle:quests`,
+            element: toggleBtn,
+            title: 'Open Quests Menu (J)',
+            body: 'Tap ☰ → Quests (J) — or tap your top-left Quest Tracker — to see quests & where each starts.',
+            arrowTag: 'Menu',
+            mode: 'quest',
+            preferredSide: 'bottom',
+            popoverAvoidEl: isVisibleElement(pinnedHud) ? pinnedHud : null,
+            arrowSideOverride: 'bottom',
+            highlightTarget: true
+          };
+        }
+      }
+      const openQuests = makeOpenMenuTarget(
+        sid,
+        'quests',
+        ctx.isMenuDockOpen,
+        'Browse Active & Open quests, check where each starts, and pin objectives to your HUD.'
+      );
+      if (openQuests) return openQuests;
     }
 
     if (sid === 'equip_reed_net' || sid === 'equip_pip_net') {

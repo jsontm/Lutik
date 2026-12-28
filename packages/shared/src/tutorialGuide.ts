@@ -279,12 +279,12 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     label: 'Quests',
     hotkey: 'J',
     lessonStep: 'menu_adventure',
-    shortTip: 'Story quests, pins & Daily Bounties',
-    tagline: 'Track Story & Tool-Unlock Quests, pin objectives to your HUD, and claim Daily Bounties.',
+    shortTip: 'Quests, Start NPCs, Pins & Bounties',
+    tagline: 'Browse Active, Open & Completed quests, check each quest’s Start NPC & location, pin to HUD, and claim Daily Bounties.',
     bullets: [
-      'Tool & Job Unlocks: Valenhold quests unlock your Fishing Pole, Woodcutting Hatchet, Mining Pickaxe, Apothecary Mortar, and Lv.10/Lv.30 Job Promotions.',
-      'Pin to HUD: Pin any active quest for a subtle 1-line objective tracker without cluttering your screen.',
-      'Daily Bounties Tab: Finish 3 rotating daily tasks for gold, XP, a 3/3 Bonus Chest, and daily streaks.'
+      'See Where Quests Start: Tap any quest in the list (filter by All, Active, Open, or Done) to see its exact Start NPC, zone/landmark, requirements, and step-by-step journal.',
+      'Pin to HUD & Arrows: Tap the Pin icon on any quest to track it on your top-left HUD and point your golden guidance arrow to the next objective.',
+      'Daily Bounties Tab: On the mainland, check Town Board contracts, live World Events, and 3 rotating daily tasks for streak bonus chests.'
     ]
   },
   slayer: {
@@ -566,9 +566,10 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Landing',
     npcId: 'npc_tutorial_guide',
     npcName: 'Elder Lyra',
-    controlTip: 'Move with WASD or Joystick • Tap NPCs or press F/Space to speak',
+    controlTip: 'Move with WASD or Joystick • Open Quests (J) or tap your tracker to see where quests start',
     stageMenuSpotlights: {
-      equip_novice_cape: ['inventory', 'character']
+      equip_novice_cape: ['inventory', 'character'],
+      inspect_quest_journal: ['quests']
     }
   },
   {

@@ -2152,6 +2152,7 @@ export type ClientMessage =
   | { type: 'tutorial_ack_step'; step: TutorialStepId }
   | { type: 'tutorial_skill_guide_opened' }
   | { type: 'tutorial_pouch_tab_opened' }
+  | { type: 'tutorial_quest_journal_opened' }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 

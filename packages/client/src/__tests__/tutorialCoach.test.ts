@@ -1322,4 +1322,103 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(boatBeacon?.targetKind).toBe('portal');
     expect(boatBeacon?.actionTag).toBe('Board Sailboat');
   });
+
+  it('guides inspect_quest_journal early in Ch. 1: Menu → Dock Quests → Quest Row (or Detail ← All Quests) + 4-step Quests tour', () => {
+    const journalStageIdx = QUEST_DEFINITIONS.quest_tut_01_awakening.stages.findIndex(
+      (s) => s.id === 'inspect_quest_journal'
+    );
+    expect(journalStageIdx).toBeGreaterThanOrEqual(0);
+    expect(STARFALL_MENU_TOURS.quests.length).toBeGreaterThanOrEqual(4);
+    expect(STARFALL_MENU_TOURS.quests.some((s) => /Start/i.test(s.title) || /Start NPC/i.test(s.body))).toBe(true);
+
+    const player = makeTutorialPlayer({
+      quests: {
+        quest_tut_01_awakening: {
+          status: 'in_progress',
+          stage: journalStageIdx
+        }
+      }
+    });
+
+    const menuToggle = makeStubEl({ id: 'btn-menu-toggle', rect: { left: 14, top: 10, width: 40, height: 34 } });
+    const dockQuests = makeStubEl({ rect: { left: 86, top: 112, width: 64, height: 48 } });
+    const ch2Row = makeStubEl({
+      rect: { left: 790, top: 240, width: 300, height: 48 },
+      dataset: { questId: 'quest_tut_02_training_yard' }
+    });
+    const backBtn = makeStubEl({
+      id: 'btn-quest-back',
+      rect: { left: 790, top: 120, width: 100, height: 26 }
+    });
+    const questsTab = makeStubEl({ classes: ['active'] });
+
+    const questsWinList = makeStubEl({
+      rect: { left: 770, top: 90, width: 340, height: 430 },
+      childrenBySelector: {
+        '[data-quests-tab="quests"]': [questsTab],
+        '.quest-row[data-quest-id="quest_tut_02_training_yard"]': [ch2Row]
+      }
+    });
+    const questsWinDetail = makeStubEl({
+      rect: { left: 770, top: 90, width: 340, height: 430 },
+      childrenBySelector: {
+        '#btn-quest-back': [backBtn]
+      }
+    });
+
+    const baseCtx: StarfallCoachContext = {
+      player,
+      currentZoneId: 'tutorial_island',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: null,
+      topOpenWindowEl: null,
+      openWindowIds: new Set(),
+      getWindowEl: () => null,
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    };
+
+    // 1. Menu closed -> points at Menu toggle (mentioning Quests J & top-left Quest Tracker)
+    installFakeDom({ byId: { 'btn-menu-toggle': menuToggle } });
+    const step1 = resolveStarfallCoachTarget(baseCtx);
+    expect(step1?.key).toContain('toggle:quests');
+    expect(step1?.title).toContain('Quests');
+    expect(step1?.body).toContain('Quest Tracker');
+
+    // 2. Menu Dock open -> points straight at Quests dock tile
+    installFakeDom({
+      byId: { 'btn-menu-toggle': menuToggle },
+      bySelector: { '#menu-dock .dock-btn[data-modal="quests"]': [dockQuests] }
+    });
+    const step2 = resolveStarfallCoachTarget({ ...baseCtx, isMenuDockOpen: true });
+    expect(step2?.key).toContain('dock:quests');
+    expect(step2?.element).toBe(dockQuests);
+
+    // 3. Quests window open on list view -> points directly at Ch. 2 quest row to inspect Start NPC & location
+    installFakeDom({ byId: { 'btn-menu-toggle': menuToggle } });
+    const step3 = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowId: 'quests',
+      topOpenWindowEl: questsWinList as unknown as HTMLElement,
+      openWindowIds: new Set(['quests']),
+      getWindowEl: (id) => (id === 'quests' ? (questsWinList as unknown as HTMLElement) : null)
+    });
+    expect(step3?.key).toBe('quest:inspect_quest_journal:row:quest_tut_02_training_yard');
+    expect(step3?.arrowTag).toBe('Inspect');
+    expect(step3?.body).toContain('Start NPC');
+
+    // 4. Quests window opened directly into detail view (e.g. via top-left HUD tracker) -> points at ← All Quests
+    const step4 = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowId: 'quests',
+      topOpenWindowEl: questsWinDetail as unknown as HTMLElement,
+      openWindowIds: new Set(['quests']),
+      getWindowEl: (id) => (id === 'quests' ? (questsWinDetail as unknown as HTMLElement) : null)
+    });
+    expect(step4?.key).toBe('quest:inspect_quest_journal:back_to_list');
+    expect(step4?.arrowTag).toBe('All Quests');
+  });
 });

@@ -2383,6 +2383,13 @@ export class GameWorld {
           this.dispatchQuestEvent(sp, tZone, { kind: 'pouch_tab_opened' }, nowMs);
         }
         return;
+      case 'tutorial_quest_journal_opened':
+        if (isTutorialZoneId(sp.state.zoneId)) {
+          const tZone = this.getZoneForPlayer(sp);
+          this.advanceTutorialProgress(sp, tZone, { kind: 'visit_menu', menuId: 'quests' }, nowMs);
+          this.dispatchQuestEvent(sp, tZone, { kind: 'quest_journal_opened' }, nowMs);
+        }
+        return;
       case 'tutorial_ack_step':
         if (isTutorialZoneId(sp.state.zoneId) && isValidTutorialStepId(msg.step)) {
           const tZone = this.getZoneForPlayer(sp);
