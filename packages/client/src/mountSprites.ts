@@ -1,4 +1,5 @@
 import type { EmoteId, MountId } from '@lutik/shared';
+import { isConstrainedMobileDevice, lruSetCanvas, trimCanvasMap } from './canvasMemory';
 import type { SpriteView5 } from './directionalFacing';
 import { buildDirectionalMountRows, type MountStrideFrame } from './mountDirectionalSprites';
 import { applyPixelOutline, bakeSprite, type Palette } from './pixelArt';
@@ -1218,10 +1219,19 @@ export function getMountSeatLayout(mountId: MountId, view: MountSpriteView = 'si
   };
 }
 
+const MAX_MOUNT_CACHE = isConstrainedMobileDevice() ? 120 : 320;
+const MAX_EMOTE_CACHE = isConstrainedMobileDevice() ? 64 : 160;
 const mountCanvasCache = new Map<string, HTMLCanvasElement>();
 const mountUrlCache = new Map<MountId, string>();
 const emoteCanvasCache = new Map<string, HTMLCanvasElement>();
 const emoteUrlCache = new Map<string, string>();
+
+export function trimMountSpriteCaches(mountTarget = 48, emoteTarget = 32): number {
+  return (
+    trimCanvasMap(mountCanvasCache, mountTarget) +
+    trimCanvasMap(emoteCanvasCache, emoteTarget)
+  );
+}
 
 function buildMountStrideRows(mountId: MountId, rows: string[], frame: MountStrideFrame): string[] {
   const h = rows.length;
@@ -1319,12 +1329,16 @@ export function getMountSpriteCanvas(
   const frameIdx: MountStrideFrame = ((frame % 4 + 4) % 4) as MountStrideFrame;
   const key = `${mountId}:${view}:${frameIdx}`;
   const existing = mountCanvasCache.get(key);
-  if (existing) return existing;
+  if (existing) {
+    mountCanvasCache.delete(key);
+    mountCanvasCache.set(key, existing);
+    return existing;
+  }
   const spec = MOUNT_SPRITE_SPECS[mountId] ?? MOUNT_SPRITE_SPECS.meadow_pony;
   const rows = getMountFrameRows(mountId, frameIdx, view);
   const canvas = bakeSprite(rows, spec.palette);
   applyPixelOutline(canvas, '#140f0c');
-  mountCanvasCache.set(key, canvas);
+  lruSetCanvas(mountCanvasCache, key, canvas, MAX_MOUNT_CACHE);
   return canvas;
 }
 
@@ -1340,7 +1354,11 @@ export function getEmoteSpriteCanvas(emoteId: EmoteId, frame = 0): HTMLCanvasEle
   const frameIdx: 0 | 1 = frame % 2 === 1 ? 1 : 0;
   const key = `${emoteId}:${frameIdx}`;
   const existing = emoteCanvasCache.get(key);
-  if (existing) return existing;
+  if (existing) {
+    emoteCanvasCache.delete(key);
+    emoteCanvasCache.set(key, existing);
+    return existing;
+  }
   const spec = EMOTE_SPRITE_SPECS[emoteId] ?? EMOTE_SPRITE_SPECS.wave;
   const frameSpec = spec.frames[frameIdx];
   const canvas = bakeSprite(frameSpec.rows, spec.palette);
@@ -1353,7 +1371,7 @@ export function getEmoteSpriteCanvas(emoteId: EmoteId, frame = 0): HTMLCanvasEle
       ctx.drawImage(fxCanvas, 0, 0);
     }
   }
-  emoteCanvasCache.set(key, canvas);
+  lruSetCanvas(emoteCanvasCache, key, canvas, MAX_EMOTE_CACHE);
   return canvas;
 }
 

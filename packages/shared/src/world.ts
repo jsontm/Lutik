@@ -1000,12 +1000,15 @@ export interface GameWorldOptions {
   onPlayerReport?: (report: PlayerReportRecord) => void | Promise<void>;
 }
 
+export const PARTY_RECONNECT_GRACE_MS = 45_000;
+
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
   private readonly players = new Map<string, ServerPlayer>();
   private readonly knownCharacterNames = new Map<string, string>();
   private readonly knownBlockedByName = new Map<string, Set<string>>();
   private readonly parties = new Map<string, PartyState>();
+  private readonly recentPartyByPlayerId = new Map<string, { partyId: string; expiresAt: number }>();
   private readonly guilds = new Map<string, GuildState>();
   private readonly sharedBanks = new Map<string, ItemInstance[]>();
   private readonly recentReports: PlayerReportRecord[] = [];
@@ -1566,6 +1569,7 @@ export class GameWorld {
 
   public cleanupDeletedCharacter(charId: string, charName?: string): void {
     const nowMs = Date.now();
+    this.recentPartyByPlayerId.delete(charId);
     if (charName) {
       const lower = charName.trim().toLowerCase();
       this.knownCharacterNames.delete(lower);
@@ -1879,6 +1883,25 @@ export class GameWorld {
       }
     }
 
+    // 45s mobile/iOS app-switch reconnect grace: automatically rejoin the player's party if still active
+    const recentParty = this.recentPartyByPlayerId.get(state.id);
+    let rejoinedParty: PartyState | null = null;
+    if (recentParty) {
+      this.recentPartyByPlayerId.delete(state.id);
+      if (!state.partyId && nowMs <= recentParty.expiresAt) {
+        const liveParty = this.parties.get(recentParty.partyId);
+        if (
+          liveParty &&
+          liveParty.members.length < MAX_PARTY_SIZE &&
+          !liveParty.members.some((m) => m.id === state.id)
+        ) {
+          state.partyId = liveParty.id;
+          liveParty.members.push(this.toPartySummary(state));
+          rejoinedParty = liveParty;
+        }
+      }
+    }
+
     send({
       type: 'welcome',
       player: structuredClone(state),
@@ -1893,6 +1916,22 @@ export class GameWorld {
       pendingTradeInvites: this.getPendingTradeInvites(state.id, nowMs),
       activeTrade: this.buildTradeSessionViewForPlayer(state.id)
     });
+
+    if (rejoinedParty) {
+      sp.send({
+        type: 'toast',
+        text: `Rejoined ${rejoinedParty.name} automatically!`,
+        tone: 'success'
+      });
+      for (const m of rejoinedParty.members) {
+        if (m.id === state.id) continue;
+        this.players.get(m.id)?.send({
+          type: 'toast',
+          text: `${state.name} reconnected and rejoined the party.`,
+          tone: 'info'
+        });
+      }
+    }
 
     this.broadcastChat({
       id: generateId(),
@@ -1978,6 +2017,12 @@ export class GameWorld {
     this.pendingDuelInvites.delete(playerId);
     for (const [targetId, inv] of Array.from(this.pendingDuelInvites.entries())) {
       if (inv.requesterId === playerId) this.pendingDuelInvites.delete(targetId);
+    }
+    if (!options?.skipSave && sp.state.partyId) {
+      this.recentPartyByPlayerId.set(playerId, {
+        partyId: sp.state.partyId,
+        expiresAt: Date.now() + PARTY_RECONNECT_GRACE_MS
+      });
     }
     this.leavePartyInternal(sp);
     this.pendingPartyInvites.delete(playerId);

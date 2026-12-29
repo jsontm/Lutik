@@ -12,9 +12,30 @@ type StateListener = (state: AudioContextState) => void;
 let sharedCtx: AudioContext | null = null;
 let silentUnlockPlayed = false;
 let listenersBound = false;
+let resumeOnForeground = false;
 
 const runningListeners = new Set<RunningListener>();
 const stateListeners = new Set<StateListener>();
+
+/**
+ * Configures Safari/WKWebView AudioSession to 'ambient' (iOS 17+) so Web Audio
+ * respects the iPhone hardware mute switch and mixes cleanly with Spotify/Podcasts.
+ */
+export function configureAmbientAudioSession(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  try {
+    const nav = navigator as unknown as { audioSession?: { type?: string } };
+    if (nav.audioSession) {
+      if (nav.audioSession.type !== 'ambient') {
+        nav.audioSession.type = 'ambient';
+      }
+      return true;
+    }
+  } catch {
+    // Ignore unsupported or read-only audioSession implementations
+  }
+  return false;
+}
 
 function notifyState(ctx: AudioContext): void {
   const st = ctx.state;
@@ -55,6 +76,7 @@ function playSilentUnlockBuffer(ctx: AudioContext): void {
 function bindGlobalUnlockListeners(): void {
   if (listenersBound || typeof window === 'undefined') return;
   listenersBound = true;
+  configureAmbientAudioSession();
 
   const onUserGesture = (): void => {
     unlockSharedAudioContext(true);
@@ -68,6 +90,17 @@ function bindGlobalUnlockListeners(): void {
   window.addEventListener('touchend', onUserGesture, opts);
   window.addEventListener('click', onUserGesture, opts);
   window.addEventListener('keydown', onUserGesture, opts);
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        suspendSharedAudioContext();
+      } else if (document.visibilityState === 'visible' && resumeOnForeground) {
+        resumeOnForeground = false;
+        unlockSharedAudioContext(false);
+      }
+    });
+  }
 }
 
 /**
@@ -76,6 +109,7 @@ function bindGlobalUnlockListeners(): void {
 export function getSharedAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   bindGlobalUnlockListeners();
+  configureAmbientAudioSession();
 
   if (!sharedCtx) {
     const AudioCtx =
@@ -100,12 +134,27 @@ export function getSharedAudioContext(): AudioContext | null {
 }
 
 /**
+ * Suspends the shared AudioContext cleanly when the app goes to background on iOS/mobile
+ * so music/SFX never leak in the background and iOS does not permanently interrupt the session.
+ */
+export function suspendSharedAudioContext(): void {
+  if (!sharedCtx || sharedCtx.state === 'closed') return;
+  if (sharedCtx.state === 'running') {
+    resumeOnForeground = true;
+    void sharedCtx.suspend().catch(() => {
+      // Ignore suspend errors during teardown
+    });
+  }
+}
+
+/**
  * Ensures the shared AudioContext exists and resumes it if suspended or interrupted
  * (including iOS Safari's non-standard 'interrupted' state).
  */
 export function unlockSharedAudioContext(fromGesture = false): AudioContext | null {
   const ctx = getSharedAudioContext();
   if (!ctx) return null;
+  resumeOnForeground = false;
 
   if (ctx.state === 'closed') {
     sharedCtx = null;

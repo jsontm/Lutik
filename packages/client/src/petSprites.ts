@@ -1,4 +1,5 @@
 import type { PetId } from '@lutik/shared';
+import { isConstrainedMobileDevice, lruSetCanvas, trimCanvasMap } from './canvasMemory';
 import {
   facing8ToView5,
   resolveFacing8,
@@ -1958,8 +1959,13 @@ function shadePetCanvasTopLeft(canvas: HTMLCanvasElement): void {
   ctx.putImageData(img, 0, 0);
 }
 
+const MAX_PET_CACHE = isConstrainedMobileDevice() ? 180 : 500;
 const petCanvasCache = new Map<string, HTMLCanvasElement>();
 const petUrlCache = new Map<PetId, string>();
+
+export function trimPetSpriteCache(targetSize = 64): number {
+  return trimCanvasMap(petCanvasCache, targetSize);
+}
 
 export function getPetSpriteCanvas(
   petId: PetId,
@@ -1969,16 +1975,19 @@ export function getPetSpriteCanvas(
   const effectiveView: PetSpriteView = pose === 'sleep' ? 'side' : view;
   const key = `${petId}:${effectiveView}:${pose}`;
   let cached = petCanvasCache.get(key);
-  if (!cached) {
-    const spec = PET_SPRITE_SPECS[petId] ?? PET_SPRITE_SPECS.valen_pup;
-    const rawRows = getPetFrameRows(petId, pose, effectiveView);
-    // Guarantee exact 24-char row cleanliness
-    const cleanRows = rawRows.map((r) => (r.length === 24 ? r : r.padEnd(24, '.').slice(0, 24)));
-    cached = bakeSprite(cleanRows, spec.palette);
-    shadePetCanvasTopLeft(cached);
-    applyPixelOutline(cached, WORLD_INK.primary);
+  if (cached) {
+    petCanvasCache.delete(key);
     petCanvasCache.set(key, cached);
+    return cached;
   }
+  const spec = PET_SPRITE_SPECS[petId] ?? PET_SPRITE_SPECS.valen_pup;
+  const rawRows = getPetFrameRows(petId, pose, effectiveView);
+  // Guarantee exact 24-char row cleanliness
+  const cleanRows = rawRows.map((r) => (r.length === 24 ? r : r.padEnd(24, '.').slice(0, 24)));
+  cached = bakeSprite(cleanRows, spec.palette);
+  shadePetCanvasTopLeft(cached);
+  applyPixelOutline(cached, WORLD_INK.primary);
+  lruSetCanvas(petCanvasCache, key, cached, MAX_PET_CACHE);
   return cached;
 }
 

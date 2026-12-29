@@ -1,3 +1,4 @@
+import { isConstrainedMobileDevice, lruSetCanvas, trimCanvasMap } from './canvasMemory';
 import type { SpriteView5 } from './directionalFacing';
 import { applyPixelOutline, fillPixelEllipse, makeCanvas, px } from './pixelArt';
 import {
@@ -14,9 +15,14 @@ const INK = WORLD_INK.primary;
 
 export type MonsterWalkFrame = 0 | 1 | 2 | 3;
 
-const MAX_MONSTER_DIR_CACHE = 1600;
+const MAX_MONSTER_DIR_CACHE = isConstrainedMobileDevice() ? 320 : 1200;
+const MAX_MONSTER_FLASH_CACHE = isConstrainedMobileDevice() ? 160 : 600;
 const monsterDirCache = new Map<string, HTMLCanvasElement>();
 const monsterDirFlashCache = new Map<string, HTMLCanvasElement>();
+
+export function trimMonsterDirectionalCaches(dirTarget = 96, flashTarget = 48): number {
+  return trimCanvasMap(monsterDirCache, dirTarget) + trimCanvasMap(monsterDirFlashCache, flashTarget);
+}
 
 function lruGet(cache: Map<string, HTMLCanvasElement>, key: string): HTMLCanvasElement | undefined {
   const hit = cache.get(key);
@@ -28,11 +34,7 @@ function lruGet(cache: Map<string, HTMLCanvasElement>, key: string): HTMLCanvasE
 }
 
 function lruSet(cache: Map<string, HTMLCanvasElement>, key: string, value: HTMLCanvasElement, limit: number): void {
-  if (cache.size >= limit) {
-    const oldest = cache.keys().next().value;
-    if (oldest) cache.delete(oldest);
-  }
-  cache.set(key, value);
+  lruSetCanvas(cache, key, value, limit);
 }
 
 /** Softens the bottom contact outline on slimes so they glue seamlessly onto grass & dirt. */
@@ -1288,7 +1290,7 @@ export function getDirectionalMonsterHitFlash(
     ctx.fillStyle = '#fff9eb';
     ctx.fillRect(0, 0, spriteCanvas.width, spriteCanvas.height);
   });
-  lruSet(monsterDirFlashCache, cacheKey, flash, MAX_MONSTER_DIR_CACHE);
+  lruSet(monsterDirFlashCache, cacheKey, flash, MAX_MONSTER_FLASH_CACHE);
   return flash;
 }
 

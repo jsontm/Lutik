@@ -32,6 +32,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  --keyboard-inset: 0px;
 }
 
 * {
@@ -4853,11 +4854,11 @@ button {
     padding: 9px 10px;
   }
 
-  /* Mathematically clear of BOTH top-left Player+Feel strip (<=310px) AND top-right Minimap (>=vw-120px) */
+  /* Mathematically clear of BOTH top-left Player+Feel strip (<=310px + safe-left notch/Dynamic Island) AND top-right Minimap (>=vw-120px) */
   .hud-center-stack {
     position: fixed;
     top: calc(4px + var(--safe-top));
-    left: clamp(304px, 39vw, 346px);
+    left: calc(clamp(304px, 39vw, 346px) + var(--safe-left));
     right: calc(122px + var(--safe-right));
     transform: none;
     align-items: center;
@@ -25520,6 +25521,67 @@ button.clog-tile.is-selected {
 .player-popover-actions .btn-popover-danger:hover {
   background: rgba(127, 29, 29, 0.45);
   border-color: rgba(248, 113, 113, 0.75);
+}
+
+/* ==================== WAVE 5: iOS VIRTUAL KEYBOARD & TOUCH ERGONOMICS ==================== */
+body.keyboard-open #game-screen .hud-chat-box {
+  bottom: calc(8px + var(--keyboard-inset, 0px)) !important;
+  z-index: 42;
+}
+
+body.keyboard-open .auth-screen {
+  padding-bottom: calc(20px + var(--keyboard-inset, 0px));
+}
+
+body.keyboard-open .modal-backdrop {
+  padding-bottom: calc(16px + var(--keyboard-inset, 0px));
+}
+
+body.keyboard-open .rpg-window {
+  max-height: calc(100dvh - 20px - var(--safe-top) - var(--keyboard-inset, 0px));
+}
+
+@media (pointer: coarse) {
+  /* Prevent iOS Safari / WKWebView auto-zoom on text input focus (<16px triggers zoom) */
+  input[type='text'],
+  input[type='email'],
+  input[type='password'],
+  input[type='search'],
+  textarea {
+    font-size: 16px;
+  }
+
+  .hud-chat-input {
+    min-height: 30px;
+    line-height: 1.2;
+  }
+
+  /* Transparent 44x44pt hitboxes on compact HUD/window controls without inflating visual chrome */
+  .window-x-btn,
+  .hud-chat-popout-btn,
+  .hud-chat-channel-btn,
+  .hud-chat-toggle,
+  .hud-unmount-btn,
+  .chat-mod-btn {
+    position: relative;
+  }
+
+  .window-x-btn::after,
+  .hud-chat-popout-btn::after,
+  .hud-chat-channel-btn::after,
+  .hud-chat-toggle::after,
+  .hud-unmount-btn::after,
+  .chat-mod-btn::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 44px;
+    min-height: 44px;
+    width: 100%;
+    height: 100%;
+  }
 }
 
 [hidden] {

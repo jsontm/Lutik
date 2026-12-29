@@ -3,6 +3,5 @@ dist/
 *.log
 .DS_Store
 packages/server/data/saves/*.json
-packages/client/ios/
 packages/client/android/
 .env

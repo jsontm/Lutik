@@ -51,6 +51,20 @@ function safeStorageRemove(key: string): void {
   }
 }
 
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export function hasBakedProductionServerUrl(): boolean {
+  return Boolean(import.meta.env.VITE_SERVER_URL?.trim());
+}
+
 export function getSavedServerUrl(): string {
   return safeStorageGet(SERVER_URL_STORAGE_KEY) ?? import.meta.env.VITE_SERVER_URL?.trim() ?? '';
 }
@@ -122,14 +136,15 @@ async function apiFetch<T>(
       }
     }
     if (!res.ok) {
-      throw new Error(typeof data.error === 'string' ? data.error : `Server error (${res.status})`);
+      throw new ApiError(res.status, typeof data.error === 'string' ? data.error : `Server error (${res.status})`);
     }
     return data as T;
   } catch (err) {
+    if (err instanceof ApiError) throw err;
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Server did not respond in time. Please try again in a moment.');
+      throw new ApiError(0, 'Server did not respond in time. Please try again in a moment.');
     }
-    throw err;
+    throw new ApiError(0, err instanceof Error ? err.message : 'Unable to reach the server.');
   } finally {
     clearTimeout(timer);
   }
@@ -215,13 +230,17 @@ export async function onlineRestoreSession(
   baseUrl: string,
   token: string
 ): Promise<ActiveAccountSession> {
-  const res = await apiFetch<{ account: AccountProfile; characters: CharacterSlotSummary[] }>(
+  const res = await apiFetch<{ token?: string; account: AccountProfile; characters: CharacterSlotSummary[] }>(
     baseUrl,
     '/api/account/me',
     { token }
   );
+  const nextToken = typeof res.token === 'string' && res.token.trim().length > 0 ? res.token : token;
+  if (nextToken !== token) {
+    saveOnlineToken(nextToken);
+  }
   return {
-    token,
+    token: nextToken,
     account: res.account,
     characters: res.characters,
     serverBaseUrl: baseUrl

@@ -97,6 +97,12 @@ import {
 import { audio } from './audio';
 import { CombatActionPredictor, MovementReconciler, applySmoothReconciliation } from './prediction';
 import {
+  isConstrainedMobileDevice,
+  lruSetCanvas,
+  registerSharpCanvasReleaser,
+  trimCanvasMap
+} from './canvasMemory';
+import {
   CHARACTER_SPRITE_BODY_SIZE,
   CHARACTER_SPRITE_PAD,
   PLAYER_WALK_POSES,
@@ -107,6 +113,7 @@ import {
   getSkillingHandAnchor,
   isSkillingPose,
   quantizeAimDeg,
+  trimCharacterSpriteCaches,
   type CharacterPose
 } from './characterSprites';
 import {
@@ -157,6 +164,7 @@ import {
 import {
   getDirectionalMonsterHitFlash,
   getDirectionalMonsterSprite,
+  trimMonsterDirectionalCaches,
   type MonsterWalkFrame
 } from './monsterDirectionalSprites';
 import {
@@ -170,6 +178,7 @@ import {
   getEmoteSpriteCanvas,
   getMountSeatLayout,
   getMountSpriteCanvas,
+  trimMountSpriteCaches,
   type MountStrideFrame
 } from './mountSprites';
 import {
@@ -182,6 +191,7 @@ import {
   resolvePetRenderState,
   resolvePetSpriteView,
   stepPetTrailState,
+  trimPetSpriteCache,
   type PetFacingDir,
   type PetTrailState
 } from './petSprites';
@@ -1178,6 +1188,18 @@ export class WorldRenderer {
     private readonly atlas: SpriteAtlas
   ) {
     this.ctx = (canvas.getContext('2d', { alpha: false }) ?? canvas.getContext('2d'))!;
+    registerSharpCanvasReleaser((src) => {
+      const up = this.sharpSpriteCache.get(src);
+      if (up) {
+        this.sharpSpriteCache.delete(src);
+        try {
+          up.width = 0;
+          up.height = 0;
+        } catch {
+          // Ignore headless canvas mocks
+        }
+      }
+    });
     this.resize();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => this.scheduleOrientationResize());
@@ -1775,7 +1797,11 @@ export class WorldRenderer {
 
   private getGlowSprite(key: string, stops: Array<[number, string]>): HTMLCanvasElement {
     const existing = this.glowSpriteCache.get(key);
-    if (existing) return existing;
+    if (existing) {
+      this.glowSpriteCache.delete(key);
+      this.glowSpriteCache.set(key, existing);
+      return existing;
+    }
     const size = 96;
     const half = size / 2;
     const c = document.createElement('canvas');
@@ -1790,14 +1816,18 @@ export class WorldRenderer {
       gctx.fillStyle = grad;
       gctx.fillRect(0, 0, size, size);
     }
-    this.glowSpriteCache.set(key, c);
+    lruSetCanvas(this.glowSpriteCache, key, c, isConstrainedMobileDevice() ? 96 : 256);
     return c;
   }
 
   private getSunbeamSprite(isForest: boolean): HTMLCanvasElement {
     const key = isForest ? 'forest' : 'heartland';
     const existing = this.sunbeamSpriteCache.get(key);
-    if (existing) return existing;
+    if (existing) {
+      this.sunbeamSpriteCache.delete(key);
+      this.sunbeamSpriteCache.set(key, existing);
+      return existing;
+    }
     const w = 64;
     const h = 128;
     const c = document.createElement('canvas');
@@ -1822,8 +1852,27 @@ export class WorldRenderer {
       bctx.fillStyle = hGrad;
       bctx.fillRect(0, 0, w, h);
     }
-    this.sunbeamSpriteCache.set(key, c);
+    lruSetCanvas(this.sunbeamSpriteCache, key, c, isConstrainedMobileDevice() ? 32 : 96);
     return c;
+  }
+
+  /**
+   * Releases cold offscreen sprite/effect canvases when the app backgrounds on iOS/mobile
+   * so WKWebView stays well below iOS Jetsam memory pressure limits.
+   */
+  public trimMemoryCaches(): number {
+    const constrained = isConstrainedMobileDevice();
+    let evicted = 0;
+    evicted += trimCharacterSpriteCaches(constrained ? 96 : 256, constrained ? 32 : 96);
+    evicted += trimMonsterDirectionalCaches(constrained ? 64 : 160, constrained ? 32 : 80);
+    evicted += trimPetSpriteCache(constrained ? 48 : 120);
+    evicted += trimMountSpriteCaches(constrained ? 32 : 80, constrained ? 24 : 48);
+    evicted += trimCanvasMap(this.glowSpriteCache, constrained ? 24 : 64);
+    evicted += trimCanvasMap(this.sunbeamSpriteCache, 8);
+    if (this.labelWidthCache.size > 400) {
+      this.labelWidthCache.clear();
+    }
+    return evicted;
   }
 
   resetCamera(x: number, y: number): void {

@@ -1,4 +1,5 @@
 import type { CharacterCosmetics, ClassId, EquipmentMap, EquippedAppearance } from '@lutik/shared';
+import { isConstrainedMobileDevice, lruSetCanvas, trimCanvasMap } from './canvasMemory';
 import { aimDegToView5, type SpriteView5 } from './directionalFacing';
 import { getFishingToolPalette } from './fishingAnimation';
 import { applyPixelOutline, makeCanvas, px } from './pixelArt';
@@ -9377,7 +9378,15 @@ export function getBackToolGeometry(
 
 const characterSpriteCache = new Map<string, HTMLCanvasElement>();
 const characterPortraitCache = new Map<string, HTMLCanvasElement>();
-const MAX_CHARACTER_CACHE = 4200;
+const MAX_CHARACTER_CACHE = isConstrainedMobileDevice() ? 420 : 2400;
+const MAX_PORTRAIT_CACHE = isConstrainedMobileDevice() ? 160 : 600;
+
+export function trimCharacterSpriteCaches(spriteTarget = 128, portraitTarget = 48): number {
+  return (
+    trimCanvasMap(characterSpriteCache, spriteTarget) +
+    trimCanvasMap(characterPortraitCache, portraitTarget)
+  );
+}
 
 /**
  * Renders the hero on a padded 96x96 canvas (48x48 body box + 24px margin on all four sides)
@@ -9638,11 +9647,7 @@ export function getFullCharacterSprite(
   });
 
   const outlined = applyPixelOutline(canvas, outlineColor);
-  if (characterSpriteCache.size >= MAX_CHARACTER_CACHE) {
-    const oldest = characterSpriteCache.keys().next().value;
-    if (oldest) characterSpriteCache.delete(oldest);
-  }
-  characterSpriteCache.set(key, outlined);
+  lruSetCanvas(characterSpriteCache, key, outlined, MAX_CHARACTER_CACHE);
   return outlined;
 }
 
@@ -9683,11 +9688,7 @@ export function getCharacterSprite(
       CHARACTER_SPRITE_BODY_SIZE
     );
   });
-  if (characterPortraitCache.size >= 1600) {
-    const oldest = characterPortraitCache.keys().next().value;
-    if (oldest) characterPortraitCache.delete(oldest);
-  }
-  characterPortraitCache.set(key, cropped);
+  lruSetCanvas(characterPortraitCache, key, cropped, MAX_PORTRAIT_CACHE);
   return cropped;
 }
 
