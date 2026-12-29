@@ -12,9 +12,13 @@ on:
     paths:
       - 'Dockerfile'
       - '.github/workflows/deploy-server.yml'
+      - 'package-lock.json'
       - 'packages/shared/**'
       - 'packages/server/**'
-      - 'package-lock.json'
+      - '!packages/shared/src/__tests__/**'
+      - '!packages/server/src/__tests__/**'
+      - '!**/*.test.ts'
+      - '!**/*.md'
 
 permissions:
   id-token: write
