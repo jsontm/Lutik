@@ -20,6 +20,12 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
+ENV PGSSLROOTCERT=/etc/ssl/certs/aws-rds-global-bundle.pem
+
+# Pin official Amazon RDS global TLS root CA bundle for strict PostgreSQL certificate verification
+RUN mkdir -p /etc/ssl/certs \
+  && wget -qO /etc/ssl/certs/aws-rds-global-bundle.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+  && chmod 644 /etc/ssl/certs/aws-rds-global-bundle.pem
 
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/

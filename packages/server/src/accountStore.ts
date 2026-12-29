@@ -1,6 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import {
   createNewPlayer,
   generateId,
@@ -677,18 +678,55 @@ interface PgPlayerReportRow {
   created_at: string | number;
 }
 
+export const DEFAULT_RDS_CA_BUNDLE_PATH = '/etc/ssl/certs/aws-rds-global-bundle.pem';
+
+/**
+ * Resolves PostgreSQL TLS configuration with strict RDS CA certificate verification in production.
+ * - Loopback / `PGSSLMODE=disable` -> unencrypted local dev connection
+ * - `PGSSLMODE=no-verify` -> explicit opt-out for self-signed staging DBs
+ * - `PGSSLROOTCERT` (or baked AWS RDS global CA bundle) -> strict `rejectUnauthorized: true` with pinned CA
+ * - `NODE_ENV=production` / `verify-ca` / `verify-full` -> strict `rejectUnauthorized: true`
+ */
+export function resolvePostgresSslConfig(
+  databaseUrl: string,
+  env: NodeJS.ProcessEnv = process.env
+): PoolConfig['ssl'] {
+  const mode = (env.PGSSLMODE ?? '').trim().toLowerCase();
+  const isLocal = databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1');
+  if (mode === 'disable' || (isLocal && mode !== 'require' && mode !== 'verify-ca' && mode !== 'verify-full')) {
+    return undefined;
+  }
+  if (mode === 'no-verify') {
+    return { rejectUnauthorized: false };
+  }
+
+  const explicitCertPath = (env.PGSSLROOTCERT ?? '').trim();
+  const candidateCertPath = explicitCertPath || DEFAULT_RDS_CA_BUNDLE_PATH;
+  if (candidateCertPath && existsSync(candidateCertPath)) {
+    return {
+      rejectUnauthorized: true,
+      ca: readFileSync(candidateCertPath, 'utf-8')
+    };
+  }
+  if (explicitCertPath) {
+    throw new Error(`PGSSLROOTCERT file not found: ${explicitCertPath}`);
+  }
+  if (mode === 'verify-full' || mode === 'verify-ca' || env.NODE_ENV === 'production') {
+    return { rejectUnauthorized: true };
+  }
+  return { rejectUnauthorized: false };
+}
+
 export class PostgresAccountStore implements AccountStore {
   public readonly backend = 'postgres' as const;
   private readonly pool: Pool;
 
   constructor(databaseUrl: string) {
-    const isLocal = databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1');
-    const disableSsl = process.env.PGSSLMODE === 'disable' || isLocal;
     this.pool = new Pool({
       connectionString: databaseUrl,
       max: 12,
       idleTimeoutMillis: 30_000,
-      ssl: disableSsl ? undefined : { rejectUnauthorized: false }
+      ssl: resolvePostgresSslConfig(databaseUrl)
     });
   }
 

@@ -93,8 +93,8 @@ describe('Lutik Account Authentication, 5-Slot Roster & Account Reset', () => {
       expect(cfg.maxCharacterSlots).toBe(5);
       expect(cfg.googleClientId).toBe('test-google-client-id.apps.googleusercontent.com');
       expect(cfg.storageBackend).toBe('memory');
-      expect(cfg.xpMultiplier).toBe(5);
-      expect(cfg.skillXpMultiplier).toBe(3);
+      expect(cfg.xpMultiplier).toBe(1);
+      expect(cfg.skillXpMultiplier).toBe(1);
 
       // Short password rejected
       const badPw = await fetch(`${baseUrl}/api/auth/register`, {

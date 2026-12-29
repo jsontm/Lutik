@@ -27,6 +27,27 @@ Parameters:
     Default: ''
     Description: Optional Google OAuth 2.0 Web Client ID for Continue with Google SSO (can be added later via stack update).
 
+  AppleClientIds:
+    Type: String
+    Default: ''
+    Description: Optional comma-separated Sign in with Apple bundle/service IDs (e.g. com.lutik.app,com.lutik.web).
+
+  DbDeletionProtection:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Keep true in production to prevent accidental RDS database deletion.
+
+  XpMultiplier:
+    Type: String
+    Default: '1'
+    Description: Production Character XP multiplier (1 for launch; increase temporarily for bonus events).
+
+  SkillXpMultiplier:
+    Type: String
+    Default: '1'
+    Description: Production Skilling XP multiplier (1 for launch; increase temporarily for bonus events).
+
   JwtSecret:
     Type: String
     NoEcho: true
@@ -55,6 +76,7 @@ Parameters:
 
 Conditions:
   ShouldCreateOidc: !Equals [!Ref CreateGitHubOidcProvider, 'true']
+  ProtectDatabase: !Equals [!Ref DbDeletionProtection, 'true']
 
 Resources:
   # ==================== NETWORKING (Zero NAT Gateway Cost) ====================
@@ -191,6 +213,8 @@ Resources:
 
   LutikDatabase:
     Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
     Properties:
       DBInstanceIdentifier: !Sub '${AWS::StackName}-pg'
       DBName: lutik
@@ -206,7 +230,7 @@ Resources:
       VPCSecurityGroups:
         - !Ref DbSecurityGroup
       BackupRetentionPeriod: 7
-      DeletionProtection: false
+      DeletionProtection: !If [ProtectDatabase, true, false]
 
   LutikAppSecrets:
     Type: AWS::SecretsManager::Secret
@@ -298,10 +322,20 @@ Resources:
               Value: production
             - Name: PORT
               Value: '4000'
+            - Name: TRUST_PROXY
+              Value: '2'
+            - Name: PGSSLROOTCERT
+              Value: /etc/ssl/certs/aws-rds-global-bundle.pem
             - Name: LUTIK_SERVER_NAME
               Value: !Ref ServerName
             - Name: GOOGLE_CLIENT_ID
               Value: !Ref GoogleClientId
+            - Name: APPLE_CLIENT_IDS
+              Value: !Ref AppleClientIds
+            - Name: LUTIK_XP_MULT
+              Value: !Ref XpMultiplier
+            - Name: LUTIK_SKILL_XP_MULT
+              Value: !Ref SkillXpMultiplier
           Secrets:
             - Name: DATABASE_URL
               ValueFrom: !Sub '${LutikAppSecrets}:DATABASE_URL::'
@@ -343,6 +377,8 @@ Resources:
       HealthyThresholdCount: 2
       UnhealthyThresholdCount: 3
       TargetGroupAttributes:
+        - Key: deregistration_delay.timeout_seconds
+          Value: '15'
         - Key: stickiness.enabled
           Value: 'true'
         - Key: stickiness.type
@@ -359,7 +395,8 @@ Resources:
           TargetGroupArn: !Ref TargetGroup
 
   # Starts at DesiredCount=0 so initial CloudFormation creation succeeds before first image push;
-  # GitHub Actions deploy-server.yml pushes the image to ECR and scales DesiredCount to 1+.
+  # GitHub Actions deploy-server.yml pushes the image to ECR and scales DesiredCount to 1.
+  # Stateful GameWorld uses 0/100 deployment percentages so two tasks NEVER write concurrently to RDS.
   EcsService:
     Type: AWS::ECS::Service
     DependsOn: AlbHttpListener
@@ -369,6 +406,12 @@ Resources:
       TaskDefinition: !Ref EcsTaskDefinition
       LaunchType: FARGATE
       DesiredCount: 0
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 0
+        MaximumPercent: 100
+        DeploymentCircuitBreaker:
+          Enable: true
+          Rollback: true
       NetworkConfiguration:
         AwsvpcConfiguration:
           AssignPublicIp: ENABLED
@@ -412,9 +455,10 @@ Resources:
           CachedMethods:
             - GET
             - HEAD
-          # AWS Managed CachingDisabled + AllViewer (forwards Authorization, CORS & WebSocket Upgrade headers)
+          # AWS Managed CachingDisabled + AllViewerAndCloudFrontHeaders-2022-06
+          # Forwards Authorization, CORS, WebSocket Upgrade, X-Forwarded-For & CloudFront-Viewer-Address headers
           CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
-          OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
+          OriginRequestPolicyId: 33f36d7e-f396-46d9-90e0-52428a34d9dc
 
   # ==================== GITHUB ACTIONS OIDC DEPLOY ROLE (No Static Keys) ====================
   GitHubOidcProvider:
