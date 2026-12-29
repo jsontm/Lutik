@@ -81,8 +81,8 @@ describe('Tool Belt Missing-Tool Prompts', () => {
     expect(hero.zoneId).toBe('whisperwood');
 
     const oakTree = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.kind === 'tree')!;
-    hero.x = oakTree.x;
-    hero.y = oakTree.y + 1;
+    hero.x = oakTree.x - 1;
+    hero.y = oakTree.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: oakTree.id }, 4000);
     const wcToast = msgs.find((m) => m.type === 'toast') as { type: 'toast'; text: string } | undefined;
@@ -101,8 +101,8 @@ describe('Tool Belt Missing-Tool Prompts', () => {
     expect(hero.zoneId).toBe('ironpeak');
 
     const copperVein = OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes!.find((n) => n.kind === 'ore_vein')!;
-    hero.x = copperVein.x;
-    hero.y = copperVein.y + 1;
+    hero.x = copperVein.x - 1;
+    hero.y = copperVein.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperVein.id }, 5000);
     const mineToast = msgs.find((m) => m.type === 'toast') as { type: 'toast'; text: string } | undefined;

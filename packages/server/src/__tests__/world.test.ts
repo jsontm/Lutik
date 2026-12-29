@@ -1713,8 +1713,8 @@ describe('Lutik MMORPG Core Systems', () => {
     // 5. Woodcutting: equip Iron Hatchet into weapon slot, chop tree_oak_1 (6, 14) from adjacent tile (6, 15)!
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'test_axe' }, 3950);
     expect(hero.equipment.weapon?.templateId).toBe('iron_hatchet');
-    hero.x = 6;
-    hero.y = 15;
+    hero.x = 5;
+    hero.y = 14;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 4000);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -1736,8 +1736,8 @@ describe('Lutik MMORPG Core Systems', () => {
     // Stronger trees scale up log yield: Silver Birch (Lv.12) holds 2–3 logs, stays standing after swing 1,
     // and yields 1 log per swing until felled by subsequent chill AFK auto-chops!
     hero.skills.woodcutting.level = 30;
-    hero.x = 7;
-    hero.y = 22;
+    hero.x = 6;
+    hero.y = 21;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_birch_1' }, 4500);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -2154,8 +2154,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 1;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
-    hero.x = 6;
-    hero.y = 15;
+    hero.x = 5;
+    hero.y = 14;
     now += 100;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, now);
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_oak_1' }, now + 100);
@@ -2808,8 +2808,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'equip_item', itemId: pickItem.id }, 5350);
     expect(hero.equipment.weapon?.templateId).toBe('bronze_pickaxe');
     const copperNode = oreVeins.find((n) => n.tierId === 'copper_vein')!;
-    hero.x = copperNode.x;
-    hero.y = copperNode.y + 1;
+    hero.x = copperNode.x - 1;
+    hero.y = copperNode.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 5400);
     expect(msgs.some((m) => m.type === 'woodcut_state' && m.session?.mode === 'mining')).toBe(true);
@@ -4043,14 +4043,14 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven (multi-step live foraging) -> advances quest to Brew Elixir stage
     const herb1 = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'herb_sunleaf_valenhold_1')!;
-    hero.x = herb1.x;
-    hero.y = herb1.y + 1;
+    hero.x = herb1.x - 1;
+    hero.y = herb1.y;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_1' }, 1200);
     expect(hero.activeSkill).toBe('herblore');
     for (let t = 1700; t <= 11_000 && hero.activeSkill === 'herblore'; t += 500) {
       world.tick(t);
     }
-    hero.x = 32;
+    hero.x = 31;
     hero.y = 27;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 11_500);
     expect(hero.activeSkill).toBe('herblore');
@@ -4106,7 +4106,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1000);
     expect(hero.zoneId).toBe('ironpeak');
 
-    hero.x = 15;
+    hero.x = 14;
     hero.y = 14;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'essence_ironpeak_1' }, 1200);
     expect(hero.activeSkill).toBe('runecrafting');
@@ -4929,8 +4929,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const copperNode1 = copperNodes[0]!;
     const copperNode2 = copperNodes[1]!;
     hero.zoneId = 'ironpeak';
-    hero.x = copperNode1.x;
-    hero.y = copperNode1.y + 1;
+    hero.x = copperNode1.x - 1;
+    hero.y = copperNode1.y;
     const miningXpBefore = hero.skills.mining.xp;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode1.id }, baseNow + 100);
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode1.id }, baseNow + 800);
@@ -4943,8 +4943,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(cooldownNow);
     expect(world.getMiniWorldEventStatus(cooldownNow).state).toBe('cooldown');
 
-    hero.x = copperNode2.x;
-    hero.y = copperNode2.y + 1;
+    hero.x = copperNode2.x - 1;
+    hero.y = copperNode2.y;
     const baseXpBefore = hero.skills.mining.xp;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode2.id }, cooldownNow + 100);
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode2.id }, cooldownNow + 800);
@@ -5548,8 +5548,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('rod'))).toBe(true);
 
     hero.zoneId = 'whisperwood';
-    hero.x = 6;
-    hero.y = 15;
+    hero.x = 5;
+    hero.y = 14;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 850);
     expect(hero.activeSkill).toBeNull();
@@ -5559,8 +5559,8 @@ describe('Lutik MMORPG Core Systems', () => {
       (n) => n.kind === 'ore_vein' && n.tierId === 'copper_vein'
     )!;
     hero.zoneId = 'ironpeak';
-    hero.x = copperNode.x;
-    hero.y = copperNode.y + 1;
+    hero.x = copperNode.x - 1;
+    hero.y = copperNode.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 900);
     expect(hero.activeSkill).toBeNull();
@@ -5590,8 +5590,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'fishing_cancel' }, 1050);
 
     hero.zoneId = 'whisperwood';
-    hero.x = 6;
-    hero.y = 15;
+    hero.x = 5;
+    hero.y = 14;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 1100);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -5599,8 +5599,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.activeSkill = null;
 
     hero.zoneId = 'ironpeak';
-    hero.x = copperNode.x;
-    hero.y = copperNode.y + 1;
+    hero.x = copperNode.x - 1;
+    hero.y = copperNode.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 1200);
     expect(hero.activeSkill).toBe('mining');
@@ -7681,8 +7681,8 @@ describe('Lutik MMORPG Core Systems', () => {
       axe: createItemInstance('starfall_practice_hatchet', { id: 'test_tut_axe_1', quantity: 1 })
     };
     const oakNode = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_grove_oak_1')!;
-    ranger.x = oakNode.x;
-    ranger.y = oakNode.y + 1;
+    ranger.x = oakNode.x - 1;
+    ranger.y = oakNode.y;
     t += 200;
     world.handleMessage(ranger.id, { type: 'interact_node', nodeId: oakNode.id }, t);
     expect(ranger.activeSkill).toBe('woodcutting');

@@ -299,8 +299,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
 
     // 1. Starter Oak Tree (Lv.1) in Valenhold Park: brisk consistent axe rhythm (~1.00s) with slow Novice log-split rate (6%)!
     const oakNode = OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes!.find((n) => n.kind === 'tree')!;
-    hero.x = oakNode.x;
-    hero.y = oakNode.y + 1;
+    hero.x = oakNode.x - 1;
+    hero.y = oakNode.y;
 
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: oakNode.id }, 1000);
@@ -325,8 +325,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     hero.skills.woodcutting.xp = 0;
     hero.skills.woodcutting.xpToNext = 5000;
     const willowNode = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.tierId === 'willow_tree')!;
-    hero.x = willowNode.x;
-    hero.y = willowNode.y + 1;
+    hero.x = willowNode.x - 1;
+    hero.y = willowNode.y;
 
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: willowNode.id }, 3500);
@@ -365,8 +365,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     rookie.toolBelt = {
       axe: createItemInstance('iron_hatchet', { id: 'axe_2' })
     };
-    rookie.x = oakNode.x;
-    rookie.y = oakNode.y + 1;
+    rookie.x = oakNode.x - 1;
+    rookie.y = oakNode.y;
     gMsgs.length = 0;
     glanceWorld.handleMessage(rookie.id, { type: 'interact_node', nodeId: oakNode.id }, 1000);
     const glanceInit = gMsgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;

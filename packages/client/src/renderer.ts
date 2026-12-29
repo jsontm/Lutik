@@ -9409,6 +9409,7 @@ export class WorldRenderer {
       let cookWalkTile: { x: number; y: number } | null = null;
       let isChefWalking = false;
       let chefWalkFrameIdx = 0;
+      let chefWalkAimDeg: number | null = null;
       if (activeNonFishSkill === 'cooking' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
         const cookStart = isSelf ? (this.self.skillAnimStartedAt ?? p.skillAnimStartedAt) : p.skillAnimStartedAt;
         const cookUntil = isSelf ? (this.self.skillAnimUntil ?? p.skillAnimUntil) : p.skillAnimUntil;
@@ -9428,7 +9429,7 @@ export class WorldRenderer {
           matchedNode?.tierId
         );
 
-        // Smooth real walking between kitchen workstations (Prep Counter <-> Brick Hearth <-> Spice/Cauldron Range <-> Plating Ledge!)
+        // Smooth, unhurried walking between kitchen workstations starting right from wherever the player stood!
         const workTargetX = p.skillTargetX + cookSpec.stationOffsetX;
         const workTargetY = p.skillTargetY + cookSpec.stationOffsetY;
         let cw = this.playerCookWalkPos.get(p.id);
@@ -9438,24 +9439,39 @@ export class WorldRenderer {
         }
         const cwDt = Math.min(0.1, Math.max(0.001, (now - cw.lastMs) / 1000));
         cw.lastMs = now;
-        const dxW = workTargetX - cw.x;
-        const dyW = workTargetY - cw.y;
+
+        // If starting behind/north of the stove, step around the nearer side edge first instead of walking through the fire!
+        let navTargetX = workTargetX;
+        let navTargetY = workTargetY;
+        const kitchenLeftEdge = cookSpec.isIndoorKitchen ? p.skillTargetX - 2.25 : p.skillTargetX - 1.05;
+        const kitchenRightEdge = cookSpec.isIndoorKitchen ? p.skillTargetX + 2.85 : p.skillTargetX + 1.55;
+        if (cw.y < workTargetY - 0.25 && cw.x > kitchenLeftEdge + 0.15 && cw.x < kitchenRightEdge - 0.15) {
+          const goLeft = Math.abs(cw.x - kitchenLeftEdge) <= Math.abs(cw.x - kitchenRightEdge);
+          navTargetX = goLeft ? kitchenLeftEdge : kitchenRightEdge;
+          navTargetY = cw.y;
+        }
+
+        const dxW = navTargetX - cw.x;
+        const dyW = navTargetY - cw.y;
         const distW = Math.hypot(dxW, dyW);
-        const chefSpeed = cookSpec.isIndoorKitchen ? 4.6 : 3.7;
-        if (distW > 0.08) {
+        const totalDistW = Math.hypot(workTargetX - cw.x, workTargetY - cw.y);
+        const chefSpeed = cookSpec.isIndoorKitchen ? 1.95 : 1.55;
+        if (totalDistW > 0.08 && distW > 0.01) {
           isChefWalking = true;
           const step = Math.min(distW, chefSpeed * cwDt);
-          const prevPhase = Math.floor(cw.dist * 3.5);
+          const prevPhase = Math.floor(cw.dist * 4.5);
           cw.x += (dxW / distW) * step;
           cw.y += (dyW / distW) * step;
           cw.dist += step;
-          const nextPhase = Math.floor(cw.dist * 3.5);
-          chefWalkFrameIdx = nextPhase % 4;
-          if (isSelf && nextPhase > prevPhase && nextPhase % 2 === 0) {
+          const nextPhase = Math.floor(cw.dist * 4.5);
+          chefWalkFrameIdx = nextPhase % PLAYER_WALK_POSES.length;
+          if (isSelf && nextPhase > prevPhase && nextPhase % 4 === 0) {
             cw.stepCount += 1;
             audio.playFootstep('stone', cw.stepCount);
           }
-          if (Math.abs(dxW) > 0.02) {
+          if (Math.abs(dyW) > Math.abs(dxW) * 1.25) {
+            chefWalkAimDeg = dyW > 0 ? 90 : -90;
+          } else if (Math.abs(dxW) > 0.02) {
             facingLeft = dxW < 0;
           }
         } else {
@@ -9494,7 +9510,32 @@ export class WorldRenderer {
         }
       } else {
         this.lastCookBeatKey.delete(p.id);
-        this.playerCookWalkPos.delete(p.id);
+        const prevCw = this.playerCookWalkPos.get(p.id);
+        if (prevCw && !isMoving && now - prevCw.lastMs <= 600) {
+          const retDt = Math.min(0.1, Math.max(0.001, (now - prevCw.lastMs) / 1000));
+          prevCw.lastMs = now;
+          const rdx = vp.x - prevCw.x;
+          const rdy = vp.y - prevCw.y;
+          const rDist = Math.hypot(rdx, rdy);
+          if (rDist > 0.08) {
+            isChefWalking = true;
+            const step = Math.min(rDist, 1.85 * retDt);
+            prevCw.x += (rdx / rDist) * step;
+            prevCw.y += (rdy / rDist) * step;
+            prevCw.dist += step;
+            chefWalkFrameIdx = Math.floor(prevCw.dist * 4.5) % PLAYER_WALK_POSES.length;
+            if (Math.abs(rdy) > Math.abs(rdx) * 1.25) {
+              chefWalkAimDeg = rdy > 0 ? 90 : -90;
+            } else if (Math.abs(rdx) > 0.02) {
+              facingLeft = rdx < 0;
+            }
+            cookWalkTile = { x: prevCw.x, y: prevCw.y };
+          } else {
+            this.playerCookWalkPos.delete(p.id);
+          }
+        } else {
+          this.playerCookWalkPos.delete(p.id);
+        }
       }
 
       // Resolve live Multi-Station Walking Blacksmith Choreography (Smelting, Blades, Plate Armor, Bows/Staves, Charms)!
@@ -9831,8 +9872,13 @@ export class WorldRenderer {
         pose = 'fish_draw_rod';
       } else if (gatherSwingVis) {
         pose = gatherSwingVis.pose;
+        if (typeof p.skillTargetX === 'number' && Math.abs(p.skillTargetX - vp.x) >= 0.05) {
+          facingLeft = p.skillTargetX < vp.x;
+        }
       } else if (activeNonFishSkill === 'cooking' && cookSpec) {
-        pose = isChefWalking ? walkPoses[(chefWalkFrameIdx * 2) % walkPoses.length] : cookSpec.pose;
+        pose = isChefWalking ? walkPoses[chefWalkFrameIdx % walkPoses.length] : cookSpec.pose;
+      } else if (isChefWalking) {
+        pose = walkPoses[chefWalkFrameIdx % walkPoses.length];
       } else if (activeNonFishSkill === 'smithing' && smithSpec) {
         pose = isSmithWalking ? walkPoses[(smithWalkFrameIdx * 2) % walkPoses.length] : smithSpec.pose;
       } else if (activeNonFishSkill === 'smithing') {
@@ -9885,9 +9931,12 @@ export class WorldRenderer {
         !activeFishingVis &&
         !isRemoteFishing &&
         !activeNonFishSkill &&
+        !isChefWalking &&
         (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
       let actionAimDeg: number | null = null;
-      if (!activeFishingVis && !isRemoteFishing && !activeNonFishSkill) {
+      if (isChefWalking) {
+        actionAimDeg = chefWalkAimDeg;
+      } else if (!activeFishingVis && !isRemoteFishing && !activeNonFishSkill) {
         if (isAimingWeapon) {
           // Full 16-direction combat aim precision when swinging, firing bow, or casting spells!
           actionAimDeg = quantizeAimDeg(normActDirX, normActDirY);

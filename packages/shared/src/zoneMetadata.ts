@@ -879,9 +879,40 @@ export function getResourceNodeInteractRange(kind: ResourceNodeState['kind']): n
 }
 
 /**
+ * Returns true only when a player is already standing in a clean, flush harvesting position
+ * beside a resource node so horizontal axe/pickaxe/forage animations visibly contact the target
+ * (never above/behind a tree or rock, too far below, or too far left/right).
+ */
+export function isAtCleanResourceGatherSpot(
+  map: ZoneMapData,
+  node: Pick<ResourceNodeState, 'kind' | 'x' | 'y'>,
+  x: number,
+  y: number
+): boolean {
+  const dist = Math.hypot(x - node.x, y - node.y);
+  if (!isCloseGatherNodeKind(node.kind)) {
+    return dist <= getResourceNodeInteractRange(node.kind);
+  }
+  const minSideX = node.kind === 'herb_patch' ? 0.54 : 0.68;
+  const maxSideX = 1.04;
+  const maxSideDy = 0.24;
+  if (
+    Math.abs(x - node.x) >= minSideX &&
+    Math.abs(x - node.x) <= maxSideX &&
+    Math.abs(y - (node.y + 0.04)) <= maxSideDy &&
+    isBoxWalkable(map, x, y)
+  ) {
+    return true;
+  }
+  const best = findBestResourceGatherSpot(map, node, x, y);
+  if (!best) return dist <= getResourceNodeInteractRange(node.kind);
+  return Math.hypot(x - best.x, y - best.y) <= 0.2;
+}
+
+/**
  * Picks the cleanest walkable standing spot flush beside a resource node so players visibly
  * kneel beside herbs or swing directly into ore veins, trees, and rune rocks rather than
- * harvesting empty air from tiles away.
+ * standing above the node or harvesting empty air from too far away.
  */
 export function findBestResourceGatherSpot(
   map: ZoneMapData,
@@ -905,52 +936,65 @@ export function findBestResourceGatherSpot(
           : node.kind === 'rune_essence_rock'
             ? 0.88
             : 0.9;
-    const sideYOffset = node.kind === 'herb_patch' ? 0.02 : 0.02;
+    const sideYOffset = 0.04;
 
-    // 1. Primary: flush horizontal left/right flanks so tools/hands visibly contact the node
+    // 1. Primary: flush horizontal left/right flanks so tools/hands visibly contact the trunk or ore face
     const primaryFlank = pickClosestWalkable([
       { x: node.x - sideOffset, y: node.y + sideYOffset },
       { x: node.x + sideOffset, y: node.y + sideYOffset }
     ]);
     if (primaryFlank) return primaryFlank;
 
-    // 2. Integer horizontal flanks if fractional offset clips an adjacent fence/prop
-    const intFlank = pickClosestWalkable([
+    // 2. Nearby horizontal flank tolerances (if a neighbor prop/cliff barely grazes the exact offset)
+    const nearbySideFlank = pickClosestWalkable([
+      { x: node.x - (sideOffset - 0.1), y: node.y + sideYOffset },
+      { x: node.x + (sideOffset - 0.1), y: node.y + sideYOffset },
+      { x: node.x - (sideOffset + 0.08), y: node.y + sideYOffset },
+      { x: node.x + (sideOffset + 0.08), y: node.y + sideYOffset },
       { x: node.x - 1, y: node.y },
       { x: node.x + 1, y: node.y }
     ]);
-    if (intFlank) return intFlank;
+    if (nearbySideFlank) return nearbySideFlank;
 
-    // 3. Flush south/north spots if both left and right sides are walled off
-    const verticalFlank = pickClosestWalkable(
+    // 3. Slightly shifted side flanks (still squarely beside the node, never above or too far below!)
+    const shiftedSideFlank = pickClosestWalkable([
+      { x: node.x - sideOffset, y: node.y + 0.18 },
+      { x: node.x + sideOffset, y: node.y + 0.18 },
+      { x: node.x - sideOffset, y: node.y - 0.12 },
+      { x: node.x + sideOffset, y: node.y - 0.12 }
+    ]);
+    if (shiftedSideFlank) return shiftedSideFlank;
+
+    // 4. Front/South flank ONLY when both left and right sides are completely walled off
+    const southFlank = pickClosestWalkable(
       node.kind === 'herb_patch'
         ? [
             { x: node.x, y: node.y + 0.72 },
-            { x: node.x, y: node.y - 0.72 },
-            { x: node.x, y: node.y + 1 },
-            { x: node.x, y: node.y - 1 }
+            { x: node.x, y: node.y + 1 }
           ]
         : [
+            { x: node.x, y: node.y + 0.86 },
             { x: node.x, y: node.y + 0.96 },
-            { x: node.x, y: node.y - 0.78 },
-            { x: node.x, y: node.y + 1 },
-            { x: node.x, y: node.y - 1 }
+            { x: node.x, y: node.y + 1 }
           ]
     );
-    if (verticalFlank) return verticalFlank;
+    if (southFlank) return southFlank;
 
-    // 4. Close walkable diagonals (dist ~1.10 <= 1.22) before falling back to integer diagonals
-    const tightDiag = pickClosestWalkable([
-      { x: node.x - 0.78, y: node.y + 0.78 },
-      { x: node.x + 0.78, y: node.y + 0.78 },
-      { x: node.x - 0.78, y: node.y - 0.78 },
-      { x: node.x + 0.78, y: node.y - 0.78 }
-    ]);
-    if (tightDiag) return tightDiag;
-
-    return pickClosestWalkable([
+    // 5. Tight lower diagonals before ever resorting to standing north/behind a tree or rock
+    const lowerDiag = pickClosestWalkable([
+      { x: node.x - 0.78, y: node.y + 0.72 },
+      { x: node.x + 0.78, y: node.y + 0.72 },
       { x: node.x - 1, y: node.y + 1 },
-      { x: node.x + 1, y: node.y + 1 },
+      { x: node.x + 1, y: node.y + 1 }
+    ]);
+    if (lowerDiag) return lowerDiag;
+
+    // 6. Last-resort north fallback ONLY if west, east, and south are all physically blocked
+    return pickClosestWalkable([
+      { x: node.x, y: node.y - 0.82 },
+      { x: node.x, y: node.y - 1 },
+      { x: node.x - 0.78, y: node.y - 0.78 },
+      { x: node.x + 0.78, y: node.y - 0.78 },
       { x: node.x - 1, y: node.y - 1 },
       { x: node.x + 1, y: node.y - 1 }
     ]);

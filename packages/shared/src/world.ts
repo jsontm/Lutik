@@ -107,6 +107,7 @@ import {
   getResourceNodeCollider,
   getResourceNodeInteractRange,
   INTERIOR_BLUEPRINTS,
+  isAtCleanResourceGatherSpot,
   isBoxWalkable,
   isCloseGatherNodeKind,
   isPointInPortal,
@@ -12628,7 +12629,8 @@ export class GameWorld {
     this.cancelActiveSkilling(sp, true);
 
     const maxRange = getResourceNodeInteractRange(node.kind);
-    if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= maxRange) {
+    const canInteractHere = isAtCleanResourceGatherSpot(zone.map, node, sp.state.x, sp.state.y);
+    if (canInteractHere) {
       this.executeNodeInteraction(sp, zone, node, nowMs);
     } else {
       const dest =
@@ -12637,21 +12639,42 @@ export class GameWorld {
           ? { x: node.x, y: node.y }
           : this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y));
       if (!dest) {
+        if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= maxRange) {
+          this.executeNodeInteraction(sp, zone, node, nowMs);
+          return;
+        }
         sp.send({ type: 'toast', text: 'Cannot reach that spot from here.', tone: 'warning' });
         return;
       }
       const path = findPath(zone.map, sp.state.x, sp.state.y, dest.x, dest.y);
       const lastPt = path.length > 0 ? path[path.length - 1] : { x: sp.state.x, y: sp.state.y };
       const remToDest = Math.hypot(lastPt.x - dest.x, lastPt.y - dest.y);
-      if (
-        remToDest > 0.04 &&
-        remToDest <= 1.55 &&
-        isBoxWalkable(zone.map, dest.x, dest.y) &&
-        isBoxWalkable(zone.map, (lastPt.x + dest.x) * 0.5, (lastPt.y + dest.y) * 0.5)
-      ) {
-        path.push({ x: dest.x, y: dest.y });
+      if (remToDest > 0.04 && remToDest <= 1.65 && isBoxWalkable(zone.map, dest.x, dest.y)) {
+        if (isBoxWalkable(zone.map, (lastPt.x + dest.x) * 0.5, (lastPt.y + dest.y) * 0.5)) {
+          path.push({ x: dest.x, y: dest.y });
+        } else {
+          // If stepping directly around a tree trunk or ore boulder clips a corner, route cleanly via an L-corner!
+          const corners = [
+            { x: dest.x, y: lastPt.y },
+            { x: lastPt.x, y: dest.y }
+          ];
+          for (const c of corners) {
+            if (
+              isBoxWalkable(zone.map, c.x, c.y) &&
+              isBoxWalkable(zone.map, (lastPt.x + c.x) * 0.5, (lastPt.y + c.y) * 0.5) &&
+              isBoxWalkable(zone.map, (c.x + dest.x) * 0.5, (c.y + dest.y) * 0.5)
+            ) {
+              path.push(c, { x: dest.x, y: dest.y });
+              break;
+            }
+          }
+        }
       }
       if (path.length === 0) {
+        if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= maxRange) {
+          this.executeNodeInteraction(sp, zone, node, nowMs);
+          return;
+        }
         sp.send({ type: 'toast', text: 'Cannot reach that spot from here.', tone: 'warning' });
         return;
       }
@@ -14062,13 +14085,7 @@ export class GameWorld {
     this.cancelActiveSkilling(sp, true);
     this.clearTarget(sp);
 
-    // Line the hero up cleanly on the front brick/kitchen work lane south of the station if walkable!
-    const alignedY = nearFire.y + 1.12;
-    const alignedX = Math.max(nearFire.x - 0.75, Math.min(nearFire.x + 0.75, sp.state.x));
-    if (isBoxWalkable(zone.map, alignedX, alignedY)) {
-      sp.state.x = alignedX;
-      sp.state.y = alignedY;
-    }
+    // Start cooking smoothly from wherever the player is standing around the station (never shove them to the bottom!)
     this.setPlayerAim(sp, nearFire.x - sp.state.x, nearFire.y - sp.state.y);
 
     const cookStats = computePlayerStats(sp.state, nowMs);
@@ -20132,11 +20149,14 @@ export class GameWorld {
           const hasFlushDest =
             isCloseGatherNodeKind(node.kind) && typeof pi.destX === 'number' && typeof pi.destY === 'number';
           const arrivedAtFlush =
-            hasFlushDest && Math.hypot(sp.state.x - pi.destX!, sp.state.y - pi.destY!) <= 0.16;
+            hasFlushDest && Math.hypot(sp.state.x - pi.destX!, sp.state.y - pi.destY!) <= 0.18;
           if (
             arrivedAtFlush ||
             (!hasFlushDest && distToNode <= reach) ||
-            (sp.path.length === 0 && distToNode <= (hasFlushDest ? Math.max(reach, 1.48) : reach))
+            (sp.path.length === 0 &&
+              (hasFlushDest
+                ? isAtCleanResourceGatherSpot(zone.map, node, sp.state.x, sp.state.y) || distToNode <= reach
+                : distToNode <= reach))
           ) {
             sp.pendingInteraction = null;
             sp.path = [];

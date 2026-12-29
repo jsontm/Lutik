@@ -332,13 +332,16 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     const mlOpen = messages.find((m) => m.type === 'cooking_open');
     expect(mlOpen && mlOpen.type === 'cooking_open' && mlOpen.stationTier).toBe(2);
 
-    // Tier 1 dish cooks cleanly at Tier 2 kitchen (higher-tier backward compatibility)
+    // Tier 1 dish cooks cleanly at Tier 2 kitchen right from where the player stands (no forced push to bottom!)
+    chef.x = mlKitchen.x - 1.2;
+    chef.y = mlKitchen.y - 0.6;
     messages.length = 0;
     world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 1200);
     expect(chef.activeSkill).toBe('cooking');
     expect(chef.skillNodeId).toBe('campfire_mirrorlake');
     expect((chef.skillAnimUntil ?? 0) - 1200).toBeGreaterThanOrEqual(4000);
-    expect(chef.y).toBeCloseTo(mlKitchen.y + 1.12, 2);
+    expect(chef.x).toBeCloseTo(mlKitchen.x - 1.2, 2);
+    expect(chef.y).toBeCloseTo(mlKitchen.y - 0.6, 2);
 
     // Tier 2 dish cooks cleanly with longer duration
     world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_smoked_bass', count: 1 }, 7000);

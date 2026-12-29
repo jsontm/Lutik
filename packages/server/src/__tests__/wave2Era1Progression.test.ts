@@ -279,8 +279,8 @@ describe('Wave 2: Era 1 Story Spine, ~35% Quest XP Curve, Combat/Class Balance &
     hero.skills.mining = { level: 1, xp: 0, xpToNext: 100 };
     hero.toolBelt = { pickaxe: createItemInstance('bronze_pickaxe', { id: 'pick_1' }) };
     const oreNode = OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes!.find((n) => n.kind === 'ore_vein')!;
-    hero.x = oreNode.x;
-    hero.y = oreNode.y + 1;
+    hero.x = oreNode.x - 1;
+    hero.y = oreNode.y;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: oreNode.id }, 2000);
     world.tick(5000);

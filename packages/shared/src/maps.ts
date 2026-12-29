@@ -34,6 +34,7 @@ export {
   getResourceNodeInteractRange,
   getSolidTileCollider,
   getZoneSignpostTheme,
+  isAtCleanResourceGatherSpot,
   isBoxWalkable,
   isCloseGatherNodeKind,
   isPointInPortal,

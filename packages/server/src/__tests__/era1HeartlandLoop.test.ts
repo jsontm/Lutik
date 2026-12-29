@@ -73,8 +73,8 @@ describe('Era 1 Heartland Loop: Monster Reagents, Skilling Buffs, Boss-Core Mast
     expect(hero.zoneId).toBe('whisperwood');
 
     const oakNode = (OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes ?? []).find((n) => n.kind === 'tree')!;
-    hero.x = oakNode.x;
-    hero.y = oakNode.y + 1;
+    hero.x = oakNode.x - 1;
+    hero.y = oakNode.y;
 
     // 1. Measure baseline unbuffed woodcutting interval
     msgs.length = 0;

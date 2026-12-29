@@ -328,8 +328,8 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     const groveOaks = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'tree').slice(0, 4);
     expect(groveOaks.length).toBe(4);
     for (const oak of groveOaks) {
-      hero.x = oak.x;
-      hero.y = oak.y + 1;
+      hero.x = oak.x - 1;
+      hero.y = oak.y;
       t += 200;
       world.handleMessage(hero.id, { type: 'interact_node', nodeId: oak.id }, t);
       for (let step = 0; step < 80 && hero.activeSkill === 'woodcutting'; step++) {
@@ -395,8 +395,8 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     const copperNodes = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'ore_vein');
     for (let idx = 0; idx < copperNodes.length && (hero.quests?.['quest_tut_04_copper_and_anvil']?.stage ?? 0) < 2; idx++) {
       const ore = copperNodes[idx];
-      hero.x = ore.x;
-      hero.y = ore.y + 1;
+      hero.x = ore.x - 1;
+      hero.y = ore.y;
       t += 200;
       world.handleMessage(hero.id, { type: 'interact_node', nodeId: ore.id }, t);
       for (let step = 0; step < 140 && hero.activeSkill === 'mining'; step++) {
@@ -478,8 +478,8 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     // Stage 0 -> 1: Forage 4 Sunleaf Herbs around Talia's sanctuary
     for (let i = 0; i < 4; i++) {
       const patch = herbPatches[i % herbPatches.length];
-      hero.x = patch.x;
-      hero.y = patch.y + 0.8;
+      hero.x = patch.x - 0.8;
+      hero.y = patch.y;
       t += 200;
       world.handleMessage(hero.id, { type: 'interact_node', nodeId: patch.id }, t);
       for (let step = 0; step < 24 && hero.activeSkill === 'herblore'; step++) {

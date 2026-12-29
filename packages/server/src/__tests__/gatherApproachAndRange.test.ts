@@ -130,4 +130,66 @@ describe('Flush Gathering Node Approach & Range (No Harvesting Air)', () => {
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: sunleaf.id }, 1000);
     expect(hero.activeSkill).toBe('herblore');
   });
+
+  it('repositions players standing above, too far below, or too far sideways of a tree or copper vein onto a flush side flank before swinging', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const hero = await world.addPlayer('FlankWalker', 'knight', () => {});
+    hero.discoveredZones = ['valenhold', 'ironpeak'];
+    hero.inventory.push(
+      createItemInstance('bronze_pickaxe', { id: 'flank_pick', quantity: 1 }),
+      createItemInstance('iron_hatchet', { id: 'flank_axe', quantity: 1 })
+    );
+
+    // 1. Standing ABOVE a Valenhold Oak Tree (node.y - 1): must walk around onto a flush left/right flank!
+    const vhMap = getZoneBlueprintById('valenhold')!.map;
+    const oak = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'tree')!;
+    hero.x = oak.x;
+    hero.y = oak.y - 1;
+    let t = 1000;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: oak.id }, t);
+    expect(hero.activeSkill).toBeNull();
+    for (let i = 0; i < 45 && hero.activeSkill !== 'woodcutting'; i++) {
+      t += 100;
+      world.tick(t);
+    }
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(Math.abs(hero.x - oak.x)).toBeGreaterThanOrEqual(0.68);
+    expect(Math.abs(hero.x - oak.x)).toBeLessThanOrEqual(1.04);
+    expect(Math.abs(hero.y - (oak.y + 0.04))).toBeLessThanOrEqual(0.24);
+
+    // 2. Standing TOO FAR RIGHT (node.x + 1.2) of an Ironpeak Copper Vein: must step in flush before mining!
+    t += 15_000;
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, t);
+    const ipMap = getZoneBlueprintById('ironpeak')!.map;
+    const copper = (ipMap.resourceNodes ?? []).find((n) => n.kind === 'ore_vein')!;
+    hero.x = copper.x + 1.2;
+    hero.y = copper.y;
+    t += 500;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copper.id }, t);
+    expect(hero.activeSkill).toBeNull();
+    for (let i = 0; i < 25 && hero.activeSkill !== 'mining'; i++) {
+      t += 100;
+      world.tick(t);
+    }
+    expect(hero.activeSkill).toBe('mining');
+    expect(Math.abs(hero.x - copper.x)).toBeGreaterThanOrEqual(0.68);
+    expect(Math.abs(hero.x - copper.x)).toBeLessThanOrEqual(1.04);
+    expect(Math.abs(hero.y - (copper.y + 0.04))).toBeLessThanOrEqual(0.24);
+
+    // 3. Standing TOO FAR DOWN (node.y + 1.15) below the Copper Vein: must walk up to a flush side flank!
+    hero.x = copper.x;
+    hero.y = copper.y + 1.15;
+    t += 500;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copper.id }, t);
+    expect(hero.activeSkill).toBeNull();
+    for (let i = 0; i < 45 && hero.activeSkill !== 'mining'; i++) {
+      t += 100;
+      world.tick(t);
+    }
+    expect(hero.activeSkill).toBe('mining');
+    expect(Math.abs(hero.x - copper.x)).toBeGreaterThanOrEqual(0.68);
+    expect(Math.abs(hero.x - copper.x)).toBeLessThanOrEqual(1.04);
+    expect(Math.abs(hero.y - (copper.y + 0.04))).toBeLessThanOrEqual(0.24);
+  });
 });
