@@ -481,11 +481,13 @@ export function createLutikServer(options?: CreateServerOptions) {
         return;
       }
 
-      // 4. Authenticated Account & 5-Slot Character Roster
+      // 4. Authenticated Account & 5-Slot Character Roster (with sliding session token refresh)
       if (method === 'GET' && urlPath === '/api/account/me') {
         const account = await requireAuth(req);
         const chars = await store.listCharacters(account.id);
+        const refreshedToken = signAuthToken({ accountId: account.id, email: account.email }, jwtSecret);
         sendJson(res, 200, {
+          token: refreshedToken,
           account: toAccountProfile(account),
           characters: chars.map(toCharacterSummary)
         });

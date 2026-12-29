@@ -115,10 +115,13 @@ import {
   type ZoneMapData,
   type ZoneSnapshot
 } from '@lutik/shared';
+import { Capacitor } from '@capacitor/core';
 import {
+  ApiError,
   fetchServerConfig,
   getSavedOnlineToken,
   getSavedServerUrl,
+  hasBakedProductionServerUrl,
   isNativeIosWebView,
   mountGoogleSignInButton,
   onlineAppleLogin,
@@ -138,11 +141,13 @@ import {
   type ActiveAccountSession
 } from './accountClient';
 import { audio } from './audio';
+import { suspendSharedAudioContext, unlockSharedAudioContext } from './audioContext';
 import { getCharacterSprite } from './characterSprites';
-import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
+import { bindNativeAppLifecycle, hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
 import { computeXpGainDelta, readDeviceEnvSnapshot, resolveLayoutMode, type HudLayoutPref } from './layoutMode';
+import { initMobileViewportController } from './mobileViewport';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
 import { music } from './music';
 import { GameNetwork } from './network';
@@ -1964,7 +1969,12 @@ let lastDamageSkinSig = '';
 let lastKnownMountId: string | null = null;
 let hudChatCollapsed = (() => {
   try {
-    return window.localStorage.getItem(HUD_CHAT_COLLAPSED_STORAGE_KEY) === 'true';
+    const saved = window.localStorage.getItem(HUD_CHAT_COLLAPSED_STORAGE_KEY);
+    if (saved !== null) return saved === 'true';
+    if (typeof window !== 'undefined' && window.innerWidth <= 520 && window.innerHeight > window.innerWidth) {
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -2981,6 +2991,10 @@ async function loadPlaytestModule(): Promise<LocalPlaytestModule> {
 }
 
 void initNativeChrome();
+initMobileViewportController();
+if ((Capacitor.isNativePlatform() || isNativeIosWebView()) && hasBakedProductionServerUrl()) {
+  serverOptions.hidden = true;
+}
 buildClassPicker();
 setupLobbyEvents();
 void bootstrapLobby();
@@ -3065,8 +3079,17 @@ async function bootstrapLobby(): Promise<void> {
       renderCharacterSelect();
       showLobbyView('characters');
       return;
-    } catch {
-      saveOnlineToken(null);
+    } catch (err) {
+      const isAuthRejected = err instanceof ApiError && (err.status === 401 || err.status === 403);
+      if (isAuthRejected) {
+        saveOnlineToken(null);
+      } else {
+        showLobbyView('login');
+        showAuthNotice(
+          'Server took too long to respond — your saved sign-in is still intact. Tap Check Server or try again in a moment.'
+        );
+        return;
+      }
     }
   }
 
@@ -10730,8 +10753,33 @@ if (typeof window !== 'undefined' && gameScreen) {
   window.visualViewport?.addEventListener('scroll', snapViewportBackIfDrifted, { passive: true });
 }
 
-// Register lightweight offline app-shell Service Worker in production PWA builds (skip in playtest sandbox so phone updates appear immediately)
-if (import.meta.env.PROD && !IS_LOCAL_PLAYTEST_MODE && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+// iOS & mobile background/foreground lifecycle: suspend audio, release inputs, trim sprite caches on background;
+// probe/reconnect socket and restore audio smoothly on foreground return.
+bindNativeAppLifecycle({
+  onBackground: () => {
+    suspendSharedAudioContext();
+    joystick.releaseStick();
+    releaseAllAttackInputs(false);
+    renderer.trimMemoryCaches();
+  },
+  onForeground: () => {
+    network.checkConnectionNow('resume');
+    if (audio.enabled || music.enabled) {
+      unlockSharedAudioContext(false);
+    }
+  }
+});
+
+// Register lightweight offline app-shell Service Worker in web PWA builds only
+// (never register in playtest sandbox or native Capacitor / iOS WKWebView containers, where bundled assets load natively).
+if (
+  import.meta.env.PROD &&
+  !IS_LOCAL_PLAYTEST_MODE &&
+  !Capacitor.isNativePlatform() &&
+  !isNativeIosWebView() &&
+  typeof window !== 'undefined' &&
+  'serviceWorker' in navigator
+) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {
       // ignore service worker registration errors in embedded webviews
