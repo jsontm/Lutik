@@ -81,6 +81,7 @@ jobs:
             --service "$ECS_SERVICE" \
             --task-definition "$NEW_TD_ARN" \
             --desired-count "$DESIRED_COUNT" \
+            --deployment-configuration "minimumHealthyPercent=0,maximumPercent=100" \
             --force-new-deployment
 
           aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"

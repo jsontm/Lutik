@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -43,6 +42,11 @@ import {
   type GoogleTokenVerifier
 } from './auth.js';
 import { renderLegalPageHtml } from './legalPages.js';
+import {
+  ensureAppReviewDemoAccount,
+  parseReviewDemoEnv,
+  type ReviewDemoAccountConfig
+} from './reviewDemoSeed.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT ?? 4000);
@@ -78,6 +82,95 @@ export interface CreateServerOptions {
   verifyAppleToken?: AppleTokenVerifier;
   xpMultiplier?: number;
   skillXpMultiplier?: number;
+  trustProxy?: boolean | number;
+  wsAuthTimeoutMs?: number;
+  reviewDemoAccount?: ReviewDemoAccountConfig | null;
+}
+
+export interface TrustProxyConfig {
+  enabled: boolean;
+  hops: number;
+}
+
+export function parseTrustProxyConfig(
+  rawTrustProxy?: boolean | number | string,
+  rawHops?: number | string
+): TrustProxyConfig {
+  if (typeof rawTrustProxy === 'number') {
+    const hops = Math.floor(rawTrustProxy);
+    return hops > 0 ? { enabled: true, hops } : { enabled: false, hops: 0 };
+  }
+  if (typeof rawTrustProxy === 'boolean') {
+    if (!rawTrustProxy) return { enabled: false, hops: 0 };
+    const parsedHops = Number(rawHops);
+    return { enabled: true, hops: Number.isInteger(parsedHops) && parsedHops > 0 ? parsedHops : 1 };
+  }
+  const str = String(rawTrustProxy ?? '').trim().toLowerCase();
+  if (!str || str === '0' || str === 'false' || str === 'no') {
+    return { enabled: false, hops: 0 };
+  }
+  if (str === 'true' || str === 'yes') {
+    const parsedHops = Number(rawHops);
+    return { enabled: true, hops: Number.isInteger(parsedHops) && parsedHops > 0 ? parsedHops : 1 };
+  }
+  const num = Number(str);
+  if (Number.isInteger(num) && num > 0) {
+    return { enabled: true, hops: num };
+  }
+  return { enabled: false, hops: 0 };
+}
+
+function extractViewerIpFromCloudFrontHeader(rawHeader: string | string[] | undefined): string | null {
+  const raw = (Array.isArray(rawHeader) ? rawHeader[0] : rawHeader)?.trim();
+  if (!raw) return null;
+  // Bracketed IPv6 with port: [2001:db8::1]:54321
+  if (raw.startsWith('[')) {
+    const closeIdx = raw.indexOf(']');
+    if (closeIdx > 1) return raw.slice(1, closeIdx);
+    return null;
+  }
+  // IPv4 with port: 203.0.113.10:54321
+  const lastColon = raw.lastIndexOf(':');
+  const firstColon = raw.indexOf(':');
+  if (lastColon > 0 && lastColon === firstColon) {
+    return raw.slice(0, lastColon).trim() || null;
+  }
+  // Unbracketed IPv6 with trailing :port (e.g. 2001:db8::1:54321) or bare IP
+  return raw;
+}
+
+/**
+ * Unspoofable client IP extractor for direct connections, single-hop ALB (`TRUST_PROXY=1`),
+ * and CloudFront -> ALB (`TRUST_PROXY=2` + `CloudFront-Viewer-Address`).
+ */
+export function resolveClientIp(
+  req: Pick<IncomingMessage, 'headers' | 'socket'>,
+  trustConfig: TrustProxyConfig
+): { ip: string; isDirectLoopback: boolean } {
+  const sockIp = req.socket?.remoteAddress || 'unknown';
+  const isDirectLoopback = sockIp === '127.0.0.1' || sockIp === '::1' || sockIp === '::ffff:127.0.0.1';
+  if (trustConfig.enabled) {
+    const cfViewerIp = extractViewerIpFromCloudFrontHeader(req.headers['cloudfront-viewer-address']);
+    if (cfViewerIp) {
+      return { ip: cfViewerIp, isDirectLoopback: false };
+    }
+    const rawFwd = req.headers['x-forwarded-for'];
+    const joined = Array.isArray(rawFwd) ? rawFwd.join(',') : (rawFwd ?? '');
+    const parts = joined
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      // Walk `hops` entries from the right so spoofed left-side client headers cannot forge a fresh bucket.
+      // E.g. CloudFront -> ALB (hops=2): "spoof, realClient, cfEdge" -> picks parts[length - 2] = realClient.
+      const idx = Math.max(0, parts.length - Math.max(1, trustConfig.hops));
+      const forwardedIp = parts[idx];
+      if (forwardedIp) {
+        return { ip: forwardedIp, isDirectLoopback: false };
+      }
+    }
+  }
+  return { ip: sockIp, isDirectLoopback };
 }
 
 function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
@@ -125,9 +218,12 @@ function extractBearerToken(req: IncomingMessage): string | null {
   return match ? match[1].trim() : null;
 }
 
-// Alpha testing XP multipliers — flip to 1 / 1 (or set LUTIK_XP_MULT / LUTIK_SKILL_XP_MULT env vars) for public launch.
-export const ALPHA_DEFAULT_XP_MULT = 5;
-export const ALPHA_DEFAULT_SKILL_XP_MULT = 3;
+// Production launch XP rates (override via LUTIK_XP_MULT / LUTIK_SKILL_XP_MULT env vars for bonus events).
+export const DEFAULT_XP_MULT = 1;
+export const DEFAULT_SKILL_XP_MULT = 1;
+export const ALPHA_DEFAULT_XP_MULT = DEFAULT_XP_MULT;
+export const ALPHA_DEFAULT_SKILL_XP_MULT = DEFAULT_SKILL_XP_MULT;
+export const WS_UNAUTHENTICATED_TIMEOUT_MS = 15_000;
 
 export function createLutikServer(options?: CreateServerOptions) {
   const databaseUrl = options?.databaseUrl ?? process.env.DATABASE_URL;
@@ -135,12 +231,13 @@ export function createLutikServer(options?: CreateServerOptions) {
     options?.accountStore ??
     (databaseUrl ? new PostgresAccountStore(databaseUrl) : new FileAccountStore(options?.saveDir ?? SAVE_DIR));
 
-  const jwtSecret =
-    options?.jwtSecret ??
-    process.env.AUTH_JWT_SECRET ??
-    (process.env.NODE_ENV === 'production'
-      ? randomBytes(32).toString('hex')
-      : 'lutik-dev-jwt-secret-change-in-production');
+  const configuredJwtSecret = (options?.jwtSecret ?? process.env.AUTH_JWT_SECRET ?? '').trim();
+  if (process.env.NODE_ENV === 'production' && configuredJwtSecret.length < 16) {
+    throw new Error(
+      'AUTH_JWT_SECRET must be configured (minimum 16 characters) when NODE_ENV=production.'
+    );
+  }
+  const jwtSecret = configuredJwtSecret || 'lutik-dev-jwt-secret-change-in-production';
 
   const googleClientId = (options?.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? '').trim();
   const rawAppleClientIds = (
@@ -161,17 +258,30 @@ export function createLutikServer(options?: CreateServerOptions) {
   const envSkillXpMult = Number(process.env.LUTIK_SKILL_XP_MULT);
   const xpMultiplier =
     options?.xpMultiplier ??
-    (Number.isFinite(envXpMult) && envXpMult > 0 ? envXpMult : ALPHA_DEFAULT_XP_MULT);
+    (Number.isFinite(envXpMult) && envXpMult > 0 ? envXpMult : DEFAULT_XP_MULT);
   const skillXpMultiplier =
     options?.skillXpMultiplier ??
-    (Number.isFinite(envSkillXpMult) && envSkillXpMult > 0 ? envSkillXpMult : ALPHA_DEFAULT_SKILL_XP_MULT);
+    (Number.isFinite(envSkillXpMult) && envSkillXpMult > 0 ? envSkillXpMult : DEFAULT_SKILL_XP_MULT);
+  const wsAuthTimeoutMs =
+    typeof options?.wsAuthTimeoutMs === 'number' && options.wsAuthTimeoutMs > 0
+      ? options.wsAuthTimeoutMs
+      : WS_UNAUTHENTICATED_TIMEOUT_MS;
+  const reviewDemoConfig =
+    options?.reviewDemoAccount !== undefined ? options.reviewDemoAccount : parseReviewDemoEnv(process.env);
 
   const world = new GameWorld(store, Math.random, {
     xpMultiplier,
     skillXpMultiplier,
     onPlayerReport: (report) => store.savePlayerReport(report)
   });
-  const ready = store.init().then(() => world.init());
+  const ready = store
+    .init()
+    .then(async () => {
+      if (reviewDemoConfig) {
+        await ensureAppReviewDemoAccount(store, reviewDemoConfig);
+      }
+      await world.init();
+    });
   world.start(50);
 
   async function buildAuthPayload(accountId: string): Promise<AuthResponse> {
@@ -197,22 +307,13 @@ export function createLutikServer(options?: CreateServerOptions) {
   }
 
   // In-memory IP sliding-window limiters for auth (scrypt) and heavy read endpoints
-  const trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true';
+  const trustProxyConfig = parseTrustProxyConfig(
+    options?.trustProxy ?? process.env.TRUST_PROXY,
+    process.env.TRUST_PROXY_HOPS
+  );
+  const trustProxy = trustProxyConfig.enabled;
   function getClientIp(req: IncomingMessage): { ip: string; isDirectLoopback: boolean } {
-    const sockIp = req.socket.remoteAddress || 'unknown';
-    const isDirectLoopback = sockIp === '127.0.0.1' || sockIp === '::1' || sockIp === '::ffff:127.0.0.1';
-    if (trustProxy) {
-      const rawFwd = req.headers['x-forwarded-for'];
-      const parts = (Array.isArray(rawFwd) ? rawFwd[rawFwd.length - 1] : rawFwd)
-        ?.split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const forwardedIp = parts && parts.length > 0 ? parts[parts.length - 1] : null;
-      if (forwardedIp) {
-        return { ip: forwardedIp, isDirectLoopback: false };
-      }
-    }
-    return { ip: sockIp, isDirectLoopback };
+    return resolveClientIp(req, trustProxyConfig);
   }
 
   const authRateMap = new Map<string, number[]>();
@@ -738,15 +839,32 @@ export function createLutikServer(options?: CreateServerOptions) {
     let msgWindowCount = 0;
     let lastHeavyQueryAt = 0;
 
-    ws.on('pong', () => {
-      wsAlive.set(ws, true);
-    });
-
     const send = (msg: ServerMessage) => {
       if (!socketClosed && ws.readyState === ws.OPEN) {
         ws.send(JSON.stringify(msg));
       }
     };
+
+    // Close idle unauthenticated sockets promptly to protect against connection-flood DoS
+    let unauthTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      unauthTimer = null;
+      if (!socketClosed && !boundPlayerId && (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING)) {
+        send({ type: 'error', message: 'Authentication timeout. Please reconnect.' });
+        ws.close(4408, 'Auth timeout');
+      }
+    }, wsAuthTimeoutMs);
+    unauthTimer.unref?.();
+
+    const clearUnauthTimer = () => {
+      if (unauthTimer !== null) {
+        clearTimeout(unauthTimer);
+        unauthTimer = null;
+      }
+    };
+
+    ws.on('pong', () => {
+      wsAlive.set(ws, true);
+    });
 
     const displaceSocket = () => {
       if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING) {
@@ -839,10 +957,11 @@ export function createLutikServer(options?: CreateServerOptions) {
               return;
             }
             boundPlayerId = player.id;
+            clearUnauthTimer();
             if (world.xpMultiplier > 1 || world.skillXpMultiplier > 1) {
               send({
                 type: 'toast',
-                text: `Alpha Testing Rates: ${world.xpMultiplier}× Character XP & ${world.skillXpMultiplier}× Skill XP active!`,
+                text: `Bonus Realm Rates: ${world.xpMultiplier}× Character XP & ${world.skillXpMultiplier}× Skill XP active!`,
                 tone: 'info'
               });
             }
@@ -880,6 +999,7 @@ export function createLutikServer(options?: CreateServerOptions) {
 
     ws.on('close', () => {
       socketClosed = true;
+      clearUnauthTimer();
       if (boundPlayerId) {
         const pid = boundPlayerId;
         boundPlayerId = null;
