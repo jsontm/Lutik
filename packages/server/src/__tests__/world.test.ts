@@ -2845,9 +2845,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.diaryStats?.barsSmithed ?? 0).toBeGreaterThanOrEqual(2);
 
     // 6. Verify Lv.1–200 Relative Mastery Cooking Burn curve (pure math + live execution with rng=0.05!)
-    expect(getCookingBurnChance(1, 1, 'valenhold', false, 1)).toBe(0.42);
-    expect(getCookingBurnChance(1, 1, 'valenhold', true, 1)).toBe(0.21);
-    expect(getCookingBurnChance(1, 1, 'valenhold', false, 2)).toBeLessThan(0.42);
+    expect(getCookingBurnChance(1, 1, 'valenhold', false, 1)).toBe(0.44);
+    expect(getCookingBurnChance(1, 1, 'valenhold', true, 1)).toBe(0.22);
+    expect(getCookingBurnChance(1, 1, 'valenhold', false, 2)).toBeLessThan(0.44);
     expect(getCookingBurnChance(19, 1, 'valenhold', false, 1)).toBe(0);
     expect(getCookingBurnChance(1, 1, 'starlight_cove', false, 1)).toBe(0);
 

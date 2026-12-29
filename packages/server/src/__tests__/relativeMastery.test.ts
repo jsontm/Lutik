@@ -16,8 +16,8 @@ import {
 } from '@lutik/shared';
 
 describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> Struggle at Next Tier)', () => {
-  it('makes Lv.1 fishing slow, suspenseful, and low-catch (~38%), Lv.20 fast & 100% reliable on Lv.1 fish, and clumsy again on Lv.20 fish', () => {
-    // 1. Lv.1 rookie with Tier 1 rod at Lv.1 spot: Novice, slow suspenseful wait, real no-bite + slip risk!
+  it('makes Lv.1 fishing slow, suspenseful, and low-catch (~38–41%), Lv.20 fast & 100% reliable on Lv.1 fish, and clumsy again on Lv.20 fish', () => {
+    // 1. Lv.1 rookie with Tier 1 rod at Lv.1 spot: Novice, classic chill waits (~8.2–14.8s), ~40% overall catch!
     const rookieAtLv1 = computeFishingMasteryProfile({
       fishingLevel: 1,
       spotReqLevel: 1,
@@ -26,15 +26,15 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       toolStyle: 'rod'
     });
     expect(rookieAtLv1.mastery.band).toBe('novice');
-    expect(rookieAtLv1.minWaitMs).toBeGreaterThanOrEqual(5000);
-    expect(rookieAtLv1.spreadWaitMs).toBeGreaterThanOrEqual(4000);
-    expect(rookieAtLv1.noBiteChance).toBeGreaterThanOrEqual(0.22);
-    expect(rookieAtLv1.snagChancePct).toBeLessThanOrEqual(78);
-    expect(rookieAtLv1.escapeChance).toBeGreaterThanOrEqual(0.26);
-    expect(rookieAtLv1.reelSuccessPct).toBeLessThanOrEqual(74);
-    expect(rookieAtLv1.catchChancePct).toBeLessThanOrEqual(58);
-    expect(rookieAtLv1.catchChancePct).toBeGreaterThanOrEqual(48);
-    expect(rookieAtLv1.reelDurationMs).toBeGreaterThanOrEqual(2800);
+    expect(rookieAtLv1.minWaitMs).toBeGreaterThanOrEqual(8000);
+    expect(rookieAtLv1.spreadWaitMs).toBeGreaterThanOrEqual(6000);
+    expect(rookieAtLv1.noBiteChance).toBeGreaterThanOrEqual(0.3);
+    expect(rookieAtLv1.snagChancePct).toBeLessThanOrEqual(70);
+    expect(rookieAtLv1.escapeChance).toBeGreaterThanOrEqual(0.36);
+    expect(rookieAtLv1.reelSuccessPct).toBeLessThanOrEqual(64);
+    expect(rookieAtLv1.catchChancePct).toBeLessThanOrEqual(44);
+    expect(rookieAtLv1.catchChancePct).toBeGreaterThanOrEqual(36);
+    expect(rookieAtLv1.reelDurationMs).toBeGreaterThanOrEqual(3800);
 
     // 2. Lv.20 veteran returning to Lv.1 spot: Master, snappy wait, 0% missed snags, 0% escape, 100% catch!
     const vetAtLv1 = computeFishingMasteryProfile({
@@ -100,10 +100,13 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     expect(masterTreeMastery.glanceChance).toBeLessThanOrEqual(0.06);
     expect(masterTreeMastery.heavyChance).toBeGreaterThanOrEqual(0.34);
 
-    // Cooking burn curve: high at Δ=0, improved by Kitchen Tier, 0% once mastered
-    expect(getCookingBurnChance(10, 10, 'valenhold', false, 1)).toBe(0.42);
+    // Cooking burn curve: 44% at Δ=0 on Tier-1 campfires, improved by Kitchen Tier, light 15% on Tutorial Island, 0% mastered / Starlight Cove
+    expect(getCookingBurnChance(10, 10, 'valenhold', false, 1)).toBe(0.44);
     expect(getCookingBurnChance(10, 10, 'valenhold', false, 3)).toBeLessThan(0.32);
     expect(getCookingBurnChance(28, 10, 'valenhold', false, 1)).toBe(0);
+    expect(getCookingBurnChance(1, 1, 'tutorial_grove', false, 2)).toBe(0.15);
+    expect(getCookingBurnChance(6, 1, 'tutorial_grove', false, 2)).toBe(0);
+    expect(getCookingBurnChance(1, 1, 'starlight_cove', false, 1)).toBe(0);
     expect(computeEffectiveMasteryDelta(10, 10, 1).band).toBe('novice');
     expect(computeEffectiveMasteryDelta(28, 10, 1).band).toBe('master');
   });
@@ -184,8 +187,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
 
   it('handles Stage 2 mid-fight escapes separately from missed snags and grants higher Learning XP', async () => {
     const store = new MemoryCharacterStore();
-    // RNG = 0.27 clears Perch noBiteChance (~0.242) so a fish hooks, then triggers escapeChance (~0.289)!
-    const world = new GameWorld(store, () => 0.27);
+    // RNG = 0.36 clears Perch noBiteChance (~0.326) so a fish hooks, then triggers escapeChance (~0.389)!
+    const world = new GameWorld(store, () => 0.36);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('HookedSlip', 'knight', (m) => msgs.push(m), {
       startOnTutorial: true,
@@ -355,5 +358,51 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     expect(oakEntry?.detail).toContain('1 Oak Log per tree');
     expect(birchEntry?.detail).toContain('2–3 Silver Birch Logs per tree');
     expect(ashenEntry?.detail).toContain('7–10 Ashen Ironwood Logs per tree');
+  });
+
+  it('produces stackable Charred Food (burnt_food) in 1 bag slot with Learning XP and burnt haul telemetry when dishes burn', async () => {
+    const store = new MemoryCharacterStore();
+    // Low RNG (0.05) triggers cooking burn on Lv.1 Grilled Silver Perch (~38% burn at Valenhold Hearth)!
+    const world = new GameWorld(store, () => 0.05);
+    const msgs: ServerMessage[] = [];
+    const chef = await world.addPlayer('SmokyChef', 'knight', (m) => msgs.push(m), {
+      startOnTutorial: true,
+      skipTutorial: true
+    });
+    chef.skills.cooking.level = 1;
+    chef.skills.cooking.xp = 0;
+
+    const vhFire = OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes!.find((n) => n.kind === 'campfire')!;
+    chef.x = vhFire.x;
+    chef.y = vhFire.y + 1;
+    chef.inventory.push(createItemInstance('raw_perch', { id: 'bp1', quantity: 1 }));
+    chef.inventory.push(createItemInstance('raw_perch', { id: 'bp2', quantity: 1 }));
+    chef.inventory.push(createItemInstance('oak_log', { id: 'bl1', quantity: 1 }));
+    chef.inventory.push(createItemInstance('oak_log', { id: 'bl2', quantity: 1 }));
+
+    msgs.length = 0;
+    let t = 2000;
+    world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 2 }, t);
+    expect(chef.activeSkill).toBe('cooking');
+
+    for (let step = 0; step < 6 && chef.activeSkill === 'cooking' && typeof chef.skillAnimUntil === 'number'; step++) {
+      t = chef.skillAnimUntil + 25;
+      world.tick(t);
+    }
+
+    expect(chef.activeSkill).toBeNull();
+    expect(chef.inventory.filter((i) => i.templateId === 'grilled_perch')).toHaveLength(0);
+    // Both burns stack cleanly into 1 single Charred Food slot (zero bag clutter!)
+    const burntSlots = chef.inventory.filter((i) => i.templateId === 'burnt_food');
+    expect(burntSlots).toHaveLength(1);
+    expect(burntSlots[0].quantity).toBe(2);
+    expect(burntSlots[0].name).toBe('Charred Food');
+    expect(chef.skills.cooking.xp).toBeGreaterThan(0);
+
+    const burntHauls = msgs.filter(
+      (m): m is Extract<ServerMessage, { type: 'skill_haul' }> =>
+        m.type === 'skill_haul' && m.haul.skill === 'cooking' && (m.haul.burntQuantity ?? 0) > 0
+    );
+    expect(burntHauls).toHaveLength(2);
   });
 });

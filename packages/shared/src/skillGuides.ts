@@ -265,7 +265,7 @@ function buildCookingGuide(): SkillGuideDef {
       category: 'recipes',
       name: out?.name ?? rec.outputTemplateId,
       iconTemplateId: rec.outputTemplateId,
-      detail: `${rec.summary} (+${rec.xp} XP • 0% burn at Lv.${rec.reqLevel + 4})`,
+      detail: `${rec.summary} (+${rec.xp} XP • 0% burn by Lv.${rec.reqLevel + 18}, sooner on Brick Hearths)`,
       location: `Needs ${ings}`
     };
   });

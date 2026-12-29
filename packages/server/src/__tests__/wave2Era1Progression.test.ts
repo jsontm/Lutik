@@ -239,7 +239,7 @@ describe('Wave 2: Era 1 Story Spine, ~35% Quest XP Curve, Combat/Class Balance &
   });
 
   it('gates Greater/Supreme potions by level, grants Mining glance XP, defers Belfry Stage 9 45s timer, and prevents coupon_collect softlocks', async () => {
-    // 1. Eased Δ=0 Fishing catch rate (~54%)
+    // 1. Blended slower Δ=0 Fishing catch rate (~40%)
     const lv1Fish = computeFishingMasteryProfile({
       fishingLevel: 1,
       spotReqLevel: 1,
@@ -247,8 +247,8 @@ describe('Wave 2: Era 1 Story Spine, ~35% Quest XP Curve, Combat/Class Balance &
       fishDifficulty: 0.35,
       toolStyle: 'rod'
     });
-    expect(lv1Fish.catchChancePct).toBeGreaterThanOrEqual(50);
-    expect(lv1Fish.catchChancePct).toBeLessThanOrEqual(58);
+    expect(lv1Fish.catchChancePct).toBeGreaterThanOrEqual(36);
+    expect(lv1Fish.catchChancePct).toBeLessThanOrEqual(44);
 
     // 2. Bram shop minLevel gating (Lv.20 Greater, Lv.40 Supreme)
     expect(MERCHANT_STOCK.find((s) => s.templateId === 'greater_health_potion')?.minLevel).toBe(20);

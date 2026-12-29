@@ -2035,6 +2035,21 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'rare'
   },
 
+  // Burnt Cooking Outcome (Stackable so AFK cooking batches never clutter your backpack)
+  burnt_food: {
+    id: 'burnt_food',
+    name: 'Charred Food',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description:
+      'Overcooked to a smoky crisp. Stackable so burnt dishes only ever take 1 bag slot — drop it or toss it at any town shop.',
+    sellValue: 1,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+
   // Cooked Foods (Primary HP healing — bind to Food Quickslot Q!)
   grilled_perch: {
     id: 'grilled_perch',

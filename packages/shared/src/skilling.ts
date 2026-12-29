@@ -2610,10 +2610,10 @@ export interface FishingMasteryProfile {
 /**
  * Computes two-stage Fishing anticipation, snag rate, mid-fight escape rate, and tug-of-war duration
  * from the Lv.1–200 Relative Mastery Curve (`Δ = fishingLevel − spotReqLevel` + tool tier bonus):
- * - Δ = 0 (Novice): suspenseful waits (~5.6–10.0s), ~22–32% missed-snag casts, ~26–38% mid-fight
- *   escapes (~48–56% overall catch rate), and tense ~2.8–4.2s fights!
- * - Δ = 10–15 (Skilled): steady waits (~3.0–5.2s), ~82–96% overall catch rate.
- * - Δ = 20+ (Master): snappy waits (~1.75–3.0s), 100% snag & 100% land, crisp ~1.35–1.9s reel!
+ * - Δ = 0 (Novice): classic chill waits (~8.2–14.8s), ~33–42% missed-snag casts, ~39–48% mid-fight
+ *   escapes (~38–41% overall catch rate on starter spots), and weighty ~3.9–5.2s fights!
+ * - Δ = 10–15 (Skilled): steady waits (~4.5–8.0s), ~74–94% overall catch rate.
+ * - Δ = 20+ (Master): snappy waits (~2.0–3.6s), 100% snag & 100% land, crisp ~1.5–2.2s reel!
  */
 export function computeFishingMasteryProfile(opts: {
   fishingLevel: number;
@@ -2635,28 +2635,28 @@ export function computeFishingMasteryProfile(opts: {
             ? 1.12
             : 1.0;
 
-  // Wait curve: 1.00x at Δ=0 (~5.6–10.0s total) down to 0.30x at Δ=21+ (snappy ~1.75–3.0s)
-  const waitScale = Math.max(0.3, 1 - Math.min(21, mastery.effectiveDelta) * 0.0335);
-  const minWaitMs = Math.round(Math.max(1750, 5600 * waitScale * styleMult));
-  const spreadWaitMs = Math.round(Math.max(1100, 4400 * waitScale * styleMult));
+  // Wait curve: 1.00x at Δ=0 (~8.2–14.8s total) down to 0.24x at Δ=22+ (snappy ~2.0–3.6s)
+  const waitScale = Math.max(0.24, 1 - Math.min(22, mastery.effectiveDelta) * 0.0345);
+  const minWaitMs = Math.round(Math.max(1950, 8200 * waitScale * styleMult));
+  const spreadWaitMs = Math.round(Math.max(1350, 6600 * waitScale * styleMult));
 
-  // Stage 1 — Snag / Hook curve: ~22% (easy) to ~32% (rare) empty/missed snags at Δ=0 -> 0% once mastered (~Δ=16..20)
-  const baseNoBite = 0.2 + clampedDiff * 0.12;
-  const noBiteChance = Number(Math.max(0, Math.min(0.34, baseNoBite - mastery.effectiveDelta * 0.017)).toFixed(3));
+  // Stage 1 — Snag / Hook curve: ~32% (easy) to ~42% (rare) empty/missed snags at Δ=0 -> 0% once mastered (~Δ=17..21)
+  const baseNoBite = 0.29 + clampedDiff * 0.13;
+  const noBiteChance = Number(Math.max(0, Math.min(0.42, baseNoBite - mastery.effectiveDelta * 0.02)).toFixed(3));
   const snagChancePct = Math.round((1 - noBiteChance) * 100);
 
-  // Stage 2 — Fight / Escape curve: ~27% (easy) to ~38% (rare) mid-fight escapes at Δ=0 -> 0% once mastered (~Δ=16..20)
-  const baseEscape = 0.24 + clampedDiff * 0.14;
-  const escapeChance = Number(Math.max(0, Math.min(0.4, baseEscape - mastery.effectiveDelta * 0.02)).toFixed(3));
+  // Stage 2 — Fight / Escape curve: ~38% (easy) to ~48% (rare) mid-fight escapes at Δ=0 -> 0% once mastered (~Δ=17..21)
+  const baseEscape = 0.35 + clampedDiff * 0.14;
+  const escapeChance = Number(Math.max(0, Math.min(0.48, baseEscape - mastery.effectiveDelta * 0.023)).toFixed(3));
   const reelSuccessPct = Math.round((1 - escapeChance) * 100);
 
-  // Combined chance that a cast both snags a fish AND lands it safely
+  // Combined chance that a cast both snags a fish AND lands it safely (~38–41% at Lv.1, 100% when mastered)
   const catchChancePct = Math.round((1 - noBiteChance) * (1 - escapeChance) * 100);
 
-  // Reel tug-of-war duration: tense & weighty at Δ=0 (~2.8–4.2s), crisp & confident at Δ=21+ (~1.35–1.9s)
-  const baseReelMs = 2600 + clampedDiff * 1600;
-  const reelScale = Math.max(0.45, 1 - Math.min(21, mastery.effectiveDelta) * 0.026);
-  const reelDurationMs = Math.round(Math.max(1350, baseReelMs * reelScale));
+  // Reel tug-of-war duration: tense & weighty at Δ=0 (~3.8–5.2s), crisp & confident at Δ=22+ (~1.45–2.1s)
+  const baseReelMs = 3400 + clampedDiff * 1800;
+  const reelScale = Math.max(0.4, 1 - Math.min(22, mastery.effectiveDelta) * 0.028);
+  const reelDurationMs = Math.round(Math.max(1450, baseReelMs * reelScale));
 
   return {
     mastery,
@@ -2690,7 +2690,9 @@ export function computeGatherSwingIntervalMs(
 /**
  * Lv.1–200 Relative Mastery Cooking burn curve:
  * - Consecrated Hearth in Starlight Cove ALWAYS has 0% burn risk.
- * - Elsewhere: 42% burn chance right at minimum recipe level (Δ = 0, Tier 1 fire),
+ * - Starfall Grove (Tutorial Island) has a light, teachable 15% burn chance at minimum level
+ *   (scaling cleanly down to 0% after 5 levels) so players see burning early without getting stuck.
+ * - Main world: 44% burn chance right at minimum recipe level (Δ = 0, Tier 1 fire),
  *   scaling down smoothly over 18 effective mastery levels to 0% burn.
  * - Higher-tier Kitchen Stations grant +2.5 virtual mastery levels per tier above Tier 1.
  * - Mirrorlake Diary halves any remaining burn risk.
@@ -2702,10 +2704,15 @@ export function getCookingBurnChance(
   hasMirrorlakeDiary = false,
   stationTier = 1
 ): number {
-  if (zoneId === 'starlight_cove' || zoneId === 'tutorial_grove') return 0;
+  if (zoneId === 'starlight_cove') return 0;
+  if (zoneId === 'tutorial_grove') {
+    const rawDelta = Math.max(0, cookingLevel - Math.max(1, recipeReqLevel));
+    const tutBurn = Math.max(0, 0.15 - rawDelta * 0.03);
+    return Number((hasMirrorlakeDiary ? tutBurn * 0.5 : tutBurn).toFixed(3));
+  }
   const stationBonus = Math.max(0, stationTier - 1) * 2.5;
   const mastery = computeEffectiveMasteryDelta(cookingLevel, recipeReqLevel, 1, stationBonus);
-  const raw = Math.max(0, 0.42 - mastery.effectiveDelta * 0.024);
+  const raw = Math.max(0, 0.44 - mastery.effectiveDelta * 0.025);
   return Number((hasMirrorlakeDiary ? raw * 0.5 : raw).toFixed(3));
 }
 

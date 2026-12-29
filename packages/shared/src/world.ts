@@ -14133,6 +14133,16 @@ export class GameWorld {
           rng: this.rng
         });
         this.addItemToInventory(sp.state, dish);
+      } else if (burnt > 0) {
+        const charred = createItemInstance('burnt_food', {
+          id: generateId(),
+          quantity: burnt,
+          rng: this.rng
+        });
+        // Stackable Charred Food only ever takes 1 bag slot; if bag is completely full, let it crumble without halting AFK batch!
+        if (canFitItemInInventory(sp.state, charred)) {
+          this.addItemToInventory(sp.state, charred);
+        }
       }
 
       const cookStats = computePlayerStats(sp.state, nowMs);
@@ -14159,9 +14169,13 @@ export class GameWorld {
         timestamp: nowMs
       });
       if (succeeded === 0) {
+        const burnTip =
+          zone.id === 'tutorial_grove'
+            ? 'Level Cooking to burn less often!'
+            : 'Level Cooking, use higher-tier hearths, or visit Starlight Cove Hearth for 0% burn!';
         sp.send({
           type: 'toast',
-          text: `Oops! Burned 1× ${outTpl.name}${batchTag} (+${totalXp} Cooking XP). Level Cooking or use Starlight Cove Hearth for 0% burn!`,
+          text: `Oops! Burned 1× ${outTpl.name}${batchTag} into Charred Food (+${totalXp} Cooking XP). ${burnTip}`,
           tone: 'warning'
         });
       } else {

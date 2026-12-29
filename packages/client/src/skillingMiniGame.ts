@@ -402,8 +402,9 @@ export class SkillingMiniGameController {
           );
         }
         if (entry.burntQuantity > 0) {
+          const burntSrc = getItemSpriteDataUrl('burnt_food');
           chips.push(
-            `<span class="haul-showcase-chip is-burnt${animateNew && entry.quantity === 0 ? newCls : ''}" title="Burnt ${entry.name}"><span class="haul-showcase-name">Burnt</span><span class="haul-showcase-qty">×${entry.burntQuantity}</span></span>`
+            `<span class="haul-showcase-chip is-burnt${animateNew && entry.quantity === 0 ? newCls : ''}" title="Burnt ${entry.name} (Charred Food)"><img src="${burntSrc}" alt="Charred Food" draggable="false" /><span class="haul-showcase-name">Burnt</span><span class="haul-showcase-qty">×${entry.burntQuantity}</span></span>`
           );
         }
       }
@@ -1132,9 +1133,9 @@ export class SkillingMiniGameController {
             // Both Angler's Creel & Backpack are full or the shoal shifted elsewhere in the pond! Cleanly end continuous auto-fishing!
             this.hideFishing();
           } else {
-            // Keep chill auto-fishing continuously! Brief cozy breath before next cast!
+            // Keep chill auto-fishing continuously! Cozy natural breath before next cast!
             f.phase = 'recast_pause';
-            f.recastAt = now + 520;
+            f.recastAt = now + 850;
             const recastText =
               f.toolStyle === 'net'
                 ? 'Gathering net again...'

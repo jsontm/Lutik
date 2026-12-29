@@ -813,7 +813,9 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawLog24('elderwood');
     case 'ashen_log':
       return drawLog24('ashen');
-    // Cooked Foods & Heartland / Caldera Feasts
+    // Burnt & Cooked Foods & Heartland / Caldera Feasts
+    case 'burnt_food':
+      return drawCookedFood24('burnt');
     case 'grilled_perch':
       return drawCookedFood24('perch');
     case 'seared_trout':
@@ -1772,6 +1774,7 @@ function drawLog24(variant: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen'):
 
 function drawCookedFood24(
   variant:
+    | 'burnt'
     | 'perch'
     | 'trout'
     | 'bass'
@@ -1785,6 +1788,30 @@ function drawCookedFood24(
     | 'cinder'
 ): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
+    if (variant === 'burnt') {
+      // Scorched wooden trencher
+      px(ctx, 3, 14, '#241b16', 18, 5);
+      px(ctx, 4, 15, '#3b2d26', 16, 3);
+      px(ctx, 5, 18, '#1a1310', 14, 2);
+      // Blackened charred fish/fillet body with ashy crisp crust
+      px(ctx, 5, 10, '#111318', 14, 6);
+      px(ctx, 6, 9, '#1e222b', 12, 6);
+      px(ctx, 7, 10, '#333a47', 8, 2);
+      // Charred scorch cracks & tiny smoldering ember fleck
+      px(ctx, 8, 11, '#090a0d', 1, 4);
+      px(ctx, 11, 10, '#090a0d', 1, 5);
+      px(ctx, 14, 11, '#090a0d', 1, 4);
+      px(ctx, 13, 12, '#f97316', 2, 1);
+      px(ctx, 14, 11, '#ef4444', 1, 1);
+      // Curling gray smoke wisps rising from the burned dish
+      px(ctx, 7, 6, '#94a3b8', 2, 2);
+      px(ctx, 8, 4, '#cbd5e1', 2, 2);
+      px(ctx, 13, 5, '#64748b', 2, 3);
+      px(ctx, 14, 3, '#94a3b8', 2, 2);
+      px(ctx, 17, 6, '#64748b', 1, 2);
+      return;
+    }
+
     if (variant === 'stew' || variant === 'chowder') {
       const isChowder = variant === 'chowder';
       // Steaming cast-iron cauldron / timber bowl brimming with hearty stew or chowder

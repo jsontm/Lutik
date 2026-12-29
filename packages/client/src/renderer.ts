@@ -14822,10 +14822,29 @@ export class WorldRenderer {
             upText.includes('HUM') ||
             upText.includes('RESIST') ||
             upText.includes('STATIC'));
-        const count = isGlance ? 4 : 6;
+        const isBurntCook = fx.kind === 'cook' && upText.includes('BURNT');
+        const count = isBurntCook ? 7 : isGlance ? 4 : 6;
         ctx.save();
         ctx.globalAlpha = (1 - t) * (isGlance ? 0.78 : 1);
         for (let pIdx = 0; pIdx < count; pIdx++) {
+          if (isBurntCook) {
+            // Billowing charcoal smoke puffs + ember flecks curling up from the overcooked pan/hearth
+            const spreadX = ((pIdx % 3) - 1) * (4 + t * 10) + Math.sin(t * 7 + pIdx * 1.4) * 3;
+            const riseY = t * (18 + (pIdx % 4) * 7) + pIdx * 1.6;
+            const sx0 = cx + spreadX;
+            const sy0 = cy - 4 - riseY;
+            if (pIdx >= count - 2) {
+              ctx.fillStyle = pIdx % 2 === 0 ? '#f97316' : '#ef4444';
+              ctx.fillRect(Math.round(sx0 - 1), Math.round(sy0 + 5), 2, 2);
+            } else {
+              ctx.fillStyle = pIdx % 2 === 0 ? '#334155' : pIdx % 3 === 0 ? '#64748b' : '#94a3b8';
+              const r = 2.6 + t * 3.8 + (pIdx % 2);
+              ctx.beginPath();
+              ctx.arc(sx0, sy0, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            continue;
+          }
           const ang = (pIdx / count) * Math.PI * 2 + 0.35;
           const dist = t * ts * (fx.kind === 'splash' ? 0.52 : isMineHit ? 0.48 : isRuneHit ? 0.5 : 0.44) * (isGlance ? 0.72 : 1);
           const px0 = cx + Math.cos(ang) * dist;
@@ -15205,9 +15224,9 @@ export class WorldRenderer {
         ctx.restore();
       }
 
-      // Crisp 16px pixel item sprite (full item name + XP live cleanly in the bottom Haul Tray)
+      // Crisp 16px pixel item sprite (use dedicated charred dish icon on burnt outcomes!)
       const drawSize = Math.round(16 * scale);
-      const sprite = getItemSpriteCanvas(pop.templateId);
+      const sprite = getItemSpriteCanvas(isBurntOnly ? 'burnt_food' : pop.templateId);
       if (sprite) {
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
