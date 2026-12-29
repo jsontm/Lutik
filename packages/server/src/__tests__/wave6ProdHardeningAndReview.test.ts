@@ -323,6 +323,7 @@ describe('Wave 6 — AWS Production Hardening, 1x Launch Rates & App Review Demo
       expect(stack).toContain('DbDeletionProtection:');
       expect(stack).toContain('DeletionPolicy: Snapshot');
       expect(stack).toContain('UpdateReplacePolicy: Snapshot');
+      expect(stack).toContain('AvailabilityZoneRebalancing: DISABLED');
       expect(stack).toContain('MinimumHealthyPercent: 0');
       expect(stack).toContain('MaximumPercent: 100');
       expect(stack).toContain('DeploymentCircuitBreaker:');
@@ -336,6 +337,7 @@ describe('Wave 6 — AWS Production Hardening, 1x Launch Rates & App Review Demo
       expect(dockerfile).toContain('ENV PGSSLROOTCERT=/etc/ssl/certs/aws-rds-global-bundle.pem');
 
       const deployWorkflow = await readFile(join(REPO_ROOT, '.github/workflows/deploy-server.yml'), 'utf-8');
+      expect(deployWorkflow).toContain('--availability-zone-rebalancing DISABLED');
       expect(deployWorkflow).toContain('--deployment-configuration "minimumHealthyPercent=0,maximumPercent=100"');
     });
   });
