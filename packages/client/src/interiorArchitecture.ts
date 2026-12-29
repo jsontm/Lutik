@@ -10,6 +10,9 @@ export type InteriorArchitecturalTheme =
   | 'sanctuary'
   | 'hall'
   | 'forge'
+  | 'bakery'
+  | 'millhouse'
+  | 'ruined_chapel'
   | 'wizard_tower'
   | 'knight_fortress'
   | 'archery_tower'
@@ -25,6 +28,9 @@ export function resolveInteriorArchitectureTheme(zoneId: string): InteriorArchit
   if (zoneId === 'valenhold_sanctuary') return 'sanctuary';
   if (zoneId === 'valenhold_hall') return 'hall';
   if (zoneId === 'valenhold_forge') return 'forge';
+  if (zoneId === 'valenhold_bakery') return 'bakery';
+  if (zoneId === 'meadows_old_mill') return 'millhouse';
+  if (zoneId === 'briarwood_chapel') return 'ruined_chapel';
   if (zoneId === 'valenhold_wizard_tower') return 'wizard_tower';
   if (zoneId === 'valenhold_knight_fortress') return 'knight_fortress';
   if (zoneId === 'valenhold_archery_tower') return 'archery_tower';
@@ -350,6 +356,42 @@ function drawInteriorWallSegment(
       windowHi: '#fef08a',
       windowWarm: 'rgba(251, 146, 60, 0.16)'
     },
+    bakery: {
+      cap: '#3a2214',
+      upper: '#efe2c8',
+      upperLine: '#d6c3a1',
+      wainscot: '#8a522a',
+      wainscotHi: '#b06d3c',
+      trim: '#d99b38',
+      baseboard: '#4a2a14',
+      windowGlass: '#fbbf24',
+      windowHi: '#fef9c3',
+      windowWarm: 'rgba(254, 215, 138, 0.24)'
+    },
+    millhouse: {
+      cap: '#332417',
+      upper: '#cbb99a',
+      upperLine: '#ab9879',
+      wainscot: '#6b4728',
+      wainscotHi: '#8a5e38',
+      trim: '#4d321c',
+      baseboard: '#382212',
+      windowGlass: '#fde68a',
+      windowHi: '#fffbeb',
+      windowWarm: 'rgba(254, 240, 180, 0.18)'
+    },
+    ruined_chapel: {
+      cap: '#1d1c26',
+      upper: '#5e6369',
+      upperLine: '#43484f',
+      wainscot: '#3f4742',
+      wainscotHi: '#56635b',
+      trim: '#6e5c82',
+      baseboard: '#26292e',
+      windowGlass: '#a855f7',
+      windowHi: '#e9d5ff',
+      windowWarm: 'rgba(168, 85, 247, 0.16)'
+    },
     wizard_tower: {
       cap: '#191a36',
       upper: '#4b517a',
@@ -597,6 +639,30 @@ export function renderBuildingInteriorArchitecture(
       fringe: '#756b65',
       motif: '#fb923c'
     },
+    bakery: {
+      base: '#9c3626',
+      weave: '#b84432',
+      borderOuter: '#e0a943',
+      borderInner: '#fef3c7',
+      fringe: '#ebd29d',
+      motif: '#fde047'
+    },
+    millhouse: {
+      base: '#7a5c3a',
+      weave: '#8f6d46',
+      borderOuter: '#c29b5e',
+      borderInner: '#ebd29d',
+      fringe: '#c9b48d',
+      motif: '#fde68a'
+    },
+    ruined_chapel: {
+      base: '#3d2452',
+      weave: '#4f3069',
+      borderOuter: '#7c658f',
+      borderInner: '#c4b5fd',
+      fringe: '#8b7999',
+      motif: '#c084fc'
+    },
     wizard_tower: {
       base: '#1e2c6b',
       weave: '#2c4094',
@@ -736,6 +802,37 @@ export function renderBuildingInteriorArchitecture(
         drawFlagstoneTile(ctx, dx, dy, ts, x, y, ['#474342', '#3d3938', '#524d4b'], '#696260', '#24201f');
       } else {
         drawFlagstoneTile(ctx, dx, dy, ts, x, y, ['#736d68', '#66605b', '#7d7771'], '#948d87', '#423e3b');
+      }
+      return;
+    }
+
+    if (theme === 'bakery') {
+      if (tile === 'stone') {
+        // Warm terracotta & cream hearthstone tiles near Hilda's brick ovens
+        drawMarbleTile(ctx, dx, dy, ts, x, y, '#dbc3a2', '#ccb08d', '#b89b78', '#967c5c', '#f0dec2');
+      } else {
+        drawPlankTile(ctx, dx, dy, ts, x, y, ['#bd8953', '#b07d48', '#c9955f'], '#704824', '#4d2f16', false);
+      }
+      return;
+    }
+
+    if (theme === 'millhouse') {
+      if (tile === 'stone') {
+        // Flour-dusted grey granite millwheel foundation
+        drawFlagstoneTile(ctx, dx, dy, ts, x, y, ['#8e8c87', '#82807a', '#9c9a93'], '#b8b5ad', '#54524d');
+      } else {
+        drawPlankTile(ctx, dx, dy, ts, x, y, ['#9c7449', '#8f683e', '#a87f52'], '#593d21', '#3b2714', false);
+      }
+      return;
+    }
+
+    if (theme === 'ruined_chapel') {
+      if (tile === 'stone') {
+        // Weathered nave flagstones with soft moss crevices
+        drawFlagstoneTile(ctx, dx, dy, ts, x, y, ['#696f6b', '#5d6360', '#757a76'], '#8c948e', '#383d3a');
+      } else {
+        // Shadowed mossy chapel stonework
+        drawFlagstoneTile(ctx, dx, dy, ts, x, y, ['#454a4a', '#3d4242', '#4f5452'], '#626966', '#252929');
       }
       return;
     }

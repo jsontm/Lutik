@@ -519,7 +519,8 @@ export interface ModalContext {
   onQuestDialogueAction: (
     npcId: string,
     action: 'accept_quest' | 'advance_quest' | 'open_service' | 'tutorial_complete' | 'tutorial_skip' | 'close',
-    questId?: string
+    questId?: string,
+    riddleOptionId?: string
   ) => void;
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;

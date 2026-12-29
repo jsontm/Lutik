@@ -84,9 +84,9 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
   board_valenhold: {
     id: 'board_valenhold',
     zoneId: 'valenhold',
-    name: 'Valenhold Quest Board',
+    name: 'Valenhold Task Board',
     townName: 'Valenhold Haven',
-    subtitle: 'Heartland Capital Notices • Daily Meadow Contracts, Lair Sweeps & Realm Hunts',
+    subtitle: 'Heartland Capital Task Board • Daily Meadow Tasks, Lair Sweeps & Regional Warrants',
     levelBand: 'Lv. 1–40',
     minSuggestedLevel: 1,
     maxSuggestedLevel: 40,
@@ -412,7 +412,7 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
   board_sunscorched_dunes: {
     id: 'board_sunscorched_dunes',
     zoneId: 'sunscorched_dunes',
-    name: 'Oasis Caravan Quest Board',
+    name: 'Oasis Caravan Task Board',
     townName: 'Sunscorched Oasis Camp',
     subtitle: 'Era 4 Desert Frontier Notices • Mirage Stalkers, Djinn Relics & Oasis Saffron',
     levelBand: 'Lv. 61–80',

@@ -235,6 +235,9 @@ function buildValenhold(): ZoneBlueprint {
   // 5. NE Arcane Spire (Archmage Selene's Magical Tower — 3x2) & Slayer Watchpost (Vex) connected cleanly
   paintRect(tiles, 35, 5, 40, 10, 'stone');
   paintRect(tiles, 37, 3, 39, 4, 'wall');
+  // 5b. East Gate Bakery Quarter — Hilda's Hearth & Bakery (3x2) + warm stone bakery terrace into East Boulevard
+  paintRect(tiles, 36, 13, 40, 14, 'stone');
+  paintRect(tiles, 37, 11, 39, 12, 'wall');
 
   // 6. SW Sparring Yard (flush with Central Plaza), Pet Sanctuary (3x2), Mira's Boutique (3x2) & Valenhold Harbor Quay
   paintRect(tiles, 11, 17, 17, 19, 'stone');
@@ -359,13 +362,13 @@ function buildValenhold(): ZoneBlueprint {
         },
         {
           id: 'board_valenhold',
-          name: 'Valenhold Quest Board',
+          name: 'Valenhold Task Board',
           role: 'quest_board',
           x: 24,
           y: 14,
           sprite: 'quest_board',
           dialogue:
-            'Daily Heartland contracts, lair sweeps, supply commissions, and standing Hunt Bounties pinned fresh every dawn.'
+            'Daily Heartland tasks, lair sweeps, supply commissions, and regional hunt warrants pinned fresh every dawn.'
         }
       ],
       resourceNodes: [
@@ -652,6 +655,18 @@ function buildValenhold(): ZoneBlueprint {
           rect: { minX: 39.0, maxX: 40.0, minY: 26.95, maxY: 27.55 },
           edge: 'north',
           style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_bakery',
+          x: 38,
+          y: 13,
+          label: "Hilda's Hearth & Bakery",
+          targetZoneId: 'valenhold_bakery',
+          targetX: 7.5,
+          targetY: 9,
+          rect: { minX: 38.0, maxX: 39.0, minY: 12.95, maxY: 13.55 },
+          edge: 'north',
+          style: 'door'
         }
       ]
     },
@@ -728,9 +743,12 @@ function buildMeadows(): ZoneBlueprint {
   paintRect(tiles, 35, 10, 39, 10, 'path');
   paintRect(tiles, 37, 35, 40, 35, 'path');
 
-  // ── 3. Central Landmark: Old Mill Country Dirt Crossroads & Ancient Watchtower Ruins ──
+  // ── 3. Central Landmark: Old Millhouse, Country Dirt Crossroads & Ancient Watchtower Ruins ──
   // Warm beaten-earth crossroads clearing (zero random city-brick island in the meadow!)
   paintOrganicEllipse(tiles, 31.5, 22.5, 4.0, 2.8, 'path');
+  // Enterable Old Millhouse (3x2 timber granary just west of Old Mill Crossroads) + earthen mill yard
+  paintRect(tiles, 23, 20, 28, 21, 'path');
+  paintRect(tiles, 24, 18, 26, 19, 'wall');
   // Weathered Watchtower Stone Ruins just north of the crossroads (crumbling stone walls + rocky floor)
   paintOrganicEllipse(tiles, 31.5, 16.0, 3.0, 2.2, 'stone');
   tiles[14][29] = 'wall';
@@ -809,6 +827,16 @@ function buildMeadows(): ZoneBlueprint {
           sprite: 'npc_merchant',
           dialogue:
             'Thank the stars, an adventurer! Gnawers overran the Old Mill Cellar right behind me, and something glittering crawled out of the Slime Crack by the pond!'
+        },
+        {
+          id: 'npc_goblin_snag',
+          name: 'Sneaky Snag',
+          role: 'explorer',
+          x: 23,
+          y: 18,
+          sprite: 'npc_slayer',
+          dialogue:
+            "Ack—don't sneak up on Snag like that! Just resting behind the mill, totally not hoarding shiny flour sacks or bakery books!"
         },
         {
           id: 'board_meadows',
@@ -1079,6 +1107,18 @@ function buildMeadows(): ZoneBlueprint {
           targetY: 11,
           rect: { minX: 30.5, maxX: 32.5, minY: 14.5, maxY: 15.7 },
           style: 'lair'
+        },
+        {
+          id: 'portal_enter_meadows_old_mill',
+          x: 25,
+          y: 20,
+          label: 'The Old Millhouse',
+          targetZoneId: 'meadows_old_mill',
+          targetX: 6.5,
+          targetY: 8,
+          rect: { minX: 25.0, maxX: 26.0, minY: 19.95, maxY: 20.55 },
+          edge: 'north',
+          style: 'door'
         }
       ]
     },
@@ -2567,13 +2607,13 @@ function buildSunscorchedDunes(): ZoneBlueprint {
         },
         {
           id: 'board_sunscorched_dunes',
-          name: 'Oasis Caravan Quest Board',
+          name: 'Oasis Caravan Task Board',
           role: 'quest_board',
           x: 15,
           y: 9,
           sprite: 'quest_board',
           dialogue:
-            'Daily desert caravan contracts, sun-glass & mirage trophies, apothecary orders, and regional desert hunts.'
+            'Daily desert caravan tasks, sun-glass & mirage trophies, apothecary orders, and regional desert warrants.'
         }
       ],
       resourceNodes: [
@@ -3168,6 +3208,15 @@ function buildBriarwoodThicket(): ZoneBlueprint {
   // Ranger Kaelen's rustic beaten-earth frontier camp clearing (no random brick square!)
   paintOrganicEllipse(tiles, 25.0, 20.0, 3.3, 2.4, 'path');
 
+  // Briarwood Ruined Chapel (enterable 3x2 overgrown woodland sanctuary north of Ranger Kaelen's camp)
+  paintRect(tiles, 21, 9, 25, 10, 'stone');
+  paintRect(tiles, 22, 7, 24, 8, 'wall');
+  paintWindingPath(tiles, [
+    [23, 10],
+    [23, 15],
+    [24, 19]
+  ], 1, 'path');
+
   // Waterfall-fed Shaded Woodland Spring (west-central tranquil pool crossed by wooden footbridge)
   // Mossy rock ledge north of the plunge pool triggers live animated woodland waterfall!
   tiles[12][18] = 'cliff';
@@ -3396,6 +3445,18 @@ function buildBriarwoodThicket(): ZoneBlueprint {
           targetY: 14,
           rect: { minX: 29.6, maxX: 31.4, minY: 10.6, maxY: 11.7 },
           style: 'lair'
+        },
+        {
+          id: 'portal_enter_briarwood_chapel',
+          x: 23,
+          y: 9,
+          label: 'Briarwood Ruined Chapel',
+          targetZoneId: 'briarwood_chapel',
+          targetX: 6.5,
+          targetY: 9,
+          rect: { minX: 23.0, maxX: 24.0, minY: 8.95, maxY: 9.55 },
+          edge: 'north',
+          style: 'door'
         }
       ]
     },
@@ -5934,7 +5995,18 @@ function buildValenholdHallInterior(): ZoneBlueprint {
       paintRect(tiles, 3, 2, 12, 5, 'stone');
       paintRect(tiles, 6, 6, 9, 9, 'bridge');
     },
-    [],
+    [
+      {
+        id: 'npc_tavern_chef_garrick',
+        name: 'Chef Garrick',
+        role: 'cook',
+        x: 10,
+        y: 3,
+        sprite: 'npc_angler',
+        dialogue:
+          'Pull up a skillet! Our Tier 3 Grand Tavern Kitchen burns far less fish than a trail campfire—and smell that spiced stew simmering!'
+      }
+    ],
     [
       {
         id: 'kitchen_valenhold_tavern',
@@ -5957,7 +6029,7 @@ function buildValenholdSanctuaryInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_sanctuary',
     'Sanctuary Apothecary',
-    'Peaceful Healing Hall • Restoration Basin & Herbs',
+    'Peaceful Healing Hall • Restoration Basin, Herbal Mortar & Remedies',
     14,
     11,
     'stone',
@@ -5966,7 +6038,19 @@ function buildValenholdSanctuaryInterior(): ZoneBlueprint {
     (tiles) => {
       tiles[4][6] = 'fountain';
       tiles[4][7] = 'fountain';
-    }
+    },
+    [
+      {
+        id: 'npc_herbalist_maren',
+        name: 'Herbalist Maren',
+        role: 'apothecary',
+        x: 7,
+        y: 3,
+        sprite: 'npc_healer',
+        dialogue:
+          'Peace to you, traveler. Mind the mortar on the west counter—we press consecrated Sunleaf Oil here for travelers braving Briarwood.'
+      }
+    ]
   );
 }
 
@@ -5979,8 +6063,117 @@ function buildValenholdShopInterior(): ZoneBlueprint {
     11,
     'path',
     28,
-    22
+    22,
+    undefined,
+    [
+      {
+        id: 'npc_shop_pippa',
+        name: 'Clerk Pippa',
+        role: 'merchant',
+        x: 6,
+        y: 3,
+        sprite: 'npc_merchant',
+        dialogue:
+          "Welcome inside Bram's Provisioner Store! I keep the indoor counter stocked with potions, scrolls, capes, and travel supplies—browse anytime!"
+      }
+    ]
   );
+}
+
+function buildValenholdBakeryInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_bakery',
+    "Hilda's Hearth & Bakery",
+    'East Gate Bakery • Brick Hearth Ovens, Flour Tables & Fresh Loaves',
+    16,
+    12,
+    'path',
+    38,
+    14,
+    (tiles) => {
+      // Warm flagstone hearth apron across north oven wing + cozy runner to Baker Hilda
+      paintRect(tiles, 2, 2, 13, 5, 'stone');
+      paintRect(tiles, 7, 5, 8, 10, 'bridge');
+    },
+    [
+      {
+        id: 'npc_baker_hilda',
+        name: 'Baker Hilda',
+        role: 'cook',
+        x: 8,
+        y: 4,
+        sprite: 'npc_merchant',
+        dialogue:
+          "Mind the flour dust! My brick ovens bake Valenhold's finest sourdough loaves—when mischievous goblins aren't meddling with my grain ledgers!"
+      }
+    ],
+    [
+      {
+        id: 'kitchen_valenhold_bakery',
+        kind: 'campfire',
+        tierId: 'campfire_t2',
+        name: "Hilda's Hearth Oven (Tier 2)",
+        x: 5,
+        y: 3,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ]
+  );
+}
+
+function buildMeadowsOldMillInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'meadows_old_mill',
+    'The Old Millhouse',
+    'Whispering Meadows Granary • Millstone Wheel, Flour Sacks & Creaky Boards',
+    15,
+    11,
+    'path',
+    25,
+    21,
+    (tiles) => {
+      // Flagstone millwheel plinth in north center + worn timber runner to doorway
+      paintRect(tiles, 5, 2, 9, 5, 'stone');
+      paintRect(tiles, 6, 6, 7, 9, 'bridge');
+    },
+    [],
+    [],
+    { zoneId: 'meadows', label: 'Exit to Whispering Meadows' }
+  );
+}
+
+function buildBriarwoodChapelInterior(): ZoneBlueprint {
+  const base = makeInteriorRoom(
+    'briarwood_chapel',
+    'Briarwood Ruined Chapel',
+    'Haunted Woodland Sanctum • Ancient Ward Brazier & Lord Malrik’s Altar',
+    15,
+    12,
+    'floor_crypt',
+    23,
+    10,
+    (tiles) => {
+      // Moss-cracked flagstone nave aisle leading north to Lord Malrik's altar dais
+      paintRect(tiles, 6, 2, 8, 10, 'stone');
+      paintRect(tiles, 5, 2, 9, 3, 'stone');
+    },
+    [],
+    [],
+    { zoneId: 'briarwood_thicket', label: 'Exit to Briarwood Thicket' }
+  );
+  return {
+    map: {
+      ...base.map,
+      isSafeZone: false
+    },
+    spawns: [
+      { templateId: 'briar_wraith_boss', x: 7, y: 4 }
+    ]
+  };
 }
 
 function buildValenholdSalonInterior(): ZoneBlueprint {
@@ -6532,10 +6725,13 @@ export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ 
   valenhold_sanctuary: buildValenholdSanctuaryInterior(),
   valenhold_shop: buildValenholdShopInterior(),
   valenhold_salon: buildValenholdSalonInterior(),
+  valenhold_bakery: buildValenholdBakeryInterior(),
   valenhold_wizard_tower: buildValenholdWizardTowerInterior(),
   valenhold_knight_fortress: buildValenholdKnightFortressInterior(),
   valenhold_archery_tower: buildValenholdArcheryTowerInterior(),
-  mirrorlake_boathouse: buildMirrorlakeBoathouseInterior()
+  mirrorlake_boathouse: buildMirrorlakeBoathouseInterior(),
+  meadows_old_mill: buildMeadowsOldMillInterior(),
+  briarwood_chapel: buildBriarwoodChapelInterior()
 });
 
 export const LAIR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ syncBlueprintRecord({

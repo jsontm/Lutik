@@ -600,8 +600,8 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.1,
     phaseOffsetMs: 1_800,
     stops: [
-      { x: 5.8, y: 2.8, dwellMs: 4200, dwellFacing: 'S', activity: 'guard_salute' },
-      { x: 9.2, y: 2.8, dwellMs: 4200, dwellFacing: 'S', activity: 'guard_inspect' }
+      { x: 6.4, y: 2.8, dwellMs: 4200, dwellFacing: 'S', activity: 'guard_salute' },
+      { x: 8.6, y: 2.8, dwellMs: 4200, dwellFacing: 'S', activity: 'guard_inspect' }
     ]
   },
   {
@@ -1032,6 +1032,69 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
       { x: 10.9, y: 3.1, dwellMs: 0 },
       { x: 12.2, y: 3.1, dwellMs: 3200, dwellFacing: 'N', activity: 'carry_cargo' },
       { x: 10.9, y: 3.1, dwellMs: 0 }
+    ]
+  },
+  // Extra busy specialist workers for upgraded Valenhold Royal Bank & Orin's Foundry
+  {
+    id: 'bank_vault_courier',
+    zoneId: 'valenhold_bank',
+    kind: 'worker',
+    classId: 'wizard',
+    equipped: BANK_CLERK_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#e2b64c', cloakTint: '#b45309' },
+    speedTilesPerSec: 1.12,
+    phaseOffsetMs: 2_200,
+    stops: [
+      { x: 7.5, y: 2.9, dwellMs: 3200, dwellFacing: 'N', activity: 'carry_cargo' },
+      { x: 6.4, y: 3.9, dwellMs: 3400, dwellFacing: 'S', activity: 'bank_ledger' },
+      { x: 8.6, y: 3.9, dwellMs: 3400, dwellFacing: 'S', activity: 'bank_ledger' }
+    ]
+  },
+  {
+    id: 'forge_bellows_hand',
+    zoneId: 'valenhold_forge',
+    kind: 'worker',
+    classId: 'knight',
+    equipped: SMITH_APPRENTICE_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#b83232' },
+    speedTilesPerSec: 1.12,
+    phaseOffsetMs: 3_100,
+    stops: [
+      { x: 8.6, y: 4.9, dwellMs: 4600, dwellFacing: 'E', activity: 'forge_apprentice' },
+      { x: 8.6, y: 6.4, dwellMs: 0 },
+      { x: 10.6, y: 6.4, dwellMs: 3200, dwellFacing: 'N', activity: 'carry_cargo' },
+      { x: 8.6, y: 6.4, dwellMs: 0 }
+    ]
+  },
+  // Wave 1 Quest Building Interior Workers: Hilda's Bakery, Old Millhouse & Briarwood Chapel
+  {
+    id: 'bakery_apprentice',
+    zoneId: 'valenhold_bakery',
+    kind: 'worker',
+    classId: 'knight',
+    equipped: MERCHANT_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c', cloakTint: '#d97706' },
+    speedTilesPerSec: 1.12,
+    phaseOffsetMs: 900,
+    stops: [
+      { x: 4.3, y: 5.4, dwellMs: 4400, dwellFacing: 'N', activity: 'tavern_cook' },
+      { x: 10.6, y: 5.4, dwellMs: 4400, dwellFacing: 'N', activity: 'tavern_cook' },
+      { x: 7.5, y: 5.4, dwellMs: 2600, dwellFacing: 'N', activity: 'carry_cargo' }
+    ]
+  },
+  {
+    id: 'mill_grain_hand',
+    zoneId: 'meadows_old_mill',
+    kind: 'worker',
+    classId: 'knight',
+    equipped: TOWN_TUNIC_EQUIP,
+    cosmetics: { hairStyle: 'spiky', hairColor: '#6e4728' },
+    speedTilesPerSec: 1.05,
+    phaseOffsetMs: 1_500,
+    stops: [
+      { x: 5.5, y: 5.8, dwellMs: 3800, dwellFacing: 'N', activity: 'carry_cargo' },
+      { x: 8.8, y: 5.8, dwellMs: 3800, dwellFacing: 'N', activity: 'carry_cargo' },
+      { x: 7.0, y: 4.3, dwellMs: 3400, dwellFacing: 'N', activity: 'dock_work' }
     ]
   }
 ];

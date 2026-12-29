@@ -760,6 +760,7 @@ export interface PlayerState {
   deathRecap?: DeathRecapState | null; // Active defeat summary while waiting to revive in Valenhold
   unreadMarketMailCount?: number; // Unclaimed Grand Exchange sales/returns badge count
   questItems?: QuestPouchItem[]; // dedicated Quest Item Pouch (never clogs backpack)
+  questFlags?: Record<string, boolean>; // persistent OSRS quest world states (lit braziers, repaired bells, pried boards)
   equippedSpells: string[]; // active bar spell IDs (synced with actionBars[activeActionBar])
   basicAttackId?: string; // equipped Main Attack (auto-attack) ability ID (Starter -> 1st Job -> 2nd Job)
   actionBars?: string[][]; // configurable 5-slot action bars (slots 0-2 left/top arc, slots 3-4 right side; any ability or item)
@@ -1818,6 +1819,30 @@ export interface HiscoresSnapshot {
   selfEntry: HiscoreEntry | null;
 }
 
+export type QuestPropVisualKind =
+  | 'flour_sacks'
+  | 'loose_board'
+  | 'archive_shelf'
+  | 'ledger_book'
+  | 'hollow_stump'
+  | 'casting_mold'
+  | 'pier_bell'
+  | 'herbal_mortar'
+  | 'ward_brazier'
+  | 'reliquary';
+
+export interface QuestPropSnapshot {
+  id: string;
+  x: number;
+  y: number;
+  name: string;
+  visualKind: QuestPropVisualKind;
+  /** Subtle ambient sparkle hint ONLY when the player has an active OSRS quest stage matching this prop */
+  activeForQuest?: boolean;
+  /** Persistent visual state driven by player questFlags (e.g. lit ward brazier, repaired bell) */
+  stateTag?: 'lit' | 'repaired' | 'opened';
+}
+
 export interface ZoneSnapshot {
   zoneId: string;
   zoneName: string;
@@ -1832,6 +1857,7 @@ export interface ZoneSnapshot {
   portals: PortalState[];
   obelisks: ObeliskState[];
   shrines?: ShrineState[];
+  questProps?: QuestPropSnapshot[];
   pqBonusChests?: PqBonusChestState[];
   groundAuras?: GroundAuraState[];
   resourceNodes: ResourceNodeState[];
@@ -1929,6 +1955,8 @@ export interface NpcDialogueChoice {
   continuationConversation?: DialogueBeat[];
   /** Topic-keyed continuation beats matched against the player's last chosen reply topic in this session */
   topicContinuations?: Record<string, DialogueBeat[]>;
+  /** Optional OSRS quest branching choice / riddle answer option ID */
+  riddleOptionId?: string;
 }
 
 export interface NpcDialoguePayload {
@@ -2024,7 +2052,9 @@ export type ClientMessage =
       npcId: string;
       action: 'accept_quest' | 'advance_quest' | 'open_service';
       questId?: string;
+      riddleOptionId?: string;
     }
+  | { type: 'interact_quest_prop'; propId: string }
   | { type: 'interact_obelisk'; obeliskId: string }
   | { type: 'interact_shrine'; shrineId: string }
   | { type: 'interact_node'; nodeId: string }

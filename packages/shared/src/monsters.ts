@@ -2956,6 +2956,57 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_sovereign_ring', chance: 0.22, luckBoost: 0.35 }
     ],
     zoneTags: ['starlight_shoals']
+  },
+  briar_wraith_boss: {
+    id: 'briar_wraith_boss',
+    name: 'Lord Malrik, the Briar Wraith',
+    level: 9,
+    maxHp: 380,
+    attack: 22,
+    defense: 12,
+    attackRange: 2.0,
+    attackCooldownMs: 1750,
+    moveIntervalMs: 1450,
+    walkSpeed: 1.45,
+    aggroRange: 3.4,
+    xpReward: 420,
+    goldMin: 45,
+    goldMax: 85,
+    respawnMs: 25_000,
+    isBoss: true,
+    sprite: 'boss_lich',
+    combatRole: 'Cursed Chapel Wraith',
+    meleeColor: '#a855f7',
+    meleeWindupMs: 560,
+    meleeStrikeRadius: 1.95,
+    stancePauseMs: 220,
+    attackRecoverMs: 620,
+    projectile: {
+      style: 'orb',
+      color: '#c084fc',
+      speed: 4.1,
+      range: 5.5,
+      radius: 0.34,
+      count: 1,
+      spreadDeg: 0
+    },
+    slam: {
+      range: 3.0,
+      radius: 2.1,
+      windupMs: 1300,
+      cooldownMs: 7200,
+      damageMult: 1.45,
+      label: 'Briar Hex Nova',
+      color: '#a855f7',
+      anchorOnSelf: true
+    },
+    drops: [
+      { templateId: 'moonpetal_leaf', chance: 0.8 },
+      { templateId: 'starlight_stone', chance: 0.5 },
+      { templateId: 'health_potion', chance: 0.35 },
+      { templateId: 'mana_potion', chance: 0.35 }
+    ],
+    zoneTags: ['briarwood_chapel', 'briarwood_thicket']
   }
 };
 
@@ -2991,6 +3042,7 @@ export function resolveBossPhase2AddSpec(boss: {
 }): BossPhase2AddSpec {
   const byTemplate: Record<string, { templateId: string; customName?: string; hpFrac?: number; atkFrac?: number }> = {
     tutorial_crab_boss: { templateId: 'tutorial_crab', customName: 'Reef Hatchling', hpFrac: 0.18, atkFrac: 0.45 },
+    briar_wraith_boss: { templateId: 'emerald_slime', customName: 'Briar Wisp', hpFrac: 0.22, atkFrac: 0.55 },
     horologium_boss: { templateId: 'rift_shade' },
     belfry_chronomancer: { templateId: 'belfry_specter' },
     brass_automaton_captain: { templateId: 'clockwork_mite' },

@@ -5886,6 +5886,158 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 920,
     stackable: false,
     defaultRarity: 'epic'
+  },
+
+  // === Wave 1 OSRS Quest Items (Dedicated Quest Pouch — never clogs backpack) ===
+  quest_item_dyed_scrap: {
+    id: 'quest_item_dyed_scrap',
+    name: 'Torn Green Hood Scrap',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'material',
+    description: 'A flour-dusted shred of coarse green goblin cloth pulled from the torn wheat sacks inside the Old Millhouse.',
+    sellValue: 0,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  quest_item_grain_ledger: {
+    id: 'quest_item_grain_ledger',
+    name: "Hilda's Royal Grain Ledger",
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll',
+    description: 'Baker Hilda’s leather-bound flour accounts, pried from beneath a loose floorboard in the Old Millhouse.',
+    sellValue: 0,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  quest_item_cipher_page: {
+    id: 'quest_item_cipher_page',
+    name: "Torn Founder's Cipher",
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll',
+    description: 'An ancient gilded parchment page recovered from Valenhold Grand Library’s eastern archive stacks.',
+    sellValue: 0,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  quest_item_founders_signet: {
+    id: 'quest_item_founders_signet',
+    name: "Valenhold Founder's Signet",
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ring',
+    description: 'A heavy brass crest ring buried beneath a carved hollow stump across the Whisperwood stream.',
+    sellValue: 0,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  quest_item_bell_clapper: {
+    id: 'quest_item_bell_clapper',
+    name: 'Tempered Bell Clapper',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'material',
+    description: 'A freshly cast resonant bronze clapper poured in Orin’s Foundry mold for Mirrorlake Pier’s fog-bell.',
+    sellValue: 0,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  quest_item_sunleaf_oil: {
+    id: 'quest_item_sunleaf_oil',
+    name: 'Consecrated Sunleaf Oil',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'potion',
+    description: 'Luminous emerald-gold herbal oil blessed in Valenhold Sanctuary’s marble mortar.',
+    sellValue: 0,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  quest_item_silver_stake: {
+    id: 'quest_item_silver_stake',
+    name: 'Silvered Briar Stake',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'sword',
+    description: 'A silver-bound ashwood stake anointed in Sunleaf Oil by Orin the Forgemaster. Pierces Lord Malrik’s shadow ward.',
+    sellValue: 0,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  quest_item_wraith_signet: {
+    id: 'quest_item_wraith_signet',
+    name: "Malrik's Shattered Signet",
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ring',
+    description: 'A cracked obsidian signet recovered from the Briarwood Ruined Chapel reliquary after banishing Lord Malrik.',
+    sellValue: 0,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+
+  // === Wave 1 OSRS Unique Quest Rewards ===
+  bakers_hearth_mitts: {
+    id: 'bakers_hearth_mitts',
+    name: "Baker's Hearth Mitts",
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 1,
+    baseStats: { defense: 5, maxHp: 22 },
+    icon: 'gloves',
+    description: "Quilted flour-dusted oven mitts gifted by Baker Hilda. Cuts your Cooking burn chance by 10% whenever worn or carried!",
+    sellValue: 65,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  archivist_spectacles: {
+    id: 'archivist_spectacles',
+    name: "Archivist's Reading Spectacles",
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 1,
+    baseStats: { magic: 7, maxMp: 30, defense: 3 },
+    icon: 'helm',
+    description: 'Brass-rimmed scholar spectacles presented by Archivist Aldous for solving the Founder’s Cipher.',
+    sellValue: 85,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  bellkeepers_charm: {
+    id: 'bellkeepers_charm',
+    name: "Bellkeeper's Brass Lure",
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 1,
+    baseStats: { attack: 4, magic: 4, maxHp: 24, speed: 2, critChance: 2 },
+    icon: 'amulet',
+    description: 'A tiny resonant chime carved from Mirrorlake’s fog-bell bronze by Net-Mender Finn.',
+    sellValue: 110,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  wraithbane_pendant: {
+    id: 'wraithbane_pendant',
+    name: 'Wraithbane Sanctuary Pendant',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 6,
+    baseStats: { attack: 9, magic: 9, defense: 7, maxHp: 45, critChance: 3 },
+    icon: 'amulet',
+    description: 'Consecrated silver-and-sunleaf talisman forged to commemorate banishing Lord Malrik from Briarwood Chapel.',
+    sellValue: 185,
+    stackable: false,
+    defaultRarity: 'rare'
   }
 };
 

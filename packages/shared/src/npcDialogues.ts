@@ -1814,6 +1814,201 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         ]
       }
     ]
+  },
+
+  npc_baker_hilda: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Welcome in out of the breeze, {playerName}! I'm Baker Hilda—this brick hearth keeps half of Valenhold fed with sourdough, meat pies, and hearth-baked fish before the East Gate watch changes.",
+        replies: [
+          {
+            id: 'hilda_intro_ovens',
+            label: 'Smells incredible in here! Can I use your hearth ovens?',
+            playerLine: "This place smells amazing, Hilda! Mind if travelers cook by your hearth?",
+            npcReaction: "Any honest adventurer is welcome at my Tier-2 Bakery Oven! Warm bricks cook truer than an open campfire—and if you help me sort out a missing ledger, I'll even gift you my lucky hearth mitts."
+          },
+          {
+            id: 'hilda_intro_flour',
+            label: 'Where does Valenhold get all its flour?',
+            playerLine: "That's a lot of loaves—where do you haul all your grain from?",
+            npcReaction: "Straight from the Old Millhouse out in Whispering Meadows! Miller Tobias grinds the finest golden wheat in the valley, though someone's been rummaging around his sacks lately..."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Good to see you back by the hearth, {playerName}! Nothing beats a crusty loaf after a long road run.",
+        replies: [
+          {
+            id: 'hilda_chat_burn',
+            label: 'Any tips for keeping fish from burning on the fire?',
+            playerLine: "How do I stop scorching good catches when I'm cooking?",
+            npcReaction: "Steady hands, higher Cooking skill, and thick hearth mitts! Pull your pan the instant the scales curl golden—never wander off with your mind on slimes."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_goblin_snag: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'warn',
+        text: "Eep! Don't swing that shiny blade, tall-folk! Name's Snag—just a peaceful flour-sniffer who got separated from the loud cave goblins. Honest!",
+        replies: [
+          {
+            id: 'snag_intro_mill',
+            label: 'Why are you lurking right beside the Old Millhouse?',
+            playerLine: "A goblin skulking behind Valenhold's grain mill? That's awfully convenient, Snag.",
+            npcReaction: "Warm bread smells drift all the way across the meadow! Snag hates fighting wolves—much better to trade secrets for grilled river perch!"
+          },
+          {
+            id: 'snag_intro_peace',
+            label: "Relax—I'm not here to fight if you behave yourself.",
+            playerLine: "Easy there, Snag—I won't draw steel unless you're stealing from Valenhold.",
+            npcReaction: "Hehehe! Smart {classTitle}! Snag's strictly a nibbler, not a biter—bring crispy fish next time and maybe Snag shares shiny meadow tips!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Psst, {playerName}! Got any spare grilled perch in that pouch? Snag promises no more sneaking into town bakeries!",
+        replies: [
+          {
+            id: 'snag_chat_stay',
+            label: 'Keep your hands off Valenhold’s flour sacks.',
+            playerLine: "Behave yourself out here, Snag, or the Valenhold Watch will come knocking.",
+            npcReaction: "Hehehe! Cross Snag's pointy ears—strictly honest foraging from now on!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_herbalist_maren: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Peace to your steps, {playerName}. I'm Herbalist Maren—I tend the drying racks and consecrated mortars here inside Valenhold's Sanctuary Apothecary while Sister Elara greets travelers at the square.",
+        replies: [
+          {
+            id: 'maren_intro_potions',
+            label: 'What remedies do you brew in this apothecary?',
+            playerLine: "Look at all these herb shelves—what kind of draughts do you mix in here?",
+            npcReaction: "Everything from Sunleaf restorative salves and mana tonics to silver-ward oils! Feel free to brew at our Apothecary Cauldron anytime your pouch is full of fresh valley herbs."
+          },
+          {
+            id: 'maren_intro_briar',
+            label: 'You look worried—something stirring out east?',
+            playerLine: "You've got a frown on your brow, Maren. Trouble out in the woods?",
+            npcReaction: "A cold violet fog has crept over the Ruined Chapel in Briarwood Thicket. Once you reach Level 5, speak with me—we'll need Sunleaf Oil and Orin's silverwork to quiet whatever woke there."
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "The apothecary smells of crushed Sunleaf and thyme today, {playerName}. Keep your vials stocked before heading into Briarwood!",
+        replies: [
+          {
+            id: 'maren_chat_herbs',
+            label: 'Where do Sunleaf Herbs grow best?',
+            playerLine: "Where should I look if I need fresh Sunleaf Herbs?",
+            npcReaction: "Right along sunny meadow banks and the stream edges in Whispering Meadows and Mirrorlake—their bright gold tips stand out clearly in the grass."
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_shop_pippa: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Step right up, {playerName}! I'm Clerk Pippa—I keep the indoor counter stocked while Bram shouts deals out on Market Square. Potions, travel supplies, and quick gold for your spare loot—all right here out of the rain!",
+        replies: [
+          {
+            id: 'pippa_intro_stock',
+            label: 'Good to know there’s a warm indoor shop counter!',
+            playerLine: "Nice shelves in here, Pippa! So I can buy supplies and sell spare drops right across your counter?",
+            npcReaction: "Every coin weighs the same indoors or out—and my shelves never blow away in a gale! Tap me anytime you want to open the General Store."
+          },
+          {
+            id: 'pippa_intro_ge',
+            label: 'Should I sell spare gear here or on the Grand Exchange?',
+            playerLine: "When I craft extra swords or armor, is it better to sell here or list on the Grand Exchange?",
+            npcReaction: "Common loot and quick travel supplies? Right here with me or Bram! Rare drops and bulk crafted mats? Clerk Aurelia's Grand Exchange across the square can fetch even higher bids from other heroes!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Inventory tallies are neat as pins today, {playerName}! Need fresh potions or looking to clear bag space?",
+        replies: [
+          {
+            id: 'pippa_chat_sell',
+            label: 'Just browsing the shelves—thanks, Pippa!',
+            playerLine: "Just admiring the tidy shelves—I'll bring my spare drops by soon.",
+            npcReaction: "We'll keep the brass scales polished for you!"
+          }
+        ]
+      }
+    ]
+  },
+
+  npc_tavern_chef_garrick: {
+    firstMeeting: [
+      {
+        speaker: 'npc',
+        mood: 'greet',
+        text: "Hah! Pull up a stool, {playerName}! I'm Chef Garrick—master of the Adventurers' Hall hearth. Half the stories in Heartland start over a hot bowl of boar stew right at these banquet tables.",
+        replies: [
+          {
+            id: 'garrick_intro_kitchen',
+            label: 'Can adventurers cook their own catches in your hearth?',
+            playerLine: "Mind if I roast my Mirrorlake fish or boar haunches on your tavern hearth?",
+            npcReaction: "Help yourself! A roaring stone hearth beats a damp twig fire ten times out of ten—and if you're looking for work, check the Valenhold Task Board out in the plaza!"
+          },
+          {
+            id: 'garrick_intro_tales',
+            label: 'Any local rumors drifting across the tavern tables?',
+            playerLine: "Tavern keepers always hear the news first—what's stirring around Valenhold?",
+            npcReaction: "Baker Hilda's fuming over a missing grain ledger by the East Gate, and Archivist Aldous has been muttering about an old Founder's Cipher in the Library—worth a look if you like a proper mystery!"
+          }
+        ]
+      }
+    ],
+    casualChat: [
+      {
+        speaker: 'npc',
+        mood: 'warm',
+        text: "Stew's simmering and the benches are warm, {playerName}. Keep a stack of cooked food slotted before you march into Briarwood!",
+        replies: [
+          {
+            id: 'garrick_chat_food',
+            label: 'Any recipe tips for hardy dungeon rations?',
+            playerLine: "What keeps a fighter on their feet longest in a boss fight?",
+            npcReaction: "Roast Wild Boar Haunch and grilled Mirrorlake catches! Pair hearty food with Herbalist Maren's buff potions and you'll outlast anything in the woods."
+          }
+        ]
+      }
+    ]
   }
 };
 
@@ -4770,6 +4965,228 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           label: "Thanks, Lyra—time to explore the Heartland!",
           playerLine: "Thanks for the warm welcome, Lyra! Time to dive into the Heartland adventures!",
           npcReaction: "Go make Elder Lyra proud, {playerName}!"
+        }
+      ]
+    }
+  ],
+
+  // === Wave 1 OSRS Adventure 1: The Missing Grain Ledger ===
+  'accept:quest_osrs_missing_grain_ledger': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Oh, thank goodness a sharp-eyed {classTitle} stepped through my door, {playerName}! Someone pilfered my Royal Grain Ledger last night—yet the bakery bolt wasn't even forced! Only flour-dusted bootprints trailing straight out the East Gate toward the Old Millhouse...",
+      replies: [
+        {
+          id: 'osrs_grain_acc_yes',
+          label: "I'll follow the flour trail to the Old Millhouse!",
+          playerLine: "No broken lock and flour prints heading east? Leave it to me, Hilda—I'll inspect the Old Millhouse in Whispering Meadows.",
+          npcReaction: "Bless you, {playerName}! Check the grain sacks inside the Old Millhouse first—whoever slipped in here left flour dust all over their sleeves!"
+        },
+        {
+          id: 'osrs_grain_acc_ask',
+          label: 'Why would anyone steal a grain ledger instead of gold?',
+          playerLine: "Odd target for a midnight thief—what's so valuable in your grain ledger?",
+          npcReaction: "Every wheat shipment, flour weight, and tax seal for Valenhold's East Watch! Without it the Royal Clerks won't release next week's grain. Check the flour sacks inside the Old Millhouse out east and see what clue they dropped!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_osrs_missing_grain_ledger:return_ledger_hilda': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Found it, Hilda! A hungry goblin named Sneaky Snag was rifling through the Old Mill sacks for bread—he stashed your Royal Grain Ledger beneath a loose oak floorboard!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "A goblin after warm sourdough?! Hah—I'm just thrilled every tally column is still crisp and legible, {playerName}! Even with a smudge of mill dust on the cover!",
+      replies: [
+        {
+          id: 'osrs_grain_fin_mitts',
+          label: 'Glad your ovens can stay roaring, Hilda!',
+          playerLine: "Happy to keep Valenhold fed—your bakery smells far too good to go cold!",
+          npcReaction: "And I'm not letting you leave empty-handed! Wear my spare Baker's Hearth Mitts whenever you cook—they cut your chance of scorching food by a full ten percent!"
+        },
+        {
+          id: 'osrs_grain_fin_snag',
+          label: 'Snag promised to keep his paws off the flour sacks.',
+          playerLine: "Don't worry—Sneaky Snag got a stern talk about the Valenhold Watch. Your flour deliveries are safe!",
+          npcReaction: "Spoken like a true {classTitle}! Put these Baker's Hearth Mitts to work at my brick oven anytime—you'll barely ever burn a catch again!"
+        }
+      ]
+    }
+  ],
+
+  // === Wave 1 OSRS Adventure 2: Whispers in the Stacks ===
+  'accept:quest_osrs_whispers_in_stacks': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Ah, a curious mind—just who I hoped would walk through the library doors, {playerName}! I've been restoring Valenhold's First Charter, and its margin notes hint at a hidden Founder's Signet... if only the matching cipher page hadn't slipped behind our Eastern Archive Stacks.",
+      replies: [
+        {
+          id: 'osrs_stacks_acc_yes',
+          label: "I'll comb the Eastern Archive Stacks and decode the cipher!",
+          playerLine: "A lost Founder's Signet hidden right under Valenhold's nose? I'll search the Eastern Archive Stacks right now, Aldous!",
+          npcReaction: "Splendid spirit! Check the tall Eastern Archive Stacks in the northeast corner of this hall—once you pull the torn cipher loose, bring its verse straight back to my lectern!"
+        },
+        {
+          id: 'osrs_stacks_acc_ask',
+          label: 'Why did the Founders hide their signet behind a riddle?',
+          playerLine: "If the First Charter is public history, why tuck the signet away behind a cipher?",
+          npcReaction: "Old Valenhold archivists loved testing whether future citizens actually read the city's records! Search the Eastern Archive Stacks right over there and let's see what verse they left us."
+        }
+      ]
+    }
+  ],
+  'stage:quest_osrs_whispers_in_stacks:return_signet_aldous': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Archivist Aldous! The bank manifest pointed straight across Whisperwood's Silver Stream—and sure enough, the Valenhold Founder's Signet was tucked right inside a mossy carved stump!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "By the First Charter—the brass crest is untouched by moss or time, {playerName}! You read the cipher, checked the treasury manifest, and traced the founders' footsteps across the grove!",
+      replies: [
+        {
+          id: 'osrs_stacks_fin_specs',
+          label: 'That was a proper treasure hunt—glad to bring it home!',
+          playerLine: "Following real clues from the library to the vault to the woods felt amazing—glad it's safe in your archive!",
+          npcReaction: "A scholar's keen eye deserves a scholar's tools! Please accept my brass-rimmed Archivist's Reading Spectacles—they sharpen arcane focus and look dignified on any {classTitle}."
+        },
+        {
+          id: 'osrs_stacks_fin_lore',
+          label: 'Keep me posted if you uncover any more old ciphers!',
+          playerLine: "If any more charter riddles turn up in your stacks, you know where to find me!",
+          npcReaction: "Count on it, {playerName}! Wear these Archivist's Reading Spectacles with pride—our library doors are always open to you."
+        }
+      ]
+    }
+  ],
+
+  // === Wave 1 OSRS Adventure 3: The Silent Bell of Mirrorlake ===
+  'accept:quest_osrs_silent_bell': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Hear how eerie-quiet the water is outside, {playerName}? Last winter's ice-gale snapped the iron tongue clean out of Mirrorlake's Fog-Bell! When evening mist rolls across the cove, skiffs can't tell which way the pier lies.",
+      replies: [
+        {
+          id: 'osrs_bell_acc_yes',
+          label: "I'll check Orin's blueprints and cast a new clapper!",
+          playerLine: "We can't leave Mirrorlake's anglers navigating blind in the fog—where can I find the specs for a replacement clapper?",
+          npcReaction: "You're a lifesaver! Master Orin cast the original bell inside Valenhold's Grand Foundry—slip into his smithy and read Orin's Foundry Blueprints beside the coal bin to see the exact alloy!"
+        },
+        {
+          id: 'osrs_bell_acc_metal',
+          label: 'Will regular iron work, or does a fog-bell need special metal?',
+          playerLine: "Any special alloy needed so the chime carries across the whole lake?",
+          npcReaction: "Ordinary iron dulls in lake mist—Orin used a resonant bronze-copper pour! Check Orin's Foundry Blueprints inside Valenhold Forge and pour a fresh Tempered Bell Clapper in his casting mold."
+        }
+      ]
+    }
+  ],
+  'stage:quest_osrs_silent_bell:report_finn_bell': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Finn! I poured a fresh bronze clapper in Orin's casting mold, bolted it into the East Pier Fog-Bell, and rang it clear across the lake!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "I heard that golden chime rattle every oar on my wall rack, {playerName}! Barnaby nearly dropped his teacup smiling—no skiff will ever miss Mirrorlake Pier in the mist again!",
+      replies: [
+        {
+          id: 'osrs_bell_fin_lure',
+          label: 'That bell rings like a cathedral—happy to help!',
+          playerLine: "Hearing that ring echo across Mirrorlake made the foundry heat worth every second!",
+          npcReaction: "Every angler on these shores owes you one! Here—I filed down a Bellkeeper's Brass Lure from the leftover bell bronze. Wear it as a charm and the lake will treat you kindly!"
+        },
+        {
+          id: 'osrs_bell_fin_fish',
+          label: 'Save me a spot on the East Pier for evening fishing!',
+          playerLine: "Just make sure the perch stay biting off the pier when I come back with my rod!",
+          npcReaction: "The whole East Pier is yours whenever you cast, {playerName}! Take this Bellkeeper's Brass Lure with Mirrorlake's thanks!"
+        }
+      ]
+    }
+  ],
+
+  // === Wave 1 OSRS Adventure 4: Shadow of the Briar ===
+  'accept:quest_osrs_shadow_of_briar': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Thank the light a capable {classTitle} stepped inside, {playerName}. A freezing violet mist has coiled around the old Ruined Chapel in northern Briarwood Thicket—woodcutters whisper Lord Malrik's wraith has woken, and ordinary steel barely scratches his shadow shroud!",
+      replies: [
+        {
+          id: 'osrs_briar_acc_yes',
+          label: "Tell me how to shatter his ward—I'll banish him!",
+          playerLine: "If ordinary iron bounces off his shroud, tell me what breaks it—I'll clear that chapel myself.",
+          npcReaction: "Bring 1× Sunleaf Herb to our Consecrated Herbal Mortar right here in the Sanctuary Apothecary to press Sunleaf Oil. Then carry that oil to Orin in the Grand Foundry—he'll bind it onto a Silvered Briar Stake!"
+        },
+        {
+          id: 'osrs_briar_acc_who',
+          label: 'Who was Lord Malrik, and why did his chapel fall to ruin?',
+          playerLine: "What woke inside Briarwood Ruined Chapel to turn the mist violet?",
+          npcReaction: "Malrik swore an oath to guard the eastern road and broke it in bitter pride. Only consecrated Sunleaf light and a lit Ward Brazier can strip away his shadow veil! Start by pressing 1× Sunleaf Herb at our Sanctuary Mortar."
+        }
+      ]
+    }
+  ],
+  'stage:quest_osrs_shadow_of_briar:orin_silver_stake': [
+    {
+      speaker: 'player',
+      mood: 'greet',
+      text: "Master Orin! Herbalist Maren sent me from the Sanctuary Apothecary with freshly pressed Consecrated Sunleaf Oil—she said you can bind it onto a Silvered Briar Stake for Lord Malrik!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "*HSSSSS!* Hoo—listen to that silver core sing when the Sunleaf Oil hits the quench, {playerName}! Look at that pale gold sheen running clean down the grain—no wraith-shroud in Briarwood can turn this aside!",
+      replies: [
+        {
+          id: 'osrs_briar_orin_go',
+          label: 'Anything else I should carry into the Ruined Chapel?',
+          playerLine: "That stake feels warm right through my gloves—anything else I'll need inside the chapel?",
+          npcReaction: "Pack 1× Oak Log in your bag! Soon as you step inside Briarwood Ruined Chapel north of the thicket, kindle the Ancient Ward Brazier before trading blows with Malrik—his shadow veil will shatter wide open!"
+        },
+        {
+          id: 'osrs_briar_orin_ready',
+          label: "I'm marching straight for Briarwood Ruined Chapel!",
+          playerLine: "Obliged, Orin—I'll light the Ward Brazier and put Lord Malrik to rest!",
+          npcReaction: "Keep an Oak Log handy for the chapel brazier, steady your blade, and bring Maren proof from the altar reliquary when the wraith falls!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_osrs_shadow_of_briar:return_maren_signet': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Herbalist Maren—the Ward Brazier is blazing inside Briarwood Ruined Chapel, Lord Malrik is banished, and I recovered his Shattered Signet from the altar reliquary."
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Already the eastern breeze smells of pine instead of frost, {playerName}! You brewed the oil, carried Orin's silver into the dark, and broke a curse that has haunted Briarwood for generations.",
+      replies: [
+        {
+          id: 'osrs_briar_fin_pendant',
+          label: 'Glad the Briarwood road is safe again, Maren!',
+          playerLine: "Woodcutters and travelers won't have to fear that ruined chapel any longer.",
+          npcReaction: "Wear this Wraithbane Sanctuary Pendant with our deepest gratitude—blessed with Sunleaf and silver, it will watch over you on every perilous trail ahead!"
+        },
+        {
+          id: 'osrs_briar_fin_next',
+          label: 'That Ward Brazier trick turned the whole fight!',
+          playerLine: "Lighting the Ward Brazier tore right through Malrik's shroud—preparation really wins fights!",
+          npcReaction: "Wisdom and courage in equal measure—that's the mark of a true {classTitle}! Take this Wraithbane Sanctuary Pendant, {playerName}; you earned every glint of it."
         }
       ]
     }

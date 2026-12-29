@@ -53,6 +53,7 @@ import {
   type PqBonusChestState,
   type ProjectileState,
   type PublicPlayer,
+  type QuestPropSnapshot,
   type ResourceNodeState,
   type ShrineState,
   type SignpostTheme,
@@ -187,7 +188,9 @@ import { BUILDING_BASE_PAD_PX, BUILDING_EAVE_PAD_TILES } from './buildingSprites
 import { buildOrganicTerrainImageData, isArchitecturalOverlayTile, type OrganicStoneStyle } from './organicTerrain';
 import { hash2d } from './pixelArt';
 import {
+  BRIARWOOD_BUILDINGS,
   INTERIOR_PROPS,
+  MEADOWS_BUILDINGS,
   MIRRORLAKE_BUILDINGS,
   STARFALL_HARBOR_BUILDINGS,
   STARFALL_LANDING_BUILDINGS,
@@ -889,6 +892,7 @@ export type TapPickResult =
   | { kind: 'player'; player: PublicPlayer }
   | { kind: 'obelisk'; obelisk: ObeliskState }
   | { kind: 'shrine'; shrine: ShrineState }
+  | { kind: 'quest_prop'; prop: QuestPropSnapshot }
   | { kind: 'pq_chest'; chest: PqBonusChestState }
   | { kind: 'node'; node: ResourceNodeState }
   | { kind: 'signpost'; portal: PortalState; worldX: number; worldY: number }
@@ -2630,6 +2634,14 @@ export class WorldRenderer {
       const cy = (shrine.y + 0.5) * ts;
       if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.8) {
         return { kind: 'shrine', shrine };
+      }
+    }
+
+    for (const qProp of this.snapshot.questProps ?? []) {
+      const cx = (qProp.x + 0.5) * ts;
+      const cy = (qProp.y + 0.5) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.82) {
+        return { kind: 'quest_prop', prop: qProp };
       }
     }
 
@@ -4468,16 +4480,20 @@ export class WorldRenderer {
       }
     }
 
-    // Medieval Valenhold Village Cottages, Mirrorlake Boathouse & Starfall Coastal Outposts
+    // Medieval Valenhold Village Cottages, Mirrorlake Boathouse, Meadows Old Mill, Briarwood Chapel & Starfall Outposts
     const zoneBuildings = isValenhold
       ? VALENHOLD_BUILDINGS
       : this.map.id === 'mirrorlake'
         ? MIRRORLAKE_BUILDINGS
-        : this.map.id === 'tutorial_island'
-          ? STARFALL_LANDING_BUILDINGS
-          : this.map.id === 'tutorial_harbor'
-            ? STARFALL_HARBOR_BUILDINGS
-            : [];
+        : this.map.id === 'meadows'
+          ? MEADOWS_BUILDINGS
+          : this.map.id === 'briarwood_thicket'
+            ? BRIARWOOD_BUILDINGS
+            : this.map.id === 'tutorial_island'
+              ? STARFALL_LANDING_BUILDINGS
+              : this.map.id === 'tutorial_harbor'
+                ? STARFALL_HARBOR_BUILDINGS
+                : [];
     if (zoneBuildings.length > 0) {
       const eavePadTiles = BUILDING_EAVE_PAD_TILES;
       for (const b of zoneBuildings) {
@@ -4975,9 +4991,18 @@ export class WorldRenderer {
           prop.kind === 'coal_bin' ||
           prop.kind === 'ingot_stack' ||
           prop.kind === 'ore_minecart' ||
-          prop.kind === 'weapon_rack';
+          prop.kind === 'weapon_rack' ||
+          prop.kind === 'smith_tool_rack' ||
+          prop.kind === 'bellows_hearth' ||
+          prop.kind === 'workbench_tools' ||
+          prop.kind === 'bakery_oven' ||
+          prop.kind === 'dough_table' ||
+          prop.kind === 'millstone_wheel' ||
+          prop.kind === 'chapel_pew';
+        const isTellerGrille = prop.kind === 'teller_grille';
+        const isWallLockbox = prop.kind === 'safe_deposit_wall';
         yItems.push({
-          sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : 0.92)) * ts,
+          sortY: (prop.y + (isVault || isWallLockbox ? 0.65 : isTellerGrille ? 1.06 : isCounter ? 0.94 : 0.92)) * ts,
           draw: () => {
             const propDrawX = prop.x * ts;
             let propDrawY = prop.y * ts;
@@ -5928,6 +5953,231 @@ export class WorldRenderer {
           shrine.used ? null : getPixelIconCanvas('sparkle')
         );
       });
+    }
+
+    // Interactive OSRS Adventure Storytelling World Props (inspectable anytime + quest hooks!)
+    for (const qProp of this.snapshot.questProps ?? []) {
+      const cx = (qProp.x + 0.5) * ts;
+      const cy = (qProp.y + 0.5) * ts;
+      const activeGlow = qProp.activeForQuest;
+      const isLit = qProp.stateTag === 'lit';
+      const isRepaired = qProp.stateTag === 'repaired';
+      const isOpened = qProp.stateTag === 'opened';
+      yItems.push({
+        sortY: (qProp.y + (qProp.visualKind === 'loose_board' ? 0.35 : 0.92)) * ts,
+        draw: () => {
+          ctx.save();
+          if (qProp.visualKind !== 'loose_board') {
+            this.drawGroundedContactShadow(ctx, cx, Math.round(cy + ts * 0.34), ts * 0.28);
+          }
+
+          if (activeGlow) {
+            const pulse = 0.42 + 0.32 * Math.sin(now / 260 + qProp.x * 1.7);
+            ctx.strokeStyle = '#fde047';
+            ctx.globalAlpha = pulse;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + ts * 0.28, ts * 0.4, ts * 0.18, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+
+          // Handcrafted 16-bit prop silhouette per visualKind on a crisp 24x24 tile-scaled pixel grid
+          const x0 = Math.round(cx - ts * 0.42);
+          const y0 = Math.round(cy - ts * 0.48);
+          const w0 = Math.round(ts * 0.84);
+          const h0 = Math.round(ts * 0.84);
+          ctx.save();
+          ctx.translate(x0, y0);
+          ctx.scale(w0 / 24, h0 / 24);
+          const px = (x: number, y: number, w: number, h: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, w, h);
+          };
+          switch (qProp.visualKind) {
+            case 'flour_sacks': {
+              // Slumped burlap flour sacks with spilled white flour powder & green goblin hood scrap clue!
+              px(2, 18, 20, 5, 'rgba(248, 244, 232, 0.85)');
+              px(3, 6, 11, 15, '#2b1d12');
+              px(4, 7, 9, 13, '#a6895c');
+              px(5, 8, 7, 10, '#c4a678');
+              px(6, 5, 5, 3, '#8c6f46'); // tied sack neck
+              px(10, 10, 11, 12, '#2b1d12');
+              px(11, 11, 9, 10, '#8c6f46');
+              px(12, 12, 7, 7, '#b59769');
+              px(9, 16, 6, 5, '#f8f4e8'); // ripped flour spill
+              px(15, 18, 5, 3, '#16a34a'); // green goblin hood scrap clue!
+              px(16, 18, 3, 2, '#4ade80');
+              break;
+            }
+            case 'loose_board': {
+              // Creaky lifted oak floorboard showing a dark hiding cavity underneath
+              px(2, 10, 20, 11, '#1a0f08');
+              px(3, 11, 18, 9, '#2b180d');
+              const liftY = isOpened ? 4 : 8;
+              px(1, liftY, 22, 8, '#1a1008');
+              px(2, liftY + 1, 20, 6, isOpened ? '#5c3416' : '#8c5527');
+              px(2, liftY + 1, 20, 2, '#b5743c');
+              px(4, liftY + 3, 2, 2, '#3b2412'); // nail heads
+              px(18, liftY + 3, 2, 2, '#3b2412');
+              break;
+            }
+            case 'archive_shelf': {
+              // Tall scholarly archive bookstack with brass-clasped glowing charter
+              px(2, 1, 20, 22, '#1f1208');
+              px(3, 2, 18, 20, '#4a2912');
+              px(4, 3, 16, 17, '#754623');
+              const cols = ['#991b1b', '#1d4ed8', '#15803d', '#b45309'];
+              for (let r = 0; r < 3; r++) {
+                px(4, 8 + r * 5, 16, 1, '#3b200d');
+                for (let c = 0; c < 5; c++) {
+                  px(5 + c * 3, 4 + r * 5, 2, 4, cols[(r + c) % cols.length]);
+                }
+              }
+              px(10, 9, 5, 4, '#fef08a'); // protruding cipher page
+              px(3, 20, 18, 2, '#3b200d'); // grounded plinth
+              break;
+            }
+            case 'ledger_book': {
+              // Grounded carved oak reading lectern holding an open leather-bound ledger / foundry blueprints
+              px(5, 20, 14, 3, '#1f1208'); // wide solid pedestal base
+              px(6, 20, 12, 2, '#5c3416');
+              px(9, 12, 6, 9, '#1f1208'); // central oak column
+              px(10, 12, 4, 8, '#754623');
+              px(11, 12, 1, 8, '#9a6334');
+              px(2, 4, 20, 10, '#1f1208'); // sloped lectern desk frame
+              px(3, 5, 18, 8, '#8c5527');
+              px(3, 5, 18, 2, '#b5743c');
+              px(4, 6, 7, 6, '#fef3c7'); // left parchment folio
+              px(13, 6, 7, 6, '#fde68a'); // right parchment folio
+              px(11, 6, 2, 6, '#92400e'); // book spine
+              px(5, 8, 5, 1, '#475569'); // inked text lines
+              px(5, 10, 4, 1, '#64748b');
+              px(14, 8, 5, 1, '#475569');
+              px(14, 10, 4, 1, '#1d4ed8');
+              break;
+            }
+            case 'hollow_stump': {
+              // Ancient moss-ringed carved oak stump with dark hollow center
+              px(2, 18, 20, 5, '#2b1b0e'); // spreading roots
+              px(3, 8, 18, 14, '#1f130a');
+              px(4, 9, 16, 12, '#4a2e16');
+              px(5, 7, 14, 7, '#754c29');
+              px(6, 8, 12, 5, '#9a6b3e');
+              px(8, 9, 8, 4, '#1e130a'); // hollow pocket
+              px(3, 15, 6, 5, '#4d7c0f'); // lush moss
+              px(15, 14, 6, 5, '#65a30d');
+              if (!isOpened) {
+                px(10, 10, 4, 2, '#facc15'); // waxed signet glint
+              }
+              break;
+            }
+            case 'casting_mold': {
+              // Grounded heavy iron foundry casting stand + glowing molten bell-clapper mold box
+              px(3, 18, 4, 5, '#1e293b'); // sturdy iron left leg
+              px(17, 18, 4, 5, '#1e293b'); // sturdy iron right leg
+              px(2, 9, 20, 11, '#0f172a'); // heavy cast-iron frame outline
+              px(3, 10, 18, 9, '#334155');
+              px(4, 8, 16, 6, '#64748b'); // sand bed lip
+              px(5, 9, 14, 4, '#475569');
+              px(7, 10, 10, 4, '#c2410c'); // glowing bell-clapper cavity
+              px(9, 11, 6, 2, '#fb923c');
+              px(11, 11, 2, 2, '#fef08a');
+              break;
+            }
+            case 'pier_bell': {
+              // Timber fog-bell gallows post + bronze bell hanging over East Pier!
+              px(3, 1, 6, 22, '#1f1208');
+              px(4, 2, 4, 20, '#5c381a');
+              px(3, 1, 17, 5, '#1f1208');
+              px(4, 2, 15, 3, '#754623');
+              px(10, 6, 11, 11, '#1f1208');
+              px(11, 7, 9, 8, isRepaired ? '#eab308' : '#a16207');
+              px(10, 13, 11, 3, isRepaired ? '#ca8a04' : '#854d0e');
+              px(13, 8, 3, 5, isRepaired ? '#fef08a' : '#d97706');
+              if (isRepaired) {
+                // Gleaming newly bolted tempered bronze clapper!
+                px(14, 16, 3, 3, '#fde047');
+              }
+              break;
+            }
+            case 'herbal_mortar': {
+              // Grounded marble apothecary pedestal + mortar filled with crushed Sunleaf & wooden pestle
+              px(5, 19, 14, 4, '#334155');
+              px(6, 19, 12, 3, '#94a3b8');
+              px(3, 10, 18, 10, '#334155');
+              px(4, 11, 16, 8, '#cbd5e1');
+              px(5, 9, 14, 4, '#f1f5f9');
+              px(7, 9, 10, 3, '#22c55e');
+              px(8, 10, 6, 2, '#86efac');
+              px(13, 3, 4, 8, '#451a03');
+              px(14, 4, 2, 6, '#9a5b2c');
+              break;
+            }
+            case 'ward_brazier': {
+              // Brass sanctuary ward brazier — erupts in roaring golden ward-fire when lit!
+              px(5, 15, 14, 8, '#18181b');
+              px(6, 15, 12, 7, '#52525b');
+              px(3, 9, 18, 7, '#18181b');
+              px(4, 10, 16, 5, '#a16207');
+              px(5, 10, 14, 2, '#facc15');
+              if (isLit) {
+                const fl = Math.round(Math.sin(now / 110) * 1.5);
+                px(6, 2 + fl, 12, 8, '#f97316');
+                px(8, 4 + fl, 8, 6, '#fef08a');
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
+                ctx.beginPath();
+                ctx.arc(12, 9, 11, 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                px(6, 9, 12, 3, '#27272a');
+              }
+              break;
+            }
+            case 'reliquary': {
+              // Cracked silver-and-stone chapel altar reliquary box on stone plinth
+              px(3, 19, 18, 4, '#1e293b');
+              px(4, 19, 16, 3, '#475569');
+              px(3, 9, 18, 11, '#1e293b');
+              px(4, 10, 16, 9, '#64748b');
+              px(5, 8, 14, 4, '#cbd5e1');
+              px(9, 11, 6, 5, isOpened ? '#1e1b4b' : '#a855f7');
+              px(4, 13, 16, 1, '#facc15');
+              break;
+            }
+          }
+          ctx.restore();
+
+          // Floating subtle golden motes when this prop is an active OSRS quest objective
+          if (activeGlow) {
+            for (let i = 0; i < 3; i++) {
+              const t = ((now / 1200) + i * 0.33) % 1;
+              const sx = cx + Math.cos(i * 2.1 + now * 0.002) * ts * 0.26;
+              const sy = cy + ts * 0.1 - t * ts * 0.58;
+              ctx.fillStyle = '#fef08a';
+              ctx.globalAlpha = Math.sin(t * Math.PI) * 0.9;
+              ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2);
+            }
+            ctx.globalAlpha = 1;
+          }
+
+          ctx.restore();
+        }
+      });
+
+      const distToProp = Math.hypot((this.self?.x ?? 0) - qProp.x, (this.self?.y ?? 0) - qProp.y);
+      if (activeGlow || distToProp <= 4.2) {
+        labelDraws.push(() => {
+          this.drawWorldLabel(
+            ctx,
+            activeGlow ? `${qProp.name} (Inspect)` : qProp.name,
+            cx,
+            qProp.y * ts - ts * 0.16,
+            activeGlow ? '#fde047' : '#e2e8f0',
+            activeGlow ? getPixelIconCanvas('sparkle') : null
+          );
+        });
+      }
     }
 
     // Skilling Resource Nodes (Fishing Spots, Campfire Hearths, and Harvestable Timber Trees)
@@ -15294,6 +15544,7 @@ export class WorldRenderer {
       zoneId === 'valenhold_bank' ||
       zoneId === 'valenhold_shop' ||
       zoneId === 'valenhold_salon' ||
+      zoneId === 'valenhold_bakery' ||
       zoneId === 'valenhold_library' ||
       zoneId === 'mirrorlake_boathouse' ||
       npc.role === 'banker' ||
@@ -15707,6 +15958,8 @@ export class WorldRenderer {
     if (
       this.map.id === 'valenhold' ||
       this.map.id === 'mirrorlake' ||
+      this.map.id === 'meadows' ||
+      this.map.id === 'briarwood_thicket' ||
       this.map.id === 'tutorial_island' ||
       this.map.id === 'tutorial_harbor'
     ) {
@@ -15715,9 +15968,13 @@ export class WorldRenderer {
           ? VALENHOLD_BUILDINGS
           : this.map.id === 'mirrorlake'
             ? MIRRORLAKE_BUILDINGS
-            : this.map.id === 'tutorial_island'
-              ? STARFALL_LANDING_BUILDINGS
-              : STARFALL_HARBOR_BUILDINGS;
+            : this.map.id === 'meadows'
+              ? MEADOWS_BUILDINGS
+              : this.map.id === 'briarwood_thicket'
+                ? BRIARWOOD_BUILDINGS
+                : this.map.id === 'tutorial_island'
+                  ? STARFALL_LANDING_BUILDINGS
+                  : STARFALL_HARBOR_BUILDINGS;
       const bldgAlpha = isDaytimeAccent ? 0.14 : Math.max(0.20, nightW * 0.48);
       for (const b of litBuildings) {
         const isForge = b.kind === 'cottage_forge';
@@ -17745,6 +18002,51 @@ export class WorldRenderer {
         selectGlow: '#7dd3fc',
         glintRgb: '224, 242, 254'
       },
+      // Hilda's Hearth & Bakery: warm honey-oak post & golden wheat plaque
+      valenhold_bakery: {
+        material: 'oak',
+        outline: '#2b160a',
+        postLight: '#9e6232',
+        postDark: '#6e3f1c',
+        postTop: '#c4834b',
+        boardFace: '#d99a4a',
+        boardTop: '#f5cb82',
+        boardBottom: '#a36b28',
+        etch: '#4f280e',
+        rivet: '#fef08a',
+        selectGlow: '#fbbf24',
+        glintRgb: '254, 243, 199'
+      },
+      // The Old Millhouse: weathered barn-timber post & flour-dusted oak sign
+      meadows_old_mill: {
+        material: 'oak',
+        outline: '#24180d',
+        postLight: '#8a6239',
+        postDark: '#5e4021',
+        postTop: '#ad8253',
+        boardFace: '#bd9664',
+        boardTop: '#dec092',
+        boardBottom: '#8c693e',
+        etch: '#472d16',
+        rivet: '#e5d4b3',
+        selectGlow: '#fde68a',
+        glintRgb: '254, 249, 195'
+      },
+      // Briarwood Ruined Chapel: mossy weathered stone post & violet-ward plaque
+      briarwood_chapel: {
+        material: 'granite',
+        outline: '#191624',
+        postLight: '#7b828a',
+        postDark: '#4d535c',
+        postTop: '#a4abb3',
+        boardFace: '#5b5670',
+        boardTop: '#877fa3',
+        boardBottom: '#39354a',
+        etch: '#e9d5ff',
+        rivet: '#c084fc',
+        selectGlow: '#c084fc',
+        glintRgb: '233, 213, 255'
+      },
       // Knight's Fortress: chiseled granite pillar & steel-banded dark stone signboard
       valenhold_knight_fortress: {
         material: 'granite',
@@ -18120,12 +18422,15 @@ export class WorldRenderer {
       valenhold_hall: 'Quests, PQs & Tavern',
       valenhold_sanctuary: 'Healing & Herblore',
       valenhold_salon: 'Hair, Outfit & Style',
+      valenhold_bakery: 'Bakery & Hearth Ovens',
       valenhold_pet_sanctuary: 'Pets & Mounts',
       valenhold_library: 'Bestiary & Drop Rates',
       valenhold_wizard_tower: 'Arcane Trials & Magic',
       valenhold_knight_fortress: 'Vanguard Trials & Plate',
       valenhold_archery_tower: 'Ranger Trials & Bows',
-      mirrorlake_boathouse: 'Nets, Rods & Tackle'
+      mirrorlake_boathouse: 'Nets, Rods & Tackle',
+      meadows_old_mill: 'Grain Mill & Flour Sacks',
+      briarwood_chapel: 'Haunted Chapel (Lv.5+)'
     };
     // Parse compact title + short 2–4 word subtitle so signs stay concise and never block player sightlines
     const parenMatch = rawLabel.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
@@ -19932,11 +20237,15 @@ export class WorldRenderer {
       ? VALENHOLD_BUILDINGS
       : this.map.id === 'mirrorlake'
         ? MIRRORLAKE_BUILDINGS
-        : this.map.id === 'tutorial_island'
-          ? STARFALL_LANDING_BUILDINGS
-          : this.map.id === 'tutorial_harbor'
-            ? STARFALL_HARBOR_BUILDINGS
-            : [];
+        : this.map.id === 'meadows'
+          ? MEADOWS_BUILDINGS
+          : this.map.id === 'briarwood_thicket'
+            ? BRIARWOOD_BUILDINGS
+            : this.map.id === 'tutorial_island'
+              ? STARFALL_LANDING_BUILDINGS
+              : this.map.id === 'tutorial_harbor'
+                ? STARFALL_HARBOR_BUILDINGS
+                : [];
     const buildingBaseSet = new Set<string>();
     const buildingTopSet = new Set<string>();
     const buildingApronSet = new Set<string>();

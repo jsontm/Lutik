@@ -2696,23 +2696,34 @@ export function computeGatherSwingIntervalMs(
  *   scaling down smoothly over 18 effective mastery levels to 0% burn.
  * - Higher-tier Kitchen Stations grant +2.5 virtual mastery levels per tier above Tier 1.
  * - Mirrorlake Diary halves any remaining burn risk.
+ * - Baker's Hearth Mitts (reward from The Missing Grain Ledger) reduce burn chance by an additional 10 percentage points.
  */
+export function hasBakersHearthMitts(
+  player: Pick<PlayerState, 'equipment' | 'inventory'> | null | undefined
+): boolean {
+  if (!player) return false;
+  if (player.equipment?.gloves?.templateId === 'bakers_hearth_mitts') return true;
+  return Boolean(player.inventory?.some((item) => item.templateId === 'bakers_hearth_mitts'));
+}
+
 export function getCookingBurnChance(
   cookingLevel: number,
   recipeReqLevel: number,
   zoneId: string,
   hasMirrorlakeDiary = false,
-  stationTier = 1
+  stationTier = 1,
+  hasBakersMitts = false
 ): number {
   if (zoneId === 'starlight_cove') return 0;
+  const mittsReduction = hasBakersMitts ? 0.1 : 0;
   if (zoneId === 'tutorial_grove') {
     const rawDelta = Math.max(0, cookingLevel - Math.max(1, recipeReqLevel));
-    const tutBurn = Math.max(0, 0.15 - rawDelta * 0.03);
+    const tutBurn = Math.max(0, 0.15 - rawDelta * 0.03 - mittsReduction);
     return Number((hasMirrorlakeDiary ? tutBurn * 0.5 : tutBurn).toFixed(3));
   }
   const stationBonus = Math.max(0, stationTier - 1) * 2.5;
   const mastery = computeEffectiveMasteryDelta(cookingLevel, recipeReqLevel, 1, stationBonus);
-  const raw = Math.max(0, 0.44 - mastery.effectiveDelta * 0.025);
+  const raw = Math.max(0, 0.44 - mastery.effectiveDelta * 0.025 - mittsReduction);
   return Number((hasMirrorlakeDiary ? raw * 0.5 : raw).toFixed(3));
 }
 

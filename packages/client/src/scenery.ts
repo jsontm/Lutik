@@ -82,11 +82,20 @@ export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2 },
   { kind: 'cottage_library', x: 28, y: 26, w: 3, h: 2 },
   { kind: 'fortress_knight', x: 34, y: 19, w: 4, h: 2 },
-  { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2 }
+  { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2 },
+  { kind: 'cottage_shop', x: 37, y: 11, w: 3, h: 2, hasChimneySmoke: true }
 ];
 
 export const MIRRORLAKE_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_boathouse', x: 24, y: 5, w: 3, h: 2, hasChimneySmoke: true }
+];
+
+export const MEADOWS_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_thatch', x: 24, y: 18, w: 3, h: 2, hasChimneySmoke: true }
+];
+
+export const BRIARWOOD_BUILDINGS: WorldBuildingPlacement[] = [
+  { kind: 'cottage_sanctuary', x: 22, y: 7, w: 3, h: 2 }
 ];
 
 export const STARFALL_LANDING_BUILDINGS: WorldBuildingPlacement[] = [
@@ -1866,6 +1875,225 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
         px(ctx, 23, 12, '#fecdd3', 1, 2);
       }),
       '#1a1410'
+    )
+  );
+
+  // Smithing Wall Tool Rack (mounted hammers, forging tongs, chisels & steel files!)
+  props.set(
+    'smith_tool_rack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 3, 5, '#4a2912', 26, 20);
+        px(ctx, 4, 6, '#754623', 24, 18);
+        px(ctx, 4, 6, '#9c6234', 24, 2);
+        // Horizontal iron tool peg rail
+        px(ctx, 5, 10, '#334155', 22, 2);
+        px(ctx, 5, 10, '#94a3b8', 22, 1);
+        // Hanging blacksmith hammer (left)
+        px(ctx, 7, 11, '#8c5527', 2, 11);
+        px(ctx, 5, 11, '#475569', 6, 4);
+        px(ctx, 6, 11, '#cbd5e1', 4, 1);
+        // Forging tongs (center-left)
+        px(ctx, 13, 10, '#64748b', 2, 12);
+        px(ctx, 16, 10, '#64748b', 2, 12);
+        px(ctx, 14, 13, '#cbd5e1', 3, 2);
+        // Cold chisel & tempering ladle (right)
+        px(ctx, 21, 11, '#94a3b8', 2, 10);
+        px(ctx, 21, 20, '#e2e8f0', 2, 2);
+        px(ctx, 24, 11, '#64748b', 2, 9);
+        px(ctx, 23, 19, '#f97316', 4, 3);
+      }),
+      '#1a120c'
+    )
+  );
+
+  // Roaring Leather Forge Bellows & Hearth Nozzle
+  props.set(
+    'bellows_hearth',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Timber trestle legs
+        px(ctx, 5, 21, '#4a2912', 4, 8);
+        px(ctx, 22, 21, '#4a2912', 4, 8);
+        // Ribbed stitched leather bellows body tapering toward iron tuyere nozzle
+        px(ctx, 4, 10, '#6b3a1c', 16, 13);
+        px(ctx, 6, 11, '#9a582b', 13, 10);
+        px(ctx, 8, 12, '#b86f39', 10, 2);
+        px(ctx, 8, 16, '#522b14', 10, 2);
+        px(ctx, 8, 19, '#b86f39', 10, 2);
+        // Brass studs & pump lever handle
+        px(ctx, 3, 7, '#a16207', 8, 3);
+        px(ctx, 6, 12, '#facc15', 2, 2);
+        px(ctx, 6, 18, '#facc15', 2, 2);
+        // Iron blast nozzle glowing hot at tip
+        px(ctx, 20, 14, '#334155', 7, 5);
+        px(ctx, 20, 15, '#94a3b8', 5, 2);
+        px(ctx, 26, 14, '#f97316', 3, 5);
+        px(ctx, 27, 15, '#fef08a', 2, 3);
+      }),
+      '#1a120c'
+    )
+  );
+
+  // Armorer's Workbench with Blueprints, Rivet Tray & Calipers
+  props.set(
+    'workbench_tools',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 2, 12, '#4a2912', 28, 13);
+        px(ctx, 3, 12, '#8c5527', 26, 7);
+        px(ctx, 3, 12, '#b5743c', 26, 2);
+        px(ctx, 4, 24, '#3b210e', 4, 6);
+        px(ctx, 24, 24, '#3b210e', 4, 6);
+        // Unrolled chalk blueprint scroll (left)
+        px(ctx, 5, 13, '#3b82f6', 9, 5);
+        px(ctx, 6, 14, '#e0f2fe', 7, 1);
+        px(ctx, 6, 16, '#93c5fd', 5, 1);
+        // Steel vise & bronze rivets (right)
+        px(ctx, 18, 10, '#475569', 6, 6);
+        px(ctx, 19, 11, '#cbd5e1', 4, 2);
+        px(ctx, 25, 14, '#f59e0b', 3, 3);
+        px(ctx, 15, 14, '#94a3b8', 2, 4);
+      }),
+      '#1a120c'
+    )
+  );
+
+  // Ornate Gilded Brass Bank Teller Grille (mounted atop mahogany teller counters!)
+  props.set(
+    'teller_grille',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Horizontal brass cornice & counter sill bar
+        px(ctx, 0, 5, '#854d0e', 32, 3);
+        px(ctx, 0, 6, '#facc15', 32, 1);
+        px(ctx, 0, 17, '#854d0e', 32, 3);
+        px(ctx, 0, 18, '#eab308', 32, 1);
+        // Vertical gilded security bars with tiny filigree cross-studs
+        for (const bx of [2, 8, 15, 22, 28]) {
+          px(ctx, bx, 7, '#a16207', 2, 11);
+          px(ctx, bx, 7, '#fef08a', 1, 10);
+        }
+        // Center arched pass-through wicket slot
+        px(ctx, 11, 12, '#78350f', 10, 2);
+        px(ctx, 12, 12, '#fde047', 8, 1);
+      }),
+      '#1c140a'
+    )
+  );
+
+  // Royal Safe Deposit Lockbox Wall (brushed steel & brass numbered vault drawers!)
+  props.set(
+    'safe_deposit_wall',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 2, 3, '#334155', 28, 24);
+        px(ctx, 3, 4, '#475569', 26, 22);
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 3; col++) {
+            const bx = 4 + col * 8;
+            const by = 5 + row * 7;
+            px(ctx, bx, by, '#64748b', 7, 6);
+            px(ctx, bx, by, '#94a3b8', 7, 1);
+            px(ctx, bx + 2, by + 2, '#facc15', 3, 2); // brass lockplate
+            px(ctx, bx + 3, by + 3, '#1e293b', 1, 1); // keyhole
+          }
+        }
+      }),
+      '#141820'
+    )
+  );
+
+  // Warm Brick Dome Bakery Hearth Oven with Glowing Loaves
+  props.set(
+    'bakery_oven',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Stone hearth pedestal
+        px(ctx, 3, 17, '#78716c', 26, 12);
+        px(ctx, 4, 18, '#a8a29e', 24, 3);
+        px(ctx, 10, 22, '#292524', 12, 7); // firewood nook
+        px(ctx, 12, 24, '#8c5527', 8, 4);
+        // Arched terracotta brick oven dome
+        px(ctx, 4, 6, '#9a3412', 24, 12);
+        px(ctx, 6, 3, '#b45309', 20, 4);
+        px(ctx, 6, 7, '#c2410c', 20, 9);
+        px(ctx, 8, 5, '#ea580c', 16, 2);
+        // Glowing oven mouth with golden bread loaves inside!
+        px(ctx, 9, 10, '#1c140e', 14, 8);
+        px(ctx, 10, 12, '#f97316', 12, 6);
+        px(ctx, 11, 14, '#fef08a', 10, 4);
+        px(ctx, 12, 15, '#d97706', 4, 2);
+        px(ctx, 17, 15, '#d97706', 4, 2);
+      }),
+      '#1c120c'
+    )
+  );
+
+  // Flour-Dusted Bakery Kneading Table & Fresh Loaves
+  props.set(
+    'dough_table',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 2, 12, '#5c3416', 28, 12);
+        px(ctx, 3, 12, '#b5743c', 26, 7);
+        px(ctx, 4, 13, '#f5efe2', 12, 5); // dusted flour patch
+        px(ctx, 6, 14, '#fef9c3', 6, 3); // rising dough ball
+        // Wooden rolling pin & two golden crusted bread loaves
+        px(ctx, 13, 14, '#8c5527', 5, 2);
+        px(ctx, 19, 13, '#d97706', 8, 4);
+        px(ctx, 20, 13, '#fbbf24', 6, 2);
+        px(ctx, 4, 24, '#4a2912', 3, 5);
+        px(ctx, 25, 24, '#4a2912', 3, 5);
+      }),
+      '#1a120c'
+    )
+  );
+
+  // Massive Carved Granite Millstone Grinding Wheel
+  props.set(
+    'millstone_wheel',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Oak hopper timber base & flour chute
+        px(ctx, 4, 18, '#6b4423', 24, 11);
+        px(ctx, 5, 19, '#8c5a2b', 22, 4);
+        px(ctx, 8, 25, '#f5efe2', 16, 4); // spilled freshly milled flour!
+        // Circular carved granite millstone runner
+        px(ctx, 6, 5, '#64748b', 20, 16);
+        px(ctx, 8, 3, '#94a3b8', 16, 2);
+        px(ctx, 8, 6, '#cbd5e1', 16, 12);
+        // Furrowed grinding grooves & iron axle hub
+        px(ctx, 13, 10, '#334155', 6, 6);
+        px(ctx, 14, 11, '#94a3b8', 4, 4);
+        px(ctx, 9, 12, '#64748b', 4, 1);
+        px(ctx, 19, 12, '#64748b', 4, 1);
+        px(ctx, 15, 6, '#64748b', 2, 4);
+        px(ctx, 15, 16, '#64748b', 2, 4);
+      }),
+      '#18181b'
+    )
+  );
+
+  // Moss-Worn Oak Chapel Nave Pew
+  props.set(
+    'chapel_pew',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // High carved dark walnut pew backrest
+        px(ctx, 2, 8, '#3b2414', 28, 8);
+        px(ctx, 3, 9, '#5c3920', 26, 6);
+        px(ctx, 3, 9, '#7a4d2c', 26, 1);
+        // Seat bench & weathered end-posts
+        px(ctx, 2, 16, '#4a2e19', 28, 7);
+        px(ctx, 3, 16, '#6e4526', 26, 3);
+        px(ctx, 3, 23, '#2e1b0e', 4, 6);
+        px(ctx, 25, 23, '#2e1b0e', 4, 6);
+        // Subtle creeping green chapel moss tuft on left corner
+        px(ctx, 4, 9, '#3f6212', 4, 2);
+        px(ctx, 5, 10, '#65a30d', 2, 1);
+      }),
+      '#14100d'
     )
   );
 

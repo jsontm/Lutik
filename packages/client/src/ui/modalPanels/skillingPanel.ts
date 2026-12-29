@@ -44,6 +44,7 @@ import {
   getCollectionLogSummary,
   getConsumableQuantity,
   getCookingBurnChance,
+  hasBakersHearthMitts,
   getDefaultScrollSlots,
   getSkillEra,
   MAX_SKILL_LEVEL,
@@ -1215,6 +1216,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     xpBarColor: '#ffb84d'
   });
 
+  const hasBakersMitts = hasBakersHearthMitts(player);
   const rowsHtml =
     visible.length > 0
       ? visible
@@ -1225,7 +1227,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
             const stationMet = stationTier >= rec.reqStationTier;
             const maxCraft = getRecipeMaxCraftable(player, rec.ingredients);
             const burnPct = Math.round(
-              getCookingBurnChance(cookSk.level, rec.reqLevel, player.zoneId, hasMirrorlakeDiary, stationTier) * 100
+              getCookingBurnChance(cookSk.level, rec.reqLevel, player.zoneId, hasMirrorlakeDiary, stationTier, hasBakersMitts) * 100
             );
             return renderCompactRecipeRow({
               recipeId: rec.id,
@@ -1258,7 +1260,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     const ownedOut = getConsumableQuantity(player, selectedRec.outputTemplateId);
     const canCook = levelUnlocked && stationMet && maxCraft >= 1;
     const burnPct = Math.round(
-      getCookingBurnChance(cookSk.level, selectedRec.reqLevel, player.zoneId, hasMirrorlakeDiary, stationTier) * 100
+      getCookingBurnChance(cookSk.level, selectedRec.reqLevel, player.zoneId, hasMirrorlakeDiary, stationTier, hasBakersMitts) * 100
     );
     const effCookMs = computeStationCraftDurationMs(selectedRec.cookDurationMs, cookSk.level, selectedRec.reqLevel);
     const cookSec = (effCookMs / 1000).toFixed(1).replace(/\.0$/, '');

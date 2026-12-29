@@ -66,7 +66,17 @@ export type PropKind =
   | 'interior_beam_arch'
   | 'desert_sandstone_arch'
   | 'frost_timber_arch'
-  | 'obsidian_gate_arch';
+  | 'obsidian_gate_arch'
+  // Upgraded Forge, Royal Bank, Bakery, Old Millhouse & Ruined Chapel Craftsmanship Props
+  | 'smith_tool_rack'
+  | 'bellows_hearth'
+  | 'workbench_tools'
+  | 'teller_grille'
+  | 'safe_deposit_wall'
+  | 'bakery_oven'
+  | 'dough_table'
+  | 'millstone_wheel'
+  | 'chapel_pew';
 
 export interface WorldPropPlacement {
   kind: PropKind;
@@ -237,8 +247,10 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
  */
 export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   valenhold_bank: [
-    // Massive gilded steel bank vault door centered on the north stone wall
+    // Massive gilded steel bank vault door centered on the north stone wall + wall-mounted safe deposit lockboxes
     { kind: 'vault_door', x: 7.5, y: 0.9 },
+    { kind: 'safe_deposit_wall', x: 1.8, y: 1.05 },
+    { kind: 'safe_deposit_wall', x: 13.2, y: 1.05 },
     // Gleaming gold bullion stacks & royal treasury chests guarded behind the teller line
     { kind: 'coin_chest', x: 2.0, y: 2.0 },
     { kind: 'coin_chest', x: 3.2, y: 2.0 },
@@ -246,13 +258,19 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'gold_bullion_stack', x: 10.5, y: 2.0 },
     { kind: 'coin_chest', x: 11.8, y: 2.0 },
     { kind: 'coin_chest', x: 13.0, y: 2.0 },
-    // Mahogany & brass teller counters flanking Vaultkeeper Cedric's central teller window
+    // Mahogany & brass teller counters topped with gilded teller grilles flanking Vaultkeeper Cedric's window
     { kind: 'bank_counter', x: 4.0, y: 5.0 },
     { kind: 'bank_counter', x: 5.0, y: 5.0 },
     { kind: 'bank_counter', x: 6.0, y: 5.0 },
     { kind: 'bank_counter', x: 9.0, y: 5.0 },
     { kind: 'bank_counter', x: 10.0, y: 5.0 },
     { kind: 'bank_counter', x: 11.0, y: 5.0 },
+    { kind: 'teller_grille', x: 4.0, y: 4.92 },
+    { kind: 'teller_grille', x: 5.0, y: 4.92 },
+    { kind: 'teller_grille', x: 6.0, y: 4.92 },
+    { kind: 'teller_grille', x: 9.0, y: 4.92 },
+    { kind: 'teller_grille', x: 10.0, y: 4.92 },
+    { kind: 'teller_grille', x: 11.0, y: 4.92 },
     // Brass & crimson-velvet queue stanchions flanking the teller waiting zone clear of the marble archway
     { kind: 'velvet_stanchion', x: 3.4, y: 6.05 },
     { kind: 'velvet_stanchion', x: 11.6, y: 6.05 },
@@ -269,8 +287,11 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'interior_beam_arch', x: 7.5, y: 7.4, spanTiles: 3.4 }
   ],
   valenhold_forge: [
-    // Spacious Indoor Orin's Grand Smithy & Master Foundry (20x14) — all props sit cleanly outside the foundry deck!
+    // Spacious Indoor Orin's Grand Smithy & Master Foundry (20x14) — stocked with bellows, tool racks & armor workbenches!
     { kind: 'brazier', x: 4.0, y: 2.4 },
+    { kind: 'smith_tool_rack', x: 5.4, y: 2.0 },
+    { kind: 'bellows_hearth', x: 9.2, y: 2.5 },
+    { kind: 'smith_tool_rack', x: 14.4, y: 2.0 },
     { kind: 'brazier', x: 16.0, y: 2.4 },
     { kind: 'coal_bin', x: 7.4, y: 3.1 },
     { kind: 'coal_bin', x: 16.8, y: 3.1 },
@@ -280,6 +301,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'ingot_stack', x: 16.8, y: 5.8 },
     { kind: 'grindstone', x: 6.0, y: 7.6 },
     { kind: 'quench_trough', x: 15.2, y: 7.6 },
+    { kind: 'workbench_tools', x: 3.6, y: 8.2 },
+    { kind: 'workbench_tools', x: 17.5, y: 8.2 },
     { kind: 'weapon_rack', x: 2.2, y: 6.8 },
     { kind: 'weapon_rack', x: 17.8, y: 6.8 },
     { kind: 'ore_minecart', x: 3.2, y: 9.8 },
@@ -437,6 +460,43 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'barrel_cluster', x: 11.2, y: 8.5 },
     { kind: 'brazier', x: 4.4, y: 8.4 },
     { kind: 'brazier', x: 8.6, y: 8.4 }
+  ],
+  valenhold_bakery: [
+    // Brick dome bread ovens, flour kneading tables, stacked flour sacks & warm pastry racks
+    { kind: 'bakery_oven', x: 2.8, y: 2.0 },
+    { kind: 'bakery_oven', x: 12.2, y: 2.0 },
+    { kind: 'supply_crates', x: 10.4, y: 2.1 },
+    { kind: 'dough_table', x: 3.0, y: 5.0 },
+    { kind: 'dough_table', x: 12.0, y: 5.0 },
+    { kind: 'shop_display_rack', x: 2.4, y: 8.2 },
+    { kind: 'shop_display_rack', x: 12.6, y: 8.2 },
+    { kind: 'brazier', x: 5.2, y: 8.8 },
+    { kind: 'brazier', x: 9.8, y: 8.8 },
+    { kind: 'interior_beam_arch', x: 7.5, y: 7.2, spanTiles: 3.4 }
+  ],
+  meadows_old_mill: [
+    // Grinding stone millwheel, wheat grain sacks, sorting bench & dusty barrels (clear of Torn Sacks at 4,4 & Loose Board at 11,5)
+    { kind: 'millstone_wheel', x: 7.0, y: 2.8 },
+    { kind: 'supply_crates', x: 2.0, y: 2.0 },
+    { kind: 'supply_crates', x: 3.2, y: 2.0 },
+    { kind: 'supply_crates', x: 11.8, y: 2.0 },
+    { kind: 'dough_table', x: 10.5, y: 3.0 },
+    { kind: 'barrel_cluster', x: 2.2, y: 7.8 },
+    { kind: 'barrel_cluster', x: 11.8, y: 7.8 },
+    { kind: 'brazier', x: 4.4, y: 8.0 },
+    { kind: 'brazier', x: 9.6, y: 8.0 }
+  ],
+  briarwood_chapel: [
+    // Weathered stone nave pews, moss-cracked pillars & sanctuary braziers (central aisle clear for Ward Brazier 7,6, Malrik 7,4 & Reliquary 7,2)
+    { kind: 'ruin_pillar', x: 2.2, y: 2.3 },
+    { kind: 'ruin_pillar', x: 11.8, y: 2.3 },
+    { kind: 'brazier', x: 4.4, y: 2.2 },
+    { kind: 'brazier', x: 9.6, y: 2.2 },
+    { kind: 'chapel_pew', x: 2.8, y: 5.2 },
+    { kind: 'chapel_pew', x: 2.8, y: 7.2 },
+    { kind: 'chapel_pew', x: 11.2, y: 5.2 },
+    { kind: 'chapel_pew', x: 11.2, y: 7.2 },
+    { kind: 'interior_beam_arch', x: 6.5, y: 8.6, spanTiles: 3.4 }
   ],
   valenhold_salon: [
     // Gilt royal vanity mirrors, dressmaker cloak mannequins, dye vial rack & boutique lounge benches
@@ -1424,6 +1484,9 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
     case 'study_table':
     case 'pet_grooming_table':
     case 'apothecary_bench':
+    case 'workbench_tools':
+    case 'dough_table':
+    case 'chapel_pew':
       return { minX: px + 0.08, maxX: px + 0.92, minY: py + 0.44, maxY: py + 0.94 };
     case 'supply_crates':
     case 'coin_chest':
@@ -1433,6 +1496,9 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
     case 'ore_minecart':
     case 'quench_trough':
     case 'grindstone':
+    case 'bellows_hearth':
+    case 'bakery_oven':
+    case 'millstone_wheel':
       return { minX: px + 0.14, maxX: px + 0.86, minY: py + 0.48, maxY: py + 0.94 };
     case 'bookshelf':
     case 'herb_shelf':
@@ -1440,7 +1506,12 @@ export function getWorldPropCollider(prop: WorldPropPlacement): WorldPropRect | 
     case 'vanity_mirror':
     case 'weapon_rack':
     case 'bow_rack':
+    case 'smith_tool_rack':
       return { minX: px + 0.14, maxX: px + 0.86, minY: py + 0.42, maxY: py + 0.94 };
+    case 'teller_grille':
+    case 'safe_deposit_wall':
+      // Mounted atop bank counters / north vault masonry — zero extra floor collision footprint
+      return null;
     case 'knight_armor_stand':
     case 'tailor_mannequin':
     case 'velvet_stanchion':

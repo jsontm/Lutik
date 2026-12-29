@@ -1913,7 +1913,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
     expect(QUEST_LIST.length).toBeGreaterThanOrEqual(35);
-    expect(TOTAL_QUEST_POINTS).toBe(88);
+    expect(TOTAL_QUEST_POINTS).toBe(73);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -2193,7 +2193,7 @@ describe('Lutik MMORPG Core Systems', () => {
       earned: 4,
       total: TOTAL_QUEST_POINTS,
       completedCount: 3,
-      totalCount: QUEST_LIST.filter((q) => !q.isTutorialQuest).length
+      totalCount: QUEST_LIST.filter((q) => !q.isTutorialQuest && !q.isGrindHunt).length
     });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
@@ -5349,7 +5349,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // 1b. Every outdoor Valenhold building doorway gets a walkable, non-overlapping signpost beside its door
     const valenholdBp = OVERWORLD_BLUEPRINTS.valenhold;
     const doorPortals = valenholdBp.map.portals.filter((p) => p.style === 'door');
-    expect(doorPortals.length).toBe(11);
+    expect(doorPortals.length).toBe(12);
     for (const portal of doorPortals) {
       const r = getPortalRect(portal);
       const sp = getPortalSignpostPos(valenholdBp.map, portal);
@@ -7955,12 +7955,15 @@ describe('Lutik MMORPG Core Systems', () => {
       }
     }
 
-    // 2. All 11 enterable Valenhold buildings can be entered via doorway portals and exited cleanly without bounce-back
+    // 2. All 12 enterable Valenhold buildings can be entered via doorway portals and exited cleanly without bounce-back
     const doorPortals = vh.portals.filter((p) => p.style === 'door');
-    expect(doorPortals.length).toBe(11);
+    expect(doorPortals.length).toBe(12);
     expect(Object.keys(INTERIOR_BLUEPRINTS).sort()).toEqual([
+      'briarwood_chapel',
+      'meadows_old_mill',
       'mirrorlake_boathouse',
       'valenhold_archery_tower',
+      'valenhold_bakery',
       'valenhold_bank',
       'valenhold_forge',
       'valenhold_hall',
@@ -8327,6 +8330,11 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = aldous.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_librarian' }, 6350);
+    const aldousDlg = msgs.find((m) => m.type === 'npc_dialogue');
+    if (aldousDlg && aldousDlg.type === 'npc_dialogue') {
+      expect(aldousDlg.payload.choices.some((c) => c.action === 'open_service')).toBe(true);
+      world.handleMessage(hero.id, { type: 'quest_dialogue_action', npcId: 'npc_librarian', action: 'open_service' }, 6360);
+    }
     expect(msgs.some((m) => m.type === 'npc_open' && m.npc.role === 'librarian')).toBe(true);
 
     // 5. Legacy tutorial save on removed 'menu_town_codex' step migrates cleanly to 'menu_social'

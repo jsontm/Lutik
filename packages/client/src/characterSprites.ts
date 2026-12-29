@@ -3463,6 +3463,8 @@ function getGloveCuffColor(gloves: string | undefined): string | null {
       return '#38bdf8';
     case 'caldera_cinder_gauntlets':
       return '#fb923c';
+    case 'bakers_hearth_mitts':
+      return '#f3d8a7';
     default:
       return '#e5b94c';
   }
@@ -6090,6 +6092,49 @@ function drawHeadAndHelm(
       px(ctx, eL, hy + 6, '#4a3326', 1, 1);
       px(ctx, eR, hy + 5, WORLD_INK.primary, 1, 1);
       px(ctx, eR, hy + 6, '#4a3326', 1, 1);
+    }
+    return;
+  }
+
+  // 1g. Archivist's Reading Spectacles (scholar brass frames with pale sky lens glint, showing full hair!)
+  if (helm === 'archivist_spectacles' && !customStyle) {
+    // Neat dark-walnut scholar hair crown with soft forehead bangs
+    px(ctx, hx + 2, hy + 1, '#3b281c', isPureSideHelm ? 7 : 8, 4);
+    px(ctx, hx + 1, hy + 2, '#5c3f2b', isPureSideHelm ? 8 : 10, 3);
+    px(ctx, hx + 3, hy + 1, '#7a563d', isPureSideHelm ? 4 : 5, 1);
+    if (isBack) {
+      px(ctx, hx + 1, hy + 4, '#3b281c', 10, 5);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
+    } else if (isBackDiag) {
+      px(ctx, hx + 1, hy + 4, '#3b281c', 8, 5);
+      px(ctx, hx + 9, hy + 6, '#d9aa82', 1, 2);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
+    } else if (isPureSideHelm) {
+      px(ctx, hx + 1, hy + 4, '#3b281c', 4, 5);
+      px(ctx, hx + 5, hy + 5, '#c7936c', 5, 4);
+      px(ctx, hx + 6, hy + 5, '#f2caa4', 4, 3);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 3, 2);
+      // Side brass temple arm + lens rim
+      px(ctx, hx + 5, hy + 5, '#d4a028', 2, 1);
+      px(ctx, hx + 7, hy + 4, '#d4a028', 3, 3);
+      px(ctx, hx + 8, hy + 5, '#bae6fd', 1, 1);
+      px(ctx, hx + 8, hy + 6, '#1e293b', 1, 1);
+    } else {
+      const fx = isFront ? hx + 2 : hx + 3;
+      const fw = isFront ? 8 : 7;
+      px(ctx, fx, hy + 5, '#f2caa4', fw, 3);
+      px(ctx, fx + 1, hy + 8, '#e3b58e', fw - 2, 1);
+      px(ctx, hx + 4, hy + 9, '#c7936c', 4, 2);
+      const eL = isFront ? hx + 3 : hx + 4;
+      const eR = isFront ? hx + 7 : hx + 8;
+      // Twin round brass spectacle frames + bridge + crisp lens glint
+      px(ctx, eL, hy + 4, '#d4a028', 3, 3);
+      px(ctx, eR, hy + 4, '#d4a028', 3, 3);
+      px(ctx, eL + 3, hy + 5, '#facc15', eR - (eL + 3), 1);
+      px(ctx, eL + 1, hy + 5, '#e0f2fe', 1, 1);
+      px(ctx, eR + 1, hy + 5, '#e0f2fe', 1, 1);
+      px(ctx, eL + 1, hy + 6, '#1e293b', 1, 1);
+      px(ctx, eR + 1, hy + 6, '#1e293b', 1, 1);
     }
     return;
   }
@@ -9588,7 +9633,8 @@ const DEDICATED_HELM_VISUALS = new Set<string>([
   'heartland_ward_helm',
   'starlight_sovereign_helm',
   'prospector_helm',
-  'herbalist_hood'
+  'herbalist_hood',
+  'archivist_spectacles'
 ]);
 
 const DEDICATED_BOOT_VISUALS = new Set<string>([
@@ -9622,7 +9668,8 @@ const DEDICATED_GLOVE_VISUALS = new Set<string>([
   'cutthroat_gloves',
   'sanctuary_gauntlets',
   'smelter_gauntlets',
-  'runescribe_gloves'
+  'runescribe_gloves',
+  'bakers_hearth_mitts'
 ]);
 
 const CORE_ARMOR_VISUALS = new Set<string>([

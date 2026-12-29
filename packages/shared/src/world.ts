@@ -147,6 +147,7 @@ import {
 } from './pets.js';
 import { buildServiceFirstMeetingDialogue, getNpcCasualChatBeats } from './npcDialogues.js';
 import { getAvailablePqMilestoneClaims, PQ_DEFINITIONS, type PqDefinition } from './pq.js';
+import { getQuestWorldPropsForZone, QUEST_WORLD_PROP_BY_ID } from './osrsQuests.js';
 import {
   applyQuestEvent,
   buildNpcDialogue,
@@ -228,6 +229,7 @@ import {
   getSmithingRecipeDurationMs,
   getSmithingStationMeta,
   getToolBeltSlotForTemplate,
+  hasBakersHearthMitts,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
   MAX_STATION_CRAFT_BATCH,
@@ -444,6 +446,7 @@ import {
   MAX_QUEST_INVENTORY_SIZE,
   type QuestCompleteEvent,
   type QuestPouchItem,
+  type QuestPropSnapshot,
   type Rarity,
   type ResourceNodeState,
   type ResourcePouchKind,
@@ -868,6 +871,7 @@ interface ServerPlayer {
   lastTickResourceNodesSig?: string;
   lastTickWorldBossSig?: string;
   lastTickMiniEventSig?: string;
+  lastTickQuestPropsSig?: string;
   lastTickPartiesSig?: string;
   lastTickGuildSig?: string;
   lastTickFriendsSig?: string;
@@ -1688,6 +1692,7 @@ export class GameWorld {
       sameCharSession.lastTickResourceNodesSig = undefined;
       sameCharSession.lastTickWorldBossSig = undefined;
       sameCharSession.lastTickMiniEventSig = undefined;
+      sameCharSession.lastTickQuestPropsSig = undefined;
       sameCharSession.lastTickPartiesSig = undefined;
       sameCharSession.lastTickGuildSig = undefined;
       sameCharSession.lastTickFriendsSig = undefined;
@@ -2240,7 +2245,10 @@ export class GameWorld {
         this.handleMarkNpcMet(sp, msg.npcId, nowMs);
         return;
       case 'quest_dialogue_action':
-        this.handleQuestDialogueAction(sp, msg.npcId, msg.action, msg.questId, nowMs);
+        this.handleQuestDialogueAction(sp, msg.npcId, msg.action, msg.questId, nowMs, msg.riddleOptionId);
+        return;
+      case 'interact_quest_prop':
+        this.handleInteractQuestProp(sp, msg.propId, nowMs);
         return;
       case 'interact_obelisk':
         this.handleInteractObelisk(sp, msg.obeliskId, nowMs);
@@ -4772,6 +4780,41 @@ export class GameWorld {
           color: '#38bdf8',
           timestamp: nowMs
         });
+      }
+    }
+    // Shadow of the Briar quest boss twist: Lord Malrik's shadow veil halves mundane blows,
+    // while carrying Orin's Silvered Briar Stake or lighting the Chapel Ward Brazier shatters his ward for 2x damage!
+    if (mon.templateId === 'briar_wraith_boss') {
+      const hasStake = getOwnedQuestOrBagItemCount(sp.state, 'quest_item_silver_stake') > 0;
+      const brazierLit = Boolean(sp.state.questFlags?.chapel_brazier_lit);
+      if (hasStake || brazierLit) {
+        aspectDmgMult *= hasStake && brazierLit ? 2.15 : 1.75;
+        if (this.rng() < 0.28) {
+          this.emitEffect(zone.id, {
+            kind: 'warning',
+            fromX: mon.x,
+            fromY: mon.y,
+            toX: mon.x,
+            toY: mon.y - 0.6,
+            text: 'WARD BROKEN (2×)!',
+            color: '#fde047',
+            timestamp: nowMs
+          });
+        }
+      } else {
+        aspectDmgMult *= 0.5;
+        if (this.rng() < 0.3) {
+          this.emitEffect(zone.id, {
+            kind: 'warning',
+            fromX: mon.x,
+            fromY: mon.y,
+            toX: mon.x,
+            toY: mon.y - 0.6,
+            text: 'SHADOW VEIL (-50%) — Light Brazier!',
+            color: '#c084fc',
+            timestamp: nowMs
+          });
+        }
       }
     }
 
@@ -10755,6 +10798,25 @@ export class GameWorld {
         }
         continue;
       }
+      if (tpl.kind === 'quest') {
+        const alreadyHasQuestItem = getOwnedQuestOrBagItemCount(sp.state, tpl.id) >= qty;
+        if (alreadyHasQuestItem) continue;
+        this.addQuestItem(sp.state, {
+          id: tpl.id,
+          templateId: tpl.id,
+          questId: 'osrs_stage_grant',
+          name: tpl.name,
+          description: tpl.description,
+          icon: tpl.icon,
+          quantity: qty
+        });
+        sp.send({
+          type: 'toast',
+          text: `Quest Item Obtained: ${tpl.name}!`,
+          tone: 'success'
+        });
+        continue;
+      }
       const alreadyOwned =
         sp.state.inventory.some((i) => i.templateId === tpl.id) ||
         Object.values(sp.state.equipment).some((eq) => eq?.templateId === tpl.id) ||
@@ -10816,7 +10878,7 @@ export class GameWorld {
       }
       return;
     }
-    if (npc.role === 'explorer') {
+    if (npc.role === 'explorer' && npc.id === 'npc_eirik') {
       if (firstMeetingDialogue) {
         sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
       } else {
@@ -10835,7 +10897,8 @@ export class GameWorld {
     npcId: string,
     action: 'accept_quest' | 'advance_quest' | 'open_service',
     questId: string | undefined,
-    nowMs: number
+    nowMs: number,
+    riddleOptionId?: string
   ): void {
     const zone = this.getZoneForPlayer(sp);
     const npc = zone.map.npcs.find((n) => n.id === npcId);
@@ -11003,6 +11066,53 @@ export class GameWorld {
         return;
       }
 
+      if (obj.kind === 'dialogue_riddle') {
+        if (!doesQuestNpcMatch(sp.state, obj.npcId, npc.id)) return;
+        const chosen = obj.options.find((o) => o.id === riddleOptionId) ?? obj.options[0];
+        if (!chosen) return;
+        if (chosen.requiredItemId) {
+          const owned = getOwnedQuestOrBagItemCount(sp.state, chosen.requiredItemId);
+          if (owned < 1) {
+            const reqName = ITEM_TEMPLATES[chosen.requiredItemId]?.name ?? chosen.requiredItemId;
+            sp.send({
+              type: 'toast',
+              text: `You need 1× ${reqName} to choose that option!`,
+              tone: 'warning'
+            });
+            return;
+          }
+        }
+        if (!chosen.correct) {
+          sp.send({ type: 'toast', text: `${npc.name}: ${chosen.reply}`, tone: 'warning' });
+          return;
+        }
+        if (chosen.requiredItemId && chosen.consumeItem) {
+          this.consumeMaterial(sp.state, chosen.requiredItemId, 1);
+        }
+        this.grantQuestSpecItems(sp, zone, quest.onStageItems?.[stage.id], nowMs);
+        if (rec.stage + 1 >= quest.stages.length) {
+          sp.send({ type: 'toast', text: `${npc.name}: ${chosen.reply}`, tone: 'info' });
+          this.completeQuest(sp, zone, quest, nowMs);
+        } else {
+          rec.stage += 1;
+          sp.state.quests[quest.id] = rec;
+          const autoToasts = this.autoSatisfyPreCompletedStages(sp);
+          sp.dirtySave = true;
+          const nextStage = quest.stages[rec.stage];
+          sp.send({ type: 'toast', text: `${npc.name}: ${chosen.reply}`, tone: 'info' });
+          sp.send({
+            type: 'toast',
+            text: `Quest Updated (${quest.name}): ${nextStage.objectiveLabel}`,
+            tone: 'success'
+          });
+          for (const t of autoToasts) {
+            sp.send({ type: 'toast', text: t.text, tone: t.tone });
+          }
+          this.sendZoneSnapshotToPlayer(sp, nowMs);
+        }
+        return;
+      }
+
       if (obj.kind === 'deliver_item') {
         if (!doesQuestNpcMatch(sp.state, obj.npcId, npc.id)) return;
         const owned = getOwnedQuestOrBagItemCount(sp.state, obj.itemTemplateId);
@@ -11013,11 +11123,13 @@ export class GameWorld {
         if (obj.consume !== false) {
           this.consumeMaterial(sp.state, obj.itemTemplateId, obj.count);
         }
+        this.grantQuestSpecItems(sp, zone, quest.onStageItems?.[stage.id], nowMs);
         if (rec.stage + 1 >= quest.stages.length) {
           this.completeQuest(sp, zone, quest, nowMs);
         } else {
           rec.stage += 1;
           sp.state.quests[quest.id] = rec;
+          const autoToasts = this.autoSatisfyPreCompletedStages(sp);
           sp.dirtySave = true;
           const nextStage = quest.stages[rec.stage];
           sp.send({ type: 'toast', text: `${npc.name}: ${obj.npcReply}`, tone: 'info' });
@@ -11026,10 +11138,133 @@ export class GameWorld {
             text: `Quest Updated (${quest.name}): ${nextStage.objectiveLabel}`,
             tone: 'success'
           });
+          for (const t of autoToasts) {
+            sp.send({ type: 'toast', text: t.text, tone: t.tone });
+          }
           this.sendZoneSnapshotToPlayer(sp, nowMs);
         }
       }
     }
+  }
+
+  private handleInteractQuestProp(sp: ServerPlayer, propId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const prop = QUEST_WORLD_PROP_BY_ID[propId];
+    if (!prop || prop.zoneId !== zone.id) return;
+    if (chebyshevDistance(sp.state.x, sp.state.y, prop.x, prop.y) > 3) {
+      sp.send({ type: 'toast', text: `Move closer to inspect ${prop.name}.`, tone: 'warning' });
+      return;
+    }
+
+    sp.state.dir = this.directionToward(sp.state.x, sp.state.y, prop.x, prop.y);
+
+    // Find an active OSRS quest stage hook matching this prop
+    const activeHook = prop.hooks.find((h) => {
+      const rec = getQuestProgress(sp.state, h.questId);
+      if (rec.status !== 'in_progress') return false;
+      const def = QUEST_DEFINITIONS[h.questId];
+      return def?.stages[rec.stage]?.id === h.stageId;
+    });
+
+    if (!activeHook) {
+      sp.send({ type: 'toast', text: `${prop.name}: ${prop.examineText}`, tone: 'info' });
+      return;
+    }
+
+    if (activeHook.reqSkill && activeHook.reqSkillLevel) {
+      const curSkillLvl = sp.state.skills[activeHook.reqSkill]?.level ?? 1;
+      if (curSkillLvl < activeHook.reqSkillLevel) {
+        sp.send({
+          type: 'toast',
+          text: activeHook.missingHint ?? `Requires ${activeHook.reqSkill} Lv.${activeHook.reqSkillLevel}.`,
+          tone: 'warning'
+        });
+        return;
+      }
+    }
+
+    const reqPrimaryQty = Math.max(1, activeHook.requiredItemQty ?? 1);
+    if (activeHook.requiredItemId) {
+      const ownedPrimary = getOwnedQuestOrBagItemCount(sp.state, activeHook.requiredItemId);
+      if (ownedPrimary < reqPrimaryQty) {
+        sp.send({
+          type: 'toast',
+          text:
+            activeHook.missingHint ??
+            `You need ${reqPrimaryQty}× ${ITEM_TEMPLATES[activeHook.requiredItemId]?.name ?? activeHook.requiredItemId}.`,
+          tone: 'warning'
+        });
+        return;
+      }
+    }
+
+    const reqSecondaryQty = Math.max(1, activeHook.secondaryItemQty ?? 1);
+    if (activeHook.secondaryItemId) {
+      const ownedSecondary = getOwnedQuestOrBagItemCount(sp.state, activeHook.secondaryItemId);
+      if (ownedSecondary < reqSecondaryQty) {
+        sp.send({
+          type: 'toast',
+          text:
+            activeHook.missingHint ??
+            `You need ${reqSecondaryQty}× ${ITEM_TEMPLATES[activeHook.secondaryItemId]?.name ?? activeHook.secondaryItemId}.`,
+          tone: 'warning'
+        });
+        return;
+      }
+    }
+
+    if (activeHook.consumeItems) {
+      if (activeHook.requiredItemId) {
+        this.consumeMaterial(sp.state, activeHook.requiredItemId, reqPrimaryQty);
+      }
+      if (activeHook.secondaryItemId) {
+        this.consumeMaterial(sp.state, activeHook.secondaryItemId, reqSecondaryQty);
+      }
+    }
+
+    if (activeHook.grantItemId && ITEM_TEMPLATES[activeHook.grantItemId]) {
+      const grantTpl = ITEM_TEMPLATES[activeHook.grantItemId];
+      const grantQty = Math.max(1, activeHook.grantItemQty ?? 1);
+      if (grantTpl.kind === 'quest') {
+        if (getOwnedQuestOrBagItemCount(sp.state, grantTpl.id) < grantQty) {
+          this.addQuestItem(sp.state, {
+            id: grantTpl.id,
+            templateId: grantTpl.id,
+            questId: activeHook.questId,
+            name: grantTpl.name,
+            description: grantTpl.description,
+            icon: grantTpl.icon,
+            quantity: grantQty
+          });
+        }
+      } else {
+        const inst = createItemInstance(grantTpl.id, { id: generateId(), quantity: grantQty, rng: this.rng });
+        if (!this.addItemToInventory(sp.state, inst)) {
+          this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: inst, rarity: inst.rarity, label: inst.name }, nowMs);
+        }
+      }
+    }
+
+    if (activeHook.setFlag) {
+      if (!sp.state.questFlags) sp.state.questFlags = {};
+      sp.state.questFlags[activeHook.setFlag] = true;
+    }
+
+    this.emitEffect(zone.id, {
+      kind: 'skillup',
+      fromX: prop.x,
+      fromY: prop.y,
+      toX: prop.x,
+      toY: prop.y - 0.5,
+      text: activeHook.effectText,
+      color: activeHook.effectColor,
+      timestamp: nowMs
+    });
+    sp.send({ type: 'toast', text: activeHook.toastText, tone: 'success' });
+
+    sp.dirtySave = true;
+    this.dispatchQuestEvent(sp, zone, { kind: 'prop_interacted', propId: prop.id }, nowMs);
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private completeQuest(sp: ServerPlayer, zone: ZoneRuntime, quest: QuestDefinition, nowMs: number): void {
@@ -11042,6 +11277,16 @@ export class GameWorld {
       startedAt: prev?.startedAt ?? nowMs,
       completedAt: nowMs
     };
+    if (Array.isArray(sp.state.questItems) && sp.state.questItems.length > 0) {
+      const stageGrantedIds = new Set(
+        Object.values(quest.onStageItems ?? {})
+          .flat()
+          .map((s) => s.templateId)
+      );
+      sp.state.questItems = sp.state.questItems.filter(
+        (qi) => qi.questId !== quest.id && !(qi.templateId && stageGrantedIds.has(qi.templateId))
+      );
+    }
     removeTrackedQuest(sp.state, quest.id);
     if (
       quest.nextQuestId &&
@@ -14121,7 +14366,8 @@ export class GameWorld {
         recipe.reqLevel,
         zone.id,
         hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth'),
-        sess.stationTier
+        sess.stationTier,
+        hasBakersHearthMitts(sp.state)
       );
       const burnt = burnChance > 0 && this.rng() < burnChance ? 1 : 0;
       const succeeded = burnt === 0 ? 1 : 0;
@@ -22685,6 +22931,7 @@ export class GameWorld {
         expiresAt: a.expiresAt
       }));
 
+    const viewerState = viewerPlayerId ? this.players.get(viewerPlayerId)?.state : undefined;
     return {
       zoneId: zone.id,
       zoneName: zone.map.name,
@@ -22700,6 +22947,7 @@ export class GameWorld {
       obelisks: zone.obelisks,
       shrines: zone.shrines,
       resourceNodes: zone.resourceNodes.map((n) => ({ ...n })),
+      questProps: this.buildQuestPropsForPlayer(zone.id, viewerState),
       pqBonusChests: zone.pqBonusChests,
       groundAuras,
       pq,
@@ -22708,6 +22956,34 @@ export class GameWorld {
       worldBoss: this.buildWorldBossStatus(viewerPlayerId, nowMs),
       miniEvent: this.getMiniWorldEventStatus(nowMs)
     };
+  }
+
+  private buildQuestPropsForPlayer(zoneId: string, player?: PlayerState): QuestPropSnapshot[] {
+    const defs = getQuestWorldPropsForZone(zoneId);
+    if (defs.length === 0) return [];
+    const activePropIds = new Set<string>();
+    if (player?.quests) {
+      for (const [questId, rec] of Object.entries(player.quests)) {
+        if (rec.status !== 'in_progress') continue;
+        const def = QUEST_DEFINITIONS[questId];
+        const obj = def?.stages[rec.stage]?.objective;
+        if (obj?.kind === 'inspect_prop') {
+          activePropIds.add(obj.propId);
+        }
+      }
+    }
+    return defs.map((p) => {
+      const stateTag = p.stateFlag && player?.questFlags?.[p.stateFlag] ? p.stateTagWhenSet : undefined;
+      return {
+        id: p.id,
+        x: p.x,
+        y: p.y,
+        name: p.name,
+        visualKind: p.visualKind,
+        activeForQuest: activePropIds.has(p.id),
+        ...(stateTag ? { stateTag } : {})
+      };
+    });
   }
 
   private computeHeavySelfSig(s: PlayerState): string {
@@ -22728,6 +23004,13 @@ export class GameWorld {
           .map(([k, q]) => `${k}:${q.status}:${q.stage}:${Object.values(q.counters ?? {}).join('.')}`)
           .join(',')
       : '';
+    const questFlagsSig = s.questFlags
+      ? Object.entries(s.questFlags)
+          .filter(([, v]) => Boolean(v))
+          .map(([k]) => k)
+          .sort()
+          .join(',')
+      : '';
     const buybackSig = (s.buybackItems ?? []).map((b) => `${b.item.id}:${b.soldPrice}`).join(',');
     const loadoutsSig = (s.loadouts ?? [])
       .map((l) => (l ? `${l.name}:${Object.entries(l.equipmentIds ?? {}).map(([sl, id]) => `${sl}=${id}`).join('.')}:${l.activeActionBar ?? 0}` : ''))
@@ -22739,7 +23022,7 @@ export class GameWorld {
       ? `${s.townBoard.dateKey}:${s.townBoard.completedToday}:${s.townBoard.dailyChestClaimed ? 1 : 0}:${s.townBoard.streak}:${s.townBoard.activeContracts.map((c) => `${c.id}=${c.progress}/${c.claimed ? 1 : 0}`).join(',')}:${s.townBoard.claimedIds.length}`
       : '';
     const diarySig = `${(s.claimedDiaries ?? []).join(',')}:${JSON.stringify(s.diaryStats ?? {})}`;
-    return `${bankSig}|${sharedSig}|${clogSig}|${bestiarySig}|${questsSig}|${buybackSig}|${loadoutsSig}|${bountySig}|${townBoardSig}|${diarySig}`;
+    return `${bankSig}|${sharedSig}|${clogSig}|${bestiarySig}|${questsSig}|${questFlagsSig}|${buybackSig}|${loadoutsSig}|${bountySig}|${townBoardSig}|${diarySig}`;
   }
 
   private computeInvSig(s: PlayerState): string {
@@ -22847,6 +23130,7 @@ export class GameWorld {
       snapshot = {
         ...base,
         trial,
+        questProps: this.buildQuestPropsForPlayer(zone.id, sp.state),
         worldBoss: this.buildWorldBossStatus(sp.state.id, nowMs)
       };
     } else {
@@ -22876,6 +23160,9 @@ export class GameWorld {
     const miniEventSig = snapshot.miniEvent
       ? `${snapshot.miniEvent.id}:${snapshot.miniEvent.state}:${snapshot.miniEvent.endsAt}:${snapshot.miniEvent.nextStartsAt}`
       : 'none';
+    const questPropsSig = (snapshot.questProps ?? [])
+      .map((p) => `${p.id}:${p.activeForQuest ? 1 : 0}:${p.stateTag ?? ''}`)
+      .join(',');
 
     if (!tickCache) {
       // Direct action response: send full authoritative state and refresh delta signatures
@@ -22883,6 +23170,7 @@ export class GameWorld {
       sp.lastTickResourceNodesSig = resourceNodesSig;
       sp.lastTickWorldBossSig = worldBossSig;
       sp.lastTickMiniEventSig = miniEventSig;
+      sp.lastTickQuestPropsSig = questPropsSig;
       sp.lastTickPartiesSig = JSON.stringify(partiesList);
       sp.lastTickGuildSig = JSON.stringify(guildSnap);
       sp.lastTickFriendsSig = JSON.stringify(friendsList);
@@ -22956,6 +23244,7 @@ export class GameWorld {
         delete partial.collectionLog;
         delete partial.bestiaryKills;
         delete partial.quests;
+        delete partial.questFlags;
         delete partial.buybackItems;
         delete partial.loadouts;
         delete partial.dailyBounties;
@@ -23014,12 +23303,16 @@ export class GameWorld {
       if (sp.lastTickMiniEventSig === miniEventSig) {
         delete partialSnap.miniEvent;
       }
+      if (sp.lastTickQuestPropsSig === questPropsSig) {
+        delete partialSnap.questProps;
+      }
       snapshotPayload = partialSnap as ZoneSnapshot;
     }
     sp.lastTickZoneId = zone.id;
     sp.lastTickResourceNodesSig = resourceNodesSig;
     sp.lastTickWorldBossSig = worldBossSig;
     sp.lastTickMiniEventSig = miniEventSig;
+    sp.lastTickQuestPropsSig = questPropsSig;
 
     sp.send({
       type: 'state',

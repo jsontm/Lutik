@@ -947,6 +947,31 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawHeartcore24('caldera');
     case 'quest_meadow_slime_gel':
       return drawSlimeGel24('core');
+    // Wave 1 OSRS Adventure Quest Items & Unique Rewards
+    case 'bakers_hearth_mitts':
+      return drawGloves24('leather');
+    case 'archivist_spectacles':
+      return drawEyewear24('gilded');
+    case 'bellkeepers_charm':
+      return drawAmulet24('bronze');
+    case 'wraithbane_pendant':
+      return drawAmulet24('starlight');
+    case 'quest_item_dyed_scrap':
+      return drawCape24('gatherer');
+    case 'quest_item_grain_ledger':
+      return drawResetScroll24('ap');
+    case 'quest_item_cipher_page':
+      return drawResetScroll24('sp');
+    case 'quest_item_founders_signet':
+      return drawWarSigil24();
+    case 'quest_item_bell_clapper':
+      return drawIngotBar24('bronze');
+    case 'quest_item_sunleaf_oil':
+      return drawSlimeGel24('vial');
+    case 'quest_item_silver_stake':
+      return drawSword24('moonlit');
+    case 'quest_item_wraith_signet':
+      return drawRelicCrystal24('mirage');
     // Smithed Consumable & Craftable Endgame Gear
     case 'sharpening_whetstone':
       return drawWhetstone24();

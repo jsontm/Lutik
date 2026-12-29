@@ -19,7 +19,8 @@ export interface RpgDialogueBarCallbacks {
   onAction: (
     npcId: string,
     action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close' | 'tutorial_complete' | 'tutorial_skip',
-    questId?: string
+    questId?: string,
+    riddleOptionId?: string
   ) => void;
   onMarkNpcMet: (npcId: string) => void;
   onPlayUiTick?: () => void;
@@ -435,7 +436,7 @@ export class RpgDialogueBar {
         }
         const npcId = this.payload.npc.id;
         this.close();
-        this.callbacks.onAction(npcId, targetChoice.action, targetChoice.questId);
+        this.callbacks.onAction(npcId, targetChoice.action, targetChoice.questId, targetChoice.riddleOptionId);
         return;
       }
     }
@@ -487,7 +488,7 @@ export class RpgDialogueBar {
         return;
       }
       this.close();
-      this.callbacks.onAction(npcId, choice.action, choice.questId);
+      this.callbacks.onAction(npcId, choice.action, choice.questId, choice.riddleOptionId);
       return;
     }
 
@@ -715,7 +716,7 @@ export class RpgDialogueBar {
           this.markMetIfNeeded();
           const npcId = payload.npc.id;
           this.close();
-          this.callbacks.onAction(npcId, choice.action, choice.questId);
+          this.callbacks.onAction(npcId, choice.action, choice.questId, choice.riddleOptionId);
         });
       });
     }

@@ -234,12 +234,36 @@ export type QuestStageObjective =
       kind: 'buy_item_shop';
       count: number;
       targetName: string;
+    }
+  | {
+      kind: 'inspect_prop';
+      propId: string;
+      zoneId: string;
+      targetName: string;
+    }
+  | {
+      kind: 'dialogue_riddle';
+      npcId: string;
+      npcName: string;
+      zoneId: string;
+      prompt: string;
+      options: Array<{
+        id: string;
+        label: string;
+        correct: boolean;
+        reply: string;
+        requiredItemId?: string;
+        consumeItem?: boolean;
+      }>;
+      targetName: string;
     };
 
 export interface QuestStageDef {
   id: string;
   journalEntry: string; // Past/active OSRS journal line (struck through once completed)
   objectiveLabel: string; // Concise live objective prompt
+  /** Optional explicit direction revealed only if the player clicks "Show Hint" in the Quest Journal */
+  hintText?: string;
   objective: QuestStageObjective;
 }
 
@@ -278,6 +302,8 @@ export interface QuestDefinition {
   chapterLabel?: string;
   isGrindHunt?: boolean;
   isTutorialQuest?: boolean;
+  /** True for handcrafted OSRS-style story/mystery adventures with world props, riddles & clue-based journals */
+  isOsrsQuest?: boolean;
   nextQuestId?: string;
   questPoints: number;
   shortSummary: string;
@@ -4937,6 +4963,499 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: ['1 Quest Point & 500 Hero XP', '2× Starlight Stone & 150 Gold', 'Familiar with all 4 Valenhold Services']
     },
     completionSummary: 'You toured Valenhold’s Pet Sanctuary, Royal Bank, Forge, and Grand Library!'
+  },
+
+  // ==================== WAVE 1 OSRS-STYLE HEARTLAND ADVENTURE QUESTS ====================
+  quest_osrs_missing_grain_ledger: {
+    id: 'quest_osrs_missing_grain_ledger',
+    order: 2.1,
+    name: 'The Missing Grain Ledger',
+    difficulty: 'novice',
+    category: 'story',
+    storyLine: 'side',
+    isOsrsQuest: true,
+    questPoints: 1,
+    shortSummary:
+      "Baker Hilda's royal grain ledger vanished overnight—search the Old Millhouse, outsmart or bribe a sneaky goblin lookout, and recover the accounts.",
+    startNpcId: 'npc_baker_hilda',
+    startNpcName: 'Baker Hilda',
+    startZoneId: 'valenhold_bakery',
+    startLocationHint: "Valenhold Haven — Hilda's Hearth & Bakery (East Gate)",
+    startHint: "Step inside Hilda's Hearth & Bakery near Valenhold's East Gate and ask Baker Hilda why her ovens are quiet.",
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        "Oh, thank goodness! Someone pilfered my Royal Grain Ledger last night—yet the bakery door wasn't even forced! Only flour-dusted prints leading out the East Gate toward the Old Mill...",
+      acceptLabel: 'I’ll track down your grain ledger, Hilda!',
+      acceptedReply:
+        "Bless you! Start inside the Old Millhouse out in Whispering Meadows—if anyone rifled through our grain sacks, they left a clue behind."
+    },
+    stages: [
+      {
+        id: 'search_mill_sacks',
+        journalEntry:
+          "Baker Hilda's grain ledger vanished without a broken lock. She spotted flour prints heading out the East Gate toward the Old Millhouse in Whispering Meadows.",
+        objectiveLabel: 'Search the Torn Flour Sacks inside the Old Millhouse',
+        hintText: 'Leave Valenhold through the East Gate into Whispering Meadows, enter the Old Millhouse just west of Miller Tobias, and click the Torn Flour Sacks in the northwest corner.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_mill_torn_sacks',
+          zoneId: 'meadows_old_mill',
+          targetName: 'Torn Flour Sacks'
+        }
+      },
+      {
+        id: 'confront_goblin_snag',
+        journalEntry:
+          'I pulled a flour-dusted Torn Green Hood Scrap from the mill sacks! A sneaky goblin lookout must be skulking right behind the Old Mill outside.',
+        objectiveLabel: 'Confront Sneaky Snag outside the Old Mill',
+        hintText: 'Step back outside the Old Millhouse and speak to Sneaky Snag lurking just west of the mill walls. Bring a Grilled Silver Perch to bribe him—or bluff him with the Valenhold Watch!',
+        objective: {
+          kind: 'dialogue_riddle',
+          npcId: 'npc_goblin_snag',
+          npcName: 'Sneaky Snag',
+          zoneId: 'meadows',
+          prompt:
+            "Ack—human! Snag didn't steal no shiny bakery book! Just—er—sniffing fresh wheat! What do you want with Snag?",
+          options: [
+            {
+              id: 'bribe_perch',
+              label: 'Offer him a warm Grilled Silver Perch for the truth',
+              correct: true,
+              requiredItemId: 'grilled_perch',
+              consumeItem: true,
+              reply:
+                "Ooh, crispy river perch!! *chomp* Deal! Snag stuffed the boring paper book under the LOOSE FLOORBOARD on the east side inside the Old Millhouse!"
+            },
+            {
+              id: 'bluff_watch',
+              label: 'Hold up the Torn Green Hood Scrap: "The Valenhold Watch already has your scent—spill it!"',
+              correct: true,
+              reply:
+                "Eek! Don't call the tall iron-hats! Snag only wanted a flour loaf, not numbers! I shoved the ledger under the LOOSE OAK FLOORBOARD inside the Old Millhouse!"
+            },
+            {
+              id: 'accuse_blindly',
+              label: 'Shout: "Empty your pockets right now, goblin!"',
+              correct: false,
+              reply:
+                "Hehehe! Pockets got nothing but beetles and lint! Try thinking a bit sharper—or bring Snag something tasty!"
+            }
+          ],
+          targetName: 'Sneaky Snag'
+        }
+      },
+      {
+        id: 'recover_ledger',
+        journalEntry:
+          "Sneaky Snag confessed he hid Hilda's book beneath a loose oak floorboard on the east side inside the Old Millhouse.",
+        objectiveLabel: 'Pry up the Loose Oak Floorboard inside the Old Millhouse',
+        hintText: 'Go back inside the Old Millhouse and click the Loose Oak Floorboard along the east grain wall to recover Hilda’s Grain Ledger.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_mill_loose_board',
+          zoneId: 'meadows_old_mill',
+          targetName: 'Loose Oak Floorboard'
+        }
+      },
+      {
+        id: 'return_ledger_hilda',
+        journalEntry:
+          "I recovered Hilda's Royal Grain Ledger from under the loose millhouse floorboard! I should bring it back to Baker Hilda in Valenhold.",
+        objectiveLabel: "Deliver Hilda's Royal Grain Ledger to Baker Hilda",
+        hintText: "Return to Valenhold Haven, enter Hilda's Hearth & Bakery near the East Gate, and hand the ledger back to Baker Hilda.",
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_baker_hilda',
+          itemTemplateId: 'quest_item_grain_ledger',
+          count: 1,
+          buttonLabel: "Hand over Hilda's Royal Grain Ledger",
+          missingHint: "You still need Hilda's Royal Grain Ledger from under the loose floorboard in the Old Millhouse.",
+          npcReply:
+            "Every single flour tally is still legible—even with a smudge of goblin dust! Take my spare Baker's Hearth Mitts; you'll barely ever scorch a dish again!"
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 120,
+      xp: 250,
+      skillXp: { cooking: 320 },
+      items: [{ templateId: 'bakers_hearth_mitts', quantity: 1 }],
+      summaryLines: [
+        '1 Quest Point • 250 Hero XP • +320 Cooking XP',
+        "Baker's Hearth Mitts (-10% Cooking burn chance!)",
+        '120 Gold'
+      ]
+    },
+    completionSummary:
+      "You solved the Old Mill flour mystery, recovered Baker Hilda's Royal Grain Ledger, and earned Baker's Hearth Mitts (-10% burn chance)!"
+  },
+
+  quest_osrs_whispers_in_stacks: {
+    id: 'quest_osrs_whispers_in_stacks',
+    order: 2.2,
+    name: 'Whispers in the Stacks',
+    difficulty: 'novice',
+    category: 'story',
+    storyLine: 'side',
+    isOsrsQuest: true,
+    questPoints: 1,
+    shortSummary:
+      "Search Valenhold Grand Library's eastern archives, answer Archivist Aldous's Founder's Riddle, inspect the Royal Bank's ledgers, and unearth a hidden signet in Whisperwood.",
+    startNpcId: 'npc_librarian',
+    startNpcName: 'Archivist Aldous',
+    startZoneId: 'valenhold_library',
+    startLocationHint: 'Valenhold Haven — Grand Library (Southeast Square)',
+    startHint: 'Enter Valenhold Grand Library in the southeast square and ask Archivist Aldous about the Founder’s Cipher.',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        "Ah, a curious mind! I've been restoring the First Charter of Valenhold, and its margins speak of a hidden Founder's Signet—if only the matching cipher page hadn't slipped behind our eastern stacks.",
+      acceptLabel: 'I’ll search the eastern stacks and follow the cipher!',
+      acceptedReply:
+        'Splendid! Comb through the Eastern Archive Stacks right here in the library, then bring whatever parchment you unearth back to my lectern.'
+    },
+    stages: [
+      {
+        id: 'search_library_stacks',
+        journalEntry:
+          "Archivist Aldous suspects the missing half of the Founder's Cipher slipped behind the Eastern Archive Stacks inside Valenhold Grand Library.",
+        objectiveLabel: 'Search the Eastern Archive Stacks in Valenhold Grand Library',
+        hintText: 'Walk over to the northeast shelves inside Valenhold Grand Library and click the Eastern Archive Stacks.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_library_eastern_stacks',
+          zoneId: 'valenhold_library',
+          targetName: 'Eastern Archive Stacks'
+        }
+      },
+      {
+        id: 'solve_aldous_riddle',
+        journalEntry:
+          "I found the Torn Founder's Cipher! Its inked verse poses a riddle about where the founder's key note is kept inside Valenhold.",
+        objectiveLabel: "Answer Archivist Aldous's Founder's Riddle",
+        hintText: 'Speak with Archivist Aldous and pick the building in Valenhold that guards every coin with iron and ink (Valenhold Royal Bank).',
+        objective: {
+          kind: 'dialogue_riddle',
+          npcId: 'npc_librarian',
+          npcName: 'Archivist Aldous',
+          zoneId: 'valenhold_library',
+          prompt:
+            'Listen closely to the cipher’s verse: "I guard every coin without lifting a sword, keep the city’s promise in iron and ink, and weigh honest gold behind brass bars." Where did the Founders record their secret?',
+          options: [
+            {
+              id: 'riddle_forge',
+              label: "Inside Orin's Grand Foundry, beneath the bellows.",
+              correct: false,
+              reply:
+                'Hmm—plenty of iron there, true, but Orin guards hammers, not every coin behind brass bars! Read the verse once more.'
+            },
+            {
+              id: 'riddle_bank',
+              label: 'Inside Valenhold Royal Bank, in the Royal Vault Manifest!',
+              correct: true,
+              reply:
+                'Brilliant deduction! Iron vault doors, brass teller bars, and ink-bound treasury ledgers! Head into Valenhold Royal Bank and inspect the Royal Vault Manifest on the west desk.'
+            },
+            {
+              id: 'riddle_tavern',
+              label: "Inside the Adventurers' Hall Tavern, behind the spice rack.",
+              correct: false,
+              reply:
+                'Ha! The tavern keeps fine stews, not the city’s gold behind brass bars. Give the riddle another thought!'
+            }
+          ],
+          targetName: 'Archivist Aldous'
+        }
+      },
+      {
+        id: 'inspect_bank_manifest',
+        journalEntry:
+          'Archivist Aldous confirmed the riddle points to Valenhold Royal Bank. I should examine the Royal Vault Manifest Desk inside the bank lobby.',
+        objectiveLabel: 'Inspect the Royal Vault Manifest Desk inside Valenhold Royal Bank',
+        hintText: 'Enter Valenhold Royal Bank on the west side of the plaza and click the Royal Vault Manifest Desk along the west lobby wall.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_bank_manifest',
+          zoneId: 'valenhold_bank',
+          targetName: 'Royal Vault Manifest Desk'
+        }
+      },
+      {
+        id: 'search_hollow_stump',
+        journalEntry:
+          'A hidden margin note in the bank manifest reads: "Signet buried beneath the carved hollow stump across the Whisperwood stream."',
+        objectiveLabel: 'Search the Mossy Carved Stump in Whisperwood Grove',
+        hintText: 'Leave Valenhold via the North-East road into Whisperwood Grove, cross toward the Silver Stream clearing around (37, 19), and click the Mossy Carved Stump.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_whisperwood_hollow_stump',
+          zoneId: 'whisperwood',
+          targetName: 'Mossy Carved Stump'
+        }
+      },
+      {
+        id: 'return_signet_aldous',
+        journalEntry:
+          "I unearthed the Valenhold Founder's Signet from inside the hollow stump in Whisperwood! Archivist Aldous will be thrilled to see it.",
+        objectiveLabel: "Bring the Valenhold Founder's Signet to Archivist Aldous",
+        hintText: 'Return to Valenhold Grand Library and deliver the Valenhold Founder’s Signet to Archivist Aldous.',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_librarian',
+          itemTemplateId: 'quest_item_founders_signet',
+          count: 1,
+          buttonLabel: "Present the Valenhold Founder's Signet",
+          missingHint: "You still need the Valenhold Founder's Signet from the Mossy Carved Stump in Whisperwood Grove.",
+          npcReply:
+            'By the First Charter—the brass crest is untouched by time! You have the keen eye of a true scholar. Please, accept my brass-rimmed Archivist’s Reading Spectacles!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 150,
+      xp: 350,
+      skillXp: { runecrafting: 350 },
+      items: [{ templateId: 'archivist_spectacles', quantity: 1 }],
+      summaryLines: [
+        '1 Quest Point • 350 Hero XP • +350 Runecrafting XP',
+        "Archivist's Reading Spectacles (+7 MAG, +30 MP)",
+        '150 Gold'
+      ]
+    },
+    completionSummary:
+      "You decoded the Founder's Cipher across Valenhold's Library, Royal Bank, and Whisperwood Grove, earning Archivist's Reading Spectacles!"
+  },
+
+  quest_osrs_silent_bell: {
+    id: 'quest_osrs_silent_bell',
+    order: 2.3,
+    name: 'The Silent Bell of Mirrorlake',
+    difficulty: 'novice',
+    category: 'story',
+    storyLine: 'side',
+    isOsrsQuest: true,
+    questPoints: 2,
+    shortSummary:
+      "Help Net-Mender Finn restore Mirrorlake's broken fog-bell by studying Orin's foundry blueprints, casting a Tempered Bell Clapper, and ringing the bell across the water.",
+    startNpcId: 'npc_finn_boathouse',
+    startNpcName: 'Net-Mender Finn',
+    startZoneId: 'mirrorlake_boathouse',
+    startLocationHint: "Mirrorlake Shores — Barnaby's Boathouse Interior",
+    startHint: "Head west from Valenhold to Mirrorlake Shores, step inside Barnaby's Boathouse, and talk to Net-Mender Finn.",
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        "Hear how quiet the pier is? Last winter's ice-gale snapped the iron tongue right out of Mirrorlake's Fog-Bell! When evening mist rolls off the water, skiffs can't find the dock.",
+      acceptLabel: 'I’ll forge a new clapper and get the fog-bell ringing!',
+      acceptedReply:
+        "You're a lifesaver! Orin cast the original bell in Valenhold's Grand Foundry—head inside his smithy and read his Foundry Blueprints to see what metal it needs."
+    },
+    stages: [
+      {
+        id: 'read_forge_blueprints',
+        journalEntry:
+          "Mirrorlake's Fog-Bell lost its clapper in a gale. Net-Mender Finn says Orin kept the bell's original alloy blueprints inside Valenhold's Grand Foundry.",
+        objectiveLabel: "Inspect Orin's Foundry Blueprints inside Valenhold Forge",
+        hintText: "Enter Orin's Grand Smithy & Foundry in northwest Valenhold and click Orin's Foundry Blueprints beside the west coal bin.",
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_forge_ledger',
+          zoneId: 'valenhold_forge',
+          targetName: "Orin's Foundry Blueprints"
+        }
+      },
+      {
+        id: 'cast_bell_clapper',
+        journalEntry:
+          "Orin's blueprints call for 2× Copper Ore and 1× Oak Log poured into his Bell Casting Mold beside the quench trough inside the Foundry.",
+        objectiveLabel: 'Cast the Tempered Bell Clapper at the Bell Casting Mold (2× Copper Ore, 1× Oak Log)',
+        hintText: 'Carry 2× Copper Ore (mined in Ironpeak Quarry or Whispering Meadows) and 1× Oak Log, then click the Bell Casting Mold near the east quench trough inside Valenhold Forge.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_forge_quench_mold',
+          zoneId: 'valenhold_forge',
+          targetName: 'Bell Casting Mold'
+        }
+      },
+      {
+        id: 'mount_pier_bell',
+        journalEntry:
+          'I poured and quenched a gleaming Tempered Bell Clapper! Now I should carry it back to Mirrorlake Shores and fit it into the Cracked Fog-Bell on the East Pier.',
+        objectiveLabel: 'Mount & ring the Mirrorlake Fog-Bell on East Pier',
+        hintText: 'Travel west from Valenhold to Mirrorlake Shores, walk onto the East Pier, and click the Mirrorlake Fog-Bell to bolt the clapper in and ring it.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_mirrorlake_bell',
+          zoneId: 'mirrorlake',
+          targetName: 'Mirrorlake Fog-Bell'
+        }
+      },
+      {
+        id: 'report_finn_bell',
+        journalEntry:
+          'The Fog-Bell rang out clear and true across Mirrorlake! I should step back inside the Boathouse and tell Net-Mender Finn.',
+        objectiveLabel: 'Tell Net-Mender Finn inside Mirrorlake Boathouse',
+        hintText: "Enter Barnaby's Boathouse on the north shore of Mirrorlake and speak with Net-Mender Finn.",
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_finn_boathouse',
+          buttonLabel: 'Mirrorlake’s Fog-Bell rings true again!',
+          npcReply:
+            'I heard that chime rattle every oar on the rack! Every angler on the lake owes you one—wear this Bellkeeper’s Brass Lure cut from the leftover bell bronze!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 220,
+      xp: 450,
+      skillXp: { fishing: 400, smithing: 350 },
+      items: [{ templateId: 'bellkeepers_charm', quantity: 1 }],
+      summaryLines: [
+        '2 Quest Points • 450 Hero XP • +400 Fishing & +350 Smithing XP',
+        "Bellkeeper's Brass Lure (Unique Amulet)",
+        '220 Gold'
+      ]
+    },
+    completionSummary:
+      "You cast a new Tempered Bell Clapper in Orin's Foundry and restored Mirrorlake's Fog-Bell, earning the Bellkeeper's Brass Lure!"
+  },
+
+  quest_osrs_shadow_of_briar: {
+    id: 'quest_osrs_shadow_of_briar',
+    order: 2.4,
+    name: 'Shadow of the Briar',
+    difficulty: 'intermediate',
+    category: 'combat',
+    storyLine: 'side',
+    isOsrsQuest: true,
+    questPoints: 2,
+    shortSummary:
+      "A classic wraith-hunt: bless Sunleaf Oil in Valenhold's Sanctuary Apothecary, have Orin forge a Silvered Briar Stake, kindle the Ward Brazier inside Briarwood Ruined Chapel, and banish Lord Malrik.",
+    startNpcId: 'npc_herbalist_maren',
+    startNpcName: 'Herbalist Maren',
+    startZoneId: 'valenhold_sanctuary',
+    startLocationHint: 'Valenhold Haven — Sanctuary Apothecary Interior',
+    startHint: 'Enter the Sanctuary Apothecary in northeast Valenhold and speak with Herbalist Maren about the cursed chapel in Briarwood.',
+    requirements: {
+      minLevel: 5
+    },
+    acceptDialogue: {
+      greeting:
+        "Thank the light you're here—a cold violet mist has settled over the old Ruined Chapel deep in Briarwood Thicket. Woodcutters whisper that Lord Malrik's wraith has woken, and ordinary iron barely scratches him!",
+      acceptLabel: 'Tell me how to break his ward—I’ll banish him!',
+      acceptedReply:
+        'Bring 1× Sunleaf Herb to our Consecrated Herbal Mortar right here in the Apothecary to press Sunleaf Oil. Orin in the Foundry can bind that oil onto a Silvered Briar Stake!'
+    },
+    stages: [
+      {
+        id: 'brew_sunleaf_oil',
+        journalEntry:
+          "Herbalist Maren warned that ordinary steel barely harms Lord Malrik's shadow ward. First, I need to press 1× Sunleaf Herb in the Consecrated Herbal Mortar inside Valenhold's Sanctuary Apothecary.",
+        objectiveLabel: 'Press Consecrated Sunleaf Oil at the Sanctuary Mortar (1× Sunleaf Herb)',
+        hintText: 'Forage 1× Sunleaf Herb beside Valenhold or Whispering Meadows waterbanks, then click the Consecrated Herbal Mortar inside Valenhold Sanctuary Apothecary.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_sanctuary_mortar',
+          zoneId: 'valenhold_sanctuary',
+          targetName: 'Consecrated Herbal Mortar'
+        }
+      },
+      {
+        id: 'orin_silver_stake',
+        journalEntry:
+          "I pressed a vial of Consecrated Sunleaf Oil! Now I should take it to Orin the Forgemaster inside Valenhold's Grand Foundry to coat a Silvered Briar Stake.",
+        objectiveLabel: 'Bring Consecrated Sunleaf Oil to Orin the Forgemaster',
+        hintText: "Enter Orin's Grand Smithy & Foundry in northwest Valenhold and hand the Consecrated Sunleaf Oil to Orin.",
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_blacksmith',
+          itemTemplateId: 'quest_item_sunleaf_oil',
+          count: 1,
+          buttonLabel: 'Have Orin anoint a Silvered Briar Stake',
+          missingHint: 'You need Consecrated Sunleaf Oil from the Sanctuary Apothecary mortar first.',
+          npcReply:
+            "Hoo—listen to that silver hiss in Sunleaf Oil! Take this Silvered Briar Stake and pack an Oak Log to light the Chapel's Ancient Ward Brazier before you strike Malrik!"
+        }
+      },
+      {
+        id: 'light_chapel_brazier',
+        journalEntry:
+          "Orin forged me a Silvered Briar Stake! I should travel east into Briarwood Thicket, enter the Ruined Chapel, and kindle its Ancient Ward Brazier with 1× Oak Log to shatter Malrik's shadow veil.",
+        objectiveLabel: 'Light the Ancient Ward Brazier inside Briarwood Ruined Chapel (1× Oak Log)',
+        hintText: 'Travel east through Whispering Meadows into Briarwood Thicket, enter the Briarwood Ruined Chapel in the north clearing, and click the Ancient Ward Brazier while carrying 1× Oak Log.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_chapel_ward_brazier',
+          zoneId: 'briarwood_chapel',
+          targetName: 'Ancient Ward Brazier'
+        }
+      },
+      {
+        id: 'defeat_briar_wraith',
+        journalEntry:
+          "The golden Ward Brazier blazes inside Briarwood Ruined Chapel and Malrik's shadow shroud is broken! Now I must banish Lord Malrik, the Briar Wraith!",
+        objectiveLabel: 'Defeat Lord Malrik, the Briar Wraith inside Briarwood Ruined Chapel',
+        hintText: 'Fight and defeat Lord Malrik inside Briarwood Ruined Chapel (your Silvered Briar Stake & lit Ward Brazier deal heavy bonus damage against him!).',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'briar_wraith_boss',
+          zoneId: 'briarwood_chapel',
+          count: 1,
+          targetName: 'Lord Malrik, the Briar Wraith'
+        }
+      },
+      {
+        id: 'claim_chapel_reliquary',
+        journalEntry:
+          'Lord Malrik dissolved into violet ash! I should inspect the Cracked Silver Reliquary at the chapel altar to retrieve his signet as proof.',
+        objectiveLabel: 'Inspect the Cracked Silver Reliquary inside Briarwood Ruined Chapel',
+        hintText: 'Walk north to the altar inside Briarwood Ruined Chapel and click the Cracked Silver Reliquary.',
+        objective: {
+          kind: 'inspect_prop',
+          propId: 'prop_chapel_reliquary',
+          zoneId: 'briarwood_chapel',
+          targetName: 'Cracked Silver Reliquary'
+        }
+      },
+      {
+        id: 'return_maren_signet',
+        journalEntry:
+          "I claimed Malrik's Shattered Signet from the chapel reliquary. I should return to Herbalist Maren in Valenhold's Sanctuary Apothecary.",
+        objectiveLabel: "Deliver Malrik's Shattered Signet to Herbalist Maren",
+        hintText: "Return to Valenhold Sanctuary Apothecary and deliver Malrik's Shattered Signet to Herbalist Maren.",
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_herbalist_maren',
+          itemTemplateId: 'quest_item_wraith_signet',
+          count: 1,
+          buttonLabel: "Present Malrik's Shattered Signet",
+          missingHint: "You still need Malrik's Shattered Signet from the altar reliquary inside Briarwood Ruined Chapel.",
+          npcReply:
+            'The thicket breathes easy once more! Take this Wraithbane Sanctuary Pendant—every herbalist and traveler on the Briarwood road is in your debt.'
+        }
+      }
+    ],
+    onStageItems: {
+      orin_silver_stake: [{ templateId: 'quest_item_silver_stake', quantity: 1 }]
+    },
+    rewards: {
+      questPoints: 2,
+      gold: 350,
+      xp: 800,
+      skillXp: { herblore: 500 },
+      items: [{ templateId: 'wraithbane_pendant', quantity: 1 }],
+      summaryLines: [
+        '2 Quest Points • 800 Hero XP • +500 Herblore XP',
+        'Wraithbane Sanctuary Pendant (Rare Amulet)',
+        '350 Gold'
+      ]
+    },
+    completionSummary:
+      'You blessed Sunleaf Oil, anointed a Silvered Briar Stake, kindled the Chapel Ward Brazier, and banished Lord Malrik from Briarwood!'
   }
 };
 
@@ -5012,7 +5531,11 @@ export const QUEST_ITEM_DROP_RULES: QuestItemDropRule[] = [
 
 export const QUEST_LIST: QuestDefinition[] = Object.values(QUEST_DEFINITIONS).sort((a, b) => a.order - b.order);
 
-export const TOTAL_QUEST_POINTS = QUEST_LIST.reduce((sum, q) => sum + q.questPoints, 0);
+/** Only true Quests (excluding Starfall Tutorial & repeatable/standing Board Tasks) award Quest Points. */
+export const TOTAL_QUEST_POINTS = QUEST_LIST.reduce(
+  (sum, q) => sum + (q.isTutorialQuest || q.isGrindHunt ? 0 : q.questPoints),
+  0
+);
 
 /**
  * Returns the player's current active mainland Main Story chapter, or the next unstarted Main Story chapter in order.
@@ -5080,7 +5603,7 @@ export function getPlayerQuestPoints(player: Pick<PlayerState, 'quests'>): {
   let inProgressCount = 0;
   let totalCount = 0;
   for (const q of QUEST_LIST) {
-    if (q.isTutorialQuest) continue;
+    if (q.isTutorialQuest || q.isGrindHunt) continue;
     totalCount += 1;
     const st = getQuestStatus(player, q.id);
     if (st === 'completed') {
@@ -5249,7 +5772,10 @@ export function getNpcQuestMarkerDetail(
       const stage = quest.stages[rec.stage];
       if (!stage) continue;
       const obj = stage.objective;
-      if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
+      if (
+        (obj.kind === 'talk_npc' || obj.kind === 'dialogue_riddle') &&
+        doesQuestNpcMatch(player, obj.npcId, npcId)
+      ) {
         consider('turnin', quest, isMain ? 100 : isHunt ? 90 : 88);
       } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
         const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
@@ -5286,7 +5812,11 @@ const STARFALL_MENTOR_NO_SERVICE_IDS = new Set([
   'npc_tut_miner',
   'npc_tut_smith',
   'npc_tut_mystic',
-  'npc_finn_boathouse'
+  'npc_finn_boathouse',
+  'npc_baker_hilda',
+  'npc_goblin_snag',
+  'npc_herbalist_maren',
+  'npc_tavern_chef_garrick'
 ]);
 
 function getNpcServiceButtonLabel(npc: NpcState): string {
@@ -5369,7 +5899,7 @@ export function buildNpcDialogue(
         : quest.storyLine === 'main'
           ? 'Main Story'
           : quest.isGrindHunt
-            ? 'Hunt Bounty'
+            ? 'Board Task'
             : 'Quest Step';
       const badge = `${prefix} • ${quest.name}`;
       if (!questBadge) {
@@ -5400,6 +5930,29 @@ export function buildNpcDialogue(
         continuationConversation,
         topicContinuations
       });
+    } else if (obj.kind === 'dialogue_riddle' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
+      const badge = `Quest Choice • ${quest.name}`;
+      if (!questBadge) {
+        questBadge = badge;
+        primaryQuestName = quest.name;
+        greeting = obj.prompt;
+      }
+      for (const opt of obj.options) {
+        const needsItem = Boolean(opt.requiredItemId);
+        const hasItem = !opt.requiredItemId || getOwnedQuestOrBagItemCount(player, opt.requiredItemId) >= 1;
+        const reqTpl = opt.requiredItemId ? ITEM_TEMPLATES[opt.requiredItemId] : undefined;
+        choices.push({
+          id: `rid_${quest.id}_${stage.id}_${opt.id}`,
+          label: opt.label,
+          action: 'advance_quest',
+          questId: quest.id,
+          riddleOptionId: opt.id,
+          tone: 'quest',
+          badge,
+          disabled: needsItem && !hasItem,
+          hint: needsItem && !hasItem ? `Requires 1× ${reqTpl?.name ?? opt.requiredItemId} in your Bag` : undefined
+        });
+      }
     } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
       const ready = owned >= obj.count;
@@ -5450,9 +6003,9 @@ export function buildNpcDialogue(
       : quest.storyLine === 'main'
         ? 'Main Story'
         : quest.isGrindHunt
-          ? 'Hunt Bounty'
+          ? 'Board Task'
           : 'New Quest';
-    const qpSuffix = quest.isTutorialQuest ? '' : ` (${quest.questPoints} QP)`;
+    const qpSuffix = quest.isTutorialQuest || quest.isGrindHunt ? '' : ` (${quest.questPoints} QP)`;
     const badge = `${prefix} • ${quest.name}${qpSuffix}`;
     if (!questBadge) {
       questBadge = badge;
@@ -5489,15 +6042,18 @@ export function buildNpcDialogue(
       !isStarter &&
       quest.stages.slice(0, rec.stage).some((prev) => {
         const po = prev.objective;
-        return (po.kind === 'talk_npc' || po.kind === 'deliver_item') && doesQuestNpcMatch(player, po.npcId, npc.id);
+        return (
+          (po.kind === 'talk_npc' || po.kind === 'deliver_item' || po.kind === 'dialogue_riddle') &&
+          doesQuestNpcMatch(player, po.npcId, npc.id)
+        );
       });
     if (!isStarter && !helpedEarlier) continue;
 
     const stage = quest.stages[rec.stage];
     if (!stage) continue;
     const obj = stage.objective;
-    // Skip if already listed as a ready turn-in/talk button for this same NPC
-    if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npc.id)) continue;
+    // Skip if already listed as a ready turn-in/talk/riddle button for this same NPC
+    if ((obj.kind === 'talk_npc' || obj.kind === 'dialogue_riddle') && doesQuestNpcMatch(player, obj.npcId, npc.id)) continue;
     if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
       if (owned >= obj.count) continue;
@@ -5658,7 +6214,8 @@ export type QuestWorldEvent =
   | { kind: 'item_used'; itemTemplateId: string }
   | { kind: 'essence_gathered'; essenceTemplateId: string; zoneId: string }
   | { kind: 'item_sold'; itemTemplateId: string; goldEarned: number }
-  | { kind: 'item_bought'; itemTemplateId: string; goldSpent: number };
+  | { kind: 'item_bought'; itemTemplateId: string; goldSpent: number }
+  | { kind: 'prop_interacted'; propId: string };
 
 /**
  * Pure event-driven progression hook designed to scale cleanly to 100+ quests:
@@ -5860,6 +6417,12 @@ export function applyQuestEvent(
       matched = true;
       targetCount = obj.count;
       targetLabel = obj.targetName;
+    } else if (event.kind === 'prop_interacted' && obj.kind === 'inspect_prop') {
+      if (obj.propId === event.propId) {
+        matched = true;
+        targetCount = 1;
+        targetLabel = obj.targetName;
+      }
     }
 
     if (!matched) continue;

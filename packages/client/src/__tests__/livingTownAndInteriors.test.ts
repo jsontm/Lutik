@@ -36,16 +36,20 @@ describe('Bespoke Building Interiors, Road-Following Town Guards & Bustling Civi
       'valenhold_sanctuary',
       'valenhold_hall',
       'valenhold_forge',
+      'valenhold_bakery',
       'valenhold_wizard_tower',
       'valenhold_knight_fortress',
       'valenhold_archery_tower',
-      'mirrorlake_boathouse'
+      'mirrorlake_boathouse',
+      'meadows_old_mill'
     ];
     for (const id of expectedBuildings) {
       expect(resolveInteriorArchitectureTheme(id), `Missing interior architecture theme for ${id}`).not.toBeNull();
       const actors = getLivingActorsForZone(id, 4000, 0.35, 0);
       expect(actors.length, `Expected living workers/patrons inside ${id}`).toBeGreaterThanOrEqual(1);
     }
+    // Briarwood Ruined Chapel is a haunted combat interior with its own bespoke chapel architecture
+    expect(resolveInteriorArchitectureTheme('briarwood_chapel')).toBe('ruined_chapel');
     // Micro-lairs stay subterranean cave/cellar rooms rather than paneled civic buildings
     expect(resolveInteriorArchitectureTheme('lair_slime_crack')).toBeNull();
     expect(resolveInteriorArchitectureTheme('guild_hall_abc')).toBe('guild_hall');

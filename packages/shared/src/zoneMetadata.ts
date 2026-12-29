@@ -52,7 +52,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
       { id: 'npc_stylist', name: 'Mira the Royal Stylist', role: 'stylist' },
       { id: 'npc_exchange', name: 'Clerk Aurelia (Grand Exchange)', role: 'exchange_clerk' },
       { id: 'npc_merchant', name: 'Bram the Quartermaster', role: 'merchant' },
-      { id: 'board_valenhold', name: 'Valenhold Quest Board', role: 'quest_board' }
+      { id: 'board_valenhold', name: 'Valenhold Task Board', role: 'quest_board' }
     ]
   },
   mirrorlake: {
@@ -114,6 +114,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: false,
     npcs: [
       { id: 'npc_miller_tobias', name: 'Miller Tobias', role: 'explorer' },
+      { id: 'npc_goblin_snag', name: 'Sneaky Snag', role: 'explorer' },
       { id: 'board_meadows', name: 'Meadows Hunter Post', role: 'quest_board' }
     ]
   },
@@ -190,7 +191,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: false,
     npcs: [
       { id: 'npc_zahra', name: 'Nomad Sage Zahra', role: 'apothecary' },
-      { id: 'board_sunscorched_dunes', name: 'Oasis Caravan Quest Board', role: 'quest_board' }
+      { id: 'board_sunscorched_dunes', name: 'Oasis Caravan Task Board', role: 'quest_board' }
     ]
   },
   mirage_canyon: {
@@ -285,15 +286,15 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Indoor Grand Tavern Kitchen (Tier 3) • Multi-Station Culinary Wing & Banquet Hall',
     isSafeZone: true,
     isInterior: true,
-    npcs: []
+    npcs: [{ id: 'npc_tavern_chef_garrick', name: 'Chef Garrick', role: 'explorer' }]
   },
   valenhold_sanctuary: {
     id: 'valenhold_sanctuary',
     name: 'Sanctuary Apothecary',
-    subtitle: 'Peaceful Healing Hall • Restoration Basin & Herbs',
+    subtitle: 'Peaceful Healing Hall • Restoration Basin, Herbal Mortar & Remedies',
     isSafeZone: true,
     isInterior: true,
-    npcs: []
+    npcs: [{ id: 'npc_herbalist_maren', name: 'Herbalist Maren', role: 'explorer' }]
   },
   valenhold_shop: {
     id: 'valenhold_shop',
@@ -301,13 +302,37 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'General Store Interior • Potions, Scrolls & Adventuring Supplies',
     isSafeZone: true,
     isInterior: true,
-    npcs: []
+    npcs: [{ id: 'npc_shop_pippa', name: 'Clerk Pippa', role: 'merchant' }]
   },
   valenhold_salon: {
     id: 'valenhold_salon',
     name: "Mira's Royal Boutique",
     subtitle: 'Royal Salon Interior • Haircuts, Cloak Dyes & Heraldic Titles',
     isSafeZone: true,
+    isInterior: true,
+    npcs: []
+  },
+  valenhold_bakery: {
+    id: 'valenhold_bakery',
+    name: "Hilda's Hearth & Bakery",
+    subtitle: 'East Gate Bakery • Brick Hearth Ovens, Flour Tables & Fresh Loaves',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_baker_hilda', name: 'Baker Hilda', role: 'explorer' }]
+  },
+  meadows_old_mill: {
+    id: 'meadows_old_mill',
+    name: 'The Old Millhouse',
+    subtitle: 'Whispering Meadows Granary • Millstone Wheel, Flour Sacks & Creaky Boards',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: []
+  },
+  briarwood_chapel: {
+    id: 'briarwood_chapel',
+    name: 'Briarwood Ruined Chapel',
+    subtitle: 'Haunted Woodland Sanctum • Ancient Ward Brazier & Lord Malrik’s Altar',
+    isSafeZone: false,
     isInterior: true,
     npcs: []
   },
@@ -403,7 +428,7 @@ export const LAIR_PARENT_ZONE: Record<string, string> = {
   lair_blight_burrow: 'blightwood_glade'
 };
 
-/** Maps every enterable building interior (including Valenhold halls and Mirrorlake Boathouse) to its parent overworld zone. */
+/** Maps every enterable building interior (including Valenhold halls, Mirrorlake Boathouse & quest buildings) to its parent overworld zone. */
 export const INTERIOR_PARENT_ZONE: Record<string, string> = {
   valenhold_bank: 'valenhold',
   valenhold_forge: 'valenhold',
@@ -413,10 +438,13 @@ export const INTERIOR_PARENT_ZONE: Record<string, string> = {
   valenhold_sanctuary: 'valenhold',
   valenhold_shop: 'valenhold',
   valenhold_salon: 'valenhold',
+  valenhold_bakery: 'valenhold',
   valenhold_wizard_tower: 'valenhold',
   valenhold_knight_fortress: 'valenhold',
   valenhold_archery_tower: 'valenhold',
-  mirrorlake_boathouse: 'mirrorlake'
+  mirrorlake_boathouse: 'mirrorlake',
+  meadows_old_mill: 'meadows',
+  briarwood_chapel: 'briarwood_thicket'
 };
 
 /** Returns true if a zoneId is an enterable building interior, Guild Hall, or hidden lair sub-zone. */

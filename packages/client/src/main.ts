@@ -301,7 +301,7 @@ const rpgDialogueBar = new RpgDialogueBar(rpgDialogueOverlay, gameScreen, {
   onPlayUiTick: () => {
     hapticTap(false);
   },
-  onAction: (npcId, action, questId) => {
+  onAction: (npcId, action, questId, riddleOptionId) => {
     renderer.setActiveDialogueSpeaker(null);
     if (action === 'close') {
       pendingFirstMeetingServiceNpc = null;
@@ -334,7 +334,7 @@ const rpgDialogueBar = new RpgDialogueBar(rpgDialogueOverlay, gameScreen, {
     } else {
       hapticTap(false);
     }
-    network.send({ type: 'quest_dialogue_action', npcId, action, questId });
+    network.send({ type: 'quest_dialogue_action', npcId, action, questId, ...(riddleOptionId ? { riddleOptionId } : {}) });
     closeGameWindow('dialogue');
   }
 });
@@ -1694,6 +1694,9 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     valenhold_sanctuary: 'radial-gradient(circle at 50% 45%, rgba(22, 54, 42, 0.52), rgba(8, 14, 12, 0.9))',
     valenhold_shop: 'radial-gradient(circle at 50% 45%, rgba(58, 36, 20, 0.52), rgba(12, 9, 6, 0.9))',
     valenhold_salon: 'radial-gradient(circle at 50% 45%, rgba(54, 24, 68, 0.52), rgba(12, 7, 16, 0.9))',
+    valenhold_bakery: 'radial-gradient(circle at 50% 45%, rgba(76, 44, 18, 0.52), rgba(16, 10, 6, 0.9))',
+    meadows_old_mill: 'radial-gradient(circle at 50% 45%, rgba(62, 46, 26, 0.52), rgba(14, 10, 7, 0.9))',
+    briarwood_chapel: 'radial-gradient(circle at 50% 45%, rgba(44, 26, 66, 0.56), rgba(10, 8, 16, 0.92))',
     valenhold_wizard_tower: 'radial-gradient(circle at 50% 45%, rgba(46, 32, 96, 0.56), rgba(10, 9, 24, 0.92))',
     valenhold_knight_fortress: 'radial-gradient(circle at 50% 45%, rgba(68, 24, 24, 0.54), rgba(12, 13, 18, 0.92))',
     valenhold_archery_tower: 'radial-gradient(circle at 50% 45%, rgba(22, 58, 36, 0.54), rgba(9, 16, 12, 0.92))',
@@ -4420,6 +4423,18 @@ const joystick = new DynamicJoystick({
           break;
         }
         network.send({ type: 'interact_shrine', shrineId: hit.shrine.id });
+        break;
+      case 'quest_prop':
+        if (
+          selfPlayer &&
+          Math.hypot(selfPlayer.x - hit.prop.x, selfPlayer.y - hit.prop.y) > 2.3 &&
+          startAutoApproach(hit.prop.x, hit.prop.y, 1.95, () => {
+            network.send({ type: 'interact_quest_prop', propId: hit.prop.id });
+          })
+        ) {
+          break;
+        }
+        network.send({ type: 'interact_quest_prop', propId: hit.prop.id });
         break;
       case 'pq_chest':
         if (
@@ -7472,7 +7487,8 @@ function buildModalContext(winId: ModalId): ModalContext {
     onQuestDialogueAction: (
       npcId: string,
       action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close' | 'tutorial_complete' | 'tutorial_skip',
-      questId?: string
+      questId?: string,
+      riddleOptionId?: string
     ) => {
       if (action === 'close') {
         closeGameWindow('dialogue');
@@ -7495,7 +7511,13 @@ function buildModalContext(winId: ModalId): ModalContext {
       } else {
         hapticTap(false);
       }
-      network.send({ type: 'quest_dialogue_action', npcId, action, questId });
+      network.send({
+        type: 'quest_dialogue_action',
+        npcId,
+        action,
+        questId,
+        ...(riddleOptionId ? { riddleOptionId } : {})
+      });
       closeGameWindow('dialogue');
     },
     onToggleSafeCharm: (checked: boolean) => {
@@ -8997,7 +9019,7 @@ function updateHud(): void {
                                 ? 'Slayer'
                                 : bestNpc.role === 'apothecary'
                                   ? 'Brew'
-                                  : bestNpc.role === 'explorer'
+                                  : bestNpc.role === 'explorer' && bestNpc.id === 'npc_eirik'
                                     ? 'Altar'
                                     : 'Talk';
     const badgeKey = questMarker === 'turnin' ? 'turnin' : questMarker === 'available' ? 'available' : bestNpc.role;

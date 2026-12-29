@@ -5557,12 +5557,12 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
   const buildQuestsTopBarHtml = (showSearchBtn: boolean) => `
     <div class="quest-top-bar">
-      <div class="quest-seg-tabs" role="tablist" aria-label="Quests and Daily Bounties">
+      <div class="quest-seg-tabs" role="tablist" aria-label="Quests and Board Tasks">
         <button type="button" role="tab" class="quest-seg-btn${questsTab === 'quests' ? ' active' : ''}" data-quests-tab="quests" id="tab-quests-list">
           Quests
         </button>
         <button type="button" role="tab" class="quest-seg-btn${questsTab === 'bounties' ? ' active' : ''}" data-quests-tab="bounties" id="tab-daily-bounties">
-          Bounties${claimableBounties > 0 ? ` <span class="tab-badge tab-badge-gold">${claimableBounties}</span>` : ''}
+          Board Tasks${claimableBounties > 0 ? ` <span class="tab-badge tab-badge-gold">${claimableBounties}</span>` : ''}
         </button>
       </div>
       <div class="quest-top-right">
@@ -5630,7 +5630,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     const trackedCount = getTrackedQuestIds(player).length;
     const tasksHtml = bountyBoard.tasks
       .map((t) => {
-        const meta = catLabel[t.category] ?? { name: 'BOUNTY', color: '#facc15' };
+        const meta = catLabel[t.category] ?? { name: 'TASK', color: '#facc15' };
         const progPct = Math.min(100, Math.round((t.progress / Math.max(1, t.target)) * 100));
         const ready = t.progress >= t.target && !t.claimed;
         const trackId = makeBountyTrackId(t.id);
@@ -5678,7 +5678,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         ? `
           <div class="tqb-active-strip">
             <div class="tqb-section-head" style="border-bottom-color:rgba(180,134,72,0.28);">
-              <span class="tqb-section-title">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Active Town Board Contracts (${activeBoardContracts.length}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS})</span>
+              <span class="tqb-section-title">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Active Task Board Dailies (${activeBoardContracts.length}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS})</span>
               <span class="tqb-section-hint">${Math.min(townBoardState.completedToday, TOWN_BOARD_DAILY_CHEST_TARGET)}/${TOWN_BOARD_DAILY_CHEST_TARGET} Daily Chest • HUD ${trackedCount}/${MAX_TRACKED_QUESTS}</span>
             </div>
             ${activeBoardContracts
@@ -5694,7 +5694,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
                 return `
                   <div class="bounty-card${done ? ' is-ready' : ''}">
                     <div class="bounty-card-top">
-                      <span class="bounty-cat-pill" style="color:#fde047; border-color:#facc1566;">${esc(bDef?.townName ?? 'TOWN BOARD')}</span>
+                      <span class="bounty-cat-pill" style="color:#fde047; border-color:#facc1566;">${esc(bDef?.townName ?? 'TASK BOARD')}</span>
                       <strong class="bounty-title">${esc(tpl.title)}</strong>
                       <span class="bounty-reward-pill">${esc(tpl.areaHint)}</span>
                     </div>
@@ -5710,7 +5710,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
                         ${trackBtn}
                         ${
                           done
-                            ? `<span class="tqb-stat-chip is-gold">Return to ${esc(bDef?.name ?? 'Board')}</span>`
+                            ? `<span class="tqb-stat-chip is-gold">Return to ${esc(bDef?.name ?? 'Task Board')}</span>`
                             : `<button type="button" class="btn-secondary btn-xs" data-bounty-abandon-board="${esc(ac.id)}">Abandon</button>`
                         }
                       </div>
@@ -5720,11 +5720,54 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
               .join('')}
             ${
               boardChestReady
-                ? `<button type="button" class="btn-primary btn-xs" id="btn-bounty-claim-board-chest">🏆 Claim 3/3 Town Board Bonus Chest!</button>`
+                ? `<button type="button" class="btn-primary btn-xs" id="btn-bounty-claim-board-chest">🏆 Claim 3/3 Task Board Bonus Chest!</button>`
                 : ''
             }
           </div>`
-        : `<div class="bounty-reset-sub" style="margin-bottom:8px;">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Visit any Town or Frontier Quest Board (Valenhold, Meadows, Briarwood, Dunes, Frostpeak, Caldera) for local daily contracts & Hunt Warrants!</div>`;
+        : `<div class="bounty-reset-sub" style="margin-bottom:8px;">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Visit any Town or Frontier Task Board (Valenhold, Meadows, Briarwood, Dunes, Frostpeak, Caldera) for local daily tasks &amp; Regional Task Warrants!</div>`;
+
+    // Regional Task Warrants (formerly Grind Hunts — cleanly separated from handcrafted OSRS Quests!)
+    const boardWarrants = QUEST_LIST.filter((q) => Boolean(q.isGrindHunt)).sort((a, b) => {
+      const rank = (id: string) => {
+        const s = getQuestStatus(player, id);
+        return s === 'in_progress' ? 0 : s === 'not_started' ? 1 : 2;
+      };
+      return rank(a.id) - rank(b.id) || a.order - b.order;
+    });
+    const completedWarrants = boardWarrants.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
+    const warrantsHtml = boardWarrants
+      .map((q) => {
+        const rec = getQuestProgress(player, q.id);
+        const st = rec.status;
+        const activeStage = st === 'in_progress' ? q.stages[rec.stage] : null;
+        const counts = activeStage ? getStageProgressCounts(player, q, rec.stage) : null;
+        const boardDef = TOWN_QUEST_BOARDS[q.startNpcId];
+        const isTracked = st === 'in_progress' && isTrackedObjective(player, q.id);
+        const trackBtn =
+          st === 'in_progress'
+            ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isTracked ? ' is-pinned' : ''}" data-pin-quest="${esc(q.id)}">${pixelIconHtml('pin', 'px-icon-xs')} ${isTracked ? 'Tracked' : 'Track'}</button>`
+            : '';
+        const progLine =
+          st === 'completed'
+            ? 'Completed ✓'
+            : activeStage
+              ? `${activeStage.objectiveLabel}${counts ? ` (${counts.current}/${counts.target})` : ''}`
+              : `Pick up at ${boardDef?.name ?? q.startNpcName}`;
+        return `
+          <div class="bounty-card${st === 'completed' ? ' is-claimed' : st === 'in_progress' ? ' is-ready' : ''}">
+            <div class="bounty-card-top">
+              <span class="bounty-cat-pill" style="color:#f59e0b; border-color:#f59e0b66;">WARRANT</span>
+              <strong class="bounty-title">${esc(q.name)}</strong>
+              <span class="bounty-reward-pill">${esc(boardDef?.townName ?? q.startLocationHint)}</span>
+            </div>
+            <div class="bounty-desc">${esc(progLine)}</div>
+            <div class="bounty-bottom-row">
+              <span class="bounty-reset-sub">${q.rewards.gold ? `+${q.rewards.gold}g` : ''}${q.rewards.xp ? ` • +${q.rewards.xp} XP` : ''}</span>
+              <div class="tqb-actions">${trackBtn}</div>
+            </div>
+          </div>`;
+      })
+      .join('');
 
     container.innerHTML = `
       ${buildQuestsTopBarHtml(false)}
@@ -5732,7 +5775,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       ${townBoardSectionHtml}
       <div class="bounty-header-strip">
         <div>
-          <strong>Daily Bounty Board (${doneCount}/3)</strong>
+          <strong>Daily Realm Tasks (${doneCount}/3)</strong>
           <span class="bounty-reset-sub">UTC Day ${esc(bountyBoard.dateKey)} • Resets daily at 00:00 UTC</span>
         </div>
         <span class="bounty-streak-pill">${pixelIconHtml('node_fire', 'px-icon-xs')} Streak: ${bountyBoard.streak}d</span>
@@ -5752,6 +5795,13 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
           ${bountyBoard.bonusClaimed ? 'Bonus Claimed ✓' : allDone ? 'Claim Bonus Chest!' : `${doneCount}/3 Done`}
         </button>
       </div>
+      <div class="bounty-header-strip" style="margin-top:10px;">
+        <div>
+          <strong>Regional Task Warrants (${completedWarrants}/${boardWarrants.length})</strong>
+          <span class="bounty-reset-sub">Posted on Regional Task Boards • Gold, XP, Scrolls &amp; Forge Stones</span>
+        </div>
+      </div>
+      <div class="bounty-list">${warrantsHtml}</div>
     `;
 
     container.querySelectorAll<HTMLButtonElement>('[data-quests-tab]').forEach((btn) => {
@@ -5818,11 +5868,18 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
                    <span>${counts.current} / ${counts.target}</span>
                  </div>`
               : '';
+            const hintHtml = st.hintText
+              ? `<div style="margin-top:6px;">
+                   <button type="button" class="btn-secondary btn-xs" id="btn-quest-toggle-hint">Show Hint</button>
+                   <div id="quest-hint-box" style="display:none; margin-top:5px; padding:6px 8px; border-radius:6px; background:rgba(250,204,21,0.10); border:1px solid rgba(250,204,21,0.32); color:#fef08a; font-size:11.5px; line-height:1.4;">${esc(st.hintText)}</div>
+                 </div>`
+              : '';
             return `
               <li class="quest-log-active">
                 <div class="quest-log-active-title">➤ ${esc(st.objectiveLabel)}</div>
                 <div class="quest-log-active-desc">${esc(st.journalEntry)}</div>
                 ${progHtml}
+                ${hintHtml}
               </li>`;
           }
           return '';
@@ -5895,9 +5952,11 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     const detailKindTag =
       q.storyLine === 'main'
         ? `<span class="quest-story-tag">MAIN · ${esc(q.chapterLabel ?? 'STORY')}</span>`
-        : q.isGrindHunt
-          ? `<span class="quest-hunt-tag">HUNT BOUNTY</span>`
-          : '';
+        : q.isOsrsQuest
+          ? `<span class="quest-story-tag">ADVENTURE</span>`
+          : q.isGrindHunt
+            ? `<span class="quest-hunt-tag">TASK WARRANT</span>`
+            : '';
 
     const rewardMetaPills: string[] = [];
     if (q.rewards.gold && q.rewards.gold > 0) rewardMetaPills.push(`${q.rewards.gold}g`);
@@ -5910,14 +5969,14 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         }
       }
     }
-    if (q.rewards.questPoints > 0) rewardMetaPills.push(`${q.rewards.questPoints} QP`);
+    if (!q.isGrindHunt && q.rewards.questPoints > 0) rewardMetaPills.push(`${q.rewards.questPoints} QP`);
 
     container.innerHTML = `
       <div class="quest-detail-nav">
         <button type="button" class="btn-secondary btn-xs" id="btn-quest-back">← All Quests</button>
         <div style="display:flex; align-items:center; gap:6px; margin-left:auto;">
           ${pinBtnHtml}
-          <span class="quest-qp-pill">${q.questPoints} QP • ${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
+          <span class="quest-qp-pill">${q.isGrindHunt ? 'BOARD WARRANT' : `${q.questPoints} QP`} • ${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
         </div>
       </div>
 
@@ -6019,6 +6078,14 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       });
     });
 
+    const hintBtn = container.querySelector<HTMLButtonElement>('#btn-quest-toggle-hint');
+    const hintBox = container.querySelector<HTMLElement>('#quest-hint-box');
+    hintBtn?.addEventListener('click', () => {
+      if (!hintBox) return;
+      const open = hintBox.style.display !== 'none';
+      hintBox.style.display = open ? 'none' : 'block';
+      hintBtn.textContent = open ? 'Show Hint' : 'Hide Hint';
+    });
     container.querySelector<HTMLButtonElement>('#btn-quest-back')?.addEventListener('click', () => {
       dismissEquipTooltip('quests');
       ctx.onSelectQuest(null);
@@ -6031,10 +6098,12 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     return;
   }
 
-  // Quest List View (Starfall Archipelago Trials while on Starfall, Mainland Campaign & Side Quests on Mainland)
+  // Quest List View: Strictly handcrafted Quests & Adventures (Regional Hunt Warrants live on Task Boards & Board Tasks tab!)
   const searchLower = ctx.questSearch.trim().toLowerCase();
   const onStarfallIsle = isTutorialZoneId(player.zoneId);
-  const visibleQuests = QUEST_LIST.filter((q) => (onStarfallIsle ? Boolean(q.isTutorialQuest) : !q.isTutorialQuest));
+  const visibleQuests = QUEST_LIST.filter((q) =>
+    onStarfallIsle ? Boolean(q.isTutorialQuest) : !q.isTutorialQuest && !q.isGrindHunt
+  );
   const mainStoryQuests = visibleQuests.filter((q) => q.storyLine === 'main');
   const mainCompleted = mainStoryQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
   const sideQuestCount = visibleQuests.length - mainStoryQuests.length;
@@ -6173,9 +6242,11 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
             const kindBadge =
               q.storyLine === 'main'
                 ? `<span class="quest-story-tag">${esc(q.chapterLabel ?? 'MSQ')}</span>`
-                : q.isGrindHunt
-                  ? `<span class="quest-hunt-tag">HUNT</span>`
-                  : '';
+                : q.isOsrsQuest
+                  ? `<span class="quest-story-tag">ADVENTURE</span>`
+                  : q.isGrindHunt
+                    ? `<span class="quest-hunt-tag">WARRANT</span>`
+                    : '';
 
             return `
               <div class="quest-row-wrap">
@@ -6304,6 +6375,7 @@ function renderDialogue(container: HTMLElement, ctx: ModalContext): void {
           class="${cls}"
           data-dlg-action="${ch.action}"
           data-dlg-quest="${ch.questId ?? ''}"
+          data-dlg-riddle="${ch.riddleOptionId ?? ''}"
           ${ch.disabled ? 'disabled' : ''}
         >
           <span class="dlg-choice-label">${esc(ch.label)}</span>
@@ -6340,7 +6412,8 @@ function renderDialogue(container: HTMLElement, ctx: ModalContext): void {
         | 'close';
       if (action === 'chat') return;
       const questId = btn.dataset.dlgQuest || undefined;
-      ctx.onQuestDialogueAction(dlg.npc.id, action, questId);
+      const riddleOptionId = btn.dataset.dlgRiddle || undefined;
+      ctx.onQuestDialogueAction(dlg.npc.id, action, questId, riddleOptionId);
     });
   });
 }
@@ -7408,7 +7481,7 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
         actionHtml = `${trackToggleHtml}<button type="button" class="btn-secondary btn-xs" data-tqb-abandon="${esc(active.id)}">Abandon</button>`;
       } else {
         const atCap = openActiveCount >= MAX_ACTIVE_TOWN_BOARD_CONTRACTS;
-        actionHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-accept="${esc(tpl.id)}" ${atCap ? 'disabled title="Contract log full (4/4)"' : ''}>${atCap ? 'Log Full (4/4)' : 'Accept Contract'}</button>`;
+        actionHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-accept="${esc(tpl.id)}" ${atCap ? 'disabled title="Task log full (4/4)"' : ''}>${atCap ? 'Log Full (4/4)' : 'Accept Task'}</button>`;
       }
 
       return `
@@ -7435,7 +7508,7 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
     })
     .join('');
 
-  // Section 2: Standing Regional Hunt Warrants hosted by this Town Quest Board
+  // Section 2: Standing Regional Task Warrants hosted by this Task Board
   const boardHunts = QUEST_LIST.filter((q) => q.startNpcId === board.id);
   const huntRank = (q: (typeof boardHunts)[number]): number => {
     const rec = getQuestProgress(player, q.id);
@@ -7499,7 +7572,7 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
       } else if (rec.status === 'in_progress') {
         btnHtml = `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-tqb-hunt-pin="${esc(q.id)}">${pixelIconHtml('pin', 'px-icon-xs')} ${isPinned ? 'Tracked ✓' : `Track (${trackedBoardCount}/${MAX_TRACKED_QUESTS})`}</button>`;
       } else if (reqCheck.met) {
-        btnHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-hunt-accept="${esc(q.id)}">Accept Hunt</button>`;
+        btnHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-hunt-accept="${esc(q.id)}">Accept Warrant</button>`;
       } else {
         const minLv = q.requirements.minLevel;
         btnHtml = `<button type="button" class="btn-secondary btn-xs" disabled>${minLv ? `Lv. ${minLv}+` : 'Locked'}</button>`;
@@ -7511,7 +7584,7 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
             <strong class="tqb-hunt-title">${esc(q.name)}</strong>
             <div class="tqb-hunt-meta">
               ${q.requirements.minLevel ? `<span class="tqb-level-pill">Lv. ${q.requirements.minLevel}+</span>` : ''}
-              <span class="tqb-stat-chip is-gold">+${q.questPoints} QP</span>
+              ${q.isGrindHunt ? `<span class="tqb-stat-chip">WARRANT</span>` : `<span class="tqb-stat-chip is-gold">+${q.questPoints} QP</span>`}
             </div>
           </div>
           <div class="tqb-hunt-desc">${esc(q.shortSummary)}</div>
@@ -7539,7 +7612,7 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <div class="tqb-banner-stats">
           <span class="tqb-stat-chip">${openActiveCount}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS} Active</span>
-          <span class="tqb-stat-chip" title="Tracked quests & dailies shown on your HUD">${pixelIconHtml('pin', 'px-icon-xs')} ${trackedBoardCount}/${MAX_TRACKED_QUESTS} HUD</span>
+          <span class="tqb-stat-chip" title="Tracked quests & daily tasks shown on your HUD">${pixelIconHtml('pin', 'px-icon-xs')} ${trackedBoardCount}/${MAX_TRACKED_QUESTS} HUD</span>
           <span class="tqb-stat-chip is-gold">${pixelIconHtml('node_fire', 'px-icon-xs')} ${state.streak}d Streak</span>
         </div>
       </div>
@@ -7548,7 +7621,7 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
         <div class="tqb-chest-info">
           <div class="tqb-chest-head">
             ${pixelIconHtml('trophy', 'px-icon-sm')}
-            <span>Daily Board Bonus Chest (${Math.min(state.completedToday, chestTarget)}/${chestTarget} Contracts Claimed Today)</span>
+            <span>Daily Task Board Bonus Chest (${Math.min(state.completedToday, chestTarget)}/${chestTarget} Tasks Claimed Today)</span>
           </div>
           <div class="tqb-chest-rewards">
             +${chestScaled.gold.toLocaleString()}g • +${chestScaled.xp.toLocaleString()} XP • ${TOWN_BOARD_DAILY_CHEST_REWARD.starlightStones}× Starlight Stone • ${TOWN_BOARD_DAILY_CHEST_REWARD.waystoneRunes}× Waystone Rune
@@ -7565,8 +7638,8 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
       </div>
 
       <div class="tqb-section-head">
-        <span class="tqb-section-title">${pixelIconHtml('scroll', 'px-icon-xs')} Today’s Daily Contracts</span>
-        <span class="tqb-section-hint">Rotates daily at 00:00 UTC • Local slay, trophy & supply orders</span>
+        <span class="tqb-section-title">${pixelIconHtml('scroll', 'px-icon-xs')} Today’s Daily Tasks</span>
+        <span class="tqb-section-hint">Rotates daily at 00:00 UTC • Local slay, trophy &amp; supply orders</span>
       </div>
       <div class="tqb-cork-grid">${dailyCardsHtml}</div>
 
@@ -7574,8 +7647,8 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
         sortedHunts.length > 0
           ? `
         <div class="tqb-section-head">
-          <span class="tqb-section-title">${pixelIconHtml('sword_cross', 'px-icon-xs')} Regional Hunt Warrants</span>
-          <span class="tqb-section-hint">Standing area bounties • Earn Quest Points, Scrolls & Forge Stones</span>
+          <span class="tqb-section-title">${pixelIconHtml('sword_cross', 'px-icon-xs')} Regional Task Warrants</span>
+          <span class="tqb-section-hint">Standing area bounties • Earn Gold, XP, Scrolls &amp; Forge Stones</span>
         </div>
         <div class="tqb-hunt-list">${huntsHtml}</div>`
           : ''
