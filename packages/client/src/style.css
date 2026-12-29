@@ -25155,6 +25155,373 @@ button.clog-tile.is-selected {
   filter: saturate(1);
 }
 
+/* ============================================================================
+   Wave 4: Apple App Store Compliance, Sign in with Apple, Legal & UGC Safety
+   ============================================================================ */
+.eula-check-row {
+  margin: 4px 0 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(16, 14, 12, 0.65);
+}
+
+.eula-check-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: var(--ink-soft, #d9d0c0);
+  cursor: pointer;
+}
+
+.eula-check-label input[type='checkbox'] {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--gold-bright, #f4c85b);
+}
+
+.inline-legal-link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: #7cd4ff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.inline-legal-link:hover {
+  color: #bae6fd;
+}
+
+.legal-links-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.apple-signin-slot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-apple-signin {
+  width: 100%;
+  max-width: 340px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #000000;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.1s ease, border-color 0.14s ease;
+}
+
+.btn-apple-signin:hover:not(:disabled) {
+  background: #141416;
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.btn-apple-signin:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.btn-apple-signin:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.settings-legal-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.char-delete-confirm-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.char-delete-confirm-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fca5a5;
+}
+
+/* Legal & Support In-App Modal */
+.legal-doc-sheet {
+  max-width: 620px;
+  width: min(94vw, 620px);
+}
+
+.legal-doc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.legal-doc-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.legal-doc-content {
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(12, 11, 10, 0.72);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: #e4dccf;
+}
+
+.legal-doc-content h3 {
+  margin: 12px 0 6px;
+  font-size: 0.88rem;
+  color: var(--gold-bright, #f4c85b);
+}
+
+.legal-doc-content h3:first-child {
+  margin-top: 0;
+}
+
+.legal-doc-content p {
+  margin: 0 0 8px;
+}
+
+.legal-doc-content ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+
+.legal-doc-content li {
+  margin-bottom: 4px;
+}
+
+.legal-doc-footer {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 0.76rem;
+}
+
+/* Player Moderation Report Modal */
+.report-sheet {
+  max-width: 480px;
+  width: min(94vw, 480px);
+}
+
+.report-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-target-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(127, 29, 29, 0.24);
+  font-size: 0.84rem;
+}
+
+.report-target-banner strong {
+  color: #fecaca;
+}
+
+.report-snippet-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 13, 12, 0.72);
+}
+
+.report-snippet-text {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: #d6d3d1;
+  word-break: break-word;
+}
+
+.report-reason-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.report-reason-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.report-reason-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(24, 21, 18, 0.78);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.report-reason-option:has(input:checked) {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(127, 29, 29, 0.24);
+}
+
+.report-reason-option input[type='radio'] {
+  margin-top: 3px;
+  accent-color: #ef4444;
+}
+
+.report-reason-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.report-reason-copy strong {
+  font-size: 0.8rem;
+  color: #f8f4ec;
+}
+
+.report-reason-copy span {
+  font-size: 0.71rem;
+  color: var(--ink-muted);
+}
+
+.report-details-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 58px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #14110f;
+  color: #f5efe3;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.report-also-block {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.report-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Inline Chat Moderation Controls (Chat Modal & HUD Chat) */
+.chat-line-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.chat-line-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.chat-mod-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  opacity: 0.72;
+  transition: opacity 0.12s ease;
+}
+
+.chat-line-row:hover .chat-mod-actions,
+.hud-chat-line:hover .chat-mod-actions {
+  opacity: 1;
+}
+
+.chat-mod-btn {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 21, 18, 0.75);
+  color: #d6cfc2;
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.chat-mod-btn:hover {
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+.chat-mod-btn.is-block:hover {
+  border-color: rgba(248, 113, 113, 0.6);
+  color: #fecaca;
+}
+
+.hud-chat-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.hud-chat-line .chat-mod-btn {
+  padding: 0 4px;
+  font-size: 0.58rem;
+}
+
+.player-popover-actions .btn-popover-danger {
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+}
+
+.player-popover-actions .btn-popover-danger:hover {
+  background: rgba(127, 29, 29, 0.45);
+  border-color: rgba(248, 113, 113, 0.75);
+}
+
 [hidden] {
   display: none !important;
 }

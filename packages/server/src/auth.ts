@@ -1,5 +1,14 @@
-import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import {
+  createHmac,
+  createPublicKey,
+  randomBytes,
+  scrypt as scryptCallback,
+  timingSafeEqual,
+  verify as verifySignature,
+  type JsonWebKey
+} from 'node:crypto';
 import { promisify } from 'node:util';
+import { checkCleanName } from '@lutik/shared';
 
 const scrypt = promisify(scryptCallback);
 
@@ -23,6 +32,36 @@ export type GoogleTokenVerifier = (
   idToken: string,
   expectedClientId: string
 ) => Promise<VerifiedGoogleProfile>;
+
+export interface VerifiedAppleProfile {
+  sub: string;
+  email: string | null;
+  emailVerified: boolean;
+  isPrivateEmail: boolean;
+  name: string;
+}
+
+export type AppleTokenVerifier = (
+  idToken: string,
+  expectedAudiences: string[],
+  fallbackName?: string
+) => Promise<VerifiedAppleProfile>;
+
+interface AppleJwk extends JsonWebKey {
+  kid?: string;
+  alg?: string;
+  kty?: string;
+}
+
+const APPLE_JWKS_URL = 'https://appleid.apple.com/auth/keys';
+const APPLE_ISSUER = 'https://appleid.apple.com';
+const APPLE_JWKS_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+let cachedAppleJwks: { keys: AppleJwk[]; fetchedAt: number } | null = null;
+
+export function clearAppleJwksCache(): void {
+  cachedAppleJwks = null;
+}
 
 function toBase64Url(input: Buffer | string): string {
   const buf = typeof input === 'string' ? Buffer.from(input, 'utf-8') : input;
@@ -62,6 +101,10 @@ export function validateCharacterName(raw: string): { ok: true; name: string } |
   }
   if (!/^[a-zA-Z0-9 _-]+$/.test(trimmed)) {
     return { ok: false, error: 'Character name may only contain letters, numbers, spaces, hyphens, and underscores.' };
+  }
+  const profanityCheck = checkCleanName(trimmed);
+  if (!profanityCheck.ok) {
+    return { ok: false, error: profanityCheck.reason };
   }
   return { ok: true, name: trimmed };
 }
@@ -192,3 +235,132 @@ export async function verifyGoogleIdToken(
     name: (data.name ?? fallbackName).trim().slice(0, 32) || fallbackName
   };
 }
+
+async function fetchAppleJwks(forceRefresh = false): Promise<AppleJwk[]> {
+  const now = Date.now();
+  if (!forceRefresh && cachedAppleJwks && now - cachedAppleJwks.fetchedAt < APPLE_JWKS_TTL_MS) {
+    return cachedAppleJwks.keys;
+  }
+  const res = await fetch(APPLE_JWKS_URL);
+  if (!res.ok) {
+    throw new Error('Unable to fetch Apple signing keys.');
+  }
+  const data = (await res.json()) as { keys?: AppleJwk[] };
+  if (!Array.isArray(data.keys) || data.keys.length === 0) {
+    throw new Error('Apple signing keys response was empty.');
+  }
+  cachedAppleJwks = { keys: data.keys, fetchedAt: now };
+  return data.keys;
+}
+
+/**
+ * Cryptographically verifies a Sign in with Apple identity JWT (RS256)
+ * against Apple's published JWKS endpoint (https://appleid.apple.com/auth/keys),
+ * validating issuer, audience (iOS bundle ID or Web Services ID), signature, and expiry.
+ */
+export async function verifyAppleIdToken(
+  idToken: string,
+  expectedAudiences: string[],
+  fallbackName?: string
+): Promise<VerifiedAppleProfile> {
+  if (!idToken || typeof idToken !== 'string') {
+    throw new Error('Missing Apple identity token.');
+  }
+  const audiences = expectedAudiences.map((a) => a.trim()).filter(Boolean);
+  if (audiences.length === 0) {
+    throw new Error('Sign in with Apple is not configured on this server yet.');
+  }
+
+  const parts = idToken.split('.');
+  if (parts.length !== 3) {
+    throw new Error('Malformed Apple identity token.');
+  }
+  const [headerB64, bodyB64, sigB64] = parts;
+  if (!headerB64 || !bodyB64 || !sigB64) {
+    throw new Error('Malformed Apple identity token.');
+  }
+
+  let header: { alg?: string; kid?: string };
+  let payload: {
+    iss?: string;
+    aud?: string | string[];
+    exp?: number;
+    iat?: number;
+    sub?: string;
+    email?: string;
+    email_verified?: boolean | string;
+    is_private_email?: boolean | string;
+  };
+  try {
+    header = JSON.parse(fromBase64Url(headerB64).toString('utf-8')) as typeof header;
+    payload = JSON.parse(fromBase64Url(bodyB64).toString('utf-8')) as typeof payload;
+  } catch {
+    throw new Error('Could not decode Apple identity token.');
+  }
+
+  if (header.alg !== 'RS256' || !header.kid) {
+    throw new Error('Unsupported Apple identity token signing algorithm.');
+  }
+
+  let keys = await fetchAppleJwks(false);
+  let jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) {
+    keys = await fetchAppleJwks(true);
+    jwk = keys.find((k) => k.kid === header.kid);
+  }
+  if (!jwk) {
+    throw new Error('Apple signing key not found for token.');
+  }
+
+  let sigBuf: Buffer;
+  try {
+    sigBuf = fromBase64Url(sigB64);
+  } catch {
+    throw new Error('Invalid Apple token signature encoding.');
+  }
+
+  const publicKey = createPublicKey({ key: jwk, format: 'jwk' });
+  const signingInput = Buffer.from(`${headerB64}.${bodyB64}`, 'utf-8');
+  const sigValid = verifySignature('sha256', signingInput, publicKey, sigBuf);
+  if (!sigValid) {
+    throw new Error('Invalid Apple identity token signature.');
+  }
+
+  if (payload.iss !== APPLE_ISSUER) {
+    throw new Error('Invalid Apple token issuer.');
+  }
+  const tokenAudiences = Array.isArray(payload.aud)
+    ? payload.aud
+    : typeof payload.aud === 'string'
+      ? [payload.aud]
+      : [];
+  const audMatches = tokenAudiences.some((a) => audiences.includes(a));
+  if (!audMatches) {
+    throw new Error('Apple token audience mismatch.');
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
+    throw new Error('Apple sign-in token has expired.');
+  }
+  if (!payload.sub || typeof payload.sub !== 'string') {
+    throw new Error('Apple identity token is missing subject identifier.');
+  }
+
+  const email = typeof payload.email === 'string' && payload.email.trim() ? normalizeEmail(payload.email) : null;
+  const emailVerified = payload.email_verified === true || payload.email_verified === 'true';
+  const isPrivateEmail = payload.is_private_email === true || payload.is_private_email === 'true';
+  const cleanFallback = typeof fallbackName === 'string' ? fallbackName.trim().slice(0, 32) : '';
+  const defaultName =
+    cleanFallback ||
+    (email && !isPrivateEmail ? email.split('@')[0]?.slice(0, 24) : '') ||
+    'Adventurer';
+
+  return {
+    sub: payload.sub,
+    email,
+    emailVerified,
+    isPrivateEmail,
+    name: defaultName
+  };
+}
+

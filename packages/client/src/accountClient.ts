@@ -3,6 +3,7 @@ import type {
   AuthResponse,
   CharacterSlotSummary,
   ClassId,
+  PlayerReportReason,
   ServerPublicConfig
 } from '@lutik/shared';
 
@@ -15,6 +16,16 @@ export interface ActiveAccountSession {
 
 const TOKEN_STORAGE_KEY = 'lutik_auth_token_v1';
 const SERVER_URL_STORAGE_KEY = 'lutik_server_url_v1';
+
+export function isNativeIosWebView(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const cap = (window as unknown as { Capacitor?: { getPlatform?: () => string; isNativePlatform?: () => boolean } }).Capacitor;
+  if (cap?.getPlatform?.() === 'ios') return true;
+  const ua = navigator.userAgent || '';
+  const isIosDevice = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const hasWebKitHandlers = Boolean((window as unknown as { webkit?: { messageHandlers?: unknown } }).webkit?.messageHandlers);
+  return isIosDevice && hasWebKitHandlers && !/Safari\//i.test(ua);
+}
 
 function safeStorageGet(key: string): string | null {
   try {
@@ -182,6 +193,24 @@ export async function onlineGoogleLogin(
   };
 }
 
+export async function onlineAppleLogin(
+  baseUrl: string,
+  idToken: string,
+  fullName?: string
+): Promise<ActiveAccountSession> {
+  const res = await apiFetch<AuthResponse>(baseUrl, '/api/auth/apple', {
+    method: 'POST',
+    body: { idToken, fullName }
+  });
+  saveOnlineToken(res.token);
+  return {
+    token: res.token,
+    account: res.account,
+    characters: res.characters,
+    serverBaseUrl: baseUrl
+  };
+}
+
 export async function onlineRestoreSession(
   baseUrl: string,
   token: string
@@ -220,6 +249,16 @@ export async function onlineDeleteCharacter(
   });
 }
 
+export async function onlineDeleteAccount(
+  session: ActiveAccountSession
+): Promise<{ ok: boolean; deletedCharacters: number }> {
+  return apiFetch(session.serverBaseUrl, '/api/account', {
+    method: 'DELETE',
+    token: session.token,
+    body: { confirm: 'DELETE' }
+  });
+}
+
 export async function onlineResetAccount(
   session: ActiveAccountSession
 ): Promise<{ ok: boolean; deletedCount: number; account: AccountProfile; characters: CharacterSlotSummary[] }> {
@@ -230,8 +269,26 @@ export async function onlineResetAccount(
   });
 }
 
+export async function onlineSubmitReport(
+  session: ActiveAccountSession,
+  payload: {
+    targetName: string;
+    reason: PlayerReportReason;
+    details?: string;
+    chatSnippet?: string;
+    reporterCharId?: string;
+    zoneId?: string;
+  }
+): Promise<{ ok: boolean; reportId: string }> {
+  return apiFetch(session.serverBaseUrl, '/api/reports', {
+    method: 'POST',
+    token: session.token,
+    body: payload
+  });
+}
+
 // =============================================================================
-// GOOGLE IDENTITY SERVICES (GIS) LOADER
+// GOOGLE IDENTITY SERVICES (GIS) & SIGN IN WITH APPLE LOADERS
 // =============================================================================
 declare global {
   interface Window {
@@ -256,10 +313,25 @@ declare global {
         };
       };
     };
+    AppleID?: {
+      auth?: {
+        init: (cfg: {
+          clientId: string;
+          scope: string;
+          redirectURI: string;
+          usePopup: boolean;
+        }) => void;
+        signIn: () => Promise<{
+          authorization?: { id_token?: string };
+          user?: { name?: { firstName?: string; lastName?: string } };
+        }>;
+      };
+    };
   }
 }
 
 let gisLoadPromise: Promise<void> | null = null;
+let appleJsLoadPromise: Promise<void> | null = null;
 
 function ensureGoogleScriptLoaded(): Promise<void> {
   if (window.google?.accounts?.id) return Promise.resolve();
@@ -274,6 +346,83 @@ function ensureGoogleScriptLoaded(): Promise<void> {
     document.head.appendChild(script);
   });
   return gisLoadPromise;
+}
+
+function ensureAppleScriptLoaded(): Promise<void> {
+  if (window.AppleID?.auth) return Promise.resolve();
+  if (appleJsLoadPromise) return appleJsLoadPromise;
+  appleJsLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Could not load Sign in with Apple SDK.'));
+    document.head.appendChild(script);
+  });
+  return appleJsLoadPromise;
+}
+
+export async function triggerAppleSignIn(
+  appleClientId: string
+): Promise<{ idToken: string; fullName?: string }> {
+  // 1. Prefer native Capacitor SignInWithApple plugin inside iOS app shell
+  const nativePlugin = (
+    window as unknown as {
+      Capacitor?: {
+        Plugins?: {
+          SignInWithApple?: {
+            authorize: (opts: {
+              clientId: string;
+              redirectURI?: string;
+              scopes?: string;
+            }) => Promise<{
+              response?: {
+                identityToken?: string;
+                givenName?: string | null;
+                familyName?: string | null;
+              };
+            }>;
+          };
+        };
+      };
+    }
+  ).Capacitor?.Plugins?.SignInWithApple;
+
+  if (nativePlugin?.authorize) {
+    const res = await nativePlugin.authorize({
+      clientId: appleClientId,
+      scopes: 'email name'
+    });
+    const idToken = res?.response?.identityToken;
+    if (!idToken) throw new Error('Apple Sign-In did not return an identity token.');
+    const fullName = [res.response?.givenName, res.response?.familyName]
+      .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+      .join(' ')
+      .trim();
+    return { idToken, fullName: fullName || undefined };
+  }
+
+  // 2. Fallback to Sign in with Apple JS popup on web
+  await ensureAppleScriptLoaded();
+  const appleAuth = window.AppleID?.auth;
+  if (!appleAuth) {
+    throw new Error('Sign in with Apple is unavailable in this browser.');
+  }
+  appleAuth.init({
+    clientId: appleClientId,
+    scope: 'name email',
+    redirectURI: window.location.origin,
+    usePopup: true
+  });
+  const res = await appleAuth.signIn();
+  const idToken = res?.authorization?.id_token;
+  if (!idToken) throw new Error('Apple Sign-In did not return an identity token.');
+  const fullName = [res.user?.name?.firstName, res.user?.name?.lastName]
+    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    .join(' ')
+    .trim();
+  return { idToken, fullName: fullName || undefined };
 }
 
 export async function mountGoogleSignInButton(
@@ -306,3 +455,4 @@ export async function mountGoogleSignInButton(
     return false;
   }
 }
+

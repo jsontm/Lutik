@@ -549,6 +549,12 @@ export interface ModalContext {
   activeWaypointZoneId: string | null;
   onSetWaypoint?: (zoneId: string | null) => void;
   onOpenModal?: (modal: ModalId) => void;
+  isOnlineAccount?: boolean;
+  accountEmail?: string;
+  onDeleteAccount?: () => Promise<void>;
+  onOpenLegalDoc?: (doc: 'privacy' | 'terms' | 'support') => void;
+  onOpenReportModal?: (targetName: string, chatSnippet?: string) => void;
+  onBlockPlayer?: (targetName: string) => void;
   onClose: () => void;
 }
 

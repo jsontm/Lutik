@@ -18,6 +18,7 @@ import {
   type GuildState,
   type ItemInstance,
   type MarketPersistState,
+  type PlayerReportRecord,
   type PlayerState
 } from '@lutik/shared';
 import { normalizeEmail } from './auth.js';
@@ -28,6 +29,7 @@ export interface AccountRecord {
   displayName: string;
   passwordHash: string | null;
   googleSub: string | null;
+  appleSub: string | null;
   maxCharacterSlots: number;
   createdAt: number;
   lastLoginAt: number;
@@ -60,13 +62,16 @@ export interface AccountStore extends CharacterStore {
   getAccountById(id: string): Promise<AccountRecord | null>;
   getAccountByEmail(email: string): Promise<AccountRecord | null>;
   getAccountByGoogleSub(googleSub: string): Promise<AccountRecord | null>;
+  getAccountByAppleSub(appleSub: string): Promise<AccountRecord | null>;
   createAccount(input: {
     email: string;
     displayName: string;
     passwordHash?: string | null;
     googleSub?: string | null;
+    appleSub?: string | null;
   }): Promise<AccountRecord>;
   linkGoogleSub(accountId: string, googleSub: string): Promise<AccountRecord>;
+  linkAppleSub(accountId: string, appleSub: string): Promise<AccountRecord>;
   touchLogin(accountId: string): Promise<void>;
   listCharacters(accountId: string): Promise<StoredCharacterRecord[]>;
   getCharacterById(characterId: string): Promise<StoredCharacterRecord | null>;
@@ -80,12 +85,16 @@ export interface AccountStore extends CharacterStore {
   saveCharacterState(player: PlayerState): Promise<void>;
   deleteCharacter(accountId: string, characterId: string): Promise<boolean>;
   resetAccount(accountId: string): Promise<{ deletedCount: number }>;
+  deleteAccount(accountId: string): Promise<{ deletedCharacters: number }>;
+  savePlayerReport(report: PlayerReportRecord): Promise<void>;
+  listPlayerReports(limit?: number): Promise<PlayerReportRecord[]>;
 }
 
 export function toAccountProfile(rec: AccountRecord): AccountProfile {
   const providers: AuthProvider[] = [];
   if (rec.passwordHash) providers.push('email');
   if (rec.googleSub) providers.push('google');
+  if (rec.appleSub) providers.push('apple');
   return {
     id: rec.id,
     email: rec.email,
@@ -170,7 +179,7 @@ function pickAvailableSlot(
   for (let i = 0; i < maxSlots; i++) {
     if (!occupied.has(i)) return i;
   }
-  throw new StoreError(409, `All ${maxSlots} character slots are full. Delete a character or reset your account first.`);
+  throw new StoreError(409, `All ${maxSlots} character slots are full. Delete a character first.`);
 }
 
 // =============================================================================
@@ -182,6 +191,7 @@ export class MemoryAccountStore implements AccountStore {
   protected readonly characters = new Map<string, StoredCharacterRecord>();
   protected readonly guilds = new Map<string, GuildState>();
   protected readonly sharedBanks = new Map<string, ItemInstance[]>();
+  protected readonly reports: PlayerReportRecord[] = [];
   protected market: MarketPersistState = {
     listings: [],
     buyOrders: [],
@@ -213,11 +223,19 @@ export class MemoryAccountStore implements AccountStore {
     return null;
   }
 
+  async getAccountByAppleSub(appleSub: string): Promise<AccountRecord | null> {
+    for (const acc of this.accounts.values()) {
+      if (acc.appleSub === appleSub) return structuredClone(acc);
+    }
+    return null;
+  }
+
   async createAccount(input: {
     email: string;
     displayName: string;
     passwordHash?: string | null;
     googleSub?: string | null;
+    appleSub?: string | null;
   }): Promise<AccountRecord> {
     const email = normalizeEmail(input.email);
     if (await this.getAccountByEmail(email)) {
@@ -226,6 +244,9 @@ export class MemoryAccountStore implements AccountStore {
     if (input.googleSub && (await this.getAccountByGoogleSub(input.googleSub))) {
       throw new StoreError(409, 'This Google account is already registered.');
     }
+    if (input.appleSub && (await this.getAccountByAppleSub(input.appleSub))) {
+      throw new StoreError(409, 'This Apple account is already registered.');
+    }
     const now = Date.now();
     const rec: AccountRecord = {
       id: `acc_${generateId().slice(0, 12)}`,
@@ -233,6 +254,7 @@ export class MemoryAccountStore implements AccountStore {
       displayName: input.displayName.trim().slice(0, 32) || email.split('@')[0],
       passwordHash: input.passwordHash ?? null,
       googleSub: input.googleSub ?? null,
+      appleSub: input.appleSub ?? null,
       maxCharacterSlots: MAX_CHARACTER_SLOTS,
       createdAt: now,
       lastLoginAt: now
@@ -245,6 +267,14 @@ export class MemoryAccountStore implements AccountStore {
     const acc = this.accounts.get(accountId);
     if (!acc) throw new StoreError(404, 'Account not found.');
     acc.googleSub = googleSub;
+    acc.lastLoginAt = Date.now();
+    return structuredClone(acc);
+  }
+
+  async linkAppleSub(accountId: string, appleSub: string): Promise<AccountRecord> {
+    const acc = this.accounts.get(accountId);
+    if (!acc) throw new StoreError(404, 'Account not found.');
+    acc.appleSub = appleSub;
     acc.lastLoginAt = Date.now();
     return structuredClone(acc);
   }
@@ -342,7 +372,36 @@ export class MemoryAccountStore implements AccountStore {
         deletedCount++;
       }
     }
+    this.sharedBanks.delete(accountId);
     return { deletedCount };
+  }
+
+  async deleteAccount(accountId: string): Promise<{ deletedCharacters: number }> {
+    let deletedCharacters = 0;
+    for (const [id, ch] of Array.from(this.characters.entries())) {
+      if (ch.accountId === accountId) {
+        this.characters.delete(id);
+        deletedCharacters++;
+      }
+    }
+    this.sharedBanks.delete(accountId);
+    this.accounts.delete(accountId);
+    return { deletedCharacters };
+  }
+
+  async savePlayerReport(report: PlayerReportRecord): Promise<void> {
+    this.reports.push(structuredClone(report));
+    if (this.reports.length > 5000) {
+      this.reports.splice(0, this.reports.length - 5000);
+    }
+  }
+
+  async listPlayerReports(limit = 100): Promise<PlayerReportRecord[]> {
+    const capped = Math.max(1, Math.min(500, Math.floor(limit)));
+    return this.reports
+      .slice(-capped)
+      .reverse()
+      .map((r) => structuredClone(r));
   }
 
   // CharacterStore compatibility for GameWorld auto-save & direct lookups
@@ -401,6 +460,7 @@ interface FileStorePayload {
   guilds?: GuildState[];
   market?: MarketPersistState;
   sharedBanks?: Record<string, ItemInstance[]>;
+  reports?: PlayerReportRecord[];
 }
 
 export class FileAccountStore extends MemoryAccountStore {
@@ -422,8 +482,9 @@ export class FileAccountStore extends MemoryAccountStore {
       this.characters.clear();
       this.guilds.clear();
       this.sharedBanks.clear();
+      this.reports.length = 0;
       for (const acc of data.accounts ?? []) {
-        this.accounts.set(acc.id, acc);
+        this.accounts.set(acc.id, { ...acc, appleSub: acc.appleSub ?? null });
       }
       for (const ch of data.characters ?? []) {
         this.characters.set(ch.id, ch);
@@ -437,6 +498,9 @@ export class FileAccountStore extends MemoryAccountStore {
             this.sharedBanks.set(accId, items);
           }
         }
+      }
+      if (Array.isArray(data.reports)) {
+        this.reports.push(...data.reports);
       }
       this.market = {
         listings: Array.isArray(data.market?.listings) ? data.market.listings : [],
@@ -471,7 +535,8 @@ export class FileAccountStore extends MemoryAccountStore {
             characters: Array.from(this.characters.values()),
             guilds: Array.from(this.guilds.values()),
             market: this.market,
-            sharedBanks: sharedBanksObj
+            sharedBanks: sharedBanksObj,
+            reports: this.reports
           };
           const serialized = JSON.stringify(payload);
           await mkdir(this.dirPath, { recursive: true });
@@ -493,6 +558,7 @@ export class FileAccountStore extends MemoryAccountStore {
     displayName: string;
     passwordHash?: string | null;
     googleSub?: string | null;
+    appleSub?: string | null;
   }): Promise<AccountRecord> {
     const res = await super.createAccount(input);
     await this.persist();
@@ -501,6 +567,12 @@ export class FileAccountStore extends MemoryAccountStore {
 
   override async linkGoogleSub(accountId: string, googleSub: string): Promise<AccountRecord> {
     const res = await super.linkGoogleSub(accountId, googleSub);
+    await this.persist();
+    return res;
+  }
+
+  override async linkAppleSub(accountId: string, appleSub: string): Promise<AccountRecord> {
+    const res = await super.linkAppleSub(accountId, appleSub);
     await this.persist();
     return res;
   }
@@ -550,9 +622,19 @@ export class FileAccountStore extends MemoryAccountStore {
 
   override async resetAccount(accountId: string): Promise<{ deletedCount: number }> {
     const res = await super.resetAccount(accountId);
-    this.sharedBanks.delete(accountId);
     await this.persist();
     return res;
+  }
+
+  override async deleteAccount(accountId: string): Promise<{ deletedCharacters: number }> {
+    const res = await super.deleteAccount(accountId);
+    await this.persist();
+    return res;
+  }
+
+  override async savePlayerReport(report: PlayerReportRecord): Promise<void> {
+    await super.savePlayerReport(report);
+    await this.persist();
   }
 }
 
@@ -565,6 +647,7 @@ interface PgAccountRow {
   display_name: string;
   password_hash: string | null;
   google_sub: string | null;
+  apple_sub: string | null;
   max_character_slots: number;
   created_at: string | number;
   last_login_at: string | number;
@@ -578,6 +661,20 @@ interface PgCharacterRow {
   state_json: PlayerState;
   created_at: string | number;
   updated_at: string | number;
+}
+
+interface PgPlayerReportRow {
+  id: string;
+  reporter_account_id: string | null;
+  reporter_char_id: string;
+  reporter_name: string;
+  target_name: string;
+  target_char_id: string | null;
+  reason: string;
+  details: string;
+  chat_snippet: string;
+  zone_id: string;
+  created_at: string | number;
 }
 
 export class PostgresAccountStore implements AccountStore {
@@ -603,14 +700,18 @@ export class PostgresAccountStore implements AccountStore {
         display_name TEXT NOT NULL,
         password_hash TEXT,
         google_sub TEXT,
+        apple_sub TEXT,
         max_character_slots INTEGER NOT NULL DEFAULT 5,
         created_at BIGINT NOT NULL,
         last_login_at BIGINT NOT NULL
       );
+      ALTER TABLE lutik_accounts ADD COLUMN IF NOT EXISTS apple_sub TEXT;
       CREATE UNIQUE INDEX IF NOT EXISTS idx_lutik_accounts_email_lower
         ON lutik_accounts (LOWER(email));
       CREATE UNIQUE INDEX IF NOT EXISTS idx_lutik_accounts_google_sub
         ON lutik_accounts (google_sub) WHERE google_sub IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_lutik_accounts_apple_sub
+        ON lutik_accounts (apple_sub) WHERE apple_sub IS NOT NULL;
 
       CREATE TABLE IF NOT EXISTS lutik_characters (
         id TEXT PRIMARY KEY,
@@ -644,6 +745,22 @@ export class PostgresAccountStore implements AccountStore {
         items_json JSONB NOT NULL,
         updated_at BIGINT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS lutik_player_reports (
+        id TEXT PRIMARY KEY,
+        reporter_account_id TEXT,
+        reporter_char_id TEXT NOT NULL,
+        reporter_name TEXT NOT NULL,
+        target_name TEXT NOT NULL,
+        target_char_id TEXT,
+        reason TEXT NOT NULL,
+        details TEXT NOT NULL DEFAULT '',
+        chat_snippet TEXT NOT NULL DEFAULT '',
+        zone_id TEXT NOT NULL DEFAULT '',
+        created_at BIGINT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_lutik_player_reports_created_at
+        ON lutik_player_reports (created_at DESC);
     `);
   }
 
@@ -664,6 +781,7 @@ export class PostgresAccountStore implements AccountStore {
       displayName: row.display_name,
       passwordHash: row.password_hash,
       googleSub: row.google_sub,
+      appleSub: row.apple_sub ?? null,
       maxCharacterSlots: row.max_character_slots,
       createdAt: Number(row.created_at),
       lastLoginAt: Number(row.last_login_at)
@@ -707,11 +825,20 @@ export class PostgresAccountStore implements AccountStore {
     return res.rows[0] ? this.mapAccount(res.rows[0]) : null;
   }
 
+  async getAccountByAppleSub(appleSub: string): Promise<AccountRecord | null> {
+    const res = await this.pool.query<PgAccountRow>(
+      'SELECT * FROM lutik_accounts WHERE apple_sub = $1 LIMIT 1',
+      [appleSub]
+    );
+    return res.rows[0] ? this.mapAccount(res.rows[0]) : null;
+  }
+
   async createAccount(input: {
     email: string;
     displayName: string;
     passwordHash?: string | null;
     googleSub?: string | null;
+    appleSub?: string | null;
   }): Promise<AccountRecord> {
     const email = normalizeEmail(input.email);
     const now = Date.now();
@@ -721,16 +848,26 @@ export class PostgresAccountStore implements AccountStore {
     try {
       const res = await this.pool.query<PgAccountRow>(
         `INSERT INTO lutik_accounts
-           (id, email, display_name, password_hash, google_sub, max_character_slots, created_at, last_login_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           (id, email, display_name, password_hash, google_sub, apple_sub, max_character_slots, created_at, last_login_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING *`,
-        [id, email, displayName, input.passwordHash ?? null, input.googleSub ?? null, MAX_CHARACTER_SLOTS, now, now]
+        [
+          id,
+          email,
+          displayName,
+          input.passwordHash ?? null,
+          input.googleSub ?? null,
+          input.appleSub ?? null,
+          MAX_CHARACTER_SLOTS,
+          now,
+          now
+        ]
       );
       return this.mapAccount(res.rows[0]);
     } catch (err: unknown) {
       const pgErr = err as { code?: string };
       if (pgErr.code === '23505') {
-        throw new StoreError(409, 'An account with this email or Google profile already exists.');
+        throw new StoreError(409, 'An account with this email or sign-in provider already exists.');
       }
       throw err;
     }
@@ -741,6 +878,16 @@ export class PostgresAccountStore implements AccountStore {
     const res = await this.pool.query<PgAccountRow>(
       `UPDATE lutik_accounts SET google_sub = $1, last_login_at = $2 WHERE id = $3 RETURNING *`,
       [googleSub, now, accountId]
+    );
+    if (!res.rows[0]) throw new StoreError(404, 'Account not found.');
+    return this.mapAccount(res.rows[0]);
+  }
+
+  async linkAppleSub(accountId: string, appleSub: string): Promise<AccountRecord> {
+    const now = Date.now();
+    const res = await this.pool.query<PgAccountRow>(
+      `UPDATE lutik_accounts SET apple_sub = $1, last_login_at = $2 WHERE id = $3 RETURNING *`,
+      [appleSub, now, accountId]
     );
     if (!res.rows[0]) throw new StoreError(404, 'Account not found.');
     return this.mapAccount(res.rows[0]);
@@ -848,6 +995,67 @@ export class PostgresAccountStore implements AccountStore {
     } finally {
       client.release();
     }
+  }
+
+  async deleteAccount(accountId: string): Promise<{ deletedCharacters: number }> {
+    await this.sharedBankWriteQueues.get(accountId)?.catch(() => {});
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const charRes = await client.query('DELETE FROM lutik_characters WHERE account_id = $1', [accountId]);
+      await client.query('DELETE FROM lutik_shared_banks WHERE account_id = $1', [accountId]);
+      await client.query('DELETE FROM lutik_accounts WHERE id = $1', [accountId]);
+      await client.query('COMMIT');
+      return { deletedCharacters: charRes.rowCount ?? 0 };
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async savePlayerReport(report: PlayerReportRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO lutik_player_reports
+         (id, reporter_account_id, reporter_char_id, reporter_name, target_name, target_char_id, reason, details, chat_snippet, zone_id, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        report.id,
+        report.reporterAccountId,
+        report.reporterCharId,
+        report.reporterName,
+        report.targetName,
+        report.targetCharId,
+        report.reason,
+        report.details,
+        report.chatSnippet,
+        report.zoneId,
+        report.createdAt
+      ]
+    );
+  }
+
+  async listPlayerReports(limit = 100): Promise<PlayerReportRecord[]> {
+    const capped = Math.max(1, Math.min(500, Math.floor(limit)));
+    const res = await this.pool.query<PgPlayerReportRow>(
+      'SELECT * FROM lutik_player_reports ORDER BY created_at DESC LIMIT $1',
+      [capped]
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      reporterAccountId: r.reporter_account_id,
+      reporterCharId: r.reporter_char_id,
+      reporterName: r.reporter_name,
+      targetName: r.target_name,
+      targetCharId: r.target_char_id,
+      reason: r.reason as PlayerReportRecord['reason'],
+      details: r.details,
+      chatSnippet: r.chat_snippet,
+      zoneId: r.zone_id,
+      createdAt: Number(r.created_at)
+    }));
   }
 
   async load(name: string): Promise<PlayerState | null> {
