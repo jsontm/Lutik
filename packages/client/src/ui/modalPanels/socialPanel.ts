@@ -1683,11 +1683,15 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
         ? `<span class="chat-mod-actions"><button type="button" class="chat-mod-btn" data-chat-report-target="${esc(canonicalSender)}" data-chat-report-snippet="${esc(m.text.slice(0, 180))}" title="Report ${esc(canonicalSender)}">Report</button><button type="button" class="chat-mod-btn is-block" data-chat-block-target="${esc(canonicalSender)}" title="Block ${esc(canonicalSender)}">Block</button></span>`
         : '';
 
+      const modBadgeHtml = m.senderIsModerator
+        ? `<span class="mod-name-badge" title="Lutik Moderator">${pixelIconHtml('mod_badge', 'px-icon-xs')}</span>`
+        : '';
+
       if (m.channel === 'whisper') {
         const isOutgoing = m.senderId === ctx.player.id;
         const otherName = isOutgoing ? (m.targetName ?? 'Hero') : canonicalSender;
         const label = isOutgoing ? `[To ${otherName}]` : `[From ${m.sender}]`;
-        return `<div class="chat-line-row chat-line-whisper"><span class="chat-line-body"><button type="button" class="chat-whisper-reply-btn" data-reply-whisper="${esc(otherName)}" title="Reply with /w ${esc(otherName)}"><strong>${esc(label)}:</strong></button> ${replaceEmojisWithPixelIcons(esc(m.text))}</span>${modActionsHtml}</div>`;
+        return `<div class="chat-line-row chat-line-whisper"><span class="chat-line-body"><button type="button" class="chat-whisper-reply-btn" data-reply-whisper="${esc(otherName)}" title="Reply with /w ${esc(otherName)}"><strong>${!isOutgoing ? modBadgeHtml : ''}${esc(label)}:</strong></button> ${replaceEmojisWithPixelIcons(esc(m.text))}</span>${modActionsHtml}</div>`;
       }
       const cls =
         m.channel === 'system'
@@ -1705,7 +1709,7 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
             : m.channel === 'system'
               ? '[Realm] '
               : '';
-      return `<div class="chat-line-row ${cls}"><span class="chat-line-body"><strong>${prefix}${esc(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(esc(m.text))}</span>${modActionsHtml}</div>`;
+      return `<div class="chat-line-row ${cls}"><span class="chat-line-body"><strong>${prefix}${modBadgeHtml}${esc(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(esc(m.text))}</span>${modActionsHtml}</div>`;
     })
     .join('');
 
@@ -2381,7 +2385,9 @@ export function renderInspect(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <div class="inspect-hero-identity">
           <div class="inspect-name-row">
+            ${snap.isModerator ? `<span class="mod-name-badge" title="Lutik Moderator">${pixelIconHtml('mod_badge', 'px-icon-xs')}</span>` : ''}
             <strong>${esc(snap.name)}</strong>
+            ${snap.isModerator ? '<span class="mod-pill" title="Lutik Moderator">MOD</span>' : ''}
             <span class="lvl-tag">Lv.${snap.level}</span>
             <span class="inspect-class-pill" style="border-color:${sub ? sub.color : (snap.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}; color:${sub ? sub.color : (snap.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}">
               ${esc(getPlayerJobDisplayName(snap))}

@@ -844,6 +844,10 @@ export interface PlayerState {
   combatAction?: ActiveCombatAction | null;
   /** One-way Starfall Isle Tutorial Island progress for newly created heroes */
   tutorial?: PlayerTutorialState;
+  /** Server-derived moderator flag (never trusted from client input; drives in-game Mod badge & moderator settings) */
+  isModerator?: boolean;
+  /** Personal Moderator Fast XP toggle (5x Character XP / 3x Skill XP for rapid live testing) */
+  fastXpEnabled?: boolean;
 }
 
 export type SkillAnimVariant =
@@ -1039,6 +1043,7 @@ export interface PublicPlayer {
   skillToolDrawUntil?: number;
   combatFeelMode?: CombatFeelMode;
   combatAction?: ActiveCombatAction | null;
+  isModerator?: boolean;
 }
 
 export type TelegraphShape = 'circle' | 'ring' | 'cone' | 'cross';
@@ -1569,6 +1574,7 @@ export interface ChatMessage {
   /** Canonical untagged hero name (used by Block / Report actions when sender includes a [GUILD] prefix). */
   senderName?: string;
   senderId?: string;
+  senderIsModerator?: boolean;
   targetName?: string;
   targetId?: string;
   text: string;
@@ -1594,6 +1600,7 @@ export interface FriendStatusEntry {
 export interface PlayerInspectSnapshot {
   id: string;
   name: string;
+  isModerator?: boolean;
   classId: ClassId;
   jobTier?: JobTier;
   subClass?: SubClassId | null;
@@ -1880,6 +1887,7 @@ export interface AccountProfile {
   displayName: string;
   providers: AuthProvider[];
   maxCharacterSlots: number;
+  isModerator?: boolean;
   createdAt: number;
   lastLoginAt: number;
 }
@@ -2208,6 +2216,7 @@ export type ClientMessage =
   | { type: 'tutorial_tool_belt_opened' }
   | { type: 'tutorial_quest_journal_opened' }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
+  | { type: 'set_mod_fast_xp'; enabled: boolean }
   | { type: 'ping'; clientTime: number };
 
 export type ServerMessage =

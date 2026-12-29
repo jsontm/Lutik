@@ -91,7 +91,7 @@ export interface AccountStore extends CharacterStore {
   listPlayerReports(limit?: number): Promise<PlayerReportRecord[]>;
 }
 
-export function toAccountProfile(rec: AccountRecord): AccountProfile {
+export function toAccountProfile(rec: AccountRecord, isModerator = false): AccountProfile {
   const providers: AuthProvider[] = [];
   if (rec.passwordHash) providers.push('email');
   if (rec.googleSub) providers.push('google');
@@ -103,7 +103,8 @@ export function toAccountProfile(rec: AccountRecord): AccountProfile {
     providers,
     maxCharacterSlots: rec.maxCharacterSlots,
     createdAt: rec.createdAt,
-    lastLoginAt: rec.lastLoginAt
+    lastLoginAt: rec.lastLoginAt,
+    isModerator
   };
 }
 
