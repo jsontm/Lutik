@@ -203,6 +203,14 @@ import {
 } from './ui/modals';
 import { RpgDialogueBar } from './ui/rpgDialogueBar';
 
+// Prevent unhandled Vite chunk-preload errors after a fresh deploy from crashing the tab;
+// renderLazyPanel catches the rejected import and presents a safe Close / Retry / Refresh UI.
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (ev) => {
+    ev.preventDefault();
+  });
+}
+
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
 const skillingUi = new SkillingMiniGameController((msg) => network.send(msg));
@@ -1138,6 +1146,8 @@ const starfallIntro = {
       if (seq === starfallIntroLoadSeq) {
         starfallIntroInstance.show(player);
       }
+    }).catch((err) => {
+      console.warn('[Lutik] Starfall intro overlay failed to load:', err);
     });
   },
   hideImmediate(): void {

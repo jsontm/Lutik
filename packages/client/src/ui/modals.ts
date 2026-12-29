@@ -258,9 +258,9 @@ import {
   SVG_ICONS
 } from './abilityVisuals';
 import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from './pixelIcons';
-import type * as socialPanelMod from './modalPanels/socialPanel';
-import type * as skillingPanelMod from './modalPanels/skillingPanel';
-import type * as atlasPanelMod from './modalPanels/atlasPanel';
+import * as socialPanelMod from './modalPanels/socialPanel';
+import * as skillingPanelMod from './modalPanels/skillingPanel';
+import * as atlasPanelMod from './modalPanels/atlasPanel';
 
 
 import {
@@ -401,81 +401,236 @@ type SocialPanelMod = typeof socialPanelMod;
 type SkillingPanelMod = typeof skillingPanelMod;
 type AtlasPanelMod = typeof atlasPanelMod;
 
-let socialPanelCache: SocialPanelMod | null = null;
-let skillingPanelCache: SkillingPanelMod | null = null;
-let atlasPanelCache: AtlasPanelMod | null = null;
-
-let socialPanelPromise: Promise<SocialPanelMod> | null = null;
-let skillingPanelPromise: Promise<SkillingPanelMod> | null = null;
-let atlasPanelPromise: Promise<AtlasPanelMod> | null = null;
-let heavyPanelsPrefetched = false;
+const socialPanelCache: SocialPanelMod = socialPanelMod;
+const skillingPanelCache: SkillingPanelMod = skillingPanelMod;
+const atlasPanelCache: AtlasPanelMod = atlasPanelMod;
 
 const latestContainerCtx = new WeakMap<HTMLElement, { modal: ModalId; ctx: ModalContext }>();
 
 function loadSocialPanel(): Promise<SocialPanelMod> {
-  if (socialPanelCache) return Promise.resolve(socialPanelCache);
-  if (!socialPanelPromise) {
-    socialPanelPromise = import('./modalPanels/socialPanel')
-      .then((mod) => {
-        socialPanelCache = mod;
-        return mod;
-      })
-      .catch((err) => {
-        socialPanelPromise = null;
-        throw err;
-      });
-  }
-  return socialPanelPromise;
+  return Promise.resolve(socialPanelCache);
 }
 
 function loadSkillingPanel(): Promise<SkillingPanelMod> {
-  if (skillingPanelCache) return Promise.resolve(skillingPanelCache);
-  if (!skillingPanelPromise) {
-    skillingPanelPromise = import('./modalPanels/skillingPanel')
-      .then((mod) => {
-        skillingPanelCache = mod;
-        return mod;
-      })
-      .catch((err) => {
-        skillingPanelPromise = null;
-        throw err;
-      });
-  }
-  return skillingPanelPromise;
+  return Promise.resolve(skillingPanelCache);
 }
 
 function loadAtlasPanel(): Promise<AtlasPanelMod> {
-  if (atlasPanelCache) return Promise.resolve(atlasPanelCache);
-  if (!atlasPanelPromise) {
-    atlasPanelPromise = import('./modalPanels/atlasPanel')
-      .then((mod) => {
-        atlasPanelCache = mod;
-        return mod;
-      })
-      .catch((err) => {
-        atlasPanelPromise = null;
-        throw err;
-      });
-  }
-  return atlasPanelPromise;
+  return Promise.resolve(atlasPanelCache);
 }
 
-/** Lazily warm lightweight social/skilling panels during idle time; atlasPanel (blueprints + WebP maps) loads strictly on demand. */
+/**
+ * Detects browser dynamic-import / chunk-preload errors (most commonly caused by a fresh deploy
+ * replacing content-hashed JS chunks while a player's tab is still open).
+ */
+export function isStaleChunkLoadError(err: unknown): boolean {
+  if (!err) return false;
+  const name = typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name ?? '') : '';
+  const msg =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'string'
+        ? err
+        : typeof err === 'object' && 'message' in err
+          ? String((err as { message?: unknown }).message ?? '')
+          : String(err);
+  const hay = `${name} ${msg}`.toLowerCase();
+  return (
+    hay.includes('chunkloaderror') ||
+    hay.includes('dynamically imported module') ||
+    hay.includes('importing a module script failed') ||
+    hay.includes('unable to preload css') ||
+    hay.includes('failed to fetch') ||
+    hay.includes('load failed')
+  );
+}
+
+/**
+ * Modal panel modules (World Map / Atlas, Grand Exchange, Social, Skilling) are bundled statically
+ * into the `modals` chunk so opening them mid-session can never hit a stale-deploy 404.
+ * Heavy WebP parchment map backdrops inside atlasPanel still load strictly on demand when the map opens.
+ */
 export function prefetchHeavyModalPanels(): void {
-  if (heavyPanelsPrefetched || typeof window === 'undefined') return;
-  heavyPanelsPrefetched = true;
-  const run = () => {
-    void loadSocialPanel().catch(() => {});
-    void loadSkillingPanel().catch(() => {});
+  // All core modal panel bundles are statically available with the app shell.
+}
+
+export function renderLazyPanelWithLoader<T>(
+  container: HTMLElement,
+  modal: ModalId,
+  ctx: ModalContext,
+  cached: T | null,
+  loader: () => Promise<T>,
+  invoke: (mod: T, el: HTMLElement, c: ModalContext) => void
+): void {
+  latestContainerCtx.set(container, { modal, ctx });
+  const isFullscreen = modal === 'world_map';
+  const title = getModalTitle(modal);
+
+  const wireCloseButtons = () => {
+    container.querySelectorAll<HTMLButtonElement>('[data-lazy-close]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const latest = latestContainerCtx.get(container);
+        (latest?.ctx ?? ctx).onClose();
+      });
+    });
   };
-  const win = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+
+  const renderFailureState = (err: unknown) => {
+    delete container.dataset.lazyLoading;
+    container.dataset.lazyFailed = modal;
+    const latest = latestContainerCtx.get(container);
+    if (!container.isConnected || !latest || latest.modal !== modal) return;
+
+    const staleChunk = isStaleChunkLoadError(err);
+    const headline = staleChunk ? 'Game Update Available' : `Could not load ${title}`;
+    const bodyText = staleChunk
+      ? `A newer version of Lutik was just published, so ${title} needs a quick refresh to load.`
+      : `${title} could not be loaded right now. You can retry, refresh the game, or close this screen.`;
+
+    container.innerHTML = `
+      <div class="lazy-panel-shell is-error${isFullscreen ? ' is-fullscreen-modal' : ''}" data-lazy-backdrop="1">
+        ${
+          isFullscreen
+            ? `<button
+                 type="button"
+                 class="wm-overlay-btn wm-close-btn lazy-panel-close-btn"
+                 data-lazy-close="1"
+                 aria-label="Close ${esc(title)}"
+                 title="Close (Esc)"
+               >✕</button>`
+            : ''
+        }
+        <div class="panel-card lazy-panel-card" role="alert">
+          <div class="lazy-panel-title">${esc(headline)}</div>
+          <p class="lazy-panel-msg">${esc(bodyText)}</p>
+          <div class="lazy-panel-actions">
+            ${
+              staleChunk
+                ? `<button type="button" class="btn-primary btn-sm" data-lazy-reload="1">Refresh Game</button>
+                   <button type="button" class="btn-secondary btn-sm" data-lazy-retry="1">Retry</button>`
+                : `<button type="button" class="btn-primary btn-sm" data-lazy-retry="1">Retry</button>
+                   <button type="button" class="btn-secondary btn-sm" data-lazy-reload="1">Refresh Game</button>`
+            }
+            <button type="button" class="btn-secondary btn-sm" data-lazy-close="1">Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    wireCloseButtons();
+    if (isFullscreen) {
+      const backdropEl = container.querySelector<HTMLElement>('[data-lazy-backdrop]');
+      backdropEl?.addEventListener('click', (ev) => {
+        if (ev.target === backdropEl) {
+          const cur = latestContainerCtx.get(container);
+          (cur?.ctx ?? ctx).onClose();
+        }
+      });
+    }
+    container.querySelector<HTMLButtonElement>('[data-lazy-reload]')?.addEventListener('click', () => {
+      if (typeof window === 'undefined') return;
+      const doReload = () => {
+        if (typeof window.location?.reload === 'function') {
+          window.location.reload();
+        }
+      };
+      const tasks: Promise<unknown>[] = [];
+      if ('caches' in window && typeof window.caches?.keys === 'function') {
+        tasks.push(
+          window.caches
+            .keys()
+            .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lutik-shell')).map((k) => window.caches.delete(k))))
+            .catch(() => undefined)
+        );
+      }
+      if ('serviceWorker' in navigator && typeof navigator.serviceWorker?.getRegistrations === 'function') {
+        tasks.push(
+          navigator.serviceWorker
+            .getRegistrations()
+            .then((regs) => Promise.all(regs.map((r) => r.update().catch(() => undefined))))
+            .catch(() => undefined)
+        );
+      }
+      if (tasks.length === 0) {
+        doReload();
+        return;
+      }
+      void Promise.race([
+        Promise.allSettled(tasks),
+        new Promise((resolve) => window.setTimeout(resolve, 400))
+      ]).finally(doReload);
+    });
+    container.querySelector<HTMLButtonElement>('[data-lazy-retry]')?.addEventListener('click', () => {
+      delete container.dataset.lazyFailed;
+      delete container.dataset.lazyLoading;
+      const cur = latestContainerCtx.get(container);
+      renderLazyPanelWithLoader(container, modal, cur?.ctx ?? ctx, null, loader, invoke);
+    });
   };
-  if (typeof win.requestIdleCallback === 'function') {
-    win.requestIdleCallback(run, { timeout: 4000 });
-  } else {
-    window.setTimeout(run, 1800);
+
+  if (cached) {
+    delete container.dataset.lazyLoading;
+    delete container.dataset.lazyFailed;
+    try {
+      invoke(cached, container, ctx);
+    } catch (err) {
+      console.error('[Lutik] Failed to render modal panel:', modal, err);
+      renderFailureState(err);
+    }
+    return;
   }
+
+  // Keep error recovery card stable across live snapshot ticks until user taps Retry or reopens
+  if (container.dataset.lazyFailed === modal) {
+    return;
+  }
+
+  // Avoid duplicate in-flight import chains and DOM flicker while loading
+  if (container.dataset.lazyLoading === modal) {
+    return;
+  }
+
+  container.dataset.lazyLoading = modal;
+  container.innerHTML = `
+    <div class="lazy-panel-shell is-loading${isFullscreen ? ' is-fullscreen-modal' : ''}">
+      ${
+        isFullscreen
+          ? `<button
+               type="button"
+               class="wm-overlay-btn wm-close-btn lazy-panel-close-btn"
+               data-lazy-close="1"
+               aria-label="Close ${esc(title)}"
+               title="Close (Esc)"
+             >✕</button>`
+          : ''
+      }
+      <div class="panel-card lazy-panel-card">
+        <div class="lazy-panel-title">Loading ${esc(title)}…</div>
+        ${
+          isFullscreen
+            ? `<div class="lazy-panel-actions">
+                 <button type="button" class="btn-secondary btn-sm" data-lazy-close="1">Close</button>
+               </div>`
+            : ''
+        }
+      </div>
+    </div>
+  `;
+  wireCloseButtons();
+
+  void loader()
+    .then((mod) => {
+      delete container.dataset.lazyLoading;
+      delete container.dataset.lazyFailed;
+      const latest = latestContainerCtx.get(container);
+      if (!container.isConnected || !latest || latest.modal !== modal) return;
+      invoke(mod, container, latest.ctx);
+    })
+    .catch((err) => {
+      console.error('[Lutik] Failed to load modal panel:', modal, err);
+      renderFailureState(err);
+    });
 }
 
 function renderLazyPanel<T>(
@@ -486,28 +641,7 @@ function renderLazyPanel<T>(
   loader: () => Promise<T>,
   invoke: (mod: T, el: HTMLElement, c: ModalContext) => void
 ): void {
-  latestContainerCtx.set(container, { modal, ctx });
-  if (cached) {
-    invoke(cached, container, ctx);
-    return;
-  }
-  if (!container.dataset.lazyLoading) {
-    container.dataset.lazyLoading = modal;
-    container.innerHTML = `<div class="panel-card" style="padding:18px; text-align:center; color:var(--ink-muted); font-size:0.8rem;">Loading ${esc(getModalTitle(modal))}…</div>`;
-  }
-  void loader()
-    .then((mod) => {
-      delete container.dataset.lazyLoading;
-      const latest = latestContainerCtx.get(container);
-      if (!container.isConnected || !latest || latest.modal !== modal) return;
-      invoke(mod, container, latest.ctx);
-    })
-    .catch(() => {
-      delete container.dataset.lazyLoading;
-      const latest = latestContainerCtx.get(container);
-      if (!container.isConnected || !latest || latest.modal !== modal) return;
-      container.innerHTML = `<div class="panel-card" style="padding:18px; text-align:center; color:var(--ink-muted); font-size:0.8rem;">Could not load ${esc(getModalTitle(modal))}. Re-open to retry.</div>`;
-    });
+  renderLazyPanelWithLoader(container, modal, ctx, cached, loader, invoke);
 }
 
 export function getModalTitle(modal: ModalId): string {

@@ -35,7 +35,14 @@ export default defineConfig({
             }
             return 'shared';
           }
-          if (id.includes('/src/ui/modals.ts') || id.includes('/src/ui/modalShared')) return 'modals';
+          if (
+            id.includes('/src/ui/modals.ts') ||
+            id.includes('/src/ui/modalShared') ||
+            id.includes('/src/ui/modalPanels/') ||
+            id.includes('/src/ui/worldMap')
+          ) {
+            return 'modals';
+          }
           if (id.includes('/src/renderer')) return 'renderer';
           if (
             id.includes('/src/sprites') ||
