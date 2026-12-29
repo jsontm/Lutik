@@ -188,7 +188,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 500);
     const rodSpot = OVERWORLD_BLUEPRINTS.mirrorlake.map.resourceNodes!.find((n) => n.tierId === 'shallow_fish')!;
-    hero.x = rodSpot.x;
+    hero.x = rodSpot.x - 1;
     hero.y = rodSpot.y + 1;
 
     // Cast #1: Lv.1 with rng=0.05 -> Stage 1 willMissBite = true -> missed snag + Learning XP!
@@ -261,7 +261,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 500);
     const rodSpot = OVERWORLD_BLUEPRINTS.mirrorlake.map.resourceNodes!.find((n) => n.tierId === 'shallow_fish')!;
-    hero.x = rodSpot.x;
+    hero.x = rodSpot.x - 1;
     hero.y = rodSpot.y + 1;
 
     msgs.length = 0;

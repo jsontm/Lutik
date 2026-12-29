@@ -314,7 +314,7 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     player.y = exitPortal!.y;
     world.handleMessage(player.id, { type: 'use_portal', portalId: exitPortal!.id }, 1400);
     expect(player.zoneId).toBe('mirrorlake');
-    player.x = 20;
+    player.x = 19;
     player.y = 10;
     msgs.length = 0;
     world.handleMessage(player.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1500);

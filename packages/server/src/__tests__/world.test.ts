@@ -1656,10 +1656,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(lakeSnap.resourceNodes.some((n) => n.id === 'fish_mirror_shallow_1')).toBe(true);
     expect(lakeSnap.resourceNodes.some((n) => n.id === 'campfire_mirrorlake')).toBe(true);
 
-    // 3. Fishing mini-game: equip Wooden Fishing Pole into weapon slot, stand on East Pier (20, 10), and cast!
+    // 3. Fishing mini-game: equip Wooden Fishing Pole into weapon slot, stand on East Pier (19, 10), and cast!
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'test_pole' }, 1080);
     expect(hero.equipment.weapon?.templateId).toBe('wooden_fishing_pole');
-    hero.x = 20;
+    hero.x = 19;
     hero.y = 10;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1100);
@@ -5540,7 +5540,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 1. Having NO skilling tool in weapon, Tool Belt, or Bag blocks fishing, woodcutting, and mining!
     hero.zoneId = 'mirrorlake';
-    hero.x = 20;
+    hero.x = 19;
     hero.y = 10;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 800);
@@ -5581,7 +5581,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 2b. Carrying tools in Bag (sword still equipped) auto-uses the right tool without swapping out the sword!
     hero.zoneId = 'mirrorlake';
-    hero.x = 20;
+    hero.x = 19;
     hero.y = 10;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1000);
@@ -5615,7 +5615,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 4. Equipping Wooden Fishing Pole swaps starter sword to bag -> Fishing works! Swapping back cancels active skilling!
     hero.zoneId = 'mirrorlake';
-    hero.x = 20;
+    hero.x = 19;
     hero.y = 10;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: 'legacy_pole' }, 1400);
     expect(hero.equipment.weapon?.id).toBe('legacy_pole');
@@ -10311,7 +10311,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Verify 4x Fishing Skill XP scales cleanly on test server (1 Raw Silver Perch = 25 * 4 = 100 Fishing XP -> Lv.2 in 1 catch!)
     rookie.zoneId = 'mirrorlake';
-    rookie.x = 20;
+    rookie.x = 19;
     rookie.y = 10;
     rookie.equipment.weapon = createItemInstance('wooden_fishing_pole', { id: 'fast_pole', quantity: 1 });
     msgs.length = 0;
