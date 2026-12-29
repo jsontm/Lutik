@@ -425,8 +425,8 @@ export function resolveFishingIntroPhase(
 /**
  * Computes the natural organic fight / auto-reel duration (ms) for a hooked fish
  * using the Lv.1–200 Relative Mastery Curve:
- * - Novice (Δ = 0): slow, tense tug-of-war (~4.0s–5.6s) while learning the spot.
- * - Master (Δ = 22+): brisk, confident reel (~1.45s–2.15s)!
+ * - Novice (Δ = 0): slow, tense tug-of-war (~4.8s–6.5s) while learning the spot.
+ * - Master (Δ = 24+): brisk, confident reel (~1.45s–2.15s)!
  */
 export function computeAutoReelDurationMs(
   difficulty: number,
@@ -437,8 +437,8 @@ export function computeAutoReelDurationMs(
   const clampedDiff = Math.max(0.2, Math.min(1, difficulty));
   const rawDelta = Math.max(0, fishingLevel - Math.max(1, spotReqLevel));
   const effectiveDelta = rawDelta + Math.max(0, poleTier - 1) * 3.5;
-  const baseReelMs = 3650 + clampedDiff * 2000;
-  const reelScale = Math.max(0.38, 1 - Math.min(22, effectiveDelta) * 0.029);
+  const baseReelMs = 4350 + clampedDiff * 2200;
+  const reelScale = Math.max(0.32, 1 - Math.min(24, effectiveDelta) * 0.029);
   return Math.round(Math.max(1450, baseReelMs * reelScale));
 }
 

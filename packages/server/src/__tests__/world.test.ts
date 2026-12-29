@@ -4110,7 +4110,7 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 14;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'essence_ironpeak_1' }, 1200);
     expect(hero.activeSkill).toBe('runecrafting');
-    for (let t = 1700; t <= 8000 && hero.activeSkill === 'runecrafting'; t += 500) {
+    for (let t = 1700; t <= 12_000 && hero.activeSkill === 'runecrafting'; t += 500) {
       world.tick(t);
     }
     const essence = hero.inventory.find((i) => i.templateId === 'rune_essence');
@@ -4120,13 +4120,13 @@ describe('Lutik MMORPG Core Systems', () => {
     // Return to Valenhold Runic Altar -> receives runecrafting_open, crafts 2x Waystone Rune
     hero.x = 12;
     hero.y = 16;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 8400);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 12_400);
     expect(hero.zoneId).toBe('valenhold');
 
     hero.x = 7;
     hero.y = 6;
     msgs.length = 0;
-    let rcT = 9000;
+    let rcT = 13_000;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'altar_valenhold' }, rcT);
     expect(msgs.some((m) => m.type === 'runecrafting_open')).toBe(true);
 

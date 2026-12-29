@@ -370,7 +370,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 1,
     maxLogs: 1,
     respawnMs: 16_000,
-    baseChopMs: 2500
+    baseChopMs: 2850
   },
   birch_tree: {
     tierId: 'birch_tree',
@@ -382,7 +382,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 2,
     maxLogs: 3,
     respawnMs: 22_000,
-    baseChopMs: 2600
+    baseChopMs: 2950
   },
   willow_tree: {
     tierId: 'willow_tree',
@@ -394,7 +394,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 3,
     maxLogs: 5,
     respawnMs: 26_000,
-    baseChopMs: 2750
+    baseChopMs: 3100
   },
   elderwood_tree: {
     tierId: 'elderwood_tree',
@@ -406,7 +406,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 5,
     maxLogs: 7,
     respawnMs: 30_000,
-    baseChopMs: 2900
+    baseChopMs: 3300
   },
   ashen_tree: {
     tierId: 'ashen_tree',
@@ -418,7 +418,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 7,
     maxLogs: 10,
     respawnMs: 32_000,
-    baseChopMs: 3100
+    baseChopMs: 3500
   }
 };
 
@@ -830,7 +830,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 26,
     maxHp: 3,
     respawnMs: 16_000,
-    baseMineMs: 960,
+    baseMineMs: 1400,
     veinColor: '#e08245'
   },
   iron_vein: {
@@ -841,7 +841,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 64,
     maxHp: 4,
     respawnMs: 20_000,
-    baseMineMs: 1040,
+    baseMineMs: 1480,
     veinColor: '#9ca3af'
   },
   mithril_vein: {
@@ -852,7 +852,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 128,
     maxHp: 4,
     respawnMs: 24_000,
-    baseMineMs: 1120,
+    baseMineMs: 1560,
     veinColor: '#38bdf8'
   },
   starlight_vein: {
@@ -863,7 +863,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 240,
     maxHp: 5,
     respawnMs: 28_000,
-    baseMineMs: 1200,
+    baseMineMs: 1650,
     veinColor: '#c084fc'
   },
   magma_vein: {
@@ -874,7 +874,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 390,
     maxHp: 5,
     respawnMs: 28_000,
-    baseMineMs: 1240,
+    baseMineMs: 1720,
     veinColor: '#fb923c'
   },
   obsidian_vein: {
@@ -885,7 +885,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 535,
     maxHp: 6,
     respawnMs: 30_000,
-    baseMineMs: 1300,
+    baseMineMs: 1800,
     veinColor: '#f43f5e'
   }
 };
@@ -2610,10 +2610,10 @@ export interface FishingMasteryProfile {
 /**
  * Computes two-stage Fishing anticipation, snag rate, mid-fight escape rate, and tug-of-war duration
  * from the Lv.1–200 Relative Mastery Curve (`Δ = fishingLevel − spotReqLevel` + tool tier bonus):
- * - Δ = 0 (Novice): classic chill waits (~8.2–14.8s), ~33–42% missed-snag casts, ~39–48% mid-fight
- *   escapes (~38–41% overall catch rate on starter spots), and weighty ~3.9–5.2s fights!
- * - Δ = 10–15 (Skilled): steady waits (~4.5–8.0s), ~74–94% overall catch rate.
- * - Δ = 20+ (Master): snappy waits (~2.0–3.6s), 100% snag & 100% land, crisp ~1.5–2.2s reel!
+ * - Δ = 0 (Novice): patient classic waits (~10.8–19.2s), ~38–49% missed-snag casts, ~45–56% mid-fight
+ *   escapes (~31–34% overall catch rate on starter spots), and weighty ~4.8–6.3s fights!
+ * - Δ = 10–15 (Skilled): steady waits (~5.5–10.5s), ~68–92% overall catch rate.
+ * - Δ = 20+ (Master): snappy waits (~2.1–3.6s), 100% snag & 100% land, crisp ~1.5–2.2s reel!
  */
 export function computeFishingMasteryProfile(opts: {
   fishingLevel: number;
@@ -2626,7 +2626,7 @@ export function computeFishingMasteryProfile(opts: {
   const clampedDiff = Math.max(0.2, Math.min(1, opts.fishDifficulty));
   const styleMult =
     opts.toolStyle === 'net'
-      ? 0.94
+      ? 0.97
       : opts.toolStyle === 'spear'
         ? 0.98
         : opts.toolStyle === 'fly_rod'
@@ -2635,27 +2635,27 @@ export function computeFishingMasteryProfile(opts: {
             ? 1.12
             : 1.0;
 
-  // Wait curve: 1.00x at Δ=0 (~8.2–14.8s total) down to 0.24x at Δ=22+ (snappy ~2.0–3.6s)
-  const waitScale = Math.max(0.24, 1 - Math.min(22, mastery.effectiveDelta) * 0.0345);
-  const minWaitMs = Math.round(Math.max(1950, 8200 * waitScale * styleMult));
-  const spreadWaitMs = Math.round(Math.max(1350, 6600 * waitScale * styleMult));
+  // Wait curve: 1.00x at Δ=0 (~10.8–19.2s total) down to 0.19x at Δ=24+ (snappy ~2.1–3.6s)
+  const waitScale = Math.max(0.19, 1 - Math.min(24, mastery.effectiveDelta) * 0.034);
+  const minWaitMs = Math.round(Math.max(1950, 10800 * waitScale * styleMult));
+  const spreadWaitMs = Math.round(Math.max(1350, 8400 * waitScale * styleMult));
 
-  // Stage 1 — Snag / Hook curve: ~32% (easy) to ~42% (rare) empty/missed snags at Δ=0 -> 0% once mastered (~Δ=17..21)
-  const baseNoBite = 0.29 + clampedDiff * 0.13;
-  const noBiteChance = Number(Math.max(0, Math.min(0.42, baseNoBite - mastery.effectiveDelta * 0.02)).toFixed(3));
+  // Stage 1 — Snag / Hook curve: ~38% (easy) to ~49% (rare) empty/missed snags at Δ=0 -> 0% once mastered (~Δ=18..22)
+  const baseNoBite = 0.35 + clampedDiff * 0.14;
+  const noBiteChance = Number(Math.max(0, Math.min(0.49, baseNoBite - mastery.effectiveDelta * 0.022)).toFixed(3));
   const snagChancePct = Math.round((1 - noBiteChance) * 100);
 
-  // Stage 2 — Fight / Escape curve: ~38% (easy) to ~48% (rare) mid-fight escapes at Δ=0 -> 0% once mastered (~Δ=17..21)
-  const baseEscape = 0.35 + clampedDiff * 0.14;
-  const escapeChance = Number(Math.max(0, Math.min(0.48, baseEscape - mastery.effectiveDelta * 0.023)).toFixed(3));
+  // Stage 2 — Fight / Escape curve: ~45% (easy) to ~56% (rare) mid-fight escapes at Δ=0 -> 0% once mastered (~Δ=18..22)
+  const baseEscape = 0.42 + clampedDiff * 0.14;
+  const escapeChance = Number(Math.max(0, Math.min(0.56, baseEscape - mastery.effectiveDelta * 0.026)).toFixed(3));
   const reelSuccessPct = Math.round((1 - escapeChance) * 100);
 
-  // Combined chance that a cast both snags a fish AND lands it safely (~38–41% at Lv.1, 100% when mastered)
+  // Combined chance that a cast both snags a fish AND lands it safely (~31–34% at Lv.1, 100% when mastered)
   const catchChancePct = Math.round((1 - noBiteChance) * (1 - escapeChance) * 100);
 
-  // Reel tug-of-war duration: tense & weighty at Δ=0 (~3.8–5.2s), crisp & confident at Δ=22+ (~1.45–2.1s)
-  const baseReelMs = 3400 + clampedDiff * 1800;
-  const reelScale = Math.max(0.4, 1 - Math.min(22, mastery.effectiveDelta) * 0.028);
+  // Reel tug-of-war duration: tense & weighty at Δ=0 (~4.8–6.3s), crisp & confident at Δ=24+ (~1.45–2.1s)
+  const baseReelMs = 4200 + clampedDiff * 2100;
+  const reelScale = Math.max(0.32, 1 - Math.min(24, mastery.effectiveDelta) * 0.029);
   const reelDurationMs = Math.round(Math.max(1450, baseReelMs * reelScale));
 
   return {
@@ -2673,8 +2673,8 @@ export function computeFishingMasteryProfile(opts: {
 
 /**
  * Computes relative-mastery swing interval (ms) for Woodcutting, Mining, Herblore & Runecrafting:
- * - At Δ = 0 (brand-new tier, Tier 1 tool): 1.65x slower deliberate rookie swings.
- * - Smoothly tightens down to 0.52x buttery fast veteran swings at Δ = 22+ (>3× faster!).
+ * - At Δ = 0 (brand-new tier, Tier 1 tool): 1.95x slower deliberate rookie swings.
+ * - Smoothly tightens down to 0.48x buttery fast veteran swings at Δ = 24+ (>4× faster!).
  */
 export function computeGatherSwingIntervalMs(
   baseMs: number,
@@ -2683,7 +2683,7 @@ export function computeGatherSwingIntervalMs(
   toolTier = 1
 ): number {
   const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
-  const paceMult = Math.max(0.52, 1.65 - Math.min(22, mastery.effectiveDelta) * 0.052);
+  const paceMult = Math.max(0.48, 1.95 - Math.min(24, mastery.effectiveDelta) * 0.062);
   return Math.max(460, Math.round(baseMs * paceMult));
 }
 
@@ -3308,8 +3308,8 @@ export interface GatherMasteryProfile {
 
 /**
  * Relative Mastery probabilities for Woodcutting, Mining, Herblore & Runecrafting:
- * - Δ = 0 (Novice): clumsy ~58–66% glancing blows (34–42% clean strikes), rare ~4% heavy 2× hits.
- * - Δ = 10–17 (Skilled): glances drop to ~15–33%, frequent ~19–30% heavy 2× hits.
+ * - Δ = 0 (Novice): clumsy ~72% glancing blows on Woodcutting & Mining (~58% Herblore/Runecraft), rare ~3% heavy 2× hits.
+ * - Δ = 10–17 (Skilled): glances drop to ~20–42%, frequent ~18–29% heavy 2× hits.
  * - Δ = 22+ (Master): minimal ~5% glances (95% clean strikes!), thrilling ~36% heavy 2× breakthroughs!
  */
 export function computeGatherMasteryProfile(
@@ -3319,9 +3319,9 @@ export function computeGatherMasteryProfile(
   reqLevel: number
 ): GatherMasteryProfile {
   const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
-  const baseGlance = mode === 'mining' ? 0.66 : mode === 'woodcutting' ? 0.62 : 0.58;
-  const glanceChance = Number(Math.max(0.05, Math.min(0.68, baseGlance - mastery.effectiveDelta * 0.029)).toFixed(3));
-  const heavyChance = Number(Math.max(0.04, Math.min(0.36, 0.04 + mastery.effectiveDelta * 0.015)).toFixed(3));
+  const baseGlance = mode === 'mining' ? 0.72 : mode === 'woodcutting' ? 0.72 : 0.58;
+  const glanceChance = Number(Math.max(0.05, Math.min(0.75, baseGlance - mastery.effectiveDelta * 0.0305)).toFixed(3));
+  const heavyChance = Number(Math.max(0.03, Math.min(0.36, 0.03 + mastery.effectiveDelta * 0.015)).toFixed(3));
   const cleanHitPct = Math.round((1 - glanceChance) * 100);
   return { mastery, glanceChance, heavyChance, cleanHitPct };
 }
@@ -3471,7 +3471,7 @@ export function rollGatherIntervalJitter(
   rng: () => number = Math.random
 ): number {
   const jitterMult = 0.78 + rng() * 0.44;
-  const outcomeMult = outcome === 'glance' ? 0.86 : outcome === 'heavy' ? 1.12 : 1.0;
+  const outcomeMult = outcome === 'glance' ? 0.94 : outcome === 'heavy' ? 1.12 : 1.0;
   return Math.max(400, Math.round(baseIntervalMs * jitterMult * outcomeMult));
 }
 

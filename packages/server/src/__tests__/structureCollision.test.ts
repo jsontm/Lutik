@@ -222,7 +222,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     // 1. Unit checks across all 4 gathering modes
     for (const mode of ['mining', 'woodcutting', 'herblore', 'runecrafting'] as const) {
       const glance = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.04);
-      const solid = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.7);
+      const solid = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.78);
       const heavy = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.98);
       expect(glance.outcome).toBe('glance');
       expect(glance.damage).toBe(0);
@@ -264,21 +264,21 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     miner.y = copper.y;
     world.handleMessage(miner.id, { type: 'interact_node', nodeId: copper.id }, 1200);
 
-    // Force a glancing strike on first auto-swing (r = 0.05 -> damage 0, 'TINK!')
+    // Force a glancing strike on first auto-swing (deliberate ~1.5s windup -> r = 0.05 -> damage 0, 'TINK!')
     messages.length = 0;
     nextRng = 0.05;
-    world.tick(1700);
+    world.tick(2900);
     const glanceWc = messages.find((m) => m.type === 'woodcut_state');
     expect(glanceWc && glanceWc.type === 'woodcut_state' && glanceWc.session?.lastHitOutcome).toBe('glance');
     expect(glanceWc && glanceWc.type === 'woodcut_state' && glanceWc.session?.hp).toBe(
       glanceWc && glanceWc.type === 'woodcut_state' ? glanceWc.session?.maxHp : -1
     );
-    expect(miner.attackAnimUntil).toBeGreaterThan(1700);
+    expect(miner.attackAnimUntil).toBeGreaterThan(2900);
 
-    // Next swing lands a 2x breakthrough (r = 0.97 -> VEIN SPLIT! 2x), dropping HP by 2!
+    // Next swing lands a 2x breakthrough (r = 0.98 -> VEIN SPLIT! 2x), dropping HP by 2!
     messages.length = 0;
-    nextRng = 0.97;
-    world.tick(3500);
+    nextRng = 0.98;
+    world.tick(6200);
     const heavyWc = messages.find((m) => m.type === 'woodcut_state');
     expect(heavyWc && heavyWc.type === 'woodcut_state' && heavyWc.session?.lastHitOutcome).toBe('heavy');
     expect(heavyWc && heavyWc.type === 'woodcut_state' && heavyWc.session?.hp).toBe(1);

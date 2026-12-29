@@ -12856,11 +12856,12 @@ export class GameWorld {
       const wcMastery = computeGatherMasteryProfile('woodcutting', wcLvl, axe.tier, node.reqLevel);
       const toolDrawMs = axe.fromBag ? 560 : 0;
 
+      const firstChopDelayMs = toolDrawMs + Math.max(900, Math.round(chopIntervalMs * 0.55));
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'woodcutting',
         toolTemplateId: axe.item.templateId,
-        nextChopAt: nowMs + (toolDrawMs > 0 ? toolDrawMs + 220 : 420),
+        nextChopAt: nowMs + firstChopDelayMs,
         chopIntervalMs,
         axeTier: axe.tier,
         reqLevel: node.reqLevel,
@@ -12944,11 +12945,12 @@ export class GameWorld {
       const mineMastery = computeGatherMasteryProfile('mining', miningLvl, pick.tier, node.reqLevel);
       const toolDrawMs = pick.fromBag ? 560 : 0;
 
+      const firstMineDelayMs = toolDrawMs + Math.max(850, Math.round(mineIntervalMs * 0.55));
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'mining',
         toolTemplateId: pick.item.templateId,
-        nextChopAt: nowMs + (toolDrawMs > 0 ? toolDrawMs + 220 : 420),
+        nextChopAt: nowMs + firstMineDelayMs,
         chopIntervalMs: mineIntervalMs,
         axeTier: pick.tier,
         reqLevel: node.reqLevel,
@@ -19926,8 +19928,9 @@ export class GameWorld {
                 ? sp.state.skills.runecrafting.level
                 : sp.state.skills.woodcutting.level;
         let strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, this.rng);
-        if (strike.outcome === 'glance' && sess.consecutiveGlances >= 3) {
-          strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => 0.75);
+        const maxConsecutiveGlances = sess.mode === 'woodcutting' || sess.mode === 'mining' ? 4 : 3;
+        if (strike.outcome === 'glance' && sess.consecutiveGlances >= maxConsecutiveGlances) {
+          strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => 0.8);
         }
         sess.consecutiveGlances = strike.outcome === 'glance' ? sess.consecutiveGlances + 1 : 0;
         sess.nextChopAt = nowMs + rollGatherIntervalJitter(sess.chopIntervalMs, strike.outcome, this.rng);

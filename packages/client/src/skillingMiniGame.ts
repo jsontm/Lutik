@@ -1068,8 +1068,10 @@ export class SkillingMiniGameController {
         const isNovice = band === 'novice';
         const isLearning = band === 'learning';
         const baseRate = 1 / Math.max(1.2, f.reelDurationMs / 1000);
-        const surgeSpeedMod = isNovice ? 0.14 : isLearning ? 0.28 : 0.48;
-        const speedMod = surgeWindow ? surgeSpeedMod : fastHaulWindow ? 1.54 : 0.94;
+        const surgeSpeedMod = isNovice ? 0.12 : isLearning ? 0.26 : 0.48;
+        const fastHaulMod = isNovice ? 1.24 : isLearning ? 1.4 : 1.54;
+        const steadyMod = isNovice ? 0.84 : 0.94;
+        const speedMod = surgeWindow ? surgeSpeedMod : fastHaulWindow ? fastHaulMod : steadyMod;
         f.progress = Math.min(1, f.progress + baseRate * speedMod * dtSec);
 
         const tickIntervalMs = Math.max(95, Math.round(290 - f.reelSpeed * 135));

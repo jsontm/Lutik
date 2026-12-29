@@ -332,7 +332,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       hero.y = oak.y + 1;
       t += 200;
       world.handleMessage(hero.id, { type: 'interact_node', nodeId: oak.id }, t);
-      for (let step = 0; step < 30 && hero.activeSkill === 'woodcutting'; step++) {
+      for (let step = 0; step < 80 && hero.activeSkill === 'woodcutting'; step++) {
         t += 500;
         world.tick(t);
       }
@@ -399,7 +399,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       hero.y = ore.y + 1;
       t += 200;
       world.handleMessage(hero.id, { type: 'interact_node', nodeId: ore.id }, t);
-      for (let step = 0; step < 60 && hero.activeSkill === 'mining'; step++) {
+      for (let step = 0; step < 140 && hero.activeSkill === 'mining'; step++) {
         t += 500;
         world.tick(t);
       }

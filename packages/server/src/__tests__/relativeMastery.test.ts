@@ -9,6 +9,7 @@ import {
   getCookingBurnChance,
   getSkillGuide,
   MemoryCharacterStore,
+  MINING_ORE_TIERS,
   OVERWORLD_BLUEPRINTS,
   rollTreeLogReserve,
   WOODCUTTING_TREE_TIERS,
@@ -16,8 +17,8 @@ import {
 } from '@lutik/shared';
 
 describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> Struggle at Next Tier)', () => {
-  it('makes Lv.1 fishing slow, suspenseful, and low-catch (~38–41%), Lv.20 fast & 100% reliable on Lv.1 fish, and clumsy again on Lv.20 fish', () => {
-    // 1. Lv.1 rookie with Tier 1 rod at Lv.1 spot: Novice, classic chill waits (~8.2–14.8s), ~40% overall catch!
+  it('makes Lv.1 fishing slow, suspenseful, and low-catch (~31–34%), Lv.20 fast & 100% reliable on Lv.1 fish, and clumsy again on Lv.20 fish', () => {
+    // 1. Lv.1 rookie with Tier 1 rod at Lv.1 spot: Novice, patient waits (~10.8–19.2s), ~32% overall catch!
     const rookieAtLv1 = computeFishingMasteryProfile({
       fishingLevel: 1,
       spotReqLevel: 1,
@@ -26,15 +27,15 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       toolStyle: 'rod'
     });
     expect(rookieAtLv1.mastery.band).toBe('novice');
-    expect(rookieAtLv1.minWaitMs).toBeGreaterThanOrEqual(8000);
-    expect(rookieAtLv1.spreadWaitMs).toBeGreaterThanOrEqual(6000);
-    expect(rookieAtLv1.noBiteChance).toBeGreaterThanOrEqual(0.3);
-    expect(rookieAtLv1.snagChancePct).toBeLessThanOrEqual(70);
-    expect(rookieAtLv1.escapeChance).toBeGreaterThanOrEqual(0.36);
-    expect(rookieAtLv1.reelSuccessPct).toBeLessThanOrEqual(64);
-    expect(rookieAtLv1.catchChancePct).toBeLessThanOrEqual(44);
-    expect(rookieAtLv1.catchChancePct).toBeGreaterThanOrEqual(36);
-    expect(rookieAtLv1.reelDurationMs).toBeGreaterThanOrEqual(3800);
+    expect(rookieAtLv1.minWaitMs).toBeGreaterThanOrEqual(10_000);
+    expect(rookieAtLv1.spreadWaitMs).toBeGreaterThanOrEqual(8000);
+    expect(rookieAtLv1.noBiteChance).toBeGreaterThanOrEqual(0.35);
+    expect(rookieAtLv1.snagChancePct).toBeLessThanOrEqual(65);
+    expect(rookieAtLv1.escapeChance).toBeGreaterThanOrEqual(0.42);
+    expect(rookieAtLv1.reelSuccessPct).toBeLessThanOrEqual(58);
+    expect(rookieAtLv1.catchChancePct).toBeLessThanOrEqual(36);
+    expect(rookieAtLv1.catchChancePct).toBeGreaterThanOrEqual(28);
+    expect(rookieAtLv1.reelDurationMs).toBeGreaterThanOrEqual(4600);
 
     // 2. Lv.20 veteran returning to Lv.1 spot: Master, snappy wait, 0% missed snags, 0% escape, 100% catch!
     const vetAtLv1 = computeFishingMasteryProfile({
@@ -83,19 +84,25 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
   });
 
   it('scales Woodcutting, Mining & Cooking relative to content reqLevel with deliberate Novice pace and huge Master payoff', () => {
-    // At Lv.10 on a Lv.10 tree/ore (Δ=0): deliberate 1.65x slow swings & high Novice glancing blows
+    // At Lv.10 on a Lv.10 tree/ore (Δ=0): deliberate 1.95x slow swings & high Novice glancing blows (72%)
     const rookieTreeSpeed = computeGatherSwingIntervalMs(1000, 10, 10, 1);
+    const rookieOakSpeed = computeGatherSwingIntervalMs(WOODCUTTING_TREE_TIERS.oak_tree.baseChopMs, 1, 1, 1);
+    const rookieCopperSpeed = computeGatherSwingIntervalMs(MINING_ORE_TIERS.copper_vein.baseMineMs, 1, 1, 1);
     const rookieTreeMastery = computeGatherMasteryProfile('woodcutting', 10, 1, 10);
     const rookieMineMastery = computeGatherMasteryProfile('mining', 10, 1, 10);
-    expect(rookieTreeSpeed).toBeGreaterThanOrEqual(1600);
+    expect(rookieTreeSpeed).toBeGreaterThanOrEqual(1900);
+    expect(rookieOakSpeed).toBeGreaterThanOrEqual(5200);
+    expect(rookieCopperSpeed).toBeGreaterThanOrEqual(2600);
     expect(rookieTreeMastery.mastery.band).toBe('novice');
-    expect(rookieTreeMastery.glanceChance).toBeGreaterThanOrEqual(0.6);
-    expect(rookieMineMastery.glanceChance).toBeGreaterThanOrEqual(0.64);
+    expect(rookieTreeMastery.glanceChance).toBeGreaterThanOrEqual(0.7);
+    expect(rookieMineMastery.glanceChance).toBeGreaterThanOrEqual(0.7);
 
     // At Lv.32 on that same Lv.10 tree (Δ=22): >3x faster buttery swings & ~5% minimal glances
     const masterTreeSpeed = computeGatherSwingIntervalMs(1000, 32, 10, 1);
+    const masterCopperSpeed = computeGatherSwingIntervalMs(MINING_ORE_TIERS.copper_vein.baseMineMs, 25, 1, 1);
     const masterTreeMastery = computeGatherMasteryProfile('woodcutting', 32, 1, 10);
     expect(masterTreeSpeed).toBeLessThan(rookieTreeSpeed * 0.35);
+    expect(masterCopperSpeed).toBeLessThan(rookieCopperSpeed * 0.3);
     expect(masterTreeMastery.mastery.band).toBe('master');
     expect(masterTreeMastery.glanceChance).toBeLessThanOrEqual(0.06);
     expect(masterTreeMastery.heavyChance).toBeGreaterThanOrEqual(0.34);
@@ -187,8 +194,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
 
   it('handles Stage 2 mid-fight escapes separately from missed snags and grants higher Learning XP', async () => {
     const store = new MemoryCharacterStore();
-    // RNG = 0.36 clears Perch noBiteChance (~0.326) so a fish hooks, then triggers escapeChance (~0.389)!
-    const world = new GameWorld(store, () => 0.36);
+    // RNG = 0.42 clears Perch noBiteChance (~0.389) so a fish hooks, then triggers escapeChance (~0.459)!
+    const world = new GameWorld(store, () => 0.42);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('HookedSlip', 'knight', (m) => msgs.push(m), {
       startOnTutorial: true,
@@ -227,8 +234,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
 
   it('yields 1 log on starter Oak Trees, scales to standing multi-log harvests on stronger trees, and grants Learning XP on glancing blows', async () => {
     const store = new MemoryCharacterStore();
-    // RNG = 0.70 lands clean Woodcutting hits (> 0.62 glanceChance, < 0.96 heavyChance) with no bonus double log!
-    const world = new GameWorld(store, () => 0.7);
+    // RNG = 0.78 lands clean Woodcutting hits (> 0.72 glanceChance, < 0.97 heavyChance) with no bonus double log!
+    const world = new GameWorld(store, () => 0.78);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('ChillLumberjack', 'knight', (m) => msgs.push(m), {
       startOnTutorial: true,
@@ -240,7 +247,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       axe: createItemInstance('iron_hatchet', { id: 'axe_1' })
     };
 
-    // 1. Starter Oak Tree (Lv.1) in Valenhold Park: holds 1 log, slow Novice cadence, falls cleanly on first clean swing!
+    // 1. Starter Oak Tree (Lv.1) in Valenhold Park: holds 1 log, slow Novice cadence with deliberate first-swing windup!
     const oakNode = OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes!.find((n) => n.kind === 'tree')!;
     hero.x = oakNode.x;
     hero.y = oakNode.y + 1;
@@ -249,10 +256,15 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: oakNode.id }, 1000);
     const initOakState = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
     expect(initOakState?.session?.maxHp).toBe(1);
-    expect(initOakState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(3000); // Slow chill Novice AFK rhythm!
+    expect(initOakState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(5200); // Slow deliberate Novice rhythm!
 
-    // First clean swing harvests 1 Oak Log and fells the starter tree cleanly!
+    // Deliberate first-swing windup prevents instant 1-second fells at Lv.1
     world.tick(2000);
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(hero.resourcePouches?.log?.oak_log ?? 0).toBe(0);
+
+    // First clean swing lands after the ~3.62s draw + windup and fells the starter tree cleanly!
+    world.tick(4800);
     expect(hero.activeSkill).toBeNull();
     expect(hero.resourcePouches?.log?.oak_log ?? 0).toBe(1);
     expect(hero.skills.woodcutting.xp).toBeGreaterThanOrEqual(20);
@@ -260,7 +272,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     // 2. Stronger tree (Weeping Willow, Lv.25 in Whisperwood Grove): holds 3–5 logs, harvests while standing!
     hero.x = 34;
     hero.y = 1;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, 2500);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, 5200);
     expect(hero.zoneId).toBe('whisperwood');
     hero.skills.woodcutting.level = 25;
     hero.skills.woodcutting.xp = 0;
@@ -270,16 +282,16 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     hero.y = willowNode.y + 1;
 
     msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: willowNode.id }, 3000);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: willowNode.id }, 5500);
     const initWillowState = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
     const initialWillowLogs = initWillowState?.session?.maxHp ?? 0;
     expect(initialWillowLogs).toBeGreaterThanOrEqual(3);
     expect(initialWillowLogs).toBeLessThanOrEqual(5);
-    expect(initWillowState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(3000);
+    expect(initWillowState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(5500);
 
     // First clean swing: harvests +1 Willow Log while the tree STILL stands at (initialWillowLogs - 1)!
     msgs.length = 0;
-    world.tick(4000);
+    world.tick(10_000);
     const afterFirst = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
     expect(afterFirst?.session?.hp).toBe(initialWillowLogs - 1);
     expect(hero.activeSkill).toBe('woodcutting');
@@ -287,7 +299,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     expect(hero.skills.woodcutting.xp).toBeGreaterThanOrEqual(90);
 
     // Staying AFK harvests the remaining logs before finally felling the willow!
-    for (let t = 5000; t <= 45_000 && hero.activeSkill === 'woodcutting'; t += 500) {
+    for (let t = 10_500; t <= 75_000 && hero.activeSkill === 'woodcutting'; t += 500) {
       world.tick(t);
     }
     expect(hero.activeSkill).toBeNull();
@@ -312,7 +324,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     const glanceInit = gMsgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
     expect(glanceInit?.session?.maxHp).toBe(1);
     gMsgs.length = 0;
-    glanceWorld.tick(2000);
+    glanceWorld.tick(4800);
     const glanceState = gMsgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
     expect(glanceState?.session?.lastHitOutcome).toBe('glance');
     expect(glanceState?.session?.hp).toBe(1);
