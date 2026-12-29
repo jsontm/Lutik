@@ -8975,6 +8975,7 @@ export class GameWorld {
   }
 
   private tryRollPetDrop(sp: ServerPlayer, zone: ZoneRuntime, petId: PetId, chance: number, nowMs: number): void {
+    if (isTutorialZoneId(zone.id)) return;
     const def = PET_DEFS[petId];
     if (!def) return;
     if (!sp.state.ownedPets) sp.state.ownedPets = [];
@@ -9058,6 +9059,7 @@ export class GameWorld {
     sourceText: string,
     nowMs: number
   ): void {
+    if (isTutorialZoneId(zone.id)) return;
     const def = MOUNT_DEFS[mountId];
     if (!def) return;
     if (sp.state.ownedMounts?.includes(mountId)) return;

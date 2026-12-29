@@ -1049,5 +1049,58 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(pinchAdd.customName).toBe('Reef Hatchling');
     expect(pinchAdd.level).toBe(1);
   });
+
+  it('suppresses random rare pet and boss mount drops across Tutorial Island while keeping main-world drops active', async () => {
+    // Use an ultra-lucky RNG that would trigger every pet/mount drop if unguarded!
+    const world = new GameWorld(new MemoryCharacterStore(), () => 0.0001);
+    const hero = await world.addPlayer('PetGuardTester', 'knight', () => {}, {
+      startOnTutorial: true
+    });
+
+    // 1. Cooking on Starfall Grove (Tutorial Island) must NOT drop Hearth Fox
+    hero.zoneId = TUTORIAL_GROVE_ZONE_ID;
+    const hearth = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'campfire_tutorial_grove')!;
+    hero.x = hearth.x;
+    hero.y = hearth.y + 1;
+    hero.skills.cooking.level = 25; // 0% burn so cook succeeds cleanly in both Tutorial & Mirrorlake
+    hero.inventory.push(
+      createItemInstance('raw_perch', { id: 'tut_perch_1', quantity: 3 }),
+      createItemInstance('oak_log', { id: 'tut_log_1', quantity: 3 })
+    );
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 1000);
+    expect(hero.activeSkill).toBe('cooking');
+    const tutDone = (hero.skillAnimUntil ?? 12_000) + 50;
+    world.tick(tutDone);
+    expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
+    expect(hero.ownedPets ?? []).toEqual([]);
+    expect(hero.activePetId).toBeNull();
+
+    // 2. Defeating King Pinch (boss) on Starfall Harbor (Tutorial Island) must NOT drop Mini Rift Fiend or Frost Stag
+    hero.zoneId = TUTORIAL_HARBOR_ZONE_ID;
+    const harborZone = (world as unknown as { zones: Map<string, any> }).zones.get(TUTORIAL_HARBOR_ZONE_ID)!;
+    const crabBoss = Array.from(harborZone.monsters.values()).find((m: any) => m.isBoss) as any;
+    expect(crabBoss).toBeDefined();
+    crabBoss.hp = 1;
+    hero.x = crabBoss.x - 1;
+    hero.y = crabBoss.y;
+    world.handleMessage(hero.id, { type: 'target', monsterId: crabBoss.id, hold: false }, tutDone + 1000);
+    for (let i = 1; i <= 6; i++) {
+      world.tick(tutDone + 1000 + i * 100);
+    }
+    expect(hero.ownedPets ?? []).toEqual([]);
+    expect(hero.ownedMounts ?? []).toEqual([]);
+
+    // 3. Same lucky cook in the main world (Mirrorlake Shores) DOES still roll the Hearth Fox pet cleanly!
+    hero.zoneId = 'mirrorlake';
+    const mlFire = OVERWORLD_BLUEPRINTS.mirrorlake.map.resourceNodes!.find((n) => n.kind === 'campfire')!;
+    hero.x = mlFire.x;
+    hero.y = mlFire.y + 1;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, tutDone + 3000);
+    expect(hero.activeSkill).toBe('cooking');
+    const mlDone = (hero.skillAnimUntil ?? tutDone + 15_000) + 50;
+    world.tick(mlDone);
+    expect(hero.ownedPets).toContain('hearth_fox');
+  });
 });
+
 
