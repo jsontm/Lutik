@@ -205,9 +205,9 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#f5f5f4',
     accentColor: '#fde047',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.13, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.13, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.35, beatMs: 260, pillTemplate: 'Loading oak logs into hearth!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
-      { stage: 'prep_chop', station: 'prep', endFrac: 0.59, beatMs: 170, pillTemplate: 'Filleting {dish}...', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.59, beatMs: 170, pillTemplate: 'Filleting {dish}', callout: 'CHOP!', badgeLabel: 'Prep' },
       { stage: 'flambe_sear', station: 'range', endFrac: 0.85, beatMs: 245, pillTemplate: 'Grilling {dish}!', callout: 'SIZZLE!', badgeLabel: 'Grill' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SERVED!', badgeLabel: 'Plating' }
     ]
@@ -221,9 +221,9 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#fef9c3',
     accentColor: '#fb7185',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.32, beatMs: 255, pillTemplate: 'Kindling oak hearth!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
-      { stage: 'prep_chop', station: 'prep', endFrac: 0.54, beatMs: 160, pillTemplate: 'Mincing herbs for {dish}...', callout: 'MINCE!', badgeLabel: 'Prep' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.54, beatMs: 160, pillTemplate: 'Mincing herbs for {dish}', callout: 'MINCE!', badgeLabel: 'Prep' },
       { stage: 'skillet_baste', station: 'range', endFrac: 0.85, beatMs: 230, pillTemplate: 'Butter-basting {dish}!', callout: 'BASTE!', badgeLabel: 'Baste' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'DELICIOUS!', badgeLabel: 'Plating' }
     ]
@@ -237,9 +237,9 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#dcfce7',
     accentColor: '#4ade80',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.11, beatMs: 9999, pillTemplate: 'Skewering {dish}...', callout: 'SKEWER!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.11, beatMs: 9999, pillTemplate: 'Skewering {dish}', callout: 'SKEWER!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.29, beatMs: 255, pillTemplate: 'Firing oak embers!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
-      { stage: 'prep_chop', station: 'prep', endFrac: 0.49, beatMs: 165, pillTemplate: 'Chopping sunleaf herbs...', callout: 'HERB CHOP!', badgeLabel: 'Prep' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.49, beatMs: 165, pillTemplate: 'Chopping sunleaf herbs', callout: 'HERB CHOP!', badgeLabel: 'Prep' },
       { stage: 'spice_dust', station: 'range', endFrac: 0.67, beatMs: 185, pillTemplate: 'Seasoning {dish} with Sunleaf!', callout: 'SEASON!', badgeLabel: 'Season' },
       { stage: 'flambe_sear', station: 'hearth', endFrac: 0.87, beatMs: 225, pillTemplate: 'Flame-searing {dish}!', callout: 'SEAR!', badgeLabel: 'Grill' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'ZESTY!', badgeLabel: 'Plating' }
@@ -254,9 +254,9 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#cbd5e1',
     accentColor: '#34d399',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.27, beatMs: 260, pillTemplate: 'Stacking birch logs!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
-      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 195, pillTemplate: 'Scoring {dish} fillets...', callout: 'SCORE!', badgeLabel: 'Carve' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 195, pillTemplate: 'Scoring {dish} fillets', callout: 'SCORE!', badgeLabel: 'Carve' },
       { stage: 'hearth_smoke', station: 'hearth', endFrac: 0.69, beatMs: 260, pillTemplate: 'Birch-smoking {dish}!', callout: 'WHOOSH!', badgeLabel: 'Smoker' },
       { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 230, pillTemplate: 'Glazing {dish}!', callout: 'SMOKED!', badgeLabel: 'Glaze' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
@@ -271,9 +271,9 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#fed7aa',
     accentColor: '#fb923c',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 255, pillTemplate: 'Stoking oak roasting pit!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
-      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 185, pillTemplate: 'Scoring wild boar haunch...', callout: 'CARVE!', badgeLabel: 'Carve' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 185, pillTemplate: 'Scoring wild boar haunch', callout: 'CARVE!', badgeLabel: 'Carve' },
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.68, beatMs: 9999, pillTemplate: 'Slow-roasting {dish}!', callout: 'ROAST!', badgeLabel: 'Oven' },
       { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 225, pillTemplate: 'Sunleaf-basting {dish}!', callout: 'BASTE!', badgeLabel: 'Baste' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving {dish}!', callout: 'HEARTY ROAST!', badgeLabel: 'Plating' }
@@ -288,9 +288,9 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#fef08a',
     accentColor: '#facc15',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.27, beatMs: 260, pillTemplate: 'Firing oven with birch!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
-      { stage: 'prep_chop', station: 'prep', endFrac: 0.46, beatMs: 170, pillTemplate: 'Stuffing {dish}...', callout: 'STUFF!', badgeLabel: 'Prep' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.46, beatMs: 170, pillTemplate: 'Stuffing {dish}', callout: 'STUFF!', badgeLabel: 'Prep' },
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.68, beatMs: 9999, pillTemplate: 'Brick-oven roasting {dish}!', callout: 'ROAST!', badgeLabel: 'Oven' },
       { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 225, pillTemplate: 'Golden-glazing {dish}!', callout: 'GLAZED!', badgeLabel: 'Glaze' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Presenting {dish}!', callout: 'ROYAL FEAST!', badgeLabel: 'Banquet' }
@@ -305,10 +305,10 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#bae6fd',
     accentColor: '#38bdf8',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Laying out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Laying out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Kindling willow embers!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
       { stage: 'prep_slice', station: 'prep', endFrac: 0.5, beatMs: 155, pillTemplate: 'Sashimi-slicing {dish}!', callout: 'SLICE!', badgeLabel: 'Sashimi' },
-      { stage: 'spice_dust', station: 'range', endFrac: 0.7, beatMs: 190, pillTemplate: 'Lunar-zesting {dish}...', callout: 'ZEST!', badgeLabel: 'Season' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.7, beatMs: 190, pillTemplate: 'Lunar-zesting {dish}', callout: 'ZEST!', badgeLabel: 'Season' },
       { stage: 'flambe_sear', station: 'hearth', endFrac: 0.87, beatMs: 250, pillTemplate: 'Torch-searing {dish}!', callout: 'TORCH!', badgeLabel: 'Torch' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'PRISTINE!', badgeLabel: 'Plating' }
     ]
@@ -322,11 +322,11 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#e0f2fe',
     accentColor: '#38bdf8',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.09, beatMs: 9999, pillTemplate: 'Preparing {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.09, beatMs: 9999, pillTemplate: 'Preparing {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.24, beatMs: 260, pillTemplate: 'Stacking birch logs!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
-      { stage: 'prep_chop', station: 'prep', endFrac: 0.42, beatMs: 165, pillTemplate: 'Dicing trout & moonpetal...', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.42, beatMs: 165, pillTemplate: 'Dicing trout & moonpetal', callout: 'CHOP!', badgeLabel: 'Prep' },
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.57, beatMs: 9999, pillTemplate: 'Heating chowder broth!', callout: 'SIMMER!', badgeLabel: 'Hearth' },
-      { stage: 'cauldron_stir', station: 'range', endFrac: 0.78, beatMs: 250, pillTemplate: 'Thickening {dish}...', callout: 'STIR!', badgeLabel: 'Cauldron' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.78, beatMs: 250, pillTemplate: 'Thickening {dish}', callout: 'STIR!', badgeLabel: 'Cauldron' },
       { stage: 'spice_dust', station: 'range', endFrac: 0.89, beatMs: 190, pillTemplate: 'Moonpetal-leaf garnish!', callout: 'AROMA!', badgeLabel: 'Season' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'TRAILBLAZER!', badgeLabel: 'Plating' }
     ]
@@ -340,9 +340,9 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#fed7aa',
     accentColor: '#f97316',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Firing wok hearth!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
-      { stage: 'prep_chop', station: 'prep', endFrac: 0.45, beatMs: 155, pillTemplate: 'Dicing chilies for {dish}...', callout: 'DICE!', badgeLabel: 'Prep' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.45, beatMs: 155, pillTemplate: 'Dicing chilies for {dish}', callout: 'DICE!', badgeLabel: 'Prep' },
       { stage: 'spice_dust', station: 'range', endFrac: 0.65, beatMs: 185, pillTemplate: 'Dusting saffron on {dish}!', callout: 'SPICE!', badgeLabel: 'Spice' },
       { stage: 'flambe_sear', station: 'hearth', endFrac: 0.87, beatMs: 215, pillTemplate: 'Wok-flambéing {dish}!', callout: 'FLAMBÉ!', badgeLabel: 'Wok' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SPICY!', badgeLabel: 'Plating' }
@@ -357,7 +357,7 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#fef08a',
     accentColor: '#facc15',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.08, beatMs: 9999, pillTemplate: 'Laying out {dish}...', callout: 'BANQUET!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.08, beatMs: 9999, pillTemplate: 'Laying out {dish}', callout: 'BANQUET!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.21, beatMs: 250, pillTemplate: 'Stoking tavern hearth!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
       { stage: 'prep_slice', station: 'prep', endFrac: 0.38, beatMs: 165, pillTemplate: 'Carving boar & golden carp!', callout: 'CARVE!', badgeLabel: 'Carve' },
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.56, beatMs: 9999, pillTemplate: 'Roasting {dish} in brick oven!', callout: 'ROAST!', badgeLabel: 'Oven' },
@@ -375,11 +375,11 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#e9d5ff',
     accentColor: '#c084fc',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.09, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.09, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.24, beatMs: 260, pillTemplate: 'Loading elderwood logs!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
-      { stage: 'prep_chop', station: 'prep', endFrac: 0.41, beatMs: 170, pillTemplate: 'Cubing roots for {dish}...', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.41, beatMs: 170, pillTemplate: 'Cubing roots for {dish}', callout: 'CHOP!', badgeLabel: 'Prep' },
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.57, beatMs: 9999, pillTemplate: 'Bringing hearth to boil!', callout: 'SIMMER!', badgeLabel: 'Hearth' },
-      { stage: 'cauldron_stir', station: 'range', endFrac: 0.79, beatMs: 265, pillTemplate: 'Simmering {dish}...', callout: 'BUBBLE!', badgeLabel: 'Cauldron' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.79, beatMs: 265, pillTemplate: 'Simmering {dish}', callout: 'BUBBLE!', badgeLabel: 'Cauldron' },
       { stage: 'spice_dust', station: 'range', endFrac: 0.89, beatMs: 190, pillTemplate: 'Starlight-herb garnish!', callout: 'GARNISH!', badgeLabel: 'Season' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'HEARTY!', badgeLabel: 'Banquet' }
     ]
@@ -393,10 +393,10 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
     steamColor: '#fca5a5',
     accentColor: '#fb923c',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.08, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.08, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.22, beatMs: 250, pillTemplate: 'Loading ashen ironwood!', callout: 'IGNITE!', badgeLabel: 'Hearth' },
       { stage: 'hearth_smoke', station: 'hearth', endFrac: 0.37, beatMs: 230, pillTemplate: 'Stoking caldera coals!', callout: 'STOKED!', badgeLabel: 'Bellows' },
-      { stage: 'prep_slice', station: 'prep', endFrac: 0.52, beatMs: 165, pillTemplate: 'Carving {dish}...', callout: 'CARVE!', badgeLabel: 'Carve' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.52, beatMs: 165, pillTemplate: 'Carving {dish}', callout: 'CARVE!', badgeLabel: 'Carve' },
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.7, beatMs: 9999, pillTemplate: 'Blasting volcanic oven!', callout: 'INFERNO!', badgeLabel: 'Inferno' },
       { stage: 'flambe_sear', station: 'range', endFrac: 0.88, beatMs: 205, pillTemplate: 'Magma-flambéing {dish}!', callout: 'BLAZE!', badgeLabel: 'Flambé' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Crowning {dish}!', callout: 'LEGENDARY!', badgeLabel: 'Banquet' }
@@ -416,10 +416,10 @@ export const FUTURE_DISH_CATEGORY_PROFILES: Record<string, DishSpectacleProfile>
     steamColor: '#fef3c7',
     accentColor: '#fb923c',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.25, beatMs: 260, pillTemplate: 'Loading hearth logs!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
-      { stage: 'prep_chop', station: 'prep', endFrac: 0.45, beatMs: 170, pillTemplate: 'Dicing {dish}...', callout: 'CHOP!', badgeLabel: 'Prep' },
-      { stage: 'cauldron_stir', station: 'range', endFrac: 0.86, beatMs: 265, pillTemplate: 'Simmering {dish}...', callout: 'BUBBLE!', badgeLabel: 'Cauldron' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.45, beatMs: 170, pillTemplate: 'Dicing {dish}', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.86, beatMs: 265, pillTemplate: 'Simmering {dish}', callout: 'BUBBLE!', badgeLabel: 'Cauldron' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'HEARTY!', badgeLabel: 'Plating' }
     ]
   },
@@ -431,9 +431,9 @@ export const FUTURE_DISH_CATEGORY_PROFILES: Record<string, DishSpectacleProfile>
     steamColor: '#fef3c7',
     accentColor: '#f59e0b',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Butcher' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Butcher' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Firing brick roaster!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
-      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 190, pillTemplate: 'Carving {dish}...', callout: 'CARVE!', badgeLabel: 'Butcher' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.45, beatMs: 190, pillTemplate: 'Carving {dish}', callout: 'CARVE!', badgeLabel: 'Butcher' },
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.67, beatMs: 9999, pillTemplate: 'Oven-roasting {dish}!', callout: 'ROAST!', badgeLabel: 'Oven' },
       { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 230, pillTemplate: 'Herb-basting {dish}!', callout: 'BASTE!', badgeLabel: 'Baste' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
@@ -447,9 +447,9 @@ export const FUTURE_DISH_CATEGORY_PROFILES: Record<string, DishSpectacleProfile>
     steamColor: '#d6d3d1',
     accentColor: '#f59e0b',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}...', callout: 'PREP!', badgeLabel: 'Butcher' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Setting out {dish}', callout: 'PREP!', badgeLabel: 'Butcher' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Stacking smoker logs!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
-      { stage: 'prep_slice', station: 'prep', endFrac: 0.44, beatMs: 195, pillTemplate: 'Trimming {dish}...', callout: 'TRIM!', badgeLabel: 'Butcher' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.44, beatMs: 195, pillTemplate: 'Trimming {dish}', callout: 'TRIM!', badgeLabel: 'Butcher' },
       { stage: 'hearth_smoke', station: 'hearth', endFrac: 0.7, beatMs: 265, pillTemplate: 'Hearth-smoking {dish}!', callout: 'SMOKED!', badgeLabel: 'Smoker' },
       { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 235, pillTemplate: 'Glazing {dish}!', callout: 'GLAZE!', badgeLabel: 'Glaze' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'SAVORY!', badgeLabel: 'Plating' }
@@ -463,9 +463,9 @@ export const FUTURE_DISH_CATEGORY_PROFILES: Record<string, DishSpectacleProfile>
     steamColor: '#fef9c3',
     accentColor: '#fde047',
     acts: [
-      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Preparing dough for {dish}...', callout: 'PREP!', badgeLabel: 'Bake' },
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Preparing dough for {dish}', callout: 'PREP!', badgeLabel: 'Bake' },
       { stage: 'load_logs', station: 'hearth', endFrac: 0.26, beatMs: 260, pillTemplate: 'Heating brick oven!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
-      { stage: 'spice_dust', station: 'prep', endFrac: 0.46, beatMs: 190, pillTemplate: 'Flour-dusting {dish}...', callout: 'DUST!', badgeLabel: 'Bake' },
+      { stage: 'spice_dust', station: 'prep', endFrac: 0.46, beatMs: 190, pillTemplate: 'Flour-dusting {dish}', callout: 'DUST!', badgeLabel: 'Bake' },
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.72, beatMs: 9999, pillTemplate: 'Brick-oven baking {dish}!', callout: 'BAKE!', badgeLabel: 'Oven' },
       { stage: 'skillet_baste', station: 'range', endFrac: 0.88, beatMs: 235, pillTemplate: 'Butter-brushing {dish}!', callout: 'GLAZE!', badgeLabel: 'Glaze' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving fresh {dish}!', callout: 'FRESH!', badgeLabel: 'Bakery' }

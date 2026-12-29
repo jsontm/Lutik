@@ -150,7 +150,7 @@ export const HERBLORE_SPECTACLE_ACTS: HerbloreSpectacleAct[] = [
     station: 'mortar',
     endFrac: 0.24,
     beatMs: 280,
-    pillTemplate: 'Grinding fresh herbs for {item}...',
+    pillTemplate: 'Grinding fresh herbs for {item}',
     callout: 'CRUSH!',
     badgeLabel: 'Mortar'
   },

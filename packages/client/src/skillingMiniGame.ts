@@ -32,6 +32,14 @@ import {
 import { getItemSpriteDataUrl } from './itemSprites';
 import { SkillingHaulTracker, type SkillingHaulSkill, type SkillingHaulView } from './skillingHaul';
 
+/**
+ * Normalizes skilling pill status text so full messages are displayed cleanly
+ * without trailing "..." or "…" ellipses that look like truncated UI copy.
+ */
+export function formatSkillingStatusText(text: string): string {
+  return text.trim().replace(/(?:\.{2,}|…+)\s*$/, '');
+}
+
 interface FishingRuntime {
   session: FishingSessionInfo;
   toolStyle: FishingToolStyle;
@@ -210,7 +218,20 @@ export class SkillingMiniGameController {
 
   private syncHaulDockPosition(): void {
     if (!this.haulRoot) return;
-    this.haulRoot.classList.toggle('has-active-pill', this.hasActiveBottomPill());
+    const activePill =
+      this.fishPill && !this.fishPill.hidden
+        ? this.fishPill
+        : this.wcRoot && !this.wcRoot.hidden
+          ? this.wcRoot
+          : null;
+    const active = activePill !== null;
+    this.haulRoot.classList.toggle('has-active-pill', active);
+    if (activePill) {
+      const measuredH = Math.max(32, Math.round(activePill.offsetHeight || 32));
+      this.haulRoot.style.setProperty('--haul-pill-clearance', `${measuredH + 6}px`);
+    } else {
+      this.haulRoot.style.removeProperty('--haul-pill-clearance');
+    }
   }
 
   public beginHaulSession(
@@ -527,6 +548,7 @@ export class SkillingMiniGameController {
     if (this.fishPill) {
       this.fishPill.hidden = false;
     }
+    this.syncHaulDockPosition();
 
     this.emitFishingVisual(this.buildVisualSnapshot(this.fishing, 'draw_rod', 0, 0, now));
     this.ensureLoop();
@@ -566,7 +588,7 @@ export class SkillingMiniGameController {
       if (this.fishPillIcon) {
         this.fishPillIcon.src = getItemSpriteDataUrl(f.session.fishTemplateId);
       }
-      this.setPillText(`Caught ${f.outroFishName}! Putting in bag...`, 'caught');
+      this.setPillText(`Caught ${f.outroFishName}! Putting in bag`, 'caught');
       audio.playSplash();
       this.emitFishingVisual(this.buildVisualSnapshot(f, 'catch_leap', 0, 0, f.outroStartedAt));
     } else if (reason === 'missed') {
@@ -606,8 +628,9 @@ export class SkillingMiniGameController {
 
   private setPillText(text: string, tone: 'waiting' | 'reeling' | 'fast-reel' | 'surging' | 'caught' | 'escaped'): void {
     if (!this.fishPillText) return;
-    this.fishPillText.textContent = text;
+    this.fishPillText.textContent = formatSkillingStatusText(text);
     this.fishPillText.className = `fish-pill-text ${tone}`;
+    this.syncHaulDockPosition();
   }
 
   hideFishing(): void {
@@ -686,18 +709,19 @@ export class SkillingMiniGameController {
         Boolean(session.lastActionText);
       if (drawBeatMs > 0) {
         const shortTool = session.toolName ?? (isMining ? 'Pickaxe' : 'Axe');
-        this.wcTitle.textContent = `Taking ${shortTool} from bag...`;
+        this.wcTitle.textContent = `Taking ${shortTool} from bag`;
         this.wcTitle.classList.remove('is-glance', 'is-heavy');
         audio.playRodDraw();
         const capturedNodeId = session.nodeId;
         this.woodcutDrawTimer = setTimeout(() => {
           this.woodcutDrawTimer = null;
           if (this.woodcut && this.woodcut.nodeId === capturedNodeId && this.wcTitle) {
-            this.wcTitle.textContent = baseTitle;
+            this.wcTitle.textContent = formatSkillingStatusText(baseTitle);
+            this.syncHaulDockPosition();
           }
         }, drawBeatMs);
       } else {
-        this.wcTitle.textContent = showActionHint ? session.lastActionText! : baseTitle;
+        this.wcTitle.textContent = formatSkillingStatusText(showActionHint ? session.lastActionText! : baseTitle);
         this.wcTitle.classList.toggle('is-glance', session.lastHitOutcome === 'glance');
         this.wcTitle.classList.toggle(
           'is-heavy',
@@ -810,7 +834,7 @@ export class SkillingMiniGameController {
             : runeSpec?.badgeLabel ?? 'Altar';
     }
     if (this.wcTitle) {
-      this.wcTitle.textContent = cookSpec
+      const rawCraftText = cookSpec
         ? cookSpec.pillText
         : smithSpec
           ? smithSpec.pillText
@@ -819,6 +843,7 @@ export class SkillingMiniGameController {
             : runeSpec
               ? runeSpec.pillText
               : player.skillActivityLabel;
+      this.wcTitle.textContent = formatSkillingStatusText(rawCraftText);
       this.wcTitle.classList.remove('is-glance');
       this.wcTitle.classList.toggle(
         'is-heavy',
@@ -1140,12 +1165,12 @@ export class SkillingMiniGameController {
             f.recastAt = now + 850;
             const recastText =
               f.toolStyle === 'net'
-                ? 'Gathering net again...'
+                ? 'Gathering net for next cast'
                 : f.toolStyle === 'spear'
-                  ? 'Readying next thrust...'
+                  ? 'Readying next spear thrust'
                   : f.toolStyle === 'harpoon'
-                    ? 'Coiling harpoon line...'
-                    : 'Casting next line...';
+                    ? 'Coiling harpoon tether line'
+                    : 'Casting next fishing line';
             this.setPillText(recastText, 'waiting');
             this.emitFishingVisual(null);
           }

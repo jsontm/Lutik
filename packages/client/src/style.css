@@ -6268,7 +6268,7 @@ button {
   border-color: #fde047;
 }
 
-/* Ultra-slim 1-Line Floating Continuous Auto-Fishing Status Pill (No Mini-Game Popup!) */
+/* Floating Continuous Skilling Status Pill — always displays full status text without ellipsis clipping */
 .fishing-status-pill {
   position: fixed;
   left: 50%;
@@ -6278,11 +6278,12 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 32px;
-  max-width: min(328px, calc(100vw - 260px));
-  padding: 0 7px 0 6px;
-  border-radius: 999px;
-  background: rgba(15, 13, 10, 0.88);
+  min-height: 32px;
+  height: auto;
+  max-width: min(410px, calc(100vw - 220px));
+  padding: 4px 8px 4px 7px;
+  border-radius: 16px;
+  background: rgba(15, 13, 10, 0.9);
   border: 1.5px solid rgba(111, 230, 255, 0.52);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58);
 }
@@ -6313,7 +6314,7 @@ button {
 .woodcut-status-pill {
   position: fixed;
   overflow: hidden;
-  max-width: min(440px, calc(100vw - 240px));
+  max-width: min(450px, calc(100vw - 210px));
   border-color: rgba(154, 230, 110, 0.56);
 }
 
@@ -6398,9 +6399,9 @@ button {
   font-size: 0.68rem;
   font-weight: 700;
   color: #e0f2fe;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.22;
 }
 
 .fish-pill-text.reeling {
@@ -6481,7 +6482,7 @@ button {
 }
 
 .skilling-haul-tray.has-active-pill {
-  bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 37px);
+  bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--haul-pill-clearance, 38px));
 }
 
 .skilling-haul-tray[hidden] {
@@ -6671,10 +6672,8 @@ button {
   font-size: 0.58rem;
   font-weight: 700;
   color: #e2e8f0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 118px;
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .haul-xp-chip {
@@ -6956,7 +6955,7 @@ button {
     max-width: min(318px, calc(100vw - 268px));
   }
   .skilling-haul-tray.has-active-pill {
-    bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 36px);
+    bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--haul-pill-clearance, 38px));
   }
   .haul-slot {
     width: 24px;

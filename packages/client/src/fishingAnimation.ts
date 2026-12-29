@@ -808,89 +808,88 @@ export function getFishingIntroStatusText(
   if (toolStyle === 'net') {
     switch (phase) {
       case 'draw_rod':
-        return fromBag ? 'Taking net from bag...' : 'Pulling out cast net...';
+        return fromBag ? 'Taking cast net from bag' : 'Pulling out cast net';
       case 'bait':
-        return 'Gathering net folds...';
+        return 'Gathering cast net folds';
       case 'cast_back':
-        return 'Swinging net back...';
+        return 'Swinging cast net back';
       case 'cast_fwd':
         return 'Tossing cast net wide!';
       case 'wait':
-        return 'Waiting for a school...';
+        return 'Waiting for a school of fish';
     }
   }
   if (toolStyle === 'fly_rod') {
     switch (phase) {
       case 'draw_rod':
-        return fromBag ? 'Taking fly rod from bag...' : 'Pulling out fly rod...';
+        return fromBag ? 'Taking fly rod from bag' : 'Pulling out fly rod';
       case 'bait':
-        return 'Tying dry fly...';
+        return 'Tying dry fly to line';
       case 'cast_back':
-        return 'False-casting fly...';
+        return 'False-casting dry fly';
       case 'cast_fwd':
         return 'Floating fly on water!';
       case 'wait':
-        return 'Drifting dry fly...';
+        return 'Drifting dry fly on water';
     }
   }
   if (toolStyle === 'spear') {
     switch (phase) {
       case 'draw_rod':
-        return fromBag ? 'Taking spear from bag...' : 'Drawing fishing spear...';
+        return fromBag ? 'Taking fishing spear from bag' : 'Drawing fishing spear';
       case 'bait':
-        return 'Aiming over the water...';
+        return 'Aiming spear over water';
       case 'cast_back':
-        return 'Raising spear...';
+        return 'Raising fishing spear';
       case 'cast_fwd':
         return 'Poking spear down!';
       case 'wait':
-        return 'Waiting for prey...';
+        return 'Waiting for passing fish';
     }
   }
   if (toolStyle === 'harpoon') {
     switch (phase) {
       case 'draw_rod':
-        return fromBag ? 'Taking harpoon from bag...' : 'Pulling out harpoon...';
+        return fromBag ? 'Taking harpoon from bag' : 'Pulling out harpoon';
       case 'bait':
-        return 'Coiling tether rope...';
+        return 'Coiling tether rope';
       case 'cast_back':
-        return 'Bracing to throw...';
+        return 'Bracing to throw harpoon';
       case 'cast_fwd':
         return 'Hurling iron harpoon!';
       case 'wait':
-        return 'Watching deep wake...';
+        return 'Watching the deep wake';
     }
   }
   switch (phase) {
     case 'draw_rod':
-      return fromBag ? 'Taking rod from bag...' : 'Drawing fishing rod...';
+      return fromBag ? 'Taking fishing rod from bag' : 'Drawing fishing rod';
     case 'bait':
-      return 'Hooking bait...';
+      return 'Hooking bait on line';
     case 'cast_back':
-      return 'Winding up cast...';
+      return 'Winding up fishing cast';
     case 'cast_fwd':
-      return 'Casting into water...';
+      return 'Casting line into water';
     case 'wait':
-      return 'Waiting for a bite...';
+      return 'Waiting for a fish to bite';
   }
 }
 
 /**
- * Concise suspense text flashed briefly when a fish teases the bobber/net during waiting.
- * Kept strictly <= 26 chars so it fits the slim fishing pill cleanly on mobile & desktop.
+ * Complete suspense text flashed briefly when a fish teases the bobber/net during waiting.
  */
 export function getFishingNibbleStatusText(toolStyle: FishingToolStyle = 'rod'): string {
   switch (toolStyle) {
     case 'net':
-      return 'Ripples near the net...';
+      return 'Ripples near the cast net!';
     case 'fly_rod':
-      return 'Shadow rising to fly...';
+      return 'Shadow rising to the fly!';
     case 'spear':
-      return 'Fish darting past...';
+      return 'Fish darting past spear!';
     case 'harpoon':
-      return 'Fin breaking the wake...';
+      return 'Fin breaking the wake!';
     default:
-      return 'Nibble... hold steady!';
+      return 'Nibble! Hold steady!';
   }
 }
 

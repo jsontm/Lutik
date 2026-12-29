@@ -10,7 +10,10 @@ import {
   type FishingToolStyle,
   type ZoneMapData
 } from '@lutik/shared';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { formatSkillingStatusText } from '../skillingMiniGame';
 import {
   getBackToolGeometry,
   getFishingHandAnchor,
@@ -358,7 +361,7 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     // 3. catch_hold lowers the tool hand down to waist/hip while offhand holds fish cleanly forward (zero face clipping!)
     const catchA = getFishingHandAnchor('fish_catch_hold');
     expect(catchA.rodHy).toBeGreaterThan(catchA.offHy + 4);
-    // 4. All intro status strings fit comfortably in the slim 844x390 landscape pill without ellipsis clipping
+    // 4. All intro status strings are complete phrases with zero trailing ellipsis clipping
     const styles: FishingToolStyle[] = ['net', 'rod', 'fly_rod', 'spear', 'harpoon'];
     const phases: Array<'draw_rod' | 'bait' | 'cast_back' | 'cast_fwd' | 'wait'> = [
       'draw_rod',
@@ -369,10 +372,15 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     ];
     for (const s of styles) {
       for (const ph of phases) {
-        expect(getFishingIntroStatusText(ph, s).length, `${s}/${ph} text too long for slim pill`).toBeLessThanOrEqual(26);
-        expect(getFishingIntroStatusText(ph, s, true).length, `${s}/${ph} fromBag text too long for slim pill`).toBeLessThanOrEqual(26);
+        const text = getFishingIntroStatusText(ph, s);
+        const bagText = getFishingIntroStatusText(ph, s, true);
+        expect(text, `${s}/${ph} must not contain ellipsis`).not.toMatch(/\.{2,}|…/);
+        expect(bagText, `${s}/${ph} fromBag must not contain ellipsis`).not.toMatch(/\.{2,}|…/);
+        expect(text.length, `${s}/${ph} text unexpectedly verbose`).toBeLessThanOrEqual(34);
+        expect(bagText.length, `${s}/${ph} fromBag text unexpectedly verbose`).toBeLessThanOrEqual(34);
       }
     }
+    expect(getFishingIntroStatusText('wait', 'net')).toBe('Waiting for a school of fish');
 
     const session = getLocalPlaytestSession();
     expect(session.characters.length).toBe(14);
@@ -867,7 +875,7 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       expect(res.teaseNibble).toBeGreaterThan(0.7);
     }
 
-    // 2. All 5 fishing tool styles have unique, slim-pill-safe (<= 26 chars) nibble & missed status messages
+    // 2. All 5 fishing tool styles have unique, complete nibble & missed status messages with zero trailing ellipses
     const styles: FishingToolStyle[] = ['net', 'rod', 'fly_rod', 'spear', 'harpoon'];
     const nibbleSet = new Set<string>();
     const missedSet = new Set<string>();
@@ -875,9 +883,9 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       const nibble = getFishingNibbleStatusText(style);
       const missed = getFishingMissedStatusText(style);
       expect(nibble.length).toBeGreaterThan(5);
-      expect(nibble.length).toBeLessThanOrEqual(26);
+      expect(nibble).not.toMatch(/\.{2,}|…/);
       expect(missed.length).toBeGreaterThan(5);
-      expect(missed.length).toBeLessThanOrEqual(26);
+      expect(missed).not.toMatch(/\.{2,}|…/);
       nibbleSet.add(nibble);
       missedSet.add(missed);
     }
@@ -895,5 +903,33 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     const masterReelMs = computeAutoReelDurationMs(0.35, 1, 22, 1);
     expect(noviceReelMs).toBeGreaterThanOrEqual(3500);
     expect(masterReelMs).toBeLessThan(noviceReelMs * 0.5);
+  });
+
+  it('never truncates skilling status pills with CSS ellipsis or trailing dots', () => {
+    expect(formatSkillingStatusText('Waiting for a school...')).toBe('Waiting for a school');
+    expect(formatSkillingStatusText('Channeling arcane ley stream…')).toBe('Channeling arcane ley stream');
+    expect(formatSkillingStatusText('Waiting for a school of fish')).toBe('Waiting for a school of fish');
+
+    const css = readFileSync(resolve(__dirname, '../style.css'), 'utf8');
+    const pillTextBlock = css.match(/\.fish-pill-text\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(pillTextBlock).toContain('white-space: normal');
+    expect(pillTextBlock).not.toContain('text-overflow: ellipsis');
+    expect(pillTextBlock).not.toContain('overflow: hidden');
+
+    const haulNoteBlock = css.match(/\.haul-last-note\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(haulNoteBlock).not.toContain('text-overflow: ellipsis');
+    expect(haulNoteBlock).not.toContain('overflow: hidden');
+
+    // Crafting spectacle pill templates never end with trailing ellipses
+    for (const profile of Object.values(DISH_SPECTACLE_PROFILES)) {
+      for (const act of profile.acts) {
+        expect(act.pillTemplate, `cooking act "${act.pillTemplate}" must not end in ellipsis`).not.toMatch(/\.{2,}|…/);
+      }
+    }
+    for (const profile of Object.values(SMITHING_DISCIPLINE_PROFILES)) {
+      for (const act of profile.acts) {
+        expect(act.pillTemplate, `smithing act "${act.pillTemplate}" must not end in ellipsis`).not.toMatch(/\.{2,}|…/);
+      }
+    }
   });
 });

@@ -126,7 +126,7 @@ export const RUNECRAFTING_SPECTACLE_ACTS: RunecraftingSpectacleAct[] = [
     station: 'dais_west',
     endFrac: 0.18,
     beatMs: 9999,
-    pillTemplate: 'Setting essence on altar for {item}...',
+    pillTemplate: 'Setting essence on altar for {item}',
     callout: 'ESSENCE!',
     badgeLabel: 'Dais'
   },
@@ -135,7 +135,7 @@ export const RUNECRAFTING_SPECTACLE_ACTS: RunecraftingSpectacleAct[] = [
     station: 'west_pillar',
     endFrac: 0.34,
     beatMs: 280,
-    pillTemplate: 'Inscribing west runestone for {item}...',
+    pillTemplate: 'Inscribing west runestone for {item}',
     callout: 'SIGIL!',
     badgeLabel: 'Sigils'
   },

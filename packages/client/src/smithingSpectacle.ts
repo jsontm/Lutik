@@ -246,7 +246,7 @@ export const SMITHING_DISCIPLINE_PROFILES: Record<SmithingCraftDiscipline, Smith
         station: 'furnace',
         endFrac: 0.2,
         beatMs: 320,
-        pillTemplate: 'Loading ore & coal for {item}...',
+        pillTemplate: 'Loading ore & coal for {item}',
         callout: 'LOAD ORE!',
         badgeLabel: 'Furnace'
       },
@@ -298,7 +298,7 @@ export const SMITHING_DISCIPLINE_PROFILES: Record<SmithingCraftDiscipline, Smith
         station: 'furnace',
         endFrac: 0.21,
         beatMs: 290,
-        pillTemplate: 'Heating steel billet for {item}...',
+        pillTemplate: 'Heating steel billet for {item}',
         callout: 'WHITE HOT!',
         badgeLabel: 'Hearth'
       },
@@ -350,7 +350,7 @@ export const SMITHING_DISCIPLINE_PROFILES: Record<SmithingCraftDiscipline, Smith
         station: 'furnace',
         endFrac: 0.19,
         beatMs: 290,
-        pillTemplate: 'Heating armor plates for {item}...',
+        pillTemplate: 'Heating armor plates for {item}',
         callout: 'HEAT PLATE!',
         badgeLabel: 'Hearth'
       },
@@ -402,7 +402,7 @@ export const SMITHING_DISCIPLINE_PROFILES: Record<SmithingCraftDiscipline, Smith
         station: 'furnace',
         endFrac: 0.2,
         beatMs: 290,
-        pillTemplate: 'Heating metal fittings for {item}...',
+        pillTemplate: 'Heating metal fittings for {item}',
         callout: 'HEAT TRIM!',
         badgeLabel: 'Hearth'
       },
@@ -454,7 +454,7 @@ export const SMITHING_DISCIPLINE_PROFILES: Record<SmithingCraftDiscipline, Smith
         station: 'furnace',
         endFrac: 0.21,
         beatMs: 290,
-        pillTemplate: 'Heating core for {item}...',
+        pillTemplate: 'Heating core for {item}',
         callout: 'TEMPER!',
         badgeLabel: 'Hearth'
       },
