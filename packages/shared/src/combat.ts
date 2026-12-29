@@ -170,7 +170,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const apHp = strPts * 2.5 + vitPts * 10;
   const apMp = intPts * 6;
   const apCrit = dexPts * 0.35 + intPts * 0.2;
-  const apSpeed = dexPts * 0.5;
+  const apSpeed = dexPts * 0.35;
   const apRegen = Math.floor(vitPts * 0.4);
 
   const lvlDelta = Math.max(0, player.level - 1);
@@ -208,7 +208,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const effectiveCrit = rawCrit <= 35 ? rawCrit : 35 + (rawCrit - 35) * 0.3;
   const critChance = Math.min(65, Math.max(2, Math.round(effectiveCrit)));
   const totalSpeedBonus = bonusSpeed + apSpeed + talents.speedFlat;
-  const speedFactor = Math.max(0.55, 1 - totalSpeedBonus * 0.008) * (isBeginner ? 1.08 : 1);
+  const speedFactor = Math.max(0.68, 1 - totalSpeedBonus * 0.0065) * (isBeginner ? 1.08 : 1);
   const heldTool = getEquippedSkillingTool(player);
   const isHoldingSkillingTool = Boolean(heldTool);
   const weaponArchetype = getEquippedWeaponArchetype(player);
@@ -643,8 +643,8 @@ export function checkItemEquipRequirements(
     const jobClassName = CLASS_DEFS[classRestriction ?? player.classId].name;
     reasons.push(
       requiredJobTier === 1
-        ? `Requires 1st Job (${jobClassName}, Lv.${FIRST_JOB_UNLOCK_LEVEL}) — advance in Menu → Jobs.`
-        : `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}) — specialize in Menu → Jobs.`
+        ? `Requires 1st Job (${jobClassName}, Lv.${FIRST_JOB_UNLOCK_LEVEL}) — visit your Class Master in Valenhold.`
+        : `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}) — visit your Class Master in Valenhold.`
     );
   }
 

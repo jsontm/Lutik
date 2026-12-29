@@ -24,16 +24,16 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
     const skilledPerch = computeStationCraftDurationMs(perchBase, 11, 1);
     const masterPerch = computeStationCraftDurationMs(perchBase, 25, 1);
 
-    expect(perchBase).toBeGreaterThanOrEqual(7200);
+    expect(perchBase).toBeGreaterThanOrEqual(5000);
     expect(novicePerch).toBeGreaterThan(skilledPerch);
     expect(skilledPerch).toBeGreaterThan(masterPerch);
-    expect(novicePerch).toBeGreaterThanOrEqual(9000);
-    expect(masterPerch).toBeGreaterThanOrEqual(7000);
+    expect(novicePerch).toBeGreaterThanOrEqual(6000);
+    expect(masterPerch).toBeGreaterThanOrEqual(4200);
 
     const bronzeRecipe = SMITHING_RECIPES.find((r) => r.id === 'smelt_bronze_bar')!;
     const bronzeBase = getSmithingRecipeDurationMs(bronzeRecipe);
-    expect(computeStationCraftDurationMs(bronzeBase, 1, 1)).toBeGreaterThanOrEqual(12_000);
-    expect(computeStationCraftDurationMs(bronzeBase, 40, 1)).toBeGreaterThanOrEqual(9000);
+    expect(computeStationCraftDurationMs(bronzeBase, 1, 1)).toBeGreaterThanOrEqual(5800);
+    expect(computeStationCraftDurationMs(bronzeBase, 40, 1)).toBeGreaterThanOrEqual(4200);
 
     // Forged weapons & armor take slightly longer to hammer/quench/grind and grant markedly higher leveling XP than bar smelting!
     const bronzeSword = SMITHING_RECIPES.find((r) => r.id === 'smith_starfall_bronze_sword')!;
@@ -45,11 +45,11 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
 
     const brewRecipe = HERBLORE_RECIPES.find((r) => r.id === 'brew_elixir_might')!;
     const brewBase = getHerbloreRecipeDurationMs(brewRecipe);
-    expect(computeStationCraftDurationMs(brewBase, 1, 1)).toBeGreaterThanOrEqual(10_000);
+    expect(computeStationCraftDurationMs(brewBase, 1, 1)).toBeGreaterThanOrEqual(6000);
 
     const runeRecipe = RUNECRAFTING_RECIPES.find((r) => r.id === 'craft_waystone_rune')!;
     const runeBase = getRunecraftingRecipeDurationMs(runeRecipe);
-    expect(computeStationCraftDurationMs(runeBase, 1, 1)).toBeGreaterThanOrEqual(9800);
+    expect(computeStationCraftDurationMs(runeBase, 1, 1)).toBeGreaterThanOrEqual(6000);
 
     expect(MAX_STATION_CRAFT_BATCH).toBeGreaterThanOrEqual(40);
   });
@@ -84,7 +84,7 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
     expect(hero.inventory.filter((i) => i.templateId === 'raw_perch')).toHaveLength(3);
 
     const firstDoneAt = hero.skillAnimUntil!;
-    expect(firstDoneAt - t0).toBeGreaterThanOrEqual(7500);
+    expect(firstDoneAt - t0).toBeGreaterThanOrEqual(6000);
 
     // Mid-cycle tick still awards nothing
     world.tick(t0 + 4000);

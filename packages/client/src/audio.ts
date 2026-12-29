@@ -1379,6 +1379,7 @@ class RetroAudio {
       }
 
       case 'ranger_volley':
+      case 'ranger_thorn_rain':
       case 'warden_venom_barrage': {
         for (let i = 0; i < 3; i++) {
           this.beepAt(this.jitter(620 + i * 90), 0.065, 'triangle', 0.05, 310, i * 0.045, spatial);

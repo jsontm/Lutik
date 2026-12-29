@@ -420,13 +420,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_blacksmith',
           buttonLabel: "[Ch. 1] Visit Orin inside Orin's Smithy",
           npcReply:
-            'Now you know where to bank, trade, and forge! Head out the East Gate into Whispering Meadows, put down 15 Emerald Slimes, and carry 6 Meadow Slime Cores back to Sister Elara by the Sanctuary Fountain.'
+            'Now you know where to bank, trade, and forge! Before you head out the East Gate into Whispering Meadows, glance at the Valenhold Quest Board by the Fountain Plaza for extra hunting bounties—then put down 15 Emerald Slimes and carry 6 Meadow Slime Cores back to Sister Elara!'
         }
       },
       {
         id: 'meadow_slimes',
         journalEntry:
-          'I’ve met Bram, Cedric, Aurelia, and Orin across Valenhold! Now it’s time to head out the East Gate into Whispering Meadows, defeat 15 Emerald Slimes, and collect 6 Meadow Slime Cores for Sister Elara.',
+          'I’ve met Bram, Cedric, Aurelia, and Orin across Valenhold! Now it’s time to head out the East Gate into Whispering Meadows, defeat 15 Emerald Slimes, and collect 6 Meadow Slime Cores for Sister Elara (I can also grab hunting bounties from the Valenhold Quest Board along the way).',
         objectiveLabel: 'Defeat 15 Emerald Slimes in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
@@ -458,14 +458,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 210,
-      xp: 420,
+      xp: 950,
       items: [
         { templateId: 'traveler_cloak', quantity: 1 },
         { templateId: 'health_potion', quantity: 5 },
         { templateId: 'mana_potion', quantity: 3 }
       ],
       summaryLines: [
-        '1 Quest Point & 420 Hero XP',
+        '1 Quest Point & 950 Hero XP',
         'Lv.1 Valenhold Cloak (Back Slot Gear)',
         '5× Crimson Potion, 3× Sapphire Potion & 210 Gold'
       ]
@@ -657,14 +657,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 220,
-      xp: 340,
+      xp: 1250,
       skillXp: { fishing: 35, woodcutting: 35, mining: 35 },
       items: [
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'grilled_perch', quantity: 2 }
       ],
       summaryLines: [
-        '1 Quest Point, 340 Hero XP & +35 Fishing / Woodcutting / Mining XP',
+        '1 Quest Point, 1,250 Hero XP & +35 Fishing / Woodcutting / Mining XP',
         '3× Starlight Stone (for tempering gear at Orin’s Forge!)',
         '2× Grilled Perch & 220 Gold'
       ]
@@ -747,26 +747,125 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_slayer',
           buttonLabel: '[Ch. 3] Report your Briarwood hunt to Vex',
           npcReply:
-            'Twenty-five beasts in the brambles—now THAT is how you break in fresh steel! Take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master for 1st Job at Lv.10, and return to me at Lv.20 to storm the Goblin Outpost!'
+            'Twenty-five beasts in the brambles—now THAT is how you break in fresh steel! Take this 60% Weapon Scroll and Starlight Stones. Report to your Class Master at Lv.10 for Ch. 4: First Job Trial, then check in with Lyra at Lv.14 before we storm the Goblin Outpost at Lv.20!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
       gold: 440,
-      xp: 1150,
+      xp: 4200,
       items: [
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
       summaryLines: [
-        '2 Quest Points & 1,150 Hero XP',
+        '2 Quest Points & 4,200 Hero XP',
         '1× 60% Weapon Scroll (Bonus Attack/Magic!)',
         '3× Starlight Stone & 440 Gold'
       ]
     },
     completionSummary:
       'You tempered your gear at Orin’s Forge, conquered 25 beasts of Briarwood Thicket, and earned Vex the Slayer Master’s respect!'
+  },
+
+  quest_msq_04b_belfry_echoes: {
+    id: 'quest_msq_04b_belfry_echoes',
+    order: 0.4,
+    name: 'Ch. 4.5: Echoes of the Belfry',
+    difficulty: 'intermediate',
+    category: 'story',
+    storyLine: 'main',
+    chapterLabel: 'Ch. 4.5',
+    nextQuestId: 'quest_msq_04_goblin_front',
+    questPoints: 2,
+    shortSummary:
+      'Era 1 Climax: trace the violet tremor through Ironpeak Deep Shafts and Blightwood Glade, then conquer the Fractured Belfry Party Quest (Lv. 10–15, solo or party) before marching to Era 2.',
+    startNpcId: 'npc_pq',
+    startNpcName: 'Lyra the Gatekeeper',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — North Gatehouse',
+    startHint:
+      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing Ch. 4: First Job Trial (Lv. 14+).',
+    requirements: {
+      minLevel: 14,
+      completedQuests: ['quest_first_job_trial']
+    },
+    acceptDialogue: {
+      greeting:
+        'Now that you stand sworn in your 1st Job, we can finally trace the violet resonance Orin detected in Torin’s ore! It is stirring cavern beasts inside Ironpeak Deep Shafts, corrupting Blightwood Glade, and rattling the sealed Fractured Belfry clocktower.',
+      acceptLabel: 'Begin Main Story: Ch. 4.5 — Echoes of the Belfry',
+      acceptedReply:
+        'Clear 8 foes in Ironpeak Deep Shafts, push back 8 monsters in Blightwood Glade, then speak with me to clear the Fractured Belfry Party Quest (solo or party)!'
+    },
+    stages: [
+      {
+        id: 'clear_deep_shafts_ch45',
+        journalEntry:
+          'Lyra asked me to descend into Ironpeak Deep Shafts (Lv. 10–15) and defeat 8 cavern monsters stirred up by the violet tremor.',
+        objectiveLabel: 'Defeat 8 monsters in Ironpeak Deep Shafts',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'ironpeak_depths',
+          count: 8,
+          targetName: 'Deep Shafts Foes'
+        }
+      },
+      {
+        id: 'clear_blightwood_ch45',
+        journalEntry:
+          'Ironpeak Deep Shafts is steadied! Next, march east past Briarwood into Blightwood Glade (Lv. 15–20) and defeat 8 corrupted woodland foes.',
+        objectiveLabel: 'Defeat 8 monsters in Blightwood Glade',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'blightwood_glade',
+          count: 8,
+          targetName: 'Blightwood Glade Foes'
+        }
+      },
+      {
+        id: 'clear_belfry_pq_ch45',
+        journalEntry:
+          'Both outer strongholds are quieted! Now speak with Lyra the Gatekeeper in Valenhold to enter and complete the Fractured Belfry Party Quest (Lv. 10–15, solo or party).',
+        objectiveLabel: 'Complete the Fractured Belfry Party Quest (via Lyra)',
+        objective: {
+          kind: 'complete_pq',
+          pqId: 'fractured_belfry',
+          count: 1,
+          targetName: 'Fractured Belfry PQ'
+        }
+      },
+      {
+        id: 'report_lyra_ch45',
+        journalEntry:
+          'Horologium has fallen and the Fractured Belfry is silenced! Return to Lyra the Gatekeeper in Valenhold Haven.',
+        objectiveLabel: 'Return to Lyra the Gatekeeper in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: '[Ch. 4.5] Report Fractured Belfry Silenced',
+          npcReply:
+            'The Heartland can finally breathe! Take these Starlight Stones, a 60% Weapon Scroll, and Heartland Feasts—Vex the Slayer Master will need your blade at Lv.20 for Ch. 5: Breaking the Goblin Warband!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 850,
+      xp: 9500,
+      items: [
+        { templateId: 'starlight_stone', quantity: 4 },
+        { templateId: 'scroll_60_atk', quantity: 1 },
+        { templateId: 'heartland_banquet', quantity: 2 }
+      ],
+      summaryLines: [
+        '2 Quest Points & 9,500 Hero XP',
+        '4× Starlight Stone & 1× 60% Weapon Scroll',
+        '2× Heartland Feast Banquet & 850 Gold'
+      ]
+    },
+    completionSummary:
+      'You steadied Ironpeak Deep Shafts and Blightwood Glade, conquered the Fractured Belfry Party Quest, and paved the way for Era 2!'
   },
 
   quest_msq_04_goblin_front: {
@@ -786,7 +885,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
     startHint:
-      'Speak to Vex the Slayer Master in Valenhold Haven after completing Ch. 3: Tempered Steel & Briar Fangs (Lv. 20+).',
+      'Speak to Vex the Slayer Master in Valenhold Haven after completing Ch. 3 (and Ch. 4 / Ch. 4.5) at Level 20+.',
     requirements: {
       minLevel: 20,
       completedQuests: ['quest_msq_03_forge_and_fang']
@@ -822,11 +921,11 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           itemTemplateId: 'quest_stolen_supply_crate',
           count: 6,
           consume: true,
-          buttonLabel: '[Ch. 4] Return 6 Valenhold Supply Crates to Bram',
+          buttonLabel: '[Ch. 5] Return 6 Valenhold Supply Crates to Bram',
           missingHint:
             'Defeat raiders in Goblin Outpost until you have 6 Valenhold Supply Crates in your Quest tab!',
           npcReply:
-            'You saved half my inventory AND the southern road! Take these Starlight Stones, a Warding Charm, and potions. Lyra the Gatekeeper by the North Gatehouse is asking for you — she’s organizing an expedition into the Sunken Catacombs and Moonlit Crypt!'
+            'You saved half my inventory AND the southern road! Take these Starlight Stones, a Warding Charm, and potions. Lyra the Gatekeeper by the North Gatehouse is asking for you — she’s organizing an expedition into the Sunken Catacombs and Sunken Sanctum!'
         }
       }
     ],
@@ -1001,12 +1100,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 110,
-      xp: 165,
+      xp: 650,
       skillXp: { fishing: 85 },
       items: [{ templateId: 'wooden_fishing_pole', quantity: 1 }],
       unlocks: ['fishing_poles'],
       summaryLines: [
-        '1 Quest Point & 165 Hero XP',
+        '1 Quest Point & 650 Hero XP',
         "Ash Fishing Pole (Angler's Guild Rod)",
         'Unlocks Barnaby’s Full Tackle Shop (Nets, Rods, Fly Rods & Spears)',
         '85 Fishing XP & 110 Gold'
@@ -1048,13 +1147,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_blacksmith',
           buttonLabel: "[Woodsman's Edge] Request a Tempered Hatchet Head for Rowan",
           npcReply:
-            "Rowan's sending fresh timber hands again? Good—I kept an iron wedge cooling in the oil trough just for him. One catch: bare ash slips straight out of sweaty palms. Bring Rowan 6 spools of Briar Spider Silk from the bramble woods so he can whip-wrap the grip tight."
+            "Rowan's sending fresh timber hands again? Good—I kept an iron wedge cooling in the oil trough just for him. One catch: bare ash slips straight out of sweaty palms. Bring Rowan 6 spools of Briar Spider Silk from Lv.5 Timber Beetles in Whisperwood Grove or Briar Spiders in Briarwood Thicket so he can whip-wrap the grip tight."
         }
       },
       {
         id: 'rowan_return',
         journalEntry:
-          'Orin gave me the tempered iron hatchet head, but the ash handle needs tough grip wrapping. I should hunt Briar Spiders in Briarwood Thicket or Spider Hollow for 6 spools of Briar Spider Silk and bring them to Forester Rowan.',
+          'Orin gave me the tempered iron hatchet head, but the ash handle needs tough grip wrapping. I should gather 6 spools of Briar Spider Silk (dropped by Lv.5 Timber Beetles right in Whisperwood Grove, or Briar Spiders in Briarwood Thicket / Spider Hollow) and bring them to Forester Rowan.',
         objectiveLabel: 'Deliver 6 Briar Spider Silk to Forester Rowan (Whisperwood)',
         objective: {
           kind: 'deliver_item',
@@ -1064,7 +1163,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           consume: true,
           buttonLabel: "[Woodsman's Edge] Deliver 6 Briar Spider Silk & Hatchet Head to Rowan",
           missingHint:
-            'Hunt Briar Spiders in Briarwood Thicket (or Spider Hollow) until you have 6× Briar Spider Silk in your Bag—extra spools also craft bows, rods & armor!',
+            'Gather 6× Briar Spider Silk from Timber Beetles in Whisperwood Grove (Lv.5) or Briar Spiders in Briarwood Thicket / Spider Hollow—extra spools also craft bows, rods & armor!',
           npcReply:
             'Now THAT is silk worth its weight in iron—tacky in rain, smooth in dry air, and every bowyer and angler in Valenhold begs for spare spools! Take this Iron Hatchet and welcome to the Timber Guild.'
         }
@@ -1073,12 +1172,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 165,
-      xp: 320,
+      xp: 1400,
       skillXp: { woodcutting: 95 },
       items: [{ templateId: 'iron_hatchet', quantity: 1 }],
       unlocks: ['woodcutting_axes'],
       summaryLines: [
-        '1 Quest Point & 320 Hero XP',
+        '1 Quest Point & 1,400 Hero XP',
         'Iron Hatchet (Timber Guild Axe)',
         'Unlocks Rowan’s Timber Guild Axes (Steel, Runic & Starlight)',
         '95 Woodcutting XP & 165 Gold'
@@ -1172,12 +1271,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 210,
-      xp: 260,
+      xp: 1100,
       skillXp: { cooking: 140 },
       items: [{ templateId: 'seared_trout', quantity: 2 }],
       unlocks: ['zone_starlight_cove'],
       summaryLines: [
-        '2 Quest Points & 260 Hero XP',
+        '2 Quest Points & 1,100 Hero XP',
         'Unlocks Starlight Cove (Mirrorlake South Pier Portal)',
         '2× Seared Brook Trout (bindable to Q / E)',
         '140 Cooking XP & 210 Gold'
@@ -1219,13 +1318,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_blacksmith',
           buttonLabel: '[Pick & Spark] Request Torin’s Quenched Pick Head',
           npcReply:
-            'Torin sheared another pick on the iron shelves? Hah—I pour them double-thick just for him. Take this bronze head, and bring Torin 5 Timberwolf Pelts from Briarwood Thicket so the shock won’t splinter his hickory handle.'
+            'Torin sheared another pick on the iron shelves? Hah—I pour them double-thick just for him. Take this bronze head, and bring Torin 5 Timberwolf Pelts from Lv.8 Cavern Swoopers in Ironpeak or Timber Wolves in Briarwood Thicket so the shock won’t splinter his hickory handle.'
         }
       },
       {
         id: 'torin_return',
         journalEntry:
-          'Orin forged the bronze pick head! Now I should hunt Timber Wolves in Briarwood Thicket for 5 Timberwolf Pelts and deliver them to Master Miner Torin in Ironpeak Quarry.',
+          'Orin forged the bronze pick head! Now I should gather 5 Timberwolf Pelts (dropped by Lv.8 Cavern Swoopers in Ironpeak / Collapsed Mine Pocket or Timber Wolves in Briarwood Thicket) and deliver them to Master Miner Torin in Ironpeak Quarry.',
         objectiveLabel: 'Deliver 5 Timberwolf Pelts to Master Miner Torin (Ironpeak)',
         objective: {
           kind: 'deliver_item',
@@ -1235,7 +1334,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           consume: true,
           buttonLabel: '[Pick & Spark] Deliver 5 Timberwolf Pelts & Pick Head to Torin',
           missingHint:
-            'Hunt Timber Wolves in Briarwood Thicket until you have 5× Timberwolf Pelt in your Bag—extra pelts also craft Timberwolf Cloaks & Briarstalker armor!',
+            'Gather 5× Timberwolf Pelt from Cavern Swoopers in Ironpeak (Lv.8) or Timber Wolves in Briarwood Thicket—extra pelts also craft Timberwolf Cloaks & Briarstalker armor!',
           npcReply:
             'Thick winter pelts and Orin’s heavy bronze—sturdy as mountain granite! Here is your Guild Bronze Pickaxe, and my quarry outfitter stock of Iron, Mithril, and Starlight picks is open whenever your Mining climbs!'
         }
@@ -1244,12 +1343,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 185,
-      xp: 340,
+      xp: 1600,
       skillXp: { mining: 95, smithing: 65 },
       items: [{ templateId: 'bronze_pickaxe', quantity: 1 }],
       unlocks: ['mining_picks'],
       summaryLines: [
-        '1 Quest Point & 340 Hero XP',
+        '1 Quest Point & 1,600 Hero XP',
         'Bronze Pickaxe (Quarry Guild Pick)',
         'Unlocks Torin’s Outfitter Pickaxes (Iron, Mithril & Starlight)',
         '95 Mining XP, 65 Smithing XP & 185 Gold'
@@ -1324,14 +1423,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 90,
-      xp: 75,
+      xp: 650,
       skillXp: { herblore: 65, runecrafting: 45 },
       items: [
         { templateId: 'elixir_scholar', quantity: 2 },
         { templateId: 'waystone_rune', quantity: 2 }
       ],
       summaryLines: [
-        '1 Quest Point',
+        '1 Quest Point & 650 Hero XP',
         '2× Elixir of the Scholar (+25% All XP!)',
         '2× Waystone Rune (resets Teleport cooldowns)',
         '65 Herblore XP, 45 Runecrafting XP & 90 Gold'
@@ -1339,6 +1438,87 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     completionSummary:
       'You mastered the basics of Herblore at the Valenhold Alchemy Cauldron, earning Scholar Elixirs and Waystone Runes from Bram!'
+  },
+
+  quest_runic_attunement: {
+    id: 'quest_runic_attunement',
+    order: 5.2,
+    name: 'Runes of the Sanctuary',
+    difficulty: 'novice',
+    category: 'skilling',
+    storyLine: 'side',
+    questPoints: 1,
+    shortSummary:
+      'Mine raw Rune Essence from glowing stones in Ironpeak Quarry or Mirrorlake and attune your first rune at the Valenhold Runic Altar with Sister Elara.',
+    startNpcId: 'npc_healer',
+    startNpcName: 'Sister Elara',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Sanctuary Square',
+    startHint: 'Speak to Sister Elara by Valenhold Sanctuary Fountain at Level 6+ to learn Runecrafting.',
+    requirements: { minLevel: 6 },
+    acceptDialogue: {
+      greeting:
+        'Our Runic Altar beside Sanctuary Square is humming with energy again! Gather 3 Rune Essence from the glowing rune stones in Ironpeak Quarry or Mirrorlake Shores, then attune a rune at the Altar.',
+      acceptLabel: 'Start Quest: Runes of the Sanctuary',
+      acceptedReply:
+        'Mine 3 Rune Essence from glowing rune veins, craft any rune (such as a Waystone or Hearth Ward Rune) at the Valenhold Runic Altar, and return to me!'
+    },
+    stages: [
+      {
+        id: 'gather_rune_essence_intro',
+        journalEntry:
+          'Sister Elara asked me to gather 3 raw Rune Essence from glowing essence stones in Ironpeak Quarry or Mirrorlake Shores.',
+        objectiveLabel: 'Gather 3 Rune Essence from glowing Essence Stones',
+        objective: {
+          kind: 'gather_essence',
+          essenceTemplateId: 'rune_essence',
+          count: 3,
+          targetName: 'Rune Essence'
+        }
+      },
+      {
+        id: 'craft_first_rune_intro',
+        journalEntry:
+          'I gathered raw Rune Essence! Step up to the Valenhold Runic Altar (or any Runic Altar) and attune 1 rune.',
+        objectiveLabel: 'Attune 1 Rune at a Runic Altar',
+        objective: {
+          kind: 'craft_rune',
+          count: 1,
+          targetName: 'Attuned Rune'
+        }
+      },
+      {
+        id: 'report_elara_runes',
+        journalEntry:
+          'My first rune resonates with steady light! Return to Sister Elara beside Valenhold Sanctuary Fountain.',
+        objectiveLabel: 'Return to Sister Elara in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_healer',
+          buttonLabel: '[Runes of the Sanctuary] Show Sister Elara your attuned rune',
+          npcReply:
+            'Pure starlight resonance! Keep these Hearth Ward Runes (+8 DEF & 55 Shield!) and Waystone Runes for your Briarwood and Ironpeak expeditions.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 210,
+      xp: 1200,
+      skillXp: { runecrafting: 160 },
+      items: [
+        { templateId: 'hearth_ward_rune', quantity: 2 },
+        { templateId: 'waystone_rune', quantity: 2 }
+      ],
+      summaryLines: [
+        '1 Quest Point & 1,200 Hero XP',
+        '+160 Runecrafting XP',
+        '2× Hearth Ward Rune (+8 DEF & 55 Shield!) & 2× Waystone Rune',
+        '210 Gold'
+      ]
+    },
+    completionSummary:
+      'You gathered Rune Essence and attuned your first rune at the Valenhold Runic Altar for Sister Elara!'
   },
 
   quest_msq_ashen_vanguard: {
@@ -1646,86 +1826,86 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
   quest_first_job_trial: {
     id: 'quest_first_job_trial',
     order: 0.35,
-    name: 'First Job Trial: Proof of Mastery',
-    category: 'combat',
+    name: 'Ch. 4: First Job Trial — Proof of Mastery',
+    category: 'story',
     difficulty: 'intermediate',
     storyLine: 'main',
     chapterLabel: 'Ch. 4',
-    nextQuestId: 'quest_msq_04_goblin_front',
+    nextQuestId: 'quest_msq_04b_belfry_echoes',
     questPoints: 2,
     startNpcId: 'npc_job_instructor',
     startNpcName: 'Valenhold Class Master',
     startZoneId: 'valenhold',
     startLocationHint: "Valenhold Haven — Knight's Fortress (SE), Arcane Tower (NE), or Archery Tower (SE)",
     startHint:
-      "Enter your Class Master's hall in Valenhold: Sir Gareth's Fortress (SE), Archmage Selene's Arcane Tower (NE), or Huntmaster Cael's Archery Tower (SE).",
+      "Enter your Class Master's hall in Valenhold at Level 10+: Sir Gareth's Fortress (SE), Archmage Selene's Arcane Tower (NE), or Huntmaster Cael's Archery Tower (SE).",
     shortSummary:
-      'Prove your readiness to your Class Master in Valenhold to graduate from Beginner to 1st Job (Knight, Wizard, or Bowman) with bonus gear & XP.',
+      'Ch. 4 Main Story: prove your readiness across Briarwood Thicket and Ironpeak Deep Shafts to graduate from Beginner to 1st Job with a Rare class weapon & promotion.',
     requirements: {
-      minLevel: 8
+      minLevel: 10
     },
     acceptDialogue: {
       greeting:
-        'You have outgrown your Beginner training gear! Step into your 1st Job trial—prove your mettle in Whispering Meadows and Briarwood Thicket, and I will personally endorse your 1st Job promotion with tempered gear!',
-      acceptLabel: 'Begin 1st Job Trial: Proof of Mastery',
+        'You have reached Level 10 and outgrown your Beginner training gear! Step into your 1st Job trial—prove your mettle in Briarwood Thicket and Ironpeak Deep Shafts, and I will promote you to 1st Job with a Rare class weapon!',
+      acceptLabel: 'Begin Main Story: Ch. 4 — First Job Trial',
       acceptedReply:
-        'First, clear 5 monsters in Whispering Meadows to sharpen your fundamentals, then brave Briarwood Thicket!'
+        'First, defeat 6 monsters in Briarwood Thicket, then descend into Ironpeak Deep Shafts and clear 4 cavern beasts before returning to me!'
     },
     stages: [
       {
-        id: 'meadows_trial',
-        journalEntry:
-          'My Valenhold Class Master tasked me with defeating 5 monsters in Whispering Meadows to prove Beginner mastery.',
-        objectiveLabel: 'Defeat 5 monsters in Whispering Meadows',
-        objective: {
-          kind: 'kill_monster',
-          zoneId: 'meadows',
-          count: 5,
-          targetName: 'Meadows Foes'
-        }
-      },
-      {
         id: 'briarwood_trial',
         journalEntry:
-          'I proved myself in the Meadows! Next, I must defeat 3 monsters in Briarwood Thicket east of Whispering Meadows.',
-        objectiveLabel: 'Defeat 3 monsters in Briarwood Thicket',
+          'My Valenhold Class Master tasked me with defeating 6 monsters in Briarwood Thicket east of Whispering Meadows to prove Beginner mastery.',
+        objectiveLabel: 'Defeat 6 monsters in Briarwood Thicket',
         objective: {
           kind: 'kill_monster',
           zoneId: 'briarwood_thicket',
-          count: 3,
+          count: 6,
           targetName: 'Briarwood Foes'
+        }
+      },
+      {
+        id: 'depths_trial',
+        journalEntry:
+          'I proved myself in Briarwood Thicket! Next, I must descend into Ironpeak Deep Shafts (north of Ironpeak Quarry) and defeat 4 cavern monsters.',
+        objectiveLabel: 'Defeat 4 monsters in Ironpeak Deep Shafts',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'ironpeak_depths',
+          count: 4,
+          targetName: 'Deep Shafts Foes'
         }
       },
       {
         id: 'return_instructor_1st',
         journalEntry:
-          'Both combat trials are complete! I should return to my Class Master inside their Valenhold Fortress or Tower to claim my 1st Job commendation.',
+          'Both combat trials are complete! I should return to my Class Master inside their Valenhold Fortress or Tower to claim my 1st Job promotion and Rare weapon.',
         objectiveLabel: 'Return to your Class Master in Valenhold Haven',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_job_instructor',
-          buttonLabel: '[1st Job Trial] Complete Proof of Mastery',
+          buttonLabel: '[Ch. 4] Complete 1st Job Trial & Claim Promotion',
           npcReply:
-            'Well fought, initiate! You have earned your place among the sworn 1st Job vanguard of Valenhold. Wield this tempered gear with honor!'
+            'Well fought, initiate! You have earned your place among the sworn 1st Job vanguard of Valenhold. Wield this Rare trial weapon with honor—and report to Lyra the Gatekeeper at Level 14 for Ch. 4.5!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 250,
-      xp: 650,
+      gold: 420,
+      xp: 6500,
       items: [
-        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'health_potion', quantity: 4 }
       ],
       summaryLines: [
-        '2 Quest Points & 650 Hero XP',
-        'Rare Lv.10 Class-Tailored 1st Job Weapon (or auto-promotion at Lv.10)',
-        '2× Starlight Stone, 4× Health Potions & 250 Gold'
+        '2 Quest Points & 6,500 Hero XP',
+        'Rare Lv.10 Class-Tailored 1st Job Weapon + Automatic 1st Job Promotion',
+        '3× Starlight Stone, 4× Health Potions & 420 Gold'
       ]
     },
     completionSummary:
-      'You passed the Valenhold 1st Job Trial, earning a Rare class weapon and official 1st Job endorsement!'
+      'You passed Ch. 4: First Job Trial across Briarwood Thicket and Ironpeak Deep Shafts, earning your 1st Job promotion and Rare class weapon!'
   },
 
   quest_second_job_trial: {
@@ -2156,12 +2336,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 260,
-      xp: 560,
+      xp: 2400,
       items: [
         { templateId: 'briarstalker_jerkin', quantity: 1 },
         { templateId: 'starlight_stone', quantity: 1 }
       ],
-      summaryLines: ['1 Quest Point & 560 Hero XP', 'Lv.10 Briarstalker Jerkin (Set Piece)', '1× Starlight Stone & 260 Gold']
+      summaryLines: ['1 Quest Point & 2,400 Hero XP', 'Lv.10 Briarstalker Jerkin (Set Piece)', '1× Starlight Stone & 260 Gold']
     },
     completionSummary: 'You thinned the Briarwood pack for Forester Rowan and earned the Briarstalker Jerkin!'
   },
@@ -2489,12 +2669,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 280,
-      xp: 560,
+      xp: 1200,
       items: [
         { templateId: 'starlight_stone', quantity: 2 },
         { templateId: 'health_potion', quantity: 6 }
       ],
-      summaryLines: ['1 Quest Point & 560 Hero XP', '2× Starlight Stone & 6× Crimson Potion', '280 Gold Bounty']
+      summaryLines: ['1 Quest Point & 1,200 Hero XP', '2× Starlight Stone & 6× Crimson Potion', '280 Gold Bounty']
     },
     completionSummary: 'You cleared 25 Emerald Slimes from Whispering Meadows and collected the Valenhold Quest Board bounty!'
   },
@@ -2556,12 +2736,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 420,
-      xp: 860,
+      xp: 2200,
       items: [
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'scroll_100_atk', quantity: 1 }
       ],
-      summaryLines: ['1 Quest Point & 860 Hero XP', '1× 100% Weapon Scroll (Guaranteed Upgrade!)', '3× Starlight Stone & 420 Gold']
+      summaryLines: ['1 Quest Point & 2,200 Hero XP', '1× 100% Weapon Scroll (Guaranteed Upgrade!)', '3× Starlight Stone & 420 Gold']
     },
     completionSummary: 'You culled 30 Wild Boars and turned in 10 Cracked Boar Tusks at the Meadows Hunter Post Board for a 100% Weapon Scroll!'
   },
@@ -2616,12 +2796,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 740,
-      xp: 1850,
+      xp: 3600,
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,850 Hero XP', '4× Starlight Stone & 1× Warding Charm', '740 Gold Bounty']
+      summaryLines: ['2 Quest Points & 3,600 Hero XP', '4× Starlight Stone & 1× Warding Charm', '740 Gold Bounty']
     },
     completionSummary: 'You purged 40 Briarwood Thicket monsters from the Briarwood Frontier Board, earning Starlight Stones & a Warding Charm!'
   },
@@ -2797,12 +2977,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 130,
-      xp: 240,
+      xp: 900,
       items: [
         { templateId: 'health_potion', quantity: 4 },
         { templateId: 'grilled_perch', quantity: 3 }
       ],
-      summaryLines: ['1 Quest Point & 240 Hero XP', '4× Health Potion & 3× Grilled Perch', '130 Gold']
+      summaryLines: ['1 Quest Point & 900 Hero XP', '4× Health Potion & 3× Grilled Perch', '130 Gold']
     },
     completionSummary: 'You cleared the Cellar Gnawers out of the Old Mill Cellar for Miller Tobias!'
   },
@@ -2869,12 +3049,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 310,
-      xp: 620,
+      xp: 2200,
       items: [
         { templateId: 'starlight_stone', quantity: 2 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['1 Quest Point & 620 Hero XP', '2× Starlight Stone & 1× 60% Weapon Scroll', '310 Gold']
+      summaryLines: ['1 Quest Point & 2,200 Hero XP', '2× Starlight Stone & 1× 60% Weapon Scroll', '310 Gold']
     },
     completionSummary: 'You cleared the Collapsed Mine Pocket and shattered the Quarry Moss Golem for Old Prospector Durn!'
   },
@@ -2929,12 +3109,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 360,
-      xp: 740,
+      xp: 2600,
       items: [
         { templateId: 'seared_trout', quantity: 3 },
         { templateId: 'elixir_scholar', quantity: 2 }
       ],
-      summaryLines: ['1 Quest Point & 740 Hero XP', '3× Seared Trout & 2× Scholar Elixir', '360 Gold']
+      summaryLines: ['1 Quest Point & 2,600 Hero XP', '3× Seared Trout & 2× Scholar Elixir', '360 Gold']
     },
     completionSummary: 'You cleared the Goblin Raider Hut on the Sunbrook ridge for Scout Mara!'
   },
@@ -3001,12 +3181,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 520,
-      xp: 1180,
+      xp: 3400,
       items: [
         { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,180 Hero XP', '3× Starlight Stone & 1× Warding Charm', '520 Gold']
+      summaryLines: ['2 Quest Points & 3,400 Hero XP', '3× Starlight Stone & 1× Warding Charm', '520 Gold']
     },
     completionSummary: 'You slew the Broodspinner inside Spider Hollow for Ranger Kaelen!'
   },
@@ -3061,13 +3241,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 740,
-      xp: 1680,
+      xp: 4200,
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'waystone_rune', quantity: 3 },
         { templateId: 'scroll_60_armor', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,680 Hero XP', '4× Starlight Stone, 3× Waystone Rune & 1× 60% Armor Scroll', '740 Gold']
+      summaryLines: ['2 Quest Points & 4,200 Hero XP', '4× Starlight Stone, 3× Waystone Rune & 1× 60% Armor Scroll', '740 Gold']
     },
     completionSummary: 'You purged the Blight Spore Wardens inside the Blighted Root Cavern for Warden Sylvi!'
   },
@@ -3133,13 +3313,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 260,
-      xp: 360,
+      xp: 1000,
       skillXp: { fishing: 220, cooking: 200 },
       items: [
         { templateId: 'starlight_stone', quantity: 2 },
         { templateId: 'grilled_perch', quantity: 4 }
       ],
-      summaryLines: ['1 Quest Point & 360 Hero XP', '+220 Fishing XP & +200 Cooking XP', '2× Starlight Stone & 260 Gold']
+      summaryLines: ['1 Quest Point & 1,000 Hero XP', '+220 Fishing XP & +200 Cooking XP', '2× Starlight Stone & 260 Gold']
     },
     completionSummary: 'You filled the Mirrorlake Smokehouse Haul warrant at the Valenhold Quest Board!'
   },
@@ -3204,13 +3384,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 840,
-      xp: 1850,
+      xp: 3600,
       skillXp: { mining: 420, smithing: 280 },
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
         { templateId: 'scroll_60_atk', quantity: 1 }
       ],
-      summaryLines: ['2 Quest Points & 1,850 Hero XP', '+420 Mining & +280 Smithing XP', '4× Starlight Stone, 1× 60% Weapon Scroll & 840 Gold']
+      summaryLines: ['2 Quest Points & 3,600 Hero XP', '+420 Mining & +280 Smithing XP', '4× Starlight Stone, 1× 60% Weapon Scroll & 840 Gold']
     },
     completionSummary: 'You cleared 30 Ironpeak Deep Shafts foes and collected the Valenhold Quest Board payout!'
   },
@@ -3563,8 +3743,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'cook_boar_roast_dish',
-        journalEntry: 'I have boar hunting and herb foraging down! Now cook 1 Hearty Boar Roast at a Tier 2 Brick Kitchen (Valenhold Plaza, Mirrorlake, or Whisperwood).',
-        objectiveLabel: 'Cook 1 Hearty Boar Roast at a Tier 2 Brick Kitchen',
+        journalEntry: 'I have boar hunting and herb foraging down! Now cook 1 Hearty Boar Roast (Cooking Lv. 4+) at a Tier 2 Brick Kitchen (Valenhold Plaza, Mirrorlake, or Whisperwood).',
+        objectiveLabel: 'Cook 1 Hearty Boar Roast (Cooking Lv. 4+) at a Brick Kitchen',
         objective: {
           kind: 'cook_recipe',
           recipeId: 'cook_boar_roast',
@@ -3588,14 +3768,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 220,
-      xp: 420,
+      xp: 1400,
       skillXp: { cooking: 160, herblore: 100 },
       items: [
         { templateId: 'angler_herb_skewer', quantity: 2 },
         { templateId: 'boar_roast_platter', quantity: 2 }
       ],
       summaryLines: [
-        '1 Quest Point & 420 Hero XP',
+        '1 Quest Point & 1,400 Hero XP',
         '+160 Cooking XP & +100 Herblore XP',
         '2× Herb-Seared Perch Skewer & 2× Hearty Boar Roast',
         '220 Gold'
@@ -3676,14 +3856,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 260,
-      xp: 520,
+      xp: 1800,
       skillXp: { herblore: 180 },
       items: [
         { templateId: 'tonic_prospector', quantity: 2 },
         { templateId: 'starlight_stone', quantity: 2 }
       ],
       summaryLines: [
-        '1 Quest Point & 520 Hero XP',
+        '1 Quest Point & 1,800 Hero XP',
         '+180 Herblore XP',
         "2× Prospector's Fortune Tonic & 2× Starlight Stone",
         '260 Gold'
@@ -3706,13 +3886,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startLocationHint: 'Blightwood Glade — North Ring Trail',
     startHint: 'Speak to Warden Sylvi along the north trail of Blightwood Glade (Lv. 14+).',
     shortSummary:
-      'Uncover Blighted Root Cavern, claim an Elder Blightwood Heartcore from Blightwood’s guardians or Elder Blightwood, bring it to Orin’s Tier 3 Indoor Grand Smithy, and forge a Heartland Sovereign Masterwork!',
+      'Uncover Blighted Root Cavern, claim an Elder Blightwood Heartcore from Blightwood’s guardians or Elder Blightwood, bring it to Orin’s Tier 3 Indoor Grand Smithy, and forge a Heartland Sovereign Masterwork (Smithing Lv. 14+)!',
     requirements: { minLevel: 14 },
     acceptDialogue: {
       greeting:
-        'An Elder Blightwood Heartcore—dropped by Elder Blightwood, Blight Spore Wardens, or the Crypt Warden—can be tempered inside Orin’s Tier 3 Indoor Grand Smithy into a Heartland Sovereign Masterwork!',
+        'An Elder Blightwood Heartcore—dropped by Elder Blightwood, Blight Spore Wardens, or the Crypt Warden—can be tempered inside Orin’s Tier 3 Indoor Grand Smithy (Smithing Lv. 14+) into a Heartland Sovereign Masterwork!',
       acceptLabel: 'Accept: Heartwood Masterwork',
-      acceptedReply: 'Uncover Blighted Root Cavern, carry an Elder Blightwood Heartcore to Orin in Valenhold, and forge a Heartland Sovereign Masterwork!'
+      acceptedReply: 'Uncover Blighted Root Cavern, carry an Elder Blightwood Heartcore to Orin in Valenhold, and forge a Heartland Sovereign Masterwork (Smithing Lv. 14+)!'
     },
     stages: [
       {
@@ -3737,13 +3917,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           consume: false,
           buttonLabel: '[Masterwork Quest] Show Elder Blightwood Heartcore',
           missingHint: 'Bring an Elder Blightwood Heartcore from Elder Blightwood, Blight Spore Wardens (Blighted Root Cavern), or Crypt Warden!',
-          npcReply: 'By the bellows, it’s humming with ancient sap-fire! Keep it in your pack and step up to my Tier 3 Grand Anvil right here to forge your Heartland Sovereign Masterwork!'
+          npcReply: 'By the bellows, it’s humming with ancient sap-fire! Keep it in your pack and step up to my Tier 3 Grand Anvil right here (Smithing Lv. 14+) to forge your Heartland Sovereign Masterwork!'
         }
       },
       {
         id: 'forge_heartwood_masterwork',
-        journalEntry: 'Orin inspected my Heartcore! Forge any Heartland Sovereign Masterwork (Greatsword, Warbow, Runestaff, or Sovereign Mantle) at Orin’s Tier 3 Indoor Grand Foundry.',
-        objectiveLabel: "Forge a Heartland Sovereign Masterwork at Orin's Grand Foundry",
+        journalEntry: 'Orin inspected my Heartcore! Forge any Heartland Sovereign Masterwork (Greatsword, Warbow, Runestaff, or Sovereign Mantle — Smithing Lv. 14+) at Orin’s Tier 3 Indoor Grand Foundry.',
+        objectiveLabel: "Forge a Heartland Sovereign Masterwork (Smithing Lv. 14+)",
         objective: {
           kind: 'smith_recipe',
           recipeIds: [
@@ -3771,7 +3951,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 2,
       gold: 950,
-      xp: 2400,
+      xp: 4000,
       skillXp: { smithing: 420 },
       items: [
         { templateId: 'starlight_stone', quantity: 4 },
@@ -3779,7 +3959,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '2 Quest Points & 2,400 Hero XP',
+        '2 Quest Points & 4,000 Hero XP',
         '+420 Smithing XP',
         '4× Starlight Stone, 2× Heartland Feast Banquet & 1× Warding Charm',
         '950 Gold'
@@ -3867,14 +4047,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 260,
-      xp: 480,
+      xp: 1600,
       skillXp: { mining: 120, smithing: 180 },
       items: [
         { templateId: 'bronze_bar', quantity: 3 },
         { templateId: 'starlight_stone', quantity: 2 }
       ],
       summaryLines: [
-        '1 Quest Point & 480 Hero XP',
+        '1 Quest Point & 1,600 Hero XP',
         '+180 Smithing XP & +120 Mining XP',
         '3× Bronze Bar, 2× Starlight Stone & 260 Gold'
       ]
@@ -3961,7 +4141,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 0,
       gold: 35,
-      xp: 320,
+      xp: 380,
       summaryLines: ['Level Up to Lv. 2 (+5 Stat Points & +1 Ability Point)', '35 Gold', 'Unlocks Captain Garrick’s Training Yard']
     },
     completionSummary: 'You dried off at Starfall Watchhouse, studied Elder Lyra’s storm-relief ledger, and earned your first level up!'
@@ -4074,7 +4254,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 0,
       gold: 50,
-      xp: 260,
+      xp: 340,
       items: [{ templateId: 'starfall_training_gloves', quantity: 1 }],
       classItems: {
         knight: [{ templateId: 'squire_hauberk', quantity: 1 }],
@@ -4084,7 +4264,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       summaryLines: [
         'Your First Starter Chest Armor (Squire Hauberk / Initiate Robe / Scout Jerkin)',
         'Starfall Training Gloves (+2 ATK/MAG, +1 DEF)',
-        '50 Gold & 260 Hero XP',
+        '50 Gold & 340 Hero XP',
         'Road East → Starfall Grove'
       ]
     },
@@ -4252,10 +4432,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 0,
       gold: 50,
-      xp: 220,
+      xp: 320,
       skillXp: { fishing: 60, woodcutting: 60, cooking: 65 },
       items: [{ templateId: 'grilled_perch', quantity: 2 }],
-      summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch & 50 Gold', 'North Quarry Arch → Prospector Taggart']
+      summaryLines: ['Fishing, Woodcutting & Cooking XP Boost', '2× Grilled Perch, 50 Gold & 320 Hero XP', 'North Quarry Arch → Prospector Taggart']
     },
     completionSummary:
       'You restocked Starfall Grove’s storm-emptied camp larder with Old Reed, Forester Callum, and Pip—mastering your Tool Belt, Resource Pouches, Hearth Cooking, and Food Quickslot (Q)!'
@@ -4399,13 +4579,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 0,
       gold: 60,
-      xp: 280,
+      xp: 380,
       skillXp: { mining: 90, smithing: 120 },
       items: [{ templateId: 'starfall_bronze_ring', quantity: 1 }],
       summaryLines: [
         'Your Own Forged Bronze Weapon Equipped!',
         'Starfall Bronze Ring (+2 DEF, +14 HP, +2% Crit)',
-        'Mining & Smithing Lv.2+ (Unlocks Bronze Pioneer Armor!) + 60 Gold'
+        'Mining & Smithing Lv.2+, 60 Gold & 380 Hero XP'
       ]
     },
     completionSummary:
@@ -4542,10 +4722,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 0,
       gold: 65,
-      xp: 310,
+      xp: 400,
       skillXp: { herblore: 75 },
       items: [{ templateId: 'sunleaf_herb', quantity: 2 }],
-      summaryLines: ['Herblore XP Boost & 2× Sunleaf Herbs', '65 Gold & 310 Hero XP', 'Road East → Starfall Harbor']
+      summaryLines: ['Herblore XP Boost & 2× Sunleaf Herbs', '65 Gold & 400 Hero XP', 'Road East → Starfall Harbor']
     },
     completionSummary:
       'You saved Mystic Talia’s winter Sunleaf harvest, mastered Herblore potions (MP on E & Elixirs from Bag), and steadied the cracked northern ward-stones to clear Starfall Harbor’s reef-fog!'
@@ -4653,12 +4833,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 0,
       gold: 140,
-      xp: 380,
+      xp: 480,
       items: [
         { templateId: 'starlight_stone', quantity: 2 },
         { templateId: 'grilled_perch', quantity: 3 }
       ],
-      summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Grilled Perch', '140 Gold & 380 Hero XP']
+      summaryLines: ['Unlocks Valenhold Sailboat on the East Pier', '2× Starlight Stone & 3× Grilled Perch', '140 Gold & 480 Hero XP']
     },
     completionSummary: 'You traded in Starfall Harbor Town Square, recovered Harbormaster Voss’s brass sextant from King Pinch, and earned your Valenhold Passage Charter!'
   },
@@ -4752,9 +4932,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     rewards: {
       questPoints: 1,
       gold: 150,
-      xp: 220,
+      xp: 500,
       items: [{ templateId: 'starlight_stone', quantity: 2 }],
-      summaryLines: ['1 Quest Point & 220 Hero XP', '2× Starlight Stone & 150 Gold', 'Familiar with all 4 Valenhold Services']
+      summaryLines: ['1 Quest Point & 500 Hero XP', '2× Starlight Stone & 150 Gold', 'Familiar with all 4 Valenhold Services']
     },
     completionSummary: 'You toured Valenhold’s Pet Sanctuary, Royal Bank, Forge, and Grand Library!'
   }

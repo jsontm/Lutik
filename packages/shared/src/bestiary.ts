@@ -342,6 +342,26 @@ export const MONSTER_WEAKNESS_PROFILES: Record<string, MonsterWeaknessProfile> =
     weaknesses: ['fire', 'radiant'],
     resistances: ['poison'],
     tacticTip: 'Purge its fungal bark with fire or radiant strikes while stepping clear of blight slams.'
+  },
+  meadow_boarlet: {
+    weaknesses: ['piercing', 'bleed'],
+    resistances: [],
+    tacticTip: 'Quick young tuskers — burst them down before their older herd mates notice.'
+  },
+  deep_crawler: {
+    weaknesses: ['fire', 'heavy'],
+    resistances: ['poison'],
+    tacticTip: 'Crack its cavern carapace with heavy strikes or fire before it swarms tight corridors.'
+  },
+  elderwood_sentinel: {
+    weaknesses: ['fire', 'magic'],
+    resistances: ['piercing'],
+    tacticTip: 'Sidestep its telegraphed Rootquake Slam and burn through its ancient bark armor.'
+  },
+  crypt_acolyte_boss: {
+    weaknesses: ['radiant', 'fire'],
+    resistances: ['frost'],
+    tacticTip: 'Watch for its Shadow Slam telegraph ring and punish during its recovery window.'
   }
 };
 

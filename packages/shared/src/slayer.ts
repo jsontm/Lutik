@@ -39,6 +39,17 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Bristleback Alpha Boar'
   },
   {
+    monsterTemplateId: 'quarry_bat',
+    zoneId: 'ironpeak_depths',
+    zoneName: 'Ironpeak Deep Shafts',
+    minHeroLevel: 8,
+    minSlayerLevel: 2,
+    minCount: 7,
+    maxCount: 12,
+    xpPerKill: 90,
+    superiorName: 'Echo-Wing Dreadbat'
+  },
+  {
     monsterTemplateId: 'briar_spider',
     zoneId: 'briarwood_thicket',
     zoneName: 'Briarwood Thicket',
@@ -59,6 +70,28 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 12,
     xpPerKill: 125,
     superiorName: 'Dire Frostwolf'
+  },
+  {
+    monsterTemplateId: 'moss_troll',
+    zoneId: 'blightwood_glade',
+    zoneName: 'Blightwood Glade',
+    minHeroLevel: 15,
+    minSlayerLevel: 4,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 165,
+    superiorName: 'Ancient Bramble Behemoth'
+  },
+  {
+    monsterTemplateId: 'elderwood_sentinel',
+    zoneId: 'blightwood_glade',
+    zoneName: 'Blightwood Glade',
+    minHeroLevel: 18,
+    minSlayerLevel: 5,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 195,
+    superiorName: 'Heartwood Colossus'
   },
   // Era 2: Frontier Warfront & Crypts (Lv.21–40)
   {

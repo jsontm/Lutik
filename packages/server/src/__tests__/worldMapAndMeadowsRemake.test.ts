@@ -28,16 +28,21 @@ describe('Exploration-Scale Whispering Meadows & Illustrated World Map', () => {
     expect(bp.map.height).toBe(46);
     expect(bp.map.width * bp.map.height).toBe(3128);
 
-    // 20 grouped spawns: 10 Emerald Slimes west of Sunlit Brook, 10 Wild Boars east of Sunlit Brook
+    // 20 grouped spawns: 8 Emerald Slimes west of Sunlit Brook, 5 Lv.3 Meadow Boarlings, and 7 Wild Boars east of Sunlit Brook
     expect(bp.spawns.length).toBe(20);
     const slimes = bp.spawns.filter((s) => s.templateId === 'emerald_slime');
+    const boarlets = bp.spawns.filter((s) => s.templateId === 'meadow_boarlet');
     const boars = bp.spawns.filter((s) => s.templateId === 'wild_boar');
-    expect(slimes.length).toBe(10);
-    expect(boars.length).toBe(10);
+    expect(slimes.length).toBe(8);
+    expect(boarlets.length).toBe(5);
+    expect(boars.length).toBe(7);
 
     for (const s of slimes) {
       expect(s.x, `Slime (${s.x},${s.y}) stays west of Sunlit Brook`).toBeLessThan(37);
       expect(isBoxWalkable(bp.map, s.x, s.y), `Slime (${s.x},${s.y}) walkable`).toBe(true);
+    }
+    for (const b of boarlets) {
+      expect(isBoxWalkable(bp.map, b.x, b.y), `Boarling (${b.x},${b.y}) walkable`).toBe(true);
     }
     for (const b of boars) {
       expect(b.x, `Boar (${b.x},${b.y}) stays east of Sunlit Brook`).toBeGreaterThan(40);

@@ -517,7 +517,7 @@ export function getSpellFeelProfile(
       dodgeCancelable: true
     };
   }
-  if (spellId === 'ranger_volley' || spellId === 'warden_venom_barrage') {
+  if (spellId === 'ranger_volley' || spellId === 'ranger_thorn_rain' || spellId === 'warden_venom_barrage') {
     return {
       kind: 'bow_volley',
       durationMs: 500,

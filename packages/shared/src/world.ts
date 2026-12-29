@@ -590,6 +590,7 @@ const ARROW_BURST_SPELLS = new Set<string>([
   'sniper_marked_barrage',
   'ranger_piercing_shot',
   'ranger_volley',
+  'ranger_thorn_rain',
   'warden_venom_barrage'
 ]);
 
@@ -3609,7 +3610,7 @@ export class GameWorld {
         }
       }
       if (spell.id === 'ranger_shadowstep' && hasMutator(sp.state, 'rg_mut_focus_tempo')) {
-        for (const cdKey of ['ranger_piercing_shot', 'ranger_volley']) {
+        for (const cdKey of ['ranger_piercing_shot', 'ranger_volley', 'ranger_thorn_rain']) {
           if (sp.state.spellCooldowns[cdKey]) {
             sp.state.spellCooldowns[cdKey] = Math.max(nowMs, sp.state.spellCooldowns[cdKey] - 2000);
           }
@@ -4051,12 +4052,15 @@ export class GameWorld {
       beginner_pebble_toss: { nodeId: 'bg_pebble_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
       beginner_wild_swing: { nodeId: 'bg_bash_mastery', powerPerRank: 0.15, cdPerRank: 0.06 },
       knight_aegis_strike: { nodeId: 'kn_aegis_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      knight_lance_flurry: { nodeId: 'kn_aegis_mastery', powerPerRank: 0.14, cdPerRank: 0.05 },
       knight_radiant_cleave: { nodeId: 'kn_cleave_mastery', powerPerRank: 0.16, cdPerRank: 0.06 },
+      knight_crushing_breaker: { nodeId: 'kn_cleave_mastery', powerPerRank: 0.16, cdPerRank: 0.05 },
       wizard_arcane_bolt: { nodeId: 'wz_bolt_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
       wizard_frost_nova: { nodeId: 'wz_frost_mastery', powerPerRank: 0.15, cdPerRank: 0.06 },
       wizard_starfall: { nodeId: 'wz_starfall_mastery', powerPerRank: 0.15, cdPerRank: 0.06 },
       ranger_piercing_shot: { nodeId: 'rg_pierce_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
       ranger_volley: { nodeId: 'rg_volley_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      ranger_thorn_rain: { nodeId: 'rg_thorns_mastery', powerPerRank: 0.14, cdPerRank: 0.05 },
       paladin_holy_smite: { nodeId: 'pld_smite_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
       berserker_whirlwind: { nodeId: 'bsk_whirl_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
       berserker_crimson_rend: { nodeId: 'bsk_rend_mastery', powerPerRank: 0.14, cdPerRank: 0.05 },
@@ -4393,6 +4397,13 @@ export class GameWorld {
           const chillWard = Math.round(55 * (1 + stats.shieldPowerPct));
           sp.state.shieldHp = Math.max(sp.state.shieldHp, chillWard);
           sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 20);
+        }
+      } else if (spell.id === 'ranger_thorn_rain') {
+        if (hasMutator(sp.state, 'rg_mut_thorns_wide')) {
+          effectiveExtraCrit += 18;
+        }
+        if (hasMutator(sp.state, 'rg_mut_thorns_venom')) {
+          effectivePower *= 1.12;
         }
       } else if (spell.id === 'warden_eclipse_snare') {
         if (hasMutator(sp.state, 'wrd_mut_snare_bloom')) {
@@ -4973,7 +4984,9 @@ export class GameWorld {
       const actionKey = sourceSpellId ?? getEffectiveBasicAttack(sp.state).id;
       const isFire = FIRE_COMBO_SPELLS.has(actionKey);
       const isFrost = FROST_COMBO_SPELLS.has(actionKey);
-      const isPoison = POISON_COMBO_SPELLS.has(actionKey);
+      const isPoison =
+        POISON_COMBO_SPELLS.has(actionKey) ||
+        (sourceSpellId === 'ranger_thorn_rain' && hasMutator(sp.state, 'rg_mut_thorns_venom'));
       const isRadiant = RADIANT_COMBO_SPELLS.has(actionKey);
       const isBleed =
         BLEED_COMBO_SPELLS.has(actionKey) ||
@@ -5999,7 +6012,7 @@ export class GameWorld {
           const hall = JOB_INSTRUCTOR_HALL_NAMES[member.state.classId];
           member.send({
             type: 'toast',
-            text: `1st Job Ready! Visit ${mentor} inside the ${hall} (or Character → Jobs) to become a ${CLASS_DEFS[member.state.classId].name}!`,
+            text: `1st Job Ready! Visit ${mentor} inside the ${hall} to become a ${CLASS_DEFS[member.state.classId].name}!`,
             tone: 'success'
           });
         } else if (member.state.level === SUBCLASS_UNLOCK_LEVEL && !member.state.subClass) {
@@ -6007,7 +6020,7 @@ export class GameWorld {
           const hall = JOB_INSTRUCTOR_HALL_NAMES[member.state.classId];
           member.send({
             type: 'toast',
-            text: `2nd Job Ready! Visit ${mentor} inside the ${hall} (or Character → Jobs) to pick your Level ${SUBCLASS_UNLOCK_LEVEL} specialization!`,
+            text: `2nd Job Ready! Visit ${mentor} inside the ${hall} to pick your Level ${SUBCLASS_UNLOCK_LEVEL} specialization!`,
             tone: 'success'
           });
         }
@@ -6263,6 +6276,7 @@ export class GameWorld {
             { item: coupon, rarity: 'uncommon', label: 'Vault PQ Coupon' },
             nowMs
           );
+          this.ensureCouponCollectWave(zone, nowMs);
         } else if (stage.kind === 'defeat_boss' && mon.isBoss) {
           zone.pq.progress = 1;
           this.completePq(zone, nowMs);
@@ -8901,7 +8915,7 @@ export class GameWorld {
   }
 
   private handleBuyItem(sp: ServerPlayer, templateId: string, nowMs = Date.now()): void {
-    const offer =
+    const offer: { templateId: string; price: number; minLevel?: number } | undefined =
       MERCHANT_STOCK.find((m) => m.templateId === templateId) ??
       SKILLING_VENDOR_STOCK.find((m) => m.templateId === templateId);
     if (!offer) return;
@@ -8912,6 +8926,14 @@ export class GameWorld {
         ? `Locked! Complete "${meta.questName}" to purchase this tool (${meta.startHint})`
         : 'Locked! Complete the required quest to purchase this item.';
       sp.send({ type: 'toast', text: msg, tone: 'warning' });
+      return;
+    }
+    if (offer.minLevel && sp.state.level < offer.minLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Level ${offer.minLevel} to purchase this item.`,
+        tone: 'warning'
+      });
       return;
     }
     if (sp.state.gold < offer.price) {
@@ -10960,9 +10982,15 @@ export class GameWorld {
 
     const unlockLabels = (rw.unlocks ?? []).map((id) => getQuestUnlockLabel(id));
 
-    // Special milestone reward for 1st Job Trial: Rare class-tailored 1st Job weapon + auto-advance if Lv.10+ Beginner!
+    // Special milestone reward for 1st Job Trial: promote to 1st Job first, then award & auto-equip Rare class weapon if stronger!
     if (quest.id === 'quest_first_job_trial') {
       const cls = CLASS_DEFS[sp.state.classId];
+      if (sp.state.level >= FIRST_JOB_UNLOCK_LEVEL && getPlayerJobTier(sp.state) < 1) {
+        this.handleAdvanceFirstJob(sp, nowMs);
+        unlockLabels.push(`Promoted to 1st Job: ${cls.name}!`);
+      } else if (getPlayerJobTier(sp.state) < 1) {
+        unlockLabels.push(`1st Job Endorsed — reach Lv.${FIRST_JOB_UNLOCK_LEVEL} to advance to ${cls.name}!`);
+      }
       const trialWeaponTplId =
         sp.state.classId === 'knight'
           ? 'valen_greatsword'
@@ -10976,24 +11004,41 @@ export class GameWorld {
           rarity: 'rare',
           rng: this.rng
         });
-        const added = this.addItemToInventory(sp.state, trialWeapon);
-        if (!added) {
-          this.spawnGroundLoot(
-            zone,
-            sp.state.x,
-            sp.state.y,
-            { item: trialWeapon, rarity: trialWeapon.rarity, label: trialWeapon.name },
-            nowMs
-          );
-          this.notifyInventoryFull(sp, trialWeapon.name, nowMs, true);
+        const primaryScore = (it: ItemInstance) => {
+          const st = getEffectiveItemStats(it);
+          return sp.state.classId === 'wizard' ? (st.magic ?? 0) : (st.attack ?? 0);
+        };
+        const heldWeapon = sp.state.equipment.weapon;
+        const canEquipNow =
+          getPlayerJobTier(sp.state) >= (trialTpl.requiredJobTier ?? 0) &&
+          sp.state.level >= (trialTpl.minLevel ?? 1) &&
+          (!heldWeapon || primaryScore(trialWeapon) > primaryScore(heldWeapon));
+        if (canEquipNow) {
+          if (heldWeapon && !this.addItemToInventory(sp.state, heldWeapon)) {
+            this.spawnGroundLoot(
+              zone,
+              sp.state.x,
+              sp.state.y,
+              { item: heldWeapon, rarity: heldWeapon.rarity, label: heldWeapon.name },
+              nowMs
+            );
+          }
+          sp.state.equipment.weapon = trialWeapon;
+          grantedItems.push({ templateId: trialTpl.id, name: `${trialTpl.name} (Rare, Equipped!)`, quantity: 1 });
+        } else {
+          const added = this.addItemToInventory(sp.state, trialWeapon);
+          if (!added) {
+            this.spawnGroundLoot(
+              zone,
+              sp.state.x,
+              sp.state.y,
+              { item: trialWeapon, rarity: trialWeapon.rarity, label: trialWeapon.name },
+              nowMs
+            );
+            this.notifyInventoryFull(sp, trialWeapon.name, nowMs, true);
+          }
+          grantedItems.push({ templateId: trialTpl.id, name: `${trialTpl.name} (Rare)`, quantity: 1 });
         }
-        grantedItems.push({ templateId: trialTpl.id, name: `${trialTpl.name} (Rare)`, quantity: 1 });
-      }
-      if (sp.state.level >= FIRST_JOB_UNLOCK_LEVEL && getPlayerJobTier(sp.state) < 1) {
-        this.handleAdvanceFirstJob(sp, nowMs);
-        unlockLabels.push(`Promoted to 1st Job: ${cls.name}!`);
-      } else if (getPlayerJobTier(sp.state) < 1) {
-        unlockLabels.push(`1st Job Endorsed — reach Lv.${FIRST_JOB_UNLOCK_LEVEL} to advance to ${cls.name}!`);
       }
     }
     if (rw.rewardMountId) {
@@ -11166,7 +11211,25 @@ export class GameWorld {
       this.recordTownBoardEvent(sp, zone, { kind: 'rune_crafted', outputTemplateId: event.outputTemplateId }, nowMs);
     }
 
+    const prevHearthStage =
+      sp.state.quests?.quest_era1_hearth_and_hunt?.status === 'in_progress'
+        ? sp.state.quests.quest_era1_hearth_and_hunt.stage
+        : -1;
     const res = applyQuestEvent(sp.state, event);
+    const nextHearthStage =
+      sp.state.quests?.quest_era1_hearth_and_hunt?.status === 'in_progress'
+        ? sp.state.quests.quest_era1_hearth_and_hunt.stage
+        : -1;
+    if (prevHearthStage === 0 && nextHearthStage >= 1) {
+      const hasHaunch = sp.state.inventory.some((it) => it.templateId === 'wild_boar_haunch' && it.quantity > 0);
+      if (!hasHaunch) {
+        this.grantQuestSpecItems(sp, zone, [{ templateId: 'wild_boar_haunch', quantity: 1 }], nowMs);
+        res.toasts.push({
+          text: 'Carved 1× Wild Boar Haunch for your Hearty Boar Roast!',
+          tone: 'success'
+        });
+      }
+    }
     const autoToasts = res.changed ? this.autoSatisfyPreCompletedStages(sp) : [];
     if (!res.changed && autoToasts.length === 0) return;
     sp.dirtySave = true;
@@ -13045,6 +13108,28 @@ export class GameWorld {
           : isRunecrafting
             ? essDef.essenceTemplateId
             : treeDef.logTemplateId;
+      let actionText = strike?.statusHint;
+      if (damage <= 0) {
+        const gStats = computePlayerStats(sp.state, nowMs);
+        const nodeBaseXp = isMining ? oreDef.xp : isHerblore ? herbDef.xp : isRunecrafting ? essDef.xp : treeDef.xp;
+        const skillKey: 'mining' | 'herblore' | 'runecrafting' | 'woodcutting' = isMining
+          ? 'mining'
+          : isHerblore
+            ? 'herblore'
+            : isRunecrafting
+              ? 'runecrafting'
+              : 'woodcutting';
+        const learningBaseXp = Math.max(2, Math.round(nodeBaseXp * 0.12));
+        const learningXp = this.grantLifeSkillXp(
+          sp,
+          zone,
+          skillKey,
+          Math.round(learningBaseXp * gStats.gatherXpMultiplier),
+          nowMs
+        );
+        sp.dirtySave = true;
+        actionText = `${strike?.statusHint ?? 'Glancing strike'} (+${learningXp} XP)`;
+      }
       const skillLvl = isMining
         ? sp.state.skills.mining.level
         : isHerblore
@@ -13066,7 +13151,7 @@ export class GameWorld {
           axeTier: sess.axeTier,
           woodcuttingLevel: skillLvl,
           chopIntervalMs: sess.chopIntervalMs,
-          lastActionText: strike?.statusHint,
+          lastActionText: actionText,
           lastHitOutcome: strike?.outcome ?? (isCritChop ? 'heavy' : 'hit')
         }
       });
@@ -15042,6 +15127,25 @@ export class GameWorld {
       }
     }
 
+    // Start the 45s Bonus Vault timer only once a hero actually steps into the multi-zone PQ Bonus Vault!
+    if (
+      targetZone.pq?.isMultiZone &&
+      targetZone.pq.bonusRoomActive &&
+      !targetZone.pq.returnAt &&
+      typeof targetZone.pqStageIdx === 'number' &&
+      targetZone.pq.def.stages[targetZone.pqStageIdx]?.kind === 'bonus_room'
+    ) {
+      targetZone.pq.returnAt = nowMs + 45_000;
+      const runZoneIds = targetZone.pq.stageZoneIds ?? [targetZone.id];
+      for (const zId of runZoneIds) {
+        this.broadcastZoneToast(
+          zId,
+          'Bonus Vault entered — 45s to raid the 10 Gilded Vault Chests!',
+          'success'
+        );
+      }
+    }
+
     this.dispatchQuestEvent(sp, targetZone, { kind: 'zone_entered', zoneId: targetZone.id }, nowMs);
 
     sp.send({
@@ -15908,12 +16012,45 @@ export class GameWorld {
     });
   }
 
+  private ensureCouponCollectWave(zone: ZoneRuntime, nowMs: number): void {
+    const run = zone.pq;
+    if (!run || run.isMultiZone || run.completed || run.failed) return;
+    const stage = run.def.stages[run.stageIndex];
+    if (!stage || stage.kind !== 'coupon_collect' || stage.spawns.length === 0) return;
+    if (zone.monsters.size > 0) return;
+    let groundCoupons = 0;
+    for (const loot of zone.loot.values()) {
+      if (loot.item?.templateId === 'pq_coupon') {
+        groundCoupons += Math.max(1, loot.item.quantity);
+      }
+    }
+    const shortfall = stage.goal - (run.progress + groundCoupons);
+    if (shortfall <= 0) return;
+    const spawnCount = Math.max(2, Math.min(4, shortfall + 1));
+    const pqGroupHpScale = getGroupHpMultiplier(run.participantCount);
+    for (let i = 0; i < spawnCount; i++) {
+      const spDef = stage.spawns[i % stage.spawns.length]!;
+      this.spawnMonsterInZone(zone, spDef.templateId, spDef.x, spDef.y, { hpScale: pqGroupHpScale });
+    }
+    this.broadcastZoneToast(
+      zone.id,
+      'Vault reinforcements rush in — defeat them for extra PQ Coupons!',
+      'warning'
+    );
+  }
+
   private completePq(zone: ZoneRuntime, nowMs: number): void {
     const run = zone.pq;
     if (!run || run.completed) return;
     run.completed = true;
     run.bonusRoomActive = true;
-    run.returnAt = nowMs + 45_000;
+    if (run.isMultiZone) {
+      // Multi-zone PQs (e.g. Fractured Belfry) start the 45s Bonus Vault timer only when a player steps into Stage 9!
+      run.returnAt = null;
+      run.expiresAt = Math.max(run.expiresAt, nowMs + 180_000);
+    } else {
+      run.returnAt = nowMs + 45_000;
+    }
 
     let bonusZone: ZoneRuntime = zone;
     if (run.isMultiZone && run.stageZoneIds && run.stageZoneIds.length > 0) {
@@ -20562,6 +20699,11 @@ export class GameWorld {
             for (const zId of runZoneIds) {
               this.broadcastZoneToast(zId, 'Time expired! Returning to Valenhold...', 'danger');
             }
+          } else if (zone.pq.completed && !zone.pq.returnAt && nowMs >= zone.pq.expiresAt) {
+            zone.pq.returnAt = nowMs + 4000;
+            for (const zId of runZoneIds) {
+              this.broadcastZoneToast(zId, 'Vault window closed! Returning to Valenhold...', 'info');
+            }
           }
           if (zone.pq.returnAt && nowMs >= zone.pq.returnAt) {
             const town = OVERWORLD_BLUEPRINTS.valenhold.map;
@@ -20594,6 +20736,7 @@ export class GameWorld {
           }
         }
       } else {
+        this.ensureCouponCollectWave(zone, nowMs);
         if (!zone.pq.completed && !zone.pq.failed && nowMs >= zone.pq.expiresAt) {
           zone.pq.failed = true;
           zone.pq.returnAt = nowMs + 4000;
@@ -21833,7 +21976,6 @@ export class GameWorld {
       mon.templateId === 'dune_scorpion' ||
       mon.templateId === 'wb_blightwood_elder' ||
       (mon.templateId === 'mirage_stalker' && this.rng() < 0.45) ||
-      (mon.templateId === 'emerald_slime' && this.rng() < 0.5) ||
       (mon.templateId === 'goblin_scout' && this.rng() < 0.45)
     ) {
       const tickDmg = Math.max(4, Math.round(4 + mon.level * 0.7));
@@ -21845,6 +21987,18 @@ export class GameWorld {
         dotDamagePerTick: tickDmg,
         iconKey: 'poison',
         description: `Toxic venom dealing ${tickDmg} Poison damage every 2s.`,
+        sourceName: `Inflicted by ${mon.name}`
+      };
+    } else if (mon.templateId === 'timber_wolf' && this.rng() < 0.35) {
+      const tickDmg = Math.max(5, Math.round(4 + mon.level * 0.75));
+      debuff = {
+        id: 'debuff_bleed',
+        name: 'Rending Bleed',
+        kind: 'debuff',
+        expiresAt: nowMs + 6000,
+        dotDamagePerTick: tickDmg,
+        iconKey: 'bleed',
+        description: `Deep claw wounds dealing ${tickDmg} Bleed damage every 2s.`,
         sourceName: `Inflicted by ${mon.name}`
       };
     } else if (

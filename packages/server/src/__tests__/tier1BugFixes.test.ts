@@ -270,6 +270,7 @@ describe('Tier 1 Server, Shared & Economy Bug Fixes', () => {
       'quest_msq_02_tools_of_trade',
       'quest_msq_03_forge_and_fang',
       'quest_first_job_trial',
+      'quest_msq_04b_belfry_echoes',
       'quest_msq_04_goblin_front',
       'quest_msq_05_crypt_expedition',
       'quest_msq_ashen_vanguard',

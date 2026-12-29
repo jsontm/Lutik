@@ -294,11 +294,12 @@ export const SKILL_BRANCHES: SkillBranchMeta[] = [
   { id: 'wz_starfall', classId: 'wizard', jobTier: 1, unlockLevel: 18, name: 'Starfall', accent: '#ffb74d', spellId: 'wizard_starfall' },
   { id: 'wz_well', classId: 'wizard', jobTier: 1, unlockLevel: 20, name: 'Well', accent: '#a78bfa', spellId: 'wizard_mana_well' },
 
-  // ==================== BOWMAN 1ST JOB (Lv.10–29 • 6 × 7 pts = 42 pts) ====================
+  // ==================== BOWMAN 1ST JOB (Lv.10–29 • 7 × 6 pts = 42 pts) ====================
   { id: 'rg_marksman', classId: 'ranger', jobTier: 1, unlockLevel: 10, name: 'Pierce', accent: '#7ae08f', spellId: 'ranger_piercing_shot' },
   { id: 'rg_tempest', classId: 'ranger', jobTier: 1, unlockLevel: 10, name: 'Volley', accent: '#a3e670', spellId: 'ranger_volley' },
   { id: 'rg_wildcraft', classId: 'ranger', jobTier: 1, unlockLevel: 10, name: 'Roll', accent: '#4de3c1', spellId: 'ranger_dodge_roll' },
   { id: 'rg_mend', classId: 'ranger', jobTier: 1, unlockLevel: 14, name: 'Mend', accent: '#63d988', spellId: 'ranger_natures_mend' },
+  { id: 'rg_thorns', classId: 'ranger', jobTier: 1, unlockLevel: 16, name: 'Thorns', accent: '#84cc16', spellId: 'ranger_thorn_rain' },
   { id: 'rg_haste', classId: 'ranger', jobTier: 1, unlockLevel: 17, name: 'Haste', accent: '#34d399', spellId: 'ranger_wind_haste' },
   { id: 'rg_focus', classId: 'ranger', jobTier: 1, unlockLevel: 20, name: 'Focus', accent: '#2dd4bf', spellId: 'ranger_shadowstep' },
 
@@ -1350,10 +1351,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Pierce',
     icon: 'arrow',
-    maxRank: 4,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'ranger_piercing_shot',
-    description: '+12% Pierce dmg, +5% crit, and -5% cooldown per rank.'
+    description: '+15% Pierce dmg, +6% crit, and -6% cooldown per rank.'
   },
   {
     id: 'rg_mut_pierce_sniper',
@@ -1405,10 +1406,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Volley',
     icon: 'volley',
-    maxRank: 4,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'ranger_volley',
-    description: '+12% Volley damage and -5% cooldown per rank.'
+    description: '+15% Volley damage and -6% cooldown per rank.'
   },
   {
     id: 'rg_mut_volley_seven',
@@ -1460,10 +1461,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Roll',
     icon: 'feather',
-    maxRank: 4,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'ranger_dodge_roll',
-    description: '+0.30 tile roll distance, +60ms i-frames, and -7% cooldown per rank.'
+    description: '+0.35 tile roll distance, +70ms i-frames, and -8% cooldown per rank.'
   },
   {
     id: 'rg_mut_roll_ambush',
@@ -1515,10 +1516,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Mend',
     icon: 'leaf',
-    maxRank: 4,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'ranger_natures_mend',
-    description: "+16% Mend healing and -6% cooldown per rank."
+    description: "+20% Mend healing and -7% cooldown per rank."
   },
   {
     id: 'rg_mut_mend_ward',
@@ -1561,7 +1562,62 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     description: 'Passive: +32 Max HP and +10% Heal Power per rank.'
   },
 
-  // 5. Windstrider Haste
+  // 5. Thorn Rain (Lv.16 Offensive AoE)
+  {
+    id: 'rg_thorns_mastery',
+    classId: 'ranger',
+    branchId: 'rg_thorns',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Thorns',
+    icon: 'volley',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'ranger_thorn_rain',
+    description: '+16% Thorns AoE damage and -7% cooldown per rank.'
+  },
+  {
+    id: 'rg_mut_thorns_venom',
+    classId: 'ranger',
+    branchId: 'rg_thorns',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Venom',
+    icon: 'leaf',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'rg_thorns_mut',
+    spellId: 'ranger_thorn_rain',
+    description: 'Rune: Barbed arrows coat every foe hit in 6s Briarthorn Poison.'
+  },
+  {
+    id: 'rg_mut_thorns_wide',
+    classId: 'ranger',
+    branchId: 'rg_thorns',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Bramble',
+    icon: 'volley',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'rg_thorns_mut',
+    spellId: 'ranger_thorn_rain',
+    description: 'Rune: Expands Thorns AoE radius by +0.9 tiles and adds +18% Crit Chance.'
+  },
+  {
+    id: 'rg_pass_barbed',
+    classId: 'ranger',
+    branchId: 'rg_thorns',
+    tier: 2,
+    kind: 'passive',
+    name: 'Barbed',
+    icon: 'arrow',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +6 Attack Power and +0.25 AoE Radius per rank.'
+  },
+
+  // 6. Windstrider Haste
   {
     id: 'rg_haste_mastery',
     classId: 'ranger',
@@ -1570,10 +1626,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Haste',
     icon: 'wind_haste',
-    maxRank: 4,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'ranger_wind_haste',
-    description: '+4s Haste duration and -6% cooldown per rank.'
+    description: '+5s Haste duration and -7% cooldown per rank.'
   },
   {
     id: 'rg_mut_haste_gale',
@@ -1616,7 +1672,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     description: 'Passive: +4% Move Speed and -5% All Cooldowns per rank.'
   },
 
-  // 6. Hawk Focus
+  // 7. Hawk Focus
   {
     id: 'rg_focus_mastery',
     classId: 'ranger',
@@ -1625,10 +1681,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Focus',
     icon: 'hawk_eye',
-    maxRank: 4,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'ranger_shadowstep',
-    description: '+1.5s Focus duration, +10 Barrier, and -6% cooldown per rank.'
+    description: '+2s Focus duration, +12 Barrier, and -7% cooldown per rank.'
   },
   {
     id: 'rg_mut_focus_eagle',
@@ -1656,7 +1712,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     reqBranchPoints: 1,
     exclusiveGroup: 'rg_focus_mut',
     spellId: 'ranger_shadowstep',
-    description: 'Rune: Activating Focus trims Pierce & Volley cooldowns by 2.0s.'
+    description: 'Rune: Activating Focus trims Pierce, Volley & Thorns cooldowns by 2.0s.'
   },
   {
     id: 'rg_pass_hawkeye',
@@ -3387,6 +3443,11 @@ export function computeTalentModifiers(
   if (verdant > 0) {
     mods.maxHpFlat += verdant * 32;
     mods.healPowerPct += verdant * 0.1;
+  }
+  const barbed = getSkillRank(player, 'rg_pass_barbed');
+  if (barbed > 0) {
+    mods.attackFlat += barbed * 6;
+    mods.aoeRadiusBonus += barbed * 0.25;
   }
   const windborn = getSkillRank(player, 'rg_pass_windborn');
   if (windborn > 0) {

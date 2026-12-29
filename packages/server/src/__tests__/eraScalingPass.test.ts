@@ -90,8 +90,8 @@ describe('Era 1–7 (Lv.1–140) Monotonic Map, Monster, Dungeon & Gear Scaling'
     expect(wbLevels).toEqual([18, 56, 78, 98, 118, 140]);
 
     // PQs cover Era 1 -> Era 2 -> Era 3 -> Era 4 -> Era 5 -> Era 7 cleanly
-    expect(PQ_DEFINITIONS.moonlit_crypt.minLevel).toBe(1);
-    expect(PQ_DEFINITIONS.kerning_vault.minLevel).toBe(5);
+    expect(PQ_DEFINITIONS.moonlit_crypt.minLevel).toBe(6);
+    expect(PQ_DEFINITIONS.kerning_vault.minLevel).toBe(14);
     expect(PQ_DEFINITIONS.sunken_sanctum.minLevel).toBe(28);
     expect(PQ_DEFINITIONS.ashen_bastion.minLevel).toBe(45);
     expect(PQ_DEFINITIONS.desert_temple.minLevel).toBe(60);
@@ -109,12 +109,12 @@ describe('Era 1–7 (Lv.1–140) Monotonic Map, Monster, Dungeon & Gear Scaling'
   });
 
   it('keeps Job Trials playable at their unlock levels and every Gear Set piece aligned with its set reqLevel', () => {
-    // 1st Job Trial (Lv.8-10) stays inside Era 1 (Meadows + Briarwood); 2nd Job Trial (Lv.24-30) stays inside Era 2 (Outpost + Catacombs)
-    expect(QUEST_DEFINITIONS.quest_first_job_trial.requirements.minLevel).toBe(8);
+    // 1st Job Trial (Lv.10 Ch. 4) stays inside Era 1 (Briarwood + Deep Shafts); 2nd Job Trial (Lv.24-30) stays inside Era 2 (Outpost + Catacombs)
+    expect(QUEST_DEFINITIONS.quest_first_job_trial.requirements.minLevel).toBe(10);
     const firstJobZones = QUEST_DEFINITIONS.quest_first_job_trial.stages
       .map((s) => ('zoneId' in s.objective ? s.objective.zoneId : null))
       .filter(Boolean);
-    expect(firstJobZones).toEqual(['meadows', 'briarwood_thicket']);
+    expect(firstJobZones).toEqual(['briarwood_thicket', 'ironpeak_depths']);
 
     expect(QUEST_DEFINITIONS.quest_second_job_trial.requirements.minLevel).toBe(24);
     const secondJobZones = QUEST_DEFINITIONS.quest_second_job_trial.stages
