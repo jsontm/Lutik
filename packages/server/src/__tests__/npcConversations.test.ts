@@ -423,7 +423,6 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
 
     const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
     const lyra = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_pq')!;
-    const orin = INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
 
     const bramSkipDlg = buildNpcDialogue(skipper, bram)!;
     expect(bramSkipDlg.introBeats?.[0]?.text.toLowerCase()).not.toContain('salt spray');
@@ -435,13 +434,13 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
 
     skipper.quests = {
       ...(skipper.quests ?? {}),
-      quest_valenhold_grand_tour: { status: 'in_progress', stage: 2, counters: {} }
+      quest_valenhold_grand_tour: { status: 'in_progress', stage: 4, counters: {} }
     };
-    const orinTourSkip = buildNpcDialogue(skipper, orin)!;
-    const orinStep = orinTourSkip.choices.find((c) => c.questId === 'quest_valenhold_grand_tour')!;
-    expect(orinStep.conversation?.map((b) => b.text).join(' ')).not.toContain('Bramwell');
+    const lyraTourSkip = buildNpcDialogue(skipper, lyra)!;
+    const lyraStep = lyraTourSkip.choices.find((c) => c.questId === 'quest_valenhold_grand_tour')!;
+    expect(lyraStep.conversation?.map((b) => b.text).join(' ')).not.toContain('Elder Lyra');
 
-    // Starfall graduate still receives warm Elder Lyra & Bramwell callbacks
+    // Starfall graduate still receives warm Elder Lyra callback
     const grad = createNewPlayer('StarGrad', 'knight', { startOnTutorial: true });
     grad.tutorial = { completed: true, skipped: false, step: 'depart' };
     grad.metNpcIds = [];

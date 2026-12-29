@@ -3470,20 +3470,24 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       basicAttacks: classBasicAttacks.filter((a) => a.jobTier === 1),
       spells: firstJobSpells
     },
-    {
-      key: 'job2',
-      title: `2nd Job — ${subDef ? subDef.name : 'Specialization'}`,
-      subtitle: `Lv.${SUBCLASS_UNLOCK_LEVEL}+`,
-      accent: subDef ? subDef.color : '#facc15',
-      statusHtml:
-        subDef
-          ? '<span class="ab-job-pill is-unlocked">Mastered</span>'
-          : jobTier >= 1 && player.level >= SUBCLASS_UNLOCK_LEVEL
-            ? `<span class="ab-job-pill is-ready-instructor" title="Visit ${esc(instructor.name)} inside Valenhold's ${esc(instructor.hall)} to choose your 2nd Job!">Visit ${esc(instructor.shortName)}</span>`
-            : `<span class="ab-job-pill is-locked">Lv.${SUBCLASS_UNLOCK_LEVEL} Required</span>`,
-      basicAttacks: classBasicAttacks.filter((a) => a.jobTier === 2),
-      spells: secondJobSpells
-    }
+    ...(player.level >= 15 || jobTier >= 2 || Boolean(subDef)
+      ? [
+          {
+            key: 'job2' as const,
+            title: `2nd Job — ${subDef ? subDef.name : 'Specialization'}`,
+            subtitle: `Lv.${SUBCLASS_UNLOCK_LEVEL}+`,
+            accent: subDef ? subDef.color : '#facc15',
+            statusHtml:
+              subDef
+                ? '<span class="ab-job-pill is-unlocked">Mastered</span>'
+                : jobTier >= 1 && player.level >= SUBCLASS_UNLOCK_LEVEL
+                  ? `<span class="ab-job-pill is-ready-instructor" title="Visit ${esc(instructor.name)} inside Valenhold's ${esc(instructor.hall)} to choose your 2nd Job!">Visit ${esc(instructor.shortName)}</span>`
+                  : `<span class="ab-job-pill is-locked">Lv.${SUBCLASS_UNLOCK_LEVEL} Required</span>`,
+            basicAttacks: classBasicAttacks.filter((a) => a.jobTier === 2),
+            spells: secondJobSpells
+          }
+        ]
+      : [])
   ];
 
   // Clean, non-blocking HUD Button Loadout Dock (scrolls away cleanly so abilities have full room!)
@@ -4688,7 +4692,9 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
           <span>1st Job</span>
           <span class="ability-tree-tier-count">${tier1Locked ? `${TREE_TIER_LOCK_SVG}Lv.${FIRST_JOB_UNLOCK_LEVEL}` : tier1PointGate.blocked ? `${TREE_TIER_LOCK_SVG}${spent1}/${max1}` : `${spent1}/${max1}`}</span>
         </button>
-        <button
+        ${
+          player.level >= 15 || maxUnlockedTier >= 2
+            ? `<button
           type="button"
           role="tab"
           class="ability-tree-tier-btn${activeTreeTab === 2 ? ' active' : ''}${tier2Locked ? ' is-tier-locked' : tier2PointGate.blocked ? ' is-tier-point-gated' : ''}"
@@ -4697,8 +4703,12 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
         >
           <span>2nd Job</span>
           <span class="ability-tree-tier-count">${tier2Locked ? `${TREE_TIER_LOCK_SVG}Lv.${SUBCLASS_UNLOCK_LEVEL}` : tier2PointGate.blocked ? `${TREE_TIER_LOCK_SVG}${spent2}/${max2}` : `${spent2}/${max2}`}</span>
-        </button>
-        <button
+        </button>`
+            : ''
+        }
+        ${
+          player.level >= 30 || !paragonLocked
+            ? `<button
           type="button"
           role="tab"
           class="ability-tree-tier-btn${isParagonView ? ' active' : ''}${paragonLocked ? ' is-tier-locked' : paragonPointGate.blocked ? ' is-tier-point-gated' : ''}"
@@ -4707,7 +4717,9 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
         >
           <span>Paragon</span>
           <span class="ability-tree-tier-count">${paragonLocked ? `${TREE_TIER_LOCK_SVG}Lv.${PARAGON_UNLOCK_LEVEL}` : paragonPointGate.blocked ? `${TREE_TIER_LOCK_SVG}${spentParagon}/${maxParagon}` : `${spentParagon}/${maxParagon}`}</span>
-        </button>
+        </button>`
+            : ''
+        }
       </div>
       <div class="ability-tree-grid-wrap${activeTierGate.blocked ? ' is-tier-point-gated' : ''}">
         <div class="ability-tree-grid${gridColsClass}"${activeTierGate.blocked ? ' aria-hidden="true"' : ''}>${branchCols}</div>
@@ -4882,24 +4894,43 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
     return;
   }
 
+  const splitFutureStock = player.level < 20;
+  const accessibleStock = splitFutureStock
+    ? MERCHANT_STOCK.filter((offer) => !offer.minLevel || offer.minLevel <= player.level)
+    : MERCHANT_STOCK;
+  const futureStock = splitFutureStock
+    ? MERCHANT_STOCK.filter((offer) => Boolean(offer.minLevel && offer.minLevel > player.level))
+    : [];
+  const futureLevelRange =
+    futureStock.length > 0
+      ? (() => {
+          const levels = futureStock.map((o) => o.minLevel ?? 20);
+          const lo = Math.min(...levels);
+          const hi = Math.max(...levels);
+          return lo === hi ? `Lv.${lo}` : `Lv.${lo}–${hi}`;
+        })()
+      : '';
+  const futureSummary = `Future-Tier Stock (${futureLevelRange} • ${futureStock.length} locked)`;
+
   if (compactPhone) {
     renderCompactShopGrid(
       container,
       ctx,
       'merchant',
-      MERCHANT_STOCK,
+      accessibleStock,
       `${tabsHtml}<div class="bag-section-bar" style="margin-bottom:2px;">
         <div style="font-size:0.76rem; color:var(--ink-muted);">Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>
         ${renderSellJunkBtnHtml(player, true)}
       </div>${renderSellAllSafetyBannerHtml(player)}`,
       () => renderMerchant(container, ctx),
-      false
+      false,
+      futureStock.length > 0 ? { summary: futureSummary, offers: futureStock } : undefined
     );
     bindMerchantTabs();
     return;
   }
 
-  const rows = MERCHANT_STOCK.map((offer) => {
+  const renderDesktopOfferCard = (offer: (typeof MERCHANT_STOCK)[number]): string => {
     const tpl = ITEM_TEMPLATES[offer.templateId];
     const shopRarity: Rarity =
       offer.templateId === 'safe_charm' ? 'rare' : offer.templateId === 'starlight_stone' ? 'uncommon' : 'common';
@@ -4939,7 +4970,17 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
           </div>
         </div>
       </div>`;
-  }).join('');
+  };
+
+  const rows = accessibleStock.map(renderDesktopOfferCard).join('');
+  const futureBlockHtml =
+    futureStock.length > 0
+      ? `
+        <details class="progressive-disclosure-block">
+          <summary>${esc(futureSummary)}</summary>
+          <div class="shop-grid">${futureStock.map(renderDesktopOfferCard).join('')}</div>
+        </details>`
+      : '';
 
   container.innerHTML = `
     ${tabsHtml}
@@ -4949,6 +4990,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
     </div>
     ${renderSellAllSafetyBannerHtml(player)}
     <div class="shop-grid">${rows}</div>
+    ${futureBlockHtml}
   `;
 
   bindMerchantTabs();
@@ -4999,7 +5041,32 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     )
     .join('');
 
+  const canSkipStarfall = isTutorialZoneId(ctx.player.zoneId) && !ctx.player.tutorial?.completed;
+  if (!canSkipStarfall && modalUiState.confirmSkipStarfall) {
+    modalUiState.confirmSkipStarfall = false;
+  }
+  const starfallSkipCardHtml = canSkipStarfall
+    ? `
+      <div class="settings-summary-card settings-skip-card">
+        <div class="settings-toggle-row">
+          <div class="settings-toggle-info">
+            <strong>Skip Starfall Isle — Sail to Valenhold Haven</strong>
+            <span class="settings-toggle-desc">Board the mainland ferry immediately with your class starter armor, 3× Grilled Perch, and 2× Sapphire Potions. You cannot return to Starfall Isle after departing.</span>
+          </div>
+          ${
+            modalUiState.confirmSkipStarfall
+              ? `<div class="settings-skip-confirm-actions">
+                   <button type="button" id="btn-confirm-skip-starfall" class="btn-primary btn-xs">Confirm &amp; Sail Now</button>
+                   <button type="button" id="btn-cancel-skip-starfall" class="btn-secondary btn-xs">Cancel</button>
+                 </div>`
+              : `<button type="button" id="btn-start-skip-starfall" class="btn-secondary btn-xs">Sail to Valenhold</button>`
+          }
+        </div>
+      </div>`
+    : '';
+
   container.innerHTML = `
+    ${starfallSkipCardHtml}
     <div class="settings-summary-card">
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
@@ -5541,6 +5608,22 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     modalUiState.capturingKeybindAction = null;
     ctx.onResetKeybinds();
   });
+
+  container.querySelector<HTMLButtonElement>('#btn-start-skip-starfall')?.addEventListener('click', () => {
+    modalUiState.confirmSkipStarfall = true;
+    renderSettings(container, ctx);
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-cancel-skip-starfall')?.addEventListener('click', () => {
+    modalUiState.confirmSkipStarfall = false;
+    renderSettings(container, ctx);
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-confirm-skip-starfall')?.addEventListener('click', () => {
+    modalUiState.confirmSkipStarfall = false;
+    ctx.send({ type: 'tutorial_skip' });
+    ctx.onClose();
+  });
 }
 
 
@@ -5836,7 +5919,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     return;
   }
 
-  // Detail View: Classic OSRS Quest Journal for a selected quest
+  // Detail View: Quest Journal for a selected quest
   if (ctx.selectedQuestId && QUEST_DEFINITIONS[ctx.selectedQuestId]) {
     const q = QUEST_DEFINITIONS[ctx.selectedQuestId];
     const rec = getQuestProgress(player, q.id);
@@ -6101,9 +6184,20 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
   // Quest List View: Strictly handcrafted Quests & Adventures (Regional Hunt Warrants live on Task Boards & Board Tasks tab!)
   const searchLower = ctx.questSearch.trim().toLowerCase();
   const onStarfallIsle = isTutorialZoneId(player.zoneId);
-  const visibleQuests = QUEST_LIST.filter((q) =>
+  const nextStory = onStarfallIsle ? getNextTutorialQuest(player) : getNextMainStoryQuest(player);
+  const baseQuests = QUEST_LIST.filter((q) =>
     onStarfallIsle ? Boolean(q.isTutorialQuest) : !q.isTutorialQuest && !q.isGrindHunt
   );
+  const isEra1FocusEligible = !onStarfallIsle && player.level < 20 && !searchLower;
+  const isHigherEraLocked = (q: (typeof QUEST_LIST)[number]): boolean =>
+    (q.requirements.minLevel ?? 1) > 20 &&
+    getQuestStatus(player, q.id) === 'not_started' &&
+    q.id !== nextStory?.id;
+  const higherEraHiddenCount = isEra1FocusEligible ? baseQuests.filter(isHigherEraLocked).length : 0;
+  const visibleQuests =
+    isEra1FocusEligible && !modalUiState.showHigherEraQuests
+      ? baseQuests.filter((q) => !isHigherEraLocked(q))
+      : baseQuests;
   const mainStoryQuests = visibleQuests.filter((q) => q.storyLine === 'main');
   const mainCompleted = mainStoryQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
   const sideQuestCount = visibleQuests.length - mainStoryQuests.length;
@@ -6161,7 +6255,6 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
   // Compact Single-Bar Main Story Spotlight Strip (tapping opens Journal; pin button tracks on HUD)
   const trackedListCount = getTrackedQuestIds(player).length;
-  const nextStory = onStarfallIsle ? getNextTutorialQuest(player) : getNextMainStoryQuest(player);
   let mainStoryStripHtml = '';
   if (nextStory) {
     const mRec = getQuestProgress(player, nextStory.id);
@@ -6205,6 +6298,25 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         </button>
       </div>`;
   }
+
+  const eraDisclosureBarHtml =
+    higherEraHiddenCount > 0
+      ? `
+        <div class="quest-era-disclosure-row">
+          <span class="quest-era-disclosure-label">${
+            modalUiState.showHigherEraQuests
+              ? 'Showing All Eras (Lv.1–134)'
+              : 'Era 1 Focus (Lv.1–20)'
+          }</span>
+          <button type="button" id="btn-toggle-higher-era-quests" class="btn-secondary btn-xs">
+            ${
+              modalUiState.showHigherEraQuests
+                ? 'Focus Era 1 (Lv.1–20)'
+                : `Show Higher-Era Quests (+${higherEraHiddenCount})`
+            }
+          </button>
+        </div>`
+      : '';
 
   const rowsHtml =
     orderedQuests.length > 0
@@ -6299,11 +6411,17 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         )
         .join('')}
     </div>
+    ${eraDisclosureBarHtml}
     <div class="quest-list">${rowsHtml}</div>
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-quests-tab]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.onSetQuestsTab(btn.dataset.questsTab as 'quests' | 'bounties'));
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-toggle-higher-era-quests')?.addEventListener('click', () => {
+    modalUiState.showHigherEraQuests = !modalUiState.showHigherEraQuests;
+    renderQuests(container, ctx);
   });
 
   container.querySelector<HTMLButtonElement>('#btn-quest-search-toggle')?.addEventListener('click', () => {

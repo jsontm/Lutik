@@ -879,11 +879,19 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     };
 
     visitLandmark('valenhold_pet_sanctuary', 'npc_pet_keeper');
-    visitLandmark('valenhold_bank', 'npc_banker');
-    visitLandmark('valenhold_forge', 'npc_blacksmith');
     visitLandmark('valenhold_library', 'npc_librarian');
 
-    // Return to Lyra the Gatekeeper to finish Welcome to Valenhold
+    // Stage 2: Check Valenhold Quest Board in plaza (auto-advances on interact_npc!)
+    const questBoard = vh.npcs.find((n) => n.id === 'board_valenhold')!;
+    hero.x = questBoard.x;
+    hero.y = questBoard.y + 1;
+    t += 150;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'board_valenhold' }, t);
+
+    // Stage 3: Visit Wizard Class Hall Master (Archmage Selene)
+    visitLandmark('valenhold_wizard_tower', 'npc_instructor_wizard');
+
+    // Return to Lyra the Gatekeeper to finish Valenhold Landmarks Tour
     hero.x = lyraPlaza.x;
     hero.y = lyraPlaza.y + 1;
     t += 150;

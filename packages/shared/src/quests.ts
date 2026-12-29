@@ -4893,16 +4893,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     questPoints: 1,
     shortSummary:
-      'Optional guided welcome around Valenhold’s four landmarks: the Pet Sanctuary, Royal Bank, Orin’s Forge, and the Grand Library.',
+      'Optional guided tour around Valenhold’s unique guild landmarks: the Pet Sanctuary, Grand Library, Town Quest Board, and your Class Hall Master.',
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven • North-Central Plaza',
-    startHint: 'Speak with Lyra the Gatekeeper in Valenhold Plaza if you want a rewarding tour of the town’s services.',
+    startHint: 'Speak with Lyra the Gatekeeper in Valenhold Plaza for an optional tour of town services beyond Ch. 1.',
     requirements: {},
     acceptDialogue: {
       greeting:
-        'Glad to see a fresh face walking Valenhold’s cobblestones! Want a quick optional tour of Valenhold’s Pet Sanctuary, Royal Bank, Forge, and Library for some extra gold and Starlight Stones?',
+        'Glad to see a fresh face walking Valenhold’s cobblestones! Since Bram already shows you the Bank, Exchange, and Forge, want a quick tour of the Pet Sanctuary, Grand Library, Quest Board, and your Class Hall for extra gold and Starlight Stones?',
       acceptLabel: 'Sure, show me around Valenhold!',
       acceptedReply:
         'Awesome! Start at the south-west corner of town and say hello to Keeper Willow inside the Pet Sanctuary.'
@@ -4917,48 +4917,48 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_pet_keeper',
           buttonLabel: '[Welcome Tour] Say hello to Keeper Willow',
           npcReply:
-            'Welcome to Valenhold, friend! Whenever you earn pets or mounts on your adventures, stop by my sanctuary—next, head north to the Royal Bank and meet Vaultkeeper Cedric!'
-        }
-      },
-      {
-        id: 'meet_cedric',
-        journalEntry: 'Keeper Willow showed me the Pet Sanctuary! Next, meet Vaultkeeper Cedric inside the Royal Bank on the west side of town.',
-        objectiveLabel: 'Visit Vaultkeeper Cedric (Royal Bank, West Valenhold)',
-        objective: {
-          kind: 'talk_npc',
-          npcId: 'npc_banker',
-          buttonLabel: '[Welcome Tour] Meet Vaultkeeper Cedric',
-          npcReply:
-            'Your 60-slot vault is always open and monster-proof! Use "Deposit Resources" after long skilling trips—now head north-east to Orin’s Forge!'
-        }
-      },
-      {
-        id: 'meet_orin',
-        journalEntry: 'Vaultkeeper Cedric unlocked my Royal Vault! Next, drop by Orin the Forgemaster inside Orin’s Forge.',
-        objectiveLabel: 'Visit Orin the Forgemaster (Forge, North Valenhold)',
-        objective: {
-          kind: 'talk_npc',
-          npcId: 'npc_blacksmith',
-          buttonLabel: '[Welcome Tour] Meet Orin the Forgemaster',
-          npcReply:
-            'BWAHAHA! Good to have another fresh hammer in Valenhold! Bring Starlight Stones anytime you want to temper gear to +10—last stop on your tour is Archivist Aldous in the Grand Library!'
+            'Welcome to Valenhold, friend! Whenever you earn pets or mounts on your adventures, stop by my sanctuary—next, head south-east across the square to Archivist Aldous inside the Grand Library!'
         }
       },
       {
         id: 'meet_aldous',
-        journalEntry: 'Orin showed me his forge! One last landmark: visit Archivist Aldous inside the Grand Library south of the square.',
+        journalEntry: 'Keeper Willow showed me the Pet Sanctuary! Next, visit Archivist Aldous inside the Grand Library south of the square.',
         objectiveLabel: 'Visit Archivist Aldous (Grand Library, South Valenhold)',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_librarian',
           buttonLabel: '[Welcome Tour] Meet Archivist Aldous',
           npcReply:
-            'Ah, a curious mind! Every monster you slay fills in our Bestiary Codex—hit 100 kills to reveal every drop rate and weakness. Head back to Lyra in the plaza for your welcome gift!'
+            'Ah, a curious mind! Every monster you slay fills in our Bestiary Codex—hit 100 kills to reveal every drop rate and weakness. Step back into Fountain Plaza next and check the Valenhold Quest Board!'
+        }
+      },
+      {
+        id: 'check_quest_board',
+        journalEntry: 'Archivist Aldous unlocked the Bestiary Codex! Next, inspect the Valenhold Quest Board beside Fountain Plaza to see daily hunting and gathering contracts.',
+        objectiveLabel: 'Inspect the Valenhold Quest Board (Fountain Plaza)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'board_valenhold',
+          buttonLabel: '[Welcome Tour] Inspect the Valenhold Quest Board',
+          npcReply:
+            'Daily Hunt Warrants and skilling contracts post right here every morning—claim 3 in a day for a Bonus Supply Chest! Last stop on Lyra’s list: introduce yourself to your Class Hall Master!'
+        }
+      },
+      {
+        id: 'meet_class_master',
+        journalEntry: 'I checked the Valenhold Quest Board! Final stop before returning to Lyra: visit my Class Hall Master in Valenhold to see where Lv.10 1st Job and Lv.30 2nd Job advancements happen.',
+        objectiveLabel: 'Visit your Class Hall Master (Valenhold Class Hall)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_job_instructor',
+          buttonLabel: '[Welcome Tour] Introduce yourself to your Class Master',
+          npcReply:
+            'Well met, recruit! Train hard across the Heartland and return to this hall at Level 10 for your 1st Job Trial—and again at Level 30 for your 2nd Job specialization. Report back to Lyra in the plaza!'
         }
       },
       {
         id: 'report_lyra_tour',
-        journalEntry: 'I met Willow, Cedric, Orin, and Aldous across Valenhold! Return to Lyra the Gatekeeper for my welcome gift.',
+        journalEntry: 'I visited the Pet Sanctuary, Grand Library, Quest Board, and my Class Hall! Return to Lyra the Gatekeeper for my welcome gift.',
         objectiveLabel: 'Return to Lyra the Gatekeeper (Valenhold Plaza)',
         objective: {
           kind: 'talk_npc',
@@ -6096,9 +6096,17 @@ export function buildNpcDialogue(
     });
   }
 
-  // Only intercept with dialogue modal when this NPC has a quest interaction (new quest, turn-in, or active reminder)
-  if (choices.length === 0 && !questBadge) {
+  const canSkipStarfallViaVoss =
+    npc.id === 'npc_tut_harbormaster' &&
+    !player.tutorial?.completed &&
+    getQuestStatus(player, STARFALL_FINAL_QUEST_ID) !== 'completed';
+
+  // Only intercept with dialogue modal when this NPC has a quest interaction (new quest, turn-in, active reminder, or Voss early ferry skip)
+  if (choices.length === 0 && !questBadge && !canSkipStarfallViaVoss) {
     return null;
+  }
+  if (canSkipStarfallViaVoss && !questBadge) {
+    questBadge = 'Starfall Harbor Passage';
   }
 
   let introBeats = getNpcFirstMeetingBeats(heroIdentity, npc.id);
@@ -6180,6 +6188,15 @@ export function buildNpcDialogue(
       action: 'chat',
       tone: 'secondary',
       conversation: chatBeats
+    });
+  }
+  if (canSkipStarfallViaVoss) {
+    choices.push({
+      id: 'tutorial_skip',
+      label: 'Skip Starfall Isle — Sail straight to Valenhold',
+      action: 'tutorial_skip',
+      tone: 'secondary',
+      hint: 'Skip remaining Starfall trials and arrive in Valenhold with starter armor & Q/E supplies.'
     });
   }
   choices.push({

@@ -23658,8 +23658,13 @@ button.clog-tile.is-selected {
 
 .rpg-dlg-text-wrap {
   min-height: 36px;
+  max-height: 112px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  padding-right: 2px;
 }
 
 .rpg-dlg-text {
@@ -23859,6 +23864,7 @@ button.clog-tile.is-selected {
 
   .rpg-dlg-text-wrap {
     min-height: 28px;
+    max-height: 76px;
   }
 
   .rpg-dlg-text {
@@ -25054,6 +25060,99 @@ button.clog-tile.is-selected {
   .craft-station-xp-num {
     display: none;
   }
+}
+
+/* ==================== WAVE 3 PROGRESSIVE DISCLOSURE & STARFALL SKIP ==================== */
+.progressive-disclosure-block {
+  margin-top: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 6px;
+  background: rgba(18, 15, 12, 0.65);
+  overflow: hidden;
+}
+
+.progressive-disclosure-block > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: linear-gradient(180deg, rgba(44, 36, 28, 0.75), rgba(28, 22, 18, 0.85));
+  user-select: none;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.progressive-disclosure-block > summary::-webkit-details-marker {
+  display: none;
+}
+
+.progressive-disclosure-block > summary::after {
+  content: '▸';
+  font-size: 0.8rem;
+  color: var(--gold-bright);
+  transition: transform 0.15s ease;
+}
+
+.progressive-disclosure-block[open] > summary {
+  color: var(--ink-ivory);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.progressive-disclosure-block[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.progressive-disclosure-block > :not(summary) {
+  padding: 8px 9px;
+}
+
+.quest-era-disclosure-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0 6px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  background: linear-gradient(180deg, rgba(56, 42, 18, 0.42), rgba(28, 22, 14, 0.68));
+}
+
+.quest-era-disclosure-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.settings-skip-card {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: linear-gradient(180deg, rgba(16, 36, 56, 0.78), rgba(14, 24, 38, 0.88));
+}
+
+.settings-skip-confirm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.dock-btn.dock-btn-later {
+  opacity: 0.56;
+  filter: saturate(0.55);
+  transition: opacity 0.14s ease, filter 0.14s ease;
+}
+
+.dock-btn.dock-btn-later:hover,
+.dock-btn.dock-btn-later:focus-visible {
+  opacity: 0.96;
+  filter: saturate(1);
 }
 
 [hidden] {

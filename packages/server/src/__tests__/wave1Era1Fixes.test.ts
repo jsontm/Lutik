@@ -282,16 +282,20 @@ describe('Wave 1 — Era 1 (Lv.1–20) P0 Bug, Softlock & Gate Fixes', () => {
     expect(newbie.zoneId).toBe('valenhold');
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes(`Level ${TRIAL_MIN_LEVEL}`))).toBe(true);
 
-    // 5. Party & Dungeons modal renders Instanced Party Quests BEFORE Procedural Arcane Rifts and Endless Trial Arena
+    // 5. Party & Dungeons modal renders Instanced Party Quests FIRST (above Your Party & Endgame Challenges)
     const socialSrc = readFileSync(resolve(repoRoot, 'packages/client/src/ui/modalPanels/socialPanel.ts'), 'utf8');
     const htmlStart = socialSrc.indexOf('container.innerHTML = `\n    ${partyTabBarHtml}');
     expect(htmlStart).toBeGreaterThan(-1);
     const renderedSection = socialSrc.slice(htmlStart, htmlStart + 2200);
-    const pqIdx = renderedSection.indexOf('Instanced Party Quests (Solo or Co-op)');
-    const riftIdx = renderedSection.indexOf('Procedural Arcane Rifts (Lv.');
-    const trialIdx = renderedSection.indexOf('Endless Trial Arena (Lv.');
+    const pqIdx = renderedSection.indexOf('Instanced Party Quests (Solo or 1–4 Players)');
+    const partyIdx = renderedSection.indexOf('<h3 class="section-heading">Your Party</h3>');
+    const endgameIdx = renderedSection.indexOf('Endgame Challenges — Arcane Rifts');
     expect(pqIdx).toBeGreaterThan(-1);
-    expect(riftIdx).toBeGreaterThan(pqIdx);
+    expect(partyIdx).toBeGreaterThan(pqIdx);
+    expect(endgameIdx).toBeGreaterThan(partyIdx);
+    const riftIdx = socialSrc.indexOf('Procedural Arcane Rifts (Lv.');
+    const trialIdx = socialSrc.indexOf('Endless Trial Arena (Lv.${TRIAL_MIN_LEVEL}+)');
+    expect(riftIdx).toBeGreaterThan(-1);
     expect(trialIdx).toBeGreaterThan(riftIdx);
   });
 });

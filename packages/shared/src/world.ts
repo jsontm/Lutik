@@ -129,6 +129,7 @@ import {
   createNewPlayer,
   generateId,
   getDefaultMovementSlots,
+  grantSkipperStarterKit,
   isSpellBoundOnAnyBar,
   isValidActionBarSlot,
   MAX_ACTION_BARS,
@@ -10716,6 +10717,14 @@ export class GameWorld {
 
     if (npc.role === 'quest_board') {
       sp.state.townBoard = ensureTownBoardState(sp.state.townBoard, nowMs);
+      for (const quest of Object.values(QUEST_DEFINITIONS)) {
+        const rec = getQuestProgress(sp.state, quest.id);
+        if (rec.status !== 'in_progress') continue;
+        const stage = quest.stages[rec.stage];
+        if (stage?.objective.kind === 'talk_npc' && doesQuestNpcMatch(sp.state, stage.objective.npcId, npc.id)) {
+          this.handleQuestDialogueAction(sp, npc.id, 'advance_quest', quest.id, nowMs);
+        }
+      }
       sp.send({ type: 'npc_open', npc });
       return;
     }
@@ -14843,54 +14852,6 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
-  private buildTutorialGuideDialogue(sp: ServerPlayer, npc: NpcState): NpcDialoguePayload {
-    const tut = sp.state.tutorial;
-    const step = tut?.step ?? 'move';
-    const cls = CLASS_DEFS[sp.state.classId] ?? CLASS_DEFS.knight;
-    const begWeapon = ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'training weapon';
-    const tipByStep: Record<TutorialStepId, string> = {
-      move: `Welcome to Starfall Isle! First, practice walking in every direction — Up, Down, Left, and Right (WASD / Arrows on desktop, or drag the left thumbstick on touch). You begin as a Lv.1 Beginner wielding your ${begWeapon}!`,
-      attack: `Head north to the Training Yard and land ${TUTORIAL_ATTACK_GOAL} basic auto-attacks on a Straw Practice Dummy with your ${begWeapon} (Space / ATK button or drag-aim).`,
-      ability_move: `Great swings! Now try your Movement Ability — cast Step (slot 2) to dash swiftly with brief dodge invulnerability!`,
-      ability_combat: `Awesome footwork! Now practice aiming your Combat Ability — cast Pebble (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} aimed hits on a Straw Practice Dummy or Practice Moss Slime!`,
-      menu_abilities: `Open the Abilities menu from the top-left Menu (☰) to customize up to 8 radial Action Bars, swap your Main Attack, and spend your free Ability Points in the Ability Tree tab!`,
-      menu_stats: `Open the Stats menu (K) next! Spend Stat Points on STR, DEX, INT, or VIT and check your derived combat power. Visit Valenhold's Class Masters later for Lv.10 1st Job & Lv.30 2nd Job paths.`,
-      gather: `Head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes! On the mainland, Fishing Poles, Hatchets & Pickaxes unlock via quests and equip directly in your weapon slot.`,
-      menu_skills: `Open the Skills menu to explore all 12 Combat & Life Skills! Click any skill card (try Fishing!) to open its Level Unlock Guide showing rods, areas, and recipes — plus Collection Log, Zone Diaries & Hiscores.`,
-      menu_gear_bag: `Open BOTH Character (C) and Bag (I / B)! Learn how Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, and Q/E Quick Flasks work together.`,
-      menu_adventure: `Open ALL three Adventure menus — World (N), Quests (J), and Slayer — to learn the 17-zone Realm Atlas & Waystone Fast Travel, Story/Tool-unlock Quests & Daily Bounties, and Slayer Master Vex's contracts!`,
-      menu_town_codex: `When you arrive in Valenhold Haven, visit the Royal Bank (Vaultkeeper Cedric), Orin's Smithy (Forge), Pet Sanctuary (Keeper Willow), and Grand Library (Archivist Aldous) in person!`,
-      menu_social: `Explore all three Social & Guilds menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Realm Perks), and Friends (Inspect, Safe Trade & 1v1 Duels)!`,
-      menu_system: `Last menu tour! Open Full Chat via the ⤢ button on your bottom-left Chat box, and open Settings (Audio, Minimap, Weather, Loot Filter & HUD layout) in the ☰ Menu — plus note the Heroes 5-slot switcher!`,
-      depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Walk east down the Harbor Pier and step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP), where a quick town tour awaits at the Pet Sanctuary, Royal Bank, Orin's Forge & Grand Library!`,
-      town_pet_sanctuary: `Walk north from Valenhold Harbor Dock to the Pet Sanctuary and speak with Keeper Willow!`,
-      town_bank: `Visit Vaultkeeper Cedric inside Valenhold Royal Bank!`,
-      town_forge: `Visit Orin the Forgemaster inside Orin's Smithy (Forge)!`,
-      town_library: `Visit Archivist Aldous inside Valenhold Grand Library!`
-    };
-    const choices: NpcDialogueChoice[] = [];
-    if (step !== 'depart') {
-      choices.push({
-        id: 'tutorial_skip',
-        label: 'Skip Tutorial — Sail straight to Valenhold Haven',
-        action: 'tutorial_skip',
-        tone: 'secondary'
-      });
-    }
-    choices.push({
-      id: 'close',
-      label: step === 'depart' ? 'Head to the East Pier Boat' : 'Keep Practicing',
-      action: 'close',
-      tone: 'primary'
-    });
-    return {
-      npc,
-      greeting: tipByStep[step],
-      questBadge: step === 'depart' ? 'Academy Graduate!' : 'Starfall Isle Guide',
-      choices
-    };
-  }
-
   private advanceTutorialProgress(
     sp: ServerPlayer,
     zone: ZoneRuntime,
@@ -15120,10 +15081,10 @@ export class GameWorld {
       break;
     }
 
+    const usingStarfallQuestChain = Boolean(sp.state.quests?.[STARFALL_FIRST_QUEST_ID]);
     if (tut.step !== prevStep) {
-      sp.dirtySave = true;
-      const usingStarfallQuestChain = Boolean(sp.state.quests?.[STARFALL_FIRST_QUEST_ID]);
       if (!usingStarfallQuestChain) {
+        sp.dirtySave = true;
         const stepToasts: Record<TutorialStepId, string> = {
           move: '',
           attack: `✓ All 4 directions mastered! Next: head north to the Training Yard and land ${TUTORIAL_ATTACK_GOAL} basic attacks on a Straw Practice Dummy.`,
@@ -15177,9 +15138,12 @@ export class GameWorld {
         if (stepToasts[tut.step]) {
           sp.send({ type: 'toast', text: stepToasts[tut.step], tone: 'success' });
         }
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
+      } else if (event.kind === 'ack_step') {
+        sp.dirtySave = true;
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
       }
-      this.sendZoneSnapshotToPlayer(sp, nowMs);
-    } else if (stateChanged) {
+    } else if (stateChanged && !usingStarfallQuestChain) {
       sp.dirtySave = true;
       this.sendZoneSnapshotToPlayer(sp, nowMs);
     }
@@ -15293,7 +15257,9 @@ export class GameWorld {
       visitedTownNpcs: []
     };
 
-    if (!skipped) {
+    if (skipped) {
+      grantSkipperStarterKit(sp.state);
+    } else {
       sp.state.gold += 60;
       grantCharacterXp(sp.state, this.scaleCharXp(100));
     }

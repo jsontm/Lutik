@@ -1140,6 +1140,8 @@ export const modalUiState = {
   confirmDeleteBarIdx: null as number | null,
   inspectedForgeScrollId: null as string | null,
   inspectedTreeNodeId: null as string | null,
+  showHigherEraQuests: false as boolean,
+  confirmSkipStarfall: false as boolean,
   gearLadderExpanded: false as boolean,
   gearBrowserTab: 'sets' as 'sets' | 'bands',
   gearSetsFilter: 'all' as 'all' | 'combat' | 'skilling' | 'monsters' | 'boss_pq' | 'crafting',
@@ -1592,9 +1594,14 @@ export function renderCompactShopGrid(
   offers: ReadonlyArray<{ templateId: string; price: number; minLevel?: number }>,
   headerHtml: string,
   rerender: () => void,
-  showOwnedTag = false
+  showOwnedTag = false,
+  collapsibleSection?: {
+    summary: string;
+    offers: ReadonlyArray<{ templateId: string; price: number; minLevel?: number }>;
+  }
 ): void {
   const { player } = ctx;
+  const allOffers = collapsibleSection ? [...offers, ...collapsibleSection.offers] : offers;
 
   const openShopOfferTooltip = (offer: { templateId: string; price: number; minLevel?: number }, anchorEl: HTMLElement): void => {
     const tpl = ITEM_TEMPLATES[offer.templateId];
@@ -1668,24 +1675,25 @@ export function renderCompactShopGrid(
     });
   };
 
-  const tilesHtml = offers
-    .map((offer) => {
-      const tpl = ITEM_TEMPLATES[offer.templateId];
-      if (!tpl) return '';
-      const rarity: Rarity =
-        tpl.defaultRarity ??
-        (offer.templateId === 'safe_charm'
-          ? 'rare'
-          : offer.templateId === 'starlight_stone'
-            ? 'uncommon'
-            : 'common');
-      const r = RARITY_TABLE[rarity];
-      const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
-      const isLocked = Boolean((reqUnlock && !hasQuestUnlock(player, reqUnlock)) || (offer.minLevel && player.level < offer.minLevel));
-      const owned = showOwnedTag && player.inventory.some((i) => i.templateId === offer.templateId);
-      const isSel = modalUiState.activeEquipTooltipOwner === owner && modalUiState.inspectedShopOfferId === offer.templateId;
-      const clsMeta = getItemClassBadgeMeta(tpl);
-      return `
+  const renderTileList = (list: ReadonlyArray<{ templateId: string; price: number; minLevel?: number }>): string =>
+    list
+      .map((offer) => {
+        const tpl = ITEM_TEMPLATES[offer.templateId];
+        if (!tpl) return '';
+        const rarity: Rarity =
+          tpl.defaultRarity ??
+          (offer.templateId === 'safe_charm'
+            ? 'rare'
+            : offer.templateId === 'starlight_stone'
+              ? 'uncommon'
+              : 'common');
+        const r = RARITY_TABLE[rarity];
+        const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
+        const isLocked = Boolean((reqUnlock && !hasQuestUnlock(player, reqUnlock)) || (offer.minLevel && player.level < offer.minLevel));
+        const owned = showOwnedTag && player.inventory.some((i) => i.templateId === offer.templateId);
+        const isSel = modalUiState.activeEquipTooltipOwner === owner && modalUiState.inspectedShopOfferId === offer.templateId;
+        const clsMeta = getItemClassBadgeMeta(tpl);
+        return `
         <button
           type="button"
           class="compact-shop-tile${isSel ? ' is-selected' : ''}${isLocked ? ' is-dimmed' : ''}"
@@ -1701,13 +1709,24 @@ export function renderCompactShopGrid(
           ${renderItemClassCornerPip(tpl, player.classId, 'is-tr')}
           <span class="compact-shop-price">${offer.price}g</span>
         </button>`;
-    })
-    .join('');
+      })
+      .join('');
+
+  const tilesHtml = renderTileList(offers);
+  const futureHtml =
+    collapsibleSection && collapsibleSection.offers.length > 0
+      ? `
+        <details class="progressive-disclosure-block">
+          <summary>${esc(collapsibleSection.summary)}</summary>
+          <div class="compact-shop-grid">${renderTileList(collapsibleSection.offers)}</div>
+        </details>`
+      : '';
 
   container.innerHTML = `
     ${headerHtml}
     <div class="compact-inspector-hint">Tap any shop item icon below to inspect &amp; buy.</div>
     <div class="compact-shop-grid">${tilesHtml}</div>
+    ${futureHtml}
   `;
 
   bindEquipTooltipScrollDismiss(container, owner);
@@ -1716,7 +1735,7 @@ export function renderCompactShopGrid(
   container.querySelectorAll<HTMLButtonElement>('[data-inspect-shop]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tid = btn.dataset.inspectShop!;
-      const offer = offers.find((o) => o.templateId === tid);
+      const offer = allOffers.find((o) => o.templateId === tid);
       if (!offer) return;
       if (modalUiState.activeEquipTooltipOwner === owner && modalUiState.activeEquipTooltipKey === `shop:${tid}`) {
         dismissEquipTooltip(owner);
@@ -1727,7 +1746,7 @@ export function renderCompactShopGrid(
   });
 
   if (modalUiState.activeEquipTooltipOwner === owner && modalUiState.inspectedShopOfferId) {
-    const liveOffer = offers.find((o) => o.templateId === modalUiState.inspectedShopOfferId);
+    const liveOffer = allOffers.find((o) => o.templateId === modalUiState.inspectedShopOfferId);
     const anchor = liveOffer
       ? container.querySelector<HTMLButtonElement>(`[data-inspect-shop="${modalUiState.inspectedShopOfferId}"]`)
       : null;
