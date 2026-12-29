@@ -11,6 +11,7 @@ import {
   MemoryCharacterStore,
   MINING_ORE_TIERS,
   OVERWORLD_BLUEPRINTS,
+  rollGatherIntervalJitter,
   rollTreeLogReserve,
   WOODCUTTING_TREE_TIERS,
   type ServerMessage
@@ -83,9 +84,9 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     expect(betterTool.minWaitMs).toBeLessThan(vetAtLv20.minWaitMs);
   });
 
-  it('scales Woodcutting, Mining & Cooking relative to content reqLevel with deliberate Novice pace and huge Master payoff', () => {
-    // At Lv.10 on a Lv.10 tree/ore (Δ=0): Mining swings slowly (1.95x), while Woodcutting swings at an active ~1.35s rhythm with slow Novice log-split chance (~8%)
-    const rookieTreeSpeed = computeGatherSwingIntervalMs(1000, 10, 10, 1);
+  it('scales Woodcutting, Mining & Cooking relative to content reqLevel with consistent brisk swings, slow Novice yield, and huge Master payoff', () => {
+    // At Δ=0: Herblore/generic swings slowly (1.95x), while BOTH Woodcutting & Mining swing at a consistent ~1.00s rhythm with slow Novice breakthrough chance
+    const rookieGenericSpeed = computeGatherSwingIntervalMs(1000, 10, 10, 1);
     const rookieOakChopRhythm = computeGatherSwingIntervalMs(
       WOODCUTTING_TREE_TIERS.oak_tree.baseChopMs,
       1,
@@ -93,20 +94,43 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       1,
       'woodcutting'
     );
-    const rookieCopperSpeed = computeGatherSwingIntervalMs(MINING_ORE_TIERS.copper_vein.baseMineMs, 1, 1, 1);
+    const rookieCopperMineRhythm = computeGatherSwingIntervalMs(
+      MINING_ORE_TIERS.copper_vein.baseMineMs,
+      1,
+      1,
+      1,
+      'mining'
+    );
     const rookieTreeMastery = computeGatherMasteryProfile('woodcutting', 10, 1, 10);
     const rookieMineMastery = computeGatherMasteryProfile('mining', 10, 1, 10);
-    expect(rookieTreeSpeed).toBeGreaterThanOrEqual(1900);
-    expect(rookieOakChopRhythm).toBeGreaterThanOrEqual(1100);
-    expect(rookieOakChopRhythm).toBeLessThanOrEqual(1600);
-    expect(rookieCopperSpeed).toBeGreaterThanOrEqual(2600);
+    expect(rookieGenericSpeed).toBeGreaterThanOrEqual(1900);
+    expect(rookieOakChopRhythm).toBeGreaterThanOrEqual(900);
+    expect(rookieOakChopRhythm).toBeLessThanOrEqual(1060);
+    expect(rookieCopperMineRhythm).toBeGreaterThanOrEqual(900);
+    expect(rookieCopperMineRhythm).toBeLessThanOrEqual(1060);
     expect(rookieTreeMastery.mastery.band).toBe('novice');
-    expect(rookieTreeMastery.glanceChance).toBeGreaterThanOrEqual(0.9);
-    expect(rookieTreeMastery.cleanHitPct).toBeLessThanOrEqual(10);
-    expect(rookieMineMastery.glanceChance).toBeGreaterThanOrEqual(0.7);
+    expect(rookieTreeMastery.glanceChance).toBeGreaterThanOrEqual(0.92);
+    expect(rookieTreeMastery.cleanHitPct).toBeLessThanOrEqual(8);
+    expect(rookieMineMastery.mastery.band).toBe('novice');
+    expect(rookieMineMastery.glanceChance).toBeGreaterThanOrEqual(0.86);
+    expect(rookieMineMastery.cleanHitPct).toBeLessThanOrEqual(14);
 
-    // At Lv.32 on that same Lv.10 tree (Δ=22): faster swings & ~5% minimal glances (95% log splits!)
-    const masterTreeSpeed = computeGatherSwingIntervalMs(1000, 32, 10, 1);
+    // Consistent zero-jitter tempo between swings for both Woodcutting & Mining (no awkward overhead pauses!)
+    expect(rollGatherIntervalJitter(rookieCopperMineRhythm, 'glance', () => 0.05, 'mining')).toBe(
+      rookieCopperMineRhythm
+    );
+    expect(rollGatherIntervalJitter(rookieCopperMineRhythm, 'heavy', () => 0.95, 'mining')).toBe(
+      rookieCopperMineRhythm
+    );
+    expect(rollGatherIntervalJitter(rookieOakChopRhythm, 'glance', () => 0.05, 'woodcutting')).toBe(
+      rookieOakChopRhythm
+    );
+    expect(rollGatherIntervalJitter(rookieOakChopRhythm, 'heavy', () => 0.95, 'woodcutting')).toBe(
+      rookieOakChopRhythm
+    );
+
+    // At Master (Δ=22..24): snappier ~0.70s swings & ~5% minimal glances (95% clean cuts/cracks!)
+    const masterGenericSpeed = computeGatherSwingIntervalMs(1000, 32, 10, 1);
     const masterOakChopRhythm = computeGatherSwingIntervalMs(
       WOODCUTTING_TREE_TIERS.oak_tree.baseChopMs,
       25,
@@ -114,14 +138,24 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       1,
       'woodcutting'
     );
-    const masterCopperSpeed = computeGatherSwingIntervalMs(MINING_ORE_TIERS.copper_vein.baseMineMs, 25, 1, 1);
+    const masterCopperMineRhythm = computeGatherSwingIntervalMs(
+      MINING_ORE_TIERS.copper_vein.baseMineMs,
+      25,
+      1,
+      1,
+      'mining'
+    );
     const masterTreeMastery = computeGatherMasteryProfile('woodcutting', 32, 1, 10);
-    expect(masterTreeSpeed).toBeLessThan(rookieTreeSpeed * 0.35);
-    expect(masterOakChopRhythm).toBeLessThan(rookieOakChopRhythm * 0.65);
-    expect(masterCopperSpeed).toBeLessThan(rookieCopperSpeed * 0.3);
+    const masterMineMastery = computeGatherMasteryProfile('mining', 32, 1, 10);
+    expect(masterGenericSpeed).toBeLessThan(rookieGenericSpeed * 0.35);
+    expect(masterOakChopRhythm).toBeLessThan(rookieOakChopRhythm * 0.75);
+    expect(masterCopperMineRhythm).toBeLessThan(rookieCopperMineRhythm * 0.75);
     expect(masterTreeMastery.mastery.band).toBe('master');
     expect(masterTreeMastery.glanceChance).toBeLessThanOrEqual(0.06);
     expect(masterTreeMastery.heavyChance).toBeGreaterThanOrEqual(0.34);
+    expect(masterMineMastery.mastery.band).toBe('master');
+    expect(masterMineMastery.glanceChance).toBeLessThanOrEqual(0.06);
+    expect(masterMineMastery.heavyChance).toBeGreaterThanOrEqual(0.34);
 
     // Cooking burn curve: 44% at Δ=0 on Tier-1 campfires, improved by Kitchen Tier, light 15% on Tutorial Island, 0% mastered / Starlight Cove
     expect(getCookingBurnChance(10, 10, 'valenhold', false, 1)).toBe(0.44);
@@ -263,7 +297,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       axe: createItemInstance('iron_hatchet', { id: 'axe_1' })
     };
 
-    // 1. Starter Oak Tree (Lv.1) in Valenhold Park: brisk active axe rhythm (~1.35s) with slow Novice log-split rate (8%)!
+    // 1. Starter Oak Tree (Lv.1) in Valenhold Park: brisk consistent axe rhythm (~1.00s) with slow Novice log-split rate (6%)!
     const oakNode = OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes!.find((n) => n.kind === 'tree')!;
     hero.x = oakNode.x;
     hero.y = oakNode.y + 1;
@@ -272,9 +306,9 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: oakNode.id }, 1000);
     const initOakState = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
     expect(initOakState?.session?.maxHp).toBe(1);
-    expect(initOakState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(1100);
-    expect(initOakState?.session?.chopIntervalMs).toBeLessThanOrEqual(1600);
-    expect(initOakState?.session?.cleanHitPct).toBeLessThanOrEqual(10);
+    expect(initOakState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(900);
+    expect(initOakState?.session?.chopIntervalMs).toBeLessThanOrEqual(1060);
+    expect(initOakState?.session?.cleanHitPct).toBeLessThanOrEqual(8);
 
     // First clean swing lands after Tool Belt draw + brief windup (~1.3s) and fells the starter tree cleanly!
     world.tick(2600);
@@ -300,8 +334,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     const initialWillowLogs = initWillowState?.session?.maxHp ?? 0;
     expect(initialWillowLogs).toBeGreaterThanOrEqual(3);
     expect(initialWillowLogs).toBeLessThanOrEqual(5);
-    expect(initWillowState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(1200);
-    expect(initWillowState?.session?.chopIntervalMs).toBeLessThanOrEqual(1700);
+    expect(initWillowState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(950);
+    expect(initWillowState?.session?.chopIntervalMs).toBeLessThanOrEqual(1150);
 
     // First clean swing: harvests +1 Willow Log while the tree STILL stands at (initialWillowLogs - 1)!
     msgs.length = 0;

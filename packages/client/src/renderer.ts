@@ -65,7 +65,7 @@ import {
 } from '@lutik/shared';
 import { drawArchwayOverhead, drawArchwayPillars } from './archwayRenderer';
 import { renderBuildingInteriorArchitecture } from './interiorArchitecture';
-import { resolveWoodcutSwingVisual, type WoodcutSwingVisual } from './woodcutAnimation';
+import { resolveGatherSwingVisual, type WoodcutSwingVisual } from './woodcutAnimation';
 import {
   drawLivingActivityMicroFx,
   getLivingActorsForZone,
@@ -9763,21 +9763,21 @@ export class WorldRenderer {
       const isDrawingBagTool =
         isToolSwingSkill && typeof p.skillToolDrawUntil === 'number' && serverNow < p.skillToolDrawUntil;
 
-      let woodcutVis: WoodcutSwingVisual | null = null;
-      if (activeNonFishSkill === 'woodcutting' && !isDrawingBagTool) {
-        const wcNodeId = p.skillNodeId ?? `${p.skillTargetX ?? 0},${p.skillTargetY ?? 0}`;
+      let gatherSwingVis: WoodcutSwingVisual | null = null;
+      if ((activeNonFishSkill === 'woodcutting' || activeNonFishSkill === 'mining') && !isDrawingBagTool) {
+        const gatherNodeKey = `${activeNonFishSkill}:${p.skillNodeId ?? `${p.skillTargetX ?? 0},${p.skillTargetY ?? 0}`}`;
         let wcStart = this.woodcutSessionStart.get(p.id);
-        if (!wcStart || wcStart.nodeId !== wcNodeId) {
-          wcStart = { nodeId: wcNodeId, startedAt: now };
+        if (!wcStart || wcStart.nodeId !== gatherNodeKey) {
+          wcStart = { nodeId: gatherNodeKey, startedAt: now };
           this.woodcutSessionStart.set(p.id, wcStart);
         }
-        const treeDy =
+        const nodeDy =
           typeof p.skillTargetY === 'number' ? Math.max(-1, Math.min(1, p.skillTargetY - vp.y)) : 0;
-        woodcutVis = resolveWoodcutSwingVisual({
+        gatherSwingVis = resolveGatherSwingVisual(activeNonFishSkill, {
           serverNow,
           attackAnimUntil: p.attackAnimUntil,
           sessionElapsedMs: Math.max(0, now - wcStart.startedAt),
-          treeDeltaY: treeDy
+          treeDeltaY: nodeDy
         });
       } else if (this.woodcutSessionStart.has(p.id)) {
         this.woodcutSessionStart.delete(p.id);
@@ -9829,10 +9829,8 @@ export class WorldRenderer {
             : 'fish_wait';
       } else if (isDrawingBagTool) {
         pose = 'fish_draw_rod';
-      } else if (woodcutVis) {
-        pose = woodcutVis.pose;
-      } else if (activeNonFishSkill === 'mining') {
-        pose = isAttackAnim ? 'skill_mine_strike' : 'skill_mine_raise';
+      } else if (gatherSwingVis) {
+        pose = gatherSwingVis.pose;
       } else if (activeNonFishSkill === 'cooking' && cookSpec) {
         pose = isChefWalking ? walkPoses[(chefWalkFrameIdx * 2) % walkPoses.length] : cookSpec.pose;
       } else if (activeNonFishSkill === 'smithing' && smithSpec) {
@@ -10011,10 +10009,10 @@ export class WorldRenderer {
       );
 
       const craftWalkTile = cookWalkTile ?? smithWalkTile ?? herbWalkTile ?? runeWalkTile;
-      const woodcutLeanX = woodcutVis ? (facingLeft ? -1 : 1) * woodcutVis.leanTowardTrunkPx : 0;
-      const woodcutLeanY = woodcutVis ? woodcutVis.leanYPx : 0;
-      const heroBaseX = (craftWalkTile ? craftWalkTile.x * ts : px) + woodcutLeanX;
-      const heroBaseY = (craftWalkTile ? craftWalkTile.y * ts : py) + woodcutLeanY;
+      const gatherLeanX = gatherSwingVis ? (facingLeft ? -1 : 1) * gatherSwingVis.leanTowardTrunkPx : 0;
+      const gatherLeanY = gatherSwingVis ? gatherSwingVis.leanYPx : 0;
+      const heroBaseX = (craftWalkTile ? craftWalkTile.x * ts : px) + gatherLeanX;
+      const heroBaseY = (craftWalkTile ? craftWalkTile.y * ts : py) + gatherLeanY;
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =
         (isWizard
@@ -13478,19 +13476,19 @@ export class WorldRenderer {
                 ctx.fillStyle = r === 0 ? '#ffffff' : primCol;
                 ctx.fillRect(Math.round(rx), Math.round(ry), pxSz, pxSz);
               }
-            } else if (activeNonFishSkill === 'woodcutting' && woodcutVis) {
+            } else if (activeNonFishSkill === 'woodcutting' && gatherSwingVis) {
               const dirSign = facingLeft ? -1 : 1;
               const notchX = targetCx - dirSign * ts * 0.11;
               const notchY = targetCy + ts * 0.2;
 
               // 1. Crisp 16-bit curved steel cleave arc sweeping overhead down into the trunk notch!
-              if (woodcutVis.cleaveArcAlpha > 0.04) {
+              if (gatherSwingVis.cleaveArcAlpha > 0.04) {
                 const arcPivotX = handPt.x - dirSign * ts * 0.08;
                 const arcPivotY = handPt.y + ts * 0.04;
                 const arcR = ts * 0.56;
                 const sweepEnd = -Math.PI * 0.08;
                 const sweepStart = -Math.PI * 0.78;
-                const headT = 0.25 + woodcutVis.cleaveArcProgress * 0.75;
+                const headT = 0.25 + gatherSwingVis.cleaveArcProgress * 0.75;
                 const tailT = Math.max(0, headT - 0.58);
                 const segs = 10;
                 for (let s = 0; s <= segs; s++) {
@@ -13498,7 +13496,7 @@ export class WorldRenderer {
                   const localAng = sweepStart + (sweepEnd - sweepStart) * u;
                   const ax = arcPivotX + Math.cos(localAng) * arcR * dirSign;
                   const ay = arcPivotY + Math.sin(localAng) * arcR;
-                  const fade = (s / segs) * woodcutVis.cleaveArcAlpha;
+                  const fade = (s / segs) * gatherSwingVis.cleaveArcAlpha;
                   const w = s >= segs - 2 ? pxSz * 2 : pxSz;
                   ctx.globalAlpha = Math.max(0, Math.min(0.95, fade * 0.72));
                   ctx.fillStyle = s >= segs - 3 ? '#ffffff' : '#e2e8f0';
@@ -13514,8 +13512,8 @@ export class WorldRenderer {
               }
 
               // 2. Monotonic axe-bite notch flash & outward-flying bark splinters right at the trunk!
-              if (woodcutVis.isImpacting) {
-                const bp = woodcutVis.impactProgress;
+              if (gatherSwingVis.isImpacting) {
+                const bp = gatherSwingVis.impactProgress;
                 if (bp < 0.42) {
                   const flashA = 1 - bp / 0.42;
                   ctx.globalAlpha = flashA * 0.94;
@@ -13536,22 +13534,60 @@ export class WorldRenderer {
                   ctx.fillRect(Math.round(sx), Math.round(sy), cw, pxSz);
                 }
               }
-            } else if (activeNonFishSkill === 'mining' && pose === 'skill_mine_strike') {
-              // Sharp pickaxe steel impact star-spark right against the ore vein rock face!
+            } else if (activeNonFishSkill === 'mining' && gatherSwingVis) {
               const dirSign = facingLeft ? -1 : 1;
-              const strikeX = targetCx - dirSign * ts * 0.1;
-              const strikeY = targetCy + ts * 0.04;
-              const bp = (now % 220) / 220;
-              ctx.globalAlpha = Math.max(0, 0.94 - bp * 0.82);
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(Math.round(strikeX - 5), Math.round(strikeY), 11, 1);
-              ctx.fillRect(Math.round(strikeX), Math.round(strikeY - 5), 1, 11);
-              for (let s = 0; s < 5; s++) {
-                const ang = -Math.PI * 0.95 + (s / 4) * Math.PI * 0.9;
-                const sx = strikeX + Math.cos(ang) * (3 + bp * 13);
-                const sy = strikeY + Math.sin(ang) * (3 + bp * 10) + bp * bp * 7;
-                ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#fb923c';
-                ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+              const strikeX = targetCx - dirSign * ts * 0.14;
+              const strikeY = targetCy + ts * 0.12;
+
+              // 1. Steep curved overhead steel/amber pickaxe smash arc sweeping into the ore seam!
+              if (gatherSwingVis.cleaveArcAlpha > 0.04) {
+                const arcPivotX = handPt.x - dirSign * ts * 0.06;
+                const arcPivotY = handPt.y + ts * 0.08;
+                const arcR = ts * 0.52;
+                const sweepEnd = Math.PI * 0.02;
+                const sweepStart = -Math.PI * 0.8;
+                const headT = 0.25 + gatherSwingVis.cleaveArcProgress * 0.75;
+                const tailT = Math.max(0, headT - 0.56);
+                const segs = 10;
+                for (let s = 0; s <= segs; s++) {
+                  const u = tailT + (headT - tailT) * (s / segs);
+                  const localAng = sweepStart + (sweepEnd - sweepStart) * u;
+                  const ax = arcPivotX + Math.cos(localAng) * arcR * dirSign;
+                  const ay = arcPivotY + Math.sin(localAng) * arcR;
+                  const fade = (s / segs) * gatherSwingVis.cleaveArcAlpha;
+                  const w = s >= segs - 2 ? pxSz * 2 : pxSz;
+                  ctx.globalAlpha = Math.max(0, Math.min(0.95, fade * 0.75));
+                  ctx.fillStyle = s >= segs - 3 ? '#ffffff' : '#cbd5e1';
+                  ctx.fillRect(Math.round(ax - w * 0.5), Math.round(ay - pxSz * 0.5), w, pxSz);
+                  if (s >= 3) {
+                    const innerX = arcPivotX + Math.cos(localAng) * (arcR - pxSz * 1.4) * dirSign;
+                    const innerY = arcPivotY + Math.sin(localAng) * (arcR - pxSz * 1.4);
+                    ctx.globalAlpha = Math.max(0, Math.min(0.72, fade * 0.48));
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.fillRect(Math.round(innerX - pxSz * 0.5), Math.round(innerY - pxSz * 0.5), pxSz, pxSz);
+                  }
+                }
+              }
+
+              // 2. Monotonic steel impact star-spark & flying stone chips right against the ore face!
+              if (gatherSwingVis.isImpacting) {
+                const bp = gatherSwingVis.impactProgress;
+                if (bp < 0.46) {
+                  const flashA = 1 - bp / 0.46;
+                  ctx.globalAlpha = flashA * 0.96;
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(Math.round(strikeX - 5), Math.round(strikeY), 11, 2);
+                  ctx.fillRect(Math.round(strikeX), Math.round(strikeY - 5), 2, 11);
+                }
+                ctx.globalAlpha = Math.max(0, 1 - bp * 0.94);
+                for (let s = 0; s < 7; s++) {
+                  const ang = -Math.PI * 0.92 + (s / 6) * Math.PI * 0.96;
+                  const speed = 11 + (s % 3) * 4;
+                  const sx = strikeX - dirSign * (1 + Math.abs(Math.cos(ang)) * (2 + bp * speed));
+                  const sy = strikeY + Math.sin(ang) * (3 + bp * 11) + bp * bp * 9;
+                  ctx.fillStyle = s % 3 === 0 ? '#fde047' : s % 3 === 1 ? '#fb923c' : '#94a3b8';
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+                }
               }
             }
             ctx.restore();

@@ -370,7 +370,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 1,
     maxLogs: 1,
     respawnMs: 16_000,
-    baseChopMs: 1150
+    baseChopMs: 920
   },
   birch_tree: {
     tierId: 'birch_tree',
@@ -382,7 +382,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 2,
     maxLogs: 3,
     respawnMs: 22_000,
-    baseChopMs: 1200
+    baseChopMs: 950
   },
   willow_tree: {
     tierId: 'willow_tree',
@@ -394,7 +394,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 3,
     maxLogs: 5,
     respawnMs: 26_000,
-    baseChopMs: 1250
+    baseChopMs: 980
   },
   elderwood_tree: {
     tierId: 'elderwood_tree',
@@ -406,7 +406,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 5,
     maxLogs: 7,
     respawnMs: 30_000,
-    baseChopMs: 1320
+    baseChopMs: 1020
   },
   ashen_tree: {
     tierId: 'ashen_tree',
@@ -418,7 +418,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 7,
     maxLogs: 10,
     respawnMs: 32_000,
-    baseChopMs: 1400
+    baseChopMs: 1060
   }
 };
 
@@ -830,7 +830,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 26,
     maxHp: 3,
     respawnMs: 16_000,
-    baseMineMs: 1400,
+    baseMineMs: 920,
     veinColor: '#e08245'
   },
   iron_vein: {
@@ -841,7 +841,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 64,
     maxHp: 4,
     respawnMs: 20_000,
-    baseMineMs: 1480,
+    baseMineMs: 950,
     veinColor: '#9ca3af'
   },
   mithril_vein: {
@@ -852,7 +852,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 128,
     maxHp: 4,
     respawnMs: 24_000,
-    baseMineMs: 1560,
+    baseMineMs: 980,
     veinColor: '#38bdf8'
   },
   starlight_vein: {
@@ -863,7 +863,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 240,
     maxHp: 5,
     respawnMs: 28_000,
-    baseMineMs: 1650,
+    baseMineMs: 1020,
     veinColor: '#c084fc'
   },
   magma_vein: {
@@ -874,7 +874,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 390,
     maxHp: 5,
     respawnMs: 28_000,
-    baseMineMs: 1720,
+    baseMineMs: 1050,
     veinColor: '#fb923c'
   },
   obsidian_vein: {
@@ -885,7 +885,7 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     xp: 535,
     maxHp: 6,
     respawnMs: 30_000,
-    baseMineMs: 1800,
+    baseMineMs: 1080,
     veinColor: '#f43f5e'
   }
 };
@@ -2673,10 +2673,11 @@ export function computeFishingMasteryProfile(opts: {
 
 /**
  * Computes relative-mastery swing interval (ms) for Woodcutting, Mining, Herblore & Runecrafting:
- * - Woodcutting keeps an active, rhythmic axe swing cadence at all levels (1.18x Novice ~1.35s/chop
- *   down to 0.68x Master ~0.78s/chop), while slow early log gathering comes from the low Novice split
- *   chance per swing so your hero actively chops the trunk instead of freezing between swings.
- * - Mining / Herblore / Runecrafting: 1.95x slower deliberate rookie swings tightening to 0.48x at Δ = 24+.
+ * - Woodcutting & Mining keep a consistent, brisk active swing cadence at all levels (~1.00s/swing
+ *   at Δ = 0 Novice tightening smoothly to ~0.70s/swing at Δ = 24+ Master) so your hero never freezes
+ *   with their axe or pickaxe suspended overhead between blows. Slow early resource gathering comes
+ *   from the Novice breakthrough chance (`computeGatherMasteryProfile`), speeding up steadily with mastery.
+ * - Herblore / Runecrafting / generic: 1.95x slower deliberate rookie cadence tightening to 0.48x at Δ = 24+.
  */
 export function computeGatherSwingIntervalMs(
   baseMs: number,
@@ -2686,9 +2687,9 @@ export function computeGatherSwingIntervalMs(
   mode?: GatherMode
 ): number {
   const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
-  if (mode === 'woodcutting') {
-    const chopPaceMult = Math.max(0.68, 1.18 - Math.min(24, mastery.effectiveDelta) * 0.021);
-    return Math.max(540, Math.round(baseMs * chopPaceMult));
+  if (mode === 'woodcutting' || mode === 'mining') {
+    const swingPaceMult = Math.max(0.76, 1.08 - Math.min(24, mastery.effectiveDelta) * 0.0135);
+    return Math.max(520, Math.round(baseMs * swingPaceMult));
   }
   const paceMult = Math.max(0.48, 1.95 - Math.min(24, mastery.effectiveDelta) * 0.062);
   return Math.max(460, Math.round(baseMs * paceMult));
@@ -3315,10 +3316,13 @@ export interface GatherMasteryProfile {
 
 /**
  * Relative Mastery probabilities for Woodcutting, Mining, Herblore & Runecrafting:
- * - Woodcutting swings briskly (~1.35s/chop), so Δ = 0 (Novice) uses a ~92% chipping-swing rate
- *   (~8% log-split chance per chop → ~12–14s average per Lv.1 Oak Log while actively chopping!),
+ * - Woodcutting swings briskly (~1.00s/chop), so Δ = 0 (Novice) uses a 94% chipping-swing rate
+ *   (6% log-split chance per chop → ~12s average per Lv.1 Oak Log while actively chopping!),
  *   tightening smoothly on a convex mastery curve to 5% glances (95% clean cuts) at Δ = 22+.
- * - Mining: Δ = 0 ~72% glancing blows, Herblore/Runecrafting ~58%, scaling to 5% at Δ = 22+.
+ * - Mining swings briskly (~1.00s/strike), so Δ = 0 (Novice) uses an 88% tough-rock glance rate
+ *   (12% crack chance per strike across 3 HP → ~18s average per Lv.1 Copper Ore!),
+ *   tightening smoothly on the same convex mastery curve to 5% glances (95% clean cracks) at Δ = 22+.
+ * - Herblore/Runecrafting: Δ = 0 58% glancing rate, scaling linearly to 5% at Δ = 22+.
  */
 export function computeGatherMasteryProfile(
   mode: GatherMode,
@@ -3330,9 +3334,12 @@ export function computeGatherMasteryProfile(
   let glanceChance: number;
   if (mode === 'woodcutting') {
     const progress = Math.min(1, mastery.effectiveDelta / 22);
-    glanceChance = Number(Math.max(0.05, Math.min(0.92, 0.92 - 0.87 * Math.pow(progress, 1.35))).toFixed(3));
+    glanceChance = Number(Math.max(0.05, Math.min(0.94, 0.94 - 0.89 * Math.pow(progress, 1.35))).toFixed(3));
+  } else if (mode === 'mining') {
+    const progress = Math.min(1, mastery.effectiveDelta / 22);
+    glanceChance = Number(Math.max(0.05, Math.min(0.88, 0.88 - 0.83 * Math.pow(progress, 1.35))).toFixed(3));
   } else {
-    const baseGlance = mode === 'mining' ? 0.72 : 0.58;
+    const baseGlance = 0.58;
     glanceChance = Number(Math.max(0.05, Math.min(0.75, baseGlance - mastery.effectiveDelta * 0.0305)).toFixed(3));
   }
   const heavyChance = Number(Math.max(0.03, Math.min(0.36, 0.03 + mastery.effectiveDelta * 0.015)).toFixed(3));
@@ -3476,14 +3483,19 @@ export function rollGatherStrikeOutcome(
 }
 
 /**
- * Adds organic swing-to-swing tempo variation (±22% around base interval) so gathering
- * never feels like a fixed robotic metronome. Deterministic rng=0.5 returns exact 1.0x!
+ * Computes next gather tick delay:
+ * - Woodcutting & Mining lock to a rock-solid, consistent swing tempo with zero random overhead pauses.
+ * - Herblore / Runecrafting / generic add subtle ±22% organic tempo variation (rng=0.5 returns exact 1.0x).
  */
 export function rollGatherIntervalJitter(
   baseIntervalMs: number,
   outcome: 'glance' | 'hit' | 'heavy',
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  mode?: GatherMode
 ): number {
+  if (mode === 'woodcutting' || mode === 'mining') {
+    return Math.max(400, Math.round(baseIntervalMs));
+  }
   const jitterMult = 0.78 + rng() * 0.44;
   const outcomeMult = outcome === 'glance' ? 0.94 : outcome === 'heavy' ? 1.12 : 1.0;
   return Math.max(400, Math.round(baseIntervalMs * jitterMult * outcomeMult));

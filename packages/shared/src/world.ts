@@ -13028,7 +13028,7 @@ export class GameWorld {
       const wcMastery = computeGatherMasteryProfile('woodcutting', wcLvl, axe.tier, node.reqLevel);
       const toolDrawMs = axe.fromBag ? 560 : 0;
 
-      const firstChopDelayMs = toolDrawMs + Math.max(520, Math.round(chopIntervalMs * 0.55));
+      const firstChopDelayMs = toolDrawMs + Math.max(420, Math.round(chopIntervalMs * 0.45));
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'woodcutting',
@@ -13112,12 +13112,15 @@ export class GameWorld {
       const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
       const mineIntervalMs = Math.max(
         340,
-        Math.round(computeGatherSwingIntervalMs(oreDef.baseMineMs, miningLvl, node.reqLevel, pick.tier) / gatherSpeedMult)
+        Math.round(
+          computeGatherSwingIntervalMs(oreDef.baseMineMs, miningLvl, node.reqLevel, pick.tier, 'mining') /
+            gatherSpeedMult
+        )
       );
       const mineMastery = computeGatherMasteryProfile('mining', miningLvl, pick.tier, node.reqLevel);
       const toolDrawMs = pick.fromBag ? 560 : 0;
 
-      const firstMineDelayMs = toolDrawMs + Math.max(850, Math.round(mineIntervalMs * 0.55));
+      const firstMineDelayMs = toolDrawMs + Math.max(420, Math.round(mineIntervalMs * 0.45));
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'mining',
@@ -13397,7 +13400,7 @@ export class GameWorld {
 
     const isWoodcutting = !isMining && !isHerblore && !isRunecrafting;
     this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
-    sp.state.attackAnimUntil = nowMs + (isWoodcutting ? 340 : 280);
+    sp.state.attackAnimUntil = nowMs + (isWoodcutting || isMining ? 340 : 280);
     sp.state.attackDirX = sp.state.aimX;
     sp.state.attackDirY = sp.state.aimY;
 
@@ -13701,7 +13704,10 @@ export class GameWorld {
             : isRunecrafting
               ? 'runecrafting'
               : 'woodcutting';
-        const learningBaseXp = Math.max(2, Math.round(nodeBaseXp * 0.12));
+        const learningBaseXp =
+          isMining || isWoodcutting
+            ? Math.max(1, Math.round(nodeBaseXp * 0.04))
+            : Math.max(2, Math.round(nodeBaseXp * 0.12));
         const learningXp = this.grantLifeSkillXp(
           sp,
           zone,
@@ -20186,14 +20192,14 @@ export class GameWorld {
                 ? sp.state.skills.runecrafting.level
                 : sp.state.skills.woodcutting.level;
         let strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, this.rng);
-        const maxConsecutiveGlances = sess.mode === 'woodcutting' ? 16 : sess.mode === 'mining' ? 4 : 3;
+        const maxConsecutiveGlances = sess.mode === 'woodcutting' ? 21 : sess.mode === 'mining' ? 12 : 3;
         if (strike.outcome === 'glance' && sess.consecutiveGlances >= maxConsecutiveGlances) {
           const pityProfile = computeGatherMasteryProfile(sess.mode, skillLvl, sess.axeTier, sess.reqLevel);
-          const pityRng = Math.min(0.95, Math.max(0.5, pityProfile.glanceChance + 0.02));
+          const pityRng = Math.min(0.96, Math.max(0.5, pityProfile.glanceChance + 0.015));
           strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => pityRng);
         }
         sess.consecutiveGlances = strike.outcome === 'glance' ? sess.consecutiveGlances + 1 : 0;
-        sess.nextChopAt = nowMs + rollGatherIntervalJitter(sess.chopIntervalMs, strike.outcome, this.rng);
+        sess.nextChopAt = nowMs + rollGatherIntervalJitter(sess.chopIntervalMs, strike.outcome, this.rng, sess.mode);
         this.applyTreeChop(sp, zone, node, strike.damage, strike.outcome === 'heavy', nowMs, strike);
       }
     }

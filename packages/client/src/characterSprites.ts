@@ -76,7 +76,9 @@ export type CharacterPose =
   | 'skill_chop_windup'
   | 'skill_chop_swing'
   | 'skill_chop_hit'
+  | 'skill_mine_ready'
   | 'skill_mine_raise'
+  | 'skill_mine_swing'
   | 'skill_mine_strike'
   | 'skill_cook_prep_set'
   | 'skill_cook_logs_a'
@@ -175,12 +177,18 @@ export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
     case 'skill_chop_hit':
       // Forceful two-handed diagonal felling cleave buried cleanly into mid-trunk
       return { mainHx: shFX + 6, mainHy: shY + 3, offHx: shFX + 2, offHy: shY + 5 };
+    case 'skill_mine_ready':
+      // Sturdy two-handed miner's ready grip holding pickaxe diagonally across chest
+      return { mainHx: shFX + 2, mainHy: shY + 1, offHx: cx + 2, offHy: shY + 5 };
     case 'skill_mine_raise':
-      // Two-handed pickaxe hoisted high overhead before smashing down
-      return { mainHx: cx + 1, mainHy: shY - 10, offHx: cx - 3, offHy: shY - 7 };
+      // Coiled overhead pickaxe hoist tucked cleanly behind rear shoulder (armBehind keeps face 100% clear!)
+      return { mainHx: shBX - 1, mainHy: shY - 8, offHx: shBX + 2, offHy: shY - 4 };
+    case 'skill_mine_swing':
+      // Explosive mid-downswing whipping the pickaxe head downward toward the ore seam
+      return { mainHx: shFX + 4, mainHy: shY - 4, offHx: shFX + 1, offHy: shY };
     case 'skill_mine_strike':
-      // Heavy overhead pickaxe smash driven down-forward onto ore rock
-      return { mainHx: shFX + 7, mainHy: shY + 3, offHx: shFX + 3, offHy: shY + 4 };
+      // Heavy overhead pickaxe smash driven squarely into the ore vein face
+      return { mainHx: shFX + 6, mainHy: shY + 3, offHx: shFX + 2, offHy: shY + 5 };
     case 'skill_cook_prep_set':
       // Setting fresh catch & garden herbs neatly onto the oak butcher cutting board
       return { mainHx: shFX + 7, mainHy: shY + 3, offHx: shFX + 2, offHy: shY + 4 };
@@ -1556,12 +1564,12 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         weaponAngleDeg: -36,
         weaponGlint: true
       };
-    case 'skill_mine_raise':
+    case 'skill_mine_ready':
       return {
         dip: 0,
-        shiftX: -1,
-        twist: -1,
-        capeFlare: 1,
+        shiftX: 0,
+        twist: 0,
+        capeFlare: 0,
         isAttackPose: true,
         isWideLunge: false,
         isDeepPoke: false,
@@ -1572,8 +1580,46 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: true,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: -115,
+        weaponAngleDeg: -58,
         weaponGlint: false
+      };
+    case 'skill_mine_raise':
+      return {
+        dip: 1,
+        shiftX: -2,
+        twist: -2,
+        capeFlare: 2,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: true,
+        shieldPos: 'back',
+        weaponAngleDeg: -128,
+        weaponGlint: false
+      };
+    case 'skill_mine_swing':
+      return {
+        dip: 1,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 3,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -68,
+        weaponGlint: true
       };
     case 'skill_mine_strike':
       return {
@@ -1591,7 +1637,7 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: true,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: 36,
+        weaponAngleDeg: -6,
         weaponGlint: true
       };
     case 'skill_cook_prep_set':
@@ -8058,7 +8104,12 @@ function drawWeapon(
     const sin = Math.sin(rad);
     const perpX = -sin;
     const perpY = cos;
-    const backLen = pose === 'skill_mine_raise' || pose === 'skill_mine_strike' ? 5 : 3;
+    const isMiningPose =
+      pose === 'skill_mine_ready' ||
+      pose === 'skill_mine_raise' ||
+      pose === 'skill_mine_swing' ||
+      pose === 'skill_mine_strike';
+    const backLen = isMiningPose ? 6 : 3;
     const len = 15;
     pxLine(ctx, hx - cos * backLen, hy - sin * backLen + 1, hx + cos * len, hy + sin * len + 1, outline);
     pxLine(ctx, hx - cos * backLen, hy - sin * backLen, hx + cos * len, hy + sin * len, pal.haft);
@@ -9463,6 +9514,8 @@ export function getFullCharacterSprite(
       pose === 'skill_chop_ready' ||
       pose === 'skill_chop_swing' ||
       pose === 'skill_chop_hit' ||
+      pose === 'skill_mine_ready' ||
+      pose === 'skill_mine_swing' ||
       pose === 'skill_mine_strike' ||
       pose.startsWith('skill_cook_') ||
       pose.startsWith('skill_smith_') ||

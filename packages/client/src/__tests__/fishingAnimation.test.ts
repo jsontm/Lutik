@@ -60,6 +60,7 @@ import {
   stepWaterFishEcosystem
 } from '../waterFishEcosystem';
 import {
+  resolveGatherSwingVisual,
   resolveWoodcutSwingVisual,
   WOODCUT_ATTACK_WINDOW_MS
 } from '../woodcutAnimation';
@@ -438,7 +439,9 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       'skill_chop_windup',
       'skill_chop_swing',
       'skill_chop_hit',
+      'skill_mine_ready',
       'skill_mine_raise',
+      'skill_mine_swing',
       'skill_mine_strike'
     ];
     const propPoses: CharacterPose[] = [
@@ -528,13 +531,33 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     const pullBack = resolveWoodcutSwingVisual({ serverNow: strikeUntil + 120, attackAnimUntil: strikeUntil, sessionElapsedMs: 1500 });
     expect(pullBack.pose).toBe('skill_chop_ready');
 
-    const nextWindup = resolveWoodcutSwingVisual({ serverNow: strikeUntil + 600, attackAnimUntil: strikeUntil, sessionElapsedMs: 2000 });
+    const nextWindup = resolveWoodcutSwingVisual({ serverNow: strikeUntil + 400, attackAnimUntil: strikeUntil, sessionElapsedMs: 2000 });
     expect(nextWindup.pose).toBe('skill_chop_windup');
     expect(nextWindup.leanTowardTrunkPx).toBeLessThan(0);
-    // Mine strike drives main hand noticeably lower/forward than mine raise
-    expect(getSkillingHandAnchor('skill_mine_strike').mainHy).toBeGreaterThan(
+
+    // 4-phase Mining choreography: ready -> raise (unobstructed rear hoist) -> swing (arc) -> strike (sparks) -> ready -> raise
+    expect(getSkillingHandAnchor('skill_mine_swing').mainHy).toBeGreaterThan(
       getSkillingHandAnchor('skill_mine_raise').mainHy
     );
+    expect(getSkillingHandAnchor('skill_mine_strike').mainHy).toBeGreaterThan(
+      getSkillingHandAnchor('skill_mine_swing').mainHy
+    );
+    const mineInitReady = resolveGatherSwingVisual('mining', { serverNow: 1000, sessionElapsedMs: 90 });
+    expect(mineInitReady.pose).toBe('skill_mine_ready');
+    const mineInitRaise = resolveGatherSwingVisual('mining', { serverNow: 1300, sessionElapsedMs: 320 });
+    expect(mineInitRaise.pose).toBe('skill_mine_raise');
+    expect(mineInitRaise.leanTowardTrunkPx).toBeLessThan(0);
+    const mineSwing = resolveGatherSwingVisual('mining', { serverNow: 2040, attackAnimUntil: strikeUntil, sessionElapsedMs: 1000 });
+    expect(mineSwing.pose).toBe('skill_mine_swing');
+    expect(mineSwing.cleaveArcAlpha).toBeGreaterThan(0.5);
+    const mineStrike = resolveGatherSwingVisual('mining', { serverNow: 2150, attackAnimUntil: strikeUntil, sessionElapsedMs: 1110 });
+    expect(mineStrike.pose).toBe('skill_mine_strike');
+    expect(mineStrike.isImpacting).toBe(true);
+    expect(mineStrike.impactProgress).toBeGreaterThan(0);
+    const minePullBack = resolveGatherSwingVisual('mining', { serverNow: strikeUntil + 120, attackAnimUntil: strikeUntil, sessionElapsedMs: 1500 });
+    expect(minePullBack.pose).toBe('skill_mine_ready');
+    const mineNextRaise = resolveGatherSwingVisual('mining', { serverNow: strikeUntil + 380, attackAnimUntil: strikeUntil, sessionElapsedMs: 1850 });
+    expect(mineNextRaise.pose).toBe('skill_mine_raise');
     // Cleaver chop down drives main hand noticeably lower than cleaver chop up
     expect(getSkillingHandAnchor('skill_cook_chop_down').mainHy).toBeGreaterThan(
       getSkillingHandAnchor('skill_cook_chop_up').mainHy
