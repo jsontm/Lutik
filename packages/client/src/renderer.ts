@@ -135,14 +135,19 @@ import {
 } from './cookingSpectacle';
 import {
   resolveSmithingSpectacle,
+  SMITHING_WALK_SPEED_INDOOR,
+  SMITHING_WALK_SPEED_OUTDOOR,
   type SmithingSpectacleFrame
 } from './smithingSpectacle';
 import {
+  computeCauldronStirGeometry,
+  HERBLORE_WALK_SPEED,
   resolveHerbloreSpectacle,
   type HerbloreSpectacleFrame
 } from './herbloreSpectacle';
 import {
   resolveRunecraftingSpectacle,
+  RUNECRAFTING_WALK_SPEED,
   type RunecraftingSpectacleFrame
 } from './runecraftingSpectacle';
 import {
@@ -7713,8 +7718,12 @@ export class WorldRenderer {
             ctx.drawImage(cauldronGlow, cx - r, cy - r, r * 2, r * 2);
 
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
-            if (cauldronImg) {
-              ctx.drawImage(this.sharp(cauldronImg), cx - drawW / 2, topY, drawW, drawH);
+            const activeCauldronImg =
+              liveHerbSpec && liveHerbSpec.stage !== 'herb_grind'
+                ? (this.atlas.objects.get(`cauldron_active_${cauldronFrame}`) ?? cauldronImg)
+                : cauldronImg;
+            if (activeCauldronImg) {
+              ctx.drawImage(this.sharp(activeCauldronImg), cx - drawW / 2, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 23 + node.y * 5);
 
@@ -9623,6 +9632,7 @@ export class WorldRenderer {
       let smithWalkTile: { x: number; y: number } | null = null;
       let isSmithWalking = false;
       let smithWalkFrameIdx = 0;
+      let smithWalkAimDeg: number | null = null;
       if (activeNonFishSkill === 'smithing' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
         const smithStart = isSelf ? (this.self.skillAnimStartedAt ?? p.skillAnimStartedAt) : p.skillAnimStartedAt;
         const smithUntil = isSelf ? (this.self.skillAnimUntil ?? p.skillAnimUntil) : p.skillAnimUntil;
@@ -9642,7 +9652,7 @@ export class WorldRenderer {
           matchedAnvil?.tierId
         );
 
-        // Smooth real walking between foundry workstations (Blast Furnace <-> Mold Bench <-> Horned Anvil <-> Armor Mandrel <-> Grindstone <-> Quench Barrel!)
+        // Smooth, unhurried walking between foundry workstations starting right from wherever the player stood!
         const workTargetX = p.skillTargetX + smithSpec.stationOffsetX;
         const workTargetY = p.skillTargetY + smithSpec.stationOffsetY;
         let sw = this.playerSmithWalkPos.get(p.id);
@@ -9652,24 +9662,39 @@ export class WorldRenderer {
         }
         const swDt = Math.min(0.1, Math.max(0.001, (now - sw.lastMs) / 1000));
         sw.lastMs = now;
-        const dxS = workTargetX - sw.x;
-        const dyS = workTargetY - sw.y;
+
+        // If starting behind/north of the forge, step around the nearer side edge first instead of walking through hot coals!
+        let navTargetX = workTargetX;
+        let navTargetY = workTargetY;
+        const forgeLeftEdge = smithSpec.isIndoorFoundry ? p.skillTargetX - 2.65 : p.skillTargetX - 1.35;
+        const forgeRightEdge = smithSpec.isIndoorFoundry ? p.skillTargetX + 2.55 : p.skillTargetX + 1.35;
+        if (sw.y < workTargetY - 0.28 && sw.x > forgeLeftEdge + 0.15 && sw.x < forgeRightEdge - 0.15) {
+          const goLeft = Math.abs(sw.x - forgeLeftEdge) <= Math.abs(sw.x - forgeRightEdge);
+          navTargetX = goLeft ? forgeLeftEdge : forgeRightEdge;
+          navTargetY = sw.y;
+        }
+
+        const dxS = navTargetX - sw.x;
+        const dyS = navTargetY - sw.y;
         const distS = Math.hypot(dxS, dyS);
-        const smithSpeed = smithSpec.isIndoorFoundry ? 4.6 : 3.8;
-        if (distS > 0.08) {
+        const totalDistS = Math.hypot(workTargetX - sw.x, workTargetY - sw.y);
+        const smithSpeed = smithSpec.isIndoorFoundry ? SMITHING_WALK_SPEED_INDOOR : SMITHING_WALK_SPEED_OUTDOOR;
+        if (totalDistS > 0.08 && distS > 0.01) {
           isSmithWalking = true;
           const step = Math.min(distS, smithSpeed * swDt);
-          const prevPhase = Math.floor(sw.dist * 3.5);
+          const prevPhase = Math.floor(sw.dist * 4.5);
           sw.x += (dxS / distS) * step;
           sw.y += (dyS / distS) * step;
           sw.dist += step;
-          const nextPhase = Math.floor(sw.dist * 3.5);
-          smithWalkFrameIdx = nextPhase % 4;
-          if (isSelf && nextPhase > prevPhase && nextPhase % 2 === 0) {
+          const nextPhase = Math.floor(sw.dist * 4.5);
+          smithWalkFrameIdx = nextPhase % PLAYER_WALK_POSES.length;
+          if (isSelf && nextPhase > prevPhase && nextPhase % 4 === 0) {
             sw.stepCount += 1;
             audio.playFootstep('stone', sw.stepCount);
           }
-          if (Math.abs(dxS) > 0.02) {
+          if (Math.abs(dyS) > Math.abs(dxS) * 1.25) {
+            smithWalkAimDeg = dyS > 0 ? 90 : -90;
+          } else if (Math.abs(dxS) > 0.02) {
             facingLeft = dxS < 0;
           }
         } else {
@@ -9710,7 +9735,32 @@ export class WorldRenderer {
         }
       } else {
         this.lastSmithBeatKey.delete(p.id);
-        this.playerSmithWalkPos.delete(p.id);
+        const prevSw = this.playerSmithWalkPos.get(p.id);
+        if (prevSw && !isMoving && now - prevSw.lastMs <= 600) {
+          const retDt = Math.min(0.1, Math.max(0.001, (now - prevSw.lastMs) / 1000));
+          prevSw.lastMs = now;
+          const rdx = vp.x - prevSw.x;
+          const rdy = vp.y - prevSw.y;
+          const rDist = Math.hypot(rdx, rdy);
+          if (rDist > 0.08) {
+            isSmithWalking = true;
+            const step = Math.min(rDist, SMITHING_WALK_SPEED_OUTDOOR * retDt);
+            prevSw.x += (rdx / rDist) * step;
+            prevSw.y += (rdy / rDist) * step;
+            prevSw.dist += step;
+            smithWalkFrameIdx = Math.floor(prevSw.dist * 4.5) % PLAYER_WALK_POSES.length;
+            if (Math.abs(rdy) > Math.abs(rdx) * 1.25) {
+              smithWalkAimDeg = rdy > 0 ? 90 : -90;
+            } else if (Math.abs(rdx) > 0.02) {
+              facingLeft = rdx < 0;
+            }
+            smithWalkTile = { x: prevSw.x, y: prevSw.y };
+          } else {
+            this.playerSmithWalkPos.delete(p.id);
+          }
+        } else {
+          this.playerSmithWalkPos.delete(p.id);
+        }
       }
 
       // Resolve live 5-Stage Multi-Station Herblore Alchemy Spectacle (Mortar -> Infuse -> Cauldron Stir -> Vial Rack -> Reveal)!
@@ -9718,6 +9768,7 @@ export class WorldRenderer {
       let herbWalkTile: { x: number; y: number } | null = null;
       let isHerbWalking = false;
       let herbWalkFrameIdx = 0;
+      let herbWalkAimDeg: number | null = null;
       const herbAnimVariant = isSelf ? (this.self.skillAnimVariant ?? p.skillAnimVariant) : p.skillAnimVariant;
       if (
         activeNonFishSkill === 'herblore' &&
@@ -9740,23 +9791,38 @@ export class WorldRenderer {
         }
         const hwDt = Math.min(0.1, Math.max(0.001, (now - hw.lastMs) / 1000));
         hw.lastMs = now;
-        const dxH = workTargetX - hw.x;
-        const dyH = workTargetY - hw.y;
+
+        // If starting behind/north of the cauldron, step around the nearer side edge first instead of stepping through the pot!
+        let navTargetX = workTargetX;
+        let navTargetY = workTargetY;
+        const cauldronLeftEdge = p.skillTargetX - 1.15;
+        const cauldronRightEdge = p.skillTargetX + 1.15;
+        if (hw.y < workTargetY - 0.25 && hw.x > cauldronLeftEdge + 0.15 && hw.x < cauldronRightEdge - 0.15) {
+          const goLeft = Math.abs(hw.x - cauldronLeftEdge) <= Math.abs(hw.x - cauldronRightEdge);
+          navTargetX = goLeft ? cauldronLeftEdge : cauldronRightEdge;
+          navTargetY = hw.y;
+        }
+
+        const dxH = navTargetX - hw.x;
+        const dyH = navTargetY - hw.y;
         const distH = Math.hypot(dxH, dyH);
-        if (distH > 0.08) {
+        const totalDistH = Math.hypot(workTargetX - hw.x, workTargetY - hw.y);
+        if (totalDistH > 0.08 && distH > 0.01) {
           isHerbWalking = true;
-          const step = Math.min(distH, 3.6 * hwDt);
-          const prevPhase = Math.floor(hw.dist * 3.5);
+          const step = Math.min(distH, HERBLORE_WALK_SPEED * hwDt);
+          const prevPhase = Math.floor(hw.dist * 4.5);
           hw.x += (dxH / distH) * step;
           hw.y += (dyH / distH) * step;
           hw.dist += step;
-          const nextPhase = Math.floor(hw.dist * 3.5);
-          herbWalkFrameIdx = nextPhase % 4;
-          if (isSelf && nextPhase > prevPhase && nextPhase % 2 === 0) {
+          const nextPhase = Math.floor(hw.dist * 4.5);
+          herbWalkFrameIdx = nextPhase % PLAYER_WALK_POSES.length;
+          if (isSelf && nextPhase > prevPhase && nextPhase % 4 === 0) {
             hw.stepCount += 1;
             audio.playFootstep('stone', hw.stepCount);
           }
-          if (Math.abs(dxH) > 0.02) {
+          if (Math.abs(dyH) > Math.abs(dxH) * 1.25) {
+            herbWalkAimDeg = dyH > 0 ? 90 : -90;
+          } else if (Math.abs(dxH) > 0.02) {
             facingLeft = dxH < 0;
           }
         } else {
@@ -9785,7 +9851,32 @@ export class WorldRenderer {
         }
       } else {
         this.lastHerbBeatKey.delete(p.id);
-        this.playerHerbWalkPos.delete(p.id);
+        const prevHw = this.playerHerbWalkPos.get(p.id);
+        if (prevHw && !isMoving && now - prevHw.lastMs <= 600) {
+          const retDt = Math.min(0.1, Math.max(0.001, (now - prevHw.lastMs) / 1000));
+          prevHw.lastMs = now;
+          const rdx = vp.x - prevHw.x;
+          const rdy = vp.y - prevHw.y;
+          const rDist = Math.hypot(rdx, rdy);
+          if (rDist > 0.08) {
+            isHerbWalking = true;
+            const step = Math.min(rDist, HERBLORE_WALK_SPEED * retDt);
+            prevHw.x += (rdx / rDist) * step;
+            prevHw.y += (rdy / rDist) * step;
+            prevHw.dist += step;
+            herbWalkFrameIdx = Math.floor(prevHw.dist * 4.5) % PLAYER_WALK_POSES.length;
+            if (Math.abs(rdy) > Math.abs(rdx) * 1.25) {
+              herbWalkAimDeg = rdy > 0 ? 90 : -90;
+            } else if (Math.abs(rdx) > 0.02) {
+              facingLeft = rdx < 0;
+            }
+            herbWalkTile = { x: prevHw.x, y: prevHw.y };
+          } else {
+            this.playerHerbWalkPos.delete(p.id);
+          }
+        } else {
+          this.playerHerbWalkPos.delete(p.id);
+        }
       }
 
       // Resolve live 6-Act Multi-Station Runecrafting Altar Spectacle (Place Essence -> Inscribe West/East -> Channel -> Bind -> Reveal)!
@@ -9793,6 +9884,7 @@ export class WorldRenderer {
       let runeWalkTile: { x: number; y: number } | null = null;
       let isRuneWalking = false;
       let runeWalkFrameIdx = 0;
+      let runeWalkAimDeg: number | null = null;
       const runeAnimVariant = isSelf ? (this.self.skillAnimVariant ?? p.skillAnimVariant) : p.skillAnimVariant;
       if (
         activeNonFishSkill === 'runecrafting' &&
@@ -9815,23 +9907,37 @@ export class WorldRenderer {
         }
         const rwDt = Math.min(0.1, Math.max(0.001, (now - rw.lastMs) / 1000));
         rw.lastMs = now;
-        const dxR = workTargetX - rw.x;
-        const dyR = workTargetY - rw.y;
+
+        let navTargetX = workTargetX;
+        let navTargetY = workTargetY;
+        const altarLeftEdge = p.skillTargetX - 1.15;
+        const altarRightEdge = p.skillTargetX + 1.15;
+        if (rw.y < workTargetY - 0.25 && rw.x > altarLeftEdge + 0.15 && rw.x < altarRightEdge - 0.15) {
+          const goLeft = Math.abs(rw.x - altarLeftEdge) <= Math.abs(rw.x - altarRightEdge);
+          navTargetX = goLeft ? altarLeftEdge : altarRightEdge;
+          navTargetY = rw.y;
+        }
+
+        const dxR = navTargetX - rw.x;
+        const dyR = navTargetY - rw.y;
         const distR = Math.hypot(dxR, dyR);
-        if (distR > 0.08) {
+        const totalDistR = Math.hypot(workTargetX - rw.x, workTargetY - rw.y);
+        if (totalDistR > 0.08 && distR > 0.01) {
           isRuneWalking = true;
-          const step = Math.min(distR, 3.8 * rwDt);
-          const prevPhase = Math.floor(rw.dist * 3.5);
+          const step = Math.min(distR, RUNECRAFTING_WALK_SPEED * rwDt);
+          const prevPhase = Math.floor(rw.dist * 4.5);
           rw.x += (dxR / distR) * step;
           rw.y += (dyR / distR) * step;
           rw.dist += step;
-          const nextPhase = Math.floor(rw.dist * 3.5);
-          runeWalkFrameIdx = nextPhase % 4;
-          if (isSelf && nextPhase > prevPhase && nextPhase % 2 === 0) {
+          const nextPhase = Math.floor(rw.dist * 4.5);
+          runeWalkFrameIdx = nextPhase % PLAYER_WALK_POSES.length;
+          if (isSelf && nextPhase > prevPhase && nextPhase % 4 === 0) {
             rw.stepCount += 1;
             audio.playFootstep('stone', rw.stepCount);
           }
-          if (Math.abs(dxR) > 0.02) {
+          if (Math.abs(dyR) > Math.abs(dxR) * 1.25) {
+            runeWalkAimDeg = dyR > 0 ? 90 : -90;
+          } else if (Math.abs(dxR) > 0.02) {
             facingLeft = dxR < 0;
           }
         } else {
@@ -9856,7 +9962,32 @@ export class WorldRenderer {
         }
       } else {
         this.lastRuneBeatKey.delete(p.id);
-        this.playerRuneWalkPos.delete(p.id);
+        const prevRw = this.playerRuneWalkPos.get(p.id);
+        if (prevRw && !isMoving && now - prevRw.lastMs <= 600) {
+          const retDt = Math.min(0.1, Math.max(0.001, (now - prevRw.lastMs) / 1000));
+          prevRw.lastMs = now;
+          const rdx = vp.x - prevRw.x;
+          const rdy = vp.y - prevRw.y;
+          const rDist = Math.hypot(rdx, rdy);
+          if (rDist > 0.08) {
+            isRuneWalking = true;
+            const step = Math.min(rDist, RUNECRAFTING_WALK_SPEED * retDt);
+            prevRw.x += (rdx / rDist) * step;
+            prevRw.y += (rdy / rDist) * step;
+            prevRw.dist += step;
+            runeWalkFrameIdx = Math.floor(prevRw.dist * 4.5) % PLAYER_WALK_POSES.length;
+            if (Math.abs(rdy) > Math.abs(rdx) * 1.25) {
+              runeWalkAimDeg = rdy > 0 ? 90 : -90;
+            } else if (Math.abs(rdx) > 0.02) {
+              facingLeft = rdx < 0;
+            }
+            runeWalkTile = { x: prevRw.x, y: prevRw.y };
+          } else {
+            this.playerRuneWalkPos.delete(p.id);
+          }
+        } else {
+          this.playerRuneWalkPos.delete(p.id);
+        }
       }
 
       const fishWaterTarget =
@@ -9971,11 +10102,15 @@ export class WorldRenderer {
       } else if (isChefWalking) {
         pose = walkPoses[chefWalkFrameIdx % walkPoses.length];
       } else if (activeNonFishSkill === 'smithing' && smithSpec) {
-        pose = isSmithWalking ? walkPoses[(smithWalkFrameIdx * 2) % walkPoses.length] : smithSpec.pose;
+        pose = isSmithWalking ? walkPoses[smithWalkFrameIdx % walkPoses.length] : smithSpec.pose;
+      } else if (isSmithWalking) {
+        pose = walkPoses[smithWalkFrameIdx % walkPoses.length];
       } else if (activeNonFishSkill === 'smithing') {
         pose = Math.floor(now / 320) % 2 === 0 ? 'skill_smith_raise' : 'skill_smith_strike';
       } else if (activeNonFishSkill === 'herblore' && herbSpec) {
-        pose = isHerbWalking ? walkPoses[(herbWalkFrameIdx * 2) % walkPoses.length] : herbSpec.pose;
+        pose = isHerbWalking ? walkPoses[herbWalkFrameIdx % walkPoses.length] : herbSpec.pose;
+      } else if (isHerbWalking) {
+        pose = walkPoses[herbWalkFrameIdx % walkPoses.length];
       } else if (activeNonFishSkill === 'herblore') {
         pose =
           p.skillAnimVariant === 'brew'
@@ -9986,7 +10121,9 @@ export class WorldRenderer {
               ? 'skill_forage_snip'
               : 'skill_forage_kneel';
       } else if (activeNonFishSkill === 'runecrafting' && runeSpec) {
-        pose = isRuneWalking ? walkPoses[(runeWalkFrameIdx * 2) % walkPoses.length] : runeSpec.pose;
+        pose = isRuneWalking ? walkPoses[runeWalkFrameIdx % walkPoses.length] : runeSpec.pose;
+      } else if (isRuneWalking) {
+        pose = walkPoses[runeWalkFrameIdx % walkPoses.length];
       } else if (activeNonFishSkill === 'runecrafting') {
         pose =
           isAttackAnim || (p.skillAnimVariant === 'imbue' && Math.floor(now / 360) % 2 === 1)
@@ -10017,16 +10154,23 @@ export class WorldRenderer {
       this.playerFacing8.set(p.id, playerFacing);
       const playerView5 = facing8ToView5(playerFacing.visual);
 
+      const isAnyCraftWalking = isChefWalking || isSmithWalking || isHerbWalking || isRuneWalking;
       const isAimingWeapon =
         !activeMount &&
         !activeFishingVis &&
         !isRemoteFishing &&
         !activeNonFishSkill &&
-        !isChefWalking &&
+        !isAnyCraftWalking &&
         (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
       let actionAimDeg: number | null = null;
       if (isChefWalking) {
         actionAimDeg = chefWalkAimDeg;
+      } else if (isSmithWalking) {
+        actionAimDeg = smithWalkAimDeg;
+      } else if (isHerbWalking) {
+        actionAimDeg = herbWalkAimDeg;
+      } else if (isRuneWalking) {
+        actionAimDeg = runeWalkAimDeg;
       } else if (!activeFishingVis && !isRemoteFishing && !activeNonFishSkill) {
         if (isAimingWeapon) {
           // Full 16-direction combat aim precision when swinging, firing bow, or casting spells!
@@ -12207,10 +12351,65 @@ export class WorldRenderer {
                 ctx.fill();
                 drawCallout(herbSpec.beatCallout, rimX, rimY - 20 - sp * 6, herbSpec.accentColor, Math.sin(sp * Math.PI) * 1.25);
               } else if (herbSpec.stage === 'cauldron_stir') {
-                // Swirling potion-colored effervescent bubbles & curling alchemical aroma ribbons!
+                // Live continuous circular oak ladle stirring directly INSIDE the cauldron's open brew rim!
+                const stir = computeCauldronStirGeometry(rimX, rimY, handPt.x, handPt.y, ts, now);
+                const cell = spriteDrawSize / 48;
+                const swirlRx = ts * 0.145;
+                const swirlRy = ts * 0.044;
+
+                // 1. Swirling potion vortex wake inside the cauldron rim trailing behind the submerged ladle bowl
+                for (let t = 4; t >= 1; t--) {
+                  const wakeAng = stir.stirAngle - t * 0.42;
+                  const wx = rimX + Math.cos(wakeAng) * swirlRx;
+                  const wy = rimY + Math.sin(wakeAng) * swirlRy;
+                  ctx.globalAlpha = (1 - t / 5) * 0.85;
+                  ctx.fillStyle = t <= 2 ? '#ffffff' : herbSpec.brewHi;
+                  ctx.fillRect(Math.round(wx - cell), Math.round(wy - cell * 0.5), Math.max(2, Math.round(cell * 2.2)), Math.max(1, Math.round(cell * 1.1)));
+                }
+
+                // 2. Pixel-crisp carved oak ladle shaft angling cleanly OVER the rim down into (tipX, tipY)
+                const shaftDist = Math.hypot(stir.tipX - stir.handleTopX, stir.tipY - stir.handleTopY);
+                const shaftSteps = Math.max(6, Math.ceil(shaftDist / Math.max(1, cell * 0.75)));
+                const outSz = Math.max(3, Math.round(cell * 2.5));
+                const coreSz = Math.max(2, Math.round(cell * 1.35));
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = '#1c140f';
+                for (let s = 0; s <= shaftSteps; s++) {
+                  const u = s / shaftSteps;
+                  const lx = stir.handleTopX + (stir.tipX - stir.handleTopX) * u;
+                  const ly = stir.handleTopY + (stir.tipY - stir.handleTopY) * u;
+                  ctx.fillRect(Math.round(lx - outSz * 0.5), Math.round(ly - outSz * 0.5), outSz, outSz);
+                }
+                for (let s = 0; s <= shaftSteps; s++) {
+                  const u = s / shaftSteps;
+                  const lx = stir.handleTopX + (stir.tipX - stir.handleTopX) * u;
+                  const ly = stir.handleTopY + (stir.tipY - stir.handleTopY) * u;
+                  ctx.fillStyle = '#7a4b26';
+                  ctx.fillRect(Math.round(lx - coreSz * 0.5), Math.round(ly - coreSz * 0.5), coreSz, coreSz);
+                  ctx.fillStyle = '#c88d55';
+                  ctx.fillRect(Math.round(lx - coreSz * 0.5), Math.round(ly - coreSz * 0.5), Math.max(1, Math.round(cell * 0.7)), Math.max(1, Math.round(cell * 0.7)));
+                }
+
+                // 3. Foaming potion-colored meniscus ring right where the ladle breaks the liquid surface!
+                ctx.globalAlpha = 0.96;
+                ctx.fillStyle = herbSpec.brewColor;
+                ctx.fillRect(Math.round(stir.tipX - cell * 2.4), Math.round(stir.tipY - cell * 0.4), Math.max(4, Math.round(cell * 4.8)), Math.max(2, Math.round(cell * 1.5)));
+                ctx.fillStyle = herbSpec.brewHi;
+                ctx.fillRect(Math.round(stir.tipX - cell * 1.8), Math.round(stir.tipY - cell * 0.7), Math.max(3, Math.round(cell * 3.6)), Math.max(1, Math.round(cell * 1.0)));
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(stir.tipX - cell * 0.8), Math.round(stir.tipY - cell * 0.6), Math.max(2, Math.round(cell * 1.6)), Math.max(1, Math.round(cell * 0.9)));
+
+                // 4. Foreground finger clasp wrapping cleanly around the oak handle at the hero's gripping wrist
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(Math.round(stir.gripX - cell * 1.3), Math.round(stir.gripY - cell * 1.1), Math.max(3, Math.round(cell * 2.6)), Math.max(3, Math.round(cell * 2.2)));
+                ctx.fillStyle = '#f2c6a0';
+                ctx.fillRect(Math.round(stir.gripX - cell * 0.85), Math.round(stir.gripY - cell * 0.65), Math.max(2, Math.round(cell * 1.7)), Math.max(2, Math.round(cell * 1.3)));
+
+                // 5. Rising potion-colored effervescent bubbles & curling alchemical aroma ribbons!
                 for (let b = 0; b < 6; b++) {
                   const bp = (now / 620 + b / 6) % 1;
-                  const bx = rimX + Math.cos(bp * Math.PI * 2 + b * 1.2) * 6;
+                  const bx = rimX + Math.cos(bp * Math.PI * 2 + b * 1.2) * (ts * 0.17);
                   const by = rimY - bp * ts * 0.62;
                   ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.92;
                   ctx.fillStyle = b % 3 === 0 ? herbSpec.brewColor : b % 3 === 1 ? herbSpec.brewHi : '#ffffff';
@@ -12219,9 +12418,14 @@ export class WorldRenderer {
                 drawCallout(herbSpec.beatCallout, rimX, rimY - 22 - Math.sin(sp * Math.PI) * 5, herbSpec.accentColor, 0.92);
               } else if (herbSpec.stage === 'vial_bottle') {
                 // Glowing liquid potion stream pouring into the glass crystal flask on the East Vial Rack!
-                const streamTopY = handPt.y + 1;
+                const cell = spriteDrawSize / 48;
+                const streamTopY = handPt.y + cell;
                 const streamH = Math.max(4, Math.round(vialY - streamTopY));
-                ctx.globalAlpha = 0.94;
+                ctx.globalAlpha = 0.95;
+                // Tint the hero's held crystal flask with the exact active potion color!
+                const flaskX = facingLeft ? offHandPt.x - cell * 6 : offHandPt.x + cell * 3;
+                ctx.fillStyle = herbSpec.brewColor;
+                ctx.fillRect(Math.round(flaskX), Math.round(offHandPt.y + cell), Math.max(2, Math.round(cell * 3)), Math.max(2, Math.round(cell * 3)));
                 ctx.fillStyle = herbSpec.brewColor;
                 ctx.fillRect(Math.round(vialX - 1), Math.round(streamTopY), 3, streamH);
                 ctx.fillStyle = herbSpec.brewHi;

@@ -51,6 +51,9 @@ export interface RunecraftingSpectacleFrame {
 
 const DEFAULT_RUNECRAFT_SPECTACLE_MS = 9000;
 
+/** Calm, measured ritual walking pace (tiles/sec) between Runic Altar pillars. */
+export const RUNECRAFTING_WALK_SPEED = 1.75;
+
 /**
  * Exact 1:1 pixel-aligned stand positions around the carved 44x44 Runic Altar & 4 corner runestones
  * (West Runestone Pillar at -0.44t | Altar Dais & Obelisk Crystal at 0.0t | East Runestone Pillar at +0.44t).

@@ -7,8 +7,10 @@ import {
   type ForgeStationTheme
 } from '../craftingStationArt';
 import {
+  computeCauldronStirGeometry,
   getCauldronWorkstationOffset,
   HERBLORE_SPECTACLE_ACTS,
+  HERBLORE_WALK_SPEED,
   resolveHerblorePalette,
   resolveHerbloreSpectacle
 } from '../herbloreSpectacle';
@@ -16,9 +18,15 @@ import {
   getRuneAltarWorkstationOffset,
   resolveRuneElementPalette,
   resolveRunecraftingSpectacle,
-  RUNECRAFTING_SPECTACLE_ACTS
+  RUNECRAFTING_SPECTACLE_ACTS,
+  RUNECRAFTING_WALK_SPEED
 } from '../runecraftingSpectacle';
-import { getFoundryWorkstationOffset, resolveSmithingSpectacle } from '../smithingSpectacle';
+import {
+  getFoundryWorkstationOffset,
+  resolveSmithingSpectacle,
+  SMITHING_WALK_SPEED_INDOOR,
+  SMITHING_WALK_SPEED_OUTDOOR
+} from '../smithingSpectacle';
 import { getKitchenWorkstationOffset, resolveCookingSpectacle } from '../cookingSpectacle';
 
 /** Converts a hero sprite body X (48x48, facing right) + station offset into tile offset from station center cx. */
@@ -172,22 +180,58 @@ describe('Pixel-aligned multi-station crafting choreography (Smithing, Cooking, 
 
     const grindHand = getSkillingHandAnchor('skill_brew_grind_b');
     const pestleX = heroToolWorldX(mortarStand.x, mortarStand.facingLeft, grindHand.mainHx + 4);
+    const pestleHeightPx = heroToolHeightAboveGroundPx(mortarStand.y, grindHand.mainHy + 3);
     expect(Math.abs(pestleX - anchors.mortar.x) * 32).toBeLessThanOrEqual(3);
+    // Pestle tip lands squarely inside the granite mortar bowl (14px top surface), not down on the wooden stump!
+    expect(pestleHeightPx).toBeGreaterThanOrEqual(13);
+    expect(pestleHeightPx).toBeLessThanOrEqual(17.5);
 
+    // Infuse hand stays cleanly ABOVE the cauldron rim (22px) so herbs rain down into the opening
+    const infuseHand = getSkillingHandAnchor('skill_brew_infuse');
+    expect(heroToolHeightAboveGroundPx(cauldronStand.y, infuseHand.mainHy)).toBeGreaterThan(
+      anchors.cauldronRim.yAbove * 32
+    );
+
+    // Live continuous cauldron stirring ladle sweeps 360° strictly inside the open cauldron rim (never missing the pot!)
+    const ts = 32;
+    const rimX = 160;
+    const rimY = 190 - anchors.cauldronRim.yAbove * ts;
     const stirHand = getSkillingHandAnchor('skill_brew_stir_a');
-    const ladleX = heroToolWorldX(cauldronStand.x, cauldronStand.facingLeft, stirHand.mainHx + 4);
-    expect(Math.abs(ladleX - anchors.cauldronRim.x) * 32).toBeLessThanOrEqual(3.5);
+    const stirHandWorldX = rimX + heroToolWorldX(cauldronStand.x, cauldronStand.facingLeft, stirHand.mainHx) * ts;
+    const stirHandWorldY = 190 - heroToolHeightAboveGroundPx(cauldronStand.y, stirHand.mainHy);
+    expect(stirHandWorldY).toBeLessThan(rimY); // Hand sits cleanly above the cauldron rim
+    for (let step = 0; step < 8; step++) {
+      const stir = computeCauldronStirGeometry(rimX, rimY, stirHandWorldX, stirHandWorldY, ts, step * 165);
+      expect(Math.abs(stir.tipX - rimX)).toBeLessThanOrEqual(ts * 0.16);
+      expect(Math.abs(stir.tipY - rimY)).toBeLessThanOrEqual(ts * 0.06);
+      expect(stir.gripY).toBeLessThan(rimY - ts * 0.05);
+      expect(stir.handleTopY).toBeLessThan(stir.gripY);
+    }
 
     const bottleHand = getSkillingHandAnchor('skill_brew_bottle');
     const flaskX = heroToolWorldX(vialStand.x, vialStand.facingLeft, bottleHand.mainHx + 4);
     expect(Math.abs(flaskX - anchors.vialRack.x) * 32).toBeLessThanOrEqual(3.5);
+    expect(heroToolHeightAboveGroundPx(vialStand.y, bottleHand.mainHy)).toBeGreaterThan(
+      anchors.vialRack.yAbove * 32 + 2
+    );
 
-    // Distinct authentic brew palettes per potion family
+    // Distinct authentic brew palettes per potion family (including Sapphire Potion by label or templateId!)
     expect(resolveHerblorePalette('greater_health_potion').paletteId).toBe('crimson_vitality');
     expect(resolveHerblorePalette('elixir_arcana').paletteId).toBe('azure_arcana');
+    expect(resolveHerblorePalette(null, 'Brewing Sapphire Potion').paletteId).toBe('azure_arcana');
     expect(resolveHerblorePalette('cleanse_draught').paletteId).toBe('glacial_purity');
     expect(resolveHerblorePalette('elixir_might').paletteId).toBe('amber_vigor');
     expect(resolveHerblorePalette('elixir_ironbark').paletteId).toBe('emerald_ward');
+
+    // Calm, natural artisan walking speeds across potion making, forging, and runecrafting
+    expect(HERBLORE_WALK_SPEED).toBeGreaterThanOrEqual(1.2);
+    expect(HERBLORE_WALK_SPEED).toBeLessThanOrEqual(1.75);
+    expect(SMITHING_WALK_SPEED_OUTDOOR).toBeGreaterThanOrEqual(1.4);
+    expect(SMITHING_WALK_SPEED_OUTDOOR).toBeLessThanOrEqual(2.0);
+    expect(SMITHING_WALK_SPEED_INDOOR).toBeGreaterThanOrEqual(1.8);
+    expect(SMITHING_WALK_SPEED_INDOOR).toBeLessThanOrEqual(2.35);
+    expect(RUNECRAFTING_WALK_SPEED).toBeGreaterThanOrEqual(1.4);
+    expect(RUNECRAFTING_WALK_SPEED).toBeLessThanOrEqual(1.9);
   });
 
   it('walks through all 6 Runecrafting Altar acts aligned to Dais and West/East Runestones with elemental palettes', () => {

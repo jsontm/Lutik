@@ -5293,7 +5293,7 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('smelter_1', makeBlastSmelter(1));
 
   // === SCULPTED 16-BIT ALCHEMIST CAULDRON OVER HEARTH EMBERS (36x36, 2 frames — flush stone fire-ring!) ===
-  const makeCauldron = (frame: 0 | 1) =>
+  const makeCauldron = (frame: 0 | 1, includeRestingLadle = true) =>
     applyPixelOutline(
       makeCanvas(36, 36, (ctx) => {
         // Flat grounded stone hearth ring & crackling embers down to row 33 (outline 34!)
@@ -5320,9 +5320,11 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
         px(ctx, 13, 11, '#4ade80', 10, 2);
         px(ctx, frame === 0 ? 14 : 18, 10, '#bbf7d0', 3, 2);
         px(ctx, frame === 0 ? 20 : 15, 11, '#86efac', 2, 2);
-        // Wooden stirring ladle angled out of the cauldron!
-        px(ctx, 21, 6, '#7a4b26', 2, 7);
-        px(ctx, 22, 4, '#a66b38', 2, 4);
+        if (includeRestingLadle) {
+          // Resting wooden stirring ladle angled out of the cauldron when idle
+          px(ctx, 21, 6, '#7a4b26', 2, 7);
+          px(ctx, 22, 4, '#a66b38', 2, 4);
+        }
         // Tiny corked ruby & sapphire potion vials resting flush on ground beside hearth
         px(ctx, 4, 28, '#ef4444', 3, 6);
         px(ctx, 5, 27, '#b8864d', 1, 1);
@@ -5333,8 +5335,10 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
       '#1c140f'
     );
 
-  obj.set('cauldron_0', makeCauldron(0));
-  obj.set('cauldron_1', makeCauldron(1));
+  obj.set('cauldron_0', makeCauldron(0, true));
+  obj.set('cauldron_1', makeCauldron(1, true));
+  obj.set('cauldron_active_0', makeCauldron(0, false));
+  obj.set('cauldron_active_1', makeCauldron(1, false));
 
   // === SCULPTED 16-BIT BOTANICAL HERB BUSHES (32x32 — rooted soil bed flush at row 29!) ===
   const makeHerbBush = (

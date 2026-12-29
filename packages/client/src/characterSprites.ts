@@ -298,23 +298,23 @@ export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
       // Snapping steel shears shut while offhand lifts a freshly snipped herb sprig!
       return { mainHx: shFX + 8, mainHy: shY + 4, offHx: shFX + 4, offHy: shY + 1 };
     case 'skill_brew_grind_a':
-      // Lifting carved stone pestle briskly above the apothecary mortar bowl
-      return { mainHx: shFX + 5, mainHy: shY - 3, offHx: shFX + 2, offHy: shY + 3 };
+      // Lifting carved stone pestle cleanly above the apothecary mortar bowl
+      return { mainHx: shFX + 5, mainHy: shY - 5, offHx: shFX + 2, offHy: shY + 1 };
     case 'skill_brew_grind_b':
-      // Crushing fragrant herbs firmly down inside the stone mortar bowl!
-      return { mainHx: shFX + 6, mainHy: shY + 3, offHx: shFX + 2, offHy: shY + 3 };
-    case 'skill_brew_infuse':
-      // Pinching & dropping crushed botanical herbs cleanly into the simmering cauldron rim
-      return { mainHx: shFX + 7, mainHy: shY - 4, offHx: shFX + 2, offHy: shY + 1 };
-    case 'skill_brew_stir_a':
-      // Leaning over cauldron sweeping long oak stirring ladle forward across brew rim
-      return { mainHx: shFX + 7, mainHy: shY - 2, offHx: shFX + 2, offHy: shY + 1 };
-    case 'skill_brew_stir_b':
-      // Swirling oak ladle smoothly back through bubbling cauldron elixir
-      return { mainHx: shFX + 4, mainHy: shY, offHx: cx + 2, offHy: shY + 1 };
-    case 'skill_brew_bottle':
-      // Ladling glowing finished elixir into a corked crystal flask on the East Vial Rack!
+      // Crushing fragrant herbs squarely inside the granite mortar bowl (height ~14.8px above ground!)
       return { mainHx: shFX + 6, mainHy: shY - 2, offHx: shFX + 2, offHy: shY + 1 };
+    case 'skill_brew_infuse':
+      // Holding crushed botanical herbs cleanly ABOVE the cauldron rim (25px) so herbs rain down inside!
+      return { mainHx: shFX + 7, mainHy: shY - 7, offHx: shFX + 2, offHy: shY - 2 };
+    case 'skill_brew_stir_a':
+      // Two-handed over-the-rim oak ladle grip leaning cleanly above the bubbling cauldron opening
+      return { mainHx: shFX + 7, mainHy: shY - 7, offHx: shFX + 3, offHy: shY - 4 };
+    case 'skill_brew_stir_b':
+      // Returning the upper oak ladle handle across the near side of the open cauldron mouth
+      return { mainHx: shFX + 5, mainHy: shY - 6, offHx: shFX + 2, offHy: shY - 3 };
+    case 'skill_brew_bottle':
+      // Pouring glowing finished elixir cleanly from ABOVE the crystal flasks on the East Vial Rack!
+      return { mainHx: shFX + 6, mainHy: shY - 4, offHx: shFX + 2, offHy: shY - 1 };
     case 'skill_brew_reveal':
       // Proudly hoisting the sparkling freshly bottled potion/elixir aloft!
       return { mainHx: shFX + 6, mainHy: shY - 5, offHx: shFX + 1, offHy: shY - 3 };
@@ -2383,8 +2383,8 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
       };
     case 'skill_brew_stir_a':
       return {
-        dip: 1,
-        shiftX: 1,
+        dip: 0,
+        shiftX: 2,
         twist: 1,
         capeFlare: 0,
         isAttackPose: false,
@@ -2402,8 +2402,8 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
       };
     case 'skill_brew_stir_b':
       return {
-        dip: 1,
-        shiftX: 0,
+        dip: 0,
+        shiftX: 1,
         twist: -1,
         capeFlare: 0,
         isAttackPose: false,
@@ -8563,11 +8563,11 @@ function drawSkillingProp(
   }
 
   if (pose === 'skill_brew_grind_a' || pose === 'skill_brew_grind_b') {
-    // Carved granite apothecary pestle crushing fresh herbs inside the stone mortar bowl!
+    // Carved granite apothecary pestle crushing fresh herbs squarely inside the stone mortar bowl!
     const down = pose === 'skill_brew_grind_b';
-    pxLine(ctx, hx, hy - 1, hx + (down ? 4 : 3), hy + (down ? 5 : 2), '#64748b');
-    pxLine(ctx, hx + 1, hy - 1, hx + (down ? 5 : 4), hy + (down ? 4 : 1), '#cbd5e1');
-    px(ctx, hx + (down ? 3 : 2), hy + (down ? 4 : 1), '#94a3b8', 3, 2);
+    pxLine(ctx, hx, hy - 2, hx + (down ? 4 : 3), hy + (down ? 3 : 1), '#64748b');
+    pxLine(ctx, hx + 1, hy - 2, hx + (down ? 5 : 4), hy + (down ? 2 : 0), '#cbd5e1');
+    px(ctx, hx + (down ? 3 : 2), hy + (down ? 2 : 0), '#94a3b8', 3, 2);
     // Offhand steadying fresh green herbs beside the mortar rim
     px(ctx, offHx + 1, offHy - 1, '#22c55e', 3, 2);
     px(ctx, offHx + 2, offHy - 2, '#86efac', 2, 1);
@@ -8575,7 +8575,7 @@ function drawSkillingProp(
   }
 
   if (pose === 'skill_brew_infuse') {
-    // Pinching & dropping shimmering botanical herb dust cleanly over the cauldron rim!
+    // Pinching & dropping shimmering botanical herb dust cleanly down from above the cauldron rim!
     px(ctx, offHx, offHy - 1, '#64748b', 5, 3); // small herb dish
     px(ctx, offHx + 1, offHy - 1, '#4ade80', 3, 1);
     px(ctx, hx + 1, hy, '#86efac', 3, 2);
@@ -8584,22 +8584,17 @@ function drawSkillingProp(
   }
 
   if (pose === 'skill_brew_stir_a' || pose === 'skill_brew_stir_b') {
-    // Long carved oak stirring ladle dipping cleanly down into the cauldron brew!
-    const tipX = pose === 'skill_brew_stir_a' ? hx + 6 : hx + 3;
-    const tipY = pose === 'skill_brew_stir_a' ? hy + 5 : hy + 6;
-    pxLine(ctx, hx - 2, hy - 3, tipX, tipY, '#7a4b26');
-    pxLine(ctx, hx - 1, hy - 3, tipX + 1, tipY - 1, '#b8824a');
-    px(ctx, tipX - 1, tipY - 1, '#4ade80', 4, 2);
-    px(ctx, tipX, tipY - 1, '#fef9c3', 2, 1);
+    // The live continuous circular oak stirring ladle is rendered in renderer.ts locked directly
+    // from the hero's gripping hand right down into the active cauldron's glowing rim (tinted to the exact potion)!
     return;
   }
 
   if (pose === 'skill_brew_bottle') {
-    // Brass alchemy funnel & crystal glass flask filling at the East Vial Rack!
+    // Brass alchemy funnel & clear crystal glass flask filling cleanly at the East Vial Rack!
     pxLine(ctx, hx - 1, hy - 2, hx + 5, hy + 1, '#b45309');
     px(ctx, hx + 4, hy, '#f59e0b', 3, 2);
     px(ctx, offHx + 3, offHy - 1, '#e0f2fe', 3, 5);
-    px(ctx, offHx + 3, offHy + 1, '#4ade80', 3, 3);
+    px(ctx, offHx + 3, offHy + 1, '#bae6fd', 3, 3);
     px(ctx, offHx + 4, offHy - 2, '#b8864d', 1, 1);
     return;
   }

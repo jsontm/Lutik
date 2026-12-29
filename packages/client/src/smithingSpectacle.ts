@@ -92,6 +92,10 @@ export interface SmithingSpectacleFrame {
 
 const DEFAULT_SMITH_SPECTACLE_MS = 11200;
 
+/** Calm, natural blacksmith walking pace (tiles/sec) between foundry workstations. */
+export const SMITHING_WALK_SPEED_OUTDOOR = 1.85;
+export const SMITHING_WALK_SPEED_INDOOR = 2.2;
+
 /**
  * Maps each foundry workstation ('furnace' | 'mold' | 'anvil' | 'armor_bench' | 'quench' | 'grindstone' | 'bench')
  * to exact 1:1 pixel-aligned tile-space stand positions & facing directions derived from `getForgeStationAnchors`.

@@ -14245,13 +14245,7 @@ export class GameWorld {
     this.cancelActiveSkilling(sp, true);
     this.clearTarget(sp);
 
-    // Gently line hero up onto the front foundry brick apron so the walk-around spectacle starts cleanly!
-    const alignX = Math.max(nearAnvil.x - 1.0, Math.min(nearAnvil.x + 1.0, sp.state.x));
-    const alignY = nearAnvil.y + 1.18;
-    if (isBoxWalkable(zone.map, alignX, alignY)) {
-      sp.state.x = alignX;
-      sp.state.y = alignY;
-    }
+    // Start forging smoothly from wherever the player stands around the forge (never shove them downward!)
     this.setPlayerAim(sp, nearAnvil.x - sp.state.x, nearAnvil.y - sp.state.y);
 
     const smithStats = computePlayerStats(sp.state, nowMs);
@@ -14342,13 +14336,7 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, true);
     this.clearTarget(sp);
-    // Gently align hero onto the front cauldron work lane so the Mortar -> Cauldron -> Vial Rack choreography starts cleanly!
-    const brewAlignX = Math.max(nearStation.x - 0.65, Math.min(nearStation.x + 0.65, sp.state.x));
-    const brewAlignY = nearStation.y + 1.12;
-    if (isBoxWalkable(zone.map, brewAlignX, brewAlignY)) {
-      sp.state.x = brewAlignX;
-      sp.state.y = brewAlignY;
-    }
+    // Start brewing smoothly from wherever the player stands around the cauldron (never shove them downward!)
     this.setPlayerAim(sp, nearStation.x - sp.state.x, nearStation.y - sp.state.y);
 
     const brewStats = computePlayerStats(sp.state, nowMs);
@@ -14439,13 +14427,7 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, true);
     this.clearTarget(sp);
-    // Gently align hero onto the front altar terrace so the 6-act Runic Attunement ritual starts cleanly!
-    const runeAlignX = Math.max(nearAltar.x - 0.65, Math.min(nearAltar.x + 0.65, sp.state.x));
-    const runeAlignY = nearAltar.y + 1.12;
-    if (isBoxWalkable(zone.map, runeAlignX, runeAlignY)) {
-      sp.state.x = runeAlignX;
-      sp.state.y = runeAlignY;
-    }
+    // Start Runecrafting smoothly from wherever the player stands around the altar (never shove them downward!)
     this.setPlayerAim(sp, nearAltar.x - sp.state.x, nearAltar.y - sp.state.y);
 
     const rcStats = computePlayerStats(sp.state, nowMs);

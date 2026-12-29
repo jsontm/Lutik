@@ -57,6 +57,58 @@ export interface HerbloreSpectacleFrame {
 
 const DEFAULT_HERBLORE_SPECTACLE_MS = 9200;
 
+/** Calm, unhurried apothecary walking pace (tiles/sec) between Mortar, Cauldron, and Vial Rack. */
+export const HERBLORE_WALK_SPEED = 1.5;
+
+export interface CauldronStirGeometry {
+  /** Ladle bowl tip submerged inside the open cauldron liquid mouth */
+  tipX: number;
+  tipY: number;
+  /** Animated gripping hand position smoothly orbiting the upper oak ladle handle */
+  gripX: number;
+  gripY: number;
+  /** Upper wooden handle butt extending just above the hero's gripping hand */
+  handleTopX: number;
+  handleTopY: number;
+  /** Current continuous elliptical swirl phase (radians) */
+  stirAngle: number;
+}
+
+/**
+ * Computes exact pixel-locked geometry for the oak stirring ladle plunging OVER the cauldron rim
+ * and swirling continuously inside the open bubbling potion surface `(rimX, rimY)`.
+ */
+export function computeCauldronStirGeometry(
+  rimX: number,
+  rimY: number,
+  handX: number,
+  handY: number,
+  ts: number,
+  nowMs: number
+): CauldronStirGeometry {
+  const stirAngle = nowMs / 210;
+  // Elliptical swirl track strictly inside the open cauldron mouth (7px liquid radius at 32px tile)
+  const swirlRx = ts * 0.14;
+  const swirlRy = ts * 0.042;
+  const tipX = rimX + Math.cos(stirAngle) * swirlRx;
+  const tipY = rimY + Math.sin(stirAngle) * swirlRy;
+
+  // Keep the gripping hand locked cleanly to the hero's wrist above the rim while orbiting gently in sync!
+  const orbitX = Math.cos(stirAngle) * ts * 0.045;
+  const orbitY = Math.sin(stirAngle) * ts * 0.022;
+  const gripX = handX + orbitX;
+  const gripY = Math.min(rimY - ts * 0.09, handY) + orbitY;
+
+  const dx = gripX - tipX;
+  const dy = gripY - tipY;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const topExt = ts * 0.14;
+  const handleTopX = gripX + (dx / len) * topExt;
+  const handleTopY = gripY + (dy / len) * topExt;
+
+  return { tipX, tipY, gripX, gripY, handleTopX, handleTopY, stirAngle };
+}
+
 /**
  * Exact 1:1 pixel-aligned stand positions around the 3-workstation Alchemy Cauldron layout
  * (West Stone Mortar at -0.88t | Center Bubbling Cauldron at 0.0t | East Glass Vial Rack at +0.88t).
@@ -69,8 +121,8 @@ export function getCauldronWorkstationOffset(
       // Stand just right of the West Mortar pedestal facing left so pestle lands directly in the mortar bowl!
       return { x: -0.34, y: 0.1, facingLeft: true };
     case 'cauldron':
-      // Stand flush left of the bubbling iron cauldron facing right so herb drops & oak ladle land inside the rim!
-      return { x: -0.52, y: 0.1, facingLeft: false };
+      // Stand flush left of the bubbling iron cauldron facing right so herb drops & swirling ladle reach cleanly over the rim!
+      return { x: -0.56, y: 0.1, facingLeft: false };
     case 'vial_rack':
       // Stand flush left of the East Vial Rack facing right so funnel & ladle fill the center glass flask!
       return { x: 0.34, y: 0.1, facingLeft: false };
@@ -94,7 +146,7 @@ export function resolveHerblorePalette(itemId?: string | null, label?: string | 
       accentColor: '#f87171'
     };
   }
-  if (/(mana|azure|astral|arcana|scholar)/.test(probe)) {
+  if (/(mana|sapphire|azure|astral|arcana|scholar)/.test(probe)) {
     return {
       paletteId: 'azure_arcana',
       brewColor: '#38bdf8',
@@ -157,7 +209,7 @@ export const HERBLORE_SPECTACLE_ACTS: HerbloreSpectacleAct[] = [
   {
     stage: 'cauldron_infuse',
     station: 'cauldron',
-    endFrac: 0.42,
+    endFrac: 0.41,
     beatMs: 420,
     pillTemplate: 'Infusing crushed herbs for {item}!',
     callout: 'INFUSE!',
@@ -166,8 +218,8 @@ export const HERBLORE_SPECTACLE_ACTS: HerbloreSpectacleAct[] = [
   {
     stage: 'cauldron_stir',
     station: 'cauldron',
-    endFrac: 0.72,
-    beatMs: 340,
+    endFrac: 0.7,
+    beatMs: 360,
     pillTemplate: 'Simmering & stirring {item}!',
     callout: 'SIMMER!',
     badgeLabel: 'Cauldron'
@@ -175,7 +227,7 @@ export const HERBLORE_SPECTACLE_ACTS: HerbloreSpectacleAct[] = [
   {
     stage: 'vial_bottle',
     station: 'vial_rack',
-    endFrac: 0.88,
+    endFrac: 0.89,
     beatMs: 420,
     pillTemplate: 'Bottling {item} into crystal flask!',
     callout: 'BOTTLED!',
