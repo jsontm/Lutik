@@ -588,11 +588,78 @@ class RetroAudio {
     this.beepAt(this.jitter(680), 0.07, 'triangle', 0.06, 980, 0, spatial);
   }
 
-  playLevelUp(): void {
-    const notes = [440, 554, 659, 880];
-    notes.forEach((n, i) => {
-      this.beepAt(n, 0.13, 'triangle', 0.07, undefined, i * 0.085);
-    });
+  private playFireworkPopAt(
+    delaySec: number,
+    sparkleFreq: number,
+    gainScale: number,
+    spatial?: SpatialCoords
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const { pan, atten } = computeSpatialMix(spatial);
+    const out = this.getOutputNode(ctx, pan);
+    const burstAt = ctx.currentTime + Math.max(0, delaySec);
+
+    // Subtle rising rocket whistle right before detonation
+    const whistleStart = Math.max(0, delaySec - 0.14);
+    this.beepAt(680, 0.12, 'sine', 0.015 * gainScale, 1340, whistleStart, spatial);
+
+    // Crisp airy firework pop via short bandpass-filtered noise burst
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1450, burstAt);
+    filter.frequency.exponentialRampToValueAtTime(520, burstAt + 0.08);
+    filter.Q.setValueAtTime(1.15, burstAt);
+    const nGain = ctx.createGain();
+    const peak = Math.max(0.002, 0.055 * gainScale * atten);
+    nGain.gain.setValueAtTime(peak, burstAt);
+    nGain.gain.exponentialRampToValueAtTime(0.0008, burstAt + 0.085);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(out);
+    noise.start(burstAt);
+    noise.stop(burstAt + 0.09);
+
+    // Sparkling crackle chimes fluttering right after the pop
+    this.beepAt(sparkleFreq, 0.085, 'sine', 0.026 * gainScale, sparkleFreq * 1.18, delaySec + 0.01, spatial);
+    this.beepAt(sparkleFreq * 1.25, 0.075, 'triangle', 0.02 * gainScale, sparkleFreq * 1.48, delaySec + 0.055, spatial);
+  }
+
+  playLevelUp(variant: 'grand' | 'skill' = 'grand', spatial?: SpatialCoords): void {
+    const key = variant === 'grand' ? 'levelup_grand' : 'levelup_skill';
+    if (!this.canPlay(key, 120)) return;
+    if (variant === 'grand') {
+      // Triumphant radiant arpeggio + warm harmonic foundation + high starlight shimmer
+      const lead = [440, 554.37, 659.25, 880];
+      const harmony = [220, 329.63, 440, 554.37];
+      lead.forEach((n, i) => {
+        const at = i * 0.085;
+        const dur = i === lead.length - 1 ? 0.34 : 0.14;
+        this.beepAt(n, dur, 'triangle', 0.072, undefined, at, spatial);
+        this.beepAt(harmony[i], dur * 1.1, 'sine', 0.04, undefined, at, spatial);
+      });
+      // Sunbeam landing shimmer chord
+      this.beepAt(1318.5, 0.28, 'sine', 0.028, 1760, 0.26, spatial);
+      // Three subtle firework bursts timed with the overhead visual rockets (2450ms * 0.16 / 0.27 / 0.42)
+      this.playFireworkPopAt(0.39, 1568, 0.82, spatial);
+      this.playFireworkPopAt(0.66, 1760, 0.9, spatial);
+      this.playFireworkPopAt(1.03, 2093, 1.05, spatial);
+    } else {
+      // Crisp celebratory skill level-up chime + 2 overhead firework pops (2050ms * 0.18 / 0.34)
+      const lead = [392, 493.88, 587.33, 783.99];
+      lead.forEach((n, i) => {
+        const at = i * 0.078;
+        const dur = i === lead.length - 1 ? 0.26 : 0.12;
+        this.beepAt(n, dur, 'triangle', 0.064, undefined, at, spatial);
+        if (i === lead.length - 1) {
+          this.beepAt(587.33, 0.26, 'sine', 0.032, undefined, at, spatial);
+        }
+      });
+      this.playFireworkPopAt(0.37, 1480, 0.72, spatial);
+      this.playFireworkPopAt(0.7, 1760, 0.82, spatial);
+    }
   }
 
   playUpgrade(success: boolean): void {

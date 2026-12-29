@@ -65,6 +65,13 @@ import {
 } from '@lutik/shared';
 import { drawArchwayOverhead, drawArchwayPillars } from './archwayRenderer';
 import { renderBuildingInteriorArchitecture } from './interiorArchitecture';
+import {
+  classifyLevelUpCelebration,
+  drawLevelUpGroundPass,
+  drawLevelUpOverheadPass,
+  hashCelebrationSeed,
+  type ActiveLevelUpCelebration
+} from './levelUpCelebration';
 import { resolveGatherSwingVisual, type WoodcutSwingVisual } from './woodcutAnimation';
 import {
   drawLivingActivityMicroFx,
@@ -966,6 +973,8 @@ export class WorldRenderer {
   private readonly groundDecals: GroundDecal[] = [];
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
+  private readonly levelUpCelebrations: ActiveLevelUpCelebration[] = [];
+  private readonly framePlayerAnchors = new Map<string, { cx: number; footY: number }>();
   private readonly chatBubbles = new Map<string, ActiveChatBubble>();
   private readonly emotes = new Map<string, ActiveEmoteBubble>();
   private readonly seenLootIds = new Set<string>();
@@ -1925,6 +1934,15 @@ export class WorldRenderer {
     this.exploredRiftLastPy = -999;
     this.groundDecals.length = 0;
     this.trails.length = 0;
+    for (let i = this.levelUpCelebrations.length - 1; i >= 0; i--) {
+      const cel = this.levelUpCelebrations[i];
+      if (this.self && cel.trackedPlayerId === this.self.id) {
+        cel.worldX = x;
+        cel.worldY = y;
+      } else {
+        this.levelUpCelebrations.splice(i, 1);
+      }
+    }
     this.localStickVx = 0;
     this.localStickVy = 0;
     this.predictedStickVx = 0;
@@ -2065,6 +2083,69 @@ export class WorldRenderer {
                         ? 45
                         : 0
             : 0;
+      const levelUpSpec = classifyLevelUpCelebration(ev);
+      if (levelUpSpec) {
+        let trackedPlayerId: string | null = ev.sourcePlayerId ?? ev.targetPlayerId ?? null;
+        if (!trackedPlayerId && this.snapshot) {
+          let bestDist = 1.05;
+          for (const p of this.snapshot.players) {
+            const d = Math.hypot(p.x - ev.toX, p.y - ev.toY);
+            if (d <= bestDist) {
+              bestDist = d;
+              trackedPlayerId = p.id;
+            }
+          }
+        }
+        if (!trackedPlayerId && this.self && Math.hypot(this.self.x - ev.toX, this.self.y - ev.toY) <= 1.05) {
+          trackedPlayerId = this.self.id;
+        }
+
+        let stackedCount = 0;
+        let suppressBeam = false;
+        for (const existing of this.levelUpCelebrations) {
+          if (now - existing.createdAt >= existing.durationMs * 0.72) continue;
+          const sameTarget =
+            (trackedPlayerId && existing.trackedPlayerId === trackedPlayerId) ||
+            Math.hypot(existing.worldX - ev.toX, existing.worldY - ev.toY) <= 0.65;
+          if (!sameTarget) continue;
+          stackedCount += 1;
+          if (!existing.suppressBeam) {
+            if (levelUpSpec.tier === 'grand' && existing.tier === 'skill') {
+              existing.suppressBeam = true;
+            } else {
+              suppressBeam = true;
+            }
+          }
+        }
+
+        this.levelUpCelebrations.push({
+          ...levelUpSpec,
+          id: ev.id,
+          trackedPlayerId,
+          worldX: ev.toX,
+          worldY: ev.toY,
+          createdAt: now,
+          seed: hashCelebrationSeed(`${ev.id}:${ev.text ?? ''}`),
+          bannerYOffsetPx: stackedCount * 22,
+          suppressBeam
+        });
+        if (this.levelUpCelebrations.length > 16) {
+          this.levelUpCelebrations.splice(0, this.levelUpCelebrations.length - 16);
+        }
+
+        const isNearSelf =
+          !this.self ||
+          trackedPlayerId === this.self.id ||
+          Math.hypot(this.self.x - ev.toX, this.self.y - ev.toY) <= 8;
+        if (isNearSelf) {
+          this.triggerCameraShake(
+            levelUpSpec.tier === 'grand' ? 3.1 : 1.7,
+            levelUpSpec.tier === 'grand' ? 165 : 105
+          );
+        }
+        continue;
+      }
+
       this.effects.push({ ...ev, createdAt: now, durationMs, delayMs });
       if (this.effects.length > 120) {
         this.effects.splice(0, this.effects.length - 120);
@@ -9165,6 +9246,7 @@ export class WorldRenderer {
     }
 
     // Players: Only Wizard floats; Knight & Ranger plant their boots flush on the ground with a 4-frame walk cycle!
+    this.framePlayerAnchors.clear();
     const localStickMoving = Math.hypot(this.localStickVx, this.localStickVy) >= 0.05;
     for (const p of this.snapshot.players) {
       const isSelf = p.id === this.self.id;
@@ -10062,6 +10144,10 @@ export class WorldRenderer {
       const gatherLeanY = gatherSwingVis ? gatherSwingVis.leanYPx : 0;
       const heroBaseX = (craftWalkTile ? craftWalkTile.x * ts : px) + gatherLeanX;
       const heroBaseY = (craftWalkTile ? craftWalkTile.y * ts : py) + gatherLeanY;
+      this.framePlayerAnchors.set(p.id, {
+        cx: heroBaseX + ts * 0.5,
+        footY: heroBaseY + ts * 0.96
+      });
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =
         (isWizard
@@ -13830,6 +13916,25 @@ export class WorldRenderer {
       }
     }
 
+    // Ground-level celebration pools & expanding rings directly underneath characters
+    if (this.levelUpCelebrations.length > 0) {
+      for (let i = this.levelUpCelebrations.length - 1; i >= 0; i--) {
+        const cel = this.levelUpCelebrations[i];
+        if (now - cel.createdAt >= cel.durationMs) {
+          this.levelUpCelebrations.splice(i, 1);
+          continue;
+        }
+        const anchor = cel.trackedPlayerId ? this.framePlayerAnchors.get(cel.trackedPlayerId) : undefined;
+        if (anchor) {
+          cel.worldX = anchor.cx / ts - 0.5;
+          cel.worldY = anchor.footY / ts - 0.96;
+        }
+        const cx = anchor ? anchor.cx : (cel.worldX + 0.5) * ts;
+        const footY = anchor ? anchor.footY : (cel.worldY + 0.96) * ts;
+        drawLevelUpGroundPass(ctx, cel, cx, footY, ts, now);
+      }
+    }
+
     // Draw all standing world objects & entities in crisp 2.5D depth order
     yItems.sort((a, b) => a.sortY - b.sortY);
     for (const item of yItems) {
@@ -15526,6 +15631,15 @@ export class WorldRenderer {
             this.drawFloatingText(ctx, rawText, x, y, fx.color, 1 - t * 0.85, fontSize);
           }
         }
+      }
+    }
+
+    if (this.levelUpCelebrations.length > 0) {
+      for (const cel of this.levelUpCelebrations) {
+        const anchor = cel.trackedPlayerId ? this.framePlayerAnchors.get(cel.trackedPlayerId) : undefined;
+        const cx = anchor ? anchor.cx : (cel.worldX + 0.5) * ts;
+        const footY = anchor ? anchor.footY : (cel.worldY + 0.96) * ts;
+        drawLevelUpOverheadPass(ctx, cel, cx, footY, ts, now);
       }
     }
 

@@ -116,6 +116,7 @@ import {
   type ZoneSnapshot
 } from '@lutik/shared';
 import { Capacitor } from '@capacitor/core';
+import { classifyLevelUpCelebration } from './levelUpCelebration';
 import {
   ApiError,
   fetchServerConfig,
@@ -4386,15 +4387,24 @@ network.subscribe((msg: ServerMessage) => {
         const spatial = selfPlayer
           ? { worldX: e.toX, worldY: e.toY, listenerX: selfPlayer.x, listenerY: selfPlayer.y }
           : undefined;
-        if (e.kind === 'levelup') {
-          audio.playLevelUp();
+        const celSpec = classifyLevelUpCelebration(e);
+        if (celSpec) {
+          const isNearOrSelf =
+            !selfPlayer || Math.hypot(e.toX - selfPlayer.x, e.toY - selfPlayer.y) <= 2.2;
+          if (isNearOrSelf) {
+            audio.playLevelUp(celSpec.tier);
+            hapticNotify(celSpec.tier === 'grand');
+          } else if (spatial) {
+            audio.playLevelUp(celSpec.tier, spatial);
+          }
+        } else if (e.kind === 'levelup') {
+          audio.playLevelUp('skill', spatial);
           hapticNotify(true);
         } else if (e.kind === 'skillup') {
           if (e.color === '#a78bfa' && e.text?.startsWith('+')) {
             audio.playRuneAttune(spatial);
           } else {
-            audio.playLevelUp();
-            hapticNotify(true);
+            audio.playLoot(spatial);
           }
         } else if (e.kind === 'miss') {
           audio.playMiss(spatial);
