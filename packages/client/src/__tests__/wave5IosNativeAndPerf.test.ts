@@ -176,6 +176,20 @@ describe('Wave 5 — iOS Native Polish, Jetsam Memory Protection & Touch Ergonom
       expect(html).toContain('media="print"');
       expect(html).toContain('onload="this.media=\'all\'"');
       expect(html).toContain('<noscript>');
+
+      const entitlements = readFileSync(resolve(iosAppDir, 'App.entitlements'), 'utf8');
+      expect(entitlements.startsWith('<?xml')).toBe(true);
+      expect(entitlements).toContain('com.apple.developer.applesignin');
+
+      const iosWorkflow = readFileSync(resolve(clientRoot, '../../.github/workflows/deploy-ios.yml'), 'utf8');
+      expect(iosWorkflow).toContain('runs-on: macos-latest');
+      expect(iosWorkflow).toContain('CODE_SIGNING_ALLOWED=NO');
+      expect(iosWorkflow).toContain('packages/client/ios/App/App/App.entitlements');
+      expect(iosWorkflow).toContain('<string>app-store-connect</string>');
+      expect(iosWorkflow).toContain('<string>upload</string>');
+      expect(iosWorkflow).toContain('plutil -lint');
+      expect(iosWorkflow).toContain('-allowProvisioningUpdates');
+      expect(iosWorkflow).toContain('if: always()');
     });
   });
 
