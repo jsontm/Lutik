@@ -59,6 +59,10 @@ import {
   buildZoneWaterFishEcosystem,
   stepWaterFishEcosystem
 } from '../waterFishEcosystem';
+import {
+  resolveWoodcutSwingVisual,
+  WOODCUT_ATTACK_WINDOW_MS
+} from '../woodcutAnimation';
 
 describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Living Water Schools', () => {
   it('progresses deterministically through draw_rod, bait, cast_back, cast_fwd, and species-flavored wait nibbles', () => {
@@ -430,7 +434,9 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
 
   it('defines articulated poses and finite hand anchors for every non-fishing life skill', () => {
     const toolSwingPoses: CharacterPose[] = [
+      'skill_chop_ready',
       'skill_chop_windup',
+      'skill_chop_swing',
       'skill_chop_hit',
       'skill_mine_raise',
       'skill_mine_strike'
@@ -493,10 +499,38 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     }
     expect(isSkillingPose('idle')).toBe(false);
     expect(isSkillingPose('fish_wait')).toBe(false);
-    // Chop hit drives main hand noticeably lower/forward than chop windup
-    expect(getSkillingHandAnchor('skill_chop_hit').mainHy).toBeGreaterThan(
+    // Chop hit drives main hand noticeably lower/forward than chop windup, with swing sweeping between them!
+    expect(getSkillingHandAnchor('skill_chop_swing').mainHy).toBeGreaterThan(
       getSkillingHandAnchor('skill_chop_windup').mainHy
     );
+    expect(getSkillingHandAnchor('skill_chop_hit').mainHy).toBeGreaterThan(
+      getSkillingHandAnchor('skill_chop_swing').mainHy
+    );
+    // 4-phase Woodcutting choreography: ready -> windup -> swing (with cleave arc) -> hit (with impact burst & forward lean) -> ready -> windup
+    const initReady = resolveWoodcutSwingVisual({ serverNow: 1000, sessionElapsedMs: 100 });
+    expect(initReady.pose).toBe('skill_chop_ready');
+    const initWindup = resolveWoodcutSwingVisual({ serverNow: 1400, sessionElapsedMs: 500 });
+    expect(initWindup.pose).toBe('skill_chop_windup');
+    expect(initWindup.leanTowardTrunkPx).toBeLessThan(0);
+
+    const strikeUntil = 2000 + WOODCUT_ATTACK_WINDOW_MS;
+    const midSwing = resolveWoodcutSwingVisual({ serverNow: 2040, attackAnimUntil: strikeUntil, sessionElapsedMs: 1000 });
+    expect(midSwing.pose).toBe('skill_chop_swing');
+    expect(midSwing.cleaveArcAlpha).toBeGreaterThan(0.5);
+    expect(midSwing.leanTowardTrunkPx).toBeGreaterThan(0);
+
+    const trunkHit = resolveWoodcutSwingVisual({ serverNow: 2150, attackAnimUntil: strikeUntil, sessionElapsedMs: 1110 });
+    expect(trunkHit.pose).toBe('skill_chop_hit');
+    expect(trunkHit.isImpacting).toBe(true);
+    expect(trunkHit.impactProgress).toBeGreaterThan(0);
+    expect(trunkHit.leanTowardTrunkPx).toBeGreaterThan(midSwing.leanTowardTrunkPx);
+
+    const pullBack = resolveWoodcutSwingVisual({ serverNow: strikeUntil + 120, attackAnimUntil: strikeUntil, sessionElapsedMs: 1500 });
+    expect(pullBack.pose).toBe('skill_chop_ready');
+
+    const nextWindup = resolveWoodcutSwingVisual({ serverNow: strikeUntil + 600, attackAnimUntil: strikeUntil, sessionElapsedMs: 2000 });
+    expect(nextWindup.pose).toBe('skill_chop_windup');
+    expect(nextWindup.leanTowardTrunkPx).toBeLessThan(0);
     // Mine strike drives main hand noticeably lower/forward than mine raise
     expect(getSkillingHandAnchor('skill_mine_strike').mainHy).toBeGreaterThan(
       getSkillingHandAnchor('skill_mine_raise').mainHy

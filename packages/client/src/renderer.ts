@@ -65,6 +65,7 @@ import {
 } from '@lutik/shared';
 import { drawArchwayOverhead, drawArchwayPillars } from './archwayRenderer';
 import { renderBuildingInteriorArchitecture } from './interiorArchitecture';
+import { resolveWoodcutSwingVisual, type WoodcutSwingVisual } from './woodcutAnimation';
 import {
   drawLivingActivityMicroFx,
   getLivingActorsForZone,
@@ -1045,6 +1046,8 @@ export class WorldRenderer {
   private readonly nodePrevHp = new Map<string, { hp: number; depleted: boolean; speciesKey: string }>();
   private readonly nodeHitShake = new Map<string, { at: number; dir: number; kind: 'tree' | 'ore' | 'herb' | 'essence' }>();
   private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
+  private readonly treeChopNotchHits = new Map<string, { count: number; dir: number; lastAt: number }>();
+  private readonly woodcutSessionStart = new Map<string, { nodeId: string; startedAt: number }>();
   private nodeTrackingZoneId = '';
   private darkMaskCanvas: HTMLCanvasElement | null = null;
   private readonly npcLiveStates = new Map<
@@ -1330,6 +1333,8 @@ export class WorldRenderer {
       this.nodePrevHp.clear();
       this.nodeHitShake.clear();
       this.fellingTrees.clear();
+      this.treeChopNotchHits.clear();
+      this.woodcutSessionStart.clear();
     }
     for (const node of snapshot.resourceNodes) {
       if (
@@ -2027,9 +2032,10 @@ export class WorldRenderer {
             Math.abs(n.y - ev.toY) < 0.6
         );
         if (hitNode) {
+          const hitDir = ev.fromX <= hitNode.x ? 1 : -1;
           this.nodeHitShake.set(hitNode.id, {
             at: now,
-            dir: ev.fromX <= hitNode.x ? 1 : -1,
+            dir: hitDir,
             kind:
               hitNode.kind === 'tree'
                 ? 'tree'
@@ -2039,6 +2045,15 @@ export class WorldRenderer {
                     ? 'herb'
                     : 'essence'
           });
+          if (hitNode.kind === 'tree') {
+            const prevNotch = this.treeChopNotchHits.get(hitNode.id);
+            const isFresh = !prevNotch || now - prevNotch.lastAt > 25_000;
+            this.treeChopNotchHits.set(hitNode.id, {
+              count: isFresh ? 1 : Math.min(8, prevNotch.count + 1),
+              dir: hitDir,
+              lastAt: now
+            });
+          }
         }
       }
 
@@ -6865,18 +6880,28 @@ export class WorldRenderer {
                 ctx.drawImage(sharpFullTree, -treeDrawW / 2, canopyTopY - pivotY, treeDrawW, treeDrawH);
               }
 
-              // Progressive axe chop-notch carved visibly into the lower trunk!
-              if (node.hp < node.maxHp) {
-                const damageFrac = Math.min(1, (node.maxHp - node.hp) / Math.max(1, node.maxHp));
-                const notchW = Math.max(3, Math.round(ts * (0.08 + damageFrac * 0.14)));
-                const notchH = Math.max(3, Math.round(ts * 0.09));
-                const notchSide = activeHit ? -activeHit.dir : -1;
-                const nx = notchSide < 0 ? Math.round(-ts * 0.12) : Math.round(ts * 0.12 - notchW);
-                const ny = Math.round(-ts * 0.24);
+              // Progressive axe felling-notch carved visibly into the lower trunk (works on 1-log Oaks & multi-log trees alike!)
+              const notchRec = this.treeChopNotchHits.get(node.id);
+              const notchActive = Boolean(notchRec && now - notchRec.lastAt < 25_000);
+              if (!notchActive && notchRec) {
+                this.treeChopNotchHits.delete(node.id);
+              }
+              if (node.hp < node.maxHp || notchActive) {
+                const hpFrac = node.hp < node.maxHp ? (node.maxHp - node.hp) / Math.max(1, node.maxHp) : 0;
+                const hitFrac = notchActive && notchRec ? Math.min(0.85, notchRec.count / 7) : 0;
+                const damageFrac = Math.min(1, Math.max(hpFrac, hitFrac));
+                const notchW = Math.max(4, Math.round(ts * (0.09 + damageFrac * 0.14)));
+                const notchH = Math.max(4, Math.round(ts * (0.08 + damageFrac * 0.04)));
+                const notchSide = activeHit ? -activeHit.dir : notchRec ? -notchRec.dir : -1;
+                const nx = notchSide < 0 ? Math.round(-ts * 0.13) : Math.round(ts * 0.13 - notchW);
+                const ny = Math.round(-ts * 0.3);
                 ctx.fillStyle = '#1c140f';
                 ctx.fillRect(nx, ny, notchW, notchH);
-                ctx.fillStyle = '#e5c294';
+                ctx.fillStyle = '#d9b07e';
                 ctx.fillRect(nx + (notchSide < 0 ? 1 : 0), ny + 1, Math.max(1, notchW - 1), Math.max(1, notchH - 2));
+                // Fresh pale sapwood highlight along the upper bevel of the V-notch
+                ctx.fillStyle = '#f3d9ad';
+                ctx.fillRect(nx + (notchSide < 0 ? 1 : 1), ny + 1, Math.max(1, notchW - 2), 1);
               }
               ctx.restore();
               this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 7 + node.y * 13);
@@ -9689,6 +9714,26 @@ export class WorldRenderer {
       const isDrawingBagTool =
         isToolSwingSkill && typeof p.skillToolDrawUntil === 'number' && serverNow < p.skillToolDrawUntil;
 
+      let woodcutVis: WoodcutSwingVisual | null = null;
+      if (activeNonFishSkill === 'woodcutting' && !isDrawingBagTool) {
+        const wcNodeId = p.skillNodeId ?? `${p.skillTargetX ?? 0},${p.skillTargetY ?? 0}`;
+        let wcStart = this.woodcutSessionStart.get(p.id);
+        if (!wcStart || wcStart.nodeId !== wcNodeId) {
+          wcStart = { nodeId: wcNodeId, startedAt: now };
+          this.woodcutSessionStart.set(p.id, wcStart);
+        }
+        const treeDy =
+          typeof p.skillTargetY === 'number' ? Math.max(-1, Math.min(1, p.skillTargetY - vp.y)) : 0;
+        woodcutVis = resolveWoodcutSwingVisual({
+          serverNow,
+          attackAnimUntil: p.attackAnimUntil,
+          sessionElapsedMs: Math.max(0, now - wcStart.startedAt),
+          treeDeltaY: treeDy
+        });
+      } else if (this.woodcutSessionStart.has(p.id)) {
+        this.woodcutSessionStart.delete(p.id);
+      }
+
       const walkPoses = PLAYER_WALK_POSES;
       let pose: CharacterPose = 'idle';
       if (activeMount) {
@@ -9735,8 +9780,8 @@ export class WorldRenderer {
             : 'fish_wait';
       } else if (isDrawingBagTool) {
         pose = 'fish_draw_rod';
-      } else if (activeNonFishSkill === 'woodcutting') {
-        pose = isAttackAnim ? 'skill_chop_hit' : 'skill_chop_windup';
+      } else if (woodcutVis) {
+        pose = woodcutVis.pose;
       } else if (activeNonFishSkill === 'mining') {
         pose = isAttackAnim ? 'skill_mine_strike' : 'skill_mine_raise';
       } else if (activeNonFishSkill === 'cooking' && cookSpec) {
@@ -9917,8 +9962,10 @@ export class WorldRenderer {
       );
 
       const craftWalkTile = cookWalkTile ?? smithWalkTile ?? herbWalkTile ?? runeWalkTile;
-      const heroBaseX = craftWalkTile ? craftWalkTile.x * ts : px;
-      const heroBaseY = craftWalkTile ? craftWalkTile.y * ts : py;
+      const woodcutLeanX = woodcutVis ? (facingLeft ? -1 : 1) * woodcutVis.leanTowardTrunkPx : 0;
+      const woodcutLeanY = woodcutVis ? woodcutVis.leanYPx : 0;
+      const heroBaseX = (craftWalkTile ? craftWalkTile.x * ts : px) + woodcutLeanX;
+      const heroBaseY = (craftWalkTile ? craftWalkTile.y * ts : py) + woodcutLeanY;
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =
         (isWizard
@@ -13382,21 +13429,63 @@ export class WorldRenderer {
                 ctx.fillStyle = r === 0 ? '#ffffff' : primCol;
                 ctx.fillRect(Math.round(rx), Math.round(ry), pxSz, pxSz);
               }
-            } else if (activeNonFishSkill === 'woodcutting' && pose === 'skill_chop_hit') {
-              // Crisp metallic axe-bite impact glint & bark splinters right at the tree trunk chop notch!
+            } else if (activeNonFishSkill === 'woodcutting' && woodcutVis) {
               const dirSign = facingLeft ? -1 : 1;
-              const notchX = targetCx - dirSign * ts * 0.1;
-              const notchY = targetCy + ts * 0.18;
-              const bp = (now % 220) / 220;
-              ctx.globalAlpha = Math.max(0, 0.92 - bp * 0.8);
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(Math.round(notchX - 2), Math.round(notchY - 5), 2, 10);
-              ctx.fillStyle = '#f3d5a5';
-              for (let c = 0; c < 4; c++) {
-                const ang = -Math.PI * 0.85 + (c / 3) * Math.PI * 0.7;
-                const sx = notchX + Math.cos(ang) * (3 + bp * 12);
-                const sy = notchY + Math.sin(ang) * (3 + bp * 9) + bp * bp * 6;
-                ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+              const notchX = targetCx - dirSign * ts * 0.11;
+              const notchY = targetCy + ts * 0.2;
+
+              // 1. Crisp 16-bit curved steel cleave arc sweeping overhead down into the trunk notch!
+              if (woodcutVis.cleaveArcAlpha > 0.04) {
+                const arcPivotX = handPt.x - dirSign * ts * 0.08;
+                const arcPivotY = handPt.y + ts * 0.04;
+                const arcR = ts * 0.56;
+                const sweepEnd = -Math.PI * 0.08;
+                const sweepStart = -Math.PI * 0.78;
+                const headT = 0.25 + woodcutVis.cleaveArcProgress * 0.75;
+                const tailT = Math.max(0, headT - 0.58);
+                const segs = 10;
+                for (let s = 0; s <= segs; s++) {
+                  const u = tailT + (headT - tailT) * (s / segs);
+                  const localAng = sweepStart + (sweepEnd - sweepStart) * u;
+                  const ax = arcPivotX + Math.cos(localAng) * arcR * dirSign;
+                  const ay = arcPivotY + Math.sin(localAng) * arcR;
+                  const fade = (s / segs) * woodcutVis.cleaveArcAlpha;
+                  const w = s >= segs - 2 ? pxSz * 2 : pxSz;
+                  ctx.globalAlpha = Math.max(0, Math.min(0.95, fade * 0.72));
+                  ctx.fillStyle = s >= segs - 3 ? '#ffffff' : '#e2e8f0';
+                  ctx.fillRect(Math.round(ax - w * 0.5), Math.round(ay - pxSz * 0.5), w, pxSz);
+                  if (s >= 3) {
+                    const innerX = arcPivotX + Math.cos(localAng) * (arcR - pxSz * 1.4) * dirSign;
+                    const innerY = arcPivotY + Math.sin(localAng) * (arcR - pxSz * 1.4);
+                    ctx.globalAlpha = Math.max(0, Math.min(0.7, fade * 0.42));
+                    ctx.fillStyle = '#fde68a';
+                    ctx.fillRect(Math.round(innerX - pxSz * 0.5), Math.round(innerY - pxSz * 0.5), pxSz, pxSz);
+                  }
+                }
+              }
+
+              // 2. Monotonic axe-bite notch flash & outward-flying bark splinters right at the trunk!
+              if (woodcutVis.isImpacting) {
+                const bp = woodcutVis.impactProgress;
+                if (bp < 0.42) {
+                  const flashA = 1 - bp / 0.42;
+                  ctx.globalAlpha = flashA * 0.94;
+                  ctx.fillStyle = '#ffffff';
+                  // Diagonal wedge-bite flash matching the -26° axe cut
+                  ctx.fillRect(Math.round(notchX - dirSign * 3), Math.round(notchY - 4), 2, 8);
+                  ctx.fillRect(Math.round(notchX - dirSign * 1), Math.round(notchY - 2), 4, 2);
+                }
+                // Pale sapwood chips & darker bark curls kicking back outward from the trunk notch
+                ctx.globalAlpha = Math.max(0, 1 - bp * 0.95);
+                for (let c = 0; c < 6; c++) {
+                  const spread = -0.95 + (c / 5) * 1.25;
+                  const speed = 10 + (c % 3) * 5;
+                  const sx = notchX - dirSign * (2 + bp * speed * Math.cos(spread * 0.55));
+                  const sy = notchY + Math.sin(spread) * (3 + bp * 11) + bp * bp * 9;
+                  ctx.fillStyle = c % 3 === 0 ? '#fef3c7' : c % 3 === 1 ? '#e2be8a' : '#8b5a2b';
+                  const cw = c % 2 === 0 ? pxSz + 1 : pxSz;
+                  ctx.fillRect(Math.round(sx), Math.round(sy), cw, pxSz);
+                }
               }
             } else if (activeNonFishSkill === 'mining' && pose === 'skill_mine_strike') {
               // Sharp pickaxe steel impact star-spark right against the ore vein rock face!

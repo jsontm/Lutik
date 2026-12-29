@@ -71,7 +71,9 @@ export type CharacterPose =
   | 'fish_reel_brace'
   | 'fish_catch_hold'
   | 'fish_bag_stow'
+  | 'skill_chop_ready'
   | 'skill_chop_windup'
+  | 'skill_chop_swing'
   | 'skill_chop_hit'
   | 'skill_mine_raise'
   | 'skill_mine_strike'
@@ -160,12 +162,18 @@ export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
   const shBX = cx - 6;
   const shY = cy + 1;
   switch (pose) {
+    case 'skill_chop_ready':
+      // Sturdy two-handed lumberjack stance holding axe diagonally ready in front of chest
+      return { mainHx: shFX + 2, mainHy: shY + 1, offHx: cx + 2, offHy: shY + 5 };
     case 'skill_chop_windup':
-      // Two-handed lumberjack backswing coiled high behind rear shoulder
-      return { mainHx: shBX - 2, mainHy: shY - 6, offHx: shBX + 2, offHy: shY - 3 };
+      // Coiled lumberjack backswing tucked cleanly behind rear shoulder (armBehind keeps face 100% clear!)
+      return { mainHx: shBX - 2, mainHy: shY - 7, offHx: shBX + 1, offHy: shY - 3 };
+    case 'skill_chop_swing':
+      // Explosive mid-cleave downswing driving hands briskly downward-forward past brow level
+      return { mainHx: shFX + 4, mainHy: shY - 4, offHx: shFX + 1, offHy: shY };
     case 'skill_chop_hit':
-      // Forceful two-handed cleave slamming forward into the tree trunk
-      return { mainHx: shFX + 7, mainHy: shY + 2, offHx: shFX + 3, offHy: shY + 3 };
+      // Forceful two-handed diagonal felling cleave buried cleanly into mid-trunk
+      return { mainHx: shFX + 6, mainHy: shY + 3, offHx: shFX + 2, offHy: shY + 5 };
     case 'skill_mine_raise':
       // Two-handed pickaxe hoisted high overhead before smashing down
       return { mainHx: cx + 1, mainHy: shY - 10, offHx: cx - 3, offHy: shY - 7 };
@@ -1471,12 +1479,12 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         weaponAngleDeg: -20,
         weaponGlint: false
       };
-    case 'skill_chop_windup':
+    case 'skill_chop_ready':
       return {
-        dip: 1,
-        shiftX: -2,
-        twist: -2,
-        capeFlare: 1,
+        dip: 0,
+        shiftX: 0,
+        twist: 0,
+        capeFlare: 0,
         isAttackPose: true,
         isWideLunge: false,
         isDeepPoke: false,
@@ -1487,8 +1495,46 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: true,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: -142,
+        weaponAngleDeg: -60,
         weaponGlint: false
+      };
+    case 'skill_chop_windup':
+      return {
+        dip: 1,
+        shiftX: -2,
+        twist: -2,
+        capeFlare: 2,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: true,
+        shieldPos: 'back',
+        weaponAngleDeg: -138,
+        weaponGlint: false
+      };
+    case 'skill_chop_swing':
+      return {
+        dip: 1,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 3,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -74,
+        weaponGlint: true
       };
     case 'skill_chop_hit':
       return {
@@ -1506,7 +1552,7 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: true,
         armBehind: false,
         shieldPos: 'back',
-        weaponAngleDeg: 14,
+        weaponAngleDeg: -36,
         weaponGlint: true
       };
     case 'skill_mine_raise':
@@ -7919,7 +7965,7 @@ function drawWeapon(
     return;
   }
 
-  // === WOODCUTTING AXES (directional 16-bit bearded axe head rotating cleanly with chop swing!) ===
+  // === WOODCUTTING AXES (sculpted 16-bit bearded felling axe with forged poll, tapered cheek & curved cutting edge!) ===
   if (
     weapon === 'starfall_practice_hatchet' ||
     weapon === 'rowan_field_hatchet' ||
@@ -7935,30 +7981,62 @@ function drawWeapon(
     const sin = Math.sin(rad);
     const perpX = -sin;
     const perpY = cos;
-    const backLen = pose === 'skill_chop_windup' || pose === 'skill_chop_hit' ? 5 : 3;
+    const isWoodcutPose =
+      pose === 'skill_chop_ready' ||
+      pose === 'skill_chop_windup' ||
+      pose === 'skill_chop_swing' ||
+      pose === 'skill_chop_hit';
+    const backLen = isWoodcutPose ? 6.5 : 3.5;
     const len = 15;
-    // Sturdy 2px wooden haft extending cleanly through both hands
+    // Sturdy ash/hickory wooden haft passing cleanly through both hands with pommel nub
     pxLine(ctx, hx - cos * backLen, hy - sin * backLen + 1, hx + cos * len, hy + sin * len + 1, outline);
     pxLine(ctx, hx - cos * backLen, hy - sin * backLen, hx + cos * len, hy + sin * len, pal.haft);
     pxLine(ctx, hx - cos * (backLen - 1), hy - sin * (backLen - 1) - 1, hx + cos * (len - 2), hy + sin * (len - 2) - 1, pal.haftHi);
-    // Directional bearded axe head facing forward-outward from the swing arc!
-    const collarX = hx + cos * (len - 2);
-    const collarY = hy + sin * (len - 2);
-    for (let d = 1; d <= 5; d++) {
-      const spread = d >= 3 ? 3 : 2;
-      const col = d >= 4 ? pal.edge : d === 1 ? pal.dark : pal.blade;
+    px(ctx, Math.round(hx - cos * backLen - 1), Math.round(hy - sin * backLen - 1), pal.trim, 2, 2);
+
+    // Forged steel axe poll / eye socket wrapping behind the haft
+    const collarX = hx + cos * (len - 2.2);
+    const collarY = hy + sin * (len - 2.2);
+    pxLine(
+      ctx,
+      collarX - perpX * 1.6 - cos * 1.4,
+      collarY - perpY * 1.6 - sin * 1.4,
+      collarX - perpX * 1.6 + cos * 1.5,
+      collarY - perpY * 1.6 + sin * 1.5,
+      pal.dark
+    );
+    pxLine(
+      ctx,
+      collarX - perpX * 0.6 - cos * 1.5,
+      collarY - perpY * 0.6 - sin * 1.5,
+      collarX - perpX * 0.6 + cos * 1.6,
+      collarY - perpY * 0.6 + sin * 1.6,
+      pal.trim
+    );
+
+    // Tapered bearded felling-axe head flaring smoothly from neck into a curved crescent cutting edge!
+    const bladeSlices: Array<{ d: number; beardBack: number; toeFwd: number; col: string }> = [
+      { d: 1, beardBack: 1.8, toeFwd: 1.8, col: pal.dark },
+      { d: 2, beardBack: 2.4, toeFwd: 2.1, col: pal.dark },
+      { d: 3, beardBack: 3.2, toeFwd: 2.5, col: pal.blade },
+      { d: 4, beardBack: 4.0, toeFwd: 2.9, col: pal.blade },
+      { d: 5, beardBack: 4.4, toeFwd: 3.1, col: pal.edge },
+      { d: 6, beardBack: 3.6, toeFwd: 2.5, col: pal.edge }
+    ];
+    for (const s of bladeSlices) {
       pxLine(
         ctx,
-        collarX + perpX * d - cos * spread,
-        collarY + perpY * d - sin * spread,
-        collarX + perpX * d + cos * spread,
-        collarY + perpY * d + sin * spread,
-        col
+        collarX + perpX * s.d - cos * s.beardBack,
+        collarY + perpY * s.d - sin * s.beardBack,
+        collarX + perpX * s.d + cos * s.toeFwd,
+        collarY + perpY * s.d + sin * s.toeFwd,
+        s.col
       );
     }
-    px(ctx, Math.round(collarX - 1), Math.round(collarY - 1), pal.trim, 2, 2);
+    // Iron collar wedge rivet at haft eye
+    px(ctx, Math.round(collarX - 0.5), Math.round(collarY - 0.5), pal.trim, 2, 2);
     if (pm.weaponGlint) {
-      px(ctx, Math.round(collarX + perpX * 6), Math.round(collarY + perpY * 6), '#ffffff', 2, 2);
+      px(ctx, Math.round(collarX + perpX * 6.2), Math.round(collarY + perpY * 6.2), '#ffffff', 2, 2);
     }
     return;
   }
@@ -9373,6 +9451,8 @@ export function getFullCharacterSprite(
       pose === 'fish_reel_brace' ||
       pose === 'fish_catch_hold' ||
       pose === 'fish_bag_stow' ||
+      pose === 'skill_chop_ready' ||
+      pose === 'skill_chop_swing' ||
       pose === 'skill_chop_hit' ||
       pose === 'skill_mine_strike' ||
       pose.startsWith('skill_cook_') ||
