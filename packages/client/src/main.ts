@@ -35,6 +35,7 @@ import {
   hasQuestUnlock,
   isAimableMovementSpell,
   isAimableSpell,
+  isAtCleanResourceGatherSpot,
   isBoxWalkable,
   isCloseGatherNodeKind,
   isPlayerUnarmed,
@@ -2657,6 +2658,21 @@ function interactWithResourceNode(node: ResourceNodeState): void {
     renderer.facePoint(node.x, node.y);
     network.send({ type: 'interact_node', nodeId: node.id });
     return;
+  }
+
+  if (node.kind === 'fishing_spot') {
+    if (!isAtCleanResourceGatherSpot(currentMap, node, selfPlayer.x, selfPlayer.y)) {
+      const spot = findBestResourceGatherSpot(currentMap, node, selfPlayer.x, selfPlayer.y);
+      if (
+        spot &&
+        startAutoApproach(spot.x, spot.y, 0.25, () => {
+          renderer.facePoint(node.x, node.y);
+          network.send({ type: 'interact_node', nodeId: node.id });
+        })
+      ) {
+        return;
+      }
+    }
   }
 
   const approachRange = Math.max(0.9, maxRange - 0.12);

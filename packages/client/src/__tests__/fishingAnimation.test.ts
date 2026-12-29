@@ -53,9 +53,11 @@ import {
   getFishSpeciesProfile,
   normalizeFishingBiteDelayMs,
   resolveFishingIntroPhase,
-  shouldShowFishingSpotLabel,
-  resolveFishingOutroPhase
+  resolveFishingOutroPhase,
+  resolveFishingWaterVisualTarget,
+  shouldShowFishingSpotLabel
 } from '../fishingAnimation';
+import { drawPlayerFishingPass } from '../fishingRenderer';
 import { getLocalPlaytestSession } from '../localPlaytest';
 import { isFloatingMonsterSprite } from '../renderer';
 import {
@@ -931,5 +933,173 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
         expect(act.pillTemplate, `smithing act "${act.pillTemplate}" must not end in ellipsis`).not.toMatch(/\.{2,}|…/);
       }
     }
+  });
+
+  it('nudges upward fishing visual landing targets off the hero head onto open liquid and enables behind-hero 2.5D layering', () => {
+    const ts = 32;
+    const groveMap = getZoneBlueprintById('tutorial_grove')!.map;
+    const isGroveLiquid = (tx: number, ty: number) => {
+      const tile = groveMap.tiles[ty]?.[tx];
+      return tile === 'water' || tile === 'lava_crack';
+    };
+
+    // 1. Exact Waterfall Pond upward-cast bug: hero at (15, 31), spot at (15, 30), bridge north at (15, 29), open water west at (14, 30), grass east at (16, 30)
+    const groveUp = resolveFishingWaterVisualTarget(15, 31, 15, 30, ts, isGroveLiquid);
+    expect(groveUp.nudged).toBe(true);
+    expect(groveUp.behindHero).toBe(true);
+    const landedCol = Math.floor(groveUp.pondX / ts);
+    const landedRow = Math.floor(groveUp.pondY / ts);
+    expect(groveMap.tiles[landedRow]?.[landedCol]).toBe('water');
+    // Must stay off the pier (15, 29) and off hero's head center (15.5 * ts)
+    expect(landedCol).toBe(14);
+    expect(Math.abs(groveUp.pondX - 15.5 * ts)).toBeGreaterThanOrEqual(ts * 0.78);
+
+    // 2. South-only bank (open water north at (10, 10), land on left/right/south): casts cleanly past hero head onto (10, 10)
+    const southOnlyLiquid = (tx: number, ty: number) => tx === 10 && ty <= 11;
+    const northReach = resolveFishingWaterVisualTarget(10, 12, 10, 11, ts, southOnlyLiquid);
+    expect(northReach.nudged).toBe(true);
+    expect(northReach.behindHero).toBe(true);
+    expect(Math.floor(northReach.pondX / ts)).toBe(10);
+    expect(Math.floor(northReach.pondY / ts)).toBe(10);
+    expect(northReach.pondY).toBeLessThan((12 + 0.96) * ts - ts * 1.66);
+
+    // 3. Normal side cast from right bank (16, 30) into (15, 30) stays un-nudged and in front pass
+    const sideCast = resolveFishingWaterVisualTarget(16, 30, 15, 30, ts, isGroveLiquid);
+    expect(sideCast.nudged).toBe(false);
+    expect(sideCast.behindHero).toBe(false);
+    expect(sideCast.pondX).toBe(15.5 * ts);
+
+    // 4. Downward cast from north pier (15, 29) into (15, 30) stays un-nudged and in front pass
+    const pierDown = resolveFishingWaterVisualTarget(15, 29, 15, 30, ts, isGroveLiquid);
+    expect(pierDown.nudged).toBe(false);
+    expect(pierDown.behindHero).toBe(false);
+
+    // 5. Lower-diagonal cast (16, 31) into (15, 30): clear of head (no nudge) yet still behind-hero layered!
+    const diagUp = resolveFishingWaterVisualTarget(16, 31, 15, 30, ts, isGroveLiquid);
+    expect(diagUp.nudged).toBe(false);
+    expect(diagUp.behindHero).toBe(true);
+  });
+
+  it('cleanly separates behind-hero water visuals from front hero-held fishing tools in drawPlayerFishingPass', () => {
+    const makeMockCtx = () => {
+      const fillRectYs: number[] = [];
+      const strokeCount = { count: 0 };
+      const ctx = {
+        save() {},
+        restore() {},
+        beginPath() {},
+        closePath() {},
+        moveTo() {},
+        lineTo() {},
+        quadraticCurveTo() {},
+        arc() {},
+        ellipse() {},
+        fill() {},
+        stroke() {
+          strokeCount.count++;
+        },
+        fillRect(_x: number, y: number) {
+          fillRectYs.push(y);
+        },
+        drawImage() {},
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        globalAlpha: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter'
+      } as unknown as CanvasRenderingContext2D;
+      return { ctx, fillRectYs, strokeCount };
+    };
+
+    const ts = 32;
+    const px = 10 * ts;
+    const py = 12 * ts;
+    const spriteDrawSize = ts * 1.5;
+    const heroSpriteTopY = py + ts * 0.975 - spriteDrawSize * (43.5 / 48);
+    const pondX = 10.5 * ts;
+    const pondY = 10.52 * ts; // North of hero (behindHero = true)
+
+    // Cast net waiting on water behind hero
+    const behindNet = makeMockCtx();
+    const frontNet = makeMockCtx();
+    const netOpts = {
+      ts,
+      px,
+      py,
+      spriteDrawSize,
+      heroSpriteTopY,
+      facingLeft: false,
+      pose: 'fish_wait' as CharacterPose,
+      now: 1200,
+      fv: {
+        sessionId: 'sess_test_upward',
+        nodeId: 'spot_test_upward',
+        phase: 'wait' as const,
+        phaseProgress: 0.4,
+        catchProgress: 0,
+        reelSpeed: 0,
+        reelCrankRad: 0,
+        tension: 0.2,
+        holding: false,
+        inZone: false,
+        fishSurging: false,
+        fishLateral: 0,
+        breachArc: 0,
+        breachFlip: 1,
+        fishTemplateId: 'raw_shrimp',
+        fishName: 'Raw Shrimp',
+        fishProfile: getFishSpeciesProfile('raw_shrimp'),
+        toolStyle: 'net' as FishingToolStyle,
+        toolTemplateId: 'small_cast_net',
+        poleTier: 1,
+        targetX: 10,
+        targetY: 11,
+        teaseNibble: 0.2,
+        reelPaceLabel: 'Waiting for a school of fish'
+      },
+      rodId: 'small_cast_net',
+      pondX,
+      pondY,
+      behindHero: true
+    };
+    drawPlayerFishingPass({ ...netOpts, ctx: behindNet.ctx }, 'behind');
+    drawPlayerFishingPass({ ...netOpts, ctx: frontNet.ctx }, 'front');
+
+    // Behind pass draws the floating cast net and water line near pondY (north of hero)
+    expect(behindNet.fillRectYs.length).toBeGreaterThan(20);
+    expect(behindNet.fillRectYs.some((y) => Math.abs(y - pondY) < ts * 0.6)).toBe(true);
+    // Front pass draws ONLY hero-held hip satchel & hand clasp (never redraws floating net out on pondY!)
+    expect(frontNet.fillRectYs.length).toBeGreaterThan(0);
+    expect(frontNet.fillRectYs.every((y) => y > pondY + ts * 0.7)).toBe(true);
+
+    // Fishing rod reeling upward: behind pass draws bobber/splash/line; front pass draws rod/reel/hands
+    const behindRod = makeMockCtx();
+    const frontRod = makeMockCtx();
+    const rodOpts = {
+      ...netOpts,
+      pose: 'fish_reel' as CharacterPose,
+      rodId: 'wooden_fishing_pole',
+      fv: {
+        ...netOpts.fv,
+        phase: 'reeling' as const,
+        catchProgress: 0.6,
+        reelSpeed: 0.9,
+        reelCrankRad: 1.8,
+        tension: 0.7,
+        holding: true,
+        inZone: true,
+        toolTemplateId: 'wooden_fishing_pole',
+        toolStyle: 'rod' as FishingToolStyle,
+        fishTemplateId: 'raw_perch',
+        fishName: 'Raw Perch',
+        fishProfile: getFishSpeciesProfile('raw_perch'),
+        reelPaceLabel: 'Reeling Steady'
+      }
+    };
+    drawPlayerFishingPass({ ...rodOpts, ctx: behindRod.ctx }, 'behind');
+    drawPlayerFishingPass({ ...rodOpts, ctx: frontRod.ctx }, 'front');
+    expect(behindRod.fillRectYs.length).toBeGreaterThan(15);
+    expect(frontRod.fillRectYs.length).toBeGreaterThan(15);
   });
 });

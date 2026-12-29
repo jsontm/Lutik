@@ -929,3 +929,96 @@ export function shouldShowFishingSpotLabel(opts: {
   );
 }
 
+export interface FishingWaterVisualTarget {
+  /** Resolved screen-pixel water target X for net/bobber/splash/line landing. */
+  pondX: number;
+  /** Resolved screen-pixel water target Y for net/bobber/splash/line landing. */
+  pondY: number;
+  /** True when the water surface target sits north of the hero's boots (render behind hero in 2.5D). */
+  behindHero: boolean;
+  /** True when the raw spot sat directly behind the hero's head/torso and was nudged onto clear open water. */
+  nudged: boolean;
+}
+
+/**
+ * Resolves the screen-space water landing point for a cast net, bobber, spear, or harpoon.
+ *
+ * When a player stands directly south of a fishing spot (casting upward), the raw tile center
+ * `(spotY + 0.52)` overlaps the hero's 1.5x-tall head/torso silhouette. This helper:
+ * 1. Detects head/torso occlusion and nudges the visual landing point onto nearby open liquid
+ *    (`water` / `lava_crack`) clear of the hero's body (never onto piers or land).
+ * 2. Marks `behindHero = true` whenever the water landing point is north of the hero's boots so
+ *    the renderer layers floating nets, bobbers, ripples, and splashes behind the hero sprite.
+ */
+export function resolveFishingWaterVisualTarget(
+  heroTileX: number,
+  heroTileY: number,
+  rawSpotTileX: number,
+  rawSpotTileY: number,
+  ts: number,
+  isLiquidTile: (tx: number, ty: number) => boolean
+): FishingWaterVisualTarget {
+  const heroCenterX = (heroTileX + 0.5) * ts;
+  const heroFootY = (heroTileY + 0.96) * ts;
+  const rawPondX = (rawSpotTileX + 0.5) * ts;
+  const rawPondY = (rawSpotTileY + 0.52) * ts;
+
+  const isInsideHeroSilhouette = (wx: number, wy: number): boolean =>
+    wy < heroFootY - ts * 0.12 &&
+    wy > heroFootY - ts * 1.66 &&
+    Math.abs(wx - heroCenterX) < ts * 0.78;
+
+  let pondX = rawPondX;
+  let pondY = rawPondY;
+  let nudged = false;
+
+  if (isInsideHeroSilhouette(rawPondX, rawPondY)) {
+    const preferRight = rawSpotTileX >= heroTileX ? 1 : -1;
+    const candidates: Array<[number, number]> = [
+      // Prefer casting cleanly out to an adjacent open water flank first (natural side cast!)
+      [preferRight * 0.95, 0.04],
+      [-preferRight * 0.95, 0.04],
+      [preferRight * 0.95, -0.42],
+      [-preferRight * 0.95, -0.42],
+      // Otherwise cast cleanly farther north past the hero's head & nameplate into open pond water!
+      [0, -0.92],
+      [0, -1.24],
+      [preferRight * 1.32, 0.0],
+      [-preferRight * 1.32, 0.0],
+      [preferRight * 1.15, -0.85],
+      [-preferRight * 1.15, -0.85]
+    ];
+
+    const isClearWaterFootprint = (wx: number, wy: number): boolean => {
+      const centerCol = Math.floor(wx / ts);
+      const centerRow = Math.floor(wy / ts);
+      if (!isLiquidTile(centerCol, centerRow)) return false;
+      const topRow = Math.floor((wy - ts * 0.28) / ts);
+      const bottomRow = Math.floor((wy + ts * 0.28) / ts);
+      return isLiquidTile(centerCol, topRow) && isLiquidTile(centerCol, bottomRow);
+    };
+
+    for (const [dx, dy] of candidates) {
+      const candTileX = rawSpotTileX + dx;
+      const candTileY = rawSpotTileY + dy;
+      const candX = (candTileX + 0.5) * ts;
+      const candY = (candTileY + 0.52) * ts;
+      if (!isClearWaterFootprint(candX, candY)) continue;
+      if (!isInsideHeroSilhouette(candX, candY)) {
+        pondX = candX;
+        pondY = candY;
+        nudged = true;
+        break;
+      }
+    }
+  }
+
+  return {
+    pondX,
+    pondY,
+    behindHero: pondY < heroFootY - ts * 0.62,
+    nudged
+  };
+}
+
+

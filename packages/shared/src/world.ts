@@ -20149,9 +20149,12 @@ export class GameWorld {
           const reach = getResourceNodeInteractRange(node.kind);
           const distToNode = Math.hypot(sp.state.x - node.x, sp.state.y - node.y);
           const hasFlushDest =
-            isCloseGatherNodeKind(node.kind) && typeof pi.destX === 'number' && typeof pi.destY === 'number';
+            (isCloseGatherNodeKind(node.kind) || node.kind === 'fishing_spot') &&
+            typeof pi.destX === 'number' &&
+            typeof pi.destY === 'number';
           const arrivedAtFlush =
-            hasFlushDest && Math.hypot(sp.state.x - pi.destX!, sp.state.y - pi.destY!) <= 0.18;
+            hasFlushDest &&
+            Math.hypot(sp.state.x - pi.destX!, sp.state.y - pi.destY!) <= (node.kind === 'fishing_spot' ? 0.25 : 0.18);
           if (
             arrivedAtFlush ||
             (!hasFlushDest && distToNode <= reach) ||

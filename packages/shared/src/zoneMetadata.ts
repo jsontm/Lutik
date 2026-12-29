@@ -890,6 +890,22 @@ export function isAtCleanResourceGatherSpot(
   y: number
 ): boolean {
   const dist = Math.hypot(x - node.x, y - node.y);
+  if (node.kind === 'fishing_spot') {
+    if (dist > getResourceNodeInteractRange(node.kind)) return false;
+    // Avoid fishing directly upward from right underneath a spot when a clean side/pier/north spot is 1-2 steps away
+    const isDirectlySouthUnderSpot = y > node.y + 0.35 && Math.abs(x - node.x) < 0.72;
+    if (isDirectlySouthUnderSpot) {
+      const better = findBestResourceGatherSpot(map, node, x, y);
+      if (
+        better &&
+        (better.y <= node.y + 0.35 || Math.abs(better.x - node.x) >= 0.72) &&
+        Math.hypot(better.x - x, better.y - y) <= 2.6
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
   if (!isCloseGatherNodeKind(node.kind)) {
     return dist <= getResourceNodeInteractRange(node.kind);
   }
@@ -911,8 +927,8 @@ export function isAtCleanResourceGatherSpot(
 
 /**
  * Picks the cleanest walkable standing spot flush beside a resource node so players visibly
- * kneel beside herbs or swing directly into ore veins, trees, and rune rocks rather than
- * standing above the node or harvesting empty air from too far away.
+ * kneel beside herbs, swing directly into ore veins/trees/rune rocks, or cast from clean
+ * side/north/diagonal shorelines and piers rather than standing directly beneath a fishing spot.
  */
 export function findBestResourceGatherSpot(
   map: ZoneMapData,
@@ -1000,7 +1016,46 @@ export function findBestResourceGatherSpot(
     ]);
   }
 
-  if (node.kind !== 'fishing_spot' && isBoxWalkable(map, node.x, node.y)) {
+  if (node.kind === 'fishing_spot') {
+    // 1. Cleanest 2.5D fishing angles: flush West/East shoreline or pier (unobstructed side-cast)
+    const sideBank = pickClosestWalkable([
+      { x: node.x - 1, y: node.y },
+      { x: node.x + 1, y: node.y }
+    ]);
+    if (sideBank) return sideBank;
+
+    const northCandidates = [
+      { x: node.x, y: node.y - 1 },
+      { x: node.x - 1, y: node.y - 1 },
+      { x: node.x + 1, y: node.y - 1 }
+    ];
+    const lowerDiagCandidates = [
+      { x: node.x - 1, y: node.y + 1 },
+      { x: node.x + 1, y: node.y + 1 }
+    ];
+
+    // 2. If already on the south bank, step 1 tile sideways to a clean lower diagonal on the SAME
+    //    shoreline before trying to hike around a river/pond to the opposite north bank!
+    if (fromY > node.y + 0.35) {
+      const lowerDiagBank = pickClosestWalkable(lowerDiagCandidates);
+      if (lowerDiagBank) return lowerDiagBank;
+
+      const northBank = pickClosestWalkable(northCandidates);
+      if (northBank) return northBank;
+    } else {
+      // Approaching from north/pier/side: prefer north bank & upper diagonals (casting cleanly downward)
+      const northBank = pickClosestWalkable(northCandidates);
+      if (northBank) return northBank;
+
+      const lowerDiagBank = pickClosestWalkable(lowerDiagCandidates);
+      if (lowerDiagBank) return lowerDiagBank;
+    }
+
+    // 3. Straight south ONLY if all 7 cleaner shoreline angles are blocked/water
+    return pickClosestWalkable([{ x: node.x, y: node.y + 1 }]);
+  }
+
+  if (isBoxWalkable(map, node.x, node.y)) {
     return { x: node.x, y: node.y };
   }
 
