@@ -370,7 +370,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 1,
     maxLogs: 1,
     respawnMs: 16_000,
-    baseChopMs: 2850
+    baseChopMs: 1150
   },
   birch_tree: {
     tierId: 'birch_tree',
@@ -382,7 +382,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 2,
     maxLogs: 3,
     respawnMs: 22_000,
-    baseChopMs: 2950
+    baseChopMs: 1200
   },
   willow_tree: {
     tierId: 'willow_tree',
@@ -394,7 +394,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 3,
     maxLogs: 5,
     respawnMs: 26_000,
-    baseChopMs: 3100
+    baseChopMs: 1250
   },
   elderwood_tree: {
     tierId: 'elderwood_tree',
@@ -406,7 +406,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 5,
     maxLogs: 7,
     respawnMs: 30_000,
-    baseChopMs: 3300
+    baseChopMs: 1320
   },
   ashen_tree: {
     tierId: 'ashen_tree',
@@ -418,7 +418,7 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     minLogs: 7,
     maxLogs: 10,
     respawnMs: 32_000,
-    baseChopMs: 3500
+    baseChopMs: 1400
   }
 };
 
@@ -2673,16 +2673,23 @@ export function computeFishingMasteryProfile(opts: {
 
 /**
  * Computes relative-mastery swing interval (ms) for Woodcutting, Mining, Herblore & Runecrafting:
- * - At Δ = 0 (brand-new tier, Tier 1 tool): 1.95x slower deliberate rookie swings.
- * - Smoothly tightens down to 0.48x buttery fast veteran swings at Δ = 24+ (>4× faster!).
+ * - Woodcutting keeps an active, rhythmic axe swing cadence at all levels (1.18x Novice ~1.35s/chop
+ *   down to 0.68x Master ~0.78s/chop), while slow early log gathering comes from the low Novice split
+ *   chance per swing so your hero actively chops the trunk instead of freezing between swings.
+ * - Mining / Herblore / Runecrafting: 1.95x slower deliberate rookie swings tightening to 0.48x at Δ = 24+.
  */
 export function computeGatherSwingIntervalMs(
   baseMs: number,
   skillLevel: number,
   reqLevel: number,
-  toolTier = 1
+  toolTier = 1,
+  mode?: GatherMode
 ): number {
   const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
+  if (mode === 'woodcutting') {
+    const chopPaceMult = Math.max(0.68, 1.18 - Math.min(24, mastery.effectiveDelta) * 0.021);
+    return Math.max(540, Math.round(baseMs * chopPaceMult));
+  }
   const paceMult = Math.max(0.48, 1.95 - Math.min(24, mastery.effectiveDelta) * 0.062);
   return Math.max(460, Math.round(baseMs * paceMult));
 }
@@ -3308,9 +3315,10 @@ export interface GatherMasteryProfile {
 
 /**
  * Relative Mastery probabilities for Woodcutting, Mining, Herblore & Runecrafting:
- * - Δ = 0 (Novice): clumsy ~72% glancing blows on Woodcutting & Mining (~58% Herblore/Runecraft), rare ~3% heavy 2× hits.
- * - Δ = 10–17 (Skilled): glances drop to ~20–42%, frequent ~18–29% heavy 2× hits.
- * - Δ = 22+ (Master): minimal ~5% glances (95% clean strikes!), thrilling ~36% heavy 2× breakthroughs!
+ * - Woodcutting swings briskly (~1.35s/chop), so Δ = 0 (Novice) uses a ~92% chipping-swing rate
+ *   (~8% log-split chance per chop → ~12–14s average per Lv.1 Oak Log while actively chopping!),
+ *   tightening smoothly on a convex mastery curve to 5% glances (95% clean cuts) at Δ = 22+.
+ * - Mining: Δ = 0 ~72% glancing blows, Herblore/Runecrafting ~58%, scaling to 5% at Δ = 22+.
  */
 export function computeGatherMasteryProfile(
   mode: GatherMode,
@@ -3319,8 +3327,14 @@ export function computeGatherMasteryProfile(
   reqLevel: number
 ): GatherMasteryProfile {
   const mastery = computeEffectiveMasteryDelta(skillLevel, reqLevel, toolTier);
-  const baseGlance = mode === 'mining' ? 0.72 : mode === 'woodcutting' ? 0.72 : 0.58;
-  const glanceChance = Number(Math.max(0.05, Math.min(0.75, baseGlance - mastery.effectiveDelta * 0.0305)).toFixed(3));
+  let glanceChance: number;
+  if (mode === 'woodcutting') {
+    const progress = Math.min(1, mastery.effectiveDelta / 22);
+    glanceChance = Number(Math.max(0.05, Math.min(0.92, 0.92 - 0.87 * Math.pow(progress, 1.35))).toFixed(3));
+  } else {
+    const baseGlance = mode === 'mining' ? 0.72 : 0.58;
+    glanceChance = Number(Math.max(0.05, Math.min(0.75, baseGlance - mastery.effectiveDelta * 0.0305)).toFixed(3));
+  }
   const heavyChance = Number(Math.max(0.03, Math.min(0.36, 0.03 + mastery.effectiveDelta * 0.015)).toFixed(3));
   const cleanHitPct = Math.round((1 - glanceChance) * 100);
   return { mastery, glanceChance, heavyChance, cleanHitPct };
@@ -3355,13 +3369,13 @@ export function rollGatherStrikeOutcome(
       };
     }
     if (mode === 'woodcutting') {
-      const calls = ['THUD!', 'KNOT!', 'GLANCE!'];
+      const calls = ['THUD!', 'KNOT!', 'BARK!'];
       return {
         outcome: 'glance',
         damage: 0,
         callout: calls[flavorIdx],
-        color: '#a8a29e',
-        statusHint: 'Knotty wood — glancing blow'
+        color: '#c8a97e',
+        statusHint: 'Working through tough bark'
       };
     }
     if (mode === 'herblore') {

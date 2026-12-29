@@ -12851,12 +12851,15 @@ export class GameWorld {
       const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
       const chopIntervalMs = Math.max(
         340,
-        Math.round(computeGatherSwingIntervalMs(treeDef.baseChopMs, wcLvl, node.reqLevel, axe.tier) / gatherSpeedMult)
+        Math.round(
+          computeGatherSwingIntervalMs(treeDef.baseChopMs, wcLvl, node.reqLevel, axe.tier, 'woodcutting') /
+            gatherSpeedMult
+        )
       );
       const wcMastery = computeGatherMasteryProfile('woodcutting', wcLvl, axe.tier, node.reqLevel);
       const toolDrawMs = axe.fromBag ? 560 : 0;
 
-      const firstChopDelayMs = toolDrawMs + Math.max(900, Math.round(chopIntervalMs * 0.55));
+      const firstChopDelayMs = toolDrawMs + Math.max(520, Math.round(chopIntervalMs * 0.55));
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'woodcutting',
@@ -13223,12 +13226,12 @@ export class GameWorld {
     const herbDef = HERB_PATCH_TIERS[node.tierId] ?? HERB_PATCH_TIERS.sunleaf_patch;
     const essDef = RUNE_ESSENCE_TIERS[node.tierId] ?? RUNE_ESSENCE_TIERS.rune_essence_rock;
 
+    const isWoodcutting = !isMining && !isHerblore && !isRunecrafting;
     this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
-    sp.state.attackAnimUntil = nowMs + 280;
+    sp.state.attackAnimUntil = nowMs + (isWoodcutting ? 340 : 280);
     sp.state.attackDirX = sp.state.aimX;
     sp.state.attackDirY = sp.state.aimY;
 
-    const isWoodcutting = !isMining && !isHerblore && !isRunecrafting;
     const prevHp = node.hp;
     if (damage > 0) {
       const effectiveDamage = isWoodcutting ? 1 : damage;
@@ -13281,7 +13284,7 @@ export class GameWorld {
     // - Tier 1 Oak Trees hold 1 log and fall cleanly on the harvest chop.
     // - Stronger trees (Silver Birch 2–3, Weeping Willow 3–5, Ancient Elderwood 5–7, Ashen Ironwood 7–10)
     //   stay standing while carving 1 log per clean chop until their timber reserve (`hp`) runs out!
-    // - Glancing blows grant small Learning XP; Heavy / Sweet-Spot cuts award +30% XP & brisker next swing.
+    // - Chipping blows grant light Learning XP while keeping an active axe rhythm; Heavy / Sweet-Spot cuts award +30% XP.
     if (isWoodcutting) {
       const activeChoppers: Array<{ sp: ServerPlayer; axeTier: number; sweetSpotHits: number }> = [];
       for (const other of this.players.values()) {
@@ -13392,10 +13395,10 @@ export class GameWorld {
         return { overflowQty: stored.overflowQty, qty, logName, xpGain };
       };
 
-      // 1. Glancing blow on a standing tree: award small Learning XP & keep swinging AFK!
+      // 1. Chipping/working swing on a standing tree: award light Learning XP & keep swinging rhythmically!
       if (damage <= 0) {
         const gStats = computePlayerStats(sp.state, nowMs);
-        const learningBaseXp = Math.max(2, Math.round(treeDef.xp * 0.12));
+        const learningBaseXp = Math.max(1, Math.round(treeDef.xp * 0.04));
         const learningXp = this.grantLifeSkillXp(sp, zone, 'woodcutting', Math.round(learningBaseXp * gStats.gatherXpMultiplier), nowMs);
         sp.dirtySave = true;
         const wcLvlNow = sp.state.skills.woodcutting.level;
@@ -19928,9 +19931,11 @@ export class GameWorld {
                 ? sp.state.skills.runecrafting.level
                 : sp.state.skills.woodcutting.level;
         let strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, this.rng);
-        const maxConsecutiveGlances = sess.mode === 'woodcutting' || sess.mode === 'mining' ? 4 : 3;
+        const maxConsecutiveGlances = sess.mode === 'woodcutting' ? 16 : sess.mode === 'mining' ? 4 : 3;
         if (strike.outcome === 'glance' && sess.consecutiveGlances >= maxConsecutiveGlances) {
-          strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => 0.8);
+          const pityProfile = computeGatherMasteryProfile(sess.mode, skillLvl, sess.axeTier, sess.reqLevel);
+          const pityRng = Math.min(0.95, Math.max(0.5, pityProfile.glanceChance + 0.02));
+          strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => pityRng);
         }
         sess.consecutiveGlances = strike.outcome === 'glance' ? sess.consecutiveGlances + 1 : 0;
         sess.nextChopAt = nowMs + rollGatherIntervalJitter(sess.chopIntervalMs, strike.outcome, this.rng);

@@ -3937,7 +3937,11 @@ network.subscribe((msg: ServerMessage) => {
             txt.includes('STATIC');
           const isRockGlance =
             txt.includes('TINK') || txt.includes('HARD ROCK') || (txt.includes('GLANCE') && e.color === '#94a3b8');
-          const isWoodGlance = txt.includes('THUD') || txt.includes('KNOT') || (txt.includes('GLANCE') && e.color !== '#94a3b8');
+          const isWoodGlance =
+            txt.includes('THUD') ||
+            txt.includes('KNOT') ||
+            txt.includes('BARK') ||
+            (txt.includes('GLANCE') && e.color !== '#94a3b8');
           if (isHerb) {
             audio.playHerbSnip(isHeavy, spatial);
           } else if (isRune) {

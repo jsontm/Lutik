@@ -15066,6 +15066,7 @@ export class WorldRenderer {
             upText.includes('HARD ROCK') ||
             upText.includes('THUD') ||
             upText.includes('KNOT') ||
+            upText.includes('BARK') ||
             upText.includes('TUG') ||
             upText.includes('STEM') ||
             upText.includes('RUSTLE') ||
