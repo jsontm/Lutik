@@ -172,7 +172,7 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
     expect(isBoxWalkable(mirrorlake, direct.x, direct.y)).toBe(true);
   });
 
-  it('enforces solid flanking pillars and wide walkable central lanes on outdoor and interior entryway archways', () => {
+  it('enforces solid flanking pillars and wide walkable central lanes on every curated entryway archway, with zero freestanding arches cluttering building interiors', () => {
     const checkArchwayInMap = (zoneId: string, map: typeof OVERWORLD_BLUEPRINTS.valenhold.map) => {
       const arches = (getZoneWorldProps(zoneId) ?? []).filter((p) => isArchwayPropKind(p.kind));
       expect(arches.length, `Expected at least one archway in ${zoneId}`).toBeGreaterThan(0);
@@ -203,18 +203,26 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
       }
     };
 
-    // Copper Bluff Quarry archway (IMG_2187.png), Pip's Camp arbor, Sparring Paddock, Ancient Ruins & Harbor Quay
+    // Curated outdoor entryway archways anchored to real fences, quarries, piers, bridges & causeways
     checkArchwayInMap('tutorial_island', TUTORIAL_BLUEPRINTS.tutorial_island.map);
     checkArchwayInMap('tutorial_grove', TUTORIAL_BLUEPRINTS.tutorial_grove.map);
     checkArchwayInMap('tutorial_ruins', TUTORIAL_BLUEPRINTS.tutorial_ruins.map);
     checkArchwayInMap('tutorial_harbor', TUTORIAL_BLUEPRINTS.tutorial_harbor.map);
-    // Valenhold Haven outdoor stone avenues & indoor building entryways
     checkArchwayInMap('valenhold', OVERWORLD_BLUEPRINTS.valenhold.map);
-    checkArchwayInMap('valenhold_forge', INTERIOR_BLUEPRINTS.valenhold_forge.map);
-    checkArchwayInMap('valenhold_bank', INTERIOR_BLUEPRINTS.valenhold_bank.map);
-    checkArchwayInMap('valenhold_hall', INTERIOR_BLUEPRINTS.valenhold_hall.map);
-    // Whispering Meadows Watchtower ruin archway
+    checkArchwayInMap('whisperwood', OVERWORLD_BLUEPRINTS.whisperwood.map);
+    checkArchwayInMap('ironpeak', OVERWORLD_BLUEPRINTS.ironpeak.map);
     checkArchwayInMap('meadows', OVERWORLD_BLUEPRINTS.meadows.map);
+    checkArchwayInMap('starlight_cove', OVERWORLD_BLUEPRINTS.starlight_cove.map);
+    checkArchwayInMap('ruins', OVERWORLD_BLUEPRINTS.ruins.map);
+    checkArchwayInMap('ashen_citadel', OVERWORLD_BLUEPRINTS.ashen_citadel.map);
+    checkArchwayInMap('sunscorched_dunes', OVERWORLD_BLUEPRINTS.sunscorched_dunes.map);
+    checkArchwayInMap('frostpeak_summit', OVERWORLD_BLUEPRINTS.frostpeak_summit.map);
+
+    // Building interiors remain clean and cozy with zero freestanding floor archways
+    for (const interiorId of [...Object.keys(INTERIOR_BLUEPRINTS), 'guild_hall']) {
+      const interiorArches = (getZoneWorldProps(interiorId) ?? []).filter((p) => isArchwayPropKind(p.kind));
+      expect(interiorArches, `Unexpected freestanding archway inside building interior ${interiorId}`).toHaveLength(0);
+    }
   });
 
   it('guarantees every fishing_spot across all zones sits strictly on solid water (never grass/land) with a walkable shore/pier approach', () => {

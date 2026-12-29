@@ -122,9 +122,8 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'street_lamp', x: 39.6, y: 14.1 },
   { kind: 'street_lamp', x: 19.5, y: 26.2 },
   { kind: 'street_lamp', x: 20.1, y: 29.0 },
-  // Grand carved limestone Valenhold gateway archways spanning the North Plaza & South Boulevard avenues (centered on x=20..22 stone road)
-  { kind: 'town_stone_arch', x: 21.0, y: 10.6, spanTiles: 3.8 },
-  { kind: 'town_stone_arch', x: 21.0, y: 24.4, spanTiles: 3.8 },
+  // Grand carved limestone Valenhold gateway framing the fenced North Guild Hall courtyard avenue (centered on x=21..22 stone road)
+  { kind: 'town_stone_arch', x: 21.0, y: 10.85, spanTiles: 3.6 },
   // Royal Bank grand marble forecourt torches, planters, heraldic banners & treasury chests
   { kind: 'brazier', x: 6.1, y: 12.1 },
   { kind: 'brazier', x: 11.9, y: 12.1 },
@@ -180,25 +179,25 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'archery_target', x: 36.6, y: 27.0 },
   { kind: 'brazier', x: 40.9, y: 27.0 },
   { kind: 'brazier', x: 36.1, y: 8.1 },
-  // Valenhold Southwest Harbor Quay — grand arrival archway, twin harbor lamps, banners, chandlery stall, cargo & park bench
-  { kind: 'harbor_pier_arch', x: 11.2, y: 24.4, spanTiles: 3.4 },
-  { kind: 'street_lamp', x: 10.2, y: 26.7 },
+  // Valenhold Southwest Harbor Quay — arrival archway seated flush between stone seawall & park fence, harbor lamps, chandlery & cargo
+  { kind: 'harbor_pier_arch', x: 11.5, y: 25.65, spanTiles: 3.4 },
+  { kind: 'street_lamp', x: 10.2, y: 27.2 },
   { kind: 'street_lamp', x: 10.2, y: 29.8 },
-  { kind: 'shield_banner', x: 10.6, y: 26.2 },
-  { kind: 'shield_banner', x: 12.8, y: 26.2 },
   { kind: 'market_stall', x: 12.6, y: 27.5 },
   { kind: 'supply_crates', x: 10.6, y: 29.5 },
   { kind: 'barrel_cluster', x: 12.7, y: 29.4 },
-  { kind: 'flower_planter', x: 13.7, y: 26.0 },
+  { kind: 'flower_planter', x: 13.9, y: 26.0 },
   { kind: 'town_bench', x: 13.9, y: 27.6 },
 
   // Civic park railings framing manicured town lawns, sparring ring, harbor park & gardens
   { kind: 'fence_h', x: 6.0, y: 8.4 },
   { kind: 'fence_h', x: 7.0, y: 8.4 },
-  { kind: 'fence_h', x: 16.0, y: 11.2 },
-  { kind: 'fence_h', x: 17.0, y: 11.2 },
-  { kind: 'fence_h', x: 26.0, y: 11.2 },
-  { kind: 'fence_h', x: 27.0, y: 11.2 },
+  { kind: 'fence_h', x: 16.5, y: 11.2 },
+  { kind: 'fence_h', x: 17.5, y: 11.2 },
+  { kind: 'fence_h', x: 18.5, y: 11.2 },
+  { kind: 'fence_h', x: 23.5, y: 11.2 },
+  { kind: 'fence_h', x: 24.5, y: 11.2 },
+  { kind: 'fence_h', x: 25.5, y: 11.2 },
   { kind: 'fence_h', x: 11.0, y: 20.0 },
   { kind: 'fence_h', x: 12.0, y: 20.0 },
   { kind: 'fence_h', x: 14.0, y: 25.8 },
@@ -283,8 +282,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 5.8, y: 1.9 },
     { kind: 'brazier', x: 9.2, y: 1.9 },
     { kind: 'brazier', x: 4.8, y: 9.4 },
-    { kind: 'brazier', x: 10.2, y: 9.4 },
-    { kind: 'interior_beam_arch', x: 7.5, y: 7.4, spanTiles: 3.4 }
+    { kind: 'brazier', x: 10.2, y: 9.4 }
   ],
   valenhold_forge: [
     // Spacious Indoor Orin's Grand Smithy & Master Foundry (20x14) — stocked with bellows, tool racks & armor workbenches!
@@ -308,8 +306,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'ore_minecart', x: 3.2, y: 9.8 },
     { kind: 'supply_crates', x: 16.8, y: 9.8 },
     { kind: 'brazier', x: 7.2, y: 10.6 },
-    { kind: 'brazier', x: 12.8, y: 10.6 },
-    { kind: 'interior_beam_arch', x: 9.5, y: 9.2, spanTiles: 3.6 }
+    { kind: 'brazier', x: 12.8, y: 10.6 }
   ],
   ironpeak: [
     // Ground-layer steel minecart haulage rails connecting West Mining Pit -> Central Forge -> East Blast Smelting Yard -> Far-East Veins!
@@ -344,10 +341,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 26.6, y: 8.4 },
     { kind: 'brazier', x: 19.6, y: 13.1 },
     { kind: 'brazier', x: 26.6, y: 13.1 },
-    // Full-span solid-pillar timber mine-shaft archways framing the mining alcoves
-    { kind: 'mine_timber_arch', x: 4.8, y: 5.4, spanTiles: 3.2 },
+    // Timber mine-shaft archway framing the Prospector's Shaft cave mouth carved into the north cliff (portal at 23, 3)
     { kind: 'mine_timber_arch', x: 23.0, y: 4.0, spanTiles: 3.4 },
-    { kind: 'mine_timber_arch', x: 33.2, y: 4.2, spanTiles: 3.2 },
     { kind: 'supply_crates', x: 3.0, y: 11.4 },
     { kind: 'supply_crates', x: 30.8, y: 6.8 },
     { kind: 'brazier', x: 4.6, y: 5.8 },
@@ -378,7 +373,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
   sunbrook_crossing: [
     // Northern Copper & Iron Bluff Quarry Amphitheater mining gear
-    { kind: 'mine_timber_arch', x: 36.5, y: 8.2, spanTiles: 3.6 },
     { kind: 'ore_minecart', x: 34.2, y: 6.2 },
     { kind: 'coal_bin', x: 39.2, y: 7.2 },
     { kind: 'barrel_cluster', x: 31.2, y: 7.2 },
@@ -416,8 +410,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'supply_crates', x: 3.5, y: 2.4 },
     { kind: 'supply_crates', x: 11.4, y: 2.4 },
     { kind: 'herb_shelf', x: 12.6, y: 1.8 },
-    // South Tavern Dining Hall banquet tables, central oak entryway beam & warm flickering braziers
-    { kind: 'interior_beam_arch', x: 7.5, y: 7.2, spanTiles: 3.4 },
+    // South Tavern Dining Hall banquet tables & warm flickering braziers
     { kind: 'banquet_table', x: 3.4, y: 7.1 },
     { kind: 'banquet_table', x: 11.6, y: 7.1 },
     { kind: 'brazier', x: 2.4, y: 5.1 },
@@ -471,8 +464,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'shop_display_rack', x: 2.4, y: 8.2 },
     { kind: 'shop_display_rack', x: 12.6, y: 8.2 },
     { kind: 'brazier', x: 5.2, y: 8.8 },
-    { kind: 'brazier', x: 9.8, y: 8.8 },
-    { kind: 'interior_beam_arch', x: 7.5, y: 7.2, spanTiles: 3.4 }
+    { kind: 'brazier', x: 9.8, y: 8.8 }
   ],
   meadows_old_mill: [
     // Grinding stone millwheel, wheat grain sacks, sorting bench & dusty barrels (clear of Torn Sacks at 4,4 & Loose Board at 11,5)
@@ -495,8 +487,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'chapel_pew', x: 2.8, y: 5.2 },
     { kind: 'chapel_pew', x: 2.8, y: 7.2 },
     { kind: 'chapel_pew', x: 11.2, y: 5.2 },
-    { kind: 'chapel_pew', x: 11.2, y: 7.2 },
-    { kind: 'interior_beam_arch', x: 6.5, y: 8.6, spanTiles: 3.4 }
+    { kind: 'chapel_pew', x: 11.2, y: 7.2 }
   ],
   valenhold_salon: [
     // Gilt royal vanity mirrors, dressmaker cloak mannequins, dye vial rack & boutique lounge benches
@@ -515,7 +506,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   valenhold_wizard_tower: [
     // Luminous starlit summoning circle inlaid directly on the sanctum dais (ground layer — walkable!)
     { kind: 'arcane_circle', x: 5.5, y: 3.5, groundLayer: true, scaleTiles: 3 },
-    { kind: 'interior_beam_arch', x: 6.5, y: 7.2, spanTiles: 3.2 },
     // Floating sapphire mana crystals flanking Archmage Selene
     { kind: 'arcane_crystal', x: 4.2, y: 2.2 },
     { kind: 'arcane_crystal', x: 8.8, y: 2.2 },
@@ -531,8 +521,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'herb_shelf', x: 6.5, y: 1.3 }
   ],
   valenhold_knight_fortress: [
-    // Gleaming plate armor stands, heraldic stone threshold & crimson Valenhold banners
-    { kind: 'town_stone_arch', x: 7.5, y: 7.2, spanTiles: 3.4 },
+    // Gleaming plate armor stands & crimson Valenhold banners
     { kind: 'shield_banner', x: 5.5, y: 1.4 },
     { kind: 'shield_banner', x: 9.5, y: 1.4 },
     { kind: 'knight_armor_stand', x: 4.2, y: 2.4 },
@@ -566,8 +555,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 8.2, y: 4.6 }
   ],
   valenhold_pet_sanctuary: [
-    // Blossoming wooden garden arbor framing the companion sanctuary aisle
-    { kind: 'grove_arbor_arch', x: 7.5, y: 7.2, spanTiles: 3.4 },
     // Cozy woven wicker pet beds & feeding bowls inside both sunlit grass playpens (groundLayer so pets curl right inside!)
     { kind: 'pet_bed_nest', x: 2.3, y: 3.9, groundLayer: true },
     { kind: 'pet_bed_nest', x: 3.6, y: 7.3, groundLayer: true },
@@ -595,8 +582,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 10.4, y: 9.2 }
   ],
   mirrorlake: [
-    // Nautical oak & rope harbor archway welcoming anglers onto Barnaby's Lakeside trail
-    { kind: 'harbor_pier_arch', x: 24.5, y: 11.4, spanTiles: 3.4 },
     // Warm dockside street lamps & stacked bait barrel clusters framing Barnaby's Boathouse porch (32x22 cove)
     { kind: 'street_lamp', x: 23.2, y: 7.2 },
     { kind: 'street_lamp', x: 27.2, y: 7.2 },
@@ -685,7 +670,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'ore_minecart', x: 9.0, y: 4.6 },
     { kind: 'coal_bin', x: 3.6, y: 5.6 },
     { kind: 'barrel_cluster', x: 9.2, y: 6.2 },
-    // Old Mill Crossroads Plaza lanterns, hunter tent, waymarker, rustic south arbor & barrels (28..35, 20..25)
+    // Old Mill Crossroads Plaza lanterns, hunter tent, waymarker & barrels (28..35, 20..25)
     { kind: 'brazier', x: 28.2, y: 24.4 },
     { kind: 'brazier', x: 35.0, y: 24.4 },
     { kind: 'brazier', x: 28.2, y: 19.4 },
@@ -696,7 +681,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'banquet_table', x: 29.2, y: 24.2 },
     { kind: 'fence_h', x: 28.0, y: 25.4 },
     { kind: 'fence_h', x: 29.0, y: 25.4 },
-    { kind: 'grove_arbor_arch', x: 31.5, y: 25.4, spanTiles: 3.6 },
     { kind: 'fence_h', x: 34.0, y: 25.4 },
     { kind: 'fence_h', x: 35.0, y: 25.4 },
     // Ancient Watchtower Ruins grand mossy archway (solid stone pillars framing the 2-tile ruin road!), flanking columns & markers
@@ -749,12 +733,9 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'waymarker', x: 22.2, y: 19.6 },
     { kind: 'barrel_cluster', x: 26.4, y: 21.2 },
     { kind: 'bow_rack', x: 26.4, y: 18.2 },
-    // Timber Wolf Ridge Highland Quarry full-span timber entrance arch
-    { kind: 'mine_timber_arch', x: 44.5, y: 12.2, spanTiles: 3.4 },
-    // Woodland Spring bridge lanterns & Moss Troll Stronghold grand ruin archway + pillars
+    // Woodland Spring bridge lanterns & Moss Troll Stronghold ruin pillars
     { kind: 'brazier', x: 17.2, y: 18.6 },
     { kind: 'brazier', x: 20.2, y: 18.6 },
-    { kind: 'ruin_arch', x: 39.0, y: 27.6, spanTiles: 3.4 },
     { kind: 'ruin_pillar', x: 43.4, y: 24.4 },
     { kind: 'ruin_pillar', x: 45.4, y: 27.4 },
     { kind: 'brazier', x: 39.4, y: 25.0 },
@@ -785,8 +766,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'flowers_red', x: 48.5, y: 26.5, groundLayer: true }
   ],
   mirrorlake_boathouse: [
-    // Nautical cedar timber beam archway welcoming visitors into Barnaby's Boathouse
-    { kind: 'harbor_pier_arch', x: 7.5, y: 7.2, spanTiles: 3.4 },
     // Lakeside dock slip railing & cozy cedar boathouse interior furnishings
     { kind: 'supply_crates', x: 2.0, y: 2.0 },
     { kind: 'supply_crates', x: 13.4, y: 2.0 },
@@ -805,8 +784,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 10.2, y: 9.3 }
   ],
   valenhold_library: [
-    // Carved oak & lantern scholar aisle archway
-    { kind: 'interior_beam_arch', x: 7.5, y: 7.2, spanTiles: 3.4 },
     // Floor-to-ceiling illuminated archive bookshelves lining the Grand Library
     { kind: 'bookshelf', x: 2.0, y: 1.6 },
     { kind: 'bookshelf', x: 4.0, y: 1.6 },
@@ -831,8 +808,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 10.4, y: 9.2 }
   ],
   guild_hall: [
-    // Grand Guild Hall carved nave entryway archway
-    { kind: 'interior_beam_arch', x: 9.5, y: 9.4, spanTiles: 3.8 },
     // Heraldic guild banners flanking the north hall dais
     { kind: 'shield_banner', x: 4.0, y: 1.5 },
     { kind: 'shield_banner', x: 8.0, y: 1.5 },
@@ -993,7 +968,6 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'flowers_gold', x: 16.8, y: 23.6, groundLayer: true },
     { kind: 'fern', x: 6.4, y: 23.4, groundLayer: true },
     // Pocket 2 (NW): Forester Callum's Whispering Timber Copse
-    { kind: 'grove_arbor_arch', x: 11.5, y: 14.4, spanTiles: 3.4 },
     { kind: 'hunter_tent', x: 7.4, y: 7.0 },
     { kind: 'barrel_cluster', x: 9.2, y: 7.6 },
     { kind: 'stump', x: 13.8, y: 6.8 },
@@ -1003,9 +977,11 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     // Pocket 3 (SE): Pip's Lakeside Hearth Camp Kitchen — fenced cozy clearing with arbor entrance
     { kind: 'fence_h', x: 32.6, y: 23.2 },
     { kind: 'fence_h', x: 33.6, y: 23.2 },
+    { kind: 'fence_h', x: 34.4, y: 23.2 },
     { kind: 'grove_arbor_arch', x: 36.5, y: 23.2, spanTiles: 3.4 },
-    { kind: 'fence_h', x: 39.4, y: 23.2 },
-    { kind: 'fence_h', x: 40.4, y: 23.2 },
+    { kind: 'fence_h', x: 38.6, y: 23.2 },
+    { kind: 'fence_h', x: 39.6, y: 23.2 },
+    { kind: 'fence_h', x: 40.6, y: 23.2 },
     { kind: 'hunter_tent', x: 44.8, y: 27.2 },
     { kind: 'barrel_cluster', x: 34.4, y: 29.6 },
     { kind: 'town_bench', x: 37.4, y: 30.8 },
@@ -1059,12 +1035,14 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 30.5, y: 13.0 }
   ],
   tutorial_harbor: [
-    // Starfall Harbor Town Square & Quay: Pinch Cove pier gateway, railings, dockside lamps, Maren's shop stall & benches
-    { kind: 'harbor_pier_arch', x: 13.2, y: 9.4, spanTiles: 3.4 },
+    // Starfall Harbor Town Square & Quay: Pinch Cove gateway snapped flush on the x=12..13 path inside the harbor fence line
+    { kind: 'harbor_pier_arch', x: 12.5, y: 10.0, spanTiles: 3.4 },
     { kind: 'fence_h', x: 6.5, y: 10.2 },
     { kind: 'fence_h', x: 7.5, y: 10.2 },
     { kind: 'fence_h', x: 8.5, y: 10.2 },
     { kind: 'fence_h', x: 9.5, y: 10.2 },
+    { kind: 'fence_h', x: 10.3, y: 10.2 },
+    { kind: 'fence_h', x: 15.0, y: 10.2 },
     { kind: 'fence_h', x: 16.0, y: 10.2 },
     { kind: 'fence_h', x: 17.0, y: 10.2 },
     { kind: 'fence_h', x: 18.0, y: 10.2 },
@@ -1091,8 +1069,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'shield_banner', x: 25.8, y: 13.0 },
     { kind: 'shield_banner', x: 25.8, y: 15.9 },
     // Pinch Cove coastal boulders, warning braziers & drifted timber
-    { kind: 'brazier', x: 11.0, y: 9.8 },
-    { kind: 'brazier', x: 15.4, y: 9.8 },
+    { kind: 'brazier', x: 10.5, y: 9.4 },
+    { kind: 'brazier', x: 15.5, y: 9.4 },
     { kind: 'rock', x: 6.2, y: 3.2 },
     { kind: 'rock', x: 21.4, y: 3.4 },
     { kind: 'fallen_log', x: 2.6, y: 15.4 },
@@ -1146,8 +1124,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
 
   ruins: [
-    // Shattered Citadel vanguard staging camp + volcanic obsidian gateway arch framing the south courtyard
-    { kind: 'obsidian_gate_arch', x: 11.5, y: 7.8, spanTiles: 3.4 },
+    // Shattered Citadel vanguard staging camp + volcanic obsidian gateway arch framing the north-south stone causeway
+    { kind: 'obsidian_gate_arch', x: 11.5, y: 6.4, spanTiles: 3.4 },
     { kind: 'brazier', x: 6.4, y: 2.2 },
     { kind: 'brazier', x: 15.8, y: 2.2 },
     { kind: 'shield_banner', x: 6.4, y: 3.6 },
@@ -1186,8 +1164,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
 
   sunscorched_dunes: [
-    // Mirage Oasis nomad camp + carved golden sandstone oasis gateway arch
-    { kind: 'desert_sandstone_arch', x: 13.0, y: 10.4, spanTiles: 3.4 },
+    // Mirage Oasis nomad camp + carved golden sandstone gateway centered squarely on the x=12..13 oasis bridgehead
+    { kind: 'desert_sandstone_arch', x: 12.5, y: 9.8, spanTiles: 3.4 },
     { kind: 'brazier', x: 9.0, y: 6.2 },
     { kind: 'brazier', x: 16.8, y: 6.2 },
     { kind: 'herb_shelf', x: 13.0, y: 4.8 },
@@ -1270,8 +1248,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
 
   obsidian_caldera: [
-    // Volcanic Rim Watch camp + jagged obsidian & molten-iron rim gateway arch
-    { kind: 'obsidian_gate_arch', x: 11.0, y: 9.8, spanTiles: 3.4 },
+    // Volcanic Rim Watch camp along the east-west magma road
     { kind: 'brazier', x: 3.2, y: 6.0 },
     { kind: 'brazier', x: 2.8, y: 14.4 },
     { kind: 'shield_banner', x: 5.6, y: 12.8 },
