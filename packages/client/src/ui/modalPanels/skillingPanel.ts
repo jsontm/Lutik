@@ -75,6 +75,7 @@ import {
   getQuestUnlockLabel,
   getConsumableQuickSlotRole,
   getQuickConsumableSlots,
+  toggleQuickConsumableSlot,
   getRequiredQuestUnlockForTemplate,
   getSecondJobSpellsForClass,
   getSkillBranchesForTier,
@@ -1295,9 +1296,9 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
         }
       </div>
       ${
-        ownedOut > 0
+        ownedOut > 0 || isBoundQ
           ? `<div class="craft-bind-row">
-               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-cook-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Food Q ✓' : 'Bind Food (Q)'}</button>
+               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-cook-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Unbind (Q)' : 'Bind Food (Q)'}</button>
              </div>`
           : ''
       }
@@ -1364,9 +1365,8 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const [slotStr, tplId] = btn.dataset.cookBind!.split(':');
       const idx = Number(slotStr);
-      const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
       if (idx === 0 || idx === 1) {
-        next[idx] = tplId;
+        const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), idx, tplId);
         ctx.send({ type: 'set_quick_consumables', slots: next });
       }
     });
@@ -1801,13 +1801,13 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
     `;
 
     const bindRowHtml =
-      outRole === 'mp_potion' && ownedOut > 0
+      outRole === 'mp_potion' && (ownedOut > 0 || isBoundE)
         ? `<div class="craft-bind-row">
-             <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-craft-bind="1:${selectedRec.outputTemplateId}">${isBoundE ? 'MP E ✓' : 'Bind MP (E)'}</button>
+             <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-craft-bind="1:${selectedRec.outputTemplateId}">${isBoundE ? 'Unbind (E)' : 'Bind MP (E)'}</button>
            </div>`
-        : outRole === 'food_hp' && ownedOut > 0
+        : outRole === 'food_hp' && (ownedOut > 0 || isBoundQ)
           ? `<div class="craft-bind-row">
-               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-craft-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Food Q ✓' : 'Bind Food/HP (Q)'}</button>
+               <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-craft-bind="0:${selectedRec.outputTemplateId}">${isBoundQ ? 'Unbind (Q)' : 'Bind Food/HP (Q)'}</button>
              </div>`
           : '';
 
@@ -1902,9 +1902,8 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
     btn.addEventListener('click', () => {
       const [slotStr, tplId] = btn.dataset.craftBind!.split(':');
       const idx = Number(slotStr);
-      const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
       if (idx === 0 || idx === 1) {
-        next[idx] = tplId;
+        const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), idx, tplId);
         ctx.send({ type: 'set_quick_consumables', slots: next });
       }
     });
@@ -2081,9 +2080,8 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     btn.addEventListener('click', () => {
       const [slotStr, tplId] = btn.dataset.craftBind!.split(':');
       const idx = Number(slotStr);
-      const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
       if (idx === 0 || idx === 1) {
-        next[idx] = tplId;
+        const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), idx, tplId);
         ctx.send({ type: 'set_quick_consumables', slots: next });
       }
     });

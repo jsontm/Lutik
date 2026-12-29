@@ -3283,6 +3283,53 @@ export function getQuickConsumableSlots(player: Pick<PlayerState, 'quickConsumab
   return [q, e];
 }
 
+/**
+ * Toggles a quickbar consumable slot (`0 = Q Food/HP`, `1 = E Mana/MP`):
+ * - If `templateId` is empty OR already bound in `slotIndex`, clears the slot (`''`) so items can be
+ *   taken off the bar cleanly without replacing them.
+ * - Otherwise binds `templateId` into `slotIndex` (if valid for that slot role).
+ */
+export function toggleQuickConsumableSlot(
+  currentSlots: readonly [string, string],
+  slotIndex: 0 | 1,
+  templateId: string
+): [string, string] {
+  const next: [string, string] = [currentSlots[0] ?? '', currentSlots[1] ?? ''];
+  if (!templateId || next[slotIndex] === templateId) {
+    next[slotIndex] = '';
+    return next;
+  }
+  if (canBindConsumableToQuickSlot(templateId, slotIndex)) {
+    next[slotIndex] = templateId;
+  }
+  return next;
+}
+
+/**
+ * Orders Backpack items so bound Quickbar consumables always appear first (`Q` Food/HP first,
+ * `E` Mana/MP second), followed by all remaining items in their existing relative order.
+ */
+export function orderBagItemsWithQuickSlotsFirst<T extends { kind: string; templateId: string }>(
+  items: readonly T[],
+  quickSlots: readonly [string, string]
+): T[] {
+  const [slotQ, slotE] = quickSlots;
+  if (!slotQ && !slotE) return [...items];
+
+  const getRank = (item: T): number => {
+    if (item.kind !== 'consumable') return 2;
+    const role = getConsumableQuickSlotRole(item.templateId);
+    if (slotQ && role === 'food_hp' && item.templateId === slotQ) return 0;
+    if (slotE && role === 'mp_potion' && item.templateId === slotE) return 1;
+    return 2;
+  };
+
+  return items
+    .map((item, idx) => ({ item, idx, rank: getRank(item) }))
+    .sort((a, b) => a.rank - b.rank || a.idx - b.idx)
+    .map((entry) => entry.item);
+}
+
 export function getConsumableQuantity(
   player: Pick<PlayerState, 'inventory' | 'resourcePouches'>,
   templateId: string

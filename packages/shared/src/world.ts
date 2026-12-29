@@ -12489,6 +12489,22 @@ export class GameWorld {
 
     sp.state.quickConsumables = [r0.value, r1.value];
     sp.dirtySave = true;
+    if (prev[0] && !r0.value) {
+      const removedName = ITEM_TEMPLATES[prev[0]]?.name ?? 'Food';
+      sp.send({
+        type: 'toast',
+        text: `Removed ${removedName} from Food Quickslot (Q).`,
+        tone: 'info'
+      });
+    }
+    if (prev[1] && !r1.value) {
+      const removedName = ITEM_TEMPLATES[prev[1]]?.name ?? 'MP Potion';
+      sp.send({
+        type: 'toast',
+        text: `Removed ${removedName} from MP Quickslot (E).`,
+        tone: 'info'
+      });
+    }
     const zone = this.getZoneForPlayer(sp);
     if (r0.value) {
       this.dispatchQuestEvent(sp, zone, { kind: 'quick_consumable_bound', itemTemplateId: r0.value }, nowMs);
