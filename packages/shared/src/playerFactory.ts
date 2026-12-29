@@ -735,6 +735,43 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   return parsed;
 }
 
+/**
+ * Safety-net starter kit for heroes who skip Starfall Isle (at creation or mid-tutorial)
+ * so they never land in Valenhold Haven unarmored or with empty HP/MP quickslots.
+ */
+export function grantSkipperStarterKit(player: PlayerState): void {
+  const cls = CLASS_DEFS[player.classId] ?? CLASS_DEFS.knight;
+  if (!player.equipment.armor && cls.starterArmorId && ITEM_TEMPLATES[cls.starterArmorId]) {
+    player.equipment.armor = createItemInstance(cls.starterArmorId, {
+      id: generateId(),
+      rarity: 'common'
+    });
+  }
+
+  const ensureConsumable = (templateId: string, minQty: number): void => {
+    const existing = player.inventory.filter((it) => it.templateId === templateId);
+    const owned = existing.reduce((sum, it) => sum + Math.max(1, it.quantity), 0);
+    if (owned >= minQty) return;
+    const needed = minQty - owned;
+    if (existing.length > 0 && ITEM_TEMPLATES[templateId]?.stackable) {
+      existing[0].quantity += needed;
+    } else {
+      player.inventory.push(createItemInstance(templateId, { id: generateId(), quantity: needed }));
+    }
+  };
+
+  ensureConsumable('grilled_perch', 3);
+  ensureConsumable('mana_potion', 2);
+
+  const slots: [string, string] = [
+    player.quickConsumables?.[0] ?? '',
+    player.quickConsumables?.[1] ?? ''
+  ];
+  if (!slots[0]) slots[0] = 'grilled_perch';
+  if (!slots[1]) slots[1] = 'mana_potion';
+  player.quickConsumables = slots;
+}
+
 export function createNewPlayer(
   name: string,
   classId: ClassId,
@@ -744,9 +781,9 @@ export function createNewPlayer(
   const startOnTutorial = Boolean(options?.startOnTutorial && !options?.skipTutorial);
   const startMap = startOnTutorial ? TUTORIAL_ISLAND_BLUEPRINT.map : OVERWORLD_BLUEPRINTS.valenhold.map;
 
-  // Every hero starts Lv.1–9 as an unarmored Beginner with only a training weapon (Wooden Stick, Toy Wand, or Slingshot).
-  // First cape, gloves, and real chest armor are earned early on Starfall Isle (or bought/forged in Valenhold),
-  // and real 1st Job weapons & Knight shields unlock upon advancing at Level 10!
+  // Every hero starts Lv.1–9 as a Beginner with a training weapon (Wooden Stick, Toy Wand, or Slingshot).
+  // Starfall heroes earn their chest armor, food, and potions along the island quests; tutorial skippers receive
+  // a matching starter armor + Q/E quickslot kit so they land in Valenhold ready for Whispering Meadows.
   const equipment: EquipmentMap = {
     weapon: createItemInstance(cls.beginnerWeaponId, { id: generateId(), rarity: 'common' })
   };
@@ -901,6 +938,10 @@ export function createNewPlayer(
     activeSkill: null,
     skillNodeId: null
   };
+
+  if (options?.skipTutorial) {
+    grantSkipperStarterKit(player);
+  }
 
   const derived = computePlayerStats(player);
   player.maxHp = derived.maxHp;

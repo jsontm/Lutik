@@ -1107,8 +1107,10 @@ const starfallIntro = {
 };
 
 let starfallSailInstance: StarfallSailCutsceneOverlay | null = null;
+const deferredSailToasts: Array<{ text: string; tone: 'info' | 'success' | 'warning' | 'danger' }> = [];
 const starfallSailCutscene = {
   show(player: PlayerState): void {
+    deferredSailToasts.length = 0;
     if (!starfallSailInstance) {
       starfallSailInstance = new StarfallSailCutsceneOverlay(
         {
@@ -1124,6 +1126,13 @@ const starfallSailCutscene = {
         () => {
           if (currentMap?.id === 'valenhold') {
             triggerZoneTransition(currentMap.name, currentMap.subtitle, currentMap.id);
+          }
+          const queued = deferredSailToasts.splice(0, deferredSailToasts.length);
+          if (queued.length > 0) {
+            for (const item of queued) {
+              showToast(item.text, item.tone);
+            }
+          } else if (currentMap?.id === 'valenhold') {
             showToast('Welcome ashore at Valenhold Haven Harbor!', 'success');
           }
           scheduleTutorialArrowSync();
@@ -1133,6 +1142,7 @@ const starfallSailCutscene = {
     starfallSailInstance.show(player);
   },
   hideImmediate(): void {
+    deferredSailToasts.length = 0;
     starfallSailInstance?.hideImmediate();
   },
   isActive(): boolean {
@@ -2788,6 +2798,7 @@ const dockSpellsBtn = document.getElementById('dock-spells') as HTMLButtonElemen
 const dockGuildBtn = document.getElementById('dock-guild') as HTMLButtonElement | null;
 const dockPartyBtn = document.getElementById('dock-party') as HTMLButtonElement | null;
 const dockFriendsBtn = document.getElementById('dock-friends') as HTMLButtonElement | null;
+const dockSlayerBtn = document.getElementById('dock-slayer') as HTMLButtonElement | null;
 const dockBadgeInventory = document.getElementById('dock-badge-inventory');
 const dockBadgeTalents = document.getElementById('dock-badge-talents');
 const dockBadgeSpells = document.getElementById('dock-badge-spells');
@@ -8525,6 +8536,9 @@ function updateHud(): void {
     }
     dockSpellsBtn.classList.toggle('has-points', pendingSp > 0);
   }
+  const earlyHero =
+    isTutorialZoneId(selfPlayer.zoneId) ||
+    (selfPlayer.level < 5 && getQuestStatus(selfPlayer, 'quest_msq_01_valenhold_call') !== 'completed');
   if (dockGuildBtn && dockBadgeGuild) {
     const hasGuildInvite = pendingGuildInvites.length > 0;
     if (hasGuildInvite) {
@@ -8539,6 +8553,7 @@ function updateHud(): void {
       dockBadgeGuild.hidden = true;
     }
     dockGuildBtn.classList.toggle('has-points', hasGuildInvite);
+    dockGuildBtn.classList.toggle('dock-btn-later', earlyHero && !selfPlayer.guildTag && !hasGuildInvite);
   }
   if (dockPartyBtn && dockBadgeParty) {
     const hasPartyInvite = pendingPartyInvites.length > 0;
@@ -8583,6 +8598,12 @@ function updateHud(): void {
     } else {
       dockBadgeSlayer.hidden = true;
     }
+  }
+  if (dockSlayerBtn) {
+    dockSlayerBtn.classList.toggle(
+      'dock-btn-later',
+      earlyHero && !selfPlayer.slayerTask && (selfPlayer.slayerPoints ?? 0) === 0
+    );
   }
   if (dockBadgeQuests) {
     let readyCount = getClaimableDailyBountyCount(selfPlayer.dailyBounties);
@@ -9900,6 +9921,15 @@ const MAX_VISIBLE_TOASTS = 2;
 const toastTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 
 function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'): void {
+  if (starfallSailCutscene.isActive()) {
+    if (!deferredSailToasts.some((t) => t.text === text && t.tone === tone)) {
+      if (deferredSailToasts.length >= 3) {
+        deferredSailToasts.shift();
+      }
+      deferredSailToasts.push({ text, tone });
+    }
+    return;
+  }
   const ttlMs = tone === 'warning' || tone === 'danger' ? 3800 : 2800;
   const dedupeKey =
     tone === 'warning' && text.startsWith('Inventory full') ? 'inventory-full' : `${tone}:${text}`;

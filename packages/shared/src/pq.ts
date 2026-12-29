@@ -78,7 +78,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
     name: 'Fractured Belfry PQ',
     minLevel: 10,
     recommendedLevelRange: 'Lv.10–15',
-    recommendedParty: 'Solo / 1–4 Players',
+    recommendedParty: 'Solo or 1–4 Players',
     durationMs: 25 * 60 * 1000,
     mapTemplateId: 'pq_belfry',
     multiZone: true,
@@ -230,7 +230,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
     id: 'moonlit_crypt',
     name: 'Moonlit Crypt PQ',
     minLevel: 6,
-    recommendedParty: 'Solo / 1–4 Players',
+    recommendedParty: 'Solo or 1–4 Players',
     durationMs: 10 * 60 * 1000,
     mapTemplateId: 'pq_crypt',
     description:
@@ -287,7 +287,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
     id: 'kerning_vault',
     name: 'Runic Vault PQ',
     minLevel: 14,
-    recommendedParty: 'Solo / 1–4 Players',
+    recommendedParty: 'Solo or 1–4 Players',
     durationMs: 11 * 60 * 1000,
     mapTemplateId: 'pq_crypt',
     description:

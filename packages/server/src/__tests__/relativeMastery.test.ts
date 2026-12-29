@@ -405,6 +405,9 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     chef.inventory.push(createItemInstance('raw_perch', { id: 'bp2', quantity: 1 }));
     chef.inventory.push(createItemInstance('oak_log', { id: 'bl1', quantity: 1 }));
     chef.inventory.push(createItemInstance('oak_log', { id: 'bl2', quantity: 1 }));
+    const grilledBefore = chef.inventory
+      .filter((i) => i.templateId === 'grilled_perch')
+      .reduce((sum, i) => sum + i.quantity, 0);
 
     msgs.length = 0;
     let t = 2000;
@@ -417,7 +420,10 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     }
 
     expect(chef.activeSkill).toBeNull();
-    expect(chef.inventory.filter((i) => i.templateId === 'grilled_perch')).toHaveLength(0);
+    const grilledAfter = chef.inventory
+      .filter((i) => i.templateId === 'grilled_perch')
+      .reduce((sum, i) => sum + i.quantity, 0);
+    expect(grilledAfter).toBe(grilledBefore);
     // Both burns stack cleanly into 1 single Charred Food slot (zero bag clutter!)
     const burntSlots = chef.inventory.filter((i) => i.templateId === 'burnt_food');
     expect(burntSlots).toHaveLength(1);

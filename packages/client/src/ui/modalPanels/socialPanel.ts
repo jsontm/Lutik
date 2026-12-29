@@ -608,7 +608,7 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
       </div>`;
   }).join('');
 
-  const pqCards = PQ_LIST.map((pq) => {
+  const renderPqCardHtml = (pq: (typeof PQ_LIST)[number]): string => {
     const locked = player.level < pq.minLevel;
     const clears = player.pqClearsById?.[pq.id] ?? 0;
     const levelRangeText = pq.recommendedLevelRange ?? `Lv.${pq.minLevel}+`;
@@ -685,10 +685,22 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
           }
         </div>
       </div>`;
-  }).join('');
+  };
+
+  const isEra1Hero = player.level < RIFT_MIN_LEVEL;
+  const primaryPqList = isEra1Hero ? PQ_LIST.filter((pq) => pq.minLevel <= 20) : PQ_LIST;
+  const laterPqList = isEra1Hero ? PQ_LIST.filter((pq) => pq.minLevel > 20) : [];
+  const pqCards = primaryPqList.map(renderPqCardHtml).join('');
+  const laterPqCardsHtml =
+    laterPqList.length > 0
+      ? `<details class="progressive-disclosure-block">
+           <summary>Higher-Era Party Quests (Lv.28–120 • ${laterPqList.length} dungeons)</summary>
+           <div style="display:flex; flex-direction:column; gap:9px; margin-top:8px;">${laterPqList.map(renderPqCardHtml).join('')}</div>
+         </details>`
+      : '';
 
   const ownedPqTokens = getConsumableQuantity(player, 'pq_token');
-  const pqShopHtml = PQ_SHOP_STOCK.map((offer) => {
+  const renderPqOfferHtml = (offer: (typeof PQ_SHOP_STOCK)[number]): string => {
     const tpl = ITEM_TEMPLATES[offer.templateId];
     if (!tpl) return '';
     const rarity: Rarity = tpl.defaultRarity ?? 'epic';
@@ -719,7 +731,22 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
           </div>
         </div>
       </div>`;
-  }).join('');
+  };
+  const isHigherEraPqReward = (offer: (typeof PQ_SHOP_STOCK)[number]): boolean => {
+    if (offer.templateId === 'subclass_respec_scroll') return true;
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    return Boolean(tpl && (tpl.minLevel ?? 1) > 20);
+  };
+  const primaryPqShop = isEra1Hero ? PQ_SHOP_STOCK.filter((o) => !isHigherEraPqReward(o)) : PQ_SHOP_STOCK;
+  const laterPqShop = isEra1Hero ? PQ_SHOP_STOCK.filter((o) => isHigherEraPqReward(o)) : [];
+  const pqShopHtml = primaryPqShop.map(renderPqOfferHtml).join('');
+  const laterPqShopHtml =
+    laterPqShop.length > 0
+      ? `<details class="progressive-disclosure-block">
+           <summary>Higher-Era PQ Rewards (Lv.30–124 • ${laterPqShop.length} items)</summary>
+           <div class="shop-grid" style="margin-top:8px;">${laterPqShop.map(renderPqOfferHtml).join('')}</div>
+         </details>`
+      : '';
 
   const bestWave = player.bestTrialWave ?? 0;
   const arenaTokens = player.arenaTokens ?? 0;
@@ -787,25 +814,7 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
       </div>
     </div>`;
 
-  container.innerHTML = `
-    ${partyTabBarHtml}
-    <div>
-      <h3 class="section-heading">Your Party</h3>
-      ${incomingInvitesHtml}
-      ${xpScaleCard}
-      ${partySection}
-    </div>
-    <div>
-      <h3 class="section-heading">Instanced Party Quests (Solo or Co-op)</h3>
-      <div style="display:flex; flex-direction:column; gap:9px;">${pqCards}</div>
-    </div>
-    <div>
-      <div class="quick-slots-head" style="margin-bottom:6px;">
-        <h3 class="section-heading" style="margin:0;">Lyra’s PQ Commendation Token Shop</h3>
-        <span class="item-rarity-pill" style="color:#38bdf8;">Your PQ Tokens: <strong>${ownedPqTokens}</strong></span>
-      </div>
-      <div class="shop-grid">${pqShopHtml}</div>
-    </div>
+  const endgameChallengesHtml = `
     <div>
       <div class="quick-slots-head" style="margin-bottom:6px;">
         <h3 class="section-heading" style="margin:0;">Procedural Arcane Rifts (Lv.${RIFT_MIN_LEVEL}+ • Tiers 1–${MAX_RIFT_TIER})</h3>
@@ -821,7 +830,37 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
         <span class="item-rarity-pill" style="color:#fda4af;">Arena Tokens: <strong>${arenaTokens}</strong></span>
       </div>
       <div class="shop-grid">${trialShopHtml}</div>
+    </div>`;
+
+  container.innerHTML = `
+    ${partyTabBarHtml}
+    ${incomingInvitesHtml}
+    <div>
+      <h3 class="section-heading">Instanced Party Quests (Solo or 1–4 Players)</h3>
+      <div style="display:flex; flex-direction:column; gap:9px;">${pqCards}</div>
+      ${laterPqCardsHtml}
     </div>
+    <div>
+      <h3 class="section-heading">Your Party</h3>
+      ${xpScaleCard}
+      ${partySection}
+    </div>
+    <div>
+      <div class="quick-slots-head" style="margin-bottom:6px;">
+        <h3 class="section-heading" style="margin:0;">Lyra’s PQ Commendation Token Shop</h3>
+        <span class="item-rarity-pill" style="color:#38bdf8;">Your PQ Tokens: <strong>${ownedPqTokens}</strong></span>
+      </div>
+      <div class="shop-grid">${pqShopHtml}</div>
+      ${laterPqShopHtml}
+    </div>
+    ${
+      isEra1Hero
+        ? `<details class="progressive-disclosure-block">
+             <summary>Endgame Challenges — Arcane Rifts (Lv.${RIFT_MIN_LEVEL}+) &amp; Endless Trial Arena (Lv.${TRIAL_MIN_LEVEL}+)</summary>
+             <div style="display:flex; flex-direction:column; gap:12px; margin-top:8px;">${endgameChallengesHtml}</div>
+           </details>`
+        : endgameChallengesHtml
+    }
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-party-tab]').forEach((btn) => {

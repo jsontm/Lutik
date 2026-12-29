@@ -1,29 +1,44 @@
 import {
+  COOKING_RECIPES,
+  FISHING_SPOT_TIERS,
+  HERBLORE_RECIPES,
+  HERB_PATCH_TIERS,
   ITEM_TEMPLATES,
   LAIR_PARENT_ZONE,
+  MINING_ORE_TIERS,
+  MONSTER_TEMPLATES,
   QUEST_DEFINITIONS,
+  QUEST_ITEM_DROP_RULES,
+  RUNECRAFTING_RECIPES,
+  RUNE_ESSENCE_TIERS,
   SLAYER_POOL_BY_MONSTER,
+  SMITHING_RECIPES,
   STARFALL_CHAPTER_BY_QUEST_ID,
   STARFALL_FINAL_QUEST_ID,
   TOWN_BOARD_CONTRACT_BY_ID,
   TOWN_QUEST_BOARDS,
   TUTORIAL_TOWN_STOP_BY_STEP,
   TUTORIAL_ZONE_IDS,
+  WOODCUTTING_TREE_TIERS,
   WORLD_MAP_EDGES,
   WORLD_MAP_ZONE_MAP,
   ZONE_METADATA,
+  canStationCraftSmithingRecipe,
   findActiveTownBoardContract,
-  getEquippedSkillingTool,
+  getBestAvailableFishingToolForStyle,
   getJobInstructorNpcId,
   getNextTutorialQuest,
+  getOwnedQuestOrBagItemCount,
   getParentOverworldZone,
   getQuestProgress,
   getQuestStatus,
+  getSmithingStationMeta,
   isInteriorZone,
   isTutorialZoneId,
   isValenholdTutorialStep,
   parseTrackedId,
   type PlayerState,
+  type ResourceNodeState,
   type ZoneMapData,
   type ZoneSnapshot
 } from '@lutik/shared';
@@ -184,6 +199,214 @@ function routeToZonePortal(
   const portalPos = findPortalToZone(map, snapshot, nextHop);
   if (!portalPos) return null;
   return { x: portalPos.x, y: portalPos.y, label, color, source, targetZoneId, targetKind: 'portal' };
+}
+
+function matchesGatherResourceTemplate(
+  node: ResourceNodeState,
+  gatherKind: NavigationBeaconTargetKind,
+  filterTemplateId?: string
+): boolean {
+  if (!filterTemplateId) return true;
+  const tierId = node.tierId;
+  if (!tierId) return true;
+  if (gatherKind === 'fishing_spot') {
+    const def = FISHING_SPOT_TIERS[tierId];
+    return !def || def.catches.some((c) => c.templateId === filterTemplateId);
+  }
+  if (gatherKind === 'tree') {
+    const def = WOODCUTTING_TREE_TIERS[tierId];
+    return !def || def.logTemplateId === filterTemplateId;
+  }
+  if (gatherKind === 'ore_vein') {
+    const def = MINING_ORE_TIERS[tierId];
+    return !def || def.oreTemplateId === filterTemplateId;
+  }
+  if (gatherKind === 'herb_patch') {
+    const def = HERB_PATCH_TIERS[tierId];
+    return !def || def.herbTemplateId === filterTemplateId;
+  }
+  if (gatherKind === 'rune_essence_rock') {
+    const def = RUNE_ESSENCE_TIERS[tierId];
+    return !def || def.essenceTemplateId === filterTemplateId;
+  }
+  return true;
+}
+
+/**
+ * Picks the best matching mainland resource node for a quest or Town Board objective.
+ * For fishing spots, strictly matches the player's available fishing tool style (Rod vs Net vs Fly vs Spear vs Harpoon)
+ * so e.g. Barnaby's Driftwood Rod always points to Rod Pools and never points to Net Shoals.
+ */
+function findBestMainlandGatherNode(
+  player: PlayerState,
+  snapshot: ZoneSnapshot,
+  map: ZoneMapData,
+  gatherKind: NavigationBeaconTargetKind,
+  nowMs: number,
+  filterTemplateId?: string
+): ResourceNodeState | null {
+  const nodes = snapshot.resourceNodes.length > 0 ? snapshot.resourceNodes : (map.resourceNodes ?? []);
+  const candidates = nodes.filter((node) => {
+    if (node.kind !== gatherKind) return false;
+    if (gatherKind !== 'fishing_spot' && (node.hp <= 0 || node.depletedUntil > nowMs)) return false;
+    return matchesGatherResourceTemplate(node, gatherKind, filterTemplateId);
+  });
+  if (candidates.length === 0) return null;
+
+  const pickClosest = (pool: ResourceNodeState[]): ResourceNodeState | null => {
+    let best: ResourceNodeState | null = null;
+    let bestDist = Infinity;
+    for (const n of pool) {
+      const d = Math.hypot(n.x - player.x, n.y - player.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = n;
+      }
+    }
+    return best;
+  };
+
+  if (gatherKind === 'fishing_spot') {
+    const fishLv = player.skills?.fishing?.level ?? 1;
+    // Pass 1: Strict match — both Fishing level and equipped/belted/bagged tool style match the spot!
+    const strictMatches = candidates.filter((node) => {
+      const def = node.tierId ? FISHING_SPOT_TIERS[node.tierId] : undefined;
+      const reqLv = def?.reqLevel ?? node.reqLevel ?? 1;
+      if (fishLv < reqLv) return false;
+      if (!def) return true;
+      return Boolean(getBestAvailableFishingToolForStyle(player, def.requiredToolStyle, fishLv));
+    });
+    if (strictMatches.length > 0) return pickClosest(strictMatches);
+
+    // Pass 2: Tool style matches within +1 level (just-in-reach preview)
+    const nearLevelStyleMatches = candidates.filter((node) => {
+      const def = node.tierId ? FISHING_SPOT_TIERS[node.tierId] : undefined;
+      const reqLv = def?.reqLevel ?? node.reqLevel ?? 1;
+      if (reqLv > fishLv + 1) return false;
+      if (!def) return true;
+      return Boolean(getBestAvailableFishingToolForStyle(player, def.requiredToolStyle, fishLv + 1));
+    });
+    if (nearLevelStyleMatches.length > 0) return pickClosest(nearLevelStyleMatches);
+
+    // Pass 3: Fallback when hero owns no fishing tool yet — prefer Rod Pool (shallow_fish) over Net Shoals
+    const shallowPools = candidates.filter((n) => n.tierId === 'shallow_fish' && (n.reqLevel ?? 1) <= fishLv + 1);
+    if (shallowPools.length > 0) return pickClosest(shallowPools);
+    const affordable = candidates.filter((n) => (n.reqLevel ?? 1) <= fishLv + 1);
+    return pickClosest(affordable.length > 0 ? affordable : candidates);
+  }
+
+  const skillLv =
+    gatherKind === 'tree'
+      ? (player.skills?.woodcutting?.level ?? 1)
+      : gatherKind === 'ore_vein'
+        ? (player.skills?.mining?.level ?? 1)
+        : gatherKind === 'herb_patch'
+          ? (player.skills?.herblore?.level ?? 1)
+          : gatherKind === 'rune_essence_rock'
+            ? (player.skills?.runecrafting?.level ?? 1)
+            : 1;
+  const levelEligible = candidates.filter((n) => (n.reqLevel ?? 1) <= skillLv);
+  return pickClosest(levelEligible.length > 0 ? levelEligible : candidates);
+}
+
+function resolveCombatZoneFromTags(tags: string[] | undefined, currentZoneId: string): string | null {
+  if (!tags || tags.length === 0) return null;
+  if (tags.includes('world_boss')) return null;
+  if (tags.includes(currentZoneId)) return currentZoneId;
+  // Prefer an overworld combat zone directly reachable on the World Map
+  const overworldCombat = tags.find(
+    (z) => !z.startsWith('pq_') && !z.startsWith('lair_') && WORLD_MAP_ZONE_MAP[z]?.kind === 'combat'
+  );
+  if (overworldCombat) return overworldCombat;
+  // Next prefer any non-PQ overworld zone (or lair's parent overworld zone)
+  for (const tag of tags) {
+    if (tag.startsWith('pq_')) continue;
+    if (WORLD_MAP_ZONE_MAP[tag]) return tag;
+    if (LAIR_PARENT_ZONE[tag]) return LAIR_PARENT_ZONE[tag];
+  }
+  return null;
+}
+
+function findPrimaryCombatZoneForMonster(
+  monsterTemplateId: string | undefined,
+  currentZoneId: string
+): string | null {
+  if (!monsterTemplateId) return null;
+  const tpl = MONSTER_TEMPLATES[monsterTemplateId];
+  if (!tpl) return null;
+  return resolveCombatZoneFromTags(tpl.zoneTags, currentZoneId);
+}
+
+function findItemDropSource(
+  questId: string,
+  itemTemplateId: string,
+  currentZoneId: string
+): { zoneId: string; monsterTemplateIds?: string[] } | null {
+  const rule = QUEST_ITEM_DROP_RULES.find(
+    (r) => r.questId === questId && r.itemTemplateId === itemTemplateId
+  );
+  if (rule && rule.zoneIds && rule.zoneIds.length > 0) {
+    const zoneId = rule.zoneIds.includes(currentZoneId) ? currentZoneId : rule.zoneIds[0];
+    return { zoneId, monsterTemplateIds: rule.monsterTemplateIds };
+  }
+
+  // Fallback: inspect MONSTER_TEMPLATES drops (excluding world bosses & PQ-only bosses) sorted lowest level first
+  const droppers = Object.values(MONSTER_TEMPLATES)
+    .filter((m) => !m.isTrainingDummy && !m.zoneTags?.includes('world_boss') && m.drops.some((d) => d.templateId === itemTemplateId))
+    .sort((a, b) => a.level - b.level);
+  if (droppers.length === 0) return null;
+
+  // If current zone already hosts one of the droppers, stay right here!
+  const localDroppers = droppers.filter((m) => m.zoneTags?.includes(currentZoneId));
+  if (localDroppers.length > 0) {
+    return { zoneId: currentZoneId, monsterTemplateIds: localDroppers.map((m) => m.id) };
+  }
+
+  for (const mon of droppers) {
+    const combatZone = resolveCombatZoneFromTags(mon.zoneTags, currentZoneId);
+    if (combatZone) {
+      const sameZoneDroppers = droppers
+        .filter((m) => resolveCombatZoneFromTags(m.zoneTags, combatZone) === combatZone)
+        .map((m) => m.id);
+      return { zoneId: combatZone, monsterTemplateIds: sameZoneDroppers };
+    }
+  }
+  return null;
+}
+
+function findCraftingStationForItem(
+  templateId: string
+): 'campfire' | 'anvil' | 'cauldron' | 'rune_altar' | null {
+  if (COOKING_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'campfire';
+  if (SMITHING_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'anvil';
+  if (HERBLORE_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'cauldron';
+  if (RUNECRAFTING_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'rune_altar';
+  return null;
+}
+
+function findFallbackZoneForGather(
+  gatherKind: NavigationBeaconTargetKind,
+  filterTemplateId?: string,
+  questId?: string
+): string {
+  if (gatherKind === 'fishing_spot') return 'mirrorlake';
+  if (gatherKind === 'tree') return 'whisperwood';
+  if (gatherKind === 'ore_vein') {
+    return questId === 'quest_hunt_ironpeak_depths' ? 'ironpeak_depths' : 'ironpeak';
+  }
+  if (gatherKind === 'herb_patch') {
+    if (filterTemplateId === 'moonpetal_herb') return 'mirrorlake';
+    if (filterTemplateId === 'emberroot') return 'whisperwood';
+    if (filterTemplateId === 'desert_saffron') return 'sunscorched_dunes';
+    if (filterTemplateId === 'frostbloom') return 'frostpeak_summit';
+    if (filterTemplateId === 'emberbloom') return 'obsidian_caldera';
+    return 'valenhold';
+  }
+  if (gatherKind === 'rune_essence_rock') {
+    if (filterTemplateId === 'pure_essence') return 'sunscorched_dunes';
+    return 'ironpeak';
+  }
+  return 'valenhold';
 }
 
 /**
@@ -601,17 +824,7 @@ export function resolveActiveNavigationBeacon(
                         ? 'rune_essence_rock'
                         : null;
             if (boardGatherKind) {
-              let bestNode: { x: number; y: number; id?: string } | null = null;
-              let bestDist = Infinity;
-              for (const node of snapshot.resourceNodes) {
-                if (node.kind !== boardGatherKind) continue;
-                if (boardGatherKind !== 'fishing_spot' && (node.hp <= 0 || node.depletedUntil > nowMs)) continue;
-                const d = Math.hypot(node.x - player.x, node.y - player.y);
-                if (d < bestDist) {
-                  bestDist = d;
-                  bestNode = node;
-                }
-              }
+              const bestNode = findBestMainlandGatherNode(player, snapshot, map, boardGatherKind, nowMs);
               if (bestNode) {
                 return {
                   x: bestNode.x,
@@ -643,6 +856,7 @@ export function resolveActiveNavigationBeacon(
 
     const quest = parsedPin.kind === 'quest' ? QUEST_DEFINITIONS[parsedPin.questId] : undefined;
     if (quest) {
+      const nowMs = snapshot.serverTime ?? Date.now();
       const resolveNpcId = (rawNpcId: string): string =>
         rawNpcId === 'npc_job_instructor' ? getJobInstructorNpcId(player.classId) : rawNpcId;
       const routeToNpc = (rawNpcId: string, fallbackZoneId: string, fallbackLabel: string, color: string): NavigationBeacon | null => {
@@ -666,6 +880,62 @@ export function resolveActiveNavigationBeacon(
         return null;
       };
 
+      const routeToMainlandStation = (
+        stationKind: 'campfire' | 'anvil' | 'cauldron' | 'rune_altar',
+        label: string,
+        color: string,
+        filterNode?: (node: ResourceNodeState) => boolean
+      ): NavigationBeacon | null => {
+        const nodes = snapshot.resourceNodes.length > 0 ? snapshot.resourceNodes : (map.resourceNodes ?? []);
+        let bestStation: ResourceNodeState | null = null;
+        let bestDist = Infinity;
+        for (const node of nodes) {
+          if (node.kind !== stationKind) continue;
+          if (filterNode && !filterNode(node)) continue;
+          const d = Math.hypot(node.x - player.x, node.y - player.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestStation = node;
+          }
+        }
+        if (bestStation) {
+          return {
+            x: bestStation.x,
+            y: bestStation.y,
+            label,
+            color,
+            source: 'quest',
+            targetKind: stationKind,
+            verticalOffsetTiles: getBeaconVerticalOffsetTiles(stationKind),
+            nodeId: bestStation.id
+          };
+        }
+        const homeZone = stationKind === 'anvil' ? 'valenhold_forge' : 'valenhold';
+        if (homeZone !== map.id) {
+          return routeToZonePortal(map, snapshot, homeZone, label, color, 'quest');
+        }
+        return null;
+      };
+
+      const findNearestAliveMonster = (
+        monsterTemplateIds?: string[]
+      ): { x: number; y: number } | null => {
+        let bestMon: { x: number; y: number } | null = null;
+        let bestDist = Infinity;
+        for (const m of snapshot.monsters) {
+          if (m.hp <= 0) continue;
+          if (monsterTemplateIds && monsterTemplateIds.length > 0 && !monsterTemplateIds.includes(m.templateId)) {
+            continue;
+          }
+          const d = Math.hypot(m.x - player.x, m.y - player.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestMon = m;
+          }
+        }
+        return bestMon;
+      };
+
       const rec = getQuestProgress(player, quest.id);
       if (rec.status === 'not_started') {
         const routed = routeToNpc(quest.startNpcId, quest.startZoneId, quest.name, '#facc15');
@@ -674,78 +944,177 @@ export function resolveActiveNavigationBeacon(
         const stage = quest.stages[rec.stage];
         const obj = stage?.objective;
         if (obj) {
-          if (obj.kind === 'talk_npc' || obj.kind === 'deliver_item') {
+          if (obj.kind === 'talk_npc') {
             const routed = routeToNpc(obj.npcId, quest.startZoneId, quest.name, '#4ade80');
             if (routed) return routed;
+          } else if (obj.kind === 'deliver_item') {
+            const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
+            if (owned >= obj.count) {
+              const routed = routeToNpc(obj.npcId, quest.startZoneId, quest.name, '#4ade80');
+              if (routed) return routed;
+            } else {
+              const itemName = ITEM_TEMPLATES[obj.itemTemplateId]?.name ?? quest.name;
+              const collectLabel = `${itemName} (${owned}/${obj.count})`;
+              const dropSource = findItemDropSource(quest.id, obj.itemTemplateId, map.id);
+              if (dropSource) {
+                if (map.id === dropSource.zoneId) {
+                  const bestMon = findNearestAliveMonster(dropSource.monsterTemplateIds);
+                  if (bestMon) {
+                    return {
+                      x: bestMon.x,
+                      y: bestMon.y,
+                      label: collectLabel,
+                      color: '#facc15',
+                      source: 'quest',
+                      targetKind: 'monster',
+                      verticalOffsetTiles: getBeaconVerticalOffsetTiles('monster')
+                    };
+                  }
+                } else {
+                  const zName = WORLD_MAP_ZONE_MAP[dropSource.zoneId]?.name ?? dropSource.zoneId;
+                  const routed = routeToZonePortal(
+                    map,
+                    snapshot,
+                    dropSource.zoneId,
+                    `${collectLabel} (${zName})`,
+                    '#facc15',
+                    'quest'
+                  );
+                  if (routed) return routed;
+                }
+              }
+              const craftStation = findCraftingStationForItem(obj.itemTemplateId);
+              if (craftStation) {
+                const stationColor =
+                  craftStation === 'cauldron'
+                    ? '#c084fc'
+                    : craftStation === 'rune_altar'
+                      ? '#60a5fa'
+                      : '#fb923c';
+                const smithMatch =
+                  craftStation === 'anvil'
+                    ? SMITHING_RECIPES.find((r) => r.outputTemplateId === obj.itemTemplateId)
+                    : undefined;
+                const routed = routeToMainlandStation(
+                  craftStation,
+                  `Craft: ${collectLabel}`,
+                  stationColor,
+                  smithMatch
+                    ? (node) => canStationCraftSmithingRecipe(getSmithingStationMeta(node.id, node.tierId), smithMatch).ok
+                    : undefined
+                );
+                if (routed) return routed;
+              }
+              const routed = routeToNpc(obj.npcId, quest.startZoneId, collectLabel, '#facc15');
+              if (routed) return routed;
+            }
           } else if (obj.kind === 'upgrade_item') {
             const routed = routeToNpc('npc_blacksmith', 'valenhold_forge', "Orin's Forge (+1)", '#facc15');
             if (routed) return routed;
           } else if (obj.kind === 'complete_pq') {
             const routed = routeToNpc('npc_pq', 'valenhold', 'Lyra (Party Quest)', '#facc15');
             if (routed) return routed;
-          } else if ('zoneId' in obj && obj.zoneId) {
-            const targetZone = obj.zoneId;
-            if (map.id === targetZone) {
-              if (obj.kind === 'kill_monster') {
-                let bestMon: { x: number; y: number } | null = null;
-                let bestDist = Infinity;
-                for (const m of snapshot.monsters) {
-                  if (m.hp <= 0) continue;
-                  if (obj.monsterTemplateId && m.templateId !== obj.monsterTemplateId) continue;
-                  const d = Math.hypot(m.x - player.x, m.y - player.y);
-                  if (d < bestDist) {
-                    bestDist = d;
-                    bestMon = m;
-                  }
+          } else if (obj.kind === 'cook_recipe') {
+            const routed = routeToMainlandStation('campfire', `Cook: ${obj.targetName}`, '#fb923c');
+            if (routed) return routed;
+          } else if (obj.kind === 'smith_recipe') {
+            const targetRecipeIds = [
+              ...(obj.recipeId ? [obj.recipeId] : []),
+              ...(obj.recipeIds ?? [])
+            ];
+            const matchedRecipes =
+              targetRecipeIds.length > 0
+                ? SMITHING_RECIPES.filter((r) => targetRecipeIds.includes(r.id))
+                : obj.outputTemplateId
+                  ? SMITHING_RECIPES.filter((r) => r.outputTemplateId === obj.outputTemplateId)
+                  : [];
+            const routed = routeToMainlandStation(
+              'anvil',
+              `Forge: ${obj.targetName}`,
+              '#fb923c',
+              (node) => {
+                const stationMeta = getSmithingStationMeta(node.id, node.tierId);
+                if (matchedRecipes.length > 0) {
+                  return matchedRecipes.some((r) => canStationCraftSmithingRecipe(stationMeta, r).ok);
                 }
-                if (bestMon) {
-                  return {
-                    x: bestMon.x,
-                    y: bestMon.y,
-                    label: obj.targetName,
-                    color: '#facc15',
-                    source: 'quest',
-                    targetKind: 'monster',
-                    verticalOffsetTiles: getBeaconVerticalOffsetTiles('monster')
-                  };
-                }
+                return stationMeta.canForge;
               }
-              const gatherKind: NavigationBeaconTargetKind | null =
+            );
+            if (routed) return routed;
+          } else if (obj.kind === 'brew_elixir') {
+            const routed = routeToMainlandStation('cauldron', `Brew: ${obj.targetName}`, '#c084fc');
+            if (routed) return routed;
+          } else if (obj.kind === 'craft_rune') {
+            const routed = routeToMainlandStation('rune_altar', `Attune: ${obj.targetName}`, '#60a5fa');
+            if (routed) return routed;
+          } else if (obj.kind === 'kill_monster') {
+            const targetZone =
+              obj.zoneId ??
+              findPrimaryCombatZoneForMonster(obj.monsterTemplateId, map.id) ??
+              quest.startZoneId;
+            if (map.id === targetZone || (!obj.zoneId && findNearestAliveMonster(obj.monsterTemplateId ? [obj.monsterTemplateId] : undefined))) {
+              const bestMon = findNearestAliveMonster(
+                obj.monsterTemplateId ? [obj.monsterTemplateId] : undefined
+              );
+              if (bestMon) {
+                return {
+                  x: bestMon.x,
+                  y: bestMon.y,
+                  label: obj.targetName,
+                  color: '#facc15',
+                  source: 'quest',
+                  targetKind: 'monster',
+                  verticalOffsetTiles: getBeaconVerticalOffsetTiles('monster')
+                };
+              }
+            }
+            if (targetZone && targetZone !== map.id) {
+              const zName = WORLD_MAP_ZONE_MAP[targetZone]?.name ?? targetZone;
+              const routed = routeToZonePortal(map, snapshot, targetZone, `${obj.targetName} (${zName})`, '#facc15', 'quest');
+              if (routed) return routed;
+            }
+          } else {
+            const gatherKind: NavigationBeaconTargetKind | null =
+              obj.kind === 'gather_fish'
+                ? 'fishing_spot'
+                : obj.kind === 'chop_tree'
+                  ? 'tree'
+                  : obj.kind === 'mine_ore'
+                    ? 'ore_vein'
+                    : obj.kind === 'gather_herb'
+                      ? 'herb_patch'
+                      : obj.kind === 'gather_essence'
+                        ? 'rune_essence_rock'
+                        : null;
+            if (gatherKind) {
+              const gatherFilterTemplateId =
                 obj.kind === 'gather_fish'
-                  ? 'fishing_spot'
+                  ? obj.fishTemplateId
                   : obj.kind === 'chop_tree'
-                    ? 'tree'
+                    ? obj.logTemplateId
                     : obj.kind === 'mine_ore'
-                      ? 'ore_vein'
+                      ? obj.oreTemplateId
                       : obj.kind === 'gather_herb'
-                        ? 'herb_patch'
+                        ? obj.herbTemplateId
                         : obj.kind === 'gather_essence'
-                          ? 'rune_essence_rock'
-                          : null;
-              if (gatherKind) {
-                let bestNode: { x: number; y: number; id?: string } | null = null;
-                let bestDist = Infinity;
-                const nowMs = snapshot.serverTime ?? Date.now();
-                for (const node of snapshot.resourceNodes) {
-                  if (node.kind !== gatherKind) continue;
-                  if (gatherKind !== 'fishing_spot' && (node.hp <= 0 || node.depletedUntil > nowMs)) continue;
-                  // Prefer Lv.1 shallow pool unless hero owns a fishing rod/net in toolBelt, equipment, or backpack
-                  if (gatherKind === 'fishing_spot' && node.reqLevel > (player.skills?.fishing?.level ?? 1) + 1) continue;
-                  if (gatherKind === 'fishing_spot' && node.tierId && node.tierId !== 'shallow_fish') {
-                    const hasRodOrNet =
-                      Boolean(player.toolBelt?.fish_net) ||
-                      Boolean(player.toolBelt?.fish_rod) ||
-                      getEquippedSkillingTool(player)?.toolKind === 'fishing_pole' ||
-                      player.inventory.some((item) => ITEM_TEMPLATES[item.templateId]?.toolKind === 'fishing_pole');
-                    if (!hasRodOrNet) continue;
-                  }
-                  const d = Math.hypot(node.x - player.x, node.y - player.y);
-                  if (d < bestDist) {
-                    bestDist = d;
-                    bestNode = node;
-                  }
-                }
-                const gatherLabel = 'targetName' in obj ? obj.targetName : quest.name;
+                          ? obj.essenceTemplateId
+                          : undefined;
+              const explicitZone = 'zoneId' in obj ? obj.zoneId : undefined;
+              const targetZone =
+                explicitZone ??
+                findFallbackZoneForGather(gatherKind, gatherFilterTemplateId, quest.id);
+              const gatherLabel = 'targetName' in obj ? obj.targetName : quest.name;
+
+              const canSearchLocal = !explicitZone || map.id === explicitZone;
+              if (canSearchLocal) {
+                const bestNode = findBestMainlandGatherNode(
+                  player,
+                  snapshot,
+                  map,
+                  gatherKind,
+                  nowMs,
+                  gatherFilterTemplateId
+                );
                 if (bestNode) {
                   return {
                     x: bestNode.x,
@@ -759,10 +1128,18 @@ export function resolveActiveNavigationBeacon(
                   };
                 }
               }
-            } else {
-              const zName = WORLD_MAP_ZONE_MAP[targetZone]?.name ?? targetZone;
-              const routed = routeToZonePortal(map, snapshot, targetZone, `${quest.name} (${zName})`, '#facc15', 'quest');
-              if (routed) return routed;
+              if (targetZone && targetZone !== map.id) {
+                const zName = WORLD_MAP_ZONE_MAP[targetZone]?.name ?? targetZone;
+                const routed = routeToZonePortal(
+                  map,
+                  snapshot,
+                  targetZone,
+                  `${gatherLabel} (${zName})`,
+                  '#facc15',
+                  'quest'
+                );
+                if (routed) return routed;
+              }
             }
           }
         }

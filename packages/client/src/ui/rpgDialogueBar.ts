@@ -36,8 +36,8 @@ interface PendingAfterBeats {
 const OPEN_INPUT_GUARD_MS = 280;
 const BEAT_ADVANCE_GUARD_MS = 140;
 const FOOTER_BUTTON_GUARD_MS = 110;
-const TYPEWRITER_STEP_MS = 18;
-const TYPEWRITER_CHARS_PER_TICK = 1;
+const TYPEWRITER_STEP_MS = 12;
+const TYPEWRITER_CHARS_PER_TICK = 2;
 
 function esc(value: string): string {
   return value
