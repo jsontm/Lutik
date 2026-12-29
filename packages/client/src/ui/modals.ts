@@ -5383,6 +5383,47 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
         }).join('')}
       </div>
     </div>
+
+    <div class="settings-summary-card">
+      <div class="damage-skin-header">
+        <div>
+          <strong>Community Safety, Privacy &amp; Support</strong>
+          <div class="settings-toggle-desc">Review our zero-tolerance Community Guidelines, Privacy Policy, or contact Support.</div>
+        </div>
+      </div>
+      <div class="settings-legal-btn-row">
+        <button type="button" class="btn-secondary btn-xs" data-settings-legal="terms">Terms &amp; Guidelines</button>
+        <button type="button" class="btn-secondary btn-xs" data-settings-legal="privacy">Privacy Policy</button>
+        <button type="button" class="btn-secondary btn-xs" data-settings-legal="support">Support</button>
+      </div>
+    </div>
+
+    ${
+      ctx.isOnlineAccount && ctx.onDeleteAccount
+        ? `
+          <div class="danger-zone-card" id="modal-delete-account-card">
+            <h3>Delete Account Permanently</h3>
+            <p>
+              Permanently deletes your Lutik account${ctx.accountEmail ? ` (<strong>${esc(ctx.accountEmail)}</strong>)` : ''}, all characters, shared bank items, guild memberships, market listings, and player mail. <strong>This cannot be undone.</strong>
+            </p>
+            <label class="field-label" for="modal-delete-account-input">Type DELETE to confirm</label>
+            <input
+              id="modal-delete-account-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Type DELETE"
+            />
+            <div class="danger-zone-actions">
+              <button type="button" id="modal-btn-confirm-delete-account" class="btn-danger" disabled>
+                Delete Account Permanently
+              </button>
+            </div>
+            <p id="modal-delete-account-error" class="auth-error" hidden></p>
+          </div>
+        `
+        : ''
+    }
   `;
 
   const sizeRow = container.querySelector<HTMLElement>('#modal-minimap-size-row');
@@ -5624,6 +5665,39 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     ctx.send({ type: 'tutorial_skip' });
     ctx.onClose();
   });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-settings-legal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const doc = btn.dataset.settingsLegal as 'privacy' | 'terms' | 'support' | undefined;
+      if (doc) ctx.onOpenLegalDoc?.(doc);
+    });
+  });
+
+  const delInput = container.querySelector<HTMLInputElement>('#modal-delete-account-input');
+  const delBtn = container.querySelector<HTMLButtonElement>('#modal-btn-confirm-delete-account');
+  const delErr = container.querySelector<HTMLElement>('#modal-delete-account-error');
+  if (delInput && delBtn && ctx.onDeleteAccount) {
+    delInput.addEventListener('input', () => {
+      delBtn.disabled = delInput.value.trim().toUpperCase() !== 'DELETE';
+      if (delErr) delErr.hidden = true;
+    });
+    delBtn.addEventListener('click', async () => {
+      if (delInput.value.trim().toUpperCase() !== 'DELETE') return;
+      delBtn.disabled = true;
+      delBtn.textContent = 'Deleting Account...';
+      if (delErr) delErr.hidden = true;
+      try {
+        await ctx.onDeleteAccount?.();
+      } catch (err) {
+        if (delErr) {
+          delErr.textContent = err instanceof Error ? err.message : 'Failed to delete account.';
+          delErr.hidden = false;
+        }
+        delBtn.textContent = 'Delete Account Permanently';
+        delBtn.disabled = delInput.value.trim().toUpperCase() !== 'DELETE';
+      }
+    });
+  }
 }
 
 

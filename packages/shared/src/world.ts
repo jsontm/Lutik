@@ -7,6 +7,13 @@ import {
 import { CLASS_DEFS } from './classes.js';
 import { getEquippedTitleDef, sanitizeCosmeticsUpdate } from './cosmetics.js';
 import {
+  censorProfanity,
+  checkCleanName,
+  VALID_REPORT_REASONS,
+  type PlayerReportReason,
+  type PlayerReportRecord
+} from './moderation.js';
+import {
   chebyshevDistance,
   checkItemEquipRequirements,
   computePlayerStats,
@@ -866,6 +873,10 @@ interface ServerPlayer {
   lastMountWarnAt: number;
   lastEmoteAt: number;
   instanceCreateTimestamps?: number[];
+  chatTimestamps?: number[];
+  lastChatText?: string;
+  lastChatAt?: number;
+  reportTimestamps?: number[];
   dirtySave: boolean;
   lastSentGuildDirRev?: number;
   lastTickZoneId?: string;
@@ -959,8 +970,16 @@ const TRADE_ALLOWED_ACTIONS = new Set<ClientMessage['type']>([
   'friend_remove',
   'player_block',
   'player_unblock',
+  'player_report',
   'pin_quest'
 ]);
+
+const CHAT_RATE_WINDOW_MS = 8_000;
+const CHAT_RATE_MAX_MESSAGES = 5;
+const CHAT_DUPLICATE_COOLDOWN_MS = 1_500;
+const REPORT_COOLDOWN_MS = 10_000;
+const REPORT_HOURLY_WINDOW_MS = 3_600_000;
+const REPORT_HOURLY_MAX = 10;
 
 interface ServerDuelSession {
   id: string;
@@ -977,15 +996,20 @@ export interface GameWorldOptions {
   xpMultiplier?: number;
   /** Global combat & life skill XP multiplier (defaults to 1; playtest/test servers can raise e.g. 4). */
   skillXpMultiplier?: number;
+  /** Optional persistence hook invoked whenever a player submits a moderation report. */
+  onPlayerReport?: (report: PlayerReportRecord) => void | Promise<void>;
 }
 
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
   private readonly players = new Map<string, ServerPlayer>();
   private readonly knownCharacterNames = new Map<string, string>();
+  private readonly knownBlockedByName = new Map<string, Set<string>>();
   private readonly parties = new Map<string, PartyState>();
   private readonly guilds = new Map<string, GuildState>();
   private readonly sharedBanks = new Map<string, ItemInstance[]>();
+  private readonly recentReports: PlayerReportRecord[] = [];
+  public onPlayerReport?: (report: PlayerReportRecord) => void | Promise<void>;
   private guildsDirty = false;
   private dirtyGuildIds = new Set<string>();
   private deletedGuildIds = new Set<string>();
@@ -1042,7 +1066,12 @@ export class GameWorld {
     const rawSkill = Number(options?.skillXpMultiplier ?? 1);
     this.xpMultiplier = Number.isFinite(rawXp) && rawXp > 0 ? Math.min(100, rawXp) : 1;
     this.skillXpMultiplier = Number.isFinite(rawSkill) && rawSkill > 0 ? Math.min(100, rawSkill) : 1;
+    this.onPlayerReport = options?.onPlayerReport;
     this.initOverworldZones();
+  }
+
+  public getRecentPlayerReports(): PlayerReportRecord[] {
+    return structuredClone(this.recentReports);
   }
 
   private scaleCharXp(baseAmount: number): number {
@@ -1077,6 +1106,7 @@ export class GameWorld {
       for (const ch of savedChars) {
         if (ch?.name) {
           this.knownCharacterNames.set(ch.name.trim().toLowerCase(), ch.name);
+          this.syncKnownBlockedNames(ch.name, ch.blockedNames);
         }
       }
     }
@@ -1520,10 +1550,26 @@ export class GameWorld {
     }
   }
 
+  private syncKnownBlockedNames(name: string, blockedNames?: string[]): void {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (!trimmed) return;
+    const set = new Set<string>();
+    if (Array.isArray(blockedNames)) {
+      for (const b of blockedNames) {
+        if (typeof b === 'string' && b.trim()) {
+          set.add(b.trim().toLowerCase());
+        }
+      }
+    }
+    this.knownBlockedByName.set(trimmed.toLowerCase(), set);
+  }
+
   public cleanupDeletedCharacter(charId: string, charName?: string): void {
     const nowMs = Date.now();
     if (charName) {
-      this.knownCharacterNames.delete(charName.trim().toLowerCase());
+      const lower = charName.trim().toLowerCase();
+      this.knownCharacterNames.delete(lower);
+      this.knownBlockedByName.delete(lower);
     }
 
     let guildMutated = false;
@@ -1561,9 +1607,25 @@ export class GameWorld {
 
     const listingsBefore = this.marketListings.length;
     const ordersBefore = this.marketBuyOrders.length;
+    const mailboxBefore = this.marketMailbox.length;
+    const playerMailBefore = this.playerMail.length;
+    const lowerDeletedName = charName ? charName.trim().toLowerCase() : '';
     this.marketListings = this.marketListings.filter((l) => l.sellerId !== charId);
     this.marketBuyOrders = this.marketBuyOrders.filter((o) => o.buyerId !== charId);
-    if (this.marketListings.length !== listingsBefore || this.marketBuyOrders.length !== ordersBefore) {
+    this.marketMailbox = this.marketMailbox.filter((m) => m.recipientId !== charId);
+    this.playerMail = this.playerMail.filter(
+      (m) =>
+        m.senderId !== charId &&
+        (!lowerDeletedName ||
+          (m.recipientName.trim().toLowerCase() !== lowerDeletedName &&
+            m.senderName.trim().toLowerCase() !== lowerDeletedName))
+    );
+    if (
+      this.marketListings.length !== listingsBefore ||
+      this.marketBuyOrders.length !== ordersBefore ||
+      this.marketMailbox.length !== mailboxBefore ||
+      this.playerMail.length !== playerMailBefore
+    ) {
       this.persistMarket();
     }
 
@@ -1792,6 +1854,7 @@ export class GameWorld {
     };
     this.players.set(state.id, sp);
     this.registerKnownCharacterName(state.name);
+    this.syncKnownBlockedNames(state.name, state.blockedNames);
 
     const existingZone = this.zones.get(state.zoneId);
     const zone = existingZone ?? this.zones.get('valenhold')!;
@@ -2420,6 +2483,9 @@ export class GameWorld {
         return;
       case 'player_unblock':
         this.handlePlayerUnblock(sp, msg.targetName, nowMs);
+        return;
+      case 'player_report':
+        this.handlePlayerReport(sp, msg.targetName, msg.reason, msg.details, msg.chatSnippet, nowMs);
         return;
       case 'tutorial_skip':
         this.graduateFromTutorial(sp, true, nowMs);
@@ -15565,9 +15631,17 @@ export class GameWorld {
   }
 
   private handlePartyCreate(sp: ServerPlayer, rawName?: string): void {
+    const customName = rawName?.trim().slice(0, 22) || '';
+    if (customName) {
+      const cleanCheck = checkCleanName(customName);
+      if (!cleanCheck.ok) {
+        sp.send({ type: 'toast', text: cleanCheck.reason, tone: 'warning' });
+        return;
+      }
+    }
     this.leavePartyInternal(sp);
     const id = `pty_${generateId().slice(0, 6)}`;
-    const name = rawName?.trim().slice(0, 22) || `${sp.state.name}'s Party`;
+    const name = customName || `${sp.state.name}'s Party`;
     const party: PartyState = {
       id,
       name,
@@ -15654,10 +15728,11 @@ export class GameWorld {
     }
 
     const minLevel = Math.max(1, Math.min(60, Math.floor(Number(lfg.minLevel) || 1)));
-    const note = String(lfg.note ?? '')
+    const rawNote = String(lfg.note ?? '')
       .replace(/[\r\n]+/g, ' ')
       .trim()
       .slice(0, 60);
+    const note = censorProfanity(rawNote).text;
 
     party.lfg = {
       activity: lfg.activity,
@@ -17120,6 +17195,16 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Guild tag must be 2–5 letters/numbers (e.g. LUTIK).', tone: 'warning' });
       return;
     }
+    const cleanNameCheck = checkCleanName(name);
+    if (!cleanNameCheck.ok) {
+      sp.send({ type: 'toast', text: cleanNameCheck.reason, tone: 'warning' });
+      return;
+    }
+    const cleanTagCheck = checkCleanName(tag);
+    if (!cleanTagCheck.ok) {
+      sp.send({ type: 'toast', text: 'Please choose a respectful Guild tag without offensive language.', tone: 'warning' });
+      return;
+    }
     for (const existing of this.guilds.values()) {
       if (existing.name.toLowerCase() === name.toLowerCase()) {
         sp.send({ type: 'toast', text: `Guild name "${name}" is already taken.`, tone: 'warning' });
@@ -17420,7 +17505,8 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Only Leaders and Officers can edit the Guild MOTD.', tone: 'warning' });
       return;
     }
-    guild.motd = (rawMotd ?? '').trim().slice(0, 140) || `Welcome to ${guild.name}!`;
+    const cleanedMotd = (rawMotd ?? '').trim().slice(0, 140);
+    guild.motd = cleanedMotd ? censorProfanity(cleanedMotd).text : `Welcome to ${guild.name}!`;
     this.markGuildDirty(guild.id);
     this.broadcastGuildToast(guild, `[${guild.tag}] MOTD updated: ${guild.motd}`, 'info');
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -18461,6 +18547,25 @@ export class GameWorld {
     }
   }
 
+  private checkChatRateLimit(sp: ServerPlayer, text: string, nowMs: number): boolean {
+    const recent = (sp.chatTimestamps ?? []).filter((ts) => nowMs - ts < CHAT_RATE_WINDOW_MS);
+    if (recent.length >= CHAT_RATE_MAX_MESSAGES) {
+      sp.chatTimestamps = recent;
+      sp.send({ type: 'toast', text: 'You are sending messages too quickly. Please wait a few seconds.', tone: 'warning' });
+      return false;
+    }
+    const lower = text.trim().toLowerCase();
+    if (sp.lastChatText === lower && sp.lastChatAt && nowMs - sp.lastChatAt < CHAT_DUPLICATE_COOLDOWN_MS) {
+      sp.send({ type: 'toast', text: 'Please wait a moment before repeating the same message.', tone: 'warning' });
+      return false;
+    }
+    recent.push(nowMs);
+    sp.chatTimestamps = recent;
+    sp.lastChatText = lower;
+    sp.lastChatAt = nowMs;
+    return true;
+  }
+
   private handleChat(sp: ServerPlayer, channel: 'global' | 'party' | 'guild', rawText: string, nowMs: number): void {
     if (typeof rawText !== 'string') return;
     const text = rawText.trim().slice(0, 180);
@@ -18472,7 +18577,7 @@ export class GameWorld {
       return;
     }
 
-    // Support OSRS / MapleStory /w <Hero> <message> and /whisper <Hero> <message> shortcuts in chat
+    // Support /w <Hero> <message> and /whisper <Hero> <message> shortcuts in chat
     const whisperMatch = /^(?:\/w|\/whisper)\s+(.+)$/i.exec(text);
     if (whisperMatch) {
       const rest = whisperMatch[1].trim();
@@ -18511,12 +18616,16 @@ export class GameWorld {
       return;
     }
 
+    if (!this.checkChatRateLimit(sp, text, nowMs)) return;
+    const filteredText = censorProfanity(text).text;
+
     const msg: ChatMessage = {
       id: generateId(),
       channel,
       sender: sp.state.guildTag ? `[${sp.state.guildTag}] ${sp.state.name}` : sp.state.name,
+      senderName: sp.state.name,
       senderId: sp.state.id,
-      text,
+      text: filteredText,
       timestamp: nowMs
     };
 
@@ -18635,6 +18744,7 @@ export class GameWorld {
     if (typeof rawTargetName !== 'string' || typeof rawText !== 'string') return;
     const text = rawText.trim().slice(0, 180);
     if (!text) return;
+    if (!this.checkChatRateLimit(sp, text, nowMs)) return;
     const target = this.findOnlinePlayerByName(rawTargetName);
     if (!target) {
       sp.send({
@@ -18652,21 +18762,23 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `${target.state.name} is not receiving whispers from you.`, tone: 'warning' });
       return;
     }
+    const filteredText = censorProfanity(text).text;
     const msg: ChatMessage = {
       id: generateId(),
       channel: 'whisper',
       sender: sp.state.name,
+      senderName: sp.state.name,
       senderId: sp.state.id,
       targetName: target.state.name,
       targetId: target.state.id,
-      text,
+      text: filteredText,
       timestamp: nowMs
     };
     sp.send({ type: 'chat', message: msg });
     target.send({ type: 'chat', message: msg });
     target.send({
       type: 'toast',
-      text: `[Whisper] ${sp.state.name}: ${text.slice(0, 72)}${text.length > 72 ? '…' : ''}`,
+      text: `[Whisper] ${sp.state.name}: ${filteredText.slice(0, 72)}${filteredText.length > 72 ? '…' : ''}`,
       tone: 'info'
     });
   }
@@ -18700,6 +18812,7 @@ export class GameWorld {
     const onlineTarget = this.findOnlinePlayerByName(cleaned);
     const canonical = onlineTarget?.state.name ?? cleaned;
     sp.state.blockedNames.push(canonical);
+    this.syncKnownBlockedNames(sp.state.name, sp.state.blockedNames);
     // Remove from friends list if present
     if (Array.isArray(sp.state.friends)) {
       sp.state.friends = sp.state.friends.filter((f) => f.toLowerCase() !== canonical.toLowerCase());
@@ -18717,10 +18830,80 @@ export class GameWorld {
     const removed = sp.state.blockedNames.find((n) => n.toLowerCase() === needle) ?? rawTargetName.trim();
     sp.state.blockedNames = sp.state.blockedNames.filter((n) => n.toLowerCase() !== needle);
     if (sp.state.blockedNames.length !== before) {
+      this.syncKnownBlockedNames(sp.state.name, sp.state.blockedNames);
       sp.dirtySave = true;
       sp.send({ type: 'toast', text: `Unblocked ${removed}.`, tone: 'info' });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
     }
+  }
+
+  private handlePlayerReport(
+    sp: ServerPlayer,
+    rawTargetName: string,
+    reason: PlayerReportReason,
+    rawDetails: string | undefined,
+    rawChatSnippet: string | undefined,
+    nowMs: number
+  ): void {
+    if (typeof rawTargetName !== 'string') return;
+    const cleaned = rawTargetName.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 18);
+    if (cleaned.length < 2) {
+      sp.send({ type: 'toast', text: 'Enter a valid hero name to report.', tone: 'warning' });
+      return;
+    }
+    if (cleaned.toLowerCase() === sp.state.name.toLowerCase()) {
+      sp.send({ type: 'toast', text: 'You cannot report yourself.', tone: 'warning' });
+      return;
+    }
+    if (!VALID_REPORT_REASONS.has(reason)) {
+      sp.send({ type: 'toast', text: 'Please select a valid report reason.', tone: 'warning' });
+      return;
+    }
+
+    const recent = (sp.reportTimestamps ?? []).filter((ts) => nowMs - ts < REPORT_HOURLY_WINDOW_MS);
+    const lastReportAt = recent[recent.length - 1] ?? 0;
+    if (lastReportAt && nowMs - lastReportAt < REPORT_COOLDOWN_MS) {
+      sp.reportTimestamps = recent;
+      sp.send({ type: 'toast', text: 'Please wait a few seconds before submitting another report.', tone: 'warning' });
+      return;
+    }
+    if (recent.length >= REPORT_HOURLY_MAX) {
+      sp.reportTimestamps = recent;
+      sp.send({ type: 'toast', text: 'You have reached the hourly report limit. Please try again later.', tone: 'warning' });
+      return;
+    }
+    recent.push(nowMs);
+    sp.reportTimestamps = recent;
+
+    const onlineTarget = this.findOnlinePlayerByName(cleaned);
+    const record: PlayerReportRecord = {
+      id: `rpt_${generateId().slice(0, 12)}`,
+      reporterAccountId: sp.state.accountId ?? null,
+      reporterCharId: sp.state.id,
+      reporterName: sp.state.name,
+      targetName: onlineTarget?.state.name ?? cleaned,
+      targetCharId: onlineTarget?.state.id ?? null,
+      reason,
+      details: (typeof rawDetails === 'string' ? rawDetails.trim() : '').slice(0, 320),
+      chatSnippet: (typeof rawChatSnippet === 'string' ? rawChatSnippet.trim() : '').slice(0, 220),
+      zoneId: sp.state.zoneId,
+      createdAt: nowMs
+    };
+
+    this.recentReports.push(record);
+    if (this.recentReports.length > 200) {
+      this.recentReports.splice(0, this.recentReports.length - 200);
+    }
+    if (this.onPlayerReport) {
+      void Promise.resolve(this.onPlayerReport(record)).catch((err) => {
+        console.error('[GameWorld] Failed to persist player report:', err);
+      });
+    }
+    sp.send({
+      type: 'toast',
+      text: `Report submitted against ${record.targetName}. Thank you for keeping Lutik safe.`,
+      tone: 'success'
+    });
   }
 
   private getUnreadPlayerMailCount(playerName: string): number {
@@ -18772,13 +18955,19 @@ export class GameWorld {
       return;
     }
 
-    const knownName = this.knownCharacterNames.get(recipientName.toLowerCase());
-    if (knownName) {
+    const recipientKey = recipientName.toLowerCase();
+    const knownName = this.knownCharacterNames.get(recipientKey);
+    const knownBlocked = this.knownBlockedByName.get(recipientKey);
+    if (knownName && knownBlocked) {
+      if (knownBlocked.has(sp.state.name.trim().toLowerCase())) {
+        sp.send({ type: 'toast', text: `${knownName} is not accepting mail from you.`, tone: 'warning' });
+        return;
+      }
       this.commitPlayerMailSend(sp, knownName, undefined, rawSubject, rawBody, rawGold, itemId, nowMs);
       return;
     }
 
-    // Recipient is not online or in our known registry — verify existence in store before deducting anything
+    // Recipient is not online or block list is not cached — load from store to verify existence & block list before deducting anything
     const senderId = sp.state.id;
     const senderName = sp.state.name;
     void this.store
@@ -18795,6 +18984,7 @@ export class GameWorld {
           return;
         }
         this.registerKnownCharacterName(loaded.name);
+        this.syncKnownBlockedNames(loaded.name, loaded.blockedNames);
         if (this.isPlayerBlockedBy(loaded, senderName)) {
           liveSender.send({
             type: 'toast',
@@ -18844,8 +19034,10 @@ export class GameWorld {
       return;
     }
 
-    const subject = (typeof rawSubject === 'string' ? rawSubject.trim() : '').slice(0, 48) || 'Letter';
-    const body = (typeof rawBody === 'string' ? rawBody.trim() : '').slice(0, 240);
+    const cleanSubject = (typeof rawSubject === 'string' ? rawSubject.trim() : '').slice(0, 48);
+    const subject = (cleanSubject ? censorProfanity(cleanSubject).text : '') || 'Letter';
+    const cleanBody = (typeof rawBody === 'string' ? rawBody.trim() : '').slice(0, 240);
+    const body = cleanBody ? censorProfanity(cleanBody).text : '';
     const attachedGold =
       typeof rawGold === 'number' && Number.isFinite(rawGold)
         ? Math.max(0, Math.min(1_000_000, Math.floor(rawGold)))

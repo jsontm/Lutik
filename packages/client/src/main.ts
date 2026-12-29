@@ -50,6 +50,7 @@ import {
   MOUNT_DEFS,
   MOVEMENT_PULL_MIN_RATIO,
   normalizeCombatFeelTuning,
+  PLAYER_REPORT_REASONS,
   QUEST_DEFINITIONS,
   skillXpForNext,
   SPELLS,
@@ -96,6 +97,7 @@ import {
   type PendingTradeInvite,
   type PlayerInspectSnapshot,
   type PlayerMailEntry,
+  type PlayerReportReason,
   type PlayerState,
   type PortalState,
   type PublicPlayer,
@@ -117,18 +119,22 @@ import {
   fetchServerConfig,
   getSavedOnlineToken,
   getSavedServerUrl,
+  isNativeIosWebView,
   mountGoogleSignInButton,
+  onlineAppleLogin,
   onlineCreateCharacter,
+  onlineDeleteAccount,
   onlineDeleteCharacter,
   onlineGoogleLogin,
   onlineLogin,
   onlineRegister,
-  onlineResetAccount,
   onlineRestoreSession,
+  onlineSubmitReport,
   resolveHttpBaseUrl,
   resolveWsEndpoint,
   saveOnlineToken,
   setSavedServerUrl,
+  triggerAppleSignIn,
   type ActiveAccountSession
 } from './accountClient';
 import { audio } from './audio';
@@ -208,9 +214,12 @@ const displayNameGroup = document.getElementById('display-name-group')!;
 const accountDisplayNameInput = document.getElementById('account-display-name') as HTMLInputElement;
 const accountEmailInput = document.getElementById('account-email') as HTMLInputElement;
 const accountPasswordInput = document.getElementById('account-password') as HTMLInputElement;
+const termsConsentGroup = document.getElementById('terms-consent-group')!;
+const accountAcceptTerms = document.getElementById('account-accept-terms') as HTMLInputElement;
 const authSubmitBtn = document.getElementById('auth-submit-btn') as HTMLButtonElement;
+const socialAuthSection = document.getElementById('social-auth-section')!;
+const appleSignInSlot = document.getElementById('apple-signin-slot')!;
 const googleSignInSlot = document.getElementById('google-signin-slot')!;
-const googleSignInHint = document.getElementById('google-signin-hint')!;
 const serverOptions = document.getElementById('server-options') as HTMLDetailsElement;
 const serverUrlInput = document.getElementById('server-url') as HTMLInputElement;
 const btnTestServer = document.getElementById('btn-test-server') as HTMLButtonElement;
@@ -243,8 +252,11 @@ const settingsEmail = document.getElementById('settings-email')!;
 const settingsProviders = document.getElementById('settings-providers')!;
 const settingsRealmMode = document.getElementById('settings-realm-mode')!;
 const settingsSlotsUsed = document.getElementById('settings-slots-used')!;
-const resetConfirmInput = document.getElementById('reset-confirm-input') as HTMLInputElement;
-const btnConfirmResetAccount = document.getElementById('btn-confirm-reset-account') as HTMLButtonElement;
+const lobbyDangerTitle = document.getElementById('lobby-danger-title')!;
+const lobbyDangerDesc = document.getElementById('lobby-danger-desc')!;
+const deleteAccountConfirmLabel = document.getElementById('delete-account-confirm-label')!;
+const deleteAccountConfirmInput = document.getElementById('delete-account-confirm-input') as HTMLInputElement;
+const btnConfirmDeleteAccount = document.getElementById('btn-confirm-delete-account') as HTMLButtonElement;
 const settingsError = document.getElementById('settings-error')!;
 const lobbyToggleMinimap = document.getElementById('lobby-toggle-minimap') as HTMLInputElement;
 const lobbyMinimapSizeRow = document.getElementById('lobby-minimap-size-row')!;
@@ -253,6 +265,27 @@ const lobbyMinimapSizeSlider = document.getElementById('lobby-minimap-size-slide
 const lobbyMinimapPresetBtns = Array.from(
   document.querySelectorAll<HTMLButtonElement>('[data-lobby-minimap-scale]')
 );
+
+// Legal Document & Player Report Modals
+const legalDocBackdrop = document.getElementById('legal-doc-backdrop')!;
+const legalDocTitle = document.getElementById('legal-doc-title')!;
+const legalDocClose = document.getElementById('legal-doc-close') as HTMLButtonElement;
+const legalDocContent = document.getElementById('legal-doc-content')!;
+const legalDocOpenPage = document.getElementById('legal-doc-open-page') as HTMLAnchorElement;
+const legalDocTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-legal-tab]'));
+
+const playerReportBackdrop = document.getElementById('player-report-backdrop')!;
+const playerReportClose = document.getElementById('player-report-close') as HTMLButtonElement;
+const playerReportForm = document.getElementById('player-report-form') as HTMLFormElement;
+const playerReportTargetName = document.getElementById('player-report-target-name')!;
+const playerReportSnippetWrap = document.getElementById('player-report-snippet-wrap')!;
+const playerReportSnippetText = document.getElementById('player-report-snippet-text')!;
+const playerReportReasonsEl = document.getElementById('player-report-reasons')!;
+const playerReportDetails = document.getElementById('player-report-details') as HTMLTextAreaElement;
+const playerReportAlsoBlock = document.getElementById('player-report-also-block') as HTMLInputElement;
+const playerReportError = document.getElementById('player-report-error')!;
+const playerReportCancel = document.getElementById('player-report-cancel') as HTMLButtonElement;
+const playerReportSubmit = document.getElementById('player-report-submit') as HTMLButtonElement;
 
 // Live Game DOM references
 const gameScreen = document.getElementById('game-screen')!;
@@ -2024,6 +2057,54 @@ function renderHudChatEmoteTray(): void {
   });
 }
 
+function getCanonicalChatSender(msg: ChatMessage): string {
+  return (msg.senderName ?? msg.sender.replace(/^\[[^\]]+\]\s*/, '')).trim();
+}
+
+function isSenderBlockedLocally(senderName: string): boolean {
+  if (!selfPlayer?.blockedNames || selfPlayer.blockedNames.length === 0) return false;
+  const needle = senderName.trim().toLowerCase();
+  if (!needle) return false;
+  return selfPlayer.blockedNames.some((n) => n.trim().toLowerCase() === needle);
+}
+
+function purgeBlockedMessagesFromChat(explicitName?: string): void {
+  const blocked = new Set<string>();
+  if (explicitName && explicitName.trim()) {
+    blocked.add(explicitName.trim().toLowerCase());
+  }
+  for (const name of selfPlayer?.blockedNames ?? []) {
+    if (name && name.trim()) blocked.add(name.trim().toLowerCase());
+  }
+  if (blocked.size === 0) return;
+
+  let removed = false;
+  for (let i = chatLog.length - 1; i >= 0; i--) {
+    const m = chatLog[i];
+    if (m.channel === 'system') continue;
+    const sender = getCanonicalChatSender(m).toLowerCase();
+    if (sender && blocked.has(sender)) {
+      chatLog.splice(i, 1);
+      removed = true;
+    }
+  }
+  if (removed) {
+    renderHudChatBox(true);
+    if (openWindows.has('chat')) renderGameWindow('chat');
+  }
+}
+
+function blockPlayerAndPurge(targetName: string): void {
+  const cleaned = targetName.trim();
+  if (!cleaned) return;
+  if (selfPlayer && cleaned.toLowerCase() === selfPlayer.name.toLowerCase()) {
+    showToast('You cannot block yourself.', 'warning');
+    return;
+  }
+  purgeBlockedMessagesFromChat(cleaned);
+  network.send({ type: 'player_block', targetName: cleaned });
+}
+
 function renderHudChatBox(force = false): void {
   syncHudChatChannelBtn();
   const recent = chatLog.slice(-5);
@@ -2051,11 +2132,22 @@ function renderHudChatBox(force = false): void {
 
   hudChatMessages.innerHTML = recent
     .map((m) => {
+      const canonicalSender = getCanonicalChatSender(m);
+      const isSelf = Boolean(
+        selfPlayer &&
+          ((m.senderId && m.senderId === selfPlayer.id) ||
+            canonicalSender.toLowerCase() === selfPlayer.name.toLowerCase())
+      );
+      const canModerate = m.channel !== 'system' && !isSelf && canonicalSender.length >= 2;
+      const modActions = canModerate
+        ? `<span class="chat-mod-actions"><button type="button" class="chat-mod-btn" data-hud-report-target="${escapeHudHtml(canonicalSender)}" data-hud-report-snippet="${escapeHudHtml(m.text.slice(0, 180))}" title="Report ${escapeHudHtml(canonicalSender)}">Report</button><button type="button" class="chat-mod-btn is-block" data-hud-block-target="${escapeHudHtml(canonicalSender)}" title="Block ${escapeHudHtml(canonicalSender)}">Block</button></span>`
+        : '';
+
       if (m.channel === 'whisper') {
         const isOutgoing = selfPlayer && m.senderId === selfPlayer.id;
-        const otherName = isOutgoing ? (m.targetName ?? 'Hero') : m.sender;
+        const otherName = isOutgoing ? (m.targetName ?? 'Hero') : canonicalSender;
         const label = isOutgoing ? `To ${otherName}` : `From ${m.sender}`;
-        return `<div class="hud-chat-line chat-line-whisper"><button type="button" class="chat-whisper-reply-btn" data-hud-reply="${escapeHudHtml(otherName)}"><strong>[${escapeHudHtml(label)}]:</strong></button> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</div>`;
+        return `<div class="hud-chat-line chat-line-whisper"><span class="chat-line-body"><button type="button" class="chat-whisper-reply-btn" data-hud-reply="${escapeHudHtml(otherName)}"><strong>[${escapeHudHtml(label)}]:</strong></button> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</span>${modActions}</div>`;
       }
       const cls =
         m.channel === 'system'
@@ -2073,7 +2165,7 @@ function renderHudChatBox(force = false): void {
             : m.channel === 'system'
               ? '[Realm] '
               : '';
-      return `<div class="hud-chat-line ${cls}"><strong>${prefix}${escapeHudHtml(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</div>`;
+      return `<div class="hud-chat-line ${cls}"><span class="chat-line-body"><strong>${prefix}${escapeHudHtml(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</span>${modActions}</div>`;
     })
     .join('');
 
@@ -2086,6 +2178,21 @@ function renderHudChatBox(force = false): void {
       hudChatInput.value = prefix;
       hudChatInput.focus();
       hudChatInput.setSelectionRange(hudChatInput.value.length, hudChatInput.value.length);
+    });
+  });
+  hudChatMessages.querySelectorAll<HTMLButtonElement>('[data-hud-report-target]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const target = btn.dataset.hudReportTarget;
+      const snippet = btn.dataset.hudReportSnippet ?? '';
+      if (target) openPlayerReportModal(target, snippet);
+    });
+  });
+  hudChatMessages.querySelectorAll<HTMLButtonElement>('[data-hud-block-target]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const target = btn.dataset.hudBlockTarget;
+      if (target) blockPlayerAndPurge(target);
     });
   });
 }
@@ -2966,6 +3073,138 @@ async function bootstrapLobby(): Promise<void> {
   showLobbyView('login');
 }
 
+type LegalDocType = 'terms' | 'privacy' | 'support';
+
+const LEGAL_DOC_META: Record<LegalDocType, { title: string; path: string; html: string }> = {
+  terms: {
+    title: 'Terms & Community Guidelines',
+    path: '/terms',
+    html: `
+      <h3>1. Acceptance of Terms</h3>
+      <p>By creating a Lutik account or playing, you agree to these Terms of Service and our zero-tolerance Community Guidelines.</p>
+      <h3>2. Zero-Tolerance Community Guidelines</h3>
+      <p>Lutik is a shared multiplayer world. We maintain <strong>zero tolerance</strong> for objectionable content or abusive players, including:</p>
+      <ul>
+        <li>Harassment, bullying, hate speech, slurs, threats, or discriminatory attacks.</li>
+        <li>Offensive character names, display names, guild names, tags, messages of the day, chat messages, whispers, or player mail.</li>
+        <li>Chat spam, scam links, impersonation, real-money trading, or deceptive trades.</li>
+        <li>Cheating, automation/botting, or exploiting bugs.</li>
+      </ul>
+      <h3>3. Immediate Blocking &amp; Reporting</h3>
+      <p>You can immediately <strong>Block</strong> any player from any chat line or player menu to hide all chat, whispers, mail, and invites from them, and submit a <strong>Report</strong> for moderation review.</p>
+      <h3>4. Account Ownership &amp; Deletion</h3>
+      <p>You may permanently delete your account and all associated characters at any time in-app via Account Settings or In-Game Settings.</p>
+    `
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    path: '/privacy',
+    html: `
+      <h3>1. Information We Collect</h3>
+      <p>When you sign in with Email, Sign in with Apple, or Google Sign-In, we store only what is required to run your account and save game progress:</p>
+      <ul>
+        <li><strong>Account info:</strong> Email address (including Apple Hide My Email relay addresses), display name, and sign-in provider identifier.</li>
+        <li><strong>Game progress:</strong> Characters, levels, items, shared bank, quests, guilds, friends/block lists, market listings, and mail.</li>
+        <li><strong>Safety reports:</strong> Player reports you submit (and optional chat context) for moderation review.</li>
+      </ul>
+      <h3>2. How We Use Your Data</h3>
+      <p>Your data is used solely to operate Lutik, sync your characters across devices, keep the community safe, and respond to support requests. We never sell personal data.</p>
+      <h3>3. Permanent Account Deletion</h3>
+      <p>You can permanently delete your account at any time from <strong>Account Settings</strong> or in-game <strong>Settings &rarr; Delete Account Permanently</strong>. Deletion removes your account, all characters, shared bank, guild memberships, market listings, and player mail.</p>
+    `
+  },
+  support: {
+    title: 'Lutik Support & Safety',
+    path: '/support',
+    html: `
+      <h3>Contact Support</h3>
+      <p>Need help with your account, a gameplay issue, or a safety report? Contact us at <strong>support@lutik.game</strong>.</p>
+      <h3>Reporting Abusive Players</h3>
+      <p>Tap <strong>Report</strong> or <strong>Block</strong> directly on any player's chat line or character menu for immediate protection and moderation review.</p>
+      <h3>Deleting Your Account</h3>
+      <p>Open <strong>Settings &rarr; Delete Account Permanently</strong> from either Character Select or In-Game Settings, type <code>DELETE</code>, and confirm to permanently erase your account and data.</p>
+    `
+  }
+};
+
+let activeLegalDoc: LegalDocType = 'terms';
+let pendingDeleteCharId: string | null = null;
+let pendingPlaytestResetConfirm = false;
+let playtestResetConfirmTimer: number | null = null;
+let reportModalTargetName = '';
+let reportModalChatSnippet = '';
+
+function renderLegalDocContent(doc: LegalDocType): void {
+  activeLegalDoc = doc;
+  const meta = LEGAL_DOC_META[doc];
+  legalDocTitle.textContent = meta.title;
+  legalDocContent.innerHTML = meta.html;
+  const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
+  legalDocOpenPage.href = `${baseUrl}${meta.path}`;
+  legalDocTabs.forEach((tab) => {
+    const active = tab.dataset.legalTab === doc;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+}
+
+function openLegalDocModal(doc: LegalDocType): void {
+  renderLegalDocContent(doc);
+  legalDocBackdrop.hidden = false;
+  legalDocBackdrop.style.zIndex = String(++topWindowZ + 20);
+}
+
+function closeLegalDocModal(): void {
+  legalDocBackdrop.hidden = true;
+}
+
+function renderReportReasonOptions(): void {
+  playerReportReasonsEl.innerHTML = PLAYER_REPORT_REASONS.map(
+    (r, idx) => `
+      <label class="report-reason-option">
+        <input type="radio" name="report-reason" value="${r.id}" ${idx === 0 ? 'checked' : ''} />
+        <span class="report-reason-copy">
+          <strong>${escapeHudHtml(r.label)}</strong>
+          <span>${escapeHudHtml(r.description)}</span>
+        </span>
+      </label>
+    `
+  ).join('');
+}
+
+function openPlayerReportModal(targetName: string, chatSnippet = ''): void {
+  const cleaned = targetName.trim();
+  if (!cleaned) return;
+  if (selfPlayer && cleaned.toLowerCase() === selfPlayer.name.toLowerCase()) {
+    showToast('You cannot report yourself.', 'warning');
+    return;
+  }
+  reportModalTargetName = cleaned;
+  reportModalChatSnippet = chatSnippet.trim().slice(0, 220);
+  playerReportTargetName.textContent = cleaned;
+  if (reportModalChatSnippet) {
+    playerReportSnippetText.textContent = `"${reportModalChatSnippet}"`;
+    playerReportSnippetWrap.hidden = false;
+  } else {
+    playerReportSnippetText.textContent = '';
+    playerReportSnippetWrap.hidden = true;
+  }
+  renderReportReasonOptions();
+  playerReportDetails.value = '';
+  playerReportAlsoBlock.checked = true;
+  playerReportError.hidden = true;
+  playerReportSubmit.disabled = false;
+  playerReportSubmit.textContent = 'Submit Report';
+  playerReportBackdrop.hidden = false;
+  playerReportBackdrop.style.zIndex = String(++topWindowZ + 20);
+}
+
+function closePlayerReportModal(): void {
+  playerReportBackdrop.hidden = true;
+  reportModalTargetName = '';
+  reportModalChatSnippet = '';
+}
+
 function syncAuthTabUi(): void {
   const isRegister = authTabMode === 'register';
   tabSignIn.classList.toggle('active', !isRegister);
@@ -2973,47 +3212,91 @@ function syncAuthTabUi(): void {
   tabRegister.classList.toggle('active', isRegister);
   tabRegister.setAttribute('aria-selected', String(isRegister));
   displayNameGroup.hidden = !isRegister;
+  termsConsentGroup.hidden = !isRegister;
+  if (!isRegister) accountAcceptTerms.checked = false;
   accountPasswordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
   authSubmitBtn.textContent = isRegister ? 'Create Account' : 'Sign In';
 }
 
-function renderGoogleUnavailablePlaceholder(hint: string): void {
-  googleSignInSlot.innerHTML = `
-    <button type="button" class="btn-google-fallback" disabled>
-      <span>G</span>
-      <span>Continue with Google</span>
+function renderAppleSignInButton(appleClientId: string): void {
+  appleSignInSlot.innerHTML = `
+    <button type="button" id="btn-apple-signin" class="btn-apple-signin">
+      <svg width="16" height="19" viewBox="0 0 170 170" fill="currentColor" aria-hidden="true">
+        <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.93-9.27-10.72-19.99-14.38-32.16-3.66-12.17-5.49-23.86-5.49-35.06 0-13.09 3.29-24.08 9.88-32.94 6.58-8.87 14.87-13.45 24.85-13.75 4.89 0 10.48 1.51 16.79 4.52 6.3 3.01 10.35 4.54 12.14 4.59 1.34 0 5.88-1.78 13.62-5.33 7.73-3.55 14.26-5.02 19.58-4.42 14.48 1.17 25.35 6.89 32.61 17.16-12.95 7.86-19.32 18.87-19.12 33.04.2 11.02 4.19 20.19 11.98 27.49 3.55 3.38 7.66 6.02 12.34 7.91-.99 2.91-2.06 5.71-3.22 8.44zM119.22 31.02c0 8.59-3.14 16.61-9.41 24.04-7.55 8.83-16.69 13.94-26.6 13.13-.13-1.05-.2-2.16-.2-3.32 0-8.24 3.58-17.07 10.74-25.21 3.42-3.93 7.78-7.2 13.08-9.81 5.3-2.61 10.31-4.05 15.04-4.31.19 1.84.29 3.67.29 5.48z"/>
+      </svg>
+      <span>Continue with Apple</span>
     </button>
   `;
-  googleSignInHint.textContent = hint;
-  googleSignInHint.hidden = false;
+  appleSignInSlot.hidden = false;
+  const appleBtn = appleSignInSlot.querySelector<HTMLButtonElement>('#btn-apple-signin');
+  appleBtn?.addEventListener('click', () => {
+    void handleAppleSignInClick(appleClientId, appleBtn);
+  });
+}
+
+async function handleAppleSignInClick(appleClientId: string, btn: HTMLButtonElement): Promise<void> {
+  clearLobbyMessages();
+  btn.disabled = true;
+  try {
+    const { idToken, fullName } = await triggerAppleSignIn(appleClientId);
+    const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
+    activeSession = await onlineAppleLogin(baseUrl, idToken, fullName);
+    renderCharacterSelect();
+    showLobbyView('characters');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Sign in with Apple failed.';
+    // Ignore user-cancelled popup errors gracefully
+    if (!/cancel|popup_closed/i.test(msg)) {
+      showAuthError(msg);
+    }
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function refreshServerConfigAndGoogleUi(): Promise<void> {
   const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
   serverStatusLine.textContent = `Connecting to ${baseUrl}...`;
+  appleSignInSlot.hidden = true;
+  appleSignInSlot.innerHTML = '';
+  googleSignInSlot.hidden = true;
+  googleSignInSlot.innerHTML = '';
+  socialAuthSection.hidden = true;
+
   try {
     const cfg = await fetchServerConfig(baseUrl);
     serverPublicConfig = cfg;
     serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online)`;
-    const clientId = cfg.googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || '';
-    if (clientId) {
-      googleSignInHint.hidden = true;
-      const mounted = await mountGoogleSignInButton(googleSignInSlot, clientId, (idToken) => {
+
+    let anySocialEnabled = false;
+    const appleClientId = cfg.appleSignInEnabled && cfg.appleClientId ? cfg.appleClientId.trim() : '';
+    if (appleClientId) {
+      renderAppleSignInButton(appleClientId);
+      anySocialEnabled = true;
+    }
+
+    // Hide Google GIS web sign-in inside iOS WKWebView (Guideline 4.8: iOS uses Sign in with Apple + Email)
+    const googleClientId = !isNativeIosWebView()
+      ? cfg.googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || ''
+      : '';
+    if (googleClientId) {
+      googleSignInSlot.hidden = false;
+      const mounted = await mountGoogleSignInButton(googleSignInSlot, googleClientId, (idToken) => {
         void handleGoogleCredential(idToken);
       });
-      if (!mounted) {
-        renderGoogleUnavailablePlaceholder('Could not load Google Sign-In script in this browser.');
+      if (mounted) {
+        anySocialEnabled = true;
+      } else {
+        googleSignInSlot.hidden = true;
+        googleSignInSlot.innerHTML = '';
       }
-    } else {
-      renderGoogleUnavailablePlaceholder(
-        'Server online! Set GOOGLE_CLIENT_ID on the server to activate one-tap Google Sign-In.'
-      );
     }
+
+    socialAuthSection.hidden = !anySocialEnabled;
   } catch {
     serverPublicConfig = null;
     serverStatusLine.textContent = `Could not reach Lutik server at ${baseUrl}. Check Server URL or retry shortly.`;
     serverOptions.open = true;
-    renderGoogleUnavailablePlaceholder('Server temporarily unreachable — retry connection to sign in with Google.');
   }
 }
 
@@ -3027,6 +3310,37 @@ async function handleGoogleCredential(idToken: string): Promise<void> {
   } catch (err) {
     showAuthError(err instanceof Error ? err.message : 'Google Sign-In failed.');
   }
+}
+
+let accountDeletionInProgress = false;
+
+async function performPermanentAccountDeletion(): Promise<void> {
+  if (!activeSession || IS_LOCAL_PLAYTEST_MODE || accountDeletionInProgress) return;
+  const session = activeSession;
+  accountDeletionInProgress = true;
+  try {
+    await onlineDeleteAccount(session);
+    saveOnlineToken(null);
+    activeSession = null;
+    pendingDeleteCharId = null;
+    closeAccountSettingsModal();
+    closePlayerReportModal();
+    closeLegalDocModal();
+    if (!gameScreen.hidden) {
+      await returnToCharacterSelect();
+    } else {
+      showLobbyView('login');
+    }
+    showAuthNotice('Your account and all associated characters have been permanently deleted.');
+  } finally {
+    accountDeletionInProgress = false;
+  }
+}
+
+function formatProviderLabel(p: string): string {
+  if (p === 'apple') return 'Sign in with Apple';
+  if (p === 'google') return 'Google';
+  return 'Email & Password';
 }
 
 function setupLobbyEvents(): void {
@@ -3052,6 +3366,88 @@ function setupLobbyEvents(): void {
     void refreshServerConfigAndGoogleUi();
   });
 
+  // Legal document triggers across Lobby footer, EULA checkbox, and Account Settings
+  document.querySelectorAll<HTMLButtonElement>('[data-legal-doc]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const doc = btn.dataset.legalDoc as LegalDocType | undefined;
+      if (doc) openLegalDocModal(doc);
+    });
+  });
+
+  legalDocTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const doc = tab.dataset.legalTab as LegalDocType | undefined;
+      if (doc) renderLegalDocContent(doc);
+    });
+  });
+
+  legalDocClose.addEventListener('click', () => closeLegalDocModal());
+  legalDocBackdrop.addEventListener('pointerdown', (ev) => {
+    if (ev.target === legalDocBackdrop) {
+      ev.preventDefault();
+      closeLegalDocModal();
+    }
+  });
+
+  // Player Report Modal events
+  playerReportClose.addEventListener('click', () => closePlayerReportModal());
+  playerReportCancel.addEventListener('click', () => closePlayerReportModal());
+  playerReportBackdrop.addEventListener('pointerdown', (ev) => {
+    if (ev.target === playerReportBackdrop) {
+      ev.preventDefault();
+      closePlayerReportModal();
+    }
+  });
+
+  playerReportForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!reportModalTargetName) return;
+    playerReportError.hidden = true;
+    const selectedRadio = playerReportForm.querySelector<HTMLInputElement>('input[name="report-reason"]:checked');
+    const reason = (selectedRadio?.value ?? 'harassment') as PlayerReportReason;
+    const details = playerReportDetails.value.trim().slice(0, 320);
+    const shouldBlock = playerReportAlsoBlock.checked;
+    const targetName = reportModalTargetName;
+    const chatSnippet = reportModalChatSnippet;
+
+    playerReportSubmit.disabled = true;
+    playerReportSubmit.textContent = 'Submitting...';
+    try {
+      if (selfPlayer && renderer.connected) {
+        network.send({
+          type: 'player_report',
+          targetName,
+          reason,
+          details: details || undefined,
+          chatSnippet: chatSnippet || undefined
+        });
+      } else if (activeSession && !IS_LOCAL_PLAYTEST_MODE) {
+        await onlineSubmitReport(activeSession, {
+          targetName,
+          reason,
+          details: details || undefined,
+          chatSnippet: chatSnippet || undefined,
+          reporterCharId: selfPlayer?.id,
+          zoneId: selfPlayer?.zoneId
+        });
+        showToast(`Report submitted against ${targetName}. Thank you for keeping Lutik safe.`, 'success');
+      } else {
+        showToast(`Report logged against ${targetName}.`, 'info');
+      }
+      if (shouldBlock) {
+        blockPlayerAndPurge(targetName);
+      }
+      closePlayerReportModal();
+    } catch (err) {
+      playerReportError.textContent = err instanceof Error ? err.message : 'Unable to submit report right now.';
+      playerReportError.hidden = false;
+      playerReportSubmit.disabled = false;
+      playerReportSubmit.textContent = 'Submit Report';
+    }
+  });
+
   loginForm.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     clearLobbyMessages();
@@ -3061,6 +3457,10 @@ function setupLobbyEvents(): void {
 
     if (!email || !password) {
       showAuthError('Please enter both your email and password.');
+      return;
+    }
+    if (authTabMode === 'register' && !accountAcceptTerms.checked) {
+      showAuthError('Please agree to the Terms & Community Guidelines and Privacy Policy to create an account.');
       return;
     }
 
@@ -3088,7 +3488,22 @@ function setupLobbyEvents(): void {
   btnSignOut.addEventListener('click', () => {
     clearLobbyMessages();
     if (IS_LOCAL_PLAYTEST_MODE) {
-      if (!window.confirm('Reset all 4 showcase heroes back to Valenhold Sparring Yard?')) return;
+      if (!pendingPlaytestResetConfirm) {
+        pendingPlaytestResetConfirm = true;
+        btnSignOut.textContent = 'Confirm Reset?';
+        if (playtestResetConfirmTimer !== null) window.clearTimeout(playtestResetConfirmTimer);
+        playtestResetConfirmTimer = window.setTimeout(() => {
+          pendingPlaytestResetConfirm = false;
+          btnSignOut.textContent = 'Reset Heroes';
+        }, 4000);
+        return;
+      }
+      pendingPlaytestResetConfirm = false;
+      if (playtestResetConfirmTimer !== null) {
+        window.clearTimeout(playtestResetConfirmTimer);
+        playtestResetConfirmTimer = null;
+      }
+      btnSignOut.textContent = 'Reset Heroes';
       void loadPlaytestModule().then((playtest) => {
         const res = playtest.resetLocalPlaytestRoster();
         if (activeSession) {
@@ -3101,6 +3516,7 @@ function setupLobbyEvents(): void {
     }
     saveOnlineToken(null);
     activeSession = null;
+    pendingDeleteCharId = null;
     showLobbyView('login');
     showAuthNotice('You signed out cleanly.');
   });
@@ -3121,47 +3537,62 @@ function setupLobbyEvents(): void {
   });
 
   window.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !accountSettingsBackdrop.hidden) {
-      closeAccountSettingsModal();
+    if (ev.key === 'Escape') {
+      if (!playerReportBackdrop.hidden) {
+        closePlayerReportModal();
+        return;
+      }
+      if (!legalDocBackdrop.hidden) {
+        closeLegalDocModal();
+        return;
+      }
+      if (!accountSettingsBackdrop.hidden) {
+        closeAccountSettingsModal();
+      }
     }
   });
 
-  resetConfirmInput.addEventListener('input', () => {
-    btnConfirmResetAccount.disabled = resetConfirmInput.value.trim().toUpperCase() !== 'RESET';
+  const requiredConfirmWord = (): string => (IS_LOCAL_PLAYTEST_MODE ? 'RESET' : 'DELETE');
+
+  deleteAccountConfirmInput.addEventListener('input', () => {
+    btnConfirmDeleteAccount.disabled = deleteAccountConfirmInput.value.trim().toUpperCase() !== requiredConfirmWord();
+    settingsError.hidden = true;
   });
 
-  btnConfirmResetAccount.addEventListener('click', async () => {
+  btnConfirmDeleteAccount.addEventListener('click', async () => {
     if (!activeSession) return;
-    if (resetConfirmInput.value.trim().toUpperCase() !== 'RESET') return;
+    if (deleteAccountConfirmInput.value.trim().toUpperCase() !== requiredConfirmWord()) return;
     settingsError.hidden = true;
-    btnConfirmResetAccount.disabled = true;
-    btnConfirmResetAccount.textContent = 'Resetting Account...';
+    btnConfirmDeleteAccount.disabled = true;
+    btnConfirmDeleteAccount.textContent = IS_LOCAL_PLAYTEST_MODE ? 'Resetting Showcase...' : 'Deleting Account...';
 
     try {
-      const res = IS_LOCAL_PLAYTEST_MODE
-        ? (await loadPlaytestModule()).resetLocalPlaytestRoster()
-        : await onlineResetAccount(activeSession);
-      activeSession.characters = res.characters;
-      closeAccountSettingsModal();
-      renderCharacterSelect();
-      showRosterNotice(
-        IS_LOCAL_PLAYTEST_MODE
-          ? 'Playtest roster reset — all 4 showcase heroes are back beside the Valenhold Training Golems!'
-          : res.deletedCount > 0
-            ? `Account reset complete — wiped ${res.deletedCount} character${res.deletedCount === 1 ? '' : 's'}. All ${activeSession.account.maxCharacterSlots} slots are ready!`
-            : `Account reset complete — all ${activeSession.account.maxCharacterSlots} character slots are fresh!`
-      );
+      if (IS_LOCAL_PLAYTEST_MODE) {
+        const res = (await loadPlaytestModule()).resetLocalPlaytestRoster();
+        activeSession.characters = res.characters;
+        closeAccountSettingsModal();
+        renderCharacterSelect();
+        showRosterNotice(
+          'Playtest roster reset — all 4 showcase heroes are back beside the Valenhold Training Golems!'
+        );
+      } else {
+        await performPermanentAccountDeletion();
+      }
     } catch (err) {
-      settingsError.textContent = err instanceof Error ? err.message : 'Failed to reset account.';
+      settingsError.textContent = err instanceof Error ? err.message : 'Failed to delete account.';
       settingsError.hidden = false;
     } finally {
-      btnConfirmResetAccount.textContent = 'Reset Account & Wipe All Characters';
-      btnConfirmResetAccount.disabled = resetConfirmInput.value.trim().toUpperCase() !== 'RESET';
+      btnConfirmDeleteAccount.textContent = IS_LOCAL_PLAYTEST_MODE
+        ? 'Reset Playtest Showcase'
+        : 'Delete Account Permanently';
+      btnConfirmDeleteAccount.disabled =
+        deleteAccountConfirmInput.value.trim().toUpperCase() !== requiredConfirmWord();
     }
   });
 
   btnBackToRoster.addEventListener('click', () => {
     clearLobbyMessages();
+    pendingDeleteCharId = null;
     renderCharacterSelect();
     showLobbyView('characters');
   });
@@ -3223,22 +3654,34 @@ function setupLobbyEvents(): void {
 function openAccountSettingsModal(): void {
   if (!activeSession) return;
   settingsEmail.textContent = activeSession.account.email;
-  settingsProviders.textContent = activeSession.account.providers
-    .map((p) => (p === 'google' ? 'Google SSO' : 'Email & Password'))
-    .join(' + ');
+  settingsProviders.textContent = activeSession.account.providers.map(formatProviderLabel).join(' + ');
   settingsRealmMode.textContent = serverPublicConfig?.serverName ?? 'Lutik Online';
   settingsSlotsUsed.textContent = `${activeSession.characters.length} / ${activeSession.account.maxCharacterSlots}`;
   syncLobbyMinimapControls();
-  resetConfirmInput.value = '';
-  btnConfirmResetAccount.disabled = true;
+  if (IS_LOCAL_PLAYTEST_MODE) {
+    lobbyDangerTitle.textContent = 'Reset Playtest Showcase';
+    lobbyDangerDesc.textContent = 'Restores all 4 local showcase heroes back to Valenhold Sparring Yard.';
+    deleteAccountConfirmLabel.textContent = 'Type RESET to confirm';
+    deleteAccountConfirmInput.placeholder = 'Type RESET';
+    btnConfirmDeleteAccount.textContent = 'Reset Playtest Showcase';
+  } else {
+    lobbyDangerTitle.textContent = 'Delete Account Permanently';
+    lobbyDangerDesc.innerHTML =
+      'Permanently deletes <strong>your account, all characters, shared bank items, guild memberships, market listings, and player mail</strong>. This action cannot be undone.';
+    deleteAccountConfirmLabel.textContent = 'Type DELETE to confirm';
+    deleteAccountConfirmInput.placeholder = 'Type DELETE';
+    btnConfirmDeleteAccount.textContent = 'Delete Account Permanently';
+  }
+  deleteAccountConfirmInput.value = '';
+  btnConfirmDeleteAccount.disabled = true;
   settingsError.hidden = true;
   accountSettingsBackdrop.hidden = false;
 }
 
 function closeAccountSettingsModal(): void {
   accountSettingsBackdrop.hidden = true;
-  resetConfirmInput.value = '';
-  btnConfirmResetAccount.disabled = true;
+  deleteAccountConfirmInput.value = '';
+  btnConfirmDeleteAccount.disabled = true;
 }
 
 function renderCharacterSelect(): void {
@@ -3249,9 +3692,11 @@ function renderCharacterSelect(): void {
   lobbyRealmBadge.textContent = serverPublicConfig?.serverName ?? 'Online MMO';
   lobbyProviderBadge.textContent = IS_LOCAL_PLAYTEST_MODE
     ? 'Phone Test Build'
-    : activeSession.account.providers.includes('google')
-      ? 'Google SSO'
-      : 'Email';
+    : activeSession.account.providers.includes('apple')
+      ? 'Apple'
+      : activeSession.account.providers.includes('google')
+        ? 'Google'
+        : 'Email';
   lobbySlotCount.textContent = `${activeSession.characters.length} / ${maxSlots} Slots`;
 
   const bySlot = new Map<number, CharacterSlotSummary>();
@@ -3294,8 +3739,8 @@ function renderCharacterSelect(): void {
       });
       const jobDisplay = (ch.jobTier ?? 0) === 0 ? `${jobLabel} (${cls.name})` : jobLabel;
       meta.innerHTML = `
-        <div class="char-slot-name">${ch.name}</div>
-        <div class="char-slot-sub">Lv.${ch.level} ${jobDisplay}${upg} • ${ch.zoneName} • ${ch.gold}g</div>
+        <div class="char-slot-name">${escapeHudHtml(ch.name)}</div>
+        <div class="char-slot-sub">Lv.${ch.level} ${escapeHudHtml(jobDisplay)}${upg} • ${escapeHudHtml(ch.zoneName)} • ${ch.gold}g</div>
       `;
 
       left.append(slotBadge, preview, meta);
@@ -3303,31 +3748,64 @@ function renderCharacterSelect(): void {
       const actions = document.createElement('div');
       actions.className = 'char-slot-actions';
 
-      const playBtn = document.createElement('button');
-      playBtn.type = 'button';
-      playBtn.className = 'btn-primary btn-play-slot';
-      playBtn.textContent = 'Enter Realm';
-      playBtn.addEventListener('click', () => {
-        pendingStarfallIntroCharId = null;
-        playBtn.disabled = true;
-        playBtn.textContent = 'Entering...';
-        void enterWorldWithCharacter(ch).catch((err) => {
-          showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
-          playBtn.disabled = false;
-          playBtn.textContent = 'Enter Realm';
+      if (pendingDeleteCharId === ch.id) {
+        const confirmWrap = document.createElement('div');
+        confirmWrap.className = 'char-delete-confirm-inline';
+
+        const confirmLabel = document.createElement('span');
+        confirmLabel.className = 'char-delete-confirm-label';
+        confirmLabel.textContent = `Delete ${ch.name}?`;
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-secondary btn-xs';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', () => {
+          pendingDeleteCharId = null;
+          renderCharacterSelect();
         });
-      });
 
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn-danger btn-delete-slot';
-      delBtn.title = `Delete ${ch.name}`;
-      delBtn.textContent = '✕';
-      delBtn.addEventListener('click', () => {
-        void handleDeleteCharacter(ch);
-      });
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'btn-danger btn-xs';
+        confirmBtn.textContent = 'Confirm';
+        confirmBtn.addEventListener('click', () => {
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Deleting...';
+          void handleDeleteCharacter(ch);
+        });
 
-      actions.append(playBtn, delBtn);
+        confirmWrap.append(confirmLabel, cancelBtn, confirmBtn);
+        actions.append(confirmWrap);
+      } else {
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'btn-primary btn-play-slot';
+        playBtn.textContent = 'Enter Realm';
+        playBtn.addEventListener('click', () => {
+          pendingDeleteCharId = null;
+          pendingStarfallIntroCharId = null;
+          playBtn.disabled = true;
+          playBtn.textContent = 'Entering...';
+          void enterWorldWithCharacter(ch).catch((err) => {
+            showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
+            playBtn.disabled = false;
+            playBtn.textContent = 'Enter Realm';
+          });
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-danger btn-delete-slot';
+        delBtn.title = `Delete ${ch.name}`;
+        delBtn.textContent = '✕';
+        delBtn.addEventListener('click', () => {
+          pendingDeleteCharId = ch.id;
+          renderCharacterSelect();
+        });
+
+        actions.append(playBtn, delBtn);
+      }
       card.append(left, actions);
     } else {
       const left = document.createElement('div');
@@ -3345,6 +3823,7 @@ function renderCharacterSelect(): void {
       createBtn.textContent = '+ Create Hero';
       createBtn.addEventListener('click', () => {
         clearLobbyMessages();
+        pendingDeleteCharId = null;
         pendingCreateSlotIndex = slot;
         createSlotLabel.textContent = `New Character • Slot ${slot + 1} of ${maxSlots}`;
         heroNameInput.value = '';
@@ -3363,10 +3842,8 @@ function renderCharacterSelect(): void {
 
 async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
   if (!activeSession) return;
-  const confirmed = window.confirm(`Delete ${ch.name} (Lv.${ch.level} ${CLASS_DEFS[ch.classId].name}) permanently?`);
-  if (!confirmed) return;
-
   clearLobbyMessages();
+  pendingDeleteCharId = null;
   try {
     const res = IS_LOCAL_PLAYTEST_MODE
       ? (await loadPlaytestModule()).deleteLocalPlaytestCharacter(ch.id)
@@ -3375,6 +3852,7 @@ async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
     renderCharacterSelect();
     showRosterNotice(`Deleted ${ch.name}. Slot ${ch.slotIndex + 1} is now open.`);
   } catch (err) {
+    renderCharacterSelect();
     showRosterError(err instanceof Error ? err.message : 'Failed to delete character.');
   }
 }
@@ -3458,11 +3936,28 @@ async function returnToCharacterSelect(): Promise<void> {
     return;
   }
 
-  if (activeSession) {
+  const sessionSnapshot = activeSession;
+  if (sessionSnapshot) {
     try {
-      activeSession = await onlineRestoreSession(activeSession.serverBaseUrl, activeSession.token);
-    } catch {
-      // Keep last known roster if refresh fails briefly
+      const refreshed = await onlineRestoreSession(sessionSnapshot.serverBaseUrl, sessionSnapshot.token);
+      if (!activeSession || activeSession.token !== sessionSnapshot.token) {
+        showLobbyView('login');
+        return;
+      }
+      activeSession = refreshed;
+    } catch (err) {
+      if (!activeSession) {
+        showLobbyView('login');
+        return;
+      }
+      const msg = err instanceof Error ? err.message : '';
+      if (/no longer exists|expired|invalid|authentication required|401/i.test(msg)) {
+        saveOnlineToken(null);
+        activeSession = null;
+        showLobbyView('login');
+        return;
+      }
+      // Keep last known roster if refresh fails briefly due to transient network error
     }
     renderCharacterSelect();
     showLobbyView('characters');
@@ -3617,7 +4112,7 @@ network.subscribeStatus((status, detail) => {
     reconnectBanner.hidden = true;
     hudPing.classList.remove('skill-chip-warn');
     dockPing.classList.remove('skill-chip-warn');
-    if (detail.fatal && !gameScreen.hidden) {
+    if (detail.fatal && !gameScreen.hidden && !accountDeletionInProgress) {
       showToast(detail.reason || 'Disconnected from server.', 'warning');
       if (detail.code === 4401) {
         activeSession = null;
@@ -3995,7 +4490,11 @@ network.subscribe((msg: ServerMessage) => {
       }
       break;
 
-    case 'chat':
+    case 'chat': {
+      const canonicalSender = getCanonicalChatSender(msg.message);
+      if (msg.message.channel !== 'system' && canonicalSender && isSenderBlockedLocally(canonicalSender)) {
+        break;
+      }
       chatLog.push(msg.message);
       if (chatLog.length > 100) chatLog.shift();
       if (hudChatCollapsed) {
@@ -4005,6 +4504,7 @@ network.subscribe((msg: ServerMessage) => {
       renderHudChatBox(true);
       if (openWindows.has('chat')) renderGameWindow('chat');
       break;
+    }
 
     case 'player_emote':
       renderer.pushEmote(msg.playerId, msg.emoteId);
@@ -4863,6 +5363,8 @@ function showPlayerActionPopover(target: PublicPlayer): void {
       <button type="button" class="btn-secondary btn-xs" data-popover-action="whisper">Whisper</button>
       <button type="button" class="btn-secondary btn-xs" data-popover-action="friend">${isFriend ? '✓ Friend' : '+Friend'}</button>
       <button type="button" class="btn-secondary btn-xs" data-popover-action="party">Party</button>
+      <button type="button" class="btn-secondary btn-xs btn-popover-danger" data-popover-action="block">Block</button>
+      <button type="button" class="btn-secondary btn-xs btn-popover-danger" data-popover-action="report">Report</button>
     </div>
   `;
   playerActionPopover.hidden = false;
@@ -4897,6 +5399,14 @@ playerActionPopover?.addEventListener('click', (ev) => {
   } else if (action === 'party') {
     network.send({ type: 'party_invite', targetName: target.name });
     hidePlayerActionPopover();
+  } else if (action === 'block') {
+    const name = target.name;
+    hidePlayerActionPopover();
+    blockPlayerAndPurge(name);
+  } else if (action === 'report') {
+    const name = target.name;
+    hidePlayerActionPopover();
+    openPlayerReportModal(name);
   }
 });
 
@@ -7420,7 +7930,12 @@ function buildModalContext(winId: ModalId): ModalContext {
     canAssignSlayerTask: slayerNpcSessionActive && isNearNpcRole('slayer_master', 5.6),
     getNpcSpriteUrl,
     getMonsterIconUrl: (spriteKey: string) => renderer.getMonsterIconUrl(spriteKey),
-    send: (msg) => network.send(msg),
+    send: (msg) => {
+      if (msg.type === 'player_block') {
+        purgeBlockedMessagesFromChat(msg.targetName);
+      }
+      network.send(msg);
+    },
     onSelectForgeItem: (itemId: string) => {
       selectedForgeItemId = itemId;
       lastUpgradeResult = null;
@@ -7661,6 +8176,12 @@ function buildModalContext(winId: ModalId): ModalContext {
     onOpenModal: (nextModal: ModalId) => {
       openGameModal(nextModal);
     },
+    isOnlineAccount: Boolean(activeSession && !IS_LOCAL_PLAYTEST_MODE),
+    accountEmail: activeSession?.account.email,
+    onDeleteAccount: performPermanentAccountDeletion,
+    onOpenLegalDoc: openLegalDocModal,
+    onOpenReportModal: openPlayerReportModal,
+    onBlockPlayer: blockPlayerAndPurge,
     onClose: () => closeGameWindow(winId)
   };
 }

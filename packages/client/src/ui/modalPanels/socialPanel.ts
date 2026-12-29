@@ -1676,11 +1676,18 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
   const lines = ctx.chatLog
     .slice(-50)
     .map((m) => {
+      const canonicalSender = (m.senderName ?? m.sender.replace(/^\[[^\]]+\]\s*/, '')).trim();
+      const isSelf = Boolean(m.senderId && m.senderId === ctx.player.id) || canonicalSender.toLowerCase() === ctx.player.name.toLowerCase();
+      const canModerate = m.channel !== 'system' && !isSelf && canonicalSender.length >= 2;
+      const modActionsHtml = canModerate
+        ? `<span class="chat-mod-actions"><button type="button" class="chat-mod-btn" data-chat-report-target="${esc(canonicalSender)}" data-chat-report-snippet="${esc(m.text.slice(0, 180))}" title="Report ${esc(canonicalSender)}">Report</button><button type="button" class="chat-mod-btn is-block" data-chat-block-target="${esc(canonicalSender)}" title="Block ${esc(canonicalSender)}">Block</button></span>`
+        : '';
+
       if (m.channel === 'whisper') {
         const isOutgoing = m.senderId === ctx.player.id;
-        const otherName = isOutgoing ? (m.targetName ?? 'Hero') : m.sender;
+        const otherName = isOutgoing ? (m.targetName ?? 'Hero') : canonicalSender;
         const label = isOutgoing ? `[To ${otherName}]` : `[From ${m.sender}]`;
-        return `<div class="chat-line-whisper"><button type="button" class="chat-whisper-reply-btn" data-reply-whisper="${esc(otherName)}" title="Reply with /w ${esc(otherName)}"><strong>${esc(label)}:</strong></button> ${replaceEmojisWithPixelIcons(esc(m.text))}</div>`;
+        return `<div class="chat-line-row chat-line-whisper"><span class="chat-line-body"><button type="button" class="chat-whisper-reply-btn" data-reply-whisper="${esc(otherName)}" title="Reply with /w ${esc(otherName)}"><strong>${esc(label)}:</strong></button> ${replaceEmojisWithPixelIcons(esc(m.text))}</span>${modActionsHtml}</div>`;
       }
       const cls =
         m.channel === 'system'
@@ -1698,7 +1705,7 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
             : m.channel === 'system'
               ? '[Realm] '
               : '';
-      return `<div class="${cls}"><strong>${prefix}${esc(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(esc(m.text))}</div>`;
+      return `<div class="chat-line-row ${cls}"><span class="chat-line-body"><strong>${prefix}${esc(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(esc(m.text))}</span>${modActionsHtml}</div>`;
     })
     .join('');
 
@@ -1786,6 +1793,23 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
       input.value = prefix;
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-chat-report-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.chatReportTarget;
+      const snippet = btn.dataset.chatReportSnippet ?? '';
+      if (target) ctx.onOpenReportModal?.(target, snippet);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-chat-block-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.chatBlockTarget;
+      if (!target) return;
+      if (ctx.onBlockPlayer) ctx.onBlockPlayer(target);
+      else ctx.send({ type: 'player_block', targetName: target });
     });
   });
 

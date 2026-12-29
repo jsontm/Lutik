@@ -1,3 +1,5 @@
+import type { PlayerReportReason } from './moderation.js';
+
 export type ClassId = 'knight' | 'wizard' | 'ranger';
 
 export type CoreStatKey = 'str' | 'dex' | 'int' | 'vit';
@@ -1564,6 +1566,8 @@ export interface ChatMessage {
   id: string;
   channel: 'global' | 'party' | 'guild' | 'whisper' | 'system' | 'combat';
   sender: string;
+  /** Canonical untagged hero name (used by Block / Report actions when sender includes a [GUILD] prefix). */
+  senderName?: string;
   senderId?: string;
   targetName?: string;
   targetId?: string;
@@ -1868,7 +1872,7 @@ export interface ZoneSnapshot {
   miniEvent?: MiniWorldEventStatus | null;
 }
 
-export type AuthProvider = 'email' | 'google';
+export type AuthProvider = 'email' | 'google' | 'apple';
 
 export interface AccountProfile {
   id: string;
@@ -1905,6 +1909,13 @@ export interface AuthResponse {
 export interface ServerPublicConfig {
   serverName: string;
   googleClientId: string | null;
+  appleClientId?: string | null;
+  appleSignInEnabled?: boolean;
+  legalUrls?: {
+    privacy: string;
+    terms: string;
+    support: string;
+  };
   maxCharacterSlots: number;
   onlinePlayers: number;
   storageBackend: 'postgres' | 'file' | 'memory';
@@ -2179,6 +2190,13 @@ export type ClientMessage =
   | { type: 'mail_delete'; mailId: string }
   | { type: 'player_block'; targetName: string }
   | { type: 'player_unblock'; targetName: string }
+  | {
+      type: 'player_report';
+      targetName: string;
+      reason: PlayerReportReason;
+      details?: string;
+      chatSnippet?: string;
+    }
   | { type: 'guild_activate_banner' }
   | { type: 'tutorial_skip' }
   | { type: 'tutorial_complete' }

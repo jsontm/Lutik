@@ -6,13 +6,18 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
+  checkCleanName,
   CLASS_DEFS,
   GameWorld,
+  generateId,
   MAX_CHARACTER_SLOTS,
+  VALID_REPORT_REASONS,
   type AuthResponse,
   type ClassId,
   type ClientMessage,
   type HiscoreCategory,
+  type PlayerReportReason,
+  type PlayerReportRecord,
   type ServerMessage,
   type ServerPublicConfig
 } from '@lutik/shared';
@@ -30,11 +35,14 @@ import {
   validateCharacterName,
   validateEmail,
   validatePassword,
+  verifyAppleIdToken,
   verifyAuthToken,
   verifyGoogleIdToken,
   verifyPassword,
+  type AppleTokenVerifier,
   type GoogleTokenVerifier
 } from './auth.js';
+import { renderLegalPageHtml } from './legalPages.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT ?? 4000);
@@ -63,9 +71,11 @@ export interface CreateServerOptions {
   databaseUrl?: string;
   jwtSecret?: string;
   googleClientId?: string;
+  appleClientId?: string;
   serverName?: string;
   accountStore?: AccountStore;
   verifyGoogleToken?: GoogleTokenVerifier;
+  verifyAppleToken?: AppleTokenVerifier;
   xpMultiplier?: number;
   skillXpMultiplier?: number;
 }
@@ -73,6 +83,14 @@ export interface CreateServerOptions {
 function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
   res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
+}
+
+function sendHtml(res: ServerResponse, statusCode: number, html: string): void {
+  res.writeHead(statusCode, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'public, max-age=300'
+  });
+  res.end(html);
 }
 
 async function readJsonBody<T extends Record<string, unknown>>(req: IncomingMessage): Promise<T> {
@@ -125,8 +143,20 @@ export function createLutikServer(options?: CreateServerOptions) {
       : 'lutik-dev-jwt-secret-change-in-production');
 
   const googleClientId = (options?.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? '').trim();
+  const rawAppleClientIds = (
+    options?.appleClientId ??
+    process.env.APPLE_CLIENT_IDS ??
+    process.env.APPLE_CLIENT_ID ??
+    ''
+  ).trim();
+  const appleClientIds = rawAppleClientIds
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const appleClientId = appleClientIds[0] ?? '';
   const serverName = (options?.serverName ?? process.env.LUTIK_SERVER_NAME ?? 'Lutik Realm 1').trim();
   const verifyGoogle: GoogleTokenVerifier = options?.verifyGoogleToken ?? verifyGoogleIdToken;
+  const verifyApple: AppleTokenVerifier = options?.verifyAppleToken ?? verifyAppleIdToken;
   const envXpMult = Number(process.env.LUTIK_XP_MULT);
   const envSkillXpMult = Number(process.env.LUTIK_SKILL_XP_MULT);
   const xpMultiplier =
@@ -136,7 +166,11 @@ export function createLutikServer(options?: CreateServerOptions) {
     options?.skillXpMultiplier ??
     (Number.isFinite(envSkillXpMult) && envSkillXpMult > 0 ? envSkillXpMult : ALPHA_DEFAULT_SKILL_XP_MULT);
 
-  const world = new GameWorld(store, Math.random, { xpMultiplier, skillXpMultiplier });
+  const world = new GameWorld(store, Math.random, {
+    xpMultiplier,
+    skillXpMultiplier,
+    onPlayerReport: (report) => store.savePlayerReport(report)
+  });
   const ready = store.init().then(() => world.init());
   world.start(50);
 
@@ -220,6 +254,21 @@ export function createLutikServer(options?: CreateServerOptions) {
     }
   }
 
+  const httpReportRateMap = new Map<string, number[]>();
+  function enforceHttpReportRateLimit(accountId: string): void {
+    const now = Date.now();
+    const bucket = (httpReportRateMap.get(accountId) ?? []).filter((ts) => now - ts < 3_600_000);
+    const last = bucket[bucket.length - 1] ?? 0;
+    if (last && now - last < 10_000) {
+      throw new StoreError(429, 'Please wait a few seconds before submitting another report.');
+    }
+    if (bucket.length >= 10) {
+      throw new StoreError(429, 'You have reached the hourly report limit. Please try again later.');
+    }
+    bucket.push(now);
+    httpReportRateMap.set(accountId, bucket);
+  }
+
   const staticGzipCache = new Map<string, { mtimeMs: number; raw: Buffer; gz?: Buffer }>();
   const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest']);
 
@@ -234,6 +283,13 @@ export function createLutikServer(options?: CreateServerOptions) {
     if (method === 'OPTIONS') {
       res.writeHead(204);
       res.end();
+      return;
+    }
+
+    // Legal & Support pages (App Store Privacy Policy, Terms / EULA, Support URL)
+    if (method === 'GET' && (urlPath === '/privacy' || urlPath === '/terms' || urlPath === '/support')) {
+      const docType = urlPath.slice(1) as 'privacy' | 'terms' | 'support';
+      sendHtml(res, 200, renderLegalPageHtml(docType, serverName));
       return;
     }
 
@@ -256,6 +312,13 @@ export function createLutikServer(options?: CreateServerOptions) {
         const cfg: ServerPublicConfig = {
           serverName,
           googleClientId: googleClientId || null,
+          appleClientId: appleClientId || null,
+          appleSignInEnabled: appleClientIds.length > 0,
+          legalUrls: {
+            privacy: '/privacy',
+            terms: '/terms',
+            support: '/support'
+          },
           maxCharacterSlots: MAX_CHARACTER_SLOTS,
           onlinePlayers: world.getStats().onlinePlayers,
           storageBackend: store.backend,
@@ -289,14 +352,17 @@ export function createLutikServer(options?: CreateServerOptions) {
           throw new StoreError(409, 'An account with this email already exists. Please sign in.');
         }
 
-        const passwordHash = await hashPassword(String(body.password));
         const fallbackName = email.split('@')[0]?.slice(0, 24) || 'Adventurer';
-        const displayName =
-          typeof body.displayName === 'string' && body.displayName.trim().length >= 2
-            ? body.displayName.trim().slice(0, 32)
-            : fallbackName;
+        const hasCustomDisplay = typeof body.displayName === 'string' && body.displayName.trim().length >= 2;
+        const displayName = hasCustomDisplay ? body.displayName!.trim().slice(0, 32) : fallbackName;
+        if (hasCustomDisplay) {
+          const displayCheck = checkCleanName(displayName);
+          if (!displayCheck.ok) throw new StoreError(400, displayCheck.reason);
+        }
+        const safeDisplayName = checkCleanName(displayName).ok ? displayName : 'Adventurer';
 
-        const account = await store.createAccount({ email, displayName, passwordHash });
+        const passwordHash = await hashPassword(String(body.password));
+        const account = await store.createAccount({ email, displayName: safeDisplayName, passwordHash });
         const payload = await buildAuthPayload(account.id);
         sendJson(res, 201, payload);
         return;
@@ -316,9 +382,15 @@ export function createLutikServer(options?: CreateServerOptions) {
           throw new StoreError(401, 'Invalid email or password.');
         }
         if (!account.passwordHash) {
+          const providerHint =
+            account.appleSub && account.googleSub
+              ? 'Sign in with Apple or Google'
+              : account.appleSub
+                ? 'Sign in with Apple'
+                : 'Google Sign-In';
           throw new StoreError(
             401,
-            'This account uses Google Sign-In. Please click "Continue with Google".'
+            `This account uses ${providerHint}. Please sign in with that provider instead.`
           );
         }
         const ok = await verifyPassword(body.password, account.passwordHash);
@@ -352,10 +424,52 @@ export function createLutikServer(options?: CreateServerOptions) {
           if (byEmail) {
             account = await store.linkGoogleSub(byEmail.id, profile.sub);
           } else {
+            const safeName = checkCleanName(profile.name).ok ? profile.name : 'Adventurer';
             account = await store.createAccount({
               email: profile.email,
-              displayName: profile.name,
+              displayName: safeName,
               googleSub: profile.sub
+            });
+          }
+        } else {
+          await store.touchLogin(account.id);
+        }
+
+        const payload = await buildAuthPayload(account.id);
+        sendJson(res, 200, payload);
+        return;
+      }
+
+      // 3b. Sign in with Apple (verifies RS256 Apple ID token via Apple JWKS, creates or links account)
+      if (method === 'POST' && urlPath === '/api/auth/apple') {
+        enforceAuthRateLimit(req);
+        const body = await readJsonBody<{ idToken?: string; fullName?: string }>(req);
+        if (!body.idToken || typeof body.idToken !== 'string') {
+          throw new StoreError(400, 'Apple identity token is required.');
+        }
+        let profile;
+        try {
+          profile = await verifyApple(body.idToken, appleClientIds, body.fullName);
+        } catch (err) {
+          throw new StoreError(401, err instanceof Error ? err.message : 'Sign in with Apple failed.');
+        }
+
+        let account = await store.getAccountByAppleSub(profile.sub);
+        if (!account) {
+          const byEmail =
+            profile.email && profile.emailVerified
+              ? await store.getAccountByEmail(profile.email)
+              : null;
+          if (byEmail) {
+            account = await store.linkAppleSub(byEmail.id, profile.sub);
+          } else {
+            const fallbackEmailSlug = profile.sub.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) || generateId().slice(0, 12);
+            const email = profile.email ?? `${fallbackEmailSlug}@privaterelay.appleid.com`;
+            const safeName = checkCleanName(profile.name).ok ? profile.name : 'Adventurer';
+            account = await store.createAccount({
+              email,
+              displayName: safeName,
+              appleSub: profile.sub
             });
           }
         } else {
@@ -428,7 +542,32 @@ export function createLutikServer(options?: CreateServerOptions) {
         return;
       }
 
-      // 5. Account Reset (Testing utility in Character Select Settings)
+      // 5. Full Permanent Account Deletion (App Store Guideline 5.1.1(v))
+      if (method === 'DELETE' && urlPath === '/api/account') {
+        const account = await requireAuth(req);
+        const body = await readJsonBody<{ confirm?: string }>(req);
+        if (String(body.confirm ?? '').trim().toUpperCase() !== 'DELETE') {
+          throw new StoreError(400, 'Confirmation required: send { "confirm": "DELETE" } to permanently delete your account.');
+        }
+        const existingChars = await store.listCharacters(account.id);
+        await world.disconnectAccount(
+          account.id,
+          'Your account has been permanently deleted.',
+          { skipSave: true }
+        );
+        for (const ch of existingChars) {
+          world.cleanupDeletedCharacter(ch.id, ch.name);
+        }
+        world.evictSharedBank(account.id);
+        const { deletedCharacters } = await store.deleteAccount(account.id);
+        sendJson(res, 200, {
+          ok: true,
+          deletedCharacters
+        });
+        return;
+      }
+
+      // 5b. Account Character Wipe (retained for automated tests)
       if (method === 'POST' && urlPath === '/api/account/reset') {
         const account = await requireAuth(req);
         const body = await readJsonBody<{ confirm?: string }>(req);
@@ -448,6 +587,47 @@ export function createLutikServer(options?: CreateServerOptions) {
           account: toAccountProfile(account),
           characters: []
         });
+        return;
+      }
+
+      // 6. Player Moderation Report HTTP Endpoint (fallback alongside WS player_report)
+      if (method === 'POST' && urlPath === '/api/reports') {
+        const account = await requireAuth(req);
+        enforceHttpReportRateLimit(account.id);
+        const body = await readJsonBody<{
+          targetName?: string;
+          reason?: string;
+          details?: string;
+          chatSnippet?: string;
+          reporterCharId?: string;
+          reporterName?: string;
+          zoneId?: string;
+        }>(req);
+        const cleanedTarget = String(body.targetName ?? '').replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 18);
+        if (cleanedTarget.length < 2) {
+          throw new StoreError(400, 'A valid target hero name is required.');
+        }
+        const reason = String(body.reason ?? '') as PlayerReportReason;
+        if (!VALID_REPORT_REASONS.has(reason)) {
+          throw new StoreError(400, 'Please choose a valid report reason.');
+        }
+        const chars = await store.listCharacters(account.id);
+        const matchingChar = chars.find((c) => c.id === body.reporterCharId) ?? chars[0];
+        const record: PlayerReportRecord = {
+          id: `rpt_${generateId().slice(0, 12)}`,
+          reporterAccountId: account.id,
+          reporterCharId: matchingChar?.id ?? account.id,
+          reporterName: matchingChar?.name ?? account.displayName,
+          targetName: cleanedTarget,
+          targetCharId: null,
+          reason,
+          details: String(body.details ?? '').trim().slice(0, 320),
+          chatSnippet: String(body.chatSnippet ?? '').trim().slice(0, 220),
+          zoneId: String(body.zoneId ?? matchingChar?.state.zoneId ?? '').slice(0, 48),
+          createdAt: Date.now()
+        };
+        await store.savePlayerReport(record);
+        sendJson(res, 201, { ok: true, reportId: record.id });
         return;
       }
 
@@ -604,7 +784,7 @@ export function createLutikServer(options?: CreateServerOptions) {
       if (msg.type === 'auth') {
         send({
           type: 'error',
-          message: 'Account login required. Guest accounts are disabled — please sign in with Email or Google.'
+          message: 'Account login required. Guest accounts are disabled — please sign in with Email, Apple, or Google.'
         });
         ws.close(4401, 'Account authentication required');
         return;
@@ -720,8 +900,16 @@ export function createLutikServer(options?: CreateServerOptions) {
         console.error('[Lutik Server] Error flushing dirty saves during shutdown:', err);
       }
       await new Promise<void>((resolve) => {
+        for (const client of wss.clients) {
+          try {
+            client.terminate();
+          } catch {
+            // Ignore already-closed sockets
+          }
+        }
         wss.close(() => {
           server.close(() => resolve());
+          server.closeAllConnections?.();
         });
       });
       await store.close();
