@@ -233,6 +233,7 @@ const authError = document.getElementById('auth-error')!;
 const authNotice = document.getElementById('auth-notice')!;
 
 const lobbyAccountEmail = document.getElementById('lobby-account-email')!;
+const lobbyModBadge = document.getElementById('lobby-mod-badge');
 const lobbyRealmBadge = document.getElementById('lobby-realm-badge')!;
 const lobbyProviderBadge = document.getElementById('lobby-provider-badge')!;
 const lobbySlotCount = document.getElementById('lobby-slot-count')!;
@@ -785,8 +786,10 @@ lobbyMinimapPresetBtns.forEach((btn) => {
 });
 
 const hudClassBadge = document.getElementById('hud-class-badge')!;
+const hudModBadge = document.getElementById('hud-mod-badge');
 const hudName = document.getElementById('hud-name')!;
 const hudLevel = document.getElementById('hud-level')!;
+const hudFastXpPill = document.getElementById('hud-fast-xp-pill');
 const hudZone = document.getElementById('hud-zone')!;
 const hudGold = document.getElementById('hud-gold')!;
 const hudSkillOffense = document.getElementById('hud-skill-offense')!;
@@ -2153,11 +2156,15 @@ function renderHudChatBox(force = false): void {
         ? `<span class="chat-mod-actions"><button type="button" class="chat-mod-btn" data-hud-report-target="${escapeHudHtml(canonicalSender)}" data-hud-report-snippet="${escapeHudHtml(m.text.slice(0, 180))}" title="Report ${escapeHudHtml(canonicalSender)}">Report</button><button type="button" class="chat-mod-btn is-block" data-hud-block-target="${escapeHudHtml(canonicalSender)}" title="Block ${escapeHudHtml(canonicalSender)}">Block</button></span>`
         : '';
 
+      const modBadgeHtml = m.senderIsModerator
+        ? `<span class="mod-name-badge" title="Lutik Moderator">${pixelIconHtml('mod_badge', 'px-icon-xs')}</span>`
+        : '';
+
       if (m.channel === 'whisper') {
         const isOutgoing = selfPlayer && m.senderId === selfPlayer.id;
         const otherName = isOutgoing ? (m.targetName ?? 'Hero') : canonicalSender;
         const label = isOutgoing ? `To ${otherName}` : `From ${m.sender}`;
-        return `<div class="hud-chat-line chat-line-whisper"><span class="chat-line-body"><button type="button" class="chat-whisper-reply-btn" data-hud-reply="${escapeHudHtml(otherName)}"><strong>[${escapeHudHtml(label)}]:</strong></button> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</span>${modActions}</div>`;
+        return `<div class="hud-chat-line chat-line-whisper"><span class="chat-line-body"><button type="button" class="chat-whisper-reply-btn" data-hud-reply="${escapeHudHtml(otherName)}"><strong>${!isOutgoing ? modBadgeHtml : ''}[${escapeHudHtml(label)}]:</strong></button> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</span>${modActions}</div>`;
       }
       const cls =
         m.channel === 'system'
@@ -2175,7 +2182,7 @@ function renderHudChatBox(force = false): void {
             : m.channel === 'system'
               ? '[Realm] '
               : '';
-      return `<div class="hud-chat-line ${cls}"><span class="chat-line-body"><strong>${prefix}${escapeHudHtml(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</span>${modActions}</div>`;
+      return `<div class="hud-chat-line ${cls}"><span class="chat-line-body"><strong>${prefix}${modBadgeHtml}${escapeHudHtml(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</span>${modActions}</div>`;
     })
     .join('');
 
@@ -3712,6 +3719,9 @@ function renderCharacterSelect(): void {
   const maxSlots = activeSession.account.maxCharacterSlots || MAX_CHARACTER_SLOTS;
 
   lobbyAccountEmail.textContent = activeSession.account.email;
+  if (lobbyModBadge) {
+    lobbyModBadge.hidden = !activeSession.account.isModerator;
+  }
   lobbyRealmBadge.textContent = serverPublicConfig?.serverName ?? 'Online MMO';
   lobbyProviderBadge.textContent = IS_LOCAL_PLAYTEST_MODE
     ? 'Phone Test Build'
@@ -5372,10 +5382,14 @@ function showPlayerActionPopover(target: PublicPlayer): void {
   const guildTag = target.guildTag
     ? `<span class="popover-guild-tag" style="color:${escapeHudHtml(target.guildColor ?? '#f5c85c')}">[${escapeHudHtml(target.guildTag)}]</span> `
     : '';
+  const modIcon = target.isModerator
+    ? `<span class="mod-name-badge" title="Lutik Moderator">${pixelIconHtml('mod_badge', 'px-icon-xs')}</span>`
+    : '';
+  const modPill = target.isModerator ? ' <span class="mod-pill" title="Lutik Moderator">MOD</span>' : '';
   playerActionPopover.innerHTML = `
     <div class="player-popover-head">
       <div class="player-popover-identity">
-        <div class="player-popover-name">${guildTag}<strong>${escapeHudHtml(target.name)}</strong> <span class="lvl-tag">Lv.${target.level}</span></div>
+        <div class="player-popover-name">${modIcon}${guildTag}<strong>${escapeHudHtml(target.name)}</strong>${modPill} <span class="lvl-tag">Lv.${target.level}</span></div>
         <div class="player-popover-class" style="color:${sub ? sub.color : (target.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}">${escapeHudHtml(getPlayerJobDisplayName(target))}</div>
       </div>
       <button type="button" class="window-x-btn" data-popover-close="1" aria-label="Close">✕</button>
@@ -7671,7 +7685,7 @@ function refreshOpenModalIfChanged(): void {
   if (openWindows.size === 0 || !selfPlayer) return;
 
   if (openWindows.has('settings')) {
-    const skinSig = `${selfPlayer.damageSkin ?? 'classic'}|${selfPlayer.level}|${Object.keys(selfPlayer.quests ?? {}).length}|${Object.keys(selfPlayer.collectionLog ?? {}).length}|${selfPlayer.claimedDiaries?.length ?? 0}|${selfPlayer.bestTrialWave ?? 0}`;
+    const skinSig = `${selfPlayer.damageSkin ?? 'classic'}|${selfPlayer.level}|${Object.keys(selfPlayer.quests ?? {}).length}|${Object.keys(selfPlayer.collectionLog ?? {}).length}|${selfPlayer.claimedDiaries?.length ?? 0}|${selfPlayer.bestTrialWave ?? 0}|${selfPlayer.isModerator ? 1 : 0}|${selfPlayer.fastXpEnabled ? 1 : 0}`;
     if (skinSig !== lastDamageSkinSig) {
       lastDamageSkinSig = skinSig;
       renderGameWindow('settings');
@@ -9044,6 +9058,14 @@ function updateHud(): void {
   const displayName = selfPlayer.guildTag ? `[${selfPlayer.guildTag}] ${selfPlayer.name}` : selfPlayer.name;
   setTextIfChanged(hudName, displayName);
   setTextIfChanged(hudLevel, `Lv.${selfPlayer.level}`);
+  const showHudModBadge = Boolean(selfPlayer.isModerator);
+  if (hudModBadge && hudModBadge.hidden === showHudModBadge) {
+    hudModBadge.hidden = !showHudModBadge;
+  }
+  const showHudFastXp = Boolean(selfPlayer.isModerator && selfPlayer.fastXpEnabled);
+  if (hudFastXpPill && hudFastXpPill.hidden === showHudFastXp) {
+    hudFastXpPill.hidden = !showHudFastXp;
+  }
   setTextIfChanged(hudZone, zoneName);
   setTextIfChanged(hudGold, goldText);
   setTextIfChanged(dockHeroZone, `${displayName} • ${zoneName}`);

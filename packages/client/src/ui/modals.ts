@@ -1174,7 +1174,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
           <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${leftSlots}</div>
           <div class="paperdoll-stage">
             <div class="paperdoll-stage-head">
-              <strong class="paperdoll-hero-name">${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}</strong>
+              <strong class="paperdoll-hero-name">${player.isModerator ? `<span class="mod-name-badge" title="Lutik Moderator">${pixelIconHtml('mod_badge', 'px-icon-xs')}</span> ` : ''}${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}${player.isModerator ? ' <span class="mod-pill" title="Lutik Moderator">MOD</span>' : ''}</strong>
               <span class="paperdoll-hero-sub">Lv.${player.level}<span style="opacity:0.65;">/${MAX_CHARACTER_LEVEL}</span> ${
                 subDef
                   ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
@@ -5065,8 +5065,31 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       </div>`
     : '';
 
+  const modFastXpEnabled = Boolean(ctx.player.isModerator && ctx.player.fastXpEnabled);
+  const modFastXpCardHtml = ctx.player.isModerator
+    ? `
+      <div class="settings-summary-card settings-mod-card">
+        <div class="settings-mod-header">
+          ${pixelIconHtml('mod_badge', 'px-icon-xs')}
+          <span>Moderator Tools</span>
+        </div>
+        <div class="settings-toggle-row">
+          <div class="settings-toggle-info">
+            <strong>Fast XP Mode (Personal)</strong>
+            <span class="settings-toggle-desc">Boosts only your own character to 5× Character XP &amp; 3× Skill XP for rapid live testing while other players remain on standard 1× rates.</span>
+            <span id="modal-mod-fast-xp-pill" class="settings-mod-rate-pill${modFastXpEnabled ? ' is-active' : ''}">${modFastXpEnabled ? 'Active: 5× Character XP • 3× Skill XP' : 'Off: Standard 1× Rates'}</span>
+          </div>
+          <label class="settings-switch" aria-label="Toggle Moderator Fast XP">
+            <input id="modal-toggle-mod-fast-xp" type="checkbox" ${modFastXpEnabled ? 'checked' : ''} />
+            <span class="settings-switch-slider"></span>
+          </label>
+        </div>
+      </div>`
+    : '';
+
   container.innerHTML = `
     ${starfallSkipCardHtml}
+    ${modFastXpCardHtml}
     <div class="settings-summary-card">
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
@@ -5627,6 +5650,17 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLInputElement>('#modal-toggle-tap-ground-walk')?.addEventListener('change', (ev) => {
     ctx.onToggleTapGroundToWalk((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-mod-fast-xp')?.addEventListener('change', (ev) => {
+    if (!ctx.player.isModerator) return;
+    const enabled = (ev.currentTarget as HTMLInputElement).checked;
+    const pill = container.querySelector<HTMLElement>('#modal-mod-fast-xp-pill');
+    if (pill) {
+      pill.classList.toggle('is-active', enabled);
+      pill.textContent = enabled ? 'Active: 5× Character XP • 3× Skill XP' : 'Off: Standard 1× Rates';
+    }
+    ctx.send({ type: 'set_mod_fast_xp', enabled });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-damage-skin]').forEach((btn) => {

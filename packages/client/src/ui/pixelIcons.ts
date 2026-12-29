@@ -73,7 +73,8 @@ export type PixelIconKey =
   | 'compass'
   | 'hammer'
   | 'bell'
-  | 'paw';
+  | 'paw'
+  | 'mod_badge';
 
 const canvasCache = new Map<PixelIconKey, HTMLCanvasElement>();
 const dataUrlCache = new Map<PixelIconKey, string>();
@@ -750,6 +751,29 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 10, 7, '#dc2626', 1, 1);
         // Tiny gold pin
         px(ctx, 6, 5, '#facc15', 1, 1);
+        break;
+      }
+      case 'mod_badge': {
+        // Gleaming Royal Silver & Sapphire Moderator Crown-Shield Badge
+        // Golden 3-prong crown crest on top
+        px(ctx, 4, 2, '#facc15', 1, 2);
+        px(ctx, 7, 1, '#fef08a', 2, 3);
+        px(ctx, 11, 2, '#facc15', 1, 2);
+        px(ctx, 4, 3, '#eab308', 8, 2);
+        // Silver-rimmed heater shield body
+        px(ctx, 3, 5, '#e2e8f0', 10, 5);
+        px(ctx, 4, 10, '#cbd5e1', 8, 2);
+        px(ctx, 5, 12, '#94a3b8', 6, 2);
+        px(ctx, 7, 14, '#64748b', 2, 1);
+        // Radiant royal-sapphire interior fill
+        px(ctx, 4, 6, '#0284c7', 8, 4);
+        px(ctx, 5, 10, '#0369a1', 6, 2);
+        px(ctx, 6, 12, '#075985', 4, 1);
+        // Bright sky-blue specular bevel + crisp white star-sparkle center
+        px(ctx, 4, 6, '#38bdf8', 4, 3);
+        px(ctx, 5, 6, '#7dd3fc', 2, 2);
+        px(ctx, 7, 7, '#ffffff', 2, 2);
+        px(ctx, 8, 9, '#bae6fd', 1, 2);
         break;
       }
     }

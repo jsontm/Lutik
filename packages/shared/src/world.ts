@@ -1002,6 +1002,9 @@ export interface GameWorldOptions {
 
 export const PARTY_RECONNECT_GRACE_MS = 45_000;
 
+export const MODERATOR_FAST_CHAR_XP_MULT = 5;
+export const MODERATOR_FAST_SKILL_XP_MULT = 3;
+
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
   private readonly players = new Map<string, ServerPlayer>();
@@ -1077,14 +1080,28 @@ export class GameWorld {
     return structuredClone(this.recentReports);
   }
 
-  private scaleCharXp(baseAmount: number): number {
-    if (baseAmount <= 0) return 0;
-    return Math.max(1, Math.round(baseAmount * this.xpMultiplier));
+  private getEffectiveCharXpMult(player?: PlayerState | null): number {
+    if (player?.isModerator && player?.fastXpEnabled) {
+      return Math.max(this.xpMultiplier, MODERATOR_FAST_CHAR_XP_MULT);
+    }
+    return this.xpMultiplier;
   }
 
-  private scaleSkillXp(baseAmount: number): number {
+  private getEffectiveSkillXpMult(player?: PlayerState | null): number {
+    if (player?.isModerator && player?.fastXpEnabled) {
+      return Math.max(this.skillXpMultiplier, MODERATOR_FAST_SKILL_XP_MULT);
+    }
+    return this.skillXpMultiplier;
+  }
+
+  private scaleCharXp(baseAmount: number, player: PlayerState): number {
     if (baseAmount <= 0) return 0;
-    return Math.max(1, Math.round(baseAmount * this.skillXpMultiplier));
+    return Math.max(1, Math.round(baseAmount * this.getEffectiveCharXpMult(player)));
+  }
+
+  private scaleSkillXp(baseAmount: number, player: PlayerState): number {
+    if (baseAmount <= 0) return 0;
+    return Math.max(1, Math.round(baseAmount * this.getEffectiveSkillXpMult(player)));
   }
 
   async init(): Promise<void> {
@@ -1798,6 +1815,9 @@ export class GameWorld {
     onDisplaced?: () => void
   ): PlayerState {
     const nowMs = Date.now();
+    if (!state.isModerator) {
+      state.fastXpEnabled = false;
+    }
     normalizeActionBars(state);
     this.syncPlayerGuildInfo(state, true);
     this.recomputeVitals(state, nowMs);
@@ -2712,10 +2732,36 @@ export class GameWorld {
       case 'chat':
         this.handleChat(sp, msg.channel, msg.text, nowMs);
         return;
+      case 'set_mod_fast_xp':
+        this.handleSetModFastXp(sp, Boolean(msg.enabled));
+        return;
       case 'auth':
       case 'auth_token':
         return;
     }
+  }
+
+  private handleSetModFastXp(sp: ServerPlayer, enabled: boolean): void {
+    if (!sp.state.isModerator) {
+      sp.state.fastXpEnabled = false;
+      sp.send({
+        type: 'toast',
+        text: 'Fast XP mode is restricted to moderator accounts.',
+        tone: 'warning'
+      });
+      return;
+    }
+    const next = Boolean(enabled);
+    if (Boolean(sp.state.fastXpEnabled) === next) return;
+    sp.state.fastXpEnabled = next;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: next
+        ? `Moderator Fast XP enabled (personal): ${MODERATOR_FAST_CHAR_XP_MULT}× Character XP & ${MODERATOR_FAST_SKILL_XP_MULT}× Skill XP.`
+        : 'Moderator Fast XP disabled: back to standard 1× XP rates.',
+      tone: next ? 'success' : 'info'
+    });
   }
 
   private getZoneForPlayer(sp: ServerPlayer): ZoneRuntime {
@@ -3108,7 +3154,7 @@ export class GameWorld {
 
   private grantPrimarySkillXp(sp: ServerPlayer, zone: ZoneRuntime, amount: number, nowMs: number): void {
     const primarySkillKey = CLASS_DEFS[sp.state.classId].primarySkill;
-    const leveledSkill = grantSkillXp(sp.state.skills[primarySkillKey], this.scaleSkillXp(amount));
+    const leveledSkill = grantSkillXp(sp.state.skills[primarySkillKey], this.scaleSkillXp(amount, sp.state));
     sp.dirtySave = true;
     if (leveledSkill) {
       const label = `${primarySkillKey.toUpperCase()} Lv.${sp.state.skills[primarySkillKey].level}!`;
@@ -6161,7 +6207,7 @@ export class GameWorld {
             frontierDiaryXpMult *
             catacombsDiaryXpMult *
             combatEventXpMult *
-            this.xpMultiplier
+            this.getEffectiveCharXpMult(member.state)
         )
       );
       const { leveledUp } = grantCharacterXp(member.state, xpEach);
@@ -6519,7 +6565,10 @@ export class GameWorld {
 
     const baseSlayerXp = poolEntry?.xpPerKill ?? Math.max(20, Math.round((MONSTER_TEMPLATES[mon.templateId]?.xpReward ?? 25) * 0.9));
     const frostSlayerMult = hasDiaryPerk(killer.state, 'frostpeak_crit_mastery') ? 1.15 : 1;
-    const slayerXp = this.scaleSkillXp(Math.max(1, Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult)));
+    const slayerXp = this.scaleSkillXp(
+      Math.max(1, Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult)),
+      killer.state
+    );
     const slayerLeveled = grantSkillXp(killer.state.skills.slayer, slayerXp);
     killer.dirtySave = true;
 
@@ -9414,7 +9463,7 @@ export class GameWorld {
       stats: { ...def.stats },
       color: def.color
     };
-    const imbueXp = this.scaleSkillXp(40);
+    const imbueXp = this.scaleSkillXp(40, sp.state);
     if (sp.state.skills?.runecrafting) {
       grantSkillXp(sp.state.skills.runecrafting, imbueXp);
     }
@@ -9466,7 +9515,7 @@ export class GameWorld {
       sp.state.inventory = sp.state.inventory.filter((i) => i.id !== stoneStack.id);
     }
     item.bonusStats = rollReforgedBonusStats(item, this.rng);
-    const reforgeXp = this.scaleSkillXp(35);
+    const reforgeXp = this.scaleSkillXp(35, sp.state);
     if (sp.state.skills?.smithing) {
       grantSkillXp(sp.state.skills.smithing, reforgeXp);
     }
@@ -9537,7 +9586,7 @@ export class GameWorld {
 
     sp.state.gold += yieldInfo.gold;
     if (sp.state.skills?.smithing) {
-      grantSkillXp(sp.state.skills.smithing, this.scaleSkillXp(yieldInfo.smithingXp));
+      grantSkillXp(sp.state.skills.smithing, this.scaleSkillXp(yieldInfo.smithingXp, sp.state));
     }
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
@@ -11434,7 +11483,7 @@ export class GameWorld {
     if (rw.gold && rw.gold > 0) {
       sp.state.gold += rw.gold;
     }
-    const questXpAwarded = rw.xp && rw.xp > 0 ? this.scaleCharXp(rw.xp) : 0;
+    const questXpAwarded = rw.xp && rw.xp > 0 ? this.scaleCharXp(rw.xp, sp.state) : 0;
     if (questXpAwarded > 0) {
       const { leveledUp } = grantCharacterXp(sp.state, questXpAwarded);
       if (leveledUp) {
@@ -11467,7 +11516,7 @@ export class GameWorld {
         ) {
           actualSkillXp = this.grantLifeSkillXp(sp, zone, skillKey, xpVal, nowMs);
         } else {
-          actualSkillXp = this.scaleSkillXp(xpVal);
+          actualSkillXp = this.scaleSkillXp(xpVal, sp.state);
           grantSkillXp(sp.state.skills[skillKey], actualSkillXp);
         }
         grantedSkillXp.push({ skill: skillKey, xp: actualSkillXp });
@@ -12497,7 +12546,7 @@ export class GameWorld {
           eventMult *
           depthsSkillMult *
           citadelSmithMineMult *
-          this.skillXpMultiplier
+          this.getEffectiveSkillXpMult(sp.state)
       )
     );
     const leveled = grantSkillXp(sp.state.skills[skillKey], scaledAmount);
@@ -14916,7 +14965,7 @@ export class GameWorld {
     if (!sp.state.claimedDiaries) sp.state.claimedDiaries = [];
     sp.state.claimedDiaries.push(diary.id);
     sp.state.gold += diary.rewardGold;
-    const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(diary.rewardXp));
+    const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(diary.rewardXp, sp.state));
 
     const capeTpl = ITEM_TEMPLATES[diary.rewardCapeTemplateId];
     const zone = this.getZoneForPlayer(sp);
@@ -15009,7 +15058,7 @@ export class GameWorld {
         tut.completed = true;
         tut.step = 'town_library';
         sp.state.gold += 100;
-        const leveledUp = grantCharacterXp(sp.state, this.scaleCharXp(100));
+        const leveledUp = grantCharacterXp(sp.state, this.scaleCharXp(100, sp.state));
         sp.state.hp = sp.state.maxHp;
         sp.state.mp = sp.state.maxMp;
         const storyStarted = this.ensureStarterMainStoryStarted(sp, zone, nowMs);
@@ -15372,7 +15421,7 @@ export class GameWorld {
       grantSkipperStarterKit(sp.state);
     } else {
       sp.state.gold += 60;
-      grantCharacterXp(sp.state, this.scaleCharXp(100));
+      grantCharacterXp(sp.state, this.scaleCharXp(100, sp.state));
     }
     this.recomputeVitals(sp.state, nowMs);
     sp.state.hp = sp.state.maxHp;
@@ -15557,10 +15606,10 @@ export class GameWorld {
         if (targetZone.id !== 'valenhold') {
           const lvlMatch = WORLD_MAP_ZONE_MAP[targetZone.id]?.levelLabel?.match(/\d+/);
           const zoneRecLevel = lvlMatch ? Number(lvlMatch[0]) : 1;
-          const discoveryXp = 90 + zoneRecLevel * 25;
+          const discoveryXp = this.scaleCharXp(90 + zoneRecLevel * 25, sp.state);
           const discoveryGold = 35 + zoneRecLevel * 10;
           sp.state.gold += discoveryGold;
-          const leveled = grantCharacterXp(sp.state, this.scaleCharXp(discoveryXp));
+          const leveled = grantCharacterXp(sp.state, discoveryXp);
           discoveryEffectText = `DISCOVERED! +${discoveryXp} XP +${discoveryGold}g`;
           sp.send({
             type: 'toast',
@@ -15578,10 +15627,10 @@ export class GameWorld {
         sp.state.discoveredZones.push(targetZone.id);
         const totalLairs = Object.keys(LAIR_BLUEPRINTS).length;
         const foundLairs = sp.state.discoveredZones.filter((z) => Boolean(LAIR_BLUEPRINTS[z])).length;
-        const lairXp = 160 + sp.state.level * 22;
+        const lairXp = this.scaleCharXp(160 + sp.state.level * 22, sp.state);
         const lairGold = 65 + sp.state.level * 8;
         sp.state.gold += lairGold;
-        const leveled = grantCharacterXp(sp.state, this.scaleCharXp(lairXp));
+        const leveled = grantCharacterXp(sp.state, lairXp);
         const stone = createItemInstance('starlight_stone', {
           id: generateId(),
           rarity: 'uncommon',
@@ -16617,7 +16666,7 @@ export class GameWorld {
       if (!runZoneSet.has(sp.state.zoneId)) continue;
       const playerZone = this.zones.get(sp.state.zoneId) ?? zone;
 
-      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(run.def.rewardXp));
+      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(run.def.rewardXp, sp.state));
       sp.state.gold += run.def.rewardGold;
       this.progressDailyBounty(sp, 'dungeon_clears', 1, nowMs);
       const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
@@ -16993,7 +17042,7 @@ export class GameWorld {
       sp.state.highestRiftTier = Math.max(prevBest, cfg.tier);
       const unlockedNext = cfg.tier > prevBest && cfg.tier < MAX_RIFT_TIER;
 
-      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(cfg.rewardXp));
+      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(cfg.rewardXp, sp.state));
       sp.state.gold += cfg.rewardGold;
       this.progressDailyBounty(sp, 'dungeon_clears', 1, nowMs);
 
@@ -18670,6 +18719,7 @@ export class GameWorld {
       sender: sp.state.guildTag ? `[${sp.state.guildTag}] ${sp.state.name}` : sp.state.name,
       senderName: sp.state.name,
       senderId: sp.state.id,
+      ...(sp.state.isModerator ? { senderIsModerator: true } : {}),
       text: filteredText,
       timestamp: nowMs
     };
@@ -18814,6 +18864,7 @@ export class GameWorld {
       sender: sp.state.name,
       senderName: sp.state.name,
       senderId: sp.state.id,
+      ...(sp.state.isModerator ? { senderIsModerator: true } : {}),
       targetName: target.state.name,
       targetId: target.state.id,
       text: filteredText,
@@ -19245,6 +19296,7 @@ export class GameWorld {
     const snapshot: PlayerInspectSnapshot = {
       id: target.state.id,
       name: target.state.name,
+      ...(target.state.isModerator ? { isModerator: true } : {}),
       classId: target.state.classId,
       jobTier: getPlayerJobTier(target.state),
       subClass: target.state.subClass ?? null,
@@ -20810,7 +20862,7 @@ export class GameWorld {
             this.stepSingleProjectile(zone, riposteProj, 0.025, nowMs);
           }
           this.tryTriggerCounterWave(sp, zone, nowMs);
-          grantSkillXp(sp.state.skills.defense, this.scaleSkillXp(6));
+          grantSkillXp(sp.state.skills.defense, this.scaleSkillXp(6, sp.state));
           sp.dirtySave = true;
           zone.projectiles.delete(proj.id);
           return false;
@@ -22844,7 +22896,7 @@ export class GameWorld {
       this.tryTriggerCounterWave(sp, zone, nowMs);
     }
 
-    const defXp = this.scaleSkillXp(mon.isTrainingDummy ? 5 : Math.max(4, Math.round(3 + mon.level * 1.4)));
+    const defXp = this.scaleSkillXp(mon.isTrainingDummy ? 5 : Math.max(4, Math.round(3 + mon.level * 1.4)), sp.state);
     const defLeveled = grantSkillXp(sp.state.skills.defense, defXp);
     sp.dirtySave = true;
     if (defLeveled) {
@@ -22880,6 +22932,7 @@ export class GameWorld {
       players.push({
         id: sp.state.id,
         name: sp.state.name,
+        ...(sp.state.isModerator ? { isModerator: true } : {}),
         classId: sp.state.classId,
         jobTier: getPlayerJobTier(sp.state),
         subClass: sp.state.subClass ?? null,
@@ -23817,7 +23870,7 @@ export class GameWorld {
       const contribZone = this.getZoneForPlayer(contribSp);
       const top3Bonus = rank <= 3 ? 1.25 : 1;
       const goldGain = Math.round(entry.rewardGold * top3Bonus);
-      const xpGain = this.scaleCharXp(Math.round(entry.rewardXp * top3Bonus));
+      const xpGain = this.scaleCharXp(Math.round(entry.rewardXp * top3Bonus), contribSp.state);
 
       contribSp.state.gold += goldGain;
       const { leveledUp } = grantCharacterXp(contribSp.state, xpGain);
@@ -25146,7 +25199,7 @@ export class GameWorld {
       // Award wave gold, XP, Arena Tokens, and a 25% HP/MP breather recovery between waves
       sp.state.gold += cfg.rewardGold;
       sp.state.arenaTokens = (sp.state.arenaTokens ?? 0) + cfg.rewardTokens;
-      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(cfg.rewardXp));
+      const { leveledUp } = grantCharacterXp(sp.state, this.scaleCharXp(cfg.rewardXp, sp.state));
       sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + Math.round(sp.state.maxHp * 0.25));
       sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + Math.round(sp.state.maxMp * 0.25));
       sp.dirtySave = true;
@@ -25412,7 +25465,7 @@ export class GameWorld {
     }
 
     const scaled = scaleDailyBountyReward(task.rewardGold, task.rewardXp, sp.state.level);
-    const awardedXp = this.scaleCharXp(scaled.xp);
+    const awardedXp = this.scaleCharXp(scaled.xp, sp.state);
     task.claimed = true;
     removeTrackedQuest(sp.state, makeBountyTrackId(task.id));
     sp.state.gold += scaled.gold;
@@ -25461,7 +25514,7 @@ export class GameWorld {
     }
 
     const scaledBonus = scaleDailyBountyReward(DAILY_BOUNTY_BONUS_REWARD.gold, DAILY_BOUNTY_BONUS_REWARD.xp, sp.state.level);
-    const bonusXp = this.scaleCharXp(scaledBonus.xp);
+    const bonusXp = this.scaleCharXp(scaledBonus.xp, sp.state);
     sp.state.gold += scaledBonus.gold;
     const { leveledUp } = grantCharacterXp(sp.state, bonusXp);
     const zone = this.getZoneForPlayer(sp);
@@ -25647,7 +25700,7 @@ export class GameWorld {
     state.completedToday = (state.completedToday ?? 0) + 1;
 
     const scaled = scaleTownBoardReward(tpl, sp.state.level);
-    const awardedXp = this.scaleCharXp(scaled.xp);
+    const awardedXp = this.scaleCharXp(scaled.xp, sp.state);
     sp.state.gold += scaled.gold;
     const { leveledUp } = grantCharacterXp(sp.state, awardedXp);
 
@@ -25758,7 +25811,7 @@ export class GameWorld {
       { baseGold: TOWN_BOARD_DAILY_CHEST_REWARD.baseGold, baseXp: TOWN_BOARD_DAILY_CHEST_REWARD.baseXp },
       sp.state.level
     );
-    const bonusXp = this.scaleCharXp(scaled.xp);
+    const bonusXp = this.scaleCharXp(scaled.xp, sp.state);
     sp.state.gold += scaled.gold;
     const { leveledUp } = grantCharacterXp(sp.state, bonusXp);
     const zone = this.getZoneForPlayer(sp);

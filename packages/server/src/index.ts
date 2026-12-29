@@ -85,6 +85,57 @@ export interface CreateServerOptions {
   trustProxy?: boolean | number;
   wsAuthTimeoutMs?: number;
   reviewDemoAccount?: ReviewDemoAccountConfig | null;
+  moderatorEmails?: string[];
+  moderatorCharacterIds?: string[];
+}
+
+export const DEFAULT_MODERATOR_EMAILS = ['jasontmichelson@gmail.com'] as const;
+/** Immutable character UUID of LeBron Flames on the live realm (prevents name-squatting). */
+export const DEFAULT_MODERATOR_CHARACTER_IDS = ['525022f6-5c0d-42f8-9fd8-6620922a2f7b'] as const;
+
+export interface ModeratorConfig {
+  emails: Set<string>;
+  characterIds: Set<string>;
+}
+
+export function parseModeratorConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  options?: Pick<CreateServerOptions, 'moderatorEmails' | 'moderatorCharacterIds'>
+): ModeratorConfig {
+  const emails = new Set<string>();
+  const characterIds = new Set<string>();
+
+  const seedEmails = options?.moderatorEmails ?? [
+    ...DEFAULT_MODERATOR_EMAILS,
+    ...(env.LUTIK_MODERATOR_EMAILS ?? '').split(',')
+  ];
+  for (const raw of seedEmails) {
+    const clean = raw.trim().toLowerCase();
+    if (clean) emails.add(clean);
+  }
+
+  const seedCharIds = options?.moderatorCharacterIds ?? [
+    ...DEFAULT_MODERATOR_CHARACTER_IDS,
+    ...(env.LUTIK_MODERATOR_CHARACTER_IDS ?? '').split(',')
+  ];
+  for (const raw of seedCharIds) {
+    const clean = raw.trim();
+    if (clean) characterIds.add(clean);
+  }
+
+  return { emails, characterIds };
+}
+
+export function resolveAccountIsModerator(
+  account: { email: string } | null | undefined,
+  accountCharacters: ReadonlyArray<{ id: string }>,
+  config: ModeratorConfig
+): boolean {
+  if (!account) return false;
+  if (config.emails.has(account.email.trim().toLowerCase())) {
+    return true;
+  }
+  return accountCharacters.some((ch) => config.characterIds.has(ch.id));
 }
 
 export interface TrustProxyConfig {
@@ -268,6 +319,7 @@ export function createLutikServer(options?: CreateServerOptions) {
       : WS_UNAUTHENTICATED_TIMEOUT_MS;
   const reviewDemoConfig =
     options?.reviewDemoAccount !== undefined ? options.reviewDemoAccount : parseReviewDemoEnv(process.env);
+  const moderatorConfig = parseModeratorConfig(process.env, options);
 
   const world = new GameWorld(store, Math.random, {
     xpMultiplier,
@@ -288,10 +340,11 @@ export function createLutikServer(options?: CreateServerOptions) {
     const acc = await store.getAccountById(accountId);
     if (!acc) throw new StoreError(404, 'Account not found.');
     const chars = await store.listCharacters(acc.id);
+    const isMod = resolveAccountIsModerator(acc, chars, moderatorConfig);
     const token = signAuthToken({ accountId: acc.id, email: acc.email }, jwtSecret);
     return {
       token,
-      account: toAccountProfile(acc),
+      account: toAccountProfile(acc, isMod),
       characters: chars.map(toCharacterSummary)
     };
   }
@@ -586,10 +639,11 @@ export function createLutikServer(options?: CreateServerOptions) {
       if (method === 'GET' && urlPath === '/api/account/me') {
         const account = await requireAuth(req);
         const chars = await store.listCharacters(account.id);
+        const isMod = resolveAccountIsModerator(account, chars, moderatorConfig);
         const refreshedToken = signAuthToken({ accountId: account.id, email: account.email }, jwtSecret);
         sendJson(res, 200, {
           token: refreshedToken,
-          account: toAccountProfile(account),
+          account: toAccountProfile(account, isMod),
           characters: chars.map(toCharacterSummary)
         });
         return;
@@ -684,10 +738,11 @@ export function createLutikServer(options?: CreateServerOptions) {
         }
         world.evictSharedBank(account.id);
         const { deletedCount } = await store.resetAccount(account.id);
+        const isMod = resolveAccountIsModerator(account, [], moderatorConfig);
         sendJson(res, 200, {
           ok: true,
           deletedCount,
-          account: toAccountProfile(account),
+          account: toAccountProfile(account, isMod),
           characters: []
         });
         return;
@@ -947,6 +1002,16 @@ export function createLutikServer(options?: CreateServerOptions) {
               await world.removePlayer(boundPlayerId, { expectedSend: send });
               boundPlayerId = null;
             }
+            const [account, accountChars] = await Promise.all([
+              store.getAccountById(claims.accountId),
+              store.listCharacters(claims.accountId)
+            ]);
+            if (socketClosed || ws.readyState !== ws.OPEN) return;
+            const isMod = resolveAccountIsModerator(account, accountChars, moderatorConfig);
+            charRecord.state.isModerator = isMod;
+            if (!isMod) {
+              charRecord.state.fastXpEnabled = false;
+            }
             const isReturning = charRecord.updatedAt > charRecord.createdAt;
             const player = await world.addLoadedPlayer(charRecord.state, send, {
               isReturning,
@@ -962,6 +1027,12 @@ export function createLutikServer(options?: CreateServerOptions) {
               send({
                 type: 'toast',
                 text: `Bonus Realm Rates: ${world.xpMultiplier}× Character XP & ${world.skillXpMultiplier}× Skill XP active!`,
+                tone: 'info'
+              });
+            } else if (player.isModerator && player.fastXpEnabled) {
+              send({
+                type: 'toast',
+                text: 'Moderator Fast XP active (personal): 5× Character XP & 3× Skill XP.',
                 tone: 'info'
               });
             }
