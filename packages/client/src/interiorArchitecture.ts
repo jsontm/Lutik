@@ -949,6 +949,32 @@ export function renderBuildingInteriorArchitecture(
     // Painted brass shooting-line strip separating range targets from the archer stand
     ctx.fillStyle = '#c99342';
     ctx.fillRect(2 * ts, 5 * ts - 2, (map.width - 4) * ts, 3);
+  } else if (theme === 'boathouse') {
+    // Weathered cedar timber dock-slip curb & corner iron mooring bollards framing the indoor skiff slip (x=2..4, y=6..8)
+    const sx = 2 * ts;
+    const sy = 6 * ts;
+    const sw = 3 * ts;
+    const sh = 3 * ts;
+    ctx.strokeStyle = '#3b2412';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(sx - 2, sy - 2, sw + 4, sh + 4);
+    ctx.strokeStyle = '#8c5e34';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(sx - 2, sy - 2, sw + 4, sh + 4);
+    // Corner iron mooring bollards
+    for (const [bx, by] of [
+      [sx - 4, sy - 4],
+      [sx + sw - 2, sy - 4],
+      [sx - 4, sy + sh - 2],
+      [sx + sw - 2, sy + sh - 2]
+    ]) {
+      ctx.fillStyle = '#1c140f';
+      ctx.fillRect(bx, by, 6, 6);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(bx + 1, by + 1, 4, 4);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(bx + 1, by + 1, 2, 1);
+    }
   }
 
   // Pass 3: Architectural walls, wainscot, arched sunlit windows & soft interior ambient occlusion drop shadow

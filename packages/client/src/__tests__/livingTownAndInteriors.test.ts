@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   INTERIOR_BLUEPRINTS,
+  INTERIOR_PROPS,
   OVERWORLD_BLUEPRINTS,
   TUTORIAL_BLUEPRINTS,
   isBoxWalkable,
@@ -127,5 +128,37 @@ describe('Bespoke Building Interiors, Road-Following Town Guards & Bustling Civi
     expect(nightGuards.length).toBe(4);
     expect(nightGuards.every((g) => g.carriesLantern)).toBe(true);
     expect(nightCivs.length).toBeLessThan(middayCivs.length);
+  });
+
+  it('staffs Valenhold Royal Bank with tailored bank tellers (zero armored knights behind counter), continuous velvet queue railings, and clean separation from Vaultkeeper Cedric', () => {
+    const bankMap = INTERIOR_BLUEPRINTS.valenhold_bank.map;
+    const cedric = bankMap.npcs.find((n) => n.id === 'npc_banker')!;
+    expect(cedric).toBeDefined();
+
+    const bankActors = LIVING_WORLD_ACTORS.filter((a) => a.zoneId === 'valenhold_bank');
+    // Zero armed knights/guards pacing behind the bank counter!
+    expect(bankActors.some((a) => a.kind === 'guard')).toBe(false);
+    expect(bankActors.some((a) => a.equipped.armor === 'squire_hauberk' || a.equipped.armor === 'initiate_robe')).toBe(false);
+
+    const bankWorkers = bankActors.filter((a) => a.kind === 'worker');
+    expect(bankWorkers.length).toBeGreaterThanOrEqual(2);
+    for (const worker of bankWorkers) {
+      expect(worker.equipped.armor).toMatch(/^npc_uniform_bank_/);
+      // Verify no worker stop ever stacks on top of Vaultkeeper Cedric
+      for (const stop of worker.stops) {
+        expect(
+          Math.hypot(stop.x - cedric.x, stop.y - cedric.y),
+          `Bank worker ${worker.id} stop (${stop.x},${stop.y}) too close to Cedric (${cedric.x},${cedric.y})`
+        ).toBeGreaterThanOrEqual(1.1);
+      }
+    }
+
+    // Continuous modular velvet rope queue lanes + active teller stations + VIP service counter
+    const bankProps = INTERIOR_PROPS.valenhold_bank;
+    expect(bankProps.filter((p) => p.kind === 'velvet_rope_v').length).toBeGreaterThanOrEqual(4);
+    expect(bankProps.filter((p) => p.kind === 'velvet_rope_h').length).toBeGreaterThanOrEqual(4);
+    expect(bankProps.filter((p) => p.kind === 'velvet_post').length).toBeGreaterThanOrEqual(8);
+    expect(bankProps.filter((p) => p.kind === 'bank_teller_station').length).toBeGreaterThanOrEqual(2);
+    expect(bankProps.filter((p) => p.kind === 'bank_service_counter').length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -2097,6 +2097,554 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
     )
   );
 
+  // =========================================================================
+  // MODULAR ROYAL BANK QUEUE RAILINGS, TELLER STATIONS & ENRICHED INTERIOR PROPS
+  // =========================================================================
+
+  // Standalone Brass Bank Stanchion Finial Post (clasp locked at center y=16 so velvet_rope_h & velvet_rope_v snap seamlessly!)
+  props.set(
+    'velvet_post',
+    makeCanvas(32, 32, (ctx) => {
+      // Crisp grounded floor shadow beneath circular brass base
+      fillPixelEllipse(ctx, 16, 28, 6, 2, 'rgba(28, 20, 15, 0.34)');
+      // Weighted domed brass pedestal base with dark ink outline
+      fillPixelEllipse(ctx, 16, 27, 6, 3, O);
+      fillPixelEllipse(ctx, 16, 27, 5, 2, '#92400e');
+      fillPixelEllipse(ctx, 16, 26, 4, 2, '#eab308');
+      px(ctx, 14, 25, '#fef08a', 3, 1);
+      // Fluted upright brass column (x=14..17 outline, x=15..16 brass shaft)
+      px(ctx, 14, 13, O, 4, 14);
+      px(ctx, 15, 13, '#b45309', 2, 14);
+      px(ctx, 15, 13, '#fef08a', 1, 13);
+      // Brass rope-clasp collar ring centered at (16, 16)
+      px(ctx, 13, 14, O, 6, 4);
+      px(ctx, 14, 15, '#d97706', 4, 2);
+      px(ctx, 14, 15, '#fef08a', 2, 1);
+      // Gleaming spherical brass finial crowning post
+      px(ctx, 13, 9, O, 6, 5);
+      px(ctx, 14, 10, '#ca8a04', 4, 3);
+      px(ctx, 14, 10, '#fde047', 3, 2);
+      px(ctx, 14, 10, '#ffffff', 1, 1);
+    })
+  );
+
+  // Seamless Horizontal Crimson Velvet Queue Rope Bay (placed at x+0.5 between two velvet_post tiles!)
+  props.set(
+    'velvet_rope_h',
+    makeCanvas(32, 32, (ctx) => {
+      // Soft floor cast shadow tracing the draped velvet cord
+      for (let x = 2; x <= 29; x++) {
+        const sag = Math.round(Math.sin((x / 31) * Math.PI) * 2);
+        px(ctx, x, 27 + Math.min(1, sag), 'rgba(28, 20, 15, 0.16)', 1, 1);
+      }
+      // Graceful catenary braided crimson velvet cord spanning full tile width x=0..31 (clasp y=16 -> mid y=21)
+      for (let x = 0; x < 32; x++) {
+        const t = x / 31;
+        const ry = 15 + Math.round(Math.sin(t * Math.PI) * 5);
+        px(ctx, x, ry - 1, O, 1, 1);
+        px(ctx, x, ry, '#ef4444', 1, 1);
+        px(ctx, x, ry + 1, '#b91c1c', 1, 1);
+        px(ctx, x, ry + 2, '#7f1d1d', 1, 1);
+        px(ctx, x, ry + 3, O, 1, 1);
+        // Subtle diagonal braided velvet sheen every 4px
+        if (x % 4 === 1 && x > 2 && x < 29) {
+          px(ctx, x, ry, '#fca5a5', 1, 1);
+        }
+      }
+      // Gleaming brass end-ferrules hooking cleanly into adjacent velvet_post clasps
+      px(ctx, 0, 15, '#b45309', 2, 3);
+      px(ctx, 0, 15, '#fef08a', 2, 1);
+      px(ctx, 30, 15, '#b45309', 2, 3);
+      px(ctx, 30, 15, '#fef08a', 2, 1);
+    })
+  );
+
+  // Seamless Vertical North-South Crimson Velvet Queue Rope Bay (placed at y+0.5 between two velvet_post tiles!)
+  props.set(
+    'velvet_rope_v',
+    makeCanvas(32, 32, (ctx) => {
+      // Subtle grounded floor shadow directly beneath the draped crimson cord
+      px(ctx, 18, 2, 'rgba(28, 20, 15, 0.20)', 2, 28);
+      // Plump braided crimson velvet cord with gentle perspective curve spanning y=0..31
+      for (let y = 0; y < 32; y++) {
+        const t = y / 31;
+        const curve = Math.round(Math.sin(t * Math.PI) * 1.4);
+        const rx = 14 + curve;
+        const midShade = Math.sin(t * Math.PI);
+        px(ctx, rx - 1, y, O, 1, 1);
+        px(ctx, rx, y, midShade > 0.65 ? '#ef4444' : '#f87171', 1, 1);
+        px(ctx, rx + 1, y, midShade > 0.55 ? '#b91c1c' : '#dc2626', 1, 1);
+        px(ctx, rx + 2, y, '#7f1d1d', 1, 1);
+        px(ctx, rx + 3, y, O, 1, 1);
+        if (y % 4 === 1 && y > 2 && y < 29) {
+          px(ctx, rx, y, '#fecaca', 1, 1);
+        }
+      }
+      // Gleaming brass clasp ferrules at top & bottom junctions
+      px(ctx, 14, 0, '#b45309', 4, 2);
+      px(ctx, 15, 0, '#fef08a', 2, 2);
+      px(ctx, 14, 30, '#b45309', 4, 2);
+      px(ctx, 15, 30, '#fef08a', 2, 2);
+    })
+  );
+
+  // Active Bank Teller Workstation Counter (seamless mahogany + cream marble + open brass wicket + green banker lamp + open ledger + brass coin scale!)
+  props.set(
+    'bank_teller_station',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Matching dark mahogany front panel & brass kickplate (aligns 1:1 with bank_counter!)
+        px(ctx, 0, 14, '#4f2a14', 32, 16);
+        px(ctx, 2, 17, '#33190a', 28, 9);
+        px(ctx, 3, 18, '#6e3d1e', 26, 7);
+        px(ctx, 3, 18, '#8c522b', 26, 1);
+        // Brass "TELLER" desk nameplate centered on mahogany front
+        px(ctx, 10, 20, '#92400e', 12, 4);
+        px(ctx, 11, 21, '#facc15', 10, 2);
+        px(ctx, 12, 21, '#fef9c3', 6, 1);
+        px(ctx, 0, 28, '#b4781c', 32, 2);
+        px(ctx, 0, 28, '#f5d269', 32, 1);
+        // Polished cream marble teller countertop overhang
+        px(ctx, 0, 10, '#a89a82', 32, 5);
+        px(ctx, 0, 10, '#e8dfd0', 32, 3);
+        px(ctx, 0, 10, '#faf6ed', 32, 1);
+        // Brass arched teller window pillars framing left & right edges (open center so teller is clearly visible!)
+        px(ctx, 1, 2, '#92400e', 3, 9);
+        px(ctx, 2, 2, '#fde047', 1, 8);
+        px(ctx, 28, 2, '#92400e', 3, 9);
+        px(ctx, 29, 2, '#fde047', 1, 8);
+        px(ctx, 1, 2, '#b45309', 30, 2);
+        px(ctx, 2, 2, '#fef08a', 28, 1);
+        // Glowing emerald-glass banker's lamp on left counter corner
+        px(ctx, 5, 7, '#b45309', 2, 4);
+        px(ctx, 4, 5, '#15803d', 5, 3);
+        px(ctx, 5, 5, '#4ade80', 3, 1);
+        px(ctx, 5, 8, '#fef08a', 3, 1);
+        // Open cream parchment ledger & ink lines centered on marble desk
+        px(ctx, 11, 9, '#f5ecd7', 10, 4);
+        px(ctx, 16, 9, '#b8a88a', 1, 4);
+        px(ctx, 12, 10, '#5c4b37', 3, 1);
+        px(ctx, 18, 10, '#5c4b37', 2, 1);
+        // Gleaming brass coin scale & neat gold coin stack on right corner
+        px(ctx, 23, 6, '#b45309', 2, 5);
+        px(ctx, 21, 6, '#fde047', 6, 1);
+        px(ctx, 21, 8, '#eab308', 2, 2);
+        px(ctx, 25, 8, '#eab308', 2, 2);
+        px(ctx, 22, 10, '#facc15', 4, 2);
+      }),
+      '#1f130b'
+    )
+  );
+
+  // Open VIP Royal Bank Service Counter (no tall bars blocking Vaultkeeper Cedric — cream marble + emerald blotter + brass royal crest & coin dish!)
+  props.set(
+    'bank_service_counter',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Exact matching dark mahogany body & brass kickplate (seals flush with flanking bank_counter!)
+        px(ctx, 0, 14, '#4f2a14', 32, 16);
+        px(ctx, 2, 17, '#33190a', 28, 9);
+        px(ctx, 3, 18, '#6e3d1e', 26, 7);
+        px(ctx, 3, 18, '#8c522b', 26, 1);
+        // Gilded royal bank crest emblem centered on front panel
+        px(ctx, 12, 19, '#92400e', 8, 5);
+        px(ctx, 13, 20, '#facc15', 6, 3);
+        px(ctx, 14, 20, '#fef9c3', 3, 1);
+        px(ctx, 0, 28, '#b4781c', 32, 2);
+        px(ctx, 0, 28, '#f5d269', 32, 1);
+        // Polished cream marble service slab (open low profile!)
+        px(ctx, 0, 10, '#a89a82', 32, 5);
+        px(ctx, 0, 10, '#e8dfd0', 32, 3);
+        px(ctx, 0, 10, '#faf6ed', 32, 1);
+        // Plush emerald-velvet desk blotter + neat brass coin dish & quill
+        px(ctx, 6, 11, '#14532d', 14, 3);
+        px(ctx, 7, 11, '#166534', 12, 2);
+        px(ctx, 9, 10, '#f5ecd7', 7, 3);
+        px(ctx, 10, 11, '#6b5c47', 4, 1);
+        px(ctx, 22, 10, '#b45309', 5, 3);
+        px(ctx, 23, 10, '#facc15', 3, 2);
+        px(ctx, 24, 9, '#fef9c3', 2, 1);
+      }),
+      '#1f130b'
+    )
+  );
+
+  // Carved Ivory Marble Pedestal Planter with Lush Indoor Parlor Palm / Royal Fern
+  props.set(
+    'marble_planter',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Fluted carved ivory marble urn pedestal
+        px(ctx, 10, 26, '#9c9282', 12, 3);
+        px(ctx, 11, 26, '#d9cfc0', 10, 2);
+        px(ctx, 11, 18, '#b5aa98', 10, 8);
+        px(ctx, 12, 18, '#e8dfd0', 7, 7);
+        px(ctx, 9, 16, '#c7bca8', 14, 3);
+        px(ctx, 10, 16, '#faf6ed', 12, 1);
+        px(ctx, 11, 21, '#d9a441', 10, 2); // subtle gold urn band
+        // Rich dark potting soil & cascading emerald palm fronds
+        px(ctx, 11, 15, '#422814', 10, 2);
+        px(ctx, 12, 8, '#166534', 8, 8);
+        px(ctx, 6, 9, '#15803d', 7, 4);
+        px(ctx, 19, 9, '#15803d', 7, 4);
+        px(ctx, 8, 5, '#22c55e', 6, 5);
+        px(ctx, 18, 5, '#22c55e', 6, 5);
+        px(ctx, 13, 3, '#22c55e', 6, 7);
+        px(ctx, 14, 4, '#86efac', 4, 3);
+        px(ctx, 9, 6, '#86efac', 2, 2);
+        px(ctx, 21, 6, '#86efac', 2, 2);
+      }),
+      '#1a1612'
+    )
+  );
+
+  // Stately Mahogany & Brass Grandfather Standing Clock (Royal Bank, Grand Library & Hall)
+  props.set(
+    'grandfather_clock',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Wide carved mahogany floor plinth & tall case
+        px(ctx, 9, 25, '#3b1e0e', 14, 4);
+        px(ctx, 10, 25, '#6e3b1c', 12, 2);
+        px(ctx, 10, 6, '#4a2612', 12, 19);
+        px(ctx, 11, 7, '#754020', 10, 17);
+        // Arched pediment hood & gleaming brass finials
+        px(ctx, 9, 4, '#3b1e0e', 14, 4);
+        px(ctx, 11, 2, '#6e3b1c', 10, 3);
+        px(ctx, 15, 1, '#facc15', 2, 2);
+        px(ctx, 9, 3, '#eab308', 2, 2);
+        px(ctx, 21, 3, '#eab308', 2, 2);
+        // Cream illuminated clock face with minute/hour hands
+        px(ctx, 12, 7, '#eab308', 8, 7);
+        px(ctx, 13, 8, '#faf6ed', 6, 5);
+        px(ctx, 15, 9, '#1c140f', 1, 2);
+        px(ctx, 16, 10, '#1c140f', 2, 1);
+        // Recessed glass pendulum window with swinging brass bob
+        px(ctx, 12, 15, '#1f120a', 8, 9);
+        px(ctx, 13, 16, '#332014', 6, 7);
+        px(ctx, 16, 16, '#d97706', 1, 5);
+        px(ctx, 15, 20, '#facc15', 3, 3);
+        px(ctx, 15, 20, '#fef9c3', 1, 1);
+      }),
+      '#1a1008'
+    )
+  );
+
+  // Carved Honey-Oak Provisioner Counter Centerpiece with Brass Cash Register, Scales & Receipt Ledger
+  props.set(
+    'shop_register_counter',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Exact matching honey-oak counter base (seals flush with flanking shop_counter!)
+        px(ctx, 0, 14, '#6b3e1f', 32, 16);
+        px(ctx, 2, 17, '#4f2c14', 28, 10);
+        px(ctx, 3, 18, '#854e24', 26, 8);
+        px(ctx, 10, 18, '#5c3416', 1, 8);
+        px(ctx, 21, 18, '#5c3416', 1, 8);
+        // Sunlit thick honey-oak slab
+        px(ctx, 0, 9, '#8c5527', 32, 6);
+        px(ctx, 0, 9, '#c48a52', 32, 4);
+        px(ctx, 0, 9, '#e0b07a', 32, 1);
+        // Ornate brass merchant cash register / till on center-left
+        px(ctx, 5, 4, '#92400e', 10, 7);
+        px(ctx, 6, 5, '#eab308', 8, 5);
+        px(ctx, 7, 5, '#fef08a', 6, 2);
+        px(ctx, 7, 8, '#451a03', 6, 2); // brass drawer slot
+        px(ctx, 9, 8, '#fef9c3', 2, 1);
+        // Open store receipt ledger & ruby potion display bottle on right
+        px(ctx, 17, 8, '#f5ecd7', 7, 4);
+        px(ctx, 18, 9, '#6b5c47', 4, 1);
+        px(ctx, 25, 6, '#dc2626', 4, 5);
+        px(ctx, 26, 5, '#cbd5e1', 2, 1);
+        px(ctx, 26, 7, '#fca5a5', 1, 2);
+      }),
+      '#1f130b'
+    )
+  );
+
+  // Tavern Oak Ale Keg Rack with Twin Banded Casks, Brass Spigots & Pewter Tankards
+  props.set(
+    'ale_keg_rack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Sturdy timber barrel cradle & shelf
+        px(ctx, 3, 21, '#4a2912', 26, 8);
+        px(ctx, 4, 22, '#6e3d1e', 24, 3);
+        px(ctx, 5, 25, '#3b210e', 3, 4);
+        px(ctx, 24, 25, '#3b210e', 3, 4);
+        // Twin horizontal banded oak ale kegs
+        for (const kx of [4, 17]) {
+          px(ctx, kx, 10, '#6e3d1e', 11, 12);
+          px(ctx, kx + 1, 9, '#9c5b2b', 9, 12);
+          px(ctx, kx + 2, 10, '#c27b43', 5, 3);
+          // Wrought iron barrel hoops
+          px(ctx, kx, 12, '#334155', 11, 2);
+          px(ctx, kx, 18, '#334155', 11, 2);
+          // Gleaming brass tap spigot on front barrel head
+          px(ctx, kx + 4, 15, '#ca8a04', 3, 3);
+          px(ctx, kx + 5, 15, '#fef08a', 1, 2);
+        }
+        // Foaming pewter ale tankard resting atop left cask
+        px(ctx, 8, 5, '#64748b', 4, 5);
+        px(ctx, 9, 6, '#cbd5e1', 2, 3);
+        px(ctx, 8, 4, '#fef9c3', 4, 2); // frothy head!
+      }),
+      '#1a120c'
+    )
+  );
+
+  // Turned Dark-Oak Round Tavern Stool with Warm Stitched Leather Cushion
+  props.set(
+    'tavern_stool',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Splayed turned oak legs & rung crossbrace
+        px(ctx, 10, 17, '#4a2912', 3, 11);
+        px(ctx, 19, 17, '#4a2912', 3, 11);
+        px(ctx, 15, 18, '#3b210e', 2, 9);
+        px(ctx, 11, 22, '#6e3d1e', 10, 2);
+        // Round beveled oak seat + stitched burgundy leather pad
+        fillPixelEllipse(ctx, 16, 15, 7, 4, '#6e3d1e');
+        fillPixelEllipse(ctx, 16, 14, 7, 3, '#9c5b2b');
+        fillPixelEllipse(ctx, 16, 13, 5, 2, '#991b1b');
+        px(ctx, 14, 12, '#dc2626', 4, 1);
+      }),
+      '#1a110b'
+    )
+  );
+
+  // Honey-Oak Glass Bakery Pastry Display Case (Golden Croissants, Berry Tarts & Crusty Sourdough!)
+  props.set(
+    'pastry_display_case',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Honey-oak display counter base
+        px(ctx, 2, 17, '#6b3e1f', 28, 12);
+        px(ctx, 3, 18, '#965d2e', 26, 9);
+        px(ctx, 4, 19, '#b8763e', 24, 2);
+        // Slanted glass showcase cabinet framed in warm oak
+        px(ctx, 3, 6, '#784421', 26, 12);
+        px(ctx, 4, 7, '#bae6fd', 24, 10);
+        px(ctx, 5, 8, '#e0f2fe', 22, 8);
+        // Upper display tray: glazed berry tarts & golden pastries
+        px(ctx, 5, 11, '#d97706', 22, 1);
+        px(ctx, 7, 8, '#f59e0b', 5, 3);
+        px(ctx, 8, 8, '#ef4444', 3, 2); // berry tart!
+        px(ctx, 14, 8, '#d97706', 6, 3);
+        px(ctx, 15, 8, '#fde047', 4, 1); // croissant!
+        px(ctx, 22, 8, '#f59e0b', 4, 3);
+        px(ctx, 23, 8, '#a855f7', 2, 2); // plum tart!
+        // Lower display tray: golden crusty sourdough loaves
+        px(ctx, 6, 13, '#b45309', 8, 3);
+        px(ctx, 7, 13, '#fbbf24', 6, 1);
+        px(ctx, 16, 13, '#b45309', 9, 3);
+        px(ctx, 17, 13, '#fbbf24', 7, 1);
+        // Crisp diagonal glass glare highlight
+        px(ctx, 6, 7, '#ffffff', 3, 1);
+        px(ctx, 5, 8, '#ffffff', 2, 1);
+      }),
+      '#1c120c'
+    )
+  );
+
+  // Stacked Burlap Wheat-Flour Sacks with Warm Woven Grain, Rope Ties & Snowy Flour Top (Bakery & Old Mill)
+  props.set(
+    'flour_sack_stack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Warm golden-tan burlap sack back-left with stitched seam & rope tie
+        px(ctx, 3, 11, '#6e4e2c', 13, 16);
+        px(ctx, 4, 12, '#9c7344', 11, 14);
+        px(ctx, 5, 13, '#ba8f5c', 6, 10);
+        px(ctx, 6, 7, '#7d5932', 6, 5);
+        px(ctx, 5, 10, '#4f2c14', 8, 2); // braided hemp tie
+        px(ctx, 5, 19, '#7d5932', 9, 1); // burlap crease
+        // Front-right plump open burlap sack brimming with crisp white milled flour
+        px(ctx, 13, 13, '#6e4e2c', 15, 15);
+        px(ctx, 14, 14, '#a67d4b', 13, 13);
+        px(ctx, 15, 15, '#c49964', 8, 9);
+        px(ctx, 15, 22, '#7d5932', 11, 2);
+        // Rolled sack cuff & bright snowy flour mound + wooden scoop!
+        px(ctx, 14, 12, '#7d5932', 13, 3);
+        px(ctx, 15, 10, '#faf6ed', 11, 4);
+        px(ctx, 17, 9, '#ffffff', 7, 2);
+        px(ctx, 21, 8, '#784421', 4, 3);
+        px(ctx, 22, 8, '#b5743c', 2, 1);
+      }),
+      '#1c140e'
+    )
+  );
+
+  // Illuminated Brass Armillary & World Cartography Globe on Walnut Stand (Grand Library & Wizard Tower)
+  props.set(
+    'brass_globe',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Carved walnut tripod pedestal stand
+        px(ctx, 10, 26, '#4a2612', 12, 3);
+        px(ctx, 14, 19, '#6e3b1c', 4, 8);
+        px(ctx, 11, 18, '#8c522b', 10, 2);
+        // Brass meridian ring cradling the cartography sphere
+        fillPixelEllipse(ctx, 16, 12, 8, 8, '#b45309');
+        fillPixelEllipse(ctx, 16, 12, 7, 7, '#eab308');
+        // Parchment-and-sapphire antique world globe with emerald continents
+        fillPixelEllipse(ctx, 16, 12, 6, 6, '#1d4ed8');
+        fillPixelEllipse(ctx, 15, 11, 5, 5, '#3b82f6');
+        px(ctx, 12, 9, '#d9c398', 4, 3);
+        px(ctx, 13, 10, '#4ade80', 2, 2);
+        px(ctx, 17, 12, '#d9c398', 4, 3);
+        px(ctx, 18, 13, '#4ade80', 2, 1);
+        // Crisp specular glint & brass polar finial
+        px(ctx, 13, 8, '#e0f2fe', 2, 1);
+        px(ctx, 15, 3, '#fef08a', 2, 2);
+      }),
+      '#1a120b'
+    )
+  );
+
+  // Plush Royal-Plum Velvet Salon Styling Chair with Gilded Frame & Brass Footrest (Mira's Boutique)
+  props.set(
+    'styling_chair',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Weighted gilded pedestal base & footrest bar
+        px(ctx, 10, 26, '#92400e', 12, 3);
+        px(ctx, 11, 26, '#facc15', 10, 1);
+        px(ctx, 14, 21, '#b45309', 4, 5);
+        px(ctx, 9, 23, '#eab308', 14, 2); // footrest
+        // Plush velvet seat & gilded scrolled armrests
+        px(ctx, 8, 15, '#581c87', 16, 7);
+        px(ctx, 9, 16, '#9333ea', 14, 4);
+        px(ctx, 7, 13, '#d97706', 3, 7);
+        px(ctx, 22, 13, '#d97706', 3, 7);
+        px(ctx, 8, 13, '#fef08a', 1, 5);
+        px(ctx, 23, 13, '#fef08a', 1, 5);
+        // Rounded tufted plum velvet high backrest
+        px(ctx, 9, 5, '#581c87', 14, 11);
+        px(ctx, 10, 6, '#7e22ce', 12, 9);
+        px(ctx, 11, 7, '#a855f7', 10, 4);
+        px(ctx, 10, 5, '#eab308', 12, 1); // gold crown trim
+        px(ctx, 14, 9, '#f5d0fe', 1, 1);
+        px(ctx, 17, 9, '#f5d0fe', 1, 1);
+      }),
+      '#1c1026'
+    )
+  );
+
+  // Vertical Tailor Silk & Cloak Fabric Bolt Rack (Crimson, Sapphire, Emerald & Gold Silk Rolls!)
+  props.set(
+    'fabric_bolt_rack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Carved rosewood frame & slotted side rails
+        px(ctx, 4, 5, '#4a211c', 24, 24);
+        px(ctx, 5, 6, '#73342c', 22, 22);
+        px(ctx, 7, 7, '#291210', 18, 19);
+        // 4 stacked vibrant rolled silk fabric bolts!
+        const bolts: Array<[number, string, string]> = [
+          [8, '#b91c1c', '#f87171'],
+          [13, '#1d4ed8', '#60a5fa'],
+          [18, '#15803d', '#4ade80'],
+          [22, '#ca8a04', '#fef08a']
+        ];
+        for (const [by, mid, hi] of bolts) {
+          px(ctx, 8, by, mid, 16, 4);
+          px(ctx, 8, by, hi, 16, 1);
+          px(ctx, 7, by + 1, '#e8dfc8', 1, 2); // bolt spool ends
+          px(ctx, 24, by + 1, '#e8dfc8', 1, 2);
+        }
+      }),
+      '#1c1012'
+    )
+  );
+
+  // Clean Carved-Birch Apothecary Recovery Cot with Turned Bedposts, Plump Pillow & Botanical Sage Quilt
+  props.set(
+    'apothecary_cot',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Turned oak bedposts & headboard rail
+        px(ctx, 4, 4, '#5c361a', 3, 25);
+        px(ctx, 25, 4, '#5c361a', 3, 25);
+        px(ctx, 5, 4, '#9c6234', 1, 24);
+        px(ctx, 26, 4, '#9c6234', 1, 24);
+        px(ctx, 6, 5, '#784421', 20, 4);
+        px(ctx, 7, 6, '#b07b46', 18, 2);
+        // Crisp ivory mattress & plump shaded pillow
+        px(ctx, 6, 9, '#d1dfd5', 20, 15);
+        px(ctx, 7, 9, '#f7faf7', 18, 14);
+        px(ctx, 9, 9, '#ffffff', 14, 5);
+        px(ctx, 9, 13, '#b8ccb8', 14, 1);
+        // Turned-down white linen sheet edge & folded botanical sage healing quilt with gold leaf stitch
+        px(ctx, 7, 15, '#ffffff', 18, 2);
+        px(ctx, 7, 17, '#2f6b4a', 18, 7);
+        px(ctx, 8, 17, '#4e966c', 16, 2);
+        px(ctx, 15, 19, '#fef08a', 2, 2); // botanical cross stitch
+        px(ctx, 14, 20, '#fef08a', 4, 1);
+        // Footboard rail
+        px(ctx, 5, 24, '#6e3d1e', 22, 4);
+        px(ctx, 6, 24, '#a66b38', 20, 2);
+      }),
+      '#1a1612'
+    )
+  );
+
+  // Weathered Cedar Boathouse Oar, Coiled Rope & Draped Fishing Net Rack (Barnaby's Boathouse)
+  props.set(
+    'oar_net_rack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Weathered timber wall-lean rack
+        px(ctx, 5, 24, '#4f351e', 22, 5);
+        px(ctx, 6, 25, '#785230', 20, 2);
+        px(ctx, 7, 6, '#5c3c22', 2, 20);
+        px(ctx, 23, 6, '#5c3c22', 2, 20);
+        px(ctx, 6, 10, '#785230', 20, 2);
+        // Twin upright wooden boat oars with painted azure tips
+        for (const ox of [10, 18]) {
+          px(ctx, ox + 1, 4, '#a67646', 2, 16);
+          px(ctx, ox, 15, '#c2905b', 4, 10);
+          px(ctx, ox, 21, '#2563eb', 4, 3); // nautical stripe!
+          px(ctx, ox + 1, 16, '#e0b480', 1, 5);
+        }
+        // Draped woven hemp fishing net & brass floats across upper crossbar
+        px(ctx, 7, 9, '#b8a074', 18, 6);
+        px(ctx, 9, 10, '#786240', 3, 2);
+        px(ctx, 14, 11, '#786240', 3, 2);
+        px(ctx, 20, 10, '#786240', 3, 2);
+        px(ctx, 8, 9, '#ef4444', 2, 2); // cork net buoy
+        px(ctx, 22, 9, '#ef4444', 2, 2);
+      }),
+      '#1a1410'
+    )
+  );
+
+  // Slatted Cedar Dock Crate Packed with Crushed Ice & Fresh Silvery Lake Trout (Barnaby's Boathouse)
+  props.set(
+    'fish_ice_crate',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Slatted weathered cedar fish box
+        px(ctx, 3, 14, '#54381e', 26, 15);
+        px(ctx, 4, 15, '#855830', 24, 13);
+        px(ctx, 4, 19, '#54381e', 24, 1);
+        px(ctx, 4, 24, '#54381e', 24, 1);
+        px(ctx, 4, 15, '#a67346', 24, 1);
+        // Sparkling crushed lake-ice bed on top
+        px(ctx, 5, 10, '#bae6fd', 22, 5);
+        px(ctx, 6, 9, '#e0f2fe', 20, 4);
+        // Trio of fresh silvery-blue lake trout nestled in ice!
+        px(ctx, 7, 10, '#64748b', 7, 3);
+        px(ctx, 8, 10, '#e2e8f0', 5, 2);
+        px(ctx, 15, 11, '#475569', 8, 3);
+        px(ctx, 16, 11, '#cbd5e1', 5, 2);
+        px(ctx, 19, 9, '#0284c7', 6, 3);
+        px(ctx, 20, 9, '#7dd3fc', 4, 1);
+      }),
+      '#171412'
+    )
+  );
+
   // Tall Carved Oak Library / Archive Bookshelf with Rich Leather-Bound Medieval Volumes
   props.set(
     'bookshelf',

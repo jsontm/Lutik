@@ -2978,7 +2978,7 @@ interface ArmorStyle {
 
 interface ArmorVisualSpec {
   // Torso architecture
-  silhouette: 'plate' | 'hauberk' | 'leather' | 'robe' | 'apron';
+  silhouette: 'plate' | 'hauberk' | 'leather' | 'robe' | 'apron' | 'vest';
   bodyM: string;
   bodyH: string;
   bodyD: string;
@@ -2986,7 +2986,7 @@ interface ArmorVisualSpec {
   yokeH: string;
   emblemA?: string;
   emblemB?: string;
-  emblemShape?: 'cross' | 'chevron' | 'diamond' | 'stole' | 'bandolier' | 'slash' | 'chalice' | 'star' | 'apron';
+  emblemShape?: 'cross' | 'chevron' | 'diamond' | 'stole' | 'bandolier' | 'slash' | 'chalice' | 'star' | 'apron' | 'cravat';
   beltM: string;
   buckle: string;
   skirtM: string;
@@ -3518,6 +3518,315 @@ const ARMOR_VISUAL_SPECS: Record<string, ArmorVisualSpec> = {
     legH: '#544d49',
     legD: '#1f1c1a',
     legBack: '#2b2725'
+  },
+  // Tailored non-armored indoor worker & civilian uniforms (zero battle pauldrons!)
+  npc_uniform_bank_teller: {
+    silhouette: 'vest',
+    bodyM: '#263147',
+    bodyH: '#3d4f70',
+    bodyD: '#151c29',
+    yokeM: '#ebe4d5',
+    yokeH: '#ffffff',
+    emblemA: '#b91c1c',
+    emblemB: '#facc15',
+    emblemShape: 'cravat',
+    beltM: '#1b2230',
+    buckle: '#facc15',
+    skirtM: '#20293b',
+    skirtH: '#34425e',
+    skirtD: '#111621',
+    armM: '#e8e0cf',
+    armH: '#ffffff',
+    armD: '#bfb39b',
+    armBack: '#d4cab5',
+    defaultCuff: '#263147',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#282d38',
+    legH: '#404859',
+    legD: '#15181f',
+    legBack: '#1e222b'
+  },
+  npc_uniform_bank_archivist: {
+    silhouette: 'vest',
+    bodyM: '#3d2c22',
+    bodyH: '#5e4536',
+    bodyD: '#241812',
+    yokeM: '#f0e8d8',
+    yokeH: '#ffffff',
+    emblemA: '#b45309',
+    emblemB: '#fef08a',
+    emblemShape: 'cravat',
+    beltM: '#2b1e16',
+    buckle: '#eab308',
+    skirtM: '#33241c',
+    skirtH: '#523b2e',
+    skirtD: '#1c130e',
+    armM: '#e6dcc8',
+    armH: '#faf6ec',
+    armD: '#b8aa91',
+    armBack: '#cfc3ac',
+    defaultCuff: '#3d2c22',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#2e2926',
+    legH: '#4a423d',
+    legD: '#1a1715',
+    legBack: '#24201e'
+  },
+  npc_uniform_shop_clerk: {
+    silhouette: 'apron',
+    bodyM: '#3b6641',
+    bodyH: '#548c5c',
+    bodyD: '#223d26',
+    yokeM: '#e8dfc8',
+    yokeH: '#ffffff',
+    emblemA: '#f2ead8',
+    emblemB: '#d99b38',
+    emblemShape: 'apron',
+    beltM: '#5c361a',
+    buckle: '#eab308',
+    skirtM: '#e8dfc8',
+    skirtH: '#faf6ec',
+    skirtD: '#bfb39b',
+    armM: '#3b6641',
+    armH: '#548c5c',
+    armD: '#223d26',
+    armBack: '#2e5233',
+    defaultCuff: '#e8dfc8',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#4f3a29',
+    legH: '#70543d',
+    legD: '#2e2117',
+    legBack: '#3d2c1f'
+  },
+  npc_uniform_baker_chef: {
+    silhouette: 'apron',
+    bodyM: '#e6decb',
+    bodyH: '#ffffff',
+    bodyD: '#bfb49d',
+    yokeM: '#b8422a',
+    yokeH: '#e06348',
+    emblemA: '#faf6ed',
+    emblemB: '#d97706',
+    emblemShape: 'apron',
+    beltM: '#6e4223',
+    buckle: '#facc15',
+    skirtM: '#f2ece0',
+    skirtH: '#ffffff',
+    skirtD: '#c9bfa9',
+    armM: '#e6decb',
+    armH: '#ffffff',
+    armD: '#bfb49d',
+    armBack: '#d4cab5',
+    defaultCuff: '#bfb49d',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#4a3a2d',
+    legH: '#6b5544',
+    legD: '#2b211a',
+    legBack: '#3b2e24'
+  },
+  npc_uniform_scholar: {
+    silhouette: 'vest',
+    bodyM: '#6b2434',
+    bodyH: '#913449',
+    bodyD: '#40141e',
+    yokeM: '#efe6d5',
+    yokeH: '#ffffff',
+    emblemA: '#ca8a04',
+    emblemB: '#fef08a',
+    emblemShape: 'cravat',
+    beltM: '#3d2214',
+    buckle: '#eab308',
+    skirtM: '#5c1e2c',
+    skirtH: '#802d40',
+    skirtD: '#361019',
+    armM: '#e6dcc8',
+    armH: '#faf6ec',
+    armD: '#b8aa91',
+    armBack: '#cfc3ac',
+    defaultCuff: '#6b2434',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#382c26',
+    legH: '#54433a',
+    legD: '#1f1815',
+    legBack: '#2b221d'
+  },
+  npc_uniform_apothecary: {
+    silhouette: 'apron',
+    bodyM: '#4a7a61',
+    bodyH: '#68a183',
+    bodyD: '#2c4d3c',
+    yokeM: '#dce8df',
+    yokeH: '#f4faf6',
+    emblemA: '#eef5ef',
+    emblemB: '#4ade80',
+    emblemShape: 'apron',
+    beltM: '#365c48',
+    buckle: '#cbd5c0',
+    skirtM: '#e5efe7',
+    skirtH: '#f7fcf8',
+    skirtD: '#b6cbb9',
+    armM: '#4a7a61',
+    armH: '#68a183',
+    armD: '#2c4d3c',
+    armBack: '#39614c',
+    defaultCuff: '#dce8df',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#39453e',
+    legH: '#53635a',
+    legD: '#202623',
+    legBack: '#2c3630'
+  },
+  npc_uniform_boutique: {
+    silhouette: 'vest',
+    bodyM: '#682475',
+    bodyH: '#8e369e',
+    bodyD: '#3d1345',
+    yokeM: '#f7eef5',
+    yokeH: '#ffffff',
+    emblemA: '#d97706',
+    emblemB: '#fef08a',
+    emblemShape: 'cravat',
+    beltM: '#3b1542',
+    buckle: '#facc15',
+    skirtM: '#571d61',
+    skirtH: '#7c2e8a',
+    skirtD: '#320f38',
+    armM: '#f2e6f0',
+    armH: '#ffffff',
+    armD: '#c9b4c5',
+    armBack: '#decedb',
+    defaultCuff: '#eab308',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#2d2633',
+    legH: '#473d52',
+    legD: '#17131a',
+    legBack: '#221d26'
+  },
+  npc_uniform_civilian_green: {
+    silhouette: 'vest',
+    bodyM: '#325e43',
+    bodyH: '#49825f',
+    bodyD: '#1c3827',
+    yokeM: '#ede5d5',
+    yokeH: '#ffffff',
+    emblemA: '#784824',
+    emblemB: '#eab308',
+    emblemShape: 'cravat',
+    beltM: '#4a2c16',
+    buckle: '#d99b38',
+    skirtM: '#2a4f38',
+    skirtH: '#3e7051',
+    skirtD: '#162b1e',
+    armM: '#e8dfc8',
+    armH: '#faf6ec',
+    armD: '#b8aa91',
+    armBack: '#cfc3ac',
+    defaultCuff: '#8c6239',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#453629',
+    legH: '#634f3d',
+    legD: '#261d16',
+    legBack: '#362a20'
+  },
+  npc_uniform_civilian_burgundy: {
+    silhouette: 'vest',
+    bodyM: '#7d2932',
+    bodyH: '#a63a46',
+    bodyD: '#4a161c',
+    yokeM: '#f0e8d8',
+    yokeH: '#ffffff',
+    emblemA: '#3d281c',
+    emblemB: '#facc15',
+    emblemShape: 'cravat',
+    beltM: '#4a2c16',
+    buckle: '#d99b38',
+    skirtM: '#692129',
+    skirtH: '#8f303b',
+    skirtD: '#3d1217',
+    armM: '#ebe3d3',
+    armH: '#ffffff',
+    armD: '#bfb39b',
+    armBack: '#d4cab5',
+    defaultCuff: '#7d2932',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#36312e',
+    legH: '#524b47',
+    legD: '#1f1c1a',
+    legBack: '#2b2724'
+  },
+  npc_uniform_civilian_ochre: {
+    silhouette: 'vest',
+    bodyM: '#8c5c26',
+    bodyH: '#b87c39',
+    bodyD: '#543513',
+    yokeM: '#f0e8d8',
+    yokeH: '#ffffff',
+    emblemA: '#2e5233',
+    emblemB: '#fde047',
+    emblemShape: 'cravat',
+    beltM: '#422814',
+    buckle: '#eab308',
+    skirtM: '#784e1f',
+    skirtH: '#9e692e',
+    skirtD: '#472c10',
+    armM: '#e8dfc8',
+    armH: '#faf6ec',
+    armD: '#b8aa91',
+    armBack: '#cfc3ac',
+    defaultCuff: '#784e1f',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#3d342b',
+    legH: '#5c4e41',
+    legD: '#241e19',
+    legBack: '#302922'
+  },
+  npc_uniform_civilian_slate: {
+    silhouette: 'vest',
+    bodyM: '#425266',
+    bodyH: '#5e738f',
+    bodyD: '#252f3b',
+    yokeM: '#ede6d8',
+    yokeH: '#ffffff',
+    emblemA: '#991b1b',
+    emblemB: '#fde68a',
+    emblemShape: 'cravat',
+    beltM: '#36271d',
+    buckle: '#d49b28',
+    skirtM: '#384657',
+    skirtH: '#51637a',
+    skirtD: '#1e2630',
+    armM: '#e6ded0',
+    armH: '#faf6ed',
+    armD: '#b8ad9b',
+    armBack: '#cfc6b6',
+    defaultCuff: '#425266',
+    handM: '#f2caa4',
+    handH: '#ffe7ce',
+    handD: '#c28c63',
+    legM: '#2d2b2e',
+    legH: '#47444a',
+    legD: '#18171a',
+    legBack: '#232124'
   }
 };
 
@@ -5500,6 +5809,33 @@ function drawTorso(
       px(ctx, tx0 + 1, cy + 9, spec.beltM, twIn, 2);
       if (!isBackFacing) {
         px(ctx, cx - 1 + tw, cy + 9, spec.buckle, isSideProfile ? 2 : 3, 2);
+      }
+      drawSculptedClothTrim(ctx, tx0 + 1, cy + 11, twIn, spec.skirtM, spec.skirtH, spec.skirtD, 'hem', isSideProfile);
+    } else if (spec.silhouette === 'vest') {
+      // Tailored civilian / Royal Bank teller waistcoat with crisp collared dress shirt, silk cravat & brass buttons!
+      drawSculptedTorsoShell(ctx, tx0, cy, twFull, 12, spec.bodyM, spec.bodyH, spec.bodyD);
+      if (!isBackFacing) {
+        const vx = cx + (isSideProfile ? 1 : tw);
+        // Crisp collared V-neck linen shirt peeking above waistcoat lapels
+        px(ctx, vx - 2, cy + 1, spec.yokeM, isSideProfile ? 4 : 5, 2);
+        px(ctx, vx - 1, cy + 1, spec.yokeH, isSideProfile ? 2 : 3, 2);
+        px(ctx, vx - 1, cy + 3, spec.yokeM, isSideProfile ? 2 : 3, 2);
+        // Silk cravat / tie & brass pin + subtle brass waistcoat buttons
+        if (spec.emblemA) {
+          px(ctx, vx, cy + 1, spec.emblemA, 2, 4);
+        }
+        if (spec.emblemB) {
+          px(ctx, vx, cy + 3, spec.emblemB, 1, 1);
+          px(ctx, vx, cy + 6, spec.emblemB, 1, 1);
+          px(ctx, vx, cy + 8, spec.emblemB, 1, 1);
+        }
+      } else if (pm.isBackDiag) {
+        px(ctx, cx + 2, cy + 2, spec.bodyH, 2, 6);
+      }
+      // Clean tailored waist seam & subtle pocket-watch brass clasp
+      px(ctx, tx0 + 1, cy + 9, spec.beltM, twIn, 2);
+      if (!isBackFacing) {
+        px(ctx, cx + tw, cy + 9, spec.buckle, 2, 1);
       }
       drawSculptedClothTrim(ctx, tx0 + 1, cy + 11, twIn, spec.skirtM, spec.skirtH, spec.skirtD, 'hem', isSideProfile);
     } else {

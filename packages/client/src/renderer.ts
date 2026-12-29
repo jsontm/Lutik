@@ -5100,7 +5100,12 @@ export class WorldRenderer {
           prop.kind === 'flower_planter';
         const flipProp = canMirrorProp && ((hash2d(seedX, seedY, 97) + standingKindIdx) & 1) === 1;
         const isVault = prop.kind === 'vault_door';
-        const isCounter = prop.kind === 'bank_counter' || prop.kind === 'shop_counter';
+        const isCounter =
+          prop.kind === 'bank_counter' ||
+          prop.kind === 'bank_teller_station' ||
+          prop.kind === 'bank_service_counter' ||
+          prop.kind === 'shop_counter' ||
+          prop.kind === 'shop_register_counter';
         const isProportionalProp =
           prop.kind === 'street_lamp' ||
           prop.kind === 'market_stall' ||
@@ -5146,11 +5151,38 @@ export class WorldRenderer {
           prop.kind === 'bakery_oven' ||
           prop.kind === 'dough_table' ||
           prop.kind === 'millstone_wheel' ||
-          prop.kind === 'chapel_pew';
+          prop.kind === 'chapel_pew' ||
+          prop.kind === 'marble_planter' ||
+          prop.kind === 'grandfather_clock' ||
+          prop.kind === 'ale_keg_rack' ||
+          prop.kind === 'tavern_stool' ||
+          prop.kind === 'pastry_display_case' ||
+          prop.kind === 'flour_sack_stack' ||
+          prop.kind === 'brass_globe' ||
+          prop.kind === 'styling_chair' ||
+          prop.kind === 'fabric_bolt_rack' ||
+          prop.kind === 'apothecary_cot' ||
+          prop.kind === 'oar_net_rack' ||
+          prop.kind === 'fish_ice_crate';
         const isTellerGrille = prop.kind === 'teller_grille';
         const isWallLockbox = prop.kind === 'safe_deposit_wall';
+        const isVelvetRopeV = prop.kind === 'velvet_rope_v';
+        const isVelvetRopeH = prop.kind === 'velvet_rope_h';
         yItems.push({
-          sortY: (prop.y + (isVault || isWallLockbox ? 0.65 : isTellerGrille ? 1.06 : isCounter ? 0.94 : 0.92)) * ts,
+          sortY:
+            (prop.y +
+              (isVault || isWallLockbox
+                ? 0.65
+                : isVelvetRopeV
+                  ? 0.4
+                  : isVelvetRopeH
+                    ? 0.9
+                    : isTellerGrille
+                      ? 1.06
+                      : isCounter
+                        ? 0.94
+                        : 0.92)) *
+            ts,
           draw: () => {
             const propDrawX = prop.x * ts;
             let propDrawY = prop.y * ts;

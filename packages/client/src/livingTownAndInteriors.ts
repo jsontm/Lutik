@@ -128,16 +128,53 @@ const GUARD_EQUIP: EquippedAppearance = {
   boots: 'strider_boots'
 };
 
-const BANK_CLERK_EQUIP: EquippedAppearance = {
-  armor: 'initiate_robe',
-  cape: 'traveler_cloak',
-  boots: 'strider_boots'
+// Authentic tailored non-armored profession & civilian uniforms (ZERO battle pauldrons, ZERO wizard float!)
+const BANK_TELLER_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_bank_teller'
+};
+
+const BANK_ARCHIVIST_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_bank_archivist'
+};
+
+const SHOP_CLERK_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_shop_clerk'
+};
+
+const BAKER_CHEF_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_baker_chef'
+};
+
+const SCHOLAR_VEST_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_scholar'
+};
+
+const APOTHECARY_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_apothecary'
+};
+
+const BOUTIQUE_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_boutique'
+};
+
+const CIVILIAN_GREEN_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_civilian_green'
+};
+
+const CIVILIAN_BURGUNDY_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_civilian_burgundy'
+};
+
+const CIVILIAN_OCHRE_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_civilian_ochre'
+};
+
+const CIVILIAN_SLATE_EQUIP: EquippedAppearance = {
+  armor: 'npc_uniform_civilian_slate'
 };
 
 const MERCHANT_EQUIP: EquippedAppearance = {
-  armor: 'scout_jerkin',
-  cape: 'traveler_cloak',
-  boots: 'strider_boots'
+  armor: 'npc_uniform_civilian_ochre'
 };
 
 const SCHOLAR_EQUIP: EquippedAppearance = {
@@ -147,20 +184,16 @@ const SCHOLAR_EQUIP: EquippedAppearance = {
 };
 
 const TOWN_TUNIC_EQUIP: EquippedAppearance = {
-  armor: 'scout_jerkin',
-  boots: 'strider_boots'
+  armor: 'npc_uniform_civilian_green'
 };
 
 const NOBLE_EQUIP: EquippedAppearance = {
-  armor: 'initiate_robe',
-  cape: 'traveler_cloak',
-  boots: 'strider_boots'
+  armor: 'npc_uniform_civilian_burgundy'
 };
 
 const SMITH_APPRENTICE_EQUIP: EquippedAppearance = {
-  armor: 'squire_hauberk',
-  gloves: 'smelter_gauntlets',
-  boots: 'strider_boots'
+  armor: 'forgehand_apron',
+  gloves: 'smelter_gauntlets'
 };
 
 const RANGER_SCOUT_EQUIP: EquippedAppearance = {
@@ -558,50 +591,50 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
   },
 
   // =========================================================================
-  // 4. VALENHOLD ROYAL BANK — WORKING CLERKS, VAULT GUARD & BANKING CUSTOMERS
+  // 4. VALENHOLD ROYAL BANK — TAILORED BANK TELLERS AT WORKING STATIONS & QUEUED PATRONS
   // =========================================================================
   {
     id: 'bank_clerk_west',
     zoneId: 'valenhold_bank',
     kind: 'worker',
-    classId: 'wizard',
-    equipped: BANK_CLERK_EQUIP,
-    cosmetics: { hairStyle: 'classic', hairColor: '#262833', cloakTint: '#1e3a8a' },
-    speedTilesPerSec: 1.15,
+    classId: 'knight',
+    equipped: BANK_TELLER_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#262833' },
+    speedTilesPerSec: 1.05,
     phaseOffsetMs: 0,
     stops: [
-      { x: 4.8, y: 3.9, dwellMs: 5200, dwellFacing: 'S', activity: 'bank_ledger' },
-      { x: 3.2, y: 3.2, dwellMs: 2800, dwellFacing: 'N', activity: 'carry_cargo' },
-      { x: 4.8, y: 3.9, dwellMs: 0 }
+      { x: 4.0, y: 4.15, dwellMs: 12400, dwellFacing: 'S', activity: 'bank_ledger' },
+      { x: 3.0, y: 3.1, dwellMs: 2200, dwellFacing: 'N', activity: 'carry_cargo' },
+      { x: 4.0, y: 4.15, dwellMs: 0 }
     ]
   },
   {
     id: 'bank_clerk_east',
     zoneId: 'valenhold_bank',
     kind: 'worker',
-    classId: 'wizard',
-    equipped: BANK_CLERK_EQUIP,
-    cosmetics: { hairStyle: 'long', hairColor: '#6e4728', cloakTint: '#1e3a8a' },
-    speedTilesPerSec: 1.15,
-    phaseOffsetMs: 4_100,
+    classId: 'knight',
+    equipped: BANK_TELLER_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#6e4728' },
+    speedTilesPerSec: 1.05,
+    phaseOffsetMs: 1_200,
     stops: [
-      { x: 10.2, y: 3.9, dwellMs: 5400, dwellFacing: 'S', activity: 'bank_ledger' },
-      { x: 11.8, y: 3.2, dwellMs: 2800, dwellFacing: 'N', activity: 'carry_cargo' },
-      { x: 10.2, y: 3.9, dwellMs: 0 }
+      { x: 11.0, y: 4.15, dwellMs: 12600, dwellFacing: 'S', activity: 'bank_ledger' },
+      { x: 12.0, y: 3.1, dwellMs: 2200, dwellFacing: 'N', activity: 'carry_cargo' },
+      { x: 11.0, y: 4.15, dwellMs: 0 }
     ]
   },
   {
-    id: 'bank_vault_sentry',
+    id: 'bank_vault_archivist',
     zoneId: 'valenhold_bank',
-    kind: 'guard',
+    kind: 'worker',
     classId: 'knight',
-    equipped: GUARD_EQUIP,
-    cosmetics: { cloakTint: '#b91c1c', hairStyle: 'classic', hairColor: '#d7e3f4' },
-    speedTilesPerSec: 1.1,
-    phaseOffsetMs: 1_800,
+    equipped: BANK_ARCHIVIST_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#d7e3f4' },
+    speedTilesPerSec: 0.98,
+    phaseOffsetMs: 1_900,
     stops: [
-      { x: 6.4, y: 2.8, dwellMs: 4200, dwellFacing: 'S', activity: 'guard_salute' },
-      { x: 8.6, y: 2.8, dwellMs: 4200, dwellFacing: 'S', activity: 'guard_inspect' }
+      { x: 4.5, y: 2.85, dwellMs: 4800, dwellFacing: 'N', activity: 'bank_ledger' },
+      { x: 10.5, y: 2.85, dwellMs: 4800, dwellFacing: 'N', activity: 'bank_ledger' }
     ]
   },
   {
@@ -609,14 +642,17 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_bank',
     kind: 'patron',
     classId: 'knight',
-    equipped: NOBLE_EQUIP,
-    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c', cloakTint: '#16a34a' },
-    speedTilesPerSec: 1.15,
+    equipped: CIVILIAN_GREEN_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c' },
+    speedTilesPerSec: 1.1,
     phaseOffsetMs: 2_600,
     stops: [
-      { x: 4.8, y: 5.7, dwellMs: 4800, dwellFacing: 'N', activity: 'bank_queue' },
-      { x: 3.3, y: 7.4, dwellMs: 3600, dwellFacing: 'W', activity: 'bank_ledger' },
-      { x: 4.8, y: 8.2, dwellMs: 2200, dwellFacing: 'N', activity: 'chat_fountain' }
+      { x: 4.0, y: 5.8, dwellMs: 6200, dwellFacing: 'N', activity: 'bank_queue' },
+      { x: 2.9, y: 5.8, dwellMs: 0 },
+      { x: 2.9, y: 7.6, dwellMs: 0 },
+      { x: 2.6, y: 7.6, dwellMs: 3600, dwellFacing: 'W', activity: 'bank_ledger' },
+      { x: 2.9, y: 7.6, dwellMs: 0 },
+      { x: 2.9, y: 5.8, dwellMs: 0 }
     ]
   },
   {
@@ -624,14 +660,31 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_bank',
     kind: 'patron',
     classId: 'knight',
-    equipped: MERCHANT_EQUIP,
-    cosmetics: { hairStyle: 'spiky', hairColor: '#6e4728', cloakTint: '#dc2626' },
-    speedTilesPerSec: 1.15,
+    equipped: CIVILIAN_BURGUNDY_EQUIP,
+    cosmetics: { hairStyle: 'spiky', hairColor: '#6e4728' },
+    speedTilesPerSec: 1.1,
     phaseOffsetMs: 6_900,
     stops: [
-      { x: 10.2, y: 5.7, dwellMs: 5000, dwellFacing: 'N', activity: 'bank_queue' },
-      { x: 11.7, y: 7.4, dwellMs: 3400, dwellFacing: 'E', activity: 'bank_ledger' },
-      { x: 10.2, y: 8.2, dwellMs: 2400, dwellFacing: 'N', activity: 'chat_fountain' }
+      { x: 11.0, y: 5.8, dwellMs: 6400, dwellFacing: 'N', activity: 'bank_queue' },
+      { x: 12.2, y: 5.8, dwellMs: 0 },
+      { x: 12.2, y: 7.6, dwellMs: 0 },
+      { x: 12.4, y: 7.6, dwellMs: 3400, dwellFacing: 'E', activity: 'bank_ledger' },
+      { x: 12.2, y: 7.6, dwellMs: 0 },
+      { x: 12.2, y: 5.8, dwellMs: 0 }
+    ]
+  },
+  {
+    id: 'bank_patron_vip',
+    zoneId: 'valenhold_bank',
+    kind: 'patron',
+    classId: 'knight',
+    equipped: CIVILIAN_SLATE_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#b83232' },
+    speedTilesPerSec: 0.95,
+    phaseOffsetMs: 1_200,
+    stops: [
+      { x: 7.0, y: 7.5, dwellMs: 5600, dwellFacing: 'N', activity: 'bank_queue' },
+      { x: 7.0, y: 8.6, dwellMs: 3200, dwellFacing: 'N', activity: 'bank_queue' }
     ]
   },
 
@@ -643,15 +696,15 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_shop',
     kind: 'worker',
     classId: 'knight',
-    equipped: MERCHANT_EQUIP,
-    cosmetics: { hairStyle: 'classic', hairColor: '#6e4728', cloakTint: '#16a34a' },
-    speedTilesPerSec: 1.15,
+    equipped: SHOP_CLERK_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#6e4728' },
+    speedTilesPerSec: 1.08,
     phaseOffsetMs: 0,
     stops: [
-      { x: 6.5, y: 3.3, dwellMs: 4600, dwellFacing: 'S', activity: 'shop_clerk' },
-      { x: 4.4, y: 2.9, dwellMs: 2600, dwellFacing: 'N', activity: 'carry_cargo' },
-      { x: 6.5, y: 3.3, dwellMs: 4200, dwellFacing: 'S', activity: 'shop_clerk' },
-      { x: 9.4, y: 3.4, dwellMs: 2800, dwellFacing: 'E', activity: 'bank_ledger' }
+      { x: 7.8, y: 3.3, dwellMs: 5200, dwellFacing: 'S', activity: 'shop_clerk' },
+      { x: 9.4, y: 3.3, dwellMs: 3000, dwellFacing: 'E', activity: 'bank_ledger' },
+      { x: 8.4, y: 2.5, dwellMs: 2800, dwellFacing: 'N', activity: 'carry_cargo' },
+      { x: 7.8, y: 3.3, dwellMs: 0 }
     ]
   },
   {
@@ -659,9 +712,9 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_shop',
     kind: 'patron',
     classId: 'knight',
-    equipped: TOWN_TUNIC_EQUIP,
+    equipped: CIVILIAN_BURGUNDY_EQUIP,
     cosmetics: { hairStyle: 'long', hairColor: '#b83232' },
-    speedTilesPerSec: 1.1,
+    speedTilesPerSec: 1.08,
     phaseOffsetMs: 2_400,
     stops: [
       { x: 2.6, y: 7.2, dwellMs: 3800, dwellFacing: 'N', activity: 'browse_shop' },
@@ -675,10 +728,10 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     id: 'shop_customer_east',
     zoneId: 'valenhold_shop',
     kind: 'patron',
-    classId: 'wizard',
-    equipped: NOBLE_EQUIP,
-    cosmetics: { hairStyle: 'classic', hairColor: '#e2b64c', cloakTint: '#2563eb' },
-    speedTilesPerSec: 1.08,
+    classId: 'knight',
+    equipped: CIVILIAN_SLATE_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#e2b64c' },
+    speedTilesPerSec: 1.05,
     phaseOffsetMs: 5_800,
     stops: [
       { x: 9.8, y: 7.2, dwellMs: 4000, dwellFacing: 'N', activity: 'browse_shop' },
@@ -696,14 +749,14 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     id: 'library_scribe_west',
     zoneId: 'valenhold_library',
     kind: 'worker',
-    classId: 'wizard',
-    equipped: SCHOLAR_EQUIP,
-    cosmetics: { hairStyle: 'classic', hairColor: '#d7e3f4', cloakTint: '#1d4ed8' },
-    speedTilesPerSec: 1.05,
+    classId: 'knight',
+    equipped: SCHOLAR_VEST_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#d7e3f4' },
+    speedTilesPerSec: 1.0,
     phaseOffsetMs: 0,
     stops: [
-      { x: 2.6, y: 4.6, dwellMs: 4000, dwellFacing: 'W', activity: 'library_scribe' },
-      { x: 3.3, y: 4.1, dwellMs: 4200, dwellFacing: 'N', activity: 'read_book' },
+      { x: 2.6, y: 4.6, dwellMs: 4200, dwellFacing: 'W', activity: 'library_scribe' },
+      { x: 3.3, y: 4.1, dwellMs: 4400, dwellFacing: 'N', activity: 'read_book' },
       { x: 2.6, y: 7.4, dwellMs: 3800, dwellFacing: 'W', activity: 'library_scribe' }
     ]
   },
@@ -711,10 +764,10 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     id: 'library_scholar_west',
     zoneId: 'valenhold_library',
     kind: 'patron',
-    classId: 'wizard',
-    equipped: SCHOLAR_EQUIP,
-    cosmetics: { hairStyle: 'long', hairColor: '#6e4728', cloakTint: '#9333ea' },
-    speedTilesPerSec: 1.0,
+    classId: 'knight',
+    equipped: CIVILIAN_SLATE_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#6e4728' },
+    speedTilesPerSec: 0.98,
     phaseOffsetMs: 3_500,
     stops: [
       { x: 3.6, y: 7.3, dwellMs: 6200, dwellFacing: 'N', activity: 'read_book' },
@@ -730,9 +783,9 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_library',
     kind: 'patron',
     classId: 'knight',
-    equipped: SCHOLAR_EQUIP,
-    cosmetics: { hairStyle: 'spiky', hairColor: '#262833', cloakTint: '#16a34a' },
-    speedTilesPerSec: 1.05,
+    equipped: SCHOLAR_VEST_EQUIP,
+    cosmetics: { hairStyle: 'spiky', hairColor: '#262833' },
+    speedTilesPerSec: 1.0,
     phaseOffsetMs: 7_200,
     stops: [
       { x: 11.8, y: 7.3, dwellMs: 5800, dwellFacing: 'N', activity: 'read_book' },
@@ -753,9 +806,9 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_pet_sanctuary',
     kind: 'worker',
     classId: 'knight',
-    equipped: MERCHANT_EQUIP,
-    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c', cloakTint: '#16a34a' },
-    speedTilesPerSec: 1.15,
+    equipped: SHOP_CLERK_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c' },
+    speedTilesPerSec: 1.12,
     phaseOffsetMs: 0,
     stops: [
       { x: 5.4, y: 4.6, dwellMs: 4200, dwellFacing: 'N', activity: 'pet_groomer' },
@@ -771,7 +824,7 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_pet_sanctuary',
     kind: 'patron',
     classId: 'knight',
-    equipped: TOWN_TUNIC_EQUIP,
+    equipped: CIVILIAN_OCHRE_EQUIP,
     cosmetics: { hairStyle: 'classic', hairColor: '#b83232' },
     speedTilesPerSec: 1.05,
     phaseOffsetMs: 4_500,
@@ -790,16 +843,16 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     id: 'salon_stylist_worker',
     zoneId: 'valenhold_salon',
     kind: 'worker',
-    classId: 'wizard',
-    equipped: NOBLE_EQUIP,
-    cosmetics: { hairStyle: 'long', hairColor: '#a855f7', cloakTint: '#9333ea' },
-    speedTilesPerSec: 1.1,
+    classId: 'knight',
+    equipped: BOUTIQUE_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#a855f7' },
+    speedTilesPerSec: 1.05,
     phaseOffsetMs: 0,
     stops: [
-      { x: 3.1, y: 3.3, dwellMs: 4600, dwellFacing: 'N', activity: 'salon_style' },
-      { x: 3.1, y: 5.2, dwellMs: 3400, dwellFacing: 'W', activity: 'salon_style' },
+      { x: 4.1, y: 3.3, dwellMs: 4600, dwellFacing: 'W', activity: 'salon_style' },
+      { x: 3.2, y: 5.2, dwellMs: 3400, dwellFacing: 'W', activity: 'salon_style' },
       { x: 9.8, y: 5.2, dwellMs: 3600, dwellFacing: 'E', activity: 'salon_style' },
-      { x: 9.8, y: 3.3, dwellMs: 4400, dwellFacing: 'N', activity: 'salon_style' }
+      { x: 8.9, y: 3.3, dwellMs: 4400, dwellFacing: 'E', activity: 'salon_style' }
     ]
   },
   {
@@ -807,8 +860,8 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_salon',
     kind: 'patron',
     classId: 'knight',
-    equipped: NOBLE_EQUIP,
-    cosmetics: { hairStyle: 'spiky', hairColor: '#e2b64c', cloakTint: '#38bdf8' },
+    equipped: CIVILIAN_BURGUNDY_EQUIP,
+    cosmetics: { hairStyle: 'spiky', hairColor: '#e2b64c' },
     speedTilesPerSec: 1.0,
     phaseOffsetMs: 3_200,
     stops: [
@@ -825,10 +878,10 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     id: 'sanctuary_novice_west',
     zoneId: 'valenhold_sanctuary',
     kind: 'worker',
-    classId: 'wizard',
-    equipped: SCHOLAR_EQUIP,
-    cosmetics: { hairStyle: 'long', hairColor: '#22c55e', cloakTint: '#16a34a' },
-    speedTilesPerSec: 1.05,
+    classId: 'knight',
+    equipped: APOTHECARY_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#22c55e' },
+    speedTilesPerSec: 1.02,
     phaseOffsetMs: 0,
     stops: [
       { x: 2.4, y: 5.5, dwellMs: 5200, dwellFacing: 'N', activity: 'apothecary_grind' },
@@ -843,10 +896,10 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     id: 'sanctuary_novice_east',
     zoneId: 'valenhold_sanctuary',
     kind: 'worker',
-    classId: 'wizard',
-    equipped: SCHOLAR_EQUIP,
-    cosmetics: { hairStyle: 'classic', hairColor: '#d7e3f4', cloakTint: '#38bdf8' },
-    speedTilesPerSec: 1.05,
+    classId: 'knight',
+    equipped: APOTHECARY_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#d7e3f4' },
+    speedTilesPerSec: 1.02,
     phaseOffsetMs: 4_400,
     stops: [
       { x: 10.6, y: 5.5, dwellMs: 5200, dwellFacing: 'N', activity: 'apothecary_grind' },
@@ -866,9 +919,9 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_hall',
     kind: 'worker',
     classId: 'knight',
-    equipped: MERCHANT_EQUIP,
-    cosmetics: { hairStyle: 'classic', hairColor: '#6e4728', cloakTint: '#dc2626' },
-    speedTilesPerSec: 1.2,
+    equipped: BAKER_CHEF_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#6e4728' },
+    speedTilesPerSec: 1.12,
     phaseOffsetMs: 0,
     stops: [
       { x: 7.0, y: 4.6, dwellMs: 4400, dwellFacing: 'N', activity: 'tavern_cook' },
@@ -881,7 +934,7 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_hall',
     kind: 'patron',
     classId: 'knight',
-    equipped: TOWN_TUNIC_EQUIP,
+    equipped: CIVILIAN_GREEN_EQUIP,
     cosmetics: { hairStyle: 'spiky', hairColor: '#262833' },
     speedTilesPerSec: 1.05,
     phaseOffsetMs: 2_200,
@@ -895,8 +948,8 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     zoneId: 'valenhold_hall',
     kind: 'patron',
     classId: 'knight',
-    equipped: MERCHANT_EQUIP,
-    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c', cloakTint: '#16a34a' },
+    equipped: CIVILIAN_OCHRE_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c' },
     speedTilesPerSec: 1.05,
     phaseOffsetMs: 5_000,
     stops: [
@@ -1034,22 +1087,7 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
       { x: 10.9, y: 3.1, dwellMs: 0 }
     ]
   },
-  // Extra busy specialist workers for upgraded Valenhold Royal Bank & Orin's Foundry
-  {
-    id: 'bank_vault_courier',
-    zoneId: 'valenhold_bank',
-    kind: 'worker',
-    classId: 'wizard',
-    equipped: BANK_CLERK_EQUIP,
-    cosmetics: { hairStyle: 'classic', hairColor: '#e2b64c', cloakTint: '#b45309' },
-    speedTilesPerSec: 1.12,
-    phaseOffsetMs: 2_200,
-    stops: [
-      { x: 7.5, y: 2.9, dwellMs: 3200, dwellFacing: 'N', activity: 'carry_cargo' },
-      { x: 6.4, y: 3.9, dwellMs: 3400, dwellFacing: 'S', activity: 'bank_ledger' },
-      { x: 8.6, y: 3.9, dwellMs: 3400, dwellFacing: 'S', activity: 'bank_ledger' }
-    ]
-  },
+  // Extra busy specialist worker for Orin's Foundry
   {
     id: 'forge_bellows_hand',
     zoneId: 'valenhold_forge',
@@ -1066,15 +1104,15 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
       { x: 8.6, y: 6.4, dwellMs: 0 }
     ]
   },
-  // Wave 1 Quest Building Interior Workers: Hilda's Bakery, Old Millhouse & Briarwood Chapel
+  // Wave 1 Quest Building Interior Workers & Patrons: Hilda's Bakery & Old Millhouse
   {
     id: 'bakery_apprentice',
     zoneId: 'valenhold_bakery',
     kind: 'worker',
     classId: 'knight',
-    equipped: MERCHANT_EQUIP,
-    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c', cloakTint: '#d97706' },
-    speedTilesPerSec: 1.12,
+    equipped: BAKER_CHEF_EQUIP,
+    cosmetics: { hairStyle: 'long', hairColor: '#e2b64c' },
+    speedTilesPerSec: 1.08,
     phaseOffsetMs: 900,
     stops: [
       { x: 4.3, y: 5.4, dwellMs: 4400, dwellFacing: 'N', activity: 'tavern_cook' },
@@ -1083,11 +1121,27 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     ]
   },
   {
+    id: 'bakery_patron_morning',
+    zoneId: 'valenhold_bakery',
+    kind: 'patron',
+    classId: 'knight',
+    equipped: CIVILIAN_OCHRE_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#6e4728' },
+    speedTilesPerSec: 1.0,
+    phaseOffsetMs: 3_600,
+    stops: [
+      { x: 3.0, y: 8.5, dwellMs: 4600, dwellFacing: 'N', activity: 'browse_shop' },
+      { x: 7.5, y: 8.5, dwellMs: 0 },
+      { x: 12.0, y: 8.5, dwellMs: 4600, dwellFacing: 'N', activity: 'browse_shop' },
+      { x: 7.5, y: 8.5, dwellMs: 0 }
+    ]
+  },
+  {
     id: 'mill_grain_hand',
     zoneId: 'meadows_old_mill',
     kind: 'worker',
     classId: 'knight',
-    equipped: TOWN_TUNIC_EQUIP,
+    equipped: BAKER_CHEF_EQUIP,
     cosmetics: { hairStyle: 'spiky', hairColor: '#6e4728' },
     speedTilesPerSec: 1.05,
     phaseOffsetMs: 1_500,

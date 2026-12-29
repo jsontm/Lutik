@@ -5824,7 +5824,7 @@ function buildMirrorlakeBoathouseInterior(): ZoneBlueprint {
         role: 'skilling_vendor',
         x: 8,
         y: 4,
-        sprite: 'npc_pet_keeper',
+        sprite: 'npc_angler',
         dialogue:
           "Mind the wet planks! I'm Finn—I mend Barnaby's nets, keep the spare rods waxed, and watch the Mirrorlake shoals."
       }
@@ -5845,18 +5845,15 @@ function buildValenholdBankInterior(): ZoneBlueprint {
     9,
     13,
     (tiles) => {
-      // Grand crimson royal runner from south doorway right up to Cedric's teller counter
-      paintRect(tiles, 7, 5, 8, 10, 'bridge');
-      // Solid mahogany teller flank wings (leaving open central teller window at x=7..8 so heroes walk right up!)
-      paintRect(tiles, 4, 5, 6, 5, 'wall');
-      paintRect(tiles, 9, 5, 11, 5, 'wall');
+      // Grand crimson royal runner from south doorway right up to Cedric's marble VIP service counter (y=5 holds solid continuous teller counters!)
+      paintRect(tiles, 7, 6, 8, 10, 'bridge');
     },
     [
       {
         id: 'npc_banker',
         name: 'Vaultkeeper Cedric',
         role: 'banker',
-        x: 8,
+        x: 7.5,
         y: 4,
         sprite: 'npc_banker',
         dialogue:
@@ -6003,7 +6000,7 @@ function buildValenholdHallInterior(): ZoneBlueprint {
         role: 'cook',
         x: 10,
         y: 3,
-        sprite: 'npc_angler',
+        sprite: 'npc_cook',
         dialogue:
           'Pull up a skillet! Our Tier 3 Grand Tavern Kitchen burns far less fish than a trail campfire—and smell that spiced stew simmering!'
       }
@@ -6065,7 +6062,10 @@ function buildValenholdShopInterior(): ZoneBlueprint {
     'path',
     28,
     22,
-    undefined,
+    (tiles) => {
+      // Woven forest-green merchant welcome runner from doorway straight up to Clerk Pippa's counter
+      paintRect(tiles, 6, 5, 7, 9, 'bridge');
+    },
     [
       {
         id: 'npc_shop_pippa',
@@ -6103,7 +6103,7 @@ function buildValenholdBakeryInterior(): ZoneBlueprint {
         role: 'cook',
         x: 8,
         y: 4,
-        sprite: 'npc_merchant',
+        sprite: 'npc_cook',
         dialogue:
           "Mind the flour dust! My brick ovens bake Valenhold's finest sourdough loaves—when mischievous goblins aren't meddling with my grain ledgers!"
       }
