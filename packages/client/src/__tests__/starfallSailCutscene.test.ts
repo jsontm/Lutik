@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   OVERWORLD_BLUEPRINTS,
@@ -5,7 +7,7 @@ import {
   VALENHOLD_HARBOR_SPAWN,
   VALENHOLD_PROPS
 } from '@lutik/shared';
-import { buildStarfallSailBeat } from '../starfallSailCutscene';
+import { buildStarfallSailBeat, computeSailStageResolution } from '../starfallSailCutscene';
 
 describe('Starfall → Valenhold Interactive Voyage Sequence & Moored Harbor Berths', () => {
   it('builds a 3-act class-tailored interactive voyage with branching Voss dialogue', () => {
@@ -38,6 +40,31 @@ describe('Starfall → Valenhold Interactive Voyage Sequence & Moored Harbor Ber
     expect(act3.body).toContain('Orla');
     expect(act3.body).toContain('Quartermaster Bram');
     expect(act3.buttonLabel).toContain('Step Ashore in Valenhold');
+  });
+
+  it('computes 1:1 square-pixel logical stage dimensions across mobile landscape, portrait, and desktop', () => {
+    const viewports = [
+      { label: 'phone-landscape', w: 844, h: 291 },
+      { label: 'phone-portrait', w: 390, h: 631 },
+      { label: 'desktop', w: 1280, h: 628 }
+    ];
+    for (const vp of viewports) {
+      const res = computeSailStageResolution(vp.w, vp.h);
+      expect(res.width, `${vp.label} logical width`).toBeGreaterThanOrEqual(210);
+      expect(res.height, `${vp.label} logical height`).toBeGreaterThanOrEqual(150);
+      const stageAspect = vp.w / vp.h;
+      const canvasAspect = res.width / res.height;
+      // Uniform pixel scale keeps canvas aspect within 2% of physical stage aspect (zero stretch/squash)
+      expect(Math.abs(canvasAspect - stageAspect) / stageAspect, `${vp.label} aspect ratio`).toBeLessThan(0.02);
+    }
+  });
+
+  it('separates the voyage canvas stage from the docked dialogue bar and provides a Hide Text toggle', () => {
+    const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
+    expect(html).toContain('id="starfall-sail-stage"');
+    expect(html).toContain('id="starfall-sail-dock"');
+    expect(html).toContain('id="btn-starfall-sail-toggle-text"');
+    expect(html.indexOf('id="starfall-sail-stage"')).toBeLessThan(html.indexOf('id="starfall-sail-dock"'));
   });
 
   it('moors the Valenhold Caravel strictly in open water broadside beside both Starfall and Valenhold piers', () => {

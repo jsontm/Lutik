@@ -18980,6 +18980,7 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
 }
 
 .starfall-intro-scene-dot {
+  flex: 0 0 auto;
   width: 6px;
   height: 6px;
   border-radius: 999px;
@@ -19375,7 +19376,7 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
 }
 
 @media (max-width: 480px) {
-  .starfall-intro-card {
+  .starfall-intro-card:not(.starfall-sail-card) {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
@@ -19388,12 +19389,24 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
 
 /* ============================================================================
    Starfall Isle → Valenhold Harbor Sailing Cutscene Overlay
+   Dedicated unobstructed maritime stage above a slim docked dialogue strip.
    ============================================================================ */
+body.starfall-sail-active #game-screen > :not(#game-canvas):not(#starfall-sail-overlay) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.starfall-sail-overlay[hidden] {
+  display: none !important;
+}
+
 .starfall-sail-overlay {
   position: fixed;
   inset: 0;
   z-index: 142;
-  background: #0c2238;
+  background: #0c1724;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   opacity: 1;
   transition: opacity 0.42s ease;
@@ -19406,66 +19419,246 @@ body.starfall-intro-active #game-screen > :not(#game-canvas):not(#starfall-intro
   pointer-events: none;
 }
 
-.starfall-sail-banner-wrap {
+.starfall-sail-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #0c2238;
+}
+
+.starfall-sail-canvas {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: max(20px, calc(16px + var(--safe-bottom)));
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.starfall-sail-scene-badge {
+  top: calc(10px + var(--safe-top));
+  left: max(14px, calc(12px + var(--safe-left)));
+  padding: 4px 10px;
+  font-size: 0.62rem;
+  background: rgba(12, 18, 30, 0.56);
+  border-color: rgba(250, 204, 21, 0.42);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+}
+
+.starfall-sail-top-controls {
+  position: absolute;
+  top: calc(10px + var(--safe-top));
+  right: max(14px, calc(12px + var(--safe-right)));
   z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.starfall-sail-toggle-btn,
+.starfall-sail-skip-btn {
+  position: static;
+  padding: 4px 10px;
+  font-size: 0.66rem;
+  background: rgba(12, 18, 30, 0.58);
+  border-color: rgba(250, 204, 21, 0.42);
+  backdrop-filter: blur(4px);
+}
+
+.starfall-sail-toggle-btn[aria-pressed='true'] {
+  background: rgba(44, 34, 20, 0.84);
+  border-color: rgba(253, 224, 71, 0.8);
+  color: #fef3c7;
+}
+
+.starfall-sail-dock {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: 12;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(16, 14, 19, 0.98), rgba(10, 9, 13, 1));
+  border-top: 1.5px solid rgba(217, 173, 86, 0.62);
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(254, 243, 199, 0.14);
+  padding: 10px max(14px, calc(12px + var(--safe-right))) max(10px, calc(8px + var(--safe-bottom)))
+    max(14px, calc(12px + var(--safe-left)));
   display: flex;
   justify-content: center;
-  padding: 0 16px;
-  pointer-events: none;
 }
 
-.starfall-sail-banner {
-  width: min(440px, 100%);
-  padding: 13px 20px 14px;
-  border-radius: 14px;
-  background: rgba(11, 16, 26, 0.74);
-  border: 1.5px solid rgba(250, 204, 21, 0.54);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(254, 243, 199, 0.16);
-  backdrop-filter: blur(8px);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
+.starfall-sail-overlay.is-text-hidden .starfall-sail-dock {
+  display: none;
+}
+
+.starfall-sail-overlay.is-text-hidden .starfall-sail-scene-badge {
+  opacity: 0.72;
+}
+
+.starfall-sail-overlay.is-text-hidden .starfall-sail-stage {
+  cursor: pointer;
+}
+
+.starfall-sail-card {
+  width: min(820px, 100%);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
   align-items: center;
-  gap: 5px;
+  gap: 12px;
 }
 
-.starfall-sail-title {
-  margin: 2px 0 0;
-  font-family: var(--font-pixel);
-  font-size: clamp(0.88rem, 2.5vw, 1.15rem);
-  line-height: 1.3;
-  color: #fef3c7;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.78);
+.starfall-sail-portrait-frame {
+  width: 56px;
+  height: 56px;
 }
 
-.starfall-sail-sub {
-  margin: 0;
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: #dbeafe;
-  line-height: 1.35;
+.starfall-sail-copy {
+  gap: 4px;
 }
 
-@media (max-height: 500px), (max-width: 560px) {
-  .starfall-sail-banner-wrap {
-    bottom: max(10px, calc(8px + var(--safe-bottom)));
+.starfall-sail-body-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.starfall-sail-flavor {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.77rem;
+  line-height: 1.36;
+}
+
+.starfall-sail-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.starfall-sail-choices {
+  margin-top: 3px;
+}
+
+@media (max-height: 500px) {
+  .starfall-sail-scene-badge {
+    top: calc(7px + var(--safe-top));
+    left: max(12px, calc(10px + var(--safe-left)));
+    padding: 3px 9px;
+    font-size: 0.56rem;
+    gap: 5px;
   }
 
-  .starfall-sail-banner {
-    padding: 9px 14px 10px;
-    gap: 3px;
+  .starfall-sail-top-controls {
+    top: calc(7px + var(--safe-top));
+    right: max(12px, calc(10px + var(--safe-right)));
+    gap: 5px;
   }
 
-  .starfall-sail-title {
-    font-size: 0.82rem;
+  .starfall-sail-toggle-btn,
+  .starfall-sail-skip-btn {
+    padding: 3px 8px;
+    font-size: 0.6rem;
   }
 
-  .starfall-sail-sub {
+  .starfall-sail-dock {
+    padding: 6px max(12px, calc(10px + var(--safe-right))) max(6px, calc(4px + var(--safe-bottom)))
+      max(12px, calc(10px + var(--safe-left)));
+  }
+
+  .starfall-sail-card {
+    gap: 9px;
+  }
+
+  .starfall-sail-portrait-frame {
+    width: 44px;
+    height: 44px;
+    border-width: 1.5px;
+  }
+
+  .starfall-sail-card .starfall-intro-title {
+    font-size: 0.66rem;
+    line-height: 1.2;
+  }
+
+  .starfall-sail-card .starfall-intro-kicker-text {
+    display: none;
+  }
+
+  .starfall-sail-flavor {
     font-size: 0.68rem;
+    line-height: 1.26;
+  }
+
+  .starfall-sail-choices {
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .starfall-sail-choices .starfall-intro-choice-btn {
+    padding: 5px 8px;
+    font-size: 0.63rem;
+    line-height: 1.2;
+    gap: 6px;
+  }
+
+  .starfall-sail-next {
+    padding: 6px 12px;
+    font-size: 0.64rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .starfall-sail-scene-badge {
+    max-width: calc(100vw - 178px);
+  }
+
+  .starfall-sail-scene-badge .starfall-intro-scene-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .starfall-sail-dock {
+    padding: 8px max(10px, calc(8px + var(--safe-right))) max(8px, calc(6px + var(--safe-bottom)))
+      max(10px, calc(8px + var(--safe-left)));
+  }
+
+  .starfall-sail-card {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 9px;
+  }
+
+  .starfall-sail-portrait-frame {
+    width: 46px;
+    height: 46px;
+  }
+
+  .starfall-sail-card .starfall-intro-kicker-text {
+    display: none;
+  }
+
+  .starfall-sail-body-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .starfall-sail-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .starfall-sail-choices {
+    grid-template-columns: 1fr;
+    gap: 5px;
   }
 }
 

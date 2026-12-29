@@ -1096,18 +1096,37 @@
           aria-label="Voyage to Valenhold Haven"
           hidden
         >
-          <canvas id="starfall-sail-canvas" class="starfall-intro-canvas"></canvas>
+          <div id="starfall-sail-stage" class="starfall-sail-stage">
+            <canvas id="starfall-sail-canvas" class="starfall-sail-canvas is-pixel-scene"></canvas>
 
-          <div id="starfall-sail-scene-badge" class="starfall-intro-scene-badge is-dawn" aria-live="polite">
-            <span class="starfall-intro-scene-dot" aria-hidden="true"></span>
-            <span class="starfall-intro-scene-text">Act I • Casting Off from Starfall Isle</span>
+            <div
+              id="starfall-sail-scene-badge"
+              class="starfall-intro-scene-badge starfall-sail-scene-badge is-dawn"
+              aria-live="polite"
+            >
+              <span class="starfall-intro-scene-dot" aria-hidden="true"></span>
+              <span class="starfall-intro-scene-text">Act I • Casting Off from Starfall Isle</span>
+            </div>
+
+            <div class="starfall-sail-top-controls">
+              <button
+                id="btn-starfall-sail-toggle-text"
+                class="starfall-intro-skip starfall-sail-toggle-btn"
+                type="button"
+                aria-pressed="false"
+                title="Hide or show dialogue bar to view the full scene"
+              >
+                Hide Text
+              </button>
+              <button id="btn-starfall-sail-skip" class="starfall-intro-skip starfall-sail-skip-btn" type="button">
+                Skip ›
+              </button>
+            </div>
           </div>
 
-          <button id="btn-starfall-sail-skip" class="starfall-intro-skip" type="button">Skip ›</button>
-
-          <div class="starfall-intro-card-wrap">
-            <div id="starfall-sail-card" class="starfall-intro-card">
-              <div class="starfall-intro-portrait-frame" aria-hidden="true">
+          <div id="starfall-sail-dock" class="starfall-sail-dock">
+            <div id="starfall-sail-card" class="starfall-intro-card starfall-sail-card">
+              <div class="starfall-intro-portrait-frame starfall-sail-portrait-frame" aria-hidden="true">
                 <canvas
                   id="starfall-sail-portrait"
                   class="starfall-intro-portrait"
@@ -1115,23 +1134,23 @@
                   height="56"
                 ></canvas>
               </div>
-              <div class="starfall-intro-copy">
-                <div class="starfall-intro-header">
+              <div class="starfall-intro-copy starfall-sail-copy">
+                <div class="starfall-intro-header starfall-sail-header">
                   <div class="starfall-intro-speaker-group">
                     <h2 id="starfall-sail-title" class="starfall-intro-title">Harbormaster Voss</h2>
-                    <span id="starfall-sail-kicker" class="starfall-intro-kicker-text">Master of the Valenhold Sloop</span>
+                    <span id="starfall-sail-kicker" class="starfall-intro-kicker-text">Master of the Valenhold Caravel</span>
                   </div>
                   <span id="starfall-sail-step" class="starfall-intro-step" aria-hidden="true">1 / 3</span>
                 </div>
-                <p id="starfall-sail-sub" class="starfall-intro-flavor"></p>
-                <div class="starfall-intro-footer">
-                  <div id="starfall-sail-choices" class="starfall-intro-choices" hidden></div>
-                  <div class="starfall-intro-actions">
-                    <button id="btn-starfall-sail-next" class="btn-primary starfall-intro-begin" type="button">
+                <div class="starfall-sail-body-row">
+                  <p id="starfall-sail-sub" class="starfall-intro-flavor starfall-sail-flavor"></p>
+                  <div class="starfall-intro-actions starfall-sail-actions">
+                    <button id="btn-starfall-sail-next" class="btn-primary starfall-intro-begin starfall-sail-next" type="button">
                       Continue →
                     </button>
                   </div>
                 </div>
+                <div id="starfall-sail-choices" class="starfall-intro-choices starfall-sail-choices" hidden></div>
               </div>
             </div>
           </div>

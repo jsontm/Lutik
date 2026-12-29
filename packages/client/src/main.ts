@@ -4245,6 +4245,7 @@ network.subscribe((msg: ServerMessage) => {
       if (sailedFromTutorial) {
         starfallIntro.hideImmediate();
         closeGameModal();
+        closeAllNpcServiceWindows();
         tutorialTrackerCollapsed = false;
         tutorialTrackerHintOpen = false;
       } else {
