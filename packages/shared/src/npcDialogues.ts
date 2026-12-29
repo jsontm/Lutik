@@ -1352,7 +1352,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             topic: 'belt',
             label: "I can haul a catch—do I have to put my weapon away to fish?",
             playerLine: "Sorry about your knee, Reed—I'll pull the catch for Pip's kettle. Do I have to stow my weapon to use a net?",
-            npcReaction: "Not a chance! Your Character menu (C) has a 7-slot Tool Belt right under the Belt tab—five slots for Fishing gear from shallow Nets up to deep-water Whaler Harpoons, plus your Axe and Pickaxe. Clip my net on there and your weapon stays in your fist!"
+            npcReaction: "Not a chance! Tap any tool in your Bag (I) and hit To Tool Belt—it clips straight into your 7-slot Tool Belt (Character → Belt) with five Fishing slots plus your Axe and Pickaxe, so your weapon stays in your fist!"
           },
           {
             id: 'reed_intro_fish',
@@ -4594,19 +4594,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Thank the tides—Garrick told me he was sending a strong pair of hands! I'm Old Reed. Twisted my knee bad hauling creels out of that violet surge, and with Voss's ferry crew stranded on shore, Pip's hearth larder hit empty! I tucked my lucky Practice Net into your Backpack—clip it onto your Tool Belt (Character → Belt) and haul 4 Silver Perch off my pier so the camp eats tonight!",
+      text: "Thank the tides—Garrick told me he was sending a strong pair of hands! I'm Old Reed. Twisted my knee bad hauling creels out of that violet surge, and with Voss's ferry crew stranded on shore, Pip's hearth larder hit empty! I tucked my lucky Practice Net into your Bag—open Bag (I), tap it, and hit To Tool Belt, then peek at Character (C) → Belt once to see all 7 slots!",
       replies: [
         {
           id: 'tut3_acc_borrow',
           label: "Wait—I can wear a fishing net without unequipping my weapon?",
           playerLine: "Happy to help stock Pip's kettle, Reed! Wait—how does your net fit alongside my weapon?",
-          npcReaction: "Through your 7-slot Tool Belt! Open Character (C) → Belt—five slots for Fishing gear (Cast Nets, Rods, Fly Rods, Spears, and Whaler Harpoons) plus your Axe and Pickaxe. Clip my Net on, step onto the pier, and haul 4 fresh perch!"
+          npcReaction: "Tap my Practice Net in your Bag (I) and hit To Tool Belt—then open Character (C) → Belt once to see all 7 Tool Belt slots (five Fishing tools plus your Axe and Pickaxe). Belted tools auto-draw while your weapon stays in your fist!"
         },
         {
           id: 'tut3_acc_pouch',
-          label: "Rest that knee—I'll clip your net on and pull the catch!",
-          playerLine: "Stay off that knee, Reed! I'll clip your Practice Net onto Character → Belt and haul 4 fresh perch for Pip.",
-          npcReaction: "Bless you, {playerName}! Watch the ripples along the bank—shoals drift gently around the pond after a few hauls, so follow the splashes!"
+          label: "Rest that knee—I'll equip your net from Bag and pull the catch!",
+          playerLine: "Stay off that knee, Reed! I'll clip your Practice Net to my Tool Belt from Bag (I) and haul 4 fresh perch for Pip.",
+          npcReaction: "Bless you, {playerName}! Peek at Character (C) → Belt once after clipping it on so you know all your tool slots, then watch the ripples along the bank—shoals drift gently around the pond!"
         }
       ]
     }
@@ -4620,13 +4620,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Hit? A whole oak limb came right through the roof and soaked every split cord I stacked for the week! Good timing, {playerName}—Pip's coals won't last till supper without dry heartwood. I slipped my Practice Hatchet into your Backpack: clip it into your Tool Belt's Axe slot, split 4 dry Oak Logs right here in my copse, then peek inside Bag (I) → Pouches!",
+      text: "Hit? A whole oak limb came right through the roof and soaked every split cord I stacked for the week! Good timing, {playerName}—Pip's coals won't last till supper without dry heartwood. I slipped my Practice Hatchet into your Bag: open Bag (I), hit To Tool Belt, split 4 dry Oak Logs right here in my copse, then peek inside Bag (I) → Pouches!",
       replies: [
         {
           id: 'tut3_callum_axe',
-          label: "I'll clip your hatchet on and split dry oak for Pip's hearth!",
-          playerLine: "Say no more, Callum—I'll belt your hatchet and get Pip four dry Oak Logs before the coals go cold.",
-          npcReaction: "Take a steady rhythm on each trunk—you'll split several clean billets before a tree ever falls, and every log packs neatly into your Resource Pouches so your Backpack stays light!"
+          label: "I'll clip your hatchet from Bag and split dry oak for Pip's hearth!",
+          playerLine: "Say no more, Callum—I'll clip your hatchet straight from Bag to my Tool Belt and get Pip four dry Oak Logs.",
+          npcReaction: "Easy as that! Take a steady rhythm on each trunk—you'll split several clean billets before a tree ever falls, and every log packs neatly into your Resource Pouches so your Backpack stays light!"
         }
       ]
     }
@@ -4677,12 +4677,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Pip sent you up smelling like buttered perch, {playerName}? Just the rescue I needed! That storm shook loose shale right down onto my ore-cart axle—snapped it clean—YET look at the cliff face behind me: it split open the richest virgin vein of Starfall Copper we've seen in ten years! Take my Practice Pickaxe, clip it onto your Tool Belt, and chip 6 Copper Ore free before rain washes mud back over the seam!",
+      text: "Pip sent you up smelling like buttered perch, {playerName}? Just the rescue I needed! That storm shook loose shale right down onto my ore-cart axle—snapped it clean—YET look at the cliff face behind me: it split open the richest virgin vein of Starfall Copper we've seen in ten years! Take my Practice Pickaxe, equip it to your Tool Belt straight from Bag (I), and chip 6 Copper Ore free before rain washes mud back over the seam!",
       replies: [
         {
           id: 'tut4_acc_mine',
-          label: "I'll clip your pickaxe on and clear that copper vein!",
-          playerLine: "I'll save that seam before the scree covers it—clipping your pickaxe onto Character → Belt now!",
+          label: "I'll clip your pickaxe from Bag and clear that copper vein!",
+          playerLine: "I'll save that seam before the scree covers it—equipping your pickaxe to my Tool Belt from Bag (I) now!",
           npcReaction: "That's the spirit! Every swing rings bright when you hit true ore—once you've pulled 6 chunks into your Pouch, haul 'em east across the ridge to Bramwell's forge!"
         },
         {
@@ -5267,13 +5267,13 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'accept:quest_tut_02_training_yard':
     "Good—now let's make sure you can hold your ground before wading after the Dawnrunner's supply casks in Tidepool Cove! Step up to my straw dummies first so I can test your footing, then we'll clear the beach.",
   'accept:quest_tut_03_grove_survival':
-    "Bless you for sparing my bad knee, {playerName}! I tucked my lucky Practice Net into your Backpack—clip it onto your Tool Belt (Character → Belt) and haul 4 Silver Perch off my pier so Pip's camp kettle doesn't run dry!",
+    "Bless you for sparing my bad knee, {playerName}! I tucked my lucky Practice Net into your Bag—equip it to your Tool Belt from Bag (I), peek at Character (C) → Belt once to see all 7 slots, and haul 4 Silver Perch off my pier!",
   'stage:quest_tut_03_grove_survival:meet_woodsman_callum':
-    "If you brought fresh perch off Reed's pier, {playerName}, Pip's going to need dry heartwood fast—that windfall soaked every log in my shed! Take my Practice Hatchet, clip it onto your Tool Belt, and split 4 dry Oak Logs right here in my copse.",
+    "If you brought fresh perch off Reed's pier, {playerName}, Pip's going to need dry heartwood fast—that windfall soaked every log in my shed! Take my Practice Hatchet, equip it to your Tool Belt from Bag (I), and split 4 dry Oak Logs right here in my copse.",
   'stage:quest_tut_03_grove_survival:meet_cook_pip':
     "Look at those fresh silver perch and bone-dry oak billets—you just saved supper for half the island, {playerName}! Step right up to my Hearthside Kitchen, roast 2 Grilled Perch, and bind hot food straight to your Food Quickslot (Q)!",
   'accept:quest_tut_04_copper_and_anvil':
-    "Appreciate the rescue while I patch this snapped axle, {playerName}! I tucked my Practice Pickaxe into your Backpack—clip it onto your Tool Belt's Pickaxe slot and chip 6 Copper Ore free from that storm-split seam before rain washes mud back over it!",
+    "Appreciate the rescue while I patch this snapped axle, {playerName}! I tucked my Practice Pickaxe into your Bag—equip it to your Tool Belt straight from Bag (I) and chip 6 Copper Ore free from that storm-split seam before rain washes mud back over it!",
   'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell':
     "Now THAT'S pure Starfall vein copper from Taggart's cut, {playerName}—no more hammering roof brackets for me! I tossed two seasoned oak hilt blanks into your Pouch—step to my Quarry Forge & Anvil, smelt 2 Bronze Bars, and forge your first real Bronze Weapon!",
   'accept:quest_tut_05_herbs_and_runes':
@@ -5337,20 +5337,20 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     stronger: "Good—let's put that fresh Level 2 edge to work before wading into Tidepool Cove, {playerName}! Run my dummy and dodge drills first so those crabs don't clip your heels around the wreckage."
   },
   'accept:quest_tut_03_grove_survival': {
-    fish: "Since you've already got an eye on those drifting pond shoals, {playerName}, I tucked my lucky Practice Net into your Backpack—clip it onto Character (C) → Belt and haul 4 fresh perch off the pier for Pip's kettle!",
-    belt: "Let's put that 7-slot Tool Belt we just talked about to work and rest my bad knee, {playerName}! Open Character (C) → Belt, clip my Practice Net on, and haul 4 Silver Perch off my pier!"
+    fish: "Since you've already got an eye on those drifting pond shoals, {playerName}, I tucked my lucky Practice Net into your Bag—equip it to your Tool Belt from Bag (I), peek at Character (C) → Belt once, and haul 4 fresh perch off the pier!",
+    belt: "Let's put that 7-slot Tool Belt we just talked about to work and rest my bad knee, {playerName}! Equip my Practice Net from Bag (I) → To Tool Belt, inspect Character (C) → Belt once, and haul 4 Silver Perch off my pier!"
   },
   'stage:quest_tut_03_grove_survival:meet_woodsman_callum': {
-    wood: "Since you're ready to split dry heartwood for Pip's hearth, {playerName}, I tucked my Practice Hatchet into your Backpack—clip it into your Tool Belt's Axe slot and chop 4 dry Oak Logs right here in my copse!",
-    pouch: "Ready to see those Resource Pouches keep fish and timber tidy? Clip my Practice Hatchet onto your Tool Belt, split 4 dry Oak Logs from these trees, then pop open Bag (I) → Pouches!"
+    wood: "Since you're ready to split dry heartwood for Pip's hearth, {playerName}, I tucked my Practice Hatchet into your Bag—equip it to your Tool Belt straight from Bag (I) and chop 4 dry Oak Logs right here in my copse!",
+    pouch: "Ready to see those Resource Pouches keep fish and timber tidy? Equip my Practice Hatchet to your Tool Belt from Bag (I), split 4 dry Oak Logs from these trees, then pop open Bag (I) → Pouches!"
   },
   'stage:quest_tut_03_grove_survival:meet_cook_pip': {
     food: "Ready to see why hot cooked food rules your HP bar, {playerName}? Step up to my Hearthside Kitchen behind me, roast 2 Grilled Silver Perch for the crew, and bind hot food straight to Quickslot Q!",
     hearth: "Let's wake up these dying coals then, {playerName}! Step up to my brick hearth—it pulls your raw perch and dry oak straight from your Pouches—roast 2 Grilled Perch and bind them to Quickslot Q!"
   },
   'accept:quest_tut_04_copper_and_anvil': {
-    ore: "Since you've got an eye on that storm-split copper vein, {playerName}, take my Practice Pickaxe—clip it onto your Tool Belt's Pickaxe slot and chip 6 Copper Ore free before rain washes mud back over it!",
-    pick: "Let's clip that Practice Pickaxe straight into your Tool Belt while I brace my busted cart, {playerName}! Open Character (C) → Belt, snap it on, chip 6 Copper Ore free, and haul 'em east to Bramwell!"
+    ore: "Since you've got an eye on that storm-split copper vein, {playerName}, take my Practice Pickaxe—equip it to your Tool Belt straight from Bag (I) and chip 6 Copper Ore free before rain washes mud back over it!",
+    pick: "Let's clip that Practice Pickaxe straight into your Tool Belt while I brace my busted cart, {playerName}! Equip it straight from Bag (I) → To Tool Belt, chip 6 Copper Ore free, and haul 'em east to Bramwell!"
   },
   'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell': {
     weapon: "Let's retire that wet beach stick and put Taggart's fresh copper to proper use, {playerName}! I tossed two seasoned oak blanks into your Pouch—pour 2 Bronze Bars at my forge and hammer your first real Bronze Weapon!",

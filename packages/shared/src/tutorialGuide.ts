@@ -594,10 +594,11 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Grove',
     npcId: 'npc_tut_angler',
     npcName: 'Old Reed the Angler',
-    controlTip: 'Meet Reed (Fish), Callum (Logs) & Pip (Cook) • Belt tools in Character → Belt • Bind Food to Q!',
+    controlTip: 'Meet Reed (Fish), Callum (Logs) & Pip (Cook) • Equip tools to Tool Belt from Bag (I) • Bind Food to Q!',
     stageMenuSpotlights: {
-      equip_reed_net: ['character', 'inventory'],
-      equip_callum_hatchet: ['character', 'inventory'],
+      equip_reed_net: ['inventory'],
+      inspect_tool_belt: ['character'],
+      equip_callum_hatchet: ['inventory'],
       inspect_resource_pouches: ['inventory'],
       bind_food_quickslot: ['inventory']
     }
@@ -612,7 +613,7 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     npcName: 'Prospector Taggart',
     controlTip: 'Mine Copper with Taggart • Smelt Bronze & forge your first real Weapon with Bramwell!',
     stageMenuSpotlights: {
-      equip_taggart_pickaxe: ['character', 'inventory'],
+      equip_taggart_pickaxe: ['inventory'],
       equip_bronze_weapon: ['inventory', 'character'],
       inspect_skills_guide: ['skills']
     }

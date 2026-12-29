@@ -397,6 +397,9 @@ export function buildTrackedHudEntries(player: PlayerState, nowMs = Date.now()):
           case 'open_pouch_tab':
             objText = 'Open Bag → Pouches';
             break;
+          case 'open_tool_belt_tab':
+            objText = 'Inspect Character → Belt';
+            break;
           case 'open_quest_journal':
             objText = 'Open Quests (J) & inspect';
             break;

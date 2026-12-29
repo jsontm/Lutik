@@ -6970,6 +6970,10 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   if (isOnActiveTutorial()) {
     syncTutorialMenuDockUi();
     if (id === 'skills') updateTutorialTracker();
+    if (id === 'character' && characterSubTab === 'belt') {
+      network.send({ type: 'tutorial_tool_belt_opened' });
+      scheduleTutorialArrowSync(true);
+    }
   }
 }
 
@@ -7461,6 +7465,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     onSetCharacterSubTab: (tab: 'gear' | 'belt' | 'style') => {
       characterSubTab = tab;
       renderGameWindow('character');
+      if (tab === 'belt' && isOnActiveTutorial()) {
+        network.send({ type: 'tutorial_tool_belt_opened' });
+        scheduleTutorialArrowSync(true);
+      }
     },
     onSelectHiscoresCategory: (category: HiscoreCategory) => {
       hiscoresCategory = category;

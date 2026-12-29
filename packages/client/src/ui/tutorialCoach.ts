@@ -114,6 +114,29 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
       preferredSide: 'left'
     }
   ],
+  character_belt: [
+    {
+      selector: '[data-belt-slot="fish_net"]',
+      fallbackSelector: '.belt-slot-card',
+      title: 'Auto-Drawn Gathering Tools',
+      body: 'Your Practice Net is clipped right here! Belted tools auto-draw when you fish, chop, or mine — so your weapon stays equipped and your Bag stays free.',
+      preferredSide: 'left'
+    },
+    {
+      selector: '[data-belt-slot="fish_rod"]',
+      fallbackSelector: '.belt-slot-grid',
+      title: '7 Dedicated Gathering Slots',
+      body: 'Hold all 5 Fishing tools (Cast Net, Rod, Fly Rod, Spear, Harpoon) plus your Woodcutting Axe and Mining Pickaxe — each slot unlocks new catches and resource tiers.',
+      preferredSide: 'left'
+    },
+    {
+      selector: '[data-belt-remove]',
+      fallbackSelector: '.belt-slot-foot',
+      title: 'Equip from Bag, Swap & To Bag',
+      body: 'From now on, just equip new tools straight from Bag → To Tool Belt! Come back here anytime to Swap in stronger tiers or move any tool back To Bag.',
+      preferredSide: 'left'
+    }
+  ],
   spells: [
     {
       selector: '#tab-abilities-bars',
@@ -444,9 +467,9 @@ function resolveToolBeltEquipTarget(
   beltTipBody: string,
   ctx: StarfallCoachContext
 ): StarfallCoachTarget | null {
-  const item =
-    ctx.player.inventory.find((it) => it.templateId === templateId) ??
-    (ctx.player.equipment?.weapon?.templateId === templateId ? ctx.player.equipment.weapon : undefined);
+  const bagItem = ctx.player.inventory.find((it) => it.templateId === templateId);
+  const handItem = ctx.player.equipment?.weapon?.templateId === templateId ? ctx.player.equipment.weapon : undefined;
+  const item = bagItem ?? handItem;
   if (!item) return null;
 
   // 1. If Bag's inspect tooltip is already open with the emerald "To Tool Belt" button, point straight at it!
@@ -455,7 +478,7 @@ function resolveToolBeltEquipTarget(
     return {
       key: `quest:${stageKey}:stow:${item.id}`,
       element: stowBtn,
-      title: `Clip ${toolDisplayName}`,
+      title: `Equip ${toolDisplayName}`,
       body: beltTipBody,
       arrowTag: 'To Belt',
       mode: 'quest',
@@ -464,7 +487,56 @@ function resolveToolBeltEquipTarget(
     };
   }
 
-  // 2. If Character (C) window is open, guide through Belt tab → direct 1-tap Equip button on the slot card!
+  // 2. Primary path: if Bag (I) is open and the tool is in Bag, guide Backpack tab -> Tap tool -> To Tool Belt!
+  const bagWin = ctx.getWindowEl('inventory');
+  if (bagItem && bagWin && isVisibleElement(bagWin)) {
+    const backpackTab = bagWin.querySelector<HTMLElement>('[data-bag-subtab="backpack"]');
+    if (backpackTab && isVisibleElement(backpackTab) && !backpackTab.classList.contains('active')) {
+      return {
+        key: `quest:${stageKey}:bagtab`,
+        element: backpackTab,
+        title: 'Switch to Backpack',
+        body: `Your ${toolDisplayName} is waiting in the main Backpack tab.`,
+        arrowTag: 'Backpack',
+        mode: 'quest',
+        preferredSide: 'left',
+        popoverAvoidEl: bagWin,
+        arrowSideOverride: 'bottom',
+        highlightTarget: true
+      };
+    }
+    const inlineStowBtn = bagWin.querySelector<HTMLElement>(`[data-stow-tool="${item.id}"]`);
+    if (isVisibleElement(inlineStowBtn)) {
+      return {
+        key: `quest:${stageKey}:inline_stow:${item.id}`,
+        element: inlineStowBtn,
+        title: `Equip ${toolDisplayName}`,
+        body: beltTipBody,
+        arrowTag: 'To Belt',
+        mode: 'quest',
+        preferredSide: 'left',
+        popoverAvoidEl: bagWin,
+        highlightTarget: true
+      };
+    }
+    const tileBtn = bagWin.querySelector<HTMLElement>(`[data-inspect-bag="${item.id}"]`);
+    if (isVisibleElement(tileBtn)) {
+      return {
+        key: `quest:${stageKey}:tile:${item.id}`,
+        element: tileBtn,
+        title: `Tap ${item.name}`,
+        body: `Tap your ${toolDisplayName} in Bag and hit To Tool Belt to clip it on.`,
+        arrowTag: 'Tap Tool',
+        mode: 'quest',
+        preferredSide: 'left',
+        popoverAvoidEl: bagWin,
+        highlightTarget: true
+      };
+    }
+  }
+
+  // 3. Smart fallback: if Character (C) window is already open (or the tool was equipped in weapon hand),
+  // guide seamlessly to Belt tab -> direct 1-tap Equip button!
   const charWin = ctx.getWindowEl('character');
   if (charWin && isVisibleElement(charWin)) {
     const beltTab = charWin.querySelector<HTMLElement>('[data-char-subtab="belt"]');
@@ -473,7 +545,7 @@ function resolveToolBeltEquipTarget(
         key: `quest:${stageKey}:belttab`,
         element: beltTab,
         title: 'Open Your Tool Belt',
-        body: 'Character (C) shows worn Gear & combat stats here — tap Belt to manage your 7 gathering tool slots.',
+        body: 'Tap Belt to clip your tool straight onto your 7-slot Tool Belt.',
         arrowTag: 'Belt Tab',
         mode: 'quest',
         preferredSide: 'left',
@@ -502,60 +574,20 @@ function resolveToolBeltEquipTarget(
     }
   }
 
-  // 3. Smart fallback: if the player opened Bag (I) instead of Character (C), guide them seamlessly to To Tool Belt!
-  const bagWin = ctx.getWindowEl('inventory');
-  if (bagWin && isVisibleElement(bagWin)) {
-    const backpackTab = bagWin.querySelector<HTMLElement>('[data-bag-subtab="backpack"]');
-    if (backpackTab && isVisibleElement(backpackTab) && !backpackTab.classList.contains('active')) {
-      return {
-        key: `quest:${stageKey}:bagtab`,
-        element: backpackTab,
-        title: 'Switch to Backpack',
-        body: `Your ${toolDisplayName} is waiting in the main Backpack tab.`,
-        arrowTag: 'Backpack',
-        mode: 'quest',
-        preferredSide: 'left',
-        popoverAvoidEl: bagWin,
-        arrowSideOverride: 'bottom',
-        highlightTarget: true
-      };
-    }
-    const inlineStowBtn = bagWin.querySelector<HTMLElement>(`[data-stow-tool="${item.id}"]`);
-    if (isVisibleElement(inlineStowBtn)) {
-      return {
-        key: `quest:${stageKey}:inline_stow:${item.id}`,
-        element: inlineStowBtn,
-        title: `Clip ${toolDisplayName}`,
-        body: beltTipBody,
-        arrowTag: 'To Belt',
-        mode: 'quest',
-        preferredSide: 'left',
-        popoverAvoidEl: bagWin,
-        highlightTarget: true
-      };
-    }
-    const tileBtn = bagWin.querySelector<HTMLElement>(`[data-inspect-bag="${item.id}"]`);
-    if (isVisibleElement(tileBtn)) {
-      return {
-        key: `quest:${stageKey}:tile:${item.id}`,
-        element: tileBtn,
-        title: `Tap ${item.name}`,
-        body: 'Tap this tool and hit To Tool Belt — or open Character (C) → Belt to see all 7 slots.',
-        arrowTag: 'Tap Tool',
-        mode: 'quest',
-        preferredSide: 'left',
-        popoverAvoidEl: bagWin,
-        highlightTarget: true
-      };
-    }
+  // 4. Default entry: open Bag (I) to equip straight to Tool Belt (or Character if currently held in weapon hand)!
+  if (!bagItem && handItem) {
+    return makeOpenMenuTarget(
+      stageKey,
+      'character',
+      ctx.isMenuDockOpen,
+      `Open Character (C) → Belt to move ${toolDisplayName} from your weapon hand onto your Tool Belt.`
+    );
   }
-
-  // 4. Default entry: introduce Character (C) → Belt!
   return makeOpenMenuTarget(
     stageKey,
-    'character',
+    'inventory',
     ctx.isMenuDockOpen,
-    `Open Character (C) to see worn Gear and clip ${toolDisplayName} onto your 7-slot Tool Belt.`
+    `Open Bag (I) to equip ${toolDisplayName} onto your Tool Belt.`
   );
 }
 
@@ -717,10 +749,39 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         'starfall_practice_net',
         'fish_net',
         'Starfall Practice Net',
-        'Clip Old Reed’s Net here — 7 Belt slots hold Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes while your weapon stays ready.',
+        'Tap To Tool Belt to clip Old Reed’s Net onto your Tool Belt — next we’ll open your Tool Belt once to show all 7 slots!',
         ctx
       );
       if (target) return target;
+    }
+
+    if (sid === 'inspect_tool_belt') {
+      const charWin = ctx.getWindowEl('character');
+      if (charWin && isVisibleElement(charWin)) {
+        const beltTab = charWin.querySelector<HTMLElement>('[data-char-subtab="belt"]');
+        if (beltTab && isVisibleElement(beltTab) && !beltTab.classList.contains('active')) {
+          return {
+            key: `quest:${sid}:belttab`,
+            element: beltTab,
+            title: 'Open Your Tool Belt',
+            body: 'Your Practice Net is belted! Tap Belt to see your 7-slot Tool Belt and all its features.',
+            arrowTag: 'Belt Tab',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: charWin,
+            arrowSideOverride: 'bottom',
+            highlightTarget: true
+          };
+        }
+      } else {
+        const openChar = makeOpenMenuTarget(
+          sid,
+          'character',
+          ctx.isMenuDockOpen,
+          'Practice Net belted! Open Character (C) → Belt once to inspect all 7 Tool Belt slots and features.'
+        );
+        if (openChar) return openChar;
+      }
     }
 
     if (sid === 'equip_callum_hatchet' || sid === 'equip_pip_hatchet') {
@@ -729,7 +790,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         'starfall_practice_hatchet',
         'axe',
         'Starfall Practice Hatchet',
-        'Snap Callum’s Hatchet into the Axe slot — belted tools auto-draw whenever you tap shoals, trees, or ore veins.',
+        'Tap To Tool Belt right from Bag — your belted Hatchet auto-draws whenever you chop trees!',
         ctx
       );
       if (target) return target;
@@ -955,7 +1016,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         'starfall_practice_pickaxe',
         'pickaxe',
         'Starfall Practice Pickaxe',
-        'Clip Taggart’s Pickaxe into your Pickaxe slot — mainland Bronze, Iron, Mithril & Runite picks swap in right here.',
+        'Tap To Tool Belt right from Bag — your belted Pickaxe auto-draws whenever you mine ore veins!',
         ctx
       );
       if (target) return target;
@@ -1562,7 +1623,10 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     ctx.topOpenWindowEl &&
     isVisibleElement(ctx.topOpenWindowEl)
   ) {
-    const menuId = ctx.topOpenWindowId;
+    const isCharacterBeltActive =
+      ctx.topOpenWindowId === 'character' &&
+      Boolean(ctx.topOpenWindowEl.querySelector('[data-char-subtab="belt"]')?.classList.contains('active'));
+    const menuId = isCharacterBeltActive ? 'character_belt' : ctx.topOpenWindowId;
     const steps = STARFALL_MENU_TOURS[menuId];
     if (steps && steps.length > 0 && !ctx.dismissedMenuTours.has(menuId)) {
       const rawIdx = ctx.menuTourSteps.get(menuId) ?? 0;

@@ -861,12 +861,35 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       }
     });
 
+    const inspectBeltIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
+      (s) => s.id === 'inspect_tool_belt'
+    );
+    const fishIdx = QUEST_DEFINITIONS.quest_tut_03_grove_survival.stages.findIndex(
+      (s) => s.id === 'catch_grove_fish'
+    );
+    expect(inspectBeltIdx).toBe(equipNetIdx + 1);
+    expect(fishIdx).toBe(inspectBeltIdx + 1);
+
     const menuToggle = makeStubEl({ id: 'btn-menu-toggle', rect: { left: 1210, top: 8, width: 40, height: 34 } });
+    const dockBag = makeStubEl({ rect: { left: 900, top: 120, width: 64, height: 48 } });
     const dockChar = makeStubEl({ rect: { left: 900, top: 64, width: 64, height: 48 } });
+    const backpackTabActive = makeStubEl({ classes: ['active'] });
+    const netTile = makeStubEl({ rect: { left: 820, top: 200, width: 44, height: 44 } });
+    const axeTile = makeStubEl({ rect: { left: 870, top: 200, width: 44, height: 44 } });
     const beltTabInactive = makeStubEl({ classes: [] });
     const beltTabActive = makeStubEl({ classes: ['active'] });
     const equipNetBtn = makeStubEl({ rect: { left: 840, top: 240, width: 80, height: 26 } });
-    const equipAxeBtn = makeStubEl({ rect: { left: 840, top: 320, width: 80, height: 26 } });
+    const netSlotCard = makeStubEl({ rect: { left: 800, top: 180, width: 150, height: 74 } });
+    const rodSlotCard = makeStubEl({ rect: { left: 960, top: 180, width: 150, height: 74 } });
+    const removeNetBtn = makeStubEl({ rect: { left: 880, top: 230, width: 52, height: 22 } });
+    const bagWin = makeStubEl({
+      rect: { left: 780, top: 100, width: 340, height: 420 },
+      childrenBySelector: {
+        '[data-bag-subtab="backpack"]': [backpackTabActive],
+        '[data-inspect-bag="net_1"]': [netTile],
+        '[data-inspect-bag="axe_1"]': [axeTile]
+      }
+    });
     const charWinGear = makeStubEl({
       rect: { left: 780, top: 100, width: 360, height: 440 },
       childrenBySelector: { '[data-char-subtab="belt"]': [beltTabInactive] }
@@ -876,7 +899,9 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       childrenBySelector: {
         '[data-char-subtab="belt"]': [beltTabActive],
         '[data-belt-stow-item="net_1"]': [equipNetBtn],
-        '[data-belt-stow-item="axe_1"]': [equipAxeBtn]
+        '[data-belt-slot="fish_net"]': [netSlotCard],
+        '[data-belt-slot="fish_rod"]': [rodSlotCard],
+        '[data-belt-remove]': [removeNetBtn]
       }
     });
 
@@ -895,24 +920,63 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       isCutsceneActive: false
     };
 
-    // 1. Menu closed → points pulsing arrow at Menu (☰) introducing Character (C)
+    // 1. First tool (equip_reed_net): Menu closed → points pulsing arrow at Menu (☰) introducing Bag (I)
     installFakeDom({ byId: { 'btn-menu-toggle': menuToggle } });
     const tMenu = resolveStarfallCoachTarget(baseCtx);
     expect(tMenu?.element).toBe(menuToggle);
-    expect(tMenu?.title).toContain('Character');
+    expect(tMenu?.title).toContain('Bag');
 
-    // 2. Menu Dock open → points at Character button
+    // 2. Menu Dock open → points directly at Bag button
+    installFakeDom({
+      byId: { 'btn-menu-toggle': menuToggle },
+      bySelector: { '#menu-dock .dock-btn[data-modal="inventory"]': [dockBag] }
+    });
+    const tDockBag = resolveStarfallCoachTarget({ ...baseCtx, isMenuDockOpen: true });
+    expect(tDockBag?.element).toBe(dockBag);
+
+    // 3. Bag window open → points at Practice Net tile, then To Tool Belt inside its inspect tooltip!
+    installFakeDom({});
+    const tNetTile = resolveStarfallCoachTarget({
+      ...baseCtx,
+      topOpenWindowId: 'inventory',
+      topOpenWindowEl: bagWin as unknown as HTMLElement,
+      openWindowIds: new Set(['inventory']),
+      getWindowEl: (id) => (id === 'inventory' ? (bagWin as unknown as HTMLElement) : null)
+    });
+    expect(tNetTile?.element).toBe(netTile);
+    expect(tNetTile?.arrowTag).toBe('Tap Tool');
+
+    const stowBtn = makeStubEl({ rect: { left: 520, top: 260, width: 96, height: 28 } });
+    installFakeDom({
+      bySelector: { '.equip-stat-tooltip [data-stow-tool="net_1"]': [stowBtn] }
+    });
+    const tStowNet = resolveStarfallCoachTarget(baseCtx);
+    expect(tStowNet?.element).toBe(stowBtn);
+    expect(tStowNet?.arrowTag).toBe('To Belt');
+
+    // 4. Right after belting Reed's Net -> inspect_tool_belt guides Menu -> Character (C) -> Belt tab ONCE!
+    const inspectBeltPlayer = makeTutorialPlayer({
+      ...player,
+      quests: {
+        ...player.quests,
+        quest_tut_03_grove_survival: { status: 'in_progress', stage: inspectBeltIdx }
+      }
+    });
     installFakeDom({
       byId: { 'btn-menu-toggle': menuToggle },
       bySelector: { '#menu-dock .dock-btn[data-modal="character"]': [dockChar] }
     });
-    const tDock = resolveStarfallCoachTarget({ ...baseCtx, isMenuDockOpen: true });
-    expect(tDock?.element).toBe(dockChar);
+    const tInspectCharDock = resolveStarfallCoachTarget({
+      ...baseCtx,
+      player: inspectBeltPlayer,
+      isMenuDockOpen: true
+    });
+    expect(tInspectCharDock?.element).toBe(dockChar);
 
-    // 3. Character window open on Gear tab → points at Belt tab
     installFakeDom({});
     const tBeltTab = resolveStarfallCoachTarget({
       ...baseCtx,
+      player: inspectBeltPlayer,
       topOpenWindowId: 'character',
       topOpenWindowEl: charWinGear as unknown as HTMLElement,
       openWindowIds: new Set(['character']),
@@ -921,18 +985,51 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(tBeltTab?.element).toBe(beltTabInactive);
     expect(tBeltTab?.arrowTag).toBe('Belt Tab');
 
-    // 4. Character window on Belt tab → points directly at Equip Net button on the Cast Net card!
-    const tEquipNet = resolveStarfallCoachTarget({
+    // 5. Opening Belt tab completes inspect_tool_belt (now on catch_grove_fish) & launches the 3-step Tool Belt feature tour!
+    const fishPlayer = makeTutorialPlayer({
+      ...player,
+      quests: {
+        ...player.quests,
+        quest_tut_03_grove_survival: { status: 'in_progress', stage: fishIdx }
+      }
+    });
+    const beltTourStep0 = resolveStarfallCoachTarget({
       ...baseCtx,
+      player: fishPlayer,
       topOpenWindowId: 'character',
       topOpenWindowEl: charWinBelt as unknown as HTMLElement,
       openWindowIds: new Set(['character']),
       getWindowEl: (id) => (id === 'character' ? (charWinBelt as unknown as HTMLElement) : null)
     });
-    expect(tEquipNet?.element).toBe(equipNetBtn);
-    expect(tEquipNet?.arrowTag).toBe('Equip');
+    expect(beltTourStep0?.mode).toBe('tour');
+    expect(beltTourStep0?.tourMeta).toEqual({ menuId: 'character_belt', stepIndex: 0, stepCount: 3 });
+    expect(beltTourStep0?.element).toBe(netSlotCard);
 
-    // 5. Forester Callum's hatchet stage (equip_callum_hatchet) shifts arrow straight to Equip Hatchet in the Belt tab!
+    const beltTourStep1 = resolveStarfallCoachTarget({
+      ...baseCtx,
+      player: fishPlayer,
+      topOpenWindowId: 'character',
+      topOpenWindowEl: charWinBelt as unknown as HTMLElement,
+      openWindowIds: new Set(['character']),
+      getWindowEl: (id) => (id === 'character' ? (charWinBelt as unknown as HTMLElement) : null),
+      menuTourSteps: new Map([['character_belt', 1]])
+    });
+    expect(beltTourStep1?.element).toBe(rodSlotCard);
+    expect(beltTourStep1?.tourMeta?.stepIndex).toBe(1);
+
+    const beltTourStep2 = resolveStarfallCoachTarget({
+      ...baseCtx,
+      player: fishPlayer,
+      topOpenWindowId: 'character',
+      topOpenWindowEl: charWinBelt as unknown as HTMLElement,
+      openWindowIds: new Set(['character']),
+      getWindowEl: (id) => (id === 'character' ? (charWinBelt as unknown as HTMLElement) : null),
+      menuTourSteps: new Map([['character_belt', 2]])
+    });
+    expect(beltTourStep2?.element).toBe(removeNetBtn);
+    expect(beltTourStep2?.tourMeta?.stepIndex).toBe(2);
+
+    // 6. Forester Callum's hatchet (2nd tool) guides straight through Bag -> Tap Hatchet (no Character Belt tour!)
     const hatchetPlayer = makeTutorialPlayer({
       ...player,
       quests: {
@@ -940,24 +1037,34 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
         quest_tut_03_grove_survival: { status: 'in_progress', stage: equipHatchetIdx }
       }
     });
-    const tEquipAxe = resolveStarfallCoachTarget({
+    installFakeDom({
+      byId: { 'btn-menu-toggle': menuToggle },
+      bySelector: { '#menu-dock .dock-btn[data-modal="inventory"]': [dockBag] }
+    });
+    expect(resolveStarfallCoachTarget({ ...baseCtx, player: hatchetPlayer, isMenuDockOpen: true })?.element).toBe(
+      dockBag
+    );
+    installFakeDom({});
+    const tAxeTile = resolveStarfallCoachTarget({
       ...baseCtx,
       player: hatchetPlayer,
+      topOpenWindowId: 'inventory',
+      topOpenWindowEl: bagWin as unknown as HTMLElement,
+      openWindowIds: new Set(['inventory']),
+      getWindowEl: (id) => (id === 'inventory' ? (bagWin as unknown as HTMLElement) : null)
+    });
+    expect(tAxeTile?.element).toBe(axeTile);
+
+    // 7. Smart fallback: if Character -> Belt is already open while belting Net, still points straight at Equip Net!
+    const tEquipNetFallback = resolveStarfallCoachTarget({
+      ...baseCtx,
       topOpenWindowId: 'character',
       topOpenWindowEl: charWinBelt as unknown as HTMLElement,
       openWindowIds: new Set(['character']),
       getWindowEl: (id) => (id === 'character' ? (charWinBelt as unknown as HTMLElement) : null)
     });
-    expect(tEquipAxe?.element).toBe(equipAxeBtn);
-
-    // 6. Smart Bag fallback: if player opened Bag inspect tooltip instead, points straight at To Tool Belt!
-    const stowBtn = makeStubEl({ rect: { left: 520, top: 260, width: 96, height: 28 } });
-    installFakeDom({
-      bySelector: { '.equip-stat-tooltip [data-stow-tool="net_1"]': [stowBtn] }
-    });
-    const tStowFallback = resolveStarfallCoachTarget(baseCtx);
-    expect(tStowFallback?.element).toBe(stowBtn);
-    expect(tStowFallback?.arrowTag).toBe('To Belt');
+    expect(tEquipNetFallback?.element).toBe(equipNetBtn);
+    expect(tEquipNetFallback?.arrowTag).toBe('Equip');
   });
 
   it('guides Resource Pouches inspection, Q/E Quickslot food binding, and Taggart Pickaxe belting', () => {

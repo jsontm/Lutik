@@ -203,6 +203,10 @@ export type QuestStageObjective =
       targetName: string;
     }
   | {
+      kind: 'open_tool_belt_tab';
+      targetName: string;
+    }
+  | {
       kind: 'open_quest_journal';
       targetName: string;
     }
@@ -4323,22 +4327,32 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Twisted my knee hauling creels out of that violet surge, and with Voss’s ferry crew stuck on shore Pip’s camp kettle is bone dry! I tucked my lucky Practice Net into your Backpack—clip it onto Character (C) → Belt so you can haul fresh perch without stowing your weapon.',
+        'Twisted my knee hauling creels out of that violet surge, and with Voss’s ferry crew stuck on shore Pip’s camp kettle is bone dry! I tucked my lucky Practice Net into your Bag—equip it to your Tool Belt from Bag (I) so you can haul fresh perch without stowing your weapon.',
       acceptLabel: 'Take Old Reed’s Practice Net',
       acceptedReply:
-        'My Net is in your Backpack! Open Character (C) → Belt to see your 7 Tool Belt slots, clip the Net on, and haul 4 fresh fish off my pier for tonight’s supper.'
+        'My Net is in your Bag! Open Bag (I), tap Starfall Practice Net, and hit To Tool Belt — then peek at Character (C) → Belt once to see all 7 Tool Belt slots before casting off my pier!'
     },
     stages: [
       {
         id: 'equip_reed_net',
         journalEntry:
-          'Old Reed wrenched his knee in the gale and loaned me his Starfall Practice Net so Pip’s camp kitchen gets fresh perch. Open Character (C) → Belt and clip it into the Cast Net slot.',
-        objectiveLabel: 'Equip Net in Character (C) → Belt',
+          'Old Reed wrenched his knee in the gale and loaned me his Starfall Practice Net so Pip’s camp kitchen gets fresh perch. Open Bag (I), tap Starfall Practice Net, and hit To Tool Belt.',
+        objectiveLabel: 'Equip Net to Tool Belt from Bag (I)',
         objective: {
           kind: 'equip_item',
           itemTemplateId: 'starfall_practice_net',
           requireToolBelt: true,
           targetName: 'Starfall Practice Net'
+        }
+      },
+      {
+        id: 'inspect_tool_belt',
+        journalEntry:
+          'Reed’s Practice Net snapped right onto my Tool Belt! Open Character (C) → Belt once to see all 7 gathering tool slots and features before casting off the pier.',
+        objectiveLabel: 'Inspect Tool Belt (Character → Belt)',
+        objective: {
+          kind: 'open_tool_belt_tab',
+          targetName: 'Tool Belt'
         }
       },
       {
@@ -4363,14 +4377,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_woodsman',
           buttonLabel: 'Offer Callum a hand with dry oak',
           npcReply:
-            'A wind-snapped oak bough punched right through my woodshed and soaked every split cord inside! I tucked my Practice Hatchet into your Backpack—clip it onto your Tool Belt’s Axe slot and split 4 dry Oak Logs before Pip’s coals die!'
+            'A wind-snapped oak bough punched right through my woodshed and soaked every split cord inside! I tucked my Practice Hatchet into your Bag—equip it to your Tool Belt right from Bag (I) and split 4 dry Oak Logs before Pip’s coals die!'
         }
       },
       {
         id: 'equip_callum_hatchet',
         journalEntry:
-          'Forester Callum loaned me his Starfall Practice Hatchet so we can replace his soaked cordwood! Open Character (C) → Belt and clip it into my Woodcutting Axe slot.',
-        objectiveLabel: 'Equip Hatchet in Character → Belt',
+          'Forester Callum loaned me his Starfall Practice Hatchet so we can replace his soaked cordwood! Open Bag (I), tap Starfall Practice Hatchet, and hit To Tool Belt.',
+        objectiveLabel: 'Equip Hatchet to Tool Belt from Bag',
         objective: {
           kind: 'equip_item',
           itemTemplateId: 'starfall_practice_hatchet',
@@ -4492,17 +4506,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Storm dropped loose shale square onto my ore-cart axle—YET look what it split open in the cliff face: the purest ribbon of Starfall Copper in ten winters! Clip my spare Practice Pickaxe onto your Tool Belt and chip 6 Copper Ore free before rain washes mud back over it!',
+        'Storm dropped loose shale square onto my ore-cart axle—YET look what it split open in the cliff face: the purest ribbon of Starfall Copper in ten winters! Equip my spare Practice Pickaxe to your Tool Belt from Bag (I) and chip 6 Copper Ore free before rain washes mud back over it!',
       acceptLabel: 'Take Taggart’s Pickaxe & Mine Copper',
       acceptedReply:
-        'Pickaxe is in your Backpack! Clip it onto Character (C) → Belt, then chip 6 chunks of virgin Copper Ore off that fresh quarry wall.'
+        'Pickaxe is in your Bag! Open Bag (I), tap Starfall Practice Pickaxe, and hit To Tool Belt — then chip 6 chunks of virgin Copper Ore off that fresh quarry wall.'
     },
     stages: [
       {
         id: 'equip_taggart_pickaxe',
         journalEntry:
-          'Prospector Taggart is stuck splinting his broken cart axle and loaned me his Practice Pickaxe so the newly exposed copper vein doesn’t get buried. Open Character (C) → Belt and clip it into my Pickaxe slot.',
-        objectiveLabel: 'Equip Pickaxe in Character → Belt',
+          'Prospector Taggart is stuck splinting his broken cart axle and loaned me his Practice Pickaxe so the newly exposed copper vein doesn’t get buried. Open Bag (I), tap Starfall Practice Pickaxe, and hit To Tool Belt.',
+        objectiveLabel: 'Equip Pickaxe to Tool Belt from Bag',
         objective: {
           kind: 'equip_item',
           itemTemplateId: 'starfall_practice_pickaxe',
@@ -6209,6 +6223,7 @@ export type QuestWorldEvent =
   | { kind: 'skill_guide_opened' }
   | { kind: 'world_map_opened' }
   | { kind: 'pouch_tab_opened' }
+  | { kind: 'tool_belt_tab_opened' }
   | { kind: 'quest_journal_opened' }
   | { kind: 'quick_consumable_bound'; itemTemplateId: string }
   | { kind: 'item_used'; itemTemplateId: string }
@@ -6378,6 +6393,10 @@ export function applyQuestEvent(
       targetCount = 1;
       targetLabel = obj.targetName;
     } else if (event.kind === 'pouch_tab_opened' && obj.kind === 'open_pouch_tab') {
+      matched = true;
+      targetCount = 1;
+      targetLabel = obj.targetName;
+    } else if (event.kind === 'tool_belt_tab_opened' && obj.kind === 'open_tool_belt_tab') {
       matched = true;
       targetCount = 1;
       targetLabel = obj.targetName;

@@ -279,13 +279,18 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(reedNet).toBeTruthy();
     expect(hero.inventory.some((i) => i.templateId === 'starfall_practice_hatchet')).toBe(false);
 
-    // Stage 0 -> 1: Clip Old Reed's Practice Net onto the Tool Belt (Cast Net slot)
+    // Stage 0 -> 1: Clip Old Reed's Practice Net onto the Tool Belt from Bag (Cast Net slot)
     t += 100;
     world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: reedNet!.id }, t);
     expect(hero.toolBelt?.fish_net?.templateId).toBe('starfall_practice_net');
     expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(1);
 
-    // Stage 1 -> 2: Catch 4 fish off Old Reed's Waterfall Pond Pier
+    // Stage 1 -> 2: First-time Tool Belt feature inspection (Character -> Belt)
+    t += 100;
+    world.handleMessage(hero.id, { type: 'tutorial_tool_belt_opened' }, t);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(2);
+
+    // Stage 2 -> 3: Catch 4 fish off Old Reed's Waterfall Pond Pier
     const fishNode = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tut_fish_net_1')!;
     hero.x = fishNode.x + 1;
     hero.y = fishNode.y;
@@ -303,23 +308,23 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       );
       tickFor(3, 50);
     }
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(2);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(3);
 
-    // Stage 2 -> 3: Hike north to Whispering Timber Copse & speak with Forester Callum -> receives Practice Hatchet!
+    // Stage 3 -> 4: Hike north to Whispering Timber Copse & speak with Forester Callum -> receives Practice Hatchet!
     hero.x = callum.x;
     hero.y = callum.y + 1;
     talkAndAdvance(callum.id, 'quest_tut_03_grove_survival', 'advance_quest');
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(3);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(4);
     const callumHatchet = hero.inventory.find((i) => i.templateId === 'starfall_practice_hatchet');
     expect(callumHatchet).toBeTruthy();
 
-    // Stage 3 -> 4: Clip Callum's Practice Hatchet onto the Tool Belt (Woodcutting Axe slot)
+    // Stage 4 -> 5: Clip Callum's Practice Hatchet straight from Bag -> moves directly to chopping (no second Tool Belt tour!)
     t += 100;
     world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: callumHatchet!.id }, t);
     expect(hero.toolBelt?.axe?.templateId).toBe('starfall_practice_hatchet');
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(4);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(5);
 
-    // Stage 4 -> 5: Chop 4 Oak Logs in Forester Callum's Whispering Timber Copse
+    // Stage 5 -> 6: Chop 4 Oak Logs in Forester Callum's Whispering Timber Copse
     const groveOaks = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'tree').slice(0, 4);
     expect(groveOaks.length).toBe(4);
     for (const oak of groveOaks) {
@@ -332,20 +337,20 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
         world.tick(t);
       }
     }
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(5);
-
-    // Stage 5 -> 6: Open Bag → Pouches to inspect auto-packed Fish & Oak Logs
-    t += 100;
-    world.handleMessage(hero.id, { type: 'tutorial_pouch_tab_opened' }, t);
     expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(6);
 
-    // Stage 6 -> 7: Cross southeast to Pip's Lakeside Hearth Camp & speak with Pip the Camp Cook
+    // Stage 6 -> 7: Open Bag → Pouches to inspect auto-packed Fish & Oak Logs
+    t += 100;
+    world.handleMessage(hero.id, { type: 'tutorial_pouch_tab_opened' }, t);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(7);
+
+    // Stage 7 -> 8: Cross southeast to Pip's Lakeside Hearth Camp & speak with Pip the Camp Cook
     hero.x = pip.x;
     hero.y = pip.y + 1;
     talkAndAdvance(pip.id, 'quest_tut_03_grove_survival', 'advance_quest');
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(7);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(8);
 
-    // Stage 7 -> 8: Cook 2 Grilled Perch at Pip's Hearthside Kitchen (timed AFK batch!)
+    // Stage 8 -> 9: Cook 2 Grilled Perch at Pip's Hearthside Kitchen (timed AFK batch!)
     const hearth = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'campfire_tutorial_grove')!;
     hero.x = hearth.x;
     hero.y = hearth.y + 1;
@@ -357,15 +362,15 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       t = hero.skillAnimUntil + 20;
       world.tick(t);
     }
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(8);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(9);
 
-    // Stage 8 -> 9: Bind Grilled Perch to Food Quickslot Q (MP Quickslot E stays empty until Ch. 5!)
+    // Stage 9 -> 10: Bind Grilled Perch to Food Quickslot Q (MP Quickslot E stays empty until Ch. 5!)
     t += 100;
     world.handleMessage(hero.id, { type: 'set_quick_consumables', slots: ['grilled_perch', ''] }, t);
     expect(hero.quickConsumables).toEqual(['grilled_perch', '']);
-    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(9);
+    expect(hero.quests?.['quest_tut_03_grove_survival']?.stage).toBe(10);
 
-    // Stage 9 -> complete: Report back to Pip
+    // Stage 10 -> complete: Report back to Pip
     hero.x = pip.x;
     hero.y = pip.y + 1;
     talkAndAdvance(pip.id, 'quest_tut_03_grove_survival', 'advance_quest');
