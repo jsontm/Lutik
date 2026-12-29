@@ -7441,7 +7441,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
       if (subtabBtn?.dataset.bagSubtab === 'pouches') {
         network.send({ type: 'tutorial_pouch_tab_opened' });
         scheduleTutorialArrowSync(true);
-      } else if (target?.closest('[data-inspect-bag], [data-bag-subtab], [data-equip], [data-stow-tool], [data-bind-quick], [data-unbind-quick], [data-quick-focus], [data-use]')) {
+      } else if (target?.closest('[data-inspect-bag], [data-inspect-ghost-quick], [data-bag-subtab], [data-equip], [data-stow-tool], [data-bind-quick], [data-unbind-quick], [data-use]')) {
         scheduleTutorialArrowSync(true);
       }
     });

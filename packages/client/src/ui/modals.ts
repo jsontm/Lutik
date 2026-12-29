@@ -2461,64 +2461,14 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     return;
   }
 
-  const renderQuickbarSlotHtml = (slotIdx: 0 | 1): string => {
-    const isQ = slotIdx === 0;
-    const keyChar = isQ ? 'Q' : 'E';
-    const roleLabel = isQ ? 'Food (HP)' : 'Mana (MP)';
-    const boundTplId = isQ ? slotQ : slotE;
-    const tpl = boundTplId ? ITEM_TEMPLATES[boundTplId] : null;
-    const qty = boundTplId ? getConsumableQuantity(player, boundTplId) : 0;
-    const slotCls = isQ ? 'is-slot-q' : 'is-slot-e';
-    const keyCls = isQ ? 'is-q' : 'is-e';
-    if (!tpl) {
-      return `
-        <div class="bag-quick-slot ${slotCls} is-empty">
-          <div class="bag-quick-slot-main">
-            <span class="bag-quick-icon-wrap is-empty">
-              <span class="bag-quick-key ${keyCls}">${keyChar}</span>
-            </span>
-            <span class="bag-quick-meta">
-              <span class="bag-quick-name">${roleLabel}</span>
-              <span class="bag-quick-sub">Empty</span>
-            </span>
-          </div>
-        </div>`;
-    }
-    const bagMatch = player.inventory.find((it) => it.templateId === boundTplId);
-    return `
-      <div class="bag-quick-slot ${slotCls} is-bound${qty <= 0 ? ' is-out-of-stock' : ''}">
-        <button
-          type="button"
-          class="bag-quick-slot-main"
-          data-quick-focus="${slotIdx}"
-          ${bagMatch ? `data-quick-focus-item="${bagMatch.id}"` : ''}
-          title="${esc(tpl.name)} bound to ${keyChar} (${qty} in bag)"
-        >
-          <span class="bag-quick-icon-wrap ${keyCls}">
-            <img src="${getItemSpriteDataUrl(boundTplId)}" alt="" class="bag-quick-sprite" draggable="false" />
-            <span class="bag-quick-key ${keyCls}">${keyChar}</span>
-          </span>
-          <span class="bag-quick-meta">
-            <span class="bag-quick-name">${esc(tpl.name)}</span>
-            <span class="bag-quick-sub">${qty > 0 ? `×${qty} • Bar` : '×0 • Empty'}</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          class="bag-quick-unbind-btn"
-          data-unbind-quick="${slotIdx}"
-          title="Remove ${esc(tpl.name)} from ${keyChar} quickslot"
-          aria-label="Remove ${esc(tpl.name)} from ${keyChar} quickslot"
-        >✕</button>
-      </div>`;
+  const getOutOfStockGhostTemplates = (visibleItems: readonly ItemInstance[], hasFilter: boolean) => {
+    if (hasFilter) return { ghostQ: null as ItemTemplate | null, ghostE: null as ItemTemplate | null };
+    const hasQInBag = Boolean(slotQ && visibleItems.some((it) => it.kind === 'consumable' && it.templateId === slotQ));
+    const hasEInBag = Boolean(slotE && visibleItems.some((it) => it.kind === 'consumable' && it.templateId === slotE));
+    const ghostQ = slotQ && !hasQInBag && ITEM_TEMPLATES[slotQ] ? ITEM_TEMPLATES[slotQ] : null;
+    const ghostE = slotE && !hasEInBag && ITEM_TEMPLATES[slotE] ? ITEM_TEMPLATES[slotE] : null;
+    return { ghostQ, ghostE };
   };
-
-  const bagQuickbarDockHtml = `
-    <div class="bag-quickbar-dock" role="region" aria-label="Quickbar Slots Q and E">
-      ${renderQuickbarSlotHtml(0)}
-      ${renderQuickbarSlotHtml(1)}
-    </div>
-  `;
 
   if (compactPhone) {
     const openCompactBagTooltip = (item: ItemInstance, anchorEl: HTMLElement): void => {
@@ -2739,48 +2689,133 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       player.inventory.filter((it) => matchesBagItem(it, true)),
       [slotQ, slotE]
     );
+    const { ghostQ, ghostE } = getOutOfStockGhostTemplates(visibleBagItems, hasBagFilter);
+
+    const openCompactGhostQuickTooltip = (slotIdx: 0 | 1, tpl: ItemTemplate, anchorEl: HTMLElement): void => {
+      const isQ = slotIdx === 0;
+      const keyChar = isQ ? 'Q' : 'E';
+      const roleLabel = isQ ? 'Food (HP)' : 'Mana (MP)';
+      const borderColor = isQ ? '#f5b942' : '#38bdf8';
+      const ghostRarity: Rarity = tpl.defaultRarity ?? 'common';
+      const r = RARITY_TABLE[ghostRarity];
+      const html = `
+        <div class="equip-tooltip-head">
+          ${renderItemIconTile(tpl.id, ghostRarity, { compact: true, viewerClassId: player.classId })}
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${r.color}">${esc(tpl.name)} ×0</strong>
+              <button type="button" class="equip-tooltip-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="quick-bound-pill ${isQ ? 'is-q' : 'is-e'}">${keyChar} · Quickbar</span>
+              <span class="item-rarity-pill" style="color:#fca5a5;">Out of Stock</span>
+            </div>
+          </div>
+        </div>
+        <div class="equip-tooltip-stats">You have none left in your bag, but this item is still slotted on your ${roleLabel} Quickbar (${keyChar}).</div>
+        <div class="equip-tooltip-actions">
+          <button type="button" class="btn-secondary btn-xs btn-bind-slot is-bound" data-unbind-ghost-quick="${slotIdx}">Unbind (${keyChar})</button>
+        </div>
+      `;
+      modalUiState.inspectedQuestPouchId = null;
+      modalUiState.inspectedPouchItemKey = null;
+      modalUiState.inspectedBagItemId = null;
+      mountAnchoredTooltip({
+        owner: 'inventory',
+        key: `ghost-quick:${slotIdx}`,
+        anchorEl,
+        html,
+        borderColor,
+        preferredSide: 'left',
+        ariaLabel: `${tpl.name} (${keyChar} Quickslot, out of stock)`,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
+            dismissEquipTooltip('inventory');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-unbind-ghost-quick]')?.addEventListener('click', () => {
+            const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), slotIdx, '');
+            dismissEquipTooltip('inventory');
+            ctx.send({ type: 'set_quick_consumables', slots: next });
+          });
+        }
+      });
+    };
+
+    const renderGhostTileHtml = (slotIdx: 0 | 1, tpl: ItemTemplate): string => {
+      const isQ = slotIdx === 0;
+      const keyChar = isQ ? 'Q' : 'E';
+      const boundTileCls = isQ ? ' is-quick-bound-q is-quick-ghost' : ' is-quick-bound-e is-quick-ghost';
+      const baseBorderColor = isQ ? '#f5b942' : '#38bdf8';
+      const isSel = modalUiState.activeEquipTooltipOwner === 'inventory' && modalUiState.activeEquipTooltipKey === `ghost-quick:${slotIdx}`;
+      return `
+        <button
+          type="button"
+          class="compact-icon-tile${boundTileCls}${isSel ? ' is-selected' : ''}"
+          data-inspect-ghost-quick="${slotIdx}"
+          data-tt-anchor="1"
+          data-tt-owner="inventory"
+          data-base-border-color="${baseBorderColor}"
+          style="border-color:${isSel ? '#ffe07d' : baseBorderColor};"
+          title="${esc(tpl.name)} • Bound to ${keyChar} (×0 — Tap to Unbind)"
+          aria-label="${esc(tpl.name)}, bound to ${keyChar}, out of stock"
+        >
+          <img src="${getItemSpriteDataUrl(tpl.id)}" alt="" class="item-sprite-img" draggable="false" />
+          <span class="compact-tile-key ${isQ ? 'is-q' : 'is-e'}">${keyChar}</span>
+          <span class="compact-tile-qty is-zero">×0</span>
+        </button>`;
+    };
+
+    const renderRealTileHtml = (item: ItemInstance): string => {
+      const r = RARITY_TABLE[item.rarity];
+      const clsMeta = getItemClassBadgeMeta(item);
+      const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
+      const boundKey =
+        slotRole === 'food_hp' && slotQ === item.templateId
+          ? 'Q'
+          : slotRole === 'mp_potion' && slotE === item.templateId
+            ? 'E'
+            : '';
+      const boundTileCls = boundKey === 'Q' ? ' is-quick-bound-q' : boundKey === 'E' ? ' is-quick-bound-e' : '';
+      const baseBorderColor = boundKey === 'Q' ? '#f5b942' : boundKey === 'E' ? '#38bdf8' : r.color;
+      const equipCheck = checkItemEquipRequirements(player, item);
+      const reqFail = equipCheck.isEquippable && !equipCheck.ok;
+      const isSel = modalUiState.inspectedBagItemId === item.id && modalUiState.activeEquipTooltipOwner === 'inventory';
+      return `
+        <button
+          type="button"
+          class="compact-icon-tile${boundTileCls}${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
+          data-inspect-bag="${item.id}"
+          data-tt-anchor="1"
+          data-tt-owner="inventory"
+          data-base-border-color="${baseBorderColor}"
+          style="border-color:${isSel ? '#ffe07d' : baseBorderColor};"
+          title="${esc(item.name)} • ${esc(clsMeta.label)}${boundKey ? ` • Bound to ${boundKey}` : ''}${item.locked ? ' (Locked)' : ''}"
+          aria-label="${esc(item.name)} (${esc(clsMeta.label)})${boundKey ? `, bound to ${boundKey}` : ''}"
+        >
+          <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+          ${boundKey ? `<span class="compact-tile-key ${boundKey === 'Q' ? 'is-q' : 'is-e'}">${boundKey}</span>` : reqFail ? `<span class="compact-tile-warn">!</span>` : ''}
+          ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
+          ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+          ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
+        </button>`;
+    };
+
+    const qRealItems = visibleBagItems.filter((it) => it.kind === 'consumable' && slotQ && it.templateId === slotQ);
+    const eRealItems = visibleBagItems.filter((it) => it.kind === 'consumable' && slotE && it.templateId === slotE);
+    const otherRealItems = visibleBagItems.filter((it) => !qRealItems.includes(it) && !eRealItems.includes(it));
+
+    const orderedTilesList: string[] = [
+      ...(qRealItems.length > 0 ? qRealItems.map(renderRealTileHtml) : ghostQ ? [renderGhostTileHtml(0, ghostQ)] : []),
+      ...(eRealItems.length > 0 ? eRealItems.map(renderRealTileHtml) : ghostE ? [renderGhostTileHtml(1, ghostE)] : []),
+      ...otherRealItems.map(renderRealTileHtml)
+    ];
 
     const bagTilesHtml =
-      player.inventory.length === 0
+      player.inventory.length === 0 && orderedTilesList.length === 0
         ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">Your bag is empty.</p>'
-        : visibleBagItems.length === 0
+        : orderedTilesList.length === 0
           ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">No items match the current search or rarity filter.</p>'
-          : `<div class="compact-icon-grid">${visibleBagItems
-              .map((item) => {
-                const r = RARITY_TABLE[item.rarity];
-                const clsMeta = getItemClassBadgeMeta(item);
-                const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
-                const boundKey =
-                  slotRole === 'food_hp' && slotQ === item.templateId
-                    ? 'Q'
-                    : slotRole === 'mp_potion' && slotE === item.templateId
-                      ? 'E'
-                      : '';
-                const boundTileCls = boundKey === 'Q' ? ' is-quick-bound-q' : boundKey === 'E' ? ' is-quick-bound-e' : '';
-                const baseBorderColor = boundKey === 'Q' ? '#f5b942' : boundKey === 'E' ? '#38bdf8' : r.color;
-                const equipCheck = checkItemEquipRequirements(player, item);
-                const reqFail = equipCheck.isEquippable && !equipCheck.ok;
-                const isSel = modalUiState.inspectedBagItemId === item.id && modalUiState.activeEquipTooltipOwner === 'inventory';
-                return `
-                  <button
-                    type="button"
-                    class="compact-icon-tile${boundTileCls}${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
-                    data-inspect-bag="${item.id}"
-                    data-tt-anchor="1"
-                    data-tt-owner="inventory"
-                    data-base-border-color="${baseBorderColor}"
-                    style="border-color:${isSel ? '#ffe07d' : baseBorderColor};"
-                    title="${esc(item.name)} • ${esc(clsMeta.label)}${boundKey ? ` • Bound to ${boundKey}` : ''}${item.locked ? ' (Locked)' : ''}"
-                    aria-label="${esc(item.name)} (${esc(clsMeta.label)})${boundKey ? `, bound to ${boundKey}` : ''}"
-                  >
-                    <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
-                    ${boundKey ? `<span class="compact-tile-key ${boundKey === 'Q' ? 'is-q' : 'is-e'}">${boundKey}</span>` : reqFail ? `<span class="compact-tile-warn">!</span>` : ''}
-                    ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
-                    ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
-                    ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
-                  </button>`;
-              })
-              .join('')}</div>`;
+          : `<div class="compact-icon-grid">${orderedTilesList.join('')}</div>`;
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
@@ -2801,7 +2836,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
       ${bagFilterBarHtml}
-      ${bagQuickbarDockHtml}
       ${bagTilesHtml}
     `;
 
@@ -2819,12 +2853,36 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       });
     });
 
-    // Re-sync live tooltip after inventory snapshot update (e.g. Lock toggle or Bind Q/E)
-    if (modalUiState.activeEquipTooltipOwner === 'inventory' && modalUiState.inspectedBagItemId) {
-      const live = player.inventory.find((i) => i.id === modalUiState.inspectedBagItemId);
-      const anchor = live ? container.querySelector<HTMLButtonElement>(`[data-inspect-bag="${live.id}"]`) : null;
-      if (live && anchor) openCompactBagTooltip(live, anchor);
-      else dismissEquipTooltip('inventory');
+    container.querySelectorAll<HTMLButtonElement>('[data-inspect-ghost-quick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slotIdx = Number(btn.dataset.inspectGhostQuick) as 0 | 1;
+        const tpl = slotIdx === 0 ? ghostQ : ghostE;
+        if (!tpl) return;
+        if (
+          modalUiState.activeEquipTooltipOwner === 'inventory' &&
+          modalUiState.activeEquipTooltipKey === `ghost-quick:${slotIdx}`
+        ) {
+          dismissEquipTooltip('inventory');
+          return;
+        }
+        openCompactGhostQuickTooltip(slotIdx, tpl, btn);
+      });
+    });
+
+    // Re-sync live tooltip after inventory snapshot update (e.g. Lock toggle or Bind/Unbind Q/E)
+    if (modalUiState.activeEquipTooltipOwner === 'inventory') {
+      if (modalUiState.inspectedBagItemId) {
+        const live = player.inventory.find((i) => i.id === modalUiState.inspectedBagItemId);
+        const anchor = live ? container.querySelector<HTMLButtonElement>(`[data-inspect-bag="${live.id}"]`) : null;
+        if (live && anchor) openCompactBagTooltip(live, anchor);
+        else dismissEquipTooltip('inventory');
+      } else if (modalUiState.activeEquipTooltipKey?.startsWith('ghost-quick:')) {
+        const slotIdx = Number(modalUiState.activeEquipTooltipKey.slice('ghost-quick:'.length)) as 0 | 1;
+        const tpl = slotIdx === 0 ? ghostQ : ghostE;
+        const anchor = tpl ? container.querySelector<HTMLButtonElement>(`[data-inspect-ghost-quick="${slotIdx}"]`) : null;
+        if (tpl && anchor) openCompactGhostQuickTooltip(slotIdx, tpl, anchor);
+        else dismissEquipTooltip('inventory');
+      }
     }
   } else {
     const hasBagFilter = Boolean(bagQuery || modalUiState.bagRarityFilter !== 'all');
@@ -2862,114 +2920,152 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       player.inventory.filter((it) => matchesBagItem(it, true)),
       [slotQ, slotE]
     );
+    const { ghostQ, ghostE } = getOutOfStockGhostTemplates(visibleBagItems, hasBagFilter);
+
+    const renderGhostCardHtml = (slotIdx: 0 | 1, tpl: ItemTemplate): string => {
+      const isQ = slotIdx === 0;
+      const keyChar = isQ ? 'Q' : 'E';
+      const roleLabel = isQ ? 'Food (HP)' : 'Mana (MP)';
+      const ghostRarity: Rarity = tpl.defaultRarity ?? 'common';
+      const r = RARITY_TABLE[ghostRarity];
+      const boundCardCls = isQ ? ' is-quick-bound-q is-quick-ghost' : ' is-quick-bound-e is-quick-ghost';
+      return `
+        <div class="item-card item-card-with-sprite${boundCardCls}" data-ghost-quick-card="${slotIdx}">
+          ${renderItemIconTile(tpl.id, ghostRarity, { viewerClassId: player.classId })}
+          <div class="item-card-content">
+            <div class="item-card-top">
+              <span class="item-name" style="color: ${r.color}">${esc(tpl.name)} ×0</span>
+              <span class="item-card-pills">
+                <span class="quick-bound-pill ${isQ ? 'is-q' : 'is-e'}">${keyChar} · Quickbar</span>
+                <span class="item-rarity-pill" style="color:#fca5a5;">Out of Stock</span>
+              </span>
+            </div>
+            <div class="item-stats-line">None left in your bag — still slotted on your ${roleLabel} Quickbar (${keyChar}).</div>
+            <div class="item-actions">
+              <button type="button" class="btn-secondary btn-bind-slot is-bound" data-unbind-quick="${slotIdx}">Unbind (${keyChar})</button>
+            </div>
+          </div>
+        </div>`;
+    };
+
+    const renderRealCardHtml = (item: ItemInstance): string => {
+      const r = RARITY_TABLE[item.rarity];
+      const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
+      const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
+      const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
+      const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+      const tagLabel = item.kind === 'tool' ? 'Tool • Belt' : r.label;
+      const tpl = ITEM_TEMPLATES[item.templateId];
+      const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
+      const canBindQ = slotRole === 'food_hp';
+      const canBindE = slotRole === 'mp_potion';
+      const isBoundQ = canBindQ && slotQ === item.templateId;
+      const isBoundE = canBindE && slotE === item.templateId;
+      const boundCardCls = isBoundQ ? ' is-quick-bound-q' : isBoundE ? ' is-quick-bound-e' : '';
+      const quickBoundPill = isBoundQ
+        ? '<span class="quick-bound-pill is-q">Q · Quickbar</span>'
+        : isBoundE
+          ? '<span class="quick-bound-pill is-e">E · Quickbar</span>'
+          : '';
+      const consumableUseLabel =
+        tpl?.icon === 'food'
+          ? 'Eat'
+          : tpl?.icon === 'elixir' || slotRole === 'mp_potion' || tpl?.icon === 'hp_pot' || tpl?.icon === 'potion_hp'
+            ? 'Drink'
+            : 'Use';
+      const bagBuffPill =
+        slotRole === 'inventory_only' && (tpl?.icon === 'elixir' || tpl?.foodBuff)
+          ? '<span class="item-rarity-pill" style="color:#86efac;">Bag Buff</span>'
+          : '';
+      const reqStats = item.reqStats ?? tpl?.reqStats;
+      const equipCheck = checkItemEquipRequirements(player, item);
+      const reqStatMetLine =
+        equipCheck.ok && item.kind === 'equipment' && reqStats
+          ? `<div class="item-req-line met">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
+              .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
+              .join(' • ')} ✓</div>`
+          : '';
+      const reqLine = !equipCheck.ok
+        ? equipCheck.reasons.map((reason) => `<div class="item-req-line unmet">! ${esc(reason)}</div>`).join('')
+        : reqStatMetLine;
+      const sid = item.setId ?? tpl?.setId;
+      const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
+      const scrollBadge = getItemScrollBadge(item);
+      const compareHtml =
+        item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, false) : '';
+      const isEquippable = equipCheck.isEquippable;
+      return `
+        <div class="item-card item-card-with-sprite${boundCardCls}${item.locked ? ' item-card-locked' : ''}" data-bag-card-id="${item.id}" style="border-color: ${r.color}44">
+          ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, viewerClassId: player.classId })}
+          <div class="item-card-content">
+            <div class="item-card-top">
+              <span class="item-name" style="color: ${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
+              <span class="item-card-pills">
+                ${quickBoundPill}
+                ${renderItemClassBadge(item, player)}
+                <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
+                ${bagBuffPill}
+              </span>
+            </div>
+            <div class="item-stats-line">${statLine}</div>
+            ${compareHtml}
+            ${renderLegendaryAspectCallout(item)}
+            ${reqLine}
+            ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
+            <div class="item-actions">
+              ${(() => {
+                const pKind = getPackablePouchForBagItem(item);
+                return pKind
+                  ? `<button type="button" class="btn-primary bank-btn-emerald" data-pack-bag-item="${pKind}:${item.id}">To ${esc(RESOURCE_POUCH_META[pKind].shortName)}</button>`
+                  : '';
+              })()}
+              ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
+              ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
+              ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">${consumableUseLabel}</button>` : ''}
+              ${
+                canBindQ
+                  ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Unbind (Q)' : 'Bind Food (Q)'}</button>`
+                  : ''
+              }
+              ${
+                canBindE
+                  ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Unbind (E)' : 'Bind MP (E)'}</button>`
+                  : ''
+              }
+              <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling, trading & dropping'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+              ${(() => {
+                const isQuest = item.kind === 'quest' || tpl?.kind === 'quest';
+                if (isQuest) return '';
+                const title = item.locked
+                  ? 'Locked — unlock item before dropping'
+                  : 'Drop onto the ground (disappears in 1 min)';
+                if (item.quantity > 1) {
+                  return `<button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${title}">Drop ×1</button>
+                    <button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:${item.quantity}"${item.locked ? ' disabled' : ''} title="${title}">Drop All</button>`;
+                }
+                return `<button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${title}">Drop</button>`;
+              })()}
+            </div>
+          </div>
+        </div>`;
+    };
+
+    const qRealItems = visibleBagItems.filter((it) => it.kind === 'consumable' && slotQ && it.templateId === slotQ);
+    const eRealItems = visibleBagItems.filter((it) => it.kind === 'consumable' && slotE && it.templateId === slotE);
+    const otherRealItems = visibleBagItems.filter((it) => !qRealItems.includes(it) && !eRealItems.includes(it));
+
+    const orderedCardsList: string[] = [
+      ...(qRealItems.length > 0 ? qRealItems.map(renderRealCardHtml) : ghostQ ? [renderGhostCardHtml(0, ghostQ)] : []),
+      ...(eRealItems.length > 0 ? eRealItems.map(renderRealCardHtml) : ghostE ? [renderGhostCardHtml(1, ghostE)] : []),
+      ...otherRealItems.map(renderRealCardHtml)
+    ];
+
     const bagCards =
-      player.inventory.length === 0
+      player.inventory.length === 0 && orderedCardsList.length === 0
         ? '<p style="color: var(--ink-muted); font-size: 0.82rem;">Your bag is empty. Hunt monsters, fish at Mirrorlake Shores, or chop timber in Whisperwood Grove!</p>'
-        : visibleBagItems.length === 0
+        : orderedCardsList.length === 0
           ? '<p style="color: var(--ink-muted); font-size: 0.82rem;">No backpack items match the current search or rarity filter.</p>'
-          : visibleBagItems
-              .map((item) => {
-                const r = RARITY_TABLE[item.rarity];
-                const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
-                const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
-                const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
-                const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-                const tagLabel = item.kind === 'tool' ? 'Tool • Belt' : r.label;
-                const tpl = ITEM_TEMPLATES[item.templateId];
-                const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
-                const canBindQ = slotRole === 'food_hp';
-                const canBindE = slotRole === 'mp_potion';
-                const isBoundQ = canBindQ && slotQ === item.templateId;
-                const isBoundE = canBindE && slotE === item.templateId;
-                const boundCardCls = isBoundQ ? ' is-quick-bound-q' : isBoundE ? ' is-quick-bound-e' : '';
-                const quickBoundPill = isBoundQ
-                  ? '<span class="quick-bound-pill is-q">Q · Quickbar</span>'
-                  : isBoundE
-                    ? '<span class="quick-bound-pill is-e">E · Quickbar</span>'
-                    : '';
-                const consumableUseLabel =
-                  tpl?.icon === 'food'
-                    ? 'Eat'
-                    : tpl?.icon === 'elixir' || slotRole === 'mp_potion' || tpl?.icon === 'hp_pot' || tpl?.icon === 'potion_hp'
-                      ? 'Drink'
-                      : 'Use';
-                const bagBuffPill =
-                  slotRole === 'inventory_only' && (tpl?.icon === 'elixir' || tpl?.foodBuff)
-                    ? '<span class="item-rarity-pill" style="color:#86efac;">Bag Buff</span>'
-                    : '';
-                const reqStats = item.reqStats ?? tpl?.reqStats;
-                const equipCheck = checkItemEquipRequirements(player, item);
-                const reqStatMetLine =
-                  equipCheck.ok && item.kind === 'equipment' && reqStats
-                    ? `<div class="item-req-line met">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
-                        .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
-                        .join(' • ')} ✓</div>`
-                    : '';
-                const reqLine = !equipCheck.ok
-                  ? equipCheck.reasons.map((reason) => `<div class="item-req-line unmet">! ${esc(reason)}</div>`).join('')
-                  : reqStatMetLine;
-                const sid = item.setId ?? tpl?.setId;
-                const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
-                const scrollBadge = getItemScrollBadge(item);
-                const compareHtml =
-                  item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, false) : '';
-                const isEquippable = equipCheck.isEquippable;
-                return `
-                  <div class="item-card item-card-with-sprite${boundCardCls}${item.locked ? ' item-card-locked' : ''}" data-bag-card-id="${item.id}" style="border-color: ${r.color}44">
-                    ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, viewerClassId: player.classId })}
-                    <div class="item-card-content">
-                      <div class="item-card-top">
-                        <span class="item-name" style="color: ${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
-                        <span class="item-card-pills">
-                          ${quickBoundPill}
-                          ${renderItemClassBadge(item, player)}
-                          <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
-                          ${bagBuffPill}
-                        </span>
-                      </div>
-                      <div class="item-stats-line">${statLine}</div>
-                      ${compareHtml}
-                      ${renderLegendaryAspectCallout(item)}
-                      ${reqLine}
-                      ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
-                      <div class="item-actions">
-                        ${(() => {
-                          const pKind = getPackablePouchForBagItem(item);
-                          return pKind
-                            ? `<button type="button" class="btn-primary bank-btn-emerald" data-pack-bag-item="${pKind}:${item.id}">To ${esc(RESOURCE_POUCH_META[pKind].shortName)}</button>`
-                            : '';
-                        })()}
-                        ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
-                        ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
-                        ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">${consumableUseLabel}</button>` : ''}
-                        ${
-                          canBindQ
-                            ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Unbind (Q)' : 'Bind Food (Q)'}</button>`
-                            : ''
-                        }
-                        ${
-                          canBindE
-                            ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Unbind (E)' : 'Bind MP (E)'}</button>`
-                            : ''
-                        }
-                        <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling, trading & dropping'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
-                        ${(() => {
-                          const isQuest = item.kind === 'quest' || tpl?.kind === 'quest';
-                          if (isQuest) return '';
-                          const title = item.locked
-                            ? 'Locked — unlock item before dropping'
-                            : 'Drop onto the ground (disappears in 1 min)';
-                          if (item.quantity > 1) {
-                            return `<button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${title}">Drop ×1</button>
-                              <button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:${item.quantity}"${item.locked ? ' disabled' : ''} title="${title}">Drop All</button>`;
-                          }
-                          return `<button type="button" class="btn-secondary btn-drop-item" data-drop-item="${item.id}:1"${item.locked ? ' disabled' : ''} title="${title}">Drop</button>`;
-                        })()}
-                      </div>
-                    </div>
-                  </div>`;
-              })
-              .join('');
+          : orderedCardsList.join('');
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
@@ -2990,7 +3086,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
       ${bagFilterBarHtml}
-      ${bagQuickbarDockHtml}
       <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
     `;
     bindEquipTooltipScrollDismiss(container, 'inventory');
@@ -3117,19 +3212,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), idx, '');
         ctx.send({ type: 'set_quick_consumables', slots: next });
         dismissEquipTooltip('inventory');
-      }
-    });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-quick-focus]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const itemId = btn.dataset.quickFocusItem;
-      if (!itemId) return;
-      if (compactPhone) {
-        const tile = container.querySelector<HTMLButtonElement>(`[data-inspect-bag="${itemId}"]`);
-        tile?.click();
-      } else {
-        const card = container.querySelector<HTMLElement>(`[data-bag-card-id="${itemId}"]`);
-        card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     });
   });
@@ -3784,6 +3866,71 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     })
     .join('');
 
+  const [quickQ, quickE] = getQuickConsumableSlots(player);
+  const renderAbQuickSlotHtml = (slotIdx: 0 | 1): string => {
+    const isQ = slotIdx === 0;
+    const keyChar = isQ ? 'Q' : 'E';
+    const roleLabel = isQ ? 'Food (HP)' : 'Mana (MP)';
+    const boundTplId = isQ ? quickQ : quickE;
+    const tpl = boundTplId ? ITEM_TEMPLATES[boundTplId] : null;
+    const qty = boundTplId ? getConsumableQuantity(player, boundTplId) : 0;
+    const slotCls = isQ ? 'is-slot-q' : 'is-slot-e';
+    const keyCls = isQ ? 'is-q' : 'is-e';
+    if (!tpl) {
+      return `
+        <div class="bag-quick-slot ${slotCls} is-empty">
+          <button
+            type="button"
+            class="bag-quick-slot-main"
+            data-ab-focus-quick="${slotIdx}"
+            title="Scroll to Consumables to bind ${roleLabel} to ${keyChar}"
+          >
+            <span class="bag-quick-icon-wrap is-empty">
+              <span class="bag-quick-key ${keyCls}">${keyChar}</span>
+            </span>
+            <span class="bag-quick-meta">
+              <span class="bag-quick-name">${roleLabel}</span>
+              <span class="bag-quick-sub">Empty • Tap</span>
+            </span>
+          </button>
+        </div>`;
+    }
+    return `
+      <div class="bag-quick-slot ${slotCls} is-bound${qty <= 0 ? ' is-out-of-stock' : ''}">
+        <button
+          type="button"
+          class="bag-quick-slot-main"
+          data-ab-focus-quick="${slotIdx}"
+          title="${esc(tpl.name)} bound to ${keyChar} (${qty} owned) — tap to change"
+        >
+          <span class="bag-quick-icon-wrap ${keyCls}">
+            <img src="${getItemSpriteDataUrl(boundTplId)}" alt="" class="bag-quick-sprite" draggable="false" />
+            <span class="bag-quick-key ${keyCls}">${keyChar}</span>
+          </span>
+          <span class="bag-quick-meta">
+            <span class="bag-quick-name">${esc(tpl.name)}</span>
+            <span class="bag-quick-sub">${qty > 0 ? `×${qty} • Bar` : '×0 • Empty'}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="bag-quick-unbind-btn"
+          data-ab-unbind-quick="${slotIdx}"
+          title="Remove ${esc(tpl.name)} from ${keyChar} quickslot"
+          aria-label="Remove ${esc(tpl.name)} from ${keyChar} quickslot"
+        >✕</button>
+      </div>`;
+  };
+
+  const abQuickSlotsHtml = `
+    <div class="ab-quickslots-wrap">
+      <div class="bag-quickbar-dock" role="region" aria-label="Quickbar Slots Q and E">
+        ${renderAbQuickSlotHtml(0)}
+        ${renderAbQuickSlotHtml(1)}
+      </div>
+    </div>
+  `;
+
   const customSelName = (ctx.actionBarNames?.[selBar] ?? '').trim();
   const isConfirmingDelBar = modalUiState.confirmDeleteBarIdx === selBar;
   const compactBarDockHtml = `
@@ -3812,6 +3959,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         ${dockMainSlotHtml}
         ${dockBarSlotsHtml}
       </div>
+      ${abQuickSlotsHtml}
     </div>
   `;
 
@@ -3930,7 +4078,10 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
         const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
         const isBoundHere = currentEntry === pot.id;
-        borderColor = pot.rim;
+        const slotRole = pot.itemId ? getConsumableQuickSlotRole(pot.itemId) : null;
+        const isBoundQ = slotRole === 'food_hp' && quickQ === pot.itemId;
+        const isBoundE = slotRole === 'mp_potion' && quickE === pot.itemId;
+        borderColor = isBoundQ ? '#f5b942' : isBoundE ? '#38bdf8' : pot.rim;
         ariaLabel = pot.name;
         html = `
           <div class="equip-tooltip-head">
@@ -3941,12 +4092,20 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
                 <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
               </div>
               <div class="equip-tooltip-badges">
+                ${isBoundQ ? '<span class="quick-bound-pill is-q">Q · Quickbar</span>' : isBoundE ? '<span class="quick-bound-pill is-e">E · Quickbar</span>' : ''}
                 <span class="item-rarity-pill">Owned ×${qty}</span>
               </div>
             </div>
           </div>
           <div class="equip-tooltip-stats">${esc(tpl?.description ?? 'Consumable item')}</div>
-          <div class="equip-tooltip-actions">
+          <div class="equip-tooltip-actions" style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${
+              slotRole === 'food_hp' && pot.itemId
+                ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-tt-bind-quick="0:${pot.itemId}">${isBoundQ ? 'Unbind (Q)' : 'Bind Food (Q)'}</button>`
+                : slotRole === 'mp_potion' && pot.itemId
+                  ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-tt-bind-quick="1:${pot.itemId}">${isBoundE ? 'Unbind (E)' : 'Bind MP (E)'}</button>`
+                  : ''
+            }
             <button type="button" class="btn-primary btn-xs" data-tt-bind-entry="${pot.id}">
               ${isBoundHere ? `In Slot ${selSlot + 1} ✓` : `Put in Slot ${selSlot + 1}`}
             </button>
@@ -3971,6 +4130,16 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               modalUiState.confirmDeleteBarIdx = null;
               ctx.send({ type: 'set_basic_attack', attackId });
               dismissEquipTooltip('spells');
+            }
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-quick]')?.addEventListener('click', () => {
+            const raw = tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-quick]')?.dataset.ttBindQuick;
+            if (!raw) return;
+            const [slotIdxStr, tplId] = raw.split(':');
+            const idx = Number(slotIdxStr);
+            if (idx === 0 || idx === 1) {
+              const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), idx, tplId);
+              ctx.send({ type: 'set_quick_consumables', slots: next });
             }
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-entry]')?.addEventListener('click', () => {
@@ -4080,17 +4249,27 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       .map((pot) => {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
         const slotIdxOnSelBar = selBarEntries.indexOf(pot.id);
+        const slotRole = pot.itemId ? getConsumableQuickSlotRole(pot.itemId) : null;
+        const isBoundQ = slotRole === 'food_hp' && quickQ === pot.itemId;
+        const isBoundE = slotRole === 'mp_potion' && quickE === pot.itemId;
         const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedSpellEntryId === pot.id;
+        const potTopTag = isBoundQ
+          ? '<span class="compact-orb-main-tag" style="background:#9a6518;color:#fffbeb;border:1px solid #fde047;">Q</span>'
+          : isBoundE
+            ? '<span class="compact-orb-main-tag" style="background:#1d5d96;color:#f0f9ff;border:1px solid #7dd3fc;">E</span>'
+            : slotIdxOnSelBar !== -1
+              ? `<span class="compact-orb-main-tag" style="background:#166534;color:#dcfce7;">SLOT ${slotIdxOnSelBar + 1}</span>`
+              : '';
         return `
           <button
             type="button"
-            class="compact-orb-tile${isSel ? ' is-selected' : ''}${slotIdxOnSelBar !== -1 ? ' is-bound' : ''}${qty === 0 ? ' is-dimmed' : ''}"
+            class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundQ || isBoundE || slotIdxOnSelBar !== -1 ? ' is-bound' : ''}${qty === 0 ? ' is-dimmed' : ''}"
             data-inspect-spell="${pot.id}"
             data-tt-anchor="1"
             data-tt-owner="spells"
             title="${esc(pot.name)}"
           >
-            ${slotIdxOnSelBar !== -1 ? `<span class="compact-orb-main-tag" style="background:#166534;color:#dcfce7;">SLOT ${slotIdxOnSelBar + 1}</span>` : ''}
+            ${potTopTag}
             <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${pot.bg2}, ${pot.bg} 82%); border-color:${pot.rim}; color:${pot.fg};">${pot.iconSvg}</span>
             <span class="compact-orb-label">${esc(pot.short)}</span>
             <span class="compact-orb-sub">×${qty}</span>
@@ -4107,7 +4286,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         <div class="ab-job-section-head" style="border-left-color:#f5b041;">
           <div>
             <strong style="color:#f5b041">Consumables</strong>
-            <span class="ab-job-section-sub">Optional Bar Bind</span>
+            <span class="ab-job-section-sub">Q / E &amp; Action Bar</span>
           </div>
         </div>
         <div class="compact-orb-grid">${compactPotTiles}</div>
@@ -4236,21 +4415,38 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
         const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
         const isBoundHere = !selectingMain && currentEntry === pot.id;
+        const slotRole = pot.itemId ? getConsumableQuickSlotRole(pot.itemId) : null;
+        const isBoundQ = slotRole === 'food_hp' && quickQ === pot.itemId;
+        const isBoundE = slotRole === 'mp_potion' && quickE === pot.itemId;
+        const quickPill = isBoundQ
+          ? '<span class="quick-bound-pill is-q">Q · Quickbar</span>'
+          : isBoundE
+            ? '<span class="quick-bound-pill is-e">E · Quickbar</span>'
+            : '';
+        const quickBtn =
+          slotRole === 'food_hp' && pot.itemId
+            ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-ab-bind-quick="0:${pot.itemId}">${isBoundQ ? 'Unbind (Q)' : 'Bind Food (Q)'}</button>`
+            : slotRole === 'mp_potion' && pot.itemId
+              ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-ab-bind-quick="1:${pot.itemId}">${isBoundE ? 'Unbind (E)' : 'Bind MP (E)'}</button>`
+              : '';
         return `
-          <button
-            type="button"
-            class="ab-palette-card ab-palette-compact${isBoundHere ? ' bound-here' : ''}"
-            data-bind-entry="${pot.id}"
-          >
+          <div class="ab-palette-card ab-palette-compact${isBoundHere ? ' bound-here' : ''}${isBoundQ ? ' is-quick-bound-q' : isBoundE ? ' is-quick-bound-e' : ''}">
             <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${pot.bg2}, ${pot.bg} 82%); border-color:${pot.rim}; color:${pot.fg};">${pot.iconSvg}</span>
             <span class="ab-palette-body">
               <span class="ab-palette-top">
                 <strong style="color:${pot.rim}">${esc(pot.name)}</strong>
-                <span class="item-rarity-pill">×${qty}</span>
+                <span style="display:inline-flex; gap:4px; align-items:center;">
+                  ${quickPill}
+                  <span class="item-rarity-pill">×${qty}</span>
+                </span>
               </span>
               <span class="ab-palette-desc">${esc(tpl?.description ?? 'Consumable item')}</span>
+              <span class="ab-palette-actions" style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px;">
+                ${quickBtn}
+                <button type="button" class="btn-secondary btn-xs" data-bind-entry="${pot.id}">${isBoundHere ? `In Slot ${selSlot + 1} ✓` : `Put in Slot ${selSlot + 1}`}</button>
+              </span>
             </span>
-          </button>
+          </div>
         `;
       })
       .join('');
@@ -4285,7 +4481,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           <div class="ab-job-section-head" style="border-left-color:#f5b041;">
             <div>
               <strong style="color:#f5b041">Consumables</strong>
-              <span class="ab-job-section-sub">Optional Bar Bind</span>
+              <span class="ab-job-section-sub">Q / E &amp; Action Bar</span>
             </div>
           </div>
           <div class="ab-palette-grid">${potionCardsHtml}</div>
@@ -4423,6 +4619,37 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const attackId = btn.dataset.setBasicAttack;
       if (attackId) ctx.send({ type: 'set_basic_attack', attackId });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ab-unbind-quick]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const idx = Number(btn.dataset.abUnbindQuick);
+      if (idx === 0 || idx === 1) {
+        const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), idx, '');
+        ctx.send({ type: 'set_quick_consumables', slots: next });
+        dismissEquipTooltip('spells');
+      }
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ab-bind-quick]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const [slotIdxStr, tplId] = btn.dataset.abBindQuick!.split(':');
+      const idx = Number(slotIdxStr);
+      if (idx === 0 || idx === 1) {
+        const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), idx, tplId);
+        ctx.send({ type: 'set_quick_consumables', slots: next });
+      }
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ab-focus-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sec = container.querySelector<HTMLElement>('[data-job-section="consumables"]');
+      sec?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   });
 }

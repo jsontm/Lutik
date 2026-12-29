@@ -10420,6 +10420,47 @@ button {
     0 0 6px rgba(56, 189, 248, 0.24);
 }
 
+.compact-icon-tile.is-quick-ghost {
+  border-style: dashed !important;
+  opacity: 0.82;
+}
+
+.compact-icon-tile.is-quick-ghost .item-sprite-img {
+  opacity: 0.55;
+  filter: saturate(0.55);
+}
+
+.compact-tile-qty.is-zero {
+  background: rgba(127, 29, 29, 0.92);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.item-card.is-quick-ghost {
+  border-style: dashed !important;
+  opacity: 0.86;
+}
+
+.item-card.is-quick-ghost .item-sprite-img {
+  opacity: 0.58;
+  filter: saturate(0.55);
+}
+
+.ab-quickslots-wrap {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(229, 190, 106, 0.16);
+}
+
+.ab-quickslots-wrap .bag-quickbar-dock {
+  margin-bottom: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  gap: 4px;
+}
+
 .bag-quickbar-dock {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
