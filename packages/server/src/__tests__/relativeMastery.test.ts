@@ -7,8 +7,11 @@ import {
   createItemInstance,
   GameWorld,
   getCookingBurnChance,
+  getSkillGuide,
   MemoryCharacterStore,
   OVERWORLD_BLUEPRINTS,
+  rollTreeLogReserve,
+  WOODCUTTING_TREE_TIERS,
   type ServerMessage
 } from '@lutik/shared';
 
@@ -219,7 +222,7 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     expect(end.xp ?? 0).toBeGreaterThanOrEqual(4);
   });
 
-  it('harvests logs while trees stay standing, grants Learning XP on glancing blows, and runs a slower chill AFK woodcutting cadence', async () => {
+  it('yields 1 log on starter Oak Trees, scales to standing multi-log harvests on stronger trees, and grants Learning XP on glancing blows', async () => {
     const store = new MemoryCharacterStore();
     // RNG = 0.70 lands clean Woodcutting hits (> 0.62 glanceChance, < 0.96 heavyChance) with no bonus double log!
     const world = new GameWorld(store, () => 0.7);
@@ -234,35 +237,60 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       axe: createItemInstance('iron_hatchet', { id: 'axe_1' })
     };
 
-    // Stand beside an Oak Tree right in Valenhold Park
+    // 1. Starter Oak Tree (Lv.1) in Valenhold Park: holds 1 log, slow Novice cadence, falls cleanly on first clean swing!
     const oakNode = OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes!.find((n) => n.kind === 'tree')!;
     hero.x = oakNode.x;
     hero.y = oakNode.y + 1;
 
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: oakNode.id }, 1000);
-    const initState = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
-    const initialLogs = initState?.session?.maxHp ?? 0;
-    expect(initialLogs).toBeGreaterThanOrEqual(4); // Multi-log standing timber reserve (organic ±1 toughness!)
-    expect(initState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(3000); // Slow chill Novice AFK rhythm!
+    const initOakState = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
+    expect(initOakState?.session?.maxHp).toBe(1);
+    expect(initOakState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(3000); // Slow chill Novice AFK rhythm!
 
-    // First clean swing (~1.5s): harvests +1 Oak Log while the tree STILL stands at (initialLogs - 1)!
-    msgs.length = 0;
+    // First clean swing harvests 1 Oak Log and fells the starter tree cleanly!
     world.tick(2000);
-    const afterFirst = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
-    expect(afterFirst?.session?.hp).toBe(initialLogs - 1);
-    expect(hero.activeSkill).toBe('woodcutting');
+    expect(hero.activeSkill).toBeNull();
     expect(hero.resourcePouches?.log?.oak_log ?? 0).toBe(1);
     expect(hero.skills.woodcutting.xp).toBeGreaterThanOrEqual(20);
 
-    // Staying AFK harvests the remaining logs before finally felling the tree!
-    for (let t = 3000; t <= 35_000 && hero.activeSkill === 'woodcutting'; t += 500) {
+    // 2. Stronger tree (Weeping Willow, Lv.25 in Whisperwood Grove): holds 3–5 logs, harvests while standing!
+    hero.x = 34;
+    hero.y = 1;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, 2500);
+    expect(hero.zoneId).toBe('whisperwood');
+    hero.skills.woodcutting.level = 25;
+    hero.skills.woodcutting.xp = 0;
+    hero.skills.woodcutting.xpToNext = 5000;
+    const willowNode = OVERWORLD_BLUEPRINTS.whisperwood.map.resourceNodes!.find((n) => n.tierId === 'willow_tree')!;
+    hero.x = willowNode.x;
+    hero.y = willowNode.y + 1;
+
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: willowNode.id }, 3000);
+    const initWillowState = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
+    const initialWillowLogs = initWillowState?.session?.maxHp ?? 0;
+    expect(initialWillowLogs).toBeGreaterThanOrEqual(3);
+    expect(initialWillowLogs).toBeLessThanOrEqual(5);
+    expect(initWillowState?.session?.chopIntervalMs).toBeGreaterThanOrEqual(3000);
+
+    // First clean swing: harvests +1 Willow Log while the tree STILL stands at (initialWillowLogs - 1)!
+    msgs.length = 0;
+    world.tick(4000);
+    const afterFirst = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
+    expect(afterFirst?.session?.hp).toBe(initialWillowLogs - 1);
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(hero.resourcePouches?.log?.willow_log ?? 0).toBe(1);
+    expect(hero.skills.woodcutting.xp).toBeGreaterThanOrEqual(90);
+
+    // Staying AFK harvests the remaining logs before finally felling the willow!
+    for (let t = 5000; t <= 45_000 && hero.activeSkill === 'woodcutting'; t += 500) {
       world.tick(t);
     }
     expect(hero.activeSkill).toBeNull();
-    expect(hero.resourcePouches?.log?.oak_log ?? 0).toBe(initialLogs);
+    expect(hero.resourcePouches?.log?.willow_log ?? 0).toBe(initialWillowLogs);
 
-    // Separate glancing-blow check: RNG = 0.05 glances off knotty wood, grants Learning XP, and keeps tree intact!
+    // 3. Separate glancing-blow check: RNG = 0.05 glances off knotty wood, grants Learning XP, and keeps 1-log Oak intact!
     const glanceWorld = new GameWorld(new MemoryCharacterStore(), () => 0.05);
     const gMsgs: ServerMessage[] = [];
     const rookie = await glanceWorld.addPlayer('KnottyRookie', 'knight', (m) => gMsgs.push(m), {
@@ -279,14 +307,53 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     gMsgs.length = 0;
     glanceWorld.handleMessage(rookie.id, { type: 'interact_node', nodeId: oakNode.id }, 1000);
     const glanceInit = gMsgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
-    const glanceStartLogs = glanceInit?.session?.maxHp ?? 0;
-    expect(glanceStartLogs).toBeGreaterThanOrEqual(3);
+    expect(glanceInit?.session?.maxHp).toBe(1);
     gMsgs.length = 0;
     glanceWorld.tick(2000);
     const glanceState = gMsgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
     expect(glanceState?.session?.lastHitOutcome).toBe('glance');
-    expect(glanceState?.session?.hp).toBe(glanceStartLogs);
+    expect(glanceState?.session?.hp).toBe(1);
     expect(rookie.resourcePouches?.log?.oak_log ?? 0).toBe(0);
     expect(rookie.skills.woodcutting.xp).toBeGreaterThan(0);
+  });
+
+  it('scales standing tree log reserves strictly across all 5 tiers from 1-log Oak up to 7–10-log Ashen Ironwood', () => {
+    const orderedTiers = ['oak_tree', 'birch_tree', 'willow_tree', 'elderwood_tree', 'ashen_tree'] as const;
+    const expectedRanges: Record<(typeof orderedTiers)[number], [number, number]> = {
+      oak_tree: [1, 1],
+      birch_tree: [2, 3],
+      willow_tree: [3, 5],
+      elderwood_tree: [5, 7],
+      ashen_tree: [7, 10]
+    };
+
+    let prevMin = 0;
+    let prevMax = 0;
+    for (const tierId of orderedTiers) {
+      const def = WOODCUTTING_TREE_TIERS[tierId];
+      const [expMin, expMax] = expectedRanges[tierId];
+      expect(def.minLogs).toBe(expMin);
+      expect(def.maxLogs).toBe(expMax);
+      expect(def.minLogs).toBeGreaterThan(prevMin);
+      expect(def.maxLogs).toBeGreaterThan(prevMax);
+      prevMin = def.minLogs;
+      prevMax = def.maxLogs;
+
+      expect(rollTreeLogReserve(def, () => 0)).toBe(expMin);
+      expect(rollTreeLogReserve(def, () => 0.9999)).toBe(expMax);
+      for (let i = 0; i <= 20; i++) {
+        const rolled = rollTreeLogReserve(def, () => i / 20);
+        expect(rolled).toBeGreaterThanOrEqual(expMin);
+        expect(rolled).toBeLessThanOrEqual(expMax);
+      }
+    }
+
+    const wcGuide = getSkillGuide('woodcutting');
+    const oakEntry = wcGuide.entries.find((e) => e.name === 'Oak Tree');
+    const birchEntry = wcGuide.entries.find((e) => e.name === 'Silver Birch');
+    const ashenEntry = wcGuide.entries.find((e) => e.name === 'Ashen Ironwood');
+    expect(oakEntry?.detail).toContain('1 Oak Log per tree');
+    expect(birchEntry?.detail).toContain('2–3 Silver Birch Logs per tree');
+    expect(ashenEntry?.detail).toContain('7–10 Ashen Ironwood Logs per tree');
   });
 });

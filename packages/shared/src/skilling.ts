@@ -39,7 +39,9 @@ export interface WoodcuttingTreeTierDef {
   logTemplateId: string;
   reqLevel: number;
   xp: number;
-  maxHp: number; // chops needed
+  maxHp: number; // default standing log reserve
+  minLogs: number; // minimum logs per tree before felling
+  maxLogs: number; // maximum logs per tree before felling
   respawnMs: number;
   baseChopMs: number;
 }
@@ -364,9 +366,11 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     logTemplateId: 'oak_log',
     reqLevel: 1,
     xp: 26,
-    maxHp: 4,
-    respawnMs: 18_000,
-    baseChopMs: 2050
+    maxHp: 1,
+    minLogs: 1,
+    maxLogs: 1,
+    respawnMs: 16_000,
+    baseChopMs: 2500
   },
   birch_tree: {
     tierId: 'birch_tree',
@@ -374,9 +378,11 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     logTemplateId: 'birch_log',
     reqLevel: 12,
     xp: 58,
-    maxHp: 5,
+    maxHp: 2,
+    minLogs: 2,
+    maxLogs: 3,
     respawnMs: 22_000,
-    baseChopMs: 2250
+    baseChopMs: 2600
   },
   willow_tree: {
     tierId: 'willow_tree',
@@ -384,9 +390,11 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     logTemplateId: 'willow_log',
     reqLevel: 25,
     xp: 104,
-    maxHp: 6,
+    maxHp: 4,
+    minLogs: 3,
+    maxLogs: 5,
     respawnMs: 26_000,
-    baseChopMs: 2400
+    baseChopMs: 2750
   },
   elderwood_tree: {
     tierId: 'elderwood_tree',
@@ -394,9 +402,11 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     logTemplateId: 'elderwood_log',
     reqLevel: 55,
     xp: 195,
-    maxHp: 7,
+    maxHp: 6,
+    minLogs: 5,
+    maxLogs: 7,
     respawnMs: 30_000,
-    baseChopMs: 2600
+    baseChopMs: 2900
   },
   ashen_tree: {
     tierId: 'ashen_tree',
@@ -405,8 +415,10 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     reqLevel: 105,
     xp: 360,
     maxHp: 8,
+    minLogs: 7,
+    maxLogs: 10,
     respawnMs: 32_000,
-    baseChopMs: 2800
+    baseChopMs: 3100
   }
 };
 
@@ -3368,7 +3380,7 @@ export function rollGatherStrikeOutcome(
       return {
         outcome: 'heavy',
         damage: 2,
-        callout: 'DEEP CUT! 2×',
+        callout: 'DEEP CUT! +XP',
         color: '#ffd54f',
         statusHint: 'Deep bite into heartwood!'
       };
@@ -3443,6 +3455,26 @@ export function rollGatherIntervalJitter(
   const jitterMult = 0.78 + rng() * 0.44;
   const outcomeMult = outcome === 'glance' ? 0.86 : outcome === 'heavy' ? 1.12 : 1.0;
   return Math.max(400, Math.round(baseIntervalMs * jitterMult * outcomeMult));
+}
+
+/**
+ * Rolls how many logs a standing tree holds before felling, scaling strictly by tree tier:
+ * - Oak Tree (Lv.1): always 1 log
+ * - Silver Birch (Lv.12): 2–3 logs
+ * - Weeping Willow (Lv.25): 3–5 logs
+ * - Ancient Elderwood (Lv.55): 5–7 logs
+ * - Ashen Ironwood (Lv.105): 7–10 logs
+ */
+export function rollTreeLogReserve(
+  treeDef: Pick<WoodcuttingTreeTierDef, 'minLogs' | 'maxLogs'>,
+  rng: () => number = Math.random
+): number {
+  const min = Math.max(1, Math.floor(treeDef.minLogs));
+  const max = Math.max(min, Math.floor(treeDef.maxLogs));
+  if (min === max) return min;
+  const span = max - min;
+  const r = Math.max(0, Math.min(0.999999, rng()));
+  return min + Math.floor(r * (span + 1));
 }
 
 /**

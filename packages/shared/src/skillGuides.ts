@@ -180,12 +180,16 @@ function buildWoodcuttingGuide(): SkillGuideDef {
   for (const tree of Object.values(WOODCUTTING_TREE_TIERS)) {
     const logTpl = ITEM_TEMPLATES[tree.logTemplateId];
     const zones = getZonesForNodeKindAndTier('tree', tree.tierId);
+    const yieldLabel =
+      tree.minLogs === tree.maxLogs
+        ? `${tree.minLogs} ${logTpl?.name ?? tree.logTemplateId}`
+        : `${tree.minLogs}–${tree.maxLogs} ${logTpl?.name ?? tree.logTemplateId}s`;
     entries.push({
       level: tree.reqLevel,
       category: 'trees',
       name: tree.name,
       iconTemplateId: tree.logTemplateId,
-      detail: `Yields ${logTpl?.name ?? tree.logTemplateId} (+${tree.xp} Woodcutting XP)`,
+      detail: `Yields ${yieldLabel} per tree (+${tree.xp} Woodcutting XP)`,
       location: zones.join(' • ') || 'Whisperwood Grove'
     });
   }

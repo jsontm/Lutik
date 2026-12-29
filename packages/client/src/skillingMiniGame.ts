@@ -706,7 +706,7 @@ export class SkillingMiniGameController {
     }
     if (this.wcHpText) {
       this.wcHpText.textContent = isWoodcutting
-        ? `${session.hp}/${session.maxHp} logs`
+        ? `${session.hp}/${session.maxHp} ${session.maxHp === 1 ? 'log' : 'logs'}`
         : `${session.hp}/${session.maxHp}`;
     }
     if (this.wcRoot) {

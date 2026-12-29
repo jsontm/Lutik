@@ -241,6 +241,7 @@ import {
   rollGatherIntervalJitter,
   rollGatherStrikeOutcome,
   rollNodeToughness,
+  rollTreeLogReserve,
   RUNE_ESSENCE_TIERS,
   RUNECRAFTING_RECIPES,
   SKILLING_VENDOR_STOCK,
@@ -1266,7 +1267,7 @@ export class GameWorld {
   private rollInitialNodeHp(node: ResourceNodeState): void {
     if (node.kind === 'tree') {
       const def = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
-      const hp = rollNodeToughness(def.maxHp, 'woodcutting', this.rng);
+      const hp = rollTreeLogReserve(def, this.rng);
       node.maxHp = hp;
       node.hp = hp;
     } else if (node.kind === 'ore_vein') {
@@ -12973,9 +12974,11 @@ export class GameWorld {
     sp.state.attackDirX = sp.state.aimX;
     sp.state.attackDirY = sp.state.aimY;
 
+    const isWoodcutting = !isMining && !isHerblore && !isRunecrafting;
     const prevHp = node.hp;
     if (damage > 0) {
-      node.hp = Math.max(0, node.hp - damage);
+      const effectiveDamage = isWoodcutting ? 1 : damage;
+      node.hp = Math.max(0, node.hp - effectiveDamage);
     }
 
     const fallbackText = isMining
@@ -12991,7 +12994,7 @@ export class GameWorld {
             ? 'SURGE! 2×'
             : 'SIPHON!'
           : isCritChop
-            ? 'CLEAN SPLIT! 2×'
+            ? 'CLEAN SPLIT! +XP'
             : 'CHOP!';
     const fallbackColor = isMining
       ? isCritChop
@@ -13020,11 +13023,11 @@ export class GameWorld {
       timestamp: nowMs
     });
 
-    // Multi-Log Chill AFK Woodcutting:
-    // Every clean chop carves fresh log(s) + XP right while the tree stays standing (just like RuneScape)!
-    // Glancing blows still grant small Learning XP so every swing builds mastery, and the tree only falls
-    // into a regrowing stump once its standing timber reserve (`hp`) runs out!
-    const isWoodcutting = !isMining && !isHerblore && !isRunecrafting;
+    // Tiered Standing-Timber Woodcutting:
+    // - Tier 1 Oak Trees hold 1 log and fall cleanly on the harvest chop.
+    // - Stronger trees (Silver Birch 2–3, Weeping Willow 3–5, Ancient Elderwood 5–7, Ashen Ironwood 7–10)
+    //   stay standing while carving 1 log per clean chop until their timber reserve (`hp`) runs out!
+    // - Glancing blows grant small Learning XP; Heavy / Sweet-Spot cuts award +30% XP & brisker next swing.
     if (isWoodcutting) {
       const activeChoppers: Array<{ sp: ServerPlayer; axeTier: number; sweetSpotHits: number }> = [];
       for (const other of this.players.values()) {
@@ -13047,20 +13050,22 @@ export class GameWorld {
         gSp: ServerPlayer,
         axeTier: number,
         carvedCount: number,
+        heavyBonus: boolean,
         sweetBonus: boolean,
         felledTree: boolean
       ): { overflowQty: number; qty: number; logName: string; xpGain: number } => {
         const gStats = computePlayerStats(gSp.state, nowMs);
         const wcLvl = gSp.state.skills.woodcutting.level;
         const diaryDoubleLogs = hasDiaryPerk(gSp.state, 'whisperwood_double_logs') ? 0.15 : 0;
-        const bonusLogChance =
-          (axeTier - 1) * 0.18 +
-          Math.min(0.28, (wcLvl - 1) * 0.025) +
-          gStats.doubleGatherChance +
-          diaryDoubleLogs;
-        const bonusLog = this.rng() < bonusLogChance ? 1 : 0;
+        const masteryDoubleChance =
+          treeDef.maxLogs <= 1
+            ? 0
+            : (axeTier - 1) * 0.04 + Math.min(0.08, Math.max(0, wcLvl - treeDef.reqLevel) * 0.004);
+        const bonusLogChance = masteryDoubleChance + gStats.doubleGatherChance + diaryDoubleLogs;
+        const bonusLog = bonusLogChance > 0 && this.rng() < bonusLogChance ? 1 : 0;
         const qty = Math.max(1, carvedCount + bonusLog);
-        const baseXpGain = Math.round(treeDef.xp * qty * (sweetBonus ? 1.15 : 1));
+        const strikeXpMult = heavyBonus ? 1.3 : sweetBonus ? 1.15 : 1;
+        const baseXpGain = Math.round(treeDef.xp * qty * strikeXpMult);
         const xpGain = Math.round(baseXpGain * gStats.gatherXpMultiplier * coopXpMult);
 
         const stored = this.addRawGatheredItem(gSp.state, treeDef.logTemplateId, qty);
@@ -13165,12 +13170,22 @@ export class GameWorld {
         return;
       }
 
-      // 2. Clean or Heavy strike! Harvest log(s) immediately while tree stands or as it falls!
+      // 2. Clean or Heavy strike! Harvest 1 log while tree stands or as it falls!
       const carvedLogs = Math.max(1, prevHp - node.hp);
       const felledNow = node.hp <= 0;
-      const harvest = grantLogsToPlayer(sp, sess.axeTier, carvedLogs, isCritChop || sess.sweetSpotHits > 0, felledNow);
+      const harvest = grantLogsToPlayer(
+        sp,
+        sess.axeTier,
+        carvedLogs,
+        isCritChop,
+        sess.sweetSpotHits > 0,
+        felledNow
+      );
 
       if (!felledNow) {
+        if (isCritChop) {
+          sess.nextChopAt = Math.min(sess.nextChopAt, nowMs + Math.max(460, Math.round(sess.chopIntervalMs * 0.75)));
+        }
         // Stop AFK chopping cleanly if both Timber Harness and Backpack are completely full!
         const harnessFull =
           getResourcePouchUsed(sp.state.resourcePouches, 'log') >=
@@ -13200,7 +13215,9 @@ export class GameWorld {
             masteryBand: wcMasteryNow.mastery.band,
             masteryLabel: wcMasteryNow.mastery.label,
             cleanHitPct: wcMasteryNow.cleanHitPct,
-            lastActionText: isCritChop ? `Clean Split! +${harvest.qty} ${harvest.logName}` : `+${harvest.qty} ${harvest.logName} carved!`,
+            lastActionText: isCritChop
+              ? `Deep Cut! +${harvest.qty} ${harvest.logName} (+30% XP)`
+              : `+${harvest.qty} ${harvest.logName} carved!`,
             lastHitOutcome: isCritChop ? 'heavy' : 'hit'
           }
         });
@@ -13225,7 +13242,7 @@ export class GameWorld {
         this.cancelActiveSkilling(entry.sp, true);
         if (entry.sp.state.id !== sp.state.id) {
           // Friendly co-op parting log for friends actively chopping alongside you when the tree topples
-          grantLogsToPlayer(entry.sp, entry.axeTier, 1, entry.sweetSpotHits > 0, true);
+          grantLogsToPlayer(entry.sp, entry.axeTier, 1, false, entry.sweetSpotHits > 0, true);
         }
         this.sendZoneSnapshotToPlayer(entry.sp, nowMs);
       }

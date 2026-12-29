@@ -1720,30 +1720,58 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.activeSkill).toBe('woodcutting');
     expect(msgs.some((m) => m.type === 'woodcut_state')).toBe(true);
 
-    // Sweet-spot hit drops Oak Tree standing timber reserve from 4 -> 2 AND immediately awards Oak Logs!
+    // Starter Oak Tree (Lv.1) holds 1 log: sweet-spot hit harvests 1 Oak Log (+30% XP) and fells it cleanly!
+    const initOak = woodSnap.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
+    expect(initOak.maxHp).toBe(1);
     const wcXpBefore = hero.skills.woodcutting.xp;
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_oak_1' }, 4200);
     world.tick(4250);
-    const midOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
-    expect(midOak.hp).toBe(2);
-    expect(getConsumableQuantity(hero, 'oak_log') + (hero.resourcePouches?.log?.oak_log ?? 0)).toBeGreaterThanOrEqual(2);
+    const felledOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
+    expect(felledOak.hp).toBe(0);
+    expect(felledOak.depletedUntil).toBeGreaterThan(4200);
+    expect(hero.activeSkill).toBeNull();
+    expect(getConsumableQuantity(hero, 'oak_log')).toBe(1);
     expect(hero.skills.woodcutting.xp).toBeGreaterThan(wcXpBefore);
 
-    // Subsequent chill AFK auto-chops harvest remaining logs and fell the tree (hp -> 0, depletedUntil > now)!
+    // Stronger trees scale up log yield: Silver Birch (Lv.12) holds 2–3 logs, stays standing after swing 1,
+    // and yields 1 log per swing until felled by subsequent chill AFK auto-chops!
+    hero.skills.woodcutting.level = 30;
+    hero.x = 7;
+    hero.y = 22;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_birch_1' }, 4500);
+    expect(hero.activeSkill).toBe('woodcutting');
+    const birchInitState = msgs.find((m) => m.type === 'woodcut_state') as Extract<ServerMessage, { type: 'woodcut_state' }>;
+    const initBirchMaxHp = birchInitState?.session?.maxHp ?? 0;
+    expect(initBirchMaxHp).toBeGreaterThanOrEqual(2);
+    expect(initBirchMaxHp).toBeLessThanOrEqual(3);
+
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_birch_1' }, 4700);
+    world.tick(4750);
+    const midBirch = getSnap()!.resourceNodes.find((n) => n.id === 'tree_birch_1')!;
+    expect(midBirch.hp).toBe(initBirchMaxHp - 1);
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(getConsumableQuantity(hero, 'birch_log')).toBe(1);
+
     for (let t = 5300; t <= 42_000 && hero.activeSkill === 'woodcutting'; t += 500) {
       world.tick(t);
     }
-    const felledOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
-    expect(felledOak.hp).toBe(0);
-    expect(felledOak.depletedUntil).toBeGreaterThan(5300);
+    const felledBirch = getSnap()!.resourceNodes.find((n) => n.id === 'tree_birch_1')!;
+    expect(felledBirch.hp).toBe(0);
+    expect(felledBirch.depletedUntil).toBeGreaterThan(5300);
     expect(hero.activeSkill).toBeNull();
-    expect(getConsumableQuantity(hero, 'oak_log') + (hero.resourcePouches?.log?.oak_log ?? 0)).toBeGreaterThanOrEqual(4);
+    expect(getConsumableQuantity(hero, 'birch_log')).toBe(initBirchMaxHp);
 
-    // Advance past Oak Tree's 18s respawn timer -> regrows cleanly to full standing timber reserve!
+    // Advance past Oak & Birch respawn timers -> both regrow cleanly to full standing timber reserve!
     world.tick(65_000);
     const regrownOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
     expect(regrownOak.depletedUntil).toBe(0);
-    expect(regrownOak.hp).toBe(regrownOak.maxHp);
+    expect(regrownOak.hp).toBe(1);
+    expect(regrownOak.maxHp).toBe(1);
+    const regrownBirch = getSnap()!.resourceNodes.find((n) => n.id === 'tree_birch_1')!;
+    expect(regrownBirch.depletedUntil).toBe(0);
+    expect(regrownBirch.hp).toBe(regrownBirch.maxHp);
+    expect(regrownBirch.maxHp).toBeGreaterThanOrEqual(2);
 
     // 6. Campfire Cooking: interact with Woodcutter Hearth (24, 15) and cook Grilled Silver Perch
     hero.x = 24;
