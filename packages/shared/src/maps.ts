@@ -1090,22 +1090,22 @@ function buildMeadows(): ZoneBlueprint {
       { templateId: 'emerald_slime', x: 21, y: 31 },
       { templateId: 'emerald_slime', x: 24, y: 38 },
 
-      // Pocket 2 — Clover Meadow & Sunlit Glade (NW, Lv.1–3 • 5 Emerald Slimes)
+      // Pocket 2 — Clover Meadow & Sunlit Glade (NW, Lv.1–3 • 3 Emerald Slimes + 5 Lv.3 Meadow Boarlings)
       { templateId: 'emerald_slime', x: 8, y: 12 },
       { templateId: 'emerald_slime', x: 13, y: 7 },
       { templateId: 'emerald_slime', x: 12, y: 17 },
-      { templateId: 'emerald_slime', x: 19, y: 13 },
-      { templateId: 'emerald_slime', x: 24, y: 9 },
+      { templateId: 'meadow_boarlet', x: 19, y: 13 },
+      { templateId: 'meadow_boarlet', x: 24, y: 9 },
+      { templateId: 'meadow_boarlet', x: 46, y: 8 },
+      { templateId: 'meadow_boarlet', x: 47, y: 15 },
+      { templateId: 'meadow_boarlet', x: 46, y: 31 },
 
-      // Pocket 3 — Acorn Ridge (NE across Sunlit Brook, Lv.5–7 • 5 Wild Boars)
-      { templateId: 'wild_boar', x: 46, y: 8 },
+      // Pocket 3 — Acorn Ridge (NE across Sunlit Brook, Lv.5–7 • 3 Wild Boars)
       { templateId: 'wild_boar', x: 52, y: 7 },
-      { templateId: 'wild_boar', x: 47, y: 15 },
       { templateId: 'wild_boar', x: 59, y: 13 },
       { templateId: 'wild_boar', x: 61, y: 8 },
 
-      // Pocket 4 — Tuskroot Orchard & Muddy Wallows (SE across Sunlit Brook, Lv.5–8 • 5 Wild Boars)
-      { templateId: 'wild_boar', x: 46, y: 31 },
+      // Pocket 4 — Tuskroot Orchard & Muddy Wallows (SE across Sunlit Brook, Lv.5–8 • 4 Wild Boars)
       { templateId: 'wild_boar', x: 53, y: 29 },
       { templateId: 'wild_boar', x: 50, y: 38 },
       { templateId: 'wild_boar', x: 59, y: 33 },
@@ -3644,19 +3644,20 @@ function buildIronpeakDepths(): ZoneBlueprint {
       ]
     },
     spawns: [
-      { templateId: 'briar_spider', x: 5, y: 9 },
-      { templateId: 'briar_spider', x: 9, y: 8 },
-      { templateId: 'briar_spider', x: 8, y: 19 },
-      { templateId: 'briar_spider', x: 5, y: 23 },
-      { templateId: 'timber_wolf', x: 11, y: 14 },
-      { templateId: 'timber_wolf', x: 17, y: 8 },
-      { templateId: 'timber_wolf', x: 25, y: 11 },
-      { templateId: 'timber_wolf', x: 17, y: 20 },
-      { templateId: 'timber_wolf', x: 25, y: 22 },
-      { templateId: 'moss_troll', x: 34, y: 9 },
-      { templateId: 'moss_troll', x: 37, y: 14 },
-      { templateId: 'moss_troll', x: 35, y: 20 },
-      { templateId: 'moss_troll', x: 32, y: 23 }
+      { templateId: 'quarry_bat', x: 5, y: 9 },
+      { templateId: 'quarry_bat', x: 9, y: 8 },
+      { templateId: 'quarry_bat', x: 8, y: 19 },
+      { templateId: 'quarry_bat', x: 5, y: 23 },
+      { templateId: 'quarry_bat', x: 11, y: 14 },
+      { templateId: 'moss_golem', x: 17, y: 8 },
+      { templateId: 'moss_golem', x: 25, y: 11 },
+      { templateId: 'moss_golem', x: 17, y: 20 },
+      { templateId: 'moss_golem', x: 25, y: 22 },
+      { templateId: 'moss_golem', x: 32, y: 23 },
+      { templateId: 'deep_crawler', x: 34, y: 9 },
+      { templateId: 'deep_crawler', x: 37, y: 14 },
+      { templateId: 'deep_crawler', x: 35, y: 20 },
+      { templateId: 'deep_crawler', x: 33, y: 15 }
     ]
   };
 }
@@ -3992,7 +3993,7 @@ function buildBlightwoodGlade(): ZoneBlueprint {
     map: {
       id: 'blightwood_glade',
       name: 'Blightwood Glade',
-      subtitle: 'Era 1 Ancient Ruin Hollow • Lv. 13–18 Elderwood Ring, Rune Monoliths & Deep Moat',
+      subtitle: 'Era 1 Ancient Ruin Hollow • Lv. 15–20 Elderwood Ring, Rune Monoliths & Deep Moat',
       width: w,
       height: h,
       isSafeZone: false,
@@ -4165,16 +4166,19 @@ function buildBlightwoodGlade(): ZoneBlueprint {
       ]
     },
     spawns: [
-      { templateId: 'timber_wolf', x: 10, y: 4 },
-      { templateId: 'timber_wolf', x: 26, y: 4 },
-      { templateId: 'timber_wolf', x: 5, y: 14 },
-      { templateId: 'timber_wolf', x: 12, y: 23 },
-      { templateId: 'timber_wolf', x: 26, y: 23 },
-      { templateId: 'moss_troll', x: 16, y: 13 },
-      { templateId: 'moss_troll', x: 21, y: 12 },
-      { templateId: 'moss_troll', x: 19, y: 15 },
-      { templateId: 'moss_troll', x: 22, y: 14 },
-      { templateId: 'moss_troll', x: 15, y: 15 }
+      { templateId: 'moss_troll', x: 10, y: 4 },
+      { templateId: 'moss_troll', x: 26, y: 4 },
+      { templateId: 'moss_troll', x: 5, y: 14 },
+      { templateId: 'moss_troll', x: 12, y: 23 },
+      { templateId: 'moss_troll', x: 26, y: 23 },
+      { templateId: 'spore_warden', x: 16, y: 13 },
+      { templateId: 'spore_warden', x: 21, y: 12 },
+      { templateId: 'spore_warden', x: 15, y: 15 },
+      { templateId: 'spore_warden', x: 20, y: 11 },
+      { templateId: 'elderwood_sentinel', x: 19, y: 15 },
+      { templateId: 'elderwood_sentinel', x: 22, y: 14 },
+      { templateId: 'elderwood_sentinel', x: 11, y: 18 },
+      { templateId: 'elderwood_sentinel', x: 28, y: 11 }
     ]
   };
 }

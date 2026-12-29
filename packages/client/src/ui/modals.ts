@@ -4904,7 +4904,9 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
     const shopRarity: Rarity =
       offer.templateId === 'safe_charm' ? 'rare' : offer.templateId === 'starlight_stone' ? 'uncommon' : 'common';
     const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
-    const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+    const questLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+    const levelLocked = Boolean(offer.minLevel && player.level < offer.minLevel);
+    const isLocked = questLocked || levelLocked;
     const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
     const compareHtml =
       tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
@@ -4924,13 +4926,15 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-stats-line">${esc(tpl.description)}</div>
           ${compareHtml}
           ${
-            isLocked && lockMeta
+            questLocked && lockMeta
               ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Quest Required: <strong>${esc(lockMeta.questName)}</strong></div>`
-              : ''
+              : levelLocked
+                ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Requires Character <strong>Lv.${offer.minLevel}</strong></div>`
+                : ''
           }
           <div class="item-actions">
             <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${isLocked || player.gold < offer.price ? 'disabled' : ''}>
-              ${isLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked` : `Buy (${offer.price}g)`}
+              ${questLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked` : levelLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Requires Lv.${offer.minLevel}` : `Buy (${offer.price}g)`}
             </button>
           </div>
         </div>

@@ -387,6 +387,14 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     fg: '#ecfdf5',
     iconSvg: SVG_ICONS.leaf
   },
+  ranger_thorn_rain: {
+    short: 'Thorns',
+    bg: '#3f6212',
+    bg2: '#65a30d',
+    rim: '#bef264',
+    fg: '#f7fee7',
+    iconSvg: SVG_ICONS.volley
+  },
   ranger_wind_haste: {
     short: 'Haste',
     bg: '#065f46',
@@ -479,6 +487,9 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
   }
   if (key === 'poison' || buff.id.includes('poison')) {
     return { svgHtml: SVG_ICONS.poison, color: '#4ade80', bg: 'rgba(12, 46, 24, 0.9)', isDebuff: true };
+  }
+  if (key === 'bleed' || buff.id.includes('bleed')) {
+    return { svgHtml: SVG_ICONS.poison, color: '#f87171', bg: 'rgba(84, 14, 22, 0.92)', isDebuff: true };
   }
   if (key === 'burn' || buff.id.includes('burn')) {
     return { svgHtml: SVG_ICONS.burn, color: '#fb923c', bg: 'rgba(68, 22, 12, 0.9)', isDebuff: true };
@@ -981,6 +992,11 @@ const SKILL_NODE_VISUALS: Record<string, SkillNodeVisual> = {
   rg_mut_focus_eagle: { short: 'Eagle', bg: '#365314', bg2: '#84cc16', rim: '#d9f99d', fg: '#f7fee7', iconSvg: TREE_NODE_SVGS.railshot },
   rg_mut_focus_tempo: { short: 'Tempo', bg: '#0f766e', bg2: '#2dd4bf', rim: '#ccfbf1', fg: '#f0fdfa', iconSvg: TREE_NODE_SVGS.ambush_reload },
   rg_pass_hawkeye: { short: 'Sight', bg: '#14532d', bg2: '#22c55e', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: SVG_ICONS.bow },
+
+  rg_thorns_mastery: { short: 'Thorns', bg: '#14532d', bg2: '#16a34a', rim: '#86efac', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.thorn_caltrops },
+  rg_mut_thorns_venom: { short: 'Venom', bg: '#052e16', bg2: '#15803d', rim: '#4ade80', fg: '#ecfdf5', iconSvg: SVG_ICONS.poison },
+  rg_mut_thorns_wide: { short: 'Bramble', bg: '#365314', bg2: '#65a30d', rim: '#bef264', fg: '#f7fee7', iconSvg: SVG_ICONS.volley },
+  rg_pass_barbed: { short: 'Barbed', bg: '#166534', bg2: '#22c55e', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.splinterburst },
 
   // ==================== 2ND JOB (ALL 6 SPECIALIZATIONS) ====================
   pld_smite_mastery: { short: 'Smite', bg: '#713f12', bg2: '#eab308', rim: '#fef08a', fg: '#fefce8', iconSvg: SVG_ICONS.cross },

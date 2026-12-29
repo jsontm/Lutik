@@ -229,14 +229,14 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
   moonlit_crypt: {
     id: 'moonlit_crypt',
     name: 'Moonlit Crypt PQ',
-    minLevel: 1,
-    recommendedParty: '1–4 Players',
+    minLevel: 6,
+    recommendedParty: 'Solo / 1–4 Players',
     durationMs: 10 * 60 * 1000,
     mapTemplateId: 'pq_crypt',
     description:
-      'Era 1 Heartland Party Quest (Lv.1–16): shatter the Briarwood Seal Guardians, attune all 3 Mystic Obelisks, topple the Crypt Warden, then raid the 45s Bonus Chest Room!',
-    rewardXp: 1650,
-    rewardGold: 260,
+      'Era 1 Starter Party Quest (Lv.6–10): shatter the Crypt Seal Guardians, attune all 3 Mystic Obelisks, topple the Crypt Shadow Acolyte, then raid the 45s Bonus Chest Room!',
+    rewardXp: 2400,
+    rewardGold: 280,
     rewardStones: 3,
     rewardTokens: 3,
     guaranteedMinRarity: 'rare',
@@ -249,12 +249,12 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         spawns: [
           { templateId: 'wild_boar', x: 5, y: 10 },
           { templateId: 'wild_boar', x: 9, y: 9 },
-          { templateId: 'briar_spider', x: 13, y: 9 },
-          { templateId: 'briar_spider', x: 17, y: 10 },
-          { templateId: 'timber_wolf', x: 7, y: 7 },
-          { templateId: 'timber_wolf', x: 15, y: 7 },
-          { templateId: 'moss_troll', x: 11, y: 5 },
-          { templateId: 'briar_spider', x: 11, y: 11 }
+          { templateId: 'quarry_bat', x: 13, y: 9 },
+          { templateId: 'quarry_bat', x: 17, y: 10 },
+          { templateId: 'briar_spider', x: 7, y: 7 },
+          { templateId: 'briar_spider', x: 15, y: 7 },
+          { templateId: 'quarry_bat', x: 11, y: 5 },
+          { templateId: 'wild_boar', x: 11, y: 11 }
         ]
       },
       {
@@ -263,21 +263,21 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         kind: 'activate_obelisks',
         goal: 3,
         spawns: [
-          { templateId: 'briar_spider', x: 5, y: 6 },
-          { templateId: 'timber_wolf', x: 16, y: 6 },
+          { templateId: 'quarry_bat', x: 5, y: 6 },
+          { templateId: 'briar_spider', x: 16, y: 6 },
           { templateId: 'wild_boar', x: 8, y: 9 },
-          { templateId: 'briar_spider', x: 14, y: 9 }
+          { templateId: 'quarry_bat', x: 14, y: 9 }
         ]
       },
       {
-        title: 'Stage 3: Warden of Lutik',
-        objectiveText: 'Defeat Lutik’s Crypt Warden to unlock the 45s Bonus Treasure Room!',
+        title: 'Stage 3: Crypt Shadow Acolyte',
+        objectiveText: 'Defeat the Crypt Shadow Acolyte to unlock the 45s Bonus Treasure Room!',
         kind: 'defeat_boss',
         goal: 1,
         spawns: [
-          { templateId: 'crypt_warden_boss', x: 11, y: 5 },
-          { templateId: 'timber_wolf', x: 7, y: 6 },
-          { templateId: 'timber_wolf', x: 15, y: 6 },
+          { templateId: 'crypt_acolyte_boss', x: 11, y: 5 },
+          { templateId: 'quarry_bat', x: 7, y: 6 },
+          { templateId: 'quarry_bat', x: 15, y: 6 },
           { templateId: 'briar_spider', x: 11, y: 9 }
         ]
       }
@@ -286,14 +286,14 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
   kerning_vault: {
     id: 'kerning_vault',
     name: 'Runic Vault PQ',
-    minLevel: 5,
-    recommendedParty: '1–4 Players',
+    minLevel: 14,
+    recommendedParty: 'Solo / 1–4 Players',
     durationMs: 11 * 60 * 1000,
     mapTemplateId: 'pq_crypt',
     description:
-      'Era 1 Heartland Vault Trial (Lv.5–18): collect 5 Vault Coupons, crack the 3-Plate Rune Combination Puzzle, defeat the Crypt Warden, and loot the 45s Bonus Room!',
-    rewardXp: 2450,
-    rewardGold: 360,
+      'Era 1 Capstone Vault Trial (Lv.14–19): collect 5 Vault Coupons, crack the 3-Plate Rune Combination Puzzle, defeat the Crypt Warden, and loot the 45s Bonus Room!',
+    rewardXp: 4600,
+    rewardGold: 480,
     rewardStones: 4,
     rewardTokens: 4,
     guaranteedMinRarity: 'rare',
@@ -311,8 +311,8 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
           { templateId: 'moss_troll', x: 9, y: 7 },
           { templateId: 'moss_troll', x: 13, y: 7 },
           { templateId: 'timber_wolf', x: 11, y: 6 },
-          { templateId: 'wild_boar', x: 8, y: 10 },
-          { templateId: 'wild_boar', x: 14, y: 10 }
+          { templateId: 'deep_crawler', x: 8, y: 10 },
+          { templateId: 'deep_crawler', x: 14, y: 10 }
         ]
       },
       {
@@ -323,7 +323,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         spawns: [
           { templateId: 'timber_wolf', x: 5, y: 6 },
           { templateId: 'timber_wolf', x: 17, y: 6 },
-          { templateId: 'briar_spider', x: 9, y: 9 },
+          { templateId: 'deep_crawler', x: 9, y: 9 },
           { templateId: 'moss_troll', x: 13, y: 9 }
         ]
       },

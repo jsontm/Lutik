@@ -911,24 +911,24 @@ describe('Lutik MMORPG Core Systems', () => {
   it('uses paced player/enemy movement speeds, boosted monster HP, and slower overworld enemy respawn durations', async () => {
     expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(1.78, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
-    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(210);
-    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(540);
+    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(135);
+    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(460);
     expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBe(3350);
     expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBe(6500);
     expect(MONSTER_TEMPLATES.caldera_magma_hound.maxHp).toBe(15800);
     expect(MONSTER_TEMPLATES.emerald_slime.moveIntervalMs).toBe(1840);
-    expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(17000);
+    expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(10500);
     expect(MONSTER_TEMPLATES.briar_spider.moveIntervalMs).toBe(1560);
-    expect(MONSTER_TEMPLATES.briar_spider.respawnMs).toBe(19500);
+    expect(MONSTER_TEMPLATES.briar_spider.respawnMs).toBe(12000);
     expect(MONSTER_TEMPLATES.goblin_scout.moveIntervalMs).toBe(1440);
-    expect(MONSTER_TEMPLATES.goblin_scout.respawnMs).toBe(22000);
+    expect(MONSTER_TEMPLATES.goblin_scout.respawnMs).toBe(16000);
     expect(MONSTER_TEMPLATES.iron_golem.moveIntervalMs).toBe(1800);
     expect(MONSTER_TEMPLATES.iron_golem.respawnMs).toBe(29000);
     expect(MONSTER_TEMPLATES.caldera_magma_hound.respawnMs).toBe(28000);
-    // Every respawning non-dummy overworld combat monster has a relaxed respawn timer (>= 17s)
+    // Every respawning non-dummy overworld combat monster has a balanced respawn timer (>= 10s)
     for (const tpl of Object.values(MONSTER_TEMPLATES)) {
       if (!tpl.isTrainingDummy && tpl.respawnMs > 0 && !tpl.zoneTags.some((z) => isTutorialZoneId(z))) {
-        expect(tpl.respawnMs, `${tpl.id} respawnMs`).toBeGreaterThanOrEqual(17000);
+        expect(tpl.respawnMs, `${tpl.id} respawnMs`).toBeGreaterThanOrEqual(10000);
       }
     }
 
@@ -1885,7 +1885,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
     expect(QUEST_LIST.length).toBeGreaterThanOrEqual(35);
-    expect(TOTAL_QUEST_POINTS).toBe(85);
+    expect(TOTAL_QUEST_POINTS).toBe(88);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -2935,7 +2935,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.35);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('KerningHero', 'knight', (m) => msgs.push(m));
-    hero.level = 6;
+    hero.level = 14;
     hero.baseStats = { str: 30, dex: 12, int: 10, vit: 20 };
 
     const getLatestSnap = () => {
@@ -3084,10 +3084,10 @@ describe('Lutik MMORPG Core Systems', () => {
     p1.zoneId = 'meadows';
     p1.xp = 0;
     killSlimeAndMeasure(2000);
-    const soloXp = p1.xp; // 28 * 1.0 / 1 = 28
-    expect(soloXp).toBe(28);
+    const soloXp = p1.xp; // 32 * 1.0 / 1 = 32
+    expect(soloXp).toBe(32);
 
-    // Direct invite AllyTwo (auto-creates party!) -> AllyTwo accepts -> 2-player scaling pool (+20% = 33.6 -> 17 each = 34 total!)
+    // Direct invite AllyTwo (auto-creates party!) -> AllyTwo accepts -> 2-player scaling pool (+20% = 38.4 -> 19 each = 38 total!)
     world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyTwo' }, 3000);
     const latestB = msgsB.filter((m) => m.type === 'state').at(-1);
     expect(latestB && latestB.type === 'state' && (latestB.pendingPartyInvites?.length ?? 0)).toBe(1);
@@ -3098,11 +3098,11 @@ describe('Lutik MMORPG Core Systems', () => {
     p1.xp = 0;
     p2.xp = 0;
     killSlimeAndMeasure(5000);
-    expect(p1.xp).toBe(Math.round((28 * 1.2) / 2)); // 17
+    expect(p1.xp).toBe(Math.round((32 * 1.2) / 2)); // 19
     expect(p2.xp).toBe(p1.xp);
     expect(p1.xp * 2).toBeGreaterThan(soloXp); // Total party XP pool > solo XP!
 
-    // Invite AllyThree -> 3-player scaling pool (+45% = 40.6 -> 14 each = 42 total!)
+    // Invite AllyThree -> 3-player scaling pool (+45% = 46.4 -> 15 each = 45 total!)
     world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyThree' }, 6000);
     world.handleMessage(p3.id, { type: 'party_respond_invite', partyId: p1.partyId!, accept: true }, 6100);
     p3.zoneId = 'meadows';
@@ -3110,11 +3110,11 @@ describe('Lutik MMORPG Core Systems', () => {
     p2.xp = 0;
     p3.xp = 0;
     killSlimeAndMeasure(8000);
-    expect(p1.xp).toBe(Math.round((28 * 1.45) / 3)); // 14
+    expect(p1.xp).toBe(Math.round((32 * 1.45) / 3)); // 15
     expect(p3.xp).toBe(p1.xp);
-    expect(p1.xp * 3).toBeGreaterThan(17 * 2); // 3-player bonus pool bigger than 2-player pool!
+    expect(p1.xp * 3).toBeGreaterThan(19 * 2); // 3-player bonus pool bigger than 2-player pool!
 
-    // Invite AllyFour -> 4-player max scaling pool (+80% = 50.4 -> 13 each = 52 total!)
+    // Invite AllyFour -> 4-player max scaling pool (+80% = 57.6 -> 14 each = 56 total!)
     world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyFour' }, 9000);
     world.handleMessage(p4.id, { type: 'party_respond_invite', partyId: p1.partyId!, accept: true }, 9100);
     p4.zoneId = 'meadows';
@@ -3123,9 +3123,9 @@ describe('Lutik MMORPG Core Systems', () => {
     p3.xp = 0;
     p4.xp = 0;
     killSlimeAndMeasure(11_000);
-    expect(p1.xp).toBe(Math.round((28 * 1.8) / 4)); // 13
+    expect(p1.xp).toBe(Math.round((32 * 1.8) / 4)); // 14
     expect(p4.xp).toBe(p1.xp);
-    expect(p1.xp * 4).toBeGreaterThan(14 * 3); // 4-player bonus pool biggest of all!
+    expect(p1.xp * 4).toBeGreaterThan(15 * 3); // 4-player bonus pool biggest of all!
 
     // 5th player cannot join or be invited (hard cap 4/4)
     world.handleMessage(p1.id, { type: 'party_invite', targetName: 'FifthWheel' }, 12_000);
@@ -5066,7 +5066,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('features higher enemy HP, new melee enemy archetypes (including Skeleton Swordsman), and melee-dominant rosters across all combat biomes', async () => {
     // 1. Verify boosted HP values across progression tiers
-    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBeGreaterThanOrEqual(200);
+    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBeGreaterThanOrEqual(120);
     expect(MONSTER_TEMPLATES.meadow_skeleton.maxHp).toBeGreaterThanOrEqual(300);
     expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBeGreaterThanOrEqual(600);
     expect(MONSTER_TEMPLATES.dune_scorpion.maxHp).toBeGreaterThanOrEqual(1200);
@@ -5806,7 +5806,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const chargingTemplates = Object.values(MONSTER_TEMPLATES)
       .filter((t) => Boolean(t.charge))
       .map((t) => t.id);
-    expect(chargingTemplates).toEqual(['wild_boar']);
+    expect(chargingTemplates).toEqual(['wild_boar', 'timber_wolf']);
     expect(MONSTER_TEMPLATES.mirage_stalker.charge).toBeUndefined();
     expect(MONSTER_TEMPLATES.rime_knight.charge).toBeUndefined();
     expect(MONSTER_TEMPLATES.wild_boar.charge!.cooldownMs).toBeGreaterThanOrEqual(9000);
@@ -6525,7 +6525,10 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(wiz, 'quest_first_job_trial')).toBe('completed');
     expect(getPlayerJobTier(wiz)).toBe(1);
-    expect(wiz.inventory.some((i) => i.templateId === 'frostweave_spire' && i.rarity === 'rare')).toBe(true);
+    expect(
+      (wiz.equipment.weapon?.templateId === 'frostweave_spire' && wiz.equipment.weapon?.rarity === 'rare') ||
+        wiz.inventory.some((i) => i.templateId === 'frostweave_spire' && i.rarity === 'rare')
+    ).toBe(true);
 
     // At Lv.25, 2nd Job Trial becomes available on Archmage Selene and awards Epic Ascendant Mastery Signet on turn-in
     wiz.level = 25;
@@ -8403,7 +8406,7 @@ describe('Lutik MMORPG Core Systems', () => {
       grantCharacterXp(novice, novice.xpToNext);
     }
     world.handleMessage(novice.id, { type: 'advance_first_job' }, 1400);
-    expect(getSkillBranchesForTier('ranger', 1).length).toBe(6);
+    expect(getSkillBranchesForTier('ranger', 1).length).toBe(7);
     expect(getSkillBranchesForTier('knight', 1).length).toBe(7);
     expect(getSkillBranchesForTier('wizard', 1).length).toBe(7);
 
@@ -10248,7 +10251,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const slimes = Array.from(meadowsZone.monsters.values()).filter((m: any) => m.templateId === 'emerald_slime');
     expect(slimes.length).toBeGreaterThanOrEqual(2);
 
-    // Slay 1st slime -> +280 XP (almost Lv.2, since Lv.1->2 is 300 XP!)
+    // Slay 1st slime -> +320 XP (Lv.1->2 is 300 XP, so reaches Lv.2 with 20 XP overflow!)
     const s1 = slimes[0] as any;
     s1.hp = 1;
     rookie.x = s1.x - 1;
@@ -10257,10 +10260,10 @@ describe('Lutik MMORPG Core Systems', () => {
     rookie.aimY = 0;
     testWorld.handleMessage(rookie.id, { type: 'target', monsterId: s1.id }, 1200);
     testWorld.tick(1300);
-    expect(rookie.level).toBe(1);
-    expect(rookie.xp).toBe(280);
+    expect(rookie.level).toBe(2);
+    expect(rookie.xp).toBe(20);
 
-    // Slay 2nd slime -> +280 XP -> reaches Lv.2 with 260 XP overflow!
+    // Slay 2nd slime -> +320 XP -> Lv.2 with 340 XP!
     const s2 = slimes[1] as any;
     s2.hp = 1;
     rookie.x = s2.x - 1;
@@ -10268,7 +10271,7 @@ describe('Lutik MMORPG Core Systems', () => {
     testWorld.handleMessage(rookie.id, { type: 'target', monsterId: s2.id }, 2500);
     testWorld.tick(2600);
     expect(rookie.level).toBe(2);
-    expect(rookie.xp).toBe(260);
+    expect(rookie.xp).toBe(340);
 
     // Verify 4x Fishing Skill XP scales cleanly on test server (1 Raw Silver Perch = 25 * 4 = 100 Fishing XP -> Lv.2 in 1 catch!)
     rookie.zoneId = 'mirrorlake';

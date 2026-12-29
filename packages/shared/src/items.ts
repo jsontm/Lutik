@@ -2811,6 +2811,27 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     clearTeleportCooldowns: true,
     defaultRarity: 'uncommon'
   },
+  hearth_ward_rune: {
+    id: 'hearth_ward_rune',
+    name: 'Hearth Ward Rune',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Heartland warding rune: restores 45 HP & 35 MP plus +10 DEF & +6 HP/2s Regen for 45s. Stacks with Food & Elixirs!',
+    sellValue: 46,
+    stackable: true,
+    healHp: 45,
+    healMp: 35,
+    foodBuff: {
+      id: 'rune_buff',
+      name: 'Hearth Ward',
+      durationMs: 45_000,
+      defenseBonus: 10,
+      hpRegenPerTick: 6
+    },
+    defaultRarity: 'uncommon'
+  },
   ember_surge_rune: {
     id: 'ember_surge_rune',
     name: 'Ember Surge Rune',
@@ -5873,13 +5894,13 @@ export const SCROLL_TEMPLATE_IDS = [
   'scroll_30_dark'
 ] as const;
 
-export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
+export const MERCHANT_STOCK: Array<{ templateId: string; price: number; minLevel?: number }> = [
   { templateId: 'health_potion', price: 25 },
   { templateId: 'mana_potion', price: 25 },
-  { templateId: 'greater_health_potion', price: 95 },
-  { templateId: 'greater_mana_potion', price: 95 },
-  { templateId: 'supreme_health_potion', price: 220 },
-  { templateId: 'supreme_mana_potion', price: 220 },
+  { templateId: 'greater_health_potion', price: 95, minLevel: 20 },
+  { templateId: 'greater_mana_potion', price: 95, minLevel: 20 },
+  { templateId: 'supreme_health_potion', price: 220, minLevel: 40 },
+  { templateId: 'supreme_mana_potion', price: 220, minLevel: 40 },
   { templateId: 'cleanse_draught', price: 105 },
   { templateId: 'town_return_scroll', price: 35 },
   { templateId: 'small_cast_net', price: 35 },

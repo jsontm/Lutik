@@ -337,12 +337,12 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 1200);
     expect(chef.activeSkill).toBe('cooking');
     expect(chef.skillNodeId).toBe('campfire_mirrorlake');
-    expect((chef.skillAnimUntil ?? 0) - 1200).toBeGreaterThanOrEqual(4800);
+    expect((chef.skillAnimUntil ?? 0) - 1200).toBeGreaterThanOrEqual(4000);
     expect(chef.y).toBeCloseTo(mlKitchen.y + 1.12, 2);
 
-    // Tier 2 dish cooks cleanly with longer duration (6.4s)
+    // Tier 2 dish cooks cleanly with longer duration
     world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_smoked_bass', count: 1 }, 7000);
-    expect((chef.skillAnimUntil ?? 0) - 7000).toBeGreaterThanOrEqual(6400);
+    expect((chef.skillAnimUntil ?? 0) - 7000).toBeGreaterThanOrEqual(5200);
 
     // Tier 3 dish politely blocked at Tier 2 kitchen with upgrade hint
     messages.length = 0;
@@ -363,9 +363,9 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 15100);
     expect(chef.skillNodeId).toBe('kitchen_valenhold_tavern');
 
-    // Tier 3 dish works with 7.4s spectacle!
+    // Tier 3 dish works cleanly at Tier 3 indoor kitchen!
     world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_moonfin_fillet', count: 1 }, 21000);
-    expect((chef.skillAnimUntil ?? 0) - 21000).toBeGreaterThanOrEqual(7400);
+    expect((chef.skillAnimUntil ?? 0) - 21000).toBeGreaterThanOrEqual(5600);
 
     // Tier 4 dish blocked at Tier 3 indoor kitchen!
     messages.length = 0;
@@ -429,7 +429,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
       smith.inventory.push(createItemInstance(tpl, { id: `smith_mat_${tpl}`, quantity: qty }));
     }
 
-    // At Ironpeak Blast Smelter: smelting works (7.8s+), forging weapons is politely blocked!
+    // At Ironpeak Blast Smelter: smelting works (~4.2s+ mastered), forging weapons is politely blocked!
     world.handleMessage(smith.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, 1000);
     smith.x = smelter.x;
     smith.y = smelter.y + 1.2;
@@ -442,19 +442,19 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(smith.activeSkill).toBe('smithing');
     expect(smith.skillNodeId).toBe('smelter_ironpeak');
     expect(smith.skillAnimStartedAt).toBe(1200);
-    expect((smith.skillAnimUntil ?? 0) - 1200).toBeGreaterThanOrEqual(7800);
+    expect((smith.skillAnimUntil ?? 0) - 1200).toBeGreaterThanOrEqual(4000);
 
     messages.length = 0;
     world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_mithril_warblade', count: 1 }, 10000);
     const smelterBlocked = messages.find((m) => m.type === 'toast' && m.tone === 'warning');
     expect(smelterBlocked && smelterBlocked.type === 'toast' && smelterBlocked.text).toContain('Blast Smelter');
 
-    // At Ironpeak Quarry Forge & Anvil (Tier 2): Tier 2 armor forges cleanly (10.6s+), Tier 3 Sunsteel blocked with Master Foundry hint!
+    // At Ironpeak Quarry Forge & Anvil (Tier 2): Tier 2 armor forges cleanly (~6.4s+ mastered), Tier 3 Sunsteel blocked with Master Foundry hint!
     smith.x = quarryAnvil.x;
     smith.y = quarryAnvil.y + 1.2;
     world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_mithril_bastion_plate', count: 1 }, 11000);
     expect(smith.skillNodeId).toBe('anvil_ironpeak');
-    expect((smith.skillAnimUntil ?? 0) - 11000).toBeGreaterThanOrEqual(10600);
+    expect((smith.skillAnimUntil ?? 0) - 11000).toBeGreaterThanOrEqual(6000);
 
     messages.length = 0;
     world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_sunsteel_longsword', count: 1 }, 23000);
@@ -473,9 +473,9 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
 
     world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_sunsteel_longsword', count: 1 }, 24500);
     expect(smith.skillNodeId).toBe('anvil_valenhold_forge');
-    expect((smith.skillAnimUntil ?? 0) - 24500).toBeGreaterThanOrEqual(11000);
+    expect((smith.skillAnimUntil ?? 0) - 24500).toBeGreaterThanOrEqual(9800);
 
     world.handleMessage(smith.id, { type: 'smith_recipe', recipeId: 'smith_sunsteel_plate', count: 1 }, 37000);
-    expect((smith.skillAnimUntil ?? 0) - 37000).toBeGreaterThanOrEqual(11400);
+    expect((smith.skillAnimUntil ?? 0) - 37000).toBeGreaterThanOrEqual(10200);
   });
 });

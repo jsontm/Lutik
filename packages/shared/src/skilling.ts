@@ -436,7 +436,7 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'sunleaf_herb', quantity: 1 },
       { templateId: 'oak_log', quantity: 1 }
     ],
-    summary: "Restores 115 HP + Gatherer's Focus (+12% Gather Speed, +12% Double Harvest, +10% XP for 180s)."
+    summary: "Restores 115 HP + Gatherer's Focus (+12% Gather Speed, +12% Double Harvest, +10% XP for 10 min)."
   },
   {
     id: 'cook_seared_trout',
@@ -454,16 +454,16 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
   {
     id: 'cook_boar_roast',
     outputTemplateId: 'boar_roast_platter',
-    reqLevel: 12,
+    reqLevel: 4,
     reqStationTier: 2,
-    cookDurationMs: 8600,
+    cookDurationMs: 7400,
     xp: 84,
     ingredients: [
       { templateId: 'wild_boar_haunch', quantity: 1 },
       { templateId: 'sunleaf_herb', quantity: 1 },
       { templateId: 'oak_log', quantity: 1 }
     ],
-    summary: "Restores 165 HP + Boar's Might (+10 ATK/MAG, +8 DEF, +8 HP/2s Regen for 90s)."
+    summary: "Restores 155 HP + Boar's Might (+10 ATK/MAG, +8 DEF, +8 HP/2s Regen for 10 min)."
   },
   {
     id: 'cook_smoked_bass',
@@ -496,7 +496,7 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
     outputTemplateId: 'woodsmans_fish_chowder',
     reqLevel: 24,
     reqStationTier: 2,
-    cookDurationMs: 9800,
+    cookDurationMs: 9200,
     xp: 150,
     ingredients: [
       { templateId: 'raw_trout', quantity: 1 },
@@ -504,14 +504,14 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'moonpetal_leaf', quantity: 1 },
       { templateId: 'birch_log', quantity: 1 }
     ],
-    summary: "Restores 170 HP & 70 MP + Trailblazer's Stride (+15% Move Speed, +18% Gather Speed, +15% Double Harvest, +15% XP for 240s)."
+    summary: "Restores 165 HP & 70 MP + Trailblazer's Stride (+15% Move Speed, +18% Gather Speed, +15% Double Harvest, +15% XP for 10 min)."
   },
   {
     id: 'cook_heartland_banquet',
     outputTemplateId: 'heartland_banquet',
     reqLevel: 30,
     reqStationTier: 3,
-    cookDurationMs: 12400,
+    cookDurationMs: 10800,
     xp: 195,
     ingredients: [
       { templateId: 'raw_golden_carp', quantity: 1 },
@@ -519,7 +519,7 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'moonpetal_leaf', quantity: 1 },
       { templateId: 'birch_log', quantity: 1 }
     ],
-    summary: 'Restores 260 HP & 120 MP + Heartland Feast (+15 ATK/MAG, +12 DEF, +10% Crit, +12 HP/2s, +15% XP for 180s).'
+    summary: 'Restores 215 HP & 95 MP + Heartland Feast (+15 ATK/MAG, +12 DEF, +10% Crit, +12 HP/2s, +15% XP for 10 min).'
   },
   {
     id: 'cook_moonfin_fillet',
@@ -577,7 +577,7 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
 
 export const COOKING_RECIPES: CookingRecipeDef[] = RAW_COOKING_RECIPES.map((recipe) => ({
   ...recipe,
-  cookDurationMs: Math.round((recipe.cookDurationMs * 1.18) / 100) * 100,
+  cookDurationMs: Math.round((recipe.cookDurationMs * 0.8) / 100) * 100,
   xp: Math.round(recipe.xp * 1.2)
 }));
 
@@ -696,33 +696,32 @@ export function getSmithingRecipeDurationMs(recipe: SmithingRecipeDef): number {
   const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
   switch (discipline) {
     case 'smelt':
-      return 9800 + Math.min(2400, eraStep * 300);
+      return 5000 + Math.min(3400, eraStep * 520);
     case 'utility':
-      return 10200 + Math.min(1800, eraStep * 220);
+      return 5400 + Math.min(3200, eraStep * 480);
     case 'bow_staff':
-      return 11000 + Math.min(2000, eraStep * 240);
+      return 5800 + Math.min(3400, eraStep * 520);
     case 'blade':
-      return 12200 + Math.min(2000, eraStep * 240);
+      return 6200 + Math.min(3600, eraStep * 560);
     case 'armor':
-      return 12600 + Math.min(2200, eraStep * 260);
+      return 6400 + Math.min(3800, eraStep * 580);
   }
 }
 
 export function getHerbloreRecipeDurationMs(recipe: Pick<HerbloreRecipeDef, 'reqLevel'>): number {
   const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
-  return 8200 + Math.min(2800, eraStep * 340);
+  return 5200 + Math.min(3400, eraStep * 520);
 }
 
 export function getRunecraftingRecipeDurationMs(recipe: Pick<RunecraftingRecipeDef, 'reqLevel'>): number {
   const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
-  return 8000 + Math.min(2800, eraStep * 340);
+  return 5000 + Math.min(3400, eraStep * 520);
 }
 
 /**
  * Computes per-item station crafting duration (Cooking, Smithing, Herblore, Runecrafting):
- * - At Δ = 0 (brand-new recipe tier): 1.28× slower, unhurried pace so you can sit back
- *   and enjoy your hero working through the full hearth/foundry/cauldron/altar spectacle.
- * - Smoothly tightens with mastery down to 0.96× at Δ = 22+, plus gentle gather-speed buff scaling.
+ * - At Δ = 0 (brand-new recipe tier): 1.22× deliberate rookie pace (~5.8–7.8s for Era 1 items).
+ * - Smoothly tightens with mastery down to 0.85× at Δ = 22+, plus gentle gather-speed buff scaling.
  */
 export function computeStationCraftDurationMs(
   baseDurationMs: number,
@@ -731,9 +730,9 @@ export function computeStationCraftDurationMs(
   gatherSpeedBonus = 0
 ): number {
   const delta = Math.max(0, skillLevel - reqLevel);
-  const masteryMult = Math.max(0.96, 1.28 - Math.min(22, delta) * 0.015);
+  const masteryMult = Math.max(0.85, 1.22 - Math.min(22, delta) * 0.017);
   const speedDiv = 1 + Math.max(0, Math.min(0.45, gatherSpeedBonus));
-  return Math.max(3600, Math.round((baseDurationMs * masteryMult) / speedDiv));
+  return Math.max(2800, Math.round((baseDurationMs * masteryMult) / speedDiv));
 }
 
 export const BOSS_CORE_TEMPLATE_IDS: ReadonlySet<string> = new Set([
@@ -1742,7 +1741,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_heartwood_greatsword',
     category: 'forge',
     outputTemplateId: 'heartwood_greatsword',
-    reqLevel: 18,
+    reqLevel: 14,
     xp: 245,
     ingredients: [
       { templateId: 'iron_bar', quantity: 4 },
@@ -1756,7 +1755,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_heartwood_warbow',
     category: 'forge',
     outputTemplateId: 'heartwood_warbow',
-    reqLevel: 18,
+    reqLevel: 14,
     xp: 245,
     ingredients: [
       { templateId: 'birch_log', quantity: 4 },
@@ -1770,7 +1769,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_heartwood_runestaff',
     category: 'forge',
     outputTemplateId: 'heartwood_runestaff',
-    reqLevel: 18,
+    reqLevel: 14,
     xp: 245,
     ingredients: [
       { templateId: 'birch_log', quantity: 4 },
@@ -1784,7 +1783,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     id: 'smith_heartwood_mantle',
     category: 'forge',
     outputTemplateId: 'heartwood_sovereign_mantle',
-    reqLevel: 20,
+    reqLevel: 14,
     xp: 275,
     ingredients: [
       { templateId: 'timberwolf_pelt', quantity: 3 },
@@ -2197,7 +2196,7 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'sunleaf_herb', quantity: 1 },
       { templateId: 'slime_gel_vial', quantity: 1 }
     ],
-    summary: '+15% Gather Speed & +18% Double Harvest across all gathering skills for 180s! Stacks with Food.'
+    summary: '+15% Gather Speed & +18% Double Harvest across all gathering skills for 10 min! Stacks with Food.'
   },
   {
     id: 'brew_elixir_arcana',
@@ -2231,7 +2230,7 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'moonpetal_leaf', quantity: 1 },
       { templateId: 'spider_silk_spool', quantity: 1 }
     ],
-    summary: 'Cleanses debuffs, heals 135 HP, and grants +14 DEF, +10% Crit & +14% Move Speed for 120s!'
+    summary: 'Cleanses debuffs, heals 130 HP, and grants +14 DEF, +10% Crit & +14% Move Speed for 10 min!'
   },
   {
     id: 'brew_elixir_ironbark',
@@ -2398,6 +2397,18 @@ const RAW_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     xp: 36,
     ingredients: [{ templateId: 'rune_essence', quantity: 2 }],
     summary: 'Resets Home Teleport & Waystone cooldowns instantly + restores 50 MP.'
+  },
+  {
+    id: 'craft_hearth_ward_rune',
+    outputTemplateId: 'hearth_ward_rune',
+    outputQuantity: 2,
+    reqLevel: 6,
+    xp: 54,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 2 },
+      { templateId: 'slime_gel_vial', quantity: 1 }
+    ],
+    summary: 'Restores 45 HP & 35 MP plus +10 DEF & +6 HP/2s Regen for 45s. Stacks with Food & Elixirs!'
   },
   {
     id: 'craft_ember_surge_rune',
@@ -2587,10 +2598,10 @@ export interface FishingMasteryProfile {
 /**
  * Computes two-stage Fishing anticipation, snag rate, mid-fight escape rate, and tug-of-war duration
  * from the Lv.1–200 Relative Mastery Curve (`Δ = fishingLevel − spotReqLevel` + tool tier bonus):
- * - Δ = 0 (Novice): suspenseful waits (~7.0–13.6s), ~31–41% missed-snag/empty casts, ~41–52% mid-fight
- *   escapes (~35–42% overall catch rate), and tense ~3.5–5.0s fights!
- * - Δ = 10–15 (Skilled): steady waits (~3.6–6.8s), ~75–92% overall catch rate.
- * - Δ = 20+ (Master): snappy waits (~1.85–3.3s), 100% snag & 100% land, crisp ~1.4–2.1s reel!
+ * - Δ = 0 (Novice): suspenseful waits (~5.6–10.0s), ~22–32% missed-snag casts, ~26–38% mid-fight
+ *   escapes (~48–56% overall catch rate), and tense ~2.8–4.2s fights!
+ * - Δ = 10–15 (Skilled): steady waits (~3.0–5.2s), ~82–96% overall catch rate.
+ * - Δ = 20+ (Master): snappy waits (~1.75–3.0s), 100% snag & 100% land, crisp ~1.35–1.9s reel!
  */
 export function computeFishingMasteryProfile(opts: {
   fishingLevel: number;
@@ -2612,27 +2623,27 @@ export function computeFishingMasteryProfile(opts: {
             ? 1.12
             : 1.0;
 
-  // Wait curve: 1.00x at Δ=0 (suspenseful 7–13.6s total) down to 0.24x at Δ=21+ (snappy ~1.85–3.3s)
-  const waitScale = Math.max(0.24, 1 - Math.min(21, mastery.effectiveDelta) * 0.0362);
-  const minWaitMs = Math.round(Math.max(1850, 7400 * waitScale * styleMult));
-  const spreadWaitMs = Math.round(Math.max(1150, 6200 * waitScale * styleMult));
+  // Wait curve: 1.00x at Δ=0 (~5.6–10.0s total) down to 0.30x at Δ=21+ (snappy ~1.75–3.0s)
+  const waitScale = Math.max(0.3, 1 - Math.min(21, mastery.effectiveDelta) * 0.0335);
+  const minWaitMs = Math.round(Math.max(1750, 5600 * waitScale * styleMult));
+  const spreadWaitMs = Math.round(Math.max(1100, 4400 * waitScale * styleMult));
 
-  // Stage 1 — Snag / Hook curve: ~31% (easy) to ~42% (rare) empty/missed snags at Δ=0 -> 0% once mastered (~Δ=16..21)
-  const baseNoBite = 0.28 + clampedDiff * 0.14;
-  const noBiteChance = Number(Math.max(0, Math.min(0.42, baseNoBite - mastery.effectiveDelta * 0.02)).toFixed(3));
+  // Stage 1 — Snag / Hook curve: ~22% (easy) to ~32% (rare) empty/missed snags at Δ=0 -> 0% once mastered (~Δ=16..20)
+  const baseNoBite = 0.2 + clampedDiff * 0.12;
+  const noBiteChance = Number(Math.max(0, Math.min(0.34, baseNoBite - mastery.effectiveDelta * 0.017)).toFixed(3));
   const snagChancePct = Math.round((1 - noBiteChance) * 100);
 
-  // Stage 2 — Fight / Escape curve: ~41% (easy) to ~54% (rare) mid-fight escapes at Δ=0 -> 0% once mastered (~Δ=17..21)
-  const baseEscape = 0.38 + clampedDiff * 0.16;
-  const escapeChance = Number(Math.max(0, Math.min(0.54, baseEscape - mastery.effectiveDelta * 0.025)).toFixed(3));
+  // Stage 2 — Fight / Escape curve: ~27% (easy) to ~38% (rare) mid-fight escapes at Δ=0 -> 0% once mastered (~Δ=16..20)
+  const baseEscape = 0.24 + clampedDiff * 0.14;
+  const escapeChance = Number(Math.max(0, Math.min(0.4, baseEscape - mastery.effectiveDelta * 0.02)).toFixed(3));
   const reelSuccessPct = Math.round((1 - escapeChance) * 100);
 
   // Combined chance that a cast both snags a fish AND lands it safely
   const catchChancePct = Math.round((1 - noBiteChance) * (1 - escapeChance) * 100);
 
-  // Reel tug-of-war duration: tense & weighty at Δ=0 (~3.5–5.0s), crisp & confident at Δ=21+ (~1.4–2.1s)
-  const baseReelMs = 3100 + clampedDiff * 1900;
-  const reelScale = Math.max(0.42, 1 - Math.min(21, mastery.effectiveDelta) * 0.028);
+  // Reel tug-of-war duration: tense & weighty at Δ=0 (~2.8–4.2s), crisp & confident at Δ=21+ (~1.35–1.9s)
+  const baseReelMs = 2600 + clampedDiff * 1600;
+  const reelScale = Math.max(0.45, 1 - Math.min(21, mastery.effectiveDelta) * 0.026);
   const reelDurationMs = Math.round(Math.max(1350, baseReelMs * reelScale));
 
   return {

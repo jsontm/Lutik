@@ -23,15 +23,15 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
       toolStyle: 'rod'
     });
     expect(rookieAtLv1.mastery.band).toBe('novice');
-    expect(rookieAtLv1.minWaitMs).toBeGreaterThanOrEqual(7000);
-    expect(rookieAtLv1.spreadWaitMs).toBeGreaterThanOrEqual(5500);
-    expect(rookieAtLv1.noBiteChance).toBeGreaterThanOrEqual(0.3);
-    expect(rookieAtLv1.snagChancePct).toBeLessThanOrEqual(70);
-    expect(rookieAtLv1.escapeChance).toBeGreaterThanOrEqual(0.4);
-    expect(rookieAtLv1.reelSuccessPct).toBeLessThanOrEqual(60);
-    expect(rookieAtLv1.catchChancePct).toBeLessThanOrEqual(42);
-    expect(rookieAtLv1.catchChancePct).toBeGreaterThanOrEqual(32);
-    expect(rookieAtLv1.reelDurationMs).toBeGreaterThanOrEqual(3500);
+    expect(rookieAtLv1.minWaitMs).toBeGreaterThanOrEqual(5000);
+    expect(rookieAtLv1.spreadWaitMs).toBeGreaterThanOrEqual(4000);
+    expect(rookieAtLv1.noBiteChance).toBeGreaterThanOrEqual(0.22);
+    expect(rookieAtLv1.snagChancePct).toBeLessThanOrEqual(78);
+    expect(rookieAtLv1.escapeChance).toBeGreaterThanOrEqual(0.26);
+    expect(rookieAtLv1.reelSuccessPct).toBeLessThanOrEqual(74);
+    expect(rookieAtLv1.catchChancePct).toBeLessThanOrEqual(58);
+    expect(rookieAtLv1.catchChancePct).toBeGreaterThanOrEqual(48);
+    expect(rookieAtLv1.reelDurationMs).toBeGreaterThanOrEqual(2800);
 
     // 2. Lv.20 veteran returning to Lv.1 spot: Master, snappy wait, 0% missed snags, 0% escape, 100% catch!
     const vetAtLv1 = computeFishingMasteryProfile({
@@ -136,8 +136,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     expect(start1.session.masteryBand).toBe('novice');
     expect(start1.session.willMissBite).toBe(true);
     expect(start1.session.willEscape).toBe(false);
-    expect(start1.session.biteDelayMs).toBeGreaterThanOrEqual(7000);
-    expect(start1.session.catchChancePct).toBeLessThanOrEqual(42);
+    expect(start1.session.biteDelayMs).toBeGreaterThanOrEqual(5000);
+    expect(start1.session.catchChancePct).toBeLessThanOrEqual(58);
 
     msgs.length = 0;
     world.handleMessage(
@@ -181,8 +181,8 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
 
   it('handles Stage 2 mid-fight escapes separately from missed snags and grants higher Learning XP', async () => {
     const store = new MemoryCharacterStore();
-    // RNG = 0.36 clears Perch noBiteChance (~0.319) so a fish hooks, then triggers escapeChance (~0.425)!
-    const world = new GameWorld(store, () => 0.36);
+    // RNG = 0.27 clears Perch noBiteChance (~0.242) so a fish hooks, then triggers escapeChance (~0.289)!
+    const world = new GameWorld(store, () => 0.27);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('HookedSlip', 'knight', (m) => msgs.push(m), {
       startOnTutorial: true,

@@ -1588,14 +1588,14 @@ export function renderCompactShopGrid(
   container: HTMLElement,
   ctx: ModalContext,
   owner: 'merchant' | 'skilling_vendor',
-  offers: ReadonlyArray<{ templateId: string; price: number }>,
+  offers: ReadonlyArray<{ templateId: string; price: number; minLevel?: number }>,
   headerHtml: string,
   rerender: () => void,
   showOwnedTag = false
 ): void {
   const { player } = ctx;
 
-  const openShopOfferTooltip = (offer: { templateId: string; price: number }, anchorEl: HTMLElement): void => {
+  const openShopOfferTooltip = (offer: { templateId: string; price: number; minLevel?: number }, anchorEl: HTMLElement): void => {
     const tpl = ITEM_TEMPLATES[offer.templateId];
     if (!tpl) return;
     modalUiState.inspectedShopOfferId = offer.templateId;
@@ -1609,7 +1609,9 @@ export function renderCompactShopGrid(
     const r = RARITY_TABLE[rarity];
     const owned = showOwnedTag && player.inventory.some((i) => i.templateId === offer.templateId);
     const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
-    const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+    const questLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+    const levelLocked = Boolean(offer.minLevel && player.level < offer.minLevel);
+    const isLocked = questLocked || levelLocked;
     const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
     const compareHtml =
       tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
@@ -1634,13 +1636,15 @@ export function renderCompactShopGrid(
       <div class="equip-tooltip-stats">${esc(tpl.description)}</div>
       ${compareHtml}
       ${
-        isLocked && lockMeta
+        questLocked && lockMeta
           ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
-          : ''
+          : levelLocked
+            ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Requires Character <strong>Lv.${offer.minLevel}</strong></div>`
+            : ''
       }
       <div class="equip-tooltip-actions">
         <button type="button" class="btn-primary btn-xs" data-tt-buy="${offer.templateId}" ${isLocked || player.gold < offer.price ? 'disabled' : ''}>
-          ${isLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked` : `Buy (${offer.price}g)`}
+          ${questLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked` : levelLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Requires Lv.${offer.minLevel}` : `Buy (${offer.price}g)`}
         </button>
       </div>`;
 
@@ -1676,7 +1680,7 @@ export function renderCompactShopGrid(
             : 'common');
       const r = RARITY_TABLE[rarity];
       const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
-      const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+      const isLocked = Boolean((reqUnlock && !hasQuestUnlock(player, reqUnlock)) || (offer.minLevel && player.level < offer.minLevel));
       const owned = showOwnedTag && player.inventory.some((i) => i.templateId === offer.templateId);
       const isSel = modalUiState.activeEquipTooltipOwner === owner && modalUiState.inspectedShopOfferId === offer.templateId;
       const clsMeta = getItemClassBadgeMeta(tpl);

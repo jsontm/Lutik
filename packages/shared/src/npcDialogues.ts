@@ -2688,24 +2688,104 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
+  // === Runecrafting Intro (Sister Elara, Lv. 6+) ===
+  'accept:quest_runic_attunement': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Now that your hands know the hearth and forge, {playerName}, look across Sanctuary Square at the glowing Runic Altar. Runecrafting turns raw Rune Essence into Waystone Runes and Hearth Ward Runes that shield you in battle!",
+      replies: [
+        {
+          id: 'rune_intro_accept',
+          label: 'Teach me how to attune runes!',
+          playerLine: "I'd love to learn Runecrafting—where do I gather Rune Essence?",
+          npcReaction: "Mine 3 Rune Essence from the glowing rune stones beside Ironpeak Quarry or Mirrorlake, then attune any rune—like a Hearth Ward Rune—at the Valenhold Runic Altar and bring word back to me!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_runic_attunement:report_elara_runes': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "I mined raw Rune Essence and attuned my first rune at the Valenhold Runic Altar!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Clean resonance—not a crack in the sigil, {playerName}! Keep these Hearth Ward Runes and Waystone Runes for your travels across Briarwood and Ironpeak.",
+      replies: [
+        {
+          id: 'rune_intro_done',
+          label: 'These wards will help in the Deep Shafts!',
+          playerLine: "That ward feels solid—I'll keep crafting runes as my Runecrafting climbs!",
+          npcReaction: "Higher Runecrafting unlocks Haste, Ward, and Teleport runes—check the Skills guide anytime to plan your next altar run."
+        }
+      ]
+    }
+  ],
+
+  // === Era 1 Ch. 4.5 Main Story: Echoes of the Belfry (Lyra the Gatekeeper, Lv. 14+) ===
+  'accept:quest_msq_04b_belfry_echoes': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Congratulations on your 1st Job promotion, {playerName}—and not a moment too soon! That violet tremor Orin found in Ironpeak ore is echoing down from Ironpeak Deep Shafts, twisting Blightwood Glade, and rattling the sealed Fractured Belfry clocktower.",
+      replies: [
+        {
+          id: 'ch45_accept_ready',
+          label: "I'll investigate the Deep Shafts, Blightwood, and the Belfry!",
+          playerLine: "Point me at the source, Lyra—where does the trail start?",
+          npcReaction: "Clear 8 cavern beasts in Ironpeak Deep Shafts, push back 8 corrupted guardians in Blightwood Glade, then rally solo or with a party to clear the Fractured Belfry Party Quest (Lv. 10–15)!"
+        },
+        {
+          id: 'ch45_accept_pq',
+          label: 'Can I clear the Fractured Belfry solo or in a group?',
+          playerLine: "Do I need a full party for the Fractured Belfry, or can I brave it solo too?",
+          npcReaction: "Both! Bring friends for faster puzzles and party combos, or tackle it solo with our counterweights—just clear the Deep Shafts and Blightwood Glade first, then talk to me to open the Belfry gate."
+        }
+      ]
+    }
+  ],
+  'stage:quest_msq_04b_belfry_echoes:report_lyra_ch45': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Ironpeak Deep Shafts and Blightwood Glade are steadied, and Horologium the Fractured Belfry boss has fallen!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Remarkable work, {playerName}! Silencing the Fractured Belfry cut off the violet pulse feeding the Heartland—though scouts report Goblin warbands are already massing south of Briarwood Thicket.",
+      replies: [
+        {
+          id: 'ch45_done_forward',
+          label: 'I will be ready when Vex calls at Level 20!',
+          playerLine: "Heartland is standing strong—once I hit Level 20, I'll march straight into Goblin Outpost!",
+          npcReaction: "Take these Starlight Stones, a 60% Weapon Scroll, and Heartland Feasts—Vex the Slayer Master will have your Era 2 vanguard orders waiting at Level 20!"
+        }
+      ]
+    }
+  ],
+
   // === Job Advancement Trials (1st & 2nd Job Class Instructors) ===
   'accept:quest_first_job_trial': [
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "You've outgrown beginner drills, {playerName}. To claim your true 1st Job mantle as a full {classTitle}, you must prove your steel in open battle.",
+      text: "You've reached Level 10 and outgrown beginner drills, {playerName}. To claim your true 1st Job mantle as a full {classTitle}, you must prove your steel across both Briarwood Thicket and Ironpeak Deep Shafts.",
       replies: [
         {
           id: 'job1_accept_ready',
           label: "I'm ready—tell me the trial!",
           playerLine: "I'm ready to leave beginner gear behind—what's my 1st Job Trial?",
-          npcReaction: "Defeat 5 foes in Whispering Meadows to warm your stance, then push east into Briarwood Thicket and defeat 3 stronger beasts. Return here victorious to earn your 1st Job commendation!"
+          npcReaction: "Defeat 6 foes in Briarwood Thicket to test your blade against pack ambushers, then descend into Ironpeak Deep Shafts and put down 4 cavern beasts. Return here victorious to earn your Rare 1st Job weapon and promotion!"
         },
         {
           id: 'job1_accept_unlock',
           label: 'What unlocks when I pass 1st Job?',
           playerLine: "What new powers will I unlock once I complete this trial?",
-          npcReaction: "True {classTitle} weapons, your full 1st Job ability tree, and a major combat power leap! Clear 5 Meadows foes and 3 Briarwood Thicket foes, then report straight back to me."
+          npcReaction: "True {classTitle} weapons, your full 1st Job ability tree, and a major combat power leap! Clear 6 Briarwood Thicket foes and 4 Ironpeak Deep Shafts foes, then report straight back to me."
         }
       ]
     }
@@ -2714,18 +2794,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "The trial is complete! I cleared Whispering Meadows and defeated the beasts in Briarwood Thicket."
+      text: "The trial is complete! I cleared Briarwood Thicket and defeated the cavern beasts in Ironpeak Deep Shafts."
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Stand tall, {playerName}! You have proven your discipline and courage. By Valenhold's oath, I hereby endorse your 1st Job ascension as a true {classTitle}!",
+      text: "Stand tall, {playerName}! You have proven your discipline and courage. By Valenhold's oath, I hereby promote you to 1st Job as a sworn {classTitle}—wield this Rare trial weapon with honor!",
       replies: [
         {
           id: 'job1_done_honor',
           label: "I won't let the order down!",
           playerLine: "Thank you, Master! I can feel the difference already—time to test my new abilities!",
-          npcReaction: "Open your Job & Abilities menu to equip your new {classTitle} skills and weapons. Your true journey begins now!"
+          npcReaction: "Open your Abilities menu to customize your new {classTitle} tree and action bar, and speak with Lyra the Gatekeeper at Level 14 when you're ready for Ch. 4.5: Echoes of the Belfry!"
         }
       ]
     }
@@ -4739,6 +4819,10 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
     "Since you're ready to put a pick to Ironpeak rock, {playerName}, a stubborn shelf sheared two of my spare picks clean off the haft this week—help me outfit a fresh bronze head and hide-bound grip, and the pickaxe is yours.",
   'accept:quest_herbalist_mortar':
     "Oh—and while you're here, {playerName}, our apothecary cauldron by the Sanctuary is simmering again! Wild Sunleaf grows right outside the walls if you'd like to learn how to brew battle elixirs.",
+  'accept:quest_runic_attunement':
+    "And speaking of sanctuary wards, {playerName}—now that you've tested your steel past the Meadows, step over to our glowing Runic Altar and learn how to attune Hearth Ward and Waystone Runes!",
+  'accept:quest_msq_04b_belfry_echoes':
+    "Glad you're back in full 1st Job colors, {playerName}—the violet tremor Orin pulled out of Torin's ore is echoing straight down from Ironpeak Deep Shafts, Blightwood Glade, and the Fractured Belfry clocktower!",
   'accept:quest_starlight_cove':
     "Since you carry both rod and axe now, {playerName}, there is a quiet Valenhold secret I can finally share—the sealed crossing on Mirrorlake's southern pier opens onto Starlight Cove.",
   'accept:quest_valenhold_grand_tour':

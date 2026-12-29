@@ -792,6 +792,23 @@ export const SPELLS: Record<string, SpellDef> = {
     critBonus: 15,
     buffDurationMs: 6000
   },
+  ranger_thorn_rain: {
+    id: 'ranger_thorn_rain',
+    classId: 'ranger',
+    jobTier: 1,
+    name: 'Thorns',
+    unlockLevel: 16,
+    mpCost: 16,
+    cooldownMs: 6200,
+    range: 7.4,
+    aoeRadius: 2.35,
+    powerMultiplier: 1.75,
+    critBonus: 12,
+    kind: 'aimed_aoe',
+    description: 'Looses a high arc of barbed briar arrows onto the target zone (175% ATK AoE, +12% Crit) that staggers foes.',
+    color: '#84cc16',
+    icon: 'volley'
+  },
   ranger_wind_haste: {
     id: 'ranger_wind_haste',
     classId: 'ranger',
@@ -1230,6 +1247,9 @@ export function resolveEffectiveSpellGeometry(
     reach += 1.0;
   } else if (spell.id === 'cryo_glacial_blizzard' && has('cryo_mut_blizzard_whiteout')) {
     reach += 0.9;
+  } else if (spell.id === 'ranger_thorn_rain' && has('rg_mut_thorns_wide')) {
+    reach += 0.9;
+    color = '#86efac';
   } else if (spell.id === 'warden_eclipse_snare' && has('wrd_mut_snare_bloom')) {
     reach += 1.0;
   }
@@ -1643,6 +1663,7 @@ const SPELL_WEAPON_REQUIREMENTS: Record<string, SpellWeaponRequirement> = {
   ranger_dodge_roll: 'none',
   ranger_volley: 'ranged_weapon',
   ranger_natures_mend: 'none',
+  ranger_thorn_rain: 'ranged_weapon',
   ranger_wind_haste: 'none',
   ranger_shadowstep: 'none',
   sniper_deadeye_shot: 'ranged_weapon',
