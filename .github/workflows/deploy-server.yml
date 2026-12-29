@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'Dockerfile'
+      - '.github/workflows/deploy-server.yml'
       - 'packages/shared/**'
       - 'packages/server/**'
       - 'package-lock.json'
@@ -81,6 +82,7 @@ jobs:
             --service "$ECS_SERVICE" \
             --task-definition "$NEW_TD_ARN" \
             --desired-count "$DESIRED_COUNT" \
+            --availability-zone-rebalancing DISABLED \
             --deployment-configuration "minimumHealthyPercent=0,maximumPercent=100" \
             --force-new-deployment
 

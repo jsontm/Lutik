@@ -413,6 +413,7 @@ Resources:
       TaskDefinition: !Ref EcsTaskDefinition
       LaunchType: FARGATE
       DesiredCount: 0
+      AvailabilityZoneRebalancing: DISABLED
       DeploymentConfiguration:
         MinimumHealthyPercent: 0
         MaximumPercent: 100
