@@ -11001,7 +11001,7 @@ button {
 
 .pq-row-sub {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 5px;
   min-width: 0;
@@ -11011,11 +11011,10 @@ button {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 0.62rem;
-  line-height: 1.18;
-  color: rgba(235, 224, 200, 0.86);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.22;
+  color: rgba(235, 224, 200, 0.88);
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .pq-row.is-ready .pq-obj {
@@ -17982,8 +17981,8 @@ button {
 /* Starfall Isle (Tutorial Island) — Compact Slim Guide Pill (stays clear of NPCs & behind #window-layer menus) */
 .tutorial-tracker {
   pointer-events: auto;
-  width: min(258px, 60vw);
-  padding: 5px 8px;
+  width: min(304px, 56vw);
+  padding: 5px 9px;
   border-radius: 9px;
   background: rgba(14, 11, 9, 0.72);
   border: 1px solid rgba(250, 204, 21, 0.48);
@@ -18148,17 +18147,18 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
 .tutorial-tracker-desc {
-  font-size: 0.64rem;
-  line-height: 1.24;
+  font-size: 0.65rem;
+  line-height: 1.28;
   color: #f3ead8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
   min-width: 0;
   flex: 1;
 }
@@ -18286,11 +18286,12 @@ button {
 
 .tutorial-menu-purpose {
   font-size: 0.59rem;
-  line-height: 1.2;
+  line-height: 1.24;
   color: #dfd3bd;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
   min-width: 0;
   flex: 1;
 }
@@ -18831,14 +18832,15 @@ button {
 }
 
 .is-phone-compact .tutorial-tracker {
-  width: min(268px, 82vw);
-  padding: 5px 7px;
+  width: min(308px, 64vw);
+  padding: 5px 8px;
   gap: 3px;
 }
 
 .is-phone-compact .tutorial-tracker-desc,
 .is-phone-compact .tutorial-menu-purpose {
-  font-size: 0.58rem;
+  font-size: 0.6rem;
+  line-height: 1.26;
 }
 
 .is-phone-compact .tutorial-menu-list {

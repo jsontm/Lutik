@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   createNewPlayer,
@@ -183,5 +185,18 @@ describe('Multi-Quest & Daily HUD Tracker (Client View Model & Compass)', () => 
     expect(turnInBeacon).not.toBeNull();
     expect(turnInBeacon?.color).toBe('#4ade80');
     expect(turnInBeacon?.label).toContain('Claim:');
+  });
+
+  it('never truncates quest helper or multi-quest objective directions with ellipsis in style.css', () => {
+    const css = readFileSync(resolve(process.cwd(), 'packages/client/src/style.css'), 'utf8');
+    const tutorialDescBlock = css.match(/\.tutorial-tracker-desc\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(tutorialDescBlock).toContain('white-space: normal');
+    expect(tutorialDescBlock).not.toContain('text-overflow: ellipsis');
+    expect(tutorialDescBlock).not.toContain('white-space: nowrap');
+
+    const pqObjBlock = css.match(/\.pq-obj\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(pqObjBlock).toContain('white-space: normal');
+    expect(pqObjBlock).not.toContain('text-overflow: ellipsis');
+    expect(pqObjBlock).not.toContain('white-space: nowrap');
   });
 });
