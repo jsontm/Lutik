@@ -5421,13 +5421,13 @@ function buildTutorialGrove(): ZoneBlueprint {
 
   // === POCKET 1 (SOUTH-WEST): Waterfall Pond & Old Reed's Angler Pier ===
   paintOrganicEllipse(tiles, 10.5, 28.5, 5.8, 3.6, 'water');
-  // Mossy waterfall cliffs along north pond bank pouring cleanly into water tiles
-  tiles[24][8] = 'cliff';
+  // Mossy waterfall cliffs centered over the wide pond heart with full flanking open-water plunge basin
   tiles[24][9] = 'cliff';
   tiles[24][10] = 'cliff';
-  tiles[25][8] = 'water';
-  tiles[25][9] = 'water';
-  tiles[25][10] = 'water';
+  tiles[24][11] = 'cliff';
+  for (let wx = 8; wx <= 12; wx++) {
+    tiles[25][wx] = 'water';
+  }
   paintRect(tiles, 14, 27, 18, 29, 'bridge');
   paintWindingPath(
     tiles,

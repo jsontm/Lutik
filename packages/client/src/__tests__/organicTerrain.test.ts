@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TileType } from '@lutik/shared';
+import { TUTORIAL_GROVE_BLUEPRINT, type TileType } from '@lutik/shared';
 import { buildOrganicTerrainImageData, isArchitecturalOverlayTile } from '../organicTerrain';
 
 function makeStubContext(): CanvasRenderingContext2D {
@@ -117,4 +117,52 @@ describe('Continuous Sub-Tile 16-Bit Organic Terrain Baker', () => {
     expect(isArchitecturalOverlayTile('stone')).toBe(false);
     expect(isArchitecturalOverlayTile('water')).toBe(false);
   });
+
+  it('keeps Starfall Grove waterfall plunge tiles 100% open water underneath all 3 cascades without wetting north grass', () => {
+    const { width, height, tiles } = TUTORIAL_GROVE_BLUEPRINT.map;
+    // Starfall Grove waterfall cliffs sit centered over the wide pond heart with flanking water on both sides
+    for (const cx of [9, 10, 11]) {
+      expect(tiles[24][cx]).toBe('cliff');
+      expect(tiles[25][cx]).toBe('water');
+      expect(tiles[26][cx]).toBe('water');
+    }
+    expect(tiles[25][8]).toBe('water');
+    expect(tiles[25][12]).toBe('water');
+
+    const ctx = makeStubContext();
+    const img = buildOrganicTerrainImageData(ctx, {
+      width,
+      height,
+      isValenhold: false,
+      isCaldera: false,
+      stoneStyle: 'quarry',
+      effectiveGroundAt: (gx, gy) => (gy < 0 || gy >= height || gx < 0 || gx >= width ? null : tiles[gy][gx])
+    });
+
+    const alphaAt = (px: number, py: number) => img.data[(py * img.width + px) * 4 + 3];
+
+    // Across the full stream & splash footprint (lx 4..27, ly 0..20) of all 3 waterfall plunge tiles,
+    // zero opaque land/grass/dirt pixels (alpha === 255) may protrude beneath the falling water!
+    for (const cx of [9, 10, 11]) {
+      let opaqueLandPixels = 0;
+      for (let ly = 0; ly <= 20; ly++) {
+        for (let lx = 4; lx <= 27; lx++) {
+          if (alphaAt(cx * 32 + lx, 25 * 32 + ly) === 255) {
+            opaqueLandPixels++;
+          }
+        }
+      }
+      expect(opaqueLandPixels).toBe(0);
+    }
+
+    // Dry grass immediately north of the waterfall cliffs (row 23) must remain 100% opaque dry meadow grass!
+    for (const cx of [9, 10, 11]) {
+      for (let ly = 0; ly < 32; ly += 4) {
+        for (let lx = 0; lx < 32; lx += 4) {
+          expect(alphaAt(cx * 32 + lx, 23 * 32 + ly)).toBe(255);
+        }
+      }
+    }
+  });
 });
+

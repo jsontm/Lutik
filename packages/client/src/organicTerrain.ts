@@ -849,17 +849,29 @@ export function buildOrganicTerrainImageData(
   ];
 
   const biomeGrid = new Uint8Array(width * height);
+  const waterfallCliffGrid = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     const rowOff = y * width;
     for (let x = 0; x < width; x++) {
-      biomeGrid[rowOff + x] = tileToOrganicBiome(effectiveGroundAt(x, y));
+      const ground = effectiveGroundAt(x, y);
+      biomeGrid[rowOff + x] = tileToOrganicBiome(ground);
+      if (ground === 'cliff' && y + 1 < height && effectiveGroundAt(x, y + 1) === 'water') {
+        waterfallCliffGrid[rowOff + x] = 1;
+      }
     }
   }
 
-  const sampleGrid = (gx: number, gy: number): number => {
+  const sampleGridForTile = (gx: number, gy: number, renderTy: number): number => {
     const cx = gx < 0 ? 0 : gx >= width ? width - 1 : gx;
     const cy = gy < 0 ? 0 : gy >= height ? height - 1 : gy;
-    return biomeGrid[cy * width + cx];
+    const idx = cy * width + cx;
+    // Cliffs dropping directly into water form vertical plunge walls rather than grassy shorelines:
+    // while baking tiles south of the cliff (`renderTy > cy`), sample the waterfall cliff as water
+    // so open plunge water meets the cliff base cleanly without leaving dry grass under the cascade.
+    if (renderTy > cy && waterfallCliffGrid[idx] === 1) {
+      return B_WATER;
+    }
+    return biomeGrid[idx];
   };
 
   // Pre-packed crisp directional 16-bit ledge & coastal depth-shelf colors aligned with worldPalette!
@@ -912,7 +924,7 @@ export function buildOrganicTerrainImageData(
       let uniform = true;
       for (let ny = ty - 1; ny <= ty + 1 && uniform; ny++) {
         for (let nx = tx - 1; nx <= tx + 1; nx++) {
-          if (sampleGrid(nx, ny) !== centerBiome) {
+          if (sampleGridForTile(nx, ny, ty) !== centerBiome) {
             uniform = false;
             break;
           }
@@ -941,7 +953,7 @@ export function buildOrganicTerrainImageData(
       let hasStone = false;
       for (let ny = ty - 1; ny <= ty + 1; ny++) {
         for (let nx = tx - 1; nx <= tx + 1; nx++) {
-          const nb = sampleGrid(nx, ny);
+          const nb = sampleGridForTile(nx, ny, ty);
           if (nb === B_WATER) hasWater = true;
           else if (nb === B_STONE) hasStone = true;
         }
@@ -993,10 +1005,10 @@ export function buildOrganicTerrainImageData(
           const w01 = (1 - su) * sv;
           const w11 = su * sv;
 
-          const b00 = sampleGrid(x0, y0);
-          const b10 = sampleGrid(x0 + 1, y0);
-          const b01 = sampleGrid(x0, y0 + 1);
-          const b11 = sampleGrid(x0 + 1, y0 + 1);
+          const b00 = sampleGridForTile(x0, y0, ty);
+          const b10 = sampleGridForTile(x0 + 1, y0, ty);
+          const b01 = sampleGridForTile(x0, y0 + 1, ty);
+          const b11 = sampleGridForTile(x0 + 1, y0 + 1, ty);
 
           weights[0] = 0;
           weights[1] = 0;

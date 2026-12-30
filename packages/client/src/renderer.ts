@@ -3218,24 +3218,52 @@ export class WorldRenderer {
           // Automatic animated cliff-face waterfall cascade whenever a cliff shelf sits immediately north of water!
           if (y > 0 && nTile === 'cliff') {
             const dx = Math.round(x * ts);
-            const cliffTopY = Math.round((y - 1) * ts + ts * 0.26);
-            const fallH = Math.round(ts * 0.92);
+            const leftPad = wTile === 'water' ? 0.13 : 0.22;
+            const rightPad = eTile === 'water' ? 0.13 : 0.22;
+            const streamX = dx + Math.round(ts * leftPad);
+            const streamW = Math.max(8, Math.round(ts * (1 - leftPad - rightPad)));
+            const cliffTopY = Math.round((y - 1) * ts + ts * 0.24);
+            const fallH = Math.round(ts * 1.02);
             const wfShift = Math.floor((now / 85 + x * 3) % 10);
             ctx.fillStyle = '#2473a8';
-            ctx.fillRect(dx + Math.round(ts * 0.14), cliffTopY, Math.round(ts * 0.72), fallH);
+            ctx.fillRect(streamX, cliffTopY, streamW, fallH);
             ctx.fillStyle = '#4cb4e6';
-            ctx.fillRect(dx + Math.round(ts * 0.2), cliffTopY + 1, Math.round(ts * 0.6), fallH - 2);
+            ctx.fillRect(streamX + 2, cliffTopY + 1, Math.max(4, streamW - 4), fallH - 2);
             ctx.fillStyle = '#e0f7ff';
+            const streakW1 = Math.max(2, Math.round(streamW * 0.16));
+            const streakW2 = Math.max(2, Math.round(streamW * 0.17));
             for (let sy = wfShift; sy < fallH - 4; sy += 10) {
-              ctx.fillRect(dx + Math.round(ts * 0.26), cliffTopY + sy, Math.max(2, Math.round(ts * 0.11)), 5);
-              ctx.fillRect(dx + Math.round(ts * 0.56), cliffTopY + ((sy + 5) % Math.max(6, fallH - 4)), Math.max(2, Math.round(ts * 0.12)), 4);
+              ctx.fillRect(streamX + Math.round(streamW * 0.18), cliffTopY + sy, streakW1, 5);
+              ctx.fillRect(
+                streamX + Math.round(streamW * 0.58),
+                cliffTopY + ((sy + 5) % Math.max(6, fallH - 4)),
+                streakW2,
+                4
+              );
             }
-            const foamY = Math.round(y * ts + ts * 0.14);
+            const foamY = Math.round(y * ts + ts * 0.22);
             const foamPulse = Math.round(Math.sin(now / 190 + x * 1.7) * 2);
-            ctx.fillStyle = 'rgba(224, 247, 255, 0.85)';
-            ctx.fillRect(dx + Math.round(ts * 0.12) - foamPulse, foamY, Math.round(ts * 0.76) + foamPulse * 2, Math.max(3, Math.round(ts * 0.12)));
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-            ctx.fillRect(dx + Math.round(ts * 0.24), foamY - 1, Math.round(ts * 0.52), Math.max(2, Math.round(ts * 0.08)));
+            ctx.fillStyle = 'rgba(148, 222, 242, 0.52)';
+            ctx.fillRect(
+              streamX - 2 - foamPulse,
+              foamY + 2,
+              streamW + 4 + foamPulse * 2,
+              Math.max(3, Math.round(ts * 0.13))
+            );
+            ctx.fillStyle = 'rgba(224, 247, 255, 0.88)';
+            ctx.fillRect(
+              streamX - 1 - foamPulse,
+              foamY,
+              streamW + 2 + foamPulse * 2,
+              Math.max(3, Math.round(ts * 0.11))
+            );
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+            ctx.fillRect(
+              streamX + Math.round(streamW * 0.16),
+              foamY - 1,
+              Math.round(streamW * 0.68),
+              Math.max(2, Math.round(ts * 0.08))
+            );
           } else if (
             !this.map.isInterior &&
             hash2d(x, y, 733) % 7 === 0 &&
