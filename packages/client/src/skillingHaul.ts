@@ -113,7 +113,10 @@ const SKILL_SHOWCASE_META: Record<SkillingHaulSkill, { title: string; accentClas
   fletching: { title: 'Fletching Haul', accentClass: 'is-fletching' },
   crafting: { title: 'Crafting Haul', accentClass: 'is-crafting' },
   herblore: { title: 'Herblore Haul', accentClass: 'is-herblore' },
-  runecrafting: { title: 'Runic Haul', accentClass: 'is-runecrafting' }
+  runecrafting: { title: 'Runic Haul', accentClass: 'is-runecrafting' },
+  wayfaring: { title: 'Trail Haul', accentClass: 'is-herblore' },
+  farming: { title: 'Harvest Haul', accentClass: 'is-woodcutting' },
+  ranching: { title: 'Pasture Haul', accentClass: 'is-cooking' }
 };
 
 export function getPouchKindForSkill(skill: SkillingHaulSkill): ResourcePouchKind | null {

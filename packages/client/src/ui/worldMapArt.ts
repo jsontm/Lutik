@@ -1509,6 +1509,12 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
       drawStationLandmark(st.x, st.y, '#0d9488', '#134e4a', 'square');
     } else if (st.kind === 'crafting_bench') {
       drawStationLandmark(st.x, st.y, '#d97706', '#451a03', 'diamond');
+    } else if (st.kind === 'wayfaring_course') {
+      drawStationLandmark(st.x, st.y, '#10b981', '#064e3b', 'diamond');
+    } else if (st.kind === 'farm_plot') {
+      drawStationLandmark(st.x, st.y, '#84cc16', '#365314', 'square');
+    } else if (st.kind === 'ranch_pen') {
+      drawStationLandmark(st.x, st.y, '#f97316', '#7c2d12', 'square');
     }
   }
 
@@ -1684,6 +1690,15 @@ function drawResourceNodeEmblem(
     case 'crafting_bench':
       bg = '#d97706';
       break;
+    case 'wayfaring_course':
+      bg = '#059669';
+      break;
+    case 'farm_plot':
+      bg = '#65a30d';
+      break;
+    case 'ranch_pen':
+      bg = '#ea580c';
+      break;
     case 'cauldron':
       bg = '#0f766e';
       break;
@@ -1771,6 +1786,28 @@ function drawResourceNodeEmblem(
     ctx.lineTo(cx - s * 0.85, cy - s * 0.15);
     ctx.closePath();
     ctx.fill();
+  } else if (node.kind === 'wayfaring_course') {
+    // Pennant flag on post
+    ctx.fillRect(cx - s * 0.55, cy - s * 0.85, s * 0.25, s * 1.7);
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.3, cy - s * 0.8);
+    ctx.lineTo(cx + s * 0.85, cy - s * 0.35);
+    ctx.lineTo(cx - s * 0.3, cy + s * 0.1);
+    ctx.closePath();
+    ctx.fill();
+  } else if (node.kind === 'farm_plot') {
+    // Three sprouting stalks over soil bar
+    ctx.fillRect(cx - s * 0.8, cy + s * 0.35, s * 1.6, s * 0.4);
+    ctx.fillRect(cx - s * 0.55, cy - s * 0.45, s * 0.25, s * 0.8);
+    ctx.fillRect(cx - s * 0.12, cy - s * 0.78, s * 0.25, s * 1.13);
+    ctx.fillRect(cx + s * 0.32, cy - s * 0.45, s * 0.25, s * 0.8);
+  } else if (node.kind === 'ranch_pen') {
+    // Cozy pasture fence + fluffy cloud silhouette
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.25, cy - s * 0.15, s * 0.42, 0, Math.PI * 2);
+    ctx.arc(cx + s * 0.25, cy - s * 0.15, s * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(cx - s * 0.85, cy + s * 0.38, s * 1.7, s * 0.28);
   } else if (node.kind === 'cauldron') {
     ctx.beginPath();
     ctx.arc(cx, cy + s * 0.16, s * 0.68, 0, Math.PI);

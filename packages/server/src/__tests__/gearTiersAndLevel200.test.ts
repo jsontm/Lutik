@@ -24,17 +24,17 @@ import {
 } from '@lutik/shared';
 
 describe('Unified Lv.200 Combat & Total Level + Multi-Set Difficulty-Scaled Gear Architecture', () => {
-  it('enforces unified Lv.200 caps across Character Combat Level, all 12 Skills, and 2,400 Total Level with stable high-level stat math', () => {
+  it('enforces unified Lv.200 caps across Character Combat Level, all 15 Skills, and 3,000 Total Level with stable high-level stat math', () => {
     expect(MAX_CHARACTER_LEVEL).toBe(200);
     expect(MAX_SKILL_LEVEL).toBe(200);
-    expect(MAX_TOTAL_LEVEL).toBe(2400);
+    expect(MAX_TOTAL_LEVEL).toBe(3000);
 
     const hero = createNewPlayer('MaxedChampion', 'knight', { skipTutorial: true });
     expect(getCharacterProgressionSummary(hero)).toMatchObject({
       combatLevel: 1,
       maxCombatLevel: 200,
-      totalLevel: 12,
-      maxTotalLevel: 2400
+      totalLevel: 15,
+      maxTotalLevel: 3000
     });
 
     // Level character cleanly all the way to Lv.200
@@ -50,7 +50,7 @@ describe('Unified Lv.200 Combat & Total Level + Multi-Set Difficulty-Scaled Gear
     expect(extra.leveledUp).toBe(false);
     expect(hero.level).toBe(200);
 
-    // Level all 12 skills to Lv.200 -> Total Level === 2,400
+    // Level all 15 skills to Lv.200 -> Total Level === 3,000
     for (const skKey of Object.keys(hero.skills) as SkillKey[]) {
       let sg = 0;
       while (hero.skills[skKey].level < MAX_SKILL_LEVEL && sg++ < 500) {
@@ -60,7 +60,7 @@ describe('Unified Lv.200 Combat & Total Level + Multi-Set Difficulty-Scaled Gear
     }
 
     const summary = getCharacterProgressionSummary(hero);
-    expect(summary.totalLevel).toBe(2400);
+    expect(summary.totalLevel).toBe(3000);
     expect(summary.era.era).toBe(10);
     expect(summary.currentGearTier.reqLevel).toBe(200);
     expect(summary.nextGearTier).toBeNull();

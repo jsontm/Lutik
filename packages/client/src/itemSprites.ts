@@ -1358,9 +1358,276 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawWave1Scroll24('#1d4ed8', '#60a5fa', '#e0f2fe');
     case 'scroll_60_def':
       return drawWave1Scroll24('#15803d', '#4ade80', '#dcfce7');
+    // === Wave 2: Wayfaring, Farming, Non-Violent Ranching & Cross-Class Wearables ===
+    case 'wayfarer_mark':
+      return drawWayfarerMark24();
+    case 'wayfarer_stride_boots':
+      return drawWave1Boots24('#064e3b', '#10b981', '#fef3c7');
+    case 'wayfarer_windstride_tonic':
+      return drawWave2Tonic24('#047857', '#34d399', '#fef08a');
+    case 'wheat_seed':
+      return drawSeedPacket24('#a16207', '#facc15', '#fef08a');
+    case 'sunberry_seed':
+      return drawSeedPacket24('#9f1239', '#fb7185', '#fde047');
+    case 'flax_seed':
+      return drawSeedPacket24('#1d4ed8', '#60a5fa', '#dbeafe');
+    case 'sunleaf_seed':
+      return drawSeedPacket24('#15803d', '#4ade80', '#bbf7d0');
+    case 'sweetroot_seed':
+      return drawSeedPacket24('#9a3412', '#fb923c', '#fed7aa');
+    case 'moonpetal_seed':
+      return drawSeedPacket24('#0369a1', '#7dd3fc', '#e0f2fe');
+    case 'emberroot_seed':
+      return drawSeedPacket24('#991b1b', '#f97316', '#fde047');
+    case 'starlight_lotus_seed':
+      return drawSeedPacket24('#581c87', '#c084fc', '#67e8f9');
+    case 'golden_wheat':
+      return drawWave2Harvest24('wheat', '#ca8a04', '#facc15', '#fef08a');
+    case 'sunberry_cluster':
+      return drawWave2Harvest24('berry', '#be123c', '#fb7185', '#fde047');
+    case 'spun_flax':
+      return drawWave2Harvest24('flax', '#2563eb', '#93c5fd', '#f8fafc');
+    case 'sweetroot_tuber':
+      return drawWave2Harvest24('root', '#9a3412', '#fb923c', '#4ade80');
+    case 'starlight_lotus':
+      return drawWave2Harvest24('lotus', '#6d28d9', '#c084fc', '#67e8f9');
+    case 'ranch_feed':
+      return drawWave2Ranch24('feed', '#92400e', '#d97706', '#84cc16');
+    case 'ranch_egg':
+      return drawWave2Ranch24('egg', '#d6d3d1', '#fef9c3', '#ffffff');
+    case 'plume_feather':
+      return drawWave2Ranch24('feather', '#0284c7', '#7dd3fc', '#ffffff');
+    case 'soft_wool':
+      return drawWave2Ranch24('wool', '#cbd5e1', '#f8fafc', '#ffffff');
+    case 'fresh_milk':
+      return drawWave2Ranch24('milk', '#94a3b8', '#f8fafc', '#bae6fd');
+    case 'savory_ranch_provisions':
+      return drawWave2Ranch24('parcel', '#78350f', '#d97706', '#f87171');
+    case 'golden_honeycomb':
+      return drawWave2Ranch24('honey', '#b45309', '#f59e0b', '#fef08a');
+    case 'prime_ranch_cut':
+      return drawWave2Ranch24('roast', '#7f1d1d', '#dc2626', '#fde68a');
+    case 'ember_fleece':
+      return drawWave2Ranch24('wool', '#9a3412', '#fb923c', '#fef08a');
+    case 'starlight_fleece':
+      return drawWave2Ranch24('wool', '#581c87', '#c084fc', '#67e8f9');
+    case 'royal_ranch_feast_box':
+      return drawWave2Ranch24('hamper', '#92400e', '#fbbf24', '#c084fc');
+    case 'shepherd_wool_cloak':
+      return drawWave1Cloak24('#78716c', '#e7e5e4', '#84cc16');
+    case 'emberfleece_mantle':
+      return drawWave1Cloak24('#9a3412', '#ea580c', '#fef08a');
+    case 'starlight_alpaca_cloak':
+      return drawWave1Cloak24('#4c1d95', '#a855f7', '#67e8f9');
+    case 'hearth_omelette':
+      return drawWave2Meal24('omelette', '#ca8a04', '#facc15', '#22c55e');
+    case 'sunberry_tart':
+      return drawWave2Meal24('tart', '#b45309', '#fb7185', '#fef3c7');
+    case 'hearty_ranch_stew':
+      return drawWave2Meal24('stew', '#78350f', '#ea580c', '#fef08a');
+    case 'honey_glazed_roast':
+      return drawWave2Meal24('roast', '#92400e', '#f59e0b', '#fef08a');
+    case 'starlight_feast_platter':
+      return drawWave2Meal24('platter', '#581c87', '#fbbf24', '#67e8f9');
     default:
       return drawStarlightStone24();
   }
+}
+
+function drawWayfarerMark24(): HTMLCanvasElement {
+  return makeCanvas(24, 24, (ctx) => {
+    // Octagonal emerald compass medallion with gold rim & winged star
+    px(ctx, 7, 3, '#b45309', 10, 18);
+    px(ctx, 3, 7, '#b45309', 18, 10);
+    px(ctx, 5, 5, '#f59e0b', 14, 14);
+    px(ctx, 6, 6, '#047857', 12, 12);
+    px(ctx, 7, 7, '#10b981', 10, 10);
+    px(ctx, 8, 8, '#34d399', 4, 4);
+    // Compass arrow chevron
+    px(ctx, 11, 6, '#fef08a', 2, 12);
+    px(ctx, 6, 11, '#fef08a', 12, 2);
+    px(ctx, 10, 10, '#ffffff', 4, 4);
+  });
+}
+
+function drawWave2Tonic24(dark: string, mid: string, hi: string): HTMLCanvasElement {
+  return makeCanvas(24, 24, (ctx) => {
+    px(ctx, 9, 3, '#78350f', 6, 3); // cork
+    px(ctx, 8, 6, '#cbd5e1', 8, 3); // neck
+    px(ctx, 5, 9, '#1e293b', 14, 12);
+    px(ctx, 6, 10, dark, 12, 10);
+    px(ctx, 7, 11, mid, 10, 8);
+    px(ctx, 8, 12, hi, 4, 3);
+    px(ctx, 13, 15, '#ffffff', 2, 2);
+  });
+}
+
+function drawSeedPacket24(dark: string, mid: string, hi: string): HTMLCanvasElement {
+  return makeCanvas(24, 24, (ctx) => {
+    // Cozy twine-tied linen seed pouch with colorful emblem
+    px(ctx, 8, 3, '#92400e', 8, 3);
+    px(ctx, 9, 6, '#78350f', 6, 2); // twine tie
+    px(ctx, 5, 8, '#78350f', 14, 13);
+    px(ctx, 6, 9, '#d6b48c', 12, 11);
+    px(ctx, 7, 10, '#ecd3b1', 10, 9);
+    // Colored seed/sprout badge on front
+    px(ctx, 8, 11, dark, 8, 7);
+    px(ctx, 9, 12, mid, 6, 5);
+    px(ctx, 10, 12, hi, 3, 2);
+    px(ctx, 11, 10, '#22c55e', 2, 2);
+  });
+}
+
+function drawWave2Harvest24(
+  shape: 'wheat' | 'berry' | 'flax' | 'root' | 'lotus',
+  dark: string,
+  mid: string,
+  hi: string
+): HTMLCanvasElement {
+  return makeCanvas(24, 24, (ctx) => {
+    if (shape === 'wheat') {
+      px(ctx, 6, 13, '#854d0e', 12, 3); // binding ribbon
+      for (const sx of [7, 11, 15]) {
+        px(ctx, sx, 6, dark, 2, 14);
+        px(ctx, sx - 1, 4, mid, 4, 6);
+        px(ctx, sx, 4, hi, 2, 3);
+      }
+      return;
+    }
+    if (shape === 'berry') {
+      px(ctx, 8, 4, '#15803d', 8, 4);
+      px(ctx, 10, 3, '#4ade80', 4, 2);
+      for (const [bx, by] of [
+        [7, 9],
+        [12, 9],
+        [9, 13],
+        [13, 14],
+        [6, 14]
+      ]) {
+        px(ctx, bx, by, dark, 5, 5);
+        px(ctx, bx + 1, by + 1, mid, 3, 3);
+        px(ctx, bx + 1, by + 1, hi, 1, 1);
+      }
+      return;
+    }
+    if (shape === 'flax') {
+      px(ctx, 6, 7, dark, 12, 11);
+      px(ctx, 7, 8, mid, 10, 9);
+      px(ctx, 8, 9, hi, 8, 2);
+      px(ctx, 8, 13, hi, 8, 2);
+      px(ctx, 10, 6, '#fbbf24', 4, 13);
+      return;
+    }
+    if (shape === 'root') {
+      px(ctx, 9, 3, '#15803d', 6, 5);
+      px(ctx, 10, 3, hi, 4, 3);
+      px(ctx, 7, 8, dark, 10, 9);
+      px(ctx, 8, 9, mid, 8, 7);
+      px(ctx, 9, 17, dark, 6, 4);
+      px(ctx, 10, 10, '#fed7aa', 3, 3);
+      return;
+    }
+    // Starlight Lotus blossom
+    px(ctx, 6, 14, '#15803d', 12, 4);
+    px(ctx, 5, 9, dark, 14, 7);
+    px(ctx, 7, 6, mid, 10, 9);
+    px(ctx, 9, 4, hi, 6, 8);
+    px(ctx, 10, 7, '#ffffff', 4, 4);
+  });
+}
+
+function drawWave2Ranch24(
+  shape: 'feed' | 'egg' | 'feather' | 'wool' | 'milk' | 'parcel' | 'honey' | 'roast' | 'hamper',
+  dark: string,
+  mid: string,
+  hi: string
+): HTMLCanvasElement {
+  return makeCanvas(24, 24, (ctx) => {
+    if (shape === 'egg') {
+      px(ctx, 8, 4, dark, 8, 16);
+      px(ctx, 6, 7, dark, 12, 11);
+      px(ctx, 7, 7, mid, 10, 11);
+      px(ctx, 9, 5, mid, 6, 14);
+      px(ctx, 9, 7, hi, 3, 5);
+      px(ctx, 14, 12, '#d97706', 2, 2);
+      return;
+    }
+    if (shape === 'feather') {
+      px(ctx, 5, 16, '#78350f', 4, 4);
+      for (let i = 0; i < 11; i++) {
+        px(ctx, 7 + i, 15 - i, dark, 4, 4);
+        px(ctx, 8 + i, 15 - i, mid, 2, 3);
+      }
+      px(ctx, 14, 5, hi, 4, 4);
+      return;
+    }
+    if (shape === 'wool') {
+      px(ctx, 5, 8, dark, 14, 10);
+      px(ctx, 7, 5, dark, 10, 14);
+      px(ctx, 6, 8, mid, 12, 9);
+      px(ctx, 8, 6, mid, 8, 12);
+      px(ctx, 8, 8, hi, 5, 4);
+      px(ctx, 13, 11, hi, 3, 3);
+      return;
+    }
+    if (shape === 'milk') {
+      px(ctx, 9, 3, '#475569', 6, 3);
+      px(ctx, 7, 6, dark, 10, 15);
+      px(ctx, 8, 7, mid, 8, 13);
+      px(ctx, 8, 10, hi, 8, 4);
+      px(ctx, 9, 8, '#ffffff', 2, 10);
+      return;
+    }
+    if (shape === 'honey') {
+      px(ctx, 6, 5, dark, 12, 14);
+      px(ctx, 7, 6, mid, 10, 12);
+      px(ctx, 8, 7, hi, 3, 3);
+      px(ctx, 13, 7, hi, 3, 3);
+      px(ctx, 10, 11, hi, 4, 3);
+      px(ctx, 8, 15, hi, 3, 2);
+      return;
+    }
+    if (shape === 'feed' || shape === 'parcel' || shape === 'hamper') {
+      px(ctx, 4, 8, dark, 16, 12);
+      px(ctx, 5, 9, mid, 14, 10);
+      px(ctx, 10, 8, hi, 4, 12);
+      px(ctx, 5, 12, hi, 14, 2);
+      px(ctx, 7, 5, hi, 10, 3);
+      return;
+    }
+    // Prime Ranch Cut
+    px(ctx, 4, 8, dark, 16, 10);
+    px(ctx, 5, 9, mid, 14, 8);
+    px(ctx, 7, 10, '#f87171', 8, 5);
+    px(ctx, 15, 11, hi, 4, 4);
+    px(ctx, 16, 12, '#ffffff', 2, 2);
+  });
+}
+
+function drawWave2Meal24(
+  style: 'omelette' | 'tart' | 'stew' | 'roast' | 'platter',
+  dark: string,
+  mid: string,
+  hi: string
+): HTMLCanvasElement {
+  return makeCanvas(24, 24, (ctx) => {
+    // Serving dish / skillet base
+    px(ctx, 3, 13, '#475569', 18, 7);
+    px(ctx, 4, 14, '#cbd5e1', 16, 4);
+    if (style === 'stew') {
+      px(ctx, 5, 9, dark, 14, 9);
+      px(ctx, 6, 10, mid, 12, 6);
+      px(ctx, 8, 11, hi, 3, 2);
+      px(ctx, 13, 11, '#4ade80', 3, 2);
+      px(ctx, 9, 5, '#e2e8f0', 2, 4);
+      px(ctx, 13, 4, '#e2e8f0', 2, 5);
+      return;
+    }
+    px(ctx, 5, 8, dark, 14, 8);
+    px(ctx, 6, 9, mid, 12, 6);
+    px(ctx, 8, 7, hi, 8, 3);
+    px(ctx, 9, 10, '#ffffff', 3, 2);
+  });
 }
 
 function drawBelfryGearPass24(): HTMLCanvasElement {

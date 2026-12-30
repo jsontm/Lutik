@@ -38,6 +38,9 @@ export const HISCORE_CATEGORIES: HiscoreCategoryMeta[] = [
   { id: 'smithing', label: 'Smithing', shortLabel: 'Smithing', group: 'skill', accentColor: '#f472b6' },
   { id: 'fletching', label: 'Fletching', shortLabel: 'Fletching', group: 'skill', accentColor: '#2dd4bf' },
   { id: 'crafting', label: 'Crafting', shortLabel: 'Crafting', group: 'skill', accentColor: '#fbbf24' },
+  { id: 'wayfaring', label: 'Wayfaring', shortLabel: 'Wayfare', group: 'skill', accentColor: '#34d399' },
+  { id: 'farming', label: 'Farming', shortLabel: 'Farming', group: 'skill', accentColor: '#a3e635' },
+  { id: 'ranching', label: 'Ranching', shortLabel: 'Ranching', group: 'skill', accentColor: '#fb923c' },
   { id: 'herblore', label: 'Herblore', shortLabel: 'Herblore', group: 'skill', accentColor: '#4ade80' },
   { id: 'runecrafting', label: 'Runecrafting', shortLabel: 'Runecraft', group: 'skill', accentColor: '#a78bfa' }
 ];
@@ -52,6 +55,9 @@ export const ALL_SKILL_KEYS: Array<keyof PlayerSkills> = [
   'smithing',
   'fletching',
   'crafting',
+  'wayfaring',
+  'farming',
+  'ranching',
   'slayer',
   'herblore',
   'runecrafting'

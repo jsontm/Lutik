@@ -4,15 +4,20 @@ import { MONSTER_TEMPLATES } from './monsters.js';
 import {
   COOKING_RECIPES,
   CRAFTING_RECIPES,
+  FARM_PLOT_CATALOG,
+  FARM_SEED_DEFS,
   FISHING_SPOT_TIERS,
   FLETCHING_RECIPES,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
   MINING_ORE_TIERS,
+  RANCH_ANIMAL_DEFS,
+  RANCH_PEN_CATALOG,
   RUNE_ESSENCE_TIERS,
   RUNECRAFTING_RECIPES,
   SKILL_MILESTONE_DEFS,
   SMITHING_RECIPES,
+  WAYFARING_OBSTACLES,
   WOODCUTTING_TREE_TIERS
 } from './skilling.js';
 import { FIRST_JOB_UNLOCK_LEVEL, SUBCLASS_UNLOCK_LEVEL } from './skillTree.js';
@@ -648,6 +653,105 @@ function buildCombatSkillGuide(key: 'combat' | 'defense'): SkillGuideDef {
   };
 }
 
+function buildWayfaringGuide(): SkillGuideDef {
+  const entries: SkillGuideEntry[] = Object.values(WAYFARING_OBSTACLES)
+    .map((obs) => ({
+      level: obs.reqLevel,
+      category: obs.circuitIndex ? 'circuits' : 'shortcuts',
+      name: obs.name,
+      iconTemplateId: 'wayfarer_mark',
+      detail: `${obs.xp} XP${obs.lapBonusXp ? ` (+${obs.lapBonusXp} Lap Bonus)` : ''} • ${Math.round(obs.markChance * 100)}% Wayfarer Mark chance — ${obs.summary}`,
+      location: obs.location
+    }))
+    .sort((a, b) => a.level - b.level);
+
+  return {
+    key: 'wayfaring',
+    name: 'Wayfaring',
+    color: '#34d399',
+    iconTemplateId: 'wayfarer_stride_boots',
+    summary:
+      'Run scenic town trail circuits & unlock real regional shortcuts across the realm. Earns Wayfarer Marks and permanent Move Speed + Movement-Ability Cooldown Reduction for every class!',
+    categories: [
+      { id: 'all', label: 'All' },
+      { id: 'circuits', label: 'Trail Circuits' },
+      { id: 'shortcuts', label: 'Shortcuts' }
+    ],
+    entries
+  };
+}
+
+function buildFarmingGuide(): SkillGuideDef {
+  const seedEntries: SkillGuideEntry[] = Object.values(FARM_SEED_DEFS).map((seed) => ({
+    level: seed.reqLevel,
+    category: 'crops',
+    name: seed.cropName,
+    iconTemplateId: seed.outputTemplateId,
+    detail: `Grows in ${Math.round(seed.growDurationMs / 1000)}s (even offline!) • ${seed.plantXp} plant / ${seed.harvestXp} harvest XP • ${seed.minYield}–${seed.maxYield}× yield — ${seed.summary}`,
+    location: 'Seeds sold by Skilling Vendor / Merchant & dropped from wild Herbs & Trees'
+  }));
+  const plotEntries: SkillGuideEntry[] = Object.values(FARM_PLOT_CATALOG).map((plot) => ({
+    level: plot.reqLevel,
+    category: 'plots',
+    name: plot.name,
+    iconTemplateId: 'wheat_seed',
+    detail: `Persistent real-time Farm Plot (Water to cut grow time by 25%).`,
+    location: plot.location
+  }));
+  return {
+    key: 'farming',
+    name: 'Farming',
+    color: '#84cc16',
+    iconTemplateId: 'golden_wheat',
+    summary:
+      'Plant persistent crops & herbs across 6 realm Farm Plots that grow even offline. Feeds Cooking, Herblore, Fletching & Ranching while granting permanent Max HP & Bonus Harvest Yield!',
+    categories: [
+      { id: 'all', label: 'All' },
+      { id: 'crops', label: 'Crops & Herbs' },
+      { id: 'plots', label: 'Realm Plots' }
+    ],
+    entries: [...seedEntries, ...plotEntries].sort((a, b) => a.level - b.level)
+  };
+}
+
+function buildRanchingGuide(): SkillGuideDef {
+  const animalEntries: SkillGuideEntry[] = Object.values(RANCH_ANIMAL_DEFS).map((animal) => {
+    const produceNames = animal.produce
+      .map((p) => `${p.minQty}–${p.maxQty}× ${ITEM_TEMPLATES[p.templateId]?.name ?? p.templateId}`)
+      .join(' + ');
+    return {
+      level: animal.reqLevel,
+      category: 'livestock',
+      name: animal.name,
+      iconTemplateId: animal.produce[0]?.templateId ?? 'ranch_egg',
+      detail: `${animal.adoptCostGold}g adopt • ${Math.round(animal.cycleMs / 1000)}s cycle • ${animal.collectXp} XP • Yields ${produceNames} — ${animal.summary}`,
+      location: 'Adopt in any unlocked Ranch Pasture Pen (100% non-violent homestead care!)'
+    };
+  });
+  const penEntries: SkillGuideEntry[] = Object.values(RANCH_PEN_CATALOG).map((pen) => ({
+    level: pen.reqLevel,
+    category: 'pastures',
+    name: pen.name,
+    iconTemplateId: 'ranch_feed',
+    detail: 'Persistent Ranch Pasture Pen — feed animals with Ranch Feed or Golden Wheat (-30% timer & Happy Streak).',
+    location: pen.location
+  }));
+  return {
+    key: 'ranching',
+    name: 'Ranching',
+    color: '#fb923c',
+    iconTemplateId: 'ranch_egg',
+    summary:
+      'Cozy, 100% non-violent livestock care across 5 realm pastures. Feed & tend happy animals to produce eggs, milk, wool, plume feathers, honey & homestead ranch provisions while earning permanent Defense & Passive HP Regen!',
+    categories: [
+      { id: 'all', label: 'All' },
+      { id: 'livestock', label: 'Livestock' },
+      { id: 'pastures', label: 'Pastures' }
+    ],
+    entries: [...animalEntries, ...penEntries].sort((a, b) => a.level - b.level)
+  };
+}
+
 let cachedGuides: Record<SkillGuideKey, SkillGuideDef> | null = null;
 
 function attachMilestonesToGuide(guide: SkillGuideDef): SkillGuideDef {
@@ -682,6 +786,9 @@ export function getSkillGuide(key: SkillGuideKey): SkillGuideDef {
       herblore: attachMilestonesToGuide(buildHerbloreGuide()),
       runecrafting: attachMilestonesToGuide(buildRunecraftingGuide()),
       slayer: attachMilestonesToGuide(buildSlayerGuide()),
+      wayfaring: attachMilestonesToGuide(buildWayfaringGuide()),
+      farming: attachMilestonesToGuide(buildFarmingGuide()),
+      ranching: attachMilestonesToGuide(buildRanchingGuide()),
       combat: buildCombatSkillGuide('combat'),
       defense: buildCombatSkillGuide('defense')
     };

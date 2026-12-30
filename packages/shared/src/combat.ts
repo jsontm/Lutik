@@ -62,6 +62,7 @@ export interface DerivedCombatStats {
   isUnarmed: boolean;
   weaponArchetype: WeaponArchetype;
   cooldownMultiplier: number; // e.g. 0.85 = 15% CDR
+  moveSkillCooldownMultiplier: number; // e.g. 0.72 = 28% movement-ability CDR from Wayfaring Milestones
   shieldPowerPct: number;
   healPowerPct: number;
   aoeRadiusBonus: number;
@@ -284,13 +285,18 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     isUnarmed,
     weaponArchetype,
     cooldownMultiplier,
+    moveSkillCooldownMultiplier: Number(Math.max(0.55, 1 - milestones.moveSkillCdrPct).toFixed(2)),
     shieldPowerPct: talents.shieldPowerPct + setBonus.shieldPowerPct,
     healPowerPct: Number((talents.healPowerPct + setBonus.healPowerPct).toFixed(2)),
     aoeRadiusBonus: Number((talents.aoeRadiusBonus + setBonus.aoeRadiusBonus).toFixed(2)),
     lifeLeechOnCrit: Math.min(0.35, Number((talents.lifeLeechOnCrit + setBonus.lifeLeechOnCrit).toFixed(3))),
-    passiveHpRegen: apRegen + talents.passiveHpRegen + setBonus.passiveHpRegen,
+    passiveHpRegen: apRegen + talents.passiveHpRegen + setBonus.passiveHpRegen + milestones.ranchRegenFlat,
     moveSpeedBonus:
-      talents.moveSpeedBonus + setBonus.moveSpeedBonus + (petPerk?.moveSpeedBonus ?? 0) + (hasMeadowsDiary ? 0.05 : 0),
+      talents.moveSpeedBonus +
+      setBonus.moveSpeedBonus +
+      (petPerk?.moveSpeedBonus ?? 0) +
+      (hasMeadowsDiary ? 0.05 : 0) +
+      milestones.moveSpeedBonusPct,
     gatherXpMultiplier: Number(
       (1 + setBonus.gatherXpBonus + guildBonus.gatherXpBonus + (hasIronpeakDepthsDiary ? 0.1 : 0)).toFixed(2)
     ),
@@ -314,6 +320,7 @@ export function getPlayerMoveSpeedMultiplier(
       Pick<
         PlayerState,
         | 'classId'
+        | 'skills'
         | 'skillRanks'
         | 'subClass'
         | 'equipment'
@@ -334,6 +341,9 @@ export function getPlayerMoveSpeedMultiplier(
   }
   if (player.claimedDiaries?.includes('diary_meadows')) {
     bonus += 0.05;
+  }
+  if (player.skills) {
+    bonus += computeSkillMilestoneBonuses(player.skills).moveSpeedBonusPct;
   }
   if (player.classId) {
     const talents = computeTalentModifiers({

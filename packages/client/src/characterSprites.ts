@@ -4402,6 +4402,12 @@ function drawLegsAndBoots(
       bootD = '#42230f';
       bootCuff = '#d97706';
       break;
+    case 'wayfarer_stride_boots':
+      bootM = '#0f766e';
+      bootH = '#34d399';
+      bootD = '#064e3b';
+      bootCuff = '#fef3c7';
+      break;
     default:
       if (boots && (boots.includes('magma') || boots.includes('caldera'))) {
         bootM = '#36262e';
@@ -9055,7 +9061,10 @@ const CAPE_VISUAL_PALETTES: Record<string, CapePalette> = {
   heartwood_sovereign_mantle: { dark: '#1b3d24', mid: '#306e3f', hi: '#6ee787', trim: '#fbbf24', accent: 'herald' },
   caldera_ash_mantle: { dark: '#1c1924', mid: '#3a2433', hi: '#7c2d12', trim: '#fb923c', accent: 'embers' },
   caldera_diary_cape: { dark: '#241417', mid: '#592020', hi: '#b91c1c', trim: '#fde047', accent: 'embers' },
-  alchemist_satchel: { dark: '#1c3d35', mid: '#2f6e5e', hi: '#5ec4a8', trim: '#f59e0b' }
+  alchemist_satchel: { dark: '#1c3d35', mid: '#2f6e5e', hi: '#5ec4a8', trim: '#f59e0b' },
+  shepherd_wool_cloak: { dark: '#57534e', mid: '#d6d3d1', hi: '#fafaf9', trim: '#84cc16', accent: 'fur' },
+  emberfleece_mantle: { dark: '#7c2d12', mid: '#ea580c', hi: '#fdba74', trim: '#fef08a', accent: 'embers' },
+  starlight_alpaca_cloak: { dark: '#3b0764', mid: '#7e22ce', hi: '#e9d5ff', trim: '#67e8f9', accent: 'stars' }
 };
 
 function drawCapeAndQuiverBehind(
@@ -10146,7 +10155,8 @@ const DEDICATED_BOOT_VISUALS = new Set<string>([
   'bronze_traveler_boots',
   'heartland_ward_greaves',
   'mithril_ranger_sabatons',
-  'boarhide_warboots'
+  'boarhide_warboots',
+  'wayfarer_stride_boots'
 ]);
 
 const DEDICATED_GLOVE_VISUALS = new Set<string>([

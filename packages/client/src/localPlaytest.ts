@@ -259,6 +259,10 @@ function buildShowcaseHero(config: {
       makeItem('starlight_stone', 20),
       makeItem('safe_charm', 10),
       makeItem('scroll_10_legend', 3),
+      makeItem('wheat_seed', 5),
+      makeItem('sunberry_seed', 4),
+      makeItem('flax_seed', 4),
+      makeItem('ranch_feed', 6),
       ...expandPresetItems(config.extraInventory)
     ];
     player.quickConsumables = ['cinderfish_feast', 'supreme_mana_potion'];

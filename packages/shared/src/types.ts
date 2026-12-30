@@ -381,9 +381,27 @@ export interface PlayerSkills {
   smithing: SkillProgress;
   fletching: SkillProgress;
   crafting: SkillProgress;
+  wayfaring: SkillProgress;
+  farming: SkillProgress;
+  ranching: SkillProgress;
   slayer: SkillProgress;
   herblore: SkillProgress;
   runecrafting: SkillProgress;
+}
+
+export interface FarmPlotState {
+  seedTemplateId: string;
+  plantedAt: number;
+  readyAt: number;
+  watered?: boolean;
+}
+
+export interface RanchPenState {
+  animalId: string;
+  adoptedAt: number;
+  nextProduceAt: number;
+  fedAt?: number;
+  happyStreak?: number;
 }
 
 export type ToolBeltSlot =
@@ -666,6 +684,9 @@ export type ActiveSkillKind =
   | 'smithing'
   | 'fletching'
   | 'crafting'
+  | 'wayfaring'
+  | 'farming'
+  | 'ranching'
   | 'herblore'
   | 'runecrafting';
 
@@ -773,6 +794,10 @@ export interface PlayerState {
   inventory: ItemInstance[];
   toolBelt?: ToolBeltMap; // Dedicated 7-slot Skilling Tool Belt (keeps rods, nets, axes & picks out of Backpack!)
   resourcePouches?: ResourcePouchState; // Skill-scaled raw resource pouches (Angler's Creel, Ore Sack, Timber Harness)
+  farmPlots?: Record<string, FarmPlotState>; // Real-time personal Farming plots across the realm (grows offline!)
+  ranchPens?: Record<string, RanchPenState>; // Cozy non-violent Ranching pastures across the realm (produces offline!)
+  wayfaringCircuitStep?: number; // Active Valenhold Wayfaring trail circuit progress (0..3)
+  wayfaringCircuitAt?: number; // Timestamp of last Wayfaring obstacle for lap combo tracking
   bank?: ItemInstance[]; // 60-slot Valenhold Bank Vault
   sharedBank?: ItemInstance[]; // 30-slot Account-Wide Shared Vault (transfers incur Royal Transfer Fee)
   buybackItems?: ShopBuybackEntry[]; // Session buyback history (last 10 items sold at shop)
@@ -1189,6 +1214,9 @@ export type ResourceNodeKind =
   | 'anvil'
   | 'fletching_bench'
   | 'crafting_bench'
+  | 'wayfaring_course'
+  | 'farm_plot'
+  | 'ranch_pen'
   | 'herb_patch'
   | 'cauldron'
   | 'rune_essence_rock'
@@ -1273,6 +1301,9 @@ export interface SkillHaulEvent {
     | 'smithing'
     | 'fletching'
     | 'crafting'
+    | 'wayfaring'
+    | 'farming'
+    | 'ranching'
     | 'herblore'
     | 'runecrafting';
   mode: 'gather' | 'craft';
@@ -2249,6 +2280,12 @@ export type ClientMessage =
   | { type: 'tutorial_tool_belt_opened' }
   | { type: 'tutorial_quest_journal_opened' }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
+  | { type: 'farm_plant'; plotId: string; seedTemplateId: string }
+  | { type: 'farm_water'; plotId: string }
+  | { type: 'farm_harvest'; plotId: string }
+  | { type: 'ranch_adopt'; penId: string; animalId: string }
+  | { type: 'ranch_feed'; penId: string; feedTemplateId?: string }
+  | { type: 'ranch_collect'; penId: string }
   | { type: 'set_mod_fast_xp'; enabled: boolean }
   | { type: 'ping'; clientTime: number };
 
@@ -2392,6 +2429,18 @@ export type ServerMessage =
   | {
       type: 'crafting_open';
       benchName: string;
+    }
+  | {
+      type: 'farming_open';
+      plotId: string;
+      plotName: string;
+      reqLevel: number;
+    }
+  | {
+      type: 'ranching_open';
+      penId: string;
+      penName: string;
+      reqLevel: number;
     }
   | {
       type: 'tool_swap_prompt';

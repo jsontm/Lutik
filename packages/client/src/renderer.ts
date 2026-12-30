@@ -6,7 +6,9 @@ import {
   distanceToPortal,
   ELITE_AFFIX_META,
   EMOTE_DEFS,
+  FARM_SEED_DEFS,
   findFacingTargetMonster,
+  RANCH_ANIMAL_DEFS,
   getActiveSpellMutatorId,
   getCookingStationTier,
   getEquippedSkillingTool,
@@ -8130,6 +8132,166 @@ export class WorldRenderer {
             getPixelIconCanvas(isFletch ? 'node_fletch' : 'node_craft')
           );
         });
+      } else if (node.kind === 'wayfaring_course') {
+        const frame = Math.floor(now / 360 + node.x) % 2;
+        const postImg = this.atlas.objects.get(`wayfaring_course_${frame}`);
+        const drawW = postImg ? ts * (postImg.width / 32) : ts * 1.25;
+        const drawH = postImg ? ts * (postImg.height / 32) : ts * 1.38;
+        const groundY = (node.y + 0.96) * ts;
+        const metrics = postImg ? getSpriteGroundMetrics(postImg) : { bottomFrac: 0.93, baseHalfWFrac: 0.4 };
+        const topY = groundY - metrics.bottomFrac * drawH;
+        const baseHalfW = drawW * metrics.baseHalfWFrac;
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
+        const trailGlow = this.getGlowSprite('wayfaring_trail_glow', [
+          [0, 'rgba(52, 211, 153, 0.30)'],
+          [0.58, 'rgba(16, 185, 129, 0.10)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
+        yItems.push({
+          sortY: (node.y + 0.96) * ts,
+          draw: () => {
+            ctx.save();
+            const pulse = 0.88 + 0.12 * Math.sin(now / 320 + node.x);
+            const r = ts * 0.85 * pulse;
+            ctx.drawImage(trailGlow, cx - r, cy - r * 0.9, r * 2, r * 2);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
+            if (postImg) {
+              ctx.drawImage(this.sharp(postImg), cx - drawW / 2, topY, drawW, drawH);
+            }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 13 + node.y * 5);
+            ctx.restore();
+          }
+        });
+        pushNodeLabel(() => {
+          this.drawWorldLabel(ctx, node.name, cx, topY - 4, '#6ee7b7', getPixelIconCanvas('node_wayfare'));
+        });
+      } else if (node.kind === 'farm_plot') {
+        const plotState = this.self?.farmPlots?.[node.id];
+        const isReady = Boolean(plotState && serverNowForNodes >= plotState.readyAt);
+        const isGrowing = Boolean(plotState && !isReady);
+        const stageKey = isReady ? 'farm_plot_ready' : isGrowing ? 'farm_plot_growing' : 'farm_plot_empty';
+        const plotImg = this.atlas.objects.get(stageKey);
+        const drawW = plotImg ? ts * (plotImg.width / 32) : ts * 1.5;
+        const drawH = plotImg ? ts * (plotImg.height / 32) : ts * 1.18;
+        const groundY = (node.y + 0.96) * ts;
+        const metrics = plotImg ? getSpriteGroundMetrics(plotImg) : { bottomFrac: 0.93, baseHalfWFrac: 0.48 };
+        const topY = groundY - metrics.bottomFrac * drawH;
+        const baseHalfW = drawW * metrics.baseHalfWFrac;
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
+        const seedDef = plotState ? FARM_SEED_DEFS[plotState.seedTemplateId] : undefined;
+        const readyGlow = this.getGlowSprite('farm_ready_glow', [
+          [0, 'rgba(250, 204, 21, 0.34)'],
+          [0.6, 'rgba(132, 204, 22, 0.12)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
+        yItems.push({
+          sortY: (node.y + 0.92) * ts,
+          draw: () => {
+            ctx.save();
+            if (isReady) {
+              const r = ts * (0.95 + 0.1 * Math.sin(now / 260 + node.x));
+              ctx.drawImage(readyGlow, cx - r, cy - r * 0.85, r * 2, r * 2);
+            }
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
+            if (plotImg) {
+              ctx.drawImage(this.sharp(plotImg), cx - drawW / 2, topY, drawW, drawH);
+            }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 11 + node.y * 9);
+            if (isReady) {
+              for (let i = 0; i < 3; i++) {
+                const t = ((now / 700) + i * 0.33) % 1;
+                const sx = Math.round(cx + Math.sin(now / 220 + i * 2.1) * ts * 0.35);
+                const sy = Math.round(topY + drawH * 0.35 - t * ts * 0.42);
+                ctx.globalAlpha = 1 - t;
+                ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#a3e635';
+                ctx.fillRect(sx, sy, 2, 2);
+              }
+            } else if (isGrowing && plotState?.watered) {
+              const sx = Math.round(cx + Math.sin(now / 300) * ts * 0.25);
+              const sy = Math.round(topY + drawH * 0.45);
+              ctx.fillStyle = '#38bdf8';
+              ctx.fillRect(sx, sy, 2, 2);
+            }
+            ctx.restore();
+          }
+        });
+        const remSecs = plotState ? Math.max(1, Math.ceil((plotState.readyAt - serverNowForNodes) / 1000)) : 0;
+        const labelText = isReady
+          ? `★ Harvest ${seedDef?.cropName ?? 'Crop'}!`
+          : isGrowing
+            ? `${seedDef?.cropName ?? 'Growing'} (${remSecs}s)`
+            : node.name;
+        const labelColor = isReady ? '#fde047' : isGrowing ? '#bef264' : '#a3e635';
+        if (isReady) {
+          labelDraws.push(() => {
+            this.drawWorldLabel(ctx, labelText, cx, topY - 4, labelColor, getPixelIconCanvas('node_farm'));
+          });
+        } else {
+          pushNodeLabel(() => {
+            this.drawWorldLabel(ctx, labelText, cx, topY - 4, labelColor, getPixelIconCanvas('node_farm'));
+          });
+        }
+      } else if (node.kind === 'ranch_pen') {
+        const penState = this.self?.ranchPens?.[node.id];
+        const isReady = Boolean(penState && serverNowForNodes >= penState.nextProduceAt);
+        const isOccupied = Boolean(penState);
+        const stageKey = isReady ? 'ranch_pen_ready' : isOccupied ? 'ranch_pen_occupied' : 'ranch_pen_empty';
+        const penImg = this.atlas.objects.get(stageKey);
+        const drawW = penImg ? ts * (penImg.width / 32) : ts * 1.56;
+        const drawH = penImg ? ts * (penImg.height / 32) : ts * 1.3;
+        const groundY = (node.y + 0.96) * ts;
+        const metrics = penImg ? getSpriteGroundMetrics(penImg) : { bottomFrac: 0.93, baseHalfWFrac: 0.48 };
+        const topY = groundY - metrics.bottomFrac * drawH;
+        const baseHalfW = drawW * metrics.baseHalfWFrac;
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
+        const animalDef = penState ? RANCH_ANIMAL_DEFS[penState.animalId] : undefined;
+        const ranchGlow = this.getGlowSprite('ranch_ready_glow', [
+          [0, 'rgba(251, 146, 60, 0.32)'],
+          [0.6, 'rgba(250, 204, 21, 0.12)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
+        yItems.push({
+          sortY: (node.y + 0.95) * ts,
+          draw: () => {
+            ctx.save();
+            if (isReady) {
+              const r = ts * (1.0 + 0.1 * Math.sin(now / 260 + node.x));
+              ctx.drawImage(ranchGlow, cx - r, cy - r * 0.85, r * 2, r * 2);
+            }
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
+            if (penImg) {
+              ctx.drawImage(this.sharp(penImg), cx - drawW / 2, topY, drawW, drawH);
+            }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 19 + node.y * 11);
+            if (isReady) {
+              for (let i = 0; i < 3; i++) {
+                const t = ((now / 740) + i * 0.33) % 1;
+                const sx = Math.round(cx - ts * 0.2 + Math.sin(now / 200 + i * 2) * ts * 0.25);
+                const sy = Math.round(topY + drawH * 0.4 - t * ts * 0.38);
+                ctx.globalAlpha = 1 - t;
+                ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#fb923c';
+                ctx.fillRect(sx, sy, 2, 2);
+              }
+            }
+            ctx.restore();
+          }
+        });
+        const remSecs = penState ? Math.max(1, Math.ceil((penState.nextProduceAt - serverNowForNodes) / 1000)) : 0;
+        const labelText = isReady
+          ? `★ Collect ${animalDef?.name ?? 'Produce'}!`
+          : isOccupied
+            ? `${animalDef?.name ?? 'Livestock'} (${remSecs}s)`
+            : node.name;
+        const labelColor = isReady ? '#fde047' : isOccupied ? '#fdba74' : '#fb923c';
+        if (isReady) {
+          labelDraws.push(() => {
+            this.drawWorldLabel(ctx, labelText, cx, topY - 4, labelColor, getPixelIconCanvas('node_ranch'));
+          });
+        } else {
+          pushNodeLabel(() => {
+            this.drawWorldLabel(ctx, labelText, cx, topY - 4, labelColor, getPixelIconCanvas('node_ranch'));
+          });
+        }
       }
     }
 
@@ -15450,6 +15612,8 @@ export class WorldRenderer {
         drawPool(node.x + 0.5, node.y + 0.45, ts * 1.55 * radiusScale * flick, warmGlow, strength * 0.65);
       } else if (node.kind === 'fletching_bench') {
         drawPool(node.x + 0.5, node.y + 0.5, ts * 1.35 * radiusScale, warmGlow, strength * 0.45);
+      } else if (node.kind === 'wayfaring_course') {
+        drawPool(node.x + 0.5, node.y + 0.45, ts * 1.45 * radiusScale, emeraldGlow, strength * 0.52);
       }
     }
 
@@ -19100,7 +19264,13 @@ export class WorldRenderer {
                         ? '#2dd4bf'
                         : n.kind === 'crafting_bench'
                           ? '#fbbf24'
-                          : '#7ae362';
+                          : n.kind === 'wayfaring_course'
+                            ? '#34d399'
+                            : n.kind === 'farm_plot'
+                              ? '#a3e635'
+                              : n.kind === 'ranch_pen'
+                                ? '#fb923c'
+                                : '#7ae362';
       ctx.fillRect(toX(n.x), toY(n.y), nodeDot, nodeDot);
     }
 

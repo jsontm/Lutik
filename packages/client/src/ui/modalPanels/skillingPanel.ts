@@ -22,9 +22,15 @@ import {
   EMOTE_LIST,
   ensureDailyBountiesState,
   evaluateDiaryProgress,
+  FARM_PLOT_CATALOG,
+  FARM_SEED_DEFS,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
   FLETCHING_RECIPES,
+  RANCH_ANIMAL_DEFS,
+  RANCH_FEED_ITEMS,
+  RANCH_PEN_CATALOG,
+  WAYFARING_OBSTACLES,
   getCraftingRecipeDurationMs,
   getFletchingRecipeDurationMs,
   getHerbloreRecipeDurationMs,
@@ -302,7 +308,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
   const tabBarHtml = `
     <div class="talents-tabs" role="tablist">
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'skills' ? ' active' : ''}" data-skills-tab="skills" id="tab-skills-main">
-        Skills (12)
+        Skills (15)
       </button>
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'collection' ? ' active' : ''}" data-skills-tab="collection" id="tab-skills-collection">
         C-Log (${clogSummary.discovered}/${clogSummary.total})
@@ -869,6 +875,47 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           ? `Active Task: ${player.slayerTask.killed}/${player.slayerTask.required} ${player.slayerTask.monsterName} (${player.slayerTask.zoneName})`
           : `Speak to Vex the Slayer Master in Valenhold • ${player.slayerPoints ?? 0} Slayer Pts`,
         unlockNote: `Streak: ${player.slayerStreak ?? 0} • Completed: ${player.slayerCompletedTotal ?? 0} • Unlocks: ${player.slayerUnlocks?.length ?? 0}/${SLAYER_UNLOCK_LIST.length}`
+      },
+      {
+        key: 'wayfaring',
+        name: 'Wayfaring',
+        icon: 'wayfarer_stride_boots',
+        color: '#34d399',
+        skill: player.skills.wayfaring ?? { level: 1, xp: 0, xpToNext: 55 },
+        subtitle: 'Run the Valenhold 3-post Trail Circuit & leap regional shortcuts for Wayfarer Marks + Move Speed!',
+        unlockNote: `${Object.values(WAYFARING_OBSTACLES).filter((o) => (player.skills.wayfaring?.level ?? 1) >= o.reqLevel).length} / ${Object.keys(WAYFARING_OBSTACLES).length} courses & shortcuts unlocked`
+      },
+      {
+        key: 'farming',
+        name: 'Farming',
+        icon: 'golden_wheat',
+        color: '#84cc16',
+        skill: player.skills.farming ?? { level: 1, xp: 0, xpToNext: 55 },
+        subtitle: (() => {
+          const plots = player.farmPlots ?? {};
+          const planted = Object.values(plots).length;
+          const ready = Object.values(plots).filter((p) => ctx.serverNow >= p.readyAt).length;
+          return planted > 0
+            ? `${ready > 0 ? `★ ${ready} ready to harvest • ` : ''}${planted}/${Object.keys(FARM_PLOT_CATALOG).length} realm plots growing (even offline!)`
+            : 'Plant seeds in Valenhold & regional Farm Plots (grows offline for Cooking, Herblore & Ranching!)';
+        })(),
+        unlockNote: `${Object.values(FARM_SEED_DEFS).filter((s) => (player.skills.farming?.level ?? 1) >= s.reqLevel).length} / ${Object.keys(FARM_SEED_DEFS).length} crop & herb seeds unlocked`
+      },
+      {
+        key: 'ranching',
+        name: 'Ranching',
+        icon: 'ranch_egg',
+        color: '#fb923c',
+        skill: player.skills.ranching ?? { level: 1, xp: 0, xpToNext: 55 },
+        subtitle: (() => {
+          const pens = player.ranchPens ?? {};
+          const adopted = Object.values(pens).length;
+          const ready = Object.values(pens).filter((p) => ctx.serverNow >= p.nextProduceAt).length;
+          return adopted > 0
+            ? `${ready > 0 ? `★ ${ready} pasture ready • ` : ''}${adopted}/${Object.keys(RANCH_PEN_CATALOG).length} cozy pastures thriving!`
+            : 'Adopt & feed happy livestock across 5 pastures for eggs, milk, wool, feathers & homestead provisions!';
+        })(),
+        unlockNote: `${Object.values(RANCH_ANIMAL_DEFS).filter((a) => (player.skills.ranching?.level ?? 1) >= a.reqLevel).length} / ${Object.keys(RANCH_ANIMAL_DEFS).length} pasture animals unlocked`
       }
     ];
 
@@ -2592,6 +2639,299 @@ export function renderCrafting(container: HTMLElement, ctx: ModalContext): void 
       ctx.send({ type: 'craft_item_recipe', recipeId, count: Number(countStr) || 1 });
       ctx.onClose();
     });
+  });
+}
+
+function formatShortTimer(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return mins > 0 ? `${mins}m ${String(secs).padStart(2, '0')}s` : `${secs}s`;
+}
+
+export function renderFarming(container: HTMLElement, ctx: ModalContext): void {
+  const { player, serverNow } = ctx;
+  const plotId = ctx.farmingPlotId || 'farm_valenhold_garden';
+  const plotDef = FARM_PLOT_CATALOG[plotId];
+  const plotName = ctx.farmingPlotName || plotDef?.name || 'Homestead Farm Plot';
+  const farmSk = player.skills.farming ?? { level: 1, xp: 0, xpToNext: 55 };
+  const farmPct = farmSk.xpToNext > 0 ? Math.min(100, Math.round((farmSk.xp / farmSk.xpToNext) * 100)) : 100;
+  const milestone = getSkillMilestoneSummary('farming', farmSk.level);
+  const plots = player.farmPlots ?? {};
+  const activePlot = plots[plotId];
+
+  const activeSeedDef = activePlot ? FARM_SEED_DEFS[activePlot.seedTemplateId] : undefined;
+  const isReady = Boolean(activePlot && serverNow >= activePlot.readyAt);
+  const remMs = activePlot ? Math.max(0, activePlot.readyAt - serverNow) : 0;
+  const totalGrowMs = activeSeedDef?.growDurationMs ?? 60_000;
+  const growPct = activePlot
+    ? isReady
+      ? 100
+      : Math.max(4, Math.min(99, Math.round(((totalGrowMs - remMs) / Math.max(1, totalGrowMs)) * 100)))
+    : 0;
+
+  let currentPlotHtml = '';
+  if (activePlot && activeSeedDef) {
+    const outTpl = ITEM_TEMPLATES[activeSeedDef.outputTemplateId];
+    currentPlotHtml = `
+      <div class="wave2-active-card${isReady ? ' is-ready' : ''}">
+        <div class="wave2-active-head">
+          <img class="wave2-sprite-lg" src="${getItemSpriteDataUrl(activeSeedDef.outputTemplateId)}" alt="" />
+          <div class="wave2-active-info">
+            <div class="wave2-active-title">${esc(activeSeedDef.cropName)} ${isReady ? '<span class="wave2-badge-ready">READY!</span>' : activePlot.watered ? '<span class="wave2-badge-watered">Watered ✓</span>' : ''}</div>
+            <div class="wave2-active-sub">${isReady ? `Yields ${activeSeedDef.minYield}–${activeSeedDef.maxYield}× ${esc(outTpl?.name ?? activeSeedDef.cropName)} (+${activeSeedDef.harvestXp} XP)` : `Growing offline • ${formatShortTimer(remMs)} left`}</div>
+            <div class="wave2-progress-track"><span style="width:${growPct}%; background:${isReady ? '#facc15' : activeSeedDef.accentColor};"></span></div>
+          </div>
+        </div>
+        <div class="wave2-active-actions">
+          ${
+            isReady
+              ? `<button type="button" class="btn-primary wave2-cta-btn" data-farm-harvest="${esc(plotId)}">★ Harvest ${esc(activeSeedDef.cropName)}</button>`
+              : `<button type="button" class="btn-secondary wave2-cta-btn" data-farm-water="${esc(plotId)}" ${activePlot.watered ? 'disabled' : ''}>${activePlot.watered ? 'Freshly Watered ✓' : 'Water Crop (-25% Time • +12 XP)'}</button>`
+          }
+        </div>
+      </div>
+    `;
+  } else {
+    const seedCardsHtml = Object.values(FARM_SEED_DEFS)
+      .map((seed) => {
+        const owned = getConsumableQuantity(player, seed.seedTemplateId);
+        const unlocked = farmSk.level >= seed.reqLevel;
+        const canPlant = unlocked && owned >= 1;
+        const outName = ITEM_TEMPLATES[seed.outputTemplateId]?.name ?? seed.cropName;
+        return `
+          <div class="wave2-option-card${canPlant ? ' is-ready-opt' : !unlocked ? ' is-locked' : ''}">
+            <div class="wave2-option-top">
+              <img class="wave2-sprite-sm" src="${getItemSpriteDataUrl(seed.seedTemplateId)}" alt="" />
+              <div class="wave2-option-meta">
+                <div class="wave2-option-name">${esc(seed.cropName)}</div>
+                <div class="wave2-option-sub">Lv.${seed.reqLevel} • ${Math.round(seed.growDurationMs / 1000)}s • ${seed.minYield}–${seed.maxYield}× ${esc(outName)}</div>
+              </div>
+              <span class="wave2-qty-pill${owned > 0 ? ' has-stock' : ''}">×${owned}</span>
+            </div>
+            <div class="wave2-option-foot">
+              <span class="wave2-option-hint">${esc(seed.summary)}</span>
+              <button type="button" class="${canPlant ? 'btn-primary' : 'btn-secondary'} btn-xs" data-farm-plant="${esc(seed.seedTemplateId)}" ${canPlant ? '' : 'disabled'}>
+                ${!unlocked ? `Lv.${seed.reqLevel}` : owned < 1 ? 'No Seeds' : 'Plant'}
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    currentPlotHtml = `
+      <div class="wave2-section-label">Choose a Seed to Plant (Grows Even Offline!)</div>
+      <div class="wave2-options-grid">${seedCardsHtml}</div>
+    `;
+  }
+
+  const realmStripHtml = Object.values(FARM_PLOT_CATALOG)
+    .map((p) => {
+      const st = plots[p.plotId];
+      const sd = st ? FARM_SEED_DEFS[st.seedTemplateId] : undefined;
+      const readyNow = Boolean(st && serverNow >= st.readyAt);
+      const statusText = readyNow
+        ? '★ Ready!'
+        : st
+          ? `${sd?.cropName ?? 'Crop'} (${formatShortTimer(st.readyAt - serverNow)})`
+          : farmSk.level < p.reqLevel
+            ? `Locked Lv.${p.reqLevel}`
+            : 'Empty';
+      return `
+        <div class="wave2-realm-chip${p.plotId === plotId ? ' is-current' : ''}${readyNow ? ' is-ready' : ''}">
+          <span class="wave2-realm-name">${esc(p.name.replace(' Plot', ''))}</span>
+          <span class="wave2-realm-status">${esc(statusText)}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  container.innerHTML = `
+    <div class="wave2-modal">
+      <div class="wave2-header" style="border-color:rgba(132,204,22,0.45);">
+        <div class="wave2-header-left">
+          <div class="wave2-title">${pixelIconHtml('node_farm', 'px-icon-sm')} ${esc(plotName)}</div>
+          <div class="wave2-sub">Farming <strong>Lv.${farmSk.level}</strong> (${farmSk.xp}/${farmSk.xpToNext} XP) • ${milestone?.current ? `✦ ${esc(milestone.current.label)}` : 'Buy seeds from Merchant / Skilling Outfitter or find them foraging Herbs & Trees!'}</div>
+          <div class="wave2-xp-bar"><span style="width:${farmPct}%; background:#84cc16;"></span></div>
+        </div>
+      </div>
+      ${currentPlotHtml}
+      <div class="wave2-section-label">All 6 Realm Farm Plots</div>
+      <div class="wave2-realm-strip">${realmStripHtml}</div>
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-farm-plant]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const seedTemplateId = btn.dataset.farmPlant;
+      if (seedTemplateId) {
+        ctx.send({ type: 'farm_plant', plotId, seedTemplateId });
+      }
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('[data-farm-water]')?.addEventListener('click', () => {
+    ctx.send({ type: 'farm_water', plotId });
+  });
+
+  container.querySelector<HTMLButtonElement>('[data-farm-harvest]')?.addEventListener('click', () => {
+    ctx.send({ type: 'farm_harvest', plotId });
+  });
+}
+
+export function renderRanching(container: HTMLElement, ctx: ModalContext): void {
+  const { player, serverNow } = ctx;
+  const penId = ctx.ranchPenId || 'ranch_valenhold_west';
+  const penDef = RANCH_PEN_CATALOG[penId];
+  const penName = ctx.ranchPenName || penDef?.name || 'Homestead Ranch Pasture';
+  const ranchSk = player.skills.ranching ?? { level: 1, xp: 0, xpToNext: 55 };
+  const ranchPct = ranchSk.xpToNext > 0 ? Math.min(100, Math.round((ranchSk.xp / ranchSk.xpToNext) * 100)) : 100;
+  const milestone = getSkillMilestoneSummary('ranching', ranchSk.level);
+  const pens = player.ranchPens ?? {};
+  const activePen = pens[penId];
+  const activeAnimal = activePen ? RANCH_ANIMAL_DEFS[activePen.animalId] : undefined;
+  const isReady = Boolean(activePen && serverNow >= activePen.nextProduceAt);
+  const remMs = activePen ? Math.max(0, activePen.nextProduceAt - serverNow) : 0;
+  const cycleMs = activeAnimal?.cycleMs ?? 60_000;
+  const prodPct = activePen
+    ? isReady
+      ? 100
+      : Math.max(4, Math.min(99, Math.round(((cycleMs - remMs) / Math.max(1, cycleMs)) * 100)))
+    : 0;
+  const alreadyFedThisCycle = Boolean(
+    activePen && activeAnimal && activePen.fedAt && activePen.fedAt >= activePen.nextProduceAt - activeAnimal.cycleMs
+  );
+  const availableFeed = RANCH_FEED_ITEMS.map((id) => ({
+    id,
+    name: ITEM_TEMPLATES[id]?.name ?? id,
+    qty: getConsumableQuantity(player, id)
+  }));
+  const bestFeed = availableFeed.find((f) => f.qty >= 1);
+
+  let currentPenHtml = '';
+  if (activePen && activeAnimal) {
+    const produceChips = activeAnimal.produce
+      .map(
+        (p) =>
+          `<span class="wave2-produce-chip"><img src="${getItemSpriteDataUrl(p.templateId)}" alt="" /> ${p.minQty}–${p.maxQty}× ${esc(ITEM_TEMPLATES[p.templateId]?.name ?? p.templateId)}</span>`
+      )
+      .join('');
+    currentPenHtml = `
+      <div class="wave2-active-card${isReady ? ' is-ready' : ''}">
+        <div class="wave2-active-head">
+          <img class="wave2-sprite-lg" src="${getItemSpriteDataUrl(activeAnimal.produce[0]?.templateId ?? 'ranch_egg')}" alt="" />
+          <div class="wave2-active-info">
+            <div class="wave2-active-title">
+              ${esc(activeAnimal.name)}
+              <span class="wave2-badge-happy">♥ Happy ×${activePen.happyStreak ?? 1}</span>
+              ${isReady ? '<span class="wave2-badge-ready">PRODUCE READY!</span>' : ''}
+            </div>
+            <div class="wave2-active-sub">${isReady ? `Fresh homestead produce ready to collect (+${activeAnimal.collectXp} XP)!` : `Grazing happily offline • ${formatShortTimer(remMs)} until next harvest`}</div>
+            <div class="wave2-progress-track"><span style="width:${prodPct}%; background:${isReady ? '#facc15' : activeAnimal.accentColor};"></span></div>
+            <div class="wave2-produce-row">${produceChips}</div>
+          </div>
+        </div>
+        <div class="wave2-active-actions">
+          ${
+            isReady
+              ? `<button type="button" class="btn-primary wave2-cta-btn" data-ranch-collect="${esc(penId)}">★ Collect Produce</button>`
+              : `<button type="button" class="btn-secondary wave2-cta-btn" data-ranch-feed="${esc(penId)}" ${alreadyFedThisCycle || !bestFeed ? 'disabled' : ''}>
+                   ${alreadyFedThisCycle ? 'Fed & Contented ✓' : bestFeed ? `Feed ${esc(bestFeed.name)} (×${bestFeed.qty}) • -30% Time` : 'Need Ranch Feed or Golden Wheat'}
+                 </button>`
+          }
+        </div>
+      </div>
+    `;
+  } else {
+    currentPenHtml = `
+      <div class="wave2-empty-banner">This sunlit pasture is open! Adopt friendly livestock below — your animals are never harmed and produce homestead goods even while you adventure offline.</div>
+    `;
+  }
+
+  const animalCardsHtml = Object.values(RANCH_ANIMAL_DEFS)
+    .map((animal) => {
+      const unlocked = ranchSk.level >= animal.reqLevel;
+      const isCurrent = activePen?.animalId === animal.id;
+      const canAfford = player.gold >= animal.adoptCostGold;
+      const canAdopt = unlocked && !isCurrent && canAfford;
+      const produceSummary = animal.produce
+        .map((p) => `${ITEM_TEMPLATES[p.templateId]?.name ?? p.templateId}`)
+        .join(' + ');
+      return `
+        <div class="wave2-option-card${isCurrent ? ' is-active-opt' : canAdopt ? ' is-ready-opt' : !unlocked ? ' is-locked' : ''}">
+          <div class="wave2-option-top">
+            <img class="wave2-sprite-sm" src="${getItemSpriteDataUrl(animal.produce[0]?.templateId ?? 'ranch_egg')}" alt="" />
+            <div class="wave2-option-meta">
+              <div class="wave2-option-name">${esc(animal.name)}</div>
+              <div class="wave2-option-sub">Lv.${animal.reqLevel} • ${Math.round(animal.cycleMs / 1000)}s • ${esc(produceSummary)}</div>
+            </div>
+            <span class="wave2-gold-pill">${animal.adoptCostGold}g</span>
+          </div>
+          <div class="wave2-option-foot">
+            <span class="wave2-option-hint">${esc(animal.summary)}</span>
+            <button type="button" class="${isCurrent ? 'btn-secondary' : canAdopt ? 'btn-primary' : 'btn-secondary'} btn-xs" data-ranch-adopt="${esc(animal.id)}" ${canAdopt ? '' : 'disabled'}>
+              ${isCurrent ? 'In Pen ✓' : !unlocked ? `Lv.${animal.reqLevel}` : !canAfford ? `${animal.adoptCostGold}g` : activePen ? 'Swap' : 'Adopt'}
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const realmStripHtml = Object.values(RANCH_PEN_CATALOG)
+    .map((p) => {
+      const st = pens[p.penId];
+      const an = st ? RANCH_ANIMAL_DEFS[st.animalId] : undefined;
+      const readyNow = Boolean(st && serverNow >= st.nextProduceAt);
+      const statusText = readyNow
+        ? '★ Collect!'
+        : st
+          ? `${an?.name.split(' ')[0] ?? 'Herd'} (${formatShortTimer(st.nextProduceAt - serverNow)})`
+          : ranchSk.level < p.reqLevel
+            ? `Locked Lv.${p.reqLevel}`
+            : 'Open';
+      return `
+        <div class="wave2-realm-chip${p.penId === penId ? ' is-current' : ''}${readyNow ? ' is-ready' : ''}">
+          <span class="wave2-realm-name">${esc(p.name.replace(' Pen', '').replace(' Pasture', ''))}</span>
+          <span class="wave2-realm-status">${esc(statusText)}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  container.innerHTML = `
+    <div class="wave2-modal">
+      <div class="wave2-header" style="border-color:rgba(251,146,60,0.45);">
+        <div class="wave2-header-left">
+          <div class="wave2-title">${pixelIconHtml('node_ranch', 'px-icon-sm')} ${esc(penName)}</div>
+          <div class="wave2-sub">Ranching <strong>Lv.${ranchSk.level}</strong> (${ranchSk.xp}/${ranchSk.xpToNext} XP) • Gold: <strong>${player.gold}g</strong> • ${milestone?.current ? `✦ ${esc(milestone.current.label)}` : '100% cozy non-violent homestead care!'}</div>
+          <div class="wave2-xp-bar"><span style="width:${ranchPct}%; background:#fb923c;"></span></div>
+        </div>
+      </div>
+      ${currentPenHtml}
+      <div class="wave2-section-label">Adopt Pasture Livestock (All 7 Cozy Homestead Breeds)</div>
+      <div class="wave2-options-grid">${animalCardsHtml}</div>
+      <div class="wave2-section-label">All 5 Realm Pastures</div>
+      <div class="wave2-realm-strip">${realmStripHtml}</div>
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ranch-adopt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const animalId = btn.dataset.ranchAdopt;
+      if (animalId) {
+        ctx.send({ type: 'ranch_adopt', penId, animalId });
+      }
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('[data-ranch-feed]')?.addEventListener('click', () => {
+    ctx.send({ type: 'ranch_feed', penId, feedTemplateId: bestFeed?.id });
+  });
+
+  container.querySelector<HTMLButtonElement>('[data-ranch-collect]')?.addEventListener('click', () => {
+    ctx.send({ type: 'ranch_collect', penId });
   });
 }
 

@@ -692,6 +692,10 @@ export function getModalTitle(modal: ModalId): string {
       return 'Herblore Alchemy Cauldron';
     case 'runecrafting':
       return 'Runic Altar Attunement';
+    case 'farming':
+      return 'Homestead Farm Plot';
+    case 'ranching':
+      return 'Homestead Ranch Pasture';
     case 'skilling_vendor':
       return 'Gathering Tools Outfitter';
     case 'party':
@@ -785,6 +789,12 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'runecrafting':
       renderLazyPanel(container, modal, ctx, skillingPanelCache, loadSkillingPanel, (m, el, c) => m.renderRunecrafting(el, c));
+      break;
+    case 'farming':
+      renderLazyPanel(container, modal, ctx, skillingPanelCache, loadSkillingPanel, (m, el, c) => m.renderFarming(el, c));
+      break;
+    case 'ranching':
+      renderLazyPanel(container, modal, ctx, skillingPanelCache, loadSkillingPanel, (m, el, c) => m.renderRanching(el, c));
       break;
     case 'skilling_vendor':
       renderLazyPanel(container, modal, ctx, skillingPanelCache, loadSkillingPanel, (m, el, c) => m.renderSkillingVendor(el, c));
@@ -1352,14 +1362,22 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
             <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
             <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
             <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
-            <div class="stat-box"><span>${player.classId === 'knight' ? 'MELEE LV' : player.classId === 'wizard' ? 'MAGIC LV' : 'DIST LV'}</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
+            <div class="stat-box"><span>COMBAT LV</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
           </div>
           ${
-            stats.arrowSaveChance > 0 || stats.runeSaveChance > 0 || stats.skillMilestones.jewelryStatBonusPct > 0
+            stats.arrowSaveChance > 0 ||
+            stats.runeSaveChance > 0 ||
+            stats.skillMilestones.jewelryStatBonusPct > 0 ||
+            stats.skillMilestones.moveSpeedBonusPct > 0 ||
+            stats.skillMilestones.farmYieldBonusPct > 0 ||
+            stats.skillMilestones.ranchRegenFlat > 0
               ? `<div class="char-era-strip" style="margin-top:6px;">
                    ${player.classId === 'ranger' && stats.arrowSaveChance > 0 ? `<span class="char-era-pill" style="border-color:rgba(45,212,191,0.45); color:#5eead4;">Arrow Save ${Math.round(stats.arrowSaveChance * 100)}%</span>` : ''}
                    ${player.classId === 'wizard' && stats.runeSaveChance > 0 ? `<span class="char-era-pill" style="border-color:rgba(167,139,250,0.45); color:#c4b5fd;">Rune Save ${Math.round(stats.runeSaveChance * 100)}%</span>` : ''}
                    ${stats.skillMilestones.jewelryStatBonusPct > 0 ? `<span class="char-era-pill" style="border-color:rgba(251,191,36,0.45); color:#fcd34d;">Jewelry +${Math.round(stats.skillMilestones.jewelryStatBonusPct * 100)}%</span>` : ''}
+                   ${stats.skillMilestones.moveSpeedBonusPct > 0 ? `<span class="char-era-pill" style="border-color:rgba(52,211,153,0.45); color:#6ee7b7;">Stride +${Math.round(stats.skillMilestones.moveSpeedBonusPct * 100)}% / Dash -${Math.round(stats.skillMilestones.moveSkillCdrPct * 100)}%</span>` : ''}
+                   ${stats.skillMilestones.farmYieldBonusPct > 0 ? `<span class="char-era-pill" style="border-color:rgba(132,204,22,0.45); color:#bef264;">Harvest +${Math.round(stats.skillMilestones.farmYieldBonusPct * 100)}%</span>` : ''}
+                   ${stats.skillMilestones.ranchRegenFlat > 0 ? `<span class="char-era-pill" style="border-color:rgba(251,146,60,0.45); color:#fdba74;">Ranch +${stats.skillMilestones.ranchRegenFlat} HP/2s</span>` : ''}
                  </div>`
               : ''
           }

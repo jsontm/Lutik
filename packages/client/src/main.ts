@@ -2978,6 +2978,10 @@ let herbloreCauldronName = 'Alchemy Cauldron';
 let runecraftingAltarName = 'Runic Altar';
 let fletchingBenchName = 'Fletching Bench';
 let craftingBenchName = 'Jeweler & Crafting Bench';
+let farmingPlotId = 'farm_valenhold_garden';
+let farmingPlotName = 'Valenhold North Garden Plot';
+let ranchPenId = 'ranch_valenhold_west';
+let ranchPenName = 'Valenhold West Pasture';
 let nearestSkillNode: ResourceNodeState | null = null;
 let nearestNpc: NpcState | null = null;
 let partySidebarCollapsed = false;
@@ -4763,6 +4767,18 @@ network.subscribe((msg: ServerMessage) => {
       craftingBenchName = msg.benchName;
       modalUiState.craftingAutoFocusPending = true;
       openGameModal('crafting');
+      break;
+
+    case 'farming_open':
+      farmingPlotId = msg.plotId;
+      farmingPlotName = msg.plotName;
+      openGameModal('farming');
+      break;
+
+    case 'ranching_open':
+      ranchPenId = msg.penId;
+      ranchPenName = msg.penName;
+      openGameModal('ranching');
       break;
 
     case 'tool_swap_prompt':
@@ -6656,6 +6672,8 @@ function getModalIconKey(id: ModalId): MenuIconKey {
     case 'crafting':
     case 'herblore':
     case 'runecrafting':
+    case 'farming':
+    case 'ranching':
     case 'skilling_vendor':
       return 'skills';
     case 'slayer':
@@ -6762,6 +6780,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       case 'cooking':
       case 'herblore':
       case 'runecrafting':
+      case 'farming':
+      case 'ranching':
         return Math.min(Math.round(portraitBase * 1.38), Math.floor(vw * 0.68), vw - 24);
       default:
         return Math.min(Math.round(portraitBase * 1.1), vw - 24);
@@ -6794,6 +6814,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       case 'cooking':
       case 'herblore':
       case 'runecrafting':
+      case 'farming':
+      case 'ranching':
         return Math.min(600, vw - 24);
       case 'spells':
       case 'jobs':
@@ -6825,6 +6847,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     case 'cooking':
     case 'herblore':
     case 'runecrafting':
+    case 'farming':
+    case 'ranching':
       return Math.min(660, vw - 32);
     case 'spells':
     case 'jobs':
@@ -7203,7 +7227,9 @@ const NPC_ZONE_CLOSE_MODALS: ModalId[] = [
   'crafting',
   'cooking',
   'herblore',
-  'runecrafting'
+  'runecrafting',
+  'farming',
+  'ranching'
 ];
 
 let slayerNpcSessionActive = false;
@@ -7793,10 +7819,15 @@ function refreshOpenModalIfChanged(): void {
     has('crafting') ||
     has('herblore') ||
     has('runecrafting') ||
+    has('farming') ||
+    has('ranching') ||
     has('trade')
   ) {
     parts.push('inv:' + sigItems(selfPlayer.inventory));
     parts.push('rp:' + JSON.stringify(selfPlayer.resourcePouches ?? {}));
+  }
+  if (has('farming') || has('ranching')) {
+    parts.push('w2:' + Math.floor(nowServer / 1000) + ':' + JSON.stringify(selfPlayer.farmPlots ?? {}) + ':' + JSON.stringify(selfPlayer.ranchPens ?? {}));
   }
   if (has('character') || has('inventory') || has('forge') || has('merchant') || has('skilling_vendor') || has('market')) {
     const eq = selfPlayer.equipment;
@@ -7894,7 +7925,18 @@ function refreshOpenModalIfChanged(): void {
     parts.push('bars:' + (selfPlayer.actionBars ?? []).map((b) => b.join(',')).join('/'));
     parts.push('bn:' + actionBarNames.join(','));
   }
-  if (has('skills') || has('cooking') || has('smithing') || has('fletching') || has('crafting') || has('herblore') || has('runecrafting') || has('codex')) {
+  if (
+    has('skills') ||
+    has('cooking') ||
+    has('smithing') ||
+    has('fletching') ||
+    has('crafting') ||
+    has('herblore') ||
+    has('runecrafting') ||
+    has('farming') ||
+    has('ranching') ||
+    has('codex')
+  ) {
     parts.push(
       'sk:' +
         skillsTab +
@@ -8007,6 +8049,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     runecraftingAltarName,
     fletchingBenchName,
     craftingBenchName,
+    farmingPlotId,
+    farmingPlotName,
+    ranchPenId,
+    ranchPenName,
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
@@ -8790,7 +8836,10 @@ type LifeSkillBarKey =
   | 'fletching'
   | 'crafting'
   | 'herblore'
-  | 'runecrafting';
+  | 'runecrafting'
+  | 'wayfaring'
+  | 'farming'
+  | 'ranching';
 
 const LIFE_SKILL_BAR_KEYS: LifeSkillBarKey[] = [
   'fishing',
@@ -8801,7 +8850,10 @@ const LIFE_SKILL_BAR_KEYS: LifeSkillBarKey[] = [
   'fletching',
   'crafting',
   'herblore',
-  'runecrafting'
+  'runecrafting',
+  'wayfaring',
+  'farming',
+  'ranching'
 ];
 
 const LIFE_SKILL_BAR_META: Record<
@@ -8870,6 +8922,27 @@ const LIFE_SKILL_BAR_META: Record<
     gradient: 'linear-gradient(90deg, #6d28d9, #a78bfa, #ddd6fe)',
     color: '#c4b5fd',
     border: 'rgba(167, 139, 250, 0.55)'
+  },
+  wayfaring: {
+    label: 'Wayfaring',
+    iconKey: 'node_wayfare',
+    gradient: 'linear-gradient(90deg, #047857, #10b981, #6ee7b7)',
+    color: '#6ee7b7',
+    border: 'rgba(52, 211, 153, 0.55)'
+  },
+  farming: {
+    label: 'Farming',
+    iconKey: 'node_farm',
+    gradient: 'linear-gradient(90deg, #4d7c0f, #84cc16, #d9f99d)',
+    color: '#bef264',
+    border: 'rgba(132, 204, 22, 0.55)'
+  },
+  ranching: {
+    label: 'Ranching',
+    iconKey: 'node_ranch',
+    gradient: 'linear-gradient(90deg, #c2410c, #fb923c, #fed7aa)',
+    color: '#fdba74',
+    border: 'rgba(251, 146, 60, 0.55)'
   }
 };
 
@@ -9625,7 +9698,19 @@ function updateHud(): void {
                   ? 'Fletch'
                   : bestNode.kind === 'crafting_bench'
                     ? 'Craft'
-                    : bestNode.kind === 'herb_patch'
+                    : bestNode.kind === 'wayfaring_course'
+                      ? 'Leap Trail'
+                      : bestNode.kind === 'farm_plot'
+                        ? selfPlayer.farmPlots?.[bestNode.id] &&
+                          (currentSnapshot?.serverTime ?? Date.now()) >= selfPlayer.farmPlots[bestNode.id].readyAt
+                          ? '★ Harvest Plot'
+                          : 'Farm Plot'
+                        : bestNode.kind === 'ranch_pen'
+                          ? selfPlayer.ranchPens?.[bestNode.id] &&
+                            (currentSnapshot?.serverTime ?? Date.now()) >= selfPlayer.ranchPens[bestNode.id].nextProduceAt
+                            ? '★ Collect Ranch'
+                            : 'Ranch Pasture'
+                          : bestNode.kind === 'herb_patch'
                   ? `Forage ${bestNode.name.split(' (')[0]}`
                   : bestNode.kind === 'rune_essence_rock'
                     ? 'Harvest Essence'

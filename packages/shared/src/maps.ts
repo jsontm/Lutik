@@ -374,6 +374,97 @@ function buildValenhold(): ZoneBlueprint {
       ],
       resourceNodes: [
         {
+          id: 'wayfare_valenhold_1',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Trail Post I • West Plaza',
+          x: 16,
+          y: 14,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_valenhold_2',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Trail Post II • Market Terrace',
+          x: 23,
+          y: 18,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_valenhold_3',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Trail Post III • South Boulevard',
+          x: 23,
+          y: 25,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'farm_valenhold_garden',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Valenhold North Garden Plot',
+          x: 26,
+          y: 13,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'farm_valenhold_south',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Hearthside Allotment Plot',
+          x: 24,
+          y: 21,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_valenhold_west',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Valenhold West Pasture',
+          x: 7,
+          y: 2,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_valenhold_east',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'East Homestead Pasture',
+          x: 40,
+          y: 18,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
           id: 'campfire_valenhold',
           kind: 'campfire',
           tierId: 'campfire_t2',
@@ -877,6 +968,45 @@ function buildMeadows(): ZoneBlueprint {
         }
       ],
       resourceNodes: [
+        {
+          id: 'farm_meadows_allotment',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Meadows Soil Bed (Lv.8)',
+          x: 14,
+          y: 11,
+          reqLevel: 8,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_meadows_pasture',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Clover Paddock (Lv.10)',
+          x: 17,
+          y: 8,
+          reqLevel: 10,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_meadows_brook',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Brook Stepping-Stones (Lv.8)',
+          x: 20,
+          y: 11,
+          reqLevel: 8,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
         // ── Ecological Foraging: Sunleaf strictly down by waterbanks & waterfall spray; Moonpetal in shaded ruins! ──
         {
           id: 'herb_sunleaf_meadow_1',
@@ -1740,6 +1870,45 @@ function buildWhisperwood(): ZoneBlueprint {
         }
       ],
       resourceNodes: [
+        {
+          id: 'farm_whisperwood_glade',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Forest Loam Plot (Lv.18)',
+          x: 14,
+          y: 17,
+          reqLevel: 18,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_whisperwood_paddock',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Orchard Pasture Pen (Lv.24)',
+          x: 20,
+          y: 17,
+          reqLevel: 24,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_whisperwood_canopy',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Canopy Zipline (Lv.18)',
+          x: 26,
+          y: 17,
+          reqLevel: 18,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
         // Era 1 Oak Trees (Lv.1 — West Glade & Sunlit Trails)
         makeTreeNode('tree_oak_1', 'oak_tree', 6, 14, 'Oak Tree (Lv.1)'),
         makeTreeNode('tree_oak_2', 'oak_tree', 15, 13, 'Oak Tree (Lv.1)'),
@@ -2232,6 +2401,19 @@ function buildIronpeak(): ZoneBlueprint {
       ],
       resourceNodes: [
         {
+          id: 'wayfare_ironpeak_ridge',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Ironpeak Ridge Grapple (Lv.32)',
+          x: 14,
+          y: 8,
+          reqLevel: 32,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
           id: 'anvil_ironpeak',
           kind: 'anvil',
           tierId: 'anvil_t2',
@@ -2671,6 +2853,32 @@ function buildSunscorchedDunes(): ZoneBlueprint {
       ],
       resourceNodes: [
         {
+          id: 'farm_dunes_oasis',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Oasis Terrace Plot (Lv.45)',
+          x: 8,
+          y: 11,
+          reqLevel: 45,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_dunes_glider',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Oasis Glider (Lv.58)',
+          x: 8,
+          y: 8,
+          reqLevel: 58,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
           id: 'cauldron_dunes',
           kind: 'cauldron',
           tierId: 'cauldron',
@@ -2901,6 +3109,45 @@ function buildFrostpeakSummit(): ZoneBlueprint {
         }
       ],
       resourceNodes: [
+        {
+          id: 'farm_frostpeak_hothouse',
+          kind: 'farm_plot',
+          tierId: 'farm_plot',
+          name: 'Alpine Hothouse Plot (Lv.75)',
+          x: 11,
+          y: 14,
+          reqLevel: 75,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ranch_frostpeak_alpaca',
+          kind: 'ranch_pen',
+          tierId: 'ranch_pen',
+          name: 'Alpine Sanctuary Pen (Lv.65)',
+          x: 17,
+          y: 14,
+          reqLevel: 65,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_frostpeak_bridge',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Ice-Crest Leap (Lv.78)',
+          x: 8,
+          y: 11,
+          reqLevel: 78,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
         {
           id: 'altar_frostpeak',
           kind: 'rune_altar',

@@ -185,6 +185,16 @@ export function getRawPrepSpriteId(dishId?: string | null): string | null {
       return 'raw_glacial_eel';
     case 'cinderfish_feast':
       return 'raw_cinderfish';
+    case 'hearth_omelette':
+      return 'ranch_egg';
+    case 'sunberry_tart':
+      return 'sunberry_cluster';
+    case 'hearty_ranch_stew':
+      return 'savory_ranch_provisions';
+    case 'honey_glazed_roast':
+      return 'prime_ranch_cut';
+    case 'starlight_feast_platter':
+      return 'royal_ranch_feast_box';
     default:
       return dishId;
   }
@@ -400,6 +410,87 @@ export const DISH_SPECTACLE_PROFILES: Record<string, DishSpectacleProfile> = {
       { stage: 'oven_fire', station: 'hearth', endFrac: 0.7, beatMs: 9999, pillTemplate: 'Blasting volcanic oven!', callout: 'INFERNO!', badgeLabel: 'Inferno' },
       { stage: 'flambe_sear', station: 'range', endFrac: 0.88, beatMs: 205, pillTemplate: 'Magma-flambéing {dish}!', callout: 'BLAZE!', badgeLabel: 'Flambé' },
       { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Crowning {dish}!', callout: 'LEGENDARY!', badgeLabel: 'Banquet' }
+    ]
+  },
+
+  // Wave 2 Farm & Ranch Gourmet Dishes
+  hearth_omelette: {
+    styleId: 'farm_omelette',
+    ingredientColors: ['#fef08a', '#facc15', '#22c55e', '#ffffff'],
+    flameColors: ['#ea580c', '#f59e0b', '#fde047', '#fef9c3'],
+    steamColor: '#fef9c3',
+    accentColor: '#facc15',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.14, beatMs: 9999, pillTemplate: 'Cracking fresh eggs for {dish}', callout: 'CRACK!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.34, beatMs: 260, pillTemplate: 'Warming cast-iron skillet!', callout: 'HEAT!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.56, beatMs: 170, pillTemplate: 'Whisking wheat & herbs!', callout: 'WHISK!', badgeLabel: 'Prep' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.85, beatMs: 230, pillTemplate: 'Folding fluffy {dish}!', callout: 'FOLD!', badgeLabel: 'Skillet' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving {dish}!', callout: 'GOLDEN!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  sunberry_tart: {
+    styleId: 'orchard_tart',
+    ingredientColors: ['#fb7185', '#f43f5e', '#facc15', '#fef3c7'],
+    flameColors: ['#d97706', '#f59e0b', '#fde047', '#fffbeb'],
+    steamColor: '#ffe4e6',
+    accentColor: '#fb7185',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.12, beatMs: 9999, pillTemplate: 'Rolling wheat crust for {dish}', callout: 'DOUGH!', badgeLabel: 'Bake' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.3, beatMs: 260, pillTemplate: 'Preheating hearth oven!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.5, beatMs: 180, pillTemplate: 'Glazing berries & cream!', callout: 'GLAZE!', badgeLabel: 'Prep' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.76, beatMs: 9999, pillTemplate: 'Baking golden {dish}!', callout: 'BAKE!', badgeLabel: 'Oven' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.88, beatMs: 190, pillTemplate: 'Dusting sweet sugar!', callout: 'SWEET!', badgeLabel: 'Finish' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Plating {dish}!', callout: 'BAKED!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  hearty_ranch_stew: {
+    styleId: 'ranch_kettle_stew',
+    ingredientColors: ['#ea580c', '#fb923c', '#f8fafc', '#22c55e'],
+    flameColors: ['#dc2626', '#f97316', '#facc15', '#fef9c3'],
+    steamColor: '#fed7aa',
+    accentColor: '#fb923c',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.11, beatMs: 9999, pillTemplate: 'Setting ranch provisions for {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.27, beatMs: 260, pillTemplate: 'Kindling hearth kettle!', callout: 'FIRE UP!', badgeLabel: 'Hearth' },
+      { stage: 'prep_chop', station: 'prep', endFrac: 0.48, beatMs: 175, pillTemplate: 'Dicing sweetroot tubers!', callout: 'CHOP!', badgeLabel: 'Prep' },
+      { stage: 'cauldron_stir', station: 'range', endFrac: 0.82, beatMs: 260, pillTemplate: 'Slow-simmering {dish}!', callout: 'SIMMER!', badgeLabel: 'Kettle' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.91, beatMs: 190, pillTemplate: 'Swirling fresh dairy cream!', callout: 'CREAMY!', badgeLabel: 'Season' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Ladling {dish}!', callout: 'HEARTY!', badgeLabel: 'Plating' }
+    ]
+  },
+
+  honey_glazed_roast: {
+    styleId: 'honey_glaze_roast',
+    ingredientColors: ['#b91c1c', '#f59e0b', '#fef08a', '#fb923c'],
+    flameColors: ['#dc2626', '#f97316', '#fbbf24', '#fef9c3'],
+    steamColor: '#fef08a',
+    accentColor: '#f59e0b',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.1, beatMs: 9999, pillTemplate: 'Trussing prime roast for {dish}', callout: 'PREP!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.25, beatMs: 255, pillTemplate: 'Firing tavern roaster!', callout: 'STOKE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.43, beatMs: 185, pillTemplate: 'Scoring roast & sweetroot!', callout: 'SCORE!', badgeLabel: 'Carve' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.66, beatMs: 9999, pillTemplate: 'Roasting {dish}!', callout: 'ROAST!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.87, beatMs: 225, pillTemplate: 'Lacquering wildflower honey!', callout: 'GLAZE!', badgeLabel: 'Baste' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Presenting {dish}!', callout: 'SAVORY!', badgeLabel: 'Banquet' }
+    ]
+  },
+
+  starlight_feast_platter: {
+    styleId: 'starlight_harvest_banquet',
+    ingredientColors: ['#c084fc', '#67e8f9', '#facc15', '#ffffff'],
+    flameColors: ['#7e22ce', '#a855f7', '#38bdf8', '#fef08a'],
+    steamColor: '#e9d5ff',
+    accentColor: '#c084fc',
+    acts: [
+      { stage: 'prep_setup', station: 'prep', endFrac: 0.08, beatMs: 9999, pillTemplate: 'Unpacking royal hamper for {dish}', callout: 'BANQUET!', badgeLabel: 'Prep' },
+      { stage: 'load_logs', station: 'hearth', endFrac: 0.22, beatMs: 250, pillTemplate: 'Igniting master hearth!', callout: 'KINDLE!', badgeLabel: 'Hearth' },
+      { stage: 'prep_slice', station: 'prep', endFrac: 0.39, beatMs: 170, pillTemplate: 'Arranging starlight lotus!', callout: 'CARVE!', badgeLabel: 'Prep' },
+      { stage: 'oven_fire', station: 'hearth', endFrac: 0.58, beatMs: 9999, pillTemplate: 'Slow-roasting royal centerpiece!', callout: 'ROAST!', badgeLabel: 'Oven' },
+      { stage: 'skillet_baste', station: 'range', endFrac: 0.76, beatMs: 220, pillTemplate: 'Honey-glazing {dish}!', callout: 'SHIMMER!', badgeLabel: 'Glaze' },
+      { stage: 'spice_dust', station: 'range', endFrac: 0.89, beatMs: 185, pillTemplate: 'Crowning with lotus petals!', callout: 'RADIANT!', badgeLabel: 'Garnish' },
+      { stage: 'serve_reveal', station: 'plate', endFrac: 1.0, beatMs: 9999, pillTemplate: 'Serving {dish}!', callout: 'SOVEREIGN!', badgeLabel: 'Banquet' }
     ]
   }
 };

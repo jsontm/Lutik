@@ -59,6 +59,9 @@ export type NavigationBeaconTargetKind =
   | 'rune_altar'
   | 'fletching_bench'
   | 'crafting_bench'
+  | 'wayfaring_course'
+  | 'farm_plot'
+  | 'ranch_pen'
   | 'portal';
 
 export interface NavigationBeacon {
@@ -101,11 +104,14 @@ export function getBeaconVerticalOffsetTiles(targetKind?: NavigationBeaconTarget
       return 2.25;
     case 'fletching_bench':
     case 'crafting_bench':
+    case 'wayfaring_course':
+    case 'ranch_pen':
       return 2.05;
     case 'npc':
       return 2.15;
     case 'cauldron':
-      return 2.05;
+    case 'farm_plot':
+      return 1.95;
     case 'monster':
       return 1.75;
     case 'portal':

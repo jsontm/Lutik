@@ -5270,6 +5270,153 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // === WAVE 2: WAYFARING TRAIL POST (40x44, 2 frames — mossy runed stone cairn + fluttering emerald pennant) ===
+  const makeWayfaringPost = (frame: 0 | 1) =>
+    applyPixelOutline(
+      makeCanvas(40, 44, (ctx) => {
+        // Grounded mossy cobblestone pedestal
+        px(ctx, 10, 34, '#475569', 20, 7);
+        px(ctx, 11, 34, '#64748b', 18, 3);
+        px(ctx, 12, 32, '#94a3b8', 16, 3);
+        px(ctx, 11, 35, '#22c55e', 4, 2); // mossy tuft
+        px(ctx, 25, 36, '#16a34a', 4, 2);
+        // Tall carved trail waystone & wooden trailpost
+        px(ctx, 17, 7, '#6b3a19', 4, 27);
+        px(ctx, 18, 7, '#a16227', 2, 26);
+        px(ctx, 16, 5, '#fbbf24', 6, 3); // golden finial cap
+        // Fluttering emerald Wayfarer pennant (2-frame breeze)
+        px(ctx, 21, 9, '#047857', 12, 8);
+        px(ctx, 21, 10, '#10b981', 11, 5);
+        px(ctx, 22, 11, '#6ee7b7', 8, 2);
+        px(ctx, 32, 10 + frame, '#059669', 5, 5);
+        px(ctx, 35, 11 + frame, '#34d399', 3, 3);
+        // Golden compass chevron painted on pennant
+        px(ctx, 25, 11, '#fef08a', 2, 3);
+        px(ctx, 27, 12, '#fde047', 2, 1);
+        // Timber vaulting bar extending left for visual obstacle cue
+        px(ctx, 5, 22, '#5c3317', 13, 4);
+        px(ctx, 6, 22, '#9a5b25', 11, 2);
+        px(ctx, 6, 25, '#5c3317', 3, 13);
+        px(ctx, 7, 25, '#7c4722', 1, 12);
+        // Emerald rune glow on base stone
+        px(ctx, 17, 35, frame === 0 ? '#34d399' : '#6ee7b7', 6, 2);
+      }),
+      '#14211b'
+    );
+  obj.set('wayfaring_course_0', makeWayfaringPost(0));
+  obj.set('wayfaring_course_1', makeWayfaringPost(1));
+
+  // === WAVE 2: FARM PLOT (48x38 — timber-framed garden soil bed in empty / growing / ready states) ===
+  const makeFarmPlot = (stage: 'empty' | 'growing' | 'ready') =>
+    applyPixelOutline(
+      makeCanvas(48, 38, (ctx) => {
+        // Raised oak garden bed frame
+        px(ctx, 3, 12, '#5c3317', 42, 23);
+        px(ctx, 4, 12, '#8b5226', 40, 3);
+        px(ctx, 4, 32, '#4a2711', 40, 3);
+        // Corner wooden posts
+        px(ctx, 2, 10, '#6b3a19', 4, 6);
+        px(ctx, 42, 10, '#6b3a19', 4, 6);
+        px(ctx, 2, 30, '#5c3317', 4, 6);
+        px(ctx, 42, 30, '#5c3317', 4, 6);
+        // Rich dark tilled loam soil + plowed furrows
+        px(ctx, 6, 15, '#4c2d19', 36, 17);
+        for (let row = 0; row < 3; row++) {
+          const ry = 17 + row * 5;
+          px(ctx, 8, ry, '#361f10', 32, 2);
+          px(ctx, 9, ry - 1, '#683f23', 30, 1);
+        }
+        if (stage === 'growing') {
+          // Fresh green sprouts across all 3 furrows
+          for (let row = 0; row < 3; row++) {
+            for (let col = 0; col < 4; col++) {
+              const sx = 10 + col * 8;
+              const sy = 15 + row * 5;
+              px(ctx, sx, sy, '#15803d', 3, 3);
+              px(ctx, sx + 1, sy - 2, '#4ade80', 3, 3);
+              px(ctx, sx - 1, sy - 1, '#86efac', 2, 2);
+            }
+          }
+        } else if (stage === 'ready') {
+          // Lush golden wheat, ruby berries & starlight blossoms overflowing the garden bed!
+          for (let row = 0; row < 3; row++) {
+            for (let col = 0; col < 4; col++) {
+              const sx = 10 + col * 8;
+              const sy = 13 + row * 5;
+              px(ctx, sx, sy + 2, '#15803d', 4, 4);
+              px(ctx, sx - 1, sy, '#22c55e', 5, 3);
+              px(ctx, sx, sy - 3, '#facc15', 4, 4);
+              px(ctx, sx + 1, sy - 4, '#fef08a', 2, 2);
+              if ((row + col) % 2 === 0) {
+                px(ctx, sx + 2, sy - 1, '#fb7185', 2, 2);
+              }
+            }
+          }
+        }
+      }),
+      '#1e140c'
+    );
+  obj.set('farm_plot_empty', makeFarmPlot('empty'));
+  obj.set('farm_plot_growing', makeFarmPlot('growing'));
+  obj.set('farm_plot_ready', makeFarmPlot('ready'));
+
+  // === WAVE 2: RANCH PASTURE PEN (50x42 — cozy cedar-fenced pasture with hay, water trough & happy livestock) ===
+  const makeRanchPen = (stage: 'empty' | 'occupied' | 'ready') =>
+    applyPixelOutline(
+      makeCanvas(50, 42, (ctx) => {
+        // Lush clover pasture grass inside pen
+        px(ctx, 5, 13, '#3f7d2e', 40, 24);
+        px(ctx, 7, 15, '#529b3b', 36, 20);
+        // Back fence rail & posts
+        px(ctx, 3, 10, '#6b3a19', 44, 3);
+        px(ctx, 4, 10, '#a16227', 42, 1);
+        for (const fx of [3, 16, 30, 43]) {
+          px(ctx, fx, 7, '#5c3317', 4, 9);
+          px(ctx, fx + 1, 7, '#8b5226', 2, 8);
+        }
+        // Golden hay bale & wooden water trough inside
+        px(ctx, 8, 16, '#ca8a04', 9, 6);
+        px(ctx, 9, 16, '#facc15', 7, 3);
+        px(ctx, 11, 16, '#92400e', 1, 6);
+        px(ctx, 32, 15, '#5c3317', 10, 5);
+        px(ctx, 33, 16, '#38bdf8', 8, 3);
+        px(ctx, 34, 16, '#bae6fd', 4, 1);
+
+        if (stage !== 'empty') {
+          // Cozy fluffy sheep / meadow animal happily grazing inside!
+          px(ctx, 19, 21, '#f8fafc', 11, 8);
+          px(ctx, 20, 19, '#ffffff', 9, 3);
+          px(ctx, 21, 28, '#475569', 2, 4);
+          px(ctx, 27, 28, '#475569', 2, 4);
+          px(ctx, 16, 22, '#334155', 4, 5); // cute face
+          px(ctx, 17, 23, '#f8fafc', 1, 1); // bright eye
+          // Little golden hen beside it
+          px(ctx, 33, 25, '#fef3c7', 6, 5);
+          px(ctx, 34, 24, '#ef4444', 2, 2); // tiny red comb
+          px(ctx, 38, 26, '#f97316', 2, 2); // beak
+        }
+        if (stage === 'ready') {
+          // Overflowing golden homestead produce basket at front gate!
+          px(ctx, 10, 25, '#92400e', 8, 7);
+          px(ctx, 11, 26, '#d97706', 6, 5);
+          px(ctx, 11, 24, '#fef9c3', 3, 3); // fresh egg
+          px(ctx, 14, 23, '#facc15', 3, 3); // honeycomb / wool
+          px(ctx, 13, 21, '#fde047', 2, 2); // sparkle
+        }
+        // Front fence rail & gate posts (drawn in front for crisp depth)
+        px(ctx, 3, 32, '#6b3a19', 44, 3);
+        px(ctx, 4, 32, '#a16227', 42, 1);
+        for (const fx of [3, 18, 29, 43]) {
+          px(ctx, fx, 29, '#5c3317', 4, 10);
+          px(ctx, fx + 1, 29, '#8b5226', 2, 9);
+        }
+      }),
+      '#1e140c'
+    );
+  obj.set('ranch_pen_empty', makeRanchPen('empty'));
+  obj.set('ranch_pen_occupied', makeRanchPen('occupied'));
+  obj.set('ranch_pen_ready', makeRanchPen('ready'));
+
   // === SCULPTED 16-BIT BLACKSMITH SMELTER KILN & HORNED ANVIL (46x42, 2 frames — heavy grounded hearth slab!) ===
   const makeAnvilForge = (frame: 0 | 1) =>
     applyPixelOutline(

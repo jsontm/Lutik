@@ -23,12 +23,15 @@ import {
 } from '@lutik/shared';
 
 describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milestone Boosts, Arrows & Spell Runes', () => {
-  it('registers all 12 unified skills (Combat + Defense + 10 life skills), permanent Milestone Boosts, and Crafting jewelry stat scaling', () => {
-    expect(ALL_SKILL_KEYS).toHaveLength(12);
+  it('registers all 15 unified skills (Combat + Defense + 13 life skills), permanent Milestone Boosts, and Crafting jewelry stat scaling', () => {
+    expect(ALL_SKILL_KEYS).toHaveLength(15);
     expect(ALL_SKILL_KEYS).toContain('combat');
     expect(ALL_SKILL_KEYS).toContain('defense');
     expect(ALL_SKILL_KEYS).toContain('fletching');
     expect(ALL_SKILL_KEYS).toContain('crafting');
+    expect(ALL_SKILL_KEYS).toContain('wayfaring');
+    expect(ALL_SKILL_KEYS).toContain('farming');
+    expect(ALL_SKILL_KEYS).toContain('ranching');
 
     const knight = createNewPlayer('JewelKnight', 'knight', { skipTutorial: true });
     knight.level = 40;

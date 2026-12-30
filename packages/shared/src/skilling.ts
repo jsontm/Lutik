@@ -585,6 +585,75 @@ const RAW_COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'ashen_log', quantity: 1 }
     ],
     summary: 'Restores 360 HP & 180 MP + Caldera Vigor (+26 ATK/MAG, +18 DEF, +16 HP/2s Regen for 90s).'
+  },
+  {
+    id: 'cook_hearth_omelette',
+    outputTemplateId: 'hearth_omelette',
+    reqLevel: 8,
+    reqStationTier: 1,
+    cookDurationMs: 6200,
+    xp: 65,
+    ingredients: [
+      { templateId: 'ranch_egg', quantity: 2 },
+      { templateId: 'golden_wheat', quantity: 1 }
+    ],
+    summary: 'Restores 95 HP + Hearth Warmth (+6 DEF, +5 HP/2s for 6m).'
+  },
+  {
+    id: 'cook_sunberry_tart',
+    outputTemplateId: 'sunberry_tart',
+    reqLevel: 16,
+    reqStationTier: 2,
+    cookDurationMs: 7400,
+    xp: 125,
+    ingredients: [
+      { templateId: 'sunberry_cluster', quantity: 2 },
+      { templateId: 'golden_wheat', quantity: 1 },
+      { templateId: 'fresh_milk', quantity: 1 }
+    ],
+    summary: 'Restores 140 HP & 55 MP + Orchard Sprint (+10% Move Speed, +10% XP for 8m).'
+  },
+  {
+    id: 'cook_hearty_ranch_stew',
+    outputTemplateId: 'hearty_ranch_stew',
+    reqLevel: 32,
+    reqStationTier: 2,
+    cookDurationMs: 8400,
+    xp: 215,
+    ingredients: [
+      { templateId: 'savory_ranch_provisions', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 2 },
+      { templateId: 'fresh_milk', quantity: 1 }
+    ],
+    summary: "Restores 215 HP + Rancher's Vigor (+14 ATK/MAG, +14 DEF, +12 HP/2s for 10m)."
+  },
+  {
+    id: 'cook_honey_glazed_roast',
+    outputTemplateId: 'honey_glazed_roast',
+    reqLevel: 58,
+    reqStationTier: 3,
+    cookDurationMs: 9600,
+    xp: 340,
+    ingredients: [
+      { templateId: 'prime_ranch_cut', quantity: 1 },
+      { templateId: 'golden_honeycomb', quantity: 1 },
+      { templateId: 'sweetroot_tuber', quantity: 2 }
+    ],
+    summary: 'Restores 295 HP & 80 MP + Golden Feast (+22 ATK/MAG, +16 DEF, +8% Crit for 12m).'
+  },
+  {
+    id: 'cook_starlight_feast_platter',
+    outputTemplateId: 'starlight_feast_platter',
+    reqLevel: 96,
+    reqStationTier: 4,
+    cookDurationMs: 11200,
+    xp: 520,
+    ingredients: [
+      { templateId: 'royal_ranch_feast_box', quantity: 1 },
+      { templateId: 'starlight_lotus', quantity: 1 },
+      { templateId: 'golden_honeycomb', quantity: 2 }
+    ],
+    summary: 'Restores 410 HP & 210 MP + Starlight Abundance (+32 ATK/MAG, +24 DEF, +12% Crit, +15% Move Speed for 15m).'
   }
 ];
 
@@ -2472,6 +2541,50 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
       { templateId: 'mithril_bar', quantity: 2 }
     ],
     summary: 'Lv.48 Knight mithril-rimmed bulwark shield (+58 DEF, +310 HP, +18 ATK).'
+  },
+  {
+    id: 'fletch_plume_iron_arrows',
+    category: 'arrows',
+    outputTemplateId: 'iron_arrow',
+    outputQuantity: 40,
+    reqLevel: 18,
+    xp: 125,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 1 },
+      { templateId: 'iron_bar', quantity: 1 },
+      { templateId: 'plume_feather', quantity: 2 }
+    ],
+    summary: 'Fletch 40 Iron Arrows using Ranch Plume Feathers for high-yield Bowman resupply.'
+  },
+  {
+    id: 'fletch_flax_mithril_arrows',
+    category: 'arrows',
+    outputTemplateId: 'mithril_arrow',
+    outputQuantity: 50,
+    reqLevel: 34,
+    xp: 220,
+    ingredients: [
+      { templateId: 'willow_log', quantity: 1 },
+      { templateId: 'mithril_bar', quantity: 1 },
+      { templateId: 'plume_feather', quantity: 2 },
+      { templateId: 'spun_flax', quantity: 1 }
+    ],
+    summary: 'Fletch 50 Mithril Arrows bound with Farm Spun Flax & Ranch Plume Feathers.'
+  },
+  {
+    id: 'fletch_plume_starlight_arrows',
+    category: 'arrows',
+    outputTemplateId: 'starlight_arrow',
+    outputQuantity: 60,
+    reqLevel: 66,
+    xp: 410,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 1 },
+      { templateId: 'starlight_bar', quantity: 1 },
+      { templateId: 'plume_feather', quantity: 3 },
+      { templateId: 'spun_flax', quantity: 2 }
+    ],
+    summary: 'Fletch 60 Starlight Arrows stabilized with Ranch Plumes & Silverflax lashings.'
   }
 ];
 
@@ -2758,6 +2871,57 @@ const EXTRA_CRAFTING_RECIPES: CraftingRecipeDef[] = [
       { templateId: 'pure_rune_essence', quantity: 2 }
     ],
     summary: 'Lv.70 Universal woven starlight cape (+48 ATK/MAG, +42 DEF, +330 HP, +185 MP).'
+  },
+  {
+    id: 'craft_shepherd_wool_cloak',
+    category: 'robes',
+    outputTemplateId: 'shepherd_wool_cloak',
+    reqLevel: 12,
+    xp: 120,
+    ingredients: [
+      { templateId: 'soft_wool', quantity: 3 },
+      { templateId: 'spun_flax', quantity: 2 }
+    ],
+    summary: 'Lv.12 Universal pasture-wool cloak (+11 DEF, +65 HP, +25 MP, +3 Speed).'
+  },
+  {
+    id: 'craft_wayfarer_stride_boots',
+    category: 'leather',
+    outputTemplateId: 'wayfarer_stride_boots',
+    reqLevel: 14,
+    xp: 145,
+    ingredients: [
+      { templateId: 'wayfarer_mark', quantity: 3 },
+      { templateId: 'soft_wool', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Lv.14 Universal Wayfarer trail boots (+14 DEF, +75 HP, +8 Speed, +4% Crit).'
+  },
+  {
+    id: 'craft_emberfleece_mantle',
+    category: 'robes',
+    outputTemplateId: 'emberfleece_mantle',
+    reqLevel: 46,
+    xp: 410,
+    ingredients: [
+      { templateId: 'ember_fleece', quantity: 3 },
+      { templateId: 'spun_flax', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 2 }
+    ],
+    summary: 'Lv.46 Universal Ember Ram mantle (+34 ATK/MAG, +32 DEF, +220 HP, +5% Crit).'
+  },
+  {
+    id: 'craft_starlight_alpaca_cloak',
+    category: 'robes',
+    outputTemplateId: 'starlight_alpaca_cloak',
+    reqLevel: 88,
+    xp: 780,
+    ingredients: [
+      { templateId: 'starlight_fleece', quantity: 4 },
+      { templateId: 'starlight_lotus', quantity: 2 },
+      { templateId: 'starlight_bar', quantity: 2 }
+    ],
+    summary: 'Lv.88 Universal Starlight Alpaca cloak (+64 ATK/MAG, +58 DEF, +440 HP, +210 MP, +8% Crit).'
   }
 ];
 
@@ -3061,6 +3225,19 @@ const RAW_HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'desert_saffron', quantity: 2 }
     ],
     summary: 'Distill 3 Caldera Sovereign Elixirs in one master batch for Lv.160–200 Herblore mastery.'
+  },
+  {
+    id: 'brew_wayfarer_windstride_tonic',
+    outputTemplateId: 'wayfarer_windstride_tonic',
+    outputQuantity: 2,
+    reqLevel: 16,
+    xp: 145,
+    ingredients: [
+      { templateId: 'sunleaf_herb', quantity: 2 },
+      { templateId: 'wayfarer_mark', quantity: 1 },
+      { templateId: 'golden_honeycomb', quantity: 1 }
+    ],
+    summary: 'Brew 2 Windstride Trail Tonics (+18% Move Speed, +16% Gather Speed, +10% XP for 8m).'
   }
 ];
 
@@ -3363,7 +3540,13 @@ export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }>
   { templateId: 'smelter_gauntlets', price: 270 },
   { templateId: 'herbalist_hood', price: 280 },
   { templateId: 'runescribe_gloves', price: 270 },
-  { templateId: 'alchemist_satchel', price: 300 }
+  { templateId: 'alchemist_satchel', price: 300 },
+  { templateId: 'wheat_seed', price: 10 },
+  { templateId: 'sunberry_seed', price: 22 },
+  { templateId: 'flax_seed', price: 35 },
+  { templateId: 'sunleaf_seed', price: 55 },
+  { templateId: 'sweetroot_seed', price: 85 },
+  { templateId: 'ranch_feed', price: 12 }
 ];
 
 export interface RelativeMasteryResult {
@@ -4517,6 +4700,11 @@ export interface SkillMilestoneBonuses {
   bossDamageBonusPct: number;
   bonusLogChancePct: number;
   fishSpeedBonusPct: number;
+  moveSpeedBonusPct: number;
+  moveSkillCdrPct: number;
+  farmYieldBonusPct: number;
+  ranchYieldBonusPct: number;
+  ranchRegenFlat: number;
   unlockedCount: number;
 }
 
@@ -4536,7 +4724,14 @@ const MILESTONE_VALUES = {
   herbloreDurationPct: [0.08, 0.15, 0.22, 0.3, 0.4, 0.5, 0.6],
   runecraftingMp: [8, 18, 32, 50, 75, 105, 145],
   runecraftingRuneSavePct: [0.05, 0.08, 0.11, 0.14, 0.18, 0.22, 0.25],
-  slayerBossPct: [0.02, 0.04, 0.06, 0.09, 0.12, 0.15, 0.2]
+  slayerBossPct: [0.02, 0.04, 0.06, 0.09, 0.12, 0.15, 0.2],
+  wayfaringMovePct: [0.02, 0.04, 0.07, 0.1, 0.13, 0.15, 0.18],
+  wayfaringCdrPct: [0.04, 0.08, 0.12, 0.16, 0.2, 0.24, 0.28],
+  farmingHp: [20, 45, 85, 145, 225, 330, 460],
+  farmingYieldPct: [0.08, 0.15, 0.24, 0.34, 0.46, 0.58, 0.7],
+  ranchingDefense: [4, 9, 16, 26, 39, 55, 75],
+  ranchingRegen: [2, 4, 7, 11, 15, 20, 25],
+  ranchingYieldPct: [0.1, 0.18, 0.28, 0.38, 0.48, 0.6, 0.7]
 } as const;
 
 function countReachedMilestones(level: number): number {
@@ -4637,6 +4832,33 @@ export const SKILL_MILESTONE_DEFS: Partial<Record<keyof PlayerSkills, SkillMiles
       level,
       label: `+${Math.round(MILESTONE_VALUES.slayerBossPct[i] * 100)}% Boss & Elite Damage`
     }))
+  },
+  wayfaring: {
+    skill: 'wayfaring',
+    title: "Trailblazer's Stride",
+    summary: 'Grants permanent Movement Speed & shorter Movement-Ability cooldowns across every class.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${Math.round(MILESTONE_VALUES.wayfaringMovePct[i] * 100)}% Move Speed & -${Math.round(MILESTONE_VALUES.wayfaringCdrPct[i] * 100)}% Dash CD`
+    }))
+  },
+  farming: {
+    skill: 'farming',
+    title: 'Bountiful Harvest',
+    summary: 'Grants permanent Max HP for all classes & bonus yield from Farm Plots and wild Herb Patches.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${MILESTONE_VALUES.farmingHp[i]} Max HP & +${Math.round(MILESTONE_VALUES.farmingYieldPct[i] * 100)}% Harvest Yield`
+    }))
+  },
+  ranching: {
+    skill: 'ranching',
+    title: "Hearthkeeper's Bond",
+    summary: 'Grants permanent Defense, Passive HP Regen & bonus produce from happy Ranch pastures.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${MILESTONE_VALUES.ranchingDefense[i]} DEF, +${MILESTONE_VALUES.ranchingRegen[i]} HP/2s & +${Math.round(MILESTONE_VALUES.ranchingYieldPct[i] * 100)}% Ranch Yield`
+    }))
   }
 };
 
@@ -4652,6 +4874,9 @@ export function computeSkillMilestoneBonuses(skills?: Partial<PlayerSkills> | nu
   const hIdx = countReachedMilestones(s.herblore?.level ?? 1) - 1;
   const rcIdx = countReachedMilestones(s.runecrafting?.level ?? 1) - 1;
   const slIdx = countReachedMilestones(s.slayer?.level ?? 1) - 1;
+  const wfIdx = countReachedMilestones(s.wayfaring?.level ?? 1) - 1;
+  const fmIdx = countReachedMilestones(s.farming?.level ?? 1) - 1;
+  const rnIdx = countReachedMilestones(s.ranching?.level ?? 1) - 1;
 
   const unlockedCount =
     (mIdx + 1) +
@@ -4663,13 +4888,21 @@ export function computeSkillMilestoneBonuses(skills?: Partial<PlayerSkills> | nu
     (crIdx + 1) +
     (hIdx + 1) +
     (rcIdx + 1) +
-    (slIdx + 1);
+    (slIdx + 1) +
+    (wfIdx + 1) +
+    (fmIdx + 1) +
+    (rnIdx + 1);
 
   return {
-    maxHpFlat: (wIdx >= 0 ? MILESTONE_VALUES.woodcuttingHp[wIdx] : 0) + (fIdx >= 0 ? MILESTONE_VALUES.fishingHp[fIdx] : 0),
+    maxHpFlat:
+      (wIdx >= 0 ? MILESTONE_VALUES.woodcuttingHp[wIdx] : 0) +
+      (fIdx >= 0 ? MILESTONE_VALUES.fishingHp[fIdx] : 0) +
+      (fmIdx >= 0 ? MILESTONE_VALUES.farmingHp[fmIdx] : 0),
     maxMpFlat: rcIdx >= 0 ? MILESTONE_VALUES.runecraftingMp[rcIdx] : 0,
     defenseFlat:
-      (mIdx >= 0 ? MILESTONE_VALUES.miningDefense[mIdx] : 0) + (smIdx >= 0 ? MILESTONE_VALUES.smithingDefense[smIdx] : 0),
+      (mIdx >= 0 ? MILESTONE_VALUES.miningDefense[mIdx] : 0) +
+      (smIdx >= 0 ? MILESTONE_VALUES.smithingDefense[smIdx] : 0) +
+      (rnIdx >= 0 ? MILESTONE_VALUES.ranchingDefense[rnIdx] : 0),
     critFlat: flIdx >= 0 ? MILESTONE_VALUES.fletchingCrit[flIdx] : 0,
     foodHealBonusPct: cIdx >= 0 ? MILESTONE_VALUES.cookingHealPct[cIdx] : 0,
     elixirDurationBonusPct: hIdx >= 0 ? MILESTONE_VALUES.herbloreDurationPct[hIdx] : 0,
@@ -4681,6 +4914,11 @@ export function computeSkillMilestoneBonuses(skills?: Partial<PlayerSkills> | nu
     bossDamageBonusPct: slIdx >= 0 ? MILESTONE_VALUES.slayerBossPct[slIdx] : 0,
     bonusLogChancePct: wIdx >= 0 ? MILESTONE_VALUES.woodcuttingLogPct[wIdx] : 0,
     fishSpeedBonusPct: fIdx >= 0 ? MILESTONE_VALUES.fishingSpeedPct[fIdx] : 0,
+    moveSpeedBonusPct: wfIdx >= 0 ? MILESTONE_VALUES.wayfaringMovePct[wfIdx] : 0,
+    moveSkillCdrPct: wfIdx >= 0 ? MILESTONE_VALUES.wayfaringCdrPct[wfIdx] : 0,
+    farmYieldBonusPct: fmIdx >= 0 ? MILESTONE_VALUES.farmingYieldPct[fmIdx] : 0,
+    ranchYieldBonusPct: rnIdx >= 0 ? MILESTONE_VALUES.ranchingYieldPct[rnIdx] : 0,
+    ranchRegenFlat: rnIdx >= 0 ? MILESTONE_VALUES.ranchingRegen[rnIdx] : 0,
     unlockedCount
   };
 }
@@ -4702,3 +4940,501 @@ export function getSkillMilestoneSummary(
   }
   return { current, next, title: def.title, summary: def.summary };
 }
+
+// ==================== WAVE 2: WAYFARING, FARMING & NON-VIOLENT RANCHING ====================
+
+export interface WayfaringObstacleDef {
+  nodeId: string;
+  zoneId: string;
+  name: string;
+  actionVerb: string;
+  reqLevel: number;
+  xp: number;
+  lapBonusXp?: number;
+  markChance: number; // 0..1 chance to award a Wayfarer's Mark
+  destX: number;
+  destY: number;
+  /** 1..3 for the 3-post Valenhold Town Trail Circuit (omit for standalone regional shortcuts). */
+  circuitIndex?: 1 | 2 | 3;
+  location: string;
+  summary: string;
+}
+
+export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
+  wayfare_valenhold_1: {
+    nodeId: 'wayfare_valenhold_1',
+    zoneId: 'valenhold',
+    name: 'Valenhold Trail Post I',
+    actionVerb: 'vaulted the West Plaza Hurdle',
+    reqLevel: 1,
+    xp: 36,
+    markChance: 0.25,
+    destX: 20,
+    destY: 14,
+    circuitIndex: 1,
+    location: 'Valenhold Plaza West (Circuit 1/3)',
+    summary: 'Start of the Valenhold Town Trail Circuit — vault east toward the central square.'
+  },
+  wayfare_valenhold_2: {
+    nodeId: 'wayfare_valenhold_2',
+    zoneId: 'valenhold',
+    name: 'Valenhold Trail Post II',
+    actionVerb: 'leapt the Market Terrace',
+    reqLevel: 1,
+    xp: 42,
+    markChance: 0.3,
+    destX: 30,
+    destY: 17,
+    circuitIndex: 2,
+    location: 'Valenhold Market Terrace (Circuit 2/3)',
+    summary: 'Second post of the Valenhold Trail Circuit — dash east along the artisan avenue.'
+  },
+  wayfare_valenhold_3: {
+    nodeId: 'wayfare_valenhold_3',
+    zoneId: 'valenhold',
+    name: 'Valenhold Trail Post III',
+    actionVerb: 'sprang over Fountain Boulevard',
+    reqLevel: 1,
+    xp: 48,
+    lapBonusXp: 95,
+    markChance: 0.45,
+    destX: 20,
+    destY: 17,
+    circuitIndex: 3,
+    location: 'Valenhold South Boulevard (Circuit 3/3)',
+    summary: 'Finish the 3-post Valenhold Trail Circuit in order for +95 Lap Bonus XP & guaranteed Wayfarer Mark!'
+  },
+  wayfare_meadows_brook: {
+    nodeId: 'wayfare_meadows_brook',
+    zoneId: 'meadows',
+    name: 'Meadows Brook Stepping-Stones',
+    actionVerb: 'bounded across the Brook Stones',
+    reqLevel: 8,
+    xp: 84,
+    markChance: 0.4,
+    destX: 25,
+    destY: 11,
+    location: 'Whispering Meadows',
+    summary: 'Agile stepping-stone crossing speeding travel east toward the Old Mill & Briarwood.'
+  },
+  wayfare_whisperwood_canopy: {
+    nodeId: 'wayfare_whisperwood_canopy',
+    zoneId: 'whisperwood',
+    name: 'Whisperwood Canopy Zipline',
+    actionVerb: 'zipped across the Whisperwood Canopy',
+    reqLevel: 18,
+    xp: 145,
+    markChance: 0.5,
+    destX: 26,
+    destY: 11,
+    location: 'Whisperwood Glade',
+    summary: 'Forest canopy rope-line launching scouts north into the Birch & Elderwood groves.'
+  },
+  wayfare_ironpeak_ridge: {
+    nodeId: 'wayfare_ironpeak_ridge',
+    zoneId: 'ironpeak',
+    name: 'Ironpeak Ridge Grapple',
+    actionVerb: 'grappled up Ironpeak Ridge',
+    reqLevel: 32,
+    xp: 225,
+    markChance: 0.58,
+    destX: 14,
+    destY: 5,
+    location: 'Ironpeak Mines',
+    summary: 'Iron piton & rope hoist vaulting miners straight up toward Prospector Shaft & Frostpeak.'
+  },
+  wayfare_dunes_glider: {
+    nodeId: 'wayfare_dunes_glider',
+    zoneId: 'sunscorched_dunes',
+    name: 'Sunscorched Oasis Glider',
+    actionVerb: 'glided across the Sunscorched Oasis',
+    reqLevel: 58,
+    xp: 360,
+    markChance: 0.72,
+    destX: 20,
+    destY: 8,
+    location: 'Sunscorched Dunes',
+    summary: 'Thermal wind-sail shortcut soaring straight across the desert oasis in one leap!'
+  },
+  wayfare_frostpeak_bridge: {
+    nodeId: 'wayfare_frostpeak_bridge',
+    zoneId: 'frostpeak_summit',
+    name: 'Frostpeak Ice-Crest Leap',
+    actionVerb: 'soared over the Frostpeak Ice-Crest',
+    reqLevel: 78,
+    xp: 495,
+    markChance: 0.85,
+    destX: 17,
+    destY: 11,
+    location: 'Frostpeak Summit',
+    summary: 'High-altitude alpine leap crossing the Frostpeak snow ridge toward Glacier Citadel.'
+  }
+};
+
+export interface FarmSeedDef {
+  seedTemplateId: string;
+  cropName: string;
+  outputTemplateId: string;
+  reqLevel: number;
+  growDurationMs: number;
+  plantXp: number;
+  harvestXp: number;
+  minYield: number;
+  maxYield: number;
+  accentColor: string;
+  summary: string;
+}
+
+export const FARM_SEED_DEFS: Record<string, FarmSeedDef> = {
+  wheat_seed: {
+    seedTemplateId: 'wheat_seed',
+    cropName: 'Golden Wheat',
+    outputTemplateId: 'golden_wheat',
+    reqLevel: 1,
+    growDurationMs: 45_000,
+    plantXp: 16,
+    harvestXp: 58,
+    minYield: 3,
+    maxYield: 5,
+    accentColor: '#facc15',
+    summary: 'Fast 45s grain crop — bake Omelettes & Tarts or feed your Ranch pastures.'
+  },
+  sunberry_seed: {
+    seedTemplateId: 'sunberry_seed',
+    cropName: 'Sunberry Bush',
+    outputTemplateId: 'sunberry_cluster',
+    reqLevel: 5,
+    growDurationMs: 65_000,
+    plantXp: 24,
+    harvestXp: 92,
+    minYield: 3,
+    maxYield: 5,
+    accentColor: '#fb7185',
+    summary: 'Sweet 65s orchard berry patch yielding Sunberry Clusters for Sunberry Cream Tarts.'
+  },
+  flax_seed: {
+    seedTemplateId: 'flax_seed',
+    cropName: 'Silverflax Bloom',
+    outputTemplateId: 'spun_flax',
+    reqLevel: 12,
+    growDurationMs: 90_000,
+    plantXp: 36,
+    harvestXp: 138,
+    minYield: 3,
+    maxYield: 4,
+    accentColor: '#93c5fd',
+    summary: 'Resilient 90s fiber crop yielding Spun Flax for Fletching arrow bundles & Crafting cloaks.'
+  },
+  sunleaf_seed: {
+    seedTemplateId: 'sunleaf_seed',
+    cropName: 'Cultivated Sunleaf',
+    outputTemplateId: 'sunleaf_herb',
+    reqLevel: 18,
+    growDurationMs: 110_000,
+    plantXp: 46,
+    harvestXp: 180,
+    minYield: 3,
+    maxYield: 5,
+    accentColor: '#4ade80',
+    summary: 'Rich 110s herb bed producing reliable bulk Sunleaf Herbs for Herblore.'
+  },
+  sweetroot_seed: {
+    seedTemplateId: 'sweetroot_seed',
+    cropName: 'Hearth Sweetroot',
+    outputTemplateId: 'sweetroot_tuber',
+    reqLevel: 28,
+    growDurationMs: 140_000,
+    plantXp: 64,
+    harvestXp: 255,
+    minYield: 3,
+    maxYield: 5,
+    accentColor: '#fb923c',
+    summary: 'Hearty 140s root crop for Hearty Ranch Stews, Honey Roasts & premium Ranch feed.'
+  },
+  moonpetal_seed: {
+    seedTemplateId: 'moonpetal_seed',
+    cropName: 'Moonpetal Bed',
+    outputTemplateId: 'moonpetal_leaf',
+    reqLevel: 42,
+    growDurationMs: 180_000,
+    plantXp: 92,
+    harvestXp: 360,
+    minYield: 3,
+    maxYield: 5,
+    accentColor: '#7dd3fc',
+    summary: 'Luminous 3m nocturnal herb bed yielding Moonpetal Leaves for elixirs & mana potions.'
+  },
+  emberroot_seed: {
+    seedTemplateId: 'emberroot_seed',
+    cropName: 'Emberroot Patch',
+    outputTemplateId: 'emberroot',
+    reqLevel: 64,
+    growDurationMs: 240_000,
+    plantXp: 135,
+    harvestXp: 510,
+    minYield: 3,
+    maxYield: 5,
+    accentColor: '#f97316',
+    summary: 'Warm 4m volcanic herb crop supplying Emberroots for high-tier Herblore brews.'
+  },
+  starlight_lotus_seed: {
+    seedTemplateId: 'starlight_lotus_seed',
+    cropName: 'Starlight Lotus',
+    outputTemplateId: 'starlight_lotus',
+    reqLevel: 90,
+    growDurationMs: 300_000,
+    plantXp: 210,
+    harvestXp: 780,
+    minYield: 2,
+    maxYield: 4,
+    accentColor: '#c084fc',
+    summary: 'Radiant 5m mythic lotus prized for Starlight Harvest Platters & Starlight Alpaca Cloaks.'
+  }
+};
+
+export interface FarmPlotDef {
+  plotId: string;
+  zoneId: string;
+  name: string;
+  reqLevel: number;
+  location: string;
+}
+
+export const FARM_PLOT_CATALOG: Record<string, FarmPlotDef> = {
+  farm_valenhold_garden: {
+    plotId: 'farm_valenhold_garden',
+    zoneId: 'valenhold',
+    name: 'Valenhold North Garden Plot',
+    reqLevel: 1,
+    location: 'Valenhold Haven (North Square)'
+  },
+  farm_valenhold_south: {
+    plotId: 'farm_valenhold_south',
+    zoneId: 'valenhold',
+    name: 'Valenhold Hearthside Allotment',
+    reqLevel: 1,
+    location: 'Valenhold Haven (Near Hearth)'
+  },
+  farm_meadows_allotment: {
+    plotId: 'farm_meadows_allotment',
+    zoneId: 'meadows',
+    name: 'Meadows Sunlit Soil Bed',
+    reqLevel: 8,
+    location: 'Whispering Meadows'
+  },
+  farm_whisperwood_glade: {
+    plotId: 'farm_whisperwood_glade',
+    zoneId: 'whisperwood',
+    name: 'Whisperwood Forest Loam Plot',
+    reqLevel: 18,
+    location: 'Whisperwood Glade'
+  },
+  farm_dunes_oasis: {
+    plotId: 'farm_dunes_oasis',
+    zoneId: 'sunscorched_dunes',
+    name: 'Sunscorched Oasis Terrace',
+    reqLevel: 45,
+    location: 'Sunscorched Dunes'
+  },
+  farm_frostpeak_hothouse: {
+    plotId: 'farm_frostpeak_hothouse',
+    zoneId: 'frostpeak_summit',
+    name: 'Frostpeak Alpine Hothouse',
+    reqLevel: 75,
+    location: 'Frostpeak Summit'
+  }
+};
+
+export function rollGatheringSeedBonus(
+  contentReqLevel: number,
+  rng: () => number = Math.random
+): string | null {
+  if (rng() >= 0.18) return null;
+  if (contentReqLevel >= 80) {
+    return rng() < 0.45 ? 'starlight_lotus_seed' : 'emberroot_seed';
+  }
+  if (contentReqLevel >= 55) {
+    return rng() < 0.55 ? 'emberroot_seed' : 'moonpetal_seed';
+  }
+  if (contentReqLevel >= 25) {
+    return rng() < 0.5 ? 'moonpetal_seed' : 'sweetroot_seed';
+  }
+  if (contentReqLevel >= 10) {
+    const r = rng();
+    return r < 0.4 ? 'sunleaf_seed' : r < 0.75 ? 'flax_seed' : 'sweetroot_seed';
+  }
+  const r = rng();
+  return r < 0.4 ? 'wheat_seed' : r < 0.75 ? 'sunberry_seed' : 'flax_seed';
+}
+
+export const RANCH_FEED_ITEMS = ['ranch_feed', 'golden_wheat', 'sweetroot_tuber'] as const;
+
+export interface RanchAnimalDef {
+  id: string;
+  name: string;
+  reqLevel: number;
+  adoptCostGold: number;
+  cycleMs: number;
+  careXp: number;
+  collectXp: number;
+  color: string;
+  accentColor: string;
+  produce: Array<{ templateId: string; minQty: number; maxQty: number }>;
+  summary: string;
+}
+
+export const RANCH_ANIMAL_DEFS: Record<string, RanchAnimalDef> = {
+  meadow_hen: {
+    id: 'meadow_hen',
+    name: 'Meadow Hen Flock',
+    reqLevel: 1,
+    adoptCostGold: 45,
+    cycleMs: 55_000,
+    careXp: 20,
+    collectXp: 68,
+    color: '#fef3c7',
+    accentColor: '#f97316',
+    produce: [
+      { templateId: 'ranch_egg', minQty: 2, maxQty: 3 },
+      { templateId: 'plume_feather', minQty: 1, maxQty: 2 }
+    ],
+    summary: 'Cheerful hens laying Farmfresh Eggs & molting Plume Feathers for Cooking & Fletching.'
+  },
+  woolly_sheep: {
+    id: 'woolly_sheep',
+    name: 'Woolly Pasture Sheep',
+    reqLevel: 8,
+    adoptCostGold: 95,
+    cycleMs: 75_000,
+    careXp: 30,
+    collectXp: 108,
+    color: '#f8fafc',
+    accentColor: '#94a3b8',
+    produce: [{ templateId: 'soft_wool', minQty: 2, maxQty: 3 }],
+    summary: 'Fluffy sheep sheared gently for Soft Pasture Wool — craft Shepherd Cloaks & Wayfarer Boots!'
+  },
+  valley_cow: {
+    id: 'valley_cow',
+    name: 'Valenhold Dairy Herd',
+    reqLevel: 16,
+    adoptCostGold: 185,
+    cycleMs: 105_000,
+    careXp: 45,
+    collectXp: 168,
+    color: '#f1f5f9',
+    accentColor: '#475569',
+    produce: [
+      { templateId: 'fresh_milk', minQty: 2, maxQty: 3 },
+      { templateId: 'savory_ranch_provisions', minQty: 1, maxQty: 2 }
+    ],
+    summary: 'Beloved homestead herd supplying Fresh Milk & packaged Savory Ranch Provisions (100% non-violent!).'
+  },
+  wildflower_bees: {
+    id: 'wildflower_bees',
+    name: 'Wildflower Apiary Hive',
+    reqLevel: 26,
+    adoptCostGold: 280,
+    cycleMs: 120_000,
+    careXp: 60,
+    collectXp: 235,
+    color: '#fde047',
+    accentColor: '#d97706',
+    produce: [{ templateId: 'golden_honeycomb', minQty: 2, maxQty: 3 }],
+    summary: 'Humming garden hives producing fragrant Wildflower Honeycomb for Herblore Tonics & Honey Roasts.'
+  },
+  sky_goose: {
+    id: 'sky_goose',
+    name: 'Skycrest Goose Flock',
+    reqLevel: 38,
+    adoptCostGold: 420,
+    cycleMs: 145_000,
+    careXp: 82,
+    collectXp: 325,
+    color: '#e0f2fe',
+    accentColor: '#38bdf8',
+    produce: [
+      { templateId: 'plume_feather', minQty: 3, maxQty: 5 },
+      { templateId: 'prime_ranch_cut', minQty: 1, maxQty: 2 }
+    ],
+    summary: 'Majestic geese shedding Plume Feathers for Bowman arrows & supplying Prime Ranch Cuts.'
+  },
+  ember_ram: {
+    id: 'ember_ram',
+    name: 'Emberhorn Mountain Ram',
+    reqLevel: 54,
+    adoptCostGold: 680,
+    cycleMs: 180_000,
+    careXp: 118,
+    collectXp: 465,
+    color: '#fdba74',
+    accentColor: '#ea580c',
+    produce: [
+      { templateId: 'ember_fleece', minQty: 2, maxQty: 3 },
+      { templateId: 'prime_ranch_cut', minQty: 1, maxQty: 2 }
+    ],
+    summary: 'Warm highland rams sheared for Ember Fleece (Emberfleece Mantle) & Prime Ranch Cuts.'
+  },
+  starlight_alpaca: {
+    id: 'starlight_alpaca',
+    name: 'Starlight Alpine Alpaca',
+    reqLevel: 76,
+    adoptCostGold: 1200,
+    cycleMs: 220_000,
+    careXp: 175,
+    collectXp: 680,
+    color: '#e9d5ff',
+    accentColor: '#a855f7',
+    produce: [
+      { templateId: 'starlight_fleece', minQty: 2, maxQty: 3 },
+      { templateId: 'royal_ranch_feast_box', minQty: 1, maxQty: 2 }
+    ],
+    summary: 'Radiant alpine alpacas producing Starlight Fleece & Royal Ranch Feast Boxes for Sovereign banquets!'
+  }
+};
+
+export interface RanchPenDef {
+  penId: string;
+  zoneId: string;
+  name: string;
+  reqLevel: number;
+  location: string;
+}
+
+export const RANCH_PEN_CATALOG: Record<string, RanchPenDef> = {
+  ranch_valenhold_west: {
+    penId: 'ranch_valenhold_west',
+    zoneId: 'valenhold',
+    name: 'Valenhold West Pasture',
+    reqLevel: 1,
+    location: 'Valenhold Haven (West Meadow)'
+  },
+  ranch_valenhold_east: {
+    penId: 'ranch_valenhold_east',
+    zoneId: 'valenhold',
+    name: 'Valenhold East Homestead Pen',
+    reqLevel: 1,
+    location: 'Valenhold Haven (East Green)'
+  },
+  ranch_meadows_pasture: {
+    penId: 'ranch_meadows_pasture',
+    zoneId: 'meadows',
+    name: 'Meadows Clover Paddock',
+    reqLevel: 10,
+    location: 'Whispering Meadows'
+  },
+  ranch_whisperwood_paddock: {
+    penId: 'ranch_whisperwood_paddock',
+    zoneId: 'whisperwood',
+    name: 'Whisperwood Orchard Pasture',
+    reqLevel: 24,
+    location: 'Whisperwood Glade'
+  },
+  ranch_frostpeak_alpaca: {
+    penId: 'ranch_frostpeak_alpaca',
+    zoneId: 'frostpeak_summit',
+    name: 'Frostpeak Alpine Sanctuary Pen',
+    reqLevel: 65,
+    location: 'Frostpeak Summit'
+  }
+};
+

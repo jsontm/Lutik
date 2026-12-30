@@ -220,6 +220,8 @@ import {
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
   CRAFTING_RECIPES,
+  FARM_PLOT_CATALOG,
+  FARM_SEED_DEFS,
   FISHING_SPOT_ROAM_RADIUS,
   FISHING_SPOT_TIERS,
   FLETCHING_RECIPES,
@@ -248,6 +250,9 @@ import {
   HERBLORE_RECIPES,
   MAX_STATION_CRAFT_BATCH,
   MINING_ORE_TIERS,
+  RANCH_ANIMAL_DEFS,
+  RANCH_FEED_ITEMS,
+  RANCH_PEN_CATALOG,
   removeFromResourcePouch,
   RESOURCE_POUCH_KINDS,
   RESOURCE_POUCH_META,
@@ -255,6 +260,7 @@ import {
   rollFishingSpotCatchBudget,
   rollFishingSpotMoveDelayMs,
   rollGatherIntervalJitter,
+  rollGatheringSeedBonus,
   rollGatherStrikeOutcome,
   rollMiningBonusGem,
   rollNodeToughness,
@@ -265,6 +271,7 @@ import {
   SMITHING_RECIPES,
   TOOL_BELT_SLOT_META,
   TOOL_SKILL_MAP,
+  WAYFARING_OBSTACLES,
   WOODCUTTING_TREE_TIERS,
   type GatherStrikeOutcome
 } from './skilling.js';
@@ -331,6 +338,7 @@ import {
   getSpellRuneCost,
   getSubClassSpells,
   isBasicAttackUnlockedForPlayer,
+  isMovementSlotSpell,
   isPlayerUnarmed,
   isPointInSpellHitbox,
   isSpellBindableToMainAttack,
@@ -2433,6 +2441,24 @@ export class GameWorld {
       case 'craft_rune':
         this.handleCraftRune(sp, msg.recipeId, msg.count ?? 1, nowMs);
         return;
+      case 'farm_plant':
+        this.handleFarmPlant(sp, msg.plotId, msg.seedTemplateId, nowMs);
+        return;
+      case 'farm_water':
+        this.handleFarmWater(sp, msg.plotId, nowMs);
+        return;
+      case 'farm_harvest':
+        this.handleFarmHarvest(sp, msg.plotId, nowMs);
+        return;
+      case 'ranch_adopt':
+        this.handleRanchAdopt(sp, msg.penId, msg.animalId, nowMs);
+        return;
+      case 'ranch_feed':
+        this.handleRanchFeed(sp, msg.penId, msg.feedTemplateId, nowMs);
+        return;
+      case 'ranch_collect':
+        this.handleRanchCollect(sp, msg.penId, nowMs);
+        return;
       case 'claim_diary':
         this.handleClaimDiary(sp, msg.diaryId, nowMs);
         return;
@@ -3363,7 +3389,8 @@ export class GameWorld {
       }
     }
     const computeSpellCd = (baseMs: number, masteryRank: number, perRankCdr = 0.04): number => {
-      const factor = Math.max(0.45, stats.cooldownMultiplier * (1 - masteryRank * perRankCdr));
+      const moveMult = isMovementSlotSpell(spell) ? stats.moveSkillCooldownMultiplier : 1;
+      const factor = Math.max(0.4, stats.cooldownMultiplier * moveMult * (1 - masteryRank * perRankCdr));
       const minCd = spell.isSpammable ? 280 : 600;
       return Math.max(minCd, Math.round(baseMs * factor));
     };
@@ -12724,7 +12751,10 @@ export class GameWorld {
       | 'fletching'
       | 'crafting'
       | 'herblore'
-      | 'runecrafting',
+      | 'runecrafting'
+      | 'wayfaring'
+      | 'farming'
+      | 'ranching',
     amount: number,
     nowMs: number
   ): number {
@@ -12775,6 +12805,11 @@ export class GameWorld {
       }
     }
     if (leveled) {
+      const derivedNow = computePlayerStats(sp.state, nowMs);
+      sp.state.maxHp = derivedNow.maxHp;
+      sp.state.maxMp = derivedNow.maxMp;
+      sp.state.hp = Math.min(sp.state.hp, sp.state.maxHp);
+      sp.state.mp = Math.min(sp.state.mp, sp.state.maxMp);
       const label = `${skillKey.toUpperCase()} Lv.${sp.state.skills[skillKey].level}!`;
       const color =
         skillKey === 'fishing'
@@ -12789,7 +12824,13 @@ export class GameWorld {
                   ? '#4ade80'
                   : skillKey === 'runecrafting'
                     ? '#a78bfa'
-                    : '#ffb84d';
+                    : skillKey === 'wayfaring'
+                      ? '#34d399'
+                      : skillKey === 'farming'
+                        ? '#84cc16'
+                        : skillKey === 'ranching'
+                          ? '#fb923c'
+                          : '#ffb84d';
       this.emitEffect(zone.id, {
         kind: 'skillup',
         fromX: sp.state.x,
@@ -12949,6 +12990,140 @@ export class GameWorld {
 
     if (node.kind === 'crafting_bench') {
       sp.send({ type: 'crafting_open', benchName: node.name });
+      return;
+    }
+
+    if (node.kind === 'wayfaring_course') {
+      const obs = WAYFARING_OBSTACLES[node.id];
+      if (!obs) {
+        sp.send({ type: 'toast', text: 'Trail marker is inactive right now.', tone: 'warning' });
+        return;
+      }
+      const wfLvl = sp.state.skills.wayfaring.level;
+      if (wfLvl < obs.reqLevel) {
+        sp.send({
+          type: 'toast',
+          text: `Requires Wayfaring Lv.${obs.reqLevel} for ${obs.name} (you are Lv.${wfLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+      this.cancelActiveSkilling(sp, true);
+      this.clearTarget(sp);
+
+      const fromX = sp.state.x;
+      const fromY = sp.state.y;
+      const destX = obs.destX;
+      const destY = obs.destY;
+      this.setPlayerAim(sp, destX - fromX, destY - fromY);
+      sp.state.x = destX;
+      sp.state.y = destY;
+      sp.state.attackAnimUntil = nowMs + 320;
+      sp.state.attackDirX = sp.state.aimX;
+      sp.state.attackDirY = sp.state.aimY;
+
+      let totalXp = obs.xp;
+      let lapCompleted = false;
+      if (obs.circuitIndex) {
+        const recent =
+          typeof sp.state.wayfaringCircuitAt === 'number' && nowMs - sp.state.wayfaringCircuitAt <= 90_000;
+        const prevStep = recent ? (sp.state.wayfaringCircuitStep ?? 0) : 0;
+        if (obs.circuitIndex === 1) {
+          sp.state.wayfaringCircuitStep = 1;
+          sp.state.wayfaringCircuitAt = nowMs;
+        } else if (obs.circuitIndex === 2 && prevStep === 1) {
+          sp.state.wayfaringCircuitStep = 2;
+          sp.state.wayfaringCircuitAt = nowMs;
+        } else if (obs.circuitIndex === 3 && prevStep === 2) {
+          lapCompleted = true;
+          totalXp += obs.lapBonusXp ?? 95;
+          sp.state.wayfaringCircuitStep = 0;
+          sp.state.wayfaringCircuitAt = nowMs;
+        } else {
+          sp.state.wayfaringCircuitStep = obs.circuitIndex === 3 ? 0 : obs.circuitIndex;
+          sp.state.wayfaringCircuitAt = nowMs;
+        }
+      }
+
+      const grantedXp = this.grantLifeSkillXp(sp, zone, 'wayfaring', totalXp, nowMs);
+      const earnedMark = lapCompleted || this.rng() < obs.markChance;
+      let markSuffix = '';
+      if (earnedMark) {
+        const markItem = createItemInstance('wayfarer_mark', { id: generateId(), quantity: 1, rng: this.rng });
+        const added = this.addItemToInventory(sp.state, markItem);
+        if (!added) {
+          this.spawnGroundLoot(zone, destX, destY, { item: markItem, rarity: markItem.rarity, label: markItem.name }, nowMs);
+        }
+        markSuffix = " • +1 Wayfarer's Mark!";
+      }
+
+      this.emitEffect(zone.id, {
+        kind: 'dodge',
+        fromX,
+        fromY,
+        toX: destX,
+        toY: destY,
+        text: lapCompleted ? `TRAIL LAP! +${grantedXp} XP` : `+${grantedXp} Wayfaring XP`,
+        color: '#34d399',
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: lapCompleted
+          ? `Valenhold Trail Circuit Lap Complete! (+${grantedXp} Wayfaring XP)${markSuffix}`
+          : `You ${obs.actionVerb}! (+${grantedXp} Wayfaring XP)${markSuffix}`,
+        tone: 'success'
+      });
+      if (earnedMark) {
+        sp.send({
+          type: 'skill_haul',
+          haul: {
+            skill: 'wayfaring',
+            mode: 'gather',
+            templateId: 'wayfarer_mark',
+            itemName: "Wayfarer's Mark",
+            rarity: 'uncommon',
+            quantity: 1,
+            xp: grantedXp,
+            bagUsed: sp.state.inventory.length,
+            bagMax: MAX_INVENTORY_SIZE
+          }
+        });
+      }
+      sp.dirtySave = true;
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (node.kind === 'farm_plot') {
+      const plotDef = FARM_PLOT_CATALOG[node.id];
+      const reqLvl = plotDef?.reqLevel ?? node.reqLevel ?? 1;
+      const farmLvl = sp.state.skills.farming.level;
+      if (farmLvl < reqLvl) {
+        sp.send({
+          type: 'toast',
+          text: `Requires Farming Lv.${reqLvl} for ${plotDef?.name ?? node.name} (you are Lv.${farmLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+      sp.send({ type: 'farming_open', plotId: node.id, plotName: plotDef?.name ?? node.name, reqLevel: reqLvl });
+      return;
+    }
+
+    if (node.kind === 'ranch_pen') {
+      const penDef = RANCH_PEN_CATALOG[node.id];
+      const reqLvl = penDef?.reqLevel ?? node.reqLevel ?? 1;
+      const ranchLvl = sp.state.skills.ranching.level;
+      if (ranchLvl < reqLvl) {
+        sp.send({
+          type: 'toast',
+          text: `Requires Ranching Lv.${reqLvl} for ${penDef?.name ?? node.name} (you are Lv.${ranchLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+      sp.send({ type: 'ranching_open', penId: node.id, penName: penDef?.name ?? node.name, reqLevel: reqLvl });
       return;
     }
 
@@ -13747,6 +13922,17 @@ export class GameWorld {
         this.grantLifeSkillXp(gSp, zone, 'woodcutting', xpGain, nowMs);
         this.incrementDiaryStat(gSp.state, 'logsChopped', qty);
         this.tryRollPetDrop(gSp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
+        let seedNote = '';
+        if (felledTree) {
+          const bonusSeedId = rollGatheringSeedBonus(treeDef.reqLevel, this.rng);
+          if (bonusSeedId && ITEM_TEMPLATES[bonusSeedId]) {
+            const seedInst = createItemInstance(bonusSeedId, { id: generateId(), quantity: 1, rng: this.rng });
+            if (!this.addItemToInventory(gSp.state, seedInst)) {
+              this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: seedInst, rarity: seedInst.rarity, label: seedInst.name }, nowMs);
+            }
+            seedNote = ` • +1 ${seedInst.name}!`;
+          }
+        }
         gSp.dirtySave = true;
 
         const harnessCap = getResourcePouchCapacity(gSp.state.skills.woodcutting.level).capacity;
@@ -13769,7 +13955,7 @@ export class GameWorld {
         gSp.send({
           type: 'toast',
           text: felledTree
-            ? `Felled ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})!`
+            ? `Felled ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})${seedNote}!`
             : `Split +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})`,
           tone: 'success'
         });
@@ -14015,7 +14201,8 @@ export class GameWorld {
 
       if (isHerblore) {
         const herbLvl = gSp.state.skills.herblore.level;
-        const bonusChance = Math.min(0.4, (herbLvl - 1) * 0.03) + gStats.doubleGatherChance;
+        const bonusChance =
+          Math.min(0.4, (herbLvl - 1) * 0.03) + gStats.doubleGatherChance + gStats.skillMilestones.farmYieldBonusPct * 0.5;
         const qty = this.rng() < bonusChance ? 2 : 1;
         const xpGain = Math.round(herbDef.xp * gStats.gatherXpMultiplier * coopXpMult);
 
@@ -14024,6 +14211,16 @@ export class GameWorld {
         if (!added) {
           this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: herbItem, rarity: herbItem.rarity, label: herbItem.name }, nowMs);
           this.notifyInventoryFull(gSp, herbItem.name, nowMs, true);
+        }
+
+        let seedNote = '';
+        const bonusSeedId = rollGatheringSeedBonus(herbDef.reqLevel, this.rng);
+        if (bonusSeedId && ITEM_TEMPLATES[bonusSeedId]) {
+          const seedInst = createItemInstance(bonusSeedId, { id: generateId(), quantity: 1, rng: this.rng });
+          if (!this.addItemToInventory(gSp.state, seedInst)) {
+            this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: seedInst, rarity: seedInst.rarity, label: seedInst.name }, nowMs);
+          }
+          seedNote = ` • +1 ${seedInst.name}!`;
         }
 
         this.grantLifeSkillXp(gSp, zone, 'herblore', xpGain, nowMs);
@@ -14042,7 +14239,7 @@ export class GameWorld {
         });
         gSp.send({
           type: 'toast',
-          text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP${coopSuffix})`,
+          text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP${coopSuffix})${seedNote}`,
           tone: 'success'
         });
         gSp.send({
@@ -14867,6 +15064,438 @@ export class GameWorld {
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleFarmPlant(sp: ServerPlayer, plotId: string, seedTemplateId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find(
+      (n) => n.id === plotId && n.kind === 'farm_plot' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
+    );
+    if (!node) {
+      sp.send({ type: 'toast', text: 'Walk closer to the Farm Plot to plant seeds.', tone: 'warning' });
+      return;
+    }
+    const plotDef = FARM_PLOT_CATALOG[plotId];
+    const seedDef = FARM_SEED_DEFS[seedTemplateId];
+    if (!seedDef || !ITEM_TEMPLATES[seedTemplateId]) {
+      sp.send({ type: 'toast', text: 'Unknown seed type.', tone: 'warning' });
+      return;
+    }
+    const farmLvl = sp.state.skills.farming.level;
+    const reqPlotLvl = plotDef?.reqLevel ?? node.reqLevel ?? 1;
+    if (farmLvl < reqPlotLvl) {
+      sp.send({ type: 'toast', text: `Requires Farming Lv.${reqPlotLvl} for this Farm Plot.`, tone: 'warning' });
+      return;
+    }
+    if (farmLvl < seedDef.reqLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Farming Lv.${seedDef.reqLevel} to plant ${seedDef.cropName} (you are Lv.${farmLvl}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (!sp.state.farmPlots) sp.state.farmPlots = {};
+    if (sp.state.farmPlots[plotId]) {
+      sp.send({ type: 'toast', text: 'This Farm Plot already has a crop growing — harvest it first!', tone: 'warning' });
+      return;
+    }
+    if (getConsumableQuantity(sp.state, seedTemplateId) < 1) {
+      sp.send({
+        type: 'toast',
+        text: `You need 1× ${ITEM_TEMPLATES[seedTemplateId].name} to plant here.`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    this.cancelActiveSkilling(sp, true);
+    this.consumeMaterial(sp.state, seedTemplateId, 1);
+    sp.state.farmPlots[plotId] = {
+      seedTemplateId,
+      plantedAt: nowMs,
+      readyAt: nowMs + seedDef.growDurationMs,
+      watered: false
+    };
+    const xpGain = this.grantLifeSkillXp(sp, zone, 'farming', seedDef.plantXp, nowMs);
+    this.emitEffect(zone.id, {
+      kind: 'heal',
+      fromX: node.x,
+      fromY: node.y,
+      toX: node.x,
+      toY: node.y,
+      text: `Planted ${seedDef.cropName}!`,
+      color: seedDef.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Planted ${seedDef.cropName} (${Math.round(seedDef.growDurationMs / 1000)}s — grows even offline!) • +${xpGain} Farming XP`,
+      tone: 'success'
+    });
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleFarmWater(sp: ServerPlayer, plotId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find(
+      (n) => n.id === plotId && n.kind === 'farm_plot' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
+    );
+    if (!node) {
+      sp.send({ type: 'toast', text: 'Stand beside the Farm Plot to water your crops.', tone: 'warning' });
+      return;
+    }
+    const plot = sp.state.farmPlots?.[plotId];
+    if (!plot) {
+      sp.send({ type: 'toast', text: 'Plant a seed in this plot before watering it.', tone: 'warning' });
+      return;
+    }
+    if (nowMs >= plot.readyAt) {
+      sp.send({ type: 'toast', text: 'This crop is already ripe and ready to harvest!', tone: 'info' });
+      return;
+    }
+    if (plot.watered) {
+      sp.send({ type: 'toast', text: 'This plot is already freshly watered.', tone: 'info' });
+      return;
+    }
+    const remaining = Math.max(0, plot.readyAt - nowMs);
+    const shaved = Math.round(remaining * 0.25);
+    plot.readyAt = Math.max(nowMs + 1000, plot.readyAt - shaved);
+    plot.watered = true;
+    const xpGain = this.grantLifeSkillXp(sp, zone, 'farming', 12, nowMs);
+    this.emitEffect(zone.id, {
+      kind: 'heal',
+      fromX: node.x,
+      fromY: node.y,
+      toX: node.x,
+      toY: node.y,
+      text: `Watered! -${Math.max(1, Math.round(shaved / 1000))}s`,
+      color: '#38bdf8',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Watered ${FARM_SEED_DEFS[plot.seedTemplateId]?.cropName ?? 'crop'} (-25% grow time) • +${xpGain} Farming XP`,
+      tone: 'success'
+    });
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleFarmHarvest(sp: ServerPlayer, plotId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find(
+      (n) => n.id === plotId && n.kind === 'farm_plot' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
+    );
+    if (!node) {
+      sp.send({ type: 'toast', text: 'Walk closer to the Farm Plot to harvest.', tone: 'warning' });
+      return;
+    }
+    const plot = sp.state.farmPlots?.[plotId];
+    if (!plot) {
+      sp.send({ type: 'toast', text: 'Nothing is planted in this Farm Plot yet.', tone: 'warning' });
+      return;
+    }
+    if (nowMs < plot.readyAt) {
+      const secs = Math.max(1, Math.ceil((plot.readyAt - nowMs) / 1000));
+      sp.send({ type: 'toast', text: `Crop is still growing (${secs}s remaining).`, tone: 'info' });
+      return;
+    }
+    const seedDef = FARM_SEED_DEFS[plot.seedTemplateId];
+    if (!seedDef) {
+      delete sp.state.farmPlots![plotId];
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    const stats = computePlayerStats(sp.state, nowMs);
+    const span = Math.max(1, seedDef.maxYield - seedDef.minYield + 1);
+    const baseQty = seedDef.minYield + Math.floor(this.rng() * span);
+    const yieldMult = 1 + stats.skillMilestones.farmYieldBonusPct + (plot.watered ? 0.15 : 0);
+    const qty = Math.max(seedDef.minYield, Math.round(baseQty * yieldMult));
+
+    const harvestItem = createItemInstance(seedDef.outputTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+    const added = this.addItemToInventory(sp.state, harvestItem);
+    if (!added) {
+      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: harvestItem, rarity: harvestItem.rarity, label: harvestItem.name }, nowMs);
+      this.notifyInventoryFull(sp, harvestItem.name, nowMs, true);
+    }
+
+    let seedBackText = '';
+    if (this.rng() < 0.2 + stats.skillMilestones.farmYieldBonusPct * 0.25) {
+      const bonusSeed = createItemInstance(seedDef.seedTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+      if (!this.addItemToInventory(sp.state, bonusSeed)) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: bonusSeed, rarity: bonusSeed.rarity, label: bonusSeed.name }, nowMs);
+      }
+      seedBackText = ` • +1 ${bonusSeed.name}`;
+    }
+
+    delete sp.state.farmPlots![plotId];
+    const xpGain = this.grantLifeSkillXp(sp, zone, 'farming', seedDef.harvestXp, nowMs);
+
+    this.emitEffect(zone.id, {
+      kind: 'loot',
+      fromX: node.x,
+      fromY: node.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${qty} ${harvestItem.name}`,
+      color: seedDef.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Harvested ${qty}× ${harvestItem.name}! (+${xpGain} Farming XP)${seedBackText}`,
+      tone: 'success'
+    });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'farming',
+        mode: 'gather',
+        templateId: seedDef.outputTemplateId,
+        itemName: harvestItem.name,
+        rarity: harvestItem.rarity,
+        quantity: qty,
+        xp: xpGain,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
+    });
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleRanchAdopt(sp: ServerPlayer, penId: string, animalId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find(
+      (n) => n.id === penId && n.kind === 'ranch_pen' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
+    );
+    if (!node) {
+      sp.send({ type: 'toast', text: 'Walk beside the Ranch Pasture Pen to adopt livestock.', tone: 'warning' });
+      return;
+    }
+    const penDef = RANCH_PEN_CATALOG[penId];
+    const animalDef = RANCH_ANIMAL_DEFS[animalId];
+    if (!animalDef) {
+      sp.send({ type: 'toast', text: 'Unknown ranch livestock.', tone: 'warning' });
+      return;
+    }
+    const ranchLvl = sp.state.skills.ranching.level;
+    const reqPenLvl = penDef?.reqLevel ?? node.reqLevel ?? 1;
+    if (ranchLvl < reqPenLvl) {
+      sp.send({ type: 'toast', text: `Requires Ranching Lv.${reqPenLvl} for this pasture pen.`, tone: 'warning' });
+      return;
+    }
+    if (ranchLvl < animalDef.reqLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Ranching Lv.${animalDef.reqLevel} to adopt ${animalDef.name} (you are Lv.${ranchLvl}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (!sp.state.ranchPens) sp.state.ranchPens = {};
+    const existing = sp.state.ranchPens[penId];
+    if (existing && existing.animalId === animalId) {
+      sp.send({ type: 'toast', text: `${animalDef.name} is already living happily in this pasture!`, tone: 'info' });
+      return;
+    }
+    if (sp.state.gold < animalDef.adoptCostGold) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${animalDef.adoptCostGold}g to adopt ${animalDef.name} (you have ${sp.state.gold}g).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    sp.state.gold -= animalDef.adoptCostGold;
+    sp.state.ranchPens[penId] = {
+      animalId,
+      adoptedAt: nowMs,
+      nextProduceAt: nowMs + animalDef.cycleMs,
+      happyStreak: 1
+    };
+    const xpGain = this.grantLifeSkillXp(sp, zone, 'ranching', animalDef.careXp, nowMs);
+    this.emitEffect(zone.id, {
+      kind: 'heal',
+      fromX: node.x,
+      fromY: node.y,
+      toX: node.x,
+      toY: node.y,
+      text: `Welcomed ${animalDef.name}!`,
+      color: animalDef.accentColor,
+      timestamp: nowMs
+    });
+    const relocatePrefix = existing
+      ? 'Safely retired your previous pasture friends to Valenhold Sanctuary and welcomed '
+      : 'Welcomed ';
+    sp.send({
+      type: 'toast',
+      text: `${relocatePrefix}${animalDef.name} (-${animalDef.adoptCostGold}g) • Produce ready in ${Math.round(animalDef.cycleMs / 1000)}s (+${xpGain} Ranching XP)!`,
+      tone: 'success'
+    });
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleRanchFeed(sp: ServerPlayer, penId: string, feedTemplateId: string | undefined, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find(
+      (n) => n.id === penId && n.kind === 'ranch_pen' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
+    );
+    if (!node) {
+      sp.send({ type: 'toast', text: 'Stand beside the Ranch Pasture Pen to feed your animals.', tone: 'warning' });
+      return;
+    }
+    const pen = sp.state.ranchPens?.[penId];
+    if (!pen) {
+      sp.send({ type: 'toast', text: 'Adopt livestock into this pasture first!', tone: 'warning' });
+      return;
+    }
+    const animalDef = RANCH_ANIMAL_DEFS[pen.animalId];
+    if (!animalDef) return;
+    if (nowMs >= pen.nextProduceAt) {
+      sp.send({ type: 'toast', text: `${animalDef.name} already has fresh produce waiting — collect it first!`, tone: 'info' });
+      return;
+    }
+    if (pen.fedAt && pen.fedAt >= pen.nextProduceAt - animalDef.cycleMs) {
+      sp.send({ type: 'toast', text: `${animalDef.name} is already fed and happy for this cycle!`, tone: 'info' });
+      return;
+    }
+
+    const chosenFeed =
+      feedTemplateId &&
+      (RANCH_FEED_ITEMS as readonly string[]).includes(feedTemplateId) &&
+      getConsumableQuantity(sp.state, feedTemplateId) >= 1
+        ? feedTemplateId
+        : RANCH_FEED_ITEMS.find((id) => getConsumableQuantity(sp.state, id) >= 1);
+
+    if (!chosenFeed) {
+      sp.send({
+        type: 'toast',
+        text: 'Need Wholesome Ranch Feed, Golden Wheat, or Sweetroot Tuber to feed your pasture!',
+        tone: 'warning'
+      });
+      return;
+    }
+
+    this.consumeMaterial(sp.state, chosenFeed, 1);
+    const remaining = Math.max(0, pen.nextProduceAt - nowMs);
+    const trimPct = chosenFeed === 'sweetroot_tuber' ? 0.4 : 0.3;
+    const shaved = Math.round(remaining * trimPct);
+    pen.nextProduceAt = Math.max(nowMs + 1000, pen.nextProduceAt - shaved);
+    pen.fedAt = nowMs;
+    pen.happyStreak = Math.min(10, (pen.happyStreak ?? 0) + 1);
+
+    const xpGain = this.grantLifeSkillXp(sp, zone, 'ranching', animalDef.careXp, nowMs);
+    const feedName = ITEM_TEMPLATES[chosenFeed]?.name ?? chosenFeed;
+    this.emitEffect(zone.id, {
+      kind: 'heal',
+      fromX: node.x,
+      fromY: node.y,
+      toX: node.x,
+      toY: node.y,
+      text: `Happy ×${pen.happyStreak}! -${Math.max(1, Math.round(shaved / 1000))}s`,
+      color: '#fb923c',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Fed ${animalDef.name} ${feedName} (-${Math.round(trimPct * 100)}% timer, Happy Streak ${pen.happyStreak}) • +${xpGain} Ranching XP`,
+      tone: 'success'
+    });
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleRanchCollect(sp: ServerPlayer, penId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find(
+      (n) => n.id === penId && n.kind === 'ranch_pen' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
+    );
+    if (!node) {
+      sp.send({ type: 'toast', text: 'Stand beside the Ranch Pasture Pen to collect produce.', tone: 'warning' });
+      return;
+    }
+    const pen = sp.state.ranchPens?.[penId];
+    if (!pen) {
+      sp.send({ type: 'toast', text: 'This pasture pen has no animals yet.', tone: 'warning' });
+      return;
+    }
+    const animalDef = RANCH_ANIMAL_DEFS[pen.animalId];
+    if (!animalDef) return;
+    if (nowMs < pen.nextProduceAt) {
+      const secs = Math.max(1, Math.ceil((pen.nextProduceAt - nowMs) / 1000));
+      sp.send({ type: 'toast', text: `${animalDef.name} produce will be ready in ${secs}s.`, tone: 'info' });
+      return;
+    }
+
+    const stats = computePlayerStats(sp.state, nowMs);
+    const happyBonus = Math.min(0.4, (pen.happyStreak ?? 0) * 0.04);
+    const yieldMult = 1 + stats.skillMilestones.ranchYieldBonusPct + happyBonus;
+    const summaryParts: string[] = [];
+    let primaryTemplateId = animalDef.produce[0]?.templateId ?? 'ranch_egg';
+    let primaryName = ITEM_TEMPLATES[primaryTemplateId]?.name ?? primaryTemplateId;
+    let primaryQty = 1;
+    let primaryRarity: ItemInstance['rarity'] = ITEM_TEMPLATES[primaryTemplateId]?.defaultRarity ?? 'common';
+
+    for (let idx = 0; idx < animalDef.produce.length; idx++) {
+      const p = animalDef.produce[idx];
+      const span = Math.max(1, p.maxQty - p.minQty + 1);
+      const baseQty = p.minQty + Math.floor(this.rng() * span);
+      const qty = Math.max(p.minQty, Math.round(baseQty * yieldMult));
+      const inst = createItemInstance(p.templateId, { id: generateId(), quantity: qty, rng: this.rng });
+      if (!this.addItemToInventory(sp.state, inst)) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: inst, rarity: inst.rarity, label: inst.name }, nowMs);
+        this.notifyInventoryFull(sp, inst.name, nowMs, true);
+      }
+      summaryParts.push(`${qty}× ${inst.name}`);
+      if (idx === 0) {
+        primaryTemplateId = p.templateId;
+        primaryName = inst.name;
+        primaryQty = qty;
+        primaryRarity = inst.rarity;
+      }
+    }
+
+    pen.fedAt = undefined;
+    pen.nextProduceAt = nowMs + animalDef.cycleMs;
+    const xpGain = this.grantLifeSkillXp(sp, zone, 'ranching', animalDef.collectXp, nowMs);
+
+    this.emitEffect(zone.id, {
+      kind: 'loot',
+      fromX: node.x,
+      fromY: node.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${summaryParts[0]}`,
+      color: animalDef.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Collected from ${animalDef.name}: ${summaryParts.join(' & ')} (+${xpGain} Ranching XP)!`,
+      tone: 'success'
+    });
+    sp.send({
+      type: 'skill_haul',
+      haul: {
+        skill: 'ranching',
+        mode: 'gather',
+        templateId: primaryTemplateId,
+        itemName: primaryName,
+        rarity: primaryRarity,
+        quantity: primaryQty,
+        xp: xpGain,
+        bagUsed: sp.state.inventory.length,
+        bagMax: MAX_INVENTORY_SIZE
+      }
+    });
+    sp.dirtySave = true;
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 

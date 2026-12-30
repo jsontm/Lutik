@@ -32,6 +32,9 @@ export type PixelIconKey =
   | 'node_rune'
   | 'node_fletch'
   | 'node_craft'
+  | 'node_wayfare'
+  | 'node_farm'
+  | 'node_ranch'
   | 'door_enter'
   // UI, Tutorial, HUD & Modal Pixel Sprites (replacing OS emojis)
   | 'skip'
@@ -383,6 +386,39 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 6, 2, '#38bdf8', 4, 4);
         px(ctx, 5, 3, '#0284c7', 6, 2);
         px(ctx, 7, 2, '#e0f2fe', 2, 2);
+        break;
+      }
+      case 'node_wayfare': {
+        // Emerald fluttering trail pennant & winged boot emblem
+        px(ctx, 3, 2, '#92400e', 2, 12);
+        px(ctx, 2, 13, '#64748b', 4, 2);
+        px(ctx, 5, 3, '#10b981', 8, 5);
+        px(ctx, 6, 4, '#6ee7b7', 5, 2);
+        px(ctx, 12, 4, '#059669', 2, 3);
+        px(ctx, 7, 5, '#fef08a', 2, 1);
+        break;
+      }
+      case 'node_farm': {
+        // Golden wheat stalks sprouting from rich tilled loam
+        px(ctx, 2, 11, '#5c3317', 12, 4);
+        px(ctx, 3, 12, '#3b1f0e', 10, 2);
+        px(ctx, 4, 6, '#22c55e', 2, 6);
+        px(ctx, 7, 4, '#16a34a', 2, 8);
+        px(ctx, 10, 6, '#22c55e', 2, 6);
+        px(ctx, 3, 4, '#facc15', 3, 3);
+        px(ctx, 6, 2, '#fde047', 4, 4);
+        px(ctx, 10, 4, '#facc15', 3, 3);
+        break;
+      }
+      case 'node_ranch': {
+        // Cozy timber fence & fluffy pasture lamb / golden egg basket
+        px(ctx, 2, 11, '#7c4722', 12, 2);
+        px(ctx, 2, 9, '#5c3317', 2, 6);
+        px(ctx, 12, 9, '#5c3317', 2, 6);
+        px(ctx, 4, 5, '#f8fafc', 7, 6);
+        px(ctx, 5, 4, '#ffffff', 5, 2);
+        px(ctx, 3, 6, '#334155', 2, 3);
+        px(ctx, 10, 7, '#fb923c', 3, 3);
         break;
       }
       case 'door_enter': {

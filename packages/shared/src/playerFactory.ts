@@ -494,6 +494,15 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.skills.slayer) parsed.skills.slayer = createInitialSkill();
   if (!parsed.skills.herblore) parsed.skills.herblore = createInitialSkill();
   if (!parsed.skills.runecrafting) parsed.skills.runecrafting = createInitialSkill();
+  if (!parsed.skills.wayfaring) parsed.skills.wayfaring = createInitialSkill();
+  if (!parsed.skills.farming) parsed.skills.farming = createInitialSkill();
+  if (!parsed.skills.ranching) parsed.skills.ranching = createInitialSkill();
+  if (!parsed.farmPlots || typeof parsed.farmPlots !== 'object') {
+    parsed.farmPlots = {};
+  }
+  if (!parsed.ranchPens || typeof parsed.ranchPens !== 'object') {
+    parsed.ranchPens = {};
+  }
   if (isPreWave1SkillingSave && getPlayerJobTier(parsed) >= 1) {
     if (
       parsed.classId === 'ranger' &&
@@ -896,8 +905,13 @@ export function createNewPlayer(
       crafting: createInitialSkill(),
       slayer: createInitialSkill(),
       herblore: createInitialSkill(),
-      runecrafting: createInitialSkill()
+      runecrafting: createInitialSkill(),
+      wayfaring: createInitialSkill(),
+      farming: createInitialSkill(),
+      ranching: createInitialSkill()
     },
+    farmPlots: {},
+    ranchPens: {},
     slayerTask: null,
     slayerPoints: 0,
     slayerStreak: 0,

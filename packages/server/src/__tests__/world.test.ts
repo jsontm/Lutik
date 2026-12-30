@@ -6198,6 +6198,9 @@ describe('Lutik MMORPG Core Systems', () => {
       'herblore',
       'runecrafting',
       'slayer',
+      'wayfaring',
+      'farming',
+      'ranching',
       'combat',
       'defense'
     ];

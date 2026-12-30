@@ -322,6 +322,8 @@ export type ModalId =
   | 'crafting'
   | 'herblore'
   | 'runecrafting'
+  | 'farming'
+  | 'ranching'
   | 'skilling_vendor'
   | 'party'
   | 'guild'
@@ -483,6 +485,10 @@ export interface ModalContext {
   runecraftingAltarName: string;
   fletchingBenchName: string;
   craftingBenchName: string;
+  farmingPlotId: string;
+  farmingPlotName: string;
+  ranchPenId: string;
+  ranchPenName: string;
   showMinimap: boolean;
   minimapScale: number;
   soundEnabled: boolean;
