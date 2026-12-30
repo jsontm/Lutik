@@ -25,7 +25,7 @@ describe('Tier 2 Mobile UX, PWA & Audio Routing', () => {
     expect(html.includes('name="mobile-web-app-capable"')).toBe(true);
 
     const sw = readFileSync(resolve(__dirname, '../../public/sw.js'), 'utf8');
-    expect(sw.includes('lutik-shell-v2')).toBe(true);
+    expect(/lutik-shell-v([2-9]|\d{2,})/.test(sw)).toBe(true);
     expect(sw.includes('isHashedAsset')).toBe(true);
     expect(sw.includes('caches.match(req)')).toBe(true);
   });

@@ -138,19 +138,32 @@ describe('Wave 5 — iOS Native Polish, Jetsam Memory Protection & Touch Ergonom
       expect(pbxproj).toContain('path = PrivacyInfo.xcprivacy;');
     });
 
-    it('configures opaque 1024x1024 RGB AppIcon PNG with zero alpha channel', () => {
-      const iconPath = resolve(iosAppDir, 'Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png');
-      const buf = readFileSync(iconPath);
-      // Verify PNG magic signature
-      expect(buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
-      // IHDR starts at byte 16: width (4 bytes), height (4 bytes), bitDepth (1 byte), colorType (1 byte)
-      const width = buf.readUInt32BE(16);
-      const height = buf.readUInt32BE(20);
-      const colorType = buf.readUInt8(25);
-      expect(width).toBe(1024);
-      expect(height).toBe(1024);
-      // PNG color type 2 = Truecolor RGB (no alpha channel — required by Apple App Store Connect)
-      expect(colorType).toBe(2);
+    it('configures opaque 1024x1024 RGB AppIcon PNG with zero alpha channel and complete Web/PWA favicons', () => {
+      const checkPng = (filePath: string, expectedSize: number) => {
+        const buf = readFileSync(filePath);
+        // Verify PNG magic signature
+        expect(buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
+        const width = buf.readUInt32BE(16);
+        const height = buf.readUInt32BE(20);
+        const colorType = buf.readUInt8(25);
+        expect(width).toBe(expectedSize);
+        expect(height).toBe(expectedSize);
+        // PNG color type 2 = Truecolor RGB (no alpha channel — required by Apple App Store Connect)
+        expect(colorType).toBe(2);
+      };
+
+      checkPng(resolve(iosAppDir, 'Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'), 1024);
+      checkPng(resolve(clientRoot, 'public/icon-512.png'), 512);
+      checkPng(resolve(clientRoot, 'public/icon-192.png'), 192);
+      checkPng(resolve(clientRoot, 'public/apple-touch-icon.png'), 180);
+      checkPng(resolve(clientRoot, 'public/favicon-32x32.png'), 32);
+      checkPng(resolve(clientRoot, 'public/favicon-16x16.png'), 16);
+
+      const ico = readFileSync(resolve(clientRoot, 'public/favicon.ico'));
+      // ICO header: reserved 0x0000, type 0x0001 (icon), count >= 2 sizes
+      expect(ico.readUInt16LE(0)).toBe(0);
+      expect(ico.readUInt16LE(2)).toBe(1);
+      expect(ico.readUInt16LE(4)).toBeGreaterThanOrEqual(2);
     });
 
     it('configures Info.plist, dark LaunchScreen, ambient AVAudioSession, Keyboard config, and non-blocking fonts', () => {
