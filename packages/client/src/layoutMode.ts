@@ -385,3 +385,212 @@ export function computeResourceLabelAlpha(opts: {
   if (opts.distTiles >= fadeOutDist) return 0;
   return (fadeOutDist - opts.distTiles) / (fadeOutDist - fullDist);
 }
+
+export interface CenteredTopHudLane {
+  /** Viewport X pixel where `.hud-center-stack` is centered (`left` paired with `translateX(-50%)`) */
+  centerX: number;
+  /** Maximum width around `centerX` guaranteed clear of both left HUD strip and right minimap */
+  maxWidth: number;
+  /** Left safe boundary in viewport pixels */
+  laneLeft: number;
+  /** Right safe boundary in viewport pixels */
+  laneRight: number;
+}
+
+/**
+ * Places the top HUD stack (`#tutorial-tracker`, target pill, banners) at exact 50% viewport center
+ * whenever it fits between the top-left Menu+HP/MP strip and the top-right minimap.
+ * On narrower landscape phones (or with Dynamic Island / XL minimap), nudges minimally inside
+ * `[laneLeft, laneRight]` and caps `maxWidth` symmetrically around `centerX` so no child ever
+ * overlaps the player vitals or minimap.
+ */
+export function computeCenteredTopHudLane(params: {
+  viewW: number;
+  leftObstructionRight: number;
+  rightObstructionLeft: number;
+  preferredWidth: number;
+  gapPx?: number;
+  minWidth?: number;
+}): CenteredTopHudLane {
+  const { viewW, leftObstructionRight, rightObstructionLeft, preferredWidth } = params;
+  const gap = Math.max(4, params.gapPx ?? 8);
+  const minW = Math.max(120, params.minWidth ?? 160);
+
+  const laneLeft = Math.max(gap, Math.ceil(leftObstructionRight + gap));
+  const laneRight = Math.min(viewW - gap, Math.floor(rightObstructionLeft - gap));
+  const rawLaneWidth = laneRight - laneLeft;
+
+  if (rawLaneWidth <= minW) {
+    const maxWidth = Math.max(120, Math.min(viewW - gap * 2, Math.max(rawLaneWidth, minW)));
+    const rawCenter = (laneLeft + laneRight) / 2;
+    const centerX = Math.round(
+      Math.max(gap + maxWidth / 2, Math.min(viewW - gap - maxWidth / 2, rawCenter))
+    );
+    return {
+      centerX,
+      maxWidth: Math.round(maxWidth),
+      laneLeft,
+      laneRight
+    };
+  }
+
+  const boxWidth = Math.min(preferredWidth, rawLaneWidth);
+  const idealLeft = (viewW - boxWidth) / 2;
+  const clampedLeft = Math.max(laneLeft, Math.min(laneRight - boxWidth, idealLeft));
+  const centerX = Math.round(clampedLeft + boxWidth / 2);
+  // Symmetric max width around centerX guarantees every child inside `.hud-center-stack`
+  // stays cleanly inside `[laneLeft, laneRight]` with zero corner overlap even on odd pixel widths.
+  const symmetricLimit = Math.floor(2 * Math.min(centerX - laneLeft, laneRight - centerX));
+  const maxWidth = Math.max(120, Math.min(rawLaneWidth, symmetricLimit));
+
+  return {
+    centerX,
+    maxWidth: Math.round(maxWidth),
+    laneLeft,
+    laneRight
+  };
+}
+
+export interface SafeViewportInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface FloatingBoxAnchor {
+  xRatio: number;
+  yRatio: number;
+  anchorX: 'left' | 'right';
+  anchorY: 'top' | 'bottom';
+}
+
+export function computeClampedFloatingBox(params: {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  viewW: number;
+  viewH: number;
+  insets?: Partial<SafeViewportInsets>;
+  padPx?: number;
+}): { left: number; top: number } {
+  const pad = Math.max(0, params.padPx ?? 6);
+  const safeLeft = Math.max(0, params.insets?.left ?? 0);
+  const safeRight = Math.max(0, params.insets?.right ?? 0);
+  const safeTop = Math.max(0, params.insets?.top ?? 0);
+  const safeBottom = Math.max(0, params.insets?.bottom ?? 0);
+
+  const minLeft = pad + safeLeft;
+  const minTop = pad + safeTop;
+  const maxLeft = Math.max(minLeft, params.viewW - params.width - pad - safeRight);
+  const maxTop = Math.max(minTop, params.viewH - params.height - pad - safeBottom);
+
+  return {
+    left: Math.round(Math.max(minLeft, Math.min(maxLeft, params.left))),
+    top: Math.round(Math.max(minTop, Math.min(maxTop, params.top)))
+  };
+}
+
+export function encodeFloatingBoxAnchor(params: {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  viewW: number;
+  viewH: number;
+  insets?: Partial<SafeViewportInsets>;
+  padPx?: number;
+}): FloatingBoxAnchor {
+  const pad = Math.max(0, params.padPx ?? 6);
+  const safeLeft = Math.max(0, params.insets?.left ?? 0);
+  const safeRight = Math.max(0, params.insets?.right ?? 0);
+  const safeTop = Math.max(0, params.insets?.top ?? 0);
+  const safeBottom = Math.max(0, params.insets?.bottom ?? 0);
+
+  const minLeft = pad + safeLeft;
+  const minTop = pad + safeTop;
+  const maxLeft = Math.max(minLeft, params.viewW - params.width - pad - safeRight);
+  const maxTop = Math.max(minTop, params.viewH - params.height - pad - safeBottom);
+  const spanX = Math.max(0, maxLeft - minLeft);
+  const spanY = Math.max(0, maxTop - minTop);
+
+  const clamped = computeClampedFloatingBox(params);
+  const xRatio = spanX > 0 ? Math.max(0, Math.min(1, (clamped.left - minLeft) / spanX)) : 0;
+  const yRatio = spanY > 0 ? Math.max(0, Math.min(1, (clamped.top - minTop) / spanY)) : 0;
+
+  return {
+    xRatio: Number(xRatio.toFixed(4)),
+    yRatio: Number(yRatio.toFixed(4)),
+    anchorX: clamped.left + params.width * 0.5 > params.viewW * 0.5 ? 'right' : 'left',
+    anchorY: clamped.top + params.height * 0.5 > params.viewH * 0.5 ? 'bottom' : 'top'
+  };
+}
+
+export function projectFloatingBoxFromAnchor(params: {
+  anchor: FloatingBoxAnchor;
+  width: number;
+  height: number;
+  viewW: number;
+  viewH: number;
+  insets?: Partial<SafeViewportInsets>;
+  padPx?: number;
+}): { left: number; top: number } {
+  const pad = Math.max(0, params.padPx ?? 6);
+  const safeLeft = Math.max(0, params.insets?.left ?? 0);
+  const safeRight = Math.max(0, params.insets?.right ?? 0);
+  const safeTop = Math.max(0, params.insets?.top ?? 0);
+  const safeBottom = Math.max(0, params.insets?.bottom ?? 0);
+
+  const minLeft = pad + safeLeft;
+  const minTop = pad + safeTop;
+  const maxLeft = Math.max(minLeft, params.viewW - params.width - pad - safeRight);
+  const maxTop = Math.max(minTop, params.viewH - params.height - pad - safeBottom);
+  const rx = Number.isFinite(params.anchor.xRatio) ? Math.max(0, Math.min(1, params.anchor.xRatio)) : 0;
+  const ry = Number.isFinite(params.anchor.yRatio) ? Math.max(0, Math.min(1, params.anchor.yRatio)) : 0;
+
+  return {
+    left: Math.round(minLeft + rx * (maxLeft - minLeft)),
+    top: Math.round(minTop + ry * (maxTop - minTop))
+  };
+}
+
+/**
+ * Keeps a dragged HUD box intuitively anchored when its size changes (e.g. expanding/collapsing
+ * `#hud-chat-box`): boxes docked in the bottom half grow upward and collapse back down; boxes in
+ * the right half grow leftward; always strictly clamped inside the safe viewport.
+ */
+export function repositionFloatingBoxOnSizeChange(params: {
+  prevLeft: number;
+  prevTop: number;
+  prevWidth: number;
+  prevHeight: number;
+  nextWidth: number;
+  nextHeight: number;
+  anchorX: 'left' | 'right';
+  anchorY: 'top' | 'bottom';
+  viewW: number;
+  viewH: number;
+  insets?: Partial<SafeViewportInsets>;
+  padPx?: number;
+}): { left: number; top: number } {
+  const rawLeft =
+    params.anchorX === 'right'
+      ? params.prevLeft + params.prevWidth - params.nextWidth
+      : params.prevLeft;
+  const rawTop =
+    params.anchorY === 'bottom'
+      ? params.prevTop + params.prevHeight - params.nextHeight
+      : params.prevTop;
+  return computeClampedFloatingBox({
+    left: rawLeft,
+    top: rawTop,
+    width: params.nextWidth,
+    height: params.nextHeight,
+    viewW: params.viewW,
+    viewH: params.viewH,
+    insets: params.insets,
+    padPx: params.padPx
+  });
+}
+

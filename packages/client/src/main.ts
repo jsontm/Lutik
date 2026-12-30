@@ -148,7 +148,20 @@ import { getCharacterSprite } from './characterSprites';
 import { bindNativeAppLifecycle, hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
-import { computeXpGainDelta, readDeviceEnvSnapshot, resolveLayoutMode, type HudLayoutPref } from './layoutMode';
+import {
+  computeCenteredTopHudLane,
+  computeClampedFloatingBox,
+  computeFixedMinimapBox,
+  computeXpGainDelta,
+  encodeFloatingBoxAnchor,
+  projectFloatingBoxFromAnchor,
+  readDeviceEnvSnapshot,
+  repositionFloatingBoxOnSizeChange,
+  resolveLayoutMode,
+  type FloatingBoxAnchor,
+  type HudLayoutPref,
+  type SafeViewportInsets
+} from './layoutMode';
 import { initMobileViewportController } from './mobileViewport';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
 import { music } from './music';
@@ -448,6 +461,7 @@ function syncLobbyMinimapControls(): void {
 function setShowMinimapPref(enabled: boolean): void {
   renderer.showMinimap = enabled;
   syncLobbyMinimapControls();
+  syncHudCenterStackLayout();
   try {
     window.localStorage.setItem(SHOW_MINIMAP_STORAGE_KEY, enabled ? 'true' : 'false');
   } catch {
@@ -459,6 +473,7 @@ function setMinimapScalePref(scale: number): void {
   const clamped = clampMinimapScale(scale);
   renderer.minimapScale = clamped;
   syncLobbyMinimapControls();
+  syncHudCenterStackLayout();
   try {
     window.localStorage.setItem(MINIMAP_SCALE_STORAGE_KEY, String(clamped));
   } catch {
@@ -1109,7 +1124,81 @@ const partySidebar = document.getElementById('party-sidebar')!;
 const hudBuffs = document.getElementById('hud-buffs')!;
 const buffPopover = document.getElementById('buff-popover')!;
 const hudTop = document.getElementById('hud-top')!;
+const hudTopRow = hudTop.querySelector<HTMLElement>('.hud-top-row')!;
 const hudCenterStack = hudTop.querySelector<HTMLElement>('.hud-center-stack')!;
+
+function readSafeViewportInsets(): SafeViewportInsets {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { top: 0, right: 0, bottom: 0, left: 0 };
+  }
+  try {
+    const cs = window.getComputedStyle(document.documentElement);
+    const parseInset = (prop: string): number => {
+      const v = parseFloat(cs.getPropertyValue(prop).trim());
+      return Number.isFinite(v) && v > 0 ? v : 0;
+    };
+    return {
+      top: parseInset('--safe-top'),
+      right: parseInset('--safe-right'),
+      bottom: parseInset('--safe-bottom'),
+      left: parseInset('--safe-left')
+    };
+  } catch {
+    return { top: 0, right: 0, bottom: 0, left: 0 };
+  }
+}
+
+function syncHudCenterStackLayout(): void {
+  if (!hudTopRow || !hudCenterStack || gameScreen.hidden) return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const isPortraitPhone = vw <= 520 && vh > vw;
+  if (isPortraitPhone) {
+    hudCenterStack.style.removeProperty('--hud-center-x');
+    hudCenterStack.style.removeProperty('--hud-center-max-w');
+    return;
+  }
+
+  const insets = readSafeViewportInsets();
+  let leftObstructionRight = 0;
+  for (const child of Array.from(hudTopRow.children)) {
+    const el = child as HTMLElement;
+    if (el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.right > leftObstructionRight) {
+      leftObstructionRight = r.right;
+    }
+  }
+  if (leftObstructionRight <= 0) {
+    leftObstructionRight = (vh <= 500 ? 248 : 302) + insets.left;
+  }
+
+  const isCompactLandscape = vh <= 500;
+  const isTablet = vw >= 768 && !isCompactLandscape;
+  const pad = isTablet ? 14 : 8;
+  let rightObstructionLeft = vw - insets.right - pad;
+  if (renderer.showMinimap) {
+    const radarBox = computeFixedMinimapBox(vw, vh, renderer.minimapScale);
+    const hasSideGutter = !isTablet || (vw - 680) / 2 >= radarBox.width + pad + 6;
+    if (hasSideGutter) {
+      const minimapX0 = isTablet
+        ? Math.max(pad, vw - radarBox.width - pad)
+        : Math.max(pad, vw - radarBox.width - (insets.right + pad));
+      rightObstructionLeft = minimapX0 - 3;
+    }
+  }
+
+  const preferredWidth = lastCompactPhoneMode ? 276 : 304;
+  const lane = computeCenteredTopHudLane({
+    viewW: vw,
+    leftObstructionRight,
+    rightObstructionLeft,
+    preferredWidth,
+    gapPx: 8
+  });
+  hudCenterStack.style.setProperty('--hud-center-x', `${lane.centerX}px`);
+  hudCenterStack.style.setProperty('--hud-center-max-w', `${lane.maxWidth}px`);
+}
 const inviteBanner = document.getElementById('invite-banner')!;
 const readyCheckBanner = document.getElementById('ready-check-banner')!;
 const duelBanner = document.getElementById('duel-banner')!;
@@ -1972,6 +2061,8 @@ const hpPotCount = document.getElementById('hp-pot-count')!;
 const mpPotCount = document.getElementById('mp-pot-count')!;
 const pinnedQuestHud = document.getElementById('pinned-quest-hud')!;
 const hudChatBox = document.getElementById('hud-chat-box')!;
+const hudChatHeader = hudChatBox.querySelector<HTMLElement>('.hud-chat-header')!;
+const hudChatDragHandle = document.getElementById('hud-chat-drag-handle');
 const btnHudChatToggle = document.getElementById('btn-hud-chat-toggle') as HTMLButtonElement;
 const btnHudChatPopout = document.getElementById('btn-hud-chat-popout') as HTMLButtonElement;
 const hudChatUnreadEl = document.getElementById('hud-chat-unread')!;
@@ -1986,6 +2077,7 @@ const btnHudChatEmotes = document.getElementById('btn-hud-chat-emotes') as HTMLB
 const hudChatEmoteIcon = document.getElementById('hud-chat-emote-icon') as HTMLImageElement;
 
 const HUD_CHAT_COLLAPSED_STORAGE_KEY = 'lutik.hud.chatCollapsed';
+const HUD_CHAT_POS_STORAGE_KEY = 'lutik.hud.chatPos';
 const HUD_QUEST_TRACKER_COLLAPSED_STORAGE_KEY = 'lutik.hud.questTrackerCollapsed';
 let lastPinnedQuestSig = '';
 let questTrackerCollapsed = (() => {
@@ -2015,16 +2107,193 @@ let hudChatChannel: 'global' | 'party' | 'guild' = 'global';
 let hudChatEmoteOpen = false;
 let lastHudChatSig = '';
 
+function readSavedHudChatAnchor(): FloatingBoxAnchor | null {
+  try {
+    const raw = window.localStorage.getItem(HUD_CHAT_POS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<FloatingBoxAnchor> | null;
+    if (
+      !parsed ||
+      typeof parsed.xRatio !== 'number' ||
+      !Number.isFinite(parsed.xRatio) ||
+      typeof parsed.yRatio !== 'number' ||
+      !Number.isFinite(parsed.yRatio)
+    ) {
+      return null;
+    }
+    return {
+      xRatio: Math.max(0, Math.min(1, parsed.xRatio)),
+      yRatio: Math.max(0, Math.min(1, parsed.yRatio)),
+      anchorX: parsed.anchorX === 'right' ? 'right' : 'left',
+      anchorY: parsed.anchorY === 'top' ? 'top' : 'bottom'
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedHudChatAnchor(anchor: FloatingBoxAnchor | null): void {
+  try {
+    if (!anchor) {
+      window.localStorage.removeItem(HUD_CHAT_POS_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(HUD_CHAT_POS_STORAGE_KEY, JSON.stringify(anchor));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let hudChatAnchor: FloatingBoxAnchor | null = readSavedHudChatAnchor();
+let hudChatDragState: {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  offsetX: number;
+  offsetY: number;
+  initialLeft: number;
+  initialTop: number;
+  startedOnHandle: boolean;
+  active: boolean;
+} | null = null;
+let suppressHudChatToggleClickUntil = 0;
+let lastHudChatHandleTapAt = 0;
+
+function syncHudChatEmoteDirection(): void {
+  if (gameScreen.hidden) return;
+  const rect = hudChatBox.getBoundingClientRect();
+  hudChatBox.classList.toggle('is-emote-below', rect.top > 0 && rect.top < 168);
+}
+
+function applyHudChatPosition(left: number, top: number, persist: boolean): void {
+  hudChatBox.classList.add('is-dragged');
+  const rect = hudChatBox.getBoundingClientRect();
+  const w = Math.max(96, rect.width || (hudChatCollapsed ? 116 : 272));
+  const h = Math.max(24, rect.height || (hudChatCollapsed ? 28 : 132));
+  const insets = readSafeViewportInsets();
+  const clamped = computeClampedFloatingBox({
+    left,
+    top,
+    width: w,
+    height: h,
+    viewW: window.innerWidth,
+    viewH: window.innerHeight,
+    insets,
+    padPx: 6
+  });
+  hudChatBox.style.left = `${clamped.left}px`;
+  hudChatBox.style.top = `${clamped.top}px`;
+  syncHudChatEmoteDirection();
+  if (persist) {
+    hudChatAnchor = encodeFloatingBoxAnchor({
+      left: clamped.left,
+      top: clamped.top,
+      width: w,
+      height: h,
+      viewW: window.innerWidth,
+      viewH: window.innerHeight,
+      insets,
+      padPx: 6
+    });
+    writeSavedHudChatAnchor(hudChatAnchor);
+  }
+}
+
+function clampHudChatBoxToViewport(): void {
+  if (!hudChatAnchor || gameScreen.hidden) return;
+  hudChatBox.classList.add('is-dragged');
+  const rect = hudChatBox.getBoundingClientRect();
+  const w = Math.max(96, rect.width || (hudChatCollapsed ? 116 : 272));
+  const h = Math.max(24, rect.height || (hudChatCollapsed ? 28 : 132));
+  const pos = projectFloatingBoxFromAnchor({
+    anchor: hudChatAnchor,
+    width: w,
+    height: h,
+    viewW: window.innerWidth,
+    viewH: window.innerHeight,
+    insets: readSafeViewportInsets(),
+    padPx: 6
+  });
+  hudChatBox.style.left = `${pos.left}px`;
+  hudChatBox.style.top = `${pos.top}px`;
+  syncHudChatEmoteDirection();
+}
+
+function resetHudChatPosition(withFeedback = true): void {
+  hudChatAnchor = null;
+  hudChatDragState = null;
+  hudChatBox.classList.remove('is-dragged', 'is-dragging', 'is-emote-below');
+  hudChatBox.style.left = '';
+  hudChatBox.style.top = '';
+  writeSavedHudChatAnchor(null);
+  if (withFeedback) {
+    hapticTap(false);
+    showToast('Chat box reset to default position.', 'info');
+  }
+}
+
 hudChatEmoteIcon.src = getEmoteSpriteDataUrl('cheer', 0);
 
 function setHudChatEmoteOpen(open: boolean): void {
   hudChatEmoteOpen = open;
+  if (open) {
+    syncHudChatEmoteDirection();
+  }
   hudChatEmoteTray.hidden = !open;
   btnHudChatEmotes.setAttribute('aria-expanded', String(open));
   btnHudChatEmotes.classList.toggle('is-active', open);
 }
 
+function reanchorHudChatAfterSizeChange(
+  prevRect: DOMRect,
+  prevAnchor: FloatingBoxAnchor
+): void {
+  if (gameScreen.hidden || prevRect.width <= 0) return;
+  const nextRect = hudChatBox.getBoundingClientRect();
+  const nextW = Math.max(96, nextRect.width || (hudChatCollapsed ? 116 : 272));
+  const nextH = Math.max(24, nextRect.height || (hudChatCollapsed ? 28 : 132));
+  const insets = readSafeViewportInsets();
+  const nextPos = repositionFloatingBoxOnSizeChange({
+    prevLeft: prevRect.left,
+    prevTop: prevRect.top,
+    prevWidth: prevRect.width,
+    prevHeight: prevRect.height,
+    nextWidth: nextW,
+    nextHeight: nextH,
+    anchorX: prevAnchor.anchorX,
+    anchorY: prevAnchor.anchorY,
+    viewW: window.innerWidth,
+    viewH: window.innerHeight,
+    insets,
+    padPx: 6
+  });
+  hudChatBox.classList.add('is-dragged');
+  hudChatBox.style.left = `${nextPos.left}px`;
+  hudChatBox.style.top = `${nextPos.top}px`;
+  const encoded = encodeFloatingBoxAnchor({
+    left: nextPos.left,
+    top: nextPos.top,
+    width: nextW,
+    height: nextH,
+    viewW: window.innerWidth,
+    viewH: window.innerHeight,
+    insets,
+    padPx: 6
+  });
+  hudChatAnchor = {
+    xRatio: encoded.xRatio,
+    yRatio: encoded.yRatio,
+    anchorX: prevAnchor.anchorX,
+    anchorY: prevAnchor.anchorY
+  };
+  writeSavedHudChatAnchor(hudChatAnchor);
+  syncHudChatEmoteDirection();
+}
+
 function setHudChatCollapsed(collapsed: boolean): void {
+  const prevRect =
+    hudChatAnchor && !gameScreen.hidden ? hudChatBox.getBoundingClientRect() : null;
+  const prevAnchor = hudChatAnchor;
   hudChatCollapsed = collapsed;
   if (!collapsed) {
     hudChatUnread = 0;
@@ -2036,7 +2305,10 @@ function setHudChatCollapsed(collapsed: boolean): void {
   } catch {
     // ignore storage errors
   }
-  renderHudChatBox(true);
+  renderHudChatBox(true, true);
+  if (prevAnchor && prevRect) {
+    reanchorHudChatAfterSizeChange(prevRect, prevAnchor);
+  }
 }
 
 function getAvailableHudChatChannels(): Array<'global' | 'party' | 'guild'> {
@@ -2146,17 +2418,28 @@ function blockPlayerAndPurge(targetName: string): void {
   network.send({ type: 'player_block', targetName: cleaned });
 }
 
-function renderHudChatBox(force = false): void {
+function renderHudChatBox(force = false, skipReanchor = false): void {
   syncHudChatChannelBtn();
   const recent = chatLog.slice(-5);
   const sig = `${hudChatCollapsed ? '1' : '0'}|${hudChatUnread}|${hudChatChannel}|${recent.map((m) => m.id).join(',')}`;
   if (!force && sig === lastHudChatSig) return;
   lastHudChatSig = sig;
 
+  const shouldReanchor =
+    !skipReanchor &&
+    Boolean(hudChatAnchor) &&
+    !gameScreen.hidden &&
+    !hudChatCollapsed &&
+    !hudChatDragState?.active;
+  const prevRect = shouldReanchor ? hudChatBox.getBoundingClientRect() : null;
+  const prevAnchor = shouldReanchor ? hudChatAnchor : null;
+
   hudChatBox.classList.toggle('is-collapsed', hudChatCollapsed);
   hudChatBody.hidden = hudChatCollapsed;
   btnHudChatToggle.setAttribute('aria-expanded', String(!hudChatCollapsed));
-  btnHudChatToggle.title = hudChatCollapsed ? 'Expand chat' : 'Minimize chat';
+  btnHudChatToggle.title = hudChatCollapsed
+    ? 'Expand chat (drag bar to move)'
+    : 'Minimize chat (drag bar to move)';
   hudChatChevron.textContent = hudChatCollapsed ? '▸' : '▾';
   hudChatUnreadEl.hidden = !hudChatCollapsed || hudChatUnread <= 0;
   if (hudChatUnread > 0) {
@@ -2168,6 +2451,9 @@ function renderHudChatBox(force = false): void {
   if (recent.length === 0) {
     hudChatMessages.innerHTML =
       '<div class="hud-chat-empty">Realm chat ready — type below or tap an emote!</div>';
+    if (prevRect && prevAnchor) {
+      reanchorHudChatAfterSizeChange(prevRect, prevAnchor);
+    }
     return;
   }
 
@@ -2215,6 +2501,9 @@ function renderHudChatBox(force = false): void {
     .join('');
 
   hudChatMessages.scrollTop = hudChatMessages.scrollHeight;
+  if (prevRect && prevAnchor) {
+    reanchorHudChatAfterSizeChange(prevRect, prevAnchor);
+  }
   hudChatMessages.querySelectorAll<HTMLButtonElement>('[data-hud-reply]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const who = btn.dataset.hudReply;
@@ -2262,8 +2551,109 @@ btnHudUnmount.addEventListener('click', (ev) => {
   hapticTap(false);
 });
 
+hudChatBox.addEventListener('pointerdown', (ev) => {
+  ev.stopPropagation();
+});
+
+hudChatHeader.addEventListener('pointerdown', (ev) => {
+  ev.stopPropagation();
+  if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+  const target = ev.target as HTMLElement | null;
+  if (!target || target.closest('#btn-hud-chat-popout')) return;
+
+  const rect = hudChatBox.getBoundingClientRect();
+  hudChatDragState = {
+    pointerId: ev.pointerId,
+    startX: ev.clientX,
+    startY: ev.clientY,
+    offsetX: ev.clientX - rect.left,
+    offsetY: ev.clientY - rect.top,
+    initialLeft: Math.round(rect.left),
+    initialTop: Math.round(rect.top),
+    startedOnHandle: Boolean(target.closest('[data-hud-chat-drag-handle]')),
+    active: false
+  };
+});
+
+window.addEventListener('pointermove', (ev) => {
+  if (!hudChatDragState || ev.pointerId !== hudChatDragState.pointerId) return;
+  if (!hudChatDragState.active) {
+    const movedDist = Math.hypot(
+      ev.clientX - hudChatDragState.startX,
+      ev.clientY - hudChatDragState.startY
+    );
+    if (movedDist < 6) return;
+    hudChatDragState.active = true;
+    hudChatBox.classList.add('is-dragged', 'is-dragging');
+    hudChatBox.style.left = `${hudChatDragState.initialLeft}px`;
+    hudChatBox.style.top = `${hudChatDragState.initialTop}px`;
+    try {
+      hudChatHeader.setPointerCapture?.(ev.pointerId);
+    } catch {
+      // Ignore synthetic pointer events without capture support
+    }
+  }
+  applyHudChatPosition(
+    ev.clientX - hudChatDragState.offsetX,
+    ev.clientY - hudChatDragState.offsetY,
+    false
+  );
+});
+
+const finishHudChatDrag = (ev: PointerEvent): void => {
+  if (!hudChatDragState || ev.pointerId !== hudChatDragState.pointerId) return;
+  const state = hudChatDragState;
+  hudChatDragState = null;
+  if (state.active) {
+    hudChatBox.classList.remove('is-dragging');
+    suppressHudChatToggleClickUntil = performance.now() + 260;
+    const rect = hudChatBox.getBoundingClientRect();
+    applyHudChatPosition(rect.left, rect.top, true);
+    try {
+      if (hudChatHeader.hasPointerCapture?.(ev.pointerId)) {
+        hudChatHeader.releasePointerCapture(ev.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+    return;
+  }
+  // Support quick touch/pen double-tap on the 6-dot grip to snap chat back to default dock
+  if (state.startedOnHandle && ev.pointerType !== 'mouse') {
+    const now = performance.now();
+    if (now - lastHudChatHandleTapAt <= 360 && hudChatAnchor) {
+      lastHudChatHandleTapAt = 0;
+      resetHudChatPosition(true);
+    } else {
+      lastHudChatHandleTapAt = now;
+    }
+  }
+};
+window.addEventListener('pointerup', finishHudChatDrag);
+window.addEventListener('pointercancel', finishHudChatDrag);
+
+hudChatHeader.addEventListener('dblclick', (ev) => {
+  const target = ev.target as HTMLElement | null;
+  if (!target || !target.closest('[data-hud-chat-drag-handle]')) return;
+  if (!hudChatAnchor) return;
+  ev.stopPropagation();
+  resetHudChatPosition(true);
+});
+
+hudChatDragHandle?.addEventListener('keydown', (ev) => {
+  if ((ev.key === 'Enter' || ev.key === ' ') && hudChatAnchor) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    resetHudChatPosition(true);
+  }
+});
+
 btnHudChatToggle.addEventListener('click', (ev) => {
   ev.stopPropagation();
+  if (performance.now() < suppressHudChatToggleClickUntil) {
+    ev.preventDefault();
+    return;
+  }
   setHudChatCollapsed(!hudChatCollapsed);
   hapticTap(false);
 });
@@ -4259,6 +4649,12 @@ network.subscribe((msg: ServerMessage) => {
       prefetchHeavyModalPanels();
       resetXpHudTracking(msg.player);
       updateHud();
+      syncHudCenterStackLayout();
+      clampHudChatBoxToViewport();
+      window.requestAnimationFrame(() => {
+        syncHudCenterStackLayout();
+        clampHudChatBoxToViewport();
+      });
       updateDeathRecapOverlay();
       const isUntouchedStarfallHero =
         msg.map.id === TUTORIAL_ISLAND_ZONE_ID &&
@@ -5931,6 +6327,8 @@ function syncCompactPhoneMode(): void {
       updateHud();
     }
     syncQuestTrackerLayoutOffset();
+    syncHudCenterStackLayout();
+    clampHudChatBoxToViewport();
   }
 }
 
@@ -7023,6 +7421,8 @@ function arrangeCharAndBagPhoneLandscape(): void {
 }
 
 function clampAllFloatingSurfacesToViewport(): void {
+  syncHudCenterStackLayout();
+  clampHudChatBoxToViewport();
   if (isMenuDockOpen && menuDockCustomPos) {
     applyClampedMenuDockPos(menuDockCustomPos.x, menuDockCustomPos.y);
   }
@@ -9400,7 +9800,11 @@ function updateHud(): void {
     lastKnownMountId = curMountId;
   }
   btnAutoAttack.classList.toggle('is-mounted-locked', Boolean(curMountId));
+  const unmountHiddenChanged = btnHudUnmount.hidden !== !curMountId;
   btnHudUnmount.hidden = !curMountId;
+  if (unmountHiddenChanged) {
+    syncHudCenterStackLayout();
+  }
   if (curMountId) {
     if (btnHudUnmount.dataset.mountId !== curMountId) {
       btnHudUnmount.dataset.mountId = curMountId;

@@ -683,16 +683,29 @@
         <!-- Party Member Sidebar -->
         <aside id="party-sidebar" class="party-sidebar" hidden></aside>
 
-        <!-- Persistent Always-Available Translucent Chat Box (Collapsible like Party List) -->
+        <!-- Persistent Always-Available Translucent Chat Box (Collapsible & Moveable) -->
         <section id="hud-chat-box" class="hud-chat-box" aria-label="Realm Chat">
-          <div class="hud-chat-header">
+          <div class="hud-chat-header" data-hud-chat-drag-zone>
+            <span
+              id="hud-chat-drag-handle"
+              class="hud-chat-drag-handle"
+              data-hud-chat-drag-handle
+              role="button"
+              tabindex="0"
+              aria-label="Drag to move chat (double-tap to reset)"
+              title="Drag to move chat • Double-click to reset"
+            >
+              <span class="hud-chat-drag-dots" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </span>
+            </span>
             <button
               id="btn-hud-chat-toggle"
               class="hud-chat-toggle"
               type="button"
               aria-expanded="true"
               aria-controls="hud-chat-body"
-              title="Minimize chat"
+              title="Minimize chat (drag bar to move)"
             >
               <span class="hud-chat-title"><img class="px-icon px-icon-sm" data-px-icon="chat" alt="" draggable="false" /> Chat</span>
               <span id="hud-chat-unread" class="hud-chat-unread" hidden>0</span>

@@ -222,11 +222,13 @@ describe('Wave 5 — iOS Native Polish, Jetsam Memory Protection & Touch Ergonom
       expect(mainTs).toContain('window.innerWidth <= 520 && window.innerHeight > window.innerWidth');
     });
 
-    it('defines virtual keyboard lift, 16px coarse inputs, 44pt transparent hitboxes, and landscape safe-left clearance', () => {
+    it('defines virtual keyboard lift, 16px coarse inputs, 44pt transparent hitboxes, and centered landscape safe-area clearance', () => {
       const css = readFileSync(resolve(srcRoot, 'style.css'), 'utf8');
       expect(css).toContain('--keyboard-inset: 0px;');
       expect(css).toContain('body.keyboard-open #game-screen .hud-chat-box');
-      expect(css).toContain('left: calc(clamp(304px, 39vw, 346px) + var(--safe-left));');
+      expect(css).toContain('top: auto !important;');
+      expect(css).toContain('left: var(--hud-center-x, 50%);');
+      expect(css).toContain('max-width: var(--hud-center-max-w, calc(100vw - 260px - var(--safe-left) - var(--safe-right)));');
       expect(css).toContain('@media (pointer: coarse)');
       expect(css).toContain('font-size: 16px;');
       expect(css).toContain('min-width: 44px;');

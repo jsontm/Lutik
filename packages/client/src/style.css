@@ -4232,13 +4232,15 @@ button {
     gap: 7px;
   }
 
-  /* Pin Target Pill & Compact PQ Strip cleanly into the open top-center lane */
+  /* Pin Target Pill, Tutorial Helper & Compact PQ Strip cleanly dead-center in top open lane */
   .hud-center-stack {
     position: fixed;
     top: calc(8px + var(--safe-top));
-    left: calc(296px + var(--safe-left));
-    right: calc(158px + var(--safe-right));
-    max-width: none;
+    left: var(--hud-center-x, 50%);
+    right: auto;
+    transform: translateX(-50%);
+    width: auto;
+    max-width: var(--hud-center-max-w, min(340px, calc(100vw - 470px)));
     align-items: center;
   }
 
@@ -4322,11 +4324,11 @@ button {
   }
 
   .hud-center-stack {
-    left: 50%;
+    left: var(--hud-center-x, 50%);
     right: auto;
     transform: translateX(-50%);
     width: auto;
-    max-width: min(360px, calc(100vw - 610px));
+    max-width: var(--hud-center-max-w, min(360px, calc(100vw - 610px)));
   }
 }
 
@@ -4498,7 +4500,7 @@ button {
 
   .hud-center-stack {
     align-self: flex-start;
-    max-width: calc(100vw - 116px);
+    max-width: calc(100vw - 132px - var(--safe-left) - var(--safe-right));
   }
 
   .party-sidebar {
@@ -4857,15 +4859,16 @@ button {
     padding: 9px 10px;
   }
 
-  /* Mathematically clear of BOTH top-left Player+Feel strip (<=310px + safe-left notch/Dynamic Island) AND top-right Minimap (>=vw-120px) */
+  /* Centered top lane dynamically bounded between top-left Menu+HP/MP strip and top-right Minimap */
   .hud-center-stack {
     position: fixed;
     top: calc(4px + var(--safe-top));
-    left: calc(clamp(304px, 39vw, 346px) + var(--safe-left));
-    right: calc(122px + var(--safe-right));
-    transform: none;
+    left: var(--hud-center-x, 50%);
+    right: auto;
+    transform: translateX(-50%);
     align-items: center;
-    max-width: none;
+    width: auto;
+    max-width: var(--hud-center-max-w, calc(100vw - 260px - var(--safe-left) - var(--safe-right)));
     z-index: 21;
   }
 
@@ -15488,7 +15491,25 @@ button {
     0 3px 12px rgba(0, 0, 0, 0.44),
     inset 0 1px 0 rgba(255, 230, 174, 0.12);
   pointer-events: auto;
-  transition: width 0.14s ease, background 0.14s ease;
+  transition: width 0.14s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+#game-screen .hud-chat-box.is-dragged {
+  z-index: 24;
+  right: auto;
+  bottom: auto;
+}
+
+#game-screen .hud-chat-box.is-dragging {
+  z-index: 26;
+  border-color: rgba(253, 224, 71, 0.92);
+  background: rgba(18, 14, 11, 0.86);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.62),
+    0 0 0 2px rgba(250, 204, 21, 0.24);
+  transition: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .hud-chat-box:focus-within {
@@ -15508,10 +15529,56 @@ button {
   gap: 2px;
   padding: 2px 3px;
   border-bottom: 1px solid rgba(164, 136, 94, 0.24);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .hud-chat-box.is-collapsed .hud-chat-header {
   border-bottom: none;
+}
+
+.hud-chat-drag-handle {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.hud-chat-drag-handle:hover,
+.hud-chat-box.is-dragging .hud-chat-drag-handle {
+  opacity: 1;
+  background: rgba(250, 204, 21, 0.14);
+}
+
+.hud-chat-drag-handle:active,
+.hud-chat-box.is-dragging .hud-chat-drag-handle,
+.hud-chat-box.is-dragging .hud-chat-toggle {
+  cursor: grabbing;
+}
+
+.hud-chat-drag-dots {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 2px);
+  gap: 2px;
+  pointer-events: none;
+}
+
+.hud-chat-drag-dots span {
+  width: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: #fde68a;
+  display: block;
 }
 
 .hud-chat-toggle {
@@ -15519,7 +15586,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 6px;
+  padding: 2px 5px;
   border-radius: 3px;
   border: none;
   background: transparent;
@@ -15527,7 +15594,7 @@ button {
   font-size: 0.65rem;
   font-weight: 700;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
 }
 
@@ -15720,6 +15787,11 @@ button {
     0 8px 22px rgba(0, 0, 0, 0.72);
 }
 
+.hud-chat-box.is-emote-below .hud-chat-emote-tray {
+  bottom: auto;
+  top: calc(100% + 5px);
+}
+
 .hud-emote-mini-btn {
   --emote-accent: #facc15;
   display: flex;
@@ -15753,15 +15825,18 @@ button {
 
 /* Responsive Persistent Chat Box Positioning (clear of left joystick & right combat fan) */
 @media (max-height: 500px) {
-  .hud-chat-box {
+  .hud-chat-box:not(.is-dragged) {
     left: calc(134px + var(--safe-left));
     bottom: calc(8px + var(--safe-bottom));
+  }
+
+  .hud-chat-box {
     width: min(272px, calc(100vw - 420px));
   }
 
   .hud-chat-box.is-collapsed {
     width: auto;
-    min-width: 98px;
+    min-width: 108px;
     touch-action: none;
   }
 
@@ -15784,15 +15859,18 @@ button {
 }
 
 @media (max-width: 520px) {
-  .hud-chat-box {
+  .hud-chat-box:not(.is-dragged) {
     left: calc(8px + var(--safe-left));
     bottom: calc(166px + var(--safe-bottom));
+  }
+
+  .hud-chat-box {
     width: min(232px, calc(100vw - 140px));
   }
 
   .hud-chat-box.is-collapsed {
     width: auto;
-    min-width: 96px;
+    min-width: 106px;
   }
 
   .hud-chat-messages {
@@ -16513,11 +16591,11 @@ button {
 #game-screen.is-tablet-touch .hud-center-stack {
   position: fixed;
   top: calc(6px + var(--safe-top));
-  left: 50%;
+  left: var(--hud-center-x, 50%);
   right: auto;
   transform: translateX(-50%);
   width: auto;
-  max-width: min(320px, calc(100vw - 480px));
+  max-width: var(--hud-center-max-w, min(320px, calc(100vw - 480px)));
   align-items: center;
   z-index: 21;
 }
@@ -16548,9 +16626,12 @@ button {
   left: calc(138px + var(--safe-left));
 }
 
-#game-screen.is-tablet-touch .hud-chat-box {
+#game-screen.is-tablet-touch .hud-chat-box:not(.is-dragged) {
   left: calc(148px + var(--safe-left));
   bottom: calc(12px + var(--safe-bottom));
+}
+
+#game-screen.is-tablet-touch .hud-chat-box {
   width: min(320px, calc(100vw - 498px));
 }
 
@@ -18452,7 +18533,8 @@ button {
 /* Starfall Isle (Tutorial Island) — Compact Slim Guide Pill (stays clear of NPCs & behind #window-layer menus) */
 .tutorial-tracker {
   pointer-events: auto;
-  width: min(304px, 56vw);
+  width: min(304px, var(--hud-center-max-w, calc(100vw - 16px)));
+  max-width: calc(100vw - 16px);
   padding: 5px 9px;
   border-radius: 9px;
   background: rgba(14, 11, 9, 0.72);
@@ -18468,6 +18550,7 @@ button {
 
 .tutorial-tracker.is-dragged {
   position: fixed;
+  width: min(304px, calc(100vw - 16px));
   margin: 0;
   z-index: 24;
 }
@@ -19303,9 +19386,13 @@ button {
 }
 
 .is-phone-compact .tutorial-tracker {
-  width: min(308px, 64vw);
+  width: min(276px, var(--hud-center-max-w, calc(100vw - 16px)));
   padding: 5px 8px;
   gap: 3px;
+}
+
+.is-phone-compact .tutorial-tracker.is-dragged {
+  width: min(276px, calc(100vw - 16px));
 }
 
 .is-phone-compact .tutorial-tracker-desc,
@@ -21641,13 +21728,13 @@ body.starfall-sail-active #game-screen > :not(#game-canvas):not(#starfall-sail-o
   right: calc(22px + var(--safe-right));
 }
 
-#game-screen.is-left-handed .hud-chat-box {
+#game-screen.is-left-handed .hud-chat-box:not(.is-dragged) {
   left: auto;
   right: calc(10px + var(--safe-right));
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  #game-screen.is-left-handed .hud-chat-box {
+  #game-screen.is-left-handed .hud-chat-box:not(.is-dragged) {
     right: calc(134px + var(--safe-right));
   }
 }
@@ -26417,6 +26504,7 @@ button.clog-tile.is-selected {
 
 /* ==================== WAVE 5: iOS VIRTUAL KEYBOARD & TOUCH ERGONOMICS ==================== */
 body.keyboard-open #game-screen .hud-chat-box {
+  top: auto !important;
   bottom: calc(8px + var(--keyboard-inset, 0px)) !important;
   z-index: 42;
 }

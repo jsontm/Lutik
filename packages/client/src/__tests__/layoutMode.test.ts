@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeCenteredTopHudLane,
+  computeClampedFloatingBox,
   computeFixedMinimapBox,
   computeMinimapScale,
   computeOffscreenCompassPointer,
   computeXpGainDelta,
+  encodeFloatingBoxAnchor,
   isTouchTabletOrIpadEnv,
+  projectFloatingBoxFromAnchor,
+  repositionFloatingBoxOnSizeChange,
   resolveLayoutMode,
   type DeviceEnvSnapshot
 } from '../layoutMode';
@@ -378,5 +383,155 @@ describe('Responsive iPad & Touch Tablet Layout Detection', () => {
       })
     ).toBe(0);
   });
+
+  it('centers the top helper lane at exact 50% when clear and stays strictly clear of HP/MP and minimap on every phone landscape width', () => {
+    // 1. iPhone Pro Max landscape (932px wide, 59px Dynamic Island safe-left & safe-right): exact 50% center!
+    const proMax = computeCenteredTopHudLane({
+      viewW: 932,
+      leftObstructionRight: 300,
+      rightObstructionLeft: 735,
+      preferredWidth: 276
+    });
+    expect(proMax.centerX).toBe(466); // exact 50% of 932!
+    expect(proMax.centerX - 276 / 2).toBeGreaterThanOrEqual(308);
+    expect(proMax.centerX + 276 / 2).toBeLessThanOrEqual(727);
+    expect(proMax.centerX + proMax.maxWidth / 2).toBeLessThanOrEqual(727);
+
+    // 2. iPhone 15 Pro landscape (852px wide, 59px Dynamic Island): minimal nudge clear of left HP/MP and wide clearance before minimap
+    const iphone15 = computeCenteredTopHudLane({
+      viewW: 852,
+      leftObstructionRight: 295,
+      rightObstructionLeft: 655,
+      preferredWidth: 276
+    });
+    expect(iphone15.centerX - 276 / 2).toBeGreaterThanOrEqual(303);
+    expect(iphone15.centerX + 276 / 2).toBeLessThanOrEqual(647);
+    // Visually centered (within 20px of true screen center 426, instead of +110px into minimap!)
+    expect(Math.abs(iphone15.centerX - 426)).toBeLessThanOrEqual(20);
+    // Even a max-width child inside .hud-center-stack cannot touch left strip OR minimap
+    expect(iphone15.centerX - iphone15.maxWidth / 2).toBeGreaterThanOrEqual(303);
+    expect(iphone15.centerX + iphone15.maxWidth / 2).toBeLessThanOrEqual(647);
+
+    // 3. Standard landscape phone without notch (844x390): exact 50% dead center
+    const android844 = computeCenteredTopHudLane({
+      viewW: 844,
+      leftObstructionRight: 244,
+      rightObstructionLeft: 706,
+      preferredWidth: 276
+    });
+    expect(android844.centerX).toBe(422);
+    expect(android844.maxWidth).toBeGreaterThanOrEqual(276);
+
+    // 4. Compact iPhone SE landscape (667x375): shrinks cleanly to lane without overlapping either side
+    const iphoneSE = computeCenteredTopHudLane({
+      viewW: 667,
+      leftObstructionRight: 244,
+      rightObstructionLeft: 529,
+      preferredWidth: 276
+    });
+    expect(iphoneSE.centerX - iphoneSE.maxWidth / 2).toBeGreaterThanOrEqual(252);
+    expect(iphoneSE.centerX + iphoneSE.maxWidth / 2).toBeLessThanOrEqual(521);
+
+    // 5. Desktop (1280x720): exact 50% dead center
+    const desktop = computeCenteredTopHudLane({
+      viewW: 1280,
+      leftObstructionRight: 306,
+      rightObstructionLeft: 1079,
+      preferredWidth: 304
+    });
+    expect(desktop.centerX).toBe(640);
+    expect(desktop.maxWidth).toBeGreaterThanOrEqual(304);
+  });
+
+  it('clamps moveable chat box inside safe viewport insets, preserves ratios across resize, and anchors expand/collapse cleanly', () => {
+    const insets = { top: 8, right: 59, bottom: 21, left: 59 };
+
+    // Clamping prevents dragging offscreen or behind Dynamic Island / home indicator
+    const clampedTopLeft = computeClampedFloatingBox({
+      left: -40,
+      top: -20,
+      width: 272,
+      height: 132,
+      viewW: 852,
+      viewH: 393,
+      insets,
+      padPx: 6
+    });
+    expect(clampedTopLeft).toEqual({ left: 65, top: 14 });
+
+    const clampedBottomRight = computeClampedFloatingBox({
+      left: 999,
+      top: 999,
+      width: 272,
+      height: 132,
+      viewW: 852,
+      viewH: 393,
+      insets,
+      padPx: 6
+    });
+    expect(clampedBottomRight).toEqual({ left: 852 - 272 - 6 - 59, top: 393 - 132 - 6 - 21 });
+
+    // Ratio encoding + resize projection keeps bottom-right placement intact across screen sizes
+    const anchor = encodeFloatingBoxAnchor({
+      left: clampedBottomRight.left,
+      top: clampedBottomRight.top,
+      width: 272,
+      height: 132,
+      viewW: 852,
+      viewH: 393,
+      insets,
+      padPx: 6
+    });
+    expect(anchor.xRatio).toBe(1);
+    expect(anchor.yRatio).toBe(1);
+    expect(anchor.anchorX).toBe('right');
+    expect(anchor.anchorY).toBe('bottom');
+
+    const projectedDesktop = projectFloatingBoxFromAnchor({
+      anchor,
+      width: 320,
+      height: 160,
+      viewW: 1280,
+      viewH: 720,
+      padPx: 6
+    });
+    expect(projectedDesktop).toEqual({ left: 1280 - 320 - 6, top: 720 - 160 - 6 });
+
+    // Expanding a collapsed pill docked near the bottom-right grows UPWARD and LEFTWARD cleanly
+    const expanded = repositionFloatingBoxOnSizeChange({
+      prevLeft: 660,
+      prevTop: 336,
+      prevWidth: 120,
+      prevHeight: 28,
+      nextWidth: 272,
+      nextHeight: 132,
+      anchorX: 'right',
+      anchorY: 'bottom',
+      viewW: 852,
+      viewH: 393,
+      insets,
+      padPx: 6
+    });
+    expect(expanded.left + 272).toBe(660 + 120); // right edge stays pinned
+    expect(expanded.top + 132).toBe(336 + 28); // bottom edge stays pinned (grew upward!)
+
+    // Expanding a collapsed pill docked near the top-left grows DOWNWARD and RIGHTWARD cleanly
+    const expandedTop = repositionFloatingBoxOnSizeChange({
+      prevLeft: 70,
+      prevTop: 20,
+      prevWidth: 120,
+      prevHeight: 28,
+      nextWidth: 272,
+      nextHeight: 132,
+      anchorX: 'left',
+      anchorY: 'top',
+      viewW: 852,
+      viewH: 393,
+      insets,
+      padPx: 6
+    });
+    expect(expandedTop).toEqual({ left: 70, top: 20 });
+  });
 });
+
 
