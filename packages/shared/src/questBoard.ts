@@ -37,6 +37,10 @@ export interface TownBoardContractTemplate {
   requesterRole?: string;
   /** True for one-time persistent Local Requests; false/omitted for rotating Daily Contracts */
   isLocalRequest?: boolean;
+  /** Regional zone group tag for Era hub boards covering multiple surrounding zones (e.g. 'valenhold', 'meadows', 'mirrorlake') */
+  regionTag?: string;
+  /** Human-readable region filter label for Era hub boards (e.g. 'Mirrorlake', 'Ironpeak') */
+  regionLabel?: string;
   /** Optional suggested/minimum level badge for scaling Local Requests */
   minLevel?: number;
   target: number;
@@ -149,10 +153,10 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
     zoneId: 'valenhold',
     name: 'Valenhold Task Board',
     townName: 'Valenhold Haven',
-    subtitle: 'Heartland Capital Board • Daily Work & Local Town Requests (XP & Gold)',
-    levelBand: 'Lv. 1–15',
+    subtitle: 'Era 1 Heartland Hub Board • Daily Work & Regional Requests (Valenhold, Meadows, Lake, Woods, Quarry & Briarwood)',
+    levelBand: 'Lv. 1–20',
     minSuggestedLevel: 1,
-    maxSuggestedLevel: 15,
+    maxSuggestedLevel: 20,
     theme: 'oak_gold',
     accentColor: '#facc15',
     contracts: [
@@ -187,6 +191,22 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         monsterTemplateIds: ['cellar_gnawer'],
         baseGold: 155,
         baseXp: 215
+      },
+      {
+        id: 'vh_slay_briar_patrol',
+        boardId: 'board_valenhold',
+        slot: 'combat',
+        kind: 'slay_monsters',
+        requesterName: 'Ranger Kaelen',
+        requesterRole: 'Briarwood Ranger',
+        title: 'Briarwood Road Patrol',
+        description: 'Keep the eastern trade road safe — defeat 12 Briar Spiders, Timber Wolves, or Wild Boars across Briarwood or Sunbrook.',
+        areaHint: 'Briarwood Thicket / Sunbrook',
+        target: 12,
+        zoneIds: ['briarwood_thicket', 'sunbrook_crossing', 'lair_spider_hollow'],
+        monsterTemplateIds: ['briar_spider', 'timber_wolf', 'wild_boar'],
+        baseGold: 195,
+        baseXp: 270
       },
       {
         id: 'vh_trophy_boar_tusks',
@@ -225,6 +245,22 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         baseXp: 195
       },
       {
+        id: 'vh_trophy_quarry_smelt',
+        boardId: 'board_valenhold',
+        slot: 'trophy',
+        kind: 'smith_recipe',
+        requesterName: 'Master Miner Torin',
+        requesterRole: 'Quarry Foreman',
+        title: 'Smelter Crucible Run',
+        description: 'Smelt or forge 4 bars or items at Orin’s Grand Smithy or Ironpeak’s Smelter (keep everything you smith!).',
+        areaHint: 'Orin’s Smithy / Ironpeak Smelter',
+        target: 4,
+        baseGold: 175,
+        baseXp: 225,
+        bonusSkill: 'smithing',
+        bonusSkillXp: 145
+      },
+      {
         id: 'vh_resource_heartland_herbs',
         boardId: 'board_valenhold',
         slot: 'resource',
@@ -256,14 +292,68 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         baseXp: 185,
         bonusSkill: 'cooking',
         bonusSkillXp: 105
+      },
+      {
+        id: 'vh_resource_lake_catch',
+        boardId: 'board_valenhold',
+        slot: 'resource',
+        kind: 'gather_fish',
+        requesterName: 'Old Barnaby',
+        requesterRole: 'Mirrorlake Angler',
+        title: 'Mirrorlake Morning Line Check',
+        description: 'Reel in 6 fish from Mirrorlake Shores’ pier eddies or Valenhold’s pond (keep every catch!).',
+        areaHint: 'Mirrorlake Shores / Valenhold Pond',
+        target: 6,
+        zoneIds: ['valenhold', 'mirrorlake', 'meadows', 'sunbrook_crossing', 'starlight_cove'],
+        baseGold: 155,
+        baseXp: 205,
+        bonusSkill: 'fishing',
+        bonusSkillXp: 135
+      },
+      {
+        id: 'vh_resource_woods_timber',
+        boardId: 'board_valenhold',
+        slot: 'resource',
+        kind: 'chop_tree',
+        requesterName: 'Forester Rowan',
+        requesterRole: 'Whisperwood Forester',
+        title: 'Whisperwood Trail Windfall',
+        description: 'Chop 6 trees across Whisperwood Grove or Sunbrook Crossing to keep logging lanes open (keep all logs!).',
+        areaHint: 'Whisperwood Grove / Sunbrook',
+        target: 6,
+        zoneIds: ['whisperwood', 'sunbrook_crossing', 'meadows', 'briarwood_thicket'],
+        baseGold: 170,
+        baseXp: 220,
+        bonusSkill: 'woodcutting',
+        bonusSkillXp: 150
+      },
+      {
+        id: 'vh_resource_ironpeak_ore',
+        boardId: 'board_valenhold',
+        slot: 'resource',
+        kind: 'mine_ore',
+        requesterName: 'Master Miner Torin',
+        requesterRole: 'Quarry Foreman',
+        title: 'Ironpeak Seam Inspection',
+        description: 'Mine 6 ore veins across Ironpeak Quarry, Deep Shafts, or the Collapsed Mine Pocket (keep all ore!).',
+        areaHint: 'Ironpeak Quarry / Deep Shafts',
+        target: 6,
+        zoneIds: ['ironpeak', 'ironpeak_depths', 'lair_prospector_shaft', 'briarwood_thicket'],
+        baseGold: 185,
+        baseXp: 245,
+        bonusSkill: 'mining',
+        bonusSkillXp: 165
       }
     ],
     localRequests: [
+      // ---- VALENHOLD TOWN (Lv. 1–4) ----
       {
         id: 'vh_req_east_gate_slimes',
         boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'valenhold',
+        regionLabel: 'Valenhold',
         kind: 'slay_monsters',
         requesterName: 'Bram the Quartermaster',
         requesterRole: 'Valenhold Quartermaster',
@@ -282,11 +372,13 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'valenhold',
+        regionLabel: 'Valenhold',
         kind: 'deliver_items',
         requesterName: 'Baker Hilda',
         requesterRole: 'Hilda’s Hearth & Bakery',
         title: 'Morning Bakery Wheat Order',
-        description: 'Valenhold’s morning ovens are running bare — grow & deliver 10 Golden Wheat from any Heartland Farm Plot to the board.',
+        description: 'Valenhold’s morning ovens are running bare — grow & deliver 10 Golden Wheat from any Heartland Farm Plot to Valenhold’s Task Board.',
         areaHint: 'Valenhold Farm Plots • Delivery',
         minLevel: 2,
         target: 10,
@@ -297,10 +389,33 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         bonusSkillXp: 210
       },
       {
+        id: 'vh_req_wayfarer_laps',
+        boardId: 'board_valenhold',
+        slot: 'local',
+        isLocalRequest: true,
+        regionTag: 'valenhold',
+        regionLabel: 'Valenhold',
+        kind: 'wayfare_lap',
+        requesterName: 'Lyra the Gatekeeper',
+        requesterRole: 'Valenhold Gatekeeper',
+        title: 'Courier Trail Pace Inspection',
+        description: 'We need fresh timing marks on Valenhold’s messenger route — complete 3 full laps of the 3-post Valenhold Trail Circuit.',
+        areaHint: 'Valenhold Trail Posts I → II → III',
+        minLevel: 2,
+        target: 3,
+        zoneIds: ['valenhold'],
+        baseGold: 260,
+        baseXp: 300,
+        bonusSkill: 'wayfaring',
+        bonusSkillXp: 270
+      },
+      {
         id: 'vh_req_orin_bronze',
         boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'valenhold',
+        regionLabel: 'Valenhold',
         kind: 'deliver_items',
         requesterName: 'Orin the Forgemaster',
         requesterRole: 'Grand Smithy Master',
@@ -320,6 +435,8 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'valenhold',
+        regionLabel: 'Valenhold',
         kind: 'deliver_items',
         requesterName: 'Huntmaster Cael',
         requesterRole: 'Ranger Master',
@@ -334,147 +451,14 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         bonusSkill: 'fletching',
         bonusSkillXp: 240
       },
+      // ---- WHISPERING MEADOWS (Lv. 2–5) ----
       {
-        id: 'vh_req_wayfarer_laps',
+        id: 'md_req_slime_cull',
         boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
-        kind: 'wayfare_lap',
-        requesterName: 'Lyra the Gatekeeper',
-        requesterRole: 'Valenhold Gatekeeper',
-        title: 'Courier Trail Pace Inspection',
-        description: 'We need fresh timing marks on Valenhold’s messenger route — complete 3 full laps of the 3-post Valenhold Trail Circuit.',
-        areaHint: 'Valenhold Trail Posts I → II → III',
-        minLevel: 2,
-        target: 3,
-        zoneIds: ['valenhold'],
-        baseGold: 260,
-        baseXp: 300,
-        bonusSkill: 'wayfaring',
-        bonusSkillXp: 270
-      }
-    ]
-  },
-
-  board_meadows: {
-    id: 'board_meadows',
-    zoneId: 'meadows',
-    name: 'Meadows Hunter Post',
-    townName: 'Whispering Meadows',
-    subtitle: 'Heartland Meadows Board • Slime Shallows, Wild Boars, Old Mill Cellar & Herbs (XP & Gold)',
-    levelBand: 'Lv. 2–10',
-    minSuggestedLevel: 2,
-    maxSuggestedLevel: 10,
-    theme: 'driftwood',
-    accentColor: '#4ade80',
-    contracts: [
-      {
-        id: 'md_lair_slime_crack',
-        boardId: 'board_meadows',
-        slot: 'combat',
-        kind: 'lair_sweep',
-        requesterName: 'Miller Tobias',
-        requesterRole: 'Old Mill Keeper',
-        title: 'Slime Pond Fissure Cleanup',
-        description: 'Step into Slime Crack beside Whispering Meadows’ southwest pond and defeat 10 Emerald or Crystal Slimes.',
-        areaHint: 'Slime Crack (SW Meadows)',
-        target: 10,
-        zoneIds: ['lair_slime_crack'],
-        monsterTemplateIds: ['emerald_slime', 'crystal_slime'],
-        baseGold: 185,
-        baseXp: 265
-      },
-      {
-        id: 'md_slay_sunbrook_patrol',
-        boardId: 'board_meadows',
-        slot: 'combat',
-        kind: 'slay_monsters',
-        requesterName: 'Scout Mara',
-        requesterRole: 'Sunbrook Outrider',
-        title: 'Riverbank Boar Watch',
-        description: 'Drive off 15 Wild Boars or Emerald Slimes along Whispering Meadows or Sunbrook Crossing’s riverbanks.',
-        areaHint: 'Whispering Meadows / Sunbrook',
-        target: 15,
-        zoneIds: ['meadows', 'sunbrook_crossing'],
-        baseGold: 210,
-        baseXp: 305
-      },
-      {
-        id: 'md_trophy_crystal_gel',
-        boardId: 'board_meadows',
-        slot: 'trophy',
-        kind: 'gather_trophy',
-        requesterName: 'Old Barnaby',
-        requesterRole: 'Mirrorlake Angler',
-        title: 'Luminous Bait Essence',
-        description: 'Collect 5 Glowing Slime Globules from slimes in Slime Crack or Whispering Meadows to coat Barnaby’s night lures.',
-        areaHint: 'Slime Crack / Meadows',
-        target: 5,
-        zoneIds: ['meadows', 'lair_slime_crack'],
-        monsterTemplateIds: ['emerald_slime', 'crystal_slime'],
-        trophyName: 'Glowing Slime Globule',
-        trophyDropChance: 0.82,
-        baseGold: 175,
-        baseXp: 245
-      },
-      {
-        id: 'md_trophy_gnawer_whiskers',
-        boardId: 'board_meadows',
-        slot: 'trophy',
-        kind: 'gather_trophy',
-        requesterName: 'Dockhand Finn',
-        requesterRole: 'Mirrorlake Boathouse',
-        title: 'Fly-Tying Whisker Order',
-        description: 'Gather 5 Wiry Gnawer Whiskers from Cellar Gnawers inside Old Mill Cellar for Mirrorlake fly-fishing lures.',
-        areaHint: 'Old Mill Cellar (Meadows)',
-        target: 5,
-        zoneIds: ['lair_mill_cellar'],
-        monsterTemplateIds: ['cellar_gnawer'],
-        trophyName: 'Wiry Gnawer Whisker',
-        trophyDropChance: 0.82,
-        baseGold: 190,
-        baseXp: 265
-      },
-      {
-        id: 'md_gather_lake_catch',
-        boardId: 'board_meadows',
-        slot: 'resource',
-        kind: 'gather_fish',
-        requesterName: 'Miller Tobias',
-        requesterRole: 'Old Mill Keeper',
-        title: 'Meadow Pond Catch',
-        description: 'Catch 6 fresh fish from Whispering Meadows ponds, Mirrorlake Shores, or Sunbrook Crossing (keep your catch!).',
-        areaHint: 'Meadows / Mirrorlake / Sunbrook',
-        target: 6,
-        zoneIds: ['mirrorlake', 'sunbrook_crossing', 'starlight_cove', 'meadows'],
-        baseGold: 165,
-        baseXp: 215,
-        bonusSkill: 'fishing',
-        bonusSkillXp: 130
-      },
-      {
-        id: 'md_craft_lakeside_feast',
-        boardId: 'board_meadows',
-        slot: 'resource',
-        kind: 'cook_recipe',
-        requesterName: 'Chef Garrick',
-        requesterRole: 'Tavern Kitchen Master',
-        title: 'Wayfarer Hearth Rations',
-        description: 'Cook 4 hot fish or roast dishes at any Heartland cooking hearth or kitchen (keep every dish!).',
-        areaHint: 'Any Heartland Hearth',
-        target: 4,
-        baseGold: 175,
-        baseXp: 225,
-        bonusSkill: 'cooking',
-        bonusSkillXp: 130
-      }
-    ],
-    localRequests: [
-      {
-        id: 'md_req_slime_cull',
-        boardId: 'board_meadows',
-        slot: 'local',
-        isLocalRequest: true,
+        regionTag: 'meadows',
+        regionLabel: 'Meadows',
         kind: 'slay_monsters',
         requesterName: 'Miller Tobias',
         requesterRole: 'Old Mill Keeper',
@@ -489,10 +473,33 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         baseXp: 400
       },
       {
-        id: 'md_req_boar_stampede',
-        boardId: 'board_meadows',
+        id: 'md_req_sunleaf_bundle',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'meadows',
+        regionLabel: 'Meadows',
+        kind: 'deliver_items',
+        requesterName: 'Sister Elara',
+        requesterRole: 'Sanctuary Healer',
+        title: 'Infirmary Sunleaf Delivery',
+        description: 'Meadow poultices are running low — forage & deliver 10 Sunleaf Herbs to Valenhold’s Task Board.',
+        areaHint: 'Meadows Herb Patches • Delivery',
+        minLevel: 3,
+        target: 10,
+        consumeItems: [{ templateId: 'sunleaf_herb', quantity: 10 }],
+        baseGold: 270,
+        baseXp: 295,
+        bonusSkill: 'herblore',
+        bonusSkillXp: 245
+      },
+      {
+        id: 'md_req_boar_stampede',
+        boardId: 'board_valenhold',
+        slot: 'local',
+        isLocalRequest: true,
+        regionTag: 'meadows',
+        regionLabel: 'Meadows',
         kind: 'slay_monsters',
         requesterName: 'Miller Tobias',
         requesterRole: 'Old Mill Keeper',
@@ -508,9 +515,11 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
       },
       {
         id: 'md_req_mill_cellar',
-        boardId: 'board_meadows',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'meadows',
+        regionLabel: 'Meadows',
         kind: 'lair_sweep',
         requesterName: 'Miller Tobias',
         requesterRole: 'Old Mill Keeper',
@@ -524,118 +533,19 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         baseGold: 315,
         baseXp: 510
       },
-      {
-        id: 'md_req_sunleaf_bundle',
-        boardId: 'board_meadows',
-        slot: 'local',
-        isLocalRequest: true,
-        kind: 'deliver_items',
-        requesterName: 'Sister Elara',
-        requesterRole: 'Sanctuary Healer',
-        title: 'Infirmary Sunleaf Delivery',
-        description: 'Meadow poultices are running low — forage & deliver 10 Sunleaf Herbs to the Meadows Hunter Post drop-box.',
-        areaHint: 'Meadows Herb Patches • Delivery',
-        minLevel: 3,
-        target: 10,
-        consumeItems: [{ templateId: 'sunleaf_herb', quantity: 10 }],
-        baseGold: 270,
-        baseXp: 295,
-        bonusSkill: 'herblore',
-        bonusSkillXp: 245
-      }
-    ]
-  },
-
-  board_mirrorlake: {
-    id: 'board_mirrorlake',
-    zoneId: 'mirrorlake',
-    name: 'Mirrorlake Dock Board',
-    townName: 'Mirrorlake Shores',
-    subtitle: 'Lakeside Pier Board • Fresh Fish Orders, Hearth Cooking & Shoreline Patrols (XP & Gold)',
-    levelBand: 'Lv. 2–12',
-    minSuggestedLevel: 2,
-    maxSuggestedLevel: 12,
-    theme: 'driftwood',
-    accentColor: '#38bdf8',
-    contracts: [
-      {
-        id: 'ml_daily_fish',
-        boardId: 'board_mirrorlake',
-        slot: 'resource',
-        kind: 'gather_fish',
-        requesterName: 'Old Barnaby',
-        requesterRole: 'Mirrorlake Angler',
-        title: 'Morning Pier Line Check',
-        description: 'Reel in 6 fish from Mirrorlake Shores’ shallows or pier eddies (keep every catch!).',
-        areaHint: 'Mirrorlake Shores',
-        target: 6,
-        zoneIds: ['mirrorlake', 'meadows', 'sunbrook_crossing', 'starlight_cove'],
-        baseGold: 155,
-        baseXp: 205,
-        bonusSkill: 'fishing',
-        bonusSkillXp: 135
-      },
-      {
-        id: 'ml_daily_cook',
-        boardId: 'board_mirrorlake',
-        slot: 'trophy',
-        kind: 'cook_recipe',
-        requesterName: 'Dockhand Finn',
-        requesterRole: 'Mirrorlake Boathouse',
-        title: 'Boathouse Campfire Supper',
-        description: 'Cook 5 hot meals over Mirrorlake’s shore campfire or any kitchen hearth (keep your food!).',
-        areaHint: 'Mirrorlake Campfire / Any Hearth',
-        target: 5,
-        baseGold: 165,
-        baseXp: 215,
-        bonusSkill: 'cooking',
-        bonusSkillXp: 145
-      },
-      {
-        id: 'ml_daily_slime',
-        boardId: 'board_mirrorlake',
-        slot: 'combat',
-        kind: 'slay_monsters',
-        requesterName: 'Old Barnaby',
-        requesterRole: 'Mirrorlake Angler',
-        title: 'East Pond Slime Watch',
-        description: 'Keep shoreline slimes away from the fish traps — defeat 10 Emerald or Crystal Slimes in Whispering Meadows or Slime Crack.',
-        areaHint: 'Whispering Meadows / Slime Crack',
-        target: 10,
-        zoneIds: ['meadows', 'lair_slime_crack'],
-        monsterTemplateIds: ['emerald_slime', 'crystal_slime'],
-        baseGold: 160,
-        baseXp: 220
-      },
-      {
-        id: 'ml_daily_firewood',
-        boardId: 'board_mirrorlake',
-        slot: 'resource',
-        kind: 'chop_tree',
-        requesterName: 'Dockhand Finn',
-        requesterRole: 'Mirrorlake Boathouse',
-        title: 'Lakeside Hearth Kindling',
-        description: 'Chop 5 trees across Mirrorlake Shores or Whisperwood Grove to keep the shore campfire lit (keep your logs!).',
-        areaHint: 'Mirrorlake Shores / Whisperwood',
-        target: 5,
-        zoneIds: ['mirrorlake', 'whisperwood', 'meadows', 'starlight_cove'],
-        baseGold: 155,
-        baseXp: 205,
-        bonusSkill: 'woodcutting',
-        bonusSkillXp: 135
-      }
-    ],
-    localRequests: [
+      // ---- MIRRORLAKE SHORES (Lv. 2–6) ----
       {
         id: 'ml_req_perch_crates',
-        boardId: 'board_mirrorlake',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'mirrorlake',
+        regionLabel: 'Mirrorlake',
         kind: 'deliver_items',
         requesterName: 'Old Barnaby',
         requesterRole: 'Mirrorlake Angler',
         title: 'Valenhold Fishmonger Perch Crate',
-        description: 'Valenhold’s market stalls ordered fresh morning lake fish — catch & deliver 12 Raw Perch to the Dock Board.',
+        description: 'Valenhold’s market stalls ordered fresh morning lake fish — catch & deliver 12 Raw Perch from Mirrorlake Shores to Valenhold’s Task Board.',
         areaHint: 'Mirrorlake Shores • Delivery',
         minLevel: 2,
         target: 12,
@@ -646,29 +556,12 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         bonusSkillXp: 240
       },
       {
-        id: 'ml_req_trout_crates',
-        boardId: 'board_mirrorlake',
-        slot: 'local',
-        isLocalRequest: true,
-        kind: 'deliver_items',
-        requesterName: 'Dockhand Finn',
-        requesterRole: 'Mirrorlake Boathouse',
-        title: 'Smokehouse Silver Trout Order',
-        description: 'The boathouse smokehouse racks are empty — catch & deliver 16 Raw Trout from Mirrorlake’s deeper currents.',
-        areaHint: 'Mirrorlake Eddies • Delivery',
-        minLevel: 6,
-        target: 16,
-        consumeItems: [{ templateId: 'raw_trout', quantity: 16 }],
-        baseGold: 365,
-        baseXp: 380,
-        bonusSkill: 'fishing',
-        bonusSkillXp: 340
-      },
-      {
         id: 'ml_req_hearth_cook',
-        boardId: 'board_mirrorlake',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'mirrorlake',
+        regionLabel: 'Mirrorlake',
         kind: 'cook_recipe',
         requesterName: 'Old Barnaby',
         requesterRole: 'Mirrorlake Angler',
@@ -681,93 +574,36 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         baseXp: 310,
         bonusSkill: 'cooking',
         bonusSkillXp: 290
-      }
-    ]
-  },
-
-  board_whisperwood: {
-    id: 'board_whisperwood',
-    zoneId: 'whisperwood',
-    name: 'Whisperwood Ranger Board',
-    townName: 'Whisperwood Grove',
-    subtitle: 'Forest Camp Board • Timber Clearing, Birch Shipments & Woodcraft Orders (XP & Gold)',
-    levelBand: 'Lv. 4–14',
-    minSuggestedLevel: 4,
-    maxSuggestedLevel: 14,
-    theme: 'mossy_cedar',
-    accentColor: '#4ade80',
-    contracts: [
-      {
-        id: 'ww_daily_chop',
-        boardId: 'board_whisperwood',
-        slot: 'resource',
-        kind: 'chop_tree',
-        requesterName: 'Forester Rowan',
-        requesterRole: 'Whisperwood Forester',
-        title: 'North Trail Windfall Clearing',
-        description: 'Chop 6 trees across Whisperwood Grove or Sunbrook Crossing to keep logging lanes open (keep all logs!).',
-        areaHint: 'Whisperwood Grove / Sunbrook',
-        target: 6,
-        zoneIds: ['whisperwood', 'sunbrook_crossing', 'meadows', 'briarwood_thicket'],
-        baseGold: 175,
-        baseXp: 225,
-        bonusSkill: 'woodcutting',
-        bonusSkillXp: 155
       },
       {
-        id: 'ww_daily_fletch',
-        boardId: 'board_whisperwood',
-        slot: 'trophy',
-        kind: 'fletch_recipe',
-        requesterName: 'Ranger Kaelen',
-        requesterRole: 'Frontier Ranger',
-        title: 'Camp Bench Woodcraft Drill',
-        description: 'Complete 2 Fletching/Woodcraft crafts at Whisperwood’s Fletching Bench or the Archery Tower (keep your gear!).',
-        areaHint: 'Whisperwood Fletching Bench',
-        target: 2,
-        baseGold: 185,
-        baseXp: 235,
-        bonusSkill: 'fletching',
-        bonusSkillXp: 165
-      },
-      {
-        id: 'ww_daily_hollow',
-        boardId: 'board_whisperwood',
-        slot: 'combat',
-        kind: 'lair_sweep',
-        requesterName: 'Forester Rowan',
-        requesterRole: 'Whisperwood Forester',
-        title: 'Mossy Hollow Pest Sweep',
-        description: 'Clear 8 prowlers inside Whisperwood’s Mossy Tree Hollow or Sunbrook Crossing.',
-        areaHint: 'Mossy Tree Hollow / Sunbrook',
-        target: 8,
-        zoneIds: ['lair_whisper_hollow', 'sunbrook_crossing'],
-        baseGold: 205,
-        baseXp: 290
-      },
-      {
-        id: 'ww_daily_herbs',
-        boardId: 'board_whisperwood',
-        slot: 'resource',
-        kind: 'gather_herb',
-        requesterName: 'Forester Rowan',
-        requesterRole: 'Whisperwood Forester',
-        title: 'Canopy Herb Foraging Walk',
-        description: 'Forage 4 wild herbs from forest or meadow patches along the ranger trails (keep every herb!).',
-        areaHint: 'Whisperwood / Meadows Herb Patches',
-        target: 4,
-        baseGold: 170,
-        baseXp: 220,
-        bonusSkill: 'herblore',
-        bonusSkillXp: 150
-      }
-    ],
-    localRequests: [
-      {
-        id: 'ww_req_oak_clearing',
-        boardId: 'board_whisperwood',
+        id: 'ml_req_trout_crates',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'mirrorlake',
+        regionLabel: 'Mirrorlake',
+        kind: 'deliver_items',
+        requesterName: 'Dockhand Finn',
+        requesterRole: 'Mirrorlake Boathouse',
+        title: 'Smokehouse Silver Trout Order',
+        description: 'The boathouse smokehouse racks are empty — catch & deliver 16 Raw Trout from Mirrorlake’s deeper currents to Valenhold’s Task Board.',
+        areaHint: 'Mirrorlake Eddies • Delivery',
+        minLevel: 6,
+        target: 16,
+        consumeItems: [{ templateId: 'raw_trout', quantity: 16 }],
+        baseGold: 365,
+        baseXp: 380,
+        bonusSkill: 'fishing',
+        bonusSkillXp: 340
+      },
+      // ---- WHISPERWOOD GROVE (Lv. 4–7) ----
+      {
+        id: 'ww_req_oak_clearing',
+        boardId: 'board_valenhold',
+        slot: 'local',
+        isLocalRequest: true,
+        regionTag: 'whisperwood',
+        regionLabel: 'Whisperwood',
         kind: 'chop_tree',
         requesterName: 'Forester Rowan',
         requesterRole: 'Whisperwood Forester',
@@ -783,15 +619,37 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         bonusSkillXp: 285
       },
       {
-        id: 'ww_req_birch_timber',
-        boardId: 'board_whisperwood',
+        id: 'ww_req_fletch_batches',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'whisperwood',
+        regionLabel: 'Whisperwood',
+        kind: 'fletch_recipe',
+        requesterName: 'Ranger Kaelen',
+        requesterRole: 'Frontier Ranger',
+        title: 'Ranger Camp Fletching Practice',
+        description: 'Keep the valley’s woodcraft sharp — craft 5 batches of arrows, shafts, bows, shields, or grips at any Fletching Bench (keep what you make!).',
+        areaHint: 'Any Fletching Bench • Keep Crafts',
+        minLevel: 5,
+        target: 5,
+        baseGold: 310,
+        baseXp: 340,
+        bonusSkill: 'fletching',
+        bonusSkillXp: 320
+      },
+      {
+        id: 'ww_req_birch_timber',
+        boardId: 'board_valenhold',
+        slot: 'local',
+        isLocalRequest: true,
+        regionTag: 'whisperwood',
+        regionLabel: 'Whisperwood',
         kind: 'deliver_items',
         requesterName: 'Forester Rowan',
         requesterRole: 'Whisperwood Forester',
         title: 'Watchtower Birch Beam Delivery',
-        description: 'Briarwood’s frontier watchtowers need pale seasoned beams — chop & deliver 16 Birch Logs to the Ranger Board.',
+        description: 'Briarwood’s frontier watchtowers need pale seasoned beams — chop & deliver 16 Birch Logs from Whisperwood to Valenhold’s Task Board.',
         areaHint: 'Whisperwood Birch Stands • Delivery',
         minLevel: 7,
         target: 16,
@@ -801,115 +659,19 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         bonusSkill: 'woodcutting',
         bonusSkillXp: 360
       },
-      {
-        id: 'ww_req_fletch_batches',
-        boardId: 'board_whisperwood',
-        slot: 'local',
-        isLocalRequest: true,
-        kind: 'fletch_recipe',
-        requesterName: 'Ranger Kaelen',
-        requesterRole: 'Frontier Ranger',
-        title: 'Ranger Camp Fletching Practice',
-        description: 'Keep the camp’s woodcraft sharp — craft 5 batches of arrows, shafts, bows, shields, or grips at any Fletching Bench (keep what you make!).',
-        areaHint: 'Any Fletching Bench • Keep Crafts',
-        minLevel: 5,
-        target: 5,
-        baseGold: 310,
-        baseXp: 340,
-        bonusSkill: 'fletching',
-        bonusSkillXp: 320
-      }
-    ]
-  },
-
-  board_ironpeak: {
-    id: 'board_ironpeak',
-    zoneId: 'ironpeak',
-    name: 'Ironpeak Quarry Board',
-    townName: 'Ironpeak Quarry',
-    subtitle: 'Quarry Ledger Board • Ore Quotas, Ingot Deliveries & Deep Shaft Sweeps (XP & Gold)',
-    levelBand: 'Lv. 5–16',
-    minSuggestedLevel: 5,
-    maxSuggestedLevel: 16,
-    theme: 'iron_slate',
-    accentColor: '#c084fc',
-    contracts: [
-      {
-        id: 'ip_daily_mine',
-        boardId: 'board_ironpeak',
-        slot: 'resource',
-        kind: 'mine_ore',
-        requesterName: 'Master Miner Torin',
-        requesterRole: 'Quarry Foreman',
-        title: 'Quarry Seam Inspection',
-        description: 'Mine 6 ore veins across Ironpeak Quarry, Deep Shafts, or the Collapsed Mine Pocket (keep your ore!).',
-        areaHint: 'Ironpeak Quarry / Deep Shafts',
-        target: 6,
-        zoneIds: ['ironpeak', 'ironpeak_depths', 'lair_prospector_shaft', 'briarwood_thicket'],
-        baseGold: 185,
-        baseXp: 245,
-        bonusSkill: 'mining',
-        bonusSkillXp: 165
-      },
-      {
-        id: 'ip_daily_smelt',
-        boardId: 'board_ironpeak',
-        slot: 'trophy',
-        kind: 'smith_recipe',
-        requesterName: 'Master Miner Torin',
-        requesterRole: 'Quarry Foreman',
-        title: 'Smelter Crucible Run',
-        description: 'Smelt or forge 4 items at Ironpeak’s Smelter or Orin’s Grand Smithy (keep your ingots & gear!).',
-        areaHint: 'Ironpeak Smelter / Orin’s Smithy',
-        target: 4,
-        baseGold: 195,
-        baseXp: 260,
-        bonusSkill: 'smithing',
-        bonusSkillXp: 175
-      },
-      {
-        id: 'ip_daily_depths',
-        boardId: 'board_ironpeak',
-        slot: 'combat',
-        kind: 'slay_monsters',
-        requesterName: 'Old Prospector Durn',
-        requesterRole: 'Veteran Prospector',
-        title: 'Deep Shaft Tunnel Patrol',
-        description: 'Clear 12 Quarry Bats, Moss Golems, or Deep Crawlers inside Ironpeak Deep Shafts or Collapsed Mine Pocket.',
-        areaHint: 'Ironpeak Deep Shafts / Mine Pocket',
-        target: 12,
-        zoneIds: ['ironpeak_depths', 'lair_prospector_shaft'],
-        baseGold: 235,
-        baseXp: 345
-      },
-      {
-        id: 'ip_daily_gem_cut',
-        boardId: 'board_ironpeak',
-        slot: 'resource',
-        kind: 'craft_recipe',
-        requesterName: 'Master Miner Torin',
-        requesterRole: 'Quarry Foreman',
-        title: 'Quarry Gem & Jewelry Bench Drill',
-        description: 'Cut gems or craft 2 Crafting Bench items using quarry ore & uncut stones (keep everything you craft!).',
-        areaHint: 'Any Crafting Bench • Keep Crafts',
-        target: 2,
-        baseGold: 205,
-        baseXp: 270,
-        bonusSkill: 'crafting',
-        bonusSkillXp: 185
-      }
-    ],
-    localRequests: [
+      // ---- IRONPEAK QUARRY (Lv. 5–9) ----
       {
         id: 'ip_req_copper_quota',
-        boardId: 'board_ironpeak',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'ironpeak',
+        regionLabel: 'Ironpeak',
         kind: 'deliver_items',
         requesterName: 'Master Miner Torin',
         requesterRole: 'Quarry Foreman',
         title: 'Quarry Copper Ore Shipment',
-        description: 'Valenhold’s foundry wagons need fresh raw copper — mine & deliver 16 Copper Ore to the Ironpeak Quarry Board.',
+        description: 'Valenhold’s foundry wagons need fresh raw copper — mine & deliver 16 Copper Ore from Ironpeak Quarry to Valenhold’s Task Board.',
         areaHint: 'Ironpeak Quarry • Delivery',
         minLevel: 5,
         target: 16,
@@ -921,14 +683,16 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
       },
       {
         id: 'ip_req_iron_ingots',
-        boardId: 'board_ironpeak',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'ironpeak',
+        regionLabel: 'Ironpeak',
         kind: 'deliver_items',
         requesterName: 'Master Miner Torin',
         requesterRole: 'Quarry Foreman',
         title: 'Deep-Shaft Iron Brace Order',
-        description: 'Lower mine timbers need heavy iron braces — smelt & deliver 12 Iron Bars to the Quarry Board.',
+        description: 'Lower mine timbers need heavy iron braces — smelt & deliver 12 Iron Bars to Valenhold’s Task Board.',
         areaHint: 'Ironpeak Smelter • Delivery',
         minLevel: 8,
         target: 12,
@@ -940,9 +704,11 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
       },
       {
         id: 'ip_req_depths_clear',
-        boardId: 'board_ironpeak',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'ironpeak',
+        regionLabel: 'Ironpeak',
         kind: 'slay_monsters',
         requesterName: 'Old Prospector Durn',
         requesterRole: 'Veteran Prospector',
@@ -954,129 +720,15 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
         zoneIds: ['ironpeak_depths', 'lair_prospector_shaft'],
         baseGold: 460,
         baseXp: 685
-      }
-    ]
-  },
-
-  board_briarwood: {
-    id: 'board_briarwood',
-    zoneId: 'briarwood_thicket',
-    name: 'Briarwood Frontier Board',
-    townName: 'Briarwood Thicket',
-    subtitle: 'Era 1 Deep Woods Watch • Spiders, Wolves, Trolls, Blightwood & Frontier Orders (XP & Gold)',
-    levelBand: 'Lv. 9–20',
-    minSuggestedLevel: 9,
-    maxSuggestedLevel: 20,
-    theme: 'mossy_cedar',
-    accentColor: '#4ade80',
-    contracts: [
-      {
-        id: 'bw_lair_mossy_hollow',
-        boardId: 'board_briarwood',
-        slot: 'combat',
-        kind: 'lair_sweep',
-        requesterName: 'Ranger Kaelen',
-        requesterRole: 'Briarwood Ranger',
-        title: 'Hollow & Pocket Clearance',
-        description: 'Clear 8 monsters inside Spider Hollow, Mossy Tree Hollow, or Collapsed Mine Pocket.',
-        areaHint: 'Spider Hollow / Mossy Hollow / Mine Pocket',
-        target: 8,
-        zoneIds: ['lair_spider_hollow', 'lair_whisper_hollow', 'lair_prospector_shaft'],
-        baseGold: 245,
-        baseXp: 375
       },
-      {
-        id: 'bw_slay_briar_wolves',
-        boardId: 'board_briarwood',
-        slot: 'combat',
-        kind: 'slay_monsters',
-        requesterName: 'Ranger Kaelen',
-        requesterRole: 'Briarwood Ranger',
-        title: 'Briarwood Perimeter Watch',
-        description: 'Defeat 16 Timber Wolves, Briar Spiders, or Moss Trolls in Briarwood Thicket or Blightwood Glade.',
-        areaHint: 'Briarwood Thicket / Blightwood',
-        target: 16,
-        zoneIds: ['briarwood_thicket', 'blightwood_glade', 'lair_spider_hollow', 'lair_blight_burrow'],
-        baseGold: 295,
-        baseXp: 465
-      },
-      {
-        id: 'bw_trophy_spider_silk',
-        boardId: 'board_briarwood',
-        slot: 'trophy',
-        kind: 'gather_trophy',
-        requesterName: 'Huntmaster Cael',
-        requesterRole: 'Ranger Master',
-        title: 'Bowstring Silk Harvest',
-        description: 'Gather 6 Silver Silk Glands from Briar Spiders or the Broodspinner across Briarwood Thicket or Spider Hollow.',
-        areaHint: 'Briarwood / Spider Hollow',
-        target: 6,
-        zoneIds: ['briarwood_thicket', 'lair_spider_hollow'],
-        monsterTemplateIds: ['briar_spider', 'broodspinner'],
-        trophyName: 'Silver Silk Gland',
-        trophyDropChance: 0.8,
-        baseGold: 270,
-        baseXp: 410
-      },
-      {
-        id: 'bw_trophy_wolf_fangs',
-        boardId: 'board_briarwood',
-        slot: 'trophy',
-        kind: 'gather_trophy',
-        requesterName: 'Ranger Kaelen',
-        requesterRole: 'Briarwood Ranger',
-        title: 'Alpha Pack Fang Bounty',
-        description: 'Collect 6 Razor Wolf Fangs from Timber Wolves stalking Briarwood Thicket or Ironpeak Deep Shafts.',
-        areaHint: 'Briarwood Thicket / Deep Shafts',
-        target: 6,
-        zoneIds: ['briarwood_thicket', 'ironpeak_depths'],
-        monsterTemplateIds: ['timber_wolf'],
-        trophyName: 'Razor Wolf Fang',
-        trophyDropChance: 0.82,
-        baseGold: 280,
-        baseXp: 425
-      },
-      {
-        id: 'bw_gather_timber',
-        boardId: 'board_briarwood',
-        slot: 'resource',
-        kind: 'chop_tree',
-        requesterName: 'Warden Sylvi',
-        requesterRole: 'Blightwood Warden',
-        title: 'Frontier Watchtower Timber',
-        description: 'Chop 6 trees across Whisperwood Grove, Sunbrook Crossing, or Briarwood Thicket (keep all logs!).',
-        areaHint: 'Whisperwood / Sunbrook / Briarwood',
-        target: 6,
-        zoneIds: ['whisperwood', 'sunbrook_crossing', 'briarwood_thicket', 'blightwood_glade', 'meadows'],
-        baseGold: 210,
-        baseXp: 290,
-        bonusSkill: 'woodcutting',
-        bonusSkillXp: 165
-      },
-      {
-        id: 'bw_gather_ore_quota',
-        boardId: 'board_briarwood',
-        slot: 'resource',
-        kind: 'mine_ore',
-        requesterName: 'Master Miner Torin',
-        requesterRole: 'Quarry Foreman',
-        title: 'Frontier Iron & Copper Quota',
-        description: 'Mine 6 ore veins across Ironpeak Quarry, Briarwood ridges, or Ironpeak Deep Shafts (keep all ore!).',
-        areaHint: 'Ironpeak Quarry / Deep Shafts / Briarwood',
-        target: 6,
-        zoneIds: ['ironpeak', 'ironpeak_depths', 'briarwood_thicket', 'lair_prospector_shaft', 'sunbrook_crossing'],
-        baseGold: 220,
-        baseXp: 305,
-        bonusSkill: 'mining',
-        bonusSkillXp: 170
-      }
-    ],
-    localRequests: [
+      // ---- BRIARWOOD & BLIGHTWOOD FRONTIER (Lv. 9–15) ----
       {
         id: 'bw_req_spider_purge',
-        boardId: 'board_briarwood',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'briarwood',
+        regionLabel: 'Briarwood',
         kind: 'slay_monsters',
         requesterName: 'Ranger Kaelen',
         requesterRole: 'Briarwood Ranger',
@@ -1092,9 +744,11 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
       },
       {
         id: 'bw_req_wolf_packs',
-        boardId: 'board_briarwood',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'briarwood',
+        regionLabel: 'Briarwood',
         kind: 'slay_monsters',
         requesterName: 'Ranger Kaelen',
         requesterRole: 'Briarwood Ranger',
@@ -1110,9 +764,11 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
       },
       {
         id: 'bw_req_moss_trolls',
-        boardId: 'board_briarwood',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'briarwood',
+        regionLabel: 'Briarwood',
         kind: 'slay_monsters',
         requesterName: 'Warden Sylvi',
         requesterRole: 'Blightwood Warden',
@@ -1128,9 +784,11 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
       },
       {
         id: 'bw_req_blight_wardens',
-        boardId: 'board_briarwood',
+        boardId: 'board_valenhold',
         slot: 'local',
         isLocalRequest: true,
+        regionTag: 'briarwood',
+        regionLabel: 'Briarwood',
         kind: 'slay_monsters',
         requesterName: 'Warden Sylvi',
         requesterRole: 'Blightwood Warden',
@@ -1665,6 +1323,19 @@ export const TOWN_QUEST_BOARDS: Record<string, TownBoardDef> = {
 
 export const TOWN_BOARD_LIST: TownBoardDef[] = Object.values(TOWN_QUEST_BOARDS);
 
+/** Maps retired Era 1 satellite boards to their consolidated Era 1 Hub Board (Valenhold Haven). */
+export const CONSOLIDATED_BOARD_ID_MAP: Record<string, string> = {
+  board_meadows: 'board_valenhold',
+  board_mirrorlake: 'board_valenhold',
+  board_whisperwood: 'board_valenhold',
+  board_ironpeak: 'board_valenhold',
+  board_briarwood: 'board_valenhold'
+};
+
+export function resolveCanonicalTownBoardId(boardId: string): string {
+  return CONSOLIDATED_BOARD_ID_MAP[boardId] ?? boardId;
+}
+
 export const TOWN_BOARD_CONTRACT_BY_ID: Record<string, TownBoardContractTemplate> = (() => {
   const map: Record<string, TownBoardContractTemplate> = {};
   for (const board of TOWN_BOARD_LIST) {
@@ -1695,7 +1366,8 @@ export function getTownBoardDailyOfferings(
   boardId: string,
   dateKey = getUtcDateKey()
 ): TownBoardContractTemplate[] {
-  const board = TOWN_QUEST_BOARDS[boardId];
+  const canonicalId = resolveCanonicalTownBoardId(boardId);
+  const board = TOWN_QUEST_BOARDS[canonicalId];
   if (!board) return [];
   const slots: TownBoardContractSlot[] = ['combat', 'trophy', 'resource'];
   const picked: TownBoardContractTemplate[] = [];
@@ -1703,7 +1375,7 @@ export function getTownBoardDailyOfferings(
     const slot = slots[sIdx]!;
     const pool = board.contracts.filter((c) => c.slot === slot);
     if (pool.length === 0) continue;
-    const seed = hashSeed(`${dateKey}::${boardId}::${slot}`);
+    const seed = hashSeed(`${dateKey}::${canonicalId}::${slot}`);
     picked.push(pool[seed % pool.length]!);
   }
   return picked;
@@ -1713,7 +1385,7 @@ export function getTownBoardDailyOfferings(
  * Returns the persistent one-time Local Requests posted on a specific Town Task Board.
  */
 export function getTownBoardLocalRequests(boardId: string): TownBoardContractTemplate[] {
-  return TOWN_QUEST_BOARDS[boardId]?.localRequests ?? [];
+  return TOWN_QUEST_BOARDS[resolveCanonicalTownBoardId(boardId)]?.localRequests ?? [];
 }
 
 export function makeTownBoardContractKey(dateKey: string, boardId: string, templateId: string): string {
@@ -1776,16 +1448,54 @@ export function isTownBoardContractReady(
 
 export function getCompletedLocalRequestCount(
   player: Pick<PlayerState, 'townBoard'> | null | undefined,
-  boardId: string
+  boardId: string,
+  regionTag?: string
 ): { completed: number; total: number } {
-  const localReqs = getTownBoardLocalRequests(boardId);
+  const canonicalBoardId = resolveCanonicalTownBoardId(boardId);
+  let localReqs = getTownBoardLocalRequests(canonicalBoardId);
+  if (regionTag) {
+    localReqs = localReqs.filter((r) => r.regionTag === regionTag);
+  }
   if (localReqs.length === 0) return { completed: 0, total: 0 };
   const done = new Set(player?.townBoard?.completedLocalIds ?? []);
   let completed = 0;
   for (const r of localReqs) {
-    if (done.has(r.id)) completed++;
+    if (done.has(r.id) || done.has(makeTownBoardLocalRequestKey(canonicalBoardId, r.id))) {
+      completed++;
+    }
   }
   return { completed, total: localReqs.length };
+}
+
+function normalizeActiveContracts(
+  contracts: TownBoardActiveContract[] | undefined,
+  today: string
+): TownBoardActiveContract[] {
+  if (!Array.isArray(contracts) || contracts.length === 0) return [];
+  const seen = new Set<string>();
+  const out: TownBoardActiveContract[] = [];
+  for (const c of contracts) {
+    const canonicalBoardId = resolveCanonicalTownBoardId(c.boardId);
+    let next = c;
+    if (canonicalBoardId !== c.boardId) {
+      const tpl = TOWN_BOARD_CONTRACT_BY_ID[c.templateId];
+      // Drop retired satellite dailies that no longer exist on the consolidated hub board
+      if (!tpl) continue;
+      const isLocal = Boolean(c.isLocalRequest || tpl.isLocalRequest);
+      next = {
+        ...c,
+        boardId: canonicalBoardId,
+        isLocalRequest: isLocal,
+        id: isLocal
+          ? makeTownBoardLocalRequestKey(canonicalBoardId, c.templateId)
+          : makeTownBoardContractKey(today, canonicalBoardId, c.templateId)
+      };
+    }
+    if (seen.has(next.id)) continue;
+    seen.add(next.id);
+    out.push(next);
+  }
+  return out;
 }
 
 export function ensureTownBoardState(
@@ -1796,10 +1506,11 @@ export function ensureTownBoardState(
   const completedLocalIds = Array.isArray(existing?.completedLocalIds)
     ? Array.from(new Set(existing.completedLocalIds))
     : [];
+  const normalizedActive = normalizeActiveContracts(existing?.activeContracts, today);
   if (existing && existing.dateKey === today) {
     return {
       dateKey: today,
-      activeContracts: Array.isArray(existing.activeContracts) ? existing.activeContracts : [],
+      activeContracts: normalizedActive,
       claimedIds: Array.isArray(existing.claimedIds) ? existing.claimedIds : [],
       completedLocalIds,
       completedToday: typeof existing.completedToday === 'number' ? existing.completedToday : 0,
@@ -1812,9 +1523,7 @@ export function ensureTownBoardState(
   const yesterday = getPreviousUtcDateKey(today);
   const keepStreak = existing?.lastChestDateKey === yesterday || existing?.lastChestDateKey === today;
   // Preserve persistent in-progress Local Requests across UTC day rollovers!
-  const preservedLocal = Array.isArray(existing?.activeContracts)
-    ? existing.activeContracts.filter((c) => c.isLocalRequest && !c.claimed)
-    : [];
+  const preservedLocal = normalizedActive.filter((c) => c.isLocalRequest && !c.claimed);
   return {
     dateKey: today,
     activeContracts: preservedLocal,

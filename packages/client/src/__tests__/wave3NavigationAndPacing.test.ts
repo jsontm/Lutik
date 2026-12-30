@@ -182,9 +182,13 @@ describe('Wave 3 — Mainland Navigation Compass, Tool-Style Fishing & Progressi
     expect(farmBeacon!.targetKind).toBe('monster');
     expect(farmBeacon!.color).toBe('#facc15');
 
-    // With 10/10 tusks -> routes directly to Turn-in NPC (board_meadows) in green (#4ade80)!
+    // With 10/10 tusks in Meadows -> routes to portal back to Valenhold (where board_valenhold lives), and in Valenhold -> routes directly to Turn-in NPC (board_valenhold) in green (#4ade80)!
     deliverHero.questItems = [createItemInstance('quest_boar_tusk', { id: 'q_tusk_1', quantity: 10 })];
-    const turnInBeacon = resolveActiveNavigationBeacon(deliverHero, meadowsMap, meadowsSnap, null);
+    const portalTurnInBeacon = resolveActiveNavigationBeacon(deliverHero, meadowsMap, meadowsSnap, null);
+    expect(portalTurnInBeacon).not.toBeNull();
+    expect(portalTurnInBeacon!.targetKind).toBe('portal');
+    deliverHero.zoneId = 'valenhold';
+    const turnInBeacon = resolveActiveNavigationBeacon(deliverHero, valenholdMap, valenholdSnap, null);
     expect(turnInBeacon).not.toBeNull();
     expect(turnInBeacon!.targetKind).toBe('npc');
     expect(turnInBeacon!.color).toBe('#4ade80');

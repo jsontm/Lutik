@@ -369,7 +369,7 @@ function buildValenhold(): ZoneBlueprint {
           y: 14,
           sprite: 'quest_board',
           dialogue:
-            'Daily Heartland tasks, lair sweeps, supply commissions, and regional hunt warrants pinned fresh every dawn.'
+            'Era 1 Heartland Hub Board — rotating daily tasks plus regional NPC work orders covering Valenhold, Meadows, Mirrorlake, Whisperwood, Ironpeak, and Briarwood.'
         }
       ],
       resourceNodes: [
@@ -955,16 +955,6 @@ function buildMeadows(): ZoneBlueprint {
           sprite: 'npc_slayer',
           dialogue:
             "Ack—don't sneak up on Snag like that! Just resting behind the mill, totally not hoarding shiny flour sacks or bakery books!"
-        },
-        {
-          id: 'board_meadows',
-          name: 'Meadows Hunter Post',
-          role: 'quest_board',
-          x: 31,
-          y: 21,
-          sprite: 'quest_board',
-          dialogue:
-            'Whispering Meadows hunting contracts, Slime Crack & Mill Cellar sweeps, boar tusk bounties, and lakeside foraging notices.'
         }
       ],
       resourceNodes: [
@@ -1603,16 +1593,6 @@ function buildMirrorlake(): ZoneBlueprint {
           sprite: 'npc_angler',
           dialogue:
             'Tight lines, traveler! Grab a stronger Fishing Pole or Net, cast off all four piers around the bay, and cook your catch at the lakeside hearth.'
-        },
-        {
-          id: 'board_mirrorlake',
-          name: 'Mirrorlake Dock Board',
-          role: 'quest_board',
-          x: 26,
-          y: 9,
-          sprite: 'quest_board',
-          dialogue:
-            'Mirrorlake’s pier board — daily angling contracts plus local fishmonger & smokehouse orders posted by Old Barnaby and Dockhand Finn.'
         }
       ],
       resourceNodes: [
@@ -1877,16 +1857,6 @@ function buildWhisperwood(): ZoneBlueprint {
           sprite: 'npc_woodsman',
           dialogue:
             'Keep your blade sharp! Fell Oak, Silver Birch, Weeping Willow, and Ancient Elderwood across the stream, or duck into the Mossy Tree Hollow up on the northeast ridge for a quick woodland tussle.'
-        },
-        {
-          id: 'board_whisperwood',
-          name: 'Whisperwood Ranger Board',
-          role: 'quest_board',
-          x: 26,
-          y: 14,
-          sprite: 'quest_board',
-          dialogue:
-            'Whisperwood Camp’s notice board — timber clearing jobs, birch beam deliveries, and woodcraft drills posted by Forester Rowan and Ranger Kaelen.'
         }
       ],
       resourceNodes: [
@@ -2417,16 +2387,6 @@ function buildIronpeak(): ZoneBlueprint {
           sprite: 'npc_miner',
           dialogue:
             'Hear that rumbling behind the timber door? My old drift caved open into a monster pocket — swoopers and a mossy stone golem took over my favorite seam!'
-        },
-        {
-          id: 'board_ironpeak',
-          name: 'Ironpeak Quarry Board',
-          role: 'quest_board',
-          x: 16,
-          y: 14,
-          sprite: 'quest_board',
-          dialogue:
-            'Ironpeak Quarry’s work ledger — grab daily mining/smelting contracts or local ore & Deep Shaft requests posted by Torin and Durn.'
         }
       ],
       resourceNodes: [
@@ -3657,16 +3617,6 @@ function buildBriarwoodThicket(): ZoneBlueprint {
           sprite: 'npc_instructor_ranger',
           dialogue:
             'Keep your eyes on the canopy, traveler. A Broodspinner nested inside Spider Hollow just north of this clearing — clear the hollow before the webs choke the King’s Road.'
-        },
-        {
-          id: 'board_briarwood',
-          name: 'Briarwood Frontier Board',
-          role: 'quest_board',
-          x: 24,
-          y: 19,
-          sprite: 'quest_board',
-          dialogue:
-            'Briarwood frontier hunting contracts, Spider Hollow & Mossy Hollow sweeps, silk & pelt trophies, and standing deep-woods hunts.'
         }
       ],
       resourceNodes: [

@@ -30,12 +30,15 @@ import {
 } from '@lutik/shared';
 
 describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgrade & Quest Log Sweep)', () => {
-  it('enforces XP + Gold only across ALL 12 Town Task Boards (Local Requests, Daily Contracts & 3/3 Daily Bonus) with zero item handouts', () => {
-    expect(Object.keys(TOWN_QUEST_BOARDS)).toHaveLength(12);
+  it('enforces XP + Gold only across ALL 7 Tutorial & Era Hub Task Boards (Local Requests, Daily Contracts & 3/3 Daily Bonus) with zero item handouts', () => {
+    expect(Object.keys(TOWN_QUEST_BOARDS)).toHaveLength(7);
     expect(TOWN_QUEST_BOARDS.board_starfall_harbor).toBeDefined();
-    expect(TOWN_QUEST_BOARDS.board_mirrorlake).toBeDefined();
-    expect(TOWN_QUEST_BOARDS.board_whisperwood).toBeDefined();
-    expect(TOWN_QUEST_BOARDS.board_ironpeak).toBeDefined();
+    expect(TOWN_QUEST_BOARDS.board_valenhold).toBeDefined();
+    expect(TOWN_QUEST_BOARDS.board_meadows).toBeUndefined();
+    expect(TOWN_QUEST_BOARDS.board_mirrorlake).toBeUndefined();
+    expect(TOWN_QUEST_BOARDS.board_whisperwood).toBeUndefined();
+    expect(TOWN_QUEST_BOARDS.board_ironpeak).toBeUndefined();
+    expect(TOWN_QUEST_BOARDS.board_briarwood).toBeUndefined();
 
     // Daily Bonus strictly pays XP + Gold only (no item handouts!)
     expect(TOWN_BOARD_DAILY_CHEST_REWARD.baseGold).toBeGreaterThan(0);
@@ -43,20 +46,19 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
     expect('rewardItems' in TOWN_BOARD_DAILY_CHEST_REWARD).toBe(false);
 
     const dateKey = '2026-12-30';
-    const era1LocalBoards = new Set([
-      'board_starfall_harbor',
-      'board_valenhold',
-      'board_meadows',
-      'board_mirrorlake',
-      'board_whisperwood',
-      'board_ironpeak',
-      'board_briarwood'
-    ]);
+    const localBoards = new Set(['board_starfall_harbor', 'board_valenhold']);
     for (const board of Object.values(TOWN_QUEST_BOARDS)) {
       const locals = getTownBoardLocalRequests(board.id);
       const dailies = getTownBoardDailyOfferings(board.id, dateKey);
-      if (era1LocalBoards.has(board.id)) {
+      if (localBoards.has(board.id)) {
         expect(locals.length, `${board.id} should offer scaling NPC-signed Local Requests`).toBeGreaterThanOrEqual(2);
+      }
+      if (board.id === 'board_valenhold') {
+        expect(locals.length).toBe(22);
+        for (const req of locals) {
+          expect(req.regionTag, `${req.id} must declare regionTag`).toBeTruthy();
+          expect(req.regionLabel, `${req.id} must declare regionLabel`).toBeTruthy();
+        }
       }
       for (const req of locals) {
         expect(req.isLocalRequest).toBe(true);
@@ -118,15 +120,15 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
     expect(getTownBoardContractEffectiveProgress(hero, orinContract)).toBe(8);
     expect(isTownBoardContractReady(hero, orinContract)).toBe(true);
 
-    // 3. Specific-board turn-in enforcement: trying to claim a Valenhold request at Mirrorlake Board MUST fail!
-    hero.zoneId = 'mirrorlake';
-    const mlBoard = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'board_mirrorlake')!;
-    hero.x = mlBoard.x;
-    hero.y = mlBoard.y + 1;
+    // 3. Specific-board turn-in enforcement: trying to claim a Valenhold request at another Era's board (Goblin Outpost) MUST fail!
+    hero.zoneId = 'goblin_outpost';
+    const goBoard = OVERWORLD_BLUEPRINTS.goblin_outpost.map.npcs.find((n) => n.id === 'board_goblin_outpost')!;
+    hero.x = goBoard.x;
+    hero.y = goBoard.y + 1;
     msgs.length = 0;
     world.handleMessage(
       hero.id,
-      { type: 'board_claim_contract', boardId: 'board_mirrorlake', contractId: 'vh_req_orin_bronze' },
+      { type: 'board_claim_contract', boardId: 'board_goblin_outpost', contractId: 'vh_req_orin_bronze' },
       nowDay1 + 200
     );
     expect(hero.townBoard?.completedLocalIds ?? []).not.toContain('vh_req_orin_bronze');
@@ -153,14 +155,10 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
     expect(remainingBagBars).toBe(2);
     expect(hero.inventory.length).toBeLessThanOrEqual(bagItemsBefore);
 
-    // 3b. Resource Pouch Delivery (`ip_req_copper_quota`: 16x copper_ore) counts & consumes across BOTH Backpack AND Ore Pouch!
-    hero.zoneId = 'ironpeak';
-    const ipBoard = OVERWORLD_BLUEPRINTS.ironpeak.map.npcs.find((n) => n.id === 'board_ironpeak')!;
-    hero.x = ipBoard.x;
-    hero.y = ipBoard.y + 1;
+    // 3b. Resource Pouch Delivery (`ip_req_copper_quota`: 16x copper_ore) is accepted & claimed right on Valenhold Hub Board, consumes across Bag + Ore Pouch, and credits Ironpeak's Diary!
     world.handleMessage(
       hero.id,
-      { type: 'board_accept_contract', boardId: 'board_ironpeak', contractId: 'ip_req_copper_quota' },
+      { type: 'board_accept_contract', boardId: 'board_valenhold', contractId: 'ip_req_copper_quota' },
       nowDay1 + 320
     );
     hero.inventory.push(createItemInstance('copper_ore', { id: 'bag_copper', quantity: 10 }));
@@ -170,16 +168,15 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
     expect(isTownBoardContractReady(hero, copperContract)).toBe(true);
     world.handleMessage(
       hero.id,
-      { type: 'board_claim_contract', boardId: 'board_ironpeak', contractId: 'ip_req_copper_quota' },
+      { type: 'board_claim_contract', boardId: 'board_valenhold', contractId: 'ip_req_copper_quota' },
       nowDay1 + 350
     );
     expect(hero.townBoard?.completedLocalIds).toContain('ip_req_copper_quota');
     const remCopperBag = hero.inventory.filter((i) => i.templateId === 'copper_ore').reduce((s, i) => s + i.quantity, 0);
     const remCopperPouch = hero.resourcePouches?.ore?.copper_ore ?? 0;
     expect(remCopperBag + remCopperPouch).toBe(4);
-    hero.zoneId = 'valenhold';
-    hero.x = vhBoard.x;
-    hero.y = vhBoard.y + 1;
+    const ipDiary = evaluateDiaryProgress(hero, ZONE_DIARY_MAP.diary_ironpeak);
+    expect(ipDiary.tasks.find((t) => t.id === 'ip_board_local')?.current).toBe(1);
 
     // 4. Patrol request (`vh_req_east_gate_slimes`) keeps player's loot untouched on turn-in!
     hero.inventory.push(createItemInstance('slime_gel_vial', { id: 'kept_gel', quantity: 5 }));
@@ -192,9 +189,11 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
     );
     expect(hero.townBoard?.completedLocalIds).toContain('vh_req_east_gate_slimes');
     expect(hero.inventory.find((i) => i.id === 'kept_gel')?.quantity).toBe(5);
-    expect(getCompletedLocalRequestCount(hero, 'board_valenhold').completed).toBe(2);
+    expect(getCompletedLocalRequestCount(hero, 'board_valenhold', 'valenhold').completed).toBe(2);
+    expect(getCompletedLocalRequestCount(hero, 'board_valenhold', 'ironpeak').completed).toBe(1);
+    expect(getCompletedLocalRequestCount(hero, 'board_valenhold').completed).toBe(3);
 
-    // Valenhold Zone Diary reflects those 2 completed Local Requests immediately!
+    // Valenhold Zone Diary reflects those 2 Valenhold Town Local Requests (not the Ironpeak request)!
     const vhDiary = evaluateDiaryProgress(hero, ZONE_DIARY_MAP.diary_valenhold);
     const boardTask = vhDiary.tasks.find((t) => t.id === 'vh_board_local')!;
     expect(boardTask.current).toBe(2);
@@ -212,6 +211,48 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
     expect(nextDayState.activeContracts.some((c) => !c.isLocalRequest)).toBe(false);
     expect(nextDayState.completedLocalIds).toContain('vh_req_orin_bronze');
     expect(nextDayState.completedLocalIds).toContain('vh_req_east_gate_slimes');
+
+    // 6. Legacy save migration: active Local Requests from retired Era 1 satellite boards remap seamlessly to board_valenhold, while retired dailies drop cleanly!
+    const migrated = ensureTownBoardState(
+      {
+        dateKey: '2026-12-31',
+        activeContracts: [
+          {
+            id: 'local:board_mirrorlake:ml_req_perch_crates',
+            boardId: 'board_mirrorlake',
+            templateId: 'ml_req_perch_crates',
+            dateKey: '2026-12-31',
+            isLocalRequest: true,
+            progress: 5,
+            target: 12,
+            claimed: false,
+            acceptedAt: nowDay1
+          },
+          {
+            id: '2026-12-31:board_mirrorlake:ml_daily_fish',
+            boardId: 'board_mirrorlake',
+            templateId: 'ml_daily_fish',
+            dateKey: '2026-12-31',
+            isLocalRequest: false,
+            progress: 2,
+            target: 6,
+            claimed: false,
+            acceptedAt: nowDay1
+          }
+        ],
+        claimedIds: [],
+        completedLocalIds: ['md_req_slime_cull'],
+        completedToday: 0,
+        dailyChestClaimed: false,
+        streak: 0,
+        lastChestDateKey: null
+      },
+      Date.UTC(2026, 11, 31, 2, 0, 0)
+    );
+    expect(migrated.activeContracts).toHaveLength(1);
+    expect(migrated.activeContracts[0].boardId).toBe('board_valenhold');
+    expect(migrated.activeContracts[0].id).toBe('local:board_valenhold:ml_req_perch_crates');
+    expect(migrated.activeContracts[0].progress).toBe(5);
   });
 
   it('equips fresh Bowmen with 60 Bronze Arrows and Wizards with 150 Spark Runes, provides 3 Grove stations + wooden Runed Oak Staff + Ruin Glade Runic Altar, and unifies Starfall Awakening into 1 Journal card', async () => {

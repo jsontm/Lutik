@@ -6378,7 +6378,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         ${
           localActive.length > 0
             ? localActive.map(renderManagedBoardCard).join('')
-            : `<div class="bounty-reset-sub" style="padding:4px 2px;">No active Local Requests. Visit any Town Task Board (Valenhold, Meadows, Mirrorlake, Whisperwood, Ironpeak, Briarwood) for NPC work orders tied to Zone Diaries!</div>`
+            : `<div class="bounty-reset-sub" style="padding:4px 2px;">No active Local Requests. Visit your Era’s Hub Task Board (Valenhold Haven in Era 1) for regional NPC work orders tied to Zone Diaries!</div>`
         }
       </div>`;
 
@@ -8228,6 +8228,10 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
   const { player, activeQuestBoardNpc, serverNow } = ctx;
   const boardId = activeQuestBoardNpc?.id ?? 'board_valenhold';
   const board = TOWN_QUEST_BOARDS[boardId] ?? TOWN_QUEST_BOARDS.board_valenhold;
+  if (modalUiState.townBoardLastId !== board.id) {
+    modalUiState.townBoardLastId = board.id;
+    modalUiState.townBoardRegionFilter = 'all';
+  }
   const state = ensureTownBoardState(player.townBoard, serverNow);
   const offerings = getTownBoardDailyOfferings(board.id, state.dateKey);
   const localRequests = getTownBoardLocalRequests(board.id);
@@ -8253,6 +8257,28 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
 
   const trackedBoardCount = getTrackedQuestIds(player).length;
   const completedLocalHere = getCompletedLocalRequestCount(player, board.id).completed;
+
+  // Build region filter chips when an Era Hub Board covers multiple regions (e.g. Valenhold covers all 6 Era 1 zones)
+  const regionTabs: Array<{ tag: string; label: string; completed: number; total: number }> = [];
+  const seenRegionTags = new Set<string>();
+  for (const req of localRequests) {
+    if (!req.regionTag || seenRegionTags.has(req.regionTag)) continue;
+    seenRegionTags.add(req.regionTag);
+    const counts = getCompletedLocalRequestCount(player, board.id, req.regionTag);
+    regionTabs.push({
+      tag: req.regionTag,
+      label: req.regionLabel ?? req.regionTag,
+      completed: counts.completed,
+      total: counts.total
+    });
+  }
+  const hasMultiRegions = regionTabs.length >= 2;
+  const activeRegionFilter =
+    hasMultiRegions &&
+    modalUiState.townBoardRegionFilter !== 'all' &&
+    seenRegionTags.has(modalUiState.townBoardRegionFilter)
+      ? modalUiState.townBoardRegionFilter
+      : 'all';
 
   const renderNoticeCard = (
     tpl: (typeof offerings)[number],
@@ -8339,6 +8365,7 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
             <span class="tqb-wax-tag ${kindMeta.cls}">${kindMeta.label}</span>
             <strong class="tqb-notice-title">${esc(tpl.title)}</strong>
             ${tpl.minLevel ? `<span class="tqb-level-pill">Lv.${tpl.minLevel}+</span>` : ''}
+            ${opts.isLocal && hasMultiRegions && tpl.regionLabel ? `<span class="tqb-region-pill">${esc(tpl.regionLabel)}</span>` : ''}
           </div>
           <span class="tqb-area-pill">${pixelIconHtml('pin', 'px-icon-xs')} ${esc(tpl.areaHint)}</span>
         </div>
@@ -8374,8 +8401,12 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
   const sortedLocalRequests = [...localRequests].sort(
     (a, b) => localRank(a) - localRank(b) || (a.minLevel ?? 1) - (b.minLevel ?? 1)
   );
+  const visibleLocalRequests =
+    activeRegionFilter === 'all'
+      ? sortedLocalRequests
+      : sortedLocalRequests.filter((tpl) => tpl.regionTag === activeRegionFilter);
 
-  const localCardsHtml = sortedLocalRequests.map((tpl) => renderNoticeCard(tpl, { isLocal: true })).join('');
+  const localCardsHtml = visibleLocalRequests.map((tpl) => renderNoticeCard(tpl, { isLocal: true })).join('');
   const dailyCardsHtml = offerings.map((tpl) => renderNoticeCard(tpl, { isLocal: false })).join('');
 
   const tabBarHtml =
@@ -8393,12 +8424,43 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
         </div>`
       : '';
 
+  const regionChipsHtml = hasMultiRegions
+    ? `
+      <div class="tqb-region-bar" role="group" aria-label="Filter Local Requests by Region">
+        <button type="button" class="tqb-region-chip${activeRegionFilter === 'all' ? ' is-active' : ''}" data-tqb-region="all">
+          <span>All</span>
+          <span class="tqb-region-count">${completedLocalHere}/${localRequests.length}</span>
+        </button>
+        ${regionTabs
+          .map(
+            (r) => `
+          <button type="button" class="tqb-region-chip${activeRegionFilter === r.tag ? ' is-active' : ''}${r.completed >= r.total ? ' is-done' : ''}" data-tqb-region="${esc(r.tag)}">
+            <span>${esc(r.label)}</span>
+            <span class="tqb-region-count">${r.completed}/${r.total}</span>
+          </button>`
+          )
+          .join('')}
+      </div>`
+    : '';
+
+  const activeRegionMeta =
+    activeRegionFilter === 'all' ? null : regionTabs.find((r) => r.tag === activeRegionFilter) ?? null;
+  const diaryStripText =
+    board.id === 'board_starfall_harbor'
+      ? `<strong>${esc(board.townName)} Local Requests:</strong> ${completedLocalHere}/${localRequests.length} completed • Accept a request, track it live on your HUD, and turn in right here!`
+      : activeRegionMeta
+        ? `<strong>${esc(activeRegionMeta.label)} Requests:</strong> ${activeRegionMeta.completed}/${activeRegionMeta.total} completed • Feeds the ${esc(activeRegionMeta.label)} Zone Diary • Pure XP &amp; Gold • Turn in at ${esc(board.townName)}.`
+        : hasMultiRegions
+          ? `<strong>${esc(board.townName)} Hub Requests:</strong> ${completedLocalHere}/${localRequests.length} completed across ${regionTabs.length} regions • Each region feeds its Zone Diary • Pure XP &amp; Gold.`
+          : `<strong>${esc(board.townName)} Local Requests:</strong> ${completedLocalHere}/${localRequests.length} completed • Feeds your Zone Diary • Pure XP &amp; Gold • Return to this board to claim.`;
+
   const localSectionHtml = `
     <div class="tqb-diary-strip">
-      <span><strong>${esc(board.townName)} Local Requests:</strong> ${completedLocalHere}/${localRequests.length} completed • ${board.id === 'board_starfall_harbor' ? 'Accept a request, track it live on your HUD, and turn in right here!' : 'Feeds your Zone Diary • Pure XP &amp; Gold • Return to this board to claim.'}</span>
+      <span>${diaryStripText}</span>
     </div>
+    ${regionChipsHtml}
     <div class="tqb-section-head">
-      <span class="tqb-section-title">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Local Town Requests</span>
+      <span class="tqb-section-title">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} ${activeRegionMeta ? `${esc(activeRegionMeta.label)} Requests` : 'Local Town Requests'}</span>
       <span class="tqb-section-hint">One-time scaling work orders • Delivery orders consume requested items</span>
     </div>
     <div class="tqb-cork-grid">${localCardsHtml}</div>`;
@@ -8458,6 +8520,12 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
   container.querySelectorAll<HTMLButtonElement>('[data-tqb-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       modalUiState.townBoardTab = btn.dataset.tqbTab === 'daily' ? 'daily' : 'local';
+      renderTownQuestBoard(container, ctx);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-tqb-region]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.townBoardRegionFilter = btn.dataset.tqbRegion || 'all';
       renderTownQuestBoard(container, ctx);
     });
   });

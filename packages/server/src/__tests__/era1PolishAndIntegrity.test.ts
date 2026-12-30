@@ -265,22 +265,21 @@ describe('Era 1 Polish, World Integrity & Level 1–200 Skilling Rescaling', () 
     const rowan = OVERWORLD_BLUEPRINTS.whisperwood.map.npcs.find((n) => n.id === 'npc_woodsman');
     expect(rowan?.sprite).toBe('npc_woodsman');
 
-    // Pass 1A: All 6 Era 1 Heartland settlements host Task Boards for Daily Contracts & Local Requests
-    for (const zoneId of ['mirrorlake', 'whisperwood', 'ironpeak'] as const) {
+    // Pass 1A.1: Era 1 consolidates all regional orders onto Valenhold's single Hub Task Board (zero satellite boards in outer Era 1 zones)
+    expect(OVERWORLD_BLUEPRINTS.valenhold.map.npcs.filter((n) => n.role === 'quest_board')).toHaveLength(1);
+    for (const zoneId of ['meadows', 'mirrorlake', 'whisperwood', 'ironpeak', 'briarwood_thicket'] as const) {
       const boards = OVERWORLD_BLUEPRINTS[zoneId].map.npcs.filter((n) => n.role === 'quest_board');
-      expect(boards).toHaveLength(1);
+      expect(boards, `${zoneId} should not host a satellite Task Board`).toHaveLength(0);
     }
-    expect(TOWN_BOARD_LIST.map((b) => b.id)).toEqual(
-      expect.arrayContaining([
-        'board_starfall_harbor',
-        'board_valenhold',
-        'board_meadows',
-        'board_mirrorlake',
-        'board_whisperwood',
-        'board_ironpeak',
-        'board_briarwood'
-      ])
-    );
+    expect(TOWN_BOARD_LIST.map((b) => b.id).sort()).toEqual([
+      'board_caldera',
+      'board_frostpeak',
+      'board_goblin_outpost',
+      'board_ruins',
+      'board_starfall_harbor',
+      'board_sunscorched_dunes',
+      'board_valenhold'
+    ]);
 
     // Valenhold Haven central city avenue is paved in stone rather than dirt
     const valTiles = OVERWORLD_BLUEPRINTS.valenhold.map.tiles;

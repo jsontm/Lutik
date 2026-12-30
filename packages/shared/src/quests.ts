@@ -2729,17 +2729,17 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 1,
-    startNpcId: 'board_meadows',
-    startNpcName: 'Meadows Hunter Post Board',
-    startZoneId: 'meadows',
-    startLocationHint: 'Whispering Meadows — Crossroads Hunter Post',
-    startHint: 'Check the Meadows Hunter Post Board in Whispering Meadows at Level 4+ for this 30-kill Wild Boar grinding hunt.',
+    startNpcId: 'board_valenhold',
+    startNpcName: 'Valenhold Task Board',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Town Square Task Board',
+    startHint: 'Check the Valenhold Task Board in Valenhold Haven at Level 4+ for this 30-kill Wild Boar grinding hunt.',
     shortSummary:
       'Long-form hunting bounty: defeat 30 Wild Boars in Whispering Meadows and turn in 10 Cracked Boar Tusks at the board for a 100% Weapon Scroll!',
     requirements: { minLevel: 4 },
     acceptDialogue: {
       greeting:
-        'POSTED BY THE MERCHANTS GUILD: Wild Boars in the deeper end of Whispering Meadows have been smashing our supply wagons! Clear 30 Wild Boars and drop off 10 Cracked Boar Tusks at the Meadows Hunter Post for a guaranteed 100% Weapon Scroll and Starlight Stones.',
+        'POSTED BY THE MERCHANTS GUILD: Wild Boars in the deeper end of Whispering Meadows have been smashing our supply wagons! Clear 30 Wild Boars and drop off 10 Cracked Boar Tusks at the Valenhold Task Board for a guaranteed 100% Weapon Scroll and Starlight Stones.',
       acceptLabel: 'Accept Hunt: Wild Boar Stampede (30 Boars)',
       acceptedReply: 'Hunt 30 Wild Boars in Whispering Meadows and collect 10 Cracked Boar Tusks in your Quest Bag!'
     },
@@ -2747,7 +2747,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'cull_25_boars',
         journalEntry:
-          'I took a Merchants Guild Hunt Bounty from the Meadows Hunter Post Board: defeat 30 Wild Boars in Whispering Meadows and gather 10 Cracked Boar Tusks.',
+          'I took a Merchants Guild Hunt Bounty from the Valenhold Task Board: defeat 30 Wild Boars in Whispering Meadows and gather 10 Cracked Boar Tusks.',
         objectiveLabel: 'Defeat 30 Wild Boars in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
@@ -2760,11 +2760,11 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'deliver_boar_tusks',
         journalEntry:
-          'I broke the Wild Boar stampede! Now I should turn in 10 Cracked Boar Tusks at the Meadows Hunter Post Board.',
-        objectiveLabel: 'Turn in 10 Cracked Boar Tusks at Meadows Hunter Post Board',
+          'I broke the Wild Boar stampede! Now I should turn in 10 Cracked Boar Tusks at the Valenhold Task Board.',
+        objectiveLabel: 'Turn in 10 Cracked Boar Tusks at Valenhold Task Board',
         objective: {
           kind: 'deliver_item',
-          npcId: 'board_meadows',
+          npcId: 'board_valenhold',
           itemTemplateId: 'quest_boar_tusk',
           count: 10,
           consume: true,
@@ -2784,7 +2784,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ],
       summaryLines: ['1 Quest Point & 2,200 Hero XP', '1× 100% Weapon Scroll (Guaranteed Upgrade!)', '3× Starlight Stone & 420 Gold']
     },
-    completionSummary: 'You culled 30 Wild Boars and turned in 10 Cracked Boar Tusks at the Meadows Hunter Post Board for a 100% Weapon Scroll!'
+    completionSummary: 'You culled 30 Wild Boars and turned in 10 Cracked Boar Tusks at the Valenhold Task Board for a 100% Weapon Scroll!'
   },
 
   quest_side_briarwood_purge: {
@@ -2796,24 +2796,24 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     storyLine: 'side',
     isGrindHunt: true,
     questPoints: 2,
-    startNpcId: 'board_briarwood',
-    startNpcName: 'Briarwood Frontier Board',
-    startZoneId: 'briarwood_thicket',
-    startLocationHint: 'Briarwood Thicket — Trailhead Watch Board',
-    startHint: 'Check the Briarwood Frontier Board inside Briarwood Thicket at Level 10+ for this 40-kill grinding bounty.',
+    startNpcId: 'board_valenhold',
+    startNpcName: 'Valenhold Task Board',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Town Square Task Board',
+    startHint: 'Check the Valenhold Task Board in Valenhold Haven at Level 10+ for this 40-kill grinding bounty.',
     shortSummary:
       'Long-form hunting bounty: drive back 40 Timber Wolves, Briar Spiders, and Brutes in Briarwood Thicket to keep the Heartland frontier safe.',
     requirements: { minLevel: 10 },
     acceptDialogue: {
       greeting:
-        'POSTED BY THE HEARTLAND RANGERS: Packs of wolves and spiders inside Briarwood Thicket keep creeping toward the logging roads! Thin out 40 beasts in Briarwood Thicket and collect Starlight Stones and a Warding Charm at the Briarwood Frontier Board.',
+        'POSTED BY THE HEARTLAND RANGERS: Packs of wolves and spiders inside Briarwood Thicket keep creeping toward the logging roads! Thin out 40 beasts in Briarwood Thicket and collect Starlight Stones and a Warding Charm at the Valenhold Task Board.',
       acceptLabel: 'Accept Hunt: Briarwood Pack Purge (40 Kills)',
-      acceptedReply: 'Clear 40 monsters inside Briarwood Thicket and return to the Briarwood Frontier Board for your bounty!'
+      acceptedReply: 'Clear 40 monsters inside Briarwood Thicket and return to the Valenhold Task Board for your bounty!'
     },
     stages: [
       {
         id: 'cull_30_briarwood',
-        journalEntry: 'I pulled a frontier Hunt Bounty from the Briarwood Frontier Board: defeat 40 monsters inside Briarwood Thicket.',
+        journalEntry: 'I pulled a frontier Hunt Bounty from the Valenhold Task Board: defeat 40 monsters inside Briarwood Thicket.',
         objectiveLabel: 'Defeat 40 monsters in Briarwood Thicket',
         objective: {
           kind: 'kill_monster',
@@ -2824,11 +2824,11 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_rowan_briar_purge',
-        journalEntry: 'I defeated 40 monsters in Briarwood Thicket! I should return to the Briarwood Frontier Board to claim my reward.',
-        objectiveLabel: 'Claim reward at Briarwood Frontier Board',
+        journalEntry: 'I defeated 40 monsters in Briarwood Thicket! I should return to the Valenhold Task Board to claim my reward.',
+        objectiveLabel: 'Claim reward at Valenhold Task Board',
         objective: {
           kind: 'talk_npc',
-          npcId: 'board_briarwood',
+          npcId: 'board_valenhold',
           buttonLabel: '[Hunt Bounty] Claim Briarwood Pack Purge Reward',
           npcReply: 'Forty beasts down! The Heartland trails can breathe easy again — your Warding Charm, Starlight Stones, and gold are stamped paid!'
         }

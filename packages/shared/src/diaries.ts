@@ -361,9 +361,9 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
       },
       {
         id: 'vh_board_local',
-        label: 'Complete 2 Local Requests on the Valenhold Task Board',
+        label: 'Complete 2 Valenhold Town Local Requests on Valenhold’s Task Board',
         goal: 2,
-        current: (p) => getCompletedLocalRequestCount(p, 'board_valenhold').completed
+        current: (p) => getCompletedLocalRequestCount(p, 'board_valenhold', 'valenhold').completed
       }
     ]
   },
@@ -402,9 +402,9 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
       },
       {
         id: 'mw_board_local',
-        label: 'Complete 2 Local Requests on the Meadows Hunter Post',
+        label: 'Complete 2 Whispering Meadows Local Requests on Valenhold’s Task Board',
         goal: 2,
-        current: (p) => getCompletedLocalRequestCount(p, 'board_meadows').completed
+        current: (p) => getCompletedLocalRequestCount(p, 'board_valenhold', 'meadows').completed
       }
     ]
   },
@@ -481,9 +481,9 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
       },
       {
         id: 'hl_board_local',
-        label: 'Complete 2 Local Requests on the Briarwood Frontier Board',
+        label: 'Complete 2 Briarwood Frontier Local Requests on Valenhold’s Task Board',
         goal: 2,
-        current: (p) => getCompletedLocalRequestCount(p, 'board_briarwood').completed
+        current: (p) => getCompletedLocalRequestCount(p, 'board_valenhold', 'briarwood').completed
       }
     ]
   },
@@ -518,9 +518,9 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
       },
       {
         id: 'ml_board_local',
-        label: 'Complete 2 Local Requests on the Mirrorlake Dock Board',
+        label: 'Complete 2 Mirrorlake Local Requests on Valenhold’s Task Board',
         goal: 2,
-        current: (p) => getCompletedLocalRequestCount(p, 'board_mirrorlake').completed
+        current: (p) => getCompletedLocalRequestCount(p, 'board_valenhold', 'mirrorlake').completed
       }
     ]
   },
@@ -555,9 +555,9 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
       },
       {
         id: 'ww_board_local',
-        label: 'Complete 2 Local Requests on the Whisperwood Ranger Board',
+        label: 'Complete 2 Whisperwood Local Requests on Valenhold’s Task Board',
         goal: 2,
-        current: (p) => getCompletedLocalRequestCount(p, 'board_whisperwood').completed
+        current: (p) => getCompletedLocalRequestCount(p, 'board_valenhold', 'whisperwood').completed
       }
     ]
   },
@@ -574,9 +574,9 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
     tasks: [
       {
         id: 'ip_board_local',
-        label: 'Complete 2 Local Requests on the Ironpeak Quarry Board',
+        label: 'Complete 2 Ironpeak Quarry Local Requests on Valenhold’s Task Board',
         goal: 2,
-        current: (p) => getCompletedLocalRequestCount(p, 'board_ironpeak').completed
+        current: (p) => getCompletedLocalRequestCount(p, 'board_valenhold', 'ironpeak').completed
       },
       {
         id: 'ip_ores',

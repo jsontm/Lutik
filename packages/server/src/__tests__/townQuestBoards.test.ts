@@ -4,7 +4,6 @@ import {
   ensureTownBoardState,
   findPath,
   GameWorld,
-  getQuestStatus,
   getTownBoardDailyOfferings,
   getTownBoardReadyCount,
   isTileWalkable,
@@ -22,8 +21,17 @@ import {
 } from '@lutik/shared';
 
 describe('Town Quest Boards — Regional Daily Contracts & Local Requests', () => {
-  it('places all 12 Tutorial, Town & Frontier Task Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
-    expect(TOWN_BOARD_LIST.length).toBe(12);
+  it('places all 7 Tutorial & Era Hub Task Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
+    expect(TOWN_BOARD_LIST.length).toBe(7);
+    expect(TOWN_BOARD_LIST.map((b) => b.id).sort()).toEqual([
+      'board_caldera',
+      'board_frostpeak',
+      'board_goblin_outpost',
+      'board_ruins',
+      'board_starfall_harbor',
+      'board_sunscorched_dunes',
+      'board_valenhold'
+    ]);
 
     for (const board of TOWN_BOARD_LIST) {
       const bp = OVERWORLD_BLUEPRINTS[board.zoneId] ?? TUTORIAL_BLUEPRINTS[board.zoneId];
@@ -65,19 +73,16 @@ describe('Town Quest Boards — Regional Daily Contracts & Local Requests', () =
     }
   });
 
-  it('keeps the Quest Log free of retired bulk Hunt warrants by hosting Local Requests directly on Task Boards', () => {
+  it('keeps the Quest Log free of retired bulk Hunt warrants by hosting all 6 Era 1 regions of Local Requests on Valenhold Hub Board', () => {
     const grindHunts = QUEST_LIST.filter((q) => q.isGrindHunt);
     expect(grindHunts.length).toBe(0);
-    const era1BoardIds = [
-      'board_valenhold',
-      'board_meadows',
-      'board_mirrorlake',
-      'board_whisperwood',
-      'board_ironpeak',
-      'board_briarwood'
-    ];
-    for (const boardId of era1BoardIds) {
-      expect(getTownBoardLocalRequests(boardId).length).toBeGreaterThanOrEqual(2);
+    const valenholdLocals = getTownBoardLocalRequests('board_valenhold');
+    expect(valenholdLocals.length).toBe(22);
+    for (const regionTag of ['valenhold', 'meadows', 'mirrorlake', 'whisperwood', 'ironpeak', 'briarwood']) {
+      expect(
+        valenholdLocals.filter((r) => r.regionTag === regionTag).length,
+        `Expected >= 3 Local Requests tagged ${regionTag} on board_valenhold`
+      ).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -205,17 +210,17 @@ describe('Town Quest Boards — Regional Daily Contracts & Local Requests', () =
     }
     expect(hero.townBoard!.activeContracts.length).toBe(3);
 
-    // Travel to Whispering Meadows Hunter Post: accept 1st (hits 4/4 cap), 2nd is blocked until abandoning one!
-    const meadowsBoard = OVERWORLD_BLUEPRINTS.meadows.map.npcs.find((n) => n.id === 'board_meadows')!;
-    hero.zoneId = 'meadows';
-    hero.x = meadowsBoard.x;
-    hero.y = meadowsBoard.y + 1;
-    const meadowsOfferings = getTownBoardDailyOfferings('board_meadows', '2026-12-23');
+    // Travel to Era 2 Hub Board (Goblin Outpost): accept 1st (hits 4/4 cap), 2nd is blocked until abandoning one!
+    const outpostBoard = OVERWORLD_BLUEPRINTS.goblin_outpost.map.npcs.find((n) => n.id === 'board_goblin_outpost')!;
+    hero.zoneId = 'goblin_outpost';
+    hero.x = outpostBoard.x;
+    hero.y = outpostBoard.y + 1;
+    const outpostOfferings = getTownBoardDailyOfferings('board_goblin_outpost', '2026-12-23');
 
-    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_meadows', contractId: meadowsOfferings[0].id }, fixedNow + 10);
+    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_goblin_outpost', contractId: outpostOfferings[0].id }, fixedNow + 10);
     expect(hero.townBoard!.activeContracts.length).toBe(MAX_ACTIVE_TOWN_BOARD_CONTRACTS);
 
-    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_meadows', contractId: meadowsOfferings[1].id }, fixedNow + 20);
+    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_goblin_outpost', contractId: outpostOfferings[1].id }, fixedNow + 20);
     expect(hero.townBoard!.activeContracts.length).toBe(MAX_ACTIVE_TOWN_BOARD_CONTRACTS);
 
     // Abandon one contract -> frees a slot immediately!
@@ -223,13 +228,16 @@ describe('Town Quest Boards — Regional Daily Contracts & Local Requests', () =
     world.handleMessage(hero.id, { type: 'board_abandon_contract', contractId: toAbandon }, fixedNow + 30);
     expect(hero.townBoard!.activeContracts.length).toBe(MAX_ACTIVE_TOWN_BOARD_CONTRACTS - 1);
 
-    // Accept Meadows' permanent regional Hunt Warrant right from the board
+    // Return to Valenhold Hub Board -> accept a Meadows Local Request directly on Valenhold's consolidated board!
+    hero.zoneId = 'valenhold';
+    hero.x = vhBoard.x;
+    hero.y = vhBoard.y + 1;
     hero.level = Math.max(hero.level, 5);
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: 'board_meadows', action: 'accept_quest', questId: 'quest_side_boar_tusk_bounty' },
+      { type: 'board_accept_contract', boardId: 'board_valenhold', contractId: 'md_req_boar_stampede' },
       fixedNow + 40
     );
-    expect(getQuestStatus(hero, 'quest_side_boar_tusk_bounty')).toBe('in_progress');
+    expect(hero.townBoard!.activeContracts.some((c) => c.templateId === 'md_req_boar_stampede' && c.boardId === 'board_valenhold')).toBe(true);
   });
 });

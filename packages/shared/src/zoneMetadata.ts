@@ -62,8 +62,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isSafeZone: true,
     isInterior: false,
     npcs: [
-      { id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' },
-      { id: 'board_mirrorlake', name: 'Mirrorlake Dock Board', role: 'quest_board' }
+      { id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' }
     ]
   },
   whisperwood: {
@@ -73,8 +72,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isSafeZone: true,
     isInterior: false,
     npcs: [
-      { id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' },
-      { id: 'board_whisperwood', name: 'Whisperwood Ranger Board', role: 'quest_board' }
+      { id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' }
     ]
   },
   ironpeak: {
@@ -85,8 +83,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: false,
     npcs: [
       { id: 'npc_miner', name: 'Master Miner Torin', role: 'miner' },
-      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' },
-      { id: 'board_ironpeak', name: 'Ironpeak Quarry Board', role: 'quest_board' }
+      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' }
     ]
   },
   ironpeak_depths: {
@@ -121,8 +118,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: false,
     npcs: [
       { id: 'npc_miller_tobias', name: 'Miller Tobias', role: 'explorer' },
-      { id: 'npc_goblin_snag', name: 'Sneaky Snag', role: 'explorer' },
-      { id: 'board_meadows', name: 'Meadows Hunter Post', role: 'quest_board' }
+      { id: 'npc_goblin_snag', name: 'Sneaky Snag', role: 'explorer' }
     ]
   },
   sunbrook_crossing: {
@@ -140,8 +136,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isSafeZone: false,
     isInterior: false,
     npcs: [
-      { id: 'npc_ranger_kaelen', name: 'Ranger Kaelen', role: 'explorer' },
-      { id: 'board_briarwood', name: 'Briarwood Frontier Board', role: 'quest_board' }
+      { id: 'npc_ranger_kaelen', name: 'Ranger Kaelen', role: 'explorer' }
     ]
   },
   blightwood_glade: {
