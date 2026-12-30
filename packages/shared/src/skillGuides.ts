@@ -3,12 +3,15 @@ import { OVERWORLD_BLUEPRINTS } from './maps.js';
 import { MONSTER_TEMPLATES } from './monsters.js';
 import {
   COOKING_RECIPES,
+  CRAFTING_RECIPES,
   FISHING_SPOT_TIERS,
+  FLETCHING_RECIPES,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
   MINING_ORE_TIERS,
   RUNE_ESSENCE_TIERS,
   RUNECRAFTING_RECIPES,
+  SKILL_MILESTONE_DEFS,
   SMITHING_RECIPES,
   WOODCUTTING_TREE_TIERS
 } from './skilling.js';
@@ -323,11 +326,79 @@ function buildSmithingGuide(): SkillGuideDef {
     name: 'Smithing',
     color: '#f472b6',
     iconTemplateId: 'mithril_bar',
-    summary: 'Smelt mined ores into bars and forge weapons, armor, Starlight Stones, Charms & Scrolls at Ironpeak Quarry.',
+    summary: 'Smelt ores into bars and forge Knight blades & plate, arrowheads for Fletching, metal tools, Bowman bracers, Wizard circlets & Starlight Stones.',
     categories: [
       { id: 'all', label: 'All' },
       { id: 'smelt', label: 'Smelting' },
       { id: 'forge', label: 'Forging' }
+    ],
+    entries
+  };
+}
+
+function buildFletchingGuide(): SkillGuideDef {
+  const entries: SkillGuideEntry[] = FLETCHING_RECIPES.map((rec) => {
+    const out = ITEM_TEMPLATES[rec.outputTemplateId];
+    const ings = rec.ingredients
+      .map((i) => `${i.quantity}× ${ITEM_TEMPLATES[i.templateId]?.name ?? i.templateId}`)
+      .join(' + ');
+    return {
+      level: rec.reqLevel,
+      category: rec.category,
+      name: `${out?.name ?? rec.outputTemplateId}${rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : ''}`,
+      iconTemplateId: rec.outputTemplateId,
+      detail: `${rec.summary} (+${rec.xp} XP)`,
+      location: `Fletching Bench • ${ings}`
+    };
+  }).sort((a, b) => a.level - b.level);
+
+  return {
+    key: 'fletching',
+    name: 'Fletching',
+    color: '#2dd4bf',
+    iconTemplateId: 'silkstrung_oak_bow',
+    summary: 'Whittle logs into Arrows, Bows & Quivers for Bowmen, Hardwood Shields for Knights, Staff Blanks for Wizards, plus Fishing Rods & War-Grips for all classes.',
+    categories: [
+      { id: 'all', label: 'All' },
+      { id: 'arrows', label: 'Arrows' },
+      { id: 'bows', label: 'Bows' },
+      { id: 'quivers', label: 'Quivers' },
+      { id: 'staves', label: 'Staff Blanks' },
+      { id: 'gear', label: 'Shields & Rods' }
+    ],
+    entries
+  };
+}
+
+function buildCraftingGuide(): SkillGuideDef {
+  const entries: SkillGuideEntry[] = CRAFTING_RECIPES.map((rec) => {
+    const out = ITEM_TEMPLATES[rec.outputTemplateId];
+    const ings = rec.ingredients
+      .map((i) => `${i.quantity}× ${ITEM_TEMPLATES[i.templateId]?.name ?? i.templateId}`)
+      .join(' + ');
+    return {
+      level: rec.reqLevel,
+      category: rec.category,
+      name: `${out?.name ?? rec.outputTemplateId}${rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : ''}`,
+      iconTemplateId: rec.outputTemplateId,
+      detail: `${rec.summary} (+${rec.xp} XP)`,
+      location: `Crafting Bench • ${ings}`
+    };
+  }).sort((a, b) => a.level - b.level);
+
+  return {
+    key: 'crafting',
+    name: 'Crafting',
+    color: '#fbbf24',
+    iconTemplateId: 'ruby_vanguard_ring',
+    summary: 'Cut mined Gems into Rings & Necklaces usable by every class, plus stitch Leather Armor, Boots, Gloves, Cloth Robes & Cloaks at any Crafting Bench.',
+    categories: [
+      { id: 'all', label: 'All' },
+      { id: 'gems', label: 'Gem Cutting' },
+      { id: 'rings', label: 'Rings' },
+      { id: 'necklaces', label: 'Necklaces' },
+      { id: 'leather', label: 'Leather' },
+      { id: 'robes', label: 'Robes & Cloaks' }
     ],
     entries
   };
@@ -606,17 +677,38 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
 
 let cachedGuides: Record<SkillGuideKey, SkillGuideDef> | null = null;
 
+function attachMilestonesToGuide(guide: SkillGuideDef): SkillGuideDef {
+  const mDef = SKILL_MILESTONE_DEFS[guide.key];
+  if (!mDef) return guide;
+  const milestoneEntries: SkillGuideEntry[] = mDef.tiers.map((tier) => ({
+    level: tier.level,
+    category: 'milestones',
+    name: `${mDef.title} (Lv.${tier.level})`,
+    iconTemplateId: guide.iconTemplateId,
+    detail: `Permanent account boost for all classes: ${tier.label}`,
+    location: mDef.summary
+  }));
+  const hasCategory = guide.categories.some((c) => c.id === 'milestones');
+  return {
+    ...guide,
+    categories: hasCategory ? guide.categories : [...guide.categories, { id: 'milestones', label: 'Boosts' }],
+    entries: [...guide.entries, ...milestoneEntries].sort((a, b) => a.level - b.level)
+  };
+}
+
 export function getSkillGuide(key: SkillGuideKey): SkillGuideDef {
   if (!cachedGuides) {
     cachedGuides = {
-      fishing: buildFishingGuide(),
-      woodcutting: buildWoodcuttingGuide(),
-      cooking: buildCookingGuide(),
-      mining: buildMiningGuide(),
-      smithing: buildSmithingGuide(),
-      herblore: buildHerbloreGuide(),
-      runecrafting: buildRunecraftingGuide(),
-      slayer: buildSlayerGuide(),
+      fishing: attachMilestonesToGuide(buildFishingGuide()),
+      woodcutting: attachMilestonesToGuide(buildWoodcuttingGuide()),
+      cooking: attachMilestonesToGuide(buildCookingGuide()),
+      mining: attachMilestonesToGuide(buildMiningGuide()),
+      smithing: attachMilestonesToGuide(buildSmithingGuide()),
+      fletching: attachMilestonesToGuide(buildFletchingGuide()),
+      crafting: attachMilestonesToGuide(buildCraftingGuide()),
+      herblore: attachMilestonesToGuide(buildHerbloreGuide()),
+      runecrafting: attachMilestonesToGuide(buildRunecraftingGuide()),
+      slayer: attachMilestonesToGuide(buildSlayerGuide()),
       melee: buildCombatSkillGuide('melee'),
       magic: buildCombatSkillGuide('magic'),
       distance: buildCombatSkillGuide('distance'),

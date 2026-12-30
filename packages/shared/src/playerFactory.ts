@@ -2,6 +2,7 @@ import { BEGINNER_STARTER_SPELLS, CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
 import { ensureDailyBountiesState } from './eventsAndBounties.js';
 import { ensureTownBoardState } from './questBoard.js';
+import { MAX_INVENTORY_SIZE } from './inventoryUtils.js';
 import { createItemInstance, getDefaultScrollSlots, getItemRequiredJobTier, ITEM_TEMPLATES } from './items.js';
 import {
   INTERIOR_BLUEPRINTS,
@@ -453,14 +454,39 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   parsed.skillTargetY = undefined;
 
   // Backfill gathering & crafting life skills for existing saved heroes
+  const isPreWave1SkillingSave = !parsed.skills.fletching && !parsed.skills.crafting;
   if (!parsed.skills.fishing) parsed.skills.fishing = createInitialSkill();
   if (!parsed.skills.woodcutting) parsed.skills.woodcutting = createInitialSkill();
   if (!parsed.skills.cooking) parsed.skills.cooking = createInitialSkill();
   if (!parsed.skills.mining) parsed.skills.mining = createInitialSkill();
   if (!parsed.skills.smithing) parsed.skills.smithing = createInitialSkill();
+  if (!parsed.skills.fletching) parsed.skills.fletching = createInitialSkill();
+  if (!parsed.skills.crafting) parsed.skills.crafting = createInitialSkill();
   if (!parsed.skills.slayer) parsed.skills.slayer = createInitialSkill();
   if (!parsed.skills.herblore) parsed.skills.herblore = createInitialSkill();
   if (!parsed.skills.runecrafting) parsed.skills.runecrafting = createInitialSkill();
+  if (isPreWave1SkillingSave && getPlayerJobTier(parsed) >= 1) {
+    if (
+      parsed.classId === 'ranger' &&
+      !parsed.equipment.ammo &&
+      !parsed.inventory.some((i) => ITEM_TEMPLATES[i.templateId]?.slot === 'ammo')
+    ) {
+      parsed.equipment.ammo = createItemInstance('bronze_arrow', {
+        id: generateId(),
+        quantity: 150
+      });
+    } else if (
+      parsed.classId === 'wizard' &&
+      !parsed.inventory.some((i) => ITEM_TEMPLATES[i.templateId]?.isSpellRune)
+    ) {
+      if (parsed.inventory.length < MAX_INVENTORY_SIZE) {
+        parsed.inventory.push(createItemInstance('spark_rune', { id: generateId(), quantity: 150 }));
+      }
+      if (parsed.inventory.length < MAX_INVENTORY_SIZE) {
+        parsed.inventory.push(createItemInstance('frost_rune', { id: generateId(), quantity: 80 }));
+      }
+    }
+  }
   if (parsed.slayerTask === undefined) parsed.slayerTask = null;
   if (typeof parsed.slayerPoints !== 'number' || !Number.isFinite(parsed.slayerPoints)) parsed.slayerPoints = 0;
   if (typeof parsed.slayerStreak !== 'number' || !Number.isFinite(parsed.slayerStreak)) parsed.slayerStreak = 0;
@@ -839,6 +865,8 @@ export function createNewPlayer(
       cooking: createInitialSkill(),
       mining: createInitialSkill(),
       smithing: createInitialSkill(),
+      fletching: createInitialSkill(),
+      crafting: createInitialSkill(),
       slayer: createInitialSkill(),
       herblore: createInitialSkill(),
       runecrafting: createInitialSkill()

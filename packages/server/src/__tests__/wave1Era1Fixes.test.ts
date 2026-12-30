@@ -5,6 +5,7 @@ import {
   buildQuestStageConversation,
   CONSUMABLE_RECOVERY_COOLDOWN_MS,
   createItemInstance,
+  FLETCHING_RECIPES,
   GameWorld,
   grantCharacterXp,
   INTERIOR_BLUEPRINTS,
@@ -14,6 +15,7 @@ import {
   PQ_DEFINITIONS,
   QUEST_DEFINITIONS,
   RIFT_MIN_LEVEL,
+  RUNECRAFTING_RECIPES,
   SMITHING_RECIPES,
   TRIAL_MIN_LEVEL,
   TUTORIAL_BLUEPRINTS,
@@ -161,11 +163,11 @@ describe('Wave 1 — Era 1 (Lv.1–20) P0 Bug, Softlock & Gate Fixes', () => {
     );
     expect(ITEM_TEMPLATES.bronze_bulwark_shield.requiredJobTier).toBe(1);
 
-    // 2. Duplicate Lv.18 recipes crafting Era 3 Lv.46 weapons are gone (Lv.44 smith_citadel_* remain intact)
+    // 2. Duplicate Lv.18 recipes crafting Era 3 Lv.46 weapons are gone (Lv.44 Citadel weapons live in Fletching & Runecrafting)
     expect(SMITHING_RECIPES.some((r) => r.id === 'woodcraft_citadel_recurve')).toBe(false);
     expect(SMITHING_RECIPES.some((r) => r.id === 'woodcraft_citadel_spellstaff')).toBe(false);
-    expect(SMITHING_RECIPES.some((r) => r.id === 'smith_citadel_recurve' && r.reqLevel === 44)).toBe(true);
-    expect(SMITHING_RECIPES.some((r) => r.id === 'smith_citadel_spellstaff' && r.reqLevel === 44)).toBe(true);
+    expect(FLETCHING_RECIPES.some((r) => r.id === 'smith_citadel_recurve' && r.reqLevel === 44)).toBe(true);
+    expect(RUNECRAFTING_RECIPES.some((r) => r.id === 'smith_citadel_spellstaff' && r.reqLevel === 44)).toBe(true);
 
     // 3. Advancing to 1st Job with a heavily tempered +6 Epic Forged Bronze Broadsword must NOT auto-downgrade it!
     const store = new MemoryCharacterStore();

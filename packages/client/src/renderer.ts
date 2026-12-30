@@ -6391,7 +6391,9 @@ export class WorldRenderer {
         (node.kind === 'campfire' ||
           node.kind === 'anvil' ||
           node.kind === 'cauldron' ||
-          node.kind === 'rune_altar');
+          node.kind === 'rune_altar' ||
+          node.kind === 'fletching_bench' ||
+          node.kind === 'crafting_bench');
       const baseLabelAlpha = computeResourceLabelAlpha({
         distTiles: nodeDist,
         isHovered: this.hoveredResourceNodeId === node.id,
@@ -6403,7 +6405,9 @@ export class WorldRenderer {
         (node.kind === 'campfire' ||
           node.kind === 'anvil' ||
           node.kind === 'cauldron' ||
-          node.kind === 'rune_altar');
+          node.kind === 'rune_altar' ||
+          node.kind === 'fletching_bench' ||
+          node.kind === 'crafting_bench');
       const stationTutorialAlpha =
         !isSelfCraftingAtStation && isTutorialStation && nodeDist <= 9.5
           ? Math.max(0, Math.min(0.86, 1 - Math.max(0, nodeDist - 5.5) / 4))
@@ -8035,6 +8039,96 @@ export class WorldRenderer {
         });
         pushNodeLabel(() => {
           this.drawWorldLabel(ctx, node.name, cx, topY - 4, '#c4b5fd', getPixelIconCanvas('node_rune'));
+        });
+      } else if (node.kind === 'fletching_bench' || node.kind === 'crafting_bench') {
+        const isFletch = node.kind === 'fletching_bench';
+        const benchImg = this.atlas.objects.get(node.kind);
+        const drawW = benchImg ? ts * (benchImg.width / 32) : ts * 1.35;
+        const drawH = benchImg ? ts * (benchImg.height / 32) : ts * 1.15;
+        const groundY = (node.y + 0.96) * ts;
+        const benchMetrics = benchImg
+          ? getSpriteGroundMetrics(benchImg)
+          : { bottomFrac: 0.94, baseHalfWFrac: 0.45 };
+        const topY = groundY - benchMetrics.bottomFrac * drawH;
+        const baseHalfW = drawW * benchMetrics.baseHalfWFrac;
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
+        const expectedSkill = isFletch ? 'fletching' : 'crafting';
+        let isBenchBusy = false;
+        for (const pl of this.snapshot.players) {
+          const isPlSelf = pl.id === this.self?.id;
+          const plSkill = isPlSelf ? (this.self.activeSkill ?? pl.activeSkill) : pl.activeSkill;
+          const plUntil = isPlSelf ? (this.self.skillAnimUntil ?? pl.skillAnimUntil) : pl.skillAnimUntil;
+          const plTx = isPlSelf ? (this.self.skillTargetX ?? pl.skillTargetX) : pl.skillTargetX;
+          const plTy = isPlSelf ? (this.self.skillTargetY ?? pl.skillTargetY) : pl.skillTargetY;
+          if (plSkill === expectedSkill && plTx === node.x && plTy === node.y && (!plUntil || plUntil > serverNowForNodes)) {
+            isBenchBusy = true;
+            break;
+          }
+        }
+        const benchGlow = this.getGlowSprite(
+          isFletch ? 'fletch_bench_glow' : 'craft_bench_glow',
+          isFletch
+            ? [
+                [0, 'rgba(45, 212, 191, 0.22)'],
+                [0.6, 'rgba(217, 119, 6, 0.08)'],
+                [1, 'rgba(0, 0, 0, 0)']
+              ]
+            : [
+                [0, 'rgba(251, 191, 36, 0.30)'],
+                [0.55, 'rgba(56, 189, 248, 0.10)'],
+                [1, 'rgba(0, 0, 0, 0)']
+              ]
+        );
+        yItems.push({
+          sortY: (node.y + 0.96) * ts,
+          draw: () => {
+            ctx.save();
+            const pulse = (isBenchBusy ? 1.08 : 0.85) + 0.12 * Math.sin(now / (isBenchBusy ? 180 : 380) + node.x);
+            const r = ts * (isBenchBusy ? 0.98 : 0.78) * pulse;
+            ctx.drawImage(benchGlow, cx - r, cy - r * 0.9, r * 2, r * 2);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
+            if (benchImg) {
+              ctx.drawImage(this.sharp(benchImg), cx - drawW / 2, topY, drawW, drawH);
+            }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 17 + node.y * 7);
+
+            // Subtle ambient jewel glint (Crafting) or working wood-shavings / facet sparks when busy!
+            if (!isFletch) {
+              const glintPhase = (now / 420 + node.x * 1.3 + node.y * 0.7) % 1;
+              if (glintPhase < 0.38 || isBenchBusy) {
+                const gx = Math.round(cx + (isBenchBusy ? Math.sin(now / 150) * 6 : -3));
+                const gy = Math.round(topY + drawH * 0.42 - (isBenchBusy ? ((now / 30) % 7) : 0));
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(gx - 2, gy, 5, 1);
+                ctx.fillRect(gx, gy - 2, 1, 5);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(gx, gy, 1, 1);
+              }
+            }
+            if (isBenchBusy) {
+              for (let i = 0; i < 3; i++) {
+                const t = ((now / 480) + i * 0.33) % 1;
+                const sx = Math.round(cx + Math.sin(now / 160 + i * 2.1) * ts * 0.24);
+                const sy = Math.round(topY + drawH * 0.38 - t * ts * 0.38);
+                ctx.globalAlpha = 1 - t;
+                ctx.fillStyle = isFletch
+                  ? (i % 2 === 0 ? '#fde68a' : '#2dd4bf')
+                  : (i % 2 === 0 ? '#38bdf8' : '#fde047');
+                ctx.fillRect(sx, sy, 2, 2);
+              }
+            }
+            ctx.restore();
+          }
+        });
+        pushNodeLabel(() => {
+          this.drawWorldLabel(
+            ctx,
+            node.name,
+            cx,
+            topY - 4,
+            isFletch ? '#5eead4' : '#fcd34d',
+            getPixelIconCanvas(isFletch ? 'node_fletch' : 'node_craft')
+          );
         });
       }
     }
@@ -10161,6 +10255,8 @@ export class WorldRenderer {
           isAttackAnim || (p.skillAnimVariant === 'imbue' && Math.floor(now / 360) % 2 === 1)
             ? 'skill_rune_pulse'
             : 'skill_rune_channel';
+      } else if (activeNonFishSkill === 'fletching' || activeNonFishSkill === 'crafting') {
+        pose = Math.floor(now / 320) % 2 === 0 ? 'skill_brew_stir_a' : 'skill_brew_stir_b';
       } else if (actionVisual) {
         pose = actionVisual.pose;
       } else if (isAttackAnim) {
@@ -12653,6 +12749,24 @@ export class WorldRenderer {
                 const ry = dstY + Math.sin(ang) * (ts * 0.14);
                 ctx.fillStyle = r === 0 ? '#ffffff' : primCol;
                 ctx.fillRect(Math.round(rx), Math.round(ry), pxSz, pxSz);
+              }
+            } else if (activeNonFishSkill === 'fletching' || activeNonFishSkill === 'crafting') {
+              const isFletch = activeNonFishSkill === 'fletching';
+              const workX = (handPt.x + targetCx) * 0.5;
+              const workY = (handPt.y + targetCy) * 0.5;
+              const bob = Math.sin(now / 140) * 2.2;
+              // Crisp artisan tool glint right between hero's hands and bench top
+              ctx.fillStyle = isFletch ? '#e2e8f0' : '#fef08a';
+              ctx.fillRect(Math.round(handPt.x - 1), Math.round(handPt.y - 1 + bob * 0.5), 4, 2);
+              for (let i = 0; i < 3; i++) {
+                const t = ((now / 420) + i * 0.33) % 1;
+                const pxX = Math.round(workX + Math.sin(now / 130 + i * 2.2) * (ts * 0.18));
+                const pxY = Math.round(workY - t * ts * 0.28 + bob);
+                ctx.globalAlpha = Math.max(0.15, 1 - t);
+                ctx.fillStyle = isFletch
+                  ? (i === 0 ? '#fde68a' : i === 1 ? '#2dd4bf' : '#b45309')
+                  : (i === 0 ? '#ffffff' : i === 1 ? '#38bdf8' : '#fbbf24');
+                ctx.fillRect(pxX, pxY, 2, 2);
               }
             } else if (activeNonFishSkill === 'woodcutting' && gatherSwingVis) {
               const dirSign = facingLeft ? -1 : 1;
@@ -15331,6 +15445,11 @@ export class WorldRenderer {
         drawPool(node.x + 0.5, node.y + 0.5, ts * 1.65 * radiusScale * pulse, emeraldGlow, strength * 0.72);
       } else if (node.kind === 'rune_altar') {
         drawPool(node.x + 0.5, node.y + 0.45, ts * 1.85 * radiusScale, crystalNightGlow, strength * 0.72);
+      } else if (node.kind === 'crafting_bench') {
+        const flick = 0.94 + 0.06 * Math.sin(now / 180 + node.x * 1.5);
+        drawPool(node.x + 0.5, node.y + 0.45, ts * 1.55 * radiusScale * flick, warmGlow, strength * 0.65);
+      } else if (node.kind === 'fletching_bench') {
+        drawPool(node.x + 0.5, node.y + 0.5, ts * 1.35 * radiusScale, warmGlow, strength * 0.45);
       }
     }
 
@@ -15660,6 +15779,10 @@ export class WorldRenderer {
         return active === 'cooking';
       case 'anvil':
         return active === 'smithing';
+      case 'fletching_bench':
+        return active === 'fletching';
+      case 'crafting_bench':
+        return active === 'crafting';
       default:
         return false;
     }
@@ -18973,7 +19096,11 @@ export class WorldRenderer {
                     ? '#86efac'
                     : n.kind === 'rune_altar' || n.kind === 'rune_essence_rock'
                       ? '#c084fc'
-                      : '#7ae362';
+                      : n.kind === 'fletching_bench'
+                        ? '#2dd4bf'
+                        : n.kind === 'crafting_bench'
+                          ? '#fbbf24'
+                          : '#7ae362';
       ctx.fillRect(toX(n.x), toY(n.y), nodeDot, nodeDot);
     }
 

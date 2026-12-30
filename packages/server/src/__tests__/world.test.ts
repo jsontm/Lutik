@@ -3367,6 +3367,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getSpellsForClass('wizard', fireWiz.subClass).some((s) => s.id === 'pyro_inferno_meteor')).toBe(true);
 
     // Cast Fire Mage self-buff Blazing Mantle (+26 MAG amplified by Fire Mage +18% MAG passive, +15% Crit)
+    fireWiz.inventory.push(createItemInstance('solar_rune', { id: 'fire_wiz_solar', quantity: 50 }));
+    iceWiz.inventory.push(createItemInstance('frost_rune', { id: 'ice_wiz_frost', quantity: 50 }));
     const statsBefore = computePlayerStats(fireWiz, 1100);
     world.handleMessage(fireWiz.id, { type: 'cast_spell', spellId: 'pyro_flame_aura' }, 1100);
     expect(fireWiz.buffs.some((b) => b.id === 'self_flame_aura' && b.iconKey === 'flame_aura')).toBe(true);
@@ -6156,10 +6158,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(bow2ndAll.every((s) => s.jobTier === 2 && s.unlockLevel >= SUBCLASS_UNLOCK_LEVEL)).toBe(true);
   });
 
-  it('provides OSRS-style Skill Unlock Guides for Fishing (rods, areas, catches) and all 12 skills sorted by level', () => {
+  it('provides OSRS-style Skill Unlock Guides for Fishing (rods, areas, catches, milestones) and all 14 skills sorted by level', () => {
     const fishing = getSkillGuide('fishing');
     expect(fishing.name).toBe('Fishing');
-    expect(fishing.categories.map((c) => c.id)).toEqual(['all', 'rods', 'areas', 'catches']);
+    expect(fishing.categories.map((c) => c.id)).toEqual(['all', 'rods', 'areas', 'catches', 'milestones']);
 
     const rods = fishing.entries.filter((e) => e.category === 'rods');
     expect(rods.map((r) => r.iconTemplateId)).toEqual([
@@ -6184,13 +6186,15 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(catches.length).toBeGreaterThanOrEqual(5);
     expect(catches[0].level).toBe(1);
 
-    // Every single one of the 12 skills has a valid level-sorted unlock guide
+    // Every single one of the 14 skills has a valid level-sorted unlock guide
     const allKeys: SkillGuideKey[] = [
       'fishing',
       'woodcutting',
       'cooking',
       'mining',
       'smithing',
+      'fletching',
+      'crafting',
       'herblore',
       'runecrafting',
       'slayer',

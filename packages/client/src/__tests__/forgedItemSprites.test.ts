@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { SMITHING_RECIPES } from '@lutik/shared';
+import { ALL_ARTISAN_RECIPES } from '@lutik/shared';
 import { describe, expect, it } from 'vitest';
 import { FORGED_ITEM_VISUAL_SPECS, RESOURCE_PALETTES, type ResourceKey } from '../forgedItemSprites';
 
@@ -22,6 +22,10 @@ const INGREDIENT_TO_RESOURCE: Record<string, ResourceKey> = {
   willow_log: 'willow',
   elderwood_log: 'elderwood',
   ashen_log: 'ashen',
+  carved_oak_staff_blank: 'oak',
+  carved_birch_staff_blank: 'birch',
+  carved_ashwood_staff_blank: 'elderwood',
+  carved_starlight_staff_blank: 'starlight',
   coarse_boar_hide: 'boar_hide',
   timberwolf_pelt: 'wolf_pelt',
   spider_silk_spool: 'spider_silk',
@@ -37,20 +41,20 @@ const INGREDIENT_TO_RESOURCE: Record<string, ResourceKey> = {
 };
 
 describe('Resource-Matched & Distinct Forgeable Item Sprites', () => {
-  it('gives every single unique SMITHING_RECIPES output and ingredient an explicit bespoke sprite (zero generic fallback)', () => {
+  it('gives every single unique artisan recipe output and ingredient an explicit bespoke sprite (zero generic fallback)', () => {
     const itemSrc = readFileSync(resolve(__dirname, '../itemSprites.ts'), 'utf8');
     const explicitCases = new Set([...itemSrc.matchAll(/case '([^']+)':/g)].map((m) => m[1]));
     const forgedKeys = new Set(Object.keys(FORGED_ITEM_VISUAL_SPECS));
 
     const missingOutputs: string[] = [];
-    for (const rec of SMITHING_RECIPES) {
+    for (const rec of ALL_ARTISAN_RECIPES) {
       if (!forgedKeys.has(rec.outputTemplateId) && !explicitCases.has(rec.outputTemplateId)) {
         missingOutputs.push(rec.outputTemplateId);
       }
     }
 
     const missingIngredients: string[] = [];
-    for (const rec of SMITHING_RECIPES) {
+    for (const rec of ALL_ARTISAN_RECIPES) {
       for (const ing of rec.ingredients) {
         if (!forgedKeys.has(ing.templateId) && !explicitCases.has(ing.templateId)) {
           missingIngredients.push(ing.templateId);
@@ -62,9 +66,9 @@ describe('Resource-Matched & Distinct Forgeable Item Sprites', () => {
     expect(missingIngredients).toEqual([]);
   });
 
-  it('matches every forged gear visual spec directly to actual resource ingredients from SMITHING_RECIPES', () => {
+  it('matches every forged gear visual spec directly to actual resource ingredients across ALL_ARTISAN_RECIPES', () => {
     const recipesByOutput = new Map<string, Set<ResourceKey>>();
-    for (const rec of SMITHING_RECIPES) {
+    for (const rec of ALL_ARTISAN_RECIPES) {
       const set = recipesByOutput.get(rec.outputTemplateId) ?? new Set<ResourceKey>();
       for (const ing of rec.ingredients) {
         const mapped = INGREDIENT_TO_RESOURCE[ing.templateId];
@@ -78,7 +82,7 @@ describe('Resource-Matched & Distinct Forgeable Item Sprites', () => {
       if (spec.kind === 'reagent') continue;
       const actualResources = recipesByOutput.get(templateId);
       if (!actualResources) {
-        mismatches.push(`${templateId}: not found in SMITHING_RECIPES`);
+        mismatches.push(`${templateId}: not found in ALL_ARTISAN_RECIPES`);
         continue;
       }
       if (!actualResources.has(spec.primaryResource)) {

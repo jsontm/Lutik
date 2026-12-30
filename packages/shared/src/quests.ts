@@ -5581,6 +5581,8 @@ const SKILL_DISPLAY_NAMES: Record<SkillKey, string> = {
   cooking: 'Cooking',
   mining: 'Mining',
   smithing: 'Smithing',
+  fletching: 'Fletching',
+  crafting: 'Crafting',
   slayer: 'Slayer',
   herblore: 'Herblore',
   runecrafting: 'Runecrafting'

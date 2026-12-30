@@ -1,6 +1,7 @@
 import type {
   FishingToolStyle,
   ItemInstance,
+  PlayerSkills,
   PlayerState,
   Rarity,
   ResourcePouchKind,
@@ -728,6 +729,22 @@ export function getHerbloreRecipeDurationMs(recipe: Pick<HerbloreRecipeDef, 'req
 export function getRunecraftingRecipeDurationMs(recipe: Pick<RunecraftingRecipeDef, 'reqLevel'>): number {
   const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
   return 5000 + Math.min(3400, eraStep * 520);
+}
+
+export function getFletchingRecipeDurationMs(recipe: Pick<FletchingRecipeDef, 'reqLevel' | 'category'>): number {
+  const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
+  if (recipe.category === 'arrows') {
+    return 3800 + Math.min(2200, eraStep * 360);
+  }
+  return 5400 + Math.min(3600, eraStep * 520);
+}
+
+export function getCraftingRecipeDurationMs(recipe: Pick<CraftingRecipeDef, 'reqLevel' | 'category'>): number {
+  const eraStep = Math.floor(Math.max(0, recipe.reqLevel - 1) / 15);
+  if (recipe.category === 'gems') {
+    return 3600 + Math.min(2200, eraStep * 340);
+  }
+  return 5200 + Math.min(3600, eraStep * 520);
 }
 
 /**
@@ -2068,12 +2085,213 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
   }
 ];
 
+const FLETCHING_MIGRATED_IDS = new Set<string>([
+  // Real Bows (moved off the blacksmith's anvil onto the Fletching Bench!)
+  'woodcraft_silkstrung_bow',
+  'smith_birchwood_hunter_bow',
+  'smith_heartwood_warbow',
+  'smith_mithril_recurve_bow',
+  'smith_phylactery_warbow',
+  'smith_citadel_recurve',
+  'smith_ashen_sovereign_bow',
+  'smith_aurora_greatbow',
+  'smith_astral_tidebow',
+  'smith_sunsteel_longbow',
+  'smith_caldera_ashbow',
+  // Quivers
+  'woodcraft_hunting_quiver',
+  'woodcraft_sunsteel_quiver',
+  'woodcraft_obsidian_quiver',
+  // Wooden Fishing Rods
+  'woodcraft_willow_fly_rod',
+  'woodcraft_riverwood_rod',
+  'smith_obsidian_rod'
+]);
+
+const CRAFTING_MIGRATED_IDS = new Set<string>([
+  // Leather Armor, Fur Cloaks & Mantles
+  'craft_boarhide_bracers',
+  'craft_boarhide_vest',
+  'craft_wolf_pelt_cloak',
+  'craft_briarstalker_jerkin',
+  'smith_heartwood_mantle',
+  'smith_sanctuary_mantle',
+  // Woven Cloth Robes & Aprons
+  'craft_oak_runecowl',
+  'craft_oak_rune_wraps',
+  'craft_chef_hearth_apron',
+  'craft_emberglass_robe',
+  // Jewelry, Charms & Diadems
+  'craft_oak_focus_charm',
+  'craft_chef_spice_amulet',
+  'craft_emberglass_diadem',
+  'craft_emberglass_signet'
+]);
+
+const RUNECRAFTING_MIGRATED_IDS = new Set<string>([
+  // Wizard Grimoires / Spellbooks
+  'woodcraft_apprentice_tome',
+  'woodcraft_sunsteel_grimoire',
+  'woodcraft_obsidian_grimoire',
+  // Imbued Arcane Staves
+  'woodcraft_sunleaf_staff',
+  'smith_ironbound_arcane_staff',
+  'smith_heartwood_runestaff',
+  'smith_starlight_runestaff',
+  'smith_phylactery_runestaff',
+  'smith_citadel_spellstaff',
+  'smith_ashen_sovereign_staff',
+  'smith_glacier_longstaff',
+  'smith_astral_tidestaff',
+  'smith_sunsteel_staff',
+  'smith_caldera_emberstaff',
+  // Upgrade Scrolls moved to Runic Altar
+  'smith_scroll_60_atk'
+]);
+
+// smith_safe_charm is already represented in Runecrafting as craft_safe_charm_rune
+const SMITHING_RETIRED_DUPLICATE_IDS = new Set<string>(['smith_safe_charm']);
+
+const EXTRA_SMITHING_RECIPES: SmithingRecipeDef[] = [
+  // Arrowheads (Smithing feeds Bowman Fletching!)
+  {
+    id: 'smith_bronze_arrowheads',
+    category: 'forge',
+    outputTemplateId: 'bronze_arrowhead',
+    outputQuantity: 15,
+    reqLevel: 1,
+    xp: 28,
+    ingredients: [{ templateId: 'bronze_bar', quantity: 1 }],
+    summary: 'Hammer 15 Bronze Arrowheads for Fletching Bronze Arrows.'
+  },
+  {
+    id: 'smith_iron_arrowheads',
+    category: 'forge',
+    outputTemplateId: 'iron_arrowhead',
+    outputQuantity: 15,
+    reqLevel: 12,
+    xp: 56,
+    ingredients: [{ templateId: 'iron_bar', quantity: 1 }],
+    summary: 'Hammer 15 Iron Arrowheads for Fletching Iron Arrows.'
+  },
+  {
+    id: 'smith_mithril_arrowheads',
+    category: 'forge',
+    outputTemplateId: 'mithril_arrowhead',
+    outputQuantity: 20,
+    reqLevel: 30,
+    xp: 120,
+    ingredients: [{ templateId: 'mithril_bar', quantity: 1 }],
+    summary: 'Hammer 20 Mithril Arrowheads for Fletching Mithril Arrows.'
+  },
+  {
+    id: 'smith_starlight_arrowheads',
+    category: 'forge',
+    outputTemplateId: 'starlight_arrowhead',
+    outputQuantity: 25,
+    reqLevel: 65,
+    xp: 225,
+    ingredients: [{ templateId: 'starlight_bar', quantity: 1 }],
+    summary: 'Hammer 25 Starlight Arrowheads for Fletching Starlight Arrows.'
+  },
+  {
+    id: 'smith_obsidian_arrowheads',
+    category: 'forge',
+    outputTemplateId: 'obsidian_arrowhead',
+    outputQuantity: 30,
+    reqLevel: 120,
+    xp: 410,
+    ingredients: [{ templateId: 'obsidian_bar', quantity: 1 }],
+    summary: 'Hammer 30 Obsidian Arrowheads for Fletching Caldera Obsidian Arrows.'
+  },
+  // Cross-Class Forged Metal Gear (Bowman & Wizard pieces so every class benefits from Smithing!)
+  {
+    id: 'smith_bronze_archer_bracers',
+    category: 'forge',
+    outputTemplateId: 'bronze_archer_bracers',
+    reqLevel: 6,
+    xp: 64,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'coarse_boar_hide', quantity: 1 }
+    ],
+    summary: 'Lv.6 Bowman forged bronze draw-bracers (+ATK, +DEF, +Crit, +Speed).'
+  },
+  {
+    id: 'smith_iron_runecirclet',
+    category: 'forge',
+    outputTemplateId: 'iron_runecirclet',
+    reqLevel: 14,
+    xp: 118,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.14 Wizard forged iron channeling circlet (+Magic, +DEF, +Max MP).'
+  },
+  {
+    id: 'smith_mithril_ranger_sabatons',
+    category: 'forge',
+    outputTemplateId: 'mithril_ranger_sabatons',
+    reqLevel: 32,
+    xp: 235,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'timberwolf_pelt', quantity: 1 }
+    ],
+    summary: 'Lv.32 Bowman forged mithril-shod boots (+ATK, +DEF, +Crit, +Speed).'
+  },
+  {
+    id: 'smith_starlight_spellcrown',
+    category: 'forge',
+    outputTemplateId: 'starlight_spellcrown',
+    reqLevel: 68,
+    xp: 495,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'pure_rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.68 Wizard anvil-forged starlight diadem (+Magic, +DEF, +Max MP, +Crit).'
+  }
+];
+
+export interface FletchingRecipeDef {
+  id: string;
+  category: 'arrows' | 'bows' | 'quivers' | 'staves' | 'gear';
+  outputTemplateId: string;
+  outputQuantity?: number;
+  reqLevel: number;
+  xp: number;
+  ingredients: Array<{ templateId: string; quantity: number }>;
+  summary: string;
+}
+
+export interface CraftingRecipeDef {
+  id: string;
+  category: 'gems' | 'rings' | 'necklaces' | 'leather' | 'robes';
+  outputTemplateId: string;
+  outputQuantity?: number;
+  reqLevel: number;
+  xp: number;
+  ingredients: Array<{ templateId: string; quantity: number }>;
+  summary: string;
+}
+
 /**
  * Slower, tactile foundry craft times are paired with generous Smithing XP —
- * especially when forging actual weapons, armor, bows, staves & tools (1.65×)
- * so smithing real gear is a genuinely rewarding leveling loop!
+ * now focused cleanly on Metalwork (bars, Knight arms/plate, metal tools,
+ * arrowheads for Fletching, Bowman/Wizard forged metal gear, and upgrade stones).
  */
-export const SMITHING_RECIPES: SmithingRecipeDef[] = RAW_SMITHING_RECIPES.map((recipe) => {
+export const SMITHING_RECIPES: SmithingRecipeDef[] = [
+  ...RAW_SMITHING_RECIPES.filter(
+    (r) =>
+      !FLETCHING_MIGRATED_IDS.has(r.id) &&
+      !CRAFTING_MIGRATED_IDS.has(r.id) &&
+      !RUNECRAFTING_MIGRATED_IDS.has(r.id) &&
+      !SMITHING_RETIRED_DUPLICATE_IDS.has(r.id)
+  ),
+  ...EXTRA_SMITHING_RECIPES
+].map((recipe) => {
   if (recipe.category === 'smelt') {
     return { ...recipe, xp: Math.round(recipe.xp * 1.25) };
   }
@@ -2081,6 +2299,493 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = RAW_SMITHING_RECIPES.map((r
   const mult = discipline === 'utility' ? 1.45 : 1.65;
   return { ...recipe, xp: Math.round(recipe.xp * mult) };
 });
+
+function classifyMigratedFletchingCategory(outputTemplateId: string): FletchingRecipeDef['category'] {
+  if (outputTemplateId.includes('quiver')) return 'quivers';
+  if (outputTemplateId.includes('rod')) return 'gear';
+  return 'bows';
+}
+
+const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
+  {
+    id: 'fletch_arrow_shafts',
+    category: 'arrows',
+    outputTemplateId: 'arrow_shaft',
+    outputQuantity: 15,
+    reqLevel: 1,
+    xp: 24,
+    ingredients: [{ templateId: 'oak_log', quantity: 1 }],
+    summary: 'Whittle 15 Carved Arrow Shafts from an Oak Log.'
+  },
+  {
+    id: 'fletch_bronze_arrows',
+    category: 'arrows',
+    outputTemplateId: 'bronze_arrow',
+    outputQuantity: 15,
+    reqLevel: 1,
+    xp: 38,
+    ingredients: [
+      { templateId: 'arrow_shaft', quantity: 15 },
+      { templateId: 'feather', quantity: 15 },
+      { templateId: 'bronze_arrowhead', quantity: 15 }
+    ],
+    summary: 'Fletch 15 Bronze Arrows (+3 ATK in Ammo slot).'
+  },
+  {
+    id: 'fletch_iron_arrows',
+    category: 'arrows',
+    outputTemplateId: 'iron_arrow',
+    outputQuantity: 15,
+    reqLevel: 12,
+    xp: 78,
+    ingredients: [
+      { templateId: 'arrow_shaft', quantity: 15 },
+      { templateId: 'feather', quantity: 15 },
+      { templateId: 'iron_arrowhead', quantity: 15 }
+    ],
+    summary: 'Fletch 15 Iron Arrows (+7 ATK, +1% Crit in Ammo slot).'
+  },
+  {
+    id: 'fletch_mithril_arrows',
+    category: 'arrows',
+    outputTemplateId: 'mithril_arrow',
+    outputQuantity: 20,
+    reqLevel: 30,
+    xp: 165,
+    ingredients: [
+      { templateId: 'arrow_shaft', quantity: 20 },
+      { templateId: 'feather', quantity: 20 },
+      { templateId: 'mithril_arrowhead', quantity: 20 }
+    ],
+    summary: 'Fletch 20 Mithril Arrows (+14 ATK, +2% Crit, +2 Speed in Ammo slot).'
+  },
+  {
+    id: 'fletch_starlight_arrows',
+    category: 'arrows',
+    outputTemplateId: 'starlight_arrow',
+    outputQuantity: 25,
+    reqLevel: 65,
+    xp: 310,
+    ingredients: [
+      { templateId: 'arrow_shaft', quantity: 25 },
+      { templateId: 'feather', quantity: 25 },
+      { templateId: 'starlight_arrowhead', quantity: 25 }
+    ],
+    summary: 'Fletch 25 Starlight Arrows (+26 ATK, +4% Crit, +4 Speed in Ammo slot).'
+  },
+  {
+    id: 'fletch_obsidian_arrows',
+    category: 'arrows',
+    outputTemplateId: 'obsidian_arrow',
+    outputQuantity: 30,
+    reqLevel: 120,
+    xp: 560,
+    ingredients: [
+      { templateId: 'arrow_shaft', quantity: 30 },
+      { templateId: 'feather', quantity: 30 },
+      { templateId: 'obsidian_arrowhead', quantity: 30 }
+    ],
+    summary: 'Fletch 30 Obsidian Arrows (+42 ATK, +6% Crit, +6 Speed in Ammo slot).'
+  },
+  // Carved Staff Blanks (Fletching feeds Runecrafting Wizard Staves!)
+  {
+    id: 'fletch_oak_staff_blank',
+    category: 'staves',
+    outputTemplateId: 'carved_oak_staff_blank',
+    reqLevel: 3,
+    xp: 44,
+    ingredients: [{ templateId: 'oak_log', quantity: 2 }],
+    summary: 'Carve a balanced Oak Staff Blank for Runecrafting novice staves.'
+  },
+  {
+    id: 'fletch_birch_staff_blank',
+    category: 'staves',
+    outputTemplateId: 'carved_birch_staff_blank',
+    reqLevel: 12,
+    xp: 92,
+    ingredients: [{ templateId: 'birch_log', quantity: 2 }],
+    summary: 'Carve a silvery Birch Staff Blank for mid-tier Runecrafting staves.'
+  },
+  {
+    id: 'fletch_ashwood_staff_blank',
+    category: 'staves',
+    outputTemplateId: 'carved_ashwood_staff_blank',
+    reqLevel: 30,
+    xp: 185,
+    ingredients: [{ templateId: 'willow_log', quantity: 3 }],
+    summary: 'Carve a seasoned Willow/Ashwood Staff Blank for high-tier Runecrafting staves.'
+  },
+  {
+    id: 'fletch_starlight_staff_blank',
+    category: 'staves',
+    outputTemplateId: 'carved_starlight_staff_blank',
+    reqLevel: 65,
+    xp: 380,
+    ingredients: [{ templateId: 'elderwood_log', quantity: 3 }],
+    summary: 'Carve an Elderwood Starlight Staff Blank for endgame Runecrafting staves.'
+  },
+  // Cross-Class Fletching Gear (Knights & Universal!)
+  {
+    id: 'fletch_oak_war_grip',
+    category: 'gear',
+    outputTemplateId: 'carved_oak_war_grip',
+    reqLevel: 8,
+    xp: 82,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'Lv.8 Universal fletched grip wraps (+6 ATK/MAG, +3% Crit, +3 Speed).'
+  },
+  {
+    id: 'fletch_hardwood_tower_shield',
+    category: 'gear',
+    outputTemplateId: 'hardwood_tower_shield',
+    reqLevel: 14,
+    xp: 138,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 3 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Lv.14 Knight iron-banded birchwood tower shield (+18 DEF, +95 HP, +6 ATK).'
+  },
+  {
+    id: 'fletch_heartwood_master_grip',
+    category: 'gear',
+    outputTemplateId: 'heartwood_master_grip',
+    reqLevel: 36,
+    xp: 295,
+    ingredients: [
+      { templateId: 'willow_log', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 1 }
+    ],
+    summary: 'Lv.36 Universal master combat grips (+22 ATK/MAG, +12 DEF, +6% Crit, +5 Speed).'
+  },
+  {
+    id: 'fletch_ashwood_bulwark_shield',
+    category: 'gear',
+    outputTemplateId: 'ashwood_bulwark_shield',
+    reqLevel: 48,
+    xp: 390,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 3 },
+      { templateId: 'mithril_bar', quantity: 2 }
+    ],
+    summary: 'Lv.48 Knight mithril-rimmed bulwark shield (+58 DEF, +310 HP, +18 ATK).'
+  }
+];
+
+export const FLETCHING_RECIPES: FletchingRecipeDef[] = [
+  ...EXTRA_FLETCHING_RECIPES,
+  ...RAW_SMITHING_RECIPES.filter((r) => FLETCHING_MIGRATED_IDS.has(r.id)).map((r) => ({
+    id: r.id,
+    category: classifyMigratedFletchingCategory(r.outputTemplateId),
+    outputTemplateId: r.outputTemplateId,
+    outputQuantity: r.outputQuantity,
+    reqLevel: r.reqLevel,
+    xp: Math.round(r.xp * 1.5),
+    ingredients: r.ingredients,
+    summary: r.summary
+  }))
+].sort((a, b) => a.reqLevel - b.reqLevel);
+
+function classifyMigratedCraftingCategory(outputTemplateId: string): CraftingRecipeDef['category'] {
+  if (outputTemplateId.includes('signet') || outputTemplateId.includes('ring')) return 'rings';
+  if (
+    outputTemplateId.includes('amulet') ||
+    outputTemplateId.includes('charm') ||
+    outputTemplateId.includes('necklace') ||
+    outputTemplateId.includes('diadem')
+  ) {
+    return 'necklaces';
+  }
+  if (
+    outputTemplateId.includes('robe') ||
+    outputTemplateId.includes('runecowl') ||
+    outputTemplateId.includes('rune_wraps') ||
+    outputTemplateId.includes('apron') ||
+    outputTemplateId.includes('mantle') ||
+    outputTemplateId.includes('cloak')
+  ) {
+    return 'robes';
+  }
+  return 'leather';
+}
+
+const EXTRA_CRAFTING_RECIPES: CraftingRecipeDef[] = [
+  // Gem Cutting (turns Mining Uncut Gems into faceted Jewels!)
+  {
+    id: 'craft_cut_sapphire',
+    category: 'gems',
+    outputTemplateId: 'cut_sapphire',
+    reqLevel: 1,
+    xp: 48,
+    ingredients: [{ templateId: 'uncut_sapphire', quantity: 1 }],
+    summary: 'Facet an Uncut Sapphire for Mana Rings & Channeling Necklaces.'
+  },
+  {
+    id: 'craft_cut_emerald',
+    category: 'gems',
+    outputTemplateId: 'cut_emerald',
+    reqLevel: 12,
+    xp: 96,
+    ingredients: [{ templateId: 'uncut_emerald', quantity: 1 }],
+    summary: 'Facet an Uncut Emerald for Hawkeye Rings & Artisan Necklaces.'
+  },
+  {
+    id: 'craft_cut_ruby',
+    category: 'gems',
+    outputTemplateId: 'cut_ruby',
+    reqLevel: 25,
+    xp: 175,
+    ingredients: [{ templateId: 'uncut_ruby', quantity: 1 }],
+    summary: 'Facet an Uncut Ruby for Vanguard Rings & Valor Necklaces.'
+  },
+  {
+    id: 'craft_cut_diamond',
+    category: 'gems',
+    outputTemplateId: 'cut_diamond',
+    reqLevel: 45,
+    xp: 290,
+    ingredients: [{ templateId: 'uncut_diamond', quantity: 1 }],
+    summary: 'Facet an Uncut Diamond for Bulwark Rings & Sovereign Necklaces.'
+  },
+  {
+    id: 'craft_cut_starlight_opal',
+    category: 'gems',
+    outputTemplateId: 'cut_starlight_opal',
+    reqLevel: 75,
+    xp: 485,
+    ingredients: [{ templateId: 'uncut_starlight_opal', quantity: 1 }],
+    summary: 'Facet an Uncut Starlight Opal for astral endgame Rings & Necklaces.'
+  },
+  {
+    id: 'craft_cut_obsidian_heart',
+    category: 'gems',
+    outputTemplateId: 'cut_obsidian_heart',
+    reqLevel: 120,
+    xp: 780,
+    ingredients: [{ templateId: 'uncut_obsidian_heart', quantity: 1 }],
+    summary: 'Facet an Uncut Obsidian Heart for mythic Caldera jewelry.'
+  },
+
+  // Rings & Necklaces for ALL Classes (Smithing Bars + Cut Gems!)
+  {
+    id: 'craft_sapphire_mana_ring',
+    category: 'rings',
+    outputTemplateId: 'sapphire_mana_ring',
+    reqLevel: 5,
+    xp: 74,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 1 },
+      { templateId: 'cut_sapphire', quantity: 1 }
+    ],
+    summary: 'Lv.5 Ring (+6 Magic, +32 Max MP, +2% Crit — scales with Crafting Milestones).'
+  },
+  {
+    id: 'craft_sapphire_channel_amulet',
+    category: 'necklaces',
+    outputTemplateId: 'sapphire_channel_amulet',
+    reqLevel: 5,
+    xp: 86,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 1 },
+      { templateId: 'cut_sapphire', quantity: 1 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'Lv.5 Necklace (+8 Magic, +44 Max MP, +4 DEF, +2% Crit).'
+  },
+  {
+    id: 'craft_emerald_hawkeye_ring',
+    category: 'rings',
+    outputTemplateId: 'emerald_hawkeye_ring',
+    reqLevel: 14,
+    xp: 145,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 1 },
+      { templateId: 'cut_emerald', quantity: 1 }
+    ],
+    summary: 'Lv.14 Ring (+11 ATK, +4% Crit, +4 Speed — prized by Bowmen & crit builds).'
+  },
+  {
+    id: 'craft_emerald_artisan_necklace',
+    category: 'necklaces',
+    outputTemplateId: 'emerald_artisan_necklace',
+    reqLevel: 14,
+    xp: 168,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 1 },
+      { templateId: 'cut_emerald', quantity: 1 },
+      { templateId: 'spider_silk_spool', quantity: 1 }
+    ],
+    summary: 'Lv.14 Universal Necklace (+9 ATK/MAG, +58 HP, +4 Speed, +3% Crit).'
+  },
+  {
+    id: 'craft_ruby_vanguard_ring',
+    category: 'rings',
+    outputTemplateId: 'ruby_vanguard_ring',
+    reqLevel: 26,
+    xp: 255,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'cut_ruby', quantity: 1 }
+    ],
+    summary: 'Lv.26 Ring (+18 ATK, +14 DEF, +115 HP, +4% Crit — prized by Knights & bruisers).'
+  },
+  {
+    id: 'craft_ruby_valor_amulet',
+    category: 'necklaces',
+    outputTemplateId: 'ruby_valor_amulet',
+    reqLevel: 26,
+    xp: 290,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'cut_ruby', quantity: 1 },
+      { templateId: 'timberwolf_pelt', quantity: 1 }
+    ],
+    summary: 'Lv.26 Universal Necklace (+21 ATK, +16 MAG, +16 DEF, +135 HP, +5% Crit).'
+  },
+  {
+    id: 'craft_diamond_bulwark_ring',
+    category: 'rings',
+    outputTemplateId: 'diamond_bulwark_ring',
+    reqLevel: 46,
+    xp: 430,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'cut_diamond', quantity: 1 }
+    ],
+    summary: 'Lv.46 Universal Ring (+32 ATK/MAG, +28 DEF, +215 HP, +6% Crit).'
+  },
+  {
+    id: 'craft_diamond_sovereign_amulet',
+    category: 'necklaces',
+    outputTemplateId: 'diamond_sovereign_amulet',
+    reqLevel: 46,
+    xp: 485,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'cut_diamond', quantity: 1 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.46 Universal Necklace (+38 ATK/MAG, +32 DEF, +255 HP, +140 MP, +7% Crit).'
+  },
+  {
+    id: 'craft_starlight_opal_ring',
+    category: 'rings',
+    outputTemplateId: 'starlight_opal_ring',
+    reqLevel: 76,
+    xp: 720,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'cut_starlight_opal', quantity: 1 }
+    ],
+    summary: 'Lv.76 Universal Ring (+58 ATK/MAG, +36 DEF, +220 MP, +9% Crit, +7 Speed).'
+  },
+  {
+    id: 'craft_starlight_opal_necklace',
+    category: 'necklaces',
+    outputTemplateId: 'starlight_opal_necklace',
+    reqLevel: 76,
+    xp: 810,
+    ingredients: [
+      { templateId: 'starlight_bar', quantity: 2 },
+      { templateId: 'cut_starlight_opal', quantity: 1 },
+      { templateId: 'pure_rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.76 Universal Necklace (+66 ATK/MAG, +44 DEF, +410 HP, +265 MP, +10% Crit).'
+  },
+  {
+    id: 'craft_obsidian_heart_ring',
+    category: 'rings',
+    outputTemplateId: 'obsidian_heart_ring',
+    reqLevel: 122,
+    xp: 1120,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 2 },
+      { templateId: 'cut_obsidian_heart', quantity: 1 }
+    ],
+    summary: 'Lv.122 Endgame Ring (+96 ATK/MAG, +62 DEF, +560 HP, +13% Crit, +9 Speed).'
+  },
+  {
+    id: 'craft_obsidian_heart_amulet',
+    category: 'necklaces',
+    outputTemplateId: 'obsidian_heart_amulet',
+    reqLevel: 122,
+    xp: 1280,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 2 },
+      { templateId: 'cut_obsidian_heart', quantity: 1 },
+      { templateId: 'caldera_rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.122 Mythic Endgame Necklace (+108 ATK/MAG, +72 DEF, +680 HP, +390 MP, +14% Crit).'
+  },
+
+  // Universal Leather Boots, Gloves & Silk Mantle (gives Knights & all classes direct armor pieces from Crafting!)
+  {
+    id: 'craft_boarhide_warboots',
+    category: 'leather',
+    outputTemplateId: 'boarhide_warboots',
+    reqLevel: 8,
+    xp: 78,
+    ingredients: [
+      { templateId: 'coarse_boar_hide', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Lv.8 Universal stitched boarhide boots (+9 DEF, +46 HP, +3 Speed).'
+  },
+  {
+    id: 'craft_wolfhide_gauntlets',
+    category: 'leather',
+    outputTemplateId: 'wolfhide_gauntlets',
+    reqLevel: 16,
+    xp: 152,
+    ingredients: [
+      { templateId: 'timberwolf_pelt', quantity: 2 },
+      { templateId: 'iron_bar', quantity: 1 }
+    ],
+    summary: 'Lv.16 Universal wolf-pelt battle gloves (+12 ATK/MAG/DEF, +72 HP, +4% Crit).'
+  },
+  {
+    id: 'craft_starlight_silk_cloak',
+    category: 'robes',
+    outputTemplateId: 'starlight_silk_cloak',
+    reqLevel: 70,
+    xp: 620,
+    ingredients: [
+      { templateId: 'spider_silk_spool', quantity: 4 },
+      { templateId: 'starlight_bar', quantity: 1 },
+      { templateId: 'pure_rune_essence', quantity: 2 }
+    ],
+    summary: 'Lv.70 Universal woven starlight cape (+48 ATK/MAG, +42 DEF, +330 HP, +185 MP).'
+  }
+];
+
+export const CRAFTING_RECIPES: CraftingRecipeDef[] = [
+  ...EXTRA_CRAFTING_RECIPES,
+  ...RAW_SMITHING_RECIPES.filter((r) => CRAFTING_MIGRATED_IDS.has(r.id)).map((r) => ({
+    id: r.id,
+    category: classifyMigratedCraftingCategory(r.outputTemplateId),
+    outputTemplateId: r.outputTemplateId,
+    outputQuantity: r.outputQuantity,
+    reqLevel: r.reqLevel,
+    xp: Math.round(r.xp * 1.5),
+    ingredients: r.ingredients,
+    summary: r.summary
+  }))
+].sort((a, b) => a.reqLevel - b.reqLevel);
+
+const MIGRATED_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = RAW_SMITHING_RECIPES.filter((r) =>
+  RUNECRAFTING_MIGRATED_IDS.has(r.id)
+).map((r) => ({
+  id: r.id,
+  outputTemplateId: r.outputTemplateId,
+  outputQuantity: r.outputQuantity,
+  reqLevel: r.reqLevel,
+  xp: Math.round(r.xp * 1.4),
+  ingredients: r.ingredients,
+  summary: r.summary
+}));
 
 export interface HerbPatchTierDef {
   tierId: string;
@@ -2509,10 +3214,126 @@ const RAW_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
   }
 ];
 
-export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = RAW_RUNECRAFTING_RECIPES.map((recipe) => ({
-  ...recipe,
-  xp: Math.round(recipe.xp * 1.25)
-}));
+const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
+  // Wizard Spell Runes (Catalysts crafted in generous batches!)
+  {
+    id: 'craft_spark_rune',
+    outputTemplateId: 'spark_rune',
+    outputQuantity: 20,
+    reqLevel: 1,
+    xp: 34,
+    ingredients: [{ templateId: 'rune_essence', quantity: 1 }],
+    summary: 'Attune 20 Spark Runes — powers 1st-Job Wizard Arcane Bolt, Mana Barrier & Arcane Brilliance.'
+  },
+  {
+    id: 'craft_frost_rune',
+    outputTemplateId: 'frost_rune',
+    outputQuantity: 20,
+    reqLevel: 12,
+    xp: 66,
+    ingredients: [{ templateId: 'rune_essence', quantity: 1 }],
+    summary: 'Attune 20 Frost Runes — powers Frost Nova & Cryomancer invocations.'
+  },
+  {
+    id: 'craft_astral_rune',
+    outputTemplateId: 'astral_rune',
+    outputQuantity: 25,
+    reqLevel: 20,
+    xp: 118,
+    ingredients: [{ templateId: 'rune_essence', quantity: 2 }],
+    summary: 'Attune 25 Astral Runes — powers Starfall & Mana Well arcane rituals.'
+  },
+  {
+    id: 'craft_solar_rune',
+    outputTemplateId: 'solar_rune',
+    outputQuantity: 30,
+    reqLevel: 30,
+    xp: 185,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 2 },
+      { templateId: 'emberroot', quantity: 1 }
+    ],
+    summary: 'Attune 30 Solar Runes — powers 2nd-Job Pyromancer fire & meteor spells.'
+  },
+  {
+    id: 'craft_starlight_rune',
+    outputTemplateId: 'starlight_rune',
+    outputQuantity: 35,
+    reqLevel: 65,
+    xp: 345,
+    ingredients: [{ templateId: 'pure_rune_essence', quantity: 2 }],
+    summary: 'Attune 35 Starlight Runes — universal catalyst that substitutes for any rune AND adds +10% Wizard spell power!'
+  },
+  // Runecrafted Upgrade Scrolls
+  {
+    id: 'rc_scroll_60_mag',
+    outputTemplateId: 'scroll_60_mag',
+    reqLevel: 35,
+    xp: 220,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'cut_sapphire', quantity: 1 }
+    ],
+    summary: 'Inscribe a 60% Spellweave Scroll (+4 Magic, +18 Max MP).'
+  },
+  {
+    id: 'rc_scroll_60_def',
+    outputTemplateId: 'scroll_60_def',
+    reqLevel: 35,
+    xp: 220,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'cut_ruby', quantity: 1 }
+    ],
+    summary: 'Inscribe a 60% Bulwark Ward Scroll (+4 Defense, +28 Max HP).'
+  },
+  // Cross-Class Runecrafting Gear (Knight & Bowman!)
+  {
+    id: 'rc_runic_ward_shield',
+    outputTemplateId: 'runic_ward_shield',
+    reqLevel: 24,
+    xp: 245,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'rune_essence', quantity: 5 }
+    ],
+    summary: 'Lv.24 Knight consecrated shield (+30 DEF, +165 HP, +45 MP, +10 ATK).'
+  },
+  {
+    id: 'rc_windrune_quiver_charm',
+    outputTemplateId: 'windrune_quiver_charm',
+    reqLevel: 24,
+    xp: 245,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 1 },
+      { templateId: 'cut_emerald', quantity: 1 },
+      { templateId: 'rune_essence', quantity: 4 }
+    ],
+    summary: 'Lv.24 Bowman wind-imbued signet ring (+20 ATK, +6% Crit, +6 Speed).'
+  }
+];
+
+export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
+  ...RAW_RUNECRAFTING_RECIPES.map((recipe) => ({
+    ...recipe,
+    xp: Math.round(recipe.xp * 1.25)
+  })),
+  ...EXTRA_RUNECRAFTING_RECIPES,
+  ...MIGRATED_RUNECRAFTING_RECIPES
+].sort((a, b) => a.reqLevel - b.reqLevel);
+
+export type AnyArtisanRecipeDef =
+  | SmithingRecipeDef
+  | FletchingRecipeDef
+  | CraftingRecipeDef
+  | RunecraftingRecipeDef;
+
+export const ALL_ARTISAN_RECIPES: AnyArtisanRecipeDef[] = [
+  ...SMITHING_RECIPES,
+  ...FLETCHING_RECIPES,
+  ...CRAFTING_RECIPES,
+  ...RUNECRAFTING_RECIPES
+];
 
 export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'small_cast_net', price: 35 },
@@ -3589,4 +4410,295 @@ export function rollNodeToughness(
   // Trees & Ore Veins: baseHp - 1 to baseHp + 2 (min 2; at rng=0.5 stays at baseHp for deterministic tests!)
   const delta = r < 0.22 ? -1 : r < 0.62 ? 0 : r < 0.86 ? 1 : 2;
   return Math.max(2, baseHp + delta);
+}
+
+// ==================== MINING BONUS UNCUT GEM DROPS ====================
+
+const MINING_GEM_TABLE_BY_ORE: Record<
+  string,
+  { baseChance: number; gems: Array<{ templateId: string; weight: number }> }
+> = {
+  copper_vein: {
+    baseChance: 0.14,
+    gems: [
+      { templateId: 'uncut_sapphire', weight: 76 },
+      { templateId: 'uncut_emerald', weight: 24 }
+    ]
+  },
+  iron_vein: {
+    baseChance: 0.17,
+    gems: [
+      { templateId: 'uncut_sapphire', weight: 32 },
+      { templateId: 'uncut_emerald', weight: 48 },
+      { templateId: 'uncut_ruby', weight: 20 }
+    ]
+  },
+  mithril_vein: {
+    baseChance: 0.2,
+    gems: [
+      { templateId: 'uncut_emerald', weight: 25 },
+      { templateId: 'uncut_ruby', weight: 45 },
+      { templateId: 'uncut_diamond', weight: 30 }
+    ]
+  },
+  starlight_vein: {
+    baseChance: 0.23,
+    gems: [
+      { templateId: 'uncut_ruby', weight: 20 },
+      { templateId: 'uncut_diamond', weight: 42 },
+      { templateId: 'uncut_starlight_opal', weight: 38 }
+    ]
+  },
+  magma_vein: {
+    baseChance: 0.25,
+    gems: [
+      { templateId: 'uncut_diamond', weight: 28 },
+      { templateId: 'uncut_starlight_opal', weight: 46 },
+      { templateId: 'uncut_obsidian_heart', weight: 26 }
+    ]
+  },
+  obsidian_vein: {
+    baseChance: 0.28,
+    gems: [
+      { templateId: 'uncut_starlight_opal', weight: 38 },
+      { templateId: 'uncut_obsidian_heart', weight: 62 }
+    ]
+  }
+};
+
+/**
+ * Rolls whether mining an ore vein uncovers a bonus Uncut Gem for Crafting Rings & Necklaces.
+ */
+export function rollMiningBonusGem(
+  oreTierId: string,
+  gemFindBonusPct = 0,
+  rng: () => number = Math.random
+): string | null {
+  const table = MINING_GEM_TABLE_BY_ORE[oreTierId] ?? MINING_GEM_TABLE_BY_ORE.copper_vein;
+  const chance = Math.min(0.55, table.baseChance + Math.max(0, gemFindBonusPct));
+  if (rng() >= chance) return null;
+  const totalWeight = table.gems.reduce((s, g) => s + g.weight, 0);
+  let pick = rng() * totalWeight;
+  for (const g of table.gems) {
+    pick -= g.weight;
+    if (pick <= 0) return g.templateId;
+  }
+  return table.gems[table.gems.length - 1]?.templateId ?? 'uncut_sapphire';
+}
+
+// ==================== PERMANENT SKILL MILESTONE BOOSTS ====================
+
+export const SKILL_MILESTONE_LEVELS = [10, 25, 50, 80, 120, 160, 200] as const;
+
+export interface SkillMilestoneTier {
+  level: number;
+  label: string;
+}
+
+export interface SkillMilestoneDef {
+  skill: keyof PlayerSkills;
+  title: string;
+  summary: string;
+  tiers: readonly SkillMilestoneTier[];
+}
+
+export interface SkillMilestoneBonuses {
+  maxHpFlat: number;
+  maxMpFlat: number;
+  defenseFlat: number;
+  critFlat: number;
+  foodHealBonusPct: number;
+  elixirDurationBonusPct: number;
+  jewelryStatBonusPct: number;
+  arrowSaveBonusPct: number;
+  runeSaveBonusPct: number;
+  gemFindBonusPct: number;
+  upgradeSuccessBonusPct: number;
+  bossDamageBonusPct: number;
+  bonusLogChancePct: number;
+  fishSpeedBonusPct: number;
+  unlockedCount: number;
+}
+
+const MILESTONE_VALUES = {
+  miningDefense: [2, 4, 7, 11, 16, 22, 30],
+  miningGemPct: [0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.14],
+  woodcuttingHp: [10, 25, 45, 75, 115, 165, 225],
+  woodcuttingLogPct: [0.03, 0.05, 0.08, 0.1, 0.13, 0.16, 0.2],
+  fishingHp: [10, 25, 45, 75, 115, 165, 225],
+  fishingSpeedPct: [0.03, 0.05, 0.08, 0.1, 0.13, 0.16, 0.2],
+  cookingHealPct: [0.04, 0.07, 0.11, 0.15, 0.2, 0.25, 0.3],
+  smithingDefense: [2, 5, 9, 14, 20, 28, 38],
+  smithingUpgradePct: [0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.14],
+  fletchingCrit: [1, 2, 3, 4, 5, 6, 8],
+  fletchingArrowSavePct: [0.05, 0.08, 0.11, 0.14, 0.18, 0.22, 0.25],
+  craftingJewelryPct: [0.05, 0.1, 0.15, 0.22, 0.3, 0.38, 0.5],
+  herbloreDurationPct: [0.08, 0.15, 0.22, 0.3, 0.4, 0.5, 0.6],
+  runecraftingMp: [8, 18, 32, 50, 75, 105, 145],
+  runecraftingRuneSavePct: [0.05, 0.08, 0.11, 0.14, 0.18, 0.22, 0.25],
+  slayerBossPct: [0.02, 0.04, 0.06, 0.09, 0.12, 0.15, 0.2]
+} as const;
+
+function countReachedMilestones(level: number): number {
+  let count = 0;
+  for (const lv of SKILL_MILESTONE_LEVELS) {
+    if (level >= lv) count += 1;
+  }
+  return count;
+}
+
+export const SKILL_MILESTONE_DEFS: Partial<Record<keyof PlayerSkills, SkillMilestoneDef>> = {
+  mining: {
+    skill: 'mining',
+    title: 'Stoneborn Resilience',
+    summary: 'Grants permanent Defense & bonus Uncut Gem discovery while Mining.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${MILESTONE_VALUES.miningDefense[i]} DEF & +${Math.round(MILESTONE_VALUES.miningGemPct[i] * 100)}% Gem Find`
+    }))
+  },
+  woodcutting: {
+    skill: 'woodcutting',
+    title: 'Heartwood Vigor',
+    summary: 'Grants permanent Max HP & bonus log chance across all classes.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${MILESTONE_VALUES.woodcuttingHp[i]} Max HP & +${Math.round(MILESTONE_VALUES.woodcuttingLogPct[i] * 100)}% Bonus Logs`
+    }))
+  },
+  fishing: {
+    skill: 'fishing',
+    title: 'Tideborn Stamina',
+    summary: 'Grants permanent Max HP & brisker Fishing pace for every hero.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${MILESTONE_VALUES.fishingHp[i]} Max HP & +${Math.round(MILESTONE_VALUES.fishingSpeedPct[i] * 100)}% Catch Speed`
+    }))
+  },
+  cooking: {
+    skill: 'cooking',
+    title: 'Gourmet Nourishment',
+    summary: 'Increases HP restored by every cooked meal you eat in combat.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${Math.round(MILESTONE_VALUES.cookingHealPct[i] * 100)}% Food Healing`
+    }))
+  },
+  smithing: {
+    skill: 'smithing',
+    title: 'Tempered Masterwork',
+    summary: 'Grants permanent Defense & improves Starlight Stone enhancement odds.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${MILESTONE_VALUES.smithingDefense[i]} DEF & +${Math.round(MILESTONE_VALUES.smithingUpgradePct[i] * 100)}% Forge Success`
+    }))
+  },
+  fletching: {
+    skill: 'fletching',
+    title: 'Keen Eye & True Flight',
+    summary: 'Grants permanent Crit Chance for all classes & Arrow conservation for Bowmen.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${MILESTONE_VALUES.fletchingCrit[i]}% Crit & +${Math.round(MILESTONE_VALUES.fletchingArrowSavePct[i] * 100)}% Arrow Save`
+    }))
+  },
+  crafting: {
+    skill: 'crafting',
+    title: 'Master Jeweler',
+    summary: 'Amplifies all stats granted by equipped Rings & Necklaces for every class!',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${Math.round(MILESTONE_VALUES.craftingJewelryPct[i] * 100)}% Ring & Necklace Stats`
+    }))
+  },
+  herblore: {
+    skill: 'herblore',
+    title: 'Alchemical Potency',
+    summary: 'Extends timed Elixir duration & boosts MP Potion recovery.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${Math.round(MILESTONE_VALUES.herbloreDurationPct[i] * 100)}% Elixir Duration & MP Restore`
+    }))
+  },
+  runecrafting: {
+    skill: 'runecrafting',
+    title: 'Leyline Attunement',
+    summary: 'Grants permanent Max MP for all classes & Spell Rune conservation for Wizards.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${MILESTONE_VALUES.runecraftingMp[i]} Max MP & +${Math.round(MILESTONE_VALUES.runecraftingRuneSavePct[i] * 100)}% Rune Save`
+    }))
+  },
+  slayer: {
+    skill: 'slayer',
+    title: 'Apex Hunter',
+    summary: 'Increases damage dealt to Bosses, Elites & Superior monsters for all classes.',
+    tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
+      level,
+      label: `+${Math.round(MILESTONE_VALUES.slayerBossPct[i] * 100)}% Boss & Elite Damage`
+    }))
+  }
+};
+
+export function computeSkillMilestoneBonuses(skills?: Partial<PlayerSkills> | null): SkillMilestoneBonuses {
+  const s = skills ?? {};
+  const mIdx = countReachedMilestones(s.mining?.level ?? 1) - 1;
+  const wIdx = countReachedMilestones(s.woodcutting?.level ?? 1) - 1;
+  const fIdx = countReachedMilestones(s.fishing?.level ?? 1) - 1;
+  const cIdx = countReachedMilestones(s.cooking?.level ?? 1) - 1;
+  const smIdx = countReachedMilestones(s.smithing?.level ?? 1) - 1;
+  const flIdx = countReachedMilestones(s.fletching?.level ?? 1) - 1;
+  const crIdx = countReachedMilestones(s.crafting?.level ?? 1) - 1;
+  const hIdx = countReachedMilestones(s.herblore?.level ?? 1) - 1;
+  const rcIdx = countReachedMilestones(s.runecrafting?.level ?? 1) - 1;
+  const slIdx = countReachedMilestones(s.slayer?.level ?? 1) - 1;
+
+  const unlockedCount =
+    (mIdx + 1) +
+    (wIdx + 1) +
+    (fIdx + 1) +
+    (cIdx + 1) +
+    (smIdx + 1) +
+    (flIdx + 1) +
+    (crIdx + 1) +
+    (hIdx + 1) +
+    (rcIdx + 1) +
+    (slIdx + 1);
+
+  return {
+    maxHpFlat: (wIdx >= 0 ? MILESTONE_VALUES.woodcuttingHp[wIdx] : 0) + (fIdx >= 0 ? MILESTONE_VALUES.fishingHp[fIdx] : 0),
+    maxMpFlat: rcIdx >= 0 ? MILESTONE_VALUES.runecraftingMp[rcIdx] : 0,
+    defenseFlat:
+      (mIdx >= 0 ? MILESTONE_VALUES.miningDefense[mIdx] : 0) + (smIdx >= 0 ? MILESTONE_VALUES.smithingDefense[smIdx] : 0),
+    critFlat: flIdx >= 0 ? MILESTONE_VALUES.fletchingCrit[flIdx] : 0,
+    foodHealBonusPct: cIdx >= 0 ? MILESTONE_VALUES.cookingHealPct[cIdx] : 0,
+    elixirDurationBonusPct: hIdx >= 0 ? MILESTONE_VALUES.herbloreDurationPct[hIdx] : 0,
+    jewelryStatBonusPct: crIdx >= 0 ? MILESTONE_VALUES.craftingJewelryPct[crIdx] : 0,
+    arrowSaveBonusPct: flIdx >= 0 ? MILESTONE_VALUES.fletchingArrowSavePct[flIdx] : 0,
+    runeSaveBonusPct: rcIdx >= 0 ? MILESTONE_VALUES.runecraftingRuneSavePct[rcIdx] : 0,
+    gemFindBonusPct: mIdx >= 0 ? MILESTONE_VALUES.miningGemPct[mIdx] : 0,
+    upgradeSuccessBonusPct: smIdx >= 0 ? MILESTONE_VALUES.smithingUpgradePct[smIdx] : 0,
+    bossDamageBonusPct: slIdx >= 0 ? MILESTONE_VALUES.slayerBossPct[slIdx] : 0,
+    bonusLogChancePct: wIdx >= 0 ? MILESTONE_VALUES.woodcuttingLogPct[wIdx] : 0,
+    fishSpeedBonusPct: fIdx >= 0 ? MILESTONE_VALUES.fishingSpeedPct[fIdx] : 0,
+    unlockedCount
+  };
+}
+
+export function getSkillMilestoneSummary(
+  skill: keyof PlayerSkills,
+  level: number
+): { current: SkillMilestoneTier | null; next: SkillMilestoneTier | null; title: string; summary: string } | null {
+  const def = SKILL_MILESTONE_DEFS[skill];
+  if (!def) return null;
+  let current: SkillMilestoneTier | null = null;
+  let next: SkillMilestoneTier | null = null;
+  for (const tier of def.tiers) {
+    if (level >= tier.level) {
+      current = tier;
+    } else if (!next) {
+      next = tier;
+    }
+  }
+  return { current, next, title: def.title, summary: def.summary };
 }

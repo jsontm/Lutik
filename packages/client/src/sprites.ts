@@ -5185,6 +5185,91 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('rune_altar_0', makeRuneAltar(0));
   obj.set('rune_altar_1', makeRuneAltar(1));
 
+  // === SCULPTED 16-BIT FLETCHING WORKBENCH (44x38 — oak bench with strung bow, feathered arrows & vice) ===
+  obj.set(
+    'fletching_bench',
+    applyPixelOutline(
+      makeCanvas(44, 38, (ctx) => {
+        // Grounded heavy oak bench legs & lower cross-stretcher flush at y=35
+        px(ctx, 5, 22, '#5c3317', 5, 14);
+        px(ctx, 6, 22, '#7c4722', 2, 13);
+        px(ctx, 34, 22, '#5c3317', 5, 14);
+        px(ctx, 35, 22, '#7c4722', 2, 13);
+        px(ctx, 9, 29, '#4a2711', 26, 3);
+        px(ctx, 10, 29, '#6b3b1b', 24, 1);
+        // Thick planed cedar workbench top
+        px(ctx, 3, 15, '#6b3a19', 38, 8);
+        px(ctx, 4, 15, '#a16227', 36, 5);
+        px(ctx, 5, 16, '#c88a4b', 34, 2);
+        px(ctx, 4, 21, '#4a2711', 36, 2);
+        // Left: Iron bowyer clamp & strung ashwood recurve bow resting on tabletop
+        px(ctx, 6, 12, '#475569', 4, 5);
+        px(ctx, 7, 12, '#94a3b8', 2, 3);
+        px(ctx, 10, 10, '#78350f', 12, 2);
+        px(ctx, 8, 12, '#b45309', 4, 2);
+        px(ctx, 20, 12, '#b45309', 4, 2);
+        px(ctx, 10, 14, '#e2e8f0', 12, 1); // taut bowstring
+        // Center: Bright emerald-fletched arrows + whittling knife
+        px(ctx, 24, 12, '#d97706', 8, 2);
+        px(ctx, 23, 11, '#2dd4bf', 3, 3);
+        px(ctx, 31, 12, '#cbd5e1', 3, 2);
+        px(ctx, 25, 17, '#94a3b8', 5, 2);
+        px(ctx, 30, 17, '#78350f', 3, 2);
+        // Right: Quiver bucket overflowing with white & teal fletching feathers
+        px(ctx, 33, 10, '#5c3317', 6, 9);
+        px(ctx, 34, 11, '#854d0e', 4, 7);
+        px(ctx, 34, 7, '#f8fafc', 2, 4);
+        px(ctx, 36, 6, '#2dd4bf', 2, 5);
+        px(ctx, 37, 8, '#fde68a', 2, 3);
+        // Lower shelf log stack
+        px(ctx, 14, 25, '#78350f', 16, 4);
+        px(ctx, 15, 26, '#a16227', 14, 2);
+      }),
+      '#1c140f'
+    )
+  );
+
+  // === SCULPTED 16-BIT JEWELER & CRAFTING BENCH (44x38 — mahogany table, brass loupe lamp, gems & velvet tray) ===
+  obj.set(
+    'crafting_bench',
+    applyPixelOutline(
+      makeCanvas(44, 38, (ctx) => {
+        // Grounded polished mahogany legs & tool drawer box
+        px(ctx, 5, 22, '#4c1d24', 5, 14);
+        px(ctx, 6, 22, '#702a34', 2, 13);
+        px(ctx, 34, 22, '#4c1d24', 5, 14);
+        px(ctx, 35, 22, '#702a34', 2, 13);
+        px(ctx, 10, 23, '#3b151a', 24, 7);
+        px(ctx, 11, 24, '#5c222a', 22, 5);
+        px(ctx, 16, 26, '#fbbf24', 3, 2); // brass drawer pull
+        px(ctx, 25, 26, '#fbbf24', 3, 2);
+        // Smooth velvet-inset jeweler tabletop
+        px(ctx, 3, 15, '#5c222a', 38, 8);
+        px(ctx, 4, 15, '#88333f', 36, 5);
+        px(ctx, 5, 16, '#a84452', 34, 2);
+        // Velvet gem-cutting tray (center-left) holding sparkling Sapphire, Emerald, Ruby & Gold Ring!
+        px(ctx, 8, 13, '#1e293b', 16, 6);
+        px(ctx, 9, 14, '#312e81', 14, 4);
+        px(ctx, 10, 15, '#38bdf8', 2, 2); // Sapphire
+        px(ctx, 13, 15, '#22c55e', 2, 2); // Emerald
+        px(ctx, 16, 15, '#ef4444', 2, 2); // Ruby
+        px(ctx, 19, 14, '#fbbf24', 3, 3); // Gold ring
+        px(ctx, 20, 15, '#312e81', 1, 1);
+        // Brass jeweler's magnifier lamp glowing warmly on left corner
+        px(ctx, 5, 9, '#b45309', 2, 7);
+        px(ctx, 6, 8, '#f59e0b', 5, 2);
+        px(ctx, 9, 9, '#fef08a', 4, 3);
+        px(ctx, 10, 10, '#ffffff', 2, 1);
+        // Right: Rolled royal-purple silk & tanned leather bolt + silver shears
+        px(ctx, 26, 12, '#6d28d9', 11, 5);
+        px(ctx, 27, 13, '#a855f7', 9, 2);
+        px(ctx, 28, 11, '#b45309', 8, 2);
+        px(ctx, 34, 13, '#f8fafc', 3, 3);
+      }),
+      '#1c140f'
+    )
+  );
+
   // === SCULPTED 16-BIT BLACKSMITH SMELTER KILN & HORNED ANVIL (46x42, 2 frames — heavy grounded hearth slab!) ===
   const makeAnvilForge = (frame: 0 | 1) =>
     applyPixelOutline(

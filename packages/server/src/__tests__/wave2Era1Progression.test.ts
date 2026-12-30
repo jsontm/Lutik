@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_ARTISAN_RECIPES,
   CLASS_DEFS,
   computeFishingMasteryProfile,
   computePlayerStats,
@@ -87,7 +88,7 @@ describe('Wave 2: Era 1 Story Spine, ~35% Quest XP Curve, Combat/Class Balance &
       'smith_heartwood_runestaff',
       'smith_heartwood_mantle'
     ]) {
-      const rec = SMITHING_RECIPES.find((r) => r.id === rid)!;
+      const rec = ALL_ARTISAN_RECIPES.find((r) => r.id === rid)!;
       expect(rec.reqLevel).toBe(14);
     }
   });
@@ -198,6 +199,7 @@ describe('Wave 2: Era 1 Story Spine, ~35% Quest XP Curve, Combat/Class Balance &
 
     archer.skillRanks = { rg_thorns_mastery: 3, rg_mut_thorns_venom: 1 };
     archer.equipment.weapon = createItemInstance('windrunner_longbow', { id: 'bow_test', rarity: 'rare' });
+    archer.equipment.ammo = createItemInstance('bronze_arrow', { id: 'arr_test', quantity: 50 });
     archer.mp = 200;
     archer.zoneId = 'meadows';
     const meadowsZone = (world as unknown as { zones: Map<string, any> }).zones.get('meadows')!;

@@ -1505,6 +1505,10 @@ function getOrBuildParchmentZoneBaseCanvas(map: ZoneMapData, layout: ParchmentZo
       drawStationLandmark(st.x, st.y, '#15803d', '#052e16', 'hearth');
     } else if (st.kind === 'rune_altar') {
       drawStationLandmark(st.x, st.y, '#8b5cf6', '#2e1065', 'diamond');
+    } else if (st.kind === 'fletching_bench') {
+      drawStationLandmark(st.x, st.y, '#0d9488', '#134e4a', 'square');
+    } else if (st.kind === 'crafting_bench') {
+      drawStationLandmark(st.x, st.y, '#d97706', '#451a03', 'diamond');
     }
   }
 
@@ -1674,6 +1678,12 @@ function drawResourceNodeEmblem(
     case 'rune_essence_rock':
       bg = '#6d28d9';
       break;
+    case 'fletching_bench':
+      bg = '#0d9488';
+      break;
+    case 'crafting_bench':
+      bg = '#d97706';
+      break;
     case 'cauldron':
       bg = '#0f766e';
       break;
@@ -1741,6 +1751,24 @@ function drawResourceNodeEmblem(
     ctx.lineTo(cx + s * 0.75, cy);
     ctx.lineTo(cx, cy + s * 0.95);
     ctx.lineTo(cx - s * 0.75, cy);
+    ctx.closePath();
+    ctx.fill();
+  } else if (node.kind === 'fletching_bench') {
+    // Diagonal arrow & curved bow arc
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.2, cy, s * 0.72, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.8, cy + s * 0.4);
+    ctx.lineTo(cx + s * 0.8, cy - s * 0.4);
+    ctx.stroke();
+  } else if (node.kind === 'crafting_bench') {
+    // Faceted gemstone crown
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.9);
+    ctx.lineTo(cx + s * 0.85, cy - s * 0.15);
+    ctx.lineTo(cx, cy + s * 0.9);
+    ctx.lineTo(cx - s * 0.85, cy - s * 0.15);
     ctx.closePath();
     ctx.fill();
   } else if (node.kind === 'cauldron') {

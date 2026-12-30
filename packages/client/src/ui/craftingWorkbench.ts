@@ -1,6 +1,8 @@
 import {
   canStationCraftSmithingRecipe,
   COOKING_RECIPES,
+  CRAFTING_RECIPES,
+  FLETCHING_RECIPES,
   getConsumableQuantity,
   getNextTutorialQuest,
   getQuestProgress,
@@ -10,6 +12,8 @@ import {
   RUNECRAFTING_RECIPES,
   SMITHING_RECIPES,
   type CookingRecipeDef,
+  type CraftingRecipeDef,
+  type FletchingRecipeDef,
   type HerbloreRecipeDef,
   type PlayerState,
   type Rarity,
@@ -301,6 +305,28 @@ export function chooseSmartRunecraftingRecipeId(player: PlayerState): string | n
   return sorted[0]?.id ?? null;
 }
 
+export function chooseSmartFletchingRecipeId(player: PlayerState): string | null {
+  const flLvl = player.skills.fletching?.level ?? 1;
+  const sorted = sortGenericRecipes(
+    FLETCHING_RECIPES,
+    (rec) => flLvl >= rec.reqLevel,
+    (rec) => getRecipeMaxCraftable(player, rec.ingredients),
+    (rec) => rec.reqLevel
+  );
+  return sorted[0]?.id ?? null;
+}
+
+export function chooseSmartCraftingRecipeId(player: PlayerState): string | null {
+  const crLvl = player.skills.crafting?.level ?? 1;
+  const sorted = sortGenericRecipes(
+    CRAFTING_RECIPES,
+    (rec) => crLvl >= rec.reqLevel,
+    (rec) => getRecipeMaxCraftable(player, rec.ingredients),
+    (rec) => rec.reqLevel
+  );
+  return sorted[0]?.id ?? null;
+}
+
 export function sortGenericRecipes<T extends { id: string }>(
   list: readonly T[],
   isUnlocked: (rec: T) => boolean,
@@ -321,6 +347,45 @@ export function sortGenericRecipes<T extends { id: string }>(
 }
 
 export type HerbloreCategoryFilter = 'all' | 'combat' | 'skilling' | 'recovery';
+export type FletchingCategoryFilter = 'all' | 'arrows' | 'bows' | 'quivers' | 'staves' | 'gear';
+export type CraftingCategoryFilter = 'all' | 'gems' | 'jewelry' | 'leather' | 'robes';
+export type RunecraftingCategoryFilter = 'all' | 'spell_runes' | 'staves' | 'wards';
+
+export function classifyFletchingRecipe(rec: FletchingRecipeDef): Exclude<FletchingCategoryFilter, 'all'> {
+  const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+  if (rec.category === 'arrows' || outTpl?.slot === 'ammo' || rec.outputTemplateId === 'arrow_shaft') {
+    return 'arrows';
+  }
+  if (rec.category === 'staves' || rec.outputTemplateId.includes('staff_blank')) {
+    return 'staves';
+  }
+  if (outTpl?.slot === 'offhand' && outTpl.classRestriction === 'ranger') {
+    return 'quivers';
+  }
+  if (rec.category === 'bows' || (outTpl?.slot === 'weapon' && outTpl.classRestriction === 'ranger')) {
+    return 'bows';
+  }
+  return 'gear';
+}
+
+export function classifyCraftingRecipe(rec: CraftingRecipeDef): Exclude<CraftingCategoryFilter, 'all'> {
+  const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+  if (rec.category === 'gems' || rec.outputTemplateId.startsWith('cut_')) return 'gems';
+  if (rec.category === 'rings' || rec.category === 'necklaces' || outTpl?.slot === 'ring' || outTpl?.slot === 'amulet') {
+    return 'jewelry';
+  }
+  if (rec.category === 'robes' || outTpl?.classRestriction === 'wizard') return 'robes';
+  return 'leather';
+}
+
+export function classifyRunecraftingRecipe(rec: RunecraftingRecipeDef): Exclude<RunecraftingCategoryFilter, 'all'> {
+  const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+  if (outTpl?.isSpellRune) return 'spell_runes';
+  if (outTpl?.slot === 'weapon' || (outTpl?.slot === 'offhand' && outTpl.classRestriction === 'wizard')) {
+    return 'staves';
+  }
+  return 'wards';
+}
 
 export function classifyHerbloreRecipe(rec: HerbloreRecipeDef): Exclude<HerbloreCategoryFilter, 'all'> {
   const id = rec.id.toLowerCase();

@@ -316,6 +316,8 @@ export type ModalId =
   | 'pets'
   | 'cooking'
   | 'smithing'
+  | 'fletching'
+  | 'crafting'
   | 'herblore'
   | 'runecrafting'
   | 'skilling_vendor'
@@ -356,6 +358,7 @@ export function clearBankMultiSelection(): void {
 export const SHORT_SLOT_TAGS: Record<EquipSlot, string> = {
   weapon: 'WPN',
   offhand: 'OFF',
+  ammo: 'AMM',
   helm: 'HLM',
   eyewear: 'EYE',
   armor: 'ARM',
@@ -476,6 +479,8 @@ export interface ModalContext {
   smithingStationNodeId: string;
   herbloreCauldronName: string;
   runecraftingAltarName: string;
+  fletchingBenchName: string;
+  craftingBenchName: string;
   showMinimap: boolean;
   minimapScale: number;
   soundEnabled: boolean;
@@ -586,6 +591,7 @@ export const SLOT_LABELS: Record<EquipSlot, string> = {
   boots: 'Boots',
   weapon: 'Weapon',
   offhand: 'Offhand',
+  ammo: 'Ammo',
   cape: 'Cape',
   amulet: 'Amulet',
   ring: 'Ring'
@@ -599,13 +605,14 @@ export const SLOT_PLACEHOLDER_ICONS: Record<EquipSlot, string> = {
   boots: 'strider_boots',
   weapon: 'iron_runeblade',
   offhand: 'oak_buckler',
+  ammo: 'bronze_arrow',
   cape: 'traveler_cloak',
   amulet: 'bronze_talisman',
   ring: 'signet_of_lutik'
 };
 
 export const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'eyewear', 'armor', 'gloves', 'boots'];
-export const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'cape', 'amulet', 'ring'];
+export const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'ammo', 'cape', 'amulet', 'ring'];
 
 export function renderEquipCompareHtml(
   player: PlayerState,
@@ -1223,8 +1230,15 @@ export const modalUiState = {
   herbloreCategoryFilter: 'all' as 'all' | 'combat' | 'skilling' | 'recovery',
   herbloreSelectedRecipeId: null as string | null,
   herbloreAutoFocusPending: true,
+  runecraftingCategoryFilter: 'all' as 'all' | 'spell_runes' | 'staves' | 'wards',
   runecraftingSelectedRecipeId: null as string | null,
   runecraftingAutoFocusPending: true,
+  fletchingCategoryFilter: 'all' as 'all' | 'arrows' | 'bows' | 'quivers' | 'staves' | 'gear',
+  fletchingSelectedRecipeId: null as string | null,
+  fletchingAutoFocusPending: true,
+  craftingCategoryFilter: 'all' as 'all' | 'gems' | 'jewelry' | 'leather' | 'robes',
+  craftingSelectedRecipeId: null as string | null,
+  craftingAutoFocusPending: true,
   marketSort: 'newest' as 'newest' | 'price_asc' | 'price_desc',
   marketClassOnly: false,
   inspectedMarketListingId: null as string | null,
@@ -1284,10 +1298,10 @@ export function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): strin
   const setTag = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)}</span>` : '';
   return `
     <div class="equip-slot-card" data-slot="${slot}" style="border-color: ${r.color}66">
-      ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true, viewerClassId: player.classId })}
+      ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
       <div class="equip-slot-body">
         <div class="equip-slot-head">
-          <span class="item-name" style="color: ${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</span>
+          <span class="item-name" style="color: ${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}${item.quantity > 1 ? ` ×${item.quantity}` : ''}</span>
           <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
         </div>
         <div class="item-stats-line">${item.kind === 'tool' ? esc(item.description) : formatStats(eff)}</div>

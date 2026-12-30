@@ -3867,6 +3867,14 @@ function getGloveCuffColor(gloves: string | undefined): string | null {
       return '#fb923c';
     case 'bakers_hearth_mitts':
       return '#f3d8a7';
+    case 'carved_oak_war_grip':
+      return '#b45309';
+    case 'heartwood_master_grip':
+      return '#4ade80';
+    case 'bronze_archer_bracers':
+      return '#d97706';
+    case 'wolfhide_gauntlets':
+      return '#94a3b8';
     default:
       return '#e5b94c';
   }
@@ -4381,6 +4389,18 @@ function drawLegsAndBoots(
       bootH = '#786c72';
       bootD = '#1a1618';
       bootCuff = '#fb923c';
+      break;
+    case 'mithril_ranger_sabatons':
+      bootM = '#4f6d9a';
+      bootH = '#93c5fd';
+      bootD = '#1e3a5f';
+      bootCuff = '#cbd5e1';
+      break;
+    case 'boarhide_warboots':
+      bootM = '#7c4a26';
+      bootH = '#b87642';
+      bootD = '#42230f';
+      bootCuff = '#d97706';
       break;
     default:
       if (boots && (boots.includes('magma') || boots.includes('caldera'))) {
@@ -6867,14 +6887,21 @@ function drawHeadAndHelm(
   }
 
   // Over-hair Circlets, Sovereign Crowns, Roguish Bandanas & Ribbon Caps!
-  if (helm === 'crown_of_embers' || helm === 'emberglass_diadem' || helm === 'starlight_sovereign_helm') {
-    const isStarlight = helm === 'starlight_sovereign_helm';
+  if (
+    helm === 'crown_of_embers' ||
+    helm === 'emberglass_diadem' ||
+    helm === 'starlight_sovereign_helm' ||
+    helm === 'iron_runecirclet' ||
+    helm === 'starlight_spellcrown'
+  ) {
+    const isStarlight = helm === 'starlight_sovereign_helm' || helm === 'starlight_spellcrown';
     const isEmberglass = helm === 'emberglass_diadem';
-    const bandM = isStarlight ? '#94a8d9' : isEmberglass ? '#9333ea' : '#f5c94c';
-    const bandSeam = isStarlight ? '#364573' : isEmberglass ? '#4c1d95' : '#854d0e';
-    const spikeM = isStarlight ? '#e0f2fe' : isEmberglass ? '#e9d5ff' : '#e5b94c';
-    const gemCol = isStarlight ? '#7dd3fc' : isEmberglass ? '#38bdf8' : '#ef4444';
-    const gemHi = isStarlight ? '#ffffff' : '#fef08a';
+    const isIronCirclet = helm === 'iron_runecirclet';
+    const bandM = isStarlight ? '#94a8d9' : isEmberglass ? '#9333ea' : isIronCirclet ? '#94a3b8' : '#f5c94c';
+    const bandSeam = isStarlight ? '#364573' : isEmberglass ? '#4c1d95' : isIronCirclet ? '#334155' : '#854d0e';
+    const spikeM = isStarlight ? '#e0f2fe' : isEmberglass ? '#e9d5ff' : isIronCirclet ? '#cbd5e1' : '#e5b94c';
+    const gemCol = isStarlight ? '#7dd3fc' : isEmberglass ? '#38bdf8' : isIronCirclet ? '#38bdf8' : '#ef4444';
+    const gemHi = isStarlight || isIronCirclet ? '#ffffff' : '#fef08a';
     const cw = isPureSide ? 10 : 12;
     const cx0 = hx + (isPureSide ? 1 : 0);
     // Delicate filigree crown band hugging the brow with tapered side spikes
@@ -9022,6 +9049,7 @@ const CAPE_VISUAL_PALETTES: Record<string, CapePalette> = {
   frostcrown_mantle: { dark: '#244e6b', mid: '#488ab5', hi: '#a5e3ff', trim: '#ffffff', accent: 'fur' },
   frostpeak_diary_cape: { dark: '#1f425e', mid: '#3b7aa6', hi: '#93d5fa', trim: '#e0f2fe', accent: 'fur' },
   starlight_mantle: { dark: '#1c2b59', mid: '#3a5ec4', hi: '#7dd3fc', trim: '#fde047', accent: 'stars' },
+  starlight_silk_cloak: { dark: '#232056', mid: '#4c3f99', hi: '#a5b4fc', trim: '#7dd3fc', accent: 'stars' },
   starlight_sovereign_cloak: { dark: '#121940', mid: '#273885', hi: '#7dd3fc', trim: '#fef08a', accent: 'stars' },
   sanctuary_mantle: { dark: '#581c87', mid: '#9333ea', hi: '#d8b4fe', trim: '#f97316', accent: 'herald' },
   heartwood_sovereign_mantle: { dark: '#1b3d24', mid: '#306e3f', hi: '#6ee787', trim: '#fbbf24', accent: 'herald' },
@@ -10099,7 +10127,9 @@ const DEDICATED_HELM_VISUALS = new Set<string>([
   'starlight_sovereign_helm',
   'prospector_helm',
   'herbalist_hood',
-  'archivist_spectacles'
+  'archivist_spectacles',
+  'iron_runecirclet',
+  'starlight_spellcrown'
 ]);
 
 const DEDICATED_BOOT_VISUALS = new Set<string>([
@@ -10114,7 +10144,9 @@ const DEDICATED_BOOT_VISUALS = new Set<string>([
   'bronze_bulwark_greaves',
   'ashen_warboots',
   'bronze_traveler_boots',
-  'heartland_ward_greaves'
+  'heartland_ward_greaves',
+  'mithril_ranger_sabatons',
+  'boarhide_warboots'
 ]);
 
 const DEDICATED_GLOVE_VISUALS = new Set<string>([
@@ -10134,7 +10166,11 @@ const DEDICATED_GLOVE_VISUALS = new Set<string>([
   'sanctuary_gauntlets',
   'smelter_gauntlets',
   'runescribe_gloves',
-  'bakers_hearth_mitts'
+  'bakers_hearth_mitts',
+  'carved_oak_war_grip',
+  'heartwood_master_grip',
+  'bronze_archer_bracers',
+  'wolfhide_gauntlets'
 ]);
 
 const CORE_ARMOR_VISUALS = new Set<string>([

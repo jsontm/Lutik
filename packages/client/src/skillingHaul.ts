@@ -110,6 +110,8 @@ const SKILL_SHOWCASE_META: Record<SkillingHaulSkill, { title: string; accentClas
   mining: { title: 'Mining Haul', accentClass: 'is-mining' },
   cooking: { title: 'Kitchen Haul', accentClass: 'is-cooking' },
   smithing: { title: 'Forge Haul', accentClass: 'is-smithing' },
+  fletching: { title: 'Fletching Haul', accentClass: 'is-fletching' },
+  crafting: { title: 'Crafting Haul', accentClass: 'is-crafting' },
   herblore: { title: 'Herblore Haul', accentClass: 'is-herblore' },
   runecrafting: { title: 'Runic Haul', accentClass: 'is-runecrafting' }
 };

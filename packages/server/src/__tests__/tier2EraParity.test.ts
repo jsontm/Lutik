@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_ARTISAN_RECIPES,
   BOSS_CORE_TEMPLATE_IDS,
   ITEM_TEMPLATES,
   MONSTER_TEMPLATES,
@@ -163,10 +164,13 @@ describe('Tier 2 Era 2-7 World Parity & Content Depth', () => {
       'smith_ashen_sovereign_staff'
     ];
     for (const recipeId of expectedMasterworkRecipes) {
-      const recipe = SMITHING_RECIPES.find((r) => r.id === recipeId);
+      const recipe = ALL_ARTISAN_RECIPES.find((r) => r.id === recipeId);
       expect(recipe, `missing recipe ${recipeId}`).toBeDefined();
       expect(ITEM_TEMPLATES[recipe!.outputTemplateId]).toBeDefined();
-      expect(getSmithingRecipeStationReq(recipe!).minTier).toBe(3);
+      const smithRec = SMITHING_RECIPES.find((r) => r.id === recipeId);
+      if (smithRec) {
+        expect(getSmithingRecipeStationReq(smithRec).minTier).toBe(3);
+      }
     }
   });
 

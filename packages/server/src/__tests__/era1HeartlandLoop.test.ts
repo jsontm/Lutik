@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_ARTISAN_RECIPES,
   applyQuestEvent,
   canStationCraftSmithingRecipe,
   computePlayerStats,
   COOKING_RECIPES,
+  CRAFTING_RECIPES,
   createItemInstance,
   evaluateDiaryProgress,
+  FLETCHING_RECIPES,
   GameWorld,
   getSmithingRecipeStationReq,
   getSmithingStationMeta,
@@ -18,6 +21,7 @@ import {
   OVERWORLD_BLUEPRINTS,
   QUEST_CONVERSATION_SCRIPTS,
   QUEST_DEFINITIONS,
+  RUNECRAFTING_RECIPES,
   SET_BONUS_DEFS,
   SMITHING_RECIPES,
   ZONE_DIARIES,
@@ -108,20 +112,17 @@ describe('Era 1 Heartland Loop: Monster Reagents, Skilling Buffs, Boss-Core Mast
   it('gates Boss-Core Heartwood Masterworks to Tier 3 Indoor Grand Foundry and activates the 2pc Heartland Sovereign set', () => {
     const quarryAnvil = getSmithingStationMeta('anvil_ironpeak', 'anvil_t2');
     const grandFoundry = getSmithingStationMeta('anvil_valenhold_forge', 'foundry_t3');
-    const masterworkIds = [
-      'smith_heartwood_greatsword',
-      'smith_heartwood_warbow',
-      'smith_heartwood_runestaff',
-      'smith_heartwood_mantle'
-    ];
+    const gsRec = SMITHING_RECIPES.find((r) => r.id === 'smith_heartwood_greatsword')!;
+    expect(gsRec).toBeDefined();
+    expect(getSmithingRecipeStationReq(gsRec).minTier).toBe(3);
+    expect(canStationCraftSmithingRecipe(quarryAnvil, gsRec).ok).toBe(false);
+    expect(canStationCraftSmithingRecipe(grandFoundry, gsRec).ok).toBe(true);
 
-    for (const rid of masterworkIds) {
-      const rec = SMITHING_RECIPES.find((r) => r.id === rid)!;
-      expect(rec).toBeDefined();
-      expect(getSmithingRecipeStationReq(rec).minTier).toBe(3);
-      expect(canStationCraftSmithingRecipe(quarryAnvil, rec).ok).toBe(false);
-      expect(canStationCraftSmithingRecipe(grandFoundry, rec).ok).toBe(true);
-    }
+    // Cross-artisan Heartwood Masterworks now live in their dedicated artisan skills
+    expect(FLETCHING_RECIPES.some((r) => r.id === 'smith_heartwood_warbow')).toBe(true);
+    expect(RUNECRAFTING_RECIPES.some((r) => r.id === 'smith_heartwood_runestaff')).toBe(true);
+    expect(CRAFTING_RECIPES.some((r) => r.id === 'smith_heartwood_mantle')).toBe(true);
+    expect(ALL_ARTISAN_RECIPES.filter((r) => r.id.startsWith('smith_heartwood_')).length).toBeGreaterThanOrEqual(4);
 
     expect(SET_BONUS_DEFS.heartland_champion).toBeDefined();
     const sword = createItemInstance('heartwood_greatsword', { id: 'hw_sw_1', rarity: 'epic' });

@@ -146,8 +146,9 @@ describe('Weapon Archetypes, Ability Weapon Gating & Unarmed Punch', () => {
     world.handleMessage(archer.id, { type: 'cast_spell', spellId: 'ranger_dodge_roll', aimX: 1, aimY: 0 }, 6100);
     expect(archer.spellCooldowns.ranger_dodge_roll).toBeGreaterThan(0);
 
-    // Equipping ashwood_bow unlocks Volley
+    // Equipping ashwood_bow + bronze arrows unlocks Volley
     archer.equipment.weapon = makeItem('ashwood_bow');
+    archer.equipment.ammo = createItemInstance('bronze_arrow', { id: 'test_arrows', quantity: 50 });
     world.handleMessage(archer.id, { type: 'cast_spell', spellId: 'ranger_volley', aimX: 1, aimY: 0 }, 6200);
     expect(archer.spellCooldowns.ranger_volley).toBeGreaterThan(0);
 
@@ -158,6 +159,7 @@ describe('Weapon Archetypes, Ability Weapon Gating & Unarmed Punch', () => {
     mage.maxMp = 150;
     mage.actionBars = [['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_blink']];
     mage.equippedSpells = ['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_blink'];
+    mage.inventory.push(createItemInstance('spark_rune', { id: 'test_spark_runes', quantity: 50 }));
 
     // Bare-handed Wizard cannot fire arcane bolt, but CAN Blink!
     mage.equipment.weapon = undefined;

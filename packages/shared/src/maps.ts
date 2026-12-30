@@ -426,6 +426,32 @@ function buildValenhold(): ZoneBlueprint {
           respawnMs: 0
         },
         {
+          id: 'fletching_bench_valenhold',
+          kind: 'fletching_bench',
+          tierId: 'fletching_bench',
+          name: 'Fletching Bench',
+          x: 36,
+          y: 28,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'crafting_bench_valenhold',
+          kind: 'crafting_bench',
+          tierId: 'crafting_bench',
+          name: 'Jeweler & Crafting Bench',
+          x: 18,
+          y: 24,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
           id: 'herb_sunleaf_valenhold_1',
           kind: 'herb_patch',
           tierId: 'sunleaf_patch',
@@ -1755,6 +1781,19 @@ function buildWhisperwood(): ZoneBlueprint {
           respawnMs: 0
         },
         {
+          id: 'fletching_bench_whisperwood',
+          kind: 'fletching_bench',
+          tierId: 'fletching_bench',
+          name: 'Woodland Fletching Bench',
+          x: 22,
+          y: 15,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
           id: 'fish_whisperwood_brook_1',
           kind: 'fishing_spot',
           tierId: 'fly_fish',
@@ -2219,6 +2258,19 @@ function buildIronpeak(): ZoneBlueprint {
           respawnMs: 0
         },
         {
+          id: 'crafting_bench_ironpeak',
+          kind: 'crafting_bench',
+          tierId: 'crafting_bench',
+          name: "Quarry Gemcutter's Bench",
+          x: 16,
+          y: 10,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
           id: 'ore_copper_1',
           kind: 'ore_vein',
           tierId: 'copper_vein',
@@ -2645,6 +2697,32 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           respawnMs: 0
         },
         {
+          id: 'fletching_bench_dunes',
+          kind: 'fletching_bench',
+          tierId: 'fletching_bench',
+          name: 'Oasis Fletching Bench',
+          x: 10,
+          y: 4,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'crafting_bench_dunes',
+          kind: 'crafting_bench',
+          tierId: 'crafting_bench',
+          name: "Nomad Jeweler's Bench",
+          x: 15,
+          y: 4,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
           id: 'fish_dunes_oasis',
           kind: 'fishing_spot',
           tierId: 'oasis_fish',
@@ -2830,6 +2908,32 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           name: 'Frostpeak Runic Altar',
           x: 15,
           y: 5,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fletching_bench_frostpeak',
+          kind: 'fletching_bench',
+          tierId: 'fletching_bench',
+          name: 'Alpine Fletching Bench',
+          x: 20,
+          y: 4,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'crafting_bench_frostpeak',
+          kind: 'crafting_bench',
+          tierId: 'crafting_bench',
+          name: 'Frostpeak Crafting Bench',
+          x: 7,
+          y: 4,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -6077,6 +6181,21 @@ function buildValenholdShopInterior(): ZoneBlueprint {
         dialogue:
           "Welcome inside Bram's Provisioner Store! I keep the indoor counter stocked with potions, scrolls, capes, and travel supplies—browse anytime!"
       }
+    ],
+    [
+      {
+        id: 'crafting_bench_valenhold_shop',
+        kind: 'crafting_bench',
+        tierId: 'crafting_bench',
+        name: "Provisioner's Jeweler Bench",
+        x: 9,
+        y: 8,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
     ]
   );
 }
@@ -6281,6 +6400,21 @@ function buildValenholdArcheryTowerInterior(): ZoneBlueprint {
         sprite: 'npc_instructor_ranger',
         dialogue:
           'Welcome to the Archery Tower! Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Marksman or Shadow Warden at Level 30!'
+      }
+    ],
+    [
+      {
+        id: 'fletching_bench_archery_tower',
+        kind: 'fletching_bench',
+        tierId: 'fletching_bench',
+        name: 'Master Fletching Workbench',
+        x: 4,
+        y: 7,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
       }
     ]
   );

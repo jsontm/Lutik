@@ -30,6 +30,8 @@ export type PixelIconKey =
   | 'node_herb'
   | 'node_cauldron'
   | 'node_rune'
+  | 'node_fletch'
+  | 'node_craft'
   | 'door_enter'
   // UI, Tutorial, HUD & Modal Pixel Sprites (replacing OS emojis)
   | 'skip'
@@ -354,6 +356,33 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 7, 13, '#581c87', 2, 2);
         px(ctx, 6, 4, '#f3e8ff', 2, 6);
         px(ctx, 8, 6, '#d8b4fe', 2, 4);
+        break;
+      }
+      case 'node_fletch': {
+        // Carved recurve bow stave + teal-fletched arrow
+        px(ctx, 4, 2, '#92400e', 2, 3);
+        px(ctx, 3, 5, '#b45309', 2, 6);
+        px(ctx, 4, 11, '#92400e', 2, 3);
+        px(ctx, 6, 3, '#cbd5e1', 1, 10); // bowstring
+        // Diagonal arrow shaft with bright teal fletching & steel tip
+        px(ctx, 4, 9, '#d97706', 8, 2);
+        px(ctx, 11, 8, '#e2e8f0', 3, 3);
+        px(ctx, 13, 9, '#ffffff', 1, 1);
+        px(ctx, 2, 8, '#2dd4bf', 3, 1);
+        px(ctx, 2, 11, '#14b8a6', 3, 1);
+        break;
+      }
+      case 'node_craft': {
+        // Gold jeweler's ring crowned with a gleaming faceted sapphire/ruby gemstone
+        px(ctx, 5, 6, '#d97706', 6, 2);
+        px(ctx, 3, 8, '#f59e0b', 2, 4);
+        px(ctx, 11, 8, '#f59e0b', 2, 4);
+        px(ctx, 5, 12, '#b45309', 6, 2);
+        px(ctx, 4, 7, '#fde047', 2, 1);
+        // Faceted gemstone crown
+        px(ctx, 6, 2, '#38bdf8', 4, 4);
+        px(ctx, 5, 3, '#0284c7', 6, 2);
+        px(ctx, 7, 2, '#e0f2fe', 2, 2);
         break;
       }
       case 'door_enter': {

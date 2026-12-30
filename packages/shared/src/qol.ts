@@ -205,14 +205,15 @@ const KIND_SORT_RANK: Record<ItemInstance['kind'], number> = {
 const SLOT_SORT_RANK: Record<EquipSlot, number> = {
   weapon: 0,
   offhand: 1,
-  helm: 2,
-  eyewear: 3,
-  armor: 4,
-  cape: 5,
-  gloves: 6,
-  boots: 7,
-  ring: 8,
-  amulet: 9
+  ammo: 2,
+  helm: 3,
+  eyewear: 4,
+  armor: 5,
+  cape: 6,
+  gloves: 7,
+  boots: 8,
+  ring: 9,
+  amulet: 10
 };
 
 /**

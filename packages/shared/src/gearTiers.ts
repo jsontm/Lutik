@@ -5,7 +5,7 @@ import { getSkillEra, SKILL_PROGRESSION_ERAS, type SkillProgressionEraDef } from
 import type { GearDifficultyTier, GearSourcePillar, PlayerState } from './types.js';
 
 export const GEAR_TIER_STEP = 10;
-export const MAX_TOTAL_LEVEL = ALL_SKILL_KEYS.length * MAX_SKILL_LEVEL; // 12 skills × 200 = 2,400
+export const MAX_TOTAL_LEVEL = ALL_SKILL_KEYS.length * MAX_SKILL_LEVEL; // 14 skills × 200 = 2,800
 
 export type { GearDifficultyTier, GearSourcePillar };
 

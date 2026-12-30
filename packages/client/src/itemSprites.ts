@@ -1046,6 +1046,12 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawRuneStone24('#15803d', '#4ade80', '#dcfce7');
     case 'astral_overcharge_rune':
       return drawRuneStone24('#7e22ce', '#d8b4fe', '#fde047');
+    case 'hearth_ward_rune':
+      return drawRuneStone24('#b45309', '#fbbf24', '#fef9c3');
+    case 'frostbite_ward_rune':
+      return drawRuneStone24('#0369a1', '#67e8f9', '#ecfeff');
+    case 'obsidian_wrath_rune':
+      return drawRuneStone24('#7f1d1d', '#fb7185', '#fde047');
     // Desert Oasis Catch & Biome Gear
     case 'raw_oasis_koi':
       return drawRawFish24('koi');
@@ -1228,6 +1234,130 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawLog24('oak');
     case 'food':
       return drawCookedFood24('perch');
+    // Wave 1 Skilling Overhaul: Fletching, Arrows, Arrowheads, Staff Blanks & Cross-Class Gear
+    case 'feather':
+      return drawFletchingFeather24();
+    case 'arrow_shaft':
+      return drawArrowShaft24();
+    case 'bronze_arrowhead':
+      return drawArrowhead24('#92400e', '#d97706', '#fde68a');
+    case 'iron_arrowhead':
+      return drawArrowhead24('#475569', '#94a3b8', '#f1f5f9');
+    case 'mithril_arrowhead':
+      return drawArrowhead24('#1e40af', '#60a5fa', '#dbeafe');
+    case 'starlight_arrowhead':
+      return drawArrowhead24('#6d28d9', '#c084fc', '#f5d0fe');
+    case 'obsidian_arrowhead':
+      return drawArrowhead24('#1f2937', '#dc2626', '#fb923c');
+    case 'bronze_arrow':
+      return drawArrowBundle24('#92400e', '#d97706', '#fde68a', '#f8fafc');
+    case 'iron_arrow':
+      return drawArrowBundle24('#475569', '#94a3b8', '#f1f5f9', '#e2e8f0');
+    case 'mithril_arrow':
+      return drawArrowBundle24('#1e40af', '#60a5fa', '#dbeafe', '#93c5fd');
+    case 'starlight_arrow':
+      return drawArrowBundle24('#6d28d9', '#c084fc', '#f5d0fe', '#7dd3fc');
+    case 'obsidian_arrow':
+      return drawArrowBundle24('#1f2937', '#ef4444', '#fb923c', '#fda4af');
+    case 'carved_oak_staff_blank':
+      return drawStaffBlank24('#78350f', '#b45309', '#f59e0b');
+    case 'carved_birch_staff_blank':
+      return drawStaffBlank24('#9ca3af', '#e5e7eb', '#ffffff');
+    case 'carved_ashwood_staff_blank':
+      return drawStaffBlank24('#451a03', '#7c2d12', '#d97706');
+    case 'carved_starlight_staff_blank':
+      return drawStaffBlank24('#3b0764', '#7e22ce', '#e879f9');
+    case 'hardwood_tower_shield':
+      return drawWave1Shield24('#92400e', '#d97706', '#94a3b8', '#f1f5f9');
+    case 'ashwood_bulwark_shield':
+      return drawWave1Shield24('#451a03', '#9a3412', '#3b82f6', '#dbeafe');
+    case 'runic_ward_shield':
+      return drawWave1Shield24('#334155', '#64748b', '#a855f7', '#e9d5ff');
+    case 'carved_oak_war_grip':
+      return drawWave1Gloves24('#78350f', '#b45309', '#fef08a');
+    case 'heartwood_master_grip':
+      return drawWave1Gloves24('#14532d', '#16a34a', '#93c5fd');
+    case 'bronze_archer_bracers':
+      return drawWave1Gloves24('#92400e', '#d97706', '#fde68a');
+    case 'wolfhide_gauntlets':
+      return drawWave1Gloves24('#475569', '#94a3b8', '#f8fafc');
+    case 'boarhide_warboots':
+      return drawWave1Boots24('#713f12', '#a16207', '#fde047');
+    case 'mithril_ranger_sabatons':
+      return drawWave1Boots24('#1e3a8a', '#3b82f6', '#dbeafe');
+    case 'iron_runecirclet':
+      return drawWave1Circlet24('#475569', '#cbd5e1', '#38bdf8');
+    case 'starlight_spellcrown':
+      return drawWave1Circlet24('#6d28d9', '#e879f9', '#fef08a');
+    case 'starlight_silk_cloak':
+      return drawWave1Cloak24('#4c1d95', '#8b5cf6', '#fde68a');
+    // Mining Uncut Gems & Crafting Cut Gems
+    case 'uncut_sapphire':
+      return drawGem24(false, '#1d4ed8', '#3b82f6', '#93c5fd');
+    case 'uncut_emerald':
+      return drawGem24(false, '#15803d', '#22c55e', '#86efac');
+    case 'uncut_ruby':
+      return drawGem24(false, '#991b1b', '#ef4444', '#fca5a5');
+    case 'uncut_diamond':
+      return drawGem24(false, '#64748b', '#e2e8f0', '#ffffff');
+    case 'uncut_starlight_opal':
+      return drawGem24(false, '#7e22ce', '#c084fc', '#67e8f9');
+    case 'uncut_obsidian_heart':
+      return drawGem24(false, '#18181b', '#dc2626', '#fb923c');
+    case 'cut_sapphire':
+      return drawGem24(true, '#1d4ed8', '#3b82f6', '#bfdbfe');
+    case 'cut_emerald':
+      return drawGem24(true, '#15803d', '#22c55e', '#bbf7d0');
+    case 'cut_ruby':
+      return drawGem24(true, '#991b1b', '#ef4444', '#fecaca');
+    case 'cut_diamond':
+      return drawGem24(true, '#94a3b8', '#f1f5f9', '#ffffff');
+    case 'cut_starlight_opal':
+      return drawGem24(true, '#6d28d9', '#e879f9', '#a5f3fc');
+    case 'cut_obsidian_heart':
+      return drawGem24(true, '#27272a', '#ef4444', '#fde047');
+    // Crafted Gem Rings & Necklaces (All Classes!)
+    case 'sapphire_mana_ring':
+      return drawGemRing24('#b45309', '#f59e0b', '#2563eb', '#93c5fd');
+    case 'emerald_hawkeye_ring':
+      return drawGemRing24('#64748b', '#cbd5e1', '#16a34a', '#86efac');
+    case 'ruby_vanguard_ring':
+      return drawGemRing24('#64748b', '#e2e8f0', '#dc2626', '#fca5a5');
+    case 'diamond_bulwark_ring':
+      return drawGemRing24('#2563eb', '#93c5fd', '#e2e8f0', '#ffffff');
+    case 'starlight_opal_ring':
+      return drawGemRing24('#7e22ce', '#e879f9', '#38bdf8', '#f5d0fe');
+    case 'obsidian_heart_ring':
+      return drawGemRing24('#27272a', '#71717a', '#ef4444', '#fde047');
+    case 'windrune_quiver_charm':
+      return drawGemRing24('#0f766e', '#2dd4bf', '#a855f7', '#ccfbf1');
+    case 'sapphire_channel_amulet':
+      return drawGemNecklace24('#b45309', '#fbbf24', '#2563eb', '#93c5fd');
+    case 'emerald_artisan_necklace':
+      return drawGemNecklace24('#64748b', '#cbd5e1', '#16a34a', '#86efac');
+    case 'ruby_valor_amulet':
+      return drawGemNecklace24('#92400e', '#f59e0b', '#dc2626', '#fca5a5');
+    case 'diamond_sovereign_amulet':
+      return drawGemNecklace24('#1d4ed8', '#93c5fd', '#e2e8f0', '#ffffff');
+    case 'starlight_opal_necklace':
+      return drawGemNecklace24('#6d28d9', '#d8b4fe', '#38bdf8', '#f5d0fe');
+    case 'obsidian_heart_amulet':
+      return drawGemNecklace24('#27272a', '#a1a1aa', '#ef4444', '#fde047');
+    // Runecrafting Spell Runes & Scrolls
+    case 'spark_rune':
+      return drawSpellRune24('#7c2d12', '#f59e0b', '#fef08a');
+    case 'frost_rune':
+      return drawSpellRune24('#1e3a8a', '#38bdf8', '#e0f2fe');
+    case 'astral_rune':
+      return drawSpellRune24('#4c1d95', '#a855f7', '#f3e8ff');
+    case 'solar_rune':
+      return drawSpellRune24('#9a3412', '#f97316', '#fef08a');
+    case 'starlight_rune':
+      return drawSpellRune24('#3b0764', '#e879f9', '#67e8f9');
+    case 'scroll_60_mag':
+      return drawWave1Scroll24('#1d4ed8', '#60a5fa', '#e0f2fe');
+    case 'scroll_60_def':
+      return drawWave1Scroll24('#15803d', '#4ade80', '#dcfce7');
     default:
       return drawStarlightStone24();
   }
@@ -2565,6 +2695,239 @@ function drawSalvageGoblet24(): HTMLCanvasElement {
     px(ctx, 6, 20, '#475569', 12, 1);
     // Crisp specular gleam
     px(ctx, 17, 5, '#fef08a', 2, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawFletchingFeather24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    px(ctx, 5, 18, '#d6cbb5', 2, 2);
+    px(ctx, 7, 16, '#e7e0d0', 2, 2);
+    px(ctx, 9, 13, '#f8fafc', 3, 3);
+    px(ctx, 11, 10, '#f8fafc', 4, 4);
+    px(ctx, 13, 7, '#e2e8f0', 4, 4);
+    px(ctx, 15, 5, '#cbd5e1', 4, 3);
+    px(ctx, 11, 12, '#94a3b8', 1, 2);
+    px(ctx, 14, 9, '#94a3b8', 1, 2);
+    px(ctx, 16, 6, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawArrowShaft24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    for (let i = 0; i < 14; i++) {
+      px(ctx, 4 + i, 18 - i, '#a16207', 2, 2);
+      px(ctx, 4 + i, 17 - i, '#d97706', 1, 1);
+      px(ctx, 7 + i, 19 - i, '#78350f', 2, 2);
+    }
+    px(ctx, 10, 12, '#991b1b', 3, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawArrowhead24(dark: string, mid: string, light: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    px(ctx, 10, 4, light, 4, 3);
+    px(ctx, 8, 7, mid, 8, 4);
+    px(ctx, 9, 7, light, 3, 3);
+    px(ctx, 6, 11, dark, 12, 4);
+    px(ctx, 8, 11, mid, 6, 3);
+    px(ctx, 10, 15, dark, 4, 4);
+    px(ctx, 11, 15, mid, 2, 3);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawArrowBundle24(tipDark: string, tipMid: string, tipLight: string, fletch: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    for (const off of [-2, 1]) {
+      for (let i = 0; i < 11; i++) {
+        px(ctx, 6 + off + i, 17 - i, '#92400e', 2, 2);
+        px(ctx, 6 + off + i, 16 - i, '#d97706', 1, 1);
+      }
+      // Feathered tail
+      px(ctx, 4 + off, 17, fletch, 3, 2);
+      px(ctx, 5 + off, 19, '#cbd5e1', 3, 2);
+      // Metal arrowhead tip
+      px(ctx, 15 + off, 5, tipDark, 4, 4);
+      px(ctx, 16 + off, 5, tipMid, 3, 3);
+      px(ctx, 17 + off, 5, tipLight, 2, 2);
+    }
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawStaffBlank24(dark: string, mid: string, light: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    for (let i = 0; i < 15; i++) {
+      px(ctx, 4 + i, 18 - i, dark, 3, 3);
+      px(ctx, 4 + i, 18 - i, mid, 2, 2);
+      if (i % 3 === 0) px(ctx, 5 + i, 18 - i, light, 1, 1);
+    }
+    // Carved top cradle
+    px(ctx, 16, 4, light, 4, 4);
+    px(ctx, 17, 5, mid, 2, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawWave1Shield24(bodyDark: string, bodyMid: string, rim: string, gleam: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    px(ctx, 5, 4, rim, 14, 11);
+    px(ctx, 6, 15, rim, 12, 3);
+    px(ctx, 8, 18, rim, 8, 2);
+    px(ctx, 10, 20, rim, 4, 1);
+    px(ctx, 7, 6, bodyDark, 10, 9);
+    px(ctx, 8, 6, bodyMid, 6, 8);
+    px(ctx, 8, 15, bodyDark, 8, 2);
+    px(ctx, 10, 9, gleam, 4, 4);
+    px(ctx, 11, 10, rim, 2, 2);
+    px(ctx, 6, 5, gleam, 4, 1);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawWave1Gloves24(dark: string, mid: string, trim: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    px(ctx, 5, 7, dark, 13, 11);
+    px(ctx, 6, 8, mid, 10, 8);
+    px(ctx, 6, 5, mid, 3, 4);
+    px(ctx, 10, 4, mid, 3, 5);
+    px(ctx, 14, 5, mid, 3, 4);
+    px(ctx, 4, 11, dark, 3, 4);
+    px(ctx, 6, 16, trim, 11, 3);
+    px(ctx, 7, 16, '#ffffff', 4, 1);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawWave1Boots24(dark: string, mid: string, trim: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    px(ctx, 6, 5, dark, 7, 11);
+    px(ctx, 7, 6, mid, 5, 9);
+    px(ctx, 6, 14, dark, 13, 5);
+    px(ctx, 7, 15, mid, 10, 3);
+    px(ctx, 6, 5, trim, 7, 2);
+    px(ctx, 14, 15, trim, 4, 2);
+    px(ctx, 6, 19, '#1f2937', 13, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawWave1Circlet24(dark: string, mid: string, gem: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    px(ctx, 4, 11, dark, 16, 4);
+    px(ctx, 5, 11, mid, 14, 2);
+    px(ctx, 6, 8, dark, 12, 3);
+    px(ctx, 8, 6, mid, 8, 3);
+    px(ctx, 10, 7, gem, 4, 4);
+    px(ctx, 11, 8, '#ffffff', 2, 1);
+    px(ctx, 6, 12, gem, 2, 2);
+    px(ctx, 16, 12, gem, 2, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawWave1Cloak24(dark: string, mid: string, trim: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    px(ctx, 7, 4, trim, 10, 3);
+    px(ctx, 6, 7, dark, 12, 12);
+    px(ctx, 5, 13, dark, 14, 7);
+    px(ctx, 8, 7, mid, 8, 11);
+    px(ctx, 7, 13, mid, 9, 5);
+    px(ctx, 5, 19, trim, 14, 2);
+    px(ctx, 11, 5, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawGem24(cut: boolean, dark: string, mid: string, light: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    if (!cut) {
+      // Rough faceted raw crystal lump
+      px(ctx, 7, 5, dark, 10, 14);
+      px(ctx, 5, 8, dark, 14, 9);
+      px(ctx, 8, 6, mid, 8, 11);
+      px(ctx, 7, 9, mid, 10, 6);
+      px(ctx, 8, 7, light, 4, 4);
+      px(ctx, 13, 12, dark, 3, 4);
+    } else {
+      // Brilliantly cut octagonal jewel
+      px(ctx, 9, 4, light, 6, 2);
+      px(ctx, 7, 6, mid, 10, 3);
+      px(ctx, 5, 9, dark, 14, 6);
+      px(ctx, 7, 15, dark, 10, 3);
+      px(ctx, 9, 18, dark, 6, 2);
+      px(ctx, 7, 8, mid, 10, 7);
+      px(ctx, 9, 6, light, 5, 6);
+      px(ctx, 10, 7, '#ffffff', 2, 2);
+      px(ctx, 16, 6, '#ffffff', 1, 1);
+    }
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawGemRing24(bandDark: string, bandLight: string, gemMid: string, gemLight: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Circular metallic band
+    px(ctx, 6, 9, bandDark, 12, 10);
+    px(ctx, 7, 10, bandLight, 10, 8);
+    px(ctx, 9, 12, '#000000', 6, 4);
+    ctx.clearRect(9, 12, 6, 4);
+    // Crown jewel setting
+    px(ctx, 9, 5, bandDark, 6, 5);
+    px(ctx, 10, 5, gemMid, 4, 4);
+    px(ctx, 10, 5, gemLight, 2, 2);
+    px(ctx, 11, 5, '#ffffff', 1, 1);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawGemNecklace24(chainDark: string, chainLight: string, gemMid: string, gemLight: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Necklace chain arc
+    px(ctx, 7, 4, chainDark, 10, 2);
+    px(ctx, 6, 6, chainLight, 2, 5);
+    px(ctx, 16, 6, chainDark, 2, 5);
+    px(ctx, 8, 10, chainLight, 2, 3);
+    px(ctx, 14, 10, chainDark, 2, 3);
+    // Medallion setting & faceted gem pendant
+    px(ctx, 8, 12, chainDark, 8, 8);
+    px(ctx, 9, 13, chainLight, 6, 6);
+    px(ctx, 10, 14, gemMid, 4, 4);
+    px(ctx, 10, 14, gemLight, 2, 2);
+    px(ctx, 11, 14, '#ffffff', 1, 1);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawSpellRune24(stoneDark: string, glowMid: string, glowBright: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Carved oval runestone slab
+    px(ctx, 6, 4, '#334155', 12, 16);
+    px(ctx, 5, 6, '#334155', 14, 12);
+    px(ctx, 7, 5, stoneDark, 10, 14);
+    px(ctx, 6, 7, '#475569', 12, 10);
+    // Glowing arcane sigil in center
+    px(ctx, 10, 7, glowMid, 4, 10);
+    px(ctx, 8, 10, glowMid, 8, 4);
+    px(ctx, 11, 8, glowBright, 2, 8);
+    px(ctx, 9, 11, glowBright, 6, 2);
+    px(ctx, 11, 11, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#141926');
+}
+
+function drawWave1Scroll24(ribbonDark: string, ribbonMid: string, glow: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    px(ctx, 5, 4, '#b45309', 14, 3);
+    px(ctx, 5, 17, '#b45309', 14, 3);
+    px(ctx, 6, 6, '#fef3c7', 12, 12);
+    px(ctx, 7, 7, '#fffbeb', 9, 10);
+    px(ctx, 8, 9, ribbonDark, 8, 2);
+    px(ctx, 8, 12, ribbonMid, 8, 2);
+    px(ctx, 10, 10, glow, 4, 3);
   });
   return applyPixelOutline(c, '#141926');
 }

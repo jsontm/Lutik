@@ -108,7 +108,9 @@ import {
   getSkillGuide,
   getSkillNodesForClass,
   getSkillRank,
+  getSpellRuneCost,
   getSpellsForClass,
+  doesSpellConsumeArrow,
   getStageProgressCounts,
   getSubClassesForClass,
   getSubClassSpells,
@@ -682,6 +684,10 @@ export function getModalTitle(modal: ModalId): string {
       return 'Campfire Cooking';
     case 'smithing':
       return 'Furnace & Anvil Smithing';
+    case 'fletching':
+      return 'Fletching Bench';
+    case 'crafting':
+      return 'Jeweler & Crafting Bench';
     case 'herblore':
       return 'Herblore Alchemy Cauldron';
     case 'runecrafting':
@@ -768,6 +774,12 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
     case 'smithing':
       renderLazyPanel(container, modal, ctx, skillingPanelCache, loadSkillingPanel, (m, el, c) => m.renderSmithing(el, c));
       break;
+    case 'fletching':
+      renderLazyPanel(container, modal, ctx, skillingPanelCache, loadSkillingPanel, (m, el, c) => m.renderFletching(el, c));
+      break;
+    case 'crafting':
+      renderLazyPanel(container, modal, ctx, skillingPanelCache, loadSkillingPanel, (m, el, c) => m.renderCrafting(el, c));
+      break;
     case 'herblore':
       renderLazyPanel(container, modal, ctx, skillingPanelCache, loadSkillingPanel, (m, el, c) => m.renderHerblore(el, c));
       break;
@@ -832,12 +844,13 @@ function renderCompactEquipSlotBtn(player: PlayerState, slot: EquipSlot, isSelec
       data-inspect-slot="${slot}"
       data-base-border-color="${r.color}"
       style="border-color: ${isSelected ? '#ffe07d' : r.color};"
-      title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''} • ${esc(clsMeta.label)}"
+      title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}${item.quantity > 1 ? ` ×${item.quantity}` : ''} • ${esc(clsMeta.label)}"
       aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
     >
       <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
       ${renderItemClassCornerPip(item, player.classId)}
       ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+      ${item.quantity > 1 ? `<span class="item-icon-qty">×${item.quantity}</span>` : ''}
     </button>`;
 }
 
@@ -1341,6 +1354,15 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
             <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
             <div class="stat-box"><span>${player.classId === 'knight' ? 'MELEE LV' : player.classId === 'wizard' ? 'MAGIC LV' : 'DIST LV'}</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
           </div>
+          ${
+            stats.arrowSaveChance > 0 || stats.runeSaveChance > 0 || stats.skillMilestones.jewelryStatBonusPct > 0
+              ? `<div class="char-era-strip" style="margin-top:6px;">
+                   ${player.classId === 'ranger' && stats.arrowSaveChance > 0 ? `<span class="char-era-pill" style="border-color:rgba(45,212,191,0.45); color:#5eead4;">Arrow Save ${Math.round(stats.arrowSaveChance * 100)}%</span>` : ''}
+                   ${player.classId === 'wizard' && stats.runeSaveChance > 0 ? `<span class="char-era-pill" style="border-color:rgba(167,139,250,0.45); color:#c4b5fd;">Rune Save ${Math.round(stats.runeSaveChance * 100)}%</span>` : ''}
+                   ${stats.skillMilestones.jewelryStatBonusPct > 0 ? `<span class="char-era-pill" style="border-color:rgba(251,191,36,0.45); color:#fcd34d;">Jewelry +${Math.round(stats.skillMilestones.jewelryStatBonusPct * 100)}%</span>` : ''}
+                 </div>`
+              : ''
+          }
         </div>
         <div class="char-core-strip">
           <div class="stats-summary">${coreStatsRow}</div>
@@ -4044,6 +4066,20 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         ariaLabel = sp.name;
         const cdText = sp.cooldownMs < 1000 ? `${(sp.cooldownMs / 1000).toFixed(2)}s` : `${(sp.cooldownMs / 1000).toFixed(1)}s`;
         const costText = sp.mpCost > 0 ? `${sp.mpCost} MP` : 'No MP';
+        const runeCost = getSpellRuneCost(sp);
+        let catalystTagHtml = '';
+        if (runeCost) {
+          const rTpl = ITEM_TEMPLATES[runeCost.templateId];
+          const ownedExact = getConsumableQuantity(player, runeCost.templateId);
+          const ownedStar = getConsumableQuantity(player, 'starlight_rune');
+          const hasEnough = ownedExact >= runeCost.quantity || ownedStar >= runeCost.quantity;
+          const rName = rTpl?.name ?? runeCost.templateId;
+          catalystTagHtml = `<span class="item-rarity-pill" style="color:${hasEnough ? '#c4b5fd' : '#fca5a5'}; border-color:${hasEnough ? 'rgba(167,139,250,0.55)' : 'rgba(248,113,113,0.55)'};">${esc(rName)} ×${runeCost.quantity} (Own ${ownedExact}${ownedStar > 0 ? ` + ${ownedStar}★` : ''})</span>`;
+        } else if (doesSpellConsumeArrow(sp)) {
+          const equippedAmmo = player.equipment.ammo;
+          const ammoQty = equippedAmmo ? equippedAmmo.quantity : 0;
+          catalystTagHtml = `<span class="item-rarity-pill" style="color:${ammoQty > 0 ? '#5eead4' : '#fca5a5'}; border-color:${ammoQty > 0 ? 'rgba(45,212,191,0.5)' : 'rgba(248,113,113,0.55)'};">Uses 1 Arrow (${ammoQty > 0 ? `${ammoQty} ready` : 'Equip Arrows'})</span>`;
+        }
         html = `
           <div class="equip-tooltip-head">
             <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
@@ -4054,6 +4090,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               </div>
               <div class="equip-tooltip-badges">
                 <span class="item-rarity-pill">${costText} • ${cdText} CD</span>
+                ${catalystTagHtml}
                 ${wpnTagHtml}${getSpellSubTag(sp)}${getSpellKindTag(sp)}
               </div>
             </div>

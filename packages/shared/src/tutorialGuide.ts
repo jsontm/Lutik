@@ -227,8 +227,8 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     label: 'Skills',
     hotkey: 'K',
     lessonStep: 'menu_skills',
-    shortTip: '12 Skills, Unlock Guides & Diaries',
-    tagline: 'Track all 12 Combat & Life Skills, open Level Unlock Guides, Collection Log, Diaries & Hiscores.',
+    shortTip: '14 Skills, Unlock Guides & Diaries',
+    tagline: 'Track all 14 Combat & Life Skills, open Level Unlock Guides, Collection Log, Diaries & Hiscores.',
     bullets: [
       'Level Unlock Guides: Click any skill card (try Fishing!) to inspect every rod, tool, zone, and recipe unlocked by level.',
       '12 Combat & Life Skills: Melee, Magic, Distance & Defense level through fighting; Fishing, Woodcutting, Cooking, Mining, Smithing, Herblore, Runecrafting & Slayer level through skilling.',

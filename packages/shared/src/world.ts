@@ -22,7 +22,8 @@ import {
   grantCharacterXp,
   grantSkillXp,
   rollMonsterDamage,
-  rollPlayerDamage
+  rollPlayerDamage,
+  type DerivedCombatStats
 } from './combat.js';
 import {
   buildActiveCombatAction,
@@ -218,14 +219,18 @@ import {
   computeStationCraftDurationMs,
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
+  CRAFTING_RECIPES,
   FISHING_SPOT_ROAM_RADIUS,
   FISHING_SPOT_TIERS,
+  FLETCHING_RECIPES,
   getBestAvailableFishingToolForStyle,
   getBestAvailableTool,
   getConsumableQuantity,
   getCookingBurnChance,
   getCookingStationTier,
+  getCraftingRecipeDurationMs,
   getFishingToolStyle,
+  getFletchingRecipeDurationMs,
   getHerbloreRecipeDurationMs,
   canBindConsumableToQuickSlot,
   getConsumableQuickSlotRole,
@@ -251,6 +256,7 @@ import {
   rollFishingSpotMoveDelayMs,
   rollGatherIntervalJitter,
   rollGatherStrikeOutcome,
+  rollMiningBonusGem,
   rollNodeToughness,
   rollTreeLogReserve,
   RUNE_ESSENCE_TIERS,
@@ -316,11 +322,13 @@ import {
   BASIC_ATTACKS,
   checkSpellWeaponRequirement,
   clampMovementDistanceRatio,
+  doesSpellConsumeArrow,
   getDefaultBasicAttackId,
   getEffectiveBasicAttack,
   getEffectiveMainSpell,
   getFirstJobSpellsForClass,
   getSpellJobTier,
+  getSpellRuneCost,
   getSubClassSpells,
   isBasicAttackUnlockedForPlayer,
   isPlayerUnarmed,
@@ -465,6 +473,7 @@ import {
   type ShrineState,
   type SlayerUnlockId,
   type SpellBuffSpec,
+  type SpellDef,
   type StatBlock,
   type SubClassId,
   type ToolBeltSlot,
@@ -798,7 +807,7 @@ interface ServerWoodcutSession {
 }
 
 interface ServerStationCraftSession {
-  skill: 'cooking' | 'smithing' | 'herblore' | 'runecrafting';
+  skill: 'cooking' | 'smithing' | 'fletching' | 'crafting' | 'herblore' | 'runecrafting';
   recipeId: string;
   nodeId: string;
   stationX: number;
@@ -854,6 +863,8 @@ interface ServerPlayer {
   lastCombatAt: number;
   lastConsumableUseAt?: number;
   lastPetAutoFeedAt?: number;
+  lastOutOfAmmoToastAt?: number;
+  starlightEmpoweredUntil?: number;
   pendingInteraction: PendingInteraction | null;
   fishingSession: ServerFishingSession | null;
   consecutiveFishEscapes?: number;
@@ -2410,6 +2421,12 @@ export class GameWorld {
       case 'smith_recipe':
         this.handleSmithRecipe(sp, msg.recipeId, msg.count ?? 1, nowMs);
         return;
+      case 'fletch_recipe':
+        this.handleFletchRecipe(sp, msg.recipeId, msg.count ?? 1, nowMs);
+        return;
+      case 'craft_item_recipe':
+        this.handleCraftItemRecipe(sp, msg.recipeId, msg.count ?? 1, nowMs);
+        return;
       case 'brew_elixir':
         this.handleBrewElixir(sp, msg.recipeId, msg.count ?? 1, nowMs);
         return;
@@ -3173,6 +3190,101 @@ export class GameWorld {
     }
   }
 
+  private isRealBowEquipped(player: PlayerState, stats: DerivedCombatStats): boolean {
+    const w = player.equipment.weapon;
+    if (!w) return false;
+    const tpl = ITEM_TEMPLATES[w.templateId];
+    if (!tpl || tpl.isBeginnerWeapon) return false;
+    return stats.weaponArchetype === 'bow';
+  }
+
+  private hasEquippedOrBagArrows(player: PlayerState): boolean {
+    if (player.equipment.ammo && player.equipment.ammo.quantity > 0) return true;
+    return player.inventory.some((i) => ITEM_TEMPLATES[i.templateId]?.slot === 'ammo' && i.quantity > 0);
+  }
+
+  private consumeBowmanArrow(
+    sp: ServerPlayer,
+    stats: DerivedCombatStats,
+    nowMs: number,
+    quietIfEmpty = false
+  ): boolean {
+    if (!sp.state.equipment.ammo || sp.state.equipment.ammo.quantity <= 0) {
+      const idx = sp.state.inventory.findIndex((i) => ITEM_TEMPLATES[i.templateId]?.slot === 'ammo' && i.quantity > 0);
+      if (idx >= 0) {
+        const [bagArrows] = sp.state.inventory.splice(idx, 1);
+        bagArrows.slot = 'ammo';
+        sp.state.equipment.ammo = bagArrows;
+        this.recomputeVitals(sp.state, nowMs);
+        sp.dirtySave = true;
+      }
+    }
+    const ammo = sp.state.equipment.ammo;
+    if (!ammo || ammo.quantity <= 0) {
+      if (!quietIfEmpty && nowMs - (sp.lastOutOfAmmoToastAt ?? 0) >= 2400) {
+        sp.lastOutOfAmmoToastAt = nowMs;
+        sp.send({
+          type: 'toast',
+          text: 'Out of arrows! Equip Arrows, craft more at a Fletching Bench, or restock at a Merchant.',
+          tone: 'warning'
+        });
+      }
+      return false;
+    }
+    const saved = stats.arrowSaveChance > 0 && this.rng() < stats.arrowSaveChance;
+    if (!saved) {
+      ammo.quantity -= 1;
+      if (ammo.quantity <= 0) {
+        delete sp.state.equipment.ammo;
+        this.recomputeVitals(sp.state, nowMs);
+      }
+      sp.dirtySave = true;
+    }
+    return true;
+  }
+
+  private hasSpellCatalyst(player: PlayerState, spell: SpellDef): boolean {
+    const cost = getSpellRuneCost(spell);
+    if (!cost) return true;
+    return (
+      getConsumableQuantity(player, cost.templateId) >= cost.quantity ||
+      getConsumableQuantity(player, 'starlight_rune') >= cost.quantity
+    );
+  }
+
+  private consumeWizardSpellRunes(
+    sp: ServerPlayer,
+    spell: SpellDef,
+    stats: DerivedCombatStats,
+    nowMs: number
+  ): { ok: boolean; starlightEmpowered: boolean } {
+    const cost = getSpellRuneCost(spell);
+    if (!cost) return { ok: true, starlightEmpowered: false };
+    const primaryOwned = getConsumableQuantity(sp.state, cost.templateId);
+    const starlightOwned = getConsumableQuantity(sp.state, 'starlight_rune');
+    if (primaryOwned < cost.quantity && starlightOwned < cost.quantity) {
+      const runeName = ITEM_TEMPLATES[cost.templateId]?.name ?? cost.templateId;
+      sp.send({
+        type: 'toast',
+        text: `Need ${cost.quantity}× ${runeName} to cast ${spell.name}! Attune at a Runic Altar or buy from a Merchant.`,
+        tone: 'warning'
+      });
+      return { ok: false, starlightEmpowered: false };
+    }
+    const useStarlight =
+      starlightOwned >= cost.quantity && (primaryOwned < cost.quantity || cost.templateId === 'starlight_rune');
+    const chosenId = useStarlight ? 'starlight_rune' : cost.templateId;
+    const saved = stats.runeSaveChance > 0 && this.rng() < stats.runeSaveChance;
+    if (!saved) {
+      this.consumeMaterial(sp.state, chosenId, cost.quantity);
+      sp.dirtySave = true;
+    }
+    if (useStarlight) {
+      sp.starlightEmpoweredUntil = nowMs + 2600;
+    }
+    return { ok: true, starlightEmpowered: useStarlight };
+  }
+
   private handleCastSpell(
     sp: ServerPlayer,
     spellId: string,
@@ -3240,6 +3352,17 @@ export class GameWorld {
 
     const zone = this.getZoneForPlayer(sp);
     const stats = computePlayerStats(sp.state, nowMs);
+    if (doesSpellConsumeArrow(spell) && this.isRealBowEquipped(sp.state, stats)) {
+      if (!this.consumeBowmanArrow(sp, stats, nowMs)) {
+        return;
+      }
+    }
+    if (spell.classId === 'wizard') {
+      const runeResult = this.consumeWizardSpellRunes(sp, spell, stats, nowMs);
+      if (!runeResult.ok) {
+        return;
+      }
+    }
     const computeSpellCd = (baseMs: number, masteryRank: number, perRankCdr = 0.04): number => {
       const factor = Math.max(0.45, stats.cooldownMultiplier * (1 - masteryRank * perRankCdr));
       const minCd = spell.isSpammable ? 280 : 600;
@@ -4927,6 +5050,15 @@ export class GameWorld {
     }
     if (sourceSpellId === 'cryo_shatter_lance' && (mon.chilledUntil ?? 0) > nowMs) {
       aspectDmgMult *= 1.25;
+    }
+    if (mon.isBoss || mon.isElite || mon.isSuperior) {
+      const slayerBossBonus = computePlayerStats(sp.state, nowMs).skillMilestones.bossDamageBonusPct;
+      if (slayerBossBonus > 0) {
+        aspectDmgMult *= 1 + slayerBossBonus;
+      }
+    }
+    if (sourceSpellId && sp.state.classId === 'wizard' && (sp.starlightEmpoweredUntil ?? 0) > nowMs) {
+      aspectDmgMult *= 1.1;
     }
     // Fractured Belfry Stage 3: Brass Automaton Captain's twin Aegis Pylons absorb 60% damage until shattered
     if (
@@ -7407,6 +7539,21 @@ export class GameWorld {
       }
     }
 
+    // Equip starter Bronze Arrows for newly advanced Bowmen, or grant starter Spell Runes for Wizards!
+    if (cls.id === 'ranger') {
+      const starterArrows = createItemInstance('bronze_arrow', { id: generateId(), quantity: 150 });
+      if (!sp.state.equipment.ammo) {
+        sp.state.equipment.ammo = starterArrows;
+      } else if (sp.state.equipment.ammo.templateId === 'bronze_arrow') {
+        sp.state.equipment.ammo.quantity += 150;
+      } else {
+        this.addItemToInventory(sp.state, starterArrows);
+      }
+    } else if (cls.id === 'wizard') {
+      this.addItemToInventory(sp.state, createItemInstance('spark_rune', { id: generateId(), quantity: 150 }));
+      this.addItemToInventory(sp.state, createItemInstance('frost_rune', { id: generateId(), quantity: 80 }));
+    }
+
     // Upgrade Bar 1 to the newly unlocked 1st Job core abilities (placing class dodge in bottom-right Slot 4)
     // and tuck extra Lv.10 1st Job / non-duplicate Starter abilities onto Bar 2
     const bars = normalizeActionBars(sp.state);
@@ -7838,8 +7985,11 @@ export class GameWorld {
       });
     }
 
+    const useMilestones = computePlayerStats(sp.state, nowMs).skillMilestones;
     if (tpl.healHp) {
-      const amount = Math.round(tpl.healHp + sp.state.level * 8);
+      const isCookedFood = tpl.icon !== 'potion_hp' && !tpl.id.includes('potion');
+      const cookMult = isCookedFood ? 1 + useMilestones.foodHealBonusPct : 1;
+      const amount = Math.round((tpl.healHp + sp.state.level * 8) * cookMult);
       sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + amount);
       this.emitEffect(zone.id, {
         kind: 'heal',
@@ -7854,7 +8004,8 @@ export class GameWorld {
       });
     }
     if (tpl.healMp) {
-      const amount = Math.round(tpl.healMp + sp.state.level * 6);
+      const mpMult = 1 + useMilestones.elixirDurationBonusPct;
+      const amount = Math.round((tpl.healMp + sp.state.level * 6) * mpMult);
       sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + amount);
       this.emitEffect(zone.id, {
         kind: 'heal',
@@ -7891,10 +8042,14 @@ export class GameWorld {
       const fb = tpl.foodBuff;
       sp.state.buffs = sp.state.buffs.filter((b) => b.id !== fb.id && b.expiresAt > nowMs);
       const sourcePrefix = tpl.icon === 'elixir' ? 'Elixir' : tpl.icon === 'rune' ? 'Rune' : 'Well-Fed';
-      const effectiveDurationMs =
+      const baseDurationMs =
         sourcePrefix === 'Well-Fed' || sourcePrefix === 'Elixir'
           ? Math.max(fb.durationMs, 600_000)
           : fb.durationMs;
+      const effectiveDurationMs =
+        sourcePrefix === 'Elixir'
+          ? Math.round(baseDurationMs * (1 + useMilestones.elixirDurationBonusPct))
+          : baseDurationMs;
       sp.state.buffs.push({
         id: fb.id,
         name: fb.name,
@@ -7960,10 +8115,18 @@ export class GameWorld {
 
     const previous = sp.state.equipment[slot];
     sp.state.inventory.splice(idx, 1);
-    if (previous) {
-      sp.state.inventory.push(previous);
+    if (slot === 'ammo' && previous && previous.templateId === item.templateId && tpl?.stackable) {
+      previous.quantity += item.quantity;
+    } else {
+      if (previous) {
+        if (slot === 'ammo' && ITEM_TEMPLATES[previous.templateId]?.stackable) {
+          this.addItemToInventory(sp.state, previous);
+        } else {
+          sp.state.inventory.push(previous);
+        }
+      }
+      sp.state.equipment[slot] = item;
     }
-    sp.state.equipment[slot] = item;
     if (slot === 'weapon') {
       this.cancelActiveSkilling(sp);
     }
@@ -9353,7 +9516,8 @@ export class GameWorld {
 
     const oldLevel = item.upgradeLevel;
     const guildForgeBonus = this.getGuildBonusesForPlayer(sp.state).forgeBonus;
-    const effectiveRate = Math.min(1, tier.successRate + guildForgeBonus);
+    const smithingUpgradeBonus = computePlayerStats(sp.state, nowMs).skillMilestones.upgradeSuccessBonusPct;
+    const effectiveRate = Math.min(1, tier.successRate + guildForgeBonus + smithingUpgradeBonus);
     const roll = this.rng();
     const success = roll <= effectiveRate;
     let downgraded = false;
@@ -12530,6 +12694,8 @@ export class GameWorld {
     else if (
       key === 'foodsCooked' ||
       key === 'barsSmithed' ||
+      key === 'itemsFletched' ||
+      key === 'itemsCrafted' ||
       key === 'elixirsBrewed' ||
       key === 'runesCrafted'
     ) {
@@ -12540,7 +12706,16 @@ export class GameWorld {
   private grantLifeSkillXp(
     sp: ServerPlayer,
     zone: ZoneRuntime,
-    skillKey: 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing' | 'herblore' | 'runecrafting',
+    skillKey:
+      | 'fishing'
+      | 'woodcutting'
+      | 'cooking'
+      | 'mining'
+      | 'smithing'
+      | 'fletching'
+      | 'crafting'
+      | 'herblore'
+      | 'runecrafting',
     amount: number,
     nowMs: number
   ): number {
@@ -12758,6 +12933,16 @@ export class GameWorld {
       return;
     }
 
+    if (node.kind === 'fletching_bench') {
+      sp.send({ type: 'fletching_open', benchName: node.name });
+      return;
+    }
+
+    if (node.kind === 'crafting_bench') {
+      sp.send({ type: 'crafting_open', benchName: node.name });
+      return;
+    }
+
     const gatherSpeedMult = 1 + Math.max(0, Math.min(0.85, computePlayerStats(sp.state, nowMs).gatherSpeedBonus));
 
     if (node.kind === 'herb_patch') {
@@ -12961,9 +13146,10 @@ export class GameWorld {
         fishDifficulty: rolled.difficulty,
         toolStyle
       });
+      const fishMilestoneSpeed = 1 + computePlayerStats(sp.state, nowMs).skillMilestones.fishSpeedBonusPct;
       const biteDelayMs = Math.max(
         450,
-        Math.round((fishMastery.minWaitMs + this.rng() * fishMastery.spreadWaitMs) / gatherSpeedMult)
+        Math.round((fishMastery.minWaitMs + this.rng() * fishMastery.spreadWaitMs) / (gatherSpeedMult * fishMilestoneSpeed))
       );
       // Anti-frustration cap: never miss/slip more than 3 casts in a row so cold streaks stay exciting, never brutal!
       const prevMisses = sp.consecutiveFishEscapes ?? 0;
@@ -13531,7 +13717,8 @@ export class GameWorld {
           treeDef.maxLogs <= 1
             ? 0
             : (axeTier - 1) * 0.04 + Math.min(0.08, Math.max(0, wcLvl - treeDef.reqLevel) * 0.004);
-        const bonusLogChance = masteryDoubleChance + gStats.doubleGatherChance + diaryDoubleLogs;
+        const bonusLogChance =
+          masteryDoubleChance + gStats.doubleGatherChance + diaryDoubleLogs + gStats.skillMilestones.bonusLogChancePct;
         const bonusLog = bonusLogChance > 0 && this.rng() < bonusLogChance ? 1 : 0;
         const qty = Math.max(1, carvedCount + bonusLog);
         const strikeXpMult = heavyBonus ? 1.3 : sweetBonus ? 1.15 : 1;
@@ -13958,6 +14145,26 @@ export class GameWorld {
 
         this.grantLifeSkillXp(gSp, zone, 'mining', xpGain, nowMs);
         this.incrementDiaryStat(gSp.state, 'oresMined', qty);
+        const bonusGemId = rollMiningBonusGem(oreDef.tierId, gStats.skillMilestones.gemFindBonusPct, this.rng);
+        let gemBonusText = '';
+        if (bonusGemId && ITEM_TEMPLATES[bonusGemId]) {
+          const gemItem = createItemInstance(bonusGemId, { id: generateId(), quantity: 1, rng: this.rng });
+          const gemAdded = this.addItemToInventory(gSp.state, gemItem);
+          if (!gemAdded) {
+            this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: gemItem, rarity: gemItem.rarity, label: gemItem.name }, nowMs);
+          }
+          gemBonusText = ` + Found ${gemItem.name}!`;
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: node.x,
+            fromY: node.y - 0.3,
+            toX: gSp.state.x,
+            toY: gSp.state.y - 0.3,
+            text: `✦ ${gemItem.name}!`,
+            color: '#38bdf8',
+            timestamp: nowMs
+          });
+        }
         this.tryRollPetDrop(gSp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
         this.tryRollMountDrop(gSp, zone, 'iron_ram', MOUNT_DROP_CHANCES.mining, 'Mining', nowMs);
         gSp.dirtySave = true;
@@ -13981,7 +14188,7 @@ export class GameWorld {
         });
         gSp.send({
           type: 'toast',
-          text: `Mined ${oreDef.name}: +${qty} ${oreName}${destHint} (+${xpGain} Mining XP${coopSuffix})!`,
+          text: `Mined ${oreDef.name}: +${qty} ${oreName}${destHint}${gemBonusText} (+${xpGain} Mining XP${coopSuffix})!`,
           tone: 'success'
         });
         gSp.send({
@@ -14482,6 +14689,178 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
+  private handleFletchRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const nearBench = zone.resourceNodes.find(
+      (n) => n.kind === 'fletching_bench' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.2
+    );
+    if (!nearBench) {
+      sp.send({ type: 'toast', text: 'Stand next to a Fletching Bench to fletch arrows, bows & staves!', tone: 'warning' });
+      return;
+    }
+
+    const recipe = FLETCHING_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+
+    const fletchLvl = sp.state.skills.fletching.level;
+    if (fletchLvl < recipe.reqLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Fletching Lv.${recipe.reqLevel} (you are Lv.${fletchLvl}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
+    if (!outTpl) return;
+
+    const desired = Math.max(1, Math.min(MAX_STATION_CRAFT_BATCH, Math.floor(Number(rawCount) || 1)));
+    let maxCraftable = desired;
+    for (const ing of recipe.ingredients) {
+      const owned = getConsumableQuantity(sp.state, ing.templateId);
+      maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
+    }
+
+    if (maxCraftable <= 0) {
+      const missingNames = recipe.ingredients
+        .map((ing) => `${ing.quantity}× ${ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId}`)
+        .join(' + ');
+      sp.send({ type: 'toast', text: `Need ${missingNames} to fletch ${outTpl.name}.`, tone: 'warning' });
+      return;
+    }
+
+    if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+      this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+      return;
+    }
+
+    this.cancelActiveSkilling(sp, true);
+    this.clearTarget(sp);
+    this.setPlayerAim(sp, nearBench.x - sp.state.x, nearBench.y - sp.state.y);
+
+    const fletchStats = computePlayerStats(sp.state, nowMs);
+    const perItemMs = computeStationCraftDurationMs(
+      getFletchingRecipeDurationMs(recipe),
+      fletchLvl,
+      recipe.reqLevel,
+      fletchStats.gatherSpeedBonus
+    );
+
+    sp.craftSession = {
+      skill: 'fletching',
+      recipeId: recipe.id,
+      nodeId: nearBench.id,
+      stationX: nearBench.x,
+      stationY: nearBench.y,
+      stationTier: 1,
+      total: maxCraftable,
+      completed: 0,
+      perItemMs,
+      nextCompleteAt: nowMs + perItemMs
+    };
+    sp.state.activeSkill = 'fletching';
+    sp.state.skillNodeId = nearBench.id;
+    sp.state.skillTargetX = nearBench.x;
+    sp.state.skillTargetY = nearBench.y;
+    sp.state.skillAnimVariant = 'fletch';
+    sp.state.skillAnimStartedAt = nowMs;
+    sp.state.skillAnimUntil = nowMs + perItemMs;
+    sp.state.skillBatchIndex = 1;
+    sp.state.skillBatchTotal = maxCraftable;
+    sp.state.skillActivityLabel = `Fletching ${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
+    sp.dirtySave = true;
+
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleCraftItemRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const nearBench = zone.resourceNodes.find(
+      (n) => n.kind === 'crafting_bench' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.2
+    );
+    if (!nearBench) {
+      sp.send({ type: 'toast', text: 'Stand next to a Crafting Bench to cut gems, craft jewelry & tailor gear!', tone: 'warning' });
+      return;
+    }
+
+    const recipe = CRAFTING_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+
+    const craftLvl = sp.state.skills.crafting.level;
+    if (craftLvl < recipe.reqLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Crafting Lv.${recipe.reqLevel} (you are Lv.${craftLvl}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
+    if (!outTpl) return;
+
+    const desired = Math.max(1, Math.min(MAX_STATION_CRAFT_BATCH, Math.floor(Number(rawCount) || 1)));
+    let maxCraftable = desired;
+    for (const ing of recipe.ingredients) {
+      const owned = getConsumableQuantity(sp.state, ing.templateId);
+      maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
+    }
+
+    if (maxCraftable <= 0) {
+      const missingNames = recipe.ingredients
+        .map((ing) => `${ing.quantity}× ${ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId}`)
+        .join(' + ');
+      sp.send({ type: 'toast', text: `Need ${missingNames} to craft ${outTpl.name}.`, tone: 'warning' });
+      return;
+    }
+
+    if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+      this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+      return;
+    }
+
+    this.cancelActiveSkilling(sp, true);
+    this.clearTarget(sp);
+    this.setPlayerAim(sp, nearBench.x - sp.state.x, nearBench.y - sp.state.y);
+
+    const craftStats = computePlayerStats(sp.state, nowMs);
+    const perItemMs = computeStationCraftDurationMs(
+      getCraftingRecipeDurationMs(recipe),
+      craftLvl,
+      recipe.reqLevel,
+      craftStats.gatherSpeedBonus
+    );
+
+    sp.craftSession = {
+      skill: 'crafting',
+      recipeId: recipe.id,
+      nodeId: nearBench.id,
+      stationX: nearBench.x,
+      stationY: nearBench.y,
+      stationTier: 1,
+      total: maxCraftable,
+      completed: 0,
+      perItemMs,
+      nextCompleteAt: nowMs + perItemMs
+    };
+    sp.state.activeSkill = 'crafting';
+    sp.state.skillNodeId = nearBench.id;
+    sp.state.skillTargetX = nearBench.x;
+    sp.state.skillTargetY = nearBench.y;
+    sp.state.skillAnimVariant = 'craft';
+    sp.state.skillAnimStartedAt = nowMs;
+    sp.state.skillAnimUntil = nowMs + perItemMs;
+    sp.state.skillBatchIndex = 1;
+    sp.state.skillBatchTotal = maxCraftable;
+    sp.state.skillActivityLabel = recipe.category === 'gems' ? `Cutting ${outTpl.name}` : `Crafting ${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
+    sp.dirtySave = true;
+
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   private completeStationCraftStep(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
     const sess = sp.craftSession;
     if (!sess) return;
@@ -14901,15 +15280,23 @@ export class GameWorld {
       const petRcDouble = rcPetPerk?.skillBonusKind === 'runecrafting' ? (rcPetPerk.skillDoubleYieldChance ?? 0) : 0;
       const perCraftQty = recipe.outputQuantity ?? 1;
       const bonusRunes =
-        rcStats.doubleGatherChance + petRcDouble > 0 && this.rng() < rcStats.doubleGatherChance + petRcDouble
+        outTpl.stackable &&
+        rcStats.doubleGatherChance + petRcDouble > 0 &&
+        this.rng() < rcStats.doubleGatherChance + petRcDouble
           ? perCraftQty
           : 0;
       const totalProduced = perCraftQty + bonusRunes;
-      const inst = createItemInstance(recipe.outputTemplateId, {
-        id: generateId(),
-        quantity: totalProduced,
-        rng: this.rng
-      });
+      const inst = outTpl.stackable
+        ? createItemInstance(recipe.outputTemplateId, {
+            id: generateId(),
+            quantity: totalProduced,
+            rng: this.rng
+          })
+        : createItemInstance(recipe.outputTemplateId, {
+            id: generateId(),
+            rarity: outTpl.defaultRarity ?? 'rare',
+            rng: this.rng
+          });
       this.addItemToInventory(sp.state, inst);
 
       const dunesRcBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
@@ -14942,7 +15329,7 @@ export class GameWorld {
           mode: 'craft',
           templateId: recipe.outputTemplateId,
           itemName: outTpl.name,
-          rarity: outTpl.defaultRarity ?? 'common',
+          rarity: outTpl.stackable ? outTpl.defaultRarity ?? 'common' : outTpl.defaultRarity ?? 'rare',
           quantity: totalProduced,
           xp: totalXp,
           bagUsed: sp.state.inventory.length,
@@ -14963,6 +15350,201 @@ export class GameWorld {
         Boolean(outTpl.stackable),
         getRunecraftingRecipeDurationMs(recipe),
         sp.state.skills.runecrafting.level,
+        recipe.reqLevel
+      );
+      return;
+    }
+
+    if (sess.skill === 'fletching') {
+      const recipe = FLETCHING_RECIPES.find((r) => r.id === sess.recipeId);
+      const outTpl = recipe ? ITEM_TEMPLATES[recipe.outputTemplateId] : undefined;
+      if (!recipe || !outTpl) {
+        finishSession();
+        return;
+      }
+      const hasMats = recipe.ingredients.every((ing) => getConsumableQuantity(sp.state, ing.templateId) >= ing.quantity);
+      if (!hasMats) {
+        finishSession();
+        return;
+      }
+      if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        finishSession();
+        return;
+      }
+
+      for (const ing of recipe.ingredients) {
+        this.consumeMaterial(sp.state, ing.templateId, ing.quantity);
+      }
+
+      const fletchStats = computePlayerStats(sp.state, nowMs);
+      const perCraftQty = recipe.outputQuantity ?? 1;
+      const bonusQty =
+        outTpl.stackable && fletchStats.doubleGatherChance > 0 && this.rng() < fletchStats.doubleGatherChance
+          ? perCraftQty
+          : 0;
+      const totalProduced = perCraftQty + bonusQty;
+
+      let aspectText = '';
+      if (outTpl.stackable) {
+        const inst = createItemInstance(recipe.outputTemplateId, {
+          id: generateId(),
+          quantity: totalProduced,
+          rng: this.rng
+        });
+        this.addItemToInventory(sp.state, inst);
+      } else {
+        const inst = createItemInstance(recipe.outputTemplateId, {
+          id: generateId(),
+          rarity: outTpl.defaultRarity ?? 'rare',
+          rng: this.rng
+        });
+        this.addItemToInventory(sp.state, inst);
+        if (inst.legendaryAspect) {
+          aspectText = ` ★ ${LEGENDARY_ASPECTS[inst.legendaryAspect].shortLabel}`;
+        }
+      }
+
+      const totalXp = Math.round(recipe.xp * fletchStats.gatherXpMultiplier);
+      this.grantLifeSkillXp(sp, zone, 'fletching', totalXp, nowMs);
+      this.incrementDiaryStat(sp.state, 'itemsFletched', totalProduced);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'cook',
+        fromX: sess.stationX,
+        fromY: sess.stationY,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${totalProduced} ${outTpl.name}`,
+        color: '#2dd4bf',
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Fletched ${totalProduced}× ${outTpl.name}${aspectText}${batchTag}! (+${totalXp} Fletching XP)`,
+        tone: 'success'
+      });
+      sp.send({
+        type: 'skill_haul',
+        haul: {
+          skill: 'fletching',
+          mode: 'craft',
+          templateId: recipe.outputTemplateId,
+          itemName: outTpl.name,
+          rarity: outTpl.stackable ? outTpl.defaultRarity ?? 'common' : outTpl.defaultRarity ?? 'rare',
+          quantity: totalProduced,
+          xp: totalXp,
+          bagUsed: sp.state.inventory.length,
+          bagMax: MAX_INVENTORY_SIZE
+        }
+      });
+
+      advanceOrFinish(
+        recipe.ingredients,
+        recipe.outputTemplateId,
+        outTpl.name,
+        Boolean(outTpl.stackable),
+        getFletchingRecipeDurationMs(recipe),
+        sp.state.skills.fletching.level,
+        recipe.reqLevel
+      );
+      return;
+    }
+
+    if (sess.skill === 'crafting') {
+      const recipe = CRAFTING_RECIPES.find((r) => r.id === sess.recipeId);
+      const outTpl = recipe ? ITEM_TEMPLATES[recipe.outputTemplateId] : undefined;
+      if (!recipe || !outTpl) {
+        finishSession();
+        return;
+      }
+      const hasMats = recipe.ingredients.every((ing) => getConsumableQuantity(sp.state, ing.templateId) >= ing.quantity);
+      if (!hasMats) {
+        finishSession();
+        return;
+      }
+      if (!this.canFitSingleCraftOutput(sp.state, recipe.ingredients, recipe.outputTemplateId, Boolean(outTpl.stackable))) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        finishSession();
+        return;
+      }
+
+      for (const ing of recipe.ingredients) {
+        this.consumeMaterial(sp.state, ing.templateId, ing.quantity);
+      }
+
+      const craftStats = computePlayerStats(sp.state, nowMs);
+      const perCraftQty = recipe.outputQuantity ?? 1;
+      const bonusQty =
+        outTpl.stackable && craftStats.doubleGatherChance > 0 && this.rng() < craftStats.doubleGatherChance
+          ? perCraftQty
+          : 0;
+      const totalProduced = perCraftQty + bonusQty;
+
+      let aspectText = '';
+      if (outTpl.stackable) {
+        const inst = createItemInstance(recipe.outputTemplateId, {
+          id: generateId(),
+          quantity: totalProduced,
+          rng: this.rng
+        });
+        this.addItemToInventory(sp.state, inst);
+      } else {
+        const inst = createItemInstance(recipe.outputTemplateId, {
+          id: generateId(),
+          rarity: outTpl.defaultRarity ?? 'rare',
+          rng: this.rng
+        });
+        this.addItemToInventory(sp.state, inst);
+        if (inst.legendaryAspect) {
+          aspectText = ` ★ ${LEGENDARY_ASPECTS[inst.legendaryAspect].shortLabel}`;
+        }
+      }
+
+      const totalXp = Math.round(recipe.xp * craftStats.gatherXpMultiplier);
+      this.grantLifeSkillXp(sp, zone, 'crafting', totalXp, nowMs);
+      this.incrementDiaryStat(sp.state, 'itemsCrafted', totalProduced);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: sess.stationX,
+        fromY: sess.stationY,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${totalProduced} ${outTpl.name}`,
+        color: '#fbbf24',
+        timestamp: nowMs
+      });
+      const verb = recipe.category === 'gems' ? 'Cut' : 'Crafted';
+      sp.send({
+        type: 'toast',
+        text: `${verb} ${totalProduced}× ${outTpl.name}${aspectText}${batchTag}! (+${totalXp} Crafting XP)`,
+        tone: 'success'
+      });
+      sp.send({
+        type: 'skill_haul',
+        haul: {
+          skill: 'crafting',
+          mode: 'craft',
+          templateId: recipe.outputTemplateId,
+          itemName: outTpl.name,
+          rarity: outTpl.stackable ? outTpl.defaultRarity ?? 'common' : outTpl.defaultRarity ?? 'rare',
+          quantity: totalProduced,
+          xp: totalXp,
+          bagUsed: sp.state.inventory.length,
+          bagMax: MAX_INVENTORY_SIZE
+        }
+      });
+
+      advanceOrFinish(
+        recipe.ingredients,
+        recipe.outputTemplateId,
+        outTpl.name,
+        Boolean(outTpl.stackable),
+        getCraftingRecipeDurationMs(recipe),
+        sp.state.skills.crafting.level,
         recipe.reqLevel
       );
     }
@@ -20445,7 +21027,12 @@ export class GameWorld {
     const mainSpell = !stats.isHoldingSkillingTool ? getEffectiveMainSpell(sp.state) : null;
     if (mainSpell) {
       const readyAt = sp.state.spellCooldowns[mainSpell.id] ?? 0;
-      if (nowMs >= readyAt && sp.state.mp >= mainSpell.mpCost) {
+      const hasCatalyst = this.hasSpellCatalyst(sp.state, mainSpell);
+      const hasArrowIfNeeded =
+        !doesSpellConsumeArrow(mainSpell) ||
+        !this.isRealBowEquipped(sp.state, stats) ||
+        this.hasEquippedOrBagArrows(sp.state);
+      if (nowMs >= readyAt && sp.state.mp >= mainSpell.mpCost && hasCatalyst && hasArrowIfNeeded) {
         sp.state.lastAttackAt = nowMs;
         sp.pendingAttack = false;
         sp.pendingAttackExpiresAt = 0;
@@ -20455,6 +21042,13 @@ export class GameWorld {
     }
 
     const basicAtk = getEffectiveBasicAttack(sp.state);
+    if (basicAtk.mode === 'projectile' && !stats.isHoldingSkillingTool && this.isRealBowEquipped(sp.state, stats)) {
+      if (!this.consumeBowmanArrow(sp, stats, nowMs)) {
+        sp.pendingAttack = false;
+        sp.pendingAttackExpiresAt = 0;
+        return;
+      }
+    }
     sp.state.lastAttackAt = nowMs;
     sp.pendingAttack = false;
     sp.pendingAttackExpiresAt = 0;

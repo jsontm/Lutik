@@ -16,6 +16,7 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
 export type EquipSlot =
   | 'weapon'
   | 'offhand'
+  | 'ammo'
   | 'armor'
   | 'helm'
   | 'eyewear'
@@ -181,6 +182,14 @@ export interface ItemTemplate {
   requiredJobTier?: JobTier;
   /** Marks weak Lv.1–9 Beginner training weapons (Wooden Stick, Toy Wand, Slingshot) */
   isBeginnerWeapon?: boolean;
+  /** Arrow / projectile tier (1..5) for Bowman ammo items equipped in the 'ammo' slot */
+  ammoTier?: number;
+  /** Chance (0..1) for equipped Quivers to conserve fired arrows */
+  arrowSaveChance?: number;
+  /** Chance (0..1) for equipped Grimoires/Tomes to conserve cast Spell Runes */
+  runeSaveChance?: number;
+  /** Marks Runecrafting spell catalyst runes consumed by 1st/2nd Job Wizard spells */
+  isSpellRune?: boolean;
 }
 
 export interface ItemInstance {
@@ -372,6 +381,8 @@ export interface PlayerSkills {
   cooking: SkillProgress;
   mining: SkillProgress;
   smithing: SkillProgress;
+  fletching: SkillProgress;
+  crafting: SkillProgress;
   slayer: SkillProgress;
   herblore: SkillProgress;
   runecrafting: SkillProgress;
@@ -577,6 +588,10 @@ export interface SpellDef {
   cleansesDebuffs?: boolean;
   blockDurationMs?: number;
   isSpammable?: boolean;
+  /** Spell Rune catalyst consumed on cast for 1st/2nd Job Wizard spells (conserved by Grimoire + Runecrafting) */
+  runeCost?: { templateId: string; quantity: number };
+  /** True for 1st/2nd Job Bowman bow-firing abilities that consume equipped Arrows */
+  usesAmmo?: boolean;
 }
 
 export interface BasicAttackDef {
@@ -651,6 +666,8 @@ export type ActiveSkillKind =
   | 'cooking'
   | 'mining'
   | 'smithing'
+  | 'fletching'
+  | 'crafting'
   | 'herblore'
   | 'runecrafting';
 
@@ -672,6 +689,8 @@ export interface DiaryStats {
   logsChopped?: number;
   oresMined?: number;
   barsSmithed?: number;
+  itemsFletched?: number;
+  itemsCrafted?: number;
   foodsCooked?: number;
   herbsGathered?: number;
   elixirsBrewed?: number;
@@ -855,6 +874,8 @@ export type SkillAnimVariant =
   | 'mine'
   | 'cook'
   | 'smith'
+  | 'fletch'
+  | 'craft'
   | 'forage'
   | 'brew'
   | 'siphon'
@@ -1168,6 +1189,8 @@ export type ResourceNodeKind =
   | 'campfire'
   | 'ore_vein'
   | 'anvil'
+  | 'fletching_bench'
+  | 'crafting_bench'
   | 'herb_patch'
   | 'cauldron'
   | 'rune_essence_rock'
@@ -1244,7 +1267,16 @@ export interface WoodcuttingSessionInfo {
 }
 
 export interface SkillHaulEvent {
-  skill: 'fishing' | 'woodcutting' | 'mining' | 'cooking' | 'smithing' | 'herblore' | 'runecrafting';
+  skill:
+    | 'fishing'
+    | 'woodcutting'
+    | 'mining'
+    | 'cooking'
+    | 'smithing'
+    | 'fletching'
+    | 'crafting'
+    | 'herblore'
+    | 'runecrafting';
   mode: 'gather' | 'craft';
   templateId: string;
   itemName: string;
@@ -2084,6 +2116,8 @@ export type ClientMessage =
   | { type: 'woodcut_cancel' }
   | { type: 'cook_recipe'; recipeId: string; count?: number }
   | { type: 'smith_recipe'; recipeId: string; count?: number }
+  | { type: 'fletch_recipe'; recipeId: string; count?: number }
+  | { type: 'craft_item_recipe'; recipeId: string; count?: number }
   | { type: 'brew_elixir'; recipeId: string; count?: number }
   | { type: 'craft_rune'; recipeId: string; count?: number }
   | { type: 'claim_diary'; diaryId: string }
@@ -2351,6 +2385,14 @@ export type ServerMessage =
   | {
       type: 'runecrafting_open';
       altarName: string;
+    }
+  | {
+      type: 'fletching_open';
+      benchName: string;
+    }
+  | {
+      type: 'crafting_open';
+      benchName: string;
     }
   | {
       type: 'tool_swap_prompt';

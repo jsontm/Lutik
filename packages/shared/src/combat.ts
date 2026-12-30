@@ -9,7 +9,12 @@ import {
 } from './items.js';
 import { MOUNT_DEFS } from './mounts.js';
 import { getActivePetPerk } from './pets.js';
-import { getEquippedSkillingTool, TOOL_SKILL_MAP } from './skilling.js';
+import {
+  computeSkillMilestoneBonuses,
+  getEquippedSkillingTool,
+  TOOL_SKILL_MAP,
+  type SkillMilestoneBonuses
+} from './skilling.js';
 import {
   AP_PER_LEVEL,
   checkItemStatRequirements,
@@ -66,6 +71,9 @@ export interface DerivedCombatStats {
   gatherXpMultiplier: number; // e.g. 1.20 = +20% gathering/cooking XP
   gatherSpeedBonus: number; // e.g. 0.15 = 15% faster fishing, woodcutting, mining, foraging & siphoning
   doubleGatherChance: number; // e.g. 0.25 = +25% bonus catch/log yield
+  arrowSaveChance: number; // 0..0.88 from equipped Quiver + Fletching Milestones
+  runeSaveChance: number; // 0..0.85 from equipped Grimoire + Runecrafting Milestones
+  skillMilestones: SkillMilestoneBonuses;
   activeSets: ActiveSetSummary[];
   coreStats: CoreStatAllocation;
   primarySkillLevel: number;
@@ -111,26 +119,40 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const talents = computeTalentModifiers(player);
   const setBonus = computeActiveSetBonuses(player.equipment);
   const guildBonus = computeGuildBonuses(player.guildLevel ?? 0, player.guildHallUpgrades);
+  const milestones = computeSkillMilestoneBonuses(player.skills);
 
   let bonusAttack = (setBonus.stats.attack ?? 0) + guildBonus.attackFlat;
   let bonusMagic = (setBonus.stats.magic ?? 0) + guildBonus.magicFlat;
-  let bonusDefense = (setBonus.stats.defense ?? 0) + guildBonus.defenseFlat;
+  let bonusDefense = (setBonus.stats.defense ?? 0) + guildBonus.defenseFlat + milestones.defenseFlat;
   let bonusHp = (setBonus.stats.maxHp ?? 0) + guildBonus.maxHpFlat;
-  let bonusMp = setBonus.stats.maxMp ?? 0;
-  let bonusCrit = (setBonus.stats.critChance ?? 0) + guildBonus.critFlat;
+  let bonusMp = (setBonus.stats.maxMp ?? 0) + milestones.maxMpFlat;
+  let bonusCrit = (setBonus.stats.critChance ?? 0) + guildBonus.critFlat + milestones.critFlat;
   let bonusSpeed = setBonus.stats.speed ?? 0;
   let damageReductionPct = setBonus.damageReductionPct;
 
-  for (const item of Object.values(player.equipment)) {
+  let quiverArrowSave = 0;
+  let tomeRuneSave = 0;
+  const jewelryMult = 1 + milestones.jewelryStatBonusPct;
+
+  for (const [slotKey, item] of Object.entries(player.equipment)) {
     if (!item) continue;
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (tpl?.arrowSaveChance) {
+      quiverArrowSave = Math.max(quiverArrowSave, tpl.arrowSaveChance);
+    }
+    if (tpl?.runeSaveChance) {
+      tomeRuneSave = Math.max(tomeRuneSave, tpl.runeSaveChance);
+    }
     const st = getEffectiveItemStats(item);
-    bonusAttack += st.attack ?? 0;
-    bonusMagic += st.magic ?? 0;
-    bonusDefense += st.defense ?? 0;
-    bonusHp += st.maxHp ?? 0;
-    bonusMp += st.maxMp ?? 0;
-    bonusCrit += st.critChance ?? 0;
-    bonusSpeed += st.speed ?? 0;
+    const isJewelry = slotKey === 'ring' || slotKey === 'amulet';
+    const mult = isJewelry ? jewelryMult : 1;
+    bonusAttack += Math.round((st.attack ?? 0) * mult);
+    bonusMagic += Math.round((st.magic ?? 0) * mult);
+    bonusDefense += Math.round((st.defense ?? 0) * mult);
+    bonusHp += Math.round((st.maxHp ?? 0) * mult);
+    bonusMp += Math.round((st.maxMp ?? 0) * mult);
+    bonusCrit += Math.round((st.critChance ?? 0) * mult);
+    bonusSpeed += Math.round((st.speed ?? 0) * mult);
   }
 
   let buffGatherSpeed = 0;
@@ -181,9 +203,15 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const beginnerVitalMult = isBeginner ? 0.85 : 1;
   const beginnerOffenseMult = isBeginner ? 0.76 : 1;
   const maxHp = Math.round(
-    cls.baseHp * beginnerVitalMult + lvlDelta * cls.hpPerLevel + bonusHp + apHp + talents.maxHpFlat + (hasBlightwoodDiary ? 20 : 0)
+    cls.baseHp * beginnerVitalMult +
+      lvlDelta * cls.hpPerLevel +
+      bonusHp +
+      apHp +
+      talents.maxHpFlat +
+      milestones.maxHpFlat +
+      (hasBlightwoodDiary ? 20 : 0)
   );
-  const maxMp = Math.round((cls.baseMp * beginnerVitalMult) + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
+  const maxMp = Math.round(cls.baseMp * beginnerVitalMult + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
 
   // Combat skill training steadily scales offense & defense
   const skillPowerBonus = (primarySkill.level - 1) * 1.15;
@@ -231,7 +259,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
 
   const hpGear = Math.round(bonusHp);
   const hpStats = Math.round(apHp);
-  const hpSkills = Math.round(talents.maxHpFlat);
+  const hpSkills = Math.round(talents.maxHpFlat + milestones.maxHpFlat);
   const hpBase = Math.max(1, maxHp - hpGear - hpStats - hpSkills);
 
   const petPerk = getActivePetPerk(player);
@@ -270,6 +298,9 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     doubleGatherChance: Number(
       Math.min(0.65, setBonus.doubleGatherChance + buffDoubleHarvest + (hasSunbrookDiary ? 0.08 : 0)).toFixed(3)
     ),
+    arrowSaveChance: Number(Math.min(0.88, quiverArrowSave + milestones.arrowSaveBonusPct).toFixed(3)),
+    runeSaveChance: Number(Math.min(0.85, tomeRuneSave + milestones.runeSaveBonusPct).toFixed(3)),
+    skillMilestones: milestones,
     activeSets: setBonus.sets,
     coreStats: core,
     primarySkillLevel: primarySkill.level,

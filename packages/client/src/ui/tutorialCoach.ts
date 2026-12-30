@@ -171,7 +171,7 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
     {
       selector: '[data-open-skill-guide]',
       fallbackSelector: '.skills-grid-2',
-      title: '12 Skills & Level Unlock Guides',
+      title: '14 Skills & Level Unlock Guides',
       body: 'Tap any skill card to see every tool, fish, ore, tree, and crafting recipe unlocked as you level.',
       preferredSide: 'left'
     }

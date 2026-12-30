@@ -125,8 +125,9 @@ describe('Unified Split Crafting Workbench & Smart Bank-to-Forge Auto-Focus', ()
     expect(classifySmithingTier(byId.get('smith_tempered_iron_blade')!)).toBe('iron');
     expect(classifySmithingTier(byId.get('smith_bronze_bulwark_plate')!)).toBe('iron');
     expect(classifySmithingTier(byId.get('smith_ashen_sovereign_blade')!)).toBe('mithril');
-    expect(classifySmithingTier(byId.get('smith_ashen_sovereign_bow')!)).toBe('mithril');
-    expect(classifySmithingTier(byId.get('smith_ashen_sovereign_staff')!)).toBe('mithril');
+    expect(classifySmithingTier(byId.get('smith_mithril_arrowheads')!)).toBe('upgrades');
+    expect(classifySmithingTier(byId.get('smith_bronze_archer_bracers')!)).toBe('bronze');
+    expect(classifySmithingTier(byId.get('smith_iron_runecirclet')!)).toBe('iron');
     expect(classifySmithingTier(byId.get('smith_glacier_greatsword')!)).toBe('starlight');
     expect(classifySmithingTier(byId.get('smith_sunsteel_longsword')!)).toBe('magma');
     expect(classifySmithingTier(byId.get('smith_caldera_obsidian_plate')!)).toBe('obsidian');

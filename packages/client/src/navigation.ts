@@ -1,6 +1,8 @@
 import {
   COOKING_RECIPES,
+  CRAFTING_RECIPES,
   FISHING_SPOT_TIERS,
+  FLETCHING_RECIPES,
   HERBLORE_RECIPES,
   HERB_PATCH_TIERS,
   ITEM_TEMPLATES,
@@ -55,6 +57,8 @@ export type NavigationBeaconTargetKind =
   | 'cauldron'
   | 'rune_essence_rock'
   | 'rune_altar'
+  | 'fletching_bench'
+  | 'crafting_bench'
   | 'portal';
 
 export interface NavigationBeacon {
@@ -95,6 +99,9 @@ export function getBeaconVerticalOffsetTiles(targetKind?: NavigationBeaconTarget
       return 2.25;
     case 'rune_altar':
       return 2.25;
+    case 'fletching_bench':
+    case 'crafting_bench':
+      return 2.05;
     case 'npc':
       return 2.15;
     case 'cauldron':
@@ -376,9 +383,11 @@ function findItemDropSource(
 
 function findCraftingStationForItem(
   templateId: string
-): 'campfire' | 'anvil' | 'cauldron' | 'rune_altar' | null {
+): 'campfire' | 'anvil' | 'cauldron' | 'rune_altar' | 'fletching_bench' | 'crafting_bench' | null {
   if (COOKING_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'campfire';
   if (SMITHING_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'anvil';
+  if (FLETCHING_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'fletching_bench';
+  if (CRAFTING_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'crafting_bench';
   if (HERBLORE_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'cauldron';
   if (RUNECRAFTING_RECIPES.some((r) => r.outputTemplateId === templateId)) return 'rune_altar';
   return null;
@@ -881,7 +890,7 @@ export function resolveActiveNavigationBeacon(
       };
 
       const routeToMainlandStation = (
-        stationKind: 'campfire' | 'anvil' | 'cauldron' | 'rune_altar',
+        stationKind: 'campfire' | 'anvil' | 'cauldron' | 'rune_altar' | 'fletching_bench' | 'crafting_bench',
         label: string,
         color: string,
         filterNode?: (node: ResourceNodeState) => boolean
@@ -990,7 +999,11 @@ export function resolveActiveNavigationBeacon(
                     ? '#c084fc'
                     : craftStation === 'rune_altar'
                       ? '#60a5fa'
-                      : '#fb923c';
+                      : craftStation === 'fletching_bench'
+                        ? '#2dd4bf'
+                        : craftStation === 'crafting_bench'
+                          ? '#fbbf24'
+                          : '#fb923c';
                 const smithMatch =
                   craftStation === 'anvil'
                     ? SMITHING_RECIPES.find((r) => r.outputTemplateId === obj.itemTemplateId)

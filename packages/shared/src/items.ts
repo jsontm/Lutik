@@ -4109,8 +4109,9 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     classRestriction: 'wizard',
     minLevel: 5,
     baseStats: { magic: 6, maxMp: 35, critChance: 3 },
+    runeSaveChance: 0.3,
     icon: 'staff',
-    description: 'Carved willow-bound grimoire crafted from Whisperwood timber for novice mages.',
+    description: 'Carved willow-bound grimoire crafted from Whisperwood timber for novice mages. Conserves 30% of cast Spell Runes.',
     sellValue: 78,
     stackable: false,
     defaultRarity: 'uncommon'
@@ -4123,8 +4124,9 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     classRestriction: 'ranger',
     minLevel: 5,
     baseStats: { attack: 6, critChance: 4, speed: 4 },
+    arrowSaveChance: 0.45,
     icon: 'bow',
-    description: 'Lightweight oak-ribbed quiver holding balanced hunting shafts.',
+    description: 'Lightweight oak-ribbed quiver holding balanced hunting shafts. Conserves 45% of fired Arrows.',
     sellValue: 78,
     stackable: false,
     defaultRarity: 'uncommon'
@@ -4332,8 +4334,9 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     requiredJobTier: 1,
     minLevel: 74,
     baseStats: { magic: 86, maxMp: 331, critChance: 10, defense: 31 },
+    runeSaveChance: 0.48,
     icon: 'staff',
-    description: 'Desert-gilded spell tome amplifying fire and frost invocations.',
+    description: 'Desert-gilded spell tome amplifying fire and frost invocations. Conserves 48% of cast Spell Runes.',
     sellValue: 455,
     stackable: false,
     defaultRarity: 'epic'
@@ -4347,8 +4350,9 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     requiredJobTier: 1,
     minLevel: 74,
     baseStats: { attack: 82, critChance: 11, speed: 8, defense: 31 },
+    arrowSaveChance: 0.6,
     icon: 'bow',
-    description: 'Magma-tempered arrow quiver built for high-tempo Marksman volleys.',
+    description: 'Magma-tempered arrow quiver built for high-tempo Marksman volleys. Conserves 60% of fired Arrows.',
     sellValue: 455,
     stackable: false,
     defaultRarity: 'epic'
@@ -4381,8 +4385,9 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     requiredJobTier: 2,
     minLevel: 128,
     baseStats: { magic: 140, maxMp: 543, critChance: 15, defense: 54 },
+    runeSaveChance: 0.65,
     icon: 'staff',
-    description: 'Volcanic-slate spellbook etched with glowing 2nd-Job runes.',
+    description: 'Volcanic-slate spellbook etched with glowing 2nd-Job runes. Conserves 65% of cast Spell Runes.',
     sellValue: 960,
     stackable: false,
     defaultRarity: 'epic'
@@ -4396,8 +4401,9 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     requiredJobTier: 2,
     minLevel: 128,
     baseStats: { attack: 136, critChance: 17, speed: 12, defense: 54 },
+    arrowSaveChance: 0.75,
     icon: 'bow',
-    description: 'Obsidian-tipped war quiver carved from ancient Caldera timber.',
+    description: 'Obsidian-tipped war quiver carved from ancient Caldera timber. Conserves 75% of fired Arrows.',
     sellValue: 960,
     stackable: false,
     defaultRarity: 'epic'
@@ -6038,6 +6044,809 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 185,
     stackable: false,
     defaultRarity: 'rare'
+  },
+
+  // ==================== WAVE 1 SKILLING OVERHAUL: FLETCHING, CRAFTING, GEMS, ARROWS & SPELL RUNES ====================
+  feather: {
+    id: 'feather',
+    name: 'Fletching Feathers',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'feather',
+    description: 'Trimmed goose and falcon fletching plumes used to stabilize crafted arrows at a Fletching Bench.',
+    sellValue: 1,
+    stackable: true
+  },
+  arrow_shaft: {
+    id: 'arrow_shaft',
+    name: 'Carved Arrow Shafts',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'arrow_shaft',
+    description: 'Straightened timber shafts whittled from logs at a Fletching Bench. Combine with feathers and arrowheads.',
+    sellValue: 2,
+    stackable: true
+  },
+  bronze_arrowhead: {
+    id: 'bronze_arrowhead',
+    name: 'Bronze Arrowheads',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bronze_arrowhead',
+    description: 'Forged bronze broadhead points hammered at an anvil for Fletching Bronze Arrows.',
+    sellValue: 2,
+    stackable: true
+  },
+  iron_arrowhead: {
+    id: 'iron_arrowhead',
+    name: 'Iron Arrowheads',
+    kind: 'material',
+    minLevel: 12,
+    baseStats: {},
+    icon: 'iron_arrowhead',
+    description: 'Tempered iron bodkin points forged for Fletching Iron Arrows.',
+    sellValue: 4,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  mithril_arrowhead: {
+    id: 'mithril_arrowhead',
+    name: 'Mithril Arrowheads',
+    kind: 'material',
+    minLevel: 30,
+    baseStats: {},
+    icon: 'mithril_arrowhead',
+    description: 'Featherweight blue-steel arrowheads forged for Fletching Mithril Arrows.',
+    sellValue: 9,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  starlight_arrowhead: {
+    id: 'starlight_arrowhead',
+    name: 'Starlight Arrowheads',
+    kind: 'material',
+    minLevel: 65,
+    baseStats: {},
+    icon: 'starlight_arrowhead',
+    description: 'Luminous starlight-alloy broadheads forged for high-tier Marksman arrows.',
+    sellValue: 18,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  obsidian_arrowhead: {
+    id: 'obsidian_arrowhead',
+    name: 'Obsidian Arrowheads',
+    kind: 'material',
+    minLevel: 120,
+    baseStats: {},
+    icon: 'obsidian_arrowhead',
+    description: 'Razor-edged volcanic glass arrowheads forged for endgame Caldera arrows.',
+    sellValue: 34,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // Equippable Bowman Arrows (slot: 'ammo')
+  bronze_arrow: {
+    id: 'bronze_arrow',
+    name: 'Bronze Arrows',
+    kind: 'equipment',
+    slot: 'ammo',
+    classRestriction: 'ranger',
+    ammoTier: 1,
+    minLevel: 1,
+    baseStats: { attack: 3 },
+    icon: 'bronze_arrow',
+    description: 'Balanced bronze-tipped arrows equipped in your Ammo slot. Consumed on bow shots unless conserved by a Quiver.',
+    sellValue: 2,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  iron_arrow: {
+    id: 'iron_arrow',
+    name: 'Iron Arrows',
+    kind: 'equipment',
+    slot: 'ammo',
+    classRestriction: 'ranger',
+    ammoTier: 2,
+    minLevel: 12,
+    baseStats: { attack: 7, critChance: 1 },
+    icon: 'iron_arrow',
+    description: 'Armour-piercing iron arrows that sharpen Bowman accuracy and punch.',
+    sellValue: 5,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  mithril_arrow: {
+    id: 'mithril_arrow',
+    name: 'Mithril Arrows',
+    kind: 'equipment',
+    slot: 'ammo',
+    classRestriction: 'ranger',
+    ammoTier: 3,
+    minLevel: 30,
+    baseStats: { attack: 14, critChance: 2, speed: 2 },
+    icon: 'mithril_arrow',
+    description: 'Swift mithril-tipped war arrows prized by veteran marksmen.',
+    sellValue: 12,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  starlight_arrow: {
+    id: 'starlight_arrow',
+    name: 'Starlight Arrows',
+    kind: 'equipment',
+    slot: 'ammo',
+    classRestriction: 'ranger',
+    ammoTier: 4,
+    minLevel: 65,
+    baseStats: { attack: 26, critChance: 4, speed: 4 },
+    icon: 'starlight_arrow',
+    description: 'Radiant starlight arrows that streak cleanly across boss arenas.',
+    sellValue: 24,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  obsidian_arrow: {
+    id: 'obsidian_arrow',
+    name: 'Obsidian Arrows',
+    kind: 'equipment',
+    slot: 'ammo',
+    classRestriction: 'ranger',
+    ammoTier: 5,
+    minLevel: 120,
+    baseStats: { attack: 42, critChance: 6, speed: 6 },
+    icon: 'obsidian_arrow',
+    description: 'Volcanic obsidian-barbed arrows engineered for 2nd-Job Sniper & Warden volleys.',
+    sellValue: 44,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // Fletched Carved Staff Blanks (Woodcutting + Fletching -> Runecrafting Imbued Staves)
+  carved_oak_staff_blank: {
+    id: 'carved_oak_staff_blank',
+    name: 'Carved Oak Staff Blank',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'carved_oak_staff_blank',
+    description: 'Smoothly turned oak stave shaft carved at a Fletching Bench. Ready for Runecrafting attunement.',
+    sellValue: 14,
+    stackable: true
+  },
+  carved_birch_staff_blank: {
+    id: 'carved_birch_staff_blank',
+    name: 'Carved Birch Staff Blank',
+    kind: 'material',
+    minLevel: 12,
+    baseStats: {},
+    icon: 'carved_birch_staff_blank',
+    description: 'Silvery birchwood stave core carved at a Fletching Bench for mid-tier Runecrafting staves.',
+    sellValue: 32,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  carved_ashwood_staff_blank: {
+    id: 'carved_ashwood_staff_blank',
+    name: 'Carved Ashwood Staff Blank',
+    kind: 'material',
+    minLevel: 30,
+    baseStats: {},
+    icon: 'carved_ashwood_staff_blank',
+    description: 'Heat-cured ashwood staff core ready to hold high-tier arcane crystals at a Runic Altar.',
+    sellValue: 72,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  carved_starlight_staff_blank: {
+    id: 'carved_starlight_staff_blank',
+    name: 'Carved Starlight Staff Blank',
+    kind: 'material',
+    minLevel: 65,
+    baseStats: {},
+    icon: 'carved_starlight_staff_blank',
+    description: 'Luminous elder-heartwood conduit carved at a Fletching Bench for apex Runecrafted staves.',
+    sellValue: 150,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // Cross-Class Fletching Gear (Knights & Universal)
+  hardwood_tower_shield: {
+    id: 'hardwood_tower_shield',
+    name: 'Hardwood Tower Shield',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 1,
+    minLevel: 14,
+    baseStats: { defense: 18, maxHp: 95, attack: 6 },
+    icon: 'hardwood_tower_shield',
+    description: 'Iron-banded birchwood tower shield shaped at a Fletching Bench for stalwart Knights.',
+    sellValue: 145,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  ashwood_bulwark_shield: {
+    id: 'ashwood_bulwark_shield',
+    name: 'Ashwood Bulwark Shield',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 1,
+    minLevel: 48,
+    baseStats: { defense: 58, maxHp: 310, attack: 18 },
+    icon: 'ashwood_bulwark_shield',
+    description: 'Mithril-rimmed ashwood kite bulwark crafted via Fletching to absorb crushing blows.',
+    sellValue: 390,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  carved_oak_war_grip: {
+    id: 'carved_oak_war_grip',
+    name: 'Carved Oak War-Grips',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 8,
+    baseStats: { attack: 6, magic: 6, critChance: 3, speed: 3 },
+    icon: 'carved_oak_war_grip',
+    description: 'Ergonomic fletched grip wraps that steady swords, staves, and bowstrings for every class.',
+    sellValue: 92,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  heartwood_master_grip: {
+    id: 'heartwood_master_grip',
+    name: 'Heartwood Master Grips',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 36,
+    baseStats: { attack: 22, magic: 22, defense: 12, critChance: 6, speed: 5 },
+    icon: 'heartwood_master_grip',
+    description: 'Silk-bound heartwood combat wraps crafted via Fletching for Knights, Bowmen, and Wizards alike.',
+    sellValue: 280,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+
+  // Cross-Class Smithing Gear (Bowman & Wizard metal gear!)
+  bronze_archer_bracers: {
+    id: 'bronze_archer_bracers',
+    name: 'Forged Bronze Archer Bracers',
+    kind: 'equipment',
+    slot: 'gloves',
+    classRestriction: 'ranger',
+    minLevel: 6,
+    baseStats: { attack: 7, defense: 6, critChance: 3, speed: 2 },
+    icon: 'bronze_archer_bracers',
+    description: 'Beveled bronze bowstring guards forged at an anvil to protect Bowman draw-arms.',
+    sellValue: 82,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  mithril_ranger_sabatons: {
+    id: 'mithril_ranger_sabatons',
+    name: 'Mithril Ranger Sabatons',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'ranger',
+    minLevel: 32,
+    baseStats: { attack: 18, defense: 22, critChance: 4, speed: 6 },
+    icon: 'mithril_ranger_sabatons',
+    description: 'Featherweight forged mithril-shod boots built for swift kiting and sure footing.',
+    sellValue: 265,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  iron_runecirclet: {
+    id: 'iron_runecirclet',
+    name: 'Iron Runecirclet',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'wizard',
+    minLevel: 14,
+    baseStats: { magic: 15, defense: 11, maxMp: 55, critChance: 3 },
+    icon: 'iron_runecirclet',
+    description: 'Hammered iron brow-band inlaid with copper channels to amplify Wizard spellcasting.',
+    sellValue: 135,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  starlight_spellcrown: {
+    id: 'starlight_spellcrown',
+    name: 'Starlight Forged Spellcrown',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'wizard',
+    minLevel: 68,
+    baseStats: { magic: 68, defense: 44, maxMp: 245, critChance: 8 },
+    icon: 'starlight_spellcrown',
+    description: 'Anvil-forged starlight diadem radiating arcane precision for master Wizards.',
+    sellValue: 540,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // Mining Uncut Gems & Crafting Cut Gems
+  uncut_sapphire: {
+    id: 'uncut_sapphire',
+    name: 'Uncut Sapphire',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'uncut_sapphire',
+    description: 'A rough azure gemstone pried from ore veins. Cut at a Crafting Bench to craft Mana Rings & Necklaces.',
+    sellValue: 14,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  uncut_emerald: {
+    id: 'uncut_emerald',
+    name: 'Uncut Emerald',
+    kind: 'material',
+    minLevel: 12,
+    baseStats: {},
+    icon: 'uncut_emerald',
+    description: 'A raw forest-green crystal discovered while Mining. Cut at a Crafting Bench for Hawkeye & Artisan Jewelry.',
+    sellValue: 26,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  uncut_ruby: {
+    id: 'uncut_ruby',
+    name: 'Uncut Ruby',
+    kind: 'material',
+    minLevel: 25,
+    baseStats: {},
+    icon: 'uncut_ruby',
+    description: 'A deep crimson stone unearthed in rich veins. Cut via Crafting for Vanguard Rings & Valor Amulets.',
+    sellValue: 48,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  uncut_diamond: {
+    id: 'uncut_diamond',
+    name: 'Uncut Diamond',
+    kind: 'material',
+    minLevel: 45,
+    baseStats: {},
+    icon: 'uncut_diamond',
+    description: 'A crystalline rough diamond mined from deep strata. Cut via Crafting for Bulwark & Sovereign Jewelry.',
+    sellValue: 88,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  uncut_starlight_opal: {
+    id: 'uncut_starlight_opal',
+    name: 'Uncut Starlight Opal',
+    kind: 'material',
+    minLevel: 75,
+    baseStats: {},
+    icon: 'uncut_starlight_opal',
+    description: 'An iridescent astral gemstone gleaming inside Starlight ore. Cut via Crafting for pinnacle jewelry.',
+    sellValue: 165,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  uncut_obsidian_heart: {
+    id: 'uncut_obsidian_heart',
+    name: 'Uncut Obsidian Heart',
+    kind: 'material',
+    minLevel: 120,
+    baseStats: {},
+    icon: 'uncut_obsidian_heart',
+    description: 'A molten-veined obsidian gemstone from Caldera seams. Cut via Crafting for mythic-grade jewelry.',
+    sellValue: 290,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  cut_sapphire: {
+    id: 'cut_sapphire',
+    name: 'Cut Sapphire',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'cut_sapphire',
+    description: 'Brilliantly faceted sapphire ready to set into Mana Rings and Channeling Amulets.',
+    sellValue: 24,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  cut_emerald: {
+    id: 'cut_emerald',
+    name: 'Cut Emerald',
+    kind: 'material',
+    minLevel: 12,
+    baseStats: {},
+    icon: 'cut_emerald',
+    description: 'Crisply faceted emerald ready for Hawkeye Rings and Artisan Necklaces.',
+    sellValue: 44,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  cut_ruby: {
+    id: 'cut_ruby',
+    name: 'Cut Ruby',
+    kind: 'material',
+    minLevel: 25,
+    baseStats: {},
+    icon: 'cut_ruby',
+    description: 'Fiery faceted ruby ready for Vanguard Rings and Valor Amulets.',
+    sellValue: 82,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  cut_diamond: {
+    id: 'cut_diamond',
+    name: 'Cut Diamond',
+    kind: 'material',
+    minLevel: 45,
+    baseStats: {},
+    icon: 'cut_diamond',
+    description: 'Flawlessly faceted diamond ready for Bulwark Rings and Sovereign Amulets.',
+    sellValue: 145,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  cut_starlight_opal: {
+    id: 'cut_starlight_opal',
+    name: 'Cut Starlight Opal',
+    kind: 'material',
+    minLevel: 75,
+    baseStats: {},
+    icon: 'cut_starlight_opal',
+    description: 'Luminous star-cut opal radiating cosmic resonance for Starlight Rings & Necklaces.',
+    sellValue: 265,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  cut_obsidian_heart: {
+    id: 'cut_obsidian_heart',
+    name: 'Cut Obsidian Heart',
+    kind: 'material',
+    minLevel: 120,
+    baseStats: {},
+    icon: 'cut_obsidian_heart',
+    description: 'Precision-cut volcanic heartstone ready to forge endgame Obsidian Rings & Amulets.',
+    sellValue: 440,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // Crafted Rings & Necklaces (Usable by ALL classes — tailored across Wizard / Bowman / Knight / Universal builds!)
+  sapphire_mana_ring: {
+    id: 'sapphire_mana_ring',
+    name: 'Sapphire Mana Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 5,
+    baseStats: { magic: 6, maxMp: 32, critChance: 2 },
+    icon: 'sapphire_mana_ring',
+    description: 'Bronze band set with a Cut Sapphire. Boosted further by your Crafting Milestone bonus.',
+    sellValue: 75,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  sapphire_channel_amulet: {
+    id: 'sapphire_channel_amulet',
+    name: 'Sapphire Channel Necklace',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 5,
+    baseStats: { magic: 8, maxMp: 44, defense: 4, critChance: 2 },
+    icon: 'sapphire_channel_amulet',
+    description: 'Polished sapphire pendant prized by spellcasters and hybrid heroes.',
+    sellValue: 92,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  emerald_hawkeye_ring: {
+    id: 'emerald_hawkeye_ring',
+    name: 'Emerald Hawkeye Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 14,
+    baseStats: { attack: 11, critChance: 4, speed: 4 },
+    icon: 'emerald_hawkeye_ring',
+    description: 'Iron signet crowned with a Cut Emerald for razor-sharp critical strikes and tempo.',
+    sellValue: 135,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  emerald_artisan_necklace: {
+    id: 'emerald_artisan_necklace',
+    name: 'Emerald Artisan Necklace',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 14,
+    baseStats: { attack: 9, magic: 9, maxHp: 58, speed: 4, critChance: 3 },
+    icon: 'emerald_artisan_necklace',
+    description: 'Versatile emerald pendant crafted for every adventurer — balanced power, vitality, and haste.',
+    sellValue: 158,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  ruby_vanguard_ring: {
+    id: 'ruby_vanguard_ring',
+    name: 'Ruby Vanguard Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 26,
+    baseStats: { attack: 18, defense: 14, maxHp: 115, critChance: 4 },
+    icon: 'ruby_vanguard_ring',
+    description: 'Heavy iron-and-ruby band granting frontline durability and striking power.',
+    sellValue: 235,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  ruby_valor_amulet: {
+    id: 'ruby_valor_amulet',
+    name: 'Ruby Valor Necklace',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 26,
+    baseStats: { attack: 21, magic: 16, defense: 16, maxHp: 135, critChance: 5 },
+    icon: 'ruby_valor_amulet',
+    description: 'Crimson ruby talisman forged for relentless dungeon clears and boss fights.',
+    sellValue: 270,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  diamond_bulwark_ring: {
+    id: 'diamond_bulwark_ring',
+    name: 'Diamond Bulwark Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 46,
+    baseStats: { attack: 32, magic: 32, defense: 28, maxHp: 215, critChance: 6 },
+    icon: 'diamond_bulwark_ring',
+    description: 'Mithril-set diamond signet prized by Knights, Bowmen, and Wizards alike.',
+    sellValue: 410,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  diamond_sovereign_amulet: {
+    id: 'diamond_sovereign_amulet',
+    name: 'Diamond Sovereign Necklace',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 46,
+    baseStats: { attack: 38, magic: 38, defense: 32, maxHp: 255, maxMp: 140, critChance: 7 },
+    icon: 'diamond_sovereign_amulet',
+    description: 'Radiant diamond-cut necklace crafted from Mithril and flawless crystal.',
+    sellValue: 465,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  starlight_opal_ring: {
+    id: 'starlight_opal_ring',
+    name: 'Starlight Opal Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 76,
+    baseStats: { attack: 58, magic: 58, defense: 36, maxMp: 220, critChance: 9, speed: 7 },
+    icon: 'starlight_opal_ring',
+    description: 'Astral starlight band shimmering with opal fire — elite Crafting jewelry for every class.',
+    sellValue: 740,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  starlight_opal_necklace: {
+    id: 'starlight_opal_necklace',
+    name: 'Starlight Opal Necklace',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 76,
+    baseStats: { attack: 66, magic: 66, defense: 44, maxHp: 410, maxMp: 265, critChance: 10, speed: 6 },
+    icon: 'starlight_opal_necklace',
+    description: 'Masterwork Starlight Opal pendant coveted across Frostpeak and the Astral Rifts.',
+    sellValue: 840,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  obsidian_heart_ring: {
+    id: 'obsidian_heart_ring',
+    name: 'Obsidian Heart Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 122,
+    baseStats: { attack: 96, magic: 96, defense: 62, maxHp: 560, critChance: 13, speed: 9 },
+    icon: 'obsidian_heart_ring',
+    description: 'Endgame Caldera ring cradling a blazing Cut Obsidian Heart.',
+    sellValue: 1260,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  obsidian_heart_amulet: {
+    id: 'obsidian_heart_amulet',
+    name: 'Obsidian Heart Necklace',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 122,
+    baseStats: { attack: 108, magic: 108, defense: 72, maxHp: 680, maxMp: 390, critChance: 14, speed: 9 },
+    icon: 'obsidian_heart_amulet',
+    description: 'Apex Jeweler’s masterpiece pulsing with Caldera heartfire for every 2nd-Job hero.',
+    sellValue: 1420,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+
+  // Universal Crafted Leather Boots, Gloves & Silk Cloak (gives Knights & all classes direct armor pieces from Crafting!)
+  boarhide_warboots: {
+    id: 'boarhide_warboots',
+    name: 'Boarhide Warboots',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 8,
+    baseStats: { defense: 9, maxHp: 46, speed: 3 },
+    icon: 'boarhide_warboots',
+    description: 'Double-stitched boarhide boots crafted at a Crafting Bench for sure footing in battle.',
+    sellValue: 88,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  wolfhide_gauntlets: {
+    id: 'wolfhide_gauntlets',
+    name: 'Wolfhide Battle Gloves',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 16,
+    baseStats: { attack: 12, magic: 12, defense: 12, maxHp: 72, critChance: 4 },
+    icon: 'wolfhide_gauntlets',
+    description: 'Supple wolf-pelt lined gauntlets sewn via Crafting for universal combat grip and warmth.',
+    sellValue: 152,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  starlight_silk_cloak: {
+    id: 'starlight_silk_cloak',
+    name: 'Starlight Silk Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 70,
+    baseStats: { attack: 48, magic: 48, defense: 42, maxHp: 330, maxMp: 185, speed: 6 },
+    icon: 'starlight_silk_cloak',
+    description: 'Luminous woven cloak tailored via high-tier Crafting to drape any hero in astral wardlight.',
+    sellValue: 640,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // Runecrafting Spell Runes (Catalysts consumed by 1st & 2nd Job Wizard Spells!)
+  spark_rune: {
+    id: 'spark_rune',
+    name: 'Spark Rune',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    isSpellRune: true,
+    icon: 'spark_rune',
+    description: 'Crackling arcane catalyst attuned via Runecrafting. Powers 1st-Job Wizard bolts & fire invocations.',
+    sellValue: 2,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  frost_rune: {
+    id: 'frost_rune',
+    name: 'Frost Rune',
+    kind: 'material',
+    minLevel: 12,
+    baseStats: {},
+    isSpellRune: true,
+    icon: 'frost_rune',
+    description: 'Rime-etched spell catalyst attuned via Runecrafting. Powers Frost Nova & Cryomancer invocations.',
+    sellValue: 3,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  astral_rune: {
+    id: 'astral_rune',
+    name: 'Astral Rune',
+    kind: 'material',
+    minLevel: 30,
+    baseStats: {},
+    isSpellRune: true,
+    icon: 'astral_rune',
+    description: 'Violet cosmic catalyst attuned via Runecrafting. Powers Mana Barrier & mid-tier Wizard spells.',
+    sellValue: 7,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  solar_rune: {
+    id: 'solar_rune',
+    name: 'Solar Rune',
+    kind: 'material',
+    minLevel: 65,
+    baseStats: {},
+    isSpellRune: true,
+    icon: 'solar_rune',
+    description: 'Sunfire spell catalyst attuned via Runecrafting. Powers high-tier Pyromancer & solar spells.',
+    sellValue: 14,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  starlight_rune: {
+    id: 'starlight_rune',
+    name: 'Starlight Rune',
+    kind: 'material',
+    minLevel: 110,
+    baseStats: {},
+    isSpellRune: true,
+    icon: 'starlight_rune',
+    description: 'Pinnacle astral catalyst attuned via Runecrafting. Powers ultimate 2nd-Job Wizard spells.',
+    sellValue: 26,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // Additional Runecrafted Upgrade Scrolls & Cross-Class Imbues
+  scroll_60_mag: {
+    id: 'scroll_60_mag',
+    name: '60% Spellweave Scroll',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    scrollSpec: {
+      successRate: 0.6,
+      stats: { magic: 4, maxMp: 18 },
+      targetSlots: ['weapon', 'offhand', 'helm', 'ring', 'amulet']
+    },
+    icon: 'scroll_60_mag',
+    description: '60% chance to add +4 Magic & +18 Max MP to a weapon, offhand, helm, ring, or necklace (uses 1 slot).',
+    sellValue: 48,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  scroll_60_def: {
+    id: 'scroll_60_def',
+    name: '60% Bulwark Ward Scroll',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    scrollSpec: {
+      successRate: 0.6,
+      stats: { defense: 4, maxHp: 28 },
+      targetSlots: ['armor', 'helm', 'boots', 'gloves', 'offhand', 'cape']
+    },
+    icon: 'scroll_60_def',
+    description: '60% chance to add +4 Defense & +28 Max HP to armor, shield, boots, gloves, or cape (uses 1 slot).',
+    sellValue: 48,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  runic_ward_shield: {
+    id: 'runic_ward_shield',
+    name: 'Runic Ward Shield',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 1,
+    minLevel: 24,
+    baseStats: { defense: 30, maxHp: 165, maxMp: 45, attack: 10 },
+    icon: 'runic_ward_shield',
+    description: 'Knight shield consecrated at a Runic Altar with shimmering arcane ward glyphs.',
+    sellValue: 240,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  windrune_quiver_charm: {
+    id: 'windrune_quiver_charm',
+    name: 'Windrune Marksman Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    classRestriction: 'ranger',
+    minLevel: 24,
+    baseStats: { attack: 20, critChance: 6, speed: 6 },
+    icon: 'windrune_quiver_charm',
+    description: 'Gale-inscribed ring imbued at a Runic Altar to accelerate Bowman draw speed and crits.',
+    sellValue: 240,
+    stackable: false,
+    defaultRarity: 'rare'
   }
 };
 
@@ -6056,6 +6865,8 @@ export const PQ_SHOP_STOCK: Array<{ templateId: string; tokenCost: number; note:
 export const SCROLL_TEMPLATE_IDS = [
   'scroll_100_atk',
   'scroll_60_atk',
+  'scroll_60_mag',
+  'scroll_60_def',
   'scroll_10_legend',
   'scroll_60_armor',
   'scroll_30_dark'
@@ -6070,6 +6881,12 @@ export const MERCHANT_STOCK: Array<{ templateId: string; price: number; minLevel
   { templateId: 'supreme_mana_potion', price: 220, minLevel: 40 },
   { templateId: 'cleanse_draught', price: 105 },
   { templateId: 'town_return_scroll', price: 35 },
+  { templateId: 'feather', price: 2 },
+  { templateId: 'bronze_arrow', price: 4 },
+  { templateId: 'iron_arrow', price: 10, minLevel: 12 },
+  { templateId: 'spark_rune', price: 4 },
+  { templateId: 'frost_rune', price: 7, minLevel: 12 },
+  { templateId: 'astral_rune', price: 14, minLevel: 30 },
   { templateId: 'small_cast_net', price: 35 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'iron_hatchet', price: 30 },
@@ -6078,6 +6895,8 @@ export const MERCHANT_STOCK: Array<{ templateId: string; price: number; minLevel
   { templateId: 'safe_charm', price: 260 },
   { templateId: 'scroll_100_atk', price: 65 },
   { templateId: 'scroll_60_atk', price: 140 },
+  { templateId: 'scroll_60_mag', price: 140 },
+  { templateId: 'scroll_60_def', price: 140 },
   { templateId: 'scroll_60_armor', price: 130 },
   { templateId: 'scroll_30_dark', price: 220 },
   { templateId: 'scroll_10_legend', price: 260 },
@@ -6154,8 +6973,9 @@ export function createItemInstance(
   }
 
   const rng = options.rng ?? Math.random;
+  const isStackableAmmo = tpl.slot === 'ammo' && Boolean(tpl.stackable);
   const rarity: Rarity =
-    tpl.kind === 'equipment'
+    tpl.kind === 'equipment' && !isStackableAmmo
       ? (options.rarity ?? 'common')
       : (options.rarity ??
         tpl.defaultRarity ??
@@ -6167,14 +6987,18 @@ export function createItemInstance(
     for (const [k, v] of Object.entries(tpl.baseStats)) {
       if (typeof v === 'number') {
         const key = k as keyof StatBlock;
-        const statMult = key === 'critChance' || key === 'speed' ? Math.min(1.25, meta.statMultiplier) : meta.statMultiplier;
-        scaledBase[key] = Math.max(1, Math.round(v * statMult));
+        if (isStackableAmmo) {
+          scaledBase[key] = v;
+        } else {
+          const statMult = key === 'critChance' || key === 'speed' ? Math.min(1.25, meta.statMultiplier) : meta.statMultiplier;
+          scaledBase[key] = Math.max(1, Math.round(v * statMult));
+        }
       }
     }
   }
 
   const bonusStats: StatBlock = {};
-  if (tpl.kind === 'equipment' && meta.bonusAffixCount > 0) {
+  if (tpl.kind === 'equipment' && !isStackableAmmo && meta.bonusAffixCount > 0) {
     for (let i = 0; i < meta.bonusAffixCount; i++) {
       const stat = AFFIX_POOL[Math.floor(rng() * AFFIX_POOL.length)];
       const magnitude =
@@ -6188,7 +7012,7 @@ export function createItemInstance(
   }
 
   const legendaryAspect: LegendaryAspectId | undefined =
-    tpl.kind === 'equipment'
+    tpl.kind === 'equipment' && !isStackableAmmo
       ? (options.legendaryAspect ?? (rarity === 'epic' || rarity === 'mythic' ? rollLegendaryAspect(rng) : undefined))
       : undefined;
 

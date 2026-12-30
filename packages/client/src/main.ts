@@ -2976,6 +2976,8 @@ let smithingStationTier: 1 | 2 | 3 = 2;
 let smithingStationNodeId = '';
 let herbloreCauldronName = 'Alchemy Cauldron';
 let runecraftingAltarName = 'Runic Altar';
+let fletchingBenchName = 'Fletching Bench';
+let craftingBenchName = 'Jeweler & Crafting Bench';
 let nearestSkillNode: ResourceNodeState | null = null;
 let nearestNpc: NpcState | null = null;
 let partySidebarCollapsed = false;
@@ -4749,6 +4751,18 @@ network.subscribe((msg: ServerMessage) => {
       runecraftingAltarName = msg.altarName;
       modalUiState.runecraftingAutoFocusPending = true;
       openGameModal('runecrafting');
+      break;
+
+    case 'fletching_open':
+      fletchingBenchName = msg.benchName;
+      modalUiState.fletchingAutoFocusPending = true;
+      openGameModal('fletching');
+      break;
+
+    case 'crafting_open':
+      craftingBenchName = msg.benchName;
+      modalUiState.craftingAutoFocusPending = true;
+      openGameModal('crafting');
       break;
 
     case 'tool_swap_prompt':
@@ -6638,6 +6652,8 @@ function getModalIconKey(id: ModalId): MenuIconKey {
       return 'spells';
     case 'skills':
     case 'cooking':
+    case 'fletching':
+    case 'crafting':
     case 'herblore':
     case 'runecrafting':
     case 'skilling_vendor':
@@ -6741,6 +6757,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       case 'trade':
         return Math.min(Math.round(portraitBase * 1.24), vw - 24);
       case 'smithing':
+      case 'fletching':
+      case 'crafting':
       case 'cooking':
       case 'herblore':
       case 'runecrafting':
@@ -6771,6 +6789,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       case 'quest_board':
         return Math.min(540, vw - 24);
       case 'smithing':
+      case 'fletching':
+      case 'crafting':
       case 'cooking':
       case 'herblore':
       case 'runecrafting':
@@ -6800,6 +6820,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     case 'quest_board':
       return Math.min(620, vw - 24);
     case 'smithing':
+    case 'fletching':
+    case 'crafting':
     case 'cooking':
     case 'herblore':
     case 'runecrafting':
@@ -7177,6 +7199,8 @@ const NPC_ZONE_CLOSE_MODALS: ModalId[] = [
   'dialogue',
   'quest_complete',
   'smithing',
+  'fletching',
+  'crafting',
   'cooking',
   'herblore',
   'runecrafting'
@@ -7464,11 +7488,11 @@ function openGameModal(id: ModalId, fromNpc = false): void {
         scheduleTutorialArrowSync(true);
       }
     });
-  } else if (id === 'smithing' || id === 'cooking' || id === 'herblore' || id === 'runecrafting') {
+  } else if (id === 'smithing' || id === 'fletching' || id === 'crafting' || id === 'cooking' || id === 'herblore' || id === 'runecrafting') {
     bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
       const target = ev.target as HTMLElement | null;
-      if (target?.closest('[data-smith-tier], [data-smith-slot], [data-select-recipe], [data-herb-cat], [data-craft-bind], [data-cook-bind], #btn-craftable-only, #btn-smith-my-class')) {
+      if (target?.closest('[data-smith-tier], [data-smith-slot], [data-select-recipe], [data-herb-cat], [data-fl-cat], [data-cr-cat], [data-rc-cat], [data-craft-bind], [data-cook-bind], #btn-craftable-only, #btn-smith-my-class')) {
         scheduleTutorialArrowSync(true);
       }
     });
@@ -7765,6 +7789,8 @@ function refreshOpenModalIfChanged(): void {
     has('market') ||
     has('cooking') ||
     has('smithing') ||
+    has('fletching') ||
+    has('crafting') ||
     has('herblore') ||
     has('runecrafting') ||
     has('trade')
@@ -7776,8 +7802,8 @@ function refreshOpenModalIfChanged(): void {
     const eq = selfPlayer.equipment;
     parts.push(
       'eq:' +
-        [eq.weapon, eq.armor, eq.helm, eq.boots, eq.ring, eq.cape, eq.gloves, eq.amulet]
-          .map((it) => (it ? `${it.id}:${it.upgradeLevel}` : ''))
+        [eq.weapon, eq.offhand, eq.ammo, eq.armor, eq.helm, eq.boots, eq.ring, eq.cape, eq.gloves, eq.amulet]
+          .map((it) => (it ? `${it.id}:${it.upgradeLevel}:${it.quantity}` : ''))
           .join(',')
     );
     parts.push('tb:' + JSON.stringify(selfPlayer.toolBelt ?? {}));
@@ -7868,7 +7894,7 @@ function refreshOpenModalIfChanged(): void {
     parts.push('bars:' + (selfPlayer.actionBars ?? []).map((b) => b.join(',')).join('/'));
     parts.push('bn:' + actionBarNames.join(','));
   }
-  if (has('skills') || has('cooking') || has('smithing') || has('herblore') || has('runecrafting') || has('codex')) {
+  if (has('skills') || has('cooking') || has('smithing') || has('fletching') || has('crafting') || has('herblore') || has('runecrafting') || has('codex')) {
     parts.push(
       'sk:' +
         skillsTab +
@@ -7979,6 +8005,8 @@ function buildModalContext(winId: ModalId): ModalContext {
     smithingStationNodeId,
     herbloreCauldronName,
     runecraftingAltarName,
+    fletchingBenchName,
+    craftingBenchName,
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
@@ -8759,6 +8787,8 @@ type LifeSkillBarKey =
   | 'mining'
   | 'cooking'
   | 'smithing'
+  | 'fletching'
+  | 'crafting'
   | 'herblore'
   | 'runecrafting';
 
@@ -8768,6 +8798,8 @@ const LIFE_SKILL_BAR_KEYS: LifeSkillBarKey[] = [
   'mining',
   'cooking',
   'smithing',
+  'fletching',
+  'crafting',
   'herblore',
   'runecrafting'
 ];
@@ -8810,6 +8842,20 @@ const LIFE_SKILL_BAR_META: Record<
     gradient: 'linear-gradient(90deg, #be185d, #f472b6, #fbcfe8)',
     color: '#f9a8d4',
     border: 'rgba(244, 114, 182, 0.55)'
+  },
+  fletching: {
+    label: 'Fletching',
+    iconKey: 'node_fletch',
+    gradient: 'linear-gradient(90deg, #0f766e, #2dd4bf, #99f6e4)',
+    color: '#5eead4',
+    border: 'rgba(45, 212, 191, 0.55)'
+  },
+  crafting: {
+    label: 'Crafting',
+    iconKey: 'node_craft',
+    gradient: 'linear-gradient(90deg, #b45309, #fbbf24, #fef08a)',
+    color: '#fcd34d',
+    border: 'rgba(251, 191, 36, 0.55)'
   },
   herblore: {
     label: 'Herblore',
@@ -9570,7 +9616,11 @@ function updateHud(): void {
               ? 'Brew Potions'
               : bestNode.kind === 'rune_altar'
                 ? 'Attune Runes'
-                : bestNode.kind === 'herb_patch'
+                : bestNode.kind === 'fletching_bench'
+                  ? 'Fletch'
+                  : bestNode.kind === 'crafting_bench'
+                    ? 'Craft'
+                    : bestNode.kind === 'herb_patch'
                   ? `Forage ${bestNode.name.split(' (')[0]}`
                   : bestNode.kind === 'rune_essence_rock'
                     ? 'Harvest Essence'

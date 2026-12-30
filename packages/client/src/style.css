@@ -6342,6 +6342,14 @@ button {
   background: linear-gradient(90deg, rgba(168, 85, 247, 0.78), rgba(196, 181, 253, 0.96));
 }
 
+.woodcut-status-pill.is-fletching.has-craft-progress::after {
+  background: linear-gradient(90deg, rgba(20, 184, 166, 0.78), rgba(94, 234, 212, 0.96));
+}
+
+.woodcut-status-pill.is-crafting.has-craft-progress::after {
+  background: linear-gradient(90deg, rgba(217, 119, 6, 0.78), rgba(252, 211, 77, 0.96));
+}
+
 .woodcut-status-pill.is-mining {
   border-color: rgba(251, 146, 60, 0.6);
 }
@@ -6352,6 +6360,14 @@ button {
 
 .woodcut-status-pill.is-runecrafting {
   border-color: rgba(192, 132, 252, 0.66);
+}
+
+.woodcut-status-pill.is-fletching {
+  border-color: rgba(45, 212, 191, 0.64);
+}
+
+.woodcut-status-pill.is-crafting {
+  border-color: rgba(251, 191, 36, 0.64);
 }
 
 .woodcut-status-pill.is-cooking {
@@ -6376,6 +6392,16 @@ button {
 .woodcut-status-pill.is-runecrafting .wc-pill-tool {
   color: #e9d5ff;
   background: rgba(168, 85, 247, 0.24);
+}
+
+.woodcut-status-pill.is-fletching .wc-pill-tool {
+  color: #99f6e4;
+  background: rgba(20, 184, 166, 0.24);
+}
+
+.woodcut-status-pill.is-crafting .wc-pill-tool {
+  color: #fef08a;
+  background: rgba(217, 119, 6, 0.24);
 }
 
 .woodcut-status-pill.is-cooking .wc-pill-tool {
@@ -6509,6 +6535,14 @@ button {
   border-color: rgba(244, 114, 182, 0.56);
 }
 
+.skilling-haul-tray.is-fletching {
+  border-color: rgba(45, 212, 191, 0.58);
+}
+
+.skilling-haul-tray.is-crafting {
+  border-color: rgba(251, 191, 36, 0.6);
+}
+
 .skilling-haul-tray.is-herblore {
   border-color: rgba(74, 222, 128, 0.56);
 }
@@ -6596,6 +6630,18 @@ button {
   color: #fbcfe8;
   background: rgba(236, 72, 153, 0.2);
   border-color: rgba(244, 114, 182, 0.42);
+}
+
+.haul-pill-badge.is-skill-fletching {
+  color: #99f6e4;
+  background: rgba(20, 184, 166, 0.22);
+  border-color: rgba(45, 212, 191, 0.44);
+}
+
+.haul-pill-badge.is-skill-crafting {
+  color: #fef08a;
+  background: rgba(217, 119, 6, 0.22);
+  border-color: rgba(251, 191, 36, 0.44);
 }
 
 .haul-pill-badge.is-skill-herblore {
@@ -24899,9 +24945,11 @@ button.clog-tile.is-selected {
 }
 
 /* =========================================================================
-   Unified Split Crafting Workbench (Smithing, Cooking, Herblore, Runecrafting)
+   Unified Split Crafting Workbench (Smithing, Fletching, Crafting, Cooking, Herblore, Runecrafting)
    ========================================================================= */
 .rpg-window-smithing,
+.rpg-window-fletching,
+.rpg-window-crafting,
 .rpg-window-cooking,
 .rpg-window-herblore,
 .rpg-window-runecrafting {
@@ -24909,6 +24957,8 @@ button.clog-tile.is-selected {
 }
 
 #game-screen.is-phone-landscape .rpg-window-smithing,
+#game-screen.is-phone-landscape .rpg-window-fletching,
+#game-screen.is-phone-landscape .rpg-window-crafting,
 #game-screen.is-phone-landscape .rpg-window-cooking,
 #game-screen.is-phone-landscape .rpg-window-herblore,
 #game-screen.is-phone-landscape .rpg-window-runecrafting {
@@ -24916,6 +24966,8 @@ button.clog-tile.is-selected {
 }
 
 .rpg-window-smithing .rpg-window-scroll,
+.rpg-window-fletching .rpg-window-scroll,
+.rpg-window-crafting .rpg-window-scroll,
 .rpg-window-cooking .rpg-window-scroll,
 .rpg-window-herblore .rpg-window-scroll,
 .rpg-window-runecrafting .rpg-window-scroll {
@@ -24925,6 +24977,8 @@ button.clog-tile.is-selected {
 }
 
 .rpg-window-smithing .rpg-window-scroll > .rpg-window-body.modal-body,
+.rpg-window-fletching .rpg-window-scroll > .rpg-window-body.modal-body,
+.rpg-window-crafting .rpg-window-scroll > .rpg-window-body.modal-body,
 .rpg-window-cooking .rpg-window-scroll > .rpg-window-body.modal-body,
 .rpg-window-herblore .rpg-window-scroll > .rpg-window-body.modal-body,
 .rpg-window-runecrafting .rpg-window-scroll > .rpg-window-body.modal-body {

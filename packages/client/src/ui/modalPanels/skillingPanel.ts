@@ -16,6 +16,7 @@ import {
   COOKING_STATION_TIERS,
   CORE_STAT_KEYS,
   CORE_STAT_META,
+  CRAFTING_RECIPES,
   DAILY_BOUNTY_BONUS_REWARD,
   DAMAGE_SKIN_LIST,
   EMOTE_LIST,
@@ -23,8 +24,12 @@ import {
   evaluateDiaryProgress,
   FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
+  FLETCHING_RECIPES,
+  getCraftingRecipeDurationMs,
+  getFletchingRecipeDurationMs,
   getHerbloreRecipeDurationMs,
   getRunecraftingRecipeDurationMs,
+  getSkillMilestoneSummary,
   getSmithingCraftDiscipline,
   getSmithingRecipeDurationMs,
   getSmithingRecipeStationReq,
@@ -220,10 +225,15 @@ import {
 import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from '../pixelIcons';
 import {
   chooseSmartCookingRecipeId,
+  chooseSmartCraftingRecipeId,
+  chooseSmartFletchingRecipeId,
   chooseSmartHerbloreRecipeId,
   chooseSmartRunecraftingRecipeId,
   chooseSmartSmithingFocus,
+  classifyCraftingRecipe,
+  classifyFletchingRecipe,
   classifyHerbloreRecipe,
+  classifyRunecraftingRecipe,
   evaluateSmithingRecipes,
   getRecipeMaxCraftable,
   renderCompactRecipeRow,
@@ -232,7 +242,10 @@ import {
   SMITHING_TIER_TABS,
   sortEvaluatedSmithingRecipes,
   sortGenericRecipes,
+  type CraftingCategoryFilter,
+  type FletchingCategoryFilter,
   type HerbloreCategoryFilter,
+  type RunecraftingCategoryFilter,
   type SmithingSlotFilter,
   type SmithingTierTab
 } from '../craftingWorkbench';
@@ -289,7 +302,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
   const tabBarHtml = `
     <div class="talents-tabs" role="tablist">
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'skills' ? ' active' : ''}" data-skills-tab="skills" id="tab-skills-main">
-        Skills (12)
+        Skills (14)
       </button>
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'collection' ? ' active' : ''}" data-skills-tab="collection" id="tab-skills-collection">
         C-Log (${clogSummary.discovered}/${clogSummary.total})
@@ -361,6 +374,12 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       }
       for (const r of SMITHING_RECIPES) {
         if (r.outputTemplateId === entryId) sources.push(`Smithing Lv.${r.reqLevel}`);
+      }
+      for (const r of FLETCHING_RECIPES) {
+        if (r.outputTemplateId === entryId) sources.push(`Fletching Lv.${r.reqLevel}`);
+      }
+      for (const r of CRAFTING_RECIPES) {
+        if (r.outputTemplateId === entryId) sources.push(`Crafting Lv.${r.reqLevel}`);
       }
       for (const r of COOKING_RECIPES) {
         if (r.outputTemplateId === entryId) sources.push(`Cooking Lv.${r.reqLevel}`);
@@ -799,8 +818,26 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         icon: 'mithril_bar',
         color: '#f472b6',
         skill: player.skills.smithing,
-        subtitle: 'Smelt mined ores & forge Mithril weapons, armor, Warding Charms & Scrolls at Ironpeak Anvil',
+        subtitle: 'Smelt mined ores & forge Knight plate/blades, metal tools, Arrowheads & cross-class forged gear',
         unlockNote: `${SMITHING_RECIPES.filter((r) => player.skills.smithing.level >= r.reqLevel).length} / ${SMITHING_RECIPES.length} recipes unlocked`
+      },
+      {
+        key: 'fletching',
+        name: 'Fletching',
+        icon: 'ashwood_bow',
+        color: '#2dd4bf',
+        skill: player.skills.fletching ?? { level: 1, xp: 0, xpToNext: 55 },
+        subtitle: 'Carve bows, feathered Arrows, Quivers, Staff Blanks, Hardwood Shields & War-Grips at Fletching Benches',
+        unlockNote: `${FLETCHING_RECIPES.filter((r) => (player.skills.fletching?.level ?? 1) >= r.reqLevel).length} / ${FLETCHING_RECIPES.length} recipes unlocked`
+      },
+      {
+        key: 'crafting',
+        name: 'Crafting',
+        icon: 'ruby_vanguard_ring',
+        color: '#fbbf24',
+        skill: player.skills.crafting ?? { level: 1, xp: 0, xpToNext: 55 },
+        subtitle: 'Cut raw Mining gems into Rings & Necklaces for all classes, plus Ranger leather & Wizard robes',
+        unlockNote: `${CRAFTING_RECIPES.filter((r) => (player.skills.crafting?.level ?? 1) >= r.reqLevel).length} / ${CRAFTING_RECIPES.length} recipes unlocked`
       },
       {
         key: 'herblore',
@@ -819,8 +856,8 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         icon: 'waystone_rune',
         color: '#a78bfa',
         skill: player.skills.runecrafting ?? { level: 1, xp: 0, xpToNext: 100 },
-        subtitle: 'Harvest Rune Essence Monoliths & attune Waystone, Combat & Aegis Ward Runes at Runic Altars',
-        unlockNote: `${RUNECRAFTING_RECIPES.filter((r) => (player.skills.runecrafting?.level ?? 1) >= r.reqLevel).length} / ${RUNECRAFTING_RECIPES.length} runes unlocked`
+        subtitle: 'Harvest Rune Essence & attune Spell Runes, Wizard Staves, Grimoires, Scrolls & Ward Shields at Runic Altars',
+        unlockNote: `${RUNECRAFTING_RECIPES.filter((r) => (player.skills.runecrafting?.level ?? 1) >= r.reqLevel).length} / ${RUNECRAFTING_RECIPES.length} runes & imbues unlocked`
       },
       {
         key: 'slayer',
@@ -867,6 +904,19 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         shortName: c.name
       }))
     ];
+
+    const formatMilestonePillHtml = (key: SkillGuideKey, level: number): string => {
+      const m = getSkillMilestoneSummary(key, level);
+      if (!m) return '';
+      if (m.current) {
+        const nextBit = m.next ? ` • Next Lv.${m.next.level}` : ' • MAX';
+        return `<div class="skill-milestone-line" style="color:#fde68a; font-size:0.72rem; margin-top:2px;">✦ <strong>${esc(m.title)}:</strong> ${esc(m.current.label)}<span style="color:var(--ink-muted);">${nextBit}</span></div>`;
+      }
+      if (m.next) {
+        return `<div class="skill-milestone-line" style="color:var(--ink-muted); font-size:0.71rem; margin-top:2px;">✧ <strong>${esc(m.title)}</strong> unlocks at Lv.${m.next.level} (${esc(m.next.label)})</div>`;
+      }
+      return '';
+    };
 
     const openSkillGuideTooltip = (skillKey: SkillGuideKey, anchorEl: HTMLElement): void => {
       const skillMeta = allSkills.find((s) => s.key === skillKey);
@@ -951,6 +1001,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
             <div class="skill-xp-fill" style="width:${curLv >= MAX_SKILL_LEVEL ? 100 : pct}%; background:${guide.color};"></div>
           </div>
           <div class="skill-guide-summary">${esc(guide.summary)}</div>
+          ${formatMilestonePillHtml(skillKey, curLv)}
           ${skillMeta.subtitle ? `<div class="skill-guide-status-line">${esc(skillMeta.subtitle)}</div>` : ''}
           <div class="skill-guide-cats" role="tablist" aria-label="${esc(guide.name)} Unlock Categories">
             ${catTabsHtml}
@@ -1021,7 +1072,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
 
       container.innerHTML = `
         ${tabBarHtml}
-        <div class="compact-inspector-hint">Tap any skill tile (cap <strong>Lv.${MAX_SKILL_LEVEL}</strong> across 10 Regions) to open its unlock guide!</div>
+        <div class="compact-inspector-hint">Tap any skill tile (cap <strong>Lv.${MAX_SKILL_LEVEL}</strong> across 10 Regions) to inspect unlocks &amp; permanent milestone boosts!</div>
         <div class="compact-skill-grid">${tilesHtml}</div>
       `;
     } else {
@@ -1060,6 +1111,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
               <div class="skill-xp-track">
                 <div class="skill-xp-fill" style="width:${pct}%; background:${color};"></div>
               </div>
+              ${formatMilestonePillHtml(key, sk.level)}
               ${sub ? `<div class="item-stats-line">${esc(sub)}</div>` : ''}
               ${unlock ? `<div class="skill-unlock-note">${esc(unlock)}</div>` : ''}
             </div>
@@ -1069,10 +1121,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       container.innerHTML = `
         ${tabBarHtml}
         <div class="skills-guide-banner">
-          <strong>Tip:</strong> Tap any skill below (e.g. <strong>Fishing</strong>, <strong>Woodcutting</strong>, <strong>Mining</strong>) to pop open its <strong>Level Unlock Guide</strong> right beside it!
+          <strong>Tip:</strong> Tap any skill below to inspect its <strong>Level Unlock Guide</strong> and permanent <strong>Milestone Boosts</strong> (Lv.10–200)!
         </div>
         <div>
-          <h3 class="section-heading">Life Skills (Gathering, Cooking &amp; Smithing)</h3>
+          <h3 class="section-heading">Life &amp; Artisan Skills (Gathering, Fletching, Crafting &amp; Magic)</h3>
           <div class="skills-list">
             ${lifeCards.map((c) => renderSkillRow(c.key, c.name, c.icon, c.color, c.skill, c.subtitle, c.unlockNote)).join('')}
           </div>
@@ -1932,9 +1984,13 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     (rec) => rcSk.level >= rec.reqLevel && getRecipeMaxCraftable(player, rec.ingredients) >= 1
   ).length;
 
+  const catFilter = modalUiState.runecraftingCategoryFilter;
+  const byCat =
+    catFilter === 'all' ? sortedAll : sortedAll.filter((rec) => classifyRunecraftingRecipe(rec) === catFilter);
+
   const visible = modalUiState.craftingOnlyCraftable
-    ? sortedAll.filter((rec) => rcSk.level >= rec.reqLevel && getRecipeMaxCraftable(player, rec.ingredients) >= 1)
-    : sortedAll;
+    ? byCat.filter((rec) => rcSk.level >= rec.reqLevel && getRecipeMaxCraftable(player, rec.ingredients) >= 1)
+    : byCat;
 
   const selectedRec = visible.find((r) => r.id === modalUiState.runecraftingSelectedRecipeId) ?? visible[0] ?? null;
   modalUiState.runecraftingSelectedRecipeId = selectedRec?.id ?? null;
@@ -1943,13 +1999,29 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     iconKey: 'node_rune',
     stationName: ctx.runecraftingAltarName || 'Runic Altar',
     stationColor: '#c4b5fd',
-    tierTooltip: 'Harvest Rune Essence Monoliths across Ironpeak, Ruins, Dunes, Frostpeak & Caldera to attune Runes.',
+    tierTooltip: 'Harvest Rune Essence Monoliths across Ironpeak, Ruins, Dunes, Frostpeak & Caldera to attune Spell Runes, Staves, Tomes & Wards.',
     skillLabel: 'Runecraft',
     skillLevel: rcSk.level,
     skillXp: rcSk.xp,
     skillXpToNext: rcSk.xpToNext,
     xpBarColor: '#a78bfa'
   });
+
+  const rcTabs: Array<{ id: RunecraftingCategoryFilter; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'spell_runes', label: 'Spell Runes' },
+    { id: 'staves', label: 'Staves & Tomes' },
+    { id: 'wards', label: 'Wards & Scrolls' }
+  ];
+  const catChipsHtml = rcTabs
+    .map((t) => {
+      const count =
+        t.id === 'all'
+          ? sortedAll.length
+          : sortedAll.filter((r) => classifyRunecraftingRecipe(r) === t.id).length;
+      return `<button type="button" class="craft-chip${catFilter === t.id ? ' active' : ''}" data-rc-cat="${t.id}">${t.label} (${count})</button>`;
+    })
+    .join('');
 
   const rowsHtml =
     visible.length > 0
@@ -1969,16 +2041,17 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
               levelUnlocked: rcSk.level >= rec.reqLevel,
               stationOk: true,
               maxCraft: getRecipeMaxCraftable(player, rec.ingredients),
-              selected: selectedRec?.id === rec.id
+              selected: selectedRec?.id === rec.id,
+              viewerClassId: player.classId
             });
           })
           .join('')
       : `<div class="craft-empty-pane">
-           <p>No runes are craftable with your current Essence.</p>
+           <p>No runes or imbues match this filter with your current materials.</p>
            <button type="button" class="btn-secondary btn-xs" id="btn-craft-reset-filters">Show All Runes</button>
          </div>`;
 
-  let inspectorHtml = `<div class="craft-empty-pane"><p>Select a rune on the left to inspect essence and attune.</p></div>`;
+  let inspectorHtml = `<div class="craft-empty-pane"><p>Select a recipe on the left to inspect essence and attune.</p></div>`;
   if (selectedRec) {
     const outTpl = ITEM_TEMPLATES[selectedRec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
@@ -1994,13 +2067,21 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     );
     const rcSec = (effRcMs / 1000).toFixed(1).replace(/\.0$/, '');
     const batchMax = Math.min(MAX_STATION_CRAFT_BATCH, maxCraft);
+    const statsText = outTpl?.kind === 'equipment' && outTpl.baseStats ? formatStats(outTpl.baseStats) : '';
+    const roleTag = outTpl?.isSpellRune
+      ? 'Spell Catalyst'
+      : outTpl?.kind === 'equipment' && outTpl.slot
+        ? SLOT_LABELS[outTpl.slot]
+        : 'Use from Bag';
+    const clsMeta = outTpl ? getItemClassBadgeMeta(outTpl) : null;
 
     const metaPillsHtml = `
       <span class="craft-meta-pill" style="color:${unlocked ? '#c084fc' : 'var(--ink-muted)'}">
         ${unlocked ? `Lv.${selectedRec.reqLevel}` : `Req Lv.${selectedRec.reqLevel}`}
       </span>
       <span class="craft-meta-pill">${rcSec}s/ea • +${selectedRec.xp} XP</span>
-      <span class="craft-meta-pill" style="color:#c4b5fd;">Use from Bag</span>
+      <span class="craft-meta-pill" style="color:#c4b5fd;">${esc(roleTag)}</span>
+      ${outTpl?.kind === 'equipment' ? renderItemClassBadge(outTpl, player) : ''}
     `;
 
     const actionsHtml = `
@@ -2025,8 +2106,9 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
       qtySuffix,
       rarity,
       ownedOut,
+      viewerClassId: player.classId,
       metaPillsHtml,
-      summary: selectedRec.summary,
+      summary: statsText ? `${statsText} — ${selectedRec.summary}` : selectedRec.summary,
       ingredientsHtml: renderCraftIngredientChips(player, selectedRec.ingredients),
       actionsHtml
     });
@@ -2036,7 +2118,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     <div class="craft-workbench">
       ${headerHtml}
       <div class="craft-subfilter-bar">
-        <span class="craft-filter-hint">Runes (${visible.length}/${RUNECRAFTING_RECIPES.length})${readyCount > 0 ? ` • <strong style="color:#c4b5fd;">${readyCount} Ready</strong>` : ''}</span>
+        <div class="craft-subfilter-left">${catChipsHtml}</div>
         <div class="craft-subfilter-right">
           <button type="button" class="craft-chip${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Can Attune${readyCount > 0 ? ` (${readyCount})` : ''}</button>
         </div>
@@ -2051,6 +2133,13 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
   const listEl = container.querySelector<HTMLElement>('.craft-bench-list');
   if (listEl) listEl.scrollTop = prevListScroll;
 
+  container.querySelectorAll<HTMLButtonElement>('[data-rc-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.runecraftingCategoryFilter = (btn.dataset.rcCat as RunecraftingCategoryFilter) ?? 'all';
+      renderRunecrafting(container, ctx);
+    });
+  });
+
   container.querySelector<HTMLButtonElement>('#btn-craftable-only')?.addEventListener('click', () => {
     modalUiState.craftingOnlyCraftable = !modalUiState.craftingOnlyCraftable;
     renderRunecrafting(container, ctx);
@@ -2058,6 +2147,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
 
   container.querySelector<HTMLButtonElement>('#btn-craft-reset-filters')?.addEventListener('click', () => {
     modalUiState.craftingOnlyCraftable = false;
+    modalUiState.runecraftingCategoryFilter = 'all';
     renderRunecrafting(container, ctx);
   });
 
@@ -2084,6 +2174,413 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
         const next = toggleQuickConsumableSlot(getQuickConsumableSlots(player), idx, tplId);
         ctx.send({ type: 'set_quick_consumables', slots: next });
       }
+    });
+  });
+}
+
+export function renderFletching(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const flSk = player.skills.fletching ?? { level: 1, xp: 0, xpToNext: 55 };
+
+  const prevListScroll = container.querySelector<HTMLElement>('.craft-bench-list')?.scrollTop ?? 0;
+
+  if (modalUiState.fletchingAutoFocusPending) {
+    modalUiState.fletchingSelectedRecipeId = chooseSmartFletchingRecipeId(player);
+    modalUiState.fletchingAutoFocusPending = false;
+  }
+
+  const sortedAll = sortGenericRecipes(
+    FLETCHING_RECIPES,
+    (rec) => flSk.level >= rec.reqLevel,
+    (rec) => getRecipeMaxCraftable(player, rec.ingredients),
+    (rec) => rec.reqLevel
+  );
+
+  const readyCount = sortedAll.filter(
+    (rec) => flSk.level >= rec.reqLevel && getRecipeMaxCraftable(player, rec.ingredients) >= 1
+  ).length;
+
+  const catFilter = modalUiState.fletchingCategoryFilter;
+  const byCat =
+    catFilter === 'all' ? sortedAll : sortedAll.filter((rec) => classifyFletchingRecipe(rec) === catFilter);
+
+  const visible = modalUiState.craftingOnlyCraftable
+    ? byCat.filter((rec) => flSk.level >= rec.reqLevel && getRecipeMaxCraftable(player, rec.ingredients) >= 1)
+    : byCat;
+
+  const selectedRec = visible.find((r) => r.id === modalUiState.fletchingSelectedRecipeId) ?? visible[0] ?? null;
+  modalUiState.fletchingSelectedRecipeId = selectedRec?.id ?? null;
+
+  const headerHtml = renderCompactStationBar({
+    iconKey: 'node_fletch',
+    stationName: ctx.fletchingBenchName || 'Fletching Bench',
+    stationColor: '#5eead4',
+    tierTooltip: 'Carve timber logs into Arrow Shafts, feathered Arrows, Bows, Quivers, Carved Staff Blanks, Hardwood Shields & War-Grips.',
+    skillLabel: 'Fletching',
+    skillLevel: flSk.level,
+    skillXp: flSk.xp,
+    skillXpToNext: flSk.xpToNext,
+    xpBarColor: '#2dd4bf'
+  });
+
+  const tabs: Array<{ id: FletchingCategoryFilter; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'arrows', label: 'Arrows' },
+    { id: 'bows', label: 'Bows' },
+    { id: 'quivers', label: 'Quivers' },
+    { id: 'staves', label: 'Staves' },
+    { id: 'gear', label: 'Shields & Tools' }
+  ];
+  const catChipsHtml = tabs
+    .map((t) => {
+      const count =
+        t.id === 'all'
+          ? sortedAll.length
+          : sortedAll.filter((r) => classifyFletchingRecipe(r) === t.id).length;
+      return `<button type="button" class="craft-chip${catFilter === t.id ? ' active' : ''}" data-fl-cat="${t.id}">${t.label} (${count})</button>`;
+    })
+    .join('');
+
+  const rowsHtml =
+    visible.length > 0
+      ? visible
+          .map((rec) => {
+            const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+            const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+            const qtySuffix = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
+            return renderCompactRecipeRow({
+              recipeId: rec.id,
+              outputTemplateId: rec.outputTemplateId,
+              name: outTpl?.name ?? rec.outputTemplateId,
+              qtySuffix,
+              rarity,
+              subLabel: `Lv.${rec.reqLevel} • +${rec.xp} XP`,
+              reqLevel: rec.reqLevel,
+              levelUnlocked: flSk.level >= rec.reqLevel,
+              stationOk: true,
+              maxCraft: getRecipeMaxCraftable(player, rec.ingredients),
+              selected: selectedRec?.id === rec.id,
+              viewerClassId: player.classId
+            });
+          })
+          .join('')
+      : `<div class="craft-empty-pane">
+           <p>No fletching recipes match this filter with your current timber &amp; materials.</p>
+           <button type="button" class="btn-secondary btn-xs" id="btn-craft-reset-filters">Show All Recipes</button>
+         </div>`;
+
+  let inspectorHtml = `<div class="craft-empty-pane"><p>Select a recipe on the left to inspect timber and fletch.</p></div>`;
+  if (selectedRec) {
+    const outTpl = ITEM_TEMPLATES[selectedRec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const unlocked = flSk.level >= selectedRec.reqLevel;
+    const maxCraft = getRecipeMaxCraftable(player, selectedRec.ingredients);
+    const ownedOut = getConsumableQuantity(player, selectedRec.outputTemplateId);
+    const canCraft = unlocked && maxCraft >= 1;
+    const qtySuffix = selectedRec.outputQuantity && selectedRec.outputQuantity > 1 ? ` ×${selectedRec.outputQuantity}` : '';
+    const effMs = computeStationCraftDurationMs(
+      getFletchingRecipeDurationMs(selectedRec),
+      flSk.level,
+      selectedRec.reqLevel
+    );
+    const sec = (effMs / 1000).toFixed(1).replace(/\.0$/, '');
+    const batchMax = Math.min(MAX_STATION_CRAFT_BATCH, maxCraft);
+    const statsText = outTpl?.kind === 'equipment' && outTpl.baseStats ? formatStats(outTpl.baseStats) : '';
+    const slotTag = outTpl?.slot ? SLOT_LABELS[outTpl.slot] : outTpl?.kind === 'tool' ? 'Skilling Tool' : 'Component';
+    const clsMeta = outTpl ? getItemClassBadgeMeta(outTpl) : null;
+
+    const metaPillsHtml = `
+      <span class="craft-meta-pill" style="color:${unlocked ? '#5eead4' : 'var(--ink-muted)'}">
+        ${unlocked ? `Lv.${selectedRec.reqLevel}` : `Req Lv.${selectedRec.reqLevel}`}
+      </span>
+      <span class="craft-meta-pill">${sec}s/ea • +${selectedRec.xp} XP</span>
+      <span class="craft-meta-pill" style="color:#5eead4;">${esc(slotTag)}</span>
+      ${outTpl?.kind === 'equipment' ? renderItemClassBadge(outTpl, player) : ''}
+    `;
+
+    const actionsHtml = `
+      <div class="craft-action-row">
+        <button type="button" class="btn-primary btn-xs" data-fletch-rec="${selectedRec.id}:1" ${canCraft ? '' : 'disabled'}>Fletch 1</button>
+        ${
+          maxCraft >= 5
+            ? `<button type="button" class="btn-secondary btn-xs" data-fletch-rec="${selectedRec.id}:5" ${canCraft ? '' : 'disabled'}>×5</button>`
+            : ''
+        }
+        ${
+          maxCraft > 1 && batchMax !== 5
+            ? `<button type="button" class="btn-secondary btn-xs" data-fletch-rec="${selectedRec.id}:${batchMax}" ${canCraft ? '' : 'disabled'}>All (${batchMax})</button>`
+            : ''
+        }
+      </div>
+    `;
+
+    inspectorHtml = renderCraftInspector({
+      outputTemplateId: selectedRec.outputTemplateId,
+      name: outTpl?.name ?? selectedRec.outputTemplateId,
+      qtySuffix,
+      rarity,
+      ownedOut,
+      viewerClassId: player.classId,
+      metaPillsHtml,
+      summary: statsText ? `${statsText} — ${selectedRec.summary}` : selectedRec.summary,
+      ingredientsHtml: renderCraftIngredientChips(player, selectedRec.ingredients),
+      actionsHtml
+    });
+  }
+
+  container.innerHTML = `
+    <div class="craft-workbench">
+      ${headerHtml}
+      <div class="craft-subfilter-bar">
+        <div class="craft-subfilter-left">${catChipsHtml}</div>
+        <div class="craft-subfilter-right">
+          <button type="button" class="craft-chip${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Can Fletch${readyCount > 0 ? ` (${readyCount})` : ''}</button>
+        </div>
+      </div>
+      <div class="craft-bench-split">
+        <div class="craft-bench-list">${rowsHtml}</div>
+        <div class="craft-bench-inspector">${inspectorHtml}</div>
+      </div>
+    </div>
+  `;
+
+  const listEl = container.querySelector<HTMLElement>('.craft-bench-list');
+  if (listEl) listEl.scrollTop = prevListScroll;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-fl-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.fletchingCategoryFilter = (btn.dataset.flCat as FletchingCategoryFilter) ?? 'all';
+      renderFletching(container, ctx);
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-craftable-only')?.addEventListener('click', () => {
+    modalUiState.craftingOnlyCraftable = !modalUiState.craftingOnlyCraftable;
+    renderFletching(container, ctx);
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-craft-reset-filters')?.addEventListener('click', () => {
+    modalUiState.craftingOnlyCraftable = false;
+    modalUiState.fletchingCategoryFilter = 'all';
+    renderFletching(container, ctx);
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-select-recipe]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.fletchingSelectedRecipeId = btn.dataset.selectRecipe ?? null;
+      renderFletching(container, ctx);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-fletch-rec]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.fletchRec!.split(':');
+      ctx.send({ type: 'fletch_recipe', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
+    });
+  });
+}
+
+export function renderCrafting(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const crSk = player.skills.crafting ?? { level: 1, xp: 0, xpToNext: 55 };
+
+  const prevListScroll = container.querySelector<HTMLElement>('.craft-bench-list')?.scrollTop ?? 0;
+
+  if (modalUiState.craftingAutoFocusPending) {
+    modalUiState.craftingSelectedRecipeId = chooseSmartCraftingRecipeId(player);
+    modalUiState.craftingAutoFocusPending = false;
+  }
+
+  const sortedAll = sortGenericRecipes(
+    CRAFTING_RECIPES,
+    (rec) => crSk.level >= rec.reqLevel,
+    (rec) => getRecipeMaxCraftable(player, rec.ingredients),
+    (rec) => rec.reqLevel
+  );
+
+  const readyCount = sortedAll.filter(
+    (rec) => crSk.level >= rec.reqLevel && getRecipeMaxCraftable(player, rec.ingredients) >= 1
+  ).length;
+
+  const catFilter = modalUiState.craftingCategoryFilter;
+  const byCat =
+    catFilter === 'all' ? sortedAll : sortedAll.filter((rec) => classifyCraftingRecipe(rec) === catFilter);
+
+  const visible = modalUiState.craftingOnlyCraftable
+    ? byCat.filter((rec) => crSk.level >= rec.reqLevel && getRecipeMaxCraftable(player, rec.ingredients) >= 1)
+    : byCat;
+
+  const selectedRec = visible.find((r) => r.id === modalUiState.craftingSelectedRecipeId) ?? visible[0] ?? null;
+  modalUiState.craftingSelectedRecipeId = selectedRec?.id ?? null;
+
+  const crMilestone = getSkillMilestoneSummary('crafting', crSk.level);
+  const headerHtml = renderCompactStationBar({
+    iconKey: 'node_craft',
+    stationName: ctx.craftingBenchName || 'Jeweler & Crafting Bench',
+    stationColor: '#fcd34d',
+    bonusBadge: crMilestone?.current ? crMilestone.current.label : undefined,
+    tierTooltip: 'Cut raw Mining gems into Rings & Necklaces usable by every class, plus stitch Ranger leather & weave Wizard robes.',
+    skillLabel: 'Crafting',
+    skillLevel: crSk.level,
+    skillXp: crSk.xp,
+    skillXpToNext: crSk.xpToNext,
+    xpBarColor: '#fbbf24'
+  });
+
+  const tabs: Array<{ id: CraftingCategoryFilter; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'gems', label: 'Cut Gems' },
+    { id: 'jewelry', label: 'Rings & Amulets' },
+    { id: 'leather', label: 'Leather' },
+    { id: 'robes', label: 'Robes & Cloaks' }
+  ];
+  const catChipsHtml = tabs
+    .map((t) => {
+      const count =
+        t.id === 'all'
+          ? sortedAll.length
+          : sortedAll.filter((r) => classifyCraftingRecipe(r) === t.id).length;
+      return `<button type="button" class="craft-chip${catFilter === t.id ? ' active' : ''}" data-cr-cat="${t.id}">${t.label} (${count})</button>`;
+    })
+    .join('');
+
+  const rowsHtml =
+    visible.length > 0
+      ? visible
+          .map((rec) => {
+            const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+            const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+            const qtySuffix = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
+            return renderCompactRecipeRow({
+              recipeId: rec.id,
+              outputTemplateId: rec.outputTemplateId,
+              name: outTpl?.name ?? rec.outputTemplateId,
+              qtySuffix,
+              rarity,
+              subLabel: `Lv.${rec.reqLevel} • +${rec.xp} XP`,
+              reqLevel: rec.reqLevel,
+              levelUnlocked: crSk.level >= rec.reqLevel,
+              stationOk: true,
+              maxCraft: getRecipeMaxCraftable(player, rec.ingredients),
+              selected: selectedRec?.id === rec.id,
+              viewerClassId: player.classId
+            });
+          })
+          .join('')
+      : `<div class="craft-empty-pane">
+           <p>No crafting recipes match this filter with your current gems, hides, or bars.</p>
+           <button type="button" class="btn-secondary btn-xs" id="btn-craft-reset-filters">Show All Recipes</button>
+         </div>`;
+
+  let inspectorHtml = `<div class="craft-empty-pane"><p>Select a gem, ring, necklace, leather, or robe on the left to inspect and craft.</p></div>`;
+  if (selectedRec) {
+    const outTpl = ITEM_TEMPLATES[selectedRec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const unlocked = crSk.level >= selectedRec.reqLevel;
+    const maxCraft = getRecipeMaxCraftable(player, selectedRec.ingredients);
+    const ownedOut = getConsumableQuantity(player, selectedRec.outputTemplateId);
+    const canCraft = unlocked && maxCraft >= 1;
+    const qtySuffix = selectedRec.outputQuantity && selectedRec.outputQuantity > 1 ? ` ×${selectedRec.outputQuantity}` : '';
+    const effMs = computeStationCraftDurationMs(
+      getCraftingRecipeDurationMs(selectedRec),
+      crSk.level,
+      selectedRec.reqLevel
+    );
+    const sec = (effMs / 1000).toFixed(1).replace(/\.0$/, '');
+    const batchMax = Math.min(MAX_STATION_CRAFT_BATCH, maxCraft);
+    const statsText = outTpl?.kind === 'equipment' && outTpl.baseStats ? formatStats(outTpl.baseStats) : '';
+    const slotTag = outTpl?.slot ? SLOT_LABELS[outTpl.slot] : 'Cut Gem';
+    const clsMeta = outTpl ? getItemClassBadgeMeta(outTpl) : null;
+
+    const metaPillsHtml = `
+      <span class="craft-meta-pill" style="color:${unlocked ? '#fcd34d' : 'var(--ink-muted)'}">
+        ${unlocked ? `Lv.${selectedRec.reqLevel}` : `Req Lv.${selectedRec.reqLevel}`}
+      </span>
+      <span class="craft-meta-pill">${sec}s/ea • +${selectedRec.xp} XP</span>
+      <span class="craft-meta-pill" style="color:#fcd34d;">${esc(slotTag)}</span>
+      ${outTpl?.kind === 'equipment' ? renderItemClassBadge(outTpl, player) : ''}
+    `;
+
+    const actionsHtml = `
+      <div class="craft-action-row">
+        <button type="button" class="btn-primary btn-xs" data-craft-item-rec="${selectedRec.id}:1" ${canCraft ? '' : 'disabled'}>Craft 1</button>
+        ${
+          maxCraft >= 5
+            ? `<button type="button" class="btn-secondary btn-xs" data-craft-item-rec="${selectedRec.id}:5" ${canCraft ? '' : 'disabled'}>×5</button>`
+            : ''
+        }
+        ${
+          maxCraft > 1 && batchMax !== 5
+            ? `<button type="button" class="btn-secondary btn-xs" data-craft-item-rec="${selectedRec.id}:${batchMax}" ${canCraft ? '' : 'disabled'}>All (${batchMax})</button>`
+            : ''
+        }
+      </div>
+    `;
+
+    inspectorHtml = renderCraftInspector({
+      outputTemplateId: selectedRec.outputTemplateId,
+      name: outTpl?.name ?? selectedRec.outputTemplateId,
+      qtySuffix,
+      rarity,
+      ownedOut,
+      viewerClassId: player.classId,
+      metaPillsHtml,
+      summary: statsText ? `${statsText} — ${selectedRec.summary}` : selectedRec.summary,
+      ingredientsHtml: renderCraftIngredientChips(player, selectedRec.ingredients),
+      actionsHtml
+    });
+  }
+
+  container.innerHTML = `
+    <div class="craft-workbench">
+      ${headerHtml}
+      <div class="craft-subfilter-bar">
+        <div class="craft-subfilter-left">${catChipsHtml}</div>
+        <div class="craft-subfilter-right">
+          <button type="button" class="craft-chip${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Can Craft${readyCount > 0 ? ` (${readyCount})` : ''}</button>
+        </div>
+      </div>
+      <div class="craft-bench-split">
+        <div class="craft-bench-list">${rowsHtml}</div>
+        <div class="craft-bench-inspector">${inspectorHtml}</div>
+      </div>
+    </div>
+  `;
+
+  const listEl = container.querySelector<HTMLElement>('.craft-bench-list');
+  if (listEl) listEl.scrollTop = prevListScroll;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-cr-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.craftingCategoryFilter = (btn.dataset.crCat as CraftingCategoryFilter) ?? 'all';
+      renderCrafting(container, ctx);
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-craftable-only')?.addEventListener('click', () => {
+    modalUiState.craftingOnlyCraftable = !modalUiState.craftingOnlyCraftable;
+    renderCrafting(container, ctx);
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-craft-reset-filters')?.addEventListener('click', () => {
+    modalUiState.craftingOnlyCraftable = false;
+    modalUiState.craftingCategoryFilter = 'all';
+    renderCrafting(container, ctx);
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-select-recipe]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.craftingSelectedRecipeId = btn.dataset.selectRecipe ?? null;
+      renderCrafting(container, ctx);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-craft-item-rec]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.craftItemRec!.split(':');
+      ctx.send({ type: 'craft_item_recipe', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 }
