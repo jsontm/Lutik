@@ -2170,7 +2170,7 @@ export class GameWorld {
         this.handleUnequipSlot(sp, msg.slot, nowMs);
         return;
       case 'sell_item':
-        this.handleSellItem(sp, msg.itemId, nowMs);
+        this.handleSellItem(sp, msg.itemId, nowMs, msg.quantity);
         return;
       case 'drop_item':
         this.handleDropItem(sp, msg.itemId, msg.quantity, nowMs);
@@ -8189,7 +8189,12 @@ export class GameWorld {
     return true;
   }
 
-  private handleSellItem(sp: ServerPlayer, itemId: string, nowMs = Date.now()): void {
+  private handleSellItem(
+    sp: ServerPlayer,
+    itemId: string,
+    nowMs = Date.now(),
+    rawQuantity?: number
+  ): void {
     if (!this.requireNearShopNpc(sp)) return;
     if (this.isQuestInventoryItemId(sp.state, itemId)) {
       sp.send({
@@ -8218,28 +8223,33 @@ export class GameWorld {
       });
       return;
     }
+    const reqQty =
+      typeof rawQuantity === 'number' && Number.isFinite(rawQuantity) ? Math.floor(rawQuantity) : 1;
+    const sellQty = Math.max(1, Math.min(item.quantity, reqQty));
     const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
     const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
-    const value = Math.max(1, Math.round(baseVal * diaryMult));
-    const soldCopy: ItemInstance = { ...structuredClone(item), quantity: 1 };
-    if (item.quantity > 1) {
-      item.quantity -= 1;
+    const unitValue = Math.max(1, Math.round(baseVal * diaryMult));
+    const totalValue = unitValue * sellQty;
+    const soldCopy: ItemInstance = { ...structuredClone(item), quantity: sellQty };
+    if (item.quantity > sellQty) {
+      item.quantity -= sellQty;
     } else {
       sp.state.inventory.splice(idx, 1);
     }
-    this.recordBuybackItem(sp, soldCopy, value, nowMs);
-    sp.state.gold += value;
+    this.recordBuybackItem(sp, soldCopy, totalValue, nowMs);
+    sp.state.gold += totalValue;
     sp.dirtySave = true;
+    const qtyLabel = sellQty > 1 ? ` ×${sellQty}` : '';
     sp.send({
       type: 'toast',
-      text: `Sold ${item.name} for ${value}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
+      text: `Sold ${item.name}${qtyLabel} for ${totalValue}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'info'
     });
     const sellZone = this.getZoneForPlayer(sp);
     this.dispatchQuestEvent(
       sp,
       sellZone,
-      { kind: 'item_sold', itemTemplateId: item.templateId, goldEarned: value },
+      { kind: 'item_sold', itemTemplateId: item.templateId, goldEarned: totalValue },
       nowMs
     );
   }

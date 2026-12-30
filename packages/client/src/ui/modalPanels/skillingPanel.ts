@@ -2610,7 +2610,14 @@ export function renderSkillingVendor(container: HTMLElement, ctx: ModalContext):
   };
 
   if (skillingVendorTab === 'sell') {
-    renderShopSellTab(container, ctx, tabsHtml, bindVendorTabs, () => renderSkillingVendor(container, ctx));
+    renderShopSellTab(
+      container,
+      ctx,
+      'skilling_vendor',
+      tabsHtml,
+      bindVendorTabs,
+      () => renderSkillingVendor(container, ctx)
+    );
     return;
   }
 

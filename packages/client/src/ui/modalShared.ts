@@ -30,6 +30,7 @@ import {
   getClaimableDailyBountyCount,
   getCollectionLogSummary,
   getConsumableQuantity,
+  getConsumableQuickSlotRole,
   getCookingBurnChance,
   getDefaultScrollSlots,
   FORGE_IMBUE_GOLD_COST,
@@ -106,6 +107,7 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
+  orderBagItemsWithQuickSlotsFirst,
   PET_DEFS,
   PET_FEED_THRESHOLDS,
   PET_LIST,
@@ -1146,6 +1148,9 @@ export const modalUiState = {
   inspectedPouchItemKey: null as string | null,
   inspectedQuestPouchId: null as string | null,
   inspectedShopOfferId: null as string | null,
+  inspectedShopSellItemId: null as string | null,
+  inspectedShopSellPouchKey: null as string | null,
+  shopSellSubTab: 'bag' as 'bag' | 'pouches',
   inspectedSkillKey: null as SkillGuideKey | null,
   inspectedSkillGuideCategory: 'all' as string,
   inspectedSpellEntryId: null as string | null,
@@ -1346,7 +1351,11 @@ export function dismissEquipTooltip(owner?: ModalId): void {
     modalUiState.inspectedCollectionEntryId = null;
   }
   if (!owner || owner === 'forge') modalUiState.inspectedForgeScrollId = null;
-  if (!owner || owner === 'merchant' || owner === 'skilling_vendor') modalUiState.inspectedShopOfferId = null;
+  if (!owner || owner === 'merchant' || owner === 'skilling_vendor') {
+    modalUiState.inspectedShopOfferId = null;
+    modalUiState.inspectedShopSellItemId = null;
+    modalUiState.inspectedShopSellPouchKey = null;
+  }
   if (!owner || owner === 'codex') modalUiState.selectedBestiaryId = null;
   if (!owner || owner === 'world_map') {
     modalUiState.selectedWorldMapZoneId = null;
@@ -1780,55 +1789,22 @@ export function renderCompactShopGrid(
 
 /**
  * Shared "Sell" tab renderer for town shops (General Store / Merchant & Skilling Vendors).
- * Lets players sell individual Backpack items, bulk Sell Junk / Sell All, and Resource Pouch stacks
- * directly to the shopkeeper while keeping locked items safe.
+ * Mirrors the player's Backpack grid so selling feels identical to using the Bag:
+ * tap any item tile to inspect stats/value and Sell ×1, Sell All, or Lock right from the tooltip.
  */
 export function renderShopSellTab(
   container: HTMLElement,
   ctx: ModalContext,
+  owner: 'merchant' | 'skilling_vendor',
   tabsHtml: string,
   bindTabs: () => void,
   rerender: () => void
 ): void {
   const { player, compactPhone } = ctx;
   const diaryMult = hasDiaryPerk(player, 'valenhold_sell_bonus') ? 1.15 : 1;
-  const sellableBagItems = player.inventory.filter((it) => it.kind !== 'quest');
-
-  const bagRowsHtml =
-    sellableBagItems.length === 0
-      ? `<div class="panel-card" style="padding:12px; text-align:center; color:var(--ink-muted); font-size:0.78rem;">
-           No items in your Backpack to sell. Bring loot back from the wilds or withdraw items from your Bank!
-         </div>`
-      : sellableBagItems
-          .map((item) => {
-            const r = RARITY_TABLE[item.rarity];
-            const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
-            const unitPrice = Math.max(1, Math.round(baseVal * diaryMult));
-            const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
-            const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
-            const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-            const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
-            const sellLabel = item.quantity > 1 ? `Sell ×1 (${unitPrice}g)` : `Sell (${unitPrice}g)`;
-            return `
-              <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
-                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
-                <div class="item-card-content">
-                  <div class="item-card-top">
-                    <span class="item-name" style="color:${r.color};">${esc(item.name)}${upgSuffix}${qtySuffix}</span>
-                    <span class="item-card-pills">
-                      ${renderItemClassBadge(item, player)}
-                      <span class="gold-pill">${unitPrice}g</span>
-                    </span>
-                  </div>
-                  <div class="item-stats-line">${statLine}</div>
-                  <div class="item-actions">
-                    <button type="button" class="btn-danger btn-xs" data-shop-sell="${item.id}" data-shop-sell-tpl="${esc(item.templateId)}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>${sellLabel}</button>
-                    <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-shop-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
-                  </div>
-                </div>
-              </div>`;
-          })
-          .join('');
+  const [slotQ, slotE] = getQuickConsumableSlots(player);
+  const rawSellableBagItems = player.inventory.filter((it) => it.kind !== 'quest');
+  const sellableBagItems = orderBagItemsWithQuickSlotsFirst(rawSellableBagItems, [slotQ, slotE]);
 
   const pouchEntries: Array<{ kind: ResourcePouchKind; tplId: string; qty: number }> = [];
   for (const kind of RESOURCE_POUCH_KINDS) {
@@ -1841,78 +1817,336 @@ export function renderShopSellTab(
     }
   }
 
-  const pouchSectionHtml =
-    pouchEntries.length === 0
-      ? ''
-      : `
-        <div class="bag-section-bar" style="margin-top:8px;">
-          <strong style="font-size:0.78rem; color:var(--gold-bright);">Resource Pouches (${pouchEntries.length})</strong>
-          <span style="font-size:0.72rem; color:var(--ink-muted);">Sell gathered resources straight from pouches</span>
+  if (pouchEntries.length === 0 && modalUiState.shopSellSubTab === 'pouches') {
+    modalUiState.shopSellSubTab = 'bag';
+  }
+  const activeSubTab: 'bag' | 'pouches' = pouchEntries.length > 0 ? modalUiState.shopSellSubTab : 'bag';
+
+  const openBagSellTooltip = (item: ItemInstance, anchorEl: HTMLElement): void => {
+    const r = RARITY_TABLE[item.rarity];
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
+    const unitPrice = Math.max(1, Math.round(baseVal * diaryMult));
+    const totalPrice = unitPrice * item.quantity;
+    const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
+    const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
+    const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+    const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
+    const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : r.label;
+    const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
+    const isBoundQ = slotRole === 'food_hp' && slotQ === item.templateId;
+    const isBoundE = slotRole === 'mp_potion' && slotE === item.templateId;
+    const sid = item.setId ?? tpl?.setId;
+    const setBadge = sid
+      ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>`
+      : '';
+    const scrollBadge = getItemScrollBadge(item);
+    const compareHtml =
+      item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
+
+    const sellButtonsHtml =
+      item.quantity > 1
+        ? `
+          <button type="button" class="btn-danger btn-xs" data-shop-sell="${item.id}" data-shop-sell-tpl="${esc(item.templateId)}" data-shop-sell-qty="1" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell ×1 (${unitPrice}g)</button>
+          <button type="button" class="btn-danger btn-xs" data-shop-sell="${item.id}" data-shop-sell-tpl="${esc(item.templateId)}" data-shop-sell-qty="${item.quantity}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell All (${totalPrice}g)</button>
+        `
+        : `<button type="button" class="btn-danger btn-xs" data-shop-sell="${item.id}" data-shop-sell-tpl="${esc(item.templateId)}" data-shop-sell-qty="1" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${unitPrice}g)</button>`;
+
+    const html = `
+      <div class="equip-tooltip-head">
+        ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+        <div class="equip-tooltip-title-col">
+          <div class="equip-tooltip-title-row">
+            <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
+            <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+          </div>
+          <div class="equip-tooltip-badges">
+            ${isBoundQ ? '<span class="quick-bound-pill is-q">Q · Quickbar</span>' : isBoundE ? '<span class="quick-bound-pill is-e">E · Quickbar</span>' : ''}
+            ${renderItemClassBadge(item, player)}
+            <span class="item-rarity-pill" style="color:${r.color}">${tagLabel}</span>
+            <span class="gold-pill">${item.quantity > 1 ? `${unitPrice}g ea` : `${unitPrice}g`}</span>
+          </div>
         </div>
-        <div class="shop-grid">
-          ${pouchEntries
-            .map(({ kind, tplId, qty }) => {
-              const meta = RESOURCE_POUCH_META[kind];
-              const tpl = ITEM_TEMPLATES[tplId];
-              const rarity = tpl.defaultRarity ?? 'common';
-              const r = RARITY_TABLE[rarity];
-              const unitSell = Math.max(1, Math.round(Math.max(1, tpl.sellValue) * diaryMult));
-              const totalSell = unitSell * qty;
-              return `
-                <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
-                  ${renderItemIconTile(tplId, rarity, { quantity: qty, compact: true, viewerClassId: player.classId })}
-                  <div class="item-card-content">
-                    <div class="item-card-top">
-                      <span class="item-name" style="color:${r.color};">${esc(tpl.name)} ×${qty}</span>
-                      <span class="item-card-pills">
-                        <span class="item-rarity-pill" style="color:${meta.color}; border-color:${meta.color}55;">${esc(meta.shortName)}</span>
-                        <span class="gold-pill">${unitSell}g ea</span>
-                      </span>
-                    </div>
-                    <div class="item-stats-line">${esc(tpl.description)}</div>
-                    <div class="item-actions">
-                      <button type="button" class="btn-danger btn-xs" data-shop-pouch-sell="${kind}:${tplId}:1">Sell ×1 (${unitSell}g)</button>
-                      ${qty > 1 ? `<button type="button" class="btn-danger btn-xs" data-shop-pouch-sell="${kind}:${tplId}:${qty}">Sell All (${totalSell}g)</button>` : ''}
-                    </div>
-                  </div>
-                </div>`;
-            })
-            .join('')}
-        </div>`;
+      </div>
+      <div class="equip-tooltip-stats">${statLine}</div>
+      ${compareHtml}
+      ${renderLegendaryAspectCallout(item, false)}
+      ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
+      ${item.locked ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Locked — unlock below to sell this item.</div>` : ''}
+      <div class="equip-tooltip-actions">
+        ${sellButtonsHtml}
+        <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-shop-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+      </div>`;
+
+    modalUiState.inspectedShopOfferId = null;
+    modalUiState.inspectedShopSellPouchKey = null;
+    modalUiState.inspectedShopSellItemId = item.id;
+    mountAnchoredTooltip({
+      owner,
+      key: `shop-sell:${item.id}`,
+      anchorEl,
+      html,
+      borderColor: r.color,
+      preferredSide: 'left',
+      ariaLabel: item.name,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          dismissEquipTooltip(owner);
+        });
+        tooltipEl.querySelectorAll<HTMLButtonElement>('[data-shop-sell]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.shopSell;
+            const qty = Math.max(1, Number(btn.dataset.shopSellQty) || 1);
+            if (!id) return;
+            if (qty >= item.quantity) {
+              dismissEquipTooltip(owner);
+            }
+            ctx.send({ type: 'sell_item', itemId: id, quantity: qty });
+          });
+        });
+        tooltipEl.querySelector<HTMLButtonElement>('[data-shop-lock]')?.addEventListener('click', () => {
+          ctx.send({ type: 'toggle_lock_item', itemId: item.id });
+        });
+      }
+    });
+  };
+
+  const openPouchSellTooltip = (
+    entry: { kind: ResourcePouchKind; tplId: string; qty: number },
+    anchorEl: HTMLElement
+  ): void => {
+    const meta = RESOURCE_POUCH_META[entry.kind];
+    const tpl = ITEM_TEMPLATES[entry.tplId];
+    if (!tpl) return;
+    const rarity: Rarity = tpl.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unitSell = Math.max(1, Math.round(Math.max(1, tpl.sellValue) * diaryMult));
+    const totalSell = unitSell * entry.qty;
+    const pouchKey = `${entry.kind}:${entry.tplId}`;
+
+    const html = `
+      <div class="equip-tooltip-head">
+        ${renderItemIconTile(entry.tplId, rarity, { quantity: entry.qty, compact: true, viewerClassId: player.classId })}
+        <div class="equip-tooltip-title-col">
+          <div class="equip-tooltip-title-row">
+            <strong style="color:${r.color}">${esc(tpl.name)} ×${entry.qty}</strong>
+            <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+          </div>
+          <div class="equip-tooltip-badges">
+            <span class="item-rarity-pill" style="color:${meta.color}; border-color:${meta.color}55;">${esc(meta.shortName)}</span>
+            <span class="gold-pill">${unitSell}g ea</span>
+          </div>
+        </div>
+      </div>
+      <div class="equip-tooltip-stats">${esc(tpl.description)}</div>
+      <div class="equip-tooltip-actions">
+        <button type="button" class="btn-danger btn-xs" data-shop-pouch-sell="${pouchKey}:1">Sell ×1 (${unitSell}g)</button>
+        ${entry.qty > 1 ? `<button type="button" class="btn-danger btn-xs" data-shop-pouch-sell="${pouchKey}:${entry.qty}">Sell All (${totalSell}g)</button>` : ''}
+      </div>`;
+
+    modalUiState.inspectedShopOfferId = null;
+    modalUiState.inspectedShopSellItemId = null;
+    modalUiState.inspectedShopSellPouchKey = pouchKey;
+    mountAnchoredTooltip({
+      owner,
+      key: `shop-pouch:${pouchKey}`,
+      anchorEl,
+      html,
+      borderColor: r.color,
+      preferredSide: 'left',
+      ariaLabel: tpl.name,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          dismissEquipTooltip(owner);
+        });
+        tooltipEl.querySelectorAll<HTMLButtonElement>('[data-shop-pouch-sell]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [p, t, qStr] = btn.dataset.shopPouchSell!.split(':');
+            const qty = Number(qStr) || 1;
+            if (qty >= entry.qty) {
+              dismissEquipTooltip(owner);
+            }
+            ctx.send({ type: 'pouch_sell_item', pouch: p as ResourcePouchKind, templateId: t, quantity: qty });
+          });
+        });
+      }
+    });
+  };
+
+  const bagGridHtml =
+    sellableBagItems.length === 0
+      ? `<div class="panel-card" style="padding:12px; text-align:center; color:var(--ink-muted); font-size:0.78rem;">
+           No items in your Backpack to sell. Bring loot back from the wilds or withdraw items from your Bank!
+         </div>`
+      : `<div class="compact-icon-grid shop-sell-bag-grid">${sellableBagItems
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            const clsMeta = getItemClassBadgeMeta(item);
+            const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
+            const unitPrice = Math.max(1, Math.round(baseVal * diaryMult));
+            const slotRole = item.kind === 'consumable' ? getConsumableQuickSlotRole(item.templateId) : null;
+            const boundKey =
+              slotRole === 'food_hp' && slotQ === item.templateId
+                ? 'Q'
+                : slotRole === 'mp_potion' && slotE === item.templateId
+                  ? 'E'
+                  : '';
+            const boundTileCls = boundKey === 'Q' ? ' is-quick-bound-q' : boundKey === 'E' ? ' is-quick-bound-e' : '';
+            const baseBorderColor = boundKey === 'Q' ? '#f5b942' : boundKey === 'E' ? '#38bdf8' : r.color;
+            const isSel =
+              modalUiState.activeEquipTooltipOwner === owner && modalUiState.inspectedShopSellItemId === item.id;
+            return `
+              <button
+                type="button"
+                class="compact-icon-tile${boundTileCls}${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
+                data-inspect-shop-sell="${item.id}"
+                data-inspect-shop-sell-tpl="${esc(item.templateId)}"
+                data-tt-anchor="1"
+                data-tt-owner="${owner}"
+                data-base-border-color="${baseBorderColor}"
+                style="border-color:${isSel ? '#ffe07d' : baseBorderColor};"
+                title="${esc(item.name)} • ${esc(clsMeta.label)} (${unitPrice}g${item.quantity > 1 ? ' ea' : ''})${item.locked ? ' • Locked' : ''}"
+                aria-label="${esc(item.name)} (${unitPrice}g)"
+              >
+                <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                ${boundKey ? `<span class="compact-tile-key ${boundKey === 'Q' ? 'is-q' : 'is-e'}">${boundKey}</span>` : ''}
+                ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
+                ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+                ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
+              </button>`;
+          })
+          .join('')}</div>`;
+
+  const pouchGridHtml = `<div class="compact-icon-grid shop-sell-bag-grid">${pouchEntries
+    .map((entry) => {
+      const meta = RESOURCE_POUCH_META[entry.kind];
+      const tpl = ITEM_TEMPLATES[entry.tplId];
+      const rarity: Rarity = tpl.defaultRarity ?? 'common';
+      const r = RARITY_TABLE[rarity];
+      const unitSell = Math.max(1, Math.round(Math.max(1, tpl.sellValue) * diaryMult));
+      const pouchKey = `${entry.kind}:${entry.tplId}`;
+      const isSel =
+        modalUiState.activeEquipTooltipOwner === owner && modalUiState.inspectedShopSellPouchKey === pouchKey;
+      return `
+        <button
+          type="button"
+          class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+          data-inspect-shop-pouch="${pouchKey}"
+          data-tt-anchor="1"
+          data-tt-owner="${owner}"
+          data-base-border-color="${r.color}"
+          style="border-color:${isSel ? '#ffe07d' : r.color};"
+          title="${esc(tpl.name)} ×${entry.qty} (${meta.shortName} • ${unitSell}g ea)"
+          aria-label="${esc(tpl.name)} ×${entry.qty} (${unitSell}g each)"
+        >
+          <img src="${getItemSpriteDataUrl(entry.tplId)}" alt="" class="item-sprite-img" draggable="false" />
+          <span class="shop-sell-pouch-dot" style="background:${meta.color};" aria-hidden="true"></span>
+          <span class="compact-tile-qty">×${entry.qty}</span>
+        </button>`;
+    })
+    .join('')}</div>`;
+
+  const subTabsHtml =
+    pouchEntries.length > 0
+      ? `
+        <div class="bag-inventory-tabs is-2col shop-sell-subtabs" role="tablist" aria-label="Sell Inventory Source">
+          <button type="button" class="bag-inv-tab-btn${activeSubTab === 'bag' ? ' active' : ''}" data-shop-sell-subtab="bag" role="tab" aria-selected="${activeSubTab === 'bag' ? 'true' : 'false'}">
+            <span>Bag</span>
+            <span class="bag-inv-tab-pill">${sellableBagItems.length}/${MAX_INVENTORY_SIZE}</span>
+          </button>
+          <button type="button" class="bag-inv-tab-btn${activeSubTab === 'pouches' ? ' active' : ''}" data-shop-sell-subtab="pouches" role="tab" aria-selected="${activeSubTab === 'pouches' ? 'true' : 'false'}">
+            <span>Pouches</span>
+            <span class="bag-inv-tab-pill">${pouchEntries.length}</span>
+          </button>
+        </div>`
+      : '';
 
   container.innerHTML = `
     ${tabsHtml}
-    <div class="bag-section-bar">
-      <div style="font-size:0.78rem; color:var(--ink-muted);">
-        Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong>${diaryMult > 1 ? ' • <span style="color:#86efac;">+15% Diary Bonus</span>' : ''}
+    ${subTabsHtml}
+    <div class="bag-section-bar shop-sell-toolbar">
+      <div class="shop-sell-gold-bar">
+        <span class="gold-pill">${player.gold}g</span>
+        ${diaryMult > 1 ? '<span class="shop-sell-diary-tag">+15% Diary</span>' : `<span class="shop-sell-cap-tag">${sellableBagItems.length}/${MAX_INVENTORY_SIZE}</span>`}
       </div>
-      ${renderSellJunkBtnHtml(player, compactPhone)}
+      <div class="bag-sell-btns">
+        ${activeSubTab === 'bag' ? `<button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag by category & class and compact stacks">⇅ Sort</button>` : ''}
+        ${renderSellJunkBtnHtml(player, compactPhone)}
+      </div>
     </div>
     ${renderSellAllSafetyBannerHtml(player)}
-    <div class="shop-grid">${bagRowsHtml}</div>
-    ${pouchSectionHtml}
+    <div class="compact-inspector-hint">
+      ${activeSubTab === 'pouches' ? 'Tap any resource pouch item below to inspect &amp; sell.' : 'Tap any item in your bag below to inspect &amp; sell.'}
+    </div>
+    ${activeSubTab === 'pouches' ? pouchGridHtml : bagGridHtml}
   `;
 
   bindTabs();
+  bindEquipTooltipScrollDismiss(container, owner);
+  bindBagSortButton(container, ctx);
   bindBagSellButtons(container, ctx, rerender);
-  container.querySelectorAll<HTMLButtonElement>('[data-shop-sell]').forEach((btn) => {
+
+  container.querySelectorAll<HTMLButtonElement>('[data-shop-sell-subtab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = btn.dataset.shopSell;
-      if (id) ctx.send({ type: 'sell_item', itemId: id });
+      const next: 'bag' | 'pouches' = btn.dataset.shopSellSubtab === 'pouches' ? 'pouches' : 'bag';
+      if (next !== modalUiState.shopSellSubTab) {
+        modalUiState.shopSellSubTab = next;
+        dismissEquipTooltip(owner);
+        rerender();
+      }
     });
   });
-  container.querySelectorAll<HTMLButtonElement>('[data-shop-lock]').forEach((btn) => {
+
+  container.querySelectorAll<HTMLButtonElement>('[data-inspect-shop-sell]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = btn.dataset.shopLock;
-      if (id) ctx.send({ type: 'toggle_lock_item', itemId: id });
+      const id = btn.dataset.inspectShopSell!;
+      if (modalUiState.activeEquipTooltipOwner === owner && modalUiState.activeEquipTooltipKey === `shop-sell:${id}`) {
+        dismissEquipTooltip(owner);
+        return;
+      }
+      const item = sellableBagItems.find((i) => i.id === id);
+      if (item) openBagSellTooltip(item, btn);
     });
   });
-  container.querySelectorAll<HTMLButtonElement>('[data-shop-pouch-sell]').forEach((btn) => {
+
+  container.querySelectorAll<HTMLButtonElement>('[data-inspect-shop-pouch]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const [p, t, qStr] = btn.dataset.shopPouchSell!.split(':');
-      ctx.send({ type: 'pouch_sell_item', pouch: p as ResourcePouchKind, templateId: t, quantity: Number(qStr) || 1 });
+      const key = btn.dataset.inspectShopPouch!;
+      if (modalUiState.activeEquipTooltipOwner === owner && modalUiState.activeEquipTooltipKey === `shop-pouch:${key}`) {
+        dismissEquipTooltip(owner);
+        return;
+      }
+      const [kindStr, tplId] = key.split(':');
+      const entry = pouchEntries.find((e) => e.kind === kindStr && e.tplId === tplId);
+      if (entry) openPouchSellTooltip(entry, btn);
     });
   });
+
+  // Re-sync live tooltip after server state updates (e.g. Sell ×1 on a stack or Lock toggle)
+  if (modalUiState.activeEquipTooltipOwner === owner) {
+    if (activeSubTab === 'bag' && modalUiState.inspectedShopSellItemId) {
+      const liveItem = sellableBagItems.find((i) => i.id === modalUiState.inspectedShopSellItemId);
+      const anchor = liveItem
+        ? container.querySelector<HTMLButtonElement>(`[data-inspect-shop-sell="${liveItem.id}"]`)
+        : null;
+      if (liveItem && anchor) {
+        openBagSellTooltip(liveItem, anchor);
+      } else {
+        dismissEquipTooltip(owner);
+      }
+    } else if (activeSubTab === 'pouches' && modalUiState.inspectedShopSellPouchKey) {
+      const [kindStr, tplId] = modalUiState.inspectedShopSellPouchKey.split(':');
+      const liveEntry = pouchEntries.find((e) => e.kind === kindStr && e.tplId === tplId);
+      const anchor = liveEntry
+        ? container.querySelector<HTMLButtonElement>(`[data-inspect-shop-pouch="${modalUiState.inspectedShopSellPouchKey}"]`)
+        : null;
+      if (liveEntry && anchor) {
+        openPouchSellTooltip(liveEntry, anchor);
+      } else {
+        dismissEquipTooltip(owner);
+      }
+    }
+  }
 }
 
 

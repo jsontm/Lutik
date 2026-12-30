@@ -7500,7 +7500,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
       const target = ev.target as HTMLElement | null;
-      if (target?.closest('[data-merchant-tab], [data-inspect-shop], [data-shop-sell], [data-buy], [data-shop-buyback]')) {
+      if (target?.closest('[data-merchant-tab], [data-shop-sell-subtab], [data-inspect-shop], [data-inspect-shop-sell], [data-inspect-shop-pouch], [data-shop-sell], [data-buy], [data-shop-buyback]')) {
         scheduleTutorialArrowSync(true);
       }
     });

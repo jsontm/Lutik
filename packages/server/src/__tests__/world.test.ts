@@ -9074,6 +9074,23 @@ describe('Lutik MMORPG Core Systems', () => {
       world.handleMessage(hero.id, { type: 'sell_item', itemId: it.id }, 1200 + i * 10);
     }
     expect(hero.buybackItems?.length).toBe(MAX_SHOP_BUYBACK_ITEMS);
+
+    // Selling a stack with explicit quantity sells exact count & records full stack in Buyback
+    const pots = createItemInstance('health_potion', { id: 'stack_pot_1', quantity: 10 });
+    hero.inventory.push(pots);
+    const goldBeforeStack = hero.gold;
+    const unitVal = Math.max(1, pots.sellValue);
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: pots.id, quantity: 3 }, 2000);
+    expect(pots.quantity).toBe(7);
+    expect(hero.gold).toBe(goldBeforeStack + unitVal * 3);
+    expect(hero.buybackItems?.[0].item.quantity).toBe(3);
+    expect(hero.buybackItems?.[0].soldPrice).toBe(unitVal * 3);
+
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: pots.id, quantity: 7 }, 2100);
+    expect(hero.inventory.some((i) => i.id === pots.id)).toBe(false);
+    expect(hero.gold).toBe(goldBeforeStack + unitVal * 10);
+    expect(hero.buybackItems?.[0].item.quantity).toBe(7);
+    expect(hero.buybackItems?.[0].soldPrice).toBe(unitVal * 7);
   });
 
   it('enforces a gold Royal Transfer Fee on Shared Account Vault deposits/withdrawals and shares stored items across characters on the same account', async () => {

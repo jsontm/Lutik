@@ -1243,6 +1243,26 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     if (sid === 'sell_at_harbor_shop') {
       const shopWin = ctx.getWindowEl('merchant');
       if (shopWin && isVisibleElement(shopWin)) {
+        const ttSellBtn = findFirstVisible(document, [
+          '#equip-stat-tooltip [data-shop-sell-tpl="starfall_salvage_goblet"]:not([disabled])',
+          '#equip-stat-tooltip [data-shop-sell]:not([disabled])',
+          '#equip-stat-tooltip [data-shop-pouch-sell]:not([disabled])'
+        ]);
+        if (ttSellBtn) {
+          const isGoblet = ttSellBtn.dataset.shopSellTpl === 'starfall_salvage_goblet';
+          return {
+            key: `quest:${sid}:tt_sell:${ttSellBtn.dataset.shopSell ?? ttSellBtn.dataset.shopPouchSell ?? 'item'}`,
+            element: ttSellBtn,
+            title: isGoblet ? 'Sell the Salvage Goblet (35g)' : 'Confirm Sale',
+            body: isGoblet
+              ? 'Tap Sell for 35g! You can Lock prized gear from selling, and any mistake stays reclaimable in Buyback.'
+              : 'Tap Sell to convert unwanted loot into gold. Mistakes stay safe in the Buyback tab!',
+            arrowTag: 'Sell',
+            mode: 'quest',
+            preferredSide: 'top',
+            highlightTarget: true
+          };
+        }
         const sellTab = shopWin.querySelector<HTMLElement>('[data-merchant-tab="sell"]');
         if (sellTab && isVisibleElement(sellTab) && !sellTab.classList.contains('active')) {
           return {
@@ -1258,21 +1278,37 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             highlightTarget: true
           };
         }
-        const sellBtn = findFirstVisible(shopWin, [
+        const sellTarget = findFirstVisible(shopWin, [
           '[data-shop-sell-tpl="starfall_salvage_goblet"]:not([disabled])',
+          '[data-inspect-shop-sell-tpl="starfall_salvage_goblet"]:not(.is-item-locked)',
           '[data-shop-sell]:not([disabled])',
+          '[data-inspect-shop-sell]:not(.is-item-locked)',
+          '[data-inspect-shop-pouch]',
           '[data-pouch-sell]:not([disabled])'
         ]);
-        if (sellBtn) {
-          const isGoblet = sellBtn.dataset.shopSellTpl === 'starfall_salvage_goblet';
+        if (sellTarget) {
+          const isBagTile = Boolean(sellTarget.dataset.inspectShopSell || sellTarget.dataset.inspectShopPouch);
+          const isGoblet =
+            sellTarget.dataset.shopSellTpl === 'starfall_salvage_goblet' ||
+            sellTarget.dataset.inspectShopSellTpl === 'starfall_salvage_goblet';
           return {
-            key: `quest:${sid}:sell_btn:${sellBtn.dataset.shopSell ?? sellBtn.dataset.pouchSell ?? 'item'}`,
-            element: sellBtn,
-            title: isGoblet ? 'Sell the Salvage Goblet (35g)' : 'Sell an Item to Maren',
-            body: isGoblet
-              ? 'Tap Sell for 35g! You can Lock prized gear from selling, and any mistake stays reclaimable in Buyback.'
-              : 'Tap Sell to convert unwanted loot into gold. Mistakes stay safe in the Buyback tab!',
-            arrowTag: 'Sell',
+            key: `quest:${sid}:sell_btn:${sellTarget.dataset.shopSell ?? sellTarget.dataset.inspectShopSell ?? sellTarget.dataset.inspectShopPouch ?? sellTarget.dataset.pouchSell ?? 'item'}`,
+            element: sellTarget,
+            title: isBagTile
+              ? isGoblet
+                ? 'Tap the Salvage Goblet'
+                : 'Tap an Item to Sell'
+              : isGoblet
+                ? 'Sell the Salvage Goblet (35g)'
+                : 'Sell an Item to Maren',
+            body: isBagTile
+              ? isGoblet
+                ? 'Tap the Reef-Washed Silver Goblet in your bag, then hit Sell (35g)!'
+                : 'Tap any item in your bag grid to see its sell price and hit Sell!'
+              : isGoblet
+                ? 'Tap Sell for 35g! You can Lock prized gear from selling, and any mistake stays reclaimable in Buyback.'
+                : 'Tap Sell to convert unwanted loot into gold. Mistakes stay safe in the Buyback tab!',
+            arrowTag: isBagTile ? 'Tap Item' : 'Sell',
             mode: 'quest',
             preferredSide: 'left',
             popoverAvoidEl: shopWin,

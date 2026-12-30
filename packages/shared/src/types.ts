@@ -2055,7 +2055,7 @@ export type ClientMessage =
   | { type: 'use_item'; itemId: string }
   | { type: 'equip_item'; itemId: string }
   | { type: 'unequip_slot'; slot: EquipSlot }
-  | { type: 'sell_item'; itemId: string }
+  | { type: 'sell_item'; itemId: string; quantity?: number }
   | { type: 'drop_item'; itemId: string; quantity?: number }
   | { type: 'buy_item'; templateId: string }
   | { type: 'pickup_loot'; lootId?: string }

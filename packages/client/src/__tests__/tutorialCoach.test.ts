@@ -1732,6 +1732,38 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(sellGobletStep?.arrowTag).toBe('Sell');
     expect(sellGobletStep?.title).toContain('Salvage Goblet');
 
+    // 4b. Bag-style Sell Grid -> spotlights Salvage Goblet tile first when no tooltip is open yet
+    const gobletTile = makeStubEl({
+      dataset: { inspectShopSell: 'goblet_1', inspectShopSellTpl: 'starfall_salvage_goblet' },
+      classes: ['compact-icon-tile']
+    });
+    const shopWinOnBagGrid = makeStubEl({
+      rect: { left: 740, top: 90, width: 380, height: 420 },
+      childrenBySelector: {
+        '[data-merchant-tab="sell"]': [sellTabActive],
+        '[data-merchant-tab="stock"]': [stockTabInactive],
+        '[data-inspect-shop-sell-tpl="starfall_salvage_goblet"]:not(.is-item-locked)': [gobletTile]
+      }
+    });
+    const sellTileStep = resolveStarfallCoachTarget({
+      player: makeCh6Player(sellIdx),
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'npc_tut_merchant',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'merchant',
+      topOpenWindowEl: shopWinOnBagGrid as unknown as HTMLElement,
+      openWindowIds: new Set(['merchant']),
+      getWindowEl: (id) => (id === 'merchant' ? (shopWinOnBagGrid as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(sellTileStep?.element).toBe(gobletTile);
+    expect(sellTileStep?.arrowTag).toBe('Tap Item');
+    expect(sellTileStep?.title).toContain('Salvage Goblet');
+
     // 5. After selling -> buy stage while still on Sell tab points back to Shop Stock tab
     const backToStockStep = resolveStarfallCoachTarget({
       player: makeCh6Player(buyIdx),

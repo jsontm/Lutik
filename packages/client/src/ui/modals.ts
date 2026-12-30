@@ -5330,7 +5330,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
   };
 
   if (merchantTab === 'sell') {
-    renderShopSellTab(container, ctx, tabsHtml, bindMerchantTabs, () => renderMerchant(container, ctx));
+    renderShopSellTab(container, ctx, 'merchant', tabsHtml, bindMerchantTabs, () => renderMerchant(container, ctx));
     return;
   }
 
