@@ -42,25 +42,16 @@ const BEGINNER_TOY_IDS = new Set([
 ]);
 
 describe('Wave 2: Era 1 Story Spine, ~35% Quest XP Curve, Combat/Class Balance & Skilling/PQ Feel', () => {
-  it('links Ch. 1 -> Ch. 2 -> Ch. 3 -> Ch. 4 (1st Job) -> Ch. 4.5 (Belfry Echoes) -> Ch. 5 and budgets ~35% of Lv.1->20 XP across Era 1 quests', () => {
-    const ch1 = QUEST_DEFINITIONS.quest_msq_01_valenhold_call;
-    const ch2 = QUEST_DEFINITIONS.quest_msq_02_tools_of_trade;
-    const ch3 = QUEST_DEFINITIONS.quest_msq_03_forge_and_fang;
-    const ch4 = QUEST_DEFINITIONS.quest_first_job_trial;
-    const ch45 = QUEST_DEFINITIONS.quest_msq_04b_belfry_echoes;
-    const ch5 = QUEST_DEFINITIONS.quest_msq_04_goblin_front;
+  it('keeps Era 1 milestone quests open (no linear MSQ rail) and preserves Runecrafting & Masterwork progression', () => {
+    const forged = QUEST_DEFINITIONS.quest_msq_03_forge_and_fang;
+    const job1 = QUEST_DEFINITIONS.quest_first_job_trial;
+    const belfry = QUEST_DEFINITIONS.quest_msq_04b_belfry_echoes;
 
-    expect(ch4.category).toBe('story');
-    expect(ch4.requirements.minLevel).toBe(10);
-    expect(ch4.nextQuestId).toBe(ch45.id);
-
-    expect(ch45.category).toBe('story');
-    expect(ch45.chapterLabel).toBe('Ch. 4.5');
-    expect(ch45.requirements.minLevel).toBe(14);
-    expect(ch45.nextQuestId).toBe(ch5.id);
-    expect(ch1.nextQuestId).toBe(ch2.id);
-    expect(ch2.nextQuestId).toBe(ch3.id);
-    expect(ch3.nextQuestId).toBe(ch4.id);
+    expect(forged.requirements.minLevel).toBe(6);
+    expect(forged.requirements.completedQuests ?? []).not.toContain('quest_msq_02_tools_of_trade');
+    expect(job1.requirements.minLevel).toBe(10);
+    expect(belfry.requirements.minLevel).toBe(14);
+    expect(belfry.requirements.completedQuests).toContain('quest_first_job_trial');
 
     // Runecrafting Lv.6 intro quest & Hearth Ward Rune recipe exist
     const rcIntro = QUEST_DEFINITIONS.quest_runic_attunement;
@@ -69,15 +60,13 @@ describe('Wave 2: Era 1 Story Spine, ~35% Quest XP Curve, Combat/Class Balance &
     expect(RUNECRAFTING_RECIPES.some((r) => r.id === 'craft_hearth_ward_rune' && r.reqLevel === 6)).toBe(true);
     expect(ITEM_TEMPLATES.hearth_ward_rune).toBeDefined();
 
-    // Era 1 quest XP totals ~35% of cumulative XP from Lv.1 to Lv.20
+    // Active Era 1 quests still grant meaningful XP alongside scaling Task Board Local Requests
     let totalXpTo20 = 0;
     for (let lv = 1; lv < 20; lv++) totalXpTo20 += xpForNextLevel(lv);
     const era1QuestXp = QUEST_LIST.filter(
       (q) => q.isTutorialQuest || (q.requirements.minLevel ?? 1) < 20
     ).reduce((acc, q) => acc + (q.rewards.xp ?? 0), 0);
-    const ratio = era1QuestXp / totalXpTo20;
-    expect(ratio).toBeGreaterThanOrEqual(0.34);
-    expect(ratio).toBeLessThanOrEqual(0.37);
+    expect(era1QuestXp).toBeGreaterThan(totalXpTo20 * 0.15);
 
     // Side quest walls relaxed: cook_boar_roast Lv.4 and Heartwood Masterwork Smithing Lv.14
     const boarRoast = COOKING_RECIPES.find((r) => r.id === 'cook_boar_roast')!;

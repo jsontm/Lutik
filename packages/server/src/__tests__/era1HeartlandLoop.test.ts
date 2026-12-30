@@ -243,6 +243,15 @@ describe('Era 1 Heartland Loop: Monster Reagents, Skilling Buffs, Boss-Core Mast
       barsSmithed: 2,
       itemsEnhanced: 1
     };
+    hero.townBoard = {
+      dateKey: '2026-12-30',
+      activeContracts: [],
+      claimedIds: [],
+      completedLocalIds: ['md_req_slime_cull', 'md_req_boar_stampede'],
+      completedToday: 0,
+      dailyChestClaimed: false,
+      streak: 0
+    };
 
     for (const diaryId of ['diary_meadows', 'diary_sunbrook', 'diary_ironpeak_depths', 'diary_blightwood']) {
       expect(evaluateDiaryProgress(hero, ZONE_DIARY_MAP[diaryId]).allDone, `${diaryId} should be ready`).toBe(true);

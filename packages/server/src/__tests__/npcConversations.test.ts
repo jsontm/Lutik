@@ -10,6 +10,7 @@ import {
   NPC_CHARACTER_SCRIPTS,
   OVERWORLD_BLUEPRINTS,
   INTERIOR_BLUEPRINTS,
+  TUTORIAL_GROVE_BLUEPRINT,
   TUTORIAL_ISLAND_BLUEPRINT,
   isBoxWalkable,
   QUEST_CONVERSATION_SCRIPTS,
@@ -17,14 +18,23 @@ import {
   type ServerMessage
 } from '@lutik/shared';
 
-describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Story Dialogues', () => {
-  it('hydrates personalized hero name & class across Valenhold first-meeting intros and Ch. 1–5 story dialogues', () => {
+describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Active Quest Dialogues', () => {
+  it('hydrates personalized hero name & class across Valenhold first-meeting intros and active Era 1 story dialogues', () => {
     const hero = createNewPlayer('Pooh', 'knight', { startOnTutorial: true, skipTutorial: true });
     const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
     expect(bram).toBeDefined();
 
-    // First meeting with Bram includes personal intro beats with real player reply options + Ch. 1 story conversation
-    const dlg = buildNpcDialogue(hero, bram);
+    // Pass 1A Open Valenhold Arrival: Bram offers a warm non-quest first-meeting service greeting (zero forced MSQ!)
+    const bramWelcome = buildServiceFirstMeetingDialogue(hero, bram);
+    expect(bramWelcome).not.toBeNull();
+    expect(bramWelcome!.isFirstMeeting).toBe(true);
+    expect(bramWelcome!.introBeats?.length).toBeGreaterThanOrEqual(1);
+    expect(bramWelcome!.introBeats![0].text).toContain('Pooh');
+    expect(bramWelcome!.introBeats![0].replies?.length).toBeGreaterThanOrEqual(2);
+
+    // Active Era 1 OSRS quest giver (Baker Hilda in Hilda's Hearth & Bakery) carries rich personalized intro + accept conversation
+    const hilda = INTERIOR_BLUEPRINTS.valenhold_bakery.map.npcs.find((n) => n.id === 'npc_baker_hilda')!;
+    const dlg = buildNpcDialogue(hero, hilda);
     expect(dlg).not.toBeNull();
     expect(dlg!.isFirstMeeting).toBe(true);
     expect(dlg!.introBeats?.length).toBeGreaterThanOrEqual(1);
@@ -32,14 +42,13 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(dlg!.introBeats![0].replies?.length).toBeGreaterThanOrEqual(2);
     expect(dlg!.chatBeats?.length).toBeGreaterThanOrEqual(1);
 
-    // Ch. 1 Stage 0 (meet_bram) carries a two-sided interactive story conversation
-    const ch1Choice = dlg!.choices.find((c) => c.action === 'advance_quest' && c.questId === 'quest_msq_01_valenhold_call');
-    expect(ch1Choice).toBeDefined();
-    expect(ch1Choice!.conversation?.length).toBeGreaterThanOrEqual(1);
-    expect(ch1Choice!.conversation![0].text).toContain('Pooh');
-    expect(ch1Choice!.conversation![0].replies?.length).toBeGreaterThanOrEqual(2);
+    const grainChoice = dlg!.choices.find((c) => c.action === 'accept_quest' && c.questId === 'quest_osrs_missing_grain_ledger');
+    expect(grainChoice).toBeDefined();
+    expect(grainChoice!.conversation?.length).toBeGreaterThanOrEqual(1);
+    expect(grainChoice!.conversation![0].text).toContain('Pooh');
+    expect(grainChoice!.conversation![0].replies?.length).toBeGreaterThanOrEqual(2);
 
-    // Chat option is offered alongside Shop & Quests
+    // Chat option is offered alongside Quests
     const chatChoice = dlg!.choices.find((c) => c.action === 'chat');
     expect(chatChoice).toBeDefined();
     expect(chatChoice!.conversation?.length).toBeGreaterThanOrEqual(1);
@@ -63,30 +72,32 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
       skipTutorial: true
     });
 
-    // 1. Meet Bram for the first time (standing west of Bram -> hero should turn right!)
-    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
-    player.x = bram.x - 1;
-    player.y = bram.y;
+    // 1. Meet Baker Hilda inside Hilda's Bakery (quest-offering NPC: standing west -> hero turns right & gets npc_dialogue firstMeeting!)
+    player.zoneId = 'valenhold_bakery';
+    const hilda = INTERIOR_BLUEPRINTS.valenhold_bakery.map.npcs.find((n) => n.id === 'npc_baker_hilda')!;
+    player.x = hilda.x - 1;
+    player.y = hilda.y;
     player.dir = 'left';
     msgs.length = 0;
 
-    world.handleMessage(player.id, { type: 'interact_npc', npcId: bram.id }, 1000);
+    world.handleMessage(player.id, { type: 'interact_npc', npcId: hilda.id }, 1000);
     expect(player.dir).toBe('right');
 
     const firstDlg = msgs.find((m) => m.type === 'npc_dialogue');
     expect(firstDlg && firstDlg.type === 'npc_dialogue' && firstDlg.payload.isFirstMeeting).toBe(true);
 
-    // Mark Bram met -> saved on player.metNpcIds -> repeat visit skips intro beats cleanly!
-    world.handleMessage(player.id, { type: 'mark_npc_met', npcId: bram.id }, 1100);
-    expect(player.metNpcIds).toContain(bram.id);
+    // Mark Hilda met -> saved on player.metNpcIds -> repeat visit skips intro beats cleanly!
+    world.handleMessage(player.id, { type: 'mark_npc_met', npcId: hilda.id }, 1100);
+    expect(player.metNpcIds).toContain(hilda.id);
 
     msgs.length = 0;
-    world.handleMessage(player.id, { type: 'interact_npc', npcId: bram.id }, 1200);
+    world.handleMessage(player.id, { type: 'interact_npc', npcId: hilda.id }, 1200);
     const secondDlg = msgs.find((m) => m.type === 'npc_dialogue');
     expect(secondDlg && secondDlg.type === 'npc_dialogue' && secondDlg.payload.isFirstMeeting).toBe(false);
     expect(secondDlg && secondDlg.type === 'npc_dialogue' && secondDlg.payload.introBeats).toBeUndefined();
 
-    // 2. Service-only NPC (Clerk Aurelia at Grand Exchange): emits BOTH npc_open AND firstMeetingDialogue on first visit!
+    // 2. Service NPCs (Bram & Clerk Aurelia): emit BOTH npc_open AND firstMeetingDialogue on first visit!
+    player.zoneId = 'valenhold';
     const aurelia = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_exchange')!;
     player.x = aurelia.x;
     player.y = aurelia.y + 1;
@@ -116,47 +127,41 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(cedricIntro?.introBeats?.[0].text).toContain('Vaultkeeper Cedric');
   });
 
-  it('guarantees rich two-sided dialogue when starting, working through, advancing, and completing ALL 30 quests (including Line & Lure)', () => {
+  it('guarantees rich two-sided dialogue when starting, working through, advancing, and completing ALL active quests in QUEST_LIST', () => {
     const hero = createNewPlayer('Pooh', 'knight', { startOnTutorial: true, skipTutorial: true });
-    hero.metNpcIds = ['npc_angler', 'npc_merchant'];
+    hero.level = 6;
+    hero.metNpcIds = ['npc_baker_hilda', 'npc_blacksmith', 'npc_slayer'];
 
-    // 1. Line & Lure at Old Barnaby: Start Quest MUST carry interactive two-sided dialogue explaining what is needed!
-    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
-    const barnabyDlg = buildNpcDialogue(hero, barnaby);
-    expect(barnabyDlg).not.toBeNull();
-    const startLure = barnabyDlg!.choices.find((c) => c.action === 'accept_quest' && c.questId === 'quest_line_and_lure');
-    expect(startLure).toBeDefined();
-    expect(startLure!.conversation?.length).toBeGreaterThanOrEqual(1);
-    expect(startLure!.conversation![0].text).toContain('Pooh');
-    expect(startLure!.conversation![0].text).toContain('Emerald Slimes');
-    expect(startLure!.conversation![0].replies?.length).toBeGreaterThanOrEqual(2);
+    // 1. Missing Grain Ledger at Baker Hilda: Start Quest MUST carry interactive two-sided dialogue!
+    const hilda = INTERIOR_BLUEPRINTS.valenhold_bakery.map.npcs.find((n) => n.id === 'npc_baker_hilda')!;
+    const hildaDlg = buildNpcDialogue(hero, hilda);
+    expect(hildaDlg).not.toBeNull();
+    const startLedger = hildaDlg!.choices.find((c) => c.action === 'accept_quest' && c.questId === 'quest_osrs_missing_grain_ledger');
+    expect(startLedger).toBeDefined();
+    expect(startLedger!.conversation?.length).toBeGreaterThanOrEqual(1);
+    expect(startLedger!.conversation![0].text).toContain('Pooh');
+    expect(startLedger!.conversation![0].replies?.length).toBeGreaterThanOrEqual(2);
 
-    // 2. While working through Line & Lure (stage 0: 1/12 slimes), Barnaby offers an interactive mid-quest check-in conversation!
+    // 2. While working through Tempered Steel & Briar Fangs (stage 2: 3/25 Briarwood kills), Orin offers an interactive mid-quest check-in!
+    const orin = INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
     hero.quests = hero.quests ?? {};
-    hero.quests.quest_line_and_lure = { status: 'in_progress', stage: 0, counters: { slimes: 1 } };
-    const progressDlg = buildNpcDialogue(hero, barnaby);
-    const askLure = progressDlg!.choices.find((c) => c.action === 'chat' && c.id === 'prog_quest_line_and_lure');
-    expect(askLure).toBeDefined();
-    expect(askLure!.conversation?.some((b) => b.speaker === 'player')).toBe(true);
-    expect(askLure!.conversation?.some((b) => b.speaker === 'npc' && b.text.includes('1/12'))).toBe(true);
+    hero.quests.quest_msq_03_forge_and_fang = { status: 'in_progress', stage: 2, counters: { clear_briarwood: 3 } };
+    const progressDlg = buildNpcDialogue(hero, orin);
+    const askProgress = progressDlg!.choices.find((c) => c.action === 'chat' && c.id === 'prog_quest_msq_03_forge_and_fang');
+    expect(askProgress).toBeDefined();
+    expect(askProgress!.conversation?.some((b) => b.speaker === 'player')).toBe(true);
+    expect(askProgress!.conversation?.some((b) => b.speaker === 'npc' && b.text.includes('3/25'))).toBe(true);
 
-    // 3. Stage 1 (Bram waxed twine) & Stage 2 (Barnaby final turn-in) both have full 2-sided exchanges!
-    hero.quests.quest_line_and_lure = { status: 'in_progress', stage: 1, counters: {} };
-    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
-    const bramLure = buildNpcDialogue(hero, bram)!.choices.find(
-      (c) => c.action === 'advance_quest' && c.questId === 'quest_line_and_lure'
+    // 3. Stage 3 (Vex final turn-in) carries full two-sided exchanges!
+    hero.quests.quest_msq_03_forge_and_fang = { status: 'in_progress', stage: 3, counters: {} };
+    const vex = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_slayer')!;
+    const turnInVex = buildNpcDialogue(hero, vex)!.choices.find(
+      (c) => c.action === 'advance_quest' && c.questId === 'quest_msq_03_forge_and_fang'
     );
-    expect(bramLure?.conversation?.some((b) => b.speaker === 'player')).toBe(true);
-    expect(bramLure?.conversation?.some((b) => b.speaker === 'npc')).toBe(true);
+    expect(turnInVex?.conversation?.some((b) => b.speaker === 'player')).toBe(true);
+    expect(turnInVex?.conversation?.some((b) => b.speaker === 'npc' && (b.replies?.length ?? 0) >= 2)).toBe(true);
 
-    hero.quests.quest_line_and_lure = { status: 'in_progress', stage: 2, counters: {} };
-    const turnInLure = buildNpcDialogue(hero, barnaby)!.choices.find(
-      (c) => c.action === 'advance_quest' && c.questId === 'quest_line_and_lure'
-    );
-    expect(turnInLure?.conversation?.some((b) => b.speaker === 'player')).toBe(true);
-    expect(turnInLure?.conversation?.some((b) => b.speaker === 'npc' && (b.replies?.length ?? 0) >= 2)).toBe(true);
-
-    // 4. Exhaustive guarantee across ALL 30 quests in QUEST_LIST: 100% HANDCRAFTED (zero generic fallback needed!)
+    // 4. Exhaustive guarantee across ALL 31 active quests in QUEST_LIST: 100% HANDCRAFTED (zero generic fallback needed!)
     expect(Object.keys(NPC_CHARACTER_SCRIPTS).length).toBeGreaterThanOrEqual(18);
     expect(QUEST_LIST.length).toBeGreaterThanOrEqual(30);
     for (const quest of QUEST_LIST) {
@@ -188,25 +193,24 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     const hero = createNewPlayer('Pooh', 'knight', { startOnTutorial: true, skipTutorial: true });
     hero.metNpcIds = [];
     hero.quests = {
-      quest_msq_02_tools_of_trade: { status: 'in_progress', stage: 0, counters: {} }
+      quest_msq_03_forge_and_fang: { status: 'in_progress', stage: 3, counters: {} }
     };
 
-    // First time meeting Old Barnaby while on Ch. 2 "Tools of the Trade" (stage 0: meet_barnaby)
-    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
-    const dlg = buildNpcDialogue(hero, barnaby);
+    // First time meeting Slayer Master Vex while ready to turn in Tempered Steel & Briar Fangs (stage 3: report_vex)
+    const vex = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_slayer')!;
+    const dlg = buildNpcDialogue(hero, vex);
     expect(dlg).not.toBeNull();
     expect(dlg!.isFirstMeeting).toBe(true);
     const introReplies = dlg!.introBeats?.[0]?.replies ?? [];
     expect(introReplies.length).toBeGreaterThanOrEqual(2);
 
-    // First reply is the chained Main Story quest reply pointing directly to the matching choice!
+    // First reply is the chained turn-in reply pointing directly to the matching choice!
     const chained = introReplies[0];
     expect(chained.tone).toBe('turnin');
-    expect(chained.badge).toBe('Main Story');
-    expect(chained.followUpChoiceId).toBe('adv_quest_msq_02_tools_of_trade_meet_barnaby');
+    expect(chained.followUpChoiceId).toBe('adv_quest_msq_03_forge_and_fang_report_vex');
     const targetChoice = dlg!.choices.find((c) => c.id === chained.followUpChoiceId);
     expect(targetChoice?.action).toBe('advance_quest');
-    expect(targetChoice?.badge).toContain('Tools of the Realm');
+    expect(targetChoice?.badge).toContain('Tempered Steel & Briar Fangs');
     expect(targetChoice?.conversation?.length).toBeGreaterThanOrEqual(2);
 
     // Casual first-meeting intro reply still remains available below the quest reply
@@ -222,7 +226,7 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     });
     traveler.metNpcIds = [];
     traveler.quests = {
-      quest_msq_01_valenhold_call: { status: 'in_progress', stage: 0, counters: {} }
+      quest_starlight_cove: { status: 'completed', stage: 3 }
     };
     const elara = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_healer')!;
     traveler.x = elara.x;
@@ -239,7 +243,7 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     }
   });
 
-  it("features Barnaby's Boathouse with Dockhand Finn, interactive back-and-forth choices on every Ch. 2 stage, and live Driftwood Rod fishing", async () => {
+  it("features Barnaby's Boathouse with Dockhand Finn, valid portals, and live Rod Pool fishing off Mirrorlake Pier", async () => {
     // 1. Barnaby's Boathouse interior & bidirectional Mirrorlake doorway portals are valid & walkable
     const mirrorlake = OVERWORLD_BLUEPRINTS.mirrorlake.map;
     const boathouse = INTERIOR_BLUEPRINTS.mirrorlake_boathouse?.map;
@@ -256,113 +260,72 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(NPC_CHARACTER_SCRIPTS.npc_finn_boathouse?.firstMeeting.length).toBeGreaterThanOrEqual(1);
     expect(NPC_CHARACTER_SCRIPTS.npc_finn_boathouse?.casualChat.length).toBeGreaterThanOrEqual(1);
 
-    // 2. Every single talk/deliver stage of Ch. 2 has real interactive back-and-forth choices (no flat 2-line wiki dumps!)
-    const ch2 = QUEST_LIST.find((q) => q.id === 'quest_msq_02_tools_of_trade')!;
-    const hero = createNewPlayer('Helios', 'knight', { startOnTutorial: true, skipTutorial: true });
-    const interactiveStages = ch2.stages.filter(
-      (s) => s.objective.kind === 'talk_npc' || s.objective.kind === 'deliver_item'
-    );
-    expect(interactiveStages.length).toBe(8);
-    for (let i = 0; i < ch2.stages.length; i++) {
-      const stage = ch2.stages[i];
-      if (stage.objective.kind !== 'talk_npc' && stage.objective.kind !== 'deliver_item') continue;
-      const beats = buildQuestStageConversation(hero, ch2, stage, i >= ch2.stages.length - 1);
-      const replyCount = beats.reduce((sum, b) => sum + (b.replies?.length ?? 0), 0);
-      expect(replyCount, `Ch. 2 stage ${stage.id} must have >= 2 player dialogue choices`).toBeGreaterThanOrEqual(2);
-    }
-
-    // 3. End-to-end Mirrorlake flow: Barnaby -> Finn inside Boathouse -> auto-belts Driftwood Rod -> live Rod Pool cast works immediately!
+    // 2. End-to-end Mirrorlake flow: enter Barnaby's Boathouse, exit to Mirrorlake Shores, buy wooden rod freely (no retired tool gate!), and cast live!
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const player = await world.addPlayer('Helios', 'knight', (m) => msgs.push(m));
-    player.quests = {
-      quest_msq_01_valenhold_call: { status: 'completed', stage: 3, counters: {} },
-      quest_msq_02_tools_of_trade: { status: 'in_progress', stage: 0, counters: {} }
-    };
+    player.gold = 300;
     player.discoveredZones = ['valenhold', 'mirrorlake'];
 
-    // Talk to Barnaby on Mirrorlake Pier
     world.handleMessage(player.id, { type: 'fast_travel', targetZoneId: 'mirrorlake' }, 1000);
-    const barnaby = mirrorlake.npcs.find((n) => n.id === 'npc_angler')!;
-    player.x = barnaby.x;
-    player.y = barnaby.y + 1;
-    world.handleMessage(
-      player.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_angler', action: 'advance_quest', questId: 'quest_msq_02_tools_of_trade' },
-      1100
-    );
-    expect(player.quests.quest_msq_02_tools_of_trade.stage).toBe(1);
-
-    // Step through Barnaby's Boathouse door and talk to Dockhand Finn -> receives Barnaby's Driftwood Rod on Tool Belt!
+    // Enter and exit Barnaby's Boathouse cleanly
     player.x = enterPortal!.x;
     player.y = enterPortal!.y;
     world.handleMessage(player.id, { type: 'use_portal', portalId: enterPortal!.id }, 1200);
     expect(player.zoneId).toBe('mirrorlake_boathouse');
-    player.x = finn!.x;
-    player.y = finn!.y + 1;
-    world.handleMessage(
-      player.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_finn_boathouse', action: 'advance_quest', questId: 'quest_msq_02_tools_of_trade' },
-      1300
-    );
-    expect(player.toolBelt?.fish_rod?.templateId).toBe('barnaby_driftwood_rod');
-    expect(player.quests.quest_msq_02_tools_of_trade.stage).toBe(2);
 
-    // Exit back onto Mirrorlake Shores and cast at East Pier Rod Pool right away using Barnaby's Driftwood Rod!
     player.x = exitPortal!.x;
     player.y = exitPortal!.y;
     world.handleMessage(player.id, { type: 'use_portal', portalId: exitPortal!.id }, 1400);
     expect(player.zoneId).toBe('mirrorlake');
+
+    // Buy Ash Fishing Pole at Barnaby's shop & cast at East Pier Rod Pool right away!
+    const barnaby = mirrorlake.npcs.find((n) => n.id === 'npc_angler')!;
+    player.x = barnaby.x;
+    player.y = barnaby.y + 1;
+    world.handleMessage(player.id, { type: 'buy_item', templateId: 'wooden_fishing_pole' }, 1450);
+    expect(player.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(true);
+
     player.x = 19;
     player.y = 10;
     msgs.length = 0;
     world.handleMessage(player.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1500);
     const fishStart = msgs.find((m) => m.type === 'fishing_start');
-    expect(fishStart && fishStart.type === 'fishing_start' && fishStart.session.toolTemplateId).toBe('barnaby_driftwood_rod');
+    expect(fishStart && fishStart.type === 'fishing_start' && fishStart.session.toolTemplateId).toBe('wooden_fishing_pole');
   });
 
   it('provides session-memory continuations, topic-specific reactions, progression-aware chats, zero duplicate sibling replies, and zero stale quest numbers', () => {
     const hero = createNewPlayer('Helios', 'knight', { startOnTutorial: true, skipTutorial: true });
+    hero.level = 5;
     hero.metNpcIds = [];
 
-    // 1. Bram on first meeting: menu has afterIntroGreeting different from cold greeting, AND Ch. 1 has topicContinuations for 'town' vs 'work'!
-    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
-    const bramDlg = buildNpcDialogue(hero, bram)!;
-    expect(bramDlg.afterIntroGreeting).toBeTruthy();
-    expect(bramDlg.afterIntroGreeting).not.toBe(bramDlg.greeting);
-    const bramCh1 = bramDlg.choices.find((c) => c.action === 'advance_quest' && c.questId === 'quest_msq_01_valenhold_call')!;
-    expect(bramCh1.continuationConversation?.length).toBeGreaterThanOrEqual(1);
-    expect(bramCh1.continuationConversation![0].text).not.toBe(bramCh1.conversation![0].text);
-    expect(bramCh1.topicContinuations?.town?.[0].text).toBeTruthy();
-    expect(bramCh1.topicContinuations?.work?.[0].text).toBeTruthy();
-    expect(bramCh1.topicContinuations!.town[0].text).not.toBe(bramCh1.topicContinuations!.work[0].text);
+    // 1. Orin in Valenhold Forge on first meeting: has afterIntroGreeting different from cold greeting AND topicContinuations for 'smith' vs 'upgrade'!
+    const orin = INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
+    const orinDlg = buildNpcDialogue(hero, orin)!;
+    expect(orinDlg).not.toBeNull();
+    expect(orinDlg.afterIntroGreeting).toBeTruthy();
+    expect(orinDlg.afterIntroGreeting).not.toBe(orinDlg.greeting);
+    const forgedChoice = orinDlg.choices.find((c) => c.action === 'accept_quest' && c.questId === 'quest_era1_forged_for_briar')!;
+    expect(forgedChoice).toBeDefined();
+    expect(forgedChoice.continuationConversation?.length).toBeGreaterThanOrEqual(1);
+    expect(forgedChoice.continuationConversation![0].text).not.toBe(forgedChoice.conversation![0].text);
+    expect(forgedChoice.topicContinuations?.smith?.[0].text).toBeTruthy();
+    expect(forgedChoice.topicContinuations?.upgrade?.[0].text).toBeTruthy();
+    expect(forgedChoice.topicContinuations!.smith[0].text).not.toBe(forgedChoice.topicContinuations!.upgrade[0].text);
 
-    // 2. Old Barnaby on first meeting with Line & Lure available: weaves accept_quest cleanly AND reacts distinctly to 'fish' vs 'cook'!
-    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
-    const barnabyDlg = buildNpcDialogue(hero, barnaby)!;
-    expect(barnabyDlg.introBeats?.[0].replies?.[0].tone).toBe('quest');
-    expect(barnabyDlg.introBeats?.[0].replies?.[0].followUpChoiceId).toBe('acc_quest_line_and_lure');
-    const lureChoice = barnabyDlg.choices.find((c) => c.id === 'acc_quest_line_and_lure')!;
-    expect(lureChoice.topicContinuations?.fish?.[0].text).toBeTruthy();
-    expect(lureChoice.topicContinuations?.cook?.[0].text).toBeTruthy();
-    expect(lureChoice.topicContinuations!.fish[0].text).not.toBe(lureChoice.topicContinuations!.cook[0].text);
-    expect(lureChoice.topicContinuations!.cook[0].text.toLowerCase()).toContain('hearth');
-
-    // 3. Progression-aware casual chats update once Main Story chapters are completed!
-    const earlyChatText = bramDlg.chatBeats?.[0]?.text ?? '';
-    const progressedHero = createNewPlayer('Helios', 'knight', { startOnTutorial: true, skipTutorial: true });
-    progressedHero.quests = {
-      ...(progressedHero.quests ?? {}),
-      quest_msq_01_valenhold_call: { status: 'completed', stage: 6 },
-      quest_msq_04_goblin_front: { status: 'completed', stage: 2 }
+    // 2. Starfall Reed on first meeting weaves accept_quest cleanly AND reacts distinctly to 'fish' vs 'cook' topics!
+    const tutHero = createNewPlayer('Helios', 'knight', { startOnTutorial: true });
+    tutHero.quests = {
+      quest_tut_01_awakening: { status: 'completed', stage: 3 },
+      quest_tut_02_training_yard: { status: 'completed', stage: 7 }
     };
-    const laterDlg = buildNpcDialogue(progressedHero, bram);
-    if (laterDlg?.chatBeats?.[0]) {
-      expect(laterDlg.chatBeats[0].text).not.toBe(earlyChatText);
-    }
+    const reed = TUTORIAL_GROVE_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_angler')!;
+    const reedDlg = buildNpcDialogue(tutHero, reed)!;
+    expect(reedDlg.introBeats?.[0].replies?.[0].tone).toBe('quest');
+    expect(reedDlg.introBeats?.[0].replies?.[0].followUpChoiceId).toBe('acc_quest_tut_03_grove_survival');
 
-    // 4. Audit EVERY NPC script and EVERY quest script: ZERO duplicate sibling npcReaction strings!
+    // 3. Audit EVERY NPC script and EVERY quest script: ZERO duplicate sibling npcReaction strings!
     const checkBeatsUniqueReactions = (label: string, beats: Array<{ replies?: Array<{ npcReaction: string }> }>) => {
       for (const beat of beats) {
         if (!beat.replies || beat.replies.length < 2) continue;
@@ -387,14 +350,12 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     });
     checkBeatsUniqueReactions('fallback_accept', fallbackBeats);
 
-    // 5. Anti-staleness regression audit across Era 1, Job Trials, and Frontier quests
+    // 4. Anti-staleness regression audit across Era 1, Job Trials, and Frontier quests
     const flatten = (key: string) =>
       (QUEST_CONVERSATION_SCRIPTS[key] ?? [])
         .flatMap((b) => [b.text, ...(b.replies?.flatMap((r) => [r.label, r.playerLine, r.npcReaction, r.npcFollowUp ?? '']) ?? [])])
         .join(' ');
 
-    expect(flatten('stage:quest_msq_01_valenhold_call:deliver_gel_elara')).toContain('6');
-    expect(flatten('stage:quest_msq_01_valenhold_call:deliver_gel_elara')).not.toContain('3 fresh Meadow Slime Cores');
     expect(flatten('accept:quest_msq_03_forge_and_fang')).toContain('25');
     expect(flatten('accept:quest_msq_03_forge_and_fang')).not.toContain('8 frenzied');
     expect(flatten('accept:quest_msq_04_goblin_front')).toContain('35');
@@ -404,65 +365,32 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(flatten('accept:quest_second_job_trial')).toContain('Goblin Outpost');
     expect(flatten('accept:quest_second_job_trial')).toContain('Sunken Catacombs');
     expect(flatten('accept:quest_second_job_trial')).not.toContain('Sunscorched Dunes');
-    expect(flatten('accept:quest_goblin_raiders')).toContain('Cutthroat Bandana');
-    expect(flatten('accept:quest_goblin_raiders')).not.toContain('Briarstalker Hood');
-    expect(flatten('accept:quest_side_meadow_slime_cull')).toContain('25');
-    expect(flatten('accept:quest_side_boar_tusk_bounty')).toContain('30');
-    expect(flatten('accept:quest_side_boar_tusk_bounty')).toContain('10');
-    expect(flatten('accept:quest_side_briarwood_purge')).toContain('40');
-    expect(flatten('accept:quest_side_goblin_warfront_cull')).toContain('50');
-    expect(flatten('accept:quest_side_catacomb_crusade')).toContain('60');
-    expect(flatten('stage:quest_msq_03_forge_and_fang:report_vex')).toContain('Chapter 5');
     expect(flatten('stage:quest_msq_04_goblin_front:deliver_crates_bram')).toContain('Sunken Sanctum');
     expect(flatten('stage:quest_msq_05_crypt_expedition:report_lyra_msq')).toContain('Abyssal Archlich');
   });
 
-  it('adapts Valenhold intros/tour for tutorial skippers and acknowledges Ch. 2 field tools on Guild tool quests', () => {
+  it('adapts Valenhold first-meeting intros for tutorial skippers vs Starfall graduates cleanly', () => {
     const skipper = createNewPlayer('SkipRunner', 'knight', { startOnTutorial: true, skipTutorial: true });
     skipper.metNpcIds = [];
 
     const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
     const lyra = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_pq')!;
 
-    const bramSkipDlg = buildNpcDialogue(skipper, bram)!;
+    const bramSkipDlg = buildServiceFirstMeetingDialogue(skipper, bram)!;
+    expect(bramSkipDlg).not.toBeNull();
     expect(bramSkipDlg.introBeats?.[0]?.text.toLowerCase()).not.toContain('salt spray');
 
-    const lyraSkipDlg = buildNpcDialogue(skipper, lyra)!;
+    const lyraSkipDlg = buildServiceFirstMeetingDialogue(skipper, lyra)!;
+    expect(lyraSkipDlg).not.toBeNull();
     expect(lyraSkipDlg.introBeats?.[0]?.text).not.toContain('Elder Lyra');
-    const tourSkipChoice = lyraSkipDlg.choices.find((c) => c.id === 'acc_quest_valenhold_grand_tour')!;
-    expect(tourSkipChoice.conversation?.[0]?.text).not.toContain('Elder Lyra');
-
-    skipper.quests = {
-      ...(skipper.quests ?? {}),
-      quest_valenhold_grand_tour: { status: 'in_progress', stage: 4, counters: {} }
-    };
-    const lyraTourSkip = buildNpcDialogue(skipper, lyra)!;
-    const lyraStep = lyraTourSkip.choices.find((c) => c.questId === 'quest_valenhold_grand_tour')!;
-    expect(lyraStep.conversation?.map((b) => b.text).join(' ')).not.toContain('Elder Lyra');
 
     // Starfall graduate still receives warm Elder Lyra callback
     const grad = createNewPlayer('StarGrad', 'knight', { startOnTutorial: true });
     grad.tutorial = { completed: true, skipped: false, step: 'depart' };
     grad.metNpcIds = [];
-    const lyraGradDlg = buildNpcDialogue(grad, lyra)!;
+    const lyraGradDlg = buildServiceFirstMeetingDialogue(grad, lyra)!;
+    expect(lyraGradDlg).not.toBeNull();
     expect(lyraGradDlg.introBeats?.[0]?.text).toContain('Elder Lyra');
-
-    // Ch. 2 field tools are explicitly acknowledged when offering Line & Lure, Woodsman's Edge, and Pick & Spark
-    const ch2Hero = createNewPlayer('Surveyor', 'ranger', { startOnTutorial: true, skipTutorial: true });
-    ch2Hero.quests = { quest_msq_02_tools_of_trade: { status: 'completed', stage: 11 } };
-    const barnaby = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
-    const rowan = OVERWORLD_BLUEPRINTS.whisperwood.map.npcs.find((n) => n.id === 'npc_woodsman')!;
-    const torin = OVERWORLD_BLUEPRINTS.ironpeak.map.npcs.find((n) => n.id === 'npc_miner')!;
-
-    const lureAfterCh2 = buildNpcDialogue(ch2Hero, barnaby)!.choices.find((c) => c.id === 'acc_quest_line_and_lure')!;
-    expect(lureAfterCh2.conversation?.[0]?.text).toContain('Driftwood Rod');
-    expect(lureAfterCh2.continuationConversation?.[0]?.text).toContain('Driftwood Rod');
-
-    const woodAfterCh2 = buildNpcDialogue(ch2Hero, rowan)!.choices.find((c) => c.id === 'acc_quest_woodsmans_edge')!;
-    expect(woodAfterCh2.conversation?.[0]?.text).toContain('Field Hatchet');
-
-    const pickAfterCh2 = buildNpcDialogue(ch2Hero, torin)!.choices.find((c) => c.id === 'acc_quest_pick_and_spark')!;
-    expect(pickAfterCh2.conversation?.[0]?.text).toContain('Prospector Pick');
   });
 
   it('keeps NPC quest-accept dialogue choices concise without text reward walls in choice.hint', () => {
@@ -479,7 +407,7 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(acceptChoice!.hint).toBeUndefined();
   });
 
-  it('gives Starfall Ch. 1–6 grounded storm-recovery & crop-protection stories with zero stale potion/quickslot copy', () => {
+  it('gives Starfall Ch. 1–6 grounded storm-recovery, 3-bench workshop & Harbor Task Board stories with zero stale potion/quickslot copy', () => {
     const flattenScript = (key: string) =>
       (QUEST_CONVERSATION_SCRIPTS[key] ?? [])
         .flatMap((b) => [b.text, ...(b.replies?.flatMap((r) => [r.label, r.playerLine, r.npcReaction, r.npcFollowUp ?? '']) ?? [])])
@@ -495,12 +423,20 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(flattenScript('stage:quest_tut_03_grove_survival:meet_cook_pip')).toContain('Quickslot (Q)');
     expect(flattenScript('stage:quest_tut_03_grove_survival:meet_cook_pip')).not.toContain('Q or E');
 
-    // Ch. 5 Mystic Talia has real crop-protection & cracked ward-stone stakes plus Herblore/MP(E)/Elixir(Bag)
+    // Ch. 4 Bramwell explains all 3 crafting benches (Anvil, Fletching Bench, Crafting Bench + wooden Runed Oak Staff)
+    const ch4Bramwell = flattenScript('stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell');
+    expect(ch4Bramwell).toContain('Anvil');
+    expect(ch4Bramwell).toContain('Fletching Bench');
+    expect(ch4Bramwell).toContain('Crafting Bench');
+    expect(ch4Bramwell).toContain('Runed Oak Staff');
+
+    // Ch. 5 Mystic Talia has real crop-protection & cracked ward-stone stakes plus Herblore/MP(E)/Elixir(Bag) & Runic Altar
     const ch5Accept = flattenScript('accept:quest_tut_05_herbs_and_runes');
     expect(ch5Accept).toContain('Sunleaf');
     expect(ch5Accept).toContain('ward-stones');
     expect(ch5Accept).toContain('Sapphire Mana Potions');
     expect(ch5Accept).toContain('Elixir of Might');
+    expect(ch5Accept).toContain('Runic Altar');
     expect(ch5Accept).not.toContain('Trial of Forged Bronze');
 
     const ch5Report = flattenScript('stage:quest_tut_05_herbs_and_runes:report_talia');
@@ -509,11 +445,11 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Ch. 1–5 Stor
     expect(ch5Report).toContain('violet chill');
     expect(ch5Report).not.toContain('Four armored Beetles and three Moss Wisps cleared');
 
-    // Ch. 6 Voss ties into Talia's cleared fog, Harbor Town Square / Maren's Town Shop, Reef Hatchlings & stolen storm-sextant
+    // Ch. 6 Voss ties into Maren's Shop, Harbor Task Board & stolen storm-sextant
     const ch6Accept = flattenScript('accept:quest_tut_06_harbor_trial');
     expect(ch6Accept).toContain('sextant');
-    expect(ch6Accept).toContain('Shopkeeper Maren');
-    expect(ch6Accept).toContain('Reef Hatchlings');
+    expect(ch6Accept).toContain("Maren's Shop");
+    expect(ch6Accept).toContain('Harbor Task Board');
     const ch6Maren = flattenScript('stage:quest_tut_06_harbor_trial:visit_harbor_merchant');
     expect(ch6Maren).toContain('Reef-Washed Silver Goblet');
     expect(ch6Maren).toContain('Sell tab');

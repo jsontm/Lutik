@@ -611,7 +611,9 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         ? activeStage.objective.npcId
         : activeStage?.objective.kind === 'sell_item_shop' || activeStage?.objective.kind === 'buy_item_shop'
           ? 'npc_tut_merchant'
-          : null;
+          : activeStage?.objective.kind === 'board_accept' || activeStage?.objective.kind === 'board_claim'
+            ? (activeStage.objective.boardId ?? 'board_starfall_harbor')
+            : null;
 
   // Priority 1: Active NPC dialogue overlay — point cleanly at the primary quest accept / turn-in button,
   // ONLY when speaking with the exact required Starfall quest NPC (never on wrong NPCs!),
@@ -1470,60 +1472,192 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     }
 
     if (sid === 'forge_bronze_weapon') {
-      const smithWin = ctx.getWindowEl('smithing');
-      if (smithWin && isVisibleElement(smithWin)) {
-        const classWeaponRecipe =
-          ctx.player.classId === 'ranger'
-            ? 'smith_starfall_oak_shortbow'
-            : ctx.player.classId === 'wizard'
-              ? 'smith_starfall_bronze_staff'
-              : 'smith_starfall_bronze_sword';
-        const orderedRecipes = [classWeaponRecipe];
-        const forgeBtn = findFirstVisible(
-          smithWin,
-          orderedRecipes.map((id) => `[data-smith^="${id}:"]:not([disabled])`)
-        );
-        if (forgeBtn) {
+      if (ctx.player.classId === 'ranger') {
+        const fletchWin = ctx.getWindowEl('fletching');
+        if (fletchWin && isVisibleElement(fletchWin)) {
+          const fletchBtn = findFirstVisible(fletchWin, [
+            '[data-fletch-rec^="smith_starfall_oak_shortbow:"]:not([disabled])'
+          ]);
+          if (fletchBtn) {
+            return {
+              key: `quest:${sid}:fletch`,
+              element: fletchBtn,
+              title: 'Fletch Cured Oak Shortbow',
+              body: 'Tap Fletch 1 to shape your Cured Oak Shortbow at the Fletching Bench.',
+              arrowTag: 'Fletch',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: fletchWin,
+              highlightTarget: true
+            };
+          }
+          const bowRow = findFirstVisible(fletchWin, ['[data-select-recipe="smith_starfall_oak_shortbow"]']);
+          if (bowRow) {
+            return {
+              key: `quest:${sid}:select_bow`,
+              element: bowRow,
+              title: 'Select Cured Oak Shortbow',
+              body: 'Pick Cured Oak Shortbow on the left to fletch your starter bow.',
+              arrowTag: 'Select',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: fletchWin,
+              highlightTarget: true
+            };
+          }
+          const allTab = findFirstVisible(fletchWin, ['[data-fletch-cat="all"]', '[data-fletch-cat="bows"]']);
+          if (allTab) {
+            return {
+              key: `quest:${sid}:tab_fletch`,
+              element: allTab,
+              title: 'Show Bows',
+              body: 'Switch to All or Bows to craft your Cured Oak Shortbow.',
+              arrowTag: 'Bows',
+              mode: 'quest',
+              preferredSide: 'top',
+              popoverAvoidEl: fletchWin,
+              highlightTarget: true
+            };
+          }
+        }
+      } else if (ctx.player.classId === 'wizard') {
+        const craftWin = ctx.getWindowEl('crafting');
+        if (craftWin && isVisibleElement(craftWin)) {
+          const craftBtn = findFirstVisible(craftWin, [
+            '[data-craft-item-rec^="smith_starfall_bronze_staff:"]:not([disabled])'
+          ]);
+          if (craftBtn) {
+            return {
+              key: `quest:${sid}:craft_staff`,
+              element: craftBtn,
+              title: 'Craft Runed Oak Staff',
+              body: 'Tap Craft 1 to bind oak & bronze into your Runed Oak Staff.',
+              arrowTag: 'Craft',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: craftWin,
+              highlightTarget: true
+            };
+          }
+          const staffRow = findFirstVisible(craftWin, ['[data-select-recipe="smith_starfall_bronze_staff"]']);
+          if (staffRow) {
+            return {
+              key: `quest:${sid}:select_staff`,
+              element: staffRow,
+              title: 'Select Runed Oak Staff',
+              body: 'Pick Runed Oak Staff on the left to craft your wooden caster staff.',
+              arrowTag: 'Select',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: craftWin,
+              highlightTarget: true
+            };
+          }
+          const allTab = findFirstVisible(craftWin, ['[data-craft-cat="all"]', '[data-craft-cat="robes"]']);
+          if (allTab) {
+            return {
+              key: `quest:${sid}:tab_craft`,
+              element: allTab,
+              title: 'Show Arcane & All',
+              body: 'Switch to All or Arcane to craft your Runed Oak Staff.',
+              arrowTag: 'Arcane',
+              mode: 'quest',
+              preferredSide: 'top',
+              popoverAvoidEl: craftWin,
+              highlightTarget: true
+            };
+          }
+        }
+      } else {
+        const smithWin = ctx.getWindowEl('smithing');
+        if (smithWin && isVisibleElement(smithWin)) {
+          const orderedRecipes = ['smith_starfall_bronze_sword'];
+          const forgeBtn = findFirstVisible(
+            smithWin,
+            orderedRecipes.map((id) => `[data-smith^="${id}:"]:not([disabled])`)
+          );
+          if (forgeBtn) {
+            return {
+              key: `quest:${sid}:forge`,
+              element: forgeBtn,
+              title: 'Forge Bronze Shortsword',
+              body: 'Tap Forge to hammer your first real Bronze Shortsword at the anvil.',
+              arrowTag: 'Forge',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: smithWin,
+              highlightTarget: true
+            };
+          }
+          const weaponRow = findFirstVisible(
+            smithWin,
+            orderedRecipes.map((id) => `[data-select-recipe="${id}"]`)
+          );
+          if (weaponRow) {
+            return {
+              key: `quest:${sid}:select_weapon`,
+              element: weaponRow,
+              title: 'Select Bronze Shortsword',
+              body: 'Pick your Bronze Shortsword on the left to forge it at the anvil.',
+              arrowTag: 'Select',
+              mode: 'quest',
+              preferredSide: 'left',
+              popoverAvoidEl: smithWin,
+              highlightTarget: true
+            };
+          }
+          const bronzeTab = findFirstVisible(smithWin, ['[data-smith-tier="bronze"]']);
+          if (bronzeTab) {
+            return {
+              key: `quest:${sid}:tab_bronze`,
+              element: bronzeTab,
+              title: 'Open Bronze Tab',
+              body: 'Switch to Bronze to forge your Bronze Shortsword.',
+              arrowTag: 'Bronze',
+              mode: 'quest',
+              preferredSide: 'top',
+              popoverAvoidEl: smithWin,
+              highlightTarget: true
+            };
+          }
+        }
+      }
+    }
+
+    if (sid === 'accept_harbor_board') {
+      const boardWin = ctx.getWindowEl('quest_board');
+      if (boardWin && isVisibleElement(boardWin)) {
+        const acceptBtn = findFirstVisible(boardWin, ['[data-tqb-accept]:not([disabled])']);
+        if (acceptBtn) {
           return {
-            key: `quest:${sid}:forge`,
-            element: forgeBtn,
-            title: 'Forge Bronze Weapon',
-            body: 'Tap Forge to craft your first real Bronze weapon.',
-            arrowTag: 'Forge',
+            key: `quest:${sid}:accept`,
+            element: acceptBtn,
+            title: 'Accept a Local Request',
+            body: 'Accept any Harbor request — it pins automatically to your HUD Task Tracker so you can watch progress live!',
+            arrowTag: 'Accept',
             mode: 'quest',
             preferredSide: 'left',
-            popoverAvoidEl: smithWin,
+            popoverAvoidEl: boardWin,
             highlightTarget: true
           };
         }
-        const weaponRow = findFirstVisible(
-          smithWin,
-          orderedRecipes.map((id) => `[data-select-recipe="${id}"]`)
-        );
-        if (weaponRow) {
+      }
+    }
+
+    if (sid === 'claim_harbor_board') {
+      const boardWin = ctx.getWindowEl('quest_board');
+      if (boardWin && isVisibleElement(boardWin)) {
+        const claimBtn = findFirstVisible(boardWin, ['[data-tqb-claim]:not([disabled])']);
+        if (claimBtn) {
           return {
-            key: `quest:${sid}:select_weapon`,
-            element: weaponRow,
-            title: 'Select Your Bronze Weapon',
-            body: 'Pick your Bronze weapon on the left to forge it at the anvil.',
-            arrowTag: 'Select',
+            key: `quest:${sid}:claim`,
+            element: claimBtn,
+            title: 'Turn In for XP & Gold',
+            body: 'Task Boards pay pure XP & Gold when you return to the same board. Manage pinned tasks anytime in Quests → Tasks!',
+            arrowTag: 'Turn In',
             mode: 'quest',
             preferredSide: 'left',
-            popoverAvoidEl: smithWin,
-            highlightTarget: true
-          };
-        }
-        const bronzeTab = findFirstVisible(smithWin, ['[data-smith-tier="bronze"]']);
-        if (bronzeTab) {
-          return {
-            key: `quest:${sid}:tab_bronze`,
-            element: bronzeTab,
-            title: 'Open Bronze Tab',
-            body: 'Switch to Bronze to forge your first Bronze weapon.',
-            arrowTag: 'Bronze',
-            mode: 'quest',
-            preferredSide: 'top',
-            popoverAvoidEl: smithWin,
+            popoverAvoidEl: boardWin,
             highlightTarget: true
           };
         }
@@ -1727,14 +1861,24 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
           STARFALL_NPC_NAME_BY_ID.get(requiredNpcId) ?? meta?.npcName ?? nextQuest?.startNpcName ?? 'NPC';
         const isShopObj =
           activeStage?.objective.kind === 'sell_item_shop' || activeStage?.objective.kind === 'buy_item_shop';
+        const isBoardObj =
+          activeStage?.objective.kind === 'board_accept' || activeStage?.objective.kind === 'board_claim';
         return {
           key: `hud:npc:${nextQuest?.id ?? 'npc'}:${activeStage?.id ?? 'start'}:${requiredNpcId}`,
           element: npcBtn,
-          title: isShopObj ? `Open ${targetNpcName}’s Shop` : `Speak with ${targetNpcName}`,
-          body: isShopObj
-            ? 'Tap here (or T) to open her Town Shop and trade.'
-            : 'Tap here (or T) to talk.',
-          arrowTag: isShopObj ? 'Shop' : 'Talk',
+          title: isBoardObj
+            ? `Open ${targetNpcName}`
+            : isShopObj
+              ? `Open ${targetNpcName}’s Shop`
+              : `Speak with ${targetNpcName}`,
+          body: isBoardObj
+            ? activeStage?.objective.kind === 'board_claim'
+              ? 'Tap here (or T) to turn in your finished Local Request for XP & Gold.'
+              : 'Tap here (or T) to read the Harbor Task Board and accept a Local Request.'
+            : isShopObj
+              ? 'Tap here (or T) to open her Town Shop and trade.'
+              : 'Tap here (or T) to talk.',
+          arrowTag: isBoardObj ? 'Board' : isShopObj ? 'Shop' : 'Talk',
           mode: 'quest',
           preferredSide: 'top',
           highlightTarget: true
@@ -1806,7 +1950,14 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         gather_herb: 'herb_patch',
         gather_essence: 'rune_essence_rock',
         cook_recipe: 'campfire',
-        smith_recipe: 'anvil',
+        smith_recipe:
+          sid === 'forge_bronze_weapon'
+            ? ctx.player.classId === 'ranger'
+              ? 'fletching_bench'
+              : ctx.player.classId === 'wizard'
+                ? 'crafting_bench'
+                : 'anvil'
+            : 'anvil',
         brew_elixir: 'cauldron',
         craft_rune: 'rune_altar'
       };
@@ -1822,12 +1973,14 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             herb_patch: 'Herbs need no tool — tap G to gather!',
             rune_essence_rock: 'Chip Rune Essence straight into your Rune Pouch (G).',
             campfire: 'Kitchens pull raw fish & logs straight from your Pouches (G).',
-            anvil: 'Forges pull copper ore & oak straight from your Pouches (G).',
+            anvil: 'Forges pull copper ore & bars straight from your Pouches (G).',
+            fletching_bench: 'Fletching Benches shape bows, shafts & arrows straight from your Pouches (G).',
+            crafting_bench: 'Crafting Benches bind wooden staves, jewelry & hides straight from your Pouches (G).',
             cauldron:
               sid === 'brew_first_mana_potion'
                 ? 'Steep Sunleaf Herbs from your Bag into Sapphire Mana Potions for MP (E) (G).'
                 : 'Steep Sunleaf Herbs from your Bag into stat-buff Elixirs to drink from Bag (G).',
-            rune_altar: 'Attune Rune Essence from your Pouch into Waystone Runes (G).'
+            rune_altar: 'Attune Rune Essence from your Pouch into Spark & Waystone Runes (G).'
           };
           return {
             key: `hud:skill:${sid}:${requiredNodeKind}:${actionLabel}`,

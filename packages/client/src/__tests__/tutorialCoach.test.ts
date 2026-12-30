@@ -1417,7 +1417,13 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       y: 8,
       quests: { ...baseQuestsCh4, quest_tut_04_copper_and_anvil: { status: 'in_progress', stage: forgeIdx } }
     });
-    expect(resolveActiveNavigationBeacon(onForge, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Forge Weapon');
+    expect(resolveActiveNavigationBeacon(onForge, groveMap, mkSnap(groveMap), null)?.actionTag).toBe('Forge Shortsword');
+    expect(
+      resolveActiveNavigationBeacon({ ...onForge, classId: 'ranger' }, groveMap, mkSnap(groveMap), null)?.actionTag
+    ).toBe('Fletch Shortbow');
+    expect(
+      resolveActiveNavigationBeacon({ ...onForge, classId: 'wizard' }, groveMap, mkSnap(groveMap), null)?.actionTag
+    ).toBe('Craft Runed Staff');
 
     // 9. Ch.5 Starfall Ruin Glade -> Combat trial beacons pointing to Starfall Beetles & Moss Wisps!
     const baseQuestsCh5 = {

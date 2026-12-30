@@ -9258,9 +9258,7 @@ function updateHud(): void {
     }
     dockSpellsBtn.classList.toggle('has-points', pendingSp > 0);
   }
-  const earlyHero =
-    isTutorialZoneId(selfPlayer.zoneId) ||
-    (selfPlayer.level < 5 && getQuestStatus(selfPlayer, 'quest_msq_01_valenhold_call') !== 'completed');
+  const earlyHero = isTutorialZoneId(selfPlayer.zoneId) || selfPlayer.level < 5;
   if (dockGuildBtn && dockBadgeGuild) {
     const hasGuildInvite = pendingGuildInvites.length > 0;
     if (hasGuildInvite) {

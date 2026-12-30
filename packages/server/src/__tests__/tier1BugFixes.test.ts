@@ -264,10 +264,8 @@ describe('Tier 1 Server, Shared & Economy Bug Fixes', () => {
     expect(eventText).not.toContain('Ironpeak Foothills');
     expect(eventText).not.toContain('Whisperwood Forest');
 
-    // Main Story progression chain is strictly monotonic in order, level, and nextQuestId linkage
-    const chainIds = [
-      'quest_msq_01_valenhold_call',
-      'quest_msq_02_tools_of_trade',
+    // Active Era 1-3 milestone quests remain cleanly ordered by level without forcing retired MSQ Ch.1/Ch.2 rails
+    const milestoneIds = [
       'quest_msq_03_forge_and_fang',
       'quest_first_job_trial',
       'quest_msq_04b_belfry_echoes',
@@ -276,12 +274,13 @@ describe('Tier 1 Server, Shared & Economy Bug Fixes', () => {
       'quest_msq_ashen_vanguard',
       'quest_sands_of_compass'
     ];
-    const chain = chainIds.map((id) => QUEST_DEFINITIONS[id]!);
-    for (let i = 1; i < chain.length; i++) {
-      expect(chain[i]).toBeDefined();
-      expect(chain[i - 1].nextQuestId).toBe(chain[i].id);
-      expect(chain[i].order).toBeGreaterThan(chain[i - 1].order);
-      expect(chain[i].requirements.minLevel ?? 1).toBeGreaterThanOrEqual(chain[i - 1].requirements.minLevel ?? 1);
+    const milestones = milestoneIds.map((id) => QUEST_DEFINITIONS[id]!);
+    for (let i = 1; i < milestones.length; i++) {
+      expect(milestones[i]).toBeDefined();
+      expect(milestones[i].requirements.minLevel ?? 1).toBeGreaterThanOrEqual(
+        milestones[i - 1].requirements.minLevel ?? 1
+      );
     }
+    expect(QUEST_DEFINITIONS.quest_msq_ashen_vanguard.nextQuestId).toBe('quest_sands_of_compass');
   });
 });

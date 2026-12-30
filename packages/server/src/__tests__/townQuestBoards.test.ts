@@ -15,16 +15,18 @@ import {
   TOWN_BOARD_DAILY_CHEST_TARGET,
   TOWN_BOARD_LIST,
   TOWN_QUEST_BOARDS,
+  TUTORIAL_BLUEPRINTS,
   ZONE_METADATA,
+  getTownBoardLocalRequests,
   type ServerMessage
 } from '@lutik/shared';
 
-describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () => {
-  it('places all 8 Town & Frontier Quest Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
-    expect(TOWN_BOARD_LIST.length).toBe(8);
+describe('Town Quest Boards — Regional Daily Contracts & Local Requests', () => {
+  it('places all 12 Tutorial, Town & Frontier Task Boards on walkable, A*-reachable tiles synced with ZONE_METADATA', () => {
+    expect(TOWN_BOARD_LIST.length).toBe(12);
 
     for (const board of TOWN_BOARD_LIST) {
-      const bp = OVERWORLD_BLUEPRINTS[board.zoneId];
+      const bp = OVERWORLD_BLUEPRINTS[board.zoneId] ?? TUTORIAL_BLUEPRINTS[board.zoneId];
       expect(bp, `Missing blueprint for ${board.zoneId}`).toBeDefined();
 
       const npc = bp.map.npcs.find((n) => n.id === board.id && n.role === 'quest_board');
@@ -34,17 +36,19 @@ describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () =>
       const path = findPath(bp.map, bp.map.spawnX, bp.map.spawnY, npc!.x, npc!.y);
       expect(path.length, `${board.id} must be reachable from zone spawn`).toBeGreaterThan(0);
 
-      const meta = ZONE_METADATA[board.zoneId];
-      expect(meta?.npcs.some((n) => n.id === board.id && n.role === 'quest_board')).toBe(true);
-
-      // Every Town Quest Board hosts at least 1 permanent regional Hunt Warrant
-      const boardHunts = QUEST_LIST.filter((q) => q.startNpcId === board.id && q.isGrindHunt);
-      expect(boardHunts.length, `${board.id} should host at least 1 regional Hunt Quest`).toBeGreaterThanOrEqual(1);
+      if (OVERWORLD_BLUEPRINTS[board.zoneId]) {
+        const meta = ZONE_METADATA[board.zoneId];
+        expect(meta?.npcs.some((n) => n.id === board.id && n.role === 'quest_board')).toBe(true);
+      }
     }
   });
 
-  it('rotates 3 varied daily contracts per board per UTC day (1 combat, 1 trophy, 1 resource/commission)', () => {
+  it('rotates 3 varied daily contracts per mainland board per UTC day and hosts persistent Local Requests across Starfall & Era 1', () => {
     for (const board of TOWN_BOARD_LIST) {
+      if (board.id === 'board_starfall_harbor') {
+        expect(getTownBoardLocalRequests(board.id).length).toBeGreaterThanOrEqual(2);
+        continue;
+      }
       const dayA = getTownBoardDailyOfferings(board.id, '2026-12-23');
       expect(dayA.length).toBe(3);
       expect(dayA.map((c) => c.slot)).toEqual(['combat', 'trophy', 'resource']);
@@ -61,18 +65,23 @@ describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () =>
     }
   });
 
-  it('lightens town NPC quest clutter by keeping all bulk grind hunts on Town Quest Boards instead of character NPCs', () => {
+  it('keeps the Quest Log free of retired bulk Hunt warrants by hosting Local Requests directly on Task Boards', () => {
     const grindHunts = QUEST_LIST.filter((q) => q.isGrindHunt);
-    expect(grindHunts.length).toBeGreaterThanOrEqual(10);
-    for (const hunt of grindHunts) {
-      expect(
-        Boolean(TOWN_QUEST_BOARDS[hunt.startNpcId]),
-        `Hunt quest ${hunt.id} should be hosted on a Town Quest Board, not ${hunt.startNpcId}`
-      ).toBe(true);
+    expect(grindHunts.length).toBe(0);
+    const era1BoardIds = [
+      'board_valenhold',
+      'board_meadows',
+      'board_mirrorlake',
+      'board_whisperwood',
+      'board_ironpeak',
+      'board_briarwood'
+    ];
+    for (const boardId of era1BoardIds) {
+      expect(getTownBoardLocalRequests(boardId).length).toBeGreaterThanOrEqual(2);
     }
   });
 
-  it('supports end-to-end interacting, accepting daily contracts, live progress, claiming scaled rewards + skill XP, and 3/3 Daily Board Chest', async () => {
+  it('supports end-to-end interacting, accepting daily contracts, live progress, claiming XP+Gold rewards, and 3/3 Daily Bonus', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.1); // deterministic low roll guarantees trophy drops
     const msgs: ServerMessage[] = [];
@@ -134,10 +143,20 @@ describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () =>
           applyTownBoardEvent(hero, { kind: 'recipe_cooked' }, fixedNow + 200);
         } else if (tpl.kind === 'smith_recipe') {
           applyTownBoardEvent(hero, { kind: 'item_smithed' }, fixedNow + 200);
+        } else if (tpl.kind === 'fletch_recipe') {
+          applyTownBoardEvent(hero, { kind: 'item_fletched' }, fixedNow + 200);
+        } else if (tpl.kind === 'craft_recipe') {
+          applyTownBoardEvent(hero, { kind: 'item_crafted' }, fixedNow + 200);
         } else if (tpl.kind === 'brew_elixir') {
           applyTownBoardEvent(hero, { kind: 'elixir_brewed' }, fixedNow + 200);
         } else if (tpl.kind === 'craft_rune') {
           applyTownBoardEvent(hero, { kind: 'rune_crafted' }, fixedNow + 200);
+        } else if (tpl.kind === 'wayfare_lap') {
+          applyTownBoardEvent(hero, { kind: 'wayfare_lap', zoneId: tpl.zoneIds?.[0] ?? 'valenhold' }, fixedNow + 200);
+        } else if (tpl.kind === 'farm_harvest') {
+          applyTownBoardEvent(hero, { kind: 'farm_harvested', zoneId: tpl.zoneIds?.[0] ?? 'valenhold' }, fixedNow + 200);
+        } else if (tpl.kind === 'ranch_collect') {
+          applyTownBoardEvent(hero, { kind: 'ranch_collected', zoneId: tpl.zoneIds?.[0] ?? 'valenhold' }, fixedNow + 200);
         }
       }
     }
@@ -159,14 +178,14 @@ describe('Town Quest Boards — Regional Daily Contracts & Hunt Warrants', () =>
     expect(hero.townBoard!.completedToday).toBe(TOWN_BOARD_DAILY_CHEST_TARGET);
     expect(getTownBoardReadyCount(hero, 'board_valenhold', fixedNow + 450).chestReady).toBe(true);
 
-    // 5. Claim the 3/3 Daily Town Board Bonus Chest -> streak increments + Starlight Stones & Waystone Runes awarded!
+    // 5. Claim the 3/3 Daily Town Board Bonus -> streak increments & pays strictly XP + Gold (no item handouts!)
     const goldBeforeChest = hero.gold;
+    const invBeforeChest = hero.inventory.length;
     world.handleMessage(hero.id, { type: 'board_claim_daily_chest' }, fixedNow + 500);
     expect(hero.townBoard!.dailyChestClaimed).toBe(true);
     expect(hero.townBoard!.streak).toBe(1);
     expect(hero.gold).toBeGreaterThan(goldBeforeChest);
-    expect(hero.inventory.some((i) => i.templateId === 'starlight_stone')).toBe(true);
-    expect(hero.inventory.some((i) => i.templateId === 'waystone_rune')).toBe(true);
+    expect(hero.inventory.length).toBe(invBeforeChest);
   });
 
   it('enforces the active contract cap (4/4), supports abandoning contracts, and lets regional Hunt Warrants run directly from boards', async () => {

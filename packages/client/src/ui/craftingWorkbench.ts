@@ -201,7 +201,10 @@ export function chooseSmartSmithingFocus(
     return { tier: 'smelt', recipeId: 'smelt_bronze_bar' };
   }
   if (tutStage === 'forge_bronze_weapon') {
-    return { tier: 'bronze', recipeId: getStarfallBronzeWeaponRecipeId(player) };
+    const tutWeaponId = getStarfallBronzeWeaponRecipeId(player);
+    if (evaluated.some((e) => e.rec.id === tutWeaponId)) {
+      return { tier: 'bronze', recipeId: tutWeaponId };
+    }
   }
 
   // Smelter-only stations always focus Smelt.
@@ -306,6 +309,10 @@ export function chooseSmartRunecraftingRecipeId(player: PlayerState): string | n
 }
 
 export function chooseSmartFletchingRecipeId(player: PlayerState): string | null {
+  const tutStage = getActiveTutorialStageId(player);
+  if (tutStage === 'forge_bronze_weapon' && player.classId === 'ranger') {
+    return 'smith_starfall_oak_shortbow';
+  }
   const flLvl = player.skills.fletching?.level ?? 1;
   const sorted = sortGenericRecipes(
     FLETCHING_RECIPES,
@@ -317,6 +324,10 @@ export function chooseSmartFletchingRecipeId(player: PlayerState): string | null
 }
 
 export function chooseSmartCraftingRecipeId(player: PlayerState): string | null {
+  const tutStage = getActiveTutorialStageId(player);
+  if (tutStage === 'forge_bronze_weapon' && player.classId === 'wizard') {
+    return 'smith_starfall_bronze_staff';
+  }
   const crLvl = player.skills.crafting?.level ?? 1;
   const sorted = sortGenericRecipes(
     CRAFTING_RECIPES,

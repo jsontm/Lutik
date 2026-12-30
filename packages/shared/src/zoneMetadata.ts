@@ -61,7 +61,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: "Peaceful Cove • Barnaby's Boathouse, 4 Fishing Piers & Lakeside Hearth",
     isSafeZone: true,
     isInterior: false,
-    npcs: [{ id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' }]
+    npcs: [
+      { id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' },
+      { id: 'board_mirrorlake', name: 'Mirrorlake Dock Board', role: 'quest_board' }
+    ]
   },
   whisperwood: {
     id: 'whisperwood',
@@ -69,7 +72,10 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     subtitle: 'Peaceful Forest • Sunlit Timberlands, Silver Stream & Rowan’s Logging Camp',
     isSafeZone: true,
     isInterior: false,
-    npcs: [{ id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' }]
+    npcs: [
+      { id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' },
+      { id: 'board_whisperwood', name: 'Whisperwood Ranger Board', role: 'quest_board' }
+    ]
   },
   ironpeak: {
     id: 'ironpeak',
@@ -79,7 +85,8 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
     isInterior: false,
     npcs: [
       { id: 'npc_miner', name: 'Master Miner Torin', role: 'miner' },
-      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' }
+      { id: 'npc_prospector_durn', name: 'Old Prospector Durn', role: 'explorer' },
+      { id: 'board_ironpeak', name: 'Ironpeak Quarry Board', role: 'quest_board' }
     ]
   },
   ironpeak_depths: {

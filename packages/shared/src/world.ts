@@ -186,7 +186,11 @@ import {
   applyTownBoardEvent,
   ensureTownBoardState,
   getTownBoardDailyOfferings,
+  getTownBoardLocalRequests,
+  isTownBoardContractReady,
   makeTownBoardContractKey,
+  makeTownBoardLocalRequestKey,
+  MAX_ACTIVE_LOCAL_BOARD_REQUESTS,
   MAX_ACTIVE_TOWN_BOARD_CONTRACTS,
   scaleTownBoardReward,
   TOWN_BOARD_CONTRACT_BY_ID,
@@ -13046,6 +13050,9 @@ export class GameWorld {
       }
 
       const grantedXp = this.grantLifeSkillXp(sp, zone, 'wayfaring', totalXp, nowMs);
+      if (lapCompleted) {
+        this.recordTownBoardEvent(sp, zone, { kind: 'wayfare_lap', zoneId: zone.id }, nowMs);
+      }
       const earnedMark = lapCompleted || this.rng() < obs.markChance;
       let markSuffix = '';
       if (earnedMark) {
@@ -14612,15 +14619,15 @@ export class GameWorld {
       outTpl.classRestriction &&
       outTpl.classRestriction !== sp.state.classId
     ) {
-      const ownWeaponName =
+      const ownWeaponGuide =
         sp.state.classId === 'ranger'
-          ? 'Cured Oak Shortbow'
+          ? 'Cured Oak Shortbow at the Fletching Bench'
           : sp.state.classId === 'wizard'
-            ? 'Runed Bronze Staff'
-            : 'Bronze Shortsword';
+            ? 'Runed Oak Staff at the Crafting Bench'
+            : 'Bronze Shortsword at the Anvil';
       sp.send({
         type: 'toast',
-        text: `Forge your class weapon (${ownWeaponName}) so you can equip it!`,
+        text: `Craft your class weapon (${ownWeaponGuide}) so you can equip it!`,
         tone: 'warning'
       });
       return;
@@ -14921,6 +14928,24 @@ export class GameWorld {
     const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
     if (!outTpl) return;
 
+    if (
+      recipe.id === 'smith_starfall_oak_shortbow' &&
+      isTutorialZoneId(zone.id) &&
+      outTpl.classRestriction &&
+      outTpl.classRestriction !== sp.state.classId
+    ) {
+      const ownGuide =
+        sp.state.classId === 'wizard'
+          ? 'Runed Oak Staff at the Crafting Bench'
+          : 'Bronze Shortsword at the Anvil';
+      sp.send({
+        type: 'toast',
+        text: `Craft your class weapon (${ownGuide}) so you can equip it!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
     const desired = Math.max(1, Math.min(MAX_STATION_CRAFT_BATCH, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
@@ -15006,6 +15031,24 @@ export class GameWorld {
 
     const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
     if (!outTpl) return;
+
+    if (
+      recipe.id === 'smith_starfall_bronze_staff' &&
+      isTutorialZoneId(zone.id) &&
+      outTpl.classRestriction &&
+      outTpl.classRestriction !== sp.state.classId
+    ) {
+      const ownGuide =
+        sp.state.classId === 'ranger'
+          ? 'Cured Oak Shortbow at the Fletching Bench'
+          : 'Bronze Shortsword at the Anvil';
+      sp.send({
+        type: 'toast',
+        text: `Craft your class weapon (${ownGuide}) so you can equip it!`,
+        tone: 'warning'
+      });
+      return;
+    }
 
     const desired = Math.max(1, Math.min(MAX_STATION_CRAFT_BATCH, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
@@ -15234,6 +15277,7 @@ export class GameWorld {
 
     delete sp.state.farmPlots![plotId];
     const xpGain = this.grantLifeSkillXp(sp, zone, 'farming', seedDef.harvestXp, nowMs);
+    this.recordTownBoardEvent(sp, zone, { kind: 'farm_harvested', cropTemplateId: seedDef.outputTemplateId, zoneId: zone.id }, nowMs);
 
     this.emitEffect(zone.id, {
       kind: 'loot',
@@ -15465,6 +15509,7 @@ export class GameWorld {
     pen.fedAt = undefined;
     pen.nextProduceAt = nowMs + animalDef.cycleMs;
     const xpGain = this.grantLifeSkillXp(sp, zone, 'ranching', animalDef.collectXp, nowMs);
+    this.recordTownBoardEvent(sp, zone, { kind: 'ranch_collected', produceTemplateId: primaryTemplateId, zoneId: zone.id }, nowMs);
 
     this.emitEffect(zone.id, {
       kind: 'loot',
@@ -16046,6 +16091,8 @@ export class GameWorld {
       const totalXp = Math.round(recipe.xp * fletchStats.gatherXpMultiplier);
       this.grantLifeSkillXp(sp, zone, 'fletching', totalXp, nowMs);
       this.incrementDiaryStat(sp.state, 'itemsFletched', totalProduced);
+      this.recordTownBoardEvent(sp, zone, { kind: 'item_fletched', outputTemplateId: recipe.outputTemplateId }, nowMs);
+      this.dispatchQuestEvent(sp, zone, { kind: 'item_smithed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId }, nowMs);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -16143,6 +16190,8 @@ export class GameWorld {
       const totalXp = Math.round(recipe.xp * craftStats.gatherXpMultiplier);
       this.grantLifeSkillXp(sp, zone, 'crafting', totalXp, nowMs);
       this.incrementDiaryStat(sp.state, 'itemsCrafted', totalProduced);
+      this.recordTownBoardEvent(sp, zone, { kind: 'item_crafted', outputTemplateId: recipe.outputTemplateId }, nowMs);
+      this.dispatchQuestEvent(sp, zone, { kind: 'item_smithed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId }, nowMs);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -16552,34 +16601,9 @@ export class GameWorld {
     }
   }
 
-  private ensureStarterMainStoryStarted(sp: ServerPlayer, zone: ZoneRuntime | undefined, nowMs: number): boolean {
-    const starter = QUEST_DEFINITIONS[STARTER_MAIN_STORY_QUEST_ID];
-    if (!starter) return false;
-    if (!sp.state.quests) sp.state.quests = {};
-    if (getQuestStatus(sp.state, starter.id) !== 'not_started') {
-      return false;
-    }
-    sp.state.quests[starter.id] = {
-      status: 'in_progress',
-      stage: 0,
-      counters: {},
-      startedAt: nowMs
-    };
-    addTrackedQuest(sp.state, starter.id, { front: true, replaceIfFull: true, nowMs });
-    sp.dirtySave = true;
-    if (zone) {
-      this.emitEffect(zone.id, {
-        kind: 'skillup',
-        fromX: sp.state.x,
-        fromY: sp.state.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: 'MAIN STORY: CH. 1!',
-        color: '#fde047',
-        timestamp: nowMs
-      });
-    }
-    return true;
+  private ensureStarterMainStoryStarted(_sp: ServerPlayer, _zone: ZoneRuntime | undefined, _nowMs: number): boolean {
+    // Pass 1A: Lutik is open OSRS-style after Starfall Island — no forced Valenhold arrival rail.
+    return false;
   }
 
   private collectStarfallPracticeTools(player: PlayerState): number {
@@ -16638,12 +16662,18 @@ export class GameWorld {
     }
 
     const returnedTools = this.collectStarfallPracticeTools(sp.state);
+    // Clear any leftover Starfall Harbor board slips so Valenhold starts with a clean task tracker
+    if (sp.state.townBoard?.activeContracts?.length) {
+      sp.state.townBoard.activeContracts = sp.state.townBoard.activeContracts.filter(
+        (c) => c.boardId !== 'board_starfall_harbor'
+      );
+    }
     const nonTutorialTracked = getTrackedQuestIds(sp.state).filter(
-      (id) => !QUEST_DEFINITIONS[id]?.isTutorialQuest
+      (id) => !QUEST_DEFINITIONS[id]?.isTutorialQuest && !id.includes('board_starfall_harbor')
     );
     setTrackedQuestIds(sp.state, nonTutorialTracked);
 
-    // Immediate full control on arrival in Valenhold Haven! (Optional "Welcome to Valenhold" tour awaits at Lyra in the plaza.)
+    // Immediate full OSRS-style freedom on arrival in Valenhold Haven — zero forced arrival tour!
     sp.state.tutorial = {
       completed: true,
       skipped,
@@ -16672,7 +16702,6 @@ export class GameWorld {
 
     const dockX = VALENHOLD_HARBOR_SPAWN.x;
     const dockY = VALENHOLD_HARBOR_SPAWN.y;
-    this.ensureStarterMainStoryStarted(sp, this.zones.get('valenhold'), nowMs);
     this.teleportPlayer(sp, 'valenhold', dockX, dockY, nowMs);
     this.emitEffect('valenhold', {
       kind: 'levelup',
@@ -16689,8 +16718,8 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: skipped
-        ? `Welcome to Valenhold Haven! Ch. 1: Welcome to Valenhold is pinned — meet Bram in Market Square to learn the town and head into Whispering Meadows!${toolsNote}`
-        : `Welcome to Valenhold Haven! (+60g & +100 XP) Your forged Bronze gear came ashore with you — meet Bram in Market Square for Ch. 1: Welcome to Valenhold!${toolsNote}`,
+        ? `Welcome to Valenhold Haven! The realm is yours — check the Valenhold Task Board for paid work, talk to Bram by the plaza, or head east into Whispering Meadows!${toolsNote}`
+        : `Welcome to Valenhold Haven! (+60g & +100 XP) Your Starfall weapon came ashore with you — check the Valenhold Task Board for paid work, speak to townsfolk for adventures, or explore Heartland Valleys!${toolsNote}`,
       tone: 'success'
     });
     void this.store.save(sp.state);
@@ -26857,36 +26886,63 @@ export class GameWorld {
     const zone = this.getZoneForPlayer(sp);
     const boardNpc = zone.map.npcs.find((n) => n.id === boardId && n.role === 'quest_board');
     if (!boardNpc || chebyshevDistance(sp.state.x, sp.state.y, boardNpc.x, boardNpc.y) > 3.5) {
-      sp.send({ type: 'toast', text: `Walk up to the ${board.name} to accept posted contracts.`, tone: 'warning' });
+      sp.send({ type: 'toast', text: `Walk up to the ${board.name} to accept posted tasks.`, tone: 'warning' });
       return;
     }
 
     const state = ensureTownBoardState(sp.state.townBoard, nowMs);
     sp.state.townBoard = state;
-    const offerings = getTownBoardDailyOfferings(boardId, state.dateKey);
-    const tpl = offerings.find((o) => o.id === contractId);
+    const dailyOfferings = getTownBoardDailyOfferings(boardId, state.dateKey);
+    const localRequests = getTownBoardLocalRequests(boardId);
+    const tpl =
+      dailyOfferings.find((o) => o.id === contractId) ??
+      localRequests.find((r) => r.id === contractId);
     if (!tpl) {
-      sp.send({ type: 'toast', text: 'That contract is no longer posted on today’s board.', tone: 'warning' });
+      sp.send({ type: 'toast', text: 'That task is no longer posted on this board.', tone: 'warning' });
       return;
     }
 
-    const key = makeTownBoardContractKey(state.dateKey, boardId, tpl.id);
-    if (state.claimedIds.includes(key)) {
-      sp.send({ type: 'toast', text: `You already completed "${tpl.title}" today!`, tone: 'info' });
-      return;
-    }
-    if (state.activeContracts.some((c) => c.id === key)) {
-      sp.send({ type: 'toast', text: `You already picked up "${tpl.title}".`, tone: 'info' });
-      return;
-    }
-    const openActiveCount = state.activeContracts.filter((c) => !c.claimed).length;
-    if (openActiveCount >= MAX_ACTIVE_TOWN_BOARD_CONTRACTS) {
-      sp.send({
-        type: 'toast',
-        text: `Contract log full (${MAX_ACTIVE_TOWN_BOARD_CONTRACTS}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS}). Complete or abandon a contract first!`,
-        tone: 'warning'
-      });
-      return;
+    const isLocal = Boolean(tpl.isLocalRequest);
+    const key = isLocal
+      ? makeTownBoardLocalRequestKey(boardId, tpl.id)
+      : makeTownBoardContractKey(state.dateKey, boardId, tpl.id);
+
+    if (isLocal) {
+      if ((state.completedLocalIds ?? []).includes(tpl.id)) {
+        sp.send({ type: 'toast', text: `You already completed "${tpl.title}" for ${board.townName}!`, tone: 'info' });
+        return;
+      }
+      if (state.activeContracts.some((c) => c.id === key || c.templateId === tpl.id)) {
+        sp.send({ type: 'toast', text: `You already picked up "${tpl.title}".`, tone: 'info' });
+        return;
+      }
+      const openLocalCount = state.activeContracts.filter((c) => c.isLocalRequest && !c.claimed).length;
+      if (openLocalCount >= MAX_ACTIVE_LOCAL_BOARD_REQUESTS) {
+        sp.send({
+          type: 'toast',
+          text: `Local Request log full (${MAX_ACTIVE_LOCAL_BOARD_REQUESTS}/${MAX_ACTIVE_LOCAL_BOARD_REQUESTS}). Complete or abandon a local request first!`,
+          tone: 'warning'
+        });
+        return;
+      }
+    } else {
+      if (state.claimedIds.includes(key)) {
+        sp.send({ type: 'toast', text: `You already completed "${tpl.title}" today!`, tone: 'info' });
+        return;
+      }
+      if (state.activeContracts.some((c) => c.id === key)) {
+        sp.send({ type: 'toast', text: `You already picked up "${tpl.title}".`, tone: 'info' });
+        return;
+      }
+      const openDailyCount = state.activeContracts.filter((c) => !c.isLocalRequest && !c.claimed).length;
+      if (openDailyCount >= MAX_ACTIVE_TOWN_BOARD_CONTRACTS) {
+        sp.send({
+          type: 'toast',
+          text: `Daily contract log full (${MAX_ACTIVE_TOWN_BOARD_CONTRACTS}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS}). Complete or abandon a daily contract first!`,
+          tone: 'warning'
+        });
+        return;
+      }
     }
 
     state.activeContracts.push({
@@ -26897,9 +26953,11 @@ export class GameWorld {
       progress: 0,
       target: tpl.target,
       claimed: false,
-      acceptedAt: nowMs
+      acceptedAt: nowMs,
+      isLocalRequest: isLocal
     });
     const autoTrackRes = addTrackedQuest(sp.state, makeBoardTrackId(key), { nowMs });
+    this.dispatchQuestEvent(sp, zone, { kind: 'board_accept', boardId, contractId: tpl.id }, nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -26908,13 +26966,14 @@ export class GameWorld {
       fromY: sp.state.y,
       toX: sp.state.x,
       toY: sp.state.y,
-      text: 'CONTRACT ACCEPTED',
+      text: isLocal ? 'LOCAL REQUEST ACCEPTED' : 'DAILY CONTRACT ACCEPTED',
       color: '#fbbf24',
       timestamp: nowMs
     });
+    const kindHint = tpl.consumeItems?.length ? 'Delivery' : `0/${tpl.target}`;
     sp.send({
       type: 'toast',
-      text: `📜 Accepted "${tpl.title}" (${tpl.areaHint}) — 0/${tpl.target}${autoTrackRes.added ? ` • Tracked (${autoTrackRes.ids.length}/${MAX_TRACKED_QUESTS})` : ''}`,
+      text: `📜 Accepted "${tpl.title}" (${tpl.areaHint}) — ${kindHint}${autoTrackRes.added ? ` • Pinned to HUD (${autoTrackRes.ids.length}/${MAX_TRACKED_QUESTS})` : ''}`,
       tone: 'info'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -26931,7 +26990,7 @@ export class GameWorld {
     const zone = this.getZoneForPlayer(sp);
     const boardNpc = zone.map.npcs.find((n) => n.id === boardId && n.role === 'quest_board');
     if (!boardNpc || chebyshevDistance(sp.state.x, sp.state.y, boardNpc.x, boardNpc.y) > 3.5) {
-      sp.send({ type: 'toast', text: `Return to the ${board.name} to claim this payout!`, tone: 'warning' });
+      sp.send({ type: 'toast', text: `Return to the ${board.name} to turn in this task!`, tone: 'warning' });
       return;
     }
 
@@ -26940,59 +26999,85 @@ export class GameWorld {
     const activeIdx = state.activeContracts.findIndex(
       (c) => c.boardId === boardId && (c.id === contractId || c.templateId === contractId)
     );
-    if (activeIdx < 0) return;
+    if (activeIdx < 0) {
+      const otherBoardMatch = state.activeContracts.find(
+        (c) => c.id === contractId || c.templateId === contractId
+      );
+      if (otherBoardMatch) {
+        const originBoard = TOWN_QUEST_BOARDS[otherBoardMatch.boardId];
+        sp.send({
+          type: 'toast',
+          text: `Return to the ${originBoard?.name ?? 'origin Task Board'} to turn in this task!`,
+          tone: 'warning'
+        });
+      }
+      return;
+    }
     const active = state.activeContracts[activeIdx];
     const tpl = TOWN_BOARD_CONTRACT_BY_ID[active.templateId];
     if (!tpl) return;
 
-    if (active.claimed || state.claimedIds.includes(active.id)) {
-      sp.send({ type: 'toast', text: `You already claimed "${tpl.title}" today!`, tone: 'info' });
-      return;
-    }
-    if (active.progress < active.target) {
-      sp.send({
-        type: 'toast',
-        text: `Finish "${tpl.title}" first (${active.progress}/${active.target}).`,
-        tone: 'warning'
-      });
+    const isLocal = Boolean(tpl.isLocalRequest || active.isLocalRequest);
+    if (active.claimed || (!isLocal && state.claimedIds.includes(active.id)) || (isLocal && (state.completedLocalIds ?? []).includes(tpl.id))) {
+      sp.send({ type: 'toast', text: `You already turned in "${tpl.title}"!`, tone: 'info' });
       return;
     }
 
+    if (!isTownBoardContractReady(sp.state, active, tpl)) {
+      if (tpl.consumeItems && tpl.consumeItems.length > 0) {
+        const missing = tpl.consumeItems
+          .map((req) => `${req.quantity}× ${ITEM_TEMPLATES[req.templateId]?.name ?? req.templateId}`)
+          .join(', ');
+        sp.send({
+          type: 'toast',
+          text: `Bring ${missing} in your Bag to fulfill "${tpl.title}" at ${board.name}.`,
+          tone: 'warning'
+        });
+      } else {
+        sp.send({
+          type: 'toast',
+          text: `Finish "${tpl.title}" first (${active.progress}/${active.target}).`,
+          tone: 'warning'
+        });
+      }
+      return;
+    }
+
+    // Consume requested supply items on Delivery orders (Patrol / Clearing orders keep all loot!)
+    if (tpl.consumeItems && tpl.consumeItems.length > 0) {
+      for (const req of tpl.consumeItems) {
+        this.consumeMaterial(sp.state, req.templateId, req.quantity);
+      }
+    }
+
     active.claimed = true;
-    state.claimedIds.push(active.id);
+    if (isLocal) {
+      state.completedLocalIds = Array.from(new Set([...(state.completedLocalIds ?? []), tpl.id]));
+    } else {
+      state.claimedIds.push(active.id);
+      state.completedToday = (state.completedToday ?? 0) + 1;
+    }
     state.activeContracts.splice(activeIdx, 1);
     removeTrackedQuest(sp.state, makeBoardTrackId(active.id));
-    state.completedToday = (state.completedToday ?? 0) + 1;
 
     const scaled = scaleTownBoardReward(tpl, sp.state.level);
     const awardedXp = this.scaleCharXp(scaled.xp, sp.state);
     sp.state.gold += scaled.gold;
     const { leveledUp } = grantCharacterXp(sp.state, awardedXp);
 
-    if (tpl.bonusSkill && scaled.skillXp > 0) {
+    if (
+      tpl.bonusSkill &&
+      scaled.skillXp > 0 &&
+      tpl.bonusSkill !== 'combat' &&
+      tpl.bonusSkill !== 'defense' &&
+      tpl.bonusSkill !== 'slayer'
+    ) {
       this.grantLifeSkillXp(sp, zone, tpl.bonusSkill, scaled.skillXp, nowMs);
     }
 
-    const itemSummary: string[] = [];
-    for (const ri of tpl.rewardItems ?? []) {
-      const item = createItemInstance(ri.templateId, {
-        id: generateId(),
-        quantity: ri.quantity,
-        rng: this.rng
-      });
-      if (!this.addItemToInventory(sp.state, item)) {
-        this.spawnGroundLoot(
-          zone,
-          sp.state.x,
-          sp.state.y,
-          { item, rarity: item.rarity, label: `${item.quantity}x ${item.name}` },
-          nowMs
-        );
-      }
-      itemSummary.push(`${ri.quantity}× ${item.name}`);
-    }
-
+    this.dispatchQuestEvent(sp, zone, { kind: 'board_claim', boardId, contractId: tpl.id }, nowMs);
     sp.dirtySave = true;
+
     if (leveledUp) {
       this.emitEffect(zone.id, {
         kind: 'levelup',
@@ -27011,7 +27096,7 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: `+${scaled.gold}G CONTRACT`,
+        text: `+${scaled.gold}G ${isLocal ? 'REQUEST' : 'DAILY'}`,
         color: '#fde047',
         timestamp: nowMs
       });
@@ -27021,10 +27106,9 @@ export class GameWorld {
       tpl.bonusSkill && scaled.skillXp > 0
         ? `, +${scaled.skillXp} ${tpl.bonusSkill.charAt(0).toUpperCase() + tpl.bonusSkill.slice(1)} XP`
         : '';
-    const itemText = itemSummary.length > 0 ? `, ${itemSummary.join(' & ')}` : '';
     sp.send({
       type: 'toast',
-      text: `📜 Claimed "${tpl.title}": +${scaled.gold}g, +${awardedXp} XP${skillBonusText}${itemText}!`,
+      text: `📜 Turned in "${tpl.title}": +${scaled.gold}g, +${awardedXp} XP${skillBonusText}!`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -27040,10 +27124,11 @@ export class GameWorld {
     const [removed] = state.activeContracts.splice(idx, 1);
     removeTrackedQuest(sp.state, makeBoardTrackId(removed.id));
     const tpl = TOWN_BOARD_CONTRACT_BY_ID[removed.templateId];
+    const board = TOWN_QUEST_BOARDS[removed.boardId];
     sp.dirtySave = true;
     sp.send({
       type: 'toast',
-      text: `Abandoned contract "${tpl?.title ?? contractId}". You can re-accept it at its Town Quest Board anytime today.`,
+      text: `Dropped "${tpl?.title ?? contractId}". You can pick it up again at ${board?.name ?? 'its Task Board'} anytime.`,
       tone: 'info'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -27053,13 +27138,13 @@ export class GameWorld {
     const state = ensureTownBoardState(sp.state.townBoard, nowMs);
     sp.state.townBoard = state;
     if (state.dailyChestClaimed) {
-      sp.send({ type: 'toast', text: 'You already claimed today’s 3/3 Town Board Bonus Chest!', tone: 'info' });
+      sp.send({ type: 'toast', text: 'You already claimed today’s 3/3 Daily Task Bonus!', tone: 'info' });
       return;
     }
     if (state.completedToday < TOWN_BOARD_DAILY_CHEST_TARGET) {
       sp.send({
         type: 'toast',
-        text: `Complete ${TOWN_BOARD_DAILY_CHEST_TARGET} Town Board contracts today first (${state.completedToday}/${TOWN_BOARD_DAILY_CHEST_TARGET}).`,
+        text: `Complete ${TOWN_BOARD_DAILY_CHEST_TARGET} Daily Contracts today first (${state.completedToday}/${TOWN_BOARD_DAILY_CHEST_TARGET}).`,
         tone: 'warning'
       });
       return;
@@ -27081,36 +27166,6 @@ export class GameWorld {
     const { leveledUp } = grantCharacterXp(sp.state, bonusXp);
     const zone = this.getZoneForPlayer(sp);
 
-    const stones = createItemInstance('starlight_stone', {
-      id: generateId(),
-      quantity: TOWN_BOARD_DAILY_CHEST_REWARD.starlightStones,
-      rng: this.rng
-    });
-    if (!this.addItemToInventory(sp.state, stones)) {
-      this.spawnGroundLoot(
-        zone,
-        sp.state.x,
-        sp.state.y,
-        { item: stones, rarity: stones.rarity, label: `${stones.quantity}x ${stones.name}` },
-        nowMs
-      );
-    }
-
-    const runes = createItemInstance('waystone_rune', {
-      id: generateId(),
-      quantity: TOWN_BOARD_DAILY_CHEST_REWARD.waystoneRunes,
-      rng: this.rng
-    });
-    if (!this.addItemToInventory(sp.state, runes)) {
-      this.spawnGroundLoot(
-        zone,
-        sp.state.x,
-        sp.state.y,
-        { item: runes, rarity: runes.rarity, label: `${runes.quantity}x ${runes.name}` },
-        nowMs
-      );
-    }
-
     sp.dirtySave = true;
     if (leveledUp) {
       this.emitEffect(zone.id, {
@@ -27127,7 +27182,7 @@ export class GameWorld {
 
     sp.send({
       type: 'toast',
-      text: `🏆 3/3 Town Board Chest Claimed (Streak: ${state.streak}d): +${scaled.gold}g, +${bonusXp} XP, ${TOWN_BOARD_DAILY_CHEST_REWARD.starlightStones}× Starlight Stone & ${TOWN_BOARD_DAILY_CHEST_REWARD.waystoneRunes}× Waystone Rune!`,
+      text: `🏆 3/3 Daily Task Bonus Claimed (Streak: ${state.streak}d): +${scaled.gold}g & +${bonusXp} XP!`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);

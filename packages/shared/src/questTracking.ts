@@ -1,6 +1,6 @@
 import { ensureDailyBountiesState } from './eventsAndBounties.js';
 import { ensureTownBoardState, TOWN_BOARD_CONTRACT_BY_ID } from './questBoard.js';
-import { getQuestStatus, QUEST_DEFINITIONS } from './quests.js';
+import { getQuestStatus, isQuestRetired, QUEST_DEFINITIONS } from './quests.js';
 import type { PlayerState, TownBoardActiveContract } from './types.js';
 
 export const MAX_TRACKED_QUESTS = 4;
@@ -133,7 +133,7 @@ export function isTrackableObjectiveValid(
   switch (parsed.kind) {
     case 'quest': {
       const q = QUEST_DEFINITIONS[parsed.questId];
-      if (!q) return false;
+      if (!q || isQuestRetired(q.id)) return false;
       const st = getQuestStatus(player, q.id);
       return st === 'in_progress' || (st === 'not_started' && q.storyLine === 'main');
     }

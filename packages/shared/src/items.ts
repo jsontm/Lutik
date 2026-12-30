@@ -5299,7 +5299,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
   },
   starfall_bronze_staff: {
     id: 'starfall_bronze_staff',
-    name: 'Runed Bronze Staff',
+    name: 'Runed Oak Staff',
     kind: 'equipment',
     slot: 'weapon',
     classRestriction: 'wizard',
@@ -5309,7 +5309,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     scrollSlots: 4,
     baseStats: { magic: 8, maxMp: 18, critChance: 2 },
     icon: 'staff',
-    description: 'Oak conduit crowned with hammered bronze rings—channels steady arcane bolts far past a toy wand.',
+    description: 'Carved oak staff crowned with a hammered bronze focus clasp—channels steady arcane bolts far past a toy wand.',
     sellValue: 66,
     stackable: false,
     defaultRarity: 'uncommon'

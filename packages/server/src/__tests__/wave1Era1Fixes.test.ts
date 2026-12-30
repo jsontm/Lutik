@@ -127,9 +127,14 @@ describe('Wave 1 — Era 1 (Lv.1–20) P0 Bug, Softlock & Gate Fixes', () => {
       createItemInstance('oak_log', { id: 'ol_1', quantity: 1 })
     );
 
-    // Knight trying to forge Ranger's Cured Oak Shortbow on Starfall is blocked cleanly with class hint
+    // Knight trying to fletch Ranger's Cured Oak Shortbow on Starfall is blocked cleanly with class hint
+    const groveFletch = (TUTORIAL_BLUEPRINTS.tutorial_grove.map.resourceNodes ?? []).find(
+      (n) => n.kind === 'fletching_bench'
+    )!;
+    knight.x = groveFletch.x;
+    knight.y = groveFletch.y + 1;
     msgs.length = 0;
-    world.handleMessage(knight.id, { type: 'smith_recipe', recipeId: 'smith_starfall_oak_shortbow', count: 1 }, 1000);
+    world.handleMessage(knight.id, { type: 'fletch_recipe', recipeId: 'smith_starfall_oak_shortbow', count: 1 }, 1000);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Bronze Shortsword'))).toBe(true);
     expect(knight.inventory.some((i) => i.templateId === 'starfall_oak_shortbow')).toBe(false);
     // Bars were NOT wasted!

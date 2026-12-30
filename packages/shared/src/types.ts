@@ -325,7 +325,7 @@ export interface PlayerDailyBountyState {
   lastCompletedDateKey?: string | null;
 }
 
-export type TownBoardContractSlot = 'combat' | 'trophy' | 'resource';
+export type TownBoardContractSlot = 'combat' | 'trophy' | 'resource' | 'local';
 
 export type TownBoardContractKind =
   | 'slay_monsters'
@@ -338,11 +338,17 @@ export type TownBoardContractKind =
   | 'gather_essence'
   | 'cook_recipe'
   | 'smith_recipe'
+  | 'fletch_recipe'
+  | 'craft_recipe'
   | 'brew_elixir'
-  | 'craft_rune';
+  | 'craft_rune'
+  | 'wayfare_lap'
+  | 'farm_harvest'
+  | 'ranch_collect'
+  | 'deliver_items';
 
 export interface TownBoardActiveContract {
-  /** Unique daily contract instance key: `<dateKey>:<boardId>:<templateId>` */
+  /** Unique daily key `<dateKey>:<boardId>:<templateId>` or persistent local key `local:<boardId>:<templateId>` */
   id: string;
   boardId: string;
   templateId: string;
@@ -351,13 +357,17 @@ export interface TownBoardActiveContract {
   target: number;
   acceptedAt: number;
   claimed?: boolean;
+  /** True for one-time persistent Local Board Requests (preserved across daily UTC rollovers) */
+  isLocalRequest?: boolean;
 }
 
 export interface PlayerTownBoardState {
   dateKey: string; // UTC 'YYYY-MM-DD'
   activeContracts: TownBoardActiveContract[];
-  /** Contract keys `<dateKey>:<boardId>:<templateId>` already completed & claimed today */
+  /** Daily contract keys `<dateKey>:<boardId>:<templateId>` already completed & claimed today */
   claimedIds: string[];
+  /** Permanent one-time Local Request template IDs completed & claimed (never reset on daily rollover) */
+  completedLocalIds?: string[];
   /** Number of town board daily contracts claimed today (3 unlocks daily chest) */
   completedToday: number;
   dailyChestClaimed: boolean;
@@ -693,6 +703,8 @@ export type ActiveSkillKind =
 export type QuestStatus = 'not_started' | 'in_progress' | 'completed';
 
 export type QuestDifficulty = 'novice' | 'intermediate' | 'experienced' | 'master';
+
+export type QuestLength = 'short' | 'medium' | 'long';
 
 export type QuestCategory = 'skilling' | 'exploration' | 'combat' | 'story';
 

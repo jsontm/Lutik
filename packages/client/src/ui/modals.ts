@@ -47,15 +47,24 @@ import {
   getResourcePouchCapacity,
   getResourcePouchKindForTemplate,
   getResourcePouchTotalUsed,
+  getCompletedLocalRequestCount,
+  getQuestLength,
+  getQuestRegionLabel,
   getResourcePouchUsed,
+  getStarfallUnifiedProgress,
   getToolBeltItems,
   getToolBeltSlotForTemplate,
+  getTownBoardContractEffectiveProgress,
   getTownBoardDailyOfferings,
+  getTownBoardLocalRequests,
   getTrackedQuestIds,
+  isTownBoardContractReady,
   isTrackedObjective,
   makeBoardTrackId,
   makeBountyTrackId,
   makeTownBoardContractKey,
+  makeTownBoardLocalRequestKey,
+  MAX_ACTIVE_LOCAL_BOARD_REQUESTS,
   MAX_ACTIVE_TOWN_BOARD_CONTRACTS,
   MAX_CHARACTER_LEVEL,
   MAX_TRACKED_QUESTS,
@@ -183,9 +192,11 @@ import {
   SLAYER_MAX_BLOCKS,
   SLAYER_SHOP_STOCK,
   SLAYER_SKIP_COST,
+  SLAYER_TRACK_ID,
   SLAYER_UNLOCK_LIST,
   SMITHING_RECIPES,
   SPELLS,
+  STARFALL_CHAPTER_META,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
   TOOL_SKILL_MAP,
@@ -663,7 +674,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'quests':
       return 'Quest List & Journal';
     case 'quest_board':
-      return 'Town Quest Board';
+      return 'Town Task Board';
     case 'dialogue':
       return 'Conversation';
     case 'quest_complete':
@@ -6257,6 +6268,12 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
   const pct = qp.totalCount > 0 ? Math.round((qp.completedCount / qp.totalCount) * 100) : 0;
   const bountyBoard = ensureDailyBountiesState(player.dailyBounties, serverNow);
   const claimableBounties = getClaimableDailyBountyCount(bountyBoard);
+  const townBoardState = ensureTownBoardState(player.townBoard, serverNow);
+  const activeBoardContracts = townBoardState.activeContracts.filter((c) => !c.claimed);
+  const readyBoardCount = activeBoardContracts.filter((c) => isTownBoardContractReady(player, c)).length;
+  const boardChestReady =
+    !townBoardState.dailyChestClaimed && townBoardState.completedToday >= TOWN_BOARD_DAILY_CHEST_TARGET;
+  const tasksBadgeCount = claimableBounties + readyBoardCount + (boardChestReady ? 1 : 0);
 
   const searchIconSvg =
     '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
@@ -6264,12 +6281,12 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
   const buildQuestsTopBarHtml = (showSearchBtn: boolean) => `
     <div class="quest-top-bar">
-      <div class="quest-seg-tabs" role="tablist" aria-label="Quests and Board Tasks">
+      <div class="quest-seg-tabs" role="tablist" aria-label="Quests and Tasks">
         <button type="button" role="tab" class="quest-seg-btn${questsTab === 'quests' ? ' active' : ''}" data-quests-tab="quests" id="tab-quests-list">
           Quests
         </button>
         <button type="button" role="tab" class="quest-seg-btn${questsTab === 'bounties' ? ' active' : ''}" data-quests-tab="bounties" id="tab-daily-bounties">
-          Board Tasks${claimableBounties > 0 ? ` <span class="tab-badge tab-badge-gold">${claimableBounties}</span>` : ''}
+          Tasks${tasksBadgeCount > 0 ? ` <span class="tab-badge tab-badge-gold">${tasksBadgeCount}</span>` : activeBoardContracts.length > 0 ? ` <span class="tab-badge">${activeBoardContracts.length}</span>` : ''}
         </button>
       </div>
       <div class="quest-top-right">
@@ -6302,6 +6319,126 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     </div>`;
 
   if (questsTab === 'bounties') {
+    const trackedCount = getTrackedQuestIds(player).length;
+    const localActive = activeBoardContracts.filter(
+      (c) => Boolean(c.isLocalRequest || TOWN_BOARD_CONTRACT_BY_ID[c.templateId]?.isLocalRequest)
+    );
+    const dailyActive = activeBoardContracts.filter(
+      (c) => !(c.isLocalRequest || TOWN_BOARD_CONTRACT_BY_ID[c.templateId]?.isLocalRequest)
+    );
+
+    const renderManagedBoardCard = (ac: (typeof activeBoardContracts)[number]) => {
+      const tpl = TOWN_BOARD_CONTRACT_BY_ID[ac.templateId];
+      const bDef = TOWN_QUEST_BOARDS[ac.boardId];
+      if (!tpl) return '';
+      const current = getTownBoardContractEffectiveProgress(player, ac);
+      const target = Math.max(1, ac.target);
+      const progPct = Math.min(100, Math.round((current / target) * 100));
+      const done = isTownBoardContractReady(player, ac);
+      const trackId = makeBoardTrackId(ac.id);
+      const isTracked = isTrackedObjective(player, trackId);
+      const isDelivery = Boolean(tpl.consumeItems && tpl.consumeItems.length > 0);
+      const modePill = isDelivery
+        ? `<span class="tqb-mode-pill is-delivery">Delivery · Consumes Items</span>`
+        : `<span class="tqb-mode-pill is-patrol">Patrol · Keep Loot</span>`;
+      const trackBtn = `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isTracked ? ' is-pinned' : ''}" data-pin-quest="${esc(trackId)}" title="${isTracked ? 'Unpin from HUD Task Tracker' : `Pin to HUD Task Tracker (${trackedCount}/${MAX_TRACKED_QUESTS})`}">${pixelIconHtml('pin', 'px-icon-xs')} ${isTracked ? 'Pinned' : 'Pin'}</button>`;
+      return `
+        <div class="bounty-card${done ? ' is-ready' : ''}">
+          <div class="bounty-card-top">
+            <span class="bounty-cat-pill" style="color:${ac.isLocalRequest || tpl.isLocalRequest ? '#38bdf8' : '#fde047'}; border-color:${ac.isLocalRequest || tpl.isLocalRequest ? '#38bdf866' : '#facc1566'};">${esc(bDef?.townName ?? 'TASK BOARD')}</span>
+            <strong class="bounty-title">${esc(tpl.title)}</strong>
+            ${modePill}
+          </div>
+          <div class="bounty-desc">${tpl.requesterName ? `<strong>${esc(tpl.requesterName)}:</strong> ` : ''}${esc(tpl.description)}</div>
+          <div class="bounty-bottom-row">
+            <div class="bounty-prog-wrap">
+              <div class="skill-xp-track" style="height:7px;">
+                <div class="skill-xp-fill" style="width:${progPct}%; background:${done ? '#4ade80' : '#f59e0b'};"></div>
+              </div>
+              <span class="bounty-prog-text">${current} / ${target}</span>
+            </div>
+            <div class="tqb-actions">
+              ${trackBtn}
+              ${
+                done
+                  ? `<span class="tqb-stat-chip is-gold">Turn in · ${esc(bDef?.townName ?? 'Board')}</span>`
+                  : `<button type="button" class="btn-secondary btn-xs" data-bounty-abandon-board="${esc(ac.id)}">Abandon</button>`
+              }
+            </div>
+          </div>
+        </div>`;
+    };
+
+    const localSectionHtml = `
+      <div class="tqb-active-strip">
+        <div class="tqb-section-head" style="border-bottom-color:rgba(56,189,248,0.3);">
+          <span class="tqb-section-title">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Local Requests (${localActive.length}/${MAX_ACTIVE_LOCAL_BOARD_REQUESTS})</span>
+          <span class="tqb-section-hint">HUD Tracker ${trackedCount}/${MAX_TRACKED_QUESTS} • Turn in at posting board</span>
+        </div>
+        ${
+          localActive.length > 0
+            ? localActive.map(renderManagedBoardCard).join('')
+            : `<div class="bounty-reset-sub" style="padding:4px 2px;">No active Local Requests. Visit any Town Task Board (Valenhold, Meadows, Mirrorlake, Whisperwood, Ironpeak, Briarwood) for NPC work orders tied to Zone Diaries!</div>`
+        }
+      </div>`;
+
+    const dailyChestScaled = scaleTownBoardReward(
+      { baseGold: TOWN_BOARD_DAILY_CHEST_REWARD.baseGold, baseXp: TOWN_BOARD_DAILY_CHEST_REWARD.baseXp },
+      player.level
+    );
+    const dailyBoardSectionHtml = `
+      <div class="tqb-active-strip">
+        <div class="tqb-section-head" style="border-bottom-color:rgba(250,204,21,0.3);">
+          <span class="tqb-section-title">${pixelIconHtml('scroll', 'px-icon-xs')} Daily Board Contracts (${dailyActive.length}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS})</span>
+          <span class="tqb-section-hint">${Math.min(townBoardState.completedToday, TOWN_BOARD_DAILY_CHEST_TARGET)}/${TOWN_BOARD_DAILY_CHEST_TARGET} Daily Bonus • ${townBoardState.streak}d Streak</span>
+        </div>
+        ${
+          dailyActive.length > 0
+            ? dailyActive.map(renderManagedBoardCard).join('')
+            : `<div class="bounty-reset-sub" style="padding:4px 2px;">Pick up up to 3 rotating Daily Contracts at any mainland Task Board for pure XP &amp; Gold.</div>`
+        }
+        ${
+          boardChestReady
+            ? `<button type="button" class="btn-primary btn-xs" id="btn-bounty-claim-board-chest">🏆 Claim 3/3 Daily Bonus (+${dailyChestScaled.gold.toLocaleString()}g &amp; +${dailyChestScaled.xp.toLocaleString()} XP)</button>`
+            : ''
+        }
+      </div>`;
+
+    const slayerTask = player.slayerTask;
+    const slayerSectionHtml =
+      slayerTask && slayerTask.killed < slayerTask.required
+        ? (() => {
+            const sPct = Math.min(100, Math.round((slayerTask.killed / Math.max(1, slayerTask.required)) * 100));
+            const sTracked = isTrackedObjective(player, SLAYER_TRACK_ID);
+            return `
+              <div class="tqb-active-strip">
+                <div class="tqb-section-head" style="border-bottom-color:rgba(248,113,113,0.35);">
+                  <span class="tqb-section-title">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} Active Slayer Assignment</span>
+                  <span class="tqb-section-hint">Streak ${player.slayerStreak ?? 0}</span>
+                </div>
+                <div class="bounty-card">
+                  <div class="bounty-card-top">
+                    <span class="bounty-cat-pill" style="color:#f87171; border-color:#f8717166;">${slayerTask.isBossTask ? 'BOSS SLAYER' : 'SLAYER'}</span>
+                    <strong class="bounty-title">Slay ${esc(slayerTask.monsterName)}</strong>
+                    <span class="bounty-reward-pill">${esc(slayerTask.zoneName)}</span>
+                  </div>
+                  <div class="bounty-bottom-row">
+                    <div class="bounty-prog-wrap">
+                      <div class="skill-xp-track" style="height:7px;">
+                        <div class="skill-xp-fill" style="width:${sPct}%; background:#f87171;"></div>
+                      </div>
+                      <span class="bounty-prog-text">${slayerTask.killed} / ${slayerTask.required}</span>
+                    </div>
+                    <div class="tqb-actions">
+                      <button type="button" class="btn-secondary btn-xs btn-quest-pin${sTracked ? ' is-pinned' : ''}" data-pin-quest="${SLAYER_TRACK_ID}">${pixelIconHtml('pin', 'px-icon-xs')} ${sTracked ? 'Pinned' : 'Pin'}</button>
+                      <button type="button" class="btn-secondary btn-xs" id="btn-tasks-open-slayer">Slayer →</button>
+                    </div>
+                  </div>
+                </div>
+              </div>`;
+          })()
+        : '';
+
     const allDone = bountyBoard.tasks.every((t) => t.progress >= t.target);
     const doneCount = bountyBoard.tasks.filter((t) => t.progress >= t.target).length;
     const catLabel: Record<string, { name: string; color: string }> = {
@@ -6334,7 +6471,6 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         </div>`;
     }
 
-    const trackedCount = getTrackedQuestIds(player).length;
     const tasksHtml = bountyBoard.tasks
       .map((t) => {
         const meta = catLabel[t.category] ?? { name: 'TASK', color: '#facc15' };
@@ -6343,7 +6479,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         const trackId = makeBountyTrackId(t.id);
         const isTracked = !t.claimed && isTrackedObjective(player, trackId);
         const trackBtnHtml = !t.claimed
-          ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isTracked ? ' is-pinned' : ''}" data-pin-quest="${esc(trackId)}" title="${isTracked ? 'Remove from HUD Tracker' : `Track on HUD (${trackedCount}/${MAX_TRACKED_QUESTS})`}">${pixelIconHtml('pin', 'px-icon-xs')} ${isTracked ? 'Tracked' : 'Track'}</button>`
+          ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isTracked ? ' is-pinned' : ''}" data-pin-quest="${esc(trackId)}" title="${isTracked ? 'Remove from HUD Tracker' : `Pin to HUD Tracker (${trackedCount}/${MAX_TRACKED_QUESTS})`}">${pixelIconHtml('pin', 'px-icon-xs')} ${isTracked ? 'Pinned' : 'Pin'}</button>`
           : '';
         return `
           <div class="bounty-card${t.claimed ? ' is-claimed' : ready ? ' is-ready' : ''}">
@@ -6376,113 +6512,15 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
-    const townBoardState = ensureTownBoardState(player.townBoard, serverNow);
-    const activeBoardContracts = townBoardState.activeContracts.filter((c) => !c.claimed);
-    const boardChestReady =
-      !townBoardState.dailyChestClaimed && townBoardState.completedToday >= TOWN_BOARD_DAILY_CHEST_TARGET;
-    const townBoardSectionHtml =
-      activeBoardContracts.length > 0 || boardChestReady
-        ? `
-          <div class="tqb-active-strip">
-            <div class="tqb-section-head" style="border-bottom-color:rgba(180,134,72,0.28);">
-              <span class="tqb-section-title">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Active Task Board Dailies (${activeBoardContracts.length}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS})</span>
-              <span class="tqb-section-hint">${Math.min(townBoardState.completedToday, TOWN_BOARD_DAILY_CHEST_TARGET)}/${TOWN_BOARD_DAILY_CHEST_TARGET} Daily Chest • HUD ${trackedCount}/${MAX_TRACKED_QUESTS}</span>
-            </div>
-            ${activeBoardContracts
-              .map((ac) => {
-                const tpl = TOWN_BOARD_CONTRACT_BY_ID[ac.templateId];
-                const bDef = TOWN_QUEST_BOARDS[ac.boardId];
-                if (!tpl) return '';
-                const pct = Math.min(100, Math.round((ac.progress / Math.max(1, ac.target)) * 100));
-                const done = ac.progress >= ac.target;
-                const trackId = makeBoardTrackId(ac.id);
-                const isTracked = isTrackedObjective(player, trackId);
-                const trackBtn = `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isTracked ? ' is-pinned' : ''}" data-pin-quest="${esc(trackId)}" title="${isTracked ? 'Remove from HUD Tracker' : `Track on HUD (${trackedCount}/${MAX_TRACKED_QUESTS})`}">${pixelIconHtml('pin', 'px-icon-xs')} ${isTracked ? 'Tracked' : 'Track'}</button>`;
-                return `
-                  <div class="bounty-card${done ? ' is-ready' : ''}">
-                    <div class="bounty-card-top">
-                      <span class="bounty-cat-pill" style="color:#fde047; border-color:#facc1566;">${esc(bDef?.townName ?? 'TASK BOARD')}</span>
-                      <strong class="bounty-title">${esc(tpl.title)}</strong>
-                      <span class="bounty-reward-pill">${esc(tpl.areaHint)}</span>
-                    </div>
-                    <div class="bounty-desc">${esc(tpl.description)}</div>
-                    <div class="bounty-bottom-row">
-                      <div class="bounty-prog-wrap">
-                        <div class="skill-xp-track" style="height:7px;">
-                          <div class="skill-xp-fill" style="width:${pct}%; background:${done ? '#4ade80' : '#f59e0b'};"></div>
-                        </div>
-                        <span class="bounty-prog-text">${ac.progress} / ${ac.target}</span>
-                      </div>
-                      <div class="tqb-actions">
-                        ${trackBtn}
-                        ${
-                          done
-                            ? `<span class="tqb-stat-chip is-gold">Return to ${esc(bDef?.name ?? 'Task Board')}</span>`
-                            : `<button type="button" class="btn-secondary btn-xs" data-bounty-abandon-board="${esc(ac.id)}">Abandon</button>`
-                        }
-                      </div>
-                    </div>
-                  </div>`;
-              })
-              .join('')}
-            ${
-              boardChestReady
-                ? `<button type="button" class="btn-primary btn-xs" id="btn-bounty-claim-board-chest">🏆 Claim 3/3 Task Board Bonus Chest!</button>`
-                : ''
-            }
-          </div>`
-        : `<div class="bounty-reset-sub" style="margin-bottom:8px;">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Visit any Town or Frontier Task Board (Valenhold, Meadows, Briarwood, Dunes, Frostpeak, Caldera) for local daily tasks &amp; Regional Task Warrants!</div>`;
-
-    // Regional Task Warrants (formerly Grind Hunts — cleanly separated from handcrafted OSRS Quests!)
-    const boardWarrants = QUEST_LIST.filter((q) => Boolean(q.isGrindHunt)).sort((a, b) => {
-      const rank = (id: string) => {
-        const s = getQuestStatus(player, id);
-        return s === 'in_progress' ? 0 : s === 'not_started' ? 1 : 2;
-      };
-      return rank(a.id) - rank(b.id) || a.order - b.order;
-    });
-    const completedWarrants = boardWarrants.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
-    const warrantsHtml = boardWarrants
-      .map((q) => {
-        const rec = getQuestProgress(player, q.id);
-        const st = rec.status;
-        const activeStage = st === 'in_progress' ? q.stages[rec.stage] : null;
-        const counts = activeStage ? getStageProgressCounts(player, q, rec.stage) : null;
-        const boardDef = TOWN_QUEST_BOARDS[q.startNpcId];
-        const isTracked = st === 'in_progress' && isTrackedObjective(player, q.id);
-        const trackBtn =
-          st === 'in_progress'
-            ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isTracked ? ' is-pinned' : ''}" data-pin-quest="${esc(q.id)}">${pixelIconHtml('pin', 'px-icon-xs')} ${isTracked ? 'Tracked' : 'Track'}</button>`
-            : '';
-        const progLine =
-          st === 'completed'
-            ? 'Completed ✓'
-            : activeStage
-              ? `${activeStage.objectiveLabel}${counts ? ` (${counts.current}/${counts.target})` : ''}`
-              : `Pick up at ${boardDef?.name ?? q.startNpcName}`;
-        return `
-          <div class="bounty-card${st === 'completed' ? ' is-claimed' : st === 'in_progress' ? ' is-ready' : ''}">
-            <div class="bounty-card-top">
-              <span class="bounty-cat-pill" style="color:#f59e0b; border-color:#f59e0b66;">WARRANT</span>
-              <strong class="bounty-title">${esc(q.name)}</strong>
-              <span class="bounty-reward-pill">${esc(boardDef?.townName ?? q.startLocationHint)}</span>
-            </div>
-            <div class="bounty-desc">${esc(progLine)}</div>
-            <div class="bounty-bottom-row">
-              <span class="bounty-reset-sub">${q.rewards.gold ? `+${q.rewards.gold}g` : ''}${q.rewards.xp ? ` • +${q.rewards.xp} XP` : ''}</span>
-              <div class="tqb-actions">${trackBtn}</div>
-            </div>
-          </div>`;
-      })
-      .join('');
-
     container.innerHTML = `
       ${buildQuestsTopBarHtml(false)}
+      ${localSectionHtml}
+      ${dailyBoardSectionHtml}
+      ${slayerSectionHtml}
       ${miniEventHtml}
-      ${townBoardSectionHtml}
       <div class="bounty-header-strip">
         <div>
-          <strong>Daily Realm Tasks (${doneCount}/3)</strong>
+          <strong>Daily Realm Bounties (${doneCount}/3)</strong>
           <span class="bounty-reset-sub">UTC Day ${esc(bountyBoard.dateKey)} • Resets daily at 00:00 UTC</span>
         </div>
         <span class="bounty-streak-pill">${pixelIconHtml('node_fire', 'px-icon-xs')} Streak: ${bountyBoard.streak}d</span>
@@ -6490,8 +6528,8 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       <div class="bounty-list">${tasksHtml}</div>
       <div class="bounty-bonus-chest${allDone && !bountyBoard.bonusClaimed ? ' is-ready' : ''}">
         <div class="bounty-bonus-info">
-          <strong>${pixelIconHtml('trophy', 'px-icon-sm')} 3/3 Daily Completion Bonus Chest</strong>
-          <span>+${DAILY_BOUNTY_BONUS_REWARD.gold}g • +${DAILY_BOUNTY_BONUS_REWARD.xp} XP • ${DAILY_BOUNTY_BONUS_REWARD.starlightStones}× Starlight Stone • ${DAILY_BOUNTY_BONUS_REWARD.wardingCharms}× Warding Charm</span>
+          <strong>${pixelIconHtml('trophy', 'px-icon-sm')} 3/3 Daily Realm Bonus</strong>
+          <span>+${DAILY_BOUNTY_BONUS_REWARD.gold}g • +${DAILY_BOUNTY_BONUS_REWARD.xp} XP</span>
         </div>
         <button
           type="button"
@@ -6499,16 +6537,9 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
           id="btn-claim-bounty-bonus"
           ${allDone && !bountyBoard.bonusClaimed ? '' : 'disabled'}
         >
-          ${bountyBoard.bonusClaimed ? 'Bonus Claimed ✓' : allDone ? 'Claim Bonus Chest!' : `${doneCount}/3 Done`}
+          ${bountyBoard.bonusClaimed ? 'Bonus Claimed ✓' : allDone ? 'Claim Bonus!' : `${doneCount}/3 Done`}
         </button>
       </div>
-      <div class="bounty-header-strip" style="margin-top:10px;">
-        <div>
-          <strong>Regional Task Warrants (${completedWarrants}/${boardWarrants.length})</strong>
-          <span class="bounty-reset-sub">Posted on Regional Task Boards • Gold, XP, Scrolls &amp; Forge Stones</span>
-        </div>
-      </div>
-      <div class="bounty-list">${warrantsHtml}</div>
     `;
 
     container.querySelectorAll<HTMLButtonElement>('[data-quests-tab]').forEach((btn) => {
@@ -6517,6 +6548,9 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     container.querySelector('#btn-bounty-open-map')?.addEventListener('click', () => {
       if (miniEvent) modalUiState.selectedWorldMapZoneId = miniEvent.zoneId;
       ctx.onOpenModal?.('world_map');
+    });
+    container.querySelector('#btn-tasks-open-slayer')?.addEventListener('click', () => {
+      ctx.onOpenModal?.('slayer');
     });
     container.querySelectorAll<HTMLButtonElement>('[data-claim-bounty]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -6551,6 +6585,9 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     const reqCheck = checkQuestRequirements(player, q);
     const statusLabel =
       status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Not Started';
+    const questLength = getQuestLength(q);
+    const questLenLabel = questLength.charAt(0).toUpperCase() + questLength.slice(1);
+    const regionLabel = getQuestRegionLabel(q);
 
     let journalBody = '';
     if (status === 'not_started') {
@@ -6649,21 +6686,19 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       .map((u) => `<div class="quest-unlock-pill">${pixelIconHtml('unlock', 'px-icon-xs')} ${esc(getQuestUnlockLabel(u))}</div>`)
       .join('');
 
-    const trackedCount = getTrackedQuestIds(player).length;
     const isPinned = isTrackedObjective(player, q.id);
     const canPin = status === 'in_progress' || (status === 'not_started' && q.storyLine === 'main');
     const pinBtnHtml = canPin
-      ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}">${isPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Tracked ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Track (${trackedCount}/${MAX_TRACKED_QUESTS})`}</button>`
+      ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin Quest Helper from HUD' : 'Optional: Pin Quest Helper to HUD & Compass'}">${isPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Helper Pinned ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Pin Helper`}</button>`
       : '';
 
-    const detailKindTag =
-      q.storyLine === 'main'
-        ? `<span class="quest-story-tag">MAIN · ${esc(q.chapterLabel ?? 'STORY')}</span>`
-        : q.isOsrsQuest
-          ? `<span class="quest-story-tag">ADVENTURE</span>`
-          : q.isGrindHunt
-            ? `<span class="quest-hunt-tag">TASK WARRANT</span>`
-            : '';
+    const sfStepsHtml = q.isTutorialQuest
+      ? `<div class="starfall-unified-steps">${STARFALL_CHAPTER_META.map((ch) => {
+          const st = getQuestStatus(player, ch.questId);
+          const cls = st === 'completed' ? 'is-done' : ch.questId === q.id ? 'is-active' : '';
+          return `<span class="starfall-step-pill ${cls}">${ch.chapter}. ${esc(ch.shortTitle)}${st === 'completed' ? ' ✓' : ''}</span>`;
+        }).join('')}</div>`
+      : '';
 
     const rewardMetaPills: string[] = [];
     if (q.rewards.gold && q.rewards.gold > 0) rewardMetaPills.push(`${q.rewards.gold}g`);
@@ -6683,15 +6718,15 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         <button type="button" class="btn-secondary btn-xs" id="btn-quest-back">← All Quests</button>
         <div style="display:flex; align-items:center; gap:6px; margin-left:auto;">
           ${pinBtnHtml}
-          <span class="quest-qp-pill">${q.isGrindHunt ? 'BOARD WARRANT' : `${q.questPoints} QP`} • ${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
+          <span class="quest-qp-pill">${q.questPoints} QP • ${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty} • ${questLenLabel}</span>
         </div>
       </div>
 
       <div class="quest-detail-header status-${status}">
         <div class="quest-detail-title-row">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            ${detailKindTag}
-            <h3 class="quest-title-${status}">${esc(q.name)}</h3>
+            <span class="quest-region-pill">${esc(regionLabel)}</span>
+            <h3 class="quest-title-${status}">${esc(q.isTutorialQuest ? `Starfall Awakening — ${q.name.replace(/^Starfall\s+Ch\.\s*\d+:\s*/i, '')}` : q.name)}</h3>
           </div>
           <span class="quest-status-badge status-${status}">${statusLabel}</span>
         </div>
@@ -6700,6 +6735,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
           <span>•</span>
           <span>${esc(q.startLocationHint)}</span>
         </div>
+        ${sfStepsHtml}
       </div>
 
       <div class="quest-section-box">
@@ -6805,14 +6841,74 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     return;
   }
 
-  // Quest List View: Strictly handcrafted Quests & Adventures (Regional Hunt Warrants live on Task Boards & Board Tasks tab!)
+  // Quest List View: Unified 1-entry "Starfall Awakening" on Starfall Isle; open OSRS Quests on mainland!
   const searchLower = ctx.questSearch.trim().toLowerCase();
   const onStarfallIsle = isTutorialZoneId(player.zoneId);
-  const nextStory = onStarfallIsle ? getNextTutorialQuest(player) : getNextMainStoryQuest(player);
-  const baseQuests = QUEST_LIST.filter((q) =>
-    onStarfallIsle ? Boolean(q.isTutorialQuest) : !q.isTutorialQuest && !q.isGrindHunt
-  );
-  const isEra1FocusEligible = !onStarfallIsle && player.level < 20 && !searchLower;
+  const sfUnified = getStarfallUnifiedProgress(player);
+
+  if (onStarfallIsle) {
+    const activeTutQuest =
+      (sfUnified.activeChapterId ? QUEST_DEFINITIONS[sfUnified.activeChapterId] : null) ??
+      getNextTutorialQuest(player) ??
+      QUEST_DEFINITIONS.quest_tut_01_tide_and_shore;
+    const rec = getQuestProgress(player, activeTutQuest.id);
+    const activeStage = rec.status === 'in_progress' ? activeTutQuest.stages[rec.stage] : null;
+    const counts = activeStage ? getStageProgressCounts(player, activeTutQuest, rec.stage) : null;
+    const stepLine =
+      rec.status === 'in_progress' && activeStage
+        ? `➤ ${activeStage.objectiveLabel}${counts ? ` (${counts.current}/${counts.target})` : ''}`
+        : `Speak to ${activeTutQuest.startNpcName} • ${activeTutQuest.startLocationHint}`;
+    const isPinned = isTrackedObjective(player, activeTutQuest.id);
+    const sfStepsHtml = STARFALL_CHAPTER_META.map((ch) => {
+      const st = getQuestStatus(player, ch.questId);
+      const cls = st === 'completed' ? 'is-done' : ch.questId === activeTutQuest.id ? 'is-active' : '';
+      return `<span class="starfall-step-pill ${cls}">${ch.chapter}. ${esc(ch.shortTitle)}${st === 'completed' ? ' ✓' : ''}</span>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${buildQuestsTopBarHtml(false)}
+      <div class="quest-list">
+        <div class="quest-row-wrap">
+          <button type="button" class="quest-row status-${sfUnified.status} is-main-story" data-quest-id="${activeTutQuest.id}">
+            <span class="quest-status-dot status-${sfUnified.status}" aria-hidden="true"></span>
+            <div class="quest-row-body">
+              <div class="quest-row-top">
+                <span class="quest-row-name quest-title-${sfUnified.status}">${esc(sfUnified.name)}</span>
+                <span class="quest-row-badges">
+                  <span class="quest-region-pill">Starfall Isle</span>
+                  <span class="quest-len-pill">Part ${Math.min(sfUnified.totalChapters, sfUnified.completedChapters + 1)}/${sfUnified.totalChapters}</span>
+                  <span class="quest-qp-tag">${sfUnified.earnedQp}/${sfUnified.totalQp} QP</span>
+                </span>
+              </div>
+              <div class="quest-row-sub">${esc(stepLine)}</div>
+              <div class="starfall-unified-steps">${sfStepsHtml}</div>
+            </div>
+            <span class="quest-row-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${activeTutQuest.id}" title="${isPinned ? 'Unpin from HUD' : 'Pin to HUD'}">${pixelIconHtml('pin', 'px-icon-xs')}</button>
+        </div>
+      </div>
+      <div class="bounty-reset-sub" style="margin-top:8px;">Tap <strong>Starfall Awakening</strong> to open your full Quest Journal — and once you reach Starfall Harbor, check the <strong>Tasks</strong> tab to manage Task Board requests!</div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-quests-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => ctx.onSetQuestsTab(btn.dataset.questsTab as 'quests' | 'bounties'));
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-quest-id]').forEach((btn) => {
+      btn.addEventListener('click', () => ctx.onSelectQuest(btn.dataset.questId!));
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-pin-quest]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        ctx.send({ type: 'pin_quest', questId: btn.dataset.pinQuest! });
+      });
+    });
+    return;
+  }
+
+  const nextStory = getNextMainStoryQuest(player);
+  const baseQuests = QUEST_LIST.filter((q) => !q.isTutorialQuest && !q.isGrindHunt);
+  const isEra1FocusEligible = player.level < 20 && !searchLower;
   const isHigherEraLocked = (q: (typeof QUEST_LIST)[number]): boolean =>
     (q.requirements.minLevel ?? 1) > 20 &&
     getQuestStatus(player, q.id) === 'not_started' &&
@@ -6822,106 +6918,41 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     isEra1FocusEligible && !modalUiState.showHigherEraQuests
       ? baseQuests.filter((q) => !isHigherEraLocked(q))
       : baseQuests;
-  const mainStoryQuests = visibleQuests.filter((q) => q.storyLine === 'main');
-  const mainCompleted = mainStoryQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
-  const sideQuestCount = visibleQuests.length - mainStoryQuests.length;
 
   const filtered = visibleQuests.filter((q) => {
     const st = getQuestStatus(player, q.id);
-    if (ctx.questFilter === 'main') {
-      if (q.storyLine !== 'main') return false;
-    } else if (ctx.questFilter === 'side') {
-      if (q.storyLine === 'main') return false;
-    } else if (ctx.questFilter !== 'all' && st !== ctx.questFilter) {
-      return false;
+    if (ctx.questFilter === 'in_progress' || ctx.questFilter === 'not_started' || ctx.questFilter === 'completed') {
+      if (st !== ctx.questFilter) return false;
     }
     if (!searchLower) return true;
     return (
       q.name.toLowerCase().includes(searchLower) ||
       q.startNpcName.toLowerCase().includes(searchLower) ||
       q.startLocationHint.toLowerCase().includes(searchLower) ||
+      getQuestRegionLabel(q).toLowerCase().includes(searchLower) ||
       q.shortSummary.toLowerCase().includes(searchLower) ||
       q.rewards.summaryLines.some((s) => s.toLowerCase().includes(searchLower))
     );
   });
 
-  // Surface active quests first in All/Side views while keeping Main Story strictly in chapter order
-  const orderedQuests =
-    ctx.questFilter === 'all' || ctx.questFilter === 'side'
-      ? [...filtered].sort((a, b) => {
-          const rank = (id: string) => {
-            const s = getQuestStatus(player, id);
-            return s === 'in_progress' ? 0 : s === 'not_started' ? 1 : 2;
-          };
-          const diff = rank(a.id) - rank(b.id);
-          return diff !== 0 ? diff : a.order - b.order;
-        })
-      : filtered;
+  const orderedQuests = [...filtered].sort((a, b) => {
+    const rank = (id: string) => {
+      const s = getQuestStatus(player, id);
+      return s === 'in_progress' ? 0 : s === 'not_started' ? 1 : 2;
+    };
+    const diff = rank(a.id) - rank(b.id);
+    return diff !== 0 ? diff : a.order - b.order;
+  });
 
   const visibleCompleted = visibleQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
   const visibleInProgress = visibleQuests.filter((q) => getQuestStatus(player, q.id) === 'in_progress').length;
   const unstartedCount = visibleQuests.length - visibleCompleted - visibleInProgress;
-  const filters: Array<{ id: QuestFilterMode; label: string; dotClass?: string }> = onStarfallIsle
-    ? [
-        { id: 'all', label: `All (${visibleQuests.length})` },
-        { id: 'in_progress', label: `Active (${visibleInProgress})`, dotClass: 'dot-yellow' },
-        { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
-        { id: 'completed', label: `Done (${visibleCompleted})`, dotClass: 'dot-green' }
-      ]
-    : [
-        { id: 'all', label: `All (${visibleQuests.length})` },
-        { id: 'main', label: `Story (${mainCompleted}/${mainStoryQuests.length})`, dotClass: 'dot-gold' },
-        { id: 'side', label: `Side (${sideQuestCount})`, dotClass: 'dot-hunt' },
-        { id: 'in_progress', label: `Active (${visibleInProgress})`, dotClass: 'dot-yellow' },
-        { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
-        { id: 'completed', label: `Done (${visibleCompleted})`, dotClass: 'dot-green' }
-      ];
-
-  // Compact Single-Bar Main Story Spotlight Strip (tapping opens Journal; pin button tracks on HUD)
-  const trackedListCount = getTrackedQuestIds(player).length;
-  let mainStoryStripHtml = '';
-  if (nextStory) {
-    const mRec = getQuestProgress(player, nextStory.id);
-    const mStage = mRec.status === 'in_progress' ? nextStory.stages[mRec.stage] : null;
-    const mCounts = mStage ? getStageProgressCounts(player, nextStory, mRec.stage) : null;
-    const mReq = checkQuestRequirements(player, nextStory);
-    const mPinned = isTrackedObjective(player, nextStory.id);
-
-    let mStepLine = '';
-    if (mRec.status === 'in_progress' && mStage) {
-      mStepLine = `➤ ${mStage.objectiveLabel}${mCounts ? ` (${mCounts.current}/${mCounts.target})` : ''}`;
-    } else if (mReq.met) {
-      mStepLine = `Talk to ${nextStory.startNpcName} • ${nextStory.startLocationHint}`;
-    } else {
-      const unmet = mReq.checks
-        .filter((c) => !c.met)
-        .map((c) => c.label)
-        .join(', ');
-      mStepLine = `Unlock at ${unmet} • ${nextStory.startNpcName}`;
-    }
-
-    const shortTitle = nextStory.name.replace(/^Ch\.\s*\d+:\s*/i, '');
-    mainStoryStripHtml = `
-      <div class="quest-msq-strip${mRec.status === 'in_progress' ? ' is-active' : ''}">
-        <button type="button" class="quest-msq-strip-main" data-quest-id="${nextStory.id}" title="Open Main Story Journal">
-          <div class="quest-msq-strip-top">
-            <span class="quest-story-tag">${esc(nextStory.chapterLabel ?? (onStarfallIsle ? 'TRIAL' : 'STORY'))}</span>
-            <span class="quest-msq-strip-title">${esc(shortTitle)}</span>
-            <span class="quest-msq-strip-prog">${mainCompleted}/${mainStoryQuests.length}</span>
-          </div>
-          <div class="quest-msq-strip-step">${esc(mStepLine)}</div>
-        </button>
-        <button
-          type="button"
-          class="quest-row-pin-btn quest-msq-strip-pin${mPinned ? ' is-pinned' : ''}"
-          data-pin-quest="${nextStory.id}"
-          title="${mPinned ? 'Untrack Main Story from HUD' : `Track Main Story on HUD (${trackedListCount}/${MAX_TRACKED_QUESTS})`}"
-          aria-label="${mPinned ? 'Untrack Main Story' : 'Track Main Story'}"
-        >
-          ${pixelIconHtml('pin', 'px-icon-xs')}
-        </button>
-      </div>`;
-  }
+  const filters: Array<{ id: QuestFilterMode; label: string; dotClass?: string }> = [
+    { id: 'all', label: `All (${visibleQuests.length})` },
+    { id: 'in_progress', label: `Active (${visibleInProgress})`, dotClass: 'dot-yellow' },
+    { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
+    { id: 'completed', label: `Done (${visibleCompleted})`, dotClass: 'dot-green' }
+  ];
 
   const eraDisclosureBarHtml =
     higherEraHiddenCount > 0
@@ -6929,14 +6960,14 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         <div class="quest-era-disclosure-row">
           <span class="quest-era-disclosure-label">${
             modalUiState.showHigherEraQuests
-              ? 'Showing All Eras (Lv.1–134)'
-              : 'Era 1 Focus (Lv.1–20)'
+              ? 'Showing All Regions (Lv.1–134)'
+              : 'Heartland Valleys • Era 1 (Lv.1–20)'
           }</span>
           <button type="button" id="btn-toggle-higher-era-quests" class="btn-secondary btn-xs">
             ${
               modalUiState.showHigherEraQuests
                 ? 'Focus Era 1 (Lv.1–20)'
-                : `Show Higher-Era Quests (+${higherEraHiddenCount})`
+                : `Show Later Eras (+${higherEraHiddenCount})`
             }
           </button>
         </div>`
@@ -6951,8 +6982,11 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
             const reqCheck = checkQuestRequirements(player, q);
             const activeStage = st === 'in_progress' ? q.stages[rec.stage] : null;
             const counts = activeStage ? getStageProgressCounts(player, q, rec.stage) : null;
-            const canRowPin = st === 'in_progress' || (st === 'not_started' && q.storyLine === 'main');
+            const canRowPin = st === 'in_progress';
             const isPinned = canRowPin && isTrackedObjective(player, q.id);
+            const qLen = getQuestLength(q);
+            const qLenShort = qLen === 'short' ? 'Short' : qLen === 'long' ? 'Long' : 'Med';
+            const regionShort = getQuestRegionLabel(q).split('•')[0].trim();
 
             let subLineHtml = '';
             if (st === 'in_progress' && activeStage) {
@@ -6968,31 +7002,23 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
                 .join(', ');
               subLineHtml = `${pixelIconHtml('lock', 'px-icon-xs')} Requires ${esc(unmet)}`;
             } else {
-              subLineHtml = `Speak to ${esc(q.startNpcName)} • ${esc(q.startLocationHint)}`;
+              subLineHtml = `${esc(regionShort)} • Speak to ${esc(q.startNpcName)} (${esc(q.startLocationHint)})`;
             }
 
             const rowPinBtn = canRowPin
-              ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Untrack from HUD' : `Track on HUD (${trackedListCount}/${MAX_TRACKED_QUESTS})`}">${pixelIconHtml('pin', 'px-icon-xs')}</button>`
+              ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin Quest Helper' : 'Optional: Pin Quest Helper to HUD'}">${pixelIconHtml('pin', 'px-icon-xs')}</button>`
               : '';
-
-            const kindBadge =
-              q.storyLine === 'main'
-                ? `<span class="quest-story-tag">${esc(q.chapterLabel ?? 'MSQ')}</span>`
-                : q.isOsrsQuest
-                  ? `<span class="quest-story-tag">ADVENTURE</span>`
-                  : q.isGrindHunt
-                    ? `<span class="quest-hunt-tag">WARRANT</span>`
-                    : '';
 
             return `
               <div class="quest-row-wrap">
-                <button type="button" class="quest-row status-${st}${q.storyLine === 'main' ? ' is-main-story' : ''}" data-quest-id="${q.id}">
+                <button type="button" class="quest-row status-${st}" data-quest-id="${q.id}">
                   <span class="quest-status-dot status-${st}" aria-hidden="true"></span>
                   <div class="quest-row-body">
                     <div class="quest-row-top">
                       <span class="quest-row-name quest-title-${st}">${esc(q.name)}</span>
                       <span class="quest-row-badges">
-                        ${kindBadge}
+                        <span class="quest-len-pill">${qLenShort}</span>
+                        <span class="quest-len-pill">${esc(QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty)}</span>
                         <span class="quest-qp-tag">${q.questPoints} QP</span>
                       </span>
                     </div>
@@ -7006,6 +7032,27 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
           .join('')
       : `<div class="quest-empty-note">No quests match your filter.</div>`;
 
+  const starfallDoneCardHtml =
+    sfUnified.status === 'completed' && (ctx.questFilter === 'all' || ctx.questFilter === 'completed') && !searchLower
+      ? `
+        <div class="quest-row-wrap">
+          <button type="button" class="quest-row status-completed" data-quest-id="quest_tut_06_harbor_trial">
+            <span class="quest-status-dot status-completed" aria-hidden="true"></span>
+            <div class="quest-row-body">
+              <div class="quest-row-top">
+                <span class="quest-row-name quest-title-completed">Starfall Awakening</span>
+                <span class="quest-row-badges">
+                  <span class="quest-region-pill">Starfall Isle</span>
+                  <span class="quest-qp-tag">${sfUnified.earnedQp} QP</span>
+                </span>
+              </div>
+              <div class="quest-row-sub">✓ Completed all 6 chapters of Starfall Isle &amp; sailed to Valenhold Haven.</div>
+            </div>
+            <span class="quest-row-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>`
+      : '';
+
   const searchBarHtml = showQuestSearch
     ? `
       <div class="quest-search-row">
@@ -7013,7 +7060,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
           id="quest-search-input"
           type="search"
           class="quest-search-input"
-          placeholder="Search quests, NPCs, or unlocks..."
+          placeholder="Search quests, regions, NPCs, or unlocks..."
           value="${esc(ctx.questSearch)}"
           autocomplete="off"
         />
@@ -7024,7 +7071,6 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
   container.innerHTML = `
     ${buildQuestsTopBarHtml(true)}
     ${searchBarHtml}
-    ${mainStoryStripHtml}
     <div class="quest-filter-row" role="tablist" aria-label="Filter quests">
       ${filters
         .map(
@@ -7036,7 +7082,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         .join('')}
     </div>
     ${eraDisclosureBarHtml}
-    <div class="quest-list">${rowsHtml}</div>
+    <div class="quest-list">${rowsHtml}${starfallDoneCardHtml}</div>
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-quests-tab]').forEach((btn) => {
@@ -8147,24 +8193,34 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
 function getContractKindMeta(kind: string): { label: string; cls: string } {
   switch (kind) {
     case 'slay_monsters':
-      return { label: 'SLAY', cls: 'is-combat' };
+      return { label: 'PATROL', cls: 'is-combat' };
     case 'lair_sweep':
       return { label: 'LAIR RAID', cls: 'is-lair' };
     case 'gather_trophy':
       return { label: 'TROPHY', cls: 'is-trophy' };
+    case 'deliver_items':
+      return { label: 'DELIVERY', cls: 'is-delivery' };
     case 'gather_fish':
     case 'chop_tree':
     case 'mine_ore':
     case 'gather_herb':
     case 'gather_essence':
       return { label: 'HARVEST', cls: 'is-resource' };
+    case 'farm_harvest':
+      return { label: 'FARMING', cls: 'is-resource' };
+    case 'ranch_collect':
+      return { label: 'RANCHING', cls: 'is-resource' };
+    case 'wayfare_lap':
+      return { label: 'WAYFARING', cls: 'is-resource' };
     case 'cook_recipe':
     case 'smith_recipe':
+    case 'fletch_recipe':
+    case 'craft_recipe':
     case 'brew_elixir':
     case 'craft_rune':
       return { label: 'COMMISSION', cls: 'is-craft' };
     default:
-      return { label: 'CONTRACT', cls: 'is-combat' };
+      return { label: 'TASK', cls: 'is-combat' };
   }
 }
 
@@ -8174,7 +8230,20 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
   const board = TOWN_QUEST_BOARDS[boardId] ?? TOWN_QUEST_BOARDS.board_valenhold;
   const state = ensureTownBoardState(player.townBoard, serverNow);
   const offerings = getTownBoardDailyOfferings(board.id, state.dateKey);
-  const openActiveCount = state.activeContracts.filter((c) => !c.claimed).length;
+  const localRequests = getTownBoardLocalRequests(board.id);
+
+  const openDailyCount = state.activeContracts.filter(
+    (c) => !c.claimed && !(c.isLocalRequest || TOWN_BOARD_CONTRACT_BY_ID[c.templateId]?.isLocalRequest)
+  ).length;
+  const openLocalCount = state.activeContracts.filter(
+    (c) => !c.claimed && Boolean(c.isLocalRequest || TOWN_BOARD_CONTRACT_BY_ID[c.templateId]?.isLocalRequest)
+  ).length;
+
+  const hasLocal = localRequests.length > 0;
+  const hasDaily = offerings.length > 0;
+  const activeTab: 'local' | 'daily' =
+    hasLocal && hasDaily ? modalUiState.townBoardTab : hasLocal ? 'local' : 'daily';
+
   const chestTarget = TOWN_BOARD_DAILY_CHEST_TARGET;
   const chestReady = !state.dailyChestClaimed && state.completedToday >= chestTarget;
   const chestScaled = scaleTownBoardReward(
@@ -8183,161 +8252,182 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
   );
 
   const trackedBoardCount = getTrackedQuestIds(player).length;
-  // Section 1: Today's 3 rotating regional daily contracts pinned on the corkboard
-  const dailyCardsHtml = offerings
-    .map((tpl) => {
-      const key = makeTownBoardContractKey(state.dateKey, board.id, tpl.id);
-      const isClaimed = state.claimedIds.includes(key);
-      const active = state.activeContracts.find((c) => c.id === key);
-      const isReady = Boolean(active && !active.claimed && active.progress >= active.target);
-      const progress = isClaimed ? tpl.target : active?.progress ?? 0;
-      const pct = Math.min(100, Math.round((progress / Math.max(1, tpl.target)) * 100));
-      const kindMeta = getContractKindMeta(tpl.kind);
-      const scaled = scaleTownBoardReward(tpl, player.level);
+  const completedLocalHere = getCompletedLocalRequestCount(player, board.id).completed;
 
-      const rewardPills: string[] = [
-        `<span class="tqb-rpill is-gold">+${scaled.gold.toLocaleString()}g</span>`,
-        `<span class="tqb-rpill">+${scaled.xp.toLocaleString()} XP</span>`
-      ];
-      if (tpl.bonusSkill && scaled.skillXp > 0) {
-        const skName = tpl.bonusSkill.charAt(0).toUpperCase() + tpl.bonusSkill.slice(1);
-        rewardPills.push(`<span class="tqb-rpill is-skill">+${scaled.skillXp} ${skName} XP</span>`);
-      }
-      for (const ri of tpl.rewardItems ?? []) {
-        const itemName = ITEM_TEMPLATES[ri.templateId]?.name ?? ri.templateId;
-        rewardPills.push(`<span class="tqb-rpill">${ri.quantity}× ${esc(itemName)}</span>`);
-      }
+  const renderNoticeCard = (
+    tpl: (typeof offerings)[number],
+    opts: { isLocal: boolean }
+  ): string => {
+    const key = opts.isLocal
+      ? makeTownBoardLocalRequestKey(board.id, tpl.id)
+      : makeTownBoardContractKey(state.dateKey, board.id, tpl.id);
+    const isClaimed = opts.isLocal
+      ? (state.completedLocalIds ?? []).includes(key) || (state.completedLocalIds ?? []).includes(tpl.id)
+      : state.claimedIds.includes(key);
+    const active = state.activeContracts.find(
+      (c) => !c.claimed && (c.id === key || (opts.isLocal && c.templateId === tpl.id && c.boardId === board.id))
+    );
+    const isReady = Boolean(active && isTownBoardContractReady(player, active));
+    const isDelivery = Boolean(tpl.consumeItems && tpl.consumeItems.length > 0);
 
-      const activeTrackId = active ? makeBoardTrackId(active.id) : null;
-      const activeTracked = Boolean(activeTrackId && isTrackedObjective(player, activeTrackId));
-      const trackToggleHtml = activeTrackId
-        ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${activeTracked ? ' is-pinned' : ''}" data-tqb-track="${esc(activeTrackId)}" title="${activeTracked ? 'Remove from HUD Tracker' : `Track on HUD (${trackedBoardCount}/${MAX_TRACKED_QUESTS})`}">${pixelIconHtml('pin', 'px-icon-xs')} ${activeTracked ? 'Tracked' : 'Track'}</button>`
-        : '';
-
-      let actionHtml = '';
-      if (isClaimed) {
-        actionHtml = `<span class="tqb-rpill is-skill">Completed ✓</span>`;
-      } else if (isReady) {
-        actionHtml = `${trackToggleHtml}<button type="button" class="btn-primary btn-xs" data-tqb-claim="${esc(tpl.id)}">Claim Reward!</button>`;
-      } else if (active) {
-        actionHtml = `${trackToggleHtml}<button type="button" class="btn-secondary btn-xs" data-tqb-abandon="${esc(active.id)}">Abandon</button>`;
-      } else {
-        const atCap = openActiveCount >= MAX_ACTIVE_TOWN_BOARD_CONTRACTS;
-        actionHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-accept="${esc(tpl.id)}" ${atCap ? 'disabled title="Task log full (4/4)"' : ''}>${atCap ? 'Log Full (4/4)' : 'Accept Task'}</button>`;
-      }
-
-      return `
-        <div class="tqb-notice-card${isReady ? ' is-ready' : ''}${isClaimed ? ' is-claimed' : ''}">
-          <div class="tqb-notice-top">
-            <div class="tqb-notice-title-wrap">
-              <span class="tqb-wax-tag ${kindMeta.cls}">${kindMeta.label}</span>
-              <strong class="tqb-notice-title">${esc(tpl.title)}</strong>
-            </div>
-            <span class="tqb-area-pill">${pixelIconHtml('pin', 'px-icon-xs')} ${esc(tpl.areaHint)}</span>
-          </div>
-          <div class="tqb-notice-desc">${esc(tpl.description)}</div>
-          <div class="tqb-reward-pills">${rewardPills.join('')}</div>
-          <div class="tqb-notice-foot">
-            <div class="tqb-prog-wrap">
-              <div class="tqb-prog-track">
-                <div class="tqb-prog-fill${progress >= tpl.target ? ' is-done' : ''}" style="width:${pct}%;"></div>
-              </div>
-              <span class="tqb-prog-num">${progress} / ${tpl.target}${tpl.trophyName ? ` ${esc(tpl.trophyName)}s` : ''}</span>
-            </div>
-            <div class="tqb-actions">${actionHtml}</div>
-          </div>
-        </div>`;
-    })
-    .join('');
-
-  // Section 2: Standing Regional Task Warrants hosted by this Task Board
-  const boardHunts = QUEST_LIST.filter((q) => q.startNpcId === board.id);
-  const huntRank = (q: (typeof boardHunts)[number]): number => {
-    const rec = getQuestProgress(player, q.id);
-    if (rec.status === 'in_progress') {
-      const stage = q.stages[rec.stage];
-      if (
-        stage &&
-        ((stage.objective.kind === 'talk_npc' && stage.objective.npcId === board.id) ||
-          (stage.objective.kind === 'deliver_item' &&
-            stage.objective.npcId === board.id &&
-            getOwnedQuestOrBagItemCount(player, stage.objective.itemTemplateId) >= stage.objective.count))
-      ) {
-        return 0; // Turn-in ready at top!
-      }
-      return 2;
+    // Show live effective progress (including bag count for Delivery requests)
+    let progress = 0;
+    if (isClaimed) {
+      progress = tpl.target;
+    } else if (active) {
+      progress = getTownBoardContractEffectiveProgress(player, active);
+    } else if (isDelivery && tpl.consumeItems?.length) {
+      const first = tpl.consumeItems[0];
+      progress = Math.min(tpl.target, getConsumableQuantity(player, first.templateId));
     }
-    if (rec.status === 'not_started') {
-      return checkQuestRequirements(player, q).met ? 1 : 3;
+    const pct = Math.min(100, Math.round((progress / Math.max(1, tpl.target)) * 100));
+    const kindMeta = getContractKindMeta(tpl.kind);
+    const scaled = scaleTownBoardReward(tpl, player.level);
+
+    // Strictly XP + Gold (+ optional Skill XP) — zero item handouts on Task Boards
+    const rewardPills: string[] = [
+      `<span class="tqb-rpill is-gold">+${scaled.gold.toLocaleString()}g</span>`,
+      `<span class="tqb-rpill">+${scaled.xp.toLocaleString()} XP</span>`
+    ];
+    if (tpl.bonusSkill && scaled.skillXp > 0) {
+      const skName = tpl.bonusSkill.charAt(0).toUpperCase() + tpl.bonusSkill.slice(1);
+      rewardPills.push(`<span class="tqb-rpill is-skill">+${scaled.skillXp} ${skName} XP</span>`);
     }
-    return 4;
+
+    let deliveryPillHtml = `<span class="tqb-mode-pill is-patrol">Patrol · Keep All Loot</span>`;
+    if (isDelivery && tpl.consumeItems?.length) {
+      const summary = tpl.consumeItems
+        .map((req) => `${req.quantity}× ${ITEM_TEMPLATES[req.templateId]?.name ?? req.templateId}`)
+        .join(', ');
+      deliveryPillHtml = `<span class="tqb-mode-pill is-delivery">Delivery · Turns in ${esc(summary)}</span>`;
+    }
+
+    const signerText = tpl.requesterName
+      ? `Posted by ${esc(tpl.requesterName)}${tpl.requesterRole ? ` (${esc(tpl.requesterRole)})` : ''}`
+      : `Posted at ${esc(board.townName)}`;
+
+    const activeTrackId = active ? makeBoardTrackId(active.id) : null;
+    const activeTracked = Boolean(activeTrackId && isTrackedObjective(player, activeTrackId));
+    const trackToggleHtml = activeTrackId
+      ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${activeTracked ? ' is-pinned' : ''}" data-tqb-track="${esc(activeTrackId)}" title="${activeTracked ? 'Remove from HUD Task Tracker' : `Pin to HUD Task Tracker (${trackedBoardCount}/${MAX_TRACKED_QUESTS})`}">${pixelIconHtml('pin', 'px-icon-xs')} ${activeTracked ? 'Pinned' : 'Pin'}</button>`
+      : '';
+
+    const cap = opts.isLocal ? MAX_ACTIVE_LOCAL_BOARD_REQUESTS : MAX_ACTIVE_TOWN_BOARD_CONTRACTS;
+    const currentOpen = opts.isLocal ? openLocalCount : openDailyCount;
+
+    let actionHtml = '';
+    if (isClaimed) {
+      actionHtml = `<span class="tqb-rpill is-skill">Completed ✓</span>`;
+    } else if (isReady) {
+      actionHtml = `${trackToggleHtml}<button type="button" class="btn-primary btn-xs" data-tqb-claim="${esc(tpl.id)}">${isDelivery ? 'Deliver &amp; Claim!' : 'Turn In Reward!'}</button>`;
+    } else if (active) {
+      actionHtml = `${trackToggleHtml}<button type="button" class="btn-secondary btn-xs" data-tqb-abandon="${esc(active.id)}">Abandon</button>`;
+    } else {
+      const atCap = currentOpen >= cap;
+      actionHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-accept="${esc(tpl.id)}" ${atCap ? `disabled title="Active ${opts.isLocal ? 'Local Requests' : 'Daily Contracts'} full (${cap}/${cap})"` : ''}>${atCap ? `Full (${cap}/${cap})` : opts.isLocal ? 'Accept Request' : 'Accept Daily'}</button>`;
+    }
+
+    const progLabel =
+      !active && !isClaimed && isDelivery && progress > 0
+        ? `${progress} / ${tpl.target} in bag`
+        : `${progress} / ${tpl.target}${tpl.trophyName ? ` ${esc(tpl.trophyName)}s` : ''}`;
+
+    return `
+      <div class="tqb-notice-card${isReady ? ' is-ready' : ''}${isClaimed ? ' is-claimed' : ''}">
+        <div class="tqb-notice-top">
+          <div class="tqb-notice-title-wrap">
+            <span class="tqb-wax-tag ${kindMeta.cls}">${kindMeta.label}</span>
+            <strong class="tqb-notice-title">${esc(tpl.title)}</strong>
+            ${tpl.minLevel ? `<span class="tqb-level-pill">Lv.${tpl.minLevel}+</span>` : ''}
+          </div>
+          <span class="tqb-area-pill">${pixelIconHtml('pin', 'px-icon-xs')} ${esc(tpl.areaHint)}</span>
+        </div>
+        <div class="tqb-signer-row">
+          <span class="tqb-signer-name">${signerText}</span>
+          ${deliveryPillHtml}
+        </div>
+        <div class="tqb-notice-desc">${esc(tpl.description)}</div>
+        <div class="tqb-reward-pills">${rewardPills.join('')}</div>
+        <div class="tqb-notice-foot">
+          <div class="tqb-prog-wrap">
+            <div class="tqb-prog-track">
+              <div class="tqb-prog-fill${progress >= tpl.target ? ' is-done' : ''}" style="width:${pct}%;"></div>
+            </div>
+            <span class="tqb-prog-num">${progLabel}</span>
+          </div>
+          <div class="tqb-actions">${actionHtml}</div>
+        </div>
+      </div>`;
   };
-  const sortedHunts = [...boardHunts].sort((a, b) => huntRank(a) - huntRank(b) || a.order - b.order);
 
-  const huntsHtml = sortedHunts
-    .map((q) => {
-      const rec = getQuestProgress(player, q.id);
-      const reqCheck = checkQuestRequirements(player, q);
-      const stage = rec.status === 'in_progress' ? q.stages[rec.stage] : null;
-      const isTurninReady =
-        rec.status === 'in_progress' &&
-        Boolean(
-          stage &&
-            ((stage.objective.kind === 'talk_npc' && stage.objective.npcId === board.id) ||
-              (stage.objective.kind === 'deliver_item' &&
-                stage.objective.npcId === board.id &&
-                getOwnedQuestOrBagItemCount(player, stage.objective.itemTemplateId) >= stage.objective.count))
-        );
-      const isPinned = isTrackedObjective(player, q.id);
+  // Sort Local Requests: Turn-in Ready -> Active -> Available -> Completed
+  const localRank = (tpl: (typeof localRequests)[number]): number => {
+    const key = makeTownBoardLocalRequestKey(board.id, tpl.id);
+    if ((state.completedLocalIds ?? []).includes(key) || (state.completedLocalIds ?? []).includes(tpl.id)) return 3;
+    const active = state.activeContracts.find(
+      (c) => !c.claimed && (c.id === key || (c.templateId === tpl.id && c.boardId === board.id))
+    );
+    if (active && isTownBoardContractReady(player, active)) return 0;
+    if (active) return 1;
+    return 2;
+  };
+  const sortedLocalRequests = [...localRequests].sort(
+    (a, b) => localRank(a) - localRank(b) || (a.minLevel ?? 1) - (b.minLevel ?? 1)
+  );
 
-      let progressText = q.stages[0]?.objectiveLabel ?? q.shortSummary;
-      if (rec.status === 'completed') {
-        progressText = 'Warrant Completed & Paid ✓';
-      } else if (stage) {
-        const counts = getStageProgressCounts(player, q, rec.stage);
-        progressText = counts
-          ? `${stage.objectiveLabel} (${counts.current}/${counts.target})`
-          : stage.objectiveLabel;
-      } else if (!reqCheck.met) {
-        const unmet = reqCheck.checks
-          .filter((c) => !c.met)
-          .map((c) => c.label)
-          .join(', ');
-        progressText = `Requires: ${unmet}`;
-      }
+  const localCardsHtml = sortedLocalRequests.map((tpl) => renderNoticeCard(tpl, { isLocal: true })).join('');
+  const dailyCardsHtml = offerings.map((tpl) => renderNoticeCard(tpl, { isLocal: false })).join('');
 
-      let btnHtml = '';
-      if (rec.status === 'completed') {
-        btnHtml = `<span class="tqb-stat-chip">Claimed ✓</span>`;
-      } else if (isTurninReady) {
-        btnHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-hunt-advance="${esc(q.id)}">Claim Bounty!</button>`;
-      } else if (rec.status === 'in_progress') {
-        btnHtml = `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-tqb-hunt-pin="${esc(q.id)}">${pixelIconHtml('pin', 'px-icon-xs')} ${isPinned ? 'Tracked ✓' : `Track (${trackedBoardCount}/${MAX_TRACKED_QUESTS})`}</button>`;
-      } else if (reqCheck.met) {
-        btnHtml = `<button type="button" class="btn-primary btn-xs" data-tqb-hunt-accept="${esc(q.id)}">Accept Warrant</button>`;
-      } else {
-        const minLv = q.requirements.minLevel;
-        btnHtml = `<button type="button" class="btn-secondary btn-xs" disabled>${minLv ? `Lv. ${minLv}+` : 'Locked'}</button>`;
-      }
+  const tabBarHtml =
+    hasLocal && hasDaily
+      ? `
+        <div class="tqb-tab-bar" role="tablist" aria-label="Task Board Sections">
+          <button type="button" role="tab" class="tqb-tab-btn${activeTab === 'local' ? ' is-active' : ''}" data-tqb-tab="local">
+            ${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Local Requests
+            <span class="tqb-tab-pill">${completedLocalHere}/${localRequests.length}</span>
+          </button>
+          <button type="button" role="tab" class="tqb-tab-btn${activeTab === 'daily' ? ' is-active' : ''}" data-tqb-tab="daily">
+            ${pixelIconHtml('scroll', 'px-icon-xs')} Daily Contracts
+            <span class="tqb-tab-pill">${Math.min(state.completedToday, chestTarget)}/${chestTarget}</span>
+          </button>
+        </div>`
+      : '';
 
-      return `
-        <div class="tqb-hunt-card${isTurninReady ? ' is-turnin' : ''}${rec.status === 'completed' ? ' is-completed' : ''}">
-          <div class="tqb-hunt-top">
-            <strong class="tqb-hunt-title">${esc(q.name)}</strong>
-            <div class="tqb-hunt-meta">
-              ${q.requirements.minLevel ? `<span class="tqb-level-pill">Lv. ${q.requirements.minLevel}+</span>` : ''}
-              ${q.isGrindHunt ? `<span class="tqb-stat-chip">WARRANT</span>` : `<span class="tqb-stat-chip is-gold">+${q.questPoints} QP</span>`}
-            </div>
-          </div>
-          <div class="tqb-hunt-desc">${esc(q.shortSummary)}</div>
-          <div class="tqb-hunt-rewards">${q.rewards.summaryLines.map((s) => esc(s)).join(' • ')}</div>
-          <div class="tqb-hunt-foot">
-            <span class="tqb-hunt-prog">${esc(progressText)}</span>
-            <div class="tqb-actions">${btnHtml}</div>
-          </div>
-        </div>`;
-    })
-    .join('');
+  const localSectionHtml = `
+    <div class="tqb-diary-strip">
+      <span><strong>${esc(board.townName)} Local Requests:</strong> ${completedLocalHere}/${localRequests.length} completed • ${board.id === 'board_starfall_harbor' ? 'Accept a request, track it live on your HUD, and turn in right here!' : 'Feeds your Zone Diary • Pure XP &amp; Gold • Return to this board to claim.'}</span>
+    </div>
+    <div class="tqb-section-head">
+      <span class="tqb-section-title">${pixelIconHtml('npc_quest_board', 'px-icon-xs')} Local Town Requests</span>
+      <span class="tqb-section-hint">One-time scaling work orders • Delivery orders consume requested items</span>
+    </div>
+    <div class="tqb-cork-grid">${localCardsHtml}</div>`;
+
+  const dailySectionHtml = `
+    <div class="tqb-chest-bar${chestReady ? ' is-ready' : ''}">
+      <div class="tqb-chest-info">
+        <div class="tqb-chest-head">
+          ${pixelIconHtml('trophy', 'px-icon-sm')}
+          <span>Daily Task Board Bonus (${Math.min(state.completedToday, chestTarget)}/${chestTarget} Claimed Today)</span>
+        </div>
+        <div class="tqb-chest-rewards">
+          +${chestScaled.gold.toLocaleString()}g • +${chestScaled.xp.toLocaleString()} XP (Pure XP &amp; Gold)
+        </div>
+      </div>
+      <button
+        type="button"
+        class="${chestReady ? 'btn-primary' : 'btn-secondary'} btn-xs"
+        id="btn-tqb-claim-chest"
+        ${chestReady ? '' : 'disabled'}
+      >
+        ${state.dailyChestClaimed ? 'Bonus Claimed ✓' : chestReady ? 'Claim 3/3 Bonus!' : `${Math.min(state.completedToday, chestTarget)}/${chestTarget} Done`}
+      </button>
+    </div>
+    <div class="tqb-section-head">
+      <span class="tqb-section-title">${pixelIconHtml('scroll', 'px-icon-xs')} Today’s Daily Contracts</span>
+      <span class="tqb-section-hint">Rotates daily at 00:00 UTC • Return to this specific board for XP &amp; Gold</span>
+    </div>
+    <div class="tqb-cork-grid">${dailyCardsHtml}</div>`;
 
   container.innerHTML = `
     <div class="tqb-wrap">
@@ -8353,51 +8443,24 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
           </div>
         </div>
         <div class="tqb-banner-stats">
-          <span class="tqb-stat-chip">${openActiveCount}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS} Active</span>
-          <span class="tqb-stat-chip" title="Tracked quests & daily tasks shown on your HUD">${pixelIconHtml('pin', 'px-icon-xs')} ${trackedBoardCount}/${MAX_TRACKED_QUESTS} HUD</span>
-          <span class="tqb-stat-chip is-gold">${pixelIconHtml('node_fire', 'px-icon-xs')} ${state.streak}d Streak</span>
+          ${hasLocal ? `<span class="tqb-stat-chip">Local ${openLocalCount}/${MAX_ACTIVE_LOCAL_BOARD_REQUESTS}</span>` : ''}
+          ${hasDaily ? `<span class="tqb-stat-chip">Daily ${openDailyCount}/${MAX_ACTIVE_TOWN_BOARD_CONTRACTS}</span>` : ''}
+          <span class="tqb-stat-chip" title="Tracked tasks shown on your HUD">${pixelIconHtml('pin', 'px-icon-xs')} ${trackedBoardCount}/${MAX_TRACKED_QUESTS} HUD</span>
+          ${hasDaily ? `<span class="tqb-stat-chip is-gold">${pixelIconHtml('node_fire', 'px-icon-xs')} ${state.streak}d Streak</span>` : ''}
         </div>
       </div>
 
-      <div class="tqb-chest-bar${chestReady ? ' is-ready' : ''}">
-        <div class="tqb-chest-info">
-          <div class="tqb-chest-head">
-            ${pixelIconHtml('trophy', 'px-icon-sm')}
-            <span>Daily Task Board Bonus Chest (${Math.min(state.completedToday, chestTarget)}/${chestTarget} Tasks Claimed Today)</span>
-          </div>
-          <div class="tqb-chest-rewards">
-            +${chestScaled.gold.toLocaleString()}g • +${chestScaled.xp.toLocaleString()} XP • ${TOWN_BOARD_DAILY_CHEST_REWARD.starlightStones}× Starlight Stone • ${TOWN_BOARD_DAILY_CHEST_REWARD.waystoneRunes}× Waystone Rune
-          </div>
-        </div>
-        <button
-          type="button"
-          class="${chestReady ? 'btn-primary' : 'btn-secondary'} btn-xs"
-          id="btn-tqb-claim-chest"
-          ${chestReady ? '' : 'disabled'}
-        >
-          ${state.dailyChestClaimed ? 'Chest Claimed ✓' : chestReady ? 'Claim 3/3 Chest!' : `${Math.min(state.completedToday, chestTarget)}/${chestTarget} Done`}
-        </button>
-      </div>
-
-      <div class="tqb-section-head">
-        <span class="tqb-section-title">${pixelIconHtml('scroll', 'px-icon-xs')} Today’s Daily Tasks</span>
-        <span class="tqb-section-hint">Rotates daily at 00:00 UTC • Local slay, trophy &amp; supply orders</span>
-      </div>
-      <div class="tqb-cork-grid">${dailyCardsHtml}</div>
-
-      ${
-        sortedHunts.length > 0
-          ? `
-        <div class="tqb-section-head">
-          <span class="tqb-section-title">${pixelIconHtml('sword_cross', 'px-icon-xs')} Regional Task Warrants</span>
-          <span class="tqb-section-hint">Standing area bounties • Earn Gold, XP, Scrolls &amp; Forge Stones</span>
-        </div>
-        <div class="tqb-hunt-list">${huntsHtml}</div>`
-          : ''
-      }
+      ${tabBarHtml}
+      ${activeTab === 'local' ? localSectionHtml : dailySectionHtml}
     </div>
   `;
 
+  container.querySelectorAll<HTMLButtonElement>('[data-tqb-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.townBoardTab = btn.dataset.tqbTab === 'daily' ? 'daily' : 'local';
+      renderTownQuestBoard(container, ctx);
+    });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-tqb-accept]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ctx.send({ type: 'board_accept_contract', boardId: board.id, contractId: btn.dataset.tqbAccept! });
@@ -8421,31 +8484,6 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
   container.querySelector('#btn-tqb-claim-chest')?.addEventListener('click', () => {
     ctx.send({ type: 'board_claim_daily_chest' });
   });
-  container.querySelectorAll<HTMLButtonElement>('[data-tqb-hunt-accept]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ctx.send({
-        type: 'quest_dialogue_action',
-        npcId: board.id,
-        action: 'accept_quest',
-        questId: btn.dataset.tqbHuntAccept!
-      });
-    });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-tqb-hunt-advance]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ctx.send({
-        type: 'quest_dialogue_action',
-        npcId: board.id,
-        action: 'advance_quest',
-        questId: btn.dataset.tqbHuntAdvance!
-      });
-    });
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-tqb-hunt-pin]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const qid = btn.dataset.tqbHuntPin!;
-      ctx.send({ type: 'pin_quest', questId: qid });
-    });
-  });
 }
+
 

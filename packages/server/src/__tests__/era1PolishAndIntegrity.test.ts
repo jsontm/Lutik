@@ -223,40 +223,37 @@ describe('Era 1 Polish, World Integrity & Level 1–200 Skilling Rescaling', () 
   it('never leaks first-person hero journal text into NPC speech and gives helpful past-ally check-ins', () => {
     const player = makeFreshPlayer();
     const quests = (player.quests = player.quests ?? {});
-    // Active Line & Lure at stage 2 (already spoke to Bram in stage 1, now returning to Old Barnaby)
-    quests.quest_line_and_lure = {
+    // Active Missing Grain Ledger at stage 2 (already spoke to Bram in stage 1, now investigating the Old Mill)
+    quests.quest_osrs_missing_grain_ledger = {
       status: 'in_progress',
       stage: 2
     };
 
-    const bramNpc = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
-    // Talking to Bram (past ally whose stage is done) should give a helpful 2nd-person check-in without hero first-person confusion
-    const bramDialogue = buildNpcDialogue(player, bramNpc);
-    expect(bramDialogue).not.toBeNull();
-    const bramText = [
-      bramDialogue!.greeting,
-      ...bramDialogue!.choices.flatMap((c) => c.conversation?.map((b) => b.text) ?? [])
+    const hildaNpc = INTERIOR_BLUEPRINTS.valenhold_bakery.map.npcs.find((n) => n.id === 'npc_baker_hilda')!;
+    const hildaDialogue = buildNpcDialogue(player, hildaNpc);
+    expect(hildaDialogue).not.toBeNull();
+    const hildaText = [
+      hildaDialogue!.greeting,
+      ...hildaDialogue!.choices.flatMap((c) => c.conversation?.map((b) => b.text) ?? [])
     ].join(' ');
-    expect(bramText).not.toMatch(/\bI met\b|\bI picked up\b|\bI should\b|\bI need to\b/i);
-    expect(bramText.toLowerCase()).toContain('barnaby');
+    expect(hildaText).not.toMatch(/\bI met\b|\bI picked up\b|\bI should\b|\bI need to\b/i);
 
     // Also audit buildQuestProgressConversation for both giver and past_ally modes across active quests
-    const activeQuest = QUEST_DEFINITIONS.quest_line_and_lure;
+    const activeQuest = QUEST_DEFINITIONS.quest_osrs_missing_grain_ledger;
     for (const mode of ['giver', 'past_ally'] as const) {
       const beats = buildQuestProgressConversation(
         player,
         activeQuest,
         activeQuest.stages[0],
-        ' (3/12)',
+        ' (1/3)',
         mode
       );
       const joined = beats.map((b) => b.text).join(' ');
       expect(joined).not.toMatch(/\bI found\b|\bI met\b|\bI need to\b|\bI should\b/i);
-      expect(joined.toLowerCase()).toContain('emerald slime');
     }
   });
 
-  it('uses smart Era 1 zone sizing, bespoke Forester Rowan sprite, stone Valenhold streets, and town/frontier boards only', () => {
+  it('uses smart Era 1 zone sizing, bespoke Forester Rowan sprite, stone Valenhold streets, and Era 1 Task Boards across every settlement', () => {
     // Compact Mirrorlake vs expansive Whisperwood / Meadows / Briarwood
     expect(OVERWORLD_BLUEPRINTS.mirrorlake.map.width).toBe(32);
     expect(OVERWORLD_BLUEPRINTS.mirrorlake.map.height).toBe(22);
@@ -268,16 +265,21 @@ describe('Era 1 Polish, World Integrity & Level 1–200 Skilling Rescaling', () 
     const rowan = OVERWORLD_BLUEPRINTS.whisperwood.map.npcs.find((n) => n.id === 'npc_woodsman');
     expect(rowan?.sprite).toBe('npc_woodsman');
 
-    // No quest boards in peaceful skilling zones; boards live in towns & wild hunting frontiers
-    for (const peacefulId of ['mirrorlake', 'whisperwood', 'ironpeak'] as const) {
-      const boards = OVERWORLD_BLUEPRINTS[peacefulId].map.npcs.filter((n) => n.role === 'quest_board');
-      expect(boards).toHaveLength(0);
+    // Pass 1A: All 6 Era 1 Heartland settlements host Task Boards for Daily Contracts & Local Requests
+    for (const zoneId of ['mirrorlake', 'whisperwood', 'ironpeak'] as const) {
+      const boards = OVERWORLD_BLUEPRINTS[zoneId].map.npcs.filter((n) => n.role === 'quest_board');
+      expect(boards).toHaveLength(1);
     }
     expect(TOWN_BOARD_LIST.map((b) => b.id)).toEqual(
-      expect.arrayContaining(['board_valenhold', 'board_meadows', 'board_briarwood'])
-    );
-    expect(TOWN_BOARD_LIST.map((b) => b.id)).not.toEqual(
-      expect.arrayContaining(['board_mirrorlake', 'board_whisperwood', 'board_ironpeak'])
+      expect.arrayContaining([
+        'board_starfall_harbor',
+        'board_valenhold',
+        'board_meadows',
+        'board_mirrorlake',
+        'board_whisperwood',
+        'board_ironpeak',
+        'board_briarwood'
+      ])
     );
 
     // Valenhold Haven central city avenue is paved in stone rather than dirt

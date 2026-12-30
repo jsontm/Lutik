@@ -1603,6 +1603,16 @@ function buildMirrorlake(): ZoneBlueprint {
           sprite: 'npc_angler',
           dialogue:
             'Tight lines, traveler! Grab a stronger Fishing Pole or Net, cast off all four piers around the bay, and cook your catch at the lakeside hearth.'
+        },
+        {
+          id: 'board_mirrorlake',
+          name: 'Mirrorlake Dock Board',
+          role: 'quest_board',
+          x: 26,
+          y: 9,
+          sprite: 'quest_board',
+          dialogue:
+            'Mirrorlake’s pier board — daily angling contracts plus local fishmonger & smokehouse orders posted by Old Barnaby and Dockhand Finn.'
         }
       ],
       resourceNodes: [
@@ -1867,6 +1877,16 @@ function buildWhisperwood(): ZoneBlueprint {
           sprite: 'npc_woodsman',
           dialogue:
             'Keep your blade sharp! Fell Oak, Silver Birch, Weeping Willow, and Ancient Elderwood across the stream, or duck into the Mossy Tree Hollow up on the northeast ridge for a quick woodland tussle.'
+        },
+        {
+          id: 'board_whisperwood',
+          name: 'Whisperwood Ranger Board',
+          role: 'quest_board',
+          x: 26,
+          y: 14,
+          sprite: 'quest_board',
+          dialogue:
+            'Whisperwood Camp’s notice board — timber clearing jobs, birch beam deliveries, and woodcraft drills posted by Forester Rowan and Ranger Kaelen.'
         }
       ],
       resourceNodes: [
@@ -2397,6 +2417,16 @@ function buildIronpeak(): ZoneBlueprint {
           sprite: 'npc_miner',
           dialogue:
             'Hear that rumbling behind the timber door? My old drift caved open into a monster pocket — swoopers and a mossy stone golem took over my favorite seam!'
+        },
+        {
+          id: 'board_ironpeak',
+          name: 'Ironpeak Quarry Board',
+          role: 'quest_board',
+          x: 16,
+          y: 14,
+          sprite: 'quest_board',
+          dialogue:
+            'Ironpeak Quarry’s work ledger — grab daily mining/smelting contracts or local ore & Deep Shaft requests posted by Torin and Durn.'
         }
       ],
       resourceNodes: [
@@ -5737,7 +5767,7 @@ function buildTutorialGrove(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 8_000
         },
-        // Apprentice Bramwell's Copper Bluff Quarry Forge & Anvil (North-East)
+        // Apprentice Bramwell's Copper Bluff 3-Station Workshop (Anvil + Fletching Bench + Crafting Bench)
         {
           id: 'anvil_tutorial_grove',
           kind: 'anvil',
@@ -5745,6 +5775,32 @@ function buildTutorialGrove(): ZoneBlueprint {
           name: 'Starfall Quarry Forge & Anvil',
           x: 45,
           y: 6,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fletching_bench_tutorial_grove',
+          kind: 'fletching_bench',
+          tierId: 'fletching_bench',
+          name: 'Starfall Fletching & Woodcraft Bench',
+          x: 40,
+          y: 5,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'crafting_bench_tutorial_grove',
+          kind: 'crafting_bench',
+          tierId: 'crafting_bench',
+          name: 'Starfall Arcane & Jewel Crafting Bench',
+          x: 46,
+          y: 9,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -5860,6 +5916,19 @@ function buildTutorialRuins(): ZoneBlueprint {
           name: 'Starfall Alchemy Cauldron',
           x: 20,
           y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'runic_altar_tutorial_ruins',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Starfall Runic Altar',
+          x: 16,
+          y: 18,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -6042,7 +6111,17 @@ function buildTutorialHarbor(): ZoneBlueprint {
           y: 16,
           sprite: 'npc_merchant',
           dialogue:
-            'Welcome to Starfall Harbor Town Square! Bring salvaged loot and spare gear to town shops like mine—sell items for Gold, protect favorites with Lock, and stock up on road supplies before sailing!'
+            'Welcome to Starfall Harbor Town Square! Bring salvaged loot and spare gear to town shops like mine—sell items for Gold, protect favorites with Lock, and stock up on arrows, runes, or road supplies before sailing!'
+        },
+        {
+          id: 'board_starfall_harbor',
+          name: 'Starfall Harbor Task Board',
+          role: 'quest_board',
+          x: 18,
+          y: 12,
+          sprite: 'quest_board',
+          dialogue:
+            'Starfall Harbor Town’s paid notice board — grab a local request, track it live on your HUD Task Tracker, and return right here to collect your XP & Gold!'
         }
       ],
       resourceNodes: [

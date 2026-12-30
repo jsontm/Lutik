@@ -92,23 +92,23 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             label: "Good to meet you, Bram. How's Valenhold holding up?",
             playerLine: "Good to meet you, Bram! Feels good to step onto solid cobblestone—how's the town faring?",
             npcReaction: "Inside the walls? Warm bread, loud hammers, and Cedric fussing over every copper coin in his bank. Outside the East Gate, though, the rains washed Emerald Slimes right up to the wagon posts.",
-            npcFollowUp: "Give yourself five minutes to meet the folks around the square—once you know whose roof does what, Valenhold feels like home fast."
+            npcFollowUp: "Take Valenhold at your own pace—check the Town Task Board if you want steady coin & XP, or chat with anyone around the square whenever a story catches your eye!"
           },
           {
             id: 'bram_intro_gear',
             topic: 'work',
             label: "I'm looking for honest work—and stronger gear.",
             playerLine: "Name's {playerName}. I didn't cross the strait to sightsee—where's the real work and better gear?",
-            npcReaction: "Hah, straight to the ledger! A {classTitle} after my own heart. You'll want Orin's Smithy up north and Aurelia's Grand Exchange right on the square—good crafters and hunters are making a killing this month.",
-            npcFollowUp: "Let's get you introduced around the square first, then I've got real work waiting past the East Gate."
+            npcReaction: "Hah, straight to the ledger! A {classTitle} after my own heart. Check the Valenhold Task Board right in Town Square for paid Local Requests and Daily Contracts, visit Orin's Smithy up north, and keep an eye on Aurelia's Grand Exchange.",
+            npcFollowUp: "No rush and no leash here—follow whatever trail, craft, or adventure calls to you, {playerName}!"
           },
           {
             id: 'bram_intro_look',
             topic: 'explore',
             label: "This place is huge—I'm still getting my bearings.",
             playerLine: "Valenhold's a whole stone city compared to the coast! Just trying to learn which street goes where.",
-            npcReaction: "Don't let the stone arches fool you—everything important sits a short stroll from the fountain. Bank's west, Forge is north, Grand Exchange is right across the cobbles, and Sister Elara's fountain sits dead center.",
-            npcFollowUp: "Stop by my stall anytime you need potions, scrolls, or a lead on what's stirring outside the walls, {playerName}."
+            npcReaction: "Don't let the stone arches fool you—everything important sits a short stroll from the fountain. Bank's west, Forge is north, Grand Exchange and the Task Board sit right across the cobbles, and Sister Elara's fountain anchors the center.",
+            npcFollowUp: "Explore wherever curiosity pulls you, and stop by my stall anytime you need supplies or want to sell loot, {playerName}."
           }
         ]
       }
@@ -1508,26 +1508,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_smith: {
-    afterIntroGreeting: "Furnace is roaring hot and I'm sick of mending hinges, {playerName}—tell me Taggart's new vein panned out!",
+    afterIntroGreeting: "Furnace is roaring hot and all three workshop benches are cleared, {playerName}—tell me Taggart's new vein panned out!",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'proud',
-        text: "CLANG! Mind the sparks, {playerName}! I'm Bramwell, Master Orin's apprentice. Our old vein ran dry weeks ago—if you haul Taggart's storm-split copper here, we'll forge you a real Bronze weapon!",
+        text: "CLANG! I'm Bramwell, Master Orin's apprentice! Around my furnace sit three stations: an Anvil for steel, a Fletching Bench for bows & arrows, and a Crafting Bench for wooden staves & rings!",
         replies: [
           {
             id: 'bramwell_intro_smith',
             topic: 'weapon',
-            label: "I'm ready to retire this driftwood stick for real bronze!",
-            playerLine: "Trust me, my knuckles are begging for something heavier than shipwreck wood—what can we forge here?",
-            npcReaction: "Pour two Bronze Bars from Taggart's ore, pair 'em with my oak blanks, and you'll walk off gripping a real Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff!"
+            label: "How do the three benches work—and which one makes my weapon?",
+            playerLine: "Three whole crafting stations up here! Which bench builds a weapon for a {classTitle}, and what are the others for?",
+            npcReaction: "Smelt 2 Bronze Bars first! Knights forge the Bronze Shortsword at the Anvil, Bowmen string the Cured Oak Shortbow at Fletching, and Wizards bind the wooden Runed Oak Staff at Crafting!"
           },
           {
             id: 'bramwell_intro_rocks',
             topic: 'armor',
-            label: "Can Smithing hammer real armor and upgrades down the road too?",
-            playerLine: "Once I have a bronze weapon, can I forge my own armor sets as well?",
-            npcReaction: "You bet! At Smithing Lv. 2 you can forge Bronze Pioneer armor—and Master Orin in Valenhold will show you how Starlight Stones temper forged steel past +1!"
+            label: "Will my class ever need the other two benches later on?",
+            playerLine: "Once I build my main weapon, do Knights, Bowmen, and Wizards still use the other benches on the mainland?",
+            npcReaction: "Every adventurer does! Crafting makes stat rings, necklaces, and linings for all classes, Smithing forges trim, tools & heavy armor, and Fletching shapes cross-class shafts, staves, and arrows!"
           }
         ]
       }
@@ -1536,13 +1536,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Strange thing during that squall, {playerName}—Mystic Talia's lanterns over in Ruin Glade flared violet and nearly went dark. Glad you'll be carrying real bronze when you check on her.",
+        text: "Strange thing during that squall, {playerName}—Mystic Talia's lanterns over in Ruin Glade flared violet and nearly went dark. Glad you'll be carrying a real crafted weapon when you check on her.",
         replies: [
           {
             id: 'bramwell_chat_orin',
             label: "I'll tell Master Orin you're ready for your journeyman's stamp.",
-            playerLine: "When Voss sails me to Valenhold, I'll show Master Orin the blade we hammered up here.",
-            npcReaction: "Hah—wait till he sees the fuller and balance on it! Tell him I haven't cracked his spare anvil once!"
+            playerLine: "When Voss sails me to Valenhold, I'll show Master Orin what we crafted at your three-bench camp.",
+            npcReaction: "Hah—wait till he sees the balance on it! Tell him I haven't cracked his spare anvil or splintered his fletching vice once!"
           }
         ]
       }
@@ -1555,7 +1555,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warn',
-        text: "Thank the tides—someone with real bronze! I'm Mystic Talia. A violet bolt cracked our northern ward-stones before dawn, leaving my Sunleaf medicine beds and the harbor wards in peril!",
+        text: "Thank the tides—someone with proper gear! I'm Mystic Talia. A violet bolt cracked our northern ward-stones before dawn, leaving my Sunleaf medicine beds and the harbor wards in peril!",
         replies: [
           {
             id: 'talia_intro_ruins',
@@ -1567,9 +1567,9 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
           {
             id: 'talia_intro_mainland',
             topic: 'mainland',
-            label: "Can your cauldron brew something to help push them back?",
-            playerLine: "Those beetles look thick-shelled and the wisps crackle with mana—can we brew potions first?",
-            npcReaction: "Yes! Rescue four Sunleaf Herbs from the outer beds and we'll steep Sapphire Mana Potions for Quickslot (E) plus an Elixir of Might from your Bag so your bronze cuts right through!"
+            label: "What are that bubbling Cauldron and glowing Runic Altar for?",
+            playerLine: "I see both an Alchemy Cauldron and a glowing Runic Altar in your glade—how do those work?",
+            npcReaction: "My Cauldron brews Sapphire Mana Potions (E) and stat Elixirs from Sunleaf—and the Runic Altar right beside us imbues Runic Essence into Spark Runes to power Wizard spells!"
           }
         ]
       }
@@ -1578,13 +1578,13 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Keep Pip's hot food on Q for HP, Sapphire Potions on E for Mana, and drink Elixirs from your Bag before tough fights, {playerName}—that rhythm carries you all the way to the deep crypts.",
+        text: "Keep Pip's hot food on Q for HP, Sapphire Potions on E for Mana, and drink Elixirs from your Bag before tough fights, {playerName}—and remember you can bind Spark Runes at any Runic Altar.",
         replies: [
           {
             id: 'talia_chat_runes',
             label: "That violet lightning—was it really just a sea storm?",
             playerLine: "You looked uneasy checking those cracked stones earlier, Talia. Was that really ordinary lightning?",
-            npcReaction: "No ordinary squall leaves ward-stones cold as grave-ash, {playerName}. That chill blew in from across the strait—talk to Sister Elara in Valenhold once you land."
+            npcReaction: "No ordinary squall leaves ward-stones cold as grave-ash, {playerName}. That chill blew in from across the strait—ask around Valenhold once you land, whenever you feel ready."
           }
         ]
       }
@@ -1592,26 +1592,26 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
   },
 
   npc_tut_harbormaster: {
-    afterIntroGreeting: "Reef fog finally lifted and the east wind's singing, {playerName}—only King Pinch is still squatting up in Pinch Cove with my brass sextant!",
+    afterIntroGreeting: "Reef fog finally lifted and the east wind's singing, {playerName}—check the Harbor Task Board, visit Maren's Shop, and pry my sextant back from King Pinch!",
     firstMeeting: [
       {
         speaker: 'npc',
         mood: 'greet',
-        text: "AHOY, {playerName}! Dry cloak, watch-armor, forged bronze—the whole isle's talking about you! I'm Harbormaster Voss. Talia's wards burned off the fog, and only one ten-foot bully holds up our sail!",
+        text: "AHOY, {playerName}! I'm Harbormaster Voss! Before we sail for Valenhold, try the Harbor Task Board, visit Maren's Shop, and clear King Pinch out of Pinch Cove!",
         replies: [
           {
             id: 'voss_intro_sail',
             topic: 'sail',
-            label: "What's keeping your sloop pinned at the pier?",
-            playerLine: "The wind looks clean for Valenhold—what's holding up the crossing, Harbormaster?",
-            npcReaction: "A barnacle-crowned reef tyrant named King Pinch washed into Pinch Cove, snapped two lines, and bolted off with my brass storm-sextant! Crack his shell and I'll stamp your charter myself."
+            label: "How does the Harbor Task Board work—and what's holding up the sail?",
+            playerLine: "I noticed the wooden Task Board right beside your pier! How do boards work, and what's pinning the sloop?",
+            npcReaction: "Town Task Boards post paid Local Requests & Dailies—grab one to track on your HUD, finish it, and turn in right here for XP & Gold! And King Pinch ran off with my brass storm-sextant!"
           },
           {
             id: 'voss_intro_boss',
             topic: 'pinch',
             label: "How mean is this King Pinch crab?",
             playerLine: "Snapped mooring lines and stole a brass sextant? Sounds serious—what should I watch for?",
-            npcReaction: "Mean enough to splinter oak! When he paints a red Tidal Claw Slam ring, Step clean out! Keep Perch on Q, Sapphire Potions on E, and your forged bronze will pry my sextant free."
+            npcReaction: "Mean enough to splinter oak! When he paints a red Tidal Claw Slam ring, step clean out! Keep Perch on Q, Sapphire Potions on E, and your handcrafted weapon will pry my sextant free."
           }
         ]
       }
@@ -1624,9 +1624,9 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
         replies: [
           {
             id: 'voss_chat_tools',
-            label: "Do I keep everything I forged and brewed when we sail?",
-            playerLine: "When I board for Valenhold, what stays on Starfall and what sails with me?",
-            npcReaction: "Every weapon, armor piece, ring, cloak, meal, potion, and coin sails with you! My crew only racks the loaned island tools—Barnaby, Rowan, and Torin outfit you with permanent guild tools."
+            label: "What happens once we land at Valenhold Pier?",
+            playerLine: "Do I keep all my gear when we sail, and where should I go once I step off onto Valenhold Pier?",
+            npcReaction: "All your gear, potions, and coin sail with you—we only rack the loaned island tools! At Valenhold Pier the Heartland is wide open: check the Town Board, browse quests, or roam free!"
           }
         ]
       }
@@ -4718,24 +4718,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "BY ORIN'S BEARD—LOOK AT THE FIRE IN THAT ORE! I've been hammering roof brackets for weeks praying Taggart would hit a fresh ribbon, {playerName}!"
+      text: "BY ORIN'S BEARD—LOOK AT THAT ORE! I cleared all three stations around my furnace: Anvil for steel, Fletching Bench for bows & arrows, and Crafting Bench for wooden staves & rings!"
     },
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "I tossed two seasoned oak blanks into your Pouch—step to my Quarry Forge, pour 2 Bronze Bars, hammer your Bronze Weapon, equip it, and peek at the Skills Unlock Guide!",
+      text: "I tossed two seasoned oak blanks into your Pouch—smelt 2 Bronze Bars at my Quarry Forge first, then craft your weapon at your class bench, equip it, and peek at the Skills Unlock Guide!",
       replies: [
         {
           id: 'tut4_bramwell_which',
-          label: "Which Bronze weapon should a {classTitle} forge first?",
-          playerLine: "Between the sword, shortbow, and staff, which Bronze weapon suits a {classTitle} best?",
-          npcReaction: "Knights swing the Bronze Shortsword, Bowmen draw the Cured Oak Shortbow, and Wizards channel the Runed Bronze Staff! Pour 2 Bronze Bars at the furnace first!"
+          label: "Which bench makes my weapon—and what do the other two do?",
+          playerLine: "Between the Anvil, Fletching Bench, and Crafting Bench, which one crafts a {classTitle}'s weapon?",
+          npcReaction: "Knights forge the Bronze Shortsword at the Anvil, Bowmen fletch the Cured Oak Shortbow at Fletching, and Wizards craft the wooden Runed Oak Staff at Crafting! Every class uses all three later!"
         },
         {
           id: 'tut4_bramwell_forge',
-          label: "Let's light the furnace and hammer real bronze!",
-          playerLine: "Time to earn your journeyman's mark and my first real weapon—firing up the furnace, Bramwell!",
-          npcReaction: "Give the crucible its full pour and watch the bronze glow—the moment you grip that weapon, you'll feel the jump!"
+          label: "Let's light the furnace and craft real gear!",
+          playerLine: "Time to earn your journeyman's mark and my first real weapon—firing up the Quarry Forge, Bramwell!",
+          npcReaction: "Smelt 2 Bronze Bars first—then head right to your bench (Anvil for Knight, Fletching for Bowman, Crafting for Wizard) and watch the upgrade jump!"
         }
       ]
     }
@@ -4744,23 +4744,23 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Feel the balance on this, Bramwell—mined Taggart's copper, poured the Bronze Bars, and forged my own Bronze weapon clean off your anvil!"
+      text: "Feel the balance on this, Bramwell—mined Taggart's copper, poured the Bronze Bars, and crafted my own real weapon right in your three-bench workshop!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "HOLD STILL—look at that edge and temper! Master Orin is going to laugh straight through his beard! Take this Starfall Bronze Ring I hammered at sunrise."
+      text: "HOLD STILL—look at that balance and finish! Master Orin is going to laugh straight through his beard! Take this Starfall Bronze Ring I crafted at sunrise."
     },
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Carry that new bronze east to Starfall Ruin Glade right away—Mystic Talia's sanctuary lanterns flickered violet during the squall and she hasn't sent word since dawn.",
+      text: "Carry that new weapon east to Starfall Ruin Glade right away—Mystic Talia's sanctuary lanterns flickered violet during the squall and she hasn't sent word since dawn.",
       replies: [
         {
           id: 'tut4_done_ruins',
           label: "If Mystic Talia's in trouble in the ruins, I'm heading east now!",
-          playerLine: "Thank you for the Bronze Ring and forgework, Bramwell—I'll head straight east to check on Mystic Talia!",
-          npcReaction: "Watch your step past the mossy arch, {playerName}—if that violet storm rattled her stones like our quarry, she'll be glad to see real bronze!"
+          playerLine: "Thank you for the Bronze Ring and workshop tour, Bramwell—I'll head straight east to check on Mystic Talia!",
+          npcReaction: "Watch your step past the mossy arch, {playerName}—if that violet storm rattled her stones like our quarry, she'll be glad to see your new gear!"
         }
       ]
     }
@@ -4771,19 +4771,19 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Thank the stars Bramwell sent real bronze, {playerName}! A violet bolt cracked our northern ward-stones—Starfall Beetles threaten my Sunleaf beds while Moss Wisps fog the harbor!",
+      text: "Thank the stars Bramwell outfitted you, {playerName}! A violet bolt cracked our northern ward-stones—Starfall Beetles threaten my Sunleaf beds while Moss Wisps fog the harbor!",
       replies: [
         {
           id: 'tut5_acc_learn',
           label: "We'll save your herb harvest and steady the wards—where do we start?",
           playerLine: "If the beetles shred your winter crop and fog traps Voss's boat, the whole island suffers. What do we do first?",
-          npcReaction: "Rescue 4 ripe Sunleaf Herbs from the beds beside my sanctuary first! At my Alchemy Cauldron we'll brew Sapphire Mana Potions (E) and an Elixir of Might to crack their shells!"
+          npcReaction: "Rescue 4 Sunleaf Herbs first! At my Cauldron we'll brew Sapphire Mana Potions (E) and an Elixir of Might—and check out my Runic Altar nearby to bind Spark Runes!"
         },
         {
           id: 'tut5_acc_test',
           label: "Why do we need potions before marching through the northern arch?",
-          playerLine: "I've got my forged Bronze weapon and Pip's Grilled Perch on Q—how will your cauldron help?",
-          npcReaction: "Food on Q mends HP, yet wisps sap Mana while beetles shrug off bare steel! Rescue 4 Sunleaf Herbs—we'll brew Sapphire Mana Potions (E) and an Elixir of Might from your Bag!"
+          playerLine: "I've got my crafted weapon and Pip's Grilled Perch on Q—how will your cauldron help?",
+          npcReaction: "Food on Q mends HP, yet wisps sap Mana while beetles shrug off bare strikes! Rescue 4 Sunleaf Herbs—we'll brew Sapphire Mana Potions (E) and an Elixir of Might from your Bag!"
         }
       ]
     }
@@ -4802,36 +4802,36 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Take two spare Sunleaf bundles—and keep your guard up in Valenhold. The violet chill inside those wisps felt far colder and older than any sea squall.",
+      text: "Take two spare Sunleaf bundles—and remember that glowing Runic Altar here in the glade whenever you want to imbue Runic Essence into Spark Runes. Keep your guard up across the strait!",
       replies: [
         {
           id: 'tut5_done_harbor',
           label: "I'll remember that warning—now on to Harbormaster Voss!",
           playerLine: "Glad your crop and wards held, Talia! I'll watch for whatever sent that violet chill once I land in Valenhold!",
-          npcReaction: "Fair winds, {playerName}—keep food on Q, Mana Potions on E, and battle Elixirs in your Bag, and look for rarer herbs and Runic Altars across the strait!"
+          npcReaction: "Fair winds, {playerName}—keep food on Q, Mana Potions on E, and battle Elixirs in your Bag, and look for rarer herbs and Runic Altars across the Heartland!"
         }
       ]
     }
   ],
 
-  // === Starfall Ch. 6: Harbor Town & Pinch Cove ===
+  // === Starfall Ch. 6: Harbor Town, Task Board & Pinch Cove ===
   'accept:quest_tut_06_harbor_trial': [
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Ahoy, {playerName}! My Valenhold sloop is rigged, save for King Pinch stealing my brass storm-sextant! Sight Valenhold on World Map (M), visit Shopkeeper Maren, then clear Pinch Cove!",
+      text: "Ahoy, {playerName}! King Pinch stole my brass storm-sextant! Sight Valenhold on World Map (M), visit Maren's Shop, try the Harbor Task Board beside me, and clear Pinch Cove!",
       replies: [
         {
           id: 'tut6_acc_boss',
-          label: "Chart Valenhold, visit Maren's shop, and crack King Pinch's shell!",
-          playerLine: "Sounds like a plan, Harbormaster! I'll sight the strait on my World Map, visit Maren's Shop, and pry your sextant back!",
-          npcReaction: "THAT'S the grit! Check World Map (M), then visit Maren—my crew left a salvaged Dawnrunner goblet with her so you can sell it for gold and stock up before Pinch Cove!"
+          label: "Chart Valenhold, visit Maren, try the Task Board, and crack King Pinch!",
+          playerLine: "Sounds like a plan, Harbormaster! I'll sight Valenhold on my World Map, visit Maren's Shop, pick up a slip on the Harbor Task Board, and pry your sextant back!",
+          npcReaction: "THAT'S the grit! Check World Map (M), visit Maren to trade our salvaged goblet, then grab a paid Local Request off the Harbor Task Board to learn your HUD Task Tracker!"
         },
         {
           id: 'tut6_acc_prep',
-          label: "Why stop at Maren's shop before fighting King Pinch?",
-          playerLine: "Should I check in with Shopkeeper Maren before heading north to Pinch Cove?",
-          npcReaction: "Aye—you can't vendor loot on the trail! Maren shows you Selling, Buyback, and Town Return Scrolls—plus you'll want supplies when King Pinch calls his Reef Hatchlings!"
+          label: "Why check the Harbor Task Board and Maren's Shop before Pinch Cove?",
+          playerLine: "How do the town shop and Harbor Task Board fit together before I head up to Pinch Cove?",
+          npcReaction: "Maren shows Selling, Buyback, and supplies—and our Task Board teaches paid town work: grab a slip, track up to 4 tasks on your HUD, finish it, and turn in right here for XP & Gold!"
         }
       ]
     }
@@ -4857,7 +4857,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'tut6_maren_scroll',
           label: "What's the best thing to buy first from Shop Stock?",
           playerLine: "With my gold and the 35g from the goblet, what should I grab from your shelves?",
-          npcReaction: "A Town Return Scroll (35g) is a lifesaver on the mainland—or grab a potion or Starlight Stone! Sell the goblet in my Sell tab first, then pick what suits your {classTitle}!"
+          npcReaction: "A Town Return Scroll (35g) is a lifesaver on the mainland—or grab a potion, arrows, or Starlight Stone! Sell the goblet in my Sell tab first, then pick what suits your {classTitle}!"
         }
       ]
     }
@@ -4876,13 +4876,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Every weapon, ring, cloak, herb, potion, and coin you earned sails with you—my crew only racks the loaned island tools for the next castaway!",
+      text: "Every weapon, ring, cloak, herb, potion, and coin you earned sails with you—and when we dock at Valenhold Pier, the whole Heartland is wide open to explore at your own pace!",
       replies: [
         {
           id: 'tut6_done_sail',
           label: "Set sail for Valenhold Haven!",
           playerLine: "Thanks for everything, Harbormaster Voss—tell Elder Lyra, Maren, and the whole island I won't forget Starfall!",
-          npcReaction: "Fair winds and sharp steel, {playerName}! Step down the east pier onto the Valenhold Sailboat whenever you're ready to cross the strait!"
+          npcReaction: "Fair winds and sharp steel, {playerName}! Step down the east pier onto the Valenhold Caravel whenever you're ready to cross the strait!"
         }
       ]
     }

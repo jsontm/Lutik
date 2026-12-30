@@ -157,24 +157,26 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     archer.level = 10;
     archer.jobTier = 0;
 
-    // 1. Advancing to 1st Job Bowman grants 150x Bronze Arrows equipped in ammo slot!
+    // 1. Fresh Bowman starts with 60x Bronze Arrows; advancing to 1st Job grants +150x (= 210 total)!
+    expect(archer.equipment.ammo?.templateId).toBe('bronze_arrow');
+    expect(archer.equipment.ammo?.quantity).toBe(60);
     world.handleMessage(archer.id, { type: 'advance_first_job' }, 1000);
     expect(archer.jobTier).toBe(1);
     expect(archer.equipment.ammo?.templateId).toBe('bronze_arrow');
-    expect(archer.equipment.ammo?.quantity).toBe(150);
+    expect(archer.equipment.ammo?.quantity).toBe(210);
 
     // 2. Equipping extra identical arrows merges into existing ammo stack
     const extraArrows = createItemInstance('bronze_arrow', { id: 'extra_arr', quantity: 25 });
     archer.inventory.push(extraArrows);
     world.handleMessage(archer.id, { type: 'equip_item', itemId: extraArrows.id }, 1200);
-    expect(archer.equipment.ammo?.quantity).toBe(175);
+    expect(archer.equipment.ammo?.quantity).toBe(235);
 
     // 3. Firing ranger_volley consumes 1 arrow (with RNG 0.99)
     archer.mp = 200;
     archer.actionBars = [['ranger_volley', 'ranger_dodge_roll', '', '', '']];
     archer.equippedSpells = ['ranger_volley', 'ranger_dodge_roll'];
     world.handleMessage(archer.id, { type: 'cast_spell', spellId: 'ranger_volley', aimX: 1, aimY: 0 }, 2000);
-    expect(archer.equipment.ammo?.quantity).toBe(174);
+    expect(archer.equipment.ammo?.quantity).toBe(234);
 
     // 4. Running completely out of arrows blocks ranger_volley with warning toast, while Dodge Roll stays free
     archer.equipment.ammo = undefined;
@@ -214,9 +216,10 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     wiz.level = 10;
     wiz.jobTier = 0;
 
-    // 1. Advancing to 1st Job Wizard gifts 150x Spark Runes + 80x Frost Runes
-    world.handleMessage(wiz.id, { type: 'advance_first_job' }, 1000);
+    // 1. Fresh Wizard starts with 150x Spark Runes; advancing to 1st Job gifts +150x Spark (= 300) + 80x Frost Runes
     expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(150);
+    world.handleMessage(wiz.id, { type: 'advance_first_job' }, 1000);
+    expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(300);
     expect(getConsumableQuantity(wiz, 'frost_rune')).toBe(80);
 
     // 2. Casting wizard_arcane_bolt consumes 1 Spark Rune (RNG 0.99 fails save roll)
@@ -224,7 +227,7 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     wiz.actionBars = [['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_blink', '', '']];
     wiz.equippedSpells = ['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_blink'];
     world.handleMessage(wiz.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 2000);
-    expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(149);
+    expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(299);
 
     // 3. Removing all runes blocks Arcane Bolt with a clear toast, while Arcane Blink stays free!
     wiz.inventory = wiz.inventory.filter((i) => i.templateId !== 'spark_rune' && i.templateId !== 'frost_rune');
@@ -255,7 +258,7 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     luckyWiz.actionBars = [['wizard_arcane_bolt', '', '', '', '']];
     luckyWiz.equippedSpells = ['wizard_arcane_bolt'];
     luckyWorld.handleMessage(luckyWiz.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 1000);
-    expect(getConsumableQuantity(luckyWiz, 'spark_rune')).toBe(10); // Saved by Apprentice Tome!
+    expect(getConsumableQuantity(luckyWiz, 'spark_rune')).toBe(160); // 150 starter + 10 added, saved by Apprentice Tome!
   });
 
   it('drops tier-scaled Uncut Gems from Mining veins and keeps Smithing, Fletching, Crafting & Runecrafting recipes cleanly partitioned', () => {

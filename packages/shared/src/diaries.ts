@@ -1,3 +1,4 @@
+import { getCompletedLocalRequestCount } from './questBoard.js';
 import type { PlayerState } from './types.js';
 
 export interface CollectionLogCategoryDef {
@@ -357,6 +358,12 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Temper or Scroll 1 piece of gear at Orin’s Forge',
         goal: 1,
         current: (p) => p.diaryStats?.itemsEnhanced ?? 0
+      },
+      {
+        id: 'vh_board_local',
+        label: 'Complete 2 Local Requests on the Valenhold Task Board',
+        goal: 2,
+        current: (p) => getCompletedLocalRequestCount(p, 'board_valenhold').completed
       }
     ]
   },
@@ -392,6 +399,12 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Cook 2 hearty dishes at a Campfire or Kitchen',
         goal: 2,
         current: (p) => p.diaryStats?.foodsCooked ?? 0
+      },
+      {
+        id: 'mw_board_local',
+        label: 'Complete 2 Local Requests on the Meadows Hunter Post',
+        goal: 2,
+        current: (p) => getCompletedLocalRequestCount(p, 'board_meadows').completed
       }
     ]
   },
@@ -465,6 +478,12 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
           (p.bestiaryKills?.moss_golem ?? 0) +
           (p.bestiaryKills?.cellar_gnawer ?? 0) +
           (p.bestiaryKills?.goblin_looter ?? 0)
+      },
+      {
+        id: 'hl_board_local',
+        label: 'Complete 2 Local Requests on the Briarwood Frontier Board',
+        goal: 2,
+        current: (p) => getCompletedLocalRequestCount(p, 'board_briarwood').completed
       }
     ]
   },
@@ -496,6 +515,12 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Successfully Cook 3 Meals at a Hearth',
         goal: 3,
         current: (p) => p.diaryStats?.foodsCooked ?? 0
+      },
+      {
+        id: 'ml_board_local',
+        label: 'Complete 2 Local Requests on the Mirrorlake Dock Board',
+        goal: 2,
+        current: (p) => getCompletedLocalRequestCount(p, 'board_mirrorlake').completed
       }
     ]
   },
@@ -527,6 +552,12 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Unlock 4 unique Collection Log entries',
         goal: 4,
         current: (p) => uniqueCollectionCount(p)
+      },
+      {
+        id: 'ww_board_local',
+        label: 'Complete 2 Local Requests on the Whisperwood Ranger Board',
+        goal: 2,
+        current: (p) => getCompletedLocalRequestCount(p, 'board_whisperwood').completed
       }
     ]
   },
@@ -542,10 +573,10 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
     rewardCapeTemplateId: 'ironpeak_diary_cape',
     tasks: [
       {
-        id: 'ip_quest',
-        label: 'Complete the "Pick & Spark" Mining Quest',
-        goal: 1,
-        current: (p) => (p.quests?.quest_pick_and_spark?.status === 'completed' ? 1 : 0)
+        id: 'ip_board_local',
+        label: 'Complete 2 Local Requests on the Ironpeak Quarry Board',
+        goal: 2,
+        current: (p) => getCompletedLocalRequestCount(p, 'board_ironpeak').completed
       },
       {
         id: 'ip_ores',

@@ -9,6 +9,8 @@ import {
 } from '@lutik/shared';
 import {
   chooseSmartCookingRecipeId,
+  chooseSmartCraftingRecipeId,
+  chooseSmartFletchingRecipeId,
   chooseSmartHerbloreRecipeId,
   chooseSmartRunecraftingRecipeId,
   chooseSmartSmithingFocus,
@@ -145,21 +147,22 @@ describe('Unified Split Crafting Workbench & Smart Bank-to-Forge Auto-Focus', ()
     expect(oreFocus.tier).toBe('smelt');
     expect(oreFocus.recipeId).toBe('smelt_bronze_bar');
 
-    // 2. Holding Bronze Bars + Oak Logs (as a Ranger!) -> auto-opens Bronze tab & picks Ranger's Oak Shortbow first!
-    const bronzeRanger = makePlayer({
-      classId: 'ranger',
+    // 2. Holding Bronze Bars + Oak Logs (as a Knight!) -> auto-opens Bronze tab & picks Bronze Shortsword!
+    // Meanwhile Bowman focuses Cured Oak Shortbow on Fletching Bench, and Wizard focuses Runed Oak Staff on Crafting Bench!
+    const bronzeKnight = makePlayer({
+      classId: 'knight',
       inventory: [
         createItemInstance('bronze_bar', { id: 'b1', quantity: 4 }),
         createItemInstance('oak_log', { id: 'o1', quantity: 4 })
       ]
     });
     const bronzeFocus = chooseSmartSmithingFocus(
-      bronzeRanger,
+      bronzeKnight,
       t2Anvil,
-      evaluateSmithingRecipes(bronzeRanger, t2Anvil)
+      evaluateSmithingRecipes(bronzeKnight, t2Anvil)
     );
     expect(bronzeFocus.tier).toBe('bronze');
-    expect(bronzeFocus.recipeId).toBe('smith_starfall_oak_shortbow');
+    expect(bronzeFocus.recipeId).toBe('smith_starfall_bronze_sword');
 
     // 3. Lv.14 Knight carrying Iron Bars + Boar Hide (even with leftover Bronze Bars) -> jumps straight to Iron!
     const ironKnight = makePlayer({
@@ -187,14 +190,14 @@ describe('Unified Split Crafting Workbench & Smart Bank-to-Forge Auto-Focus', ()
 
     // 5. Smelter-only furnace -> always focuses Smelt even if holding Bronze Bars
     const smelterFocus = chooseSmartSmithingFocus(
-      bronzeRanger,
+      bronzeKnight,
       t2Smelter,
-      evaluateSmithingRecipes(bronzeRanger, t2Smelter)
+      evaluateSmithingRecipes(bronzeKnight, t2Smelter)
     );
     expect(smelterFocus.tier).toBe('smelt');
   });
 
-  it('prioritizes Starfall tutorial quest stages when auto-focusing Smithing & Cooking', () => {
+  it('prioritizes Starfall tutorial quest stages when auto-focusing Smithing, Fletching, Crafting & Cooking', () => {
     const t2Anvil = getSmithingStationMeta('tut_forge_1', 'anvil_t2');
     const ch4 = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil;
     const smeltIdx = ch4.stages.findIndex((s) => s.id === 'smelt_bronze_bars');
@@ -215,25 +218,38 @@ describe('Unified Split Crafting Workbench & Smart Bank-to-Forge Auto-Focus', ()
     expect(smeltFocus.tier).toBe('smelt');
     expect(smeltFocus.recipeId).toBe('smelt_bronze_bar');
 
+    // On forge_bronze_weapon, Wizard focuses Crafting Bench (Runed Oak Staff), Bowman focuses Fletching Bench (Cured Oak Shortbow), Knight focuses Anvil (Bronze Shortsword)
     hero.quests!.quest_tut_04_copper_and_anvil = { status: 'in_progress', stage: forgeIdx };
-    const forgeFocus = chooseSmartSmithingFocus(hero, t2Anvil, evaluateSmithingRecipes(hero, t2Anvil));
+    expect(chooseSmartCraftingRecipeId(hero)).toBe('smith_starfall_bronze_staff');
+
+    const rangerHero = makePlayer({
+      classId: 'ranger',
+      quests: { ...hero.quests! }
+    });
+    expect(chooseSmartFletchingRecipeId(rangerHero)).toBe('smith_starfall_oak_shortbow');
+
+    const knightHero = makePlayer({
+      classId: 'knight',
+      quests: { ...hero.quests! }
+    });
+    const forgeFocus = chooseSmartSmithingFocus(knightHero, t2Anvil, evaluateSmithingRecipes(knightHero, t2Anvil));
     expect(forgeFocus.tier).toBe('bronze');
-    expect(forgeFocus.recipeId).toBe('smith_starfall_bronze_staff');
+    expect(forgeFocus.recipeId).toBe('smith_starfall_bronze_sword');
   });
 
   it('sorts craftable and player-class recipes cleanly ahead of off-class and locked recipes', () => {
     const t2Anvil = getSmithingStationMeta('tut_forge_1', 'anvil_t2');
-    const wiz = makePlayer({
-      classId: 'wizard',
+    const knight = makePlayer({
+      classId: 'knight',
       inventory: [
         createItemInstance('bronze_bar', { id: 'b1', quantity: 4 }),
         createItemInstance('oak_log', { id: 'o1', quantity: 4 })
       ]
     });
     const bronzeRows = sortEvaluatedSmithingRecipes(
-      evaluateSmithingRecipes(wiz, t2Anvil).filter((e) => e.tier === 'bronze')
+      evaluateSmithingRecipes(knight, t2Anvil).filter((e) => e.tier === 'bronze')
     );
-    expect(bronzeRows[0].rec.id).toBe('smith_starfall_bronze_staff');
+    expect(bronzeRows[0].rec.id).toBe('smith_starfall_bronze_sword');
     expect(bronzeRows[0].canSmith).toBe(true);
     expect(bronzeRows[0].classMatch).toBe(true);
   });

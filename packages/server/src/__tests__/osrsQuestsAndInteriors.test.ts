@@ -41,9 +41,9 @@ describe('OSRS Adventure Quests, Task Board Split, Upgraded Interiors & 3 New Qu
       0
     );
     expect(TOTAL_QUEST_POINTS).toBe(expectedQp);
-    // Board warrants still exist for Task Boards but do not inflate Quest Points
+    // Retired Hunt warrants no longer clutter QUEST_LIST — replaced by Local Requests on Task Boards
     const grindHunts = QUEST_LIST.filter((q) => q.isGrindHunt);
-    expect(grindHunts.length).toBeGreaterThanOrEqual(12);
+    expect(grindHunts.length).toBe(0);
   });
 
   it('provisions upgraded Bank & Forge interiors, populates Shop/Hall/Sanctuary NPCs, and builds 3 new enterable quest buildings with valid doors and props', () => {

@@ -2,58 +2,57 @@ import { describe, expect, it } from 'vitest';
 import {
   applyQuestEvent,
   buildNpcDialogue,
+  buildServiceFirstMeetingDialogue,
   createItemInstance,
   GameWorld,
   generateId,
-  getNextMainStoryQuest,
   getNpcQuestMarkerDetail,
-  getOwnedQuestOrBagItemCount,
   getQuestProgress,
   getQuestStatus,
   INTERIOR_BLUEPRINTS,
+  isQuestRetired,
   MemoryCharacterStore,
   OVERWORLD_BLUEPRINTS,
   QUEST_DEFINITIONS,
+  QUEST_LIST,
   STARTER_MAIN_STORY_QUEST_ID,
   type ServerMessage
 } from '@lutik/shared';
 
-describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
-  it('auto-starts and pins Ch. 1 when skipping Tutorial Island or skipping at character creation', async () => {
+describe('Era 1 Open Valenhold Arrival, De-Chaptered Adventures & Task Board Migration', () => {
+  it('lands tutorial skippers openly at Valenhold Haven with zero forced arrival/tour quests and Bram warm non-quest greeting', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.1);
     const msgs: ServerMessage[] = [];
 
-    // 1. Mid-tutorial skip from Starfall Isle -> lands in Valenhold with Ch. 1 active & pinned
+    // 1. Mid-tutorial skip from Starfall Isle -> lands openly in Valenhold (no forced Ch. 1 or tour quest!)
     const skipHero = await world.addPlayer('SkipStory', 'knight', (m) => msgs.push(m), { startOnTutorial: true });
+    expect(isQuestRetired(STARTER_MAIN_STORY_QUEST_ID)).toBe(true);
     expect(getQuestStatus(skipHero, STARTER_MAIN_STORY_QUEST_ID)).toBe('not_started');
 
     world.handleMessage(skipHero.id, { type: 'tutorial_skip' }, 1000);
     expect(skipHero.zoneId).toBe('valenhold');
-    expect(getQuestStatus(skipHero, STARTER_MAIN_STORY_QUEST_ID)).toBe('in_progress');
-    expect(getQuestProgress(skipHero, STARTER_MAIN_STORY_QUEST_ID).stage).toBe(0);
-    expect(skipHero.pinnedQuestId).toBe(STARTER_MAIN_STORY_QUEST_ID);
-    expect(getNextMainStoryQuest(skipHero)?.id).toBe(STARTER_MAIN_STORY_QUEST_ID);
+    expect(getQuestStatus(skipHero, STARTER_MAIN_STORY_QUEST_ID)).toBe('not_started');
+    expect(skipHero.pinnedQuestId).toBeNull();
 
-    // Bram's dialogue offers Ch. 1 Main Story step cleanly (bulk Hunt Quests moved to Valenhold Quest Board!)
+    // Bram gives a warm non-quest first-meeting service greeting (no forced MSQ or Hunt clutter!)
     const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
-    const dlg = buildNpcDialogue(skipHero, bram);
-    expect(dlg).not.toBeNull();
-    expect(dlg!.questBadge).toContain('Main Story');
-    expect(dlg!.choices.some((c) => c.action === 'advance_quest' && c.questId === STARTER_MAIN_STORY_QUEST_ID)).toBe(true);
-    expect(dlg!.choices.some((c) => c.questId === 'quest_side_meadow_slime_cull')).toBe(false);
+    expect(buildNpcDialogue(skipHero, bram)).toBeNull();
+    const bramWelcome = buildServiceFirstMeetingDialogue(skipHero, bram);
+    expect(bramWelcome).not.toBeNull();
+    expect(bramWelcome!.introBeats?.[0]?.text).toContain('SkipStory');
 
-    // 2. Creation-time skipTutorial -> also starts & pins Ch. 1 automatically
+    // 2. Creation-time skipTutorial -> also lands openly in Valenhold with no forced pinned quest
     const createdSkipped = await world.addPlayer('InstantHero', 'ranger', () => {}, {
       startOnTutorial: true,
       skipTutorial: true
     });
     expect(createdSkipped.zoneId).toBe('valenhold');
-    expect(getQuestStatus(createdSkipped, STARTER_MAIN_STORY_QUEST_ID)).toBe('in_progress');
-    expect(createdSkipped.pinnedQuestId).toBe(STARTER_MAIN_STORY_QUEST_ID);
+    expect(getQuestStatus(createdSkipped, STARTER_MAIN_STORY_QUEST_ID)).toBe('not_started');
+    expect(createdSkipped.pinnedQuestId).toBeNull();
   });
 
-  it('runs the full 5-Chapter Era 1 Main Story (Bram -> Elara -> Skilling Masters -> Orin Forge +1 -> Briarwood -> Goblin Outpost -> Moonlit Crypt PQ -> 1st Job handoff)', async () => {
+  it('runs the de-chaptered Era 1 & Era 2 adventures cleanly (Tempered Steel & Briar Fangs -> Goblin Warband -> Trial of the Sunken Sanctum)', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.1);
     const msgs: ServerMessage[] = [];
@@ -76,80 +75,8 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
       world.handleMessage(hero.id, { type: 'quest_dialogue_action', npcId, action, questId }, t);
     };
 
-    // === CHAPTER 1: Welcome to Valenhold (Bram -> Royal Bank -> Grand Exchange -> Orin's Smithy -> Slimes -> Elara) ===
-    talkTo('npc_merchant', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold');
-    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(1);
-
-    // Meet Vaultkeeper Cedric inside Valenhold Royal Bank
-    talkTo('npc_banker', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold_bank');
-    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(2);
-
-    // Meet Clerk Aurelia at the Grand Exchange
-    talkTo('npc_exchange', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold');
-    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(3);
-
-    // Meet Orin inside Orin's Smithy -> tutorial-skipper still carrying starter stick receives starter Copper + Oak to forge Bronze weapon!
-    talkTo('npc_blacksmith', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold_forge');
-    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(4);
-    expect(getOwnedQuestOrBagItemCount(hero, 'copper_ore')).toBeGreaterThanOrEqual(4);
-    expect(getOwnedQuestOrBagItemCount(hero, 'oak_log')).toBeGreaterThanOrEqual(2);
-
-    // Slay 15 Emerald Slimes in meadows & gather 6 Meadow Slime Cores
-    for (let i = 0; i < 15; i++) {
-      applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'emerald_slime', zoneId: 'meadows' });
-    }
-    expect(getQuestProgress(hero, 'quest_msq_01_valenhold_call').stage).toBe(5);
-    hero.questItems = [
-      ...(hero.questItems ?? []),
-      {
-        id: 'quest_meadow_slime_gel',
-        templateId: 'quest_meadow_slime_gel',
-        questId: 'quest_msq_01_valenhold_call',
-        name: 'Meadow Slime Core',
-        description: 'Core',
-        icon: 'slime_gel',
-        quantity: 6
-      }
-    ];
-
-    talkTo('npc_healer', 'advance_quest', 'quest_msq_01_valenhold_call', 'valenhold');
-    expect(getQuestStatus(hero, 'quest_msq_01_valenhold_call')).toBe('completed');
-    expect(hero.inventory.some((i) => i.templateId === 'traveler_cloak')).toBe(true);
-    // Auto-pins Chapter 2!
-    expect(hero.pinnedQuestId).toBe('quest_msq_02_tools_of_trade');
-    expect(getNextMainStoryQuest(hero)?.id).toBe('quest_msq_02_tools_of_trade');
-
-    // === CHAPTER 2: Tools of the Realm (Hands-on Boathouse, Fishing, Woodcutting & Mining Investigation) ===
-    hero.level = Math.max(hero.level, 2);
-    talkTo('npc_healer', 'accept_quest', 'quest_msq_02_tools_of_trade', 'valenhold');
-    expect(getQuestStatus(hero, 'quest_msq_02_tools_of_trade')).toBe('in_progress');
-    // 1. Barnaby on Mirrorlake Pier -> sends hero into Barnaby's Boathouse to meet Dockhand Finn
-    talkTo('npc_angler', 'advance_quest', 'quest_msq_02_tools_of_trade', 'mirrorlake');
-    // 2. Dockhand Finn inside Barnaby's Boathouse -> clips Barnaby's Driftwood Rod onto Tool Belt!
-    talkTo('npc_finn_boathouse', 'advance_quest', 'quest_msq_02_tools_of_trade', 'mirrorlake_boathouse');
-    expect(hero.toolBelt?.fish_rod?.templateId).toBe('barnaby_driftwood_rod');
-    // 3. Catch 1 live fish off Mirrorlake Pier -> report back to Barnaby
-    applyQuestEvent(hero, { kind: 'fish_caught', fishTemplateId: 'raw_perch', zoneId: 'mirrorlake' });
-    talkTo('npc_angler', 'advance_quest', 'quest_msq_02_tools_of_trade', 'mirrorlake');
-    // 4. Forester Rowan in Whisperwood -> clips Rowan's Field Hatchet -> chop 2 Oak Logs -> report back
-    talkTo('npc_woodsman', 'advance_quest', 'quest_msq_02_tools_of_trade', 'whisperwood');
-    expect(hero.toolBelt?.axe?.templateId).toBe('rowan_field_hatchet');
-    applyQuestEvent(hero, { kind: 'tree_chopped', logTemplateId: 'oak_log', zoneId: 'whisperwood' });
-    applyQuestEvent(hero, { kind: 'tree_chopped', logTemplateId: 'oak_log', zoneId: 'whisperwood' });
-    talkTo('npc_woodsman', 'advance_quest', 'quest_msq_02_tools_of_trade', 'whisperwood');
-    // 5. Master Miner Torin in Ironpeak Quarry -> clips Torin's Prospector Pick -> mine 2 Copper Ore -> receive Ore Sample
-    talkTo('npc_miner', 'advance_quest', 'quest_msq_02_tools_of_trade', 'ironpeak');
-    expect(hero.toolBelt?.pickaxe?.templateId).toBe('torin_prospector_pick');
-    applyQuestEvent(hero, { kind: 'ore_mined', oreTemplateId: 'copper_ore', zoneId: 'ironpeak' });
-    applyQuestEvent(hero, { kind: 'ore_mined', oreTemplateId: 'copper_ore', zoneId: 'ironpeak' });
-    talkTo('npc_miner', 'advance_quest', 'quest_msq_02_tools_of_trade', 'ironpeak');
-    expect(getOwnedQuestOrBagItemCount(hero, 'quest_quarry_sample')).toBe(1);
-    // 6. Test the violet-veined ore in Orin's Furnace -> completes Ch. 2 & auto-pins Ch. 3!
-    talkTo('npc_blacksmith', 'advance_quest', 'quest_msq_02_tools_of_trade', 'valenhold_forge');
-    expect(getQuestStatus(hero, 'quest_msq_02_tools_of_trade')).toBe('completed');
-    expect(hero.pinnedQuestId).toBe('quest_msq_03_forge_and_fang');
-
-    // === CHAPTER 3: Tempered Steel & Briar Fangs (now unlocks earlier at Lv. 6 to close the Era 1 progression lull!) ===
+    // === ERA 1 ADVENTURE: Tempered Steel & Briar Fangs (de-chaptered standalone adventure at Lv. 6, no retired prerequisites!) ===
+    expect(QUEST_DEFINITIONS.quest_msq_03_forge_and_fang.storyLine).toBe('side');
     hero.level = Math.max(hero.level, 6);
     talkTo('npc_blacksmith', 'accept_quest', 'quest_msq_03_forge_and_fang', 'valenhold_forge');
     expect(getQuestProgress(hero, 'quest_msq_03_forge_and_fang').stage).toBe(0);
@@ -171,10 +98,8 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
 
     talkTo('npc_slayer', 'advance_quest', 'quest_msq_03_forge_and_fang', 'valenhold');
     expect(getQuestStatus(hero, 'quest_msq_03_forge_and_fang')).toBe('completed');
-    // Ch. 3 (Lv.8) hands off to Ch. 4: First Job Trial (Lv.8) before Era 2 Lv.20!
-    expect(hero.pinnedQuestId).toBe('quest_first_job_trial');
 
-    // === CHAPTER 5 (Era 2 Opening): Breaking the Goblin Warband ===
+    // === ERA 2 ADVENTURE: Breaking the Goblin Warband ===
     hero.level = Math.max(hero.level, 20);
     talkTo('npc_slayer', 'accept_quest', 'quest_msq_04_goblin_front', 'valenhold');
     for (let i = 0; i < 35; i++) {
@@ -195,9 +120,8 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     ];
     talkTo('npc_merchant', 'advance_quest', 'quest_msq_04_goblin_front', 'valenhold');
     expect(getQuestStatus(hero, 'quest_msq_04_goblin_front')).toBe('completed');
-    expect(hero.pinnedQuestId).toBe('quest_msq_05_crypt_expedition');
 
-    // === CHAPTER 6 (Era 2 Finale): Trial of the Sunken Sanctum (Lv.28 -> Ch. 7 Lv.60) ===
+    // === ERA 2 FINALE: Trial of the Sunken Sanctum ===
     hero.level = Math.max(hero.level, 28);
     talkTo('npc_pq', 'accept_quest', 'quest_msq_05_crypt_expedition', 'valenhold');
     for (let i = 0; i < 30; i++) {
@@ -214,49 +138,30 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     talkTo('npc_pq', 'advance_quest', 'quest_msq_05_crypt_expedition', 'valenhold');
     expect(getQuestStatus(hero, 'quest_msq_05_crypt_expedition')).toBe('completed');
     expect(hero.inventory.some((i) => i.templateId === 'pq_guardian_ring')).toBe(true);
-    // Hands off cleanly forward to Era 3 Ch. 6.5 (March of the Ashen Vanguard, never backwards to Lv.8 First Job Trial!)
-    expect(hero.pinnedQuestId).toBe('quest_msq_ashen_vanguard');
   });
 
-  it('tracks high-kill MMO grinding side quests (25-60 kills) hosted on Town Quest Boards and pays out full hunting rewards', async () => {
+  it('retires legacy Hunt quests off QUEST_LIST and hosts repeatable & local work cleanly on Town Task Boards', async () => {
+    expect(isQuestRetired('quest_side_meadow_slime_cull')).toBe(true);
+    expect(QUEST_LIST.some((q) => q.isGrindHunt)).toBe(false);
+
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.1);
-    const hero = await world.addPlayer('GrindHero', 'ranger', () => {});
+    const hero = await world.addPlayer('BoardHero', 'ranger', () => {});
 
     const board = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'board_valenhold')!;
     hero.x = board.x;
     hero.y = board.y + 1;
 
+    // Accept Bram's East-Gate Slime Patrol Local Request directly on Valenhold Task Board
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: 'board_valenhold', action: 'accept_quest', questId: 'quest_side_meadow_slime_cull' },
+      { type: 'board_accept_contract', boardId: 'board_valenhold', contractId: 'vh_req_east_gate_slimes' },
       1000
     );
-    expect(getQuestStatus(hero, 'quest_side_meadow_slime_cull')).toBe('in_progress');
-    expect(QUEST_DEFINITIONS.quest_side_meadow_slime_cull.isGrindHunt).toBe(true);
-
-    // 24 kills keeps stage 0 active
-    for (let i = 0; i < 24; i++) {
-      applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'emerald_slime', zoneId: 'meadows' });
-    }
-    expect(getQuestProgress(hero, 'quest_side_meadow_slime_cull').stage).toBe(0);
-    expect(getQuestProgress(hero, 'quest_side_meadow_slime_cull').counters?.cull_20_slimes).toBe(24);
-
-    // 25th kill advances to turn-in stage
-    applyQuestEvent(hero, { kind: 'monster_kill', monsterTemplateId: 'emerald_slime', zoneId: 'meadows' });
-    expect(getQuestProgress(hero, 'quest_side_meadow_slime_cull').stage).toBe(1);
-
-    const goldBefore = hero.gold;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'board_valenhold', action: 'advance_quest', questId: 'quest_side_meadow_slime_cull' },
-      1200
-    );
-    expect(getQuestStatus(hero, 'quest_side_meadow_slime_cull')).toBe('completed');
-    expect(hero.gold).toBe(goldBefore + (QUEST_DEFINITIONS.quest_side_meadow_slime_cull.rewards.gold ?? 0));
+    expect(hero.townBoard?.activeContracts.some((c) => c.templateId === 'vh_req_east_gate_slimes' && c.isLocalRequest)).toBe(true);
   });
 
-  it('prioritizes Main Story markers on NPCs and Hunt Bounty markers on Town Quest Boards in getNpcQuestMarkerDetail', async () => {
+  it('keeps Valenhold merchants & Task Boards free of retired MSQ/Hunt quest markers while surfacing active OSRS quests', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.1);
     const hero = await world.addPlayer('MarkerHero', 'knight', () => {}, {
@@ -264,40 +169,22 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
       skipTutorial: true
     });
 
-    // Bram has Ch. 1 Main Story turnin (stage 0 talk) -> Main Story turnin!
-    expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toEqual({
-      kind: 'turnin',
-      storyLine: 'main',
-      questId: 'quest_msq_01_valenhold_call'
-    });
+    // Bram has NO forced Ch. 1 MSQ or Hunt clutter on arrival
+    expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toBeNull();
 
-    // Valenhold Quest Board carries the standing Lv.1 Hunt: Slime Tide Cleanup -> 'hunt' available!
-    expect(getNpcQuestMarkerDetail(hero, 'board_valenhold')).toEqual({
-      kind: 'available',
-      storyLine: 'hunt',
-      questId: 'quest_side_meadow_slime_cull'
-    });
+    // Valenhold Task Board has NO legacy Hunt quest marker (Local Requests & Dailies live in the Board UI)
+    expect(getNpcQuestMarkerDetail(hero, 'board_valenhold')).toBeNull();
 
-    // Once Ch. 1 advances past Bram to slimes, Bram is clean (no hunt clutter on NPCs!)
-    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
-    hero.x = bram.x;
-    hero.y = bram.y + 1;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_msq_01_valenhold_call' },
-      1000
-    );
-    expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toEqual({
+    // Active Era 1 OSRS quest givers carry clean 'available' adventure markers!
+    expect(getNpcQuestMarkerDetail(hero, 'npc_baker_hilda')).toEqual({
       kind: 'available',
       storyLine: 'side',
-      questId: 'quest_herbalist_mortar'
+      questId: 'quest_osrs_missing_grain_ledger'
     });
-
-    // Old Barnaby offers standard side skilling quest Line & Lure -> 'side' available!
-    expect(getNpcQuestMarkerDetail(hero, 'npc_angler')).toEqual({
+    expect(getNpcQuestMarkerDetail(hero, 'npc_librarian')).toEqual({
       kind: 'available',
       storyLine: 'side',
-      questId: 'quest_line_and_lure'
+      questId: 'quest_osrs_whispers_in_stacks'
     });
   });
 });

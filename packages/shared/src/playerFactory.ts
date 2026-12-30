@@ -14,7 +14,7 @@ import {
   TUTORIAL_ISLAND_ZONE_ID,
   VALENHOLD_HARBOR_SPAWN
 } from './maps.js';
-import { STARFALL_FIRST_QUEST_ID } from './quests.js';
+import { isQuestRetired, STARFALL_FIRST_QUEST_ID } from './quests.js';
 import { findNearestWalkablePos, isBoxWalkable, isTileWalkable } from './zoneMetadata.js';
 import { getConsumableQuickSlotRole, getQuickConsumableSlots } from './skilling.js';
 import {
@@ -587,12 +587,17 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       parsed.pinnedQuestId = STARFALL_FIRST_QUEST_ID;
     }
   }
+  const keepPin = (id: unknown): id is string =>
+    typeof id === 'string' && id.length > 0 && !isQuestRetired(id);
+  if (!keepPin(parsed.pinnedQuestId)) {
+    parsed.pinnedQuestId = null;
+  }
   if (!Array.isArray(parsed.pinnedQuestIds)) {
     parsed.pinnedQuestIds = parsed.pinnedQuestId ? [parsed.pinnedQuestId] : [];
   } else {
     const dedupedPins: string[] = [];
     for (const rawId of parsed.pinnedQuestIds) {
-      if (typeof rawId === 'string' && rawId.length > 0 && !dedupedPins.includes(rawId)) {
+      if (keepPin(rawId) && !dedupedPins.includes(rawId)) {
         dedupedPins.push(rawId);
         if (dedupedPins.length >= 4) break;
       }
@@ -851,6 +856,13 @@ export function createNewPlayer(
   const equipment: EquipmentMap = {
     weapon: createItemInstance(cls.beginnerWeaponId, { id: generateId(), rarity: 'common' })
   };
+  if (cls.id === 'ranger') {
+    equipment.ammo = createItemInstance('bronze_arrow', {
+      id: generateId(),
+      quantity: 60,
+      rarity: 'common'
+    });
+  }
 
   // First Fishing Pole, Woodcutting Axe & Pickaxe are earned through quests.
   // Cooked Food (HP Quickslot Q), Crafted Mana Potions (MP Quickslot E) & Stat-Buff Elixirs (Bag) are crafted on Starfall Island!
@@ -859,6 +871,15 @@ export function createNewPlayer(
     createItemInstance('safe_charm', { id: generateId(), quantity: 1 }),
     createItemInstance('town_return_scroll', { id: generateId(), quantity: 1 })
   ];
+  if (cls.id === 'wizard') {
+    inventory.push(
+      createItemInstance('spark_rune', {
+        id: generateId(),
+        quantity: 150,
+        rarity: 'common'
+      })
+    );
+  }
 
   const defaultBars = getDefaultActionBars(cls.id, 1, BEGINNER_STARTER_SPELLS, null, 0);
 
@@ -972,26 +993,9 @@ export function createNewPlayer(
             startedAt: Date.now()
           }
         }
-      : options?.skipTutorial
-        ? {
-            quest_msq_01_valenhold_call: {
-              status: 'in_progress',
-              stage: 0,
-              counters: {},
-              startedAt: Date.now()
-            }
-          }
-        : {},
-    pinnedQuestId: startOnTutorial
-      ? STARFALL_FIRST_QUEST_ID
-      : options?.skipTutorial
-        ? 'quest_msq_01_valenhold_call'
-        : null,
-    pinnedQuestIds: startOnTutorial
-      ? [STARFALL_FIRST_QUEST_ID]
-      : options?.skipTutorial
-        ? ['quest_msq_01_valenhold_call']
-        : [],
+      : {},
+    pinnedQuestId: startOnTutorial ? STARFALL_FIRST_QUEST_ID : null,
+    pinnedQuestIds: startOnTutorial ? [STARFALL_FIRST_QUEST_ID] : [],
     spellCooldowns: {},
     targetId: null,
     partyId: null,

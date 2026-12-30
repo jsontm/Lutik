@@ -28,46 +28,16 @@ describe('Tool Belt Missing-Tool Prompts', () => {
     hero.x = netSpot.x;
     hero.y = netSpot.y - 1;
 
-    // 1. Before starting Line & Lure: tells player to add Cast Net to Tool Belt & start Line & Lure
+    // 1. Missing Cast Net directs player straight to their Tool Belt & Old Barnaby (starter tools are unlocked!)
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: netSpot.id }, 1000);
     const startToast = msgs.find((m) => m.type === 'toast') as { type: 'toast'; text: string } | undefined;
     expect(startToast).toBeDefined();
     expect(startToast!.text).toContain('Tool Belt');
     expect(startToast!.text).not.toMatch(/in your bag/i);
-    expect(startToast!.text).toContain('start "Line & Lure"');
+    expect(startToast!.text).toContain('Old Barnaby');
 
-    // 2. While Line & Lure is already in progress: says Finish "Line & Lure" instead of start!
-    hero.quests = hero.quests ?? {};
-    hero.quests['quest_line_and_lure'] = {
-      status: 'in_progress',
-      stage: 0,
-      counters: {},
-      startedAt: 500
-    };
-    msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: netSpot.id }, 2000);
-    const inProgToast = msgs.find((m) => m.type === 'toast') as { type: 'toast'; text: string } | undefined;
-    expect(inProgToast).toBeDefined();
-    expect(inProgToast!.text).toContain('Tool Belt');
-    expect(inProgToast!.text).toContain('Finish "Line & Lure"');
-
-    // 3. After fishing_poles unlock: says on your Tool Belt + buy from Old Barnaby
-    hero.quests['quest_line_and_lure'] = {
-      status: 'completed',
-      stage: 2,
-      counters: {},
-      startedAt: 500,
-      completedAt: 1500
-    };
-    msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: netSpot.id }, 3000);
-    const unlockedToast = msgs.find((m) => m.type === 'toast') as { type: 'toast'; text: string } | undefined;
-    expect(unlockedToast).toBeDefined();
-    expect(unlockedToast!.text).toContain('on your Tool Belt');
-    expect(unlockedToast!.text).not.toMatch(/in your bag/i);
-
-    // 4. Woodcutting & Mining missing-tool alerts also point to Tool Belt
+    // 2. Woodcutting & Mining missing-tool alerts also point to Tool Belt
     const backPortal = OVERWORLD_BLUEPRINTS.mirrorlake.map.portals.find((p) => p.targetZoneId === 'valenhold')!;
     hero.x = backPortal.x;
     hero.y = backPortal.y;

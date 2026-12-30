@@ -338,16 +338,7 @@ function buildShowcaseHero(config: {
   }
 
   if (config.starterMainStory) {
-    player.quests = {
-      ...(player.quests ?? {}),
-      [STARTER_MAIN_STORY_QUEST_ID]: {
-        status: 'in_progress',
-        stage: 0,
-        counters: {},
-        startedAt: Date.now()
-      }
-    };
-    setTrackedQuestIds(player, [STARTER_MAIN_STORY_QUEST_ID]);
+    setTrackedQuestIds(player, []);
   }
 
   const stats = computePlayerStats(player);

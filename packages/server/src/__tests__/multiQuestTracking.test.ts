@@ -137,13 +137,21 @@ describe('Multi-Quest & Daily Objective Tracker (up to 4 slots)', () => {
     expect(getTrackedQuestIds(hero)).toEqual([SLAYER_TRACK_ID, makeBountyTrackId(firstBountyId)]);
   });
 
-  it('migrates legacy single pinnedQuestId saves cleanly into pinnedQuestIds during normalization', () => {
+  it('migrates legacy single pinnedQuestId saves cleanly into pinnedQuestIds and prunes retired quests during normalization', () => {
     const legacy = createNewPlayer('OldSave', 'ranger', { skipTutorial: true });
-    legacy.pinnedQuestId = 'quest_msq_01_valenhold_call';
+    legacy.pinnedQuestId = 'quest_osrs_missing_grain_ledger';
     delete legacy.pinnedQuestIds;
 
     const normalized = normalizeLoadedPlayer(legacy);
-    expect(normalized.pinnedQuestIds).toEqual(['quest_msq_01_valenhold_call']);
-    expect(normalized.pinnedQuestId).toBe('quest_msq_01_valenhold_call');
+    expect(normalized.pinnedQuestIds).toEqual(['quest_osrs_missing_grain_ledger']);
+    expect(normalized.pinnedQuestId).toBe('quest_osrs_missing_grain_ledger');
+
+    // Retired legacy MSQ pin auto-prunes cleanly on load
+    const retiredLegacy = createNewPlayer('RetiredSave', 'ranger', { skipTutorial: true });
+    retiredLegacy.pinnedQuestId = 'quest_msq_01_valenhold_call';
+    delete retiredLegacy.pinnedQuestIds;
+    const pruned = normalizeLoadedPlayer(retiredLegacy);
+    expect(pruned.pinnedQuestIds).toEqual([]);
+    expect(pruned.pinnedQuestId).toBeNull();
   });
 });

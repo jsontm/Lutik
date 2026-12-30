@@ -36,6 +36,7 @@ import {
   getQuestStatus,
   getSmithingStationMeta,
   isInteriorZone,
+  isTownBoardContractReady,
   isTutorialZoneId,
   isValenholdTutorialStep,
   parseTrackedId,
@@ -620,6 +621,47 @@ export function resolveStarfallTutorialBeacon(
       if (!npc) return null;
       return makeBeacon(npc.x, npc.y, npc.name, 'Shop: Buy', '#fde047', 'npc');
     }
+    case 'board_accept': {
+      const boardNpcId = obj.boardId ?? 'board_starfall_harbor';
+      const npc = findNpc(boardNpcId);
+      if (!npc) return null;
+      return makeBeacon(npc.x, npc.y, npc.name, 'Accept Task', '#fde047', 'npc');
+    }
+    case 'board_claim': {
+      const boardNpcId = obj.boardId ?? 'board_starfall_harbor';
+      const activeHarbor = (player.townBoard?.activeContracts ?? []).filter(
+        (c) => !c.claimed && c.boardId === boardNpcId
+      );
+      const hasReady = activeHarbor.some((c) => isTownBoardContractReady(player, c));
+      if (hasReady || activeHarbor.length === 0) {
+        const npc = findNpc(boardNpcId);
+        if (!npc) return null;
+        return makeBeacon(
+          npc.x,
+          npc.y,
+          npc.name,
+          hasReady ? 'Turn In Task' : 'Accept Task',
+          hasReady ? '#4ade80' : '#fde047',
+          'npc'
+        );
+      }
+      const firstActive = activeHarbor[0];
+      const tpl = firstActive ? TOWN_BOARD_CONTRACT_BY_ID[firstActive.templateId] : undefined;
+      if (tpl?.kind === 'slay_monsters') {
+        const allowedMonIds = tpl.monsterTemplateIds ?? [];
+        return findNearestMonster(
+          (m) => !m.isTrainingDummy && (allowedMonIds.length === 0 || allowedMonIds.includes(m.templateId)),
+          tpl.title,
+          'Pinch Cove Crabs',
+          '#f87171'
+        );
+      }
+      if (tpl?.kind === 'deliver_items') {
+        return findNearestNode('campfire', 'Harbor Campfire', 'Cook Perch', '#fb923c');
+      }
+      const npc = findNpc(boardNpcId);
+      return npc ? makeBeacon(npc.x, npc.y, npc.name, 'Task Board', '#fde047', 'npc') : null;
+    }
     case 'attack_dummy':
       return findNearestMonster((m) => Boolean(m.isTrainingDummy), 'Practice Dummy', 'Strike Dummy', '#fde047');
     case 'hit_combat_ability':
@@ -642,10 +684,16 @@ export function resolveStarfallTutorialBeacon(
     case 'mine_ore':
       return findNearestNode('ore_vein', 'Copper Vein', 'Mine Copper', '#fbbf24');
     case 'smith_recipe':
+      if (stage.id === 'forge_bronze_weapon' && player.classId === 'ranger') {
+        return findNearestNode('fletching_bench', 'Fletching Bench', 'Fletch Shortbow', '#2dd4bf');
+      }
+      if (stage.id === 'forge_bronze_weapon' && player.classId === 'wizard') {
+        return findNearestNode('crafting_bench', 'Crafting Bench', 'Craft Runed Staff', '#fbbf24');
+      }
       return findNearestNode(
         'anvil',
         'Quarry Forge',
-        stage.id === 'smelt_bronze_bars' ? 'Smelt Bars' : 'Forge Weapon',
+        stage.id === 'smelt_bronze_bars' ? 'Smelt Bars' : 'Forge Shortsword',
         '#fb923c'
       );
     case 'gather_herb':
@@ -766,7 +814,7 @@ export function resolveActiveNavigationBeacon(
     if (routed) return routed;
   }
 
-  // 3. Lead Tracked Quest or Town Board Daily Contract
+  // 3. Lead Tracked Quest or Town Board Contract (Daily or Local Request)
   if (player.pinnedQuestId) {
     const parsedPin = parseTrackedId(player.pinnedQuestId);
     if (parsedPin.kind === 'board') {
@@ -775,7 +823,7 @@ export function resolveActiveNavigationBeacon(
       const tpl = active ? TOWN_BOARD_CONTRACT_BY_ID[active.templateId] : undefined;
       if (active && tpl) {
         const board = TOWN_QUEST_BOARDS[active.boardId];
-        if (active.progress >= active.target && board) {
+        if (isTownBoardContractReady(player, active) && board) {
           const localBoard =
             snapshot.npcs.find((n) => n.id === board.id) ?? map.npcs.find((n) => n.id === board.id);
           if (localBoard) {

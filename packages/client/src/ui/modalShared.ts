@@ -1165,6 +1165,7 @@ export const modalUiState = {
   inspectedForgeScrollId: null as string | null,
   inspectedTreeNodeId: null as string | null,
   showHigherEraQuests: false as boolean,
+  townBoardTab: 'local' as 'local' | 'daily',
   confirmSkipStarfall: false as boolean,
   gearLadderExpanded: false as boolean,
   gearBrowserTab: 'sets' as 'sets' | 'bands',

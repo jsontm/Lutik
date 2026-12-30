@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildNpcDialogue,
   createItemInstance,
   findPath,
   GameWorld,
@@ -9,12 +10,14 @@ import {
   getSkillNodesForClass,
   INTERIOR_BLUEPRINTS,
   isBoxWalkable,
+  isQuestRetired,
   isTutorialZoneId,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
   QUEST_DEFINITIONS,
+  QUEST_LIST,
   resolveBossPhase2AddSpec,
   STARFALL_FINAL_QUEST_ID,
   STARFALL_FIRST_QUEST_ID,
@@ -616,7 +619,22 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.inventory.some((i) => i.templateId === 'town_return_scroll')).toBe(true);
     expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(4);
 
-    // Stage 4 -> 5: Battle King Pinch (Lv.4 Mini-Boss) — verify non-lethal 20% HP floor, Phase 2 Reef Hatchling adds (NO wolves!), then defeat him!
+    // Stage 4 -> 5: Pick up Shopkeeper Maren's Pinch Cove Crab Patrol on the Starfall Harbor Task Board!
+    const harborBoard = TUTORIAL_HARBOR_BLUEPRINT.map.npcs.find((n) => n.id === 'board_starfall_harbor')!;
+    expect(harborBoard).toBeTruthy();
+    expect(harborBoard.role).toBe('quest_board');
+    hero.x = harborBoard.x;
+    hero.y = harborBoard.y + 1;
+    t += 200;
+    world.handleMessage(
+      hero.id,
+      { type: 'board_accept_contract', boardId: 'board_starfall_harbor', contractId: 'sf_req_pinch_crabs' },
+      t
+    );
+    expect(hero.townBoard?.activeContracts.some((c) => c.templateId === 'sf_req_pinch_crabs' && c.isLocalRequest)).toBe(true);
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(5);
+
+    // Stage 5 -> 6: Battle King Pinch (Lv.4 Mini-Boss) — verify non-lethal 20% HP floor, Phase 2 Reef Hatchling adds (NO wolves!), then defeat a Hatchling + King Pinch!
     const harborZone = getZone(TUTORIAL_HARBOR_ZONE_ID);
     const kingPinch = Array.from(harborZone.monsters.values()).find((m) => m.templateId === 'tutorial_crab_boss')!;
     expect(kingPinch).toBeTruthy();
@@ -650,22 +668,45 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       expect(add.maxHp).toBeLessThan(100);
     }
 
-    // Finish off King Pinch -> advances to Stage 5 (stamp_passage_charter)
+    // Defeat one Reef Hatchling + King Pinch -> completes sf_req_pinch_crabs (2/2) AND advances Ch. 6 to Stage 6 (claim_harbor_board)!
+    hatchlings[0].hp = 1;
+    hero.x = hatchlings[0].x - 1.1;
+    hero.y = hatchlings[0].y;
+    t += 1400;
+    world.handleMessage(hero.id, { type: 'target', monsterId: hatchlings[0].id, hold: false }, t);
+    tickFor(6, 50);
+
     kingPinch.eliteShieldHp = 0;
     kingPinch.hp = 1;
+    hero.x = kingPinch.x - 1.1;
+    hero.y = kingPinch.y;
     t += 1400;
     world.handleMessage(hero.id, { type: 'target', monsterId: kingPinch.id, hold: false }, t);
     tickFor(6, 50);
-    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(5);
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(6);
 
-    // Stage 5 -> completed: Report back to Harbormaster Voss -> Passage Charter stamped & Sailboat unlocked!
+    // Stage 6 -> 7: Turn in completed Pinch Cove Crab Patrol right at Starfall Harbor Task Board -> XP & Gold only!
+    hero.x = harborBoard.x;
+    hero.y = harborBoard.y + 1;
+    const goldBeforeBoardClaim = hero.gold;
+    t += 200;
+    world.handleMessage(
+      hero.id,
+      { type: 'board_claim_contract', boardId: 'board_starfall_harbor', contractId: 'sf_req_pinch_crabs' },
+      t
+    );
+    expect(hero.gold).toBeGreaterThan(goldBeforeBoardClaim);
+    expect(hero.townBoard?.completedLocalIds).toContain('sf_req_pinch_crabs');
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(7);
+
+    // Stage 7 -> completed: Report back to Harbormaster Voss -> Passage Charter stamped & Sailboat unlocked!
     hero.x = voss.x;
     hero.y = voss.y + 1;
     talkAndAdvance(voss.id, STARFALL_FINAL_QUEST_ID, 'advance_quest');
     expect(getQuestStatus(hero, STARFALL_FINAL_QUEST_ID)).toBe('completed');
     expect(hero.tutorial?.step).toBe('depart');
 
-    // ==================== SAIL TO VALENHOLD HAVEN & VERIFY IMMEDIATE FULL CONTROL ====================
+    // ==================== SAIL TO VALENHOLD HAVEN & VERIFY OPEN ARRIVAL ====================
     hero.x = sailboat.x;
     hero.y = sailboat.y;
     t += 900;
@@ -676,11 +717,11 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.tutorial?.completed).toBe(true);
     expect(hero.tutorial?.skipped).toBe(false);
 
-    // Main Story Ch. 1 auto-started & pinned immediately on arrival
-    expect(getQuestStatus(hero, 'quest_msq_01_valenhold_call')).toBe('in_progress');
-    expect(hero.pinnedQuestId).toBe('quest_msq_01_valenhold_call');
+    // Pass 1A Open Valenhold Arrival: zero forced arrival tour or retired MSQ auto-pinned!
+    expect(getQuestStatus(hero, 'quest_msq_01_valenhold_call')).toBe('not_started');
+    expect(hero.pinnedQuestId).toBeNull();
 
-    // All loaned Starfall Practice Tools cleanly returned to the harbor crew (preserving mainland tool unlock quests!)
+    // All loaned Starfall Practice Tools cleanly returned to the harbor crew
     expect(hero.toolBelt?.fish_net).toBeUndefined();
     expect(hero.toolBelt?.axe).toBeUndefined();
     expect(hero.toolBelt?.pickaxe).toBeUndefined();
@@ -701,7 +742,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     }
   });
 
-  it('lets Wizard and Ranger forge & equip their class Starfall Bronze Weapons to advance Ch. 4 cleanly', async () => {
+  it('lets Wizard craft wooden Runed Oak Staff at Crafting Bench and Bowman fletch Cured Oak Shortbow at Fletching Bench to advance Ch. 4 cleanly', async () => {
     const forgeStageIdx = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil.stages.findIndex(
       (s) => s.id === 'forge_bronze_weapon'
     );
@@ -712,8 +753,22 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       (s) => s.id === 'inspect_skills_guide'
     );
     const cases = [
-      { classId: 'wizard' as const, recipeId: 'smith_starfall_bronze_staff', itemId: 'starfall_bronze_staff' },
-      { classId: 'ranger' as const, recipeId: 'smith_starfall_oak_shortbow', itemId: 'starfall_oak_shortbow' }
+      {
+        classId: 'wizard' as const,
+        stationId: 'crafting_bench_tutorial_grove',
+        msgType: 'craft_item_recipe' as const,
+        skill: 'crafting' as const,
+        recipeId: 'smith_starfall_bronze_staff',
+        itemId: 'starfall_bronze_staff'
+      },
+      {
+        classId: 'ranger' as const,
+        stationId: 'fletching_bench_tutorial_grove',
+        msgType: 'fletch_recipe' as const,
+        skill: 'fletching' as const,
+        recipeId: 'smith_starfall_oak_shortbow',
+        itemId: 'starfall_oak_shortbow'
+      }
     ];
     for (const c of cases) {
       const store = new MemoryCharacterStore();
@@ -721,9 +776,10 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       const hero = await world.addPlayer(`Star_${c.classId}`, c.classId, () => {}, { startOnTutorial: true });
       hero.level = 2;
       hero.zoneId = TUTORIAL_GROVE_ZONE_ID;
-      const forge = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'anvil_tutorial_grove')!;
-      hero.x = forge.x;
-      hero.y = forge.y + 1;
+      const station = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes!.find((n) => n.id === c.stationId)!;
+      expect(station, `Missing ${c.stationId} in Starfall Grove`).toBeTruthy();
+      hero.x = station.x;
+      hero.y = station.y + 1;
       hero.quests = {
         quest_tut_01_awakening: { status: 'completed', stage: 3 },
         quest_tut_02_training_yard: { status: 'completed', stage: 7 },
@@ -735,9 +791,9 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
         ...hero.resourcePouches,
         log: { oak_log: 4 }
       };
-      world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: c.recipeId, count: 1 }, 1000);
+      world.handleMessage(hero.id, { type: c.msgType, recipeId: c.recipeId, count: 1 }, 1000);
       let forgeT = 1000;
-      for (let step = 0; step < 10 && hero.activeSkill === 'smithing' && typeof hero.skillAnimUntil === 'number'; step++) {
+      for (let step = 0; step < 10 && hero.activeSkill === c.skill && typeof hero.skillAnimUntil === 'number'; step++) {
         forgeT = hero.skillAnimUntil + 20;
         world.tick(forgeT);
       }
@@ -757,7 +813,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     const hero = await world.addPlayer('MidSkipHero', 'ranger', () => {}, { startOnTutorial: true });
 
     let t = 1000;
-    // Fast-forward prerequisite quests so Pip loans the Starfall Practice Net & Hatchet into Backpack
+    // Fast-forward prerequisite quests so Reed loans the Starfall Practice Net into Backpack
     hero.quests = {
       quest_tut_01_awakening: { status: 'completed', stage: 3 },
       quest_tut_02_training_yard: { status: 'completed', stage: 7 }
@@ -786,7 +842,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.toolBelt?.fish_net?.templateId).toBe('starfall_practice_net');
     hero.inventory.push(createItemInstance('starfall_practice_hatchet', { id: 'skip_hatchet' }));
 
-    // Tap Skip to Valenhold -> immediate full control, loaned tools removed, Main Story Ch. 1 active & pinned
+    // Tap Skip to Valenhold -> immediate full open control, loaned tools removed, zero forced quest pinned
     t += 200;
     world.handleMessage(hero.id, { type: 'tutorial_skip' }, t);
     expect(hero.zoneId).toBe('valenhold');
@@ -795,8 +851,8 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.toolBelt?.fish_net).toBeUndefined();
     expect(hero.toolBelt?.axe).toBeUndefined();
     expect(hero.inventory.some((i) => STARFALL_PRACTICE_TOOL_IDS.has(i.templateId))).toBe(false);
-    expect(getQuestStatus(hero, 'quest_msq_01_valenhold_call')).toBe('in_progress');
-    expect(hero.pinnedQuestId).toBe('quest_msq_01_valenhold_call');
+    expect(getQuestStatus(hero, 'quest_msq_01_valenhold_call')).toBe('not_started');
+    expect(hero.pinnedQuestId).toBeNull();
   });
 
   it('allows stowing a tool from weapon hand directly onto Tool Belt and auto-satisfies pre-belted / pre-bound stages without soft-locks', async () => {
@@ -829,82 +885,20 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.quests.quest_tut_03_grove_survival.stage).toBe(1);
   });
 
-  it('completes the optional Welcome to Valenhold side quest across all 4 Valenhold landmarks for +1 QP', async () => {
+  it('retires the legacy Welcome to Valenhold tour quest off QUEST_LIST and Lyra dialogue for open Valenhold arrival', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.25);
-    const hero = await world.addPlayer('TourHero', 'wizard', () => {}, { startOnTutorial: true, skipTutorial: true });
+    const hero = await world.addPlayer('OpenArrivalHero', 'wizard', () => {}, { startOnTutorial: true, skipTutorial: true });
     expect(hero.zoneId).toBe('valenhold');
     expect(hero.tutorial?.completed).toBe(true);
+    expect(isQuestRetired('quest_valenhold_grand_tour')).toBe(true);
+    expect(QUEST_LIST.some((q) => q.id === 'quest_valenhold_grand_tour')).toBe(false);
 
-    const qpBefore = getPlayerQuestPoints(hero).earned;
-    const goldBefore = hero.gold;
-    const vh = OVERWORLD_BLUEPRINTS.valenhold.map;
-    const lyraPlaza = vh.npcs.find((n) => n.id === 'npc_pq')!;
-    let t = 2000;
-
-    // Accept optional Welcome to Valenhold at Lyra the Gatekeeper
-    hero.x = lyraPlaza.x;
-    hero.y = lyraPlaza.y + 1;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_pq', action: 'accept_quest', questId: 'quest_valenhold_grand_tour' },
-      t
-    );
-    expect(getQuestStatus(hero, 'quest_valenhold_grand_tour')).toBe('in_progress');
-
-    const visitLandmark = (interiorId: string, npcId: string) => {
-      const door = vh.portals.find((p) => p.targetZoneId === interiorId)!;
-      hero.x = door.x;
-      hero.y = door.y;
-      t += 900;
-      world.handleMessage(hero.id, { type: 'use_portal', portalId: door.id }, t);
-      expect(hero.zoneId).toBe(interiorId);
-
-      const npc = INTERIOR_BLUEPRINTS[interiorId]!.map.npcs.find((n) => n.id === npcId)!;
-      hero.x = npc.x;
-      hero.y = npc.y + 1;
-      t += 150;
-      world.handleMessage(
-        hero.id,
-        { type: 'quest_dialogue_action', npcId, action: 'advance_quest', questId: 'quest_valenhold_grand_tour' },
-        t
-      );
-
-      const exit = INTERIOR_BLUEPRINTS[interiorId]!.map.portals[0];
-      hero.x = exit.x;
-      hero.y = exit.y;
-      t += 900;
-      world.handleMessage(hero.id, { type: 'use_portal', portalId: exit.id }, t);
-      expect(hero.zoneId).toBe('valenhold');
-    };
-
-    visitLandmark('valenhold_pet_sanctuary', 'npc_pet_keeper');
-    visitLandmark('valenhold_library', 'npc_librarian');
-
-    // Stage 2: Check Valenhold Quest Board in plaza (auto-advances on interact_npc!)
-    const questBoard = vh.npcs.find((n) => n.id === 'board_valenhold')!;
-    hero.x = questBoard.x;
-    hero.y = questBoard.y + 1;
-    t += 150;
-    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'board_valenhold' }, t);
-
-    // Stage 3: Visit Wizard Class Hall Master (Archmage Selene)
-    visitLandmark('valenhold_wizard_tower', 'npc_instructor_wizard');
-
-    // Return to Lyra the Gatekeeper to finish Valenhold Landmarks Tour
-    hero.x = lyraPlaza.x;
-    hero.y = lyraPlaza.y + 1;
-    t += 150;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_pq', action: 'advance_quest', questId: 'quest_valenhold_grand_tour' },
-      t
-    );
-
-    expect(getQuestStatus(hero, 'quest_valenhold_grand_tour')).toBe('completed');
-    expect(getPlayerQuestPoints(hero).earned).toBe(qpBefore + 1);
-    expect(hero.gold).toBe(goldBefore + 150);
-    expect(hero.inventory.some((i) => i.templateId === 'starlight_stone' && i.quantity >= 2)).toBe(true);
+    // Lyra the Gatekeeper does not clutter Valenhold arrival with the retired tour quest
+    const lyraPlaza = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_pq')!;
+    const lyraDlg = buildNpcDialogue(hero, lyraPlaza);
+    expect(lyraDlg?.choices.some((c) => c.questId === 'quest_valenhold_grand_tour') ?? false).toBe(false);
+    expect(getPlayerQuestPoints(hero).earned).toBe(0);
   });
 
   it('prevents Starfall Ch. 4 oak soft-traps, lets Lv. 1 skippers forge & equip Orin starter bronze gear, and emits zero stale Skip prompts', async () => {

@@ -1911,9 +1911,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(knight.hp).toBe(hpBeforeRegen + 10);
   });
 
-  it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(35);
-    expect(TOTAL_QUEST_POINTS).toBe(73);
+  it('supports OSRS-style red/yellow/green quests, unlocked standard skilling tools, and the sealed Starlight Cove zone quest', async () => {
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(30);
+    expect(TOTAL_QUEST_POINTS).toBeGreaterThanOrEqual(40);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -1925,34 +1925,27 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.combat.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/57 QP, and Fishing Poles / Axes are locked from purchase!
+    // 1. Standard starter fishing poles & axes are freely available (no retired tutorial-repeat gates),
+    //    while Starlight Cove remains genuinely sealed behind Sister Elara's "Lantern of Starlight Cove" quest!
     expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: TOTAL_QUEST_POINTS, completedCount: 0, inProgressCount: 0 });
-    expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
-    expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
-    expect(hasQuestUnlock(hero, 'fishing_poles')).toBe(false);
-    expect(hasQuestUnlock(hero, 'woodcutting_axes')).toBe(false);
+    expect(hasQuestUnlock(hero, 'fishing_poles')).toBe(true);
+    expect(hasQuestUnlock(hero, 'woodcutting_axes')).toBe(true);
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(false);
-    expect(getNpcQuestMarker(hero, 'npc_angler')).toBe('available');
-    expect(getNpcQuestMarker(hero, 'npc_woodsman')).toBe('available');
-    expect(getNpcQuestMarker({ ...hero, level: 4 }, 'npc_healer')).toBeNull(); // Starlight Cove & Lv.7 Catacombs prereqs not yet met!
 
-    // Attempting to buy a Fishing Pole or Axe before completing quests is blocked!
+    // Buying standard Fishing Pole & Iron Hatchet succeeds directly at town shops!
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'buy_item', templateId: 'wooden_fishing_pole' }, 1000);
     world.handleMessage(hero.id, { type: 'buy_item', templateId: 'iron_hatchet' }, 1050);
-    expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(false);
-    expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(false);
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Line & Lure'))).toBe(true);
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes("Woodsman's Edge"))).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(true);
 
-    // 2. QUEST 1: "Line & Lure" — Enter Mirrorlake Shores, verify Starlight Cove portal is sealed, accept at Old Barnaby!
+    // 2. Sealed Starlight Cove portal in Mirrorlake Shores blocks entry prior to Lantern of Starlight Cove!
     hero.x = 1;
     hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 1100);
     expect(hero.zoneId).toBe('mirrorlake');
 
-    // Sealed Starlight Cove portal blocks entry prior to Quest 3
     hero.x = 8;
     hero.y = 15;
     msgs.length = 0;
@@ -1960,169 +1953,19 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.zoneId).toBe('mirrorlake');
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Lantern of Starlight Cove'))).toBe(true);
 
-    // Talk to Old Barnaby -> receives npc_dialogue with accept_quest for Line & Lure
-    hero.x = 24;
-    hero.y = 10;
-    msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_angler' }, 1200);
-    const barnabyDlg = msgs.find((m) => m.type === 'npc_dialogue');
-    expect(barnabyDlg && barnabyDlg.type === 'npc_dialogue').toBe(true);
-    if (barnabyDlg && barnabyDlg.type === 'npc_dialogue') {
-      expect(barnabyDlg.payload.choices.some((c) => c.action === 'accept_quest' && c.questId === 'quest_line_and_lure')).toBe(true);
-    }
-
-    // Accept Line & Lure -> turns yellow ('in_progress'), stage 0
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_angler', action: 'accept_quest', questId: 'quest_line_and_lure' },
-      1250
-    );
-    expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('in_progress');
-    expect(hero.quests?.quest_line_and_lure?.stage).toBe(0);
-
-    // Head to Whispering Meadows & defeat 12 Emerald Slimes -> auto-advances to stage 1 (talk to Bram)
+    // 3. Meet prerequisites (Fishing Lv.5, Woodcutting Lv.5, Silent Bell) & accept "Lantern of Starlight Cove" from Sister Elara!
+    hero.skills.fishing.level = 5;
+    hero.skills.woodcutting.level = 5;
+    hero.quests = {
+      ...(hero.quests ?? {}),
+      quest_osrs_silent_bell: { status: 'completed', stage: 4 }
+    };
+    let now = 1300;
     hero.x = 30;
     hero.y = 10;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 1300);
-    hero.x = 42;
-    hero.y = 15;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1350);
-    expect(hero.zoneId).toBe('meadows');
-
-    const meadowsZone = (
-      world as unknown as {
-        zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number }> }>;
-      }
-    ).zones.get('meadows')!;
-    let now = 2000;
-    let safety = 0;
-    while ((hero.quests?.quest_line_and_lure?.stage ?? 0) === 0 && safety++ < 30) {
-      let slime = Array.from(meadowsZone.monsters.values()).find((m) => m.templateId === 'emerald_slime' && m.hp > 0);
-      if (!slime) {
-        now += 15_000;
-        world.tick(now);
-        slime = Array.from(meadowsZone.monsters.values()).find((m) => m.templateId === 'emerald_slime' && m.hp > 0);
-      }
-      if (!slime) break;
-      slime.hp = 1;
-      hero.x = slime.x + 1;
-      hero.y = slime.y;
-      world.handleMessage(hero.id, { type: 'target', monsterId: slime.id, hold: true }, now);
-      now += 1100;
-      world.tick(now);
-      world.handleMessage(hero.id, { type: 'attack_release' }, now + 10);
-    }
-    expect(hero.quests?.quest_line_and_lure?.stage).toBe(1);
-    expect(getNpcQuestMarker(hero, 'npc_merchant')).toBe('turnin');
-
-    // Return to Valenhold, talk to Bram -> advances stage 1 -> 2
-    hero.x = 1;
-    hero.y = 22;
-    now += 200;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, now);
-    hero.x = 30;
-    hero.y = 22;
-    now += 100;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_line_and_lure' },
-      now
-    );
-    expect(hero.quests?.quest_line_and_lure?.stage).toBe(2);
-    expect(getNpcQuestMarker(hero, 'npc_angler')).toBe('turnin');
-
-    // Return to Old Barnaby -> completes Line & Lure! Green status + Ash Fishing Pole + fishing_poles unlock!
-    hero.x = 1;
-    hero.y = 15;
-    now += 100;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, now);
-    hero.x = 24;
-    hero.y = 10;
-    msgs.length = 0;
-    now += 100;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_angler', action: 'advance_quest', questId: 'quest_line_and_lure' },
-      now
-    );
-    expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('completed');
-    expect(hasQuestUnlock(hero, 'fishing_poles')).toBe(true);
-    expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(true);
-    expect(msgs.some((m) => m.type === 'quest_complete' && m.event.questId === 'quest_line_and_lure')).toBe(true);
-
-    // Buying upgraded Riverwood Rod now succeeds!
-    world.handleMessage(hero.id, { type: 'buy_item', templateId: 'riverwood_rod' }, now + 50);
-    expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
-
-    // 3. QUEST 2: "The Woodsman's Edge" — Accept at Forester Rowan -> Orin -> Deliver 6 Spider Silk Spools -> Rowan!
-    hero.x = 30;
-    hero.y = 10;
-    now += 100;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, now);
     expect(hero.zoneId).toBe('valenhold');
-    hero.x = 34;
-    hero.y = 1;
-    now += 100;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
-    expect(hero.zoneId).toBe('whisperwood');
-    hero.x = 28;
-    hero.y = 15;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_woodsman', action: 'accept_quest', questId: 'quest_woodsmans_edge' },
-      now + 50
-    );
-    expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('in_progress');
-    expect(getNpcQuestMarker(hero, 'npc_blacksmith')).toBe('turnin');
-
-    // Talk to Orin inside Orin's Smithy (Forge) (stage 0 -> 1)
-    hero.x = 26;
-    hero.y = 30;
-    now += 900;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
-    hero.x = 14;
-    hero.y = 6;
-    now += 900;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_forge' }, now);
-    expect(hero.zoneId).toBe('valenhold_forge');
-    hero.x = 6;
-    hero.y = 5;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_blacksmith', action: 'advance_quest', questId: 'quest_woodsmans_edge' },
-      now + 50
-    );
-    expect(hero.quests?.quest_woodsmans_edge?.stage).toBe(1);
-    const forgeExit = INTERIOR_BLUEPRINTS.valenhold_forge.map.portals[0];
-    hero.x = forgeExit.x;
-    hero.y = forgeExit.y;
-    now += 900;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: forgeExit.id }, now);
-    expect(hero.zoneId).toBe('valenhold');
-
-    // Gather 6 Spider Silk Spools from Briarwood Spiders and return to Forester Rowan!
-    hero.inventory.push(createItemInstance('spider_silk_spool', { id: 'quest_silk', quantity: 6 }));
-    hero.x = 34;
-    hero.y = 1;
-    now += 200;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
-    hero.x = 28;
-    hero.y = 15;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_woodsman', action: 'advance_quest', questId: 'quest_woodsmans_edge' },
-      now + 50
-    );
-    expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('completed');
-    expect(hasQuestUnlock(hero, 'woodcutting_axes')).toBe(true);
-    expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(true);
-
-    // 4. QUEST 3: "Lantern of Starlight Cove" — Sister Elara now shows '!' available because both prereqs are met!
     expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('available');
-    hero.x = 26;
-    hero.y = 30;
-    now += 200;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
     hero.x = 31;
     hero.y = 7;
     world.handleMessage(
@@ -2175,7 +2018,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.quests?.quest_starlight_cove?.stage).toBe(3);
     expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('turnin');
 
-    // Stage 3: Deliver Grilled Silver Perch to Sister Elara -> unlocks Starlight Cove & awards 4/4 Quest Points!
+    // Stage 3: Deliver Grilled Silver Perch to Sister Elara -> unlocks Starlight Cove & awards +2 Quest Points (3 total with Silent Bell)!
     hero.x = 26;
     hero.y = 30;
     now += 200;
@@ -2192,7 +2035,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getPlayerQuestPoints(hero)).toMatchObject({
       earned: 4,
       total: TOTAL_QUEST_POINTS,
-      completedCount: 3,
+      completedCount: 2,
       totalCount: QUEST_LIST.filter((q) => !q.isTutorialQuest && !q.isGrindHunt).length
     });
 
@@ -2729,7 +2572,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(wizard.buffs.some((b) => b.id === 'slayer_rush' && b.moveSpeedBonus === 0.2)).toBe(true);
   });
 
-  it('supports Ironpeak Quarry Mining, Furnace & Anvil Smithing, Quest #4 Pick & Spark, and the OSRS Cooking Burn Mastery curve', async () => {
+  it('supports Ironpeak Quarry Mining, Furnace & Anvil Smithing, unlocked Pickaxes, and the OSRS Cooking Burn Mastery curve', async () => {
     // 1. Ironpeak Quarry is a peaceful safe gathering zone with 0 monsters, 10 ore veins, anvil, and Master Miner Torin
     const ipMap = OVERWORLD_BLUEPRINTS.ironpeak;
     expect(ipMap.map.isSafeZone).toBe(true);
@@ -2748,60 +2591,18 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.level = 10;
     hero.gold = 500;
 
-    // 2. Pickaxes are locked behind Quest #4 ("Pick & Spark")!
+    // 2. Standard starter Pickaxes are freely purchasable (retired tutorial-repeat gate removed in Pass 1A!)
+    expect(hasQuestUnlock(hero, 'mining_picks')).toBe(true);
     world.handleMessage(hero.id, { type: 'buy_item', templateId: 'bronze_pickaxe' }, 1000);
-    expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(false);
-    expect(hasQuestUnlock(hero, 'mining_picks')).toBe(false);
+    expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(true);
 
-    // 3. Travel to Ironpeak Quarry, accept Quest #4 ("Pick & Spark") from Master Miner Torin
+    // 3. Travel to Ironpeak Quarry
     const toIronpeak = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_to_ironpeak')!;
     expect(toIronpeak).toBeTruthy();
     hero.x = toIronpeak.x;
     hero.y = toIronpeak.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: toIronpeak.id }, 1100);
     expect(hero.zoneId).toBe('ironpeak');
-
-    const torin = ipMap.map.npcs.find((n) => n.id === 'npc_miner')!;
-    hero.x = torin.x;
-    hero.y = torin.y + 1;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_miner', action: 'accept_quest', questId: 'quest_pick_and_spark' },
-      1200
-    );
-    expect(getQuestStatus(hero, 'quest_pick_and_spark')).toBe('in_progress');
-
-    // Stage 1: Talk to Orin the Forgemaster inside Orin's Smithy (Forge)
-    hero.zoneId = 'valenhold_forge';
-    const orin = INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
-    hero.x = orin.x;
-    hero.y = orin.y + 1;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_blacksmith', action: 'advance_quest', questId: 'quest_pick_and_spark' },
-      1300
-    );
-
-    // Stage 2: Gather 5 Timberwolf Pelts in Briarwood Thicket and deliver to Master Miner Torin!
-    hero.zoneId = 'briarwood_thicket';
-    const briarwoodZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('briarwood_thicket')!;
-    const wolves = Array.from(briarwoodZone.monsters.values()).filter((m) => m.templateId === 'timber_wolf');
-    expect(wolves.length).toBeGreaterThanOrEqual(2);
-    hero.inventory.push(createItemInstance('timberwolf_pelt', { id: 'quest_pelts', quantity: 5 }));
-
-    // Return to Master Miner Torin in Ironpeak -> deliver 5 Timberwolf Pelts & receive Bronze Pickaxe + 'mining_picks' unlock!
-    hero.zoneId = 'ironpeak';
-    hero.x = torin.x;
-    hero.y = torin.y + 1;
-    world.handleMessage(
-      hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_miner', action: 'advance_quest', questId: 'quest_pick_and_spark' },
-      5200
-    );
-    expect(getQuestStatus(hero, 'quest_pick_and_spark')).toBe('completed');
-    expect(hasQuestUnlock(hero, 'mining_picks')).toBe(true);
-    expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(true);
-    expect(getPlayerQuestPoints(hero).earned).toBe(1);
 
     // 4. Equip Bronze Pickaxe and mine a Copper Seam with sweet-spot strike -> yields Copper Ore, Mining XP, diaryStats & Collection Log!
     const pickItem = hero.inventory.find((i) => i.templateId === 'bronze_pickaxe')!;
@@ -2903,8 +2704,17 @@ describe('Lutik MMORPG Core Systems', () => {
     const hero = await world.addPlayer('DiaryHero', 'knight', (m) => msgs.push(m));
     hero.level = 6;
     hero.quests = {
-      quest_line_and_lure: { status: 'completed', stage: 3 },
-      quest_pick_and_spark: { status: 'completed', stage: 3 }
+      quest_osrs_missing_grain_ledger: { status: 'completed', stage: 4 },
+      quest_osrs_whispers_in_stacks: { status: 'completed', stage: 4 }
+    };
+    hero.townBoard = {
+      dateKey: '2026-12-30',
+      activeContracts: [],
+      claimedIds: [],
+      completedLocalIds: ['vh_req_east_gate_slimes', 'vh_req_hilda_wheat', 'ip_req_copper_quota', 'ip_req_iron_ingots'],
+      completedToday: 0,
+      dailyChestClaimed: false,
+      streak: 0
     };
     hero.diaryStats = {
       fishCaught: 0,
@@ -3462,30 +3272,30 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.some((i) => i.id === junkLocked.id)).toBe(false);
 
     // 3. Pinned Mini Quest Tracker (reject unstarted, auto-pin on accept, toggle unpin/pin)
-    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_line_and_lure' }, 1250);
+    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_osrs_missing_grain_ledger' }, 1250);
     expect(hero.pinnedQuestId ?? null).toBeNull();
 
-    const toMirrorlake = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'mirrorlake')!;
-    hero.x = toMirrorlake.x;
-    hero.y = toMirrorlake.y;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: toMirrorlake.id }, 1280);
-    expect(hero.zoneId).toBe('mirrorlake');
+    const toBakery = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'valenhold_bakery')!;
+    hero.x = toBakery.x;
+    hero.y = toBakery.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toBakery.id }, 1280);
+    expect(hero.zoneId).toBe('valenhold_bakery');
 
-    const angler = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
-    hero.x = angler.x;
-    hero.y = angler.y + 1;
+    const hilda = INTERIOR_BLUEPRINTS.valenhold_bakery.map.npcs.find((n) => n.id === 'npc_baker_hilda')!;
+    hero.x = hilda.x;
+    hero.y = hilda.y + 1;
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_angler', action: 'accept_quest', questId: 'quest_line_and_lure' },
+      { type: 'quest_dialogue_action', npcId: 'npc_baker_hilda', action: 'accept_quest', questId: 'quest_osrs_missing_grain_ledger' },
       1300
     );
-    expect(hero.pinnedQuestId).toBe('quest_line_and_lure');
+    expect(hero.pinnedQuestId).toBe('quest_osrs_missing_grain_ledger');
 
-    // Toggle unpin -> null, toggle pin again -> quest_line_and_lure
-    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_line_and_lure' }, 1350);
+    // Toggle unpin -> null, toggle pin again -> quest_osrs_missing_grain_ledger
+    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_osrs_missing_grain_ledger' }, 1350);
     expect(hero.pinnedQuestId).toBeNull();
-    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_line_and_lure' }, 1400);
-    expect(hero.pinnedQuestId).toBe('quest_line_and_lure');
+    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_osrs_missing_grain_ledger' }, 1400);
+    expect(hero.pinnedQuestId).toBe('quest_osrs_missing_grain_ledger');
 
     // 4. Collectible Damage Skins (unlock gating & equipping)
     expect(isDamageSkinUnlocked(hero, 'classic')).toBe(true);
@@ -3991,6 +3801,15 @@ describe('Lutik MMORPG Core Systems', () => {
     // 5. Claiming Mirror Lake Diary automatically unlocks Starlight Reef Turtle (+35% speed)
     hero.skills.fishing.level = 10;
     hero.diaryStats = { ...(hero.diaryStats ?? {}), fishCaught: 20, foodsCooked: 10 };
+    hero.townBoard = {
+      dateKey: '2026-12-30',
+      activeContracts: [],
+      claimedIds: [],
+      completedLocalIds: ['ml_req_perch_crates', 'ml_req_trout_crates'],
+      completedToday: 0,
+      dailyChestClaimed: false,
+      streak: 0
+    };
     world.handleMessage(hero.id, { type: 'claim_diary', diaryId: 'diary_mirrorlake' }, 2500);
     expect(hero.ownedMounts).toContain('reef_turtle');
     world.handleMessage(hero.id, { type: 'mount_toggle', mountId: 'reef_turtle' }, 2600);
@@ -7806,8 +7625,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.tutorial?.skipped).toBe(false);
     expect(ranger.gold).toBe(goldBefore + 60);
     expect(ranger.xp).toBeGreaterThanOrEqual(xpBefore + 100);
-    expect(ranger.quests?.['quest_msq_01_valenhold_call']?.status).toBe('in_progress');
-    expect(ranger.pinnedQuestId).toBe('quest_msq_01_valenhold_call');
+    expect(ranger.quests?.['quest_msq_01_valenhold_call']).toBeUndefined();
+    expect(ranger.pinnedQuestId).toBeNull();
     expect((ranger.discoveredZones ?? []).includes('valenhold')).toBe(true);
     expect((ranger.discoveredZones ?? []).some((z) => isTutorialZoneId(z))).toBe(false);
 
@@ -7848,7 +7667,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(wizard.zoneId).toBe('valenhold');
     expect(wizard.tutorial?.completed).toBe(true);
     expect(wizard.tutorial?.skipped).toBe(true);
-    expect(wizard.quests?.['quest_msq_01_valenhold_call']?.status).toBe('in_progress');
+    expect(wizard.quests?.['quest_msq_01_valenhold_call']).toBeUndefined();
 
     // Creation-time skip: Knight with skipTutorial: true spawns straight into Valenhold Haven
     const skippedKnight = await world.addPlayer('VeteranK', 'knight', () => {}, {

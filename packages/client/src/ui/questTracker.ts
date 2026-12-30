@@ -4,7 +4,11 @@ import {
   findActiveTownBoardContract,
   getQuestProgress,
   getStageProgressCounts,
+  getStarfallUnifiedProgress,
+  getTownBoardContractEffectiveProgress,
   getTrackedQuestIds,
+  isQuestRetired,
+  isTownBoardContractReady,
   ITEM_TEMPLATES,
   MAX_TRACKED_QUESTS,
   MONSTER_TEMPLATES,
@@ -72,7 +76,6 @@ function formatBoardMonsterTarget(tpl: TownBoardContractTemplate): string {
     .filter((n): n is string => Boolean(n));
   if (names.length === 0) return tpl.areaHint;
   if (names.length === 1) return `Slay ${pluralizeSimple(names[0])}`;
-  // Combine shared suffix cleanly: e.g. "Emerald Slime" + "Crystal Slime" -> "Slay Emerald / Crystal Slimes"
   const parts0 = names[0].split(' ');
   const parts1 = names[1].split(' ');
   const last0 = parts0[parts0.length - 1];
@@ -111,6 +114,15 @@ function resolveBoardContractVisual(tpl: TownBoardContractTemplate): {
         objectiveText: `Collect ${trophyLabel}`
       };
     }
+    case 'deliver_items': {
+      const first = tpl.consumeItems?.[0];
+      const itemName = first ? ITEM_TEMPLATES[first.templateId]?.name ?? first.templateId : 'Supplies';
+      return {
+        category: 'drop',
+        iconKey: 'crate',
+        objectiveText: `Deliver ${itemName}`
+      };
+    }
     case 'gather_fish':
       return {
         category: 'gather',
@@ -141,6 +153,24 @@ function resolveBoardContractVisual(tpl: TownBoardContractTemplate): {
         iconKey: 'node_rune',
         objectiveText: formatBoardItemTarget(tpl, 'Siphon')
       };
+    case 'farm_harvest':
+      return {
+        category: 'gather',
+        iconKey: 'node_herb',
+        objectiveText: formatBoardItemTarget(tpl, 'Harvest')
+      };
+    case 'ranch_collect':
+      return {
+        category: 'gather',
+        iconKey: 'trophy',
+        objectiveText: formatBoardItemTarget(tpl, 'Collect')
+      };
+    case 'wayfare_lap':
+      return {
+        category: 'gather',
+        iconKey: 'compass',
+        objectiveText: 'Run Wayfaring Laps'
+      };
     case 'cook_recipe':
       return {
         category: 'craft',
@@ -152,6 +182,18 @@ function resolveBoardContractVisual(tpl: TownBoardContractTemplate): {
         category: 'craft',
         iconKey: 'node_anvil',
         objectiveText: formatBoardItemTarget(tpl, 'Smith')
+      };
+    case 'fletch_recipe':
+      return {
+        category: 'craft',
+        iconKey: 'node_axe',
+        objectiveText: formatBoardItemTarget(tpl, 'Fletch')
+      };
+    case 'craft_recipe':
+      return {
+        category: 'craft',
+        iconKey: 'node_anvil',
+        objectiveText: formatBoardItemTarget(tpl, 'Craft')
       };
     case 'brew_elixir':
       return {
@@ -212,18 +254,19 @@ export function buildTrackedHudEntries(player: PlayerState, nowMs = Date.now()):
       if (!tpl) continue;
       const board = TOWN_QUEST_BOARDS[active.boardId];
       const visual = resolveBoardContractVisual(tpl);
-      const current = Math.max(0, Math.min(active.target, active.progress));
       const target = Math.max(1, active.target);
-      const isReady = current >= target;
+      const current = Math.max(0, Math.min(target, getTownBoardContractEffectiveProgress(player, active)));
+      const isReady = isTownBoardContractReady(player, active);
       const progressPct = Math.min(100, Math.round((current / target) * 100));
+      const isLocal = Boolean(active.isLocalRequest || tpl.isLocalRequest);
       entries.push({
         trackId,
         source: 'board',
         category: visual.category,
         iconKey: visual.iconKey,
-        badgeText: 'DAILY',
+        badgeText: isLocal ? 'LOCAL' : 'DAILY',
         title: tpl.title,
-        objectiveText: isReady ? `Claim · ${board?.townName ?? 'Quest Board'}` : visual.objectiveText,
+        objectiveText: isReady ? `Turn in · ${board?.townName ?? 'Task Board'}` : visual.objectiveText,
         current,
         target,
         countText: isReady ? `${current}/${target} ✓` : `${current}/${target}`,
@@ -254,7 +297,7 @@ export function buildTrackedHudEntries(player: PlayerState, nowMs = Date.now()):
         iconKey,
         badgeText: 'BOUNTY',
         title: task.title,
-        objectiveText: isReady ? 'Claim in Bounties' : resolveBountyObjectiveText(task.metric, task.description),
+        objectiveText: isReady ? 'Claim in Tasks' : resolveBountyObjectiveText(task.metric, task.description),
         current,
         target,
         countText: isReady ? `${current}/${target} ✓` : `${current}/${target}`,
@@ -291,16 +334,20 @@ export function buildTrackedHudEntries(player: PlayerState, nowMs = Date.now()):
       continue;
     }
 
-    // Standard Quest (Story, Tutorial Trial, Side Quest, Regional Hunt Warrant)
+    // Standard Quest (Tutorial Awakening or optional pinned Quest Helper)
     const quest = QUEST_DEFINITIONS[parsed.questId];
-    if (!quest) continue;
+    if (!quest || isQuestRetired(quest.id)) continue;
     const rec = getQuestProgress(player, quest.id);
     const showInProgress = rec.status === 'in_progress';
     const showNextStory = rec.status === 'not_started' && quest.storyLine === 'main';
     if (!showInProgress && !showNextStory) continue;
 
+    const isTutorial = Boolean(quest.isTutorialQuest);
     const isMainStory = quest.storyLine === 'main';
-    const titleText = quest.name.replace(/^(?:Starfall\s+)?Ch\.\s*\d+:\s*/i, '');
+    const sfUnified = isTutorial ? getStarfallUnifiedProgress(player) : null;
+    const titleText = isTutorial
+      ? sfUnified?.name ?? 'Starfall Awakening'
+      : quest.name.replace(/^(?:Starfall\s+)?Ch\.\s*\d+(?:\.\d+)?:\s*/i, '');
     let objText = quest.shortSummary;
     let current: number | null = null;
     let target: number | null = null;
@@ -342,7 +389,14 @@ export function buildTrackedHudEntries(player: PlayerState, nowMs = Date.now()):
             iconKey = 'node_pickaxe';
             break;
           case 'smith_recipe':
-            objText = `Smith ${obj.targetName}`;
+            objText =
+              activeStage.id === 'forge_bronze_weapon'
+                ? player.classId === 'ranger'
+                  ? 'Fletch Cured Oak Shortbow'
+                  : player.classId === 'wizard'
+                    ? 'Craft Runed Oak Staff'
+                    : 'Forge Bronze Shortsword'
+                : `Smith ${obj.targetName}`;
             category = 'craft';
             iconKey = 'node_anvil';
             break;
@@ -365,6 +419,24 @@ export function buildTrackedHudEntries(player: PlayerState, nowMs = Date.now()):
             objText = `Siphon ${obj.targetName}`;
             category = 'gather';
             iconKey = 'node_rune';
+            break;
+          case 'board_accept':
+            objText = 'Accept a Harbor Task';
+            category = 'quest';
+            iconKey = 'npc_quest_board';
+            break;
+          case 'board_claim':
+            objText = 'Turn in Harbor Task';
+            category = 'quest';
+            iconKey = 'npc_quest_board';
+            break;
+          case 'sell_item_shop':
+            objText = 'Sell salvage to Maren';
+            category = 'quest';
+            break;
+          case 'buy_item_shop':
+            objText = 'Buy a supply from Maren';
+            category = 'quest';
             break;
           case 'equip_item':
             objText = `Equip ${obj.targetName}`;
@@ -471,7 +543,9 @@ export function buildTrackedHudEntries(player: PlayerState, nowMs = Date.now()):
       source: 'quest',
       category,
       iconKey,
-      badgeText: isMainStory ? 'MSQ' : quest.isGrindHunt ? 'HUNT' : '',
+      badgeText: isTutorial
+        ? `${Math.min(sfUnified?.totalChapters ?? 6, (sfUnified?.completedChapters ?? 0) + 1)}/${sfUnified?.totalChapters ?? 6}`
+        : 'QUEST',
       title: titleText,
       objectiveText: objText,
       current,
@@ -497,6 +571,9 @@ export function renderTrackedHudHtml(
   const { collapsed, bumpedIds } = options;
   const readyCount = entries.filter((e) => e.isReady).length;
   const multi = entries.length > 1;
+  const hasOnlyTutorialQuest =
+    entries.length === 1 && entries[0].source === 'quest' && entries[0].title === 'Starfall Awakening';
+  const headerLabel = hasOnlyTutorialQuest ? 'Starfall' : 'Tasks';
 
   const headerHtml = `
     <div class="pq-header">
@@ -505,11 +582,11 @@ export function renderTrackedHudHtml(
         class="pq-header-toggle"
         data-pq-toggle-collapse="1"
         aria-expanded="${collapsed ? 'false' : 'true'}"
-        title="${collapsed ? 'Expand Quest Tracker' : 'Collapse Quest Tracker'}"
+        title="${collapsed ? 'Expand Task Tracker' : 'Collapse Task Tracker'}"
       >
         <span class="pq-header-left">
           ${safePixelIconHtml('scroll', 'px-icon-xs pq-header-icon')}
-          <span class="pq-header-label">Tracker</span>
+          <span class="pq-header-label">${headerLabel}</span>
           <span class="pq-slot-pill">${entries.length}/${MAX_TRACKED_QUESTS}</span>
           ${readyCount > 0 ? `<span class="pq-ready-pill">${readyCount} ✓</span>` : ''}
         </span>

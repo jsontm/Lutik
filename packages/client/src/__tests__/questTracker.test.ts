@@ -83,7 +83,7 @@ describe('Multi-Quest & Daily HUD Tracker (Client View Model & Compass)', () => 
     expect(entries[1].category).toBe('drop');
     expect(entries[1].isReady).toBe(true);
     expect(entries[1].countText).toBe('5/5 ✓');
-    expect(entries[1].objectiveText).toContain('Claim');
+    expect(entries[1].objectiveText).toContain('Turn in');
 
     // 3. Active Slayer task
     expect(entries[2].category).toBe('slayer');

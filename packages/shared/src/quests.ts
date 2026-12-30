@@ -19,6 +19,7 @@ import type {
   PlayerState,
   QuestCategory,
   QuestDifficulty,
+  QuestLength,
   QuestProgressRecord,
   QuestStatus,
   QuestUnlockId
@@ -260,6 +261,16 @@ export type QuestStageObjective =
         consumeItem?: boolean;
       }>;
       targetName: string;
+    }
+  | {
+      kind: 'board_accept';
+      boardId?: string;
+      targetName: string;
+    }
+  | {
+      kind: 'board_claim';
+      boardId?: string;
+      targetName: string;
     };
 
 export interface QuestStageDef {
@@ -301,6 +312,8 @@ export interface QuestDefinition {
   order: number;
   name: string;
   difficulty: QuestDifficulty;
+  length?: QuestLength;
+  regionLabel?: string;
   category: QuestCategory;
   storyLine?: 'main' | 'side';
   chapterLabel?: string;
@@ -705,30 +718,29 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
 
   quest_msq_03_forge_and_fang: {
     id: 'quest_msq_03_forge_and_fang',
-    order: 0.3,
-    name: 'Ch. 3: Tempered Steel & Briar Fangs',
+    order: 3.3,
+    name: 'Tempered Steel & Briar Fangs',
     difficulty: 'novice',
-    category: 'story',
-    storyLine: 'main',
-    chapterLabel: 'Ch. 3',
-    nextQuestId: 'quest_first_job_trial',
+    length: 'medium',
+    regionLabel: 'Heartland Valleys • Era 1',
+    category: 'combat',
+    storyLine: 'side',
     questPoints: 2,
     shortSummary:
-      'Temper a piece of gear at Orin’s Starlight Forge, push past Whispering Meadows into Briarwood Thicket, slay 25 beasts, and report to Vex the Slayer Master.',
+      'Temper a piece of gear at Orin’s Starlight Forge, push past Whispering Meadows into Briarwood Thicket, survive 25 thicket beasts, and report to Vex the Slayer Master.',
     startNpcId: 'npc_blacksmith',
     startNpcName: 'Orin the Forgemaster',
     startZoneId: 'valenhold_forge',
     startLocationHint: "Valenhold Haven — Orin's Smithy (Forge)",
     startHint:
-      "Speak to Orin the Forgemaster inside Orin's Smithy after completing Ch. 2: Tools of the Realm (Lv. 6+).",
+      "Speak to Orin the Forgemaster inside Orin's Smithy at Level 6+.",
     requirements: {
-      minLevel: 6,
-      completedQuests: ['quest_msq_02_tools_of_trade']
+      minLevel: 6
     },
     acceptDialogue: {
       greeting:
         'Whispering Meadows is soft turf next to the bramble hollow east of the brook. Timber Wolves and Briar Spiders split cheap iron in two—draw a fresh edge on my anvil first, then put your steel to work across Briarwood Thicket until twenty-five beasts are down.',
-      acceptLabel: 'Begin Main Story: Ch. 3 — Tempered Steel & Briar Fangs',
+      acceptLabel: 'Accept Quest: Tempered Steel & Briar Fangs',
       acceptedReply:
         'Temper any gear piece +1 at my Starlight Forge, then march into Briarwood Thicket and cull 25 beasts before reporting to Vex the Slayer Master.'
     },
@@ -775,9 +787,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_slayer',
-          buttonLabel: '[Ch. 3] Report your Briarwood hunt to Vex',
+          buttonLabel: '[Quest] Report your Briarwood hunt to Vex',
           npcReply:
-            'Twenty-five beasts in the brambles—now THAT is how you break in fresh steel! Take this 60% Weapon Scroll and Starlight Stones. Report to your Class Master at Lv.10 for Ch. 4: First Job Trial, then check in with Lyra at Lv.14 before we storm the Goblin Outpost at Lv.20!'
+            'Twenty-five beasts in the brambles—now THAT is how you break in fresh steel! Take this 60% Weapon Scroll and Starlight Stones. Visit your Class Master at Lv.10 for your First Job Trial, and check in with Lyra once you are ready to brave the Fractured Belfry!'
         }
       }
     ],
@@ -801,30 +813,30 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
 
   quest_msq_04b_belfry_echoes: {
     id: 'quest_msq_04b_belfry_echoes',
-    order: 0.4,
-    name: 'Ch. 4.5: Echoes of the Belfry',
+    order: 3.4,
+    name: 'Echoes of the Belfry',
     difficulty: 'intermediate',
+    length: 'long',
+    regionLabel: 'Heartland Valleys • Era 1',
     category: 'story',
-    storyLine: 'main',
-    chapterLabel: 'Ch. 4.5',
-    nextQuestId: 'quest_msq_04_goblin_front',
+    storyLine: 'side',
     questPoints: 2,
     shortSummary:
-      'Era 1 Climax: trace the violet tremor through Ironpeak Deep Shafts and Blightwood Glade, then conquer the Fractured Belfry Party Quest (Lv. 10–15, solo or party) before marching to Era 2.',
+      'Trace the violet tremor through Ironpeak Deep Shafts and Blightwood Glade, then conquer the Fractured Belfry Party Quest (Lv. 10–15, solo or party).',
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — North Gatehouse',
     startHint:
-      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing Ch. 4: First Job Trial (Lv. 14+).',
+      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing First Job Trial (Lv. 14+).',
     requirements: {
       minLevel: 14,
       completedQuests: ['quest_first_job_trial']
     },
     acceptDialogue: {
       greeting:
-        'Now that you stand sworn in your 1st Job, we can finally trace the violet resonance Orin detected in Torin’s ore! It is stirring cavern beasts inside Ironpeak Deep Shafts, corrupting Blightwood Glade, and rattling the sealed Fractured Belfry clocktower.',
-      acceptLabel: 'Begin Main Story: Ch. 4.5 — Echoes of the Belfry',
+        'Now that you stand sworn in your 1st Job, we can finally trace the violet resonance echoing under the Heartland! It is stirring cavern beasts inside Ironpeak Deep Shafts, corrupting Blightwood Glade, and rattling the sealed Fractured Belfry clocktower.',
+      acceptLabel: 'Accept Quest: Echoes of the Belfry',
       acceptedReply:
         'Clear 8 foes in Ironpeak Deep Shafts, push back 8 monsters in Blightwood Glade, then speak with me to clear the Fractured Belfry Party Quest (solo or party)!'
     },
@@ -873,9 +885,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_pq',
-          buttonLabel: '[Ch. 4.5] Report Fractured Belfry Silenced',
+          buttonLabel: '[Quest] Report Fractured Belfry Silenced',
           npcReply:
-            'The Heartland can finally breathe! Take these Starlight Stones, a 60% Weapon Scroll, and Heartland Feasts—Vex the Slayer Master will need your blade at Lv.20 for Ch. 5: Breaking the Goblin Warband!'
+            'The Heartland can finally breathe! Take these Starlight Stones, a 60% Weapon Scroll, and Heartland Feasts—Vex the Slayer Master will need your blade once you are ready to march south toward the Goblin Outpost at Lv.20!'
         }
       }
     ],
@@ -895,35 +907,34 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ]
     },
     completionSummary:
-      'You steadied Ironpeak Deep Shafts and Blightwood Glade, conquered the Fractured Belfry Party Quest, and paved the way for Era 2!'
+      'You steadied Ironpeak Deep Shafts and Blightwood Glade, conquered the Fractured Belfry Party Quest, and stilled the Heartland tremor!'
   },
 
   quest_msq_04_goblin_front: {
     id: 'quest_msq_04_goblin_front',
-    order: 0.45,
-    name: 'Ch. 5: Breaking the Goblin Warband',
-    difficulty: 'novice',
-    category: 'story',
-    storyLine: 'main',
-    chapterLabel: 'Ch. 5',
-    nextQuestId: 'quest_msq_05_crypt_expedition',
+    order: 3.45,
+    name: 'Breaking the Goblin Warband',
+    difficulty: 'intermediate',
+    length: 'medium',
+    regionLabel: 'Goblin Frontier • Era 2',
+    category: 'combat',
+    storyLine: 'side',
     questPoints: 2,
     shortSummary:
-      'Era 2 Opening: assault the Goblin Outpost south of Briarwood Thicket, defeat 35 Goblin Raiders, and reclaim 6 stolen Valenhold Supply Crates for Bram.',
+      'Assault the Goblin Outpost south of Briarwood Thicket, defeat 35 Goblin Raiders, and reclaim 6 stolen Valenhold Supply Crates for Bram.',
     startNpcId: 'npc_slayer',
     startNpcName: 'Vex the Slayer Master',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
     startHint:
-      'Speak to Vex the Slayer Master in Valenhold Haven after completing Ch. 3 (and Ch. 4 / Ch. 4.5) at Level 20+.',
+      'Speak to Vex the Slayer Master in Valenhold Haven at Level 20+.',
     requirements: {
-      minLevel: 20,
-      completedQuests: ['quest_msq_03_forge_and_fang']
+      minLevel: 20
     },
     acceptDialogue: {
       greeting:
         'Bram’s supply caravans keep getting ambushed along the southern trail. Goblin Footmen and Raiders have built a stockade right past Briarwood Thicket. March into Goblin Outpost, cut down 35 raiders, and haul 6 stolen Valenhold Supply Crates back to Bram!',
-      acceptLabel: 'Begin Main Story: Ch. 5 — Breaking the Goblin Warband',
+      acceptLabel: 'Accept Quest: Breaking the Goblin Warband',
       acceptedReply:
         'Head through Briarwood Thicket into Goblin Outpost (Lv. 21–30). Defeat 35 raiders, reclaim 6 Supply Crates in your Quest Bag, and return them to Bram!'
     },
@@ -951,7 +962,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           itemTemplateId: 'quest_stolen_supply_crate',
           count: 6,
           consume: true,
-          buttonLabel: '[Ch. 5] Return 6 Valenhold Supply Crates to Bram',
+          buttonLabel: '[Quest] Return 6 Valenhold Supply Crates to Bram',
           missingHint:
             'Defeat raiders in Goblin Outpost until you have 6 Valenhold Supply Crates in your Quest tab!',
           npcReply:
@@ -980,22 +991,22 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
 
   quest_msq_05_crypt_expedition: {
     id: 'quest_msq_05_crypt_expedition',
-    order: 0.55,
-    name: 'Ch. 6: Trial of the Sunken Sanctum',
+    order: 3.55,
+    name: 'Trial of the Sunken Sanctum',
     difficulty: 'intermediate',
+    length: 'long',
+    regionLabel: 'Sunken Catacombs • Era 2',
     category: 'story',
-    storyLine: 'main',
-    chapterLabel: 'Ch. 6',
-    nextQuestId: 'quest_msq_ashen_vanguard',
+    storyLine: 'side',
     questPoints: 3,
     shortSummary:
-      'Era 2 Finale: brave the Sunken Catacombs, clear 30 undead, complete the Sunken Sanctum Party Quest (Lv. 28–40, solo or with friends!), and topple the Abyssal Archlich!',
+      'Brave the Sunken Catacombs, clear 30 undead, complete the Sunken Sanctum Party Quest (Lv. 28–40, solo or with friends!), and topple the Abyssal Archlich!',
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — North Gatehouse',
     startHint:
-      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing Ch. 5: Breaking the Goblin Warband (Lv. 28+).',
+      'Speak to Lyra the Gatekeeper in northern Valenhold Haven after completing Breaking the Goblin Warband (Lv. 28+).',
     requirements: {
       minLevel: 28,
       completedQuests: ['quest_msq_04_goblin_front']
@@ -1003,7 +1014,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     acceptDialogue: {
       greeting:
         'You have come far since Starfall Isle — now faces a true crypt trial! Undead stir in the Sunken Catacombs beyond Goblin Outpost, and the Abyssal Archlich commands them from inside the Sunken Sanctum Party Quest. Purge 30 undead in the Catacombs, then enter the Sunken Sanctum PQ (Lv. 28–40, solo or with a party!) and defeat its boss!',
-      acceptLabel: 'Begin Era 2 Finale: Ch. 6 — Trial of the Sunken Sanctum',
+      acceptLabel: 'Accept Quest: Trial of the Sunken Sanctum',
       acceptedReply:
         'Clear 30 undead in Sunken Catacombs (Lv. 31–40) first, then speak with me to launch the Sunken Sanctum Party Quest and topple the Abyssal Archlich!'
     },
@@ -1231,9 +1242,10 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven (Sanctuary)',
     startHint:
-      'I can start this quest by speaking to Sister Elara in Valenhold Haven after completing "Line & Lure" and "The Woodsman\'s Edge".',
+      'Speak to Sister Elara in Valenhold Haven once you reach Fishing & Woodcutting Lv. 5 and complete "The Silent Bell of Mirrorlake".',
     requirements: {
-      completedQuests: ['quest_line_and_lure', 'quest_woodsmans_edge']
+      skills: { fishing: 5, woodcutting: 5 },
+      completedQuests: ['quest_osrs_silent_bell']
     },
     acceptDialogue: {
       greeting:
@@ -1856,12 +1868,11 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
   quest_first_job_trial: {
     id: 'quest_first_job_trial',
     order: 0.35,
-    name: 'Ch. 4: First Job Trial — Proof of Mastery',
+    name: 'First Job Trial — Proof of Mastery',
     category: 'story',
     difficulty: 'intermediate',
-    storyLine: 'main',
-    chapterLabel: 'Ch. 4',
-    nextQuestId: 'quest_msq_04b_belfry_echoes',
+    length: 'medium',
+    storyLine: 'side',
     questPoints: 2,
     startNpcId: 'npc_job_instructor',
     startNpcName: 'Valenhold Class Master',
@@ -1870,14 +1881,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startHint:
       "Enter your Class Master's hall in Valenhold at Level 10+: Sir Gareth's Fortress (SE), Archmage Selene's Arcane Tower (NE), or Huntmaster Cael's Archery Tower (SE).",
     shortSummary:
-      'Ch. 4 Main Story: prove your readiness across Briarwood Thicket and Ironpeak Deep Shafts to graduate from Beginner to 1st Job with a Rare class weapon & promotion.',
+      'Prove your readiness across Briarwood Thicket and Ironpeak Deep Shafts to graduate from Beginner to 1st Job with a Rare class weapon & promotion.',
     requirements: {
       minLevel: 10
     },
     acceptDialogue: {
       greeting:
         'You have reached Level 10 and outgrown your Beginner training gear! Step into your 1st Job trial—prove your mettle in Briarwood Thicket and Ironpeak Deep Shafts, and I will promote you to 1st Job with a Rare class weapon!',
-      acceptLabel: 'Begin Main Story: Ch. 4 — First Job Trial',
+      acceptLabel: 'Begin Quest: First Job Trial',
       acceptedReply:
         'First, defeat 6 monsters in Briarwood Thicket, then descend into Ironpeak Deep Shafts and clear 4 cavern beasts before returning to me!'
     },
@@ -4545,7 +4556,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_smith',
           buttonLabel: 'Bring Bramwell fresh vein copper',
           npcReply:
-            'Look at the fire in that ore—no more hammering boat brackets! I tossed two seasoned oak hilt blanks into your Pouch; step to my Quarry Forge & Anvil, smelt 2 Bronze Bars, and hammer your first real Bronze weapon!'
+            'Look at the fire in that ore! I tossed two seasoned oak blanks into your Pouch so you can see all three benches of a real Lutik workshop: smelt bars & forge armor, blades, and arrowheads at the Anvil; carve bows, arrows, wooden shields, weapon grips & fishing rods at the Fletching Bench; and bind oak staves plus Rings & Necklaces for EVERY class at the Crafting Bench! Smelt 2 Bronze Bars first, then craft your class weapon at its matching bench!'
         }
       },
       {
@@ -4563,8 +4574,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'forge_bronze_weapon',
         journalEntry:
-          'Two glowing Bronze Bars cooled and ready! Forge my class’s first real Bronze Weapon (Bronze Shortsword, Cured Oak Shortbow, or Runed Bronze Staff) and retire this shipwreck driftwood.',
-        objectiveLabel: 'Forge your class Bronze Weapon at Forge',
+          'Two glowing Bronze Bars cooled and ready! Step to my class’s workshop bench — Anvil (Knight: Bronze Shortsword), Fletching Bench (Bowman: Cured Oak Shortbow), or Crafting Bench (Wizard: Runed Oak Staff) — and craft my first real weapon!',
+        objectiveLabel: 'Craft your class Starter Weapon at its Workshop Bench',
         objective: {
           kind: 'smith_recipe',
           recipeIds: [
@@ -4574,14 +4585,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           ],
           matchPlayerClass: true,
           count: 1,
-          targetName: 'Bronze Starter Weapon'
+          targetName: 'Class Starter Weapon'
         }
       },
       {
         id: 'equip_bronze_weapon',
         journalEntry:
-          'My own forged Bronze Weapon—still warm off Bramwell’s anvil! Open Bag (I) and equip it in place of that salt-soaked starter stick.',
-        objectiveLabel: 'Open Bag (I) & equip your Bronze Weapon',
+          'My own handcrafted Starfall weapon—fresh off the workshop bench! Open Bag (I) and equip it in place of that salt-soaked starter stick.',
+        objectiveLabel: 'Open Bag (I) & equip your Crafted Weapon',
         objective: {
           kind: 'equip_item',
           itemTemplateIds: [
@@ -4590,13 +4601,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
             'starfall_bronze_staff'
           ],
           matchPlayerClass: true,
-          targetName: 'Bronze Starter Weapon'
+          targetName: 'Class Starter Weapon'
         }
       },
       {
         id: 'inspect_skills_guide',
         journalEntry:
-          'Bramwell mentioned that higher craft ranks unlock whole armor sets and alloys—open Skills (K) and tap any skill card to preview upcoming unlocks.',
+          'Bramwell mentioned that higher skill ranks unlock whole armor sets, jewelry, shields, and permanent Milestone Boosts—open Skills (K) and tap any skill card to preview upcoming unlocks.',
         objectiveLabel: 'Open Skills (K) & tap Unlock Guide',
         objective: {
           kind: 'open_skill_guide',
@@ -4605,8 +4616,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_bramwell',
-        journalEntry: 'My newly forged Bronze Weapon feels incredible in hand! Show Apprentice Bramwell before checking on Mystic Talia in Starfall Ruin Glade.',
-        objectiveLabel: 'Show your Bronze Weapon to Bramwell',
+        journalEntry: 'My newly crafted weapon feels incredible in hand! Show Apprentice Bramwell before checking on Mystic Talia in Starfall Ruin Glade.',
+        objectiveLabel: 'Show your Crafted Weapon to Bramwell',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_smith',
@@ -4755,7 +4766,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_mystic',
           buttonLabel: 'Report the herb crop & wards safe',
           npcReply:
-            'Look east—the white reef-fog is already lifting off Starfall Harbor, and our winter Sunleaf crop is saved! Take two spare Sunleaf bundles... and stay sharp in Valenhold, because the violet chill inside those wisps felt colder and older than any sea storm.'
+            'Look east—the white reef-fog is already lifting off Starfall Harbor, and our winter Sunleaf crop is saved! Take two spare Sunleaf bundles—and remember that Runic Altar beside my cauldron: Wizards bind Spell Runes there to power their magic, and every traveler can attune Waystone travel runes across the realm.'
         }
       }
     ],
@@ -4836,7 +4847,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'buy_at_harbor_shop',
         journalEntry:
-          'Easy gold—and anything sold by mistake stays safe in Buyback! Now switch to Maren’s Shop Stock tab and buy a useful supply (like a Town Return Scroll or potion) for the road.',
+          'Easy gold—and anything sold by mistake stays safe in Buyback! Now switch to Maren’s Shop Stock tab and buy a useful supply (like arrows, spark runes, a Town Return Scroll, or a potion) for the road.',
         objectiveLabel: 'Buy a supply from Maren’s Shop (Shop Stock tab)',
         objective: {
           kind: 'buy_item_shop',
@@ -4845,10 +4856,21 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
+        id: 'accept_harbor_board',
+        journalEntry:
+          'Every town in Lutik posts paid Local Requests & Daily Contracts on its wooden Task Board for XP & Gold. Walk to the Starfall Harbor Task Board in Harbor Town Square and pick up Shopkeeper Maren’s Pinch Cove Crab Patrol (it auto-pins onto my 4-slot HUD Task Tracker!).',
+        objectiveLabel: 'Pick up a Local Request at Starfall Harbor Task Board',
+        objective: {
+          kind: 'board_accept',
+          boardId: 'board_starfall_harbor',
+          targetName: 'Harbor Task Board Request'
+        }
+      },
+      {
         id: 'defeat_king_pinch',
         journalEntry:
-          'Pockets stocked from Harbor Town Square! March north through the Pier Arch into Pinch Cove, topple King Pinch (Lv.4 Mini-Boss) and his Reef Hatchlings, and recover Voss’s stolen brass storm-sextant — Step clear of his red Tidal Claw Slam ring, eat Grilled Perch (Q), and sip Mana Potions (E)!',
-        objectiveLabel: 'Defeat King Pinch & recover Voss’s Sextant',
+          'Harbor Task pinned live on my HUD Task Tracker (and I can pin/unpin or drop tasks anytime from the Tasks tab in Q)! March north through the Pier Arch into Pinch Cove, clear the Shore Crabs for Maren’s request, and topple King Pinch (Lv.4 Mini-Boss) to recover Voss’s stolen brass storm-sextant!',
+        objectiveLabel: 'Defeat King Pinch & clear Crabs in Pinch Cove',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'tutorial_crab_boss',
@@ -4858,15 +4880,26 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
+        id: 'claim_harbor_board',
+        journalEntry:
+          'Task Board payouts are always claimed back at the exact board where you picked them up! Return to the Starfall Harbor Task Board to turn in my completed Local Request for XP & Gold.',
+        objectiveLabel: 'Turn in your completed request at Starfall Harbor Task Board',
+        objective: {
+          kind: 'board_claim',
+          boardId: 'board_starfall_harbor',
+          targetName: 'Harbor Task Turned In'
+        }
+      },
+      {
         id: 'stamp_passage_charter',
-        journalEntry: 'King Pinch is down and Harbormaster Voss’s brass storm-sextant is safe in hand! Return to the East Pier to stamp my Passage Charter and board the Valenhold Sailboat!',
+        journalEntry: 'King Pinch is down, Maren’s Harbor Request is paid out, and Harbormaster Voss’s brass storm-sextant is safe in hand! Return to the East Pier to stamp my Passage Charter and sail freely into Valenhold Haven!',
         objectiveLabel: 'Return Voss’s Sextant to unlock the Sailboat',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_harbormaster',
           buttonLabel: 'Return Voss’s Sextant & Claim Charter',
           npcReply:
-            'MY SEXTANT—NOT EVEN A SCRATCH ON THE GLASS! Look down the pier, my crew’s cheering and throwing off the fenders! Keep your forged Bronze weapon, ring, gloves, cloak, meals, and brews—walk onto the Valenhold Sailboat whenever you’re ready to cross!'
+            'MY SEXTANT—NOT EVEN A SCRATCH ON THE GLASS! Look down the pier, my crew’s cheering and casting off! Once you dock at Valenhold Haven the realm is completely yours—check town Task Boards for paid XP & Gold, talk to folks with golden icons for real adventures, or head straight out into Heartland Valleys!'
         }
       }
     ],
@@ -5543,16 +5576,164 @@ export const QUEST_ITEM_DROP_RULES: QuestItemDropRule[] = [
   }
 ];
 
-export const QUEST_LIST: QuestDefinition[] = Object.values(QUEST_DEFINITIONS).sort((a, b) => a.order - b.order);
+/**
+ * Pass 1A Quest Log Sweep:
+ * All 12 `Hunt:` board grinds, 9 flat kill-count NPC bounties, the forced Valenhold arrival/tour rail,
+ * and the 5 basic tutorial-repeat skill chores live cleanly on the Town Task Boards instead of cluttering
+ * NPCs or the Quest Journal. Kept in QUEST_DEFINITIONS only for backward-safe legacy save loading.
+ */
+export const RETIRED_QUEST_IDS: ReadonlySet<string> = new Set([
+  // 12 Hunt quests (now Local Requests & Daily Contracts on Town Task Boards)
+  'quest_side_meadow_slime_cull',
+  'quest_side_boar_tusk_bounty',
+  'quest_side_briarwood_purge',
+  'quest_side_goblin_warfront_cull',
+  'quest_side_catacomb_crusade',
+  'quest_hunt_mirrorlake_haul',
+  'quest_hunt_ironpeak_depths',
+  'quest_hunt_dunes_mirage',
+  'quest_hunt_frostpeak_vanguard',
+  'quest_hunt_caldera_dominion',
+  'quest_hunt_outpost_catacombs',
+  'quest_hunt_ruins_citadel',
+  // 9 flat 1-2 stage kill/collect NPC quests
+  'quest_briar_hunt',
+  'quest_goblin_raiders',
+  'quest_catacomb_seals',
+  'quest_ashen_vanguard',
+  'quest_mirage_relics',
+  'quest_glacier_shards',
+  'quest_caldera_heart',
+  'quest_canyon_mirage',
+  'quest_glacier_watch',
+  // Forced arrival / linear chapter tours (replaced by open Valenhold Pier arrival + Bram's non-quest greeting)
+  'quest_msq_01_valenhold_call',
+  'quest_msq_02_tools_of_trade',
+  'quest_valenhold_grand_tour',
+  // 5 basic tutorial-repeat skill chores (covered by Starfall Tutorial + Local Task Boards)
+  'quest_line_and_lure',
+  'quest_woodsmans_edge',
+  'quest_pick_and_spark',
+  'quest_herbalist_mortar',
+  'quest_runic_attunement'
+]);
 
-/** Only true Quests (excluding Starfall Tutorial & repeatable/standing Board Tasks) award Quest Points. */
+export function isQuestRetired(questId: string): boolean {
+  return RETIRED_QUEST_IDS.has(questId);
+}
+
+export const QUEST_LIST: QuestDefinition[] = Object.values(QUEST_DEFINITIONS)
+  .filter((q) => !RETIRED_QUEST_IDS.has(q.id))
+  .sort((a, b) => a.order - b.order);
+
+/** Only true Quests (excluding Starfall Tutorial & retired quests) award Quest Points. */
 export const TOTAL_QUEST_POINTS = QUEST_LIST.reduce(
   (sum, q) => sum + (q.isTutorialQuest || q.isGrindHunt ? 0 : q.questPoints),
   0
 );
 
+export function getQuestLength(quest: Pick<QuestDefinition, 'length' | 'stages'>): QuestLength {
+  if (quest.length) return quest.length;
+  const count = quest.stages.length;
+  if (count <= 3) return 'short';
+  if (count <= 5) return 'medium';
+  return 'long';
+}
+
+export function getQuestRegionLabel(quest: Pick<QuestDefinition, 'regionLabel' | 'startZoneId' | 'requirements' | 'isTutorialQuest'>): string {
+  if (quest.regionLabel) return quest.regionLabel;
+  if (quest.isTutorialQuest) return 'Starfall Archipelago • Onboarding';
+  const minLv = quest.requirements?.minLevel ?? 1;
+  const z = quest.startZoneId;
+  if (z === 'obsidian_caldera' || z === 'caldera_core' || minLv >= 100) return 'Obsidian Caldera • Era 6+';
+  if (z === 'frostpeak_summit' || z === 'glacier_ridge' || minLv >= 80) return 'Frostpeak Reaches • Era 5';
+  if (z === 'sunscorched_dunes' || z === 'mirage_canyon' || minLv >= 55) return 'Sunscorched Desert • Era 4';
+  if (z === 'ruins' || z === 'ashen_citadel' || minLv >= 38) return 'Ashen Borderlands • Era 3';
+  if (z === 'goblin_outpost' || z === 'sunken_catacombs' || minLv >= 20) return 'Frontier & Crypts • Era 2';
+  return 'Heartland Valleys • Era 1';
+}
+
 /**
- * Returns the player's current active mainland Main Story chapter, or the next unstarted Main Story chapter in order.
+ * Consolidates all internal Starfall Archipelago onboarding segments into ONE single unified
+ * "Starfall Awakening" progress summary for the Quest Journal & UI.
+ */
+export function getStarfallUnifiedProgress(
+  player: Pick<PlayerState, 'quests' | 'tutorial'>
+): {
+  name: string;
+  status: QuestStatus;
+  completedStages: number;
+  totalStages: number;
+  completedChapters: number;
+  totalChapters: number;
+  activeChapter: QuestDefinition | null;
+  activeChapterId: string | null;
+  activeStage: QuestStageDef | null;
+  earnedQp: number;
+  totalQp: number;
+} {
+  const tutQuests = QUEST_LIST.filter((q) => q.isTutorialQuest);
+  const totalStages = tutQuests.reduce((sum, q) => sum + q.stages.length, 0);
+  const totalChapters = tutQuests.length;
+  const totalQp = tutQuests.reduce((sum, q) => sum + q.questPoints, 0);
+  let completedStages = 0;
+  let completedChapters = 0;
+  let earnedQp = 0;
+  let activeChapter: QuestDefinition | null = null;
+  let activeStage: QuestStageDef | null = null;
+
+  for (const q of tutQuests) {
+    const rec = player.quests?.[q.id];
+    if (rec?.status === 'completed') {
+      completedStages += q.stages.length;
+      completedChapters += 1;
+      earnedQp += q.questPoints;
+    } else if (rec?.status === 'in_progress') {
+      completedStages += Math.min(q.stages.length, Math.max(0, rec.stage));
+      if (!activeChapter) {
+        activeChapter = q;
+        activeStage = q.stages[rec.stage] ?? null;
+      }
+    }
+  }
+
+  const allCompleted =
+    Boolean(player.tutorial?.completed) ||
+    (tutQuests.length > 0 && tutQuests.every((q) => player.quests?.[q.id]?.status === 'completed'));
+
+  if (allCompleted) {
+    return {
+      name: 'Starfall Awakening',
+      status: 'completed',
+      completedStages: totalStages,
+      totalStages,
+      completedChapters: totalChapters,
+      totalChapters,
+      activeChapter: null,
+      activeChapterId: null,
+      activeStage: null,
+      earnedQp: totalQp,
+      totalQp
+    };
+  }
+  const fallbackNext = activeChapter ?? tutQuests.find((q) => player.quests?.[q.id]?.status !== 'completed') ?? null;
+  return {
+    name: 'Starfall Awakening',
+    status: activeChapter || completedStages > 0 ? 'in_progress' : 'not_started',
+    completedStages,
+    totalStages,
+    completedChapters,
+    totalChapters,
+    activeChapter: fallbackNext,
+    activeChapterId: fallbackNext?.id ?? null,
+    activeStage,
+    earnedQp,
+    totalQp
+  };
+}
+
+/**
+ * Returns the player's current active mainland story quest, or null (open OSRS style — no forced MSQ rail).
  */
 export function getNextMainStoryQuest(player: Pick<PlayerState, 'quests'>): QuestDefinition | null {
   const mainQuests = QUEST_LIST.filter((q) => q.storyLine === 'main' && !q.isTutorialQuest);
@@ -5640,6 +5821,10 @@ export function getPlayerQuestPoints(player: Pick<PlayerState, 'quests'>): {
 }
 
 export function hasQuestUnlock(player: Pick<PlayerState, 'quests'>, unlockId: QuestUnlockId): boolean {
+  // Gathering tools are unlocked openly by skill level & gold now that Tutorial Island teaches gathering basics.
+  if (unlockId === 'fishing_poles' || unlockId === 'woodcutting_axes' || unlockId === 'mining_picks') {
+    return true;
+  }
   const quests = player.quests;
   if (!quests) return false;
   for (const [questId, progress] of Object.entries(quests)) {
@@ -5652,12 +5837,8 @@ export function hasQuestUnlock(player: Pick<PlayerState, 'quests'>, unlockId: Qu
   return false;
 }
 
-export function getRequiredQuestUnlockForTemplate(templateId: string): QuestUnlockId | null {
-  const tpl = ITEM_TEMPLATES[templateId];
-  if (!tpl) return null;
-  if (tpl.toolKind === 'fishing_pole') return 'fishing_poles';
-  if (tpl.toolKind === 'axe') return 'woodcutting_axes';
-  if (tpl.toolKind === 'pickaxe') return 'mining_picks';
+export function getRequiredQuestUnlockForTemplate(_templateId: string): QuestUnlockId | null {
+  // Standard gathering tools are gated cleanly by skill level + gold rather than retired starter chores.
   return null;
 }
 
@@ -6250,7 +6431,9 @@ export type QuestWorldEvent =
   | { kind: 'essence_gathered'; essenceTemplateId: string; zoneId: string }
   | { kind: 'item_sold'; itemTemplateId: string; goldEarned: number }
   | { kind: 'item_bought'; itemTemplateId: string; goldSpent: number }
-  | { kind: 'prop_interacted'; propId: string };
+  | { kind: 'prop_interacted'; propId: string }
+  | { kind: 'board_accept'; boardId: string; contractId: string }
+  | { kind: 'board_claim'; boardId: string; contractId: string };
 
 /**
  * Pure event-driven progression hook designed to scale cleanly to 100+ quests:
@@ -6458,6 +6641,20 @@ export function applyQuestEvent(
       targetLabel = obj.targetName;
     } else if (event.kind === 'prop_interacted' && obj.kind === 'inspect_prop') {
       if (obj.propId === event.propId) {
+        matched = true;
+        targetCount = 1;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'board_accept' && obj.kind === 'board_accept') {
+      const boardOk = !obj.boardId || obj.boardId === event.boardId;
+      if (boardOk) {
+        matched = true;
+        targetCount = 1;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'board_claim' && obj.kind === 'board_claim') {
+      const boardOk = !obj.boardId || obj.boardId === event.boardId;
+      if (boardOk) {
         matched = true;
         targetCount = 1;
         targetLabel = obj.targetName;

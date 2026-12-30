@@ -611,7 +611,7 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Grove',
     npcId: 'npc_tut_miner',
     npcName: 'Prospector Taggart',
-    controlTip: 'Mine Copper with Taggart • Smelt Bronze & forge your first real Weapon with Bramwell!',
+    controlTip: 'Mine Copper with Taggart • Smelt Bronze, then craft your weapon at the Anvil, Fletching Bench, or Crafting Bench!',
     stageMenuSpotlights: {
       equip_taggart_pickaxe: ['inventory'],
       equip_bronze_weapon: ['inventory', 'character'],
@@ -626,7 +626,7 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Ruin Glade',
     npcId: 'npc_tut_mystic',
     npcName: 'Mystic Talia',
-    controlTip: 'Forage Sunleaf Herbs • Brew MP Potions (Bind E) & Buff Elixirs (Drink from Bag) • Clear the Ruins!',
+    controlTip: 'Forage Sunleaf Herbs • Brew MP Potions (Bind E) & Buff Elixirs (Drink from Bag) • Check the Runic Altar!',
     stageMenuSpotlights: {
       bind_mp_quickslot: ['inventory'],
       drink_first_elixir: ['inventory']
@@ -640,7 +640,7 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Harbor',
     npcId: 'npc_tut_harbormaster',
     npcName: 'Harbormaster Voss',
-    controlTip: 'Sell & buy at Maren’s Town Shop • Step out of King Pinch’s red ring • Eat Q / MP E • Board Sailboat!',
+    controlTip: 'Try the Harbor Task Board & HUD Tracker • Trade with Maren • Step out of King Pinch’s red ring • Board Sailboat!',
     stageMenuSpotlights: {
       chart_world_map: ['world_map']
     }

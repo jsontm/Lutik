@@ -96,7 +96,7 @@ describe('Tier 2 Era 2-7 World Parity & Content Depth', () => {
 
     expect(TOWN_QUEST_BOARDS.board_goblin_outpost).toBeDefined();
     expect(TOWN_QUEST_BOARDS.board_ruins).toBeDefined();
-    expect(TOWN_BOARD_LIST.length).toBe(8);
+    expect(TOWN_BOARD_LIST.length).toBe(12);
     expect(OVERWORLD_BLUEPRINTS.goblin_outpost.map.npcs.some((n) => n.id === 'board_goblin_outpost')).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.ruins.map.npcs.some((n) => n.id === 'board_ruins')).toBe(true);
   });
@@ -174,11 +174,11 @@ describe('Tier 2 Era 2-7 World Parity & Content Depth', () => {
     }
   });
 
-  it('bridges MSQ Era 3 cleanly and equips Ch. 6.5–10 with multi-choice interactive dialogues', () => {
+  it('bridges Era 3 cleanly and equips later-era quests with multi-choice interactive dialogues', () => {
     const ch6 = QUEST_DEFINITIONS.quest_msq_05_crypt_expedition;
     const vanguard = QUEST_DEFINITIONS.quest_msq_ashen_vanguard;
+    expect(ch6).toBeDefined();
     expect(vanguard).toBeDefined();
-    expect(ch6.nextQuestId).toBe('quest_msq_ashen_vanguard');
     expect(vanguard.nextQuestId).toBe('quest_sands_of_compass');
     expect(vanguard.startNpcId).toBe('npc_kaelen');
 

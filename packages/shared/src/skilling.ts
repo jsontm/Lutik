@@ -1573,10 +1573,10 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     reqLevel: 1,
     xp: 42,
     ingredients: [
-      { templateId: 'bronze_bar', quantity: 1 },
-      { templateId: 'oak_log', quantity: 2 }
+      { templateId: 'oak_log', quantity: 2 },
+      { templateId: 'bronze_bar', quantity: 1 }
     ],
-    summary: 'Bind a Lv.1+ Wizard Runed Bronze Staff (+8 MAG, +18 MP, +2% Crit — real staff upgrade over Toy Wand!).'
+    summary: 'Bind a Lv.1+ Wizard Runed Oak Staff (+8 MAG, +18 MP, +2% Crit — carved oak wood with bronze focus clasp!).'
   },
   {
     id: 'smith_bronze_traveler_helm',
@@ -2156,6 +2156,7 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
 
 const FLETCHING_MIGRATED_IDS = new Set<string>([
   // Real Bows (moved off the blacksmith's anvil onto the Fletching Bench!)
+  'smith_starfall_oak_shortbow',
   'woodcraft_silkstrung_bow',
   'smith_birchwood_hunter_bow',
   'smith_heartwood_warbow',
@@ -2178,6 +2179,8 @@ const FLETCHING_MIGRATED_IDS = new Set<string>([
 ]);
 
 const CRAFTING_MIGRATED_IDS = new Set<string>([
+  // Novice Wooden Arcane Staff (bound with bronze focus clasp at the Crafting Bench!)
+  'smith_starfall_bronze_staff',
   // Leather Armor, Fur Cloaks & Mantles
   'craft_boarhide_bracers',
   'craft_boarhide_vest',
@@ -2618,7 +2621,8 @@ function classifyMigratedCraftingCategory(outputTemplateId: string): CraftingRec
     outputTemplateId.includes('rune_wraps') ||
     outputTemplateId.includes('apron') ||
     outputTemplateId.includes('mantle') ||
-    outputTemplateId.includes('cloak')
+    outputTemplateId.includes('cloak') ||
+    outputTemplateId.includes('staff')
   ) {
     return 'robes';
   }
