@@ -878,6 +878,12 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         : player.classId === 'ranger'
           ? 'ashwood_bow'
           : 'iron_runeblade';
+    const legacySk = player.skills as unknown as Record<string, { level: number; xp: number; xpToNext: number } | undefined>;
+    const combatSkill =
+      player.skills.combat ??
+      (player.classId === 'wizard' ? legacySk.magic : player.classId === 'ranger' ? legacySk.distance : legacySk.melee) ??
+      { level: 1, xp: 0, xpToNext: 55 };
+    const defenseSkill = player.skills.defense ?? { level: 1, xp: 0, xpToNext: 55 };
     const combatCards: Array<{
       key: SkillGuideKey;
       name: string;
@@ -885,8 +891,8 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       color: string;
       skill: { level: number; xp: number; xpToNext: number };
     }> = [
-      { key: 'combat', name: 'Combat', icon: combatIcon, color: '#f5b041', skill: player.skills.combat },
-      { key: 'defense', name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: player.skills.defense }
+      { key: 'combat', name: 'Combat', icon: combatIcon, color: '#f5b041', skill: combatSkill },
+      { key: 'defense', name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: defenseSkill }
     ];
 
     const allSkills: Array<{
