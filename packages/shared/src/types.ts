@@ -372,9 +372,7 @@ export interface SkillProgress {
 }
 
 export interface PlayerSkills {
-  melee: SkillProgress;
-  magic: SkillProgress;
-  distance: SkillProgress;
+  combat: SkillProgress;
   defense: SkillProgress;
   fishing: SkillProgress;
   woodcutting: SkillProgress;
@@ -1830,6 +1828,7 @@ export interface MarketSnapshot {
 export type HiscoreCategory =
   | 'overall'
   | 'combat'
+  | 'combat_skill'
   | 'rift'
   | 'trials'
   | 'trials_solo'
@@ -1837,7 +1836,7 @@ export type HiscoreCategory =
   | 'collection'
   | 'quests'
   | 'guilds'
-  | keyof PlayerSkills;
+  | Exclude<keyof PlayerSkills, 'combat'>;
 
 export interface HiscoreEntry {
   rank: number;

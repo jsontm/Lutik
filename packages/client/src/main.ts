@@ -9355,13 +9355,11 @@ function updateHud(): void {
     chip1Text = `Woodcutting Lv.${wSk.level} (${Math.floor((wSk.xp / Math.max(1, wSk.xpToNext)) * 100)}%)`;
     chip2Text = `Cooking Lv.${cSk.level} (${Math.floor((cSk.xp / Math.max(1, cSk.xpToNext)) * 100)}%)`;
   } else {
-    const offKey = cls.primarySkill;
-    const offSkill = selfPlayer.skills[offKey];
+    const offSkill = selfPlayer.skills.combat;
     const defSkill = selfPlayer.skills.defense;
     const offPct = Math.floor((offSkill.xp / Math.max(1, offSkill.xpToNext)) * 100);
     const defPct = Math.floor((defSkill.xp / Math.max(1, defSkill.xpToNext)) * 100);
-    const offLabel = offKey === 'melee' ? 'Melee' : offKey === 'magic' ? 'Magic' : 'Distance';
-    chip1Text = `${offLabel} Lv.${offSkill.level} (${offPct}%)`;
+    chip1Text = `Combat Lv.${offSkill.level} (${offPct}%)`;
     chip2Text = `Defense Lv.${defSkill.level} (${defPct}%)`;
   }
   const pingText =

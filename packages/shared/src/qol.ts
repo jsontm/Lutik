@@ -125,7 +125,7 @@ export function isDamageSkinUnlocked(
     case 'frost':
       return (
         completedQuests >= 1 ||
-        (player.skills.magic?.level ?? 1) >= 3 ||
+        (player.skills.combat?.level ?? 1) >= 3 ||
         (player.skills.fishing?.level ?? 1) >= 3
       );
     case 'retro':

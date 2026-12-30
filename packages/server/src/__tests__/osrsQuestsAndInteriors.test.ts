@@ -307,7 +307,7 @@ describe('OSRS Adventure Quests, Task Board Split, Upgraded Interiors & 3 New Qu
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('WraithSlayer', 'knight', (m) => msgs.push(m));
     hero.level = 10;
-    hero.skills.melee.level = 15;
+    hero.skills.combat.level = 15;
     const t = 300_000;
 
     // Accept from Herbalist Maren inside Valenhold Sanctuary Apothecary

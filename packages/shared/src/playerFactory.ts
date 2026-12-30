@@ -1,5 +1,5 @@
 import { BEGINNER_STARTER_SPELLS, CLASS_DEFS } from './classes.js';
-import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
+import { computePlayerStats, createInitialSkill, skillXpForNext, xpForNextLevel } from './combat.js';
 import { ensureDailyBountiesState } from './eventsAndBounties.js';
 import { ensureTownBoardState } from './questBoard.js';
 import { MAX_INVENTORY_SIZE } from './inventoryUtils.js';
@@ -453,7 +453,36 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   parsed.skillTargetX = undefined;
   parsed.skillTargetY = undefined;
 
-  // Backfill gathering & crafting life skills for existing saved heroes
+  // Backfill gathering & crafting life skills and migrate legacy melee/magic/distance -> unified combat skill
+  const rawSkills = (parsed.skills ?? (parsed.skills = {} as PlayerState['skills'])) as unknown as Record<
+    string,
+    { level?: number; xp?: number; xpToNext?: number } | undefined
+  >;
+  if (!rawSkills.combat) {
+    const legacyCandidates = [rawSkills.melee, rawSkills.magic, rawSkills.distance].filter(
+      (sk): sk is { level?: number; xp?: number; xpToNext?: number } => Boolean(sk && typeof sk === 'object')
+    );
+    let bestLevel = 1;
+    let bestXp = 0;
+    for (const cand of legacyCandidates) {
+      const lvl = Math.max(1, Math.floor(Number(cand.level ?? 1) || 1));
+      const xp = Math.max(0, Math.floor(Number(cand.xp ?? 0) || 0));
+      if (lvl > bestLevel || (lvl === bestLevel && xp > bestXp)) {
+        bestLevel = lvl;
+        bestXp = xp;
+      }
+    }
+    parsed.skills.combat = {
+      level: bestLevel,
+      xp: bestXp,
+      xpToNext: skillXpForNext(bestLevel)
+    };
+  }
+  delete rawSkills.melee;
+  delete rawSkills.magic;
+  delete rawSkills.distance;
+  if (!parsed.skills.defense) parsed.skills.defense = createInitialSkill();
+
   const isPreWave1SkillingSave = !parsed.skills.fletching && !parsed.skills.crafting;
   if (!parsed.skills.fishing) parsed.skills.fishing = createInitialSkill();
   if (!parsed.skills.woodcutting) parsed.skills.woodcutting = createInitialSkill();
@@ -856,9 +885,7 @@ export function createNewPlayer(
     shieldHp: 0,
     gold: 85,
     skills: {
-      melee: createInitialSkill(),
-      magic: createInitialSkill(),
-      distance: createInitialSkill(),
+      combat: createInitialSkill(),
       defense: createInitialSkill(),
       fishing: createInitialSkill(),
       woodcutting: createInitialSkill(),

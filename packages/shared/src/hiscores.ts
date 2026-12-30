@@ -20,7 +20,7 @@ export interface HiscoreCategoryMeta {
 
 export const HISCORE_CATEGORIES: HiscoreCategoryMeta[] = [
   { id: 'overall', label: 'Overall (Total Level)', shortLabel: 'Overall', group: 'overview', accentColor: '#facc15' },
-  { id: 'combat', label: 'Combat Level', shortLabel: 'Combat', group: 'overview', accentColor: '#f87171' },
+  { id: 'combat', label: 'Character Level', shortLabel: 'Hero Lv.', group: 'overview', accentColor: '#f87171' },
   { id: 'rift', label: 'Highest Rift Tier', shortLabel: 'Rifts', group: 'overview', accentColor: '#c084fc' },
   { id: 'trials', label: 'Endless Trial Arena', shortLabel: 'Trials', group: 'overview', accentColor: '#fb7185' },
   { id: 'trials_solo', label: 'Solo Trial Arena', shortLabel: 'Solo Trial', group: 'overview', accentColor: '#f43f5e' },
@@ -28,9 +28,7 @@ export const HISCORE_CATEGORIES: HiscoreCategoryMeta[] = [
   { id: 'collection', label: 'Collection Log', shortLabel: 'C-Log', group: 'overview', accentColor: '#38bdf8' },
   { id: 'quests', label: 'Quest Points', shortLabel: 'Quests', group: 'overview', accentColor: '#4ade80' },
   { id: 'guilds', label: 'Top Guilds', shortLabel: 'Guilds', group: 'overview', accentColor: '#fb923c' },
-  { id: 'melee', label: 'Melee', shortLabel: 'Melee', group: 'skill', accentColor: '#f5b041' },
-  { id: 'magic', label: 'Magic', shortLabel: 'Magic', group: 'skill', accentColor: '#63b3ed' },
-  { id: 'distance', label: 'Distance', shortLabel: 'Distance', group: 'skill', accentColor: '#6ee787' },
+  { id: 'combat_skill', label: 'Combat', shortLabel: 'Combat', group: 'skill', accentColor: '#f5b041' },
   { id: 'defense', label: 'Defense', shortLabel: 'Defense', group: 'skill', accentColor: '#cbd5e1' },
   { id: 'slayer', label: 'Slayer', shortLabel: 'Slayer', group: 'skill', accentColor: '#f43f5e' },
   { id: 'fishing', label: 'Fishing', shortLabel: 'Fishing', group: 'skill', accentColor: '#38bdf8' },
@@ -45,9 +43,7 @@ export const HISCORE_CATEGORIES: HiscoreCategoryMeta[] = [
 ];
 
 export const ALL_SKILL_KEYS: Array<keyof PlayerSkills> = [
-  'melee',
-  'magic',
-  'distance',
+  'combat',
   'defense',
   'fishing',
   'woodcutting',
@@ -72,8 +68,14 @@ export function computePlayerTotalLevel(player: Pick<PlayerState, 'skills'>): { 
   return { totalLevel, totalSkillXp };
 }
 
-export function isSkillHiscoreCategory(category: HiscoreCategory): category is keyof PlayerSkills {
-  return (ALL_SKILL_KEYS as string[]).includes(category);
+export function resolveHiscoreSkillKey(category: HiscoreCategory): keyof PlayerSkills | null {
+  if (category === 'combat_skill') return 'combat';
+  if (category === 'combat') return null;
+  return (ALL_SKILL_KEYS as string[]).includes(category) ? (category as keyof PlayerSkills) : null;
+}
+
+export function isSkillHiscoreCategory(category: HiscoreCategory): boolean {
+  return resolveHiscoreSkillKey(category) !== null;
 }
 
 export function computeHiscoresSnapshot(params: {
@@ -131,6 +133,7 @@ export function computeHiscoresSnapshot(params: {
     };
   }
 
+  const skillKey = resolveHiscoreSkillKey(category);
   const scored = players.map((p) => {
     const { totalLevel, totalSkillXp } = computePlayerTotalLevel(p);
     let primaryValue = 0;
@@ -140,7 +143,7 @@ export function computeHiscoresSnapshot(params: {
     if (category === 'overall') {
       primaryValue = totalLevel;
       secondaryValue = p.level * 10000 + totalSkillXp;
-      detailText = `Total Lv.${totalLevel} • Combat Lv.${p.level}`;
+      detailText = `Total Lv.${totalLevel} • Hero Lv.${p.level}`;
     } else if (category === 'combat') {
       primaryValue = p.level;
       secondaryValue = p.xp;
@@ -174,11 +177,11 @@ export function computeHiscoresSnapshot(params: {
       primaryValue = qp.earned;
       secondaryValue = qp.completedCount * 100 + p.level;
       detailText = `${qp.earned}/${qp.total} QP • ${qp.completedCount} quests`;
-    } else if (isSkillHiscoreCategory(category)) {
-      const sk = p.skills[category];
+    } else if (skillKey) {
+      const sk = p.skills[skillKey];
       primaryValue = sk?.level ?? 1;
       secondaryValue = sk?.xp ?? 0;
-      if (category === 'slayer') {
+      if (skillKey === 'slayer') {
         detailText = `Lv.${primaryValue} • ${p.slayerCompletedTotal ?? 0} tasks`;
       } else {
         detailText = `Lv.${primaryValue} • ${secondaryValue} XP`;

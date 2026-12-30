@@ -302,7 +302,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
   const tabBarHtml = `
     <div class="talents-tabs" role="tablist">
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'skills' ? ' active' : ''}" data-skills-tab="skills" id="tab-skills-main">
-        Skills (14)
+        Skills (12)
       </button>
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'collection' ? ' active' : ''}" data-skills-tab="collection" id="tab-skills-collection">
         C-Log (${clogSummary.discovered}/${clogSummary.total})
@@ -872,6 +872,12 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       }
     ];
 
+    const combatIcon =
+      player.classId === 'wizard'
+        ? 'apprentice_staff'
+        : player.classId === 'ranger'
+          ? 'ashwood_bow'
+          : 'iron_runeblade';
     const combatCards: Array<{
       key: SkillGuideKey;
       name: string;
@@ -879,9 +885,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       color: string;
       skill: { level: number; xp: number; xpToNext: number };
     }> = [
-      { key: 'melee', name: 'Melee', icon: 'iron_runeblade', color: '#f5b041', skill: player.skills.melee },
-      { key: 'magic', name: 'Magic', icon: 'apprentice_staff', color: '#63b3ed', skill: player.skills.magic },
-      { key: 'distance', name: 'Distance', icon: 'ashwood_bow', color: '#6ee787', skill: player.skills.distance },
+      { key: 'combat', name: 'Combat', icon: combatIcon, color: '#f5b041', skill: player.skills.combat },
       { key: 'defense', name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: player.skills.defense }
     ];
 

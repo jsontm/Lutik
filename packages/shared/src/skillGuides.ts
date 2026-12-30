@@ -544,57 +544,30 @@ function buildSlayerGuide(): SkillGuideDef {
   };
 }
 
-function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'): SkillGuideDef {
+function buildCombatSkillGuide(key: 'combat' | 'defense'): SkillGuideDef {
   const meta = {
-    melee: {
-      name: 'Melee',
+    combat: {
+      name: 'Combat',
       color: '#f5b041',
       icon: 'iron_runeblade',
-      summary: 'Trained by landing sword & stick swings. Grants +1.15 Attack Power per level and +1% Crit every 5 levels.',
+      summary:
+        'Trained by every class through main attacks and combat abilities. Grants +1.15 Attack & Magic Power per level and +1% Crit every 5 levels.',
       weapons: [
-        { level: 1, id: 'wooden_stick', note: 'Beginner stick (Lv.1–9 • drops in Meadows in all rarities)' },
-        { level: 4, id: 'gnarled_oak_branch', note: 'Beginner oak stick (Lv.4–9 • Meadows & Briarwood)' },
-        { level: 7, id: 'ironbark_stick', note: 'Beginner ironbark stick (Lv.7–9 • Briarwood)' },
+        { level: 1, id: 'wooden_stick', note: 'Beginner Knight stick (Lv.1–9 • drops in Meadows in all rarities)' },
+        { level: 1, id: 'toy_wand', note: 'Beginner Wizard wand (Lv.1–9 • drops in Meadows in all rarities)' },
+        { level: 1, id: 'slingshot', note: 'Beginner Bowman slingshot (Lv.1–9 • free pebbles, no arrows needed)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'iron_runeblade', note: '1st Job Knight starter blade (Hero Lv.10)' },
-        { level: 12, id: 'valen_greatsword', note: '1st Job Knight steel longsword (Era 1 Heartland)' },
-        { level: 16, id: 'moonlit_claymore', note: 'Moonlit Crypt relic blade (Era 1 PQ)' },
-        { level: 62, id: 'scorpion_fang_blade', note: 'Era 4 Sunscorched Dunes scimitar (Hero Lv.62)' },
-        { level: 84, id: 'glacier_greatsword', note: 'Era 5 Frostpeak Summit claymore (Hero Lv.84)' },
-        { level: 122, id: 'caldera_sunblade', note: 'Era 7 Obsidian Caldera 2nd Job greatsword (Hero Lv.122)' }
-      ]
-    },
-    magic: {
-      name: 'Magic',
-      color: '#63b3ed',
-      icon: 'apprentice_staff',
-      summary: 'Trained by casting spells & wand sparks. Grants +1.15 Magic Power per level and +1% Crit every 5 levels.',
-      weapons: [
-        { level: 1, id: 'toy_wand', note: 'Beginner toy wand (Lv.1–9 • drops in Meadows in all rarities)' },
-        { level: 4, id: 'sparkler_toy_wand', note: 'Beginner starspark wand (Lv.4–9 • Meadows & Briarwood)' },
-        { level: 7, id: 'moonbeam_toy_wand', note: 'Beginner moonbeam wand (Lv.7–9 • Briarwood)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'apprentice_staff', note: '1st Job Wizard starter staff (Hero Lv.10)' },
+        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'ashwood_bow', note: '1st Job Bowman starter bow (Hero Lv.10 • uses Arrows)' },
+        { level: 12, id: 'valen_greatsword', note: '1st Job Knight steel longsword (Era 1 Heartland)' },
         { level: 12, id: 'frostweave_spire', note: '1st Job Wizard crystal spire (Era 1 Heartland)' },
-        { level: 16, id: 'archlich_scepter', note: 'Starlight Arcana relic scepter (Hero Lv.16)' },
-        { level: 62, id: 'solaris_rod', note: 'Era 4 Sunscorched Dunes sun-crystal rod (Hero Lv.62)' },
-        { level: 84, id: 'glacier_longstaff', note: 'Era 5 Frostpeak Summit frost spire (Hero Lv.84)' },
-        { level: 122, id: 'caldera_emberstaff', note: 'Era 7 Obsidian Caldera 2nd Job staff (Hero Lv.122)' }
-      ]
-    },
-    distance: {
-      name: 'Distance',
-      color: '#6ee787',
-      icon: 'ashwood_bow',
-      summary: 'Trained by firing slingshot & bow attacks. Grants +1.15 Attack Power per level and +1% Crit every 5 levels.',
-      weapons: [
-        { level: 1, id: 'slingshot', note: 'Beginner slingshot (Lv.1–9 • drops in Meadows in all rarities)' },
-        { level: 4, id: 'oak_slingshot', note: 'Beginner oak slingshot (Lv.4–9 • Meadows & Briarwood)' },
-        { level: 7, id: 'catacomb_slingshot', note: 'Beginner horn slingshot (Lv.7–9 • Briarwood)' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'ashwood_bow', note: '1st Job Bowman starter bow (Hero Lv.10)' },
         { level: 12, id: 'windrunner_longbow', note: '1st Job Bowman longbow (Era 1 Heartland)' },
+        { level: 16, id: 'moonlit_claymore', note: 'Moonlit Crypt relic blade (Era 1 PQ)' },
+        { level: 16, id: 'archlich_scepter', note: 'Starlight Arcana relic scepter (Era 1 PQ)' },
         { level: 16, id: 'eclipse_warbow', note: 'Masterwork crypt-yew warbow (Era 1 PQ)' },
-        { level: 62, id: 'dune_recurve', note: 'Era 4 Sunscorched Dunes horn recurve (Hero Lv.62)' },
-        { level: 84, id: 'aurora_greatbow', note: 'Era 5 Frostpeak Summit greatbow (Hero Lv.84)' },
-        { level: 122, id: 'caldera_ashbow', note: 'Era 7 Obsidian Caldera 2nd Job bow (Hero Lv.122)' }
+        { level: 62, id: 'scorpion_fang_blade', note: 'Era 4 Sunscorched Dunes weapons (Hero Lv.62)' },
+        { level: 84, id: 'glacier_greatsword', note: 'Era 5 Frostpeak Summit weapons (Hero Lv.84)' },
+        { level: 122, id: 'caldera_sunblade', note: 'Era 7 Obsidian Caldera 2nd Job weapons (Hero Lv.122)' }
       ]
     },
     defense: {
@@ -633,14 +606,14 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
     {
       level: 5,
       category: 'milestones',
-      name: 'Precision Tier I (+1% Crit)',
+      name: key === 'defense' ? 'Iron Guard I' : 'Precision Tier I (+1% Crit)',
       iconTemplateId: meta.icon,
       detail: key === 'defense' ? '+3.8 Defense from skill training.' : '+4.6 Power & +1% Crit Chance from skill mastery.'
     },
     {
       level: 10,
       category: 'milestones',
-      name: 'Precision Tier II (+2% Crit)',
+      name: key === 'defense' ? 'Iron Guard II' : 'Precision Tier II (+2% Crit)',
       iconTemplateId: meta.icon,
       detail: key === 'defense' ? '+8.55 Defense from skill training.' : '+10.35 Power & +2% Crit Chance from skill mastery.'
     },
@@ -709,9 +682,7 @@ export function getSkillGuide(key: SkillGuideKey): SkillGuideDef {
       herblore: attachMilestonesToGuide(buildHerbloreGuide()),
       runecrafting: attachMilestonesToGuide(buildRunecraftingGuide()),
       slayer: attachMilestonesToGuide(buildSlayerGuide()),
-      melee: buildCombatSkillGuide('melee'),
-      magic: buildCombatSkillGuide('magic'),
-      distance: buildCombatSkillGuide('distance'),
+      combat: buildCombatSkillGuide('combat'),
       defense: buildCombatSkillGuide('defense')
     };
   }

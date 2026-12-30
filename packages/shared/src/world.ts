@@ -3171,11 +3171,10 @@ export class GameWorld {
   }
 
   private grantPrimarySkillXp(sp: ServerPlayer, zone: ZoneRuntime, amount: number, nowMs: number): void {
-    const primarySkillKey = CLASS_DEFS[sp.state.classId].primarySkill;
-    const leveledSkill = grantSkillXp(sp.state.skills[primarySkillKey], this.scaleSkillXp(amount, sp.state));
+    const leveledSkill = grantSkillXp(sp.state.skills.combat, this.scaleSkillXp(amount, sp.state));
     sp.dirtySave = true;
     if (leveledSkill) {
-      const label = `${primarySkillKey.toUpperCase()} Lv.${sp.state.skills[primarySkillKey].level}!`;
+      const label = `COMBAT Lv.${sp.state.skills.combat.level}!`;
       this.emitEffect(zone.id, {
         kind: 'skillup',
         fromX: sp.state.x,
@@ -25401,7 +25400,11 @@ export class GameWorld {
     selfPlayerId?: string,
     nowMs = Date.now()
   ): Promise<HiscoresSnapshot> {
-    const valid = HISCORE_CATEGORIES.some((c) => c.id === category) ? category : 'overall';
+    const normalizedCategory =
+      (category as string) === 'melee' || (category as string) === 'magic' || (category as string) === 'distance'
+        ? 'combat_skill'
+        : category;
+    const valid = HISCORE_CATEGORIES.some((c) => c.id === normalizedCategory) ? normalizedCategory : 'overall';
     const byId = new Map<string, PlayerState>();
     if (this.store.listAllCharacters) {
       const HISCORES_CACHE_TTL_MS = 15_000;

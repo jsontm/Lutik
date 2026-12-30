@@ -5572,9 +5572,7 @@ export function getNextTutorialQuest(player: Pick<PlayerState, 'quests'>): Quest
 }
 
 const SKILL_DISPLAY_NAMES: Record<SkillKey, string> = {
-  melee: 'Melee',
-  magic: 'Magic',
-  distance: 'Distance',
+  combat: 'Combat',
   defense: 'Defense',
   fishing: 'Fishing',
   woodcutting: 'Woodcutting',

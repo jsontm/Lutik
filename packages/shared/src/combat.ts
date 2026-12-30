@@ -196,8 +196,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const apRegen = Math.floor(vitPts * 0.4);
 
   const lvlDelta = Math.max(0, player.level - 1);
-  const primarySkill = player.skills[cls.primarySkill];
-  const defSkill = player.skills.defense;
+  const primarySkill = player.skills.combat ?? createInitialSkill();
+  const defSkill = player.skills.defense ?? createInitialSkill();
 
   // Beginners (jobTier 0, Lv.1–9) are intentionally scrappier & weaker until advancing to 1st Job at Lv.10!
   const beginnerVitalMult = isBeginner ? 0.85 : 1;

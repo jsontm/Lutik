@@ -236,8 +236,7 @@ function buildShowcaseHero(config: {
       }
     }
     for (const skillKey of Object.keys(player.skills) as SkillKey[]) {
-      const targetLevel =
-        skillKey === 'melee' || skillKey === 'magic' || skillKey === 'distance' || skillKey === 'defense' ? 35 : 12;
+      const targetLevel = skillKey === 'combat' || skillKey === 'defense' ? 35 : 12;
       player.skills[skillKey] = {
         level: targetLevel,
         xp: 0,
@@ -267,17 +266,11 @@ function buildShowcaseHero(config: {
     // Authentic Lv.15 1st-Job progression kit: unlocked mid-game zones, matching combat skills, & starter mount available
     player.discoveredZones = [...MIDGAME_DISCOVERED_ZONES];
     player.ownedMounts = ['meadow_pony'];
-    for (const skillKey of ['melee', 'magic', 'distance', 'defense'] as SkillKey[]) {
-      const isPrimary =
-        (config.classId === 'knight' && skillKey === 'melee') ||
-        (config.classId === 'ranger' && skillKey === 'distance') ||
-        (config.classId === 'wizard' && skillKey === 'magic') ||
-        skillKey === 'defense';
-      const targetLevel = isPrimary ? config.level : 5;
+    for (const skillKey of ['combat', 'defense'] as SkillKey[]) {
       player.skills[skillKey] = {
-        level: targetLevel,
+        level: config.level,
         xp: 0,
-        xpToNext: skillXpForNext(targetLevel)
+        xpToNext: skillXpForNext(config.level)
       };
     }
     stowOnBelt('riverwood_rod');

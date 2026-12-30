@@ -14,15 +14,19 @@ import {
   getZoneBlueprintById,
   ITEM_TEMPLATES,
   MemoryCharacterStore,
+  normalizeLoadedPlayer,
   rollMiningBonusGem,
   RUNECRAFTING_RECIPES,
   SMITHING_RECIPES,
+  type PlayerState,
   type ServerMessage
 } from '@lutik/shared';
 
 describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milestone Boosts, Arrows & Spell Runes', () => {
-  it('registers all 14 skills, permanent Milestone Boosts across every life skill, and Crafting jewelry stat scaling', () => {
-    expect(ALL_SKILL_KEYS).toHaveLength(14);
+  it('registers all 12 unified skills (Combat + Defense + 10 life skills), permanent Milestone Boosts, and Crafting jewelry stat scaling', () => {
+    expect(ALL_SKILL_KEYS).toHaveLength(12);
+    expect(ALL_SKILL_KEYS).toContain('combat');
+    expect(ALL_SKILL_KEYS).toContain('defense');
     expect(ALL_SKILL_KEYS).toContain('fletching');
     expect(ALL_SKILL_KEYS).toContain('crafting');
 
@@ -268,5 +272,66 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     expect(FLETCHING_RECIPES.length).toBeGreaterThanOrEqual(25);
     expect(CRAFTING_RECIPES.length).toBeGreaterThanOrEqual(30);
     expect(RUNECRAFTING_RECIPES.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('migrates legacy melee/magic/distance saves into unified Combat skill without losing progress and separates Character Level vs Combat Skill hiscores', async () => {
+    const makeLegacyHero = (
+      name: string,
+      classId: 'knight' | 'wizard' | 'ranger',
+      legacySkills: Record<string, { level: number; xp: number; xpToNext: number }>
+    ): PlayerState => {
+      const base = createNewPlayer(name, classId, { skipTutorial: true });
+      const raw = base.skills as unknown as Record<string, unknown>;
+      delete raw.combat;
+      Object.assign(raw, legacySkills);
+      return normalizeLoadedPlayer(base);
+    };
+
+    const legacyKnight = makeLegacyHero('OldKnight', 'knight', {
+      melee: { level: 42, xp: 550, xpToNext: 1000 },
+      magic: { level: 1, xp: 0, xpToNext: 55 },
+      distance: { level: 1, xp: 0, xpToNext: 55 }
+    });
+    expect(legacyKnight.skills.combat.level).toBe(42);
+    expect(legacyKnight.skills.combat.xp).toBe(550);
+    expect('melee' in legacyKnight.skills).toBe(false);
+    expect('magic' in legacyKnight.skills).toBe(false);
+    expect('distance' in legacyKnight.skills).toBe(false);
+
+    const legacyWizard = makeLegacyHero('OldWizard', 'wizard', {
+      melee: { level: 1, xp: 0, xpToNext: 55 },
+      magic: { level: 37, xp: 310, xpToNext: 1000 },
+      distance: { level: 1, xp: 0, xpToNext: 55 }
+    });
+    expect(legacyWizard.skills.combat.level).toBe(37);
+    expect(legacyWizard.skills.combat.xp).toBe(310);
+
+    const legacyBowman = makeLegacyHero('OldBowman', 'ranger', {
+      melee: { level: 1, xp: 0, xpToNext: 55 },
+      magic: { level: 1, xp: 0, xpToNext: 55 },
+      distance: { level: 51, xp: 820, xpToNext: 1000 }
+    });
+    expect(legacyBowman.skills.combat.level).toBe(51);
+    expect(legacyBowman.skills.combat.xp).toBe(820);
+
+    // Hiscores: 'combat' ranks Hero Level while 'combat_skill' ranks unified Combat Skill (and legacy melee/magic/distance redirect cleanly)
+    const world = new GameWorld(new MemoryCharacterStore(), () => 0.5);
+    const p1 = await world.addPlayer('HighHeroLowSkill', 'knight', () => {}, { skipTutorial: true });
+    p1.level = 50;
+    p1.skills.combat.level = 12;
+    const p2 = await world.addPlayer('LowHeroHighSkill', 'ranger', () => {}, { skipTutorial: true });
+    p2.level = 20;
+    p2.skills.combat.level = 65;
+
+    const heroLevelBoard = await world.computeHiscores('combat');
+    expect(heroLevelBoard.entries[0]?.name).toBe('HighHeroLowSkill');
+
+    const combatSkillBoard = await world.computeHiscores('combat_skill');
+    expect(combatSkillBoard.entries[0]?.name).toBe('LowHeroHighSkill');
+    expect(combatSkillBoard.entries[0]?.primaryValue).toBe(65);
+
+    const legacyQuery = await world.computeHiscores('distance' as unknown as 'combat_skill');
+    expect(legacyQuery.category).toBe('combat_skill');
+    expect(legacyQuery.entries[0]?.name).toBe('LowHeroHighSkill');
   });
 });

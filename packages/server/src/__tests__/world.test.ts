@@ -245,12 +245,12 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt' }, 1000);
 
     expect(wizard.mp).toBeLessThan(wizard.maxMp);
-    expect(wizard.skills.magic.xp).toBeGreaterThan(0);
+    expect(wizard.skills.combat.xp).toBeGreaterThan(0);
 
-    // Tick auto-attack so wizard deals basic damage & gains more magic skill XP
-    const xpBefore = wizard.skills.magic.xp;
+    // Tick auto-attack so wizard deals basic damage & gains more combat skill XP
+    const xpBefore = wizard.skills.combat.xp;
     world.tick(3000);
-    expect(wizard.skills.magic.xp).toBeGreaterThan(xpBefore);
+    expect(wizard.skills.combat.xp).toBeGreaterThan(xpBefore);
   });
 
   it('upgrades gear with Starlight Stones and respects Warding Charm protection on +5 failure', async () => {
@@ -306,12 +306,12 @@ describe('Lutik MMORPG Core Systems', () => {
     // Boost gear & allocated Lv.16 stats so the test clears Era 1 PQ stages cleanly
     promoteToFirstJob(world, ranger, 16);
     ranger.baseStats = { str: 10, int: 6, dex: 48, vit: 40 };
-    ranger.skills.distance.level = 35;
+    ranger.skills.combat.level = 35;
     ranger.maxHp = 1800;
     ranger.hp = 1800;
     promoteToFirstJob(world, knight, 16);
     knight.baseStats = { str: 46, int: 6, dex: 12, vit: 42 };
-    knight.skills.melee.level = 35;
+    knight.skills.combat.level = 35;
     knight.maxHp = 2200;
     knight.hp = 2200;
 
@@ -963,7 +963,7 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.x = dummy.x + 1;
     knight.y = dummy.y;
     knight.level = 30;
-    knight.skills.melee.level = 60;
+    knight.skills.combat.level = 60;
     world.handleMessage(knight.id, { type: 'target', monsterId: dummy.id, hold: true }, 2000);
     let killedAt = 0;
     for (let t = 2050; t <= 9000; t += 100) {
@@ -1922,7 +1922,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('QuestHero', 'knight', (m) => msgs.push(m));
     hero.level = 12;
-    hero.skills.melee.level = 30;
+    hero.skills.combat.level = 30;
     hero.gold = 500;
 
     // 1. All quests start red ('not_started'), 0/57 QP, and Fishing Poles / Axes are locked from purchase!
@@ -4175,7 +4175,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('StoryChamp', 'knight', (m) => msgs.push(m));
     hero.level = 80;
-    hero.skills.melee.level = 80;
+    hero.skills.combat.level = 80;
 
     // 1. Accept Story Ch.1 ("Sands of the Compass") from Lyra the Gatekeeper in Valenhold
     hero.x = 23;
@@ -6158,7 +6158,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(bow2ndAll.every((s) => s.jobTier === 2 && s.unlockLevel >= SUBCLASS_UNLOCK_LEVEL)).toBe(true);
   });
 
-  it('provides OSRS-style Skill Unlock Guides for Fishing (rods, areas, catches, milestones) and all 14 skills sorted by level', () => {
+  it('provides OSRS-style Skill Unlock Guides for Fishing (rods, areas, catches, milestones) and all 12 skills sorted by level', () => {
     const fishing = getSkillGuide('fishing');
     expect(fishing.name).toBe('Fishing');
     expect(fishing.categories.map((c) => c.id)).toEqual(['all', 'rods', 'areas', 'catches', 'milestones']);
@@ -6186,7 +6186,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(catches.length).toBeGreaterThanOrEqual(5);
     expect(catches[0].level).toBe(1);
 
-    // Every single one of the 14 skills has a valid level-sorted unlock guide
+    // Every single one of the 12 skills has a valid level-sorted unlock guide
     const allKeys: SkillGuideKey[] = [
       'fishing',
       'woodcutting',
@@ -6198,9 +6198,7 @@ describe('Lutik MMORPG Core Systems', () => {
       'herblore',
       'runecrafting',
       'slayer',
-      'melee',
-      'magic',
-      'distance',
+      'combat',
       'defense'
     ];
     for (const key of allKeys) {

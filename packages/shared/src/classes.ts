@@ -4,7 +4,7 @@ export interface ClassDefinition {
   id: ClassId;
   name: string;
   title: string;
-  primarySkill: 'melee' | 'magic' | 'distance';
+  primarySkill: 'combat';
   description: string;
   baseHp: number;
   baseMp: number;
@@ -43,7 +43,7 @@ export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
     id: 'knight',
     name: 'Knight',
     title: 'Aegis Vanguard',
-    primarySkill: 'melee',
+    primarySkill: 'combat',
     description:
       'Starts as a Beginner with a Wooden Stick. Advance to 1st Job Knight at Lv.10 to wield real blades, shields & tanking skills.',
     baseHp: 135,
@@ -71,7 +71,7 @@ export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
     id: 'wizard',
     name: 'Wizard',
     title: 'Astral Arcanist',
-    primarySkill: 'magic',
+    primarySkill: 'combat',
     description:
       'Starts as a Beginner with a Toy Wand. Advance to 1st Job Wizard at Lv.10 to wield real staves, arcane lances & Blink.',
     baseHp: 85,
@@ -98,7 +98,7 @@ export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
     id: 'ranger',
     name: 'Bowman',
     title: 'Verdant Marksman',
-    primarySkill: 'distance',
+    primarySkill: 'combat',
     description:
       'Starts as a Beginner with a Slingshot. Advance to 1st Job Bowman at Lv.10 to wield real bows, Dodge Roll & arrow volleys.',
     baseHp: 105,
