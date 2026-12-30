@@ -53,6 +53,13 @@ Parameters:
     Default: ''
     Description: Optional extra comma-separated moderator account emails (in addition to built-in realm moderators).
 
+  EcsDesiredCount:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 10
+    Description: Set to 0 on initial stack creation (before first ECR push) and 1 when updating an existing live stack.
+
   JwtSecret:
     Type: String
     NoEcho: true
@@ -412,7 +419,7 @@ Resources:
       Cluster: !Ref EcsCluster
       TaskDefinition: !Ref EcsTaskDefinition
       LaunchType: FARGATE
-      DesiredCount: 0
+      DesiredCount: !Ref EcsDesiredCount
       AvailabilityZoneRebalancing: DISABLED
       DeploymentConfiguration:
         MinimumHealthyPercent: 0
