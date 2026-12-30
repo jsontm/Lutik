@@ -11095,6 +11095,31 @@ export class GameWorld {
       sp.send({ type: 'npc_open', npc });
       return;
     }
+    // Mid-quest safety nets so existing players who accepted Herblore quests before Shears existed never soft-lock:
+    if (npc.id === 'npc_tut_mystic') {
+      const ch5 = getQuestProgress(sp.state, 'quest_tut_05_herbs_and_runes');
+      if (
+        ch5.status === 'in_progress' &&
+        !getBestAvailableTool(sp.state, 'shears', sp.state.skills.herblore?.level ?? 1)
+      ) {
+        const zone = this.getZoneForPlayer(sp);
+        this.grantQuestSpecItems(sp, zone, [{ templateId: 'starfall_practice_shears', quantity: 1 }], nowMs);
+        sp.dirtySave = true;
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
+      }
+    } else if (npc.id === 'npc_merchant') {
+      const mortar = getQuestProgress(sp.state, 'quest_herbalist_mortar');
+      if (
+        mortar.status === 'in_progress' &&
+        !getBestAvailableTool(sp.state, 'shears', sp.state.skills.herblore?.level ?? 1)
+      ) {
+        const zone = this.getZoneForPlayer(sp);
+        this.grantQuestSpecItems(sp, zone, [{ templateId: 'bronze_shears', quantity: 1 }], nowMs);
+        sp.dirtySave = true;
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
+      }
+    }
+
     const dialogue = buildNpcDialogue(sp.state, npc);
     if (dialogue) {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
@@ -13151,23 +13176,39 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is regrowing (${secs}s)...`, tone: 'info' });
         return;
       }
+      const shears = getBestAvailableTool(sp.state, 'shears', herbLvl);
+      if (!shears) {
+        const mortarInProgress = sp.state.quests?.['quest_herbalist_mortar']?.status === 'in_progress';
+        sp.send({
+          type: 'toast',
+          text:
+            zone.id === 'tutorial_ruins'
+              ? 'Equip Herbalist Shears to your Tool Belt to forage herbs! Speak with Mystic Talia by the cauldron for her Practice Shears.'
+              : mortarInProgress
+                ? 'Equip Herbalist Shears to your Tool Belt to forage herbs! Speak with Bram the Quartermaster for Bronze Shears or buy a pair (30g).'
+                : 'Equip Herbalist Shears to your Tool Belt to forage herbs! Buy Bronze Shears from Bram (30g) or forge a pair at any Smithing Forge.',
+          tone: 'warning'
+        });
+        return;
+      }
       const herbDef = HERB_PATCH_TIERS[node.tierId] ?? HERB_PATCH_TIERS.sunleaf_patch;
       if (node.maxHp <= 1) {
         this.rollInitialNodeHp(node);
       }
       const chopIntervalMs = Math.max(
         320,
-        Math.round(computeGatherSwingIntervalMs(860, herbLvl, node.reqLevel, 1) / gatherSpeedMult)
+        Math.round(computeGatherSwingIntervalMs(860, herbLvl, node.reqLevel, shears.tier, 'herblore') / gatherSpeedMult)
       );
-      const herbMastery = computeGatherMasteryProfile('herblore', herbLvl, 1, node.reqLevel);
+      const herbMastery = computeGatherMasteryProfile('herblore', herbLvl, shears.tier, node.reqLevel);
+      const toolDrawMs = shears.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'herblore',
-        toolTemplateId: herbDef.herbTemplateId,
-        nextChopAt: nowMs + 420,
+        toolTemplateId: shears.item.templateId,
+        nextChopAt: nowMs + toolDrawMs + 420,
         chopIntervalMs,
-        axeTier: 1,
+        axeTier: shears.tier,
         reqLevel: node.reqLevel,
         consecutiveGlances: 0,
         lastSweetSpotAt: 0,
@@ -13181,6 +13222,8 @@ export class GameWorld {
       sp.state.skillAnimUntil = undefined;
       sp.state.skillActivityLabel = null;
       sp.state.skillActivityIcon = null;
+      sp.state.skillToolTemplateId = shears.item.templateId;
+      sp.state.skillToolDrawUntil = toolDrawMs > 0 ? nowMs + toolDrawMs : undefined;
 
       sp.send({
         type: 'woodcut_state',
@@ -13190,10 +13233,13 @@ export class GameWorld {
           treeName: herbDef.name,
           reqLevel: node.reqLevel,
           logTemplateId: herbDef.herbTemplateId,
-          toolTemplateId: herbDef.herbTemplateId,
+          toolTemplateId: shears.item.templateId,
+          toolName: shears.item.name,
+          fromBag: shears.fromBag,
+          toolDrawMs,
           hp: node.hp,
           maxHp: node.maxHp,
-          axeTier: 1,
+          axeTier: shears.tier,
           woodcuttingLevel: herbLvl,
           chopIntervalMs,
           lastActionText: 'Kneeling to trim fresh stems...',
@@ -14208,8 +14254,12 @@ export class GameWorld {
 
       if (isHerblore) {
         const herbLvl = gSp.state.skills.herblore.level;
+        const shearsBonusChance = Math.max(0, (entry.axeTier ?? 1) - 1) * 0.08;
         const bonusChance =
-          Math.min(0.4, (herbLvl - 1) * 0.03) + gStats.doubleGatherChance + gStats.skillMilestones.farmYieldBonusPct * 0.5;
+          Math.min(0.4, (herbLvl - 1) * 0.03) +
+          shearsBonusChance +
+          gStats.doubleGatherChance +
+          gStats.skillMilestones.farmYieldBonusPct * 0.5;
         const qty = this.rng() < bonusChance ? 2 : 1;
         const xpGain = Math.round(herbDef.xp * gStats.gatherXpMultiplier * coopXpMult);
 
@@ -15256,7 +15306,9 @@ export class GameWorld {
     const stats = computePlayerStats(sp.state, nowMs);
     const span = Math.max(1, seedDef.maxYield - seedDef.minYield + 1);
     const baseQty = seedDef.minYield + Math.floor(this.rng() * span);
-    const yieldMult = 1 + stats.skillMilestones.farmYieldBonusPct + (plot.watered ? 0.15 : 0);
+    const farmShears = getBestAvailableTool(sp.state, 'shears', sp.state.skills.herblore?.level ?? 1);
+    const shearsFarmBonus = farmShears ? Math.max(0.05, farmShears.tier * 0.05) : 0;
+    const yieldMult = 1 + stats.skillMilestones.farmYieldBonusPct + (plot.watered ? 0.15 : 0) + shearsFarmBonus;
     const qty = Math.max(seedDef.minYield, Math.round(baseQty * yieldMult));
 
     const harvestItem = createItemInstance(seedDef.outputTemplateId, { id: generateId(), quantity: qty, rng: this.rng });

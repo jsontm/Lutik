@@ -893,6 +893,18 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawPickaxe24('starlight');
     case 'obsidian_pickaxe':
       return drawPickaxe24('obsidian');
+    // Herbalist Shears
+    case 'starfall_practice_shears':
+    case 'bronze_shears':
+      return drawShears24('bronze');
+    case 'iron_shears':
+      return drawShears24('iron');
+    case 'mithril_shears':
+      return drawShears24('mithril');
+    case 'starlight_shears':
+      return drawShears24('starlight');
+    case 'obsidian_shears':
+      return drawShears24('obsidian');
     // Raw Ores
     case 'copper_ore':
       return drawOre24('copper');
@@ -2433,6 +2445,99 @@ function drawPickaxe24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight' | 'obsi
     px(ctx, 18, 8, headHi, 2, 2);
     // Socket collar
     px(ctx, 14, 6, tier === 'obsidian' ? '#f97316' : '#e5b84b', 3, 3);
+  });
+  return applyPixelOutline(c, '#17120e');
+}
+
+function drawShears24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight' | 'obsidian'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const bladeDark =
+      tier === 'obsidian'
+        ? '#2e1065'
+        : tier === 'starlight'
+          ? '#7e22ce'
+          : tier === 'mithril'
+            ? '#0369a1'
+            : tier === 'iron'
+              ? '#475569'
+              : '#9a4d1e';
+    const bladeMid =
+      tier === 'obsidian'
+        ? '#581c87'
+        : tier === 'starlight'
+          ? '#c084fc'
+          : tier === 'mithril'
+            ? '#38bdf8'
+            : tier === 'iron'
+              ? '#94a3b8'
+              : '#d97736';
+    const bladeHi =
+      tier === 'obsidian'
+        ? '#fb923c'
+        : tier === 'starlight'
+          ? '#f3e8ff'
+          : tier === 'mithril'
+            ? '#e0f2fe'
+            : tier === 'iron'
+              ? '#f1f5f9'
+              : '#fed7aa';
+    const gripDark = tier === 'obsidian' ? '#292524' : tier === 'starlight' ? '#3b1d5e' : '#5c3419';
+    const gripMid = tier === 'obsidian' ? '#57534e' : tier === 'starlight' ? '#6d28d9' : '#8c5328';
+    const gripHi = tier === 'obsidian' ? '#a8a29e' : tier === 'starlight' ? '#a855f7' : '#c08450';
+    const pivotColor = tier === 'obsidian' ? '#f97316' : '#e5b84b';
+    const pivotHi = tier === 'obsidian' ? '#fde047' : '#fef9c3';
+
+    // Upper-left twin finger-loop handle (clean hollow ring)
+    px(ctx, 4, 12, gripMid, 3, 1);
+    px(ctx, 4, 16, gripDark, 3, 1);
+    px(ctx, 3, 13, gripMid, 1, 3);
+    px(ctx, 7, 13, gripDark, 1, 3);
+    px(ctx, 4, 12, gripHi, 2, 1);
+    // Lower-right twin finger-loop handle (clean hollow ring)
+    px(ctx, 9, 16, gripMid, 3, 1);
+    px(ctx, 9, 20, gripDark, 3, 1);
+    px(ctx, 8, 17, gripMid, 1, 3);
+    px(ctx, 12, 17, gripDark, 1, 3);
+    px(ctx, 9, 16, gripHi, 2, 1);
+
+    // Forged shanks joining handles into central pivot
+    px(ctx, 7, 13, gripDark, 2, 2);
+    px(ctx, 8, 12, bladeDark, 3, 2);
+    px(ctx, 9, 12, bladeMid, 2, 1);
+    px(ctx, 10, 15, gripDark, 2, 2);
+    px(ctx, 10, 13, bladeDark, 2, 3);
+    px(ctx, 11, 13, bladeMid, 1, 2);
+
+    // Upper open pruning blade (sweeping NNE from pivot to tip)
+    for (let i = 0; i < 8; i++) {
+      const bx = 11 + Math.round(i * 0.55);
+      const by = 11 - i;
+      const w = i < 5 ? 3 : i < 7 ? 2 : 1;
+      px(ctx, bx, by, bladeDark, w, 1);
+      px(ctx, bx, by, bladeMid, Math.max(1, w - 1), 1);
+      if (i >= 1) {
+        px(ctx, bx + Math.max(0, w - 1), by, bladeHi, 1, 1);
+      }
+    }
+
+    // Lower open pruning blade (sweeping ENE from pivot to tip)
+    for (let i = 0; i < 8; i++) {
+      const bx = 12 + i;
+      const by = 12 - Math.round(i * 0.55);
+      const h = i < 5 ? 3 : i < 7 ? 2 : 1;
+      px(ctx, bx, by, bladeDark, 1, h);
+      px(ctx, bx, by, bladeMid, 1, Math.max(1, h - 1));
+      if (i >= 1) {
+        px(ctx, bx, by, bladeHi, 1, 1);
+      }
+    }
+
+    // Brass / Molten central pivot rivet
+    px(ctx, 10, 11, pivotColor, 3, 3);
+    px(ctx, 11, 11, pivotHi, 1, 1);
+    // Tiny emerald herb leaf glint near blade notch so it screams Herblore
+    px(ctx, 15, 7, '#22c55e', 1, 1);
+    px(ctx, 16, 6, '#86efac', 1, 1);
   });
   return applyPixelOutline(c, '#17120e');
 }

@@ -8494,7 +8494,48 @@ function drawWeapon(
     pxLine(ctx, pxTip + cos + perpX * 1.5, pyTip + sin + perpY * 1.5, pxTip - cos * 0.6 + perpX * 5.5, pyTip - sin * 0.6 + perpY * 5.5, pal.head);
     px(ctx, Math.round(pxTip - cos * 1.5 + perpX * 6), Math.round(pyTip - sin * 1.5 + perpY * 6), pal.hi, 2, 2);
     px(ctx, Math.round(pxTip + cos), Math.round(pyTip + sin), pal.hi, 2, 2);
+    return;
   }
+
+  // === HERBALIST SHEARS (if ever held directly in weapon hand) ===
+  if (
+    weapon === 'starfall_practice_shears' ||
+    weapon === 'bronze_shears' ||
+    weapon === 'iron_shears' ||
+    weapon === 'mithril_shears' ||
+    weapon === 'starlight_shears' ||
+    weapon === 'obsidian_shears'
+  ) {
+    const pal = getShearsPalette(weapon);
+    px(ctx, hx - 2, hy - 1, pal.grip, 3, 3);
+    px(ctx, hx + 1, hy - 1, pal.pivot, 2, 2);
+    pxLine(ctx, hx + 2, hy - 1, hx + 8, hy - 4, pal.bladeMid);
+    pxLine(ctx, hx + 2, hy, hx + 8, hy + 2, pal.bladeDark);
+    px(ctx, hx + 6, hy - 3, pal.bladeHi, 2, 1);
+    px(ctx, hx + 6, hy + 1, pal.bladeHi, 2, 1);
+  }
+}
+
+export function getShearsPalette(weapon?: string): {
+  grip: string;
+  bladeDark: string;
+  bladeMid: string;
+  bladeHi: string;
+  pivot: string;
+} {
+  if (weapon === 'obsidian_shears') {
+    return { grip: '#292524', bladeDark: '#3b0764', bladeMid: '#6b21a8', bladeHi: '#fb923c', pivot: '#f97316' };
+  }
+  if (weapon === 'starlight_shears') {
+    return { grip: '#3b1d5e', bladeDark: '#7e22ce', bladeMid: '#c084fc', bladeHi: '#fae8ff', pivot: '#fde047' };
+  }
+  if (weapon === 'mithril_shears') {
+    return { grip: '#5a3a22', bladeDark: '#0369a1', bladeMid: '#38bdf8', bladeHi: '#e0f2fe', pivot: '#e5b84b' };
+  }
+  if (weapon === 'iron_shears') {
+    return { grip: '#5c3419', bladeDark: '#475569', bladeMid: '#cbd5e1', bladeHi: '#ffffff', pivot: '#e5b84b' };
+  }
+  return { grip: '#6b4222', bladeDark: '#9a4d1e', bladeMid: '#d97736', bladeHi: '#fed7aa', pivot: '#e5b84b' };
 }
 
 export function getWoodaxePalette(weapon: string): {
@@ -8563,7 +8604,8 @@ function drawSkillingProp(
   hy: number,
   offHx: number,
   offHy: number,
-  outline: string
+  outline: string,
+  activeToolId?: string
 ): void {
   if (pose === 'skill_cook_prep_set') {
     // Gently laying fresh silvery catch & emerald herbs onto the oak butcher cutting board
@@ -8912,19 +8954,24 @@ function drawSkillingProp(
   }
 
   if (pose === 'skill_forage_kneel' || pose === 'skill_forage_snip') {
+    const pal = getShearsPalette(activeToolId);
     if (pose === 'skill_forage_snip') {
-      // Snapped-shut steel herb shears + crisp metallic snip glint + lifted fresh herb sprig with blossom!
-      px(ctx, hx, hy - 1, '#64748b', 3, 2);
-      px(ctx, hx + 2, hy - 1, '#f8fafc', 6, 2);
-      px(ctx, hx + 6, hy - 2, '#ffffff', 2, 1);
+      // Snapped-shut tier-tinted herb shears + crisp metallic snip glint + lifted fresh herb sprig with blossom!
+      px(ctx, hx - 1, hy - 1, pal.grip, 2, 2);
+      px(ctx, hx + 1, hy - 1, pal.pivot, 2, 2);
+      px(ctx, hx + 3, hy - 1, pal.bladeMid, 5, 2);
+      px(ctx, hx + 5, hy - 2, pal.bladeHi, 3, 1);
       px(ctx, offHx - 1, offHy - 4, '#15803d', 3, 5);
       px(ctx, offHx, offHy - 5, '#4ade80', 3, 3);
       px(ctx, offHx + 1, offHy - 6, '#fde047', 2, 2);
     } else {
-      // Open V-bladed steel shears poised low beside the herb bush
-      px(ctx, hx, hy - 1, '#94a3b8', 4, 2);
-      px(ctx, hx + 3, hy - 3, '#e2e8f0', 4, 1);
-      px(ctx, hx + 3, hy + 1, '#cbd5e1', 4, 1);
+      // Open V-bladed tier-tinted shears poised low beside the herb bush
+      px(ctx, hx - 1, hy - 1, pal.grip, 2, 2);
+      px(ctx, hx + 1, hy - 1, pal.pivot, 2, 2);
+      px(ctx, hx + 3, hy - 3, pal.bladeHi, 4, 1);
+      px(ctx, hx + 3, hy - 2, pal.bladeMid, 3, 1);
+      px(ctx, hx + 3, hy + 1, pal.bladeDark, 4, 1);
+      px(ctx, hx + 4, hy, pal.bladeMid, 2, 1);
       px(ctx, offHx - 1, offHy - 2, '#16a34a', 3, 3);
       px(ctx, offHx, offHy - 3, '#86efac', 2, 2);
     }
@@ -10035,7 +10082,7 @@ export function getFullCharacterSprite(
       }
       if (isPropSkilling) {
         const skA = getSkillingHandAnchor(pose);
-        drawSkillingProp(ctx, pose, hand.hx, hand.hy, Math.round(skA.offHx), Math.round(skA.offHy), outlineColor);
+        drawSkillingProp(ctx, pose, hand.hx, hand.hy, Math.round(skA.offHx), Math.round(skA.offHy), outlineColor, eq.weapon);
       }
     }
 

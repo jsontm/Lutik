@@ -1352,7 +1352,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
             topic: 'belt',
             label: "I can haul a catch—do I have to put my weapon away to fish?",
             playerLine: "Sorry about your knee, Reed—I'll pull the catch for Pip's kettle. Do I have to stow my weapon to use a net?",
-            npcReaction: "Not a chance! Tap any tool in Bag (I) and hit To Tool Belt—your 7-slot Belt (Character → Belt) holds 5 Fishing tools plus Axe and Pickaxe, so your weapon stays ready!"
+            npcReaction: "Not a chance! Tap any tool in Bag (I) and hit To Tool Belt—your 8-slot Belt (Character → Belt) holds 5 Fishing tools plus Axe, Pickaxe & Shears, so your weapon stays ready!"
           },
           {
             id: 'reed_intro_fish',
@@ -4605,7 +4605,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'tut3_acc_borrow',
           label: "Wait—I can wear a fishing net without unequipping my weapon?",
           playerLine: "Happy to help stock Pip's kettle, Reed! Wait—how does your net fit alongside my weapon?",
-          npcReaction: "Tap my Practice Net in Bag (I) and hit To Tool Belt, then peek at Character (C) → Belt once to see all 7 slots. Belted tools auto-draw while your weapon stays in your fist!"
+          npcReaction: "Tap my Practice Net in Bag (I) and hit To Tool Belt, then peek at Character (C) → Belt once to see all 8 slots. Belted tools auto-draw while your weapon stays in your fist!"
         },
         {
           id: 'tut3_acc_pouch',
@@ -4777,13 +4777,13 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'tut5_acc_learn',
           label: "We'll save your herb harvest and steady the wards—where do we start?",
           playerLine: "If the beetles shred your winter crop and fog traps Voss's boat, the whole island suffers. What do we do first?",
-          npcReaction: "Rescue 4 Sunleaf Herbs first! At my Cauldron we'll brew Sapphire Mana Potions (E) and an Elixir of Might—and check out my Runic Altar nearby to bind Spark Runes!"
+          npcReaction: "Clip my Practice Shears to your Tool Belt and rescue 4 Sunleaf Herbs! We'll brew Sapphire Mana Potions (E) and an Elixir of Might, plus try my Runic Altar for Spark Runes!"
         },
         {
           id: 'tut5_acc_test',
           label: "Why do we need potions before marching through the northern arch?",
           playerLine: "I've got my crafted weapon and Pip's Grilled Perch on Q—how will your cauldron help?",
-          npcReaction: "Food on Q mends HP, yet wisps sap Mana while beetles shrug off bare strikes! Rescue 4 Sunleaf Herbs—we'll brew Sapphire Mana Potions (E) and an Elixir of Might from your Bag!"
+          npcReaction: "Food on Q mends HP, yet wisps sap Mana while beetles shrug off bare strikes! Clip my Practice Shears to your Tool Belt from Bag (I) and rescue 4 Sunleaf Herbs—we'll brew Sapphire Potions (E) and an Elixir of Might!"
         }
       ]
     }
@@ -5312,7 +5312,7 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell':
     "Pure Starfall copper from Taggart's cut, {playerName}! I tossed oak blanks into your Pouch—smelt 2 Bronze Bars at my forge and hammer your Bronze Weapon!",
   'accept:quest_tut_05_herbs_and_runes':
-    "No time to lose, {playerName}! Rescue 4 Sunleaf Herbs from the outer beds so we can brew Sapphire Mana Potions (E) and an Elixir of Might at my cauldron!",
+    "No time to lose, {playerName}! Clip my Practice Shears to your Tool Belt from Bag (I) and rescue 4 Sunleaf Herbs so we can brew Sapphire Mana Potions (E) and an Elixir of Might!",
   'accept:quest_tut_06_harbor_trial':
     "Let's win my sextant back and cast off, {playerName}! Sight Valenhold on your World Map (M), visit Shopkeeper Maren, then march north to Pinch Cove!",
   'stage:quest_tut_06_harbor_trial:visit_harbor_merchant':
@@ -5373,7 +5373,7 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
   },
   'accept:quest_tut_03_grove_survival': {
     fish: "Since you've already got an eye on those drifting pond shoals, {playerName}, I tucked my lucky Practice Net into your Bag—equip it to your Tool Belt from Bag (I), peek at Character (C) → Belt once, and haul 4 fresh perch off the pier!",
-    belt: "Let's put that 7-slot Tool Belt we just talked about to work and rest my bad knee, {playerName}! Equip my Practice Net from Bag (I) → To Tool Belt, inspect Character (C) → Belt once, and haul 4 Silver Perch off my pier!"
+    belt: "Let's put that 8-slot Tool Belt we just talked about to work and rest my bad knee, {playerName}! Equip my Practice Net from Bag (I) → To Tool Belt, inspect Character (C) → Belt once, and haul 4 Silver Perch off my pier!"
   },
   'stage:quest_tut_03_grove_survival:meet_woodsman_callum': {
     wood: "Since you're ready to split dry heartwood for Pip's hearth, {playerName}, I tucked my Practice Hatchet into your Bag—equip it to your Tool Belt straight from Bag (I) and chop 4 dry Oak Logs right here in my copse!",
@@ -5392,8 +5392,8 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     armor: "Before we hammer a full Bronze Pioneer set, {playerName}, let's forge your class's Bronze Weapon from Taggart's new vein first—pour 2 clean Bronze Bars at my forge right beside me!"
   },
   'accept:quest_tut_05_herbs_and_runes': {
-    ruins: "Ready to save my winter Sunleaf crop and steady the ward-stones, {playerName}? Rescue 4 ripe Sunleaf Herbs from the beds beside my sanctuary before the beetles shred them!",
-    mainland: "Let's fire up my Alchemy Cauldron right away, {playerName}! Rescue 4 Sunleaf Herbs first so we can brew Sapphire Mana Potions (E) and an Elixir of Might before marching north!"
+    ruins: "Ready to save my winter Sunleaf crop and steady the ward-stones, {playerName}? Clip my Practice Shears onto your Tool Belt from Bag (I) and rescue 4 ripe Sunleaf Herbs before the beetles shred them!",
+    mainland: "Let's fire up my Alchemy Cauldron right away, {playerName}! Clip my Practice Shears to your Tool Belt from Bag (I) and rescue 4 Sunleaf Herbs first so we can brew Sapphire Potions (E) and an Elixir of Might!"
   },
   'accept:quest_tut_06_harbor_trial': {
     sail: "To cast off for Valenhold, {playerName}, sight Valenhold on your World Map (M), visit Shopkeeper Maren across Harbor Square to gear up, then pry my brass sextant back from King Pinch!",

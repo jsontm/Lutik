@@ -66,6 +66,12 @@ describe('Round 2 Native 48px Outfits & Subtle World Atmosphere', () => {
       'starfall_practice_net',
       'starfall_practice_hatchet',
       'starfall_practice_pickaxe',
+      'starfall_practice_shears',
+      'bronze_shears',
+      'iron_shears',
+      'mithril_shears',
+      'starlight_shears',
+      'obsidian_shears',
       'barnaby_driftwood_rod',
       'rowan_field_hatchet',
       'torin_prospector_pick'

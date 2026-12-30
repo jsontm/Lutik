@@ -103,8 +103,8 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
     },
     {
       selector: '[data-char-subtab="belt"]',
-      title: '7-Slot Tool Belt',
-      body: 'Clip Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes right here — they auto-draw while your weapon stays ready.',
+      title: '8-Slot Tool Belt',
+      body: 'Clip Nets, Rods, Fly Rods, Spears, Harpoons, Axes, Pickaxes & Shears right here — they auto-draw while your weapon stays ready.',
       preferredSide: 'left'
     },
     {
@@ -119,14 +119,14 @@ export const STARFALL_MENU_TOURS: Record<string, MenuTourStepDef[]> = {
       selector: '[data-belt-slot="fish_net"]',
       fallbackSelector: '.belt-slot-card',
       title: 'Auto-Drawn Gathering Tools',
-      body: 'Your Practice Net is clipped right here! Belted tools auto-draw when you fish, chop, or mine — so your weapon stays equipped and your Bag stays free.',
+      body: 'Your Practice Net is clipped right here! Belted tools auto-draw when you fish, chop, mine, or forage herbs — so your weapon stays equipped and your Bag stays free.',
       preferredSide: 'left'
     },
     {
       selector: '[data-belt-slot="fish_rod"]',
       fallbackSelector: '.belt-slot-grid',
-      title: '7 Dedicated Gathering Slots',
-      body: 'Hold all 5 Fishing tools (Cast Net, Rod, Fly Rod, Spear, Harpoon) plus your Woodcutting Axe and Mining Pickaxe — each slot unlocks new catches and resource tiers.',
+      title: '8 Dedicated Gathering Slots',
+      body: 'Hold all 5 Fishing tools (Cast Net, Rod, Fly Rod, Spear, Harpoon) plus your Axe, Pickaxe & Herbalist Shears — each slot unlocks new catches and resource tiers.',
       preferredSide: 'left'
     },
     {
@@ -545,7 +545,7 @@ function resolveToolBeltEquipTarget(
         key: `quest:${stageKey}:belttab`,
         element: beltTab,
         title: 'Open Your Tool Belt',
-        body: 'Tap Belt to clip your tool straight onto your 7-slot Tool Belt.',
+        body: 'Tap Belt to clip your tool straight onto your 8-slot Tool Belt.',
         arrowTag: 'Belt Tab',
         mode: 'quest',
         preferredSide: 'left',
@@ -751,7 +751,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         'starfall_practice_net',
         'fish_net',
         'Starfall Practice Net',
-        'Tap To Tool Belt to clip Old Reed’s Net onto your Tool Belt — next we’ll open your Tool Belt once to show all 7 slots!',
+        'Tap To Tool Belt to clip Old Reed’s Net onto your Tool Belt — next we’ll open your Tool Belt once to show all 8 slots!',
         ctx
       );
       if (target) return target;
@@ -766,7 +766,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             key: `quest:${sid}:belttab`,
             element: beltTab,
             title: 'Open Your Tool Belt',
-            body: 'Your Practice Net is belted! Tap Belt to see your 7-slot Tool Belt and all its features.',
+            body: 'Your Practice Net is belted! Tap Belt to see your 8-slot Tool Belt and all its features.',
             arrowTag: 'Belt Tab',
             mode: 'quest',
             preferredSide: 'left',
@@ -780,7 +780,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
           sid,
           'character',
           ctx.isMenuDockOpen,
-          'Practice Net belted! Open Character (C) → Belt once to inspect all 7 Tool Belt slots and features.'
+          'Practice Net belted! Open Character (C) → Belt once to inspect all 8 Tool Belt slots and features.'
         );
         if (openChar) return openChar;
       }
@@ -1019,6 +1019,18 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
         'pickaxe',
         'Starfall Practice Pickaxe',
         'Tap To Tool Belt right from Bag — your belted Pickaxe auto-draws whenever you mine ore veins!',
+        ctx
+      );
+      if (target) return target;
+    }
+
+    if (sid === 'forage_sunleaf_herbs' && !ctx.player.toolBelt?.shears) {
+      const target = resolveToolBeltEquipTarget(
+        sid,
+        'starfall_practice_shears',
+        'shears',
+        'Starfall Practice Shears',
+        'Tap To Tool Belt right from Bag — your belted Shears auto-draw whenever you forage wild herbs!',
         ctx
       );
       if (target) return target;
@@ -1970,7 +1982,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             fishing_spot: 'Your belted Net auto-draws here — tap G to cast!',
             tree: 'Your belted Hatchet auto-draws here — tap G to chop!',
             ore_vein: 'Your belted Pickaxe auto-draws here — tap G to mine!',
-            herb_patch: 'Herbs need no tool — tap G to gather!',
+            herb_patch: 'Your belted Shears auto-draw here — tap G to snip!',
             rune_essence_rock: 'Chip Rune Essence straight into your Rune Pouch (G).',
             campfire: 'Kitchens pull raw fish & logs straight from your Pouches (G).',
             anvil: 'Forges pull copper ore & bars straight from your Pouches (G).',

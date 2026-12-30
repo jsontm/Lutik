@@ -1774,6 +1774,42 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
     summary: 'Forge a Tier-2 Tempered Iron Pickaxe (Mining Lv.12 — faster swings & richer seams).'
   },
   {
+    id: 'smith_bronze_shears',
+    category: 'forge',
+    outputTemplateId: 'bronze_shears',
+    reqLevel: 2,
+    xp: 48,
+    ingredients: [
+      { templateId: 'bronze_bar', quantity: 2 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Forge Tier-1 Bronze Herbalist Shears (Herblore Lv.1 — clips to Tool Belt for wild herb foraging).'
+  },
+  {
+    id: 'smith_iron_shears',
+    category: 'forge',
+    outputTemplateId: 'iron_shears',
+    reqLevel: 12,
+    xp: 92,
+    ingredients: [
+      { templateId: 'iron_bar', quantity: 2 },
+      { templateId: 'oak_log', quantity: 1 }
+    ],
+    summary: 'Forge Tier-2 Tempered Iron Shears (Herblore Lv.12 — faster snips & +8% bonus herb yield).'
+  },
+  {
+    id: 'smith_mithril_shears',
+    category: 'forge',
+    outputTemplateId: 'mithril_shears',
+    reqLevel: 30,
+    xp: 165,
+    ingredients: [
+      { templateId: 'mithril_bar', quantity: 2 },
+      { templateId: 'birch_log', quantity: 1 }
+    ],
+    summary: 'Forge Tier-3 Mithril Secateurs (Herblore Lv.30 — swift snips & +16% bonus herb yield).'
+  },
+  {
     id: 'woodcraft_riverwood_rod',
     category: 'forge',
     outputTemplateId: 'riverwood_rod',
@@ -3536,6 +3572,11 @@ export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }>
   { templateId: 'mithril_pickaxe', price: 450 },
   { templateId: 'starlight_pickaxe', price: 950 },
   { templateId: 'obsidian_pickaxe', price: 2400 },
+  { templateId: 'bronze_shears', price: 30 },
+  { templateId: 'iron_shears', price: 180 },
+  { templateId: 'mithril_shears', price: 450 },
+  { templateId: 'starlight_shears', price: 950 },
+  { templateId: 'obsidian_shears', price: 2400 },
   { templateId: 'angler_cape', price: 170 },
   { templateId: 'woodsman_grips', price: 160 },
   { templateId: 'harvesters_charm', price: 185 },
@@ -3743,10 +3784,11 @@ export function getCookingBurnChance(
   return Number((hasMirrorlakeDiary ? raw * 0.5 : raw).toFixed(3));
 }
 
-export const TOOL_SKILL_MAP: Record<ToolKind, 'fishing' | 'woodcutting' | 'mining'> = {
+export const TOOL_SKILL_MAP: Record<ToolKind, 'fishing' | 'woodcutting' | 'mining' | 'herblore'> = {
   fishing_pole: 'fishing',
   axe: 'woodcutting',
-  pickaxe: 'mining'
+  pickaxe: 'mining',
+  shears: 'herblore'
 };
 
 export function getFishingToolStyle(templateId?: string | null): FishingToolStyle {
@@ -3871,6 +3913,7 @@ export function getSkillEra(level: number): SkillProgressionEraDef {
 export const TOOL_BELT_SLOTS: readonly ToolBeltSlot[] = [
   'pickaxe',
   'axe',
+  'shears',
   'fish_rod',
   'fish_net',
   'fish_fly_rod',
@@ -3906,6 +3949,15 @@ export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
     placeholderIcon: 'iron_hatchet',
     color: '#86efac',
     tease: 'Fells Oak, Birch, Willow & Elderwood'
+  },
+  shears: {
+    slot: 'shears',
+    label: 'Herbalist Shears',
+    shortLabel: 'Shears',
+    skillName: 'Herblore',
+    placeholderIcon: 'bronze_shears',
+    color: '#4ade80',
+    tease: 'Snips wild herbs & farm harvests (Lv.1+)'
   },
   fish_rod: {
     slot: 'fish_rod',
@@ -3959,6 +4011,7 @@ export function getToolBeltSlotForTemplate(templateId: string): ToolBeltSlot | n
   if (!tpl || tpl.kind !== 'tool' || !tpl.toolKind) return null;
   if (tpl.toolKind === 'pickaxe') return 'pickaxe';
   if (tpl.toolKind === 'axe') return 'axe';
+  if (tpl.toolKind === 'shears') return 'shears';
   if (tpl.toolKind === 'fishing_pole') {
     const style = getFishingToolStyle(templateId);
     switch (style) {

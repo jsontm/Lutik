@@ -1415,18 +1415,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startLocationHint: 'Valenhold Haven (Provisioner Shop)',
     startHint: 'I can start this quest by speaking to Bram the Quartermaster in south-east Valenhold Haven.',
     requirements: {},
+    onAcceptItems: [{ templateId: 'bronze_shears', quantity: 1 }],
     acceptDialogue: {
       greeting:
         'Our apothecary cauldron is simmering again! Wild Sunleaf Herbs grow right here in Valenhold and out in Whispering Meadows. Care to learn the art of Herblore elixirs and Runic attunement?',
       acceptLabel: "Start Quest: Apothecary's Mortar",
       acceptedReply:
-        'Wonderful! Forage 2 Sunleaf Herbs from the green herb patches nearby, then brew an Elixir of Might at the Alchemy Cauldron by the Sanctuary.'
+        'Wonderful! Take these Bronze Shears—clip them onto your Tool Belt from Bag (I), forage 2 Sunleaf Herbs from the green herb patches nearby, then brew an Elixir of Might at the Alchemy Cauldron by the Sanctuary.'
     },
     stages: [
       {
         id: 'forage_sunleaf',
         journalEntry:
-          'Bram the Quartermaster asked me to forage 2 Sunleaf Herbs from herb patches in Valenhold Haven or Whispering Meadows.',
+          'Bram the Quartermaster loaned me Bronze Shears and asked me to forage 2 Sunleaf Herbs from herb patches in Valenhold Haven or Whispering Meadows. Clip the shears onto my Tool Belt from Bag (I) to snip stems cleanly.',
         objectiveLabel: 'Forage 2 Sunleaf Herbs',
         objective: {
           kind: 'gather_herb',
@@ -4662,18 +4663,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startLocationHint: 'Starfall Ruin Glade • Southern Sanctuary Ring',
     startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and check on Mystic Talia by her Alchemy Cauldron.',
     requirements: { completedQuests: ['quest_tut_04_copper_and_anvil'] },
+    onAcceptItems: [{ templateId: 'starfall_practice_shears', quantity: 1 }],
     acceptDialogue: {
       greeting:
         'A cold violet bolt from that storm cracked our northern ward-stones! Armored Starfall Beetles driven out of the roots are marching south to devour my winter Sunleaf herb crop, while rogue Moss Wisps are draining the wards that keep reef-fog off Starfall Harbor!',
-      acceptLabel: 'Save Talia’s Crop & Wards',
+      acceptLabel: 'Take Talia’s Shears & Save Crop',
       acceptedReply:
-        'First, rush out to the green Sunleaf beds flanking my sanctuary and rescue 4 ripe Sunleaf Herbs before the beetles chew the outer rows down to dirt—then bring them straight to my Starfall Alchemy Cauldron!'
+        'Take my spare Practice Shears—clip them onto your Tool Belt from Bag (I), rush out to the green Sunleaf beds flanking my sanctuary, and rescue 4 ripe Sunleaf Herbs before the beetles chew the outer rows down to dirt!'
     },
     stages: [
       {
         id: 'forage_sunleaf_herbs',
         journalEntry:
-          'Starfall Beetles are closing in on Mystic Talia’s winter herb beds! Forage 4 ripe Sunleaf Herbs from the green patches flanking her sanctuary before the beetles shred them.',
+          'Starfall Beetles are closing in on Mystic Talia’s winter herb beds! Clip her Starfall Practice Shears onto my Tool Belt from Bag (I), then forage 4 ripe Sunleaf Herbs from the green patches flanking her sanctuary.',
         objectiveLabel: 'Rescue 4 Sunleaf Herbs around Sanctuary',
         objective: {
           kind: 'gather_herb',

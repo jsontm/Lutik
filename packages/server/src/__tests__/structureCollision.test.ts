@@ -158,6 +158,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     hero.equipment.weapon = createItemInstance('riverwood_rod', { id: 'test_rod', quantity: 1 });
     hero.inventory.push(
       createItemInstance('iron_hatchet', { id: 'test_axe', quantity: 1 }),
+      createItemInstance('bronze_shears', { id: 'test_shears', quantity: 1 }),
       createItemInstance('raw_perch', { id: 'test_fish', quantity: 2 }),
       createItemInstance('oak_log', { id: 'test_log', quantity: 2 }),
       createItemInstance('sunleaf_herb', { id: 'test_herb', quantity: 2 }),

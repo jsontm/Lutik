@@ -41,7 +41,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v16';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v17';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 15;
 export const PLAYTEST_CHAR_XP_MULT = 10;
 export const PLAYTEST_SKILL_XP_MULT = 4;
@@ -683,7 +683,8 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         'barbed_fishing_spear',
         'iron_harpoon',
         'iron_hatchet',
-        'bronze_pickaxe'
+        'bronze_pickaxe',
+        'bronze_shears'
       ],
       pouches: [
         { templateId: 'raw_perch', quantity: 2 },
@@ -741,7 +742,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         boots: 'strider_boots',
         cape: 'ironpeak_diary_cape'
       },
-      toolBelt: ['mithril_pickaxe', 'iron_hatchet', 'riverwood_rod'],
+      toolBelt: ['mithril_pickaxe', 'iron_hatchet', 'bronze_shears', 'riverwood_rod'],
       pouches: [
         { templateId: 'copper_ore', quantity: 2 },
         { templateId: 'iron_ore', quantity: 2 },

@@ -477,6 +477,18 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     hero.y = talia.y + 1;
     talkAndAdvance(talia.id, 'quest_tut_05_herbs_and_runes', 'accept_quest');
     expect(getQuestStatus(hero, 'quest_tut_05_herbs_and_runes')).toBe('in_progress');
+    const taliaShears = hero.inventory.find((i) => i.templateId === 'starfall_practice_shears');
+    expect(taliaShears).toBeTruthy();
+
+    // Verify mid-quest safety net: if a live player lost/didn't have shears on Ch.5, talking to Talia hands them back!
+    hero.inventory = hero.inventory.filter((i) => i.templateId !== 'starfall_practice_shears');
+    t += 120;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: talia.id }, t);
+    const recoveredShears = hero.inventory.find((i) => i.templateId === 'starfall_practice_shears');
+    expect(recoveredShears).toBeTruthy();
+    t += 120;
+    world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: recoveredShears!.id }, t);
+    expect(hero.toolBelt?.shears?.templateId).toBe('starfall_practice_shears');
 
     // Stage 0 -> 1: Forage 4 Sunleaf Herbs around Talia's sanctuary
     for (let i = 0; i < 4; i++) {

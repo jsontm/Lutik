@@ -757,6 +757,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     const bestPole = getBestAvailableTool(player, 'fishing_pole', player.skills.fishing.level);
     const bestAxe = getBestAvailableTool(player, 'axe', player.skills.woodcutting.level);
     const bestPick = getBestAvailableTool(player, 'pickaxe', player.skills.mining.level);
+    const bestShears = getBestAvailableTool(player, 'shears', player.skills.herblore?.level ?? 1);
     const formatToolStatus = (
       res: ReturnType<typeof getBestAvailableTool>,
       missingHint: string
@@ -848,10 +849,13 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       {
         key: 'herblore',
         name: 'Herblore',
-        icon: 'elixir_scholar',
+        icon: bestShears?.item.templateId ?? 'bronze_shears',
         color: '#4ade80',
         skill: player.skills.herblore ?? { level: 1, xp: 0, xpToNext: 100 },
-        subtitle: 'Forage wild herbs across all biomes & brew timed Combat/XP Elixirs at Alchemy Cauldrons',
+        subtitle: formatToolStatus(
+          bestShears,
+          'No Herbalist Shears — Add Shears to your Tool Belt to forage wild herbs (Bram 30g / Forge)'
+        ),
         unlockNote: `${HERBLORE_RECIPES.filter((r) => (player.skills.herblore?.level ?? 1) >= r.reqLevel).length} / ${HERBLORE_RECIPES.length} elixirs • ${Object.values(HERB_PATCH_TIERS)
           .map((h) => `${h.name.split(' ')[0]} Lv.${h.reqLevel}`)
           .join(', ')}`

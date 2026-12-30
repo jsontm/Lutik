@@ -240,11 +240,11 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     label: 'Character',
     hotkey: 'C',
     lessonStep: 'menu_gear_bag',
-    shortTip: 'Worn gear, 7-Slot Tool Belt & Style',
-    tagline: 'Inspect worn equipment, equip gathering tools onto your 7-slot Tool Belt, and customize Style & Loadouts.',
+    shortTip: 'Worn gear, 8-Slot Tool Belt & Style',
+    tagline: 'Inspect worn equipment, equip gathering tools onto your 8-slot Tool Belt, and customize Style & Loadouts.',
     bullets: [
       'Worn Equipment: Manage Weapon, Offhand, Armor, Helm, Eyewear, Gloves, Boots, Cape, Amulet & Ring — hover or tap any slot to compare stats.',
-      '7-Slot Tool Belt: Equip Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes right on the Belt tab so they auto-draw while your weapon stays ready.',
+      '8-Slot Tool Belt: Equip Nets, Rods, Fly Rods, Spears, Harpoons, Axes, Pickaxes & Shears right on the Belt tab so they auto-draw while your weapon stays ready.',
       'Style & Loadouts: Equip earned Titles, visit Mira the Royal Stylist in Valenhold, and save 1-click Gear Loadouts.'
     ]
   },
@@ -256,7 +256,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     shortTip: 'Backpack, Pouches, Sort & Flasks',
     tagline: 'Manage your 32-slot Backpack, inspect Resource Pouches, bind Q/E flasks, Auto-Sort & Lock valuables.',
     bullets: [
-      '7-Slot Tool Belt: Clip Nets, Rods, Fly Rods, Spears, Harpoons, Axes & Pickaxes via Character (C) → Belt or Bag → To Tool Belt so your weapon stays equipped.',
+      '8-Slot Tool Belt: Clip Nets, Rods, Fly Rods, Spears, Harpoons, Axes, Pickaxes & Shears via Character (C) → Belt or Bag → To Tool Belt so your weapon stays equipped.',
       'Resource Pouches & Quick Flasks: Fish, logs, ores, herbs & rune essence tuck into your Pouches tab while potions & cooked food bind cleanly to Q / E quick slots.',
       'Smart Organization: Auto-Sort stacks, Lock valuables to keep them safe, and sell spare loot at town shops or on the Grand Exchange.'
     ]
@@ -656,5 +656,6 @@ export const STARFALL_CHAPTER_BY_QUEST_ID: Record<string, StarfallChapterMeta> =
 export const STARFALL_PRACTICE_TOOL_IDS = new Set<string>([
   'starfall_practice_net',
   'starfall_practice_hatchet',
-  'starfall_practice_pickaxe'
+  'starfall_practice_pickaxe',
+  'starfall_practice_shears'
 ]);

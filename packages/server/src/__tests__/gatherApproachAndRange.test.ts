@@ -38,6 +38,7 @@ describe('Flush Gathering Node Approach & Range (No Harvesting Air)', () => {
     const hero = await world.addPlayer('Helios', 'knight', (m) => messages.push(m));
     hero.zoneId = 'valenhold';
     hero.discoveredZones = ['valenhold'];
+    hero.inventory.push(createItemInstance('bronze_shears', { id: 'test_shears_helios', quantity: 1 }));
 
     const vhMap = getZoneBlueprintById('valenhold')!.map;
     const sunleaf = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
@@ -125,6 +126,7 @@ describe('Flush Gathering Node Approach & Range (No Harvesting Air)', () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const hero = await world.addPlayer('Lyra', 'knight', () => {});
+    hero.inventory.push(createItemInstance('bronze_shears', { id: 'test_shears_lyra', quantity: 1 }));
     const vhMap = getZoneBlueprintById('valenhold')!.map;
     const sunleaf = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
 

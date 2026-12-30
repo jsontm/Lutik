@@ -10539,6 +10539,15 @@ export class WorldRenderer {
             weapon: bestBagTool ?? (wantPick ? 'bronze_pickaxe' : 'iron_hatchet')
           };
         }
+      } else if (activeNonFishSkill === 'herblore' && p.skillAnimVariant === 'forage' && !isDrawingBagTool) {
+        const activeShearsId =
+          p.skillToolTemplateId ??
+          (isSelf ? this.self?.toolBelt?.shears?.templateId : undefined) ??
+          'bronze_shears';
+        renderEquippedLook = {
+          ...(equippedLook ?? {}),
+          weapon: activeShearsId
+        };
       }
 
       // Auto-Draw / Auto-Sheath Combat Stance:

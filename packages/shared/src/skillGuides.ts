@@ -419,8 +419,27 @@ function buildHerbloreGuide(): SkillGuideDef {
       category: 'herbs',
       name: patch.name,
       iconTemplateId: patch.herbTemplateId,
-      detail: `Forage ${herbTpl?.name ?? patch.herbTemplateId} (+${patch.xp} Herblore XP)`,
+      detail: `Forage ${herbTpl?.name ?? patch.herbTemplateId} (+${patch.xp} Herblore XP • requires Shears in Tool Belt)`,
       location: zones.join(' • ')
+    });
+  }
+  const shears = Object.values(ITEM_TEMPLATES)
+    .filter((t) => t.kind === 'tool' && t.toolKind === 'shears' && !isStarterLoanTool(t.id))
+    .sort((a, b) => (a.reqSkillLevel ?? 1) - (b.reqSkillLevel ?? 1));
+  for (const tool of shears) {
+    const tier = tool.toolTier ?? 1;
+    const bonusHerbPct = Math.max(0, (tier - 1) * 8);
+    const farmBonusPct = Math.max(5, tier * 5);
+    entries.push({
+      level: tool.reqSkillLevel ?? 1,
+      category: 'tools',
+      name: tool.name,
+      iconTemplateId: tool.id,
+      detail:
+        tier <= 1
+          ? `Tier 1 Herbalist Shears — unlocks wild herb foraging & +${farmBonusPct}% Farming harvest bonus (auto-draws from Tool Belt).`
+          : `Tier ${tier} Herbalist Shears — faster foraging, +${bonusHerbPct}% bonus herb yield & +${farmBonusPct}% Farming bonus (auto-draws from Tool Belt).`,
+      location: tool.id === 'bronze_shears' ? 'Bram / General Shop (30g) • Smithing Lv.2' : 'Bram’s Tool Shop • Smithing Forge'
     });
   }
   for (const rec of HERBLORE_RECIPES) {
@@ -444,10 +463,11 @@ function buildHerbloreGuide(): SkillGuideDef {
     name: 'Herblore',
     color: '#4ade80',
     iconTemplateId: 'elixir_scholar',
-    summary: 'Forage wild herbs across all biomes and brew timed combat & XP Elixirs at Valenhold or Sunscorched Dunes Cauldrons.',
+    summary: 'Clip Herbalist Shears to your Tool Belt to forage wild herbs across all biomes and brew timed Combat & XP Elixirs at Alchemy Cauldrons.',
     categories: [
       { id: 'all', label: 'All' },
       { id: 'herbs', label: 'Herb Patches' },
+      { id: 'tools', label: 'Shears' },
       { id: 'elixirs', label: 'Elixirs' }
     ],
     entries

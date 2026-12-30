@@ -101,7 +101,7 @@ export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool' | 'quest
 
 export const MAX_QUEST_INVENTORY_SIZE = 100;
 
-export type ToolKind = 'fishing_pole' | 'axe' | 'pickaxe';
+export type ToolKind = 'fishing_pole' | 'axe' | 'pickaxe' | 'shears';
 
 export type FishingToolStyle = 'net' | 'rod' | 'fly_rod' | 'spear' | 'harpoon';
 
@@ -417,6 +417,7 @@ export interface RanchPenState {
 export type ToolBeltSlot =
   | 'axe'
   | 'pickaxe'
+  | 'shears'
   | 'fish_rod'
   | 'fish_net'
   | 'fish_fly_rod'
@@ -804,7 +805,7 @@ export interface PlayerState {
   skills: PlayerSkills;
   equipment: EquipmentMap;
   inventory: ItemInstance[];
-  toolBelt?: ToolBeltMap; // Dedicated 7-slot Skilling Tool Belt (keeps rods, nets, axes & picks out of Backpack!)
+  toolBelt?: ToolBeltMap; // Dedicated 8-slot Skilling Tool Belt (keeps rods, nets, axes, picks & shears out of Backpack!)
   resourcePouches?: ResourcePouchState; // Skill-scaled raw resource pouches (Angler's Creel, Ore Sack, Timber Harness)
   farmPlots?: Record<string, FarmPlotState>; // Real-time personal Farming plots across the realm (grows offline!)
   ranchPens?: Record<string, RanchPenState>; // Cozy non-violent Ranching pastures across the realm (produces offline!)

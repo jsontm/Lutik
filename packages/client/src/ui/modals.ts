@@ -979,7 +979,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   const charTabsHtml = `
     <div class="talents-tabs char-tabs-3" role="tablist">
       <button type="button" role="tab" aria-selected="${characterSubTab === 'gear' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'gear' ? ' active' : ''}" data-char-subtab="gear">${pixelIconHtml('sword_cross', 'px-icon-xs')} Gear</button>
-      <button type="button" role="tab" aria-selected="${characterSubTab === 'belt' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'belt' ? ' active' : ''}" data-char-subtab="belt">${pixelIconHtml('node_anvil', 'px-icon-xs')} Belt (${beltedToolsCount}/7)</button>
+      <button type="button" role="tab" aria-selected="${characterSubTab === 'belt' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'belt' ? ' active' : ''}" data-char-subtab="belt">${pixelIconHtml('node_anvil', 'px-icon-xs')} Belt (${beltedToolsCount}/${TOOL_BELT_SLOTS.length})</button>
       <button type="button" role="tab" aria-selected="${characterSubTab === 'style' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'style' ? ' active' : ''}" data-char-subtab="style">${pixelIconHtml('sparkle', 'px-icon-xs')} Style (${unlockedTitleCount}/${PLAYER_TITLES.length})</button>
     </div>
   `;
@@ -1060,7 +1060,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
     container.innerHTML = `
       ${charTabsHtml}
       <div style="font-size:0.68rem; color:var(--ink-muted); margin-bottom:6px; line-height:1.35;">
-        7 dedicated gathering slots — belted tools auto-draw while skilling so your weapon stays ready. Equip tools right here or via <strong>Bag</strong> → <strong>To Tool Belt</strong>.
+        ${TOOL_BELT_SLOTS.length} dedicated gathering slots — belted tools auto-draw while skilling so your weapon stays ready. Equip tools right here or via <strong>Bag</strong> → <strong>To Tool Belt</strong>.
       </div>
       <div class="belt-slot-grid">${beltSlotsHtml}</div>
     `;

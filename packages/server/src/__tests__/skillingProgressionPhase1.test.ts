@@ -18,6 +18,7 @@ import {
   OVERWORLD_BLUEPRINTS,
   SKILL_PROGRESSION_ERAS,
   skillXpForNext,
+  TOOL_BELT_SLOTS,
   type ServerMessage
 } from '@lutik/shared';
 
@@ -91,25 +92,32 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     }
   });
 
-  it('stows gathering tools on the 7-slot Tool Belt and resolves them without unequipping combat weapons', async () => {
+  it('stows gathering tools on the 8-slot Tool Belt and resolves them without unequipping combat weapons', async () => {
+    expect(TOOL_BELT_SLOTS).toHaveLength(8);
+    expect(TOOL_BELT_SLOTS).toContain('shears');
+
     const world = new GameWorld(new MemoryCharacterStore(), makeSeededRng(7));
     const msgs: ServerMessage[] = [];
     const player = await world.addPlayer('BeltTester', 'knight', (m) => msgs.push(m));
     player.skills.mining.level = 30;
     player.skills.fishing.level = 28;
+    player.skills.herblore.level = 30;
     const sword = createItemInstance('iron_runeblade', { id: 'sword_1' });
     const pick = createItemInstance('mithril_pickaxe', { id: 'pick_1' });
     const spear = createItemInstance('barbed_fishing_spear', { id: 'spear_1' });
+    const shears = createItemInstance('mithril_shears', { id: 'shears_1' });
     player.equipment.weapon = sword;
-    player.inventory = [pick, spear];
+    player.inventory = [pick, spear, shears];
 
-    // Stow both tools onto the dedicated Tool Belt
+    // Stow tools onto the dedicated 8-slot Tool Belt
     world.handleMessage(player.id, { type: 'tool_belt_stow', itemId: 'pick_1' }, 1000);
     world.handleMessage(player.id, { type: 'tool_belt_stow', itemId: 'spear_1' }, 1100);
+    world.handleMessage(player.id, { type: 'tool_belt_stow', itemId: 'shears_1' }, 1150);
 
     expect(player.inventory.length).toBe(0);
     expect(player.toolBelt?.pickaxe?.templateId).toBe('mithril_pickaxe');
     expect(player.toolBelt?.fish_spear?.templateId).toBe('barbed_fishing_spear');
+    expect(player.toolBelt?.shears?.templateId).toBe('mithril_shears');
     expect(player.equipment.weapon?.templateId).toBe('iron_runeblade');
 
     const resolvedPick = getBestAvailableTool(player, 'pickaxe', 30);
@@ -120,10 +128,63 @@ describe('Phase 1 Skilling Progression: Lv.1-200 Spine, 1-Per-Slot Raw Logs/Ores
     expect(resolvedSpear?.item.templateId).toBe('barbed_fishing_spear');
     expect(resolvedSpear?.fromBelt).toBe(true);
 
-    // Move pickaxe back to Backpack cleanly
+    const resolvedShears = getBestAvailableTool(player, 'shears', 30);
+    expect(resolvedShears?.item.templateId).toBe('mithril_shears');
+    expect(resolvedShears?.fromBelt).toBe(true);
+    expect(resolvedShears?.tier).toBe(3);
+
+    // Move pickaxe and shears back to Backpack cleanly
     world.handleMessage(player.id, { type: 'tool_belt_remove', slot: 'pickaxe' }, 1200);
     expect(player.toolBelt?.pickaxe).toBeUndefined();
     expect(player.inventory.some((i) => i.templateId === 'mithril_pickaxe')).toBe(true);
+
+    world.handleMessage(player.id, { type: 'tool_belt_remove', slot: 'shears' }, 1250);
+    expect(player.toolBelt?.shears).toBeUndefined();
+    expect(player.inventory.some((i) => i.templateId === 'mithril_shears')).toBe(true);
+  });
+
+  it('requires Herbalist Shears for herb_patch foraging and scales speed with shears tier', async () => {
+    const world = new GameWorld(new MemoryCharacterStore(), makeSeededRng(19));
+    const msgs: ServerMessage[] = [];
+    const player = await world.addPlayer('HerbForager', 'knight', (m) => msgs.push(m));
+    const sunleaf = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
+    expect(sunleaf).toBeDefined();
+
+    player.x = sunleaf.x - 0.8;
+    player.y = sunleaf.y;
+    player.skills.herblore.level = 30;
+    player.inventory = [];
+    player.toolBelt = {};
+
+    // 1. Without Shears -> blocked cleanly with helpful warning toast
+    world.handleMessage(player.id, { type: 'interact_node', nodeId: sunleaf.id }, 1000);
+    expect(player.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.tone === 'warning' && m.text.includes('Herbalist Shears'))).toBe(true);
+
+    // 2. With Tier-1 Bronze Shears on Tool Belt -> forages immediately with zero bag draw delay
+    msgs.length = 0;
+    player.skills.herblore.level = 12;
+    player.toolBelt = { shears: createItemInstance('bronze_shears', { id: 'bs_1' }) };
+    world.handleMessage(player.id, { type: 'interact_node', nodeId: sunleaf.id }, 2000);
+    expect(player.activeSkill).toBe('herblore');
+    expect(player.skillToolTemplateId).toBe('bronze_shears');
+    const bronzeMsg = msgs.find((m) => m.type === 'woodcut_state' && Boolean(m.session));
+    expect(bronzeMsg && bronzeMsg.type === 'woodcut_state' && bronzeMsg.session?.toolTemplateId).toBe('bronze_shears');
+    expect(bronzeMsg && bronzeMsg.type === 'woodcut_state' && bronzeMsg.session?.axeTier).toBe(1);
+    const bronzeInterval =
+      bronzeMsg && bronzeMsg.type === 'woodcut_state' ? (bronzeMsg.session?.chopIntervalMs ?? 9999) : 9999;
+
+    // 3. Upgrade to Tier-2 Tempered Iron Shears on Tool Belt -> faster swing interval and tier 2 propagated!
+    msgs.length = 0;
+    player.toolBelt = { shears: createItemInstance('iron_shears', { id: 'is_1' }) };
+    world.handleMessage(player.id, { type: 'interact_node', nodeId: sunleaf.id }, 3000);
+    expect(player.activeSkill).toBe('herblore');
+    expect(player.skillToolTemplateId).toBe('iron_shears');
+    const ironMsg = msgs.find((m) => m.type === 'woodcut_state' && Boolean(m.session));
+    expect(ironMsg && ironMsg.type === 'woodcut_state' && ironMsg.session?.axeTier).toBe(2);
+    const ironInterval =
+      ironMsg && ironMsg.type === 'woodcut_state' ? (ironMsg.session?.chopIntervalMs ?? 9999) : 9999;
+    expect(ironInterval).toBeLessThan(bronzeInterval);
   });
 
   it('scales Resource Pouch capacity toward Lv.200, feeds Smithing directly, and empties on Bank Deposit Raw', async () => {
