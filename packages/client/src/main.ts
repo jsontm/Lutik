@@ -156,7 +156,7 @@ import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
 import { SkillingMiniGameController } from './skillingMiniGame';
 import { SpriteAtlas } from './sprites';
-import type { StarfallIntroOverlay } from './starfallIntro';
+import { StarfallIntroOverlay } from './starfallIntro';
 import { StarfallSailCutsceneOverlay } from './starfallSailCutscene';
 import {
   getAbilityVisual,
@@ -1121,37 +1121,53 @@ const zoneTransitionSub = document.getElementById('zone-transition-sub')!;
 const tutorialArrowLayer = document.getElementById('tutorial-arrow-layer')!;
 const toastStack = document.getElementById('toast-stack')!;
 
+const STARFALL_INTRO_SEEN_STORAGE_KEY = 'lutik_starfall_intro_seen_v1';
+
+function readSeenStarfallIntroIds(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(STARFALL_INTRO_SEEN_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function hasSeenStarfallIntro(charId: string): boolean {
+  return readSeenStarfallIntroIds().has(charId);
+}
+
+function markStarfallIntroSeen(charId: string): void {
+  try {
+    const ids = readSeenStarfallIntroIds();
+    ids.add(charId);
+    const trimmed = Array.from(ids).slice(-40);
+    window.localStorage.setItem(STARFALL_INTRO_SEEN_STORAGE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage quota/privacy failures
+  }
+}
+
 let starfallIntroInstance: StarfallIntroOverlay | null = null;
-let starfallIntroLoadSeq = 0;
 const starfallIntro = {
   show(player: PlayerState): void {
-    const seq = ++starfallIntroLoadSeq;
-    if (starfallIntroInstance) {
-      starfallIntroInstance.show(player);
-      return;
+    if (!starfallIntroInstance) {
+      starfallIntroInstance = new StarfallIntroOverlay({
+        overlay: document.getElementById('starfall-intro-overlay')!,
+        canvas: document.getElementById('starfall-intro-canvas') as HTMLCanvasElement,
+        eyelidTop: document.getElementById('starfall-eyelid-top')!,
+        eyelidBottom: document.getElementById('starfall-eyelid-bottom')!,
+        card: document.getElementById('starfall-intro-card')!,
+        flavorEl: document.getElementById('starfall-intro-flavor')!,
+        beginBtn: document.getElementById('btn-starfall-intro-begin') as HTMLButtonElement,
+        skipBtn: document.getElementById('btn-starfall-intro-skip') as HTMLButtonElement
+      });
     }
-    void import('./starfallIntro').then(({ StarfallIntroOverlay }) => {
-      if (!starfallIntroInstance) {
-        starfallIntroInstance = new StarfallIntroOverlay({
-          overlay: document.getElementById('starfall-intro-overlay')!,
-          canvas: document.getElementById('starfall-intro-canvas') as HTMLCanvasElement,
-          eyelidTop: document.getElementById('starfall-eyelid-top')!,
-          eyelidBottom: document.getElementById('starfall-eyelid-bottom')!,
-          card: document.getElementById('starfall-intro-card')!,
-          flavorEl: document.getElementById('starfall-intro-flavor')!,
-          beginBtn: document.getElementById('btn-starfall-intro-begin') as HTMLButtonElement,
-          skipBtn: document.getElementById('btn-starfall-intro-skip') as HTMLButtonElement
-        });
-      }
-      if (seq === starfallIntroLoadSeq) {
-        starfallIntroInstance.show(player);
-      }
-    }).catch((err) => {
-      console.warn('[Lutik] Starfall intro overlay failed to load:', err);
-    });
+    markStarfallIntroSeen(player.id);
+    starfallIntroInstance.show(player);
   },
   hideImmediate(): void {
-    starfallIntroLoadSeq++;
     starfallIntroInstance?.hideImmediate();
   },
   isActive(): boolean {
@@ -4244,10 +4260,17 @@ network.subscribe((msg: ServerMessage) => {
       resetXpHudTracking(msg.player);
       updateHud();
       updateDeathRecapOverlay();
+      const isUntouchedStarfallHero =
+        msg.map.id === TUTORIAL_ISLAND_ZONE_ID &&
+        !hasSeenStarfallIntro(msg.player.id) &&
+        msg.player.tutorial?.completed === false &&
+        msg.player.tutorial.step === 'move' &&
+        (msg.player.tutorial.movedTiles ?? 0) < 0.5 &&
+        (msg.player.metNpcIds?.length ?? 0) === 0;
       const shouldPlayStarfallIntro =
         !isLiveResume &&
         msg.map.id === TUTORIAL_ISLAND_ZONE_ID &&
-        pendingStarfallIntroCharId === msg.player.id;
+        (pendingStarfallIntroCharId === msg.player.id || isUntouchedStarfallHero);
       pendingStarfallIntroCharId = null;
       if (shouldPlayStarfallIntro) {
         starfallIntro.show(msg.player);

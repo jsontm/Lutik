@@ -200,6 +200,28 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
           isBoxWalkable(map, centerFootX, centerFootY),
           `Central lane blocked under ${arch.kind} in ${zoneId}`
         ).toBe(true);
+
+        // Any flanking fence_h rows on the same horizontal line must plug seamlessly into the archway pillars with zero gap!
+        const allZoneProps = getZoneWorldProps(zoneId) ?? [];
+        const adjFences = allZoneProps.filter((p) => p.kind === 'fence_h' && Math.abs(p.y - arch.y) <= 0.3);
+        const leftFences = adjFences.filter((f) => f.x + 0.5 < geom.centerX).sort((a, b) => b.x - a.x);
+        const rightFences = adjFences.filter((f) => f.x + 0.5 > geom.centerX).sort((a, b) => a.x - b.x);
+        if (leftFences.length > 0) {
+          expect(
+            leftFences[0].x + 1.0,
+            `${zoneId} ${arch.kind} left fence leaves a gap before left pillar (${geom.leftMinX.toFixed(2)})`
+          ).toBeGreaterThanOrEqual(geom.leftMinX + 0.05);
+          expect(leftFences[0].y).toBeGreaterThanOrEqual(arch.y);
+          expect(leftFences[0].y).toBeLessThan(arch.y + 0.04);
+        }
+        if (rightFences.length > 0) {
+          expect(
+            rightFences[0].x,
+            `${zoneId} ${arch.kind} right fence leaves a gap after right pillar (${geom.rightMaxX.toFixed(2)})`
+          ).toBeLessThanOrEqual(geom.rightMaxX - 0.05);
+          expect(rightFences[0].y).toBeGreaterThanOrEqual(arch.y);
+          expect(rightFences[0].y).toBeLessThan(arch.y + 0.04);
+        }
       }
     };
 

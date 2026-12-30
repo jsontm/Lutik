@@ -812,9 +812,9 @@ function buildMeadows(): ZoneBlueprint {
   tiles[5][3] = 'grass';
   tiles[5][9] = 'grass';
   paintWindingPath(tiles, [
-    [6, 6],
-    [7, 8]
-  ], 1, 'path');
+    [5, 6],
+    [6, 8]
+  ], 2, 'path');
 
   // NE Acorn Ridge Rocky Highland Bluff overlooking the untamed birch & boar woods
   paintRect(tiles, 61, 1, 66, 2, 'cliff');
@@ -1809,8 +1809,9 @@ function buildWhisperwood(): ZoneBlueprint {
     [53, 16]
   ], 2, 'path');
 
-  // Central Woodcutter Camp packed-earth clearing around Forester Rowan & Hearth (zero random city bricks!)
+  // Central Woodcutter Camp packed-earth clearing around Forester Rowan & Hearth + north logging trail through camp archway
   paintOrganicEllipse(tiles, 25.5, 15.6, 4.6, 3.0, 'path');
+  paintRect(tiles, 26, 10, 27, 13, 'path');
 
   // Tranquil NW cliff-fed woodland spring lagoon & northern waterfall pouring into Silver Stream!
   paintRect(tiles, 1, 1, 7, 1, 'cliff');
@@ -5315,10 +5316,10 @@ function buildTutorialIsland(): ZoneBlueprint {
   // South Tidepool Cove (sweeping curved sandy beach & natural oval coastal tidepool!)
   paintOrganicEllipse(tiles, 22.5, 18.8, 9.6, 3.6, 'sand');
   paintRect(tiles, 15, 17, 30, 21, 'sand');
-  // Natural winding footpath descending from the main trail to the southern beach cove
+  // Straight coastal footpath descending from the main trail (aligned dead-center beneath the sparring paddock archway!) to the southern beach cove
   paintWindingPath(tiles, [
-    [19, 13],
-    [20, 16]
+    [21, 13],
+    [21, 16]
   ], 2, 'path');
   // Natural curved coastal tidepool lagoon (clean rounded oval/kidney shape with no cross arms!)
   paintRect(tiles, 26, 18, 28, 19, 'water');
@@ -5457,9 +5458,9 @@ function buildTutorialGrove(): ZoneBlueprint {
   paintWindingPath(
     tiles,
     [
-      [34, 18],
+      [36, 18],
       [36, 22],
-      [38, 26]
+      [36, 26]
     ],
     2,
     'path'
@@ -5820,7 +5821,7 @@ function buildTutorialRuins(): ZoneBlueprint {
   paintWindingPath(tiles, [
     [16, 8],
     [16, 10]
-  ], 1, 'path');
+  ], 2, 'path');
 
   return {
     map: {
@@ -6022,11 +6023,8 @@ function buildTutorialHarbor(): ZoneBlueprint {
 
   // North Pinch Cove: natural organic crescent golden beach arena (King Pinch Lv.4 Mini-Boss!)
   paintOrganicEllipse(tiles, 13.5, 5.5, 7.2, 3.2, 'sand');
-  // Narrow rugged coastal footpath winding north off the harbor town square onto Pinch Cove dunes
-  paintWindingPath(tiles, [
-    [12, 11],
-    [13, 9]
-  ], 1, 'path');
+  // Clean 2-tile coastal road leading straight north off the harbor town square through the quay archway onto Pinch Cove dunes
+  paintRect(tiles, 12, 9, 13, 11, 'path');
 
   // Grand East Harbor Timber Pier (x=27..32, y=14..15); Valenhold Caravel floats broadside in open water north of the pier (y=11..13) with gangplank landing at (30, 14)!
   paintRect(tiles, 27, 14, 32, 15, 'bridge');

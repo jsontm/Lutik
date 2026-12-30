@@ -141,8 +141,8 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'street_lamp', x: 39.6, y: 14.1 },
   { kind: 'street_lamp', x: 19.5, y: 26.2 },
   { kind: 'street_lamp', x: 20.1, y: 29.0 },
-  // Grand carved limestone Valenhold gateway framing the fenced North Guild Hall courtyard avenue (centered on x=21..22 stone road)
-  { kind: 'town_stone_arch', x: 21.0, y: 10.85, spanTiles: 3.6 },
+  // Grand carved limestone Valenhold gateway framing the fenced North Guild Hall courtyard avenue (centered dead-on x=21..22 stone road)
+  { kind: 'town_stone_arch', x: 21.5, y: 10.95, spanTiles: 3.36 },
   // Royal Bank grand marble forecourt torches, planters, heraldic banners & treasury chests
   { kind: 'brazier', x: 6.1, y: 12.1 },
   { kind: 'brazier', x: 11.9, y: 12.1 },
@@ -198,8 +198,8 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'archery_target', x: 36.6, y: 27.0 },
   { kind: 'brazier', x: 40.9, y: 27.0 },
   { kind: 'brazier', x: 36.1, y: 8.1 },
-  // Valenhold Southwest Harbor Quay — arrival archway seated flush between stone seawall & park fence, harbor lamps, chandlery & cargo
-  { kind: 'harbor_pier_arch', x: 11.5, y: 25.65, spanTiles: 3.4 },
+  // Valenhold Southwest Harbor Quay — grand 4-tile arrival archway seated flush from seawall curb to park fence!
+  { kind: 'harbor_pier_arch', x: 11.5, y: 25.65, spanTiles: 4.0 },
   { kind: 'street_lamp', x: 10.2, y: 27.2 },
   { kind: 'street_lamp', x: 10.2, y: 29.8 },
   { kind: 'market_stall', x: 12.6, y: 27.5 },
@@ -211,18 +211,19 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   // Civic park railings framing manicured town lawns, sparring ring, harbor park & gardens
   { kind: 'fence_h', x: 6.0, y: 8.4 },
   { kind: 'fence_h', x: 7.0, y: 8.4 },
-  { kind: 'fence_h', x: 16.5, y: 11.2 },
-  { kind: 'fence_h', x: 17.5, y: 11.2 },
-  { kind: 'fence_h', x: 18.5, y: 11.2 },
-  { kind: 'fence_h', x: 23.5, y: 11.2 },
-  { kind: 'fence_h', x: 24.5, y: 11.2 },
-  { kind: 'fence_h', x: 25.5, y: 11.2 },
+  { kind: 'fence_h', x: 16.5, y: 10.97 },
+  { kind: 'fence_h', x: 17.5, y: 10.97 },
+  { kind: 'fence_h', x: 18.5, y: 10.97 },
+  { kind: 'fence_h', x: 19.5, y: 10.97 },
+  { kind: 'fence_h', x: 23.5, y: 10.97 },
+  { kind: 'fence_h', x: 24.5, y: 10.97 },
+  { kind: 'fence_h', x: 25.5, y: 10.97 },
   { kind: 'fence_h', x: 11.0, y: 20.0 },
   { kind: 'fence_h', x: 12.0, y: 20.0 },
-  { kind: 'fence_h', x: 14.0, y: 25.8 },
-  { kind: 'fence_h', x: 15.0, y: 25.8 },
-  { kind: 'fence_h', x: 18.0, y: 25.8 },
-  { kind: 'fence_h', x: 19.0, y: 25.8 },
+  { kind: 'fence_h', x: 13.82, y: 25.67 },
+  { kind: 'fence_h', x: 14.82, y: 25.67 },
+  { kind: 'fence_h', x: 18.0, y: 25.67 },
+  { kind: 'fence_h', x: 19.0, y: 25.67 },
   { kind: 'fence_h', x: 3.0, y: 23.0 },
   { kind: 'fence_h', x: 4.0, y: 23.0 },
   { kind: 'fence_h', x: 32.0, y: 13.6 },
@@ -724,8 +725,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fern', x: 20.5, y: 18.8, groundLayer: true }
   ],
   whisperwood: [
-    // Forester Rowan's sunlit logging camp around (21..30, 13..18) + rustic woodland timber camp archway!
-    { kind: 'grove_arbor_arch', x: 26.5, y: 12.3, spanTiles: 3.6 },
+    // Forester Rowan's sunlit logging camp around (21..30, 13..18) + rustic woodland timber camp archway tucked flush with fences!
+    { kind: 'grove_arbor_arch', x: 26.5, y: 12.3, spanTiles: 3.16 },
     { kind: 'hunter_tent', x: 21.2, y: 13.4 },
     { kind: 'brazier', x: 29.8, y: 13.4 },
     { kind: 'brazier', x: 22.3, y: 17.6 },
@@ -734,10 +735,10 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'barrel_cluster', x: 22.4, y: 16.0 },
     { kind: 'waymarker', x: 27.6, y: 18.6 },
     { kind: 'weapon_rack', x: 29.8, y: 14.3 },
-    { kind: 'fence_h', x: 23.0, y: 12.3 },
-    { kind: 'fence_h', x: 24.0, y: 12.3 },
-    { kind: 'fence_h', x: 29.0, y: 12.3 },
-    { kind: 'fence_h', x: 30.0, y: 12.3 },
+    { kind: 'fence_h', x: 23.6, y: 12.32 },
+    { kind: 'fence_h', x: 24.6, y: 12.32 },
+    { kind: 'fence_h', x: 28.4, y: 12.32 },
+    { kind: 'fence_h', x: 29.4, y: 12.32 },
     // Lanterns marking all three Whisperwood Stream footbridges
     { kind: 'brazier', x: 32.1, y: 15.2 },
     { kind: 'brazier', x: 36.1, y: 15.2 },
@@ -775,8 +776,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fern', x: 23.5, y: 9.5, groundLayer: true }
   ],
   meadows: [
-    // NW Hidden Copper Quarry Cove — full-width solid-pillar carved timber gateway arch, ore minecart, coal bin & barrels
-    { kind: 'mine_timber_arch', x: 5.5, y: 5.2, spanTiles: 3.4 },
+    // NW Hidden Copper Quarry Cove — solid-pillar carved timber gateway snug on x=5..6 quarry trail
+    { kind: 'mine_timber_arch', x: 5.5, y: 5.2, spanTiles: 3.16 },
     { kind: 'ore_minecart', x: 9.0, y: 4.6 },
     { kind: 'coal_bin', x: 3.6, y: 5.6 },
     { kind: 'barrel_cluster', x: 9.2, y: 6.2 },
@@ -793,8 +794,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fence_h', x: 29.0, y: 25.4 },
     { kind: 'fence_h', x: 34.0, y: 25.4 },
     { kind: 'fence_h', x: 35.0, y: 25.4 },
-    // Ancient Watchtower Ruins grand mossy archway (solid stone pillars framing the 2-tile ruin road!), flanking columns & markers
-    { kind: 'ruin_arch', x: 31.5, y: 17.8, spanTiles: 3.4 },
+    // Ancient Watchtower Ruins grand mossy archway (solid stone pillars framing the 2-tile x=31..32 ruin road!), flanking columns & markers
+    { kind: 'ruin_arch', x: 31.5, y: 17.8, spanTiles: 3.32 },
     { kind: 'ruin_pillar', x: 28.2, y: 17.2 },
     { kind: 'ruin_pillar', x: 35.2, y: 17.2 },
     { kind: 'brazier', x: 29.4, y: 18.6 },
@@ -1052,18 +1053,18 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'flowers_gold', x: 7.5, y: 14.2, groundLayer: true },
     { kind: 'flowers_blue', x: 12.6, y: 14.6, groundLayer: true },
     { kind: 'fern', x: 14.4, y: 8.2, groundLayer: true },
-    // Militia Sparring Paddock: continuous wooden split-rail fence seamlessly joined to a grand timber paddock archway!
-    { kind: 'fence_h', x: 16.0, y: 9.0 },
-    { kind: 'fence_h', x: 17.0, y: 9.0 },
-    { kind: 'fence_h', x: 18.0, y: 9.0 },
-    { kind: 'fence_h', x: 19.0, y: 9.0 },
-    { kind: 'grove_arbor_arch', x: 21.5, y: 9.0, spanTiles: 3.4 },
-    { kind: 'brazier', x: 19.4, y: 9.8 },
-    { kind: 'brazier', x: 23.6, y: 9.8 },
-    { kind: 'fence_h', x: 24.0, y: 9.0 },
-    { kind: 'fence_h', x: 25.0, y: 9.0 },
-    { kind: 'fence_h', x: 26.0, y: 9.0 },
-    { kind: 'fence_h', x: 27.0, y: 9.0 },
+    // Militia Sparring Paddock: continuous split-rail fences tucked seamlessly into the timber paddock archway!
+    { kind: 'fence_h', x: 16.6, y: 9.02 },
+    { kind: 'fence_h', x: 17.6, y: 9.02 },
+    { kind: 'fence_h', x: 18.6, y: 9.02 },
+    { kind: 'fence_h', x: 19.6, y: 9.02 },
+    { kind: 'grove_arbor_arch', x: 21.5, y: 9.0, spanTiles: 3.16 },
+    { kind: 'brazier', x: 19.5, y: 9.85 },
+    { kind: 'brazier', x: 23.5, y: 9.85 },
+    { kind: 'fence_h', x: 23.4, y: 9.02 },
+    { kind: 'fence_h', x: 24.4, y: 9.02 },
+    { kind: 'fence_h', x: 25.4, y: 9.02 },
+    { kind: 'fence_h', x: 26.4, y: 9.02 },
     { kind: 'weapon_rack', x: 17.0, y: 4.0 },
     { kind: 'bow_rack', x: 28.0, y: 4.0 },
     { kind: 'archery_target', x: 29.0, y: 6.0 },
@@ -1095,14 +1096,14 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'fallen_log', x: 6.4, y: 13.6 },
     { kind: 'fern', x: 14.4, y: 11.8, groundLayer: true },
     { kind: 'flowers_gold', x: 8.6, y: 12.2, groundLayer: true },
-    // Pocket 3 (SE): Pip's Lakeside Hearth Camp Kitchen — fenced cozy clearing with arbor entrance
-    { kind: 'fence_h', x: 32.6, y: 23.2 },
-    { kind: 'fence_h', x: 33.6, y: 23.2 },
-    { kind: 'fence_h', x: 34.4, y: 23.2 },
-    { kind: 'grove_arbor_arch', x: 36.5, y: 23.2, spanTiles: 3.4 },
-    { kind: 'fence_h', x: 38.6, y: 23.2 },
-    { kind: 'fence_h', x: 39.6, y: 23.2 },
-    { kind: 'fence_h', x: 40.6, y: 23.2 },
+    // Pocket 3 (SE): Pip's Lakeside Hearth Camp Kitchen — fenced cozy clearing with arbor entrance flush on x=36..37 path
+    { kind: 'fence_h', x: 32.6, y: 23.22 },
+    { kind: 'fence_h', x: 33.6, y: 23.22 },
+    { kind: 'fence_h', x: 34.6, y: 23.22 },
+    { kind: 'grove_arbor_arch', x: 36.5, y: 23.2, spanTiles: 3.16 },
+    { kind: 'fence_h', x: 38.4, y: 23.22 },
+    { kind: 'fence_h', x: 39.4, y: 23.22 },
+    { kind: 'fence_h', x: 40.4, y: 23.22 },
     { kind: 'hunter_tent', x: 44.8, y: 27.2 },
     { kind: 'barrel_cluster', x: 34.4, y: 29.6 },
     { kind: 'town_bench', x: 37.4, y: 30.8 },
@@ -1111,10 +1112,14 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'flowers_gold', x: 31.4, y: 25.4, groundLayer: true },
     { kind: 'flowers_blue', x: 32.8, y: 28.2, groundLayer: true },
     { kind: 'fern', x: 44.2, y: 23.4, groundLayer: true },
-    // Pocket 4 (NC): Prospector Taggart's Copper Cut Quarry Pit — grand mine timber gateway
-    { kind: 'mine_timber_arch', x: 27.5, y: 11.4, spanTiles: 3.4 },
-    { kind: 'brazier', x: 25.0, y: 12.0 },
-    { kind: 'brazier', x: 30.0, y: 12.0 },
+    // Pocket 4 (NC): Prospector Taggart's Copper Cut Quarry Pit — mine timber gateway anchored flush with quarry rim fencing
+    { kind: 'fence_h', x: 24.6, y: 11.42 },
+    { kind: 'fence_h', x: 25.6, y: 11.42 },
+    { kind: 'mine_timber_arch', x: 27.5, y: 11.4, spanTiles: 3.16 },
+    { kind: 'fence_h', x: 29.4, y: 11.42 },
+    { kind: 'fence_h', x: 30.4, y: 11.42 },
+    { kind: 'brazier', x: 25.5, y: 12.15 },
+    { kind: 'brazier', x: 29.5, y: 12.15 },
     { kind: 'ore_minecart', x: 31.6, y: 9.2 },
     // Pocket 5 (NE): Apprentice Bramwell's Copper Bluff Forge Terrace
     { kind: 'coal_bin', x: 42.0, y: 4.2 },
@@ -1137,10 +1142,10 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'herb_shelf', x: 14.2, y: 13.8 },
     { kind: 'spell_pedestal', x: 18.2, y: 13.8 },
     { kind: 'waymarker', x: 13.6, y: 12.6 },
-    // Ancient mossy northern ruin archway (solid stone pillars framing the glade trail!) & flanking columns
-    { kind: 'ruin_arch', x: 16.0, y: 8.0, spanTiles: 3.4 },
-    { kind: 'ruin_pillar', x: 13.2, y: 7.4 },
-    { kind: 'ruin_pillar', x: 20.6, y: 7.4 },
+    // Ancient mossy northern ruin archway centered on the 2-tile x=16..17 glade trail & symmetric flanking columns
+    { kind: 'ruin_arch', x: 16.5, y: 8.0, spanTiles: 3.32 },
+    { kind: 'ruin_pillar', x: 14.0, y: 7.4 },
+    { kind: 'ruin_pillar', x: 19.0, y: 7.4 },
     { kind: 'fallen_log', x: 5.4, y: 7.4 },
     { kind: 'fallen_log', x: 28.2, y: 7.4 },
     { kind: 'flowers_blue', x: 10.4, y: 17.5, groundLayer: true },
@@ -1156,18 +1161,18 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 30.5, y: 13.0 }
   ],
   tutorial_harbor: [
-    // Starfall Harbor Town Square & Quay: Pinch Cove gateway snapped flush on the x=12..13 path inside the harbor fence line
-    { kind: 'harbor_pier_arch', x: 12.5, y: 10.0, spanTiles: 3.4 },
-    { kind: 'fence_h', x: 6.5, y: 10.2 },
-    { kind: 'fence_h', x: 7.5, y: 10.2 },
-    { kind: 'fence_h', x: 8.5, y: 10.2 },
-    { kind: 'fence_h', x: 9.5, y: 10.2 },
-    { kind: 'fence_h', x: 10.3, y: 10.2 },
-    { kind: 'fence_h', x: 15.0, y: 10.2 },
-    { kind: 'fence_h', x: 16.0, y: 10.2 },
-    { kind: 'fence_h', x: 17.0, y: 10.2 },
-    { kind: 'fence_h', x: 18.0, y: 10.2 },
-    { kind: 'fence_h', x: 19.0, y: 10.2 },
+    // Starfall Harbor Town Square & Quay: Pinch Cove gateway snapped flush on the x=12..13 road with seamless harbor fences
+    { kind: 'harbor_pier_arch', x: 12.5, y: 10.0, spanTiles: 3.16 },
+    { kind: 'fence_h', x: 6.6, y: 10.02 },
+    { kind: 'fence_h', x: 7.6, y: 10.02 },
+    { kind: 'fence_h', x: 8.6, y: 10.02 },
+    { kind: 'fence_h', x: 9.6, y: 10.02 },
+    { kind: 'fence_h', x: 10.6, y: 10.02 },
+    { kind: 'fence_h', x: 14.4, y: 10.02 },
+    { kind: 'fence_h', x: 15.4, y: 10.02 },
+    { kind: 'fence_h', x: 16.4, y: 10.02 },
+    { kind: 'fence_h', x: 17.4, y: 10.02 },
+    { kind: 'fence_h', x: 18.4, y: 10.02 },
     { kind: 'street_lamp', x: 6.2, y: 11.2 },
     { kind: 'street_lamp', x: 15.2, y: 11.2 },
     { kind: 'street_lamp', x: 25.4, y: 12.6 },
@@ -1245,8 +1250,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
 
   ruins: [
-    // Shattered Citadel vanguard staging camp + volcanic obsidian gateway arch framing the north-south stone causeway
-    { kind: 'obsidian_gate_arch', x: 11.5, y: 6.4, spanTiles: 3.4 },
+    // Shattered Citadel vanguard staging camp + volcanic obsidian gateway arch framing the 4-tile stone causeway
+    { kind: 'obsidian_gate_arch', x: 11.5, y: 6.4, spanTiles: 4.0 },
     { kind: 'brazier', x: 6.4, y: 2.2 },
     { kind: 'brazier', x: 15.8, y: 2.2 },
     { kind: 'shield_banner', x: 6.4, y: 3.6 },
@@ -1266,8 +1271,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
 
   ashen_citadel: [
-    // Cursed sanctum gatehouse obsidian gateway arch, braziers, heraldic banners & iron fortress gear
-    { kind: 'obsidian_gate_arch', x: 13.5, y: 6.2, spanTiles: 3.6 },
+    // Cursed sanctum gatehouse obsidian gateway arch framing the 4-tile citadel causeway
+    { kind: 'obsidian_gate_arch', x: 13.5, y: 6.2, spanTiles: 4.0 },
     { kind: 'brazier', x: 10.2, y: 2.2 },
     { kind: 'brazier', x: 16.2, y: 2.2 },
     { kind: 'brazier', x: 11.2, y: 16.2 },
@@ -1285,8 +1290,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
 
   sunscorched_dunes: [
-    // Mirage Oasis nomad camp + carved golden sandstone gateway centered squarely on the x=12..13 oasis bridgehead
-    { kind: 'desert_sandstone_arch', x: 12.5, y: 9.8, spanTiles: 3.4 },
+    // Mirage Oasis nomad camp + carved golden sandstone gateway snug on the 2-tile x=12..13 oasis bridgehead
+    { kind: 'desert_sandstone_arch', x: 12.5, y: 9.8, spanTiles: 3.16 },
     { kind: 'brazier', x: 9.0, y: 6.2 },
     { kind: 'brazier', x: 16.8, y: 6.2 },
     { kind: 'herb_shelf', x: 13.0, y: 4.8 },
@@ -1319,8 +1324,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
 
   frostpeak_summit: [
-    // Alpine Watch staging camp + snow-capped Nordic carved pine gateway arch
-    { kind: 'frost_timber_arch', x: 13.5, y: 7.6, spanTiles: 3.4 },
+    // Alpine Watch staging camp + snow-capped Nordic carved pine gateway spanning the 4-tile alpine ice bridge
+    { kind: 'frost_timber_arch', x: 13.5, y: 7.6, spanTiles: 4.0 },
     { kind: 'brazier', x: 9.6, y: 3.2 },
     { kind: 'brazier', x: 16.6, y: 3.2 },
     { kind: 'shield_banner', x: 10.0, y: 4.6 },
@@ -1352,8 +1357,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ],
 
   starlight_cove: [
-    // Starlight Cove serene nautical pier gateway, lantern piers, dockside fishing crates & coastal blooms
-    { kind: 'harbor_pier_arch', x: 11.5, y: 10.2, spanTiles: 3.4 },
+    // Starlight Cove serene nautical pier gateway snug on the 2-tile x=11..12 pier walk
+    { kind: 'harbor_pier_arch', x: 11.5, y: 10.2, spanTiles: 3.16 },
     { kind: 'brazier', x: 8.4, y: 12.2 },
     { kind: 'brazier', x: 13.8, y: 12.2 },
     { kind: 'brazier', x: 9.2, y: 6.2 },
