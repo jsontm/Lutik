@@ -53,10 +53,10 @@ describe('Wave 2: Era 1 Story Spine, ~35% Quest XP Curve, Combat/Class Balance &
     expect(belfry.requirements.minLevel).toBe(14);
     expect(belfry.requirements.completedQuests).toContain('quest_first_job_trial');
 
-    // Runecrafting Lv.6 intro quest & Hearth Ward Rune recipe exist
+    // Enchanting Novice unlock quest (available right off Starfall!) & Hearth Ward Rune recipe exist
     const rcIntro = QUEST_DEFINITIONS.quest_runic_attunement;
     expect(rcIntro).toBeDefined();
-    expect(rcIntro.requirements.minLevel).toBe(6);
+    expect(rcIntro.requirements.minLevel).toBeUndefined();
     expect(RUNECRAFTING_RECIPES.some((r) => r.id === 'craft_hearth_ward_rune' && r.reqLevel === 6)).toBe(true);
     expect(ITEM_TEMPLATES.hearth_ward_rune).toBeDefined();
 

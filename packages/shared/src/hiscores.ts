@@ -42,7 +42,7 @@ export const HISCORE_CATEGORIES: HiscoreCategoryMeta[] = [
   { id: 'farming', label: 'Farming', shortLabel: 'Farming', group: 'skill', accentColor: '#a3e635' },
   { id: 'ranching', label: 'Ranching', shortLabel: 'Ranching', group: 'skill', accentColor: '#fb923c' },
   { id: 'herblore', label: 'Herblore', shortLabel: 'Herblore', group: 'skill', accentColor: '#4ade80' },
-  { id: 'runecrafting', label: 'Runecrafting', shortLabel: 'Runecraft', group: 'skill', accentColor: '#a78bfa' }
+  { id: 'runecrafting', label: 'Enchanting', shortLabel: 'Enchant', group: 'skill', accentColor: '#a78bfa' }
 ];
 
 export const ALL_SKILL_KEYS: Array<keyof PlayerSkills> = [

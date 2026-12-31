@@ -2831,7 +2831,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           id: 'altar_dunes',
           kind: 'rune_altar',
           tierId: 'rune_altar',
-          name: 'Sunfire Runic Altar',
+          name: 'Sunfire Arcane Altar',
           x: 11,
           y: 7,
           reqLevel: 1,
@@ -3088,7 +3088,7 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           id: 'altar_frostpeak',
           kind: 'rune_altar',
           tierId: 'rune_altar',
-          name: 'Frostpeak Runic Altar',
+          name: 'Frostpeak Arcane Altar',
           x: 15,
           y: 5,
           reqLevel: 1,
@@ -5663,7 +5663,7 @@ function buildTutorialGrove(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 8_000
         },
-        // Apprentice Bramwell's Copper Bluff 3-Station Workshop (Anvil + Fletching Bench + Crafting Bench)
+        // Apprentice Bramwell's Copper Bluff 2-Station Core Workshop (Smithing Anvil + Fletching & Woodcraft Bench)
         {
           id: 'anvil_tutorial_grove',
           kind: 'anvil',
@@ -5684,19 +5684,6 @@ function buildTutorialGrove(): ZoneBlueprint {
           name: 'Starfall Fletching & Woodcraft Bench',
           x: 40,
           y: 5,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'crafting_bench_tutorial_grove',
-          kind: 'crafting_bench',
-          tierId: 'crafting_bench',
-          name: 'Starfall Arcane & Jewel Crafting Bench',
-          x: 46,
-          y: 9,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -5754,7 +5741,7 @@ function buildTutorialRuins(): ZoneBlueprint {
     tiles[y][w - 1] = 'path';
   }
 
-  // South Overgrown Ancient Temple Sanctuary Ring (organic mossy ruin stone ellipse — plenty of room for Campfire & Alchemy Cauldron!)
+  // South Overgrown Ancient Temple Sanctuary Ring (organic mossy ruin stone ellipse with Campfire & Talia's Ward Lanterns)
   paintOrganicEllipse(tiles, 16.0, 16.6, 7.4, 3.2, 'stone');
   paintWindingPath(tiles, [
     [16, 12],
@@ -5772,7 +5759,7 @@ function buildTutorialRuins(): ZoneBlueprint {
     map: {
       id: TUTORIAL_RUINS_ZONE_ID,
       name: 'Starfall Ruin Glade',
-      subtitle: 'Starfall Isle (3/4) • Alchemy Sanctuary & Forged Bronze Proving Ground (Lv. 2)',
+      subtitle: 'Starfall Isle (3/4) • Ancient Ruin Sanctuary & Combat Proving Ground (Lv. 2)',
       width: w,
       height: h,
       isSafeZone: false,
@@ -5788,7 +5775,7 @@ function buildTutorialRuins(): ZoneBlueprint {
           y: 15,
           sprite: 'npc_zahra',
           dialogue:
-            'Fresh forged bronze and Pip’s grilled perch! Before you brave the northern arches, forage Sunleaf Herbs around my sanctuary and brew at my Starfall Alchemy Cauldron — Sapphire Potions slot into MP (E), while stat-buff Elixirs are drunk straight from your Bag!'
+            'Freshly crafted gear and Pip’s grilled perch! Before you march through the northern arches, bind my Sapphire Potions to MP (E), drink an Elixir of Might from your Bag, and drive off the beetles and wisps — once you reach Valenhold, you can unlock Herblore, Enchanting, and Crafting to brew and imbue your own!'
         }
       ],
       resourceNodes: [
@@ -5804,97 +5791,6 @@ function buildTutorialRuins(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
-        },
-        {
-          id: 'cauldron_tutorial_ruins',
-          kind: 'cauldron',
-          tierId: 'cauldron',
-          name: 'Starfall Alchemy Cauldron',
-          x: 20,
-          y: 16,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'runic_altar_tutorial_ruins',
-          kind: 'rune_altar',
-          tierId: 'rune_altar',
-          name: 'Starfall Runic Altar',
-          x: 16,
-          y: 18,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'tut_herb_sunleaf_1',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 6,
-          y: 15,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 14_000
-        },
-        {
-          id: 'tut_herb_sunleaf_2',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 8,
-          y: 18,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 14_000
-        },
-        {
-          id: 'tut_herb_sunleaf_3',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 25,
-          y: 15,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 14_000
-        },
-        {
-          id: 'tut_herb_sunleaf_4',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 27,
-          y: 18,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 14_000
-        },
-        {
-          id: 'tut_herb_sunleaf_5',
-          kind: 'herb_patch',
-          tierId: 'sunleaf_patch',
-          name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 5,
-          y: 13,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 14_000
         },
         makeTreeNode('tut_ruins_oak_1', 'oak_tree', 4, 4, 'Ruin Glade Oak (Lv.1)'),
         makeTreeNode('tut_ruins_oak_2', 'oak_tree', 29, 4, 'Ruin Glade Oak (Lv.1)')
@@ -7676,7 +7572,7 @@ export function buildGuildHallMap(
       id: `${instanceId}_altar`,
       kind: 'rune_altar',
       tierId: 'rune_altar',
-      name: 'Guild Runic Altar (+10% Runecrafting XP)',
+      name: 'Guild Arcane Altar (+10% Enchanting XP)',
       x: 14,
       y: 9,
       reqLevel: 1,

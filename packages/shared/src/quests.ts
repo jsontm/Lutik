@@ -274,6 +274,43 @@ export type QuestStageObjective =
       boardId?: string;
       count?: number;
       targetName: string;
+    }
+  | {
+      kind: 'craft_item';
+      recipeId?: string;
+      outputTemplateId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'wayfaring_lap';
+      zoneId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'farm_plant';
+      seedTemplateId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'farm_harvest';
+      cropTemplateId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'ranch_adopt';
+      animalId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'ranch_feed';
+      animalId?: string;
+      count: number;
+      targetName: string;
     };
 
 export interface QuestStageDef {
@@ -385,6 +422,55 @@ export const QUEST_UNLOCK_METADATA: Record<string, QuestUnlockMeta> = {
     questId: 'quest_starlight_cove',
     questName: 'Lantern of Starlight Cove',
     startHint: 'Speak to Sister Elara in Valenhold Haven once you have your Fishing Pole and Axe.'
+  },
+  skill_herblore: {
+    id: 'skill_herblore',
+    label: 'Skill Unlocked: Herblore (Foraging & Alchemy Cauldron)',
+    questId: 'quest_herbalist_mortar',
+    questName: "Apothecary's Mortar",
+    startHint: 'Speak to Herbalist Maren inside Valenhold Sanctuary & Apothecary.'
+  },
+  skill_runecrafting: {
+    id: 'skill_runecrafting',
+    label: 'Skill Unlocked: Enchanting (Wards, Scrolls, Staves & Imbues)',
+    questId: 'quest_runic_attunement',
+    questName: 'Sparks of the Leyline',
+    startHint: 'Speak to Archmage Selene inside the Valenhold Wizard Tower.'
+  },
+  skill_crafting: {
+    id: 'skill_crafting',
+    label: 'Skill Unlocked: Crafting (Gem Cutting, Rings, Amulets & Cloaks)',
+    questId: 'quest_unlock_crafting',
+    questName: 'A Cut Above',
+    startHint: 'Speak to Clerk Pippa inside the Valenhold General Store.'
+  },
+  skill_wayfaring: {
+    id: 'skill_wayfaring',
+    label: 'Skill Unlocked: Wayfaring (Trail Circuits, Shortcuts & Move Speed)',
+    questId: 'quest_unlock_wayfaring',
+    questName: 'Stride of the Heartland',
+    startHint: 'Speak to Lyra the Gatekeeper in Valenhold Haven Plaza.'
+  },
+  skill_farming: {
+    id: 'skill_farming',
+    label: 'Skill Unlocked: Farming (Personal Homestead Plots & Crops)',
+    questId: 'quest_unlock_farming',
+    questName: 'First Furrow',
+    startHint: 'Speak to Bram the Quartermaster in Valenhold Haven Market Square.'
+  },
+  skill_ranching: {
+    id: 'skill_ranching',
+    label: 'Skill Unlocked: Ranching (Non-Violent Pastures, Eggs, Wool & Milk)',
+    questId: 'quest_unlock_ranching',
+    questName: 'Cozy Pastures',
+    startHint: 'Speak to Keeper Willow inside the Valenhold Pet Sanctuary.'
+  },
+  skill_slayer: {
+    id: 'skill_slayer',
+    label: 'Skill Unlocked: Slayer (Hunting Contracts, Streaks & Slayer Shop)',
+    questId: 'quest_unlock_slayer',
+    questName: 'Mark of the Hunter',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven (NE Slayer Camp).'
   }
 };
 
@@ -1408,29 +1494,31 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     order: 5,
     name: "Apothecary's Mortar",
     difficulty: 'novice',
+    length: 'short',
     category: 'skilling',
+    storyLine: 'side',
     questPoints: 1,
     shortSummary:
-      'Forage wild Sunleaf Herbs and brew your first Elixir of Might at the Valenhold Alchemy Cauldron to master Herblore & Runecrafting.',
-    startNpcId: 'npc_merchant',
-    startNpcName: 'Bram the Quartermaster',
-    startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven (Provisioner Shop)',
-    startHint: 'I can start this quest by speaking to Bram the Quartermaster in south-east Valenhold Haven.',
+      'Forage wild Sunleaf Herbs and brew your first Elixir of Might at the Sanctuary Alchemy Cauldron with Herbalist Maren to unlock Herblore.',
+    startNpcId: 'npc_herbalist_maren',
+    startNpcName: 'Herbalist Maren',
+    startZoneId: 'valenhold_sanctuary',
+    startLocationHint: 'Valenhold Sanctuary & Apothecary (North Plaza)',
+    startHint: 'Speak to Herbalist Maren inside Valenhold Sanctuary & Apothecary to unlock Herblore.',
     requirements: {},
-    onAcceptItems: [{ templateId: 'bronze_shears', quantity: 1 }],
+    onAcceptItems: [{ templateId: 'bronze_shears', quantity: 1, slotIntoToolBelt: true }],
     acceptDialogue: {
       greeting:
-        'Our apothecary cauldron is simmering again! Wild Sunleaf Herbs grow right here in Valenhold and out in Whispering Meadows. Care to learn the art of Herblore elixirs and Runic attunement?',
+        'My copper cauldron is simmering again! Wild Sunleaf Herbs grow right in Valenhold Haven and out in Whispering Meadows. Ready to unlock Herblore and brew your first battle elixir?',
       acceptLabel: "Start Quest: Apothecary's Mortar",
       acceptedReply:
-        'Wonderful! Take these Bronze Shears—clip them onto your Tool Belt from Bag (I), forage 2 Sunleaf Herbs from the green herb patches nearby, then brew an Elixir of Might at the Alchemy Cauldron by the Sanctuary.'
+        "I've clipped Bronze Shears onto your Tool Belt! Forage 2 Sunleaf Herbs from the green herb patches in Valenhold Haven or Whispering Meadows, then brew an Elixir of Might at my Alchemy Cauldron right here."
     },
     stages: [
       {
         id: 'forage_sunleaf',
         journalEntry:
-          'Bram the Quartermaster loaned me Bronze Shears and asked me to forage 2 Sunleaf Herbs from herb patches in Valenhold Haven or Whispering Meadows. Clip the shears onto my Tool Belt from Bag (I) to snip stems cleanly.',
+          'Herbalist Maren gave me Bronze Shears and asked me to forage 2 Sunleaf Herbs from the green herb patches in Valenhold Haven or Whispering Meadows.',
         objectiveLabel: 'Forage 2 Sunleaf Herbs',
         objective: {
           kind: 'gather_herb',
@@ -1442,7 +1530,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'brew_might',
         journalEntry:
-          'I gathered fresh Sunleaf Herbs. Next, I should brew an Elixir of Might at the Valenhold Alchemy Cauldron.',
+          'I gathered fresh Sunleaf Herbs. Next, I should brew an Elixir of Might at the Alchemy Cauldron inside Valenhold Sanctuary.',
         objectiveLabel: 'Brew 1 Elixir of Might at an Alchemy Cauldron',
         objective: {
           kind: 'brew_elixir',
@@ -1455,14 +1543,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'bram_return',
         journalEntry:
-          'My Elixir of Might is brewed and glowing! I should return to Bram the Quartermaster in Valenhold Haven.',
-        objectiveLabel: 'Return to Bram the Quartermaster in Valenhold Haven',
+          'My Elixir of Might is brewed and glowing! I should return to Herbalist Maren inside Valenhold Sanctuary.',
+        objectiveLabel: 'Return to Herbalist Maren in Valenhold Sanctuary',
         objective: {
           kind: 'talk_npc',
-          npcId: 'npc_merchant',
+          npcId: 'npc_herbalist_maren',
           buttonLabel: "[Apothecary's Mortar] Present the Freshly Brewed Elixir",
           npcReply:
-            'Pure golden clarity! Take these Scholar Elixirs (+25% XP) and Waystone Runes—remember to attune Rune Essence at the Runic Altar across the square whenever you need travel or warding runes!'
+            'Pure golden clarity! Herblore is now unlocked—take these Scholar Elixirs (+25% XP) and Sapphire Mana Potions for your adventures!'
         }
       }
     ],
@@ -1470,51 +1558,53 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       questPoints: 1,
       gold: 90,
       xp: 650,
-      skillXp: { herblore: 65, runecrafting: 45 },
+      skillXp: { herblore: 95 },
       items: [
         { templateId: 'elixir_scholar', quantity: 2 },
-        { templateId: 'waystone_rune', quantity: 2 }
+        { templateId: 'mana_potion', quantity: 3 }
       ],
+      unlocks: ['skill_herblore'],
       summaryLines: [
+        'Unlocks Skill: Herblore (Foraging & Alchemy Cauldron)',
         '1 Quest Point & 650 Hero XP',
-        '2× Elixir of the Scholar (+25% All XP!)',
-        '2× Waystone Rune (resets Teleport cooldowns)',
-        '65 Herblore XP, 45 Runecrafting XP & 90 Gold'
+        '+95 Herblore XP & 90 Gold',
+        '2× Elixir of the Scholar (+25% All XP!) & 3× Sapphire Potion'
       ]
     },
     completionSummary:
-      'You mastered the basics of Herblore at the Valenhold Alchemy Cauldron, earning Scholar Elixirs and Waystone Runes from Bram!'
+      'You mastered the basics of Herblore at the Valenhold Sanctuary Apothecary, unlocking Herblore and earning Scholar Elixirs from Herbalist Maren!'
   },
 
   quest_runic_attunement: {
     id: 'quest_runic_attunement',
-    order: 5.2,
-    name: 'Runes of the Sanctuary',
+    order: 5.1,
+    name: 'Sparks of the Leyline',
     difficulty: 'novice',
+    length: 'short',
     category: 'skilling',
     storyLine: 'side',
     questPoints: 1,
     shortSummary:
-      'Mine raw Rune Essence from glowing stones in Ironpeak Quarry or Mirrorlake and attune your first rune at the Valenhold Runic Altar with Sister Elara.',
-    startNpcId: 'npc_healer',
-    startNpcName: 'Sister Elara',
-    startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven — Sanctuary Square',
-    startHint: 'Speak to Sister Elara by Valenhold Sanctuary Fountain at Level 6+ to learn Runecrafting.',
-    requirements: { minLevel: 6 },
+      'Harvest raw Rune Essence from glowing monoliths in Ironpeak Quarry and complete your first enchantment at the Wizard Tower Arcane Altar with Archmage Selene to unlock Enchanting.',
+    startNpcId: 'npc_instructor_wizard',
+    startNpcName: 'Archmage Selene',
+    startZoneId: 'valenhold_wizard_tower',
+    startLocationHint: 'Valenhold Wizard Tower (NE Valenhold)',
+    startHint: 'Speak to Archmage Selene inside the Valenhold Wizard Tower to unlock Enchanting.',
+    requirements: {},
     acceptDialogue: {
       greeting:
-        'Our Runic Altar beside Sanctuary Square is humming with energy again! Gather 3 Rune Essence from the glowing rune stones in Ironpeak Quarry or Mirrorlake Shores, then attune a rune at the Altar.',
-      acceptLabel: 'Start Quest: Runes of the Sanctuary',
+        'Our Arcane Altar is humming with leyline resonance! Every hero—Knight, Bowman, and Wizard—uses Enchanting to craft Hearth Ward shields, Waystone runes, imbued staves, and weapon sigils. Ready to unlock Enchanting?',
+      acceptLabel: 'Start Quest: Sparks of the Leyline',
       acceptedReply:
-        'Mine 3 Rune Essence from glowing rune veins, craft any rune (such as a Waystone or Hearth Ward Rune) at the Valenhold Runic Altar, and return to me!'
+        'Harvest 3 Rune Essence from the glowing monoliths in Ironpeak Quarry (north of Valenhold), enchant any rune at my Arcane Altar right here, and report back to me!'
     },
     stages: [
       {
         id: 'gather_rune_essence_intro',
         journalEntry:
-          'Sister Elara asked me to gather 3 raw Rune Essence from glowing essence stones in Ironpeak Quarry or Mirrorlake Shores.',
-        objectiveLabel: 'Gather 3 Rune Essence from glowing Essence Stones',
+          'Archmage Selene asked me to harvest 3 raw Rune Essence from the glowing Rune Essence Monoliths in Ironpeak Quarry (north of Valenhold).',
+        objectiveLabel: 'Harvest 3 Rune Essence from Rune Essence Monoliths',
         objective: {
           kind: 'gather_essence',
           essenceTemplateId: 'rune_essence',
@@ -1525,46 +1615,427 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'craft_first_rune_intro',
         journalEntry:
-          'I gathered raw Rune Essence! Step up to the Valenhold Runic Altar (or any Runic Altar) and attune 1 rune.',
-        objectiveLabel: 'Attune 1 Rune at a Runic Altar',
+          'I gathered raw Rune Essence! Step up to the Arcane Altar inside the Valenhold Wizard Tower and complete 1 enchantment.',
+        objectiveLabel: 'Enchant 1 Rune at an Arcane Altar',
         objective: {
           kind: 'craft_rune',
           count: 1,
-          targetName: 'Attuned Rune'
+          targetName: 'Enchanted Rune'
         }
       },
       {
         id: 'report_elara_runes',
         journalEntry:
-          'My first rune resonates with steady light! Return to Sister Elara beside Valenhold Sanctuary Fountain.',
-        objectiveLabel: 'Return to Sister Elara in Valenhold Haven',
+          'My first enchantment resonates with steady starlight! Return to Archmage Selene inside the Valenhold Wizard Tower.',
+        objectiveLabel: 'Return to Archmage Selene in the Wizard Tower',
         objective: {
           kind: 'talk_npc',
-          npcId: 'npc_healer',
-          buttonLabel: '[Runes of the Sanctuary] Show Sister Elara your attuned rune',
+          npcId: 'npc_instructor_wizard',
+          buttonLabel: '[Sparks of the Leyline] Present your first enchantment',
           npcReply:
-            'Pure starlight resonance! Keep these Hearth Ward Runes (+8 DEF & 55 Shield!) and Waystone Runes for your Briarwood and Ironpeak expeditions.'
+            'Pure starlight resonance! Enchanting is now unlocked—keep these Hearth Ward Runes (+8 DEF & 55 Shield!) and Waystone Runes for your expeditions!'
         }
       }
     ],
     rewards: {
       questPoints: 1,
-      gold: 210,
-      xp: 1200,
-      skillXp: { runecrafting: 160 },
+      gold: 160,
+      xp: 900,
+      skillXp: { runecrafting: 120 },
       items: [
         { templateId: 'hearth_ward_rune', quantity: 2 },
         { templateId: 'waystone_rune', quantity: 2 }
       ],
+      unlocks: ['skill_runecrafting'],
       summaryLines: [
-        '1 Quest Point & 1,200 Hero XP',
-        '+160 Runecrafting XP',
-        '2× Hearth Ward Rune (+8 DEF & 55 Shield!) & 2× Waystone Rune',
-        '210 Gold'
+        'Unlocks Skill: Enchanting (Wards, Scrolls, Staves & Imbues)',
+        '1 Quest Point & 900 Hero XP',
+        '+120 Enchanting XP & 160 Gold',
+        '2× Hearth Ward Rune (+8 DEF & 55 Shield!) & 2× Waystone Rune'
       ]
     },
     completionSummary:
-      'You gathered Rune Essence and attuned your first rune at the Valenhold Runic Altar for Sister Elara!'
+      'You harvested Rune Essence in Ironpeak Quarry and completed your first enchantment at the Wizard Tower Arcane Altar, unlocking Enchanting!'
+  },
+
+  quest_unlock_crafting: {
+    id: 'quest_unlock_crafting',
+    order: 5.2,
+    name: 'A Cut Above',
+    difficulty: 'novice',
+    length: 'short',
+    category: 'skilling',
+    storyLine: 'side',
+    questPoints: 1,
+    shortSummary:
+      'Cut your first Sapphire at the Jeweler & Crafting Bench inside Valenhold General Store with Clerk Pippa to unlock Crafting.',
+    startNpcId: 'npc_shop_pippa',
+    startNpcName: 'Clerk Pippa',
+    startZoneId: 'valenhold_shop',
+    startLocationHint: 'Valenhold General Store (East Market)',
+    startHint: 'Speak to Clerk Pippa inside the Valenhold General Store to unlock Crafting.',
+    requirements: {},
+    onAcceptItems: [{ templateId: 'uncut_sapphire', quantity: 1 }],
+    acceptDialogue: {
+      greeting:
+        'See our Jeweler & Crafting Bench over on the east wall? Every class equips gem-cut Rings, Necklaces, and tailored Cloaks—want to learn Crafting right now?',
+      acceptLabel: 'Start Quest: A Cut Above',
+      acceptedReply:
+        'Take this Uncut Sapphire on the house! Step over to our Jeweler Bench on the east wall, cut it into a gleaming Cut Sapphire, and show me your handiwork!'
+    },
+    stages: [
+      {
+        id: 'cut_first_sapphire',
+        journalEntry:
+          'Clerk Pippa handed me an Uncut Sapphire. I should step over to the Jeweler & Crafting Bench inside the General Store and cut 1 Sapphire.',
+        objectiveLabel: 'Cut 1 Sapphire at the Jeweler & Crafting Bench',
+        objective: {
+          kind: 'craft_item',
+          recipeId: 'craft_cut_sapphire',
+          outputTemplateId: 'cut_sapphire',
+          count: 1,
+          targetName: 'Cut Sapphire'
+        }
+      },
+      {
+        id: 'report_pippa_crafting',
+        journalEntry:
+          'My Cut Sapphire gleams with clean facets! I should show Clerk Pippa inside the Valenhold General Store.',
+        objectiveLabel: 'Return to Clerk Pippa in Valenhold General Store',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_shop_pippa',
+          buttonLabel: '[A Cut Above] Show Clerk Pippa your Cut Sapphire',
+          npcReply:
+            'Crisp facets and zero clouding! Crafting is officially unlocked—take this Uncut Ruby and Bronze Bar to craft your first piece of jewelry next!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 110,
+      xp: 600,
+      skillXp: { crafting: 95 },
+      items: [
+        { templateId: 'uncut_ruby', quantity: 1 },
+        { templateId: 'bronze_bar', quantity: 1 }
+      ],
+      unlocks: ['skill_crafting'],
+      summaryLines: [
+        'Unlocks Skill: Crafting (Gem Cutting, Rings, Amulets & Cloaks)',
+        '1 Quest Point & 600 Hero XP',
+        '+95 Crafting XP & 110 Gold',
+        '1× Uncut Ruby & 1× Bronze Bar'
+      ]
+    },
+    completionSummary:
+      'You cut your first Sapphire at the Valenhold General Store Jeweler Bench for Clerk Pippa, unlocking Crafting!'
+  },
+
+  quest_unlock_wayfaring: {
+    id: 'quest_unlock_wayfaring',
+    order: 5.3,
+    name: 'Stride of the Heartland',
+    difficulty: 'novice',
+    length: 'short',
+    category: 'skilling',
+    storyLine: 'side',
+    questPoints: 1,
+    shortSummary:
+      "Complete one 3-post lap of the Heartland Runner's Trail in Whispering Meadows for Lyra the Gatekeeper to unlock Wayfaring.",
+    startNpcId: 'npc_pq',
+    startNpcName: 'Lyra the Gatekeeper',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven (North Plaza)',
+    startHint: 'Speak to Lyra the Gatekeeper in Valenhold Haven Plaza to unlock Wayfaring.',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        "We set up the Heartland Runner's Trail just outside in Whispering Meadows so adventurers can master regional shortcuts and earn permanent Movement Speed & Dash Cooldown Reduction. Ready to unlock Wayfaring?",
+      acceptLabel: 'Start Quest: Stride of the Heartland',
+      acceptedReply:
+        "Step east into Whispering Meadows and vault all 3 Heartland Trail Posts in order (I → II → III) to finish a full lap, then report back to me!"
+    },
+    stages: [
+      {
+        id: 'run_heartland_lap',
+        journalEntry:
+          "Lyra the Gatekeeper challenged me to run 1 full lap of the Heartland Runner's Trail (Trail Posts I → II → III) in Whispering Meadows.",
+        objectiveLabel: "Complete 1 lap of the Heartland Runner's Trail (Meadows)",
+        objective: {
+          kind: 'wayfaring_lap',
+          zoneId: 'meadows',
+          count: 1,
+          targetName: "Heartland Runner's Trail Lap"
+        }
+      },
+      {
+        id: 'report_lyra_wayfaring',
+        journalEntry:
+          "I completed a full lap of the Heartland Runner's Trail! Return to Lyra the Gatekeeper in Valenhold Haven Plaza.",
+        objectiveLabel: 'Return to Lyra the Gatekeeper in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: '[Stride of the Heartland] Report your finished trail lap',
+          npcReply:
+            "Fast, clean stride! Wayfaring is officially unlocked—take these Wayfarer's Marks and watch for trail shortcuts across every region!"
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 110,
+      xp: 650,
+      skillXp: { wayfaring: 110 },
+      items: [{ templateId: 'wayfarer_mark', quantity: 2 }],
+      unlocks: ['skill_wayfaring'],
+      summaryLines: [
+        'Unlocks Skill: Wayfaring (Trail Circuits, Shortcuts & Move Speed)',
+        '1 Quest Point & 650 Hero XP',
+        '+110 Wayfaring XP & 110 Gold',
+        "2× Wayfarer's Mark"
+      ]
+    },
+    completionSummary:
+      "You completed a full lap of the Heartland Runner's Trail in Whispering Meadows for Lyra the Gatekeeper, unlocking Wayfaring!"
+  },
+
+  quest_unlock_farming: {
+    id: 'quest_unlock_farming',
+    order: 5.4,
+    name: 'First Furrow',
+    difficulty: 'novice',
+    length: 'short',
+    category: 'skilling',
+    storyLine: 'side',
+    questPoints: 1,
+    shortSummary:
+      "Plant and harvest Golden Wheat in Valenhold's Southwest Homestead Quarter for Bram the Quartermaster to unlock Farming.",
+    startNpcId: 'npc_merchant',
+    startNpcName: 'Bram the Quartermaster',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven (Market Square)',
+    startHint: 'Speak to Bram the Quartermaster in Valenhold Haven Market Square to unlock Farming.',
+    requirements: {},
+    onAcceptItems: [{ templateId: 'wheat_seed', quantity: 2 }],
+    acceptDialogue: {
+      greeting:
+        "Have you seen the personal Garden Plots in Valenhold's Southwest Homestead Quarter? Crops grow in real time—even offline—supplying Cooking, Herblore, and Ranch feed. Want to unlock Farming?",
+      acceptLabel: 'Start Quest: First Furrow',
+      acceptedReply:
+        'Take these 2 Golden Wheat Seeds! Walk southwest to the Homestead Garden Plots, plant Golden Wheat, harvest it once ripe (45s—water it to grow even faster!), and report back!'
+    },
+    stages: [
+      {
+        id: 'plant_golden_wheat',
+        journalEntry:
+          "Bram the Quartermaster handed me 2 Golden Wheat Seeds. I should plant Golden Wheat in a Homestead Garden Plot in Valenhold's SW Homestead Quarter.",
+        objectiveLabel: 'Plant Golden Wheat in a Homestead Garden Plot',
+        objective: {
+          kind: 'farm_plant',
+          seedTemplateId: 'wheat_seed',
+          count: 1,
+          targetName: 'Golden Wheat'
+        }
+      },
+      {
+        id: 'harvest_golden_wheat',
+        journalEntry:
+          'My Golden Wheat is growing in the Homestead Garden! Water it to speed growth, then harvest 1 ripe Golden Wheat plot.',
+        objectiveLabel: 'Harvest 1 ripe Golden Wheat crop (45s)',
+        objective: {
+          kind: 'farm_harvest',
+          cropTemplateId: 'golden_wheat',
+          count: 1,
+          targetName: 'Golden Wheat'
+        }
+      },
+      {
+        id: 'report_bram_farming',
+        journalEntry:
+          'I harvested my first bundle of Golden Wheat! Return to Bram the Quartermaster in Valenhold Haven Market Square.',
+        objectiveLabel: 'Return to Bram the Quartermaster in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_merchant',
+          buttonLabel: '[First Furrow] Show Bram your Golden Wheat harvest',
+          npcReply:
+            'Plump golden sheaves! Farming is officially unlocked—take these extra Sunberry and Wheat seeds to keep your Homestead Plots thriving!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 100,
+      xp: 650,
+      skillXp: { farming: 105 },
+      items: [
+        { templateId: 'sunberry_seed', quantity: 2 },
+        { templateId: 'wheat_seed', quantity: 2 }
+      ],
+      unlocks: ['skill_farming'],
+      summaryLines: [
+        'Unlocks Skill: Farming (Personal Homestead Plots & Crops)',
+        '1 Quest Point & 650 Hero XP',
+        '+105 Farming XP & 100 Gold',
+        '2× Sunberry Seeds & 2× Golden Wheat Seeds'
+      ]
+    },
+    completionSummary:
+      "You planted and harvested Golden Wheat in Valenhold's SW Homestead Quarter for Bram the Quartermaster, unlocking Farming!"
+  },
+
+  quest_unlock_ranching: {
+    id: 'quest_unlock_ranching',
+    order: 5.5,
+    name: 'Cozy Pastures',
+    difficulty: 'novice',
+    length: 'short',
+    category: 'skilling',
+    storyLine: 'side',
+    questPoints: 1,
+    shortSummary:
+      "Adopt and feed a Meadow Hen Flock in Valenhold's Southwest Homestead Quarter for Keeper Willow to unlock non-violent Ranching.",
+    startNpcId: 'npc_pet_keeper',
+    startNpcName: 'Keeper Willow',
+    startZoneId: 'valenhold_pet_sanctuary',
+    startLocationHint: 'Valenhold Pet Sanctuary (West Plaza)',
+    startHint: 'Speak to Keeper Willow inside the Valenhold Pet Sanctuary to unlock Ranching.',
+    requirements: {},
+    onAcceptItems: [{ templateId: 'ranch_feed', quantity: 2 }],
+    acceptDialogue: {
+      greeting:
+        "Just south of my Pet Sanctuary lie Valenhold's sunny Homestead Pastures! Our cozy ranch animals are never harmed—care for them and they gladly share Farmfresh Eggs, Feathers, Wool, Milk & Honey. Ready to unlock Ranching?",
+      acceptLabel: 'Start Quest: Cozy Pastures',
+      acceptedReply:
+        "Take 2 bags of Ranch Feed—and I've waived the 45g adoption fee for your first Meadow Hen Flock! Step down to a Homestead Pasture in SW Valenhold, adopt a Meadow Hen Flock, feed them, and come back to tell me!"
+    },
+    stages: [
+      {
+        id: 'adopt_meadow_hens',
+        journalEntry:
+          "Keeper Willow waived the adoption fee for my first Meadow Hen Flock! Head to a Homestead Pasture in Valenhold's SW Homestead Quarter and adopt a Meadow Hen Flock.",
+        objectiveLabel: 'Adopt a Meadow Hen Flock at a Homestead Pasture (Fee Waived!)',
+        objective: {
+          kind: 'ranch_adopt',
+          animalId: 'meadow_hen',
+          count: 1,
+          targetName: 'Meadow Hen Flock'
+        }
+      },
+      {
+        id: 'feed_meadow_hens',
+        journalEntry:
+          'My Meadow Hen Flock settled into the pasture! Feed them with Ranch Feed so they begin producing Farmfresh Eggs and Plume Feathers.',
+        objectiveLabel: 'Feed your Meadow Hen Flock with Ranch Feed',
+        objective: {
+          kind: 'ranch_feed',
+          animalId: 'meadow_hen',
+          count: 1,
+          targetName: 'Meadow Hen Flock'
+        }
+      },
+      {
+        id: 'report_willow_ranching',
+        journalEntry:
+          'My Meadow Hen Flock is fed and happy! Return to Keeper Willow inside the Valenhold Pet Sanctuary.',
+        objectiveLabel: 'Return to Keeper Willow in Valenhold Pet Sanctuary',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pet_keeper',
+          buttonLabel: '[Cozy Pastures] Tell Keeper Willow about your happy flock',
+          npcReply:
+            'They already adore you! Ranching is officially unlocked—take these extra bags of Ranch Feed and check back on your pasture whenever they have fresh eggs and feathers ready!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 100,
+      xp: 650,
+      skillXp: { ranching: 105 },
+      items: [{ templateId: 'ranch_feed', quantity: 3 }],
+      unlocks: ['skill_ranching'],
+      summaryLines: [
+        'Unlocks Skill: Ranching (Non-Violent Pastures, Eggs, Wool & Milk)',
+        '1 Quest Point & 650 Hero XP',
+        '+105 Ranching XP & 100 Gold',
+        '3× Ranch Feed'
+      ]
+    },
+    completionSummary:
+      "You adopted and cared for a cheerful Meadow Hen Flock in Valenhold's Homestead Quarter for Keeper Willow, unlocking Ranching!"
+  },
+
+  quest_unlock_slayer: {
+    id: 'quest_unlock_slayer',
+    order: 5.6,
+    name: 'Mark of the Hunter',
+    difficulty: 'novice',
+    length: 'short',
+    category: 'combat',
+    storyLine: 'side',
+    questPoints: 1,
+    shortSummary:
+      'Prove your tracking instincts by clearing 5 Emerald Slimes in Whispering Meadows for Vex the Slayer Master to unlock Slayer contracts.',
+    startNpcId: 'npc_slayer',
+    startNpcName: 'Vex the Slayer Master',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven (NE Slayer Camp)',
+    startHint: 'Speak to Vex the Slayer Master in northeast Valenhold Haven to unlock Slayer.',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        "Want to join the Slayer Guild? My contracts reward Slayer XP, Streak Points, Superior Boss spawns, and permanent +Boss Damage milestones—prove your footing with a quick initiation hunt first.",
+      acceptLabel: 'Start Quest: Mark of the Hunter',
+      acceptedReply:
+        'Head east into Whispering Meadows and clear 5 Emerald Slimes cleanly. Return here once they are down and I will induct you into the Slayer Guild!'
+    },
+    stages: [
+      {
+        id: 'hunt_meadow_slimes',
+        journalEntry:
+          'Vex the Slayer Master gave me an initiation hunt: defeat 5 Emerald Slimes in Whispering Meadows.',
+        objectiveLabel: 'Defeat 5 Emerald Slimes in Whispering Meadows',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'emerald_slime',
+          zoneId: 'meadows',
+          count: 5,
+          targetName: 'Emerald Slimes'
+        }
+      },
+      {
+        id: 'report_vex_slayer',
+        journalEntry:
+          'I cleared 5 Emerald Slimes in Whispering Meadows! Return to Vex the Slayer Master in Valenhold Haven.',
+        objectiveLabel: 'Return to Vex the Slayer Master in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slayer',
+          buttonLabel: '[Mark of the Hunter] Report your initiation hunt complete',
+          npcReply:
+            'Sharp tracking and clean strikes. Welcome to the Slayer Guild—Slayer is officially unlocked! Speak with me anytime to draw your first official contract.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 120,
+      xp: 750,
+      skillXp: { slayer: 120 },
+      items: [{ templateId: 'health_potion', quantity: 3 }],
+      unlocks: ['skill_slayer'],
+      summaryLines: [
+        'Unlocks Skill: Slayer (Hunting Contracts, Streaks & Slayer Shop)',
+        '1 Quest Point & 750 Hero XP',
+        '+120 Slayer XP & 120 Gold',
+        '3× Crimson Potion'
+      ]
+    },
+    completionSummary:
+      'You completed Vex the Slayer Master’s initiation hunt in Whispering Meadows, unlocking Slayer contracts and the Slayer Reward Shop!'
   },
 
   quest_msq_ashen_vanguard: {
@@ -1826,12 +2297,12 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'attune_rune',
         journalEntry:
-          'With the wyrms broken, I need to attune any Rune at a Runic Altar (such as the Frostpeak Runic Altar or Valenhold Altar) to stabilize the summit beacon.',
-        objectiveLabel: 'Craft 1 Rune at any Runic Altar',
+          'With the wyrms broken, I need to enchant a sigil at an Arcane Altar (such as the Frostpeak Arcane Altar or Valenhold Altar) to stabilize the summit beacon.',
+        objectiveLabel: 'Enchant 1 recipe at any Arcane Altar',
         objective: {
           kind: 'craft_rune',
           count: 1,
-          targetName: 'Runic Attunement'
+          targetName: 'Arcane Enchantment'
         }
       },
       {
@@ -1862,11 +2333,11 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         '3 Quest Points & 12,400 Character XP',
         'Epic Lv.92 Frostcrown Summit Mantle (Cape)',
         '3× Starlight Stone & 1× Warding Charm',
-        '320 Runecrafting XP, 260 Herblore XP & 2,600 Gold'
+        '320 Enchanting XP, 260 Herblore XP & 2,600 Gold'
       ]
     },
     completionSummary:
-      'You broke the Frostpeak storm alongside Frostwarden Eirik, stabilizing the alpine Runic Altar and earning the Epic Frostcrown Summit Mantle!'
+      'You broke the Frostpeak storm alongside Frostwarden Eirik, stabilizing the alpine Arcane Altar and earning the Epic Frostcrown Summit Mantle!'
   },
 
   quest_first_job_trial: {
@@ -2610,7 +3081,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       greeting:
         'The volcanic ley-lines beneath Caldera Core surge toward eruption. Only a seasoned 2nd-Job champion can topple 3 Infernal Behemoths and attune a fresh rune to seal the Sovereign Rift!',
       acceptLabel: 'Accept Story Finale: Crown of the Caldera',
-      acceptedReply: 'Defeat 3 Infernal Behemoths in Caldera Core, attune a rune at any Runic Altar, then return to me!'
+      acceptedReply: 'Defeat 3 Infernal Behemoths in Caldera Core, enchant a sealing rune at any Arcane Altar, then return to me!'
     },
     stages: [
       {
@@ -2627,8 +3098,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'seal_caldera_rune',
-        journalEntry: 'The Behemoths have fallen! Now I must attune any Rune at a Runic Altar to bind the rift.',
-        objectiveLabel: 'Craft 1 Rune at any Runic Altar',
+        journalEntry: 'The Behemoths have fallen! Now I must enchant any item or sigil at an Arcane Altar to bind the rift.',
+        objectiveLabel: 'Enchant 1 recipe at any Arcane Altar',
         objective: {
           kind: 'craft_rune',
           count: 1,
@@ -4560,7 +5031,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_tut_smith',
           buttonLabel: 'Bring Bramwell fresh vein copper',
           npcReply:
-            'Look at the fire in that ore! I tossed two seasoned oak blanks into your Pouch so you can see all three benches of a real Lutik workshop: smelt bars & forge armor, blades, and arrowheads at the Anvil; carve bows, arrows, wooden shields, weapon grips & fishing rods at the Fletching Bench; and bind oak staves plus Rings & Necklaces for EVERY class at the Crafting Bench! Smelt 2 Bronze Bars first, then craft your class weapon at its matching bench!'
+            'Look at the fire in that ore! I tossed two seasoned oak blanks into your Pouch so you can see both core benches of a Lutik workshop: smelt bars & forge blades, armor, and arrowheads at the Anvil; and carve wooden bows, arrows, fishing rods, weapon grips, and oak caster staves at the Fletching & Woodcraft Bench! Smelt 2 Bronze Bars first, then craft your class weapon at its matching bench!'
         }
       },
       {
@@ -4578,7 +5049,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'forge_bronze_weapon',
         journalEntry:
-          'Two glowing Bronze Bars cooled and ready! Step to my class’s workshop bench — Anvil (Knight: Bronze Shortsword), Fletching Bench (Bowman: Cured Oak Shortbow), or Crafting Bench (Wizard: Runed Oak Staff) — and craft my first real weapon!',
+          'Two glowing Bronze Bars cooled and ready! Step to my class’s workshop bench — Anvil (Knight: Bronze Shortsword) or Fletching & Woodcraft Bench (Bowman: Cured Oak Shortbow, Wizard: Runed Oak Staff) — and craft my first real weapon!',
         objectiveLabel: 'Craft your class Starter Weapon at its Workshop Bench',
         objective: {
           kind: 'smith_recipe',
@@ -4650,61 +5121,38 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
   quest_tut_05_herbs_and_runes: {
     id: 'quest_tut_05_herbs_and_runes',
     order: 905,
-    name: 'Starfall Ch. 5: Herbs, Potions & Ruin Trial',
+    name: 'Starfall Ch. 5: Ruin Glade Proving Ground',
     difficulty: 'novice',
-    category: 'skilling',
+    category: 'combat',
     storyLine: 'main',
     chapterLabel: 'Starfall 5/6',
     isTutorialQuest: true,
     nextQuestId: 'quest_tut_06_harbor_trial',
     questPoints: 0,
     shortSummary:
-      'Rescue Mystic Talia’s winter Sunleaf herb crop before storm-driven Starfall Beetles shred the beds, steep Sapphire Mana Potions (E) and an Elixir of Might at her cauldron, and drive the beetles and ward-draining Moss Wisps out of the cracked northern ruins.',
+      'Take Mystic Talia’s ready-brewed Sapphire Potions (E) and Elixir of Might, bind your MP quickslot, buff up from your Bag, and drive storm-driven Starfall Beetles and ward-draining Moss Wisps out of the cracked northern ruins.',
     startNpcId: 'npc_tut_mystic',
     startNpcName: 'Mystic Talia',
     startZoneId: 'tutorial_ruins',
     startLocationHint: 'Starfall Ruin Glade • Southern Sanctuary Ring',
-    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and check on Mystic Talia by her Alchemy Cauldron.',
+    startHint: 'Cross east from Starfall Grove into Starfall Ruin Glade and check on Mystic Talia in the southern sanctuary ring.',
     requirements: { completedQuests: ['quest_tut_04_copper_and_anvil'] },
-    onAcceptItems: [{ templateId: 'starfall_practice_shears', quantity: 1 }],
+    onAcceptItems: [
+      { templateId: 'mana_potion', quantity: 3 },
+      { templateId: 'elixir_might', quantity: 1 }
+    ],
     acceptDialogue: {
       greeting:
-        'A cold violet bolt from that storm cracked our northern ward-stones! Armored Starfall Beetles driven out of the roots are marching south to devour my winter Sunleaf herb crop, while rogue Moss Wisps are draining the wards that keep reef-fog off Starfall Harbor!',
-      acceptLabel: 'Take Talia’s Shears & Save Crop',
+        'A cold violet bolt from that storm cracked our northern ward-stones! Armored Starfall Beetles are pouring out of the roots while rogue Moss Wisps drain the lanterns that keep reef-fog off Starfall Harbor!',
+      acceptLabel: 'Take Talia’s Supplies & Clear Ruins',
       acceptedReply:
-        'Take my spare Practice Shears—clip them onto your Tool Belt from Bag (I), rush out to the green Sunleaf beds flanking my sanctuary, and rescue 4 ripe Sunleaf Herbs before the beetles chew the outer rows down to dirt!'
+        'I tucked 3 Sapphire Mana Potions and a fresh Elixir of Might into your Bag! Bind Sapphire Potion to MP Quickslot (E), drink the Elixir of Might straight from Bag (I), and drive those beetles and wisps off our ward-stones!'
     },
     stages: [
       {
-        id: 'forage_sunleaf_herbs',
-        journalEntry:
-          'Starfall Beetles are closing in on Mystic Talia’s winter herb beds! Clip her Starfall Practice Shears onto my Tool Belt from Bag (I), then forage 4 ripe Sunleaf Herbs from the green patches flanking her sanctuary.',
-        objectiveLabel: 'Rescue 4 Sunleaf Herbs around Sanctuary',
-        objective: {
-          kind: 'gather_herb',
-          herbTemplateId: 'sunleaf_herb',
-          zoneId: 'tutorial_ruins',
-          count: 4,
-          targetName: 'Sunleaf Herbs'
-        }
-      },
-      {
-        id: 'brew_first_mana_potion',
-        journalEntry:
-          'Four bundles of Sunleaf rescued! Talia offered to share the harvest—step to her Starfall Alchemy Cauldron and steep Sapphire Mana Potions (×2) so the Moss Wisps can’t run my mana dry.',
-        objectiveLabel: 'Brew Sapphire Potions at Alchemy Cauldron',
-        objective: {
-          kind: 'brew_elixir',
-          recipeId: 'brew_mana_potion',
-          outputTemplateId: 'mana_potion',
-          count: 1,
-          targetName: 'Sapphire Potions'
-        }
-      },
-      {
         id: 'bind_mp_quickslot',
         journalEntry:
-          'Fresh Sapphire Potions are glowing in my Bag! Open Bag (I), tap Sapphire Potion, and bind it to my MP Quickslot (E) so I can refill mana mid-fight with one tap.',
+          'Mystic Talia handed me 3 Sapphire Mana Potions! Open Bag (I), tap Sapphire Potion, and bind it to my MP Quickslot (E) so I can refill mana mid-fight with one tap.',
         objectiveLabel: 'Bind Sapphire Potion to MP Quickslot (E)',
         objective: {
           kind: 'bind_quick_consumable',
@@ -4713,22 +5161,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         }
       },
       {
-        id: 'brew_first_elixir',
-        journalEntry:
-          'MP Quickslot (E) is ready! Starfall Beetle shells are thick as oak knots—steep Talia’s grandmother’s Elixir of Might (+12 ATK & +6% Crit) at the Alchemy Cauldron with my remaining rescued Sunleaf.',
-        objectiveLabel: 'Brew Elixir of Might at Alchemy Cauldron',
-        objective: {
-          kind: 'brew_elixir',
-          recipeId: 'brew_elixir_might',
-          outputTemplateId: 'elixir_might',
-          count: 1,
-          targetName: 'Elixir of Might'
-        }
-      },
-      {
         id: 'drink_first_elixir',
         journalEntry:
-          'Unlike Food (Q) and Mana Potions (E), lasting stat-buff Elixirs are drunk straight from my Bag before battle—open Bag (I) and drink Elixir of Might before marching through the arch!',
+          'MP Quickslot (E) is ready! Unlike Food (Q) and Mana Potions (E), lasting stat-buff Elixirs are drunk straight from my Bag before battle—open Bag (I) and drink Elixir of Might (+12 ATK & +6% Crit) before marching north!',
         objectiveLabel: 'Drink Elixir of Might from Bag (I)',
         objective: {
           kind: 'use_item',
@@ -4739,7 +5174,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'defeat_ruin_beetles',
         journalEntry:
-          'Elixir surging, Grilled Perch on Q, Sapphire Potions on E, and forged Bronze in hand! March through the northern arch and drive back 4 armored Starfall Beetles before they trample Talia’s herb rows.',
+          'Elixir surging, Grilled Perch on Q, Sapphire Potions on E, and my crafted Starfall weapon in hand! March through the northern arch and drive back 4 armored Starfall Beetles.',
         objectiveLabel: 'Drive off 4 Starfall Beetles (North Ruins)',
         objective: {
           kind: 'kill_monster',
@@ -4752,7 +5187,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'defeat_ruin_wisps',
         journalEntry:
-          'Talia’s herb beds are safe from the beetles! Now disperse 3 rogue Moss Wisps siphoning the cracked northern ward-stones so the reef-fog lifts off Starfall Harbor.',
+          'The armored beetles are routed! Now disperse 3 rogue Moss Wisps siphoning the cracked northern ward-stones so the reef-fog lifts off Starfall Harbor.',
         objectiveLabel: 'Disperse 3 Moss Wisps (North Ruins)',
         objective: {
           kind: 'kill_monster',
@@ -4764,14 +5199,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       },
       {
         id: 'report_talia',
-        journalEntry: 'The trembling in the cracked ward-stones has quieted and the beetles are driven off Talia’s herb crop! Return to Mystic Talia.',
+        journalEntry: 'The trembling in the cracked ward-stones has quieted and the reef-fog is clearing! Return to Mystic Talia.',
         objectiveLabel: 'Speak with Mystic Talia',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_mystic',
-          buttonLabel: 'Report the herb crop & wards safe',
+          buttonLabel: 'Report the northern ward-stones safe',
           npcReply:
-            'Look east—the white reef-fog is already lifting off Starfall Harbor, and our winter Sunleaf crop is saved! Take two spare Sunleaf bundles—and remember that Runic Altar beside my cauldron: Wizards bind Spell Runes there to power their magic, and every traveler can attune Waystone travel runes across the realm.'
+            'Look east—the white reef-fog is already lifting off Starfall Harbor! Take spare Sapphire Potions and another Elixir of Might for Pinch Cove—and once you land in Valenhold, visit Herbalist Maren, Archmage Selene, and Clerk Pippa to unlock Herblore, Enchanting, and Crafting!'
         }
       }
     ],
@@ -4779,12 +5214,14 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       questPoints: 0,
       gold: 65,
       xp: 400,
-      skillXp: { herblore: 75 },
-      items: [{ templateId: 'sunleaf_herb', quantity: 2 }],
-      summaryLines: ['Herblore XP Boost & 2× Sunleaf Herbs', '65 Gold & 400 Hero XP', 'Road East → Starfall Harbor']
+      items: [
+        { templateId: 'mana_potion', quantity: 2 },
+        { templateId: 'elixir_might', quantity: 1 }
+      ],
+      summaryLines: ['2× Sapphire Potion & 1× Elixir of Might', '65 Gold & 400 Hero XP', 'Road East → Starfall Harbor']
     },
     completionSummary:
-      'You saved Mystic Talia’s winter Sunleaf harvest, mastered Herblore potions (MP on E & Elixirs from Bag), and steadied the cracked northern ward-stones to clear Starfall Harbor’s reef-fog!'
+      'You mastered battle consumables (MP on E & Elixirs from Bag) and steadied Mystic Talia’s cracked northern ward-stones to clear Starfall Harbor’s reef-fog!'
   },
 
   quest_tut_06_harbor_trial: {
@@ -4852,7 +5289,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'buy_at_harbor_shop',
         journalEntry:
-          'Easy gold—and anything sold by mistake stays safe in Buyback! Now switch to Maren’s Shop Stock tab and buy a useful supply (like arrows, spark runes, a Town Return Scroll, or a potion) for the road.',
+          'Easy gold—and anything sold by mistake stays safe in Buyback! Now switch to Maren’s Shop Stock tab and buy a useful supply (like arrows, a Town Return Scroll, or a potion) for the road.',
         objectiveLabel: 'Buy a supply from Maren’s Shop (Shop Stock tab)',
         objective: {
           kind: 'buy_item_shop',
@@ -5274,7 +5711,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       skillXp: { runecrafting: 350 },
       items: [{ templateId: 'archivist_spectacles', quantity: 1 }],
       summaryLines: [
-        '1 Quest Point • 350 Hero XP • +350 Runecrafting XP',
+        '1 Quest Point • 350 Hero XP • +350 Enchanting XP',
         "Archivist's Reading Spectacles (+7 MAG, +30 MP)",
         '150 Gold'
       ]
@@ -5617,12 +6054,10 @@ export const RETIRED_QUEST_IDS: ReadonlySet<string> = new Set([
   'quest_msq_01_valenhold_call',
   'quest_msq_02_tools_of_trade',
   'quest_valenhold_grand_tour',
-  // 5 basic tutorial-repeat skill chores (covered by Starfall Tutorial + Local Task Boards)
+  // 3 basic tutorial-repeat gathering chores (covered by Starfall Tutorial + Local Task Boards)
   'quest_line_and_lure',
   'quest_woodsmans_edge',
-  'quest_pick_and_spark',
-  'quest_herbalist_mortar',
-  'quest_runic_attunement'
+  'quest_pick_and_spark'
 ]);
 
 export function isQuestRetired(questId: string): boolean {
@@ -5774,7 +6209,7 @@ const SKILL_DISPLAY_NAMES: Record<SkillKey, string> = {
   ranching: 'Ranching',
   slayer: 'Slayer',
   herblore: 'Herblore',
-  runecrafting: 'Runecrafting'
+  runecrafting: 'Enchanting'
 };
 
 export function getQuestUnlockLabel(unlockId: QuestUnlockId): string {
@@ -5928,6 +6363,12 @@ export function getStageProgressCounts(
     obj.kind === 'gather_herb' ||
     obj.kind === 'brew_elixir' ||
     obj.kind === 'craft_rune' ||
+    obj.kind === 'craft_item' ||
+    obj.kind === 'wayfaring_lap' ||
+    obj.kind === 'farm_plant' ||
+    obj.kind === 'farm_harvest' ||
+    obj.kind === 'ranch_adopt' ||
+    obj.kind === 'ranch_feed' ||
     obj.kind === 'upgrade_item' ||
     obj.kind === 'complete_pq' ||
     obj.kind === 'attack_dummy' ||
@@ -6059,7 +6500,7 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
     case 'apothecary':
       return 'Brew Elixirs (Herblore Cauldron)';
     case 'explorer':
-      return 'Attune Runes (Runic Altar)';
+      return 'Enchant at Arcane Altar';
     case 'exchange_clerk':
       return 'Open Grand Exchange (Player Market)';
     case 'job_instructor':
@@ -6450,7 +6891,13 @@ export type QuestWorldEvent =
   | { kind: 'item_bought'; itemTemplateId: string; goldSpent: number }
   | { kind: 'prop_interacted'; propId: string }
   | { kind: 'board_accept'; boardId: string; contractId: string }
-  | { kind: 'board_claim'; boardId: string; contractId: string };
+  | { kind: 'board_claim'; boardId: string; contractId: string }
+  | { kind: 'item_crafted'; recipeId: string; outputTemplateId: string }
+  | { kind: 'wayfaring_lap_completed'; zoneId: string }
+  | { kind: 'farm_planted'; seedTemplateId: string }
+  | { kind: 'farm_harvested'; cropTemplateId: string }
+  | { kind: 'ranch_adopted'; animalId: string }
+  | { kind: 'ranch_fed'; animalId: string };
 
 /**
  * Pure event-driven progression hook designed to scale cleanly to 100+ quests:
@@ -6552,6 +6999,49 @@ export function applyQuestEvent(
       const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
       const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
       if (recOk && outOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'item_crafted' && obj.kind === 'craft_item') {
+      const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
+      const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
+      if (recOk && outOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'wayfaring_lap_completed' && obj.kind === 'wayfaring_lap') {
+      const zoneOk = !obj.zoneId || obj.zoneId === event.zoneId;
+      if (zoneOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'farm_planted' && obj.kind === 'farm_plant') {
+      const seedOk = !obj.seedTemplateId || obj.seedTemplateId === event.seedTemplateId;
+      if (seedOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'farm_harvested' && obj.kind === 'farm_harvest') {
+      const cropOk = !obj.cropTemplateId || obj.cropTemplateId === event.cropTemplateId;
+      if (cropOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'ranch_adopted' && obj.kind === 'ranch_adopt') {
+      const animalOk = !obj.animalId || obj.animalId === event.animalId;
+      if (animalOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'ranch_fed' && obj.kind === 'ranch_feed') {
+      const animalOk = !obj.animalId || obj.animalId === event.animalId;
+      if (animalOk) {
         matched = true;
         targetCount = obj.count;
         targetLabel = obj.targetName;

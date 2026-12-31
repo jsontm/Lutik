@@ -219,6 +219,7 @@ import {
 } from './questTracking.js';
 import {
   addToResourcePouch,
+  canPracticeSkill,
   canStationCraftSmithingRecipe,
   computeFishingMasteryProfile,
   computeGatherMasteryProfile,
@@ -249,10 +250,13 @@ import {
   getResourcePouchKindForTemplate,
   getResourcePouchUsed,
   getRunecraftingRecipeDurationMs,
+  getSkillUnlockMeta,
+  getSkillUnlockMetaByQuestId,
   getSmithingRecipeDurationMs,
   getSmithingStationMeta,
   getToolBeltSlotForTemplate,
   hasBakersHearthMitts,
+  isSkillUnlocked,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
   MAX_STATION_CRAFT_BATCH,
@@ -7572,7 +7576,7 @@ export class GameWorld {
       }
     }
 
-    // Equip starter Bronze Arrows for newly advanced Bowmen, or grant starter Spell Runes for Wizards!
+    // Equip starter Bronze Arrows for newly advanced Bowmen (Wizards cast spells using MP without consumable cast runes).
     if (cls.id === 'ranger') {
       const starterArrows = createItemInstance('bronze_arrow', { id: generateId(), quantity: 150 });
       if (!sp.state.equipment.ammo) {
@@ -7582,9 +7586,6 @@ export class GameWorld {
       } else {
         this.addItemToInventory(sp.state, starterArrows);
       }
-    } else if (cls.id === 'wizard') {
-      this.addItemToInventory(sp.state, createItemInstance('spark_rune', { id: generateId(), quantity: 150 }));
-      this.addItemToInventory(sp.state, createItemInstance('frost_rune', { id: generateId(), quantity: 80 }));
     }
 
     // Upgrade Bar 1 to the newly unlocked 1st Job core abilities (placing class dodge in bottom-right Slot 4)
@@ -8760,8 +8761,31 @@ export class GameWorld {
     }
   }
 
+  private ensureSkillPracticeAllowed(sp: ServerPlayer, skill: keyof PlayerState['skills']): boolean {
+    if (canPracticeSkill(sp.state, skill)) return true;
+    const meta = getSkillUnlockMeta(skill);
+    if (!meta) return true;
+    sp.send({
+      type: 'toast',
+      text: `${meta.displayName} is locked! Complete "${meta.questTitle}" from ${meta.npcName} (${meta.locationLabel}) to unlock it.`,
+      tone: 'warning'
+    });
+    return false;
+  }
+
   private handleSlayerAssignTask(sp: ServerPlayer, nowMs: number): void {
     if (!this.requireNearNpcRole(sp, 'slayer_master', 'Vex the Slayer Master in Valenhold Haven')) return;
+    if (!isSkillUnlocked(sp.state, 'slayer')) {
+      const meta = getSkillUnlockMeta('slayer');
+      sp.send({
+        type: 'toast',
+        text: meta
+          ? `Slayer is locked! Complete "${meta.questTitle}" from ${meta.npcName} (${meta.locationLabel}) to join the Slayer Guild.`
+          : 'Complete Vex’s initiation hunt first to unlock Slayer!',
+        tone: 'warning'
+      });
+      return;
+    }
     if (sp.state.slayerTask && sp.state.slayerTask.killed < sp.state.slayerTask.required) {
       sp.send({
         type: 'toast',
@@ -9643,11 +9667,12 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Unsupported rune imbue.', tone: 'warning' });
       return;
     }
+    if (!this.ensureSkillPracticeAllowed(sp, 'runecrafting')) return;
     const rcLevel = sp.state.skills?.runecrafting?.level ?? 1;
     if (rcLevel < def.reqRunecraftingLevel) {
       sp.send({
         type: 'toast',
-        text: `${def.name} requires Runecrafting Lv.${def.reqRunecraftingLevel} (you are Lv.${rcLevel}).`,
+        text: `${def.name} requires Enchanting Lv.${def.reqRunecraftingLevel} (you are Lv.${rcLevel}).`,
         tone: 'warning'
       });
       return;
@@ -9658,7 +9683,7 @@ export class GameWorld {
     }
     const runeStack = sp.state.inventory.find((i) => i.templateId === runeTemplateId && i.quantity > 0);
     if (!runeStack) {
-      sp.send({ type: 'toast', text: `Craft a ${ITEM_TEMPLATES[runeTemplateId]?.name ?? runeTemplateId} first via Runecrafting.`, tone: 'warning' });
+      sp.send({ type: 'toast', text: `Enchant a ${ITEM_TEMPLATES[runeTemplateId]?.name ?? runeTemplateId} first at an Arcane Altar.`, tone: 'warning' });
       return;
     }
 
@@ -9692,7 +9717,7 @@ export class GameWorld {
     });
     sp.send({
       type: 'toast',
-      text: `Imbued ${item.name} with ${def.name} (${def.summary})! +${imbueXp} Runecrafting XP`,
+      text: `Imbued ${item.name} with ${def.name} (${def.summary})! +${imbueXp} Enchanting XP`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -11098,26 +11123,36 @@ export class GameWorld {
       sp.send({ type: 'npc_open', npc });
       return;
     }
-    // Mid-quest safety nets so existing players who accepted Herblore quests before Shears existed never soft-lock:
+    // Mid-quest safety nets so players never soft-lock if they discard quest supplies:
     if (npc.id === 'npc_tut_mystic') {
       const ch5 = getQuestProgress(sp.state, 'quest_tut_05_herbs_and_runes');
-      if (
-        ch5.status === 'in_progress' &&
-        !getBestAvailableTool(sp.state, 'shears', sp.state.skills.herblore?.level ?? 1)
-      ) {
+      if (ch5.status === 'in_progress') {
         const zone = this.getZoneForPlayer(sp);
-        this.grantQuestSpecItems(sp, zone, [{ templateId: 'starfall_practice_shears', quantity: 1 }], nowMs);
-        sp.dirtySave = true;
-        this.sendZoneSnapshotToPlayer(sp, nowMs);
+        const missingSupplies: QuestGrantedItemSpec[] = [];
+        if (getConsumableQuantity(sp.state, 'mana_potion') < 1) {
+          missingSupplies.push({ templateId: 'mana_potion', quantity: 2 });
+        }
+        const stg = QUEST_DEFINITIONS.quest_tut_05_herbs_and_runes?.stages[ch5.stage];
+        if (
+          (stg?.id === 'bind_mp_quickslot' || stg?.id === 'drink_first_elixir') &&
+          getConsumableQuantity(sp.state, 'elixir_might') < 1
+        ) {
+          missingSupplies.push({ templateId: 'elixir_might', quantity: 1 });
+        }
+        if (missingSupplies.length > 0) {
+          this.grantQuestSpecItems(sp, zone, missingSupplies, nowMs);
+          sp.dirtySave = true;
+          this.sendZoneSnapshotToPlayer(sp, nowMs);
+        }
       }
-    } else if (npc.id === 'npc_merchant') {
+    } else if (npc.id === 'npc_herbalist_maren') {
       const mortar = getQuestProgress(sp.state, 'quest_herbalist_mortar');
       if (
         mortar.status === 'in_progress' &&
         !getBestAvailableTool(sp.state, 'shears', sp.state.skills.herblore?.level ?? 1)
       ) {
         const zone = this.getZoneForPlayer(sp);
-        this.grantQuestSpecItems(sp, zone, [{ templateId: 'bronze_shears', quantity: 1 }], nowMs);
+        this.grantQuestSpecItems(sp, zone, [{ templateId: 'bronze_shears', quantity: 1, slotIntoToolBelt: true }], nowMs);
         sp.dirtySave = true;
         this.sendZoneSnapshotToPlayer(sp, nowMs);
       }
@@ -11282,6 +11317,7 @@ export class GameWorld {
       return;
     }
     if (npc.role === 'apothecary') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'herblore')) return;
       if (firstMeetingDialogue) {
         sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
       } else {
@@ -11290,10 +11326,11 @@ export class GameWorld {
       return;
     }
     if (npc.role === 'explorer' && npc.id === 'npc_eirik') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'runecrafting')) return;
       if (firstMeetingDialogue) {
         sp.send({ type: 'npc_open', npc, firstMeetingDialogue });
       } else {
-        sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Runic Altar` });
+        sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Arcane Altar` });
       }
       return;
     }
@@ -11746,6 +11783,11 @@ export class GameWorld {
           skillKey === 'cooking' ||
           skillKey === 'mining' ||
           skillKey === 'smithing' ||
+          skillKey === 'fletching' ||
+          skillKey === 'crafting' ||
+          skillKey === 'wayfaring' ||
+          skillKey === 'farming' ||
+          skillKey === 'ranching' ||
           skillKey === 'herblore' ||
           skillKey === 'runecrafting'
         ) {
@@ -11862,13 +11904,22 @@ export class GameWorld {
     this.awardGuildContribution(sp, 40, nowMs);
     sp.dirtySave = true;
 
+    const unlockedSkillMeta = getSkillUnlockMetaByQuestId(quest.id);
+    if (unlockedSkillMeta) {
+      sp.send({
+        type: 'toast',
+        text: `Skill Unlocked: ${unlockedSkillMeta.displayName}! Open Skills (K) to inspect your new Unlock Guide & Milestones.`,
+        tone: 'success'
+      });
+    }
+
     this.emitEffect(zone.id, {
       kind: 'levelup',
       fromX: sp.state.x,
       fromY: sp.state.y,
       toX: sp.state.x,
       toY: sp.state.y,
-      text: 'QUEST COMPLETE!',
+      text: unlockedSkillMeta ? `UNLOCKED ${unlockedSkillMeta.displayName.toUpperCase()}!` : 'QUEST COMPLETE!',
       color: '#6ee787',
       timestamp: nowMs
     });
@@ -13022,11 +13073,13 @@ export class GameWorld {
     }
 
     if (node.kind === 'cauldron') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'herblore')) return;
       sp.send({ type: 'herblore_open', cauldronName: node.name });
       return;
     }
 
     if (node.kind === 'rune_altar') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'runecrafting')) return;
       sp.send({ type: 'runecrafting_open', altarName: node.name });
       return;
     }
@@ -13037,11 +13090,13 @@ export class GameWorld {
     }
 
     if (node.kind === 'crafting_bench') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'crafting')) return;
       sp.send({ type: 'crafting_open', benchName: node.name });
       return;
     }
 
     if (node.kind === 'wayfaring_course') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'wayfaring')) return;
       const obs = WAYFARING_OBSTACLES[node.id];
       if (!obs) {
         sp.send({ type: 'toast', text: 'Trail marker is inactive right now.', tone: 'warning' });
@@ -13096,6 +13151,7 @@ export class GameWorld {
       const grantedXp = this.grantLifeSkillXp(sp, zone, 'wayfaring', totalXp, nowMs);
       if (lapCompleted) {
         this.recordTownBoardEvent(sp, zone, { kind: 'wayfare_lap', zoneId: zone.id }, nowMs);
+        this.dispatchQuestEvent(sp, zone, { kind: 'wayfaring_lap_completed', zoneId: zone.id }, nowMs);
       }
       const earnedMark = lapCompleted || this.rng() < obs.markChance;
       let markSuffix = '';
@@ -13121,7 +13177,7 @@ export class GameWorld {
       sp.send({
         type: 'toast',
         text: lapCompleted
-          ? `Valenhold Trail Circuit Lap Complete! (+${grantedXp} Wayfaring XP)${markSuffix}`
+          ? `Heartland Trail Circuit Lap Complete! (+${grantedXp} Wayfaring XP)${markSuffix}`
           : `You ${obs.actionVerb}! (+${grantedXp} Wayfaring XP)${markSuffix}`,
         tone: 'success'
       });
@@ -13147,6 +13203,7 @@ export class GameWorld {
     }
 
     if (node.kind === 'farm_plot') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'farming')) return;
       const plotDef = FARM_PLOT_CATALOG[node.id];
       const reqLvl = plotDef?.reqLevel ?? node.reqLevel ?? 1;
       const farmLvl = sp.state.skills.farming.level;
@@ -13163,6 +13220,7 @@ export class GameWorld {
     }
 
     if (node.kind === 'ranch_pen') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'ranching')) return;
       const penDef = RANCH_PEN_CATALOG[node.id];
       const reqLvl = penDef?.reqLevel ?? node.reqLevel ?? 1;
       const ranchLvl = sp.state.skills.ranching.level;
@@ -13181,6 +13239,7 @@ export class GameWorld {
     const gatherSpeedMult = 1 + Math.max(0, Math.min(0.85, computePlayerStats(sp.state, nowMs).gatherSpeedBonus));
 
     if (node.kind === 'herb_patch') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'herblore')) return;
       const herbLvl = sp.state.skills.herblore.level;
       if (herbLvl < node.reqLevel) {
         sp.send({
@@ -13200,12 +13259,9 @@ export class GameWorld {
         const mortarInProgress = sp.state.quests?.['quest_herbalist_mortar']?.status === 'in_progress';
         sp.send({
           type: 'toast',
-          text:
-            zone.id === 'tutorial_ruins'
-              ? 'Equip Herbalist Shears to your Tool Belt to forage herbs! Speak with Mystic Talia by the cauldron for her Practice Shears.'
-              : mortarInProgress
-                ? 'Equip Herbalist Shears to your Tool Belt to forage herbs! Speak with Bram the Quartermaster for Bronze Shears or buy a pair (30g).'
-                : 'Equip Herbalist Shears to your Tool Belt to forage herbs! Buy Bronze Shears from Bram (30g) or forge a pair at any Smithing Forge.',
+          text: mortarInProgress
+            ? 'Equip Herbalist Shears to your Tool Belt to forage herbs! Speak with Herbalist Maren inside Valenhold Sanctuary for Bronze Shears or buy a pair (30g).'
+            : 'Equip Herbalist Shears to your Tool Belt to forage herbs! Buy Bronze Shears from Bram (30g) or forge a pair at any Smithing Forge.',
           tone: 'warning'
         });
         return;
@@ -13272,11 +13328,12 @@ export class GameWorld {
     }
 
     if (node.kind === 'rune_essence_rock') {
+      if (!this.ensureSkillPracticeAllowed(sp, 'runecrafting')) return;
       const rcLvl = sp.state.skills.runecrafting.level;
       if (rcLvl < node.reqLevel) {
         sp.send({
           type: 'toast',
-          text: `Requires Runecrafting Lv.${node.reqLevel} for ${node.name} (you are Lv.${rcLvl}).`,
+          text: `Requires Enchanting Lv.${node.reqLevel} for ${node.name} (you are Lv.${rcLvl}).`,
           tone: 'warning'
         });
         return;
@@ -14376,7 +14433,7 @@ export class GameWorld {
         });
         gSp.send({
           type: 'toast',
-          text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP${coopSuffix})`,
+          text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Enchanting XP${coopSuffix})`,
           tone: 'success'
         });
         gSp.send({
@@ -14790,6 +14847,7 @@ export class GameWorld {
   }
 
   private handleBrewElixir(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'herblore')) return;
     const zone = this.getZoneForPlayer(sp);
     const nearStation =
       zone.resourceNodes.find(
@@ -14881,6 +14939,7 @@ export class GameWorld {
   }
 
   private handleCraftRune(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'runecrafting')) return;
     const zone = this.getZoneForPlayer(sp);
     const nearAltar =
       zone.resourceNodes.find(
@@ -14890,7 +14949,7 @@ export class GameWorld {
         (n) => n.role === 'explorer' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.0
       );
     if (!nearAltar) {
-      sp.send({ type: 'toast', text: 'Stand next to a Runic Altar to attune Runes!', tone: 'warning' });
+      sp.send({ type: 'toast', text: 'Stand next to an Arcane Altar to enchant!', tone: 'warning' });
       return;
     }
 
@@ -14901,7 +14960,7 @@ export class GameWorld {
     if (rcLvl < recipe.reqLevel) {
       sp.send({
         type: 'toast',
-        text: `Requires Runecrafting Lv.${recipe.reqLevel} (you are Lv.${rcLvl}).`,
+        text: `Requires Enchanting Lv.${recipe.reqLevel} (you are Lv.${rcLvl}).`,
         tone: 'warning'
       });
       return;
@@ -14921,7 +14980,7 @@ export class GameWorld {
       const missingNames = recipe.ingredients
         .map((ing) => `${ing.quantity}× ${ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId}`)
         .join(' + ');
-      sp.send({ type: 'toast', text: `Need ${missingNames} to craft ${outTpl.name}.`, tone: 'warning' });
+      sp.send({ type: 'toast', text: `Need ${missingNames} to enchant ${outTpl.name}.`, tone: 'warning' });
       return;
     }
 
@@ -14932,7 +14991,7 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, true);
     this.clearTarget(sp);
-    // Start Runecrafting smoothly from wherever the player stands around the altar (never shove them downward!)
+    // Start Enchanting smoothly from wherever the player stands around the altar (never shove them downward!)
     this.setPlayerAim(sp, nearAltar.x - sp.state.x, nearAltar.y - sp.state.y);
 
     const rcStats = computePlayerStats(sp.state, nowMs);
@@ -14964,7 +15023,7 @@ export class GameWorld {
     sp.state.skillAnimUntil = nowMs + perItemMs;
     sp.state.skillBatchIndex = 1;
     sp.state.skillBatchTotal = maxCraftable;
-    sp.state.skillActivityLabel = `Attuning ${outTpl.name}`;
+    sp.state.skillActivityLabel = `Enchanting ${outTpl.name}`;
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
@@ -14998,15 +15057,17 @@ export class GameWorld {
     if (!outTpl) return;
 
     if (
-      recipe.id === 'smith_starfall_oak_shortbow' &&
+      (recipe.id === 'smith_starfall_oak_shortbow' || recipe.id === 'smith_starfall_bronze_staff') &&
       isTutorialZoneId(zone.id) &&
       outTpl.classRestriction &&
       outTpl.classRestriction !== sp.state.classId
     ) {
       const ownGuide =
         sp.state.classId === 'wizard'
-          ? 'Runed Oak Staff at the Crafting Bench'
-          : 'Bronze Shortsword at the Anvil';
+          ? 'Runed Oak Staff at the Fletching & Woodcraft Bench'
+          : sp.state.classId === 'ranger'
+            ? 'Cured Oak Shortbow at the Fletching & Woodcraft Bench'
+            : 'Bronze Shortsword at the Anvil';
       sp.send({
         type: 'toast',
         text: `Craft your class weapon (${ownGuide}) so you can equip it!`,
@@ -15076,6 +15137,7 @@ export class GameWorld {
   }
 
   private handleCraftItemRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'crafting')) return;
     const zone = this.getZoneForPlayer(sp);
     const nearBench = zone.resourceNodes.find(
       (n) => n.kind === 'crafting_bench' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.2
@@ -15100,24 +15162,6 @@ export class GameWorld {
 
     const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
     if (!outTpl) return;
-
-    if (
-      recipe.id === 'smith_starfall_bronze_staff' &&
-      isTutorialZoneId(zone.id) &&
-      outTpl.classRestriction &&
-      outTpl.classRestriction !== sp.state.classId
-    ) {
-      const ownGuide =
-        sp.state.classId === 'ranger'
-          ? 'Cured Oak Shortbow at the Fletching Bench'
-          : 'Bronze Shortsword at the Anvil';
-      sp.send({
-        type: 'toast',
-        text: `Craft your class weapon (${ownGuide}) so you can equip it!`,
-        tone: 'warning'
-      });
-      return;
-    }
 
     const desired = Math.max(1, Math.min(MAX_STATION_CRAFT_BATCH, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
@@ -15180,6 +15224,7 @@ export class GameWorld {
   }
 
   private handleFarmPlant(sp: ServerPlayer, plotId: string, seedTemplateId: string, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'farming')) return;
     const zone = this.getZoneForPlayer(sp);
     const node = zone.resourceNodes.find(
       (n) => n.id === plotId && n.kind === 'farm_plot' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
@@ -15231,6 +15276,7 @@ export class GameWorld {
       watered: false
     };
     const xpGain = this.grantLifeSkillXp(sp, zone, 'farming', seedDef.plantXp, nowMs);
+    this.dispatchQuestEvent(sp, zone, { kind: 'farm_planted', seedTemplateId }, nowMs);
     this.emitEffect(zone.id, {
       kind: 'heal',
       fromX: node.x,
@@ -15251,6 +15297,7 @@ export class GameWorld {
   }
 
   private handleFarmWater(sp: ServerPlayer, plotId: string, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'farming')) return;
     const zone = this.getZoneForPlayer(sp);
     const node = zone.resourceNodes.find(
       (n) => n.id === plotId && n.kind === 'farm_plot' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
@@ -15297,6 +15344,7 @@ export class GameWorld {
   }
 
   private handleFarmHarvest(sp: ServerPlayer, plotId: string, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'farming')) return;
     const zone = this.getZoneForPlayer(sp);
     const node = zone.resourceNodes.find(
       (n) => n.id === plotId && n.kind === 'farm_plot' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
@@ -15349,6 +15397,7 @@ export class GameWorld {
     delete sp.state.farmPlots![plotId];
     const xpGain = this.grantLifeSkillXp(sp, zone, 'farming', seedDef.harvestXp, nowMs);
     this.recordTownBoardEvent(sp, zone, { kind: 'farm_harvested', cropTemplateId: seedDef.outputTemplateId, zoneId: zone.id }, nowMs);
+    this.dispatchQuestEvent(sp, zone, { kind: 'farm_harvested', cropTemplateId: seedDef.outputTemplateId }, nowMs);
 
     this.emitEffect(zone.id, {
       kind: 'loot',
@@ -15384,6 +15433,7 @@ export class GameWorld {
   }
 
   private handleRanchAdopt(sp: ServerPlayer, penId: string, animalId: string, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'ranching')) return;
     const zone = this.getZoneForPlayer(sp);
     const node = zone.resourceNodes.find(
       (n) => n.id === penId && n.kind === 'ranch_pen' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
@@ -15418,16 +15468,21 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `${animalDef.name} is already living happily in this pasture!`, tone: 'info' });
       return;
     }
-    if (sp.state.gold < animalDef.adoptCostGold) {
+    const feeWaived =
+      animalId === 'meadow_hen' &&
+      sp.state.quests?.quest_unlock_ranching?.status === 'in_progress' &&
+      Object.keys(sp.state.ranchPens).length === 0;
+    const adoptCost = feeWaived ? 0 : animalDef.adoptCostGold;
+    if (sp.state.gold < adoptCost) {
       sp.send({
         type: 'toast',
-        text: `Need ${animalDef.adoptCostGold}g to adopt ${animalDef.name} (you have ${sp.state.gold}g).`,
+        text: `Need ${adoptCost}g to adopt ${animalDef.name} (you have ${sp.state.gold}g).`,
         tone: 'warning'
       });
       return;
     }
 
-    sp.state.gold -= animalDef.adoptCostGold;
+    sp.state.gold -= adoptCost;
     sp.state.ranchPens[penId] = {
       animalId,
       adoptedAt: nowMs,
@@ -15435,6 +15490,7 @@ export class GameWorld {
       happyStreak: 1
     };
     const xpGain = this.grantLifeSkillXp(sp, zone, 'ranching', animalDef.careXp, nowMs);
+    this.dispatchQuestEvent(sp, zone, { kind: 'ranch_adopted', animalId }, nowMs);
     this.emitEffect(zone.id, {
       kind: 'heal',
       fromX: node.x,
@@ -15448,9 +15504,10 @@ export class GameWorld {
     const relocatePrefix = existing
       ? 'Safely retired your previous pasture friends to Valenhold Sanctuary and welcomed '
       : 'Welcomed ';
+    const costLabel = feeWaived ? 'Fee Waived by Keeper Willow!' : `-${adoptCost}g`;
     sp.send({
       type: 'toast',
-      text: `${relocatePrefix}${animalDef.name} (-${animalDef.adoptCostGold}g) • Produce ready in ${Math.round(animalDef.cycleMs / 1000)}s (+${xpGain} Ranching XP)!`,
+      text: `${relocatePrefix}${animalDef.name} (${costLabel}) • Produce ready in ${Math.round(animalDef.cycleMs / 1000)}s (+${xpGain} Ranching XP)!`,
       tone: 'success'
     });
     sp.dirtySave = true;
@@ -15458,6 +15515,7 @@ export class GameWorld {
   }
 
   private handleRanchFeed(sp: ServerPlayer, penId: string, feedTemplateId: string | undefined, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'ranching')) return;
     const zone = this.getZoneForPlayer(sp);
     const node = zone.resourceNodes.find(
       (n) => n.id === penId && n.kind === 'ranch_pen' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
@@ -15507,6 +15565,7 @@ export class GameWorld {
     pen.happyStreak = Math.min(10, (pen.happyStreak ?? 0) + 1);
 
     const xpGain = this.grantLifeSkillXp(sp, zone, 'ranching', animalDef.careXp, nowMs);
+    this.dispatchQuestEvent(sp, zone, { kind: 'ranch_fed', animalId: pen.animalId }, nowMs);
     const feedName = ITEM_TEMPLATES[chosenFeed]?.name ?? chosenFeed;
     this.emitEffect(zone.id, {
       kind: 'heal',
@@ -15528,6 +15587,7 @@ export class GameWorld {
   }
 
   private handleRanchCollect(sp: ServerPlayer, penId: string, nowMs: number): void {
+    if (!this.ensureSkillPracticeAllowed(sp, 'ranching')) return;
     const zone = this.getZoneForPlayer(sp);
     const node = zone.resourceNodes.find(
       (n) => n.id === penId && n.kind === 'ranch_pen' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.8
@@ -16073,7 +16133,7 @@ export class GameWorld {
       });
       sp.send({
         type: 'toast',
-        text: `Attuned ${totalProduced}× ${outTpl.name}${batchTag}! (+${totalXp} Runecrafting XP)`,
+        text: `Enchanted ${totalProduced}× ${outTpl.name}${batchTag}! (+${totalXp} Enchanting XP)`,
         tone: 'success'
       });
       sp.send({
@@ -16263,6 +16323,7 @@ export class GameWorld {
       this.incrementDiaryStat(sp.state, 'itemsCrafted', totalProduced);
       this.recordTownBoardEvent(sp, zone, { kind: 'item_crafted', outputTemplateId: recipe.outputTemplateId }, nowMs);
       this.dispatchQuestEvent(sp, zone, { kind: 'item_smithed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId }, nowMs);
+      this.dispatchQuestEvent(sp, zone, { kind: 'item_crafted', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId }, nowMs);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -26979,6 +27040,29 @@ export class GameWorld {
     if (!tpl) {
       sp.send({ type: 'toast', text: 'That task is no longer posted on this board.', tone: 'warning' });
       return;
+    }
+
+    const contractSkillMap: Partial<Record<string, keyof PlayerState['skills']>> = {
+      gather_herb: 'herblore',
+      brew_elixir: 'herblore',
+      gather_essence: 'runecrafting',
+      craft_rune: 'runecrafting',
+      craft_item: 'crafting',
+      wayfare_lap: 'wayfaring',
+      farm_harvest: 'farming',
+      ranch_collect: 'ranching'
+    };
+    const requiredSkill = contractSkillMap[tpl.kind] ?? tpl.bonusSkill;
+    if (requiredSkill && !isSkillUnlocked(sp.state, requiredSkill)) {
+      const unlockMeta = getSkillUnlockMeta(requiredSkill);
+      if (unlockMeta) {
+        sp.send({
+          type: 'toast',
+          text: `Unlock ${unlockMeta.displayName} first ("${unlockMeta.questTitle}" from ${unlockMeta.npcName} in ${unlockMeta.locationLabel}) to take this task!`,
+          tone: 'warning'
+        });
+        return;
+      }
     }
 
     const isLocal = Boolean(tpl.isLocalRequest);

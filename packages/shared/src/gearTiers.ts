@@ -93,7 +93,7 @@ export const GEAR_SOURCE_PILLAR_META: Record<GearSourcePillar, GearSourcePillarM
     label: 'Skilling & Masterwork Crafting',
     shortLabel: 'Crafting',
     color: '#fbbf24',
-    summary: 'Smithing, Fletching, Runecrafting & Boss-Core Masterwork sets + Skilling outfits'
+    summary: 'Smithing, Fletching, Enchanting & Boss-Core Masterwork sets + Skilling outfits'
   }
 };
 

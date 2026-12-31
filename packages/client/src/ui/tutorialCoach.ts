@@ -1535,49 +1535,49 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
           }
         }
       } else if (ctx.player.classId === 'wizard') {
-        const craftWin = ctx.getWindowEl('crafting');
-        if (craftWin && isVisibleElement(craftWin)) {
-          const craftBtn = findFirstVisible(craftWin, [
-            '[data-craft-item-rec^="smith_starfall_bronze_staff:"]:not([disabled])'
+        const fletchWin = ctx.getWindowEl('fletching');
+        if (fletchWin && isVisibleElement(fletchWin)) {
+          const fletchBtn = findFirstVisible(fletchWin, [
+            '[data-fletch-rec^="smith_starfall_bronze_staff:"]:not([disabled])'
           ]);
-          if (craftBtn) {
+          if (fletchBtn) {
             return {
               key: `quest:${sid}:craft_staff`,
-              element: craftBtn,
-              title: 'Craft Runed Oak Staff',
-              body: 'Tap Craft 1 to bind oak & bronze into your Runed Oak Staff.',
-              arrowTag: 'Craft',
+              element: fletchBtn,
+              title: 'Carve Runed Oak Staff',
+              body: 'Tap Craft 1 to carve oak & bronze into your Runed Oak Staff.',
+              arrowTag: 'Carve',
               mode: 'quest',
               preferredSide: 'left',
-              popoverAvoidEl: craftWin,
+              popoverAvoidEl: fletchWin,
               highlightTarget: true
             };
           }
-          const staffRow = findFirstVisible(craftWin, ['[data-select-recipe="smith_starfall_bronze_staff"]']);
+          const staffRow = findFirstVisible(fletchWin, ['[data-select-recipe="smith_starfall_bronze_staff"]']);
           if (staffRow) {
             return {
               key: `quest:${sid}:select_staff`,
               element: staffRow,
               title: 'Select Runed Oak Staff',
-              body: 'Pick Runed Oak Staff on the left to craft your wooden caster staff.',
+              body: 'Pick Runed Oak Staff on the left to carve your wooden caster staff.',
               arrowTag: 'Select',
               mode: 'quest',
               preferredSide: 'left',
-              popoverAvoidEl: craftWin,
+              popoverAvoidEl: fletchWin,
               highlightTarget: true
             };
           }
-          const allTab = findFirstVisible(craftWin, ['[data-craft-cat="all"]', '[data-craft-cat="robes"]']);
+          const allTab = findFirstVisible(fletchWin, ['[data-fletch-cat="all"]', '[data-fletch-cat="staves"]']);
           if (allTab) {
             return {
-              key: `quest:${sid}:tab_craft`,
+              key: `quest:${sid}:tab_fletch_staff`,
               element: allTab,
-              title: 'Show Arcane & All',
-              body: 'Switch to All or Arcane to craft your Runed Oak Staff.',
-              arrowTag: 'Arcane',
+              title: 'Show Staves & All',
+              body: 'Switch to All or Staves to carve your Runed Oak Staff.',
+              arrowTag: 'Staves',
               mode: 'quest',
               preferredSide: 'top',
-              popoverAvoidEl: craftWin,
+              popoverAvoidEl: fletchWin,
               highlightTarget: true
             };
           }
@@ -2086,13 +2086,13 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
             rune_essence_rock: 'Chip Rune Essence straight into your Rune Pouch (G).',
             campfire: 'Kitchens pull raw fish & logs straight from your Pouches (G).',
             anvil: 'Forges pull copper ore & bars straight from your Pouches (G).',
-            fletching_bench: 'Fletching Benches shape bows, shafts & arrows straight from your Pouches (G).',
-            crafting_bench: 'Crafting Benches bind wooden staves, jewelry & hides straight from your Pouches (G).',
+            fletching_bench: 'Fletching Benches shape bows, wooden staves, shafts & arrows straight from your Pouches (G).',
+            crafting_bench: 'Crafting Benches cut gems, set rings & stitch leather armor straight from your Pouches (G).',
             cauldron:
               sid === 'brew_first_mana_potion'
                 ? 'Steep Sunleaf Herbs from your Bag into Sapphire Mana Potions for MP (E) (G).'
                 : 'Steep Sunleaf Herbs from your Bag into stat-buff Elixirs to drink from Bag (G).',
-            rune_altar: 'Attune Rune Essence from your Pouch into Spark & Waystone Runes (G).'
+            rune_altar: 'Enchant arcane sigils, wards & spell scrolls at the Arcane Altar (G).'
           };
           return {
             key: `hud:skill:${sid}:${requiredNodeKind}:${actionLabel}`,

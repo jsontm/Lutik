@@ -467,84 +467,45 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
 
     // ==================== CHAPTER 5: Herbs, Potions & Ruin Trial (Starfall Ruin Glade) ====================
     // Starfall Ruin Glade brings Mystic Talia's Alchemy Cauldron & Sunleaf Herb patches onto Tutorial Island!
-    const cauldron = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.find((n) => n.kind === 'cauldron')!;
-    expect(cauldron).toBeTruthy();
-    const herbPatches = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.filter((n) => n.kind === 'herb_patch');
-    expect(herbPatches.length).toBeGreaterThanOrEqual(4);
+    // Starfall Ruin Glade is streamlined to core combat + supply usage (no Herblore Cauldron, Herb Patches, or Arcane Altar on Starfall)
+    expect(TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.some((n) => n.kind === 'cauldron')).toBe(false);
+    expect(TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.some((n) => n.kind === 'herb_patch')).toBe(false);
+    expect(TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes!.some((n) => n.kind === 'rune_altar')).toBe(false);
 
     const talia = TUTORIAL_RUINS_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tut_mystic')!;
     hero.x = talia.x;
     hero.y = talia.y + 1;
     talkAndAdvance(talia.id, 'quest_tut_05_herbs_and_runes', 'accept_quest');
     expect(getQuestStatus(hero, 'quest_tut_05_herbs_and_runes')).toBe('in_progress');
-    const taliaShears = hero.inventory.find((i) => i.templateId === 'starfall_practice_shears');
-    expect(taliaShears).toBeTruthy();
+    expect(hero.inventory.some((i) => i.templateId === 'mana_potion')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'elixir_might')).toBe(true);
 
-    // Verify mid-quest safety net: if a live player lost/didn't have shears on Ch.5, talking to Talia hands them back!
-    hero.inventory = hero.inventory.filter((i) => i.templateId !== 'starfall_practice_shears');
+    // Verify mid-quest safety net: if a live player lost their Sapphire Mana Potions or Elixir of Might, talking to Talia hands them back!
+    hero.inventory = hero.inventory.filter((i) => i.templateId !== 'mana_potion' && i.templateId !== 'elixir_might');
     t += 120;
     world.handleMessage(hero.id, { type: 'interact_npc', npcId: talia.id }, t);
-    const recoveredShears = hero.inventory.find((i) => i.templateId === 'starfall_practice_shears');
-    expect(recoveredShears).toBeTruthy();
-    t += 120;
-    world.handleMessage(hero.id, { type: 'tool_belt_stow', itemId: recoveredShears!.id }, t);
-    expect(hero.toolBelt?.shears?.templateId).toBe('starfall_practice_shears');
-
-    // Stage 0 -> 1: Forage 4 Sunleaf Herbs around Talia's sanctuary
-    for (let i = 0; i < 4; i++) {
-      const patch = herbPatches[i % herbPatches.length];
-      hero.x = patch.x - 0.8;
-      hero.y = patch.y;
-      t += 200;
-      world.handleMessage(hero.id, { type: 'interact_node', nodeId: patch.id }, t);
-      for (let step = 0; step < 24 && hero.activeSkill === 'herblore'; step++) {
-        t += 650;
-        world.tick(t);
-      }
-    }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(1);
-
-    // Stage 1 -> 2: Brew Sapphire Mana Potions (Herblore Lv.1!) at the Starfall Alchemy Cauldron
-    hero.x = cauldron.x;
-    hero.y = cauldron.y + 1.1;
-    t += 200;
-    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_mana_potion', count: 1 }, t);
-    for (let step = 0; step < 12 && hero.activeSkill === 'herblore' && typeof hero.skillAnimUntil === 'number'; step++) {
-      t = hero.skillAnimUntil + 20;
-      world.tick(t);
-    }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(2);
     expect(hero.inventory.some((i) => i.templateId === 'mana_potion')).toBe(true);
+    const mightElixir = hero.inventory.find((i) => i.templateId === 'elixir_might')!;
+    expect(mightElixir).toBeTruthy();
 
-    // Stage 2 -> 3: Bind crafted Sapphire Potion into MP Quickslot (E) while preserving Grilled Perch in Food Quickslot (Q)
+    // Stage 0 -> 1: Bind supplied Sapphire Potion into MP Quickslot (E) while preserving Grilled Perch in Food Quickslot (Q)
     t += 150;
     world.handleMessage(hero.id, { type: 'set_quick_consumables', slots: ['grilled_perch', 'mana_potion'] }, t);
     expect(hero.quickConsumables).toEqual(['grilled_perch', 'mana_potion']);
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(3);
-
-    // Stage 3 -> 4: Brew stat-buff Elixir of Might at the Starfall Alchemy Cauldron
-    t += 200;
-    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, t);
-    for (let step = 0; step < 12 && hero.activeSkill === 'herblore' && typeof hero.skillAnimUntil === 'number'; step++) {
-      t = hero.skillAnimUntil + 20;
-      world.tick(t);
-    }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(4);
-    const mightElixir = hero.inventory.find((i) => i.templateId === 'elixir_might')!;
-    expect(mightElixir).toBeTruthy();
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(1);
 
     // Stat-buff Elixirs cannot be slotted to Q or E — they are drunk straight from Inventory!
     t += 100;
     world.handleMessage(hero.id, { type: 'set_quick_consumables', slots: ['elixir_might', 'elixir_might'] }, t);
     expect(hero.quickConsumables).toEqual(['grilled_perch', 'mana_potion']);
 
-    // Stage 4 -> 5: Drink Elixir of Might straight from Bag!
+    // Stage 1 -> 2: Drink Elixir of Might straight from Bag!
     t += 100;
     world.handleMessage(hero.id, { type: 'use_item', itemId: mightElixir.id }, t);
     expect(hero.buffs.some((b) => b.name === 'Elixir of Might')).toBe(true);
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(5);
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(2);
 
-    // Stage 5 -> 6: Defeat 4 armored Starfall Beetles with newly forged Bronze weapon + Elixir buff
+    // Stage 2 -> 3: Defeat 4 armored Starfall Beetles with newly forged Bronze weapon + Elixir buff
     const ruinsZone = getZone(TUTORIAL_RUINS_ZONE_ID);
     const beetles = Array.from(ruinsZone.monsters.values()).filter((m) => m.templateId === 'tutorial_beetle');
     expect(beetles.length).toBeGreaterThanOrEqual(4);
@@ -557,9 +518,9 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       world.handleMessage(hero.id, { type: 'target', monsterId: mob.id, hold: false }, t);
       tickFor(6, 50);
     }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(6);
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(3);
 
-    // Stage 6 -> 7: Defeat 3 Moss Wisps in the northern arches
+    // Stage 3 -> 4: Defeat 3 Moss Wisps in the northern arches
     const wisps = Array.from(ruinsZone.monsters.values()).filter((m) => m.templateId === 'tutorial_wisp');
     expect(wisps.length).toBeGreaterThanOrEqual(3);
     for (let i = 0; i < 3; i++) {
@@ -571,13 +532,15 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       world.handleMessage(hero.id, { type: 'target', monsterId: mob.id, hold: false }, t);
       tickFor(6, 50);
     }
-    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(7);
+    expect(hero.quests?.['quest_tut_05_herbs_and_runes']?.stage).toBe(4);
 
-    // Stage 7 -> complete: Report back to Mystic Talia
+    // Stage 4 -> complete: Report back to Mystic Talia (awards zero Herblore XP so Herblore stays locked until Valenhold!)
     hero.x = talia.x;
     hero.y = talia.y + 1;
     talkAndAdvance(talia.id, 'quest_tut_05_herbs_and_runes', 'advance_quest');
     expect(getQuestStatus(hero, 'quest_tut_05_herbs_and_runes')).toBe('completed');
+    expect(hero.skills.herblore.level).toBe(1);
+    expect(hero.skills.herblore.xp).toBe(0);
 
     // ==================== PORTAL 3 -> 4: Starfall Ruin Glade -> Starfall Harbor ====================
     const toHarbor = TUTORIAL_RUINS_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tut_ruins_to_harbor')!;
@@ -786,7 +749,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     }
   });
 
-  it('lets Wizard craft wooden Runed Oak Staff at Crafting Bench and Bowman fletch Cured Oak Shortbow at Fletching Bench to advance Ch. 4 cleanly', async () => {
+  it('lets Wizard carve wooden Runed Oak Staff and Bowman fletch Cured Oak Shortbow at the Fletching & Woodcraft Bench to advance Ch. 4 cleanly', async () => {
     const forgeStageIdx = QUEST_DEFINITIONS.quest_tut_04_copper_and_anvil.stages.findIndex(
       (s) => s.id === 'forge_bronze_weapon'
     );
@@ -799,9 +762,9 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     const cases = [
       {
         classId: 'wizard' as const,
-        stationId: 'crafting_bench_tutorial_grove',
-        msgType: 'craft_item_recipe' as const,
-        skill: 'crafting' as const,
+        stationId: 'fletching_bench_tutorial_grove',
+        msgType: 'fletch_recipe' as const,
+        skill: 'fletching' as const,
         recipeId: 'smith_starfall_bronze_staff',
         itemId: 'starfall_bronze_staff'
       },

@@ -36,7 +36,9 @@ import {
   getHerbloreRecipeDurationMs,
   getRunecraftingRecipeDurationMs,
   getSkillMilestoneSummary,
+  getSkillUnlockMeta,
   getSmithingCraftDiscipline,
+  isSkillUnlocked,
   getSmithingRecipeDurationMs,
   getSmithingRecipeStationReq,
   getSmithingStationMeta,
@@ -394,7 +396,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         if (r.outputTemplateId === entryId) sources.push(`Herblore Lv.${r.reqLevel}`);
       }
       for (const r of RUNECRAFTING_RECIPES) {
-        if (r.outputTemplateId === entryId) sources.push(`Runecrafting Lv.${r.reqLevel}`);
+        if (r.outputTemplateId === entryId) sources.push(`Enchanting Lv.${r.reqLevel}`);
       }
       for (const f of Object.values(FISHING_SPOT_TIERS)) {
         if (f.catches.some((c) => c.templateId === entryId)) sources.push(`Fishing: ${f.name} (Lv.${f.reqLevel})`);
@@ -862,12 +864,12 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       },
       {
         key: 'runecrafting',
-        name: 'Runecrafting',
+        name: 'Enchanting',
         icon: 'waystone_rune',
         color: '#a78bfa',
         skill: player.skills.runecrafting ?? { level: 1, xp: 0, xpToNext: 100 },
-        subtitle: 'Harvest Rune Essence & attune Spell Runes, Wizard Staves, Grimoires, Scrolls & Ward Shields at Runic Altars',
-        unlockNote: `${RUNECRAFTING_RECIPES.filter((r) => (player.skills.runecrafting?.level ?? 1) >= r.reqLevel).length} / ${RUNECRAFTING_RECIPES.length} runes & imbues unlocked`
+        subtitle: 'Siphon Rune Essence & enchant Arcane Sigils, Wizard Staves, Grimoires, Scrolls & Ward Shields at Arcane Altars',
+        unlockNote: `${RUNECRAFTING_RECIPES.filter((r) => (player.skills.runecrafting?.level ?? 1) >= r.reqLevel).length} / ${RUNECRAFTING_RECIPES.length} enchantments & sigils unlocked`
       },
       {
         key: 'slayer',
@@ -958,7 +960,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     }> = [
       ...lifeCards.map((c) => ({
         ...c,
-        shortName: c.name === 'Woodcutting' ? 'Woodcut' : c.name === 'Runecrafting' ? 'Runecraft' : c.name
+        shortName: c.name === 'Woodcutting' ? 'Woodcut' : c.name === 'Enchanting' ? 'Enchant' : c.name
       })),
       ...combatCards.map((c) => ({
         ...c,
@@ -986,6 +988,9 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       const guide = getSkillGuide(skillKey);
       const curLv = skillMeta.skill.level;
       const pct = Math.min(100, Math.round((skillMeta.skill.xp / Math.max(1, skillMeta.skill.xpToNext)) * 100));
+      const skillUnlocked = isSkillUnlocked(player, skillKey);
+      const lockMeta = !skillUnlocked ? getSkillUnlockMeta(skillKey) : null;
+      const unlockInProgress = Boolean(lockMeta && player.quests?.[lockMeta.questId]?.status === 'in_progress');
       const validCat = guide.categories.some((c) => c.id === modalUiState.inspectedSkillGuideCategory)
         ? modalUiState.inspectedSkillGuideCategory
         : 'all';
@@ -1041,6 +1046,18 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         })
         .join('');
 
+      const unlockBannerHtml = lockMeta
+        ? `
+          <div class="skill-guide-unlock-banner${unlockInProgress ? ' is-in-progress' : ''}">
+            <div class="skill-guide-unlock-title">
+              ${unlockInProgress ? '⏳' : '🔒'} ${unlockInProgress ? `Unlock Quest In Progress — ${esc(lockMeta.displayName)}` : `How to Unlock ${esc(lockMeta.displayName)}`}
+            </div>
+            <div class="skill-guide-unlock-body">
+              Complete <strong>“${esc(lockMeta.questTitle)}”</strong> with <strong>${esc(lockMeta.npcName)}</strong> (${esc(lockMeta.locationLabel)}) — ${esc(lockMeta.summary)}
+            </div>
+          </div>`
+        : '';
+
       const html = `
         <div class="skill-guide-tooltip-inner" id="skill-guide-panel" data-guide-skill="${esc(skillKey)}">
           <div class="equip-tooltip-head" style="align-items:flex-start;">
@@ -1053,7 +1070,11 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
                 <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close Skill Guide">✕</button>
               </div>
               <div class="equip-tooltip-badges">
-                <span class="skill-lvl-pill">Lv.${curLv} / ${MAX_SKILL_LEVEL} • ${curLv >= MAX_SKILL_LEVEL ? 'MAX' : `${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)`}</span>
+                ${
+                  lockMeta
+                    ? `<span class="skill-lock-badge${unlockInProgress ? ' is-in-progress' : ''}">${unlockInProgress ? '⏳ Unlocking...' : '🔒 Locked'}</span>`
+                    : `<span class="skill-lvl-pill">Lv.${curLv} / ${MAX_SKILL_LEVEL} • ${curLv >= MAX_SKILL_LEVEL ? 'MAX' : `${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)`}</span>`
+                }
                 <span class="skill-lvl-pill" style="border-color:${getSkillEra(curLv).color}66; color:${getSkillEra(curLv).color};">Era ${getSkillEra(curLv).era} · ${getSkillEra(curLv).name}</span>
               </div>
             </div>
@@ -1061,9 +1082,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           <div class="skill-xp-track" style="margin:2px 0 4px;">
             <div class="skill-xp-fill" style="width:${curLv >= MAX_SKILL_LEVEL ? 100 : pct}%; background:${guide.color};"></div>
           </div>
+          ${unlockBannerHtml}
           <div class="skill-guide-summary">${esc(guide.summary)}</div>
           ${formatMilestonePillHtml(skillKey, curLv)}
-          ${skillMeta.subtitle ? `<div class="skill-guide-status-line">${esc(skillMeta.subtitle)}</div>` : ''}
+          ${skillMeta.subtitle && !lockMeta ? `<div class="skill-guide-status-line">${esc(skillMeta.subtitle)}</div>` : ''}
           <div class="skill-guide-cats" role="tablist" aria-label="${esc(guide.name)} Unlock Categories">
             ${catTabsHtml}
           </div>
@@ -1106,26 +1128,37 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         .map((s) => {
           const pct = s.skill.level >= MAX_SKILL_LEVEL ? 100 : Math.min(100, Math.round((s.skill.xp / Math.max(1, s.skill.xpToNext)) * 100));
           const isSel = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey === s.key;
-          const baseBorder = `${s.color}66`;
+          const skillUnlocked = isSkillUnlocked(player, s.key);
+          const lockMeta = !skillUnlocked ? getSkillUnlockMeta(s.key) : null;
+          const unlockInProgress = Boolean(lockMeta && player.quests?.[lockMeta.questId]?.status === 'in_progress');
+          const baseBorder = lockMeta ? 'rgba(148,163,184,0.34)' : `${s.color}66`;
           const era = getSkillEra(s.skill.level);
+          const tileTitle = lockMeta
+            ? `${s.name} (Locked) — Complete "${lockMeta.questTitle}" (${lockMeta.npcName}) to unlock`
+            : `${s.name} Lv.${s.skill.level}/${MAX_SKILL_LEVEL} (Era ${era.era} ${era.name}) — Tap for unlocks`;
           return `
             <button
               type="button"
-              class="compact-skill-tile${isSel ? ' is-selected' : ''}"
+              class="compact-skill-tile${isSel ? ' is-selected' : ''}${lockMeta ? ' is-skill-locked' : ''}${unlockInProgress ? ' is-skill-unlocking' : ''}"
               data-open-skill-guide="${s.key}"
+              data-skill-locked="${lockMeta ? '1' : '0'}"
               data-tt-anchor="1"
               data-tt-owner="skills"
               data-base-border-color="${baseBorder}"
               style="border-color:${isSel ? '#ffe07d' : baseBorder};"
-              title="${esc(s.name)} Lv.${s.skill.level}/${MAX_SKILL_LEVEL} (Era ${era.era} ${era.name}) — Tap for unlocks"
+              title="${esc(tileTitle)}"
             >
               <div class="compact-skill-top">
                 <img src="${getItemSpriteDataUrl(s.icon)}" alt="" class="compact-skill-img" draggable="false" />
-                <strong class="compact-skill-lvl" style="color:${s.color}">${s.skill.level}<span style="font-size:0.56rem; opacity:0.65;">/${MAX_SKILL_LEVEL}</span></strong>
+                ${
+                  lockMeta
+                    ? `<strong class="compact-skill-lvl" style="color:${unlockInProgress ? '#fde68a' : '#94a3b8'}; font-size:0.74rem;">${unlockInProgress ? '⏳' : '🔒'}</strong>`
+                    : `<strong class="compact-skill-lvl" style="color:${s.color}">${s.skill.level}<span style="font-size:0.56rem; opacity:0.65;">/${MAX_SKILL_LEVEL}</span></strong>`
+                }
               </div>
               <span class="compact-skill-name">${esc(s.shortName)}</span>
               <div class="compact-skill-bar">
-                <div class="compact-skill-bar-fill" style="width:${pct}%; background:${s.color};"></div>
+                <div class="compact-skill-bar-fill" style="width:${lockMeta ? 0 : pct}%; background:${s.color};"></div>
               </div>
             </button>`;
         })
@@ -1133,7 +1166,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
 
       container.innerHTML = `
         ${tabBarHtml}
-        <div class="compact-inspector-hint">Tap any skill tile (cap <strong>Lv.${MAX_SKILL_LEVEL}</strong> across 10 Regions) to inspect unlocks &amp; permanent milestone boosts!</div>
+        <div class="compact-inspector-hint">Tap any skill tile (cap <strong>Lv.${MAX_SKILL_LEVEL}</strong> across 10 Regions) to inspect unlocks, quest requirements &amp; permanent milestone boosts!</div>
         <div class="compact-skill-grid">${tilesHtml}</div>
       `;
     } else {
@@ -1148,33 +1181,47 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       ) => {
         const pct = sk.level >= MAX_SKILL_LEVEL ? 100 : Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
         const isSelected = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey === key;
+        const skillUnlocked = isSkillUnlocked(player, key);
+        const lockMeta = !skillUnlocked ? getSkillUnlockMeta(key) : null;
+        const unlockInProgress = Boolean(lockMeta && player.quests?.[lockMeta.questId]?.status === 'in_progress');
         const era = getSkillEra(sk.level);
         return `
           <button
             type="button"
-            class="skill-card skill-card-btn${isSelected ? ' is-selected' : ''}"
+            class="skill-card skill-card-btn${isSelected ? ' is-selected' : ''}${lockMeta ? ' is-skill-locked' : ''}${unlockInProgress ? ' is-skill-unlocking' : ''}"
             data-open-skill-guide="${key}"
+            data-skill-locked="${lockMeta ? '1' : '0'}"
             data-tt-anchor="1"
             data-tt-owner="skills"
             style="${isSelected ? `border-color:${color};` : ''}"
           >
-            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${color}66;">
+            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${lockMeta ? 'rgba(148,163,184,0.34)' : `${color}66`};">
               <img src="${getItemSpriteDataUrl(iconTpl)}" alt="" class="item-sprite-img" draggable="false" />
             </div>
             <div class="skill-card-body">
               <div class="skill-card-head">
-                <strong style="color:${color}">${esc(name)} <span style="font-size:0.68rem; color:${era.color}; font-weight:600;">· Era ${era.era}</span></strong>
+                <strong style="color:${lockMeta ? '#cbd5e1' : color}">${esc(name)} ${lockMeta ? '' : `<span style="font-size:0.68rem; color:${era.color}; font-weight:600;">· Era ${era.era}</span>`}</strong>
                 <div class="skill-card-head-right">
-                  <span class="skill-lvl-pill">Lv.${sk.level}/${MAX_SKILL_LEVEL} • ${sk.level >= MAX_SKILL_LEVEL ? 'MAX' : `${sk.xp}/${sk.xpToNext} XP (${pct}%)`}</span>
-                  <span class="skill-guide-open-pill">Unlocks ▸</span>
+                  ${
+                    lockMeta
+                      ? `<span class="skill-lock-badge${unlockInProgress ? ' is-in-progress' : ''}">${unlockInProgress ? '⏳ Unlocking...' : '🔒 Locked'}</span>
+                         <span class="skill-guide-open-pill">How to Unlock ▸</span>`
+                      : `<span class="skill-lvl-pill">Lv.${sk.level}/${MAX_SKILL_LEVEL} • ${sk.level >= MAX_SKILL_LEVEL ? 'MAX' : `${sk.xp}/${sk.xpToNext} XP (${pct}%)`}</span>
+                         <span class="skill-guide-open-pill">Unlocks ▸</span>`
+                  }
                 </div>
               </div>
               <div class="skill-xp-track">
-                <div class="skill-xp-fill" style="width:${pct}%; background:${color};"></div>
+                <div class="skill-xp-fill" style="width:${lockMeta ? 0 : pct}%; background:${color};"></div>
               </div>
+              ${
+                lockMeta
+                  ? `<div class="skill-lock-hint">${unlockInProgress ? 'In progress:' : 'Unlock via'} <strong>“${esc(lockMeta.questTitle)}”</strong> — ${esc(lockMeta.npcName)} (${esc(lockMeta.locationLabel)})</div>`
+                  : ''
+              }
               ${formatMilestonePillHtml(key, sk.level)}
-              ${sub ? `<div class="item-stats-line">${esc(sub)}</div>` : ''}
-              ${unlock ? `<div class="skill-unlock-note">${esc(unlock)}</div>` : ''}
+              ${!lockMeta && sub ? `<div class="item-stats-line">${esc(sub)}</div>` : ''}
+              ${!lockMeta && unlock ? `<div class="skill-unlock-note">${esc(unlock)}</div>` : ''}
             </div>
           </button>`;
       };
@@ -1182,10 +1229,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       container.innerHTML = `
         ${tabBarHtml}
         <div class="skills-guide-banner">
-          <strong>Tip:</strong> Tap any skill below to inspect its <strong>Level Unlock Guide</strong> and permanent <strong>Milestone Boosts</strong> (Lv.10–200)!
+          <strong>Tip:</strong> Tap any skill below to inspect its <strong>Level Unlock Guide</strong>, <strong>Unlock Quest</strong>, and permanent <strong>Milestone Boosts</strong> (Lv.10–200)!
         </div>
         <div>
-          <h3 class="section-heading">Life &amp; Artisan Skills (Gathering, Fletching, Crafting &amp; Magic)</h3>
+          <h3 class="section-heading">Life &amp; Artisan Skills (Gathering, Fletching, Crafting &amp; Enchanting)</h3>
           <div class="skills-list">
             ${lifeCards.map((c) => renderSkillRow(c.key, c.name, c.icon, c.color, c.skill, c.subtitle, c.unlockNote)).join('')}
           </div>
@@ -2058,10 +2105,10 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
 
   const headerHtml = renderCompactStationBar({
     iconKey: 'node_rune',
-    stationName: ctx.runecraftingAltarName || 'Runic Altar',
+    stationName: ctx.runecraftingAltarName || 'Arcane Altar',
     stationColor: '#c4b5fd',
-    tierTooltip: 'Harvest Rune Essence Monoliths across Ironpeak, Ruins, Dunes, Frostpeak & Caldera to attune Spell Runes, Staves, Tomes & Wards.',
-    skillLabel: 'Runecraft',
+    tierTooltip: 'Siphon Rune Essence Monoliths across Ironpeak, Ruins, Dunes, Frostpeak & Caldera to enchant Arcane Sigils, Staves, Tomes & Wards.',
+    skillLabel: 'Enchant',
     skillLevel: rcSk.level,
     skillXp: rcSk.xp,
     skillXpToNext: rcSk.xpToNext,
@@ -2070,7 +2117,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
 
   const rcTabs: Array<{ id: RunecraftingCategoryFilter; label: string }> = [
     { id: 'all', label: 'All' },
-    { id: 'spell_runes', label: 'Spell Runes' },
+    { id: 'spell_runes', label: 'Arcane Sigils' },
     { id: 'staves', label: 'Staves & Tomes' },
     { id: 'wards', label: 'Wards & Scrolls' }
   ];
@@ -2108,11 +2155,11 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
           })
           .join('')
       : `<div class="craft-empty-pane">
-           <p>No runes or imbues match this filter with your current materials.</p>
-           <button type="button" class="btn-secondary btn-xs" id="btn-craft-reset-filters">Show All Runes</button>
+           <p>No enchantments or sigils match this filter with your current materials.</p>
+           <button type="button" class="btn-secondary btn-xs" id="btn-craft-reset-filters">Show All Enchantments</button>
          </div>`;
 
-  let inspectorHtml = `<div class="craft-empty-pane"><p>Select a recipe on the left to inspect essence and attune.</p></div>`;
+  let inspectorHtml = `<div class="craft-empty-pane"><p>Select a recipe on the left to inspect essence and enchant.</p></div>`;
   if (selectedRec) {
     const outTpl = ITEM_TEMPLATES[selectedRec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
@@ -2130,7 +2177,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     const batchMax = Math.min(MAX_STATION_CRAFT_BATCH, maxCraft);
     const statsText = outTpl?.kind === 'equipment' && outTpl.baseStats ? formatStats(outTpl.baseStats) : '';
     const roleTag = outTpl?.isSpellRune
-      ? 'Spell Catalyst'
+      ? 'Arcane Sigil'
       : outTpl?.kind === 'equipment' && outTpl.slot
         ? SLOT_LABELS[outTpl.slot]
         : 'Use from Bag';
@@ -2147,7 +2194,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
 
     const actionsHtml = `
       <div class="craft-action-row">
-        <button type="button" class="btn-primary btn-xs" data-craft-rune="${selectedRec.id}:1" ${canCraft ? '' : 'disabled'}>Attune 1</button>
+        <button type="button" class="btn-primary btn-xs" data-craft-rune="${selectedRec.id}:1" ${canCraft ? '' : 'disabled'}>Enchant 1</button>
         ${
           maxCraft >= 5
             ? `<button type="button" class="btn-secondary btn-xs" data-craft-rune="${selectedRec.id}:5" ${canCraft ? '' : 'disabled'}>×5</button>`
@@ -2181,7 +2228,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
       <div class="craft-subfilter-bar">
         <div class="craft-subfilter-left">${catChipsHtml}</div>
         <div class="craft-subfilter-right">
-          <button type="button" class="craft-chip${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Can Attune${readyCount > 0 ? ` (${readyCount})` : ''}</button>
+          <button type="button" class="craft-chip${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Can Enchant${readyCount > 0 ? ` (${readyCount})` : ''}</button>
         </div>
       </div>
       <div class="craft-bench-split">

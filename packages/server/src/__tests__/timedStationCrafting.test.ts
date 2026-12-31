@@ -171,6 +171,11 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
     const world = new GameWorld(store, () => 0.9);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('StationArtisan', 'wizard', (m) => msgs.push(m));
+    hero.quests = {
+      ...(hero.quests ?? {}),
+      quest_herbalist_mortar: { status: 'completed', stage: 2 },
+      quest_runic_attunement: { status: 'completed', stage: 2 }
+    };
 
     // 1. Smithing at Ironpeak Quarry Anvil
     const anvil = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find((n) => n.kind === 'anvil')!;

@@ -92,10 +92,10 @@ export const GUILD_HALL_UPGRADES: GuildHallUpgradeDef[] = [
   },
   {
     id: 'runic_altar',
-    name: 'Guild Runic Altar',
+    name: 'Guild Arcane Altar',
     costTreasuryGold: 1800,
     minGuildLevel: 3,
-    summary: 'Installs a Runecrafting Altar in your Guild Hall & grants all members +8 MAG and +4% Skilling XP.',
+    summary: 'Installs an Enchanting Altar in your Guild Hall & grants all members +8 MAG and +4% Skilling XP.',
     magicFlat: 8,
     gatherXpBonus: 0.04
   },

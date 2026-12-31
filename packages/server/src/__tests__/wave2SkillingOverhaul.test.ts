@@ -120,6 +120,7 @@ describe('Wave 2 Skilling Overhaul: Wayfaring, Farming & Cozy Non-Violent Ranchi
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('HomesteadFarmer', 'wizard', (m) => msgs.push(m), { skipTutorial: true });
+    hero.quests = { ...(hero.quests ?? {}), quest_unlock_farming: { status: 'completed', stage: 3 } };
     hero.zoneId = 'valenhold';
     // SW Homestead Quarter Plot I sits at (3, 24)
     hero.x = 3;

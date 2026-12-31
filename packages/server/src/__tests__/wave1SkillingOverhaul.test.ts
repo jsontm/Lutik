@@ -64,10 +64,12 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     expect(bonuses.arrowSaveBonusPct).toBeGreaterThan(0);
     expect(bonuses.jewelryStatBonusPct).toBeGreaterThanOrEqual(0.25);
     expect(bonuses.elixirDurationBonusPct).toBeGreaterThan(0);
-    expect(bonuses.runeSaveBonusPct).toBeGreaterThan(0);
+    expect(bonuses.enchantPowerBonusPct).toBeGreaterThan(0);
+    expect(bonuses.runeSaveBonusPct).toBe(0);
     expect(bonuses.bossDamageBonusPct).toBeGreaterThan(0);
 
     const boostedStats = computePlayerStats(knight, 1000);
+    expect(boostedStats.shieldPowerPct).toBeGreaterThan(baseStats.shieldPowerPct);
     expect(boostedStats.maxHp).toBeGreaterThan(baseStats.maxHp + bonuses.maxHpFlat);
     expect(boostedStats.attackPower).toBeGreaterThan(baseStats.attackPower); // Ruby ring + amulet scaled up by Crafting!
     expect(boostedStats.defense).toBeGreaterThan(baseStats.defense);
@@ -212,7 +214,7 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     expect(luckyArcher.equipment.ammo?.quantity).toBe(20); // Saved by Hunting Quiver!
   });
 
-  it('enforces Wizard Spell Runes, Grimoire conservation, and Starlight Rune +10% universal wildcard', async () => {
+  it('allows Wizards to cast spells using MP without consumable cast runes (while still keeping Grimoire stats & Enchanting bonuses)', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.99);
     const msgs: ServerMessage[] = [];
@@ -223,49 +225,30 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     wiz.level = 10;
     wiz.jobTier = 0;
 
-    // 1. Fresh Wizard starts with 150x Spark Runes; advancing to 1st Job gifts +150x Spark (= 300) + 80x Frost Runes
-    expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(150);
+    // 1. Fresh Wizard does not get cluttered with cast runes; advancing to 1st Job unlocks spells cleanly
+    expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(0);
     world.handleMessage(wiz.id, { type: 'advance_first_job' }, 1000);
-    expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(300);
-    expect(getConsumableQuantity(wiz, 'frost_rune')).toBe(80);
+    expect(wiz.jobTier).toBe(1);
 
-    // 2. Casting wizard_arcane_bolt consumes 1 Spark Rune (RNG 0.99 fails save roll)
+    // 2. Casting wizard_arcane_bolt & wizard_frost_nova works with ZERO runes in bag (MP-only!)
     wiz.mp = 200;
     wiz.actionBars = [['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_blink', '', '']];
     wiz.equippedSpells = ['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_blink'];
     world.handleMessage(wiz.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 2000);
-    expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(299);
+    expect(wiz.spellCooldowns.wizard_arcane_bolt).toBeGreaterThan(0);
+    expect(wiz.mp).toBeLessThan(200);
 
-    // 3. Removing all runes blocks Arcane Bolt with a clear toast, while Arcane Blink stays free!
-    wiz.inventory = wiz.inventory.filter((i) => i.templateId !== 'spark_rune' && i.templateId !== 'frost_rune');
-    msgs.length = 0;
-    world.handleMessage(wiz.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 7000);
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Spark Rune'))).toBe(true);
-    world.handleMessage(wiz.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 1, aimY: 0 }, 7200);
+    world.handleMessage(wiz.id, { type: 'cast_spell', spellId: 'wizard_frost_nova', aimX: 1, aimY: 0 }, 3000);
+    expect(wiz.spellCooldowns.wizard_frost_nova).toBeGreaterThan(0);
+
+    world.handleMessage(wiz.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 1, aimY: 0 }, 4000);
     expect(wiz.spellCooldowns.wizard_blink).toBeGreaterThan(0);
 
-    // 4. Holding Starlight Runes substitutes cleanly for Frost Nova (and consumes 1 Starlight Rune)
-    wiz.inventory.push(createItemInstance('starlight_rune', { id: 'star_1', quantity: 5 }));
-    world.handleMessage(wiz.id, { type: 'cast_spell', spellId: 'wizard_frost_nova', aimX: 1, aimY: 0 }, 8000);
-    expect(wiz.spellCooldowns.wizard_frost_nova).toBeGreaterThan(0);
-    expect(getConsumableQuantity(wiz, 'starlight_rune')).toBe(4);
-
-    // 5. Grimoire saves Spell Runes when RNG < runeSaveChance
-    const luckyWorld = new GameWorld(new MemoryCharacterStore(), () => 0.1);
-    const luckyWiz = await luckyWorld.addPlayer('TomeLucky', 'wizard', () => {}, {
-      startOnTutorial: true,
-      skipTutorial: true
-    });
-    luckyWiz.level = 15;
-    luckyWiz.jobTier = 1;
-    luckyWiz.mp = 200;
-    luckyWiz.equipment.weapon = createItemInstance('apprentice_staff', { id: 'st1' });
-    luckyWiz.equipment.offhand = createItemInstance('apprentice_tome', { id: 'tm1' }); // 30% save!
-    luckyWiz.inventory.push(createItemInstance('spark_rune', { id: 'sp1', quantity: 10 }));
-    luckyWiz.actionBars = [['wizard_arcane_bolt', '', '', '', '']];
-    luckyWiz.equippedSpells = ['wizard_arcane_bolt'];
-    luckyWorld.handleMessage(luckyWiz.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 1000);
-    expect(getConsumableQuantity(luckyWiz, 'spark_rune')).toBe(160); // 150 starter + 10 added, saved by Apprentice Tome!
+    // 3. Holding Arcane Sigils in bag is NEVER consumed when casting Wizard spells
+    wiz.inventory.push(createItemInstance('spark_rune', { id: 'sigil_1', quantity: 5 }));
+    wiz.mp = 200;
+    world.handleMessage(wiz.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 9000);
+    expect(getConsumableQuantity(wiz, 'spark_rune')).toBe(5);
   });
 
   it('drops tier-scaled Uncut Gems from Mining veins and keeps Smithing, Fletching, Crafting & Runecrafting recipes cleanly partitioned', () => {

@@ -902,7 +902,7 @@ export const ZONE_SUB_AREAS: ZoneSubAreaDef[] = [
 
   // Sunscorched Desert
   { id: 'dun_oasis', zoneId: 'sunscorched_dunes', name: 'Nomad Oasis', x: 13, y: 10, radius: 6, tag: 'Sage Zahra' },
-  { id: 'dun_altar', zoneId: 'sunscorched_dunes', name: 'Sunfire Altar', x: 11, y: 6, radius: 5, tag: 'Runecrafting' },
+  { id: 'dun_altar', zoneId: 'sunscorched_dunes', name: 'Sunfire Altar', x: 11, y: 6, radius: 5, tag: 'Enchanting' },
   { id: 'mir_canyon', zoneId: 'mirage_canyon', name: 'Red-Sand Gorge', x: 14, y: 10, radius: 8, tag: 'Lv.71–80 Stalkers' },
 
   // Frostpeak Reaches

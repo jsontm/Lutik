@@ -1423,9 +1423,9 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     ).toBe('Fletch Shortbow');
     expect(
       resolveActiveNavigationBeacon({ ...onForge, classId: 'wizard' }, groveMap, mkSnap(groveMap), null)?.actionTag
-    ).toBe('Craft Runed Staff');
+    ).toBe('Carve Oak Staff');
 
-    // 9. Ch.5 Starfall Ruin Glade -> Combat trial beacons pointing to Starfall Beetles & Moss Wisps!
+    // 9. Ch.5 Starfall Ruin Glade -> Streamlined combat trial beacons pointing to Starfall Beetles & Moss Wisps (no Herblore/Enchanting stations on Starfall!)
     const baseQuestsCh5 = {
       ...baseQuestsCh4,
       quest_tut_04_copper_and_anvil: { status: 'completed' as const, stage: 7 }
@@ -1434,35 +1434,8 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
       { id: 'm_b1', templateId: 'tutorial_beetle', name: 'Starfall Beetle', x: 14, y: 4, hp: 30, maxHp: 30 } as ZoneSnapshot['monsters'][number],
       { id: 'm_w1', templateId: 'tutorial_wisp', name: 'Moss Wisp', x: 18, y: 5, hp: 25, maxHp: 25 } as ZoneSnapshot['monsters'][number]
     ];
-    const herbIdx = ruinStages.findIndex((s) => s.id === 'forage_sunleaf_herbs');
-    const herbBeacon = resolveActiveNavigationBeacon(
-      makeTutorialPlayer({
-        zoneId: 'tutorial_ruins',
-        x: 15,
-        y: 12,
-        quests: { ...baseQuestsCh5, quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: herbIdx } }
-      }),
-      ruinsMap,
-      mkSnap(ruinsMap, 5000, ruinMonsters),
-      null
-    );
-    expect(herbBeacon?.targetKind).toBe('herb_patch');
-    expect(herbBeacon?.actionTag).toBe('Forage Herb');
-
-    const brewMpIdx = ruinStages.findIndex((s) => s.id === 'brew_first_mana_potion');
-    const brewMpBeacon = resolveActiveNavigationBeacon(
-      makeTutorialPlayer({
-        zoneId: 'tutorial_ruins',
-        x: 15,
-        y: 12,
-        quests: { ...baseQuestsCh5, quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: brewMpIdx } }
-      }),
-      ruinsMap,
-      mkSnap(ruinsMap, 5000, ruinMonsters),
-      null
-    );
-    expect(brewMpBeacon?.targetKind).toBe('cauldron');
-    expect(brewMpBeacon?.actionTag).toBe('Brew MP Potion');
+    expect(ruinStages.some((s) => s.id === 'forage_sunleaf_herbs')).toBe(false);
+    expect(ruinStages.some((s) => s.id === 'brew_first_mana_potion')).toBe(false);
 
     for (const sid of ['defeat_ruin_beetles', 'defeat_ruin_wisps']) {
       const idx = ruinStages.findIndex((s) => s.id === sid);

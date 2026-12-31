@@ -284,6 +284,9 @@ export function chooseSmartCookingRecipeId(
 }
 
 export function chooseSmartHerbloreRecipeId(player: PlayerState): string | null {
+  if (player.quests?.quest_herbalist_mortar?.status === 'in_progress') {
+    return 'brew_elixir_might';
+  }
   const tutStage = getActiveTutorialStageId(player);
   if (tutStage === 'brew_first_mana_potion') return 'brew_mana_potion';
   if (tutStage === 'brew_first_elixir') return 'brew_elixir_might';
@@ -310,8 +313,9 @@ export function chooseSmartRunecraftingRecipeId(player: PlayerState): string | n
 
 export function chooseSmartFletchingRecipeId(player: PlayerState): string | null {
   const tutStage = getActiveTutorialStageId(player);
-  if (tutStage === 'forge_bronze_weapon' && player.classId === 'ranger') {
-    return 'smith_starfall_oak_shortbow';
+  if (tutStage === 'forge_bronze_weapon') {
+    if (player.classId === 'ranger') return 'smith_starfall_oak_shortbow';
+    if (player.classId === 'wizard') return 'smith_starfall_bronze_staff';
   }
   const flLvl = player.skills.fletching?.level ?? 1;
   const sorted = sortGenericRecipes(
@@ -324,9 +328,8 @@ export function chooseSmartFletchingRecipeId(player: PlayerState): string | null
 }
 
 export function chooseSmartCraftingRecipeId(player: PlayerState): string | null {
-  const tutStage = getActiveTutorialStageId(player);
-  if (tutStage === 'forge_bronze_weapon' && player.classId === 'wizard') {
-    return 'smith_starfall_bronze_staff';
+  if (player.quests?.quest_unlock_crafting?.status === 'in_progress') {
+    return 'craft_cut_sapphire';
   }
   const crLvl = player.skills.crafting?.level ?? 1;
   const sorted = sortGenericRecipes(

@@ -218,9 +218,9 @@ describe('Unified Split Crafting Workbench & Smart Bank-to-Forge Auto-Focus', ()
     expect(smeltFocus.tier).toBe('smelt');
     expect(smeltFocus.recipeId).toBe('smelt_bronze_bar');
 
-    // On forge_bronze_weapon, Wizard focuses Crafting Bench (Runed Oak Staff), Bowman focuses Fletching Bench (Cured Oak Shortbow), Knight focuses Anvil (Bronze Shortsword)
+    // On forge_bronze_weapon, Wizard & Bowman both focus Fletching Bench (Runed Oak Staff / Cured Oak Shortbow), Knight focuses Anvil (Bronze Shortsword)
     hero.quests!.quest_tut_04_copper_and_anvil = { status: 'in_progress', stage: forgeIdx };
-    expect(chooseSmartCraftingRecipeId(hero)).toBe('smith_starfall_bronze_staff');
+    expect(chooseSmartFletchingRecipeId(hero)).toBe('smith_starfall_bronze_staff');
 
     const rangerHero = makePlayer({
       classId: 'ranger',

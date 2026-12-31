@@ -1679,31 +1679,16 @@ export function getSpellWeaponRequirement(spell: Pick<SpellDef, 'id' | 'required
 }
 
 /**
- * Spell Rune catalysts consumed by 1st & 2nd Job Wizard spells.
- * Mobility (`wizard_blink`) and Lv.1–9 Beginner spells remain free of rune cost.
- * Carrying `starlight_rune` acts as a universal wildcard catalyst AND grants +10% spell power!
+ * Wizard spells cast using MP only (consumable spell-cast rune costs removed in Pass B).
+ * Enchanting (internal key `runecrafting`) focuses on wards, travel scrolls, imbued staves,
+ * grimoires, and gear enchantments valuable to every class.
  */
-export const SPELL_RUNE_COSTS: Readonly<Record<string, { templateId: string; quantity: number }>> = {
-  wizard_arcane_bolt: { templateId: 'spark_rune', quantity: 1 },
-  wizard_frost_nova: { templateId: 'frost_rune', quantity: 1 },
-  wizard_mana_barrier: { templateId: 'spark_rune', quantity: 1 },
-  wizard_arcane_brilliance: { templateId: 'spark_rune', quantity: 1 },
-  wizard_starfall: { templateId: 'astral_rune', quantity: 1 },
-  wizard_mana_well: { templateId: 'astral_rune', quantity: 1 },
-  pyro_inferno_meteor: { templateId: 'solar_rune', quantity: 1 },
-  pyro_flame_aura: { templateId: 'solar_rune', quantity: 1 },
-  pyro_cinder_nova: { templateId: 'solar_rune', quantity: 1 },
-  cryo_glacial_blizzard: { templateId: 'frost_rune', quantity: 2 },
-  cryo_frost_armor: { templateId: 'frost_rune', quantity: 1 },
-  cryo_shatter_lance: { templateId: 'frost_rune', quantity: 1 }
-};
+export const SPELL_RUNE_COSTS: Readonly<Record<string, { templateId: string; quantity: number }>> = {};
 
 export function getSpellRuneCost(
-  spell: Pick<SpellDef, 'id' | 'classId' | 'runeCost'>
+  _spell: Pick<SpellDef, 'id' | 'classId' | 'runeCost'>
 ): { templateId: string; quantity: number } | null {
-  if (spell.runeCost) return spell.runeCost;
-  if (spell.classId !== 'wizard') return null;
-  return SPELL_RUNE_COSTS[spell.id] ?? null;
+  return null;
 }
 
 export function doesSpellConsumeArrow(

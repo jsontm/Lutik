@@ -732,7 +732,7 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
     name: 'Sunscorched Dunes Diary',
     color: '#facc15',
     perkId: 'dunes_desert_bounty',
-    perkLabel: '+15% Monster Gold, +15% Frontier XP & +10% Herblore/Runecrafting XP permanently',
+    perkLabel: '+15% Monster Gold, +15% Frontier XP & +10% Herblore/Enchanting XP permanently',
     rewardGold: 1850,
     rewardXp: 8200,
     rewardCapeTemplateId: 'dunes_diary_cape',

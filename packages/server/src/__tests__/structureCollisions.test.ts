@@ -299,29 +299,31 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
   });
 
   it('blocks walking through every crafting station (including cauldron side mortar & vial rack, kitchen shelves/posts, forge mold bench, benches, quest props & wide props) with reachable approaches', () => {
-    // 1. Starfall Ruin Glade Alchemy Cauldron (exact IMG_2255.png spot!) — West Mortar (-0.88t), Center Cauldron, East Vial Rack (+0.88t) all solid!
-    const ruins = TUTORIAL_BLUEPRINTS.tutorial_ruins.map;
-    const cauldron = ruins.resourceNodes!.find((n) => n.kind === 'cauldron')!;
+    // 1. Valenhold Sanctuary Apothecary Alchemy Cauldron — West Mortar (-0.88t), Center Cauldron, East Vial Rack (+0.88t) all solid!
+    const sanctuary = INTERIOR_BLUEPRINTS.valenhold_sanctuary.map;
+    const cauldron = sanctuary.resourceNodes!.find((n) => n.kind === 'cauldron')!;
     expect(getResourceNodeColliders(cauldron).length).toBe(3);
-    expect(isBoxWalkable(ruins, cauldron.x - 0.88, cauldron.y)).toBe(false); // West stone mortar pedestal
-    expect(isBoxWalkable(ruins, cauldron.x, cauldron.y)).toBe(false); // Center bubbling cauldron
-    expect(isBoxWalkable(ruins, cauldron.x + 0.88, cauldron.y)).toBe(false); // East glass potion vial rack
-    expect(isBoxWalkable(ruins, cauldron.x, cauldron.y + 1.0)).toBe(true); // Front cobblestone apron stays walkable!
+    expect(isBoxWalkable(sanctuary, cauldron.x - 0.88, cauldron.y)).toBe(false); // West stone mortar pedestal
+    expect(isBoxWalkable(sanctuary, cauldron.x, cauldron.y)).toBe(false); // Center bubbling cauldron
+    expect(isBoxWalkable(sanctuary, cauldron.x + 0.88, cauldron.y)).toBe(false); // East glass potion vial rack
+    expect(isBoxWalkable(sanctuary, cauldron.x, cauldron.y + 1.0)).toBe(true); // Front floor apron stays walkable!
 
     // 2. Glade Watch Campfire (Compact Field Kitchen) — left pergola post, oven & east serving shelf all solid!
+    const ruins = TUTORIAL_BLUEPRINTS.tutorial_ruins.map;
     const gladeCamp = ruins.resourceNodes!.find((n) => n.kind === 'campfire')!;
     expect(isBoxWalkable(ruins, gladeCamp.x - 1.15, gladeCamp.y - 0.25)).toBe(false); // Left pergola timber post
     expect(isBoxWalkable(ruins, gladeCamp.x, gladeCamp.y)).toBe(false); // Hearth oven
     expect(isBoxWalkable(ruins, gladeCamp.x + 1.0, gladeCamp.y)).toBe(false); // East serving shelf
     expect(isBoxWalkable(ruins, gladeCamp.x, gladeCamp.y + 1.0)).toBe(true);
 
-    // 3. Starfall Grove Fletching Bench, Crafting Bench & Outdoor Quarry Forge (no gap across Cast-Iron Mold Bench!)
+    // 3. Starfall Grove Fletching Bench & Outdoor Quarry Forge + Valenhold Shop Crafting Bench (no gap across Cast-Iron Mold Bench!)
     const grove = TUTORIAL_BLUEPRINTS.tutorial_grove.map;
     const fletch = grove.resourceNodes!.find((n) => n.kind === 'fletching_bench')!;
-    const craft = grove.resourceNodes!.find((n) => n.kind === 'crafting_bench')!;
     const forge = grove.resourceNodes!.find((n) => n.kind === 'anvil')!;
+    const vhShop = INTERIOR_BLUEPRINTS.valenhold_shop.map;
+    const craft = vhShop.resourceNodes!.find((n) => n.kind === 'crafting_bench')!;
     expect(isBoxWalkable(grove, fletch.x, fletch.y)).toBe(false);
-    expect(isBoxWalkable(grove, craft.x, craft.y)).toBe(false);
+    expect(isBoxWalkable(vhShop, craft.x, craft.y)).toBe(false);
     expect(isBoxWalkable(grove, forge.x - 0.96, forge.y)).toBe(false); // West Cast-Iron Ingot Mold Bench!
     expect(isBoxWalkable(grove, forge.x - 1.5, forge.y)).toBe(false); // West Quench Barrel
     expect(isBoxWalkable(grove, forge.x + 1.5, forge.y)).toBe(false); // East Grindstone

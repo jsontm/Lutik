@@ -709,7 +709,7 @@ export function resolveStarfallTutorialBeacon(
         return findNearestNode('fletching_bench', 'Fletching Bench', 'Fletch Shortbow', '#2dd4bf');
       }
       if (stage.id === 'forge_bronze_weapon' && player.classId === 'wizard') {
-        return findNearestNode('crafting_bench', 'Crafting Bench', 'Craft Runed Staff', '#fbbf24');
+        return findNearestNode('fletching_bench', 'Fletching Bench', 'Carve Oak Staff', '#2dd4bf');
       }
       return findNearestNode(
         'anvil',
@@ -729,7 +729,7 @@ export function resolveStarfallTutorialBeacon(
     case 'gather_essence':
       return findNearestNode('rune_essence_rock', 'Rune Monolith', 'Gather Essence', '#38bdf8');
     case 'craft_rune':
-      return findNearestNode('rune_altar', 'Runic Altar', 'Attune Runes', '#60a5fa');
+      return findNearestNode('rune_altar', 'Arcane Altar', 'Enchant', '#60a5fa');
     default:
       // Pure UI-menu / button stages (equip_item, open_pouch_tab, bind_quick_consumable, spend_sp/ap,
       // open_skill_guide, use_item, open_world_map, use_move_ability) are guided by tutorialCoach UI arrows!
@@ -966,10 +966,20 @@ export function resolveActiveNavigationBeacon(
       };
 
       const routeToMainlandStation = (
-        stationKind: 'campfire' | 'anvil' | 'cauldron' | 'rune_altar' | 'fletching_bench' | 'crafting_bench',
+        stationKind:
+          | 'campfire'
+          | 'anvil'
+          | 'cauldron'
+          | 'rune_altar'
+          | 'fletching_bench'
+          | 'crafting_bench'
+          | 'wayfaring_course'
+          | 'farm_plot'
+          | 'ranch_pen',
         label: string,
         color: string,
-        filterNode?: (node: ResourceNodeState) => boolean
+        filterNode?: (node: ResourceNodeState) => boolean,
+        overrideZoneId?: string
       ): NavigationBeacon | null => {
         const nodes = snapshot.resourceNodes.length > 0 ? snapshot.resourceNodes : (map.resourceNodes ?? []);
         let bestStation: ResourceNodeState | null = null;
@@ -983,7 +993,7 @@ export function resolveActiveNavigationBeacon(
             bestStation = node;
           }
         }
-        if (bestStation) {
+        if (bestStation && (!overrideZoneId || overrideZoneId === map.id)) {
           return {
             x: bestStation.x,
             y: bestStation.y,
@@ -996,7 +1006,8 @@ export function resolveActiveNavigationBeacon(
           };
         }
         const homeZone =
-          stationKind === 'anvil'
+          overrideZoneId ??
+          (stationKind === 'anvil'
             ? 'valenhold_forge'
             : stationKind === 'campfire'
               ? 'valenhold_hall'
@@ -1008,7 +1019,9 @@ export function resolveActiveNavigationBeacon(
                     ? 'valenhold_archery_tower'
                     : stationKind === 'crafting_bench'
                       ? 'valenhold_shop'
-                      : 'valenhold';
+                      : stationKind === 'wayfaring_course'
+                        ? 'meadows'
+                        : 'valenhold');
         if (homeZone !== map.id) {
           return routeToZonePortal(map, snapshot, homeZone, label, color, 'quest');
         }
@@ -1147,7 +1160,31 @@ export function resolveActiveNavigationBeacon(
             const routed = routeToMainlandStation('cauldron', `Brew: ${obj.targetName}`, '#c084fc');
             if (routed) return routed;
           } else if (obj.kind === 'craft_rune') {
-            const routed = routeToMainlandStation('rune_altar', `Attune: ${obj.targetName}`, '#60a5fa');
+            const routed = routeToMainlandStation('rune_altar', `Enchant: ${obj.targetName}`, '#60a5fa');
+            if (routed) return routed;
+          } else if (obj.kind === 'craft_item') {
+            const routed = routeToMainlandStation('crafting_bench', `Craft: ${obj.targetName}`, '#fbbf24');
+            if (routed) return routed;
+          } else if (obj.kind === 'wayfaring_lap') {
+            const routed = routeToMainlandStation(
+              'wayfaring_course',
+              `Wayfaring: ${obj.targetName}`,
+              '#38bdf8',
+              undefined,
+              obj.zoneId ?? 'meadows'
+            );
+            if (routed) return routed;
+          } else if (obj.kind === 'farm_plant') {
+            const routed = routeToMainlandStation('farm_plot', `Plant: ${obj.targetName}`, '#4ade80', undefined, 'valenhold');
+            if (routed) return routed;
+          } else if (obj.kind === 'farm_harvest') {
+            const routed = routeToMainlandStation('farm_plot', `Harvest: ${obj.targetName}`, '#4ade80', undefined, 'valenhold');
+            if (routed) return routed;
+          } else if (obj.kind === 'ranch_adopt') {
+            const routed = routeToMainlandStation('ranch_pen', `Adopt: ${obj.targetName}`, '#f59e0b', undefined, 'valenhold');
+            if (routed) return routed;
+          } else if (obj.kind === 'ranch_feed') {
+            const routed = routeToMainlandStation('ranch_pen', `Feed: ${obj.targetName}`, '#f59e0b', undefined, 'valenhold');
             if (routed) return routed;
           } else if (obj.kind === 'kill_monster') {
             const targetZone =

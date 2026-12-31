@@ -152,8 +152,8 @@ export const PET_DEFS: Record<PetId, PetDef> = {
     rarity: 'mythic',
     accentColor: '#a78bfa',
     tagline: 'Silent violet owl with glowing glyph eyes that perches beside attuned leyline altars.',
-    sourceLabel: 'Rare Runecrafting Trophy Drop',
-    perk: { summary: '+10% Runecrafting XP & +8% Bonus Rune chance', skillBonusKind: 'runecrafting', skillXpBonusPct: 0.1, skillDoubleYieldChance: 0.08 }
+    sourceLabel: 'Rare Enchanting Trophy Drop',
+    perk: { summary: '+10% Enchanting XP & +8% Bonus Attunement chance', skillBonusKind: 'runecrafting', skillXpBonusPct: 0.1, skillDoubleYieldChance: 0.08 }
   }
 };
 

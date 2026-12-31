@@ -689,7 +689,7 @@ export class SkillingMiniGameController {
         : isHerblore
           ? 'Herblore'
           : isRunecrafting
-            ? 'Runecraft'
+            ? 'Enchant'
             : 'Axe';
     }
     const baseTitle = isMining

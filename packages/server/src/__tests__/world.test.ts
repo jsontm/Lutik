@@ -3317,6 +3317,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('SlayerHero', 'knight', (m) => msgs.push(m));
     hero.level = 5;
+    hero.quests = { ...(hero.quests ?? {}), quest_unlock_slayer: { status: 'completed', stage: 2 } };
 
     // 1. Vex the Slayer Master stands in Valenhold Haven and opens the Slayer modal
     const vex = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_slayer')!;
@@ -3855,17 +3856,21 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.skills.herblore.level).toBe(1);
     expect(hero.skills.runecrafting.level).toBe(1);
 
-    // 1. Accept "Apothecary's Mortar" from Bram the Quartermaster
-    hero.x = 30;
-    hero.y = 22;
+    // 1. Accept "Apothecary's Mortar" from Herbalist Maren inside Valenhold Sanctuary & Apothecary
+    const maren = INTERIOR_BLUEPRINTS.valenhold_sanctuary.map.npcs.find((n) => n.id === 'npc_herbalist_maren')!;
+    hero.zoneId = 'valenhold_sanctuary';
+    hero.x = maren.x;
+    hero.y = maren.y + 1;
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'accept_quest', questId: 'quest_herbalist_mortar' },
+      { type: 'quest_dialogue_action', npcId: 'npc_herbalist_maren', action: 'accept_quest', questId: 'quest_herbalist_mortar' },
       1000
     );
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('in_progress');
+    expect(hero.toolBelt?.shears?.templateId).toBe('bronze_shears');
 
     // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven (multi-step live foraging) -> advances quest to Brew Elixir stage
+    hero.zoneId = 'valenhold';
     const herb1 = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'herb_sunleaf_valenhold_1')!;
     hero.x = herb1.x - 1;
     hero.y = herb1.y;
@@ -3902,13 +3907,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.skills.herblore.level).toBeGreaterThanOrEqual(2);
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(2);
 
-    // 4. Turn in to Bram -> completes quest, awards Scholar's Elixirs (+25% XP) & Waystone Runes!
-    hero.zoneId = 'valenhold';
-    hero.x = 30;
-    hero.y = 22;
+    // 4. Turn in to Herbalist Maren -> completes quest, formally unlocks Herblore & awards Scholar's Elixirs (+25% XP)!
+    hero.zoneId = 'valenhold_sanctuary';
+    hero.x = maren.x;
+    hero.y = maren.y + 1;
     world.handleMessage(
       hero.id,
-      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_herbalist_mortar' },
+      { type: 'quest_dialogue_action', npcId: 'npc_herbalist_maren', action: 'advance_quest', questId: 'quest_herbalist_mortar' },
       brewDone + 200
     );
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('completed');
@@ -3921,11 +3926,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getPlayerXpMultiplier(hero, brewDone + 500)).toBe(1.25);
   });
 
-  it('supports Runecrafting Rune Essence harvesting, Runic Altar attunement, Waystone cooldown reset & Aegis Ward shield', async () => {
+  it('supports Enchanting Rune Essence harvesting, Arcane Altar enchanting, Waystone cooldown reset & Aegis Ward shield', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.9);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('Runemaster', 'wizard', (m) => msgs.push(m));
+    hero.quests = { ...(hero.quests ?? {}), quest_runic_attunement: { status: 'completed', stage: 2 } };
 
     // Travel to Ironpeak Quarry & siphon Rune Essence Monolith (multi-step arcane channeling)
     hero.x = 4;
@@ -4129,7 +4135,8 @@ describe('Lutik MMORPG Core Systems', () => {
     }
     expect(hero.quests?.quest_crown_of_frostpeak?.stage).toBe(3);
 
-    // Craft 1 Waystone Rune at Frostpeak Runic Altar to advance stage 3 -> 4
+    // Enchant 1 Waystone Rune at Frostpeak Arcane Altar to advance stage 3 -> 4
+    hero.skills.runecrafting.level = Math.max(hero.skills.runecrafting.level, 2);
     hero.inventory.push(createItemInstance('rune_essence', { id: 'frost_ess', quantity: 2 }));
     hero.x = 15;
     hero.y = 6;
@@ -8140,6 +8147,9 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = willow.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_pet_keeper' }, 4150);
+    if (msgs.some((m) => m.type === 'npc_dialogue')) {
+      world.handleMessage(hero.id, { type: 'quest_dialogue_action', npcId: 'npc_pet_keeper', action: 'open_service' }, 4160);
+    }
     expect(msgs.some((m) => m.type === 'npc_open' && m.npc.role === 'pet_keeper')).toBe(true);
     world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'valen_pup' }, 4200);
     world.handleMessage(hero.id, { type: 'mount_adopt', mountId: 'meadow_pony' }, 4250);

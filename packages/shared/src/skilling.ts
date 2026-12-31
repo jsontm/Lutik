@@ -2191,8 +2191,9 @@ const RAW_SMITHING_RECIPES: SmithingRecipeDef[] = [
 ];
 
 const FLETCHING_MIGRATED_IDS = new Set<string>([
-  // Real Bows (moved off the blacksmith's anvil onto the Fletching Bench!)
+  // Real Bows & Novice Wooden Staves (carved at the Fletching & Woodcraft Bench!)
   'smith_starfall_oak_shortbow',
+  'smith_starfall_bronze_staff',
   'woodcraft_silkstrung_bow',
   'smith_birchwood_hunter_bow',
   'smith_heartwood_warbow',
@@ -2215,8 +2216,6 @@ const FLETCHING_MIGRATED_IDS = new Set<string>([
 ]);
 
 const CRAFTING_MIGRATED_IDS = new Set<string>([
-  // Novice Wooden Arcane Staff (bound with bronze focus clasp at the Crafting Bench!)
-  'smith_starfall_bronze_staff',
   // Leather Armor, Fur Cloaks & Mantles
   'craft_boarhide_bracers',
   'craft_boarhide_vest',
@@ -2410,6 +2409,7 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
 
 function classifyMigratedFletchingCategory(outputTemplateId: string): FletchingRecipeDef['category'] {
   if (outputTemplateId.includes('quiver')) return 'quivers';
+  if (outputTemplateId.includes('staff')) return 'staves';
   if (outputTemplateId.includes('rod')) return 'gear';
   return 'bows';
 }
@@ -2495,7 +2495,7 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
     ],
     summary: 'Fletch 30 Obsidian Arrows (+42 ATK, +6% Crit, +6 Speed in Ammo slot).'
   },
-  // Carved Staff Blanks (Fletching feeds Runecrafting Wizard Staves!)
+  // Carved Staff Blanks (Fletching feeds Enchanting Wizard Staves!)
   {
     id: 'fletch_oak_staff_blank',
     category: 'staves',
@@ -2503,7 +2503,7 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
     reqLevel: 3,
     xp: 44,
     ingredients: [{ templateId: 'oak_log', quantity: 2 }],
-    summary: 'Carve a balanced Oak Staff Blank for Runecrafting novice staves.'
+    summary: 'Carve a balanced Oak Staff Blank for Enchanting novice staves.'
   },
   {
     id: 'fletch_birch_staff_blank',
@@ -2512,7 +2512,7 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
     reqLevel: 12,
     xp: 92,
     ingredients: [{ templateId: 'birch_log', quantity: 2 }],
-    summary: 'Carve a silvery Birch Staff Blank for mid-tier Runecrafting staves.'
+    summary: 'Carve a silvery Birch Staff Blank for mid-tier Enchanting staves.'
   },
   {
     id: 'fletch_ashwood_staff_blank',
@@ -2521,7 +2521,7 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
     reqLevel: 30,
     xp: 185,
     ingredients: [{ templateId: 'willow_log', quantity: 3 }],
-    summary: 'Carve a seasoned Willow/Ashwood Staff Blank for high-tier Runecrafting staves.'
+    summary: 'Carve a seasoned Willow/Ashwood Staff Blank for high-tier Enchanting staves.'
   },
   {
     id: 'fletch_starlight_staff_blank',
@@ -2530,7 +2530,7 @@ const EXTRA_FLETCHING_RECIPES: FletchingRecipeDef[] = [
     reqLevel: 65,
     xp: 380,
     ingredients: [{ templateId: 'elderwood_log', quantity: 3 }],
-    summary: 'Carve an Elderwood Starlight Staff Blank for endgame Runecrafting staves.'
+    summary: 'Carve an Elderwood Starlight Staff Blank for endgame Enchanting staves.'
   },
   // Cross-Class Fletching Gear (Knights & Universal!)
   {
@@ -3427,12 +3427,12 @@ const RAW_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
       { templateId: 'pure_rune_essence', quantity: 4 },
       { templateId: 'emberbloom_herb', quantity: 3 }
     ],
-    summary: 'Attune 4 Obsidian Wrath Runes simultaneously for Lv.165–200 Runecrafting mastery.'
+    summary: 'Attune 4 Obsidian Wrath Runes simultaneously for Lv.165–200 Enchanting mastery.'
   }
 ];
 
 const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
-  // Wizard Spell Runes (Catalysts crafted in generous batches!)
+  // Arcane Enchanting Sigils (used for enchanting staves, wards, scrolls & guild rituals)
   {
     id: 'craft_spark_rune',
     outputTemplateId: 'spark_rune',
@@ -3440,7 +3440,7 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     reqLevel: 1,
     xp: 34,
     ingredients: [{ templateId: 'rune_essence', quantity: 1 }],
-    summary: 'Attune 20 Spark Runes — powers 1st-Job Wizard Arcane Bolt, Mana Barrier & Arcane Brilliance.'
+    summary: 'Attune 20 Spark Runes — novice arcane enchanting sigils forged from raw Rune Essence.'
   },
   {
     id: 'craft_frost_rune',
@@ -3449,7 +3449,7 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     reqLevel: 12,
     xp: 66,
     ingredients: [{ templateId: 'rune_essence', quantity: 1 }],
-    summary: 'Attune 20 Frost Runes — powers Frost Nova & Cryomancer invocations.'
+    summary: 'Attune 20 Frost Runes — chilled enchanting sigils infused with winter leyline essence.'
   },
   {
     id: 'craft_astral_rune',
@@ -3458,7 +3458,7 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     reqLevel: 20,
     xp: 118,
     ingredients: [{ templateId: 'rune_essence', quantity: 2 }],
-    summary: 'Attune 25 Astral Runes — powers Starfall & Mana Well arcane rituals.'
+    summary: 'Attune 25 Astral Runes — mid-tier cosmic enchanting sigils prized by enchanters.'
   },
   {
     id: 'craft_solar_rune',
@@ -3470,7 +3470,7 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
       { templateId: 'rune_essence', quantity: 2 },
       { templateId: 'emberroot', quantity: 1 }
     ],
-    summary: 'Attune 30 Solar Runes — powers 2nd-Job Pyromancer fire & meteor spells.'
+    summary: 'Attune 30 Solar Runes — radiant sunfire enchanting sigils steeped in Emberroot.'
   },
   {
     id: 'craft_starlight_rune',
@@ -3479,9 +3479,9 @@ const EXTRA_RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     reqLevel: 65,
     xp: 345,
     ingredients: [{ templateId: 'pure_rune_essence', quantity: 2 }],
-    summary: 'Attune 35 Starlight Runes — universal catalyst that substitutes for any rune AND adds +10% Wizard spell power!'
+    summary: 'Attune 35 Starlight Runes — pinnacle astral enchanting sigils distilled from Pure Rune Essence.'
   },
-  // Runecrafted Upgrade Scrolls
+  // Enchanted Upgrade Scrolls
   {
     id: 'rc_scroll_60_mag',
     outputTemplateId: 'scroll_60_mag',
@@ -4752,6 +4752,7 @@ export interface SkillMilestoneBonuses {
   jewelryStatBonusPct: number;
   arrowSaveBonusPct: number;
   runeSaveBonusPct: number;
+  enchantPowerBonusPct: number;
   gemFindBonusPct: number;
   upgradeSuccessBonusPct: number;
   bossDamageBonusPct: number;
@@ -4780,7 +4781,7 @@ const MILESTONE_VALUES = {
   craftingJewelryPct: [0.05, 0.1, 0.15, 0.22, 0.3, 0.38, 0.5],
   herbloreDurationPct: [0.08, 0.15, 0.22, 0.3, 0.4, 0.5, 0.6],
   runecraftingMp: [8, 18, 32, 50, 75, 105, 145],
-  runecraftingRuneSavePct: [0.05, 0.08, 0.11, 0.14, 0.18, 0.22, 0.25],
+  enchantPowerPct: [0.04, 0.07, 0.1, 0.14, 0.18, 0.22, 0.28],
   slayerBossPct: [0.02, 0.04, 0.06, 0.09, 0.12, 0.15, 0.2],
   wayfaringMovePct: [0.02, 0.04, 0.07, 0.1, 0.13, 0.15, 0.18],
   wayfaringCdrPct: [0.04, 0.08, 0.12, 0.16, 0.2, 0.24, 0.28],
@@ -4874,11 +4875,11 @@ export const SKILL_MILESTONE_DEFS: Partial<Record<keyof PlayerSkills, SkillMiles
   },
   runecrafting: {
     skill: 'runecrafting',
-    title: 'Leyline Attunement',
-    summary: 'Grants permanent Max MP for all classes & Spell Rune conservation for Wizards.',
+    title: 'Arcane Enchanting',
+    summary: 'Grants permanent Max MP & stronger Shield/Ward Power across every class.',
     tiers: SKILL_MILESTONE_LEVELS.map((level, i) => ({
       level,
-      label: `+${MILESTONE_VALUES.runecraftingMp[i]} Max MP & +${Math.round(MILESTONE_VALUES.runecraftingRuneSavePct[i] * 100)}% Rune Save`
+      label: `+${MILESTONE_VALUES.runecraftingMp[i]} Max MP & +${Math.round(MILESTONE_VALUES.enchantPowerPct[i] * 100)}% Ward Power`
     }))
   },
   slayer: {
@@ -4965,7 +4966,8 @@ export function computeSkillMilestoneBonuses(skills?: Partial<PlayerSkills> | nu
     elixirDurationBonusPct: hIdx >= 0 ? MILESTONE_VALUES.herbloreDurationPct[hIdx] : 0,
     jewelryStatBonusPct: crIdx >= 0 ? MILESTONE_VALUES.craftingJewelryPct[crIdx] : 0,
     arrowSaveBonusPct: flIdx >= 0 ? MILESTONE_VALUES.fletchingArrowSavePct[flIdx] : 0,
-    runeSaveBonusPct: rcIdx >= 0 ? MILESTONE_VALUES.runecraftingRuneSavePct[rcIdx] : 0,
+    runeSaveBonusPct: 0,
+    enchantPowerBonusPct: rcIdx >= 0 ? MILESTONE_VALUES.enchantPowerPct[rcIdx] : 0,
     gemFindBonusPct: mIdx >= 0 ? MILESTONE_VALUES.miningGemPct[mIdx] : 0,
     upgradeSuccessBonusPct: smIdx >= 0 ? MILESTONE_VALUES.smithingUpgradePct[smIdx] : 0,
     bossDamageBonusPct: slIdx >= 0 ? MILESTONE_VALUES.slayerBossPct[slIdx] : 0,
@@ -5494,4 +5496,192 @@ export const RANCH_PEN_CATALOG: Record<string, RanchPenDef> = {
     location: 'Frostpeak Summit'
   }
 };
+
+// ==================== PASS B: MAINLAND SKILL UNLOCK REGISTRY ====================
+
+export type CoreSkillKey =
+  | 'combat'
+  | 'defense'
+  | 'fishing'
+  | 'woodcutting'
+  | 'cooking'
+  | 'mining'
+  | 'smithing'
+  | 'fletching';
+
+export type QuestLockedSkillKey =
+  | 'herblore'
+  | 'runecrafting'
+  | 'crafting'
+  | 'wayfaring'
+  | 'farming'
+  | 'ranching'
+  | 'slayer';
+
+export interface SkillUnlockMeta {
+  skill: QuestLockedSkillKey;
+  displayName: string;
+  questId: string;
+  questTitle: string;
+  npcId: string;
+  npcName: string;
+  zoneId: string;
+  locationLabel: string;
+  summary: string;
+}
+
+export const CORE_SKILLS: readonly CoreSkillKey[] = [
+  'combat',
+  'defense',
+  'fishing',
+  'woodcutting',
+  'cooking',
+  'mining',
+  'smithing',
+  'fletching'
+] as const;
+
+const CORE_SKILL_SET = new Set<string>(CORE_SKILLS);
+
+export const QUEST_LOCKED_SKILL_META: Record<QuestLockedSkillKey, SkillUnlockMeta> = {
+  herblore: {
+    skill: 'herblore',
+    displayName: 'Herblore',
+    questId: 'quest_herbalist_mortar',
+    questTitle: "Apothecary's Mortar",
+    npcId: 'npc_herbalist_maren',
+    npcName: 'Herbalist Maren',
+    zoneId: 'valenhold_sanctuary',
+    locationLabel: 'Valenhold Sanctuary & Apothecary',
+    summary: 'Speak to Herbalist Maren inside Valenhold Sanctuary to forage Sunleaf & brew your first Elixir.'
+  },
+  runecrafting: {
+    skill: 'runecrafting',
+    displayName: 'Enchanting',
+    questId: 'quest_runic_attunement',
+    questTitle: 'Sparks of the Leyline',
+    npcId: 'npc_instructor_wizard',
+    npcName: 'Archmage Selene',
+    zoneId: 'valenhold_wizard_tower',
+    locationLabel: 'Valenhold Wizard Tower',
+    summary: 'Speak to Archmage Selene inside the Wizard Tower to attune Rune Essence into wards, staves & imbues.'
+  },
+  crafting: {
+    skill: 'crafting',
+    displayName: 'Crafting',
+    questId: 'quest_unlock_crafting',
+    questTitle: 'A Cut Above',
+    npcId: 'npc_shop_pippa',
+    npcName: 'Clerk Pippa',
+    zoneId: 'valenhold_shop',
+    locationLabel: 'Valenhold General Store',
+    summary: 'Speak to Clerk Pippa inside the General Store to cut your first Sapphire at the Jeweler Bench.'
+  },
+  wayfaring: {
+    skill: 'wayfaring',
+    displayName: 'Wayfaring',
+    questId: 'quest_unlock_wayfaring',
+    questTitle: 'Stride of the Heartland',
+    npcId: 'npc_pq',
+    npcName: 'Lyra the Gatekeeper',
+    zoneId: 'valenhold',
+    locationLabel: 'Valenhold Haven Plaza',
+    summary: 'Speak to Lyra the Gatekeeper in Valenhold Haven to complete a lap of the Heartland Runner’s Trail.'
+  },
+  farming: {
+    skill: 'farming',
+    displayName: 'Farming',
+    questId: 'quest_unlock_farming',
+    questTitle: 'First Furrow',
+    npcId: 'npc_merchant',
+    npcName: 'Bram the Quartermaster',
+    zoneId: 'valenhold',
+    locationLabel: 'Valenhold Haven Market Square',
+    summary: 'Speak to Bram the Quartermaster in Valenhold Haven to plant & harvest Golden Wheat in the Homestead Quarter.'
+  },
+  ranching: {
+    skill: 'ranching',
+    displayName: 'Ranching',
+    questId: 'quest_unlock_ranching',
+    questTitle: 'Cozy Pastures',
+    npcId: 'npc_pet_keeper',
+    npcName: 'Keeper Willow',
+    zoneId: 'valenhold_pet_sanctuary',
+    locationLabel: 'Valenhold Pet Sanctuary',
+    summary: 'Speak to Keeper Willow inside the Pet Sanctuary to adopt & care for a Meadow Hen Flock.'
+  },
+  slayer: {
+    skill: 'slayer',
+    displayName: 'Slayer',
+    questId: 'quest_unlock_slayer',
+    questTitle: 'Mark of the Hunter',
+    npcId: 'npc_slayer',
+    npcName: 'Vex the Slayer Master',
+    zoneId: 'valenhold',
+    locationLabel: 'Valenhold Haven — Slayer Camp',
+    summary: 'Speak to Vex the Slayer Master in Valenhold Haven to complete your initiation hunt in Whispering Meadows.'
+  }
+};
+
+export function isCoreSkill(skill: keyof PlayerSkills): skill is CoreSkillKey {
+  return CORE_SKILL_SET.has(skill);
+}
+
+export function getSkillUnlockMeta(skill: keyof PlayerSkills): SkillUnlockMeta | null {
+  if (isCoreSkill(skill)) return null;
+  return QUEST_LOCKED_SKILL_META[skill as QuestLockedSkillKey] ?? null;
+}
+
+export function getSkillUnlockMetaByQuestId(questId: string): SkillUnlockMeta | null {
+  for (const meta of Object.values(QUEST_LOCKED_SKILL_META)) {
+    if (meta.questId === questId) return meta;
+  }
+  return null;
+}
+
+export type SkillUnlockCheckPlayer = Pick<PlayerState, 'skills'> &
+  Partial<
+    Pick<
+      PlayerState,
+      | 'quests'
+      | 'farmPlots'
+      | 'ranchPens'
+      | 'wayfaringCircuitStep'
+      | 'slayerTask'
+      | 'slayerCompletedTotal'
+      | 'slayerPoints'
+    >
+  >;
+
+export function isSkillUnlocked(player: SkillUnlockCheckPlayer, skill: keyof PlayerSkills): boolean {
+  if (isCoreSkill(skill)) return true;
+  const meta = getSkillUnlockMeta(skill);
+  if (!meta) return true;
+  const questStatus = player.quests?.[meta.questId]?.status;
+  if (questStatus === 'completed') return true;
+  // Keep formal unlock pending while actively working through the intro quest
+  // (canPracticeSkill returns true during in_progress so every quest objective works!).
+  if (questStatus === 'in_progress') return false;
+  // Grandfather existing veteran saves that already trained or began this skill prior to Pass B.
+  const prog = player.skills?.[skill];
+  if (prog && (prog.level > 1 || prog.xp > 0)) return true;
+  if (skill === 'farming' && player.farmPlots && Object.keys(player.farmPlots).length > 0) return true;
+  if (skill === 'ranching' && player.ranchPens && Object.keys(player.ranchPens).length > 0) return true;
+  if (skill === 'wayfaring' && (player.wayfaringCircuitStep ?? 0) > 0) return true;
+  if (
+    skill === 'slayer' &&
+    (Boolean(player.slayerTask) || (player.slayerCompletedTotal ?? 0) > 0 || (player.slayerPoints ?? 0) > 0)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function canPracticeSkill(player: SkillUnlockCheckPlayer, skill: keyof PlayerSkills): boolean {
+  if (isSkillUnlocked(player, skill)) return true;
+  const meta = getSkillUnlockMeta(skill);
+  if (!meta) return true;
+  return player.quests?.[meta.questId]?.status === 'in_progress';
+}
+
 

@@ -565,13 +565,13 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     category: 'skilling',
     sourcePillar: 'crafting',
     difficulty: 'accessible',
-    roleTag: 'Herblore & Runecrafting XP + Double Herbs',
-    howToObtain: 'Herblore / Runecrafting milestones & Altar crafts',
+    roleTag: 'Herblore & Enchanting XP + Double Herbs',
+    howToObtain: 'Herblore / Enchanting milestones & Altar crafts',
     pieceIds: ['herbalist_hood', 'runescribe_gloves', 'alchemist_satchel'],
     tiers: [
       {
         pieces: 2,
-        label: '+20% Herblore/Runecrafting XP, +60 Max MP',
+        label: '+20% Herblore/Enchanting XP, +60 Max MP',
         stats: { maxMp: 60 },
         gatherXpBonus: 0.2
       },
@@ -2888,7 +2888,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'rune_essence',
-    description: 'Raw resonant stone harvested from Runic Monoliths. Attune at any Runic Altar to craft Runes.',
+    description: 'Raw resonant stone siphoned from Rune Essence Monoliths. Enchant at any Arcane Altar into sigils, wards, staves & scrolls.',
     sellValue: 12,
     stackable: true,
     defaultRarity: 'common'
@@ -3751,7 +3751,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     setId: 'mystic_artisan',
     baseStats: { defense: 6, maxMp: 40, magic: 6 },
     icon: 'helm',
-    description: 'Botanist cowl part of the Mystic Artisan Herblore & Runecrafting outfit.',
+    description: 'Botanist cowl part of the Mystic Artisan Herblore & Enchanting outfit.',
     sellValue: 135,
     stackable: false,
     defaultRarity: 'rare'
@@ -3765,7 +3765,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     setId: 'mystic_artisan',
     baseStats: { magic: 8, maxMp: 35, speed: 4 },
     icon: 'gloves',
-    description: 'Glyph-threaded gloves part of the Mystic Artisan Herblore & Runecrafting outfit.',
+    description: 'Glyph-threaded gloves part of the Mystic Artisan Herblore & Enchanting outfit.',
     sellValue: 130,
     stackable: false,
     defaultRarity: 'rare'
@@ -3779,7 +3779,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     setId: 'mystic_artisan',
     baseStats: { defense: 7, maxHp: 28, maxMp: 45 },
     icon: 'cape',
-    description: 'Vial-lined traveler cloak part of the Mystic Artisan Herblore & Runecrafting outfit.',
+    description: 'Vial-lined traveler cloak part of the Mystic Artisan Herblore & Enchanting outfit.',
     sellValue: 145,
     stackable: false,
     defaultRarity: 'rare'
@@ -4192,7 +4192,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { magic: 6, maxMp: 35, critChance: 3 },
     runeSaveChance: 0.3,
     icon: 'staff',
-    description: 'Carved willow-bound grimoire crafted from Whisperwood timber for novice mages. Conserves 30% of cast Spell Runes.',
+    description: 'Carved willow-bound grimoire crafted from Whisperwood timber for novice mages. Sharpens arcane focus & ward weaving.',
     sellValue: 78,
     stackable: false,
     defaultRarity: 'uncommon'
@@ -4417,7 +4417,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { magic: 86, maxMp: 331, critChance: 10, defense: 31 },
     runeSaveChance: 0.48,
     icon: 'staff',
-    description: 'Desert-gilded spell tome amplifying fire and frost invocations. Conserves 48% of cast Spell Runes.',
+    description: 'Desert-gilded spell tome amplifying fire and frost invocations & Enchanting ward strength.',
     sellValue: 455,
     stackable: false,
     defaultRarity: 'epic'
@@ -4468,7 +4468,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: { magic: 140, maxMp: 543, critChance: 15, defense: 54 },
     runeSaveChance: 0.65,
     icon: 'staff',
-    description: 'Volcanic-slate spellbook etched with glowing 2nd-Job runes. Conserves 65% of cast Spell Runes.',
+    description: 'Volcanic-slate spellbook etched with glowing 2nd-Job sigils for peak arcane mastery.',
     sellValue: 960,
     stackable: false,
     defaultRarity: 'epic'
@@ -4702,7 +4702,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 9,
     baseStats: {},
     icon: 'rune_essence',
-    description: 'Searing magmatic leyline essence mined in Obsidian Caldera. Fuels endgame Runecrafting imbues.',
+    description: 'Searing magmatic leyline essence mined in Obsidian Caldera. Fuels endgame Enchanting imbues.',
     sellValue: 68,
     stackable: true,
     defaultRarity: 'epic'
@@ -6303,7 +6303,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'epic'
   },
 
-  // Fletched Carved Staff Blanks (Woodcutting + Fletching -> Runecrafting Imbued Staves)
+  // Fletched Carved Staff Blanks (Woodcutting + Fletching -> Enchanting Imbued Staves)
   carved_oak_staff_blank: {
     id: 'carved_oak_staff_blank',
     name: 'Carved Oak Staff Blank',
@@ -6311,7 +6311,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'carved_oak_staff_blank',
-    description: 'Smoothly turned oak stave shaft carved at a Fletching Bench. Ready for Runecrafting attunement.',
+    description: 'Smoothly turned oak stave shaft carved at a Fletching Bench. Ready for Enchanting attunement.',
     sellValue: 14,
     stackable: true
   },
@@ -6322,7 +6322,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 12,
     baseStats: {},
     icon: 'carved_birch_staff_blank',
-    description: 'Silvery birchwood stave core carved at a Fletching Bench for mid-tier Runecrafting staves.',
+    description: 'Silvery birchwood stave core carved at a Fletching Bench for mid-tier Enchanting staves.',
     sellValue: 32,
     stackable: true,
     defaultRarity: 'uncommon'
@@ -6334,7 +6334,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 30,
     baseStats: {},
     icon: 'carved_ashwood_staff_blank',
-    description: 'Heat-cured ashwood staff core ready to hold high-tier arcane crystals at a Runic Altar.',
+    description: 'Heat-cured ashwood staff core ready to hold high-tier arcane crystals at an Arcane Altar.',
     sellValue: 72,
     stackable: true,
     defaultRarity: 'rare'
@@ -6346,7 +6346,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 65,
     baseStats: {},
     icon: 'carved_starlight_staff_blank',
-    description: 'Luminous elder-heartwood conduit carved at a Fletching Bench for apex Runecrafted staves.',
+    description: 'Luminous elder-heartwood conduit carved at a Fletching Bench for apex Enchanted staves.',
     sellValue: 150,
     stackable: true,
     defaultRarity: 'epic'
@@ -6814,7 +6814,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'epic'
   },
 
-  // Runecrafting Spell Runes (Catalysts consumed by 1st & 2nd Job Wizard Spells!)
+  // Enchanting Arcane Sigils (Attuned at Arcane Altars for staves, scrolls, wards & enchanting mastery)
   spark_rune: {
     id: 'spark_rune',
     name: 'Spark Rune',
@@ -6823,7 +6823,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: {},
     isSpellRune: true,
     icon: 'spark_rune',
-    description: 'Crackling arcane catalyst attuned via Runecrafting. Powers 1st-Job Wizard bolts & fire invocations.',
+    description: 'Crackling arcane sigil attuned via Enchanting. Prized for novice ward work & staff imbues.',
     sellValue: 2,
     stackable: true,
     defaultRarity: 'common'
@@ -6836,7 +6836,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: {},
     isSpellRune: true,
     icon: 'frost_rune',
-    description: 'Rime-etched spell catalyst attuned via Runecrafting. Powers Frost Nova & Cryomancer invocations.',
+    description: 'Rime-etched arcane sigil attuned via Enchanting. Infuses winter wards & frost staves.',
     sellValue: 3,
     stackable: true,
     defaultRarity: 'uncommon'
@@ -6849,7 +6849,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: {},
     isSpellRune: true,
     icon: 'astral_rune',
-    description: 'Violet cosmic catalyst attuned via Runecrafting. Powers Mana Barrier & mid-tier Wizard spells.',
+    description: 'Violet cosmic sigil attuned via Enchanting. Anchors mana barriers & mid-tier imbues.',
     sellValue: 7,
     stackable: true,
     defaultRarity: 'rare'
@@ -6862,7 +6862,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: {},
     isSpellRune: true,
     icon: 'solar_rune',
-    description: 'Sunfire spell catalyst attuned via Runecrafting. Powers high-tier Pyromancer & solar spells.',
+    description: 'Sunfire arcane sigil attuned via Enchanting. Fuels radiant scrolls & flame imbues.',
     sellValue: 14,
     stackable: true,
     defaultRarity: 'epic'
@@ -6875,13 +6875,13 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     baseStats: {},
     isSpellRune: true,
     icon: 'starlight_rune',
-    description: 'Pinnacle astral catalyst attuned via Runecrafting. Powers ultimate 2nd-Job Wizard spells.',
+    description: 'Pinnacle astral sigil attuned via Enchanting. Marks grandmaster leyline craft.',
     sellValue: 26,
     stackable: true,
     defaultRarity: 'epic'
   },
 
-  // Additional Runecrafted Upgrade Scrolls & Cross-Class Imbues
+  // Additional Enchanted Upgrade Scrolls & Cross-Class Imbues
   scroll_60_mag: {
     id: 'scroll_60_mag',
     name: '60% Spellweave Scroll',
@@ -6926,7 +6926,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 24,
     baseStats: { defense: 30, maxHp: 165, maxMp: 45, attack: 10 },
     icon: 'runic_ward_shield',
-    description: 'Knight shield consecrated at a Runic Altar with shimmering arcane ward glyphs.',
+    description: 'Knight shield consecrated at an Arcane Altar with shimmering arcane ward glyphs.',
     sellValue: 240,
     stackable: false,
     defaultRarity: 'rare'
@@ -6940,7 +6940,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 24,
     baseStats: { attack: 20, critChance: 6, speed: 6 },
     icon: 'windrune_quiver_charm',
-    description: 'Gale-inscribed ring imbued at a Runic Altar to accelerate Bowman draw speed and crits.',
+    description: 'Gale-inscribed ring enchanted at an Arcane Altar to accelerate Bowman draw speed and crits.',
     sellValue: 240,
     stackable: false,
     defaultRarity: 'rare'

@@ -483,7 +483,7 @@ function buildRunecraftingGuide(): SkillGuideDef {
       category: 'essence',
       name: ess.name,
       iconTemplateId: ess.essenceTemplateId,
-      detail: `Harvest ${ess.yieldMin}–${ess.yieldMax} Rune Essence (+${ess.xp} Runecrafting XP)`,
+      detail: `Harvest ${ess.yieldMin}–${ess.yieldMax} Rune Essence (+${ess.xp} Enchanting XP)`,
       location: zones.join(' • ')
     });
   }
@@ -498,21 +498,21 @@ function buildRunecraftingGuide(): SkillGuideDef {
       name: `${out?.name ?? rec.outputTemplateId}${rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : ''}`,
       iconTemplateId: rec.outputTemplateId,
       detail: `${rec.summary} (+${rec.xp} XP)`,
-      location: `Runic Altar • ${ings}`
+      location: `Arcane Altar • ${ings}`
     });
   }
   entries.sort((a, b) => a.level - b.level);
 
   return {
     key: 'runecrafting',
-    name: 'Runecrafting',
+    name: 'Enchanting',
     color: '#a78bfa',
     iconTemplateId: 'waystone_rune',
-    summary: 'Harvest Rune Essence Monoliths and attune utility, combat, and shield Runes at Valenhold, Dunes, or Frostpeak Runic Altars.',
+    summary: 'Harvest Rune Essence Monoliths and enchant wards, travel scrolls, imbued staves, and arcane weapon/armor sigils at Arcane Altars.',
     categories: [
       { id: 'all', label: 'All' },
       { id: 'essence', label: 'Monoliths' },
-      { id: 'runes', label: 'Runes' }
+      { id: 'runes', label: 'Enchantments' }
     ],
     entries
   };

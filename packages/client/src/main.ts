@@ -340,7 +340,7 @@ function openNpcServiceModal(npc: NpcState): void {
     herbloreCauldronName = `${npc.name}'s Alchemy Cauldron`;
     openGameModal('herblore', true);
   } else if (npc.role === 'explorer') {
-    runecraftingAltarName = `${npc.name}'s Runic Altar`;
+    runecraftingAltarName = `${npc.name}'s Arcane Altar`;
     openGameModal('runecrafting', true);
   } else if (npc.role === 'job_instructor') {
     activeJobInstructor = npc;
@@ -3366,7 +3366,7 @@ let smithingStationRole: 'smelter' | 'anvil' | 'foundry' = 'anvil';
 let smithingStationTier: 1 | 2 | 3 = 2;
 let smithingStationNodeId = '';
 let herbloreCauldronName = 'Alchemy Cauldron';
-let runecraftingAltarName = 'Runic Altar';
+let runecraftingAltarName = 'Arcane Altar';
 let fletchingBenchName = 'Fletching Bench';
 let craftingBenchName = 'Jeweler & Crafting Bench';
 let farmingPlotId = 'farm_valenhold_garden';
@@ -9327,7 +9327,7 @@ const LIFE_SKILL_BAR_META: Record<
     border: 'rgba(52, 211, 153, 0.55)'
   },
   runecrafting: {
-    label: 'Runecrafting',
+    label: 'Enchanting',
     iconKey: 'node_rune',
     gradient: 'linear-gradient(90deg, #6d28d9, #a78bfa, #ddd6fe)',
     color: '#c4b5fd',

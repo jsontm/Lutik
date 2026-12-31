@@ -231,7 +231,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     tagline: 'Track all 15 Combat & Life Skills, open Level Unlock Guides, Collection Log, Diaries & Hiscores.',
     bullets: [
       'Level Unlock Guides: Click any skill card (try Fishing!) to inspect every rod, tool, zone, and recipe unlocked by level.',
-      '15 Combat & Life Skills: Combat & Defense level through fighting; Fishing, Woodcutting, Cooking, Mining, Smithing, Fletching, Crafting, Wayfaring, Farming, Ranching, Herblore, Runecrafting & Slayer level through skilling.',
+      '15 Combat & Life Skills: 8 Core Skills begin unlocked on Starfall Isle (Combat, Defense, Fishing, Woodcutting, Cooking, Mining, Smithing & Fletching), while 7 Mainland Skills (Herblore, Enchanting, Crafting, Wayfaring, Farming, Ranching & Slayer) unlock through short Valenhold adventures.',
       'More Tabs Above: Track rare drops in Collection Log, earn permanent passives in Zone Diaries, and check Realm Hiscores.'
     ]
   },
@@ -611,7 +611,7 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Grove',
     npcId: 'npc_tut_miner',
     npcName: 'Prospector Taggart',
-    controlTip: 'Mine Copper with Taggart • Smelt Bronze, then craft your weapon at the Anvil, Fletching Bench, or Crafting Bench!',
+    controlTip: 'Mine Copper with Taggart • Smelt Bronze at the Anvil, then forge your blade or carve your bow/staff at the Fletching Bench!',
     stageMenuSpotlights: {
       equip_taggart_pickaxe: ['inventory'],
       equip_bronze_weapon: ['inventory', 'character'],
@@ -621,12 +621,12 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
   {
     chapter: 5,
     questId: 'quest_tut_05_herbs_and_runes',
-    shortTitle: 'Herbs, Potions & Ruin Trial',
+    shortTitle: 'Ruin Glade Proving Ground',
     zoneId: 'tutorial_ruins',
     zoneName: 'Starfall Ruin Glade',
     npcId: 'npc_tut_mystic',
     npcName: 'Mystic Talia',
-    controlTip: 'Forage Sunleaf Herbs • Brew MP Potions (Bind E) & Buff Elixirs (Drink from Bag) • Check the Runic Altar!',
+    controlTip: 'Take Talia’s Sapphire Potions (Bind E) & Elixir of Might (Drink from Bag) • Clear the Northern Ruins!',
     stageMenuSpotlights: {
       bind_mp_quickslot: ['inventory'],
       drink_first_elixir: ['inventory']

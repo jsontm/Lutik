@@ -286,7 +286,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     weaponArchetype,
     cooldownMultiplier,
     moveSkillCooldownMultiplier: Number(Math.max(0.55, 1 - milestones.moveSkillCdrPct).toFixed(2)),
-    shieldPowerPct: talents.shieldPowerPct + setBonus.shieldPowerPct,
+    shieldPowerPct: Number((talents.shieldPowerPct + setBonus.shieldPowerPct + milestones.enchantPowerBonusPct).toFixed(2)),
     healPowerPct: Number((talents.healPowerPct + setBonus.healPowerPct).toFixed(2)),
     aoeRadiusBonus: Number((talents.aoeRadiusBonus + setBonus.aoeRadiusBonus).toFixed(2)),
     lifeLeechOnCrit: Math.min(0.35, Number((talents.lifeLeechOnCrit + setBonus.lifeLeechOnCrit).toFixed(3))),

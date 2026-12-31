@@ -85,6 +85,13 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
       skipTutorial: true
     });
     hero.level = 10;
+    hero.skills.herblore.level = 2;
+    hero.skills.runecrafting.level = 2;
+    hero.skills.crafting.level = 2;
+    hero.skills.wayfaring.level = 2;
+    hero.skills.farming.level = 2;
+    hero.skills.ranching.level = 2;
+    hero.skills.slayer.level = 2;
 
     // 1. Stand beside Valenhold Task Board and accept 2 Local Requests (1 Patrol + 1 Delivery) + 1 Daily Contract
     const vhBoard = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'board_valenhold')!;
@@ -255,7 +262,7 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
     expect(migrated.activeContracts[0].progress).toBe(5);
   });
 
-  it('equips fresh Bowmen with 60 Bronze Arrows and Wizards with 150 Spark Runes, provides 3 Grove stations + wooden Runed Oak Staff + Ruin Glade Runic Altar, and unifies Starfall Awakening into 1 Journal card', async () => {
+  it('equips fresh Bowmen with 60 Bronze Arrows, keeps Wizards rune-free, streamlines Starfall to Core Skills + Fletched Runed Oak Staff, and unifies Starfall Awakening into 1 Journal card', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
 
@@ -265,22 +272,25 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
 
     const wizard = await world.addPlayer('FreshWizard', 'wizard', () => {}, { startOnTutorial: true });
     const sparkStack = wizard.inventory.find((i) => i.templateId === 'spark_rune');
-    expect(sparkStack?.quantity).toBe(150);
+    expect(sparkStack).toBeUndefined();
 
-    // Starfall Grove hosts all 3 distinct crafting stations + Ruin Glade hosts the Runic Altar + Harbor hosts the Task Board
+    // Starfall Grove hosts the 2 core crafting stations (Forge + Fletching & Woodcraft Bench); Ruin Glade has no mainland Cauldron/Altar/Herbs; Harbor hosts the Task Board
     const groveNodes = TUTORIAL_GROVE_BLUEPRINT.map.resourceNodes ?? [];
     expect(groveNodes.some((n) => n.id === 'anvil_tutorial_grove' && n.kind === 'anvil')).toBe(true);
     expect(groveNodes.some((n) => n.id === 'fletching_bench_tutorial_grove' && n.kind === 'fletching_bench')).toBe(true);
-    expect(groveNodes.some((n) => n.id === 'crafting_bench_tutorial_grove' && n.kind === 'crafting_bench')).toBe(true);
+    expect(groveNodes.some((n) => n.kind === 'crafting_bench')).toBe(false);
 
     const ruinsNodes = TUTORIAL_RUINS_BLUEPRINT.map.resourceNodes ?? [];
-    expect(ruinsNodes.some((n) => n.id === 'runic_altar_tutorial_ruins' && n.kind === 'rune_altar')).toBe(true);
+    expect(ruinsNodes.some((n) => n.kind === 'rune_altar')).toBe(false);
+    expect(ruinsNodes.some((n) => n.kind === 'cauldron')).toBe(false);
+    expect(ruinsNodes.some((n) => n.kind === 'herb_patch')).toBe(false);
 
     expect(TUTORIAL_HARBOR_BLUEPRINT.map.npcs.some((n) => n.id === 'board_starfall_harbor' && n.role === 'quest_board')).toBe(true);
 
-    // Wooden Runed Oak Staff in Crafting, Cured Oak Shortbow in Fletching, Bronze Shortsword in Smithing
+    // Wooden Runed Oak Staff & Cured Oak Shortbow both live in Fletching; Bronze Shortsword in Smithing
     expect(ITEM_TEMPLATES.starfall_bronze_staff.name).toBe('Runed Oak Staff');
-    expect(CRAFTING_RECIPES.some((r) => r.id === 'smith_starfall_bronze_staff')).toBe(true);
+    expect(FLETCHING_RECIPES.some((r) => r.id === 'smith_starfall_bronze_staff')).toBe(true);
+    expect(CRAFTING_RECIPES.some((r) => r.id === 'smith_starfall_bronze_staff')).toBe(false);
     expect(FLETCHING_RECIPES.some((r) => r.id === 'smith_starfall_oak_shortbow')).toBe(true);
     expect(SMITHING_RECIPES.some((r) => r.id === 'smith_starfall_bronze_sword')).toBe(true);
 
@@ -292,8 +302,8 @@ describe('Pass 1A — Era 1 Foundations (Dual-Section Task Boards, Tutorial Upgr
     expect(unified.status).toBe('in_progress');
   });
 
-  it('retires all 29 bloat/grind/tour quests off QUEST_LIST and auto-prunes legacy retired pins cleanly', () => {
-    expect(RETIRED_QUEST_IDS.size).toBe(29);
+  it('retires all 27 bloat/grind/tour quests off QUEST_LIST (preserving the 2 skill-unlock quests) and auto-prunes legacy retired pins cleanly', () => {
+    expect(RETIRED_QUEST_IDS.size).toBe(27);
     expect(QUEST_LIST.some((q) => isQuestRetired(q.id))).toBe(false);
     expect(QUEST_LIST.some((q) => q.isGrindHunt)).toBe(false);
 

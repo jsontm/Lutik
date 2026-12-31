@@ -423,26 +423,26 @@ describe('Two-Sided RPG NPC Conversations, First-Meeting Intros & Active Quest D
     expect(flattenScript('stage:quest_tut_03_grove_survival:meet_cook_pip')).toContain('Quickslot (Q)');
     expect(flattenScript('stage:quest_tut_03_grove_survival:meet_cook_pip')).not.toContain('Q or E');
 
-    // Ch. 4 Bramwell explains all 3 crafting benches (Anvil, Fletching Bench, Crafting Bench + wooden Runed Oak Staff)
+    // Ch. 4 Bramwell explains the 2 core Starfall benches (Anvil & Fletching & Woodcraft Bench + wooden Runed Oak Staff)
     const ch4Bramwell = flattenScript('stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell');
     expect(ch4Bramwell).toContain('Anvil');
-    expect(ch4Bramwell).toContain('Fletching Bench');
-    expect(ch4Bramwell).toContain('Crafting Bench');
+    expect(ch4Bramwell).toContain('Fletching & Woodcraft Bench');
     expect(ch4Bramwell).toContain('Runed Oak Staff');
 
-    // Ch. 5 Mystic Talia has real crop-protection & cracked ward-stone stakes plus Herblore/MP(E)/Elixir(Bag) & Runic Altar
+    // Ch. 5 Mystic Talia hands ready Sapphire Mana Potions & Elixir of Might for the Ruin Glade Proving Ground (Herblore & Enchanting unlock on mainland)
     const ch5Accept = flattenScript('accept:quest_tut_05_herbs_and_runes');
-    expect(ch5Accept).toContain('Sunleaf');
     expect(ch5Accept).toContain('ward-stones');
     expect(ch5Accept).toContain('Sapphire Mana Potions');
     expect(ch5Accept).toContain('Elixir of Might');
-    expect(ch5Accept).toContain('Runic Altar');
+    expect(ch5Accept).toContain('Starfall Beetles');
     expect(ch5Accept).not.toContain('Trial of Forged Bronze');
+    expect(ch5Accept).not.toContain('Runic Altar');
 
     const ch5Report = flattenScript('stage:quest_tut_05_herbs_and_runes:report_talia');
-    expect(ch5Report).toContain('Sunleaf');
     expect(ch5Report).toContain('reef-fog');
-    expect(ch5Report).toContain('violet chill');
+    expect(ch5Report).toContain('Herbalist Maren');
+    expect(ch5Report).toContain('Archmage Selene');
+    expect(ch5Report).toContain('Clerk Pippa');
     expect(ch5Report).not.toContain('Four armored Beetles and three Moss Wisps cleared');
 
     // Ch. 6 Voss ties into Maren's Shop, Harbor Task Board & stolen storm-sextant

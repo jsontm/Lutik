@@ -803,7 +803,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       };
       p.inventory = [
         makeItem('grilled_perch', 3),
-        makeItem('sunleaf_herb', 6),
+        makeItem('mana_potion', 3),
         makeItem('elixir_might', 1),
         makeItem('starlight_stone', 3),
         makeItem('town_return_scroll', 1)
@@ -815,7 +815,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         quest_tut_02_training_yard: { status: 'completed', stage: 6, completedAt: Date.now() },
         quest_tut_03_grove_survival: { status: 'completed', stage: 9, completedAt: Date.now() },
         quest_tut_04_copper_and_anvil: { status: 'completed', stage: 7, completedAt: Date.now() },
-        quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: 1, counters: {}, startedAt: Date.now() }
+        quest_tut_05_herbs_and_runes: { status: 'in_progress', stage: 0, counters: {}, startedAt: Date.now() }
       };
       setTrackedQuestIds(p, ['quest_tut_05_herbs_and_runes']);
       const st = computePlayerStats(p);

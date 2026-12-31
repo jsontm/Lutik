@@ -695,7 +695,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'curious',
-        text: "Don't overlook Runecrafting and Herblore, {playerName}. A wizard who brews their own tonics and carves their own staves never runs dry mid-boss!",
+        text: "Don't overlook Enchanting and Herblore, {playerName}. A wizard who brews their own tonics and enchants their own wards never runs dry mid-boss!",
         replies: [
           {
             id: 'selene_chat_ok',
@@ -1555,21 +1555,21 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warn',
-        text: "Thank the tides—someone with proper gear! I'm Mystic Talia. A violet bolt cracked our northern ward-stones before dawn, leaving my Sunleaf medicine beds and the harbor wards in peril!",
+        text: "Thank the tides—someone with proper gear! I'm Mystic Talia. A violet bolt cracked our northern ward-stones before dawn, driving armored beetles and ward-draining wisps straight toward Starfall Harbor!",
         replies: [
           {
             id: 'talia_intro_ruins',
             topic: 'ruins',
-            label: "What's threatening your herb crop up by the arches?",
-            playerLine: "I can hear stone humming and chittering north of your cauldron—are creatures coming for your herbs?",
-            npcReaction: "Armored Starfall Beetles poured out of the root-tunnels toward my Sunleaf rows—our only winter crop—while rogue Moss Wisps leaked out and are draining the harbor wards dry!"
+            label: "What's stirring up by the northern arches?",
+            playerLine: "I can hear stone humming and chittering north of your sanctuary—what broke loose?",
+            npcReaction: "Armored Starfall Beetles poured out of the root-tunnels while rogue Moss Wisps leaked from the cracked stones and started shrouding Starfall Harbor in thick fog!"
           },
           {
             id: 'talia_intro_mainland',
             topic: 'mainland',
-            label: "What are that bubbling Cauldron and glowing Runic Altar for?",
-            playerLine: "I see both an Alchemy Cauldron and a glowing Runic Altar in your glade—how do those work?",
-            npcReaction: "My Cauldron brews Sapphire Mana Potions (E) and stat Elixirs from Sunleaf—and the Runic Altar right beside us imbues Runic Essence into Spark Runes to power Wizard spells!"
+            label: 'Where do adventurers learn to brew elixirs & enchant gear?',
+            playerLine: "Will I be able to brew my own elixirs and enchant gear once I cross to the mainland?",
+            npcReaction: "Yes! On Valenhold's mainland, Herbalist Maren unlocks Herblore, Archmage Selene unlocks Enchanting, and Clerk Pippa unlocks Crafting—for now, take my spare Sapphire Potions and Elixir of Might!"
           }
         ]
       }
@@ -1578,7 +1578,7 @@ export const NPC_CHARACTER_SCRIPTS: Record<string, NpcCharacterScript> = {
       {
         speaker: 'npc',
         mood: 'warm',
-        text: "Keep Pip's hot food on Q for HP, Sapphire Potions on E for Mana, and drink Elixirs from your Bag before tough fights, {playerName}—and remember you can bind Spark Runes at any Runic Altar.",
+        text: "Keep Pip's hot food on Q for HP, Sapphire Potions on E for Mana, and drink Elixirs from your Bag before tough fights, {playerName}—and unlock Herblore & Enchanting in Valenhold when you land!",
         replies: [
           {
             id: 'talia_chat_runes',
@@ -2797,24 +2797,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Skilling Quest 4: Apothecary's Mortar (Bram) ===
+  // === Skill Unlock Quest 1: Herblore — Apothecary's Mortar (Herbalist Maren, Valenhold Sanctuary) ===
   'accept:quest_herbalist_mortar': [
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Our apothecary cauldron by the Sanctuary is simmering again, {playerName}! Wild Sunleaf Herbs grow right around Valenhold and Whispering Meadows. Want to learn how to brew real battle elixirs?",
+      text: "Welcome to the Sanctuary Apothecary, {playerName}! My copper cauldron is simmering and wild Sunleaf Herbs are sprouting right outside Valenhold's walls and across Whispering Meadows. Ready to unlock Herblore and brew your first battle elixir?",
       replies: [
         {
           id: 'herb_accept_go',
-          label: "Sure! What do I need to gather and brew?",
-          playerLine: "Count me in, Bram—what herbs do I forage, and what am I brewing?",
-          npcReaction: "Forage 2 Sunleaf Herbs from the bright green herb patches nearby, then head to the Alchemy Cauldron by Sister Elara's Sanctuary and brew an Elixir of Might!"
+          label: "Teach me Herblore—what do I gather and brew?",
+          playerLine: "Count me in, Maren—where do I forage the herbs, and what are we brewing?",
+          npcReaction: "I've clipped Bronze Shears straight to your Tool Belt! Snip 2 Sunleaf Herbs from the bright green herb patches in Valenhold Haven or Whispering Meadows, then step up to my Alchemy Cauldron right here and brew an Elixir of Might!"
         },
         {
           id: 'herb_accept_buff',
           label: 'Do Herblore elixirs really help in combat?',
           playerLine: "Are brewed elixirs strong enough to make a difference against bosses?",
-          npcReaction: "Huge difference! Attack power, XP boosts, boss defenses—every top raider carries elixirs. Forage 2 Sunleaf Herbs, brew an Elixir of Might at the cauldron, and bring it back to show me!"
+          npcReaction: "Every veteran raider carries them—attack tonics, XP draughts, resistance flasks, and they stack right on top of cooked food! Snip 2 Sunleaf Herbs with your Bronze Shears, brew an Elixir of Might at my cauldron, and show me!"
         }
       ]
     }
@@ -2823,18 +2823,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "All brewed, Bram—one steaming Elixir of Might straight from the Sanctuary cauldron!"
+      text: "All brewed, Maren—one steaming Elixir of Might straight from the Sanctuary cauldron!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Look at that golden shimmer—clean steep, zero sediment! You've got real apothecary hands, {playerName}. Take these Elixirs of the Scholar (+25% All XP!) on the house!",
+      text: "Look at that golden shimmer—clean steep, zero sediment! You've officially unlocked Herblore, {playerName}. Take these Elixirs of the Scholar (+25% All XP!) and Sapphire Potions on the house!",
       replies: [
         {
           id: 'herb_done_thanks',
-          label: 'Awesome—these XP elixirs will help a ton!',
-          playerLine: "Whoa, +25% XP elixirs?! Thanks, Bram—I'll save these for big grinding sessions!",
-          npcReaction: "Smart {classTitle}! Keep foraging rarer herbs as you explore new zones—your cauldron recipes will scale right alongside your combat gear!"
+          label: 'Awesome—these elixirs will help a ton!',
+          playerLine: "Whoa, +25% XP elixirs?! Thanks, Maren—I'll keep gathering rarer herbs as I travel!",
+          npcReaction: "Smart {classTitle}! Your cauldron recipes scale right alongside your combat gear—and Herblore milestones stretch every elixir's duration permanently!"
         }
       ]
     }
@@ -2883,18 +2883,18 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Runecrafting Intro (Sister Elara, Lv. 6+) ===
+  // === Skill Unlock Quest 2: Enchanting — Sparks of the Leyline (Archmage Selene, Wizard Tower) ===
   'accept:quest_runic_attunement': [
     {
       speaker: 'npc',
       mood: 'greet',
-      text: "Now that your hands know the hearth and forge, {playerName}, look across Sanctuary Square at the glowing Runic Altar. Runecrafting turns raw Rune Essence into Waystone Runes and Hearth Ward Runes that shield you in battle!",
+      text: "Step closer to the Arcane Altar, {playerName}! Every class—Knight, Bowman, and Wizard alike—benefits from Enchanting: shielding Hearth Wards, Waystone travel runes, imbued staves, and weapon sigils, plus permanent Max MP & Ward Power milestones!",
       replies: [
         {
           id: 'rune_intro_accept',
-          label: 'Teach me how to attune runes!',
-          playerLine: "I'd love to learn Runecrafting—where do I gather Rune Essence?",
-          npcReaction: "Mine 3 Rune Essence from the glowing rune stones beside Ironpeak Quarry or Mirrorlake, then attune any rune—like a Hearth Ward Rune—at the Valenhold Runic Altar and bring word back to me!"
+          label: 'Teach me Enchanting—where do I find Rune Essence?',
+          playerLine: "I'd love to unlock Enchanting—where do I gather raw Rune Essence?",
+          npcReaction: "Head north of Valenhold to Ironpeak Quarry and harvest 3 raw Rune Essence from the glowing Rune Essence Monoliths. Bring them back to my Arcane Altar right here to enchant your first rune!"
         }
       ]
     }
@@ -2903,18 +2903,203 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "I mined raw Rune Essence and attuned my first rune at the Valenhold Runic Altar!"
+      text: "I harvested raw Rune Essence in Ironpeak Quarry and completed my first enchantment at the Arcane Altar, Archmage!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "Clean resonance—not a crack in the sigil, {playerName}! Keep these Hearth Ward Runes and Waystone Runes for your travels across Briarwood and Ironpeak.",
+      text: "Clean resonance—not a hairline fracture in the sigil, {playerName}! Enchanting is officially yours. Keep these Hearth Ward Runes (+8 DEF & 55 Shield!) and Waystone Runes for your travels!",
       replies: [
         {
           id: 'rune_intro_done',
-          label: 'These wards will help in the Deep Shafts!',
-          playerLine: "That ward feels solid—I'll keep crafting runes as my Runecrafting climbs!",
-          npcReaction: "Higher Runecrafting unlocks Haste, Ward, and Teleport runes—check the Skills guide anytime to plan your next altar run."
+          label: 'These wards will be huge in tough fights!',
+          playerLine: "That ward feels solid—and my Enchanting milestones boost my Shields too!",
+          npcReaction: "Higher Enchanting unlocks enchanted scrolls, cross-class ward gear, and permanent Max MP & Ward Power—check the Skills guide anytime!"
+        }
+      ]
+    }
+  ],
+
+  // === Skill Unlock Quest 3: Crafting — A Cut Above (Clerk Pippa, General Store) ===
+  'accept:quest_unlock_crafting': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Welcome to Valenhold General Store, {playerName}! See our polished Jeweler & Crafting Bench over on the east side? Every adventurer needs gem-cut Rings, Necklaces, and stitched Cloaks—want me to teach you Crafting right now?",
+      replies: [
+        {
+          id: 'craft_unlock_accept',
+          label: "Let's do it! What am I crafting first?",
+          playerLine: "Rings and necklaces sound awesome—show me how the Jeweler Bench works!",
+          npcReaction: "Take this Uncut Sapphire on the house! Step over to our Jeweler Bench on the east wall, cut it into a gleaming Cut Sapphire, and bring it back to show me!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_unlock_crafting:report_pippa_crafting': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Check out these facets, Pippa—one cleanly cut Sapphire fresh off the Jeweler Bench!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Crisp corners and zero clouding—you're a natural jeweler, {playerName}! Crafting is now unlocked. Take this Uncut Ruby and Bronze Bar so you can set your first ring or amulet next!",
+      replies: [
+        {
+          id: 'craft_unlock_done',
+          label: "Thanks! I'll keep an eye out for gems while mining!",
+          playerLine: "Love it—every gem I uncover while mining can become real gear now!",
+          npcReaction: "And remember: Crafting milestones permanently amplify the stats on every Ring & Necklace you equip!"
+        }
+      ]
+    }
+  ],
+
+  // === Skill Unlock Quest 4: Wayfaring — Stride of the Heartland (Lyra the Gatekeeper) ===
+  'accept:quest_unlock_wayfaring': [
+    {
+      speaker: 'npc',
+      mood: 'greet',
+      text: "Good timing, {playerName}! We built the Heartland Runner's Trail right outside in Whispering Meadows so scouts can sharpen their footing, unlock regional terrain shortcuts, and earn permanent Movement Speed & shorter Dash cooldowns!",
+      replies: [
+        {
+          id: 'wayfare_unlock_accept',
+          label: "How does the Runner's Trail work?",
+          playerLine: "Faster movement and shorter dash cooldowns? Tell me how to run the course!",
+          npcReaction: "Step east into Whispering Meadows and vault all 3 Heartland Trail Posts in order (I → II → III) for a full lap! Finish one complete lap and report back to me to unlock Wayfaring!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_unlock_wayfaring:report_lyra_wayfaring': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Cleared all three posts on the Heartland Runner's Trail without breaking stride, Lyra!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Not even out of breath! Wayfaring is officially unlocked, {playerName}. Take these Wayfarer's Marks—keep running trail circuits and regional shortcuts to build permanent speed and dash cooldown reduction!",
+      replies: [
+        {
+          id: 'wayfare_unlock_done',
+          label: "I'll watch for shortcuts in every region!",
+          playerLine: "That course feels great—I'll keep an eye out for ziplines and stepping-stones!",
+          npcReaction: "Each frontier zone hides new Wayfaring crossings—higher Wayfaring makes every adventure feel lighter on its feet!"
+        }
+      ]
+    }
+  ],
+
+  // === Skill Unlock Quest 5: Farming — First Furrow (Bram the Quartermaster) ===
+  'accept:quest_unlock_farming': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Have you wandered over to Valenhold's sunny Southwest Homestead Quarter yet, {playerName}? We set aside personal Garden Plots where your crops keep growing in real time—even while you're out adventuring or offline!",
+      replies: [
+        {
+          id: 'farm_unlock_accept',
+          label: "Teach me Farming—let's plant my first crop!",
+          playerLine: "A personal garden right inside Valenhold? Hand me some seeds, Bram!",
+          npcReaction: "Here are 2 Golden Wheat Seeds! Head southwest to the Homestead Garden Plots, plant Golden Wheat (give it a quick watering to speed growth!), harvest it after 45 seconds, and bring word back!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_unlock_farming:report_bram_farming': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Freshly harvested Golden Wheat straight from my Valenhold Homestead Garden, Bram!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Plump golden stalks—not a single weed! Farming is now unlocked, {playerName}. Take these Sunberry and Wheat seeds so you can keep both your plots growing for Cooking, Herblore, and Ranch feed!",
+      replies: [
+        {
+          id: 'farm_unlock_done',
+          label: "I'll keep my plots planted between trips!",
+          playerLine: "So convenient having the plots right in town—thanks, Bram!",
+          npcReaction: "You'll also uncover bonus seeds while gathering across the realm, and Farming milestones boost your Max HP & harvest yield permanently!"
+        }
+      ]
+    }
+  ],
+
+  // === Skill Unlock Quest 6: Ranching — Cozy Pastures (Keeper Willow, Pet Sanctuary) ===
+  'accept:quest_unlock_ranching': [
+    {
+      speaker: 'npc',
+      mood: 'warm',
+      text: "Hello, kind traveler! Just south of my Pet Sanctuary in Valenhold's Homestead Quarter lie our sunny Ranch Pastures. Our cozy animals are never harmed—feed and care for them, and they happily share fresh Eggs, Feathers, Wool, Milk & Honey!",
+      replies: [
+        {
+          id: 'ranch_unlock_accept',
+          label: "I'd love to adopt my first pasture flock!",
+          playerLine: "Cozy, non-violent pastures that supply Cooking & Fletching? Sign me up, Willow!",
+          npcReaction: "Take 2 bags of Ranch Feed—and I've waived the 45g adoption fee for your very first Meadow Hen Flock! Head down to the SW Homestead Pastures, adopt a Meadow Hen Flock, feed them, and come tell me how they settle in!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_unlock_ranching:report_willow_ranching': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "My Meadow Hen Flock is adopted, well-fed, and already clucking happily in the SW Homestead Pasture!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Oh, they adore you already, {playerName}! Ranching is officially unlocked! Take these extra bags of Ranch Feed—swing by whenever they're ready to gather Farmfresh Eggs and Plume Feathers!",
+      replies: [
+        {
+          id: 'ranch_unlock_done',
+          label: "Can't wait to unlock Sheep and Dairy Herds too!",
+          playerLine: "This homestead corner feels like home—thanks so much, Willow!",
+          npcReaction: "As your Ranching climbs, you can welcome Sheep, Dairy Herds, Beehives & Alpacas—and earn permanent Defense and Passive HP Regen milestones!"
+        }
+      ]
+    }
+  ],
+
+  // === Skill Unlock Quest 7: Slayer — Mark of the Hunter (Vex the Slayer Master) ===
+  'accept:quest_unlock_slayer': [
+    {
+      speaker: 'npc',
+      mood: 'warn',
+      text: "Eyeballing the Slayer Guild roster, {playerName}? My contracts pit hunters against targeted monsters for Slayer XP, Streak Points, Superior Bosses, and permanent +Boss Damage milestones—but I don't hand contracts to untested rookies.",
+      replies: [
+        {
+          id: 'slayer_unlock_accept',
+          label: 'Give me an initiation hunt—I can handle it!',
+          playerLine: "Fair enough, Vex—name my target and I'll earn my Slayer mark!",
+          npcReaction: "Good grit. Head out to Whispering Meadows and clear 5 Emerald Slimes cleanly. Return here once they're down and I'll induct you into the Slayer Guild!"
+        }
+      ]
+    }
+  ],
+  'stage:quest_unlock_slayer:report_vex_slayer': [
+    {
+      speaker: 'player',
+      mood: 'proud',
+      text: "Five Emerald Slimes tracked and cleared in Whispering Meadows, Vex—ready for real contracts!"
+    },
+    {
+      speaker: 'npc',
+      mood: 'proud',
+      text: "Clean footwork and sharp instincts. Welcome to the Slayer Guild, {playerName}! Slayer is officially unlocked—speak with me anytime to draw a Slayer Assignment and stack your Streak!",
+      replies: [
+        {
+          id: 'slayer_unlock_done',
+          label: "I'm ready for my first official Slayer contract!",
+          playerLine: "Awesome—let's build a streak and unlock that Black Slayer Helm!",
+          npcReaction: "Every contract completed earns Slayer Points for unlocks, blocks, and gear—plus permanent Boss & Elite damage milestones!"
         }
       ]
     }
@@ -4171,7 +4356,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
           id: 'slime_delve_acc_perk',
           label: "What does a Prospector's Fortune Tonic do?",
           playerLine: "What makes this Prospector's Tonic worth delving into a slime cave for?",
-          npcReaction: "One sip speeds up Fishing, Woodcutting, Mining, Herblore, and Runecrafting by 15% AND boosts your Double Harvest chance by 18%—and because it's an elixir, it stacks right on top of cooked food!"
+          npcReaction: "One sip speeds up Fishing, Woodcutting, Mining, Herblore, and Enchanting by 15% AND boosts your Double Harvest chance by 18%—and because it's an elixir, it stacks right on top of cooked food!"
         }
       ]
     }
@@ -4718,7 +4903,7 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "BY ORIN'S BEARD—LOOK AT THAT ORE! I cleared all three stations around my furnace: Anvil for steel, Fletching Bench for bows & arrows, and Crafting Bench for wooden staves & rings!"
+      text: "BY ORIN'S BEARD—LOOK AT THAT ORE! I cleared both core stations around my furnace: the Anvil for steel blades & armor, and the Fletching & Woodcraft Bench for bows, arrows & oak caster staves!"
     },
     {
       speaker: 'npc',
@@ -4727,15 +4912,15 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
       replies: [
         {
           id: 'tut4_bramwell_which',
-          label: "Which bench makes my weapon—and what do the other two do?",
-          playerLine: "Between the Anvil, Fletching Bench, and Crafting Bench, which one crafts a {classTitle}'s weapon?",
-          npcReaction: "Knights forge the Bronze Shortsword at the Anvil, Bowmen fletch the Cured Oak Shortbow at Fletching, and Wizards craft the wooden Runed Oak Staff at Crafting! Every class uses all three later!"
+          label: 'Which bench makes my weapon—and what does the other one do?',
+          playerLine: "Between the Anvil and the Fletching & Woodcraft Bench, which one crafts a {classTitle}'s weapon?",
+          npcReaction: "Knights forge the Bronze Shortsword at the Anvil, while Bowmen carve the Cured Oak Shortbow and Wizards bind the wooden Runed Oak Staff at the Fletching & Woodcraft Bench!"
         },
         {
           id: 'tut4_bramwell_forge',
           label: "Let's light the furnace and craft real gear!",
           playerLine: "Time to earn your journeyman's mark and my first real weapon—firing up the Quarry Forge, Bramwell!",
-          npcReaction: "Smelt 2 Bronze Bars first—then head right to your bench (Anvil for Knight, Fletching for Bowman, Crafting for Wizard) and watch the upgrade jump!"
+          npcReaction: "Smelt 2 Bronze Bars first—then head right to your bench (Anvil for Knight, Fletching & Woodcraft Bench for Bowman or Wizard) and watch the upgrade jump!"
         }
       ]
     }
@@ -4744,12 +4929,12 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Feel the balance on this, Bramwell—mined Taggart's copper, poured the Bronze Bars, and crafted my own real weapon right in your three-bench workshop!"
+      text: "Feel the balance on this, Bramwell—mined Taggart's copper, poured the Bronze Bars, and crafted my own real weapon right in your workshop!"
     },
     {
       speaker: 'npc',
       mood: 'proud',
-      text: "HOLD STILL—look at that balance and finish! Master Orin is going to laugh straight through his beard! Take this Starfall Bronze Ring I crafted at sunrise."
+      text: "HOLD STILL—look at that balance and finish! Master Orin is going to laugh straight through his beard! Take this Starfall Bronze Ring I hammered at sunrise."
     },
     {
       speaker: 'npc',
@@ -4766,24 +4951,24 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     }
   ],
 
-  // === Starfall Ch. 5: Herbs, Potions & Ruin Trial (Save Talia's Sunleaf Crop & Cracked Harbor Wards!) ===
+  // === Starfall Ch. 5: Ruin Glade Proving Ground (Quickslot E, Battle Elixirs & Cracked Harbor Wards!) ===
   'accept:quest_tut_05_herbs_and_runes': [
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Thank the stars Bramwell outfitted you, {playerName}! A violet bolt cracked our northern ward-stones—Starfall Beetles threaten my Sunleaf beds while Moss Wisps fog the harbor!",
+      text: "Thank the stars Bramwell outfitted you, {playerName}! A violet bolt cracked our northern ward-stones—armored Starfall Beetles broke loose while Moss Wisps are fogging Starfall Harbor!",
       replies: [
         {
           id: 'tut5_acc_learn',
-          label: "We'll save your herb harvest and steady the wards—where do we start?",
-          playerLine: "If the beetles shred your winter crop and fog traps Voss's boat, the whole island suffers. What do we do first?",
-          npcReaction: "Clip my Practice Shears to your Tool Belt and rescue 4 Sunleaf Herbs! We'll brew Sapphire Mana Potions (E) and an Elixir of Might, plus try my Runic Altar for Spark Runes!"
+          label: "I'll drive off the beetles and steady the wards—what's the plan?",
+          playerLine: "If the fog traps Voss's boat and beetles overrun the glade, the whole island suffers. What do we do first?",
+          npcReaction: "I tucked 3 Sapphire Mana Potions and a fresh Elixir of Might into your Bag! Bind Sapphire Potion to MP Quickslot (E), drink the Elixir from Bag (I), and clear 4 Starfall Beetles and 3 Moss Wisps!"
         },
         {
           id: 'tut5_acc_test',
           label: "Why do we need potions before marching through the northern arch?",
-          playerLine: "I've got my crafted weapon and Pip's Grilled Perch on Q—how will your cauldron help?",
-          npcReaction: "Food on Q mends HP, yet wisps sap Mana while beetles shrug off bare strikes! Clip my Practice Shears to your Tool Belt from Bag (I) and rescue 4 Sunleaf Herbs—we'll brew Sapphire Potions (E) and an Elixir of Might!"
+          playerLine: "I've got my crafted weapon and Pip's Grilled Perch on Q—how will potions and elixirs help?",
+          npcReaction: "Food on Q mends HP, yet wisps sap Mana while beetles shrug off bare strikes! Bind my Sapphire Potions to MP Quickslot (E), drink the Elixir of Might straight from Bag (I), and watch how hard your strikes hit!"
         }
       ]
     }
@@ -4792,23 +4977,23 @@ export const QUEST_CONVERSATION_SCRIPTS: Record<string, DialogueBeat[]> = {
     {
       speaker: 'player',
       mood: 'proud',
-      text: "Your Sunleaf beds are safe, Talia! Four beetles driven back, three Moss Wisps dispersed—and the Elixir of Might plus Sapphire Potions on E kept me swinging nonstop!"
+      text: "The northern ruins are clear, Talia! Four beetles driven back, three Moss Wisps dispersed—and the Elixir of Might plus Sapphire Potions on E kept me swinging nonstop!"
     },
     {
       speaker: 'npc',
       mood: 'warm',
-      text: "Listen... the trembling stopped, and the white reef-fog is lifting off Starfall Harbor! You saved our winter crop and opened the sea-lane for Voss's sloop, {playerName}."
+      text: "Listen... the trembling stopped, and the white reef-fog is lifting off Starfall Harbor! You opened the sea-lane for Voss's sloop, {playerName}."
     },
     {
       speaker: 'npc',
       mood: 'warn',
-      text: "Take two spare Sunleaf bundles—and remember that glowing Runic Altar here in the glade whenever you want to imbue Runic Essence into Spark Runes. Keep your guard up across the strait!",
+      text: "Take spare Sapphire Potions and another Elixir of Might for Pinch Cove—and once you land in Valenhold, visit Herbalist Maren, Archmage Selene, and Clerk Pippa to unlock Herblore, Enchanting, and Crafting!",
       replies: [
         {
           id: 'tut5_done_harbor',
-          label: "I'll remember that warning—now on to Harbormaster Voss!",
-          playerLine: "Glad your crop and wards held, Talia! I'll watch for whatever sent that violet chill once I land in Valenhold!",
-          npcReaction: "Fair winds, {playerName}—keep food on Q, Mana Potions on E, and battle Elixirs in your Bag, and look for rarer herbs and Runic Altars across the Heartland!"
+          label: "I'll remember that—now on to Harbormaster Voss!",
+          playerLine: "Glad your wards held, Talia! I'll unlock Herblore and Enchanting once I land in Valenhold!",
+          npcReaction: "Fair winds, {playerName}—keep food on Q, Mana Potions on E, and battle Elixirs in your Bag!"
         }
       ]
     }
@@ -5270,9 +5455,19 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'accept:quest_pick_and_spark':
     "Since you're ready to put a pick to Ironpeak rock, {playerName}, a stubborn shelf sheared two of my spare picks clean off the haft this week—help me outfit a fresh bronze head and hide-bound grip, and the pickaxe is yours.",
   'accept:quest_herbalist_mortar':
-    "Oh—and while you're here, {playerName}, our apothecary cauldron by the Sanctuary is simmering again! Wild Sunleaf grows right outside the walls if you'd like to learn how to brew battle elixirs.",
+    "Welcome into the Sanctuary Apothecary, {playerName}! My cauldron is simmering and wild Sunleaf grows just outside—want to unlock Herblore and brew your first battle elixir?",
   'accept:quest_runic_attunement':
-    "And speaking of sanctuary wards, {playerName}—now that you've tested your steel past the Meadows, step over to our glowing Runic Altar and learn how to attune Hearth Ward and Waystone Runes!",
+    "Step closer to the Arcane Altar, {playerName}! Every class benefits from Enchanting wards, travel runes, and weapon imbues—want me to teach you how to attune Rune Essence?",
+  'accept:quest_unlock_crafting':
+    "See our Jeweler & Crafting Bench on the east wall, {playerName}? Take an Uncut Sapphire on the house and cut your first gem to unlock Crafting!",
+  'accept:quest_unlock_wayfaring':
+    "Ready to test your stride, {playerName}? Run one full lap of the Heartland Runner's Trail right outside in Whispering Meadows to unlock Wayfaring!",
+  'accept:quest_unlock_farming':
+    "Have you checked out Valenhold's SW Homestead Quarter yet, {playerName}? Take 2 Golden Wheat Seeds, grow your first crop in real time, and unlock Farming!",
+  'accept:quest_unlock_ranching':
+    "Just south of my sanctuary sit Valenhold's sunny Homestead Pastures, {playerName}—I'll waive your first Meadow Hen Flock adoption fee so you can unlock cozy, non-violent Ranching!",
+  'accept:quest_unlock_slayer':
+    "Interested in Slayer contracts, {playerName}? Clear 5 Emerald Slimes in Whispering Meadows as your initiation hunt and I'll induct you into the Slayer Guild!",
   'accept:quest_msq_04b_belfry_echoes':
     "Glad you're back in full 1st Job colors, {playerName}—the violet tremor Orin pulled out of Torin's ore is echoing straight down from Ironpeak Deep Shafts, Blightwood Glade, and the Fractured Belfry clocktower!",
   'accept:quest_starlight_cove':
@@ -5312,7 +5507,7 @@ const QUEST_CONTINUATION_OPENERS: Record<string, string> = {
   'stage:quest_tut_04_copper_and_anvil:meet_smith_bramwell':
     "Pure Starfall copper from Taggart's cut, {playerName}! I tossed oak blanks into your Pouch—smelt 2 Bronze Bars at my forge and hammer your Bronze Weapon!",
   'accept:quest_tut_05_herbs_and_runes':
-    "No time to lose, {playerName}! Clip my Practice Shears to your Tool Belt from Bag (I) and rescue 4 Sunleaf Herbs so we can brew Sapphire Mana Potions (E) and an Elixir of Might!",
+    "Take my Sapphire Mana Potions and Elixir of Might, {playerName}! Bind a Sapphire Potion to Quickslot (E), drink the Elixir from your Bag (I), and clear 4 Starfall Beetles off the ward-stones!",
   'accept:quest_tut_06_harbor_trial':
     "Let's win my sextant back and cast off, {playerName}! Sight Valenhold on your World Map (M), visit Shopkeeper Maren, then march north to Pinch Cove!",
   'stage:quest_tut_06_harbor_trial:visit_harbor_merchant':
@@ -5392,8 +5587,8 @@ const QUEST_TOPIC_CONTINUATIONS: Record<string, Record<string, string>> = {
     armor: "Before we hammer a full Bronze Pioneer set, {playerName}, let's forge your class's Bronze Weapon from Taggart's new vein first—pour 2 clean Bronze Bars at my forge right beside me!"
   },
   'accept:quest_tut_05_herbs_and_runes': {
-    ruins: "Ready to save my winter Sunleaf crop and steady the ward-stones, {playerName}? Clip my Practice Shears onto your Tool Belt from Bag (I) and rescue 4 ripe Sunleaf Herbs before the beetles shred them!",
-    mainland: "Let's fire up my Alchemy Cauldron right away, {playerName}! Clip my Practice Shears to your Tool Belt from Bag (I) and rescue 4 Sunleaf Herbs first so we can brew Sapphire Potions (E) and an Elixir of Might!"
+    ruins: "Ready to test your battle supplies and steady the ward-stones, {playerName}? Bind my Sapphire Mana Potions to Quickslot (E), drink that Elixir of Might from Bag (I), and clear 4 Starfall Beetles off the ruins!",
+    mainland: "Valenhold's masters will teach you full Herblore and Enchanting once you cross the strait, {playerName}! For now, bind my Sapphire Potions to Quickslot (E), drink the Elixir of Might from Bag (I), and clear 4 Starfall Beetles!"
   },
   'accept:quest_tut_06_harbor_trial': {
     sail: "To cast off for Valenhold, {playerName}, sight Valenhold on your World Map (M), visit Shopkeeper Maren across Harbor Square to gear up, then pry my brass sextant back from King Pinch!",

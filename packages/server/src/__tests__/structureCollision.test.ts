@@ -226,6 +226,8 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(hero.skillActivityIcon).toBe('grilled_perch');
 
     // Test Valenhold Herb Foraging multi-step live gathering session
+    hero.skills.herblore.level = 2;
+    hero.skills.runecrafting.level = 2;
     const vhMap = getZoneBlueprintById('valenhold')!.map;
     hero.zoneId = 'valenhold';
     const herb = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
@@ -249,7 +251,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(hero.activeSkill).toBe('runecrafting');
     expect(hero.skillAnimVariant).toBe('imbue');
     expect(hero.skillAnimUntil).toBeGreaterThanOrEqual(5300);
-    expect(hero.skillActivityLabel).toContain('Attuning');
+    expect(hero.skillActivityLabel).toContain('Enchanting');
     expect(hero.skillActivityIcon).toBe('waystone_rune');
 
     // Fast-travel to Whisperwood Grove and chop an Oak Tree -> auto-uses iron_hatchet straight from bag without overwriting Weapon slot!

@@ -513,16 +513,6 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
         id: generateId(),
         quantity: 150
       });
-    } else if (
-      parsed.classId === 'wizard' &&
-      !parsed.inventory.some((i) => ITEM_TEMPLATES[i.templateId]?.isSpellRune)
-    ) {
-      if (parsed.inventory.length < MAX_INVENTORY_SIZE) {
-        parsed.inventory.push(createItemInstance('spark_rune', { id: generateId(), quantity: 150 }));
-      }
-      if (parsed.inventory.length < MAX_INVENTORY_SIZE) {
-        parsed.inventory.push(createItemInstance('frost_rune', { id: generateId(), quantity: 80 }));
-      }
     }
   }
   if (parsed.slayerTask === undefined) parsed.slayerTask = null;
@@ -865,21 +855,12 @@ export function createNewPlayer(
   }
 
   // First Fishing Pole, Woodcutting Axe & Pickaxe are earned through quests.
-  // Cooked Food (HP Quickslot Q), Crafted Mana Potions (MP Quickslot E) & Stat-Buff Elixirs (Bag) are crafted on Starfall Island!
+  // Cooked Food (HP Quickslot Q), Mana Potions (MP Quickslot E) & Stat-Buff Elixirs (Bag) are taught on Starfall Island!
   const inventory = [
     createItemInstance('starlight_stone', { id: generateId(), quantity: 3 }),
     createItemInstance('safe_charm', { id: generateId(), quantity: 1 }),
     createItemInstance('town_return_scroll', { id: generateId(), quantity: 1 })
   ];
-  if (cls.id === 'wizard') {
-    inventory.push(
-      createItemInstance('spark_rune', {
-        id: generateId(),
-        quantity: 150,
-        rarity: 'common'
-      })
-    );
-  }
 
   const defaultBars = getDefaultActionBars(cls.id, 1, BEGINNER_STARTER_SPELLS, null, 0);
 

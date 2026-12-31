@@ -82,7 +82,7 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     id: 'leyline_surge',
     name: 'Arcane Leyline Surge',
     icon: '✨',
-    description: 'Runic crystals overcharge Frostpeak Summit: +100% Runecrafting XP & bonus runes!',
+    description: 'Runic crystals overcharge Frostpeak Summit: +100% Enchanting XP & bonus essences!',
     zoneId: 'frostpeak_summit',
     zoneName: 'Frostpeak Summit',
     skill: 'runecrafting',

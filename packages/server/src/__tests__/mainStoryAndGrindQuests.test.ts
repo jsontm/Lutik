@@ -35,9 +35,11 @@ describe('Era 1 Open Valenhold Arrival, De-Chaptered Adventures & Task Board Mig
     expect(getQuestStatus(skipHero, STARTER_MAIN_STORY_QUEST_ID)).toBe('not_started');
     expect(skipHero.pinnedQuestId).toBeNull();
 
-    // Bram gives a warm non-quest first-meeting service greeting (no forced MSQ or Hunt clutter!)
+    // Bram has no forced MSQ/tour rail (only his optional Novice Farming unlock quest) and keeps a warm first-meeting greeting!
     const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
-    expect(buildNpcDialogue(skipHero, bram)).toBeNull();
+    const bramDlg = buildNpcDialogue(skipHero, bram);
+    expect(bramDlg?.choices.every((c) => c.questId !== STARTER_MAIN_STORY_QUEST_ID)).toBe(true);
+    expect(bramDlg?.choices.some((c) => c.questId === 'quest_unlock_farming')).toBe(true);
     const bramWelcome = buildServiceFirstMeetingDialogue(skipHero, bram);
     expect(bramWelcome).not.toBeNull();
     expect(bramWelcome!.introBeats?.[0]?.text).toContain('SkipStory');
@@ -169,8 +171,12 @@ describe('Era 1 Open Valenhold Arrival, De-Chaptered Adventures & Task Board Mig
       skipTutorial: true
     });
 
-    // Bram has NO forced Ch. 1 MSQ or Hunt clutter on arrival
-    expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toBeNull();
+    // Bram has NO forced Ch. 1 MSQ or Hunt clutter on arrival (only his optional Novice Farming unlock quest!)
+    expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toEqual({
+      kind: 'available',
+      storyLine: 'side',
+      questId: 'quest_unlock_farming'
+    });
 
     // Valenhold Task Board has NO legacy Hunt quest marker (Local Requests & Dailies live in the Board UI)
     expect(getNpcQuestMarkerDetail(hero, 'board_valenhold')).toBeNull();

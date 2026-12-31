@@ -117,7 +117,6 @@ import {
   getSkillGuide,
   getSkillNodesForClass,
   getSkillRank,
-  getSpellRuneCost,
   getSpellsForClass,
   doesSpellConsumeArrow,
   getStageProgressCounts,
@@ -702,7 +701,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'herblore':
       return 'Herblore Alchemy Cauldron';
     case 'runecrafting':
-      return 'Runic Altar Attunement';
+      return 'Arcane Altar — Enchanting';
     case 'farming':
       return 'Homestead Farm Plot';
     case 'ranching':
@@ -1377,14 +1376,14 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
           </div>
           ${
             stats.arrowSaveChance > 0 ||
-            stats.runeSaveChance > 0 ||
+            stats.skillMilestones.enchantPowerBonusPct > 0 ||
             stats.skillMilestones.jewelryStatBonusPct > 0 ||
             stats.skillMilestones.moveSpeedBonusPct > 0 ||
             stats.skillMilestones.farmYieldBonusPct > 0 ||
             stats.skillMilestones.ranchRegenFlat > 0
               ? `<div class="char-era-strip" style="margin-top:6px;">
                    ${player.classId === 'ranger' && stats.arrowSaveChance > 0 ? `<span class="char-era-pill" style="border-color:rgba(45,212,191,0.45); color:#5eead4;">Arrow Save ${Math.round(stats.arrowSaveChance * 100)}%</span>` : ''}
-                   ${player.classId === 'wizard' && stats.runeSaveChance > 0 ? `<span class="char-era-pill" style="border-color:rgba(167,139,250,0.45); color:#c4b5fd;">Rune Save ${Math.round(stats.runeSaveChance * 100)}%</span>` : ''}
+                   ${stats.skillMilestones.enchantPowerBonusPct > 0 ? `<span class="char-era-pill" style="border-color:rgba(167,139,250,0.45); color:#c4b5fd;">Ward Power +${Math.round(stats.skillMilestones.enchantPowerBonusPct * 100)}%</span>` : ''}
                    ${stats.skillMilestones.jewelryStatBonusPct > 0 ? `<span class="char-era-pill" style="border-color:rgba(251,191,36,0.45); color:#fcd34d;">Jewelry +${Math.round(stats.skillMilestones.jewelryStatBonusPct * 100)}%</span>` : ''}
                    ${stats.skillMilestones.moveSpeedBonusPct > 0 ? `<span class="char-era-pill" style="border-color:rgba(52,211,153,0.45); color:#6ee7b7;">Stride +${Math.round(stats.skillMilestones.moveSpeedBonusPct * 100)}% / Dash -${Math.round(stats.skillMilestones.moveSkillCdrPct * 100)}%</span>` : ''}
                    ${stats.skillMilestones.farmYieldBonusPct > 0 ? `<span class="char-era-pill" style="border-color:rgba(132,204,22,0.45); color:#bef264;">Harvest +${Math.round(stats.skillMilestones.farmYieldBonusPct * 100)}%</span>` : ''}
@@ -3370,7 +3369,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
             .map((def) => {
               const owned = player.inventory.find((i) => i.templateId === def.templateId)?.quantity ?? 0;
               const ok = owned > 0 && rcLv >= def.reqRunecraftingLevel && player.gold >= FORGE_IMBUE_GOLD_COST;
-              return `<button type="button" class="btn-secondary btn-xs" data-forge-imbue="${def.templateId}" ${ok ? '' : 'disabled'} title="${esc(def.summary)} • Requires Runecrafting Lv.${def.reqRunecraftingLevel} & ${FORGE_IMBUE_GOLD_COST}g">
+              return `<button type="button" class="btn-secondary btn-xs" data-forge-imbue="${def.templateId}" ${ok ? '' : 'disabled'} title="${esc(def.summary)} • Requires Enchanting Lv.${def.reqRunecraftingLevel} & ${FORGE_IMBUE_GOLD_COST}g">
                 ◆ ${esc(def.name)} (×${owned})
               </button>`;
             })
@@ -4095,16 +4094,8 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         ariaLabel = sp.name;
         const cdText = sp.cooldownMs < 1000 ? `${(sp.cooldownMs / 1000).toFixed(2)}s` : `${(sp.cooldownMs / 1000).toFixed(1)}s`;
         const costText = sp.mpCost > 0 ? `${sp.mpCost} MP` : 'No MP';
-        const runeCost = getSpellRuneCost(sp);
         let catalystTagHtml = '';
-        if (runeCost) {
-          const rTpl = ITEM_TEMPLATES[runeCost.templateId];
-          const ownedExact = getConsumableQuantity(player, runeCost.templateId);
-          const ownedStar = getConsumableQuantity(player, 'starlight_rune');
-          const hasEnough = ownedExact >= runeCost.quantity || ownedStar >= runeCost.quantity;
-          const rName = rTpl?.name ?? runeCost.templateId;
-          catalystTagHtml = `<span class="item-rarity-pill" style="color:${hasEnough ? '#c4b5fd' : '#fca5a5'}; border-color:${hasEnough ? 'rgba(167,139,250,0.55)' : 'rgba(248,113,113,0.55)'};">${esc(rName)} ×${runeCost.quantity} (Own ${ownedExact}${ownedStar > 0 ? ` + ${ownedStar}★` : ''})</span>`;
-        } else if (doesSpellConsumeArrow(sp)) {
+        if (doesSpellConsumeArrow(sp)) {
           const equippedAmmo = player.equipment.ammo;
           const ammoQty = equippedAmmo ? equippedAmmo.quantity : 0;
           catalystTagHtml = `<span class="item-rarity-pill" style="color:${ammoQty > 0 ? '#5eead4' : '#fca5a5'}; border-color:${ammoQty > 0 ? 'rgba(45,212,191,0.5)' : 'rgba(248,113,113,0.55)'};">Uses 1 Arrow (${ammoQty > 0 ? `${ammoQty} ready` : 'Equip Arrows'})</span>`;

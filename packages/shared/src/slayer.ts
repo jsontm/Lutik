@@ -528,7 +528,7 @@ export const SLAYER_SHOP_STOCK: Array<{ templateId: string; pointCost: number; n
   {
     templateId: 'obsidian_wrath_rune',
     pointCost: 45,
-    note: 'Endgame Runecrafting Imbue (+14 ATK/MAG, +7% Crit)'
+    note: 'Endgame Enchanting Imbue (+14 ATK/MAG, +7% Crit)'
   },
   {
     templateId: 'subclass_respec_scroll',
