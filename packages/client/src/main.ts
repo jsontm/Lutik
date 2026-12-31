@@ -64,7 +64,6 @@ import {
   TUTORIAL_ATTACK_GOAL,
   TUTORIAL_COMBAT_ABILITY_GOAL,
   TUTORIAL_ISLAND_ZONE_ID,
-  TUTORIAL_MENU_GUIDES,
   TUTORIAL_MOVE_DIRECTIONS,
   TUTORIAL_STEP_ORDER,
   TUTORIAL_STEP_REQUIREMENTS,
@@ -1573,12 +1572,6 @@ tutorialTracker.addEventListener('click', (ev) => {
     updateTutorialTracker();
     return;
   }
-  const openMenuBtn = target.closest<HTMLElement>('[data-tutorial-open-menu]');
-  if (openMenuBtn?.dataset.tutorialOpenMenu) {
-    const modalId = openMenuBtn.dataset.tutorialOpenMenu as ModalId;
-    hapticTap(false);
-    openGameModal(modalId);
-  }
 });
 
 function getActiveStarfallSpotlightMenus(): Set<string> {
@@ -1682,7 +1675,6 @@ function updateTutorialTracker(): void {
       ? 'Passage Charter stamped — board the Valenhold Sailboat at the east pier!'
       : 'Passage Charter stamped — head east to Starfall Harbor & board the Sailboat!';
   let controlHint = 'Arrival grants immediate full control in Valenhold Haven + Main Story Ch. 1.';
-  let quickMenuHtml = '';
   let activeChapterIdx = STARFALL_CHAPTER_META.length;
   let stageSig = 'depart';
 
@@ -1710,13 +1702,6 @@ function updateTutorialTracker(): void {
       const countSuffix = counts && counts.target > 1 ? ` (${counts.current}/${counts.target})` : '';
       directionLine = stage ? `${stage.objectiveLabel}${countSuffix}` : `Report back to ${meta.npcName}.`;
       stageSig = `${nextQuest.id}:${rec.stage}:${counts ? `${counts.current}/${counts.target}` : ''}`;
-
-      const spotlightMenus = stage && meta.stageMenuSpotlights?.[stage.id];
-      if (spotlightMenus && spotlightMenus.length > 0) {
-        const mId = spotlightMenus[0];
-        const mLabel = TUTORIAL_MENU_GUIDES[mId]?.label ?? mId;
-        quickMenuHtml = `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-open-menu="${escapeHudHtml(mId)}">${escapeHudHtml(mLabel)} →</button>`;
-      }
     }
   }
 
@@ -1751,7 +1736,7 @@ function updateTutorialTracker(): void {
     ${
       tutorialTrackerCollapsed
         ? ''
-        : `<div class="tutorial-tracker-body"><span class="tutorial-tracker-desc" title="${escapeHudHtml(directionLine)}">${escapeHudHtml(directionLine)}</span>${quickMenuHtml}</div>${
+        : `<div class="tutorial-tracker-body"><span class="tutorial-tracker-desc" title="${escapeHudHtml(directionLine)}">${escapeHudHtml(directionLine)}</span></div>${
             tutorialTrackerHintOpen
               ? `<div class="tutorial-tracker-hint">${escapeHudHtml(controlHint)}</div>`
               : ''

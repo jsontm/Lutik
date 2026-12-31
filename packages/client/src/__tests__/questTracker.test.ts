@@ -199,4 +199,12 @@ describe('Multi-Quest & Daily HUD Tracker (Client View Model & Compass)', () => 
     expect(pqObjBlock).not.toContain('text-overflow: ellipsis');
     expect(pqObjBlock).not.toContain('white-space: nowrap');
   });
+
+  it('omits quick-open menu shortcut buttons (e.g. BAG ->) from the top tutorial helper banner so players use the real Menu dock', () => {
+    const mainTs = readFileSync(resolve(process.cwd(), 'packages/client/src/main.ts'), 'utf8');
+    expect(mainTs).not.toContain('data-tutorial-open-menu');
+    expect(mainTs).not.toContain('tutorial-next-btn');
+    // Still spotlights the real Menu button (≡) and dock tiles during tutorial menu stages
+    expect(mainTs).toContain('getActiveStarfallSpotlightMenus');
+  });
 });
