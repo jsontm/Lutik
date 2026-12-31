@@ -640,7 +640,8 @@ export const STARFALL_CHAPTER_META: StarfallChapterMeta[] = [
     zoneName: 'Starfall Harbor',
     npcId: 'npc_tut_harbormaster',
     npcName: 'Harbormaster Voss',
-    controlTip: 'Try the Harbor Task Board & HUD Tracker • Trade with Maren • Step out of King Pinch’s red ring • Board Sailboat!',
+    controlTip:
+      'Accept & turn in BOTH Harbor Tasks (Patrol + Delivery) at the Task Board • Trade with Maren • Step out of King Pinch’s red ring • Board Sailboat!',
     stageMenuSpotlights: {
       chart_world_map: ['world_map']
     }

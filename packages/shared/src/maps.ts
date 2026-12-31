@@ -6087,7 +6087,20 @@ function buildTutorialHarbor(): ZoneBlueprint {
           respawnMs: 0
         },
         makeTreeNode('tut_harbor_oak_1', 'oak_tree', 3, 17, 'Coastal Oak (Lv.1)'),
-        makeTreeNode('tut_harbor_oak_2', 'oak_tree', 4, 19, 'Coastal Oak (Lv.1)')
+        makeTreeNode('tut_harbor_oak_2', 'oak_tree', 4, 19, 'Coastal Oak (Lv.1)'),
+        {
+          id: 'fish_tut_harbor_shoal',
+          kind: 'fishing_spot',
+          tierId: 'perch_spot',
+          name: 'Harbor Cove Shoal (Lv.1 • Net)',
+          x: 18,
+          y: 22,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
       ],
       portals: [
         {

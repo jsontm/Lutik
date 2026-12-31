@@ -1,4 +1,6 @@
 import {
+  countBoardTasksAccepted,
+  countBoardTasksClaimed,
   getNextTutorialQuest,
   getQuestProgress,
   STARFALL_CHAPTER_BY_QUEST_ID,
@@ -1639,13 +1641,43 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     if (sid === 'accept_harbor_board') {
       const boardWin = ctx.getWindowEl('quest_board');
       if (boardWin && isVisibleElement(boardWin)) {
-        const acceptBtn = findFirstVisible(boardWin, ['[data-tqb-accept]:not([disabled])']);
-        if (acceptBtn) {
+        const acceptedHere = countBoardTasksAccepted(ctx.player, 'board_starfall_harbor');
+        const stepTag = acceptedHere === 0 ? '1/2' : '2/2';
+        const patrolAcceptBtn = findFirstVisible(boardWin, ['[data-tqb-accept="sf_req_pinch_crabs"]:not([disabled])']);
+        if (patrolAcceptBtn) {
           return {
-            key: `quest:${sid}:accept`,
-            element: acceptBtn,
-            title: 'Accept a Local Request',
-            body: 'Accept any Harbor request — it pins automatically to your HUD Task Tracker so you can watch progress live!',
+            key: `quest:${sid}:accept:patrol:${acceptedHere}`,
+            element: patrolAcceptBtn,
+            title: `Task ${stepTag}: Patrol Request`,
+            body: 'Patrol tasks track monster kills live on your 4-slot HUD Task Tracker and let you keep all loot. Accept Maren’s Pinch Cove Crab Patrol!',
+            arrowTag: 'Accept Patrol',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: boardWin,
+            highlightTarget: true
+          };
+        }
+        const deliveryAcceptBtn = findFirstVisible(boardWin, ['[data-tqb-accept="sf_req_galley_perch"]:not([disabled])']);
+        if (deliveryAcceptBtn) {
+          return {
+            key: `quest:${sid}:accept:delivery:${acceptedHere}`,
+            element: deliveryAcceptBtn,
+            title: `Task ${stepTag}: Delivery Request`,
+            body: 'Delivery tasks ask for crafted supplies — they consume the items from your Bag/Pouches on turn-in for Gold, XP & bonus skill XP. Accept Voss’s Fish Order!',
+            arrowTag: 'Accept Delivery',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: boardWin,
+            highlightTarget: true
+          };
+        }
+        const fallbackAcceptBtn = findFirstVisible(boardWin, ['[data-tqb-accept]:not([disabled])']);
+        if (fallbackAcceptBtn) {
+          return {
+            key: `quest:${sid}:accept:${acceptedHere}`,
+            element: fallbackAcceptBtn,
+            title: `Accept Harbor Request (${stepTag})`,
+            body: 'Accept both Harbor requests — they pin straight onto your 4-slot HUD Task Tracker so you can watch progress live!',
             arrowTag: 'Accept',
             mode: 'quest',
             preferredSide: 'left',
@@ -1659,14 +1691,58 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
     if (sid === 'claim_harbor_board') {
       const boardWin = ctx.getWindowEl('quest_board');
       if (boardWin && isVisibleElement(boardWin)) {
-        const claimBtn = findFirstVisible(boardWin, ['[data-tqb-claim]:not([disabled])']);
-        if (claimBtn) {
+        const claimedHere = countBoardTasksClaimed(ctx.player, 'board_starfall_harbor');
+        const turnInStep = `${Math.min(2, claimedHere + 1)}/2`;
+        const patrolClaimBtn = findFirstVisible(boardWin, ['[data-tqb-claim="sf_req_pinch_crabs"]:not([disabled])']);
+        if (patrolClaimBtn) {
           return {
-            key: `quest:${sid}:claim`,
-            element: claimBtn,
-            title: 'Turn In for XP & Gold',
+            key: `quest:${sid}:claim:patrol:${claimedHere}`,
+            element: patrolClaimBtn,
+            title: `Turn In Patrol (${turnInStep})`,
+            body: 'Task Boards pay pure XP & Gold back at the exact board where you took the task — and Patrol orders let you keep every drop! Claim Maren’s Crab Patrol.',
+            arrowTag: 'Turn In',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: boardWin,
+            highlightTarget: true
+          };
+        }
+        const deliveryClaimBtn = findFirstVisible(boardWin, ['[data-tqb-claim="sf_req_galley_perch"]:not([disabled])']);
+        if (deliveryClaimBtn) {
+          return {
+            key: `quest:${sid}:claim:delivery:${claimedHere}`,
+            element: deliveryClaimBtn,
+            title: `Deliver Fish Order (${turnInStep})`,
+            body: 'Delivery orders consume the requested 2 Grilled Perch from your Bag for Gold, XP & Cooking XP. Mainland hub boards also post 3 Daily Contracts & a Bonus Chest!',
+            arrowTag: 'Deliver',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: boardWin,
+            highlightTarget: true
+          };
+        }
+        const anyClaimBtn = findFirstVisible(boardWin, ['[data-tqb-claim]:not([disabled])']);
+        if (anyClaimBtn) {
+          return {
+            key: `quest:${sid}:claim:${claimedHere}`,
+            element: anyClaimBtn,
+            title: `Turn In Harbor Task (${turnInStep})`,
             body: 'Task Boards pay pure XP & Gold when you return to the same board. Manage pinned tasks anytime in Quests → Tasks!',
             arrowTag: 'Turn In',
+            mode: 'quest',
+            preferredSide: 'left',
+            popoverAvoidEl: boardWin,
+            highlightTarget: true
+          };
+        }
+        const missingAcceptBtn = findFirstVisible(boardWin, ['[data-tqb-accept]:not([disabled])']);
+        if (missingAcceptBtn) {
+          return {
+            key: `quest:${sid}:reaccept:${claimedHere}`,
+            element: missingAcceptBtn,
+            title: 'Accept Remaining Harbor Task',
+            body: 'Pick up this second Harbor Task so you can finish and turn in both Starfall Harbor requests before sailing!',
+            arrowTag: 'Accept',
             mode: 'quest',
             preferredSide: 'left',
             popoverAvoidEl: boardWin,
@@ -1875,8 +1951,34 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
           activeStage?.objective.kind === 'sell_item_shop' || activeStage?.objective.kind === 'buy_item_shop';
         const isBoardObj =
           activeStage?.objective.kind === 'board_accept' || activeStage?.objective.kind === 'board_claim';
+        const boardId =
+          activeStage?.objective.kind === 'board_accept' || activeStage?.objective.kind === 'board_claim'
+            ? (activeStage.objective.boardId ?? 'board_starfall_harbor')
+            : 'board_starfall_harbor';
+        const boardTarget =
+          activeStage?.objective.kind === 'board_accept' || activeStage?.objective.kind === 'board_claim'
+            ? Math.max(1, activeStage.objective.count ?? 1)
+            : 1;
+        const boardProgress =
+          activeStage?.objective.kind === 'board_claim'
+            ? countBoardTasksClaimed(ctx.player, boardId)
+            : activeStage?.objective.kind === 'board_accept'
+              ? countBoardTasksAccepted(ctx.player, boardId)
+              : 0;
+        const boardBody =
+          activeStage?.objective.kind === 'board_claim'
+            ? boardTarget > 1 && boardProgress > 0
+              ? 'Tap here (or T) to deliver & turn in your 2nd Harbor Task for XP & Gold.'
+              : boardTarget > 1
+                ? 'Tap here (or T) to deliver & turn in both Harbor Tasks (Patrol + Delivery) for XP & Gold.'
+                : 'Tap here (or T) to turn in your finished Local Request for XP & Gold.'
+            : boardTarget > 1 && boardProgress > 0
+              ? 'Tap here (or T) to open the Harbor Task Board and accept the 2nd Local Request.'
+              : boardTarget > 1
+                ? 'Tap here (or T) to open the Harbor Task Board and accept both Local Requests (Patrol + Delivery).'
+                : 'Tap here (or T) to read the Harbor Task Board and accept a Local Request.';
         return {
-          key: `hud:npc:${nextQuest?.id ?? 'npc'}:${activeStage?.id ?? 'start'}:${requiredNpcId}`,
+          key: `hud:npc:${nextQuest?.id ?? 'npc'}:${activeStage?.id ?? 'start'}:${requiredNpcId}:${boardProgress}`,
           element: npcBtn,
           title: isBoardObj
             ? `Open ${targetNpcName}`
@@ -1884,9 +1986,7 @@ export function resolveStarfallCoachTarget(ctx: StarfallCoachContext): StarfallC
               ? `Open ${targetNpcName}’s Shop`
               : `Speak with ${targetNpcName}`,
           body: isBoardObj
-            ? activeStage?.objective.kind === 'board_claim'
-              ? 'Tap here (or T) to turn in your finished Local Request for XP & Gold.'
-              : 'Tap here (or T) to read the Harbor Task Board and accept a Local Request.'
+            ? boardBody
             : isShopObj
               ? 'Tap here (or T) to open her Town Shop and trade.'
               : 'Tap here (or T) to talk.',

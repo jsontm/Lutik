@@ -184,6 +184,8 @@ import {
 } from './quests.js';
 import {
   applyTownBoardEvent,
+  countBoardTasksAccepted,
+  countBoardTasksClaimed,
   ensureTownBoardState,
   getTownBoardDailyOfferings,
   getTownBoardLocalRequests,
@@ -11959,6 +11961,22 @@ export class GameWorld {
             Math.max(0, core.int - DEFAULT_CORE_STATS.int) +
             Math.max(0, core.vit - DEFAULT_CORE_STATS.vit);
           alreadyDone = spentAp > 0 && Math.floor(sp.state.unspentAp ?? 0) <= 0;
+        } else if (obj.kind === 'board_accept') {
+          const target = Math.max(1, obj.count ?? 1);
+          const acceptedCount = countBoardTasksAccepted(sp.state, obj.boardId);
+          if (acceptedCount > 0) {
+            if (!rec.counters) rec.counters = {};
+            rec.counters[stage.id] = Math.min(target, acceptedCount);
+          }
+          alreadyDone = acceptedCount >= target;
+        } else if (obj.kind === 'board_claim') {
+          const target = Math.max(1, obj.count ?? 1);
+          const claimedCount = countBoardTasksClaimed(sp.state, obj.boardId);
+          if (claimedCount > 0) {
+            if (!rec.counters) rec.counters = {};
+            rec.counters[stage.id] = Math.min(target, claimedCount);
+          }
+          alreadyDone = claimedCount >= target;
         }
         if (!alreadyDone) break;
         rec.stage += 1;

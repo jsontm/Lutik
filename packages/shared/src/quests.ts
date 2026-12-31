@@ -1,4 +1,5 @@
 import { ITEM_TEMPLATES } from './items.js';
+import { countBoardTasksAccepted, countBoardTasksClaimed } from './questBoard.js';
 import {
   buildQuestAcceptConversation,
   buildQuestProgressConversation,
@@ -265,11 +266,13 @@ export type QuestStageObjective =
   | {
       kind: 'board_accept';
       boardId?: string;
+      count?: number;
       targetName: string;
     }
   | {
       kind: 'board_claim';
       boardId?: string;
+      count?: number;
       targetName: string;
     };
 
@@ -4860,18 +4863,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'accept_harbor_board',
         journalEntry:
-          'Every town in Lutik posts paid Local Requests & Daily Contracts on its wooden Task Board for XP & Gold. Walk to the Starfall Harbor Task Board in Harbor Town Square and pick up Shopkeeper Maren’s Pinch Cove Crab Patrol (it auto-pins onto my 4-slot HUD Task Tracker!).',
-        objectiveLabel: 'Pick up a Local Request at Starfall Harbor Task Board',
+          'Every hub town in Lutik posts paid Local Requests & Daily Contracts on its wooden Task Board for pure XP & Gold. Open the Starfall Harbor Task Board and accept BOTH requests — Maren’s Pinch Cove Crab Patrol (a Patrol task where you keep all loot) and Voss’s Ferry Galley Fish Order (a Delivery task that consumes 2 Grilled Perch from your Bag on turn-in). Accepted tasks pin straight onto your 4-slot HUD Task Tracker!',
+        objectiveLabel: 'Accept both Harbor Tasks at Starfall Harbor Task Board',
         objective: {
           kind: 'board_accept',
           boardId: 'board_starfall_harbor',
-          targetName: 'Harbor Task Board Request'
+          count: 2,
+          targetName: 'Harbor Board Tasks'
         }
       },
       {
         id: 'defeat_king_pinch',
         journalEntry:
-          'Harbor Task pinned live on my HUD Task Tracker (and I can pin/unpin or drop tasks anytime from the Tasks tab in Q)! March north through the Pier Arch into Pinch Cove, clear the Shore Crabs for Maren’s request, and topple King Pinch (Lv.4 Mini-Boss) to recover Voss’s stolen brass storm-sextant!',
+          'Both Harbor Tasks are pinned live on my HUD Task Tracker (and I can pin/unpin or drop tasks anytime from the Tasks tab in Q)! March north through the Pier Arch into Pinch Cove, clear the Shore Crabs for Maren’s patrol, and topple King Pinch (Lv.4 Mini-Boss) to recover Voss’s stolen brass storm-sextant!',
         objectiveLabel: 'Defeat King Pinch & clear Crabs in Pinch Cove',
         objective: {
           kind: 'kill_monster',
@@ -4884,24 +4888,25 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'claim_harbor_board',
         journalEntry:
-          'Task Board payouts are always claimed back at the exact board where you picked them up! Return to the Starfall Harbor Task Board to turn in my completed Local Request for XP & Gold.',
-        objectiveLabel: 'Turn in your completed request at Starfall Harbor Task Board',
+          'Task Board payouts are always claimed back at the exact board where you picked them up! Return to the Starfall Harbor Task Board to deliver and turn in BOTH requests — Maren’s Crab Patrol (loot kept!) and Voss’s Ferry Galley Fish Order (delivers 2 Grilled Perch for Gold, XP & bonus Cooking XP). On mainland hubs like Valenhold you’ll also find 3 rotating Daily Contracts and a Daily Bonus Chest!',
+        objectiveLabel: 'Deliver & turn in both tasks at Starfall Harbor Task Board',
         objective: {
           kind: 'board_claim',
           boardId: 'board_starfall_harbor',
-          targetName: 'Harbor Task Turned In'
+          count: 2,
+          targetName: 'Harbor Tasks Turned In'
         }
       },
       {
         id: 'stamp_passage_charter',
-        journalEntry: 'King Pinch is down, Maren’s Harbor Request is paid out, and Harbormaster Voss’s brass storm-sextant is safe in hand! Return to the East Pier to stamp my Passage Charter and sail freely into Valenhold Haven!',
+        journalEntry: 'King Pinch is down, BOTH Starfall Harbor Task Board requests are delivered and paid out, and Harbormaster Voss’s brass storm-sextant is safe in hand! Return to the East Pier to stamp my Passage Charter and sail freely into Valenhold Haven!',
         objectiveLabel: 'Return Voss’s Sextant to unlock the Sailboat',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_tut_harbormaster',
           buttonLabel: 'Return Voss’s Sextant & Claim Charter',
           npcReply:
-            'MY SEXTANT—NOT EVEN A SCRATCH ON THE GLASS! Look down the pier, my crew’s cheering and casting off! Once you dock at Valenhold Haven the realm is completely yours—check town Task Boards for paid XP & Gold, talk to folks with golden icons for real adventures, or head straight out into Heartland Valleys!'
+            'MY SEXTANT—NOT EVEN A SCRATCH ON THE GLASS! And my galley crew’s got fresh grilled perch while Maren’s crates are safe—you’ve got the hang of town Task Boards already! Once you dock at Valenhold Haven the realm is completely yours—check hub Task Boards for Local Requests & Daily Contracts, talk to folks with golden icons for real adventures, or head straight out into Heartland Valleys!'
         }
       }
     ],
@@ -5905,7 +5910,7 @@ export function getOwnedQuestOrBagItemCount(
 }
 
 export function getStageProgressCounts(
-  player: Pick<PlayerState, 'inventory' | 'quests' | 'questItems'>,
+  player: Pick<PlayerState, 'inventory' | 'quests' | 'questItems'> & Partial<Pick<PlayerState, 'townBoard'>>,
   quest: QuestDefinition,
   stageIndex: number
 ): { current: number; target: number } | null {
@@ -5934,6 +5939,16 @@ export function getStageProgressCounts(
   ) {
     const cur = rec.counters?.[stage.id] ?? 0;
     return { current: Math.min(obj.count, cur), target: obj.count };
+  }
+  if (obj.kind === 'board_accept') {
+    const target = Math.max(1, obj.count ?? 1);
+    const cur = Math.max(rec.counters?.[stage.id] ?? 0, countBoardTasksAccepted(player, obj.boardId));
+    return { current: Math.min(target, cur), target };
+  }
+  if (obj.kind === 'board_claim') {
+    const target = Math.max(1, obj.count ?? 1);
+    const cur = Math.max(rec.counters?.[stage.id] ?? 0, countBoardTasksClaimed(player, obj.boardId));
+    return { current: Math.min(target, cur), target };
   }
   if (obj.kind === 'deliver_item') {
     const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
@@ -6647,26 +6662,33 @@ export function applyQuestEvent(
         targetCount = 1;
         targetLabel = obj.targetName;
       }
-    } else if (event.kind === 'board_accept' && obj.kind === 'board_accept') {
+    }
+    let explicitNextVal: number | null = null;
+    if (event.kind === 'board_accept' && obj.kind === 'board_accept') {
       const boardOk = !obj.boardId || obj.boardId === event.boardId;
       if (boardOk) {
         matched = true;
-        targetCount = 1;
+        targetCount = Math.max(1, obj.count ?? 1);
         targetLabel = obj.targetName;
+        explicitNextVal = Math.max(1, countBoardTasksAccepted(player, obj.boardId));
       }
     } else if (event.kind === 'board_claim' && obj.kind === 'board_claim') {
       const boardOk = !obj.boardId || obj.boardId === event.boardId;
       if (boardOk) {
         matched = true;
-        targetCount = 1;
+        targetCount = Math.max(1, obj.count ?? 1);
         targetLabel = obj.targetName;
+        explicitNextVal = Math.max(1, countBoardTasksClaimed(player, obj.boardId));
       }
     }
 
     if (!matched) continue;
 
     if (!rec.counters) rec.counters = {};
-    const nextVal = Math.min(targetCount, (rec.counters[stage.id] ?? 0) + 1);
+    const nextVal = Math.min(
+      targetCount,
+      explicitNextVal !== null ? explicitNextVal : (rec.counters[stage.id] ?? 0) + 1
+    );
     rec.counters[stage.id] = nextVal;
     changed = true;
 

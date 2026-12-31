@@ -421,12 +421,12 @@ export function buildTrackedHudEntries(player: PlayerState, nowMs = Date.now()):
             iconKey = 'node_rune';
             break;
           case 'board_accept':
-            objText = 'Accept a Harbor Task';
+            objText = (obj.count ?? 1) > 1 ? 'Accept both Harbor Tasks' : 'Accept a Harbor Task';
             category = 'quest';
             iconKey = 'npc_quest_board';
             break;
           case 'board_claim':
-            objText = 'Turn in Harbor Task';
+            objText = (obj.count ?? 1) > 1 ? 'Deliver & turn in Harbor Tasks' : 'Turn in Harbor Task';
             category = 'quest';
             iconKey = 'npc_quest_board';
             break;

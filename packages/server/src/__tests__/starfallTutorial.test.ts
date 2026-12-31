@@ -631,7 +631,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.inventory.some((i) => i.templateId === 'town_return_scroll')).toBe(true);
     expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(4);
 
-    // Stage 4 -> 5: Pick up Shopkeeper Maren's Pinch Cove Crab Patrol on the Starfall Harbor Task Board!
+    // Stage 4 -> 5: Pick up BOTH Starfall Harbor Task Board requests (Patrol + Delivery)!
     const harborBoard = TUTORIAL_HARBOR_BLUEPRINT.map.npcs.find((n) => n.id === 'board_starfall_harbor')!;
     expect(harborBoard).toBeTruthy();
     expect(harborBoard.role).toBe('quest_board');
@@ -644,6 +644,16 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
       t
     );
     expect(hero.townBoard?.activeContracts.some((c) => c.templateId === 'sf_req_pinch_crabs' && c.isLocalRequest)).toBe(true);
+    // Must NOT advance after only 1 of the 2 Harbor tasks!
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(4);
+
+    t += 200;
+    world.handleMessage(
+      hero.id,
+      { type: 'board_accept_contract', boardId: 'board_starfall_harbor', contractId: 'sf_req_galley_perch' },
+      t
+    );
+    expect(hero.townBoard?.activeContracts.some((c) => c.templateId === 'sf_req_galley_perch' && c.isLocalRequest)).toBe(true);
     expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(5);
 
     // Stage 5 -> 6: Battle King Pinch (Lv.4 Mini-Boss) — verify non-lethal 20% HP floor, Phase 2 Reef Hatchling adds (NO wolves!), then defeat a Hatchling + King Pinch!
@@ -697,7 +707,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     tickFor(6, 50);
     expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(6);
 
-    // Stage 6 -> 7: Turn in completed Pinch Cove Crab Patrol right at Starfall Harbor Task Board -> XP & Gold only!
+    // Stage 6 -> 7: Turn in BOTH Harbor Task Board requests (Patrol + Delivery) before Voss stamps the Passage Charter!
     hero.x = harborBoard.x;
     hero.y = harborBoard.y + 1;
     const goldBeforeBoardClaim = hero.gold;
@@ -709,6 +719,26 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     );
     expect(hero.gold).toBeGreaterThan(goldBeforeBoardClaim);
     expect(hero.townBoard?.completedLocalIds).toContain('sf_req_pinch_crabs');
+    // Turning in only the 1st task MUST keep Ch. 6 on Stage 6 (cannot sail away without delivering the 2nd task!)
+    expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(6);
+
+    const perchBeforeDelivery = hero.inventory
+      .filter((i) => i.templateId === 'grilled_perch')
+      .reduce((sum, i) => sum + (i.quantity || 1), 0);
+    expect(perchBeforeDelivery).toBeGreaterThanOrEqual(2);
+    const goldAfterFirstClaim = hero.gold;
+    t += 200;
+    world.handleMessage(
+      hero.id,
+      { type: 'board_claim_contract', boardId: 'board_starfall_harbor', contractId: 'sf_req_galley_perch' },
+      t
+    );
+    expect(hero.gold).toBeGreaterThan(goldAfterFirstClaim);
+    expect(hero.townBoard?.completedLocalIds).toContain('sf_req_galley_perch');
+    const perchAfterDelivery = hero.inventory
+      .filter((i) => i.templateId === 'grilled_perch')
+      .reduce((sum, i) => sum + (i.quantity || 1), 0);
+    expect(perchAfterDelivery).toBe(perchBeforeDelivery - 2);
     expect(hero.quests?.[STARFALL_FINAL_QUEST_ID]?.stage).toBe(7);
 
     // Stage 7 -> completed: Report back to Harbormaster Voss -> Passage Charter stamped & Sailboat unlocked!
@@ -1106,6 +1136,68 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     const mlDone = (hero.skillAnimUntil ?? tutDone + 15_000) + 50;
     world.tick(mlDone);
     expect(hero.ownedPets).toContain('hearth_fox');
+  });
+
+  it('reconciles early Starfall Harbor delivery turn-ins cleanly so delivering Grilled Perch before King Pinch never soft-locks Ch. 6', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const hero = await world.addPlayer('EarlyDeliverer', 'knight', () => undefined);
+    hero.zoneId = TUTORIAL_HARBOR_ZONE_ID;
+    hero.quests = {
+      quest_tut_01_awakening: { status: 'completed', stage: 2 },
+      quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+      quest_tut_03_grove_survival: { status: 'completed', stage: 12 },
+      quest_tut_04_copper_and_anvil: { status: 'completed', stage: 9 },
+      quest_tut_05_herbs_and_runes: { status: 'completed', stage: 8 },
+      quest_tut_06_harbor_trial: { status: 'in_progress', stage: 4 }
+    };
+    hero.inventory.push(createItemInstance('grilled_perch', { id: 'early_perch_1', quantity: 3 }));
+
+    const harborBoard = TUTORIAL_HARBOR_BLUEPRINT.map.npcs.find((n) => n.id === 'board_starfall_harbor')!;
+    hero.x = harborBoard.x;
+    hero.y = harborBoard.y + 1;
+    let t = 5_000;
+
+    // Accept both tasks -> advances Stage 4 -> Stage 5 (defeat_king_pinch)
+    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_starfall_harbor', contractId: 'sf_req_galley_perch' }, t);
+    expect(hero.quests[STARFALL_FINAL_QUEST_ID].stage).toBe(4);
+    t += 200;
+    world.handleMessage(hero.id, { type: 'board_accept_contract', boardId: 'board_starfall_harbor', contractId: 'sf_req_pinch_crabs' }, t);
+    expect(hero.quests[STARFALL_FINAL_QUEST_ID].stage).toBe(5);
+
+    // Immediately deliver Ferry Galley Fish Order BEFORE fighting King Pinch!
+    t += 200;
+    world.handleMessage(hero.id, { type: 'board_claim_contract', boardId: 'board_starfall_harbor', contractId: 'sf_req_galley_perch' }, t);
+    expect(hero.townBoard?.completedLocalIds).toContain('sf_req_galley_perch');
+    expect(hero.quests[STARFALL_FINAL_QUEST_ID].stage).toBe(5);
+
+    // Now defeat a crab + King Pinch -> advances Stage 5 -> Stage 6 with 1/2 already credited!
+    const harborZone = (world as unknown as { zones: Map<string, any> }).zones.get(TUTORIAL_HARBOR_ZONE_ID)!;
+    const regularCrab = Array.from(harborZone.monsters.values()).find((m: any) => !m.isBoss && m.templateId === 'tutorial_crab') as any;
+    const crabBoss = Array.from(harborZone.monsters.values()).find((m: any) => m.isBoss) as any;
+    regularCrab.hp = 1;
+    hero.x = regularCrab.x - 1;
+    hero.y = regularCrab.y;
+    t += 1_500;
+    world.handleMessage(hero.id, { type: 'target', monsterId: regularCrab.id, hold: false }, t);
+    for (let i = 1; i <= 6; i++) world.tick(t + i * 50);
+
+    crabBoss.eliteShieldHp = 0;
+    crabBoss.hp = 1;
+    hero.x = crabBoss.x - 1;
+    hero.y = crabBoss.y;
+    t += 1_500;
+    world.handleMessage(hero.id, { type: 'target', monsterId: crabBoss.id, hold: false }, t);
+    for (let i = 1; i <= 6; i++) world.tick(t + i * 50);
+    expect(hero.quests[STARFALL_FINAL_QUEST_ID].stage).toBe(6);
+
+    // Turning in Pinch Cove Crab Patrol completes the 2nd of 2 Harbor tasks -> cleanly advances Stage 6 -> Stage 7!
+    hero.x = harborBoard.x;
+    hero.y = harborBoard.y + 1;
+    t += 300;
+    world.handleMessage(hero.id, { type: 'board_claim_contract', boardId: 'board_starfall_harbor', contractId: 'sf_req_pinch_crabs' }, t);
+    expect(hero.townBoard?.completedLocalIds).toContain('sf_req_pinch_crabs');
+    expect(hero.quests[STARFALL_FINAL_QUEST_ID].stage).toBe(7);
   });
 });
 

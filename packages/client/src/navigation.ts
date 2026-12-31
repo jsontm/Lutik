@@ -26,6 +26,8 @@ import {
   WORLD_MAP_ZONE_MAP,
   ZONE_METADATA,
   canStationCraftSmithingRecipe,
+  countBoardTasksAccepted,
+  countBoardTasksClaimed,
   findActiveTownBoardContract,
   getBestAvailableFishingToolForStyle,
   getJobInstructorNpcId,
@@ -625,29 +627,35 @@ export function resolveStarfallTutorialBeacon(
       const boardNpcId = obj.boardId ?? 'board_starfall_harbor';
       const npc = findNpc(boardNpcId);
       if (!npc) return null;
-      return makeBeacon(npc.x, npc.y, npc.name, 'Accept Task', '#fde047', 'npc');
+      const target = Math.max(1, obj.count ?? 1);
+      const accepted = countBoardTasksAccepted(player, boardNpcId);
+      const tag = target > 1 ? (accepted > 0 ? 'Accept 2nd Task' : 'Accept Both Tasks') : 'Accept Task';
+      return makeBeacon(npc.x, npc.y, npc.name, tag, '#fde047', 'npc');
     }
     case 'board_claim': {
       const boardNpcId = obj.boardId ?? 'board_starfall_harbor';
+      const target = Math.max(1, obj.count ?? 1);
+      const claimed = countBoardTasksClaimed(player, boardNpcId);
+      const accepted = countBoardTasksAccepted(player, boardNpcId);
       const activeHarbor = (player.townBoard?.activeContracts ?? []).filter(
         (c) => !c.claimed && c.boardId === boardNpcId
       );
       const hasReady = activeHarbor.some((c) => isTownBoardContractReady(player, c));
-      if (hasReady || activeHarbor.length === 0) {
+      if (hasReady) {
         const npc = findNpc(boardNpcId);
         if (!npc) return null;
-        return makeBeacon(
-          npc.x,
-          npc.y,
-          npc.name,
-          hasReady ? 'Turn In Task' : 'Accept Task',
-          hasReady ? '#4ade80' : '#fde047',
-          'npc'
-        );
+        const tag = target > 1 && claimed > 0 ? 'Turn In 2nd Task' : 'Turn In Task';
+        return makeBeacon(npc.x, npc.y, npc.name, tag, '#4ade80', 'npc');
       }
-      const firstActive = activeHarbor[0];
-      const tpl = firstActive ? TOWN_BOARD_CONTRACT_BY_ID[firstActive.templateId] : undefined;
-      if (tpl?.kind === 'slay_monsters') {
+      if (accepted < target || activeHarbor.length === 0) {
+        const npc = findNpc(boardNpcId);
+        if (!npc) return null;
+        return makeBeacon(npc.x, npc.y, npc.name, accepted > 0 ? 'Accept 2nd Task' : 'Accept Task', '#fde047', 'npc');
+      }
+      // Route to whichever active Harbor task still needs completion (Patrol crabs vs Delivery Grilled Perch)
+      const activeSlay = activeHarbor.find((c) => TOWN_BOARD_CONTRACT_BY_ID[c.templateId]?.kind === 'slay_monsters');
+      if (activeSlay) {
+        const tpl = TOWN_BOARD_CONTRACT_BY_ID[activeSlay.templateId]!;
         const allowedMonIds = tpl.monsterTemplateIds ?? [];
         return findNearestMonster(
           (m) => !m.isTrainingDummy && (allowedMonIds.length === 0 || allowedMonIds.includes(m.templateId)),
@@ -656,8 +664,21 @@ export function resolveStarfallTutorialBeacon(
           '#f87171'
         );
       }
-      if (tpl?.kind === 'deliver_items') {
-        return findNearestNode('campfire', 'Harbor Campfire', 'Cook Perch', '#fb923c');
+      const activeDelivery = activeHarbor.find(
+        (c) => TOWN_BOARD_CONTRACT_BY_ID[c.templateId]?.kind === 'deliver_items'
+      );
+      if (activeDelivery) {
+        const rawPerchInBag = player.inventory
+          .filter((it) => it.templateId === 'raw_perch')
+          .reduce((sum, it) => sum + (it.quantity || 1), 0);
+        const rawPerchInPouch = player.resourcePouches?.fish?.['raw_perch'] ?? 0;
+        if (rawPerchInBag + rawPerchInPouch > 0) {
+          return findNearestNode('campfire', 'Harbor Campfire', 'Cook Perch', '#fb923c');
+        }
+        return (
+          findNearestNode('fishing_spot', 'Harbor Cove Shoal', 'Catch Perch', '#38bdf8') ??
+          findNearestNode('campfire', 'Harbor Campfire', 'Cook Perch', '#fb923c')
+        );
       }
       const npc = findNpc(boardNpcId);
       return npc ? makeBeacon(npc.x, npc.y, npc.name, 'Task Board', '#fde047', 'npc') : null;

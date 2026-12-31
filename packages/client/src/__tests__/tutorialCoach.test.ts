@@ -1817,4 +1817,187 @@ describe('Starfall pulsing arrow & pointing tooltip target resolver', () => {
     expect(buySupplyStep?.element).toBe(buyScrollBtn);
     expect(buySupplyStep?.arrowTag).toBe('Buy');
   });
+
+  it('walks players through BOTH Starfall Harbor Task Board requests (Patrol + Delivery) on accept & turn-in and routes to Harbor Cove Shoal / Campfire if short on Grilled Perch', () => {
+    const ch6Stages = QUEST_DEFINITIONS.quest_tut_06_harbor_trial.stages;
+    const acceptBoardIdx = ch6Stages.findIndex((s) => s.id === 'accept_harbor_board');
+    const claimBoardIdx = ch6Stages.findIndex((s) => s.id === 'claim_harbor_board');
+    expect(acceptBoardIdx).toBeGreaterThanOrEqual(0);
+    expect(claimBoardIdx).toBeGreaterThan(acceptBoardIdx);
+
+    const harborMap = TUTORIAL_HARBOR_BLUEPRINT.map;
+    const boardNpc = harborMap.npcs.find((n) => n.id === 'board_starfall_harbor')!;
+    const snapshot = {
+      zoneId: harborMap.id,
+      zoneName: harborMap.name,
+      zoneSubtitle: harborMap.subtitle,
+      isSafeZone: harborMap.isSafeZone,
+      serverTime: 1000,
+      npcs: harborMap.npcs,
+      players: [],
+      monsters: [],
+      projectiles: [],
+      groundLoot: [],
+      effects: [],
+      resourceNodes: harborMap.resourceNodes ?? []
+    } as unknown as ZoneSnapshot;
+
+    const makeBoardPlayer = (stage: number, overrides: Partial<PlayerState> = {}) =>
+      makeTutorialPlayer({
+        zoneId: 'tutorial_harbor',
+        x: boardNpc.x,
+        y: boardNpc.y + 1,
+        quests: {
+          quest_tut_01_awakening: { status: 'completed', stage: 2 },
+          quest_tut_02_training_yard: { status: 'completed', stage: 6 },
+          quest_tut_03_grove_survival: { status: 'completed', stage: 12 },
+          quest_tut_04_copper_and_anvil: { status: 'completed', stage: 9 },
+          quest_tut_05_herbs_and_runes: { status: 'completed', stage: 8 },
+          quest_tut_06_harbor_trial: { status: 'in_progress', stage }
+        },
+        ...overrides
+      });
+
+    // 1. Accept stage (0/2) -> Task 1/2: Patrol Request
+    const patrolAcceptBtn = makeStubEl({ dataset: { tqbAccept: 'sf_req_pinch_crabs' }, textContent: 'Accept Request' });
+    const deliveryAcceptBtn = makeStubEl({ dataset: { tqbAccept: 'sf_req_galley_perch' }, textContent: 'Accept Request' });
+    const boardWinBothOpen = makeStubEl({
+      rect: { left: 680, top: 80, width: 460, height: 420 },
+      childrenBySelector: {
+        '[data-tqb-accept="sf_req_pinch_crabs"]:not([disabled])': [patrolAcceptBtn],
+        '[data-tqb-accept="sf_req_galley_perch"]:not([disabled])': [deliveryAcceptBtn],
+        '[data-tqb-accept]:not([disabled])': [patrolAcceptBtn, deliveryAcceptBtn]
+      }
+    });
+    const acceptStep1 = resolveStarfallCoachTarget({
+      player: makeBoardPlayer(acceptBoardIdx),
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'board_starfall_harbor',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'quest_board',
+      topOpenWindowEl: boardWinBothOpen as unknown as HTMLElement,
+      openWindowIds: new Set(['quest_board']),
+      getWindowEl: (id) => (id === 'quest_board' ? (boardWinBothOpen as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(acceptStep1?.element).toBe(patrolAcceptBtn);
+    expect(acceptStep1?.title).toContain('1/2');
+    expect(acceptStep1?.title).toContain('Patrol');
+
+    // 2. Accept stage (1/2 after accepting Patrol) -> Task 2/2: Delivery Request
+    const playerOneAccepted = makeBoardPlayer(acceptBoardIdx, {
+      townBoard: {
+        dateKey: '2026-12-30',
+        activeContracts: [
+          {
+            id: 'local:board_starfall_harbor:sf_req_pinch_crabs',
+            boardId: 'board_starfall_harbor',
+            templateId: 'sf_req_pinch_crabs',
+            dateKey: '2026-12-30',
+            progress: 0,
+            target: 2,
+            claimed: false,
+            acceptedAt: 1000,
+            isLocalRequest: true
+          }
+        ],
+        claimedIds: [],
+        completedLocalIds: [],
+        completedToday: 0,
+        dailyChestClaimed: false,
+        streak: 0
+      }
+    });
+    const boardWinOneLeft = makeStubEl({
+      rect: { left: 680, top: 80, width: 460, height: 420 },
+      childrenBySelector: {
+        '[data-tqb-accept="sf_req_galley_perch"]:not([disabled])': [deliveryAcceptBtn],
+        '[data-tqb-accept]:not([disabled])': [deliveryAcceptBtn]
+      }
+    });
+    const acceptStep2 = resolveStarfallCoachTarget({
+      player: playerOneAccepted,
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'board_starfall_harbor',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'quest_board',
+      topOpenWindowEl: boardWinOneLeft as unknown as HTMLElement,
+      openWindowIds: new Set(['quest_board']),
+      getWindowEl: (id) => (id === 'quest_board' ? (boardWinOneLeft as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(acceptStep2?.element).toBe(deliveryAcceptBtn);
+    expect(acceptStep2?.title).toContain('2/2');
+    expect(acceptStep2?.title).toContain('Delivery');
+
+    // 3. Turn-in stage (1/2 claimed, Delivery remaining) -> Deliver Fish Order (2/2)
+    const deliveryClaimBtn = makeStubEl({ dataset: { tqbClaim: 'sf_req_galley_perch' }, textContent: 'Deliver & Claim!' });
+    const boardWinSecondTurnIn = makeStubEl({
+      rect: { left: 680, top: 80, width: 460, height: 420 },
+      childrenBySelector: {
+        '[data-tqb-claim="sf_req_galley_perch"]:not([disabled])': [deliveryClaimBtn],
+        '[data-tqb-claim]:not([disabled])': [deliveryClaimBtn]
+      }
+    });
+    const playerOneClaimed = makeBoardPlayer(claimBoardIdx, {
+      townBoard: {
+        dateKey: '2026-12-30',
+        activeContracts: [
+          {
+            id: 'local:board_starfall_harbor:sf_req_galley_perch',
+            boardId: 'board_starfall_harbor',
+            templateId: 'sf_req_galley_perch',
+            dateKey: '2026-12-30',
+            progress: 0,
+            target: 2,
+            claimed: false,
+            acceptedAt: 1000,
+            isLocalRequest: true
+          }
+        ],
+        claimedIds: [],
+        completedLocalIds: ['sf_req_pinch_crabs'],
+        completedToday: 0,
+        dailyChestClaimed: false,
+        streak: 0
+      }
+    });
+    const claimStep2 = resolveStarfallCoachTarget({
+      player: playerOneClaimed,
+      currentZoneId: 'tutorial_harbor',
+      nearestNpcId: 'board_starfall_harbor',
+      isMenuDockOpen: false,
+      hoveredDockEntry: null,
+      topOpenWindowId: 'quest_board',
+      topOpenWindowEl: boardWinSecondTurnIn as unknown as HTMLElement,
+      openWindowIds: new Set(['quest_board']),
+      getWindowEl: (id) => (id === 'quest_board' ? (boardWinSecondTurnIn as unknown as HTMLElement) : null),
+      dismissedMenuTours: new Set(),
+      menuTourSteps: new Map(),
+      isDialogueOpen: false,
+      isCutsceneActive: false
+    });
+    expect(claimStep2?.element).toBe(deliveryClaimBtn);
+    expect(claimStep2?.title).toContain('2/2');
+    expect(claimStep2?.arrowTag).toBe('Deliver');
+
+    // 4. Navigation beacon when short on Grilled Perch: routes to Harbor Cove Shoal (0 raw perch) or Harbor Campfire (has raw perch)
+    const noFishBeacon = resolveActiveNavigationBeacon(playerOneClaimed, harborMap, snapshot, null);
+    expect(noFishBeacon?.actionTag).toBe('Catch Perch');
+
+    const withRawPerch = makeBoardPlayer(claimBoardIdx, {
+      inventory: [{ id: 'raw1', templateId: 'raw_perch', quantity: 2 } as unknown as PlayerState['inventory'][number]],
+      townBoard: playerOneClaimed.townBoard
+    });
+    const rawFishBeacon = resolveActiveNavigationBeacon(withRawPerch, harborMap, snapshot, null);
+    expect(rawFishBeacon?.actionTag).toBe('Cook Perch');
+  });
 });

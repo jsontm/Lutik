@@ -8447,7 +8447,7 @@ function renderTownQuestBoard(container: HTMLElement, ctx: ModalContext): void {
     activeRegionFilter === 'all' ? null : regionTabs.find((r) => r.tag === activeRegionFilter) ?? null;
   const diaryStripText =
     board.id === 'board_starfall_harbor'
-      ? `<strong>${esc(board.townName)} Local Requests:</strong> ${completedLocalHere}/${localRequests.length} completed • Accept a request, track it live on your HUD, and turn in right here!`
+      ? `<strong>${esc(board.townName)} Task Board (${completedLocalHere}/${localRequests.length} Done):</strong> <strong>Patrol</strong> orders track kills on your HUD &amp; keep loot • <strong>Delivery</strong> orders consume Bag supplies for XP, Gold &amp; skill XP • Turn in at the same board (mainland hubs also post Daily Contracts!).`
       : activeRegionMeta
         ? `<strong>${esc(activeRegionMeta.label)} Requests:</strong> ${activeRegionMeta.completed}/${activeRegionMeta.total} completed • Feeds the ${esc(activeRegionMeta.label)} Zone Diary • Pure XP &amp; Gold • Turn in at ${esc(board.townName)}.`
         : hasMultiRegions

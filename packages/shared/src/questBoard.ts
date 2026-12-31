@@ -1710,3 +1710,68 @@ export function getTownBoardReadyCount(
   const chestReady = !state.dailyChestClaimed && state.completedToday >= TOWN_BOARD_DAILY_CHEST_TARGET;
   return { turninReady, availableDaily, availableLocal, activeCount, chestReady };
 }
+
+/**
+ * Counts distinct Task Board contracts/requests from `boardId` (or any board if omitted)
+ * that the player has already turned in & claimed.
+ */
+export function countBoardTasksClaimed(
+  player: Partial<Pick<PlayerState, 'townBoard'>> | null | undefined,
+  boardId?: string
+): number {
+  const tb = player?.townBoard;
+  if (!tb) return 0;
+  const claimed = new Set<string>();
+  for (const tplId of tb.completedLocalIds ?? []) {
+    const tpl = TOWN_BOARD_CONTRACT_BY_ID[tplId];
+    if (!boardId || tpl?.boardId === boardId) {
+      claimed.add(tplId);
+    }
+  }
+  for (const key of tb.claimedIds ?? []) {
+    const parts = key.split(':');
+    if (parts.length >= 3) {
+      const keyBoardId = parts[1];
+      const tplId = parts.slice(2).join(':');
+      if (!boardId || keyBoardId === boardId) {
+        claimed.add(tplId);
+      }
+    }
+  }
+  return claimed.size;
+}
+
+/**
+ * Counts distinct Task Board contracts/requests from `boardId` (or any board if omitted)
+ * that the player currently holds active OR has already turned in & claimed.
+ */
+export function countBoardTasksAccepted(
+  player: Partial<Pick<PlayerState, 'townBoard'>> | null | undefined,
+  boardId?: string
+): number {
+  const tb = player?.townBoard;
+  if (!tb) return 0;
+  const accepted = new Set<string>();
+  for (const tplId of tb.completedLocalIds ?? []) {
+    const tpl = TOWN_BOARD_CONTRACT_BY_ID[tplId];
+    if (!boardId || tpl?.boardId === boardId) {
+      accepted.add(tplId);
+    }
+  }
+  for (const key of tb.claimedIds ?? []) {
+    const parts = key.split(':');
+    if (parts.length >= 3) {
+      const keyBoardId = parts[1];
+      const tplId = parts.slice(2).join(':');
+      if (!boardId || keyBoardId === boardId) {
+        accepted.add(tplId);
+      }
+    }
+  }
+  for (const active of tb.activeContracts ?? []) {
+    if (!boardId || active.boardId === boardId) {
+      accepted.add(active.templateId);
+    }
+  }
+  return accepted.size;
+}
