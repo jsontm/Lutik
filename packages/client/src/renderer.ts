@@ -16170,9 +16170,20 @@ export class WorldRenderer {
         return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
       };
 
-      // Top-center Starfall tutorial guide bar
-      const tutRect = toLocalRect(document.getElementById('tutorial-tracker'));
-      if (tutRect) domRects.push(tutRect);
+      // Top-center Starfall tutorial guide bar, top-left Tasks tracker & bottom-left Chat box
+      for (const id of ['tutorial-tracker', 'pinned-quest-hud', 'hud-chat-box']) {
+        const r = toLocalRect(document.getElementById(id));
+        if (r) domRects.push(r);
+      }
+
+      // Contextual NPC / skill / loot interact pills when visible
+      const contextRects: HudAvoidRect[] = [];
+      for (const id of ['btn-npc-nearby', 'btn-skill-nearby', 'btn-loot-nearby']) {
+        const r = toLocalRect(document.getElementById(id));
+        if (r) contextRects.push(r);
+      }
+      const mergedContext = mergeRects(contextRects);
+      if (mergedContext) domRects.push(mergedContext);
 
       // Right-edge MP / Food quickslot stack (kept separate from radial combat arc so open space to its left stays usable)
       const flaskRects: HudAvoidRect[] = [];
@@ -16216,6 +16227,10 @@ export class WorldRenderer {
     const beacon = this.getActiveNavigationBeacon();
     if (!beacon || !this.self) return;
 
+    // Inside compact building interiors, the exit doorway already displays a glowing mat, overhead
+    // pulsing arrow, and minimap marker — never clutter small rooms with a floating exit banner.
+    if (this.map?.isInterior && beacon.targetKind === 'portal') return;
+
     const worldX = (beacon.x + 0.5) * ts;
     const worldY = (beacon.y + 0.5) * ts;
     const distTiles = Math.max(1, Math.round(Math.hypot(beacon.x - selfPos.x, beacon.y - selfPos.y)));
@@ -16228,13 +16243,15 @@ export class WorldRenderer {
           : beacon.source === 'quest'
             ? '!'
             : '★';
-    const text = `${glyph} ${beacon.label} · ${distTiles}m`;
+    const rawLabel = beacon.label.trim();
+    const compactLabel = rawLabel.length > 22 ? `${rawLabel.slice(0, 21).trimEnd()}…` : rawLabel;
+    const text = `${glyph} ${compactLabel} · ${distTiles}m`;
 
     ctx.save();
-    ctx.font = '700 11px Inter, system-ui, sans-serif';
+    ctx.font = '700 10.5px Inter, system-ui, sans-serif';
     const textW = Math.ceil(ctx.measureText(text).width);
-    const pillW = textW + 18;
-    const pillH = 24;
+    const pillW = textW + 16;
+    const pillH = 22;
 
     const layout = computeOffscreenCompassPointer({
       worldX,
@@ -16255,12 +16272,12 @@ export class WorldRenderer {
 
     const { pillCx, pillCy, tipX, tipY, angle } = layout;
 
-    // Pill backing
-    ctx.fillStyle = 'rgba(18, 13, 10, 0.9)';
+    // Compact rim-anchored compass pill
+    ctx.fillStyle = 'rgba(18, 13, 10, 0.84)';
     ctx.strokeStyle = beacon.color;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(pillCx - pillW * 0.5, pillCy - pillH * 0.5, pillW, pillH, 12);
+    ctx.roundRect(pillCx - pillW * 0.5, pillCy - pillH * 0.5, pillW, pillH, 11);
     ctx.fill();
     ctx.stroke();
 

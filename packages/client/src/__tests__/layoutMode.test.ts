@@ -318,6 +318,73 @@ describe('Responsive iPad & Touch Tablet Layout Detection', () => {
     }
     // Arrow still aims EAST toward Starfall Harbor!
     expect(Math.cos(toHarborAvoid!.angle)).toBeGreaterThan(0.8);
+
+    // 8. Phone landscape (852x393) pointing straight SOUTH with bottom-right combat cluster + chat box:
+    //    HUD avoidance MUST NEVER push the compass pill up into the center of the screen over the player!
+    const heroSafeX0 = viewW * 0.5 - 100;
+    const heroSafeX1 = viewW * 0.5 + 100;
+    const heroSafeY0 = viewH * 0.5 - 74;
+    const heroSafeY1 = viewH * 0.5 + 74;
+    const southCompact = computeOffscreenCompassPointer({
+      worldX: (7 + 0.5) * ts,
+      worldY: (20 + 0.5) * ts,
+      camX: (7 + 0.5) * ts,
+      camY: (5 + 0.5) * ts,
+      viewW,
+      viewH,
+      pillW: 168,
+      pillH: 22,
+      avoidRects: [
+        { x: 545, y: 216, w: 295, h: 170 }, // combat cluster
+        { x: 460, y: 256, w: 132, h: 42 } // contextual NPC interact pill
+      ]
+    });
+    if (southCompact) {
+      const overlapsHero =
+        southCompact.pillCx + 84 > heroSafeX0 &&
+        southCompact.pillCx - 84 < heroSafeX1 &&
+        southCompact.pillCy + 11 > heroSafeY0 &&
+        southCompact.pillCy - 11 < heroSafeY1;
+      expect(overlapsHero).toBe(false);
+    }
+
+    // Even if a huge pill collides with bottom-left chat AND bottom-right combat buttons simultaneously,
+    // it must either slide to an unobstructed rim or return null — NEVER sit on top of the character!
+    const southCramped = computeOffscreenCompassPointer({
+      worldX: (7 + 0.5) * ts,
+      worldY: (20 + 0.5) * ts,
+      camX: (7 + 0.5) * ts,
+      camY: (5 + 0.5) * ts,
+      viewW,
+      viewH,
+      pillW: 340,
+      pillH: 22,
+      avoidRects: [
+        { x: 545, y: 216, w: 295, h: 170 }, // combat cluster
+        { x: 250, y: 315, w: 165, h: 42 } // bottom chat pill
+      ]
+    });
+    if (southCramped) {
+      const overlapsHero =
+        southCramped.pillCx + 170 > heroSafeX0 &&
+        southCramped.pillCx - 170 < heroSafeX1 &&
+        southCramped.pillCy + 11 > heroSafeY0 &&
+        southCramped.pillCy - 11 < heroSafeY1;
+      expect(overlapsHero).toBe(false);
+    }
+
+    // 9. Target already visible near the bottom of a compact phone screen (30px inside the bottom edge) -> hidden!
+    const visibleNearBottom = computeOffscreenCompassPointer({
+      worldX: (7 + 0.5) * ts,
+      worldY: (8 + 0.5) * ts,
+      camX: (7 + 0.5) * ts,
+      camY: (4.6 + 0.5) * ts,
+      viewW,
+      viewH,
+      pillW: 150,
+      pillH: 22
+    });
+    expect(visibleNearBottom).toBeNull();
   });
 
   it('computes exact XP gain deltas across normal gains, single level-ups, and multi-level-ups', () => {

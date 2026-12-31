@@ -183,10 +183,10 @@ export function computeOffscreenCompassPointer(params: {
   const sx = cx + (worldX - camX);
   const sy = cy + (worldY - camY);
 
-  // Hide the off-screen compass whenever the world beacon itself is already visible on screen
-  const visPadX = Math.min(48, viewW * 0.08);
-  const visPadTop = Math.min(58, viewH * 0.13);
-  const visPadBottom = Math.min(62, viewH * 0.14);
+  // Hide the off-screen compass whenever the world beacon itself is already visible inside the viewport
+  const visPadX = Math.min(20, viewW * 0.03);
+  const visPadTop = Math.min(24, viewH * 0.05);
+  const visPadBottom = Math.min(22, viewH * 0.05);
   if (sx >= visPadX && sx <= viewW - visPadX && sy >= visPadTop && sy <= viewH - visPadBottom) {
     return null;
   }
@@ -217,94 +217,125 @@ export function computeOffscreenCompassPointer(params: {
   let pillCx = Math.round(Math.max(minX, Math.min(maxX, cx + cos * tEdge)));
   let pillCy = Math.round(Math.max(minY, Math.min(maxY, cy + sin * tEdge)));
 
-  // Keep the pill + directional arrowhead clear of HUD panels like the top-right Minimap & quickslots
-  if (avoidRects && avoidRects.length > 0) {
-    const activeRects = avoidRects.filter((r) => r.w > 0 && r.h > 0);
-    if (activeRects.length > 0) {
-      const arrowMargin = 16;
-      const footW = hw + arrowMargin;
-      const footH = hh + arrowMargin;
+  // Protect the center of the viewport (the hero sprite, nameplate, and immediate surroundings)
+  // so HUD avoidance can NEVER push a compass banner onto the player's character.
+  const heroSafeW = Math.min(200, viewW * 0.26);
+  const heroSafeH = Math.min(150, viewH * 0.38);
+  const heroSafeRect: HudAvoidRect = {
+    x: cx - heroSafeW * 0.5,
+    y: cy - heroSafeH * 0.5,
+    w: heroSafeW,
+    h: heroSafeH
+  };
 
-      const overlapArea = (px: number, py: number): number => {
-        let area = 0;
-        const l = px - footW;
-        const r = px + footW;
-        const t = py - footH;
-        const b = py + footH;
-        for (const rect of activeRects) {
-          const ox = Math.min(r, rect.x + rect.w) - Math.max(l, rect.x);
-          const oy = Math.min(b, rect.y + rect.h) - Math.max(t, rect.y);
-          if (ox > 0 && oy > 0) area += ox * oy;
-        }
-        return area;
+  const overlapsSingleRect = (px: number, py: number, halfW: number, halfH: number, rect: HudAvoidRect): boolean =>
+    px + halfW > rect.x &&
+    px - halfW < rect.x + rect.w &&
+    py + halfH > rect.y &&
+    py - halfH < rect.y + rect.h;
+
+  // Keep the pill + directional arrowhead clear of HUD panels AND the central character safe zone
+  const hudRects = (avoidRects ?? []).filter((r) => r.w > 0 && r.h > 0);
+  const activeRects: HudAvoidRect[] = [...hudRects, heroSafeRect];
+  if (activeRects.length > 0) {
+    const arrowMargin = 16;
+    const footW = hw + arrowMargin;
+    const footH = hh + arrowMargin;
+
+    const overlapArea = (px: number, py: number): number => {
+      let area = 0;
+      const l = px - footW;
+      const r = px + footW;
+      const t = py - footH;
+      const b = py + footH;
+      for (const rect of activeRects) {
+        const ox = Math.min(r, rect.x + rect.w) - Math.max(l, rect.x);
+        const oy = Math.min(b, rect.y + rect.h) - Math.max(t, rect.y);
+        if (ox > 0 && oy > 0) area += ox * oy;
+      }
+      return area;
+    };
+
+    if (overlapArea(pillCx, pillCy) > 0) {
+      const origX = pillCx;
+      const origY = pillCy;
+      const clampX = (v: number) => Math.round(Math.max(minX, Math.min(maxX, v)));
+      const clampY = (v: number) => Math.round(Math.max(minY, Math.min(maxY, v)));
+      const candidates: Array<{ x: number; y: number }> = [];
+      const addCand = (x: number, y: number) => {
+        candidates.push({ x: clampX(x), y: clampY(y) });
       };
 
-      if (overlapArea(pillCx, pillCy) > 0) {
-        const origX = pillCx;
-        const origY = pillCy;
-        const clampX = (v: number) => Math.round(Math.max(minX, Math.min(maxX, v)));
-        const clampY = (v: number) => Math.round(Math.max(minY, Math.min(maxY, v)));
-        const candidates: Array<{ x: number; y: number }> = [];
-        const addCand = (x: number, y: number) => {
-          candidates.push({ x: clampX(x), y: clampY(y) });
-        };
-
-        for (const r of activeRects) {
-          const leftX = r.x - footW;
-          const rightX = r.x + r.w + footW;
-          const aboveY = r.y - footH;
-          const belowY = r.y + r.h + footH;
-          addCand(origX, belowY);
-          addCand(leftX, origY);
-          addCand(origX, aboveY);
-          addCand(rightX, origY);
-          addCand(leftX, belowY);
-          addCand(rightX, belowY);
-          addCand(leftX, aboveY);
-          addCand(rightX, aboveY);
-        }
-        // Pairwise corner candidates (e.g. slide below Minimap AND left of right-side quickslot flasks)
-        for (let i = 0; i < activeRects.length; i++) {
-          for (let j = i + 1; j < activeRects.length; j++) {
-            const a = activeRects[i];
-            const b = activeRects[j];
-            const xs = [a.x - footW, a.x + a.w + footW, b.x - footW, b.x + b.w + footW];
-            const ys = [a.y - footH, a.y + a.h + footH, b.y - footH, b.y + b.h + footH];
-            for (const x of xs) {
-              for (const y of ys) {
-                addCand(x, y);
-              }
+      for (const r of activeRects) {
+        const leftX = r.x - footW;
+        const rightX = r.x + r.w + footW;
+        const aboveY = r.y - footH;
+        const belowY = r.y + r.h + footH;
+        addCand(origX, belowY);
+        addCand(leftX, origY);
+        addCand(origX, aboveY);
+        addCand(rightX, origY);
+        addCand(leftX, belowY);
+        addCand(rightX, belowY);
+        addCand(leftX, aboveY);
+        addCand(rightX, aboveY);
+      }
+      // Perimeter edge slide candidates so avoidance prefers staying along the screen rim
+      addCand(minX, origY);
+      addCand(maxX, origY);
+      addCand(origX, minY);
+      addCand(origX, maxY);
+      addCand(minX, minY);
+      addCand(maxX, minY);
+      addCand(minX, maxY);
+      addCand(maxX, maxY);
+      // Pairwise corner candidates (e.g. slide below Minimap AND left of right-side quickslot flasks)
+      for (let i = 0; i < activeRects.length; i++) {
+        for (let j = i + 1; j < activeRects.length; j++) {
+          const a = activeRects[i];
+          const b = activeRects[j];
+          const xs = [a.x - footW, a.x + a.w + footW, b.x - footW, b.x + b.w + footW];
+          const ys = [a.y - footH, a.y + a.h + footH, b.y - footH, b.y + b.h + footH];
+          for (const x of xs) {
+            for (const y of ys) {
+              addCand(x, y);
             }
           }
-        }
-
-        let bestFree: { x: number; y: number; distSq: number } | null = null;
-        let bestFallback: { x: number; y: number; area: number; distSq: number } | null = null;
-        for (const cand of candidates) {
-          const area = overlapArea(cand.x, cand.y);
-          const distSq = (cand.x - origX) ** 2 + (cand.y - origY) ** 2;
-          if (area === 0) {
-            if (!bestFree || distSq < bestFree.distSq) {
-              bestFree = { x: cand.x, y: cand.y, distSq };
-            }
-          } else if (
-            !bestFallback ||
-            area < bestFallback.area ||
-            (area === bestFallback.area && distSq < bestFallback.distSq)
-          ) {
-            bestFallback = { x: cand.x, y: cand.y, area, distSq };
-          }
-        }
-
-        if (bestFree) {
-          pillCx = bestFree.x;
-          pillCy = bestFree.y;
-        } else if (bestFallback && bestFallback.area < overlapArea(origX, origY)) {
-          pillCx = bestFallback.x;
-          pillCy = bestFallback.y;
         }
       }
+
+      let bestFree: { x: number; y: number; distSq: number } | null = null;
+      let bestFallback: { x: number; y: number; area: number; distSq: number } | null = null;
+      for (const cand of candidates) {
+        const area = overlapArea(cand.x, cand.y);
+        const distSq = (cand.x - origX) ** 2 + (cand.y - origY) ** 2;
+        if (area === 0) {
+          if (!bestFree || distSq < bestFree.distSq) {
+            bestFree = { x: cand.x, y: cand.y, distSq };
+          }
+        } else if (
+          !overlapsSingleRect(cand.x, cand.y, hw + 6, hh + 6, heroSafeRect) &&
+          (!bestFallback ||
+            area < bestFallback.area ||
+            (area === bestFallback.area && distSq < bestFallback.distSq))
+        ) {
+          bestFallback = { x: cand.x, y: cand.y, area, distSq };
+        }
+      }
+
+      if (bestFree) {
+        pillCx = bestFree.x;
+        pillCy = bestFree.y;
+      } else if (bestFallback && bestFallback.area < overlapArea(origX, origY)) {
+        pillCx = bestFallback.x;
+        pillCy = bestFallback.y;
+      }
     }
+  }
+
+  // Hard invariant: never render an off-screen compass banner over the character in the middle of the screen
+  if (overlapsSingleRect(pillCx, pillCy, hw + 6, hh + 6, heroSafeRect)) {
+    return null;
   }
 
   // Aim the arrow straight from the clamped pill center toward the true screen-space target
