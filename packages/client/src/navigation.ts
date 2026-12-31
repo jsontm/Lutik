@@ -851,7 +851,7 @@ export function resolveActiveNavigationBeacon(
             return {
               x: localBoard.x,
               y: localBoard.y,
-              label: 'Turn In: Task Board',
+              label: 'Claim: Task Board',
               color: '#4ade80',
               source: 'quest',
               targetKind: 'npc',
@@ -859,7 +859,7 @@ export function resolveActiveNavigationBeacon(
             };
           }
           if (board.zoneId !== map.id) {
-            const routed = routeToZonePortal(map, snapshot, board.zoneId, 'Task Board', '#4ade80', 'quest');
+            const routed = routeToZonePortal(map, snapshot, board.zoneId, 'Claim: Task Board', '#4ade80', 'quest');
             if (routed) return routed;
           }
         } else {
@@ -887,7 +887,7 @@ export function resolveActiveNavigationBeacon(
                 return {
                   x: bestMon.x,
                   y: bestMon.y,
-                  label: bestMon.name,
+                  label: `${bestMon.name} (${active.progress}/${active.target})`,
                   color: tpl.kind === 'gather_trophy' ? '#fbbf24' : '#f87171',
                   source: 'quest',
                   targetKind: 'monster',
@@ -910,10 +910,11 @@ export function resolveActiveNavigationBeacon(
             if (boardGatherKind) {
               const bestNode = findBestMainlandGatherNode(player, snapshot, map, boardGatherKind, nowMs);
               if (bestNode) {
+                const cleanName = bestNode.name.replace(/\s*\([^)]*\)/g, '').trim() || tpl.title;
                 return {
                   x: bestNode.x,
                   y: bestNode.y,
-                  label: bestNode.name.replace(/\s*\([^)]*\)/g, '').trim() || tpl.title,
+                  label: `${cleanName} (${active.progress}/${active.target})`,
                   color: '#34d399',
                   source: 'quest',
                   targetKind: boardGatherKind,
