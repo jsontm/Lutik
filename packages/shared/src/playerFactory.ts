@@ -12,7 +12,7 @@ import {
   TUTORIAL_BLUEPRINTS,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID,
-  VALENHOLD_HARBOR_SPAWN
+  VALENHOLD_PLAZA_SPAWN
 } from './maps.js';
 import { isQuestRetired, STARFALL_FIRST_QUEST_ID } from './quests.js';
 import { findNearestWalkablePos, isBoxWalkable, isTileWalkable } from './zoneMetadata.js';
@@ -411,8 +411,8 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     if (!zoneBp) {
       if (!isDynamicInstanceZone) {
         parsed.zoneId = 'valenhold';
-        parsed.x = VALENHOLD_HARBOR_SPAWN.x;
-        parsed.y = VALENHOLD_HARBOR_SPAWN.y;
+        parsed.x = VALENHOLD_PLAZA_SPAWN.x;
+        parsed.y = VALENHOLD_PLAZA_SPAWN.y;
       }
     } else if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y) || !isTileWalkable(zoneBp.map, parsed.x, parsed.y)) {
       parsed.x = zoneBp.map.spawnX;

@@ -79,33 +79,35 @@ describe('Wave 2 Skilling Overhaul: Wayfaring, Farming & Cozy Non-Violent Ranchi
     expect(boostedStats.defense).toBeGreaterThanOrEqual(baseStats.defense + 39);
   });
 
-  it('runs the 3-post Valenhold Wayfaring Circuit in order for Lap Bonus XP, guaranteed Wayfarer Mark, and faster movement-ability cooldowns', async () => {
+  it('runs the 3-post Heartland Runner’s Trail Wayfaring Circuit in Whispering Meadows for Lap Bonus XP, guaranteed Wayfarer Mark, and faster movement-ability cooldowns', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.99); // high RNG -> ordinary posts won't roll random mark, ONLY completed lap guarantees mark!
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('TrailRunner', 'knight', (m) => msgs.push(m), { skipTutorial: true });
-    hero.zoneId = 'valenhold';
+    // Downtown Valenhold has zero confusing Wayfaring posts; the Era 1 3-post circuit lives on Whispering Meadows Runner's Trail!
+    expect((OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).some((n) => n.kind === 'wayfaring_course')).toBe(false);
+    hero.zoneId = 'meadows';
     hero.skills.wayfaring.level = 120;
 
-    // Post 1 (16, 14) -> stand beside solid post at (16, 15) and leap to (20, 14)
-    hero.x = 16;
-    hero.y = 15;
+    // Post 1 (15, 16) -> stand beside solid post at (14, 16) and leap to (18, 16)
+    hero.x = 14;
+    hero.y = 16;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_1' }, 10_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_1.destX);
     expect(hero.y).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_1.destY);
     expect(hero.wayfaringCircuitStep).toBe(1);
 
-    // Post 2 (25, 19) -> stand beside solid post at (24, 19) and leap to (30, 17)
-    hero.x = 24;
-    hero.y = 19;
+    // Post 2 (20, 16) -> stand beside solid post at (19, 16) and leap to (20, 13)
+    hero.x = 19;
+    hero.y = 16;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_2' }, 18_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_2.destX);
     expect(hero.wayfaringCircuitStep).toBe(2);
 
-    // Post 3 (23, 25) -> stand beside solid post at (23, 26) and complete full Valenhold Trail Circuit lap!
+    // Post 3 (17, 13) -> stand beside solid post at (18, 13) and complete full Heartland Runner's Trail lap!
     const xpBeforeLap = hero.skills.wayfaring.xp;
-    hero.x = 23;
-    hero.y = 26;
+    hero.x = 18;
+    hero.y = 13;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'wayfare_valenhold_3' }, 26_000);
     expect(hero.x).toBe(WAYFARING_OBSTACLES.wayfare_valenhold_3.destX);
     expect(hero.wayfaringCircuitStep).toBe(0);
@@ -119,8 +121,9 @@ describe('Wave 2 Skilling Overhaul: Wayfaring, Farming & Cozy Non-Violent Ranchi
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('HomesteadFarmer', 'wizard', (m) => msgs.push(m), { skipTutorial: true });
     hero.zoneId = 'valenhold';
-    hero.x = 26;
-    hero.y = 13;
+    // SW Homestead Quarter Plot I sits at (3, 24)
+    hero.x = 3;
+    hero.y = 25;
     hero.inventory.push(createItemInstance('wheat_seed', { id: 'seed_1', quantity: 2 }));
 
     // Interacting with Farm Plot opens the Farming modal
@@ -164,8 +167,9 @@ describe('Wave 2 Skilling Overhaul: Wayfaring, Farming & Cozy Non-Violent Ranchi
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('CozyRancher', 'knight', (m) => msgs.push(m), { skipTutorial: true });
     hero.zoneId = 'valenhold';
-    hero.x = 7;
-    hero.y = 2;
+    // SW Homestead Quarter Pasture I sits at (3, 28) right across the garden lane from Farming!
+    hero.x = 3;
+    hero.y = 27;
     hero.gold = 500;
     hero.skills.ranching.level = 20;
     hero.inventory.push(createItemInstance('golden_wheat', { id: 'feed_wheat', quantity: 2 }));

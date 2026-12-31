@@ -16,12 +16,14 @@ import type {
 } from './types.js';
 import {
   isTutorialZoneId,
+  MIRRORLAKE_HARBOR_SPAWN,
   TUTORIAL_GROVE_ZONE_ID,
   TUTORIAL_HARBOR_ZONE_ID,
   TUTORIAL_ISLAND_ZONE_ID,
   TUTORIAL_RUINS_ZONE_ID,
   TUTORIAL_ZONE_IDS,
-  VALENHOLD_HARBOR_SPAWN
+  VALENHOLD_HARBOR_SPAWN,
+  VALENHOLD_PLAZA_SPAWN
 } from './zoneMetadata.js';
 
 export {
@@ -40,6 +42,7 @@ export {
   isPointInPortal,
   isTileWalkable,
   isTutorialZoneId,
+  MIRRORLAKE_HARBOR_SPAWN,
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
   TUTORIAL_GROVE_ZONE_ID,
@@ -48,6 +51,7 @@ export {
   TUTORIAL_RUINS_ZONE_ID,
   TUTORIAL_ZONE_IDS,
   VALENHOLD_HARBOR_SPAWN,
+  VALENHOLD_PLAZA_SPAWN,
   type PortalSignpostPos,
   type SignpostTheme,
   type SolidTileRect
@@ -240,26 +244,23 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 36, 13, 40, 14, 'stone');
   paintRect(tiles, 37, 11, 39, 12, 'wall');
 
-  // 6. SW Sparring Yard (flush with Central Plaza), Pet Sanctuary (3x2), Mira's Boutique (3x2) & Valenhold Harbor Quay
+  // 6. SW Sparring Yard (flush with Central Plaza), Pet Sanctuary (3x2), Mira's Boutique (3x2),
+  // Dedicated SW Homestead Quarter (Farming + Ranching together) & Inland Castle Park Pond
   paintRect(tiles, 11, 17, 17, 19, 'stone');
-  // Valenhold Pet & Mount Sanctuary (SW Courtyard — connected north to West Ave AND east to Harbor & Boutique!)
+  // Valenhold Pet & Mount Sanctuary (SW Courtyard — connected north to West Ave AND east to Homestead & Boutique!)
   paintRect(tiles, 4, 21, 11, 22, 'stone');
   paintRect(tiles, 6, 17, 7, 18, 'stone');
   paintRect(tiles, 5, 19, 7, 20, 'wall');
-  // Mira's Royal Boutique Plaza + continuous stone promenade connecting Harbor Quay -> Boutique -> Grand Exchange
+  // Mira's Royal Boutique Plaza + continuous stone promenade connecting SW Homestead Quarter -> Boutique -> South Boulevard
   paintRect(tiles, 10, 23, 20, 25, 'stone');
   paintRect(tiles, 13, 21, 15, 22, 'wall');
-  // Southwest Harbor Cove opening to the western sea + Fishing Jetty + Grand Stone Harbor Seawall Quay
-  paintRect(tiles, 0, 24, 9, 31, 'water');
-  // Northern fishing jetty (Village Pond Lv.1 spot sits in water at x=8, y=25 right off the jetty!)
-  tiles[25][9] = 'bridge';
-  // Valenhold Harbor Pier (x=3..10, y=28..29) bolted onto the stone seawall quay; Valenhold Caravel floats broadside north of pier in open water!
-  paintRect(tiles, 3, 28, 10, 29, 'bridge');
-  paintRect(tiles, 10, 24, 12, 30, 'stone');
-  paintRect(tiles, 12, 26, 13, 29, 'stone');
+  // SW Homestead Quarter stone promenade (x=10..11, y=23..28) & warm garden lane (x=3..9, y=26) between Farming Plots & Ranch Pastures
+  paintRect(tiles, 10, 24, 11, 28, 'stone');
+  paintRect(tiles, 3, 26, 9, 26, 'path');
+  // Peaceful Inland Castle Park Pond (4x3 garden pond tucked inside south-central grass lawn — 100% landlocked!)
+  paintRect(tiles, 14, 27, 17, 29, 'water');
 
-  // 7. South-Central Brick Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
-  paintRect(tiles, 17, 19, 20, 22, 'stone');
+  // 7. Grand Exchange Market Square (Clerk Aurelia)
   paintRect(tiles, 22, 24, 26, 28, 'stone');
 
   // 8. Bram's Provisioner Shop Quarter (SE Market — 3x2) & Valenhold Grand Library (3x2)
@@ -295,7 +296,7 @@ function buildValenhold(): ZoneBlueprint {
     map: {
       id: 'valenhold',
       name: 'Valenhold Haven',
-      subtitle: 'Walled Stone Capital • Royal Bank, Forge, Market Square & Class Halls',
+      subtitle: 'Landlocked Walled Capital • Indoor Workshops, Royal Bank & SW Homestead Quarter',
       width: w,
       height: h,
       isSafeZone: true,
@@ -320,7 +321,7 @@ function buildValenhold(): ZoneBlueprint {
           x: 31,
           y: 7,
           sprite: 'npc_healer',
-          dialogue: 'Rest by the Sanctuary Fountain or inside our Apothecary. Your wounds and mana are fully restored.'
+          dialogue: 'Rest by the Sanctuary Fountain or step inside the Apothecary to brew remedies at the Alchemy Cauldron.'
         },
         {
           id: 'npc_slayer',
@@ -359,7 +360,8 @@ function buildValenhold(): ZoneBlueprint {
           x: 30,
           y: 22,
           sprite: 'npc_merchant',
-          dialogue: 'Potions, Scrolls, Capes, Gloves, and Warding Charms—stock up before heading out!'
+          dialogue:
+            'Potions, Scrolls, Capes, Gloves, and Warding Charms—and step inside my Provisioner Store anytime to use the Jeweler & Crafting Bench!'
         },
         {
           id: 'board_valenhold',
@@ -373,52 +375,14 @@ function buildValenhold(): ZoneBlueprint {
         }
       ],
       resourceNodes: [
-        {
-          id: 'wayfare_valenhold_1',
-          kind: 'wayfaring_course',
-          tierId: 'wayfaring_course',
-          name: 'Trail Post I • West Plaza',
-          x: 16,
-          y: 14,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'wayfare_valenhold_2',
-          kind: 'wayfaring_course',
-          tierId: 'wayfaring_course',
-          name: 'Trail Post II • Market Terrace',
-          x: 25,
-          y: 19,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'wayfare_valenhold_3',
-          kind: 'wayfaring_course',
-          tierId: 'wayfaring_course',
-          name: 'Trail Post III • South Boulevard',
-          x: 23,
-          y: 25,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
+        // Dedicated SW Homestead Quarter — Farming Plots & Ranching Pastures kept cleanly together!
         {
           id: 'farm_valenhold_garden',
           kind: 'farm_plot',
           tierId: 'farm_plot',
-          name: 'Valenhold North Garden Plot',
-          x: 26,
-          y: 13,
+          name: 'Homestead Garden Plot I',
+          x: 3,
+          y: 24,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -429,9 +393,9 @@ function buildValenhold(): ZoneBlueprint {
           id: 'farm_valenhold_south',
           kind: 'farm_plot',
           tierId: 'farm_plot',
-          name: 'Hearthside Allotment Plot',
-          x: 24,
-          y: 21,
+          name: 'Homestead Garden Plot II',
+          x: 7,
+          y: 24,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -442,9 +406,9 @@ function buildValenhold(): ZoneBlueprint {
           id: 'ranch_valenhold_west',
           kind: 'ranch_pen',
           tierId: 'ranch_pen',
-          name: 'Valenhold West Pasture',
-          x: 7,
-          y: 2,
+          name: 'Homestead Pasture I',
+          x: 3,
+          y: 28,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -455,73 +419,8 @@ function buildValenhold(): ZoneBlueprint {
           id: 'ranch_valenhold_east',
           kind: 'ranch_pen',
           tierId: 'ranch_pen',
-          name: 'East Homestead Pasture',
-          x: 40,
-          y: 18,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'campfire_valenhold',
-          kind: 'campfire',
-          tierId: 'campfire_t2',
-          name: 'Plaza Hearth',
-          x: 19,
-          y: 20,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'fish_valenhold_pond',
-          kind: 'fishing_spot',
-          tierId: 'shallow_fish',
-          name: 'Harbor Pond (Lv.1 • Rod)',
-          x: 8,
-          y: 25,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'cauldron_valenhold',
-          kind: 'cauldron',
-          tierId: 'cauldron',
-          name: 'Alchemy Cauldron',
-          x: 32,
-          y: 9,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'altar_valenhold',
-          kind: 'rune_altar',
-          tierId: 'rune_altar',
-          name: 'Runic Altar',
+          name: 'Homestead Pasture II',
           x: 7,
-          y: 5,
-          reqLevel: 1,
-          hp: 1,
-          maxHp: 1,
-          depletedUntil: 0,
-          respawnMs: 0
-        },
-        {
-          id: 'fletching_bench_valenhold',
-          kind: 'fletching_bench',
-          tierId: 'fletching_bench',
-          name: 'Fletching Bench',
-          x: 36,
           y: 28,
           reqLevel: 1,
           hp: 1,
@@ -529,13 +428,14 @@ function buildValenhold(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 0
         },
+        // Peaceful Inland Castle Park Pond
         {
-          id: 'crafting_bench_valenhold',
-          kind: 'crafting_bench',
-          tierId: 'crafting_bench',
-          name: 'Jeweler & Crafting Bench',
-          x: 18,
-          y: 24,
+          id: 'fish_valenhold_pond',
+          kind: 'fishing_spot',
+          tierId: 'shallow_fish',
+          name: 'Castle Park Pond (Lv.1 • Rod)',
+          x: 15,
+          y: 27,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -574,7 +474,7 @@ function buildValenhold(): ZoneBlueprint {
         makeTreeNode('tree_valenhold_oak_4', 'oak_tree', 17, 2, 'North Terrace Oak (Lv.1)'),
         makeTreeNode('tree_valenhold_oak_5', 'oak_tree', 41, 2, 'East Garden Oak (Lv.1)'),
         makeTreeNode('tree_valenhold_oak_6', 'oak_tree', 41, 12, 'East Road Oak (Lv.1)'),
-        makeTreeNode('tree_valenhold_oak_7', 'oak_tree', 15, 29, 'Harbor Park Oak (Lv.1)'),
+        makeTreeNode('tree_valenhold_oak_7', 'oak_tree', 12, 29, 'South Park Oak (Lv.1)'),
         makeTreeNode('tree_valenhold_oak_8', 'oak_tree', 42, 23, 'Barracks Oak (Lv.1)')
       ],
       portals: [
@@ -583,7 +483,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_to_mirrorlake',
           x: 1,
           y: 15,
-          label: 'Mirrorlake Shores (Fishing & Cooking)',
+          label: 'Mirrorlake Harbor & Shores (Coastal Pier)',
           targetZoneId: 'mirrorlake',
           targetX: 29,
           targetY: 10,
@@ -619,7 +519,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_to_meadows',
           x: 42,
           y: 15,
-          label: 'Whispering Meadows (Lv. 1–8)',
+          label: 'Whispering Meadows (Lv. 1–8 & Runner’s Trail)',
           targetZoneId: 'meadows',
           targetX: 3,
           targetY: 22,
@@ -641,7 +541,7 @@ function buildValenhold(): ZoneBlueprint {
           minLevel: 35,
           lockedHint: 'Ashen Ruins (Lv.41–50) requires Level 35! Train across the Heartland and Goblin Outpost first.'
         },
-        // 11 Enterable Building Doorways (Bank, Forge, Pet Sanctuary, Grand Library, Civic Houses & 3 Class Master Halls!)
+        // 12 Enterable Building Doorways (All Valenhold Crafting Stations Live Indoors!)
         {
           id: 'portal_enter_valenhold_bank',
           x: 9,
@@ -658,7 +558,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_forge',
           x: 14,
           y: 6,
-          label: "Orin's Grand Smithy & Foundry",
+          label: "Orin's Grand Smithy & Foundry (Smithing)",
           targetZoneId: 'valenhold_forge',
           targetX: 9.5,
           targetY: 11,
@@ -670,7 +570,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_hall',
           x: 21,
           y: 5,
-          label: "Adventurers' Hall & Tavern Kitchen",
+          label: "Adventurers' Hall & Tavern Kitchen (Cooking)",
           targetZoneId: 'valenhold_hall',
           targetX: 7.5,
           targetY: 9,
@@ -682,7 +582,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_sanctuary',
           x: 29,
           y: 6,
-          label: 'Sanctuary Apothecary',
+          label: 'Sanctuary Apothecary (Herblore)',
           targetZoneId: 'valenhold_sanctuary',
           targetX: 6.5,
           targetY: 8,
@@ -694,7 +594,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_wizard_tower',
           x: 38,
           y: 5,
-          label: "Archmage's Arcane Tower",
+          label: "Archmage's Arcane Tower (Enchanting)",
           targetZoneId: 'valenhold_wizard_tower',
           targetX: 6.5,
           targetY: 9,
@@ -718,7 +618,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_shop',
           x: 28,
           y: 21,
-          label: "Bram's Provisioner Store",
+          label: "Bram's Provisioner Store (Crafting)",
           targetZoneId: 'valenhold_shop',
           targetX: 6.5,
           targetY: 8,
@@ -766,7 +666,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_archery_tower',
           x: 39,
           y: 27,
-          label: "Ranger's Archery Tower",
+          label: "Ranger's Archery Tower (Fletching)",
           targetZoneId: 'valenhold_archery_tower',
           targetX: 6.5,
           targetY: 9,
@@ -778,7 +678,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_bakery',
           x: 38,
           y: 13,
-          label: "Hilda's Hearth & Bakery",
+          label: "Hilda's Hearth & Bakery (Cooking)",
           targetZoneId: 'valenhold_bakery',
           targetX: 7.5,
           targetY: 9,
@@ -857,9 +757,13 @@ function buildMeadows(): ZoneBlueprint {
     [55, 44]
   ], 1, 'path');
 
-  // Subtle short worn footpath touches beside off-road bridges & Angler's Jetty (wild grass everywhere else!)
+  // Subtle short worn footpath touches beside off-road bridges, Runner's Trail & Angler's Jetty (wild grass everywhere else!)
   paintRect(tiles, 35, 10, 39, 10, 'path');
   paintRect(tiles, 37, 35, 40, 35, 'path');
+  paintRect(tiles, 14, 16, 20, 16, 'path');
+  paintRect(tiles, 20, 13, 20, 16, 'path');
+  paintRect(tiles, 14, 13, 20, 13, 'path');
+  paintRect(tiles, 14, 13, 14, 16, 'path');
 
   // ── 3. Central Landmark: Old Millhouse, Country Dirt Crossroads & Ancient Watchtower Ruins ──
   // Warm beaten-earth crossroads clearing (zero random city-brick island in the meadow!)
@@ -979,6 +883,45 @@ function buildMeadows(): ZoneBlueprint {
           x: 17,
           y: 8,
           reqLevel: 10,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_valenhold_1',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Heartland Trail Post I',
+          x: 15,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_valenhold_2',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Heartland Trail Post II',
+          x: 20,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'wayfare_valenhold_3',
+          kind: 'wayfaring_course',
+          tierId: 'wayfaring_course',
+          name: 'Heartland Trail Post III',
+          x: 17,
+          y: 13,
+          reqLevel: 1,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
@@ -1516,21 +1459,22 @@ function buildMirrorlake(): ZoneBlueprint {
   paintRect(tiles, 0, 1, 0, 21, 'water');
   paintRect(tiles, 0, 21, 25, 21, 'water');
 
-  // Intimate organic crescent alpine lake with sandy cove beach & grassy willow headlands
+  // Intimate organic crescent coastal harbor bay with sandy beach, willow headlands & western opening to Sapphire Strait
   paintRect(tiles, 3, 4, 21, 17, 'water');
+  // Open Sapphire Strait sea channel connecting Mirrorlake Harbor directly to the western sea (Starfall Isle crossing)
+  paintRect(tiles, 0, 13, 3, 15, 'water');
   paintRect(tiles, 3, 4, 5, 5, 'grass');
   tiles[6][3] = 'grass';
   paintRect(tiles, 19, 4, 21, 5, 'grass');
   tiles[6][21] = 'grass';
   paintRect(tiles, 3, 16, 6, 17, 'sand');
-  tiles[15][3] = 'sand';
   paintRect(tiles, 7, 17, 12, 18, 'sand');
   paintRect(tiles, 19, 16, 21, 17, 'grass');
   tiles[15][21] = 'grass';
-  paintRect(tiles, 11, 4, 14, 5, 'grass');
+  paintRect(tiles, 8, 4, 11, 5, 'grass');
 
-  // Natural gently winding lakeside walking trail from Valenhold Gate to Barnaby's Boathouse,
-  // East Pier, and curving smoothly around the cove (zero rigid 90° box-grid!)
+  // Natural gently winding lakeside walking trail from Valenhold West Gate to Barnaby's Boathouse,
+  // Mirrorlake Harbor Pier, and curving smoothly around the cove (zero rigid 90° box-grid!)
   paintWindingPath(tiles, [
     [31, 10],
     [27, 10],
@@ -1540,7 +1484,7 @@ function buildMirrorlake(): ZoneBlueprint {
     [23, 9],
     [23, 4],
     [18, 2],
-    [12, 3]
+    [9, 3]
   ], 1, 'path');
   paintWindingPath(tiles, [
     [23, 12],
@@ -1560,15 +1504,16 @@ function buildMirrorlake(): ZoneBlueprint {
   paintRect(tiles, 24, 5, 26, 6, 'wall');
   paintRect(tiles, 23, 7, 27, 8, 'path');
 
-  // Four handcrafted timber fishing piers extending cleanly into Mirrorlake
-  paintRect(tiles, 19, 10, 22, 11, 'bridge'); // East Main Pier (Rod Pool & Net Shoal)
-  paintRect(tiles, 12, 5, 13, 7, 'bridge'); // North Cove Pier (Fly Eddy & Harpoon Deep)
+  // Four handcrafted timber piers extending cleanly into Mirrorlake Bay
+  // Mirrorlake Harbor Pier (x=15..22, y=10..11) — Starfall Caravel moors broadside north in open water (x=14..19, y=7..9)!
+  paintRect(tiles, 15, 10, 22, 11, 'bridge'); // East Harbor & Fishing Pier (Caravel Landing, Rod Pool & Net Shoal)
+  paintRect(tiles, 9, 5, 10, 7, 'bridge'); // North Cove Pier (Fly Eddy & Harpoon Deep — clear of Caravel bowsprit)
   paintRect(tiles, 8, 15, 9, 17, 'bridge'); // South Lilypad & Starlight Pier
   paintRect(tiles, 3, 10, 5, 11, 'bridge'); // West Marsh Pier (Spear Dropoff)
   tiles[10][2] = 'path';
   tiles[11][2] = 'path';
 
-  // Open East portal gap returning to Valenhold Haven
+  // Open East portal gap returning directly to Valenhold Haven West Gate
   tiles[10][31] = 'path';
   tiles[11][31] = 'path';
 
@@ -1576,7 +1521,7 @@ function buildMirrorlake(): ZoneBlueprint {
     map: {
       id: 'mirrorlake',
       name: 'Mirrorlake Shores',
-      subtitle: "Peaceful Cove • Barnaby's Boathouse, 4 Fishing Piers & Lakeside Hearth",
+      subtitle: "Coastal Harbor & Cove • Caravel Pier, Barnaby's Boathouse & Fishing Piers",
       width: w,
       height: h,
       isSafeZone: true,
@@ -1592,7 +1537,7 @@ function buildMirrorlake(): ZoneBlueprint {
           y: 9,
           sprite: 'npc_angler',
           dialogue:
-            'Tight lines, traveler! Grab a stronger Fishing Pole or Net, cast off all four piers around the bay, and cook your catch at the lakeside hearth.'
+            'Tight lines, traveler! Just off the Starfall Caravel? Follow the road straight east into Valenhold Haven, or cast off all four piers around Mirrorlake Bay!'
         }
       ],
       resourceNodes: [
@@ -1627,8 +1572,8 @@ function buildMirrorlake(): ZoneBlueprint {
           kind: 'fishing_spot',
           tierId: 'fly_fish',
           name: 'Fly Eddy (Lv.10 • Fly)',
-          x: 14,
-          y: 7,
+          x: 8,
+          y: 6,
           reqLevel: 10,
           hp: 1,
           maxHp: 1,
@@ -1666,7 +1611,7 @@ function buildMirrorlake(): ZoneBlueprint {
           kind: 'fishing_spot',
           tierId: 'deep_fish',
           name: 'Harpoon Deep (Lv.45 • Harpoon)',
-          x: 12,
+          x: 9,
           y: 8,
           reqLevel: 45,
           hp: 1,
@@ -1743,7 +1688,7 @@ function buildMirrorlake(): ZoneBlueprint {
           id: 'portal_mirrorlake_town',
           x: 30,
           y: 10,
-          label: 'Valenhold Haven (Town)',
+          label: 'Valenhold Haven • West Gate',
           targetZoneId: 'valenhold',
           targetX: 2,
           targetY: 15,
@@ -6119,10 +6064,10 @@ function buildTutorialHarbor(): ZoneBlueprint {
           id: 'portal_tutorial_to_valenhold',
           x: 30,
           y: 14,
-          label: 'Valenhold Caravel',
-          targetZoneId: 'valenhold',
-          targetX: VALENHOLD_HARBOR_SPAWN.x,
-          targetY: VALENHOLD_HARBOR_SPAWN.y,
+          label: 'Mainland Caravel (Mirrorlake Harbor)',
+          targetZoneId: 'mirrorlake',
+          targetX: MIRRORLAKE_HARBOR_SPAWN.x,
+          targetY: MIRRORLAKE_HARBOR_SPAWN.y,
           rect: { minX: 28.9, maxX: 31.8, minY: 13.6, maxY: 15.2 },
           edge: 'east',
           style: 'boat'
@@ -6418,7 +6363,7 @@ function buildValenholdSanctuaryInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_sanctuary',
     'Sanctuary Apothecary',
-    'Peaceful Healing Hall • Restoration Basin, Herbal Mortar & Remedies',
+    'Herblore & Healing Hall • Alchemy Cauldron, Restoration Basin & Herbal Mortar',
     14,
     11,
     'stone',
@@ -6437,7 +6382,22 @@ function buildValenholdSanctuaryInterior(): ZoneBlueprint {
         y: 3,
         sprite: 'npc_healer',
         dialogue:
-          'Peace to you, traveler. Mind the mortar on the west counter—we press consecrated Sunleaf Oil here for travelers braving Briarwood.'
+          'Peace to you, traveler. Use our indoor Alchemy Cauldron ahead to brew potions & elixirs, and mind the west mortar where we press consecrated Sunleaf Oil.'
+      }
+    ],
+    [
+      {
+        id: 'cauldron_valenhold',
+        kind: 'cauldron',
+        tierId: 'cauldron',
+        name: 'Sanctuary Alchemy Cauldron',
+        x: 6,
+        y: 6,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
       }
     ]
   );
@@ -6603,7 +6563,7 @@ function buildValenholdWizardTowerInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_wizard_tower',
     "Archmage's Arcane Tower",
-    'Magical Tower Sanctum • Speak with Archmage Selene for Wizard Mastery',
+    'Arcane Sanctum • Arcane Enchanting Altar & Archmage Selene’s Study',
     14,
     12,
     'floor_sanctum',
@@ -6623,7 +6583,22 @@ function buildValenholdWizardTowerInterior(): ZoneBlueprint {
         y: 4,
         sprite: 'npc_instructor_wizard',
         dialogue:
-          'Welcome to my Arcane Tower! Train to Level 10 for 1st Job Wizard, then master Fire or Ice at Level 30!'
+          'Welcome to my Arcane Tower! Use our indoor Arcane Altar ahead to attune wards, scrolls & rune imbues, or speak with me for Wizard job mastery!'
+      }
+    ],
+    [
+      {
+        id: 'altar_valenhold',
+        kind: 'rune_altar',
+        tierId: 'rune_altar',
+        name: 'Arcane Enchanting Altar',
+        x: 6,
+        y: 7,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
       }
     ]
   );

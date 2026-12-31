@@ -339,12 +339,13 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     phaseOffsetMs: 4_800,
     schedule: 'day_and_dusk',
     stops: [
-      { x: 5.4, y: 27.8, dwellMs: 3200, dwellFacing: 'N', activity: 'carry_cargo' },
-      { x: 11.0, y: 27.8, dwellMs: 3000, dwellFacing: 'E', activity: 'carry_cargo' },
-      { x: 11.0, y: 23.4, dwellMs: 0 },
+      { x: 10.6, y: 27.4, dwellMs: 3200, dwellFacing: 'W', activity: 'carry_cargo' },
+      { x: 10.6, y: 23.4, dwellMs: 0 },
       { x: 17.6, y: 23.4, dwellMs: 2600, dwellFacing: 'N', activity: 'browse_shop' },
-      { x: 11.0, y: 23.4, dwellMs: 0 },
-      { x: 11.0, y: 27.8, dwellMs: 0 }
+      { x: 21.0, y: 23.4, dwellMs: 0 },
+      { x: 21.0, y: 27.0, dwellMs: 2600, dwellFacing: 'E', activity: 'carry_cargo' },
+      { x: 21.0, y: 23.4, dwellMs: 0 },
+      { x: 10.6, y: 23.4, dwellMs: 0 }
     ]
   },
   {
@@ -516,21 +517,20 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     ]
   },
   {
-    id: 'vh_civ_harbor_sailor',
+    id: 'vh_civ_homestead_tender',
     zoneId: 'valenhold',
     kind: 'civilian',
     classId: 'knight',
     equipped: TOWN_TUNIC_EQUIP,
-    cosmetics: { hairStyle: 'classic', hairColor: '#262833', cloakTint: '#2563eb' },
+    cosmetics: { hairStyle: 'classic', hairColor: '#262833', cloakTint: '#16a34a' },
     speedTilesPerSec: 1.12,
     phaseOffsetMs: 8_400,
     schedule: 'all_day',
     stops: [
-      { x: 4.4, y: 27.8, dwellMs: 4200, dwellFacing: 'N', activity: 'dock_work' },
-      { x: 8.6, y: 27.8, dwellMs: 3000, dwellFacing: 'N', activity: 'dock_work' },
-      { x: 11.0, y: 27.8, dwellMs: 0 },
-      { x: 11.0, y: 25.0, dwellMs: 3200, dwellFacing: 'W', activity: 'dock_work' },
-      { x: 11.0, y: 27.8, dwellMs: 0 }
+      { x: 10.6, y: 26.8, dwellMs: 3800, dwellFacing: 'W', activity: 'carry_cargo' },
+      { x: 10.6, y: 21.5, dwellMs: 0 },
+      { x: 6.4, y: 21.5, dwellMs: 3200, dwellFacing: 'N', activity: 'pet_groomer' },
+      { x: 10.6, y: 21.5, dwellMs: 0 }
     ]
   },
 
@@ -587,6 +587,23 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
       { x: 24.8, y: 12.4, dwellMs: 3400, dwellFacing: 'E', activity: 'chat_fountain' },
       { x: 27.6, y: 12.4, dwellMs: 3200, dwellFacing: 'S', activity: 'carry_cargo' },
       { x: 24.8, y: 12.4, dwellMs: 0 }
+    ]
+  },
+  {
+    id: 'ml_civ_harbor_sailor',
+    zoneId: 'mirrorlake',
+    kind: 'civilian',
+    classId: 'knight',
+    equipped: TOWN_TUNIC_EQUIP,
+    cosmetics: { hairStyle: 'classic', hairColor: '#262833', cloakTint: '#2563eb' },
+    speedTilesPerSec: 1.12,
+    phaseOffsetMs: 6_200,
+    schedule: 'all_day',
+    stops: [
+      { x: 15.8, y: 10.6, dwellMs: 4200, dwellFacing: 'N', activity: 'dock_work' },
+      { x: 19.6, y: 10.6, dwellMs: 3000, dwellFacing: 'N', activity: 'dock_work' },
+      { x: 21.8, y: 10.6, dwellMs: 2800, dwellFacing: 'E', activity: 'carry_cargo' },
+      { x: 19.6, y: 10.6, dwellMs: 0 }
     ]
   },
 

@@ -100,21 +100,41 @@ describe('Wave 3 — Mainland Navigation Compass, Tool-Style Fishing & Progressi
     expect(masterFoundryBeacon!.targetKind).toBe('anvil');
     expect(masterFoundryBeacon!.nodeId).toBe('anvil_valenhold_forge');
 
-    // 4. brew_elixir -> routes directly to Alchemy Cauldron in Valenhold
+    // 4. brew_elixir -> routes from outdoor Valenhold into Sanctuary Apothecary, and directly to Cauldron once inside
     const brewHero = makeMainlandHero('wizard', 'valenhold', 20, 20);
     brewHero.quests = { quest_herbalist_mortar: { status: 'in_progress', stage: 1, counters: {} } };
     brewHero.pinnedQuestId = 'quest_herbalist_mortar';
-    const cauldronBeacon = resolveActiveNavigationBeacon(brewHero, valenholdMap, valenholdSnap, null);
+    const sanctuaryPortalBeacon = resolveActiveNavigationBeacon(brewHero, valenholdMap, valenholdSnap, null);
+    expect(sanctuaryPortalBeacon).not.toBeNull();
+    expect(sanctuaryPortalBeacon!.targetKind).toBe('portal');
+    expect(sanctuaryPortalBeacon!.targetZoneId).toBe('valenhold_sanctuary');
+
+    const sanctuaryMap = INTERIOR_BLUEPRINTS.valenhold_sanctuary.map;
+    const sanctuarySnap = makeSnapshot(sanctuaryMap);
+    brewHero.zoneId = 'valenhold_sanctuary';
+    brewHero.x = 6;
+    brewHero.y = 8;
+    const cauldronBeacon = resolveActiveNavigationBeacon(brewHero, sanctuaryMap, sanctuarySnap, null);
     expect(cauldronBeacon).not.toBeNull();
     expect(cauldronBeacon!.targetKind).toBe('cauldron');
 
-    // 5. craft_rune -> routes directly to Valenhold Runic Altar when in town, and via portal from Ironpeak
+    // 5. craft_rune -> routes from outdoor Valenhold into Arcane Tower, directly to Arcane Altar once inside, and via portal from Ironpeak
     const runeHero = makeMainlandHero('wizard', 'valenhold', 20, 20);
     runeHero.quests = { quest_runic_attunement: { status: 'in_progress', stage: 1, counters: {} } };
     runeHero.pinnedQuestId = 'quest_runic_attunement';
-    const valenholdAltarBeacon = resolveActiveNavigationBeacon(runeHero, valenholdMap, valenholdSnap, null);
-    expect(valenholdAltarBeacon).not.toBeNull();
-    expect(valenholdAltarBeacon!.targetKind).toBe('rune_altar');
+    const towerPortalBeacon = resolveActiveNavigationBeacon(runeHero, valenholdMap, valenholdSnap, null);
+    expect(towerPortalBeacon).not.toBeNull();
+    expect(towerPortalBeacon!.targetKind).toBe('portal');
+    expect(towerPortalBeacon!.targetZoneId).toBe('valenhold_wizard_tower');
+
+    const towerMap = INTERIOR_BLUEPRINTS.valenhold_wizard_tower.map;
+    const towerSnap = makeSnapshot(towerMap);
+    runeHero.zoneId = 'valenhold_wizard_tower';
+    runeHero.x = 6;
+    runeHero.y = 9;
+    const towerAltarBeacon = resolveActiveNavigationBeacon(runeHero, towerMap, towerSnap, null);
+    expect(towerAltarBeacon).not.toBeNull();
+    expect(towerAltarBeacon!.targetKind).toBe('rune_altar');
 
     runeHero.zoneId = 'ironpeak';
     const runePortalBeacon = resolveActiveNavigationBeacon(runeHero, ironpeakMap, ironpeakSnap, null);

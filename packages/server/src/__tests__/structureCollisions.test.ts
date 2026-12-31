@@ -39,8 +39,8 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
       expect(isBoxWalkable(valenhold, centerX, centerY), `Hero walked through ${kind} at (${prop!.x}, ${prop!.y})`).toBe(false);
     }
 
-    // Consecutive fence segments (x=6.0, x=7.0, y=8.4) seal seamlessly with zero gap between posts!
-    expect(isBoxWalkable(valenhold, 6.5, 8.4 - 0.1)).toBe(false);
+    // Consecutive SW Homestead Quarter fence segments (x=4.0, x=5.0, y=23.0) seal seamlessly with zero gap between posts!
+    expect(isBoxWalkable(valenhold, 4.5, 23.0 - 0.1)).toBe(false);
 
     // Wildflowers and ferns remain 100% walkable!
     const flower = props.find((p) => p.kind === 'flowers_gold')!;
@@ -95,10 +95,10 @@ describe('Solid Structure, Prop & Multi-Tile Workstation Collisions', () => {
     expect(isBoxWalkable(bank, 5.0, 4.9)).toBe(false);
     expect(isBoxWalkable(bank, 10.0, 4.9)).toBe(false);
 
-    // Continuous movement stops cleanly before a Valenhold fence instead of crossing it
+    // Continuous movement stops cleanly before Valenhold's SW Homestead Quarter fence rail (y=23.0) instead of crossing it
     const valenhold = OVERWORLD_BLUEPRINTS.valenhold.map;
-    const moved = moveContinuous(valenhold, 6.5, 9.2, 0, -1, 1.0, 3.0);
-    expect(moved.y).toBeGreaterThan(8.25);
+    const moved = moveContinuous(valenhold, 5.0, 23.8, 0, -1, 1.0, 3.0);
+    expect(moved.y).toBeGreaterThan(22.85);
 
     // BFS pathfinding routes around solid structures rather than stepping through them
     const path = findPath(valenhold, 6, 9, 6, 7);

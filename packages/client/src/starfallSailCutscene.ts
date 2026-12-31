@@ -121,21 +121,21 @@ export function buildStarfallSailBeat(
         stepLabel: '2 / 3',
         body:
           replyChoice === 'grateful'
-            ? `Hah—good heart on you, ${heroName}! I'll pass your thanks back to Lyra and Maren next tide. Look east through the mist: Valenhold Haven, capital of the Heartland Valleys! ${getClassDestinationLine(player.classId)}`
-            : `That's the fire! Look east past the lighthouse beacon: Valenhold Haven, crown of the Heartland Valleys! ${getClassDestinationLine(player.classId)}`,
-        buttonLabel: 'Approach Valenhold Harbor →'
+            ? `Hah—good heart on you, ${heroName}! I'll pass your thanks back to Lyra and Maren next tide. Look east through the mist: Mirrorlake Bay — and beyond the harbor road, the stone battlements of Valenhold Haven! ${getClassDestinationLine(player.classId)}`
+            : `That's the fire! Look east past the lighthouse beacon: Mirrorlake Bay — and just inland, the stone towers of Valenhold Haven, crown of the Heartland Valleys! ${getClassDestinationLine(player.classId)}`,
+        buttonLabel: 'Approach Mirrorlake Harbor →'
       };
 
     case 'act3_valenhold_dock':
       return {
         id: 'act3_valenhold_dock',
         sceneMode: 'arrive',
-        sceneBadge: 'Act III • Valenhold Harbor Dock',
+        sceneBadge: 'Act III • Mirrorlake Harbor Pier',
         speakerName: 'Harbormaster Voss',
         speakerRole: 'Master of the Valenhold Caravel',
         stepLabel: '3 / 3',
-        body: `Easy on the rudder... mooring lines fast to the harbor bollards! Past the Harbor Quay Arch you'll find the Royal Bank, Grand Exchange, Orin's Forge, and Quartermaster Bram waiting to sign your mainland charter. Step ashore, ${heroName}—Lutik is yours!`,
-        buttonLabel: 'Step Ashore in Valenhold →'
+        body: `Easy on the rudder... mooring lines fast to Mirrorlake Pier! Follow the harbor road straight east through the West Gate to reach Valenhold Haven — the Royal Bank, Grand Exchange, Orin's Forge, and Quartermaster Bram await inside the castle walls. Step ashore, ${heroName}—Lutik is yours!`,
+        buttonLabel: 'Step Ashore at Mirrorlake Harbor →'
       };
   }
 }

@@ -4669,7 +4669,9 @@ network.subscribe((msg: ServerMessage) => {
     case 'zone_change': {
       const prevZoneId = currentMap?.id ?? selfPlayer?.zoneId ?? null;
       const sailedFromTutorial =
-        isTutorialZoneId(prevZoneId) && msg.map.id === 'valenhold';
+        isTutorialZoneId(prevZoneId) &&
+        (msg.map.id === 'mirrorlake' || msg.map.id === 'valenhold') &&
+        !msg.player.tutorial?.skipped;
       cancelAutoApproach(false);
       bufferedSpell = null;
       skillingUi.hideFishing();

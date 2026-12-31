@@ -99,13 +99,14 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(isPointInPortal(21.0, 4.35, hallDoor)).toBe(true); // Stepping on doorstep triggers door!
     expect(isPointInPortal(21.0, 6.0, hallDoor)).toBe(false); // Exit landing stays safely outside door!
 
-    // 1-tile Valenhold fishing jetty (bridge at (9, 25) surrounded by water) remains 100% walkable!
-    const foot = getPlayerFootBox(9, 25);
-    expect(foot.minX).toBeGreaterThan(9);
-    expect(foot.maxX).toBeLessThan(10);
-    expect(foot.minY).toBeGreaterThan(25);
-    expect(foot.maxY).toBeLessThan(26);
-    expect(isBoxWalkable(vh, 9, 25)).toBe(true);
+    // Mirrorlake Harbor Pier (bridge tiles surrounded by water) remains 100% walkable!
+    const ml = getZoneBlueprintById('mirrorlake')!.map;
+    const foot = getPlayerFootBox(17, 10);
+    expect(foot.minX).toBeGreaterThan(17);
+    expect(foot.maxX).toBeLessThan(18);
+    expect(foot.minY).toBeGreaterThan(10);
+    expect(foot.maxY).toBeLessThan(11);
+    expect(isBoxWalkable(ml, 17, 10)).toBe(true);
   });
 
   it('gives harvestable trees, ore rocks, rune spires, altars, anvils, cauldrons & campfires solid foot colliders with zero map overlaps', () => {
@@ -127,10 +128,12 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(isBoxWalkable(quarry, anvil.x, anvil.y)).toBe(false);
     expect(isBoxWalkable(quarry, spire.x, spire.y)).toBe(false);
 
+    // Every Valenhold crafting station lives cleanly indoors (Sanctuary Apothecary, Arcane Tower & Tavern/Bakery!)
     const vh = getZoneBlueprintById('valenhold')!.map;
-    const cauldron = (vh.resourceNodes ?? []).find((n) => n.kind === 'cauldron')!;
-    const altar = (vh.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
-    const campfire = (vh.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    expect((vh.resourceNodes ?? []).some((n) => n.kind === 'cauldron' || n.kind === 'rune_altar' || n.kind === 'campfire')).toBe(false);
+    const cauldron = (INTERIOR_BLUEPRINTS.valenhold_sanctuary.map.resourceNodes ?? []).find((n) => n.kind === 'cauldron')!;
+    const altar = (INTERIOR_BLUEPRINTS.valenhold_wizard_tower.map.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
+    const campfire = (INTERIOR_BLUEPRINTS.valenhold_bakery.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
     const herb = (vh.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
     expect(getResourceNodeCollider(cauldron)).not.toBeNull();
     expect(getResourceNodeCollider(altar)).not.toBeNull();
@@ -165,11 +168,12 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
       createItemInstance('rune_essence', { id: 'test_ess', quantity: 4 })
     );
 
-    // Test Valenhold Campfire Cooking live animation + station pill label
-    const vhMap = getZoneBlueprintById('valenhold')!.map;
-    const campfire = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
-    hero.x = campfire.x - 1;
-    hero.y = campfire.y;
+    // Test indoor Hilda's Bakery Cooking live animation + station pill label
+    const bakeryMap = INTERIOR_BLUEPRINTS.valenhold_bakery.map;
+    const campfire = (bakeryMap.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'valenhold_bakery';
+    hero.x = campfire.x;
+    hero.y = campfire.y + 1;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch' }, 1000);
     expect(hero.activeSkill).toBe('cooking');
     expect(hero.skillAnimVariant).toBe('cook');
@@ -178,6 +182,8 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(hero.skillActivityIcon).toBe('grilled_perch');
 
     // Test Valenhold Herb Foraging multi-step live gathering session
+    const vhMap = getZoneBlueprintById('valenhold')!.map;
+    hero.zoneId = 'valenhold';
     const herb = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
     hero.x = herb.x - 1;
     hero.y = herb.y;
@@ -189,10 +195,12 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(herbMsg && herbMsg.type === 'woodcut_state' && herbMsg.session?.mode).toBe('herblore');
     expect(herbMsg && herbMsg.type === 'woodcut_state' && (herbMsg.session?.maxHp ?? 0)).toBeGreaterThanOrEqual(2);
 
-    // Test Valenhold Runic Altar Imbuing live animation + station pill label
-    const altar = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
-    hero.x = altar.x - 1;
-    hero.y = altar.y;
+    // Test indoor Archmage's Arcane Tower Altar Imbuing live animation + station pill label
+    const towerMap = INTERIOR_BLUEPRINTS.valenhold_wizard_tower.map;
+    const altar = (towerMap.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
+    hero.zoneId = 'valenhold_wizard_tower';
+    hero.x = altar.x;
+    hero.y = altar.y + 1;
     world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune' }, 3000);
     expect(hero.activeSkill).toBe('runecrafting');
     expect(hero.skillAnimVariant).toBe('imbue');

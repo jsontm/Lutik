@@ -251,9 +251,10 @@ describe('Weapon Archetypes, Ability Weapon Gating & Unarmed Punch', () => {
       makeItem('mithril_pickaxe')
     );
 
-    // 1. Fishing from Bag at Valenhold pond -> draws riverwood_rod from bag while iron_runeblade stays equipped!
-    player.x = 10;
-    player.y = 25;
+    // 1. Fishing from Bag at Valenhold Castle Park Pond -> draws riverwood_rod from bag while iron_runeblade stays equipped!
+    const vhPond = (getZoneBlueprintById('valenhold')!.map.resourceNodes ?? []).find((n) => n.id === 'fish_valenhold_pond')!;
+    player.x = vhPond.x;
+    player.y = vhPond.y - 1;
     inbox.length = 0;
     world.handleMessage(player.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, 1000);
     const fishStart = inbox.find((m): m is Extract<ServerMessage, { type: 'fishing_start' }> => m.type === 'fishing_start');

@@ -80,7 +80,9 @@ export function resolveKitchenStationTheme(
 export function resolveCauldronStationTheme(zoneId: string, nodeId: string): CauldronStationTheme {
   if (zoneId.startsWith('guild_hall') || nodeId.endsWith('_cauldron')) return 'guild_cauldron';
   if (zoneId === 'sunscorched_dunes' || nodeId === 'cauldron_dunes') return 'dunes_cauldron';
-  if (zoneId === 'valenhold' || nodeId === 'cauldron_valenhold') return 'valenhold_cauldron';
+  if (zoneId === 'valenhold' || zoneId === 'valenhold_sanctuary' || nodeId === 'cauldron_valenhold') {
+    return 'valenhold_cauldron';
+  }
   return 'starfall_cauldron';
 }
 
@@ -88,7 +90,9 @@ export function resolveRuneAltarStationTheme(zoneId: string, nodeId: string): Ru
   if (zoneId.startsWith('guild_hall') || nodeId.endsWith('_altar')) return 'guild_altar';
   if (zoneId === 'sunscorched_dunes' || nodeId === 'altar_dunes') return 'dunes_altar';
   if (zoneId === 'frostpeak_summit' || nodeId === 'altar_frostpeak') return 'frostpeak_altar';
-  if (zoneId === 'valenhold' || nodeId === 'altar_valenhold') return 'valenhold_altar';
+  if (zoneId === 'valenhold' || zoneId === 'valenhold_wizard_tower' || nodeId === 'altar_valenhold') {
+    return 'valenhold_altar';
+  }
   return 'starfall_altar';
 }
 

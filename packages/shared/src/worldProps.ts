@@ -117,100 +117,28 @@ export interface WorldPropRect {
 }
 
 /**
- * Spacious village props framing Grand Valenhold Haven's 11 buildings, Fountain Plaza,
- * Royal Bank Square, Pet Sanctuary, Grand Library, Lakeside Park, Sparring Yard,
- * Arcane Spire, Knight's Fortress & Archery Range.
+ * Spacious, breathable village props framing landlocked Valenhold Haven's 12 buildings,
+ * Fountain Plaza, Royal Bank Square, indoor Guild Workshops, SW Homestead Quarter & Castle Park Pond.
  * Shared across server and client so collisions match rendered structures 1:1.
  */
 export const VALENHOLD_PROPS: WorldPropPlacement[] = [
-  // Wrought-iron capital street lamps, limestone planters & oak benches framing Grand Cobblestone Plaza
+  // Central Cobblestone Fountain Plaza — 4 corner wrought-iron street lamps & 2 welcoming oak benches
   { kind: 'street_lamp', x: 18.0, y: 12.6 },
   { kind: 'street_lamp', x: 25.0, y: 12.6 },
   { kind: 'street_lamp', x: 17.0, y: 18.2 },
   { kind: 'street_lamp', x: 25.0, y: 18.4 },
-  { kind: 'flower_planter', x: 19.2, y: 12.4 },
-  { kind: 'flower_planter', x: 23.8, y: 12.4 },
-  { kind: 'flower_planter', x: 16.4, y: 19.2 },
-  { kind: 'flower_planter', x: 23.8, y: 18.6 },
   { kind: 'town_bench', x: 18.1, y: 14.2 },
   { kind: 'town_bench', x: 25.0, y: 16.8 },
+
   // Capital avenue street lamps lining West, East, and South Stone Boulevards
   { kind: 'street_lamp', x: 3.1, y: 14.1 },
   { kind: 'street_lamp', x: 12.8, y: 14.1 },
   { kind: 'street_lamp', x: 31.4, y: 14.1 },
   { kind: 'street_lamp', x: 39.6, y: 14.1 },
-  { kind: 'street_lamp', x: 19.5, y: 26.2 },
   { kind: 'street_lamp', x: 20.1, y: 29.0 },
-  // Grand carved limestone Valenhold gateway framing the fenced North Guild Hall courtyard avenue (centered dead-on x=21..22 stone road)
-  { kind: 'town_stone_arch', x: 21.5, y: 10.95, spanTiles: 3.36 },
-  // Royal Bank grand marble forecourt torches, planters, heraldic banners & treasury chests
-  { kind: 'brazier', x: 6.1, y: 12.1 },
-  { kind: 'brazier', x: 11.9, y: 12.1 },
-  { kind: 'flower_planter', x: 5.2, y: 13.8 },
-  { kind: 'flower_planter', x: 12.8, y: 13.8 },
-  { kind: 'shield_banner', x: 6.3, y: 10.6 },
-  { kind: 'shield_banner', x: 12.05, y: 10.6 },
-  { kind: 'coin_chest', x: 5.3, y: 12.3 },
-  { kind: 'coin_chest', x: 12.6, y: 12.3 },
-  // Orin's Forge Courtyard — blazing outdoor foundry equipment (quench trough, grindstone, coal bin, ingots, barrels & weapon rack!)
-  { kind: 'brazier', x: 12.2, y: 5.7 },
-  { kind: 'brazier', x: 16.05, y: 5.7 },
-  { kind: 'quench_trough', x: 11.4, y: 7.0 },
-  { kind: 'grindstone', x: 11.4, y: 8.2 },
-  { kind: 'barrel_cluster', x: 11.4, y: 9.0 },
-  { kind: 'coal_bin', x: 16.4, y: 7.0 },
-  { kind: 'ingot_stack', x: 16.4, y: 8.2 },
-  { kind: 'weapon_rack', x: 16.4, y: 5.0 },
-  // Adventurers' Hall & Sanctuary Apothecary courtyard details
-  { kind: 'brazier', x: 19.2, y: 4.8 },
-  { kind: 'brazier', x: 23.8, y: 4.8 },
-  { kind: 'shield_banner', x: 19.3, y: 3.6 },
-  { kind: 'shield_banner', x: 23.6, y: 3.6 },
-  { kind: 'brazier', x: 27.2, y: 5.7 },
-  { kind: 'brazier', x: 31.05, y: 5.7 },
-  { kind: 'herb_shelf', x: 27.2, y: 7.3 },
-  { kind: 'flower_planter', x: 27.2, y: 8.6 },
-  // Archmage Selene's Magical Tower glowing sapphire crystal obelisks
-  { kind: 'arcane_crystal', x: 36.1, y: 5.1 },
-  { kind: 'arcane_crystal', x: 40.0, y: 5.1 },
-  // Valenhold Pet Sanctuary welcoming courtyard braziers & trough barrels
-  { kind: 'brazier', x: 4.2, y: 20.9 },
-  { kind: 'brazier', x: 8.05, y: 20.9 },
-  { kind: 'barrel_cluster', x: 4.2, y: 22.0 },
-  // Bram's Provisioner Market Square stalls, Mira's Boutique planters, Grand Exchange market stall & Grand Library scholar bench
-  { kind: 'brazier', x: 26.2, y: 20.8 },
-  { kind: 'brazier', x: 30.8, y: 20.8 },
-  { kind: 'market_stall', x: 26.2, y: 23.0 },
-  { kind: 'barrel_cluster', x: 30.8, y: 23.2 },
-  { kind: 'street_lamp', x: 12.2, y: 22.8 },
-  { kind: 'flower_planter', x: 16.0, y: 22.8 },
-  { kind: 'market_stall', x: 25.4, y: 24.4 },
-  { kind: 'coin_chest', x: 22.2, y: 27.2 },
-  { kind: 'street_lamp', x: 27.2, y: 27.8 },
-  { kind: 'street_lamp', x: 31.0, y: 27.8 },
-  { kind: 'town_bench', x: 27.2, y: 29.0 },
-  // Knight's Tiny Fortress gate braziers, heraldic banners & Archery Tower outdoor targets + braziers
-  { kind: 'brazier', x: 33.2, y: 21.0 },
-  { kind: 'brazier', x: 38.0, y: 21.0 },
-  { kind: 'shield_banner', x: 33.4, y: 19.6 },
-  { kind: 'shield_banner', x: 38.05, y: 19.6 },
-  { kind: 'archery_target', x: 35.3, y: 27.0 },
-  { kind: 'archery_target', x: 36.6, y: 27.0 },
-  { kind: 'brazier', x: 40.9, y: 27.0 },
-  { kind: 'brazier', x: 36.1, y: 8.1 },
-  // Valenhold Southwest Harbor Quay — grand 4-tile arrival archway seated flush from seawall curb to park fence!
-  { kind: 'harbor_pier_arch', x: 11.5, y: 25.65, spanTiles: 4.0 },
-  { kind: 'street_lamp', x: 10.2, y: 27.2 },
-  { kind: 'street_lamp', x: 10.2, y: 29.8 },
-  { kind: 'market_stall', x: 12.6, y: 27.5 },
-  { kind: 'supply_crates', x: 10.6, y: 29.5 },
-  { kind: 'barrel_cluster', x: 12.7, y: 29.4 },
-  { kind: 'flower_planter', x: 13.9, y: 26.0 },
-  { kind: 'town_bench', x: 13.9, y: 27.6 },
 
-  // Civic park railings framing manicured town lawns, sparring ring, harbor park & gardens
-  { kind: 'fence_h', x: 6.0, y: 8.4 },
-  { kind: 'fence_h', x: 7.0, y: 8.4 },
+  // Grand carved limestone Valenhold gateway framing the fenced North Guild Hall avenue (centered flush on x=21..22 stone road)
+  { kind: 'town_stone_arch', x: 21.5, y: 10.95, spanTiles: 3.36 },
   { kind: 'fence_h', x: 16.5, y: 10.97 },
   { kind: 'fence_h', x: 17.5, y: 10.97 },
   { kind: 'fence_h', x: 18.5, y: 10.97 },
@@ -218,46 +146,84 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'fence_h', x: 23.5, y: 10.97 },
   { kind: 'fence_h', x: 24.5, y: 10.97 },
   { kind: 'fence_h', x: 25.5, y: 10.97 },
-  { kind: 'fence_h', x: 11.0, y: 20.0 },
-  { kind: 'fence_h', x: 12.0, y: 20.0 },
-  { kind: 'fence_h', x: 13.82, y: 25.67 },
-  { kind: 'fence_h', x: 14.82, y: 25.67 },
-  { kind: 'fence_h', x: 18.0, y: 25.67 },
-  { kind: 'fence_h', x: 19.0, y: 25.67 },
+
+  // Royal Bank grand marble forecourt torches, heraldic banners & entrance planters
+  { kind: 'brazier', x: 6.1, y: 12.1 },
+  { kind: 'brazier', x: 11.9, y: 12.1 },
+  { kind: 'flower_planter', x: 5.2, y: 13.8 },
+  { kind: 'flower_planter', x: 12.8, y: 13.8 },
+  { kind: 'shield_banner', x: 6.3, y: 10.6 },
+  { kind: 'shield_banner', x: 12.05, y: 10.6 },
+
+  // Orin's Forge Courtyard — clean entrance braziers + quench trough & coal bin (foundry anvil & benches live indoors!)
+  { kind: 'brazier', x: 12.2, y: 5.7 },
+  { kind: 'brazier', x: 16.05, y: 5.7 },
+  { kind: 'quench_trough', x: 11.4, y: 7.0 },
+  { kind: 'coal_bin', x: 16.4, y: 7.0 },
+
+  // Adventurers' Hall & Sanctuary Apothecary courtyards (Tavern Kitchen & Alchemy Cauldron live indoors!)
+  { kind: 'brazier', x: 19.2, y: 4.8 },
+  { kind: 'brazier', x: 23.8, y: 4.8 },
+  { kind: 'shield_banner', x: 19.3, y: 3.6 },
+  { kind: 'shield_banner', x: 23.6, y: 3.6 },
+  { kind: 'brazier', x: 27.2, y: 5.7 },
+  { kind: 'brazier', x: 31.05, y: 5.7 },
+
+  // Archmage Selene's Arcane Tower glowing sapphire crystal obelisks (Arcane Altar lives indoors!)
+  { kind: 'arcane_crystal', x: 36.1, y: 5.1 },
+  { kind: 'arcane_crystal', x: 40.0, y: 5.1 },
+
+  // Valenhold Pet Sanctuary welcoming courtyard braziers
+  { kind: 'brazier', x: 4.2, y: 20.9 },
+  { kind: 'brazier', x: 8.05, y: 20.9 },
+
+  // Bram's Provisioner Shop, Mira's Boutique, Grand Exchange & Grand Library (clean minimal market framing)
+  { kind: 'brazier', x: 26.2, y: 20.8 },
+  { kind: 'brazier', x: 30.8, y: 20.8 },
+  { kind: 'market_stall', x: 26.2, y: 23.0 },
+  { kind: 'street_lamp', x: 12.2, y: 22.8 },
+  { kind: 'market_stall', x: 25.4, y: 24.4 },
+  { kind: 'street_lamp', x: 27.2, y: 27.8 },
+  { kind: 'town_bench', x: 27.2, y: 29.0 },
+
+  // Knight's Fortress gate braziers/banners & Ranger's Archery Range outdoor targets (Fletching Bench lives indoors!)
+  { kind: 'brazier', x: 33.2, y: 21.0 },
+  { kind: 'brazier', x: 38.0, y: 21.0 },
+  { kind: 'shield_banner', x: 33.4, y: 19.6 },
+  { kind: 'shield_banner', x: 38.05, y: 19.6 },
+  { kind: 'archery_target', x: 35.3, y: 27.0 },
+  { kind: 'archery_target', x: 36.6, y: 27.0 },
+
+  // Dedicated SW Homestead Quarter (Farming Plots + Ranching Pastures together, cleanly fenced off from downtown!)
+  { kind: 'fence_h', x: 2.0, y: 23.0 },
   { kind: 'fence_h', x: 3.0, y: 23.0 },
   { kind: 'fence_h', x: 4.0, y: 23.0 },
-  { kind: 'fence_h', x: 32.0, y: 13.6 },
-  { kind: 'fence_h', x: 33.0, y: 13.6 },
-  { kind: 'fence_h', x: 37.0, y: 13.6 },
-  { kind: 'fence_h', x: 38.0, y: 13.6 },
+  { kind: 'fence_h', x: 5.0, y: 23.0 },
+  { kind: 'fence_h', x: 6.0, y: 23.0 },
+  { kind: 'fence_h', x: 7.0, y: 23.0 },
+  { kind: 'fence_h', x: 8.0, y: 23.0 },
+  { kind: 'fence_post', x: 9.3, y: 25.0 },
+  { kind: 'fence_post', x: 9.3, y: 28.0 },
+  { kind: 'waymarker', x: 9.4, y: 24.1 },
+  { kind: 'street_lamp', x: 11.9, y: 25.3 },
+  { kind: 'supply_crates', x: 1.5, y: 26.2 },
+  { kind: 'barrel_cluster', x: 1.5, y: 27.4 },
 
-  // Ancient tree stumps & mossy garden boulders (all cleanly tucked inside grassy lawns)
+  // Peaceful Inland Castle Park Pond (south-central park lawn; north shore at x=15,y=26 stays wide open for anglers!)
+  { kind: 'town_bench', x: 18.6, y: 27.6 },
+
+  // Light perimeter garden boulders, park stump & ground-layer wildflowers (zero lawn clutter!)
   { kind: 'stump', x: 3.1, y: 7.4 },
-  { kind: 'stump', x: 18.2, y: 9.2 },
-  { kind: 'stump', x: 32.4, y: 25.4 },
-  { kind: 'stump', x: 9.2, y: 19.6 },
   { kind: 'rock', x: 6.1, y: 4.2 },
-  { kind: 'rock', x: 9.2, y: 6.3 },
-  { kind: 'rock', x: 2.2, y: 16.5 },
   { kind: 'rock', x: 41.2, y: 6.2 },
-  { kind: 'rock', x: 25.8, y: 11.4 },
-
-  // Curated park wildflower beds & woodland ferns along grassy lawns (ground layer — walkable!)
   { kind: 'flowers_gold', x: 6.2, y: 6.8, groundLayer: true },
-  { kind: 'flowers_red', x: 8.6, y: 4.6, groundLayer: true },
-  { kind: 'flowers_gold', x: 16.8, y: 4.8, groundLayer: true },
   { kind: 'flowers_red', x: 26.4, y: 5.0, groundLayer: true },
   { kind: 'flowers_blue', x: 31.8, y: 5.2, groundLayer: true },
   { kind: 'flowers_gold', x: 4.4, y: 18.3, groundLayer: true },
-  { kind: 'flowers_blue', x: 8.5, y: 18.4, groundLayer: true },
-  { kind: 'flowers_red', x: 17.6, y: 26.4, groundLayer: true },
+  { kind: 'flowers_red', x: 18.2, y: 26.4, groundLayer: true },
   { kind: 'flowers_gold', x: 35.2, y: 29.6, groundLayer: true },
   { kind: 'fern', x: 3.2, y: 12.8, groundLayer: true },
-  { kind: 'fern', x: 11.2, y: 4.4, groundLayer: true },
-  { kind: 'fern', x: 25.2, y: 4.4, groundLayer: true },
-  { kind: 'fern', x: 36.1, y: 3.2, groundLayer: true },
-  { kind: 'fern', x: 18.6, y: 28.4, groundLayer: true },
-  { kind: 'fern', x: 33.4, y: 28.4, groundLayer: true }
+  { kind: 'fern', x: 12.8, y: 28.8, groundLayer: true }
 ];
 
 /**
@@ -693,11 +659,15 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 10.4, y: 9.2 }
   ],
   mirrorlake: [
-    // Warm dockside street lamps & stacked bait barrel clusters framing Barnaby's Boathouse porch (32x22 cove)
+    // Warm dockside street lamps & stacked bait barrel clusters framing Barnaby's Boathouse porch (32x22 coastal harbor cove)
     { kind: 'street_lamp', x: 23.2, y: 7.2 },
     { kind: 'street_lamp', x: 27.2, y: 7.2 },
     { kind: 'barrel_cluster', x: 23.0, y: 5.8 },
     { kind: 'barrel_cluster', x: 27.2, y: 5.8 },
+    // Mirrorlake Harbor Pier landing cargo crates & lanterns framing the eastbound King's Road to Valenhold West Gate
+    { kind: 'street_lamp', x: 22.8, y: 9.2 },
+    { kind: 'street_lamp', x: 22.8, y: 12.2 },
+    { kind: 'supply_crates', x: 26.4, y: 9.2 },
     // Lakeside Hearth angler's bench & cozy timber rail
     { kind: 'brazier', x: 25.2, y: 13.2 },
     { kind: 'brazier', x: 29.0, y: 13.2 },
@@ -708,7 +678,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'waymarker', x: 28.0, y: 9.2 },
     { kind: 'brazier', x: 29.6, y: 12.2 },
     { kind: 'stump', x: 24.2, y: 2.2 },
-    { kind: 'stump', x: 10.2, y: 2.2 },
+    { kind: 'stump', x: 7.2, y: 2.2 },
     { kind: 'rock', x: 2.0, y: 3.2 },
     { kind: 'rock', x: 9.2, y: 1.4 },
     { kind: 'rock', x: 26.8, y: 19.2 },
@@ -717,7 +687,7 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'flowers_gold', x: 28.2, y: 6.8, groundLayer: true },
     { kind: 'flowers_red', x: 24.2, y: 17.2, groundLayer: true },
     { kind: 'flowers_blue', x: 16.5, y: 19.2, groundLayer: true },
-    { kind: 'flowers_gold', x: 11.6, y: 4.4, groundLayer: true },
+    { kind: 'flowers_gold', x: 8.6, y: 4.4, groundLayer: true },
     { kind: 'flowers_blue', x: 5.1, y: 4.8, groundLayer: true },
     { kind: 'fern', x: 2.0, y: 12.5, groundLayer: true },
     { kind: 'fern', x: 10.5, y: 17.4, groundLayer: true },
@@ -781,6 +751,8 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'ore_minecart', x: 9.0, y: 4.6 },
     { kind: 'coal_bin', x: 3.6, y: 5.6 },
     { kind: 'barrel_cluster', x: 9.2, y: 6.2 },
+    // Heartland Runner's Trail (Lv.1 3-Post Wayfaring Circuit) trailhead signpost just north of King's Road
+    { kind: 'waymarker', x: 13.6, y: 16.6 },
     // Old Mill Crossroads Plaza lanterns, hunter tent, waymarker & barrels (28..35, 20..25)
     { kind: 'brazier', x: 28.2, y: 24.4 },
     { kind: 'brazier', x: 35.0, y: 24.4 },

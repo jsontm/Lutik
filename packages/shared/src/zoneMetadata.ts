@@ -37,13 +37,18 @@ export function isTutorialZoneId(zoneId: string | undefined | null): boolean {
   return Boolean(zoneId && TUTORIAL_ZONE_IDS.has(zoneId));
 }
 export const PLAYER_SPEED_TILES_PER_SEC = 1.78;
-export const VALENHOLD_HARBOR_SPAWN = { x: 7, y: 28 } as const;
+/** Mainland arrival pier in Mirrorlake Shores where the Starfall Caravel moors beside the eastbound road to Valenhold. */
+export const MIRRORLAKE_HARBOR_SPAWN = { x: 17, y: 10 } as const;
+/** Central Fountain Plaza spawn inside landlocked Valenhold Haven. */
+export const VALENHOLD_PLAZA_SPAWN = { x: 22, y: 17 } as const;
+/** @deprecated Use MIRRORLAKE_HARBOR_SPAWN (Starfall Caravel now arrives at coastal Mirrorlake Harbor Pier). */
+export const VALENHOLD_HARBOR_SPAWN = MIRRORLAKE_HARBOR_SPAWN;
 
 export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   valenhold: {
     id: 'valenhold',
     name: 'Valenhold Haven',
-    subtitle: 'Grand Capital • Royal Bank, Forge, Pet Sanctuary, Library & Class Halls',
+    subtitle: 'Landlocked Walled Capital • Indoor Workshops, Royal Bank & SW Homestead Quarter',
     isSafeZone: true,
     isInterior: false,
     npcs: [
@@ -59,7 +64,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   mirrorlake: {
     id: 'mirrorlake',
     name: 'Mirrorlake Shores',
-    subtitle: "Peaceful Cove • Barnaby's Boathouse, 4 Fishing Piers & Lakeside Hearth",
+    subtitle: "Coastal Harbor & Cove • Caravel Pier, Barnaby's Boathouse & Fishing Piers",
     isSafeZone: true,
     isInterior: false,
     npcs: [
@@ -294,7 +299,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   valenhold_sanctuary: {
     id: 'valenhold_sanctuary',
     name: 'Sanctuary Apothecary',
-    subtitle: 'Peaceful Healing Hall • Restoration Basin, Herbal Mortar & Remedies',
+    subtitle: 'Herblore & Healing Hall • Alchemy Cauldron, Restoration Basin & Herbal Mortar',
     isSafeZone: true,
     isInterior: true,
     npcs: [{ id: 'npc_herbalist_maren', name: 'Herbalist Maren', role: 'explorer' }]
@@ -302,7 +307,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   valenhold_shop: {
     id: 'valenhold_shop',
     name: "Bram's Provisioner Store",
-    subtitle: 'General Store Interior • Potions, Scrolls & Adventuring Supplies',
+    subtitle: 'General Store & Workshop • Jeweler Crafting Bench, Potions & Supplies',
     isSafeZone: true,
     isInterior: true,
     npcs: [{ id: 'npc_shop_pippa', name: 'Clerk Pippa', role: 'merchant' }]
@@ -342,7 +347,7 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   valenhold_wizard_tower: {
     id: 'valenhold_wizard_tower',
     name: "Archmage's Arcane Tower",
-    subtitle: 'Magical Tower Sanctum • Speak with Archmage Selene for Wizard Mastery',
+    subtitle: 'Arcane Sanctum • Arcane Enchanting Altar & Archmage Selene’s Study',
     isSafeZone: true,
     isInterior: true,
     npcs: [{ id: 'npc_instructor_wizard', name: 'Archmage Selene (Wizard Master)', role: 'job_instructor' }]

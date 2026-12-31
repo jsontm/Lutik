@@ -994,7 +994,20 @@ export function resolveActiveNavigationBeacon(
             nodeId: bestStation.id
           };
         }
-        const homeZone = stationKind === 'anvil' ? 'valenhold_forge' : 'valenhold';
+        const homeZone =
+          stationKind === 'anvil'
+            ? 'valenhold_forge'
+            : stationKind === 'campfire'
+              ? 'valenhold_hall'
+              : stationKind === 'cauldron'
+                ? 'valenhold_sanctuary'
+                : stationKind === 'rune_altar'
+                  ? 'valenhold_wizard_tower'
+                  : stationKind === 'fletching_bench'
+                    ? 'valenhold_archery_tower'
+                    : stationKind === 'crafting_bench'
+                      ? 'valenhold_shop'
+                      : 'valenhold';
         if (homeZone !== map.id) {
           return routeToZonePortal(map, snapshot, homeZone, label, color, 'quest');
         }

@@ -95,13 +95,19 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     hero.skills.fletching.level = 20;
     hero.skills.crafting.level = 25;
 
+    // Outdoor Valenhold plaza stays uncluttered: Fletching & Crafting benches live indoors inside Archery Tower & Bram's Shop!
     const valenholdNodes = getZoneBlueprintById('valenhold')!.map.resourceNodes ?? [];
-    const fletchBench = valenholdNodes.find((n) => n.kind === 'fletching_bench')!;
-    const craftBench = valenholdNodes.find((n) => n.kind === 'crafting_bench')!;
+    expect(valenholdNodes.some((n) => n.kind === 'fletching_bench' || n.kind === 'crafting_bench')).toBe(false);
+
+    const archeryNodes = getZoneBlueprintById('valenhold_archery_tower')!.map.resourceNodes ?? [];
+    const shopNodes = getZoneBlueprintById('valenhold_shop')!.map.resourceNodes ?? [];
+    const fletchBench = archeryNodes.find((n) => n.kind === 'fletching_bench')!;
+    const craftBench = shopNodes.find((n) => n.kind === 'crafting_bench')!;
     expect(fletchBench).toBeDefined();
     expect(craftBench).toBeDefined();
 
-    // 1. Open Fletching Bench & fletch Bronze Arrows
+    // 1. Open indoor Fletching Bench in Ranger's Archery Tower & fletch Bronze Arrows
+    hero.zoneId = 'valenhold_archery_tower';
     hero.x = fletchBench.x;
     hero.y = fletchBench.y + 1;
     msgs.length = 0;
@@ -119,9 +125,10 @@ describe('Wave 1 Skilling Overhaul: Fletching, Crafting (Gems & Jewelry), Milest
     expect(hero.skills.fletching.xp).toBeGreaterThan(0);
     expect(hero.diaryStats?.itemsFletched ?? 0).toBeGreaterThanOrEqual(15);
 
-    // 2. Open Crafting Bench, cut Uncut Sapphire, craft Sapphire Mana Ring & equip on a Wizard (and verify Knight can too!)
+    // 2. Open indoor Crafting Bench in Bram's Provisioner Store, cut Uncut Sapphire, craft Sapphire Mana Ring & equip on a Wizard
+    hero.zoneId = 'valenhold_shop';
     hero.x = craftBench.x;
-    hero.y = craftBench.y + 1;
+    hero.y = craftBench.y - 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: craftBench.id }, 7000);
     expect(msgs.some((m) => m.type === 'crafting_open')).toBe(true);

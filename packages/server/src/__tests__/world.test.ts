@@ -1975,11 +1975,12 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('in_progress');
 
-    // Stage 0: Equip Wooden Fishing Pole and catch Raw Silver Perch at Valenhold Harbor Pond (8, 25)
+    // Stage 0: Equip Wooden Fishing Pole and catch Raw Silver Perch at Valenhold Castle Park Pond
     const poleItem = hero.inventory.find((i) => i.templateId === 'wooden_fishing_pole')!;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: poleItem.id }, now + 100);
-    hero.x = 10;
-    hero.y = 25;
+    const vhPond = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'fish_valenhold_pond')!;
+    hero.x = vhPond.x;
+    hero.y = vhPond.y - 1;
     msgs.length = 0;
     now += 200;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, now);
@@ -2652,9 +2653,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getCookingBurnChance(19, 1, 'valenhold', false, 1)).toBe(0);
     expect(getCookingBurnChance(1, 1, 'starlight_cove', false, 1)).toBe(0);
 
-    // At Cooking Lv.1 in Valenhold with rng=0.05 (< 0.18), Raw Silver Perch burns!
-    const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
-    hero.zoneId = 'valenhold';
+    // At Cooking Lv.1 inside Hilda's Hearth & Bakery with rng=0.05 (< 0.18), Raw Silver Perch burns!
+    const vhFire = (INTERIOR_BLUEPRINTS.valenhold_bakery.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'valenhold_bakery';
     hero.x = vhFire.x;
     hero.y = vhFire.y + 1;
     hero.skills.cooking.level = 1;
@@ -3542,7 +3543,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.find((i) => i.templateId === 'grilled_perch')!.quantity).toBe(foodBefore - 1);
 
     // 7. Rare OSRS Trophy Pet Drop (Ember Hearth Fox while cooking with rng = 0.005 < 0.012!)
-    const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    const vhFire = (INTERIOR_BLUEPRINTS.valenhold_bakery.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'valenhold_bakery';
     hero.x = vhFire.x;
     hero.y = vhFire.y + 1;
     hero.skills.cooking.level = 19;
@@ -3554,6 +3556,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.ownedPets).toContain('hearth_fox');
 
     // Return to Keeper Willow inside Pet Sanctuary to swap companion & toggle Auto-Loot / Auto-Feed!
+    hero.zoneId = 'valenhold';
     hero.x = 6;
     hero.y = 21;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_pet_sanctuary' }, petCookDone + 900);
@@ -3883,9 +3886,11 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(sunleafStack?.quantity).toBe(2);
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(1);
 
-    // 3. Interact with Sanctuary Alchemy Cauldron -> receives herblore_open, then brew Elixir of Might
-    hero.x = 32;
-    hero.y = 9;
+    // 3. Interact with indoor Sanctuary Apothecary Alchemy Cauldron -> receives herblore_open, then brew Elixir of Might
+    const cauldron = (INTERIOR_BLUEPRINTS.valenhold_sanctuary.map.resourceNodes ?? []).find((n) => n.id === 'cauldron_valenhold')!;
+    hero.zoneId = 'valenhold_sanctuary';
+    hero.x = cauldron.x;
+    hero.y = cauldron.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 22_600);
     expect(msgs.some((m) => m.type === 'herblore_open')).toBe(true);
@@ -3898,6 +3903,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(2);
 
     // 4. Turn in to Bram -> completes quest, awards Scholar's Elixirs (+25% XP) & Waystone Runes!
+    hero.zoneId = 'valenhold';
     hero.x = 30;
     hero.y = 22;
     world.handleMessage(
@@ -3938,14 +3944,16 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(essence && essence.quantity >= 2).toBe(true);
     expect(hero.skills.runecrafting.xp + (hero.skills.runecrafting.level - 1) * 50).toBeGreaterThan(0);
 
-    // Return to Valenhold Runic Altar -> receives runecrafting_open, crafts 2x Waystone Rune
+    // Return to Valenhold and step inside Archmage's Arcane Tower -> receives runecrafting_open, crafts 2x Waystone Rune
     hero.x = 12;
     hero.y = 16;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 12_400);
     expect(hero.zoneId).toBe('valenhold');
 
-    hero.x = 7;
-    hero.y = 6;
+    const altar = (INTERIOR_BLUEPRINTS.valenhold_wizard_tower.map.resourceNodes ?? []).find((n) => n.id === 'altar_valenhold')!;
+    hero.zoneId = 'valenhold_wizard_tower';
+    hero.x = altar.x;
+    hero.y = altar.y + 1;
     msgs.length = 0;
     let rcT = 13_000;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'altar_valenhold' }, rcT);
@@ -6303,9 +6311,10 @@ describe('Lutik MMORPG Core Systems', () => {
     const origWeaponId = hero.equipment.weapon?.id;
     expect(origWeaponId).toBeTruthy();
 
-    // Stand beside the Valenhold Village Pond fishing spot while still holding combat weapon
-    hero.x = 10;
-    hero.y = 25;
+    // Stand beside the Valenhold Castle Park Pond fishing spot while still holding combat weapon
+    const vhPond = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'fish_valenhold_pond')!;
+    hero.x = vhPond.x;
+    hero.y = vhPond.y - 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, 1000);
 
@@ -7608,7 +7617,7 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(ranger.hp).toBeGreaterThanOrEqual(Math.ceil(ranger.maxHp * 0.2));
 
-    // Step 13/13 (depart): Physically walk east off Starfall Harbor Pier onto the moored boat deck -> immediate full control in Valenhold!
+    // Step 13/13 (depart): Physically walk east off Starfall Harbor Pier onto the moored boat deck -> coastal landfall at Mirrorlake Harbor Pier!
     const goldBefore = ranger.gold;
     const xpBefore = ranger.xp;
     ranger.x = 28.0;
@@ -7620,20 +7629,21 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
-    expect(ranger.zoneId).toBe('valenhold');
+    expect(ranger.zoneId).toBe('mirrorlake');
     expect(ranger.tutorial?.completed).toBe(true);
     expect(ranger.tutorial?.skipped).toBe(false);
     expect(ranger.gold).toBe(goldBefore + 60);
     expect(ranger.xp).toBeGreaterThanOrEqual(xpBefore + 100);
     expect(ranger.quests?.['quest_msq_01_valenhold_call']).toBeUndefined();
     expect(ranger.pinnedQuestId).toBeNull();
+    expect((ranger.discoveredZones ?? []).includes('mirrorlake')).toBe(true);
     expect((ranger.discoveredZones ?? []).includes('valenhold')).toBe(true);
     expect((ranger.discoveredZones ?? []).some((z) => isTutorialZoneId(z))).toBe(false);
 
     // STRICT ONE-WAY LOCKOUT across ALL 4 Starfall zones: can NEVER return to Starfall Archipelago!
     for (const tutZoneId of [TUTORIAL_ISLAND_ZONE_ID, TUTORIAL_GROVE_ZONE_ID, TUTORIAL_RUINS_ZONE_ID, TUTORIAL_HARBOR_ZONE_ID]) {
       world.handleMessage(ranger.id, { type: 'fast_travel', targetZoneId: tutZoneId }, t + 200);
-      expect(ranger.zoneId).toBe('valenhold');
+      expect(ranger.zoneId).toBe('mirrorlake');
       const tamperedLoad = normalizeLoadedPlayer({
         ...structuredClone(ranger),
         zoneId: tutZoneId,
@@ -7647,6 +7657,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // Legacy save on retired Valenhold Town Tour ('town_pet_sanctuary') migrates cleanly into immediate full control!
     const retiredTourSave = normalizeLoadedPlayer({
       ...structuredClone(ranger),
+      zoneId: 'valenhold',
       tutorial: {
         completed: false,
         skipped: false,
@@ -7981,7 +7992,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ch2.stages.some((s) => s.objectiveLabel.includes('Stat Points'))).toBe(true);
   });
 
-  it('lands Tutorial Island graduates on Valenhold Harbor Dock and sorts inventory gear by class', async () => {
+  it('lands tutorial skippers in Valenhold Plaza, keeps Mirrorlake Harbor Pier connected to Valenhold West Gate, and sorts inventory gear by class', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
@@ -7991,7 +8002,7 @@ describe('Lutik MMORPG Core Systems', () => {
     });
     expect(sailor.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
 
-    // Graduate from Starfall Isle and verify arrival at Valenhold's Southwest Harbor Dock
+    // Skipping tutorial drops directly into landlocked Valenhold Haven's central plaza
     msgs.length = 0;
     world.handleMessage(sailor.id, { type: 'tutorial_skip' }, 1_000);
 
@@ -7999,21 +8010,24 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(zoneChange).toBeTruthy();
     if (zoneChange?.type === 'zone_change') {
       expect(zoneChange.map.id).toBe('valenhold');
-      expect(zoneChange.player.x).toBe(VALENHOLD_HARBOR_SPAWN.x);
-      expect(zoneChange.player.y).toBe(VALENHOLD_HARBOR_SPAWN.y);
-      expect(zoneChange.map.tiles[VALENHOLD_HARBOR_SPAWN.y][VALENHOLD_HARBOR_SPAWN.x]).toBe('bridge');
-      expect(zoneChange.map.tiles[VALENHOLD_HARBOR_SPAWN.y][2]).toBe('water');
+      expect(zoneChange.player.x).toBe(zoneChange.map.spawnX);
+      expect(zoneChange.player.y).toBe(zoneChange.map.spawnY);
       expect(isBoxWalkable(zoneChange.map, zoneChange.player.x, zoneChange.player.y)).toBe(true);
-      // Verify pathing from Harbor Dock north into Valenhold town center succeeds cleanly
-      const dockToTown = findPath(
-        zoneChange.map,
-        VALENHOLD_HARBOR_SPAWN.x,
-        VALENHOLD_HARBOR_SPAWN.y,
-        zoneChange.map.spawnX,
-        zoneChange.map.spawnY
-      );
-      expect(dockToTown.length).toBeGreaterThan(5);
     }
+
+    // Coastal arrival berth at Mirrorlake Harbor Pier sits on wooden pier planks with a clean eastbound road to Valenhold West Gate
+    const mlMap = OVERWORLD_BLUEPRINTS.mirrorlake.map;
+    expect(mlMap.tiles[VALENHOLD_HARBOR_SPAWN.y][VALENHOLD_HARBOR_SPAWN.x]).toBe('bridge');
+    expect(mlMap.tiles[VALENHOLD_HARBOR_SPAWN.y - 1][VALENHOLD_HARBOR_SPAWN.x]).toBe('water');
+    expect(isBoxWalkable(mlMap, VALENHOLD_HARBOR_SPAWN.x, VALENHOLD_HARBOR_SPAWN.y)).toBe(true);
+    const pierToValenholdGate = findPath(
+      mlMap,
+      VALENHOLD_HARBOR_SPAWN.x,
+      VALENHOLD_HARBOR_SPAWN.y,
+      mlMap.spawnX,
+      mlMap.spawnY
+    );
+    expect(pierToValenholdGate.length).toBeGreaterThan(5);
 
     // Class-aware Auto-Sort puts the player's own class & universal gear before off-class drops
     const mixedBag = [

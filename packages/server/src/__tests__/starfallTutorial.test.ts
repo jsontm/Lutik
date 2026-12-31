@@ -748,18 +748,20 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(getQuestStatus(hero, STARFALL_FINAL_QUEST_ID)).toBe('completed');
     expect(hero.tutorial?.step).toBe('depart');
 
-    // ==================== SAIL TO VALENHOLD HAVEN & VERIFY OPEN ARRIVAL ====================
+    // ==================== SAIL TO MIRRORLAKE HARBOR PIER & VERIFY OPEN ARRIVAL ====================
     hero.x = sailboat.x;
     hero.y = sailboat.y;
     t += 900;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: sailboat.id }, t);
 
-    expect(hero.zoneId).toBe('valenhold');
+    expect(hero.zoneId).toBe('mirrorlake');
     expect(Math.hypot(hero.x - VALENHOLD_HARBOR_SPAWN.x, hero.y - VALENHOLD_HARBOR_SPAWN.y)).toBeLessThan(1.5);
+    expect(hero.discoveredZones).toContain('mirrorlake');
+    expect(hero.discoveredZones).toContain('valenhold');
     expect(hero.tutorial?.completed).toBe(true);
     expect(hero.tutorial?.skipped).toBe(false);
 
-    // Pass 1A Open Valenhold Arrival: zero forced arrival tour or retired MSQ auto-pinned!
+    // Pass 1A Open Mainland Arrival: zero forced arrival tour or retired MSQ auto-pinned!
     expect(getQuestStatus(hero, 'quest_msq_01_valenhold_call')).toBe('not_started');
     expect(hero.pinnedQuestId).toBeNull();
 
@@ -769,7 +771,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     expect(hero.toolBelt?.pickaxe).toBeUndefined();
     expect(hero.inventory.some((i) => STARFALL_PRACTICE_TOOL_IDS.has(i.templateId))).toBe(false);
 
-    // Earned Starfall keepsake gear AND self-forged Bronze Shortsword stay equipped on arrival in Valenhold!
+    // Earned Starfall keepsake gear AND self-forged Bronze Shortsword stay equipped on arrival!
     expect(hero.equipment.weapon?.templateId).toBe('starfall_bronze_sword');
     expect(hero.equipment.cape?.templateId).toBe('starfall_novice_cape');
     expect(hero.inventory.some((i) => i.templateId === 'starfall_training_gloves')).toBe(true);
@@ -778,7 +780,7 @@ describe('Starfall Archipelago 4-Map Tutorial & Full-Control Valenhold Handoff',
     // Strict 1-way lockout across all 4 Starfall zones
     for (const tutZoneId of Object.keys(TUTORIAL_BLUEPRINTS)) {
       world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: tutZoneId }, t + 200);
-      expect(hero.zoneId).toBe('valenhold');
+      expect(hero.zoneId).toBe('mirrorlake');
       const reloaded = normalizeLoadedPlayer({ ...structuredClone(hero), zoneId: tutZoneId });
       expect(reloaded.zoneId).toBe('valenhold');
     }

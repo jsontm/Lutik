@@ -8,6 +8,7 @@ import {
   getRunecraftingRecipeDurationMs,
   getSmithingRecipeDurationMs,
   HERBLORE_RECIPES,
+  INTERIOR_BLUEPRINTS,
   MAX_STATION_CRAFT_BATCH,
   MemoryCharacterStore,
   OVERWORLD_BLUEPRINTS,
@@ -61,8 +62,8 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('SlowChef', 'knight', (m) => msgs.push(m));
 
-    const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
-    hero.zoneId = 'valenhold';
+    const vhFire = (INTERIOR_BLUEPRINTS.valenhold_bakery.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'valenhold_bakery';
     hero.x = vhFire.x;
     hero.y = vhFire.y + 1;
     hero.skills.cooking.level = 1;
@@ -125,8 +126,8 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('CancelChef', 'knight', (m) => msgs.push(m));
 
-    const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
-    hero.zoneId = 'valenhold';
+    const vhFire = (INTERIOR_BLUEPRINTS.valenhold_bakery.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'valenhold_bakery';
     hero.x = vhFire.x;
     hero.y = vhFire.y + 1;
     hero.inventory.push(createItemInstance('raw_perch', { id: 'cp1', quantity: 1 }));
@@ -195,10 +196,11 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
     expect(hero.inventory.find((i) => i.templateId === 'bronze_bar')?.quantity).toBe(2);
     expect(hero.activeSkill).toBeNull();
 
-    // 2. Herblore at Valenhold Sanctuary Cauldron
-    hero.zoneId = 'valenhold';
-    hero.x = 32;
-    hero.y = 9;
+    // 2. Herblore at indoor Sanctuary Apothecary Cauldron
+    const cauldron = (INTERIOR_BLUEPRINTS.valenhold_sanctuary.map.resourceNodes ?? []).find((n) => n.kind === 'cauldron')!;
+    hero.zoneId = 'valenhold_sanctuary';
+    hero.x = cauldron.x;
+    hero.y = cauldron.y + 1;
     hero.inventory.push(createItemInstance('sunleaf_herb', { id: 'herb_batch', quantity: 2 }));
 
     t += 500;
@@ -212,9 +214,11 @@ describe('Timed AFK station crafting (Cooking, Smithing, Herblore, Runecrafting)
     expect(hero.inventory.some((i) => i.templateId === 'elixir_might')).toBe(true);
     expect(hero.activeSkill).toBeNull();
 
-    // 3. Runecrafting at Valenhold Runic Altar
-    hero.x = 7;
-    hero.y = 6;
+    // 3. Runecrafting / Enchanting at indoor Archmage's Arcane Tower Altar
+    const altar = (INTERIOR_BLUEPRINTS.valenhold_wizard_tower.map.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
+    hero.zoneId = 'valenhold_wizard_tower';
+    hero.x = altar.x;
+    hero.y = altar.y + 1;
     hero.inventory.push(createItemInstance('rune_essence', { id: 'ess_batch', quantity: 2 }));
 
     t += 500;

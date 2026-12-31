@@ -5020,46 +5020,46 @@ export interface WayfaringObstacleDef {
 export const WAYFARING_OBSTACLES: Record<string, WayfaringObstacleDef> = {
   wayfare_valenhold_1: {
     nodeId: 'wayfare_valenhold_1',
-    zoneId: 'valenhold',
-    name: 'Valenhold Trail Post I',
-    actionVerb: 'vaulted the West Plaza Hurdle',
+    zoneId: 'meadows',
+    name: 'Heartland Trail Post I',
+    actionVerb: 'vaulted the Meadow Runner Hurdle',
     reqLevel: 1,
     xp: 36,
     markChance: 0.25,
-    destX: 20,
-    destY: 14,
+    destX: 18,
+    destY: 16,
     circuitIndex: 1,
-    location: 'Valenhold Plaza West (Circuit 1/3)',
-    summary: 'Start of the Valenhold Town Trail Circuit — vault east toward the central square.'
+    location: 'Whispering Meadows • Runner’s Trail (Circuit 1/3)',
+    summary: 'Start of the Heartland Runner’s Trail just east of Valenhold — vault east along the grassy sprint lane.'
   },
   wayfare_valenhold_2: {
     nodeId: 'wayfare_valenhold_2',
-    zoneId: 'valenhold',
-    name: 'Valenhold Trail Post II',
-    actionVerb: 'leapt the Market Terrace',
+    zoneId: 'meadows',
+    name: 'Heartland Trail Post II',
+    actionVerb: 'leapt the Clover Ridge Rail',
     reqLevel: 1,
     xp: 42,
     markChance: 0.3,
-    destX: 30,
-    destY: 17,
+    destX: 20,
+    destY: 13,
     circuitIndex: 2,
-    location: 'Valenhold Market Terrace (Circuit 2/3)',
-    summary: 'Second post of the Valenhold Trail Circuit — dash east along the artisan avenue.'
+    location: 'Whispering Meadows • Runner’s Trail (Circuit 2/3)',
+    summary: 'Second post of the Heartland Runner’s Trail — spring north up the clover ridge.'
   },
   wayfare_valenhold_3: {
     nodeId: 'wayfare_valenhold_3',
-    zoneId: 'valenhold',
-    name: 'Valenhold Trail Post III',
-    actionVerb: 'sprang over Fountain Boulevard',
+    zoneId: 'meadows',
+    name: 'Heartland Trail Post III',
+    actionVerb: 'sprang over the Millside Berm',
     reqLevel: 1,
     xp: 48,
     lapBonusXp: 95,
     markChance: 0.45,
-    destX: 20,
-    destY: 17,
+    destX: 14,
+    destY: 15,
     circuitIndex: 3,
-    location: 'Valenhold South Boulevard (Circuit 3/3)',
-    summary: 'Finish the 3-post Valenhold Trail Circuit in order for +95 Lap Bonus XP & guaranteed Wayfarer Mark!'
+    location: 'Whispering Meadows • Runner’s Trail (Circuit 3/3)',
+    summary: 'Finish the 3-post Heartland Runner’s Trail in order for +95 Lap Bonus XP & guaranteed Wayfarer Mark!'
   },
   wayfare_meadows_brook: {
     nodeId: 'wayfare_meadows_brook',
@@ -5261,16 +5261,16 @@ export const FARM_PLOT_CATALOG: Record<string, FarmPlotDef> = {
   farm_valenhold_garden: {
     plotId: 'farm_valenhold_garden',
     zoneId: 'valenhold',
-    name: 'Valenhold North Garden Plot',
+    name: 'Homestead Garden Plot I',
     reqLevel: 1,
-    location: 'Valenhold Haven (North Square)'
+    location: 'Valenhold Haven (SW Homestead Quarter)'
   },
   farm_valenhold_south: {
     plotId: 'farm_valenhold_south',
     zoneId: 'valenhold',
-    name: 'Valenhold Hearthside Allotment',
+    name: 'Homestead Garden Plot II',
     reqLevel: 1,
-    location: 'Valenhold Haven (Near Hearth)'
+    location: 'Valenhold Haven (SW Homestead Quarter)'
   },
   farm_meadows_allotment: {
     plotId: 'farm_meadows_allotment',
@@ -5461,16 +5461,16 @@ export const RANCH_PEN_CATALOG: Record<string, RanchPenDef> = {
   ranch_valenhold_west: {
     penId: 'ranch_valenhold_west',
     zoneId: 'valenhold',
-    name: 'Valenhold West Pasture',
+    name: 'Homestead Pasture I',
     reqLevel: 1,
-    location: 'Valenhold Haven (West Meadow)'
+    location: 'Valenhold Haven (SW Homestead Quarter)'
   },
   ranch_valenhold_east: {
     penId: 'ranch_valenhold_east',
     zoneId: 'valenhold',
-    name: 'Valenhold East Homestead Pen',
+    name: 'Homestead Pasture II',
     reqLevel: 1,
-    location: 'Valenhold Haven (East Green)'
+    location: 'Valenhold Haven (SW Homestead Quarter)'
   },
   ranch_meadows_pasture: {
     penId: 'ranch_meadows_pasture',

@@ -115,6 +115,7 @@ import {
   isTileWalkable,
   isTutorialZoneId,
   LAIR_BLUEPRINTS,
+  MIRRORLAKE_HARBOR_SPAWN,
   moveContinuous,
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
@@ -123,7 +124,7 @@ import {
   TUTORIAL_HARBOR_ZONE_ID,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID,
-  VALENHOLD_HARBOR_SPAWN,
+  VALENHOLD_PLAZA_SPAWN,
   type ZoneBlueprint
 } from './maps.js';
 import {
@@ -16770,16 +16771,24 @@ export class GameWorld {
     sp.state.hp = sp.state.maxHp;
     sp.state.mp = sp.state.maxMp;
 
-    const dockX = VALENHOLD_HARBOR_SPAWN.x;
-    const dockY = VALENHOLD_HARBOR_SPAWN.y;
-    this.teleportPlayer(sp, 'valenhold', dockX, dockY, nowMs);
-    this.emitEffect('valenhold', {
+    const arrivalZoneId = skipped ? 'valenhold' : 'mirrorlake';
+    const arrivalX = skipped ? VALENHOLD_PLAZA_SPAWN.x : MIRRORLAKE_HARBOR_SPAWN.x;
+    const arrivalY = skipped ? VALENHOLD_PLAZA_SPAWN.y : MIRRORLAKE_HARBOR_SPAWN.y;
+    const discovered = new Set(sp.state.discoveredZones ?? []);
+    discovered.add('valenhold');
+    if (!skipped) {
+      discovered.add('mirrorlake');
+    }
+    sp.state.discoveredZones = [...discovered];
+
+    this.teleportPlayer(sp, arrivalZoneId, arrivalX, arrivalY, nowMs);
+    this.emitEffect(arrivalZoneId, {
       kind: 'levelup',
-      fromX: dockX,
-      fromY: dockY,
-      toX: dockX,
-      toY: dockY,
-      text: skipped ? 'WELCOME TO VALENHOLD!' : 'STARFALL GRADUATE! +60g',
+      fromX: arrivalX,
+      fromY: arrivalY,
+      toX: arrivalX,
+      toY: arrivalY,
+      text: skipped ? 'WELCOME TO VALENHOLD!' : 'MIRRORLAKE LANDFALL! +60g',
       color: '#fde047',
       timestamp: nowMs
     });
@@ -16789,7 +16798,7 @@ export class GameWorld {
       type: 'toast',
       text: skipped
         ? `Welcome to Valenhold Haven! The realm is yours — check the Valenhold Task Board for paid work, talk to Bram by the plaza, or head east into Whispering Meadows!${toolsNote}`
-        : `Welcome to Valenhold Haven! (+60g & +100 XP) Your Starfall weapon came ashore with you — check the Valenhold Task Board for paid work, speak to townsfolk for adventures, or explore Heartland Valleys!${toolsNote}`,
+        : `Landfall at Mirrorlake Harbor! (+60g & +100 XP) Follow the harbor road east through the West Gate into Valenhold Haven — your Starfall weapon came ashore with you!${toolsNote}`,
       tone: 'success'
     });
     void this.store.save(sp.state);

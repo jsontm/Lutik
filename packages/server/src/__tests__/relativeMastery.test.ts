@@ -8,6 +8,7 @@ import {
   GameWorld,
   getCookingBurnChance,
   getSkillGuide,
+  INTERIOR_BLUEPRINTS,
   MemoryCharacterStore,
   MINING_ORE_TIERS,
   OVERWORLD_BLUEPRINTS,
@@ -432,9 +433,10 @@ describe('Lv.1–200 Relative Mastery Curve (Struggle -> Improve -> Master -> St
     chef.skills.cooking.level = 1;
     chef.skills.cooking.xp = 0;
 
-    const vhFire = OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes!.find((n) => n.kind === 'campfire')!;
-    chef.x = vhFire.x;
-    chef.y = vhFire.y + 1;
+    const bakeryFire = INTERIOR_BLUEPRINTS.valenhold_bakery.map.resourceNodes!.find((n) => n.kind === 'campfire')!;
+    chef.zoneId = 'valenhold_bakery';
+    chef.x = bakeryFire.x;
+    chef.y = bakeryFire.y + 1;
     chef.inventory.push(createItemInstance('raw_perch', { id: 'bp1', quantity: 1 }));
     chef.inventory.push(createItemInstance('raw_perch', { id: 'bp2', quantity: 1 }));
     chef.inventory.push(createItemInstance('oak_log', { id: 'bl1', quantity: 1 }));

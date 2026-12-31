@@ -3407,7 +3407,7 @@ export class WorldRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Moored Valenhold Caravel Hull, Mooring Lines & Gangplank (floating in open harbor water north of each wooden pier!)
+    // Moored Mainland Caravel Hull, Mooring Lines & Gangplank (floating in open harbor water north of each wooden pier!)
     const boatBobPx = Math.sin(now / 680) * 1.4;
     if (this.map.id === 'tutorial_harbor') {
       ctx.drawImage(
@@ -3417,11 +3417,11 @@ export class WorldRenderer {
         5.4 * ts,
         3.4875 * ts
       );
-    } else if (isValenhold) {
+    } else if (this.map.id === 'mirrorlake') {
       ctx.drawImage(
         this.sharp(sceneryAtlas.boatHullWest),
-        2.0 * ts,
-        24.75 * ts + boatBobPx,
+        14.0 * ts,
+        6.75 * ts + boatBobPx,
         5.4 * ts,
         3.4875 * ts
       );
@@ -4802,7 +4802,7 @@ export class WorldRenderer {
     // Gently bobbing moored wooden skiffs on Mirrorlake Shores for living lakeside charm
     if (this.map.id === 'mirrorlake') {
       const skiffs = [
-        { x: 17.5, y: 8.0, phase: 0, flip: false },
+        { x: 15.8, y: 13.8, phase: 0, flip: false },
         { x: 10.6, y: 15.5, phase: 2.2, flip: true }
       ];
       for (const sk of skiffs) {
@@ -5020,14 +5020,14 @@ export class WorldRenderer {
           );
         }
       });
-    } else if (isValenhold) {
+    } else if (this.map.id === 'mirrorlake') {
       yItems.push({
-        sortY: 26.35 * ts,
+        sortY: 8.35 * ts,
         draw: () => {
           ctx.drawImage(
             this.sharp(sceneryAtlas.boatSailWest),
-            2.0 * ts,
-            (24.75 - 2.3625) * ts + boatBobPx,
+            14.0 * ts,
+            (6.75 - 2.3625) * ts + boatBobPx,
             5.4 * ts,
             3.825 * ts
           );
@@ -5409,7 +5409,7 @@ export class WorldRenderer {
           ctx.globalAlpha = readyToSail ? 0.98 : 0.78;
           this.drawWorldLabel(
             ctx,
-            readyToSail ? 'Board Ship → Valenhold' : 'Valenhold Caravel',
+            readyToSail ? 'Board Ship → Mirrorlake' : 'Mainland Caravel',
             cx,
             labelY,
             readyToSail ? '#fde047' : '#e2d7be',
