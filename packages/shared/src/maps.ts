@@ -584,8 +584,8 @@ function buildValenhold(): ZoneBlueprint {
           y: 6,
           label: 'Sanctuary Apothecary (Herblore)',
           targetZoneId: 'valenhold_sanctuary',
-          targetX: 6.5,
-          targetY: 8,
+          targetX: 7.5,
+          targetY: 9,
           rect: { minX: 29.0, maxX: 30.0, minY: 5.95, maxY: 6.55 },
           edge: 'north',
           style: 'door'
@@ -596,7 +596,7 @@ function buildValenhold(): ZoneBlueprint {
           y: 5,
           label: "Archmage's Arcane Tower (Enchanting)",
           targetZoneId: 'valenhold_wizard_tower',
-          targetX: 6.5,
+          targetX: 7.5,
           targetY: 9,
           rect: { minX: 38.0, maxX: 39.0, minY: 4.95, maxY: 5.55 },
           edge: 'north',
@@ -620,8 +620,8 @@ function buildValenhold(): ZoneBlueprint {
           y: 21,
           label: "Bram's Provisioner Store (Crafting)",
           targetZoneId: 'valenhold_shop',
-          targetX: 6.5,
-          targetY: 8,
+          targetX: 7.5,
+          targetY: 9,
           rect: { minX: 28.0, maxX: 29.0, minY: 20.95, maxY: 21.55 },
           edge: 'north',
           style: 'door'
@@ -668,7 +668,7 @@ function buildValenhold(): ZoneBlueprint {
           y: 27,
           label: "Ranger's Archery Tower (Fletching)",
           targetZoneId: 'valenhold_archery_tower',
-          targetX: 6.5,
+          targetX: 7.5,
           targetY: 9,
           rect: { minX: 39.0, maxX: 40.0, minY: 26.95, maxY: 27.55 },
           edge: 'north',
@@ -6363,26 +6363,30 @@ function buildValenholdSanctuaryInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_sanctuary',
     'Sanctuary Apothecary',
-    'Herblore & Healing Hall • Alchemy Cauldron, Restoration Basin & Herbal Mortar',
-    14,
-    11,
+    'Herblore & Healing Hall • East Alchemy Cauldron, Restoration Basin & West Mortar',
+    16,
+    12,
     'stone',
     29,
     7,
     (tiles) => {
-      tiles[4][6] = 'fountain';
+      // Unobstructed central entrance walkway straight to the Restoration Basin & Herbalist Maren
+      paintRect(tiles, 7, 5, 8, 10, 'bridge');
       tiles[4][7] = 'fountain';
+      tiles[4][8] = 'fountain';
+      // Dedicated East Alchemy Alcove tucked neatly off the main walkway
+      paintRect(tiles, 10, 5, 14, 8, 'path');
     },
     [
       {
         id: 'npc_herbalist_maren',
         name: 'Herbalist Maren',
         role: 'apothecary',
-        x: 7,
+        x: 8,
         y: 3,
         sprite: 'npc_healer',
         dialogue:
-          'Peace to you, traveler. Use our indoor Alchemy Cauldron ahead to brew potions & elixirs, and mind the west mortar where we press consecrated Sunleaf Oil.'
+          'Peace to you, traveler. Use our indoor Alchemy Cauldron in the east alcove to brew potions & elixirs, and mind the west mortar where we press consecrated Sunleaf Oil.'
       }
     ],
     [
@@ -6391,7 +6395,7 @@ function buildValenholdSanctuaryInterior(): ZoneBlueprint {
         kind: 'cauldron',
         tierId: 'cauldron',
         name: 'Sanctuary Alchemy Cauldron',
-        x: 6,
+        x: 12,
         y: 6,
         reqLevel: 1,
         hp: 1,
@@ -6407,26 +6411,28 @@ function buildValenholdShopInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_shop',
     "Bram's Provisioner Store",
-    'General Store Interior • Potions, Scrolls & Adventuring Supplies',
-    14,
-    11,
+    'General Store & Crafting Workshop • Supplies Counter & East Jeweler Bench',
+    16,
+    12,
     'path',
     28,
     22,
     (tiles) => {
       // Woven forest-green merchant welcome runner from doorway straight up to Clerk Pippa's counter
-      paintRect(tiles, 6, 5, 7, 9, 'bridge');
+      paintRect(tiles, 7, 5, 8, 10, 'bridge');
+      // Stone artisan floor framing the dedicated East Jeweler & Crafting Nook
+      paintRect(tiles, 11, 6, 14, 9, 'stone');
     },
     [
       {
         id: 'npc_shop_pippa',
         name: 'Clerk Pippa',
         role: 'merchant',
-        x: 6,
+        x: 7,
         y: 3,
         sprite: 'npc_merchant',
         dialogue:
-          "Welcome inside Bram's Provisioner Store! I keep the indoor counter stocked with potions, scrolls, capes, and travel supplies—browse anytime!"
+          "Welcome inside Bram's Provisioner Store! Browse our counter for potions, scrolls, capes & supplies, or use the Jeweler Bench in the east corner for Crafting."
       }
     ],
     [
@@ -6435,8 +6441,8 @@ function buildValenholdShopInterior(): ZoneBlueprint {
         kind: 'crafting_bench',
         tierId: 'crafting_bench',
         name: "Provisioner's Jeweler Bench",
-        x: 9,
-        y: 8,
+        x: 12,
+        y: 7,
         reqLevel: 1,
         hp: 1,
         maxHp: 1,
@@ -6563,27 +6569,29 @@ function buildValenholdWizardTowerInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_wizard_tower',
     "Archmage's Arcane Tower",
-    'Arcane Sanctum • Arcane Enchanting Altar & Archmage Selene’s Study',
-    14,
+    'Arcane Sanctum • East Enchanting Altar & Archmage Selene’s Study',
+    16,
     12,
     'floor_sanctum',
     38,
     6,
     (tiles) => {
-      // Starlit stone dais & arcane aisle leading straight up to Archmage Selene
-      paintRect(tiles, 5, 3, 8, 6, 'stone');
-      paintRect(tiles, 6, 7, 7, 10, 'bridge');
+      // Starlit stone dais & open central arcane aisle leading straight up to Archmage Selene
+      paintRect(tiles, 6, 3, 9, 6, 'stone');
+      paintRect(tiles, 7, 7, 8, 10, 'bridge');
+      // Dedicated East Enchanting Dais tucked cleanly off the main entrance walkway
+      paintRect(tiles, 11, 5, 14, 8, 'stone');
     },
     [
       {
         id: 'npc_instructor_wizard',
         name: 'Archmage Selene (Wizard Master)',
         role: 'job_instructor',
-        x: 7,
+        x: 8,
         y: 4,
         sprite: 'npc_instructor_wizard',
         dialogue:
-          'Welcome to my Arcane Tower! Use our indoor Arcane Altar ahead to attune wards, scrolls & rune imbues, or speak with me for Wizard job mastery!'
+          'Welcome to my Arcane Tower! Use the Arcane Enchanting Altar on our east dais to attune wards & imbues, or speak with me for Wizard job mastery!'
       }
     ],
     [
@@ -6592,8 +6600,8 @@ function buildValenholdWizardTowerInterior(): ZoneBlueprint {
         kind: 'rune_altar',
         tierId: 'rune_altar',
         name: 'Arcane Enchanting Altar',
-        x: 6,
-        y: 7,
+        x: 12,
+        y: 6,
         reqLevel: 1,
         hp: 1,
         maxHp: 1,
@@ -6641,27 +6649,29 @@ function buildValenholdArcheryTowerInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_archery_tower',
     "Ranger's Archery Tower",
-    'Watchtower Range • Speak with Huntmaster Cael for Bowman Mastery',
-    14,
+    'Watchtower Range & Bowyer Workshop • Huntmaster Cael & West Fletching Bench',
+    16,
     12,
     'path',
     39,
     28,
     (tiles) => {
-      // Stone archery firing line & timber runner up to Huntmaster Cael
-      paintRect(tiles, 3, 2, 10, 4, 'stone');
-      paintRect(tiles, 6, 5, 7, 10, 'bridge');
+      // Stone archery firing line & wide open timber runner straight up to Huntmaster Cael
+      paintRect(tiles, 3, 2, 12, 4, 'stone');
+      paintRect(tiles, 7, 5, 8, 10, 'bridge');
+      // Subtle stone inlay beneath the dedicated West Bowyer Alcove
+      paintRect(tiles, 2, 6, 5, 8, 'stone');
     },
     [
       {
         id: 'npc_instructor_ranger',
         name: 'Huntmaster Cael (Bowman Master)',
         role: 'job_instructor',
-        x: 7,
+        x: 8,
         y: 4,
         sprite: 'npc_instructor_ranger',
         dialogue:
-          'Welcome to the Archery Tower! Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Marksman or Shadow Warden at Level 30!'
+          'Welcome to the Archery Tower! Fletch bows & arrows over at the west bowyer bench, trade your slingshot for true ashwood at Level 10 Bowman, and claim Marksman or Shadow Warden at Level 30!'
       }
     ],
     [
@@ -6670,7 +6680,7 @@ function buildValenholdArcheryTowerInterior(): ZoneBlueprint {
         kind: 'fletching_bench',
         tierId: 'fletching_bench',
         name: 'Master Fletching Workbench',
-        x: 4,
+        x: 3,
         y: 7,
         reqLevel: 1,
         hp: 1,

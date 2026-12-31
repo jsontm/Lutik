@@ -3,8 +3,11 @@ import {
   GameWorld,
   getPlayerFootBox,
   getResourceNodeCollider,
+  getResourceNodeColliders,
   getSolidTileCollider,
+  getWorldPropColliders,
   getZoneBlueprintById,
+  getZoneWorldProps,
   INTERIOR_BLUEPRINTS,
   isBoxWalkable,
   isPointInPortal,
@@ -147,6 +150,47 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
         isBoxWalkable(bp.map, bp.map.spawnX, bp.map.spawnY),
         `Zone ${bp.map.id} spawn overlaps a solid node`
       ).toBe(true);
+    }
+
+    // Every indoor crafting station must stay completely clear of the building's main entrance walkway
+    // (doorway straight north from spawnX for 3+ tiles) and never overlap any solid room prop!
+    const stationKinds = new Set(['anvil', 'campfire', 'cauldron', 'rune_altar', 'fletching_bench', 'crafting_bench']);
+    for (const bp of Object.values(INTERIOR_BLUEPRINTS)) {
+      const map = bp.map;
+      const stations = (map.resourceNodes ?? []).filter((n) => stationKinds.has(n.kind));
+      if (stations.length === 0) continue;
+      const solidProps = (getZoneWorldProps(map.id) ?? []).filter((p) => !p.groundLayer);
+
+      // Walk straight north from entrance spawn (doorway carpet) — no crafting station collider may block entry!
+      for (let dy = 0; dy <= 3; dy++) {
+        const foot = getPlayerFootBox(map.spawnX, map.spawnY - dy);
+        for (const st of stations) {
+          for (const box of getResourceNodeColliders(st)) {
+            const blocksEntry =
+              foot.maxX > box.minX && foot.minX < box.maxX && foot.maxY > box.minY && foot.minY < box.maxY;
+            expect(
+              blocksEntry,
+              `Interior ${map.id} station ${st.id} (${st.x},${st.y}) blocks main entrance walkway at (${map.spawnX}, ${map.spawnY - dy})`
+            ).toBe(false);
+          }
+        }
+      }
+
+      // Zero solid interior props may overlap any crafting station collider
+      for (const st of stations) {
+        for (const stBox of getResourceNodeColliders(st)) {
+          for (const prop of solidProps) {
+            for (const pBox of getWorldPropColliders(prop)) {
+              const overlaps =
+                stBox.maxX > pBox.minX && stBox.minX < pBox.maxX && stBox.maxY > pBox.minY && stBox.minY < pBox.maxY;
+              expect(
+                overlaps,
+                `Interior ${map.id} station ${st.id} overlaps prop ${prop.kind} at (${prop.x},${prop.y})`
+              ).toBe(false);
+            }
+          }
+        }
+      }
     }
   });
 

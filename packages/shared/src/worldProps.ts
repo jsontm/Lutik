@@ -456,52 +456,52 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 9.8, y: 9.3 }
   ],
   valenhold_sanctuary: [
-    // Botanical apothecary herb racks, remedy reference tomes, mortar benches, linen recovery cots & indoor ferns
+    // Botanical apothecary herb racks, remedy reference tomes, west mortar wing, recovery cots & clear East Alchemy Alcove (16x12)
     { kind: 'herb_shelf', x: 1.8, y: 1.8 },
-    { kind: 'bookshelf', x: 3.2, y: 1.8 },
-    { kind: 'bookshelf', x: 9.8, y: 1.8 },
-    { kind: 'herb_shelf', x: 11.2, y: 1.8 },
-    { kind: 'apothecary_bench', x: 2.2, y: 4.4 },
-    { kind: 'apothecary_bench', x: 10.8, y: 4.4 },
-    { kind: 'apothecary_cot', x: 1.7, y: 7.3 },
-    { kind: 'apothecary_cot', x: 11.3, y: 7.3 },
-    { kind: 'town_bench', x: 3.6, y: 8.7 },
-    { kind: 'town_bench', x: 9.4, y: 8.7 },
-    { kind: 'marble_planter', x: 4.8, y: 8.7 },
-    { kind: 'marble_planter', x: 8.2, y: 8.7 },
-    { kind: 'brazier', x: 4.6, y: 2.0 },
-    { kind: 'brazier', x: 8.4, y: 2.0 }
+    { kind: 'bookshelf', x: 3.4, y: 1.8 },
+    { kind: 'bookshelf', x: 12.2, y: 1.8 },
+    { kind: 'herb_shelf', x: 13.8, y: 1.8 },
+    { kind: 'apothecary_bench', x: 1.8, y: 4.2 },
+    { kind: 'apothecary_bench', x: 13.8, y: 3.6 },
+    { kind: 'apothecary_cot', x: 1.8, y: 7.6 },
+    { kind: 'town_bench', x: 3.6, y: 9.6 },
+    { kind: 'town_bench', x: 12.0, y: 9.6 },
+    { kind: 'barrel_cluster', x: 13.8, y: 9.4 },
+    { kind: 'marble_planter', x: 5.4, y: 9.6 },
+    { kind: 'marble_planter', x: 10.2, y: 9.6 },
+    { kind: 'brazier', x: 5.4, y: 2.0 },
+    { kind: 'brazier', x: 10.2, y: 2.0 }
   ],
   valenhold_shop: [
-    // Stocked provisioner storeroom crates, potion & herb cabinet, vault strongbox & bookkeeping ledger behind the counter
+    // Stocked provisioner storeroom crates, potion & herb cabinet, vault strongbox & bookkeeping ledger behind the counter (16x12)
     { kind: 'supply_crates', x: 1.8, y: 1.8 },
-    { kind: 'flour_sack_stack', x: 3.1, y: 1.9 },
-    { kind: 'herb_shelf', x: 6.5, y: 1.5 },
-    { kind: 'coin_chest', x: 9.8, y: 1.8 },
-    { kind: 'supply_crates', x: 11.2, y: 1.8 },
-    { kind: 'ledger_desk', x: 11.0, y: 3.3 },
+    { kind: 'flour_sack_stack', x: 3.2, y: 1.9 },
+    { kind: 'herb_shelf', x: 7.5, y: 1.5 },
+    { kind: 'coin_chest', x: 11.2, y: 1.8 },
+    { kind: 'supply_crates', x: 13.4, y: 1.8 },
+    { kind: 'ledger_desk', x: 13.0, y: 3.3 },
     // Continuous warm honey-oak sales counter anchored by a gleaming brass cash register centerpiece!
     { kind: 'shop_counter', x: 2.5, y: 4.4 },
     { kind: 'shop_counter', x: 3.5, y: 4.4 },
     { kind: 'shop_counter', x: 4.5, y: 4.4 },
     { kind: 'shop_counter', x: 5.5, y: 4.4 },
-    { kind: 'shop_register_counter', x: 6.5, y: 4.4 },
-    { kind: 'shop_counter', x: 7.5, y: 4.4 },
+    { kind: 'shop_counter', x: 6.5, y: 4.4 },
+    { kind: 'shop_register_counter', x: 7.5, y: 4.4 },
     { kind: 'shop_counter', x: 8.5, y: 4.4 },
     { kind: 'shop_counter', x: 9.5, y: 4.4 },
     { kind: 'shop_counter', x: 10.5, y: 4.4 },
-    // Stocked wooden merchandise display racks, provision barrels & welcoming foyer planters lining shopper aisles
-    { kind: 'shop_display_rack', x: 1.5, y: 3.6 },
-    { kind: 'shop_display_rack', x: 2.0, y: 6.1 },
-    { kind: 'shop_display_rack', x: 3.4, y: 6.1 },
-    { kind: 'shop_display_rack', x: 9.6, y: 6.1 },
-    { kind: 'shop_display_rack', x: 11.0, y: 6.1 },
-    { kind: 'barrel_cluster', x: 1.7, y: 8.6 },
-    { kind: 'barrel_cluster', x: 11.3, y: 8.6 },
-    { kind: 'marble_planter', x: 4.7, y: 8.7 },
-    { kind: 'marble_planter', x: 8.3, y: 8.7 },
-    { kind: 'brazier', x: 3.4, y: 8.6 },
-    { kind: 'brazier', x: 9.6, y: 8.6 }
+    { kind: 'shop_counter', x: 11.5, y: 4.4 },
+    { kind: 'shop_counter', x: 12.5, y: 4.4 },
+    // West merchandise display racks & East Jeweler Nook framing (completely clear of crafting bench at 12,7!)
+    { kind: 'shop_display_rack', x: 1.6, y: 3.6 },
+    { kind: 'shop_display_rack', x: 2.2, y: 6.4 },
+    { kind: 'shop_display_rack', x: 3.8, y: 6.4 },
+    { kind: 'barrel_cluster', x: 1.8, y: 9.4 },
+    { kind: 'barrel_cluster', x: 13.8, y: 9.6 },
+    { kind: 'marble_planter', x: 5.4, y: 9.6 },
+    { kind: 'marble_planter', x: 10.0, y: 9.6 },
+    { kind: 'brazier', x: 3.6, y: 9.4 },
+    { kind: 'brazier', x: 14.0, y: 5.8 }
   ],
   valenhold_bakery: [
     // Brick dome bread ovens, stacked wheat-flour sacks, kneading benches, glass pastry display cases & cozy cafe benches
@@ -569,25 +569,24 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 8.4, y: 2.1 }
   ],
   valenhold_wizard_tower: [
-    // Luminous starlit summoning circle inlaid directly on the sanctum dais (ground layer — walkable!)
-    { kind: 'arcane_circle', x: 5.5, y: 3.5, groundLayer: true, scaleTiles: 3 },
-    // Floating sapphire mana crystals & celestial brass armillary globes flanking Archmage Selene
-    { kind: 'arcane_crystal', x: 4.2, y: 2.1 },
-    { kind: 'arcane_crystal', x: 8.8, y: 2.1 },
-    { kind: 'arcane_crystal', x: 4.2, y: 8.4 },
-    { kind: 'arcane_crystal', x: 8.8, y: 8.4 },
-    { kind: 'brass_globe', x: 2.4, y: 8.6 },
-    { kind: 'brass_globe', x: 10.6, y: 8.6 },
-    // Open enchanted grimoire lecterns & stacked arcane libraries
+    // Luminous starlit summoning circle inlaid directly on Archmage Selene's central dais (16x12 — ground layer, walkable!)
+    { kind: 'arcane_circle', x: 6.5, y: 3.5, groundLayer: true, scaleTiles: 3 },
+    // Floating sapphire mana crystals flanking Archmage Selene & the East Enchanting Dais (12, 6)
+    { kind: 'arcane_crystal', x: 4.8, y: 2.1 },
+    { kind: 'arcane_crystal', x: 10.8, y: 2.1 },
+    { kind: 'arcane_crystal', x: 4.8, y: 8.8 },
+    { kind: 'arcane_crystal', x: 11.0, y: 5.0 },
+    { kind: 'arcane_crystal', x: 14.0, y: 5.0 },
+    { kind: 'brass_globe', x: 2.8, y: 9.2 },
+    { kind: 'brass_globe', x: 13.8, y: 9.2 },
+    // West Arcane Study lectern & stacked libraries (East Enchanting Altar stays open on its own dais!)
     { kind: 'spell_pedestal', x: 2.8, y: 5.4 },
-    { kind: 'spell_pedestal', x: 10.2, y: 5.4 },
-    { kind: 'bookshelf', x: 1.5, y: 2.0 },
-    { kind: 'bookshelf', x: 11.5, y: 2.0 },
-    { kind: 'bookshelf', x: 1.5, y: 7.4 },
-    { kind: 'bookshelf', x: 11.5, y: 7.4 },
-    { kind: 'marble_planter', x: 4.8, y: 9.6 },
-    { kind: 'marble_planter', x: 8.2, y: 9.6 },
-    { kind: 'herb_shelf', x: 6.5, y: 1.3 }
+    { kind: 'bookshelf', x: 1.8, y: 2.0 },
+    { kind: 'bookshelf', x: 13.8, y: 2.0 },
+    { kind: 'bookshelf', x: 1.8, y: 7.6 },
+    { kind: 'marble_planter', x: 5.4, y: 9.8 },
+    { kind: 'marble_planter', x: 10.2, y: 9.8 },
+    { kind: 'herb_shelf', x: 7.5, y: 1.3 }
   ],
   valenhold_knight_fortress: [
     // Gleaming plate armor stands & crimson Valenhold banners
@@ -613,21 +612,20 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 9.5, y: 9.0 }
   ],
   valenhold_archery_tower: [
-    // Indoor bullseye straw targets along the north firing line
-    { kind: 'archery_target', x: 3.2, y: 1.9 },
-    { kind: 'archery_target', x: 9.8, y: 1.9 },
-    // Ashwood recurve bow & quiver racks flanking Huntmaster Cael
+    // Indoor bullseye straw targets along the north firing line (16x12)
+    { kind: 'archery_target', x: 3.5, y: 1.9 },
+    { kind: 'archery_target', x: 11.5, y: 1.9 },
+    // Ashwood recurve bow & quiver racks along far side walls (clear of West Bowyer Alcove Fletching Bench at 3,7)
     { kind: 'bow_rack', x: 1.6, y: 3.2 },
-    { kind: 'bow_rack', x: 11.4, y: 3.2 },
-    { kind: 'bow_rack', x: 1.6, y: 7.2 },
-    { kind: 'bow_rack', x: 11.4, y: 7.2 },
-    // Fletching workbench, quiver barrels, hunting charts & warm tower braziers
-    { kind: 'workbench_tools', x: 3.0, y: 8.8 },
-    { kind: 'barrel_cluster', x: 9.8, y: 8.8 },
-    { kind: 'bookshelf', x: 11.4, y: 9.2 },
-    { kind: 'supply_crates', x: 1.6, y: 9.2 },
-    { kind: 'brazier', x: 4.8, y: 4.6 },
-    { kind: 'brazier', x: 8.2, y: 4.6 }
+    { kind: 'bow_rack', x: 13.4, y: 3.2 },
+    { kind: 'bow_rack', x: 1.6, y: 7.4 },
+    { kind: 'bow_rack', x: 13.4, y: 7.4 },
+    // Quiver barrels, hunting charts & warm tower braziers (central aisle 7..8 completely open!)
+    { kind: 'barrel_cluster', x: 11.8, y: 9.4 },
+    { kind: 'bookshelf', x: 13.6, y: 9.6 },
+    { kind: 'supply_crates', x: 1.8, y: 9.6 },
+    { kind: 'brazier', x: 5.4, y: 4.6 },
+    { kind: 'brazier', x: 10.2, y: 4.6 }
   ],
   valenhold_pet_sanctuary: [
     // Cozy woven wicker pet beds & feeding bowls inside both sunlit grass playpens (groundLayer so pets curl right inside!)

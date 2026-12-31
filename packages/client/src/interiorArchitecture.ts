@@ -943,7 +943,7 @@ export function renderBuildingInteriorArchitecture(
     ctx.strokeStyle = '#5c8a6c';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(7 * ts, 4.5 * ts, ts * 1.9, ts * 1.3, 0, 0, Math.PI * 2);
+    ctx.ellipse((map.width / 2) * ts, 4.5 * ts, ts * 1.9, ts * 1.3, 0, 0, Math.PI * 2);
     ctx.stroke();
   } else if (theme === 'archery_tower') {
     // Painted brass shooting-line strip separating range targets from the archer stand

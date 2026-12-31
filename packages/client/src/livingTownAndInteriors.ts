@@ -716,10 +716,10 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.08,
     phaseOffsetMs: 0,
     stops: [
-      { x: 7.8, y: 3.3, dwellMs: 5200, dwellFacing: 'S', activity: 'shop_clerk' },
-      { x: 9.4, y: 3.3, dwellMs: 3000, dwellFacing: 'E', activity: 'bank_ledger' },
-      { x: 8.4, y: 2.5, dwellMs: 2800, dwellFacing: 'N', activity: 'carry_cargo' },
-      { x: 7.8, y: 3.3, dwellMs: 0 }
+      { x: 8.8, y: 3.3, dwellMs: 5200, dwellFacing: 'S', activity: 'shop_clerk' },
+      { x: 11.0, y: 3.3, dwellMs: 3000, dwellFacing: 'E', activity: 'bank_ledger' },
+      { x: 9.8, y: 2.5, dwellMs: 2800, dwellFacing: 'N', activity: 'carry_cargo' },
+      { x: 8.8, y: 3.3, dwellMs: 0 }
     ]
   },
   {
@@ -732,11 +732,11 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.08,
     phaseOffsetMs: 2_400,
     stops: [
-      { x: 2.6, y: 7.2, dwellMs: 3800, dwellFacing: 'N', activity: 'browse_shop' },
-      { x: 5.2, y: 7.2, dwellMs: 0 },
-      { x: 5.2, y: 5.4, dwellMs: 4200, dwellFacing: 'N', activity: 'bank_queue' },
-      { x: 5.2, y: 7.2, dwellMs: 0 },
-      { x: 3.6, y: 7.2, dwellMs: 3200, dwellFacing: 'N', activity: 'browse_shop' }
+      { x: 2.8, y: 7.6, dwellMs: 3800, dwellFacing: 'N', activity: 'browse_shop' },
+      { x: 5.6, y: 7.6, dwellMs: 0 },
+      { x: 5.6, y: 5.6, dwellMs: 4200, dwellFacing: 'N', activity: 'bank_queue' },
+      { x: 5.6, y: 7.6, dwellMs: 0 },
+      { x: 4.0, y: 7.6, dwellMs: 3200, dwellFacing: 'N', activity: 'browse_shop' }
     ]
   },
   {
@@ -749,11 +749,11 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.05,
     phaseOffsetMs: 5_800,
     stops: [
-      { x: 9.8, y: 7.2, dwellMs: 4000, dwellFacing: 'N', activity: 'browse_shop' },
-      { x: 7.8, y: 7.2, dwellMs: 0 },
-      { x: 7.8, y: 5.4, dwellMs: 3800, dwellFacing: 'N', activity: 'bank_queue' },
-      { x: 7.8, y: 7.2, dwellMs: 0 },
-      { x: 10.6, y: 7.2, dwellMs: 3400, dwellFacing: 'N', activity: 'browse_shop' }
+      { x: 12.4, y: 8.6, dwellMs: 4000, dwellFacing: 'N', activity: 'browse_shop' },
+      { x: 9.4, y: 8.6, dwellMs: 0 },
+      { x: 9.4, y: 5.6, dwellMs: 3800, dwellFacing: 'N', activity: 'bank_queue' },
+      { x: 9.4, y: 8.6, dwellMs: 0 },
+      { x: 10.6, y: 8.6, dwellMs: 3200, dwellFacing: 'N', activity: 'browse_shop' }
     ]
   },
 
@@ -899,12 +899,11 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.02,
     phaseOffsetMs: 0,
     stops: [
-      { x: 2.4, y: 5.5, dwellMs: 5200, dwellFacing: 'N', activity: 'apothecary_grind' },
-      { x: 4.1, y: 5.5, dwellMs: 0 },
-      { x: 4.1, y: 3.1, dwellMs: 0 },
-      { x: 3.2, y: 3.1, dwellMs: 3000, dwellFacing: 'W', activity: 'browse_shop' },
-      { x: 4.6, y: 4.5, dwellMs: 3200, dwellFacing: 'E', activity: 'apothecary_grind' },
-      { x: 4.1, y: 5.5, dwellMs: 0 }
+      { x: 4.6, y: 5.8, dwellMs: 4800, dwellFacing: 'W', activity: 'apothecary_grind' },
+      { x: 4.6, y: 3.2, dwellMs: 0 },
+      { x: 3.2, y: 3.2, dwellMs: 3200, dwellFacing: 'N', activity: 'browse_shop' },
+      { x: 4.6, y: 3.2, dwellMs: 0 },
+      { x: 4.6, y: 5.8, dwellMs: 0 }
     ]
   },
   {
@@ -917,12 +916,12 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.02,
     phaseOffsetMs: 4_400,
     stops: [
-      { x: 10.6, y: 5.5, dwellMs: 5200, dwellFacing: 'N', activity: 'apothecary_grind' },
-      { x: 8.9, y: 5.5, dwellMs: 0 },
-      { x: 8.9, y: 3.1, dwellMs: 0 },
-      { x: 9.8, y: 3.1, dwellMs: 3000, dwellFacing: 'E', activity: 'browse_shop' },
-      { x: 8.4, y: 4.5, dwellMs: 3200, dwellFacing: 'W', activity: 'apothecary_grind' },
-      { x: 8.9, y: 5.5, dwellMs: 0 }
+      { x: 12.2, y: 7.8, dwellMs: 5200, dwellFacing: 'N', activity: 'apothecary_grind' },
+      { x: 10.2, y: 7.8, dwellMs: 0 },
+      { x: 10.2, y: 3.3, dwellMs: 0 },
+      { x: 12.2, y: 3.3, dwellMs: 3200, dwellFacing: 'N', activity: 'browse_shop' },
+      { x: 10.2, y: 3.3, dwellMs: 0 },
+      { x: 10.2, y: 7.8, dwellMs: 0 }
     ]
   },
 
@@ -1004,12 +1003,12 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.0,
     phaseOffsetMs: 0,
     stops: [
-      { x: 3.0, y: 6.2, dwellMs: 5800, dwellFacing: 'N', activity: 'arcane_study' },
-      { x: 4.3, y: 6.2, dwellMs: 0 },
-      { x: 4.3, y: 3.5, dwellMs: 0 },
-      { x: 2.6, y: 3.5, dwellMs: 3400, dwellFacing: 'W', activity: 'library_scribe' },
-      { x: 4.3, y: 3.5, dwellMs: 0 },
-      { x: 4.3, y: 6.2, dwellMs: 0 }
+      { x: 3.0, y: 6.5, dwellMs: 5800, dwellFacing: 'N', activity: 'arcane_study' },
+      { x: 4.6, y: 6.5, dwellMs: 0 },
+      { x: 4.6, y: 3.6, dwellMs: 0 },
+      { x: 2.8, y: 3.6, dwellMs: 3400, dwellFacing: 'W', activity: 'library_scribe' },
+      { x: 4.6, y: 3.6, dwellMs: 0 },
+      { x: 4.6, y: 6.5, dwellMs: 0 }
     ]
   },
   {
@@ -1022,12 +1021,12 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.0,
     phaseOffsetMs: 3_600,
     stops: [
-      { x: 10.0, y: 6.2, dwellMs: 5800, dwellFacing: 'N', activity: 'arcane_study' },
-      { x: 8.7, y: 6.2, dwellMs: 0 },
-      { x: 8.7, y: 3.5, dwellMs: 0 },
-      { x: 10.4, y: 3.5, dwellMs: 3400, dwellFacing: 'E', activity: 'library_scribe' },
-      { x: 8.7, y: 3.5, dwellMs: 0 },
-      { x: 8.7, y: 6.2, dwellMs: 0 }
+      { x: 12.4, y: 7.8, dwellMs: 5800, dwellFacing: 'N', activity: 'arcane_study' },
+      { x: 10.0, y: 7.8, dwellMs: 0 },
+      { x: 10.0, y: 3.5, dwellMs: 0 },
+      { x: 12.6, y: 3.5, dwellMs: 3400, dwellFacing: 'N', activity: 'library_scribe' },
+      { x: 10.0, y: 3.5, dwellMs: 0 },
+      { x: 10.0, y: 7.8, dwellMs: 0 }
     ]
   },
   {
@@ -1068,8 +1067,10 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.1,
     phaseOffsetMs: 0,
     stops: [
-      { x: 3.2, y: 5.5, dwellMs: 5200, dwellFacing: 'N', activity: 'ranger_aim' },
-      { x: 2.6, y: 7.2, dwellMs: 3000, dwellFacing: 'W', activity: 'carry_cargo' }
+      { x: 3.5, y: 5.6, dwellMs: 5200, dwellFacing: 'N', activity: 'ranger_aim' },
+      { x: 5.4, y: 5.6, dwellMs: 0 },
+      { x: 5.4, y: 7.6, dwellMs: 3200, dwellFacing: 'W', activity: 'carry_cargo' },
+      { x: 5.4, y: 5.6, dwellMs: 0 }
     ]
   },
   {
@@ -1082,8 +1083,8 @@ export const LIVING_WORLD_ACTORS: ReadonlyArray<LivingActorSpec> = [
     speedTilesPerSec: 1.1,
     phaseOffsetMs: 3_400,
     stops: [
-      { x: 9.8, y: 5.5, dwellMs: 5200, dwellFacing: 'N', activity: 'ranger_aim' },
-      { x: 10.4, y: 7.2, dwellMs: 3000, dwellFacing: 'E', activity: 'carry_cargo' }
+      { x: 11.5, y: 5.6, dwellMs: 5200, dwellFacing: 'N', activity: 'ranger_aim' },
+      { x: 12.0, y: 7.4, dwellMs: 3000, dwellFacing: 'E', activity: 'carry_cargo' }
     ]
   },
   {
