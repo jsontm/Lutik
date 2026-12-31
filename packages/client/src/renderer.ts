@@ -15023,7 +15023,7 @@ export class WorldRenderer {
     }
 
     if (!introActive) {
-      this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
+      this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now);
     }
   }
 
@@ -16088,7 +16088,7 @@ export class WorldRenderer {
         camY: this.camY,
         viewW,
         viewH,
-        pillW: 120,
+        pillW: 24,
         pillH: 24,
         pulse
       })
@@ -16220,38 +16220,20 @@ export class WorldRenderer {
     viewW: number,
     viewH: number,
     ts: number,
-    now: number,
-    selfPos: VisualPos
+    now: number
   ): void {
     if (this.activeDialogueSpeaker) return;
     const beacon = this.getActiveNavigationBeacon();
     if (!beacon || !this.self) return;
 
     // Inside compact building interiors, the exit doorway already displays a glowing mat, overhead
-    // pulsing arrow, and minimap marker — never clutter small rooms with a floating exit banner.
+    // pulsing arrow, and minimap marker — never clutter small rooms with an extra edge arrow.
     if (this.map?.isInterior && beacon.targetKind === 'portal') return;
 
     const worldX = (beacon.x + 0.5) * ts;
     const worldY = (beacon.y + 0.5) * ts;
-    const distTiles = Math.max(1, Math.round(Math.hypot(beacon.x - selfPos.x, beacon.y - selfPos.y)));
     const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-    const glyph =
-      beacon.source === 'waypoint'
-        ? '✦'
-        : beacon.source === 'slayer'
-          ? '☠'
-          : beacon.source === 'quest'
-            ? '!'
-            : '★';
-    const rawLabel = beacon.label.trim();
-    const compactLabel = rawLabel.length > 22 ? `${rawLabel.slice(0, 21).trimEnd()}…` : rawLabel;
-    const text = `${glyph} ${compactLabel} · ${distTiles}m`;
-
-    ctx.save();
-    ctx.font = '700 10.5px Inter, system-ui, sans-serif';
-    const textW = Math.ceil(ctx.measureText(text).width);
-    const pillW = textW + 16;
-    const pillH = 22;
+    const arrowFootprint = 24;
 
     const layout = computeOffscreenCompassPointer({
       worldX,
@@ -16260,47 +16242,59 @@ export class WorldRenderer {
       camY: this.camY,
       viewW,
       viewH,
-      pillW,
-      pillH,
+      pillW: arrowFootprint,
+      pillH: arrowFootprint,
       pulse,
       avoidRects: this.getOffscreenCompassAvoidRects(now, viewW, viewH)
     });
-    if (!layout) {
-      ctx.restore();
-      return;
-    }
+    if (!layout) return;
 
-    const { pillCx, pillCy, tipX, tipY, angle } = layout;
+    const { pillCx, pillCy, angle } = layout;
+    const nudge = pulse * 3.0;
+    const ax = Math.round(pillCx + Math.cos(angle) * nudge);
+    const ay = Math.round(pillCy + Math.sin(angle) * nudge);
 
-    // Compact rim-anchored compass pill
-    ctx.fillStyle = 'rgba(18, 13, 10, 0.84)';
-    ctx.strokeStyle = beacon.color;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(pillCx - pillW * 0.5, pillCy - pillH * 0.5, pillW, pillH, 11);
-    ctx.fill();
-    ctx.stroke();
-
-    // Label text
-    ctx.fillStyle = '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, pillCx, pillCy + 0.5);
-
-    // Directional glowing arrow pointing directly toward the off-screen building doorway / NPC
-    ctx.translate(tipX, tipY);
+    ctx.save();
+    ctx.translate(ax, ay);
     ctx.rotate(angle);
+
+    // Soft outer glow halo behind the guiding arrow for clean contrast over grass, water & stone
     ctx.fillStyle = beacon.color;
-    ctx.strokeStyle = 'rgba(15, 11, 8, 0.92)';
-    ctx.lineWidth = 1.8;
+    ctx.globalAlpha = 0.18 + pulse * 0.12;
     ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(-5, -6);
-    ctx.lineTo(-2.5, 0);
-    ctx.lineTo(-5, 6);
+    ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Small, crisp outlined guiding arrow pointing directly toward the tracked objective (no words)
+    ctx.globalAlpha = 0.96;
+    ctx.fillStyle = beacon.color;
+    ctx.strokeStyle = 'rgba(15, 11, 8, 0.94)';
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(-0.5, -7.5);
+    ctx.lineTo(-0.5, -3.2);
+    ctx.lineTo(-9.5, -3.2);
+    ctx.lineTo(-9.5, 3.2);
+    ctx.lineTo(-0.5, 3.2);
+    ctx.lineTo(-0.5, 7.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Crisp inner specular highlight ridge
+    ctx.fillStyle = 'rgba(255, 252, 232, 0.62)';
+    ctx.beginPath();
+    ctx.moveTo(6.4, 0);
+    ctx.lineTo(0.6, -4.0);
+    ctx.lineTo(0.6, -1.4);
+    ctx.lineTo(-6.8, -1.4);
+    ctx.lineTo(-6.8, 1.4);
+    ctx.lineTo(0.6, 1.4);
+    ctx.lineTo(0.6, 4.0);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
