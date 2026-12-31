@@ -813,6 +813,94 @@ export function isArchitecturalOverlayTile(t: TileType): boolean {
   );
 }
 
+export interface BuildingFootprintRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Resolves the underlying organic ground tile for every cell inside a zone's building footprints
+ * from the actual surrounding ground outside each building, so houses seated on brick/stone plazas,
+ * dirt roads, or sandy beaches never bleed phantom green meadow grass past their side walls or plinths.
+ */
+export function buildBuildingFootprintGroundMap(
+  tiles: TileType[][],
+  width: number,
+  height: number,
+  buildings: readonly BuildingFootprintRect[],
+  isValenhold: boolean,
+  buildingApronSet: ReadonlySet<string>
+): Map<string, TileType> {
+  const result = new Map<string, TileType>();
+  if (buildings.length === 0) return result;
+
+  const allBuildingCells = new Set<string>();
+  for (const b of buildings) {
+    for (let bx = b.x; bx < b.x + b.w; bx++) {
+      for (let by = b.y; by < b.y + b.h; by++) {
+        allBuildingCells.add(`${bx},${by}`);
+      }
+    }
+  }
+
+  const exteriorGroundAt = (gx: number, gy: number): TileType | null => {
+    if (gy < 0 || gy >= height || gx < 0 || gx >= width) return null;
+    const key = `${gx},${gy}`;
+    if (allBuildingCells.has(key)) return null;
+    const raw = tiles[gy][gx];
+    if (buildingApronSet.has(key) && raw === 'grass') {
+      return isValenhold ? 'stone' : 'path';
+    }
+    if (raw === 'wall' || raw === 'cliff' || raw === 'water' || raw === 'bridge') return null;
+    if (raw === 'tree') return 'grass';
+    if (raw === 'fountain') return 'stone';
+    return raw;
+  };
+
+  for (const b of buildings) {
+    let hasPerimeterStone = false;
+    for (let bx = b.x; bx < b.x + b.w && !hasPerimeterStone; bx++) {
+      if (exteriorGroundAt(bx, b.y - 1) === 'stone' || exteriorGroundAt(bx, b.y + b.h) === 'stone') {
+        hasPerimeterStone = true;
+      }
+    }
+    for (let by = b.y; by < b.y + b.h && !hasPerimeterStone; by++) {
+      if (exteriorGroundAt(b.x - 1, by) === 'stone' || exteriorGroundAt(b.x + b.w, by) === 'stone') {
+        hasPerimeterStone = true;
+      }
+    }
+
+    for (let bx = b.x; bx < b.x + b.w; bx++) {
+      for (let by = b.y; by < b.y + b.h; by++) {
+        const south = by === b.y + b.h - 1 ? exteriorGroundAt(bx, by + 1) : null;
+        const west = bx === b.x ? exteriorGroundAt(bx - 1, by) : null;
+        const east = bx === b.x + b.w - 1 ? exteriorGroundAt(bx + 1, by) : null;
+        const north = by === b.y ? exteriorGroundAt(bx, by - 1) : null;
+        const edges = [south, west, east, north].filter((t): t is TileType => t !== null);
+
+        let ground: TileType;
+        if (edges.includes('stone')) {
+          ground = 'stone';
+        } else {
+          const nonGrass = edges.find((t) => t !== 'grass');
+          if (nonGrass) {
+            ground = nonGrass;
+          } else if (edges.length > 0) {
+            ground = edges[0];
+          } else {
+            ground = hasPerimeterStone ? 'stone' : 'grass';
+          }
+        }
+        result.set(`${bx},${by}`, ground);
+      }
+    }
+  }
+
+  return result;
+}
+
 export interface OrganicTerrainBakeInput {
   width: number;
   height: number;

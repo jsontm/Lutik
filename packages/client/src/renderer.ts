@@ -208,7 +208,12 @@ import {
   type PetTrailState
 } from './petSprites';
 import { BUILDING_BASE_PAD_PX, BUILDING_EAVE_PAD_TILES } from './buildingSprites';
-import { buildOrganicTerrainImageData, isArchitecturalOverlayTile, type OrganicStoneStyle } from './organicTerrain';
+import {
+  buildBuildingFootprintGroundMap,
+  buildOrganicTerrainImageData,
+  isArchitecturalOverlayTile,
+  type OrganicStoneStyle
+} from './organicTerrain';
 import { hash2d } from './pixelArt';
 import {
   BRIARWOOD_BUILDINGS,
@@ -19962,18 +19967,11 @@ export class WorldRenderer {
                 ? STARFALL_HARBOR_BUILDINGS
                 : [];
     const buildingBaseSet = new Set<string>();
-    const buildingTopSet = new Set<string>();
     const buildingApronSet = new Set<string>();
     const steppingStoneWalkBuildings: typeof zoneBuildings = [];
     for (const b of zoneBuildings) {
       for (let bx = b.x; bx < b.x + b.w; bx++) {
-        for (let by = b.y; by < b.y + b.h; by++) {
-          if (by === b.y + b.h - 1) {
-            buildingBaseSet.add(`${bx},${by}`);
-          } else {
-            buildingTopSet.add(`${bx},${by}`);
-          }
-        }
+        buildingBaseSet.add(`${bx},${b.y + b.h - 1}`);
         if (isValenhold) {
           buildingApronSet.add(`${bx},${b.y + b.h}`);
         }
@@ -19995,21 +19993,28 @@ export class WorldRenderer {
       }
     }
 
+    const buildingGroundMap = buildBuildingFootprintGroundMap(
+      this.map.tiles,
+      this.map.width,
+      this.map.height,
+      zoneBuildings,
+      isValenhold,
+      buildingApronSet
+    );
+
     const effectiveGroundAt = (gx: number, gy: number): TileType | null => {
       if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
       const raw = this.map.tiles[gy][gx];
       const cellKey = `${gx},${gy}`;
-      if (buildingBaseSet.has(cellKey)) {
-        return isValenhold ? 'stone' : 'grass';
-      }
-      if (buildingTopSet.has(cellKey)) {
-        return 'grass';
+      const buildingGround = buildingGroundMap.get(cellKey);
+      if (buildingGround) {
+        return buildingGround;
       }
       if (buildingApronSet.has(cellKey) && raw === 'grass') {
         return isValenhold ? 'stone' : 'path';
       }
       if (isValenhold && raw === 'wall') {
-        return 'grass';
+        return 'stone';
       }
       return raw;
     };

@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { TUTORIAL_GROVE_BLUEPRINT, type TileType } from '@lutik/shared';
-import { buildOrganicTerrainImageData, isArchitecturalOverlayTile } from '../organicTerrain';
+import {
+  OVERWORLD_BLUEPRINTS,
+  TUTORIAL_BLUEPRINTS,
+  TUTORIAL_GROVE_BLUEPRINT,
+  type TileType
+} from '@lutik/shared';
+import {
+  buildBuildingFootprintGroundMap,
+  buildOrganicTerrainImageData,
+  isArchitecturalOverlayTile
+} from '../organicTerrain';
+import {
+  BRIARWOOD_BUILDINGS,
+  MEADOWS_BUILDINGS,
+  MIRRORLAKE_BUILDINGS,
+  STARFALL_HARBOR_BUILDINGS,
+  STARFALL_LANDING_BUILDINGS,
+  VALENHOLD_BUILDINGS
+} from '../scenery';
 
 function makeStubContext(): CanvasRenderingContext2D {
   return {
@@ -163,6 +180,140 @@ describe('Continuous Sub-Tile 16-Bit Organic Terrain Baker', () => {
         }
       }
     }
+  });
+
+  it('derives building footprint ground from real surrounding tiles so houses on brick plazas never bleed green grass', () => {
+    const harbor = TUTORIAL_BLUEPRINTS.tutorial_harbor.map;
+    const harborGroundMap = buildBuildingFootprintGroundMap(
+      harbor.tiles,
+      harbor.width,
+      harbor.height,
+      STARFALL_HARBOR_BUILDINGS,
+      false,
+      new Set()
+    );
+
+    // Both brick-plaza houses in Starfall Harbor (Maren's Shop & Harbor Watch Cottage) must resolve 100% to stone
+    const brickHouses = STARFALL_HARBOR_BUILDINGS.filter((b) => b.kind !== 'cottage_boathouse');
+    expect(brickHouses).toHaveLength(2);
+    for (const b of brickHouses) {
+      for (let bx = b.x; bx < b.x + b.w; bx++) {
+        for (let by = b.y; by < b.y + b.h; by++) {
+          expect(harborGroundMap.get(`${bx},${by}`), `Harbor ${b.kind} (${bx},${by})`).toBe('stone');
+        }
+      }
+    }
+
+    // Pixel-level check on baked Starfall Harbor terrain: every pixel on & beside both brick-plaza houses
+    // must match pure continuous cobblestone bit-for-bit (0 grass bleed pixels)!
+    const ctx = makeStubContext();
+    const img = buildOrganicTerrainImageData(ctx, {
+      width: harbor.width,
+      height: harbor.height,
+      isValenhold: false,
+      isCaldera: false,
+      stoneStyle: 'civic',
+      effectiveGroundAt: (gx, gy) => {
+        if (gy < 0 || gy >= harbor.height || gx < 0 || gx >= harbor.width) return null;
+        return harborGroundMap.get(`${gx},${gy}`) ?? harbor.tiles[gy][gx];
+      }
+    });
+    const pureStoneImg = buildOrganicTerrainImageData(ctx, {
+      width: harbor.width,
+      height: harbor.height,
+      isValenhold: false,
+      isCaldera: false,
+      stoneStyle: 'civic',
+      effectiveGroundAt: () => 'stone'
+    });
+
+    for (const b of brickHouses) {
+      let mismatchedPixels = 0;
+      const minPx = b.x * 32 - 12;
+      const maxPx = (b.x + b.w) * 32 + 12;
+      const minPy = b.y * 32 - 12;
+      const maxPy = (b.y + b.h) * 32 + 12;
+      for (let py = minPy; py < maxPy; py++) {
+        for (let px = minPx; px < maxPx; px++) {
+          const idx = (py * img.width + px) * 4;
+          if (
+            img.data[idx] !== pureStoneImg.data[idx] ||
+            img.data[idx + 1] !== pureStoneImg.data[idx + 1] ||
+            img.data[idx + 2] !== pureStoneImg.data[idx + 2]
+          ) {
+            mismatchedPixels++;
+          }
+        }
+      }
+      expect(mismatchedPixels, `Expected 0 non-stone bleed pixels around Harbor ${b.kind}`).toBe(0);
+    }
+
+    // Voss's Harbor Boathouse sits on stone south & sand east -> bottom row stone, top-right sand (never phantom grass on stone/sand)
+    expect(harborGroundMap.get('22,9')).toBe('stone');
+    expect(harborGroundMap.get('23,9')).toBe('stone');
+    expect(harborGroundMap.get('24,9')).toBe('stone');
+    expect(harborGroundMap.get('24,8')).toBe('sand');
+
+    // Audit EVERY building across all 6 outdoor building zones: no cell directly touching stone/path/sand may resolve to grass
+    const zoneAudits = [
+      { map: OVERWORLD_BLUEPRINTS.valenhold.map, buildings: VALENHOLD_BUILDINGS, isValenhold: true },
+      { map: OVERWORLD_BLUEPRINTS.mirrorlake.map, buildings: MIRRORLAKE_BUILDINGS, isValenhold: false },
+      { map: OVERWORLD_BLUEPRINTS.meadows.map, buildings: MEADOWS_BUILDINGS, isValenhold: false },
+      { map: OVERWORLD_BLUEPRINTS.briarwood_thicket.map, buildings: BRIARWOOD_BUILDINGS, isValenhold: false },
+      { map: TUTORIAL_BLUEPRINTS.tutorial_island.map, buildings: STARFALL_LANDING_BUILDINGS, isValenhold: false },
+      { map: harbor, buildings: STARFALL_HARBOR_BUILDINGS, isValenhold: false }
+    ];
+
+    for (const { map, buildings, isValenhold } of zoneAudits) {
+      const aprons = new Set<string>();
+      for (const b of buildings) {
+        if (isValenhold) {
+          for (let bx = b.x; bx < b.x + b.w; bx++) aprons.add(`${bx},${b.y + b.h}`);
+          aprons.add(`${b.x + Math.floor(b.w / 2)},${b.y + b.h + 1}`);
+        }
+      }
+      const gMap = buildBuildingFootprintGroundMap(map.tiles, map.width, map.height, buildings, isValenhold, aprons);
+      for (const b of buildings) {
+        for (let bx = b.x; bx < b.x + b.w; bx++) {
+          for (let by = b.y; by < b.y + b.h; by++) {
+            const resolved = gMap.get(`${bx},${by}`);
+            const extNeighbors = [
+              by === b.y + b.h - 1 ? map.tiles[by + 1]?.[bx] : null,
+              bx === b.x ? map.tiles[by]?.[bx - 1] : null,
+              bx === b.x + b.w - 1 ? map.tiles[by]?.[bx + 1] : null,
+              by === b.y ? map.tiles[by - 1]?.[bx] : null
+            ].filter(Boolean);
+            if (extNeighbors.includes('stone')) {
+              expect(resolved, `${map.id} ${b.kind} (${bx},${by}) touches stone`).toBe('stone');
+            }
+            if (extNeighbors.some((t) => t === 'path' || t === 'sand')) {
+              expect(resolved, `${map.id} ${b.kind} (${bx},${by}) touches path/sand`).not.toBe('grass');
+            }
+          }
+        }
+      }
+    }
+
+    // Valenhold Knight Fortress west wall & East Shop north wall sit directly on cobblestone -> stone (zero grass bleed!)
+    const valenhold = OVERWORLD_BLUEPRINTS.valenhold.map;
+    const vhAprons = new Set<string>();
+    for (const b of VALENHOLD_BUILDINGS) {
+      for (let bx = b.x; bx < b.x + b.w; bx++) vhAprons.add(`${bx},${b.y + b.h}`);
+    }
+    const vhGroundMap = buildBuildingFootprintGroundMap(
+      valenhold.tiles,
+      valenhold.width,
+      valenhold.height,
+      VALENHOLD_BUILDINGS,
+      true,
+      vhAprons
+    );
+    expect(vhGroundMap.get('34,19')).toBe('stone'); // fortress_knight top-left touching west stone road
+    expect(vhGroundMap.get('37,11')).toBe('stone'); // east cottage_shop top row touching north stone plaza
+    expect(vhGroundMap.get('38,11')).toBe('stone');
+    expect(vhGroundMap.get('39,11')).toBe('stone');
+    // Lawn-flanked cottage upper row still stays grass so side lawns blend seamlessly
+    expect(vhGroundMap.get('13,4')).toBe('grass');
   });
 });
 
